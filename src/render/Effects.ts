@@ -1,0 +1,323 @@
+import * as THREE from 'three/webgpu';
+import { UNIT } from '../world/Geo';
+import { WATER_Y, MAP } from '../world/Layout';
+import type { Smoker } from '../world/WorldBuilder';
+import type { Match } from '../sim/Match';
+import type { Soldier } from '../sim/Soldier';
+import type { GameRenderer } from './Renderer';
+
+const MAXP = 1500;
+const MAXD = 48;
+const MAXT = 80;
+const STRIDE = 21;
+const MAXB = 96;
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const AXIS = new THREE.Vector3(0.6, 0.7, 0.38).normalize();
+const Z = new THREE.Vector3(0, 0, 1);
+
+/** Pooled, instanced particles + tracers and two pooled lights. No per-effect allocations. */
+export class Effects {
+  playerMuzzle: ((out: THREE.Vector3) => boolean) | null = null;
+  private pm: THREE.InstancedMesh;
+  private tm: THREE.InstancedMesh;
+  private p = new Float32Array(MAXP * STRIDE);
+  private alive = new Uint8Array(MAXP);
+  private pi = 0;
+  private tr = new Float32Array(MAXT * 10);
+  private tAlive = new Uint8Array(MAXT);
+  private ti = 0;
+  private muzzleLight = new THREE.PointLight(0xffc880, 0, 14, 1.6);
+  private boomLight = new THREE.PointLight(0xffa550, 0, 55, 1.4);
+  private cam = new THREE.Vector3();
+  private ambT = 0;
+  private m4 = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private v = new THREE.Vector3();
+  private s = new THREE.Vector3();
+  private c = new THREE.Color();
+  private c2 = new THREE.Color();
+  private d = new THREE.Vector3();
+  private dm: THREE.InstancedMesh;
+  private di = 0;
+  private terrainH: ((x: number, z: number) => number) | null = null;
+  /** bullet marks on walls and ground */
+  private bm: THREE.InstancedMesh;
+  private bi = 0;
+  private dirt = 0xa8946a; private dirt2 = 0x8f8163;
+  private night = false;
+
+  constructor(private scene: THREE.Scene, private gr: GameRenderer, public smokers: Smoker[]) {
+    this.pm = new THREE.InstancedMesh(UNIT.ico, new THREE.MeshBasicMaterial({ color: 0xffffff }), MAXP);
+    this.pm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.pm.frustumCulled = false;
+    for (let i = 0; i < MAXP; i++) { this.pm.setMatrixAt(i, ZERO); this.pm.setColorAt(i, this.c.set(0xffffff)); }
+    this.pm.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+    this.tm = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0xffe9b0, fog: false }), MAXT);
+    this.tm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.tm.frustumCulled = false;
+    for (let i = 0; i < MAXT; i++) this.tm.setMatrixAt(i, ZERO);
+    // persistent scorch marks left by explosions
+    this.dm = new THREE.InstancedMesh(UNIT.cyl, new THREE.MeshBasicMaterial({ color: 0x1b1916, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MAXD);
+    this.dm.frustumCulled = false;
+    for (let i = 0; i < MAXD; i++) this.dm.setMatrixAt(i, ZERO);
+    this.bm = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0x151412, transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), MAXB);
+    this.bm.frustumCulled = false;
+    for (let i = 0; i < MAXB; i++) this.bm.setMatrixAt(i, ZERO);
+    // tracers glow: brighter than white so bloom picks them up
+    (this.tm.material as THREE.MeshBasicMaterial).color.setRGB(3.2, 2.5, 1.3);
+    scene.add(this.pm, this.tm, this.dm, this.bm, this.muzzleLight, this.boomLight);
+  }
+
+  bind(m: Match) {
+    this.terrainH = (x, z) => m.terrain.heightAt(x, z);
+    for (let i = 0; i < MAXD; i++) this.dm.setMatrixAt(i, ZERO);
+    this.dm.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < MAXB; i++) this.bm.setMatrixAt(i, ZERO);
+    this.bm.instanceMatrix.needsUpdate = true;
+    // kicked-up ground matches the map: snow, sand or soil
+    const pr = MAP.weather.precip;
+    this.dirt = pr === 'snow' ? 0xe8eef2 : pr === 'dust' ? 0xd2ba8c : 0xa8946a; this.dirt2 = pr === 'snow' ? 0xcfd8de : pr === 'dust' ? 0xb9a37a : 0x8f8163;
+    this.night = m.battle.time === 'night';
+    m.ev.on('playerFire', () => {
+      // spent case flicked out to the right
+      if (!this.playerMuzzle || !this.playerMuzzle(this.v)) return;
+      const s = m.player, rx = Math.cos(s.yaw), rz = -Math.sin(s.yaw);
+      this.spawn(this.v.x + Math.sin(s.yaw) * 0.45 + rx * 0.06, this.v.y - 0.02, this.v.z + Math.cos(s.yaw) * 0.45 + rz * 0.06, rx * (2 + Math.random()), 1.6 + Math.random(), rz * (2 + Math.random()), 0.7, 0.035, 0.03, 0xd9b45a, 0xa8853a, 12, 0.4);
+    });
+    m.ev.on('smoke', (c: { x: number; y: number; z: number }) => { for (let i = 0; i < this.n(10); i++) this.spawn(c.x + rnd(1), c.y - 1, c.z + rnd(1), rnd(3), 1 + Math.random() * 2, rnd(3), 2.5, 1.5, 5, 0xdfe2e0, 0xb9bdbb, -0.1, 1.2); });
+    m.ev.on('shot', (e: any) => this.onShot(m, e));
+    m.ev.on('explosion', (e: { x: number; y: number; z: number; r: number; big: boolean }) => this.explosion(e.x, e.y, e.z, e.r));
+    m.ev.on('hurt', (e: { target: Soldier }) => {
+      const t = e.target;
+      if (t.isPlayer || this.far(t.pos.x, t.pos.z, 120)) return;
+      for (let i = 0; i < 3; i++) this.spawn(t.pos.x, t.pos.y + 1.2, t.pos.z, rnd(1.5), 0.5 + Math.random(), rnd(1.5), 0.35, 0.1, 0.22, 0x7a2f28, 0x4a3a34, 4, 3);
+    });
+    m.ev.on('repairSpark', (e: { x: number; y: number; z: number }) => this.sparks(e.x, e.y, e.z, 0, 1, 0, 3));
+    m.ev.on('bounce', (g: { pos: THREE.Vector3 }) => { if (!this.far(g.pos.x, g.pos.z, 60)) this.spawn(g.pos.x, g.pos.y, g.pos.z, rnd(0.6), 0.6, rnd(0.6), 0.4, 0.1, 0.3, 0xb5a27c, 0xb5a27c, 1, 3); });
+  }
+
+  private far(x: number, z: number, d: number) { const dx = x - this.cam.x, dz = z - this.cam.z; return dx * dx + dz * dz > d * d; }
+
+  spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, c1: number, c2: number, grav: number, drag: number, glow = 0) {
+    const i = this.pi; this.pi = (this.pi + 1) % MAXP;
+    const o = i * STRIDE, p = this.p;
+    p[o] = x; p[o + 1] = y; p[o + 2] = z; p[o + 3] = vx; p[o + 4] = vy; p[o + 5] = vz;
+    p[o + 6] = life; p[o + 7] = life; p[o + 8] = s0; p[o + 9] = s1;
+    this.c.set(c1); p[o + 10] = this.c.r; p[o + 11] = this.c.g; p[o + 12] = this.c.b;
+    this.c.set(c2); p[o + 13] = this.c.r; p[o + 14] = this.c.g; p[o + 15] = this.c.b;
+    p[o + 16] = grav; p[o + 17] = drag; p[o + 18] = Math.random() * 6; p[o + 19] = (Math.random() - 0.5) * 5; p[o + 20] = glow;
+    this.alive[i] = 1;
+  }
+
+  private n(count: number) { return Math.max(1, Math.round(count * this.gr.particleScale)); }
+
+  /** Splinters, shards and chunks flying off something that just broke. */
+  debris(x: number, y: number, z: number, color: number, count: number, size = 0.13) {
+    if (this.far(x, z, 160)) return;
+    for (let i = 0; i < this.n(count); i++) this.spawn(x + rnd(0.6), y + rnd(0.4), z + rnd(0.6), rnd(3.5), 1 + Math.random() * 3, rnd(3.5), 0.9 + Math.random() * 0.5, size, size * 0.7, color, color, 9, 1.2);
+  }
+
+  sparks(x: number, y: number, z: number, nx: number, ny: number, nz: number, count: number) {
+    for (let i = 0; i < this.n(count); i++) this.spawn(x, y, z, nx * 3 + rnd(4), ny * 3 + rnd(4) + 1.5, nz * 3 + rnd(4), 0.18 + Math.random() * 0.25, 0.07, 0.02, 0xfff1a8, 0xff8a2a, 9, 1, 3);
+  }
+
+  private tracer(ox: number, oy: number, oz: number, ex: number, ey: number, ez: number, width: number) {
+    const dx = ex - ox, dy = ey - oy, dz = ez - oz, dist = Math.hypot(dx, dy, dz);
+    if (dist < 3) return;
+    const i = this.ti; this.ti = (this.ti + 1) % MAXT;
+    const o = i * 10, t = this.tr;
+    t[o] = ox; t[o + 1] = oy; t[o + 2] = oz; t[o + 3] = dx / dist; t[o + 4] = dy / dist; t[o + 5] = dz / dist; t[o + 6] = dist; t[o + 7] = 0; t[o + 8] = width;
+    this.tAlive[i] = 1;
+  }
+
+  private onShot(m: Match, e: any) {
+    const s: Soldier = e.s;
+    let mx = e.ox, my = e.oy, mz = e.oz;
+    const isPlayerFoot = s.isPlayer && !s.vehicle;
+    if (e.cannon) { /* origin is the muzzle already */ }
+    else if (isPlayerFoot && this.playerMuzzle && this.playerMuzzle(this.v)) { mx = this.v.x; my = this.v.y; mz = this.v.z; }
+    else {
+      const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
+      mx = s.pos.x + fx * 0.95 + Math.cos(s.yaw) * 0.1; my = s.pos.y + s.eye - 0.22 + Math.sin(s.pitch) * 0.9; mz = s.pos.z + fz * 0.95 - Math.sin(s.yaw) * 0.1;
+    }
+    this.tracer(mx, my, mz, e.ex, e.ey, e.ez, e.cannon ? 0.09 : 0.03);
+    const near = !this.far(mx, mz, 220);
+    if (near && !isPlayerFoot) {
+      this.spawn(mx, my, mz, 0, 0, 0, 0.055, e.cannon ? 1.6 : 0.42, e.cannon ? 0.8 : 0.2, 0xfff2b8, 0xffb24a, 0, 0, 3.5);
+      if (!e.cannon && Math.random() < 0.5) this.spawn(mx, my, mz, rnd(0.4), 0.5, rnd(0.4), 0.5, 0.12, 0.5, 0x9a968c, 0x77746e, -0.4, 2.5);
+      if (e.cannon) for (let i = 0; i < this.n(5); i++) this.spawn(mx, my, mz, rnd(2), 0.5 + Math.random(), rnd(2), 0.8, 0.5, 1.4, 0x9a968c, 0x6f6c66, -0.5, 2);
+    }
+    if (isPlayerFoot || e.cannon && s.isPlayer || !this.far(mx, mz, 26)) {
+      this.muzzleLight.position.set(mx, my + 0.1, mz);
+      this.muzzleLight.intensity = e.cannon ? 60 : 16;
+    }
+    if (e.type === 'none' || e.cannon || this.far(e.ex, e.ez, 170)) return;
+    const x = e.ex + e.nx * 0.05, y = e.ey + e.ny * 0.05, z = e.ez + e.nz * 0.05;
+    if (e.type === 'ground') {
+      for (let i = 0; i < this.n(4); i++) this.spawn(x, y, z, rnd(1.6), 1.5 + Math.random() * 2, rnd(1.6), 0.5 + Math.random() * 0.3, 0.12, 0.36, this.dirt, this.dirt2, 5, 2.5);
+      this.spawn(x, y, z, rnd(0.4), 0.7, rnd(0.4), 0.9, 0.25, 0.9, this.dirt, this.dirt2, -0.1, 2);
+      this.mark(x, y, z, e.nx, e.ny, e.nz, 0.11);
+    } else if (e.type === 'water') {
+      for (let i = 0; i < this.n(5); i++) this.spawn(x, WATER_Y + 0.05, z, rnd(1), 3 + Math.random() * 2.5, rnd(1), 0.45, 0.1, 0.22, 0xe6f2f4, 0x9fc4cc, 10, 1);
+    } else if (e.type === 'world') {
+      this.mark(x, y, z, e.nx, e.ny, e.nz, e.mat === 1 ? 0.05 : 0.07);
+      if (e.mat === 2) this.sparks(x, y, z, e.nx, e.ny, e.nz, 5);
+      else {
+        const c = e.mat === 1 ? 0x8a6a45 : e.mat === 3 ? 0xb8a777 : 0xa9a59b;
+        for (let i = 0; i < this.n(4); i++) this.spawn(x, y, z, e.nx * 2 + rnd(1.5), e.ny * 2 + rnd(1.5) + 1, e.nz * 2 + rnd(1.5), 0.45 + Math.random() * 0.3, 0.1, 0.3, c, c, 4, 2.5);
+        if (e.mat === 0) this.sparks(x, y, z, e.nx, e.ny, e.nz, 1);
+      }
+    } else if (e.type === 'vehicle') this.sparks(x, y, z, e.nx, e.ny, e.nz, 6);
+  }
+
+  /** Leave a small dark mark where a round struck. Oldest marks are reused. */
+  private mark(x: number, y: number, z: number, nx: number, ny: number, nz: number, size: number) {
+    if (this.far(x, z, 70)) return;
+    const i = this.bi; this.bi = (this.bi + 1) % MAXB;
+    this.d.set(nx, ny, nz);
+    if (this.d.lengthSq() < 0.5) this.d.set(0, 1, 0);
+    this.q.setFromUnitVectors(Z, this.d.normalize());
+    const sc = size * (0.8 + Math.random() * 0.5);
+    this.m4.compose(this.v.set(x, y, z), this.q, this.s.set(sc, sc * (0.8 + Math.random() * 0.4), 0.012));
+    this.bm.setMatrixAt(i, this.m4);
+    this.bm.instanceMatrix.needsUpdate = true;
+  }
+
+  explosion(x: number, y: number, z: number, r: number) {
+    const k = r / 9;
+    if (this.terrainH) {
+      const gy = this.terrainH(x, z);
+      if (y - gy < 2.5 && gy > 0.1) {
+        const i = this.di; this.di = (this.di + 1) % MAXD;
+        const sc = r * (0.55 + Math.random() * 0.2);
+        this.m4.compose(this.v.set(x, gy + 0.04, z), this.q.setFromAxisAngle(this.d.set(0, 1, 0), Math.random() * 6), this.s.set(sc, 0.02, sc * (0.8 + Math.random() * 0.4)));
+        this.dm.setMatrixAt(i, this.m4);
+        this.dm.instanceMatrix.needsUpdate = true;
+      }
+    }
+    this.boomLight.position.set(x, y + 1.5, z);
+    this.boomLight.intensity = 260 * k;
+    if (this.far(x, z, 320)) return;
+    this.spawn(x, y + 0.6, z, 0, 0, 0, 0.11, 2.5 * k, 8 * k, 0xfffbe0, 0xffc860, 0, 0, 5);
+    // shock ring racing outwards along the ground
+    for (let i = 0; i < this.n(16); i++) { const a = (i / 16) * 6.28; this.spawn(x, y + 0.15, z, Math.cos(a) * 22 * k, 0.2, Math.sin(a) * 22 * k, 0.28, 0.5 * k, 1.5 * k, 0xe9e4d8, 0xb9b2a2, 0, 5); }
+    // embers that keep glowing as they fall
+    for (let i = 0; i < this.n(14); i++) { const a = Math.random() * 6.28, sp = 3 + Math.random() * 8; this.spawn(x, y + 0.5, z, Math.cos(a) * sp, 5 + Math.random() * 9, Math.sin(a) * sp, 1.1 + Math.random() * 0.9, 0.1, 0.04, 0xffd070, 0xff5a1c, 12, 0.5, 3); }
+    // clods of earth thrown up
+    for (let i = 0; i < this.n(10); i++) { const a = Math.random() * 6.28, sp = 2 + Math.random() * 6; this.spawn(x, y + 0.2, z, Math.cos(a) * sp, 6 + Math.random() * 7, Math.sin(a) * sp, 1.3 + Math.random() * 0.6, 0.3 * k, 0.22 * k, this.dirt2, this.dirt2, 16, 0.3); }
+    for (let i = 0; i < this.n(14); i++) {
+      const a = Math.random() * 6.28, sp = 2 + Math.random() * 5 * k;
+      this.spawn(x, y + 0.4, z, Math.cos(a) * sp, 2 + Math.random() * 5 * k, Math.sin(a) * sp, 0.35 + Math.random() * 0.35, 1.3 * k, 2.4 * k, 0xffc24a, 0x53301c, 1, 3, 2.6);
+    }
+    for (let i = 0; i < this.n(18); i++) {
+      const a = Math.random() * 6.28, sp = Math.random() * 3 * k;
+      this.spawn(x + rnd(1.5), y + 0.8 + Math.random() * 1.5, z + rnd(1.5), Math.cos(a) * sp, 1.5 + Math.random() * 3.5, Math.sin(a) * sp, 1.6 + Math.random() * 2, 1.4 * k, 4.2 * k, 0x4a4641, 0x8a8782, -0.6, 1.3);
+    }
+    for (let i = 0; i < this.n(18); i++) {
+      const a = Math.random() * 6.28, sp = 5 + Math.random() * 11;
+      this.spawn(x, y + 0.3, z, Math.cos(a) * sp, 4 + Math.random() * 10, Math.sin(a) * sp, 0.9 + Math.random() * 0.8, 0.16, 0.1, 0x2e2a25, 0x2e2a25, 17, 0.4);
+    }
+    for (let i = 0; i < this.n(12); i++) {
+      const a = (i / 12) * 6.28;
+      this.spawn(x, y + 0.2, z, Math.cos(a) * 9 * k, 0.6, Math.sin(a) * 9 * k, 0.8, 0.8 * k, 2.6 * k, 0xb9a882, 0xa5987a, 0, 4);
+    }
+  }
+
+  update(dt: number, cam: THREE.Camera, m: Match | null) {
+    this.cam.copy(cam.position);
+    this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 320);
+    this.boomLight.intensity = Math.max(0, this.boomLight.intensity - dt * 900);
+
+    // ambient emitters
+    this.ambT -= dt;
+    if (this.ambT <= 0) {
+      this.ambT = 0.22;
+      for (const sm of this.smokers) {
+        if (this.far(sm.x, sm.z, 330)) continue;
+        if (sm.kind === 'stack') this.spawn(sm.x + rnd(0.4), sm.y, sm.z + rnd(0.4), 1.6 + rnd(0.3), 2.6, 0.5, 7, 1.6, 7, 0x6f6c68, 0xb4b6b6, -0.12, 0.25);
+        else {
+          this.spawn(sm.x + rnd(0.5), sm.y, sm.z + rnd(0.5), 0.9 + rnd(0.3), 1.9, 0.3, 4, 0.7, 3.4, 0x2f2c29, 0x77736e, -0.15, 0.3);
+          if (Math.random() < 0.6) this.spawn(sm.x + rnd(0.6), sm.y - 0.5, sm.z + rnd(0.6), 0, 1.3, 0, 0.45, 0.5, 0.15, 0xffb040, 0xd8401c, -1, 0, 2.4);
+        }
+      }
+      if (m) for (const c of m.smokes) {
+        if (this.far(c.x, c.z, 260)) continue;
+        const k = c.life < 4 ? c.life / 4 : 1;
+        for (let i = 0; i < this.n(4); i++) {
+          const a = Math.random() * 6.28, rr = Math.random() * c.r * 0.75;
+          this.spawn(c.x + Math.cos(a) * rr, c.y - 1.2 + Math.random() * 2.6, c.z + Math.sin(a) * rr, rnd(0.5) + 0.3, 0.25 + Math.random() * 0.4, rnd(0.5), 2.6, 3.2 * k, 6.5 * k, 0xe4e6e3, 0xbfc3c1, -0.05, 0.6);
+        }
+      }
+      if (m) for (const v of m.vehicles) {
+        if (this.far(v.pos.x, v.pos.z, 200)) continue;
+        if (!v.alive || v.hp < v.spec.hp * 0.35) this.spawn(v.pos.x + rnd(0.6), v.pos.y + 1.6, v.pos.z + rnd(0.6), rnd(0.4) + 0.8, 2.2, rnd(0.4), 2.6, 0.6, 2.8, 0x2b2927, 0x6c6965, -0.2, 0.4);
+        if (!v.alive && Math.random() < 0.5) this.spawn(v.pos.x + rnd(0.9), v.pos.y + 1.2, v.pos.z + rnd(0.9), 0, 1.5, 0, 0.5, 0.7, 0.2, 0xffb040, 0xd8401c, -1, 0, 2.4);
+        // damage shows in stages: thin grey smoke first, black smoke when critical (above)
+        if (v.alive && v.hp < v.spec.hp * 0.65 && v.hp >= v.spec.hp * 0.35 && Math.random() < 0.5) this.spawn(v.pos.x + rnd(0.5), v.pos.y + 1.5, v.pos.z + rnd(0.5), rnd(0.3) + 0.5, 1.6, rnd(0.3), 1.8, 0.4, 1.6, 0x8a8782, 0xb4b2ae, -0.2, 0.5);
+        const crewed = v.alive && !!v.seats[0];
+        if (crewed && v.type !== 'heli' && v.type !== 'boat' && !this.far(v.pos.x, v.pos.z, 90)) {
+          // exhaust from the rear, heavier under throttle
+          const ex = v.pos.x + Math.sin(v.yaw) * (v.spec.hz + 0.1) + Math.cos(v.yaw) * 0.6, ez = v.pos.z + Math.cos(v.yaw) * (v.spec.hz + 0.1) - Math.sin(v.yaw) * 0.6;
+          if (Math.random() < 0.35 + Math.abs(v.throttle) * 0.5) this.spawn(ex, v.pos.y + 0.7, ez, Math.sin(v.yaw) * 1.5 + rnd(0.3), 0.6, Math.cos(v.yaw) * 1.5 + rnd(0.3), 0.9, 0.15, 0.7 + Math.abs(v.throttle) * 0.5, v.type === 'tank' || v.type === 'apc' ? 0x3a3835 : 0x6f6c68, 0x9a9792, -0.3, 1.5);
+        }
+        if (v.alive && v.type === 'heli' && v.alt < 9 && v.alt > 0.3 && Math.abs(v.lift) + Math.abs(v.speed) > 0.2 && this.terrainH) {
+          // rotor wash: dust or spray pushed out in a ring under a low helicopter
+          const gy = this.terrainH(v.pos.x, v.pos.z), wet = gy < WATER_Y + 0.1;
+          for (let i = 0; i < this.n(3); i++) { const a = Math.random() * 6.28, rr = 3 + Math.random() * 3; this.spawn(v.pos.x + Math.cos(a) * rr, Math.max(gy, WATER_Y) + 0.2, v.pos.z + Math.sin(a) * rr, Math.cos(a) * 7, 0.6, Math.sin(a) * 7, 0.9, 0.6, 2.2, wet ? 0xe6f2f4 : this.dirt, wet ? 0xa8c8ce : this.dirt2, -0.2, 2); }
+        }
+        if (v.alive && v.type === 'boat' && Math.abs(v.speed) > 2) {
+          // bow spray and a V-shaped wake
+          const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+          for (const sd of [-1, 1]) this.spawn(v.pos.x + fx * v.spec.hz * 0.8 + rx * sd * 0.9, WATER_Y + 0.15, v.pos.z + fz * v.spec.hz * 0.8 + rz * sd * 0.9, rx * sd * 3 - fx * 2, 1.6 + Math.random(), rz * sd * 3 - fz * 2, 0.7, 0.3, 0.9, 0xf2f8f9, 0xb6d2d8, 8, 1);
+          for (const sd of [-1, 1]) this.spawn(v.pos.x - fx * v.spec.hz + rx * sd * 0.8, WATER_Y + 0.06, v.pos.z - fz * v.spec.hz + rz * sd * 0.8, rx * sd * 1.6, 0.05, rz * sd * 1.6, 1.8, 0.5, 1.6, 0xe6f2f4, 0x9fc4cc, 0, 0.6);
+        }
+        if (v.alive && Math.abs(v.speed) > 4) {
+          const wet = v.pos.y < 0.2;
+          const bx = v.pos.x + Math.sin(v.yaw) * v.spec.hz, bz = v.pos.z + Math.cos(v.yaw) * v.spec.hz;
+          for (let i = 0; i < 2; i++) this.spawn(bx + rnd(1), v.pos.y + 0.3, bz + rnd(1), rnd(1), 0.8 + Math.random(), rnd(1), wet ? 0.5 : 1.3, 0.5, wet ? 0.9 : 2.2, wet ? 0xe6f2f4 : this.dirt, wet ? 0xa8c8ce : this.dirt2, wet ? 9 : -0.1, 1.5);
+        }
+      }
+    }
+
+    // particles
+    const p = this.p, amb = Math.max(0.2, this.gr.ambientK);
+    for (let i = 0; i < MAXP; i++) {
+      if (!this.alive[i]) continue;
+      const o = i * STRIDE;
+      p[o + 6] -= dt;
+      if (p[o + 6] <= 0) { this.alive[i] = 0; this.pm.setMatrixAt(i, ZERO); continue; }
+      const dr = Math.max(0, 1 - p[o + 17] * dt);
+      p[o + 3] *= dr; p[o + 4] = p[o + 4] * dr - p[o + 16] * dt; p[o + 5] *= dr;
+      p[o] += p[o + 3] * dt; p[o + 1] += p[o + 4] * dt; p[o + 2] += p[o + 5] * dt;
+      const t = 1 - p[o + 6] / p[o + 7];
+      const sc = (p[o + 8] + (p[o + 9] - p[o + 8]) * t) * (t > 0.7 ? (1 - t) / 0.3 : 1);
+      this.q.setFromAxisAngle(AXIS, p[o + 18] + p[o + 19] * t);
+      this.m4.compose(this.v.set(p[o], p[o + 1], p[o + 2]), this.q, this.s.set(sc, sc, sc));
+      this.pm.setMatrixAt(i, this.m4);
+      // glowing particles ignore the day/night dimming and exceed white so they bloom
+      const gl = p[o + 20] > 0 ? (p[o + 20] * (1 - t * 0.7)) / amb : 1;
+      this.pm.setColorAt(i, this.c2.setRGB((p[o + 10] + (p[o + 13] - p[o + 10]) * t) * gl, (p[o + 11] + (p[o + 14] - p[o + 11]) * t) * gl, (p[o + 12] + (p[o + 15] - p[o + 12]) * t) * gl));
+    }
+    this.pm.instanceMatrix.needsUpdate = true;
+    this.pm.instanceColor!.needsUpdate = true;
+    (this.pm.material as THREE.MeshBasicMaterial).color.setScalar(this.gr.ambientK);
+
+    // tracers
+    const tr = this.tr;
+    for (let i = 0; i < MAXT; i++) {
+      if (!this.tAlive[i]) continue;
+      const o = i * 10;
+      tr[o + 7] += 420 * dt;
+      const head = Math.min(tr[o + 6], tr[o + 7]), tail = Math.max(0, tr[o + 7] - 11);
+      if (tail >= tr[o + 6]) { this.tAlive[i] = 0; this.tm.setMatrixAt(i, ZERO); continue; }
+      const mid = (head + tail) / 2;
+      this.d.set(tr[o + 3], tr[o + 4], tr[o + 5]);
+      this.q.setFromUnitVectors(Z, this.d);
+      this.m4.compose(this.v.set(tr[o] + tr[o + 3] * mid, tr[o + 1] + tr[o + 4] * mid, tr[o + 2] + tr[o + 5] * mid), this.q, this.s.set(tr[o + 8], tr[o + 8], Math.max(0.1, head - tail)));
+      this.tm.setMatrixAt(i, this.m4);
+    }
+    this.tm.instanceMatrix.needsUpdate = true;
+  }
+}
+
+function rnd(a: number) { return (Math.random() - 0.5) * 2 * a; }

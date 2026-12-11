@@ -1,0 +1,306 @@
+import * as THREE from 'three/webgpu';
+import { damp } from '../core/math';
+import { TEAMS, type ClassId } from '../config';
+import { GeoAcc, sharedMat } from '../world/Geo';
+import { cosmetic, type Look } from '../core/Career';
+import type { Soldier } from '../sim/Soldier';
+
+/**
+ * Close-range soldier model: separate head, torso, two-segment arms and legs and a weapon, posed every frame
+ * from the simulation state. Arms reach the weapon and legs reach the ground through two-bone IK, so every
+ * stance (standing, crouched, prone, climbing, reloading, sprinting, reviving, wounded) comes from the same rig.
+ * Soldiers further away use the cheaper four-piece model in Views.ts.
+ */
+
+const SKIN = [0xc99b76, 0x8a5e3f, 0xe0b48c, 0x6b4630];
+const GUN = 0x26282a, STEEL = 0x1a1b1c, BOOT = 0x2a2622, BELT = 0x2c2a26;
+const UP_ARM = 0.28, FORE = 0.27, THIGH = 0.44, SHIN = 0.46, HIP_Y = 0.88;
+
+const cache = new Map<string, THREE.BufferGeometry>();
+const cached = (key: string, make: () => GeoAcc) => {
+  let g = cache.get(key);
+  if (!g) cache.set(key, (g = make().build()));
+  return g;
+};
+const dress = (team: number, look?: Look | null) => {
+  const T = TEAMS[team], c = look ? cosmetic('uniform', look.uniform).colors : undefined;
+  return c ? { ...T, uniform: c[0], gear: c[1] } : T;
+};
+const dark = (c: number, k: number) => (((((c >> 16) & 255) * k) | 0) << 16) | (((((c >> 8) & 255) * k) | 0) << 8) | (((c & 255) * k) | 0);
+
+function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
+  const pack = look?.pack ?? 'standard';
+  return cached(`T${team}${cls}${skin}${look?.uniform ?? ''}${pack}`, () => {
+    const T = dress(team, look), a = new GeoAcc(), pouch = dark(T.gear, 0.8);
+    a.box(0, 0.02, 0, 0.36, 0.2, 0.22, T.uniform).box(0, 0.12, 0, 0.385, 0.07, 0.245, BELT);
+    a.box(0.15, 0.08, -0.13, 0.09, 0.12, 0.06, pouch).box(-0.15, 0.08, -0.13, 0.09, 0.12, 0.06, pouch).box(0.2, 0.06, 0.02, 0.06, 0.14, 0.12, pouch);
+    a.box(0, 0.23, 0, 0.33, 0.2, 0.2, T.uniform).box(0, 0.43, 0, 0.42, 0.26, 0.25, T.uniform);
+    a.box(0, 0.38, -0.005, 0.44, 0.3, 0.275, T.gear);
+    for (const x of [-0.11, 0, 0.11]) a.box(x, 0.3, -0.155, 0.085, 0.14, 0.045, pouch);
+    a.box(0.25, 0.5, 0, 0.14, 0.12, 0.2, T.uniform).box(-0.25, 0.5, 0, 0.14, 0.12, 0.2, T.uniform);
+    a.box(0.325, 0.47, 0, 0.02, 0.1, 0.12, T.accent).box(-0.325, 0.47, 0, 0.02, 0.1, 0.12, T.accent);
+    a.box(0, 0.58, 0, 0.1, 0.08, 0.1, SKIN[skin]);
+    // faction silhouette: the Coalition wears hard shoulder armour, the Federation a wrapped scarf and a thigh rig
+    if (team === 0) a.box(0.27, 0.565, 0, 0.17, 0.05, 0.23, T.gear).box(-0.27, 0.565, 0, 0.17, 0.05, 0.23, T.gear).box(0, 0.53, 0.1, 0.3, 0.1, 0.06, T.gear);
+    else a.box(0, 0.575, 0, 0.25, 0.075, 0.25, dark(T.accent, 0.75)).box(0.06, 0.5, -0.135, 0.12, 0.1, 0.03, dark(T.accent, 0.75)).box(-0.21, 0.0, 0.0, 0.07, 0.2, 0.14, pouch);
+    if (pack === 'light') a.box(0, 0.4, 0.17, 0.4, 0.3, 0.06, T.gear).box(0.16, 0.2, 0.19, 0.1, 0.12, 0.08, 0x4a5236).box(-0.16, 0.2, 0.19, 0.1, 0.12, 0.08, 0x4a5236);
+    else if (pack === 'radio') a.box(0, 0.4, 0.23, 0.3, 0.42, 0.18, 0x3a4034).box(0.1, 0.78, 0.28, 0.015, 0.55, 0.015, STEEL).box(-0.08, 0.63, 0.25, 0.08, 0.05, 0.08, STEEL);
+    else if (pack === 'ruck') a.box(0, 0.38, 0.27, 0.42, 0.56, 0.26, T.gear).box(0, 0.7, 0.27, 0.36, 0.12, 0.2, 0x4a5236).box(0, 0.1, 0.3, 0.4, 0.14, 0.14, 0x6b6a4a);
+    else if (pack === 'aid') a.box(0, 0.38, 0.22, 0.36, 0.36, 0.17, 0xb9412f).box(0, 0.38, 0.31, 0.18, 0.06, 0.02, 0xe6e4da).box(0, 0.38, 0.31, 0.06, 0.18, 0.02, 0xe6e4da);
+    else if (pack === 'tools') a.box(0, 0.44, 0.2, 0.4, 0.16, 0.14, 0x6b5a3c).box(0, 0.24, 0.2, 0.4, 0.16, 0.14, 0x5b4a33).box(0.24, 0.3, 0.2, 0.04, 0.5, 0.04, 0x77797a);
+    else if (cls === 'support') a.box(0, 0.36, 0.25, 0.42, 0.5, 0.22, T.gear).box(0, 0.12, 0.27, 0.3, 0.16, 0.16, 0x4a5236).box(0, 0.66, 0.25, 0.34, 0.1, 0.16, 0x6b6a4a).box(0.05, 0.4, -0.15, 0.36, 0.05, 0.03, 0xb08d3c, 0, 0, 0.5);
+    else if (cls === 'medic') a.box(0, 0.38, 0.22, 0.34, 0.4, 0.17, 0xe6e4da).box(0, 0.38, 0.31, 0.2, 0.07, 0.02, 0x3f9a55).box(0, 0.38, 0.31, 0.07, 0.2, 0.02, 0x3f9a55).box(-0.2, 0.1, 0.06, 0.1, 0.16, 0.16, 0xe6e4da);
+    else if (cls === 'engineer') a.box(0, 0.36, 0.22, 0.36, 0.4, 0.17, T.gear).box(0.2, 0.34, 0.22, 0.05, 0.6, 0.05, 0x77797a).box(0.2, 0.66, 0.22, 0.12, 0.05, 0.16, 0x4a4d50).box(0, 0.13, 0.13, 0.4, 0.09, 0.08, 0xd9b23a);
+    else a.box(0, 0.36, 0.22, 0.34, 0.42, 0.17, T.gear).box(0, 0.62, 0.22, 0.3, 0.1, 0.14, 0x6b6a4a).box(0.19, 0.3, 0.22, 0.06, 0.2, 0.1, pouch);
+    return a;
+  });
+}
+
+function headGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
+  const helmet = look?.helmet ?? 'standard';
+  return cached(`H${team}${cls}${skin}${look?.uniform ?? ''}${helmet}`, () => {
+    const T = dress(team, look), a = new GeoAcc();
+    a.box(0, 0.13, 0, 0.2, 0.23, 0.22, SKIN[skin]).box(0, 0.16, -0.112, 0.15, 0.03, 0.01, 0x241f1b).box(0, 0.1, -0.12, 0.04, 0.06, 0.03, dark(SKIN[skin], 0.92));
+    if (helmet === 'cap') a.box(0, 0.26, 0.01, 0.23, 0.07, 0.25, T.uniform).box(0, 0.24, -0.16, 0.2, 0.02, 0.12, T.uniform);
+    else if (helmet === 'boonie') a.box(0, 0.27, 0, 0.23, 0.08, 0.25, T.uniform).box(0, 0.24, 0, 0.4, 0.02, 0.42, T.uniform);
+    else if (helmet === 'beret') a.box(0.02, 0.27, 0, 0.27, 0.06, 0.28, T.accent).box(0.1, 0.25, 0.02, 0.14, 0.05, 0.24, T.accent).box(-0.07, 0.29, -0.12, 0.05, 0.05, 0.02, 0xd9b23a);
+    else if (helmet === 'visor') a.box(0, 0.27, 0, 0.29, 0.15, 0.31, T.gear).box(0, 0.19, -0.14, 0.24, 0.08, 0.04, 0x2b3a44).box(0, 0.205, 0, 0.31, 0.03, 0.33, 0x232527);
+    else if (team === 0) {
+      // low helmet with a brim, ear protection and a mount on the brow
+      a.box(0, 0.265, 0, 0.28, 0.13, 0.3, 0x4a5a3c).box(0, 0.205, -0.02, 0.31, 0.03, 0.35, 0x43523a).box(0, 0.33, 0, 0.2, 0.03, 0.22, 0x4a5a3c);
+      a.box(0.13, 0.13, 0.02, 0.05, 0.1, 0.1, 0x2c2f31).box(-0.13, 0.13, 0.02, 0.05, 0.1, 0.1, 0x2c2f31).box(0, 0.28, -0.16, 0.06, 0.05, 0.03, 0x232527);
+    } else {
+      // tall ridged helmet with goggles pushed up and a neck cloth
+      a.box(0, 0.275, 0.01, 0.25, 0.17, 0.27, 0x7a6845).box(0, 0.37, 0, 0.06, 0.05, 0.24, 0x5b4a33).box(0, 0.18, 0.13, 0.25, 0.14, 0.04, 0x6b5a3c);
+      a.box(0, 0.3, -0.135, 0.2, 0.055, 0.03, 0x232527).box(0, 0.3, -0.15, 0.16, 0.035, 0.01, 0x6f8a9a);
+    }
+    if (cls === 'engineer' && helmet === 'standard') a.box(0, 0.235, 0, 0.29, 0.035, 0.31, 0xd9b23a);
+    if (cls === 'medic' && helmet === 'standard') a.box(0.142, 0.27, 0, 0.01, 0.07, 0.07, 0xe6e4da).box(-0.142, 0.27, 0, 0.01, 0.07, 0.07, 0xe6e4da);
+    return a;
+  });
+}
+
+const upperArmGeo = (team: number, look?: Look | null) => cached(`UA${team}${look?.uniform ?? ''}`, () => {
+  const T = dress(team, look);
+  return new GeoAcc().box(0, -0.14, 0, 0.11, 0.3, 0.12, T.uniform).box(0, -0.26, 0.035, 0.1, 0.08, 0.06, T.gear);
+});
+const foreArmGeo = (team: number, skin: number, look?: Look | null) => cached(`FA${team}${skin}${look?.uniform ?? ''}`, () => {
+  const T = dress(team, look);
+  return new GeoAcc().box(0, -0.12, 0, 0.095, 0.26, 0.1, T.uniform).box(0, -0.235, 0, 0.1, 0.03, 0.105, dark(T.uniform, 0.75)).box(0, -0.3, 0, 0.085, 0.1, 0.09, team === 0 ? BOOT : SKIN[skin]);
+});
+const thighGeo = (team: number, look?: Look | null) => cached(`TH${team}${look?.uniform ?? ''}`, () => {
+  const T = dress(team, look);
+  return new GeoAcc().box(0, -0.21, 0, 0.17, 0.46, 0.2, T.uniform).box(0, -0.42, -0.085, 0.14, 0.1, 0.05, T.gear);
+});
+const shinGeo = (team: number, look?: Look | null) => cached(`SH${team}${look?.uniform ?? ''}`, () => {
+  const T = dress(team, look);
+  return new GeoAcc().box(0, -0.18, 0, 0.14, 0.36, 0.16, T.uniform).box(0, -0.39, -0.03, 0.16, 0.14, 0.27, BOOT).box(0, -0.455, -0.03, 0.165, 0.025, 0.28, 0x191715).box(0, -0.3, 0, 0.15, 0.08, 0.17, BOOT);
+});
+
+/** Third-person weapon, grip at the origin, barrel along -Z. */
+function gunGeo(cls: ClassId) {
+  return cached(`G${cls}`, () => {
+    const a = new GeoAcc();
+    if (cls === 'support') {
+      a.box(0, 0.04, -0.14, 0.065, 0.11, 0.5, GUN).box(0, 0.05, -0.5, 0.05, 0.06, 0.28, 0x3a3d40).box(0, 0.055, -0.82, 0.024, 0.024, 0.36, STEEL).box(0, 0.03, 0.24, 0.05, 0.11, 0.28, 0x5a4632);
+      a.box(0, -0.09, -0.14, 0.13, 0.14, 0.15, 0x4a5236).box(0, -0.07, 0.03, 0.04, 0.12, 0.05, GUN).box(0.03, -0.1, -0.74, 0.014, 0.2, 0.014, STEEL, 0, 0, -0.3).box(-0.03, -0.1, -0.74, 0.014, 0.2, 0.014, STEEL, 0, 0, 0.3).box(0, 0.12, -0.12, 0.03, 0.04, 0.1, STEEL);
+    } else if (cls === 'medic') {
+      a.box(0, 0.04, -0.08, 0.05, 0.1, 0.32, 0x3d4a3a).box(0, 0.045, -0.3, 0.04, 0.055, 0.16, GUN).box(0, 0.05, -0.44, 0.02, 0.02, 0.14, STEEL).box(0, 0.035, 0.17, 0.03, 0.06, 0.2, GUN);
+      a.box(0, -0.12, -0.1, 0.03, 0.2, 0.045, STEEL).box(0, -0.07, 0.02, 0.04, 0.12, 0.05, GUN).box(0, 0.11, -0.08, 0.03, 0.035, 0.08, STEEL);
+    } else {
+      const eng = cls === 'engineer';
+      a.box(0, 0.04, -0.1, 0.05, 0.1, 0.4, GUN).box(0, 0.045, -0.4, 0.046, 0.068, eng ? 0.2 : 0.26, eng ? 0x3a3d40 : 0x4c5340).box(0, 0.055, eng ? -0.58 : -0.66, 0.022, 0.022, eng ? 0.18 : 0.28, STEEL).box(0, 0.055, eng ? -0.68 : -0.8, 0.03, 0.03, 0.05, STEEL);
+      a.box(0, 0.03, 0.22, 0.045, 0.1, 0.26, eng ? GUN : 0x4c5340).box(0, -0.1, -0.12, 0.035, 0.17, 0.07, STEEL, -0.15, 0, 0).box(0, -0.07, 0.02, 0.04, 0.12, 0.05, GUN, 0.25, 0, 0).box(0, 0.115, -0.12, 0.03, 0.04, 0.09, STEEL).box(0, 0.1, -0.5, 0.012, 0.05, 0.012, STEEL);
+    }
+    return a;
+  });
+}
+
+const _d = new THREE.Vector3(), _n = new THREE.Vector3(), _p = new THREE.Vector3(), _u = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _f = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _t = new THREE.Vector3(), _t2 = new THREE.Vector3(), _pole = new THREE.Vector3();
+
+/** Two-bone IK. `upper` hangs along its local -Y from its own position; `lower` is its child at (0, -a, 0). Both end up pointing so the chain's tip reaches `target` (in the space of upper's parent), bending towards `pole`. */
+export function solveLimb(upper: THREE.Object3D, lower: THREE.Object3D, target: THREE.Vector3, a: number, b: number, pole: THREE.Vector3) {
+  _d.subVectors(target, upper.position);
+  let L = _d.length();
+  if (L < 1e-5) { _d.set(0, -1, 0); L = 1e-5; }
+  _d.multiplyScalar(1 / L);
+  L = Math.min(a + b - 0.002, Math.max(Math.abs(a - b) + 0.02, L));
+  const A = Math.acos(Math.min(1, Math.max(-1, (a * a + L * L - b * b) / (2 * a * L))));
+  _n.crossVectors(_d, pole);
+  if (_n.lengthSq() < 1e-6) _n.set(1, 0, 0);
+  _n.normalize();
+  _p.crossVectors(_n, _d);
+  _u.copy(_d).multiplyScalar(Math.cos(A)).addScaledVector(_p, Math.sin(A));
+  _y.copy(_u).negate();
+  _z.crossVectors(_n, _y);
+  _m.makeBasis(_n, _y, _z);
+  upper.quaternion.setFromRotationMatrix(_m);
+  _f.copy(_d).multiplyScalar(L).addScaledVector(_u, -a).multiplyScalar(1 / b);
+  lower.rotation.set(Math.atan2(-_f.dot(_z), -_f.dot(_y)), 0, 0);
+}
+
+export interface RigInput {
+  dt: number; t: number;
+  /** 0 … 1 blends supplied by the owner (shared with the far model) */
+  lie: number; prone: number; crouch: number; move: number; kick: number;
+  /** another soldier is being revived by this one */
+  reviving: boolean;
+  /** terrain height lookup for foot placement */
+  ground: (x: number, z: number) => number;
+}
+
+export class SoldierRig {
+  root = new THREE.Group();
+  private hips = new THREE.Group();
+  private spine = new THREE.Group();
+  private head: THREE.Mesh;
+  private gun: THREE.Mesh;
+  private armU: THREE.Mesh[] = []; private armL: THREE.Mesh[] = [];
+  private legU: THREE.Mesh[] = []; private legL: THREE.Mesh[] = [];
+  private turn = 0; private lastYaw = 0; private ready = 1; private sprintK = 0; private reloadK = 0; private climbK = 0; private reviveK = 0;
+  private hand = [new THREE.Vector3(), new THREE.Vector3()];
+  private foot = [new THREE.Vector3(), new THREE.Vector3()];
+
+  constructor(s: Soldier, look: Look | null) {
+    const skin = s.id % SKIN.length, M = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, sharedMat); m.castShadow = true; return m; };
+    this.spine.add(M(torsoGeo(s.team, s.cls, skin, look)));
+    this.head = M(headGeo(s.team, s.cls, skin, look));
+    this.head.position.set(0, 0.6, 0);
+    this.gun = M(gunGeo(s.cls));
+    this.gun.rotation.order = 'YXZ';
+    this.spine.add(this.head, this.gun);
+    for (let i = 0; i < 2; i++) {
+      const sx = i ? 1 : -1;
+      const u = M(upperArmGeo(s.team, look)), l = M(foreArmGeo(s.team, skin, look));
+      u.position.set(sx * 0.25, 0.47, 0); l.position.set(0, -UP_ARM, 0);
+      u.add(l); this.spine.add(u);
+      this.armU.push(u); this.armL.push(l);
+      const tu = M(thighGeo(s.team, look)), tl = M(shinGeo(s.team, look));
+      tu.position.set(sx * 0.1, 0, 0); tl.position.set(0, -THIGH, 0);
+      tu.add(tl); this.hips.add(tu);
+      this.legU.push(tu); this.legL.push(tl);
+    }
+    this.hips.add(this.spine);
+    this.root.add(this.hips);
+    this.lastYaw = s.yaw;
+  }
+
+  update(s: Soldier, I: RigInput) {
+    const { dt, t } = I;
+    const down = s.state !== 'alive', lie = I.lie, pk = I.prone * (1 - lie), ck = I.crouch * (1 - lie) * (1 - pk), mv = I.move;
+    const faceDown = s.id % 2 === 0;
+    const sprint = s.sprinting && !down ? 1 : 0;
+    this.sprintK = damp(this.sprintK, sprint, 9, dt);
+    this.reloadK = damp(this.reloadK, s.reloadT > 0 && !down ? 1 : 0, 9, dt);
+    this.climbK = damp(this.climbK, s.climbing && !down ? 1 : 0, 10, dt);
+    this.reviveK = damp(this.reviveK, I.reviving ? 1 : 0, 8, dt);
+    // weapon up while fighting, lowered when it has been quiet for a while
+    const calm = t - s.lastShotT > 5 && t - s.lastHurtT > 5 && !s.isPlayer;
+    this.ready = damp(this.ready, calm ? 0 : 1, 4, dt);
+    // shuffle the feet when turning on the spot
+    let dy = s.yaw - this.lastYaw; this.lastYaw = s.yaw;
+    if (dy > Math.PI) dy -= Math.PI * 2; else if (dy < -Math.PI) dy += Math.PI * 2;
+    this.turn += Math.min(0.5, Math.abs(dy)) * 2.4;
+    const turning = Math.min(1, Math.abs(dy) / Math.max(dt, 1e-3) / 2.5) * (1 - mv);
+
+    const flat = Math.max(lie, pk), sk = this.sprintK;
+    const breath = Math.sin(t * 1.7 + s.id) * 0.012 * (1 - flat);
+    // ---- pelvis and spine
+    const hipDrop = ck * 0.38 + this.reviveK * 0.36 * (1 - ck);
+    const bounce = Math.abs(Math.cos(s.walkPhase)) * (0.03 + sk * 0.03) * mv;
+    const hx = lie * (faceDown ? -(Math.PI / 2 - 0.06) : Math.PI / 2 - 0.08) - pk * (Math.PI / 2 - 0.1);
+    this.hips.rotation.set(hx, Math.sin(s.walkPhase) * 0.07 * mv * (1 - flat), -s.lean * 0.2 * (1 - lie) + Math.sin(s.walkPhase) * 0.035 * mv * (1 - flat));
+    let hipY = HIP_Y - hipDrop + bounce;
+    const lean = (0.1 * ck + sk * 0.3 + mv * 0.06 + this.reviveK * 0.5 + this.climbK * 0.1) * (1 - flat);
+    this.spine.rotation.set(-lean + breath, -Math.sin(s.walkPhase) * 0.12 * mv * (1 - flat) + (1 - this.ready) * 0.12 * (1 - flat), 0);
+    if (s.state === 'down') this.spine.rotation.z = Math.sin(t * 2.6 + s.id) * 0.05;
+    const bodyPitch = hx + this.spine.rotation.x;
+
+    // ---- feet (root space), then legs
+    const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw);
+    let lowest = 0;
+    for (let i = 0; i < 2; i++) {
+      const sx = i ? 1 : -1, ph = s.walkPhase + (i ? Math.PI : 0), f = this.foot[i];
+      const stride = (0.3 + sk * 0.2) * mv;
+      let fz = Math.cos(ph) * stride, fy = Math.max(0, Math.sin(ph)) * (0.13 + sk * 0.1) * mv;
+      fy += Math.max(0, Math.sin(this.turn + (i ? Math.PI : 0))) * 0.07 * turning;
+      // kneel: one foot forward, the other tucked back
+      fz += (ck + this.reviveK * (1 - ck)) * (i ? 0.26 : -0.2);
+      f.set(sx * (0.11 + ck * 0.05), fy, fz + 0.02);
+      const wx = s.pos.x + f.x * cy + f.z * sy, wz = s.pos.z - f.x * sy + f.z * cy;
+      const g = I.ground(wx, wz) - s.pos.y;
+      if (Math.abs(g) < 0.45 && !s.climbing) { f.y += g; lowest = Math.min(lowest, g); }
+    }
+    hipY += lowest * 0.8;
+    this.hips.position.set(0, hipY * (1 - flat) + flat * (lie > pk ? 0.17 : 0.2), pk * 0.55);
+    _q.copy(this.hips.quaternion).invert();
+    for (let i = 0; i < 2; i++) {
+      const sx = i ? 1 : -1;
+      if (flat > 0.5) {
+        // lying: legs trail behind, crawling when prone and moving, loose when down
+        const crawl = pk > 0.5 ? Math.sin(s.walkPhase * 0.8 + i * Math.PI) * 0.16 * mv : 0;
+        _t.set(sx * (0.13 + lie * 0.1), -(THIGH + SHIN) * (0.97 - Math.abs(crawl) * 0.4 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.16 : 0)), -0.04 - Math.max(0, crawl) * 0.5 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.3 : 0) * (faceDown ? -0.3 : 1));
+      } else if (this.climbK > 0.5) {
+        const step = Math.sin(s.pos.y * 4 + i * Math.PI);
+        _t.set(sx * 0.12, -0.62 + step * 0.16, -0.2);
+      } else {
+        _t.copy(this.foot[i]).sub(this.hips.position).applyQuaternion(_q);
+        _t.y += 0.03;
+      }
+      _pole.set(sx * 0.15, 0.1, -1);
+      solveLimb(this.legU[i], this.legL[i], _t, THIGH, SHIN, _pole);
+    }
+
+    // ---- weapon (spine space)
+    const g = this.gun, rd = this.ready, rk = this.reloadK, cl = Math.max(this.climbK, this.reviveK);
+    const reloadSwing = s.reloadT > 0 ? Math.sin(s.reloadT * 3.2) : 0;
+    let gx = 0.13, gy = 0.36 - (1 - rd) * 0.1, gz = -0.27;
+    let rx = s.pitch - bodyPitch - (1 - rd) * 0.55, ry = (1 - rd) * 0.5, rz = 0;
+    // sprint: carried across the chest
+    gx += sk * -0.05; gy += sk * -0.04; gz += sk * 0.04; rx = rx * (1 - sk) + 0.45 * sk; ry = ry * (1 - sk) + 0.95 * sk;
+    // reload: tilt the weapon up and roll it towards the support hand
+    rx += rk * 0.35; rz += rk * 0.5; gy += rk * 0.04;
+    // prone: weapon out in front of the head, along the ground
+    gx += pk * -0.02; gy += pk * 0.4; gz += pk * 0.1;
+    if (lie > 0.02) { gx += lie * 0.42; gy += lie * -0.2; gz += lie * (faceDown ? -0.12 : 0.1); rx = rx * (1 - lie) + (faceDown ? 1.5 : -1.5) * lie; ry += lie * 1.2; }
+    // slung on the back while climbing or treating a casualty
+    if (cl > 0.01) { gx += (-0.13 - gx) * cl; gy += (0.34 - gy) * cl; gz += (0.2 - gz) * cl; rx = rx * (1 - cl) + 1.2 * cl; ry = ry * (1 - cl); rz = rz * (1 - cl) + 0.5 * cl; }
+    gz += I.kick * 0.035; rx += I.kick * 0.05;
+    g.position.set(gx, gy, gz);
+    g.rotation.set(rx, ry, rz);
+    g.updateMatrix();
+
+    // ---- hands
+    const R = this.hand[1], Lh = this.hand[0];
+    R.set(0, -0.03, 0.02).applyMatrix4(g.matrix);
+    Lh.set(0, 0.0, s.cls === 'medic' ? -0.24 : -0.34).applyMatrix4(g.matrix);
+    if (rk > 0.01) { _t.set(-0.12, 0.12, -0.16); Lh.lerp(_t, rk * (0.5 + 0.5 * reloadSwing)); }
+    if (cl > 0.01) {
+      const up = this.climbK >= this.reviveK;
+      for (let i = 0; i < 2; i++) {
+        const sx = i ? 1 : -1;
+        if (up) _t.set(sx * 0.17, 0.72 + Math.sin(s.pos.y * 4 + i * Math.PI) * 0.16, -0.36);
+        else _t.set(sx * 0.13, 0.02 + Math.sin(t * 6 + i * 2) * 0.04, -0.5);
+        this.hand[i].lerp(_t, cl);
+      }
+    }
+    if (lie > 0.02) {
+      // wounded: one hand to the body, the other out; dead: both loose
+      _t.set(-0.42, 0.34, faceDown ? -0.16 : 0.12); _t2.set(0.1, 0.28, faceDown ? -0.2 : -0.22);
+      if (s.state === 'down') _t2.y += Math.sin(t * 2.6 + s.id) * 0.03; else _t2.set(0.44, 0.2, faceDown ? -0.14 : 0.1);
+      Lh.lerp(_t, lie); R.lerp(_t2, lie);
+    }
+    for (let i = 0; i < 2; i++) {
+      const sx = i ? 1 : -1;
+      _pole.set(sx * 0.7, -1, 0.35 + pk * 0.6);
+      solveLimb(this.armU[i], this.armL[i], this.hand[i], UP_ARM, FORE + 0.02, _pole);
+    }
+
+    // ---- head: follows the aim, glances around when calm
+    const look = (1 - rd) * Math.sin(t * 0.6 + s.id * 1.7) * 0.5 * (1 - flat);
+    _e.set((s.pitch - bodyPitch) * (1 - lie) * 0.85 + pk * 0.25 - this.reviveK * 0.2, look - this.spine.rotation.y, 0);
+    this.head.quaternion.setFromEuler(_e);
+  }
+}

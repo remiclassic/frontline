@@ -1,0 +1,266 @@
+import { terrainMat } from '../render/Look';
+import * as THREE from 'three/webgpu';
+import { fbm, vnoise, smoothstep, lerp, hash2 } from '../core/math';
+import { WORLD_HALF, MAP_HALF, WATER_Y, MAP, heightFn, riverX, roadDist, trenchDist, fieldAt, FIELDS, SITES, forestMask, siteDist, seaAt } from './Layout';
+import type { PaletteKey } from './MapDef';
+
+const G = 2.5;
+const N = Math.round((WORLD_HALF * 2) / G) + 1;
+const CHUNK_CELLS = 40;
+
+const col = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+/** Default (temperate) palette; a map definition overrides any subset. */
+const BASE_PALETTE: Record<PaletteKey, number> = {
+  grassA: 0x6c8f3c, grassB: 0x8aa648, dry: 0xa9a55c, forest: 0x4d6a33,
+  dirt: 0x9c8459, dirtDark: 0x7d6846, rock: 0x8b8474, rockHi: 0xa7a297,
+  sand: 0xb8a878, wet: 0x5f6648, fieldA: 0xc2a85a, fieldB: 0x8f9a44, fieldC: 0x7a6240,
+  hq: 0x97886a, village: 0x9d9684, depot: 0x8d8f90, farm: 0x8f7a55, trench: 0x6e5a3e, peak: 0xa7a297,
+};
+const C = {} as Record<PaletteKey, number[]>;
+const SITE_COL: Record<string, PaletteKey> = { hq: 'hq', village: 'village', blocks: 'village', compound: 'village', depot: 'depot', farm: 'farm', outpost: 'hq', ruins: 'hq' };
+function loadPalette() {
+  for (const k of Object.keys(BASE_PALETTE) as PaletteKey[]) C[k] = col(MAP.palette[k] ?? BASE_PALETTE[k]);
+}
+const tmp = [0, 0, 0];
+function mix(a: number[], b: number[], t: number) {
+  a[0] += (b[0] - a[0]) * t; a[1] += (b[1] - a[1]) * t; a[2] += (b[2] - a[2]) * t;
+}
+
+/** Heightfield terrain: owns height data, biome colours and chunked render meshes. */
+export class Terrain {
+  heights = new Float32Array(N * N);
+  colors = new Float32Array(N * N * 3);
+  readonly n = N;
+  readonly step = G;
+  meshes: THREE.Mesh[] = [];
+
+  generate() {
+    loadPalette();
+    const h = this.heights;
+    for (let j = 0; j < N; j++) {
+      const z = -WORLD_HALF + j * G;
+      for (let i = 0; i < N; i++) h[j * N + i] = heightFn(-WORLD_HALF + i * G, z);
+    }
+    for (let j = 0; j < N; j++) {
+      const z = -WORLD_HALF + j * G;
+      for (let i = 0; i < N; i++) {
+        const x = -WORLD_HALF + i * G;
+        const k = j * N + i;
+        const hx = h[j * N + Math.min(N - 1, i + 1)] - h[j * N + Math.max(0, i - 1)];
+        const hz = h[Math.min(N - 1, j + 1) * N + i] - h[Math.max(0, j - 1) * N + i];
+        const slope = Math.hypot(hx, hz) / (2 * G);
+        this.biome(x, z, h[k], slope);
+        this.colors[k * 3] = tmp[0]; this.colors[k * 3 + 1] = tmp[1]; this.colors[k * 3 + 2] = tmp[2];
+      }
+    }
+  }
+
+  private biome(x: number, z: number, h: number, slope: number) {
+    const n1 = fbm(x * 0.02, z * 0.02, 3, 7);
+    tmp[0] = C.grassA[0]; tmp[1] = C.grassA[1]; tmp[2] = C.grassA[2];
+    mix(tmp, C.grassB, smoothstep(0.3, 0.7, n1));
+    mix(tmp, C.dry, smoothstep(0.52, 0.72, fbm(x * 0.008 + 9, z * 0.008, 2, 21)) * 0.8);
+    mix(tmp, C.forest, smoothstep(0.5, 0.6, forestMask(x, z)) * 0.7);
+    const f = fieldAt(x, z);
+    if (f >= 0) {
+      const fd = FIELDS[f];
+      const u = fd[4] === 0 ? z : x;
+      const stripe = Math.floor(u / 2.6) & 1;
+      const base = f % 3 === 0 ? C.fieldA : f % 3 === 1 ? C.fieldB : C.fieldC;
+      mix(tmp, base, 0.9);
+      if (stripe) mix(tmp, C.dirtDark, 0.35);
+    }
+    for (const s of SITES) {
+      const d = Math.hypot(x - s.x, z - s.z);
+      if (d < s.r + 6) {
+        const ck = SITE_COL[s.kind];
+        if (ck) mix(tmp, C[ck], smoothstep(s.r * (s.kind === 'village' ? 0.72 : 0.8) + 4, s.r * 0.55, d + (n1 - 0.5) * 14) * 0.9);
+      }
+    }
+    if (MAP.paint) for (const p of MAP.paint) {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < p.r && C[p.key]) mix(tmp, C[p.key], smoothstep(p.r, p.r * 0.55, d + (n1 - 0.5) * 8) * 0.95);
+    }
+    const rd = roadDist(x, z);
+    if (rd < 6) mix(tmp, C.dirt, smoothstep(4.6, 2.2, rd + (vnoise(x * 0.4, z * 0.4, 3) - 0.5) * 1.6));
+    if (Math.abs(x) < 170 && Math.abs(z) < 150) {
+      const td = trenchDist(x, z);
+      if (td < 4.5) mix(tmp, C.trench, smoothstep(4.5, 2, td));
+    }
+    mix(tmp, C.rock, smoothstep(0.55, 0.95, slope));
+    const dr = Math.abs(x - riverX(z));
+    if (dr < 19) mix(tmp, C.sand, smoothstep(19, 11, dr));
+    if (MAP.terrain.coast || MAP.terrain.ponds) { if (h < 1.9) mix(tmp, C.sand, smoothstep(1.9, 0.7, h) * (seaAt(x, z) > 0.02 || h < 1.2 ? 1 : 0)); }
+    if (h < WATER_Y + 0.25) mix(tmp, C.wet, smoothstep(0.25, -0.5, h));
+    const pl = MAP.terrain.peakLine ?? 44;
+    if (h > 24) mix(tmp, C.rock, smoothstep(24, 36, h));
+    if (h > pl) mix(tmp, C.peak, smoothstep(pl, pl + 22, h));
+  }
+
+  /** Exact height of the rendered triangle surface. */
+  heightAt(x: number, z: number): number {
+    let fx = (x + WORLD_HALF) / G, fz = (z + WORLD_HALF) / G;
+    if (fx < 0) fx = 0; else if (fx > N - 1.001) fx = N - 1.001;
+    if (fz < 0) fz = 0; else if (fz > N - 1.001) fz = N - 1.001;
+    const i = fx | 0, j = fz | 0;
+    fx -= i; fz -= j;
+    const h = this.heights, k = j * N + i;
+    const h00 = h[k], h10 = h[k + 1], h01 = h[k + N], h11 = h[k + N + 1];
+    if (fx + fz <= 1) return h00 + (h10 - h00) * fx + (h01 - h00) * fz;
+    return h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
+  }
+
+  /** March a ray across the heightfield. Returns hit distance or maxDist. */
+  raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number, step = 1.5): number {
+    let t = 0, prev = 0;
+    while (t < maxDist) {
+      t = Math.min(maxDist, t + step);
+      const y = oy + dy * t;
+      if (y > 80 && dy >= 0) return maxDist;
+      if (y < this.heightAt(ox + dx * t, oz + dz * t)) {
+        let a = prev, b = t;
+        for (let i = 0; i < 6; i++) {
+          const m = (a + b) * 0.5;
+          if (oy + dy * m < this.heightAt(ox + dx * m, oz + dz * m)) b = m; else a = m;
+        }
+        return a;
+      }
+      prev = t;
+      if (t > 40) step = Math.max(step, 2.5);
+    }
+    return maxDist;
+  }
+
+  dispose(scene: THREE.Scene) {
+    for (const m of this.meshes) { scene.remove(m); m.geometry.dispose(); }
+    this.meshes.length = 0;
+  }
+
+  buildMeshes(scene: THREE.Scene) {
+    const chunks = Math.ceil((N - 1) / CHUNK_CELLS);
+    for (let cj = 0; cj < chunks; cj++) for (let ci = 0; ci < chunks; ci++) { const mesh = this.buildChunk(ci, cj); scene.add(mesh); this.meshes.push(mesh); }
+  }
+
+  /**
+   * Recompute heights, colours and meshes for one rectangle of the world. The editor calls this many times a second
+   * while a brush stroke is in progress, instead of regenerating the whole battlefield.
+   */
+  patch(scene: THREE.Scene, x0: number, z0: number, x1: number, z1: number) {
+    const cl = (v: number) => (v < 0 ? 0 : v > N - 1 ? N - 1 : v);
+    const ia = cl(Math.floor((x0 + WORLD_HALF) / G) - 1), ib = cl(Math.ceil((x1 + WORLD_HALF) / G) + 1);
+    const ja = cl(Math.floor((z0 + WORLD_HALF) / G) - 1), jb = cl(Math.ceil((z1 + WORLD_HALF) / G) + 1);
+    const h = this.heights;
+    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) h[j * N + i] = heightFn(-WORLD_HALF + i * G, -WORLD_HALF + j * G);
+    for (let j = cl(ja - 1); j <= cl(jb + 1); j++) for (let i = cl(ia - 1); i <= cl(ib + 1); i++) {
+      const k = j * N + i;
+      const hx = h[j * N + Math.min(N - 1, i + 1)] - h[j * N + Math.max(0, i - 1)], hz = h[Math.min(N - 1, j + 1) * N + i] - h[Math.max(0, j - 1) * N + i];
+      this.biome(-WORLD_HALF + i * G, -WORLD_HALF + j * G, h[k], Math.hypot(hx, hz) / (2 * G));
+      this.colors[k * 3] = tmp[0]; this.colors[k * 3 + 1] = tmp[1]; this.colors[k * 3 + 2] = tmp[2];
+    }
+    const chunks = Math.ceil((N - 1) / CHUNK_CELLS), cc = (v: number) => Math.max(0, Math.min(chunks - 1, Math.floor(v / CHUNK_CELLS)));
+    for (let cj = cc(ja - 2); cj <= cc(jb + 1); cj++) for (let ci = cc(ia - 2); ci <= cc(ib + 1); ci++) {
+      const idx = cj * chunks + ci, old = this.meshes[idx];
+      if (!old) continue;
+      scene.remove(old); old.geometry.dispose();
+      const mesh = this.buildChunk(ci, cj);
+      scene.add(mesh); this.meshes[idx] = mesh;
+    }
+  }
+
+  private buildChunk(ci: number, cj: number): THREE.Mesh {
+    const mat = terrainMat;
+    const cells = N - 1;
+    const h = this.heights, c = this.colors;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), nrm = new THREE.Vector3();
+    {
+      const i0 = ci * CHUNK_CELLS, j0 = cj * CHUNK_CELLS;
+      const i1 = Math.min(cells, i0 + CHUNK_CELLS), j1 = Math.min(cells, j0 + CHUNK_CELLS);
+      const tris = (i1 - i0) * (j1 - j0) * 2;
+      const pos = new Float32Array(tris * 9), nor = new Float32Array(tris * 9), colr = new Float32Array(tris * 9);
+      let p = 0;
+      const tri = (ia: number, ib: number, ic: number, seed: number) => {
+        const ids = [ia, ib, ic];
+        const vx: number[] = [], vy: number[] = [], vz: number[] = [];
+        for (let q = 0; q < 3; q++) {
+          const id = ids[q];
+          vx.push(-WORLD_HALF + (id % N) * G); vz.push(-WORLD_HALF + Math.floor(id / N) * G); vy.push(h[id]);
+        }
+        a.set(vx[1] - vx[0], vy[1] - vy[0], vz[1] - vz[0]);
+        b.set(vx[2] - vx[0], vy[2] - vy[0], vz[2] - vz[0]);
+        nrm.crossVectors(a, b).normalize();
+        const j = 0.94 + hash2(ia, seed, 77) * 0.12;
+        const r = (c[ia * 3] + c[ib * 3] + c[ic * 3]) / 3 * j;
+        const g = (c[ia * 3 + 1] + c[ib * 3 + 1] + c[ic * 3 + 1]) / 3 * j;
+        const bl = (c[ia * 3 + 2] + c[ib * 3 + 2] + c[ic * 3 + 2]) / 3 * j;
+        for (let q = 0; q < 3; q++) {
+          pos[p] = vx[q]; pos[p + 1] = vy[q]; pos[p + 2] = vz[q];
+          nor[p] = nrm.x; nor[p + 1] = nrm.y; nor[p + 2] = nrm.z;
+          // blend the surface type across the face (soft road and field edges) but keep a little per-face tone
+          const id = ids[q];
+          colr[p] = (c[id * 3] * 0.7 + r * 0.3 / j) * j; colr[p + 1] = (c[id * 3 + 1] * 0.7 + g * 0.3 / j) * j; colr[p + 2] = (c[id * 3 + 2] * 0.7 + bl * 0.3 / j) * j;
+          p += 3;
+        }
+      };
+      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+        const k = j * N + i;
+        tri(k, k + N, k + 1, 1);
+        tri(k + 1, k + N, k + N + 1, 2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colr, 3));
+      geo.computeBoundingSphere();
+      geo.computeBoundingBox();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      return mesh;
+    }
+  }
+
+  /** Top-down image of the playable area (1 px per metre before scaling) for tactical maps. */
+  renderMap(size: number): HTMLCanvasElement {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = size;
+    const ctx = cv.getContext('2d')!;
+    const img = ctx.createImageData(size, size);
+    const d = img.data;
+    const toS = (v: number) => Math.round(255 * Math.pow(Math.min(1, Math.max(0, v)), 1 / 2.2));
+    for (let py = 0; py < size; py++) {
+      const z = -MAP_HALF + ((py + 0.5) / size) * MAP_HALF * 2;
+      for (let px = 0; px < size; px++) {
+        const x = -MAP_HALF + ((px + 0.5) / size) * MAP_HALF * 2;
+        const fi = (x + WORLD_HALF) / G, fj = (z + WORLD_HALF) / G;
+        const i = Math.min(N - 2, fi | 0), j = Math.min(N - 2, fj | 0);
+        const tx = fi - i, tz = fj - j;
+        const k = j * N + i;
+        const s = (o: number) => lerp(lerp(this.colors[k * 3 + o], this.colors[(k + 1) * 3 + o], tx), lerp(this.colors[(k + N) * 3 + o], this.colors[(k + N + 1) * 3 + o], tx), tz);
+        const hh = this.heightAt(x, z);
+        const shade = 1 + (this.heightAt(x - 3, z - 3) - this.heightAt(x + 3, z + 3)) * 0.07;
+        let r = s(0) * shade, g = s(1) * shade, b = s(2) * shade;
+        // tactical tint: slightly desaturated and cooled
+        const l = (r + g + b) / 3;
+        r = lerp(r, l, 0.35) * 0.9; g = lerp(g, l, 0.3) * 0.95; b = lerp(b, l, 0.25);
+        if (hh < WATER_Y) { r = 0.09; g = 0.2; b = 0.3; }
+        else if (Math.abs((hh % 4) - 2) > 1.92) { r *= 0.86; g *= 0.86; b *= 0.86; }
+        const o = (py * size + px) * 4;
+        d[o] = toS(r); d[o + 1] = toS(g); d[o + 2] = toS(b); d[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv;
+  }
+
+  /** True where scatter vegetation may grow. */
+  isWild(x: number, z: number) {
+    return siteDist(x, z) > 8 && roadDist(x, z) > 6.5 && Math.abs(x - riverX(z)) > 15 && fieldAt(x, z) < 0;
+  }
+
+  /** Order-independent fingerprint of the generated heights, for reproducibility checks. */
+  fingerprint() {
+    let a = 2166136261;
+    for (let i = 0; i < this.heights.length; i += 7) a = Math.imul(a ^ Math.round(this.heights[i] * 1000), 16777619);
+    return a >>> 0;
+  }
+}

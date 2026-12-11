@@ -1,0 +1,974 @@
+import { SQUAD_NAMES } from '../config';
+import { clamp, rand, gauss, dampAngle, angleDiff, yawTo } from '../core/math';
+import { RADIO, RADIO2 } from '../config';
+import { HQ, MAP_HALF, WATER_Y } from '../world/Layout';
+import type { Ladder } from '../world/Dynamic';
+import type { Collider, RayHit } from '../world/Colliders';
+import type { Match } from './Match';
+import type { Soldier } from './Soldier';
+import type { Vehicle, VehicleAI } from './Vehicle';
+
+export enum AIState { Idle, Move, Attack, Defend, SeekCover, Capture, Follow, Revive, Retreat, Respawn }
+export const AI_STATE_NAMES = ['Idle', 'Moving', 'Attacking', 'Defending', 'Seeking cover', 'Capturing', 'Following', 'Reviving', 'Retreating', 'Respawning'];
+export type OrderType = 'none' | 'follow' | 'attack' | 'defend' | 'hold' | 'regroup';
+
+export class AIBrain {
+  state = AIState.Respawn;
+  passive = false;
+  homeX = 0; homeZ = 0;
+  goal = -1; gx = 0; gz = 0;
+  path: number[] = []; pi = 0; destX = 1e9; destZ = 1e9; repathT = 0;
+  mx = 0; mz = 0;
+  target: Soldier | null = null; seen = false; lastSeenT = -99; lkx = 0; lkz = 0; reactT = 0;
+  burst = 4; pauseT = 0;
+  strafe = 0; strafeT = 0; crouchNow = false;
+  coverX = 0; coverZ = 0; coverT = 0;
+  thinkT = Math.random() * 0.3;
+  stuckT = 0; sx = 0; sz = 0; stuck = 0; sideT = 0; sideDir = 1;
+  order: OrderType = 'none'; ox = 0; oz = 0; oObj = -1;
+  reviveTarget: Soldier | null = null;
+  retreatT = 0; lastRetreat = -99;
+  holdT = 0; wanderT = 0; wx = 0; wz = 0; lookYaw = 0; idleT = 0;
+  assist: Soldier | null = null; assistT = 0; assistDone = false;
+  nadeT = rand(8, 30);
+  skill = rand(0.85, 1.2);
+  /** personality: how the soldier bends the squad's orders */
+  /** currently ignoring the squad's objective */
+  rogue = false;
+  trait: 'steady' | 'bold' | 'cautious' | 'lone' = (['steady', 'steady', 'steady', 'bold', 'bold', 'cautious', 'cautious', 'lone'] as const)[(Math.random() * 8) | 0];
+  aimMul = 1; reactMul = 1;
+  /** ladder being used: 0 walking to it, 1 climbing, 2 on top, 3 coming down */
+  lad: Ladder | null = null; ladPhase = 0; ladT = rand(4, 20); ladUntil = 0;
+  smokeT = 0;
+
+  onSpawn(t: number) {
+    this.state = AIState.Idle;
+    this.idleT = t + rand(0.4, 1.6);
+    this.target = null; this.seen = false;
+    this.path.length = 0; this.destX = 1e9;
+    this.goal = -1; this.holdT = 0; this.wanderT = 0;
+    this.reviveTarget = null; this.retreatT = 0;
+    this.stuck = 0; this.burst = 3;
+    this.lad = null; this.ladPhase = 0;
+  }
+}
+
+const _hit: RayHit = { t: 0, nx: 0, ny: 0, nz: 0, mat: 0 };
+const _near: Collider[] = [];
+const _p = { x: 0, z: 0 };
+
+/** Lightweight soldier AI: staggered "think" (perception + state choice), per-frame "act" (steer, aim, fire). */
+export class AISystem {
+  private budget = 0;
+
+  constructor(private m: Match) {
+    // training dummies stand on a firing range in front of the player's HQ
+    const pt = m.opts.playerTeam, sg = pt === 0 ? 1 : -1;
+    let i = 0;
+    for (const s of m.teams[1 - pt]) {
+      if (!s.ai || !s.ai.passive) continue;
+      s.ai.homeX = HQ[pt].x + sg * (48 + (i % 4) * 16);
+      s.ai.homeZ = HQ[pt].z + (i - 3.5) * 8;
+      i++;
+    }
+  }
+
+  update(dt: number) {
+    const m = this.m;
+    this.budget = 3;
+    const p = m.player;
+    for (const s of m.soldiers) {
+      const b = s.ai;
+      if (!b) continue;
+      if (s.state === 'dead') {
+        b.state = AIState.Respawn;
+        if (s.respawnT <= 0 && (m.tickets[s.team] > 0 || m.opts.training)) this.respawn(s, b);
+        continue;
+      }
+      if (s.state === 'down') continue;
+      if (s.vehicle) {
+        const v = s.vehicle;
+        if (v.ai && v.driver === s) this.drive(s, b, v, dt);
+        else if (!(v.ai && v.driver && v.driver.ai) && (p.vehicle !== v || p.state !== 'alive')) m.exitVehicle(s);
+        continue;
+      }
+      b.thinkT -= dt;
+      if (b.thinkT <= 0) {
+        const far = s.dist2(p) > 160 * 160;
+        b.thinkT = (far ? 0.5 : 0.22) + Math.random() * 0.1;
+        this.think(s, b);
+      }
+      this.act(s, b, dt);
+    }
+  }
+
+  private respawn(s: Soldier, b: AIBrain) {
+    const m = this.m;
+    if (b.passive) {
+      s.spawnCount = 0;
+      m.spawn(s, 'hq');
+      s.pos.set(b.homeX, m.terrain.heightAt(b.homeX, b.homeZ), b.homeZ);
+      s.yaw = yawTo(HQ[m.opts.playerTeam].x - b.homeX, 0);
+      return;
+    }
+    this.assignGoal(s, b, HQ[s.team].x, HQ[s.team].z);
+    const mine = s.team === m.player.team && s.squad === m.player.squad;
+    const pts = m.spawnPoints(s.team).filter((q) => q.ok && (q.kind !== 'rally' || mine));
+    let best = pts[0], bd = 1e9;
+    const followPlayer = (b.order === 'follow' || b.order === 'regroup') && m.player.state !== 'dead';
+    const tx = followPlayer ? m.player.pos.x : b.gx, tz = followPlayer ? m.player.pos.z : b.gz;
+    if (s.spawnCount === 0 && mine) { m.spawn(s, 'hq'); return; }
+    for (const q of pts) {
+      const d = Math.hypot(q.x - tx, q.z - tz) + (q.obj >= 0 ? rand(0, 40) : rand(0, 25));
+      if (d < bd) { bd = d; best = q; }
+    }
+    // everyone rolls out from base at the start; later, a long walk is a reason to go back for a vehicle
+    const ride = !(mine && b.order !== 'none' && b.order !== 'attack');
+    if (s.spawnCount === 0 || (ride && bd > 170 && Math.random() < 0.6 && m.vehicles.some((v) => v.alive && v.home.team === s.team && v.type !== 'truck' && !v.reserved && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 8 && (!v.occupied || (v.ai && m.time < v.ai.wait))))) best = pts[0];
+    m.spawn(s, best.key);
+    if (best.kind === 'hq' && ride) this.tryMount(s, b);
+  }
+
+  /** Freshly spawned at HQ: crew a waiting vehicle when the objective is a long walk away. */
+  private tryMount(s: Soldier, b: AIBrain) {
+    const m = this.m, t = m.time;
+    if (m.opts.training) return;
+    const cmd = m.commanders[s.team], er = cmd?.errand;
+    if (er && !(s.team === m.player.team && s.squad === m.player.squad) && Math.hypot(er.truck.pos.x - s.pos.x, er.truck.pos.z - s.pos.z) < 90) { cmd.crewTruck(s, er.truck, er.job, er.tx, er.tz); if (s.vehicle) return; }
+    if (b.goal < 0) this.assignGoal(s, b);
+    if (b.goal < 0) return;
+    const o = m.objectives[b.goal];
+    if (!o || Math.hypot(o.def.x - s.pos.x, o.def.z - s.pos.z) < 140) return;
+    for (const v of m.vehicles) {
+      if (!v.alive || v.home.team !== s.team || v.type === 'truck' || v.reserved) continue;
+      if (Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > (v.spec.move === 'air' ? 16 : 8)) continue;
+      if (!v.occupied) {
+        if (v.spec.move === 'air' && Math.hypot(o.def.x - s.pos.x, o.def.z - s.pos.z) < 230) continue;
+        let sea: number[] | null = null;
+        if (v.spec.move === 'water') {
+          // a boat is only worth taking when it can put us ashore close to the objective
+          if (Math.hypot(v.pos.x - s.pos.x, v.pos.z - s.pos.z) > 95) continue;
+          sea = this.waterPath(v.pos.x, v.pos.z, o.def.x, o.def.z);
+          // the landing has to cut the walk at least in half
+          if (!sea || sea.length < 8 || Math.hypot(sea[sea.length - 2] - o.def.x, sea[sea.length - 1] - o.def.z) > Math.min(170, Math.hypot(o.def.x - s.pos.x, o.def.z - s.pos.z) * 0.55)) continue;
+        }
+        if (Math.random() > (v.spec.gun ? 0.75 : 0.5)) continue;
+        if (!m.enterVehicle(s, v)) continue;
+        v.ai = { wait: t + (v.spec.move === 'air' ? rand(8, 12) : rand(5, 9)), goal: b.goal, dx: 1e9, dz: 1e9, path: sea ?? [], pi: 0, repathT: 0, stuckT: 0, sx: v.pos.x, sz: v.pos.z, backT: 0, backDir: 1, fails: 0, scanT: 0, target: null, aimT: 0, burst: 4, pauseT: 0, holdT: 0 };
+        if (s.team === m.player.team) m.radio(s.team, s, RADIO2.mount);
+        return;
+      }
+      if (v.ai && v.driver && v.driver.ai && t < v.ai.wait && v.freeSeat() >= 0 && m.enterVehicle(s, v)) { this.setGoal(b, v.ai.goal); return; }
+    }
+  }
+
+  private dismount(v: Vehicle, all: boolean) {
+    for (const o of [...v.seats]) if (o && o.ai && (all || o !== v.driver)) this.m.exitVehicle(o);
+    if (all) { v.ai = null; v.throttle = 0; v.steerIn = 0; }
+  }
+
+  /** Nearest visible enemy for a vehicle crew. */
+  private scan(s: Soldier, range: number): Soldier | null {
+    const m = this.m, r = range * m.vis;
+    let best: Soldier | null = null, bd = r * r;
+    for (const e of m.enemiesOf(s.team)) {
+      if (e.state !== 'alive') continue;
+      const d = s.dist2(e);
+      if (d < bd && this.los(s, e)) { bd = d; best = e; }
+    }
+    return best;
+  }
+
+  /** AI helicopter pilot: wait for passengers, climb, fly straight to a landing spot short of the objective, set down, everybody out. */
+  private fly(s: Soldier, b: AIBrain, v: Vehicle, dt: number) {
+    const m = this.m, t = m.time, a = v.ai!;
+    v.throttle = 0; v.steerIn = 0; v.lift = 0;
+    if (t < a.wait) return;
+    if (a.tx === undefined && !a.ret && v.alt < 1) {
+      // nobody aboard yet: hold on the pad a little longer, then give the aircraft up
+      if (!v.seats.some((q) => q && q !== s)) {
+        a.waits = (a.waits ?? 0) + 1;
+        if (a.waits > 3) { this.dismount(v, true); return; }
+        a.wait = t + 6; return;
+      }
+      m.radio(s.team, s, RADIO2.liftoff);
+    }
+    const o = m.objectives[a.goal];
+    if (a.tx === undefined) {
+      // landing zone: open, dry ground on our side of the objective
+      const hq = HQ[s.team];
+      const ox = o ? o.def.x : 0, oz = o ? o.def.z : 0, l = Math.hypot(hq.x - ox, hq.z - oz) || 1;
+      a.tx = ox; a.tz = oz;
+      for (let i = 0; i < 16; i++) {
+        const r = (o ? o.def.r : 20) + rand(18, 45), sp = rand(-0.9, 0.9);
+        const [x, z] = m.nav.nearestFree(ox + ((hq.x - ox) / l * Math.cos(sp) - (hq.z - oz) / l * Math.sin(sp)) * r, oz + ((hq.z - oz) / l * Math.cos(sp) + (hq.x - ox) / l * Math.sin(sp)) * r);
+        if (m.terrain.heightAt(x, z) < 0.6) continue;
+        m.col.near(x, z, 7, _near);
+        if (_near.length) continue;
+        a.tx = x; a.tz = z; break;
+      }
+      a.holdT = t + 75;
+    }
+    const dx = a.tx! - v.pos.x, dz = a.tz! - v.pos.z, d = Math.hypot(dx, dz);
+    const landing = d < (a.ret ? 7 : 22) || t > a.holdT || v.hp < v.spec.hp * 0.3;
+    if (!landing) {
+      v.lift = v.alt < 30 ? 1 : v.alt > 42 ? -0.4 : 0;
+      const diff = angleDiff(v.yaw, yawTo(dx, dz));
+      v.steerIn = clamp(diff * 2, -1, 1);
+      // ease off so we arrive slow enough to set down
+      const want = v.alt < 14 ? 0 : Math.min(v.spec.maxSpeed, d * 0.28 + 4) * (Math.abs(diff) > 0.6 ? 0.3 : 1);
+      v.throttle = v.speed < want - 1 ? 1 : v.speed > want + 1 ? -1 : 0;
+      return;
+    }
+    v.throttle = v.speed > 1.5 ? -1 : v.speed < -1.5 ? 1 : 0;
+    v.lift = Math.abs(v.speed) < 7 ? -0.75 : 0;
+    if (v.alt < 0.6 && Math.abs(v.speed) < 3) {
+      v.speed = 0;
+      if (a.ret) {
+        // back on the pad: wait for the next group and take them where they are going
+        a.ret = false; a.tx = undefined; a.waits = 0; a.wait = t + rand(9, 13);
+        this.assignGoal(s, b, v.pos.x, v.pos.z);
+        if (b.goal >= 0) a.goal = b.goal;
+        if (Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > 16) this.dismount(v, true);
+        return;
+      }
+      const carried = v.seats.some((q) => q && q !== s);
+      if (carried) m.radio(s.team, s, RADIO2.lz);
+      if (carried && v.hp > v.spec.hp * 0.5) {
+        // passengers out, pilot stays in and goes back for more
+        this.dismount(v, false);
+        a.ret = true; a.tx = v.home.x; a.tz = v.home.z; a.holdT = t + 110; a.wait = t + 2.5;
+        m.radio(s.team, s, RADIO2.rtb);
+      } else this.dismount(v, true);
+    }
+  }
+
+  // ---- boats -----------------------------------------------------------------------------------
+  private sea: Uint8Array | null = null;
+  private static readonly SC = 8; // metres per water cell
+  /** Coarse grid of water deep enough to float in, built once per match. */
+  private seaGrid() {
+    if (this.sea) return this.sea;
+    const C = AISystem.SC, N = Math.ceil((MAP_HALF * 2) / C), g = new Uint8Array(N * N), m = this.m;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = -MAP_HALF + (i + 0.5) * C, z = -MAP_HALF + (j + 0.5) * C;
+      let ok = true;
+      for (let k = 0; k < 4 && ok; k++) if (m.terrain.heightAt(x + (k & 1 ? 3 : -3), z + (k & 2 ? 3 : -3)) > WATER_Y - 0.55) ok = false;
+      if (ok) { m.col.near(x, z, 4, _near); if (_near.some((c) => c.y0 < WATER_Y + 1.5)) ok = false; }
+      g[j * N + i] = ok ? 1 : 0;
+    }
+    return (this.sea = g);
+  }
+  /** Route over water from a boat to the floating cell closest to a target on land. Null when there is no water route. */
+  waterPath(x0: number, z0: number, tx: number, tz: number): number[] | null {
+    const C = AISystem.SC, N = Math.ceil((MAP_HALF * 2) / C), g = this.seaGrid();
+    const ci = (x: number) => clamp(Math.floor((x + MAP_HALF) / C), 0, N - 1);
+    let start = -1, sd = 1e9;
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+      const i = ci(x0) + di, j = ci(z0) + dj;
+      if (i < 0 || j < 0 || i >= N || j >= N || !g[j * N + i]) continue;
+      const d = di * di + dj * dj; if (d < sd) { sd = d; start = j * N + i; }
+    }
+    if (start < 0) return null;
+    const prev = new Int32Array(N * N).fill(-2), q = [start];
+    prev[start] = -1;
+    let best = start, bd = 1e9;
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h], i = c % N, j = (c / N) | 0;
+      const d = Math.hypot(-MAP_HALF + (i + 0.5) * C - tx, -MAP_HALF + (j + 0.5) * C - tz);
+      if (d < bd) { bd = d; best = c; }
+      for (let k = 0; k < 8; k++) {
+        const di = [1, -1, 0, 0, 1, 1, -1, -1][k], dj = [0, 0, 1, -1, 1, -1, 1, -1][k], ni = i + di, nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
+        const n = nj * N + ni;
+        if (!g[n] || prev[n] !== -2) continue;
+        if (di && dj && (!g[j * N + ni] || !g[nj * N + i])) continue; // no cutting corners past a headland
+        prev[n] = c; q.push(n);
+      }
+    }
+    const out: number[] = [];
+    for (let c = best; c !== -1; c = prev[c]) out.unshift(-MAP_HALF + ((c % N) + 0.5) * C, -MAP_HALF + (((c / N) | 0) + 0.5) * C);
+    return out;
+  }
+
+  /** AI coxswain: follow the water route, run the bow up to the shore nearest the objective, everybody out. */
+  private sail(s: Soldier, v: Vehicle, dt: number) {
+    const m = this.m, t = m.time, a = v.ai!;
+    v.throttle = 0; v.steerIn = 0;
+    if (t < a.wait) return;
+    if (a.holdT === 0) { a.holdT = t + 150; a.sx = v.pos.x; a.sz = v.pos.z; m.radio(s.team, s, RADIO2.boat); }
+    while (a.pi < a.path.length - 2 && Math.hypot(a.path[a.pi] - v.pos.x, a.path[a.pi + 1] - v.pos.z) < 11) a.pi += 2;
+    const wx = a.path[a.pi], wz = a.path[a.pi + 1], last = a.pi >= a.path.length - 2;
+    const d = Math.hypot(wx - v.pos.x, wz - v.pos.z);
+    a.stuckT += dt;
+    if (a.stuckT > 4) { if (Math.hypot(v.pos.x - a.sx, v.pos.z - a.sz) < 3) a.fails += 2; a.stuckT = 0; a.sx = v.pos.x; a.sz = v.pos.z; }
+    if ((last && d < 9) || a.fails > 3 || t > a.holdT || v.hp < v.spec.hp * 0.3) {
+      if (Math.abs(v.speed) > 2) { v.throttle = -1; return; }
+      v.speed = 0;
+      m.radio(s.team, s, RADIO2.ashore);
+      this.dismount(v, true);
+      return;
+    }
+    const diff = angleDiff(v.yaw, yawTo(wx - v.pos.x, wz - v.pos.z));
+    v.steerIn = clamp(diff * 2.4, -1, 1);
+    const want = v.spec.maxSpeed * (1 - 0.7 * Math.min(1, Math.abs(diff) / 1.1)) * (last ? Math.min(1, d / 30 + 0.25) : 1);
+    v.throttle = v.speed < want ? 1 : v.speed > want + 2 ? -1 : 0;
+  }
+
+  // ---- ladders ---------------------------------------------------------------------------------
+  /** Runs before the usual behaviour. Returns true while the soldier is on the rungs and nothing else should move it. */
+  private ladder(s: Soldier, b: AIBrain, dt: number): boolean {
+    const m = this.m, t = m.time, L = b.lad!;
+    const fx = -Math.sin(L.yaw), fz = -Math.cos(L.yaw);
+    const busy = b.state === AIState.Move || b.state === AIState.Follow || b.state === AIState.Revive || b.state === AIState.Retreat;
+    switch (b.ladPhase) {
+      case 0: {
+        if (busy || t > b.ladUntil) { b.lad = null; b.ladT = t + 20; return false; }
+        // the foot of the ladder sits inside the structure's footprint: path to open ground beside it, then walk straight in
+        const [ax, az] = m.nav.nearestFree(L.x - fx * 2.6, L.z - fz * 2.6);
+        b.wx = ax; b.wz = az; b.wanderT = t + 5; b.crouchNow = false;
+        if (Math.hypot(L.x - s.pos.x, L.z - s.pos.z) < 5 && Math.abs(s.pos.y - L.y0) < 1.6 && (b.state === AIState.Defend || b.state === AIState.Capture)) b.ladPhase = 4;
+        return false;
+      }
+      case 4: {
+        const bx = L.x - fx * 0.5, bz = L.z - fz * 0.5, dx = bx - s.pos.x, dz = bz - s.pos.z, d = Math.hypot(dx, dz);
+        if (d < 0.45 || t > b.ladUntil) { b.ladPhase = 1; return true; }
+        const st = Math.min(d, 3.2 * dt);
+        s.pos.x += (dx / d) * st; s.pos.z += (dz / d) * st;
+        s.pos.y = m.groundAt(s.pos.x, s.pos.z, s.pos.y + 0.4);
+        s.yaw = dampAngle(s.yaw, yawTo(dx, dz), 9, dt); s.speed = 3.2; s.sprinting = false; s.crouch = false; s.walkPhase += 3.2 * dt * 1.9;
+        return true;
+      }
+      case 1:
+        s.climbing = true; s.crouch = false; s.prone = false; s.sprinting = false;
+        s.pos.x = L.x; s.pos.z = L.z; s.yaw = L.yaw; s.pitch = 0;
+        s.pos.y += 2.4 * dt; s.speed = 2.4; s.walkPhase += dt * 6;
+        if (s.pos.y >= L.y1) {
+          s.pos.x = L.x + fx * 1.15; s.pos.z = L.z + fz * 1.15; s.pos.y = L.y1 + 0.03;
+          s.climbing = false; b.ladPhase = 2; b.ladUntil = t + rand(50, 100);
+          const hq = HQ[1 - s.team];
+          b.lookYaw = yawTo(hq.x - s.pos.x, hq.z - s.pos.z);
+        }
+        return true;
+      case 2:
+        if (busy || t > b.ladUntil || s.pos.y < L.y1 - 1) {
+          if (s.pos.y < L.y1 - 1) { b.lad = null; b.ladT = t + 30; return false; } // knocked or walked off
+          b.ladPhase = 3; s.pos.x = L.x; s.pos.z = L.z; s.pos.y = L.y1 - 0.4;
+        }
+        return b.ladPhase === 3;
+      default:
+        s.climbing = true; s.crouch = false; s.prone = false;
+        s.pos.x = L.x; s.pos.z = L.z; s.yaw = L.yaw; s.pitch = 0;
+        s.pos.y -= 3 * dt; s.speed = 3; s.walkPhase += dt * 7;
+        if (s.pos.y <= L.y0 + 0.05) {
+          s.pos.x = L.x - fx * 0.8; s.pos.z = L.z - fz * 0.8;
+          s.pos.y = m.groundAt(s.pos.x, s.pos.z, L.y0 + 0.5);
+          s.climbing = false; b.lad = null; b.ladT = t + rand(40, 80); b.destX = 1e9; b.repathT = 0;
+        }
+        return true;
+    }
+  }
+  /** A defender with nothing to shoot at looks for a free ladder close by: high ground is worth the climb. */
+  private seekLadder(s: Soldier, b: AIBrain) {
+    const m = this.m, t = m.time;
+    b.ladT = t + rand(9, 18);
+    if (m.opts.training || b.passive || b.order === 'follow' || b.order === 'regroup' || b.order === 'hold') return;
+    if (!(s.cls === 'support' || b.trait === 'cautious' || Math.random() < 0.45)) return;
+    for (const L of m.dyn.ladders) {
+      if (Math.hypot(L.x - s.pos.x, L.z - s.pos.z) > 42 || Math.abs(L.y0 - s.pos.y) > 2.5) continue;
+      if (m.teams[s.team].some((o) => o !== s && o.ai && o.ai.lad === L)) continue;
+      b.lad = L; b.ladPhase = 0; b.ladUntil = t + 16;
+      if (s.team === m.player.team && s.dist2(m.player) < 60 * 60) m.radio(s.team, s, RADIO2.perch);
+      return;
+    }
+  }
+
+  private driveTo(v: Vehicle, a: VehicleAI, tx: number, tz: number, dt: number): boolean {
+    const m = this.m, t = m.time;
+    if (t < a.backT) { v.throttle = -1; v.steerIn = a.backDir; return true; }
+    if ((Math.abs(tx - a.dx) > 6 || Math.abs(tz - a.dz) > 6 || a.pi >= a.path.length) && t >= a.repathT) {
+      a.path = m.nav.findPath(v.pos.x, v.pos.z, tx, tz, true);
+      a.pi = 0; a.dx = tx; a.dz = tz; a.repathT = t + 3;
+    }
+    let wx = tx, wz = tz;
+    while (a.pi < a.path.length) {
+      wx = a.path[a.pi]; wz = a.path[a.pi + 1];
+      if (Math.hypot(wx - v.pos.x, wz - v.pos.z) < 7 && a.pi < a.path.length - 2) a.pi += 2; else break;
+    }
+    if (a.pi >= a.path.length) { wx = tx; wz = tz; }
+    const diff = angleDiff(v.yaw, yawTo(wx - v.pos.x, wz - v.pos.z));
+    v.steerIn = clamp(diff * 2.2, -1, 1);
+    let maxS = v.spec.maxSpeed * (1 - 0.65 * Math.min(1, Math.abs(diff) / 1.2));
+    // things that were not there when the route was planned: parked or wrecked vehicles, and our own infantry
+    {
+      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), look = 7 + Math.abs(v.speed) * 0.9;
+      for (const o of m.vehicles) {
+        if (o === v || o.spec.move === 'air' && o.alt > 4) continue;
+        const ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, ahead = ox * fx + oz * fz;
+        if (ahead < 0 || ahead > look + o.spec.hz) continue;
+        const side = ox * fz - oz * fx; // + means the obstacle is to our left
+        const gap = v.spec.hx + Math.max(o.spec.hx, o.spec.hz) + 0.8;
+        if (Math.abs(side) > gap) continue;
+        v.steerIn = clamp(v.steerIn + (side >= 0 ? -1 : 1) * (1.2 - Math.abs(side) / gap), -1, 1);
+        maxS = Math.min(maxS, ahead < 5 + o.spec.hz ? 1.5 : v.spec.maxSpeed * 0.4);
+      }
+      const mates = m.teams[v.team < 0 ? 0 : v.team];
+      for (let i = 0; i < mates.length; i++) {
+        const o = mates[i];
+        if (o.state === 'dead' || o.vehicle) continue;
+        const ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, ahead = ox * fx + oz * fz;
+        if (ahead < v.spec.hz || ahead > v.spec.hz + 4 + Math.abs(v.speed) * 0.6 || Math.abs(ox * fz - oz * fx) > v.spec.hx + 0.6) continue;
+        maxS = Math.min(maxS, 0.5); // wait for the man to clear the road
+      }
+    }
+    v.throttle = v.speed < maxS ? 1 : v.speed > maxS + 3 ? -1 : 0;
+    // facing well away from the route: stop and pivot on the spot instead of swinging wide into scenery
+    if (Math.abs(diff) > 0.75) {
+      v.throttle = v.speed > 1 ? -1 : 0;
+      v.steerIn = 0;
+      if (Math.abs(v.speed) < 2.5) { v.yaw += Math.sign(diff) * Math.min(Math.abs(diff), v.spec.turn * 0.9 * dt); a.stuckT = 0; a.sx = v.pos.x; a.sz = v.pos.z; }
+    }
+    // progress check: little ground covered in the last few seconds means we are wedged
+    a.stuckT += dt;
+    if (a.stuckT > 2.5) {
+      if (Math.hypot(v.pos.x - a.sx, v.pos.z - a.sz) < 3.5) { a.fails++; a.backT = t + 1.8; a.backDir = diff > 0 ? -1 : 1; a.repathT = 0; a.dx = 1e9; }
+      else if (a.fails > 0 && Math.hypot(v.pos.x - a.sx, v.pos.z - a.sz) > 12) a.fails--;
+      a.stuckT = 0; a.sx = v.pos.x; a.sz = v.pos.z;
+    }
+    return a.fails < 5;
+  }
+
+  /** AI driver: carry the crew towards the objective, dismount short of it; armored vehicles stay crewed and engage. */
+  private drive(s: Soldier, b: AIBrain, v: Vehicle, dt: number) {
+    const m = this.m, t = m.time, a = v.ai!;
+    if (a.job) {
+      // supply truck errand: drive out, build or restock the outpost, then carry on as infantry
+      v.throttle = 0; v.steerIn = 0;
+      if (t < a.wait) return;
+      const d = Math.hypot(a.tx! - v.pos.x, a.tz! - v.pos.z);
+      const ok = d > 13 && v.hp > v.spec.hp * 0.3 && this.driveTo(v, a, a.tx!, a.tz!, dt);
+      if (ok) return;
+      const job = a.job;
+      this.dismount(v, true);
+      v.speed = 0;
+      {
+        // short of the destination (blocked or shot up): still set the outpost up here if the ground allows it
+        s.yaw = d < 30 ? yawTo(a.tx! - s.pos.x, a.tz! - s.pos.z) : v.yaw + 1.57;
+        if (job === 'fob' && m.buildFob(s)) v.idleT = 95; // could not build: the truck is recovered to base soon
+        const f = m.fobNear(s.team, s.pos.x, s.pos.z, 30);
+        if (f) m.unloadSupplies(s, f);
+      }
+      return;
+    }
+    if (v.spec.move === 'air') { this.fly(s, b, v, dt); return; }
+    if (v.spec.move === 'water') { this.sail(s, v, dt); return; }
+    const o = m.objectives[a.goal];
+    if (!o || v.hp < v.spec.hp * 0.25) { this.dismount(v, true); return; }
+    v.throttle = 0; v.steerIn = 0;
+    if (t < a.wait) return;
+    a.scanT -= dt;
+    if (a.scanT <= 0) {
+      a.scanT = 0.45;
+      const tg = this.scan(s, v.spec.gun === 2 ? 210 : v.spec.gun ? 170 : 75);
+      if (tg !== a.target) { a.target = tg; a.aimT = t + 0.9 * b.reactMul; }
+    }
+    const dist = Math.hypot(o.def.x - v.pos.x, o.def.z - v.pos.z);
+    if (!v.spec.gun) {
+      if (dist < o.def.r + 30 || (a.target && s.dist2(a.target) < 55 * 55)) { this.dismount(v, true); return; }
+      if (!this.driveTo(v, a, o.def.x, o.def.z, dt)) this.dismount(v, true);
+      return;
+    }
+    // --- armored vehicle
+    const hq = HQ[s.team];
+    if (v.ammo <= 0 || (a.holdT < 0 && v.ammo < v.spec.ammo * 0.7)) {
+      a.holdT = -1; // rearming run
+      if (Math.hypot(hq.x - v.pos.x, hq.z - v.pos.z) > 25) { if (!this.driveTo(v, a, hq.x + (s.team === 0 ? 8 : -8), hq.z + 14, dt)) this.dismount(v, true); }
+      return;
+    }
+    if (a.holdT < 0) a.holdT = 0;
+    const tg = a.target;
+    if (tg && tg.state === 'alive') {
+      if (v.seats.some((q) => q && q !== s && q.ai) && dist < 130) this.dismount(v, false);
+      const ty = tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + 1.0;
+      const dx = tg.pos.x - v.pos.x, dz = tg.pos.z - v.pos.z, d = Math.hypot(dx, dz) || 1;
+      const wantYaw = yawTo(dx, dz), wantPitch = clamp(Math.atan2(ty - (v.pos.y + 2.45) - (v.spec.gun === 2 ? 0.9 : 0), d), -0.14, 0.5);
+      v.turretYaw += clamp(angleDiff(v.turretYaw, wantYaw), -2 * dt, 2 * dt);
+      v.turretPitch += (wantPitch - v.turretPitch) * Math.min(1, dt * 8);
+      if (t > a.aimT && t > a.pauseT && v.cooldown <= 0 && Math.abs(angleDiff(v.turretYaw, wantYaw)) < 0.06) {
+        const sig = (v.spec.gun === 2 ? 0.011 : 0.016) * b.aimMul * (tg.isPlayer ? 1.5 : 1);
+        const ky = v.turretYaw, kp = v.turretPitch;
+        v.turretYaw += gauss() * sig; v.turretPitch += gauss() * sig * 0.6;
+        m.fireCannon(v, s);
+        v.turretYaw = ky; v.turretPitch = kp;
+        if (--a.burst <= 0) { a.burst = 3 + ((Math.random() * 3) | 0); a.pauseT = t + rand(1, 2.2); }
+      }
+      return;
+    }
+    v.turretYaw += clamp(angleDiff(v.turretYaw, v.yaw), -1.2 * dt, 1.2 * dt);
+    if (dist < o.def.r + 38) {
+      this.dismount(v, false);
+      if (o.owner === s.team && o.n[1 - s.team] === 0) {
+        if (!a.holdT) a.holdT = t + rand(14, 26);
+        if (t > a.holdT) { this.assignGoal(s, b, v.pos.x, v.pos.z); a.goal = b.goal; a.holdT = 0; a.dx = 1e9; }
+      } else a.holdT = 0;
+      return;
+    }
+    if (!this.driveTo(v, a, o.def.x, o.def.z, dt)) this.dismount(v, true);
+  }
+
+  /** Commander hands a squad a new objective: members who are not fighting switch straight away. */
+  retask(team: number, squad: number, obj: number, announce = true) {
+    const m = this.m, p = m.player;
+    for (const s of m.teams[team]) {
+      const b = s.ai;
+      if (!b || b.passive || s.squad !== squad || s.state !== 'alive' || s.vehicle || b.target) continue;
+      if (team === p.team && squad === p.squad && b.order !== 'none') continue;
+      if (b.rogue) continue;
+      if (b.goal !== obj) { this.setGoal(b, obj); b.destX = 1e9; }
+    }
+    if (announce && team === p.team && squad !== p.squad && m.objectives[obj] && Math.random() < 0.5) m.radio(team, null, m.objectives[obj].owner === team ? ['Command: {sq} squad, hold {obj}.', 'Command: {sq}, dig in at {obj}.'] : ['Command: {sq} squad, take {obj}.', 'Command: {sq}, push on {obj}.'], { sq: SQUAD_NAMES[squad % SQUAD_NAMES.length], obj: m.objectives[obj].def.name });
+  }
+
+  private assignGoal(s: Soldier, b: AIBrain, fromX = s.pos.x, fromZ = s.pos.z) {
+    const m = this.m;
+    if (!m.objectives.length) { b.goal = -1; const e = HQ[1 - s.team]; b.gx = e.x * 0.3; b.gz = e.z; return; }
+    // follow the commander's plan for this squad, unless the player has the squad under orders
+    const plan = m.commanders[s.team]?.plan[s.squad];
+    const mine = s.team === m.player.team && s.squad === m.player.squad;
+    b.rogue = !!plan && Math.random() > (b.trait === 'lone' ? 0.45 : b.trait === 'bold' ? 0.8 : 0.94);
+    if (plan && m.objectives[plan.obj] && !(mine && b.order !== 'none') && !b.rogue) { this.setGoal(b, plan.obj); return; }
+    let best = -1, bs = -1;
+    for (const o of m.objectives) {
+      let v: number;
+      const foes = o.n[1 - s.team];
+      if (o.owner !== s.team && !m.mode.canCapture(m, o, s.team)) v = 0.02;
+      else if (o.owner === s.team) v = !m.mode.canCapture(m, o, 1 - s.team) ? 0.02 : foes > 0 ? 1.7 : 0.22;
+      else if (o.owner < 0) v = 1.25;
+      else v = 1.0;
+      let assigned = 0;
+      for (const mate of m.teams[s.team]) if (mate !== s && mate.ai && mate.ai.goal === o.idx && mate.state !== 'dead') assigned++;
+      const d = Math.hypot(o.def.x - fromX, o.def.z - fromZ);
+      const sc = (v / (1 + d / 140)) / (1 + assigned * 0.45) * rand(0.75, 1.25);
+      if (sc > bs) { bs = sc; best = o.idx; }
+    }
+    this.setGoal(b, best);
+  }
+
+  setGoal(b: AIBrain, idx: number) {
+    const m = this.m;
+    if (!m.objectives[idx]) return;
+    b.goal = idx;
+    b.holdT = 0;
+    const o = m.objectives[idx].def;
+    for (let i = 0; i < 8; i++) {
+      const a = rand(0, 6.28), r = rand(2, o.r * 0.62);
+      b.gx = o.x + Math.cos(a) * r; b.gz = o.z + Math.sin(a) * r;
+      if (!m.nav.isBlocked(b.gx, b.gz)) break;
+    }
+    [b.gx, b.gz] = m.nav.nearestFree(b.gx, b.gz);
+    b.wx = b.gx; b.wz = b.gz;
+  }
+
+  private los(s: Soldier, e: Soldier): boolean {
+    const m = this.m;
+    const ox = s.pos.x, oy = s.pos.y + s.eye, oz = s.pos.z;
+    const ty = e.vehicle ? e.pos.y + 1.5 : e.pos.y + (e.prone ? 0.3 : e.crouch ? 0.9 : 1.4);
+    let dx = e.pos.x - ox, dy = ty - oy, dz = e.pos.z - oz;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d < 1) return true;
+    dx /= d; dy /= d; dz /= d;
+    if (m.smokes.length && m.smoked(ox, oy, oz, e.pos.x, ty, e.pos.z)) return false;
+    if (m.col.raycast(ox, oy, oz, dx, dy, dz, d - 0.6, _hit)) return false;
+    return m.terrain.raycast(ox, oy, oz, dx, dy, dz, d - 0.6, 2.5) >= d - 0.7;
+  }
+
+  private findCover(s: Soldier, b: AIBrain, fx: number, fz: number, maxR = 14): boolean {
+    const m = this.m;
+    m.col.near(s.pos.x, s.pos.z, maxR, _near);
+    let bd = 1e9, found = false;
+    for (const c of _near) {
+      if (c.y1 - s.pos.y < 0.85 || c.y0 - s.pos.y > 0.6) continue;
+      let ax = c.x - fx, az = c.z - fz;
+      const l = Math.hypot(ax, az) || 1;
+      ax /= l; az /= l;
+      const ext = (c.kind === 1 ? c.r : Math.min(c.r, Math.abs(ax * c.c - az * c.s) * c.hx + Math.abs(ax * c.s + az * c.c) * c.hz)) + 0.9;
+      const px = c.x + ax * ext, pz = c.z + az * ext;
+      if (m.nav.isBlocked(px, pz) || Math.abs(px) > MAP_HALF - 4 || Math.abs(pz) > MAP_HALF - 4) continue;
+      const d = Math.hypot(px - s.pos.x, pz - s.pos.z);
+      if (d < bd && d < maxR) { bd = d; b.coverX = px; b.coverZ = pz; found = true; }
+    }
+    return found;
+  }
+
+  // ------------------------------------------------------------------ think
+
+  private think(s: Soldier, b: AIBrain) {
+    const m = this.m, t = m.time;
+    if (b.passive) { b.state = AIState.Idle; return; }
+
+    // --- perception
+    const foes = m.enemiesOf(s.team);
+    const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
+    let c0: Soldier | null = null, c1: Soldier | null = null, c2: Soldier | null = null, d0 = 1e9, d1 = 1e9, d2 = 1e9;
+    const sight = 150 * m.vis;
+    // on the training ground the range targets are the player's to shoot
+    for (let i = m.opts.training ? foes.length : 0; i < foes.length; i++) {
+      const e = foes[i];
+      if (e.state !== 'alive') continue;
+      const dx = e.pos.x - s.pos.x, dz = e.pos.z - s.pos.z;
+      let dd = dx * dx + dz * dz;
+      if (dd > sight * sight) continue;
+      const d = Math.sqrt(dd);
+      const facing = (dx * fx + dz * fz) / (d + 0.01);
+      const aware = facing > -0.15 || d < 22 || (t - e.lastShotT < 2.5 && d < 95) || s.lastAttacker === e && t - s.lastHurtT < 4;
+      if (!aware) continue;
+      dd = d - (e === b.target ? 12 : 0) - (e === s.lastAttacker && t - s.lastHurtT < 3 ? 15 : 0) + (e.vehicle && e.vehicle.spec.gun ? 70 : 0);
+      if (dd < d0) { c2 = c1; d2 = d1; c1 = c0; d1 = d0; c0 = e; d0 = dd; }
+      else if (dd < d1) { c2 = c1; d2 = d1; c1 = e; d1 = dd; }
+      else if (dd < d2) { c2 = e; d2 = dd; }
+    }
+    let vis: Soldier | null = null;
+    if (c0 && this.los(s, c0)) vis = c0;
+    else if (c1 && this.los(s, c1)) vis = c1;
+    else if (c2 && this.los(s, c2)) vis = c2;
+    if (vis) {
+      if (b.target !== vis || !b.seen) {
+        b.reactT = t + (0.28 + Math.random() * 0.45) / b.skill * b.reactMul;
+        if (!b.target && s.team === m.player.team) m.radio(s.team, s, RADIO.contact, { dir: m.bearing(m.player.pos.x, m.player.pos.z, vis.pos.x, vis.pos.z) });
+      }
+      b.target = vis; b.seen = true; b.lastSeenT = t; b.lkx = vis.pos.x; b.lkz = vis.pos.z;
+      vis.spottedT = t;
+    } else {
+      b.seen = false;
+      if (b.target && (t - b.lastSeenT > 5 || b.target.state !== 'alive')) b.target = null;
+    }
+
+    // --- state selection
+    if (t < b.idleT) { b.state = AIState.Idle; return; }
+    if (b.state === AIState.Retreat && t < b.retreatT && s.hp < 75) return;
+    if (s.hp < (b.trait === 'bold' ? 18 : b.trait === 'cautious' ? 48 : 32) && b.target && t - b.lastRetreat > 25) {
+      b.lastRetreat = t; b.retreatT = t + rand(6, 10);
+      if (!this.findCover(s, b, b.lkx, b.lkz, 26)) {
+        const hq = HQ[s.team];
+        const ax = s.pos.x - b.lkx, az = s.pos.z - b.lkz, l = Math.hypot(ax, az) || 1;
+        b.coverX = clamp(s.pos.x + (ax / l) * 20 + (hq.x - s.pos.x) * 0.05, -MAP_HALF + 5, MAP_HALF - 5);
+        b.coverZ = clamp(s.pos.z + (az / l) * 20, -MAP_HALF + 5, MAP_HALF - 5);
+      }
+      b.state = AIState.Retreat;
+      return;
+    }
+    // medics revive
+    if (s.cls === 'medic') {
+      let bestD = 45 * 45, tg: Soldier | null = null;
+      for (const mate of m.teams[s.team]) {
+        if (mate.state !== 'down' || mate.downT < 2.5 || (mate.reviver && mate.reviver !== s) || (m.opts.training && !mate.isPlayer)) continue;
+        const d = mate.dist2(s) * (mate.isPlayer ? 0.4 : 1);
+        if (d < bestD) { bestD = d; tg = mate; }
+      }
+      if (tg && (!b.seen || bestD < 12 * 12 || tg.isPlayer)) { b.reviveTarget = tg; tg.reviver = s; b.state = AIState.Revive; return; }
+    }
+    b.reviveTarget = null;
+    // called over by the player
+    const helping = b.assist && t < b.assistT && b.assist.state !== 'dead';
+    if (!helping) b.assist = null;
+    const regroup = b.order === 'regroup' && m.player.state !== 'dead';
+    if (b.seen && b.target && !(regroup && s.dist2(b.target) > 20 * 20 && s.dist2(m.player) > 12 * 12)) {
+      if (b.state === AIState.SeekCover && t < b.coverT) return;
+      if (t - s.lastHurtT < 1.3 && Math.random() < 0.4 && this.findCover(s, b, b.target.pos.x, b.target.pos.z)) {
+        b.state = AIState.SeekCover; b.coverT = t + rand(3.5, 6);
+        return;
+      }
+      b.state = AIState.Attack;
+      return;
+    }
+    if (helping) { b.state = AIState.Follow; return; }
+    if (b.target && t - b.lastSeenT < 4 && !regroup && b.order !== 'hold') { b.state = AIState.Attack; return; }
+    // squad orders
+    const pAlive = m.player.state !== 'dead';
+    if ((b.order === 'follow' || b.order === 'regroup') && pAlive) { b.state = AIState.Follow; return; }
+    if (b.order === 'hold' || b.order === 'defend') {
+      b.state = Math.hypot(b.ox - s.pos.x, b.oz - s.pos.z) > (b.order === 'hold' ? 3 : 10) ? AIState.Move : AIState.Defend;
+      if (b.state === AIState.Move) { b.gx = b.ox; b.gz = b.oz; }
+      return;
+    }
+    if (b.order === 'attack' && b.oObj >= 0 && b.goal !== b.oObj) this.setGoal(b, b.oObj);
+    // no objectives (team deathmatch): hunt the nearest enemy
+    if (!m.objectives.length) {
+      let near: Soldier | null = null, nd = 1e12;
+      for (const e of foes) { if (e.state !== 'alive') continue; const d = s.dist2(e); if (d < nd) { nd = d; near = e; } }
+      const f = m.mode.focus?.(m, s.team);
+      if (f) { [b.gx, b.gz] = m.nav.nearestFree(f.x + ((s.id * 37) % 22) - 11, f.z + ((s.id * 53) % 22) - 11); if (Math.hypot(b.gx - s.pos.x, b.gz - s.pos.z) < 5) { b.state = AIState.Idle; return; } }
+      else if (near) { b.gx = near.pos.x; b.gz = near.pos.z; } else { b.gx = HQ[1 - s.team].x * 0.4; b.gz = 0; }
+      b.state = AIState.Move;
+      return;
+    }
+    // objective play
+    if (b.goal < 0 || !m.objectives[b.goal]) this.assignGoal(s, b);
+    const o = m.objectives[b.goal];
+    const d = Math.hypot(o.def.x - s.pos.x, o.def.z - s.pos.z);
+    if (d > o.def.r * 0.8) { b.state = AIState.Move; return; }
+    if (o.owner !== s.team) { b.state = AIState.Capture; b.holdT = 0; return; }
+    b.state = AIState.Defend;
+    if (!b.holdT) b.holdT = t + rand(10, 28);
+    if (t > b.holdT && b.order !== 'attack' && o.n[1 - s.team] === 0) { b.goal = -1; b.holdT = 0; }
+  }
+
+  // ------------------------------------------------------------------ act
+
+  /** Steer towards (tx, tz) using the nav grid. Returns true on arrival. */
+  private steer(s: Soldier, b: AIBrain, tx: number, tz: number, arrive = 0.8): boolean {
+    const m = this.m, t = m.time;
+    const d = Math.hypot(tx - s.pos.x, tz - s.pos.z);
+    if (d < arrive) { b.mx = b.mz = 0; return true; }
+    if ((Math.abs(tx - b.destX) > 3 || Math.abs(tz - b.destZ) > 3 || b.pi >= b.path.length) && t >= b.repathT) {
+      if (d < 7) { b.path.length = 0; b.path.push(tx, tz); b.pi = 0; b.destX = tx; b.destZ = tz; }
+      else if (this.budget > 0) {
+        this.budget--;
+        b.path = m.nav.findPath(s.pos.x, s.pos.z, tx, tz);
+        b.pi = 0; b.destX = tx; b.destZ = tz;
+        b.repathT = t + rand(1.2, 2.2);
+      }
+    }
+    let wx = tx, wz = tz;
+    while (b.pi < b.path.length) {
+      wx = b.path[b.pi]; wz = b.path[b.pi + 1];
+      if (Math.hypot(wx - s.pos.x, wz - s.pos.z) < 1.9 && b.pi < b.path.length - 2) b.pi += 2; else break;
+    }
+    if (b.pi >= b.path.length) { wx = tx; wz = tz; }
+    const dx = wx - s.pos.x, dz = wz - s.pos.z, l = Math.hypot(dx, dz) || 1;
+    b.mx = dx / l; b.mz = dz / l;
+    return false;
+  }
+
+  private act(s: Soldier, b: AIBrain, dt: number) {
+    const m = this.m, t = m.time;
+    let speed = 0, crouch = false, face = false, fyaw = s.yaw, fpitch = 0, fire = false;
+    b.mx = b.mz = 0;
+    const tg = b.target;
+    if (b.lad && this.ladder(s, b, dt)) return;
+    const perched = !!b.lad && b.ladPhase === 2;
+    if (!b.lad && !tg && t > b.ladT && (b.state === AIState.Defend || b.state === AIState.Capture)) this.seekLadder(s, b);
+
+    switch (b.state) {
+      case AIState.Idle:
+        if (b.passive && (s.id & 1)) {
+          // walking range target
+          const tz = b.homeZ + Math.sin(t * 0.5 + s.id) * 7;
+          if (!this.steer(s, b, b.homeX, tz, 0.4)) speed = 1.6;
+        }
+        break;
+
+      case AIState.Move: {
+        if (!this.steer(s, b, b.gx, b.gz, 1.5)) speed = 6.4;
+        // squad cohesion: whoever runs ahead of the squad leader eases off so the group arrives together
+        const ld = m.commanders[s.team]?.leaders[s.squad];
+        if (speed > 3 && ld && ld !== s && ld.state === 'alive' && !ld.vehicle && ld.ai && ld.ai.goal === b.goal && b.trait !== 'lone') {
+          const mine = Math.hypot(b.gx - s.pos.x, b.gz - s.pos.z), his = Math.hypot(b.gx - ld.pos.x, b.gz - ld.pos.z);
+          if (mine < his - 22 && mine > 40) speed = 2.6;
+        }
+        break;
+      }
+
+      case AIState.Capture:
+      case AIState.Defend: {
+        const hold = b.order === 'hold' && b.state === AIState.Defend;
+        const useOrder = (b.order === 'hold' || b.order === 'defend');
+        const cx = useOrder ? b.ox : m.objectives[Math.max(0, b.goal)].def.x, cz = useOrder ? b.oz : m.objectives[Math.max(0, b.goal)].def.z;
+        const rad = useOrder ? (hold ? 0 : 7) : m.objectives[Math.max(0, b.goal)].def.r * 0.6;
+        if (t > b.wanderT) {
+          b.wanderT = t + rand(4, 10);
+          if (hold) { b.wx = b.ox; b.wz = b.oz; }
+          else if (Math.random() < 0.55 && this.findCover(s, b, cx + rand(-60, 60), cz + rand(-60, 60), 12) && Math.hypot(b.coverX - cx, b.coverZ - cz) < rad + 3) { b.wx = b.coverX; b.wz = b.coverZ; }
+          else {
+            const a = rand(0, 6.28), r = rand(1, rad);
+            [b.wx, b.wz] = m.nav.nearestFree(cx + Math.cos(a) * r, cz + Math.sin(a) * r);
+          }
+          const hq = HQ[1 - s.team];
+          b.lookYaw = yawTo(hq.x - s.pos.x, hq.z - s.pos.z) + rand(-1.1, 1.1);
+          b.crouchNow = Math.random() < 0.6;
+        }
+        if (!this.steer(s, b, b.wx, b.wz, 1.0)) speed = 3.6;
+        else { crouch = b.crouchNow; face = true; fyaw = b.lookYaw + Math.sin(t * 0.4 + s.id) * 0.5; }
+        break;
+      }
+
+      case AIState.Attack: {
+        if (!tg) break;
+        const ex = b.seen ? tg.pos.x : b.lkx, ez = b.seen ? tg.pos.z : b.lkz;
+        const dx = ex - s.pos.x, dz = ez - s.pos.z, d = Math.hypot(dx, dz) || 1;
+        if (!b.seen) {
+          if (!this.steer(s, b, b.lkx, b.lkz, 3)) speed = 4.6;
+          face = d < 30; fyaw = yawTo(dx, dz);
+          break;
+        }
+        const engage = s.cls === 'support' ? 62 : s.cls === 'medic' ? 42 : 50;
+        face = true; fire = true;
+        if (d > engage + 12) {
+          if (!this.steer(s, b, ex, ez, 4)) speed = 5.4;
+        } else {
+          if (t > b.strafeT) {
+            b.strafeT = t + rand(0.8, 2.4);
+            b.strafe = Math.random() < 0.4 ? 0 : Math.random() < 0.5 ? -1 : 1;
+            b.crouchNow = b.strafe === 0 && Math.random() < 0.65;
+          }
+          const adv = d > engage ? 0.6 : d < 7 ? -0.6 : 0;
+          b.mx = (-dz / d) * b.strafe + (dx / d) * adv;
+          b.mz = (dx / d) * b.strafe + (dz / d) * adv;
+          speed = b.strafe || adv ? 2.7 : 0;
+          crouch = b.crouchNow;
+        }
+        break;
+      }
+
+      case AIState.SeekCover:
+        if (!this.steer(s, b, b.coverX, b.coverZ, 0.9)) speed = 6.2;
+        else {
+          crouch = true;
+          if (s.slot.ammo < s.slot.def.mag * 0.5 && s.reloadT <= 0) s.reloadT = s.slot.def.reload;
+        }
+        if (tg && b.seen) { face = true; fire = speed === 0 || t - s.lastHurtT > 1; }
+        break;
+
+      case AIState.Follow: {
+        const lead = b.assist ?? m.player;
+        if (lead.vehicle && !b.assist) {
+          if (s.dist2(lead) < 9 * 9) { if (m.enterVehicle(s, lead.vehicle)) return; }
+          if (!this.steer(s, b, lead.pos.x, lead.pos.z, 3)) speed = 6.8;
+          break;
+        }
+        let tx = lead.pos.x, tz = lead.pos.z;
+        if (!b.assist) {
+          const idx = m.squad.indexOf(s);
+          const lx = idx === 1 ? -2.6 : idx === 2 ? 2.6 : 0.4, lz = idx === 3 ? 5.2 : 3;
+          const c = Math.cos(lead.yaw), sn = Math.sin(lead.yaw);
+          tx += lx * c + lz * sn; tz += -lx * sn + lz * c;
+        }
+        const d = Math.hypot(tx - s.pos.x, tz - s.pos.z);
+        if (d > (b.assist ? 2.6 : 2.4)) {
+          this.steer(s, b, tx, tz, 1.2);
+          speed = d > 11 ? 7.2 : d > 5 ? 5 : 3;
+        } else {
+          crouch = lead.crouch;
+          face = true; fyaw = lead.yaw + (m.squad.indexOf(s) - 2) * 0.5;
+          if (b.assist && !b.assistDone) {
+            b.assistDone = true; b.assistT = t + 8;
+            if (s.cls === 'support') m.dropAmmoBox(s, s.pos.x + rand(-0.8, 0.8), s.pos.z + rand(-0.8, 0.8));
+          }
+        }
+        break;
+      }
+
+      case AIState.Revive: {
+        const rt = b.reviveTarget;
+        if (!rt || rt.state !== 'down') { b.reviveTarget = null; b.thinkT = 0; break; }
+        if (b.seen && s.smokes > 0 && t > b.smokeT) {
+          const dx = rt.pos.x - s.pos.x, dz = rt.pos.z - s.pos.z, d = Math.hypot(dx, dz);
+          if (d > 5 && d < 30) {
+            b.smokeT = t + 30; s.smokes--;
+            const sp2 = Math.sqrt(d * 17 / Math.sin(1.2)) * 0.95;
+            m.throwGrenade(s, s.pos.x, s.pos.y + 1.6, s.pos.z, (dx / d) * Math.cos(0.6), Math.sin(0.6), (dz / d) * Math.cos(0.6), sp2, true);
+          }
+        }
+        if (!this.steer(s, b, rt.pos.x, rt.pos.z, 1.7)) speed = 6.9;
+        else {
+          crouch = true; face = true; fyaw = yawTo(rt.pos.x - s.pos.x, rt.pos.z - s.pos.z);
+          rt.reviver = s;
+          rt.reviveProg += dt / 2.4;
+          if (rt.reviveProg >= 1) { m.revive(rt, s); b.reviveTarget = null; b.thinkT = 0; }
+        }
+        break;
+      }
+
+      case AIState.Retreat:
+        if (!this.steer(s, b, b.coverX, b.coverZ, 1.2)) speed = 6.9;
+        else { crouch = true; if (tg && b.seen) { face = true; fire = true; } }
+        break;
+    }
+
+    // on a platform: stay put, watch and shoot
+    if (perched) { speed = 0; b.mx = b.mz = 0; if (!tg || !b.seen) { face = true; fyaw = b.lookYaw + Math.sin(t * 0.3 + s.id) * 0.9; crouch = true; } }
+
+    // --- stuck handling
+    if (speed > 1) {
+      b.stuckT += dt;
+      if (b.stuckT > 1.2) {
+        const moved = Math.hypot(s.pos.x - b.sx, s.pos.z - b.sz);
+        if (moved < 0.7) {
+          b.stuck++; b.destX = 1e9; b.repathT = 0; b.sideT = t + 0.7; b.sideDir = Math.random() < 0.5 ? -1 : 1;
+          if (b.stuck > 4) { const [nx, nz] = m.nav.nearestFree(s.pos.x + rand(-4, 4), s.pos.z + rand(-4, 4)); s.pos.x = nx; s.pos.z = nz; b.stuck = 0; }
+        } else b.stuck = 0;
+        b.stuckT = 0; b.sx = s.pos.x; b.sz = s.pos.z;
+      }
+      if (t < b.sideT) { const ox = b.mx; b.mx = b.mx * 0.3 - b.mz * b.sideDir; b.mz = b.mz * 0.3 + ox * b.sideDir; }
+    } else { b.stuckT = 0; b.sx = s.pos.x; b.sz = s.pos.z; }
+
+    // --- integrate movement
+    const wet = m.terrain.heightAt(s.pos.x, s.pos.z) < -0.45;
+    const sp = speed * s.classSpeed * (wet ? 0.6 : 1) * (crouch ? 0.55 : 1);
+    if (sp > 0) {
+      let nx = s.pos.x + b.mx * sp * dt, nz = s.pos.z + b.mz * sp * dt;
+      const mates = m.teams[s.team];
+      for (let i = 0; i < mates.length; i++) {
+        const o = mates[i];
+        if (o === s || o.state !== 'alive') continue;
+        const ax = nx - o.pos.x, az = nz - o.pos.z, dd = ax * ax + az * az;
+        if (dd < 1.2 && dd > 1e-4) { const l = Math.sqrt(dd); nx += (ax / l) * (1.1 - l) * 0.5; nz += (az / l) * (1.1 - l) * 0.5; }
+      }
+      // walk round vehicles (parked, moving or burnt out) instead of through them
+      for (const v of m.vehicles) {
+        if (v.spec.move === 'air' && v.alt > 3) continue;
+        const ax = nx - v.pos.x, az = nz - v.pos.z, r = Math.max(v.spec.hx, v.spec.hz * 0.75) + 0.5, dd = ax * ax + az * az;
+        if (dd < r * r && dd > 1e-4 && Math.abs(v.pos.y - s.pos.y) < 3) { const l = Math.sqrt(dd), k = Math.min(1, (r - l)); nx += (ax / l) * k + (-az / l) * k * 0.6; nz += (az / l) * k + (ax / l) * k * 0.6; }
+      }
+      _p.x = clamp(nx, -MAP_HALF + 2, MAP_HALF - 2); _p.z = clamp(nz, -MAP_HALF + 2, MAP_HALF - 2);
+      m.col.resolveCircle(_p, 0.4, s.pos.y, 1.7);
+      s.pos.x = _p.x; s.pos.z = _p.z;
+      s.walkPhase += sp * dt * 1.9;
+    }
+    const gy = m.groundAt(s.pos.x, s.pos.z, s.pos.y);
+    s.pos.y = gy > s.pos.y ? gy : Math.max(gy, s.pos.y - 9 * dt);
+    s.speed = sp;
+    s.sprinting = sp > 5.6;
+    s.crouch = crouch && sp < 3;
+    // steady shooters go flat when trading fire at long range
+    s.prone = s.crouch && sp < 0.3 && !!tg && b.seen && (b.state === AIState.Attack || b.state === AIState.Defend) && (s.cls === 'support' || b.trait === 'cautious') && s.dist2(tg) > 55 * 55;
+    if (s.prone) s.crouch = false;
+
+    // --- facing + fire
+    if (tg && face && b.seen && (b.state === AIState.Attack || b.state === AIState.SeekCover || b.state === AIState.Retreat)) {
+      const ty = tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + (tg.prone ? 0.25 : tg.crouch ? 0.75 : 1.15);
+      const dx = tg.pos.x - s.pos.x, dz = tg.pos.z - s.pos.z, dy = ty - (s.pos.y + s.eye);
+      const d = Math.hypot(dx, dz) || 1;
+      fyaw = yawTo(dx, dz); fpitch = Math.atan2(dy, d);
+      s.yaw = dampAngle(s.yaw, fyaw, 10, dt);
+      s.pitch += (fpitch - s.pitch) * Math.min(1, dt * 10);
+      if (fire && t > b.reactT && s.reloadT <= 0 && Math.abs(angleDiff(s.yaw, fyaw)) < 0.14) {
+        const sl = s.slot;
+        if (sl.ammo <= 0) s.reloadT = sl.def.reload;
+        else if (t > b.pauseT && s.cooldown <= 0) {
+          const sig = (0.021 + (sp > 1 ? 0.012 : 0) + (tg.speed > 4 ? 0.01 : 0) - (crouch ? 0.005 : 0)) / b.skill * (tg.isPlayer ? 1.2 : 1) * b.aimMul * (1 + (1 - m.vis) * 0.8);
+          const yaw = fyaw + gauss() * sig, pitch = fpitch + gauss() * sig * 0.8;
+          const cp = Math.cos(pitch);
+          m.fireGun(s, s.pos.x, s.pos.y + s.eye, s.pos.z, -Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
+          if (--b.burst <= 0) {
+            b.burst = s.cls === 'support' ? 6 + ((Math.random() * 8) | 0) : 3 + ((Math.random() * 4) | 0);
+            b.pauseT = t + rand(0.3, 0.95);
+          }
+        }
+        // occasional grenade at mid range
+        if (t > b.nadeT && s.grenades > 0 && d > 13 && d < 34 && !tg.vehicle) {
+          b.nadeT = t + rand(22, 45);
+          if (Math.random() < 0.6) {
+            s.grenades--;
+            const sp2 = Math.sqrt(d * 17 / Math.sin(2 * 0.6)) * 0.98;
+            m.throwGrenade(s, s.pos.x, s.pos.y + 1.6, s.pos.z, (dx / d) * Math.cos(0.6), Math.sin(0.6), (dz / d) * Math.cos(0.6), sp2);
+          }
+        }
+      }
+    } else {
+      if (!face && sp > 0.5) fyaw = yawTo(b.mx, b.mz);
+      s.yaw = dampAngle(s.yaw, fyaw, sp > 0.5 || face ? 7 : 0, dt);
+      s.pitch *= Math.max(0, 1 - dt * 5);
+    }
+  }
+}

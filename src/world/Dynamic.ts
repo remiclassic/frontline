@@ -1,0 +1,78 @@
+import { MAT_WOOD, type Collider, type ColliderWorld } from './Colliders';
+
+export interface Door { id: number; x: number; y: number; z: number; yaw: number; w: number; h: number; open: boolean; /** 0 closed .. 1 open, for drawing */ swing: number; autoT: number; col: Collider | null; }
+export interface Pane { id: number; x: number; y: number; z: number; yaw: number; w: number; h: number; broken: boolean; }
+/** yaw is the direction the climber faces. */
+export interface Ladder { x: number; z: number; yaw: number; y0: number; y1: number; }
+export interface Breakable { id: number; kind: 'fence' | 'barrel'; x: number; y: number; z: number; yaw: number; len: number; color: number; alive: boolean; col: Collider | null; }
+
+/** The parts of a battlefield that change during a match. Built with the map, reset at the start of every match. */
+export class DynamicWorld {
+  doors: Door[] = [];
+  panes: Pane[] = [];
+  ladders: Ladder[] = [];
+  breakables: Breakable[] = [];
+  /** bumped whenever something changes that vehicles need to route around */
+  navDirty = false;
+
+  clear() { this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
+
+  private doorCol(col: ColliderWorld, d: Door) { return col.addBox(d.x, d.z, d.w / 2, 0.07, d.yaw, d.y, d.y + d.h, MAT_WOOD); }
+  private breakCol(col: ColliderWorld, b: Breakable) {
+    return b.kind === 'fence' ? col.addBox(b.x, b.z, b.len / 2, 0.08, b.yaw, b.y, b.y + 1.05, MAT_WOOD) : col.addCyl(b.x, b.z, 0.38, b.y, b.y + 1.15, 2);
+  }
+
+  addDoor(col: ColliderWorld, x: number, y: number, z: number, yaw: number, w: number, h: number, open: boolean) {
+    const d: Door = { id: this.doors.length, x, y, z, yaw, w, h, open, swing: open ? 1 : 0, autoT: 0, col: null };
+    if (!open) d.col = this.doorCol(col, d);
+    this.doors.push(d);
+  }
+  addPane(x: number, y: number, z: number, yaw: number, w: number, h: number) { this.panes.push({ id: this.panes.length, x, y, z, yaw, w, h, broken: false }); }
+  addBreakable(col: ColliderWorld, kind: Breakable['kind'], x: number, y: number, z: number, yaw: number, len: number, color: number) {
+    const b: Breakable = { id: this.breakables.length, kind, x, y, z, yaw, len, color, alive: true, col: null };
+    b.col = this.breakCol(col, b);
+    this.breakables.push(b);
+  }
+
+  setDoor(col: ColliderWorld, d: Door, open: boolean) {
+    if (d.open === open) return;
+    d.open = open;
+    if (open) { if (d.col) col.remove(d.col); d.col = null; } else d.col = this.doorCol(col, d);
+  }
+  destroy(col: ColliderWorld, b: Breakable) {
+    if (!b.alive) return;
+    b.alive = false;
+    if (b.col) col.remove(b.col);
+    b.col = null;
+    this.navDirty = true;
+  }
+
+  /** Put everything back the way the map was built. Returns true when anything had changed. */
+  reset(col: ColliderWorld): boolean {
+    let changed = false;
+    for (const p of this.panes) p.broken = false;
+    for (const b of this.breakables) if (!b.alive) { b.alive = true; b.col = this.breakCol(col, b); changed = true; }
+    for (const d of this.doors) { const open = ((d.id * 7) % 10) < 4; this.setDoor(col, d, open); d.swing = open ? 1 : 0; d.autoT = 0; }
+    this.navDirty = false;
+    return changed;
+  }
+
+  /** Does a shot from o along d (unit) pass through an unbroken pane before travelling t? */
+  shoot(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, t: number, out: Pane[]) {
+    for (const p of this.panes) {
+      if (p.broken) continue;
+      const vx = p.x - ox, vz = p.z - oz;
+      const along = vx * dx + vz * dz;
+      if (along < -2 || along > t + 2) continue;
+      // pane lies in the plane through (x,z) whose normal is (cos yaw, sin yaw) rotated: width runs along (cos yaw, -sin yaw)
+      const wx = Math.cos(p.yaw), wz = -Math.sin(p.yaw), nx = -wz, nz = wx;
+      const den = dx * nx + dz * nz;
+      if (Math.abs(den) < 1e-5) continue;
+      const tt = (vx * nx + vz * nz) / den;
+      if (tt < 0 || tt > t) continue;
+      const hx = ox + dx * tt - p.x, hy = oy + dy * tt, hz = oz + dz * tt - p.z;
+      if (Math.abs(hx * wx + hz * wz) > p.w / 2 || hy < p.y || hy > p.y + p.h) continue;
+      out.push(p);
+    }
+  }
+}

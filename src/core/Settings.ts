@@ -1,0 +1,92 @@
+export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+
+export interface SettingsData {
+  sens: number;
+  fov: number;
+  invertY: boolean;
+  master: number;
+  sfx: number;
+  ambient: number;
+  ui: number;
+  radio: number;
+  quality: Quality;
+  renderScale: number;
+  dynRes: boolean;
+  /** weather drifts during a battle */
+  dynWeather: boolean;
+  showFps: boolean;
+  /** individual effects; each also needs a quality preset that allows it */
+  fxPost: boolean; fxBloom: boolean; fxAO: boolean; fxDetail: boolean; fxClouds: boolean; fxWater: boolean;
+  shake: number;
+  /** 0..1 view bob while walking */ headBob: number;
+  reducedMotion: boolean;
+  hudScale: number;
+  /** show only what the moment needs: no kill feed, no slot strip, smaller map */ hudLean: boolean;
+  palette: 'default' | 'deuter' | 'protan' | 'tritan' | 'contrast';
+  captions: boolean;
+  hints: boolean;
+  toggleAim: boolean;
+  toggleSprint: boolean;
+  toggleCrouch: boolean;
+  padSens: number;
+  /** custom key bindings: action id → physical key code */
+  binds: Record<string, string>;
+}
+
+export interface StatsData {
+  matches: number;
+  wins: number;
+  losses: number;
+  kills: number;
+  deaths: number;
+  revives: number;
+  captures: number;
+  bestScore: number;
+  playSeconds: number;
+}
+
+const DEFAULTS: SettingsData = {
+  sens: 1, fov: 78, invertY: false,
+  master: 0.8, sfx: 1, ambient: 0.7, ui: 0.7, radio: 0.8,
+  quality: 'high', renderScale: 1, dynRes: false, dynWeather: true, showFps: false, shake: 1,
+  fxPost: true, fxBloom: true, fxAO: true, fxDetail: true, fxClouds: true, fxWater: true,
+  headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, binds: {},
+};
+const STAT_DEFAULTS: StatsData = { matches: 0, wins: 0, losses: 0, kills: 0, deaths: 0, revives: 0, captures: 0, bestScore: 0, playSeconds: 0 };
+
+const KEY = 'frontline.settings.v1';
+const STAT_KEY = 'frontline.stats.v1';
+
+function load<T>(key: string, def: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) return { ...def, ...JSON.parse(raw) };
+  } catch { /* storage unavailable */ }
+  return { ...def };
+}
+
+export class Settings {
+  data: SettingsData = load(KEY, DEFAULTS);
+  stats: StatsData = load(STAT_KEY, STAT_DEFAULTS);
+  private listeners: ((k: keyof SettingsData) => void)[] = [];
+
+  onChange(fn: (k: keyof SettingsData) => void) { this.listeners.push(fn); }
+
+  set<K extends keyof SettingsData>(k: K, v: SettingsData[K]) {
+    this.data[k] = v;
+    try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* ignore */ }
+    for (const l of this.listeners) l(k);
+  }
+  reset() {
+    this.data = { ...DEFAULTS };
+    try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* ignore */ }
+    for (const l of this.listeners) l('quality');
+  }
+  saveStats() {
+    try { localStorage.setItem(STAT_KEY, JSON.stringify(this.stats)); } catch { /* ignore */ }
+  }
+  resetStats() {
+    this.stats = { ...STAT_DEFAULTS };
+    this.saveStats();
+  }
+}

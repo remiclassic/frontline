@@ -1,0 +1,128 @@
+import type { ClassId } from '../config';
+
+/**
+ * The training facility: a set of short, optional drills. Each drill is a handful of things to do, in any order;
+ * the game raises a flag when it sees one done. Completion is remembered between sessions.
+ * This file is pure data and bookkeeping, so it can be tested without a browser.
+ */
+export interface DrillStep { flag: string; text: string; }
+export interface Drill {
+  id: string;
+  group: 'Basics' | 'Squad' | 'Roles' | 'Logistics' | 'Vehicles' | 'Tools';
+  title: string;
+  brief: string;
+  steps: DrillStep[];
+  /** the class the drill is done as; the player is re-equipped when it starts */
+  cls?: ClassId;
+  /** battlefield it runs on when not the training ground */
+  map?: string;
+  /** where "travel to drill area" puts the player */
+  area: 'hq' | 'range' | 'objective' | 'rover' | 'truck' | 'heli' | 'boat' | 'none';
+  /** done outside a match (the editor): steps are remembered as soon as they happen */
+  offline?: boolean;
+}
+
+export const DRILLS: Drill[] = [
+  { id: 'movement', group: 'Basics', title: 'Movement', area: 'hq',
+    brief: 'Getting around on foot. Sprinting is fast but loud and lowers your weapon; crouching and going prone steady your aim and make you harder to see.',
+    steps: [{ flag: 'move', text: 'Walk with W A S D' }, { flag: 'sprint', text: 'Sprint: hold Left Shift while moving forward' }, { flag: 'crouch', text: 'Crouch with C' }, { flag: 'prone', text: 'Go prone with H' }, { flag: 'jump', text: 'Jump with Space' }, { flag: 'lean', text: 'Lean round a corner with Z or X' }] },
+  { id: 'weapons', group: 'Basics', title: 'Weapons', area: 'range',
+    brief: 'Targets stand on the range in front of your base. Short bursts are far more accurate than holding the trigger, and aiming down the sights tightens your fire.',
+    steps: [{ flag: 'ads', text: 'Aim down the sights: hold right mouse' }, { flag: 'fire', text: 'Fire with left mouse' }, { flag: 'hit', text: 'Hit a range target' }, { flag: 'reload', text: 'Reload with R' }, { flag: 'switch', text: 'Draw your sidearm with 2, then your rifle with 1' }, { flag: 'inspect', text: 'Inspect your weapon with I' }] },
+  { id: 'equipment', group: 'Basics', title: 'Grenades and smoke', area: 'range',
+    brief: 'Fragmentation grenades clear cover. Smoke blocks sight for both sides, so use it to cross open ground or to reach a wounded teammate.',
+    steps: [{ flag: 'grenade', text: 'Throw a frag grenade with G' }, { flag: 'smoke', text: 'Throw a smoke grenade with T' }] },
+  { id: 'capture', group: 'Basics', title: 'Capturing objectives', area: 'objective',
+    brief: 'Battles are won by holding objectives. Stand inside the marked area: the bar under the crosshair fills while your side has more soldiers there than the enemy.',
+    steps: [{ flag: 'inZone', text: 'Walk into the objective area' }, { flag: 'capture', text: 'Stay until the objective is yours' }] },
+  { id: 'squad', group: 'Squad', title: 'Squad commands', area: 'hq',
+    brief: 'You lead a squad of four. Hold Q, move the mouse to an order and release. Follow keeps them with you; Hold and Defend fix them in place; Attack sends them at an objective.',
+    steps: [{ flag: 'order', text: 'Hold Q and give any order' }, { flag: 'order2', text: 'Give a different order' }] },
+  { id: 'map', group: 'Squad', title: 'Tactical map', area: 'hq',
+    brief: 'The map shows objectives, friendly positions, vehicles and spotted enemies. Clicking an objective on it sends your squad there.',
+    steps: [{ flag: 'map', text: 'Open the tactical map with M' }, { flag: 'mapOrder', text: 'Click an objective to send your squad to it' }] },
+  { id: 'rally', group: 'Squad', title: 'Rally points', area: 'hq',
+    brief: 'A rally point is a forward spawn for your squad only. Place one somewhere hidden near the fight; it is lost if the enemy overruns it.',
+    steps: [{ flag: 'rally', text: 'Place a rally point with V' }] },
+  { id: 'medic', group: 'Roles', title: 'Medic', cls: 'medic', area: 'hq',
+    brief: 'One of your squad has been wounded and another is down. Select the medical kit and hold fire while facing a wounded teammate; walk up to a downed one and hold F to revive.',
+    steps: [{ flag: 'heal', text: 'Heal the wounded teammate with the medical kit' }, { flag: 'revive', text: 'Revive the downed teammate: hold F' }] },
+  { id: 'engineer', group: 'Roles', title: 'Engineer', cls: 'engineer', area: 'rover',
+    brief: 'Engineers build cover and keep vehicles running. The scout car beside you has been damaged.',
+    steps: [{ flag: 'sandbag', text: 'Select sandbags and place a wall with left mouse' }, { flag: 'repair', text: 'Select the repair tool and hold fire facing the damaged vehicle' }] },
+  { id: 'logistics', group: 'Logistics', title: 'Ammunition', cls: 'support', area: 'hq',
+    brief: 'Support gunners carry ammunition for the squad. Drop a box, then stand on it to refill.',
+    steps: [{ flag: 'ammoBox', text: 'Select the ammunition box and drop one with left mouse' }, { flag: 'resupply', text: 'Fire some rounds, then resupply from the box' }] },
+  { id: 'outposts', group: 'Logistics', title: 'Outposts and supplies', area: 'truck',
+    brief: 'A supply truck can be turned into a forward outpost: a spawn point for the whole team that needs supplies to keep working. Drive it somewhere useful first in a real battle.',
+    steps: [{ flag: 'enterTruck', text: 'Get into the supply truck with E' }, { flag: 'fob', text: 'Get out, stand near it and build an outpost with B' }, { flag: 'supply', text: 'Unload more supplies into the outpost with B' }] },
+  { id: 'driving', group: 'Vehicles', title: 'Driving', area: 'rover',
+    brief: 'W and S drive, A and D steer, Space brakes. X changes seat, C switches between the chase and seat cameras. Vehicles are fast but draw fire.',
+    steps: [{ flag: 'enter', text: 'Get into the scout car with E' }, { flag: 'drive', text: 'Drive 100 metres' }, { flag: 'seat', text: 'Change camera with C' }, { flag: 'exit', text: 'Stop and get out with E' }] },
+  { id: 'helicopter', group: 'Vehicles', title: 'Helicopter', area: 'heli',
+    brief: 'Space climbs, Left Ctrl descends, W tilts forward to gain speed, A and D turn. Come down slowly: a hard landing destroys the aircraft.',
+    steps: [{ flag: 'enterHeli', text: 'Board the helicopter with E' }, { flag: 'climb', text: 'Climb above 15 metres' }, { flag: 'fly', text: 'Fly 150 metres' }, { flag: 'land', text: 'Land gently and stay in one piece' }] },
+  { id: 'boat', group: 'Vehicles', title: 'Boat', map: 'coast', area: 'boat',
+    brief: 'This drill runs on Storm Coast. Boats handle like cars on ice: they turn wide and take time to stop. Run the bow onto a beach to land troops.',
+    steps: [{ flag: 'enterBoat', text: 'You start at the helm: push the throttle with W' }, { flag: 'sail', text: 'Sail 120 metres' }, { flag: 'boatTurn', text: 'Bring the boat round through a half turn' }] },
+  { id: 'editor', group: 'Tools', title: 'Battlefield editor', area: 'none', offline: true,
+    brief: 'Build your own battlefield from the main menu: Editor. Sculpt terrain with the Raise, Lower, Flatten and Smooth brushes, paint surfaces, place buildings and objectives, then press Test to play it at once. The validation panel tells you what a map still needs.',
+    steps: [{ flag: 'editorOpen', text: 'Open the editor from the main menu' }, { flag: 'editorSculpt', text: 'Shape the ground with a terrain brush' }, { flag: 'editorTest', text: 'Press Test to play your battlefield' }] },
+];
+
+export const DRILL_IDS = DRILLS.map((d) => d.id);
+export const drillById = (id: string) => DRILLS.find((d) => d.id === id) ?? DRILLS[0];
+
+const KEY = 'frontline.training.v1';
+type Store = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** What has been completed, kept in local storage. Unknown or damaged data is ignored rather than trusted. */
+export class TrainingProgress {
+  done = new Set<string>();
+  /** steps of offline drills seen so far */
+  seen = new Set<string>();
+  constructor(private store: Store | null = typeof localStorage === 'undefined' ? null : localStorage) {
+    try {
+      const o = JSON.parse(this.store?.getItem(KEY) ?? 'null');
+      if (o && Array.isArray(o.done)) for (const id of o.done) if (DRILL_IDS.includes(id)) this.done.add(id);
+      if (o && Array.isArray(o.seen)) for (const f of o.seen) if (typeof f === 'string' && f.length < 30) this.seen.add(f);
+    } catch { /* start fresh */ }
+  }
+  private save() { try { this.store?.setItem(KEY, JSON.stringify({ done: [...this.done], seen: [...this.seen] })); } catch { /* storage unavailable */ } }
+  complete(id: string) { if (this.done.has(id) || !DRILL_IDS.includes(id)) return false; this.done.add(id); this.save(); return true; }
+  /** A step of an offline drill happened. Returns the drill it completed, if any. */
+  note(flag: string): Drill | null {
+    if (this.seen.has(flag)) return null;
+    const d = DRILLS.find((q) => q.offline && q.steps.some((s) => s.flag === flag));
+    if (!d) return null;
+    this.seen.add(flag); this.save();
+    if (d.steps.every((s) => this.seen.has(s.flag)) && this.complete(d.id)) return d;
+    return null;
+  }
+  reset() { this.done.clear(); this.seen.clear(); this.save(); }
+  get count() { return this.done.size; }
+  /** The first drill not yet completed, after `from` when given; wraps round. Null when everything is done. */
+  next(from?: string): Drill | null {
+    const i0 = from ? DRILL_IDS.indexOf(from) + 1 : 0;
+    for (let k = 0; k < DRILLS.length; k++) { const d = DRILLS[(i0 + k) % DRILLS.length]; if (!this.done.has(d.id) && !d.offline) return d; }
+    return null;
+  }
+}
+
+/** One attempt at a drill: which steps have been seen since it started. */
+export class DrillRun {
+  flags = new Set<string>();
+  finished = false;
+  constructor(public drill: Drill, private progress: TrainingProgress) {
+    if (drill.offline) for (const s of drill.steps) if (progress.seen.has(s.flag)) this.flags.add(s.flag);
+  }
+  /** Raise a flag. Returns 'step' when it ticks a step of this drill, 'done' when that completes the drill. */
+  mark(flag: string): '' | 'step' | 'done' {
+    if (this.finished || this.flags.has(flag) || !this.drill.steps.some((s) => s.flag === flag)) return '';
+    this.flags.add(flag);
+    if (this.drill.steps.every((s) => this.flags.has(s.flag))) { this.finished = true; this.progress.complete(this.drill.id); return 'done'; }
+    return 'step';
+  }
+  has(flag: string) { return this.flags.has(flag); }
+  get doneSteps() { return this.drill.steps.filter((s) => this.flags.has(s.flag)).length; }
+}

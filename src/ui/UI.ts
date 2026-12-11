@@ -1,0 +1,923 @@
+import { loadSuites, compareRun } from '../core/Bench';
+import { PALETTES } from './Access';
+import { ACTIONS, keyName, rebind } from '../core/Bindings';
+import { checkCompat } from '../core/Compat';
+import * as THREE from 'three/webgpu';
+import './style.css';
+import { ICON, EMBLEM } from './Icons';
+import { VERSION, VERSION_NAME } from '../version';
+import { DRILLS, DRILL_IDS } from '../core/Training';
+import { listSaves, exportSaves, importSaves, clearSaves } from '../core/SaveData';
+import { CLASSES, CLASS_IDS, TEAMS, WEAPONS, SQUAD_NAMES, MODES, MODE_IDS, DIFFICULTY, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, MINUTE_OPTS, TICKET_OPTS, DEFAULT_BATTLE, type BattleConfig, type ClassId } from '../config';
+import { MEDALS, RANKS, rankOf, masteryOf, ACHIEVEMENTS, COSMETICS, DAILY_XP, needText, type Career } from '../core/Career';
+import { MAPS, MAP_IDS } from '../world/maps';
+import { loadCustomMaps } from '../world/MapStore';
+import { mapPreview } from './MapPreview';
+import { clamp, angleDiff } from '../core/math';
+import type { SettingsData, Quality } from '../core/Settings';
+import { MAP_HALF, HQ } from '../world/Layout';
+import { AI_STATE_NAMES } from '../sim/AI';
+import type { Match } from '../sim/Match';
+import type { Soldier } from '../sim/Soldier';
+import { MapView, COL } from './MapView';
+import type { Game } from '../Game';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+const fmtTime = (s: number) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function setText(el: HTMLElement, v: string) { if ((el as any)._t !== v) { (el as any)._t = v; el.textContent = v; } }
+function setHTML(el: HTMLElement, v: string) { if ((el as any)._h !== v) { (el as any)._h = v; el.innerHTML = v; } }
+function setClass(el: HTMLElement, c: string) { if ((el as any)._c !== c) { (el as any)._c = c; el.className = c; } }
+
+export const RADIAL = [
+  { label: 'Follow me', icon: '➤' }, { label: 'Attack objective', icon: '✦' }, { label: 'Defend position', icon: '⛨' }, { label: 'Hold position', icon: '■' },
+  { label: 'Regroup', icon: '↺' }, { label: 'Need medic', icon: '✚' }, { label: 'Need ammo', icon: '▤' },
+];
+
+const TEMPLATE = `
+<div id="hud">
+  <div id="vig"></div>
+  <div id="markers"></div>
+  <div class="hud-top">
+    <div class="tick-row">
+      <div class="tick f"><span id="tkF">250</span><div class="bar"><i id="tkFb"></i></div></div>
+      <div class="objs" id="objs"></div>
+      <div class="tick e"><div class="bar"><i id="tkEb"></i></div><span id="tkE">250</span></div>
+    </div>
+    <div id="timer">15:00</div>
+  </div>
+  <div id="compass"><div id="compassStrip"></div><div class="needle"></div><div id="cpips"></div></div>
+  <div id="capture" class="hidden"><span id="capLabel"></span><div class="bar"><i id="capF"></i><i id="capE"></i><i class="mid"></i></div></div>
+  <canvas id="minimap" width="192" height="192"></canvas>
+  <div id="fps" class="hidden"></div>
+  <div id="killfeed"></div>
+  <div id="radio"></div>
+  <div id="squad"></div>
+  <div id="vitals"><div class="row"><span class="hpn" id="hpn">100</span><span style="color:var(--dim);font-size:11px;letter-spacing:.2em">HEALTH</span><span class="cls" id="clsName"></span></div><div class="bar"><i id="hpb"></i></div></div>
+  <div id="weapon"><div class="ammo" id="ammo"></div><div class="nm" id="wname"></div><div id="slots"></div></div>
+  <div id="vehHud" class="hidden"><div class="vn" id="vehName"></div><div class="bar"><i id="vehHp"></i></div><div class="vi" id="vehInfo"></div></div>
+  <div id="crosshair"><i class="l"></i><i class="r"></i><i class="u"></i><i class="d"></i><i class="dot"></i></div>
+  <div id="hitmarker"></div>
+  <div id="dmg"></div>
+  <div id="prompt" class="hidden"><span id="promptT"></span><div class="pb" id="promptB"></div></div>
+  <div id="toast"><b></b><i></i></div>
+  <div id="score"></div>
+  <div id="train" class="hidden"></div>
+  <div id="note"></div>
+</div>
+<div id="spectate"><div class="sp-top">SPECTATING</div><div class="sp-name" id="specName"></div><div class="sp-sub" id="specSub"></div><div class="sp-acts"><button class="ghost" data-act="spec-prev">◀ PREVIOUS</button><button class="btn primary" data-act="spec-back">DEPLOYMENT</button><button class="ghost" data-act="spec-next">NEXT ▶</button></div><small>CLICK TO CYCLE · <kbd>SPACE</kbd> TO RETURN</small></div>
+<div id="downed"><h2>INCAPACITATED</h2><p id="downMsg"></p><div class="bar"><i id="downBar"></i></div><div class="bar r hidden" id="revWrap"><i id="revBar"></i></div><small>HOLD <kbd>SPACE</kbd> TO GIVE UP AND REDEPLOY</small><div class="bar g"><i id="giveBar"></i></div></div>
+<div id="radial"><div class="ring"></div><div id="radItems"></div><div class="ctr" id="radCtr">SQUAD ORDERS</div><div class="cur" id="radCur"></div></div>
+<div id="scoreboard"></div>
+<div id="clickhint">CLICK TO RESUME CONTROL</div>
+<div id="loading" class="screen show"><h1>FRONTLINE</h1><div class="sub">TACTICAL BATTLEFIELD</div><div class="loadbar"><i id="loadBar"></i></div><div id="loadText">Initialising</div></div>
+<div id="menu" class="screen"><div class="menu-col">
+  <div class="logo">${EMBLEM}<div><h1>FRONTLINE</h1><p>TACTICAL BATTLEFIELD</p></div></div>
+  <nav>
+    <button class="mbtn primary" data-act="play">${ICON.play}<span><b>QUICK PLAY</b><i id="quickSub">Straight into a recommended battle</i></span></button>
+    <div class="mgrid">
+      <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Mode, map, size, weather</i></span></button>
+      <button class="mtile" data-act="training">${ICON.training}<span><b>TRAINING</b><i>Guided drills, no pressure</i></span></button>
+      <button class="mtile" data-act="editor">${ICON.editor}<span><b>EDITOR</b><i>Build your own battlefield</i></span></button>
+      <button class="mtile" data-act="custom">${ICON.custom}<span><b>CUSTOMIZE</b><i>Uniforms and finishes</i></span></button>
+      <button class="mtile" data-act="stats">${ICON.record}<span><b>SERVICE RECORD</b><i>Rank, medals, challenges</i></span></button>
+      <button class="mtile" data-act="settings">${ICON.settings}<span><b>SETTINGS</b><i>Controls, audio, graphics</i></span></button>
+      <button class="mtile" data-act="howto">${ICON.howto}<span><b>FIELD MANUAL</b><i>Controls and how to play</i></span></button>
+      <button class="mtile" data-act="about">${ICON.about}<span><b>ABOUT &amp; DATA</b><i>Credits, privacy, saves</i></span></button>
+    </div>
+  </nav>
+  <div class="menu-notes" id="menuNotes" role="status"></div>
+  <div class="menu-foot" id="menuFoot"></div>
+</div></div>
+<div id="deploy" class="screen">
+  <header class="dep-head"><div><h2>DEPLOYMENT</h2><div class="mode" id="depMode">CAPTURE AND HOLD</div></div><div class="dep-score" id="depScore"></div><button class="ghost" data-act="dep-menu">MENU</button></header>
+  <div class="dep-body">
+    <aside class="panel dep-left"><h3>Faction</h3><div id="factions"></div><h3>Class</h3><div id="classes"></div><div id="classInfo"></div></aside>
+    <div class="dep-map"><canvas id="depMap"></canvas><div class="map-hint">Select a spawn point on the map or in the list</div></div>
+    <aside class="panel dep-right"><h3>Spawn point</h3><div id="spawns"></div><h3 id="depSquadH">Squad</h3><div id="depSquad"></div><button id="deployBtn" class="deploy-btn" disabled>DEPLOY</button><button class="ghost spec-btn" id="specBtn" data-act="spectate">SPECTATE THE BATTLE</button></aside>
+  </div>
+</div>
+<div id="mapOverlay" class="screen overlay"><canvas id="bigMap"></canvas>
+  <aside class="panel map-side"><h3>Tactical map</h3>
+    <div class="lg"><i style="background:#fff"></i>You</div><div class="lg"><i style="background:${COL.squad}"></i>Your squad</div><div class="lg"><i style="background:${COL.friend}"></i>Friendly forces</div><div class="lg"><i style="background:${COL.enemy}"></i>Spotted hostiles</div>
+    <p>Click an objective to send your squad there. Friendly objectives are defended, others attacked.</p><p id="mapOrder"></p><p><kbd>M</kbd> or <kbd>ESC</kbd> to close</p></aside></div>
+<div id="pause" class="screen overlay"><div class="panel box"><h2>PAUSED</h2>
+  <button class="btn primary" data-act="resume">RESUME</button><button class="btn" data-act="class">CHANGE CLASS</button><button class="btn" data-act="settings">SETTINGS</button><button class="btn" data-act="howto">HOW TO PLAY</button><button class="btn" data-act="quit">QUIT TO MENU</button></div></div>
+<div id="results" class="screen"></div>
+<div id="modal" class="screen overlay"><div class="panel modal-box" id="modalBox"></div></div>
+`;
+
+/** All HTML/CSS interface: menus, deployment, HUD, tactical maps. Reads simulation state; never mutates it directly. */
+export class UI {
+  private root = $('ui');
+  private m: Match | null = null;
+  private depMap!: MapView;
+  private bigMap!: MapView;
+  private slow = 0;
+  private mapT = 0;
+  private objChips: HTMLElement[] = [];
+  private objMarks: HTMLElement[] = [];
+  private solMarks = new Map<Soldier, HTMLElement>();
+  private ordMark!: HTMLElement;
+  private cpips: HTMLElement[] = [];
+  private dmgEls: { el: HTMLElement; t: number; x: number; z: number }[] = [];
+  private hitT = 0;
+  private toastT = 0;
+  private vig = 0;
+  private radSel = -1;
+  private radX = 0; private radY = 0;
+  private v3 = new THREE.Vector3();
+  private modalKind = '';
+  private saveMsg = '';
+  private train: Record<string, boolean> = {};
+  private fxMarks: HTMLElement[] = [];
+  private noteT = 0;
+  mapOpen = false;
+  scoreOpen = false;
+  radialOpen = false;
+
+  constructor(private game: Game) {
+    this.root.innerHTML = TEMPLATE;
+    this.depMap = new MapView($<HTMLCanvasElement>('depMap'), game.mapBase);
+    this.bigMap = new MapView($<HTMLCanvasElement>('bigMap'), game.mapBase);
+    this.depMap.onPick = (kind, key) => { if (kind === 'spawn') { game.choice.spawn = key; game.audio.uiClick(); this.slow = 0; } };
+    this.bigMap.onPick = (kind, _key, idx) => { if (kind === 'obj') { game.orderObjective(idx); game.audio.uiClick(); } };
+    // compass strip
+    const strip = $('compassStrip');
+    const names: Record<number, string> = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+    let html = '';
+    for (let d = -180; d <= 540; d += 15) {
+      const n = ((d % 360) + 360) % 360;
+      html += `<span class="${n % 90 === 0 ? 'card4' : ''}" style="left:${(d + 180) * 4}px">${names[n] ?? n}</span>`;
+    }
+    strip.innerHTML = html;
+    for (let i = 0; i < 4; i++) { const el = document.createElement('div'); el.className = 'dmgi'; $('dmg').appendChild(el); this.dmgEls.push({ el, t: 0, x: 0, z: 0 }); }
+    $('radItems').innerHTML = RADIAL.map((r, i) => {
+      const a = (i / RADIAL.length) * Math.PI * 2 - Math.PI / 2;
+      return `<div class="it" style="left:${Math.cos(a) * 118}px;top:${Math.sin(a) * 118}px"><b>${r.icon}</b>${r.label}</div>`;
+    }).join('');
+    this.root.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
+      if (!b) return;
+      game.audio.uiClick();
+      this.action(b.dataset.act!, b);
+    });
+    this.root.addEventListener('mouseover', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (b && !(b as HTMLButtonElement).disabled && (e as MouseEvent).relatedTarget && !b.contains((e as MouseEvent).relatedTarget as Node)) game.audio.uiHover();
+    });
+    $('deployBtn').addEventListener('click', () => { game.audio.uiClick(); game.deploy(); });
+    $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) this.closeModal(); });
+    this.menuFoot();
+  }
+
+  // ---------------------------------------------------------------- screens
+
+  screen(name: 'loading' | 'menu' | 'deploy' | 'results' | 'none') {
+    for (const id of ['loading', 'menu', 'deploy', 'results']) $(id).classList.toggle('show', id === name);
+    if (name === 'menu') this.menuFoot();
+  }
+  hud(on: boolean) { $('hud').classList.toggle('show', on); if (!on) { $('downed').classList.remove('show'); this.setRadial(false); this.setScoreboard(false); } }
+  setLoading(f: number, text: string) { $('loadBar').style.width = `${Math.round(f * 100)}%`; setText($('loadText'), text); }
+  setPause(on: boolean) { $('pause').classList.toggle('show', on); if (!on) this.closeModal(); }
+  clickHint(on: boolean) { $('clickhint').classList.toggle('show', on); }
+  setMap(on: boolean) { this.mapOpen = on; $('mapOverlay').classList.toggle('show', on); this.mapT = 0; }
+  setScoreboard(on: boolean) { this.scoreOpen = on; $('scoreboard').classList.toggle('show', on); if (on && this.m) this.drawScoreboard($('scoreboard'), this.m, 99); }
+
+  /** Compatibility notes under the menu, only when there is something the player should know. */
+  menuNotes() {
+    const c = this.game.compat, el = document.getElementById('menuNotes');
+    if (!el) return;
+    el.innerHTML = c.notes.length ? `<b>${c.level === 'unsupported' ? 'NOT SUPPORTED ON THIS DEVICE' : 'ABOUT THIS DEVICE'}</b>${c.notes.slice(0, 2).map((n) => `<span>${esc(n)}</span>`).join('')}${c.notes.length > 2 ? '<span>More under About &amp; Data.</span>' : ''}` : '';
+    el.classList.toggle('show', c.notes.length > 0);
+    el.classList.toggle('bad', c.level === 'unsupported');
+  }
+  private menuFoot() {
+    const st = this.game.settings.stats;
+    $('menuFoot').innerHTML = `Renderer <b>${this.game.gr.backend}</b> · Quality <b>${this.game.settings.data.quality}</b><br>Rank <b>${rankOf(this.game.career.data.xp).name}</b> · Matches <b>${st.matches}</b> · Wins <b>${st.wins}</b> · Kills <b>${st.kills}</b><br>Version <b>${VERSION}</b> · ${VERSION_NAME} · single-player vs AI`;
+    const r = this.game.recommended(), rm = this.game.resolveMap(r.map);
+    const qs = document.getElementById('quickSub');
+    if (qs) qs.textContent = `${rm?.name ?? 'Battlefield'} · ${MODES[r.mode].name} · ${r.teamSize} v ${r.teamSize} · ${DIFFICULTY[r.difficulty].name}`;
+  }
+
+  private action(act: string, el: HTMLElement) {
+    const g = this.game;
+    switch (act) {
+      case 'play': g.quickPlay(); break;
+      case 'battle': this.openModal('battle'); break;
+      case 'bench': this.closeModal(); g.startBench(g.battle.teamSize); break;
+      case 'benchsuite': this.closeModal(); g.startSuite(); break;
+      case 'suitecopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.suiteResult ?? loadSuites(), null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
+      case 'benchcopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.benchResult, null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
+      case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' ? raw === '1' : raw; { const d = g.resolveMap(g.battle.map); if (k === 'map' && d) { g.battle.weather = d.weather.default; g.battle.time = d.weather.time; } else if (d && !d.weather.allowed.includes(g.battle.weather)) g.battle.weather = d.weather.default; } g.saveBattle(); this.openModal('battle'); break; }
+      case 'breset': g.battle = { ...DEFAULT_BATTLE }; g.saveBattle(); this.openModal('battle'); break;
+      case 'bstart': this.closeModal(); g.startMatch(false, true); break;
+      case 'bcopy': { const txt = JSON.stringify(g.battle); try { void navigator.clipboard?.writeText(txt); } catch { /* clipboard blocked */ } el.textContent = 'COPIED'; break; }
+      case 'spectate': g.setSpectate(true); break;
+      case 'spec-back': g.setSpectate(false); break;
+      case 'spec-prev': g.spectateNext(-1); break;
+      case 'spec-next': g.spectateNext(1); break;
+      case 'fullscreen': if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.(); break;
+      case 'resetCareer': g.career.reset(); g.settings.resetStats(); this.openModal('stats'); break;
+      case 'training': this.openModal('training'); break;
+      case 'drill': this.closeModal(); g.startTraining(el.dataset.v || undefined); if (g.drill?.drill.offline) this.openModal('training'); break;
+      case 'drillReset': g.trainProg.reset(); this.openModal('training'); break;
+      case 'freeTrain': this.closeModal(); g.drill = null; g.startMatch(true); break;
+      case 'settings': case 'howto': case 'stats': case 'class': case 'custom': case 'about': this.openModal(act); break;
+      case 'saveExport': {
+        const blob = new Blob([exportSaves()], { type: 'application/json' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = `frontline-save-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        break;
+      }
+      case 'saveImport': {
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+        inp.onchange = () => { const f = inp.files?.[0]; if (!f) return; void f.text().then((t) => { const r = importSaves(t); this.saveMsg = r.ok ? `Restored ${r.count} saved item${r.count === 1 ? '' : 's'}. Reloading…` : r.error ?? 'Import failed.'; this.openModal('about'); if (r.ok) setTimeout(() => location.reload(), 900); }); };
+        inp.click();
+        break;
+      }
+      case 'saveClear': if (el.dataset.sure) { clearSaves(); this.saveMsg = 'All saved data deleted. Reloading…'; this.openModal('about'); setTimeout(() => location.reload(), 900); } else { el.dataset.sure = '1'; el.textContent = 'CLICK AGAIN TO DELETE EVERYTHING'; el.style.borderColor = 'var(--enemy)'; el.style.color = 'var(--enemy)'; } break;
+      case 'editor': this.closeModal(); g.openEditor(); break;
+      case 'look': if (g.career.setLook(el.dataset.k as never, el.dataset.v!)) this.openModal('custom'); break;
+      case 'close': this.closeModal(); break;
+      case 'dep-menu': case 'quit': g.quit(); break;
+      case 'resume': g.resume(); break;
+      case 'again': g.restart(); break;
+      case 'menu': g.quit(); break;
+      case 'team': g.setTeam(Number(el.dataset.v)); break;
+      case 'cls': g.choice.cls = el.dataset.v as ClassId; this.slow = 0; if (this.modalKind === 'class') this.openModal('class'); break;
+      case 'spawn': g.choice.spawn = el.dataset.v!; this.slow = 0; break;
+      case 'q': g.settings.set('quality', el.dataset.v as Quality); this.openModal('settings'); break;
+      case 'tog': { const k = el.dataset.v as keyof SettingsData; g.settings.set(k, !g.settings.data[k] as never); this.openModal('settings'); break; }
+      case 'reset': g.settings.reset(); this.openModal('settings'); break;
+      case 'pal': g.settings.set('palette', el.dataset.v as never); this.openModal('settings'); break;
+      case 'rehint': g.access.resetHints(); this.note('Tips will be shown again'); break;
+      case 'keys': this.openModal('keys'); break;
+      case 'keysReset': g.settings.set('binds', {}); this.openModal('keys'); break;
+      case 'bind': {
+        const action = el.dataset.v!;
+        el.textContent = 'Press a key…'; el.classList.add('on');
+        g.input.capture = (code) => { if (code !== 'Escape') g.settings.set('binds', rebind(g.settings.data.binds, action, code)); this.openModal('keys'); };
+        break;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- modals
+
+  openModal(kind: string) {
+    this.modalKind = kind;
+    const g = this.game, d = g.settings.data, box = $('modalBox');
+    const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
+    if (kind === 'custom') {
+      const c = g.career, L = c.data.look;
+      const sw = (cols?: number[]) => (cols ? `<span style="display:inline-flex;margin-right:6px;vertical-align:-1px">${cols.map((x) => `<i style="width:9px;height:9px;background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span>` : '');
+      box.innerHTML = head('CUSTOMIZE') + `<p class="bdesc">Everything here is cosmetic and changes nothing about how the game plays. Your uniform, headgear and pack are worn by you and shown on your squad; shoulder patches always keep the faction colour. Finishes apply from your next deployment.</p>`
+        + (Object.keys(COSMETICS) as (keyof typeof COSMETICS)[]).map((slot) => `<h3 style="margin-top:12px">${COSMETICS[slot].title}</h3><div class="medals">${COSMETICS[slot].items.map((it) => {
+          const ok = c.unlocked(slot, it.id), on = L[slot] === it.id;
+          return `<div class="medal ${ok ? 'got' : ''}" ${ok ? `data-act="look" data-k="${slot}" data-v="${it.id}" style="cursor:pointer;${on ? 'outline:2px solid var(--amber)' : ''}"` : ''}><b>${sw(it.colors)}${it.name}</b><i>${on ? 'Equipped' : ok ? 'Available' : needText(it.need)}</i></div>`;
+        }).join('')}</div>`).join('');
+      $('modal').classList.add('show');
+      return;
+    }
+    if (kind === 'keys') {
+      const b = d.binds;
+      box.innerHTML = head('KEY BINDINGS') + `<p class="bdesc">Click an action, then press the key you want. If the key is already used, the two actions swap. Fire is the left mouse button and aim is the right; controllers use a fixed layout.</p>`
+        + ACTIONS.map(([id, label]) => `<div class="srow"><label>${label}</label><div class="seg"><button data-act="bind" data-v="${id}" class="${b[id] ? 'on' : ''}">${keyName(b[id] ?? id)}</button></div></div>`).join('')
+        + `<div style="display:flex;justify-content:space-between;margin-top:14px"><button class="ghost" data-act="settings">BACK TO SETTINGS</button><button class="ghost" data-act="keysReset">RESET ALL KEYS</button></div>`;
+      $('modal').classList.add('show');
+      return;
+    }
+    if (kind === 'settings') {
+      const sl = (k: keyof SettingsData, label: string, min: number, max: number, step: number, fmt: (v: number) => string) =>
+        `<div class="srow"><label>${label}</label><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${d[k]}"><output>${fmt(d[k] as number)}</output></div>`;
+      const pct = (v: number) => Math.round(v * 100) + '%';
+      const tog = (k: keyof SettingsData, label: string) => `<div class="srow"><label>${label}</label><div class="seg"><button data-act="tog" data-v="${k}" class="${d[k] ? 'on' : ''}">${d[k] ? 'On' : 'Off'}</button></div></div>`;
+      box.innerHTML = head('SETTINGS') + `<h3>Controls</h3>` + sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
+        + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
+        + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
+        + `<h3 style="margin-top:14px">Graphics</h3><div class="srow"><label>Quality preset</label><div class="seg">${(['low', 'medium', 'high', 'ultra'] as Quality[]).map((q) => `<button data-act="q" data-v="${q}" class="${d.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>`
+        + sl('renderScale', 'Render scale', 0.5, 1.25, 0.05, pct) + tog('dynRes', 'Dynamic resolution') + tog('dynWeather', 'Changing weather during battles') + tog('fxPost', 'Post-processing (colour grade)') + tog('fxBloom', 'Bloom <small>high and ultra</small>') + tog('fxAO', 'Ambient occlusion <small>ultra</small>') + tog('fxDetail', 'Surface detail, wet ground and snow cover') + tog('fxClouds', 'Cloud layer') + tog('fxWater', 'Animated water') + tog('showFps', 'FPS / frame-time display')
+        + `<div class="srow"><label>Fullscreen</label><div class="seg"><button data-act="fullscreen">Toggle fullscreen</button></div></div>`
+        + `<div class="srow"><label>Benchmark <small>${g.gr.backend}</small></label><div class="seg"><button data-act="bench">30-second benchmark</button><button data-act="benchsuite" title="Five battlefields at 12 v 12, then at 20 v 20. Takes about three minutes; keep the game visible.">Full suite</button></div></div>`
+        + `<h3 style="margin-top:14px">Accessibility</h3>` + sl('shake', 'Camera shake', 0, 1, 0.05, pct) + sl('headBob', 'Head bob', 0, 1, 0.05, pct) + tog('reducedMotion', 'Reduced motion (no shake, bob or animated menus)')
+        + sl('hudScale', 'HUD size', 0.8, 1.5, 0.05, pct) + tog('hudLean', 'Lean HUD (hide kill feed and slot strip, smaller map)')
+        + `<div class="srow"><label>Colour palette</label><div class="seg">${Object.entries(PALETTES).map(([k, v]) => `<button data-act="pal" data-v="${k}" class="${d.palette === k ? 'on' : ''}">${v.name}</button>`).join('')}</div></div>`
+        + tog('captions', 'Captions for sounds (with direction)') + tog('hints', 'Tips while playing') + `<div class="srow"><label>Tips</label><div class="seg"><button data-act="rehint">Show all tips again</button></div></div>`
+        + `<h3 style="margin-top:14px">This browser</h3><table class="hist">${checkCompat(g.gr.backend).map((c) => `<tr><td>${c.name}</td><td style="color:${c.ok ? 'var(--squad)' : c.need ? 'var(--enemy)' : 'var(--amber)'}">${c.ok ? 'OK' : c.need ? 'MISSING' : 'LIMITED'}</td><td style="color:var(--dim)">${c.note}</td></tr>`).join('')}</table>`
+        + `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span style="color:var(--dim);font-size:12px">Renderer: ${g.gr.backend}</span><button class="ghost" data-act="reset">RESET DEFAULTS</button></div>`;
+      box.querySelectorAll<HTMLInputElement>('input[type=range]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          const k = inp.dataset.k as keyof SettingsData, v = Number(inp.value);
+          g.settings.set(k, v as never);
+          const o = inp.nextElementSibling as HTMLElement;
+          o.textContent = k === 'sens' ? v.toFixed(2) : k === 'fov' ? v + '°' : Math.round(v * 100) + '%';
+        });
+      });
+    } else if (kind === 'training') {
+      const tp = g.trainProg, groups = [...new Set(DRILLS.map((d) => d.group))], nx = tp.next();
+      box.innerHTML = head('TRAINING FACILITY')
+        + `<p class="prose">Fifteen short drills, each a few things to try with nothing shooting back. All of them are optional: skip any drill, do them in any order, or leave at any time. ${tp.count} of ${DRILLS.length} completed.</p>`
+        + `<div class="btnrow"><button class="btn primary" data-act="drill" data-v="">${tp.count === 0 ? 'START TRAINING' : nx ? 'CONTINUE: ' + nx.title.toUpperCase() : 'ALL DRILLS COMPLETE · REPLAY'}</button><button class="btn" data-act="freeTrain">FREE PRACTICE</button></div>`
+        + groups.map((gr) => `<h3>${gr}</h3><div class="drills">${DRILLS.filter((d) => d.group === gr).map((d) => `<button class="card ${tp.done.has(d.id) ? 'ok' : ''}" data-act="drill" data-v="${d.id}"><span class="ico">${tp.done.has(d.id) ? '✓' : DRILL_IDS.indexOf(d.id) + 1}</span><span><b>${d.title}</b><i>${d.offline ? 'Done in the editor: ' + d.steps.filter((st) => tp.seen.has(st.flag)).length + ' of ' + d.steps.length + ' steps' : d.steps.length + ' steps' + (d.cls ? ' · as ' + CLASSES[d.cls].name : '') + (d.map ? ' · ' + (MAPS[d.map]?.name ?? d.map) : '')}</i></span><span class="tag">${tp.done.has(d.id) ? 'Done' : ''}</span></button>`).join('')}</div>`).join('')
+        + (g.drill?.drill.offline ? `<h3>${g.drill.drill.title}</h3><p class="prose">${g.drill.drill.brief}</p>${g.drill.drill.steps.map((st) => `<div class="sq-row"><span class="ci">${tp.seen.has(st.flag) ? '✓' : '·'}</span>${st.text}</div>`).join('')}<div class="btnrow"><button class="btn" data-act="editor">OPEN THE EDITOR</button></div>` : '')
+        + `<div class="btnrow" style="justify-content:flex-end"><button class="ghost" data-act="drillReset">RESET TRAINING PROGRESS</button></div>`;
+    } else if (kind === 'about') {
+      const saves = listSaves(), total = saves.reduce((a, e) => a + e.bytes, 0), kb = (n: number) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' kB');
+      box.innerHTML = head('ABOUT &amp; DATA')
+        + `<div class="about-id">${EMBLEM}<div><b>FRONTLINE</b><span>Version ${VERSION} · ${VERSION_NAME}</span><span>Renderer: ${g.gr.backend}</span></div></div>`
+        + `<p class="prose">A single-player tactical battlefield game that runs entirely in your browser: combined-arms battles against AI across five battlefields, with a battlefield editor. This is an alpha: expect rough edges, and expect saves to carry forward where possible.</p>`
+        + `<h3>This device</h3><p class="prose">${esc(g.compat.summary)}<br>Suggested quality preset: <b>${g.compat.quality}</b>${g.compat.notes.length ? '' : ' · no compatibility problems found'}</p>${g.compat.notes.length ? `<ul class="tips">${g.compat.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`
+        + `<h3>Privacy</h3><p class="prose">Frontline has no accounts, no servers, no analytics, no advertising and no cookies. After the page has loaded it makes no network requests. Your settings, progress and battlefields are stored only in this browser's local storage, on this device; clearing site data or using a private window removes them. Nothing you do in the game is sent anywhere.</p>`
+        + `<h3>Saved data on this device <small style="letter-spacing:0;text-transform:none">${kb(total)} in total</small></h3><table class="hist">${saves.map((e) => `<tr><td>${e.label}</td><td style="text-align:right;color:var(--dim)">${kb(e.bytes)}</td></tr>`).join('') || '<tr><td style="color:var(--dim)">Nothing saved yet.</td></tr>'}</table>`
+        + `<div class="btnrow"><button class="ghost" data-act="saveExport">EXPORT BACKUP</button><button class="ghost" data-act="saveImport">IMPORT BACKUP</button><button class="ghost" data-act="saveClear">DELETE ALL DATA</button></div>`
+        + (this.saveMsg ? `<p class="prose" style="color:var(--amber)">${this.saveMsg}</p>` : '')
+        + `<h3>Credits</h3><p class="prose">Design, code, models, animation, effects, sound and music: all made for Frontline and generated procedurally at run time. The game ships no downloaded art, audio samples or fonts. Factions, names, weapons and vehicles are fictional.<br>Built with <b>Three.js</b> (MIT licence) on WebGPU, with a WebGL 2 fallback, plus TypeScript and Vite.</p>`
+        + `<h3>If something goes wrong</h3><p class="prose">A black screen or very low frame rate usually means the browser is rendering without the graphics card: check that hardware acceleration is on, update the graphics driver, or lower the quality preset under Settings. Settings also lists what this browser supports.</p>`;
+      this.saveMsg = '';
+    } else if (kind === 'howto') {
+      const K = (id: string) => keyName(d.binds[id] ?? id);
+      const keys: [string, string][] = [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
+        ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('KeyV')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
+      box.innerHTML = head('HOW TO PLAY') + `<div class="keys">${keys.map(([a, b]) => `<div><span>${a}</span><kbd>${b}</kbd></div>`).join('')}</div>
+        <ul class="tips"><li><b>Capture and Hold:</b> stand inside an objective to capture it. Hold more objectives than the enemy to drain their tickets.</li>
+        <li>Every respawn costs your team a ticket. A team at zero tickets loses; when the timer ends the higher count wins.</li>
+        <li>When your health reaches zero you are incapacitated. A friendly medic can revive you, saving the ticket.</li>
+        <li>Hold <kbd>Q</kbd> and move the mouse to give your squad orders, or click an objective on the tactical map.</li>
+        <li>Medics heal with the medical kit (hold fire; right mouse to heal yourself). Engineers repair vehicles and place sandbags. Support drops ammo boxes.</li>
+        <li>Vehicles wait at each headquarters. The armored vehicle's cannon rearms near your HQ.</li>
+        <li><b>Rally point:</b> with a squadmate within 20 m and no enemies close, press <kbd>V</kbd> to drop a squad spawn. It lasts eight deployments and is lost if the enemy reaches it.</li>
+        <li><b>Outposts:</b> drive the supply truck forward, step out and press <kbd>B</kbd> to build an outpost: a spawn point for the whole team that also resupplies and patches up soldiers. Each deployment uses supplies; bring more with the truck (it reloads at HQ) and press <kbd>B</kbd> again to unload.</li>
+        <li>Smoke (<kbd>T</kbd>) blocks AI line of sight for about twenty seconds. Use it to cross open ground or cover a revive.</li>
+        <li>Leading pays: squad captures, squad kills under orders, rally deployments, supply runs and revives all earn career experience.</li>
+        <li><b>Movement:</b> go prone for the steadiest aim and the smallest target; lean around corners; jump at a fence, low wall or window sill to vault it. Walk into a ladder to climb. Doors open with the use key, glass breaks when shot, and fences and barrels can be smashed or driven through.</li>
+        <li><b>Vehicles:</b> rovers and ATVs are fast, the APC and tank carry cannons, the medical transport heals and revives soldiers around it, the helicopter climbs with Space and descends with Ctrl, and the patrol boat only sails on water.</li>
+        <li><b>Modes:</b> each mode has its own rules — the line under the timer always says what your team has to do next. Amber diamonds are optional objectives worth extra score.</li>
+        <li><b>Controllers</b> work too: left stick moves, right stick looks, triggers aim and fire. Keys can be changed in Settings → Change key bindings.</li>
+        <li>Crouch with <kbd>C</kbd> if you prefer: <kbd>Ctrl</kbd>+<kbd>W</kbd> is a browser shortcut that the game can only intercept with a confirmation prompt.</li></ul>`;
+    } else if (kind === 'battle') {
+      const b = g.battle;
+      const seg = <K extends keyof BattleConfig>(k: K, label: string, opts: [string | number, string][]) =>
+        `<div class="srow"><label>${label}</label><div class="seg">${opts.map(([v, t]) => `<button data-act="bset" data-k="${k}" data-v="${v}" class="${String(b[k] === true ? 1 : b[k] === false ? 0 : b[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+      const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
+      const onoff: [number, string][] = [[1, 'On'], [0, 'Off']];
+      const customs = loadCustomMaps();
+      const mapList: [string, { name: string; biome: string; description: string }][] = [...MAP_IDS.map((id) => [id, MAPS[id]] as [string, typeof MAPS[string]]), ...Object.keys(customs).map((n) => ['custom:' + n, customs[n]] as [string, typeof MAPS[string]])];
+      const md = g.resolveMap(b.map) ?? MAPS.valley;
+      if (!g.resolveMap(b.map)) b.map = 'valley';
+      const maps = `<div class="maps">${mapList.map(([id, d]) => `<button class="mapcard ${b.map === id ? 'on' : ''}" data-act="bset" data-k="map" data-v="${esc(id)}"><img src="${mapPreview(g.resolveMap(id)!, id)}" alt=""><b>${esc(d.name)}</b><i>${esc(d.biome)}</i></button>`).join('')}</div><p class="bdesc"><b>${esc(md.name)}.</b> ${esc(md.description)} ${md.objectives.length} capture points.</p>`;
+      box.innerHTML = head('CUSTOM BATTLE') + maps + `<p class="bdesc">${MODES[b.mode].desc}</p>`
+        + seg('mode', 'Game mode', MODE_IDS.map((m) => [m, MODES[m].name]))
+        + seg('teamSize', 'Battle size', TEAM_SIZES.map((n) => [n, `${n} v ${n}`]))
+        + seg('difficulty', 'AI difficulty', DIFFICULTY_IDS.map((d) => [d, DIFFICULTY[d].name]))
+        + seg('weather', 'Weather', WEATHER_IDS.filter((w) => md.weather.allowed.includes(w)).map((w) => [w, w === 'rain' && md.weather.precip === 'snow' ? 'Snow' : w === 'fog' && md.weather.precip === 'dust' ? 'Dust storm' : cap(w)]))
+        + seg('time', 'Time of day', TIME_IDS.map((t) => [t, cap(t)]))
+        + seg('minutes', 'Match length', MINUTE_OPTS.map((n) => [n, n + ' min']))
+        + (b.respawn ? seg('tickets', 'Starting tickets', TICKET_OPTS.map((n) => [n, String(n)])) : '')
+        + seg('vehicles', 'Vehicles', onoff) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff)
+        + `<div class="bsum"><div><b>${b.teamSize} vs ${b.teamSize}</b><i>Battle size</i></div><div><b>${b.teamSize * 2 - 1}</b><i>AI soldiers</i></div><div><b>${b.minutes} min</b><i>Time limit</i></div><div><b>${b.respawn ? b.tickets : 'Last team standing'}</b><i>${b.respawn ? 'Tickets each' : 'No respawns'}</i></div></div>`
+        + (b.teamSize > 12 ? `<p class="bdesc">Battles above 12 v 12 put more load on the processor. Lower the quality preset if the frame rate drops.</p>` : '')
+        + `<div class="bacts"><button class="btn primary" data-act="bstart">START BATTLE</button><button class="ghost" data-act="bcopy">COPY CONFIGURATION</button><button class="ghost" data-act="breset">RESET</button></div>`;
+    } else if (kind === 'stats') {
+      const s = g.settings.stats;
+      const kd = s.deaths ? (s.kills / s.deaths).toFixed(2) : s.kills.toFixed(2);
+      const st = (v: string | number, l: string) => `<div class="stat"><b>${v}</b><i>${l}</i></div>`;
+      const cd = g.career.data, rk = rankOf(cd.xp);
+      const medals = Object.keys(MEDALS).map((k) => `<div class="medal ${cd.medals[k] ? 'got' : ''}" title="${MEDALS[k].desc}"><b>${MEDALS[k].name}</b><i>${cd.medals[k] ? '× ' + cd.medals[k] : MEDALS[k].desc}</i></div>`).join('');
+      const hist = cd.history.length ? `<table class="hist"><tr><th>When</th><th>Battlefield</th><th>Mode</th><th>Result</th><th>Class</th><th>K / D</th><th>Rev</th><th>Cap</th><th>Min</th><th>Score</th><th>XP</th><th>Medals</th></tr>${cd.history.map((h) => `<tr class="${h.result}"><td>${new Date(h.date).toLocaleDateString()}</td><td>${h.map ? g.resolveMap(h.map)?.name ?? 'Custom' : '—'}</td><td>${MODES[h.mode]?.name ?? h.mode}</td><td>${h.result === 'win' ? 'Victory' : h.result === 'loss' ? 'Defeat' : 'Draw'}</td><td>${CLASSES[h.cls]?.name ?? ''}</td><td>${h.kills} / ${h.deaths}</td><td>${h.revives ?? '—'}</td><td>${h.captures ?? '—'}</td><td>${h.minutes}</td><td>${h.score}</td><td>+${h.xp}</td><td title="${h.medals.map((k) => MEDALS[k]?.name ?? k).join(', ')}">${h.medals.length || ''}</td></tr>`).join('')}</table>` : `<p class="bdesc">No matches recorded yet.</p>`;
+      const career = `<div class="rank"><div class="rk-n"><b>${rk.name}</b><i>${cd.xp.toLocaleString()} XP${rk.next ? ` · ${(rk.next - cd.xp).toLocaleString()} to ${rk.nextName}` : ' · highest rank'}</i></div><div class="bar"><i style="width:${Math.round(rk.progress * 100)}%"></i></div><small>Rank ${rk.index + 1} of ${RANKS.length}</small></div>
+        <h3>Class experience</h3><div class="statgrid c4">${CLASS_IDS.map((c) => st((cd.classXp[c] ?? 0).toLocaleString(), CLASSES[c].name)).join('')}</div>
+        <div class="medals">${CLASS_IDS.map((c) => { const ms = masteryOf(cd.classXp[c] ?? 0); return `<div class="medal got"><b>${CLASSES[c].name}: ${ms.name}</b><div class="bar" style="height:3px;background:rgba(255,255,255,.12);margin:4px 0"><i style="display:block;height:100%;background:var(--amber);width:${Math.round(ms.progress * 100)}%"></i></div><i>${ms.next ? `Level ${ms.level} of 5` : 'Highest level'}</i></div>`; }).join('')}</div>
+        <h3>Daily challenges <small style="color:var(--dim);font-weight:400;letter-spacing:0">optional · +${DAILY_XP} XP each · new ones every day</small></h3><div class="medals" style="grid-template-columns:repeat(3,1fr)">${g.career.dailies().map((q) => `<div class="medal ${q.done ? 'got' : ''}" style="opacity:1"><b>${q.text}</b><i>${q.done ? 'Complete' : `${Math.floor(q.prog).toLocaleString()} / ${q.goal.toLocaleString()}`}</i></div>`).join('')}</div>
+        <h3>Medals</h3><div class="medals">${medals}</div>
+        <h3>Achievements <small style="color:var(--dim);font-weight:400;letter-spacing:0">${Object.keys(cd.achievements).length} of ${Object.keys(ACHIEVEMENTS).length}</small></h3><div class="medals">${Object.keys(ACHIEVEMENTS).map((k) => `<div class="medal ${cd.achievements[k] ? 'got' : ''}"><b>${ACHIEVEMENTS[k].name}</b><i>${cd.achievements[k] ? 'Earned ' + new Date(cd.achievements[k]).toLocaleDateString() : ACHIEVEMENTS[k].desc}</i></div>`).join('')}</div>
+        <h3>Career totals</h3><div class="statgrid c4">${st((cd.totals.built ?? 0), 'Outposts built')}${st((cd.totals.supplies ?? 0).toLocaleString(), 'Supplies delivered')}${st(cd.totals.events ?? 0, 'Optional objectives')}${st(cd.totals.bestKills ?? 0, 'Most kills in a battle')}${st(Math.round(cd.totals.leadership ?? 0).toLocaleString(), 'Leadership')}${st(cd.totals.dailies ?? 0, 'Daily challenges')}${st(Object.keys(cd.totals).filter((k) => k.startsWith('win:')).length, 'Battlefields won on')}${st(Object.keys(cd.totals).filter((k) => k.startsWith('winmode:')).length, 'Modes won')}</div>
+        <h3>Recent matches</h3>${hist}<h3>Lifetime</h3>`;
+      box.innerHTML = head('SERVICE RECORD') + career + `<div class="statgrid">${st(s.matches, 'Matches')}${st(s.wins, 'Victories')}${st(s.losses, 'Defeats')}${st(s.kills, 'Kills')}${st(s.deaths, 'Deaths')}${st(kd, 'K / D')}${st(s.revives, 'Revives')}${st(s.captures, 'Captures')}${st(s.bestScore, 'Best score')}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span style="color:var(--dim);font-size:12px">Time in the field: ${Math.floor(s.playSeconds / 60)} min · stored locally in this browser</span><button class="ghost" data-act="resetCareer">RESET RECORD</button></div>`;
+    } else if (kind === 'class') {
+      box.innerHTML = head('CHANGE CLASS') + `<p style="color:var(--dim);font-size:12.5px;margin-bottom:8px">Applies the next time you deploy.</p>` + this.classCards() + `<div id="classInfo2" style="font-size:12.5px;color:var(--dim);margin-top:8px">${esc(CLASSES[g.choice.cls].desc)}</div>`;
+    }
+    $('modal').classList.add('show');
+  }
+  closeModal() { this.modalKind = ''; $('modal').classList.remove('show'); this.menuFoot(); }
+  get modalOpen() { return this.modalKind !== ''; }
+
+  private classCards() {
+    return CLASS_IDS.map((id) => { const c = CLASSES[id]; return `<button class="card ${this.game.choice.cls === id ? 'sel' : ''}" data-act="cls" data-v="${id}"><span class="ico">${c.icon}</span><span><b>${c.name}</b><i>${c.role}</i></span></button>`; }).join('');
+  }
+
+  // ---------------------------------------------------------------- match binding
+
+  bindMatch(m: Match) {
+    this.m = m;
+    const pt = m.player.team;
+    this.train = {};
+    $('killfeed').innerHTML = ''; $('radio').innerHTML = ''; $('score').innerHTML = '';
+    $('objs').innerHTML = m.objectives.map((o) => `<div class="obj">${o.def.id}<i></i></div>`).join('');
+    this.objChips = Array.from($('objs').children) as HTMLElement[];
+    const mk = $('markers');
+    mk.innerHTML = '';
+    this.objMarks = m.objectives.map((o) => { const el = document.createElement('div'); el.className = 'mk o'; el.innerHTML = `<div class="b"><span>${o.def.id}</span></div><div class="d"></div>`; mk.appendChild(el); return el; });
+    this.solMarks.clear();
+    for (const s of m.teams[pt]) { if (s.isPlayer) continue; const el = document.createElement('div'); el.className = 'mk s'; el.textContent = s.name; mk.appendChild(el); this.solMarks.set(s, el); }
+    this.ordMark = document.createElement('div'); this.ordMark.className = 'mk ord'; mk.appendChild(this.ordMark);
+    $('cpips').innerHTML = m.objectives.map((o) => `<div class="cpip">${o.def.id}</div>`).join('');
+    this.cpips = Array.from($('cpips').children) as HTMLElement[];
+    $('train').classList.toggle('hidden', !m.opts.training);
+    const bc = m.battle;
+    $('depMode').textContent = m.opts.training ? 'TRAINING GROUND · NO TICKETS' : `${MODES[bc.mode].name.toUpperCase()} · ${bc.teamSize} V ${bc.teamSize} · ${DIFFICULTY[bc.difficulty].name.toUpperCase()} · ${bc.time.toUpperCase()}, ${bc.weather.toUpperCase()}`;
+    this.fxMarks = [];
+    for (let i = 0; i < 5; i++) { const el = document.createElement('div'); el.className = 'mk fx'; el.style.display = 'none'; mk.appendChild(el); this.fxMarks.push(el); }
+
+    m.ev.on('kill', (e: { attacker: Soldier | null; target: Soldier; weapon: string; head: boolean }) => {
+      const a = e.attacker, t = e.target;
+      const me = (a && a.isPlayer) || t.isPlayer;
+      const el = document.createElement('div');
+      el.className = 'kf' + (me ? ' me' : '');
+      el.innerHTML = `${a && a !== t ? `<span class="${a.team === pt ? 'f' : 'e'}">${esc(a.name)}</span>` : ''}<span class="w">${esc(e.weapon || 'killed')}${e.head ? ' ◎' : ''}</span><span class="${t.team === pt ? 'f' : 'e'}">${esc(t.name)}</span>`;
+      const kf = $('killfeed');
+      kf.appendChild(el);
+      while (kf.children.length > 6) kf.firstChild!.remove();
+      setTimeout(() => el.remove(), 6500);
+      if (a && a.isPlayer && t.team !== pt) this.scorePop(e.head ? '+125 HEADSHOT' : '+100 ENEMY DOWN');
+    });
+    m.ev.on('radio', (e: { name: string; text: string }) => {
+      const el = document.createElement('div');
+      el.className = 'rd';
+      el.innerHTML = `<b>${esc(e.name)}</b>${esc(e.text)}`;
+      const r = $('radio');
+      r.appendChild(el);
+      while (r.children.length > 5) r.firstChild!.remove();
+      setTimeout(() => el.remove(), 7000);
+    });
+    m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean }) => {
+      if (!e.attacker.isPlayer) return;
+      this.hitT = e.killed ? 0.4 : 0.16;
+      $('hitmarker').style.color = e.killed ? COL.enemy : e.head ? COL.amber : '#fff';
+      this.train.hit = true;
+    });
+    m.ev.on('hurt', (e: { target: Soldier; attacker: Soldier | null; amount: number }) => {
+      if (!e.target.isPlayer) return;
+      this.vig = Math.min(1, this.vig + e.amount / 45);
+      if (!e.attacker || e.attacker === e.target) return;
+      const d = this.dmgEls.reduce((a, b) => (a.t < b.t ? a : b));
+      d.t = 1.4; d.x = e.attacker.pos.x; d.z = e.attacker.pos.z;
+    });
+    m.ev.on('capture', (e: { obj: { def: { name: string } }; team: number; prev: number }) => {
+      if (e.team === pt) { this.toast(e.obj.def.name + ' captured', 'Objective secured', 'f'); }
+      else if (e.team < 0) this.toast(e.obj.def.name + ' neutralised', e.prev === pt ? 'We are losing the objective' : 'Enemy control broken', e.prev === pt ? 'e' : 'f');
+      else this.toast(e.obj.def.name + ' lost', 'Enemy forces hold the objective', 'e');
+      const p = m.player;
+      if (e.team === pt && p.state === 'alive' && Math.hypot(p.pos.x - (e.obj.def as any).x, p.pos.z - (e.obj.def as any).z) < (e.obj.def as any).r) this.scorePop('+200 OBJECTIVE CAPTURED');
+    });
+    m.ev.on('revive', (e: { target: Soldier; by: Soldier }) => { if (e.by.isPlayer) this.scorePop('+75 REVIVE'); });
+    m.ev.on('order', () => { this.train.order = true; });
+    m.ev.on('enterVehicle', (e: { s: Soldier }) => { if (e.s.isPlayer) this.train.vehicle = true; });
+    m.ev.on('playerFire', () => { this.train.fire = true; });
+    m.ev.on('reload', () => { this.train.reload = true; });
+    m.ev.on('throw', () => { this.train.grenade = true; });
+    m.ev.on('smoke', () => { this.train.smoke = true; });
+    m.ev.on('rallyAdd', () => { this.train.rally = true; });
+    m.ev.on('fobAdd', () => { this.train.fob = true; });
+    m.ev.on('jump', () => { this.train.jump = true; });
+    this.slow = 0;
+  }
+
+  toast(title: string, sub: string, cls: string) {
+    const t = $('toast');
+    t.className = cls;
+    (t.children[0] as HTMLElement).textContent = title.toUpperCase();
+    (t.children[1] as HTMLElement).textContent = sub.toUpperCase();
+    t.style.opacity = '1';
+    this.toastT = 3.2;
+  }
+  note(text: string) {
+    const n = $('note');
+    n.textContent = text;
+    n.style.opacity = '1';
+    this.noteT = 2.6;
+  }
+  /** The battlefield was rebuilt: point the tactical maps at the new base image. */
+  mapChanged() { this.depMap.base = this.game.mapBase; this.bigMap.base = this.game.mapBase; }
+  busyNote(text: string) { this.note(text); this.noteT = 1e6; $('note').style.top = '12%'; $('hud').classList.add('show'); }
+  showBench(r: import('../core/Bench').BenchResult) {
+    this.noteT = 0; $('note').style.opacity = '0'; $('note').style.top = '';
+    this.openModal('howto');
+    const row = (k: string, v: string | number) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`;
+    $('modalBox').innerHTML = `<h2>BENCHMARK RESULT<button class="ghost" data-act="close">CLOSE</button></h2><table class="hist bench">`
+      + row('Scenario', `${esc(r.map)} · ${r.teamSize} v ${r.teamSize} · ${r.frames} frames · seeded`)
+      + row('Renderer', `${r.backend} · ${r.resolution} · ${r.quality} quality`)
+      + (r.visible ? row('Frame rate', `${r.fps.avg} FPS average · ${r.fps.low1} FPS 1% low · ${r.fps.min} FPS minimum`) + row('Frame time', `${r.frameMs.avg} ms average · ${r.frameMs.p95} ms p95 · ${r.frameMs.p99} ms p99 · ${r.frameMs.max} ms worst`)
+        : row('Frame rate', '<span style="color:var(--amber)">Not measured — this tab was hidden or throttled during the run. Run it again with the game visible.</span>'))
+      + row('CPU frame time', `${r.cpuMs.avg} ms average · ${r.cpuMs.p95} ms p95 · ${r.cpuMs.max} ms worst`)
+      + row('Simulation', `${r.simMs.avg} ms average · ${r.simMs.max} ms worst (AI ${r.aiMs.avg} ms average · ${r.aiMs.max} ms worst)`)
+      + row('Animation and effects', `${r.animMs.avg} ms average · ${r.animMs.max} ms worst`)
+      + row('Render submit', `${r.renderMs.avg} ms average`) + row('GPU frame time', r.gpuMs)
+      + row('Draw calls', `${r.drawCalls.avg} average · ${r.drawCalls.max} peak`) + row('Triangles', `${r.triangles.avg.toLocaleString()} average · ${r.triangles.max.toLocaleString()} peak`)
+      + row('Stalls', `${r.stalls.over50} frames over 50 ms (${r.stalls.inWarmup} while warming up) · ${r.stalls.over100} over 100 ms · worst ${r.stalls.worstMs} ms`)
+      + row('Geometries / textures', `${r.geometries} / ${r.textures}`)
+      + row('JS heap', r.heapMb === null ? 'not exposed by this browser' : r.heapMb + ' MB') + row('Map build time', r.loadMs + ' ms')
+      + `</table><p class="bdesc">The battle is seeded and stepped at a fixed 1/60 s, so every run simulates the same fight. Frame rate is capped by the display refresh rate; CPU frame time shows the headroom.</p><div class="bacts"><button class="btn primary" data-act="bench">RUN AGAIN</button><button class="ghost" data-act="benchcopy">COPY RESULT AS JSON</button></div>`;
+  }
+  /** Results of the whole suite, next to the previous run on this renderer when there is one. */
+  showSuite(su: import('../core/Bench').BenchSuite) {
+    this.noteT = 0; $('note').style.opacity = '0'; $('note').style.top = '';
+    this.openModal('howto');
+    const base = loadSuites()[su.backend]?.previous;
+    const d = (v: number | null | undefined, goodUp: boolean) => (v === null || v === undefined ? '' : ` <small style="color:${Math.abs(v) < 3 ? 'var(--dim)' : (v > 0) === goodUp ? '#86e07f' : 'var(--amber)'}">${v > 0 ? '+' : ''}${v}%</small>`);
+    const valid = su.runs.every((r) => r.visible);
+    const rows = su.runs.map((r) => {
+      const c = compareRun(r, base);
+      return `<tr><td>${esc(r.map)}</td><td>${r.teamSize} v ${r.teamSize}</td><td><b>${r.visible ? r.fps.avg : '—'}</b>${d(c?.fps, true)}</td><td>${r.visible ? r.fps.low1 : '—'}</td><td>${r.cpuMs.avg}${d(c?.cpu, false)}</td><td>${r.gpu ? r.gpu.avg : '—'}</td><td>${r.aiMs.avg}</td><td>${r.animMs.avg}</td><td>${r.drawCalls.avg}${d(c?.calls, false)}</td><td>${Math.round(r.triangles.avg / 1000)}k</td><td>${r.stalls.over50}</td><td>${r.heapMb ?? '—'}</td><td>${r.loadMs}</td></tr>`;
+    }).join('');
+    $('modalBox').innerHTML = `<h2>BENCHMARK SUITE<button class="ghost" data-act="close">CLOSE</button></h2>
+      <p class="bdesc">${esc(su.backend)} · ${esc(su.resolution)} · ${esc(su.quality)} quality · version ${esc(su.version)} · start-up ${su.bootMs} ms${base ? ` · compared with the run of ${esc(base.when.slice(0, 16).replace('T', ' '))}` : ' · no earlier run to compare with yet'}</p>
+      ${valid ? '' : '<p class="bdesc" style="color:var(--amber)">Frame rates are blank where the tab was hidden or throttled. CPU, draw-call and memory figures are still valid.</p>'}
+      <div style="overflow:auto"><table class="hist bench suite"><tr><th>Map</th><th>Size</th><th>FPS avg</th><th>1% low</th><th>CPU ms</th><th>GPU ms</th><th>AI ms</th><th>Anim ms</th><th>Draws</th><th>Tris</th><th>Stalls</th><th>Heap MB</th><th>Load ms</th></tr>${rows}</table></div>
+      <p class="bdesc">Each battle is seeded and stepped at a fixed 1/60 s. Frame rate is capped by the display refresh rate; CPU ms shows the headroom. To measure the other renderer, add <b>?webgl&benchsuite</b> (or <b>?benchsuite</b>) to the address.</p>
+      <div class="bacts"><button class="btn primary" data-act="benchsuite">RUN AGAIN</button><button class="ghost" data-act="suitecopy">COPY RESULTS AS JSON</button></div>`;
+  }
+  busy(text: string) { this.screen('loading'); this.setLoading(0.6, text); }
+  setSpectate(on: boolean) { $('spectate').classList.toggle('show', on); }
+  scorePop(text: string) {
+    const el = document.createElement('div');
+    el.textContent = text;
+    const s = $('score');
+    s.appendChild(el);
+    while (s.children.length > 4) s.firstChild!.remove();
+    setTimeout(() => el.remove(), 1650);
+  }
+
+  // ---------------------------------------------------------------- radial
+
+  setRadial(on: boolean): number {
+    const sel = this.radSel;
+    if (on && !this.radialOpen) { this.radX = this.radY = 0; this.radSel = -1; this.radialMove(0, 0); }
+    this.radialOpen = on;
+    $('radial').classList.toggle('show', on);
+    return on ? -1 : sel;
+  }
+  radialMove(dx: number, dy: number) {
+    this.radX += dx * 0.6; this.radY += dy * 0.6;
+    const l = Math.hypot(this.radX, this.radY);
+    if (l > 130) { this.radX *= 130 / l; this.radY *= 130 / l; }
+    let sel = -1;
+    if (l > 38) { const a = Math.atan2(this.radY, this.radX) + Math.PI / 2; sel = ((Math.round(a / (Math.PI * 2 / RADIAL.length)) % RADIAL.length) + RADIAL.length) % RADIAL.length; }
+    if (sel !== this.radSel) {
+      this.radSel = sel;
+      Array.from($('radItems').children).forEach((c, i) => c.classList.toggle('on', i === sel));
+      $('radCtr').textContent = sel < 0 ? 'SQUAD ORDERS' : RADIAL[sel].label.toUpperCase();
+      if (sel >= 0) this.game.audio.uiHover();
+    }
+    const cur = $('radCur');
+    cur.style.left = this.radX + 'px'; cur.style.top = this.radY + 'px';
+  }
+
+  // ---------------------------------------------------------------- results
+
+  showResults(m: Match, earned: ReturnType<Career['record']> | null = null) {
+    const p = m.player, pt = p.team, el = $('results');
+    const win = m.winner === pt, draw = m.winner < 0;
+    el.className = 'screen show ' + (draw ? '' : win ? 'win' : 'lose');
+    const st = (v: string | number, l: string) => `<div class="stat"><b>${v}</b><i>${l}</i></div>`;
+    const kd = p.deaths ? (p.kills / p.deaths).toFixed(2) : p.kills.toFixed(2);
+    const reason = m.endReason ? m.endReason + (m.mode.summary ? ' · ' + m.mode.summary(m) : '') : !m.battle.respawn ? (m.tickets[0] <= 0 || m.tickets[1] <= 0 ? 'Force eliminated' : 'Time expired') : m.tickets[0] <= 0 || m.tickets[1] <= 0 ? 'Tickets depleted' : 'Time expired';
+    let xpHtml = '';
+    if (earned) {
+      const rk = earned.rank;
+      xpHtml = `<div class="xp">${earned.promoted ? `<div class="promo">PROMOTED TO ${rk.name.toUpperCase()}</div>` : ''}<div class="xp-row"><b>+${earned.xp.toLocaleString()} XP</b><span>${rk.name}${rk.nextName ? ' → ' + rk.nextName : ''}</span></div><div class="bar"><i style="width:${Math.round(rk.progress * 100)}%"></i></div>${earned.medals.length ? `<div class="medals">${earned.medals.map((k) => `<div class="medal got"><b>${MEDALS[k].name}</b><i>${MEDALS[k].desc}</i></div>`).join('')}</div>` : ''}${earned.achievements.length || earned.dailyDone.length ? `<div class="medals">${earned.achievements.map((k) => `<div class="medal got"><b>ACHIEVEMENT · ${ACHIEVEMENTS[k].name}</b><i>${ACHIEVEMENTS[k].desc}</i></div>`).join('')}${earned.dailyDone.map((t) => `<div class="medal got"><b>DAILY CHALLENGE</b><i>${t} · +${DAILY_XP} XP</i></div>`).join('')}</div>` : ''}</div>`;
+    }
+    el.innerHTML = `<h1>${draw ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT'}</h1><div class="sub">${reason.toUpperCase()} · ${TEAMS[pt].short} ${Math.ceil(m.tickets[pt])} — ${Math.ceil(m.tickets[1 - pt])} ${TEAMS[1 - pt].short} · ${fmtTime(m.time)}</div>
+      <div class="statgrid c8">${st(Math.round(p.score), 'Score')}${st(p.kills, 'Kills')}${st(p.deaths, 'Deaths')}${st(kd, 'K / D')}${st(p.revives, 'Revives')}${st(p.captures, 'Captures')}${st(Math.round(p.leadership), 'Leadership')}${st(Math.round(p.logistics), 'Supplies')}</div>${xpHtml}
+      <div class="rsb" id="resSb"></div>
+      <div class="acts"><button class="btn primary" data-act="again">PLAY AGAIN</button><button class="btn" data-act="menu">MAIN MENU</button></div>`;
+    this.drawScoreboard($('resSb'), m, 6);
+  }
+
+  private drawScoreboard(el: HTMLElement, m: Match, limit: number) {
+    const pt = m.player.team;
+    const table = (team: number) => {
+      const rows = [...m.teams[team]].sort((a, b) => b.score - a.score).slice(0, limit);
+      return `<div class="panel sb"><h4 style="color:${team === pt ? COL.friend : COL.enemy}"><span>${TEAMS[team].name.toUpperCase()}</span><span>${m.opts.training ? '∞' : Math.ceil(m.tickets[team])}</span></h4>
+        <table><tr><th>Soldier</th><th>Class</th><th>K</th><th>D</th><th>Score</th></tr>${rows.map((s) => `<tr class="${s.isPlayer ? 'me' : ''} ${s.state === 'dead' ? 'dead' : ''}"><td>${esc(s.name)}</td><td>${CLASSES[s.cls].icon} ${CLASSES[s.cls].name}</td><td>${s.kills}</td><td>${s.deaths}</td><td>${Math.round(s.score)}</td></tr>`).join('')}</table></div>`;
+    };
+    setHTML(el, table(pt) + table(1 - pt));
+  }
+
+  // ---------------------------------------------------------------- per-frame
+
+  frame(dt: number) {
+    const g = this.game, m = this.m;
+    if (!m) return;
+    this.slow -= dt;
+    const slow = this.slow <= 0;
+    if (slow) this.slow = 0.1;
+    if (g.state === 'deploy') {
+      if (slow && g.spectate) {
+        const t = g.specTarget;
+        setText($('specName'), t ? t.name.toUpperCase() : 'NO ONE LEFT TO FOLLOW');
+        setText($('specSub'), t ? `${TEAMS[t.team].name} · ${CLASSES[t.cls].name} · ${t.vehicle ? t.vehicle.spec.name : AI_STATE_NAMES[t.ai ? t.ai.state : 0]} · ${Math.ceil(t.hp)} HP` : '');
+      } else if (slow) this.updateDeploy(m);
+      return;
+    }
+    if (g.state !== 'playing' && g.state !== 'paused') return;
+    this.fast(dt, m);
+    if (slow) this.slowHud(m);
+    if (this.mapOpen) { this.mapT -= dt; if (this.mapT <= 0) { this.mapT = 0.07; this.bigMap.draw(m); } }
+  }
+
+  private updateDeploy(m: Match) {
+    const g = this.game, p = m.player, pt = p.team;
+    const started = p.spawnCount > 0;
+    setHTML($('depScore'), m.opts.training ? '<span class="t">TRAINING</span>' : `<span class="f">${TEAMS[pt].short} <b>${Math.ceil(m.tickets[pt])}</b></span><span class="t">${fmtTime(m.duration - m.time)}</span><span class="e"><b>${Math.ceil(m.tickets[1 - pt])}</b> ${TEAMS[1 - pt].short}</span>`);
+    setHTML($('factions'), TEAMS.map((t) => `<button class="card ${g.choice.team === t.id ? 'sel' : ''}" data-act="team" data-v="${t.id}" ${started && g.choice.team !== t.id ? 'disabled' : ''}><span class="swatch" style="background:${t.css}"></span><span><b>${t.name}</b><i>${t.motto}</i></span>${started && g.choice.team !== t.id ? '<span class="tag">Locked</span>' : ''}</button>`).join(''));
+    setHTML($('classes'), this.classCards());
+    const c = CLASSES[g.choice.cls];
+    setHTML($('classInfo'), `${esc(c.desc)}<div class="load">${c.slots.map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
+    const pts = m.spawnPoints(pt);
+    if (!pts.some((q) => q.key === g.choice.spawn && q.ok)) g.choice.spawn = (pts.find((q) => q.ok) ?? pts[0]).key;
+    setHTML($('spawns'), pts.map((q) => `<button class="card ${q.ok ? 'ok' : 'bad'} ${g.choice.spawn === q.key ? 'sel' : ''}" data-act="spawn" data-v="${q.key}" ${q.ok ? '' : 'disabled'}><span class="ico">${q.kind === 'hq' ? 'HQ' : q.kind === 'rally' ? 'RP' : q.kind === 'fob' ? 'OP' : m.objectives[q.obj].def.id}</span><span><b>${esc(q.name)}</b><i>${esc(q.note)}</i></span><span class="tag">${q.ok ? 'Ready' : q.kind === 'fob' ? 'Unavailable' : 'Contested'}</span></button>`).join(''));
+    setText($('depSquadH'), 'Squad ' + SQUAD_NAMES[0]);
+    setHTML($('depSquad'), m.squad.map((s) => `<div class="sq-row"><span class="ci">${CLASSES[s.isPlayer ? g.choice.cls : s.cls].icon}</span><span>${esc(s.name)}</span><span class="st">${s.isPlayer ? 'Awaiting deployment' : s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state] : s.state === 'down' ? 'Incapacitated' : 'Redeploying'}</span></div>`).join(''));
+    const btn = $<HTMLButtonElement>('deployBtn');
+    const wait = Math.ceil(p.respawnT);
+    const out = !isFinite(p.respawnT);
+    const noTickets = !m.opts.training && m.tickets[pt] <= 0;
+    btn.disabled = wait > 0 || noTickets;
+    setText(btn, out ? 'NO RESPAWNS THIS BATTLE' : noTickets ? 'NO TICKETS REMAINING' : wait > 0 ? `REDEPLOY IN ${wait}` : 'DEPLOY');
+    $('specBtn').style.display = started ? '' : 'none';
+    this.depMap.draw(m, { spawns: pts, selected: g.choice.spawn });
+  }
+
+  private fast(dt: number, m: Match) {
+    const g = this.game, p = m.player, pc = g.pc!, cam = g.gr.camera;
+    const W = window.innerWidth, H = window.innerHeight;
+    const alive = p.state === 'alive';
+    // compass
+    const heading = ((-pc.yaw * 180 / Math.PI) % 360 + 360) % 360;
+    $('compassStrip').style.transform = `translateX(${210 - (heading + 180) * 4}px)`;
+    for (let i = 0; i < this.cpips.length; i++) {
+      const o = m.objectives[i], el = this.cpips[i];
+      const b = Math.atan2(o.def.x - p.pos.x, -(o.def.z - p.pos.z)) * 180 / Math.PI;
+      let d = b - heading; d = ((d + 540) % 360) - 180;
+      el.style.display = Math.abs(d) < 50 ? '' : 'none';
+      el.style.left = 210 + d * 4 + 'px';
+      el.style.color = o.owner < 0 ? COL.neutral : o.owner === p.team ? COL.friend : COL.enemy;
+    }
+    // crosshair
+    const ch = $('crosshair');
+    const inVeh = !!p.vehicle;
+    const showCh = alive && (!inVeh || (!!p.vehicle!.spec.gun && p.seat === 0));
+    ch.style.opacity = showCh ? String(inVeh ? 1 : clamp(1 - pc.ads * 1.6, 0, 1) * (p.sprinting ? 0.35 : 1)) : '0';
+    if (showCh) {
+      const pxr = (H / 2) / Math.tan((cam.fov * Math.PI) / 360);
+      const gap = inVeh ? 10 : Math.min(60, pc.spread * pxr + 3);
+      const c = ch.children as HTMLCollectionOf<HTMLElement>;
+      c[0].style.left = -gap - 8 + 'px'; c[1].style.left = gap + 'px'; c[2].style.top = -gap - 8 + 'px'; c[3].style.top = gap + 'px';
+    }
+    // hit marker, damage indicators, vignette, toast
+    this.hitT = Math.max(0, this.hitT - dt);
+    $('hitmarker').style.opacity = String(Math.min(1, this.hitT * 8));
+    for (const d of this.dmgEls) {
+      if (d.t <= 0) { if (d.el.style.opacity !== '0') d.el.style.opacity = '0'; continue; }
+      d.t -= dt;
+      const want = Math.atan2(-(d.x - p.pos.x), -(d.z - p.pos.z));
+      d.el.style.opacity = String(clamp(d.t, 0, 1));
+      d.el.style.transform = `rotate(${-angleDiff(pc.yaw, want)}rad)`;
+    }
+    this.vig = Math.max(0, this.vig - dt * 1.4);
+    $('vig').style.opacity = String(clamp(this.vig + (alive && p.hp < 40 ? (40 - p.hp) / 55 : 0), 0, 1));
+    if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = '0'; }
+    if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) $('note').style.opacity = '0'; }
+    // prompt
+    const pr = $('prompt');
+    const has = alive && !!pc.prompt && !this.radialOpen;
+    pr.classList.toggle('hidden', !has);
+    if (has) { setText($('promptT'), pc.prompt); $('promptB').style.width = pc.reviveTarget ? pc.reviveTarget.reviveProg * 100 + '%' : '0'; }
+    // world markers
+    cam.updateMatrixWorld();
+    const proj = (x: number, y: number, z: number, edge: boolean) => {
+      const v = this.v3.set(x, y, z).project(cam);
+      let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
+      const behind = v.z > 1;
+      if (behind) { if (!edge) return null; sx = W - sx; sy = H - 60; }
+      if (edge) { sx = clamp(sx, 40, W - 40); sy = clamp(sy, 150, H - 130); }
+      else if (sx < -50 || sx > W + 50 || sy < -50 || sy > H + 50) return null;
+      return [sx, sy];
+    };
+    for (let i = 0; i < this.objMarks.length; i++) {
+      const o = m.objectives[i], el = this.objMarks[i];
+      const s = proj(o.def.x, m.terrain.heightAt(o.def.x, o.def.z) + 11, o.def.z, true)!;
+      const d = Math.hypot(o.def.x - p.pos.x, o.def.z - p.pos.z);
+      const col = o.owner < 0 ? COL.neutral : o.owner === p.team ? COL.friend : COL.enemy;
+      el.style.transform = `translate(${s[0] - 14}px,${s[1] - 14}px)`;
+      el.style.color = col;
+      el.style.opacity = d < o.def.r ? '0.25' : '0.9';
+      setText(el.children[1] as HTMLElement, Math.round(d) + 'm');
+    }
+    for (const [s, el] of this.solMarks) {
+      let show = s.state !== 'dead' && !s.vehicle && s.spawnCount > 0 && !inVeh;
+      let pos: number[] | null = null;
+      const d = Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z);
+      const sq = s.squad === p.squad;
+      if (show && (d < 60 || sq || s.state === 'down')) pos = proj(s.pos.x, s.pos.y + (s.state === 'down' ? 0.9 : 2.05), s.pos.z, false);
+      show = !!pos;
+      if (el.style.display !== (show ? '' : 'none')) el.style.display = show ? '' : 'none';
+      if (!show) continue;
+      setClass(el, 'mk s' + (s.state === 'down' ? ' down' : ''));
+      el.style.color = sq ? COL.squad : COL.friend;
+      el.style.transform = `translate(${pos![0]}px,${pos![1]}px) translate(-50%,-100%)`;
+      el.style.opacity = d > 40 && !sq ? '0.55' : '1';
+      setText(el, d < 30 || sq || s.state === 'down' ? s.name : '');
+    }
+    // rally point and outposts
+    let fi = 0;
+    const fx = (x: number, y: number, z: number, label: string, col: string) => {
+      const el = this.fxMarks[fi++];
+      if (!el) return;
+      const s = proj(x, y, z, false);
+      el.style.display = s ? '' : 'none';
+      if (!s) return;
+      el.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`;
+      el.style.color = col;
+      setText(el, label + ' ' + Math.round(Math.hypot(x - p.pos.x, z - p.pos.z)) + 'm');
+    };
+    if (m.rally && m.rally.team === p.team) fx(m.rally.x, m.rally.y + 2.2, m.rally.z, 'RALLY', COL.squad);
+    for (const f of m.fobs) if (f.team === p.team) fx(f.x, f.y + 4.6, f.z, `OUTPOST ${Math.round(f.supplies)}`, COL.friend);
+    for (const q of m.points()) fx(q.x, q.y, q.z, q.label.toUpperCase(), COL.amber);
+    for (; fi < this.fxMarks.length; fi++) this.fxMarks[fi].style.display = 'none';
+    const ord = m.order;
+    const showOrd = alive && (ord.type === 'defend' || ord.type === 'hold');
+    this.ordMark.style.display = showOrd ? '' : 'none';
+    if (showOrd) {
+      const s = proj(ord.x, m.terrain.heightAt(ord.x, ord.z) + 1.2, ord.z, false);
+      if (s) { this.ordMark.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-50%)`; setText(this.ordMark, ord.type.toUpperCase()); } else this.ordMark.style.display = 'none';
+    }
+    // incapacitated overlay
+    const down = p.state === 'down';
+    $('downed').classList.toggle('show', down);
+    if (down) {
+      $('downBar').style.width = (p.downT / 24) * 100 + '%';
+      $('giveBar').style.width = pc.giveUp * 100 + '%';
+      $('revWrap').classList.toggle('hidden', !p.reviver);
+      $('revBar').style.width = p.reviveProg * 100 + '%';
+    }
+  }
+
+  /** One quiet line under the clock: what the mode wants from you, and the current optional event. */
+  private modeLine(m: Match) {
+    let el = document.getElementById('modeLine');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'modeLine';
+      el.style.cssText = 'position:absolute;left:50%;top:128px;transform:translateX(-50%);font:600 11px/1.5 Bahnschrift,"Segoe UI",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#dfe6e8;text-align:center;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none';
+      $('timer').parentElement!.appendChild(el);
+    }
+    const e = m.events?.active;
+    // the standard modes already say everything through the objective chips and ticket bars
+    const a = m.opts.training || m.battle.mode === 'conquest' || m.battle.mode === 'tdm' || m.battle.mode === 'koth' ? '' : m.mode.status(m, m.player.team);
+    const b = e ? `<span style="color:${COL.amber}">◆ ${e.desc} · ${Math.max(0, Math.ceil(e.time))} s${e.progress > 0 && e.progress < 1 ? ' · ' + Math.round(e.progress * 100) + '%' : ''}</span>` : '';
+    setHTML(el, a + (a && b ? '<br>' : '') + b);
+  }
+
+  private slowHud(m: Match) {
+    const g = this.game, p = m.player, pt = p.team, pc = g.pc!;
+    const tr = m.opts.training;
+    setText($('tkF'), tr || m.unlimited[pt] ? '∞' : String(Math.ceil(m.tickets[pt]))); setText($('tkE'), tr || m.unlimited[1 - pt] ? '∞' : String(Math.ceil(m.tickets[1 - pt])));
+    this.modeLine(m);
+    $('tkFb').style.width = clamp(m.tickets[pt] / m.ticketsStart, 0, 1) * 100 + '%'; $('tkEb').style.width = clamp(m.tickets[1 - pt] / m.ticketsStart, 0, 1) * 100 + '%';
+    setText($('timer'), tr ? 'TRAINING' : Number.isFinite(m.duration) ? fmtTime(m.duration - m.time) : fmtTime(m.time));
+    let zone = -1;
+    for (let i = 0; i < m.objectives.length; i++) {
+      const o = m.objectives[i], el = this.objChips[i];
+      setClass(el, 'obj' + (o.owner === pt ? ' f' : o.owner >= 0 ? ' e' : '') + (o.contested ? ' c' : ''));
+      const bar = el.children[0] as HTMLElement;
+      const mine = pt === 0 ? -o.control : o.control;
+      bar.style.width = Math.abs(o.control) * 100 + '%';
+      bar.style.background = mine > 0 ? COL.friend : COL.enemy;
+      if (p.state === 'alive' && Math.hypot(p.pos.x - o.def.x, p.pos.z - o.def.z) < o.def.r) zone = i;
+    }
+    const cap = $('capture');
+    cap.classList.toggle('hidden', zone < 0);
+    if (zone >= 0) {
+      const o = m.objectives[zone];
+      const mine = pt === 0 ? -o.control : o.control;
+      const label = o.contested ? 'CONTESTED' : o.owner === pt && mine >= 0.999 ? 'SECURED' : o.n[pt] > o.n[1 - pt] ? (o.owner === 1 - pt || mine < 0 ? 'NEUTRALISING' : 'CAPTURING') : o.n[pt] < o.n[1 - pt] ? 'LOSING' : 'HOLDING';
+      setText($('capLabel'), `${label} · ${o.def.id} ${o.def.name.toUpperCase()}`);
+      const f = $('capF'), e = $('capE');
+      f.style.background = COL.friend; e.style.background = COL.enemy;
+      f.style.left = '50%'; f.style.width = Math.max(0, mine) * 50 + '%';
+      e.style.right = '50%'; e.style.width = Math.max(0, -mine) * 50 + '%';
+    }
+    // vitals
+    setText($('hpn'), String(Math.ceil(p.hp)));
+    $('hpb').style.width = p.hp + '%';
+    setClass($('vitals'), p.hp < 35 ? 'low' : '');
+    setText($('clsName'), CLASSES[p.cls].icon + ' ' + CLASSES[p.cls].name + (p.crouch ? ' · crouched' : ''));
+    // weapon
+    const inVeh = !!p.vehicle;
+    $('weapon').classList.toggle('hidden', inVeh || p.state !== 'alive');
+    $('vehHud').classList.toggle('hidden', !inVeh);
+    if (inVeh) {
+      const v = p.vehicle!;
+      setText($('vehName'), v.spec.name);
+      $('vehHp').style.width = (v.hp / v.spec.hp) * 100 + '%';
+      setText($('vehInfo'), `${Math.round(Math.abs(v.speed) * 3.6)} km/h · Seat ${p.seat + 1}/${v.seats.length}${p.seat === 0 ? ' driver' : ' passenger'}${v.spec.gun ? ` · ${v.spec.gun === 2 ? 'Shells' : 'Cannon'} ${v.ammo}/${v.spec.ammo}` : ''}${v.spec.move === 'air' ? ` · Alt ${Math.round(v.alt)} m` : ''} · Crew ${v.seats.filter(Boolean).length}`);
+    } else if (p.state === 'alive') {
+      const sl = p.slot, d = sl.def;
+      const a = $('ammo');
+      if (d.kind === 'gun') { setHTML(a, p.reloadT > 0 ? `<small style="margin:0">RELOADING</small>` : `${sl.ammo}<small>/ ${sl.reserve}</small>`); setClass(a, 'ammo' + (sl.ammo <= d.mag * 0.25 ? ' low' : '')); }
+      else if (d.kind === 'grenade') { setHTML(a, `${p.grenades}<small>FRAG</small>`); setClass(a, 'ammo'); }
+      else if (d.kind === 'ammo' || d.kind === 'sandbag') { setHTML(a, `${sl.ammo}<small>/ ${d.mag}</small>`); setClass(a, 'ammo'); }
+      else { setHTML(a, `<small style="margin:0">${d.kind === 'medkit' ? 'HOLD FIRE TO HEAL' : 'HOLD FIRE TO REPAIR'}</small>`); setClass(a, 'ammo'); }
+      setText($('wname'), d.name);
+      setHTML($('slots'), p.slots.map((s, i) => `<span class="slot ${i === p.cur ? 'on' : ''}"><b>${i + 1}</b>${s.def.name.split(' ').slice(-1)[0]}</span>`).join('') + `<span class="slot ${p.grenades ? '' : 'empty'}"><b>G</b>${p.grenades}× Frag</span><span class="slot ${p.smokes ? '' : 'empty'}"><b>T</b>${p.smokes}× Smoke</span>`);
+    }
+    // squad
+    const ordName: Record<string, string> = { none: 'Free', follow: 'Follow', attack: 'Attack', defend: 'Defend', hold: 'Hold', regroup: 'Regroup' };
+    setHTML($('squad'), `<div class="hd">SQUAD ${SQUAD_NAMES[0].toUpperCase()} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
+      const d = Math.round(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z));
+      const st = s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state] : s.state === 'down' ? 'Down' : 'Redeploying';
+      return `<div class="sm ${s.state === 'down' ? 'down' : s.state === 'dead' ? 'dead' : ''}"><span>${CLASSES[s.cls].icon}</span><span class="n">${esc(s.name)}<small>${st}</small></span><span class="d">${s.state === 'dead' ? '—' : d + 'm'}</span><div class="hp"><i style="width:${s.state === 'alive' ? s.hp : 0}%"></i></div></div>`;
+    }).join(''));
+    // incapacitated message
+    if (p.state === 'down') {
+      let best: Soldier | null = null, bd = 1e9;
+      for (const s of m.teams[pt]) if (s.cls === 'medic' && s.state === 'alive' && !s.isPlayer) { const d = s.dist2(p); if (d < bd) { bd = d; best = s; } }
+      setText($('downMsg'), p.reviver ? `${p.reviver.name.toUpperCase()} IS REVIVING YOU` : best ? `NEAREST MEDIC: ${best.name.toUpperCase()} · ${Math.round(Math.sqrt(bd))}M` : 'NO MEDIC AVAILABLE');
+    }
+    // fps
+    const fps = $('fps');
+    fps.classList.toggle('hidden', !g.settings.data.showFps);
+    if (g.settings.data.showFps) setText(fps, `${g.gr.fps.toFixed(0)} FPS  ${g.gr.frameMs.toFixed(1)} ms\n${g.gr.backend} · ${g.settings.data.quality} · ${Math.round(g.gr.dynScale * g.settings.data.renderScale * 100)}%`);
+    if (this.scoreOpen) this.drawScoreboard($('scoreboard'), m, 99);
+    if (this.mapOpen) setText($('mapOrder'), 'Current order: ' + ordName[m.order.type] + (m.order.obj >= 0 && m.order.type !== 'follow' ? ' · ' + m.objectives[m.order.obj].def.name : ''));
+    this.drawMinimap(m);
+    if (tr) {
+      const run = this.game.drill;
+      if (!run) setHTML($('train'), `<h3>Training ground</h3><p>Free practice. Press <kbd>Page Down</kbd> to start the drills.</p>`);
+      else {
+        const d = run.drill, i = DRILL_IDS.indexOf(d.id), next = d.steps.find((st) => !run.has(st.flag));
+        setHTML($('train'), `<h3>${d.group} · drill ${i + 1} of ${DRILLS.length}</h3><b class="dt">${d.title}${run.finished ? ' <span>complete</span>' : ''}</b><p>${d.brief}</p>`
+          + d.steps.map((st) => `<div class="${run.has(st.flag) ? 'ok' : st === next ? 'cur' : ''}">${st.text}</div>`).join('')
+          + `<p class="dkeys"><kbd>Home</kbd> go to the drill area · <kbd>PgDn</kbd> next · <kbd>PgUp</kbd> previous<br>${this.game.trainProg.count} of ${DRILLS.length} drills completed</p>`);
+      }
+    }
+  }
+
+  private drawMinimap(m: Match) {
+    const cv = $<HTMLCanvasElement>('minimap'), ctx = cv.getContext('2d')!, S = cv.width;
+    const p = m.player, base = this.game.mapBase;
+    const range = p.vehicle ? 170 : 115;
+    const k = base.width / (MAP_HALF * 2), sc = S / (range * 2);
+    ctx.fillStyle = '#0e1214'; ctx.fillRect(0, 0, S, S);
+    ctx.drawImage(base, (p.pos.x - range + MAP_HALF) * k, (p.pos.z - range + MAP_HALF) * k, range * 2 * k, range * 2 * k, 0, 0, S, S);
+    const X = (x: number) => (x - p.pos.x + range) * sc, Z = (z: number) => (z - p.pos.z + range) * sc;
+    const pt = p.team, t = m.time;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11px Bahnschrift, "Segoe UI", sans-serif';
+    for (const o of m.objectives) {
+      const c = o.owner < 0 ? COL.neutral : o.owner === pt ? COL.friend : COL.enemy;
+      const x = clamp(X(o.def.x), 9, S - 9), y = clamp(Z(o.def.z), 9, S - 9);
+      ctx.beginPath(); ctx.arc(X(o.def.x), Z(o.def.z), o.def.r * sc, 0, 6.283); ctx.fillStyle = c + '30'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, 6.283); ctx.fillStyle = 'rgba(10,14,18,0.9)'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = c; ctx.fillText(o.def.id, x, y + 0.5);
+    }
+    for (const f of m.fobs) {
+      if (f.team !== pt) continue;
+      const x = clamp(X(f.x), 7, S - 7), y = clamp(Z(f.z), 7, S - 7);
+      ctx.fillStyle = 'rgba(10,14,18,0.9)'; ctx.fillRect(x - 7, y - 6, 14, 12); ctx.strokeStyle = COL.friend; ctx.lineWidth = 1.5; ctx.strokeRect(x - 7, y - 6, 14, 12);
+      ctx.fillStyle = COL.friend; ctx.font = '700 9px Bahnschrift, "Segoe UI", sans-serif'; ctx.fillText('OP', x, y + 0.5);
+    }
+    if (m.rally && m.rally.team === pt) {
+      const x = clamp(X(m.rally.x), 7, S - 7), y = clamp(Z(m.rally.z), 7, S - 7);
+      ctx.fillStyle = COL.squad; ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 6, y); ctx.fill();
+      ctx.fillStyle = '#0a0e12'; ctx.font = '700 8px Bahnschrift, "Segoe UI", sans-serif'; ctx.fillText('R', x, y + 0.5);
+    }
+    ctx.font = '700 11px Bahnschrift, "Segoe UI", sans-serif';
+    const hq = HQ[pt];
+    if (Math.abs(hq.x - p.pos.x) < range && Math.abs(hq.z - p.pos.z) < range) { ctx.fillStyle = COL.friend; ctx.fillText('HQ', X(hq.x), Z(hq.z)); }
+    for (const v of m.vehicles) {
+      if (!v.alive || v.team !== pt || v === p.vehicle) continue;
+      ctx.save(); ctx.translate(X(v.pos.x), Z(v.pos.z)); ctx.rotate(-v.yaw);
+      ctx.fillStyle = 'rgba(170,205,235,0.9)'; ctx.fillRect(-2.5, -4, 5, 8); ctx.restore();
+    }
+    for (const s of m.soldiers) {
+      if (s.isPlayer || s.state === 'dead' || s.spawnCount === 0 || s.vehicle) continue;
+      const x = X(s.pos.x), y = Z(s.pos.z);
+      if (x < 0 || y < 0 || x > S || y > S) continue;
+      if (s.team !== pt) {
+        if (s.state !== 'alive' || (t - s.spottedT > 3 && t - s.lastShotT > 1.5)) continue;
+        ctx.fillStyle = COL.enemy; ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.fill();
+      } else {
+        ctx.fillStyle = s.squad === p.squad ? COL.squad : COL.friend;
+        if (s.state === 'down') { ctx.fillRect(x - 4, y - 1, 8, 2); ctx.fillRect(x - 1, y - 4, 2, 8); }
+        else { ctx.beginPath(); ctx.arc(x, y, 2.8, 0, 6.283); ctx.fill(); }
+      }
+    }
+    ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(-this.game.pc!.yaw);
+    ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 46, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0a0e12'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 5); ctx.lineTo(0, 2.5); ctx.lineTo(-5, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+}

@@ -1,0 +1,381 @@
+import * as THREE from 'three/webgpu';
+import { Settings, type Quality } from '../core/Settings';
+import { GeoAcc, UNIT } from '../world/Geo';
+import { mulberry32 } from '../core/math';
+import type { TimeOfDay, Weather } from '../config';
+import { pass, vec3, vec4 } from 'three/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { LOOK, makeSky, makeFog, grade } from './Look';
+
+interface QualityDef { shadow: number; shadowR: number; fogNear: number; fogFar: number; grass: boolean; pxCap: number; particles: number; /** post-processing tier: 0 none, 1 colour grade, 2 + bloom, 3 + ambient occlusion */ post: number; detail: boolean; clouds: boolean; water: boolean; }
+export const QUALITY: Record<Quality, QualityDef> = {
+  low: { shadow: 0, shadowR: 0, fogNear: 80, fogFar: 320, grass: false, pxCap: 1, particles: 0.5, post: 0, detail: false, clouds: false, water: false },
+  medium: { shadow: 1024, shadowR: 55, fogNear: 100, fogFar: 420, grass: false, pxCap: 1.25, particles: 0.8, post: 1, detail: true, clouds: true, water: true },
+  high: { shadow: 2048, shadowR: 70, fogNear: 120, fogFar: 520, grass: true, pxCap: 1.5, particles: 1, post: 2, detail: true, clouds: true, water: true },
+  ultra: { shadow: 4096, shadowR: 90, fogNear: 140, fogFar: 640, grass: true, pxCap: 2, particles: 1, post: 3, detail: true, clouds: true, water: true },
+};
+
+const HORIZON = 0xc9d8dc;
+
+interface TimeDef { dir: [number, number, number]; sun: number; sunI: number; sky: number; ground: number; hemiI: number; hor: number; mid: number; zen: number; exp: number; cloud: number; fog: number; }
+const TIMES: Record<TimeOfDay, TimeDef> = {
+  morning: { dir: [0.72, 0.36, 0.42], sun: 0xffd6a6, sunI: 2.2, sky: 0xc6d4ea, ground: 0x6b6248, hemiI: 1.0, hor: 0xe9d6c2, mid: 0xa6c4de, zen: 0x5a8cc4, exp: 1.02, cloud: 0xfff0e0, fog: 1 },
+  afternoon: { dir: [-0.55, 0.62, 0.56], sun: 0xfff1d6, sunI: 2.6, sky: 0xc4dcf5, ground: 0x6b6248, hemiI: 1.15, hor: HORIZON, mid: 0x8fb9dc, zen: 0x4f86c2, exp: 1.05, cloud: 0xffffff, fog: 1 },
+  sunset: { dir: [-0.82, 0.17, 0.28], sun: 0xff9550, sunI: 2.0, sky: 0xc9a9b6, ground: 0x5a4a44, hemiI: 0.85, hor: 0xf4b488, mid: 0xc48d92, zen: 0x45568e, exp: 1.05, cloud: 0xffc9a0, fog: 1 },
+  night: { dir: [0.42, 0.72, -0.38], sun: 0xa9bff0, sunI: 1.25, sky: 0x6f8cc4, ground: 0x3a4658, hemiI: 1.5, hor: 0x1b2536, mid: 0x111a2a, zen: 0x070b14, exp: 1.3, cloud: 0x2a3446, fog: 0.75 },
+};
+const RAIN_N = 700;
+
+/** Owns the Three.js WebGPU renderer (WebGL 2 fallback), scene, lighting, sky and performance scaling. */
+export class GameRenderer {
+  renderer!: THREE.WebGPURenderer;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(75, 1, 0.07, 1400);
+  sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
+  hemi = new THREE.HemisphereLight(0xc4dcf5, 0x6b6248, 1.15);
+  /** soft light from the far side of the sun so shaded faces keep their form */
+  fill = new THREE.DirectionalLight(0xbfd4f0, 0.5);
+  private pipeline: THREE.RenderPipeline | null = null;
+  private pipeKey = '';
+  private pipeDirty = true;
+  /** values the environment is easing towards (smooth weather and time changes) */
+  private env: { c: [THREE.Color, THREE.Color][]; n: [{ value: number } | { intensity: number }, string, number][] } = { c: [], n: [] };
+  private envSnap = true;
+  postActive = '';
+  /** shared look uniforms (exposed for the debug tools) */
+  look = LOOK;
+  backend = 'unknown';
+  fps = 60;
+  frameMs = 16.6;
+  dynScale = 1;
+  grass: THREE.Object3D[] = [];
+  particleScale = 1;
+  private sky!: THREE.Mesh;
+  private frames = 0;
+  private acc = 0;
+  private slowT = 0;
+  private fastT = 0;
+  private sunDir = new THREE.Vector3(-0.55, 0.62, 0.56).normalize();
+  private fogNearMul = 1;
+  private fogFarMul = 1;
+  private rain!: THREE.InstancedMesh;
+  private fogT = { near: 120, far: 520 };
+  private rainOff = new Float32Array(RAIN_N * 3);
+  private m4 = new THREE.Matrix4();
+  raining = false;
+  /** 0 … 1 precipitation strength, eased so showers build and clear */
+  private rainK = 0;
+  private easing = false;
+  dusty = false;
+  snowing = false;
+  /** brightness applied to unlit particles so smoke and dust match the time of day */
+  ambientK = 1;
+  envKey = '';
+
+  constructor(private canvas: HTMLCanvasElement, private settings: Settings) {}
+
+  gpuName = '';
+  /** GPU timing costs a little, so it is only switched on for benchmark and ?gpu runs. */
+  private wantGpuTime = /[?&](bench|benchsuite|gpu)\b/.test(location.search);
+  /** true when the browser really grants GPU timestamp queries */
+  gpuTiming = false;
+  /** last measured GPU time for a whole frame, in ms (0 until the first result arrives) */
+  gpuMs = 0;
+  gpuSamples: number[] = [];
+  private gpuBusy = false;
+  /** draw calls and triangles of the frame just rendered, all passes included */
+  frameCalls = 0;
+  frameTris = 0;
+  private pollGpu() {
+    if (!this.gpuTiming || this.gpuBusy) return;
+    this.gpuBusy = true;
+    void this.renderer.resolveTimestampsAsync('render' as any).then((ms: any) => { if (typeof ms === 'number' && ms > 0) { this.gpuMs = ms; if (this.gpuSamples.length < 20000) this.gpuSamples.push(ms); } }).catch(() => { this.gpuTiming = false; }).finally(() => { this.gpuBusy = false; });
+  }
+
+  async init() {
+    try {
+      // ?webgl forces the WebGL 2 path so the fallback can be tested on a WebGPU machine
+      if (new URLSearchParams(location.search).has('webgl')) throw new Error('WebGL 2 requested');
+      if (!('gpu' in navigator)) throw new Error('WebGPU is not available in this browser');
+      this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: true, trackTimestamp: this.wantGpuTime });
+      await this.renderer.init();
+    } catch (err) {
+      console.warn('WebGPU init failed, falling back to WebGL 2', err);
+      this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: true, forceWebGL: true, trackTimestamp: this.wantGpuTime });
+      await this.renderer.init();
+    }
+    this.backend = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+    // graphics card name, where the browser shares it (used only on this device, for the compatibility notes)
+    try {
+      const b = this.renderer.backend as any;
+      if (this.backend === 'WebGPU') { const i = b.adapter?.info ?? b.device?.adapterInfo; this.gpuName = String(i?.description || [i?.vendor, i?.architecture].filter(Boolean).join(' ') || ''); }
+      else { const gl = b.gl as WebGL2RenderingContext | undefined, ext = gl?.getExtension('WEBGL_debug_renderer_info'); this.gpuName = String((ext && gl!.getParameter(ext.UNMASKED_RENDERER_WEBGL)) || gl?.getParameter(gl.RENDERER) || ''); }
+    } catch { this.gpuName = ''; }
+    // one frame here is several passes (shadows, scene, post); count them together instead of per pass
+    this.renderer.info.autoReset = false;
+    this.gpuTiming = this.wantGpuTime && !!(this.renderer.backend as any).trackTimestamp && (this.backend === 'WebGPU' || !!(this.renderer.backend as any).disjoint);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+
+    const scene = this.scene;
+    scene.background = new THREE.Color(HORIZON);
+    scene.fog = new THREE.Fog(HORIZON, 120, 520);
+    scene.add(this.camera);
+    scene.add(this.hemi);
+    this.sun.castShadow = true;
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.06;
+    scene.add(this.sun);
+    scene.add(this.sun.target);
+
+    this.fill.castShadow = false;
+    scene.add(this.fill);
+    scene.add(this.fill.target);
+    this.sky = makeSky();
+    scene.add(this.sky);
+    scene.fogNode = makeFog();
+
+    this.rain = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0xc4d2da, transparent: true, opacity: 0.42, fog: false, depthWrite: false }), RAIN_N);
+    this.rain.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.rain.frustumCulled = false;
+    this.rain.visible = false;
+    for (let i = 0; i < RAIN_N; i++) { this.rainOff[i * 3] = (Math.random() - 0.5) * 44; this.rainOff[i * 3 + 1] = Math.random() * 26; this.rainOff[i * 3 + 2] = (Math.random() - 0.5) * 44; }
+    scene.add(this.rain);
+
+    this.applyQuality();
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+    this.settings.onChange((k) => {
+      if (k === 'quality' || k === 'renderScale' || k === 'dynRes' || String(k).startsWith('fx')) { this.applyQuality(); this.resize(); }
+    });
+  }
+
+  get q() { return QUALITY[this.settings.data.quality]; }
+
+  /** Relight the scene for a time of day and weather. */
+  setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false) {
+    const key = time + '/' + weather + '/' + look.sun + look.sky + precip;
+    if (key === this.envKey) return;
+    this.envKey = key;
+    const T = TIMES[time], night = time === 'night';
+    const hor = new THREE.Color(T.hor), mid = new THREE.Color(T.mid), zen = new THREE.Color(T.zen), cloud = new THREE.Color(T.cloud);
+    let sunI = T.sunI, hemiI = T.hemiI;
+    this.fogNearMul = 1; this.fogFarMul = T.fog;
+    if (weather !== 'clear') {
+      const grey = new THREE.Color(night ? 0x1a2028 : weather === 'rain' ? 0x8b9499 : weather === 'fog' ? 0xc0c7c8 : 0xa9b1b5);
+      hor.lerp(grey, 0.8); mid.lerp(grey, 0.85); zen.lerp(grey.clone().multiplyScalar(0.82), 0.85);
+      cloud.lerp(grey.clone().multiplyScalar(0.8), 0.7);
+      sunI *= weather === 'overcast' ? 0.5 : 0.36; hemiI *= weather === 'rain' ? 1.0 : 1.12;
+      if (weather === 'fog') { this.fogNearMul = 0.08; this.fogFarMul *= 0.27; }
+      else if (weather === 'rain') { this.fogNearMul = 0.4; this.fogFarMul *= 0.55; }
+      else this.fogFarMul *= 0.85;
+    }
+    this.sunDir.set(T.dir[0], T.dir[1], T.dir[2]).normalize();
+    const sunCol = new THREE.Color(T.sun).multiply(new THREE.Color(look.sun));
+    hor.multiply(new THREE.Color(look.sky)); mid.multiply(new THREE.Color(look.sky));
+    this.fogFarMul *= look.fog;
+    const clear = weather === 'clear';
+    const E = this.env;
+    E.c = [[this.sun.color, sunCol], [this.hemi.color, new THREE.Color(T.sky).multiply(new THREE.Color(look.sky))], [this.hemi.groundColor, new THREE.Color(T.ground).lerp(new THREE.Color(T.sky), 0.25)],
+      [LOOK.hor.value, hor], [LOOK.mid.value, mid], [LOOK.zen.value, zen], [LOOK.fogCol.value, hor.clone()], [this.scene.background as THREE.Color, hor.clone()],
+      [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloud.clone().multiplyScalar(night ? 0.5 : 0.62).lerp(zen, 0.25)],
+      [LOOK.sunCol.value, night ? new THREE.Color(0xdfe8ff).multiplyScalar(0.55) : sunCol.clone()],
+      [this.fill.color, night ? new THREE.Color(0x6f86b8) : new THREE.Color(T.sky).lerp(new THREE.Color(0xffffff), 0.3)],
+      [LOOK.tint.value, new THREE.Color(time === 'sunset' ? 0xfff0e2 : night ? 0xe6eeff : time === 'morning' ? 0xfff6ea : 0xffffff)]];
+    E.n = [[this.sun, 'intensity', sunI], [this.hemi, 'intensity', hemiI * (night ? 1.3 : clear ? 1.3 : 1.75)], [this.fill, 'intensity', (night ? 0.7 : 0.55) * (clear ? 1 : 0.7)],
+      [LOOK.cover, 'value', clear ? (time === 'sunset' ? 0.5 : 0.4) : weather === 'overcast' ? 0.86 : 1], [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? 0.25 : 0],
+      [LOOK.stars, 'value', night && clear ? 1 : 0], [LOOK.wind, 'value', weather === 'rain' ? 2.1 : weather === 'overcast' ? 1.4 : weather === 'fog' ? 0.5 : 1], [LOOK.wet, 'value', weather === 'rain' && precip !== 'snow' ? 1 : 0],
+      [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' ? 1 : 0.55) : 0],
+      [LOOK.fogHeight, 'value', weather === 'fog' ? 0.35 : 1], [LOOK.sat, 'value', clear ? 1.1 : 0.94], [LOOK.contrast, 'value', night ? 1.0 : 1.06],
+      [this.renderer as unknown as { value: number }, 'toneMappingExposure', T.exp * look.exposure * (night ? 1.25 : 1)]];
+    LOOK.sunDir.value.copy(this.sunDir);
+    if (this.envSnap || !ease) { this.easeEnv(1); this.envSnap = false; }
+    this.ambientK = (night ? 0.4 : time === 'sunset' ? 0.8 : 1) * (weather === 'clear' ? 1 : 0.85);
+    this.raining = weather === 'rain';
+    this.snowing = this.raining && precip === 'snow';
+    this.dusty = precip === 'dust' && this.raining;
+    (this.rain.material as THREE.MeshBasicMaterial).color.set(this.snowing ? 0xffffff : this.dusty ? 0xd9c08a : 0xc4d2da);
+    if (!ease) this.rainK = this.raining ? 1 : 0;
+    this.easing = ease;
+    this.applyQuality();
+  }
+
+  private easeEnv(k: number) {
+    for (const [cur, to] of this.env.c) cur.lerp(to, k);
+    for (const [o, key, to] of this.env.n) { const r = o as unknown as Record<string, number>; r[key] += (to - r[key]) * k; }
+  }
+
+  /** Which effects are on: the quality preset allows them and the player has not switched them off. */
+  get fx() {
+    const q = this.q, d = this.settings.data;
+    const post = d.fxPost ? q.post : 0;
+    return { post: post > 0, bloom: post >= 2 && d.fxBloom, ao: post >= 3 && d.fxAO, detail: q.detail && d.fxDetail, clouds: q.clouds && d.fxClouds, water: q.water && d.fxWater };
+  }
+
+  /** (Re)build the post-processing chain for the current settings. Falls back to plain rendering if anything is unsupported. */
+  private buildPipeline() {
+    const f = this.fx, key = `${f.post}${f.bloom}${f.ao}`;
+    if (key === this.pipeKey) return;
+    this.pipeKey = key;
+    this.pipeline?.dispose?.();
+    this.pipeline = null;
+    this.postActive = 'off';
+    if (!f.post) return;
+    try {
+      const sp = pass(this.scene, this.camera, { samples: f.ao ? 0 : 4 });
+      let col: any = sp.getTextureNode('output');
+      if (f.ao) {
+        const a: any = ao(sp.getTextureNode('depth'), null as any, this.camera);
+        a.resolutionScale = 0.5;
+        if (a.radius) a.radius.value = 0.6;
+        if (a.thickness) a.thickness.value = 1.2;
+        const occ = a.getTextureNode().r;
+        col = col.mul(vec4(vec3(occ.mul(0.75).add(0.25)), 1));
+      }
+      if (f.bloom) col = col.add(bloom(col, 0.22, 0.45, 1.15));
+      const p = new THREE.RenderPipeline(this.renderer);
+      p.outputNode = grade(col);
+      this.pipeline = p;
+      this.postActive = 'grade' + (f.bloom ? ' + bloom' : '') + (f.ao ? ' + ambient occlusion' : '');
+    } catch (err) {
+      console.warn('Post-processing unavailable, rendering directly', err);
+      this.pipeline = null;
+    }
+  }
+
+  applyQuality() {
+    const q = this.q;
+    const f = this.fx;
+    LOOK.detail.value = f.detail ? 1 : 0;
+    LOOK.windOn.value = f.detail ? 1 : 0;
+    LOOK.cloudsOn.value = f.clouds ? 1 : 0;
+    LOOK.waterAnim.value = f.water ? 1 : 0;
+    this.pipeDirty = true;
+    const fog = this.scene.fog as THREE.Fog;
+    this.fogT.near = q.fogNear * this.fogNearMul; this.fogT.far = q.fogFar * this.fogFarMul;
+    if (!this.easing) { fog.near = this.fogT.near; fog.far = this.fogT.far; }
+    const want = q.shadow > 0;
+    if (this.sun.castShadow !== want || this.sun.shadow.mapSize.x !== q.shadow) {
+      this.sun.castShadow = want;
+      if (want) {
+        this.sun.shadow.mapSize.set(q.shadow, q.shadow);
+        const cam = this.sun.shadow.camera;
+        cam.left = -q.shadowR; cam.right = q.shadowR; cam.top = q.shadowR; cam.bottom = -q.shadowR;
+        cam.near = 10; cam.far = 420;
+        cam.updateProjectionMatrix();
+        const old = this.sun.shadow.map;
+        if (old) { (this.sun.shadow as any).map = null; setTimeout(() => old.dispose(), 500); }
+      }
+      this.scene.traverse((o) => {
+        const mat = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (mat && !Array.isArray(mat)) mat.needsUpdate = true;
+      });
+    }
+    for (const g of this.grass) g.visible = q.grass;
+    this.particleScale = q.particles;
+    if (!this.settings.data.dynRes) this.dynScale = 1;
+  }
+
+  resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const pr = Math.min(window.devicePixelRatio || 1, this.q.pxCap) * this.settings.data.renderScale * this.dynScale;
+    this.renderer.setPixelRatio(Math.max(0.3, pr));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Per-frame bookkeeping: FPS stats, dynamic resolution, sky + shadow follow. */
+  update(dt: number, rawDt: number) {
+    this.frames++; this.acc += rawDt;
+    if (this.acc >= 0.5) {
+      this.fps = this.frames / this.acc;
+      this.frameMs = (this.acc / this.frames) * 1000;
+      this.frames = 0; this.acc = 0;
+      if (this.settings.data.dynRes) {
+        if (this.fps < 50) { this.slowT++; this.fastT = 0; } else if (this.fps > 58) { this.fastT++; this.slowT = 0; } else { this.slowT = this.fastT = 0; }
+        if (this.slowT >= 3 && this.dynScale > 0.55) { this.dynScale = Math.max(0.55, this.dynScale - 0.1); this.slowT = 0; this.resize(); }
+        else if (this.fastT >= 8 && this.dynScale < 1) { this.dynScale = Math.min(1, this.dynScale + 0.05); this.fastT = 0; this.resize(); }
+      }
+    }
+    const cp = this.camera.position;
+    this.sky.position.copy(cp);
+    this.easeEnv(1 - Math.exp(-rawDt * (this.easing ? 0.3 : 1.4)));
+    const fg = this.scene.fog as THREE.Fog;
+    if (this.easing) {
+      const k = 1 - Math.exp(-rawDt * 0.5);
+      fg.near += (this.fogT.near - fg.near) * k; fg.far += (this.fogT.far - fg.far) * k;
+    }
+    this.rainK += ((this.raining ? 1 : 0) - this.rainK) * (this.easing ? 1 - Math.exp(-rawDt * 0.35) : 1);
+    this.rain.visible = this.rainK > 0.03;
+    (this.rain.material as THREE.MeshBasicMaterial).opacity = (this.snowing ? 0.85 : 0.42) * this.rainK;
+    LOOK.fogNear.value = fg.near; LOOK.fogFar.value = fg.far;
+    this.fill.position.set(cp.x - this.sunDir.x * 100, cp.y + 60, cp.z - this.sunDir.z * 100);
+    this.fill.target.position.copy(cp);
+    if (this.rain.visible) {
+      const o = this.rainOff, snow = this.snowing, dust = this.dusty, fall = (snow ? 4.5 : dust ? 1.5 : 30) * dt;
+      for (let i = 0; i < RAIN_N; i++) {
+        const k = i * 3;
+        o[k + 1] -= fall;
+        if (dust) { o[k] += (16 + (i % 7)) * dt; if (o[k] > 22) o[k] -= 44; }
+        if (o[k + 1] < -3) { o[k + 1] += 26; o[k] = (Math.random() - 0.5) * 44; o[k + 2] = (Math.random() - 0.5) * 44; }
+        if (dust) this.m4.makeScale(0.5, 0.03, 0.03);
+        else this.m4.makeScale(snow ? 0.035 : 0.018, snow ? 0.035 : 0.75, snow ? 0.035 : 0.018);
+        this.m4.setPosition(cp.x + o[k] + (snow ? Math.sin(o[k + 1] * 0.9 + i) * 0.6 : 0), cp.y + o[k + 1] - 6 + (dust ? Math.sin(o[k] * 0.4 + i) * 0.5 : 0), cp.z + o[k + 2]);
+        this.rain.setMatrixAt(i, this.m4);
+      }
+      this.rain.instanceMatrix.needsUpdate = true;
+    }
+    if (this.sun.castShadow) {
+      // snap the shadow focus to reduce shimmer while moving
+      const snap = 4;
+      const fx = Math.round(cp.x / snap) * snap, fz = Math.round(cp.z / snap) * snap;
+      this.sun.target.position.set(fx, cp.y - 2, fz);
+      this.sun.position.set(fx, cp.y - 2, fz).addScaledVector(this.sunDir, 200);
+    } else {
+      this.sun.position.copy(this.sunDir).multiplyScalar(200);
+    }
+  }
+
+  render() {
+    this.renderer.info.reset();
+    this.draw();
+    const i = this.renderer.info.render;
+    this.frameCalls = i.drawCalls; this.frameTris = i.triangles;
+    this.pollGpu();
+  }
+  /** how long the last shader warm-up took, ms */
+  prewarmMs = 0;
+  /**
+   * Draw one frame with every pooled and hidden object switched on, so their shaders are built now (behind the deploy
+   * screen) and not the first time an explosion, a vehicle or a distant soldier appears in the middle of a fight.
+   * Lights are left alone: changing them would build shader variants the game never uses.
+   */
+  prewarm() {
+    const t0 = performance.now(), changed: [THREE.Object3D, boolean, boolean][] = [];
+    this.scene.traverse((o) => {
+      if ((o as THREE.Light).isLight || (o as THREE.Camera).isCamera) return;
+      if (!o.visible || o.frustumCulled) { changed.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }
+    });
+    try {
+      // the post-processing chain draws the scene once per frame id; outside the animation loop that id has not moved on, so advance it
+      (this.renderer as any)._nodes?.nodeFrame?.update?.();
+      this.draw();
+    } catch (err) { console.warn('Shader warm-up skipped', err); }
+    for (const [o, v, f] of changed) { o.visible = v; o.frustumCulled = f; }
+    this.prewarmMs = performance.now() - t0;
+  }
+  private draw() {
+    if (this.pipeDirty) { this.pipeDirty = false; this.buildPipeline(); }
+    if (this.pipeline) {
+      try { this.pipeline.render(); return; } catch (err) {
+        console.warn('Post-processing failed, rendering directly from now on', err);
+        this.pipeline = null; this.postActive = 'off (failed)';
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+}

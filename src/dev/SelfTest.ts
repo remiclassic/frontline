@@ -1,0 +1,178 @@
+import type { Game } from '../Game';
+import { exportSaves, importSaves } from '../core/SaveData';
+import { DRILLS } from '../core/Training';
+import { VERSION } from '../version';
+
+/**
+ * Browser integration test: drives the real game — renderer, simulation, UI and editor — inside the page.
+ * Run it with play.html?selftest (add &webgl for the WebGL 2 renderer). It steps frames itself, so it also works in a
+ * background tab, which means it proves that things run and draw, not how fast or how good they look.
+ * Player saves are not touched: anything it writes goes to a throw-away in-memory store or is put back afterwards.
+ */
+export interface SelfTestResult { name: string; ok: boolean; detail: string; ms: number }
+
+export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
+  // the test reaches into the frame loop, which the game keeps private
+  const g = game as unknown as Omit<Game, never> & { last: number; frame(now: number): void; training: boolean };
+  const out: SelfTestResult[] = [];
+  const gr = g.gr, R = gr.renderer as any;
+  R.setAnimationLoop(null);
+  const savedInput = g.input.fakeLock;
+  g.input.fakeLock = true;
+  let t = performance.now() + 1e6;
+  g.last = t;
+  const step = (n: number, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt * 1000; R._nodes?.nodeFrame?.update?.(); g.frame(t); } };
+  const pause = () => new Promise<void>((r) => setTimeout(r, 0));
+  const errors: string[] = [];
+  const onErr = (e: ErrorEvent | PromiseRejectionEvent) => errors.push(String((e as ErrorEvent).message ?? (e as PromiseRejectionEvent).reason));
+  addEventListener('error', onErr); addEventListener('unhandledrejection', onErr);
+  const keepBattle = JSON.stringify(g.battle), keepTrain = localStorage.getItem('frontline.training.v1'), keepDraft = localStorage.getItem('frontline.editor.draft');
+
+  const check = async (name: string, fn: () => string | Promise<string>) => {
+    const t0 = performance.now(), before = errors.length;
+    try {
+      const detail = await fn();
+      const late = errors.slice(before);
+      out.push({ name, ok: !late.length, detail: late.length ? 'page error: ' + late[0] : detail, ms: Math.round(performance.now() - t0) });
+    } catch (err) { out.push({ name, ok: false, detail: String((err as Error)?.message ?? err), ms: Math.round(performance.now() - t0) }); }
+    await pause();
+  };
+  const need = (cond: unknown, msg: string) => { if (!cond) throw new Error(msg); };
+  const battle = (map: string, size: number, time = 'afternoon') => { g.battle = { ...g.battle, map, mode: 'conquest', teamSize: size, time: time as typeof g.battle.time, weather: 'clear' }; g.startMatch(false, true); };
+
+  await check('Renderer is up', () => { need(gr.backend === 'WebGPU' || gr.backend === 'WebGL 2', 'no backend'); step(3); need(gr.frameCalls > 5, `only ${gr.frameCalls} draw calls on the menu`); return `${gr.backend} · ${gr.gpuName || 'graphics card not named'} · ${gr.frameCalls} draw calls · post ${gr.postActive}`; });
+  await check('Menu and compatibility notes', () => { need(g.state === 'menu', 'not at the menu: ' + g.state); need(document.querySelector('[data-act="play"]'), 'Quick Play button missing'); need(g.compat.summary.length > 5, 'no compatibility summary'); return `${g.compat.level} · suggests ${g.compat.quality} · ${g.compat.notes.length} notes`; });
+
+  for (const map of ['valley', 'coast', 'dust', 'iron', 'frost']) {
+    await check(`Battle runs and draws: ${map}`, () => {
+      battle(map, 12);
+      need(g.match, 'no match');
+      const m = g.match!;
+      for (let i = 0; i < 400; i++) m.update(0.05);
+      g.deploy(); step(90);
+      need((g.state as string) === 'playing', 'state ' + g.state);
+      need(m.player.state === 'alive', 'player not alive after deploying');
+      need(Number.isFinite(m.player.pos.y) && m.player.pos.y > -2, 'player fell out of the world');
+      need(gr.frameCalls > 40 && gr.frameTris > 50000, `scene looks empty: ${gr.frameCalls} calls, ${gr.frameTris} triangles`);
+      const moving = m.soldiers.filter((s) => s.state === 'alive').length;
+      need(moving >= 12, 'only ' + moving + ' soldiers alive');
+      const r = `${gr.frameCalls} draw calls · ${Math.round(gr.frameTris / 1000)}k triangles · ${moving} soldiers alive · warm-up ${Math.round(gr.prewarmMs)} ms`;
+      g.quit(); step(2);
+      return r;
+    });
+  }
+
+  await check('20 v 20 at night', () => {
+    battle('iron', 20, 'night');
+    const m = g.match!;
+    for (let i = 0; i < 300; i++) m.update(0.05);
+    g.deploy(); step(60);
+    need(m.soldiers.length === 40, m.soldiers.length + ' soldiers');
+    const r = `${m.soldiers.length} soldiers · ${gr.frameCalls} draw calls`;
+    g.quit(); step(2);
+    return r;
+  });
+
+  await check('Player input: move, fire, reload', () => {
+    battle('valley', 8);
+    const m = g.match!; g.deploy(); step(30);
+    const p = m.player, x0 = p.pos.x, z0 = p.pos.z;
+    const key = (code: string, down: boolean) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+    key('KeyW', true); step(90); key('KeyW', false);
+    const moved = Math.hypot(p.pos.x - x0, p.pos.z - z0);
+    need(moved > 2, `W moved the player only ${moved.toFixed(2)} m`);
+    let fired = 0; m.ev.on('playerFire', () => fired++);
+    document.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true })); step(30); document.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true }));
+    need(fired > 0, 'left mouse did not fire');
+    let reloads = 0; m.ev.on('reload', () => reloads++);
+    key('KeyR', true); step(2); key('KeyR', false); step(10);
+    need(reloads > 0, 'R did not start a reload');
+    g.quit(); step(2);
+    return `moved ${moved.toFixed(1)} m · ${fired} shots · reload started`;
+  });
+
+  await check('Quick Play deploys in one step', () => {
+    const rec = g.recommended();
+    g.quickPlay(); step(20);
+    need((g.state as string) === 'playing', 'state after Quick Play: ' + g.state);
+    need(g.mapId === rec.map, `expected ${rec.map}, got ${g.mapId}`);
+    g.quit(); step(2);
+    return `${rec.map} · ${rec.teamSize} v ${rec.teamSize} · ${rec.difficulty}`;
+  });
+
+  await check('Training facility starts and tracks a drill', () => {
+    g.startTraining('movement'); step(30);
+    need(g.training && (g.state as string) === 'playing', 'training did not start: ' + g.state);
+    need(g.drill && g.drill.drill.id === 'movement', 'movement drill not active');
+    need(document.getElementById('train')?.textContent?.includes(DRILLS[0].title.toUpperCase()) || document.getElementById('train')?.textContent?.toLowerCase().includes(DRILLS[0].title.toLowerCase()), 'drill panel does not show the drill');
+    g.quit(); step(2);
+    return `${DRILLS.length} drills listed · movement drill panel shown`;
+  });
+
+  await check('Editor: sculpt stroke, undo, placement check, validation', () => {
+    localStorage.removeItem('frontline.editor.draft');
+    g.openEditor(); step(4);
+    const ed = g.editor!;
+    need((g.state as string) === 'editor' && ed, 'editor did not open');
+    const cv = document.getElementById('edCv')!;
+    const ev = (type: string, x: number, y: number) => (type === 'mousedown' ? cv : window).dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true }));
+    ed.tool = 'raise'; ed.brush.r = 30; ed.brush.h = 10;
+    // open ground: capture sites and headquarters are kept level whatever the brush does
+    (ed as any).cam.x = 70; (ed as any).cam.z = 150; (ed as any).cam.dist = 200; step(2);
+    const cx = Math.round(innerWidth / 2), cy = Math.round(innerHeight / 2);
+    ev('mousemove', cx, cy); step(1);
+    const p0 = (ed as any).pick(cx, cy) as { x: number; z: number } | null;
+    need(p0, 'cursor is not over the terrain');
+    const h0 = g.terrain.heightAt(p0!.x, p0!.z);
+    ev('mousedown', cx, cy); for (let i = 0; i < 40; i++) { ev('mousemove', cx + i, cy); step(1); }
+    const live = g.terrain.heightAt(p0!.x, p0!.z);
+    ev('mouseup', cx + 40, cy); step(40);
+    need(live > h0 + 2, `stroke raised the ground only ${(live - h0).toFixed(2)} m`);
+    need(ed.def.terrain.sculpt, 'sculpt layer was not stored');
+    need(ed.doc.undoLabels[ed.doc.undoLabels.length - 1] === 'raise terrain', 'stroke is not one labelled undo step');
+    ed.doc.undo(); step(40);
+    const back = g.terrain.heightAt(p0!.x, p0!.z);
+    need(Math.abs(back - h0) < 0.3, `undo left the ground ${(back - h0).toFixed(2)} m off`);
+    need(ed.validation.errors.length === 0, 'blank map has validation errors: ' + ed.validation.errors[0]);
+    ed.hide(); g.closeEditor(); step(2);
+    return `raised ${(live - h0).toFixed(1)} m in one stroke · undo restored it · validation clean`;
+  });
+
+  await check('Save backup round trip (in memory)', () => {
+    const mem: Record<string, string> = { 'frontline.settings.v1': JSON.stringify(g.settings.data), 'frontline.stats.v1': JSON.stringify(g.settings.stats) };
+    const store = { get length() { return Object.keys(mem).length; }, key: (i: number) => Object.keys(mem)[i] ?? null, getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; }, clear: () => { for (const k of Object.keys(mem)) delete mem[k]; } } as Storage;
+    const text = exportSaves(store);
+    const copy = { ...mem };
+    store.clear();
+    const r = importSaves(text, store);
+    need(r.ok && r.count === 2, 'import failed: ' + (r.error ?? r.count));
+    need(JSON.stringify(mem) === JSON.stringify(copy), 'restored data differs');
+    need(!importSaves('{"not":"a backup"}', store).ok, 'a foreign file was accepted');
+    return `${text.length} bytes exported and restored · foreign file refused`;
+  });
+
+  await check('No page errors during the whole run', () => { need(errors.length === 0, errors.slice(0, 3).join(' | ')); return 'none'; });
+
+  // put the player's own state back
+  removeEventListener('error', onErr); removeEventListener('unhandledrejection', onErr);
+  try {
+    g.battle = JSON.parse(keepBattle);
+    if (keepTrain === null) localStorage.removeItem('frontline.training.v1'); else localStorage.setItem('frontline.training.v1', keepTrain);
+    if (keepDraft === null) localStorage.removeItem('frontline.editor.draft'); else localStorage.setItem('frontline.editor.draft', keepDraft);
+  } catch { /* storage blocked */ }
+  g.input.fakeLock = savedInput;
+  g.last = performance.now();
+  R.setAnimationLoop((now: number) => g.frame(now));
+  show(out, gr.backend);
+  return out;
+}
+
+function show(res: SelfTestResult[], backend: string) {
+  const bad = res.filter((r) => !r.ok).length;
+  const box = document.createElement('div');
+  box.id = 'selftest';
+  box.style.cssText = 'position:fixed;inset:0;z-index:999;background:rgba(10,13,15,.94);color:#e9e7df;font:13px/1.5 Bahnschrift,Segoe UI,sans-serif;padding:28px;overflow:auto';
+  const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+  box.innerHTML = `<h1 style="font-size:17px;letter-spacing:.2em;margin:0 0 4px;color:${bad ? '#f0604d' : '#86e07f'}">SELF-TEST · ${res.length - bad} OF ${res.length} PASSED</h1><p style="color:#98a0a0;margin:0 0 14px">${esc(backend)} · version ${VERSION} · frames stepped by the test, so this says nothing about frame rate</p><table style="border-collapse:collapse">${res.map((r) => `<tr><td style="padding:3px 14px 3px 0;color:${r.ok ? '#86e07f' : '#f0604d'}">${r.ok ? 'PASS' : 'FAIL'}</td><td style="padding:3px 14px 3px 0">${esc(r.name)}</td><td style="padding:3px 14px 3px 0;color:#98a0a0">${esc(r.detail)}</td><td style="color:#98a0a0;text-align:right">${r.ms} ms</td></tr>`).join('')}</table><p><button style="font:inherit;padding:8px 16px;margin-top:14px;cursor:pointer" onclick="this.closest('#selftest').remove()">CLOSE</button></p>`;
+  document.body.appendChild(box);
+}

@@ -1,0 +1,34 @@
+/** Every rebindable action. The id is the default key code, which is also what the game code asks the input layer about. */
+export const ACTIONS: [string, string][] = [
+  ['KeyW', 'Move forward'], ['KeyS', 'Move back'], ['KeyA', 'Move left'], ['KeyD', 'Move right'],
+  ['Space', 'Jump · vault · climb (helicopter)'], ['ShiftLeft', 'Sprint'], ['KeyC', 'Crouch · vehicle camera'], ['ControlLeft', 'Crouch (hold) · descend'],
+  ['KeyH', 'Prone'], ['KeyZ', 'Lean left'], ['KeyX', 'Lean right · switch seat'],
+  ['KeyR', 'Reload'], ['KeyI', 'Inspect weapon'], ['KeyE', 'Use · doors · enter / exit'], ['KeyF', 'Revive · heal · repair'],
+  ['KeyG', 'Frag grenade'], ['KeyT', 'Smoke grenade'], ['KeyV', 'Place rally point'], ['KeyB', 'Build outpost · unload supplies'],
+  ['KeyQ', 'Squad orders (hold)'], ['KeyM', 'Tactical map'], ['Tab', 'Scoreboard'],
+  ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'],
+];
+const IDS = new Set(ACTIONS.map((a) => a[0]));
+
+export function keyName(code: string) {
+  return code.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'Left Shift').replace('ShiftRight', 'Right Shift').replace('ControlLeft', 'Left Ctrl').replace('ControlRight', 'Right Ctrl').replace('AltLeft', 'Left Alt').replace('AltRight', 'Right Alt').replace(/^Arrow/, 'Arrow ').replace('Backquote', '`').replace('Numpad', 'Num ');
+}
+
+/** Builds the physical-key → action lookup for a set of custom bindings (action id → physical key code). */
+export function buildLookup(binds: Record<string, string>): (physical: string) => string {
+  const rev = new Map<string, string>();
+  const moved = new Set<string>();
+  for (const [action, key] of Object.entries(binds)) if (IDS.has(action) && key && key !== action) { rev.set(key, action); moved.add(action); }
+  return (physical) => rev.get(physical) ?? (moved.has(physical) ? '' : physical);
+}
+
+/** Assign a key to an action; if another action already uses that key the two swap, so nothing is ever left unbound. */
+export function rebind(binds: Record<string, string>, action: string, key: string): Record<string, string> {
+  const out = { ...binds };
+  const cur = (a: string) => out[a] ?? a;
+  const old = cur(action);
+  for (const [a] of ACTIONS) if (a !== action && cur(a) === key) out[a] = old;
+  out[action] = key;
+  for (const a of Object.keys(out)) if (out[a] === a) delete out[a];
+  return out;
+}

@@ -1,0 +1,188 @@
+import { MAP_HALF } from './Layout';
+
+const CELL = 4;
+const N = (MAP_HALF * 2) / CELL;
+const SQRT2 = Math.SQRT2;
+
+/** Coarse grid + A* used by AI soldiers. Buildings are blocked as whole footprints. */
+export class NavGrid {
+  blocked = new Uint8Array(N * N);
+  /** obstacles grown by one cell, for vehicles; built on first use */
+  private wideGrid: Uint8Array<ArrayBuffer> | null = null;
+  private cur: Uint8Array<ArrayBuffer> = this.blocked;
+  cost = new Float32Array(N * N).fill(1);
+  private g = new Float32Array(N * N);
+  private parent = new Int32Array(N * N);
+  private mark = new Uint32Array(N * N);
+  private closed = new Uint32Array(N * N);
+  private run = 1;
+  private heap: number[] = [];
+  private f = new Float32Array(N * N);
+  /** footprints kept for drawing on the tactical map: x, z, hx, hz, yaw */
+  footprints: number[][] = [];
+
+  clear() { this.blocked.fill(0); this.cost.fill(1); this.footprints = []; this.wideGrid = null; }
+
+  ci(x: number) { const i = Math.floor((x + MAP_HALF) / CELL); return i < 0 ? 0 : i >= N ? N - 1 : i; }
+  cx(i: number) { return -MAP_HALF + (i + 0.5) * CELL; }
+
+  blockRect(x: number, z: number, hx: number, hz: number, yaw: number, draw = true) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const ex = Math.abs(hx * c) + Math.abs(hz * s) + 2, ez = Math.abs(hx * s) + Math.abs(hz * c) + 2;
+    const pad = 1.3;
+    for (let j = this.ci(z - ez); j <= this.ci(z + ez); j++) for (let i = this.ci(x - ex); i <= this.ci(x + ex); i++) {
+      const dx = this.cx(i) - x, dz = this.cx(j) - z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) < hx + pad && Math.abs(lz) < hz + pad) this.blocked[j * N + i] = 1;
+    }
+    if (draw) this.footprints.push([x, z, hx, hz, yaw]);
+  }
+
+  /** Bake the vehicle grid: building footprints grown by a cell, plus every ground-level obstacle (trees, fences, sandbags). */
+  bakeVehicleGrid(obstacles: { bx0: number; bx1: number; bz0: number; bz1: number; x: number; z: number; y0: number; y1: number }[], heightAt: (x: number, z: number) => number) {
+    this.wideGrid = null;
+    const w = this.wide();
+    for (const c of obstacles) {
+      const gy = heightAt(c.x, c.z);
+      if (c.y0 > gy + 0.5 || c.y1 < gy + 0.55) continue; // floating decks and ankle-high kerbs do not stop a vehicle
+      for (let j = this.ci(c.bz0 - 1.3); j <= this.ci(c.bz1 + 1.3); j++) for (let i = this.ci(c.bx0 - 1.3); i <= this.ci(c.bx1 + 1.3); i++) w[j * N + i] = 1;
+    }
+  }
+
+  private wide() {
+    if (this.wideGrid) return this.wideGrid;
+    const w = new Uint8Array(N * N), b = this.blocked;
+    this.wideGrid = w;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      let hit = 0;
+      for (let dj = -1; dj <= 1 && !hit; dj++) for (let di = -1; di <= 1; di++) {
+        const ni = i + di, nj = j + dj;
+        if (ni >= 0 && nj >= 0 && ni < N && nj < N && b[nj * N + ni]) { hit = 1; break; }
+      }
+      w[j * N + i] = hit;
+    }
+    return w;
+  }
+
+  setCost(x: number, z: number, c: number) { this.cost[this.ci(z) * N + this.ci(x)] = c; }
+  isBlocked(x: number, z: number) { return this.blocked[this.ci(z) * N + this.ci(x)] === 1; }
+
+  /** Nearest unblocked cell centre to (x, z). */
+  nearestFree(x: number, z: number): [number, number] {
+    const ci = this.ci(x), cj = this.ci(z);
+    if (!this.cur[cj * N + ci]) return [x, z];
+    for (let r = 1; r < 12; r++) {
+      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+        if (i < 0 || j < 0 || i >= N || j >= N) continue;
+        if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
+        if (!this.cur[j * N + i]) return [this.cx(i), this.cx(j)];
+      }
+    }
+    return [x, z];
+  }
+
+  private lineFree(ax: number, az: number, bx: number, bz: number) {
+    const d = Math.hypot(bx - ax, bz - az);
+    const steps = Math.ceil(d / 2);
+    let wet = 0;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const k = this.ci(az + (bz - az) * t) * N + this.ci(ax + (bx - ax) * t);
+      if (this.cur[k]) return false;
+      if (this.cost[k] > 1.5) wet++;
+    }
+    return wet < 2;
+  }
+
+  private push(k: number) {
+    const h = this.heap, f = this.f;
+    let i = h.length;
+    h.push(k);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (f[h[p]] <= f[k]) break;
+      h[i] = h[p]; i = p;
+    }
+    h[i] = k;
+  }
+  private pop(): number {
+    const h = this.heap, f = this.f;
+    const top = h[0];
+    const last = h.pop()!;
+    const n = h.length;
+    if (n > 0) {
+      let i = 0;
+      for (;;) {
+        let c = i * 2 + 1;
+        if (c >= n) break;
+        if (c + 1 < n && f[h[c + 1]] < f[h[c]]) c++;
+        if (f[h[c]] >= f[last]) break;
+        h[i] = h[c]; i = c;
+      }
+      h[i] = last;
+    }
+    return top;
+  }
+
+  /** A* path as flat [x0, z0, x1, z1, ...] waypoints (excluding the start). */
+  findPath(sx: number, sz: number, tx: number, tz: number, vehicle = false): number[] {
+    this.cur = vehicle ? this.wide() : this.blocked;
+    try { return this.search(sx, sz, tx, tz); } finally { this.cur = this.blocked; }
+  }
+
+  private search(sx: number, sz: number, tx: number, tz: number): number[] {
+    [sx, sz] = this.nearestFree(sx, sz);
+    [tx, tz] = this.nearestFree(tx, tz);
+    const si = this.ci(sx), sj = this.ci(sz), ti = this.ci(tx), tj = this.ci(tz);
+    const start = sj * N + si, goal = tj * N + ti;
+    if (start === goal) return [tx, tz];
+    const run = ++this.run;
+    const { g, parent, mark, closed, f, cost } = this, blocked = this.cur;
+    this.heap.length = 0;
+    g[start] = 0; parent[start] = -1; mark[start] = run; f[start] = 0;
+    this.push(start);
+    let found = false, expanded = 0;
+    const cap = this.cur === this.blocked ? 9000 : N * N;
+    while (this.heap.length && expanded < cap) {
+      const k = this.pop();
+      if (closed[k] === run) continue;
+      closed[k] = run;
+      if (k === goal) { found = true; break; }
+      expanded++;
+      const ki = k % N, kj = (k / N) | 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const ni = ki + di, nj = kj + dj;
+        if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
+        const nk = nj * N + ni;
+        if (blocked[nk] || closed[nk] === run) continue;
+        if (di && dj && (blocked[kj * N + ni] || blocked[nj * N + ki])) continue;
+        const ng = g[k] + (di && dj ? SQRT2 : 1) * cost[nk];
+        if (mark[nk] !== run || ng < g[nk]) {
+          g[nk] = ng; parent[nk] = k; mark[nk] = run;
+          const ax = Math.abs(ni - ti), az = Math.abs(nj - tj);
+          f[nk] = ng + (Math.max(ax, az) + (SQRT2 - 1) * Math.min(ax, az)) * 0.8;
+          this.push(nk);
+        }
+      }
+    }
+    if (!found) return [tx, tz];
+    const cells: number[] = [];
+    for (let k = goal; k !== -1 && k !== start; k = parent[k]) cells.push(k);
+    cells.reverse();
+    // string-pull
+    const out: number[] = [];
+    let ax = sx, az = sz, i = 0;
+    while (i < cells.length) {
+      let far = i;
+      for (let j = Math.min(cells.length - 1, i + 14); j > i; j--) {
+        if (this.lineFree(ax, az, this.cx(cells[j] % N), this.cx((cells[j] / N) | 0))) { far = j; break; }
+      }
+      ax = this.cx(cells[far] % N); az = this.cx((cells[far] / N) | 0);
+      out.push(ax, az);
+      i = far + 1;
+    }
+    out[out.length - 2] = tx; out[out.length - 1] = tz;
+    return out;
+  }
+}
