@@ -1,4 +1,5 @@
 import { terrainMat } from '../render/Look';
+import { release } from './Geo';
 import * as THREE from 'three/webgpu';
 import { fbm, vnoise, smoothstep, lerp, hash2 } from '../core/math';
 import { WORLD_HALF, MAP_HALF, WATER_Y, MAP, heightFn, riverX, roadDist, trenchDist, fieldAt, FIELDS, SITES, forestMask, siteDist, seaAt } from './Layout';
@@ -132,7 +133,7 @@ export class Terrain {
   }
 
   dispose(scene: THREE.Scene) {
-    for (const m of this.meshes) { scene.remove(m); m.geometry.dispose(); }
+    for (const m of this.meshes) { scene.remove(m); m.geometry.dispose(); release(m); }
     this.meshes.length = 0;
   }
 
@@ -161,7 +162,7 @@ export class Terrain {
     for (let cj = cc(ja - 2); cj <= cc(jb + 1); cj++) for (let ci = cc(ia - 2); ci <= cc(ib + 1); ci++) {
       const idx = cj * chunks + ci, old = this.meshes[idx];
       if (!old) continue;
-      scene.remove(old); old.geometry.dispose();
+      scene.remove(old); old.geometry.dispose(); release(old);
       const mesh = this.buildChunk(ci, cj);
       scene.add(mesh); this.meshes[idx] = mesh;
     }

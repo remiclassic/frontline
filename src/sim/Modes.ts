@@ -21,7 +21,9 @@ export interface ModeRules {
   /** one short line for the HUD */
   status(m: Match, team: number): string;
   /** where the AI should head when there is no objective to take */
-  focus?(m: Match, team: number): { x: number; z: number } | null;
+  focus?(m: Match, team: number, s?: Soldier): { x: number; z: number } | null;
+  /** does this team know where the objective is? (Random Advance and Secure reveals them as the front moves) */
+  known?(m: Match, o: Objective, team: number): boolean;
   /** one line for the results screen */
   summary?(m: Match): string;
 }
@@ -76,6 +78,55 @@ function convoyPoint(c: ConvoyState, d: number): [number, number, number] {
   return [p[0], p[1], 0];
 }
 
+// ---------------------------------------------------------------- random advance and secure
+/** A small seeded generator, so a route can be replayed from its number. */
+export function seeded(seed: number) { let a = seed >>> 0 || 1; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/**
+ * The route for a seed: the map's objectives from west to east, each middle one kept or dropped by the seed, at least
+ * three in all. The ends belong to each side; everything between starts neutral and unseen.
+ */
+export function raasRoute(seed: number): number[] {
+  const c = chainOrder(), r = seeded(seed);
+  if (c.length <= 3) return c;
+  let route = c.filter((_, k) => k === 0 || k === c.length - 1 || r() < 0.7);
+  while (route.length < 3) { const miss = c.filter((i) => !route.includes(i)); const add = miss[Math.floor(r() * miss.length)]; route = c.filter((i) => route.includes(i) || i === add); }
+  return route;
+}
+/** Remember what each side has seen: what it holds, the objective it attacks and the one it defends. */
+function reveal(m: Match) {
+  for (const t of [0, 1]) {
+    const seen = m.revealed[t];
+    for (const o of m.objectives) if (o.owner === t) seen.add(o.idx);
+    const f = front(m, t); if (f >= 0) seen.add(f);
+  }
+}
+
+// ---------------------------------------------------------------- territory
+export const TERR_N = 6;
+export const TERR_CELL = 600 / TERR_N;
+export interface TerritoryState { own: Int8Array; prog: Float32Array; linked: Uint8Array; t: number; }
+export const cellOf = (x: number, z: number) => { const i = Math.max(0, Math.min(TERR_N - 1, Math.floor((x + 300) / TERR_CELL))), j = Math.max(0, Math.min(TERR_N - 1, Math.floor((z + 300) / TERR_CELL))); return j * TERR_N + i; };
+export const cellCentre = (c: number): [number, number] => [-300 + ((c % TERR_N) + 0.5) * TERR_CELL, -300 + (Math.floor(c / TERR_N) + 0.5) * TERR_CELL];
+const neighbours = (c: number) => { const i = c % TERR_N, j = Math.floor(c / TERR_N), out: number[] = []; if (i > 0) out.push(c - 1); if (i < TERR_N - 1) out.push(c + 1); if (j > 0) out.push(c - TERR_N); if (j < TERR_N - 1) out.push(c + TERR_N); return out; };
+/** Which cells of a team are joined to its headquarters through its own ground. */
+function linkTerritory(m: Match) {
+  const T = m.territory!;
+  T.linked.fill(0);
+  for (const t of [0, 1]) {
+    const start = cellOf(HQ[t].x, HQ[t].z), bit = 1 << t, q = [start];
+    if (T.own[start] !== t) continue;
+    T.linked[start] |= bit;
+    while (q.length) { const c = q.pop()!; for (const n of neighbours(c)) if (T.own[n] === t && !(T.linked[n] & bit)) { T.linked[n] |= bit; q.push(n); } }
+  }
+}
+/** Can this team start taking the cell? It has to border ground the team holds and that is joined to its headquarters. */
+export function canTake(m: Match, c: number, team: number) {
+  const T = m.territory!;
+  if (T.own[c] === team) return false;
+  return neighbours(c).some((n) => T.own[n] === team && T.linked[n] & (1 << team));
+}
+export const cellsHeld = (m: Match, team: number) => { let n = 0; const o = m.territory!.own; for (let i = 0; i < o.length; i++) if (o[i] === team) n++; return n; };
+
 // ---------------------------------------------------------------- survival
 export interface SurvivalState { wave: number; waves: number; pending: Set<Soldier>; breakT: number; left: number; }
 
@@ -95,6 +146,81 @@ export const RULES: Record<GameMode, ModeRules> = {
     objectives: () => all(startOwners),
     canCapture: (m, o, team) => o.idx === front(m, team),
     status: (m, team) => { const f = m.objectives[front(m, team)], d = m.objectives[front(m, 1 - team)]; return `Attack ${f ? f.def.id : '—'} · Defend ${d && d.owner === team ? d.def.id : '—'}`; },
+  },
+
+  /** Advance and Secure on a route drawn from a seed, with the objectives revealed as the front reaches them. */
+  raas: {
+    ...base,
+    objectives: (m) => { const r = raasRoute(m.seed); return r.map((d, k) => ({ defIdx: d, owner: k === 0 ? 0 : k === r.length - 1 ? 1 : -1 })); },
+    setup: (m) => { m.chain = m.objectives.map((o) => o.idx); reveal(m); },
+    canCapture: (m, o, team) => o.idx === front(m, team),
+    tick: (m, dt) => { majorityDrain(m, dt); reveal(m); },
+    known: (m, o, team) => m.revealed[team].has(o.idx),
+    status: (m, team) => { const f = m.objectives[front(m, team)], d = m.objectives[front(m, 1 - team)]; return `Attack ${f ? f.def.id : '—'} · Defend ${d && d.owner === team ? d.def.id : '—'} · ${m.objectives.length - m.revealed[team].size} unseen`; },
+    summary: (m) => `Route ${m.seed}: ${m.objectives.map((o) => o.def.id).join(' → ')}`,
+  },
+
+  /** Ground is held in 100 m regions; only regions joined to your headquarters count, and you can only take land beside your own. */
+  territory: {
+    ...base,
+    objectives: () => [],
+    setup: (m) => {
+      const n = TERR_N * TERR_N, T: TerritoryState = { own: new Int8Array(n).fill(-1), prog: new Float32Array(n), linked: new Uint8Array(n), t: 0 };
+      m.territory = T;
+      // each side starts with the column of regions around its headquarters
+      for (const t of [0, 1]) { const i = cellOf(HQ[t].x, HQ[t].z) % TERR_N; for (let j = 0; j < TERR_N; j++) T.own[j * TERR_N + i] = t; }
+      linkTerritory(m);
+    },
+    tick: (m, dt) => {
+      const T = m.territory!;
+      T.t -= dt;
+      if (T.t > 0) return;
+      const step = 0.5 - T.t; T.t = 0.5;
+      linkTerritory(m);
+      const count = [new Uint8Array(TERR_N * TERR_N), new Uint8Array(TERR_N * TERR_N)];
+      for (const s of m.soldiers) if (s.state === 'alive') { const c = cellOf(s.pos.x, s.pos.z); if (count[s.team][c] < 250) count[s.team][c]++; }
+      for (let c = 0; c < T.own.length; c++) {
+        const a = count[0][c], b = count[1][c], own = T.own[c];
+        // progress runs from -1 (team 0) to +1 (team 1); owners sit at their end
+        let push = 0;
+        if (a > b && (own === 0 || canTake(m, c, 0))) push = -Math.min(3, a - b);
+        else if (b > a && (own === 1 || canTake(m, c, 1))) push = Math.min(3, b - a);
+        else if (own >= 0 && !(T.linked[c] & (1 << own))) push = own === 0 ? 0.4 : -0.4; // cut off: drifts back to neutral
+        else if (!a && !b && own >= 0) push = own === 0 ? -0.5 : 0.5; // left alone: recovers
+        T.prog[c] = Math.max(-1, Math.min(1, T.prog[c] + (push * step) / 24));
+        const was = own;
+        if (T.prog[c] <= -1) T.own[c] = 0; else if (T.prog[c] >= 1) T.own[c] = 1;
+        else if (own === 0 && T.prog[c] > 0) T.own[c] = -1; else if (own === 1 && T.prog[c] < 0) T.own[c] = -1;
+        if (own >= 0 && !(T.linked[c] & (1 << own)) && Math.abs(T.prog[c]) < 0.05) T.own[c] = -1;
+        if (T.own[c] !== was && T.own[c] >= 0) m.ev.emit('territory', { cell: c, team: T.own[c] });
+      }
+      const d = cellsHeld(m, 0) - cellsHeld(m, 1);
+      if (d) m.tickets[d > 0 ? 1 : 0] -= (0.05 + 0.02 * Math.abs(d)) * step;
+    },
+    verdict: (m) => {
+      const total = TERR_N * TERR_N;
+      for (const t of [0, 1]) if (cellsHeld(m, t) >= Math.ceil(total * 0.7)) return { winner: t, reason: 'Most of the map taken' };
+      const v = standardVerdict(m);
+      if (v && m.time >= m.duration && cellsHeld(m, 0) !== cellsHeld(m, 1)) return { winner: cellsHeld(m, 0) > cellsHeld(m, 1) ? 0 : 1, reason: 'More ground held when time ran out' };
+      return v;
+    },
+    status: (m, team) => `Territory ${cellsHeld(m, team)} – ${cellsHeld(m, 1 - team)} of ${TERR_N * TERR_N}`,
+    focus: (m, team, s) => {
+      const T = m.territory!, hq = HQ[1 - team];
+      // defend ground being taken first, then the frontier regions nearest the enemy
+      const threatened: number[] = [], front: number[] = [];
+      for (let c = 0; c < T.own.length; c++) {
+        if (T.own[c] === team && Math.abs(T.prog[c]) < 0.95) threatened.push(c);
+        else if (canTake(m, c, team)) front.push(c);
+      }
+      const byFoe = (a: number, b: number) => { const [ax, az] = cellCentre(a), [bx, bz] = cellCentre(b); return Math.hypot(ax - hq.x, az - hq.z) - Math.hypot(bx - hq.x, bz - hq.z); };
+      front.sort(byFoe);
+      const pool = threatened.length && (s?.id ?? 0) % 3 === 0 ? threatened : front.slice(0, 3);
+      if (!pool.length) return { x: hq.x * 0.6, z: hq.z };
+      const [x, z] = cellCentre(pool[(s?.id ?? 0) % pool.length]);
+      return { x, z };
+    },
+    summary: (m) => `Territory held at the end: ${cellsHeld(m, 0)} – ${cellsHeld(m, 1)}`,
   },
 
   /** West attacks through every objective in turn with limited reinforcements; east only has to hold. */

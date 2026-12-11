@@ -7,6 +7,15 @@ import type { Vehicle } from './Vehicle';
 
 export interface SquadPlan { obj: number; stance: 'attack' | 'defend'; }
 export type Posture = 'push' | 'balanced' | 'hold';
+export type CmdKind = 'attack' | 'defend' | 'move' | 'vehicle' | 'build' | 'supply';
+/** An order given by the player from the command post. It overrides the planner for one unit until it is done, expires or is cancelled. */
+export interface CmdOrder {
+  id: number; kind: CmdKind; squad: number; vehicle: Vehicle | null; obj: number; x: number; z: number;
+  t0: number; ackT: number; state: 'sent' | 'acknowledged' | 'complete' | 'expired' | 'cancelled' | 'failed';
+  unit: string; text: string; note: string;
+}
+/** How long an order stands before the squad goes back to the planner. */
+export const ORDER_LIFE = 300;
 
 /**
  * One per team. Reads the battlefield every few seconds and hands each AI squad an objective and a stance,
@@ -23,6 +32,17 @@ export class Commander {
   errand: { truck: Vehicle; job: 'fob' | 'supply'; tx: number; tz: number } | null = null;
   private logiT = rand(14, 22);
   private period: number;
+  /** standing player orders, by squad number */
+  orders: (CmdOrder | null)[] = [];
+  /** orders to vehicle crews and supply trucks that are still being carried out */
+  unitOrders: CmdOrder[] = [];
+  /** every order given this battle, newest first */
+  history: CmdOrder[] = [];
+  /** auto-assist: the planner keeps directing squads that have no order of their own */
+  auto = true;
+  private nextOrder = 1;
+  /** parked vehicles waiting for a crew to carry out an order */
+  pendingCrew: { v: Vehicle; obj: number }[] = [];
   private focus: number;
 
   constructor(private m: Match, public team: number) {
@@ -43,6 +63,7 @@ export class Commander {
   update(dt: number) {
     const m = this.m;
     this.t -= dt;
+    if (this.history.length) this.trackOrders();
     if (this.t <= 0) { this.t = this.period; this.decide(); }
     this.logiT -= dt;
     if (this.logiT <= 0) { this.logiT = rand(16, 24); if (m.battle.vehicles) this.logistics(); }
@@ -72,6 +93,18 @@ export class Commander {
     this.plan = [];
     const order = squads.map((sq, i) => i).filter((i) => squads[i]);
     for (const i of order) {
+      // a standing order from the player comes first
+      const mine = this.orders[i];
+      if (mine && mine.kind !== 'move') {
+        const j = jobs.find((q) => q.o.idx === mine.obj);
+        if (j) j.n++;
+        this.plan[i] = { obj: mine.obj, stance: mine.kind === 'defend' ? 'defend' : 'attack' };
+        m.ai.retask(team, i, mine.obj, false);
+        continue;
+      }
+      if (mine) { if (prev[i]) this.plan[i] = prev[i]; continue; }
+      // without auto-assist a squad keeps doing what it was last told
+      if (!this.auto && team === m.player.team && prev[i]) { this.plan[i] = prev[i]; const j = jobs.find((q) => q.o.idx === prev[i].obj); if (j) j.n++; continue; }
       // stick with the current job unless something clearly better exists
       let best = jobs[0], bs = -1e9;
       const alive = squads[i].filter((s) => s.state !== 'dead');
@@ -131,6 +164,140 @@ export class Commander {
     const driver = m.teams[team].filter((s) => s.ai && !s.ai.passive && s.state === 'alive' && !s.vehicle && !s.ai.target && !(s.team === p.team && s.squad === p.squad) && Math.hypot(s.pos.x - hq.x, s.pos.z - hq.z) < 85)[0];
     if (!driver) { this.errand = { truck, job, tx: dest[0], tz: dest[1] }; return; }
     this.crewTruck(driver, truck, job, dest[0], dest[1]);
+  }
+
+  // ------------------------------------------------------------------ orders from the player
+
+  private record(o: Omit<CmdOrder, 'id' | 't0' | 'ackT' | 'state' | 'note'>): CmdOrder {
+    const m = this.m;
+    const ord: CmdOrder = { ...o, id: this.nextOrder++, t0: m.time, ackT: m.time + rand(1.2, 2.6), state: 'sent', note: '' };
+    this.history.unshift(ord);
+    if (this.history.length > 40) this.history.pop();
+    m.ev.emit('cmdOrder', ord);
+    return ord;
+  }
+  private finish(o: CmdOrder, state: CmdOrder['state'], note = '') {
+    if (o.state !== 'sent' && o.state !== 'acknowledged') return;
+    o.state = state; o.note = note;
+    if (o.squad >= 0 && this.orders[o.squad] === o) {
+      this.orders[o.squad] = null;
+      if (o.kind === 'move') for (const s of this.m.squadMembers(this.team, o.squad)) if (s.ai && s.ai.order === 'hold' && !(s.squad === this.m.player.squad && !this.m.commanding)) s.ai.order = 'none';
+    }
+    const k = this.unitOrders.indexOf(o);
+    if (k >= 0) this.unitOrders.splice(k, 1);
+    this.m.ev.emit('cmdOrder', o);
+  }
+  /** Send a squad at an objective (attack or defend, whichever fits who holds it) or to a place on the map. */
+  orderSquad(squad: number, kind: 'attack' | 'defend' | 'move', obj: number, x = 0, z = 0): CmdOrder | null {
+    const m = this.m, info = m.squads[this.team][squad];
+    if (!info || !m.squadMembers(this.team, squad).length) return null;
+    const o = m.objectives[obj];
+    if (kind !== 'move' && !o) return null;
+    const old = this.orders[squad];
+    if (old) this.finish(old, 'cancelled', 'replaced');
+    if (kind === 'move') { const f = m.nav.nearestFree(x, z); x = f[0]; z = f[1]; } else { x = o.def.x; z = o.def.z; }
+    const ord = this.record({ kind, squad, vehicle: null, obj: kind === 'move' ? -1 : obj, x, z, unit: info.name, text: kind === 'move' ? `move to ${m.gridRef(x, z)}` : `${kind} ${o.def.id} · ${o.def.name}` });
+    this.orders[squad] = ord;
+    // the player's own squad, when the player is in the field with it, takes the order as a squad order
+    if (squad === m.player.squad && this.team === m.player.team && !m.commanding) m.giveOrder(kind === 'move' ? 'hold' : kind, x, z, ord.obj);
+    else {
+      const mem = m.squadMembers(this.team, squad);
+      mem.forEach((s, i) => {
+        if (!s.ai) return;
+        if (kind === 'move') { const a = (i / Math.max(1, mem.length)) * 6.283; s.ai.order = 'hold'; s.ai.ox = x + Math.cos(a) * 4; s.ai.oz = z + Math.sin(a) * 4; s.ai.oObj = -1; s.ai.goal = -1; }
+        else if (s.ai.order !== 'none') s.ai.order = 'none';
+      });
+      if (kind !== 'move') { this.plan[squad] = { obj, stance: kind === 'defend' ? 'defend' : 'attack' }; m.ai.retask(this.team, squad, obj, false); for (const s of mem) { if (s.ai && !s.ai.target && !s.vehicle) m.ai.setGoalFor(s, obj); const v = s.vehicle; if (v && v.driver === s && v.ai && v.type !== 'truck') { v.ai.goal = obj; v.ai.dx = 1e9; v.ai.path = []; v.ai.pi = 0; for (const q of v.seats) if (q && q.ai) q.ai.goal = obj; } } }
+    }
+    return ord;
+  }
+  /** Send a vehicle and its crew to an objective. A parked vehicle is crewed by the nearest free soldier at base. */
+  orderVehicle(v: Vehicle, obj: number): CmdOrder | string {
+    const m = this.m, o = m.objectives[obj];
+    if (!o) return 'Pick an objective for the vehicle';
+    if (!v.alive || v.home.team !== this.team) return 'That vehicle is not available';
+    if (v.type === 'truck') return 'Supply trucks take construction and supply orders';
+    if (v.driver && !v.driver.ai) return 'You are driving that one yourself';
+    if (!v.driver) {
+      const hq = HQ[this.team], p = m.player;
+      const free = m.teams[this.team].filter((s) => s.ai && !s.ai.passive && s.state === 'alive' && !s.vehicle && !(s.squad === p.squad && !m.commanding) && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 120)
+        .sort((a, b) => this.crewRank(a) - this.crewRank(b) || a.dist2(v as never) - b.dist2(v as never));
+      void hq;
+      // nobody free nearby: the next soldier to deploy near it takes the wheel
+      if (!free.length || !m.ai.crew(free[0], v, obj)) { this.pendingCrew = this.pendingCrew.filter((q) => q.v !== v); this.pendingCrew.push({ v, obj }); }
+    } else if (v.ai) { v.ai.goal = obj; v.ai.dx = 1e9; v.ai.path = []; v.ai.pi = 0; v.ai.wait = Math.min(v.ai.wait, m.time + 1); }
+    for (const q of this.unitOrders.filter((q) => q.vehicle === v)) this.finish(q, 'cancelled', 'replaced');
+    const ord = this.record({ kind: 'vehicle', squad: -1, vehicle: v, obj, x: o.def.x, z: o.def.z, unit: v.spec.name, text: `drive to ${o.def.id} · ${o.def.name}` });
+    this.unitOrders.push(ord);
+    return ord;
+  }
+  private crewRank(s: Soldier) { const k = this.m.squads[this.team][s.squad]?.kind; return (s.cls === 'crewman' ? 0 : 2) + (k === 'vehicle' ? 0 : 1); }
+  /** Send a supply truck to build an outpost at a place, or to restock the nearest one. */
+  orderLogistics(job: 'build' | 'supply', x: number, z: number): CmdOrder | string {
+    const m = this.m, hq = HQ[this.team];
+    if (!m.battle.vehicles) return 'Vehicles are switched off for this battle';
+    let tx = x, tz = z;
+    if (job === 'supply') {
+      const mine = m.fobs.filter((f) => f.team === this.team).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+      if (!mine) return 'There is no outpost to restock';
+      tx = mine.x; tz = mine.z;
+    } else {
+      [tx, tz] = m.nav.nearestFree(x, z);
+      if (m.fobs.filter((f) => f.team === this.team).length >= FOB_MAX) return 'The team already has as many outposts as it can run';
+      if (Math.hypot(tx - hq.x, tz - hq.z) < 105) return 'Too close to headquarters for an outpost';
+      if (m.fobNear(this.team, tx, tz, 95)) return 'Too close to another outpost';
+      if (m.terrain.heightAt(tx, tz) < 0.6) return 'An outpost cannot stand in water';
+      if (m.enemyNear(this.team, tx, tz, 45)) return 'The enemy is too close to that spot';
+    }
+    const truck = m.vehicles.find((v) => v.type === 'truck' && v.alive && v.home.team === this.team && !v.occupied && v.cargo >= (job === 'build' ? FOB_COST : 40) && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 12);
+    if (!truck) return 'No loaded supply truck is waiting at base';
+    const p = m.player;
+    const free = m.teams[this.team].filter((s) => s.ai && !s.ai.passive && s.state === 'alive' && !s.vehicle && !s.ai.target && !(s.squad === p.squad && !m.commanding) && Math.hypot(s.pos.x - hq.x, s.pos.z - hq.z) < 95)
+      .sort((a, b) => (m.squads[this.team][a.squad]?.kind === 'logistics' ? 0 : 1) - (m.squads[this.team][b.squad]?.kind === 'logistics' ? 0 : 1));
+    const fj = job === 'build' ? 'fob' : 'supply';
+    if (free.length) this.crewTruck(free[0], truck, fj, tx, tz); else this.errand = { truck, job: fj, tx, tz };
+    this.logiT = Math.max(this.logiT, 40); // the planner leaves the trucks alone for a while
+    const ord = this.record({ kind: job, squad: -1, vehicle: truck, obj: -1, x: tx, z: tz, unit: truck.spec.name, text: job === 'build' ? `build an outpost at ${m.gridRef(tx, tz)}` : `restock the outpost at ${m.gridRef(tx, tz)}` });
+    this.unitOrders.push(ord);
+    return ord;
+  }
+  cancel(o: CmdOrder) { this.finish(o, 'cancelled'); }
+  /** The player gives command back: every standing order is dropped and the planner takes over all squads again. */
+  handBack() {
+    for (const o of [...this.orders, ...this.unitOrders]) if (o) this.finish(o, 'cancelled', 'command returned to the planner');
+    this.pendingCrew = [];
+    this.auto = true;
+    this.t = 0;
+  }
+  /** Acknowledgements, completion and expiry of standing orders. */
+  private trackOrders() {
+    const m = this.m, t = m.time;
+    for (const o of this.history) {
+      if (o.state !== 'sent' && o.state !== 'acknowledged') continue;
+      if (o.state === 'sent' && t >= o.ackT) {
+        o.state = 'acknowledged';
+        const who = o.squad >= 0 ? m.squads[this.team][o.squad]?.leader ?? null : o.vehicle?.driver ?? null;
+        if (this.team === m.player.team) m.radio(this.team, who && who.ai ? who : null, [`${o.unit} copies: ${o.text}.`, `${o.unit}: wilco, ${o.text}.`], {}, true);
+        m.ev.emit('cmdOrder', o);
+      }
+      if (o.squad >= 0) {
+        const mem = m.squadMembers(this.team, o.squad);
+        if (!mem.length) { this.finish(o, 'failed', 'the squad has no soldiers'); continue; }
+        const ob = m.objectives[o.obj];
+        if (o.kind === 'attack' && ob && ob.owner === this.team) { this.finish(o, 'complete', `${ob.def.name} taken`); continue; }
+        if (o.kind === 'defend' && ob && ob.owner !== this.team && ob.owner >= 0) { this.finish(o, 'failed', `${ob.def.name} was lost`); continue; }
+        if (o.kind === 'move') { const up = mem.filter((s) => s.state === 'alive'); if (up.length && up.filter((s) => Math.hypot(s.pos.x - o.x, s.pos.z - o.z) < 14).length >= Math.ceil(up.length * 0.6)) { o.note = 'in position'; if (t - o.t0 > 120) { this.finish(o, 'complete', 'held the position'); continue; } } }
+      } else if (o.vehicle) {
+        const v = o.vehicle;
+        if (!v.alive) { this.finish(o, 'failed', 'the vehicle was destroyed'); continue; }
+        if (o.kind === 'vehicle' && !v.occupied) o.note = 'waiting for a crew';
+        else if (o.note === 'waiting for a crew') o.note = '';
+        if (o.kind === 'vehicle' && Math.hypot(v.pos.x - o.x, v.pos.z - o.z) < 45) { this.finish(o, 'complete', 'arrived'); continue; }
+        if (o.kind === 'build' && m.fobNear(this.team, o.x, o.z, 30)) { this.finish(o, 'complete', 'outpost built'); continue; }
+        if (o.kind === 'supply' && t - o.t0 > 15 && !v.occupied && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > 40) { this.finish(o, 'complete', 'supplies delivered'); continue; }
+      }
+      if (t - o.t0 > ORDER_LIFE) this.finish(o, o.kind === 'defend' ? 'complete' : 'expired', o.kind === 'defend' ? 'held' : 'timed out');
+    }
   }
 
   crewTruck(driver: Soldier, truck: Vehicle, job: 'fob' | 'supply', tx: number, tz: number) {

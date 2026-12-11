@@ -28,7 +28,7 @@ describe('training facility', () => {
     expect(again.count).toBe(1);
     expect(again.next()!.id).toBe('movement');
     expect(again.next('movement')!.id).toBe('weapons');
-    expect(again.next('weapons')!.id).toBe('capture'); // skips the completed one
+    expect(again.next('weapons')!.id).toBe('handling'); // skips the completed one
   });
 
   test('next() skips editor-only drills and returns null when all are done', () => {

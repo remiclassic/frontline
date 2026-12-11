@@ -1,6 +1,6 @@
 # FRONTLINE — manual verification checklist
 
-Version 0.4.0-alpha. This list is for a person at a real keyboard, mouse, screen and speakers.
+Version 0.5.0-alpha. This list is for a person at a real keyboard, mouse, screen and speakers.
 It covers what automated tests and scripted browser checks **cannot** confirm.
 
 Status key: `[ ]` not yet checked by a person · `[x]` checked, with date and initials.
@@ -104,3 +104,54 @@ visible browser window.
 
 - [ ] `npm run build`, serve `dist/` from a plain static server in a sub-folder: landing page and game load.
 - [ ] With the network tab open, confirm no requests are made after the page has loaded.
+
+## 12. Phase 5 additions (0.5.0-alpha)
+
+Automated tests and the browser self-test cover the rules behind each item below; these checks are about how
+they look, sound and feel with a real mouse, keyboard and screen.
+
+### Large battles
+- [ ] Custom Battle at 32 v 32 and 50 v 50 on every battlefield: note real FPS from the in-game benchmark suite
+      (visible window) and whether the size is then marked "Recommended here".
+- [ ] 50 v 50 for 15 minutes: memory in the browser task manager stays level.
+
+### Infantry, classes and medical
+- [ ] Each of the eight classes: loadout, ability key and HUD hints make sense.
+- [ ] Bleeding, bandaging, being revived and reviving feel readable; the bleed warning is noticeable.
+
+### Commander mode and squads
+- [ ] O (or TAKE COMMAND) opens the command post; RETURN TO THE FIELD puts you back on the deploy screen.
+- [ ] Map: drag to pan, wheel to zoom, filter chips, legend, grid reference under the cursor.
+- [ ] Right-click menu orders a squad, a fireteam, a vehicle and a supply truck; the units carry them out.
+- [ ] SQUADS dialog: rename, change purpose and leader, move a soldier between squads, create a squad.
+
+### Construction and logistics
+- [ ] B near an outpost opens the build menu; the green/red placement preview matches where building is allowed.
+- [ ] A structure rises while soldiers work on it; repair tool repairs it; hold U takes it down with a refund.
+- [ ] Spawn shelter appears as a deploy point; medical station heals; repair station repairs vehicles.
+
+### Vehicles
+- [ ] Damage a vehicle until mobility and equipment show damaged/out of action on the HUD; it slows / cannot fire.
+- [ ] A crewman's field fix and the base repair bring components back; L lets passengers out.
+
+### Factions, battlegroups and layers
+- [ ] The two sides look different (chest badge vs sleeve chevron, shoulder armour vs scarf) at 10 m and 50 m.
+- [ ] By ear: the two factions' radio voices are distinguishable and not unpleasant.
+- [ ] Custom Battle layer cards: previews match the battle that loads; a sides-swapped layer starts each side at
+      the other headquarters.
+- [ ] Each battlegroup fields the vehicles and squads its description promises.
+- [ ] Editor → Layers: copy, rename, reorder objectives and playtest a layer.
+
+### Modes
+- [ ] Random Advance and Secure: unseen objectives show as "?" on the HUD and are missing from the map,
+      compass and world markers; they appear as the front reaches them. The same route seed gives the same route.
+- [ ] Territory Control: the map shows owned regions, cut-off ground (hatched), the regions you can attack next
+      (dashed) and capture bars; the HUD shows the region count.
+
+### Operations and scenarios
+- [ ] Play Operation Riverline through: a win and a loss lead to different next missions; carried-over tickets
+      and supplies appear in the next battle; the completion summary appears.
+- [ ] SCENARIOS: copy an example, change forces, goals, an event and a wave, save, duplicate, export the file,
+      delete it, import the file again, and playtest.
+- [ ] Import a hand-edited file with mistakes: the problems are listed and nothing breaks.
+- [ ] Timed events in a scenario: radio messages appear and are heard; weather visibly changes.

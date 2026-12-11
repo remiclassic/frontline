@@ -12,6 +12,8 @@ const LABELS: Record<string, string> = {
   'frontline.training.v1': 'Training progress',
   'frontline.editor.draft': 'Unsaved editor draft',
   'frontline.bench.v1': 'Benchmark results',
+  'frontline.operations': 'Operation progress',
+  'frontline.scenarios': 'Scenarios made in the scenario editor',
 };
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 const MAX_BYTES = 6 * 1024 * 1024;

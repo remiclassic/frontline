@@ -3,7 +3,7 @@ import { recolor } from '../world/Geo';
 import * as THREE from 'three/webgpu';
 import { damp, lerp } from '../core/math';
 import { TEAMS } from '../config';
-import { GeoAcc, UNIT, sharedMat } from '../world/Geo';
+import { GeoAcc, UNIT, sharedMat, release } from '../world/Geo';
 import type { Match } from '../sim/Match';
 import type { PlayerController } from '../player/PlayerController';
 
@@ -81,10 +81,24 @@ function buildModels(): Record<string, Model> {
   const ammo = new GeoAcc().box(0, -0.03, -0.14, 0.22, 0.13, 0.13, 0x4a5236).box(0, 0.04, -0.14, 0.23, 0.015, 0.14, 0x3a4129).box(0, -0.03, -0.073, 0.1, 0.04, 0.004, 0xd9b23a).box(0, 0.07, -0.14, 0.1, 0.012, 0.02, 0x8d9296);
   const grenade = new GeoAcc().prim(UNIT.ico, 0, 0, -0.1, 0.075, 0.095, 0.075, 0x3d4a32).box(0, 0.055, -0.1, 0.028, 0.03, 0.028, 0x8d9296).box(0.022, 0.03, -0.1, 0.008, 0.07, 0.02, 0x8d9296).box(-0.03, 0.06, -0.1, 0.03, 0.004, 0.03, 0xd9b23a);
   const sandbag = new GeoAcc().box(0, -0.03, -0.14, 0.22, 0.1, 0.15, 0xb5a57a).box(0, 0.03, -0.14, 0.2, 0.04, 0.13, 0xa39369).box(0.1, 0.02, -0.02, 0.02, 0.02, 0.3, WOODC);
+  const dmr = new GeoAcc();
+  dmr.box(0, 0, -0.1, 0.05, 0.085, 0.36, DARK).box(0, 0.004, -0.42, 0.044, 0.06, 0.3, WOODC).box(0, 0.014, -0.74, 0.018, 0.018, 0.36, STEEL).box(0, 0.014, -0.93, 0.028, 0.028, 0.05, STEEL);
+  dmr.box(0, -0.016, 0.2, 0.04, 0.09, 0.28, WOODC).box(0, -0.085, 0.02, 0.035, 0.1, 0.045, DARK, 0.3, 0, 0).box(0, 0.05, -0.14, 0.014, 0.022, 0.12, STEEL);
+  dmr.box(0, 0.078, -0.14, 0.038, 0.038, 0.24, 0x232527).box(0, 0.078, -0.275, 0.05, 0.05, 0.035, 0x232527).box(0, 0.078, -0.005, 0.044, 0.044, 0.03, 0x232527).box(0, 0.105, -0.14, 0.014, 0.016, 0.02, STEEL);
+  const dmrMag = new GeoAcc().box(0, -0.06, 0, 0.03, 0.1, 0.07, STEEL);
+  const pdw = new GeoAcc();
+  pdw.box(0, 0, -0.06, 0.05, 0.09, 0.24, DARK).box(0, 0.01, -0.24, 0.03, 0.03, 0.14, STEEL).box(0, 0.02, 0.14, 0.016, 0.016, 0.18, STEEL).box(0, -0.085, 0.03, 0.035, 0.1, 0.045, DARK, 0.3, 0, 0).box(0, -0.02, 0.235, 0.03, 0.08, 0.014, 0x232527);
+  furniture(pdw, 0.18, -0.27); sight(pdw, -0.08);
+  const pdwMag = new GeoAcc().box(0, -0.11, 0, 0.028, 0.22, 0.04, STEEL);
+  const optic = new GeoAcc().box(-0.035, 0, -0.1, 0.055, 0.06, 0.15, 0x2c2f31).box(0.035, 0, -0.1, 0.055, 0.06, 0.15, 0x2c2f31).box(0, 0.005, -0.1, 0.03, 0.03, 0.06, 0x3a3d40).box(-0.035, 0, -0.185, 0.062, 0.066, 0.025, 0x1b1c1d).box(0.035, 0, -0.185, 0.062, 0.066, 0.025, 0x1b1c1d).box(-0.035, 0, -0.2, 0.045, 0.045, 0.004, 0x6f8a9a).box(0.035, 0, -0.2, 0.045, 0.045, 0.004, 0x6f8a9a);
+  const bandage = new GeoAcc().box(0, -0.01, -0.12, 0.09, 0.07, 0.07, 0xe6e4da).box(0, -0.01, -0.12, 0.095, 0.02, 0.075, 0xcfcdc2).box(0.06, -0.01, -0.12, 0.05, 0.004, 0.06, 0xe6e4da, 0, 0, -0.5).box(0, 0.03, -0.12, 0.03, 0.012, 0.03, 0x3f9a55);
   const held: [number, number, number] = [0.06, -0.06, -0.1], heldL: [number, number, number] = [-0.07, -0.06, -0.12];
   return {
     rifle: mk(rifle, -0.78, 0.012, 0.08, true, true, rifleMag, [0, -0.04, -0.12], [0, -0.04, -0.38]), carbine: mk(carbine, -0.65, 0.012, 0.08, true, true, carbineMag, [0, -0.04, -0.12], [0, -0.05, -0.36]),
     smr: mk(smr, -0.48, 0.012, 0.08, true, true, smrMag, [0, -0.04, -0.1], [0, -0.03, -0.28]),
+    dmr: mk(dmr, -0.96, 0.014, 0.08, true, true, dmrMag, [0, -0.04, -0.12], [0, -0.04, -0.42]), pdw: mk(pdw, -0.32, 0.012, 0.08, true, true, pdwMag, [0, -0.04, -0.06], [0, -0.03, -0.2]),
+    bandage: mk(bandage, -0.2, 0, 0.05, true, false, null, [0, 0, 0], [-0.07, -0.05, -0.11], [0.07, -0.05, -0.11]),
+    optic: mk(optic, -0.2, 0, 0.05, true, false, null, [0, 0, 0], [-0.07, -0.05, -0.1], [0.07, -0.05, -0.1]),
     lmg: mk(lmg, -0.92, 0.016, 0.08, true, true, lmgMag, [0, -0.05, -0.1], [0, -0.03, -0.42], [0, -0.09, 0.05]), pistol: mk(pistol, -0.19, 0.03, 0.058, true, false, pistolMag, [0, -0.02, 0.006], [-0.012, -0.07, 0.0], [0.004, -0.06, 0.004]),
     medkit: mk(medkit, -0.2, 0, 0.05, true, false, null, [0, 0, 0], heldL, held), repair: mk(repair, -0.34, 0, 0.05, false, false, null, [0, 0, 0], heldL, [0, -0.07, 0.0]), ammo: mk(ammo, -0.2, 0, 0.05, true, false, null, [0, 0, 0], [-0.1, -0.07, -0.12], [0.1, -0.07, -0.12]),
     grenade: mk(grenade, -0.2, 0, 0.05, false, false, null, [0, 0, 0], heldL, [0.02, -0.03, -0.08]), sandbag: mk(sandbag, -0.2, 0, 0.05, true, false, null, [0, 0, 0], [-0.1, -0.06, -0.12], [0.1, -0.06, -0.12]),
@@ -118,7 +132,7 @@ export class ViewModel {
     const uni = look ? cosmetic('uniform', look.uniform).colors : undefined;
     const T = uni ? { ...TEAMS[team], uniform: uni[0], gear: uni[1] } : TEAMS[team];
     const finish = look ? cosmetic('camo', look.camo).colors : undefined;
-    for (const k of ['rifle', 'carbine', 'smr', 'lmg', 'pistol']) {
+    for (const k of ['rifle', 'carbine', 'smr', 'lmg', 'pistol', 'dmr', 'pdw']) {
       const mo = this.models[k];
       if (!mo) continue;
       if (finish) mo.mesh.geometry = recolor(mo.mesh.geometry, finish);
@@ -160,7 +174,7 @@ export class ViewModel {
     m.ev.on('switch', () => { this.inspectT = 0; });
   }
 
-  dispose() { this.camera.remove(this.root); this.root.traverse((o) => { (o as THREE.Mesh).geometry?.dispose(); }); }
+  dispose() { this.camera.remove(this.root); this.root.traverse((o) => { (o as THREE.Mesh).geometry?.dispose(); }); release(this.root); }
 
   /** World-space muzzle position for tracers. */
   muzzleWorld(out: THREE.Vector3): boolean {
@@ -174,13 +188,16 @@ export class ViewModel {
 
   update(dt: number, pc: PlayerController, m: Match) {
     const s = m.player;
-    const vis = s.state === 'alive' && !s.vehicle;
+    // through a telescopic sight the weapon is out of view and the HUD draws the scope
+    const vis = s.state === 'alive' && !s.vehicle && !pc.scoped;
     this.root.visible = vis;
     if (!vis) return;
     const def = s.slot.def;
-    if (def.id !== this.cur) {
+    // while dressing a wound the hands hold the dressing, not the weapon
+    const shown = pc.treatProg > 0 ? 'bandage' : def.id;
+    if (shown !== this.cur) {
       if (this.models[this.cur]) this.models[this.cur].mesh.visible = false;
-      this.cur = def.id;
+      this.cur = shown;
       this.models[this.cur].mesh.visible = true;
     }
     const mdl = this.models[this.cur];

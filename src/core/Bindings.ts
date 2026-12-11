@@ -3,8 +3,8 @@ export const ACTIONS: [string, string][] = [
   ['KeyW', 'Move forward'], ['KeyS', 'Move back'], ['KeyA', 'Move left'], ['KeyD', 'Move right'],
   ['Space', 'Jump · vault · climb (helicopter)'], ['ShiftLeft', 'Sprint'], ['KeyC', 'Crouch · vehicle camera'], ['ControlLeft', 'Crouch (hold) · descend'],
   ['KeyH', 'Prone'], ['KeyZ', 'Lean left'], ['KeyX', 'Lean right · switch seat'],
-  ['KeyR', 'Reload'], ['KeyI', 'Inspect weapon'], ['KeyE', 'Use · doors · enter / exit'], ['KeyF', 'Revive · heal · repair'],
-  ['KeyG', 'Frag grenade'], ['KeyT', 'Smoke grenade'], ['KeyV', 'Place rally point'], ['KeyB', 'Build outpost · unload supplies'],
+  ['KeyR', 'Reload'], ['KeyN', 'Fire mode'], ['KeyO', 'Command post'], ['KeyK', 'Bandage (hold)'], ['KeyJ', 'Drag a casualty'], ['KeyY', 'Spot · mark (also middle mouse)'], ['AltLeft', 'Free look (hold)'], ['KeyI', 'Inspect weapon'], ['KeyE', 'Use · doors · enter / exit'], ['KeyF', 'Revive · heal · repair'],
+  ['KeyG', 'Frag grenade'], ['KeyT', 'Smoke grenade'], ['KeyV', 'Place rally point'], ['KeyB', 'Build · outpost · unload supplies'], ['KeyU', 'Take down a structure (hold)'], ['KeyL', 'Passengers out (driver)'],
   ['KeyQ', 'Squad orders (hold)'], ['KeyM', 'Tactical map'], ['Tab', 'Scoreboard'],
   ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'],
 ];

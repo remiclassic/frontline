@@ -1,0 +1,116 @@
+import * as THREE from 'three/webgpu';
+import { sharedMat, release } from '../world/Geo';
+
+/**
+ * Draws every soldier, vehicle and field structure through two batched meshes instead of one mesh per body part.
+ *
+ * The existing meshes stay in the scene graph as transform carriers only (moved to a layer no camera renders), so all
+ * the posing code is unchanged. Once a frame their world matrices and visibility are copied into the batch, which the
+ * renderer then submits as a single object per pass. Geometry is shared: 40 soldiers with the same leg use one copy.
+ */
+interface Proxy { mesh: THREE.Mesh; batch: THREE.BatchedMesh; id: number; vis: boolean; tint: number }
+
+const HIDDEN_LAYER = 5;
+const _white = new THREE.Color(1, 1, 1), _c = new THREE.Color();
+
+class Pool {
+  mesh: THREE.BatchedMesh;
+  geo = new Map<THREE.BufferGeometry, number>();
+  verts = 0; maxVerts: number; maxInst: number; inst = 0;
+  constructor(scene: THREE.Scene, receive: boolean, maxInst: number, maxVerts: number) {
+    this.maxInst = maxInst; this.maxVerts = maxVerts;
+    this.mesh = new THREE.BatchedMesh(maxInst, maxVerts, 0, sharedMat);
+    this.mesh.castShadow = true;
+    this.mesh.receiveShadow = receive;
+    // parts are culled one by one against each camera; the batch as a whole is always considered
+    this.mesh.frustumCulled = false;
+    this.mesh.perObjectFrustumCulled = true;
+    this.mesh.sortObjects = false;
+    scene.add(this.mesh);
+  }
+  geometry(g: THREE.BufferGeometry) {
+    let id = this.geo.get(g);
+    if (id !== undefined) return id;
+    const n = g.getAttribute('position').count;
+    if (this.verts + n > this.maxVerts) { this.maxVerts = Math.max(this.maxVerts * 2, this.verts + n); this.mesh.setGeometrySize(this.maxVerts, 0); }
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (!g.boundingBox) g.computeBoundingBox();
+    id = this.mesh.addGeometry(g);
+    this.verts += n;
+    this.geo.set(g, id);
+    return id;
+  }
+  instance(g: THREE.BufferGeometry) {
+    const gid = this.geometry(g);
+    if (this.inst + 1 > this.maxInst) { this.maxInst *= 2; this.mesh.setInstanceCount(this.maxInst); }
+    this.inst++;
+    return this.mesh.addInstance(gid);
+  }
+}
+
+export class ActorBatch {
+  private proxies = new Map<THREE.Mesh, Proxy>();
+  private list: Proxy[] = [];
+  /** [0] soldiers, [1] vehicles and field structures */
+  pools: Pool[];
+  /** parts drawn last frame / parts known */
+  shown = 0;
+  constructor(private scene: THREE.Scene, private root: THREE.Object3D) {
+    this.pools = [new Pool(scene, false, 1024, 120000), new Pool(scene, true, 512, 260000)];
+  }
+  get count() { return this.list.length; }
+
+  /** Hand every shared-material mesh under `o` to the batch. Safe to call again for the same object. */
+  adopt(o: THREE.Object3D) {
+    o.traverse((c) => {
+      const m = c as THREE.Mesh;
+      if (!m.isMesh || m.material !== sharedMat || this.proxies.has(m) || !m.geometry.getAttribute('position')) return;
+      const pool = this.pools[m.receiveShadow ? 1 : 0];
+      const p: Proxy = { mesh: m, batch: pool.mesh, id: pool.instance(m.geometry), vis: false, tint: 0xffffff };
+      pool.mesh.setVisibleAt(p.id, false);
+      pool.mesh.setColorAt(p.id, _white);
+      m.layers.set(HIDDEN_LAYER);
+      this.proxies.set(m, p);
+      this.list.push(p);
+    });
+  }
+  /** Stop drawing everything under `o` (a structure that was removed). */
+  release(o: THREE.Object3D) {
+    o.traverse((c) => {
+      const p = this.proxies.get(c as THREE.Mesh);
+      if (!p) return;
+      p.batch.deleteInstance(p.id);
+      const pool = this.pools.find((q) => q.mesh === p.batch)!; pool.inst--;
+      this.proxies.delete(p.mesh);
+      const i = this.list.indexOf(p);
+      if (i >= 0) { this.list[i] = this.list[this.list.length - 1]; this.list.pop(); }
+    });
+  }
+  /** Multiply a part's colours (burnt-out vehicles). */
+  tint(m: THREE.Mesh, color: number) {
+    const p = this.proxies.get(m);
+    if (!p || p.tint === color) return;
+    p.tint = color;
+    p.batch.setColorAt(p.id, _c.setHex(color));
+  }
+  /** Copy this frame's poses into the batch. Call after everything has been posed. */
+  sync() {
+    this.root.updateMatrixWorld(true);
+    let shown = 0;
+    const root = this.root;
+    for (let i = 0; i < this.list.length; i++) {
+      const p = this.list[i];
+      let o: THREE.Object3D | null = p.mesh, vis = true;
+      while (o && o !== root) { if (!o.visible) { vis = false; break; } o = o.parent; }
+      if (!o) vis = false; // detached
+      if (vis !== p.vis) { p.vis = vis; p.batch.setVisibleAt(p.id, vis); }
+      if (vis) { p.batch.setMatrixAt(p.id, p.mesh.matrixWorld); shown++; }
+    }
+    this.shown = shown;
+  }
+  dispose() {
+    for (const pool of this.pools) { this.scene.remove(pool.mesh); pool.mesh.dispose(); release(pool.mesh); }
+    for (const p of this.list) p.mesh.layers.set(0);
+    this.proxies.clear(); this.list.length = 0;
+  }
+}

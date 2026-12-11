@@ -63,7 +63,8 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
   let col: any = base.mul(float(1).add(grain(p).mul(LOOK.detail).mul(kind === 'terrain' ? 1.6 : 1)));
   if (kind === 'terrain') {
     // large-scale colour drift so wide open ground never reads as one flat sheet
-    const drift = mx_noise_float(positionLocal.xz.mul(0.018)).mul(0.1).add(mx_noise_float(positionLocal.xz.mul(0.11).add(40.0)).mul(0.06)).mul(LOOK.detail);
+    // both waves are far longer than the 2.5 m between terrain vertices, so they are worked out per vertex, not per pixel
+    const drift = (mx_noise_float(positionLocal.xz.mul(0.018)).mul(0.1).add(mx_noise_float(positionLocal.xz.mul(0.11).add(40.0)).mul(0.06)) as any).toVarying('vDrift').mul(LOOK.detail);
     col = col.mul(float(1).add(drift));
   }
   if (kind === 'foliage') {
@@ -130,7 +131,8 @@ export function makeSky() {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, fog: false, depthWrite: false });
   m.colorNode = skyColor(normalize(positionLocal));
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 18), m);
-  mesh.renderOrder = -10;
+  // drawn after everything solid: the depth test then skips the sky shader for every pixel the world already covers
+  mesh.renderOrder = 10;
   mesh.frustumCulled = false;
   return mesh;
 }

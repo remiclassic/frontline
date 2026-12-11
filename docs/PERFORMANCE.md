@@ -104,3 +104,190 @@ frames over 100 ms per run regardless), so the program counts are the evidence h
 2. Repeat on a machine with a discrete graphics card.
 3. Run the suite on the low, medium and ultra presets.
 4. Time start-up from the production build.
+
+---
+
+## Phase 5 (0.5.0-alpha): rendering optimisation and the profiler
+
+Measured on the same machine as above (Intel UHD integrated graphics, 1600×950, WebGPU). The browser pane used for
+these runs was hidden, so frames were stepped by script and **no real frame rate was measured**. Every figure below
+is a time per frame, taken with the game waiting for the graphics card to finish each frame before starting the next.
+
+### What the profiler showed
+
+Open `play.html?profile` (add `&size=20` for 20 v 20, `&webgl` for WebGL 2). It freezes one frame of a battle and
+redraws it with one part switched off at a time.
+
+Before any change (valley, 12 v 12, medium preset): whole frame **31.5 ms**, of which CPU submit **2.6 ms**.
+
+| Part switched off | Frame time saved | Draw calls |
+|---|---|---|
+| Three quarters of the pixels | 17.0 ms | — |
+| Sky | 6.9 ms | 1 |
+| Terrain | 6.7 ms | 32 |
+| Vegetation | 2.9 ms | 49 |
+| Shadows | 1.7 ms | 48 |
+| Particles and decals | 1.5 ms | 4 |
+| Buildings and props | 1.4 ms | 65 |
+| Characters | 1.4 ms | 72 |
+| Vehicles and field structures | 0.6 ms | 19 |
+| Post-processing (colour grade) | 0.5 ms | — |
+
+Conclusion: on this machine the game is limited by **pixel shading on the graphics card, not by draw calls or CPU**.
+The Phase 4 report read 20–29 ms of "CPU" per frame; that was the submit call blocking while the graphics card
+caught up. Measured with the card idle, a whole 12 v 12 frame costs about **3 ms of CPU** (simulation 0.2 ms,
+posing 0.2 ms, render submit 2.6 ms).
+
+### What was changed
+
+| Change | Measured effect |
+|---|---|
+| Sky drawn after solid geometry, so covered pixels skip the cloud shader | Sky row 6.9 ms → below measurement noise in the same test |
+| Terrain colour drift worked out per vertex instead of per pixel | Terrain row 6.7 ms → 1.2 ms (different frozen frame; whole frame 31.5 → 27.5 ms) |
+| Soldiers, vehicles and field structures drawn through two batched meshes (`ActorBatch`) | Renderable meshes 570 → 356; frame throughput at a tiny picture size 8.7 ms → 4.3–6.6 ms per frame (A/B with `?nobatch`) |
+| Shadow map redrawn every second frame (every frame on Ultra, every third below ~42 fps) | Removes the shadow pass (≈48 draw calls, 1.7–2.6 ms) from the frames in between |
+| Adaptive resolution switched on by default when the device check suggests Medium or Low | Not measured as a frame rate; the profiler shows pixel count is the largest single cost |
+| Renderer records released when meshes are removed (see below) | Stops unbounded growth across matches |
+
+Draw calls reported by the self-test (medium preset): 208–238 on WebGPU and 164–196 on WebGL 2 across the five maps.
+At the High preset, valley 12 v 12 averaged 291 draw calls (peak 346); Phase 4 recorded 343–380 for the same case.
+
+Considered and not done, with the reason:
+
+- **Distance-based animation rate.** Posing every soldier and vehicle takes 0.2–0.8 ms per frame in total. There is
+  nothing worth saving yet.
+- **Vehicle level of detail.** All vehicles together are about 4,000 triangles of a 450,000–900,000 triangle frame.
+- **Merging world props further.** Buildings and props cost 0.9 ms of CPU submit for 65 draw calls.
+
+### Memory across repeated matches
+
+Evidence, not assumption:
+
+1. `WeakRef`s to each finished match, its entity views and its world were all collected after the next match
+   started. The simulation side does not leak.
+2. The renderer's internal list of render objects grew from 288 at start-up to **5,114 after twelve matches** and
+   never shrank; 5,200 of them belonged to meshes no longer in the scene. Each holds a GPU uniform buffer. Cause:
+   three.js frees a mesh's record only when the mesh itself announces `dispose`; disposing its geometry is not
+   enough, and the game's materials are shared and never disposed.
+3. Fix: `release()` in `src/world/Geo.ts`, called wherever meshes are removed (map change, match end, sandbags,
+   outposts, editor terrain patches, first-person weapon).
+4. After the fix, the same twelve matches across all five maps: render objects **370–455, steady**, one leftover.
+   JS heap after forced allocation pressure read 175–397 MB with no trend, ending at 257 MB; before the fix the same
+   test ended at 757 MB.
+
+The self-test now fails if render objects grow across four matches. `renderer.info.memory.attributes` still climbs
+(345 → 4,683 over twelve map changes) but the renderer's own tracked set stays at about 670, so that counter is a
+bookkeeping error in the library, not retained memory. Heap figures come from `performance.memory`, which is coarse;
+no heap snapshot tool was available in this browser pane.
+
+### Limits of these measurements
+
+- No discrete graphics card was tested. The balance between CPU and GPU will differ there.
+- Frame times varied by up to ±40 % between runs of the same case (the pane shares the graphics card with the desktop
+  app). Only differences well outside that are reported as effects.
+- The WebGL 2 renderer finishes background shader compilation through animation-frame callbacks, which a hidden tab
+  does not get. The game now skips that step at start-up when no callback arrives within 0.3 s.
+
+---
+
+## Phase 5: battle sizes from 6 v 6 to 50 v 50
+
+Same machine and method as the section above (Intel UHD integrated graphics, WebGPU, 1600×950, **High** preset,
+adaptive resolution off, hidden pane with frames stepped by script). 150 measured frames per case after 50 warm-up
+frames, each battle already about a minute old. **These are frame times, not frame rates: no real FPS was measured,
+so no size is marked as recommended.** "Frame" runs from the start of a frame until the graphics card has finished it.
+
+| Map | Size | Frame avg / p95 (ms) | CPU avg / p95 (ms) | Simulation + AI (ms) | Posing (ms) | Draw calls avg / max | Triangles | Vehicles |
+|---|---|---|---|---|---|---|---|---|
+| valley | 6 | 29.5 / 32.9 | 3.76 / 5.5 | 0.14 | 0.18 | 245 / 312 | 504k | 8 |
+| valley | 12 | 22.2 / 25.0 | 3.29 / 5.1 | 0.17 | 0.29 | 235 / 300 | 367k | 16 |
+| valley | 20 | 25.0 / 28.0 | 3.70 / 5.3 | 0.20 | 0.33 | 329 / 411 | 560k | 16 |
+| valley | 32 | 26.5 / 29.7 | 3.91 / 5.8 | 0.21 | 0.45 | 384 / 487 | 500k | 20 |
+| valley | 50 | 30.0 / 43.0 | 4.27 / 6.4 | 0.36 | 0.62 | 441 / 707 | 435k | 24 |
+| coast | 6 | 30.0 / 32.6 | 3.43 / 5.1 | 0.14 | 0.20 | 243 / 294 | 776k | 10 |
+| coast | 12 | 27.3 / 33.4 | 3.18 / 5.2 | 0.19 | 0.23 | 199 / 359 | 483k | 18 |
+| coast | 20 | 32.7 / 43.3 | 3.64 / 6.0 | 0.20 | 0.41 | 354 / 492 | 681k | 18 |
+| coast | 32 | 29.5 / 41.1 | 3.79 / 6.2 | 0.28 | 0.49 | 385 / 522 | 642k | 22 |
+| coast | 50 | 32.3 / 40.1 | 3.82 / 5.8 | 0.31 | 0.48 | 318 / 585 | 617k | 28 |
+| dust | 6 | 25.4 / 31.6 | 3.27 / 4.7 | 0.10 | 0.17 | 191 / 241 | 305k | 8 |
+| dust | 12 | 23.9 / 28.6 | 3.05 / 4.9 | 0.11 | 0.17 | 185 / 213 | 275k | 16 |
+| dust | 20 | 24.0 / 26.5 | 3.58 / 5.7 | 0.24 | 0.35 | 308 / 423 | 311k | 16 |
+| dust | 32 | 24.7 / 28.6 | 3.73 / 5.6 | 0.39 | 0.37 | 292 / 413 | 306k | 20 |
+| dust | 50 | 23.5 / 27.1 | 4.38 / 6.7 | 0.44 | 0.54 | 440 / 620 | 355k | 24 |
+| iron | 6 | 26.8 / 32.5 | 2.99 / 5.1 | 0.13 | 0.15 | 172 / 205 | 248k | 8 |
+| iron | 12 | 21.7 / 29.3 | 2.73 / 4.8 | 0.10 | 0.19 | 131 / 164 | 234k | 16 |
+| iron | 20 | 21.8 / 27.1 | 2.84 / 4.4 | 0.13 | 0.21 | 145 / 198 | 243k | 16 |
+| iron | 32 | 24.4 / 26.9 | 2.90 / 4.4 | 0.22 | 0.34 | 149 / 238 | 216k | 20 |
+| iron | 50 | 24.5 / 31.4 | 3.51 / 5.3 | 0.36 | 0.54 | 261 / 410 | 262k | 24 |
+| frost | 6 | 24.2 / 27.2 | 3.09 / 5.1 | 0.10 | 0.13 | 201 / 253 | 461k | 8 |
+| frost | 12 | 25.6 / 31.1 | 3.01 / 4.6 | 0.13 | 0.21 | 230 / 290 | 410k | 16 |
+| frost | 20 | 37.3 / 54.0 | 3.54 / 5.3 | 0.22 | 0.36 | 258 / 390 | 426k | 16 |
+| frost | 32 | 26.9 / 33.0 | 3.23 / 4.9 | 0.25 | 0.38 | 308 / 434 | 422k | 20 |
+| frost | 50 | 30.3 / 41.4 | 4.10 / 6.0 | 0.36 | 0.63 | 458 / 687 | 456k | 24 |
+
+The 6 v 6 rows were measured while small battles fielded half of each side's vehicles; the rule was then changed to
+one vehicle of each kind, so 6 v 6 now fields a few more vehicles than the table shows.
+
+What the numbers support:
+
+- **CPU is not the limit at any size.** 50 v 50 adds about 1 ms of CPU per frame over 12 v 12 (simulation and AI
+  0.3–0.45 ms, posing 0.5–0.6 ms). Stepped on its own, a 50 v 50 simulation tick took 0.19–0.26 ms.
+- **Frame time is set by the graphics card and the camera's view, not by head-count** on this machine: 22–37 ms at
+  every size, with run-to-run differences as large as the differences between sizes (frost 20 v 20 is an outlier
+  that the 32 and 50 runs on the same map do not repeat).
+- **Draw calls rise with size** (valley 235 → 441 average, 707 peak) because each distinct visible body part is one
+  sub-draw of the batch. That did not show up as CPU time here.
+
+What they do not support: any statement about frame rate, about discrete graphics cards, or about slower CPUs.
+32 v 32 and 50 v 50 therefore stay **experimental**. Custom Battle marks a size "Recommended here" only after the
+in-game benchmark suite (Settings → Full suite, which now covers all five sizes on all five maps) has measured it
+on screen on that device: 50 fps average and 30 fps 1% low or better on the worst map. Runs made in a hidden tab
+are stored but never count.
+
+How large battles scale (`src/sim/Scale.ts`): squads of 3 / 4 / 4 / 6 / 6 soldiers; tickets ×1 up to 20 v 20, ×1.5
+at 32, ×2.5 at 50; one vehicle of each kind at 6 v 6, extra unarmed transports at 32 and 50; wider deployment areas;
+capture speed based on the advantage relative to battle size; AI soldiers far from the player think 1.3–2.4× less
+often; the fully articulated soldier rig is used within 62 m (48 m at 32 v 32, 38 m at 50 v 50).
+
+Known limits: soldier names repeat above 15 a side; the squad list on the HUD shows five squadmates at the two
+largest sizes; map vehicle pools were designed for 12 v 12, so the extra transports park in a row beside the
+originals.
+
+## 0.5.0-alpha release check (after milestones M3–M14)
+
+Measured 11 December 2026 on the same machine (Intel UHD integrated graphics, WebGPU, **High** preset, adaptive
+resolution off). Same method as the battle-size table above: a seeded AI battle (`startBench`) advanced one minute,
+then 50 warm-up frames and 150 measured frames, each timed until the graphics card had finished it. Frames were
+stepped by script. **These are frame times, not frame rates; no FPS was measured.**
+
+The browser pane runs at a device pixel ratio of 1.25, which renders 1600×950 at 2000×1187 (56% more pixels). The
+first runs at that size gave 34–37 ms per frame. The profiler (`?profile`) showed that shrinking the picture to a
+quarter of its pixels saves 15.9 ms, so pixel count matters most on this machine. For a like-for-like comparison the
+pixel ratio was pinned to 1 (1600×950 actual pixels):
+
+| Map | Size | Frame avg / p95 (ms) | Before (M2 table) | CPU avg / p95 (ms) | Before | Simulation + AI (ms) | Before | Posing (ms) | Draw calls avg / max | Before | Triangles |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| valley | 12 | 28.6 / 35.5 | 22.2 / 25.0 | 4.23 / 5.9 | 3.29 / 5.1 | 0.21 | 0.17 | 0.37 | 285 / 353 | 235 / 300 | 499k |
+| valley | 32 | 26.9 / 34.4 | 26.5 / 29.7 | 4.75 / 6.8 | 3.91 / 5.8 | 0.31 | 0.21 | 0.46 | 320 / 467 | 384 / 487 | 529k |
+| valley | 50 | 32.2 / 46.8 | 30.0 / 43.0 | 5.77 / 8.0 | 4.27 / 6.4 | 0.43 | 0.36 | 0.76 | 563 / 666 | 441 / 707 | 594k |
+| iron | 12 | 18.1 / 26.5 | 21.7 / 29.3 | 3.44 / 4.9 | 2.73 / 4.8 | 0.15 | 0.10 | 0.37 | 266 / 370 | 131 / 164 | 243k |
+
+At the pane's own pixel ratio (2000×1187), valley: 12 v 12 34.3 / 38.9 ms, 32 v 32 36.0 / 44.7 ms, 50 v 50
+37.1 / 42.9 ms.
+
+What this shows:
+
+- **Frame time**: no consistent change. Two cases are slower, one is the same and one is faster, and the spread is
+  within the run-to-run differences already noted for the earlier table.
+- **CPU per frame is up by about 0.7–1.5 ms** in every case. Simulation and AI account for 0.05–0.1 ms of that (the
+  new systems: construction, vehicle components, scenario and mode rules). Posing is similar to before at 12 and 32
+  and up 0.1 ms at 50. The rest is in drawing and the interface and was not split further.
+- **Draw calls are higher in three of the four cases** (iron 12 v 12 doubled, 131 → 266). The faction insignia are
+  merged into the existing body geometry and add no draw calls. The rest of the cause was **not isolated**: the
+  seeded spectator camera now follows different action because the simulation changed, and AI engineers now put
+  up field structures (0–5 in these battles), each drawn separately while it is being built.
+- **Memory**: the browser self-test still finds that repeated matches release their render objects (462 / 422
+  records after alternate matches, nothing left over). No longer-running memory measurement was made.
+
+Browser self-test for this release: 19 of 19 checks passed on WebGPU and 19 of 19 on WebGL 2, including the three
+new checks (Random Advance and Secure, Territory Control, scenario). Headless tests: 25 files, 245 tests, all passing.

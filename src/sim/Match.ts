@@ -1,31 +1,51 @@
+import { ScenarioRunner, type Scenario } from './Scenario';
+import { bgOf, battlegroupSpawns, type Battlegroup } from './Battlegroups';
+import { pickLayer, layerSpawns, type MapLayer } from '../world/Layers';
 import { Vector3 } from 'three/webgpu';
 import { EventBus } from '../core/Events';
 import { clamp, rand, pick, damp } from '../core/math';
-import { CLASSES, SOLDIER_NAMES, RESPAWN_TIME, DOWN_TIME, RADIO, RADIO2, DIFFICULTY, visibility, RALLY_USES, RALLY_COOLDOWN, FOB_COST, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_MAX, type ClassId, type BattleConfig } from '../config';
+import { STRUCTS, STRUCT_IDS, BUILD, type StructKind, SQUAD_NAMES, MAX_SQUADS, MAX_SQUAD_SIZE, type SquadKind, MEDICAL, SQUAD_TEMPLATES, squadAround, STAMINA, SUPPRESS, SPOT_LIFE, CLASSES, SOLDIER_NAMES, RESPAWN_TIME, DOWN_TIME, RADIO, RADIO2, DIFFICULTY, visibility, RALLY_USES, RALLY_COOLDOWN, FOB_COST, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_MAX, type ClassId, type BattleConfig } from '../config';
 import { Terrain } from '../world/Terrain';
-import { ColliderWorld, rayBox, raySphere, MAT_SAND, MAT_WOOD, type Collider, type RayHit } from '../world/Colliders';
+import { ColliderWorld, rayBox, raySphere, MAT_SAND, MAT_STONE, MAT_WOOD, type Collider, type RayHit } from '../world/Colliders';
 import { NavGrid } from '../world/NavGrid';
-import { MAP, HQ, OBJ_DEFS, MAP_HALF, WATER_Y, type ObjectiveDef } from '../world/Layout';
+import { MAP, HQ, OBJ_DEFS, MAP_HALF, WATER_Y, type ObjectiveDef, SIDES_SWAPPED, sideSign } from '../world/Layout';
 import type { VehicleSpawn } from '../world/WorldBuilder';
 import { Soldier } from './Soldier';
-import { Vehicle } from './Vehicle';
+import { Vehicle, COMP, compState, type VehicleType } from './Vehicle';
 import { AIBrain, AISystem, type OrderType } from './AI';
 import { Commander } from './Commander';
-import { RULES, standardVerdict, type ModeRules, type ConvoyState, type SurvivalState } from './Modes';
+import { RULES, standardVerdict, type ModeRules, type ConvoyState, type SurvivalState, type TerritoryState } from './Modes';
 import { DynamicWorld, type Door, type Pane } from '../world/Dynamic';
 import { BattleEvents } from './Events';
+import { scaleFor, scaleVehicles, type ScalePlan } from './Scale';
 
-export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; }
+export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
 export interface Objective { idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
 export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle'; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
 export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number; owner: Soldier; rest: boolean; smoke: boolean; }
 export interface SmokeCloud { id: number; x: number; y: number; z: number; r: number; life: number; }
 export interface Rally { id: number; team: number; x: number; y: number; z: number; uses: number; }
-export interface Fob { id: number; team: number; x: number; y: number; z: number; yaw: number; supplies: number; hp: number; capT: number; cols: Collider[]; }
+/** An outpost. `supplies` are construction supplies (the name is kept for older code); `ammo` is ammunition. */
+export interface Fob { id: number; team: number; x: number; y: number; z: number; yaw: number; supplies: number; ammo: number; hp: number; capT: number; cols: Collider[]; }
+/** Something built in the field. It stands as soon as it is placed, and works once `progress` reaches 1. */
+export interface Structure { id: number; kind: StructKind; team: number; x: number; y: number; z: number; yaw: number; hp: number; maxHp: number; progress: number; done: boolean; col: Collider; ammo: number; scanT: number; label: string; }
 export interface Sandbag { id: number; x: number; y: number; z: number; yaw: number; col: Collider; owner: Soldier; }
 export interface AmmoBox { id: number; x: number; y: number; z: number; team: number; life: number; tick: number; }
 export interface SpawnPoint { key: string; kind: 'hq' | 'obj' | 'rally' | 'fob'; name: string; note: string; x: number; z: number; ok: boolean; obj: number; }
+/** A squad as the team sees it. Soldiers carry the squad's number; everything else about the squad lives here. */
+/** The map is a 6 × 6 grid of 100 m squares, A–F west to east and 1–6 north to south; each square has a 3 × 3 keypad. */
+export const GRID_N = 6;
+export function gridRef(x: number, z: number): string {
+  const size = (MAP_HALF * 2) / GRID_N;
+  const fx = clamp((x + MAP_HALF) / size, 0, GRID_N - 1e-6), fz = clamp((z + MAP_HALF) / size, 0, GRID_N - 1e-6);
+  const cx = Math.floor(fx), cz = Math.floor(fz), kx = Math.min(2, Math.floor((fx - cx) * 3)), kz = Math.min(2, Math.floor((fz - cz) * 3));
+  return 'ABCDEF'[cx] + (cz + 1) + '-' + ((2 - kz) * 3 + kx + 1);
+}
+export interface SquadInfo { idx: number; name: string; kind: SquadKind; leader: Soldier | null; captures: number; }
+export interface SquadSummary { idx: number; name: string; kind: SquadKind; leader: string; size: number; alive: number; down: number; kills: number; deaths: number; score: number; revives: number; captures: number; x: number; z: number; }
 export interface SquadOrder { type: OrderType; x: number; z: number; obj: number; }
+/** Something a team has reported: shown on the HUD and every map until it expires. Marks never reveal anything by themselves. */
+export interface Mark { id: number; team: number; kind: 'infantry' | 'vehicle' | 'outpost' | 'ping' | 'order' | 'note'; x: number; y: number; z: number; t0: number; life: number; by: string; label: string; soldier: Soldier | null; vehicle: Vehicle | null; }
 
 const _hit: RayHit = { t: 0, nx: 0, ny: 1, nz: 0, mat: 0 };
 const _box: Collider = { kind: 0, x: 0, z: 0, hx: 0, hz: 0, c: 1, s: 0, r: 0, y0: 0, y1: 0, mat: 2, stamp: 0, bx0: 0, bx1: 0, bz0: 0, bz1: 0 };
@@ -34,6 +54,8 @@ const _p = { x: 0, z: 0 };
 /** Authoritative match simulation: rules, combat resolution, entities. Emits events; never touches the scene. */
 export class Match {
   ev = new EventBus();
+  /** squad layout, budgets and rules for this battle's size */
+  scale: ScalePlan = scaleFor(12);
   time = 0;
   duration: number;
   tickets: number[];
@@ -42,9 +64,14 @@ export class Match {
   /** AI sight multiplier from weather and time of day */
   vis = 1;
   smokes: SmokeCloud[] = [];
+  marks: Mark[] = [];
   rally: Rally | null = null;
   rallyCd = 0;
   fobs: Fob[] = [];
+  /** each side's battlegroup and the map layer in use (null in training) */
+  bgs: Battlegroup[] = [];
+  layer: MapLayer | null = null;
+  built: Structure[] = [];
   private ffShooter: Soldier | null = null;
   over = false;
   commanders: Commander[] = [];
@@ -57,6 +84,13 @@ export class Match {
   endReason = '';
   convoy: ConvoyState | null = null;
   survival: SurvivalState | null = null;
+  territory: TerritoryState | null = null;
+  /** the scenario being played, if any */
+  scenario: ScenarioRunner | null = null;
+  /** route seed (Random Advance and Secure) */
+  seed = 0;
+  /** objectives each side has seen (Random Advance and Secure) */
+  revealed: [Set<number>, Set<number>] = [new Set(), new Set()];
   /** dynamic battlefield events (secondary objectives), when enabled */
   events: BattleEvents | null = null;
   /** time spent in the last AI update (ms), for the benchmark and debug overlay */
@@ -66,6 +100,9 @@ export class Match {
   teams: Soldier[][] = [[], []];
   player!: Soldier;
   squad: Soldier[] = [];
+  squads: SquadInfo[][] = [[], []];
+  /** the player is running the battle from the command post, not from the field */
+  commanding = false;
   vehicles: Vehicle[] = [];
   objectives: Objective[] = [];
   grenades: Grenade[] = [];
@@ -81,27 +118,33 @@ export class Match {
   constructor(public terrain: Terrain, public col: ColliderWorld, public nav: NavGrid, public opts: MatchOpts, spawns: VehicleSpawn[], public dyn: DynamicWorld = new DynamicWorld()) {
     if (dyn.reset(col)) nav.bakeVehicleGrid(col.all, (x, z) => terrain.heightAt(x, z));
     const bc = this.battle = opts.battle;
+    const plan = this.scale = scaleFor(opts.training ? 8 : bc.teamSize);
     this.duration = bc.minutes * 60;
-    this.ticketsStart = bc.tickets;
-    this.tickets = [bc.tickets, bc.tickets];
+    this.ticketsStart = Math.round(bc.tickets * plan.ticketMul);
+    this.tickets = [this.ticketsStart, this.ticketsStart];
     this.vis = opts.training ? 1 : visibility(bc);
     const diff = DIFFICULTY[bc.difficulty];
     const names = [...SOLDIER_NAMES].sort(() => Math.random() - 0.5);
     let ni = 0;
-    const squadPlan: ClassId[][] = [
-      ['rifleman', 'medic', 'support', 'engineer'],
-      ['rifleman', 'medic', 'support', 'rifleman'],
-      ['rifleman', 'medic', 'support', 'engineer'],
-    ];
+    const bgs = this.bgs = [bgOf(bc.battlegroups?.[0]), bgOf(bc.battlegroups?.[1])];
+    const layer = this.layer = opts.training ? null : pickLayer(MAP, bc.layer, bc.mode);
+    if (layer?.tickets) { this.ticketsStart = Math.max(10, Math.round(this.ticketsStart * layer.tickets)); }
+    this.tickets = opts.training ? [this.ticketsStart, this.ticketsStart] : [Math.round(this.ticketsStart * bgs[0].tickets), Math.round(this.ticketsStart * bgs[1].tickets)];
+    const per = opts.training ? 4 : bc.squadSize && bc.squadSize >= 2 ? Math.min(MAX_SQUAD_SIZE, bc.squadSize) : plan.squadSize;
+    const sc = opts.training ? null : opts.scenario ?? null;
+    if (sc) { this.tickets = [...sc.tickets]; this.ticketsStart = Math.max(...sc.tickets); }
     for (let team = 0; team < 2; team++) {
-      const size = opts.training && team !== opts.playerTeam ? 8 : opts.training ? 4 : bc.teamSize;
+      // a scenario lists every squad and role; otherwise squads are cut from the battlegroup templates
+      const plan2 = sc && sc.squads[team].length ? sc.squads[team].flatMap((q, k) => q.roles.map((r) => ({ sq: k, cls: r }))) : null;
+      const size = opts.training && team !== opts.playerTeam ? 8 : opts.training ? 4 : plan2 ? plan2.length : bc.teamSize;
       for (let i = 0; i < size; i++) {
-        const sq = Math.floor(i / 4);
-        let cls = squadPlan[sq % 3][i % 4];
+        const sq = plan2 ? plan2[i].sq : Math.floor(i / per);
+        let cls = plan2 ? plan2[i].cls : opts.training ? (['rifleman', 'medic', 'support', 'engineer'] as ClassId[])[i % per] : (bgs[team].templates[sq % 3] ?? SQUAD_TEMPLATES[sq % 3])[i % per] ?? 'rifleman';
         const isPlayer = team === opts.playerTeam && i === 0;
-        if (team === opts.playerTeam && sq === 0) {
-          const mates: ClassId[] = opts.playerClass === 'medic' ? ['rifleman', 'support', 'engineer'] : opts.playerClass === 'support' ? ['medic', 'rifleman', 'engineer'] : ['medic', 'support', opts.playerClass === 'rifleman' ? 'engineer' : 'rifleman'];
-          cls = isPlayer ? opts.playerClass : mates[i - 1];
+        if (team === opts.playerTeam && sq === 0 && plan2) { if (i === 0) cls = opts.playerClass; }
+        else if (team === opts.playerTeam && sq === 0) {
+          const mates: ClassId[] = opts.training ? (opts.playerClass === 'medic' ? ['rifleman', 'support', 'engineer'] : opts.playerClass === 'support' ? ['medic', 'rifleman', 'engineer'] : ['medic', 'support', opts.playerClass === 'rifleman' ? 'engineer' : 'rifleman']) : squadAround(opts.playerClass, bgs[team].templates[0], per);
+          cls = isPlayer ? opts.playerClass : mates[i - 1] ?? 'rifleman';
         }
         const s = new Soldier(this.nextId++, isPlayer ? 'You' : names[ni++ % names.length], team, cls);
         s.squad = sq;
@@ -117,17 +160,39 @@ export class Match {
         this.teams[team].push(s);
       }
     }
-    this.squad = this.teams[opts.playerTeam].filter((s) => s.squad === 0);
+    for (let team = 0; team < 2; team++) {
+      const n = this.teams[team].reduce((a, s) => Math.max(a, s.squad + 1), 0);
+      for (let i = 0; i < n; i++) this.squads[team].push({ idx: i, name: SQUAD_NAMES[i % SQUAD_NAMES.length], kind: 'infantry', leader: null, captures: 0 });
+    }
+    if (sc) for (let team = 0; team < 2; team++) sc.squads[team].forEach((q, k) => { const info = this.squads[team][k]; if (info) { info.kind = q.kind; if (q.name) info.name = q.name; } });
+    this.refreshSquads();
+    // only a random route draws a number, so other modes keep the same random stream as before
+    this.seed = bc.seed && bc.seed > 0 ? Math.floor(bc.seed) : bc.mode === 'raas' ? 1 + Math.floor(Math.random() * 99999) : 0;
     const mode = opts.training ? 'conquest' : bc.mode;
     this.mode = RULES[mode] ?? RULES.conquest;
-    for (const { defIdx, owner: own } of this.mode.objectives(this)) {
+    let objList = this.mode.objectives(this);
+    if (layer?.objectives && !opts.training) {
+      const keep = objList.filter((o) => layer.objectives!.includes(o.defIdx));
+      if (keep.length) objList = keep;
+      // starting owners are given by side (west, east); with the sides swapped the east side is team 0
+      if (layer.owners && !['invasion', 'koth', 'tdm', 'survival'].includes(bc.mode)) for (const o of objList) { const k = layer.objectives.indexOf(o.defIdx), side = layer.owners[k]; if (side === 0 || side === 1) o.owner = SIDES_SWAPPED ? 1 - side : side; else if (side === -1) o.owner = -1; }
+    }
+    for (const { defIdx, owner: own } of objList) {
       const def = OBJ_DEFS[defIdx], owner = opts.training ? -1 : own;
       this.objectives.push({ idx: this.objectives.length, defIdx, def, owner, control: owner === 0 ? -1 : owner === 1 ? 1 : 0, n: [0, 0], contested: false });
     }
     this.chain = this.objectives.map((o) => o.idx).sort((a, b) => Math.hypot(this.objectives[a].def.x - HQ[0].x, this.objectives[a].def.z - HQ[0].z) - Math.hypot(this.objectives[b].def.x - HQ[0].x, this.objectives[b].def.z - HQ[0].z));
-    for (const sp of spawns) {
+    if (layer?.order && !opts.training) {
+      const ord = (SIDES_SWAPPED ? [...layer.order].reverse() : layer.order).map((d) => this.objectives.find((o) => o.defIdx === d)?.idx ?? -1).filter((i) => i >= 0);
+      this.chain = [...ord, ...this.chain.filter((i) => !ord.includes(i))];
+    }
+    let pool = opts.training ? spawns : battlegroupSpawns(layer ? layerSpawns(spawns, layer) : spawns, bgs as [Battlegroup, Battlegroup]);
+    if (sc?.vehicles) pool = pool.filter((sp) => sc.vehicles!.includes(sp.type as VehicleType));
+    for (const sp of opts.training ? spawns : scaleVehicles(pool, plan, (x, z) => nav.isBlocked(x, z))) {
       if (!opts.training && !bc.vehicles) break;
       const v = new Vehicle(this.nextId++, sp);
+      if (!opts.training && bgs[sp.team].cargo !== 1) { v.cargoMul = bgs[sp.team].cargo; v.cargo = v.cargoCap; }
+      if (sc && v.type === 'truck' && sc.supplies[sp.team]) { v.cargoMul *= 1 + sc.supplies[sp.team] / Math.max(1, v.spec.cargo); v.cargo = v.cargoCap; }
       v.pos.y = this.homeY(v);
       if (sp.team === opts.playerTeam && sp.type === 'rover' && !this.vehicles.some((q) => q.reserved)) v.reserved = true;
       this.vehicles.push(v);
@@ -135,9 +200,14 @@ export class Match {
     if (!bc.respawn && !opts.training) this.ticketsStart = bc.teamSize;
     this.ai = new AISystem(this);
     if (!opts.training) this.commanders = [new Commander(this, 0), new Commander(this, 1)];
-    if (!opts.training && bc.events) this.events = new BattleEvents(this);
+    if (!opts.training && bc.events && layer?.events !== false) this.events = new BattleEvents(this);
     if (opts.training) { this.duration = Infinity; }
     else this.mode.setup?.(this);
+    if (sc) {
+      this.scenario = new ScenarioRunner(this, sc);
+      for (const s of this.soldiers) if (this.scenario.held(s)) s.respawnT = Infinity;
+    }
+    this.ev.on('weatherChange', () => { this.vis = visibility(this.battle); });
     // squad follows the player by default
     for (const s of this.squad) if (s.ai) s.ai.order = 'follow';
     this.order.type = 'follow';
@@ -168,7 +238,12 @@ export class Match {
     }
     for (const f of this.fobs) {
       if (f.team !== team) continue;
-      out.push({ key: 'fob' + f.id, kind: 'fob', name: 'Outpost', note: `${Math.round(f.supplies)} supplies`, x: f.x, z: f.z, ok: f.supplies >= FOB_SPAWN_COST && !this.enemyNear(team, f.x, f.z, 30), obj: -1 });
+      out.push({ key: 'fob' + f.id, kind: 'fob', name: 'Outpost', note: `${Math.round(f.supplies)} construction · ${Math.round(f.ammo)} ammunition`, x: f.x, z: f.z, ok: f.supplies >= FOB_SPAWN_COST && !this.enemyNear(team, f.x, f.z, 30), obj: -1 });
+    }
+    for (const st of this.built) {
+      if (st.team !== team || st.kind !== 'shelter' || !st.done) continue;
+      const f = this.fobNear(team, st.x, st.z, BUILD.radius + 5);
+      out.push({ key: 'st' + st.id, kind: 'fob', name: 'Spawn shelter', note: f ? 'Built by your team' : 'Its outpost is gone', x: st.x, z: st.z, ok: !!f && f.supplies >= FOB_SPAWN_COST && !this.enemyNear(team, st.x, st.z, 25), obj: -1 });
     }
     const r = this.rally;
     if (r && r.team === team) out.push({ key: 'rally', kind: 'rally', name: 'Squad rally point', note: `${r.uses} deployments left`, x: r.x, z: r.z, ok: !this.enemyNear(team, r.x, r.z, 25), obj: -1 });
@@ -185,6 +260,8 @@ export class Match {
   }
 
   /** Bearing word from a to b, e.g. "north-east". */
+  /** Map reference of a place: column letter, row number and a keypad digit inside the square (7 top-left … 3 bottom-right), e.g. "C4-7". */
+  gridRef(x: number, z: number) { return gridRef(x, z); }
   bearing(ax: number, az: number, bx: number, bz: number) {
     const a = Math.atan2(bx - ax, -(bz - az));
     const names = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
@@ -197,7 +274,7 @@ export class Match {
     this.radioT[team] = this.time + 5;
     let text = pick(bank);
     for (const k in vars) text = text.replace('{' + k + '}', vars[k]);
-    this.ev.emit('radio', { name: speaker ? speaker.name : 'Command', text });
+    this.ev.emit('radio', { name: speaker ? speaker.name : 'Command', text, team });
   }
 
   // ------------------------------------------------------------------ spawning
@@ -206,10 +283,11 @@ export class Match {
     const pts = this.spawnPoints(s.team);
     const pt = pts.find((p) => p.key === key && p.ok) ?? pts[0];
     let x = pt.x, z = pt.z;
-    const sg = s.team === 0 ? 1 : -1;
+    const sg = sideSign(s.team);
     for (let i = 0; i < 12; i++) {
-      if (pt.kind === 'hq') { x = pt.x + sg * rand(2, 12); z = pt.z + rand(-7, 7); }
-      else { const a = rand(0, 6.28), r = pt.kind === 'obj' ? rand(4, 13) : rand(2.5, 6); x = pt.x + Math.cos(a) * r; z = pt.z + Math.sin(a) * r; }
+      const wide = this.scale.spawnSpread;
+      if (pt.kind === 'hq') { x = pt.x + sg * rand(2, 12 * wide); z = pt.z + rand(-7, 7) * wide; }
+      else { const a = rand(0, 6.28), r = pt.kind === 'obj' ? rand(4, 13 * Math.min(1.4, wide)) : rand(2.5, 6 * Math.min(1.4, wide)); x = pt.x + Math.cos(a) * r; z = pt.z + Math.sin(a) * r; }
       if (!this.nav.isBlocked(x, z)) break;
     }
     _p.x = x; _p.z = z;
@@ -223,6 +301,7 @@ export class Match {
     s.crouch = false; s.prone = false; s.lean = 0; s.climbing = false;
     s.vehicle = null; s.seat = -1;
     s.reviveProg = 0; s.reviver = null;
+    s.dragging = null; s.draggedBy = null;
     s.lastHurtT = -99;
     s.equip();
     if (s.spawnCount > 0 && !this.opts.training && this.battle.respawn) this.tickets[s.team] = Math.max(0, this.tickets[s.team] - this.mode.spawnCost(this, s.team));
@@ -231,7 +310,7 @@ export class Match {
       if (!s.isPlayer) this.lead(20, 'Squad deployed on rally');
       if (this.rally.uses <= 0) this.removeRally(false);
     } else if (pt.kind === 'fob') {
-      const f = this.fobs.find((q) => 'fob' + q.id === pt.key);
+      const f = pt.key.startsWith('st') ? this.fobNear(s.team, pt.x, pt.z, BUILD.radius + 5) : this.fobs.find((q) => 'fob' + q.id === pt.key);
       if (f) f.supplies = Math.max(0, f.supplies - FOB_SPAWN_COST);
     }
     s.spawnCount++;
@@ -294,6 +373,299 @@ export class Match {
     return r;
   }
 
+  /** What an outpost holds, for map labels. */
+  /** Whether a side knows where an objective is. Only Random Advance and Secure hides any. */
+  known(o: Objective, team: number) { return !this.mode.known || this.mode.known(this, o, team); }
+  supplyLabel(f: Fob) { return `${Math.round(f.supplies)} BUILD · ${Math.round(f.ammo)} AMMO`; }
+  /** Things the teams have built, for the maps. */
+  structures(): Structure[] { return this.built; }
+
+  // ------------------------------------------------------------------ squads
+
+  squadMembers(team: number, idx: number) { return this.teams[team].filter((s) => s.squad === idx); }
+  squadName(team: number, idx: number) { return this.squads[team][idx]?.name ?? SQUAD_NAMES[idx % SQUAD_NAMES.length]; }
+  /** Bring the derived squad data back in line after anyone changes squad: the player's squad list, leaders and fireteams. */
+  refreshSquads() {
+    if (this.player) this.squad = this.teams[this.player.team].filter((s) => s.squad === this.player.squad);
+    for (let team = 0; team < 2; team++) for (const info of this.squads[team]) {
+      const mem = this.squadMembers(team, info.idx);
+      if (!info.leader || info.leader.squad !== info.idx || info.leader.team !== team) info.leader = mem.find((s) => s.cls === 'leader') ?? mem.find((s) => s.isPlayer) ?? mem[0] ?? null;
+      // squads of five or more work as two fireteams unless somebody has arranged them by hand
+      const auto = mem.filter((s) => !s.fireteamSet);
+      auto.forEach((s, i) => { s.fireteam = mem.length >= 5 && i >= Math.ceil(auto.length / 2) ? 1 : 0; });
+    }
+    this.ev.emit('squads', null);
+  }
+  createSquad(team: number, name = '', kind: SquadKind = 'infantry'): SquadInfo | null {
+    const list = this.squads[team];
+    if (list.length >= MAX_SQUADS) return null;
+    const used = new Set(list.map((q) => q.name));
+    const info: SquadInfo = { idx: list.length, name: this.cleanName(name) || SQUAD_NAMES.find((n) => !used.has(n)) || 'Squad ' + (list.length + 1), kind, leader: null, captures: 0 };
+    list.push(info);
+    this.ev.emit('squads', null);
+    return info;
+  }
+  private cleanName(name: string) { return name.replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 16); }
+  renameSquad(team: number, idx: number, name: string) { const info = this.squads[team][idx], n = this.cleanName(name); if (info && n) { info.name = n; this.ev.emit('squads', null); } return !!info && !!n; }
+  setSquadKind(team: number, idx: number, kind: SquadKind) { const info = this.squads[team][idx]; if (info) { info.kind = kind; this.ev.emit('squads', null); } }
+  setSquadLeader(team: number, idx: number, s: Soldier) { const info = this.squads[team][idx]; if (!info || s.squad !== idx || s.team !== team) return false; info.leader = s; this.ev.emit('squads', null); return true; }
+  setFireteam(s: Soldier, ft: number) { s.fireteam = ft ? 1 : 0; s.fireteamSet = true; this.ev.emit('squads', null); }
+  /** Move a soldier (the player included) to another squad of their team. Returns '' or the reason it cannot be done. */
+  moveSoldier(s: Soldier, to: number): string {
+    const info = this.squads[s.team][to];
+    if (!info) return 'No such squad';
+    if (s.squad === to) return '';
+    if (this.squadMembers(s.team, to).length >= MAX_SQUAD_SIZE) return `${info.name} is full`;
+    if (s.dragging) this.dropCasualty(s);
+    s.squad = to; s.fireteamSet = false;
+    const p = this.player;
+    // the player's own squad follows the player's standing order; everybody else answers to the commander
+    for (const q of this.teams[s.team]) {
+      if (!q.ai || !(q === s || s.isPlayer)) continue;
+      const mine = q.team === p.team && q.squad === p.squad && !this.commanding;
+      q.ai.order = mine ? this.order.type : 'none'; q.ai.ox = this.order.x; q.ai.oz = this.order.z; q.ai.oObj = this.order.obj;
+      q.ai.goal = -1; q.ai.holdT = 0;
+    }
+    if (this.rally && s.isPlayer) { /* the old squad keeps nothing: a rally point belongs to the player's squad */ }
+    this.refreshSquads();
+    return '';
+  }
+  squadSummary(team: number, idx: number): SquadSummary {
+    const info = this.squads[team][idx], mem = this.squadMembers(team, idx);
+    const up = mem.filter((s) => s.state === 'alive');
+    const sum = (f: (s: Soldier) => number) => mem.reduce((a, s) => a + f(s), 0);
+    const at = up.length ? up : mem;
+    return {
+      idx, name: info?.name ?? '', kind: info?.kind ?? 'infantry', leader: info?.leader?.isPlayer ? 'You' : info?.leader?.name ?? '—', size: mem.length, alive: up.length, down: mem.filter((s) => s.state === 'down').length,
+      kills: sum((s) => s.kills), deaths: sum((s) => s.deaths), score: Math.round(sum((s) => s.score)), revives: sum((s) => s.revives), captures: info?.captures ?? 0,
+      x: at.length ? at.reduce((a, s) => a + s.pos.x, 0) / at.length : HQ[team].x, z: at.length ? at.reduce((a, s) => a + s.pos.z, 0) / at.length : HQ[team].z,
+    };
+  }
+  /** The player leaves the field for the command post: no death, no ticket, and the squad goes back under the commander. */
+  withdraw(p: Soldier): string {
+    if (p.state === 'down') return 'You cannot take command while incapacitated';
+    if (p.state === 'alive') {
+      if (this.time - p.lastHurtT < 5) return 'You cannot take command while under fire';
+      if (p.vehicle) this.exitVehicle(p, true);
+      this.dropCasualty(p);
+      p.state = 'dead'; p.deadT = 99; p.hp = 0; p.bleed = 0; p.respawnT = 0;
+      this.ev.emit('withdraw', p);
+    }
+    this.setCommanding(true);
+    return '';
+  }
+  setCommanding(on: boolean) {
+    if (this.commanding === on) return;
+    this.commanding = on;
+    for (const s of this.squad) if (s.ai) { s.ai.order = on ? 'none' : this.order.type; s.ai.goal = -1; }
+    if (!on) this.commanders[this.player.team]?.handBack();
+    this.ev.emit('commanding', on);
+  }
+
+  // ------------------------------------------------------------------ wounds and first aid
+
+  startBleed(t: Soldier, forSeconds = MEDICAL.selfStop) {
+    if (t.state !== 'alive') return;
+    const was = t.bleed > 0;
+    t.bleed = MEDICAL.rate; t.bleedT = this.time + forSeconds - MEDICAL.selfStop; t.treatT = 0;
+    if (!was) this.ev.emit('bleed', t);
+  }
+  /** Dress a wound: one bandage from `by`, or a little of a medic's kit when the bandages are gone. */
+  bandage(by: Soldier, t: Soldier): boolean {
+    if (t.state !== 'alive' || !t.bleed) return false;
+    if (by.bandages > 0) by.bandages--;
+    else if (by.cls === 'medic' && by.medSupply >= 5) by.medSupply -= 5;
+    else return false;
+    t.bleed = 0; t.treatT = 0;
+    t.hp = Math.min(100, t.hp + MEDICAL.bandageHeal);
+    if (by !== t) by.score += 20;
+    if (t.ai && t.team === this.player.team && t.squad === this.player.squad && Math.random() < 0.5) this.radio(t.team, t, RADIO2.patched);
+    this.ev.emit('bandaged', { target: t, by });
+    return true;
+  }
+  /** Healing from a medical kit. Returns the health actually given; it costs supplies and closes any wound. */
+  kitHeal(by: Soldier, t: Soldier, amount: number): number {
+    if (t.state !== 'alive') return 0;
+    const can = Math.min(amount, 100 - t.hp, by.medSupply / MEDICAL.healCost);
+    if (t.bleed && by.medSupply > 0) { t.bleed = 0; this.ev.emit('bandaged', { target: t, by }); }
+    if (can <= 0) return 0;
+    t.hp += can; by.medSupply = Math.max(0, by.medSupply - can * MEDICAL.healCost);
+    return can;
+  }
+  /** First aid for a downed soldier by someone who cannot revive: the timer holds for a while. Once per casualty. */
+  stabilise(by: Soldier, t: Soldier): boolean {
+    if (t.state !== 'down' || t.stabT > 0 || by.bandages <= 0) return false;
+    by.bandages--;
+    t.stabT = this.time + MEDICAL.stabilise;
+    by.score += 25;
+    this.ev.emit('stabilised', { target: t, by });
+    return true;
+  }
+  startDrag(by: Soldier, t: Soldier): boolean {
+    if (t.state !== 'down' || by.state !== 'alive' || by.vehicle || by.dragging || t.draggedBy || by.team !== t.team) return false;
+    by.dragging = t; t.draggedBy = by;
+    this.ev.emit('drag', { target: t, by });
+    return true;
+  }
+  /** Let go of the casualty this soldier is pulling, if any. */
+  dropCasualty(by: Soldier) {
+    const t = by.dragging;
+    if (!t) return;
+    by.dragging = null; t.draggedBy = null;
+    this.ev.emit('dragEnd', { target: t, by });
+  }
+  private updateCasualty(s: Soldier, dt: number) {
+    const by = s.draggedBy;
+    if (!by) return;
+    if (by.state !== 'alive' || by.vehicle || by.dist2(s) > 5 * 5) { this.dropCasualty(by); return; }
+    // the casualty trails just behind whoever is pulling
+    const tx = by.pos.x + Math.sin(by.yaw) * 1.15, tz = by.pos.z + Math.cos(by.yaw) * 1.15, k = Math.min(1, dt * 9);
+    const nx = s.pos.x + (tx - s.pos.x) * k, nz = s.pos.z + (tz - s.pos.z) * k;
+    if (!this.nav.isBlocked(nx, nz)) { s.pos.x = nx; s.pos.z = nz; s.pos.y = this.groundAt(nx, nz, by.pos.y + 1); }
+  }
+
+  // ------------------------------------------------------------------ suppression, stamina, spotting
+
+  suppressSoldier(s: Soldier, amount: number) {
+    if (amount <= 0 || s.state !== 'alive' || s.vehicle) return;
+    const before = s.suppress;
+    s.suppress = Math.min(1, s.suppress + amount);
+    s.suppressT = this.time;
+    if (s.isPlayer && before < 0.25 && s.suppress >= 0.25) this.ev.emit('suppressed', s);
+  }
+  /** Rounds passing close to enemy soldiers pin them down. The soldier who was actually hit is hurt, not suppressed again. */
+  private suppressAlong(shooter: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, len: number, amount: number, hit: Soldier | null) {
+    if (amount <= 0) return;
+    const foes = this.teams[1 - shooter.team], R = SUPPRESS.radius;
+    for (let i = 0; i < foes.length; i++) {
+      const s = foes[i];
+      if (s === hit || s.state !== 'alive' || s.vehicle) continue;
+      const vx = s.pos.x - ox, vy = s.pos.y + 1.1 - oy, vz = s.pos.z - oz;
+      const proj = vx * dx + vy * dy + vz * dz;
+      if (proj < 7 || proj > len + 1.5) continue; // not from point-blank, and not beyond where the round stopped
+      const miss2 = vx * vx + vy * vy + vz * vz - proj * proj;
+      if (miss2 > R * R) continue;
+      this.suppressSoldier(s, amount * (1 - Math.sqrt(Math.max(0, miss2)) / R * 0.6) * (s.prone ? 0.6 : 1));
+    }
+  }
+  private updateCondition(s: Soldier, dt: number) {
+    const t = this.time;
+    if (s.suppress > 0 && t - s.suppressT > SUPPRESS.hold) s.suppress = Math.max(0, s.suppress - SUPPRESS.decay * dt * (this.ledNear(s) ? 1.7 : 1));
+    if (s.bleed > 0) {
+      if (t - s.bleedT > MEDICAL.selfStop) { s.bleed = 0; s.treatT = 0; this.ev.emit('bleedStop', s); }
+      else {
+        if (s.hp > MEDICAL.floor) s.hp = Math.max(MEDICAL.floor, s.hp - s.bleed * dt);
+        // AI soldiers dress their own wounds once nobody has hit them for a moment; without a bandage they call for a medic
+        if (s.ai && t - s.lastHurtT > 2) {
+          if (s.bandages > 0) { s.treatT += dt / MEDICAL.bandageTime; if (s.treatT >= 1) this.bandage(s, s); }
+          else if (s.treatT === 0) { s.treatT = 0.001; if (s.team === this.player.team) this.radio(s.team, s, RADIO2.bleeding, {}, s.squad === this.player.squad); }
+        }
+      }
+    }
+    if (s.sprinting && !s.vehicle) {
+      s.stamina = Math.max(0, s.stamina - dt * s.handling.stamina / STAMINA.sprint);
+      s.staminaT = t;
+      if (s.stamina <= 0) s.winded = true;
+    } else if (t - s.staminaT > STAMINA.delay) {
+      const rest = (s.vehicle ? 1.5 : s.speed < 0.5 ? (s.prone || s.crouch ? 1.5 : 1.25) : 1) * (s.bleed ? 0.5 : 1);
+      s.stamina = Math.min(1, s.stamina + dt * rest / STAMINA.recover);
+      if (s.winded && s.stamina >= STAMINA.again) s.winded = false;
+    }
+  }
+  /** A living squad leader of the soldier's own squad within 18 m (the leader counts for themself). */
+  ledNear(s: Soldier) {
+    if (s.cls === 'leader') return true;
+    const mates = this.teams[s.team];
+    for (let i = 0; i < mates.length; i++) { const q = mates[i]; if (q.cls === 'leader' && q.squad === s.squad && q.state === 'alive' && q.dist2(s) < 18 * 18) return true; }
+    return false;
+  }
+  /** How many soldiers of a class a squad has, not counting `except`. */
+  classCount(team: number, squad: number, cls: ClassId, except: Soldier | null = null) {
+    let n = 0;
+    for (const q of this.teams[team]) if (q !== except && q.squad === squad && q.cls === cls) n++;
+    return n;
+  }
+  /** With role limits on, a specialist role is closed once the squad has its share. Returns who holds it, or null when it is free. */
+  roleTaken(s: Soldier, cls: ClassId): Soldier | null {
+    const lim = CLASSES[cls].limit;
+    if (!this.battle.roleLimits || !lim || this.opts.training) return null;
+    const holders = this.teams[s.team].filter((q) => q !== s && q.squad === s.squad && q.cls === cls);
+    return holders.length >= lim ? holders[0] : null;
+  }
+  /** Effort that is not sprinting: a jump or a vault. */
+  exert(s: Soldier, cost: number) { s.stamina = Math.max(0, s.stamina - cost); s.staminaT = this.time; if (s.stamina <= 0) s.winded = true; }
+
+  addMark(team: number, kind: Mark['kind'], x: number, y: number, z: number, by: string, label = '', life = SPOT_LIFE.ping, soldier: Soldier | null = null, vehicle: Vehicle | null = null): Mark {
+    // re-reporting the same contact refreshes its mark instead of stacking a second one
+    const old = this.marks.find((q) => q.team === team && q.kind === kind && ((soldier && q.soldier === soldier) || (vehicle && q.vehicle === vehicle) || (!soldier && !vehicle && Math.hypot(q.x - x, q.z - z) < 6)));
+    if (old) { old.x = x; old.y = y; old.z = z; old.t0 = this.time; old.life = life; old.by = by; return old; }
+    const mk: Mark = { id: this.nextId++, team, kind, x, y, z, t0: this.time, life, by, label, soldier, vehicle };
+    this.marks.push(mk);
+    if (this.marks.length > 60) this.marks.shift();
+    this.ev.emit('mark', mk);
+    return mk;
+  }
+  removeMark(mk: Mark) { const i = this.marks.indexOf(mk); if (i >= 0) { this.marks.splice(i, 1); this.ev.emit('markRemove', mk); } }
+  /**
+   * Report whatever the soldier is looking at: an enemy soldier, vehicle or outpost in view, otherwise a plain map ping
+   * on the ground. `reach` multiplies range and mark lifetime (scouts with optics see further and mark for longer).
+   */
+  spot(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, reach = 1): Mark | null {
+    const range = Math.min(650, 320 * reach) * Math.max(0.5, this.vis), cone = 0.035 / Math.sqrt(reach);
+    // optics and recon training keep a report on the map for longer
+    reach = Math.min(2, reach) * (s.cls === 'scout' || s.cls === 'leader' ? 1.5 : 1);
+    let best: Soldier | null = null, bestV: Vehicle | null = null, bd = 1e9;
+    for (const e of this.teams[1 - s.team]) {
+      if (e.state !== 'alive' || e.vehicle) continue;
+      const vx = e.pos.x - ox, vy = e.pos.y + 1.1 - oy, vz = e.pos.z - oz, d = Math.hypot(vx, vy, vz);
+      if (d > range || d < 1) continue;
+      const off = Math.acos(Math.min(1, (vx * dx + vy * dy + vz * dz) / d));
+      if (off > cone + 1.2 / d) continue;
+      if (this.col.raycast(ox, oy, oz, vx / d, vy / d, vz / d, d - 0.5, _hit) || this.terrain.raycast(ox, oy, oz, vx / d, vy / d, vz / d, d - 0.5) < d - 0.5 || this.smoked(ox, oy, oz, e.pos.x, e.pos.y + 1.1, e.pos.z)) continue;
+      if (d < bd) { bd = d; best = e; }
+    }
+    for (const v of this.vehicles) {
+      if (!v.alive || v.team === s.team || !v.occupied) continue;
+      const vx = v.pos.x - ox, vy = v.pos.y + 1.2 - oy, vz = v.pos.z - oz, d = Math.hypot(vx, vy, vz);
+      if (d > range * 1.3 || d < 1) continue;
+      const off = Math.acos(Math.min(1, (vx * dx + vy * dy + vz * dz) / d));
+      if (off > cone + 3 / d) continue;
+      if (this.col.raycast(ox, oy, oz, vx / d, vy / d, vz / d, d - 4, _hit) || this.terrain.raycast(ox, oy, oz, vx / d, vy / d, vz / d, d - 4) < d - 4) continue;
+      if (d < bd) { bd = d; bestV = v; best = null; }
+    }
+    const who = s.isPlayer ? 'You' : s.name;
+    if (bestV) {
+      s.score += 15;
+      this.radio(s.team, s.ai ? s : null, RADIO2.armor, { dir: this.bearing(s.pos.x, s.pos.z, bestV.pos.x, bestV.pos.z) });
+      return this.addMark(s.team, 'vehicle', bestV.pos.x, bestV.pos.y + 2.6, bestV.pos.z, who, bestV.spec.name, SPOT_LIFE.vehicle * reach, null, bestV);
+    }
+    if (best) {
+      best.spottedT = this.time;
+      s.score += 10;
+      if (s.ai) this.radio(s.team, s, RADIO.contact, { dir: this.bearing(s.pos.x, s.pos.z, best.pos.x, best.pos.z) });
+      return this.addMark(s.team, 'infantry', best.pos.x, best.pos.y + 2.1, best.pos.z, who, CLASSES[best.cls].name, SPOT_LIFE.infantry * reach, best);
+    }
+    for (const f of this.fobs) {
+      if (f.team === s.team) continue;
+      const vx = f.x - ox, vy = f.y + 1 - oy, vz = f.z - oz, d = Math.hypot(vx, vy, vz);
+      if (d < range && Math.acos(Math.min(1, (vx * dx + vy * dy + vz * dz) / d)) < cone + 4 / d) { s.score += 25; return this.addMark(s.team, 'outpost', f.x, f.y + 3, f.z, who, 'Enemy outpost', SPOT_LIFE.outpost); }
+    }
+    // nothing hostile in view: mark the ground under the crosshair
+    const r = this.trace(s.team, ox, oy, oz, dx, dy, dz, 400, s.vehicle);
+    if (r.type === 'none') return null;
+    return this.addMark(s.team, 'ping', ox + dx * r.t, oy + dy * r.t + 0.6, oz + dz * r.t, who, 'Marked position', SPOT_LIFE.ping);
+  }
+  private updateMarks() {
+    for (let i = this.marks.length - 1; i >= 0; i--) {
+      const mk = this.marks[i], age = this.time - mk.t0;
+      const gone = (mk.soldier && mk.soldier.state !== 'alive') || (mk.vehicle && !mk.vehicle.alive);
+      if (age > mk.life || gone) { this.marks.splice(i, 1); this.ev.emit('markRemove', mk); continue; }
+      // a mark follows its contact only while somebody on the team can still see it (recently spotted); otherwise it stays where it was last seen
+      if (mk.soldier && this.time - mk.soldier.spottedT < 2.5) { mk.x = mk.soldier.pos.x; mk.y = mk.soldier.pos.y + 2.1; mk.z = mk.soldier.pos.z; }
+      if (mk.vehicle && age < 6) { mk.x = mk.vehicle.pos.x; mk.y = mk.vehicle.pos.y + 2.6; mk.z = mk.vehicle.pos.z; }
+    }
+  }
+
   /** Fire the soldier's current gun along dir. Caller has verified readiness. */
   fireGun(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number) {
     const slot = s.slot, def = slot.def;
@@ -304,6 +676,7 @@ export class Match {
     const r = this.trace(s.team, ox, oy, oz, dx, dy, dz, 450, s.vehicle);
     this.ffShooter = null;
     this.shatter(ox, oy, oz, dx, dy, dz, r.t);
+    this.suppressAlong(s, ox, oy, oz, dx, dy, dz, r.t, def.suppress, r.soldier);
     let dmg = def.dmg;
     if (r.t > def.range) dmg *= Math.max(0.45, 1 - (r.t - def.range) / 180);
     if (r.type === 'soldier') {
@@ -321,10 +694,10 @@ export class Match {
   }
 
   fireCannon(v: Vehicle, shooter: Soldier) {
-    if (v.cooldown > 0 || v.ammo <= 0 || !v.alive) return false;
+    if (v.cooldown > 0 || v.ammo <= 0 || !v.alive || v.gunOut) return false;
     const big = v.spec.gun === 2;
     const len = big ? 4.9 : v.type === 'boat' ? 1.6 : 2.9, mh = big ? 1.95 : v.type === 'boat' ? 1.3 : 2.45, wname = big ? 'Tank Cannon' : 'Autocannon';
-    v.cooldown = big ? 3.3 : 0.38;
+    v.cooldown = (big ? 3.3 : 0.38) * (v.seats.some((q) => q && q.cls === 'crewman') ? 0.8 : 1) * (v.eqp <= COMP.damaged ? 1.6 : 1);
     v.ammo--;
     const cp = Math.cos(v.turretPitch);
     const dx = -Math.sin(v.turretYaw) * cp, dy = Math.sin(v.turretPitch), dz = -Math.cos(v.turretYaw) * cp;
@@ -335,6 +708,7 @@ export class Match {
     const ex = ox + dx * r.t, ey = oy + dy * r.t, ez = oz + dz * r.t;
     shooter.lastShotT = this.time;
     this.ev.emit('shot', { s: shooter, def: null, ox, oy, oz, ex, ey, ez, type: r.type, mat: r.mat, nx: r.nx, ny: r.ny, nz: r.nz, cannon: true, big });
+    this.suppressAlong(shooter, ox, oy, oz, dx, dy, dz, r.t, big ? 0.5 : 0.25, r.soldier);
     if (r.type !== 'none') {
       if (r.type === 'soldier') this.damage(r.soldier!, big ? 400 : 160, shooter, false, true, wname);
       if (r.type === 'vehicle' && r.vehicle!.team !== shooter.team) this.damageVehicle(r.vehicle!, big ? 950 : 190, shooter);
@@ -350,7 +724,10 @@ export class Match {
     t.lastHurtT = this.time;
     if (attacker) { t.hurtX = attacker.pos.x; t.hurtZ = attacker.pos.z; t.lastAttacker = attacker; }
     this.ev.emit('hurt', { target: t, amount, attacker });
-    if (t.hp > 0) return false;
+    if (t.hp > 0) {
+      if (amount >= MEDICAL.bleedMin && !this.opts.training && !t.vehicle && Math.random() < MEDICAL.bleedChance) this.startBleed(t);
+      return false;
+    }
     t.hp = 0;
     if (attacker && attacker !== t && attacker.team !== t.team) {
       attacker.kills++;
@@ -362,6 +739,8 @@ export class Match {
     const instant = explosive || this.opts.training || (head && Math.random() < 0.55) || !!t.vehicle;
     if (instant) this.kill(t);
     else {
+      this.dropCasualty(t);
+      t.bleed = 0; t.treatT = 0; t.stabT = -99;
       t.state = 'down';
       t.downT = DOWN_TIME;
       t.reviveProg = 0;
@@ -375,6 +754,9 @@ export class Match {
   kill(t: Soldier) {
     if (t.state === 'dead') return;
     if (t.vehicle) this.exitVehicle(t, true);
+    this.dropCasualty(t);
+    if (t.draggedBy) { t.draggedBy.dragging = null; t.draggedBy = null; }
+    t.bleed = 0;
     t.state = 'dead';
     t.deadT = 0;
     t.deaths++;
@@ -386,7 +768,12 @@ export class Match {
   revive(t: Soldier, by: Soldier) {
     if (t.state !== 'down') return;
     t.state = 'alive';
-    t.hp = by.cls === 'medic' ? 70 : 40;
+    // a medic with supplies left brings a soldier back in good shape; anyone else, or an empty kit, only just
+    const kit = by.cls === 'medic' && by.medSupply >= MEDICAL.reviveCost;
+    if (kit) by.medSupply -= MEDICAL.reviveCost;
+    t.hp = kit ? 70 : 40;
+    t.bleed = 0;
+    if (t.draggedBy) { t.draggedBy.dragging = null; t.draggedBy = null; }
     t.reviveProg = 0; t.reviver = null;
     t.lastHurtT = this.time;
     by.revives++;
@@ -399,10 +786,19 @@ export class Match {
   damageVehicle(v: Vehicle, amount: number, attacker: Soldier | null) {
     if (!v.alive) return;
     v.hp -= amount;
+    // a solid hit can also damage what makes the vehicle move or what it carries
+    const f = amount / v.spec.hp;
+    if (f > 0.03 && v.hp > 0 && !v.convoy) {
+      const mob = Math.random() < 0.5, was = compState(mob ? v.mob : v.eqp), loss = f * 1.7 * (0.5 + Math.random());
+      if (mob) v.mob = Math.max(0, v.mob - loss); else v.eqp = Math.max(0, v.eqp - loss);
+      const now = compState(mob ? v.mob : v.eqp);
+      if (now !== was) this.ev.emit('vehicleComp', { v, part: mob ? 'mobility' : 'equipment', state: now });
+    }
     if (v.hp > 0) return;
     v.hp = 0;
     v.alive = false;
-    v.respawnT = 50;
+    v.respawnT = 50 * (this.battle.vehicleRespawn && this.battle.vehicleRespawn > 0 ? this.battle.vehicleRespawn : 1);
+    if (this.battle.vehicleTickets && this.battle.respawn && !this.opts.training && !v.convoy) this.tickets[v.team] = Math.max(0, this.tickets[v.team] - v.spec.tickets);
     v.speed = 0;
     for (const s of v.seats) {
       if (!s) continue;
@@ -425,6 +821,8 @@ export class Match {
       if (s === owner && !selfDamage) continue;
       const dx = s.pos.x - x, dy = s.pos.y + 0.9 - y, dz = s.pos.z - z;
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      // close blasts pin soldiers down even when they do no harm
+      if (d < radius * 2.2 && s.state === 'alive' && !(friendly && !this.battle.friendlyFire)) this.suppressSoldier(s, 0.75 * (1 - d / (radius * 2.2)));
       if (d > radius) continue;
       if (s.state === 'down') { if (d < radius * 0.5) this.kill(s); continue; }
       let k = 1 - d / radius;
@@ -447,6 +845,12 @@ export class Match {
       if (owner && f.team === owner.team) continue;
       const d = Math.hypot(f.x - x, f.z - z);
       if (d < radius + 1.5) { f.hp -= dmg * 1.6 * (1 - d / (radius + 2)); if (f.hp <= 0) this.destroyFob(f, owner); }
+    }
+    for (let i = this.built.length - 1; i >= 0; i--) {
+      const st = this.built[i];
+      if (owner && st.team === owner.team && this.battle.friendlyFire === false) continue;
+      const d = Math.hypot(st.x - x, st.z - z);
+      if (d < radius + 1.5) this.damageStructure(st, dmg * 1.5 * (1 - d / (radius + 2)), owner);
     }
   }
 
@@ -614,7 +1018,7 @@ export class Match {
     if (this.rally) this.removeRally(false);
     const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
     const x = s.pos.x + fx * 1.6, z = s.pos.z + fz * 1.6;
-    this.rally = { id: this.nextId++, team: s.team, x, y: this.terrain.heightAt(x, z), z, uses: RALLY_USES };
+    this.rally = { id: this.nextId++, team: s.team, x, y: this.terrain.heightAt(x, z), z, uses: Math.round(RALLY_USES * (s.cls === 'leader' ? 1.5 : 1)) };
     this.rallyCd = RALLY_COOLDOWN;
     this.lead(50, 'Rally point placed');
     const sp = this.squad.find((m) => m.ai && m.state === 'alive') ?? null;
@@ -645,6 +1049,180 @@ export class Match {
     return null;
   }
 
+  // ------------------------------------------------------------------ construction
+
+  /** The outpost a structure at this place would belong to and be paid for by. */
+  buildSite(team: number, x: number, z: number): Fob | null {
+    let best: Fob | null = null, bd = BUILD.radius;
+    for (const f of this.fobs) { if (f.team !== team) continue; const d = Math.hypot(f.x - x, f.z - z); if (d < bd) { bd = d; best = f; } }
+    return best;
+  }
+  /** How many of a kind stand around an outpost. */
+  structCount(f: Fob, kind?: StructKind) { let n = 0; for (const st of this.built) if (st.team === f.team && (!kind || st.kind === kind) && Math.hypot(st.x - f.x, st.z - f.z) < BUILD.radius + 1) n++; return n; }
+  /** Why this cannot be built here, or '' when it can. The placement preview and the placing itself use the same answer. */
+  canBuild(team: number, kind: StructKind, x: number, z: number): string {
+    const def = STRUCTS[kind], f = this.buildSite(team, x, z);
+    if (!f) return `Needs a friendly outpost within ${BUILD.radius} m`;
+    if (this.structCount(f, kind) >= def.limit) return `This outpost already has ${def.limit === 1 ? 'one' : def.limit} of these`;
+    if (f.supplies < def.cost) return `Not enough construction supplies (${Math.floor(f.supplies)} of ${def.cost})`;
+    if (this.structCount(f) >= BUILD.max) return 'This outpost cannot support more structures';
+    if (Math.abs(x) > MAP_HALF - 6 || Math.abs(z) > MAP_HALF - 6) return 'Outside the battlefield';
+    const y = this.terrain.heightAt(x, z);
+    if (y < 0.2) return 'Cannot build in water';
+    const r = Math.max(def.hx, def.hz);
+    if (Math.abs(this.terrain.heightAt(x + r, z) - this.terrain.heightAt(x - r, z)) > r * 1.1 || Math.abs(this.terrain.heightAt(x, z + r) - this.terrain.heightAt(x, z - r)) > r * 1.1) return 'The ground is too steep';
+    if (this.nav.isBlocked(x, z) && kind !== 'wall' && kind !== 'barrier') return 'Something is in the way';
+    if (Math.hypot(f.x - x, f.z - z) < 6 + r) return 'Too close to the outpost itself';
+    for (const st of this.built) { const o = STRUCTS[st.kind]; if (Math.hypot(st.x - x, st.z - z) < Math.min(r, 1.2) + Math.min(Math.max(o.hx, o.hz), 1.2) + 0.2) return 'Too close to another structure'; }
+    for (const v of this.vehicles) if (v.alive && Math.hypot(v.pos.x - x, v.pos.z - z) < r + v.spec.hz + 0.5) return 'A vehicle is in the way';
+    for (const s of this.soldiers) if (s.state !== 'dead' && !s.vehicle && Math.hypot(s.pos.x - x, s.pos.z - z) < Math.min(def.hx, def.hz) + 0.45) return 'Somebody is standing there';
+    if (this.enemyNear(team, x, z, 20)) return 'Enemies too close';
+    return '';
+  }
+  /** Put up a structure. The cost is paid at once; it starts as a frame and is finished by soldiers working near it. */
+  placeStructure(s: Soldier, kind: StructKind, x: number, z: number, yaw: number): string {
+    if (s.state !== 'alive' || s.vehicle) return 'You cannot build from here';
+    const err = this.canBuild(s.team, kind, x, z);
+    if (err) return err;
+    const def = STRUCTS[kind], f = this.buildSite(s.team, x, z)!;
+    f.supplies -= def.cost;
+    const y = this.terrain.heightAt(x, z);
+    const col = this.col.addBox(x, z, def.hx, def.hz, yaw, y - 0.4, y + def.h, kind === 'wall' ? MAT_SAND : kind === 'barrier' ? MAT_STONE : MAT_WOOD);
+    const st: Structure = { id: this.nextId++, kind, team: s.team, x, y, z, yaw, hp: def.hp * 0.3, maxHp: def.hp, progress: 0.04, done: false, col, ammo: 0, scanT: 0, label: def.name };
+    this.built.push(st);
+    s.built++; s.score += 20;
+    this.ev.emit('structAdd', st);
+    return '';
+  }
+  damageStructure(st: Structure, dmg: number, by: Soldier | null) {
+    st.hp -= dmg;
+    this.ev.emit('structHit', st);
+    if (st.hp > 0) return;
+    if (by && by.team !== st.team) { by.score += 40; if (by.isPlayer) this.ev.emit('award', { points: 40, label: st.label + ' destroyed' }); }
+    this.removeStructure(st);
+  }
+  removeStructure(st: Structure) {
+    const i = this.built.indexOf(st);
+    if (i < 0) return;
+    this.built.splice(i, 1);
+    this.col.remove(st.col);
+    this.ev.emit('structRemove', st);
+  }
+  /** Take a friendly structure down and hand part of its cost back to the outpost. Returns '' or the reason it failed. */
+  dismantle(s: Soldier, st: Structure): string {
+    if (st.team !== s.team) return 'That is not yours to take down';
+    const f = this.buildSite(st.team, st.x, st.z);
+    const back = Math.round(STRUCTS[st.kind].cost * BUILD.refund * Math.min(1, st.hp / st.maxHp));
+    if (f) f.supplies = Math.min(FOB_MAX_SUPPLY, f.supplies + back);
+    this.removeStructure(st);
+    if (s.isPlayer) this.notice(f && back > 0 ? `${st.label} removed · ${back} construction supplies returned` : `${st.label} removed`);
+    return '';
+  }
+  /** Mend a friendly structure (repair tool, or engineers standing by). Returns the health given. */
+  repairStructure(st: Structure, amount: number) {
+    if (!st.done) { st.progress = Math.min(1, st.progress + amount / (STRUCTS[st.kind].time * 45)); return amount; }
+    const n = Math.min(amount, st.maxHp - st.hp);
+    st.hp += n;
+    return n;
+  }
+  /** The friendly structure a soldier is looking at from close by. */
+  structureAt(s: Soldier, reach = 4.5): Structure | null {
+    const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
+    let best: Structure | null = null, bd = 0.55;
+    for (const st of this.built) {
+      if (st.team !== s.team) continue;
+      const dx = st.x - s.pos.x, dz = st.z - s.pos.z, d = Math.hypot(dx, dz);
+      if (d > reach + Math.max(STRUCTS[st.kind].hx, STRUCTS[st.kind].hz)) continue;
+      const dot = d < 1.2 ? 1 : (dx * fx + dz * fz) / d;
+      if (dot > bd) { bd = dot; best = st; }
+    }
+    return best;
+  }
+  /** Work on unfinished structures. Soldiers near a frame build it; an outpost's own crew keeps things moving slowly when nobody is there. */
+  private updateStructures(dt: number) {
+    for (const st of this.built) {
+      if (st.done && st.hp >= st.maxHp) continue;
+      let work = 0;
+      for (const s of this.teams[st.team]) {
+        if (s.state !== 'alive' || s.vehicle || Math.abs(s.pos.x - st.x) > 7 || Math.abs(s.pos.z - st.z) > 7) continue;
+        work += s.cls === 'engineer' ? 2.5 : st.done ? 0 : 1;
+        if (work >= 5) break;
+      }
+      if (!st.done) {
+        if (work === 0 && this.buildSite(st.team, st.x, st.z) && !this.enemyNear(st.team, st.x, st.z, 25)) work = BUILD.selfWork;
+        st.progress = Math.min(1, st.progress + (work * dt) / STRUCTS[st.kind].time);
+        st.hp = Math.max(st.hp, st.maxHp * (0.3 + 0.7 * st.progress));
+        if (st.progress >= 1) { st.done = true; st.hp = st.maxHp; if (st.kind === 'crate') st.ammo = 0; this.ev.emit('structDone', st); if (st.team === this.player.team) this.notice(`${st.label} finished at ${this.gridRef(st.x, st.z)}`); }
+      } else if (work > 0) st.hp = Math.min(st.maxHp, st.hp + work * 9 * dt);
+    }
+    this.autoBuildT -= dt;
+    if (this.autoBuildT <= 0) { this.autoBuildT = 9; this.autoBuild(); }
+  }
+  private autoBuildT = 12;
+  private autoBuildI = 0;
+  /** AI engineers and outpost crews fortify their outposts a piece at a time, always leaving a reserve for deployments. */
+  private autoBuild() {
+    if (this.opts.training || !this.fobs.length) return;
+    const f = this.fobs[this.autoBuildI++ % this.fobs.length];
+    let who: Soldier | null = null;
+    for (const s of this.teams[f.team]) if (s.ai && s.state === 'alive' && !s.vehicle && Math.hypot(s.pos.x - f.x, s.pos.z - f.z) < 45 && (!who || s.cls === 'engineer')) who = s;
+    if (!who) return;
+    const want: StructKind[] = ['crate', 'wall', 'medstation', 'wall', 'tower', 'repair', 'barrier', 'wall'];
+    const have: Partial<Record<StructKind, number>> = {};
+    let kind: StructKind | null = null;
+    for (const k of want) { have[k] = (have[k] ?? 0) + 1; if (this.structCount(f, k) < have[k]!) { kind = k; break; } }
+    if (!kind || f.supplies < STRUCTS[kind].cost + BUILD.reserve) return;
+    // walls and barriers face the enemy; the rest goes behind the outpost
+    const e = HQ[1 - f.team], toE = Math.atan2(e.x - f.x, e.z - f.z), front = kind === 'wall' || kind === 'barrier' || kind === 'tower';
+    for (let i = 0; i < 10; i++) {
+      const a = (front ? toE : toE + Math.PI) + (((i + 1) >> 1) * (i & 1 ? 1 : -1)) * 0.42, r = (front ? 13 : 10) + (i % 3) * 2.5;
+      const x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r;
+      if (this.canBuild(f.team, kind, x, z)) continue;
+      const err = this.placeStructureAt(who, kind, x, z, a + Math.PI);
+      if (!err) return;
+    }
+  }
+  /** Placing for AI: the builder does not have to stand at the spot. */
+  private placeStructureAt(s: Soldier, kind: StructKind, x: number, z: number, yaw: number) { return this.placeStructure(s, kind, x, z, yaw); }
+  /** Once a second: what finished structures do for the soldiers and vehicles around them. */
+  private structureTick() {
+    for (const st of this.built) {
+      if (!st.done) continue;
+      const f = this.buildSite(st.team, st.x, st.z);
+      if (st.kind === 'crate') {
+        if (f && st.ammo < BUILD.crateAmmo && f.ammo > 0) { const n = Math.min(10, BUILD.crateAmmo - st.ammo, f.ammo); st.ammo += n; f.ammo -= n; }
+        for (const s of this.teams[st.team]) { if (st.ammo < 4) break; if (s.state === 'alive' && !s.vehicle && Math.hypot(s.pos.x - st.x, s.pos.z - st.z) < 5 && this.resupply(s)) st.ammo -= 4; }
+      } else if (st.kind === 'medstation') {
+        for (const s of this.teams[st.team]) {
+          if (s.state !== 'alive' || s.vehicle || Math.hypot(s.pos.x - st.x, s.pos.z - st.z) > 8) continue;
+          if (s.bleed) { s.bleed = 0; if (s.isPlayer) this.ev.emit('bleedStop', {}); }
+          if (s.hp < 100) s.hp = Math.min(100, s.hp + 9);
+          if (s.bandages < s.maxBandages) s.bandages++;
+          if (s.cls === 'medic' && s.medSupply < MEDICAL.supply) s.medSupply = Math.min(MEDICAL.supply, s.medSupply + 20);
+        }
+      } else if (st.kind === 'repair') {
+        for (const v of this.vehicles) if (v.alive && v.team === st.team && (v.hp < v.spec.hp || v.mob < 1 || v.eqp < 1) && Math.abs(v.speed) < 1.5 && Math.hypot(v.pos.x - st.x, v.pos.z - st.z) < 11) { this.repairVehicle(v, v.spec.hp * 0.035, true); this.ev.emit('repairSpark', { x: v.pos.x, y: v.pos.y + 1.2, z: v.pos.z }); }
+      } else if (st.kind === 'tower') {
+        if (this.time < st.scanT) continue;
+        st.scanT = this.time + 4;
+        const oy = st.y + STRUCTS.tower.h + 0.3;
+        for (const e of this.teams[1 - st.team]) {
+          if (e.state !== 'alive' || this.time - e.spottedT < 6) continue;
+          let dx = e.pos.x - st.x, dy = e.pos.y + 1.3 - oy, dz = e.pos.z - st.z;
+          const d = Math.hypot(dx, dy, dz);
+          if (d > 130 || d < 2) continue;
+          dx /= d; dy /= d; dz /= d;
+          if (this.smokes.length && this.smoked(st.x, oy, st.z, e.pos.x, e.pos.y + 1.3, e.pos.z)) continue;
+          if (this.col.raycast(st.x + dx * 1.6, oy, st.z + dz * 1.6, dx, dy, dz, d - 2.2, _hit)) continue;
+          if (this.terrain.raycast(st.x, oy, st.z, dx, dy, dz, d - 0.6, 2.5) < d - 0.7) continue;
+          e.spottedT = this.time;
+          this.addMark(st.team, e.vehicle ? 'vehicle' : 'infantry', e.pos.x, e.pos.y + 2.1, e.pos.z, 'Lookout', e.vehicle ? e.vehicle.spec.name : CLASSES[e.cls].name, SPOT_LIFE.infantry, e);
+          break;
+        }
+      }
+    }
+  }
+
   /** Build an outpost from a nearby supply truck. Returns '' or the reason it failed. */
   buildFob(s: Soldier): string {
     const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
@@ -657,6 +1235,7 @@ export class Match {
     if (this.nav.isBlocked(x, z) || this.terrain.heightAt(x, z) < 0.2) return 'Cannot build here';
     if (this.enemyNear(s.team, x, z, 35)) return 'Enemies too close';
     truck.cargo -= FOB_COST;
+    const ammo0 = Math.min(truck.ammoCargo, 60); truck.ammoCargo -= ammo0;
     const y = this.terrain.heightAt(x, z), yaw = s.yaw;
     const c = Math.cos(yaw), sn = Math.sin(yaw);
     const at = (lx: number, lz: number): [number, number] => [x + lx * c + lz * sn, z - lx * sn + lz * c];
@@ -667,7 +1246,7 @@ export class Match {
       const [bx, bz] = at(lx, lz);
       cols.push(this.col.addBox(bx, bz, 1.5, 0.4, yaw + ry, y - 0.3, y + 1.05, MAT_SAND));
     }
-    const f: Fob = { id: this.nextId++, team: s.team, x, y, z, yaw, supplies: FOB_COST, hp: 600, capT: 0, cols };
+    const f: Fob = { id: this.nextId++, team: s.team, x, y, z, yaw, supplies: FOB_COST + (this.opts.training ? 0 : this.bgs[s.team].fobBonus), ammo: ammo0, hp: 600, capT: 0, cols };
     this.fobs.push(f);
     s.built++; s.logistics += FOB_COST; s.score += 250;
     this.radio(s.team, null, RADIO2.fob, {}, true);
@@ -679,9 +1258,9 @@ export class Match {
   unloadSupplies(s: Soldier, f: Fob): string {
     const truck = this.supplyTruck(s.team, f.x, f.z, 1, 30);
     if (!truck) return 'Bring a loaded supply truck within 30 m';
-    const n = Math.min(truck.cargo, FOB_MAX_SUPPLY - f.supplies);
-    if (n <= 0) return 'Outpost is fully stocked';
-    truck.cargo -= n; f.supplies += n;
+    const nc = Math.max(0, Math.min(truck.cargo, FOB_MAX_SUPPLY - f.supplies)), na = Math.max(0, Math.min(truck.ammoCargo, BUILD.fobAmmo - f.ammo)), n = nc + na;
+    if (n <= 0) return truck.cargo + truck.ammoCargo <= 0 ? 'The truck is empty' : 'Outpost is fully stocked';
+    truck.cargo -= nc; f.supplies += nc; truck.ammoCargo -= na; f.ammo += na;
     const pts = Math.round(n * 0.8);
     s.logistics += n; s.score += pts;
     this.radio(s.team, null, RADIO2.supplies, {}, true);
@@ -707,6 +1286,8 @@ export class Match {
       if (sl.def.kind === 'gun' && sl.reserve < sl.def.reserve) { sl.reserve = Math.min(sl.def.reserve, sl.reserve + sl.def.mag); got = true; }
       else if (sl.def.kind === 'sandbag' && sl.ammo < sl.def.mag) { sl.ammo++; got = true; }
     }
+    if (s.bandages < s.maxBandages) { s.bandages++; got = true; }
+    if (s.cls === 'medic' && s.medSupply < MEDICAL.supply) { s.medSupply = Math.min(MEDICAL.supply, s.medSupply + 35); got = true; }
     const maxG = CLASSES[s.cls].grenades;
     if (s.grenades < maxG) { s.grenades++; got = true; for (const sl of s.slots) if (sl.def.kind === 'grenade') sl.ammo = s.grenades; }
     if (s.smokes < 2) { s.smokes++; got = true; }
@@ -718,6 +1299,7 @@ export class Match {
 
   enterVehicle(s: Soldier, v: Vehicle): boolean {
     if (!v.alive || s.vehicle || v.convoy) return false;
+    if (s.ai && this.time < v.noBoardT) return false;
     if (v.seats.some((o) => o && o.team !== s.team)) return false;
     const seat = v.freeSeat();
     if (seat < 0) return false;
@@ -752,6 +1334,26 @@ export class Match {
     this.ev.emit('exitVehicle', { s, v });
   }
 
+  /** The driver asks everybody else to get out. AI soldiers stay out for a short while afterwards. Returns how many left. */
+  dismountPassengers(v: Vehicle): number {
+    if (v.spec.move === 'air' && v.alt > 3.5) return 0;
+    let n = 0;
+    for (let i = 1; i < v.seats.length; i++) { const o = v.seats[i]; if (o && o.ai) { this.exitVehicle(o); n++; } }
+    if (n) v.noBoardT = this.time + 15;
+    return n;
+  }
+  /**
+   * Mend a vehicle. Field repairs take the hull to three quarters (a vehicle specialist, a repair station or the base
+   * take it all the way), then restore mobility, then equipment. Returns what was worked on, or '' when nothing needed it.
+   */
+  repairVehicle(v: Vehicle, amount: number, full: boolean): '' | 'hull' | 'mobility' | 'equipment' {
+    const cap = v.spec.hp * (full ? 1 : 0.75), c = (amount / v.spec.hp) * 1.6;
+    if (v.hp < cap) { v.hp = Math.min(cap, v.hp + amount); return 'hull'; }
+    if (v.mob < 1) { v.mob = Math.min(1, v.mob + c); return 'mobility'; }
+    if (v.eqp < 1) { v.eqp = Math.min(1, v.eqp + c); return 'equipment'; }
+    return '';
+  }
+
   switchSeat(s: Soldier) {
     const v = s.vehicle;
     if (!v) return;
@@ -779,14 +1381,14 @@ export class Match {
     if (sp.move === 'air') { this.updateHeli(v, dt); return; }
     const boat = sp.move === 'water';
     const wet = !boat && this.terrain.heightAt(v.pos.x, v.pos.z) < -0.5;
-    const max = sp.maxSpeed * (wet ? 0.45 : 1);
+    const max = sp.maxSpeed * (wet ? 0.45 : 1) * v.mobF;
     if (v.throttle > 0) v.speed += sp.accel * v.throttle * dt * (v.speed < 0 ? 2.2 : 1);
     else if (v.throttle < 0) v.speed += sp.accel * v.throttle * dt * (v.speed > 0 ? 2.4 : 0.7);
     else v.speed = damp(v.speed, 0, v.driver ? 0.9 : 3.5, dt);
     v.speed = clamp(v.speed, -max * 0.4, max);
     v.steer = damp(v.steer, v.steerIn, 6, dt);
     const grip = clamp(Math.abs(v.speed) / 4, 0, 1) * (v.speed < 0 ? -1 : 1);
-    v.yaw += v.steer * sp.turn * grip * dt * (1 - 0.35 * Math.abs(v.speed) / sp.maxSpeed);
+    v.yaw += v.steer * sp.turn * (v.mob <= COMP.damaged ? 0.75 : 1) * grip * dt * (1 - 0.35 * Math.abs(v.speed) / sp.maxSpeed);
     if (Math.abs(v.speed) > 0.02) {
       const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
       let nx = v.pos.x + fx * v.speed * dt, nz = v.pos.z + fz * v.speed * dt;
@@ -845,13 +1447,13 @@ export class Match {
     const sp = v.spec;
     let ground = Math.max(this.groundAt(v.pos.x, v.pos.z, v.pos.y + 0.6), WATER_Y - 0.4);
     const crewed = !!v.driver;
-    v.pos.y = clamp(v.pos.y + (crewed ? v.lift * 9 : -4) * dt, ground, ground + 95);
+    v.pos.y = clamp(v.pos.y + (crewed ? (v.lift > 0 && v.mob <= COMP.disabled ? v.lift * 4 : v.lift * 9) : -4) * dt, ground, ground + 95);
     v.alt = v.pos.y - ground;
     const air = v.alt > 0.5;
     v.rotor += dt * (crewed ? 30 : air ? 18 : 0);
     if (air) {
       if (v.throttle !== 0) v.speed += sp.accel * v.throttle * dt; else v.speed = damp(v.speed, 0, 0.8, dt);
-      v.speed = clamp(v.speed, -sp.maxSpeed * 0.35, sp.maxSpeed);
+      v.speed = clamp(v.speed, -sp.maxSpeed * 0.35, sp.maxSpeed * v.mobF);
     } else v.speed = damp(v.speed, 0, 5, dt);
     v.steer = damp(v.steer, v.steerIn, 5, dt);
     v.yaw += v.steer * sp.turn * dt * (air ? 1 : 0.25);
@@ -879,40 +1481,50 @@ export class Match {
   private vehicleUpkeep(v: Vehicle, dt: number) {
     const sp = v.spec;
     // medical transport: parked, it patches up everyone around it and gets the wounded back on their feet
-    if (sp.heal && Math.abs(v.speed) < 2) {
+    if (sp.heal && Math.abs(v.speed) < 2 && v.eqp > COMP.disabled) {
       for (const o of this.teams[v.team]) {
         if (o.state === 'dead' || (o.vehicle && o.vehicle !== v)) continue;
         const d2 = (o.pos.x - v.pos.x) ** 2 + (o.pos.z - v.pos.z) ** 2;
         if (d2 > 100) continue;
-        if (o.state === 'alive') { if (o.hp < 100) o.hp = Math.min(100, o.hp + sp.heal * dt); }
+        if (o.state === 'alive') { if (o.hp < 100) o.hp = Math.min(100, o.hp + sp.heal * dt); if (o.bleed) { o.bleed = 0; this.ev.emit('bandaged', { target: o, by: o }); } if (o.cls === 'medic' && o.medSupply < MEDICAL.supply) o.medSupply = Math.min(MEDICAL.supply, o.medSupply + 12 * dt); if (o.bandages < o.maxBandages && Math.random() < dt * 0.4) o.bandages++; }
         else if (d2 < 64 && !o.reviver) { o.reviveProg += dt / 5 + dt * 0.5; o.downT += dt; if (o.reviveProg >= 1) { this.revive(o, v.driver ?? o); if (v.driver) v.driver.score += 50; } }
       }
+    }
+    // a vehicle specialist aboard patches the vehicle up when it is halted: enough to keep it moving, not a full repair
+    if (Math.abs(v.speed) < 1 && v.seats.some((q) => q && q.cls === 'crewman')) {
+      if (v.hp < sp.hp * 0.6) v.hp = Math.min(sp.hp * 0.6, v.hp + 9 * dt);
+      // a crew can get a wrecked component limping again, not fix it properly
+      else if (v.mob < 0.32) v.mob = Math.min(0.32, v.mob + 0.03 * dt); else if (v.eqp < 0.32) v.eqp = Math.min(0.32, v.eqp + 0.03 * dt);
     }
     // rearm + field repair at a friendly HQ
     const hq = HQ[v.team];
     if (Math.hypot(v.pos.x - hq.x, v.pos.z - hq.z) < 110) {
       if (v.ammo < sp.ammo && Math.random() < dt * 1.2) v.ammo++;
       if (v.hp < sp.hp) v.hp = Math.min(sp.hp, v.hp + 12 * dt);
-      if (v.cargo < sp.cargo && !v.convoy) v.cargo = Math.min(sp.cargo, v.cargo + 45 * dt);
+      if (v.mob < 1) v.mob = Math.min(1, v.mob + 0.06 * dt);
+      if (v.eqp < 1) v.eqp = Math.min(1, v.eqp + 0.06 * dt);
+      if (v.cargo < v.cargoCap && !v.convoy) v.cargo = Math.min(v.cargoCap, v.cargo + 45 * dt);
+      if (sp.cargo > 0 && !v.convoy && v.ammoCargo < BUILD.truckAmmo) v.ammoCargo = Math.min(BUILD.truckAmmo, v.ammoCargo + 30 * dt);
     }
     for (const o of v.seats) if (o) { o.pos.copy(v.pos); o.yaw = v.yaw; }
   }
 
   // ------------------------------------------------------------------ orders
 
-  giveOrder(type: OrderType, x = 0, z = 0, obj = -1) {
+  /** Order the player's squad, or with `fireteam` 0 / 1 only that half of it (the squad's standing order is unchanged). */
+  giveOrder(type: OrderType, x = 0, z = 0, obj = -1, fireteam = -1) {
     const p = this.player;
-    this.order = { type, x, z, obj };
-    const mates = this.squad.filter((s) => s.ai && s.state !== 'dead');
+    if (fireteam < 0) this.order = { type, x, z, obj };
+    const mates = this.squad.filter((s) => s.ai && s.state !== 'dead' && (fireteam < 0 || s.fireteam === fireteam));
     for (const s of this.squad) {
-      if (!s.ai) continue;
+      if (!s.ai || (fireteam >= 0 && s.fireteam !== fireteam)) continue;
       s.ai.order = type; s.ai.ox = x; s.ai.oz = z; s.ai.oObj = obj;
       s.ai.goal = -1; s.ai.holdT = 0; s.ai.wanderT = 0;
     }
     const sp = mates.length ? pick(mates) : null;
     const bank = type === 'follow' ? RADIO.ackFollow : type === 'attack' ? RADIO.ackAttack : type === 'defend' ? RADIO.ackDefend : type === 'hold' ? RADIO.ackHold : RADIO.ackRegroup;
     if (sp) this.radio(p.team, sp, bank, { obj: obj >= 0 ? this.objectives[obj].def.name : 'the objective' }, true);
-    this.ev.emit('order', this.order);
+    this.ev.emit('order', fireteam < 0 ? this.order : { type, x, z, obj, fireteam });
   }
 
   /** Ask the nearest friendly medic / support gunner to come to the player. */
@@ -942,7 +1554,8 @@ export class Match {
         if (dx * dx + dz * dz < r2) o.n[s.team]++;
       }
       o.contested = o.n[0] > 0 && o.n[1] > 0;
-      let diff = clamp(o.n[1] - o.n[0], -3, 3);
+      // bigger battles need a proportionally bigger advantage for the same capture speed
+      let diff = clamp((o.n[1] - o.n[0]) / this.scale.capDivisor, -3, 3);
       // some modes lock objectives: a team can always restore its own, but may only take the ones in play for it
       if (diff !== 0) { const tm = diff > 0 ? 1 : 0; if (o.owner !== tm && !this.mode.canCapture(this, o, tm)) diff = 0; }
       if (diff !== 0) o.control = clamp(o.control + diff * 0.085 * dt, -1, 1);
@@ -957,14 +1570,16 @@ export class Match {
       if (o.owner !== prev) {
         const gain = o.owner >= 0;
         const team = gain ? o.owner : 1 - prev;
+        const credited = new Set<number>();
         for (const s of this.teams[team]) {
           if (s.state !== 'alive') continue;
           const dx = s.pos.x - o.def.x, dz = s.pos.z - o.def.z;
           if (dx * dx + dz * dz < r2) {
-            s.score += gain ? 200 : 75; if (gain) s.captures++;
+            s.score += gain ? 200 : 75; if (gain) { s.captures++; credited.add(s.squad); }
             if (gain && s.ai && team === this.player.team && s.squad === this.player.squad && this.player.state !== 'dead') this.lead(60, 'Squad captured ' + o.def.name);
           }
         }
+        for (const q of credited) { const info = this.squads[team][q]; if (info) info.captures++; }
         this.ev.emit('capture', { obj: o, team: o.owner, prev });
         if (gain) {
           const sp = this.teams[o.owner].find((s) => s.ai && s.state === 'alive') ?? null;
@@ -978,6 +1593,7 @@ export class Match {
   private updateField(dt: number) {
     for (let i = this.smokes.length - 1; i >= 0; i--) { this.smokes[i].life -= dt; if (this.smokes[i].life <= 0) this.smokes.splice(i, 1); }
     if (this.rallyCd > 0) this.rallyCd -= dt;
+    this.updateStructures(dt);
     const r = this.rally;
     if (r && this.enemyNear(r.team, r.x, r.z, 9)) this.removeRally(true);
     for (let i = this.fobs.length - 1; i >= 0; i--) {
@@ -1007,9 +1623,12 @@ export class Match {
         }
       }
       if (s.state === 'alive') {
-        if (s.hp < 100 && t - s.lastHurtT > 7) s.hp = Math.min(100, s.hp + 6 * dt);
+        this.updateCondition(s, dt);
+        if (s.hp < 100 && t - s.lastHurtT > 7 && !s.bleed) s.hp = Math.min(100, s.hp + 6 * dt);
+        if (s.dragging && s.dragging.state !== 'down') this.dropCasualty(s);
       } else if (s.state === 'down') {
-        s.downT -= dt;
+        if (t > s.stabT) s.downT -= dt;
+        this.updateCasualty(s, dt);
         if (s.reviver && (s.reviver.state !== 'alive' || s.reviver.dist2(s) > 9)) { s.reviver = null; }
         if (!s.reviver) s.reviveProg = Math.max(0, s.reviveProg - dt * 0.5);
         if (s.downT <= 0) this.kill(s);
@@ -1037,6 +1656,7 @@ export class Match {
     }
     this.events?.update(dt);
     this.updateDynamic(dt);
+    this.updateMarks();
     this.updateField(dt);
     this.updateGrenades(dt);
     for (const v of this.vehicles) this.updateVehicle(v, dt);
@@ -1057,23 +1677,25 @@ export class Match {
       for (const s of this.soldiers) {
         if (!s.ai || s.state !== 'alive' || s.vehicle) continue;
         if (s.cls === 'medic') {
-          for (const m of this.teams[s.team]) if (m !== s && m.state === 'alive' && m.hp < 100 && m.dist2(s) < 20) { m.hp = Math.min(100, m.hp + 14); s.score += 2; }
+          s.medSupply = Math.min(MEDICAL.supply, s.medSupply + 1.2); // AI medics restock a little as they go, so they never need managing
+          for (const m of this.teams[s.team]) if (m !== s && m.state === 'alive' && (m.hp < 100 || m.bleed) && m.dist2(s) < 20) { if (this.kitHeal(s, m, 14) > 0) s.score += 2; }
         } else if (s.cls === 'support') {
           for (const m of this.teams[s.team]) if (m.isPlayer && m.state === 'alive' && m.dist2(s) < 16 && Math.random() < 0.35) this.resupply(m);
         }
       }
       for (const f of this.fobs) {
-        if (f.supplies < 4) continue;
         for (const s of this.teams[f.team]) {
           if (s.state !== 'alive' || s.vehicle || Math.hypot(s.pos.x - f.x, s.pos.z - f.z) > 8) continue;
           if (s.ai) { if (s.hp < 100) s.hp = Math.min(100, s.hp + 10); continue; }
-          if (f.supplies >= 4 && this.resupply(s)) f.supplies -= 4;
+          if (f.ammo >= 4 && this.resupply(s)) f.ammo -= 4;
         }
       }
+      this.structureTick();
     }
     if (!this.opts.training) {
       for (let k = 0; k < 2; k++) if (this.unlimited[k]) this.tickets[k] = Math.max(this.tickets[k], 1);
-      const v = this.battle.respawn ? this.mode.verdict(this) : standardVerdict(this);
+      if (this.scenario) this.scenario.tick(dt);
+      const v = this.scenario ? this.scenario.verdict() : this.battle.respawn ? this.mode.verdict(this) : standardVerdict(this);
       if (v) {
         this.tickets[0] = Math.max(0, this.tickets[0]); this.tickets[1] = Math.max(0, this.tickets[1]);
         this.over = true;

@@ -76,8 +76,13 @@ export class GameRenderer {
   constructor(private canvas: HTMLCanvasElement, private settings: Settings) {}
 
   gpuName = '';
+  /** frames between shadow-map redraws (see update) */
+  shadowEvery = 1;
+  /** non-zero pins the shadow interval (profiling and ?shadowevery=N) */
+  forceShadowEvery = Number(new URLSearchParams(location.search).get('shadowevery')) || 0;
+  private shadowTick = 0;
   /** GPU timing costs a little, so it is only switched on for benchmark and ?gpu runs. */
-  private wantGpuTime = /[?&](bench|benchsuite|gpu)\b/.test(location.search);
+  private wantGpuTime = /[?&](bench|benchsuite|gpu|profile)\b/.test(location.search);
   /** true when the browser really grants GPU timestamp queries */
   gpuTiming = false;
   /** last measured GPU time for a whole frame, in ms (0 until the first result arrives) */
@@ -330,11 +335,20 @@ export class GameRenderer {
       this.rain.instanceMatrix.needsUpdate = true;
     }
     if (this.sun.castShadow) {
-      // snap the shadow focus to reduce shimmer while moving
-      const snap = 4;
-      const fx = Math.round(cp.x / snap) * snap, fz = Math.round(cp.z / snap) * snap;
-      this.sun.target.position.set(fx, cp.y - 2, fz);
-      this.sun.position.set(fx, cp.y - 2, fz).addScaledVector(this.sunDir, 200);
+      // The shadow map is redrawn every `shadowEvery` frames (1 on ultra, 2 otherwise, 3 when the frame rate is low).
+      // Its camera only moves on those frames, so shadows never slide against the ground in between.
+      const base = this.settings.data.quality === 'ultra' ? 1 : 2;
+      this.shadowEvery = this.forceShadowEvery || base + (this.fps > 0 && this.fps < 42 ? 1 : 0);
+      this.sun.shadow.autoUpdate = false;
+      if (++this.shadowTick >= this.shadowEvery) {
+        this.shadowTick = 0;
+        // snap the shadow focus to reduce shimmer while moving
+        const snap = 4;
+        const fx = Math.round(cp.x / snap) * snap, fz = Math.round(cp.z / snap) * snap;
+        this.sun.target.position.set(fx, cp.y - 2, fz);
+        this.sun.position.set(fx, cp.y - 2, fz).addScaledVector(this.sunDir, 200);
+        this.sun.shadow.needsUpdate = true;
+      }
     } else {
       this.sun.position.copy(this.sunDir).multiplyScalar(200);
     }
@@ -360,6 +374,7 @@ export class GameRenderer {
       if ((o as THREE.Light).isLight || (o as THREE.Camera).isCamera) return;
       if (!o.visible || o.frustumCulled) { changed.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }
     });
+    this.sun.shadow.needsUpdate = true;
     try {
       // the post-processing chain draws the scene once per frame id; outside the animation loop that id has not moved on, so advance it
       (this.renderer as any)._nodes?.nodeFrame?.update?.();

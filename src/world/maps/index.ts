@@ -1,6 +1,6 @@
 import type { MapDef } from '../MapDef';
 
-const ALL_MODES = ['conquest', 'koth', 'tdm', 'aas', 'invasion', 'frontlines', 'convoy', 'survival', 'sandbox'];
+const ALL_MODES = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'frontlines', 'convoy', 'survival', 'sandbox'];
 const W = 0xffffff;
 
 export const GREEN_VALLEY: MapDef = {

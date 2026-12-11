@@ -73,6 +73,21 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     return r;
   });
 
+  await check('50 v 50 experimental battle', () => {
+    battle('valley', 50);
+    const m = g.match!;
+    need(m.scale.experimental, 'not flagged experimental');
+    for (let i = 0; i < 400; i++) m.update(0.05);
+    g.deploy(); step(40);
+    need(m.soldiers.length === 100, m.soldiers.length + ' soldiers');
+    const fielded = m.soldiers.filter((s) => s.spawnCount > 0).length;
+    need(fielded >= 95, `only ${fielded} of 100 soldiers ever deployed`);
+    need(gr.frameCalls > 60, `scene looks empty: ${gr.frameCalls} draw calls`);
+    const r = `100 soldiers in ${new Set(m.teams[0].map((s) => s.squad)).size} squads a side · ${m.vehicles.length} vehicles · ${gr.frameCalls} draw calls`;
+    g.quit(); step(2);
+    return r;
+  });
+
   await check('Player input: move, fire, reload', () => {
     battle('valley', 8);
     const m = g.match!; g.deploy(); step(30);
@@ -136,6 +151,71 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     need(ed.validation.errors.length === 0, 'blank map has validation errors: ' + ed.validation.errors[0]);
     ed.hide(); g.closeEditor(); step(2);
     return `raised ${(live - h0).toFixed(1)} m in one stroke · undo restored it · validation clean`;
+  });
+
+  await check('Random Advance and Secure: seeded route, hidden objectives', () => {
+    g.battle = { ...g.battle, map: 'valley', mode: 'raas', seed: 4242, teamSize: 8, weather: 'clear', time: 'afternoon', layer: '' };
+    g.startMatch(false, true); g.deploy(); step(30);
+    const m = g.match!;
+    need((g.state as string) === 'playing', 'state ' + g.state);
+    const route = m.objectives.map((o) => o.def.id).join('');
+    const unseen = m.objectives.filter((o) => !m.known(o, m.player.team));
+    need(unseen.length > 0, 'every objective is visible at the start');
+    const chips = Array.from(document.querySelectorAll('#objs .obj'));
+    need(chips.filter((c) => c.classList.contains('u')).length === unseen.length, 'HUD shows hidden objectives');
+    const f = m.objectives[1]; f.owner = m.player.team; f.control = m.player.team === 0 ? -1 : 1; step(10);
+    need(m.known(m.objectives[2], m.player.team), 'taking the front did not reveal the next objective');
+    g.quit(); step(2);
+    return `route ${route} · ${unseen.length} hidden at the start`;
+  });
+
+  await check('Territory Control: regions change hands and draw', () => {
+    g.battle = { ...g.battle, map: 'valley', mode: 'territory', teamSize: 12, weather: 'clear', time: 'afternoon', layer: '' };
+    g.startMatch(false, true);
+    const m = g.match!;
+    for (let i = 0; i < 1200; i++) m.update(0.05);
+    g.deploy(); step(20);
+    need(m.territory, 'no territory state');
+    const own = Array.from(m.territory!.own), a = own.filter((x) => x === 0).length, b = own.filter((x) => x === 1).length;
+    need(a + b > 12, `no ground taken after a minute: ${a} – ${b}`);
+    g.ui.setMap(true); step(3); g.ui.setMap(false);
+    g.quit(); step(2);
+    return `${a} – ${b} of 36 regions after 60 s`;
+  });
+
+  await check('Scenario: forces, timed weather, goals', async () => {
+    const { EXAMPLE_SCENARIOS } = await import('../core/Operations');
+    const sc = JSON.parse(JSON.stringify(EXAMPLE_SCENARIOS[0]));
+    sc.events.push({ at: 2, kind: 'weather', weather: 'fog' });
+    sc.events.sort((x: { at: number }, y: { at: number }) => x.at - y.at);
+    need(g.startScenario(sc), 'scenario did not start');
+    g.deploy(); step(200);
+    const m = g.match!;
+    need(m.scenario, 'no scenario runner');
+    need(m.teams[0].length === 15, 'wrong force size ' + m.teams[0].length);
+    need(m.battle.weather === 'fog', 'weather event did not fire');
+    need(m.scenario!.goalLines(m.player.team).length > 0, 'no goals shown');
+    const r = `${m.teams[0].length} v ${m.teams[1].length} · ${m.scenario!.goalLines(m.player.team)[0]}`;
+    g.quit(); step(2);
+    return r;
+  });
+
+  await check('Repeated matches release their render objects', () => {
+    // every mesh the renderer has drawn keeps a record and a GPU buffer until the mesh announces it is gone
+    const ro = R._objects?._renderObjects as Set<{ object: { isQuadMesh?: boolean } }> | undefined;
+    need(ro, 'renderer internals not available');
+    const orphans = () => { const live = new Set<unknown>(); gr.scene.traverse((o: unknown) => live.add(o)); let n = 0; for (const r of ro!) if (!live.has(r.object) && !r.object.isQuadMesh) n++; return n; }; // the renderer's own full-screen passes are never in the scene
+    const sizes: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      battle(i % 2 ? 'coast' : 'valley', 12);
+      for (let k = 0; k < 30; k++) g.match!.update(0.05);
+      g.deploy(); step(12); g.quit(); step(2);
+      sizes.push(ro!.size);
+    }
+    const left = orphans();
+    need(left <= 4, `${left} render objects belong to meshes that are no longer in the scene`);
+    need(sizes[3] <= sizes[1] + 8, `render objects grew across matches: ${sizes.join(', ')}`);
+    return `${sizes.join(', ')} records after each match, ${left} left over`;
   });
 
   await check('Save backup round trip (in memory)', () => {

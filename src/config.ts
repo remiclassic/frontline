@@ -1,5 +1,5 @@
-export type ClassId = 'rifleman' | 'medic' | 'engineer' | 'support';
-export type WeaponKind = 'gun' | 'medkit' | 'repair' | 'ammo' | 'grenade' | 'sandbag';
+export type ClassId = 'leader' | 'rifleman' | 'medic' | 'engineer' | 'support' | 'marksman' | 'scout' | 'crewman';
+export type WeaponKind = 'gun' | 'medkit' | 'repair' | 'ammo' | 'grenade' | 'sandbag' | 'optic';
 
 export interface WeaponDef {
   id: string;
@@ -18,13 +18,22 @@ export interface WeaponDef {
   zoom: number;
   /** audio flavour: 0 rifle, 1 light, 2 lmg, 3 pistol */
   snd: number;
+  /** fire modes the selector offers, first one is the default */
+  modes: FireMode[];
+  /** how strongly near misses from this weapon pin soldiers down */
+  suppress: number;
 }
+export type FireMode = 'auto' | 'burst' | 'semi';
+export const FIRE_MODE_NAMES: Record<FireMode, string> = { auto: 'AUTO', burst: 'BURST', semi: 'SINGLE' };
+
+/** selectors that differ from the default (automatic weapons: auto + single; others: single) */
+const MODES_BY_ID: Record<string, FireMode[]> = { smr: ['auto', 'burst', 'semi'], carbine: ['auto', 'burst', 'semi'], lmg: ['auto'], pdw: ['auto', 'burst'] };
 
 const gun = (id: string, name: string, dmg: number, rpm: number, mag: number, reserve: number, reload: number, auto: boolean,
   hip: number, ads: number, recoil: number, range: number, zoom: number, snd: number): WeaponDef =>
-  ({ id, name, kind: 'gun', dmg, rpm, mag, reserve, reload, auto, hip, ads, recoil, range, zoom, snd });
+  ({ id, name, kind: 'gun', dmg, rpm, mag, reserve, reload, auto, hip, ads, recoil, range, zoom, snd, modes: MODES_BY_ID[id] ?? (auto ? ['auto', 'semi'] : ['semi']), suppress: snd === 2 ? 0.2 : snd === 3 ? 0.06 : 0.11 });
 const tool = (id: string, name: string, kind: WeaponKind, mag: number): WeaponDef =>
-  ({ id, name, kind, dmg: 0, rpm: 120, mag, reserve: 0, reload: 0, auto: true, hip: 0, ads: 0, recoil: 0, range: 0, zoom: 1, snd: 0 });
+  ({ id, name, kind, dmg: 0, rpm: 120, mag, reserve: 0, reload: 0, auto: true, hip: 0, ads: 0, recoil: 0, range: 0, zoom: 1, snd: 0, modes: ['auto'], suppress: 0 });
 
 export const WEAPONS: Record<string, WeaponDef> = {
   rifle: gun('rifle', 'KR-7 Rifle', 30, 620, 30, 150, 2.3, true, 0.026, 0.003, 1.0, 90, 1.4, 0),
@@ -32,6 +41,9 @@ export const WEAPONS: Record<string, WeaponDef> = {
   carbine: gun('carbine', 'Stoat Carbine', 26, 700, 30, 120, 2.1, true, 0.024, 0.0045, 0.85, 70, 1.3, 1),
   lmg: gun('lmg', 'Bulwark LMG', 27, 660, 100, 300, 4.2, true, 0.042, 0.008, 0.7, 95, 1.3, 2),
   pistol: gun('pistol', 'P9 Sidearm', 26, 400, 12, 48, 1.3, false, 0.018, 0.006, 1.3, 35, 1.15, 3),
+  dmr: gun('dmr', 'Heron DMR', 55, 230, 10, 60, 2.7, false, 0.06, 0.0012, 1.7, 190, 3.2, 0),
+  pdw: gun('pdw', 'Marten PDW', 22, 800, 30, 150, 1.7, true, 0.022, 0.006, 0.6, 50, 1.2, 1),
+  optic: { ...tool('optic', 'Field Optic', 'optic', 1), zoom: 4 },
   medkit: tool('medkit', 'Medical Kit', 'medkit', 1),
   repair: tool('repair', 'Repair Tool', 'repair', 1),
   ammo: tool('ammo', 'Ammo Box', 'ammo', 2),
@@ -48,15 +60,59 @@ export interface ClassDef {
   grenades: number;
   speed: number;
   icon: string;
+  /** how the class handles: all 1 = the rifleman baseline */
+  handling: Handling;
+  /** what makes the class different, in one line for the selection screen */
+  perk: string;
+  /** most soldiers of this class in one squad when role limits are on (0 = no limit) */
+  limit: number;
 }
+export interface Handling {
+  /** time to raise the sights (higher = slower) */ ads: number;
+  /** weapon sway and spread while tired or pinned */ sway: number;
+  /** how fast sprinting uses stamina (higher = tires sooner) */ stamina: number;
+  /** weapon swap time */ swap: number;
+}
+const H = (ads = 1, sway = 1, stamina = 1, swap = 1): Handling => ({ ads, sway, stamina, swap });
 
 export const CLASSES: Record<ClassId, ClassDef> = {
-  rifleman: { id: 'rifleman', name: 'Rifleman', role: 'Frontline assault', desc: 'Balanced rifle, sidearm and extra grenades. The backbone of every push.', slots: ['rifle', 'pistol', 'grenade'], grenades: 3, speed: 1, icon: '▲' },
-  medic: { id: 'medic', name: 'Medic', role: 'Heal and revive', desc: 'Light rifle and medical kit. Heals teammates and revives the incapacitated.', slots: ['smr', 'pistol', 'medkit'], grenades: 1, speed: 1.03, icon: '✚' },
-  engineer: { id: 'engineer', name: 'Engineer', role: 'Repair and fortify', desc: 'Carbine, repair tool and sandbag kit. Keeps vehicles alive and builds cover.', slots: ['carbine', 'pistol', 'repair', 'sandbag'], grenades: 1, speed: 1, icon: '⬢' },
-  support: { id: 'support', name: 'Support', role: 'Suppress and resupply', desc: 'Light machine gun and ammo boxes. Deep magazines, slightly slower on foot.', slots: ['lmg', 'pistol', 'ammo'], grenades: 1, speed: 0.9, icon: '◆' },
+  rifleman: { id: 'rifleman', name: 'Rifleman', role: 'Frontline assault', desc: 'Balanced rifle, sidearm and extra grenades. The backbone of every push.', slots: ['rifle', 'pistol', 'grenade'], grenades: 3, speed: 1, icon: '▲', handling: H(), perk: 'Extra grenades and the most rifle ammunition.', limit: 0 },
+  medic: { id: 'medic', name: 'Medic', role: 'Heal and revive', desc: 'Light rifle and medical kit. Heals teammates and revives the incapacitated.', slots: ['smr', 'pistol', 'medkit'], grenades: 1, speed: 1.03, icon: '✚', handling: H(0.9, 1, 0.9, 0.9), perk: 'Revives the fallen and heals with the medical kit.', limit: 2 },
+  engineer: { id: 'engineer', name: 'Engineer', role: 'Repair and fortify', desc: 'Carbine, repair tool and sandbag kit. Keeps vehicles alive and builds cover.', slots: ['carbine', 'pistol', 'repair', 'sandbag'], grenades: 1, speed: 1, icon: '⬢', handling: H(0.95, 1, 1.05, 1), perk: 'Builds cover and repairs vehicles.', limit: 2 },
+  support: { id: 'support', name: 'Support', role: 'Suppress and resupply', desc: 'Light machine gun and ammo boxes. Deep magazines, slightly slower on foot.', slots: ['lmg', 'pistol', 'ammo'], grenades: 1, speed: 0.9, icon: '◆', handling: H(1.35, 1.25, 1.3, 1.3), perk: 'Machine gun that pins the enemy down; carries ammunition boxes.', limit: 1 },
+  leader: { id: 'leader', name: 'Squad Leader', role: 'Command · marks targets · steadies the squad', desc: 'Rifle, sidearm and a field optic. Keeps the squad together and tells the team what it sees.', slots: ['rifle', 'pistol', 'optic', 'grenade'], grenades: 2, speed: 1, icon: '★', handling: H(), perk: 'Soldiers near the leader shake off suppression faster; rally points last longer; marks stay up longer.', limit: 1 },
+  marksman: { id: 'marksman', name: 'Marksman', role: 'Long range · scoped rifle', desc: 'Scoped single-shot rifle and a sidearm. Covers the squad from a distance.', slots: ['dmr', 'pistol', 'grenade'], grenades: 1, speed: 0.97, icon: '⌖', handling: H(1.25, 0.75, 1.1, 1.15), perk: 'Scoped single-shot rifle: two hits at any range, steady hands, slow to bring up.', limit: 1 },
+  scout: { id: 'scout', name: 'Scout', role: 'Recon · fast · hard to notice', desc: 'Compact automatic, sidearm and a field optic. Finds the enemy first and reports it.', slots: ['pdw', 'pistol', 'optic'], grenades: 1, speed: 1.08, icon: '◎', handling: H(0.85, 1, 0.65, 0.85), perk: 'Runs furthest, is noticed later by the enemy, and marks contacts from far away with the field optic.', limit: 1 },
+  crewman: { id: 'crewman', name: 'Vehicle Specialist', role: 'Vehicle crew · field repairs', desc: 'Carbine, sidearm and a repair tool. Gets the most out of any vehicle.', slots: ['carbine', 'pistol', 'repair'], grenades: 1, speed: 1, icon: '⛭', handling: H(), perk: 'A vehicle with a specialist aboard repairs itself when halted and reloads its gun faster.', limit: 2 },
 };
-export const CLASS_IDS: ClassId[] = ['rifleman', 'medic', 'engineer', 'support'];
+/** What a squad is for. It changes who the commander sends where, not what its soldiers can do. */
+export type SquadKind = 'infantry' | 'vehicle' | 'logistics' | 'recon';
+export const SQUAD_KINDS: Record<SquadKind, { name: string; icon: string; desc: string }> = {
+  infantry: { name: 'Infantry', icon: '▲', desc: 'Takes and holds objectives on foot.' },
+  vehicle: { name: 'Vehicle crew', icon: '⛭', desc: 'Its soldiers take the vehicles at base first.' },
+  logistics: { name: 'Logistics', icon: '▣', desc: 'Drives the supply trucks: outposts, construction and ammunition.' },
+  recon: { name: 'Recon', icon: '◎', desc: 'Reports contacts more often and is sent ahead of the others.' },
+};
+export const MAX_SQUADS = 12, MAX_SQUAD_SIZE = 9;
+
+export const CLASS_IDS: ClassId[] = ['leader', 'rifleman', 'medic', 'engineer', 'support', 'marksman', 'scout', 'crewman'];
+/** The four classes that existed before 0.5: saved progress for them is kept exactly as it was. */
+export const ORIGINAL_CLASSES: ClassId[] = ['rifleman', 'medic', 'engineer', 'support'];
+/** Who is in a squad, in the order seats are filled: smaller squads take the first few. Three patterns rotate so a team has every role. */
+export const SQUAD_TEMPLATES: ClassId[][] = [
+  ['leader', 'medic', 'support', 'rifleman', 'engineer', 'marksman'],
+  ['leader', 'medic', 'scout', 'crewman', 'rifleman', 'support'],
+  ['leader', 'medic', 'marksman', 'engineer', 'support', 'rifleman'],
+];
+/** The squad around a soldier who has already taken `taken`: that role is removed from the pattern (or a rifleman, if the pattern has none). */
+export function squadAround(taken: ClassId, template: ClassId[], size: number): ClassId[] {
+  const list = template.slice(0, size);
+  let i = list.indexOf(taken);
+  if (i < 0) i = list.lastIndexOf('rifleman');
+  if (i < 0) i = list.length - 1;
+  list.splice(i, 1);
+  return list;
+}
 
 export interface TeamDef {
   id: number;
@@ -81,7 +137,7 @@ export const SOLDIER_NAMES = [
   'Zubiri', 'Marek', 'Thorne', 'Oyelaran', 'Falk', 'Delacroix',
 ];
 
-export const SQUAD_NAMES = ['Vega', 'Atlas', 'Kestrel'];
+export const SQUAD_NAMES = ['Vega', 'Atlas', 'Kestrel', 'Onyx', 'Harrier', 'Cobalt', 'Juniper', 'Sable', 'Tundra', 'Marlin', 'Quartz', 'Ember', 'Bastion', 'Drift', 'Larch', 'Osprey', 'Flint'];
 
 export const TICKETS_START = 250;
 export const MATCH_SECONDS = 15 * 60;
@@ -110,7 +166,7 @@ export const RADIO = {
 
 // ---------------------------------------------------------------- battle configuration
 
-export type GameMode = 'conquest' | 'koth' | 'tdm' | 'aas' | 'invasion' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
+export type GameMode = 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
 export type Difficulty = 'casual' | 'normal' | 'veteran';
 export type Weather = 'clear' | 'overcast' | 'fog' | 'rain';
 export type TimeOfDay = 'morning' | 'afternoon' | 'sunset' | 'night';
@@ -128,19 +184,35 @@ export interface BattleConfig {
   vehicles: boolean;
   respawn: boolean;
   friendlyFire: boolean;
+  /** soldiers per squad: 0 lets the battle size decide */
+  squadSize?: number;
+  /** multiplies the time a destroyed vehicle takes to come back (0.5 fast, 1 normal, 2 slow) */
+  vehicleRespawn?: number;
+  /** losing a vehicle costs its team the vehicle's ticket value */
+  vehicleTickets?: boolean;
+  /** cap specialist roles per squad (one leader, one marksman, …) */
+  roleLimits?: boolean;
   /** optional secondary objectives during the battle */
   events: boolean;
+  /** route seed for Random Advance and Secure; 0 draws a new one each battle */
+  seed?: number;
+  /** map layer id, 'random' for a seeded pick, '' for Standard */
+  layer?: string;
+  /** battlegroup of each side, west then east (team 0, team 1) */
+  battlegroups?: [string, string];
 }
 
 export const DEFAULT_BATTLE: BattleConfig = {
   map: 'valley', mode: 'conquest', teamSize: 12, difficulty: 'normal', weather: 'clear', time: 'afternoon',
-  minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, events: true,
+  minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, roleLimits: false, squadSize: 0, vehicleRespawn: 1, vehicleTickets: false, events: true, seed: 0, layer: '', battlegroups: ['combined', 'combined'],
 };
 
 export const MODES: Record<GameMode, { name: string; desc: string }> = {
   conquest: { name: 'Conquest', desc: 'Five objectives. Hold the majority to drain enemy tickets.' },
   koth: { name: 'King of the Hill', desc: 'One objective at the Central Village. Whoever holds it drains the enemy.' },
   tdm: { name: 'Team Deathmatch', desc: 'No objectives. Every death costs a ticket.' },
+  raas: { name: 'Random Advance and Secure', desc: 'A route through the objectives drawn from a seed. Each side only learns where the next objective is once it reaches the front. The same seed always gives the same route.' },
+  territory: { name: 'Territory Control', desc: 'The map is split into 100 m regions. Take regions that border land you already hold; ground cut off from your headquarters is lost. Hold most of the map to win.' },
   aas: { name: 'Advance and Secure', desc: 'Objectives must be taken in order. Each side attacks the next point in its chain and defends the one behind it.' },
   invasion: { name: 'Invasion', desc: 'Kestrel attacks every sector in turn with limited reinforcements. Ostrava only has to hold until the clock or the tickets run out.' },
   frontlines: { name: 'Frontlines', desc: 'A tug of war along one line of objectives. Only the points on the front can change hands; break through to the far end to win.' },
@@ -148,7 +220,7 @@ export const MODES: Record<GameMode, { name: string; desc: string }> = {
   survival: { name: 'Survival', desc: 'Hold one position with your team against waves of attackers that grow each round.' },
   sandbox: { name: 'Sandbox', desc: 'Free play on the whole battlefield: every vehicle, no score, no time limit.' },
 };
-export const MODE_IDS: GameMode[] = ['conquest', 'aas', 'frontlines', 'invasion', 'convoy', 'koth', 'tdm', 'survival', 'sandbox'];
+export const MODE_IDS: GameMode[] = ['conquest', 'aas', 'raas', 'territory', 'frontlines', 'invasion', 'convoy', 'koth', 'tdm', 'survival', 'sandbox'];
 
 /** Enemy AI tuning: aim error multiplier, reaction-time multiplier, damage dealt to the player. */
 export const DIFFICULTY: Record<Difficulty, { name: string; aim: number; react: number; dmg: number }> = {
@@ -159,7 +231,7 @@ export const DIFFICULTY: Record<Difficulty, { name: string; aim: number; react: 
 export const DIFFICULTY_IDS: Difficulty[] = ['casual', 'normal', 'veteran'];
 export const WEATHER_IDS: Weather[] = ['clear', 'overcast', 'fog', 'rain'];
 export const TIME_IDS: TimeOfDay[] = ['morning', 'afternoon', 'sunset', 'night'];
-export const TEAM_SIZES = [6, 8, 12, 16, 20];
+export const TEAM_SIZES = [6, 8, 12, 16, 20, 32, 50];
 export const MINUTE_OPTS = [5, 10, 15, 30, 60];
 export const TICKET_OPTS = [100, 250, 400, 600];
 
@@ -170,8 +242,42 @@ export function visibility(b: BattleConfig) {
   return w * t;
 }
 
+/** Stamina: seconds of sprint from full, seconds to recover from empty, and the level at which a winded soldier can sprint again. */
+export const STAMINA = { sprint: 17, recover: 9, delay: 1.1, again: 0.3, jump: 0.07, vault: 0.11 };
+/** Suppression: how long it takes to shake off, and how strongly it spoils aim at full strength. */
+export const SUPPRESS = { hold: 0.7, decay: 0.42, spread: 0.7, aiAim: 0.8, radius: 2.3 };
+/**
+ * Wounds. A solid hit can start bleeding: a slow loss of health that stops by itself after a while and never kills on its
+ * own, but keeps a soldier weak until somebody bandages it. Nothing here is graphic: it is a status, a sound and a number.
+ */
+export const MEDICAL = {
+  /** chance that a hit of at least `bleedMin` damage starts bleeding */ bleedChance: 0.4, bleedMin: 22,
+  /** health lost per second, never below `floor`, for at most `selfStop` seconds */ rate: 1.6, floor: 12, selfStop: 22,
+  /** seconds to apply a bandage, and the health it gives back */ bandageTime: 2.4, bandageHeal: 8,
+  /** bandages carried */ bandages: 2, medicBandages: 6,
+  /** a medic's kit: points carried, points per health point healed, points per revive */ supply: 100, healCost: 0.3, reviveCost: 12,
+  /** below this health a soldier is hurt: slower, and cannot sprint flat out */ injuredHp: 35, injuredSpeed: 0.82,
+  /** moving a casualty: speed while dragging, and how long first aid holds a downed soldier's timer */ dragSpeed: 0.5, stabilise: 25,
+};
+/** Seconds a spotted contact stays marked for the team. */
+export const SPOT_LIFE = { infantry: 14, vehicle: 25, outpost: 60, ping: 30 };
+
 export const RALLY_USES = 8;
 export const RALLY_COOLDOWN = 45;
+/** Things a team can build around an outpost. Costs are construction supplies; `time` is seconds of work by one soldier. */
+export type StructKind = 'wall' | 'barrier' | 'crate' | 'medstation' | 'tower' | 'repair' | 'shelter';
+export interface StructDef { id: StructKind; name: string; desc: string; cost: number; time: number; hp: number; limit: number; hx: number; hz: number; h: number; reach: number; }
+export const STRUCTS: Record<StructKind, StructDef> = {
+  wall: { id: 'wall', name: 'Sandbag wall', desc: 'Chest-high cover, four metres long.', cost: 15, time: 6, hp: 260, limit: 8, hx: 2.0, hz: 0.42, h: 1.1, reach: 3.2 },
+  barrier: { id: 'barrier', name: 'Protective barrier', desc: 'Tall, tough blocks that stop bullets and shrapnel.', cost: 30, time: 9, hp: 700, limit: 6, hx: 1.6, hz: 0.5, h: 2.1, reach: 3.4 },
+  crate: { id: 'crate', name: 'Supply crate', desc: 'Hands out ammunition drawn from the outpost.', cost: 40, time: 8, hp: 220, limit: 2, hx: 0.8, hz: 0.6, h: 0.9, reach: 3 },
+  medstation: { id: 'medstation', name: 'Medical station', desc: 'Treats wounds and restocks bandages and medical kits.', cost: 60, time: 12, hp: 300, limit: 1, hx: 1.5, hz: 1.3, h: 2.0, reach: 4.2 },
+  tower: { id: 'tower', name: 'Observation tower', desc: 'Its lookout reports enemies seen within 130 metres.', cost: 70, time: 14, hp: 340, limit: 2, hx: 0.9, hz: 0.9, h: 5.2, reach: 3.6 },
+  repair: { id: 'repair', name: 'Vehicle repair station', desc: 'Repairs friendly vehicles parked beside it.', cost: 80, time: 14, hp: 380, limit: 1, hx: 1.3, hz: 1.0, h: 1.6, reach: 4 },
+  shelter: { id: 'shelter', name: 'Spawn shelter', desc: 'A second place to deploy near the outpost.', cost: 60, time: 12, hp: 320, limit: 1, hx: 1.6, hz: 1.5, h: 2.0, reach: 4.4 },
+};
+export const STRUCT_IDS = Object.keys(STRUCTS) as StructKind[];
+export const BUILD = { radius: 60, refund: 0.5, max: 16, truckAmmo: 200, fobAmmo: 400, crateAmmo: 60, selfWork: 0.35, reserve: 70 };
 export const FOB_COST = 150;
 export const FOB_MAX_SUPPLY = 600;
 export const FOB_SPAWN_COST = 10;
@@ -179,6 +285,9 @@ export const FOB_MAX = 2;
 
 export const RADIO2 = {
   rally: ['Rally point is up.', 'Rally set, spawn on us.'],
+  bleeding: ['I am hit and out of bandages. Medic!', 'Need a medic over here, I cannot stop this.', 'Wounded, no dressings left. Medic!'],
+  patched: ['Patched up. Back in it.', 'Dressing is on. Good to go.'],
+  treating: ['Hold still, I have you.', 'Medic coming to you.'],
   rallyLost: ['Rally point overrun!', 'We lost the rally.'],
   fob: ['Outpost established.', 'Forward base is operational.'],
   fobLost: ['The outpost has been destroyed!', 'We lost the forward base.'],

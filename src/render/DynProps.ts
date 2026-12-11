@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { UNIT } from '../world/Geo';
+import { UNIT, release } from '../world/Geo';
 
 const solid = new THREE.MeshLambertMaterial();
 import type { DynamicWorld, Breakable, Pane } from '../world/Dynamic';
@@ -95,6 +95,7 @@ export class DynProps {
 
   dispose() {
     this.group.removeFromParent();
+    release(this.group);
     this.glass?.material && (this.glass.material as THREE.Material).dispose();
     for (const m of [this.boxes, this.cyls, this.glass, this.doors]) m?.dispose();
   }

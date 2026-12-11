@@ -1,16 +1,17 @@
 import * as THREE from 'three/webgpu';
 import { damp } from '../core/math';
 import { TEAMS, type ClassId } from '../config';
-import { GeoAcc, UNIT, sharedMat, recolor } from '../world/Geo';
+import { GeoAcc, UNIT, sharedMat, recolor, release } from '../world/Geo';
 import { cosmetic, type Look } from '../core/Career';
 import type { FlagView } from '../world/WorldBuilder';
-import type { Match, Sandbag, AmmoBox, Rally, Fob } from '../sim/Match';
+import type { Match, Sandbag, AmmoBox, Rally, Fob, Structure } from '../sim/Match';
+import { STRUCTS, type StructKind } from '../config';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import { SoldierRig } from './SoldierRig';
+import { ActorBatch } from './ActorBatch';
 
 /** soldiers nearer than this use the articulated rig; beyond it the four-piece model */
-const RIG_RANGE = 62;
 
 const SKIN = [0xc99b76, 0x8a5e3f, 0xe0b48c, 0x6b4630];
 const GUN = 0x26282a;
@@ -47,6 +48,10 @@ function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) 
     else if (pack === 'tools') a.box(0, 0.44, 0.2, 0.4, 0.16, 0.14, 0x6b5a3c).box(0, 0.24, 0.2, 0.4, 0.16, 0.14, 0x5b4a33).box(0.24, 0.3, 0.2, 0.04, 0.5, 0.04, 0x77797a);
     else if (cls === 'support') { a.box(0, 0.36, 0.25, 0.42, 0.5, 0.22, T.gear); a.box(0, 0.12, 0.27, 0.3, 0.16, 0.16, 0x4a5236); }
     else if (cls === 'medic') { a.box(0, 0.38, 0.22, 0.34, 0.4, 0.17, 0xe6e4da); a.box(0, 0.38, 0.31, 0.2, 0.07, 0.02, 0x3f9a55).box(0, 0.38, 0.31, 0.07, 0.2, 0.02, 0x3f9a55); }
+    else if (cls === 'leader') a.box(0, 0.4, 0.23, 0.3, 0.42, 0.18, 0x3a4034).box(0.11, 0.82, 0.28, 0.02, 0.62, 0.02, 0x1b1c1d);
+    else if (cls === 'marksman') a.box(0, 0.5, 0.14, 0.52, 0.3, 0.24, 0x3f4a34);
+    else if (cls === 'scout') a.box(0, 0.42, 0.17, 0.38, 0.22, 0.06, T.gear);
+    else if (cls === 'crewman') a.box(0, 0.4, -0.15, 0.36, 0.26, 0.05, 0x2c2f31);
     else a.box(0, 0.36, 0.22, 0.34, 0.42, 0.17, T.gear);
     if (cls === 'engineer') a.box(0.2, 0.1, 0.18, 0.1, 0.3, 0.08, 0xd9b23a);
     a.box(0, 0.74, 0, 0.2, 0.22, 0.22, SKIN[skin]);
@@ -60,6 +65,11 @@ function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) 
       a.box(0, 0.88, 0.01, 0.25, 0.17, 0.27, 0x7a6845).box(0, 0.975, 0, 0.06, 0.05, 0.24, 0x5b4a33).box(0, 0.79, 0.13, 0.25, 0.12, 0.04, 0x6b5a3c);
     }
     if (cls === 'engineer' && helmet === 'standard') a.box(0, 0.845, 0, 0.29, 0.035, 0.31, 0xd9b23a);
+    if (helmet === 'standard') {
+      if (cls === 'marksman') a.box(0, 0.86, 0.1, 0.36, 0.2, 0.2, 0x3f4a34);
+      else if (cls === 'scout') a.box(0, 0.85, 0, 0.44, 0.02, 0.46, 0x4a5236);
+      else if (cls === 'crewman') a.box(0, 0.89, 0.01, 0.3, 0.17, 0.32, 0x2c2f31);
+    }
     return a.build();
   });
 }
@@ -77,7 +87,8 @@ function armsGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
     a.box(0.25, -0.1, -0.2, 0.11, 0.11, 0.5, T.uniform, 0, 0.25, 0);
     a.box(-0.2, -0.1, -0.3, 0.11, 0.11, 0.62, T.uniform, 0, -0.5, 0);
     a.box(0.13, -0.14, -0.42, 0.09, 0.09, 0.1, SKIN[skin]).box(-0.03, -0.12, -0.6, 0.09, 0.09, 0.1, SKIN[skin]);
-    const lmg = cls === 'support', short = cls === 'medic';
+    const lmg = cls === 'support', short = cls === 'medic' || cls === 'scout';
+    if (cls === 'marksman') a.box(0.1, -0.02, -0.4, 0.045, 0.045, 0.3, 0x1b1c1d).box(0.1, -0.07, -1.2, 0.025, 0.025, 0.3, 0x1b1c1d);
     a.box(0.1, -0.1, -0.45, lmg ? 0.08 : 0.06, lmg ? 0.16 : 0.14, 0.52, GUN);
     a.box(0.1, -0.07, short ? -0.82 : -0.9, 0.03, 0.03, short ? 0.26 : 0.42, 0x1b1c1d);
     a.box(0.1, -0.11, -0.12, 0.05, 0.1, 0.22, lmg ? GUN : 0x3a3024);
@@ -319,22 +330,22 @@ export class EntityViews {
       const mesh = new THREE.Mesh(bagGeo, sharedMat);
       mesh.position.set(b.x, b.y - 0.1, b.z); mesh.rotation.y = b.yaw;
       mesh.castShadow = mesh.receiveShadow = true;
-      this.group.add(mesh); this.bags.set(b.id, mesh);
+      this.group.add(mesh); this.bags.set(b.id, mesh); this.batch?.adopt(mesh);
     });
-    m.ev.on('sandbagRemove', (b: Sandbag) => { const x = this.bags.get(b.id); if (x) { this.group.remove(x); this.bags.delete(b.id); } });
+    m.ev.on('sandbagRemove', (b: Sandbag) => { const x = this.bags.get(b.id); if (x) { this.batch?.release(x); this.group.remove(x); release(x); this.bags.delete(b.id); } });
     m.ev.on('ammoAdd', (b: AmmoBox) => {
       const mesh = new THREE.Mesh(ammoGeo, sharedMat);
       mesh.position.set(b.x, b.y, b.z); mesh.rotation.y = Math.random() * 3;
       mesh.castShadow = true;
-      this.group.add(mesh); this.boxes.set(b.id, mesh);
+      this.group.add(mesh); this.boxes.set(b.id, mesh); this.batch?.adopt(mesh);
     });
-    m.ev.on('ammoRemove', (b: AmmoBox) => { const x = this.boxes.get(b.id); if (x) { this.group.remove(x); this.boxes.delete(b.id); } });
+    m.ev.on('ammoRemove', (b: AmmoBox) => { const x = this.boxes.get(b.id); if (x) { this.batch?.release(x); this.group.remove(x); release(x); this.boxes.delete(b.id); } });
     m.ev.on('shot', (e: { s: Soldier }) => { const v = this.soldiers.find((q) => q.s === e.s); if (v) v.kick = 1; });
     const rallyGeo = cached('rally', () => new GeoAcc().box(0, 0.28, 0, 0.5, 0.56, 0.36, 0x4a5236).box(0, 0.6, 0.02, 0.44, 0.14, 0.3, 0x3a4129).box(0.2, 1.1, 0, 0.03, 1.6, 0.03, 0x8d9296).box(0.36, 1.72, 0, 0.3, 0.2, 0.02, 0x86e07f).box(-0.42, 0.12, 0.25, 0.3, 0.24, 0.3, 0x6b5a3a).build());
     m.ev.on('rallyAdd', (r: Rally) => {
       const mesh = new THREE.Mesh(rallyGeo, sharedMat);
       mesh.position.set(r.x, r.y, r.z); mesh.rotation.y = Math.random() * 6; mesh.castShadow = true;
-      this.group.add(mesh); this.extra.set(r.id, mesh);
+      this.group.add(mesh); this.extra.set(r.id, mesh); this.batch?.adopt(mesh);
     });
     const fobGeo = (team: number) => cached('fob' + team, () => {
       const T = TEAMS[team], canvas = team === 0 ? 0x66704f : 0xa89668, a = new GeoAcc();
@@ -353,17 +364,57 @@ export class EntityViews {
     m.ev.on('fobAdd', (f: Fob) => {
       const mesh = new THREE.Mesh(fobGeo(f.team), sharedMat);
       mesh.position.set(f.x, f.y - 0.05, f.z); mesh.rotation.y = f.yaw; mesh.castShadow = mesh.receiveShadow = true;
-      this.group.add(mesh); this.extra.set(f.id, mesh);
+      this.group.add(mesh); this.extra.set(f.id, mesh); this.batch?.adopt(mesh);
     });
-    const drop = (e: { id: number }) => { const x = this.extra.get(e.id); if (x) { this.group.remove(x); this.extra.delete(e.id); } };
+    const structGeo = (kind: StructKind, team: number) => cached('st' + kind + team, () => {
+      const T = TEAMS[team], canvas = team === 0 ? 0x66704f : 0xa89668, a = new GeoAcc();
+      if (kind === 'wall') { for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) a.box(-1.5 + i + (r & 1 ? 0.12 : 0), 0.19 + r * 0.37, 0, 0.98, 0.37, 0.8 - r * 0.08, (i + r) & 1 ? 0xb5a57a : 0xa39369); }
+      else if (kind === 'barrier') { for (const x of [-1.07, 0, 1.07]) a.box(x, 1.05, 0, 1.02, 2.1, 0.86, x ? 0x8b8d8a : 0x7f8280).box(x, 0.12, 0, 1.06, 0.24, 1.0, 0x6d6f6c).box(x, 1.9, 0, 0.5, 0.12, 0.9, T.accent); }
+      else if (kind === 'crate') { a.box(0, 0.4, 0, 1.6, 0.8, 1.2, 0x4a5236).box(0, 0.84, 0, 1.66, 0.08, 1.26, 0x3a4129).box(-0.35, 1.0, 0.1, 0.5, 0.24, 0.34, 0x6b5a3a).box(0.35, 0.98, -0.1, 0.44, 0.2, 0.3, 0x2c2f31).box(0, 0.4, 0.61, 0.5, 0.3, 0.02, 0xd9b23a); }
+      else if (kind === 'medstation') {
+        a.box(0, 1.95, 0.66, 3.0, 0.07, 1.5, 0xdcd9cf, 0.42, 0, 0).box(0, 1.95, -0.66, 3.0, 0.07, 1.5, 0xdcd9cf, -0.42, 0, 0);
+        for (const [x, z] of [[-1.45, -1.25], [1.45, -1.25], [-1.45, 1.25], [1.45, 1.25]]) a.box(x, 0.85, z, 0.07, 1.7, 0.07, 0x5a4a32);
+        a.box(0, 0.42, 0, 1.9, 0.1, 0.7, 0x8d9296).box(-0.8, 0.2, 0, 0.06, 0.4, 0.6, 0x5c6063).box(0.8, 0.2, 0, 0.06, 0.4, 0.6, 0x5c6063);
+        a.box(1.0, 0.35, -0.9, 0.7, 0.7, 0.5, 0xe9e7e0).box(1.0, 0.45, -0.64, 0.3, 0.09, 0.02, 0x3f9a56).box(1.0, 0.45, -0.64, 0.09, 0.3, 0.02, 0x3f9a56);
+      } else if (kind === 'tower') {
+        for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) a.box(x, 2.6, z, 0.12, 5.2, 0.12, 0x5a4a32);
+        a.box(0, 3.3, 0, 1.9, 0.1, 1.9, 0x6b5a3a).box(0, 5.25, 0, 2.2, 0.08, 2.2, canvas).box(0, 1.4, -0.8, 1.7, 0.07, 0.07, 0x5a4a32, 0, 0, 0.6).box(0, 1.4, 0.8, 1.7, 0.07, 0.07, 0x5a4a32, 0, 0, -0.6);
+        for (const [x, z, sx, sz] of [[0, -0.9, 1.9, 0.06], [0, 0.9, 1.9, 0.06], [-0.9, 0, 0.06, 1.9], [0.9, 0, 0.06, 1.9]]) a.box(x, 3.85, z, sx, 0.9, sz, 0x4a5236);
+        a.box(0.5, 4.45, 0, 0.14, 0.14, 0.4, 0x2c2f31);
+      } else if (kind === 'repair') {
+        a.box(0, 0.8, 0.5, 2.4, 0.1, 0.8, 0x6b5a3a).box(-1.1, 0.4, 0.5, 0.1, 0.8, 0.7, 0x5c6063).box(1.1, 0.4, 0.5, 0.1, 0.8, 0.7, 0x5c6063);
+        a.box(-0.5, 1.0, 0.5, 0.6, 0.3, 0.4, 0xb5412f).box(0.6, 0.95, 0.5, 0.4, 0.2, 0.3, 0x2c2f31).box(0.9, 0.3, -0.5, 0.6, 0.6, 0.6, 0x3d5a80).box(-0.8, 0.25, -0.5, 0.5, 0.5, 0.5, 0x4a5236);
+        a.box(-1.2, 0.8, -0.5, 0.1, 1.6, 0.1, 0x8d9296).box(-0.7, 1.6, -0.5, 1.1, 0.08, 0.08, 0xd9b23a);
+      } else {
+        a.box(0.8, 1.6, 0, 1.9, 0.08, 3.0, canvas, 0, 0, -0.5).box(-0.8, 1.6, 0, 1.9, 0.08, 3.0, canvas, 0, 0, 0.5).box(-1.55, 0.45, 0, 0.08, 0.9, 3.0, canvas).box(1.55, 0.45, 0, 0.08, 0.9, 3.0, canvas);
+        a.box(0, 1.15, 1.5, 0.06, 2.3, 0.06, 0x5a4a32).box(0, 1.15, -1.5, 0.06, 2.3, 0.06, 0x5a4a32).box(0.35, 2.15, 1.5, 0.6, 0.38, 0.03, T.accent).box(0, 0.18, 0, 1.6, 0.3, 0.6, 0x4a5236);
+      }
+      return a.build();
+    });
+    m.ev.on('structAdd', (st: Structure) => {
+      const mesh = new THREE.Mesh(structGeo(st.kind, st.team), sharedMat);
+      mesh.position.set(st.x, st.y - 0.08, st.z); mesh.rotation.y = st.yaw; mesh.scale.y = 0.2; mesh.castShadow = mesh.receiveShadow = true;
+      this.group.add(mesh); this.extra.set(st.id, mesh); this.batch?.adopt(mesh); this.frames.set(st, mesh);
+    });
+    m.ev.on('structDone', (st: Structure) => { const x = this.frames.get(st); if (x) { x.scale.y = 1; this.frames.delete(st); } });
+    m.ev.on('structRemove', (st: Structure) => { this.frames.delete(st); });
+    const drop = (e: { id: number }) => { const x = this.extra.get(e.id); if (x) { this.batch?.release(x); this.group.remove(x); release(x); this.extra.delete(e.id); } };
     m.ev.on('rallyRemove', drop);
     m.ev.on('fobRemove', drop);
+    m.ev.on('structRemove', drop);
     const ng = cached('nade', () => new GeoAcc().prim(UNIT.ico, 0, 0, 0, 0.16, 0.2, 0.16, 0x3d4a32).box(0, 0.12, 0, 0.05, 0.06, 0.05, 0x8d9296).build());
     for (let i = 0; i < 10; i++) { const n = new THREE.Mesh(ng, sharedMat); n.visible = false; this.group.add(n); this.nades.push(n); }
+    if (EntityViews.batching) { this.batch = new ActorBatch(scene, this.group); this.batch.adopt(this.group); }
   }
+  /** merged drawing of all actors; ?nobatch turns it off for comparison */
+  static batching = typeof location === 'undefined' || !/[?&]nobatch\b/.test(location.search);
+  batch: ActorBatch | null = null;
 
   dispose() {
+    if (this.ghost) { this.ghost.parent?.remove(this.ghost); this.ghost.geometry.dispose(); this.ghostMat!.dispose(); this.ghost = null; }
+    this.batch?.dispose(); this.batch = null;
     this.scene.remove(this.group);
+    release(this.group);
     // free GPU buffers; shared geometry re-uploads on next use
     this.group.traverse((o) => { (o as THREE.Mesh).geometry?.dispose(); });
     for (const f of this.flags) { f.mat.color.set(0xd8d8d8); f.mesh.position.y = f.baseY + 3; }
@@ -373,8 +424,27 @@ export class EntityViews {
   private night = false;
   private rigIn = { dt: 0, t: 0, lie: 0, prone: 0, crouch: 0, move: 0, kick: 0, reviving: false, ground: (x: number, z: number) => this.m.terrain.heightAt(x, z) };
 
+  /** unfinished structures: they rise out of the ground as they are built */
+  private frames = new Map<Structure, THREE.Mesh>();
+  private ghost: THREE.Mesh | null = null;
+  private ghostMat: THREE.MeshBasicMaterial | null = null;
+  /** The placement preview: a see-through block the size of the structure, green where it can go and red where it cannot. */
+  setGhost(kind: StructKind | null, x = 0, z = 0, yaw = 0, ok = false) {
+    if (!kind) { if (this.ghost) this.ghost.visible = false; return; }
+    if (!this.ghost) {
+      this.ghostMat = new THREE.MeshBasicMaterial({ color: 0x66ff88, transparent: true, opacity: 0.4, depthWrite: false });
+      this.ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.ghostMat);
+      this.ghost.renderOrder = 5; this.group.parent!.add(this.ghost);
+    }
+    const d = STRUCTS[kind], y = this.m.terrain.heightAt(x, z);
+    this.ghost.visible = true;
+    this.ghost.position.set(x, y + d.h / 2, z); this.ghost.rotation.y = yaw; this.ghost.scale.set(d.hx * 2, d.h, d.hz * 2);
+    this.ghostMat!.color.setHex(ok ? 0x66ff88 : 0xff5a44);
+  }
+
   update(dt: number, cam: THREE.Camera) {
     const m = this.m;
+    for (const [st, mesh] of this.frames) mesh.scale.y = 0.2 + 0.8 * st.progress;
     this.night = m.battle.time === 'night';
     this.t += dt;
     const cx = cam.position.x, cz = cam.position.z;
@@ -390,8 +460,8 @@ export class EntityViews {
       v.root.position.copy(s.pos);
       v.root.rotation.y = s.yaw;
       const d2 = (s.pos.x - cx) ** 2 + (s.pos.z - cz) ** 2;
-      const far = d2 > 230 * 230;
-      const near = d2 < RIG_RANGE * RIG_RANGE;
+      const far = d2 > m.scale.drawRange * m.scale.drawRange;
+      const near = d2 < m.scale.rigRange * m.scale.rigRange;
       if (v.rig) v.rig.root.visible = near;
       v.body.visible = !near;
       const down = s.state !== 'alive';
@@ -410,7 +480,7 @@ export class EntityViews {
       v.body.position.z = pk * 0.7;
       if (s.state === 'dead' && s.deadT > 6) v.root.position.y -= (s.deadT - 6) * 0.25;
       if (near) {
-        if (!v.rig) { v.rig = new SoldierRig(s, v.look); v.root.add(v.rig.root); }
+        if (!v.rig) { v.rig = new SoldierRig(s, v.look); v.root.add(v.rig.root); this.batch?.adopt(v.rig.root); }
         const I = this.rigIn;
         I.dt = dt; I.t = m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
         v.rig.update(s, I);
@@ -453,7 +523,8 @@ export class EntityViews {
       if (vv.turret && vv.barrel) { vv.turret.rotation.y = v.turretYaw - v.yaw; vv.barrel.rotation.x = v.turretPitch - v.pitch * Math.cos(v.turretYaw - v.yaw); }
       if (vv.burnt === v.alive) {
         vv.burnt = !v.alive;
-        for (const p of vv.parts) p.material = vv.burnt ? burntMat : sharedMat;
+        if (this.batch) for (const p of vv.parts) this.batch.tint(p, vv.burnt ? 0x3a3632 : 0xffffff);
+        else for (const p of vv.parts) p.material = vv.burnt ? burntMat : sharedMat;
       }
     }
     for (let i = 0; i < this.nades.length; i++) {
@@ -465,6 +536,8 @@ export class EntityViews {
     for (let i = 0; i < m.objectives.length; i++) {
       const o = m.objectives[i], f = this.flags[o.defIdx];
       if (!f) continue;
+      // an objective your side has not found yet flies a plain, lowered flag
+      if (!m.known(o, m.player.team)) { f.mat.color.set(0xd8d8d8); f.mesh.position.y = f.baseY + 2.6; continue; }
       const k = Math.abs(o.control);
       const side = o.control < 0 ? 0 : 1;
       f.mat.color.set(k < 0.05 ? 0xd8d8d8 : TEAMS[side].accent);
@@ -473,5 +546,6 @@ export class EntityViews {
       f.mesh.rotation.y = Math.sin(this.t * 2.2 + i) * 0.22;
       f.mesh.scale.x = 2.2 + Math.sin(this.t * 5 + i * 2) * 0.08;
     }
+    this.batch?.sync();
   }
 }

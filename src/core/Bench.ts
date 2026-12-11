@@ -25,7 +25,8 @@ export interface BenchSuite { version: string; backend: string; quality: string;
 
 export const BENCH_KEY = 'frontline.bench.v1';
 export const SUITE_MAPS = ['valley', 'coast', 'dust', 'iron', 'frost'];
-export const SUITE_SIZES = [12, 20];
+/** every battle preset, including the experimental large ones */
+export const SUITE_SIZES = [6, 12, 20, 32, 50];
 
 const pct = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * p))] ?? 0; };
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);

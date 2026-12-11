@@ -39,6 +39,9 @@ function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) 
     for (const x of [-0.11, 0, 0.11]) a.box(x, 0.3, -0.155, 0.085, 0.14, 0.045, pouch);
     a.box(0.25, 0.5, 0, 0.14, 0.12, 0.2, T.uniform).box(-0.25, 0.5, 0, 0.14, 0.12, 0.2, T.uniform);
     a.box(0.325, 0.47, 0, 0.02, 0.1, 0.12, T.accent).box(-0.325, 0.47, 0, 0.02, 0.1, 0.12, T.accent);
+    // insignia: the Coalition wears a square chest badge, the Pact a chevron on the left sleeve
+    if (team === 0) a.box(-0.12, 0.5, -0.14, 0.07, 0.07, 0.01, T.accent).box(-0.12, 0.5, -0.141, 0.035, 0.035, 0.01, 0xe6e4da);
+    else a.box(-0.33, 0.4, -0.02, 0.012, 0.03, 0.1, 0xe6e4da, 0.6, 0, 0).box(-0.33, 0.4, 0.06, 0.012, 0.03, 0.1, 0xe6e4da, -0.6, 0, 0);
     a.box(0, 0.58, 0, 0.1, 0.08, 0.1, SKIN[skin]);
     // faction silhouette: the Coalition wears hard shoulder armour, the Federation a wrapped scarf and a thigh rig
     if (team === 0) a.box(0.27, 0.565, 0, 0.17, 0.05, 0.23, T.gear).box(-0.27, 0.565, 0, 0.17, 0.05, 0.23, T.gear).box(0, 0.53, 0.1, 0.3, 0.1, 0.06, T.gear);
@@ -51,6 +54,10 @@ function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) 
     else if (cls === 'support') a.box(0, 0.36, 0.25, 0.42, 0.5, 0.22, T.gear).box(0, 0.12, 0.27, 0.3, 0.16, 0.16, 0x4a5236).box(0, 0.66, 0.25, 0.34, 0.1, 0.16, 0x6b6a4a).box(0.05, 0.4, -0.15, 0.36, 0.05, 0.03, 0xb08d3c, 0, 0, 0.5);
     else if (cls === 'medic') a.box(0, 0.38, 0.22, 0.34, 0.4, 0.17, 0xe6e4da).box(0, 0.38, 0.31, 0.2, 0.07, 0.02, 0x3f9a55).box(0, 0.38, 0.31, 0.07, 0.2, 0.02, 0x3f9a55).box(-0.2, 0.1, 0.06, 0.1, 0.16, 0.16, 0xe6e4da);
     else if (cls === 'engineer') a.box(0, 0.36, 0.22, 0.36, 0.4, 0.17, T.gear).box(0.2, 0.34, 0.22, 0.05, 0.6, 0.05, 0x77797a).box(0.2, 0.66, 0.22, 0.12, 0.05, 0.16, 0x4a4d50).box(0, 0.13, 0.13, 0.4, 0.09, 0.08, 0xd9b23a);
+    else if (cls === 'leader') a.box(0, 0.4, 0.23, 0.3, 0.42, 0.18, 0x3a4034).box(0.11, 0.82, 0.28, 0.015, 0.62, 0.015, STEEL).box(-0.08, 0.63, 0.25, 0.08, 0.05, 0.08, STEEL).box(0.1, 0.36, -0.16, 0.12, 0.07, 0.06, 0x232527);
+    else if (cls === 'marksman') a.box(0, 0.4, 0.2, 0.3, 0.3, 0.12, T.gear).box(0, 0.6, 0.16, 0.5, 0.16, 0.2, dark(T.uniform, 0.8)).box(0.2, 0.44, 0.12, 0.14, 0.3, 0.2, dark(T.uniform, 0.8)).box(-0.2, 0.44, 0.12, 0.14, 0.3, 0.2, dark(T.uniform, 0.8));
+    else if (cls === 'scout') a.box(0, 0.42, 0.17, 0.38, 0.22, 0.06, T.gear).box(0.14, 0.2, 0.19, 0.1, 0.12, 0.08, 0x4a5236).box(0, 0.34, -0.16, 0.14, 0.07, 0.07, 0x232527).box(0, 0.47, -0.15, 0.02, 0.2, 0.02, 0x232527);
+    else if (cls === 'crewman') a.box(0, 0.4, -0.15, 0.36, 0.26, 0.05, 0x2c2f31).box(0.17, 0.12, 0.1, 0.1, 0.16, 0.14, 0x2c2f31).box(0, 0.52, 0.15, 0.3, 0.1, 0.05, 0x2c2f31);
     else a.box(0, 0.36, 0.22, 0.34, 0.42, 0.17, T.gear).box(0, 0.62, 0.22, 0.3, 0.1, 0.14, 0x6b6a4a).box(0.19, 0.3, 0.22, 0.06, 0.2, 0.1, pouch);
     return a;
   });
@@ -73,6 +80,13 @@ function headGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
       // tall ridged helmet with goggles pushed up and a neck cloth
       a.box(0, 0.275, 0.01, 0.25, 0.17, 0.27, 0x7a6845).box(0, 0.37, 0, 0.06, 0.05, 0.24, 0x5b4a33).box(0, 0.18, 0.13, 0.25, 0.14, 0.04, 0x6b5a3c);
       a.box(0, 0.3, -0.135, 0.2, 0.055, 0.03, 0x232527).box(0, 0.3, -0.15, 0.16, 0.035, 0.01, 0x6f8a9a);
+    }
+    if (helmet === 'standard') {
+      // role headgear: a headset for the leader, a veil for the marksman, a brimmed hat for the scout, a padded crew helmet for vehicle crews
+      if (cls === 'leader') a.box(0.155, 0.16, 0, 0.03, 0.1, 0.1, 0x1b1c1d).box(0.13, 0.09, -0.09, 0.02, 0.02, 0.12, 0x1b1c1d).box(0, 0.345, 0, 0.3, 0.02, 0.04, 0x1b1c1d);
+      else if (cls === 'marksman') a.box(0, 0.25, 0.1, 0.36, 0.2, 0.2, dark(T.uniform, 0.8)).box(0, 0.36, 0.02, 0.3, 0.05, 0.3, dark(T.uniform, 0.8));
+      else if (cls === 'scout') a.box(0, 0.24, 0, 0.44, 0.02, 0.46, dark(T.uniform, 0.9)).box(0, 0.34, 0, 0.24, 0.04, 0.26, dark(T.uniform, 0.9));
+      else if (cls === 'crewman') a.box(0, 0.28, 0.01, 0.3, 0.17, 0.32, 0x2c2f31).box(0.15, 0.14, 0.02, 0.06, 0.14, 0.14, 0x232527).box(-0.15, 0.14, 0.02, 0.06, 0.14, 0.14, 0x232527).box(0, 0.37, 0, 0.1, 0.03, 0.3, 0x3a3d40);
     }
     if (cls === 'engineer' && helmet === 'standard') a.box(0, 0.235, 0, 0.29, 0.035, 0.31, 0xd9b23a);
     if (cls === 'medic' && helmet === 'standard') a.box(0.142, 0.27, 0, 0.01, 0.07, 0.07, 0xe6e4da).box(-0.142, 0.27, 0, 0.01, 0.07, 0.07, 0xe6e4da);
@@ -104,11 +118,18 @@ function gunGeo(cls: ClassId) {
     if (cls === 'support') {
       a.box(0, 0.04, -0.14, 0.065, 0.11, 0.5, GUN).box(0, 0.05, -0.5, 0.05, 0.06, 0.28, 0x3a3d40).box(0, 0.055, -0.82, 0.024, 0.024, 0.36, STEEL).box(0, 0.03, 0.24, 0.05, 0.11, 0.28, 0x5a4632);
       a.box(0, -0.09, -0.14, 0.13, 0.14, 0.15, 0x4a5236).box(0, -0.07, 0.03, 0.04, 0.12, 0.05, GUN).box(0.03, -0.1, -0.74, 0.014, 0.2, 0.014, STEEL, 0, 0, -0.3).box(-0.03, -0.1, -0.74, 0.014, 0.2, 0.014, STEEL, 0, 0, 0.3).box(0, 0.12, -0.12, 0.03, 0.04, 0.1, STEEL);
+    } else if (cls === 'marksman') {
+      // long barrel, wooden stock, telescopic sight
+      a.box(0, 0.04, -0.1, 0.05, 0.095, 0.42, GUN).box(0, 0.045, -0.44, 0.042, 0.06, 0.3, 0x5a4632).box(0, 0.055, -0.82, 0.02, 0.02, 0.5, STEEL).box(0, 0.03, 0.26, 0.045, 0.11, 0.32, 0x5a4632);
+      a.box(0, 0.135, -0.14, 0.045, 0.045, 0.3, 0x1b1c1d).box(0, 0.135, -0.3, 0.06, 0.06, 0.04, 0x1b1c1d).box(0, -0.08, -0.12, 0.03, 0.12, 0.07, STEEL).box(0, -0.07, 0.02, 0.04, 0.12, 0.05, GUN, 0.25, 0, 0);
+    } else if (cls === 'scout') {
+      // stubby automatic with a folding stock
+      a.box(0, 0.04, -0.06, 0.05, 0.1, 0.26, GUN).box(0, 0.05, -0.26, 0.03, 0.03, 0.16, STEEL).box(0, 0.06, 0.16, 0.02, 0.02, 0.2, STEEL).box(0, -0.13, -0.04, 0.03, 0.22, 0.045, STEEL).box(0, -0.07, 0.04, 0.04, 0.12, 0.05, GUN, 0.25, 0, 0).box(0, 0.11, -0.06, 0.03, 0.035, 0.08, STEEL);
     } else if (cls === 'medic') {
       a.box(0, 0.04, -0.08, 0.05, 0.1, 0.32, 0x3d4a3a).box(0, 0.045, -0.3, 0.04, 0.055, 0.16, GUN).box(0, 0.05, -0.44, 0.02, 0.02, 0.14, STEEL).box(0, 0.035, 0.17, 0.03, 0.06, 0.2, GUN);
       a.box(0, -0.12, -0.1, 0.03, 0.2, 0.045, STEEL).box(0, -0.07, 0.02, 0.04, 0.12, 0.05, GUN).box(0, 0.11, -0.08, 0.03, 0.035, 0.08, STEEL);
     } else {
-      const eng = cls === 'engineer';
+      const eng = cls === 'engineer' || cls === 'crewman';
       a.box(0, 0.04, -0.1, 0.05, 0.1, 0.4, GUN).box(0, 0.045, -0.4, 0.046, 0.068, eng ? 0.2 : 0.26, eng ? 0x3a3d40 : 0x4c5340).box(0, 0.055, eng ? -0.58 : -0.66, 0.022, 0.022, eng ? 0.18 : 0.28, STEEL).box(0, 0.055, eng ? -0.68 : -0.8, 0.03, 0.03, 0.05, STEEL);
       a.box(0, 0.03, 0.22, 0.045, 0.1, 0.26, eng ? GUN : 0x4c5340).box(0, -0.1, -0.12, 0.035, 0.17, 0.07, STEEL, -0.15, 0, 0).box(0, -0.07, 0.02, 0.04, 0.12, 0.05, GUN, 0.25, 0, 0).box(0, 0.115, -0.12, 0.03, 0.04, 0.09, STEEL).box(0, 0.1, -0.5, 0.012, 0.05, 0.012, STEEL);
     }
@@ -275,7 +296,7 @@ export class SoldierRig {
     // ---- hands
     const R = this.hand[1], Lh = this.hand[0];
     R.set(0, -0.03, 0.02).applyMatrix4(g.matrix);
-    Lh.set(0, 0.0, s.cls === 'medic' ? -0.24 : -0.34).applyMatrix4(g.matrix);
+    Lh.set(0, 0.0, s.cls === 'medic' || s.cls === 'scout' ? -0.24 : -0.34).applyMatrix4(g.matrix);
     if (rk > 0.01) { _t.set(-0.12, 0.12, -0.16); Lh.lerp(_t, rk * (0.5 + 0.5 * reloadSwing)); }
     if (cl > 0.01) {
       const up = this.climbK >= this.reviveK;

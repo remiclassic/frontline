@@ -22,6 +22,8 @@ export class Input {
   /** when set, the next key press is handed to this instead of the game (key rebinding) */
   capture: ((code: string) => void) | null = null;
   padSens = 1;
+  /** mouse wheel notches this frame (+ down, − up) */
+  wheel = 0;
   padActive = false;
   private padHeld = new Set<string>();
   private padBtn = [false, false];
@@ -30,7 +32,7 @@ export class Input {
 
   constructor(private el: HTMLElement) {
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Tab' || e.code === 'F3' || e.code === 'Space' || e.code.startsWith('Arrow') || (e.ctrlKey && this.active)) e.preventDefault();
+      if (e.code === 'Tab' || e.code === 'F3' || e.code === 'Space' || e.code.startsWith('Arrow') || ((e.ctrlKey || e.altKey || e.code === 'AltLeft') && this.active)) e.preventDefault();
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.repeat) return;
       if (this.capture) { const c = this.capture; this.capture = null; e.preventDefault(); c(e.code); return; }
@@ -56,6 +58,9 @@ export class Input {
     });
     document.addEventListener('mouseup', (e) => { if (e.button <= 2) this.buttons[e.button] = false; });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('wheel', (e) => { if (this.active && e.deltaY) this.wheel += Math.sign(e.deltaY); }, { passive: true });
+    // the middle button is a key like any other (spotting), and must not start the browser's auto-scroll
+    document.addEventListener('mousedown', (e) => { if (this.active && e.button === 1) { e.preventDefault(); this.pressed.add('KeyY'); } });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.el;
       if (!this.locked) { this.buttons.fill(false); }
@@ -113,5 +118,6 @@ export class Input {
     this.mouseDX = 0;
     this.mouseDY = 0;
     this.btnPressed.fill(false);
+    this.wheel = 0;
   }
 }

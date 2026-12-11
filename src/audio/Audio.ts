@@ -318,18 +318,20 @@ export class AudioManager {
    * Radio voice: no words, but it sounds spoken. A buzzy carrier is shaped by two moving formant filters,
    * one syllable at a time, inside a narrow radio band with squelch at both ends. The words are in the subtitle.
    */
-  radio(len: number, voice = 0) {
+  /** A burst of radio chatter. Each faction has its own set: the Coalition on a brighter, cleaner channel, the Pact lower and rougher. */
+  radio(len: number, voice = 0, faction = 0) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t0 = ctx.currentTime + 0.05;
     const syll = clamp(Math.round(len / 4.5), 3, 14), sd = 0.115;
     const dur = syll * sd + 0.1;
     const out = ctx.createGain(); out.gain.value = 0.5;
-    const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = 1500; band.Q.value = 0.7;
+    const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = faction ? 1150 : 1500; band.Q.value = faction ? 1.1 : 0.7;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420;
     band.connect(hp); hp.connect(out); out.connect(this.buses.radio);
     const car = ctx.createOscillator(); car.type = 'sawtooth';
-    const pitch = [108, 132, 96, 150][voice % 4] * (0.96 + Math.random() * 0.08);
+    const pitch = [108, 132, 96, 150][voice % 4] * (faction ? 0.86 : 1) * (0.96 + Math.random() * 0.08);
+    if (faction) car.type = 'square';
     const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 5;
     const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 7;
     const env = ctx.createGain(); env.gain.value = 0;

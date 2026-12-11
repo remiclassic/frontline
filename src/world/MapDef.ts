@@ -1,4 +1,5 @@
 import type { Weather, TimeOfDay } from '../config';
+import type { MapLayer } from './Layers';
 
 /** What gets built at a capture point. */
 export type SiteKind = 'farm' | 'radio' | 'village' | 'bridge' | 'depot' | 'outpost' | 'compound' | 'blocks' | 'ruins';
@@ -66,4 +67,6 @@ export interface MapDef {
   groves?: { x: number; z: number; r: number; clear?: boolean }[];
   /** editor: extra vehicle spawns placed by hand, on top of the ones parked at each headquarters */
   spawns?: { team: number; type: VehicleKind; x: number; z: number; yaw: number }[];
+  /** map layers made in the editor, on top of the six standard ones every map gets */
+  layers?: MapLayer[];
 }

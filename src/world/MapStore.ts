@@ -1,3 +1,4 @@
+import { cleanLayer, type MapLayer } from './Layers';
 import type { MapDef } from './MapDef';
 
 const KEY = 'frontline.maps.v1';
@@ -26,7 +27,7 @@ const PROPS = ['tower', 'wreck', 'checkpoint', 'house', 'ruin', 'wall', 'fence',
 const SITES = ['farm', 'radio', 'village', 'bridge', 'depot', 'outpost', 'compound', 'blocks', 'ruins'];
 const TREES = ['pine', 'broad', 'snowpine', 'palm', 'cactus', 'dead'];
 const VEHS = ['rover', 'apc', 'truck', 'tank', 'atv', 'medic', 'heli', 'boat'];
-const MODE_LIST = ['conquest', 'koth', 'tdm', 'aas', 'invasion', 'frontlines', 'convoy', 'survival', 'sandbox'];
+const MODE_LIST = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'frontlines', 'convoy', 'survival', 'sandbox'];
 const PAL = ['grassA', 'grassB', 'dry', 'forest', 'dirt', 'dirtDark', 'rock', 'rockHi', 'sand', 'wet', 'fieldA', 'fieldB', 'fieldC', 'hq', 'village', 'depot', 'farm', 'trench', 'peak'];
 const pick = <T extends string>(v: unknown, list: string[], def: T) => (typeof v === 'string' && list.includes(v) ? (v as T) : def);
 
@@ -111,6 +112,9 @@ export function normalizeMap(raw: unknown): MapDef | null {
   if (!def.buildings.walls.length) def.buildings.walls = b.buildings.walls;
   if (!def.buildings.roofs.length) def.buildings.roofs = b.buildings.roofs;
   if (!def.modes.length) def.modes = ['conquest'];
+  // layers are optional: maps from 0.4 have none, and an empty list is not written back
+  const layers = arr(r.layers).slice(0, 24).map((l) => cleanLayer(l, def.objectives.length)).filter((l): l is MapLayer => !!l);
+  if (layers.length) def.layers = layers;
   for (const k of PAL) if (typeof r.palette?.[k] === 'number') (def.palette as Record<string, number>)[k] = num(r.palette[k], 0, 0, 0xffffff);
   if (t.ridge) def.terrain.ridge = { amp: num(t.ridge.amp, 10, 0, 60), freq: num(t.ridge.freq, 0.01, 0.002, 0.04) };
   if (t.dunes) def.terrain.dunes = { amp: num(t.dunes.amp, 1, 0, 6), len: num(t.dunes.len, 14, 4, 60) };

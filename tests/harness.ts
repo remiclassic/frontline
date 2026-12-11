@@ -37,10 +37,11 @@ export function match(w: World, battle: Partial<BattleConfig> = {}, opts: { team
   return new Match(w.terrain, w.col, w.nav, { playerTeam: opts.team ?? 0, playerClass: opts.cls ?? 'rifleman', training: !!opts.training, battle: { ...DEFAULT_BATTLE, map: w.def.id, ...battle } }, w.builder.vehicleSpawns, w.builder.dyn);
 }
 
-/** Remove colliders a match added (sandbags, outposts) so the cached world stays clean. */
+/** Remove colliders a match added (sandbags, outposts, structures) so the cached world stays clean. */
 export function cleanup(w: World, m: Match) {
   for (const b of m.sandbags) w.col.remove(b.col);
   for (const f of m.fobs) for (const c of f.cols) w.col.remove(c);
+  for (const st of m.built) w.col.remove(st.col);
 }
 
 export function run(m: Match, seconds: number, dt = 0.05) {

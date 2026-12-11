@@ -7,8 +7,8 @@ import { TEAMS } from '../config';
 import { Terrain } from './Terrain';
 import { ColliderWorld, MAT_STONE, MAT_WOOD, MAT_METAL, MAT_SAND } from './Colliders';
 import { NavGrid } from './NavGrid';
-import { GeoAcc, UNIT, sharedMat } from './Geo';
-import { MAP, HQ, OBJ_DEFS, BRIDGE, MAP_HALF, WORLD_HALF, WATER_Y, TRENCHES, FIELDS, siteDist, forestMask, roadDist, trenchDist, riverX, type ObjectiveDef } from './Layout';
+import { GeoAcc, UNIT, sharedMat, release } from './Geo';
+import { sideSign, MAP, HQ, OBJ_DEFS, BRIDGE, MAP_HALF, WORLD_HALF, WATER_Y, TRENCHES, FIELDS, siteDist, forestMask, roadDist, trenchDist, riverX, type ObjectiveDef } from './Layout';
 import type { Prop, VehicleKind } from './MapDef';
 import { VEHICLE_SPECS } from '../sim/Vehicle';
 
@@ -483,7 +483,7 @@ export class WorldBuilder {
 
   private buildHQ(team: number) {
     const { x, z } = HQ[team];
-    const sg = team === 0 ? 1 : -1;
+    const sg = sideSign(team);
     const T = TEAMS[team];
     const face = -sg * Math.PI / 2; // door / vehicle yaw facing the battlefield
     const canvas = team === 0 ? 0x66704f : 0xa89668;
@@ -510,7 +510,7 @@ export class WorldBuilder {
   /** Vehicle bays are chosen last, once every building, tree and rock is in place, so nothing is parked inside scenery. */
   private placeVehicles(team: number) {
     const { x, z } = HQ[team];
-    const sg = team === 0 ? 1 : -1;
+    const sg = sideSign(team);
     const face = -sg * Math.PI / 2;
     const bays = [[3, -9], [3, -15], [4, 14], [12, 7.5], [40, -16], [42, 14], [50, -30], [54, 30], [66, 0]];
     let bi = 0;
@@ -530,7 +530,7 @@ export class WorldBuilder {
       }
       if (type === 'heli') {
         // a marked pad set back from the vehicle park
-        const zs = team === 0 ? 1 : -1;
+        const zs = sideSign(team);
         let hx = x + 20 * sg, hz = z + 46 * zs;
         for (const [ox, oz] of [[-34, 34], [20, 46], [-20, 46], [34, 52], [20, -48], [-20, -46], [60, 42], [60, -42], [90, 30], [100, 0]]) {
           const cx = x + ox * sg, cz = z + oz * zs;
@@ -1001,6 +1001,7 @@ export class WorldBuilder {
   /** Remove everything this builder added to the scene and free its GPU buffers. */
   dispose() {
     this.group.removeFromParent();
+    release(this.group);
     this.shoreTex?.dispose();
     this.group.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (m === this.water) (m.material as THREE.Material).dispose(); });
   }

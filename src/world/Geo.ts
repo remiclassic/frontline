@@ -88,6 +88,19 @@ export class GeoAcc {
   }
 }
 
+/**
+ * Tell the renderer that everything under `root` is gone for good.
+ *
+ * The renderer keeps a record (and a GPU uniform buffer) for every mesh it has drawn, and only lets go of it when the
+ * mesh itself announces `dispose`. Disposing the geometry is not enough, and the materials here are shared and never
+ * disposed, so without this every mesh ever removed from the scene stays in memory. Call it wherever meshes are
+ * removed and not reused.
+ */
+export function release(root: THREE.Object3D | null | undefined) {
+  if (!root) return;
+  root.traverse((o) => { (o as unknown as THREE.EventDispatcher<{ dispose: object }>).dispatchEvent({ type: 'dispose' }); });
+}
+
 /** Shared material for all vertex-coloured static + character geometry. */
 export { actorMat as sharedMat } from '../render/Look';
 

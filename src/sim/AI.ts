@@ -1,7 +1,7 @@
-import { SQUAD_NAMES } from '../config';
+import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES } from '../config';
 import { clamp, rand, gauss, dampAngle, angleDiff, yawTo } from '../core/math';
 import { RADIO, RADIO2 } from '../config';
-import { HQ, MAP_HALF, WATER_Y } from '../world/Layout';
+import { HQ, MAP_HALF, WATER_Y, sideSign } from '../world/Layout';
 import type { Ladder } from '../world/Dynamic';
 import type { Collider, RayHit } from '../world/Colliders';
 import type { Match } from './Match';
@@ -31,6 +31,7 @@ export class AIBrain {
   holdT = 0; wanderT = 0; wx = 0; wz = 0; lookYaw = 0; idleT = 0;
   assist: Soldier | null = null; assistT = 0; assistDone = false;
   nadeT = rand(8, 30);
+  markT = 0;
   skill = rand(0.85, 1.2);
   /** personality: how the soldier bends the squad's orders */
   /** currently ignoring the squad's objective */
@@ -63,7 +64,7 @@ export class AISystem {
 
   constructor(private m: Match) {
     // training dummies stand on a firing range in front of the player's HQ
-    const pt = m.opts.playerTeam, sg = pt === 0 ? 1 : -1;
+    const pt = m.opts.playerTeam, sg = sideSign(pt);
     let i = 0;
     for (const s of m.teams[1 - pt]) {
       if (!s.ai || !s.ai.passive) continue;
@@ -94,8 +95,9 @@ export class AISystem {
       }
       b.thinkT -= dt;
       if (b.thinkT <= 0) {
-        const far = s.dist2(p) > 160 * 160;
-        b.thinkT = (far ? 0.5 : 0.22) + Math.random() * 0.1;
+        // thinking budget: soldiers far from the player decide less often, and less often still in very large battles
+        const d2 = s.dist2(p), sc = m.scale;
+        b.thinkT = (d2 > 300 * 300 ? 0.8 * sc.thinkFar : d2 > 160 * 160 ? 0.5 * sc.thinkFar : d2 > 70 * 70 ? 0.22 * sc.thinkNear : 0.22) + Math.random() * 0.1;
         this.think(s, b);
       }
       this.act(s, b, dt);
@@ -112,7 +114,7 @@ export class AISystem {
       return;
     }
     this.assignGoal(s, b, HQ[s.team].x, HQ[s.team].z);
-    const mine = s.team === m.player.team && s.squad === m.player.squad;
+    const mine = s.team === m.player.team && s.squad === m.player.squad && !m.commanding;
     const pts = m.spawnPoints(s.team).filter((q) => q.ok && (q.kind !== 'rally' || mine));
     let best = pts[0], bd = 1e9;
     const followPlayer = (b.order === 'follow' || b.order === 'regroup') && m.player.state !== 'dead';
@@ -125,8 +127,11 @@ export class AISystem {
     // everyone rolls out from base at the start; later, a long walk is a reason to go back for a vehicle
     const ride = !(mine && b.order !== 'none' && b.order !== 'attack');
     if (s.spawnCount === 0 || (ride && bd > 170 && Math.random() < 0.6 && m.vehicles.some((v) => v.alive && v.home.team === s.team && v.type !== 'truck' && !v.reserved && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 8 && (!v.occupied || (v.ai && m.time < v.ai.wait))))) best = pts[0];
+    // a vehicle the commander has ordered out is waiting for a crew: deploy at base and take it
+    const waiting = m.commanders[s.team]?.pendingCrew.length && !mine ? pts.find((q) => q.kind === 'hq') : undefined;
+    if (waiting) best = waiting;
     m.spawn(s, best.key);
-    if (best.kind === 'hq' && ride) this.tryMount(s, b);
+    if (best.kind === 'hq' && (ride || waiting)) this.tryMount(s, b);
   }
 
   /** Freshly spawned at HQ: crew a waiting vehicle when the objective is a long walk away. */
@@ -135,6 +140,11 @@ export class AISystem {
     if (m.opts.training) return;
     const cmd = m.commanders[s.team], er = cmd?.errand;
     if (er && !(s.team === m.player.team && s.squad === m.player.squad) && Math.hypot(er.truck.pos.x - s.pos.x, er.truck.pos.z - s.pos.z) < 90) { cmd.crewTruck(s, er.truck, er.job, er.tx, er.tz); if (s.vehicle) return; }
+    if (cmd?.pendingCrew.length && !(s.team === m.player.team && s.squad === m.player.squad && !m.commanding)) {
+      const k = cmd.pendingCrew.findIndex((q) => q.v.alive && !q.v.occupied && Math.hypot(q.v.pos.x - s.pos.x, q.v.pos.z - s.pos.z) < 120);
+      if (k >= 0) { const q = cmd.pendingCrew.splice(k, 1)[0]; if (this.crew(s, q.v, q.obj)) return; }
+      cmd.pendingCrew = cmd.pendingCrew.filter((q) => q.v.alive && !q.v.occupied);
+    }
     if (b.goal < 0) this.assignGoal(s, b);
     if (b.goal < 0) return;
     const o = m.objectives[b.goal];
@@ -152,13 +162,16 @@ export class AISystem {
           // the landing has to cut the walk at least in half
           if (!sea || sea.length < 8 || Math.hypot(sea[sea.length - 2] - o.def.x, sea[sea.length - 1] - o.def.z) > Math.min(170, Math.hypot(o.def.x - s.pos.x, o.def.z - s.pos.z) * 0.55)) continue;
         }
-        if (Math.random() > (v.spec.gun ? 0.75 : 0.5)) continue;
+        const kind = m.squads[s.team][s.squad]?.kind;
+        if (kind === 'logistics' || kind === 'recon' && v.spec.gun) continue; // logistics squads keep to their trucks, recon squads travel light
+        if (Math.random() > (s.cls === 'crewman' || kind === 'vehicle' ? 1 : v.spec.gun ? 0.75 : 0.5)) continue;
         if (!m.enterVehicle(s, v)) continue;
         v.ai = { wait: t + (v.spec.move === 'air' ? rand(8, 12) : rand(5, 9)), goal: b.goal, dx: 1e9, dz: 1e9, path: sea ?? [], pi: 0, repathT: 0, stuckT: 0, sx: v.pos.x, sz: v.pos.z, backT: 0, backDir: 1, fails: 0, scanT: 0, target: null, aimT: 0, burst: 4, pauseT: 0, holdT: 0 };
         if (s.team === m.player.team) m.radio(s.team, s, RADIO2.mount);
         return;
       }
-      if (v.ai && v.driver && v.driver.ai && t < v.ai.wait && v.freeSeat() >= 0 && m.enterVehicle(s, v)) { this.setGoal(b, v.ai.goal); return; }
+      // a squad under a standing order only rides with a vehicle going the same way
+      if (v.ai && v.driver && v.driver.ai && t < v.ai.wait && v.freeSeat() >= 0 && (!cmd?.orders[s.squad] || v.ai.goal === b.goal) && m.enterVehicle(s, v)) { this.setGoal(b, v.ai.goal); return; }
     }
   }
 
@@ -522,7 +535,7 @@ export class AISystem {
     for (const s of m.teams[team]) {
       const b = s.ai;
       if (!b || b.passive || s.squad !== squad || s.state !== 'alive' || s.vehicle || b.target) continue;
-      if (team === p.team && squad === p.squad && b.order !== 'none') continue;
+      if (team === p.team && squad === p.squad && b.order !== 'none' && !m.commanding) continue;
       if (b.rogue) continue;
       if (b.goal !== obj) { this.setGoal(b, obj); b.destX = 1e9; }
     }
@@ -534,7 +547,7 @@ export class AISystem {
     if (!m.objectives.length) { b.goal = -1; const e = HQ[1 - s.team]; b.gx = e.x * 0.3; b.gz = e.z; return; }
     // follow the commander's plan for this squad, unless the player has the squad under orders
     const plan = m.commanders[s.team]?.plan[s.squad];
-    const mine = s.team === m.player.team && s.squad === m.player.squad;
+    const mine = s.team === m.player.team && s.squad === m.player.squad && !m.commanding;
     b.rogue = !!plan && Math.random() > (b.trait === 'lone' ? 0.45 : b.trait === 'bold' ? 0.8 : 0.94);
     if (plan && m.objectives[plan.obj] && !(mine && b.order !== 'none') && !b.rogue) { this.setGoal(b, plan.obj); return; }
     let best = -1, bs = -1;
@@ -554,6 +567,16 @@ export class AISystem {
     this.setGoal(b, best);
   }
 
+  /** Point one soldier at an objective now, whatever they were heading for. */
+  setGoalFor(s: Soldier, obj: number) { if (s.ai) { this.setGoal(s.ai, obj); s.ai.destX = 1e9; s.ai.holdT = 0; } }
+  /** Put a soldier at the wheel of a parked vehicle and send it to an objective. */
+  crew(s: Soldier, v: Vehicle, goal: number): boolean {
+    const m = this.m;
+    if (!s.ai || v.occupied || !v.alive || !m.enterVehicle(s, v)) return false;
+    s.ai.goal = goal;
+    v.ai = { wait: m.time + (v.spec.move === 'air' ? 6 : 3), goal, dx: 1e9, dz: 1e9, path: [], pi: 0, repathT: 0, stuckT: 0, sx: v.pos.x, sz: v.pos.z, backT: 0, backDir: 1, fails: 0, scanT: 0, target: null, aimT: 0, burst: 4, pauseT: 0, holdT: 0 };
+    return true;
+  }
   setGoal(b: AIBrain, idx: number) {
     const m = this.m;
     if (!m.objectives[idx]) return;
@@ -619,6 +642,8 @@ export class AISystem {
       let dd = dx * dx + dz * dz;
       if (dd > sight * sight) continue;
       const d = Math.sqrt(dd);
+      // scouts keep low and are noticed later, unless they give themselves away by firing
+      if (e.cls === 'scout' && d > sight * 0.62 && t - e.lastShotT > 3 && !e.vehicle) continue;
       const facing = (dx * fx + dz * fz) / (d + 0.01);
       const aware = facing > -0.15 || d < 22 || (t - e.lastShotT < 2.5 && d < 95) || s.lastAttacker === e && t - s.lastHurtT < 4;
       if (!aware) continue;
@@ -638,6 +663,11 @@ export class AISystem {
       }
       b.target = vis; b.seen = true; b.lastSeenT = t; b.lkx = vis.pos.x; b.lkz = vis.pos.z;
       vis.spottedT = t;
+      // recon roles report what they see to the whole team
+      if ((s.cls === 'scout' || s.cls === 'leader' || s.cls === 'marksman' || m.squads[s.team][s.squad]?.kind === 'recon') && t > b.markT && !vis.vehicle) {
+        b.markT = t + (m.squads[s.team][s.squad]?.kind === 'recon' ? rand(3, 6) : rand(7, 12));
+        m.addMark(s.team, 'infantry', vis.pos.x, vis.pos.y + 2.1, vis.pos.z, s.name, CLASSES[vis.cls].name, SPOT_LIFE.infantry * (s.cls === 'marksman' ? 1 : 1.5), vis);
+      }
     } else {
       b.seen = false;
       if (b.target && (t - b.lastSeenT > 5 || b.target.state !== 'alive')) b.target = null;
@@ -666,6 +696,13 @@ export class AISystem {
         if (d < bestD) { bestD = d; tg = mate; }
       }
       if (tg && (!b.seen || bestD < 12 * 12 || tg.isPlayer)) { b.reviveTarget = tg; tg.reviver = s; b.state = AIState.Revive; return; }
+      // nobody down: go to a wounded soldier nearby who cannot help themself
+      if (!b.assist && !b.seen && s.medSupply > 10) {
+        for (const mate of m.teams[s.team]) {
+          if (mate === s || mate.state !== 'alive' || mate.vehicle || mate.dist2(s) > 40 * 40) continue;
+          if ((mate.bleed && mate.bandages <= 0) || mate.hp < 40) { b.assist = mate; b.assistT = t + 14; b.assistDone = false; if (mate.isPlayer) m.radio(s.team, s, RADIO2.treating, {}, true); break; }
+        }
+      }
     }
     b.reviveTarget = null;
     // called over by the player
@@ -696,7 +733,7 @@ export class AISystem {
     if (!m.objectives.length) {
       let near: Soldier | null = null, nd = 1e12;
       for (const e of foes) { if (e.state !== 'alive') continue; const d = s.dist2(e); if (d < nd) { nd = d; near = e; } }
-      const f = m.mode.focus?.(m, s.team);
+      const f = m.mode.focus?.(m, s.team, s);
       if (f) { [b.gx, b.gz] = m.nav.nearestFree(f.x + ((s.id * 37) % 22) - 11, f.z + ((s.id * 53) % 22) - 11); if (Math.hypot(b.gx - s.pos.x, b.gz - s.pos.z) < 5) { b.state = AIState.Idle; return; } }
       else if (near) { b.gx = near.pos.x; b.gz = near.pos.z; } else { b.gx = HQ[1 - s.team].x * 0.4; b.gz = 0; }
       b.state = AIState.Move;
@@ -801,7 +838,7 @@ export class AISystem {
           face = d < 30; fyaw = yawTo(dx, dz);
           break;
         }
-        const engage = s.cls === 'support' ? 62 : s.cls === 'medic' ? 42 : 50;
+        const engage = s.cls === 'marksman' ? 95 : s.cls === 'support' ? 62 : s.cls === 'medic' || s.cls === 'scout' ? 42 : 50;
         face = true; fire = true;
         if (d > engage + 12) {
           if (!this.steer(s, b, ex, ez, 4)) speed = 5.4;
@@ -904,6 +941,12 @@ export class AISystem {
 
     // --- integrate movement
     const wet = m.terrain.heightAt(s.pos.x, s.pos.z) < -0.45;
+    // pinned down: keep low and stop rushing; out of breath: no sprint until recovered
+    if (s.suppress > 0.6 && speed > 0 && b.state !== AIState.Retreat) { crouch = true; }
+    if (s.winded && speed > 5.2) speed = 5.2;
+    // hurt soldiers move slower; a soldier dressing a wound kneels to do it
+    if (s.injured && speed > 4.4) speed = 4.4;
+    if (s.treatT > 0.01 && s.bleed > 0 && s.bandages > 0 && !(tg && b.seen)) { crouch = true; speed = Math.min(speed, 1.5); }
     const sp = speed * s.classSpeed * (wet ? 0.6 : 1) * (crouch ? 0.55 : 1);
     if (sp > 0) {
       let nx = s.pos.x + b.mx * sp * dt, nz = s.pos.z + b.mz * sp * dt;
@@ -946,7 +989,7 @@ export class AISystem {
         const sl = s.slot;
         if (sl.ammo <= 0) s.reloadT = sl.def.reload;
         else if (t > b.pauseT && s.cooldown <= 0) {
-          const sig = (0.021 + (sp > 1 ? 0.012 : 0) + (tg.speed > 4 ? 0.01 : 0) - (crouch ? 0.005 : 0)) / b.skill * (tg.isPlayer ? 1.2 : 1) * b.aimMul * (1 + (1 - m.vis) * 0.8);
+          const sig = (0.021 + (sp > 1 ? 0.012 : 0) + (tg.speed > 4 ? 0.01 : 0) - (crouch ? 0.005 : 0)) / b.skill * (tg.isPlayer ? 1.2 : 1) * b.aimMul * (1 + (1 - m.vis) * 0.8) * (1 + s.suppress * SUPPRESS.aiAim);
           const yaw = fyaw + gauss() * sig, pitch = fpitch + gauss() * sig * 0.8;
           const cp = Math.cos(pitch);
           m.fireGun(s, s.pos.x, s.pos.y + s.eye, s.pos.z, -Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);

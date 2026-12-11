@@ -6,7 +6,9 @@ import { validateMap, placementIssue, FOOT, type Validation } from '../world/Val
 import { mapPreview, clearPreview } from '../ui/MapPreview';
 import { blankMap, normalizeMap, loadCustomMaps, saveCustomMap, deleteCustomMap } from '../world/MapStore';
 import { MAPS } from '../world/maps';
-import { MODES } from '../config';
+import { MODES, TEAMS, type GameMode } from '../config';
+import { standardLayers, layersFor, layerPreview, cleanLayer, type MapLayer } from '../world/Layers';
+import { BATTLEGROUPS, BATTLEGROUP_IDS } from '../sim/Battlegroups';
 import { EditorDoc, LINE, BOX, clampXZ, type Kind, type Sel, type Item, type BrushMode } from './EditorData';
 
 const SCULPT_TOOLS = new Set(['raise', 'lower', 'flatten', 'smooth']);
@@ -55,7 +57,7 @@ const CSS = `#editor{position:fixed;inset:0;z-index:40;display:none;font:500 12p
 .ed-go{cursor:pointer;text-decoration:underline dotted}.ed-go:hover{color:#fff}.ed-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin-bottom:6px}.ed-thumb{display:flex!important;flex-direction:column;gap:4px;padding:5px!important;text-transform:none!important;letter-spacing:0!important;align-items:stretch;white-space:normal!important}.ed-thumb img{width:100%;aspect-ratio:1;display:block;border:1px solid var(--line)}.ed-thumb span{display:flex;gap:4px;justify-content:space-between;align-items:center}
 .ed-err{color:var(--enemy);margin-bottom:3px}.ed-warn{color:var(--amber);margin-bottom:3px}.ed-ok{color:var(--squad)}
 #edModal{left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,90vw);max-height:84vh;overflow:auto;padding:16px;display:none}#edModal.show{display:block}
-#edModal textarea{width:100%;height:300px;background:var(--field);color:var(--text);border:1px solid var(--line);font:11px/1.4 Consolas,monospace;padding:8px}`;
+#edModal .ed-f{display:block;margin:4px 0;font-size:12px}#edModal .ed-f input:not([type=checkbox]),#edModal .ed-f select{margin-left:6px;background:var(--field);color:var(--text);border:1px solid var(--line);padding:2px 4px}#edModal textarea{width:100%;height:300px;background:var(--field);color:var(--text);border:1px solid var(--line);font:11px/1.4 Consolas,monospace;padding:8px}`;
 
 /**
  * In-game battlefield editor. It edits a map definition — the same format the built-in battlefields use —
@@ -475,7 +477,7 @@ export class Editor {
     this.el.querySelector('#edTop')!.innerHTML = TOOLS.map(([id, name, tip]) => `<button data-ed="tool" data-v="${id}" class="${this.tool === id ? 'on' : ''}" title="${esc(tip)}">${name}</button>`).join('')
       + `<span class="ed-sep"></span><button data-ed="undo" ${this.doc.undoStack.length ? '' : 'disabled'} title="Undo ${esc(this.doc.undoLabels[this.doc.undoLabels.length - 1] ?? '')} (Ctrl+Z)">Undo</button><button data-ed="redo" ${this.doc.redoStack.length ? '' : 'disabled'} title="Redo ${esc(this.doc.redoLabels[this.doc.redoLabels.length - 1] ?? '')} (Ctrl+Y)">Redo</button><span class="ed-sep"></span><button data-ed="snap" class="${this.snap ? 'on' : ''}" title="Snap to a 5 m grid (G)">Snap</button><button data-ed="nav" class="${this.showNav ? 'on' : ''}" title="Show where soldiers cannot walk (red) and deep water (blue) (N)">Nav</button><span class="ed-grow"></span>`
       + `<select data-ed="playMode" title="Mode used for the playtest">${this.def.modes.map((m) => `<option value="${m}" ${m === this.playMode ? 'selected' : ''}>${esc(this.modeName(m))}</option>`).join('')}</select>`
-      + `<button data-ed="play" class="on" title="Play this battlefield now">Playtest</button><span class="ed-sep"></span><button data-ed="save" title="Ctrl+S">Save</button><button data-ed="open">Open / New</button><button data-ed="io">Import / Export</button><button data-ed="exit">Exit</button>`;
+      + `<button data-ed="play" class="on" title="Play this battlefield now">Playtest</button><span class="ed-sep"></span><button data-ed="save" title="Ctrl+S">Save</button><button data-ed="open">Open / New</button><button data-ed="layers" title="Ways to fight on this battlefield: objectives, owners, sides, tickets, vehicles, light">Layers</button><button data-ed="io">Import / Export</button><button data-ed="exit">Exit</button>`;
   }
   private renderLeft() {
     const v = this.validation, s = this.sel;
@@ -572,6 +574,19 @@ export class Editor {
   private onChange(e: Event) {
     const t = e.target as HTMLInputElement;
     if (t.dataset.ed === 'playMode') { this.playMode = t.value; return; }
+    if (t.dataset.ly) {
+      const k = t.dataset.ly, v = t.type === 'checkbox' ? t.checked : t.value;
+      this.editLayer((l) => {
+        const L = l as unknown as Record<string, unknown>;
+        if (k === 'name' || k === 'desc') L[k] = String(v).replace(/[<>&"]/g, '').slice(0, k === 'name' ? 32 : 160);
+        else if (k === 'tickets') L.tickets = Number(v);
+        else if (k === 'swap' || k === 'events') { if (v) L[k] = k === 'swap' ? true : undefined; else L[k] = k === 'swap' ? undefined : false; }
+        else if (k === 'bg0' || k === 'bg1') { const bg = l.battlegroups ?? ['combined', 'combined']; bg[k === 'bg0' ? 0 : 1] = v as never; l.battlegroups = bg; }
+        else if (k.startsWith('mode:')) { const md = k.slice(5) as GameMode, ms = new Set(l.modes ?? (this.def.modes as GameMode[])); if (v) ms.add(md); else ms.delete(md); l.modes = [...ms]; }
+        else L[k] = v === '' ? undefined : v;
+      }, k === 'name' || k === 'desc');
+      return;
+    }
     if (t.id === 'edFile') { const f = t.files?.[0]; if (f) void f.text().then((s) => this.importText(s)); return; }
     if (t.dataset.f === undefined) return;
     const f = this.cur[Number(t.dataset.f)];
@@ -611,6 +626,23 @@ export class Editor {
       case 'play': this.playtest(); break;
       case 'open': this.setModal('open'); break;
       case 'io': this.setModal('io'); break;
+      case 'layers': this.setModal('layers'); break;
+      case 'ly-pick': this.layerSel = b.dataset.v!; this.setModal('layers'); break;
+      case 'ly-new': case 'ly-copy': {
+        const src = b.dataset.ed === 'ly-copy' ? layersFor(this.def).find((l) => l.id === this.layerSel) : null;
+        const taken = new Set(layersFor(this.def).map((l) => l.id));
+        let id = 'layer1'; for (let i = 1; taken.has(id); i++) id = 'layer' + i;
+        const l: MapLayer = src ? JSON.parse(JSON.stringify({ ...src, id, name: src.name + ' (copy)' })) : { id, name: 'New layer', desc: '', objectives: this.def.objectives.map((_, i) => i), owners: this.def.objectives.map(() => -1) };
+        if (!l.objectives) l.objectives = this.def.objectives.map((_, i) => i);
+        if (!l.owners || l.owners.length !== l.objectives.length) l.owners = l.objectives.map(() => -1);
+        this.layerEdit(() => { (this.def.layers ??= []).push(l); });
+        this.layerSel = id; this.setModal('layers'); break;
+      }
+      case 'ly-del': this.layerEdit(() => { this.def.layers = (this.def.layers ?? []).filter((l) => l.id !== this.layerSel); }); this.layerSel = 'standard'; this.setModal('layers'); break;
+      case 'ly-own': { const i = Number(b.dataset.v); this.editLayer((l) => { const k = l.objectives!.indexOf(i); l.owners![k] = l.owners![k] === -1 ? 0 : l.owners![k] === 0 ? 1 : -1; }); break; }
+      case 'ly-obj': { const i = Number(b.dataset.v); this.editLayer((l) => { const k = l.objectives!.indexOf(i); if (k >= 0) { if (l.objectives!.length > 1) { l.objectives!.splice(k, 1); l.owners!.splice(k, 1); } } else { l.objectives!.push(i); l.owners!.push(-1); } l.order = [...l.objectives!]; }); break; }
+      case 'ly-up': { const i = Number(b.dataset.v); this.editLayer((l) => { const k = l.objectives!.indexOf(i); if (k > 0) { [l.objectives![k - 1], l.objectives![k]] = [l.objectives![k], l.objectives![k - 1]]; [l.owners![k - 1], l.owners![k]] = [l.owners![k], l.owners![k - 1]]; } l.order = [...l.objectives!]; }); break; }
+      case 'ly-play': this.playtest(this.layerSel); break;
       case 'exit': this.hide(); this.g.closeEditor(); break;
       case 'mclose': this.setModal(null); break;
       case 'new': this.load(blankMap('New Battlefield', 100 + Math.floor(Math.random() * 900))); break;
@@ -654,13 +686,63 @@ export class Editor {
     if (ok) this.g.ui.mapChanged();
     return ok;
   }
-  playtest() {
+  playtest(layer = '') {
     if (this.dirtyT > 0) this.rebuild();
     if (this.validation.errors.length) { this.doc.status = 'Fix the validation errors before playing.'; return false; }
     this.hide();
-    this.g.playtest(this.def, this.playMode);
+    this.setModal(null);
+    this.g.playtest(this.def, this.playMode, layer);
     return true;
   }
+  /** layer selected in the layer panel */
+  private layerSel = 'standard';
+  /** A layer change: kept in the undo history but without rebuilding the battlefield, which a layer does not touch. */
+  private layerEdit(fn: () => void) {
+    this.doc.undoStack.push(JSON.stringify(this.def)); this.doc.undoLabels.push('layer');
+    this.doc.redoStack.length = 0; this.doc.redoLabels.length = 0;
+    fn();
+    this.renderTop();
+  }
+  private editLayer(fn: (l: MapLayer) => void, quiet = false) {
+    const l = this.def.layers?.find((q) => q.id === this.layerSel);
+    if (!l) return;
+    this.layerEdit(() => {
+      fn(l);
+      const c = cleanLayer(l, this.def.objectives.length);
+      if (c) Object.assign(l, c);
+    });
+    if (!quiet) this.setModal('layers');
+  }
+  private layersHTML() {
+    const d = this.def, all = layersFor(d), own = new Set((d.layers ?? []).map((l) => l.id)), std = new Set(standardLayers(d).map((l) => l.id));
+    const l = all.find((q) => q.id === this.layerSel) ?? all[0];
+    this.layerSel = l.id;
+    const editable = own.has(l.id), dis = editable ? '' : 'disabled';
+    const objs = l.objectives ?? d.objectives.map((_, i) => i);
+    const opt = (v: string, cur: string | undefined, label: string) => `<option value="${v}" ${v === (cur ?? '') ? 'selected' : ''}>${label}</option>`;
+    const sideName = (o: number) => (o === 0 ? 'West holds' : o === 1 ? 'East holds' : 'Neutral');
+    return `<div class="ed-row"><b style="font-size:15px;letter-spacing:.14em">LAYERS</b><span class="ed-grow"></span><button data-ed="mclose">Close</button></div>
+      <p style="color:var(--dim)">A layer is one way to fight on this battlefield. Every map has the standard six, worked out from where its objectives are; layers you add here are saved with the map. The terrain is never touched.</p>
+      <div class="ed-row" style="flex-wrap:wrap;gap:4px">${all.map((q) => `<button data-ed="ly-pick" data-v="${q.id}" class="${q.id === l.id ? 'on' : ''}">${own.has(q.id) ? '✎ ' : ''}${q.name.replace(/</g, '')}${std.has(q.id) && own.has(q.id) ? ' (changed)' : ''}</button>`).join('')}</div>
+      <div class="ed-row" style="margin:8px 0"><button data-ed="ly-new">＋ New layer</button><button data-ed="ly-copy">Copy this layer to edit</button>${editable ? '<button data-ed="ly-del">Delete</button>' : ''}<span class="ed-grow"></span><button data-ed="ly-play" class="on" title="Playtest with this layer and the mode chosen in the top bar">Playtest this layer</button></div>
+      <div class="ed-row" style="align-items:flex-start;gap:12px"><img alt="" style="width:170px;height:170px;border:1px solid var(--line)" src="${layerPreview(null, d, l, 170)}">
+      <div style="flex:1">${editable ? '' : '<p style="color:var(--amber)">A standard layer: copy it to make changes.</p>'}
+        <label class="ed-f">Name <input data-ly="name" value="${l.name.replace(/"/g, '')}" ${dis} maxlength="32"></label>
+        <label class="ed-f">Description <input data-ly="desc" value="${l.desc.replace(/"/g, '')}" ${dis} maxlength="160"></label>
+        <label class="ed-f">Tickets <select data-ly="tickets" ${dis}>${[0.5, 0.75, 1, 1.25, 1.5, 2].map((t) => `<option value="${t}" ${(l.tickets ?? 1) === t ? 'selected' : ''}>× ${t}</option>`).join('')}</select></label>
+        <label class="ed-f">Vehicles <select data-ly="vehicles" ${dis}>${opt('', l.vehicles, 'As the battle settings')}${opt('none', l.vehicles, 'None')}${opt('light', l.vehicles, 'Light (no armour)')}${opt('standard', l.vehicles, 'Standard')}${opt('heavy', l.vehicles, 'Heavy')}</select></label>
+        <label class="ed-f">Time <select data-ly="time" ${dis}>${opt('', l.time, 'As chosen')}${['morning', 'afternoon', 'sunset', 'night'].map((t) => opt(t, l.time, t)).join('')}</select></label>
+        <label class="ed-f">Weather <select data-ly="weather" ${dis}>${opt('', l.weather, 'As chosen')}${d.weather.allowed.map((t) => opt(t, l.weather, t)).join('')}</select></label>
+        <label class="ed-f">Suggested battlegroups <select data-ly="bg0" ${dis}>${BATTLEGROUP_IDS.map((b) => opt(b, l.battlegroups?.[0] ?? 'combined', TEAMS[0].short + ': ' + BATTLEGROUPS[b].name)).join('')}</select><select data-ly="bg1" ${dis}>${BATTLEGROUP_IDS.map((b) => opt(b, l.battlegroups?.[1] ?? 'combined', TEAMS[1].short + ': ' + BATTLEGROUPS[b].name)).join('')}</select></label>
+        <label class="ed-f"><input type="checkbox" data-ly="swap" ${l.swap ? 'checked' : ''} ${dis}> Sides start at each other's headquarters</label>
+        <label class="ed-f"><input type="checkbox" data-ly="events" ${l.events === false ? '' : 'checked'} ${dis}> Battle events</label>
+        <div class="ed-f">Modes ${d.modes.map((md) => `<label style="margin-right:8px"><input type="checkbox" data-ly="mode:${md}" ${!l.modes || l.modes.includes(md as GameMode) ? 'checked' : ''} ${dis}> ${MODES[md as GameMode]?.name ?? md}</label>`).join('')}</div>
+      </div></div>
+      <h4>Objectives <span style="color:var(--dim);font-weight:400">in capture order · click the owner to change who holds it at the start</span></h4>
+      ${objs.map((i, k) => `<div class="ed-row"><b style="width:22px">${d.objectives[i]?.id ?? '?'}</b><span class="ed-grow">${(d.objectives[i]?.name ?? '').replace(/</g, '')}</span><button data-ed="ly-own" data-v="${i}" ${dis}>${sideName(l.owners?.[k] ?? -1)}</button><button data-ed="ly-up" data-v="${i}" ${dis || (k === 0 ? 'disabled' : '')}>↑</button><button data-ed="ly-obj" data-v="${i}" ${dis}>Leave out</button></div>`).join('')}
+      ${d.objectives.map((o, i) => (objs.includes(i) ? '' : `<div class="ed-row" style="opacity:.6"><b style="width:22px">${o.id}</b><span class="ed-grow">${o.name.replace(/</g, '')} · not in play</span><button data-ed="ly-obj" data-v="${i}" ${dis}>Add</button></div>`)).join('')}`;
+  }
+
   private setModal(kind: string | null) {
     this.modal = kind;
     const m = this.el.querySelector('#edModal')!;
@@ -673,6 +755,8 @@ export class Editor {
         <h4>Start from a built-in battlefield</h4><div class="ed-row" style="flex-wrap:wrap">${Object.values(MAPS).map((x) => `<button class="ed-thumb" style="width:118px" data-ed="tmpl" data-v="${x.id}"><img alt="" src="${mapPreview(x, x.id, 132)}">${esc(x.name)}</button>`).join('')}</div>
         <h4>Saved in this browser</h4>${customs.length ? `<div class="ed-thumbs">${customs.map((c) => `<div class="ed-thumb ed-p" style="position:static"><img alt="" src="${thumb(saved[c], 'ed:' + c)}"><b>${esc(c)}</b><span><button data-ed="loadc" data-v="${esc(c)}">Open</button><button data-ed="delc" data-v="${esc(c)}">Delete</button></span></div>`).join('')}</div>` : '<div style="color:var(--dim)">Nothing saved yet.</div>'}
         <p style="color:var(--dim)">Opening another battlefield can be undone with Ctrl+Z.</p>`;
+    } else if (kind === 'layers') {
+      m.innerHTML = this.layersHTML();
     } else if (kind === 'io') {
       m.innerHTML = `<div class="ed-row"><b style="font-size:15px;letter-spacing:.14em">IMPORT / EXPORT</b><span class="ed-grow"></span><button data-ed="mclose">Close</button></div>
         <p style="color:var(--dim)">This is the whole battlefield as JSON. Copy or download it to share. To import, paste a battlefield here or choose a file.</p>

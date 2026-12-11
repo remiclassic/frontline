@@ -1,10 +1,17 @@
+import { BUILD } from '../config';
 import { Vector3 } from 'three/webgpu';
 import type { Soldier } from './Soldier';
 import type { VehicleSpawn } from '../world/WorldBuilder';
 
+/** Component thresholds: above `damaged` it works normally, below `disabled` it barely works or not at all. */
+export const COMP = { damaged: 0.6, disabled: 0.25 };
+export type CompState = 'ok' | 'damaged' | 'disabled';
+export const compState = (x: number): CompState => (x > COMP.damaged ? 'ok' : x > COMP.disabled ? 'damaged' : 'disabled');
+export const COMP_NAME: Record<CompState, string> = { ok: 'working', damaged: 'damaged', disabled: 'out of action' };
 export interface VehicleSpec {
   name: string; hp: number; hx: number; hz: number; height: number; maxSpeed: number; accel: number; turn: number; seats: number; ammo: number; bulletFactor: number; cargo: number;
   /** 0 unarmed, 1 autocannon, 2 tank cannon */ gun: 0 | 1 | 2;
+  /** tickets the team loses with it, when that rule is on */ tickets: number;
   move: 'ground' | 'air' | 'water';
   /** health per second given to friendly soldiers close by */ heal: number;
   /** chase camera: distance behind, height above */ cam: [number, number];
@@ -12,16 +19,16 @@ export interface VehicleSpec {
 }
 
 export type VehicleType = 'rover' | 'apc' | 'truck' | 'atv' | 'medic' | 'tank' | 'heli' | 'boat';
-const G = { gun: 0 as const, move: 'ground' as const, heal: 0 };
+const G = { gun: 0 as const, move: 'ground' as const, heal: 0, tickets: 2 };
 export const VEHICLE_SPECS: Record<VehicleType, VehicleSpec> = {
   rover: { ...G, name: 'Lynx Light Transport', role: 'Fast four-seat transport', hp: 320, hx: 1.05, hz: 2.2, height: 1.7, maxSpeed: 21, accel: 13, turn: 1.55, seats: 4, ammo: 0, bulletFactor: 0.3, cargo: 0, cam: [7.8, 2.4] },
-  apc: { ...G, gun: 1, name: 'Warden Armored Vehicle', role: 'Armoured carrier with an autocannon', hp: 1100, hx: 1.5, hz: 3.1, height: 2.5, maxSpeed: 11.5, accel: 6.5, turn: 0.95, seats: 4, ammo: 60, bulletFactor: 0.03, cargo: 0, cam: [10.5, 3.4] },
-  truck: { ...G, name: 'Mule Supply Truck', role: 'Carries supplies for outposts', hp: 520, hx: 1.25, hz: 3.3, height: 2.7, maxSpeed: 15.5, accel: 7.5, turn: 1.15, seats: 6, ammo: 0, bulletFactor: 0.2, cargo: 300, cam: [9.5, 3.2] },
-  atv: { ...G, name: 'Dart Scout ATV', role: 'Very fast, two seats, no protection', hp: 170, hx: 0.7, hz: 1.25, height: 1.3, maxSpeed: 26, accel: 18, turn: 1.9, seats: 2, ammo: 0, bulletFactor: 0.45, cargo: 0, cam: [6.2, 2.0] },
-  medic: { ...G, heal: 9, name: 'Haven Medical Transport', role: 'Heals and revives soldiers around it when parked', hp: 460, hx: 1.2, hz: 2.9, height: 2.5, maxSpeed: 17, accel: 8.5, turn: 1.25, seats: 5, ammo: 0, bulletFactor: 0.2, cargo: 0, cam: [9, 3.1] },
-  tank: { ...G, gun: 2, name: 'Bastion Battle Tank', role: 'Heavy armour and a high-explosive cannon', hp: 2400, hx: 1.85, hz: 3.6, height: 2.6, maxSpeed: 9, accel: 4.6, turn: 0.8, seats: 3, ammo: 28, bulletFactor: 0, cargo: 0, cam: [12.5, 4.2] },
-  heli: { ...G, move: 'air', name: 'Kestrel Transport Helicopter', role: 'Flies six soldiers anywhere', hp: 620, hx: 1.5, hz: 4.2, height: 3.0, maxSpeed: 34, accel: 12, turn: 1.3, seats: 6, ammo: 0, bulletFactor: 0.28, cargo: 0, cam: [15, 4.5] },
-  boat: { ...G, gun: 1, move: 'water', name: 'Heron Patrol Boat', role: 'Armed boat for rivers and coasts', hp: 520, hx: 1.3, hz: 3.4, height: 2.0, maxSpeed: 17, accel: 7, turn: 1.1, seats: 4, ammo: 90, bulletFactor: 0.2, cargo: 0, cam: [11, 3.6] },
+  apc: { ...G, tickets: 6, gun: 1, name: 'Warden Armored Vehicle', role: 'Armoured carrier with an autocannon', hp: 1100, hx: 1.5, hz: 3.1, height: 2.5, maxSpeed: 11.5, accel: 6.5, turn: 0.95, seats: 4, ammo: 60, bulletFactor: 0.03, cargo: 0, cam: [10.5, 3.4] },
+  truck: { ...G, tickets: 3, name: 'Mule Supply Truck', role: 'Carries supplies for outposts', hp: 520, hx: 1.25, hz: 3.3, height: 2.7, maxSpeed: 15.5, accel: 7.5, turn: 1.15, seats: 6, ammo: 0, bulletFactor: 0.2, cargo: 300, cam: [9.5, 3.2] },
+  atv: { ...G, tickets: 1, name: 'Dart Scout ATV', role: 'Very fast, two seats, no protection', hp: 170, hx: 0.7, hz: 1.25, height: 1.3, maxSpeed: 26, accel: 18, turn: 1.9, seats: 2, ammo: 0, bulletFactor: 0.45, cargo: 0, cam: [6.2, 2.0] },
+  medic: { ...G, tickets: 3, heal: 9, name: 'Haven Medical Transport', role: 'Heals and revives soldiers around it when parked', hp: 460, hx: 1.2, hz: 2.9, height: 2.5, maxSpeed: 17, accel: 8.5, turn: 1.25, seats: 5, ammo: 0, bulletFactor: 0.2, cargo: 0, cam: [9, 3.1] },
+  tank: { ...G, tickets: 10, gun: 2, name: 'Bastion Battle Tank', role: 'Heavy armour and a high-explosive cannon', hp: 2400, hx: 1.85, hz: 3.6, height: 2.6, maxSpeed: 9, accel: 4.6, turn: 0.8, seats: 3, ammo: 28, bulletFactor: 0, cargo: 0, cam: [12.5, 4.2] },
+  heli: { ...G, tickets: 8, move: 'air', name: 'Kestrel Transport Helicopter', role: 'Flies six soldiers anywhere', hp: 620, hx: 1.5, hz: 4.2, height: 3.0, maxSpeed: 34, accel: 12, turn: 1.3, seats: 6, ammo: 0, bulletFactor: 0.28, cargo: 0, cam: [15, 4.5] },
+  boat: { ...G, tickets: 4, gun: 1, move: 'water', name: 'Heron Patrol Boat', role: 'Armed boat for rivers and coasts', hp: 520, hx: 1.3, hz: 3.4, height: 2.0, maxSpeed: 17, accel: 7, turn: 1.1, seats: 4, ammo: 90, bulletFactor: 0.2, cargo: 0, cam: [11, 3.6] },
 };
 
 export interface VehicleAI { wait: number; goal: number; dx: number; dz: number; path: number[]; pi: number; repathT: number; stuckT: number; sx: number; sz: number; backT: number; backDir: number; fails: number; scanT: number; target: Soldier | null; aimT: number; burst: number; pauseT: number; holdT: number; /** supply-truck errand */ job?: 'fob' | 'supply'; tx?: number; tz?: number; /** helicopter on its way home for another load */ ret?: boolean; waits?: number; }
@@ -48,6 +55,16 @@ export class Vehicle {
   type: VehicleType;
   team: number;
   cargo = 0;
+  /** component health, 1 sound to 0 wrecked: mobility (engine, wheels, tracks, rotor) and equipment (weapon, turret, medical or cargo gear) */
+  mob = 1;
+  eqp = 1;
+  /** AI soldiers stay out until this time (the driver asked passengers to get out) */
+  noBoardT = 0;
+  /** ammunition supplies carried (supply trucks only) */
+  ammoCargo = 0;
+  /** battlegroup multiplier on cargo */
+  cargoMul = 1;
+  get cargoCap() { return this.spec.cargo * this.cargoMul; }
   /** seconds spent empty away from home; abandoned vehicles are recovered */
   idleT = 0;
   /** AI driver state */
@@ -79,7 +96,9 @@ export class Vehicle {
     if (this.convoy) { this.hp = this.spec.hp * 3; this.cargo = 0; }
     this.hp = this.spec.hp;
     this.ammo = this.spec.ammo;
-    this.cargo = this.spec.cargo;
+    this.cargo = this.cargoCap;
+    this.mob = this.eqp = 1; this.noBoardT = 0;
+    this.ammoCargo = this.spec.cargo > 0 && !this.convoy ? BUILD.truckAmmo : 0;
     this.idleT = 0;
     this.ai = null;
     this.alive = true;
@@ -87,6 +106,12 @@ export class Vehicle {
   }
 
   get driver() { return this.seats[0]; }
+  /** How much of its top speed the vehicle still has. A helicopter with a damaged rotor stays flyable. */
+  get mobF() { return this.mob > COMP.damaged ? 1 : this.mob > COMP.disabled ? 0.6 : this.spec.move === 'air' ? 0.45 : 0.22; }
+  get gunOut() { return this.eqp <= COMP.disabled; }
+  /** What a seat is for. The driver also works the weapon, so there is no separate gunner. */
+  seatRole(i: number) { return i === 0 ? (this.spec.move === 'air' ? 'Pilot' : this.spec.move === 'water' ? 'Helmsman' : 'Driver') + (this.spec.gun ? ' and gunner' : '') : 'Passenger'; }
+  get passengers() { let n = 0; for (let i = 1; i < this.seats.length; i++) if (this.seats[i]) n++; return n; }
   get occupied() { return this.seats.some((s) => s); }
   freeSeat() { return this.seats.indexOf(null); }
 }

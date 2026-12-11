@@ -1,9 +1,13 @@
+import { recordMission } from './core/Operations';
+import { scenarioBattle, checkAgainstMap, type Scenario } from './sim/Scenario';
+import { bgOf } from './sim/Battlegroups';
+import { pickLayer } from './world/Layers';
 import * as THREE from 'three/webgpu';
 import { DRILLS, DRILL_IDS, drillById, TrainingProgress, DrillRun, type Drill } from './core/Training';
 import { Settings } from './core/Settings';
 import { Input } from './core/Input';
 import { clamp, damp, distToSegment } from './core/math';
-import { DEFAULT_BATTLE, type BattleConfig, type ClassId, type WeaponDef, visibility } from './config';
+import { DEFAULT_BATTLE, type BattleConfig, type ClassId, type WeaponDef, visibility, CLASSES } from './config';
 import { Career, type MatchSummary } from './core/Career';
 import { Terrain } from './world/Terrain';
 import { ColliderWorld } from './world/Colliders';
@@ -22,7 +26,7 @@ import { Effects } from './render/Effects';
 import { ViewModel } from './render/ViewModel';
 import { AudioManager } from './audio/Audio';
 import { UI } from './ui/UI';
-import { buildMapBase } from './ui/MapView';
+import { buildMapBase, buildElevation } from './ui/MapView';
 import { Bench, SUITE_MAPS, SUITE_SIZES, saveSuite, type BenchResult, type BenchSuite } from './core/Bench';
 import { VERSION } from './version';
 import { assess, probe, type Compat } from './core/Compat';
@@ -33,11 +37,21 @@ import { Editor } from './editor/Editor';
 import type { Breakable, Pane, Door } from './world/Dynamic';
 import { mulberry32 } from './core/math';
 
-export type GameState = 'loading' | 'menu' | 'deploy' | 'playing' | 'paused' | 'results' | 'editor';
+export type GameState = 'loading' | 'menu' | 'deploy' | 'command' | 'playing' | 'paused' | 'results' | 'editor';
 // rAF is throttled or paused in background tabs: race it against a timer so loading still completes.
 const BATTLE_KEY = 'frontline.battle.v1';
 function loadBattle(): BattleConfig {
-  try { const raw = localStorage.getItem(BATTLE_KEY); if (raw) return { ...DEFAULT_BATTLE, ...JSON.parse(raw) }; } catch { /* storage unavailable */ }
+  try {
+    const raw = localStorage.getItem(BATTLE_KEY);
+    if (raw) {
+      const b: BattleConfig = { ...DEFAULT_BATTLE, ...JSON.parse(raw) };
+      // settings saved by 0.4 have no layer or battlegroups; anything unknown falls back to the standard ones
+      if (typeof b.layer !== 'string') b.layer = '';
+      if (!Array.isArray(b.battlegroups) || b.battlegroups.length !== 2) b.battlegroups = ['combined', 'combined'];
+      b.battlegroups = [bgOf(b.battlegroups[0]).id, bgOf(b.battlegroups[1]).id];
+      return b;
+    }
+  } catch { /* storage unavailable */ }
   return { ...DEFAULT_BATTLE };
 }
 const nextFrame = () => new Promise<void>((r) => { requestAnimationFrame(() => r()); setTimeout(r, 60); });
@@ -58,6 +72,8 @@ export class Game {
   match: Match | null = null;
   pc: PlayerController | null = null;
   views: EntityViews | null = null;
+  /** last frame's CPU time by part, in milliseconds (profiling) */
+  simMs = 0; uiMs = 0; renderMs = 0; frameMs = 0;
   vm: ViewModel | null = null;
   state: GameState = 'loading';
   choice = { team: 0, cls: 'rifleman' as ClassId, spawn: 'hq' };
@@ -78,6 +94,8 @@ export class Game {
   private specSnap = false;
   private custom = false;
   mapId = '';
+  /** the battlefield was built with the sides at each other's headquarters (for the current layer) */
+  mapSwapped = false;
   bench: Bench | null = null;
   dbg = new DebugOverlay();
   dynProps: DynProps | null = null;
@@ -125,6 +143,8 @@ export class Game {
       try { fresh = localStorage.getItem('frontline.settings.v1') === null; } catch { fresh = false; }
       this.compat = assess(probe(this.gr.backend, this.gr.gpuName, new URLSearchParams(location.search).has('webgl')));
       if (fresh && this.compat.quality !== this.settings.data.quality) this.settings.set('quality', this.compat.quality);
+      // integrated graphics are limited by pixel count: start with adaptive resolution on (the player can turn it off)
+      if (fresh && this.compat.quality !== 'high' && this.compat.quality !== 'ultra' && !this.settings.data.dynRes) this.settings.set('dynRes', true);
     } catch (err) { console.warn('Compatibility check failed', err); }
     const first = this.resolveMap(this.battle.map) ? this.battle.map : 'valley';
     this.loadMap(new URLSearchParams(location.search).get('map') ?? first);
@@ -135,7 +155,10 @@ export class Game {
     this.ui.setLoading(0.95, 'Compiling shaders');
     this.setMenuCamera(0);
     // pre-compiling is an optimisation only: never let it hold the game on the loading screen (it can stall under WebGL 2)
-    try { await Promise.race([(this.gr.renderer as any).compileAsync?.(this.gr.scene, this.gr.camera), new Promise((r) => setTimeout(r, 4000))]); } catch { /* optional */ }
+    // It also relies on animation-frame callbacks to finish, and a tab opened in the background gets none: shaders
+    // started that way would stay half-built until the tab is shown. In that case skip it and compile on first draw.
+    const rafFires = await new Promise<boolean>((res) => { let hit = false; requestAnimationFrame(() => { hit = true; res(true); }); setTimeout(() => res(hit), 300); });
+    if (rafFires) { try { await Promise.race([(this.gr.renderer as any).compileAsync?.(this.gr.scene, this.gr.camera), new Promise((r) => setTimeout(r, 4000))]); } catch { /* optional */ } }
     this.gr.render();
     await nextFrame();
     this.bindInput();
@@ -146,7 +169,8 @@ export class Game {
     const qs = new URLSearchParams(location.search);
     this.bootMs = Math.round(performance.now());
     this.ui.menuNotes();
-    if (qs.has('selftest')) void import('./dev/SelfTest').then((m) => m.runSelfTest(this)).then((r) => { (window as any).__selftest = r; });
+    if (qs.has('profile')) void import('./dev/Profiler').then((m) => m.runProfile(this, Number(qs.get('size')) || 12)).then((r) => { (window as any).__profile = r; });
+    else if (qs.has('selftest')) void import('./dev/SelfTest').then((m) => m.runSelfTest(this)).then((r) => { (window as any).__selftest = r; });
     else if (qs.has('benchsuite')) this.startSuite(Number(qs.get('frames')) || 900);
     else if (qs.has('bench')) this.startBench(Number(qs.get('size')) || 12, Number(qs.get('frames')) || 1800);
     window.addEventListener('beforeunload', (e) => {
@@ -166,13 +190,14 @@ export class Game {
   }
 
   /** Tear down the current battlefield and build another from its definition. Synchronous; takes a moment. */
-  loadMap(id: string, def: MapDef | null = null) {
+  loadMap(id: string, def: MapDef | null = null, swapped = false) {
     def = def ?? this.resolveMap(id);
     if (!def) { id = 'valley'; def = MAPS.valley; }
-    if (id === this.mapId && !id.startsWith('custom:') && id !== 'editor') return;
+    if (id === this.mapId && swapped === this.mapSwapped && !id.startsWith('custom:') && id !== 'editor') return;
+    this.mapSwapped = swapped;
     const t0 = performance.now();
     this.disposeMatch();
-    setActiveMap(def);
+    setActiveMap(def, swapped);
     const scene = this.gr.scene;
     this.terrain.dispose(scene);
     this.world?.dispose();
@@ -203,7 +228,7 @@ export class Game {
   /** Let the weather drift to a neighbouring state the map allows; sky, fog, rain and AI sight follow smoothly. */
   private driftWeather(dt: number) {
     const m = this.match;
-    if (!m || m.over || this.training || this.bench || !this.settings.data.dynWeather) return;
+    if (!m || m.over || this.training || this.bench || m.scenario || !this.settings.data.dynWeather) return;
     if ((this.wxT -= dt) > 0) return;
     this.wxT = 150 + Math.random() * 120;
     const next: Record<string, BattleConfig['weather'][]> = { clear: ['overcast'], overcast: ['clear', 'rain', 'clear'], rain: ['overcast'], fog: ['overcast'] };
@@ -242,7 +267,7 @@ export class Game {
   bootMs = 0;
   /** full benchmark suite in progress: every built-in battlefield at 12 v 12, then at 20 v 20 */
   suite: { queue: { map: string; size: number }[]; frames: number; runs: BenchResult[]; total: number } | null = null;
-  startSuite(frames = 900) {
+  startSuite(frames = 600) {
     const queue: { map: string; size: number }[] = [];
     for (const size of SUITE_SIZES) for (const map of SUITE_MAPS) queue.push({ map, size });
     this.suite = { queue, frames, runs: [], total: queue.length };
@@ -325,6 +350,19 @@ export class Game {
     p.hp = 100;
     const mates = m.squad.filter((s) => s !== p);
     for (const s of mates) { if (s.state !== 'alive') { s.respawnT = 0; m.spawn(s, 'hq'); } s.hp = 100; }
+    if (d.id === 'firstaid') {
+      // the player and one squad mate are wounded; nobody else treats them, and the wounds wait for the player
+      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), w = mates[0];
+      if (w) { const x = p.pos.x + fx * 2.2, z = p.pos.z + fz * 2.2; w.pos.set(x, m.groundAt(x, z, p.pos.y + 1), z); if (w.ai) { w.ai.order = 'hold'; w.ai.ox = x; w.ai.oz = z; w.ai.passive = true; } w.hp = 70; w.bandages = 0; m.startBleed(w, 600); }
+      p.hp = 70; p.bandages = 2; m.startBleed(p, 600);
+      for (const s of mates) if (s.cls === 'medic' && s.ai) s.ai.passive = true;
+    }
+    if (d.id === 'casualty') {
+      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), w = mates[0];
+      if (w) { const x = p.pos.x + fx * 2, z = p.pos.z + fz * 2; w.pos.set(x, m.groundAt(x, z, p.pos.y + 1), z); m.opts.training = false; m.damage(w, 500, null); m.opts.training = true; if (w.state === 'down') w.downT = 600; }
+      for (const s of mates) if (s.cls === 'medic' && s.ai) s.ai.passive = true;
+      p.bandages = 2;
+    }
     if (d.id === 'medic') {
       // one wounded, one down, both right beside the player
       const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
@@ -334,6 +372,7 @@ export class Game {
       // a real wound, not the instant removal the training ground normally uses; and no bleeding out while the player learns
       if (mates[1]) { m.opts.training = false; m.damage(mates[1], 500, null); m.opts.training = true; if (mates[1].state === 'down') mates[1].downT = 600; }
     }
+    if (d.id === 'crew') { const v = m.vehicles.find((q) => q.alive && q.type === 'rover' && q.home.team === p.team); if (v) { v.hp = v.spec.hp * 0.2; const hq = HQ[p.team]; if (Math.hypot(v.pos.x - hq.x, v.pos.z - hq.z) < 115) { const ax = v.pos.x - hq.x, az = v.pos.z - hq.z, l = Math.hypot(ax, az) || 1; const x = hq.x + ax / l * 125, z = hq.z + az / l * 125; if (!m.nav.isBlocked(x, z)) { v.pos.x = x; v.pos.z = z; v.pos.y = m.terrain.heightAt(x, z); } } } }
     if (d.id === 'engineer') { const v = m.vehicles.find((q) => q.alive && q.type === 'rover' && q.home.team === p.team); if (v) v.hp = v.spec.hp * 0.45; }
     this.dr = { x: p.pos.x, z: p.pos.z, dist: 0, yaw: 0, turn: 0, flown: false, firstOrder: '', fobs: new Map() };
     this.drillTravel();
@@ -418,6 +457,12 @@ export class Game {
       if (w && !run.has('heal') && w.state === 'alive' && w.hp > 45) w.hp = 45;
     }
     else if (id === 'engineer') { if (pc.using && p.slot.def.kind === 'repair') f('repair'); }
+    else if (id === 'casualty') { if (p.dragging && this.dr.dist > 8) f('drag'); }
+    else if (id === 'firstaid') { const w = m.squad.filter((s) => s !== p)[0]; if (w && !run.has('bandageMate') && w.state === 'alive' && !w.bleed) m.startBleed(w, 600); if (!run.has('bandage') && !p.bleed) m.startBleed(p, 600); }
+    else if (id === 'handling') { if (pc.freeLook && Math.abs(pc.freeYaw) > 0.4) f('freeLook'); if (p.stamina < 0.5) f('tired'); if (this.input.wheel) f('wheel'); }
+    else if (id === 'recon') { if (pc.scoped && p.slot.def.kind === 'optic') f('optic'); }
+    else if (id === 'marksman') { if (pc.scoped) f('scope'); }
+    else if (id === 'crew') { if (v) { f('enter'); if (v.hp > v.spec.hp * 0.5) f('crewFix'); } }
     else if (id === 'outposts') {
       for (const fb of m.fobs) { if (fb.team !== p.team) continue; const was = this.dr.fobs.get(fb); if (was !== undefined && fb.supplies > was + 1) f('supply'); this.dr.fobs.set(fb, fb.supplies); }
     } else if (id === 'driving') {
@@ -447,6 +492,13 @@ export class Game {
     m.ev.on('playerFire', () => f('fire'));
     m.ev.on('hit', (e: { attacker: Soldier; target?: Soldier }) => { if (e.attacker === p && e.target) f('hit'); });
     m.ev.on('reload', () => f('reload'));
+    m.ev.on('bandaged', (e: { target: Soldier; by: Soldier }) => { if (e.by === p) f(e.target === p ? 'bandage' : 'bandageMate'); });
+    m.ev.on('stabilised', (e: { by: Soldier }) => { if (e.by === p) f('stabilise'); });
+    m.ev.on('drag', (e: { by: Soldier }) => { if (e.by === p) { f('dragStart'); this.dr.dist = 0; } });
+    m.ev.on('resupply', () => f('medResupply'));
+    m.ev.on('fireMode', () => f('fireMode'));
+    m.ev.on('spotted', (mk: { kind: string } | null) => { if (mk) f(mk.kind === 'ping' ? 'ping' : 'spot'); });
+    m.ev.on('hit', (e: { attacker: Soldier; target?: Soldier }) => { if (e.attacker === p && e.target && e.target.dist2(p) > 60 * 60) f('longHit'); });
     m.ev.on('switch', () => f('switch'));
     m.ev.on('inspect', () => f('inspect'));
     m.ev.on('throw', () => f('grenade'));
@@ -463,7 +515,13 @@ export class Game {
   /** Recommended battle, no questions: straight past the deployment screen into the field as the current class. */
   quickPlay() { this.autoDeploy = true; this.startMatch(false, false, this.recommended()); }
 
-  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null) {
+  /** the scenario being played (also kept for restarts), and the operation mission it belongs to */
+  scenario: Scenario | null = null;
+  operation: { op: string; mission: number } | null = null;
+  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null) {
+    this.scenario = training ? null : scenario;
+    if (!scenario) this.operation = null;
+    else this.choice.team = scenario.playerTeam;
     this.training = training;
     this.custom = custom && !training;
     this.preset = training || custom ? null : preset;
@@ -472,8 +530,19 @@ export class Game {
     this.choice.spawn = 'hq';
     const want = training ? this.trainMap : this.active.map;
     if (!training) this.drill = null;
+    // the layer is settled before the battlefield is built: it can swap the sides, and it sets the light and weather
+    let swap = false;
+    if (!training) {
+      const def = this.resolveMap(want);
+      if (def) {
+        const l = pickLayer(def, this.active.layer, this.active.mode);
+        this.active.layer = l.id; swap = !!l.swap;
+        if (l.time) this.active.time = l.time;
+        if (l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
+      }
+    }
     const go = () => {
-      this.loadMap(want);
+      this.loadMap(want, null, swap);
       this.createMatch();
       this.state = 'deploy';
       this.ui.screen('deploy');
@@ -481,7 +550,7 @@ export class Game {
       if (this.autoDeploy) { this.autoDeploy = false; this.deploy(); if (this.training && this.pendingDrill) { const d = this.pendingDrill; this.pendingDrill = ''; this.beginDrill(drillById(d)); } if ((this.state as string) === 'playing') this.ui.toast('Quick Play', 'Follow the objective markers. Esc pauses.', 'f'); }
     };
     // switching battlefield takes a moment: show the loading screen for one frame first
-    if (want !== this.mapId && !this.input.fakeLock) { this.state = 'loading'; this.ui.busy('Preparing ' + (this.resolveMap(want)?.name ?? 'battlefield')); setTimeout(go, 40); }
+    if ((want !== this.mapId || swap !== this.mapSwapped) && !this.input.fakeLock) { this.state = 'loading'; this.ui.busy('Preparing ' + (this.resolveMap(want)?.name ?? 'battlefield')); setTimeout(go, 40); }
     else go();
   }
 
@@ -489,6 +558,7 @@ export class Game {
     if (this.match) {
       for (const b of this.match.sandbags) this.col.remove(b.col);
       for (const f of this.match.fobs) for (const c of f.cols) this.col.remove(c);
+      for (const st of this.match.built) this.col.remove(st.col);
     }
     this.views?.dispose();
     this.vm?.dispose();
@@ -497,7 +567,7 @@ export class Game {
 
   private createMatch() {
     this.disposeMatch();
-    const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active }, this.world.vehicleSpawns, this.world.dyn);
+    const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario }, this.world.vehicleSpawns, this.world.dyn);
     this.applyEnv(this.training ? 'afternoon' : this.active.time, this.training ? 'clear' : this.active.weather);
     this.match = m;
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
@@ -537,6 +607,9 @@ export class Game {
     if (!m || this.state !== 'deploy' || m.player.respawnT > 0 || m.over) return;
     const p = m.player;
     this.setSpectate(false);
+    // a specialist role that the squad already has goes to whoever holds it; the player deploys as a rifleman instead
+    const holder = m.roleTaken(p, this.choice.cls);
+    if (holder) { this.ui.note(`${CLASSES[this.choice.cls].name} is taken by ${holder.name}: deploying as Rifleman`); this.choice.cls = 'rifleman'; }
     p.cls = this.choice.cls;
     m.spawn(p, this.choice.spawn);
     this.state = 'playing';
@@ -624,12 +697,12 @@ export class Game {
     this.ui.screen('menu');
   }
   /** Play a battlefield straight from the editor. Quitting the match returns to the editor. Nothing is recorded to the career. */
-  playtest(def: MapDef, mode: string) {
+  playtest(def: MapDef, mode: string, layer = '') {
     this.drillFlag('editorTest');
     this.testing = def;
     this.testMode = mode;
     const keep = this.battle;
-    this.battle = { ...DEFAULT_BATTLE, map: 'editor', mode: mode as BattleConfig['mode'], teamSize: 8, time: def.weather.time, weather: def.weather.default };
+    this.battle = { ...DEFAULT_BATTLE, map: 'editor', mode: mode as BattleConfig['mode'], teamSize: 8, time: def.weather.time, weather: def.weather.default, layer };
     this.startMatch(false, true);
     this.battle = keep;
   }
@@ -653,7 +726,47 @@ export class Game {
     this.state = 'menu';
     this.ui.screen('menu');
   }
-  restart() { this.ui.setSpectate(false); if (this.testing) this.playtest(this.testing, this.testMode); else this.startMatch(this.training, this.custom, this.preset); }
+  restart() { this.ui.setSpectate(false); if (this.testing) this.playtest(this.testing, this.testMode); else { const op = this.operation; this.startMatch(this.training, this.custom, this.preset, this.scenario); this.operation = op; } }
+  /** Play a scenario. Its settings come from the scenario, not from Custom Battle. */
+  startScenario(sc: Scenario, operation: { op: string; mission: number } | null = null) {
+    const issues = checkAgainstMap(sc, (this.resolveMap(sc.map)?.objectives ?? []).map((o) => o.id));
+    if (!this.resolveMap(sc.map)) { this.ui.note('This scenario needs a battlefield that is not available here'); return false; }
+    if (issues.length) this.ui.note(issues[0]);
+    this.startMatch(false, false, scenarioBattle(sc), sc);
+    this.operation = operation;
+    return true;
+  }
+
+  private elev: HTMLCanvasElement | null = null;
+  private elevFor = '';
+  /** The height picture for the maps, made the first time it is asked for on each battlefield. */
+  elevation(): HTMLCanvasElement | null {
+    if (this.elevFor !== this.mapId || !this.elev) { this.elev = buildElevation(this.terrain); this.elevFor = this.mapId; }
+    return this.elev;
+  }
+
+  /** Leave the field for the command post. The battle keeps running; the player gives orders from the map. */
+  enterCommand() {
+    const m = this.match;
+    if (!m || m.over || m.opts.training || (this.state !== 'deploy' && this.state !== 'playing')) return;
+    const err = m.withdraw(m.player);
+    if (err) { this.ui.note(err); this.audio.deny(); return; }
+    this.deathT = 0;
+    if (this.ui.mapOpen) this.ui.setMap(false);
+    this.setSpectate(false);
+    this.state = 'command';
+    this.ui.hud(false); this.ui.clickHint(false);
+    this.ui.screen('command');
+    this.input.unlock();
+  }
+  /** Back to the deployment screen: the planner takes the squads again and the player picks a spawn. */
+  exitCommand() {
+    const m = this.match;
+    if (!m || this.state !== 'command') return;
+    m.setCommanding(false);
+    this.state = 'deploy';
+    this.ui.screen('deploy');
+  }
 
   private toggleMap() {
     if (this.state !== 'playing') return;
@@ -700,11 +813,14 @@ export class Game {
     inp.onKey = (code) => {
       if (code === 'Escape') {
         if (this.ui.modalOpen) this.ui.closeModal();
+        else if (this.state === 'command') this.ui.command.closeMenu();
         else if (this.ui.mapOpen) this.toggleMap();
         else if (this.state === 'paused') this.resume();
         else if (this.spectate) this.setSpectate(false);
         else if (this.state === 'playing' && inp.fakeLock) this.pause();
       } else if (code === 'KeyM') this.toggleMap();
+      else if (code === 'KeyO' && this.state === 'playing' && !this.ui.modalOpen) this.enterCommand();
+      else if (code === 'KeyO' && this.state === 'command' && !this.ui.modalOpen && !(document.activeElement instanceof HTMLInputElement)) this.exitCommand();
       else if (this.training && this.state === 'playing' && code === 'PageDown') this.drillStep(1);
       else if (this.training && this.state === 'playing' && code === 'PageUp') this.drillStep(-1);
       else if (this.training && this.state === 'playing' && code === 'Home') this.drillTravel();
@@ -745,7 +861,7 @@ export class Game {
     m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean }) => { if (e.attacker.isPlayer) a.hit(e.killed, e.head); });
     m.ev.on('hurt', (e: { target: Soldier }) => { if (e.target.isPlayer) a.hurt(); });
     m.ev.on('capture', (e: { team: number; prev: number }) => a.capture(e.team === m.player.team || (e.team < 0 && e.prev !== m.player.team)));
-    m.ev.on('radio', (e: { text: string; name?: string }) => a.radio(e.text.length, (e.name ?? '').length));
+    m.ev.on('radio', (e: { text: string; name?: string; team?: number }) => a.radio(e.text.length, (e.name ?? '').length, e.team ?? 0));
     m.ev.on('resupply', () => a.resupply());
     m.ev.on('revive', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by.isPlayer) a.revive(); });
     m.ev.on('enterVehicle', (e: { s: Soldier }) => { if (e.s.isPlayer) a.land(); });
@@ -753,6 +869,14 @@ export class Game {
     m.ev.on('fobAdd', (e: { team: number }) => { if (e.team === m.player.team) a.build(); });
     m.ev.on('rallyAdd', () => a.build());
     m.ev.on('notice', (e: { text: string; good: boolean }) => { if (!e.good) a.deny(); this.ui.note(e.text); });
+    m.ev.on('vehicleComp', (e: { v: import('./sim/Vehicle').Vehicle; part: string; state: string }) => { if (m.player.vehicle === e.v) this.ui.note(e.state === 'disabled' ? `${e.part === 'mobility' ? 'Mobility' : e.v.spec.gun ? 'Weapon' : 'Equipment'} out of action` : `${e.part === 'mobility' ? 'Mobility' : e.v.spec.gun ? 'Weapon' : 'Equipment'} damaged`); });
+    m.ev.on('weatherChange', (w: BattleConfig['weather']) => this.shiftWeather(w));
+    m.ev.on('bleed', (s: Soldier) => { if (s.isPlayer) { a.deny(); this.ui.note(s.bandages > 0 ? 'You are bleeding: hold K to bandage' : 'You are bleeding and out of bandages: ask for a medic'); } });
+    m.ev.on('bandaged', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by.isPlayer) { a.switchWeapon(); this.ui.note(e.target.isPlayer ? (e.by.isPlayer ? 'Wound dressed' : `${e.by.name} dressed your wound`) : `You dressed ${e.target.name}'s wound`); } });
+    m.ev.on('bleedStop', (s: Soldier) => { if (s.isPlayer) this.ui.note('The bleeding has stopped'); });
+    m.ev.on('stabilised', (e: { target: Soldier; by: Soldier }) => { if (e.by.isPlayer) { a.switchWeapon(); this.ui.note(`${e.target.name} is stable for now: get a medic to them`); } else if (e.target.isPlayer) this.ui.note(`${e.by.name} gave you first aid`); });
+    m.ev.on('fireMode', (mode: string) => { a.switchWeapon(); this.ui.note('Fire mode: ' + (mode === 'auto' ? 'automatic' : mode === 'burst' ? 'three-round burst' : 'single shot')); });
+    m.ev.on('spotted', (mk: { kind: string; label: string } | null) => { if (!mk) { a.deny(); this.ui.note('Nothing to mark there'); } else { a.switchWeapon(); this.ui.note(mk.kind === 'ping' ? 'Position marked for the team' : `Spotted: ${mk.label}`); } });
     m.ev.on('award', (e: { points: number; label: string }) => { a.award(); this.ui.scorePop(`+${e.points} ${e.label.toUpperCase()}`); });
   }
 
@@ -784,6 +908,13 @@ export class Game {
       this.setMenuCamera(dt);
     } else if (this.state === 'editor' && this.editor) {
       this.editor.update(raw);
+    } else if (this.state === 'command' && m) {
+      const s0 = performance.now();
+      m.update(dt);
+      simMs = performance.now() - s0;
+      this.ui.command.update(raw);
+      this.setMenuCamera(dt, 0, 0, 150, 120);
+      if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.finishMatch(m); }
     } else if (this.state === 'deploy' && m) {
       const s0 = performance.now(), sys = Math.random;
       if (this.bench && this.simRng) Math.random = this.simRng;
@@ -836,7 +967,7 @@ export class Game {
     const cam = this.gr.camera;
     if (this.state !== 'paused') {
       const v0 = performance.now();
-      if (m && this.views) this.views.update(dt, cam);
+      if (m && this.views) { this.views.update(dt, cam); const b = this.pc?.build; this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err); }
       viewMs = performance.now() - v0;
       this.dynProps?.update();
     this.access.update(raw, m, this.state === 'playing');
@@ -860,7 +991,10 @@ export class Game {
     const u0 = performance.now();
     this.gr.update(dt, raw);
     this.animMs = performance.now() - u0 + viewMs;
+    const h0 = performance.now();
     ui.frame(dt);
+    this.uiMs = performance.now() - h0;
+    this.simMs = simMs;
     if (this.dbg.on) {
       const i = this.gr.renderer.info;
       const lines = [`AI DEBUG (F3) · ${this.gr.backend} · ${this.mapId} · CPU ${this.cpuAvg.toFixed(1)} ms · sim ${simMs.toFixed(2)} ms · AI ${(m?.aiMs ?? 0).toFixed(2)} ms`, `geometries ${i.memory.geometries} · textures ${i.memory.textures} · colliders ${this.col.all.length}`];
@@ -872,7 +1006,9 @@ export class Game {
     }
     const r0 = performance.now();
     this.gr.render();
-    this.cpuAvg += (performance.now() - f0 - this.cpuAvg) * 0.05;
+    this.renderMs = performance.now() - r0;
+    this.frameMs = performance.now() - f0;
+    this.cpuAvg += (this.frameMs - this.cpuAvg) * 0.05;
     inp.endFrame();
     if (this.bench && m) {
       const t1 = performance.now();
@@ -895,6 +1031,13 @@ export class Game {
       const top = m.teams[p.team].every((s) => s.score <= p.score);
       const sum: MatchSummary = { mode: m.battle.mode, result: m.winner === p.team ? 'win' : m.winner < 0 ? 'draw' : 'loss', cls: p.cls, score: p.score, kills: p.kills, deaths: p.deaths, revives: p.revives, captures: p.captures, logistics: p.logistics, built: p.built, leadership: p.leadership, topOfTeam: top, seconds: m.time, map: this.mapId, events: p.eventsDone };
       earned = this.career.record(sum);
+    }
+    // an operation mission moves the operation on, whether or not it was won
+    this.ui.ops.last = null;
+    if (this.operation && !this.testing) {
+      const o = this.operation, pt = p.team;
+      const prog = recordMission(o.op, o.mission, { outcome: m.winner === pt ? 'win' : m.winner < 0 ? 'draw' : 'loss', score: Math.round(p.score), kills: p.kills, tickets: Math.ceil(Math.max(0, m.tickets[pt])), reason: m.endReason || '' });
+      this.ui.ops.last = { op: o.op, mission: o.mission, p: prog };
     }
     this.spectate = false;
     this.ui.setSpectate(false);

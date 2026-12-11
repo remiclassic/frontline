@@ -1,10 +1,10 @@
 import { Vector3 } from 'three/webgpu';
-import { CLASSES, WEAPONS, type ClassId, type WeaponDef } from '../config';
+import { CLASSES, WEAPONS, type ClassId, type WeaponDef, MEDICAL } from '../config';
 import type { AIBrain } from './AI';
 import type { Vehicle } from './Vehicle';
 
 export type SoldierState = 'alive' | 'down' | 'dead';
-export interface Slot { def: WeaponDef; ammo: number; reserve: number; }
+export interface Slot { def: WeaponDef; ammo: number; reserve: number; /** index into def.modes */ mode: number; }
 
 /** Pure simulation state for one combatant (player or AI). No rendering concerns. */
 export class Soldier {
@@ -34,6 +34,32 @@ export class Soldier {
   reloadT = 0;
   grenades = 1;
   smokes = 2;
+  /** 1 fresh … 0 spent; sprinting, jumping and vaulting use it */
+  stamina = 1;
+  /** ran the tank dry: no sprinting until partly recovered */
+  winded = false;
+  staminaT = -99;
+  /** 0 calm … 1 pinned down by near misses */
+  suppress = 0;
+  suppressT = -99;
+  /** half of a larger squad: 0 = fireteam A, 1 = fireteam B */
+  fireteam = 0;
+  fireteamSet = false;
+  /** rounds still to come from the current burst */
+  burstLeft = 0;
+  /** health lost per second to a wound that has not been dressed (0 = not bleeding) */
+  bleed = 0;
+  bleedT = 0;
+  bandages = 2;
+  /** a medic's kit, 0…100 */
+  medSupply = 100;
+  /** progress of the dressing being applied, 0…1 */
+  treatT = 0;
+  /** casualty being pulled along / the soldier pulling this casualty */
+  dragging: Soldier | null = null;
+  draggedBy: Soldier | null = null;
+  /** first aid given while down: the timer holds until this time */
+  stabT = -99;
 
   lastShotT = -99;
   lastHurtT = -99;
@@ -69,17 +95,26 @@ export class Soldier {
     const c = CLASSES[this.cls];
     this.slots = c.slots.map((id) => {
       const def = WEAPONS[id];
-      return { def, ammo: def.kind === 'grenade' ? c.grenades : def.mag, reserve: def.reserve };
+      const old = this.slots.find((q) => q.def === def);
+      return { def, ammo: def.kind === 'grenade' ? c.grenades : def.mag, reserve: def.reserve, mode: old ? old.mode : 0 };
     });
     this.cur = 0;
     this.grenades = c.grenades;
     this.smokes = 2;
     this.cooldown = 0;
     this.reloadT = 0;
+    this.stamina = 1; this.winded = false; this.suppress = 0; this.burstLeft = 0;
+    this.bleed = 0; this.treatT = 0; this.stabT = -99; this.medSupply = MEDICAL.supply;
+    this.bandages = this.cls === 'medic' ? MEDICAL.medicBandages : MEDICAL.bandages;
   }
 
   get slot() { return this.slots[this.cur]; }
   get eye() { return this.prone ? 0.34 : this.crouch ? 1.08 : 1.62; }
   get classSpeed() { return CLASSES[this.cls].speed; }
+  /** hurt badly enough to slow down */
+  get injured() { return this.state === 'alive' && (this.hp < MEDICAL.injuredHp || this.bleed > 0 && this.hp < 60); }
+  get maxBandages() { return this.cls === 'medic' ? MEDICAL.medicBandages : MEDICAL.bandages; }
+  get handling() { return CLASSES[this.cls].handling; }
+  get fireMode() { const sl = this.slot; return sl.def.modes[sl.mode % sl.def.modes.length]; }
   dist2(o: { pos: Vector3 }) { const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z; return dx * dx + dz * dz; }
 }

@@ -155,10 +155,12 @@ describe('rules', () => {
 
   test('matches leave no colliders behind', () => {
     const w = world('valley');
-    const n = w.col.all.length;
+    // an open door has no collider, so doors are counted with the colliders
+    const open = () => w.builder.dyn.doors.filter((d) => d.open).length;
+    const n = w.col.all.length + open();
     for (let i = 0; i < 3; i++) { seed(20 + i); const m = match(w); run(m, 90); cleanup(w, m); }
-    // fences and barrels smashed in the last match stay down until the next one starts and resets them
-    expect(w.col.all.length + w.builder.dyn.breakables.filter((b) => !b.alive).length).toBe(n);
+    // fences and barrels smashed in the last match, and doors left open, stay that way until the next one starts and resets them
+    expect(w.col.all.length + open() + w.builder.dyn.breakables.filter((b) => !b.alive).length).toBe(n);
   });
 
   test('destroyed vehicles come back at their bay', () => {

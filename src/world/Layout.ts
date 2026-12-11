@@ -150,10 +150,17 @@ const SITE_R: Record<string, number> = { farm: 34, radio: 17, village: 46, bridg
 const fill = <T>(dst: T[], src: T[]) => { dst.length = 0; for (const v of src) dst.push(v); };
 
 /** Make a map definition the active layout. Call before generating terrain. */
-export function setActiveMap(def: MapDef) {
+/** Which way a side faces: +1 when its headquarters is the western one. */
+export const sideSign = (team: number) => (HQ[team].x <= HQ[1 - team].x ? 1 : -1);
+/** true while the sides start at each other's headquarters (a map layer can ask for it) */
+export let SIDES_SWAPPED = false;
+
+export function setActiveMap(def: MapDef, swapped = false) {
   MAP = def;
+  SIDES_SWAPPED = swapped;
   SCULPT = decodeSculpt(def.terrain.sculpt);
-  HQ[0].x = def.hq[0].x; HQ[0].z = def.hq[0].z; HQ[1].x = def.hq[1].x; HQ[1].z = def.hq[1].z;
+  const h0 = def.hq[swapped ? 1 : 0], h1 = def.hq[swapped ? 0 : 1];
+  HQ[0].x = h0.x; HQ[0].z = h0.z; HQ[1].x = h1.x; HQ[1].z = h1.z;
   fill(OBJ_DEFS, def.objectives.map((o) => ({ ...o })));
   fill(ROADS, def.roads); fill(TRENCHES, def.trenches); fill(FIELDS, def.fields);
   BRIDGE.on = false; BRIDGE.x = BRIDGE.z = FAR; FORD.x = FORD.z = FAR;

@@ -8,7 +8,7 @@ import type { ClassId } from '../config';
 export interface DrillStep { flag: string; text: string; }
 export interface Drill {
   id: string;
-  group: 'Basics' | 'Squad' | 'Roles' | 'Logistics' | 'Vehicles' | 'Tools';
+  group: 'Basics' | 'Squad' | 'Roles' | 'Medical' | 'Logistics' | 'Vehicles' | 'Tools';
   title: string;
   brief: string;
   steps: DrillStep[];
@@ -32,6 +32,9 @@ export const DRILLS: Drill[] = [
   { id: 'equipment', group: 'Basics', title: 'Grenades and smoke', area: 'range',
     brief: 'Fragmentation grenades clear cover. Smoke blocks sight for both sides, so use it to cross open ground or to reach a wounded teammate.',
     steps: [{ flag: 'grenade', text: 'Throw a frag grenade with G' }, { flag: 'smoke', text: 'Throw a smoke grenade with T' }] },
+  { id: 'handling', group: 'Basics', title: 'Stamina, fire modes and free look', area: 'range',
+    brief: 'Sprinting uses stamina (the thin bar under your health): run it dry and you must catch your breath before sprinting again, and your aim wanders while you are winded. N changes the fire selector. Holding Left Alt turns your head without turning your weapon.',
+    steps: [{ flag: 'fireMode', text: 'Change the fire mode with N' }, { flag: 'freeLook', text: 'Hold Left Alt and look around' }, { flag: 'tired', text: 'Sprint until the stamina bar is half empty' }, { flag: 'wheel', text: 'Scroll the mouse wheel to change equipment' }] },
   { id: 'capture', group: 'Basics', title: 'Capturing objectives', area: 'objective',
     brief: 'Battles are won by holding objectives. Stand inside the marked area: the bar under the crosshair fills while your side has more soldiers there than the enemy.',
     steps: [{ flag: 'inZone', text: 'Walk into the objective area' }, { flag: 'capture', text: 'Stay until the objective is yours' }] },
@@ -47,9 +50,24 @@ export const DRILLS: Drill[] = [
   { id: 'medic', group: 'Roles', title: 'Medic', cls: 'medic', area: 'hq',
     brief: 'One of your squad has been wounded and another is down. Select the medical kit and hold fire while facing a wounded teammate; walk up to a downed one and hold F to revive.',
     steps: [{ flag: 'heal', text: 'Heal the wounded teammate with the medical kit' }, { flag: 'revive', text: 'Revive the downed teammate: hold F' }] },
+  { id: 'firstaid', group: 'Medical', title: 'First aid: bleeding', cls: 'rifleman', area: 'hq',
+    brief: 'A solid hit can leave you bleeding: you lose health slowly and cannot recover until the wound is dressed. Everyone carries two bandages. You and the soldier in front of you are both wounded.',
+    steps: [{ flag: 'bandage', text: 'Dress your own wound: hold K' }, { flag: 'bandageMate', text: 'Face the wounded soldier and hold K to dress theirs' }] },
+  { id: 'casualty', group: 'Medical', title: 'Casualties: first aid and dragging', cls: 'rifleman', area: 'hq',
+    brief: 'Only medics can revive, but anyone can help. First aid holds a downed soldier\'s timer for a while, and dragging moves them out of the line of fire and toward a medic.',
+    steps: [{ flag: 'stabilise', text: 'Stand over the downed soldier and hold F to give first aid' }, { flag: 'dragStart', text: 'Take hold of them with J' }, { flag: 'drag', text: 'Drag them at least 8 metres, then press J to let go' }] },
   { id: 'engineer', group: 'Roles', title: 'Engineer', cls: 'engineer', area: 'rover',
     brief: 'Engineers build cover and keep vehicles running. The scout car beside you has been damaged.',
     steps: [{ flag: 'sandbag', text: 'Select sandbags and place a wall with left mouse' }, { flag: 'repair', text: 'Select the repair tool and hold fire facing the damaged vehicle' }] },
+  { id: 'recon', group: 'Roles', title: 'Scout and Squad Leader: reporting', cls: 'scout', area: 'range',
+    brief: 'Anything you report appears on the map and the HUD of your whole team for a short while. Y (or the middle mouse button) reports whatever is under your crosshair; the field optic sees much further and tells you the range.',
+    steps: [{ flag: 'optic', text: 'Select the field optic and look through it: hold right mouse' }, { flag: 'spot', text: 'Report a range target: left mouse with the optic, or Y' }, { flag: 'ping', text: 'Mark a position on the ground with Y' }] },
+  { id: 'marksman', group: 'Roles', title: 'Marksman', cls: 'marksman', area: 'range',
+    brief: 'The marksman rifle fires one aimed shot at a time and hits hard at any range. It is slow to bring up, so set up before the enemy arrives, and stay with your squad: you are weak up close.',
+    steps: [{ flag: 'scope', text: 'Look through the scope: hold right mouse' }, { flag: 'hit', text: 'Hit a range target' }, { flag: 'longHit', text: 'Hit a target from more than 60 m away' }] },
+  { id: 'crew', group: 'Roles', title: 'Vehicle Specialist', cls: 'crewman', area: 'rover',
+    brief: 'A vehicle with a specialist aboard patches itself up to working order when it is halted. The scout car beside you has been badly damaged.',
+    steps: [{ flag: 'enter', text: 'Get in: E' }, { flag: 'crewFix', text: 'Stay halted until the vehicle is back above half strength' }] },
   { id: 'logistics', group: 'Logistics', title: 'Ammunition', cls: 'support', area: 'hq',
     brief: 'Support gunners carry ammunition for the squad. Drop a box, then stand on it to refill.',
     steps: [{ flag: 'ammoBox', text: 'Select the ammunition box and drop one with left mouse' }, { flag: 'resupply', text: 'Fire some rounds, then resupply from the box' }] },
