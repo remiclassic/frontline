@@ -3,11 +3,12 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {world,match,seed,cleanup,sane} from '../tests/harness';
 import {MODE_IDS} from '../src/config';
 import {AIBrain} from '../src/sim/AI';
+import type {TaskRecord} from '../src/sim/Assignments';
 import {BATTLEGROUPS,BATTLEGROUP_IDS} from '../src/sim/Battlegroups';
 
 it('plays the offline rotation with two autonomous teams',()=>{
   const results=[],original=Math.random;
-  mkdirSync('docs/phase9b',{recursive:true});
+  mkdirSync('docs/phase9c',{recursive:true});
   let rotation=0;
   try {
     for(const mode of MODE_IDS)for(const map of mode==='siege'?['oakheart','frostwatch','sunstone']:['valley']){
@@ -20,6 +21,8 @@ it('plays the offline rotation with two autonomous teams',()=>{
         const faction=mode==='survival'&&value===124?'nwc':BATTLEGROUPS[group].faction??'nwc';
         const m=match(w,{factions:[faction,faction==='mdp'?'nwc':'mdp'],mode,minutes,teamSize,seed:value,events:false,waves:15,
           battlegroups:[group,'combined'],hazards:mode==='siege',vehicles:mode!=='skirmish'});
+        const tasks:TaskRecord[]=[];
+        m.tasks.report=r=>tasks.push(r);
         m.player.ai=new AIBrain();m.player.isPlayer=false;m.player.respawnT=0.5;m.setCommanding(true);
         for(const s of m.soldiers)s.ai!.aimMul=s.ai!.reactMul=1;
         const captures:number[]=[],start=performance.now(),heap=process.memoryUsage().heapUsed;
@@ -37,11 +40,13 @@ it('plays the offline rotation with two autonomous teams',()=>{
           });
         }
         expect(sane(m)).toBe('');
+        for(const job of m.tasks.jobs.values()) tasks.push(m.tasks.record(job,m.time));
+        expect(tasks.filter(j=>j.outcome==='complete')).toHaveLength(m.tasks.completed);
         const sum=(k:'revives'|'logistics'|'built'|'captures')=>m.soldiers.reduce((n,s)=>n+s[k],0);
         results.push({mode,map,seed:value,group:m.bgs[0].id,convoyPct:m.convoy?Math.round(100*m.convoy.dist/m.convoy.total):undefined,wave:m.survival?.wave,teamSize,over:m.over,seconds:Math.round(m.time),winner:m.winner,
           reason:m.endReason,captures,changes:sum('captures'),navFails:m.ai.navFails,stuckSeconds,objectiveSeconds,
           vehicleSeconds,peakCrewed,revives:sum('revives'),logistics:sum('logistics'),built:sum('built'),
-          completed:m.tasks.completed,failed:m.tasks.failed,reassigned:m.tasks.reassigned,
+          completed:m.tasks.completed,failed:m.tasks.failed,reassigned:m.tasks.reassigned,tasks,
           gates:m.dyn.sections.filter(p=>p.kind==='gate'&&p.stage===3).length,
           elapsedMs:Math.round(performance.now()-start),heapDeltaMiB:+((process.memoryUsage().heapUsed-heap)/1048576).toFixed(2)});
         cleanup(w,m);
@@ -49,7 +54,7 @@ it('plays the offline rotation with two autonomous teams',()=>{
     }
   }finally{
     Math.random=original;
-    writeFileSync('docs/phase9b/'+(process.env.BASELINE?'baseline':'matches')+'.json',JSON.stringify(results,null,2)+'\n');
+    writeFileSync('docs/phase9c/'+(process.env.BASELINE?'baseline':'matches')+'.json',results.map(r=>JSON.stringify(r)).join(',\n').replace(/^/,'[\n')+'\n]\n');
   }
   expect(results.filter(r=>r.mode!=='sandbox'&&!r.over).map(r=>r.mode)).toEqual([]);
 },600000);

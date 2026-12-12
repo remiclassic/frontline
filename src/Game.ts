@@ -1,6 +1,7 @@
-import { rotate, type Rotation } from './core/Rotation';
+import { rotate,saveRound, type Rotation } from './core/Rotation';
 import { PhotoMode } from './ui/PhotoMode';
-import { bonus, resolveTurn, saveRealm, type Expedition } from './core/Realm';
+import { savedKit } from './core/Kits';
+import { applyReinforcements, resolveTurn, saveRealm, type Expedition } from './core/Realm';
 import { companions } from './core/Companions';
 import { recordMission } from './core/Operations';
 import { CLASS_CHARACTER } from './render/creatures/Species';
@@ -645,6 +646,7 @@ export class Game {
   rotation:Rotation|null=null;
   playRotation(rotation:Rotation){
     const battle=rotate(this.battle,rotation);
+    if(!saveRound(rotation))this.ui.note('Playing without a saved rotation');
     this.choice.team=0;
     this.startMatch(false,false,battle,null,null,rotation);
   }
@@ -708,7 +710,7 @@ export class Game {
     const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario }, this.world.vehicleSpawns, this.world.dyn);
     if(this.expedition){
       const e=this.expedition;
-      m.tickets[e.team]+=bonus(e);
+      applyReinforcements(m,e);
       if(this.settings.data.companions) companions(m,'realm-'+e.realm.id,e.realm.turn);
     }
     if (this.operation && this.settings.data.companions) {
@@ -777,7 +779,11 @@ export class Game {
     const holder = m.roleTaken(p, this.choice.cls);
     if (holder) { this.ui.note(`${CLASSES[this.choice.cls].name} is taken by ${holder.name}: deploying as Rifleman`); this.choice.cls = 'rifleman'; }
     p.cls = this.choice.cls;
-    m.spawn(p, this.choice.spawn);
+    p.kit = this.training || this.testing ? 'standard' : savedKit(p.cls).id;
+    if(!m.spawn(p, this.choice.spawn)){
+      this.ui.note('Deployment area blocked. Choose another spawn or try again.');
+      return;
+    }
     this.state = 'playing';
     this.ui.screen('none');
     this.ui.hud(true);
@@ -1015,7 +1021,7 @@ export class Game {
       }
       if (code === 'Escape') {
         if (this.ui.modalOpen) this.ui.closeModal();
-        else if (this.state === 'command') this.ui.command.closeMenu();
+        else if (this.state === 'command') {this.ui.command.watch.close();this.ui.command.closeMenu();}
         else if (this.ui.mapOpen) this.toggleMap();
         else if (this.state === 'paused') this.resume();
         else if (this.spectate) this.setSpectate(false);
@@ -1120,7 +1126,7 @@ export class Game {
       m.update(dt);
       simMs = performance.now() - s0;
       this.ui.command.update(raw);
-      this.setMenuCamera(dt, 0, 0, 150, 120);
+      if(!this.ui.command.watch.update())this.setMenuCamera(dt, 0, 0, 150, 120);
       if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.finishMatch(m); }
     } else if (this.state === 'deploy' && m) {
       const s0 = performance.now(), sys = Math.random;
@@ -1145,7 +1151,7 @@ export class Game {
       if (wantScore !== ui.scoreOpen) ui.setScoreboard(wantScore);
       m.update(dt);
       pc.update(dt);
-      if (p.vehicle && p.state === 'alive') { engine = true; vspeed = p.vehicle.speed + (p.vehicle.throttle !== 0 ? 2 : 0); }
+      if (p.vehicle && p.state === 'alive') { engine = !p.vehicle.parked; vspeed = p.vehicle.speed + (p.vehicle.throttle !== 0 ? 2 : 0); }
       // nearby AI footsteps
       for (const s of m.soldiers) {
         if (!s.ai || s.state !== 'alive' || s.speed < 2) continue;
@@ -1251,6 +1257,7 @@ export class Game {
   private finishMatch(m: Match) {
     if(this.settled.has(m))return;
     this.settled.add(m);
+    if(this.rotation)saveRound(this.rotation,true);
     if(this.expedition){
       const e=this.expedition;
       this.realmSaved=saveRealm(e.slot,resolveTurn(e,m.winner===e.team?1:m.winner<0?0:-1),e.realm);

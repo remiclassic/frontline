@@ -1,4 +1,5 @@
 import { Vector3 } from 'three/webgpu';
+import { kitFor } from '../core/Kits';
 import { CLASSES, WEAPONS, type ClassId, type WeaponDef, MEDICAL } from '../config';
 import type { AIBrain } from './AI';
 import type { Vehicle } from './Vehicle';
@@ -59,6 +60,7 @@ export class Soldier {
   taggedFor = 0;
   gestureUntil = 0;
   preferredSlot = 0;
+  kit = 'standard';
   bandages = 2;
   /** a medic's kit, 0…100 */
   medSupply = 100;
@@ -107,19 +109,22 @@ export class Soldier {
 
   equip() {
     const c = CLASSES[this.cls];
-    this.slots = c.slots.map((id) => {
+    const kit=kitFor(this.cls,this.kit);
+    this.kit=kit.id;
+    if(this.slots[this.preferredSlot]?.def.id!==kit.slots[this.preferredSlot])this.preferredSlot=0;
+    this.slots = kit.slots.map((id) => {
       const def = WEAPONS[id];
       const old = this.slots.find((q) => q.def === def);
       return { def, ammo: def.kind === 'grenade' ? c.grenades : def.mag, reserve: def.reserve, mode: old ? old.mode : 0 };
     });
     this.cur = 0;
     this.grenades = c.grenades;
-    this.smokes = 2;
+    this.smokes = kit.smoke;
     this.cooldown = 0;
     this.reloadT = 0;
     this.stamina = 1; this.winded = false; this.suppress = 0; this.burstLeft = 0;
     this.bleed = 0; this.treatT = 0; this.stabT = -99; this.medSupply = MEDICAL.supply;
-    this.bandages = this.cls === 'medic' ? MEDICAL.medicBandages : MEDICAL.bandages;
+    this.bandages = kit.dressings;
   }
 
   get slot() { return this.slots[this.cur]; }
@@ -127,7 +132,8 @@ export class Soldier {
   get classSpeed() { return CLASSES[this.cls].speed * (this.taggedFor > 0 ? 0.55 : 1); }
   /** hurt badly enough to slow down */
   get injured() { return this.state === 'alive' && (this.hp < MEDICAL.injuredHp || this.bleed > 0 && this.hp < 60); }
-  get maxBandages() { return this.cls === 'medic' ? MEDICAL.medicBandages : MEDICAL.bandages; }
+  get maxBandages() { return kitFor(this.cls,this.kit).dressings; }
+  get maxSmoke() { return kitFor(this.cls,this.kit).smoke; }
   get handling() { return CLASSES[this.cls].handling; }
   get fireMode() { const sl = this.slot; return sl.def.modes[sl.mode % sl.def.modes.length]; }
   dist2(o: { pos: Vector3 }) { const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z; return dx * dx + dz * dz; }

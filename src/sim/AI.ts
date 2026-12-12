@@ -1,5 +1,6 @@
-import type { Journey, Room } from '../world/Indoor';
-import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES, MEDICAL } from '../config';
+import type { Journey } from '../world/Indoor';
+import { localPassage } from '../world/LocalPassage';
+import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES, MEDICAL, BUILD, FOB_MAX_SUPPLY } from '../config';
 import { clamp, rand, gauss, dampAngle, angleDiff, yawTo } from '../core/math';
 import { RADIO, RADIO2 } from '../config';
 import { HQ, MAP_HALF, WATER_Y, sideSign } from '../world/Layout';
@@ -26,6 +27,9 @@ export class AIBrain {
   coverX = 0; coverZ = 0; coverT = 0;
   thinkT = Math.random() * 0.3;
   partial = false;
+  blockedFor=0; queuedFor=0; wait:'closure'|'passage'|null=null;
+  diversion?:{path:number[];index:number;until:number;revision:number;goal:number};
+  nextDiversion=0;
   stuckT = 0; sx = 0; sz = 0; stuck = 0; sideT = 0; sideDir = 1;
   order: OrderType = 'none'; ox = 0; oz = 0; oObj = -1;
   journey?:Journey;
@@ -55,6 +59,8 @@ export class AIBrain {
     this.path.length = 0; this.destX = 1e9;
     this.goal = -1; this.holdT = 0; this.wanderT = 0;
     this.journey=undefined;
+    this.partial=false; this.wait=null; this.queuedFor=this.blockedFor=this.nextDiversion=0;
+    this.diversion=undefined; this.repathT=this.stuckT=this.sideT=0;
     this.reviveTarget = null; this.retreatT = 0; this.dragging = false; this.dragDone = false;
     this.stuck = 0; this.burst = 3;
     this.roofPatient=null;
@@ -95,7 +101,9 @@ export class AISystem {
       }
     }
   }
-  private passage=new Map<Room,{owner:Soldier;until:number}>();
+  private passage=new Map<object,{owner:Soldier;until:number;index:number;progress:number;expires:number}>();
+  readonly navigation={partialSearches:0, closureSeconds:0, queueSeconds:0, longestWait:0, regrouped:0, localDetours:0};
+  private nextLocal=0;
   /** times a soldier was stuck long enough to be nudged free: a measure of navigation failures */
   navFails = 0;
 
@@ -119,7 +127,7 @@ export class AISystem {
     for (const s of m.soldiers) {
       const b = s.ai;
       if (!b) continue;
-      if (s.state!=='alive' || (s.vehicle && m.tasks.jobs.get(s)?.duty==='rescue')) m.tasks.release(s,m.time);
+      if (s.state!=='alive' || (s.vehicle && (m.tasks.jobs.get(s)?.duty==='rescue'||m.tasks.jobs.get(s)?.duty==='engineering'))) m.tasks.release(s,m.time);
       if (s.state === 'dead') {
         b.state = AIState.Respawn;
         if (s.respawnT <= 0 && (m.tickets[s.team] > 0 || m.opts.training)) this.respawn(s, b);
@@ -147,7 +155,7 @@ export class AISystem {
     const m = this.m;
     if (b.passive) {
       s.spawnCount = 0;
-      m.spawn(s, 'hq');
+      if(!m.spawn(s, 'hq'))return;
       s.pos.set(b.homeX, m.terrain.heightAt(b.homeX, b.homeZ), b.homeZ);
       s.yaw = yawTo(HQ[m.opts.playerTeam].x - b.homeX, 0);
       return;
@@ -173,7 +181,7 @@ export class AISystem {
     // a vehicle the commander has ordered out is waiting for a crew: deploy at base and take it
     const waiting = m.commanders[s.team]?.pendingCrew.length && !mine ? pts.find((q) => q.kind === 'hq') : undefined;
     if (waiting) best = waiting;
-    m.spawn(s, best.key);
+    if(!m.spawn(s, best.key))return;
     if (best.kind === 'hq' && (ride || waiting)) this.tryMount(s, b);
   }
 
@@ -547,8 +555,18 @@ export class AISystem {
       return true;
     };
     if (!m.recoverable(v,q) || v.gunOut || (job.stage!=='approach' && v.tow!==q)) return finish('cancel');
-    const home=HQ[s.team];
-    const travel=v.tow ? Math.hypot(v.pos.x-home.x,v.pos.z-home.z)>75 : v.pos.distanceTo(q.pos)>10;
+    const base=HQ[s.team];
+    let home:{x:number;z:number}=base;
+    if(v.tow && Math.hypot(v.pos.x-base.x,v.pos.z-base.z)>75){
+      let best=Math.hypot(v.pos.x-base.x,v.pos.z-base.z)-75;
+      for(const facility of m.built){
+        if(facility.kind!=='repair'||!facility.done||facility.hp<=0||facility.team!==s.team)continue;
+        const d=Math.hypot(v.pos.x-facility.x,v.pos.z-facility.z);
+        if(d<best){best=d;home=facility;}
+      }
+    }
+    if(v.tow&&job.destination!==home) {job.best=Infinity;a.path=[];a.repathT=0;a.dx=1e9;}
+    const travel=v.tow ? Math.hypot(v.pos.x-home.x,v.pos.z-home.z)>(home===base?75:9) : v.pos.distanceTo(q.pos)>10;
     const dest=v.tow?home:q.pos;
     if (!m.tasks.advance(job,v.tow?(travel?'return':'assist'):'approach',dest,t)) return finish('failed');
     v.braking=!travel;
@@ -570,6 +588,43 @@ export class AISystem {
     return true;
   }
 
+  private supplyRun(s:Soldier,v:Vehicle,a:VehicleAI,dt:number){
+    const m=this.m,t=m.time,cmd=m.commanders[s.team],job=m.tasks.jobs.get(s);
+    if(job?.duty!=='supply'||job.target!==v){this.dismount(v,true);return;}
+    v.throttle=v.steerIn=0;
+    const back=job.stage==='return';
+    const x=a.tx!,z=a.tz!,d=Math.hypot(x-v.pos.x,z-v.pos.z);
+    const site=back?null:m.fobNear(s.team,x,z,1);
+    const useful=!!site&&site.hp>0&&((v.cargo>0&&site.supplies<FOB_MAX_SUPPLY)||(v.ammoCargo>0&&site.ammo<BUILD.fobAmmo));
+    const valid=m.tasks.advance(job,back?'return':'approach',job.destination,t);
+    if(t<a.wait)return;
+    v.braking=false;
+    const damaged=v.hp<v.spec.hp*0.3;
+    if(!damaged && valid && (back||useful) && d>(back?10:18) && this.driveTo(v,a,x,z,dt))return;
+    v.braking=true;
+    if(Math.abs(v.speed)>=1 && valid)return;
+    const finish=(reason:string)=>{
+      m.tasks.release(s,t,job.delivered?'complete':'failed',reason);
+      this.dismount(v,true);
+    };
+    if(back){finish(d<=10?'returned to base':'return interrupted');return;}
+    const delivered=site&&useful&&d<30&&!m.unloadSupplies(s,site,v);
+    const reason=delivered?'supplies delivered':!site?'destination lost':!useful?'no compatible demand':damaged?'vehicle disabled':'route unavailable';
+    cmd.deliveryResult(v,x,z,!!delivered,reason);
+    if(delivered)job.delivered=(job.delivered??0)+1;
+    if(damaged||t>=job.expires){finish(reason);return;}
+    const stops=job.stops??=new Set<number>();
+    if(site)stops.add(site.id);
+    // One visit per site per trip. Re-evaluate actual stock after every unload.
+    const next=m.fobs.filter(f=>f.team===s.team&&f.hp>0&&!stops.has(f.id)&&cmd.parcel?.id!==f.id&&
+      !cmd.deliveryPending(f.x,f.z)&&((v.cargo>0&&f.supplies<240)||(v.ammoCargo>0&&f.ammo<BUILD.fobAmmo*0.25)))
+      .sort((p,q)=>p.supplies-q.supplies)[0];
+    const dest=next??v.home;
+    a.tx=dest.x;a.tz=dest.z;a.path=[];a.dx=1e9;a.repathT=a.backT=a.fails=a.stuckT=0;
+    job.destination=dest; job.best=Infinity;job.stalledAt=t+11;
+    job.stage=next?'approach':'return';
+  }
+
   private drive(s: Soldier, b: AIBrain, v: Vehicle, dt: number) {
     const m = this.m, t = m.time, a = v.ai!;
     // The last wave member must participate on foot. A parked crew cannot
@@ -584,21 +639,40 @@ export class AISystem {
       this.setGoal(b,0);
       return;
     }
+    const medical=m.tasks.jobs.get(s);
+    if(medical?.duty==='transport'){
+      const patient=medical.target as Soldier;
+      const valid=patient.state==='down'&&!patient.vehicle&&!patient.draggedBy&&!patient.reviver&&
+        !v.gunOut&&v.spec.heal>0&&(!patient.aid||v.pos.distanceTo(patient.pos)<8);
+      const arrived=v.pos.distanceTo(patient.pos)<6;
+      v.throttle=v.steerIn=0;v.braking=arrived;
+      if(valid&&m.tasks.advance(medical,arrived?'assist':'approach',patient.pos,t)&&
+         (arrived||this.driveTo(v,a,patient.pos.x,patient.pos.z,dt)))return;
+      m.tasks.release(s,t,valid?'failed':'cancel',valid?'transport route stalled':'care unavailable');
+      v.braking=false;a.path=[];a.repathT=a.fails=a.backT=0;a.dx=1e9;
+      return;
+    }
     if (v.variant==='recovery' && this.recover(s,v,a,dt)) return;
+    if(a.job==='supply'){this.supplyRun(s,v,a,dt);return;}
     if (a.job) {
-      // supply truck errand: drive out, build or restock the outpost, then carry on as infantry
+      // A builder must dismount before the actual site validation and transfer.
+      const build=m.tasks.jobs.get(s);
+      if(build?.duty!=='fob'||build.target!==v){this.dismount(v,true);return;}
+      const progressing=m.tasks.advance(build,'approach',build.destination,t);
       v.throttle = 0; v.steerIn = 0;
       if (t < a.wait) return;
       const d = Math.hypot(a.tx! - v.pos.x, a.tz! - v.pos.z);
-      const ok = d > 13 && v.hp > v.spec.hp * 0.3 && this.driveTo(v, a, a.tx!, a.tz!, dt);
+      const ok = progressing && d > 13 && v.hp > v.spec.hp * 0.3 && this.driveTo(v, a, a.tx!, a.tz!, dt);
       if (ok) return;
-      const job = a.job;
+      build.stage='assist';
       this.dismount(v, true);
       v.speed = 0;
       {
         // short of the destination (blocked or shot up): still set the outpost up here if the ground allows it
         s.yaw = d < 30 ? yawTo(a.tx! - s.pos.x, a.tz! - s.pos.z) : v.yaw + 1.57;
-        if (job === 'fob' && m.buildFob(s)) v.idleT = 95; // could not build: the truck is recovered to base soon
+        const reason=m.buildFob(s);
+        m.tasks.release(s,t,reason?'failed':'complete',reason||'outpost established');
+        if(reason)v.idleT=95;
         const f = m.fobNear(s.team, s.pos.x, s.pos.z, 30);
         if (f) m.unloadSupplies(s, f, v);
       }
@@ -734,7 +808,7 @@ export class AISystem {
   /** Put a soldier at the wheel of a parked vehicle and send it to an objective. */
   crew(s: Soldier, v: Vehicle, goal: number): boolean {
     const m = this.m;
-    if (!s.ai || v.occupied || !v.alive || !m.enterVehicle(s, v)) return false;
+    if (!s.ai || m.tasks.jobs.has(s) || v.occupied || !v.alive || !m.enterVehicle(s, v)) return false;
     s.ai.goal = goal;
     v.ai = { wait: m.time + (v.spec.move === 'air' ? 6 : 3), goal, dx: 1e9, dz: 1e9, path: [], pi: 0, repathT: 0, stuckT: 0, sx: v.pos.x, sz: v.pos.z, backT: 0, backDir: 1, fails: 0, scanT: 0, target: null, aimT: 0, burst: 4, pauseT: 0, holdT: 0 };
     return true;
@@ -798,7 +872,7 @@ export class AISystem {
     if (!valid || !m.tasks.advance(job,helping?'assist':'approach',patient.pos,t)) {
       if(s.dragging===patient) m.dropCasualty(s);
       if(patient.reviver===s) patient.reviver=null;
-      m.tasks.release(s,t,valid?'failed':'cancel');
+      m.tasks.release(s,t,valid?'failed':'cancel',valid?undefined:patient.vehicle?'already transported':patient.state!=='down'?'patient unavailable':'another caregiver');
       b.reviveTarget=null; b.dragDone=b.dragging=false;
       return false;
     }
@@ -857,6 +931,7 @@ export class AISystem {
 
     // --- state selection
     if (t < b.idleT) { b.state = AIState.Idle; return; }
+    if(m.tasks.jobs.get(s)?.duty==='engineering'){b.state=AIState.Move;return;}
     if (this.rescue(s,b)) return;
     const shaken=m.battle.morale && b.order==='none' && s.morale<(b.trait==='bold'?18:b.trait==='cautious'?42:32);
     if (b.state === AIState.Retreat && t < b.retreatT && (s.hp < 75 || shaken)) return;
@@ -953,6 +1028,18 @@ export class AISystem {
   /** Steer towards (tx, tz) using the nav grid. Returns true on arrival. */
   private steer(s: Soldier, b: AIBrain, tx: number, tz: number, arrive = 0.8, ty?:number): boolean {
     const m = this.m, t = m.time, rooms=m.dyn.indoor;
+    const alt=b.diversion;
+    if(alt){
+      if(alt.until>t && alt.revision===m.nav.version && alt.goal===b.goal && b.state===AIState.Move && !m.tasks.jobs.has(s)){
+        while(alt.index<alt.path.length){
+          const dx=alt.path[alt.index]-s.pos.x,dz=alt.path[alt.index+1]-s.pos.z,d=Math.hypot(dx,dz);
+          if(d<0.32){alt.index+=2;continue;}
+          const k=Math.min(1,d*2)/d;
+          b.mx=dx*k;b.mz=dz*k;return false;
+        }
+      }
+      b.diversion=undefined;b.destX=1e9;b.repathT=0;
+    }
     // A point on a different level must not count as arrival merely because x/z match.
     const goal=ty===undefined?undefined:rooms.at(tx,tz,ty);
     const upper=!!goal?.gallery && ty!>goal.y+2.25;
@@ -970,14 +1057,22 @@ export class AISystem {
         if (d<(q.outdoor?0.68:0.24)) { route.index++; continue; }
         if (q.outdoor && d>3) { tx=q.x; tz=q.z; arrive=0.5; break; }
         if (q.narrow) {
-          const slot=this.passage.get(q.narrow);
-          if (slot && slot.owner!==s && slot.until>t && slot.owner.state==='alive' && slot.owner.ai?.journey) {
-            b.mx=b.mz=0; return false;
+          // Independent leases for the front door, rear breach and staircase.
+          // An agent that stops progressing cannot renew a lease indefinitely.
+          const key=q.passage??q.narrow;
+          const slot=this.passage.get(key);
+          if (slot && slot.owner!==s && slot.until>t && slot.expires>t && slot.owner.state==='alive' && !slot.owner.vehicle &&
+              slot.owner.ai?.journey?.stops[slot.owner.ai.journey.index]?.passage===key) {
+            b.wait='passage';b.mx=b.mz=0;return false;
           }
-          if (slot) {slot.owner=s;slot.until=t+0.65;}
-          else this.passage.set(q.narrow,{owner:s,until:t+0.65});
+          if (slot) {
+            if (slot.owner!==s || slot.index!==route.index || d<slot.progress-0.2) {
+              slot.index=route.index;slot.progress=d;slot.expires=t+2;
+            }
+            slot.owner=s;slot.until=t+0.65;
+          }else this.passage.set(key,{owner:s,until:t+0.65,index:route.index,progress:d,expires:t+2});
           const door=q.narrow.door;
-          if(!door.open && Math.hypot(s.pos.x-door.x,s.pos.z-door.z)<1.9) m.toggleDoor(door,s);
+          if(key===door && !door.open && Math.hypot(s.pos.x-door.x,s.pos.z-door.z)<1.9) m.toggleDoor(door,s);
         }
         const k=Math.min(1,d*0.9)/d;
         b.mx=dx*k; b.mz=dz*k; return false;
@@ -996,6 +1091,7 @@ export class AISystem {
         this.budget--;
         b.path = m.nav.findPath(s.pos.x, s.pos.z, tx, tz);
         b.partial = m.nav.lastPartial;
+        if(b.partial)this.navigation.partialSearches++;
         b.pi = 0; b.destX = tx; b.destZ = tz;
         b.repathT = t + rand(1.2, 2.2);
       }
@@ -1006,7 +1102,26 @@ export class AISystem {
       if (Math.hypot(wx - s.pos.x, wz - s.pos.z) < 1.9 && b.pi < b.path.length - 2) b.pi += 2; else break;
     }
     if (b.partial && b.pi >= b.path.length-2 && Math.hypot(wx-s.pos.x,wz-s.pos.z)<2) {
-      b.mx=b.mz=0; b.destX=1e9;
+      b.mx=b.mz=0; b.destX=1e9;b.wait='closure';
+      // While the route is closed, regroup toward a reachable friendly position.
+      // Retain the squad goal and immediately retry it on a change in topology.
+      if(b.blockedFor>=2 && t>=b.nextDiversion && t>=this.nextLocal && b.state===AIState.Move && !b.journey && !m.tasks.jobs.has(s)){
+        b.nextDiversion=t+12;this.nextLocal=t+0.1;
+        let nearest=Infinity, rx=0,rz=0;
+        for(const o of m.objectives){
+          if(o.owner!==s.team || o.idx===b.goal)continue;
+          const d=Math.hypot(o.def.x-s.pos.x,o.def.z-s.pos.z);
+          if(d<nearest){nearest=d;rx=o.def.x;rz=o.def.z;}
+        }
+        if(nearest>3 && nearest<Infinity){
+          const path=localPassage(m.col,s.pos,rx,rz);
+          if(path && Math.hypot(path.at(-2)!-s.pos.x,path.at(-1)!-s.pos.z)>2 &&
+              !m.nav.isBlocked(path.at(-2)!,path.at(-1)!)){
+            b.diversion={path,index:0,until:t+5,revision:m.nav.version,goal:b.goal};
+            this.navigation.regrouped++;
+          }
+        }
+      }
       return false;
     }
     if (b.pi >= b.path.length) { wx = tx; wz = tz; }
@@ -1017,6 +1132,7 @@ export class AISystem {
 
   private act(s: Soldier, b: AIBrain, dt: number) {
     const m = this.m, t = m.time;
+    b.wait=null;
     let speed = 0, crouch = false, face = false, fyaw = s.yaw, fpitch = 0, fire = false;
     b.mx = b.mz = 0;
     const tg = b.target;
@@ -1035,6 +1151,24 @@ export class AISystem {
         break;
 
       case AIState.Move: {
+        const service=m.tasks.jobs.get(s);
+        if(service?.duty==='engineering'){
+          const v=service.target as Vehicle,near=m.canBoard(s,v);
+          if(!v.alive||v.occupied||v.team!==s.team||s.cls!=='engineer'){
+            m.tasks.release(s,t,'cancel','service target unavailable');b.thinkT=0;break;
+          }
+          if(!m.tasks.advance(service,near?'assist':'approach',v.pos,t)){
+            m.tasks.release(s,t,'failed');b.thinkT=0;break;
+          }
+          if(!near){if(!this.steer(s,b,v.pos.x,v.pos.z,1.5))speed=5;}
+          else {
+            crouch=true; b.mx=b.mz=0; service.stalledAt=t+5;
+            if(!m.repairVehicle(v,36*dt,false)){
+              m.tasks.release(s,t,'complete','field service finished');b.thinkT=0;
+            }
+          }
+          break;
+        }
         if (!this.steer(s, b, b.gx, b.gz, 1.5)) speed = 6.4;
         // squad cohesion: whoever runs ahead of the squad leader eases off so the group arrives together
         const ld = m.commanders[s.team]?.leaders[s.squad];
@@ -1211,6 +1345,13 @@ export class AISystem {
       b.stuck=0;
       b.sideT=0;
     }
+    b.blockedFor=b.wait==='closure'?b.blockedFor+dt:0;
+    b.queuedFor=b.wait==='passage'?b.queuedFor+dt:0;
+    if(b.wait){
+      if(b.wait==='closure')this.navigation.closureSeconds+=dt;
+      else this.navigation.queueSeconds+=dt;
+      this.navigation.longestWait=Math.max(this.navigation.longestWait,b.blockedFor,b.queuedFor);
+    }
     // --- stuck handling
     if (speed > 1) {
       b.stuckT += dt;
@@ -1218,6 +1359,14 @@ export class AISystem {
         const moved = Math.hypot(s.pos.x - b.sx, s.pos.z - b.sz);
         if (moved < 0.7) {
           b.stuck++; b.destX = 1e9; b.repathT = 0; b.sideT = t + 0.7; b.sideDir = Math.random() < 0.5 ? -1 : 1;
+          if(b.stuck===2 && b.state===AIState.Move && !b.partial && !b.journey && !m.tasks.jobs.has(s) && t>=this.nextLocal){
+            this.nextLocal=t+0.1;
+            const path=localPassage(m.col,s.pos,b.path[b.pi]??b.gx,b.path[b.pi+1]??b.gz);
+            if(path){
+              b.diversion={path,index:0,until:t+5,revision:m.nav.version,goal:b.goal};
+              b.sideT=0;this.navigation.localDetours++;
+            }
+          }
           if (b.stuck > 4) { this.navFails++; const [nx, nz] = m.nav.nearestFree(s.pos.x + rand(-4, 4), s.pos.z + rand(-4, 4)); s.pos.x = nx; s.pos.z = nz; b.stuck = 0; }
         } else b.stuck = 0;
         b.stuckT = 0; b.sx = s.pos.x; b.sz = s.pos.z;

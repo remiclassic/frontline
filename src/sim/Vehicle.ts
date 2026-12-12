@@ -52,6 +52,8 @@ export class Vehicle {
   scanRecovery=0;
   requested=false;
   braking=false;
+  parked=false;
+  stopUntil=0;
   tow: Vehicle | null = null;
   railLength = 0;
   railDistance = 0;
@@ -116,6 +118,8 @@ export class Vehicle {
     this.lights = null;
     this.tow = null;
     this.braking=this.requested=false;
+    this.parked=false;
+    this.stopUntil=this.throttle=this.steerIn=0;
     this.scanRecovery=0;
     this.railDistance = 0;
     this.afloat = false;

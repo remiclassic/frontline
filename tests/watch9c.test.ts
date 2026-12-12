@@ -1,0 +1,42 @@
+import {expect,test} from 'vitest';
+import {world,match,cleanup} from './harness';
+import {Watch} from '../src/sim/Watch';
+import type {Structure,Fob} from '../src/sim/Match';
+
+test('observation uses team dispatch, time, vehicle-free flight and handback',()=>{
+  const w=world('valley'),m=match(w),cmd=m.commanders[0],at={x:30,z:40};
+  expect(Watch.open(m,'plane',at)).toBeTypeOf('string');
+  m.setCommanding(true);
+  const view=Watch.open(m,'plane',at) as Watch;
+  const from=view.pose();
+  expect(cmd.favour).toBe(35);
+  expect(Watch.open(m,'balloon',at)).toBeTypeOf('string');
+  expect(view.note(5,6)).toBe(true);
+  expect(view.note(5,6)).toBe(false);
+  m.time+=8;
+  expect(view.pose().x).not.toBe(from.x);
+  m.time+=25;
+  expect(view.available).toBe(false);
+  const second=Watch.open(m,'balloon',at) as Watch;
+  expect(second.available).toBe(true);
+  m.setCommanding(false);
+  expect(second.available).toBe(false);
+  cleanup(w,m);
+});
+test('watch requires operational friendly relay and drops on outpost loss',()=>{
+  const w=world('valley'),m=match(w),at={x:30,z:40};
+  m.setCommanding(true);
+  const st={...at,team:0,done:true,kind:'tower',hp:100,maxHp:100} as Structure;
+  m.built.push(st);
+  expect(Watch.open(m,'tower',at)).toBeTypeOf('string');
+  m.fobs.push({...at,team:0,hp:100} as Fob);
+  const view=Watch.open(m,'tower',at) as Watch;
+  expect(view.available).toBe(true);
+  st.hp=45;expect(view.available).toBe(false);
+  expect(Watch.open(m,'airship',at)).toBeTypeOf('string');
+  st.hp=90;
+  const ship=Watch.open(m,'airship',at) as Watch;
+  expect(ship.available).toBe(true);
+  m.fobs.pop();expect(ship.available).toBe(false);m.built.pop();
+  cleanup(w,m);
+});

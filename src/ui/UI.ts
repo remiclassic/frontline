@@ -1,6 +1,7 @@
 import { campfire } from '../core/Companions';
+import { classKits, savedKit, saveKit, kitFor } from '../core/Kits';
 import { Highlights } from './Highlights';
-import { lists } from '../core/Rotation';
+import { playlists } from './Playlists';
 import { RealmUI } from './RealmUI';
 import type { MapDef } from '../world/MapDef';
 import { PackagesUI } from './Packages';
@@ -129,7 +130,7 @@ const TEMPLATE = `
 <div id="deploy" class="screen">
   <header class="dep-head"><div><h2>DEPLOYMENT</h2><div class="mode" id="depMode">CAPTURE AND HOLD</div></div><div class="dep-score" id="depScore"></div><button class="ghost" data-act="dep-menu">MENU</button></header>
   <div class="dep-body">
-    <aside class="panel dep-left"><h3>Faction</h3><div id="factions"></div><h3>Class</h3><div id="classes"></div><div id="classInfo"></div></aside>
+    <aside class="panel dep-left"><h3>Faction</h3><div id="factions"></div><h3>Class</h3><button class="ghost" data-act="kits" id="kitOpen">Choose kit</button><div id="classes"></div><div id="classInfo"></div></aside>
     <div class="dep-map"><canvas id="depMap"></canvas><div id="depBrief" class="hidden"></div><div class="map-hint">Select a spawn point on the map or in the list</div></div>
     <aside class="panel dep-right"><h3>Spawn point</h3><div id="spawns"></div><h3 id="depSquadH">Squad</h3><div id="depSquad"></div><button id="deployBtn" class="deploy-btn" disabled>DEPLOY</button><button class="ghost spec-btn" id="specBtn" data-act="spectate">SPECTATE THE BATTLE</button><button class="ghost spec-btn" id="cmdBtn" data-cmd="enter" title="Run the battle from the map: give every squad, vehicle and supply truck its orders">TAKE COMMAND</button><button class="ghost spec-btn" data-cmd="squads">SQUADS</button></aside>
   </div>
@@ -450,6 +451,18 @@ export class UI {
       case 'again': g.restart(); break;
       case 'menu': g.quit(); break;
       case 'team': g.setTeam(Number(el.dataset.v)); break;
+      case 'kits': this.openModal('kits'); break;
+      case 'kit-choice': {
+        const cls=g.choice.cls, selected=el.dataset.v!;
+        if(!saveKit(cls,selected)){
+          setText($('kitStatus'),'Could not save. Check browser storage. Your previous choice stays active.');
+          break;
+        }
+        this.slow=0;
+        this.openModal('kits');
+        setText($('kitStatus'),kitFor(cls,selected).title+' saved for your next deployment.');
+        break;
+      }
       case 'cls': g.choice.cls = el.dataset.v as ClassId; this.slow = 0; if (this.modalKind === 'class') this.openModal('class'); break;
       case 'spawn': g.choice.spawn = el.dataset.v!; this.slow = 0; break;
       case 'q': g.settings.set('quality', el.dataset.v as Quality); this.openModal('settings'); break;
@@ -477,6 +490,21 @@ export class UI {
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
     const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
+    if(kind==='kits'){
+      const cls=g.choice.cls,active=savedKit(cls);
+      box.innerHTML=head(CLASSES[cls].name+' · Field kits')+
+        '<p id="kitStatus" role="status">Choose a kit to save for this class on this device.</p>'+
+        '<div class="kitGrid">'+classKits(cls).map(k=>
+        `<button data-act="kit-choice" data-v="${k.id}" aria-pressed="${active.id===k.id}">
+           <b>${k.title}</b><span>${esc(k.description)}</span>
+           <span class="kitItems">${k.slots.map((s,i)=>'<span>'+(i+1)+' · '+esc(WEAPONS[s].name)+'</span>').join('')}</span>
+           <small>${k.dressings} dressings · ${k.smoke} smoke</small>
+           <strong>${active.id===k.id?'✓ Equipped next spawn':'Select kit'}</strong>
+         </button>`).join('')+'</div>';
+      $('modal').classList.add('show');
+      box.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
     if (kind === 'pack') {
       const m = g.match!, p = m.player, pc = g.pc!;
       const button = (key:string, title:string, item = '', on = false) =>
@@ -501,9 +529,8 @@ export class UI {
       $('modal').classList.add('show');return;
     }
     if(kind==='lists'){
-      box.innerHTML=head('PLAYLISTS')+'<p>Choose Next battle after a match to change maps and sides. My rules keeps your custom mode. All lists use your custom team size and time limit.</p>'
-        +'<div class="opgrid">'+lists.map((name,i)=>'<button class="btn" data-act="rotate" data-v="'+i+'">'+name+'</button>').join('')+'</div>'
-        +'<label class="srow">Increase difficulty every two rounds<input id="rotateRamp" type="checkbox"></label><label class="srow">Use signature battlegroups<input id="rotateGroups" type="checkbox" checked></label><button class="ghost" data-act="battle">Custom Battle</button>';
+      box.innerHTML=head('PLAYLISTS');
+      playlists(box,r=>{this.closeModal();g.playRotation(r);});
       $('modal').classList.add('show');return;
     }
     if(kind==='realm'){
@@ -595,6 +622,8 @@ export class UI {
       ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', 'Backspace'], ['Camera · Shoulder', '[ · ]'], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
         ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('KeyV')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
       const guide=[
+        ['Parking and pushing','Stop before pressing 0 to park and switch the engine off. Press again to start. Passengers can ask a free AI driver for a short stop on land. On foot, use 0 beside the front or back of a friendly empty light vehicle to push it. Touch controls offer Push nearby and Park or Request stop under •••.'],
+        ['Field kits','Select Kit above the class list before deploying. Each class remembers its own choice. First responder exchanges one smoke pouch for two dressings. Specialty kits replace the sidearm with a tool. Training uses recommended kits.'],
         ['Grand Campaign','Open Campaigns and choose a slot. Take the three castles. A rival advance forces a defense. Auto resolution spends stores without awarding personal experience.'],
         ['Commander support','Use Command from deployment. Couriers supply an outpost after a delay. Muster shortens the wait for reinforcements. Connected lookout towers earn favour faster.'],
         ['Spawn waves','When waves are enabled, check the deployment timer. A blocked outpost needs supplies or a clear area. Headquarters remains available.'],
@@ -693,6 +722,7 @@ export class UI {
       this.command.renderManage();
     } else if (kind === 'class') {
       box.innerHTML = head('CHANGE CLASS') + `<p style="color:var(--dim);font-size:12.5px;margin-bottom:8px">Applies the next time you deploy.</p>` + this.classCards() + `<div id="classInfo2" style="font-size:12.5px;color:var(--dim);margin-top:8px">${esc(CLASSES[g.choice.cls].desc)}</div>`;
+      if(!g.match?.opts.training&&!g.testing)box.innerHTML+='<button class="btn" data-act="kits">Kit · '+savedKit(g.choice.cls).title+'</button>';
     }
     if(kind==='training'||kind==='howto'){
       const training=kind==='training';
@@ -995,7 +1025,10 @@ export class UI {
     setHTML($('factions'), TEAMS.map((t) => `<button class="card ${g.choice.team === t.id ? 'sel' : ''}" data-act="team" data-v="${t.id}" ${started && g.choice.team !== t.id ? 'disabled' : ''}><span class="swatch" style="background:${t.css}"></span>${insigniaSvg(t, 22)}<span><b>${factionName(t.faction)}</b><i>${t.motto}</i></span>${started && g.choice.team !== t.id ? '<span class="tag">Locked</span>' : ''}</button>`).join(''));
     setHTML($('classes'), this.classCards());
     const c = CLASSES[g.choice.cls];
-    setHTML($('classInfo'), `${esc(c.desc)}<div class="perk">${esc(c.perk)}</div><div class="load">${c.slots.map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
+    const fixed=m.opts.training||!!g.testing,kit=fixed?kitFor(c.id,null):savedKit(c.id);
+    $('kitOpen').hidden=fixed;
+    setText($('kitOpen'),'Kit · '+kit.title);
+    setHTML($('classInfo'), `${esc(kit.id==='standard'?c.desc:kit.description)}<div class="perk">${esc(c.perk)}</div><div class="load">${kit.slots.map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
     const pts = m.spawnPoints(pt);
     if (!pts.some((q) => q.key === g.choice.spawn && q.ok)) g.choice.spawn = (pts.find((q) => q.ok) ?? pts[0]).key;
     setHTML($('spawns'), pts.map((q) => `<button class="card ${q.ok ? 'ok' : 'bad'} ${g.choice.spawn === q.key ? 'sel' : ''}" data-act="spawn" data-v="${q.key}" ${q.ok ? '' : 'disabled'}><span class="ico">${q.kind === 'hq' ? 'HQ' : q.kind === 'rally' ? 'RP' : q.kind === 'fob' ? 'OP' : m.objectives[q.obj].def.id}</span><span><b>${esc(q.name)}</b><i>${esc(q.note)}</i></span><span class="tag">${q.ok ? 'Ready' : q.kind === 'fob' ? 'Unavailable' : 'Contested'}</span></button>`).join(''));

@@ -2,7 +2,7 @@ import { WOODLAND, CULTURE } from '../render/creatures/Culture';
 import { FACTIONS, FACTION_IDS, insigniaSvg, type FactionId } from '../sim/Factions';
 import { BATTLEGROUPS, battlegroupsFor } from '../sim/Battlegroups';
 import { MAPS } from '../world/maps';
-import { targets, regions, found, archiveDamaged, realmKey, readRealm, saveRealm, plan, resolveTurn, odds, bonus, fate, keeps, battlefield, type Realm } from '../core/Realm';
+import { targets, regions, found, archiveDamaged, realmKey, readRealm, saveRealm, plan, resolveTurn, odds, bonus, fate, keeps, battlefield, recruit, rivalGroup, rivalBonus, type Realm } from '../core/Realm';
 import type { Game } from '../Game';
 
 const faction=(id:FactionId)=>WOODLAND?CULTURE[id].name:FACTIONS[id].name;
@@ -37,6 +37,11 @@ export class RealmUI {
     if(act==='realm-new'&&FACTION_IDS.includes(v as FactionId)){
       if(!saveRealm(this.slot,found(v as FactionId),null))this.note='Could not create this save. Check browser storage.';
     }
+    if(act==='realm-recruit'&&r&&this.confirm===act){
+      const next=recruit(r);
+      if(!next||!saveRealm(this.slot,next,r))this.note='Cannot recruit. Check stores and slot.';
+      else this.note='Army reinforced.';
+    }
     if(act==='realm-target')this.target=Number(v);
     if(act==='realm-group')this.group=v;
     if(act==='realm-reset'&&r&&this.confirm===act){
@@ -47,6 +52,12 @@ export class RealmUI {
       const e=plan(this.slot,r,this.target,this.group);
       this.confirm='';
       if(act==='realm-go'){
+        try{
+          if(JSON.stringify(readRealm(this.slot))!==JSON.stringify(r))throw Error('stale');
+        }catch{
+          this.note='Slot changed or storage unavailable. Review the current turn.';
+          g.ui.openModal('realm');return;
+        }
         g.ui.closeModal();g.choice.team=e.team;
         g.startMatch(false,false,battlefield(e),null,e);return;
       }
@@ -90,6 +101,10 @@ export class RealmUI {
     return top+`<div class="realmRow"><b>${own}</b> Turn ${r.turn} · Army ${r.army} · Stores ${r.stores}/12 · Castles ${keeps.filter(j=>r.held.includes(j)).length}/3</div>
       <div class="realmGrid"><div class="atlas">${atlas}${map}</div><div>${detail}</div></div>
       <p role="status">${r.last>=0?name(r.last)+' · '+(r.result===1?'Won':r.result?'Lost':'Draw')+' · ':''}${r.threat>=0?enemy+' advances! Defend '+name(r.threat):fate(r)?'Campaign finished.':'Hold all three castles to win.'} ${fate(r)?'':'The coast and Iron District each earn one extra store per turn.'}</p>
-      ${btn('reset',0,this.confirm==='realm-reset'?'Confirm restart':'Restart kingdom')}`;
+      ${e?`<p>${enemy} · Army ${r.rivalArmy??70} · Stores ${r.rivalStores??3}/12 · ${BATTLEGROUPS[rivalGroup(r)].name} · ${!e.team&&keeps.includes(i)?'Unlimited defense':'+'+rivalBonus(r)+' tickets'}</p>`:''}
+      <div class="realmRow">
+        ${recruit(r)?btn('recruit',0,this.confirm==='realm-recruit'?'Confirm · 2 stores':'Recruit +'+Math.min(20,100-r.army)+' army · 2 stores'):''}
+        ${btn('reset',0,this.confirm==='realm-reset'?'Confirm restart':'Restart kingdom')}
+      </div>`;
   }
 }

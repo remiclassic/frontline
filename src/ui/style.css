@@ -702,3 +702,19 @@ body:not(.touch) #hud:has(#vehHud:not(.hidden)) #prompt {
 @media(max-width:540px) {
   #modalBox[data-page=realm] .realmSlots {order:1;width:100%;justify-content:center}
 }
+#deploy #kitOpen {min-height:40px;flex-shrink:0;color:#ffe0a3;border:1px solid #95734b;background:#3b3126;font-size:12px;white-space:normal;padding:5px}
+#kitStatus {color:#eed2a1;font-size:14px;margin:6px 0}
+.kitGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kitGrid button {display:flex;flex-direction:column;gap:9px;text-align:left;padding:14px;border:1px solid #756346;border-radius:8px;background:#23241e;color:#ede3cd;font:inherit;font-size:14px;cursor:pointer}
+.kitGrid button:hover,.kitGrid button:focus-visible {outline:2px solid #ffda8b}
+.kitGrid button[aria-pressed=true] {border-color:#fac460;background:#384436}
+.kitGrid b {font-size:16px;color:#ffe3a2}
+.kitGrid strong {color:#ffd07b}
+.kitGrid .kitItems {margin-top:auto;display:grid;gap:3px;font-size:13px}
+.kitGrid small {font-size:12px;color:#d6cbb4}
+@media(max-height:445px) {
+  .kitGrid button {padding:8px;gap:4px;font-size:12px}
+  .kitGrid b {font-size:14px}
+  .kitGrid .kitItems {font-size:12px;gap:1px}
+}
+@media(max-width:549px) {.kitGrid {grid-template-columns:1fr}}

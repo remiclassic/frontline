@@ -8,6 +8,7 @@ import { MAP_HALF, HQ, MAP, roadDist } from '../world/Layout';
 import { STAMINA, SUPPRESS, MEDICAL } from '../config';
 import type { Ladder } from '../world/Dynamic';
 import type { RayHit } from '../world/Colliders';
+import { parkOrRequest, pushVehicle, lightGroundVehicle } from '../sim/VehicleActions';
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
@@ -81,6 +82,7 @@ export class PlayerController {
     camera.rotation.order = 'YXZ';
     m.ev.on('spawn', (s: Soldier) => {
       if (!s.isPlayer) return;
+      this.resetTraversal(s);
       this.yaw = s.yaw; this.pitch = 0;
       this.stepOffset=this.boom=this.landDip=this.stepDist=0;
       this.velX = this.velZ = this.velY = 0;
@@ -91,13 +93,25 @@ export class PlayerController {
       // the selector stays where the player last left it for each weapon
       for (const sl of s.slots) { const k = this.settings.data.fireModes[sl.def.id]; if (k !== undefined) sl.mode = k % sl.def.modes.length; }
     });
-    m.ev.on('enterVehicle', (e: { s: Soldier; v: Vehicle }) => { if (e.s.isPlayer) { this.prevVYaw = e.v.yaw; this.vaultT=0;e.s.airborne=e.s.vaulting=false; } });
+    m.ev.on('enterVehicle', (e: { s: Soldier; v: Vehicle }) => { if (e.s.isPlayer) { this.prevVYaw = e.v.yaw; this.resetTraversal(e.s); } });
     m.ev.on('exitVehicle', (e: { s: Soldier }) => { if (e.s.isPlayer) { this.velX = this.velZ = this.velY = 0; this.pitch = clamp(this.pitch, -1.2, 1.2); } });
     m.ev.on('explosion', (e: { x: number; y: number; z: number; r: number }) => {
       const d = Math.hypot(e.x - camera.position.x, e.y - camera.position.y, e.z - camera.position.z);
       this.shake = Math.max(this.shake, clamp(1.4 - d / (e.r * 3.2), 0, 1));
     });
     m.ev.on('hurt', (e: { target: Soldier; amount: number }) => { if (e.target.isPlayer) this.shake = Math.max(this.shake, clamp(e.amount / 60, 0.15, 0.6)); });
+  }
+
+  /** Cancel latched on-foot state before a spawn, seat change or incapacitation. */
+  private resetTraversal(s:Soldier){
+    this.ladder=null;
+    this.vaultT=this.ladderRelease=this.ads=this.lean=this.freeYaw=this.freePitch=0;
+    this.crouchToggle=this.proneToggle=this.sprintOn=this.aimOn=this.freeLook=this.scoped=false;
+    this.build.open=false;
+    this.build.kind=this.build.site=null;
+    this.treatProg=this.dismT=0;
+    s.prone=s.crouch=s.sprinting=s.climbing=s.swimming=s.airborne=s.vaulting=false;
+    s.lean=0;
   }
 
   private eyePosition=new THREE.Vector3();
@@ -130,7 +144,7 @@ export class PlayerController {
       if (s.vehicle) this.updateVehicle(s, s.vehicle, dt);
       else this.updateFoot(s, dt);
     } else if (s.state === 'down') {
-      this.ads = 0;
+      this.resetTraversal(s);
       if (inp.active && inp.down('Space')) { this.giveUp += dt / 1.1; if (this.giveUp >= 1) this.m.kill(s); }
       else this.giveUp = Math.max(0, this.giveUp - dt * 2);
     }
@@ -162,6 +176,8 @@ export class PlayerController {
       if (st0.toggleCrouch || inp.touchMode) { if (inp.hit('KeyC')) { this.crouchToggle = !this.crouchToggle; this.proneToggle = false; } } else { this.crouchToggle = inp.down('KeyC'); if (this.crouchToggle) this.proneToggle = false; }
       if (inp.hit('KeyH')) { this.proneToggle = !this.proneToggle; this.crouchToggle = false; }
     }
+    if(s.swimming || s.dragging)this.proneToggle=false;
+    if(s.swimming)this.crouchToggle=false;
     if (this.climb(s, f, dt)) { this.afterMove(s, 0, dt); return; }
     const l = Math.hypot(f, r);
     if (l > 1) { f /= l; r /= l; }
@@ -172,7 +188,7 @@ export class PlayerController {
     const wantSprint = inp.active && (st.toggleSprint ? this.sprintOn : inp.down('ShiftLeft')) && f > 0.5 && this.onGround && !s.winded && !s.dragging && this.treatProg <= 0;
     if (wantSprint) { this.crouchToggle = false; this.proneToggle = false; }
     s.prone = this.proneToggle && this.onGround && !s.dragging;
-    s.crouch = (ctrl || this.crouchToggle) && !wantSprint && !s.prone;
+    s.crouch = !s.swimming && (ctrl || this.crouchToggle) && !wantSprint && !s.prone;
     if (st.toggleAim || inp.touchMode) { if (on && inp.btnPressed[2]) this.aimOn = !this.aimOn; if (wantSprint || s.reloadT > 0) this.aimOn = false; }
     const aiming = on && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
     s.sprinting = wantSprint && !s.crouch;
@@ -180,7 +196,7 @@ export class PlayerController {
     this.scoped = this.ads > 0.82 && (def.kind==='optic' || def.zoom >= 3) && s.state === 'alive';
     const wet = s.pos.y < -0.45;
     // lean: hold Z / X, but never through a wall
-    let wantLean = on && !s.sprinting && !s.prone ? (inp.down('KeyX') ? 1 : 0) - (inp.down('KeyZ') ? 1 : 0) : 0;
+    let wantLean = on && !s.swimming && !s.sprinting && !s.prone ? (inp.down('KeyX') ? 1 : 0) - (inp.down('KeyZ') ? 1 : 0) : 0;
     if (wantLean) {
       const lx = Math.cos(this.yaw) * wantLean, lz = -Math.sin(this.yaw) * wantLean;
       if (m.col.raycast(s.pos.x, s.pos.y + this.eyeH, s.pos.z, lx, 0, lz, 0.85, _lh)) wantLean *= clamp((_lh.t - 0.3) / 0.55, 0, 1);
@@ -225,6 +241,10 @@ export class PlayerController {
     m.col.resolveCircle(_p, 0.4, s.pos.y, this.vaultT > 0 ? 0.8 : s.prone ? 0.6 : s.crouch ? 1.2 : 1.75);
     s.pos.x = _p.x; s.pos.z = _p.z;
     const ground = m.infantryFloor(s);
+    if(s.swimming){
+      this.vaultT=this.lean=s.lean=0;
+      this.proneToggle=this.crouchToggle=false;
+    }
     let y = s.pos.y + this.velY * dt;
     if (y <= ground) {
       if (!this.onGround && !s.swimming) { this.landDip = Math.min(0.3, -this.velY * 0.03); if (this.velY < -4) m.ev.emit('land'); }
@@ -278,7 +298,11 @@ export class PlayerController {
   private climb(s: Soldier, f: number, dt: number): boolean {
     const m = this.m, inp = this.input;
     this.ladderRelease=Math.max(0,this.ladderRelease-dt);
-    if (this.ladderRelease>0 || s.dragging) return false;
+    if (this.ladderRelease>0 || s.dragging || (this.ladder && !m.dyn.ladders.includes(this.ladder))) {
+      this.ladder=null;
+      s.climbing=false;
+      return false;
+    }
     let L = this.ladder;
     if (!L) {
       for (const q of m.dyn.ladders) {
@@ -288,6 +312,10 @@ export class PlayerController {
       if (!L) { s.climbing = false; return false; }
     }
     s.airborne=s.vaulting=false;this.vaultT=0;
+    this.ads=this.lean=s.lean=this.freeYaw=this.freePitch=0;
+    this.aimOn=this.sprintOn=this.scoped=this.freeLook=this.crouchToggle=this.proneToggle=false;
+    this.build.open=false;
+    this.build.kind=null;
     s.climbing = true; s.prone = false; s.crouch = false; s.sprinting = false;
     this.velX = this.velZ = this.velY = 0; this.onGround = false;
     s.pos.x = damp(s.pos.x, L.x, 14, dt); s.pos.z = damp(s.pos.z, L.z, 14, dt);
@@ -434,7 +462,7 @@ export class PlayerController {
     if (fob && truck && (fob.supplies < 600 || fob.ammo < BUILD.fobAmmo) && truck.cargo + truck.ammoCargo > 0) this.prompt = `[B] Unload ${Math.round(truck.cargo)} construction and ${Math.round(truck.ammoCargo)} ammunition into the outpost`;
     else if (!fob && truck && truck.cargo >= 150 && Math.hypot(s.pos.x - truck.pos.x, s.pos.z - truck.pos.z) < 12 && Math.hypot(s.pos.x - HQ[s.team].x, s.pos.z - HQ[s.team].z) > 90) this.prompt = '[B] Build outpost here (150 supplies)';
     const bm = this.build;
-    if (on && inp.hit('KeyB')) {
+    if (on && !s.climbing && !s.swimming && !s.vaulting && inp.hit('KeyB')) {
       if (bm.open) { bm.open = false; bm.kind = null; }
       else if (fob && truck && truck.cargo + truck.ammoCargo > 0) { const err = m.unloadSupplies(s, fob); if (err) m.notice(err); else m.ev.emit('place'); }
       else if (m.buildSite(s.team, s.pos.x, s.pos.z)) { bm.open = true; bm.kind = null; m.ev.emit('switch'); }
@@ -442,7 +470,7 @@ export class PlayerController {
     }
     if (bm.open) {
       bm.site = m.buildSite(s.team, s.pos.x, s.pos.z);
-      if (!on || !bm.site) { bm.open = false; bm.kind = null; }
+      if (!on || !bm.site || s.swimming || s.vaulting || s.climbing) { bm.open = false; bm.kind = null; }
       else {
         STRUCT_IDS.forEach((id, i) => { if (inp.hit('Digit' + (i + 1))) { bm.kind = bm.kind === id ? null : id; m.ev.emit('switch'); } });
         if (inp.btnPressed[2]) { if (bm.kind) bm.kind = null; else bm.open = false; }
@@ -537,6 +565,10 @@ export class PlayerController {
     } else if (nearV) {
       if (!this.prompt) this.prompt = '[E] Enter ' + nearV.spec.name + (nearV.freeSeat() === 0 ? ' · driver' : ` · seat ${nearV.freeSeat() + 1} of ${nearV.seats.length}`);
       this.focus = { x: nearV.pos.x, y: nearV.pos.y + nearV.spec.height + 0.5, z: nearV.pos.z, key: 'E' };
+      if(lightGroundVehicle(nearV)&&!nearV.occupied&&nearV.team===s.team&&!s.swimming&&!s.climbing){
+        this.prompt+=' · [0] Push';
+        if(on && inp.hit('Digit0')){ m.notice(pushVehicle(m,s,nearV)); return; }
+      }
       if (on && inp.hit('KeyE')) { m.enterVehicle(s, nearV); this.ads = 0; }
     } else {
       // doors, and ladders from the top
@@ -660,6 +692,12 @@ export class PlayerController {
       if (m.battle.fuel && v.spec.move === 'ground') this.prompt = 'Fuel '+Math.ceil(v.fuel)+'% · '+this.prompt;
       if (v.passengers && !(v.spec.move === 'air' && v.alt > 3.5)) this.prompt += ' · [L] Passengers out';
     } else this.prompt = v.driver && v.driver.ai ? `[E] Exit · ${v.driver.name} is driving` : '[E] Exit · [X] Switch seat';
+    if (on && inp.hit('Digit0')) m.notice(parkOrRequest(m,s));
+    if(s.seat===0) {
+      if(v.parked)this.prompt='Parked · [0] Start engine · [E] Exit';
+      else if(Math.abs(v.speed)<0.75 && v.alt<=0.3 && !v.tow)this.prompt+=' · [0] Park';
+    } else if(v.stopUntil>m.time)this.prompt='Stopping · [E] Exit';
+    else if(v.driver?.ai&&v.spec.move==='ground'&&!v.railLength&&!v.afloat)this.prompt+=' · [0] Request stop';
     if (on && inp.hit('KeyX')) m.switchSeat(s);
     if (on && inp.hit('KeyE')) { if (v.spec.move === 'air' && v.alt > 3.5) m.notice('Too high — land first'); else m.exitVehicle(s); }
     s.speed = 0;
@@ -732,9 +770,10 @@ export class PlayerController {
       const dist=clamp(Number(this.settings.data.chaseDistance)||3.1,2,5);
       this.shoulderOffset=calm?this.shoulder:damp(this.shoulderOffset,this.shoulder,12,dt);
       const side=this.shoulderOffset*0.65;
-      const x=dist*Math.sin(this.yaw)*Math.cos(this.pitch)+side*Math.cos(this.yaw);
-      const z=dist*Math.cos(this.yaw)*Math.cos(this.pitch)-side*Math.sin(this.yaw);
-      const y=0.65-dist*Math.sin(this.pitch), len=Math.hypot(x,y,z), p=cam.position;
+      const yaw=this.yaw+this.freeYaw,pitch=clamp(this.pitch+this.freePitch,-1.5,1.5);
+      const x=dist*Math.sin(yaw)*Math.cos(pitch)+side*Math.cos(yaw);
+      const z=dist*Math.cos(yaw)*Math.cos(pitch)-side*Math.sin(yaw);
+      const y=0.65-dist*Math.sin(pitch), len=Math.hypot(x,y,z), p=cam.position;
       const free=this.safeBoom(p.x,p.y,p.z,x,y,z);
       this.boom=calm || free<this.boom ? free : damp(this.boom,free,15,dt);
       if (this.boom>0.65) {

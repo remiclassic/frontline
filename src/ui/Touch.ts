@@ -29,9 +29,10 @@ function buttonContent(id:string, label:string) {
 export function stickRadius(height:number) { return Math.max(36,Math.min(56,height*0.135)); }
 
 /** keys named in prompts that have no button of their own on the main pad: they get one beside the prompt */
-const CTX: Record<string, [string, string]> = { E: ['KeyE','USE'], F: ['KeyF','REVIVE · FIX'], K: ['KeyK', 'BANDAGE'], J: ['KeyJ', 'DRAG'], B: ['KeyB', 'BUILD'], L: ['KeyL', 'PASSENGERS OUT'], X: ['KeyX', 'SWITCH SEAT'], U: ['KeyU', 'TAKE DOWN'] };
+const CTX: Record<string, [string, string]> = { '0':['Digit0','PUSH'], E: ['KeyE','USE'], F: ['KeyF','REVIVE · FIX'], K: ['KeyK', 'BANDAGE'], J: ['KeyJ', 'DRAG'], B: ['KeyB', 'BUILD'], L: ['KeyL', 'PASSENGERS OUT'], X: ['KeyX', 'SWITCH SEAT'], U: ['KeyU', 'TAKE DOWN'] };
 /** key names in prompts and tips → the touch button that does the same */
 const WORDS: [RegExp, string][] = [
+  [/\[0\] Push/g,'[PUSH]'], [/\[0\] /g,'••• '],
   [/\[E\] Carry/g,'[CARRY]'], [/\[E\] Load/g,'[LOAD]'], [/\[J\] Release/g,'[RELEASE]'],
   [/\[E\] Open gate/g,'[OPEN] Gate'], [/\[E\] Close gate/g,'[CLOSE] Gate'],
   [/hold \[F\] first aid · \[J\] drag to a medic/g,'hold [AID] or tap [DRAG]'],
@@ -129,6 +130,7 @@ export class TouchControls {
       { id: 'm-drag', label: 'DRAG CASUALTY', key: 'KeyJ' }, { id: 'm-down', label: 'TAKE DOWN (HOLD)', key: 'KeyU' },
       { id:'m-tow', label:'TOW / RELEASE', key:'KeyR' }, { id: 'm-horn', label: 'HORN', key: 'KeyH' }, { id: 'm-light', label: 'LIGHTS', key: 'KeyI' },
       { id: 'm-seat', label: 'SWITCH SEAT', key: 'KeyX' }, { id: 'm-out', label: 'PASSENGERS OUT', key: 'KeyL' },
+      { id:'m-park',label:'PARK',key:'Digit0' },
       { id: 'm-pack', label:'PACK', key:'Backspace' },
       { id: 'm-cmd', label: 'COMMAND POST', key: 'KeyO' },
       { id:'m-prev', label:'PREV DRILL', key:'PageUp' }, { id:'m-next', label:'NEXT DRILL', key:'PageDown' },
@@ -385,6 +387,11 @@ export class TouchControls {
       reload.innerHTML=buttonContent(zoom?'':'reload',caption);
     }
     const rig=p?.vehicle;
+    const park=this.btns.get('m-park')!;
+    const command=p?.seat===0?(rig?.parked?'START ENGINE':'PARK'):'REQUEST STOP';
+    if(park.textContent!==command){park.textContent=command;park.setAttribute('aria-label',command);}
+    const canPark=!!rig&&(p?.seat===0||!!rig.driver?.ai&&rig.spec.move==='ground'&&!rig.railLength&&!rig.afloat);
+    park.style.display=canPark?'':'none';
     const cargo=rig?.type==='truck' && !rig.convoy && p?.seat===0;
     this.root.classList.toggle('delivery',cargo);
     const build=this.btns.get('m-build'), label=cargo?'UNLOAD':'BUILD';
@@ -411,7 +418,7 @@ export class TouchControls {
     if (aidButton && aidButton.textContent!==aidLabel) aidButton.textContent=aidLabel;
     const dragButton = this.ctx.querySelector('[data-tb="ctx-J"]');
     if (dragButton) dragButton.textContent = p?.dragging ? 'RELEASE' : 'DRAG';
-    const keys = [...new Set([...this.heldContext, ...[...pr.matchAll(/\[([A-Z])\]/g)]
+    const keys = [...new Set([...this.heldContext, ...[...pr.matchAll(/\[([A-Z0])\]/g)]
       .map(x=>x[1]).filter(k=>CTX[k] && (k !== 'E' || mode === 'foot'))])].sort().join('');
     if (!this.heldContext && keys !== this.ctxKeys) {
       this.ctxKeys = keys;

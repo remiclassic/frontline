@@ -285,13 +285,15 @@ export class Match {
     for (const st of this.built) {
       if (st.team !== team || st.kind !== 'shelter' || !st.done) continue;
       const f = this.fobNear(team, st.x, st.z, BUILD.radius + 5);
-      out.push({ key: 'st' + st.id, kind: 'fob', name: 'Spawn shelter', note: f ? 'Built by your team' : 'Its outpost is gone', x: st.x, z: st.z, ok: !!f && f.supplies >= FOB_SPAWN_COST && !this.enemyNear(team, st.x, st.z, 25), obj: -1 });
+      const damaged=st.hp<st.maxHp*0.5;
+      const note=!f?'Its outpost is gone':damaged?'Repair shelter to 50%':f.supplies<FOB_SPAWN_COST?
+        'Needs '+Math.ceil(FOB_SPAWN_COST-f.supplies)+' more construction':this.enemyNear(team,st.x,st.z,25)?'Area contested':'Built by your team';
+      out.push({ key: 'st' + st.id, kind: 'fob', name: 'Spawn shelter', note, x: st.x, z: st.z, ok: !!f && !damaged && f.supplies >= FOB_SPAWN_COST && !this.enemyNear(team, st.x, st.z, 25), obj: -1 });
     }
     const r = this.rally;
     if (r && r.team === team) out.push({ key: 'rally', kind: 'rally', name: 'Squad rally point', note: `${r.uses} deployments left`, x: r.x, z: r.z, ok: !this.enemyNear(team, r.x, r.z, 25), obj: -1 });
-    for(const point of out) if(!point.ok && point.kind==='fob') {
-      const site=point.key.startsWith('st') ? this.fobNear(team,point.x,point.z,BUILD.radius+5) :
-        this.fobs.find(f=>'fob'+f.id===point.key);
+    for(const point of out) if(!point.ok && point.kind==='fob' && !point.key.startsWith('st')) {
+      const site=this.fobs.find(f=>'fob'+f.id===point.key);
       if(site) point.note=site.supplies<FOB_SPAWN_COST?'Needs '+Math.ceil(FOB_SPAWN_COST-site.supplies)+' more construction':'Area contested';
     }
     return out;
@@ -330,13 +332,16 @@ export class Match {
     return this.vehicles.some(v=>{
       if(!v.alive || y>v.pos.y+v.spec.height+0.5 || y+2<v.pos.y)return false;
       const dx=x-v.pos.x,dz=z-v.pos.z,c=Math.cos(v.yaw),sin=Math.sin(v.yaw);
-      return Math.abs(dx*c-dz*sin)<v.spec.hx+0.9 && Math.abs(dx*sin+dz*c)<v.spec.hz+0.9;
+      // Sweep the oriented footprint through the next 350 ms, including reverse.
+      const along=dx*sin+dz*c, half=v.spec.hz+0.9, travel=v.speed*0.35;
+      return Math.abs(dx*c-dz*sin)<v.spec.hx+0.9 &&
+        along> -half-Math.max(0,travel) && along<half-Math.min(0,travel);
     });
   }
 
   spawn(s: Soldier, key: string) {
     const pts = this.spawnPoints(s.team);
-    const pt = pts.find((p) => p.key === key && p.ok) ?? pts[0];
+    let pt = pts.find((p) => p.key === key && p.ok) ?? pts[0];
     let x = pt.x, z = pt.z;
     const sg = sideSign(s.team);
     for (let i = 0; i < 12; i++) {
@@ -349,16 +354,26 @@ export class Match {
     const y = this.terrain.heightAt(x, z);
     this.col.resolveCircle(_p, 0.45, y, 1.7);
     // Parked vehicles aren't part of the static nav grid. Walk outward without consuming extra RNG.
-    if(this.vehicleAtSpawn(_p.x,this.terrain.heightAt(_p.x,_p.z),_p.z)){
-      const ox=_p.x,oz=_p.z;
-      for(let i=0;i<64;i++){
-        const a=i*2.399963,r=1.5+Math.floor(i/8)*1.5;
-        x=ox+r*Math.cos(a);z=oz+r*Math.sin(a);
-        if(this.nav.isBlocked(x,z))continue;
-        _p.x=x;_p.z=z;
-        this.col.resolveCircle(_p,0.45,this.terrain.heightAt(x,z),1.7);
-        if(!this.nav.isBlocked(_p.x,_p.z)&&!this.vehicleAtSpawn(_p.x,this.terrain.heightAt(_p.x,_p.z),_p.z))break;
-        _p.x=ox;_p.z=oz;
+    const clear=()=>Math.abs(_p.x)<MAP_HALF-1 && Math.abs(_p.z)<MAP_HALF-1 &&
+      !this.nav.isBlocked(_p.x,_p.z) && !this.vehicleAtSpawn(_p.x,this.terrain.heightAt(_p.x,_p.z),_p.z);
+    if(!clear()){
+      const search=(ox:number,oz:number,count:number)=>{
+        for(let i=0;i<count;i++){
+          const a=i*2.399963,r=1.5+Math.floor(i/8)*1.5;
+          x=ox+r*Math.cos(a);z=oz+r*Math.sin(a);
+          if(this.nav.isBlocked(x,z))continue;
+          _p.x=x;_p.z=z;
+          this.col.resolveCircle(_p,0.45,this.terrain.heightAt(x,z),1.7);
+          if(clear())return true;
+        }
+        return false;
+      };
+      if(!search(_p.x,_p.z,64)){
+        pt=pts[0];
+        if(!search(pt.x,pt.z,160)){
+          if(s.ai)s.respawnT=1;
+          return false;
+        }
       }
     }
     s.pos.set(_p.x, this.terrain.heightAt(_p.x, _p.z), _p.z);
@@ -386,6 +401,7 @@ export class Match {
     s.spawnCount++;
     if (s.ai) s.ai.onSpawn(this.time);
     this.ev.emit('spawn', s);
+    return true;
   }
 
   // ------------------------------------------------------------------ combat
@@ -610,7 +626,7 @@ export class Match {
     if (seat < 0) return false;
     this.dropCasualty(by);
     v.doorT=1.2;
-    this.tasks.release(by,this.time,'complete');
+    this.tasks.release(by,this.time,'complete','patient handed to medical transport');
     v.seats[seat] = t; t.vehicle = v; t.seat = seat; t.pos.copy(v.pos); t.reviver = null;
     this.ev.emit('enterVehicle', { s:t, v });
     if (by.isPlayer) this.notice(t.name + ' aboard · park to provide care', true);
@@ -978,7 +994,10 @@ export class Match {
     t.lastHurtT = this.time;
     t.aid='';
     const assigned=this.tasks.owner(t);
-    if (assigned) this.tasks.release(assigned,this.time,assigned===by?'complete':'cancel');
+    if (assigned) {
+      if(assigned.vehicle?.spec.heal&&this.tasks.jobs.get(assigned)?.duty==='transport')assigned.vehicle.braking=false;
+      this.tasks.release(assigned,this.time,assigned===by?'complete':'cancel',assigned===by?'revived':'treated by another');
+    }
     if (by!==t) by.revives++;
     if (this.battle.morale) {
       t.morale=Math.max(60,t.morale);
@@ -1022,7 +1041,7 @@ export class Match {
     v.tow=null; v.requested=false;
     for (const rig of this.vehicles) if (rig.tow===v) rig.tow=null;
     const assigned=this.tasks.owner(v);
-    if (assigned) this.tasks.release(assigned,this.time);
+    if (assigned) this.tasks.release(assigned,this.time,'cancel','vehicle destroyed');
     if (v.spec.move==='ground' && !v.afloat) {
       const {x,y,z}=v.pos, {hx,hz,height}=v.spec;
       this.dyn.wrecks.set(v.id,{
@@ -1298,7 +1317,7 @@ export class Match {
   }
 
   private changeStock(s: Soldier, item: Supply, amount: number) {
-    const cap = item === 'bandage' ? s.maxBandages : item === 'smoke' ? 2 : s.slots[0].def.reserve;
+    const cap = item === 'bandage' ? s.maxBandages : item === 'smoke' ? s.maxSmoke : s.slots[0].def.reserve;
     const next = this.stock(s, item) + amount;
     if (next < 0 || next > cap) return false;
     if (item === 'bandage') s.bandages = next;
@@ -1344,7 +1363,7 @@ export class Match {
       let mate: Soldier | undefined, best=Infinity;
       for (const t of this.teams[s.team]) {
         if (t===s || t.state!=='alive' || t.vehicle || t.dist2(s)>16) continue;
-        const cap=item==='bandage'?t.maxBandages:item==='smoke'?2:t.slots[0].def.reserve;
+        const cap=item==='bandage'?t.maxBandages:item==='smoke'?t.maxSmoke:t.slots[0].def.reserve;
         if (this.stock(t,item)+amount>cap) continue;
         const d=this.reachableSupply(s,t.pos.x,t.pos.y,t.pos.z,4);
         if (d<best) { best=d; mate=t; }
@@ -1689,7 +1708,7 @@ export class Match {
     if (s.cls === 'medic' && s.medSupply < MEDICAL.supply) { s.medSupply = Math.min(MEDICAL.supply, s.medSupply + 35); got = true; }
     const maxG = CLASSES[s.cls].grenades;
     if (s.grenades < maxG) { s.grenades++; got = true; for (const sl of s.slots) if (sl.def.kind === 'grenade') sl.ammo = s.grenades; }
-    if (s.smokes < 2) { s.smokes++; got = true; }
+    if (s.smokes < s.maxSmoke) { s.smokes++; got = true; }
     if (got && s.isPlayer) this.ev.emit('resupply', s);
     return got;
   }
@@ -1774,8 +1793,12 @@ export class Match {
 
   private leaveControls(s:Soldier,v:Vehicle) {
     v.braking=false;
+    v.parked=false;
+    v.stopUntil=0;
     v.tow=null;
-    if (this.tasks.jobs.get(s)?.duty==='recovery') this.tasks.release(s,this.time);
+    const task=this.tasks.jobs.get(s);
+    if(task && !(task.duty==='fob' && task.stage==='assist'))
+      this.tasks.release(s,this.time,'cancel',v.alive?'driver left controls':'vehicle destroyed');
   }
 
   toggleTow(v: Vehicle, preferred?:Vehicle) {
@@ -1813,11 +1836,16 @@ export class Match {
 
   switchSeat(s: Soldier) {
     const v = s.vehicle;
-    if (!v) return;
+    if (!v?.alive || s.state!=='alive' || v.seats[s.seat]!==s) return;
+    if (s===v.driver && (v.alt>0.5 || Math.abs(v.speed)>1.5)) {
+      if(s.isPlayer)this.notice(v.alt>0.5?'Land before changing seats':'Stop before changing seats');
+      return;
+    }
     for (let i = 1; i < v.seats.length; i++) {
       const k = (s.seat + i) % v.seats.length;
       if (!v.seats[k]) { if (s===v.driver) this.leaveControls(s,v); v.seats[s.seat] = null; v.seats[k] = s; s.seat = k; this.ev.emit('enterVehicle', { s, v }); return; }
     }
+    if(s.isPlayer)this.notice('All seats occupied');
   }
 
   private updateVehicle(v: Vehicle, dt: number) {
@@ -1851,6 +1879,8 @@ export class Match {
     v.cooldown -= dt;
     const sp = v.spec;
     if (!v.driver) { v.braking=false; v.throttle = 0; v.steerIn = 0; v.lift = 0; }
+    if (v.stopUntil && v.stopUntil<=this.time) { v.stopUntil=0; v.braking=false; }
+    if (v.parked || v.stopUntil>this.time) { v.braking=true; v.throttle=v.steerIn=v.lift=0; }
     if (sp.move === 'air') { this.updateFlight(v, dt); return; }
     if (v.railLength) {
       const target=v.braking?0:v.throttle*sp.maxSpeed*v.mobF;
@@ -1940,7 +1970,7 @@ export class Match {
   private updateFlight(v: Vehicle, dt: number) {
     const sp = v.spec;
     let ground = Math.max(this.groundAt(v.pos.x, v.pos.z, v.pos.y + 0.6), WATER_Y - 0.4);
-    const crewed = !!v.driver;
+    const crewed = !!v.driver && !v.parked;
     const plane=v.variant==='plane';
     const lift=crewed ? (v.variant==='airship' ? 0.56 : 1)*v.lift*(v.lift>0 && v.mob<=COMP.disabled ? 4 : 9) : -4;
     const sink=plane && v.lift<=0 ? Math.max(0,1-v.speed/10)*3 : 0;

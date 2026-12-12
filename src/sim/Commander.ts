@@ -1,3 +1,4 @@
+import { network } from './Watch';
 import { HQ, MAP_HALF } from '../world/Layout';
 import { BUILD, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_COST, FOB_MAX, DIFFICULTY } from '../config';
 import { rand } from '../core/math';
@@ -66,9 +67,7 @@ export class Commander {
   parcel?:{id:number;due:number};
 
   get relays() {
-    const m=this.m;
-    return m.built.filter(s=>s.team===this.team && s.kind==='tower' && s.done && s.hp>s.maxHp/2 &&
-      m.fobs.some(f=>f.team===s.team && f.hp>0 && Math.hypot(f.x-s.x,f.z-s.z)<=BUILD.radius+5)).length;
+    return network(this.m,this.team).online.length;
   }
 
   deliveryPending(x:number,z:number){
@@ -77,7 +76,48 @@ export class Commander {
       this.m.vehicles.some(v=>v.alive&&v.team===this.team&&v.driver&&v.ai&&inbound(v.ai));
   }
 
-  requestSupport(kind:'courier'|'muster',site?:number):string {
+  /** Resolve on demand. No resources or jobs change while checking button availability. */
+  private dispatchSupport(kind:'medical'|'engineering'|'recovery',send:boolean):string {
+    const m=this.m,t=m.time;
+    if(m.over)return 'Match ended';
+    if(t<this.readyAt)return 'Support recharging';
+    if(this.favour<25)return 'Earn more favour';
+    const medical=kind==='medical', engineer=kind==='engineering';
+    const targets=medical?m.teams[this.team].filter(p=>p.state==='down'&&!p.aid&&!p.vehicle&&!p.reviver&&!p.draggedBy&&!m.tasks.owner(p)):
+      m.vehicles.filter(v=>v.alive&&v.team===this.team&&!v.occupied&&!v.convoy&&!m.tasks.owner(v)&&
+        !m.vehicles.some(r=>r.tow===v)&&(engineer?v.hp<v.spec.hp*0.75||v.mob<1||v.eqp<1:v.hp<v.spec.hp||v.mob<1||v.eqp<1));
+    if(!targets.length)return medical?'No unassigned casualty':'No eligible damaged vehicle';
+    let best=Infinity,choice:{s:Soldier;target:Soldier|Vehicle;ride?:Vehicle}|undefined;
+    for(const s of m.teams[this.team]){
+      if(!s.ai||s.ai.passive||s.state!=='alive'||s.dragging||s.climbing||m.tasks.jobs.has(s))continue;
+      if(engineer&&(s.vehicle||s.cls!=='engineer'))continue;
+      if(s.vehicle&&this.unitOrders.some(o=>o.vehicle===s.vehicle))continue;
+      const ride=engineer?undefined:m.vehicles.find(v=>v.team===this.team&&v.alive&&!v.gunOut&&
+        (medical?v.spec.heal>0:v.variant==='recovery')&&
+        (v.driver===s&&v.ai&&!v.ai.job&&!v.passengers||!s.vehicle&&!v.occupied&&!m.tasks.owner(v)&&t>=v.noBoardT&&m.canBoard(s,v)));
+      if(!engineer&&!ride)continue;
+      for(const target of targets){
+        if(!m.tasks.available(s,target,t)||kind==='recovery'&&!m.recoverable(ride!,target as Vehicle))continue;
+        const d=(ride?.pos??s.pos).distanceTo(target.pos);
+        if(d<best&&d<(medical?165:engineer?110:285)){best=d;choice={s,target,ride};}
+      }
+    }
+    if(!choice)return engineer?'No engineer in reach':medical?'No crewed medical transport nearby':'No recovery crew nearby';
+    if(!send)return '';
+    const {s,target,ride}=choice;
+    if(ride&&!ride.driver&&!m.ai.crew(s,ride,Math.max(0,s.ai!.goal)))return 'Crew unavailable';
+    if(!m.tasks.reserve(s,target,medical?'transport':kind,100,t))return 'Assignment unavailable';
+    s.ai!.thinkT=s.ai!.repathT=0;
+    if(ride?.ai){ride.ai.path=[];ride.ai.repathT=ride.ai.fails=ride.ai.backT=0;ride.ai.dx=1e9;}
+    this.favour-=25;this.readyAt=t+30;
+    m.addMark(this.team,'note',target.pos.x,target.pos.y+2,target.pos.z,s.name,medical?'Medical transport':engineer?'Field service':'Recovery',10);
+    return '';
+  }
+
+  supportStatus(kind:'medical'|'engineering'|'recovery'){return this.dispatchSupport(kind,false);}
+
+  requestSupport(kind:'courier'|'muster'|'medical'|'engineering'|'recovery',site?:number):string {
+    if(kind==='medical'||kind==='engineering'||kind==='recovery')return this.dispatchSupport(kind,true);
     const m=this.m;
     if(m.over || !m.battle.respawn && kind==='muster') return 'Reinforcements unavailable';
     if(m.time<this.readyAt) return 'Support recharging';
@@ -130,6 +170,14 @@ export class Commander {
     const low=m.fobs.filter(f=>f.team===this.team && f.hp>0 && f.supplies<FOB_SPAWN_COST && !this.deliveryPending(f.x,f.z)).sort((a,b)=>a.supplies-b.supplies)[0];
     if(low) this.requestSupport('courier',low.id);
     else if(m.battle.waves && m.teams[this.team].filter(s=>s.state==='dead' && s.spawnCount && Number.isFinite(s.respawnT) && s.respawnT>5).length>=3) this.requestSupport('muster');
+    else if(!m.opts.training && m.battle.vehicles && m.time>10 && this.favour>=25){
+      // Give nearby medics first refusal. Keep heavy checks off the per-frame loop.
+      if(m.teams[this.team].some(s=>s.state==='down'&&s.downT<20&&!s.aid&&!m.tasks.owner(s)) &&
+        !this.requestSupport('medical'))return;
+      if(m.vehicles.some(v=>v.team===this.team&&v.alive&&!v.occupied&&(v.mob<0.5||v.hp<v.spec.hp*0.5))){
+        if(m.battle.transport!=='recovery'||this.requestSupport('recovery'))this.requestSupport('engineering');
+      }
+    }
   }
 
   update(dt: number) {
@@ -260,7 +308,9 @@ export class Commander {
     if (!dest) return;
     // the nearest idle soldier at base takes the wheel (never one of the player's squad)
     const p = m.player;
-    const driver = m.teams[team].filter((s) => s.ai && !s.ai.passive && s.state === 'alive' && !s.vehicle && !s.ai.target && !(s.team === p.team && s.squad === p.squad) && Math.hypot(s.pos.x - hq.x, s.pos.z - hq.z) < 85)[0];
+    const driver = m.teams[team].find(s=>s.ai && !s.ai.passive && s.state==='alive' && !s.vehicle &&
+      !s.dragging && !s.ai.target && !m.tasks.jobs.has(s) && m.tasks.available(s,truck,m.time) &&
+      !(team===p.team && s.squad===p.squad) && Math.hypot(s.pos.x-hq.x,s.pos.z-hq.z)<85);
     if (!driver) { this.errand = { truck, job, tx: dest[0], tz: dest[1] }; return; }
     this.crewTruck(driver, truck, job, dest[0], dest[1]);
   }
@@ -317,6 +367,7 @@ export class Commander {
     if (!v.alive || v.home.team !== this.team) return 'That vehicle is not available';
     if (v.type === 'truck') return 'Supply trucks take construction and supply orders';
     if (v.driver && !v.driver.ai) return 'You are driving that one yourself';
+    if (m.tasks.owner(v)||v.driver&&m.tasks.jobs.has(v.driver))return 'Vehicle assigned to support';
     if (!v.driver) {
       const hq = HQ[this.team], p = m.player;
       const free = m.teams[this.team].filter((s) => s.ai && !s.ai.passive && s.state === 'alive' && !s.vehicle && !s.dragging && !(s.squad === p.squad && !m.commanding && p.state !== 'dead') && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 120)
@@ -355,7 +406,9 @@ export class Commander {
     const truck = m.vehicles.find((v) => v.type === 'truck' && v.alive && !v.convoy && !m.tasks.owner(v) && v.home.team === this.team && !v.occupied && v.cargo >= (job === 'build' ? FOB_COST : 40) && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 12);
     if (!truck) return 'No loaded supply truck is waiting at base';
     const p = m.player;
-    const free = m.teams[this.team].filter((s) => s.ai && !s.ai.passive && s.state === 'alive' && !s.vehicle && !s.ai.target && !(s.squad === p.squad && !m.commanding) && Math.hypot(s.pos.x - hq.x, s.pos.z - hq.z) < 95)
+    const free = m.teams[this.team].filter(s=>s.ai && !s.ai.passive && s.state==='alive' && !s.vehicle &&
+      !s.dragging && !s.ai.target && !m.tasks.jobs.has(s) && m.tasks.available(s,truck,m.time) &&
+      !(s.squad===p.squad&&!m.commanding) && Math.hypot(s.pos.x-hq.x,s.pos.z-hq.z)<95)
       .sort((a, b) => (m.squads[this.team][a.squad]?.kind === 'logistics' ? 0 : 1) - (m.squads[this.team][b.squad]?.kind === 'logistics' ? 0 : 1));
     const fj = job === 'build' ? 'fob' : 'supply';
     if (free.length) this.crewTruck(free[0], truck, fj, tx, tz); else this.errand = { truck, job: fj, tx, tz };
@@ -397,16 +450,26 @@ export class Commander {
         else if (o.note === 'waiting for a crew') o.note = '';
         if (o.kind === 'vehicle' && Math.hypot(v.pos.x - o.x, v.pos.z - o.z) < 45) { this.finish(o, 'complete', 'arrived'); continue; }
         if (o.kind === 'build' && m.fobNear(this.team, o.x, o.z, 30)) { this.finish(o, 'complete', 'outpost built'); continue; }
-        if (o.kind === 'supply' && t - o.t0 > 15 && !v.occupied && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > 40) { this.finish(o, 'complete', 'supplies delivered'); continue; }
+        if (o.kind === 'supply' && this.errand?.truck!==v && (!v.driver || v.ai?.job!=='supply')) {
+          this.finish(o,'failed','delivery interrupted'); continue;
+        }
       }
       if (t - o.t0 > ORDER_LIFE) this.finish(o, o.kind === 'defend' ? 'complete' : 'expired', o.kind === 'defend' ? 'held' : 'timed out');
     }
   }
 
+  deliveryResult(truck:Vehicle,x:number,z:number,delivered:boolean,reason:string){
+    const order=this.unitOrders.find(o=>o.vehicle===truck && o.kind==='supply' && o.x===x && o.z===z);
+    if(order)this.finish(order,delivered?'complete':'failed',reason);
+  }
+
   crewTruck(driver: Soldier, truck: Vehicle, job: 'fob' | 'supply', tx: number, tz: number) {
     const m = this.m, dest = [tx, tz];
+    if(m.tasks.jobs.has(driver)||!m.tasks.available(driver,truck,m.time))return;
     this.errand = null;
     if (truck.occupied || !truck.alive || !m.enterVehicle(driver, truck)) return;
+    const task=m.tasks.reserve(driver,truck,job,60,m.time)!;
+    task.destination={x:tx,z:tz};
     truck.ai = { wait: m.time + 1.5, goal: -1, dx: 1e9, dz: 1e9, path: [], pi: 0, repathT: 0, stuckT: 0, sx: truck.pos.x, sz: truck.pos.z, backT: 0, backDir: 1, fails: 0, scanT: 0, target: null, aimT: 0, burst: 0, pauseT: 0, holdT: 0, job, tx: dest[0], tz: dest[1] };
     this.log += ` · truck→${job}`;
   }

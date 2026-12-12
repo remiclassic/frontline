@@ -1,0 +1,6 @@
+.rotationLine{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.rotationLine b{flex:1;min-width:145px}
+.rotationLine :is(select,button,label){min-height:40px;display:inline-flex;align-items:center;gap:6px}
+.rotationBook [aria-pressed=true]{color:#ffcf6d;border-color:#b99553;background:#343b30}
+.rotationBook output{color:#ffce88}
+.rotationBook p{font-size:14px;line-height:1.4}

@@ -99,6 +99,14 @@ describe('construction and the two resources', () => {
     // shelter
     const pt = m.spawnPoints(p.team).find((q) => q.key === 'st' + sh.id)!;
     expect(pt.ok).toBe(true); expect(pt.name).toBe('Spawn shelter');
+    sh.hp=sh.maxHp*0.25;
+    const shelter=()=>m.spawnPoints(p.team).find(q=>q.key===pt.key)!;
+    expect(shelter()).toMatchObject({ok:false,note:'Repair shelter to 50%'});
+    const before=f.supplies;
+    expect(m.spawn(p,pt.key)).toBe(true);
+    expect(f.supplies).toBe(before);
+    m.repairStructure(sh,sh.maxHp*0.25);
+    expect(shelter().ok).toBe(true);
     m.destroyFob(f, null);
     expect(m.spawnPoints(p.team).find((q) => q.key === 'st' + sh.id)!.ok).toBe(false);
     cleanup(w, m);

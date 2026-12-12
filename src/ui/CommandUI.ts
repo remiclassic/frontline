@@ -1,3 +1,5 @@
+import { WatchView } from './WatchView';
+import type { Station } from '../sim/Watch';
 import { MAP_HALF } from '../world/Layout';
 import type { Game } from '../Game';
 import type { Match, Mark } from '../sim/Match';
@@ -31,6 +33,7 @@ interface MenuItem { label: string; run: () => void; }
  */
 export class CommandUI {
   map: MapView;
+  watch:WatchView;
   selSquad = -1;
   selVehicle: Vehicle | null = null;
   private tactical: MapView | null = null;
@@ -55,13 +58,16 @@ export class CommandUI {
 </div>
 <div id="mapMenu" class="panel hidden"></div>`);
     this.map = new MapView($<HTMLCanvasElement>('cmdMap'), game.mapBase);
+    this.watch=new WatchView(game,this.map);
     this.map.elevation = () => game.elevation();
     this.map.onContext = (h, e, right) => this.onCommandMap(h, e, right);
     // buttons act on press, not on release: these lists are redrawn while the battle runs
-    document.addEventListener('pointerdown', (e) => this.press(e));
+    // Waiting for release prevents touch clicks landing on the next screen.
+    const stable=(e:MouseEvent)=>(e.target as HTMLElement).closest('[data-cmd="enter"],[data-cmd="leave"]');
+    document.addEventListener('pointerdown', e=>{if(!stable(e))this.press(e);});
     // Enter, Space and assistive activation generate click without pointerdown.
     document.addEventListener('click',e=>{
-      if(e.detail===0 && (e.target as HTMLElement).closest('[data-cmd]')) this.press(e);
+      if(stable(e)||e.detail===0 && (e.target as HTMLElement).closest('[data-cmd]')) this.press(e);
     });
     document.addEventListener('keydown', (e) => { if (e.code === 'Escape') this.closeMenu(); if (e.code === 'Enter' && (e.target as HTMLElement).id === 'noteIn') this.addNote(); });
     this.syncTools();
@@ -80,7 +86,7 @@ export class CommandUI {
 
   show(on: boolean) {
     $('command').classList.toggle('show', on);
-    if (!on) { this.closeMenu(); return; }
+    if (!on) { this.watch.close();this.closeMenu(); return; }
     this.t = 0; this.selVehicle = null;
     const m = this.m;
     if (m && (this.selSquad < 0 || !m.squads[m.player.team][this.selSquad])) this.selSquad = m.player.squad;
@@ -101,6 +107,7 @@ export class CommandUI {
       case 'legend': { const id = el.closest<HTMLElement>('.maptools')!.dataset.map!; $(id + 'Legend').classList.toggle('hidden'); break; }
       case 'menu': { const it = this.menu[Number(d.i)]; this.closeMenu(); it?.run(); break; }
       case 'note-ok': this.addNote(); break;
+      case 'watch':this.watch.open(d.v as Station|'back');this.t=0;break;
       case 'leave': g.exitCommand(); break;
       case 'enter': g.enterCommand(); break;
       case 'squads': this.manage = true; g.ui.openModal('squads'); break;
@@ -108,10 +115,11 @@ export class CommandUI {
     if (!m) return;
     const t = m.player.team, cmd = m.commanders[t];
     switch (d.cmd) {
+      case 'medical':case 'recovery':case 'engineering':
       case 'courier': case 'muster': {
         const err=cmd.requestSupport(d.cmd,Number(d.v));
         if(err) {g.ui.note(err);g.audio.deny();}
-        else {g.ui.note(d.cmd==='courier'?'Courier on the way':'Reinforcements called');this.t=0;}
+        else {g.ui.note(d.cmd==='courier'?'Courier on the way':d.cmd==='muster'?'Reinforcements called':'Crew assigned');this.t=0;}
         break;
       }
       case 'auto': cmd.auto = !cmd.auto; break;
@@ -286,6 +294,12 @@ export class CommandUI {
     const support=`<h3>Woodland dispatch</h3><div class="row"><b>${Math.floor(cmd.favour)} favour</b><i>${cmd.relayCount} relays · ${remaining?remaining+' s':'Ready'}</i></div>
       <div class="row"><span>${m.teams[t].filter(q=>q.state==='down').length} down · ${m.teams[t].filter(q=>q.ai && m.tasks.jobs.has(q)).length} helping</span>
       ${m.battle.respawn?'<button class="chip" data-cmd="muster" '+(remaining||cmd.favour<30||!waiting.length?'disabled':'')+'>Muster · 30</button>':''}</div>
+      ${(['medical','recovery','engineering'] as const).map(k=>{
+        const reason=cmd.supportStatus(k);
+        return '<div class="row"><button class="chip" data-cmd="'+k+'" '+(reason?'disabled':'')+'>'+({medical:'Ambulance',recovery:'Tow',engineering:'Engineer'})[k]+'</button><i>'+(reason||'Dispatch · 25')+'</i></div>';
+      }).join('')}
+      ${[...m.tasks.jobs].filter(([s])=>s.team===t).slice(0,5).map(([s,j])=>'<div class="row"><span>'+esc(s.name)+'</span><i>'+esc(j.duty)+'</i></div>').join('')}
+      ${this.watch.controls()}
       ${cmd.parcel?'<div class="row">Courier arrives in '+Math.max(0,Math.ceil(cmd.parcel.due-m.time))+' s</div>':''}
       ${m.fobs.filter(f=>f.team===t).map(f=>{
         const label=cmd.deliveryPending(f.x,f.z)?'Truck assigned':f.supplies>=FOB_MAX_SUPPLY&&f.ammo>=BUILD.fobAmmo?'Stock full':'';
