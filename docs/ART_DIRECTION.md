@@ -361,3 +361,7 @@ The fox Squad Leader is the benchmark: no other character is converted until it 
 ## Woodland Realms
 
 Keep the existing eight woodland silhouettes. The Grand Campaign uses a drawn regional board with mountain facets, river, trails and owner labels. Crownfall uses a blue and gold beacon, flattened after capture. Pause → Photo Mode opens behind the player with a downward tilt. Drag to look, use WASD and Q/E or the touch buttons, and adjust light, time and zoom. [Sunset export](phase9/webgpu.png) and [Crownfall HUD](phase9/crown.png) are actual Chrome renders. Fine fur animation, additional species and depth of field remain open.
+
+## 9B · Directional pose work
+
+[Eight-character gallery](phase9b/roster.png). Staged in-engine sideways movement [before](phase9b/stride-before.png) and [after](phase9b/stride-after.png) at 880×400. Travel projected onto local axes drives asymmetric steps. Motion tilts the spine and swings the tail and cloak. Airborne legs tuck on vaults, ears trail, and the body compresses briefly on landing. Sidecar arms, feet and seat offsets are specific to each seat. The first-person silhouette, collision radii and geometry budgets are unchanged. No blanket clipping or foot contact sign-off.

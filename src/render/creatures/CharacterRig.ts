@@ -102,7 +102,7 @@ export class CharacterRig extends SoldierRig {
     const quick = this.character === 'rabbit' || this.character === 'squirrel';
     const heavy = this.character === 'beaver' || this.character === 'badger' || this.character === 'stag';
     if (!down && !firing && !hurt && s.reloadT <= 0) {
-      const weight = mv * (1-flat);
+      const weight = mv * (1-flat)*(1-this.air);
       const rock = Math.sin(s.walkPhase) * weight * (heavy ? 0.049 : quick ? -0.018 : 0.013);
       this.spine.rotation.z += rock;
       this.head.rotateZ(-rock*0.65);
@@ -139,6 +139,7 @@ export class CharacterRig extends SoldierRig {
     for (let i = 0; i < this.ears.length; i++) {
       const sx = i ? -1 : 1, e = this.ears[i];
       let back = (firing ? 0.35 : 0) + (hurt ? 0.6 : 0) + (down ? 0.9 : 0) + sk * 0.25 + Math.max(0,50-s.morale)*0.008;
+      back+=this.air*(quick?0.38:0.17)-this.landing*0.18;
       if (this.force.ears !== undefined) back = this.force.ears;
       let flick = 0;
       if (this.detail > 0) {
@@ -156,7 +157,8 @@ export class CharacterRig extends SoldierRig {
     const sway = Math.sin(t * tempo + this.seed) * (0.18 - this.tailK * 0.08), stride = Math.sin(s.walkPhase) * 0.32 * mv;
     const base = down ? 1.35 : 0.95 + Math.max(0,50-s.morale)*0.005 - this.tailK * 0.55 + (flat > 0.5 ? 0.45 : 0);
     const tb = this.kit.tailBias;
-    this.tail[0].rotation.set(base + tb[0], sway * 0.6 - stride, 0);
+    this.tail[0].rotation.set(base + tb[0]-this.air*0.36+this.landing*0.23,
+      sway*0.6-stride-this.lateral*mv*0.28,0);
     this.tail[1]?.rotation.set(-0.35 - this.tailK * 0.15 + tb[1], sway * 0.9 - stride * 0.6, 0);
     this.tail[2]?.rotation.set(-0.3 + Math.sin(t * 3.1 + this.seed) * 0.08 + tb[2], sway * 1.2 - stride * 0.3, 0);
 
@@ -174,7 +176,7 @@ export class CharacterRig extends SoldierRig {
     let dy = s.yaw - this.yaw0; this.yaw0 = s.yaw;
     if (dy > Math.PI) dy -= Math.PI * 2; else if (dy < -Math.PI) dy += Math.PI * 2;
     const turnRate = Math.max(-6, Math.min(6, dy / Math.max(dt, 1e-3)));
-    this.swingV += ((-turnRate * 0.06 - this.swingK) * 40 - this.swingV * 7) * sdt; this.swingK += this.swingV * sdt;
+    this.swingV += ((-turnRate * 0.06 - this.lateral*mv*0.31 - this.swingK) * 40 - this.swingV * 7) * sdt; this.swingK += this.swingV * sdt;
     const swing = Math.max(-0.35, Math.min(0.35, this.swingK)) * (1 - flat);
     // walking: the lower panel brushes back and forth with the stride
     const brush = Math.sin(s.walkPhase) * 0.06 * mv * (1 - flat);

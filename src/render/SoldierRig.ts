@@ -223,6 +223,10 @@ export class SoldierRig {
   protected legU: THREE.Mesh[] = []; protected legL: THREE.Mesh[] = [];
   protected turn = 0; protected lastYaw = 0; protected ready = 1; protected sprintK = 0; protected reloadK = 0; protected climbK = 0; protected reviveK = 0;
   protected hand = [new THREE.Vector3(), new THREE.Vector3()];
+  private lastX=NaN; private lastZ=NaN;
+  protected lateral=0; private forward=1;
+  protected air=0; protected landing=0;
+  private inFlight=false;
   protected foot = [new THREE.Vector3(), new THREE.Vector3()];
 
   constructor(s: Soldier, look: Look | null, kit?: RigKit) {
@@ -261,6 +265,20 @@ export class SoldierRig {
   update(s: Soldier, I: RigInput) {
     const { dt, t } = I;
     const down = s.state !== 'alive', lie = I.lie, pk = I.prone * (1 - lie), ck = I.crouch * (1 - lie) * (1 - pk), mv = I.move;
+    const seated=s.vehicle?.variant==='sidecar'&&!down;
+    const flying=s.airborne&&!down&&!s.swimming&&!s.climbing&&!s.vehicle;
+    if(!flying&&this.inFlight&&!down&&!s.swimming&&!s.vehicle&&!s.climbing)this.landing=this.air;
+    this.inFlight=flying;
+    this.air=damp(this.air,flying?1:0,flying?12:25,dt);
+    this.landing=damp(this.landing,0,10,dt);
+    const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw);
+    const dx=s.pos.x-this.lastX,dz=s.pos.z-this.lastZ,len=Math.hypot(dx,dz);
+    this.lastX=s.pos.x;this.lastZ=s.pos.z;
+    // Use resolved travel in body space, ignoring teleports and preview poses.
+    const travel=len>0.0001&&len<1.5&&mv>0.05&&!down&&!s.vehicle;
+    const side=travel?(dx*cy-dz*sy)/len:0;
+    this.lateral=damp(this.lateral,side,15,dt);
+    this.forward=damp(this.forward,travel?-(dx*sy+dz*cy)/len:1,15,dt);
     const faceDown = s.id % 2 === 0;
     const sprint = s.sprinting && !down ? 1 : 0;
     this.sprintK = damp(this.sprintK, sprint, 9, dt);
@@ -283,26 +301,36 @@ export class SoldierRig {
     const bounce = Math.abs(Math.cos(s.walkPhase)) * (0.03 + sk * 0.03) * mv;
     const hx = lie * (faceDown ? -(Math.PI / 2 - 0.06) : Math.PI / 2 - 0.08) - pk * (Math.PI / 2 - 0.1);
     this.hips.rotation.set(hx, Math.sin(s.walkPhase) * 0.07 * mv * (1 - flat), -s.lean * 0.2 * (1 - lie) + Math.sin(s.walkPhase) * 0.035 * mv * (1 - flat));
-    let hipY = HIP_Y - hipDrop + bounce;
+    let hipY = seated?0.5:HIP_Y - hipDrop + bounce*(1-this.air)-0.15*this.landing;
     const lean = (0.1 * ck + sk * 0.3 + mv * 0.06 + this.reviveK * 0.5 + this.climbK * 0.1) * (1 - flat);
     this.spine.rotation.set(-lean + breath, -Math.sin(s.walkPhase) * 0.12 * mv * (1 - flat) + (1 - this.ready) * 0.12 * (1 - flat), 0);
+    this.spine.rotation.x-=this.landing*0.18+this.air*(s.vaulting?0.29:0.09);
+    this.spine.rotation.z-=this.lateral*mv*0.115*(1-flat);
+    if(seated)this.spine.rotation.x=s.seat===0?-0.19:-0.04;
     if (s.state === 'down') this.spine.rotation.z = Math.sin(t * 2.6 + s.id) * 0.05;
     const bodyPitch = hx + this.spine.rotation.x;
 
     // ---- feet (root space), then legs
-    const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw);
     let lowest = 0;
     for (let i = 0; i < 2; i++) {
       const sx = i ? 1 : -1, ph = s.walkPhase + (i ? Math.PI : 0), f = this.foot[i];
       const stride = (0.3 + sk * 0.2) * mv;
-      let fz = Math.cos(ph) * stride, fy = Math.max(0, Math.sin(ph)) * (0.13 + sk * 0.1) * mv;
+      let fz = Math.cos(ph) * stride*this.forward, fy = Math.max(0, Math.sin(ph)) * (0.13 + sk * 0.1) * mv;
       fy += Math.max(0, Math.sin(this.turn + (i ? Math.PI : 0))) * 0.07 * turning;
       // kneel: one foot forward, the other tucked back
       fz += (ck + this.reviveK * (1 - ck)) * (i ? 0.26 : -0.2);
-      f.set(sx * (0.11 + ck * 0.05), fy, fz + 0.02);
+      const across=-Math.cos(ph)*stride*this.lateral;
+      const spread=0.11+ck*0.05+Math.abs(this.lateral)*0.055;
+      f.set(sx*Math.max(0.065,spread+sx*across*0.6),fy,fz+0.02);
+      if(this.air>0.001){
+        const lead=i===0;
+        f.y+=this.air*(lead?(s.vaulting?0.48:0.29):0.16);
+        f.z+=(this.air*((lead?-0.23:0.19)-f.z));
+      }
+      if(seated){f.set(sx*(s.seat?0.12:0.22),0.11,-0.37);continue;}
       const wx = s.pos.x + f.x * cy + f.z * sy, wz = s.pos.z - f.x * sy + f.z * cy;
       const g = I.ground(wx, wz) - s.pos.y;
-      if (Math.abs(g) < 0.45 && !s.climbing) { f.y += g; lowest = Math.min(lowest, g); }
+      if (Math.abs(g) < 0.45 && !s.climbing && !flying) { f.y += g; lowest = Math.min(lowest, g); }
     }
     hipY += lowest * 0.8;
     this.hips.position.set(0, hipY * (1 - flat) + flat * (lie > pk ? 0.17 : 0.2), pk * 0.55);
@@ -363,7 +391,11 @@ export class SoldierRig {
       if (s.state === 'down') _t2.y += Math.sin(t * 2.6 + s.id) * 0.03; else _t2.set(0.44, 0.2, faceDown ? -0.14 : 0.1);
       Lh.lerp(_t, lie); R.lerp(_t2, lie);
     }
-    if (s.swimming && s.state === 'alive' && !s.vehicle) {
+    g.visible=!seated&&!s.swimming;
+    if(seated){
+      const driving=s.seat===0;
+      for(let i=0;i<2;i++)this.hand[i].set((i?1:-1)*(driving?0.24:0.18),driving?0.29:0.03,driving?-0.55:-0.34);
+    } else if (s.swimming && s.state === 'alive' && !s.vehicle) {
       const stroke = t * (s.sprinting ? 7 : 4) + s.id;
       this.hips.rotation.x -= 0.35;
       this.hips.position.y += 0.09 + Math.sin(stroke * 2) * 0.035;

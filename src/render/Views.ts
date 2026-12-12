@@ -265,7 +265,8 @@ export class VehicleView {
       a.box(-0.45,0.52,0,0.46,0.42,1.42,dark)
         .box(-0.45,0.84,-0.38,0.49,0.32,0.68,T.vehicle,-0.1,0,0)
         .box(-0.45,0.83,0.36,0.48,0.17,0.84,saddle)
-        .box(-0.45,1.13,-0.64,0.96,0.065,0.08,dark)
+        .box(-0.45,1.13,-0.39,0.64,0.065,0.08,dark)
+        .box(-0.45,1.01,-0.52,0.065,0.38,0.065,dark,0.75,0,0)
         .box(-0.45,1,-0.94,0.3,0.29,0.22,0xffdc85)
         .box(-0.45,0.79,1,0.34,0.22,0.49,T.vehicle)
         .box(-0.45,0.81,1.26,0.21,0.12,0.05,0xbd3523);
@@ -701,8 +702,8 @@ export class EntityViews {
         v.root.rotation.set(bike.pitch,bike.yaw,bike.roll,'YXZ');
         v.root.position.copy(bike.pos);
         v.root.translateX(s.seat ? 0.45 : -0.45);
-        v.root.translateY(s.seat ? 0.14 : 0.33);
-        v.root.translateZ(0.24);
+        v.root.translateY(s.seat ? 0.27 : 0.47);
+        v.root.translateZ(s.seat ? 0.29 : 0.17);
       }
       const d2 = (s.pos.x - cx) ** 2 + (s.pos.z - cz) ** 2;
       const far = d2 > m.scale.drawRange * m.scale.drawRange;

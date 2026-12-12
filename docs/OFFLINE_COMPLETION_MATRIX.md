@@ -569,3 +569,7 @@ TypeScript validation · Automated tests · Browser integration tests · Product
 ## Evidence updates
 
 §§17, 21, 23, 24, 27 and 48 · Automatically verified for match termination in the [seeded rotation](PHASE9B.md), excluding open Sandbox. Survival final-driver release also browser verified on WebGL 2. AI path quality and vehicle return trips remain partial.
+
+## Animation evidence
+
+§§8 and 38 · Automatically verified for eight finite rig transforms, sideways gait, vault and landing weights including a LOD change. Browser verified in selected staged poses. Full motion and seating review remains pending.

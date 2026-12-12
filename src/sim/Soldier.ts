@@ -24,6 +24,8 @@ export class Soldier {
   /** -1 leaning left .. 1 leaning right */
   lean = 0;
   climbing = false;
+  airborne = false;
+  vaulting = false;
   sprinting = false;
   speed = 0;
   walkPhase = 0;

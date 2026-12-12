@@ -84,13 +84,14 @@ export class PlayerController {
       this.yaw = s.yaw; this.pitch = 0;
       this.stepOffset=this.boom=this.landDip=this.stepDist=0;
       this.velX = this.velZ = this.velY = 0;
+      this.vaultT=0;s.airborne=s.vaulting=false;
       this.onGround = true; this.ads = 0; this.recoilP = this.recoilY = 0; this.giveUp = 0; this.crouchToggle = false; this.proneToggle = false; this.lean = 0; this.vaultT = this.ladderRelease = 0; this.ladder = null;
       this.switchT = 0.3;
       this.freeYaw = this.freePitch = 0;
       // the selector stays where the player last left it for each weapon
       for (const sl of s.slots) { const k = this.settings.data.fireModes[sl.def.id]; if (k !== undefined) sl.mode = k % sl.def.modes.length; }
     });
-    m.ev.on('enterVehicle', (e: { s: Soldier; v: Vehicle }) => { if (e.s.isPlayer) this.prevVYaw = e.v.yaw; });
+    m.ev.on('enterVehicle', (e: { s: Soldier; v: Vehicle }) => { if (e.s.isPlayer) { this.prevVYaw = e.v.yaw; this.vaultT=0;e.s.airborne=e.s.vaulting=false; } });
     m.ev.on('exitVehicle', (e: { s: Soldier }) => { if (e.s.isPlayer) { this.velX = this.velZ = this.velY = 0; this.pitch = clamp(this.pitch, -1.2, 1.2); } });
     m.ev.on('explosion', (e: { x: number; y: number; z: number; r: number }) => {
       const d = Math.hypot(e.x - camera.position.x, e.y - camera.position.y, e.z - camera.position.z);
@@ -231,6 +232,8 @@ export class PlayerController {
     } else if (this.onGround && y - ground < 0.55 && this.velY <= 0) { y = ground; this.velY = 0; }
     else this.onGround = false;
     s.pos.y = y;
+    s.airborne=!this.onGround&&!s.swimming;
+    s.vaulting=s.airborne&&this.vaultT>0;
     // Drive gait and footsteps from resolved distance. A wall should stop both.
     const hs=Math.min(Math.hypot(this.velX,this.velZ),Math.hypot(_p.x-oldX,_p.z-oldZ)/Math.max(dt,0.0001));
     s.speed=hs;
@@ -284,6 +287,7 @@ export class PlayerController {
       }
       if (!L) { s.climbing = false; return false; }
     }
+    s.airborne=s.vaulting=false;this.vaultT=0;
     s.climbing = true; s.prone = false; s.crouch = false; s.sprinting = false;
     this.velX = this.velZ = this.velY = 0; this.onGround = false;
     s.pos.x = damp(s.pos.x, L.x, 14, dt); s.pos.z = damp(s.pos.z, L.z, 14, dt);
