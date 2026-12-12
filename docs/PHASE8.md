@@ -35,3 +35,7 @@ Custom Battle can disable structural damage. Rear bays of small houses, selected
 H sounds the horn and I controls lenses on ground vehicles. Touch uses More. Cab panels swing on entry and exit on trucks and medical carriers. Supply pallets reflect the existing logistics stock in thirds. Optional ground fuel defaults off, refills at HQ, and leaves a slow return speed. Existing convoy rules remain. No independent cargo physics, separate cabin interiors or extra wreck lifetime yet.
 
 382 tests, typecheck and build passed. Inspected the boarded Mule at 806×336 in Chrome. Moved duplicate touch seat actions into More and removed the inactive Fire button from transports after spotting overlap.
+
+## 8a · Pipit
+
+Custom Battle → HQ transport substitutes variants in existing Lynx bays, preserving map limits and team ownership. Pipit has two exposed riders and a sidecar. W/S and A/D drive, Space brakes, C switches camera. Typecheck, 383 tests, build and stepped WebGL 2 boarding with AI passenger passed. Moved first-drive hints away from the touch seat list. Rider pose uses the crouch animation, without bespoke hand placement. Variants reuse engine sounds and default AI transport behavior.

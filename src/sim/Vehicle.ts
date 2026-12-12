@@ -1,4 +1,4 @@
-import { BUILD } from '../config';
+import { BUILD, type BattleConfig } from '../config';
 import { Vector3 } from 'three/webgpu';
 import type { Soldier } from './Soldier';
 import type { VehicleSpawn } from '../world/WorldBuilder';
@@ -29,6 +29,12 @@ export const VEHICLE_SPECS: Record<VehicleType, VehicleSpec> = {
   tank: { ...G, tickets: 10, gun: 2, name: 'Bastion Battle Tank', role: 'Heavy armour and a high-explosive cannon', hp: 2400, hx: 1.85, hz: 3.6, height: 2.6, maxSpeed: 9, accel: 4.6, turn: 0.8, seats: 3, ammo: 28, bulletFactor: 0, cargo: 0, cam: [12.5, 4.2] },
   heli: { ...G, tickets: 8, move: 'air', name: 'Kestrel Transport Helicopter', role: 'Flies six soldiers anywhere', hp: 620, hx: 1.5, hz: 4.2, height: 3.0, maxSpeed: 34, accel: 12, turn: 1.3, seats: 6, ammo: 0, bulletFactor: 0.28, cargo: 0, cam: [15, 4.5] },
   boat: { ...G, tickets: 4, gun: 1, move: 'water', name: 'Heron Patrol Boat', role: 'Armed boat for rivers and coasts', hp: 520, hx: 1.3, hz: 3.4, height: 2.0, maxSpeed: 17, accel: 7, turn: 1.1, seats: 4, ammo: 90, bulletFactor: 0.2, cargo: 0, cam: [11, 3.6] },
+};
+
+export type Transport = NonNullable<BattleConfig['transport']>;
+const transports: Record<Transport,VehicleSpec> = {
+  standard: VEHICLE_SPECS.rover,
+  sidecar: { ...VEHICLE_SPECS.atv, name:'Pipit Motorcycle', role:'Two-seat motorcycle with sidecar', hx:1, hz:1.45, hp:190, seats:2, maxSpeed:28, cam:[5.2,2.1] },
 };
 
 export interface VehicleAI { navVersion?: number; wait: number; goal: number; dx: number; dz: number; path: number[]; pi: number; repathT: number; stuckT: number; sx: number; sz: number; backT: number; backDir: number; fails: number; scanT: number; target: Soldier | null; aimT: number; burst: number; pauseT: number; holdT: number; /** supply-truck errand */ job?: 'fob' | 'supply'; tx?: number; tz?: number; /** helicopter on its way home for another load */ ret?: boolean; waits?: number; /** driving to a repair station (x, z) to be mended */ fix?: { x: number; z: number } | null; }
@@ -82,10 +88,11 @@ export class Vehicle {
   /** kept free for the player */
   reserved = false;
 
-  constructor(public id: number, public home: VehicleSpawn) {
+  constructor(public id: number, public home: VehicleSpawn, public variant: Transport = 'standard') {
     this.type = home.type as VehicleType;
     this.team = home.team;
-    this.spec = VEHICLE_SPECS[this.type];
+    if (this.type !== 'rover' || !Object.hasOwn(transports,variant)) this.variant = 'standard';
+    this.spec = this.type === 'rover' ? transports[this.variant] : VEHICLE_SPECS[this.type];
     this.hp = this.spec.hp;
     this.ammo = this.spec.ammo;
     this.seats = new Array(this.spec.seats).fill(null);
@@ -117,7 +124,7 @@ export class Vehicle {
   get mobF() { return this.mob > COMP.damaged ? 1 : this.mob > COMP.disabled ? 0.6 : this.spec.move === 'air' ? 0.45 : 0.22; }
   get gunOut() { return this.eqp <= COMP.disabled; }
   /** What a seat is for. The driver also works the weapon, so there is no separate gunner. */
-  seatRole(i: number) { return i === 0 ? (this.spec.move === 'air' ? 'Pilot' : this.spec.move === 'water' ? 'Helmsman' : 'Driver') + (this.spec.gun ? ' and gunner' : '') : 'Passenger'; }
+  seatRole(i: number) { return i === 0 ? (this.spec.move === 'air' ? 'Pilot' : this.spec.move === 'water' ? 'Helmsman' : 'Driver') + (this.spec.gun ? ' and gunner' : '') : this.variant === 'sidecar' ? 'Sidecar' : 'Passenger'; }
   get passengers() { let n = 0; for (let i = 1; i < this.seats.length; i++) if (this.seats[i]) n++; return n; }
   get occupied() { return this.seats.some((s) => s); }
   freeSeat() { return this.seats.indexOf(null); }

@@ -197,7 +197,7 @@ export class Match {
     if (sc?.vehicles) pool = pool.filter((sp) => sc.vehicles!.includes(sp.type as VehicleType));
     for (const sp of opts.training ? spawns : scaleVehicles(pool, plan, (x, z) => nav.isBlocked(x, z))) {
       if (!opts.training && !bc.vehicles) break;
-      const v = new Vehicle(this.nextId++, sp);
+      const v = new Vehicle(this.nextId++, sp, bc.transport);
       if (!opts.training && bgs[sp.team].cargo !== 1) { v.cargoMul = bgs[sp.team].cargo; v.cargo = v.cargoCap; }
       if (sc && v.type === 'truck' && sc.supplies[sp.team]) { v.cargoMul *= 1 + sc.supplies[sp.team] / Math.max(1, v.spec.cargo); v.cargo = v.cargoCap; }
       v.pos.y = this.homeY(v);

@@ -91,3 +91,21 @@ test('drivers can board and leave, fuel and controls reset on recovery', () => {
   m.exitVehicle(p); v.reset();
   expect([v.lights,v.doorT,v.fuel]).toEqual([null,0,100]);
 });
+
+for (const transport of ['sidecar'] as const) test(transport+' transport carries an AI passenger and drives', () => {
+  const m=match(world('valley'),{transport}), p=m.player;
+  const buddy=m.teams[p.team].find(s=>s!==p)!;
+  m.spawn(p,'hq'); m.spawn(buddy,'hq');
+  const v=m.vehicles.find(v=>v.variant===transport && v.team===p.team)!;
+  expect(m.enterVehicle(p,v)).toBe(true);
+  expect(m.enterVehicle(buddy,v)).toBe(true);
+  const origin=v.pos.clone();
+  for(let i=0;i<12;i++){ v.throttle=1; m.update(0.05); }
+  expect(v.pos.distanceTo(origin)).toBeGreaterThan(0.15);
+  expect(v.passengers).toBe(1);
+  m.exitVehicle(buddy); m.exitVehicle(p);
+  v.hp=1; m.repairVehicle(v,20,true);
+  expect(v.hp).toBeGreaterThan(1);
+  v.reset();
+  expect(v.hp).toBe(v.spec.hp);
+});

@@ -338,3 +338,6 @@ body.touch {
 #touch.transport .t-fire,
 #touch:not(.m-vehicle,.m-air) .t-m-horn,
 #touch:not(.m-vehicle) .t-m-light {display:none!important}
+.touch:has(#vehHud:not(.hidden)) #hint {
+  top:calc(var(--t) + 54px); bottom:auto; width:min(43vw,390px);
+}

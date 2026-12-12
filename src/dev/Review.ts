@@ -61,15 +61,21 @@ async function landscape() {
   if (params.has('hud')) panel.hidden = true;
   if (scene === 'deploy' || scene === 'play') {
     game.input.fakeLock = true;
-    game.battle = {...game.battle, map:MAP.id, teamSize:size};
+    game.battle = {...game.battle, map:MAP.id, teamSize:size, transport:params.get('ride') as typeof game.battle.transport ?? 'standard'};
     game.startMatch(false,true);
     if (scene === 'play') {
       game.deploy();
       if (params.has('third') || params.has('swim')) game.pc!.thirdPerson = true;
       if (params.has('ride')) {
-        const m=game.match!, v=m.vehicles.find(q=>q.team===m.player.team && q.type===(params.get('ride')||'truck'))!;
+        const m=game.match!, v=m.vehicles.find(q=>q.team===m.player.team && (q.variant===params.get('ride') || q.type===(params.get('ride')||'truck')))!;
         if (!v || !m.enterVehicle(m.player,v)) throw Error('Review boarding failed');
-        v.lights=true; game.pc!.yaw=v.yaw+0.6;
+        v.lights=true; game.pc!.yaw=v.yaw+0.85;
+        if (v.variant !== 'standard') {
+          const buddy=m.teams[m.player.team].find(s=>s!==m.player)!;
+          if (!buddy.spawnCount) m.spawn(buddy,'hq');
+          if (buddy.vehicle) m.exitVehicle(buddy);
+          m.enterVehicle(buddy,v);
+        }
         console.info('ART_REVIEW boarded '+v.spec.name);
       }
       if (params.has('rubble')) {

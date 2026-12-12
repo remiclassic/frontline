@@ -169,7 +169,29 @@ export class VehicleView {
     };
     this.root.rotation.order = 'YXZ';
     const dark = 0x232527, glass = 0x2b3a44;
-    if (v.type === 'rover') {
+    if (v.variant === 'sidecar') {
+      const a = new GeoAcc(), saddle = 0x543324;
+      a.box(-0.45,0.52,0,0.46,0.42,1.42,dark)
+        .box(-0.45,0.84,-0.38,0.49,0.32,0.68,T.vehicle,-0.1,0,0)
+        .box(-0.45,0.83,0.36,0.48,0.17,0.84,saddle)
+        .box(-0.45,1.13,-0.64,0.96,0.065,0.08,dark)
+        .box(-0.45,1,-0.94,0.3,0.29,0.22,0xffdc85)
+        .box(-0.45,0.79,1,0.34,0.22,0.49,T.vehicle)
+        .box(-0.45,0.81,1.26,0.21,0.12,0.05,0xbd3523);
+      for (const dx of [-0.16,0.16]) {
+        a.box(-0.45+dx,0.74,-0.88,0.06,0.96,0.06,0xb88c47,0.39,0,0)
+          .box(0.45+dx*2.45,0.66,0.14,0.08,0.38,1.56,T.vehicle)
+          .box(0.45+dx*2.45,0.84,0.14,0.09,0.04,1.58,T.accent);
+      }
+      a.box(0,0.41,0.21,1.62,0.13,0.9,dark)
+        .box(0.45,0.57,0.12,0.78,0.29,1.58,T.vehicle)
+        .box(0.45,0.75,-0.62,0.82,0.35,0.61,T.vehicle,0.23,0,0)
+        .box(0.45,0.97,-0.44,0.72,0.28,0.06,glass,0.4,0,0)
+        .box(0.45,0.86,0.73,0.74,0.48,0.21,saddle);
+      this.body = new THREE.Mesh(a.build(),sharedMat);
+      const wheel = cached('pipit',()=>carriageWheel(0.8,0.21));
+      for (const [x,z] of [[-0.45,-1],[-0.45,1],[0.94,0.45]]) this.addWheel(wheel,x,0.4,z);
+    } else if (v.type === 'rover') {
       const a = new GeoAcc();
       a.box(0, 0.64, 0, 1.9, 0.42, 4.1, T.vehicle).box(0, 0.97, -1.35, 1.8, 0.3, 1.3, T.vehicle).box(0, 0.82, -2.06, 1.6, 0.38, 0.08, dark);
       a.box(0.6, 0.86, -2.09, 0.26, 0.2, 0.06, 0xf1e9c4).box(-0.6, 0.86, -2.09, 0.26, 0.2, 0.06, 0xf1e9c4);
@@ -309,6 +331,7 @@ export class VehicleView {
     }
     // lamps: glowing lenses switched on at night while crewed
     const L: Record<string, number[][]> = { rover: [[0.6, 0.86, -2.13], [-0.6, 0.86, -2.13]], atv: [[0.3, 0.9, -1.14], [-0.3, 0.9, -1.14]], medic: [[0.72, 1.15, -3.26], [-0.72, 1.15, -3.26]], tank: [[1.0, 1.2, -3.8], [-1.0, 1.2, -3.8]], truck: [[0.75, 1.2, -3.66], [-0.75, 1.2, -3.66]], apc: [[1.1, 1.25, -3.25], [-1.1, 1.25, -3.25]], heli: [[0, 0.9, -3.5]], boat: [[0, 2.1, -0.1]] };
+    if (v.variant==='sidecar') L.rover=[[-0.45,1,-1.07]];
     const lg = new GeoAcc();
     for (const [x, y, z] of L[v.type] ?? []) lg.box(x, y, z, 0.3, 0.2, 0.05, 0xffffff);
     const tailZ = v.spec.hz + 0.05;
@@ -505,13 +528,21 @@ export class EntityViews {
         const nv = new SoldierView(s, v.look);
         this.soldiers[i] = v = nv; this.group.add(nv.root); this.batch?.adopt(nv.root);
       } else v.cls = s.cls;
-      const hide = (s.isPlayer && !s.showBody) || !!s.vehicle || (s.state === 'dead' && s.deadT > 9) || s.spawnCount === 0;
+      const bike = s.vehicle?.variant === 'sidecar' ? s.vehicle : null;
+      const hide = (!bike && ((s.isPlayer && !s.showBody) || !!s.vehicle)) || (s.state === 'dead' && s.deadT > 9) || s.spawnCount === 0;
       v.root.visible = !hide;
       if (hide) { if (s.state === 'alive') v.lie = 0; v.wasHidden = true; continue; }
       // stepping out of a vehicle or spawning: start low and rise
       if (v.wasHidden) { v.wasHidden = false; if (s.state === 'alive') v.crouchK = 1; }
       v.root.position.copy(s.pos);
-      v.root.rotation.y = s.yaw;
+      v.root.rotation.set(0,s.yaw,0,'YXZ');
+      if (bike) {
+        v.root.rotation.set(bike.pitch,bike.yaw,bike.roll,'YXZ');
+        v.root.position.copy(bike.pos);
+        v.root.translateX(s.seat ? 0.45 : -0.45);
+        v.root.translateY(s.seat ? 0.14 : 0.33);
+        v.root.translateZ(0.24);
+      }
       const d2 = (s.pos.x - cx) ** 2 + (s.pos.z - cz) ** 2;
       const far = d2 > m.scale.drawRange * m.scale.drawRange;
       const near = d2 < m.scale.rigRange * m.scale.rigRange;
@@ -521,7 +552,7 @@ export class EntityViews {
       v.lie = damp(v.lie, down ? 1 : 0, down ? 7 : 5, dt);
       v.proneK = damp(v.proneK, s.prone && !down ? 1 : 0, 6, dt);
       if (far && !down && v.lie < 0.01) continue;
-      v.crouchK = damp(v.crouchK, s.crouch && !down ? 1 : 0, 10, dt);
+      v.crouchK = damp(v.crouchK, (bike || s.crouch) && !down ? 1 : 0, 10, dt);
       v.moveK = damp(v.moveK, down ? 0 : Math.min(1, s.speed / 4), 10, dt);
       v.kick = Math.max(0, v.kick - dt * 14);
       const ck = v.crouchK, lie = v.lie;
@@ -574,7 +605,7 @@ export class EntityViews {
       for (let i = 0; i < vv.wheels.length; i++) {
         const w = vv.wheels[i];
         w.rotation.x = -v.wheelSpin;
-        if (i < 2) w.rotation.y = v.steer * 0.45;
+        if (i < (v.variant==='sidecar' ? 1 : 2)) w.rotation.y = v.steer * 0.45;
       }
       if (vv.turret && vv.barrel) { vv.turret.rotation.y = v.turretYaw - v.yaw; vv.barrel.rotation.x = v.turretPitch - v.pitch * Math.cos(v.turretYaw - v.yaw); }
       if (vv.burnt === v.alive) {
