@@ -14,6 +14,7 @@ export interface Drill {
   steps: DrillStep[];
   /** the class the drill is done as; the player is re-equipped when it starts */
   cls?: ClassId;
+  transport?: import('../config').BattleConfig['transport'];
   /** battlefield it runs on when not the training ground */
   map?: string;
   /** where "travel to drill area" puts the player */
@@ -83,6 +84,26 @@ export const DRILLS: Drill[] = [
   { id: 'boat', group: 'Vehicles', title: 'Boat', map: 'coast', area: 'boat',
     brief: 'This drill runs on Storm Coast. Boats handle like cars on ice: they turn wide and take time to stop. Run the bow onto a beach to land troops.',
     steps: [{ flag: 'enterBoat', text: 'You start at the helm: push the throttle with W' }, { flag: 'sail', text: 'Sail 120 metres' }, { flag: 'boatTurn', text: 'Bring the boat round through a half turn' }] },
+  { id:'fieldpack',group:'Basics',title:'Field pack',area:'hq',
+    brief:'Backspace or More → Pack opens your supplies. Try a shoulder view and greet the squad.',
+    steps:[{flag:'view',text:'Choose Third person in the pack'},{flag:'signal',text:'Send a wave, point or cheer'}] },
+  { id:'river',group:'Basics',title:'River crossing',area:'none',
+    brief:'Move toward the bank. Sprint uses stamina, so ease off and float when tired.',
+    steps:[{flag:'float',text:'Swim on the surface'},{flag:'ashore',text:'Reach dry ground'}] },
+  { id:'banners',group:'Squad',title:'Opening the gate',area:'none',map:'oakheart',
+    brief:'In Castle Siege each captured banner opens the next gate. Walk up to the training gate to demonstrate the change.',
+    steps:[{flag:'openGate',text:'Approach the timber gate'},{flag:'crossGate',text:'Pass through to the courtyard'}] },
+  ...([
+    ['sidecar','Pipit sidecar','Drive with the stick or W and S. The second seat is in the sidecar.'],
+    ['amphibian','Otter ferry','Drive out of the river. The ferry switches to wheels on shore.'],
+    ['recovery','Bison recovery','Park near the truck. Press R or More → Tow to attach, then wait to repair.'],
+    ['plane','Swift biplane','Hold UP or Space to climb. Turn with the stick or A and D. Descend with DOWN or Ctrl.'],
+    ['train','Ironwood Express','Push forward or hold W to deliver a shipment. The rails handle steering.'],
+    ['airship','Cloudberry airship','Rise with UP or Space. Release the controls to hover. DOWN or Ctrl lands.']
+  ] as const).map(([transport,title,brief]):Drill=>({
+    id:'ride-'+transport,transport,group:'Vehicles',title,brief,area:'rover',
+    steps:[{flag:'pilot',text:'Take the driver seat'},{flag:'trial',text:transport==='train'?'Reach the end of the track':transport==='recovery'?'Attach and repair the truck':transport==='amphibian'?'Leave the water':transport==='plane'||transport==='airship'?'Climb above 15 m':'Drive 30 metres'}]
+  })),
   { id: 'editor', group: 'Tools', title: 'Battlefield editor', area: 'none', offline: true,
     brief: 'Build your own battlefield from the main menu: Editor. Sculpt terrain with the Raise, Lower, Flatten and Smooth brushes, paint surfaces, place buildings and objectives, then press Test to play it at once. The validation panel tells you what a map still needs.',
     steps: [{ flag: 'editorOpen', text: 'Open the editor from the main menu' }, { flag: 'editorSculpt', text: 'Shape the ground with a terrain brush' }, { flag: 'editorTest', text: 'Press Test to play your battlefield' }] },

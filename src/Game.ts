@@ -16,7 +16,7 @@ import { Terrain } from './world/Terrain';
 import { ColliderWorld } from './world/Colliders';
 import { NavGrid } from './world/NavGrid';
 import { WorldBuilder } from './world/WorldBuilder';
-import { OBJ_DEFS, HQ, MAP, setActiveMap } from './world/Layout';
+import { OBJ_DEFS, HQ, MAP, BRIDGE, riverX, setActiveMap } from './world/Layout';
 import { MAPS } from './world/maps';
 import type { MapDef } from './world/MapDef';
 import { loadCustomMaps } from './world/MapStore';
@@ -392,7 +392,7 @@ export class Game {
   beginDrill(d: Drill) {
     const m = this.match;
     if (!m || !this.training || d.offline) return;
-    if ((d.map ?? 'valley') !== this.trainMap) { this.startTraining(d.id); return; }
+    if ((d.map ?? 'valley') !== this.trainMap || (d.transport??'standard')!==(this.active.transport??'standard')) { this.startTraining(d.id); return; }
     const p = m.player;
     this.drill = new DrillRun(d, this.trainProg);
     this.drillNextT = 0;
@@ -439,7 +439,27 @@ export class Game {
     const hq = m.spawnPoints(p.team)[0];
     let x = hq.x, z = hq.z, face: { x: number; z: number } | null = null;
     const veh = (type: string) => m.vehicles.find((q) => q.alive && q.type === type && q.home.team === p.team && !q.occupied);
-    if (d.area === 'objective') {
+    if (d.transport) {
+      const ride=m.vehicles.find(q=>q.variant===d.transport && q.team===p.team && q.alive);
+      if (!ride) return;
+      for (const rider of [...ride.seats]) if (rider) m.exitVehicle(rider);
+      ride.reset(); ride.pos.y=m.homeY(ride);
+      if (d.transport==='amphibian') {
+        z=BRIDGE.z+45; ride.pos.set(riverX(z),-0.54,z); ride.yaw=-Math.PI/2;
+      } else if (d.transport==='recovery') {
+        const truck=veh('truck');
+        if(truck) { truck.pos.copy(ride.pos); truck.pos.x+=9; truck.hp=truck.spec.hp*0.5; }
+      }
+      m.enterVehicle(p,ride); this.pc.yaw=ride.yaw; this.dr.dist=0;
+      this.dr.x=ride.pos.x; this.dr.z=ride.pos.z;
+      return;
+    }
+    if(d.id==='river') {
+      z=BRIDGE.z+45; x=riverX(z); face={x:x+25,z};
+    } else if(d.id==='banners') {
+      const gate=m.dyn.sections.find(q=>q.kind==='gate')!;
+      x=gate.x-14; z=gate.z; face=gate;
+    } else if (d.area === 'objective') {
       let bd = 1e9, bo = m.objectives[0];
       for (const o of m.objectives) { const dd = Math.hypot(o.def.x - hq.x, o.def.z - hq.z); if (dd < bd) { bd = dd; bo = o; } }
       const l = bd || 1;
@@ -492,7 +512,22 @@ export class Game {
     const step = Math.hypot(p.pos.x - this.dr.x, p.pos.z - this.dr.z);
     if (step < 30) this.dr.dist += step;
     this.dr.x = p.pos.x; this.dr.z = p.pos.z;
-    if (id === 'movement') {
+    if (run.drill.transport && v && v.variant===run.drill.transport && v.driver===p) {
+      if (!run.has('pilot')) f('pilot');
+      if (v.afloat) this.dr.flown=true;
+      if (v.variant==='train' ? v.delivered : v.variant==='recovery' ? v.tow && v.tow.hp>v.tow.spec.hp*0.75 :
+          v.variant==='amphibian' ? this.dr.flown && !v.afloat : v.spec.move==='air' ? v.alt>15 : this.dr.dist>30) f('trial');
+    } else if(id==='river') {
+      if(p.swimming) f('float');
+      else if(run.has('float') && this.terrain.heightAt(p.pos.x,p.pos.z)>0) f('ashore');
+    } else if(id==='fieldpack') {
+      if (pc.thirdPerson) f('view');
+      if (p.gestureUntil>m.time) f('signal');
+    } else if(id==='banners') {
+      const gate=m.dyn.sections.find(q=>q.kind==='gate')!;
+      if (Math.hypot(p.pos.x-gate.x,p.pos.z-gate.z)<6) {m.raiseGate(gate); f('openGate');}
+      if (run.has('openGate') && p.pos.x>gate.x+2) f('crossGate');
+    } else if (id === 'movement') {
       if (!v && p.speed > 2 && !p.sprinting) f('move');
       if (p.sprinting) f('sprint');
       if (p.crouch) f('crouch');
@@ -579,6 +614,7 @@ export class Game {
     this.active = this.preset ? { ...this.preset } : this.custom ? { ...this.battle } : { ...DEFAULT_BATTLE };
     this.spectate = false; this.specTarget = null;
     this.choice.spawn = 'hq';
+    if (training && this.pendingDrill) this.active.transport=drillById(this.pendingDrill).transport??'standard';
     const want = training ? this.trainMap : this.active.map;
     if (!training) this.drill = null;
     const pair = setFactions(this.active.factions);
@@ -600,7 +636,7 @@ export class Game {
       this.state = 'deploy';
       this.ui.screen('deploy');
       this.ui.hud(false);
-      if (this.autoDeploy) { this.autoDeploy = false; this.deploy(); if (this.training && this.pendingDrill) { const d = this.pendingDrill; this.pendingDrill = ''; this.beginDrill(drillById(d)); } if ((this.state as string) === 'playing') this.ui.toast('Quick Play', 'Follow the objective markers. Esc pauses.', 'f'); }
+      if (this.autoDeploy) { this.autoDeploy = false; this.deploy(); if (this.training && this.pendingDrill) { const d = this.pendingDrill; this.pendingDrill = ''; this.beginDrill(drillById(d)); } if (!this.training && (this.state as string) === 'playing') this.ui.toast('Quick Play', 'Follow the objective markers. Esc pauses.', 'f'); }
     };
     // switching battlefield takes a moment: show the loading screen for one frame first
     if ((want !== this.mapId || swap !== this.mapSwapped || factionKey() !== this.mapFactions) && !this.input.fakeLock) { this.state = 'loading'; this.ui.busy('Preparing ' + (this.resolveMap(want)?.name ?? 'battlefield')); setTimeout(() => void go(true), 40); }

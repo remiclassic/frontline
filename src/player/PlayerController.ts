@@ -90,8 +90,10 @@ export class PlayerController {
     m.ev.on('hurt', (e: { target: Soldier; amount: number }) => { if (e.target.isPlayer) this.shake = Math.max(this.shake, clamp(e.amount / 60, 0.15, 0.6)); });
   }
 
+  private eyePosition=new THREE.Vector3();
   update(dt: number) {
     const s = this.m.player, inp = this.input;
+    if (s.showBody && !s.vehicle) this.camera.position.copy(this.eyePosition);
     const zoom = s.state === 'alive' && !s.vehicle ? lerp(1, s.slot.def.zoom, this.ads) : 1;
     // free look: the head turns, the body and the weapon stay where they are
     const free = inp.active && !this.lookFrozen && s.state === 'alive' && inp.down('AltLeft') && !this.ladder;
@@ -627,6 +629,7 @@ export class PlayerController {
       cam.rotation.set(this.pitch + this.recoilP + jx, this.yaw + this.recoilY + jy, down ? damp(cam.rotation.z, 0.5, 5, dt) : Math.sin(this.bob) * bobAmp * 0.25 - this.lean * 0.15);
       if (!down) fov = lerp(fov, fov / s.slot.def.zoom, this.ads) + (s.sprinting && !calm ? 5 : 0);
     }
+    this.eyePosition.copy(cam.position);
     // Return to eye level during precise interactions. Only the presentation camera moves.
     if (this.thirdPerson && !s.vehicle && s.state === 'alive' && this.ads < 0.03 && !this.input.buttons[0] && !this.build.open) {
       const x = 3.1 * Math.sin(this.yaw) * Math.cos(this.pitch) + this.shoulder * 0.65 * Math.cos(this.yaw);

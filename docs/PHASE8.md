@@ -83,3 +83,7 @@ Oakheart Keep, Frostwatch Citadel and Sunstone Fortress each have four sectors, 
 ## 14 · Editor and service points
 
 Castle palette with six props, court site, gate and wall starting damage, placement footprints and Siege mode. Imported state is normalized. Medical posts and gold-striped supply chests serve either team within 5 m on the existing aura tick, capped at 32 posts. 430 tests, typecheck and build passed. Found placement warnings and dense labels in the first browser preview. Adjusted corners, bridge joins and zoom label density, then verified Oakheart shows Ready to play. Rail authoring, AI profile editing, interactive interiors and hazard tools remain open.
+
+## 15 · Training
+
+Added Field Pack, river, gateway and all six ride drills, with touch hints. Restore eye origin before updating third-person interactions. Typecheck, 430 tests and build passed. WebGL 2 touch 25/25, including starting all vehicle drills, swimming and opening a gate. Removed the Quick Play banner from training and rechecked the render. Browser exercises enter the drills, not every completion step.

@@ -1176,7 +1176,7 @@ export class UI {
       if (g.touch) {
         const step = run?.drill.steps.find(st => !run.has(st.flag));
         const title = run ? run.drill.title : 'Free practice';
-        const goal = step ? touchDrill(step.flag, step.text) : run ? 'Complete' : 'Choose Next Drill in •••';
+        const goal = step ? step.flag==='trial' && run?.drill.transport==='recovery' ? '••• → Tow, then park to repair' : touchDrill(step.flag, step.text) : run ? 'Complete' : 'Choose Next Drill in •••';
         setHTML($('train'), `<b>${esc(title)}</b><div>${esc(goal)}</div>`);
       } else if (!run) setHTML($('train'), `<h3>Training ground</h3><p>Free practice. Press <kbd>Page Down</kbd> to start the drills.</p>`);
       else {

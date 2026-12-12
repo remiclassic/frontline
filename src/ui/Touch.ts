@@ -55,6 +55,7 @@ const drillLabels: Record<string,string> = {
   order:'Hold Orders and slide', map:'Tap the mini-map', mapOrder:'Tap an objective on the map',
   rally:'Tap Rally Point in •••', revive:'Hold Revive · Fix', bandage:'Hold Bandage in •••',
   bandageMate:'Face your teammate and hold Bandage', stabilise:'Hold Revive · Fix beside your teammate',
+  view:'Open ••• → Pack and choose Third person', signal:'Use Pack to send a wave, point or cheer',
   dragStart:'Tap Drag', drag:'Move 8 m and tap Drag again', optic:'Select the optic and hold Aim',
   spot:'Tap Spot in •••', ping:'Tap Spot in •••', scope:'Hold Aim', enter:'Tap Use',
   enterTruck:'Tap Use beside the truck', fob:'Tap Build near the truck', supply:'Tap Build to unload supplies',

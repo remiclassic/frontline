@@ -151,6 +151,25 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     g.quit(); step(2); return 'damage, rubble and local clearance';
   });
 
+  await check('Transport training and swimming',()=>{
+    for(const id of ['sidecar','amphibian','recovery','plane','train','airship']) {
+      g.startTraining('ride-'+id); step(6);
+      const v=g.match!.player.vehicle;
+      need(v?.variant===id && v.driver===g.match!.player,'boarding '+id);
+      if(id==='amphibian') need(!!v?.afloat,'not floating');
+      g.quit(); step(2);
+    }
+    g.startTraining('river'); step(6); need(g.match!.player.swimming,'river entry');
+    g.quit(); step(2);
+    return 'all six transport drills and river entry';
+  });
+  await check('Siege training',()=>{
+    g.startTraining('banners'); step(6);
+    const m=g.match!, gate=m.dyn.sections.find(q=>q.kind==='gate')!;
+    m.player.pos.x=gate.x-4; step(6);
+    need(gate.raised && !gate.col && !gate.nav,'gate did not open');
+    g.quit(); step(2); return 'gate opened and route cleared';
+  });
   await check('Quick Play deploys in one step', () => {
     const rec = g.recommended();
     g.quickPlay(); step(20);

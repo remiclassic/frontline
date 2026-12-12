@@ -76,9 +76,10 @@ async function landscape() {
   } else if (scene === 'deploy' || scene === 'play') {
     game.input.fakeLock = true;
     game.battle = {...game.battle, map:MAP.id, teamSize:size, mode:params.has('siege')?'siege':game.battle.mode, transport:params.get('ride') as typeof game.battle.transport ?? 'standard'};
-    game.startMatch(false,true);
+    if (params.has('lesson')) game.startTraining(params.get('lesson')!);
+    else game.startMatch(false,true);
     if (scene === 'play') {
-      game.deploy();
+      if (!params.has('lesson')) game.deploy();
       if (params.has('fort')) {
         const m=game.match!;
         m.player.pos.set(-115,m.terrain.heightAt(-115,-75),-75);
