@@ -12,6 +12,8 @@ export interface SettingsData {
   quality: Quality;
   renderScale: number;
   dynRes: boolean;
+  /** frame rate dynamic resolution aims for */
+  dynTarget: number;
   /** weather drifts during a battle */
   dynWeather: boolean;
   showFps: boolean;
@@ -54,7 +56,7 @@ export interface StatsData {
 const DEFAULTS: SettingsData = {
   sens: 1, fov: 78, invertY: false,
   master: 0.8, sfx: 1, ambient: 0.7, ui: 0.7, radio: 0.8,
-  quality: 'high', renderScale: 1, dynRes: false, dynWeather: true, showFps: false, shake: 1,
+  quality: 'high', renderScale: 1, dynRes: false, dynTarget: 60, dynWeather: true, showFps: false, shake: 1,
   fxPost: true, fxBloom: true, fxAO: true, fxDetail: true, fxClouds: true, fxWater: true,
   headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
 };

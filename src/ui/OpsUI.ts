@@ -1,18 +1,22 @@
 import type { Game } from '../Game';
+import { noteRecent } from '../core/Library';
 import type { Match } from '../sim/Match';
 import { TEAMS, MODES, MODE_IDS, CLASS_IDS, CLASSES, SQUAD_KINDS, DIFFICULTY, type SquadKind } from '../config';
-import { BATTLEGROUPS, BATTLEGROUP_IDS } from '../sim/Battlegroups';
+import { BATTLEGROUPS, BATTLEGROUP_IDS, bgLabel } from '../sim/Battlegroups';
+import { FACTIONS, insigniaSvg, factionPair } from '../sim/Factions';
+import { mapPreview } from './MapPreview';
 import { MAPS } from '../world/maps';
 import { loadCustomMaps } from '../world/MapStore';
-import { layersFor } from '../world/Layers';
-import { validateScenario, blankScenario, checkAgainstMap, GOAL_NAMES, EVENT_NAMES, type Scenario, type GoalKind, type EventKind } from '../sim/Scenario';
-import { EXAMPLE_SCENARIOS, OPERATIONS, opProgress, resetOp, missionScenario, loadScenarios, saveScenarios, type OpProgress } from '../core/Operations';
+import { layersFor, scenarioPreview } from '../world/Layers';
+import { validateScenario, blankScenario, checkAgainstMap, goalText, GOAL_NAMES, EVENT_NAMES, type Scenario, type GoalKind, type EventKind } from '../sim/Scenario';
+import { EXAMPLE_SCENARIOS, OPERATIONS, opProgress, resetOp, missionScenario, loadScenarios, saveScenarios, type OpProgress, type Operation } from '../core/Operations';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const VEH = ['rover', 'apc', 'truck', 'atv', 'medic', 'tank', 'heli', 'boat'];
 const WEATHERS = ['clear', 'overcast', 'fog', 'rain'];
 const TIMES = ['morning', 'afternoon', 'sunset', 'night'];
-const SIDE = [`${TEAMS[0].name} (west)`, `${TEAMS[1].name} (east)`];
+/** Side names follow the factions of the battle being set up or played. */
+const SIDE = { get 0() { return `${TEAMS[0].name} (west)`; }, get 1() { return `${TEAMS[1].name} (east)`; } } as unknown as string[];
 const opt = (list: readonly string[], cur: string, names?: (v: string) => string) => list.map((v) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(names ? names(v) : v)}</option>`).join('');
 
 /**
@@ -21,6 +25,8 @@ const opt = (list: readonly string[], cur: string, names?: (v: string) => string
  */
 export class OpsUI {
   private opSel = '';
+  /** Open the campaigns screen on one campaign. */
+  openOp(id: string) { this.opSel = id; this.game.ui.openModal('ops'); }
   private draft: Scenario | null = null;
   private draftIdx = -1; // index in the saved list, -1 = not saved yet
   private msg = '';
@@ -40,29 +46,46 @@ export class OpsUI {
   renderOps() {
     const sel = OPERATIONS.find((o) => o.id === this.opSel);
     if (!sel) {
-      this.box.innerHTML = this.head('OPERATIONS') + `<p class="bdesc">Connected battles played offline. How each battle ends decides the next one, and a quarter of the tickets you have left (up to 100) plus 100 construction supplies for every win carry over. Progress is saved on this device.</p>`
-        + `<div class="opgrid">${OPERATIONS.map((o) => { const p = opProgress(o.id); return `<button class="opcard" data-op="opsel" data-v="${o.id}"><b>${esc(o.name)}</b><i>${esc(o.desc)}</i><span>${p.done ? 'COMPLETE · ' + p.history.filter((h) => h.outcome === 'win').length + ' of ' + p.history.length + ' won' : p.history.length ? `Mission ${p.history.length + 1} of up to ${o.missions.length} · ${esc(o.missions[p.cur].title)}` : `${o.missions.length} missions · not started`}</span></button>`; }).join('')}</div>`;
+      const card = (o: Operation) => {
+        const p = opProgress(o.id), won = p.history.filter((h) => h.outcome === 'win').length;
+        const state = p.done ? `COMPLETE · ${won} of ${p.history.length} won` : p.history.length ? `IN PROGRESS · mission ${p.history.length + 1}` : 'NOT STARTED';
+        const sides = o.player && o.enemy ? `<div class="opfac">${insigniaSvg(FACTIONS[o.player], 18)}<b style="color:${FACTIONS[o.player].css}">${FACTIONS[o.player].short}</b><small>v</small>${insigniaSvg(FACTIONS[o.enemy], 18)}<b style="color:${FACTIONS[o.enemy].css}">${FACTIONS[o.enemy].short}</b><small>${o.side ? 'from the east' : 'from the west'}</small></div>` : '';
+        const maps = [...new Set(o.missions.map((m) => MAPS[m.scenario.map]?.name ?? m.scenario.map))].join(' · ');
+        return `<button class="opcard ${o.campaign ? 'camp' : ''}" data-op="opsel" data-v="${o.id}" ${o.player ? `style="--fc:${FACTIONS[o.player].css}"` : ''}>${sides}<b>${esc(o.name)}</b><i>${esc(o.desc)}</i><small>${o.missions.length} missions · ${esc(maps)}</small><span>${state}</span></button>`;
+      };
+      const camps = OPERATIONS.filter((o) => o.campaign), ops = OPERATIONS.filter((o) => !o.campaign);
+      this.box.innerHTML = this.head('CAMPAIGNS') + `<p class="bdesc">Connected battles played offline. How each battle ends decides the next: win and you press on, lose and you fight to recover. A quarter of the tickets you have left (up to 100) and 100 construction supplies for every win carry into the next mission. Progress is saved on this device.</p>`
+        + `<h3>CAMPAIGNS <small>six missions each · four or five played per run</small></h3><div class="opgrid">${camps.map(card).join('')}</div>`
+        + `<h3 style="margin-top:14px">SHORT OPERATIONS</h3><div class="opgrid">${ops.map(card).join('')}</div>`;
       return this.show();
     }
     const p = opProgress(sel.id);
     const reached = new Set(p.history.map((h) => h.mission));
+    const label = (n: number) => (n < 0 ? 'end' : `${n + 1}`);
     const rows = sel.missions.map((ms, i) => {
       const h = p.history.find((q) => q.mission === i), cur = !p.done && p.cur === i;
-      const state = h ? (h.outcome === 'win' ? 'WON' : h.outcome === 'draw' ? 'DRAWN' : 'LOST') : cur ? 'NEXT' : reached.has(i) ? '' : 'NOT REACHED';
-      const sc = ms.scenario, mapName = MAPS[sc.map]?.name ?? sc.map;
-      return `<div class="opmis ${cur ? 'cur' : ''} ${h ? 'done' : ''}"><div><b>${i + 1}. ${esc(ms.title)}</b> <em>${state}</em><i>${esc(ms.brief)}</i><small>${esc(mapName)} · ${MODES[sc.mode].name} · ${sc.minutes} min · ${BATTLEGROUPS[sc.battlegroups[sc.playerTeam]].name} vs ${BATTLEGROUPS[sc.battlegroups[1 - sc.playerTeam]].name}</small>${h ? `<small>Score ${h.score} · ${h.kills} kills · ${h.tickets} tickets left · ${esc(h.reason)}</small>` : ''}</div>${cur ? `<button class="btn primary" data-op="opplay">PLAY</button>` : ''}</div>`;
+      const state = h ? (h.outcome === 'win' ? 'WON' : h.outcome === 'draw' ? 'DRAWN' : 'LOST') : cur ? 'NEXT' : reached.has(i) ? '' : p.done ? 'NOT PLAYED' : 'NOT REACHED';
+      const sc = ms.scenario, mapName = MAPS[sc.map]?.name ?? sc.map, pt = sc.playerTeam;
+      const stars = sc.rating ? `<span class="stars" title="Difficulty ${sc.rating} of 5">${'●'.repeat(sc.rating)}${'○'.repeat(5 - sc.rating)}</span>` : '';
+      const branch = ms.win === ms.loss ? `then ${label(ms.win)}` : `win → ${label(ms.win)} · loss → ${label(ms.loss)}`;
+      const goals = sc.goals.filter((g) => g.team === pt).map((g) => `${g.optional ? '<em class="optg">optional</em> ' : ''}${esc(goalText(g))}`).join(' · ');
+      return `<div class="opmis ${cur ? 'cur' : ''} ${h ? 'done' : ''}"><div><b>${i + 1}. ${esc(ms.title)}</b> <em>${state}</em> ${stars}<i>${esc(ms.brief)}</i><small>${esc(mapName)} · ${MODES[sc.mode].name} · ${sc.minutes} min · ${esc(BATTLEGROUPS[sc.battlegroups[pt]].name)} vs ${esc(BATTLEGROUPS[sc.battlegroups[1 - pt]].name)} · <span class="branch">${branch}</span></small>${cur || h ? `<small class="goals">${goals}</small>` : ''}${cur && sc.briefing ? `<p class="brief">${esc(sc.briefing)}</p>` : ''}${h ? `<small>Score ${h.score} · ${h.kills} kills · ${h.tickets} tickets left · ${esc(h.reason)}</small>` : ''}</div>${cur ? `<button class="btn primary" data-op="opplay">PLAY</button>` : ''}</div>`;
     }).join('');
     const sum = p.done ? this.summary(sel.id) : `<p class="bdesc">Carried into the next mission: <b>+${p.reserves}</b> tickets, <b>+${p.supplies}</b> construction supplies.</p>`;
-    this.box.innerHTML = this.head(esc(sel.name.toUpperCase())) + `<p class="bdesc">${esc(sel.desc)}</p>${sum}<div class="opmissions">${rows}</div>`
-      + `<div class="acts" style="margin-top:12px"><button class="btn" data-op="opback">ALL OPERATIONS</button>${p.history.length ? `<button class="btn" data-op="opreset">START OVER</button>` : ''}</div>`;
+    const head = sel.player && sel.enemy ? `<div class="opfac big">${insigniaSvg(FACTIONS[sel.player], 26)}<b style="color:${FACTIONS[sel.player].css}">${esc(FACTIONS[sel.player].name)}</b><small>against</small>${insigniaSvg(FACTIONS[sel.enemy], 26)}<b style="color:${FACTIONS[sel.enemy].css}">${esc(FACTIONS[sel.enemy].name)}</b></div>` : '';
+    this.box.innerHTML = this.head(esc(sel.name.toUpperCase())) + head + `<p class="bdesc">${esc(sel.desc)}</p>${sum}<div class="opmissions">${rows}</div>`
+      + `<div class="acts" style="margin-top:12px"><button class="btn" data-op="opback">ALL CAMPAIGNS</button>${p.history.length ? `<button class="btn" data-op="opreset">START OVER</button>` : ''}</div>`;
     this.show();
   }
 
+  /** The end-of-campaign debrief: a verdict, the totals, and one line per battle fought. */
   private summary(id: string) {
-    const p = opProgress(id), won = p.history.filter((h) => h.outcome === 'win').length;
+    const op = OPERATIONS.find((o) => o.id === id)!, p = opProgress(id), won = p.history.filter((h) => h.outcome === 'win').length;
     const score = p.history.reduce((a, h) => a + h.score, 0), kills = p.history.reduce((a, h) => a + h.kills, 0);
-    const verdict = won === p.history.length ? 'A complete success' : won > p.history.length / 2 ? 'A success, at a cost' : won ? 'Mixed results' : 'The operation failed';
-    return `<div class="opsum"><b>OPERATION COMPLETE · ${verdict.toUpperCase()}</b><span>${won} of ${p.history.length} battles won · total score ${score} · ${kills} kills</span></div>`;
+    const finale = p.history.some((h) => h.mission === op.missions.length - 1 && h.outcome === 'win');
+    const verdict = won === p.history.length ? 'A complete success' : finale ? 'A success, at a cost' : won > p.history.length / 2 ? 'Mixed results' : won ? 'A hard-fought failure' : 'The operation failed';
+    const lines = p.history.map((h) => `<tr class="${h.outcome}"><td>${h.mission + 1}. ${esc(h.title)}</td><td>${h.outcome === 'win' ? 'Won' : h.outcome === 'draw' ? 'Drawn' : 'Lost'}</td><td>${h.score}</td><td>${h.kills}</td><td>${h.tickets}</td><td>${h.goals ? `${h.goals[0]}/${h.goals[1]}${h.optional && h.optional[1] ? ` · +${h.optional[0]}/${h.optional[1]}` : ''}` : '–'}</td></tr>`).join('');
+    return `<div class="opsum"><b>${op.campaign ? 'CAMPAIGN' : 'OPERATION'} COMPLETE · ${verdict.toUpperCase()}</b><span>${won} of ${p.history.length} battles won · total score ${score} · ${kills} kills</span><table class="debrief"><tr><th>Battle</th><th>Result</th><th>Score</th><th>Kills</th><th>Tickets left</th><th>Goals</th></tr>${lines}</table></div>`;
   }
 
   /** Extra block for the results screen after an operation mission. */
@@ -83,6 +106,7 @@ export class OpsUI {
     const p = opProgress(op.id);
     if (p.done) return;
     const g = this.game;
+    if (op.campaign) noteRecent('campaign:' + op.id);
     g.ui.closeModal();
     g.startScenario(missionScenario(op, p), { op: op.id, mission: p.cur });
   }
@@ -100,7 +124,7 @@ export class OpsUI {
       this.box.innerHTML = this.head('SCENARIOS') + `<p class="bdesc">A scenario sets the battlefield, the forces on each side, mission goals, timed events, reinforcement waves and how each side wins. Scenarios are plain data: an imported file is checked field by field and never runs code.</p>`
         + `<h3>YOUR SCENARIOS</h3>${saved.length ? `<div class="sclist">${saved.map((s, i) => this.scRow(s, 'mine', i)).join('')}</div>` : '<p class="bdesc">None yet. Start from a blank scenario or copy an example.</p>'}`
         + `<h3 style="margin-top:12px">EXAMPLES</h3><div class="sclist">${EXAMPLE_SCENARIOS.map((s, i) => this.scRow(s, 'ex', i)).join('')}</div>`
-        + `<div class="acts" style="margin-top:12px"><button class="btn primary" data-op="scnew">NEW SCENARIO</button><button class="btn" data-op="scimport">IMPORT FILE</button><button class="btn" data-op="scpaste">PASTE JSON</button></div>`
+        + `<div class="acts" style="margin-top:12px"><button class="btn primary" data-op="scnew">NEW SCENARIO</button><button class="btn" data-op="scimport">IMPORT FILE</button><button class="btn" data-op="scpaste">PASTE JSON</button><button class="btn" data-act="packages">PACKAGES</button></div>`
         + (this.msg ? `<p class="scmsg">${esc(this.msg)}</p>` : '');
       return this.show();
     }
@@ -130,7 +154,7 @@ export class OpsUI {
         <label>Weather ${sel('weather', WEATHERS, s.weather)}</label>
         <label>Time ${sel('time', TIMES, s.time)}</label>
         <label>Team size (no squads listed) ${f('teamSize', s.teamSize, 'type="number" min="2" max="50"')}</label>
-        ${[0, 1].map((t) => `<label>${side(t)} battlegroup ${sel(`battlegroups.${t}`, BATTLEGROUP_IDS, s.battlegroups[t], (v) => BATTLEGROUPS[v as keyof typeof BATTLEGROUPS].name)}</label><label>${side(t)} tickets ${f(`tickets.${t}`, s.tickets[t], 'type="number" min="1" max="2000"')}</label><label>${side(t)} extra supplies ${f(`supplies.${t}`, s.supplies[t], 'type="number" min="0" max="1000"')}</label>`).join('')}
+        ${[0, 1].map((t) => `<label>${side(t)} battlegroup ${sel(`battlegroups.${t}`, BATTLEGROUP_IDS, s.battlegroups[t], (v) => bgLabel(v))}</label><label>${side(t)} tickets ${f(`tickets.${t}`, s.tickets[t], 'type="number" min="1" max="2000"')}</label><label>${side(t)} extra supplies ${f(`supplies.${t}`, s.supplies[t], 'type="number" min="0" max="1000"')}</label>`).join('')}
       </div>
       <label class="scwide">Briefing <textarea data-f="desc" rows="2" maxlength="400">${esc(s.desc)}</textarea></label>
       <h3>VEHICLES</h3><div class="scrow"><label><input type="checkbox" data-f="vehall" ${vehOn === null ? 'checked' : ''}> Whatever the battlefield and battlegroups provide</label>${vehOn === null ? '' : VEH.map((v) => `<label><input type="checkbox" data-f="veh.${v}" ${vehOn.includes(v as never) ? 'checked' : ''}> ${v}</label>`).join('')}</div>
@@ -145,9 +169,31 @@ export class OpsUI {
     this.show();
   }
 
+  private scImgs = new Map<string, string>();
+  /** A scenario's preview: drawn at once without terrain, then again once the terrain picture has loaded. */
+  scImg(s: Scenario) {
+    const md = this.game.resolveMap(s.map);
+    if (!md) return '';
+    const key = s.map + '|' + JSON.stringify([s.layer, s.mode, s.playerTeam, s.factions, s.goals, s.owners]);
+    let u = this.scImgs.get(key);
+    if (!u) {
+      const id = 'sk' + this.scImgs.size, img = new Image();
+      u = scenarioPreview(null, md, s); this.scImgs.set(key, u);
+      img.onload = () => { const done = scenarioPreview(img, md, s); this.scImgs.set(key, done); document.querySelectorAll<HTMLImageElement>(`img[data-sk="${id}"]`).forEach((i) => { i.src = done; }); };
+      img.src = mapPreview(md, md.id);
+      this.scIds.set(key, id);
+    }
+    return `<img class="scprev" alt="" src="${u}" data-sk="${this.scIds.get(key)}">`;
+  }
+  private scIds = new Map<string, string>();
+
   private scRow(s: Scenario, kind: 'mine' | 'ex', i: number) {
     const mapName = this.game.resolveMap(s.map)?.name ?? s.map + ' (missing)';
-    return `<div class="scitem"><div><b>${esc(s.name)}</b><i>${esc(mapName)} · ${MODES[s.mode].name} · ${s.minutes} min · ${s.goals.length} goal${s.goals.length === 1 ? '' : 's'}</i>${s.desc ? `<small>${esc(s.desc)}</small>` : ''}</div><button class="btn primary" data-op="scrun" data-k="${kind}" data-v="${i}">PLAY</button><button class="btn" data-op="${kind === 'mine' ? 'scedit' : 'sccopy'}" data-v="${i}">${kind === 'mine' ? 'EDIT' : 'COPY'}</button></div>`;
+    const f = factionPair(s.factions), pt = s.playerTeam;
+    const stars = s.rating ? `<span class="stars" title="Difficulty ${s.rating} of 5">${'●'.repeat(s.rating)}${'○'.repeat(5 - s.rating)}</span>` : '';
+    const sides = `<span class="scfac">${insigniaSvg(FACTIONS[f[pt]], 14)}${FACTIONS[f[pt]].short} v ${insigniaSvg(FACTIONS[f[1 - pt]], 14)}${FACTIONS[f[1 - pt]].short}</span>`;
+    const req = s.goals.filter((g) => g.team === pt && !g.optional).length, opts = s.goals.filter((g) => g.team === pt && g.optional).length;
+    return `<div class="scitem">${this.scImg(s)}<div><b>${esc(s.name)}</b> ${stars}<i>${sides} · ${esc(mapName)} · ${MODES[s.mode].name} · ${s.minutes} min · ${req ? `${req} goal${req === 1 ? '' : 's'}` : 'tickets decide'}${opts ? ` + ${opts} optional` : ''}</i>${s.desc ? `<small>${esc(s.desc)}</small>` : ''}</div><button class="btn primary" data-op="scrun" data-k="${kind}" data-v="${i}">PLAY</button><button class="btn" data-op="${kind === 'mine' ? 'scedit' : 'sccopy'}" data-v="${i}">${kind === 'mine' ? 'EDIT' : 'COPY'}</button></div>`;
   }
 
   private set(path: string, v: unknown) {
@@ -219,7 +265,7 @@ export class OpsUI {
       case 'sccopy': { const s = JSON.parse(JSON.stringify(EXAMPLE_SCENARIOS[+v])) as Scenario; s.name = (s.name + ' (copy)').slice(0, 48); s.id = s.id + '-copy'; this.draft = s; this.draftIdx = -1; this.msg = 'Copied. Save it to keep it.'; this.renderScen(); break; }
       case 'scedit': this.draft = loadScenarios()[+v] ?? null; this.draftIdx = this.draft ? +v : -1; this.msg = ''; this.renderScen(); break;
       case 'scclose': this.draft = null; this.msg = ''; this.renderScen(); break;
-      case 'scrun': { const s = el.dataset.k === 'ex' ? EXAMPLE_SCENARIOS[+v] : loadScenarios()[+v]; if (s) { g.ui.closeModal(); g.startScenario(s); } break; }
+      case 'scrun': { const s = el.dataset.k === 'ex' ? EXAMPLE_SCENARIOS[+v] : loadScenarios()[+v]; if (s) { noteRecent(el.dataset.k === 'ex' ? `scenario:${s.id}:` : `mine:${s.id}:${v}`); g.ui.closeModal(); g.startScenario(s); } break; }
       case 'scplay': { const s = this.clean(); if (s) { g.ui.closeModal(); g.startScenario(s); } break; }
       case 'scsave': case 'scdup': {
         const s = this.clean(); if (!s) break;

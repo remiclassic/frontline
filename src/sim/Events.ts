@@ -1,4 +1,4 @@
-import { HQ } from '../world/Layout';
+import { HQ, MAP_HALF } from '../world/Layout';
 import { rand } from '../core/math';
 import type { Match } from './Match';
 
@@ -55,7 +55,7 @@ export class BattleEvents {
     if (kind === 'recover') { const v = stray[0]; return { ...base, desc: `Drive the abandoned ${v.spec.name} back to headquarters`, x: v.pos.x, z: v.pos.z, r: 8, time: 240, reward: 350, vehicle: v.id }; }
     // rescue: a cut-off group somewhere between the lines
     for (let i = 0; i < 12; i++) {
-      const [x, z] = m.nav.nearestFree(hq.x * rand(-0.1, 0.45), rand(-200, 200));
+      const [x, z] = m.nav.nearestFree(hq.x * rand(-0.1, 0.45), rand(-MAP_HALF * 0.66, MAP_HALF * 0.66));
       if (m.terrain.heightAt(x, z) < 0.5 || Math.hypot(x - m.player.pos.x, z - m.player.pos.z) < 60) continue;
       return { ...base, desc: 'Reach the stranded soldiers and hold beside them for 8 seconds', x, z, r: 9, time: 200, reward: 350 };
     }

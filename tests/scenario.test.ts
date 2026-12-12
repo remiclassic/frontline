@@ -105,7 +105,7 @@ describe('operations', () => {
   afterEach(() => { delete (globalThis as { localStorage?: unknown }).localStorage; });
 
   it('outcomes branch the operation and carry reserves forward until it is complete', () => {
-    const op = OPERATIONS[0];
+    const op = OPERATIONS.find((o) => o.id === 'riverline')!;
     expect(opProgress(op.id)).toMatchObject({ cur: 0, done: false });
     let p = recordMission(op.id, 0, { outcome: 'loss', score: 300, kills: 4, tickets: 40, reason: 'x' });
     expect(p.cur).toBe(op.missions[0].loss); expect(p.reserves).toBe(10); expect(p.supplies).toBe(0);

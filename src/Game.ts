@@ -7,7 +7,8 @@ import { DRILLS, DRILL_IDS, drillById, TrainingProgress, DrillRun, type Drill } 
 import { Settings } from './core/Settings';
 import { Input } from './core/Input';
 import { clamp, damp, distToSegment } from './core/math';
-import { DEFAULT_BATTLE, type BattleConfig, type ClassId, type WeaponDef, visibility, CLASSES } from './config';
+import { factionPair } from './sim/Factions';
+import { DEFAULT_BATTLE, setFactions, factionKey, type BattleConfig, type ClassId, type WeaponDef, visibility, CLASSES } from './config';
 import { Career, type MatchSummary } from './core/Career';
 import { Terrain } from './world/Terrain';
 import { ColliderWorld } from './world/Colliders';
@@ -23,6 +24,7 @@ import { PlayerController } from './player/PlayerController';
 import { GameRenderer } from './render/Renderer';
 import { EntityViews } from './render/Views';
 import { Effects } from './render/Effects';
+import { Culler } from './render/Culler';
 import { ViewModel } from './render/ViewModel';
 import { AudioManager } from './audio/Audio';
 import { UI } from './ui/UI';
@@ -33,7 +35,7 @@ import { assess, probe, type Compat } from './core/Compat';
 import { DebugOverlay } from './ui/DebugOverlay';
 import { DynProps } from './render/DynProps';
 import { Access } from './ui/Access';
-import { Editor } from './editor/Editor';
+import type { Editor } from './editor/Editor';
 import type { Breakable, Pane, Door } from './world/Dynamic';
 import { mulberry32 } from './core/math';
 
@@ -49,6 +51,8 @@ function loadBattle(): BattleConfig {
       if (typeof b.layer !== 'string') b.layer = '';
       if (!Array.isArray(b.battlegroups) || b.battlegroups.length !== 2) b.battlegroups = ['combined', 'combined'];
       b.battlegroups = [bgOf(b.battlegroups[0]).id, bgOf(b.battlegroups[1]).id];
+      // settings saved before 0.6 have no factions: the original two
+      b.factions = factionPair(Array.isArray(b.factions) ? b.factions : null);
       return b;
     }
   } catch { /* storage unavailable */ }
@@ -66,6 +70,9 @@ export class Game {
   terrain = new Terrain();
   col = new ColliderWorld();
   nav = new NavGrid();
+  /** distance culling of static scenery (not in the menu or editor, which look from far away) */
+  culler = new Culler();
+  private cullOn = false;
   world!: WorldBuilder;
   mapBase!: HTMLCanvasElement;
   effects!: Effects;
@@ -190,11 +197,33 @@ export class Game {
   }
 
   /** Tear down the current battlefield and build another from its definition. Synchronous; takes a moment. */
+  /** Build a battlefield in one go (editor, self-test, first start). */
   loadMap(id: string, def: MapDef | null = null, swapped = false) {
+    for (const _ of this.mapSteps(id, def, swapped)) { /* every stage, without pausing */ }
+  }
+  /**
+   * Build a battlefield in stages, letting the page draw the loading bar between them, so a long build shows real
+   * progress instead of a frozen screen. Same work and result as loadMap.
+   */
+  async loadMapStaged(id: string, def: MapDef | null = null, swapped = false) {
+    const name = (def ?? this.resolveMap(id))?.name ?? 'battlefield';
+    this.building = true;
+    try {
+      for (const [f, label] of this.mapSteps(id, def, swapped)) {
+        this.ui.setLoading(f, `${name}: ${label}`);
+        await new Promise<void>((r) => setTimeout(r, 0));
+      }
+    } finally { this.building = false; }
+  }
+  private building = false;
+  /** The stages of building a battlefield; each yields how far along it is and what comes next. */
+  private *mapSteps(id: string, def: MapDef | null, swapped: boolean): Generator<[number, string]> {
     def = def ?? this.resolveMap(id);
     if (!def) { id = 'valley'; def = MAPS.valley; }
-    if (id === this.mapId && swapped === this.mapSwapped && !id.startsWith('custom:') && id !== 'editor') return;
+    // headquarters are dressed in their faction's colours, so a new pairing rebuilds the battlefield too
+    if (id === this.mapId && swapped === this.mapSwapped && factionKey() === this.mapFactions && !id.startsWith('custom:') && id !== 'editor') return;
     this.mapSwapped = swapped;
+    this.mapFactions = factionKey();
     const t0 = performance.now();
     this.disposeMatch();
     setActiveMap(def, swapped);
@@ -203,15 +232,19 @@ export class Game {
     this.world?.dispose();
     this.col.clear();
     this.nav.clear();
+    yield [0.1, 'shaping the ground'];
     this.terrain.generate();
     this.terrain.buildMeshes(scene);
+    yield [0.3, 'building towns, cover and vegetation'];
     this.world = new WorldBuilder(scene, this.terrain, this.col, this.nav, def.terrain.seed * 7 + 1260);
     this.world.build();
     this.dynProps?.dispose();
     this.dynProps = new DynProps(scene, this.world.dyn);
+    yield [0.7, 'working out routes for vehicles'];
     this.nav.bakeVehicleGrid(this.col.all, (x, z) => this.terrain.heightAt(x, z));
     this.gr.grass = this.world.grass;
     this.gr.applyQuality();
+    yield [0.85, 'drawing the map'];
     this.mapBase = buildMapBase(this.terrain, this.nav);
     this.effects.smokers = this.world.smokers;
     this.audio.ambience = def.audio.ambience;
@@ -219,8 +252,10 @@ export class Game {
     this.loadMs = performance.now() - t0;
     this.ui?.mapChanged();
     this.applyEnv(def.weather.time, def.weather.default);
+    yield [0.95, 'deploying forces'];
   }
   loadMs = 0;
+  private mapFactions = '';
   /** weather currently shown, and seconds until it may drift */
   wx: BattleConfig['weather'] = 'clear';
   private wxTime: BattleConfig['time'] = 'afternoon';
@@ -530,6 +565,8 @@ export class Game {
     this.choice.spawn = 'hq';
     const want = training ? this.trainMap : this.active.map;
     if (!training) this.drill = null;
+    const pair = setFactions(this.active.factions);
+    this.active.factions = [pair[0], pair[1]];
     // the layer is settled before the battlefield is built: it can swap the sides, and it sets the light and weather
     let swap = false;
     if (!training) {
@@ -541,8 +578,8 @@ export class Game {
         if (l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
       }
     }
-    const go = () => {
-      this.loadMap(want, null, swap);
+    const go = async (staged: boolean) => {
+      if (staged) await this.loadMapStaged(want, null, swap); else this.loadMap(want, null, swap);
       this.createMatch();
       this.state = 'deploy';
       this.ui.screen('deploy');
@@ -550,8 +587,8 @@ export class Game {
       if (this.autoDeploy) { this.autoDeploy = false; this.deploy(); if (this.training && this.pendingDrill) { const d = this.pendingDrill; this.pendingDrill = ''; this.beginDrill(drillById(d)); } if ((this.state as string) === 'playing') this.ui.toast('Quick Play', 'Follow the objective markers. Esc pauses.', 'f'); }
     };
     // switching battlefield takes a moment: show the loading screen for one frame first
-    if ((want !== this.mapId || swap !== this.mapSwapped) && !this.input.fakeLock) { this.state = 'loading'; this.ui.busy('Preparing ' + (this.resolveMap(want)?.name ?? 'battlefield')); setTimeout(go, 40); }
-    else go();
+    if ((want !== this.mapId || swap !== this.mapSwapped || factionKey() !== this.mapFactions) && !this.input.fakeLock) { this.state = 'loading'; this.ui.busy('Preparing ' + (this.resolveMap(want)?.name ?? 'battlefield')); setTimeout(() => void go(true), 40); }
+    else void go(false);
   }
 
   private disposeMatch() {
@@ -679,11 +716,16 @@ export class Game {
 
   // ---------------------------------------------------------------- battlefield editor
 
-  openEditor() {
+  /** The editor is loaded the first time it is opened: most sessions never need its code. */
+  async openEditor() {
+    if (!this.editor) {
+      this.ui.note('Loading the editor…');
+      try { const { Editor } = await import('./editor/Editor'); this.editor ??= new Editor(this); }
+      catch { this.ui.note('The editor could not be loaded. Check the connection and try again.'); return; }
+    }
     this.drillFlag('editorOpen');
     this.disposeMatch();
     this.testing = null;
-    this.editor ??= new Editor(this);
     this.input.unlock();
     this.ui.hud(false); this.ui.clickHint(false); this.ui.setPause(false);
     this.ui.screen('none');
@@ -711,7 +753,7 @@ export class Game {
     if (this.testing && this.editor) {
       this.spectate = false; this.specTarget = null;
       this.ui.setSpectate(false);
-      this.openEditor();
+      void this.openEditor();
       return;
     }
     this.spectate = false; this.specTarget = null;
@@ -810,6 +852,9 @@ export class Game {
       if (locked) { this.ui.clickHint(false); return; }
       if (this.state === 'playing' && !this.ui.mapOpen && !inp.fakeLock) this.pause();
     };
+    // a refused lock (asked for too soon after leaving it, or the window lost focus meanwhile): stay paused, and say why
+    // the battle did not resume, instead of silently showing the pause screen again
+    inp.onLockError = () => { if (this.state === 'playing' && !this.ui.mapOpen && !inp.fakeLock) { this.pause(); this.ui.setPause(true, true); } };
     inp.onKey = (code) => {
       if (code === 'Escape') {
         if (this.ui.modalOpen) this.ui.closeModal();
@@ -895,6 +940,8 @@ export class Game {
   }
 
   private frame(now: number) {
+    // a battlefield is being built in stages: the world is half made, so draw nothing until it is done
+    if (this.building) { this.last = now; return; }
     const raw = clamp((now - this.last) / 1000, 0, 0.25);
     this.last = now;
     const f0 = performance.now();
@@ -989,6 +1036,8 @@ export class Game {
     this.driftWeather(dt);
     if (this.training) this.updateDrill(dt);
     const u0 = performance.now();
+    if (this.state === 'editor' || this.state === 'menu') { if (this.culler.hidden || this.cullOn) { this.culler.showAll(this.world.scenery, this.world.grass, this.gr.q.grass); this.cullOn = false; } }
+    else { this.cullOn = true; this.culler.update(raw, this.gr.camera.position, this.world.scenery, this.world.grass, this.gr.q.grass, (this.gr.scene.fog as THREE.Fog).far); }
     this.gr.update(dt, raw);
     this.animMs = performance.now() - u0 + viewMs;
     const h0 = performance.now();
@@ -1036,7 +1085,7 @@ export class Game {
     this.ui.ops.last = null;
     if (this.operation && !this.testing) {
       const o = this.operation, pt = p.team;
-      const prog = recordMission(o.op, o.mission, { outcome: m.winner === pt ? 'win' : m.winner < 0 ? 'draw' : 'loss', score: Math.round(p.score), kills: p.kills, tickets: Math.ceil(Math.max(0, m.tickets[pt])), reason: m.endReason || '' });
+      const prog = recordMission(o.op, o.mission, { outcome: m.winner === pt ? 'win' : m.winner < 0 ? 'draw' : 'loss', score: Math.round(p.score), kills: p.kills, tickets: Math.ceil(Math.max(0, m.tickets[pt])), reason: m.endReason || '', ...(m.scenario ? { goals: m.scenario.tally(pt)[0], optional: m.scenario.tally(pt)[1] } : {}) });
       this.ui.ops.last = { op: o.op, mission: o.mission, p: prog };
     }
     this.spectate = false;

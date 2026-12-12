@@ -1,4 +1,4 @@
-import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES } from '../config';
+import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES, MEDICAL } from '../config';
 import { clamp, rand, gauss, dampAngle, angleDiff, yawTo } from '../core/math';
 import { RADIO, RADIO2 } from '../config';
 import { HQ, MAP_HALF, WATER_Y, sideSign } from '../world/Layout';
@@ -17,7 +17,7 @@ export class AIBrain {
   passive = false;
   homeX = 0; homeZ = 0;
   goal = -1; gx = 0; gz = 0;
-  path: number[] = []; pi = 0; destX = 1e9; destZ = 1e9; repathT = 0;
+  path: number[] = []; pi = 0; destX = 1e9; destZ = 1e9; repathT = 0; navV = 0;
   mx = 0; mz = 0;
   target: Soldier | null = null; seen = false; lastSeenT = -99; lkx = 0; lkz = 0; reactT = 0;
   burst = 4; pauseT = 0;
@@ -27,6 +27,8 @@ export class AIBrain {
   stuckT = 0; sx = 0; sz = 0; stuck = 0; sideT = 0; sideDir = 1;
   order: OrderType = 'none'; ox = 0; oz = 0; oObj = -1;
   reviveTarget: Soldier | null = null;
+  /** pulling the casualty to cover before treating it */
+  dragging = false; dragDone = false;
   retreatT = 0; lastRetreat = -99;
   holdT = 0; wanderT = 0; wx = 0; wz = 0; lookYaw = 0; idleT = 0;
   assist: Soldier | null = null; assistT = 0; assistDone = false;
@@ -48,7 +50,7 @@ export class AIBrain {
     this.target = null; this.seen = false;
     this.path.length = 0; this.destX = 1e9;
     this.goal = -1; this.holdT = 0; this.wanderT = 0;
-    this.reviveTarget = null; this.retreatT = 0;
+    this.reviveTarget = null; this.retreatT = 0; this.dragging = false; this.dragDone = false;
     this.stuck = 0; this.burst = 3;
     this.lad = null; this.ladPhase = 0;
   }
@@ -61,6 +63,8 @@ const _p = { x: 0, z: 0 };
 /** Lightweight soldier AI: staggered "think" (perception + state choice), per-frame "act" (steer, aim, fire). */
 export class AISystem {
   private budget = 0;
+  /** times a soldier was stuck long enough to be nudged free: a measure of navigation failures */
+  navFails = 0;
 
   constructor(private m: Match) {
     // training dummies stand on a firing range in front of the player's HQ
@@ -126,6 +130,10 @@ export class AISystem {
     }
     // everyone rolls out from base at the start; later, a long walk is a reason to go back for a vehicle
     const ride = !(mine && b.order !== 'none' && b.order !== 'attack');
+    // a scenario that hands a side its positions at the start (defences): squads sent to guard a held point begin there
+    const plan = m.scenario?.sc.owners && s.spawnCount === 0 && !mine ? m.commanders[s.team]?.plan[s.squad] : undefined;
+    const post = plan && plan.stance === 'defend' ? pts.find((q) => q.kind === 'obj' && q.obj === plan.obj) : undefined;
+    if (post) { m.spawn(s, post.key); return; }
     if (s.spawnCount === 0 || (ride && bd > 170 && Math.random() < 0.6 && m.vehicles.some((v) => v.alive && v.home.team === s.team && v.type !== 'truck' && !v.reserved && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 8 && (!v.occupied || (v.ai && m.time < v.ai.wait))))) best = pts[0];
     // a vehicle the commander has ordered out is waiting for a crew: deploy at base and take it
     const waiting = m.commanders[s.team]?.pendingCrew.length && !mine ? pts.find((q) => q.kind === 'hq') : undefined;
@@ -493,6 +501,7 @@ export class AISystem {
     }
     // --- armored vehicle
     const hq = HQ[s.team];
+    if (this.repairRun(v, a, dt)) return;
     if (v.ammo <= 0 || (a.holdT < 0 && v.ammo < v.spec.ammo * 0.7)) {
       a.holdT = -1; // rearming run
       if (Math.hypot(hq.x - v.pos.x, hq.z - v.pos.z) > 25) { if (!this.driveTo(v, a, hq.x + (s.team === 0 ? 8 : -8), hq.z + 14, dt)) this.dismount(v, true); }
@@ -527,6 +536,31 @@ export class AISystem {
       return;
     }
     if (!this.driveTo(v, a, o.def.x, o.def.z, dt)) this.dismount(v, true);
+  }
+
+  /**
+   * A badly damaged armoured vehicle with no target drives to a friendly repair station (or headquarters when that is
+   * closer) and waits there until it is mostly mended. Returns true while that is what the crew is doing.
+   */
+  private repairRun(v: Vehicle, a: VehicleAI, dt: number): boolean {
+    const m = this.m, sp = v.spec, hurt = v.hp < sp.hp * 0.5 || v.mob < 0.5 || v.eqp < 0.5;
+    if (!a.fix) {
+      if (!hurt || (a.target && a.target.state === 'alive')) return false;
+      const hq = HQ[v.team];
+      let bx = hq.x + (v.team === 0 ? 8 : -8), bz = hq.z + 14, bd = Math.hypot(bx - v.pos.x, bz - v.pos.z);
+      for (const st of m.built) {
+        if (st.kind !== 'repair' || !st.done || st.team !== v.team) continue;
+        const d = Math.hypot(st.x - v.pos.x, st.z - v.pos.z);
+        if (d < bd) { bd = d; [bx, bz] = m.nav.nearestFree(st.x + 6, st.z); }
+      }
+      if (bd > 320) return false;
+      a.fix = { x: bx, z: bz }; a.dx = 1e9;
+    }
+    const f = a.fix, done = v.hp >= sp.hp * 0.85 && v.mob >= 0.8 && v.eqp >= 0.8;
+    if (done || (!m.built.some((st) => st.kind === 'repair' && st.team === v.team && Math.hypot(st.x - f.x, st.z - f.z) < 12) && Math.hypot(HQ[v.team].x - f.x, HQ[v.team].z - f.z) > 40)) { a.fix = null; a.dx = 1e9; return false; }
+    if (Math.hypot(f.x - v.pos.x, f.z - v.pos.z) > 7) { if (!this.driveTo(v, a, f.x, f.z, dt)) { a.fix = null; return false; } }
+    else { v.throttle = 0; v.steerIn = 0; }
+    return true;
   }
 
   /** Commander hands a squad a new objective: members who are not fighting switch straight away. */
@@ -752,11 +786,25 @@ export class AISystem {
 
   // ------------------------------------------------------------------ act
 
+  /** Does the rest of a soldier's route cross a cell that is now closed? */
+  private routeBlocked(s: Soldier, b: AIBrain) {
+    const nav = this.m.nav;
+    let ax = s.pos.x, az = s.pos.z;
+    for (let i = b.pi; i < b.path.length; i += 2) {
+      const bx = b.path[i], bz = b.path[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
+      for (let k = 1; k <= n; k++) if (nav.isBlocked(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) return true;
+      ax = bx; az = bz;
+    }
+    return false;
+  }
+
   /** Steer towards (tx, tz) using the nav grid. Returns true on arrival. */
   private steer(s: Soldier, b: AIBrain, tx: number, tz: number, arrive = 0.8): boolean {
     const m = this.m, t = m.time;
     const d = Math.hypot(tx - s.pos.x, tz - s.pos.z);
     if (d < arrive) { b.mx = b.mz = 0; return true; }
+    // something was built or torn down since this route was planned: plan again if the rest of the route now runs into it
+    if (b.navV !== m.nav.version) { b.navV = m.nav.version; if (b.pi < b.path.length && this.routeBlocked(s, b)) { b.destX = 1e9; b.repathT = 0; } }
     if ((Math.abs(tx - b.destX) > 3 || Math.abs(tz - b.destZ) > 3 || b.pi >= b.path.length) && t >= b.repathT) {
       if (d < 7) { b.path.length = 0; b.path.push(tx, tz); b.pi = 0; b.destX = tx; b.destZ = tz; }
       else if (this.budget > 0) {
@@ -897,7 +945,13 @@ export class AISystem {
 
       case AIState.Revive: {
         const rt = b.reviveTarget;
-        if (!rt || rt.state !== 'down') { b.reviveTarget = null; b.thinkT = 0; break; }
+        if (!rt || rt.state !== 'down') { if (s.dragging) m.dropCasualty(s); b.reviveTarget = null; b.dragging = b.dragDone = false; b.thinkT = 0; break; }
+        if (b.dragging) {
+          // pull the casualty behind cover first, then treat
+          if (s.dragging !== rt) { b.dragging = false; b.dragDone = true; }
+          else if (!this.steer(s, b, b.coverX, b.coverZ, 1.1)) { speed = 6.9 * MEDICAL.dragSpeed; break; }
+          else { m.dropCasualty(s); b.dragging = false; b.dragDone = true; }
+        }
         if (b.seen && s.smokes > 0 && t > b.smokeT) {
           const dx = rt.pos.x - s.pos.x, dz = rt.pos.z - s.pos.z, d = Math.hypot(dx, dz);
           if (d > 5 && d < 30) {
@@ -908,6 +962,9 @@ export class AISystem {
         }
         if (!this.steer(s, b, rt.pos.x, rt.pos.z, 1.7)) speed = 6.9;
         else {
+          // under fire in the open: drag the casualty to the nearest cover from the threat first
+          if (!b.dragDone && !rt.draggedBy && tg && (b.seen || s.suppress > 0.25) && this.findCover(s, b, tg.pos.x, tg.pos.z, 12) && Math.hypot(b.coverX - s.pos.x, b.coverZ - s.pos.z) > 2.5 && m.startDrag(s, rt)) { b.dragging = true; rt.reviveProg = 0; break; }
+          b.dragDone = true;
           crouch = true; face = true; fyaw = yawTo(rt.pos.x - s.pos.x, rt.pos.z - s.pos.z);
           rt.reviver = s;
           rt.reviveProg += dt / 2.4;
@@ -932,7 +989,7 @@ export class AISystem {
         const moved = Math.hypot(s.pos.x - b.sx, s.pos.z - b.sz);
         if (moved < 0.7) {
           b.stuck++; b.destX = 1e9; b.repathT = 0; b.sideT = t + 0.7; b.sideDir = Math.random() < 0.5 ? -1 : 1;
-          if (b.stuck > 4) { const [nx, nz] = m.nav.nearestFree(s.pos.x + rand(-4, 4), s.pos.z + rand(-4, 4)); s.pos.x = nx; s.pos.z = nz; b.stuck = 0; }
+          if (b.stuck > 4) { this.navFails++; const [nx, nz] = m.nav.nearestFree(s.pos.x + rand(-4, 4), s.pos.z + rand(-4, 4)); s.pos.x = nx; s.pos.z = nz; b.stuck = 0; }
         } else b.stuck = 0;
         b.stuckT = 0; b.sx = s.pos.x; b.sz = s.pos.z;
       }

@@ -3,7 +3,7 @@ import { Terrain } from '../src/world/Terrain';
 import { ColliderWorld } from '../src/world/Colliders';
 import { NavGrid } from '../src/world/NavGrid';
 import { WorldBuilder } from '../src/world/WorldBuilder';
-import { setActiveMap } from '../src/world/Layout';
+import { setActiveMap, WORLD_HALF } from '../src/world/Layout';
 import { MAPS } from '../src/world/maps';
 import type { MapDef } from '../src/world/MapDef';
 import { Match } from '../src/sim/Match';
@@ -15,8 +15,12 @@ export interface World { def: MapDef; terrain: Terrain; col: ColliderWorld; nav:
 const cache = new Map<string, World>();
 let active = '';
 
-/** Build (or reuse) a battlefield without a renderer. Only one map is active at a time. */
-export function world(id: string, def: MapDef = MAPS[id]): World {
+/**
+ * Build (or reuse) a battlefield without a renderer. Only one map is active at a time.
+ * fresh: build it again, for runs that must not inherit anything (damaged cover, wrecks) from earlier matches.
+ */
+export function world(id: string, def: MapDef = MAPS[id], fresh = false): World {
+  if (fresh) cache.delete(id);
   let w = cache.get(id);
   if (active !== id) { setActiveMap(def); active = id; }
   if (!w) {
@@ -56,7 +60,7 @@ export function pathLength(p: number[], x: number, z: number) {
 
 /** Every number on every soldier and vehicle must stay finite and inside the world. */
 export function sane(m: Match) {
-  for (const s of m.soldiers) if (!(Math.abs(s.pos.x) <= 400 && Math.abs(s.pos.z) <= 400 && Number.isFinite(s.pos.y) && Number.isFinite(s.hp))) return `soldier ${s.name} ${s.pos.x},${s.pos.y},${s.pos.z} hp ${s.hp}`;
-  for (const v of m.vehicles) if (!(Math.abs(v.pos.x) <= 400 && Math.abs(v.pos.z) <= 400 && Number.isFinite(v.pos.y) && Number.isFinite(v.speed))) return `vehicle ${v.type} ${v.pos.x},${v.pos.y},${v.pos.z}`;
+  for (const s of m.soldiers) if (!(Math.abs(s.pos.x) <= WORLD_HALF && Math.abs(s.pos.z) <= WORLD_HALF && Number.isFinite(s.pos.y) && Number.isFinite(s.hp))) return `soldier ${s.name} ${s.pos.x},${s.pos.y},${s.pos.z} hp ${s.hp}`;
+  for (const v of m.vehicles) if (!(Math.abs(v.pos.x) <= WORLD_HALF && Math.abs(v.pos.z) <= WORLD_HALF && Number.isFinite(v.pos.y) && Number.isFinite(v.speed))) return `vehicle ${v.type} ${v.pos.x},${v.pos.y},${v.pos.z}`;
   return '';
 }

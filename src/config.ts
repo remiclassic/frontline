@@ -1,3 +1,4 @@
+import { FACTIONS, DEFAULT_FACTIONS, factionPair, type FactionDef, type FactionId } from './sim/Factions';
 export type ClassId = 'leader' | 'rifleman' | 'medic' | 'engineer' | 'support' | 'marksman' | 'scout' | 'crewman';
 export type WeaponKind = 'gun' | 'medkit' | 'repair' | 'ammo' | 'grenade' | 'sandbag' | 'optic';
 
@@ -114,22 +115,25 @@ export function squadAround(taken: ClassId, template: ClassId[], size: number): 
   return list;
 }
 
-export interface TeamDef {
+/** A side in the current battle: team 0 fights from the west, team 1 from the east, each as one faction. */
+export interface TeamDef extends Omit<FactionDef, 'id'> {
   id: number;
-  name: string;
-  short: string;
-  motto: string;
-  css: string;
-  uniform: number;
-  gear: number;
-  accent: number;
-  vehicle: number;
+  faction: FactionId;
 }
+const sideOf = (f: FactionId, id: number): TeamDef => ({ ...FACTIONS[f], id, faction: f });
 
-export const TEAMS: TeamDef[] = [
-  { id: 0, name: 'Northwind Coalition', short: 'NWC', motto: 'Hold the line. Bring everyone home.', css: '#5aa9e6', uniform: 0x5b6b4a, gear: 0x39422f, accent: 0x3f7fc4, vehicle: 0x5f6e4e },
-  { id: 1, name: 'Meridian Pact', short: 'MDP', motto: 'Strike first. Yield nothing.', css: '#e8894a', uniform: 0xa08a5e, gear: 0x5b4a33, accent: 0xc4562f, vehicle: 0xa3916a },
-];
+/** The two sides of the battle being played. Swapped in place by setFactions, so everything that reads TEAMS[team] follows. */
+export const TEAMS: TeamDef[] = [sideOf(DEFAULT_FACTIONS[0], 0), sideOf(DEFAULT_FACTIONS[1], 1)];
+
+/** Make the two sides these factions (west, east). Unknown ids and mirror match-ups fall back as factionPair explains. */
+export function setFactions(want?: readonly string[] | null) {
+  const [a, b] = factionPair(want);
+  if (TEAMS[0].faction !== a) TEAMS[0] = sideOf(a, 0);
+  if (TEAMS[1].faction !== b) TEAMS[1] = sideOf(b, 1);
+  return [a, b] as [FactionId, FactionId];
+}
+/** A short key for the current pair, for caches of anything coloured by faction. */
+export const factionKey = () => TEAMS[0].faction + '.' + TEAMS[1].faction;
 
 export const SOLDIER_NAMES = [
   'Halvorsen', 'Okafor', 'Brandt', 'Reyes', 'Castellan', 'Mbeki', 'Lindqvist', 'Tanaka', 'Voss', 'Arroyo', 'Kowalczyk', 'Nasser',
@@ -200,12 +204,32 @@ export interface BattleConfig {
   layer?: string;
   /** battlegroup of each side, west then east (team 0, team 1) */
   battlegroups?: [string, string];
+  /** faction of each side, west then east; omitted = the original two (Northwind Coalition v Meridian Pact) */
+  factions?: [string, string];
 }
 
 export const DEFAULT_BATTLE: BattleConfig = {
   map: 'valley', mode: 'conquest', teamSize: 12, difficulty: 'normal', weather: 'clear', time: 'afternoon',
-  minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, roleLimits: false, squadSize: 0, vehicleRespawn: 1, vehicleTickets: false, events: true, seed: 0, layer: '', battlegroups: ['combined', 'combined'],
+  minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, roleLimits: false, squadSize: 0, vehicleRespawn: 1, vehicleTickets: false, events: true, seed: 0, layer: '', battlegroups: ['combined', 'combined'], factions: ['nwc', 'mdp'],
 };
+
+/**
+ * Rule presets: bundles of the battle options that already exist. They leave the battlefield, mode, sides, size,
+ * weather and time alone. Any other mix of these options is Custom.
+ */
+export type PresetId = 'arcade' | 'tactical' | 'simlite';
+export const PRESET_KEYS = ['difficulty', 'tickets', 'friendlyFire', 'roleLimits', 'vehicleRespawn', 'vehicleTickets', 'events'] as const;
+export const PRESETS: Record<PresetId, { name: string; desc: string; set: Pick<BattleConfig, typeof PRESET_KEYS[number]> }> = {
+  arcade: { name: 'Arcade', desc: 'Forgiving AI, deep ticket pools, vehicles back quickly and nothing extra costs tickets.', set: { difficulty: 'casual', tickets: 400, friendlyFire: false, roleLimits: false, vehicleRespawn: 0.5, vehicleTickets: false, events: true } },
+  tactical: { name: 'Tactical', desc: 'The standard rules: normal AI, 250 tickets, vehicles return at the normal pace.', set: { difficulty: 'normal', tickets: 250, friendlyFire: false, roleLimits: false, vehicleRespawn: 1, vehicleTickets: false, events: true } },
+  simlite: { name: 'Simulation-lite', desc: 'Veteran AI, friendly fire, one specialist of each kind per squad, slow vehicle returns and lost vehicles cost tickets.', set: { difficulty: 'veteran', tickets: 250, friendlyFire: true, roleLimits: true, vehicleRespawn: 2, vehicleTickets: true, events: false } },
+};
+export const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
+/** The preset a battle's options match, or 'custom'. Missing options count as their defaults. */
+export function presetOf(b: Partial<BattleConfig>): PresetId | 'custom' {
+  return PRESET_IDS.find((id) => PRESET_KEYS.every((k) => (b[k] ?? DEFAULT_BATTLE[k]) === PRESETS[id].set[k])) ?? 'custom';
+}
+export function applyPreset(b: BattleConfig, id: PresetId) { Object.assign(b, PRESETS[id].set); return b; }
 
 export const MODES: Record<GameMode, { name: string; desc: string }> = {
   conquest: { name: 'Conquest', desc: 'Five objectives. Hold the majority to drain enemy tickets.' },

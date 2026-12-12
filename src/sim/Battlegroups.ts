@@ -1,7 +1,9 @@
 import { SQUAD_TEMPLATES, type ClassId } from '../config';
 import type { VehicleType } from './Vehicle';
+import { FACTIONS, type FactionId } from './Factions';
 
-export type BattlegroupId = 'combined' | 'light' | 'mechanized' | 'armored' | 'airmobile' | 'logistics' | 'recon';
+export type BattlegroupId = 'combined' | 'light' | 'mechanized' | 'armored' | 'airmobile' | 'logistics' | 'recon'
+  | 'rearguard' | 'strike' | 'mountain' | 'bastion' | 'marines' | 'rangers';
 
 /**
  * A battlegroup is how a side is organised for one battle: which roles its squads are built from, which vehicles it
@@ -23,6 +25,12 @@ export interface Battlegroup {
   tickets: number;
   /** extra construction supplies in every outpost the side builds */
   fobBonus: number;
+  /** a signature battlegroup belongs to one faction; others field its general counterpart instead */
+  faction?: FactionId;
+  /** the general battlegroup a signature one stands in for */
+  base?: BattlegroupId;
+  /** one line on how it fights, for the selector */
+  doctrine?: string;
 }
 
 /** Rough fighting value of each vehicle, used to keep battlegroups balanced and shown in the selector. */
@@ -60,9 +68,61 @@ export const BATTLEGROUPS: Record<BattlegroupId, Battlegroup> = {
     templates: [['leader', 'scout', 'marksman', 'medic', 'rifleman', 'scout', 'support', 'rifleman', 'engineer'], ['leader', 'marksman', 'scout', 'medic', 'rifleman', 'support', 'scout', 'rifleman', 'rifleman'], ['leader', 'scout', 'medic', 'marksman', 'engineer', 'rifleman', 'support', 'scout', 'rifleman']],
     swap: { tank: 'rover', apc: 'atv' }, cargo: 1, tickets: 1.15, fobBonus: 0,
   },
+  // signature battlegroups: one per faction, built from the same parts (squad patterns, vehicle exchanges, supplies, tickets)
+  rearguard: {
+    id: 'rearguard', name: 'Northwind Rearguard', short: 'Rearguard', faction: 'nwc', base: 'logistics',
+    desc: 'Engineers and medics with armoured carriers in place of tanks. Outposts start well stocked; trucks carry more.',
+    doctrine: 'Dig in, hold, and bring everyone home.',
+    templates: [['leader', 'engineer', 'medic', 'support', 'rifleman', 'engineer', 'rifleman', 'medic', 'marksman'], ['leader', 'medic', 'support', 'engineer', 'rifleman', 'crewman', 'rifleman', 'medic', 'rifleman'], ['leader', 'medic', 'engineer', 'rifleman', 'support', 'marksman', 'rifleman', 'engineer', 'rifleman']],
+    swap: { tank: 'apc' }, cargo: 1.25, tickets: 1.05, fobBonus: 150,
+  },
+  strike: {
+    id: 'strike', name: 'Meridian Strike Column', short: 'Strike', faction: 'mdp', base: 'mechanized',
+    desc: 'Armoured carriers where the transports were and the tanks kept. Hits hard and early with fewer reinforcements.',
+    doctrine: 'Strike first and keep moving.',
+    templates: [['leader', 'crewman', 'support', 'medic', 'rifleman', 'engineer', 'crewman', 'rifleman', 'marksman'], ['leader', 'medic', 'crewman', 'support', 'rifleman', 'engineer', 'rifleman', 'scout', 'rifleman'], ['leader', 'support', 'medic', 'crewman', 'rifleman', 'engineer', 'rifleman', 'support', 'rifleman']],
+    swap: { rover: 'apc', medic: 'apc', atv: 'rover' }, cargo: 1, tickets: 0.85, fobBonus: 0,
+  },
+  mountain: {
+    id: 'mountain', name: 'Highland Mountain Patrol', short: 'Mountain', faction: 'aurora', base: 'recon',
+    desc: 'Marksmen and scouts with armoured carriers but no tanks. Works the high ground and the long sightlines.',
+    doctrine: 'Hold the heights; let the valley come to you.',
+    templates: [['leader', 'marksman', 'scout', 'medic', 'rifleman', 'support', 'marksman', 'rifleman', 'engineer'], ['leader', 'scout', 'medic', 'marksman', 'rifleman', 'support', 'rifleman', 'scout', 'rifleman'], ['leader', 'medic', 'marksman', 'engineer', 'scout', 'rifleman', 'support', 'rifleman', 'medic']],
+    swap: { tank: 'rover' }, cargo: 1, tickets: 1.15, fobBonus: 0,
+  },
+  bastion: {
+    id: 'bastion', name: 'Karst Bastion Brigade', short: 'Bastion', faction: 'karst', base: 'logistics',
+    desc: 'Support gunners and engineers in armoured carriers, with extra supply trucks. Builds and holds strongpoints.',
+    doctrine: 'Every stone a fortress.',
+    templates: [['leader', 'support', 'engineer', 'medic', 'support', 'rifleman', 'engineer', 'rifleman', 'marksman'], ['leader', 'engineer', 'support', 'medic', 'rifleman', 'crewman', 'support', 'rifleman', 'rifleman'], ['leader', 'medic', 'support', 'engineer', 'rifleman', 'support', 'rifleman', 'engineer', 'scout']],
+    swap: { rover: 'apc', atv: 'truck' }, cargo: 1.3, tickets: 0.9, fobBonus: 150,
+  },
+  marines: {
+    id: 'marines', name: 'Tidewater Marine Landing Group', short: 'Marines', faction: 'tidewater', base: 'combined',
+    desc: 'Rifle-heavy squads with medics, carriers instead of tanks and fuller supply loads. Boats and helicopters as the map allows.',
+    doctrine: 'From the sea, onto the shore, and inland.',
+    templates: [['leader', 'medic', 'rifleman', 'support', 'rifleman', 'engineer', 'rifleman', 'marksman', 'medic'], ['leader', 'rifleman', 'medic', 'support', 'scout', 'rifleman', 'engineer', 'rifleman', 'rifleman'], ['leader', 'medic', 'support', 'rifleman', 'engineer', 'rifleman', 'marksman', 'rifleman', 'medic']],
+    swap: { tank: 'apc', atv: 'rover' }, cargo: 1.2, tickets: 1.05, fobBonus: 0,
+  },
+  rangers: {
+    id: 'rangers', name: 'Ironwood Ranger Company', short: 'Rangers', faction: 'ironwood', base: 'light',
+    desc: 'Scouts, medics and riflemen on foot and on quads. No armour at all, and the most reinforcements of any force.',
+    doctrine: 'The forest fights with us.',
+    templates: [['leader', 'scout', 'medic', 'rifleman', 'rifleman', 'support', 'scout', 'rifleman', 'engineer'], ['leader', 'medic', 'scout', 'rifleman', 'marksman', 'rifleman', 'support', 'rifleman', 'medic'], ['leader', 'rifleman', 'medic', 'scout', 'engineer', 'support', 'rifleman', 'scout', 'rifleman']],
+    swap: { tank: 'atv', apc: 'atv', truck: 'rover' }, cargo: 1, tickets: 1.25, fobBonus: 0,
+  },
 };
 export const BATTLEGROUP_IDS = Object.keys(BATTLEGROUPS) as BattlegroupId[];
 export const bgOf = (id: string | undefined): Battlegroup => BATTLEGROUPS[(id as BattlegroupId)] ?? BATTLEGROUPS.combined;
+/** The battlegroup a side of this faction fields: a signature battlegroup of another faction becomes its general counterpart. */
+export function bgFor(id: string | undefined, faction: FactionId): Battlegroup {
+  const b = bgOf(id);
+  return b.faction && b.faction !== faction ? BATTLEGROUPS[b.base ?? 'combined'] : b;
+}
+/** What a faction can pick from: the general battlegroups, then its own signature one. */
+export const battlegroupsFor = (faction: FactionId) => BATTLEGROUP_IDS.filter((id) => !BATTLEGROUPS[id].faction || BATTLEGROUPS[id].faction === faction);
+/** The signature battlegroup of a faction. */
+export const signatureOf = (faction: FactionId) => BATTLEGROUP_IDS.map((id) => BATTLEGROUPS[id]).find((b) => b.faction === faction);
 
 /** The vehicles a battlegroup parks in the given bays. Aircraft and boats keep their bays (they need pads and water). */
 export function battlegroupSpawns<T extends { team: number; type: string }>(spawns: T[], bgs: [Battlegroup, Battlegroup]): T[] {
@@ -81,3 +141,6 @@ export function battlegroupSpawns<T extends { team: number; type: string }>(spaw
 export function forceValue(spawns: { team: number; type: string }[], team: number) {
   return spawns.reduce((a, s) => a + (s.team === team ? VEHICLE_VALUE[s.type as VehicleType] ?? 0 : 0), 0);
 }
+
+/** Battlegroup names in pickers; a signature battlegroup says whose it is (other factions field its general counterpart). */
+export const bgLabel = (v: string) => { const b = bgOf(v); return b.faction ? `${b.name} (${FACTIONS[b.faction].short} only)` : b.name; };

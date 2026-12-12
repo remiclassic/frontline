@@ -16,6 +16,10 @@ export class Input {
   /** Debug: behave as if pointer-locked (used for automated testing). */
   fakeLock = false;
   onLockChange: (locked: boolean) => void = () => {};
+  /** the browser refused a lock request (e.g. asked again too soon after Esc); nothing was lost, the next click can retry */
+  onLockError: () => void = () => {};
+  /** lock requests refused so far (shown in the debug overlay) */
+  lockErrors = 0;
   onKey: (code: string) => void = () => {};
   /** physical key → action (custom bindings) */
   private look: (c: string) => string = (c) => c;
@@ -66,7 +70,7 @@ export class Input {
       if (!this.locked) { this.buttons.fill(false); }
       this.onLockChange(this.locked);
     });
-    document.addEventListener('pointerlockerror', () => this.onLockChange(false));
+    document.addEventListener('pointerlockerror', () => { this.lockErrors++; this.locked = false; this.onLockError(); });
   }
 
   get active() { return this.locked || this.fakeLock; }
@@ -75,7 +79,8 @@ export class Input {
     if (this.fakeLock || this.locked) return;
     try {
       const p = (this.el as any).requestPointerLock({ unadjustedMovement: true });
-      if (p && p.catch) p.catch(() => { try { const q = (this.el as any).requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch { /* ignore */ } });
+      // some browsers refuse unadjustedMovement: ask again without it; a second refusal is reported through pointerlockerror
+      if (p && p.catch) p.catch(() => { try { const q = (this.el as any).requestPointerLock(); if (q && q.catch) q.catch(() => { this.lockErrors++; this.onLockError(); }); } catch { /* ignore */ } });
     } catch { /* ignore */ }
   }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }

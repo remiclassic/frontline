@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { damp } from '../core/math';
-import { TEAMS, type ClassId } from '../config';
+import { TEAMS, type ClassId, type TeamDef } from '../config';
 import { GeoAcc, sharedMat } from '../world/Geo';
 import { cosmetic, type Look } from '../core/Career';
 import type { Soldier } from '../sim/Soldier';
@@ -28,9 +28,59 @@ const dress = (team: number, look?: Look | null) => {
 };
 const dark = (c: number, k: number) => (((((c >> 16) & 255) * k) | 0) << 16) | (((((c >> 8) & 255) * k) | 0) << 8) | (((c & 255) * k) | 0);
 
+/** Faction insignia, worn on the chest or sleeve. */
+function insignia(a: GeoAcc, kind: TeamDef['insignia'], accent: number) {
+  const W = 0xe6e4da;
+  if (kind === 'square') a.box(-0.12, 0.5, -0.14, 0.07, 0.07, 0.01, accent).box(-0.12, 0.5, -0.141, 0.035, 0.035, 0.01, W);
+  else if (kind === 'chevron') a.box(-0.33, 0.4, -0.02, 0.012, 0.03, 0.1, W, 0.6, 0, 0).box(-0.33, 0.4, 0.06, 0.012, 0.03, 0.1, W, -0.6, 0, 0);
+  else if (kind === 'diamond') a.box(-0.12, 0.5, -0.14, 0.06, 0.06, 0.01, accent, 0, 0, Math.PI / 4).box(-0.12, 0.5, -0.141, 0.028, 0.028, 0.01, W, 0, 0, Math.PI / 4);
+  else if (kind === 'bars') a.box(0.08, 0.56, -0.13, 0.06, 0.018, 0.01, accent).box(-0.08, 0.56, -0.13, 0.06, 0.018, 0.01, accent).box(0.08, 0.535, -0.13, 0.06, 0.018, 0.01, accent).box(-0.08, 0.535, -0.13, 0.06, 0.018, 0.01, accent);
+  else if (kind === 'ring') a.box(-0.33, 0.44, 0, 0.012, 0.08, 0.08, accent).box(-0.332, 0.44, 0, 0.012, 0.035, 0.035, W);
+  else a.box(-0.33, 0.44, 0, 0.012, 0.1, 0.05, accent, 0, 0, 0).box(-0.332, 0.44, 0, 0.012, 0.08, 0.012, W);
+}
+
+/** What makes the faction readable at a distance: armour plates, a scarf, a smock, a greatcoat skirt, a padded vest or crossed webbing. */
+function silhouette(a: GeoAcc, T: TeamDef, pouch: number) {
+  if (T.torso === 'plates') a.box(0.27, 0.565, 0, 0.17, 0.05, 0.23, T.gear).box(-0.27, 0.565, 0, 0.17, 0.05, 0.23, T.gear).box(0, 0.53, 0.1, 0.3, 0.1, 0.06, T.gear);
+  else if (T.torso === 'scarf') a.box(0, 0.575, 0, 0.25, 0.075, 0.25, dark(T.accent, 0.75)).box(0.06, 0.5, -0.135, 0.12, 0.1, 0.03, dark(T.accent, 0.75)).box(-0.21, 0.0, 0.0, 0.07, 0.2, 0.14, pouch);
+  else if (T.torso === 'smock') a.box(0, -0.06, 0, 0.42, 0.14, 0.27, T.uniform).box(0, 0.56, 0.11, 0.3, 0.12, 0.08, T.uniform).box(0, 0.3, -0.14, 0.2, 0.12, 0.02, dark(T.uniform, 0.9));
+  else if (T.torso === 'coat') a.box(0, -0.14, 0.01, 0.42, 0.26, 0.27, dark(T.uniform, 0.92)).box(0, 0.56, 0, 0.3, 0.08, 0.26, dark(T.uniform, 0.85)).box(0.13, 0.55, -0.12, 0.05, 0.03, 0.02, T.accent).box(-0.13, 0.55, -0.12, 0.05, 0.03, 0.02, T.accent);
+  else if (T.torso === 'vest') a.box(0, 0.36, 0, 0.47, 0.36, 0.3, T.gear).box(0, 0.56, 0, 0.36, 0.06, 0.28, dark(T.gear, 0.85)).box(0.24, 0.5, 0, 0.06, 0.08, 0.24, T.gear).box(-0.24, 0.5, 0, 0.06, 0.08, 0.24, T.gear);
+  else a.box(0, 0.38, -0.145, 0.05, 0.44, 0.02, T.gear, 0, 0, 0.55).box(0, 0.38, -0.146, 0.05, 0.44, 0.02, T.gear, 0, 0, -0.55).box(0, 0.38, 0.145, 0.05, 0.44, 0.02, T.gear, 0, 0, 0.55).box(-0.21, 0.0, 0.0, 0.07, 0.16, 0.14, pouch).box(0.21, 0.0, 0.0, 0.07, 0.16, 0.14, pouch);
+}
+
+/** The faction's own helmet, worn when the player has not picked other headgear. */
+function factionHelmet(a: GeoAcc, T: TeamDef) {
+  const c = T.helmetCol;
+  if (T.helmet === 'brim') {
+    // low helmet with a brim, ear protection and a mount on the brow
+    a.box(0, 0.265, 0, 0.28, 0.13, 0.3, c).box(0, 0.205, -0.02, 0.31, 0.03, 0.35, dark(c, 0.9)).box(0, 0.33, 0, 0.2, 0.03, 0.22, c);
+    a.box(0.13, 0.13, 0.02, 0.05, 0.1, 0.1, 0x2c2f31).box(-0.13, 0.13, 0.02, 0.05, 0.1, 0.1, 0x2c2f31).box(0, 0.28, -0.16, 0.06, 0.05, 0.03, 0x232527);
+  } else if (T.helmet === 'ridged') {
+    // tall ridged helmet with goggles pushed up and a neck cloth
+    a.box(0, 0.275, 0.01, 0.25, 0.17, 0.27, c).box(0, 0.37, 0, 0.06, 0.05, 0.24, 0x5b4a33).box(0, 0.18, 0.13, 0.25, 0.14, 0.04, 0x6b5a3c);
+    a.box(0, 0.3, -0.135, 0.2, 0.055, 0.03, 0x232527).box(0, 0.3, -0.15, 0.16, 0.035, 0.01, 0x6f8a9a);
+  } else if (T.helmet === 'hood') {
+    // smock hood pulled over a rounded helmet, snow goggles on the brow
+    a.box(0, 0.27, 0.02, 0.29, 0.16, 0.3, c).box(0, 0.16, 0.05, 0.27, 0.2, 0.24, dark(c, 0.95)).box(0.14, 0.15, -0.02, 0.03, 0.22, 0.2, c).box(-0.14, 0.15, -0.02, 0.03, 0.22, 0.2, c);
+    a.box(0, 0.25, -0.15, 0.22, 0.05, 0.03, 0x232527).box(0, 0.25, -0.165, 0.18, 0.03, 0.01, 0x9ec6d8);
+  } else if (T.helmet === 'pot') {
+    // round steel helmet with a wide flared rim and a chin strap
+    a.box(0, 0.29, 0, 0.26, 0.14, 0.27, c).box(0, 0.36, 0, 0.18, 0.04, 0.19, c).box(0, 0.215, 0, 0.36, 0.025, 0.37, dark(c, 0.85));
+    a.box(0.11, 0.1, -0.04, 0.012, 0.14, 0.012, 0x2a2826).box(-0.11, 0.1, -0.04, 0.012, 0.14, 0.012, 0x2a2826).box(0, 0.3, -0.135, 0.05, 0.05, 0.01, T.accent);
+  } else if (T.helmet === 'cover') {
+    // helmet under a sand cloth cover with scrim tufts and a band
+    a.box(0, 0.27, 0, 0.29, 0.14, 0.31, c).box(0, 0.24, 0, 0.3, 0.025, 0.32, 0x3a3d36);
+    for (const [x, z] of [[-0.08, -0.06], [0.07, 0.04], [-0.02, 0.1], [0.09, -0.09]]) a.box(x, 0.35, z, 0.06, 0.04, 0.05, dark(c, 0.8));
+  } else {
+    // wide floppy jungle hat with a band, worn over a light liner
+    a.box(0, 0.27, 0, 0.24, 0.09, 0.26, c).box(0, 0.235, 0, 0.46, 0.02, 0.48, c).box(0, 0.255, 0, 0.25, 0.025, 0.27, T.gear).box(0.12, 0.29, -0.1, 0.04, 0.05, 0.01, T.accent);
+  }
+}
+
 function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
   const pack = look?.pack ?? 'standard';
-  return cached(`T${team}${cls}${skin}${look?.uniform ?? ''}${pack}`, () => {
+  return cached(`T${TEAMS[team].faction}${cls}${skin}${look?.uniform ?? ''}${pack}`, () => {
     const T = dress(team, look), a = new GeoAcc(), pouch = dark(T.gear, 0.8);
     a.box(0, 0.02, 0, 0.36, 0.2, 0.22, T.uniform).box(0, 0.12, 0, 0.385, 0.07, 0.245, BELT);
     a.box(0.15, 0.08, -0.13, 0.09, 0.12, 0.06, pouch).box(-0.15, 0.08, -0.13, 0.09, 0.12, 0.06, pouch).box(0.2, 0.06, 0.02, 0.06, 0.14, 0.12, pouch);
@@ -39,13 +89,9 @@ function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) 
     for (const x of [-0.11, 0, 0.11]) a.box(x, 0.3, -0.155, 0.085, 0.14, 0.045, pouch);
     a.box(0.25, 0.5, 0, 0.14, 0.12, 0.2, T.uniform).box(-0.25, 0.5, 0, 0.14, 0.12, 0.2, T.uniform);
     a.box(0.325, 0.47, 0, 0.02, 0.1, 0.12, T.accent).box(-0.325, 0.47, 0, 0.02, 0.1, 0.12, T.accent);
-    // insignia: the Coalition wears a square chest badge, the Pact a chevron on the left sleeve
-    if (team === 0) a.box(-0.12, 0.5, -0.14, 0.07, 0.07, 0.01, T.accent).box(-0.12, 0.5, -0.141, 0.035, 0.035, 0.01, 0xe6e4da);
-    else a.box(-0.33, 0.4, -0.02, 0.012, 0.03, 0.1, 0xe6e4da, 0.6, 0, 0).box(-0.33, 0.4, 0.06, 0.012, 0.03, 0.1, 0xe6e4da, -0.6, 0, 0);
+    insignia(a, T.insignia, T.accent);
     a.box(0, 0.58, 0, 0.1, 0.08, 0.1, SKIN[skin]);
-    // faction silhouette: the Coalition wears hard shoulder armour, the Federation a wrapped scarf and a thigh rig
-    if (team === 0) a.box(0.27, 0.565, 0, 0.17, 0.05, 0.23, T.gear).box(-0.27, 0.565, 0, 0.17, 0.05, 0.23, T.gear).box(0, 0.53, 0.1, 0.3, 0.1, 0.06, T.gear);
-    else a.box(0, 0.575, 0, 0.25, 0.075, 0.25, dark(T.accent, 0.75)).box(0.06, 0.5, -0.135, 0.12, 0.1, 0.03, dark(T.accent, 0.75)).box(-0.21, 0.0, 0.0, 0.07, 0.2, 0.14, pouch);
+    silhouette(a, T, pouch);
     if (pack === 'light') a.box(0, 0.4, 0.17, 0.4, 0.3, 0.06, T.gear).box(0.16, 0.2, 0.19, 0.1, 0.12, 0.08, 0x4a5236).box(-0.16, 0.2, 0.19, 0.1, 0.12, 0.08, 0x4a5236);
     else if (pack === 'radio') a.box(0, 0.4, 0.23, 0.3, 0.42, 0.18, 0x3a4034).box(0.1, 0.78, 0.28, 0.015, 0.55, 0.015, STEEL).box(-0.08, 0.63, 0.25, 0.08, 0.05, 0.08, STEEL);
     else if (pack === 'ruck') a.box(0, 0.38, 0.27, 0.42, 0.56, 0.26, T.gear).box(0, 0.7, 0.27, 0.36, 0.12, 0.2, 0x4a5236).box(0, 0.1, 0.3, 0.4, 0.14, 0.14, 0x6b6a4a);
@@ -65,22 +111,14 @@ function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) 
 
 function headGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
   const helmet = look?.helmet ?? 'standard';
-  return cached(`H${team}${cls}${skin}${look?.uniform ?? ''}${helmet}`, () => {
+  return cached(`H${TEAMS[team].faction}${cls}${skin}${look?.uniform ?? ''}${helmet}`, () => {
     const T = dress(team, look), a = new GeoAcc();
     a.box(0, 0.13, 0, 0.2, 0.23, 0.22, SKIN[skin]).box(0, 0.16, -0.112, 0.15, 0.03, 0.01, 0x241f1b).box(0, 0.1, -0.12, 0.04, 0.06, 0.03, dark(SKIN[skin], 0.92));
     if (helmet === 'cap') a.box(0, 0.26, 0.01, 0.23, 0.07, 0.25, T.uniform).box(0, 0.24, -0.16, 0.2, 0.02, 0.12, T.uniform);
     else if (helmet === 'boonie') a.box(0, 0.27, 0, 0.23, 0.08, 0.25, T.uniform).box(0, 0.24, 0, 0.4, 0.02, 0.42, T.uniform);
     else if (helmet === 'beret') a.box(0.02, 0.27, 0, 0.27, 0.06, 0.28, T.accent).box(0.1, 0.25, 0.02, 0.14, 0.05, 0.24, T.accent).box(-0.07, 0.29, -0.12, 0.05, 0.05, 0.02, 0xd9b23a);
     else if (helmet === 'visor') a.box(0, 0.27, 0, 0.29, 0.15, 0.31, T.gear).box(0, 0.19, -0.14, 0.24, 0.08, 0.04, 0x2b3a44).box(0, 0.205, 0, 0.31, 0.03, 0.33, 0x232527);
-    else if (team === 0) {
-      // low helmet with a brim, ear protection and a mount on the brow
-      a.box(0, 0.265, 0, 0.28, 0.13, 0.3, 0x4a5a3c).box(0, 0.205, -0.02, 0.31, 0.03, 0.35, 0x43523a).box(0, 0.33, 0, 0.2, 0.03, 0.22, 0x4a5a3c);
-      a.box(0.13, 0.13, 0.02, 0.05, 0.1, 0.1, 0x2c2f31).box(-0.13, 0.13, 0.02, 0.05, 0.1, 0.1, 0x2c2f31).box(0, 0.28, -0.16, 0.06, 0.05, 0.03, 0x232527);
-    } else {
-      // tall ridged helmet with goggles pushed up and a neck cloth
-      a.box(0, 0.275, 0.01, 0.25, 0.17, 0.27, 0x7a6845).box(0, 0.37, 0, 0.06, 0.05, 0.24, 0x5b4a33).box(0, 0.18, 0.13, 0.25, 0.14, 0.04, 0x6b5a3c);
-      a.box(0, 0.3, -0.135, 0.2, 0.055, 0.03, 0x232527).box(0, 0.3, -0.15, 0.16, 0.035, 0.01, 0x6f8a9a);
-    }
+    else factionHelmet(a, T);
     if (helmet === 'standard') {
       // role headgear: a headset for the leader, a veil for the marksman, a brimmed hat for the scout, a padded crew helmet for vehicle crews
       if (cls === 'leader') a.box(0.155, 0.16, 0, 0.03, 0.1, 0.1, 0x1b1c1d).box(0.13, 0.09, -0.09, 0.02, 0.02, 0.12, 0x1b1c1d).box(0, 0.345, 0, 0.3, 0.02, 0.04, 0x1b1c1d);
@@ -94,19 +132,19 @@ function headGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
   });
 }
 
-const upperArmGeo = (team: number, look?: Look | null) => cached(`UA${team}${look?.uniform ?? ''}`, () => {
+const upperArmGeo = (team: number, look?: Look | null) => cached(`UA${TEAMS[team].faction}${look?.uniform ?? ''}`, () => {
   const T = dress(team, look);
   return new GeoAcc().box(0, -0.14, 0, 0.11, 0.3, 0.12, T.uniform).box(0, -0.26, 0.035, 0.1, 0.08, 0.06, T.gear);
 });
-const foreArmGeo = (team: number, skin: number, look?: Look | null) => cached(`FA${team}${skin}${look?.uniform ?? ''}`, () => {
+const foreArmGeo = (team: number, skin: number, look?: Look | null) => cached(`FA${TEAMS[team].faction}${skin}${look?.uniform ?? ''}`, () => {
   const T = dress(team, look);
-  return new GeoAcc().box(0, -0.12, 0, 0.095, 0.26, 0.1, T.uniform).box(0, -0.235, 0, 0.1, 0.03, 0.105, dark(T.uniform, 0.75)).box(0, -0.3, 0, 0.085, 0.1, 0.09, team === 0 ? BOOT : SKIN[skin]);
+  return new GeoAcc().box(0, -0.12, 0, 0.095, 0.26, 0.1, T.uniform).box(0, -0.235, 0, 0.1, 0.03, 0.105, dark(T.uniform, 0.75)).box(0, -0.3, 0, 0.085, 0.1, 0.09, T.gloves ?? SKIN[skin]);
 });
-const thighGeo = (team: number, look?: Look | null) => cached(`TH${team}${look?.uniform ?? ''}`, () => {
+const thighGeo = (team: number, look?: Look | null) => cached(`TH${TEAMS[team].faction}${look?.uniform ?? ''}`, () => {
   const T = dress(team, look);
   return new GeoAcc().box(0, -0.21, 0, 0.17, 0.46, 0.2, T.uniform).box(0, -0.42, -0.085, 0.14, 0.1, 0.05, T.gear);
 });
-const shinGeo = (team: number, look?: Look | null) => cached(`SH${team}${look?.uniform ?? ''}`, () => {
+const shinGeo = (team: number, look?: Look | null) => cached(`SH${TEAMS[team].faction}${look?.uniform ?? ''}`, () => {
   const T = dress(team, look);
   return new GeoAcc().box(0, -0.18, 0, 0.14, 0.36, 0.16, T.uniform).box(0, -0.39, -0.03, 0.16, 0.14, 0.27, BOOT).box(0, -0.455, -0.03, 0.165, 0.025, 0.28, 0x191715).box(0, -0.3, 0, 0.15, 0.08, 0.17, BOOT);
 });

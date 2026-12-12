@@ -1,5 +1,7 @@
 import type { MapDef } from '../MapDef';
 
+import { ALPINE_DIVIDE, REACTOR_ZONE, MEDITERRANEAN_COAST, EMERALD_JUNGLE, CAPITAL_DISTRICT } from './frontiers';
+
 const ALL_MODES = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'frontlines', 'convoy', 'survival', 'sandbox'];
 const W = 0xffffff;
 
@@ -218,5 +220,5 @@ export const BROKEN_COAST: MapDef = {
   modes: ALL_MODES,
 };
 
-export const MAPS: Record<string, MapDef> = { valley: GREEN_VALLEY, dust: DUST_BASIN, frost: FROSTLINE, iron: IRON_DISTRICT, coast: BROKEN_COAST };
-export const MAP_IDS = ['valley', 'dust', 'frost', 'iron', 'coast'];
+export const MAPS: Record<string, MapDef> = { valley: GREEN_VALLEY, dust: DUST_BASIN, frost: FROSTLINE, iron: IRON_DISTRICT, coast: BROKEN_COAST, alpine: ALPINE_DIVIDE, reactor: REACTOR_ZONE, medcoast: MEDITERRANEAN_COAST, jungle: EMERALD_JUNGLE, capital: CAPITAL_DISTRICT };
+export const MAP_IDS = ['valley', 'dust', 'frost', 'iron', 'coast', 'alpine', 'reactor', 'medcoast', 'jungle', 'capital'];

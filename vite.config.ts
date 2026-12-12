@@ -20,8 +20,8 @@ const shots = (): Plugin => ({
       req.on('end', () => {
         const buf = Buffer.concat(parts);
         if (size >= 4e6 || buf[0] !== 0xff || buf[1] !== 0xd8) { res.statusCode = 400; res.end('not a jpeg'); return; }
-        mkdirSync(resolve(__dirname, 'public/shots'), { recursive: true });
-        writeFileSync(resolve(__dirname, 'public/shots', name + '.jpg'), buf);
+        mkdirSync(resolve(import.meta.dirname, 'public/shots'), { recursive: true });
+        writeFileSync(resolve(import.meta.dirname, 'public/shots', name + '.jpg'), buf);
         res.end('saved');
       });
     });
@@ -35,6 +35,10 @@ export default defineConfig({
   build: {
     target: 'es2022', chunkSizeWarningLimit: 2500,
     // two pages: the landing page (index.html) and the game itself (play.html)
-    rollupOptions: { input: { index: resolve(__dirname, 'index.html'), play: resolve(__dirname, 'play.html') } },
+    rollupOptions: {
+      input: { index: resolve(import.meta.dirname, 'index.html'), play: resolve(import.meta.dirname, 'play.html') },
+      // the 3D engine in a chunk of its own: it changes far less often than the game, so browsers keep it cached across updates
+      output: { manualChunks: (id: string) => (id.includes('node_modules/three/') ? 'three' : undefined) },
+    },
   },
 });

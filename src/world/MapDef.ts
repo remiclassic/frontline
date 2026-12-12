@@ -1,11 +1,13 @@
 import type { Weather, TimeOfDay } from '../config';
 import type { MapLayer } from './Layers';
+import type { Ambience } from '../audio/Audio';
 
 /** What gets built at a capture point. */
-export type SiteKind = 'farm' | 'radio' | 'village' | 'bridge' | 'depot' | 'outpost' | 'compound' | 'blocks' | 'ruins';
-export type TreeKind = 'pine' | 'broad' | 'snowpine' | 'palm' | 'cactus' | 'dead';
+export type SiteKind = 'farm' | 'radio' | 'village' | 'bridge' | 'depot' | 'outpost' | 'compound' | 'blocks' | 'ruins' | 'plant' | 'harbour' | 'temple' | 'plaza' | 'lodge';
+export type TreeKind = 'pine' | 'broad' | 'snowpine' | 'palm' | 'cactus' | 'dead' | 'fir' | 'olive' | 'cypress' | 'jungle';
 export type VehicleKind = 'rover' | 'apc' | 'truck' | 'tank' | 'atv' | 'medic' | 'heli' | 'boat';
-export type PropKind = 'tower' | 'wreck' | 'checkpoint' | 'house' | 'ruin' | 'wall' | 'fence' | 'sandbags' | 'crates' | 'barrels' | 'container' | 'tent' | 'barrier' | 'rocks';
+export type PropKind = 'tower' | 'wreck' | 'checkpoint' | 'house' | 'ruin' | 'wall' | 'fence' | 'sandbags' | 'crates' | 'barrels' | 'container' | 'tent' | 'barrier' | 'rocks'
+  | 'cooling' | 'pylon' | 'tank' | 'crane' | 'chapel' | 'lighthouse' | 'hut' | 'statue' | 'fountain' | 'bunker' | 'arch' | 'boat' | 'chalet';
 
 export interface ObjectiveDef { id: string; name: string; x: number; z: number; r: number; site?: SiteKind; /** extra height added to the flattened site (hilltops) */ raise?: number; }
 export interface Site { x: number; z: number; r: number; h: number; kind: string; }
@@ -42,6 +44,8 @@ export interface MapDef {
   name: string;
   description: string;
   biome: string;
+  /** side length of the playable square in metres: 400, 600 (the default), 800, 1000 or 1200 */
+  size?: number;
   terrain: TerrainParams;
   palette: Partial<Record<PaletteKey, number>>;
   water: { color: number; opacity: number };
@@ -57,8 +61,9 @@ export interface MapDef {
   buildings: { walls: number[]; roofs: number[]; flatRoofs?: boolean; /** fill the land beside roads with city buildings on a grid of this spacing (metres) */ urban?: number };
   /** vehicles parked at each headquarters, in bay order */
   vehicles: VehicleKind[];
-  lighting: { sun: number; sky: number; fog: number; exposure: number };
-  audio: { ambience: 'birds' | 'wind' | 'surf' | 'industrial' };
+  /** snow: how much snow lies on the ground between snowfalls on a snowy map, 0..1 (default 0.55) */
+  lighting: { sun: number; sky: number; fog: number; exposure: number; snow?: number };
+  audio: { ambience: Ambience };
   weather: { allowed: Weather[]; default: Weather; time: TimeOfDay; precip: 'rain' | 'snow' | 'dust' };
   modes: string[];
   /** editor: hand-painted ground colour patches */

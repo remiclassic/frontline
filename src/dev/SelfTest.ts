@@ -124,9 +124,9 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     return `${DRILLS.length} drills listed · movement drill panel shown`;
   });
 
-  await check('Editor: sculpt stroke, undo, placement check, validation', () => {
+  await check('Editor: sculpt stroke, undo, placement check, validation', async () => {
     localStorage.removeItem('frontline.editor.draft');
-    g.openEditor(); step(4);
+    await g.openEditor(); step(4);
     const ed = g.editor!;
     need((g.state as string) === 'editor' && ed, 'editor did not open');
     const cv = document.getElementById('edCv')!;

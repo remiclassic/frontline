@@ -31,7 +31,28 @@ export const UNIT = {
   ico: flat(new THREE.IcosahedronGeometry(0.5, 0)),
   ico1: flat(new THREE.IcosahedronGeometry(0.5, 1)),
   prism: prismGeo(),
+  /** smoother round shapes for big landmarks: 16-sided cylinder, a half sphere on its flat face, and a cooling-tower shell */
+  cyl16: flat(new THREE.CylinderGeometry(0.5, 0.5, 1, 16)),
+  dome: flat(new THREE.SphereGeometry(0.5, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2)),
+  cooling: coolingGeo(),
 };
+
+/** Hyperbolic cooling-tower shell, unit height (y -0.5..0.5) and unit base diameter, with its inside face so it reads from above. */
+function coolingGeo() {
+  const out: THREE.Vector2[] = [], inn: THREE.Vector2[] = [];
+  for (let i = 0; i <= 10; i++) { const t = i / 10, r = 0.34 + 0.16 * ((t - 0.75) / 0.75) ** 2; out.push(new THREE.Vector2(r, t - 0.5)); }
+  for (let i = 10; i >= 0; i--) inn.push(new THREE.Vector2(out[i].x - 0.012, out[i].y));
+  const g = mergeFlat([new THREE.LatheGeometry(out, 24), new THREE.LatheGeometry(inn, 24)]);
+  return g;
+}
+function mergeFlat(gs: THREE.BufferGeometry[]) {
+  const p: number[] = [];
+  for (const g of gs) { const n = g.index ? g.toNonIndexed() : g; p.push(...(n.attributes.position.array as Float32Array)); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
+  g.computeVertexNormals();
+  return g;
+}
 
 const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();

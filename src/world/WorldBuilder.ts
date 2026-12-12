@@ -13,7 +13,7 @@ import type { Prop, VehicleKind } from './MapDef';
 import { VEHICLE_SPECS } from '../sim/Vehicle';
 
 export interface VehicleSpawn { team: number; type: VehicleKind; x: number; z: number; yaw: number; }
-export interface Smoker { x: number; y: number; z: number; kind: 'stack' | 'wreck'; }
+export interface Smoker { x: number; y: number; z: number; kind: 'stack' | 'wreck' | 'steam'; }
 export interface FlagView { mesh: THREE.Mesh; mat: THREE.MeshLambertMaterial; baseY: number; }
 
 const WOOD = 0x7a5c3c, WOOD_D = 0x5e4630, CONCRETE = 0x9a9a96, SANDBAG = 0xb5a57a, SANDBAG_D = 0xa39369, METAL = 0x6f7a80;
@@ -26,10 +26,12 @@ const BAYS: [number, number][] = [[3, -9], [3, -15], [4, 14], [12, 7.5], [40, -1
 
 export class WorldBuilder {
   private buckets = new Map<number, GeoAcc>();
-  private inst: Record<string, number[]> = { pine: [], broad: [], snowpine: [], palm: [], cactus: [], dead: [], rock: [], bush: [], grass: [], hay: [], pebble: [], flower: [], reed: [], stump: [], log: [] };
+  private inst: Record<string, number[]> = { pine: [], broad: [], snowpine: [], palm: [], cactus: [], dead: [], fir: [], olive: [], cypress: [], jungle: [], rock: [], bush: [], grass: [], hay: [], pebble: [], flower: [], reed: [], stump: [], log: [] };
   /** second random stream for decoration only, so adding detail never moves gameplay objects */
   private drng: () => number;
   private group = new THREE.Group();
+  /** the static scenery: its direct children are what the distance culler shows and hides */
+  get scenery() { return this.group; }
   private rng: () => number;
   smokers: Smoker[] = [];
   flags: FlagView[] = [];
@@ -56,7 +58,7 @@ export class WorldBuilder {
   private dpick<T>(a: T[]) { return a[(this.drng() * a.length) | 0]; }
 
   private acc(x: number, z: number) {
-    const k = Math.floor((x + WORLD_HALF) / 100) * 16 + Math.floor((z + WORLD_HALF) / 100);
+    const k = Math.floor((x + WORLD_HALF) / 100) * 64 + Math.floor((z + WORLD_HALF) / 100);
     let a = this.buckets.get(k);
     if (!a) this.buckets.set(k, (a = new GeoAcc()));
     return a;
@@ -293,7 +295,7 @@ export class WorldBuilder {
     // stumps and fallen logs at the edge of woodland
     const woody = V.treeA !== 'palm' && V.treeA !== 'cactus' || V.treeB === 'broad' || V.treeB === 'dead';
     for (let i = 0, n = 0; i < 4000 && n < (woody ? 110 : 0); i++) {
-      const x = this.dr(-290, 290), z = this.dr(-290, 290), m = forestMask(x, z);
+      const x = this.dr(-MAP_HALF + 10, MAP_HALF - 10), z = this.dr(-MAP_HALF + 10, MAP_HALF - 10), m = forestMask(x, z);
       if (m < V.forest - 0.035 || m > V.forest + 0.03 || !ok(x, z)) continue;
       const y = t.heightAt(x, z);
       if (y < 1) continue;
@@ -486,8 +488,8 @@ export class WorldBuilder {
     const sg = sideSign(team);
     const T = TEAMS[team];
     const face = -sg * Math.PI / 2; // door / vehicle yaw facing the battlefield
-    const canvas = team === 0 ? 0x66704f : 0xa89668;
-    this.house(x - 17 * sg, z - 13, 9, 7, face, { wall: 0x8f8f88, roof: 0x5e625f, h: 2.9, roofH: 0.6, windows: false });
+    const canvas = T.canvas;
+    this.house(x - 17 * sg, z - 13, 9, 7, face, { wall: T.hqWall, roof: T.hqRoof, h: 2.9, roofH: 0.6, windows: false });
     this.tent(x - 19 * sg, z + 7, Math.PI / 2, canvas);
     this.tent(x - 19 * sg, z + 15, Math.PI / 2, canvas);
     this.tent(x - 6 * sg, z + 24, 0.15, canvas);
@@ -500,6 +502,20 @@ export class WorldBuilder {
     this.sandbags(x - 4 * sg, z - 32, x + 8 * sg, z - 32);
     this.sandbags(x - 4 * sg, z + 33, x + 8 * sg, z + 33);
     this.flagpole(x - 7 * sg, z - 8, T.accent);
+    // faction banner: two poles carrying a board in the faction colour, its insignia picked out in white and the dark stripe of its kit
+    {
+      const bx = x - 9 * sg, bz = z - 18, by = this.h(bx, bz);
+      this.box(bx, by, bz - 1.3, 0.12, 4.2, 0.12, 0, 0x5a5d5f, false); this.box(bx, by, bz + 1.3, 0.12, 4.2, 0.12, 0, 0x5a5d5f, false);
+      this.box(bx, by + 2.0, bz, 0.08, 1.9, 2.5, 0, T.accent, false);
+      this.box(bx, by + 1.85, bz, 0.1, 0.22, 2.5, 0, T.gear, false);
+      const e = 0xe6e4da, ins = T.insignia;
+      if (ins === 'bars') { this.box(bx, by + 2.95, bz, 0.12, 0.16, 1.4, 0, e, false); this.box(bx, by + 2.55, bz, 0.12, 0.16, 1.4, 0, e, false); }
+      else if (ins === 'chevron') { this.acc(bx, bz).prim(UNIT.box, bx, by + 2.8, bz - 0.32, 0.12, 0.16, 0.8, e, 0.6, 0, 0).prim(UNIT.box, bx, by + 2.8, bz + 0.32, 0.12, 0.16, 0.8, e, -0.6, 0, 0); }
+      else if (ins === 'diamond') this.acc(bx, bz).prim(UNIT.box, bx, by + 2.8, bz, 0.12, 0.7, 0.7, e, Math.PI / 4, 0, 0);
+      else if (ins === 'ring') this.acc(bx, bz).prim(UNIT.cyl, bx, by + 2.8, bz, 0.8, 0.12, 0.8, e, 0, 0, Math.PI / 2).prim(UNIT.cyl, bx, by + 2.8, bz, 0.5, 0.14, 0.5, T.accent, 0, 0, Math.PI / 2).prim(UNIT.cyl, bx, by + 2.8, bz, 0.18, 0.16, 0.18, e, 0, 0, Math.PI / 2);
+      else if (ins === 'leaf') this.acc(bx, bz).prim(UNIT.box, bx, by + 2.8, bz, 0.12, 0.85, 0.45, e).prim(UNIT.box, bx, by + 2.8, bz, 0.13, 0.85, 0.06, T.accent);
+      else this.box(bx, by + 2.45, bz, 0.12, 0.7, 0.7, 0, e, false);
+    }
     this.crates(x - 9 * sg, z + 9, 5);
     this.crates(x - 10 * sg, z - 22, 4);
     this.barrels(x - 24 * sg, z - 4, 4);
@@ -719,9 +735,327 @@ export class WorldBuilder {
       case 'tent': this.tent(p.x, p.z, yaw, 0x8a8468); break;
       case 'barrier': this.barrier(p.x, p.z, yaw); break;
       case 'rocks': this.rockClusters.push([p.x, p.z]); break;
+      case 'cooling': this.coolingTower(p.x, p.z, p.s ?? 1); break;
+      case 'pylon': this.pylon(p.x, p.z, yaw); break;
+      case 'tank': this.storageTank(p.x, p.z, p.s ?? 6); break;
+      case 'crane': this.crane(p.x, p.z, yaw); break;
+      case 'chapel': this.chapel(p.x, p.z, yaw); break;
+      case 'lighthouse': this.lighthouse(p.x, p.z); break;
+      case 'hut': this.stiltHut(p.x, p.z, yaw); break;
+      case 'statue': this.statue(p.x, p.z, yaw); break;
+      case 'fountain': this.fountain(p.x, p.z); break;
+      case 'bunker': this.bunker(p.x, p.z, yaw); break;
+      case 'arch': this.arch(p.x, p.z, yaw); break;
+      case 'boat': this.boat(p.x, p.z, yaw); break;
+      case 'chalet': this.chalet(p.x, p.z, yaw, p.w ?? 8, p.d ?? 7); break;
     }
   }
   private rockClusters: number[][] = [];
+  /** Draw a building outline on the maps without touching navigation. */
+  private footprintOnly(x: number, z: number, hx: number, hz: number) { this.nav.footprints.push([x, z, hx, hz, 0]); }
+
+  // ---------------------------------------------------------------- landmarks (0.6)
+
+  /** Hyperbolic concrete cooling tower, about 42 m tall at scale 1, venting steam. Solid to bullets and vehicles. */
+  coolingTower(x: number, z: number, k = 1) {
+    const y0 = this.h(x, z), H = 42 * k, D = 32 * k;
+    this.acc(x, z).prim(UNIT.cooling, x, y0 - 1 + H / 2, z, D, H, D, 0xc4c1b8, 0, 0, 0, 0);
+    this.acc(x, z).prim(UNIT.cyl16, x, y0 - 1 + H - 0.6, z, D * 0.72, 1.2, D * 0.72, 0x8f8c84, 0, 0, 0, 0); // darker lip band
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; this.box(x + Math.cos(a) * D * 0.49, y0 - 0.5, z + Math.sin(a) * D * 0.49, 1.2, 4.2, 1.2, a, 0x8a877f, false); } // splayed foot columns
+    this.col.addCyl(x, z, D * 0.46, y0 - 1, y0 + H * 0.4, MAT_STONE);
+    this.col.addCyl(x, z, D * 0.36, y0 + H * 0.4, y0 + H, MAT_STONE);
+    this.smokers.push({ x, y: y0 + H + 2, z, kind: 'steam' });
+    this.nav.blockRect(x, z, D * 0.48, D * 0.48, 0);
+  }
+
+  /** Steel lattice transmission pylon with three cross arms. */
+  pylon(x: number, z: number, yaw: number) {
+    const f = this.frame(x, z, yaw), S = 6, H = 26, sh = H / S, c = 0x8d9496;
+    for (let k = 0; k < S; k++) {
+      const w = 6 * (1 - (k / S) * 0.78), y = k * sh;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * w / 2, y - 0.2, sz * w / 2, 0.24, sh + 0.25, 0.24, c, k === 0, MAT_METAL);
+      for (const s2 of [-1, 1]) { f.box(0, y + sh - 0.1, s2 * w / 2, w, 0.12, 0.12, c, false); f.box(s2 * w / 2, y + sh - 0.1, 0, 0.12, 0.12, w, c, false); }
+      const [wx, wz] = f.w(0, 0), a = this.acc(wx, wz);
+      a.prim(UNIT.box, wx, f.y0 + y + sh / 2, wz, Math.hypot(w, sh) * 0.98, 0.08, 0.08, c, 0, yaw, Math.atan2(sh, w) * (k & 1 ? 1 : -1));
+    }
+    for (const [ay, aw] of [[H * 0.72, 13], [H * 0.86, 10], [H, 7]]) {
+      f.box(0, ay, 0, aw, 0.4, 0.7, c, false);
+      for (const s2 of [-1, 1]) f.box(s2 * (aw / 2 - 0.3), ay - 1.6, 0, 0.18, 1.6, 0.18, 0x6a7276, false); // insulators
+    }
+    this.nav.blockRect(x, z, 3, 3, yaw);
+  }
+
+  /** Squat steel storage tank with a shallow roof and a stair rail. */
+  storageTank(x: number, z: number, r = 6) {
+    const y0 = this.h(x, z), H = r * 1.25;
+    this.cyl16(x, y0 - 0.4, z, r, H + 0.4, 0xd3d4ce, true, MAT_METAL);
+    this.acc(x, z).prim(UNIT.cone, x, y0 + H + r * 0.1, z, r * 2.05, r * 0.2, r * 2.05, 0xb5b7b2, 0, 0, 0, 0);
+    this.acc(x, z).prim(UNIT.cyl16, x, y0 + H * 0.5, z, r * 2.02, 0.5, r * 2.02, 0x8a4a3a, 0, 0, 0, 0);
+    for (let i = 0; i < 8; i++) { const a = 0.4 + i * 0.22; this.box(x + Math.cos(a) * (r + 0.6), y0 + i * (H / 8), z + Math.sin(a) * (r + 0.6), 1.0, 0.12, 1.0, a, 0x5c6468, false); }
+    this.nav.blockRect(x, z, r, r, 0);
+  }
+  /** 16-sided cylinder with a collider, for big round landmarks. */
+  private cyl16(x: number, y: number, z: number, r: number, hgt: number, color: number, collide = true, mat = MAT_METAL) {
+    this.acc(x, z).prim(UNIT.cyl16, x, y + hgt / 2, z, r * 2, hgt, r * 2, color);
+    if (collide) this.col.addCyl(x, z, r, y, y + hgt, mat);
+  }
+
+  /** Dockside gantry crane; the boom reaches out along local +z (over the water). */
+  crane(x: number, z: number, yaw: number) {
+    const f = this.frame(x, z, yaw), Y = 0xd9a23a, D = 0x3d4a52;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * 5, -0.3, sz * 4, 0.9, 17, 0.9, Y, true, MAT_METAL);
+    for (const sx of [-1, 1]) { f.box(sx * 5, 6, 0, 0.5, 0.5, 8.5, Y, false); f.box(sx * 5, 16, 0, 1, 1.2, 9, Y, false); }
+    for (const sz of [-1, 1]) f.box(0, 16, sz * 4, 11, 1.2, 1, Y, false);
+    f.box(0, 17.2, 6, 3, 1.4, 36, Y, false); // boom and counter-jib
+    f.box(0, 18.6, -9, 4, 2.4, 3.6, D, false); // counterweight
+    f.box(0, 13.8, 2.4, 2.6, 2.2, 2.6, D, false); // cab
+    f.box(0, 14.3, 1.05, 2.2, 1.0, 0.06, 0x9fc4d8, false);
+    f.box(0, 18.6, 0, 0.3, 6, 0.3, Y, false); f.box(0, 24.4, 6, 0.12, 0.12, 30, 0x2a2a2a, false); // mast and stay cable
+    f.box(0, 9, 20, 0.08, 8, 0.08, 0x2a2a2a, false); f.box(0, 8.4, 20, 1.6, 0.6, 1.2, 0xb04030, false); // hook
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const [lx, lz] = f.w(sx * 5, sz * 4); this.nav.blockRect(lx, lz, 0.8, 0.8, yaw); }
+  }
+
+  /** Mountain chapel: whitewashed nave, a slim bell tower with a pointed roof, a small graveyard wall. */
+  chapel(x: number, z: number, yaw: number) {
+    this.house(x, z, 6.5, 10, yaw, { h: 4.4, wall: 0xe6e1d4, roof: 0x5a4a40, roofH: 3, windows: true });
+    const f = this.frame(x, z, yaw);
+    f.box(0, -0.3, 6.2, 2.8, 12, 2.8, 0xe6e1d4, true, MAT_STONE);
+    f.box(0, 8.6, 6.2, 3, 0.3, 3, 0x9a8f80, false);
+    for (const sx of [-1, 1]) f.box(sx * 1.42, 9.2, 6.2, 0.06, 1.4, 0.9, 0x2a2826, false); // belfry openings
+    const [tx, tz] = f.w(0, 6.2);
+    this.acc(tx, tz).prim(UNIT.cone4, tx, f.y0 + 14.2, tz, 4, 4.6, 4, 0x4a5a5c, 0, yaw + Math.PI / 4, 0);
+    this.box(tx, f.y0 + 16.4, tz, 0.12, 1.6, 0.12, yaw, 0x3a3836, false); this.box(tx, f.y0 + 17, tz, 0.8, 0.12, 0.12, yaw, 0x3a3836, false);
+    this.nav.blockRect(tx, tz, 1.5, 1.5, yaw);
+    const [a1, b1] = f.w(-6, -9), [a2, b2] = f.w(6, -9);
+    this.stoneWall(a1, b1, a2, b2, 0.9);
+  }
+
+  /** Painted lighthouse on a rocky base, with a lit lantern room. */
+  lighthouse(x: number, z: number) {
+    const y0 = this.h(x, z);
+    for (let i = 0; i < 5; i++) {
+      const r = 2.9 - i * 0.3;
+      this.acc(x, z).prim(UNIT.cyl16, x, y0 + i * 3.8 + 1.9 - 0.5, z, r * 2, 3.8, r * 2, i & 1 ? 0xb8402e : 0xeeeae2);
+    }
+    this.col.addCyl(x, z, 2.8, y0 - 1, y0 + 19, MAT_STONE);
+    this.acc(x, z).prim(UNIT.cyl16, x, y0 + 18.9, z, 5, 0.3, 5, 0x3a3e42).prim(UNIT.cyl16, x, y0 + 20.2, z, 2.8, 2.4, 2.8, 0xfff0b8, 0, 0, 0, 0).prim(UNIT.cone, x, y0 + 22.1, z, 3.4, 1.6, 3.4, 0xb8402e);
+    this.house(x + 5.5, z, 5, 4.5, Math.PI / 2, { h: 2.8, wall: 0xeeeae2, roof: 0xa8553e });
+    this.nav.blockRect(x, z, 2.9, 2.9, 0);
+    this.rockClusters.push([x - 2, z + 6]);
+  }
+
+  /** Thatched hut on stilts with a ladder; the floor is 2.2 m up and can be stood on. */
+  stiltHut(x: number, z: number, yaw: number) {
+    const f = this.frame(x, z, yaw), P = 0x5e4a34, B = 0x9a8456;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * 2.4, -0.4, sz * 2.4, 0.26, 2.7, 0.26, P, true, MAT_WOOD);
+    f.box(0, 2.2, 0, 5.6, 0.2, 5.6, 0x7a6040, true, MAT_WOOD);
+    for (const sz of [-1, 1]) f.box(0, 2.4, sz * 2.6, 5.2, 1.1, 0.12, B, true, MAT_WOOD);
+    f.box(-2.6, 2.4, 0, 0.12, 1.1, 5.2, B, true, MAT_WOOD);
+    f.box(2.6, 2.4, 1.6, 0.12, 1.1, 2, B, true, MAT_WOOD);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * 2.5, 2.4, sz * 2.5, 0.16, 2.2, 0.16, P, false);
+    f.prism(0, 4.5, 0, 7, 2.6, 7, 0xa08c52);
+    f.box(3.1, 0, -1.4, 0.5, 2.3, 0.08, P, false);
+    { const [lx, lz] = f.w(3.4, -1.4); this.dyn.ladders.push({ x: lx, z: lz, yaw: yaw - Math.PI / 2, y0: f.y0, y1: f.y0 + 2.4 }); }
+    this.nav.blockRect(x, z, 2.8, 2.8, yaw, false);
+  }
+
+  /** Bronze figure on a stepped stone plinth. */
+  statue(x: number, z: number, yaw: number) {
+    const f = this.frame(x, z, yaw), S = 0xb7b0a0, Bz = 0x4f6a5a;
+    f.box(0, -0.4, 0, 5, 1.0, 5, 0x9a958a, true, MAT_STONE);
+    f.box(0, 0.6, 0, 3.4, 3.2, 3.4, S, true, MAT_STONE);
+    f.box(0, 3.8, 0, 3.8, 0.3, 3.8, 0x9a958a, false);
+    f.cyl(0, 4.1, 0, 0.55, 2.4, Bz, false); // greatcoat
+    f.box(0, 6.4, 0, 0.6, 0.65, 0.6, Bz, false); // head
+    f.box(0.75, 5.6, 0.2, 0.3, 1.7, 0.3, Bz, false, MAT_METAL); // raised arm
+    f.box(-0.55, 4.6, 0.3, 0.26, 1.4, 0.26, Bz, false);
+    f.box(0, 4.1, -0.9, 1.4, 1.6, 0.5, Bz, false); // flag fold
+    this.nav.blockRect(x, z, 2.5, 2.5, yaw);
+  }
+
+  /** Round stone fountain with water and a centre bowl. */
+  fountain(x: number, z: number) {
+    const y0 = this.h(x, z);
+    this.cyl16(x, y0 - 0.3, z, 4.2, 1.0, 0xb9b2a2, true, MAT_STONE);
+    this.acc(x, z).prim(UNIT.cyl16, x, y0 + 0.66, z, 7.6, 0.06, 7.6, 0x4a8a9a, 0, 0, 0, 0);
+    this.cyl16(x, y0 + 0.4, z, 0.5, 1.8, 0xb9b2a2, true, MAT_STONE);
+    this.acc(x, z).prim(UNIT.cyl16, x, y0 + 2.3, z, 2.6, 0.35, 2.6, 0xa9a292).prim(UNIT.ico, x, y0 + 2.75, z, 0.6, 0.6, 0.6, 0xa9a292);
+    this.nav.blockRect(x, z, 4.2, 4.2, 0);
+  }
+
+  /** Concrete pillbox: firing slit facing local -z, entrance at the back. */
+  bunker(x: number, z: number, yaw: number) {
+    const f = this.frame(x, z, yaw, true), C = 0x8e8d86, T = 0.6;
+    f.box(-2.6, -0.3, -2.2, 2.2, 2.7, T, C); f.box(2.6, -0.3, -2.2, 2.2, 2.7, T, C); // front walls either side of the slit
+    f.box(0, -0.3, -2.2, 3.0, 1.25, T, C); f.box(0, 1.55, -2.2, 3.0, 0.85, T, C);
+    for (const sx of [-1, 1]) f.box(sx * 3.4, -0.3, 0, T, 2.7, 5, C);
+    f.box(-2.2, -0.3, 2.2, 3, 2.7, T, C); f.box(2.6, -0.3, 2.2, 2.2, 2.7, T, C);
+    f.box(0, 2.4, 0, 7.6, 0.6, 5.4, 0x85847d);
+    f.box(0, 3.0, 0, 6.4, 0.3, 4.2, 0x6f6a5a, false); // soil and turf on the roof
+    this.nav.blockRect(x, z, 3.7, 2.6, yaw);
+  }
+
+  /** Monumental arch: two piers and an attic, 8 m passage. */
+  arch(x: number, z: number, yaw: number) {
+    const f = this.frame(x, z, yaw), S = 0xd8d0be, D = 0xbfb6a2;
+    for (const sx of [-1, 1]) {
+      f.box(sx * 6.5, -0.4, 0, 5, 13.4, 6, S, true, MAT_STONE);
+      f.box(sx * 6.5, 1, -3.05, 3.2, 6, 0.1, D, false); f.box(sx * 6.5, 1, 3.05, 3.2, 6, 0.1, D, false); // relief panels
+      const [px, pz] = f.w(sx * 6.5, 0); this.nav.blockRect(px, pz, 2.5, 3, yaw);
+    }
+    f.box(0, 13, 0, 18, 4.4, 6.4, S, true, MAT_STONE);
+    f.box(0, 12.4, 0, 8.2, 0.6, 6, D, false);
+    f.box(0, 17.4, 0, 18.6, 0.5, 6.8, D, false);
+    f.box(0, 17.9, 0, 5, 2.2, 2.4, 0x4f6a5a, false); // bronze group on top
+  }
+
+  /** Small fishing boat moored at the water line. */
+  boat(x: number, z: number, yaw: number) {
+    const f = this.frame(x, z, yaw), y = WATER_Y - f.y0 - 0.5;
+    const hull = this.pick([0x2f6a8a, 0xb8402e, 0xe8e2d2, 0x3f7a4a]);
+    f.box(0, y, 0, 2.6, 1.3, 7.4, hull, true, MAT_WOOD);
+    f.box(0, y + 1.3, 0, 2.7, 0.12, 7.5, 0xe8e2d2, false);
+    f.prism(0, y - 0.3, 4.2, 2.6, 1.6, 1.2, hull, Math.PI / 2);
+    f.box(0, y + 1.4, -1.6, 1.8, 1.4, 2.2, 0xe8e2d2, false);
+    f.box(0, y + 2.8, -1.6, 2.0, 0.1, 2.4, 0x5a6670, false);
+    f.box(0, y + 1.4, 1.2, 0.12, 4.2, 0.12, 0x5e4630, false);
+  }
+
+  /** Timber chalet on a stone ground floor, with a deep roof and a wrap-around balcony. */
+  chalet(x: number, z: number, yaw: number, w = 8, d = 7) {
+    this.house(x, z, w, d, yaw, { h: 5.4, wall: this.pick([0x7a5a3c, 0x6e4e32, 0x86643f]), roof: this.pick([0x4a4644, 0x5a4a40, 0x6a6e70]), roofH: 2.8, mat: MAT_WOOD });
+    const f = this.frame(x, z, yaw);
+    f.box(0, 0, 0, w + 0.1, 1.6, d + 0.1, 0x8f8a80, false); // stone plinth course
+    f.box(0, 2.8, -d / 2 - 0.9, w + 0.6, 0.12, 1.6, 0x6a5038, false); // balcony
+    f.box(0, 2.9, -d / 2 - 1.65, w + 0.6, 0.9, 0.08, 0x5e4630, false);
+    f.box(-w / 2 - 1.2, -0.1, 0, 1.4, 1.2, d * 0.7, 0x8a6a45, true, MAT_WOOD); // woodpile
+  }
+
+  // ---------------------------------------------------------------- landmark sites (0.6)
+
+  /** Reactor block: containment dome, turbine hall, vent stack, transformer yard and pipe runs. */
+  private buildPlant(o: ObjectiveDef) {
+    const rx = o.x - 18, rz = o.z - 14, ry = this.h(rx, rz);
+    this.cyl16(rx, ry - 0.4, rz, 11, 17.4, 0xbcb8ae, true, MAT_STONE);
+    this.acc(rx, rz).prim(UNIT.dome, rx, ry + 17, rz, 22, 18, 22, 0xc9c5bb, 0, 0, 0, 0);
+    this.acc(rx, rz).prim(UNIT.cyl16, rx, ry + 8, rz, 22.3, 1.2, 22.3, 0x9a8f6a, 0, 0, 0, 0);
+    this.col.addCyl(rx, rz, 9, ry + 17, ry + 25, MAT_STONE);
+    this.nav.blockRect(rx, rz, 11, 11, 0);
+    this.house(o.x + 16, o.z - 10, 30, 13, Math.PI / 2, { h: 10, wall: 0x8a9196, roof: 0x55595c, dw: 5, doorH: 4.5, windows: false, mat: MAT_METAL, roofH: 1.2 });
+    const sx = o.x - 2, sz = o.z - 34, sy = this.h(sx, sz);
+    this.cyl(sx, sy - 0.3, sz, 2, 46, 0xcfcac0, true, MAT_STONE);
+    for (let i = 0; i < 4; i++) this.acc(sx, sz).prim(UNIT.cyl, sx, sy + 12 + i * 10, sz, 4.3, 1.4, 4.3, i & 1 ? 0xd8d4ca : 0xb8402e);
+    this.smokers.push({ x: sx, y: sy + 46, z: sz, kind: 'stack' });
+    this.nav.blockRect(sx, sz, 2, 2, 0);
+    // transformer yard behind a fence
+    for (let i = 0; i < 3; i++) { const tx = o.x - 26 + i * 6, tz = o.z + 20, ty = this.h(tx, tz); this.box(tx, ty, tz, 3, 3, 2.4, 0, 0x5d6b5a, true, MAT_METAL); for (const k of [-0.8, 0, 0.8]) this.cyl(tx + k, ty + 3, tz, 0.15, 1.2, 0x9a5a3a, false); }
+    this.fence(o.x - 31, o.z + 15, o.x - 11, o.z + 15); this.fence(o.x - 31, o.z + 25, o.x - 11, o.z + 25); this.fence(o.x - 31, o.z + 15, o.x - 31, o.z + 25);
+    // pipe run from the reactor to the hall
+    const py = this.h(o.x, o.z - 14);
+    for (let i = 0; i < 3; i++) this.box(o.x - 4 + i * 4, py, o.z - 14, 0.3, 4.2, 0.3, 0, METAL, true, MAT_METAL);
+    this.acc(o.x, o.z - 14).prim(UNIT.cyl, o.x, py + 4.4, o.z - 14, 0.9, 14, 0.9, 0xc4b03a, 0, 0, Math.PI / 2).prim(UNIT.cyl, o.x, py + 3.4, o.z - 14, 0.6, 14, 0.6, 0x9aa0a4, 0, 0, Math.PI / 2);
+    this.barrels(o.x + 2, o.z + 6, 4); this.crates(o.x - 6, o.z + 4, 3);
+    this.barrier(o.x + 4, o.z - 2, 0.3); this.barrier(o.x - 8, o.z + 12, 1.2);
+    this.sandbags(o.x - 6, o.z + 10, o.x + 4, o.z + 13);
+    this.wreck(o.x + 6, o.z + 18, 1.1);
+    this.flagpole(o.x - 2, o.z + 2, null);
+  }
+
+  /** Harbour quay: a concrete apron along the water, two cranes, container stacks, a warehouse and moored boats. */
+  private buildHarbour(o: ObjectiveDef) {
+    // the quay faces the sea, which is towards +z on coastal maps
+    const qy = Math.max(this.h(o.x, o.z), WATER_Y + 1.2);
+    this.box(o.x, qy - 2.6, o.z + 22, 60, 2.8, 10, 0, 0xa7a59c, true, MAT_STONE);
+    for (let i = -5; i <= 5; i++) this.cyl(o.x + i * 5.5, qy + 0.18, o.z + 26.4, 0.28, 0.6, 0x3a3e42, true);
+    this.crane(o.x - 14, o.z + 20, 0);
+    this.crane(o.x + 12, o.z + 20, 0);
+    this.house(o.x + 2, o.z - 18, 22, 12, 0, { h: 7, wall: 0xd8cdb2, roof: 0xa8553e, dw: 4.5, doorH: 4, windows: false, roofH: 2 });
+    for (const [cx, cz, yw, st] of [[o.x - 22, o.z - 2, 0, 0], [o.x - 22, o.z - 2, 0, 1], [o.x - 18.5, o.z - 2, 0, 0], [o.x + 22, o.z + 2, 0.05, 0], [o.x + 25.5, o.z + 2, 0.05, 0], [o.x + 22, o.z + 2, 0.05, 1], [o.x - 4, o.z + 6, 1.57, 0]] as const)
+      this.container(cx, cz, yw, this.pick([0x3d6f8e, 0xa9453a, 0xc49a3a, 0x4f7a55, 0xe0dcd0]), st);
+    this.boat(o.x - 30, o.z + 30, 1.5); this.boat(o.x + 30, o.z + 31, -1.6);
+    this.crates(o.x + 8, o.z + 4, 4); this.barrels(o.x - 10, o.z + 10, 4);
+    this.sandbags(o.x - 6, o.z - 6, o.x + 4, o.z - 8);
+    this.flagpole(o.x + 1, o.z + 2, null);
+  }
+
+  /** Overgrown stepped stone terraces in the forest, with a shrine on top and fallen columns around. */
+  private buildTemple(o: ObjectiveDef) {
+    const f = this.frame(o.x, o.z, 0), S = [0x8a8a76, 0x7d7f6a, 0x93917c, 0x868670], N = 4, TH = 1.6, R0 = 11, STEP = 2.2;
+    // each terrace leaves a 4 m slot on the north and south faces where it would stand in front of the stairs
+    const SL = 2.05;
+    for (let k = 0; k < N; k++) {
+      const Rk = R0 - k * STEP, Rn = R0 - (k + 1) * STEP, y = k * TH - (k ? 0 : 0.6), hh = TH + (k ? 0 : 0.6);
+      f.box(0, y, 0, Rk * 2, hh, Rn * 2, S[k], true, MAT_STONE);
+      for (const sz of [-1, 1]) for (const sx of [-1, 1]) f.box(sx * (SL + Rk) / 2, y, sz * (Rn + Rk) / 2, Rk - SL, hh, Rk - Rn, S[k], true, MAT_STONE);
+    }
+    // stairs up the north and south faces: 0.4 m risers
+    const rise = 0.4, n = Math.round((N * TH) / rise), run = (N * STEP) / n;
+    for (const sz of [-1, 1]) for (let i = 0; i < n; i++) f.box(0, -0.4, sz * (R0 - (i + 0.5) * run), 4, (i + 1) * rise + 0.4, run + 0.02, 0x9c9a86, true, MAT_STONE);
+    // shrine on the top platform
+    const top = N * TH, tw = (R0 - N * STEP) - 0.4;
+    for (const sx of [-1, 1]) f.box(sx * (tw - 0.6), top, 0, 1, 2.8, 1, 0x7a7c68, true, MAT_STONE);
+    f.box(0, top + 2.8, 0, tw * 2, 0.8, 2.4, 0x7a7c68, true, MAT_STONE);
+    // closed to navigation except the stair corridor over the top, so soldiers climb it rather than walk through stone
+    this.nav.blockRect(o.x - 7.5, o.z, 3.5, R0, 0); this.nav.blockRect(o.x + 7.5, o.z, 3.5, R0, 0);
+    this.footprintOnly(o.x, o.z, R0, R0);
+    // broken columns and blocks around the base, half swallowed by plants
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.3, rad = 19 + (i % 3) * 4, cx = o.x + Math.cos(a) * rad, cz = o.z + Math.sin(a) * rad;
+      if (roadDist(cx, cz) < 5) continue;
+      const cy = this.h(cx, cz);
+      if (i % 2) this.cyl(cx, cy - 0.2, cz, 0.8, this.r(1.5, 4.5), 0x8e8c78, true, MAT_STONE);
+      else this.box(cx, cy - 0.2, cz, this.r(1.2, 2.4), this.r(0.6, 1.2), this.r(1.2, 2.4), this.r(0, 3), 0x86846f, true, MAT_STONE);
+      this.addInst('bush', cx + 1.4, cy - 0.1, cz + 0.8, this.r(1.0, 1.6), 1, this.r(0, 6), 0.8, 1.05, 0.7);
+    }
+    this.stoneWall(o.x - 24, o.z - 18, o.x - 24, o.z + 4, 1.3);
+    this.stoneWall(o.x + 18, o.z + 22, o.x + 26, o.z + 8, 1.3);
+    this.crates(o.x + 14, o.z - 14, 3);
+    this.sandbags(o.x - 16, o.z + 14, o.x - 9, o.z + 17);
+    this.flagpole(o.x + 13, o.z + 2, null);
+  }
+
+  /** Government square: a domed assembly hall behind a colonnade, ministries on the sides, a fountain and a statue. */
+  private buildPlaza(o: ObjectiveDef) {
+    const L = 0xd8d0be, G = 0x5f8a7a;
+    // assembly hall to the north of the square
+    const hx = o.x, hz = o.z - 30, f = this.frame(hx, hz, Math.PI); // local -z faces the square
+    this.house(hx, hz, 34, 18, Math.PI, { h: 11, wall: L, roof: 0x8a8f8c, dw: 4, doorH: 5, windows: false, roofH: 0.6 });
+    for (let i = -5; i <= 5; i++) f.box(i * 3, 0, -11, 1.1, 10, 1.1, 0xe6dfcd, true, MAT_STONE); // colonnade
+    f.box(0, 10, -11, 34, 1.2, 2.6, L, false);
+    f.prism(0, 11.2, -11, 34, 2.4, 2.6, 0xc9c0ac, 0);
+    f.cyl(0, 11.6, 0, 7, 4, L, false);
+    this.acc(hx, hz).prim(UNIT.dome, hx, f.y0 + 15.6, hz, 14, 12, 14, G, 0, 0, 0, 0);
+    this.acc(hx, hz).prim(UNIT.cyl, hx, f.y0 + 22, hz, 1.4, 2, 1.4, G).prim(UNIT.cone, hx, f.y0 + 23.6, hz, 1.2, 1.4, 1.2, 0xc9a84a);
+    for (let i = 0; i < 4; i++) f.box(0, -0.6 + i * 0.3, -13.2 - i * 0.5, 16, 0.7 - i * 0.0, 1.2, 0xcfc7b4, true, MAT_STONE); // front steps
+    // ministries east and west, tall and flat-roofed
+    for (const s2 of [-1, 1]) this.house(o.x + s2 * 34, o.z + 2, 16, 30, s2 * Math.PI / 2, { h: 14, wall: 0xcfc6b0, roof: 0x6a6e70, dw: 2.2, doorH: 2.6, windows: false, roofH: 0.4 });
+    this.fountain(o.x - 6, o.z + 6);
+    this.statue(o.x - 14, o.z + 20, Math.PI);
+    for (const [bx, bz, yw] of [[o.x - 13, o.z - 6, 0.3], [o.x + 13, o.z - 4, -0.2]] as const) this.barrier(bx, bz, yw);
+    this.sandbags(o.x + 12, o.z + 10, o.x + 16, o.z + 16);
+    this.wreck(o.x + 16, o.z + 26, 0.6);
+    this.crates(o.x - 14, o.z - 12, 3);
+    this.flagpole(o.x + 3, o.z - 2, null);
+  }
+
+  /** Mountain hamlet around a lift station: chalets, a chapel, fences and log piles. */
+  private buildLodge(o: ObjectiveDef) {
+    const spots: [number, number, number][] = [[-20, -12, 0.3], [18, -16, -0.4], [22, 14, 2.6], [-14, 20, 3.4], [-30, 4, 1.5]];
+    for (const [dx, dz, yw] of spots) { const x = o.x + dx, z = o.z + dz; if (roadDist(x, z) > 7) this.chalet(x, z, yw, this.r(7.5, 9.5), this.r(6.5, 8)); }
+    this.chapel(o.x + 4, o.z + 30, Math.PI);
+    // lift station: an open shed with a bullwheel, and the first pylon of the line going uphill
+    const f = this.frame(o.x + 2, o.z - 30, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * 4, -0.3, sz * 3, 0.4, 5.3, 0.4, 0x5a5f62, true, MAT_METAL);
+    f.box(0, 5, 0, 9.4, 0.4, 7.4, 0x6a6e70, false);
+    f.cyl(0, 3.2, 0, 2.6, 0.4, 0x3a3e42, false);
+    this.nav.blockRect(o.x + 2, o.z - 30, 4.2, 3.2, 0);
+    this.pylon(o.x + 2, o.z - 62, 0);
+    this.fence(o.x - 36, o.z - 20, o.x - 36, o.z + 14); this.fence(o.x + 30, o.z - 4, o.x + 40, o.z + 20);
+    this.crates(o.x - 4, o.z - 6, 3); this.barrels(o.x + 8, o.z + 4, 2);
+    this.sandbags(o.x - 10, o.z + 8, o.x - 3, o.z + 12); this.sandbags(o.x + 8, o.z - 12, o.x + 14, o.z - 7);
+    this.flagpole(o.x, o.z, null);
+  }
+
 
   /** Sandbagged position: tents, a watchtower and supplies. */
   private buildOutpost(o: ObjectiveDef) {
@@ -808,6 +1142,11 @@ export class WorldBuilder {
       case 'compound': this.buildCompound(o); break;
       case 'blocks': this.buildBlocks(o); break;
       case 'ruins': this.buildRuins(o); break;
+      case 'plant': this.buildPlant(o); break;
+      case 'harbour': this.buildHarbour(o); break;
+      case 'temple': this.buildTemple(o); break;
+      case 'plaza': this.buildPlaza(o); break;
+      case 'lodge': this.buildLodge(o); break;
       default: this.buildOutpost(o);
     }
   }
@@ -880,7 +1219,7 @@ export class WorldBuilder {
       if (kind === 'cactus' && hash2(ix, iz, 11) < 0.5) continue;
       this.addInst(kind, x, y - 0.25, z, s, s * (0.9 + hash2(ix, iz, 8) * 0.3), hash2(ix, iz, 10) * 6.28,
         warm ? 1.5 * tint : tint, warm ? 1.0 * tint : tint, warm ? 0.55 * tint : tint);
-      if (!outside) this.col.addCyl(x, z, (kind === 'cactus' ? 0.4 : 0.28) * s, y - 0.5, y + (kind === 'cactus' ? 2.6 : 4.5) * s, MAT_WOOD);
+      if (!outside) this.col.addCyl(x, z, (kind === 'cactus' ? 0.4 : kind === 'jungle' ? 0.55 : 0.28) * s, y - 0.5, y + (kind === 'cactus' ? 2.6 : kind === 'jungle' ? 8 : 4.5) * s, MAT_WOOD);
     }
     // rocks: authored clusters plus random singles
     const clusters = this.rockClusters;
@@ -897,23 +1236,25 @@ export class WorldBuilder {
       const n = 4 + ((this.rng() * 4) | 0);
       for (let i = 0; i < n; i++) rock(cx + this.r(-9, 9), cz + this.r(-9, 9), this.r(1.4, 5.2));
     }
-    for (let i = 0; i < V.rocks; i++) rock(this.r(-295, 295), this.r(-295, 295), this.r(0.8, 2.6));
-    for (let i = 0; i < (MAP.terrain.river ? 60 : 0); i++) {
-      const z = this.r(-295, 295), x = riverX(z) + (this.rng() < 0.5 ? -1 : 1) * this.r(7, 15);
+    // counts in a map definition are for a 600 m square; bigger battlefields get proportionally more
+    const area = (MAP_HALF / 300) ** 2, L = MAP_HALF - 5;
+    for (let i = 0; i < V.rocks * area; i++) rock(this.r(-L, L), this.r(-L, L), this.r(0.8, 2.6));
+    for (let i = 0; i < (MAP.terrain.river ? 60 * Math.sqrt(area) : 0); i++) {
+      const z = this.r(-L, L), x = riverX(z) + (this.rng() < 0.5 ? -1 : 1) * this.r(7, 15);
       const y = t.heightAt(x, z), s = this.r(0.6, 1.8), g = this.r(0.8, 1.0);
       if (Math.abs(z - BRIDGE.z) < 8) continue;
       this.addInst('rock', x, y - s * 0.15, z, s, 0.7, this.r(0, 6), g, g, g);
     }
-    for (let i = 0; i < V.bushes; i++) {
-      const x = this.r(-298, 298), z = this.r(-298, 298);
+    for (let i = 0; i < V.bushes * area; i++) {
+      const x = this.r(-L, L), z = this.r(-L, L);
       if (!t.isWild(x, z) || this.nav.isBlocked(x, z)) continue;
       const y = t.heightAt(x, z);
       if (y < 0.9) continue;
       const g = this.r(0.8, 1.25);
       this.addInst('bush', x, y - 0.1, z, this.r(0.8, 1.7), this.r(0.8, 1.2), this.r(0, 6), g * vt[0], g * vt[1], g * 0.9 * vt[2]);
     }
-    for (let i = 0; i < V.grass; i++) {
-      const x = this.r(-298, 298), z = this.r(-298, 298);
+    for (let i = 0; i < V.grass * area; i++) {
+      const x = this.r(-L, L), z = this.r(-L, L);
       if (!t.isWild(x, z)) continue;
       const y = t.heightAt(x, z);
       if (y < 0.9) continue;
@@ -960,13 +1301,31 @@ export class WorldBuilder {
     reed.prim(UNIT.cyl6, 0.1, 1.25, 0.02, 0.07, 0.26, 0.07, 0x5a4630);
     const stump = new GeoAcc().prim(UNIT.cyl6, 0, 0.25, 0, 0.62, 0.6, 0.62, 0x5b4630).prim(UNIT.cyl6, 0, 0.56, 0, 0.54, 0.04, 0.54, 0xb89a6a).prim(UNIT.cone4, 0.34, 0.1, 0.1, 0.3, 0.3, 0.3, 0x4f3d2a, 0, 0.6, -1.1);
     const log = new GeoAcc().prim(UNIT.cyl6, 0, 0.2, 0, 0.44, 3.4, 0.44, 0x5e4a34, 0, 0, Math.PI / 2).prim(UNIT.cyl6, 1.72, 0.2, 0, 0.4, 0.04, 0.4, 0xb89a6a, 0, 0, Math.PI / 2).prim(UNIT.cyl6, -0.5, 0.42, 0.1, 0.12, 0.7, 0.12, 0x4f3d2a, 0.5, 0, 0.3);
-    return { pebble: pebble.build(), flower: flower.build(), reed: reed.build(), stump: stump.build(), log: log.build(), snowpine: snowpine.build(), palm: palm.build(), cactus: cactus.build(), dead: dead.build(), pine: pine.build(), broad: broad.build(), rock: rock.build(), bush: bush.build(), grass: grass.build(), hay: hay.build() };
+    // alpine fir: tall and narrow, dark blue-green, many short tiers
+    const fir = new GeoAcc();
+    fir.prim(UNIT.cyl6, 0, 1.2, 0, 0.34, 2.6, 0.34, 0x4a3a2a);
+    for (let i = 0; i < 5; i++) fir.prim(UNIT.cone, 0, 2.6 + i * 1.45, 0, 2.7 - i * 0.42, 2.2, 2.7 - i * 0.42, [0x23463a, 0x284d3f, 0x2c5444, 0x305a48, 0x35614c][i]);
+    // olive: short, split grey trunk and a low silvery crown
+    const olive = new GeoAcc();
+    olive.prim(UNIT.cyl6, -0.25, 0.8, 0, 0.42, 1.8, 0.42, 0x6b6052, 0, 0, 0.25).prim(UNIT.cyl6, 0.3, 0.9, 0.1, 0.36, 1.9, 0.36, 0x625848, 0.1, 0, -0.35);
+    olive.prim(UNIT.ico, 0, 2.5, 0, 3.4, 1.6, 3.2, 0x7d8a5c).prim(UNIT.ico, 0.9, 2.2, 0.5, 2.0, 1.2, 2.0, 0x8a9668, 0.3, 1).prim(UNIT.ico, -1.0, 2.3, -0.4, 2.2, 1.3, 2.1, 0x72805a, 0.2, 2);
+    // cypress: a dark narrow column
+    const cypress = new GeoAcc();
+    cypress.prim(UNIT.cyl6, 0, 0.5, 0, 0.3, 1.2, 0.3, 0x4a3c2c).prim(UNIT.ico, 0, 3.8, 0, 1.5, 6.6, 1.5, 0x2a4a2c).prim(UNIT.ico, 0, 6.7, 0, 0.9, 2.4, 0.9, 0x2f522f);
+    // rainforest giant: buttress roots, a tall bare trunk and a broad flat canopy in layers
+    const jungle = new GeoAcc();
+    jungle.prim(UNIT.cyl6, 0, 4.5, 0, 0.75, 9, 0.75, 0x6e604c);
+    for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; jungle.prim(UNIT.prism, Math.cos(a) * 0.7, 0.9, Math.sin(a) * 0.7, 0.25, 1.8, 1.6, 0x655844, 0, -a, 0); }
+    jungle.prim(UNIT.ico, 0, 9.6, 0, 8.2, 2.6, 7.6, 0x2f6a2a).prim(UNIT.ico, 1.8, 8.6, 1.2, 4.6, 2.0, 4.6, 0x3a7a30, 0.2, 1).prim(UNIT.ico, -2.0, 8.9, -1.0, 4.8, 2.1, 4.4, 0x28602a, 0.1, 2).prim(UNIT.ico, 0.4, 11, -0.3, 4.4, 1.6, 4.4, 0x36782e);
+    for (let i = 0; i < 5; i++) { const a = i * 1.26; jungle.prim(UNIT.cyl6, Math.cos(a) * 2.6, 6.4, Math.sin(a) * 2.6, 0.06, 4.2, 0.06, 0x3f5a2a); } // hanging vines
+    return { fir: fir.build(), olive: olive.build(), cypress: cypress.build(), jungle: jungle.build(), pebble: pebble.build(), flower: flower.build(), reed: reed.build(), stump: stump.build(), log: log.build(), snowpine: snowpine.build(), palm: palm.build(), cactus: cactus.build(), dead: dead.build(), pine: pine.build(), broad: broad.build(), rock: rock.build(), bush: bush.build(), grass: grass.build(), hay: hay.build() };
   }
 
   private buildInstances() {
     const protos = this.protos();
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), c = new THREE.Color();
-    const SECT = 160, SN = 5;
+    // vegetation is split into 160 m sectors so each can be culled on its own; bigger battlefields get more of them
+    const SECT = 160, SN = Math.ceil((WORLD_HALF * 2) / SECT);
     for (const type of Object.keys(this.inst)) {
       const data = this.inst[type];
       const groups = new Map<number, number[]>();

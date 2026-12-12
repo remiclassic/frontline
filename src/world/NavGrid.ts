@@ -1,30 +1,78 @@
 import { MAP_HALF } from './Layout';
 
 const CELL = 4;
-const N = (MAP_HALF * 2) / CELL;
 const SQRT2 = Math.SQRT2;
 
 /** Coarse grid + A* used by AI soldiers. Buildings are blocked as whole footprints. */
 export class NavGrid {
-  blocked = new Uint8Array(N * N);
+  /** cells per side and half the side length; follow the active map's size at clear() */
+  N = (MAP_HALF * 2) / CELL;
+  half = MAP_HALF;
+  blocked = new Uint8Array(this.N * this.N);
   /** obstacles grown by one cell, for vehicles; built on first use */
   private wideGrid: Uint8Array<ArrayBuffer> | null = null;
   private cur: Uint8Array<ArrayBuffer> = this.blocked;
-  cost = new Float32Array(N * N).fill(1);
-  private g = new Float32Array(N * N);
-  private parent = new Int32Array(N * N);
-  private mark = new Uint32Array(N * N);
-  private closed = new Uint32Array(N * N);
+  cost = new Float32Array(this.N * this.N).fill(1);
+  private g = new Float32Array(this.N * this.N);
+  private parent = new Int32Array(this.N * this.N);
+  private mark = new Uint32Array(this.N * this.N);
+  private closed = new Uint32Array(this.N * this.N);
   private run = 1;
   private heap: number[] = [];
-  private f = new Float32Array(N * N);
+  private f = new Float32Array(this.N * this.N);
   /** footprints kept for drawing on the tactical map: x, z, hx, hz, yaw */
   footprints: number[][] = [];
 
-  clear() { this.blocked.fill(0); this.cost.fill(1); this.footprints = []; this.wideGrid = null; }
+  /** cells blocked by the battlefield itself, kept once things start being built during a battle */
+  private stat: Uint8Array | null = null;
+  /** how many battle structures cover each cell */
+  private dyn: Uint8Array | null = null;
+  /** bumped on every change made during a battle, so AI can re-plan routes that crossed it */
+  version = 0;
 
-  ci(x: number) { const i = Math.floor((x + MAP_HALF) / CELL); return i < 0 ? 0 : i >= N ? N - 1 : i; }
-  cx(i: number) { return -MAP_HALF + (i + 0.5) * CELL; }
+  clear() {
+    if (this.half !== MAP_HALF) {
+      this.half = MAP_HALF; this.N = Math.round((MAP_HALF * 2) / CELL);
+      const n = this.N * this.N;
+      this.blocked = new Uint8Array(n); this.cur = this.blocked; this.cost = new Float32Array(n);
+      this.g = new Float32Array(n); this.parent = new Int32Array(n); this.mark = new Uint32Array(n); this.closed = new Uint32Array(n); this.f = new Float32Array(n);
+    }
+    this.blocked.fill(0); this.cost.fill(1); this.footprints = []; this.wideGrid = null; this.stat = null; this.dyn = null; this.version++; }
+
+  /** Block the footprint of something built during a battle. Returns the cells it covers, to hand back to removeDynamic. */
+  addDynamic(x: number, z: number, hx: number, hz: number, yaw: number): number[] {
+    if (!this.stat) { this.stat = this.blocked.slice(); this.dyn = new Uint8Array(this.N * this.N); }
+    const c = Math.cos(yaw), s = Math.sin(yaw), out: number[] = [];
+    const ex = Math.abs(hx * c) + Math.abs(hz * s) + 2, ez = Math.abs(hx * s) + Math.abs(hz * c) + 2;
+    for (let j = this.ci(z - ez); j <= this.ci(z + ez); j++) for (let i = this.ci(x - ex); i <= this.ci(x + ex); i++) {
+      const dx = this.cx(i) - x, dz = this.cx(j) - z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      // thin walls still close one full row of cells, so nothing is planned straight through them
+      if (Math.abs(lx) < Math.max(hx + 0.6, CELL / 2 + 0.01) && Math.abs(lz) < Math.max(hz + 0.6, CELL / 2 + 0.01)) { const k = j * this.N + i; this.dyn![k] = Math.min(255, this.dyn![k] + 1); this.blocked[k] = 1; out.push(k); }
+    }
+    if (out.length) {
+      this.version++;
+      // grow into the vehicle grid at once; the battle re-bakes it properly a moment later
+      const w = this.wideGrid;
+      if (w) for (const k of out) { const i = k % this.N, j = (k / this.N) | 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < this.N && nj < this.N) w[nj * this.N + ni] = 1; } }
+    }
+    return out;
+  }
+  removeDynamic(cells: number[] | undefined) {
+    if (!cells?.length || !this.dyn || !this.stat) return;
+    for (const k of cells) { if (this.dyn[k]) this.dyn[k]--; if (!this.dyn[k]) this.blocked[k] = this.stat[k]; }
+    this.version++;
+  }
+  /** Forget everything built in the last battle. */
+  clearDynamic() {
+    if (!this.stat) return;
+    this.blocked.set(this.stat); this.stat = null; this.dyn = null; this.version++;
+  }
+  /** Cells currently closed by battle structures (for tests and the debug view). */
+  dynamicCount() { let n = 0; if (this.dyn) for (let k = 0; k < this.dyn.length; k++) if (this.dyn[k]) n++; return n; }
+
+  ci(x: number) { const i = Math.floor((x + this.half) / CELL); return i < 0 ? 0 : i >= this.N ? this.N - 1 : i; }
+  cx(i: number) { return -this.half + (i + 0.5) * CELL; }
 
   blockRect(x: number, z: number, hx: number, hz: number, yaw: number, draw = true) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -33,7 +81,7 @@ export class NavGrid {
     for (let j = this.ci(z - ez); j <= this.ci(z + ez); j++) for (let i = this.ci(x - ex); i <= this.ci(x + ex); i++) {
       const dx = this.cx(i) - x, dz = this.cx(j) - z;
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
-      if (Math.abs(lx) < hx + pad && Math.abs(lz) < hz + pad) this.blocked[j * N + i] = 1;
+      if (Math.abs(lx) < hx + pad && Math.abs(lz) < hz + pad) this.blocked[j * this.N + i] = 1;
     }
     if (draw) this.footprints.push([x, z, hx, hz, yaw]);
   }
@@ -45,37 +93,37 @@ export class NavGrid {
     for (const c of obstacles) {
       const gy = heightAt(c.x, c.z);
       if (c.y0 > gy + 0.5 || c.y1 < gy + 0.55) continue; // floating decks and ankle-high kerbs do not stop a vehicle
-      for (let j = this.ci(c.bz0 - 1.3); j <= this.ci(c.bz1 + 1.3); j++) for (let i = this.ci(c.bx0 - 1.3); i <= this.ci(c.bx1 + 1.3); i++) w[j * N + i] = 1;
+      for (let j = this.ci(c.bz0 - 1.3); j <= this.ci(c.bz1 + 1.3); j++) for (let i = this.ci(c.bx0 - 1.3); i <= this.ci(c.bx1 + 1.3); i++) w[j * this.N + i] = 1;
     }
   }
 
   private wide() {
     if (this.wideGrid) return this.wideGrid;
-    const w = new Uint8Array(N * N), b = this.blocked;
+    const w = new Uint8Array(this.N * this.N), b = this.blocked;
     this.wideGrid = w;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    for (let j = 0; j < this.N; j++) for (let i = 0; i < this.N; i++) {
       let hit = 0;
       for (let dj = -1; dj <= 1 && !hit; dj++) for (let di = -1; di <= 1; di++) {
         const ni = i + di, nj = j + dj;
-        if (ni >= 0 && nj >= 0 && ni < N && nj < N && b[nj * N + ni]) { hit = 1; break; }
+        if (ni >= 0 && nj >= 0 && ni < this.N && nj < this.N && b[nj * this.N + ni]) { hit = 1; break; }
       }
-      w[j * N + i] = hit;
+      w[j * this.N + i] = hit;
     }
     return w;
   }
 
-  setCost(x: number, z: number, c: number) { this.cost[this.ci(z) * N + this.ci(x)] = c; }
-  isBlocked(x: number, z: number) { return this.blocked[this.ci(z) * N + this.ci(x)] === 1; }
+  setCost(x: number, z: number, c: number) { this.cost[this.ci(z) * this.N + this.ci(x)] = c; }
+  isBlocked(x: number, z: number) { return this.blocked[this.ci(z) * this.N + this.ci(x)] === 1; }
 
   /** Nearest unblocked cell centre to (x, z). */
   nearestFree(x: number, z: number): [number, number] {
     const ci = this.ci(x), cj = this.ci(z);
-    if (!this.cur[cj * N + ci]) return [x, z];
+    if (!this.cur[cj * this.N + ci]) return [x, z];
     for (let r = 1; r < 12; r++) {
       for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
-        if (i < 0 || j < 0 || i >= N || j >= N) continue;
+        if (i < 0 || j < 0 || i >= this.N || j >= this.N) continue;
         if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
-        if (!this.cur[j * N + i]) return [this.cx(i), this.cx(j)];
+        if (!this.cur[j * this.N + i]) return [this.cx(i), this.cx(j)];
       }
     }
     return [x, z];
@@ -87,7 +135,7 @@ export class NavGrid {
     let wet = 0;
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
-      const k = this.ci(az + (bz - az) * t) * N + this.ci(ax + (bx - ax) * t);
+      const k = this.ci(az + (bz - az) * t) * this.N + this.ci(ax + (bx - ax) * t);
       if (this.cur[k]) return false;
       if (this.cost[k] > 1.5) wet++;
     }
@@ -134,7 +182,7 @@ export class NavGrid {
     [sx, sz] = this.nearestFree(sx, sz);
     [tx, tz] = this.nearestFree(tx, tz);
     const si = this.ci(sx), sj = this.ci(sz), ti = this.ci(tx), tj = this.ci(tz);
-    const start = sj * N + si, goal = tj * N + ti;
+    const start = sj * this.N + si, goal = tj * this.N + ti;
     if (start === goal) return [tx, tz];
     const run = ++this.run;
     const { g, parent, mark, closed, f, cost } = this, blocked = this.cur;
@@ -142,21 +190,21 @@ export class NavGrid {
     g[start] = 0; parent[start] = -1; mark[start] = run; f[start] = 0;
     this.push(start);
     let found = false, expanded = 0;
-    const cap = this.cur === this.blocked ? 9000 : N * N;
+    const cap = this.cur === this.blocked ? Math.max(9000, (this.N * this.N) >> 3) : this.N * this.N;
     while (this.heap.length && expanded < cap) {
       const k = this.pop();
       if (closed[k] === run) continue;
       closed[k] = run;
       if (k === goal) { found = true; break; }
       expanded++;
-      const ki = k % N, kj = (k / N) | 0;
+      const ki = k % this.N, kj = (k / this.N) | 0;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue;
         const ni = ki + di, nj = kj + dj;
-        if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
-        const nk = nj * N + ni;
+        if (ni < 0 || nj < 0 || ni >= this.N || nj >= this.N) continue;
+        const nk = nj * this.N + ni;
         if (blocked[nk] || closed[nk] === run) continue;
-        if (di && dj && (blocked[kj * N + ni] || blocked[nj * N + ki])) continue;
+        if (di && dj && (blocked[kj * this.N + ni] || blocked[nj * this.N + ki])) continue;
         const ng = g[k] + (di && dj ? SQRT2 : 1) * cost[nk];
         if (mark[nk] !== run || ng < g[nk]) {
           g[nk] = ng; parent[nk] = k; mark[nk] = run;
@@ -176,9 +224,9 @@ export class NavGrid {
     while (i < cells.length) {
       let far = i;
       for (let j = Math.min(cells.length - 1, i + 14); j > i; j--) {
-        if (this.lineFree(ax, az, this.cx(cells[j] % N), this.cx((cells[j] / N) | 0))) { far = j; break; }
+        if (this.lineFree(ax, az, this.cx(cells[j] % this.N), this.cx((cells[j] / this.N) | 0))) { far = j; break; }
       }
-      ax = this.cx(cells[far] % N); az = this.cx((cells[far] / N) | 0);
+      ax = this.cx(cells[far] % this.N); az = this.cx((cells[far] / this.N) | 0);
       out.push(ax, az);
       i = far + 1;
     }

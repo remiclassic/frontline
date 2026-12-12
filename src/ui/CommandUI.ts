@@ -1,3 +1,4 @@
+import { MAP_HALF } from '../world/Layout';
 import type { Game } from '../Game';
 import type { Match, Mark } from '../sim/Match';
 import { compState, COMP_NAME, type Vehicle } from '../sim/Vehicle';
@@ -276,7 +277,7 @@ export class CommandUI {
   }
 
   /** Reference under the cursor, shown beside the zoom buttons of whichever map is open. */
-  hoverRef(id: string, e: MouseEvent) { const m = this.m, v = this.viewFor(id); if (m && v) { const [x, z] = v.toWorld(e); $(id + 'Ref').textContent = Math.abs(x) <= 300 && Math.abs(z) <= 300 ? `${m.gridRef(x, z)} · ${Math.round(m.terrain.heightAt(x, z))} m` : ''; } }
+  hoverRef(id: string, e: MouseEvent) { const m = this.m, v = this.viewFor(id); if (m && v) { const [x, z] = v.toWorld(e); $(id + 'Ref').textContent = Math.abs(x) <= MAP_HALF && Math.abs(z) <= MAP_HALF ? `${m.gridRef(x, z)} · ${Math.round(m.terrain.heightAt(x, z))} m` : ''; } }
 
   // ------------------------------------------------------------------ squad management
 

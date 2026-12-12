@@ -1,5 +1,6 @@
 import { CLASS_IDS, MODE_IDS, SQUAD_KINDS, MAX_SQUAD_SIZE, MAX_SQUADS, type ClassId, type GameMode, type SquadKind, type Weather, type TimeOfDay, type Difficulty, type BattleConfig, DEFAULT_BATTLE } from '../config';
 import { BATTLEGROUP_IDS, type BattlegroupId } from './Battlegroups';
+import { factionPair, type FactionId } from './Factions';
 import type { VehicleType } from './Vehicle';
 import type { Match } from './Match';
 import type { Verdict } from './Modes';
@@ -13,7 +14,10 @@ import type { Vehicle } from './Vehicle';
  */
 export interface ScenarioSquad { name?: string; kind: SquadKind; roles: ClassId[]; /** held back until this reinforcement wave (index into waves) */ wave?: number; }
 export type GoalKind = 'capture' | 'hold' | 'destroy' | 'eliminate' | 'survive';
-export interface ScenarioGoal { team: 0 | 1; kind: GoalKind; /** objective letter for capture and hold */ obj?: string; seconds?: number; count?: number; text?: string; }
+export interface ScenarioGoal {
+  team: 0 | 1; kind: GoalKind; /** objective letter for capture and hold */ obj?: string; seconds?: number; count?: number; text?: string;
+  /** an optional goal earns a bonus but is not needed to win */ optional?: boolean;
+}
 export type EventKind = 'message' | 'weather' | 'tickets' | 'supplies';
 export interface ScenarioEvent { at: number; kind: EventKind; team?: 0 | 1; amount?: number; text?: string; weather?: Weather; }
 export interface ScenarioWave { at: number; team: 0 | 1; tickets: number; text?: string; }
@@ -37,6 +41,14 @@ export interface Scenario {
   events: ScenarioEvent[];
   waves: ScenarioWave[];
   victory: Victory[];
+  /** faction of each side (west, east); omitted = the original two. Looks and radio only. */
+  factions?: [FactionId, FactionId];
+  /** briefing shown before the battle: situation, intent, what to watch for */
+  briefing?: string;
+  /** how hard it is meant to be for the player, 1 (gentle) to 5 (brutal); for the content browser */
+  rating?: number;
+  /** who holds an objective at the start, by letter: 0 or 1 for a side, -1 for nobody. Others start as the mode sets them. */
+  owners?: Record<string, -1 | 0 | 1>;
 }
 
 const VEH: VehicleType[] = ['rover', 'apc', 'truck', 'atv', 'medic', 'tank', 'heli', 'boat'];
@@ -105,6 +117,7 @@ export function validateScenario(raw: unknown): { sc: Scenario | null; errors: s
     if (g.kind === 'hold' || g.kind === 'survive') goal.seconds = Math.round(num(g.seconds, 120, 10, 3600));
     if (g.kind === 'destroy' || g.kind === 'eliminate') goal.count = Math.round(num(g.count, 3, 1, 500));
     if (g.text) goal.text = str(g.text, 120);
+    if (g.optional === true) goal.optional = true;
     sc.goals.push(goal);
   });
   arr(r.events).slice(0, 40).forEach((e: any) => {
@@ -119,8 +132,17 @@ export function validateScenario(raw: unknown): { sc: Scenario | null; errors: s
   sc.events.sort((a, b) => a.at - b.at);
   arr(r.victory).slice(0, 6).forEach((v: any) => { if (v && ['goals', 'time', 'tickets'].includes(v.when)) sc.victory.push({ team: team(v.team), when: v.when }); });
   if (!sc.victory.length) { sc.victory = b.victory; warnings.push('No victory conditions: tickets decide.'); }
-  for (const v of sc.victory) if (v.when === 'goals' && !sc.goals.some((g) => g.team === v.team)) warnings.push(`Side ${v.team + 1} wins by goals but has none.`);
+  for (const v of sc.victory) if (v.when === 'goals' && !sc.goals.some((g) => g.team === v.team && !g.optional)) warnings.push(`Side ${v.team + 1} wins by goals but has none that are required.`);
   if (sc.victory.filter((v) => v.when === 'time').length > 1) errors.push('Only one side can win when time runs out.');
+  // added in 0.6: all optional, so older files load unchanged
+  if (r.factions !== undefined) { const f = arr(r.factions); sc.factions = factionPair([f[0], f[1]] as string[]); if (f[0] !== sc.factions[0] || f[1] !== sc.factions[1]) warnings.push('Unknown or matching factions were replaced.'); }
+  if (r.briefing !== undefined) { const t = typeof r.briefing === 'string' ? r.briefing.replace(/[<>&"`]/g, '').trim().slice(0, 900) : ''; if (t) sc.briefing = t; }
+  if (r.rating !== undefined) sc.rating = Math.round(num(r.rating, 3, 1, 5));
+  if (r.owners && typeof r.owners === 'object' && !Array.isArray(r.owners)) {
+    const own: Record<string, -1 | 0 | 1> = {};
+    for (const [k, v] of Object.entries(r.owners as Record<string, unknown>).slice(0, 12)) { const id = str(k, 2).toUpperCase(); if (/^[A-Z][0-9]?$/.test(id) && (v === -1 || v === 0 || v === 1)) own[id] = v; }
+    if (Object.keys(own).length) sc.owners = own;
+  }
   return { sc: errors.length ? null : sc, errors, warnings };
 }
 
@@ -128,13 +150,20 @@ export function validateScenario(raw: unknown): { sc: Scenario | null; errors: s
 export function checkAgainstMap(sc: Scenario, objectiveIds: string[]): string[] {
   const out: string[] = [];
   for (const g of sc.goals) if (g.obj && !objectiveIds.includes(g.obj)) out.push(`Goal "${GOAL_NAMES[g.kind]}" names objective ${g.obj}, which this battlefield does not have.`);
+  for (const k of Object.keys(sc.owners ?? {})) if (!objectiveIds.includes(k)) out.push(`Starting owner given for objective ${k}, which this battlefield does not have.`);
   return out;
 }
 
 /** The battle settings a scenario plays with. */
 export function scenarioBattle(sc: Scenario): BattleConfig {
   const size = Math.max(sc.squads[0].reduce((a, q) => a + q.roles.length, 0), sc.squads[1].reduce((a, q) => a + q.roles.length, 0));
-  return { ...DEFAULT_BATTLE, map: sc.map, layer: sc.layer, mode: sc.mode, minutes: sc.minutes, difficulty: sc.difficulty, weather: sc.weather, time: sc.time, battlegroups: [...sc.battlegroups], tickets: Math.max(sc.tickets[0], sc.tickets[1]), teamSize: Math.max(2, Math.min(50, size || sc.teamSize)), vehicles: !(sc.vehicles && sc.vehicles.length === 0) };
+  return { ...DEFAULT_BATTLE, map: sc.map, layer: sc.layer, mode: sc.mode, minutes: sc.minutes, difficulty: sc.difficulty, weather: sc.weather, time: sc.time, battlegroups: [...sc.battlegroups], factions: sc.factions ? [...sc.factions] : [...DEFAULT_BATTLE.factions!] as [string, string], tickets: Math.max(sc.tickets[0], sc.tickets[1]), teamSize: Math.max(2, Math.min(50, size || sc.teamSize)), vehicles: !(sc.vehicles && sc.vehicles.length === 0) };
+}
+
+/** A goal in words: its own text if it has one, otherwise made from its kind. */
+export function goalText(g: ScenarioGoal) {
+  if (g.text) return g.text;
+  return g.kind === 'capture' ? `Capture ${g.obj}` : g.kind === 'hold' ? `Hold ${g.obj} for ${Math.round(g.seconds! / 60 * 10) / 10} min` : g.kind === 'destroy' ? `Destroy ${g.count} enemy vehicles` : g.kind === 'eliminate' ? `Defeat ${g.count} enemy soldiers` : `Hold out for ${Math.round(g.seconds! / 60 * 10) / 10} min`;
 }
 
 export interface GoalState { done: boolean; progress: number; }
@@ -193,17 +222,30 @@ export class ScenarioRunner {
     } else if (e.kind === 'weather' && e.weather) { m.battle.weather = e.weather; m.ev.emit('weatherChange', e.weather); if (e.text) this.say(m.player.team, e.text); }
   }
 
-  goalText(g: ScenarioGoal) {
-    if (g.text) return g.text;
-    return g.kind === 'capture' ? `Capture ${g.obj}` : g.kind === 'hold' ? `Hold ${g.obj} for ${Math.round(g.seconds! / 60 * 10) / 10} min` : g.kind === 'destroy' ? `Destroy ${g.count} enemy vehicles` : g.kind === 'eliminate' ? `Defeat ${g.count} enemy soldiers` : `Hold out for ${Math.round(g.seconds! / 60 * 10) / 10} min`;
-  }
+  goalText(g: ScenarioGoal) { return goalText(g); }
   /** One line per goal of a side, for the HUD and briefings. */
-  goalLines(team: number) { return this.sc.goals.map((g, i) => ({ g, st: this.goals[i] })).filter((q) => q.g.team === team).map((q) => `${q.st.done ? '✓' : '○'} ${this.goalText(q.g)}${!q.st.done && q.st.progress > 0 && q.g.kind !== 'capture' ? ` ${Math.floor(q.st.progress * 100)}%` : ''}`); }
+  /** How many of a side's goals are done: [required done, required], [optional done, optional]. */
+  tally(team: number): [[number, number], [number, number]] {
+    const all = this.sc.goals.map((g, i) => ({ g, st: this.goals[i] })).filter((q) => q.g.team === team);
+    const req = all.filter((q) => !q.g.optional), opt = all.filter((q) => q.g.optional);
+    return [[req.filter((q) => q.st.done).length, req.length], [opt.filter((q) => q.st.done).length, opt.length]];
+  }
+  /** The marker tag for an objective a goal names: what the player's side has to do there, if anything is left. */
+  tag(obj: string, team: number): string {
+    for (let i = 0; i < this.sc.goals.length; i++) {
+      const g = this.sc.goals[i];
+      if (g.obj !== obj || this.goals[i].done) continue;
+      if (g.team === team) return (g.kind === 'hold' ? 'HOLD' : 'TAKE') + (g.optional ? '?' : '');
+      if (!g.optional) return 'DEFEND';
+    }
+    return '';
+  }
+  goalLines(team: number) { return this.sc.goals.map((g, i) => ({ g, st: this.goals[i] })).filter((q) => q.g.team === team).map((q) => `${q.st.done ? '✓' : '○'} ${q.g.optional ? '(optional) ' : ''}${this.goalText(q.g)}${!q.st.done && q.st.progress > 0 && q.g.kind !== 'capture' ? ` ${Math.floor(q.st.progress * 100)}%` : ''}`); }
 
   verdict(): Verdict | null {
     const m = this.m;
     for (const v of this.sc.victory) {
-      if (v.when === 'goals') { const mine = this.sc.goals.map((g, i) => ({ g, st: this.goals[i] })).filter((q) => q.g.team === v.team); if (mine.length && mine.every((q) => q.st.done)) return { winner: v.team, reason: 'Mission goals complete' }; }
+      if (v.when === 'goals') { const mine = this.sc.goals.map((g, i) => ({ g, st: this.goals[i] })).filter((q) => q.g.team === v.team && !q.g.optional); if (mine.length && mine.every((q) => q.st.done)) return { winner: v.team, reason: 'Mission goals complete' }; }
       else if (v.when === 'tickets' && m.tickets[1 - v.team] <= 0) return { winner: v.team, reason: 'Enemy out of reinforcements' };
       else if (v.when === 'time' && m.time >= m.duration) return { winner: v.team, reason: 'Held until the end' };
     }

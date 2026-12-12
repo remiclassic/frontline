@@ -6,7 +6,6 @@ import { WORLD_HALF, MAP_HALF, WATER_Y, MAP, heightFn, riverX, roadDist, trenchD
 import type { PaletteKey } from './MapDef';
 
 const G = 2.5;
-const N = Math.round((WORLD_HALF * 2) / G) + 1;
 const CHUNK_CELLS = 40;
 
 const col = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
@@ -29,26 +28,37 @@ function mix(a: number[], b: number[], t: number) {
 
 /** Heightfield terrain: owns height data, biome colours and chunked render meshes. */
 export class Terrain {
-  heights = new Float32Array(N * N);
-  colors = new Float32Array(N * N * 3);
-  readonly n = N;
+  /** vertices per side and half the side length of the generated area; set from the active map by generate() */
+  N = Math.round((WORLD_HALF * 2) / G) + 1;
+  half = WORLD_HALF;
+  heights = new Float32Array(this.N * this.N);
+  colors = new Float32Array(this.N * this.N * 3);
+  get n() { return this.N; }
   readonly step = G;
-  meshes: THREE.Mesh[] = [];
+  /** one per chunk: a Mesh, or on battlefields over 600 m a THREE.LOD holding the full and the half-detail mesh */
+  meshes: THREE.Object3D[] = [];
+  /** beyond this distance a chunk of a large battlefield is drawn at half detail */
+  static LOD_DIST = 240;
 
   generate() {
     loadPalette();
-    const h = this.heights;
-    for (let j = 0; j < N; j++) {
-      const z = -WORLD_HALF + j * G;
-      for (let i = 0; i < N; i++) h[j * N + i] = heightFn(-WORLD_HALF + i * G, z);
+    // the generated area follows the active map's size (WORLD_HALF is set by setActiveMap)
+    if (this.half !== WORLD_HALF) {
+      this.half = WORLD_HALF; this.N = Math.round((WORLD_HALF * 2) / G) + 1;
+      this.heights = new Float32Array(this.N * this.N); this.colors = new Float32Array(this.N * this.N * 3);
     }
-    for (let j = 0; j < N; j++) {
-      const z = -WORLD_HALF + j * G;
-      for (let i = 0; i < N; i++) {
-        const x = -WORLD_HALF + i * G;
-        const k = j * N + i;
-        const hx = h[j * N + Math.min(N - 1, i + 1)] - h[j * N + Math.max(0, i - 1)];
-        const hz = h[Math.min(N - 1, j + 1) * N + i] - h[Math.max(0, j - 1) * N + i];
+    const h = this.heights;
+    for (let j = 0; j < this.N; j++) {
+      const z = -this.half + j * G;
+      for (let i = 0; i < this.N; i++) h[j * this.N + i] = heightFn(-this.half + i * G, z);
+    }
+    for (let j = 0; j < this.N; j++) {
+      const z = -this.half + j * G;
+      for (let i = 0; i < this.N; i++) {
+        const x = -this.half + i * G;
+        const k = j * this.N + i;
+        const hx = h[j * this.N + Math.min(this.N - 1, i + 1)] - h[j * this.N + Math.max(0, i - 1)];
+        const hz = h[Math.min(this.N - 1, j + 1) * this.N + i] - h[Math.max(0, j - 1) * this.N + i];
         const slope = Math.hypot(hx, hz) / (2 * G);
         this.biome(x, z, h[k], slope);
         this.colors[k * 3] = tmp[0]; this.colors[k * 3 + 1] = tmp[1]; this.colors[k * 3 + 2] = tmp[2];
@@ -100,13 +110,13 @@ export class Terrain {
 
   /** Exact height of the rendered triangle surface. */
   heightAt(x: number, z: number): number {
-    let fx = (x + WORLD_HALF) / G, fz = (z + WORLD_HALF) / G;
-    if (fx < 0) fx = 0; else if (fx > N - 1.001) fx = N - 1.001;
-    if (fz < 0) fz = 0; else if (fz > N - 1.001) fz = N - 1.001;
+    let fx = (x + this.half) / G, fz = (z + this.half) / G;
+    if (fx < 0) fx = 0; else if (fx > this.N - 1.001) fx = this.N - 1.001;
+    if (fz < 0) fz = 0; else if (fz > this.N - 1.001) fz = this.N - 1.001;
     const i = fx | 0, j = fz | 0;
     fx -= i; fz -= j;
-    const h = this.heights, k = j * N + i;
-    const h00 = h[k], h10 = h[k + 1], h01 = h[k + N], h11 = h[k + N + 1];
+    const h = this.heights, k = j * this.N + i;
+    const h00 = h[k], h10 = h[k + 1], h01 = h[k + this.N], h11 = h[k + this.N + 1];
     if (fx + fz <= 1) return h00 + (h10 - h00) * fx + (h01 - h00) * fz;
     return h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
   }
@@ -133,12 +143,12 @@ export class Terrain {
   }
 
   dispose(scene: THREE.Scene) {
-    for (const m of this.meshes) { scene.remove(m); m.geometry.dispose(); release(m); }
+    for (const m of this.meshes) { scene.remove(m); m.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); release(m); }
     this.meshes.length = 0;
   }
 
   buildMeshes(scene: THREE.Scene) {
-    const chunks = Math.ceil((N - 1) / CHUNK_CELLS);
+    const chunks = Math.ceil((this.N - 1) / CHUNK_CELLS);
     for (let cj = 0; cj < chunks; cj++) for (let ci = 0; ci < chunks; ci++) { const mesh = this.buildChunk(ci, cj); scene.add(mesh); this.meshes.push(mesh); }
   }
 
@@ -147,36 +157,53 @@ export class Terrain {
    * while a brush stroke is in progress, instead of regenerating the whole battlefield.
    */
   patch(scene: THREE.Scene, x0: number, z0: number, x1: number, z1: number) {
-    const cl = (v: number) => (v < 0 ? 0 : v > N - 1 ? N - 1 : v);
-    const ia = cl(Math.floor((x0 + WORLD_HALF) / G) - 1), ib = cl(Math.ceil((x1 + WORLD_HALF) / G) + 1);
-    const ja = cl(Math.floor((z0 + WORLD_HALF) / G) - 1), jb = cl(Math.ceil((z1 + WORLD_HALF) / G) + 1);
+    const cl = (v: number) => (v < 0 ? 0 : v > this.N - 1 ? this.N - 1 : v);
+    const ia = cl(Math.floor((x0 + this.half) / G) - 1), ib = cl(Math.ceil((x1 + this.half) / G) + 1);
+    const ja = cl(Math.floor((z0 + this.half) / G) - 1), jb = cl(Math.ceil((z1 + this.half) / G) + 1);
     const h = this.heights;
-    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) h[j * N + i] = heightFn(-WORLD_HALF + i * G, -WORLD_HALF + j * G);
+    for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) h[j * this.N + i] = heightFn(-this.half + i * G, -this.half + j * G);
     for (let j = cl(ja - 1); j <= cl(jb + 1); j++) for (let i = cl(ia - 1); i <= cl(ib + 1); i++) {
-      const k = j * N + i;
-      const hx = h[j * N + Math.min(N - 1, i + 1)] - h[j * N + Math.max(0, i - 1)], hz = h[Math.min(N - 1, j + 1) * N + i] - h[Math.max(0, j - 1) * N + i];
-      this.biome(-WORLD_HALF + i * G, -WORLD_HALF + j * G, h[k], Math.hypot(hx, hz) / (2 * G));
+      const k = j * this.N + i;
+      const hx = h[j * this.N + Math.min(this.N - 1, i + 1)] - h[j * this.N + Math.max(0, i - 1)], hz = h[Math.min(this.N - 1, j + 1) * this.N + i] - h[Math.max(0, j - 1) * this.N + i];
+      this.biome(-this.half + i * G, -this.half + j * G, h[k], Math.hypot(hx, hz) / (2 * G));
       this.colors[k * 3] = tmp[0]; this.colors[k * 3 + 1] = tmp[1]; this.colors[k * 3 + 2] = tmp[2];
     }
-    const chunks = Math.ceil((N - 1) / CHUNK_CELLS), cc = (v: number) => Math.max(0, Math.min(chunks - 1, Math.floor(v / CHUNK_CELLS)));
+    const chunks = Math.ceil((this.N - 1) / CHUNK_CELLS), cc = (v: number) => Math.max(0, Math.min(chunks - 1, Math.floor(v / CHUNK_CELLS)));
     for (let cj = cc(ja - 2); cj <= cc(jb + 1); cj++) for (let ci = cc(ia - 2); ci <= cc(ib + 1); ci++) {
       const idx = cj * chunks + ci, old = this.meshes[idx];
       if (!old) continue;
-      scene.remove(old); old.geometry.dispose(); release(old);
+      scene.remove(old); old.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); release(old);
       const mesh = this.buildChunk(ci, cj);
       scene.add(mesh); this.meshes[idx] = mesh;
     }
   }
 
-  private buildChunk(ci: number, cj: number): THREE.Mesh {
+  /** A chunk: on the standard and smaller battlefields one full-detail mesh; on larger ones a LOD with a half-detail copy. */
+  private buildChunk(ci: number, cj: number): THREE.Object3D {
+    const full = this.chunkMesh(ci, cj, 1);
+    if (this.half <= 400) return full;
+    const lod = new THREE.LOD();
+    lod.addLevel(full, 0);
+    lod.addLevel(this.chunkMesh(ci, cj, 2), Terrain.LOD_DIST);
+    // LOD picks a level by its own position, so put it at the chunk's centre and the meshes back by the same amount
+    const c = full.geometry.boundingSphere!.center;
+    lod.position.copy(c);
+    for (const l of lod.levels) { l.object.position.set(-c.x, -c.y, -c.z); l.object.updateMatrix(); }
+    lod.updateMatrix(); lod.updateMatrixWorld(true);
+    return lod;
+  }
+
+  private chunkMesh(ci: number, cj: number, st: 1 | 2): THREE.Mesh {
     const mat = terrainMat;
-    const cells = N - 1;
+    const cells = this.N - 1;
     const h = this.heights, c = this.colors;
     const a = new THREE.Vector3(), b = new THREE.Vector3(), nrm = new THREE.Vector3();
     {
       const i0 = ci * CHUNK_CELLS, j0 = cj * CHUNK_CELLS;
       const i1 = Math.min(cells, i0 + CHUNK_CELLS), j1 = Math.min(cells, j0 + CHUNK_CELLS);
-      const tris = (i1 - i0) * (j1 - j0) * 2;
+      // half detail: every other vertex, plus a 4 m skirt round the edge so the seam with a full-detail neighbour never opens
+      const skirt = st > 1 ? ((i1 - i0) / st + (j1 - j0) / st) * 2 * 2 : 0;
+      const tris = ((i1 - i0) * (j1 - j0) * 2) / (st * st) + skirt;
       const pos = new Float32Array(tris * 9), nor = new Float32Array(tris * 9), colr = new Float32Array(tris * 9);
       let p = 0;
       const tri = (ia: number, ib: number, ic: number, seed: number) => {
@@ -184,7 +211,7 @@ export class Terrain {
         const vx: number[] = [], vy: number[] = [], vz: number[] = [];
         for (let q = 0; q < 3; q++) {
           const id = ids[q];
-          vx.push(-WORLD_HALF + (id % N) * G); vz.push(-WORLD_HALF + Math.floor(id / N) * G); vy.push(h[id]);
+          vx.push(-this.half + (id % this.N) * G); vz.push(-this.half + Math.floor(id / this.N) * G); vy.push(h[id]);
         }
         a.set(vx[1] - vx[0], vy[1] - vy[0], vz[1] - vz[0]);
         b.set(vx[2] - vx[0], vy[2] - vy[0], vz[2] - vz[0]);
@@ -202,10 +229,22 @@ export class Terrain {
           p += 3;
         }
       };
-      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+      const N = this.N, dj = N * st;
+      for (let j = j0; j < j1; j += st) for (let i = i0; i < i1; i += st) {
         const k = j * N + i;
-        tri(k, k + N, k + 1, 1);
-        tri(k + 1, k + N, k + N + 1, 2);
+        tri(k, k + dj, k + st, 1);
+        tri(k + st, k + dj, k + dj + st, 2);
+      }
+      if (st > 1) {
+        // skirt: each edge segment gets a quad hanging 4 m straight down, coloured like the edge
+        const wall = (ka: number, kb: number) => {
+          const ax = -this.half + (ka % N) * G, az = -this.half + Math.floor(ka / N) * G, bx = -this.half + (kb % N) * G, bz = -this.half + Math.floor(kb / N) * G;
+          const ay = h[ka], by = h[kb];
+          const quad = [[ax, ay, az, ka], [bx, by, bz, kb], [ax, ay - 4, az, ka], [bx, by, bz, kb], [bx, by - 4, bz, kb], [ax, ay - 4, az, ka]];
+          for (const [x, y, z, id] of quad) { pos[p] = x; pos[p + 1] = y; pos[p + 2] = z; nor[p] = 0; nor[p + 1] = 1; nor[p + 2] = 0; colr[p] = c[id * 3]; colr[p + 1] = c[id * 3 + 1]; colr[p + 2] = c[id * 3 + 2]; p += 3; }
+        };
+        for (let i = i0; i < i1; i += st) { wall(j0 * N + i, j0 * N + i + st); wall(j1 * N + i + st, j1 * N + i); }
+        for (let j = j0; j < j1; j += st) { wall((j + st) * N + i0, j * N + i0); wall(j * N + i1, (j + st) * N + i1); }
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -232,11 +271,11 @@ export class Terrain {
       const z = -MAP_HALF + ((py + 0.5) / size) * MAP_HALF * 2;
       for (let px = 0; px < size; px++) {
         const x = -MAP_HALF + ((px + 0.5) / size) * MAP_HALF * 2;
-        const fi = (x + WORLD_HALF) / G, fj = (z + WORLD_HALF) / G;
-        const i = Math.min(N - 2, fi | 0), j = Math.min(N - 2, fj | 0);
+        const fi = (x + this.half) / G, fj = (z + this.half) / G;
+        const i = Math.min(this.N - 2, fi | 0), j = Math.min(this.N - 2, fj | 0);
         const tx = fi - i, tz = fj - j;
-        const k = j * N + i;
-        const s = (o: number) => lerp(lerp(this.colors[k * 3 + o], this.colors[(k + 1) * 3 + o], tx), lerp(this.colors[(k + N) * 3 + o], this.colors[(k + N + 1) * 3 + o], tx), tz);
+        const k = j * this.N + i;
+        const s = (o: number) => lerp(lerp(this.colors[k * 3 + o], this.colors[(k + 1) * 3 + o], tx), lerp(this.colors[(k + this.N) * 3 + o], this.colors[(k + this.N + 1) * 3 + o], tx), tz);
         const hh = this.heightAt(x, z);
         const shade = 1 + (this.heightAt(x - 3, z - 3) - this.heightAt(x + 3, z + 3)) * 0.07;
         let r = s(0) * shade, g = s(1) * shade, b = s(2) * shade;

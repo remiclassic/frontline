@@ -17,25 +17,27 @@ export interface Collider {
 export interface RayHit { t: number; nx: number; ny: number; nz: number; mat: number; }
 
 const CELL = 8;
-const N = Math.ceil((WORLD_HALF * 2) / CELL);
 
 /** Static + dynamic obstacle set in a uniform grid. Used for movement, bullets and line of sight. */
 export class ColliderWorld {
-  private cells: (Collider[] | undefined)[] = new Array(N * N);
+  /** grid cells per side and half the side length; follow the active map's size at clear() */
+  private N = Math.ceil((WORLD_HALF * 2) / CELL);
+  private half = WORLD_HALF;
+  private cells: (Collider[] | undefined)[] = new Array(this.N * this.N);
   private stamp = 1;
   count = 0;
 
   /** every static collider, for one-off bakes such as the vehicle nav grid */
   all: Collider[] = [];
 
-  clear() { this.cells = new Array(N * N); this.all = []; this.count = 0; }
+  clear() { this.half = WORLD_HALF; this.N = Math.ceil((WORLD_HALF * 2) / CELL); this.cells = new Array(this.N * this.N); this.all = []; this.count = 0; }
 
   private insert(c: Collider) {
     this.all.push(c);
-    const x0 = Math.max(0, Math.floor((c.bx0 + WORLD_HALF) / CELL)), x1 = Math.min(N - 1, Math.floor((c.bx1 + WORLD_HALF) / CELL));
-    const z0 = Math.max(0, Math.floor((c.bz0 + WORLD_HALF) / CELL)), z1 = Math.min(N - 1, Math.floor((c.bz1 + WORLD_HALF) / CELL));
+    const x0 = Math.max(0, Math.floor((c.bx0 + this.half) / CELL)), x1 = Math.min(this.N - 1, Math.floor((c.bx1 + this.half) / CELL));
+    const z0 = Math.max(0, Math.floor((c.bz0 + this.half) / CELL)), z1 = Math.min(this.N - 1, Math.floor((c.bz1 + this.half) / CELL));
     for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
-      const k = iz * N + ix;
+      const k = iz * this.N + ix;
       (this.cells[k] ??= []).push(c);
     }
     this.count++;
@@ -58,10 +60,10 @@ export class ColliderWorld {
   remove(c: Collider) {
     const ai = this.all.lastIndexOf(c);
     if (ai >= 0) this.all.splice(ai, 1);
-    const x0 = Math.max(0, Math.floor((c.bx0 + WORLD_HALF) / CELL)), x1 = Math.min(N - 1, Math.floor((c.bx1 + WORLD_HALF) / CELL));
-    const z0 = Math.max(0, Math.floor((c.bz0 + WORLD_HALF) / CELL)), z1 = Math.min(N - 1, Math.floor((c.bz1 + WORLD_HALF) / CELL));
+    const x0 = Math.max(0, Math.floor((c.bx0 + this.half) / CELL)), x1 = Math.min(this.N - 1, Math.floor((c.bx1 + this.half) / CELL));
+    const z0 = Math.max(0, Math.floor((c.bz0 + this.half) / CELL)), z1 = Math.min(this.N - 1, Math.floor((c.bz1 + this.half) / CELL));
     for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
-      const l = this.cells[iz * N + ix];
+      const l = this.cells[iz * this.N + ix];
       if (!l) continue;
       const i = l.indexOf(c);
       if (i >= 0) l.splice(i, 1);
@@ -73,10 +75,10 @@ export class ColliderWorld {
   near(x: number, z: number, r: number, out: Collider[]) {
     out.length = 0;
     const st = ++this.stamp;
-    const x0 = Math.max(0, Math.floor((x - r + WORLD_HALF) / CELL)), x1 = Math.min(N - 1, Math.floor((x + r + WORLD_HALF) / CELL));
-    const z0 = Math.max(0, Math.floor((z - r + WORLD_HALF) / CELL)), z1 = Math.min(N - 1, Math.floor((z + r + WORLD_HALF) / CELL));
+    const x0 = Math.max(0, Math.floor((x - r + this.half) / CELL)), x1 = Math.min(this.N - 1, Math.floor((x + r + this.half) / CELL));
+    const z0 = Math.max(0, Math.floor((z - r + this.half) / CELL)), z1 = Math.min(this.N - 1, Math.floor((z + r + this.half) / CELL));
     for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
-      const l = this.cells[iz * N + ix];
+      const l = this.cells[iz * this.N + ix];
       if (!l) continue;
       for (let i = 0; i < l.length; i++) {
         const c = l[i];
@@ -91,10 +93,10 @@ export class ColliderWorld {
   /** Push a circle out of obstacles overlapping the vertical span [feetY + step, feetY + height]. Mutates p. */
   resolveCircle(p: { x: number; z: number }, radius: number, feetY: number, height: number, step = 0.45): boolean {
     let moved = false;
-    const x0 = Math.max(0, Math.floor((p.x - radius + WORLD_HALF) / CELL)), x1 = Math.min(N - 1, Math.floor((p.x + radius + WORLD_HALF) / CELL));
-    const z0 = Math.max(0, Math.floor((p.z - radius + WORLD_HALF) / CELL)), z1 = Math.min(N - 1, Math.floor((p.z + radius + WORLD_HALF) / CELL));
+    const x0 = Math.max(0, Math.floor((p.x - radius + this.half) / CELL)), x1 = Math.min(this.N - 1, Math.floor((p.x + radius + this.half) / CELL));
+    const z0 = Math.max(0, Math.floor((p.z - radius + this.half) / CELL)), z1 = Math.min(this.N - 1, Math.floor((p.z + radius + this.half) / CELL));
     for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
-      const l = this.cells[iz * N + ix];
+      const l = this.cells[iz * this.N + ix];
       if (!l) continue;
       for (let i = 0; i < l.length; i++) {
         const c = l[i];
@@ -139,9 +141,9 @@ export class ColliderWorld {
   /** Highest obstacle top under (x, z) that can be stood on from feetY (within step). */
   groundTop(x: number, z: number, feetY: number, step = 0.45): number {
     let best = -1e9;
-    const ix = Math.floor((x + WORLD_HALF) / CELL), iz = Math.floor((z + WORLD_HALF) / CELL);
-    if (ix < 0 || iz < 0 || ix >= N || iz >= N) return best;
-    const l = this.cells[iz * N + ix];
+    const ix = Math.floor((x + this.half) / CELL), iz = Math.floor((z + this.half) / CELL);
+    if (ix < 0 || iz < 0 || ix >= this.N || iz >= this.N) return best;
+    const l = this.cells[iz * this.N + ix];
     if (!l) return best;
     for (let i = 0; i < l.length; i++) {
       const c = l[i];
@@ -162,15 +164,15 @@ export class ColliderWorld {
     const st = ++this.stamp;
     let best = maxDist;
     let found = false;
-    let cx = Math.floor((ox + WORLD_HALF) / CELL), cz = Math.floor((oz + WORLD_HALF) / CELL);
+    let cx = Math.floor((ox + this.half) / CELL), cz = Math.floor((oz + this.half) / CELL);
     const stepX = dx > 0 ? 1 : -1, stepZ = dz > 0 ? 1 : -1;
     const tDX = dx !== 0 ? Math.abs(CELL / dx) : 1e30, tDZ = dz !== 0 ? Math.abs(CELL / dz) : 1e30;
-    let tMX = dx !== 0 ? ((cx + (dx > 0 ? 1 : 0)) * CELL - WORLD_HALF - ox) / dx : 1e30;
-    let tMZ = dz !== 0 ? ((cz + (dz > 0 ? 1 : 0)) * CELL - WORLD_HALF - oz) / dz : 1e30;
+    let tMX = dx !== 0 ? ((cx + (dx > 0 ? 1 : 0)) * CELL - this.half - ox) / dx : 1e30;
+    let tMZ = dz !== 0 ? ((cz + (dz > 0 ? 1 : 0)) * CELL - this.half - oz) / dz : 1e30;
     let t = 0;
     for (let guard = 0; guard < 400 && t <= best; guard++) {
-      if (cx >= 0 && cz >= 0 && cx < N && cz < N) {
-        const l = this.cells[cz * N + cx];
+      if (cx >= 0 && cz >= 0 && cx < this.N && cz < this.N) {
+        const l = this.cells[cz * this.N + cx];
         if (l) {
           for (let i = 0; i < l.length; i++) {
             const c = l[i];
@@ -180,7 +182,7 @@ export class ColliderWorld {
             if (th < best) { best = th; found = true; hit.mat = c.mat; }
           }
         }
-      } else if ((cx < 0 && stepX < 0) || (cx >= N && stepX > 0) || (cz < 0 && stepZ < 0) || (cz >= N && stepZ > 0)) break;
+      } else if ((cx < 0 && stepX < 0) || (cx >= this.N && stepX > 0) || (cz < 0 && stepZ < 0) || (cz >= this.N && stepZ > 0)) break;
       if (tMX < tMZ) { t = tMX; tMX += tDX; cx += stepX; } else { t = tMZ; tMZ += tDZ; cz += stepZ; }
     }
     if (found) hit.t = best;

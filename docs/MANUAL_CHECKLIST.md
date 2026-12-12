@@ -1,6 +1,6 @@
 # FRONTLINE — manual verification checklist
 
-Version 0.5.0-alpha. This list is for a person at a real keyboard, mouse, screen and speakers.
+Version 0.6.0-alpha. This list is for a person at a real keyboard, mouse, screen and speakers.
 It covers what automated tests and scripted browser checks **cannot** confirm.
 
 Status key: `[ ]` not yet checked by a person · `[x]` checked, with date and initials.
@@ -155,3 +155,43 @@ they look, sound and feel with a real mouse, keyboard and screen.
       delete it, import the file again, and playtest.
 - [ ] Import a hand-edited file with mistakes: the problems are listed and nothing breaks.
 - [ ] Timed events in a scenario: radio messages appear and are heard; weather visibly changes.
+
+## 13. Phase 6 additions (0.6.0-alpha)
+
+The rules behind each item are covered by automated tests and the browser self-test; these checks are about how
+they look, sound and feel. Nothing below has been checked by a person.
+
+### Battlefields
+- [ ] Each new battlefield in first person (Alpine Divide, Reactor Zone, Mediterranean Coast, Emerald Jungle,
+      Capital District): landmarks read at a distance, no floating or buried props near objectives, paths
+      between objectives can be walked and driven.
+- [ ] An editor battlefield resized to 1200 m: distant terrain does not visibly pop when walking; grass fades out
+      rather than vanishing in a line.
+- [ ] By ear: the five new ambiences (alpine wind, reactor hum, harbour, jungle, city) sound right and loop cleanly.
+
+### Factions and battlegroups
+- [ ] Each of the six factions at 10 m and 50 m: headgear, torso, insignia and vehicle paint are distinct, and the
+      two sides of every pairing can be told apart at a glance (including in night and fog).
+- [ ] By ear: the six radio voices are distinguishable and not unpleasant.
+- [ ] Custom Battle matchup: faction chips, signature battlegroup cards and the centre comparison read clearly at
+      1280×720 and on a narrow window.
+
+### Campaigns and missions
+- [ ] Play one campaign start to finish (any branch): briefings, deploy mission card, goal markers (TAKE / HOLD /
+      DEFEND), goal-complete banners and radio lines, results block and the final debrief table.
+- [ ] Play each defence mission once: is the point defensible by a person? Note Ice Bridge and the Crossing in
+      particular (the AI loses them quickly).
+- [ ] Difficulty dots match how hard each mission felt.
+
+### Browse, presets and packages
+- [ ] BROWSE: search, every filter and sort, favourites survive a reload, Recent fills as you play, Random Pick and
+      Quick Play start something sensible.
+- [ ] Custom Battle → Rules: Arcade, Tactical and Simulation-lite feel different; changing a rule by hand shows Custom.
+- [ ] PACKAGES: export a package with a scenario on your own battlefield, delete both, import the file on another
+      browser or profile, and play it. Import the same file twice: the second copy is renamed, nothing is lost.
+- [ ] Download works in Chrome, Edge and Firefox; the file name is sensible.
+
+### Loading and performance
+- [ ] Changing battlefield shows the stage messages and the bar moves; no white flash or half-built frame.
+- [ ] First open of the editor after a fresh load: the short "Loading the editor" note, then the editor.
+- [ ] `?benchsuite` and `?benchsuite&webgl` in a visible window; record FPS in `PERFORMANCE.md`.

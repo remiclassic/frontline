@@ -28,6 +28,7 @@ const TIMES: Record<TimeOfDay, TimeDef> = {
 const RAIN_N = 700;
 
 /** Owns the Three.js WebGPU renderer (WebGL 2 fallback), scene, lighting, sky and performance scaling. */
+const clampN = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export class GameRenderer {
   renderer!: THREE.WebGPURenderer;
   scene = new THREE.Scene();
@@ -161,8 +162,8 @@ export class GameRenderer {
   get q() { return QUALITY[this.settings.data.quality]; }
 
   /** Relight the scene for a time of day and weather. */
-  setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false) {
-    const key = time + '/' + weather + '/' + look.sun + look.sky + precip;
+  setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number; snow?: number } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false) {
+    const key = time + '/' + weather + '/' + look.sun + look.sky + precip + (look.snow ?? '');
     if (key === this.envKey) return;
     this.envKey = key;
     const T = TIMES[time], night = time === 'night';
@@ -193,7 +194,7 @@ export class GameRenderer {
     E.n = [[this.sun, 'intensity', sunI], [this.hemi, 'intensity', hemiI * (night ? 1.3 : clear ? 1.3 : 1.75)], [this.fill, 'intensity', (night ? 0.7 : 0.55) * (clear ? 1 : 0.7)],
       [LOOK.cover, 'value', clear ? (time === 'sunset' ? 0.5 : 0.4) : weather === 'overcast' ? 0.86 : 1], [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? 0.25 : 0],
       [LOOK.stars, 'value', night && clear ? 1 : 0], [LOOK.wind, 'value', weather === 'rain' ? 2.1 : weather === 'overcast' ? 1.4 : weather === 'fog' ? 0.5 : 1], [LOOK.wet, 'value', weather === 'rain' && precip !== 'snow' ? 1 : 0],
-      [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' ? 1 : 0.55) : 0],
+      [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' ? 1 : look.snow ?? 0.55) : 0],
       [LOOK.fogHeight, 'value', weather === 'fog' ? 0.35 : 1], [LOOK.sat, 'value', clear ? 1.1 : 0.94], [LOOK.contrast, 'value', night ? 1.0 : 1.06],
       [this.renderer as unknown as { value: number }, 'toneMappingExposure', T.exp * look.exposure * (night ? 1.25 : 1)]];
     LOOK.sunDir.value.copy(this.sunDir);
@@ -293,6 +294,30 @@ export class GameRenderer {
     this.camera.updateProjectionMatrix();
   }
 
+  /** highest scale that last proved too slow, and when; the scale does not climb back to it for a while */
+  private dynCeil = 2; private dynCeilT = 0;
+  /**
+   * Dynamic resolution, steered by frame time against the chosen target. On integrated graphics the frame is limited
+   * by pixel shading, so the cost follows the pixel count, i.e. the square of the scale: a frame 30 % over budget
+   * takes the scale down by about the square root of that, in one step. It climbs back slowly, and not straight back
+   * to a scale that was just too slow (that would make it hunt up and down every few seconds).
+   */
+  private stepDynRes() {
+    const target = 1000 / Math.max(20, this.settings.data.dynTarget || 60), ms = this.frameMs, now = performance.now();
+    if (ms > target * 1.15) { this.slowT++; this.fastT = 0; } else if (ms < target * 1.04) { this.fastT++; this.slowT = 0; } else { this.slowT = this.fastT = 0; }
+    if (this.slowT >= 2 && this.dynScale > 0.5) {
+      this.dynCeil = this.dynScale; this.dynCeilT = now;
+      this.dynScale = Math.max(0.5, Math.round(this.dynScale * clampN(Math.sqrt(target / ms), 0.75, 0.95) * 100) / 100);
+      this.slowT = 0; this.resize();
+    } else if (this.fastT >= 8 && this.dynScale < 1) {
+      const next = Math.min(1, this.dynScale + 0.05);
+      if (next < this.dynCeil - 0.01 || now - this.dynCeilT > 20000) { this.dynScale = next; this.resize(); }
+      this.fastT = 0;
+    }
+  }
+  /** The size the 3D view is actually drawn at, in pixels. */
+  renderSize(): [number, number] { const v = this.renderer.getDrawingBufferSize(new THREE.Vector2()); return [v.x, v.y]; }
+
   /** Per-frame bookkeeping: FPS stats, dynamic resolution, sky + shadow follow. */
   update(dt: number, rawDt: number) {
     this.frames++; this.acc += rawDt;
@@ -300,11 +325,7 @@ export class GameRenderer {
       this.fps = this.frames / this.acc;
       this.frameMs = (this.acc / this.frames) * 1000;
       this.frames = 0; this.acc = 0;
-      if (this.settings.data.dynRes) {
-        if (this.fps < 50) { this.slowT++; this.fastT = 0; } else if (this.fps > 58) { this.fastT++; this.slowT = 0; } else { this.slowT = this.fastT = 0; }
-        if (this.slowT >= 3 && this.dynScale > 0.55) { this.dynScale = Math.max(0.55, this.dynScale - 0.1); this.slowT = 0; this.resize(); }
-        else if (this.fastT >= 8 && this.dynScale < 1) { this.dynScale = Math.min(1, this.dynScale + 0.05); this.fastT = 0; this.resize(); }
-      }
+      if (this.settings.data.dynRes) this.stepDynRes();
     }
     const cp = this.camera.position;
     this.sky.position.copy(cp);

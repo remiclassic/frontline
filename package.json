@@ -1,7 +1,7 @@
 {
   "name": "frontline",
   "private": true,
-  "version": "0.5.0-alpha",
+  "version": "0.6.0-alpha",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest run",
-    "check": "tsc --noEmit && vitest run && vite build"
+    "check": "tsc --noEmit && vitest run && vite build",
+    "balance": "vitest run --config tools/vitest.balance.config.ts tools/balance.sim.ts",
+    "missions": "vitest run --config tools/vitest.balance.config.ts tools/missions.sim.ts"
   },
   "dependencies": {
     "three": "^0.187.0"

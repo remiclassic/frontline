@@ -1,0 +1,5047 @@
+{
+ "when": "2026-12-12T01:14:15.505Z",
+ "seconds": 161,
+ "seeds": 4,
+ "runs": [
+  {
+   "id": "highpass-lift",
+   "set": "Operation High Pass",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    195,
+    181
+   ]
+  },
+  {
+   "id": "highpass-lift",
+   "set": "Operation High Pass",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    173,
+    172
+   ]
+  },
+  {
+   "id": "highpass-lift",
+   "set": "Operation High Pass",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    124,
+    182
+   ]
+  },
+  {
+   "id": "highpass-lift",
+   "set": "Operation High Pass",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    192,
+    170
+   ]
+  },
+  {
+   "id": "highpass-summit",
+   "set": "Operation High Pass",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1.2,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    220,
+    218
+   ]
+  },
+  {
+   "id": "highpass-summit",
+   "set": "Operation High Pass",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    220,
+    219
+   ]
+  },
+  {
+   "id": "highpass-summit",
+   "set": "Operation High Pass",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1.3,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    220,
+    219
+   ]
+  },
+  {
+   "id": "highpass-summit",
+   "set": "Operation High Pass",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1.2,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    220,
+    219
+   ]
+  },
+  {
+   "id": "highpass-pinewatch",
+   "set": "Operation High Pass",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3.6,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    126,
+    261
+   ]
+  },
+  {
+   "id": "highpass-pinewatch",
+   "set": "Operation High Pass",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3.9,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    138,
+    258
+   ]
+  },
+  {
+   "id": "highpass-pinewatch",
+   "set": "Operation High Pass",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 6.4,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    56,
+    244
+   ]
+  },
+  {
+   "id": "highpass-pinewatch",
+   "set": "Operation High Pass",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 10.9,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    86,
+    161
+   ]
+  },
+  {
+   "id": "highpass-saddle",
+   "set": "Operation High Pass",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 10.5,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    289
+   ]
+  },
+  {
+   "id": "highpass-saddle",
+   "set": "Operation High Pass",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    259,
+    256
+   ]
+  },
+  {
+   "id": "highpass-saddle",
+   "set": "Operation High Pass",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 7.6,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    181,
+    280
+   ]
+  },
+  {
+   "id": "highpass-saddle",
+   "set": "Operation High Pass",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 0.9,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    260,
+    257
+   ]
+  },
+  {
+   "id": "highpass-icebridge",
+   "set": "Operation High Pass",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3.1,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    162,
+    210
+   ]
+  },
+  {
+   "id": "highpass-icebridge",
+   "set": "Operation High Pass",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3.1,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    171,
+    194
+   ]
+  },
+  {
+   "id": "highpass-icebridge",
+   "set": "Operation High Pass",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    174,
+    199
+   ]
+  },
+  {
+   "id": "highpass-icebridge",
+   "set": "Operation High Pass",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 2.9,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    166,
+    206
+   ]
+  },
+  {
+   "id": "highpass-hydro",
+   "set": "Operation High Pass",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 13.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    123,
+    65
+   ]
+  },
+  {
+   "id": "highpass-hydro",
+   "set": "Operation High Pass",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 14.9,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    77,
+    0
+   ]
+  },
+  {
+   "id": "highpass-hydro",
+   "set": "Operation High Pass",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    97
+   ]
+  },
+  {
+   "id": "highpass-hydro",
+   "set": "Operation High Pass",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 14.9,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    131,
+    4
+   ]
+  },
+  {
+   "id": "containment-town",
+   "set": "Operation Containment",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    146,
+    194
+   ]
+  },
+  {
+   "id": "containment-town",
+   "set": "Operation Containment",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    188,
+    187
+   ]
+  },
+  {
+   "id": "containment-town",
+   "set": "Operation Containment",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    57,
+    212
+   ]
+  },
+  {
+   "id": "containment-town",
+   "set": "Operation Containment",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.2,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    158,
+    186
+   ]
+  },
+  {
+   "id": "containment-railyard",
+   "set": "Operation Containment",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    32,
+    43
+   ]
+  },
+  {
+   "id": "containment-railyard",
+   "set": "Operation Containment",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    146,
+    28
+   ]
+  },
+  {
+   "id": "containment-railyard",
+   "set": "Operation Containment",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    229,
+    169
+   ]
+  },
+  {
+   "id": "containment-railyard",
+   "set": "Operation Containment",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    55,
+    50
+   ]
+  },
+  {
+   "id": "containment-tenements",
+   "set": "Operation Containment",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    88,
+    245
+   ]
+  },
+  {
+   "id": "containment-tenements",
+   "set": "Operation Containment",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3.9,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    143,
+    195
+   ]
+  },
+  {
+   "id": "containment-tenements",
+   "set": "Operation Containment",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    94,
+    246
+   ]
+  },
+  {
+   "id": "containment-tenements",
+   "set": "Operation Containment",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3.3,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    166,
+    199
+   ]
+  },
+  {
+   "id": "containment-block",
+   "set": "Operation Containment",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 0.9,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    260,
+    259
+   ]
+  },
+  {
+   "id": "containment-block",
+   "set": "Operation Containment",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 7.3,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    139,
+    278
+   ]
+  },
+  {
+   "id": "containment-block",
+   "set": "Operation Containment",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    104,
+    9
+   ]
+  },
+  {
+   "id": "containment-block",
+   "set": "Operation Containment",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 0.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    260,
+    258
+   ]
+  },
+  {
+   "id": "containment-firestation",
+   "set": "Operation Containment",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 12,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    2,
+    2
+   ],
+   "tickets": [
+    119,
+    177
+   ]
+  },
+  {
+   "id": "containment-firestation",
+   "set": "Operation Containment",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 12,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    2,
+    2
+   ],
+   "tickets": [
+    153,
+    170
+   ]
+  },
+  {
+   "id": "containment-firestation",
+   "set": "Operation Containment",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 12,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    2,
+    2
+   ],
+   "tickets": [
+    118,
+    172
+   ]
+  },
+  {
+   "id": "containment-firestation",
+   "set": "Operation Containment",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 12,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    2,
+    2
+   ],
+   "tickets": [
+    137,
+    180
+   ]
+  },
+  {
+   "id": "containment-junction",
+   "set": "Operation Containment",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 10.2,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    184,
+    0
+   ]
+  },
+  {
+   "id": "containment-junction",
+   "set": "Operation Containment",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    221,
+    61
+   ]
+  },
+  {
+   "id": "containment-junction",
+   "set": "Operation Containment",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 10.4,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    216,
+    0
+   ]
+  },
+  {
+   "id": "containment-junction",
+   "set": "Operation Containment",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 10.9,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    213,
+    0
+   ]
+  },
+  {
+   "id": "blueshore-terraces",
+   "set": "Operation Blue Shore",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    167,
+    182
+   ]
+  },
+  {
+   "id": "blueshore-terraces",
+   "set": "Operation Blue Shore",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.9,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    197,
+    160
+   ]
+  },
+  {
+   "id": "blueshore-terraces",
+   "set": "Operation Blue Shore",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.9,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    135,
+    184
+   ]
+  },
+  {
+   "id": "blueshore-terraces",
+   "set": "Operation Blue Shore",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.2,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    191,
+    159
+   ]
+  },
+  {
+   "id": "blueshore-oldtown",
+   "set": "Operation Blue Shore",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    46,
+    52
+   ]
+  },
+  {
+   "id": "blueshore-oldtown",
+   "set": "Operation Blue Shore",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    10,
+    47
+   ]
+  },
+  {
+   "id": "blueshore-oldtown",
+   "set": "Operation Blue Shore",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8.4,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    126,
+    145
+   ]
+  },
+  {
+   "id": "blueshore-oldtown",
+   "set": "Operation Blue Shore",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 14.1,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    119
+   ]
+  },
+  {
+   "id": "blueshore-lighthouse",
+   "set": "Operation Blue Shore",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 9,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    32,
+    210
+   ]
+  },
+  {
+   "id": "blueshore-lighthouse",
+   "set": "Operation Blue Shore",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    61,
+    265
+   ]
+  },
+  {
+   "id": "blueshore-lighthouse",
+   "set": "Operation Blue Shore",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 4.8,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    78,
+    275
+   ]
+  },
+  {
+   "id": "blueshore-lighthouse",
+   "set": "Operation Blue Shore",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 7.1,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    262
+   ]
+  },
+  {
+   "id": "blueshore-harbour",
+   "set": "Operation Blue Shore",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    66,
+    66
+   ]
+  },
+  {
+   "id": "blueshore-harbour",
+   "set": "Operation Blue Shore",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    138,
+    51
+   ]
+  },
+  {
+   "id": "blueshore-harbour",
+   "set": "Operation Blue Shore",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    87,
+    26
+   ]
+  },
+  {
+   "id": "blueshore-harbour",
+   "set": "Operation Blue Shore",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    77,
+    36
+   ]
+  },
+  {
+   "id": "blueshore-caravan",
+   "set": "Operation Blue Shore",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    108,
+    168
+   ]
+  },
+  {
+   "id": "blueshore-caravan",
+   "set": "Operation Blue Shore",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    82,
+    199
+   ]
+  },
+  {
+   "id": "blueshore-caravan",
+   "set": "Operation Blue Shore",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    53,
+    200
+   ]
+  },
+  {
+   "id": "blueshore-caravan",
+   "set": "Operation Blue Shore",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    16,
+    226
+   ]
+  },
+  {
+   "id": "blueshore-cape",
+   "set": "Operation Blue Shore",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 17,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    16
+   ]
+  },
+  {
+   "id": "blueshore-cape",
+   "set": "Operation Blue Shore",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 13.5,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    136,
+    0
+   ]
+  },
+  {
+   "id": "blueshore-cape",
+   "set": "Operation Blue Shore",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 10.8,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    141,
+    0
+   ]
+  },
+  {
+   "id": "blueshore-cape",
+   "set": "Operation Blue Shore",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 17.7,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    29,
+    0
+   ]
+  },
+  {
+   "id": "canopy-stilt",
+   "set": "Operation Green Canopy",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.1,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    204,
+    144
+   ]
+  },
+  {
+   "id": "canopy-stilt",
+   "set": "Operation Green Canopy",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 15,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    19,
+    213
+   ]
+  },
+  {
+   "id": "canopy-stilt",
+   "set": "Operation Green Canopy",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    169,
+    183
+   ]
+  },
+  {
+   "id": "canopy-stilt",
+   "set": "Operation Green Canopy",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 14.9,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    0,
+    215
+   ]
+  },
+  {
+   "id": "canopy-temple",
+   "set": "Operation Green Canopy",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    162,
+    211
+   ]
+  },
+  {
+   "id": "canopy-temple",
+   "set": "Operation Green Canopy",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.4,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    163,
+    202
+   ]
+  },
+  {
+   "id": "canopy-temple",
+   "set": "Operation Green Canopy",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.4,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    175,
+    209
+   ]
+  },
+  {
+   "id": "canopy-temple",
+   "set": "Operation Green Canopy",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    177,
+    204
+   ]
+  },
+  {
+   "id": "canopy-plantation",
+   "set": "Operation Green Canopy",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3.3,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    116,
+    235
+   ]
+  },
+  {
+   "id": "canopy-plantation",
+   "set": "Operation Green Canopy",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3.7,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    82,
+    293
+   ]
+  },
+  {
+   "id": "canopy-plantation",
+   "set": "Operation Green Canopy",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 8.4,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    271
+   ]
+  },
+  {
+   "id": "canopy-plantation",
+   "set": "Operation Green Canopy",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    100,
+    270
+   ]
+  },
+  {
+   "id": "canopy-research",
+   "set": "Operation Green Canopy",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    42,
+    257
+   ]
+  },
+  {
+   "id": "canopy-research",
+   "set": "Operation Green Canopy",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    44,
+    220
+   ]
+  },
+  {
+   "id": "canopy-research",
+   "set": "Operation Green Canopy",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    72,
+    172
+   ]
+  },
+  {
+   "id": "canopy-research",
+   "set": "Operation Green Canopy",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 17.7,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    0,
+    207
+   ]
+  },
+  {
+   "id": "canopy-crossing",
+   "set": "Operation Green Canopy",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 5,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    203,
+    163
+   ]
+  },
+  {
+   "id": "canopy-crossing",
+   "set": "Operation Green Canopy",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 2.7,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    167,
+    227
+   ]
+  },
+  {
+   "id": "canopy-crossing",
+   "set": "Operation Green Canopy",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 2.6,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    173,
+    229
+   ]
+  },
+  {
+   "id": "canopy-crossing",
+   "set": "Operation Green Canopy",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 2.4,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    173,
+    231
+   ]
+  },
+  {
+   "id": "canopy-sawmill",
+   "set": "Operation Green Canopy",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 15.1,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    123
+   ]
+  },
+  {
+   "id": "canopy-sawmill",
+   "set": "Operation Green Canopy",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    126,
+    12
+   ]
+  },
+  {
+   "id": "canopy-sawmill",
+   "set": "Operation Green Canopy",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    145,
+    73
+   ]
+  },
+  {
+   "id": "canopy-sawmill",
+   "set": "Operation Green Canopy",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 18,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    92,
+    33
+   ]
+  },
+  {
+   "id": "ironcapital-eastgate",
+   "set": "Operation Iron Capital",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.2,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    182,
+    181
+   ]
+  },
+  {
+   "id": "ironcapital-eastgate",
+   "set": "Operation Iron Capital",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.3,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    193,
+    170
+   ]
+  },
+  {
+   "id": "ironcapital-eastgate",
+   "set": "Operation Iron Capital",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.2,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    184,
+    178
+   ]
+  },
+  {
+   "id": "ironcapital-eastgate",
+   "set": "Operation Iron Capital",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.2,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    168,
+    178
+   ]
+  },
+  {
+   "id": "ironcapital-foundry",
+   "set": "Operation Iron Capital",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    62,
+    40
+   ]
+  },
+  {
+   "id": "ironcapital-foundry",
+   "set": "Operation Iron Capital",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    56,
+    59
+   ]
+  },
+  {
+   "id": "ironcapital-foundry",
+   "set": "Operation Iron Capital",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    138,
+    107
+   ]
+  },
+  {
+   "id": "ironcapital-foundry",
+   "set": "Operation Iron Capital",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5.7,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    136,
+    169
+   ]
+  },
+  {
+   "id": "ironcapital-pumphouse",
+   "set": "Operation Iron Capital",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    171,
+    222
+   ]
+  },
+  {
+   "id": "ironcapital-pumphouse",
+   "set": "Operation Iron Capital",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 5.4,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    138,
+    234
+   ]
+  },
+  {
+   "id": "ironcapital-pumphouse",
+   "set": "Operation Iron Capital",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    156,
+    242
+   ]
+  },
+  {
+   "id": "ironcapital-pumphouse",
+   "set": "Operation Iron Capital",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    115,
+    234
+   ]
+  },
+  {
+   "id": "ironcapital-bridge",
+   "set": "Operation Iron Capital",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    222,
+    152
+   ]
+  },
+  {
+   "id": "ironcapital-bridge",
+   "set": "Operation Iron Capital",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    231,
+    144
+   ]
+  },
+  {
+   "id": "ironcapital-bridge",
+   "set": "Operation Iron Capital",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 17.9,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    5,
+    0
+   ]
+  },
+  {
+   "id": "ironcapital-bridge",
+   "set": "Operation Iron Capital",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5.7,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    200,
+    164
+   ]
+  },
+  {
+   "id": "ironcapital-museum",
+   "set": "Operation Iron Capital",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    86,
+    202
+   ]
+  },
+  {
+   "id": "ironcapital-museum",
+   "set": "Operation Iron Capital",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    100,
+    175
+   ]
+  },
+  {
+   "id": "ironcapital-museum",
+   "set": "Operation Iron Capital",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    90,
+    199
+   ]
+  },
+  {
+   "id": "ironcapital-museum",
+   "set": "Operation Iron Capital",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 7.8,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    25,
+    202
+   ]
+  },
+  {
+   "id": "ironcapital-station",
+   "set": "Operation Iron Capital",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 13.2,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    102,
+    0
+   ]
+  },
+  {
+   "id": "ironcapital-station",
+   "set": "Operation Iron Capital",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 11.1,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    174,
+    0
+   ]
+  },
+  {
+   "id": "ironcapital-station",
+   "set": "Operation Iron Capital",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 12.1,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    151,
+    0
+   ]
+  },
+  {
+   "id": "ironcapital-station",
+   "set": "Operation Iron Capital",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 11.8,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    129,
+    0
+   ]
+  },
+  {
+   "id": "longroad-pump",
+   "set": "Operation Long Road",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    189,
+    171
+   ]
+  },
+  {
+   "id": "longroad-pump",
+   "set": "Operation Long Road",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.6,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    181,
+    178
+   ]
+  },
+  {
+   "id": "longroad-pump",
+   "set": "Operation Long Road",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    181,
+    169
+   ]
+  },
+  {
+   "id": "longroad-pump",
+   "set": "Operation Long Road",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.7,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    203,
+    162
+   ]
+  },
+  {
+   "id": "longroad-market",
+   "set": "Operation Long Road",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    176,
+    118
+   ]
+  },
+  {
+   "id": "longroad-market",
+   "set": "Operation Long Road",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 9.1,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    171,
+    0
+   ]
+  },
+  {
+   "id": "longroad-market",
+   "set": "Operation Long Road",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 9.7,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    146,
+    0
+   ]
+  },
+  {
+   "id": "longroad-market",
+   "set": "Operation Long Road",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    220,
+    204
+   ]
+  },
+  {
+   "id": "longroad-ruins",
+   "set": "Operation Long Road",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    108,
+    223
+   ]
+  },
+  {
+   "id": "longroad-ruins",
+   "set": "Operation Long Road",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    119,
+    219
+   ]
+  },
+  {
+   "id": "longroad-ruins",
+   "set": "Operation Long Road",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 4.2,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    106,
+    268
+   ]
+  },
+  {
+   "id": "longroad-ruins",
+   "set": "Operation Long Road",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    139,
+    192
+   ]
+  },
+  {
+   "id": "longroad-depot",
+   "set": "Operation Long Road",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1.7,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    255,
+    244
+   ]
+  },
+  {
+   "id": "longroad-depot",
+   "set": "Operation Long Road",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 12.7,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    40,
+    160
+   ]
+  },
+  {
+   "id": "longroad-depot",
+   "set": "Operation Long Road",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 9.4,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    93,
+    200
+   ]
+  },
+  {
+   "id": "longroad-depot",
+   "set": "Operation Long Road",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 7,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    135,
+    241
+   ]
+  },
+  {
+   "id": "longroad-mineworks",
+   "set": "Operation Long Road",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    106,
+    190
+   ]
+  },
+  {
+   "id": "longroad-mineworks",
+   "set": "Operation Long Road",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    66,
+    200
+   ]
+  },
+  {
+   "id": "longroad-mineworks",
+   "set": "Operation Long Road",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    94,
+    201
+   ]
+  },
+  {
+   "id": "longroad-mineworks",
+   "set": "Operation Long Road",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 8,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    78,
+    187
+   ]
+  },
+  {
+   "id": "longroad-divide",
+   "set": "Operation Long Road",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 8.9,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    217,
+    0
+   ]
+  },
+  {
+   "id": "longroad-divide",
+   "set": "Operation Long Road",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 6.9,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    241,
+    0
+   ]
+  },
+  {
+   "id": "longroad-divide",
+   "set": "Operation Long Road",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 8.6,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    191,
+    0
+   ]
+  },
+  {
+   "id": "longroad-divide",
+   "set": "Operation Long Road",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 7.6,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    233,
+    0
+   ]
+  },
+  {
+   "id": "crossing",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 2.5,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    145,
+    134
+   ]
+  },
+  {
+   "id": "crossing",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 2.6,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    141,
+    128
+   ]
+  },
+  {
+   "id": "crossing",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 2.7,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    134,
+    133
+   ]
+  },
+  {
+   "id": "crossing",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 2.7,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    137,
+    128
+   ]
+  },
+  {
+   "id": "breakout",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 11.3,
+   "goals": [
+    2,
+    3
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    67,
+    0
+   ]
+  },
+  {
+   "id": "breakout",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 11.5,
+   "goals": [
+    2,
+    3
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    45,
+    0
+   ]
+  },
+  {
+   "id": "breakout",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 11.9,
+   "goals": [
+    2,
+    3
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    63,
+    0
+   ]
+  },
+  {
+   "id": "breakout",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 10.7,
+   "goals": [
+    2,
+    3
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    94,
+    0
+   ]
+  },
+  {
+   "id": "nightraid",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 3.6,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    0,
+    172
+   ]
+  },
+  {
+   "id": "nightraid",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 3.6,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    0,
+    181
+   ]
+  },
+  {
+   "id": "nightraid",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 3.7,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    0,
+    157
+   ]
+  },
+  {
+   "id": "nightraid",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 3.9,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    0
+   ],
+   "tickets": [
+    0,
+    167
+   ]
+  },
+  {
+   "id": "radiosilence",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    122,
+    161
+   ]
+  },
+  {
+   "id": "radiosilence",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 10.9,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    43,
+    74
+   ]
+  },
+  {
+   "id": "radiosilence",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    137,
+    159
+   ]
+  },
+  {
+   "id": "radiosilence",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    96,
+    166
+   ]
+  },
+  {
+   "id": "valleyking",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 8,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    29,
+    11
+   ]
+  },
+  {
+   "id": "valleyking",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 6.6,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    101
+   ]
+  },
+  {
+   "id": "valleyking",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 5.6,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    102
+   ]
+  },
+  {
+   "id": "valleyking",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 5.5,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    116
+   ]
+  },
+  {
+   "id": "caravanraid",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 9.8,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    109
+   ]
+  },
+  {
+   "id": "caravanraid",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 8.5,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    161
+   ]
+  },
+  {
+   "id": "caravanraid",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 8,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    155
+   ]
+  },
+  {
+   "id": "caravanraid",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 8.1,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    0,
+    172
+   ]
+  },
+  {
+   "id": "basinbrawl",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 8,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    45,
+    89
+   ]
+  },
+  {
+   "id": "basinbrawl",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 8,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    56,
+    79
+   ]
+  },
+  {
+   "id": "basinbrawl",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 8,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    64,
+    71
+   ]
+  },
+  {
+   "id": "basinbrawl",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 8,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    73,
+    70
+   ]
+  },
+  {
+   "id": "icebridgeambush",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6.4,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    180,
+    27
+   ]
+  },
+  {
+   "id": "icebridgeambush",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    190,
+    76
+   ]
+  },
+  {
+   "id": "icebridgeambush",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 12.1,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    110,
+    0
+   ]
+  },
+  {
+   "id": "icebridgeambush",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6.2,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    164,
+    39
+   ]
+  },
+  {
+   "id": "whiteout",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    99,
+    122
+   ]
+  },
+  {
+   "id": "whiteout",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    145,
+    85
+   ]
+  },
+  {
+   "id": "whiteout",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    195,
+    90
+   ]
+  },
+  {
+   "id": "whiteout",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    164,
+    84
+   ]
+  },
+  {
+   "id": "foundrynight",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5.3,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    149,
+    161
+   ]
+  },
+  {
+   "id": "foundrynight",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 15,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    95,
+    35
+   ]
+  },
+  {
+   "id": "foundrynight",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    217,
+    191
+   ]
+  },
+  {
+   "id": "foundrynight",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1.6,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    220,
+    188
+   ]
+  },
+  {
+   "id": "blocks",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 11.6,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    132,
+    0
+   ]
+  },
+  {
+   "id": "blocks",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    77,
+    119
+   ]
+  },
+  {
+   "id": "blocks",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    32,
+    143
+   ]
+  },
+  {
+   "id": "blocks",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    119,
+    63
+   ]
+  },
+  {
+   "id": "fishingvillage",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 12,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    11,
+    64
+   ]
+  },
+  {
+   "id": "fishingvillage",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 7.9,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    0,
+    149
+   ]
+  },
+  {
+   "id": "fishingvillage",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5.6,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    129,
+    122
+   ]
+  },
+  {
+   "id": "fishingvillage",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    118,
+    115
+   ]
+  },
+  {
+   "id": "fortroute",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 11.1,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    153
+   ]
+  },
+  {
+   "id": "fortroute",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    58,
+    78
+   ]
+  },
+  {
+   "id": "fortroute",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    55,
+    26
+   ]
+  },
+  {
+   "id": "fortroute",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 11.6,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    156
+   ]
+  },
+  {
+   "id": "glaciercamp",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    205,
+    212
+   ]
+  },
+  {
+   "id": "glaciercamp",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    174,
+    210
+   ]
+  },
+  {
+   "id": "glaciercamp",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.6,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    175,
+    220
+   ]
+  },
+  {
+   "id": "glaciercamp",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    196,
+    209
+   ]
+  },
+  {
+   "id": "highground",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 7.2,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    23,
+    0
+   ]
+  },
+  {
+   "id": "highground",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 6.8,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    70
+   ]
+  },
+  {
+   "id": "highground",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 6,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    138
+   ]
+  },
+  {
+   "id": "highground",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 5.7,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    120
+   ]
+  },
+  {
+   "id": "meltdownwatch",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3.3,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    219,
+    258
+   ]
+  },
+  {
+   "id": "meltdownwatch",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3.3,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    203,
+    255
+   ]
+  },
+  {
+   "id": "meltdownwatch",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 3,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    190,
+    253
+   ]
+  },
+  {
+   "id": "meltdownwatch",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 4.5,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    181,
+    245
+   ]
+  },
+  {
+   "id": "coolingtowers",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    142,
+    91
+   ]
+  },
+  {
+   "id": "coolingtowers",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    128,
+    94
+   ]
+  },
+  {
+   "id": "coolingtowers",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    103,
+    99
+   ]
+  },
+  {
+   "id": "coolingtowers",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    132,
+    87
+   ]
+  },
+  {
+   "id": "substation",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 12,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    18,
+    143
+   ]
+  },
+  {
+   "id": "substation",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 9.1,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    177
+   ]
+  },
+  {
+   "id": "substation",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 12,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    52,
+    99
+   ]
+  },
+  {
+   "id": "substation",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 12,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    23,
+    152
+   ]
+  },
+  {
+   "id": "monasterysiege",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.9,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    180,
+    161
+   ]
+  },
+  {
+   "id": "monasterysiege",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    196,
+    148
+   ]
+  },
+  {
+   "id": "monasterysiege",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.9,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    187,
+    143
+   ]
+  },
+  {
+   "id": "monasterysiege",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 4.8,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    164,
+    136
+   ]
+  },
+  {
+   "id": "harbourlights",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    87,
+    56
+   ]
+  },
+  {
+   "id": "harbourlights",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    10,
+    103
+   ]
+  },
+  {
+   "id": "harbourlights",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    0,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    95,
+    44
+   ]
+  },
+  {
+   "id": "harbourlights",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    73,
+    10
+   ]
+  },
+  {
+   "id": "oldtownstreets",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 10,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    39,
+    55
+   ]
+  },
+  {
+   "id": "oldtownstreets",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 10,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    56,
+    55
+   ]
+  },
+  {
+   "id": "oldtownstreets",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 10,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    36,
+    64
+   ]
+  },
+  {
+   "id": "oldtownstreets",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 10,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    63,
+    31
+   ]
+  },
+  {
+   "id": "templerun",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    188,
+    192
+   ]
+  },
+  {
+   "id": "templerun",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.4,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    204,
+    173
+   ]
+  },
+  {
+   "id": "templerun",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.4,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    186,
+    196
+   ]
+  },
+  {
+   "id": "templerun",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 3.5,
+   "goals": [
+    2,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    175,
+    194
+   ]
+  },
+  {
+   "id": "riverpatrol",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1.7,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    183,
+    212
+   ]
+  },
+  {
+   "id": "riverpatrol",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 1.5,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    190,
+    208
+   ]
+  },
+  {
+   "id": "riverpatrol",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 2.1,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    180,
+    207
+   ]
+  },
+  {
+   "id": "riverpatrol",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 2.1,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    185,
+    204
+   ]
+  },
+  {
+   "id": "greenhell",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    16,
+    126
+   ]
+  },
+  {
+   "id": "greenhell",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    101,
+    50
+   ]
+  },
+  {
+   "id": "greenhell",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Time expired",
+   "minutes": 15,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    0,
+    1
+   ],
+   "tickets": [
+    116,
+    85
+   ]
+  },
+  {
+   "id": "greenhell",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 8.5,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    166
+   ]
+  },
+  {
+   "id": "embassy",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Mission goals complete",
+   "minutes": 4.6,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    109,
+    274
+   ]
+  },
+  {
+   "id": "embassy",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 8.4,
+   "goals": [
+    0,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    266
+   ]
+  },
+  {
+   "id": "embassy",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    107,
+    260
+   ]
+  },
+  {
+   "id": "embassy",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Mission goals complete",
+   "minutes": 6,
+   "goals": [
+    1,
+    1
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    122,
+    276
+   ]
+  },
+  {
+   "id": "assembly",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    73,
+    68
+   ]
+  },
+  {
+   "id": "assembly",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "loss",
+   "reason": "Held until the end",
+   "minutes": 16,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    61,
+    73
+   ]
+  },
+  {
+   "id": "assembly",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 14.6,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    128
+   ]
+  },
+  {
+   "id": "assembly",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "loss",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 13.3,
+   "goals": [
+    1,
+    2
+   ],
+   "optional": [
+    1,
+    1
+   ],
+   "tickets": [
+    0,
+    188
+   ]
+  },
+  {
+   "id": "capitalclash",
+   "set": "Examples",
+   "seed": 2000,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 13.4,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    2,
+    2
+   ],
+   "tickets": [
+    100,
+    0
+   ]
+  },
+  {
+   "id": "capitalclash",
+   "set": "Examples",
+   "seed": 2031,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 14,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    2,
+    2
+   ],
+   "tickets": [
+    167,
+    0
+   ]
+  },
+  {
+   "id": "capitalclash",
+   "set": "Examples",
+   "seed": 2062,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 10.9,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    2,
+    2
+   ],
+   "tickets": [
+    142,
+    0
+   ]
+  },
+  {
+   "id": "capitalclash",
+   "set": "Examples",
+   "seed": 2093,
+   "result": "win",
+   "reason": "Enemy out of reinforcements",
+   "minutes": 13.9,
+   "goals": [
+    0,
+    0
+   ],
+   "optional": [
+    2,
+    2
+   ],
+   "tickets": [
+    134,
+    0
+   ]
+  }
+ ]
+}

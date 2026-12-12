@@ -233,8 +233,9 @@ export class Effects {
     if (this.ambT <= 0) {
       this.ambT = 0.22;
       for (const sm of this.smokers) {
-        if (this.far(sm.x, sm.z, 330)) continue;
-        if (sm.kind === 'stack') this.spawn(sm.x + rnd(0.4), sm.y, sm.z + rnd(0.4), 1.6 + rnd(0.3), 2.6, 0.5, 7, 1.6, 7, 0x6f6c68, 0xb4b6b6, -0.12, 0.25);
+        if (this.far(sm.x, sm.z, sm.kind === 'steam' ? 700 : 330)) continue;
+        if (sm.kind === 'steam') { if (Math.random() < 0.5) this.spawn(sm.x + rnd(6), sm.y, sm.z + rnd(6), 1.2 + rnd(0.5), 2.2, 0.4, 9, 7, 22, 0xe8e8e4, 0xd6d8da, -0.08, 0.2); }
+        else if (sm.kind === 'stack') this.spawn(sm.x + rnd(0.4), sm.y, sm.z + rnd(0.4), 1.6 + rnd(0.3), 2.6, 0.5, 7, 1.6, 7, 0x6f6c68, 0xb4b6b6, -0.12, 0.25);
         else {
           this.spawn(sm.x + rnd(0.5), sm.y, sm.z + rnd(0.5), 0.9 + rnd(0.3), 1.9, 0.3, 4, 0.7, 3.4, 0x2f2c29, 0x77736e, -0.15, 0.3);
           if (Math.random() < 0.6) this.spawn(sm.x + rnd(0.6), sm.y - 0.5, sm.z + rnd(0.6), 0, 1.3, 0, 0.45, 0.5, 0.15, 0xffb040, 0xd8401c, -1, 0, 2.4);

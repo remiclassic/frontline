@@ -1,5 +1,8 @@
 import type { GameMode, TimeOfDay, Weather } from '../config';
 import type { MapDef } from './MapDef';
+import { mapSize } from './Layout';
+import type { Scenario } from '../sim/Scenario';
+import { FACTIONS, factionPair } from '../sim/Factions';
 import { BATTLEGROUP_IDS, type BattlegroupId } from '../sim/Battlegroups';
 
 /**
@@ -35,8 +38,8 @@ export interface MapLayer {
   events?: boolean;
 }
 
-const WEST = (m: MapDef) => m.hq[0] ?? { x: -262, z: 0 };
-const EAST = (m: MapDef) => m.hq[1] ?? { x: 262, z: 0 };
+const WEST = (m: MapDef) => m.hq[0] ?? { x: -mapSize(m) / 2 + 38, z: 0 };
+const EAST = (m: MapDef) => m.hq[1] ?? { x: mapSize(m) / 2 - 38, z: 0 };
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 /** objective indices from west to east, by how much closer they are to the west headquarters */
 function westToEast(m: MapDef) { const w = WEST(m), e = EAST(m); return m.objectives.map((_, i) => i).sort((a, b) => (dist(m.objectives[a], w) - dist(m.objectives[a], e)) - (dist(m.objectives[b], w) - dist(m.objectives[b], e))); }
@@ -131,7 +134,7 @@ export function cleanLayer(raw: unknown, objectiveCount: number): MapLayer | nul
 export function layerPreview(base: CanvasImageSource | null, m: MapDef, l: MapLayer, size = 160): string {
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
-  const ctx = cv.getContext('2d')!, k = size / 600, X = (x: number) => (x + 300) * k, Y = (z: number) => (z + 300) * k;
+  const S = mapSize(m), ctx = cv.getContext('2d')!, k = size / S, X = (x: number) => (x + S / 2) * k, Y = (z: number) => (z + S / 2) * k;
   if (base) ctx.drawImage(base, 0, 0, size, size); else { ctx.fillStyle = '#29321f'; ctx.fillRect(0, 0, size, size); }
   ctx.fillStyle = 'rgba(8,11,13,0.35)'; ctx.fillRect(0, 0, size, size);
   const col = ['#5aa9e6', '#e8894a'], hq = l.swap ? [EAST(m), WEST(m)] : [WEST(m), EAST(m)];
@@ -148,6 +151,42 @@ export function layerPreview(base: CanvasImageSource | null, m: MapDef, l: MapLa
     ctx.beginPath(); ctx.arc(X(o.x), Y(o.z), 6, 0, 6.283);
     ctx.fillStyle = own < 0 ? '#d8dcdf' : col[l.swap ? 1 - own : own]; ctx.fill();
     ctx.fillStyle = '#0a0e12'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.id, X(o.x), Y(o.z) + 0.5);
+  });
+  return cv.toDataURL();
+}
+
+/**
+ * Picture of a scenario: the battlefield with each side's headquarters in its faction colour, objectives coloured by
+ * who holds them at the start, and rings on the ones its goals name (solid for the player's side, dashed if optional,
+ * red for the enemy's). A star marks the player's headquarters.
+ */
+export function scenarioPreview(base: CanvasImageSource | null, m: MapDef, sc: Scenario, size = 160): string {
+  const l = pickLayer(m, sc.layer, sc.mode);
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const S = mapSize(m), ctx = cv.getContext('2d')!, k = size / S, X = (x: number) => (x + S / 2) * k, Y = (z: number) => (z + S / 2) * k;
+  if (base) ctx.drawImage(base, 0, 0, size, size); else { ctx.fillStyle = '#29321f'; ctx.fillRect(0, 0, size, size); }
+  ctx.fillStyle = 'rgba(8,11,13,0.4)'; ctx.fillRect(0, 0, size, size);
+  const f = factionPair(sc.factions), col = [FACTIONS[f[0]].css, FACTIONS[f[1]].css], hq = l.swap ? [EAST(m), WEST(m)] : [WEST(m), EAST(m)];
+  for (let t = 0; t < 2; t++) {
+    ctx.fillStyle = col[t]; ctx.fillRect(X(hq[t].x) - 6, Y(hq[t].z) - 4, 12, 8);
+    if (t === sc.playerTeam) { ctx.fillStyle = '#f2b33d'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', X(hq[t].x), Y(hq[t].z) - 11); }
+  }
+  const keep = l.objectives ?? m.objectives.map((_, i) => i);
+  keep.forEach((i, j) => {
+    const o = m.objectives[i];
+    if (!o) return;
+    let own = l.owners?.[j] ?? -1;
+    if (sc.owners && sc.owners[o.id] !== undefined) own = sc.owners[o.id];
+    const x = X(o.x), y = Y(o.z);
+    for (const g of sc.goals.filter((q) => q.obj === o.id)) {
+      ctx.lineWidth = 2; ctx.strokeStyle = g.team === sc.playerTeam ? '#f2b33d' : '#e0574a';
+      if (g.optional) ctx.setLineDash([2, 2]);
+      ctx.beginPath(); ctx.arc(x, y, g.team === sc.playerTeam ? 10 : 12.5, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, 6.283);
+    ctx.fillStyle = own === 0 || own === 1 ? col[l.swap ? 1 - own : own] : '#d8dcdf'; ctx.fill();
+    ctx.fillStyle = '#0a0e12'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.id, x, y + 0.5);
   });
   return cv.toDataURL();
 }

@@ -16,11 +16,13 @@ export function mapPreview(def: MapDef, key = def.id, size = 132): string {
   const img = ctx.createImageData(size, size), d = img.data;
   const lo = rgb(def.palette.grassA ?? 0x6c8f3c), hi = rgb(def.palette.rock ?? 0x8b8474), wa = rgb(def.water.color), sand = rgb(def.palette.sand ?? 0xb8a878);
   const k = (MAP_HALF * 2) / size;
+  // grass turns to rock towards the snow line and snow lies above it; maps without a high snow line keep the old 14 m start
+  const pl = def.terrain.peakLine ?? 44, r0 = Math.max(14, pl - 30), pk = rgb(def.palette.peak ?? 0xf0f2f2);
   for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
     const x = -MAP_HALF + (px + 0.5) * k, z = -MAP_HALF + (py + 0.5) * k;
     const h = heightFn(x, z), sh = 1 + (heightFn(x - 4, z - 4) - h) * 0.05;
-    const t = Math.min(1, Math.max(0, (h - 14) / 26));
-    const c = h < 0 ? wa : h < 1.2 ? sand : [lo[0] + (hi[0] - lo[0]) * t, lo[1] + (hi[1] - lo[1]) * t, lo[2] + (hi[2] - lo[2]) * t];
+    const t = Math.min(1, Math.max(0, (h - r0) / 26)), sn = Math.min(1, Math.max(0, (h - pl) / 6));
+    const c = h < 0 ? wa : h < 1.2 ? sand : [0, 1, 2].map((i) => lo[i] + (hi[i] - lo[i]) * t + (pk[i] - (lo[i] + (hi[i] - lo[i]) * t)) * sn);
     const o = (py * size + px) * 4, m = h < 0 ? 0.8 : sh * 0.92;
     d[o] = c[0] * m; d[o + 1] = c[1] * m; d[o + 2] = c[2] * m; d[o + 3] = 255;
   }

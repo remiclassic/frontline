@@ -1,5 +1,7 @@
+import { AMBIENCES } from '../audio/Audio';
 import { cleanLayer, type MapLayer } from './Layers';
 import type { MapDef } from './MapDef';
+import { mapSize, DEFAULT_MAP_SIZE } from './Layout';
 
 const KEY = 'frontline.maps.v1';
 
@@ -19,13 +21,12 @@ export function deleteCustomMap(name: string) {
   try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* ignore */ }
 }
 
-const LIM = 290;
 const num = (v: unknown, def: number, lo = -1e9, hi = 1e9) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def);
 const txt = (v: unknown, def: string, max = 80) => (typeof v === 'string' ? v.replace(/[<>&"'`]/g, '').slice(0, max).trim() || def : def);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const PROPS = ['tower', 'wreck', 'checkpoint', 'house', 'ruin', 'wall', 'fence', 'sandbags', 'crates', 'barrels', 'container', 'tent', 'barrier', 'rocks'];
-const SITES = ['farm', 'radio', 'village', 'bridge', 'depot', 'outpost', 'compound', 'blocks', 'ruins'];
-const TREES = ['pine', 'broad', 'snowpine', 'palm', 'cactus', 'dead'];
+const PROPS = ['tower', 'wreck', 'checkpoint', 'house', 'ruin', 'wall', 'fence', 'sandbags', 'crates', 'barrels', 'container', 'tent', 'barrier', 'rocks', 'cooling', 'pylon', 'tank', 'crane', 'chapel', 'lighthouse', 'hut', 'statue', 'fountain', 'bunker', 'arch', 'boat', 'chalet'];
+const SITES = ['farm', 'radio', 'village', 'bridge', 'depot', 'outpost', 'compound', 'blocks', 'ruins', 'plant', 'harbour', 'temple', 'plaza', 'lodge'];
+const TREES = ['pine', 'broad', 'snowpine', 'palm', 'cactus', 'dead', 'fir', 'olive', 'cypress', 'jungle'];
 const VEHS = ['rover', 'apc', 'truck', 'tank', 'atv', 'medic', 'heli', 'boat'];
 const MODE_LIST = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'frontlines', 'convoy', 'survival', 'sandbox'];
 const PAL = ['grassA', 'grassB', 'dry', 'forest', 'dirt', 'dirtDark', 'rock', 'rockHi', 'sand', 'wet', 'fieldA', 'fieldB', 'fieldC', 'hq', 'village', 'depot', 'farm', 'trench', 'peak'];
@@ -56,14 +57,40 @@ export function blankMap(name = 'New Battlefield', seed = 101): MapDef {
  * Turn untrusted JSON (an imported file, or something saved by an older version) into a well-formed map definition.
  * Unknown fields are dropped, numbers are clamped to the playable area, text is stripped of markup. Returns null if it is not a map at all.
  */
+/**
+ * Give a battlefield a new side length and scale everything on it to match, so the layout keeps its shape: headquarters,
+ * capture points, roads, trenches, fields, assets, hills, ponds, river, coast, paint, groves and extra spawns.
+ * Sizes of buildings and capture radii stay as they are. The sculpt layer covers the playable area, so it stretches.
+ */
+export function resizeMap(def: MapDef, size: number) {
+  const from = mapSize(def), to = mapSize({ size });
+  if (from === to) return;
+  const k = to / from, xz = (o: { x: number; z: number }) => { o.x *= k; o.z *= k; };
+  def.size = to;
+  def.hq.forEach(xz); def.objectives.forEach(xz);
+  for (const line of [...def.roads, ...def.trenches]) for (const p of line) { p[0] *= k; p[1] *= k; }
+  for (const f of def.fields) { f[0] *= k; f[1] *= k; f[2] *= k; f[3] *= k; }
+  for (const p of def.props) { xz(p); if (p.x2 !== undefined) p.x2 *= k; if (p.z2 !== undefined) p.z2 *= k; }
+  const t = def.terrain;
+  for (const h of t.hills ?? []) { xz(h); h.r *= k; }
+  for (const p of t.ponds ?? []) xz(p);
+  if (t.river) { t.river.x *= k; if (t.river.ford !== undefined) t.river.ford *= k; t.river.f1 /= k; t.river.f2 /= k; }
+  if (t.coast) { const w = t.coast.z1 - t.coast.z0; t.coast.z0 *= k; t.coast.z1 = t.coast.z0 + w; }
+  for (const p of def.paint ?? []) { xz(p); p.r *= k; }
+  for (const g of def.groves ?? []) { xz(g); g.r *= k; }
+  for (const s of def.spawns ?? []) xz(s);
+}
+
 export function normalizeMap(raw: unknown): MapDef | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, any>;
   if (!r.terrain || typeof r.terrain !== 'object' || !Array.isArray(r.hq) || !Array.isArray(r.objectives)) return null;
   const b = blankMap(), t = r.terrain, bt = b.terrain;
+  // battlefields from before 0.6 have no size: they are the standard 600 m square
+  const size = mapSize(r), LIM = size / 2 - 10;
   const xz = (o: any) => ({ x: num(o?.x, 0, -LIM, LIM), z: num(o?.z, 0, -LIM, LIM) });
   const def: MapDef = {
-    id: 'custom', name: txt(r.name, 'Imported Battlefield', 40), biome: txt(r.biome, 'Custom', 40), description: txt(r.description, '', 240),
+    id: 'custom', ...(size !== DEFAULT_MAP_SIZE ? { size } : {}), name: txt(r.name, 'Imported Battlefield', 40), biome: txt(r.biome, 'Custom', 40), description: txt(r.description, '', 240),
     terrain: {
       seed: Math.round(num(t.seed, bt.seed, 0, 999999)), base: num(t.base, bt.base, 0, 40), amp: num(t.amp, bt.amp, 0, 60), freq: num(t.freq, bt.freq, 0.001, 0.03), detail: num(t.detail, bt.detail, 0, 6),
       border: num(t.border, bt.border, 0, 120), siteMin: num(t.siteMin, bt.siteMin, 1, 60), siteMax: num(t.siteMax, bt.siteMax, 1, 80),
@@ -98,8 +125,8 @@ export function normalizeMap(raw: unknown): MapDef | null {
       ...(r.buildings?.flatRoofs ? { flatRoofs: true } : {}), ...(typeof r.buildings?.urban === 'number' ? { urban: num(r.buildings.urban, 30, 18, 60) } : {}),
     },
     vehicles: arr(r.vehicles).filter((v) => VEHS.includes(v as string)).slice(0, 9) as MapDef['vehicles'],
-    lighting: { sun: num(r.lighting?.sun, 0xffffff, 0, 0xffffff), sky: num(r.lighting?.sky, 0xffffff, 0, 0xffffff), fog: num(r.lighting?.fog, 1, 0.2, 3), exposure: num(r.lighting?.exposure, 1, 0.5, 1.6) },
-    audio: { ambience: pick(r.audio?.ambience, ['birds', 'wind', 'surf', 'industrial'], 'birds') },
+    lighting: { sun: num(r.lighting?.sun, 0xffffff, 0, 0xffffff), sky: num(r.lighting?.sky, 0xffffff, 0, 0xffffff), fog: num(r.lighting?.fog, 1, 0.2, 3), exposure: num(r.lighting?.exposure, 1, 0.5, 1.6), ...(typeof r.lighting?.snow === 'number' ? { snow: num(r.lighting.snow, 0.55, 0, 1) } : {}) },
+    audio: { ambience: pick(r.audio?.ambience, AMBIENCES, 'birds') },
     weather: {
       allowed: ['clear', 'overcast', 'fog', 'rain'], default: pick(r.weather?.default, ['clear', 'overcast', 'fog', 'rain'], 'clear'),
       time: pick(r.weather?.time, ['morning', 'afternoon', 'sunset', 'night'], 'afternoon'), precip: pick(r.weather?.precip, ['rain', 'snow', 'dust'], 'rain'),
@@ -118,8 +145,8 @@ export function normalizeMap(raw: unknown): MapDef | null {
   for (const k of PAL) if (typeof r.palette?.[k] === 'number') (def.palette as Record<string, number>)[k] = num(r.palette[k], 0, 0, 0xffffff);
   if (t.ridge) def.terrain.ridge = { amp: num(t.ridge.amp, 10, 0, 60), freq: num(t.ridge.freq, 0.01, 0.002, 0.04) };
   if (t.dunes) def.terrain.dunes = { amp: num(t.dunes.amp, 1, 0, 6), len: num(t.dunes.len, 14, 4, 60) };
-  if (t.river) def.terrain.river = { x: num(t.river.x, 0, -200, 200), a1: num(t.river.a1, 14, 0, 60), f1: num(t.river.f1, 0.02, 0, 0.1), a2: num(t.river.a2, 8, 0, 40), f2: num(t.river.f2, 0.008, 0, 0.1), p2: num(t.river.p2, 1, -7, 7), ...(typeof t.river.ford === 'number' ? { ford: num(t.river.ford, 0, -LIM, LIM) } : {}) };
-  if (t.coast) { const z0 = num(t.coast.z0, 200, -LIM, LIM); def.terrain.coast = { z0, z1: num(t.coast.z1, z0 + 60, z0 + 10, 400) }; }
+  if (t.river) def.terrain.river = { x: num(t.river.x, 0, -LIM * 0.7, LIM * 0.7), a1: num(t.river.a1, 14, 0, 60), f1: num(t.river.f1, 0.02, 0, 0.1), a2: num(t.river.a2, 8, 0, 40), f2: num(t.river.f2, 0.008, 0, 0.1), p2: num(t.river.p2, 1, -7, 7), ...(typeof t.river.ford === 'number' ? { ford: num(t.river.ford, 0, -LIM, LIM) } : {}) };
+  if (t.coast) { const z0 = num(t.coast.z0, 200, -LIM, LIM); def.terrain.coast = { z0, z1: num(t.coast.z1, z0 + 60, z0 + 10, LIM + 110) }; }
   if (typeof t.peakLine === 'number') def.terrain.peakLine = num(t.peakLine, 44, 5, 120);
   return def;
 }

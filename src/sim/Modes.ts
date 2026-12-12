@@ -1,4 +1,4 @@
-import { HQ, OBJ_DEFS, MAP } from '../world/Layout';
+import { HQ, OBJ_DEFS, MAP, MAP_HALF } from '../world/Layout';
 import type { GameMode } from '../config';
 import { rand } from '../core/math';
 import type { Match, Objective } from './Match';
@@ -102,11 +102,13 @@ function reveal(m: Match) {
 }
 
 // ---------------------------------------------------------------- territory
-export const TERR_N = 6;
-export const TERR_CELL = 600 / TERR_N;
+/** Regions per side and their size: 100 m squares, so 6 x 6 on a 600 m battlefield and 12 x 12 on a 1200 m one. Set at setup. */
+export let TERR_N = 6;
+export let TERR_CELL = 600 / TERR_N;
+export function territoryGrid() { TERR_N = Math.max(4, Math.round((MAP_HALF * 2) / 100)); TERR_CELL = (MAP_HALF * 2) / TERR_N; }
 export interface TerritoryState { own: Int8Array; prog: Float32Array; linked: Uint8Array; t: number; }
-export const cellOf = (x: number, z: number) => { const i = Math.max(0, Math.min(TERR_N - 1, Math.floor((x + 300) / TERR_CELL))), j = Math.max(0, Math.min(TERR_N - 1, Math.floor((z + 300) / TERR_CELL))); return j * TERR_N + i; };
-export const cellCentre = (c: number): [number, number] => [-300 + ((c % TERR_N) + 0.5) * TERR_CELL, -300 + (Math.floor(c / TERR_N) + 0.5) * TERR_CELL];
+export const cellOf = (x: number, z: number) => { const i = Math.max(0, Math.min(TERR_N - 1, Math.floor((x + MAP_HALF) / TERR_CELL))), j = Math.max(0, Math.min(TERR_N - 1, Math.floor((z + MAP_HALF) / TERR_CELL))); return j * TERR_N + i; };
+export const cellCentre = (c: number): [number, number] => [-MAP_HALF + ((c % TERR_N) + 0.5) * TERR_CELL, -MAP_HALF + (Math.floor(c / TERR_N) + 0.5) * TERR_CELL];
 const neighbours = (c: number) => { const i = c % TERR_N, j = Math.floor(c / TERR_N), out: number[] = []; if (i > 0) out.push(c - 1); if (i < TERR_N - 1) out.push(c + 1); if (j > 0) out.push(c - TERR_N); if (j < TERR_N - 1) out.push(c + TERR_N); return out; };
 /** Which cells of a team are joined to its headquarters through its own ground. */
 function linkTerritory(m: Match) {
@@ -165,6 +167,7 @@ export const RULES: Record<GameMode, ModeRules> = {
     ...base,
     objectives: () => [],
     setup: (m) => {
+      territoryGrid();
       const n = TERR_N * TERR_N, T: TerritoryState = { own: new Int8Array(n).fill(-1), prog: new Float32Array(n), linked: new Uint8Array(n), t: 0 };
       m.territory = T;
       // each side starts with the column of regions around its headquarters

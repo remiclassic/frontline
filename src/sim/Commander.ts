@@ -1,4 +1,4 @@
-import { HQ } from '../world/Layout';
+import { HQ, MAP_HALF } from '../world/Layout';
 import { FOB_COST, FOB_MAX, DIFFICULTY } from '../config';
 import { rand } from '../core/math';
 import type { Match } from './Match';
@@ -82,12 +82,16 @@ export class Commander {
     const jobs = objs.map((o) => {
       const d = Math.hypot(o.def.x - hq.x, o.def.z - hq.z);
       const foes = o.n[1 - team], mine = o.n[team];
-      let v: number, stance: SquadPlan['stance'] = 'attack';
+      let v: number, stance: SquadPlan['stance'] = 'attack', guard = false;
       const threatened = m.mode.canCapture(m, o, 1 - team);
       if (o.owner === team) { stance = 'defend'; v = !threatened ? -4 : foes > 0 ? 3 + foes * 0.4 : (this.posture === 'hold' ? 0.9 - d / 900 : 0.15) + (m.battle.mode === 'survival' ? 3 : 0); }
       else if (!m.mode.canCapture(m, o, team)) v = -6; // locked for us: nothing to gain there yet
-      else v = (o.owner < 0 ? 1.5 : 1.15) * (1.4 - d / 600) + (mine > 0 ? 0.3 : 0) + (this.posture === 'push' ? 0.3 : 0) - foes * 0.05;
-      return { o, v, stance, n: 0 };
+      else v = (o.owner < 0 ? 1.5 : 1.15) * (1.4 - d / (MAP_HALF * 2)) + (mine > 0 ? 0.3 : 0) + (this.posture === 'push' ? 0.3 : 0) - foes * 0.05;
+      // a scenario says which points matter: go for ours, and guard what the enemy has been sent to take
+      const w = this.goalWeight(o.def.id);
+      if (w.attack && o.owner !== team && m.mode.canCapture(m, o, team)) v += w.attack;
+      if (w.guard && o.owner === team) { stance = 'defend'; guard = true; v = Math.max(v, w.guard + (foes > 0 ? foes * 0.3 : 0)); }
+      return { o, v, stance, guard, n: 0 };
     }).sort((a, b) => b.v - a.v);
     const prev = this.plan;
     this.plan = [];
@@ -111,7 +115,7 @@ export class Commander {
       const cx = alive.length ? alive.reduce((a, s) => a + s.pos.x, 0) / alive.length : hq.x, cz = alive.length ? alive.reduce((a, s) => a + s.pos.z, 0) / alive.length : hq.z;
       for (const j of jobs) {
         const d = Math.hypot(j.o.def.x - cx, j.o.def.z - cz);
-        const cap = j.stance === 'defend' ? 1 : this.focus;
+        const cap = j.guard ? 2 : j.stance === 'defend' ? 1 : this.focus;
         const sc = j.v - d / 500 - Math.max(0, j.n - cap + 1) * (j.stance === 'defend' ? 1.9 : 1.1) + (prev[i] && prev[i].obj === j.o.idx ? 0.35 : 0);
         if (sc > bs) { bs = sc; best = j; }
       }
@@ -120,6 +124,22 @@ export class Commander {
       m.ai.retask(team, i, best.o.idx, !prev[i] || prev[i].obj !== best.o.idx);
     }
     this.log = `${this.posture.toUpperCase()} · ` + this.plan.map((p, i) => (p ? `S${i + 1}→${objs[p.obj].def.id}${p.stance === 'defend' ? '(def)' : ''}` : '')).filter(Boolean).join(' ');
+  }
+
+  /**
+   * How much a scenario's open goals raise an objective for this side: attack weight for points our goals tell us to
+   * take or hold, guard weight for points we hold that a goal tells us to keep or the enemy to take. Nothing without a scenario.
+   */
+  private goalWeight(id: string): { attack: number; guard: number } {
+    const r = this.m.scenario, out = { attack: 0, guard: 0 };
+    if (!r) return out;
+    r.sc.goals.forEach((g, i) => {
+      if (g.obj !== id || r.goals[i].done || (g.kind !== 'capture' && g.kind !== 'hold')) return;
+      const k = g.optional ? 0.35 : 1;
+      if (g.team === this.team) { out.attack += 1.4 * k; if (g.kind === 'hold') out.guard = Math.max(out.guard, 2.4 * k); }
+      else out.guard = Math.max(out.guard, 2.6 * k);
+    });
+    return out;
   }
 
   /** Where a new outpost would help most: short of the front line, away from HQ and other outposts, and somewhere a truck can actually drive to. */

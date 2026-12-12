@@ -1,0 +1,4987 @@
+{
+ "when": "2026-12-11T23:40:00.136Z",
+ "seconds": 226,
+ "minutes": 10,
+ "size": 12,
+ "runs": [
+  {
+   "map": "valley",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1000,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    105,
+    142
+   ],
+   "captures": 15,
+   "objectiveShare": 0.86,
+   "vehicleUse": 0.17,
+   "kills": {
+    "crewman": 8,
+    "scout": 9,
+    "vehicle": 28,
+    "medic": 36,
+    "leader": 46,
+    "marksman": 11,
+    "support": 14,
+    "rifleman": 7,
+    "engineer": 17
+   },
+   "respawns": [
+    85,
+    77
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    5,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 6,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1000,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    150,
+    84
+   ],
+   "captures": 21,
+   "objectiveShare": 0.87,
+   "vehicleUse": 0.16,
+   "kills": {
+    "vehicle": 52,
+    "support": 22,
+    "leader": 33,
+    "engineer": 17,
+    "scout": 9,
+    "rifleman": 9,
+    "crewman": 7,
+    "medic": 25,
+    "marksman": 14
+   },
+   "respawns": [
+    93,
+    83
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 5,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1017,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    111,
+    117
+   ],
+   "captures": 31,
+   "objectiveShare": 0.89,
+   "vehicleUse": 0.18,
+   "kills": {
+    "vehicle": 40,
+    "medic": 25,
+    "engineer": 10,
+    "support": 21,
+    "crewman": 14,
+    "leader": 36,
+    "marksman": 21,
+    "scout": 10,
+    "rifleman": 6
+   },
+   "respawns": [
+    83,
+    78
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    5,
+    10
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 2,
+   "drags": 7,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1017,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    133,
+    91
+   ],
+   "captures": 25,
+   "objectiveShare": 0.87,
+   "vehicleUse": 0.18,
+   "kills": {
+    "vehicle": 78,
+    "leader": 39,
+    "marksman": 11,
+    "engineer": 12,
+    "medic": 31,
+    "support": 16,
+    "scout": 4,
+    "crewman": 9,
+    "rifleman": 1
+   },
+   "respawns": [
+    102,
+    92
+   ],
+   "outposts": [
+    3,
+    2
+   ],
+   "structures": [
+    6,
+    11
+   ],
+   "supplyUsed": [
+    450,
+    300
+   ],
+   "navFails": 1,
+   "drags": 5,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1000,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    99,
+    147
+   ],
+   "captures": 13,
+   "objectiveShare": 0.89,
+   "vehicleUse": 0.21,
+   "kills": {
+    "leader": 34,
+    "medic": 26,
+    "support": 22,
+    "marksman": 30,
+    "rifleman": 3,
+    "vehicle": 55,
+    "crewman": 13,
+    "engineer": 6,
+    "scout": 8
+   },
+   "respawns": [
+    89,
+    80
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    4,
+    6
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 5,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1000,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    73,
+    198
+   ],
+   "captures": 21,
+   "objectiveShare": 0.9,
+   "vehicleUse": 0.13,
+   "kills": {
+    "leader": 28,
+    "engineer": 8,
+    "crewman": 16,
+    "marksman": 18,
+    "medic": 33,
+    "support": 24,
+    "scout": 16,
+    "vehicle": 23,
+    "rifleman": 2
+   },
+   "respawns": [
+    95,
+    53
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    4,
+    4
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 0,
+   "drags": 6,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1017,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    134,
+    122
+   ],
+   "captures": 11,
+   "objectiveShare": 0.93,
+   "vehicleUse": 0.13,
+   "kills": {
+    "leader": 56,
+    "support": 36,
+    "medic": 28,
+    "scout": 4,
+    "vehicle": 45,
+    "crewman": 10,
+    "marksman": 17,
+    "engineer": 10,
+    "rifleman": 9
+   },
+   "respawns": [
+    98,
+    77
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    3,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 0,
+   "drags": 16,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1017,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    147,
+    101
+   ],
+   "captures": 11,
+   "objectiveShare": 0.91,
+   "vehicleUse": 0.17,
+   "kills": {
+    "medic": 31,
+    "support": 19,
+    "leader": 31,
+    "vehicle": 76,
+    "engineer": 8,
+    "marksman": 16,
+    "rifleman": 10,
+    "crewman": 10,
+    "scout": 5
+   },
+   "respawns": [
+    105,
+    73
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    5,
+    0
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 1,
+   "drags": 15,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1000,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    99,
+    202
+   ],
+   "captures": 1,
+   "objectiveShare": 0.77,
+   "vehicleUse": 0.26,
+   "kills": {
+    "vehicle": 50,
+    "engineer": 14,
+    "scout": 12,
+    "leader": 37,
+    "medic": 19,
+    "crewman": 5,
+    "support": 10,
+    "marksman": 5
+   },
+   "respawns": [
+    78,
+    60
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 0,
+   "drags": 4,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1000,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    90,
+    195
+   ],
+   "captures": 1,
+   "objectiveShare": 0.72,
+   "vehicleUse": 0.33,
+   "kills": {
+    "vehicle": 69,
+    "leader": 27,
+    "support": 10,
+    "engineer": 4,
+    "medic": 22,
+    "scout": 7,
+    "marksman": 9,
+    "rifleman": 4,
+    "crewman": 2
+   },
+   "respawns": [
+    87,
+    66
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    6,
+    9
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 5,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1017,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    134,
+    122
+   ],
+   "captures": 11,
+   "objectiveShare": 0.93,
+   "vehicleUse": 0.13,
+   "kills": {
+    "leader": 56,
+    "support": 36,
+    "medic": 28,
+    "scout": 4,
+    "vehicle": 45,
+    "crewman": 10,
+    "marksman": 17,
+    "engineer": 10,
+    "rifleman": 9
+   },
+   "respawns": [
+    98,
+    77
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    3,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 0,
+   "drags": 16,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1017,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    147,
+    101
+   ],
+   "captures": 11,
+   "objectiveShare": 0.91,
+   "vehicleUse": 0.17,
+   "kills": {
+    "medic": 31,
+    "support": 19,
+    "leader": 31,
+    "vehicle": 76,
+    "engineer": 8,
+    "marksman": 16,
+    "rifleman": 10,
+    "crewman": 10,
+    "scout": 5
+   },
+   "respawns": [
+    105,
+    73
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    5,
+    0
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 1,
+   "drags": 15,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1000,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    190,
+    168
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 40,
+    "crewman": 9,
+    "support": 16,
+    "engineer": 9,
+    "medic": 31,
+    "scout": 13,
+    "marksman": 18,
+    "rifleman": 4
+   },
+   "respawns": [
+    58,
+    68
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 2,
+   "drags": 3,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1000,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    196,
+    49
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 50,
+    "medic": 29,
+    "support": 17,
+    "crewman": 7,
+    "engineer": 10,
+    "marksman": 15,
+    "rifleman": 6,
+    "scout": 12
+   },
+   "respawns": [
+    65,
+    67
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 0,
+   "drags": 5,
+   "repairs": 19
+  },
+  {
+   "map": "valley",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1017,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Most of the map taken",
+   "minutes": 8.8,
+   "tickets": [
+    103,
+    203
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "scout": 10,
+    "leader": 31,
+    "engineer": 12,
+    "support": 23,
+    "marksman": 12,
+    "crewman": 5,
+    "medic": 23,
+    "rifleman": 8
+   },
+   "respawns": [
+    79,
+    38
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    8,
+    4
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 0,
+   "drags": 5,
+   "repairs": 28
+  },
+  {
+   "map": "valley",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1017,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    201,
+    150
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 37,
+    "crewman": 15,
+    "engineer": 5,
+    "marksman": 11,
+    "support": 26,
+    "medic": 18,
+    "scout": 10,
+    "rifleman": 3
+   },
+   "respawns": [
+    60,
+    57
+   ],
+   "outposts": [
+    1,
+    0
+   ],
+   "structures": [
+    8,
+    0
+   ],
+   "supplyUsed": [
+    150,
+    0
+   ],
+   "navFails": 1,
+   "drags": 4,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1000,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    169,
+    169
+   ],
+   "captures": 9,
+   "objectiveShare": 0.94,
+   "vehicleUse": 0.14,
+   "kills": {
+    "medic": 28,
+    "vehicle": 56,
+    "rifleman": 12,
+    "scout": 12,
+    "support": 20,
+    "leader": 52,
+    "marksman": 23,
+    "engineer": 9,
+    "crewman": 3
+   },
+   "respawns": [
+    92,
+    93
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    4,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 12,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1000,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    170,
+    176
+   ],
+   "captures": 11,
+   "objectiveShare": 0.92,
+   "vehicleUse": 0.12,
+   "kills": {
+    "leader": 35,
+    "engineer": 20,
+    "crewman": 17,
+    "vehicle": 45,
+    "medic": 30,
+    "support": 24,
+    "scout": 14,
+    "marksman": 14,
+    "rifleman": 11
+   },
+   "respawns": [
+    92,
+    85
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    7,
+    6
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 10,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1017,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    166,
+    172
+   ],
+   "captures": 11,
+   "objectiveShare": 0.92,
+   "vehicleUse": 0.13,
+   "kills": {
+    "support": 26,
+    "vehicle": 30,
+    "medic": 28,
+    "leader": 46,
+    "engineer": 13,
+    "marksman": 18,
+    "scout": 11,
+    "rifleman": 14,
+    "crewman": 13
+   },
+   "respawns": [
+    95,
+    80
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    5,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 14,
+   "repairs": 0
+  },
+  {
+   "map": "valley",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1017,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    185,
+    150
+   ],
+   "captures": 9,
+   "objectiveShare": 0.93,
+   "vehicleUse": 0.14,
+   "kills": {
+    "crewman": 13,
+    "leader": 48,
+    "support": 22,
+    "marksman": 9,
+    "medic": 30,
+    "vehicle": 56,
+    "scout": 13,
+    "engineer": 6,
+    "rifleman": 1
+   },
+   "respawns": [
+    77,
+    101
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    6,
+    6
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 7,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1101,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    98,
+    142
+   ],
+   "captures": 25,
+   "objectiveShare": 0.87,
+   "vehicleUse": 0.23,
+   "kills": {
+    "vehicle": 69,
+    "medic": 17,
+    "leader": 30,
+    "support": 20,
+    "scout": 11,
+    "crewman": 18,
+    "rifleman": 9,
+    "marksman": 16,
+    "engineer": 3
+   },
+   "respawns": [
+    87,
+    96
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    3,
+    11
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 2,
+   "repairs": 4
+  },
+  {
+   "map": "dust",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1101,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    73,
+    153
+   ],
+   "captures": 15,
+   "objectiveShare": 0.85,
+   "vehicleUse": 0.2,
+   "kills": {
+    "marksman": 16,
+    "vehicle": 56,
+    "crewman": 12,
+    "support": 17,
+    "leader": 48,
+    "medic": 28,
+    "engineer": 10,
+    "scout": 6,
+    "rifleman": 2
+   },
+   "respawns": [
+    93,
+    89
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    5
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 2,
+   "drags": 6,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1118,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    22,
+    172
+   ],
+   "captures": 13,
+   "objectiveShare": 0.85,
+   "vehicleUse": 0.27,
+   "kills": {
+    "medic": 30,
+    "rifleman": 11,
+    "leader": 29,
+    "crewman": 8,
+    "vehicle": 85,
+    "support": 18,
+    "marksman": 10,
+    "engineer": 2,
+    "scout": 2
+   },
+   "respawns": [
+    96,
+    89
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    9,
+    5
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 0,
+   "drags": 8,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1118,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    78,
+    168
+   ],
+   "captures": 22,
+   "objectiveShare": 0.9,
+   "vehicleUse": 0.19,
+   "kills": {
+    "medic": 34,
+    "vehicle": 42,
+    "leader": 47,
+    "crewman": 15,
+    "engineer": 6,
+    "rifleman": 8,
+    "support": 22,
+    "scout": 15,
+    "marksman": 13
+   },
+   "respawns": [
+    103,
+    69
+   ],
+   "outposts": [
+    3,
+    2
+   ],
+   "structures": [
+    7,
+    7
+   ],
+   "supplyUsed": [
+    450,
+    300
+   ],
+   "navFails": 1,
+   "drags": 6,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1101,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    113,
+    108
+   ],
+   "captures": 17,
+   "objectiveShare": 0.86,
+   "vehicleUse": 0.12,
+   "kills": {
+    "vehicle": 40,
+    "leader": 42,
+    "support": 25,
+    "marksman": 19,
+    "medic": 19,
+    "scout": 16,
+    "engineer": 21,
+    "crewman": 12,
+    "rifleman": 4
+   },
+   "respawns": [
+    92,
+    84
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 2,
+   "drags": 9,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1101,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    52,
+    156
+   ],
+   "captures": 6,
+   "objectiveShare": 0.87,
+   "vehicleUse": 0.15,
+   "kills": {
+    "vehicle": 62,
+    "scout": 12,
+    "marksman": 9,
+    "engineer": 9,
+    "leader": 52,
+    "support": 24,
+    "crewman": 7,
+    "medic": 32,
+    "rifleman": 1
+   },
+   "respawns": [
+    76,
+    105
+   ],
+   "outposts": [
+    2,
+    0
+   ],
+   "structures": [
+    10,
+    0
+   ],
+   "supplyUsed": [
+    300,
+    0
+   ],
+   "navFails": 4,
+   "drags": 10,
+   "repairs": 7
+  },
+  {
+   "map": "dust",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1118,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    118,
+    121
+   ],
+   "captures": 11,
+   "objectiveShare": 0.9,
+   "vehicleUse": 0.12,
+   "kills": {
+    "vehicle": 37,
+    "rifleman": 11,
+    "leader": 62,
+    "medic": 31,
+    "support": 38,
+    "scout": 12,
+    "engineer": 11,
+    "marksman": 13,
+    "crewman": 7
+   },
+   "respawns": [
+    105,
+    97
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    5
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 10,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1118,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    157,
+    133
+   ],
+   "captures": 11,
+   "objectiveShare": 0.91,
+   "vehicleUse": 0.1,
+   "kills": {
+    "vehicle": 13,
+    "medic": 36,
+    "support": 26,
+    "leader": 57,
+    "rifleman": 11,
+    "engineer": 15,
+    "scout": 9,
+    "marksman": 8,
+    "crewman": 11
+   },
+   "respawns": [
+    83,
+    68
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    7,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 2,
+   "drags": 10,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1101,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    151,
+    124
+   ],
+   "captures": 5,
+   "objectiveShare": 0.7,
+   "vehicleUse": 0.18,
+   "kills": {
+    "medic": 17,
+    "leader": 46,
+    "rifleman": 4,
+    "crewman": 25,
+    "support": 19,
+    "marksman": 13,
+    "vehicle": 39,
+    "scout": 12,
+    "engineer": 12
+   },
+   "respawns": [
+    79,
+    79
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 0,
+   "drags": 4,
+   "repairs": 3
+  },
+  {
+   "map": "dust",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1101,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    172,
+    89
+   ],
+   "captures": 1,
+   "objectiveShare": 0.67,
+   "vehicleUse": 0.29,
+   "kills": {
+    "vehicle": 85,
+    "scout": 7,
+    "medic": 16,
+    "engineer": 10,
+    "crewman": 9,
+    "marksman": 13,
+    "leader": 42,
+    "support": 8,
+    "rifleman": 1
+   },
+   "respawns": [
+    90,
+    87
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    5,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 3,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1118,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    118,
+    121
+   ],
+   "captures": 11,
+   "objectiveShare": 0.9,
+   "vehicleUse": 0.12,
+   "kills": {
+    "vehicle": 37,
+    "rifleman": 11,
+    "leader": 62,
+    "medic": 31,
+    "support": 38,
+    "scout": 12,
+    "engineer": 11,
+    "marksman": 13,
+    "crewman": 7
+   },
+   "respawns": [
+    105,
+    97
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    5
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 10,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1118,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    157,
+    133
+   ],
+   "captures": 11,
+   "objectiveShare": 0.91,
+   "vehicleUse": 0.1,
+   "kills": {
+    "vehicle": 13,
+    "medic": 36,
+    "support": 26,
+    "leader": 57,
+    "rifleman": 11,
+    "engineer": 15,
+    "scout": 9,
+    "marksman": 8,
+    "crewman": 11
+   },
+   "respawns": [
+    83,
+    68
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    7,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 2,
+   "drags": 10,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1101,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    151,
+    153
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "rifleman": 10,
+    "scout": 13,
+    "medic": 29,
+    "leader": 48,
+    "support": 27,
+    "engineer": 13,
+    "crewman": 16,
+    "marksman": 16
+   },
+   "respawns": [
+    68,
+    65
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 0,
+   "drags": 8,
+   "repairs": 20
+  },
+  {
+   "map": "dust",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1101,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    199,
+    143
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "medic": 35,
+    "scout": 9,
+    "engineer": 12,
+    "leader": 49,
+    "marksman": 7,
+    "crewman": 7,
+    "support": 18,
+    "rifleman": 12
+   },
+   "respawns": [
+    61,
+    71
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 2,
+   "drags": 10,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1118,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    141,
+    189
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "rifleman": 12,
+    "leader": 56,
+    "scout": 17,
+    "crewman": 15,
+    "medic": 25,
+    "support": 18,
+    "engineer": 14,
+    "marksman": 11
+   },
+   "respawns": [
+    65,
+    72
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    9,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 0,
+   "drags": 4,
+   "repairs": 15
+  },
+  {
+   "map": "dust",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1118,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    122,
+    191
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 42,
+    "medic": 38,
+    "support": 17,
+    "engineer": 16,
+    "crewman": 7,
+    "marksman": 10,
+    "scout": 7,
+    "vehicle": 1,
+    "rifleman": 4
+   },
+   "respawns": [
+    77,
+    49
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 3,
+   "drags": 4,
+   "repairs": 43
+  },
+  {
+   "map": "dust",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1101,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    148,
+    154
+   ],
+   "captures": 13,
+   "objectiveShare": 0.93,
+   "vehicleUse": 0.17,
+   "kills": {
+    "scout": 13,
+    "leader": 44,
+    "vehicle": 83,
+    "support": 18,
+    "marksman": 8,
+    "medic": 34,
+    "rifleman": 15,
+    "engineer": 3,
+    "crewman": 8
+   },
+   "respawns": [
+    113,
+    98
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    9,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 6,
+   "drags": 12,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1101,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Front line broken",
+   "minutes": 6,
+   "tickets": [
+    181,
+    227
+   ],
+   "captures": 7,
+   "objectiveShare": 0.92,
+   "vehicleUse": 0.09,
+   "kills": {
+    "leader": 40,
+    "scout": 14,
+    "medic": 21,
+    "crewman": 11,
+    "support": 12,
+    "engineer": 12,
+    "vehicle": 5,
+    "marksman": 7
+   },
+   "respawns": [
+    71,
+    34
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    3,
+    4
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 2,
+   "drags": 8,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1118,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    161,
+    164
+   ],
+   "captures": 11,
+   "objectiveShare": 0.93,
+   "vehicleUse": 0.18,
+   "kills": {
+    "engineer": 6,
+    "leader": 35,
+    "vehicle": 89,
+    "marksman": 11,
+    "medic": 28,
+    "scout": 8,
+    "support": 27,
+    "crewman": 10,
+    "rifleman": 6
+   },
+   "respawns": [
+    100,
+    88
+   ],
+   "outposts": [
+    2,
+    3
+   ],
+   "structures": [
+    4,
+    5
+   ],
+   "supplyUsed": [
+    300,
+    450
+   ],
+   "navFails": 2,
+   "drags": 9,
+   "repairs": 0
+  },
+  {
+   "map": "dust",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1118,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    178,
+    192
+   ],
+   "captures": 11,
+   "objectiveShare": 0.92,
+   "vehicleUse": 0.15,
+   "kills": {
+    "leader": 48,
+    "support": 25,
+    "marksman": 13,
+    "rifleman": 5,
+    "engineer": 10,
+    "vehicle": 21,
+    "scout": 8,
+    "crewman": 8,
+    "medic": 31
+   },
+   "respawns": [
+    84,
+    69
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    4,
+    4
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 7,
+   "drags": 9,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1202,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    139,
+    132
+   ],
+   "captures": 17,
+   "objectiveShare": 0.86,
+   "vehicleUse": 0.25,
+   "kills": {
+    "engineer": 9,
+    "leader": 38,
+    "marksman": 15,
+    "vehicle": 57,
+    "medic": 20,
+    "support": 15,
+    "crewman": 16,
+    "rifleman": 10,
+    "scout": 7
+   },
+   "respawns": [
+    92,
+    87
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    9,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 0,
+   "drags": 6,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1202,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    140,
+    111
+   ],
+   "captures": 19,
+   "objectiveShare": 0.86,
+   "vehicleUse": 0.23,
+   "kills": {
+    "marksman": 8,
+    "crewman": 14,
+    "leader": 40,
+    "medic": 14,
+    "scout": 6,
+    "vehicle": 72,
+    "support": 19,
+    "rifleman": 6,
+    "engineer": 7
+   },
+   "respawns": [
+    93,
+    89
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    13,
+    3
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 1,
+   "drags": 2,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1219,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    105,
+    148
+   ],
+   "captures": 13,
+   "objectiveShare": 0.84,
+   "vehicleUse": 0.19,
+   "kills": {
+    "vehicle": 53,
+    "medic": 22,
+    "engineer": 10,
+    "scout": 13,
+    "crewman": 22,
+    "leader": 37,
+    "support": 15,
+    "marksman": 12,
+    "rifleman": 4
+   },
+   "respawns": [
+    93,
+    81
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    5,
+    6
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 2,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1219,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    162,
+    101
+   ],
+   "captures": 13,
+   "objectiveShare": 0.81,
+   "vehicleUse": 0.27,
+   "kills": {
+    "vehicle": 84,
+    "marksman": 17,
+    "support": 16,
+    "crewman": 3,
+    "leader": 20,
+    "scout": 10,
+    "medic": 13,
+    "rifleman": 12,
+    "engineer": 9
+   },
+   "respawns": [
+    83,
+    101
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    7,
+    5
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 2,
+   "drags": 3,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1202,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    177,
+    83
+   ],
+   "captures": 15,
+   "objectiveShare": 0.89,
+   "vehicleUse": 0.18,
+   "kills": {
+    "support": 22,
+    "medic": 39,
+    "leader": 44,
+    "marksman": 14,
+    "crewman": 2,
+    "vehicle": 43,
+    "scout": 8,
+    "rifleman": 3,
+    "engineer": 2
+   },
+   "respawns": [
+    79,
+    79
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    5,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 7,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1202,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    178,
+    111
+   ],
+   "captures": 13,
+   "objectiveShare": 0.89,
+   "vehicleUse": 0.16,
+   "kills": {
+    "medic": 22,
+    "leader": 26,
+    "marksman": 6,
+    "support": 21,
+    "engineer": 9,
+    "crewman": 5,
+    "vehicle": 42,
+    "scout": 12,
+    "rifleman": 3
+   },
+   "respawns": [
+    81,
+    61
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    6,
+    6
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 3,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1219,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    183,
+    115
+   ],
+   "captures": 11,
+   "objectiveShare": 0.9,
+   "vehicleUse": 0.19,
+   "kills": {
+    "leader": 40,
+    "marksman": 6,
+    "vehicle": 38,
+    "rifleman": 3,
+    "support": 12,
+    "scout": 14,
+    "engineer": 5,
+    "medic": 17,
+    "crewman": 7
+   },
+   "respawns": [
+    75,
+    65
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    7,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 3,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1219,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    173,
+    89
+   ],
+   "captures": 7,
+   "objectiveShare": 0.87,
+   "vehicleUse": 0.22,
+   "kills": {
+    "medic": 17,
+    "leader": 26,
+    "marksman": 5,
+    "vehicle": 81,
+    "crewman": 15,
+    "support": 14,
+    "engineer": 4,
+    "scout": 6,
+    "rifleman": 4
+   },
+   "respawns": [
+    89,
+    75
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    9,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 3,
+   "drags": 2,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1202,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    142,
+    150
+   ],
+   "captures": 7,
+   "objectiveShare": 0.65,
+   "vehicleUse": 0.15,
+   "kills": {
+    "vehicle": 48,
+    "marksman": 7,
+    "crewman": 7,
+    "engineer": 10,
+    "medic": 20,
+    "leader": 22,
+    "support": 14,
+    "scout": 5,
+    "rifleman": 2
+   },
+   "respawns": [
+    56,
+    75
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    9,
+    4
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 0,
+   "drags": 0,
+   "repairs": 5
+  },
+  {
+   "map": "frost",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1202,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    113,
+    175
+   ],
+   "captures": 3,
+   "objectiveShare": 0.59,
+   "vehicleUse": 0.24,
+   "kills": {
+    "vehicle": 66,
+    "leader": 30,
+    "medic": 20,
+    "engineer": 11,
+    "support": 11,
+    "scout": 3,
+    "crewman": 10,
+    "marksman": 6,
+    "rifleman": 5
+   },
+   "respawns": [
+    67,
+    83
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    14,
+    3
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 2,
+   "drags": 7,
+   "repairs": 28
+  },
+  {
+   "map": "frost",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1219,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    175,
+    87
+   ],
+   "captures": 15,
+   "objectiveShare": 0.91,
+   "vehicleUse": 0.19,
+   "kills": {
+    "crewman": 14,
+    "medic": 33,
+    "vehicle": 42,
+    "engineer": 11,
+    "leader": 32,
+    "marksman": 7,
+    "support": 7,
+    "scout": 9,
+    "rifleman": 10
+   },
+   "respawns": [
+    77,
+    73
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    5,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 0,
+   "drags": 2,
+   "repairs": 12
+  },
+  {
+   "map": "frost",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1219,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    174,
+    115
+   ],
+   "captures": 7,
+   "objectiveShare": 0.87,
+   "vehicleUse": 0.21,
+   "kills": {
+    "medic": 20,
+    "leader": 41,
+    "marksman": 7,
+    "vehicle": 69,
+    "crewman": 6,
+    "support": 6,
+    "rifleman": 5,
+    "engineer": 3,
+    "scout": 9
+   },
+   "respawns": [
+    85,
+    68
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    8,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 4,
+   "drags": 1,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1202,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    126,
+    203
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "crewman": 14,
+    "leader": 48,
+    "rifleman": 11,
+    "scout": 12,
+    "medic": 21,
+    "marksman": 3,
+    "support": 22,
+    "engineer": 2
+   },
+   "respawns": [
+    69,
+    57
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 1,
+   "drags": 4,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1202,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    180,
+    121
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "medic": 27,
+    "crewman": 9,
+    "leader": 39,
+    "rifleman": 9,
+    "support": 20,
+    "scout": 13,
+    "engineer": 13,
+    "marksman": 11
+   },
+   "respawns": [
+    70,
+    66
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 0,
+   "drags": 6,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1219,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    200,
+    130
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 59,
+    "marksman": 8,
+    "crewman": 7,
+    "medic": 29,
+    "scout": 10,
+    "engineer": 8,
+    "support": 21,
+    "rifleman": 7,
+    "vehicle": 2
+   },
+   "respawns": [
+    52,
+    78
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 0,
+   "drags": 5,
+   "repairs": 2
+  },
+  {
+   "map": "frost",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1219,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    202,
+    98
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "support": 21,
+    "leader": 53,
+    "rifleman": 7,
+    "medic": 21,
+    "engineer": 8,
+    "crewman": 16,
+    "scout": 8,
+    "marksman": 9
+   },
+   "respawns": [
+    58,
+    73
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 0,
+   "drags": 4,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1202,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    184,
+    148
+   ],
+   "captures": 11,
+   "objectiveShare": 0.88,
+   "vehicleUse": 0.24,
+   "kills": {
+    "scout": 15,
+    "rifleman": 11,
+    "engineer": 14,
+    "leader": 28,
+    "support": 15,
+    "vehicle": 76,
+    "crewman": 13,
+    "medic": 19,
+    "marksman": 10
+   },
+   "respawns": [
+    77,
+    114
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    5,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 3,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1202,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    181,
+    186
+   ],
+   "captures": 5,
+   "objectiveShare": 0.84,
+   "vehicleUse": 0.32,
+   "kills": {
+    "marksman": 14,
+    "scout": 11,
+    "crewman": 4,
+    "medic": 17,
+    "vehicle": 64,
+    "support": 14,
+    "leader": 23,
+    "engineer": 3,
+    "rifleman": 1
+   },
+   "respawns": [
+    81,
+    75
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    6
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 4,
+   "drags": 3,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1219,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Front line broken",
+   "minutes": 7.4,
+   "tickets": [
+    195,
+    191
+   ],
+   "captures": 7,
+   "objectiveShare": 0.87,
+   "vehicleUse": 0.24,
+   "kills": {
+    "leader": 40,
+    "crewman": 9,
+    "medic": 17,
+    "vehicle": 48,
+    "engineer": 5,
+    "support": 8,
+    "marksman": 7,
+    "scout": 10,
+    "rifleman": 9
+   },
+   "respawns": [
+    66,
+    71
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    6,
+    1
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 0,
+   "drags": 3,
+   "repairs": 0
+  },
+  {
+   "map": "frost",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1219,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    185,
+    184
+   ],
+   "captures": 14,
+   "objectiveShare": 0.85,
+   "vehicleUse": 0.25,
+   "kills": {
+    "marksman": 16,
+    "engineer": 10,
+    "crewman": 9,
+    "leader": 37,
+    "support": 11,
+    "medic": 28,
+    "scout": 13,
+    "rifleman": 10,
+    "vehicle": 33
+   },
+   "respawns": [
+    77,
+    77
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 3,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1303,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    178,
+    119
+   ],
+   "captures": 21,
+   "objectiveShare": 0.77,
+   "vehicleUse": 0.2,
+   "kills": {
+    "vehicle": 41,
+    "leader": 39,
+    "medic": 29,
+    "crewman": 7,
+    "marksman": 5,
+    "engineer": 12,
+    "support": 20,
+    "scout": 9,
+    "rifleman": 3
+   },
+   "respawns": [
+    72,
+    81
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    4,
+    3
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 2,
+   "drags": 5,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1303,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    189,
+    89
+   ],
+   "captures": 21,
+   "objectiveShare": 0.84,
+   "vehicleUse": 0.16,
+   "kills": {
+    "support": 14,
+    "medic": 21,
+    "rifleman": 6,
+    "vehicle": 31,
+    "leader": 44,
+    "marksman": 2,
+    "scout": 3,
+    "engineer": 5,
+    "crewman": 7
+   },
+   "respawns": [
+    66,
+    63
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    4,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 6,
+   "drags": 3,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1320,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    123,
+    120
+   ],
+   "captures": 17,
+   "objectiveShare": 0.84,
+   "vehicleUse": 0.25,
+   "kills": {
+    "vehicle": 38,
+    "leader": 35,
+    "crewman": 19,
+    "medic": 37,
+    "support": 24,
+    "rifleman": 9,
+    "engineer": 7,
+    "scout": 2,
+    "marksman": 6
+   },
+   "respawns": [
+    71,
+    90
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    6
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 13,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1320,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    154,
+    158
+   ],
+   "captures": 28,
+   "objectiveShare": 0.78,
+   "vehicleUse": 0.22,
+   "kills": {
+    "medic": 21,
+    "crewman": 12,
+    "rifleman": 4,
+    "leader": 42,
+    "vehicle": 28,
+    "support": 15,
+    "engineer": 16,
+    "marksman": 9,
+    "scout": 5
+   },
+   "respawns": [
+    76,
+    75
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    7,
+    3
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 5,
+   "drags": 2,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1303,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    166,
+    112
+   ],
+   "captures": 15,
+   "objectiveShare": 0.82,
+   "vehicleUse": 0.15,
+   "kills": {
+    "marksman": 9,
+    "leader": 49,
+    "support": 30,
+    "medic": 23,
+    "engineer": 10,
+    "scout": 4,
+    "crewman": 14,
+    "rifleman": 6,
+    "vehicle": 33
+   },
+   "respawns": [
+    87,
+    68
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    6,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 0,
+   "drags": 4,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1303,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    127,
+    136
+   ],
+   "captures": 9,
+   "objectiveShare": 0.79,
+   "vehicleUse": 0.18,
+   "kills": {
+    "support": 21,
+    "engineer": 13,
+    "marksman": 12,
+    "leader": 59,
+    "crewman": 12,
+    "medic": 21,
+    "scout": 11,
+    "vehicle": 31,
+    "rifleman": 5
+   },
+   "respawns": [
+    79,
+    79
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    3,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 8,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1320,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    188,
+    99
+   ],
+   "captures": 9,
+   "objectiveShare": 0.74,
+   "vehicleUse": 0.19,
+   "kills": {
+    "medic": 27,
+    "engineer": 21,
+    "marksman": 8,
+    "scout": 16,
+    "rifleman": 4,
+    "leader": 29,
+    "support": 21,
+    "crewman": 13,
+    "vehicle": 28
+   },
+   "respawns": [
+    73,
+    74
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    2,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 0,
+   "drags": 7,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1320,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    178,
+    122
+   ],
+   "captures": 7,
+   "objectiveShare": 0.81,
+   "vehicleUse": 0.17,
+   "kills": {
+    "support": 23,
+    "marksman": 17,
+    "leader": 46,
+    "scout": 9,
+    "rifleman": 5,
+    "medic": 30,
+    "vehicle": 11,
+    "crewman": 12,
+    "engineer": 6
+   },
+   "respawns": [
+    74,
+    70
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    4,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 0,
+   "drags": 10,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1303,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    161,
+    192
+   ],
+   "captures": 12,
+   "objectiveShare": 0.87,
+   "vehicleUse": 0.11,
+   "kills": {
+    "leader": 52,
+    "rifleman": 4,
+    "medic": 34,
+    "support": 30,
+    "engineer": 11,
+    "marksman": 12,
+    "crewman": 12,
+    "vehicle": 9,
+    "scout": 12
+   },
+   "respawns": [
+    76,
+    61
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    4,
+    5
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 0,
+   "drags": 5,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1303,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    194,
+    107
+   ],
+   "captures": 10,
+   "objectiveShare": 0.81,
+   "vehicleUse": 0.16,
+   "kills": {
+    "leader": 52,
+    "marksman": 12,
+    "medic": 25,
+    "engineer": 12,
+    "support": 20,
+    "crewman": 10,
+    "scout": 6,
+    "rifleman": 8,
+    "vehicle": 17
+   },
+   "respawns": [
+    67,
+    85
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    5,
+    4
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 0,
+   "drags": 7,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1320,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    148,
+    187
+   ],
+   "captures": 12,
+   "objectiveShare": 0.85,
+   "vehicleUse": 0.23,
+   "kills": {
+    "rifleman": 7,
+    "marksman": 15,
+    "support": 22,
+    "crewman": 29,
+    "medic": 24,
+    "leader": 42,
+    "scout": 17,
+    "vehicle": 15,
+    "engineer": 11
+   },
+   "respawns": [
+    86,
+    72
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    5,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 1,
+   "drags": 6,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1320,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    151,
+    169
+   ],
+   "captures": 18,
+   "objectiveShare": 0.83,
+   "vehicleUse": 0.13,
+   "kills": {
+    "support": 25,
+    "leader": 53,
+    "crewman": 11,
+    "rifleman": 6,
+    "marksman": 11,
+    "engineer": 20,
+    "vehicle": 14,
+    "scout": 10,
+    "medic": 30
+   },
+   "respawns": [
+    85,
+    66
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 9,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1303,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    218,
+    79
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "scout": 8,
+    "leader": 41,
+    "marksman": 14,
+    "engineer": 13,
+    "medic": 37,
+    "support": 28,
+    "crewman": 8,
+    "rifleman": 4
+   },
+   "respawns": [
+    42,
+    88
+   ],
+   "outposts": [
+    1,
+    0
+   ],
+   "structures": [
+    5,
+    0
+   ],
+   "supplyUsed": [
+    150,
+    0
+   ],
+   "navFails": 2,
+   "drags": 10,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1303,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    183,
+    160
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 41,
+    "support": 22,
+    "scout": 8,
+    "crewman": 9,
+    "marksman": 4,
+    "engineer": 15,
+    "medic": 31,
+    "rifleman": 7
+   },
+   "respawns": [
+    68,
+    60
+   ],
+   "outposts": [
+    1,
+    0
+   ],
+   "structures": [
+    8,
+    0
+   ],
+   "supplyUsed": [
+    150,
+    0
+   ],
+   "navFails": 0,
+   "drags": 5,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1320,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    191,
+    20
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "support": 29,
+    "medic": 34,
+    "leader": 43,
+    "crewman": 11,
+    "engineer": 18,
+    "scout": 12,
+    "marksman": 20,
+    "rifleman": 8
+   },
+   "respawns": [
+    57,
+    94
+   ],
+   "outposts": [
+    1,
+    0
+   ],
+   "structures": [
+    8,
+    0
+   ],
+   "supplyUsed": [
+    150,
+    0
+   ],
+   "navFails": 1,
+   "drags": 5,
+   "repairs": 1
+  },
+  {
+   "map": "iron",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1320,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    180,
+    153
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 43,
+    "support": 15,
+    "rifleman": 2,
+    "crewman": 10,
+    "marksman": 10,
+    "medic": 43,
+    "engineer": 11,
+    "scout": 13
+   },
+   "respawns": [
+    59,
+    73
+   ],
+   "outposts": [
+    1,
+    0
+   ],
+   "structures": [
+    8,
+    0
+   ],
+   "supplyUsed": [
+    150,
+    0
+   ],
+   "navFails": 0,
+   "drags": 8,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1303,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    151,
+    189
+   ],
+   "captures": 5,
+   "objectiveShare": 0.79,
+   "vehicleUse": 0.19,
+   "kills": {
+    "vehicle": 48,
+    "engineer": 17,
+    "medic": 20,
+    "marksman": 15,
+    "leader": 48,
+    "rifleman": 4,
+    "crewman": 13,
+    "support": 17,
+    "scout": 12
+   },
+   "respawns": [
+    100,
+    73
+   ],
+   "outposts": [
+    3,
+    2
+   ],
+   "structures": [
+    1,
+    8
+   ],
+   "supplyUsed": [
+    450,
+    300
+   ],
+   "navFails": 1,
+   "drags": 7,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1303,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Front line broken",
+   "minutes": 6.8,
+   "tickets": [
+    201,
+    218
+   ],
+   "captures": 5,
+   "objectiveShare": 0.71,
+   "vehicleUse": 0.26,
+   "kills": {
+    "vehicle": 34,
+    "support": 6,
+    "engineer": 5,
+    "medic": 13,
+    "crewman": 7,
+    "leader": 10,
+    "rifleman": 5,
+    "scout": 8,
+    "marksman": 7
+   },
+   "respawns": [
+    61,
+    43
+   ],
+   "outposts": [
+    2,
+    0
+   ],
+   "structures": [
+    5,
+    0
+   ],
+   "supplyUsed": [
+    300,
+    0
+   ],
+   "navFails": 3,
+   "drags": 2,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1320,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Front line broken",
+   "minutes": 4.9,
+   "tickets": [
+    189,
+    235
+   ],
+   "captures": 7,
+   "objectiveShare": 0.73,
+   "vehicleUse": 0.28,
+   "kills": {
+    "vehicle": 25,
+    "support": 9,
+    "medic": 13,
+    "marksman": 4,
+    "engineer": 5,
+    "leader": 17,
+    "scout": 4,
+    "crewman": 4
+   },
+   "respawns": [
+    62,
+    27
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    5,
+    0
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 0,
+   "drags": 4,
+   "repairs": 0
+  },
+  {
+   "map": "iron",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1320,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    192,
+    201
+   ],
+   "captures": 7,
+   "objectiveShare": 0.73,
+   "vehicleUse": 0.17,
+   "kills": {
+    "vehicle": 19,
+    "support": 16,
+    "crewman": 10,
+    "leader": 48,
+    "engineer": 6,
+    "rifleman": 7,
+    "medic": 20,
+    "marksman": 9,
+    "scout": 7
+   },
+   "respawns": [
+    70,
+    60
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    9,
+    1
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 2,
+   "drags": 4,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1404,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    76,
+    160
+   ],
+   "captures": 17,
+   "objectiveShare": 0.81,
+   "vehicleUse": 0.19,
+   "kills": {
+    "vehicle": 62,
+    "medic": 25,
+    "crewman": 9,
+    "scout": 16,
+    "leader": 37,
+    "engineer": 9,
+    "marksman": 18,
+    "rifleman": 10,
+    "support": 8
+   },
+   "respawns": [
+    99,
+    82
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    6,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 9,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1404,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    93,
+    137
+   ],
+   "captures": 26,
+   "objectiveShare": 0.8,
+   "vehicleUse": 0.18,
+   "kills": {
+    "crewman": 15,
+    "vehicle": 65,
+    "medic": 19,
+    "leader": 36,
+    "rifleman": 7,
+    "marksman": 5,
+    "scout": 10,
+    "support": 25,
+    "engineer": 7
+   },
+   "respawns": [
+    89,
+    95
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    7,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 5,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1421,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    74,
+    133
+   ],
+   "captures": 17,
+   "objectiveShare": 0.73,
+   "vehicleUse": 0.18,
+   "kills": {
+    "vehicle": 78,
+    "scout": 10,
+    "leader": 36,
+    "crewman": 11,
+    "medic": 24,
+    "support": 9,
+    "engineer": 7,
+    "marksman": 14,
+    "rifleman": 4
+   },
+   "respawns": [
+    89,
+    93
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    6,
+    6
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 4,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "conquest",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1421,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    84,
+    157
+   ],
+   "captures": 25,
+   "objectiveShare": 0.75,
+   "vehicleUse": 0.2,
+   "kills": {
+    "vehicle": 73,
+    "medic": 26,
+    "rifleman": 9,
+    "engineer": 4,
+    "marksman": 5,
+    "leader": 28,
+    "support": 14,
+    "crewman": 7,
+    "scout": 7
+   },
+   "respawns": [
+    101,
+    77
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    7,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 5,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1404,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    23,
+    182
+   ],
+   "captures": 11,
+   "objectiveShare": 0.75,
+   "vehicleUse": 0.2,
+   "kills": {
+    "vehicle": 70,
+    "marksman": 13,
+    "support": 10,
+    "leader": 43,
+    "medic": 22,
+    "engineer": 7,
+    "crewman": 12,
+    "rifleman": 10,
+    "scout": 3
+   },
+   "respawns": [
+    88,
+    80
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    3
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 11,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1404,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    161,
+    56
+   ],
+   "captures": 11,
+   "objectiveShare": 0.79,
+   "vehicleUse": 0.2,
+   "kills": {
+    "marksman": 8,
+    "medic": 31,
+    "leader": 32,
+    "rifleman": 8,
+    "support": 23,
+    "vehicle": 60,
+    "crewman": 6,
+    "scout": 5,
+    "engineer": 8
+   },
+   "respawns": [
+    100,
+    72
+   ],
+   "outposts": [
+    1,
+    3
+   ],
+   "structures": [
+    2,
+    5
+   ],
+   "supplyUsed": [
+    150,
+    450
+   ],
+   "navFails": 0,
+   "drags": 4,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1421,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    37,
+    168
+   ],
+   "captures": 11,
+   "objectiveShare": 0.81,
+   "vehicleUse": 0.09,
+   "kills": {
+    "vehicle": 36,
+    "marksman": 12,
+    "engineer": 10,
+    "leader": 50,
+    "scout": 13,
+    "support": 25,
+    "rifleman": 11,
+    "medic": 30,
+    "crewman": 19
+   },
+   "respawns": [
+    94,
+    84
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    3,
+    4
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 0,
+   "drags": 8,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "aas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1421,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    56,
+    181
+   ],
+   "captures": 11,
+   "objectiveShare": 0.82,
+   "vehicleUse": 0.13,
+   "kills": {
+    "marksman": 25,
+    "medic": 30,
+    "vehicle": 33,
+    "leader": 63,
+    "crewman": 13,
+    "scout": 23,
+    "support": 19,
+    "engineer": 7,
+    "rifleman": 6
+   },
+   "respawns": [
+    110,
+    71
+   ],
+   "outposts": [
+    2,
+    1
+   ],
+   "structures": [
+    5,
+    4
+   ],
+   "supplyUsed": [
+    300,
+    150
+   ],
+   "navFails": 3,
+   "drags": 9,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1404,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    23,
+    182
+   ],
+   "captures": 11,
+   "objectiveShare": 0.75,
+   "vehicleUse": 0.2,
+   "kills": {
+    "vehicle": 70,
+    "marksman": 13,
+    "support": 10,
+    "leader": 43,
+    "medic": 22,
+    "engineer": 7,
+    "crewman": 12,
+    "rifleman": 10,
+    "scout": 3
+   },
+   "respawns": [
+    88,
+    80
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    8,
+    3
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 0,
+   "drags": 11,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1404,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    161,
+    56
+   ],
+   "captures": 11,
+   "objectiveShare": 0.79,
+   "vehicleUse": 0.2,
+   "kills": {
+    "marksman": 8,
+    "medic": 31,
+    "leader": 32,
+    "rifleman": 8,
+    "support": 23,
+    "vehicle": 60,
+    "crewman": 6,
+    "scout": 5,
+    "engineer": 8
+   },
+   "respawns": [
+    100,
+    72
+   ],
+   "outposts": [
+    1,
+    3
+   ],
+   "structures": [
+    2,
+    5
+   ],
+   "supplyUsed": [
+    150,
+    450
+   ],
+   "navFails": 0,
+   "drags": 4,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1421,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    131,
+    177
+   ],
+   "captures": 8,
+   "objectiveShare": 0.8,
+   "vehicleUse": 0.18,
+   "kills": {
+    "vehicle": 47,
+    "leader": 41,
+    "support": 15,
+    "medic": 15,
+    "engineer": 14,
+    "marksman": 26,
+    "scout": 12,
+    "crewman": 5,
+    "rifleman": 8
+   },
+   "respawns": [
+    96,
+    61
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    4,
+    6
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 0,
+   "drags": 7,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "raas",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1421,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    172,
+    160
+   ],
+   "captures": 4,
+   "objectiveShare": 0.81,
+   "vehicleUse": 0.19,
+   "kills": {
+    "vehicle": 52,
+    "scout": 10,
+    "leader": 30,
+    "medic": 21,
+    "rifleman": 12,
+    "support": 24,
+    "marksman": 14,
+    "crewman": 14,
+    "engineer": 17
+   },
+   "respawns": [
+    86,
+    96
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    4,
+    6
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 1,
+   "drags": 10,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1404,
+   "playerTeam": 0,
+   "winner": 0,
+   "reason": "Time expired",
+   "minutes": 10,
+   "tickets": [
+    158,
+    156
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 64,
+    "support": 16,
+    "medic": 26,
+    "scout": 12,
+    "marksman": 10,
+    "engineer": 21,
+    "crewman": 1,
+    "rifleman": 12
+   },
+   "respawns": [
+    67,
+    68
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 0,
+   "drags": 5,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1404,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    205,
+    111
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 48,
+    "scout": 17,
+    "crewman": 11,
+    "rifleman": 14,
+    "support": 14,
+    "medic": 23,
+    "engineer": 12,
+    "marksman": 2
+   },
+   "respawns": [
+    57,
+    69
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    8,
+    7
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 3,
+   "drags": 9,
+   "repairs": 1
+  },
+  {
+   "map": "coast",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1421,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    128,
+    197
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 42,
+    "rifleman": 9,
+    "crewman": 7,
+    "medic": 31,
+    "marksman": 21,
+    "scout": 5,
+    "support": 21,
+    "engineer": 13
+   },
+   "respawns": [
+    78,
+    62
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    11,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 0,
+   "drags": 3,
+   "repairs": 22
+  },
+  {
+   "map": "coast",
+   "mode": "territory",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1421,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    167,
+    160
+   ],
+   "captures": 0,
+   "objectiveShare": 0,
+   "vehicleUse": 0,
+   "kills": {
+    "leader": 49,
+    "crewman": 7,
+    "medic": 36,
+    "engineer": 11,
+    "rifleman": 7,
+    "marksman": 8,
+    "scout": 8,
+    "support": 20
+   },
+   "respawns": [
+    78,
+    60
+   ],
+   "outposts": [
+    1,
+    1
+   ],
+   "structures": [
+    8,
+    8
+   ],
+   "supplyUsed": [
+    150,
+    150
+   ],
+   "navFails": 3,
+   "drags": 3,
+   "repairs": 41
+  },
+  {
+   "map": "coast",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1404,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    139,
+    191
+   ],
+   "captures": 7,
+   "objectiveShare": 0.78,
+   "vehicleUse": 0.16,
+   "kills": {
+    "vehicle": 79,
+    "medic": 25,
+    "leader": 36,
+    "scout": 3,
+    "marksman": 11,
+    "crewman": 20,
+    "support": 20,
+    "rifleman": 9,
+    "engineer": 4
+   },
+   "respawns": [
+    122,
+    71
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    7,
+    8
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 1,
+   "drags": 10,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1404,
+   "playerTeam": 1,
+   "winner": 0,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    149,
+    179
+   ],
+   "captures": 11,
+   "objectiveShare": 0.8,
+   "vehicleUse": 0.18,
+   "kills": {
+    "vehicle": 56,
+    "leader": 37,
+    "medic": 23,
+    "scout": 12,
+    "rifleman": 7,
+    "support": 21,
+    "marksman": 16,
+    "crewman": 8,
+    "engineer": 12
+   },
+   "respawns": [
+    103,
+    82
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    3,
+    10
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 0,
+   "drags": 2,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1421,
+   "playerTeam": 0,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    179,
+    169
+   ],
+   "captures": 11,
+   "objectiveShare": 0.79,
+   "vehicleUse": 0.16,
+   "kills": {
+    "vehicle": 55,
+    "crewman": 17,
+    "marksman": 18,
+    "leader": 36,
+    "medic": 25,
+    "support": 20,
+    "scout": 10,
+    "rifleman": 9,
+    "engineer": 5
+   },
+   "respawns": [
+    82,
+    93
+   ],
+   "outposts": [
+    2,
+    2
+   ],
+   "structures": [
+    10,
+    7
+   ],
+   "supplyUsed": [
+    300,
+    300
+   ],
+   "navFails": 3,
+   "drags": 15,
+   "repairs": 0
+  },
+  {
+   "map": "coast",
+   "mode": "frontlines",
+   "bg": [
+    "combined",
+    "combined"
+   ],
+   "seed": 1421,
+   "playerTeam": 1,
+   "winner": 1,
+   "reason": "More ground held when time ran out",
+   "minutes": 10,
+   "tickets": [
+    148,
+    179
+   ],
+   "captures": 11,
+   "objectiveShare": 0.82,
+   "vehicleUse": 0.17,
+   "kills": {
+    "vehicle": 48,
+    "support": 29,
+    "leader": 50,
+    "marksman": 12,
+    "crewman": 16,
+    "medic": 17,
+    "scout": 11,
+    "engineer": 11,
+    "rifleman": 9
+   },
+   "respawns": [
+    104,
+    82
+   ],
+   "outposts": [
+    1,
+    2
+   ],
+   "structures": [
+    4,
+    7
+   ],
+   "supplyUsed": [
+    150,
+    300
+   ],
+   "navFails": 1,
+   "drags": 4,
+   "repairs": 0
+  }
+ ]
+}

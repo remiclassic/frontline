@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { damp } from '../core/math';
-import { TEAMS, type ClassId } from '../config';
+import { TEAMS, type ClassId, type TeamDef } from '../config';
 import { GeoAcc, UNIT, sharedMat, recolor, release } from '../world/Geo';
 import { cosmetic, type Look } from '../core/Career';
 import type { FlagView } from '../world/WorldBuilder';
@@ -33,8 +33,19 @@ function dress(team: number, look?: Look | null) {
 }
 const lk = (look?: Look | null) => (look ? `${look.uniform}.${look.helmet}.${look.pack}` : '');
 
+/** The faction helmet on the four-piece model: only the outline that reads at a distance. */
+function farHelmet(a: GeoAcc, T: TeamDef) {
+  const c = T.helmetCol;
+  if (T.helmet === 'brim') a.box(0, 0.87, 0, 0.28, 0.13, 0.3, c).box(0, 0.815, -0.02, 0.31, 0.03, 0.35, c);
+  else if (T.helmet === 'ridged') a.box(0, 0.88, 0.01, 0.25, 0.17, 0.27, c).box(0, 0.975, 0, 0.06, 0.05, 0.24, 0x5b4a33).box(0, 0.79, 0.13, 0.25, 0.12, 0.04, 0x6b5a3c);
+  else if (T.helmet === 'hood') a.box(0, 0.88, 0.02, 0.29, 0.16, 0.3, c).box(0, 0.77, 0.05, 0.27, 0.2, 0.24, c);
+  else if (T.helmet === 'pot') a.box(0, 0.9, 0, 0.26, 0.14, 0.27, c).box(0, 0.825, 0, 0.36, 0.03, 0.37, c);
+  else if (T.helmet === 'cover') a.box(0, 0.88, 0, 0.29, 0.15, 0.31, c);
+  else a.box(0, 0.88, 0, 0.24, 0.09, 0.26, c).box(0, 0.845, 0, 0.46, 0.02, 0.48, c);
+}
+
 function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
-  return cached(`t${team}${cls}${skin}${lk(look)}`, () => {
+  return cached(`t${TEAMS[team].faction}${cls}${skin}${lk(look)}`, () => {
     const T = dress(team, look), a = new GeoAcc();
     const pack = look?.pack ?? 'standard', helmet = look?.helmet ?? 'standard';
     a.box(0, 0.31, 0, 0.48, 0.6, 0.27, T.uniform);
@@ -59,11 +70,7 @@ function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) 
     else if (helmet === 'boonie') a.box(0, 0.88, 0, 0.23, 0.08, 0.25, T.uniform).box(0, 0.85, 0, 0.4, 0.02, 0.42, T.uniform);
     else if (helmet === 'beret') a.box(0.02, 0.88, 0, 0.27, 0.06, 0.28, T.accent).box(0.1, 0.86, 0.02, 0.14, 0.05, 0.24, T.accent).box(-0.07, 0.9, -0.12, 0.05, 0.05, 0.02, 0xd9b23a);
     else if (helmet === 'visor') a.box(0, 0.88, 0, 0.29, 0.15, 0.31, T.gear).box(0, 0.8, -0.14, 0.24, 0.08, 0.04, 0x2b3a44).box(0, 0.815, 0.0, 0.31, 0.03, 0.33, 0x232527);
-    else if (team === 0) {
-      a.box(0, 0.87, 0, 0.28, 0.13, 0.3, 0x4a5a3c).box(0, 0.815, -0.02, 0.31, 0.03, 0.35, 0x43523a);
-    } else {
-      a.box(0, 0.88, 0.01, 0.25, 0.17, 0.27, 0x7a6845).box(0, 0.975, 0, 0.06, 0.05, 0.24, 0x5b4a33).box(0, 0.79, 0.13, 0.25, 0.12, 0.04, 0x6b5a3c);
-    }
+    else farHelmet(a, T);
     if (cls === 'engineer' && helmet === 'standard') a.box(0, 0.845, 0, 0.29, 0.035, 0.31, 0xd9b23a);
     if (helmet === 'standard') {
       if (cls === 'marksman') a.box(0, 0.86, 0.1, 0.36, 0.2, 0.2, 0x3f4a34);
@@ -75,14 +82,14 @@ function torsoGeo(team: number, cls: ClassId, skin: number, look?: Look | null) 
 }
 
 function legGeo(team: number, look?: Look | null) {
-  return cached(`l${team}${look?.uniform ?? ''}`, () => {
+  return cached(`l${TEAMS[team].faction}${look?.uniform ?? ''}`, () => {
     const T = dress(team, look);
     return new GeoAcc().box(0, -0.3, 0, 0.18, 0.6, 0.2, T.uniform).box(0, -0.72, -0.02, 0.19, 0.26, 0.26, 0x2a2622).box(0, -0.42, -0.1, 0.16, 0.12, 0.04, T.gear).build();
   });
 }
 
 function armsGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
-  return cached(`a${team}${cls}${skin}${look?.uniform ?? ''}`, () => {
+  return cached(`a${TEAMS[team].faction}${cls}${skin}${look?.uniform ?? ''}`, () => {
     const T = dress(team, look), a = new GeoAcc();
     a.box(0.25, -0.1, -0.2, 0.11, 0.11, 0.5, T.uniform, 0, 0.25, 0);
     a.box(-0.2, -0.1, -0.3, 0.11, 0.11, 0.62, T.uniform, 0, -0.5, 0);
@@ -229,7 +236,7 @@ class VehicleView {
       this.root.add(this.turret);
       this.parts.push(tm, this.barrel);
     } else if (v.type === 'truck') {
-      const a = new GeoAcc(), canvas = v.home.team === 0 ? 0x4f5a3f : 0x8c7b56;
+      const a = new GeoAcc(), canvas = T.truck;
       a.box(0, 0.78, 0.2, 2.3, 0.36, 6.4, 0x3a3d36);
       a.box(0, 1.6, -2.35, 2.3, 1.3, 1.7, T.vehicle).box(0, 1.2, -3.35, 2.2, 0.55, 0.5, T.vehicle).box(0, 2.0, -3.22, 2.0, 0.55, 0.06, glass, -0.12, 0, 0);
       a.box(0.75, 1.2, -3.62, 0.3, 0.2, 0.06, 0xf1e9c4).box(-0.75, 1.2, -3.62, 0.3, 0.2, 0.06, 0xf1e9c4).box(0, 0.75, -3.66, 2.4, 0.2, 0.12, dark);
@@ -315,7 +322,7 @@ export class EntityViews {
     }
     for (const veh of m.vehicles) {
       const v = new VehicleView(veh);
-      const paint = look && veh.home.team === m.player.team ? cosmetic('vehicle', look.vehicle).colors : undefined;
+      const paint = (look && veh.home.team === m.player.team ? cosmetic('vehicle', look.vehicle).colors : undefined) ?? TEAMS[veh.home.team].camo;
       if (paint) v.root.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && me.material === sharedMat) me.geometry = recolor(me.geometry, paint, TEAMS[veh.home.team].vehicle); });
       this.vehicles.push(v);
       this.group.add(v.root);
@@ -347,8 +354,8 @@ export class EntityViews {
       mesh.position.set(r.x, r.y, r.z); mesh.rotation.y = Math.random() * 6; mesh.castShadow = true;
       this.group.add(mesh); this.extra.set(r.id, mesh); this.batch?.adopt(mesh);
     });
-    const fobGeo = (team: number) => cached('fob' + team, () => {
-      const T = TEAMS[team], canvas = team === 0 ? 0x66704f : 0xa89668, a = new GeoAcc();
+    const fobGeo = (team: number) => cached('fob' + TEAMS[team].faction, () => {
+      const T = TEAMS[team], canvas = T.canvas, a = new GeoAcc();
       // radio + crates (matches the collider), spawn tent, antenna, flag, two sandbag arcs
       a.box(0, 0.5, 0.6, 1.9, 1.0, 1.3, 0x4a5236).box(-0.4, 1.22, 0.6, 0.9, 0.44, 0.7, 0x6b5a3a).box(0.55, 1.14, 0.6, 0.6, 0.28, 0.5, 0x2c2f31).box(0.55, 1.3, 0.38, 0.4, 0.04, 0.04, 0xd9b23a);
       a.box(0.8, 2.6, 0.6, 0.04, 2.7, 0.04, 0x8d9296).box(0.8, 3.9, 0.6, 0.5, 0.03, 0.03, 0x8d9296);
@@ -366,8 +373,8 @@ export class EntityViews {
       mesh.position.set(f.x, f.y - 0.05, f.z); mesh.rotation.y = f.yaw; mesh.castShadow = mesh.receiveShadow = true;
       this.group.add(mesh); this.extra.set(f.id, mesh); this.batch?.adopt(mesh);
     });
-    const structGeo = (kind: StructKind, team: number) => cached('st' + kind + team, () => {
-      const T = TEAMS[team], canvas = team === 0 ? 0x66704f : 0xa89668, a = new GeoAcc();
+    const structGeo = (kind: StructKind, team: number) => cached('st' + kind + TEAMS[team].faction, () => {
+      const T = TEAMS[team], canvas = T.canvas, a = new GeoAcc();
       if (kind === 'wall') { for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) a.box(-1.5 + i + (r & 1 ? 0.12 : 0), 0.19 + r * 0.37, 0, 0.98, 0.37, 0.8 - r * 0.08, (i + r) & 1 ? 0xb5a57a : 0xa39369); }
       else if (kind === 'barrier') { for (const x of [-1.07, 0, 1.07]) a.box(x, 1.05, 0, 1.02, 2.1, 0.86, x ? 0x8b8d8a : 0x7f8280).box(x, 0.12, 0, 1.06, 0.24, 1.0, 0x6d6f6c).box(x, 1.9, 0, 0.5, 0.12, 0.9, T.accent); }
       else if (kind === 'crate') { a.box(0, 0.4, 0, 1.6, 0.8, 1.2, 0x4a5236).box(0, 0.84, 0, 1.66, 0.08, 1.26, 0x3a4129).box(-0.35, 1.0, 0.1, 0.5, 0.24, 0.34, 0x6b5a3a).box(0.35, 0.98, -0.1, 0.44, 0.2, 0.3, 0x2c2f31).box(0, 0.4, 0.61, 0.5, 0.3, 0.02, 0xd9b23a); }

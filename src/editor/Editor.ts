@@ -1,14 +1,15 @@
+import { AMBIENCES } from '../audio/Audio';
 import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
 import type { MapDef, PaletteKey } from '../world/MapDef';
-import { MAP_HALF, heightFn } from '../world/Layout';
+import { MAP_HALF, heightFn, MAP_SIZES, mapSize } from '../world/Layout';
 import { validateMap, placementIssue, FOOT, type Validation } from '../world/Validate';
 import { mapPreview, clearPreview } from '../ui/MapPreview';
-import { blankMap, normalizeMap, loadCustomMaps, saveCustomMap, deleteCustomMap } from '../world/MapStore';
+import { blankMap, normalizeMap, loadCustomMaps, saveCustomMap, deleteCustomMap, resizeMap } from '../world/MapStore';
 import { MAPS } from '../world/maps';
 import { MODES, TEAMS, type GameMode } from '../config';
 import { standardLayers, layersFor, layerPreview, cleanLayer, type MapLayer } from '../world/Layers';
-import { BATTLEGROUPS, BATTLEGROUP_IDS } from '../sim/Battlegroups';
+import { BATTLEGROUP_IDS, bgLabel } from '../sim/Battlegroups';
 import { EditorDoc, LINE, BOX, clampXZ, type Kind, type Sel, type Item, type BrushMode } from './EditorData';
 
 const SCULPT_TOOLS = new Set(['raise', 'lower', 'flatten', 'smooth']);
@@ -32,6 +33,8 @@ const TOOLS: [string, string, string][] = [
 const LIB: [string, string, string][] = [
   ['obj', 'Capture point', 'Gameplay'], ['v:rover', 'Rover spawn', 'Gameplay'], ['v:apc', 'APC spawn', 'Gameplay'], ['v:truck', 'Supply truck spawn', 'Gameplay'], ['v:tank', 'Tank spawn', 'Gameplay'], ['v:atv', 'ATV spawn', 'Gameplay'], ['v:medic', 'Medical transport spawn', 'Gameplay'], ['v:heli', 'Helicopter spawn', 'Gameplay'],
   ['house', 'House', 'Buildings'], ['ruin', 'Ruined house', 'Buildings'], ['tower', 'Watchtower', 'Buildings'], ['checkpoint', 'Checkpoint', 'Buildings'], ['tent', 'Tent', 'Buildings'], ['container', 'Container', 'Buildings'],
+  ['chalet', 'Chalet', 'Buildings'], ['chapel', 'Chapel', 'Buildings'], ['hut', 'Stilt hut', 'Buildings'], ['bunker', 'Concrete bunker', 'Buildings'],
+  ['cooling', 'Cooling tower', 'Landmarks'], ['pylon', 'Power pylon', 'Landmarks'], ['tank', 'Storage tank', 'Landmarks'], ['crane', 'Harbour crane', 'Landmarks'], ['lighthouse', 'Lighthouse', 'Landmarks'], ['statue', 'Statue', 'Landmarks'], ['fountain', 'Fountain', 'Landmarks'], ['arch', 'Monumental arch', 'Landmarks'], ['boat', 'Moored boat', 'Landmarks'],
   ['wall', 'Stone wall', 'Cover'], ['fence', 'Fence', 'Cover'], ['sandbags', 'Sandbags', 'Cover'], ['barrier', 'Barrier', 'Cover'], ['crates', 'Crates', 'Cover'], ['barrels', 'Barrels', 'Cover'], ['wreck', 'Wreck', 'Cover'], ['rocks', 'Rocks', 'Cover'],
   ['field', 'Crop field', 'Ground'],
 ];
@@ -507,7 +510,7 @@ export class Editor {
       switch (s.kind) {
         case 'hq': return [{ title: `Headquarters ${s.i + 1}`, f: pos(o) }];
         case 'obj': return [{ title: 'Capture point ' + o.id, f: [{ label: 'Name', type: 'text', get: () => o.name, set: (v) => { o.name = clean(v, 30) || o.id; } }, ...pos(o), n('Radius', o, 'r', 1, 12, 40),
-          { label: 'Site', type: 'select', opts: ['outpost', 'farm', 'radio', 'village', 'bridge', 'depot', 'compound', 'blocks', 'ruins'], get: () => o.site ?? 'outpost', set: (v) => { o.site = v; } },
+          { label: 'Site', type: 'select', opts: ['outpost', 'farm', 'radio', 'village', 'bridge', 'depot', 'compound', 'blocks', 'ruins', 'plant', 'harbour', 'temple', 'plaza', 'lodge'], get: () => o.site ?? 'outpost', set: (v) => { o.site = v; } },
           { label: 'Raise (hilltop)', get: () => o.raise ?? 0, set: (v) => { const r = Math.max(0, Math.min(30, +v || 0)); if (r) o.raise = r; else delete o.raise; }, step: 1 },
           { label: 'King of the Hill point', type: 'check', get: () => d.koth === s.i, set: (v) => { if (v) d.koth = s.i; } }] }];
         case 'prop': {
@@ -527,25 +530,26 @@ export class Editor {
       }
     }
     const V = d.vegetation, L = d.lighting, W = d.weather;
-    const trees = ['pine', 'broad', 'snowpine', 'palm', 'cactus', 'dead'];
+    const trees = ['pine', 'broad', 'snowpine', 'palm', 'cactus', 'dead', 'fir', 'olive', 'cypress', 'jungle'];
     const count = (k: string): Field => ({ label: k[0].toUpperCase() + k.slice(1), get: () => d.vehicles.filter((x) => x === k).length, set: (v) => { const c = Math.max(0, Math.min(3, Math.round(+v || 0))); d.vehicles = [...d.vehicles.filter((x) => x !== k), ...Array(c).fill(k)].slice(0, 9) as never; }, step: 1, min: 0, max: 3 });
     return [
-      { title: 'Battlefield', f: [{ label: 'Name', type: 'text', get: () => d.name, set: (v) => { d.name = clean(v, 40) || 'Untitled'; } }, { label: 'Biome label', type: 'text', get: () => d.biome, set: (v) => { d.biome = clean(v, 40); } }, { label: 'Description', type: 'text', get: () => d.description, set: (v) => { d.description = clean(v, 240); } }] },
+      { title: 'Battlefield', f: [{ label: 'Name', type: 'text', get: () => d.name, set: (v) => { d.name = clean(v, 40) || 'Untitled'; } }, { label: 'Biome label', type: 'text', get: () => d.biome, set: (v) => { d.biome = clean(v, 40); } }, { label: 'Description', type: 'text', get: () => d.description, set: (v) => { d.description = clean(v, 240); } },
+        { label: 'Size (metres across)', type: 'select', opts: MAP_SIZES.map(String), get: () => String(mapSize(d)), set: (v) => { resizeMap(d, +v); this.cam.x = this.cam.z = 0; this.cam.dist = mapSize(d) / 2; } }] },
       { title: 'Brush', f: [{ label: 'Radius', local: true, get: () => this.brush.r, set: (v) => { this.brush.r = Math.max(8, Math.min(150, +v || 40)); }, step: 4 }, { label: 'Strength', local: true, get: () => this.brush.h, set: (v) => { this.brush.h = Math.max(1, Math.min(20, +v || 6)); }, step: 1 }, { label: 'Paint surface', local: true, type: 'select', opts: SURF, get: () => this.surface, set: (v) => { this.surface = v; } }] },
       { title: 'Terrain', f: [n('Seed', t, 'seed', 1, 0, 999999), n('Base height', t, 'base', 0.5, 0, 40), n('Hill height', t, 'amp', 1, 0, 60), n('Hill frequency', t, 'freq', 0.0005, 0.001, 0.03), n('Roughness', t, 'detail', 0.1, 0, 6), n('Border mountains', t, 'border', 5, 0, 120),
         { label: 'Mountain ridges', get: () => t.ridge?.amp ?? 0, set: (v) => { const a = Math.max(0, Math.min(60, +v || 0)); if (a) t.ridge = { amp: a, freq: t.ridge?.freq ?? 0.009 }; else delete t.ridge; }, step: 2 },
         { label: 'Dunes', get: () => t.dunes?.amp ?? 0, set: (v) => { const a = Math.max(0, Math.min(6, +v || 0)); if (a) t.dunes = { amp: a, len: t.dunes?.len ?? 16 }; else delete t.dunes; }, step: 0.2 }] },
       { title: 'Water', f: [{ label: 'River', type: 'check', get: () => !!t.river, set: (v) => { if (v) t.river = { x: 0, a1: 14, f1: 0.021, a2: 8, f2: 0.0083, p2: 1.3, ford: 120 }; else { delete t.river; d.objectives.forEach((o) => { if (o.site === 'bridge') o.site = 'outpost'; }); } } },
-        ...(t.river ? [n('River position X', t.river, 'x', 5, -200, 200), n('River meander', t.river, 'a1', 1, 0, 60), n('Ford at Z', t.river, 'ford', 5, -280, 280)] : []),
-        { label: 'Sea on the south side', type: 'check', get: () => !!t.coast, set: (v) => { if (v) t.coast = { z0: 190, z1: 250 }; else delete t.coast; } },
-        ...(t.coast ? [{ label: 'Shoreline at Z', get: () => t.coast!.z0, set: (v: any) => { const z0 = Math.max(60, Math.min(280, +v || 190)); t.coast = { z0, z1: z0 + 60 }; }, step: 5 } as Field] : []),
+        ...(t.river ? [n('River position X', t.river, 'x', 5, -MAP_HALF * 0.66, MAP_HALF * 0.66), n('River meander', t.river, 'a1', 1, 0, 60), n('Ford at Z', t.river, 'ford', 5, -MAP_HALF + 20, MAP_HALF - 20)] : []),
+        { label: 'Sea on the south side', type: 'check', get: () => !!t.coast, set: (v) => { if (v) t.coast = { z0: Math.round(MAP_HALF * 0.63), z1: Math.round(MAP_HALF * 0.63) + 60 }; else delete t.coast; } },
+        ...(t.coast ? [{ label: 'Shoreline at Z', get: () => t.coast!.z0, set: (v: any) => { const z0 = Math.max(MAP_HALF * 0.2, Math.min(MAP_HALF - 20, +v || MAP_HALF * 0.63)); t.coast = { z0, z1: z0 + 60 }; }, step: 5 } as Field] : []),
         col('Water colour', () => d.water.color, (v) => { d.water.color = v; }), n('Water opacity', d.water, 'opacity', 0.05, 0.2, 1)] },
       { title: 'Ground colours', f: PAL_KEYS.map(([k, label, def]) => col(label, () => d.palette[k] ?? def, (v) => { d.palette[k] = v; })) },
       { title: 'Vegetation', f: [{ label: 'Main tree', type: 'select', opts: trees, get: () => V.treeA, set: (v) => { V.treeA = v; } }, { label: 'Second tree', type: 'select', opts: trees, get: () => V.treeB, set: (v) => { V.treeB = v; } },
         { label: 'Forest cover (%)', get: () => Math.round(((0.9 - V.forest) / 0.6) * 100), set: (v) => { V.forest = 0.9 - (Math.max(0, Math.min(100, +v || 0)) / 100) * 0.6; }, step: 5 }, n('Lone trees', V, 'lone', 0.002, 0, 0.08), n('Bushes', V, 'bushes', 50, 0, 2000), n('Grass tufts', V, 'grass', 250, 0, 8000), n('Rocks', V, 'rocks', 10, 0, 300), { label: 'Hay bales', type: 'check', get: () => V.hay, set: (v) => { V.hay = !!v; } }] },
       { title: 'Lighting and weather', f: [col('Sun tint', () => L.sun, (v) => { L.sun = v; }), col('Sky tint', () => L.sky, (v) => { L.sky = v; }), n('Fog amount', L, 'fog', 0.1, 0.2, 3), n('Exposure', L, 'exposure', 0.05, 0.5, 1.6),
         { label: 'Time of day', type: 'select', opts: ['morning', 'afternoon', 'sunset', 'night'], get: () => W.time, set: (v) => { W.time = v; } }, { label: 'Weather', type: 'select', opts: ['clear', 'overcast', 'fog', 'rain'], get: () => W.default, set: (v) => { W.default = v; } },
-        { label: 'Precipitation', type: 'select', opts: ['rain', 'snow', 'dust'], get: () => W.precip, set: (v) => { W.precip = v; } }, { label: 'Ambience', type: 'select', opts: ['birds', 'wind', 'surf', 'industrial'], get: () => d.audio.ambience, set: (v) => { d.audio.ambience = v; } }] },
+        { label: 'Precipitation', type: 'select', opts: ['rain', 'snow', 'dust'], get: () => W.precip, set: (v) => { W.precip = v; } }, { label: 'Ambience', type: 'select', opts: AMBIENCES, get: () => d.audio.ambience, set: (v) => { d.audio.ambience = v; } }] },
       { title: 'Vehicles parked at each headquarters', f: ['rover', 'apc', 'truck', 'tank', 'atv', 'medic', 'heli', 'boat'].map(count) },
       { title: 'Game modes', f: Object.keys(MODES).map((m) => ({ label: this.modeName(m), type: 'check' as const, get: () => d.modes.includes(m), set: (v: any) => { d.modes = v ? [...d.modes.filter((x) => x !== m), m] : d.modes.filter((x) => x !== m); if (!d.modes.length) d.modes = ['conquest']; if (!d.modes.includes(this.playMode)) this.playMode = d.modes[0]; } })) },
     ];
@@ -733,7 +737,7 @@ export class Editor {
         <label class="ed-f">Vehicles <select data-ly="vehicles" ${dis}>${opt('', l.vehicles, 'As the battle settings')}${opt('none', l.vehicles, 'None')}${opt('light', l.vehicles, 'Light (no armour)')}${opt('standard', l.vehicles, 'Standard')}${opt('heavy', l.vehicles, 'Heavy')}</select></label>
         <label class="ed-f">Time <select data-ly="time" ${dis}>${opt('', l.time, 'As chosen')}${['morning', 'afternoon', 'sunset', 'night'].map((t) => opt(t, l.time, t)).join('')}</select></label>
         <label class="ed-f">Weather <select data-ly="weather" ${dis}>${opt('', l.weather, 'As chosen')}${d.weather.allowed.map((t) => opt(t, l.weather, t)).join('')}</select></label>
-        <label class="ed-f">Suggested battlegroups <select data-ly="bg0" ${dis}>${BATTLEGROUP_IDS.map((b) => opt(b, l.battlegroups?.[0] ?? 'combined', TEAMS[0].short + ': ' + BATTLEGROUPS[b].name)).join('')}</select><select data-ly="bg1" ${dis}>${BATTLEGROUP_IDS.map((b) => opt(b, l.battlegroups?.[1] ?? 'combined', TEAMS[1].short + ': ' + BATTLEGROUPS[b].name)).join('')}</select></label>
+        <label class="ed-f">Suggested battlegroups <select data-ly="bg0" ${dis}>${BATTLEGROUP_IDS.map((b) => opt(b, l.battlegroups?.[0] ?? 'combined', (['West', 'East'][0]) + ': ' + bgLabel(b))).join('')}</select><select data-ly="bg1" ${dis}>${BATTLEGROUP_IDS.map((b) => opt(b, l.battlegroups?.[1] ?? 'combined', (['West', 'East'][1]) + ': ' + bgLabel(b))).join('')}</select></label>
         <label class="ed-f"><input type="checkbox" data-ly="swap" ${l.swap ? 'checked' : ''} ${dis}> Sides start at each other's headquarters</label>
         <label class="ed-f"><input type="checkbox" data-ly="events" ${l.events === false ? '' : 'checked'} ${dis}> Battle events</label>
         <div class="ed-f">Modes ${d.modes.map((md) => `<label style="margin-right:8px"><input type="checkbox" data-ly="mode:${md}" ${!l.modes || l.modes.includes(md as GameMode) ? 'checked' : ''} ${dis}> ${MODES[md as GameMode]?.name ?? md}</label>`).join('')}</div>

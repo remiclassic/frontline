@@ -1,72 +1,88 @@
-# FRONTLINE 0.5.0-alpha — known limitations
+# FRONTLINE 0.6.0-alpha — known limitations
 
-What this release does not do yet, or does only partly. Grouped by the Phase 5 milestone that added the feature.
-"Not verified by a person" means the automated tests and the scripted browser self-test pass, but nobody has yet
-checked it at a real keyboard, mouse, screen and speakers (see `MANUAL_CHECKLIST.md`).
+What this release does not do yet, or does only partly, grouped by area. "Not verified by a person" means the
+automated tests and the scripted browser self-test pass, but nobody has yet checked it at a real keyboard, mouse,
+screen and speakers (see `MANUAL_CHECKLIST.md`).
 
 ## Across the whole release
 
-- **No real frame rate has been measured.** Every performance figure in `PERFORMANCE.md` is a frame time taken with
-  frames stepped by script in a browser pane that was not on screen. 32 v 32 and 50 v 50 therefore stay
-  experimental, and no size is marked recommended until the in-game benchmark suite measures it in a visible window.
+- **No real frame rate has been measured.** Every figure in `PERFORMANCE.md` is a frame time from frames stepped by
+  script or a short benchmark in a browser pane that was not on screen. 32 v 32 and 50 v 50 stay **experimental**,
+  and no size is marked recommended until the in-game benchmark suite measures it in a visible window.
 - Only one machine has been measured (Intel UHD integrated graphics).
-- Pointer lock, gamepads, sound by ear and how things feel have not been verified by a person for anything added in
-  this phase.
+- Nothing added in 0.6 (new battlefields, factions, campaigns, content browser, packages) has been played by a
+  person yet: pointer lock, gamepads, sound by ear and how missions feel are unverified.
+- Campaign and example difficulty comes from authored ratings and AI-only simulated battles (`npm run missions`),
+  not from human play.
 
-## Rendering and battle size (M1, M2)
+## Battlefields and battle size
 
-- The frame is limited by pixel shading on integrated graphics; at 1600×950 a 12 v 12 frame takes roughly 18–29 ms
-  depending on the map and the view. Lower the quality preset or render scale on such machines.
-- Draw calls rise with battle size (one sub-draw per visible soldier body part in the batch).
+- Built-in battlefields are 600 m or 800 m. Sizes up to 1200 m exist for editor maps; resizing an existing map
+  spreads its content thinner rather than adding more.
+- The frame is limited by pixel shading on integrated graphics. Lower the quality preset or render scale there.
+- Draw calls rise with battle size (one sub-draw per visible soldier body part in the batch on WebGPU).
 - Soldier names repeat above 15 a side; the HUD squad list shows five squadmates at the two largest sizes.
-- Battlefield vehicle pools were designed for 12 v 12, so the extra transports at 32 and 50 park in a row.
+- Vehicle pools were designed for 12 v 12, so the extra transports at 32 and 50 park in a row.
+- When a vehicle's target is in a pocket the vehicle grid cannot reach, its route is a straight line to it.
+  A fix that routed to the nearest reachable cell changed AI routes on every map and was reverted.
+- Map sides are not perfectly even: in AI-only battles some battlefields favour one side (for example Capital
+  District and Reactor Zone in small samples). Emerald Jungle has the most AI navigation failures.
 
-## Infantry, classes, medical (M3–M5)
+## Factions and battlegroups
 
-- AI medics revive and bandage, but do not drag wounded soldiers into cover.
+- **Factions change looks and radio only**: uniforms, headgear, insignia, equipment colours, vehicle paint,
+  headquarters and radio voice. Every faction uses the same weapons, vehicles and rules. This is by design; a test
+  plays the same seed with different factions and gets the same result.
+- Radio voices are synthesised radio chatter, not recorded speech.
+- The first-person view shows the faction's uniform colours only, not its gloves or sleeve details.
+- Signature battlegroups (one per faction) have been balanced with small AI-only samples; their win rates move
+  with the battlefield and mode.
+
+## Campaigns and missions
+
+- Six campaigns share one branch shape (six missions, three to five played per run).
+- Missions that the AI on the player's side did not win in four seeded runs (it may still be winnable by a person):
+  Last Stand at the Ice Bridge, The Fire Station Line, Harbour Assault, The Research Station, Ambush at the Crossing,
+  The Sawmill, and the examples Hold the Crossing, Night Raid, Caravan Raid, Meltdown Watch, Substation Sabotage,
+  Harbour Lights and Assembly Square. Defences of an open central point (Ice Bridge, Crossing) fall quickly in
+  AI-only play because defenders on the point are shot from outside it.
+- Defences start with the defended point held and the defenders' first deployment on it; after that, respawns use
+  the usual spawn points.
+- Replaying a recorded mission (PLAY AGAIN on the results screen) is practice and does not change the campaign.
+- Players cannot make their own campaigns.
+
+## Scenarios, content browser and packages
+
+- Scenarios cannot place individual soldiers, vehicles or structures and have no trigger areas; events run on time.
+- Advance and Secure scenarios must name, as their required captures, the next points along the attacker's chain;
+  the built-in checks enforce this for built-in content only.
+- A scenario that names a player-made battlefield works only where that battlefield exists (a package carries it).
+- Browse keeps its search and filters while the page is open; they can hide everything (the result count says so).
+- Packages hold battlefields and scenarios only (no campaigns, settings or career). Imported battlefields are not
+  checked for placement problems until opened in the editor. PASTE JSON uses the browser's prompt box.
+- Packages are data: nothing in one is ever run. Text loses markup characters, so names like `<b>Hill</b>` come in
+  as `bHill/b`.
+
+## Simulation tools
+
+- `npm run balance` and `npm run missions` play AI against AI; the player's side is one soldier short because the
+  player never deploys (the player's squad is handed to the commander in `missions`). Results describe the AI, not
+  people.
+- Results are reproducible per battle (fresh battlefield, fixed seed). Balance figures published before 0.6 were
+  repeatable as a whole batch, but each battle could inherit damaged cover from the previous one.
+
+## Infantry, commander mode, construction, vehicles
+
 - Class balance has been tuned by automated battles only.
+- To take command the player must be alive and not hurt in the last 5 seconds, or on the deploy screen. There is
+  no artillery or air support to call. Squad changes last for the current battle only.
+- AI engineers build only near their own outposts and do not plan defensive lines. Structures are not saved with
+  editor battlefields.
+- Component damage picks mobility or equipment at random, not from where the vehicle was hit.
 
-## Commander mode and squads (M6, M7)
-
-- To take command the player must be alive, not hurt in the last 5 seconds, or already on the deploy screen.
-- Orders go to squads, fireteams, vehicles and supply trucks; there is no artillery or air support to call.
-- Squad changes made in the SQUADS dialog last for the current battle only.
-
-## Construction and logistics (M8)
-
-- Structures add colliders but the navigation grid is not rebuilt, so AI soldiers may try to walk through new walls
-  and barriers and have to steer around them; walls can be placed on cells the navigation grid already marks
-  blocked.
-- AI engineers build only near their own outposts and keep a 70-supply reserve; they do not plan defensive lines.
-- Structures are not saved with battlefields made in the editor; they belong to one battle.
-
-## Vehicles (M10)
-
-- Component damage picks mobility or equipment at random (half each), not from where the vehicle was hit.
-- AI crews do not drive to a repair station on their own; they wait for the base repair or an engineer.
-
-## Factions, battlegroups and layers (M11, M12)
-
-- Faction differences are small geometry details (badge, chevron, shoulder armour, scarf) and colour; there are no
-  separate vehicle models per faction.
-- Battlegroup balance has been checked with automated battles only.
-- A layer that swaps the sides rebuilds the battlefield when the battle starts, which takes a moment.
-- Layer previews in the editor have no terrain picture behind them.
-
-## Modes (M13)
+## Modes
 
 - **Random Advance and Secure**: the route is the battlefield's objectives in west-to-east order with some middle
-  ones left out; it never branches. The AI of each side only knows what that side has revealed, which is the same
-  rule as for the player.
-- **Territory Control**: regions are a fixed 6 × 6 grid of 100 m squares, not shaped to the terrain. Water regions
-  count like any other. The legend on the tactical map does not yet explain the territory overlay.
-- **Operations**: two built-in operations. Players cannot make their own operations yet. Replaying a mission that
-  has already been recorded (PLAY AGAIN on the results screen) is practice and does not change the operation.
-
-## Scenario editor (M14)
-
-- Scenarios cannot place individual soldiers, vehicles or structures, and have no trigger areas; events run on time
-  only.
-- A scenario that names a player-made battlefield works only on a device that has that battlefield.
-- The player always takes the first place in their side's first squad.
-- Import accepts files up to 512 KB; PASTE JSON uses the browser's prompt box.
+  ones left out; it never branches.
+- **Territory Control**: regions are 100 m squares, not shaped to the terrain; water regions count like any other.
+  AI vehicle crews take part less than in other modes.

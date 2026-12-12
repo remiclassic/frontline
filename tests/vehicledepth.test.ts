@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { world, match, seed, cleanup } from './harness';
 import { COMP, compState } from '../src/sim/Vehicle';
+import { HQ } from '../src/world/Layout';
 
 describe('vehicle depth', () => {
   it('hits wear down mobility or equipment, which slow the vehicle and silence its weapon', () => {
@@ -77,6 +78,21 @@ describe('vehicle depth', () => {
     m.time += 16;
     expect(m.enterVehicle(mates[0], v)).toBe(true);
     expect(COMP.disabled).toBeLessThan(COMP.damaged);
+    cleanup(w, m);
+  });
+
+  it('a badly damaged AI armoured vehicle heads for headquarters or a closer repair station, and stops once mended', () => {
+    seed(13); const w = world('valley'), m = match(w, { teamSize: 6 });
+    const t = 1 - m.player.team, v = m.vehicles.find((q) => q.type === 'tank' && q.home.team === t)!;
+    const ai = (m as any).ai, a: any = { wait: 0, goal: 2, dx: 1e9, dz: 1e9, path: [], pi: 0, repathT: 0, stuckT: 0, sx: 0, sz: 0, backT: 0, backDir: 1, fails: 0, scanT: 0, target: null, aimT: 0, burst: 4, pauseT: 0, holdT: 0 };
+    const x = m.objectives[2].def.x, z = m.objectives[2].def.z;
+    v.pos.set(x, m.terrain.heightAt(x, z), z); v.team = t;
+    expect(ai.repairRun(v, a, 0.1)).toBe(false); // healthy: carries on
+    v.hp = v.spec.hp * 0.4;
+    expect(ai.repairRun(v, a, 0.1)).toBe(true);
+    expect(Math.hypot(a.fix.x - HQ[t].x, a.fix.z - HQ[t].z)).toBeLessThan(40);
+    v.hp = v.spec.hp; v.mob = v.eqp = 1;
+    expect(ai.repairRun(v, a, 0.1)).toBe(false); expect(a.fix).toBe(null);
     cleanup(w, m);
   });
 });

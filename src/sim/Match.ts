@@ -1,10 +1,10 @@
 import { ScenarioRunner, type Scenario } from './Scenario';
-import { bgOf, battlegroupSpawns, type Battlegroup } from './Battlegroups';
+import { bgFor, battlegroupSpawns, type Battlegroup } from './Battlegroups';
 import { pickLayer, layerSpawns, type MapLayer } from '../world/Layers';
 import { Vector3 } from 'three/webgpu';
 import { EventBus } from '../core/Events';
 import { clamp, rand, pick, damp } from '../core/math';
-import { STRUCTS, STRUCT_IDS, BUILD, type StructKind, SQUAD_NAMES, MAX_SQUADS, MAX_SQUAD_SIZE, type SquadKind, MEDICAL, SQUAD_TEMPLATES, squadAround, STAMINA, SUPPRESS, SPOT_LIFE, CLASSES, SOLDIER_NAMES, RESPAWN_TIME, DOWN_TIME, RADIO, RADIO2, DIFFICULTY, visibility, RALLY_USES, RALLY_COOLDOWN, FOB_COST, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_MAX, type ClassId, type BattleConfig } from '../config';
+import { STRUCTS, STRUCT_IDS, BUILD, type StructKind, SQUAD_NAMES, MAX_SQUADS, MAX_SQUAD_SIZE, type SquadKind, MEDICAL, SQUAD_TEMPLATES, squadAround, STAMINA, SUPPRESS, SPOT_LIFE, CLASSES, SOLDIER_NAMES, RESPAWN_TIME, DOWN_TIME, RADIO, RADIO2, DIFFICULTY, visibility, RALLY_USES, RALLY_COOLDOWN, FOB_COST, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_MAX, type ClassId, type BattleConfig, setFactions, TEAMS } from '../config';
 import { Terrain } from '../world/Terrain';
 import { ColliderWorld, rayBox, raySphere, MAT_SAND, MAT_STONE, MAT_WOOD, type Collider, type RayHit } from '../world/Colliders';
 import { NavGrid } from '../world/NavGrid';
@@ -28,8 +28,8 @@ export interface Rally { id: number; team: number; x: number; y: number; z: numb
 /** An outpost. `supplies` are construction supplies (the name is kept for older code); `ammo` is ammunition. */
 export interface Fob { id: number; team: number; x: number; y: number; z: number; yaw: number; supplies: number; ammo: number; hp: number; capT: number; cols: Collider[]; }
 /** Something built in the field. It stands as soon as it is placed, and works once `progress` reaches 1. */
-export interface Structure { id: number; kind: StructKind; team: number; x: number; y: number; z: number; yaw: number; hp: number; maxHp: number; progress: number; done: boolean; col: Collider; ammo: number; scanT: number; label: string; }
-export interface Sandbag { id: number; x: number; y: number; z: number; yaw: number; col: Collider; owner: Soldier; }
+export interface Structure { id: number; kind: StructKind; team: number; x: number; y: number; z: number; yaw: number; hp: number; maxHp: number; progress: number; done: boolean; col: Collider; ammo: number; scanT: number; label: string; /** navigation cells it closes */ nav?: number[]; }
+export interface Sandbag { id: number; x: number; y: number; z: number; yaw: number; col: Collider; owner: Soldier; nav?: number[]; }
 export interface AmmoBox { id: number; x: number; y: number; z: number; team: number; life: number; tick: number; }
 export interface SpawnPoint { key: string; kind: 'hq' | 'obj' | 'rally' | 'fob'; name: string; note: string; x: number; z: number; ok: boolean; obj: number; }
 /** A squad as the team sees it. Soldiers carry the squad's number; everything else about the squad lives here. */
@@ -116,8 +116,11 @@ export class Match {
   private radioT = [0, 0];
 
   constructor(public terrain: Terrain, public col: ColliderWorld, public nav: NavGrid, public opts: MatchOpts, spawns: VehicleSpawn[], public dyn: DynamicWorld = new DynamicWorld()) {
+    nav.clearDynamic();
     if (dyn.reset(col)) nav.bakeVehicleGrid(col.all, (x, z) => terrain.heightAt(x, z));
     const bc = this.battle = opts.battle;
+    // which faction each side fights as: appearance and radio voice only, the simulation is the same for all
+    setFactions(bc.factions);
     const plan = this.scale = scaleFor(opts.training ? 8 : bc.teamSize);
     this.duration = bc.minutes * 60;
     this.ticketsStart = Math.round(bc.tickets * plan.ticketMul);
@@ -126,7 +129,7 @@ export class Match {
     const diff = DIFFICULTY[bc.difficulty];
     const names = [...SOLDIER_NAMES].sort(() => Math.random() - 0.5);
     let ni = 0;
-    const bgs = this.bgs = [bgOf(bc.battlegroups?.[0]), bgOf(bc.battlegroups?.[1])];
+    const bgs = this.bgs = [bgFor(bc.battlegroups?.[0], TEAMS[0].faction), bgFor(bc.battlegroups?.[1], TEAMS[1].faction)];
     const layer = this.layer = opts.training ? null : pickLayer(MAP, bc.layer, bc.mode);
     if (layer?.tickets) { this.ticketsStart = Math.max(10, Math.round(this.ticketsStart * layer.tickets)); }
     this.tickets = opts.training ? [this.ticketsStart, this.ticketsStart] : [Math.round(this.ticketsStart * bgs[0].tickets), Math.round(this.ticketsStart * bgs[1].tickets)];
@@ -177,6 +180,8 @@ export class Match {
       // starting owners are given by side (west, east); with the sides swapped the east side is team 0
       if (layer.owners && !['invasion', 'koth', 'tdm', 'survival'].includes(bc.mode)) for (const o of objList) { const k = layer.objectives.indexOf(o.defIdx), side = layer.owners[k]; if (side === 0 || side === 1) o.owner = SIDES_SWAPPED ? 1 - side : side; else if (side === -1) o.owner = -1; }
     }
+    // a scenario can say who holds an objective at the start (by letter; team numbers, so no swap applies)
+    if (sc?.owners && !opts.training && !['invasion', 'koth', 'tdm', 'survival'].includes(bc.mode)) for (const o of objList) { const v = sc.owners[OBJ_DEFS[o.defIdx].id]; if (v === 0 || v === 1 || v === -1) o.owner = v; }
     for (const { defIdx, owner: own } of objList) {
       const def = OBJ_DEFS[defIdx], owner = opts.training ? -1 : own;
       this.objectives.push({ idx: this.objectives.length, defIdx, def, owner, control: owner === 0 ? -1 : owner === 1 ? 1 : 0, n: [0, 0], contested: false });
@@ -969,7 +974,8 @@ export class Match {
     if (mine.length >= 3) this.removeSandbag(mine[0]);
     const y = this.terrain.heightAt(x, z);
     const col = this.col.addBox(x, z, 1.5, 0.4, yaw, y - 0.3, y + 1.05, MAT_SAND);
-    const b: Sandbag = { id: this.nextId++, x, y, z, yaw, col, owner: s };
+    const b: Sandbag = { id: this.nextId++, x, y, z, yaw, col, owner: s, nav: this.nav.addDynamic(x, z, 1.5, 0.4, yaw) };
+    this.dyn.navDirty = true;
     this.sandbags.push(b);
     this.ev.emit('sandbagAdd', b);
   }
@@ -978,6 +984,7 @@ export class Match {
     if (i < 0) return;
     this.sandbags.splice(i, 1);
     this.col.remove(b.col);
+    this.nav.removeDynamic(b.nav); this.dyn.navDirty = true;
     this.ev.emit('sandbagRemove', b);
   }
   dropAmmoBox(s: Soldier, x: number, z: number) {
@@ -1088,7 +1095,8 @@ export class Match {
     f.supplies -= def.cost;
     const y = this.terrain.heightAt(x, z);
     const col = this.col.addBox(x, z, def.hx, def.hz, yaw, y - 0.4, y + def.h, kind === 'wall' ? MAT_SAND : kind === 'barrier' ? MAT_STONE : MAT_WOOD);
-    const st: Structure = { id: this.nextId++, kind, team: s.team, x, y, z, yaw, hp: def.hp * 0.3, maxHp: def.hp, progress: 0.04, done: false, col, ammo: 0, scanT: 0, label: def.name };
+    const st: Structure = { id: this.nextId++, kind, team: s.team, x, y, z, yaw, hp: def.hp * 0.3, maxHp: def.hp, progress: 0.04, done: false, col, ammo: 0, scanT: 0, label: def.name, nav: this.nav.addDynamic(x, z, def.hx, def.hz, yaw) };
+    this.dyn.navDirty = true;
     this.built.push(st);
     s.built++; s.score += 20;
     this.ev.emit('structAdd', st);
@@ -1106,6 +1114,7 @@ export class Match {
     if (i < 0) return;
     this.built.splice(i, 1);
     this.col.remove(st.col);
+    this.nav.removeDynamic(st.nav); this.dyn.navDirty = true;
     this.ev.emit('structRemove', st);
   }
   /** Take a friendly structure down and hand part of its cost back to the outpost. Returns '' or the reason it failed. */

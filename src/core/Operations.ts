@@ -1,4 +1,7 @@
 import { validateScenario, blankScenario, type Scenario } from '../sim/Scenario';
+import type { FactionId } from '../sim/Factions';
+import { CAMPAIGNS } from './Campaigns';
+import { MORE_EXAMPLES } from './Examples';
 
 /** Build an example from a partial description; every example goes through the same validation as an import. */
 function make(p: Partial<Scenario> & { id: string; name: string }): Scenario {
@@ -16,19 +19,19 @@ const SQ = {
 const squad = (k: keyof typeof SQ, extra: object = {}) => ({ ...SQ[k], roles: [...SQ[k].roles], ...extra });
 
 /** Example scenarios: they show what the format can do and can be copied into the editor. */
-export const EXAMPLE_SCENARIOS: Scenario[] = [
+const FIRST_EXAMPLES: Scenario[] = [
   make({
-    id: 'crossing', name: 'Hold the Crossing', map: 'valley', mode: 'conquest', minutes: 12, playerTeam: 0, time: 'sunset',
+    id: 'crossing', name: 'Hold the Crossing', map: 'valley', mode: 'conquest', minutes: 12, playerTeam: 0, time: 'sunset', rating: 4,
     desc: 'The bridge at the River Crossing has to stay open for six minutes while the column behind you gets across. The Pact will throw a second wave at it.',
-    battlegroups: ['light', 'mechanized'], tickets: [140, 160], supplies: [100, 0],
+    battlegroups: ['combined', 'mechanized'], tickets: [180, 160], supplies: [100, 0], owners: { D: 0 },
     squads: [[squad('rifles'), squad('light'), squad('logi')], [squad('rifles'), squad('crew'), squad('rifles', { wave: 0 }), squad('light', { wave: 0 })]],
-    goals: [{ team: 0, kind: 'hold', obj: 'D', seconds: 360, text: 'Hold the River Crossing for six minutes' }, { team: 1, kind: 'capture', obj: 'D', text: 'Take the River Crossing' }],
+    goals: [{ team: 0, kind: 'hold', obj: 'D', seconds: 360, text: 'Hold the River Crossing for six minutes' }, { team: 1, kind: 'hold', obj: 'D', seconds: 90, text: 'Take the River Crossing and keep it for 90 seconds' }],
     events: [{ at: 4, kind: 'message', team: 0, text: 'Command: the column is crossing now. Keep that bridge open.' }, { at: 150, kind: 'supplies', team: 0, amount: 150, text: 'Command: a supply drop has reached your outposts.' }, { at: 240, kind: 'weather', weather: 'rain', text: 'Command: rain moving in over the river.' }],
     waves: [{ at: 180, team: 1, tickets: 60, text: 'Second wave committed to the crossing.' }],
     victory: [{ team: 0, when: 'goals' }, { team: 1, when: 'goals' }, { team: 0, when: 'tickets' }, { team: 1, when: 'tickets' }],
   }),
   make({
-    id: 'breakout', name: 'Armoured Breakout', map: 'dust', mode: 'aas', minutes: 18, playerTeam: 0, weather: 'clear', time: 'morning',
+    id: 'breakout', name: 'Armoured Breakout', map: 'dust', mode: 'conquest', minutes: 18, playerTeam: 0, weather: 'clear', time: 'morning', rating: 3,
     desc: 'Tanks lead the way through the basin. Take the Old Market and the Pump Station before the Pact can bring up its reserves.',
     battlegroups: ['armored', 'light'], tickets: [180, 220], vehicles: ['tank', 'apc', 'truck', 'medic', 'rover'],
     squads: [[squad('rifles'), squad('crew'), squad('crew'), squad('logi')], [squad('rifles'), squad('rifles'), squad('light'), squad('recon')]],
@@ -37,7 +40,7 @@ export const EXAMPLE_SCENARIOS: Scenario[] = [
     victory: [{ team: 0, when: 'goals' }, { team: 1, when: 'time' }, { team: 0, when: 'tickets' }, { team: 1, when: 'tickets' }],
   }),
   make({
-    id: 'nightraid', name: 'Night Raid', map: 'frost', mode: 'conquest', minutes: 10, playerTeam: 0, time: 'night', weather: 'clear',
+    id: 'nightraid', name: 'Night Raid', map: 'frost', mode: 'conquest', minutes: 10, playerTeam: 0, time: 'night', weather: 'clear', rating: 4,
     desc: 'A small reconnaissance force slips in after dark. Destroy their vehicles and get out before dawn; there are no reinforcements coming.',
     battlegroups: ['recon', 'mechanized'], tickets: [60, 200], vehicles: ['atv', 'rover', 'apc', 'truck'],
     squads: [[squad('recon'), squad('recon'), squad('light')], [squad('rifles'), squad('crew'), squad('rifles')]],
@@ -47,11 +50,18 @@ export const EXAMPLE_SCENARIOS: Scenario[] = [
   }),
 ];
 
+/** Every example: the three from 0.5 first (other code refers to them by position), then the 0.6 set. */
+export const EXAMPLE_SCENARIOS: Scenario[] = [...FIRST_EXAMPLES, ...MORE_EXAMPLES];
+
 export interface OpMission { title: string; brief: string; scenario: Scenario; /** next mission after a win / a loss; -1 ends the operation */ win: number; loss: number; }
-export interface Operation { id: string; name: string; desc: string; missions: OpMission[]; }
+export interface Operation {
+  id: string; name: string; desc: string; missions: OpMission[];
+  /** campaigns (0.6) say which faction the player leads, against whom, and from which side */
+  campaign?: boolean; player?: FactionId; enemy?: FactionId; side?: 0 | 1;
+}
 
 /** Connected missions. What happens in one decides which comes next, and what is left over carries forward. */
-export const OPERATIONS: Operation[] = [
+const EARLY_OPERATIONS: Operation[] = [
   {
     id: 'riverline', name: 'Operation Riverline', desc: 'Three battles along the valley river and into the basin beyond. Losing a battle does not end the operation; it changes the next one.',
     missions: [
@@ -70,7 +80,10 @@ export const OPERATIONS: Operation[] = [
   },
 ];
 
-export interface OpRecord { mission: number; title: string; outcome: 'win' | 'loss' | 'draw'; score: number; kills: number; tickets: number; reason: string; }
+/** Every operation: the six campaigns first, then the two shorter operations from 0.5 (their saved progress is kept). */
+export const OPERATIONS: Operation[] = [...CAMPAIGNS, ...EARLY_OPERATIONS];
+
+export interface OpRecord { mission: number; title: string; outcome: 'win' | 'loss' | 'draw'; score: number; kills: number; tickets: number; reason: string; goals?: [number, number]; optional?: [number, number]; }
 export interface OpProgress { cur: number; history: OpRecord[]; reserves: number; supplies: number; done: boolean; }
 
 const KEY = 'frontline.operations';

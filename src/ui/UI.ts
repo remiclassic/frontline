@@ -1,4 +1,7 @@
 import type { MapDef } from '../world/MapDef';
+import { PackagesUI } from './Packages';
+import { ContentBrowser } from './Browser';
+import { goalText, type ScenarioGoal } from '../sim/Scenario';
 import { loadSuites, compareRun } from '../core/Bench';
 import { scaleFor, sizeAdvice, squadCount } from '../sim/Scale';
 import { PALETTES } from './Access';
@@ -10,7 +13,7 @@ import { ICON, EMBLEM } from './Icons';
 import { VERSION, VERSION_NAME } from '../version';
 import { DRILLS, DRILL_IDS } from '../core/Training';
 import { listSaves, exportSaves, importSaves, clearSaves } from '../core/SaveData';
-import { FIRE_MODE_NAMES, CLASSES, CLASS_IDS, TEAMS, WEAPONS, SQUAD_NAMES, MODES, MODE_IDS, DIFFICULTY, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, MINUTE_OPTS, TICKET_OPTS, DEFAULT_BATTLE, type BattleConfig, type ClassId } from '../config';
+import { FIRE_MODE_NAMES, CLASSES, CLASS_IDS, TEAMS, WEAPONS, SQUAD_NAMES, MODES, MODE_IDS, DIFFICULTY, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, MINUTE_OPTS, TICKET_OPTS, DEFAULT_BATTLE, type BattleConfig, type ClassId , PRESETS, PRESET_IDS, presetOf, applyPreset, type PresetId } from '../config';
 import { MEDALS, RANKS, rankOf, masteryOf, ACHIEVEMENTS, COSMETICS, DAILY_XP, needText, type Career } from '../core/Career';
 import { MAPS, MAP_IDS } from '../world/maps';
 import { loadCustomMaps } from '../world/MapStore';
@@ -23,11 +26,12 @@ import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import { STRUCTS, STRUCT_IDS } from '../config';
 import { layersFor, layerFits, layerPreview, type MapLayer } from '../world/Layers';
-import { BATTLEGROUPS, BATTLEGROUP_IDS, bgOf, battlegroupSpawns, forceValue } from '../sim/Battlegroups';
+import { BATTLEGROUPS, bgOf, bgFor, battlegroupsFor, battlegroupSpawns, forceValue, type Battlegroup } from '../sim/Battlegroups';
 import { compState, COMP_NAME } from '../sim/Vehicle';
 import { MapView, COL, drawMark, MARK_GLYPH, drawTerritory } from './MapView';
 import { TERR_CELL } from '../sim/Modes';
 import { OpsUI } from './OpsUI';
+import { FACTIONS, FACTION_IDS, factionPair, insigniaSvg, type FactionId } from '../sim/Factions';
 import { CommandUI, mapToolsHTML } from './CommandUI';
 import type { Game } from '../Game';
 
@@ -89,8 +93,9 @@ const TEMPLATE = `
   <nav>
     <button class="mbtn primary" data-act="play">${ICON.play}<span><b>QUICK PLAY</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
+      <button class="mtile" data-act="browse">${ICON.battle}<span><b>BROWSE</b><i>Everything playable: search, favourites</i></span></button>
       <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Mode, map, size, weather</i></span></button>
-      <button class="mtile" data-act="ops">${ICON.battle}<span><b>OPERATIONS</b><i>Connected missions, carry-over</i></span></button>
+      <button class="mtile" data-act="ops">${ICON.battle}<span><b>CAMPAIGNS</b><i>Six campaigns, branching missions</i></span></button>
       <button class="mtile" data-act="scen">${ICON.battle}<span><b>SCENARIOS</b><i>Play, build, import and share</i></span></button>
       <button class="mtile" data-act="training">${ICON.training}<span><b>TRAINING</b><i>Guided drills, no pressure</i></span></button>
       <button class="mtile" data-act="editor">${ICON.editor}<span><b>EDITOR</b><i>Build your own battlefield</i></span></button>
@@ -108,7 +113,7 @@ const TEMPLATE = `
   <header class="dep-head"><div><h2>DEPLOYMENT</h2><div class="mode" id="depMode">CAPTURE AND HOLD</div></div><div class="dep-score" id="depScore"></div><button class="ghost" data-act="dep-menu">MENU</button></header>
   <div class="dep-body">
     <aside class="panel dep-left"><h3>Faction</h3><div id="factions"></div><h3>Class</h3><div id="classes"></div><div id="classInfo"></div></aside>
-    <div class="dep-map"><canvas id="depMap"></canvas><div class="map-hint">Select a spawn point on the map or in the list</div></div>
+    <div class="dep-map"><canvas id="depMap"></canvas><div id="depBrief" class="hidden"></div><div class="map-hint">Select a spawn point on the map or in the list</div></div>
     <aside class="panel dep-right"><h3>Spawn point</h3><div id="spawns"></div><h3 id="depSquadH">Squad</h3><div id="depSquad"></div><button id="deployBtn" class="deploy-btn" disabled>DEPLOY</button><button class="ghost spec-btn" id="specBtn" data-act="spectate">SPECTATE THE BATTLE</button><button class="ghost spec-btn" id="cmdBtn" data-cmd="enter" title="Run the battle from the map: give every squad, vehicle and supply truck its orders">TAKE COMMAND</button><button class="ghost spec-btn" data-cmd="squads">SQUADS</button></aside>
   </div>
 </div>
@@ -116,7 +121,7 @@ const TEMPLATE = `
   <aside class="panel map-side"><h3>Tactical map</h3>
     <div class="lg"><i style="background:#fff"></i>You</div><div class="lg"><i style="background:${COL.squad}"></i>Your squad</div><div class="lg"><i style="background:${COL.friend}"></i>Friendly forces</div><div class="lg"><i style="background:${COL.enemy}"></i>Spotted hostiles</div>
     <p>Click an objective to send your squad there. Friendly objectives are defended, others attacked. Right-click anywhere for more: hold a position, order one fireteam, mark a place or leave a note.</p><p>Mouse wheel zooms, dragging moves the map.</p><p id="mapOrder"></p><p><kbd>M</kbd> or <kbd>ESC</kbd> to close</p></aside></div>
-<div id="pause" class="screen overlay"><div class="panel box"><h2>PAUSED</h2>
+<div id="pause" class="screen overlay"><div class="panel box"><h2>PAUSED</h2><p id="pauseNote" class="dim" style="display:none;margin:-4px 0 10px">The browser did not hand the mouse back yet. Wait a moment, then press RESUME again.</p>
   <button class="btn primary" data-act="resume">RESUME</button><button class="btn" data-act="class">CHANGE CLASS</button><button class="btn" data-act="settings">SETTINGS</button><button class="btn" data-act="howto">HOW TO PLAY</button><button class="btn" data-act="quit">QUIT TO MENU</button></div></div>
 <div id="results" class="screen"></div>
 <div id="modal" class="screen overlay"><div class="panel modal-box" id="modalBox"></div></div>
@@ -145,6 +150,8 @@ export class UI {
   private radX = 0; private radY = 0;
   private v3 = new THREE.Vector3();
   private modalKind = '';
+  private browser!: ContentBrowser;
+  private packages!: PackagesUI;
   readonly ops: OpsUI;
   private saveMsg = '';
   private train: Record<string, boolean> = {};
@@ -163,6 +170,8 @@ export class UI {
     this.bigMap.onPick = (kind, _key, idx) => { if (kind === 'obj') { game.orderObjective(idx); game.audio.uiClick(); } };
     this.command = new CommandUI(game, this.root);
     this.ops = new OpsUI(game, this.root);
+    this.browser = new ContentBrowser(game, this.root, (s) => this.ops.scImg(s), (id) => this.ops.openOp(id));
+    this.packages = new PackagesUI(game, this.root);
     this.command.attachTactical(this.bigMap);
     for (const [id, cv] of [['big', 'bigMap'], ['cmd', 'cmdMap']]) $(cv).addEventListener('mousemove', (e) => this.command.hoverRef(id, e));
     this.root.addEventListener('change', (e) => { const el = e.target as HTMLElement; if (el.dataset && el.dataset.chg) this.command.change(el); });
@@ -204,7 +213,7 @@ export class UI {
   }
   hud(on: boolean) { $('hud').classList.toggle('show', on); if (!on) { $('downed').classList.remove('show'); this.setRadial(false); this.setScoreboard(false); } }
   setLoading(f: number, text: string) { $('loadBar').style.width = `${Math.round(f * 100)}%`; setText($('loadText'), text); }
-  setPause(on: boolean) { $('pause').classList.toggle('show', on); if (!on) this.closeModal(); }
+  setPause(on: boolean, note = false) { $('pause').classList.toggle('show', on); ($('pauseNote') as HTMLElement).style.display = on && note ? '' : 'none'; if (!on) this.closeModal(); }
   clickHint(on: boolean) { $('clickhint').classList.toggle('show', on); }
   setMap(on: boolean) { this.mapOpen = on; $('mapOverlay').classList.toggle('show', on); this.mapT = 0; }
   setScoreboard(on: boolean) { this.scoreOpen = on; $('scoreboard').classList.toggle('show', on); if (on && this.m) this.drawScoreboard($('scoreboard'), this.m, 99); }
@@ -226,6 +235,39 @@ export class UI {
     return `${u}" data-lk="${this.layerIds.get(key)}`;
   }
   /** What a battlegroup fields on this map, in plain numbers. */
+  /** One side of the Custom Battle matchup: faction, its battlegroups as cards, and what the chosen one brings. */
+  private sidePicker(md: MapDef, b: BattleConfig, fp: [FactionId, FactionId], side: number) {
+    const F = FACTIONS[fp[side]], bgs = (b.battlegroups ?? ['combined', 'combined']) as [string, string];
+    const cur = bgFor(bgs[side], F.id);
+    const chips = FACTION_IDS.map((id) => `<button data-act="bfac" data-side="${side}" data-v="${id}" class="${fp[side] === id ? 'on' : ''}" style="--fc:${FACTIONS[id].css}" title="${esc(FACTIONS[id].name + ': ' + FACTIONS[id].motto)}">${insigniaSvg(FACTIONS[id], 14)}${FACTIONS[id].short}</button>`).join('');
+    const bays = md.vehicles.map((type) => ({ team: side, type }));
+    const card = (id: string) => {
+      const g = BATTLEGROUPS[id as keyof typeof BATTLEGROUPS], val = forceValue(battlegroupSpawns(bays, side ? [BATTLEGROUPS.combined, g] : [g, BATTLEGROUPS.combined]), side);
+      return `<button class="bgcard ${cur.id === id ? 'on' : ''} ${g.faction ? 'sig' : ''}" data-act="bbg" data-side="${side}" data-v="${id}" title="${esc(g.desc)}">${g.faction ? insigniaSvg(FACTIONS[g.faction], 14) : ''}<b>${esc(g.name)}</b>${g.faction ? '<em>signature</em>' : ''}<span class="bgmeter"><i style="width:${Math.min(100, val * 1.6)}%"></i></span><small>armour ${val} · tickets ×${g.tickets}</small></button>`;
+    };
+    // what the squads are made of, over the three squad patterns
+    const roles: Record<string, number> = {};
+    for (const t of cur.templates) for (const c of t) roles[c] = (roles[c] ?? 0) + 1;
+    const total = cur.templates.reduce((a, t) => a + t.length, 0);
+    const mix = Object.entries(roles).filter(([c]) => c !== 'leader').sort((a, z) => z[1] - a[1]).slice(0, 5).map(([c, n]) => `<span>${CLASSES[c as ClassId].name} ${Math.round((n / total) * 100)}%</span>`).join('');
+    const extras = [cur.cargo !== 1 ? `supply loads ×${cur.cargo}` : '', cur.fobBonus ? `outposts start with +${cur.fobBonus} supplies` : ''].filter(Boolean).join(' · ');
+    return `<div class="sidecol" style="--fc:${F.css}"><div class="sidehead">${insigniaSvg(F, 30)}<div><b>${esc(F.name)}</b><i>${esc(F.motto)}</i></div><em>${side ? 'East' : 'West'}</em></div>
+      <div class="seg wrap facs">${chips}</div><p class="bdesc small">${esc(F.description)}</p>
+      <div class="bgcards">${battlegroupsFor(F.id).sort((x, z) => +!!BATTLEGROUPS[z].faction - +!!BATTLEGROUPS[x].faction).map(card).join('')}</div>
+      <div class="bgdetail"><b>${esc(cur.name)}</b>${cur.doctrine ? `<i>“${esc(cur.doctrine)}”</i>` : ''}<p>${esc(cur.desc)}</p><div class="mix">${mix}</div><p class="small">${this.bgNote(md, bgs.map((x, i) => bgFor(x, fp[i]).id) as [string, string], side)}${extras ? ' · ' + extras : ''}</p></div></div>`;
+  }
+
+  /** The middle of the matchup: armour and reinforcements of the two sides, side by side. */
+  private matchup(md: MapDef, b: BattleConfig, fp: [FactionId, FactionId]) {
+    const bgs = (b.battlegroups ?? ['combined', 'combined']) as [string, string];
+    const G = [bgFor(bgs[0], fp[0]), bgFor(bgs[1], fp[1])] as [Battlegroup, Battlegroup];
+    const bays = [0, 1].flatMap((team) => md.vehicles.map((type) => ({ team, type })));
+    const out = battlegroupSpawns(bays, G), arm = [forceValue(out, 0), forceValue(out, 1)];
+    const tk = G.map((g) => (b.respawn ? Math.round(b.tickets * scaleFor(b.teamSize).ticketMul * g.tickets) : 0));
+    const bar = (a: number, z: number, label: string) => { const p = a + z ? Math.round((a / (a + z)) * 100) : 50; return `<div class="vsrow"><span>${a}</span><div class="vsbar"><i style="width:${p}%;background:${FACTIONS[fp[0]].css}"></i><i style="width:${100 - p}%;background:${FACTIONS[fp[1]].css}"></i></div><span>${z}</span><small>${label}</small></div>`; };
+    return `<div class="vs"><b>VS</b>${bar(arm[0], arm[1], 'armour value')}${b.respawn ? bar(tk[0], tk[1], 'tickets') : ''}<small class="vsnote">Lighter forces get more tickets to make up for less armour.</small></div>`;
+  }
+
   private bgNote(md: MapDef, bgs: [string, string], side: number) {
     const bays = md.vehicles.map((type) => ({ team: side, type }));
     const out = battlegroupSpawns(bays, [bgOf(bgs[0]), bgOf(bgs[1])]);
@@ -272,10 +314,20 @@ export class UI {
       case 'benchsuite': this.closeModal(); g.startSuite(); break;
       case 'suitecopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.suiteResult ?? loadSuites(), null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'benchcopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.benchResult, null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
+      case 'bpreset': { if (el.dataset.v !== 'custom') { applyPreset(g.battle, el.dataset.v as PresetId); g.saveBattle(); } this.openModal('battle'); break; }
       case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' ? raw === '1' : raw; { const d = g.resolveMap(g.battle.map); if (k === 'map' && d) { g.battle.weather = d.weather.default; g.battle.time = d.weather.time; } else if (d && !d.weather.allowed.includes(g.battle.weather)) g.battle.weather = d.weather.default; } g.saveBattle(); this.openModal('battle'); break; }
       case 'breset': g.battle = { ...DEFAULT_BATTLE }; g.saveBattle(); this.openModal('battle'); break;
       case 'bstart': this.closeModal(); g.startMatch(false, true); break;
       case 'blayer': { const md = g.resolveMap(g.battle.map); g.battle.layer = el.dataset.v === 'standard' ? '' : el.dataset.v!; const l = md && layersFor(md).find((q) => q.id === el.dataset.v); if (l?.battlegroups) g.battle.battlegroups = [...l.battlegroups]; if (l?.time) g.battle.time = l.time; if (l?.weather && md!.weather.allowed.includes(l.weather)) g.battle.weather = l.weather; g.saveBattle(); this.openModal('battle'); break; }
+      case 'bfac': {
+        // a side can be any faction; picking the other side's faction swaps the two rather than mirroring them
+        const side = Number(el.dataset.side), f = factionPair(g.battle.factions), want = el.dataset.v as FactionId;
+        if (f[1 - side] === want) f[1 - side] = f[side];
+        f[side] = want; g.battle.factions = [f[0], f[1]];
+        const bgs = [...(g.battle.battlegroups ?? ['combined', 'combined'])] as [string, string];
+        g.battle.battlegroups = [bgFor(bgs[0], f[0]).id, bgFor(bgs[1], f[1]).id];
+        g.saveBattle(); this.openModal('battle'); break;
+      }
       case 'bbg': { const bg = [...(g.battle.battlegroups ?? ['combined', 'combined'])] as [string, string]; bg[Number(el.dataset.side)] = el.dataset.v!; g.battle.battlegroups = bg; g.saveBattle(); this.openModal('battle'); break; }
       case 'bcopy': { const txt = JSON.stringify(g.battle); try { void navigator.clipboard?.writeText(txt); } catch { /* clipboard blocked */ } el.textContent = 'COPIED'; break; }
       case 'spectate': g.setSpectate(true); break;
@@ -288,7 +340,7 @@ export class UI {
       case 'drill': this.closeModal(); g.startTraining(el.dataset.v || undefined); if (g.drill?.drill.offline) this.openModal('training'); break;
       case 'drillReset': g.trainProg.reset(); this.openModal('training'); break;
       case 'freeTrain': this.closeModal(); g.drill = null; g.startMatch(true); break;
-      case 'settings': case 'howto': case 'stats': case 'class': case 'custom': case 'about': case 'ops': case 'scen': this.openModal(act); break;
+      case 'settings': case 'howto': case 'stats': case 'class': case 'custom': case 'about': case 'ops': case 'scen': case 'browse': case 'packages': this.openModal(act); break;
       case 'saveExport': {
         const blob = new Blob([exportSaves()], { type: 'application/json' }), a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = `frontline-save-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -302,10 +354,11 @@ export class UI {
         break;
       }
       case 'saveClear': if (el.dataset.sure) { clearSaves(); this.saveMsg = 'All saved data deleted. Reloading…'; this.openModal('about'); setTimeout(() => location.reload(), 900); } else { el.dataset.sure = '1'; el.textContent = 'CLICK AGAIN TO DELETE EVERYTHING'; el.style.borderColor = 'var(--enemy)'; el.style.color = 'var(--enemy)'; } break;
-      case 'editor': this.closeModal(); g.openEditor(); break;
+      case 'editor': this.closeModal(); void g.openEditor(); break;
       case 'look': if (g.career.setLook(el.dataset.k as never, el.dataset.v!)) this.openModal('custom'); break;
       case 'close': this.closeModal(); break;
       case 'dep-menu': case 'quit': g.quit(); break;
+      case 'brief-x': $('depBrief').classList.add('hidden'); break;
       case 'resume': g.resume(); break;
       case 'again': g.restart(); break;
       case 'menu': g.quit(); break;
@@ -313,6 +366,7 @@ export class UI {
       case 'cls': g.choice.cls = el.dataset.v as ClassId; this.slow = 0; if (this.modalKind === 'class') this.openModal('class'); break;
       case 'spawn': g.choice.spawn = el.dataset.v!; this.slow = 0; break;
       case 'q': g.settings.set('quality', el.dataset.v as Quality); this.openModal('settings'); break;
+      case 'dyntarget': g.settings.set('dynTarget', +(el.dataset.v ?? 60)); this.openModal('settings'); break;
       case 'tog': { const k = el.dataset.v as keyof SettingsData; g.settings.set(k, !g.settings.data[k] as never); this.openModal('settings'); break; }
       case 'reset': g.settings.reset(); this.openModal('settings'); break;
       case 'pal': g.settings.set('palette', el.dataset.v as never); this.openModal('settings'); break;
@@ -336,6 +390,8 @@ export class UI {
     const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
     if (kind === 'ops') return this.ops.renderOps();
     if (kind === 'scen') return this.ops.renderScen();
+    if (kind === 'browse') { this.browser.render(); $('modal').classList.add('show'); return; }
+    if (kind === 'packages') { this.packages.fresh(); this.packages.render(); $('modal').classList.add('show'); return; }
     if (kind === 'custom') {
       const c = g.career, L = c.data.look;
       const sw = (cols?: number[]) => (cols ? `<span style="display:inline-flex;margin-right:6px;vertical-align:-1px">${cols.map((x) => `<i style="width:9px;height:9px;background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span>` : '');
@@ -364,7 +420,7 @@ export class UI {
         + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
         + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
         + `<h3 style="margin-top:14px">Graphics</h3><div class="srow"><label>Quality preset</label><div class="seg">${(['low', 'medium', 'high', 'ultra'] as Quality[]).map((q) => `<button data-act="q" data-v="${q}" class="${d.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>`
-        + sl('renderScale', 'Render scale', 0.5, 1.25, 0.05, pct) + tog('dynRes', 'Dynamic resolution') + tog('dynWeather', 'Changing weather during battles') + tog('fxPost', 'Post-processing (colour grade)') + tog('fxBloom', 'Bloom <small>high and ultra</small>') + tog('fxAO', 'Ambient occlusion <small>ultra</small>') + tog('fxDetail', 'Surface detail, wet ground and snow cover') + tog('fxClouds', 'Cloud layer') + tog('fxWater', 'Animated water') + tog('showFps', 'FPS / frame-time display')
+        + sl('renderScale', 'Render scale', 0.5, 1.25, 0.05, pct) + tog('dynRes', 'Dynamic resolution') + `<div class="srow"><label>Dynamic resolution aims for</label><div class="seg">${[30, 45, 60].map((f) => `<button data-act="dyntarget" data-v="${f}" class="${(d.dynTarget || 60) === f ? 'on' : ''}">${f} FPS</button>`).join('')}</div></div>` + `<div class="srow"><label>Drawn at</label><div class="seg"><small id="resNow">${(() => { const [w, h] = g.gr.renderSize(); return `${w} × ${h} pixels · device pixel ratio ${window.devicePixelRatio || 1}`; })()}</small></div></div>` + tog('dynWeather', 'Changing weather during battles') + tog('fxPost', 'Post-processing (colour grade)') + tog('fxBloom', 'Bloom <small>high and ultra</small>') + tog('fxAO', 'Ambient occlusion <small>ultra</small>') + tog('fxDetail', 'Surface detail, wet ground and snow cover') + tog('fxClouds', 'Cloud layer') + tog('fxWater', 'Animated water') + tog('showFps', 'FPS / frame-time display')
         + `<div class="srow"><label>Fullscreen</label><div class="seg"><button data-act="fullscreen">Toggle fullscreen</button></div></div>`
         + `<div class="srow"><label>Benchmark <small>${g.gr.backend}</small></label><div class="seg"><button data-act="bench">30-second benchmark</button><button data-act="benchsuite" title="Five battlefields at 12 v 12, then at 20 v 20. Takes about three minutes; keep the game visible.">Full suite</button></div></div>`
         + `<h3 style="margin-top:14px">Accessibility</h3>` + sl('shake', 'Camera shake', 0, 1, 0.05, pct) + sl('headBob', 'Head bob', 0, 1, 0.05, pct) + tog('reducedMotion', 'Reduced motion (no shake, bob or animated menus)')
@@ -437,10 +493,13 @@ export class UI {
       const layers = layersFor(md), lsel = layers.find((l) => l.id === b.layer) ? b.layer! : b.layer === 'random' ? 'random' : 'standard';
       const lcards = `<h3 class="bh">Layer <small>how the battle is set up on this map · ${layers.length} layouts</small></h3><div class="layers">${layers.map((l) => { const fits = layerFits(l, b.mode); return `<button class="lcard ${lsel === l.id ? 'on' : ''}" data-act="blayer" data-v="${esc(l.id)}" ${fits ? '' : 'disabled'} title="${esc(l.desc)}"><img alt="" src="${this.layerImg(md, l)}"><b>${esc(l.name)}</b><i>${fits ? esc(l.desc) : 'Not for ' + MODES[b.mode].name}</i>${l.battlegroups ? `<em>${bgOf(l.battlegroups[0]).short} v ${bgOf(l.battlegroups[1]).short}</em>` : ''}</button>`; }).join('')}<button class="lcard ${lsel === 'random' ? 'on' : ''}" data-act="blayer" data-v="random"><div class="rnd">?</div><b>Random</b><i>A layer that suits the mode, picked when the battle starts</i></button></div>`;
       const bgs = b.battlegroups ?? ['combined', 'combined'];
-      const bgRow = (side: number) => `<div class="srow"><label>${TEAMS[side].short} battlegroup</label><div class="seg wrap">${BATTLEGROUP_IDS.map((id) => `<button data-act="bbg" data-side="${side}" data-v="${id}" class="${bgs[side] === id ? 'on' : ''}" title="${esc(BATTLEGROUPS[id].desc)}">${BATTLEGROUPS[id].short}</button>`).join('')}</div></div><p class="bdesc small">${esc(BATTLEGROUPS[bgOf(bgs[side]).id].desc)} ${this.bgNote(md, bgs as [string, string], side)}</p>`;
+      const fp = factionPair(b.factions);
+      const sideCol = (side: number) => this.sidePicker(md, b, fp, side);
+      const vsBar = this.matchup(md, b, fp);
       box.innerHTML = head('CUSTOM BATTLE') + maps + `<p class="bdesc">${MODES[b.mode].desc}</p>`
         + seg('mode', 'Game mode', MODE_IDS.map((m) => [m, MODES[m].name]))
-        + lcards + bgRow(0) + bgRow(1)
+        + this.presetRow(b)
+        + lcards + `<h3 class="bh">Sides <small>factions change looks and radio only: every side fights with the same weapons and rules. Battlegroups set what each side brings.</small></h3><div class="sidepick">${sideCol(0)}${vsBar}${sideCol(1)}</div>`
         + seg('teamSize', 'Battle size', TEAM_SIZES.map((n) => [n, `${n} v ${n}${scaleFor(n).experimental ? ' ⚑' : ''}`]))
         + seg('difficulty', 'AI difficulty', DIFFICULTY_IDS.map((d) => [d, DIFFICULTY[d].name]))
         + seg('weather', 'Weather', WEATHER_IDS.filter((w) => md.weather.allowed.includes(w)).map((w) => [w, w === 'rain' && md.weather.precip === 'snow' ? 'Snow' : w === 'fog' && md.weather.precip === 'dust' ? 'Dust storm' : cap(w)]))
@@ -501,7 +560,8 @@ export class UI {
     this.objChips = Array.from($('objs').children) as HTMLElement[];
     const mk = $('markers');
     mk.innerHTML = '';
-    this.objMarks = m.objectives.map((o) => { const el = document.createElement('div'); el.className = 'mk o'; el.innerHTML = `<div class="b"><span>${o.def.id}</span></div><div class="d"></div>`; mk.appendChild(el); return el; });
+    this.objMarks = m.objectives.map((o) => { const el = document.createElement('div'); el.className = 'mk o'; el.innerHTML = `<div class="b"><span>${o.def.id}</span></div><div class="d"></div><div class="tg"></div>`; mk.appendChild(el); return el; });
+    this.briefing(m);
     this.solMarks.clear();
     for (const s of m.teams[pt]) { if (s.isPlayer) continue; const el = document.createElement('div'); el.className = 'mk s'; el.textContent = s.name; mk.appendChild(el); this.solMarks.set(s, el); }
     this.ordMark = document.createElement('div'); this.ordMark.className = 'mk ord'; mk.appendChild(this.ordMark);
@@ -547,6 +607,11 @@ export class UI {
       const d = this.dmgEls.reduce((a, b) => (a.t < b.t ? a : b));
       d.t = 1.4; d.x = e.attacker.pos.x; d.z = e.attacker.pos.z;
     });
+    m.ev.on('scenarioGoal', (e: { goal: ScenarioGoal; team: number }) => {
+      const txt = goalText(e.goal);
+      if (e.team === pt) this.toast(e.goal.optional ? 'Optional objective complete' : 'Objective complete', txt, 'f');
+      else if (!e.goal.optional) this.toast('Enemy objective complete', txt, 'e');
+    });
     m.ev.on('capture', (e: { obj: { def: { name: string } }; team: number; prev: number }) => {
       if (e.team === pt) { this.toast(e.obj.def.name + ' captured', 'Objective secured', 'f'); }
       else if (e.team < 0) this.toast(e.obj.def.name + ' neutralised', e.prev === pt ? 'We are losing the objective' : 'Enemy control broken', e.prev === pt ? 'e' : 'f');
@@ -565,6 +630,26 @@ export class UI {
     m.ev.on('fobAdd', () => { this.train.fob = true; });
     m.ev.on('jump', () => { this.train.jump = true; });
     this.slow = 0;
+  }
+
+  /** Rule presets for Custom Battle; changing any rule below by hand turns the row to Custom. */
+  private presetRow(b: BattleConfig) {
+    const cur = presetOf(b);
+    const btn = (id: string, name: string, desc: string) => `<button data-act="bpreset" data-v="${id}" class="${cur === id ? 'on' : ''}" title="${esc(desc)}">${name}</button>`;
+    return `<div class="srow"><label>Rules</label><div class="seg">${PRESET_IDS.map((id) => btn(id, PRESETS[id].name, PRESETS[id].desc)).join('')}${btn('custom', 'Custom', 'Your own mix of the options below')}</div></div>`
+      + `<p class="bdesc presetdesc">${cur === 'custom' ? 'Custom rules: your own mix of AI difficulty, tickets, friendly fire, role limits and vehicle options.' : esc(PRESETS[cur].desc)}</p>`;
+  }
+
+  /** The mission card on the deployment screen: what this battle is about, its goals and the enemy's. */
+  private briefing(m: Match) {
+    const el = $('depBrief'), sc = m.scenario;
+    el.classList.toggle('hidden', !sc);
+    if (!sc) { el.innerHTML = ''; return; }
+    const s = sc.sc, pt = m.player.team, mine = s.goals.filter((g) => g.team === pt), theirs = s.goals.filter((g) => g.team !== pt && !g.optional);
+    const li = (g: ScenarioGoal) => `<li class="${g.optional ? 'opt' : ''}">${g.optional ? '<i>OPTIONAL</i> ' : ''}${esc(goalText(g))}</li>`;
+    el.innerHTML = `<button class="x" data-act="brief-x" title="Hide">×</button><h4>${esc(s.name)}</h4>${s.briefing || s.desc ? `<p>${esc(s.briefing || s.desc)}</p>` : ''}`
+      + (mine.length ? `<h5>Objectives</h5><ul>${mine.map(li).join('')}</ul>` : `<h5>Objectives</h5><ul><li>Win on tickets: hold more of the battlefield and lose fewer soldiers</li></ul>`)
+      + (theirs.length ? `<h5>Enemy intentions</h5><ul class="en">${theirs.map(li).join('')}</ul>` : '');
   }
 
   toast(title: string, sub: string, cls: string) {
@@ -714,7 +799,7 @@ export class UI {
     const g = this.game, p = m.player, pt = p.team;
     const started = p.spawnCount > 0;
     setHTML($('depScore'), m.opts.training ? '<span class="t">TRAINING</span>' : `<span class="f">${TEAMS[pt].short} <b>${Math.ceil(m.tickets[pt])}</b></span><span class="t">${fmtTime(m.duration - m.time)}</span><span class="e"><b>${Math.ceil(m.tickets[1 - pt])}</b> ${TEAMS[1 - pt].short}</span>`);
-    setHTML($('factions'), TEAMS.map((t) => `<button class="card ${g.choice.team === t.id ? 'sel' : ''}" data-act="team" data-v="${t.id}" ${started && g.choice.team !== t.id ? 'disabled' : ''}><span class="swatch" style="background:${t.css}"></span><span><b>${t.name}</b><i>${t.motto}</i></span>${started && g.choice.team !== t.id ? '<span class="tag">Locked</span>' : ''}</button>`).join(''));
+    setHTML($('factions'), TEAMS.map((t) => `<button class="card ${g.choice.team === t.id ? 'sel' : ''}" data-act="team" data-v="${t.id}" ${started && g.choice.team !== t.id ? 'disabled' : ''}><span class="swatch" style="background:${t.css}"></span>${insigniaSvg(t, 22)}<span><b>${t.name}</b><i>${t.motto}</i></span>${started && g.choice.team !== t.id ? '<span class="tag">Locked</span>' : ''}</button>`).join(''));
     setHTML($('classes'), this.classCards());
     const c = CLASSES[g.choice.cls];
     setHTML($('classInfo'), `${esc(c.desc)}<div class="perk">${esc(c.perk)}</div><div class="load">${c.slots.map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
@@ -820,6 +905,7 @@ export class UI {
       el.style.color = col;
       el.style.opacity = d < o.def.r ? '0.25' : '0.9';
       setText(el.children[1] as HTMLElement, Math.round(d) + 'm');
+      if (m.scenario) { const tg = m.scenario.tag(o.def.id, p.team); setText(el.children[2] as HTMLElement, tg); setClass(el.children[2] as HTMLElement, 'tg' + (tg ? ' on' : '') + (tg === 'DEFEND' ? ' def' : '')); }
     }
     for (const [s, el] of this.solMarks) {
       let show = s.state !== 'dead' && !s.vehicle && s.spawnCount > 0 && !inVeh;
@@ -970,7 +1056,7 @@ export class UI {
     // fps
     const fps = $('fps');
     fps.classList.toggle('hidden', !g.settings.data.showFps);
-    if (g.settings.data.showFps) setText(fps, `${g.gr.fps.toFixed(0)} FPS  ${g.gr.frameMs.toFixed(1)} ms\n${g.gr.backend} · ${g.settings.data.quality} · ${Math.round(g.gr.dynScale * g.settings.data.renderScale * 100)}%`);
+    if (g.settings.data.showFps) setText(fps, `${g.gr.fps.toFixed(0)} FPS  ${g.gr.frameMs.toFixed(1)} ms\n${g.gr.backend} · ${g.settings.data.quality} · ${Math.round(g.gr.dynScale * g.settings.data.renderScale * 100)}% · ${g.gr.renderSize().join('×')}`);
     if (this.scoreOpen) this.drawScoreboard($('scoreboard'), m, 99);
     if (this.mapOpen) setText($('mapOrder'), 'Current order: ' + ordName[m.order.type] + (m.order.obj >= 0 && m.order.type !== 'follow' ? ' · ' + m.objectives[m.order.obj].def.name : ''));
     this.drawMinimap(m);

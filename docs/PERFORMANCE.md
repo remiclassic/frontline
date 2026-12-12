@@ -291,3 +291,58 @@ What this shows:
 
 Browser self-test for this release: 19 of 19 checks passed on WebGPU and 19 of 19 on WebGL 2, including the three
 new checks (Random Advance and Secure, Territory Control, scenario). Headless tests: 25 files, 245 tests, all passing.
+
+## Phase 6 (0.6.0-alpha)
+
+Same machine (Intel UHD integrated graphics). **No frame rate was measured**: the browser pane was hidden for every
+run below, so these are frame times only and must not be read as FPS. 32 v 32 and 50 v 50 stay experimental.
+
+### Shader cost (M1)
+
+The 3D Perlin grain on terrain, the snow patch, the sky clouds and the stars was replaced by one shared 256 × 256
+noise texture (four fractal octaves of the clouds became three texture octaves). GPU time per frame (WebGPU, High,
+1280×960 at pixel ratio 1.25, 12 v 12 Green Valley, adaptive resolution off), three runs each:
+**14.6 / 15.3 / 15.6 ms before, 10.1 / 9.9 / 10.4 ms after.**
+
+Draw calls: on WebGPU the soldier BatchedMesh is drawn once per visible body part (no multi-draw). Instancing each
+part shape separately was tried (52 shapes, 34 used once) and gave 74–78 draws instead of 46, so it was reverted.
+
+### Large battlefields (M2)
+
+Battlefields can be 400–1200 m. Terrain over 600 m is built from 100 m chunks with a half-detail level beyond 240 m;
+grass and small ground cover are hidden beyond 150 m and scenery pieces beyond the fog distance. A 1200 m Frostline
+built in 667 ms (196 terrain chunks; at the headquarters 217 of 356 scenery pieces were culled).
+
+### Loading (M12)
+
+- The battlefield editor is loaded the first time it is opened (59 KB, 21 KB compressed), and Three.js is a chunk of
+  its own so a game update does not make browsers download the engine again. The game chunk went from 1.62 MB
+  (492 KB compressed, everything in one file) to 692 KB (238 KB) plus Three.js 869 KB (235 KB).
+- Changing battlefield shows real progress: shaping the ground, building towns, cover and vegetation, working out
+  vehicle routes, drawing the map, deploying forces. Drawing pauses while a battlefield is half built.
+
+### Benchmark, both renderers (M12)
+
+`?bench&size=12&frames=240`, Green Valley, 12 v 12, default quality, pane hidden:
+
+| Renderer | CPU avg / p95 (ms) | Simulation (ms) | GPU avg / p95 (ms) | Draw calls avg / max | Triangles | JS heap | Battlefield build |
+|---|---|---|---|---|---|---|---|
+| WebGPU | 3.39 / 4.8 | 0.21 | 11.1 / 13.4 | 167 / 224 | 378k | 178 MB | 300 ms |
+| WebGL 2 | 3.78 / 5.1 | 0.24 | 14.3 / 19.3 | 138 / 182 | 387k | 156 MB | 712 ms |
+
+### Cleanup (M12)
+
+Seven battlefield changes in a row (Green Valley, Capital District, Alpine Divide, twice, then Green Valley) on
+WebGL 2: geometry and texture counts stayed flat (19–20 textures), the collider count was the same each time a
+battlefield was rebuilt, and the JS heap rose and fell with garbage collection between 156 and 375 MB without a
+rising trend. A 30-minute session has not been measured.
+
+### Self-test
+
+19 of 19 checks passed on WebGPU and 19 of 19 on WebGL 2 after M12, including the editor check through the new
+on-demand loading. Headless tests: 33 files, all passing (see the release notes for the count).
+
+### Still to do on a real screen
+
+Run `?benchsuite` (and `?benchsuite&webgl`) with the window visible: five battlefields at five sizes on each
+renderer. Only that run can mark a battle size "Recommended here".

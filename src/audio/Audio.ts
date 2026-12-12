@@ -1,9 +1,14 @@
+import { TEAMS } from '../config';
 import { Settings } from '../core/Settings';
 import { clamp } from '../core/math';
 
 type Bus = 'sfx' | 'amb' | 'ui' | 'radio';
 
 /** Fully procedural Web Audio soundscape: synthesised buffers, distance attenuation, stereo pan, per-bus volume. */
+/** Background sound of a battlefield. The first four are from before 0.6. */
+export type Ambience = 'birds' | 'wind' | 'surf' | 'industrial' | 'alpine' | 'reactor' | 'harbour' | 'jungle' | 'city';
+export const AMBIENCES: Ambience[] = ['birds', 'wind', 'surf', 'industrial', 'alpine', 'reactor', 'harbour', 'jungle', 'city'];
+
 export class AudioManager {
   ctx: AudioContext | null = null;
   private buses = {} as Record<Bus, GainNode>;
@@ -318,20 +323,21 @@ export class AudioManager {
    * Radio voice: no words, but it sounds spoken. A buzzy carrier is shaped by two moving formant filters,
    * one syllable at a time, inside a narrow radio band with squelch at both ends. The words are in the subtitle.
    */
-  /** A burst of radio chatter. Each faction has its own set: the Coalition on a brighter, cleaner channel, the Pact lower and rougher. */
-  radio(len: number, voice = 0, faction = 0) {
+  /** A burst of radio chatter. Each faction has its own channel and voice (band, sharpness, pitch, carrier): the Coalition bright and clean, the Pact lower and rougher, and so on. */
+  radio(len: number, voice = 0, team = 0) {
+    const R = (TEAMS[team] ?? TEAMS[0]).radio;
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t0 = ctx.currentTime + 0.05;
     const syll = clamp(Math.round(len / 4.5), 3, 14), sd = 0.115;
     const dur = syll * sd + 0.1;
     const out = ctx.createGain(); out.gain.value = 0.5;
-    const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = faction ? 1150 : 1500; band.Q.value = faction ? 1.1 : 0.7;
+    const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = R.band; band.Q.value = R.q;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420;
     band.connect(hp); hp.connect(out); out.connect(this.buses.radio);
     const car = ctx.createOscillator(); car.type = 'sawtooth';
-    const pitch = [108, 132, 96, 150][voice % 4] * (faction ? 0.86 : 1) * (0.96 + Math.random() * 0.08);
-    if (faction) car.type = 'square';
+    const pitch = [108, 132, 96, 150][voice % 4] * R.pitch * (0.96 + Math.random() * 0.08);
+    car.type = R.wave;
     const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 5;
     const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 7;
     const env = ctx.createGain(); env.gain.value = 0;
@@ -358,8 +364,8 @@ export class AudioManager {
   }
 
   setRain(on: boolean) { this.rainOn = on; }
-  /** background layer of the current map: birdsong, wind, surf or distant machinery */
-  ambience: 'birds' | 'wind' | 'surf' | 'industrial' = 'birds';
+  /** background layer of the current map */
+  ambience: Ambience = 'birds';
   smoke(x: number, y: number, z: number) { this.play('whiz', 'sfx', 0.7, 0.35, x, y, z, 10, 120); }
   build() { this.tone('ui', 'square', 180, 260, 0.09, 0.05); this.tone('ui', 'square', 260, 390, 0.12, 0.05, 0.1); }
   deny() { this.tone('ui', 'square', 190, 140, 0.12, 0.05); }
@@ -395,7 +401,7 @@ export class AudioManager {
       this.revIn.gain.setTargetAtTime(0.34 * this.indoorK, t, 0.1);
     }
     if (this.ambFilter) this.ambFilter.frequency.setTargetAtTime(20000 - this.indoorK * 18800, t, 0.15);
-    if (this.windGain) this.windGain.gain.setTargetAtTime(this.windBase * (this.ambience === 'wind' ? 1.5 : 1), t, 1.5);
+    if (this.windGain) this.windGain.gain.setTargetAtTime(this.windBase * (this.ambience === 'wind' ? 1.5 : this.ambience === 'alpine' ? 1.25 : this.ambience === 'jungle' || this.ambience === 'city' ? 0.6 : 1), t, 1.5);
     if (this.rainGain) this.rainGain.gain.setTargetAtTime(this.rainOn && inMatch ? 0.2 : 0, t, 0.6);
     this.ambT -= dt;
     if (this.ambT <= 0 && this.rainOn) this.ambT = 6;
@@ -404,7 +410,7 @@ export class AudioManager {
       const pan = Math.random() * 1.6 - 0.8, base = 2200 + Math.random() * 1800, n = 2 + ((Math.random() * 3) | 0);
       const a = this.ambience;
       const chirp = (f: number, n2: number, gap: number, up: number, vol = 0.022, d0 = 0) => { for (let i = 0; i < n2; i++) this.tone('amb', 'sine', f, f * up, 0.07, vol, d0 + i * gap, pan); };
-      if (this.night && (a === 'birds' || a === 'surf')) {
+      if (this.night && (a === 'birds' || a === 'surf' || a === 'harbour' || a === 'alpine')) {
         // night: crickets in pulses and the odd owl
         this.ambT = 1.5 + Math.random() * 3;
         for (let i = 0; i < 6; i++) this.tone('amb', 'sine', 4300 + Math.random() * 200, 4300, 0.035, 0.012, i * 0.06, pan);
@@ -425,6 +431,48 @@ export class AudioManager {
         this.play('whiz', 'amb', 0.12 + Math.random() * 0.06, 0.26);
         setTimeout(() => this.play('whiz', 'amb', 0.07, 0.18), 900);
         if (Math.random() < 0.4) { this.tone('amb', 'sine', 1500, 1100, 0.3, 0.018, 0.2, pan); this.tone('amb', 'sine', 1600, 1150, 0.3, 0.016, 0.6, pan); } // gulls
+      } else if (a === 'alpine') {
+        // high pasture: cowbells drifting up the valley, a marmot's whistle, an eagle, the wind off the peaks
+        this.ambT = 2.5 + Math.random() * 5;
+        const r = Math.random();
+        if (r < 0.45) { const f = 820 + Math.random() * 260; for (let i = 0; i < 2 + ((Math.random() * 3) | 0); i++) { this.tone('amb', 'triangle', f, f * 0.98, 0.5, 0.016, i * (0.35 + Math.random() * 0.3), pan); this.tone('amb', 'sine', f * 2.7, f * 2.6, 0.25, 0.006, i * 0.4, pan); } }
+        else if (r < 0.65) this.tone('amb', 'sine', 2600, 2900, 0.22, 0.02, 0, pan);
+        else if (r < 0.8) this.tone('amb', 'sine', 2300, 1500, 0.7, 0.013, 0, pan);
+        else this.play('whiz', 'amb', 0.2, 0.2);
+      } else if (a === 'reactor') {
+        // a dead power plant that still hums: transformer buzz, steam venting, a fault alarm far off, metal ticking as it cools
+        this.ambT = 2 + Math.random() * 4;
+        this.tone('amb', 'sawtooth', 100, 100, 1.6, 0.008, 0, pan); this.tone('amb', 'sine', 50, 50, 1.8, 0.02, 0, pan);
+        if (Math.random() < 0.35) this.play('whiz', 'amb', 0.1, 0.12);
+        if (Math.random() < 0.1) for (let i = 0; i < 3; i++) this.tone('amb', 'square', 740, 740, 0.35, 0.006, i * 0.7, pan);
+        if (Math.random() < 0.3) for (let i = 0; i < 4; i++) this.play('click', 'amb', 0.05, 0.9 + Math.random() * 0.4, undefined);
+      } else if (a === 'harbour') {
+        // a warm coast: lapping water, gulls over the harbour, rigging clinking on masts, cicadas in the olive groves, a far horn
+        this.ambT = 3 + Math.random() * 4;
+        this.play('whiz', 'amb', 0.09 + Math.random() * 0.05, 0.24);
+        const r = Math.random();
+        if (r < 0.35) { this.tone('amb', 'sine', 1500, 1100, 0.3, 0.018, 0.2, pan); this.tone('amb', 'sine', 1650, 1200, 0.28, 0.016, 0.55, pan); }
+        else if (r < 0.6) for (let i = 0; i < 14; i++) this.tone('amb', 'square', 5200, 5200, 0.03, 0.004, i * 0.05, pan);
+        else if (r < 0.8) for (let i = 0; i < 3; i++) this.tone('amb', 'triangle', 2400 + Math.random() * 300, 2400, 0.08, 0.01, i * 0.5, pan);
+        else if (r < 0.86) this.tone('amb', 'sawtooth', 110, 108, 2.2, 0.012, 0, pan);
+      } else if (a === 'jungle') {
+        // dense rainforest: a constant insect drone, whooping birds, tree frogs, drips from the canopy, a distant howl
+        this.ambT = 1.5 + Math.random() * 3;
+        for (let i = 0; i < 8; i++) this.tone('amb', 'sine', 3900 + Math.random() * 300, 3900, 0.06, 0.008, i * 0.07, pan);
+        const r = Math.random();
+        if (r < 0.3) { const f = 700 + Math.random() * 400; this.tone('amb', 'sine', f, f * 1.9, 0.25, 0.02, 0.2, pan); this.tone('amb', 'sine', f * 1.9, f, 0.3, 0.018, 0.5, pan); }
+        else if (r < 0.55) for (let i = 0; i < 5; i++) this.tone('amb', 'triangle', 1800, 1300, 0.05, 0.012, i * 0.11, pan);
+        else if (r < 0.75) for (let i = 0; i < 3; i++) this.tone('amb', 'sine', 3000 + Math.random() * 1200, 900, 0.04, 0.012, Math.random() * 1.5, pan);
+        else if (r < 0.82) this.tone('amb', 'sawtooth', 240, 180, 1.4, 0.01, 0, pan);
+      } else if (a === 'city') {
+        // an emptied capital: traffic noise from far districts, car horns, a bell tower, pigeons, a public-address siren
+        this.ambT = 2.5 + Math.random() * 5;
+        this.tone('amb', 'sawtooth', 70 + Math.random() * 20, 60, 2, 0.006, 0, pan);
+        const r = Math.random();
+        if (r < 0.25) { const f = 380 + Math.random() * 90; this.tone('amb', 'square', f, f, 0.25, 0.008, 0, pan); this.tone('amb', 'square', f * 1.26, f * 1.26, 0.25, 0.006, 0, pan); }
+        else if (r < 0.4) for (let i = 0; i < 4; i++) { this.tone('amb', 'triangle', 392, 390, 1.4, 0.014, i * 1.4, pan); this.tone('amb', 'sine', 784 * 1.19, 784, 0.8, 0.004, i * 1.4, pan); }
+        else if (r < 0.6) for (let i = 0; i < 2; i++) this.tone('amb', 'sine', 330, 270, 0.35, 0.014, i * 0.45, pan);
+        else if (r < 0.68) { this.tone('amb', 'sine', 560, 840, 2.0, 0.01, 0, pan); this.tone('amb', 'sine', 840, 560, 2.0, 0.01, 2.0, pan); }
       } else {
         this.ambT = 2.5 + Math.random() * 5;
         this.tone('amb', 'square', 58 + Math.random() * 30, 52, 0.5, 0.02, 0, pan);

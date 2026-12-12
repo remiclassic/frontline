@@ -6,8 +6,21 @@ export type { ObjectiveDef, Site } from './MapDef';
  * The active battlefield layout. Everything here is derived from one MapDef by setActiveMap();
  * the exported arrays are mutated in place so importers always see the current map.
  */
-export const MAP_HALF = 300;
-export const WORLD_HALF = 400;
+/** Side lengths a battlefield can have, in metres. 600 is the size every battlefield had before 0.6. */
+export const MAP_SIZES = [400, 600, 800, 1000, 1200];
+export const DEFAULT_MAP_SIZE = 600;
+/** The playable square is ±MAP_HALF; beyond it, out to ±WORLD_HALF, rises a ring of scenery mountains. Set by setActiveMap. */
+export let MAP_HALF = 300;
+export let WORLD_HALF = 400;
+/** A map's side length, snapped to the nearest supported size. */
+export function mapSize(def: { size?: number } | null | undefined) {
+  const v = def?.size ?? DEFAULT_MAP_SIZE;
+  let best = DEFAULT_MAP_SIZE;
+  for (const s of MAP_SIZES) if (Math.abs(s - v) < Math.abs(best - v)) best = s;
+  return best;
+}
+/** Scale factor of a map against the 600 m standard (1 for every battlefield made before 0.6). */
+export const mapScale = () => (MAP_HALF * 2) / DEFAULT_MAP_SIZE;
 export const WATER_Y = 0;
 
 export let MAP: MapDef;
@@ -109,10 +122,11 @@ export function heightFn(x: number, z: number) {
     const dx = x - s.x, dz = z - s.z;
     const d2 = dx * dx + dz * dz;
     const outer = s.r + 24;
-    if (d2 < outer * outer) h = lerp(h, s.h, smoothstep(outer, s.r * 0.75, Math.sqrt(d2)));
+    // a harbour is only levelled on its landward side: the quay drops straight into the sea towards +z
+    if (d2 < outer * outer) h = lerp(h, s.h, smoothstep(outer, s.r * 0.75, Math.sqrt(d2)) * (s.kind === 'harbour' ? smoothstep(29, 17, dz) : 1));
   }
   // trenches
-  if (TRENCHES.length && Math.abs(x) < 170 && Math.abs(z) < 150) {
+  if (TRENCHES.length && Math.abs(x) < MAP_HALF && Math.abs(z) < MAP_HALF) {
     const td = trenchDist(x, z);
     if (td < 3.4) h -= 1.5 * smoothstep(3.4, 1.7, td);
   }
@@ -146,7 +160,7 @@ export function siteDist(x: number, z: number) {
   return m;
 }
 
-const SITE_R: Record<string, number> = { farm: 34, radio: 17, village: 46, bridge: 26, depot: 38, outpost: 24, compound: 34, blocks: 50, ruins: 28 };
+const SITE_R: Record<string, number> = { farm: 34, radio: 17, village: 46, bridge: 26, depot: 38, outpost: 24, compound: 34, blocks: 50, ruins: 28, plant: 44, harbour: 30, temple: 30, plaza: 54, lodge: 42 };
 const fill = <T>(dst: T[], src: T[]) => { dst.length = 0; for (const v of src) dst.push(v); };
 
 /** Make a map definition the active layout. Call before generating terrain. */
@@ -157,6 +171,9 @@ export let SIDES_SWAPPED = false;
 
 export function setActiveMap(def: MapDef, swapped = false) {
   MAP = def;
+  MAP_HALF = mapSize(def) / 2;
+  // the scenery ring stays 100 m deep whatever the size
+  WORLD_HALF = MAP_HALF + 100;
   SIDES_SWAPPED = swapped;
   SCULPT = decodeSculpt(def.terrain.sculpt);
   const h0 = def.hq[swapped ? 1 : 0], h1 = def.hq[swapped ? 0 : 1];

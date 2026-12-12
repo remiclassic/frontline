@@ -4,7 +4,7 @@ A single-player tactical battlefield game that runs in the browser. Three.js on 
 fallback, TypeScript, Vite. No backend: everything is static files, and all art and sound is generated at
 run time.
 
-Version 0.5.0-alpha (Public Alpha).
+Version 0.6.0-alpha (Public Alpha). What changed: `docs/RELEASE_NOTES.md`.
 
 ## Run it
 
@@ -22,6 +22,16 @@ npm run check
 ```
 
 That runs the TypeScript check, the automated tests and the production build. The build goes to `dist/`.
+
+Two simulation tools play AI against AI with fixed seeds (not part of `npm test`; each takes a few minutes):
+
+```
+npm run balance    # battles across battlefields, modes and battlegroups → docs/balance/latest.md
+npm run missions   # every campaign mission and example scenario → docs/balance/missions.md
+```
+
+Both build a fresh battlefield for every battle, so the same settings and seed always give the same result.
+Narrow them with environment variables (see the top of `tools/balance.sim.ts` and `tools/missions.sim.ts`).
 
 ## Host it
 
@@ -41,45 +51,46 @@ battlefields in the browser's local storage only.
 | `?debug` | Play without capturing the mouse (for automated checks) |
 | `?profile&size=12` | Freeze one battle frame and show what each part of the picture costs |
 
-## What is in 0.5.0-alpha
+## What is in 0.6.0-alpha
 
+- **Ten battlefields** (five new: Alpine Divide, Reactor Zone, Mediterranean Coast, Emerald Jungle, Capital
+  District), from 400 m to 1200 m for editor maps, each with at least six layers.
+- **Six fictional factions** with their own look, insignia, vehicle paint, headquarters and radio voice, in any
+  pairing. Factions are presentation only: every side has the same weapons and rules.
+- **Battlegroups**: seven general ones plus a signature battlegroup per faction, chosen per side on a matchup screen.
+- **Six campaigns** (36 branching missions) plus the two 0.5 operations, with briefings, optional objectives,
+  objective markers, carried-over tickets and supplies, and a debrief.
+- **27 example scenarios** and a scenario editor. Scenarios are plain JSON, validated field by field, never run code.
+- **Browse**: everything playable in one list with search, filters, favourites, recently played, Quick Play and a
+  random pick. **Packages** share battlefields and scenarios as one file, previewed before import.
+- **Rules presets**: Arcade, Tactical, Simulation-lite or your own mix.
 - **Battles from 6 v 6 to 50 v 50.** 32 v 32 and 50 v 50 are experimental: a size is only marked recommended
   after the in-game benchmark suite has measured it on screen on your device.
-- **Infantry, eight classes and medical care**: bleeding, bandages, revives, medics and field care.
-- **Commander mode** (O, or TAKE COMMAND on the deploy screen): a command post with the tactical map, squad,
-  vehicle and logistics orders, reports, and squad management (rename, leaders, fireteams, moving soldiers).
-- **Construction and logistics**: construction and ammunition supplies, outposts, and seven field structures
-  (B near an outpost) with build progress, repair, take-down and AI engineers.
-- **Vehicle depth**: mobility and equipment damage, crew roles, field repair, passengers, configurable respawn
-  delays and ticket costs.
-- **Factions and seven battlegroups**, chosen per side in Custom Battle.
-- **Map layers**: at least six per battlefield, with previews, random selection and an editor panel.
-- **Modes**: Conquest, Advance and Secure, **Random Advance and Secure**, **Territory Control**, Frontlines,
-  Invasion, Convoy, King of the Hill, Team Deathmatch, Survival and Sandbox.
-- **Operations**: connected offline missions where each result picks the next battle and leftover tickets and
-  supplies carry over.
-- **Scenarios**: a scenario editor with forces, goals, timed events, reinforcement waves, weather changes and
-  victory conditions. Scenarios are plain JSON, validated field by field and never run code; they can be saved,
-  duplicated, exported, imported and playtested.
+- Infantry with eight classes and medical care, commander mode, construction and logistics, vehicle damage and
+  repair, and eleven modes (Conquest, Advance and Secure, Random Advance and Secure, Territory Control, Frontlines,
+  Invasion, Convoy, King of the Hill, Team Deathmatch, Survival, Sandbox).
 
 ## Documents
 
 - `docs/MANUAL_CHECKLIST.md` — what a person still has to verify by hand.
 - `docs/PERFORMANCE.md` — how to measure performance, and what has been measured.
-- `docs/KNOWN_LIMITATIONS.md` — what 0.5.0-alpha does not do yet, by area.
-- `docs/SCENARIO_FORMAT.md` — the scenario file format.
+- `docs/KNOWN_LIMITATIONS.md` — what 0.6.0-alpha does not do yet, by area.
+- `docs/SCENARIO_FORMAT.md` — the scenario and package file formats.
+- `docs/RELEASE_NOTES.md` — what changed in each release.
+- `docs/balance/` — the latest simulated balance and mission results.
 
 ## Layout
 
-- `src/sim` — the battle simulation (no rendering), modes, scenarios and battlegroups.
+- `src/sim` — the battle simulation (no rendering), modes, scenarios, factions and battlegroups.
 - `src/render` — renderer, terrain, soldier and vehicle views, effects.
 - `src/world` — battlefield definitions, layers, layout, navigation, validation.
-- `src/core` — settings, saves, career, training and operations.
+- `src/core` — settings, saves, career, training, campaigns, example scenarios, the content library and packages.
 - `src/editor` — the battlefield editor.
 - `src/ui` — menus and HUD, design tokens in `tokens.css`.
 - `src/audio` — synthesised sound.
 - `src/dev` — the in-browser self-test.
 - `tests` — headless tests (vitest).
+- `tools` — the balance and mission simulation runners.
 
 Landing-page screenshots in `public/shots/` are captured from the running game: open `play.html?debug` in
 the dev server and call `__game.shot('name')` from the console.

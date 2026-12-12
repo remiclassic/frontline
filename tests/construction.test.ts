@@ -140,4 +140,28 @@ describe('construction and the two resources', () => {
     expect(m.built.length).toBe(n); // would dip into the deployment reserve
     cleanup(w, m);
   });
+
+  it('structures close navigation cells while they stand, and AI routes go around them', () => {
+    seed(8); const w = world('valley'), m = match(w, { teamSize: 6 }), p = m.player;
+    const f = outpost(m);
+    f.supplies = 300;
+    const x = f.x + 14, z = f.z;
+    expect(m.nav.isBlocked(x, z)).toBe(false);
+    const v0 = m.nav.version;
+    expect(m.placeStructure(p, 'barrier', x, z, Math.PI / 2)).toBe('');
+    expect(m.nav.isBlocked(x, z)).toBe(true);
+    expect(m.nav.version).toBeGreaterThan(v0);
+    // a path straight through the barrier now bends round it
+    const path = m.nav.findPath(x - 10, z, x + 10, z);
+    for (let i = 0; i < path.length; i += 2) expect(m.nav.isBlocked(path[i], path[i + 1])).toBe(false);
+    m.removeStructure(m.built[0]);
+    expect(m.nav.isBlocked(x, z)).toBe(false);
+    expect(m.nav.dynamicCount()).toBe(0);
+    // a new battle on the same battlefield starts with nothing built
+    expect(m.placeStructure(p, 'barrier', x, z, 0)).toBe('');
+    expect(m.nav.dynamicCount()).toBeGreaterThan(0);
+    const m2 = match(w, { teamSize: 6 });
+    expect(m2.nav.dynamicCount()).toBe(0); expect(m2.nav.isBlocked(x, z)).toBe(false);
+    cleanup(w, m2);
+  });
 });
