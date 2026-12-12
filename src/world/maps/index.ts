@@ -220,5 +220,48 @@ export const BROKEN_COAST: MapDef = {
   modes: ALL_MODES,
 };
 
-export const MAPS: Record<string, MapDef> = { valley: GREEN_VALLEY, dust: DUST_BASIN, frost: FROSTLINE, iron: IRON_DISTRICT, coast: BROKEN_COAST, alpine: ALPINE_DIVIDE, reactor: REACTOR_ZONE, medcoast: MEDITERRANEAN_COAST, jungle: EMERALD_JUNGLE, capital: CAPITAL_DISTRICT };
-export const MAP_IDS = ['valley', 'dust', 'frost', 'iron', 'coast', 'alpine', 'reactor', 'medcoast', 'jungle', 'capital'];
+/** Site coordinates are authored per fortress. Generate ordinary editable props. */
+function fortress(base:MapDef,id:string,name:string,description:string,points:number[][]):MapDef {
+  const yaw=Math.PI/2;
+  const props:MapDef['props']=[];
+  const objectives=points.map(([x,z],i)=>({
+    id:'ABCD'[i], name:['Outer Village','Castle Grounds','Courtyard','High Keep'][i],
+    x,z,r:19,site:i===0?'village' as const:'court' as const,raise:i*1.35
+  }));
+  for(let i=1;i<points.length;i++) {
+    const [x,z]=points[i], gx=x-23;
+    props.push({k:'gatehouse',x:gx,z,yaw},{k:'drawbridge',x:gx-5,z,yaw});
+    for (const side of [-1,1]) {
+      props.push({k:'bastion',x:gx,z:z+side*9.2,yaw});
+      const count=id==='sunstone'?3:id==='frostwatch'?1:2;
+      for(let j=0;j<count;j++) props.push({k:'rampart',x:gx,z:z+side*(16.2+j*6),yaw});
+      const edge=z+side*(count*6+13.2);
+      if (i===3 || id==='frostwatch') {
+        for(let j=0;j<5;j++) props.push({k:'rampart',x:gx+3+j*6,z:edge});
+        props.push({k:'bastion',x:gx+34,z:edge,yaw:-side*yaw});
+      }
+      props.push({k:'crates',x:x-8,z:z+side*12,s:3});
+    }
+    props.push({k:'tent',x:x+3,z:z-13,yaw:Math.PI},{k:'house',x:x+9,z:z+12,w:10,d:7});
+    if(id==='sunstone') props.push({k:'fountain',x:x-7,z:z+8});
+    if(id==='oakheart') props.push({k:'tower',x:x+20,z:z-17});
+    if(i===3) {
+      props.push({k:'house',x:x+19,z,w:17,d:10,s:6,yaw});
+      for(const sign of [-1,1]) props.push({k:'bastion',x:x+19,z:z+sign*12.5,yaw});
+    }
+  }
+  return {...base,id,name,description,
+    terrain:{...base.terrain,river:undefined,ponds:undefined,seed:base.terrain.seed+123,
+      siteMin:8,siteMax:9,hills:[{x:30,z:-175,h:25,r:66},{x:164,z:156,h:32,r:79}]},
+    objectives, koth:2, props,trenches:[],fields:[],
+    roads:[[[-262,0],...points,[262,0]],points.map(([x,z])=>[x,z+49])],
+    vegetation:{...base.vegetation,forest:base.vegetation.forest-0.065},
+    groves:points.slice(1).map(([x,z])=>({x,z,r:50,clear:true})),
+    vehicles:[...GREEN_VALLEY.vehicles],modes:['siege',...ALL_MODES]};
+}
+export const oakheart=fortress(GREEN_VALLEY,'oakheart','Oakheart Keep','A wooded ascent past village orchards, watchtowers and a double curtain wall.',[[-160,-24],[-58,0],[46,21],[151,0]]);
+export const frostwatch=fortress(FROSTLINE,'frostwatch','Frostwatch Citadel','A switchback mountain road climbs through narrow snowbound courts.',[[-162,50],[-57,-30],[46,39],[152,-21]]);
+export const sunstone=fortress(DUST_BASIN,'sunstone','Sunstone Fortress','Wide sandstone walls and teal standards guard the fountain courts.',[[-168,-58],[-57,-52],[39,-16],[135,46]]);
+
+export const MAPS: Record<string, MapDef> = { oakheart,frostwatch,sunstone, valley: GREEN_VALLEY, dust: DUST_BASIN, frost: FROSTLINE, iron: IRON_DISTRICT, coast: BROKEN_COAST, alpine: ALPINE_DIVIDE, reactor: REACTOR_ZONE, medcoast: MEDITERRANEAN_COAST, jungle: EMERALD_JUNGLE, capital: CAPITAL_DISTRICT };
+export const MAP_IDS = ['valley', 'dust', 'frost', 'iron', 'coast', 'alpine', 'reactor', 'medcoast', 'jungle', 'capital','oakheart','frostwatch','sunstone'];

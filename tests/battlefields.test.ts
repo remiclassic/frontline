@@ -10,7 +10,7 @@ const NEW = ['alpine', 'reactor', 'medcoast', 'jungle', 'capital'];
 
 describe('the 0.6 battlefields', () => {
   it('are listed with names, descriptions and their own look and sound', () => {
-    expect(MAP_IDS).toEqual(['valley', 'dust', 'frost', 'iron', 'coast', ...NEW]);
+    expect(MAP_IDS).toEqual(['valley', 'dust', 'frost', 'iron', 'coast', ...NEW, 'oakheart', 'frostwatch', 'sunstone']);
     const amb = new Set<string>(), trees = new Set<string>();
     for (const id of NEW) {
       const d = MAPS[id];

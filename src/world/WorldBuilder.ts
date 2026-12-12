@@ -929,6 +929,11 @@ export class WorldBuilder {
       f.box(0,7.26,0,10.76,0.29,2.72,cap);
       for(let i=-3;i<=3;i++) f.box(i*1.51,7.54,0,0.9,0.84,2.3,stone);
       f.banner(0,7.72,-1.46,2.35,cloth);
+      if (!snow && !sand) {
+        f.box(0,8.36,0,9.52,1.02,2.45,WOOD_D);
+        for (let i=-3;i<=3;i++) f.box(i*1.26,8.44,-1.24,0.76,0.78,0.12,0xffba56,false);
+        f.prism(0,9.38,0,4.21,1.85,11.24,0x774535,Math.PI/2);
+      }
       return;
     }
     const h=8.5;
@@ -945,6 +950,27 @@ export class WorldBuilder {
       f.box(-4.51,0,side*0.4,0.1,h+1,0.1,WOOD_D,false);
     }
     f.banner(0,8.76,-4.28,2.8,cloth);
+    if (snow || sand) {
+      const [px,pz]=f.w(1,1);
+      f.cyl(1,h+0.46,1,2.47,1.95,stone,true,MAT_STONE);
+      const a=this.acc(px,pz);
+      a.prim(UNIT.cyl16,px,f.y0+h+2.46,pz,5.46,0.28,5.46,cap);
+      if (snow) {
+        a.prim(UNIT.cone,px,f.y0+h+5.35,pz,6.25,5.7,6.25,0x364961);
+        a.prim(UNIT.cone,px,f.y0+h+6.1,pz,4.9,4.4,4.9,cap);
+      } else {
+        a.prim(UNIT.dome,px,f.y0+h+2.55,pz,5.28,5.13,5.28,cloth);
+        f.cyl(1,h+5,1,0.1,1.45,0xffc161,false);
+        a.prim(UNIT.ico,px,f.y0+h+6.34,pz,0.47,0.79,0.47,0xffce72);
+      }
+      return;
+    }
+    f.cyl(2.8,h+0.4,2.7,0.09,4.5,WOOD_D,false);
+    f.banner(2,h+4.72,2.7,1.65,cloth);
+    for (const y of [3.3,6.99]) f.box(0,y,0,8.31,0.22,8.31,shade(stone,0.86),false);
+    for(const side of [-1,1]) for(let i=0;i<5;i++) {
+      f.box(side*2.48,0.25+i*0.52,-4.03,1.18,0.39,0.07,shade(stone,0.8+0.05*i),false);
+    }
     for(let i=1;i<=26;i++) f.box(-4.51,i*0.34,0,0.1,0.09,0.92,WOOD,false);
     const [lx,lz]=f.w(-4.66,0);
     this.dyn.ladders.push({x:lx,z:lz,yaw:yaw-Math.PI/2,y0:f.y0,y1:f.y0+h+0.46});
@@ -1396,6 +1422,27 @@ export class WorldBuilder {
 
   private buildSite(o: ObjectiveDef) {
     switch (o.site) {
+      case 'court': {
+        // A clear entry lane, with stands of local trees framing the approach.
+        for(const side of [-1,1]) {
+          for(let i=0;i<9;i++) {
+            const x=o.x-32-hash2(i,side,13)*14;
+            const z=o.z+side*(10+i*3.6);
+            const size=1.12+hash2(i,side,77)*0.65;
+            const kind=i%3===0?MAP.vegetation.treeB:MAP.vegetation.treeA;
+            const y=this.h(x,z);
+            this.addInst(kind,x,y-0.21,z,size,size,i*1.69,1,0.95,0.86);
+            this.col.addCyl(x,z,0.28*size,y-0.45,y+4*size,MAT_WOOD);
+          }
+          for(let i=0;i<115;i++) {
+            const x=o.x-49+hash2(i,side,33)*24;
+            const z=o.z+side*(4+hash2(i,side,22)*21);
+            this.addInst(i%11===0?'bush':'grass',x,this.h(x,z)-0.04,z,1.47,0.94,i*2.73,1.2,0.96,0.73);
+          }
+          this.crates(o.x-30,o.z+side*7,3);
+        }
+        break;
+      }
       case 'farm': this.buildFarm(o); break;
       case 'radio': this.buildRadio(o); break;
       case 'village': this.buildVillage(o); break;

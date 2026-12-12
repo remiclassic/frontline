@@ -3,7 +3,7 @@ import type { MapLayer } from './Layers';
 import type { Ambience } from '../audio/Audio';
 
 /** What gets built at a capture point. */
-export type SiteKind = 'farm' | 'radio' | 'village' | 'bridge' | 'depot' | 'outpost' | 'compound' | 'blocks' | 'ruins' | 'plant' | 'harbour' | 'temple' | 'plaza' | 'lodge';
+export type SiteKind = 'court' | 'farm' | 'radio' | 'village' | 'bridge' | 'depot' | 'outpost' | 'compound' | 'blocks' | 'ruins' | 'plant' | 'harbour' | 'temple' | 'plaza' | 'lodge';
 export type TreeKind = 'pine' | 'broad' | 'snowpine' | 'palm' | 'cactus' | 'dead' | 'fir' | 'olive' | 'cypress' | 'jungle';
 export type VehicleKind = 'rover' | 'apc' | 'truck' | 'tank' | 'atv' | 'medic' | 'heli' | 'boat';
 export type PropKind = 'bastion' | 'rampart' | 'gatehouse' | 'drawbridge' | 'tower' | 'wreck' | 'checkpoint' | 'house' | 'ruin' | 'wall' | 'fence' | 'sandbags' | 'crates' | 'barrels' | 'container' | 'tent' | 'barrier' | 'rocks'

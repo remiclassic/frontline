@@ -75,3 +75,7 @@ Independent ladder-accessible bastions, destructible merlon walls, timber bridge
 ## 12 · Castle Siege
 
 Sequential banner captures lift gates even when structural damage is off. Commanders retask on capture, explicit orders remain in effect. The HUD shows the current sector and progress. Typecheck, 398 tests and build passed, including the existing five-minute AI mode check. Inspected the scripted capture and gate opening in WebGL 2. The rules also work on standard battlefields as sequential capture without gates.
+
+## 13 · Fortresses
+
+Oakheart Keep, Frostwatch Citadel and Sunstone Fortress each have four sectors, three gates, team HQs, different approaches and terrain, and a library scenario. Selecting Siege from an ordinary battlefield suggests Oakheart. Select a fortress for its layout. 429 tests, typecheck and build passed after adding scenarios for every new map. The seeded automated 6 per side Oakheart match with a three-minute clock finished, gained territory and cleared a gate without player input. All three WebGL 2 touch approaches inspected. The layouts use matching kits and the same objective sequence.

@@ -79,6 +79,11 @@ async function landscape() {
         }
         game.pc!.yaw=Math.PI; game.pc!.pitch=0.15;
       }
+      if (params.has('castle')) {
+        const m=game.match!, o=m.objectives[1].def;
+        m.player.pos.set(o.x-54,m.terrain.heightAt(o.x-54,o.z),o.z);
+        game.pc!.yaw=-Math.PI/2; game.pc!.pitch=0.1;
+      }
       if (params.has('friends')) companions(game.match!,'preview',0);
       if (params.has('third') || params.has('swim')) game.pc!.thirdPerson = true;
       if (params.has('ride')) {

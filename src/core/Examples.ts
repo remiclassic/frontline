@@ -190,4 +190,14 @@ export const MORE_EXAMPLES: Scenario[] = [
     goals: [opt(elim(P, 25, 'Defeat twenty-five guardsmen')), opt(survive(P, 600, 'Still be fighting after ten minutes'))],
     events: [say(3, 'Command: strike first.', P)],
   }),
+  ...[
+    ['oakheart','Orchard Road','Bring the valley patrol through the village and into the woods.'],
+    ['frostwatch','Pass of Pines','Climb the switchbacks and secure the snowy courtyard.'],
+    ['sunstone','Amber Bells','Cross the fountain squares and reach the sandstone keep.'],
+  ].map(([map,title,brief],i)=>ex('aurora','ironwood',P,{
+    id:map+'march',map,title,brief,desc:brief,briefing:brief+' Capture each banner to raise the next gate. The defenders win if time expires.',
+    mode:'siege',minutes:18,rating:i+2,bg:['combined','combined'],tickets:[300,300],plan:'attack',
+    goals:[cap(P,'A','Take the village'),cap(P,'B','Take the grounds'),cap(P,'C','Take the courtyard'),cap(P,'D','Take the keep')],
+    events:[say(3,'The first banner lies in the outer village.',P)],
+  })),
 ];

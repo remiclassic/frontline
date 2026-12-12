@@ -370,7 +370,14 @@ export class UI {
       case 'suitecopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.suiteResult ?? loadSuites(), null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'benchcopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.benchResult, null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'bpreset': { if (el.dataset.v !== 'custom') { applyPreset(g.battle, el.dataset.v as PresetId); g.saveBattle(); } this.openModal('battle'); break; }
-      case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' || k === 'destruction' || k === 'fuel' || k === 'morale' ? raw === '1' : raw; { const d = g.resolveMap(g.battle.map); if (k === 'map' && d) { if (d.id!=='valley' && g.battle.transport==='train') g.battle.transport='standard'; g.battle.weather = d.weather.default; g.battle.time = d.weather.time; } else if (d && !d.weather.allowed.includes(g.battle.weather)) g.battle.weather = d.weather.default; } g.saveBattle(); this.openModal('battle'); break; }
+      case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' || k === 'destruction' || k === 'fuel' || k === 'morale' ? raw === '1' : raw; {
+        if(k==='mode' && raw==='siege' && !g.resolveMap(g.battle.map)?.props.some(p=>p.k==='gatehouse')) {
+          g.battle.map='oakheart'; g.battle.layer='standard'; g.battle.weather='clear'; g.battle.transport='standard';
+        }
+        const d = g.resolveMap(g.battle.map);
+        if (k === 'map' && d) {
+          if (d.modes[0]==='siege') {g.battle.mode='siege'; g.battle.layer='standard';}
+           if (d.id!=='valley' && g.battle.transport==='train') g.battle.transport='standard'; g.battle.weather = d.weather.default; g.battle.time = d.weather.time; } else if (d && !d.weather.allowed.includes(g.battle.weather)) g.battle.weather = d.weather.default; } g.saveBattle(); this.openModal('battle'); break; }
       case 'breset': g.battle = { ...DEFAULT_BATTLE }; g.saveBattle(); this.openModal('battle'); break;
       case 'bstart': this.closeModal(); g.startMatch(false, true); break;
       case 'blayer': { const md = g.resolveMap(g.battle.map); g.battle.layer = el.dataset.v === 'standard' ? '' : el.dataset.v!; const l = md && layersFor(md).find((q) => q.id === el.dataset.v); if (l?.battlegroups) g.battle.battlegroups = [...l.battlegroups]; if (l?.time) g.battle.time = l.time; if (l?.weather && md!.weather.allowed.includes(l.weather)) g.battle.weather = l.weather; g.saveBattle(); this.openModal('battle'); break; }

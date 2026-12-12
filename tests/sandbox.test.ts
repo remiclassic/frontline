@@ -2,7 +2,7 @@ import { MAPS } from '../src/world/maps';
 import { companions } from '../src/core/Companions';
 import { NavGrid } from '../src/world/NavGrid';
 import {test, expect} from 'vitest';
-import {world, match} from './harness';
+import {world, match, seed, run} from './harness';
 import {BRIDGE, riverX} from '../src/world/Layout';
 
 test('river crossing floats infantry while a bridge supports dry feet', () => {
@@ -228,4 +228,13 @@ test('siege locks later banners and opens the gate even with destruction off',()
     expect(gate.raised).toBe(true); expect(gate.col).toBeNull();
   }
   expect(m.mode.verdict(m)?.winner).toBe(0);
+});
+test('bots finish a timed Oakheart siege without player input',()=>{
+  const w=world('oakheart'); seed(93);
+  const m=match(w,{teamSize:6,mode:'siege',minutes:3,events:false});
+  expect(m.dyn.sections.filter(b=>b.kind==='gate')).toHaveLength(3);
+  run(m,181);
+  expect(m.over).toBe(true); expect([0,1]).toContain(m.winner);
+  expect(m.objectives.some(o=>o.owner===0)).toBe(true);
+  expect(m.dyn.sections.some(b=>b.kind==='gate' && b.stage===3)).toBe(true);
 });

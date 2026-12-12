@@ -163,7 +163,7 @@ export function siteDist(x: number, z: number) {
   return m;
 }
 
-const SITE_R: Record<string, number> = { farm: 34, radio: 17, village: 46, bridge: 26, depot: 38, outpost: 24, compound: 34, blocks: 50, ruins: 28, plant: 44, harbour: 30, temple: 30, plaza: 54, lodge: 42 };
+const SITE_R: Record<string, number> = { court: 54, farm: 34, radio: 17, village: 46, bridge: 26, depot: 38, outpost: 24, compound: 34, blocks: 50, ruins: 28, plant: 44, harbour: 30, temple: 30, plaza: 54, lodge: 42 };
 const fill = <T>(dst: T[], src: T[]) => { dst.length = 0; for (const v of src) dst.push(v); };
 
 /** Make a map definition the active layout. Call before generating terrain. */
