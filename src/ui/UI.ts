@@ -134,7 +134,7 @@ const TEMPLATE = `
   <aside class="panel map-side"><h3>Tactical map</h3>
     <div class="lg"><i style="background:#fff"></i>You</div><div class="lg"><i style="background:${COL.squad}"></i>Your squad</div><div class="lg"><i style="background:${COL.friend}"></i>Friendly forces</div><div class="lg"><i style="background:${COL.enemy}"></i>Spotted hostiles</div>
     <p>Click an objective to send your squad there. Friendly objectives are defended, others attacked. Right-click anywhere for more: hold a position, order one fireteam, mark a place or leave a note.</p><p>Mouse wheel zooms, dragging moves the map.</p><p id="mapOrder"></p><p><kbd>M</kbd> or <kbd>ESC</kbd> to close</p></aside></div>
-<div id="pause" class="screen overlay"><div class="panel box"><h2>PAUSED</h2><p id="pauseNote" class="dim" style="display:none;margin:-4px 0 10px">The browser did not hand the mouse back yet. Wait a moment, then press RESUME again.</p>
+<div id="pause" class="screen overlay"><div class="panel box"><h2>PAUSED</h2>
   <button class="btn primary" data-act="resume">RESUME</button><button class="btn" data-act="class">CHANGE CLASS</button><button class="btn" data-act="settings">SETTINGS</button><button class="btn" data-act="howto">HOW TO PLAY</button><button class="btn" data-act="quit">QUIT TO MENU</button></div></div>
 <div id="results" class="screen"></div>
 <div id="modal" class="screen overlay"><div class="panel modal-box" id="modalBox"></div></div>
@@ -226,7 +226,7 @@ export class UI {
   }
   hud(on: boolean) { $('hud').classList.toggle('show', on); if (!on) { $('downed').classList.remove('show'); this.setRadial(false); this.setScoreboard(false); } }
   setLoading(f: number, text: string) { $('loadBar').style.width = `${Math.round(f * 100)}%`; setText($('loadText'), text); }
-  setPause(on: boolean, note = false) { $('pause').classList.toggle('show', on); ($('pauseNote') as HTMLElement).style.display = on && note ? '' : 'none'; if (!on) this.closeModal(); }
+  setPause(on: boolean) { $('pause').classList.toggle('show', on); if (!on) this.closeModal(); }
   clickHint(on: boolean) { $('clickhint').classList.toggle('show', on); }
   setMap(on: boolean) { this.mapOpen = on; $('mapOverlay').classList.toggle('show', on); this.mapT = 0; }
   setScoreboard(on: boolean) { this.scoreOpen = on; $('scoreboard').classList.toggle('show', on); if (on && this.m) this.drawScoreboard($('scoreboard'), this.m, 99); }

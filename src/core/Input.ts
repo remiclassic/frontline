@@ -16,7 +16,13 @@ export class Input {
   /** Debug: behave as if pointer-locked (used for automated testing). */
   fakeLock = false;
   onLockChange: (locked: boolean) => void = () => {};
-  /** the browser refused a lock request (e.g. asked again too soon after Esc); nothing was lost, the next click can retry */
+  /** Embedded browsers can deny pointer lock. Keep normal input working inside the window. */
+  windowed = false;
+  private requestId = 0;
+  private wantsMouse = false;
+  private pending = false;
+  private promiseLock = false;
+  private lockTimer?: number;
   onLockError: () => void = () => {};
   /** lock requests refused so far (shown in the debug overlay) */
   lockErrors = 0;
@@ -58,7 +64,7 @@ export class Input {
       this.keys.delete(code);
       this.released.add(code);
     });
-    window.addEventListener('blur', () => { this.keys.clear(); this.buttons.fill(false); });
+    window.addEventListener('blur', () => { this.keys.clear(); this.buttons.fill(false); if (this.windowed) this.unlock(); });
     document.addEventListener('mousemove', (e) => {
       if (this.active) { this.mouseDX += e.movementX; this.mouseDY += e.movementY; }
     });
@@ -73,25 +79,73 @@ export class Input {
     // the middle button is a key like any other (spotting), and must not start the browser's auto-scroll
     document.addEventListener('mousedown', (e) => { if (this.active && e.button === 1) { e.preventDefault(); this.pressed.add('KeyY'); } });
     document.addEventListener('pointerlockchange', () => {
-      this.locked = document.pointerLockElement === this.el;
-      if (!this.locked) { this.buttons.fill(false); }
-      this.onLockChange(this.locked);
+      const captured = document.pointerLockElement === this.el;
+      if (captured) {
+        if (!this.wantsMouse) { document.exitPointerLock(); return; }
+        this.finishRequest();
+        this.windowed = false;
+        this.locked = true;
+        this.onLockChange(true);
+      } else if (this.locked) {
+        // Only losing an actual capture (usually Escape) should pause play.
+        this.locked = this.wantsMouse = false;
+        this.buttons.fill(false);
+        this.onLockChange(false);
+      }
     });
-    document.addEventListener('pointerlockerror', () => { this.lockErrors++; this.locked = false; this.onLockError(); });
+    document.addEventListener('pointerlockerror', () => {
+      // Modern browsers also reject the promise. Handle each request just once.
+      if (!this.promiseLock) this.fallback(this.requestId);
+    });
   }
 
-  get active() { return this.locked || this.fakeLock || this.touchLock; }
+  get active() { return this.locked || this.windowed || this.fakeLock || this.touchLock; }
+
+  private finishRequest() {
+    this.pending = false;
+    window.clearTimeout(this.lockTimer);
+  }
+
+  private fallback(id: number) {
+    if (id !== this.requestId || !this.pending || !this.wantsMouse || this.locked) return;
+    this.finishRequest();
+    this.lockErrors++;
+    this.windowed = true;
+    this.onLockError();
+  }
 
   lock() {
-    if (this.fakeLock || this.locked) return;
+    if (this.fakeLock || this.locked || this.pending) return;
     if (this.touchMode) { if (!this.touchLock) { this.touchLock = true; this.onLockChange(true); } return; }
-    try {
-      const p = (this.el as any).requestPointerLock({ unadjustedMovement: true });
-      // some browsers refuse unadjustedMovement: ask again without it; a second refusal is reported through pointerlockerror
-      if (p && p.catch) p.catch(() => { try { const q = (this.el as any).requestPointerLock(); if (q && q.catch) q.catch(() => { this.lockErrors++; this.onLockError(); }); } catch { /* ignore */ } });
-    } catch { /* ignore */ }
+    this.wantsMouse = this.pending = true;
+    const id = ++this.requestId;
+    // Some webviews silently ignore the request without firing either event.
+    this.lockTimer = window.setTimeout(() => this.fallback(id), 1000);
+    const request = (raw: boolean) => {
+      this.promiseLock = false;
+      try {
+        const result = raw ? this.el.requestPointerLock({ unadjustedMovement: true }) : this.el.requestPointerLock();
+        this.promiseLock = !!result;
+        result?.catch((error) => {
+          if (id !== this.requestId || !this.pending) return;
+          if (raw && error?.name === 'NotSupportedError') request(false);
+          else this.fallback(id);
+        });
+      } catch {
+        if (raw) request(false);
+        else this.fallback(id);
+      }
+    };
+    request(true);
   }
   unlock() {
+    this.wantsMouse = false;
+    this.finishRequest();
+    if (this.windowed) {
+      this.windowed = false;
+      this.buttons.fill(false);
+      this.onLockChange(false);
+    }
     if (this.touchLock) { this.touchLock = false; this.buttons.fill(false); this.moveX = this.moveY = 0; this.onLockChange(false); }
     if (document.pointerLockElement) document.exitPointerLock();
   }
@@ -105,6 +159,11 @@ export class Input {
 
   /** Read the first connected controller: sticks move and look, buttons press the same actions as the keyboard. */
   pollPad(dt: number) {
+    // Allow continuous turns even with the mouse at the edge of the window.
+    if (this.windowed) {
+      this.mouseDX += (Number(this.down('ArrowRight')) - Number(this.down('ArrowLeft'))) * 1050 * dt;
+      this.mouseDY += (Number(this.down('ArrowDown')) - Number(this.down('ArrowUp'))) * 700 * dt;
+    }
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp: Gamepad | null = null;
     for (const q of pads) if (q && q.connected && q.mapping === 'standard') { gp = q; break; }

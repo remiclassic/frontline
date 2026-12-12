@@ -636,7 +636,7 @@ export class Game {
       this.state = 'deploy';
       this.ui.screen('deploy');
       this.ui.hud(false);
-      if (this.autoDeploy) { this.autoDeploy = false; this.deploy(); if (this.training && this.pendingDrill) { const d = this.pendingDrill; this.pendingDrill = ''; this.beginDrill(drillById(d)); } if (!this.training && (this.state as string) === 'playing') this.ui.toast('Quick Play', 'Follow the objective markers. Esc pauses.', 'f'); }
+      if (this.autoDeploy) { this.autoDeploy = false; this.deploy(); if (this.training && this.pendingDrill) { const d = this.pendingDrill; this.pendingDrill = ''; this.beginDrill(drillById(d)); } if (!this.training && !this.input.windowed && (this.state as string) === 'playing') this.ui.toast('Quick Play', 'Follow the objective markers. Esc pauses.', 'f'); }
     };
     // switching battlefield takes a moment: show the loading screen for one frame first
     if ((want !== this.mapId || swap !== this.mapSwapped || factionKey() !== this.mapFactions) && !this.input.fakeLock) { this.state = 'loading'; this.ui.busy('Preparing ' + (this.resolveMap(want)?.name ?? 'battlefield')); setTimeout(() => void go(true), 40); }
@@ -924,9 +924,11 @@ export class Game {
       if (locked) { this.ui.clickHint(false); return; }
       if (this.state === 'playing' && !this.ui.mapOpen && !inp.fakeLock) this.pause();
     };
-    // a refused lock (asked for too soon after leaving it, or the window lost focus meanwhile): stay paused, and say why
-    // the battle did not resume, instead of silently showing the pause screen again
-    inp.onLockError = () => { if (this.state === 'playing' && !this.ui.mapOpen && !inp.fakeLock) { this.pause(); this.ui.setPause(true, true); } };
+    inp.onLockError = () => {
+      if (this.state !== 'playing' || this.ui.mapOpen) return;
+      this.ui.clickHint(false);
+      this.ui.toast('Window controls', 'Mouse or arrow keys to look · Esc pauses', 'f');
+    };
     inp.onKey = (code) => {
       if (this.ui.packInput(code)) return;
       if (code === 'Backspace' && this.state === 'playing' && this.match?.player.state === 'alive') {
@@ -938,7 +940,7 @@ export class Game {
         else if (this.ui.mapOpen) this.toggleMap();
         else if (this.state === 'paused') this.resume();
         else if (this.spectate) this.setSpectate(false);
-        else if (this.state === 'playing' && inp.fakeLock) this.pause();
+        else if (this.state === 'playing' && (inp.fakeLock || inp.windowed)) this.pause();
       } else if (code === 'KeyM') this.toggleMap();
       else if (code === 'KeyO' && this.state === 'playing' && !this.ui.modalOpen) this.enterCommand();
       else if (code === 'KeyO' && this.state === 'command' && !this.ui.modalOpen && !(document.activeElement instanceof HTMLInputElement)) this.exitCommand();
