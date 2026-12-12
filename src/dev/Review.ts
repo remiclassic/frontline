@@ -66,6 +66,13 @@ async function landscape() {
     if (scene === 'play') {
       game.deploy();
       if (params.has('third') || params.has('swim')) game.pc!.thirdPerson = true;
+      if (params.has('carry')) {
+        const m=game.match!, p=m.player, t=m.teams[p.team].find(q=>q!==p)!;
+        if(!t.spawnCount) m.spawn(t,'hq');
+        if(t.vehicle) m.exitVehicle(t);
+        t.pos.copy(p.pos); t.state='down'; t.downT=30;
+        m.startDrag(p,t); p.carrying=true; game.pc!.thirdPerson=true;
+      }
       if (params.has('swim')) {
         const z = BRIDGE.z + 45;
         game.match!.player.pos.set(riverX(z), -1.14, z);

@@ -975,7 +975,7 @@ export class UI {
     const pr = $('prompt');
     const has = alive && !!pc.prompt && !this.radialOpen;
     pr.classList.toggle('hidden', !has);
-    if (has) { setText($('promptT'), this.game.touch ? touchWords(pc.prompt) : pc.prompt); $('promptB').style.width = pc.treatProg > 0 ? pc.treatProg * 100 + '%' : pc.reviveTarget ? pc.reviveTarget.reviveProg * 100 + '%' : '0'; }
+    if (has) { setText($('promptT'), this.game.touch ? touchWords(pc.prompt).replace('[DRAG] Release','[RELEASE]') : pc.prompt); $('promptB').style.width = pc.treatProg > 0 ? pc.treatProg * 100 + '%' : pc.reviveTarget ? pc.reviveTarget.reviveProg * 100 + '%' : '0'; }
     // world markers
     cam.updateMatrixWorld();
     const proj = (x: number, y: number, z: number, edge: boolean) => {
@@ -1150,7 +1150,7 @@ export class UI {
     if (p.state === 'down') {
       let best: Soldier | null = null, bd = 1e9;
       for (const s of m.teams[pt]) if (s.cls === 'medic' && s.state === 'alive' && !s.isPlayer) { const d = s.dist2(p); if (d < bd) { bd = d; best = s; } }
-      setText($('downMsg'), p.reviver ? `${p.reviver.name.toUpperCase()} IS REVIVING YOU` : best ? `NEAREST MEDIC: ${best.name.toUpperCase()} · ${Math.round(Math.sqrt(bd))}M` : 'NO MEDIC AVAILABLE');
+      setText($('downMsg'), p.vehicle?.spec.heal ? 'ABOARD MEDICAL TRANSPORT' : p.draggedBy ? 'ASSISTED BY ' + p.draggedBy.name : p.reviver ? `${p.reviver.name.toUpperCase()} IS REVIVING YOU` : best ? `NEAREST MEDIC: ${best.name.toUpperCase()} · ${Math.round(Math.sqrt(bd))}M` : 'NO MEDIC AVAILABLE');
     }
     // fps
     const fps = $('fps');

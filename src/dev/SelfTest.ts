@@ -119,6 +119,18 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     return 'third person and single-use supply parcel';
   });
 
+  await check('Carry and release', () => {
+    battle('valley', 6); g.deploy(); step(3);
+    const m=g.match!, p=m.player, t=m.teams[p.team].find(q=>q!==p)!;
+    if(!t.spawnCount) m.spawn(t,'hq');
+    if(t.vehicle) m.exitVehicle(t);
+    t.pos.copy(p.pos); t.state='down'; t.downT=30;
+    need(m.startDrag(p,t), 'unable to assist'); p.carrying=true; step(2);
+    need(t.pos.y>p.pos.y+0.8, 'carry pose'); m.dropCasualty(p);
+    need(!t.draggedBy && !p.carrying, 'release'); g.quit(); step(2);
+    return 'casualty follows and safely releases';
+  });
+
   await check('Quick Play deploys in one step', () => {
     const rec = g.recommended();
     g.quickPlay(); step(20);

@@ -62,6 +62,7 @@ export class Soldier {
   treatT = 0;
   /** casualty being pulled along / the soldier pulling this casualty */
   dragging: Soldier | null = null;
+  carrying = false;
   draggedBy: Soldier | null = null;
   /** first aid given while down: the timer holds until this time */
   stabT = -99;

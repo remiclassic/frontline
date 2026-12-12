@@ -29,3 +29,20 @@ test('pack sharing, dropping and pickup conserve supplies', () => {
   m.transfer(p,'bandage','take'); m.transfer(p,'bandage','take');
   expect(p.bandages).toBe(p.maxBandages-1);
 });
+test('carry to medical transport keeps driver free and releases the patient on exit', () => {
+  const m = match(world('valley'),{}, {training:true}), p = m.player;
+  const v = m.vehicles.find(q=>q.spec.heal && q.team===p.team)!;
+  const t = m.teams[p.team].find(q=>q!==p)!;
+  m.spawn(p,'hq'); m.spawn(t,'hq'); p.pos.copy(v.pos); t.pos.copy(v.pos);
+  t.state = 'down'; t.downT = 20;
+  expect(m.startDrag(p,t)).toBe(true);
+  p.carrying = true; m.update(0.05);
+  expect(t.pos.y).toBeGreaterThan(p.pos.y + 1);
+  expect(m.loadCasualty(p,v)).toBe(true);
+  expect(t.seat).toBeGreaterThan(0); expect(v.driver).toBeNull();
+  expect(p.dragging).toBeNull(); expect(t.draggedBy).toBeNull();
+  for (let i=0;i<120;i++) m.update(0.05);
+  expect(t.state).toBe('alive');
+  if (t.vehicle) m.exitVehicle(t);
+  expect(v.seats).not.toContain(t);
+});

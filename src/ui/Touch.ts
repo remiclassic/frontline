@@ -376,11 +376,13 @@ export class TouchControls {
     const prompt = pr + '|' + this.heldContext + '|' + mode;
     if (this.lastPrompt === prompt) return;
     this.lastPrompt = prompt;
+    const dragButton = this.ctx.querySelector('[data-tb="ctx-J"]');
+    if (dragButton) dragButton.textContent = p?.dragging ? 'RELEASE' : 'DRAG';
     const keys = [...new Set([...this.heldContext, ...[...pr.matchAll(/\[([A-Z])\]/g)]
       .map(x=>x[1]).filter(k=>CTX[k] && (k !== 'E' || mode === 'foot'))])].sort().join('');
     if (!this.heldContext && keys !== this.ctxKeys) {
       this.ctxKeys = keys;
-      this.ctx.innerHTML = [...keys].map((k) => `<div class="t-btn ctx" data-tb="ctx-${k}">${CTX[k][1]}</div>`).join('');
+      this.ctx.innerHTML = [...keys].map((k) => `<div class="t-btn ctx" data-tb="ctx-${k}">${k === 'J' && p?.dragging ? 'RELEASE' : CTX[k][1]}</div>`).join('');
     }
   }
 }

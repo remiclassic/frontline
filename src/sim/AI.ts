@@ -725,7 +725,7 @@ export class AISystem {
     if (s.cls === 'medic') {
       let bestD = 45 * 45, tg: Soldier | null = null;
       for (const mate of m.teams[s.team]) {
-        if (mate.state !== 'down' || mate.downT < 2.5 || (mate.reviver && mate.reviver !== s) || (m.opts.training && !mate.isPlayer)) continue;
+        if (mate.state !== 'down' || mate.vehicle || (mate.draggedBy && mate.draggedBy !== s) || mate.downT < 2.5 || (mate.reviver && mate.reviver !== s) || (m.opts.training && !mate.isPlayer)) continue;
         const d = mate.dist2(s) * (mate.isPlayer ? 0.4 : 1);
         if (d < bestD) { bestD = d; tg = mate; }
       }
@@ -945,8 +945,11 @@ export class AISystem {
 
       case AIState.Revive: {
         const rt = b.reviveTarget;
-        if (!rt || rt.state !== 'down') { if (s.dragging) m.dropCasualty(s); b.reviveTarget = null; b.dragging = b.dragDone = false; b.thinkT = 0; break; }
+        if (!rt || rt.state !== 'down' || rt.vehicle || (rt.draggedBy && rt.draggedBy !== s)) { if (s.dragging) m.dropCasualty(s); b.reviveTarget = null; b.dragging = b.dragDone = false; b.thinkT = 0; break; }
         if (b.dragging) {
+          if (s.dragging === rt && m.vehicles.some(v => v.spec.heal && m.loadCasualty(s,v))) {
+            b.reviveTarget = null; b.dragging = false; b.thinkT = 0; break;
+          }
           // pull the casualty behind cover first, then treat
           if (s.dragging !== rt) { b.dragging = false; b.dragDone = true; }
           else if (!this.steer(s, b, b.coverX, b.coverZ, 1.1)) { speed = 6.9 * MEDICAL.dragSpeed; break; }

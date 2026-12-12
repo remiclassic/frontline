@@ -15,3 +15,7 @@ Bracket keys toggle third person and shoulder side. Backspace opens the field pa
 Surface swimming uses the existing costly water paths and sprint stamina. Close rigs use alternate arm strokes. A chase camera tests scene collision and returns to eye view during focused actions. Checked a real browser render in a valley river. TypeScript and build passed, 378 tests and 20 WebGL 2 self-tests passed after fixing the pickup button payload and an existing binding conflict.
 
 Open work includes mission inventory, broader loadout editing, dedicated melee, more sophisticated climbing transitions, controller testing on hardware and a fuller swimming pose. Camera collision currently uses a single ray.
+
+## Casualty assistance
+
+J starts a drag. E lifts the patient or transfers them to a parked friendly Haven, J releases. A loaded casualty occupies a passenger seat and receives the existing parked care. AI can hand off a casualty when its drag crosses a medical vehicle. It does not yet dispatch dedicated transport. The carry pose uses the existing rig and may clip accessories. Crew selection excludes active rescuers and allows the player's squad to fill explicit requests while the player is awaiting deployment. Out-of-bounds logistics orders are refused. TypeScript, build, 379 tests and 21 WebGL 2 browser checks passed. The 12-a-side mobile carry review drew 146 calls and 355,009 triangles.

@@ -159,7 +159,7 @@ export class PlayerController {
     if (s.winded) this.sprintOn = false;
     const wantSprint = inp.active && (st.toggleSprint ? this.sprintOn : inp.down('ShiftLeft')) && f > 0.5 && this.onGround && !s.winded && !s.dragging && this.treatProg <= 0;
     if (wantSprint) { this.crouchToggle = false; this.proneToggle = false; }
-    s.prone = this.proneToggle && this.onGround;
+    s.prone = this.proneToggle && this.onGround && !s.dragging;
     s.crouch = (ctrl || this.crouchToggle) && !wantSprint && !s.prone;
     if (st.toggleAim || inp.touchMode) { if (on && inp.btnPressed[2]) this.aimOn = !this.aimOn; if (wantSprint || s.reloadT > 0) this.aimOn = false; }
     const aiming = on && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
@@ -180,7 +180,7 @@ export class PlayerController {
     const rate = this.onGround ? 13 : 2.5;
     this.velX = damp(this.velX, (fx * f + rx * r) * speed, rate, dt);
     this.velZ = damp(this.velZ, (fz * f + rz * r) * speed, rate, dt);
-    if (inp.active && inp.hit('Space') && this.onGround && !s.swimming) {
+    if (inp.active && inp.hit('Space') && this.onGround && !s.swimming && !s.dragging) {
       if (s.prone) { this.proneToggle = false; }
       else {
         this.velY = s.winded ? 4.6 : 5.5; this.onGround = false; this.crouchToggle = false;
@@ -439,7 +439,7 @@ export class PlayerController {
     }
     let downMate: Soldier | null = null; bd = 2.7 * 2.7;
     for (const o of m.teams[s.team]) {
-      if (o.state !== 'down') continue;
+      if (o.state !== 'down' || o.vehicle || o.draggedBy) continue;
       const dd = o.dist2(s);
       if (dd < bd) { bd = dd; downMate = o; }
     }
@@ -463,7 +463,12 @@ export class PlayerController {
     // --- moving a casualty
     if (s.dragging) {
       const c = s.dragging;
-      this.prompt = `Dragging ${c.name} · [J] let go`;
+      const transport = nearV?.spec.heal && nearV.team === s.team && Math.abs(nearV.speed) < 2 && nearV.seats.slice(1).includes(null);
+      this.prompt = (s.carrying ? 'Carrying ' : 'Dragging ') + c.name + (transport ? ' · [E] Load' : s.carrying ? '' : ' · [E] Carry') + ' · [J] Release';
+      if (on && inp.hit('KeyE')) {
+        if (nearV && transport) m.loadCasualty(s, nearV);
+        else { s.carrying = true; this.proneToggle = false; }
+      }
       if (on && inp.hit('KeyJ')) m.dropCasualty(s);
       downMate = null; nearV = null;
     } else if (downMate && on && inp.hit('KeyJ')) { m.startDrag(s, downMate); }

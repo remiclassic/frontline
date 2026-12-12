@@ -240,7 +240,7 @@ export class Commander {
     if (v.driver && !v.driver.ai) return 'You are driving that one yourself';
     if (!v.driver) {
       const hq = HQ[this.team], p = m.player;
-      const free = m.teams[this.team].filter((s) => s.ai && !s.ai.passive && s.state === 'alive' && !s.vehicle && !(s.squad === p.squad && !m.commanding) && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 120)
+      const free = m.teams[this.team].filter((s) => s.ai && !s.ai.passive && s.state === 'alive' && !s.vehicle && !s.dragging && !(s.squad === p.squad && !m.commanding && p.state !== 'dead') && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 120)
         .sort((a, b) => this.crewRank(a) - this.crewRank(b) || a.dist2(v as never) - b.dist2(v as never));
       void hq;
       // nobody free nearby: the next soldier to deploy near it takes the wheel
@@ -254,6 +254,7 @@ export class Commander {
   private crewRank(s: Soldier) { const k = this.m.squads[this.team][s.squad]?.kind; return (s.cls === 'crewman' ? 0 : 2) + (k === 'vehicle' ? 0 : 1); }
   /** Send a supply truck to build an outpost at a place, or to restock the nearest one. */
   orderLogistics(job: 'build' | 'supply', x: number, z: number): CmdOrder | string {
+    if (!Number.isFinite(x+z) || Math.max(Math.abs(x),Math.abs(z)) > MAP_HALF) return 'Outside the battlefield';
     const m = this.m, hq = HQ[this.team];
     if (!m.battle.vehicles) return 'Vehicles are switched off for this battle';
     let tx = x, tz = z;

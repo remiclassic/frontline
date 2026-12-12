@@ -318,7 +318,7 @@ export class Match {
     s.crouch = false; s.prone = false; s.lean = 0; s.climbing = false;
     s.vehicle = null; s.seat = -1;
     s.reviveProg = 0; s.reviver = null;
-    s.dragging = null; s.draggedBy = null;
+    s.dragging = null; s.carrying = false; s.draggedBy = null;
     s.lastHurtT = -99;
     s.equip();
     s.swimming = s.showBody = false; s.gestureUntil = 0;
@@ -521,8 +521,8 @@ export class Match {
     return true;
   }
   startDrag(by: Soldier, t: Soldier): boolean {
-    if (t.state !== 'down' || by.state !== 'alive' || by.vehicle || by.dragging || t.draggedBy || by.team !== t.team) return false;
-    by.dragging = t; t.draggedBy = by;
+    if (t.state !== 'down' || by.state !== 'alive' || by.vehicle || by.dragging || t.draggedBy || t.vehicle || by.team !== t.team) return false;
+    by.dragging = t; t.draggedBy = by; t.reviver = null; by.carrying = false;
     this.ev.emit('drag', { target: t, by });
     return true;
   }
@@ -530,13 +530,39 @@ export class Match {
   dropCasualty(by: Soldier) {
     const t = by.dragging;
     if (!t) return;
+    if (by.carrying) {
+      t.pos.copy(by.pos);
+      t.pos.y = this.groundAt(by.pos.x, by.pos.z, by.pos.y + 0.4);
+    }
+    by.carrying = false;
     by.dragging = null; t.draggedBy = null;
     this.ev.emit('dragEnd', { target: t, by });
   }
+  /** Patients use a passenger seat. Never leave a downed driver in control. */
+  loadCasualty(by: Soldier, v: Vehicle) {
+    const t = by.dragging;
+    if (!t || t.state !== 'down' || by.state !== 'alive' || !v.alive || !v.spec.heal ||
+        v.team !== by.team || Math.abs(v.speed) >= 2 || by.pos.distanceTo(v.pos) > v.spec.hz + 2.3) return false;
+    const seat = v.seats.findIndex((o, i) => i > 0 && !o);
+    if (seat < 0) return false;
+    this.dropCasualty(by);
+    v.seats[seat] = t; t.vehicle = v; t.seat = seat; t.pos.copy(v.pos); t.reviver = null;
+    this.ev.emit('enterVehicle', { s:t, v });
+    if (by.isPlayer) this.notice(t.name + ' aboard · park to provide care', true);
+    return true;
+  }
+
   private updateCasualty(s: Soldier, dt: number) {
     const by = s.draggedBy;
     if (!by) return;
     if (by.state !== 'alive' || by.vehicle || by.dist2(s) > 5 * 5) { this.dropCasualty(by); return; }
+    if (by.swimming || by.climbing) { this.dropCasualty(by); return; }
+    if (by.carrying) {
+      s.pos.copy(by.pos);
+      s.pos.y += by.crouch ? 0.92 : 1.32;
+      s.yaw = by.yaw + Math.PI / 2;
+      return;
+    }
     // the casualty trails just behind whoever is pulling
     const tx = by.pos.x + Math.sin(by.yaw) * 1.15, tz = by.pos.z + Math.cos(by.yaw) * 1.15, k = Math.min(1, dt * 9);
     const nx = s.pos.x + (tx - s.pos.x) * k, nz = s.pos.z + (tz - s.pos.z) * k;
@@ -774,7 +800,7 @@ export class Match {
     if (t.state === 'dead') return;
     if (t.vehicle) this.exitVehicle(t, true);
     this.dropCasualty(t);
-    if (t.draggedBy) { t.draggedBy.dragging = null; t.draggedBy = null; }
+    if (t.draggedBy) this.dropCasualty(t.draggedBy);
     t.bleed = 0;
     t.state = 'dead';
     t.deadT = 0;
@@ -792,7 +818,7 @@ export class Match {
     if (kit) by.medSupply -= MEDICAL.reviveCost;
     t.hp = kit ? 70 : 40;
     t.bleed = 0;
-    if (t.draggedBy) { t.draggedBy.dragging = null; t.draggedBy = null; }
+    if (t.draggedBy) this.dropCasualty(t.draggedBy);
     t.reviveProg = 0; t.reviver = null;
     t.lastHurtT = this.time;
     by.revives++;
@@ -1366,7 +1392,7 @@ export class Match {
   // ------------------------------------------------------------------ vehicles
 
   enterVehicle(s: Soldier, v: Vehicle): boolean {
-    if (!v.alive || s.vehicle || v.convoy) return false;
+    if (!v.alive || s.vehicle || s.dragging || s.state !== 'alive' || v.convoy) return false;
     if (s.ai && this.time < v.noBoardT) return false;
     if (v.seats.some((o) => o && o.team !== s.team)) return false;
     const seat = v.freeSeat();
@@ -1406,7 +1432,7 @@ export class Match {
   dismountPassengers(v: Vehicle): number {
     if (v.spec.move === 'air' && v.alt > 3.5) return 0;
     let n = 0;
-    for (let i = 1; i < v.seats.length; i++) { const o = v.seats[i]; if (o && o.ai) { this.exitVehicle(o); n++; } }
+    for (let i = 1; i < v.seats.length; i++) { const o = v.seats[i]; if (o && o.ai && o.state === 'alive') { this.exitVehicle(o); n++; } }
     if (n) v.noBoardT = this.time + 15;
     return n;
   }
@@ -1695,7 +1721,7 @@ export class Match {
         if (s.hp < 100 && t - s.lastHurtT > 7 && !s.bleed) s.hp = Math.min(100, s.hp + 6 * dt);
         if (s.dragging && s.dragging.state !== 'down') this.dropCasualty(s);
       } else if (s.state === 'down') {
-        if (t > s.stabT) s.downT -= dt;
+        if (t > s.stabT && !s.vehicle?.spec.heal) s.downT -= dt;
         this.updateCasualty(s, dt);
         if (s.reviver && (s.reviver.state !== 'alive' || s.reviver.dist2(s) > 9)) { s.reviver = null; }
         if (!s.reviver) s.reviveProg = Math.max(0, s.reviveProg - dt * 0.5);
