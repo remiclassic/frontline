@@ -213,10 +213,18 @@ export class WorldBuilder {
       if (sh > 2.15) f.box(sx * (w / 2 - t / 2), 2.1, 0, t, sh - 2.1, len, wall, true, mat);
       if (!ruin && sh > 2.15) { const [px, pz] = f.w(sx * (w / 2 - t / 2), 0); this.dyn.addPane(px, f.y0 + 1.0, pz, yaw + Math.PI / 2, win, 1.1); }
     }
+    const rh = o.roofH ?? (MAP.buildings.flatRoofs ? 0.4 : 1.5);
+    const overhang = rear && rh > .8 && d>=6 ? Math.min(2.4,d*.2) : 0;
     if (!ruin) {
-      const rh = o.roofH ?? (MAP.buildings.flatRoofs ? 0.4 : 1.5);
-      f.prism(0, h, 0, w + 0.8, rh, d + 0.8, roof);
-      this.col.addBox(x, z, w / 2 + 0.3, d / 2 + 0.3, yaw, f.y0 + h, f.y0 + h + rh * 0.6, mat);
+      // The last truss remains standing when its roof skin and supporting bay drop.
+      const [cx,cz]=f.w(0,-overhang/2);
+      f.prism(0,h,-overhang/2,w+.8,rh,d+.8-overhang,roof);
+      this.col.addBox(cx,cz,w/2+.3,(d+.6-overhang)/2,yaw,f.y0+h,f.y0+h+rh*.6,mat);
+      if (rear && overhang) {
+        const [rx,rz]=f.w(0,(d+.6-overhang)/2);
+        rear.gable={x:rx,y:f.y0+h,z:rz,w:w+.6,h:rh,d:overhang,color:roof,
+          col:this.col.addBox(rx,rz,w/2+.3,overhang/2,yaw,f.y0+h,f.y0+h+rh*.6,mat)};
+      }
     } else {
       for (let i = 0; i < 4; i++) {
         const s = this.r(0.5, 1.2);
@@ -224,11 +232,11 @@ export class WorldBuilder {
       }
     }
     this.nav.blockRect(x, z, w / 2, d / 2, yaw);
-    this.dressHouse(f, w, d, h, t, wall, roof, { ruin, windows, dw, doorH, bay:rear?.w??0, metal: mat === MAT_METAL, rh: o.roofH ?? (MAP.buildings.flatRoofs ? 0.4 : 1.5) });
+    this.dressHouse(f, w, d, h, t, wall, roof, { ruin, windows, dw, doorH, bay:rear?.w??0, metal: mat === MAT_METAL, rh },overhang);
   }
 
   /** Architectural detail for a building shell: trim, frames, roof furniture, facade windows, furniture. Decoration never blocks movement except furniture against the back wall. */
-  private dressHouse(f: ReturnType<WorldBuilder['frame']>, w: number, d: number, h: number, t: number, wall: number, roof: number, o: { ruin: boolean; windows: boolean; dw: number; doorH: number; bay:number; metal: boolean; rh: number }) {
+  private dressHouse(f: ReturnType<WorldBuilder['frame']>, w: number, d: number, h: number, t: number, wall: number, roof: number, o: { ruin: boolean; windows: boolean; dw: number; doorH: number; bay:number; metal: boolean; rh: number },overhang:number) {
     const tone = (c: number, k: number) => { const r = Math.min(255, ((c >> 16) & 255) * k), g = Math.min(255, ((c >> 8) & 255) * k), b = Math.min(255, (c & 255) * k); return (r << 16) | (g << 8) | (b | 0); };
     const trim = tone(wall, 0.8), light = tone(wall, 1.14), frame = o.metal ? 0x4c555c : 0xded8ca;
     const hw = w / 2, hd = d / 2;
@@ -277,8 +285,8 @@ export class WorldBuilder {
     }
     // roof
     if (o.rh > 0.8) {
-      f.box(0, h - 0.06, 0, w + 0.95, 0.1, d + 0.95, tone(roof, 0.62), false);
-      f.box(0, h + o.rh - 0.05, 0, 0.22, 0.12, d + 0.9, tone(roof, 0.75), false);
+      f.box(0, h - 0.06, -overhang/2, w + 0.95, 0.1, d + 0.95-overhang, tone(roof, 0.62), false);
+      f.box(0, h + o.rh - 0.05, -overhang/2, 0.22, 0.12, d + 0.9-overhang, tone(roof, 0.75), false);
       if (!o.metal && w>=4 && d>=4) for (const side of [-1,1]) {
         // Half timbering sits on the fixed corner and gable, away from breakable bays.
         const depth=side*(hd+0.415);

@@ -20,6 +20,8 @@ export interface Breakable { id: number; kind: 'fence' | 'barrel'; x: number; y:
 
 /** The parts of a battlefield that change during a match. Built with the map, reset at the start of every match. */
 export interface Section {
+  /** The last roof bay rests on this wall. Keep it out of the ground navigation grid. */
+  gable?: {x:number;y:number;z:number;w:number;h:number;d:number;color:number;col:Collider|null};
   id: number; kind: 'wall' | 'house' | 'crate' | 'gate' | 'rampart' | 'span' | 'pine' | 'parapet';
   material?:number;
   x:number; y:number; z:number; yaw:number; w:number; h:number; d:number; color:number;
@@ -52,6 +54,13 @@ export class DynamicWorld {
   }
   setStage(world: ColliderWorld, b: Section, stage: number) {
     if (b.col) world.remove(b.col);
+    const r=b.gable;
+    if (r && stage===3 && r.col) {
+      world.remove(r.col);
+      r.col=null;
+    } else if (r && stage!==3 && !r.col) {
+      r.col=world.addBox(r.x,r.z,r.w/2,r.d/2,b.yaw,r.y,r.y+r.h*.6,b.material??0);
+    }
     if (b.kind==='span') {
       for(const rail of b.rails??[]) world.remove(rail);
       b.rails=stage===3 ? [] : [-1,1].map(side=>world.addBox(b.x,b.z+side*(b.d/2-0.12),b.w/2,0.12,0,b.y+b.h,b.y+b.h+0.95,0));

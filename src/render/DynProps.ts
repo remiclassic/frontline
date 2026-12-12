@@ -19,6 +19,8 @@ export class DynProps {
   private crowns: THREE.InstancedMesh | null = null;
   private straps: THREE.InstancedMesh | null = null;
   private crateSlots = new Map<Section,number>();
+  private gables?:THREE.InstancedMesh;
+  private roofSlots=new Map<Section,number>();
   private pineSlots = new Map<Section,number>();
   private falling = new Map<Section,number>();
   private masonry: THREE.InstancedMesh | null = null;
@@ -44,10 +46,16 @@ export class DynProps {
       this.group.add(this.lamps);
     }
     for (const b of dyn.sections) {
+      if (b.gable) this.roofSlots.set(b,this.roofSlots.size);
       if (b.kind==='pine') this.pineSlots.set(b,this.pineSlots.size);
       if (b.kind==='crate') this.crateSlots.set(b,this.crateSlots.size);
     }
     let painted: THREE.MeshLambertMaterial | undefined;
+    if (this.roofSlots.size) {
+      const roofs=this.gables=new THREE.InstancedMesh(UNIT.prism,solid,this.roofSlots.size);
+      roofs.castShadow=roofs.receiveShadow=true;
+      this.group.add(roofs);
+    }
     if (this.crateSlots.size) {
       const a = new GeoAcc();
       for (const side of [-1,1]) {
@@ -123,6 +131,14 @@ export class DynProps {
     const mesh=this.masonry;
     if (!mesh) return;
     const base=b.id*4, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
+    if (b.gable && this.gables) {
+      const r=b.gable,k=this.roofSlots.get(b)!;
+      if (!r.col) this.gables.setMatrixAt(k,ZERO);
+      else this.set(this.gables,k,r.x+s*.1,r.y+r.h/2,r.z+c*.1,r.w+.2,r.h,r.d,b.yaw,b.stage===2?0x644835:r.color);
+      this.gables.boundingSphere=null;
+      this.gables.instanceMatrix.needsUpdate=true;
+      if (this.gables.instanceColor) this.gables.instanceColor.needsUpdate=true;
+    }
     const h=b.h*(b.stage===2?0.42:b.stage===1?0.85:1);
     if (b.kind==='crate' && this.straps) {
       const slot=this.crateSlots.get(b)!;
@@ -282,6 +298,7 @@ export class DynProps {
     this.straps?.geometry.dispose();
     ((this.crowns ?? this.straps)?.material as THREE.Material | undefined)?.dispose();
     this.straps?.dispose();
+    this.gables?.dispose();
     for (const m of [this.boxes, this.cyls, this.glass, this.doors, this.masonry, this.crowns, this.decks]) m?.dispose();
   }
 }
