@@ -1,3 +1,4 @@
+import { companions } from './core/Companions';
 import { recordMission } from './core/Operations';
 import { CLASS_CHARACTER } from './render/creatures/Species';
 import { scenarioBattle, checkAgainstMap, type Scenario } from './sim/Scenario';
@@ -620,6 +621,10 @@ export class Game {
   private createMatch() {
     this.disposeMatch();
     const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario }, this.world.vehicleSpawns, this.world.dyn);
+    if (this.operation && this.settings.data.companions) {
+      m.battle.morale=true;
+      companions(m,this.operation.op,this.operation.mission);
+    }
     this.applyEnv(this.training ? 'afternoon' : this.active.time, this.training ? 'clear' : this.active.weather);
     this.match = m;
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
@@ -1132,6 +1137,7 @@ export class Game {
     this.ui.ops.last = null;
     if (this.operation && !this.testing) {
       const o = this.operation, pt = p.team;
+      if (this.settings.data.companions) companions(m,o.op,o.mission,true);
       const prog = recordMission(o.op, o.mission, { outcome: m.winner === pt ? 'win' : m.winner < 0 ? 'draw' : 'loss', score: Math.round(p.score), kills: p.kills, tickets: Math.ceil(Math.max(0, m.tickets[pt])), reason: m.endReason || '', ...(m.scenario ? { goals: m.scenario.tally(pt)[0], optional: m.scenario.tally(pt)[1] } : {}) });
       this.ui.ops.last = { op: o.op, mission: o.mission, p: prog };
     }

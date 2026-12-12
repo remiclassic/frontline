@@ -726,8 +726,9 @@ export class AISystem {
 
     // --- state selection
     if (t < b.idleT) { b.state = AIState.Idle; return; }
-    if (b.state === AIState.Retreat && t < b.retreatT && s.hp < 75) return;
-    if (s.hp < (b.trait === 'bold' ? 18 : b.trait === 'cautious' ? 48 : 32) && b.target && t - b.lastRetreat > 25) {
+    const shaken=m.battle.morale && b.order==='none' && s.morale<(b.trait==='bold'?18:b.trait==='cautious'?42:32);
+    if (b.state === AIState.Retreat && t < b.retreatT && (s.hp < 75 || shaken)) return;
+    if ((shaken || s.hp < (b.trait === 'bold' ? 18 : b.trait === 'cautious' ? 48 : 32)) && b.target && t - b.lastRetreat > 25) {
       b.lastRetreat = t; b.retreatT = t + rand(6, 10);
       if (!this.findCover(s, b, b.lkx, b.lkz, 26)) {
         const hq = HQ[s.team];

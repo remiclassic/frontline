@@ -370,7 +370,7 @@ export class UI {
       case 'suitecopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.suiteResult ?? loadSuites(), null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'benchcopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.benchResult, null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'bpreset': { if (el.dataset.v !== 'custom') { applyPreset(g.battle, el.dataset.v as PresetId); g.saveBattle(); } this.openModal('battle'); break; }
-      case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' || k === 'destruction' || k === 'fuel' ? raw === '1' : raw; { const d = g.resolveMap(g.battle.map); if (k === 'map' && d) { if (d.id!=='valley' && g.battle.transport==='train') g.battle.transport='standard'; g.battle.weather = d.weather.default; g.battle.time = d.weather.time; } else if (d && !d.weather.allowed.includes(g.battle.weather)) g.battle.weather = d.weather.default; } g.saveBattle(); this.openModal('battle'); break; }
+      case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' || k === 'destruction' || k === 'fuel' || k === 'morale' ? raw === '1' : raw; { const d = g.resolveMap(g.battle.map); if (k === 'map' && d) { if (d.id!=='valley' && g.battle.transport==='train') g.battle.transport='standard'; g.battle.weather = d.weather.default; g.battle.time = d.weather.time; } else if (d && !d.weather.allowed.includes(g.battle.weather)) g.battle.weather = d.weather.default; } g.saveBattle(); this.openModal('battle'); break; }
       case 'breset': g.battle = { ...DEFAULT_BATTLE }; g.saveBattle(); this.openModal('battle'); break;
       case 'bstart': this.closeModal(); g.startMatch(false, true); break;
       case 'blayer': { const md = g.resolveMap(g.battle.map); g.battle.layer = el.dataset.v === 'standard' ? '' : el.dataset.v!; const l = md && layersFor(md).find((q) => q.id === el.dataset.v); if (l?.battlegroups) g.battle.battlegroups = [...l.battlegroups]; if (l?.time) g.battle.time = l.time; if (l?.weather && md!.weather.allowed.includes(l.weather)) g.battle.weather = l.weather; g.saveBattle(); this.openModal('battle'); break; }
@@ -462,7 +462,8 @@ export class UI {
         <h3>View</h3>${button('camera',pc.thirdPerson ? 'Third person' : 'First person')}${button('shoulder',pc.shoulder>0 ? 'Right shoulder' : 'Left shoulder')}</section>
         <section><h3>Supplies</h3>${boxItem ? button('take','Collect '+boxItem,boxItem) : ''}
         ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
-        <h3>Signal your squad</h3>${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}</section></div>`;
+        <h3>Signal your squad</h3>${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}</section></div>
+        ${m.squad.filter(s=>s.companion).map(s=>`<p class="prose"><b>${esc(s.name)} · ${s.ai!.trait} · Bond ${s.companion!.bond}/100</b><br>${esc(s.companion!.bio)} · ${s.companion!.history.length} missions</p>`).join('')}`;
       $('modal').classList.add('show');
       box.querySelector('button')?.focus({preventScroll:true});
       return;
@@ -506,7 +507,7 @@ export class UI {
         + sl('suppressFx', 'Suppression screen effect', 0, 1, 0.05, pct) + tog('tiredFx', 'Out-of-breath screen effect')
         + sl('hudScale', 'HUD size', 0.8, 1.5, 0.05, pct) + tog('hudLean', 'Lean HUD (hide kill feed and slot strip, smaller map)')
         + `<div class="srow"><label>Colour palette</label><div class="seg">${Object.entries(PALETTES).map(([k, v]) => `<button data-act="pal" data-v="${k}" class="${d.palette === k ? 'on' : ''}">${v.name}</button>`).join('')}</div></div>`
-        + tog('captions', 'Captions for sounds (with direction)') + tog('hints', 'Tips while playing') + `<div class="srow"><label>Tips</label><div class="seg"><button data-act="rehint">Show all tips again</button></div></div>`
+        + tog('captions', 'Captions for sounds (with direction)') + tog('companions','Recurring companions in operations') + tog('hints', 'Tips while playing') + `<div class="srow"><label>Tips</label><div class="seg"><button data-act="rehint">Show all tips again</button></div></div>`
         + `<h3 style="margin-top:14px">This browser</h3><table class="hist">${checkCompat(g.gr.backend).map((c) => `<tr><td>${c.name}</td><td style="color:${c.ok ? 'var(--squad)' : c.need ? 'var(--enemy)' : 'var(--amber)'}">${c.ok ? 'OK' : c.need ? 'MISSING' : 'LIMITED'}</td><td style="color:var(--dim)">${c.note}</td></tr>`).join('')}</table>`
         + `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span style="color:var(--dim);font-size:12px">Renderer: ${g.gr.backend}</span><button class="ghost" data-act="reset">RESET DEFAULTS</button></div>`;
       box.querySelectorAll<HTMLInputElement>('input[type=range]').forEach((inp) => {
@@ -591,6 +592,7 @@ export class UI {
         + (b.respawn ? seg('tickets', 'Starting tickets', TICKET_OPTS.map((n) => [n, String(n)])) : '')
         + seg('vehicles', 'Vehicles', onoff) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
         + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['airship','Airship'],...(b.map==='valley' ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']])
+        + seg('morale','Squad morale',onoff)
         + seg('fuel', 'Ground vehicle fuel', onoff)
         + seg('destruction', 'Structural damage', onoff)
         + seg('vehicleRespawn', 'Vehicle return time', [[0.5, 'Fast'], [1, 'Normal'], [2, 'Slow']]) + seg('vehicleTickets', 'Losing a vehicle costs tickets', onoff)
@@ -1146,7 +1148,7 @@ export class UI {
     const ordName: Record<string, string> = { none: 'Free', follow: 'Follow', attack: 'Attack', defend: 'Defend', hold: 'Hold', regroup: 'Regroup' };
     if (!g.touch || this.mapOpen) setHTML($('squad'), `<div class="hd">SQUAD ${m.squadName(p.team, p.squad).toUpperCase()} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
       const d = Math.round(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z));
-      const st = s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state] : s.state === 'down' ? 'Down' : 'Redeploying';
+      const st = s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state]+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
       return `<div class="sm ${s.state === 'down' ? 'down' : s.state === 'dead' ? 'dead' : ''}"><span>${classPortrait(s.cls)}</span><span class="n">${esc(s.name)}<small>${st}</small></span><span class="d">${s.state === 'dead' ? '—' : d + 'm'}</span><div class="hp"><i style="width:${s.state === 'alive' ? s.hp : 0}%"></i></div></div>`;
     }).join(''));
     // incapacitated message

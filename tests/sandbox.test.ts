@@ -1,3 +1,4 @@
+import { companions } from '../src/core/Companions';
 import { NavGrid } from '../src/world/NavGrid';
 import {test, expect} from 'vitest';
 import {world, match} from './harness';
@@ -181,4 +182,23 @@ test('trapped route stops on reachable side and recovers after removal',()=>{
   expect(path.at(-2)).toBeLessThan(0);
   nav.removeDynamic(cut);
   expect(nav.findPath(-40,0,40,0).at(-2)).toBe(40);
+});
+test('campaign roster survives damaged data, mission completion and loss',()=>{
+  const data=new Map<string,string>();
+  const store={getItem:(k:string)=>data.get(k)??'{bad',setItem:(k:string,v:string)=>{data.set(k,v)}};
+  const m=match(world('valley'),{morale:true});
+  companions(m,'demo',1,false,store);
+  const q=m.squad.find(s=>s.companion)!;
+  q.revives=2;
+  const p=m.player;
+  m.spawn(q,'hq'); m.spawn(p,'hq');
+  q.morale=10; q.state='down'; m.revive(q,p);
+  expect(q.morale).toBeGreaterThanOrEqual(60);
+  companions(m,'demo',1,true,store);
+  const next=match(world('valley'));
+  companions(next,'demo',2,false,store);
+  const ret=next.squad.find(s=>s.name===q.name)!;
+  expect(ret.companion?.history).toEqual([1]);
+  expect(ret.companion?.bond).toBe(5);
+  expect(ret.ai?.trait).toBe(q.ai?.trait);
 });

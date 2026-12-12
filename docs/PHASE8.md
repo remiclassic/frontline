@@ -63,3 +63,7 @@ Eight-seat airship shares the aerial transport AI with reduced climb and turn ra
 ## 9 · Routes and supply
 
 On failed A* searches that encountered a dynamic closure, agents receive a reachable prefix and retry when navigation changes. F3 shows REROUTE. A general change also affected static footprints on Iron District and scaled maps, so the original local steering fallback remains for those. Support AI shares spare bandages on the existing one-second aura tick. Typecheck, 394 tests, build and stepped Chrome WebGL 2 play render passed. Path tests include a full closure and reopening. No new vertical graph or autonomous recovery jobs.
+
+## 10 · Morale and operations
+
+Optional Custom Battle morale influences the existing cautious, steady, bold and lone profiles. Squad losses, nearby allies, tickets, revives and captures affect morale. Operations use recurring names and traits by squad slot when enabled in Settings. Field Pack lists biographies, teamwork bonds and recent mission counts. Separate versioned local storage tolerates missing or corrupt entries. Species and kit still follow class, with no persisted cosmetics or dialogue tree. 395 tests, typecheck and build passed. Inspected a WebGL 2 touch pack with three companions.

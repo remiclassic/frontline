@@ -83,6 +83,8 @@ export class Soldier {
   deaths = 0;
   score = 0;
   revives = 0;
+  morale = 70;
+  companion?: {slot:number; bio:string; bond:number; history:number[]};
   captures = 0;
   /** supply points delivered / outposts built (teamwork XP) */
   logistics = 0;

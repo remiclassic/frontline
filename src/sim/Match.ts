@@ -815,6 +815,9 @@ export class Match {
     t.state = 'dead';
     t.deadT = 0;
     t.deaths++;
+    if (this.battle.morale) for (const q of this.teams[t.team]) {
+      if (q.ai && q.squad===t.squad && q.state==='alive') q.morale=Math.max(0,q.morale-24);
+    }
     t.hp = 0;
     t.respawnT = this.opts.training ? 4 : !this.battle.respawn ? Infinity : RESPAWN_TIME + (t.isPlayer ? 0 : rand(0, 5));
     this.ev.emit('dead', { target: t });
@@ -832,6 +835,14 @@ export class Match {
     t.reviveProg = 0; t.reviver = null;
     t.lastHurtT = this.time;
     by.revives++;
+    if (this.battle.morale) {
+      t.morale=Math.max(60,t.morale);
+      by.morale=Math.min(100,by.morale+22);
+      if (t.companion && by.isPlayer) {
+        t.gesture='wave'; t.gestureUntil=this.time+1;
+        this.notice(t.name+' · Thanks for coming back!');
+      }
+    }
     by.score += 75;
     if (t.ai) t.ai.onSpawn(this.time - 5);
     if (t.isPlayer) this.radio(t.team, by, RADIO.revived, {}, true);
@@ -1765,7 +1776,7 @@ export class Match {
           if (s.state !== 'alive') continue;
           const dx = s.pos.x - o.def.x, dz = s.pos.z - o.def.z;
           if (dx * dx + dz * dz < r2) {
-            s.score += gain ? 200 : 75; if (gain) { s.captures++; credited.add(s.squad); }
+            s.score += gain ? 200 : 75; if (gain) { if (this.battle.morale) s.morale=Math.min(100,s.morale+18); s.captures++; credited.add(s.squad); }
             if (gain && s.ai && team === this.player.team && s.squad === this.player.squad && this.player.state !== 'dead') this.lead(60, 'Squad captured ' + o.def.name);
           }
         }
@@ -1867,6 +1878,12 @@ export class Match {
       this.auraT = 1;
       for (const s of this.soldiers) {
         if (!s.ai || s.state !== 'alive' || s.vehicle) continue;
+        if (this.battle.morale) {
+          const together=this.teams[s.team].some(q=>q!==s && q.squad===s.squad && q.state==='alive' && q.dist2(s)<400);
+          const losing=this.tickets[s.team]<this.tickets[1-s.team]*0.5;
+          const target=together ? 85 : losing ? 48 : 60;
+          s.morale+=clamp(target-s.morale,-1,together ? 4 : 2);
+        }
         if (s.cls === 'medic') {
           s.medSupply = Math.min(MEDICAL.supply, s.medSupply + 1.2); // AI medics restock a little as they go, so they never need managing
           for (const m of this.teams[s.team]) if (m !== s && m.state === 'alive' && (m.hp < 100 || m.bleed) && m.dist2(s) < 20) { if (this.kitHeal(s, m, 14) > 0) s.score += 2; }

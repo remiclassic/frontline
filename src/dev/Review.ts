@@ -1,3 +1,4 @@
+import { companions } from '../core/Companions';
 import * as THREE from 'three/webgpu';
 import { Game } from '../Game';
 import { VEHICLE_SPECS, Vehicle, type VehicleType } from '../sim/Vehicle';
@@ -65,6 +66,7 @@ async function landscape() {
     game.startMatch(false,true);
     if (scene === 'play') {
       game.deploy();
+      if (params.has('friends')) companions(game.match!,'preview',0);
       if (params.has('third') || params.has('swim')) game.pc!.thirdPerson = true;
       if (params.has('ride')) {
         const m=game.match!, v=m.vehicles.find(q=>q.team===m.player.team && (q.variant===params.get('ride') || q.type===(params.get('ride')||'truck')))!;
