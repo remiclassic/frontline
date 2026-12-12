@@ -120,15 +120,18 @@ export class DynProps {
       for(let i=0;i<4;i++) this.set(mesh,base+i,b.x,b.y+(b.h+0.12+i*0.19)*pose+(1-pose)*(i+0.5)*b.h/4,b.z,b.w,0.18*pose+(1-pose)*b.h/4,b.d,b.yaw,b.color);
     } else if (b.stage===3) {
       for(let i=0;i<4;i++) {
-        const x=b.w*(i-1.5)*0.24, z=Math.sin(b.id*7+i*5)*0.39;
-        this.set(mesh,base+i,b.x+c*x+s*z,b.y+0.12+(i%2)*0.06,b.z-s*x+c*z,b.w*0.26,0.23+i*0.05,b.d*0.83,b.yaw+z,i===0?0x62574b:b.color);
+        const x=b.w*(i-1.5)*0.24, z=Math.sin(b.id*7+i*5)*(wood?0.22:0.39);
+        const fragment=0.14+0.15*Math.abs(Math.cos(b.id*3+i*7));
+        this.set(mesh,base+i,b.x+c*x+s*z,b.y+fragment/2+Math.min(0.19,b.h*0.12),b.z-s*x+c*z,b.w*(wood?0.19:0.26),fragment,b.d*(wood?0.69:0.83),b.yaw+z*(wood?3:1),i===0?(wood?0x583924:0x62574b):b.color);
       }
     } else {
       this.set(mesh,base,b.x,b.y+h*0.47,b.z,b.w,h*0.94,b.d,b.yaw,b.color);
       this.set(mesh,base+1,b.x,b.y+h*0.97,b.z,b.w+0.03,h*0.07,b.d+0.045,b.yaw,wood?0x9b754e:0xb9ab92);
       for(let i=0;i<2;i++){
         const k=base+2+i, x=(i?1:-1)*b.w*0.32;
-        if (wood) this.set(mesh,k,b.x+c*x,b.y+h/2,b.z-s*x,0.08,h,b.d+0.06,b.yaw,0x483931);
+        if(b.kind==='crate'&&b.color!==0x606949)
+          this.set(mesh,k,b.x+s*(i?1:-1)*b.d*0.51,b.y+h/2,b.z+c*(i?1:-1)*b.d*0.51,b.w*0.92,0.085,0.047,b.yaw,0xbb8958);
+        else if (wood) this.set(mesh,k,b.x+c*x,b.y+h/2,b.z-s*x,0.08,h,b.d+0.06,b.yaw,0x483931);
         else if (b.kind==='rampart' && !b.stage) this.set(mesh,k,b.x+c*x,b.y+h+0.41,b.z-s*x,b.w*0.26,0.85,b.d,b.yaw,b.color);
         else if (b.stage) this.set(mesh,k,b.x+c*x,b.y+h+0.045,b.z-s*x,b.w*(i?0.25:0.34),0.16,b.d,b.yaw,0x867668);
         else mesh.setMatrixAt(k,ZERO);

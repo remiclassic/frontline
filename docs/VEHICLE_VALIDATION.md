@@ -19,3 +19,6 @@ Drivers can park within 30 m of a friendly outpost and use B or More → Unload.
 ## Phase 9
 
 Recovery dispatch and boarding now check proximity and clearance. Tactical map overlays surface crew and recovery information. The browser suite exercises vehicle paint tracking and recovery. The [simulation profiles](phase9/simulation.json) include crewed vehicles, recovery and medical workloads. These are short scripted checks. Manually verify obstructed entry, slopes, passenger transitions, towing, wreck cleanup and vehicle audio on real hardware.
+
+## Phase 9B · Crew and delivery safeguards
+The last grounded Survival driver can leave a stopped vehicle. Idle return now respects towing and task ownership. Dispatch checks outstanding deliveries and truck assignments. The movement rig uses distinct sidecar and rider poses. Automated coverage includes tests/offline9b.test.ts, construction.test.ts, modes.test.ts and poses.test.ts. Passenger clearance, recovery on slopes and controller handling still need human play.

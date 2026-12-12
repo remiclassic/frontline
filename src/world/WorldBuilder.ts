@@ -559,18 +559,8 @@ export class WorldBuilder {
     for (let i = 0; i < n; i++) {
       const cx = x + this.r(-1.4, 1.4), cz = z + this.r(-1.4, 1.4), s = this.r(0.8, 1.2);
       const yaw = this.r(0,1.5);
-      if (i === 0) {
-        this.dyn.section(this.col,'crate',cx,this.h(cx,cz)-0.05,cz,yaw,s,s,s,this.rng()<0.5?0x606949:WOOD);
-        continue;
-      }
-      const f = this.frame(cx, cz, yaw), green = this.rng() < 0.5;
-      f.box(0,-0.05,0,s,s,s,green ? 0x606949 : WOOD,true,MAT_WOOD);
-      f.box(0,s-0.17,0,s+0.046,0.14,s+0.046,green ? 0x818761 : 0xa97a4b,false);
-      for (const u of [-1,1]) {
-        if (green) f.box(u*s*0.32,-0.03,0,0.066,s+0.02,s+0.06,0x433d34,false);
-        else f.beam(-s*0.41,0.03,s*0.41,s-0.22,u*(s/2+0.014),0.086,0xaa8355);
-        f.box(0,s-0.27,u*(s/2+0.035),0.13,0.17,0.04,0xc79c5e,false);
-      }
+      // Every crate in the stack owns its own collider and damage state.
+      this.dyn.section(this.col,'crate',cx,this.h(cx,cz)-0.05,cz,yaw,s,s,s,this.rng()<0.5?0x606949:WOOD);
     }
   }
 

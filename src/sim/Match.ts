@@ -128,10 +128,12 @@ export class Match {
   constructor(public terrain: Terrain, public col: ColliderWorld, public nav: NavGrid, public opts: MatchOpts, spawns: VehicleSpawn[], public dyn: DynamicWorld = new DynamicWorld()) {
     col.onChange = c => nav.markObstacle(c);
     const hadDynamic=nav.clearDynamic();
-    if (dyn.reset(col) || hadDynamic || nav.pending) nav.bakeVehicleGrid(col.all, (x, z) => terrain.heightAt(x, z));
+    const changed=dyn.reset(col);
     col.stabilizeContacts();
     for (const b of dyn.sections) if (b.stage<3 && (b.kind==='gate' || b.kind==='rampart'))
       b.nav=nav.addDynamic(b.x,b.z,b.w/2,b.d/2,b.yaw);
+    // Bake once at setup, after all closed routes have registered their cells.
+    if(changed||hadDynamic||nav.pending)nav.bakeVehicleGrid(col.all,(x,z)=>terrain.heightAt(x,z));
     const bc = this.battle = opts.battle;
     this.pace=infantryPace(bc.pace);
     // which faction each side fights as: appearance and radio voice only, the simulation is the same for all
@@ -1073,7 +1075,7 @@ export class Match {
     for (const p of this._panes) this.breakPane(p);
   }
   breakPane(p: Pane) {
-    if (p.broken) return;
+    if (this.battle.destruction===false || p.broken) return;
     p.broken = true;
     this.ev.emit('paneBreak', p);
   }
@@ -1144,7 +1146,7 @@ export class Match {
     this.ev.emit('section',b);
   }
   breakProp(b: import('../world/Dynamic').Breakable) {
-    if (!b.alive) return;
+    if (this.battle.destruction===false || !b.alive) return;
     this.dyn.destroy(this.col, b);
     this.ev.emit('propBreak', b);
   }
@@ -1187,7 +1189,7 @@ export class Match {
     }
     // vehicles flatten fences and knock barrels aside
     for (const v of this.vehicles) {
-      if (!v.alive || Math.abs(v.speed) < 3) continue;
+      if (this.battle.destruction===false || !v.alive || Math.abs(v.speed) < 3) continue;
       const reach = v.spec.hz + 1.2;
       for (const b of dyn.breakables) {
         if (!b.alive) continue;
@@ -1811,7 +1813,8 @@ export class Match {
       return;
     }
     // abandoned vehicles are recovered to base after a while
-    if (!v.occupied && !v.convoy && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > 30 && this.player.dist2(v) > 70 * 70 && !(v.type === 'truck' && v.cargo > 0 && this.player.team === v.team && this.fobNear(v.team, v.pos.x, v.pos.z, 35))) {
+    if (!v.occupied && !v.convoy && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > 30 &&
+        !v.tow && !this.tasks.owner(v) && this.player.dist2(v) > 70 * 70 && !this.vehicles.some(rig=>rig.tow===v) && !(v.type === 'truck' && v.cargo > 0 && this.player.team === v.team && this.fobNear(v.team, v.pos.x, v.pos.z, 35))) {
       v.idleT += dt;
       if (v.idleT > 120) { v.reset(); v.team = v.home.team; v.pos.y = this.homeY(v); this.ev.emit('vehicleRespawn', v); return; }
     } else v.idleT = 0;

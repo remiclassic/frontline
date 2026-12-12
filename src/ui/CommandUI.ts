@@ -3,7 +3,7 @@ import type { Game } from '../Game';
 import type { Match, Mark } from '../sim/Match';
 import { compState, COMP_NAME, type Vehicle } from '../sim/Vehicle';
 import type { CmdOrder } from '../sim/Commander';
-import { CLASSES, TEAMS, SQUAD_KINDS, MAX_SQUADS, MODES, type SquadKind } from '../config';
+import { BUILD, FOB_MAX_SUPPLY, CLASSES, TEAMS, SQUAD_KINDS, MAX_SQUADS, MODES, type SquadKind } from '../config';
 import { AI_STATE_NAMES } from '../sim/AI';
 import { MapView, FILTER_NAMES, LEGEND, MARK_GLYPH, COL, type MapHit } from './MapView';
 
@@ -287,7 +287,10 @@ export class CommandUI {
       <div class="row"><span>${m.teams[t].filter(q=>q.state==='down').length} down · ${m.teams[t].filter(q=>q.ai && m.tasks.jobs.has(q)).length} helping</span>
       ${m.battle.respawn?'<button class="chip" data-cmd="muster" '+(remaining||cmd.favour<30||!waiting.length?'disabled':'')+'>Muster · 30</button>':''}</div>
       ${cmd.parcel?'<div class="row">Courier arrives in '+Math.max(0,Math.ceil(cmd.parcel.due-m.time))+' s</div>':''}
-      ${m.fobs.filter(f=>f.team===t).map(f=>'<div class="row"><span>'+m.gridRef(f.x,f.z)+' · '+Math.floor(f.supplies)+' build · '+Math.floor(f.ammo)+' stock</span><button class="chip" data-cmd="courier" data-v="'+f.id+'" '+(remaining||cmd.favour<40?'disabled':'')+'>Courier · 40</button></div>').join('')}`;
+      ${m.fobs.filter(f=>f.team===t).map(f=>{
+        const label=cmd.deliveryPending(f.x,f.z)?'Truck assigned':f.supplies>=FOB_MAX_SUPPLY&&f.ammo>=BUILD.fobAmmo?'Stock full':'';
+        return '<div class="row"><span>'+m.gridRef(f.x,f.z)+' · '+Math.floor(f.supplies)+' build · '+Math.floor(f.ammo)+' stock</span><button class="chip" data-cmd="courier" data-v="'+f.id+'" '+(label||remaining||cmd.favour<40?'disabled':'')+'>'+(label||'Courier · 40')+'</button></div>';
+      }).join('')}`;
     setHTML($('cmdRight'), `${support}<h3>Objectives</h3>${objs}<h3>Vehicles</h3>${vehs}<h3>Outposts and supply</h3>${fobs}<h3>Reinforcements</h3>${rein}<h3>Events</h3>${ev}<h3>Reports</h3>${reports}<h3>Order history</h3>${hist}`);
     if (this.manage && this.game.ui.modalOpen) this.renderManage(true);
   }

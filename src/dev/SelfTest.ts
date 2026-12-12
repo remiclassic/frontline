@@ -219,6 +219,9 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
   await check('Modular wall damage', () => {
     battle('valley',6); g.deploy(); step(3);
     const m=g.match!, b=m.dyn.sections.find(q=>q.kind==='wall')!;
+    need(m.nav.vehicleBlocked(b.x,b.z),'wall has no vehicle clearance footprint');
+    const crate=m.dyn.sections.find(q=>q.kind==='crate')!;
+    m.damageSection(crate,3);step(2);need(!crate.col,'crate collision remained');
     m.damageSection(b); step(2); need(b.stage===1, 'first stage');
     m.damageSection(b,2); step(4); need(!b.col && !m.nav.pending, 'clearance not refreshed');
     g.quit(); step(2); return 'damage, rubble and local clearance';

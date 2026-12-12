@@ -295,6 +295,13 @@ export class MapView {
         ctx.fillStyle='#fff'; font(9); ctx.fillText('CLOSED',x,y+23*u);
       }
     }
+    if(F.objectives)for(const deck of m.dyn.bridges){
+      const x=X(deck.x),y=Y(deck.z);
+      if(!seen(x,y))continue;
+      ctx.fillStyle='#1c1d1b';ctx.fillRect(x-16*u,y-7*u,32*u,14*u);
+      ctx.fillStyle=deck.down?'#93e4a1':'#ffbf63';font(9);
+      ctx.fillText(deck.down?'OPEN':'GATE',x,y);
+    }
     for(const fire of m.smokes) if(fire.closure){
       const x=X(fire.x), y=Y(fire.z);
       if(!seen(x,y,10*u)) continue;

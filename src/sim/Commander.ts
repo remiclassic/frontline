@@ -71,6 +71,12 @@ export class Commander {
       m.fobs.some(f=>f.team===s.team && f.hp>0 && Math.hypot(f.x-s.x,f.z-s.z)<=BUILD.radius+5)).length;
   }
 
+  deliveryPending(x:number,z:number){
+    const inbound=(q:{job?:string;tx?:number;tz?:number})=>q.job==='supply'&&q.tx===x&&q.tz===z;
+    return !!(this.errand&&this.errand.truck.alive&&inbound(this.errand))||
+      this.m.vehicles.some(v=>v.alive&&v.team===this.team&&v.driver&&v.ai&&inbound(v.ai));
+  }
+
   requestSupport(kind:'courier'|'muster',site?:number):string {
     const m=this.m;
     if(m.over || !m.battle.respawn && kind==='muster') return 'Reinforcements unavailable';
@@ -80,6 +86,7 @@ export class Commander {
     if(kind==='courier') {
       const f=m.fobs.find(q=>q.id===site && q.team===this.team && q.hp>0);
       if(!f) return 'Choose a friendly outpost';
+      if(this.deliveryPending(f.x,f.z))return 'Supply truck already assigned';
       if(f.supplies>=FOB_MAX_SUPPLY && f.ammo>=BUILD.fobAmmo) return 'Outpost already full';
       this.parcel={id:f.id,due:m.time+8};
       m.addMark(this.team,'note',f.x,f.y+2,f.z,'Command','Courier',8);
@@ -120,7 +127,7 @@ export class Commander {
     this.nextSupportCheck=m.time+2;
     this.relayCount=this.relays;
     if(!this.auto || (m.commanding && this.team===m.player.team) || this.readyAt>m.time) return;
-    const low=m.fobs.find(f=>f.team===this.team && f.supplies<FOB_SPAWN_COST && f.hp>0);
+    const low=m.fobs.filter(f=>f.team===this.team && f.hp>0 && f.supplies<FOB_SPAWN_COST && !this.deliveryPending(f.x,f.z)).sort((a,b)=>a.supplies-b.supplies)[0];
     if(low) this.requestSupport('courier',low.id);
     else if(m.battle.waves && m.teams[this.team].filter(s=>s.state==='dead' && s.spawnCount && Number.isFinite(s.respawnT) && s.respawnT>5).length>=3) this.requestSupport('muster');
   }
@@ -241,13 +248,15 @@ export class Commander {
 
   private logistics() {
     const m = this.m, team = this.team, hq = HQ[team];
-    const truck = m.vehicles.find((v) => v.type === 'truck' && v.alive && v.home.team === team && !v.occupied && v.cargo >= FOB_COST && v.hp > v.spec.hp * 0.6 && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 8);
+    const truck = m.vehicles.find((v) => v.type === 'truck' && v.alive && !v.convoy && !m.tasks.owner(v) && v.home.team === team && !v.occupied && v.cargo >= FOB_COST && v.hp > v.spec.hp * 0.6 && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 8);
     this.errand = null;
     if (!truck || m.time < 25) return;
     const mine = m.fobs.filter((f) => f.team === team);
     let dest: [number, number] | null = null, job: 'fob' | 'supply' = 'fob';
     if (mine.length < FOB_MAX) dest = this.fobSite();
-    if (!dest) { const low = mine.find((f) => f.supplies < 240); if (low) { dest = [low.x, low.z]; job = 'supply'; } }
+    if (!dest) { const low = mine.filter(f=>f.hp>0&&this.parcel?.id!==f.id&&
+      !this.deliveryPending(f.x,f.z)&&(f.supplies<240||f.ammo<BUILD.fobAmmo*0.25&&truck.ammoCargo>0))
+      .sort((a,b)=>a.supplies-b.supplies)[0]; if (low) { dest = [low.x, low.z]; job = 'supply'; } }
     if (!dest) return;
     // the nearest idle soldier at base takes the wheel (never one of the player's squad)
     const p = m.player;
@@ -331,6 +340,9 @@ export class Commander {
     if (job === 'supply') {
       const mine = m.fobs.filter((f) => f.team === this.team).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
       if (!mine) return 'There is no outpost to restock';
+      if(mine.supplies>=FOB_MAX_SUPPLY&&mine.ammo>=BUILD.fobAmmo)return 'Outpost already full';
+      if(this.parcel?.id===mine.id)return 'Courier already assigned';
+      if(this.deliveryPending(mine.x,mine.z))return 'Supply truck already assigned';
       tx = mine.x; tz = mine.z;
     } else {
       [tx, tz] = m.nav.nearestFree(x, z);
@@ -340,7 +352,7 @@ export class Commander {
       if (m.terrain.heightAt(tx, tz) < 0.6) return 'An outpost cannot stand in water';
       if (m.enemyNear(this.team, tx, tz, 45)) return 'The enemy is too close to that spot';
     }
-    const truck = m.vehicles.find((v) => v.type === 'truck' && v.alive && v.home.team === this.team && !v.occupied && v.cargo >= (job === 'build' ? FOB_COST : 40) && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 12);
+    const truck = m.vehicles.find((v) => v.type === 'truck' && v.alive && !v.convoy && !m.tasks.owner(v) && v.home.team === this.team && !v.occupied && v.cargo >= (job === 'build' ? FOB_COST : 40) && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 12);
     if (!truck) return 'No loaded supply truck is waiting at base';
     const p = m.player;
     const free = m.teams[this.team].filter((s) => s.ai && !s.ai.passive && s.state === 'alive' && !s.vehicle && !s.ai.target && !(s.squad === p.squad && !m.commanding) && Math.hypot(s.pos.x - hq.x, s.pos.z - hq.z) < 95)

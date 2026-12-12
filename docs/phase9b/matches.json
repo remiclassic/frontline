@@ -25,8 +25,8 @@
     "failed": 2,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 877,
-    "heapDeltaMiB": 6.98
+    "elapsedMs": 1476,
+    "heapDeltaMiB": 10.26
   },
   {
     "mode": "conquest",
@@ -56,8 +56,8 @@
     "failed": 2,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 492,
-    "heapDeltaMiB": -49.11
+    "elapsedMs": 692,
+    "heapDeltaMiB": 17.74
   },
   {
     "mode": "aas",
@@ -74,9 +74,9 @@
     ],
     "changes": 10,
     "navFails": 4,
-    "stuckSeconds": 178,
-    "objectiveSeconds": 757,
-    "vehicleSeconds": 617,
+    "stuckSeconds": 174,
+    "objectiveSeconds": 777,
+    "vehicleSeconds": 624,
     "peakCrewed": 5,
     "revives": 5,
     "logistics": 440,
@@ -85,8 +85,8 @@
     "failed": 1,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 394,
-    "heapDeltaMiB": 43.48
+    "elapsedMs": 502,
+    "heapDeltaMiB": 14.56
   },
   {
     "mode": "aas",
@@ -114,8 +114,8 @@
     "failed": 1,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 385,
-    "heapDeltaMiB": -22.95
+    "elapsedMs": 440,
+    "heapDeltaMiB": -6.07
   },
   {
     "mode": "raas",
@@ -131,21 +131,21 @@
       0,
       33
     ],
-    "changes": 9,
-    "navFails": 0,
-    "stuckSeconds": 67,
-    "objectiveSeconds": 786,
-    "vehicleSeconds": 584,
+    "changes": 10,
+    "navFails": 1,
+    "stuckSeconds": 72,
+    "objectiveSeconds": 724,
+    "vehicleSeconds": 570,
     "peakCrewed": 4,
-    "revives": 2,
-    "logistics": 0,
-    "built": 0,
-    "completed": 2,
-    "failed": 0,
+    "revives": 4,
+    "logistics": 440,
+    "built": 2,
+    "completed": 4,
+    "failed": 3,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 343,
-    "heapDeltaMiB": -36.92
+    "elapsedMs": 388,
+    "heapDeltaMiB": -15.59
   },
   {
     "mode": "raas",
@@ -161,21 +161,21 @@
       0,
       44
     ],
-    "changes": 7,
-    "navFails": 1,
-    "stuckSeconds": 251,
-    "objectiveSeconds": 1083,
-    "vehicleSeconds": 703,
+    "changes": 9,
+    "navFails": 0,
+    "stuckSeconds": 261,
+    "objectiveSeconds": 1046,
+    "vehicleSeconds": 780,
     "peakCrewed": 5,
-    "revives": 0,
-    "logistics": 440,
-    "built": 2,
-    "completed": 0,
+    "revives": 2,
+    "logistics": 1030,
+    "built": 3,
+    "completed": 2,
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 313,
-    "heapDeltaMiB": 22.91
+    "elapsedMs": 361,
+    "heapDeltaMiB": -24.26
   },
   {
     "mode": "territory",
@@ -201,8 +201,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 386,
-    "heapDeltaMiB": -9.93
+    "elapsedMs": 390,
+    "heapDeltaMiB": -12.1
   },
   {
     "mode": "territory",
@@ -228,8 +228,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 335,
-    "heapDeltaMiB": -1.62
+    "elapsedMs": 369,
+    "heapDeltaMiB": -8.56
   },
   {
     "mode": "frontlines",
@@ -238,29 +238,29 @@
     "group": "strike",
     "teamSize": 6,
     "over": true,
-    "seconds": 300,
-    "winner": 0,
-    "reason": "More ground held when time ran out",
+    "seconds": 279,
+    "winner": 1,
+    "reason": "Front line broken",
     "captures": [
       0,
       0,
       46
     ],
-    "changes": 11,
-    "navFails": 0,
-    "stuckSeconds": 80,
-    "objectiveSeconds": 686,
-    "vehicleSeconds": 601,
+    "changes": 9,
+    "navFails": 2,
+    "stuckSeconds": 87,
+    "objectiveSeconds": 474,
+    "vehicleSeconds": 716,
     "peakCrewed": 5,
-    "revives": 9,
-    "logistics": 440,
-    "built": 5,
-    "completed": 9,
-    "failed": 2,
+    "revives": 2,
+    "logistics": 880,
+    "built": 8,
+    "completed": 2,
+    "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 250,
-    "heapDeltaMiB": 40.01
+    "elapsedMs": 331,
+    "heapDeltaMiB": -37.7
   },
   {
     "mode": "frontlines",
@@ -277,21 +277,21 @@
       0,
       37
     ],
-    "changes": 10,
-    "navFails": 5,
-    "stuckSeconds": 231,
-    "objectiveSeconds": 797,
-    "vehicleSeconds": 239,
+    "changes": 9,
+    "navFails": 1,
+    "stuckSeconds": 99,
+    "objectiveSeconds": 728,
+    "vehicleSeconds": 383,
     "peakCrewed": 4,
-    "revives": 13,
-    "logistics": 440,
-    "built": 6,
-    "completed": 13,
-    "failed": 2,
-    "reassigned": 1,
+    "revives": 4,
+    "logistics": 880,
+    "built": 5,
+    "completed": 4,
+    "failed": 1,
+    "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 293,
-    "heapDeltaMiB": 7.87
+    "elapsedMs": 334,
+    "heapDeltaMiB": -15.8
   },
   {
     "mode": "invasion",
@@ -320,8 +320,8 @@
     "failed": 1,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 257,
-    "heapDeltaMiB": -43.39
+    "elapsedMs": 292,
+    "heapDeltaMiB": 26.21
   },
   {
     "mode": "invasion",
@@ -350,8 +350,8 @@
     "failed": 3,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 225,
-    "heapDeltaMiB": -66.11
+    "elapsedMs": 231,
+    "heapDeltaMiB": 0.53
   },
   {
     "mode": "siege",
@@ -381,8 +381,8 @@
     "failed": 0,
     "reassigned": 1,
     "gates": 3,
-    "elapsedMs": 242,
-    "heapDeltaMiB": 6.96
+    "elapsedMs": 207,
+    "heapDeltaMiB": 22.97
   },
   {
     "mode": "siege",
@@ -391,29 +391,29 @@
     "group": "combined",
     "teamSize": 12,
     "over": true,
-    "seconds": 480,
-    "winner": 1,
-    "reason": "The keep held",
+    "seconds": 386,
+    "winner": 0,
+    "reason": "The keep was captured",
     "captures": [
       22,
       48,
-      381
+      173
     ],
-    "changes": 30,
-    "navFails": 2,
-    "stuckSeconds": 175,
-    "objectiveSeconds": 3413,
-    "vehicleSeconds": 545,
+    "changes": 41,
+    "navFails": 4,
+    "stuckSeconds": 192,
+    "objectiveSeconds": 3012,
+    "vehicleSeconds": 147,
     "peakCrewed": 3,
-    "revives": 57,
-    "logistics": 880,
-    "built": 9,
-    "completed": 57,
-    "failed": 6,
-    "reassigned": 26,
+    "revives": 59,
+    "logistics": 0,
+    "built": 0,
+    "completed": 59,
+    "failed": 4,
+    "reassigned": 19,
     "gates": 3,
-    "elapsedMs": 668,
-    "heapDeltaMiB": -0.56
+    "elapsedMs": 465,
+    "heapDeltaMiB": -35.43
   },
   {
     "mode": "siege",
@@ -422,29 +422,29 @@
     "group": "light",
     "teamSize": 12,
     "over": true,
-    "seconds": 187,
-    "winner": 0,
-    "reason": "The keep was captured",
+    "seconds": 480,
+    "winner": 1,
+    "reason": "The keep held",
     "captures": [
       22,
       52,
-      137
+      97
     ],
-    "changes": 35,
-    "navFails": 16,
-    "stuckSeconds": 188,
-    "objectiveSeconds": 1176,
-    "vehicleSeconds": 234,
-    "peakCrewed": 3,
-    "revives": 25,
-    "logistics": 0,
-    "built": 0,
-    "completed": 25,
+    "changes": 26,
+    "navFails": 12,
+    "stuckSeconds": 292,
+    "objectiveSeconds": 4411,
+    "vehicleSeconds": 555,
+    "peakCrewed": 4,
+    "revives": 41,
+    "logistics": 440,
+    "built": 2,
+    "completed": 41,
     "failed": 2,
-    "reassigned": 4,
+    "reassigned": 18,
     "gates": 3,
-    "elapsedMs": 575,
-    "heapDeltaMiB": -2.48
+    "elapsedMs": 933,
+    "heapDeltaMiB": 14.05
   },
   {
     "mode": "siege",
@@ -458,24 +458,23 @@
     "reason": "The keep held",
     "captures": [
       23,
-      53,
-      472
+      53
     ],
-    "changes": 29,
+    "changes": 20,
     "navFails": 1,
-    "stuckSeconds": 255,
-    "objectiveSeconds": 5087,
-    "vehicleSeconds": 599,
+    "stuckSeconds": 252,
+    "objectiveSeconds": 5309,
+    "vehicleSeconds": 657,
     "peakCrewed": 3,
-    "revives": 27,
+    "revives": 34,
     "logistics": 0,
     "built": 0,
-    "completed": 27,
-    "failed": 3,
-    "reassigned": 25,
-    "gates": 3,
-    "elapsedMs": 723,
-    "heapDeltaMiB": -17.47
+    "completed": 34,
+    "failed": 1,
+    "reassigned": 29,
+    "gates": 2,
+    "elapsedMs": 706,
+    "heapDeltaMiB": -8.52
   },
   {
     "mode": "siege",
@@ -489,24 +488,24 @@
     "reason": "The keep held",
     "captures": [
       23,
-      68,
-      111
+      46,
+      375
     ],
-    "changes": 27,
-    "navFails": 0,
-    "stuckSeconds": 262,
-    "objectiveSeconds": 4243,
-    "vehicleSeconds": 228,
-    "peakCrewed": 4,
-    "revives": 51,
+    "changes": 37,
+    "navFails": 1,
+    "stuckSeconds": 217,
+    "objectiveSeconds": 4748,
+    "vehicleSeconds": 176,
+    "peakCrewed": 3,
+    "revives": 61,
     "logistics": 440,
-    "built": 6,
-    "completed": 51,
-    "failed": 3,
-    "reassigned": 22,
+    "built": 5,
+    "completed": 61,
+    "failed": 2,
+    "reassigned": 14,
     "gates": 3,
-    "elapsedMs": 603,
-    "heapDeltaMiB": -33.07
+    "elapsedMs": 537,
+    "heapDeltaMiB": -14.37
   },
   {
     "mode": "siege",
@@ -515,29 +514,29 @@
     "group": "airmobile",
     "teamSize": 12,
     "over": true,
-    "seconds": 449,
+    "seconds": 155,
     "winner": 0,
     "reason": "The keep was captured",
     "captures": [
-      23,
+      22,
       46,
-      158
+      88
     ],
-    "changes": 33,
-    "navFails": 1,
-    "stuckSeconds": 263,
-    "objectiveSeconds": 4459,
-    "vehicleSeconds": 178,
+    "changes": 36,
+    "navFails": 0,
+    "stuckSeconds": 82,
+    "objectiveSeconds": 1074,
+    "vehicleSeconds": 176,
     "peakCrewed": 3,
-    "revives": 58,
-    "logistics": 440,
-    "built": 1,
-    "completed": 58,
-    "failed": 5,
-    "reassigned": 24,
+    "revives": 11,
+    "logistics": 0,
+    "built": 0,
+    "completed": 11,
+    "failed": 1,
+    "reassigned": 2,
     "gates": 3,
-    "elapsedMs": 554,
-    "heapDeltaMiB": -75.13
+    "elapsedMs": 211,
+    "heapDeltaMiB": -48.33
   },
   {
     "mode": "convoy",
@@ -564,8 +563,8 @@
     "failed": 1,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 343,
-    "heapDeltaMiB": 43.6
+    "elapsedMs": 276,
+    "heapDeltaMiB": -29.85
   },
   {
     "mode": "convoy",
@@ -592,8 +591,8 @@
     "failed": 0,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 318,
-    "heapDeltaMiB": 21.15
+    "elapsedMs": 250,
+    "heapDeltaMiB": -57.15
   },
   {
     "mode": "koth",
@@ -608,21 +607,21 @@
     "captures": [
       44
     ],
-    "changes": 17,
-    "navFails": 1,
-    "stuckSeconds": 101,
-    "objectiveSeconds": 962,
-    "vehicleSeconds": 793,
+    "changes": 10,
+    "navFails": 2,
+    "stuckSeconds": 141,
+    "objectiveSeconds": 1189,
+    "vehicleSeconds": 748,
     "peakCrewed": 6,
     "revives": 7,
-    "logistics": 955,
-    "built": 8,
+    "logistics": 440,
+    "built": 5,
     "completed": 7,
     "failed": 1,
-    "reassigned": 1,
+    "reassigned": 2,
     "gates": 0,
-    "elapsedMs": 243,
-    "heapDeltaMiB": 13.5
+    "elapsedMs": 225,
+    "heapDeltaMiB": 21.23
   },
   {
     "mode": "koth",
@@ -635,23 +634,23 @@
     "winner": 1,
     "reason": "Time expired",
     "captures": [
-      144
+      194
     ],
-    "changes": 8,
-    "navFails": 0,
-    "stuckSeconds": 69,
-    "objectiveSeconds": 920,
-    "vehicleSeconds": 642,
+    "changes": 13,
+    "navFails": 1,
+    "stuckSeconds": 112,
+    "objectiveSeconds": 790,
+    "vehicleSeconds": 612,
     "peakCrewed": 4,
-    "revives": 4,
+    "revives": 12,
     "logistics": 880,
-    "built": 9,
-    "completed": 4,
-    "failed": 0,
+    "built": 10,
+    "completed": 12,
+    "failed": 2,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 229,
-    "heapDeltaMiB": -59.46
+    "elapsedMs": 187,
+    "heapDeltaMiB": 23.48
   },
   {
     "mode": "tdm",
@@ -665,20 +664,20 @@
     "reason": "Time expired",
     "captures": [],
     "changes": 0,
-    "navFails": 0,
-    "stuckSeconds": 335,
+    "navFails": 2,
+    "stuckSeconds": 284,
     "objectiveSeconds": 0,
-    "vehicleSeconds": 40,
+    "vehicleSeconds": 41,
     "peakCrewed": 1,
-    "revives": 6,
+    "revives": 9,
     "logistics": 1380,
-    "built": 11,
-    "completed": 6,
-    "failed": 2,
-    "reassigned": 2,
+    "built": 10,
+    "completed": 9,
+    "failed": 5,
+    "reassigned": 3,
     "gates": 0,
-    "elapsedMs": 612,
-    "heapDeltaMiB": -61.8
+    "elapsedMs": 415,
+    "heapDeltaMiB": 14.55
   },
   {
     "mode": "tdm",
@@ -693,49 +692,49 @@
     "captures": [],
     "changes": 0,
     "navFails": 5,
-    "stuckSeconds": 263,
+    "stuckSeconds": 257,
     "objectiveSeconds": 0,
-    "vehicleSeconds": 38,
+    "vehicleSeconds": 40,
     "peakCrewed": 1,
-    "revives": 4,
+    "revives": 5,
     "logistics": 970,
-    "built": 12,
-    "completed": 4,
-    "failed": 2,
-    "reassigned": 2,
+    "built": 14,
+    "completed": 5,
+    "failed": 1,
+    "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 586,
-    "heapDeltaMiB": 11.24
+    "elapsedMs": 458,
+    "heapDeltaMiB": -54.56
   },
   {
     "mode": "survival",
     "map": "valley",
     "seed": 93,
     "group": "marines",
-    "wave": 4,
+    "wave": 3,
     "teamSize": 6,
     "over": true,
-    "seconds": 436,
+    "seconds": 373,
     "winner": 1,
     "reason": "Position overrun",
     "captures": [
       0
     ],
-    "changes": 4,
-    "navFails": 0,
-    "stuckSeconds": 276,
-    "objectiveSeconds": 2035,
-    "vehicleSeconds": 415,
+    "changes": 2,
+    "navFails": 1,
+    "stuckSeconds": 187,
+    "objectiveSeconds": 1626,
+    "vehicleSeconds": 383,
     "peakCrewed": 4,
-    "revives": 14,
-    "logistics": 940,
-    "built": 6,
-    "completed": 14,
-    "failed": 2,
-    "reassigned": 5,
+    "revives": 6,
+    "logistics": 440,
+    "built": 5,
+    "completed": 6,
+    "failed": 1,
+    "reassigned": 2,
     "gates": 0,
-    "elapsedMs": 544,
-    "heapDeltaMiB": 41.1
+    "elapsedMs": 296,
+    "heapDeltaMiB": -54.57
   },
   {
     "mode": "survival",
@@ -764,38 +763,38 @@
     "failed": 1,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 75,
-    "heapDeltaMiB": 22.44
+    "elapsedMs": 57,
+    "heapDeltaMiB": 22.99
   },
   {
     "mode": "survival",
     "map": "valley",
     "seed": 203,
     "group": "rangers",
-    "wave": 3,
+    "wave": 2,
     "teamSize": 6,
     "over": true,
-    "seconds": 315,
+    "seconds": 204,
     "winner": 1,
     "reason": "Position overrun",
     "captures": [
       0
     ],
-    "changes": 6,
+    "changes": 5,
     "navFails": 0,
-    "stuckSeconds": 195,
-    "objectiveSeconds": 1405,
-    "vehicleSeconds": 344,
+    "stuckSeconds": 133,
+    "objectiveSeconds": 823,
+    "vehicleSeconds": 257,
     "peakCrewed": 4,
-    "revives": 6,
+    "revives": 4,
     "logistics": 0,
     "built": 0,
-    "completed": 6,
+    "completed": 4,
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 207,
-    "heapDeltaMiB": 0.23
+    "elapsedMs": 121,
+    "heapDeltaMiB": -17.68
   },
   {
     "mode": "sandbox",
@@ -826,8 +825,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 470,
-    "heapDeltaMiB": -15.78
+    "elapsedMs": 345,
+    "heapDeltaMiB": -1.41
   },
   {
     "mode": "sandbox",
@@ -856,8 +855,8 @@
     "failed": 1,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 299,
-    "heapDeltaMiB": 24.73
+    "elapsedMs": 227,
+    "heapDeltaMiB": -54.97
   },
   {
     "mode": "skirmish",
@@ -867,26 +866,26 @@
     "teamSize": 6,
     "over": true,
     "seconds": 300,
-    "winner": 0,
+    "winner": 1,
     "reason": "Time expired",
     "captures": [
       66
     ],
-    "changes": 5,
+    "changes": 11,
     "navFails": 0,
-    "stuckSeconds": 227,
-    "objectiveSeconds": 1539,
+    "stuckSeconds": 266,
+    "objectiveSeconds": 1391,
     "vehicleSeconds": 0,
     "peakCrewed": 0,
-    "revives": 9,
+    "revives": 8,
     "logistics": 0,
     "built": 0,
-    "completed": 9,
-    "failed": 1,
-    "reassigned": 2,
+    "completed": 8,
+    "failed": 7,
+    "reassigned": 3,
     "gates": 0,
-    "elapsedMs": 155,
-    "heapDeltaMiB": 30.98
+    "elapsedMs": 115,
+    "heapDeltaMiB": 36.05
   },
   {
     "mode": "skirmish",
@@ -912,8 +911,8 @@
     "failed": 1,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 144,
-    "heapDeltaMiB": -47.31
+    "elapsedMs": 104,
+    "heapDeltaMiB": -45.8
   },
   {
     "mode": "caches",
@@ -941,8 +940,8 @@
     "failed": 3,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 300,
-    "heapDeltaMiB": 51.8
+    "elapsedMs": 205,
+    "heapDeltaMiB": -26.24
   },
   {
     "mode": "caches",
@@ -971,8 +970,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 200,
-    "heapDeltaMiB": -2.12
+    "elapsedMs": 150,
+    "heapDeltaMiB": -17.32
   },
   {
     "mode": "crowns",
@@ -989,19 +988,19 @@
     ],
     "changes": 3,
     "navFails": 1,
-    "stuckSeconds": 106,
-    "objectiveSeconds": 1360,
+    "stuckSeconds": 97,
+    "objectiveSeconds": 1195,
     "vehicleSeconds": 268,
     "peakCrewed": 6,
-    "revives": 2,
+    "revives": 1,
     "logistics": 0,
     "built": 0,
-    "completed": 2,
+    "completed": 1,
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 353,
-    "heapDeltaMiB": 51.96
+    "elapsedMs": 259,
+    "heapDeltaMiB": -20.64
   },
   {
     "mode": "crowns",
@@ -1029,7 +1028,7 @@
     "failed": 2,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 276,
-    "heapDeltaMiB": -7.06
+    "elapsedMs": 235,
+    "heapDeltaMiB": 13.11
   }
 ]

@@ -201,3 +201,14 @@ it('couriers recheck capacity and site ownership on arrival',()=>{
   m.destroyFob(f,null);run(m,8.2);
   expect(cmd.favour).toBeGreaterThanOrEqual(60);expect(cmd.parcel).toBeUndefined();
 });
+it('reserves one dispatch per outpost and does not spend favour twice',()=>{
+  const m=match(world('valley',undefined,true)),f=outpost(m),cmd=m.commanders[f.team];
+  const truck=m.vehicles.find(v=>v.type==='truck'&&v.team===f.team)!;
+  f.supplies=0;
+  cmd.errand={job:'supply',truck,tx:f.x,tz:f.z};
+  expect(cmd.requestSupport('courier',f.id)).toContain('truck');
+  expect(cmd.favour).toBe(60);
+  cmd.errand=null;
+  expect(cmd.requestSupport('courier',f.id)).toBe('');
+  expect(cmd.orderLogistics('supply',f.x,f.z)).toContain('Courier');
+});
