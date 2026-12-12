@@ -59,3 +59,7 @@ Green Valley supports one short supply spur per side. W/S runs the express, the 
 ## 8f · Cloudberry
 
 Eight-seat airship shares the aerial transport AI with reduced climb and turn rates. 393 tests, typecheck and build passed. Verified lift, hover and disembarkation in simulation and inspected a stepped airborne WebGL 2 render with a passenger. Balloon and cockpit use a simplified collision envelope. Variant-specific audio, complete drills and detailed seating are outstanding.
+
+## 9 · Routes and supply
+
+On failed A* searches that encountered a dynamic closure, agents receive a reachable prefix and retry when navigation changes. F3 shows REROUTE. A general change also affected static footprints on Iron District and scaled maps, so the original local steering fallback remains for those. Support AI shares spare bandages on the existing one-second aura tick. Typecheck, 394 tests, build and stepped Chrome WebGL 2 play render passed. Path tests include a full closure and reopening. No new vertical graph or autonomous recovery jobs.

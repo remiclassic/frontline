@@ -68,7 +68,7 @@ export class DebugOverlay {
         const g = m.objectives[b.goal];
         const leader = m.commanders[s.team]?.leaders[s.squad] === s;
         c.fillStyle = 'rgba(8,10,12,0.72)';
-        const txt = `${b.stuck ? 'STUCK ' : ''}${leader ? '★' : ''}S${s.squad + 1} ${AI_STATE_NAMES[b.state]}${g ? ' →' + g.def.id : ''}${b.order !== 'none' ? ' [' + b.order + ']' : ''} ${b.trait}${b.rogue ? '!' : ''}`;
+        const txt = `${b.partial ? 'REROUTE ' : ''}${b.stuck ? 'STUCK ' : ''}${leader ? '★' : ''}S${s.squad + 1} ${AI_STATE_NAMES[b.state]}${g ? ' →' + g.def.id : ''}${b.order !== 'none' ? ' [' + b.order + ']' : ''} ${b.trait}${b.rogue ? '!' : ''}`;
         const tw = c.measureText(txt).width + 6;
         c.fillRect(p[0] - tw / 2, p[1] - 12, tw, 12);
         c.fillStyle = col; c.fillText(txt, p[0], p[1] - 1);

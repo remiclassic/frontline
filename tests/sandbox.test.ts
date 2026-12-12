@@ -1,3 +1,4 @@
+import { NavGrid } from '../src/world/NavGrid';
 import {test, expect} from 'vitest';
 import {world, match} from './harness';
 import {BRIDGE, riverX} from '../src/world/Layout';
@@ -172,4 +173,12 @@ test('Cloudberry can hover and disembark on landing',()=>{
   v.lift=-1; for(let i=0;i<22;i++) m.update(0.05);
   expect(v.alt).toBeLessThan(1);
   m.exitVehicle(p); expect(p.vehicle).toBeNull();
+});
+test('trapped route stops on reachable side and recovers after removal',()=>{
+  const nav=new NavGrid();
+  const cut=nav.addDynamic(0,0,5,nav.half,0);
+  const path=nav.findPath(-40,0,40,0);
+  expect(path.at(-2)).toBeLessThan(0);
+  nav.removeDynamic(cut);
+  expect(nav.findPath(-40,0,40,0).at(-2)).toBe(40);
 });

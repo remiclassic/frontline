@@ -24,6 +24,7 @@ export class AIBrain {
   strafe = 0; strafeT = 0; crouchNow = false;
   coverX = 0; coverZ = 0; coverT = 0;
   thinkT = Math.random() * 0.3;
+  partial = false;
   stuckT = 0; sx = 0; sz = 0; stuck = 0; sideT = 0; sideDir = 1;
   order: OrderType = 'none'; ox = 0; oz = 0; oObj = -1;
   reviveTarget: Soldier | null = null;
@@ -820,12 +821,13 @@ export class AISystem {
     const d = Math.hypot(tx - s.pos.x, tz - s.pos.z);
     if (d < arrive) { b.mx = b.mz = 0; return true; }
     // something was built or torn down since this route was planned: plan again if the rest of the route now runs into it
-    if (b.navV !== m.nav.version) { b.navV = m.nav.version; if (b.pi < b.path.length && this.routeBlocked(s, b)) { m.nav.invalidations++; b.destX = 1e9; b.repathT = 0; } }
+    if (b.navV !== m.nav.version) { b.navV = m.nav.version; if (b.partial || b.pi < b.path.length && this.routeBlocked(s, b)) { m.nav.invalidations++; b.destX = 1e9; b.repathT = 0; } }
     if ((Math.abs(tx - b.destX) > 3 || Math.abs(tz - b.destZ) > 3 || b.pi >= b.path.length) && t >= b.repathT) {
-      if (d < 7) { b.path.length = 0; b.path.push(tx, tz); b.pi = 0; b.destX = tx; b.destZ = tz; }
+      if (d < 7 && !b.partial) { b.partial=false; b.path.length = 0; b.path.push(tx, tz); b.pi = 0; b.destX = tx; b.destZ = tz; }
       else if (this.budget > 0) {
         this.budget--;
         b.path = m.nav.findPath(s.pos.x, s.pos.z, tx, tz);
+        b.partial = m.nav.lastPartial;
         b.pi = 0; b.destX = tx; b.destZ = tz;
         b.repathT = t + rand(1.2, 2.2);
       }
@@ -834,6 +836,10 @@ export class AISystem {
     while (b.pi < b.path.length) {
       wx = b.path[b.pi]; wz = b.path[b.pi + 1];
       if (Math.hypot(wx - s.pos.x, wz - s.pos.z) < 1.9 && b.pi < b.path.length - 2) b.pi += 2; else break;
+    }
+    if (b.partial && b.pi >= b.path.length-2 && Math.hypot(wx-s.pos.x,wz-s.pos.z)<2) {
+      b.mx=b.mz=0; b.destX=1e9;
+      return false;
     }
     if (b.pi >= b.path.length) { wx = tx; wz = tz; }
     const dx = wx - s.pos.x, dz = wz - s.pos.z, l = Math.hypot(dx, dz) || 1;

@@ -225,8 +225,10 @@ export class NavGrid {
   }
 
   /** A* path as flat [x0, z0, x1, z1, ...] waypoints (excluding the start). */
+  lastPartial = false;
   findPath(sx: number, sz: number, tx: number, tz: number, vehicle = false): number[] {
     this.cur = vehicle ? this.wide() : this.blocked;
+    this.lastPartial=false;
     try { return this.search(sx, sz, tx, tz); } finally { this.cur = this.blocked; }
   }
 
@@ -241,7 +243,9 @@ export class NavGrid {
     this.heap.length = 0;
     g[start] = 0; parent[start] = -1; mark[start] = run; f[start] = 0;
     this.push(start);
-    let found = false, expanded = 0;
+    let hitClosure=false;
+    let found = false, expanded = 0, closest = start;
+    let best = (si-ti)**2+(sj-tj)**2;
     const cap = this.cur === this.blocked ? Math.max(9000, (this.N * this.N) >> 3) : this.N * this.N;
     while (this.heap.length && expanded < cap) {
       const k = this.pop();
@@ -250,12 +254,17 @@ export class NavGrid {
       if (k === goal) { found = true; break; }
       expanded++;
       const ki = k % this.N, kj = (k / this.N) | 0;
+      const remaining = (ki-ti)**2+(kj-tj)**2;
+      if (remaining<best) { best=remaining; closest=k; }
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue;
         const ni = ki + di, nj = kj + dj;
         if (ni < 0 || nj < 0 || ni >= this.N || nj >= this.N) continue;
         const nk = nj * this.N + ni;
-        if (blocked[nk] || closed[nk] === run) continue;
+        if (blocked[nk] || closed[nk] === run) {
+          if (this.dyn?.[nk]) hitClosure=true;
+          continue;
+        }
         if (di && dj && (blocked[kj * this.N + ni] || blocked[nj * this.N + ki])) continue;
         const ng = g[k] + (di && dj ? SQRT2 : 1) * cost[nk];
         if (mark[nk] !== run || ng < g[nk]) {
@@ -266,9 +275,16 @@ export class NavGrid {
         }
       }
     }
-    if (!found) return [tx, tz];
+    // A search cut short by a closure or its node budget may only promise a reachable prefix.
+    if (!found) {
+      // Static footprints approximate passable doors and narrow streets. Keep their local steering fallback.
+      if (!hitClosure) return [tx,tz];
+      this.lastPartial=true;
+      if (closest===start) return [sx,sz];
+      tx=this.cx(closest%this.N); tz=this.cx((closest/this.N)|0);
+    }
     const cells: number[] = [];
-    for (let k = goal; k !== -1 && k !== start; k = parent[k]) cells.push(k);
+    for (let k = found ? goal : closest; k !== -1 && k !== start; k = parent[k]) cells.push(k);
     cells.reverse();
     // string-pull
     const out: number[] = [];

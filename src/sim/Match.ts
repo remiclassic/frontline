@@ -1871,6 +1871,13 @@ export class Match {
           s.medSupply = Math.min(MEDICAL.supply, s.medSupply + 1.2); // AI medics restock a little as they go, so they never need managing
           for (const m of this.teams[s.team]) if (m !== s && m.state === 'alive' && (m.hp < 100 || m.bleed) && m.dist2(s) < 20) { if (this.kitHeal(s, m, 14) > 0) s.score += 2; }
         } else if (s.cls === 'support') {
+          if (s.bandages>1 && !s.swimming && !s.climbing) {
+            const mate=this.teams[s.team].find(q=>q.squad===s.squad && q.state==='alive' && !q.vehicle && !q.bandages && q.pos.distanceToSquared(s.pos)<16);
+            if (mate && this.changeStock(mate,'bandage',1)) {
+              s.bandages--;
+              if (mate.isPlayer) this.notice(s.name+' shared a bandage');
+            }
+          }
           for (const m of this.teams[s.team]) if (m.isPlayer && m.state === 'alive' && m.dist2(s) < 16 && Math.random() < 0.35) this.resupply(m);
         }
       }
