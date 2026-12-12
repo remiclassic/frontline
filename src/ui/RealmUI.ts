@@ -2,7 +2,7 @@ import { WOODLAND, CULTURE } from '../render/creatures/Culture';
 import { FACTIONS, FACTION_IDS, insigniaSvg, type FactionId } from '../sim/Factions';
 import { BATTLEGROUPS, battlegroupsFor } from '../sim/Battlegroups';
 import { MAPS } from '../world/maps';
-import { targets, regions, found, readRealm, saveRealm, plan, resolveTurn, odds, bonus, fate, keeps, battlefield, type Realm } from '../core/Realm';
+import { targets, regions, found, archiveDamaged, realmKey, readRealm, saveRealm, plan, resolveTurn, odds, bonus, fate, keeps, battlefield, type Realm } from '../core/Realm';
 import type { Game } from '../Game';
 
 const faction=(id:FactionId)=>WOODLAND?CULTURE[id].name:FACTIONS[id].name;
@@ -21,6 +21,7 @@ export class RealmUI {
   slot=0;
   target=-1;
   group='combined';
+  private damaged:string|null=null;
   private confirm='';
   private note='';
   private shown:Realm|null=null;
@@ -30,6 +31,9 @@ export class RealmUI {
     this.note='';
     if(act==='realm-return'){this.slot=g.expedition!.slot;g.quit();this.target=-1;}
     if(act==='realm-slot'){this.slot=Number(v);this.target=-1;this.group='combined';}
+    if(act==='realm-archive'&&this.confirm===act&&this.damaged!==null){
+      this.note=archiveDamaged(this.slot,this.damaged)?'Original saved in local backups. Choose a kingdom.':'Slot changed or storage full. Check your saves.';
+    }
     if(act==='realm-new'&&FACTION_IDS.includes(v as FactionId)){
       if(!saveRealm(this.slot,found(v as FactionId),null))this.note='Could not create this save. Check browser storage.';
     }
@@ -46,7 +50,11 @@ export class RealmUI {
         g.ui.closeModal();g.choice.team=e.team;
         g.startMatch(false,false,battlefield(e),null,e);return;
       }
-      if(!saveRealm(this.slot,resolveTurn(e,Math.random()*100<odds(e)?1:-1),r)) this.note='Result unsaved. Check storage or another open tab.';
+      const next=resolveTurn(e,Math.random()*100<odds(e)?1:-1);
+      if(!saveRealm(this.slot,next,r)){
+        this.note='Result unsaved. Check storage or another open tab.';
+        g.audio.deny();
+      }else g.audio.realmTurn(next.result,!!fate(next));
       this.target=-1;
     }else this.confirm=this.confirm===act?'':act;
     g.ui.openModal('realm');
@@ -54,10 +62,19 @@ export class RealmUI {
   render(){
     const btn=(a:string,v:string|number,label:string,selected=false)=>`<button class="btn ${selected?'primary':''}" data-act="realm-${a}" data-v="${v}">${label}</button>`;
     const tabs=[0,1,2].map(i=>btn('slot',i,'Slot '+(i+1),this.slot===i)).join('');
-    const top=`<div class="realmRow">${tabs}<strong role="status">${this.note}</strong></div>`;
-    try {this.shown=readRealm(this.slot);}catch{this.shown=null;return top+'Unable to read this slot. Check storage or restore a backup.';}
+    const top=`<h2>GRAND CAMPAIGN<span class="realmSlots">${tabs}</span><button class="ghost" data-act="close">CLOSE</button></h2><strong role="status">${this.note}</strong>`;
+    try {this.shown=readRealm(this.slot);this.damaged=null;}catch{
+      this.shown=null;
+      let raw;
+      try {raw=localStorage.getItem(realmKey(this.slot));}catch{return top+'Storage unavailable. Check your browser settings.';}
+      if(raw!==this.damaged)this.confirm='';
+      this.damaged=raw;
+      return top+'<p>This slot is unreadable. Restore a backup or keep the damaged data in a separate local archive and free the slot.</p>'+
+        btn('archive',0,this.confirm==='realm-archive'?'Confirm archive':'Archive and free slot');
+    }
     const r=this.shown;
     if(!r)return top+`<p>Choose your kingdom. Hold all three castles to win. Each battle saves on this device.</p><div class="opgrid">${FACTION_IDS.map(id=>btn('new',id,insigniaSvg(FACTIONS[id],22)+' '+faction(id))).join('')}</div>`;
+    if(r.stores<3)this.group='combined';
     const open=targets(r),own=faction(r.faction),enemy=faction(r.rival);
     if(!open.includes(this.target))this.target=open[0]??-1;
     const i=this.target,e=i>=0?plan(this.slot,r,i,this.group):null;
@@ -67,11 +84,12 @@ export class RealmUI {
     }).join('');
     const detail=e?`<b>${e.team?'DEFEND':'ADVANCE'} · ${name(i)}</b>
       <div class="realmRow">${btn('go',0,'Play battle',true)}${btn('auto',0,this.confirm==='realm-auto'?'Confirm roll':'Auto · '+odds(e)+'%')}</div>
-      <label>Force <select id="realmGroup">${battlegroupsFor(r.faction).map(id=>`<option value="${id}" ${id===e.group?'selected':''} ${id!=='combined'&&r.stores<3?'disabled':''}>${BATTLEGROUPS[id].name} · ${id==='combined'?'Free':'3 stores'}</option>`).join('')}</select></label>
+      ${this.confirm==='realm-auto'?'<small>Spend '+(e.group==='combined'?0:3)+' stores and advance one turn. No career XP.</small>':''}
+      <label class="realmForce">Force <select id="realmGroup">${battlegroupsFor(r.faction).map(id=>`<option value="${id}" ${id===e.group?'selected':''} ${id!=='combined'&&r.stores<3?'disabled':''}>${BATTLEGROUPS[id].name} · ${id==='combined'?'Free':'3 stores'}</option>`).join('')}</select></label>
       <p>${e.team&&keeps.includes(i)?'Unlimited defense': '+'+bonus(e)+' tickets'} · ${BATTLEGROUPS[e.group].desc}</p>`:`<b>${fate(r)} · ${r.wins} battles won</b>`;
     return top+`<div class="realmRow"><b>${own}</b> Turn ${r.turn} · Army ${r.army} · Stores ${r.stores}/12 · Castles ${keeps.filter(j=>r.held.includes(j)).length}/3</div>
       <div class="realmGrid"><div class="atlas">${atlas}${map}</div><div>${detail}</div></div>
-      <p role="status">${r.last>=0?name(r.last)+' · '+(r.result===1?'Won':r.result?'Lost':'Draw')+' · ':''}${r.threat>=0?'Rival advance! Defend '+name(r.threat):'Hold all three castles to win.'} The coast and Iron District each earn one extra store per turn.</p>
+      <p role="status">${r.last>=0?name(r.last)+' · '+(r.result===1?'Won':r.result?'Lost':'Draw')+' · ':''}${r.threat>=0?enemy+' advances! Defend '+name(r.threat):fate(r)?'Campaign finished.':'Hold all three castles to win.'} ${fate(r)?'':'The coast and Iron District each earn one extra store per turn.'}</p>
       ${btn('reset',0,this.confirm==='realm-reset'?'Confirm restart':'Restart kingdom')}`;
   }
 }

@@ -1247,9 +1247,18 @@ export class Game {
     }
   }
 
+  private readonly settled = new WeakSet<Match>();
   private finishMatch(m: Match) {
+    if(this.settled.has(m))return;
+    this.settled.add(m);
+    if(this.expedition){
+      const e=this.expedition;
+      this.realmSaved=saveRealm(e.slot,resolveTurn(e,m.winner===e.team?1:m.winner<0?0:-1),e.realm);
+      if(this.realmSaved&&this.settings.data.companions) companions(m,'realm-'+e.realm.id,e.realm.turn,true);
+    }
+    const accepted=!this.testing&&(!this.expedition||this.realmSaved);
     const p = m.player, st = this.settings.stats;
-    if (!this.testing) {
+    if (accepted) {
       st.matches++;
       if (m.winner === p.team) st.wins++; else if (m.winner >= 0) st.losses++;
       st.kills += p.kills; st.deaths += p.deaths; st.revives += p.revives; st.captures += p.captures;
@@ -1258,15 +1267,10 @@ export class Game {
       this.settings.saveStats();
     }
     let earned: ReturnType<Career['record']> | null = null;
-    if (!m.opts.training && !this.testing && p.spawnCount > 0) {
+    if (!m.opts.training && accepted && p.spawnCount > 0) {
       const top = m.teams[p.team].every((s) => s.score <= p.score);
       const sum: MatchSummary = { mode: m.battle.mode, result: m.winner === p.team ? 'win' : m.winner < 0 ? 'draw' : 'loss', cls: p.cls, score: p.score, kills: p.kills, deaths: p.deaths, revives: p.revives, captures: p.captures, logistics: p.logistics, built: p.built, leadership: p.leadership, topOfTeam: top, seconds: m.time, map: this.mapId, events: p.eventsDone, faction:this.active.factions?.[p.team], campaign:!!(this.expedition||this.operation) };
       earned = this.career.record(sum);
-    }
-    if(this.expedition){
-      const e=this.expedition;
-      this.realmSaved=saveRealm(e.slot,resolveTurn(e,m.winner===e.team?1:m.winner<0?0:-1),e.realm);
-      if(this.realmSaved&&this.settings.data.companions) companions(m,'realm-'+e.realm.id,e.realm.turn,true);
     }
     // an operation mission moves the operation on, whether or not it was won
     this.ui.ops.last = null;

@@ -326,6 +326,14 @@ export class Match {
 
   // ------------------------------------------------------------------ spawning
 
+  private vehicleAtSpawn(x:number,y:number,z:number) {
+    return this.vehicles.some(v=>{
+      if(!v.alive || y>v.pos.y+v.spec.height+0.5 || y+2<v.pos.y)return false;
+      const dx=x-v.pos.x,dz=z-v.pos.z,c=Math.cos(v.yaw),sin=Math.sin(v.yaw);
+      return Math.abs(dx*c-dz*sin)<v.spec.hx+0.9 && Math.abs(dx*sin+dz*c)<v.spec.hz+0.9;
+    });
+  }
+
   spawn(s: Soldier, key: string) {
     const pts = this.spawnPoints(s.team);
     const pt = pts.find((p) => p.key === key && p.ok) ?? pts[0];
@@ -340,6 +348,19 @@ export class Match {
     _p.x = x; _p.z = z;
     const y = this.terrain.heightAt(x, z);
     this.col.resolveCircle(_p, 0.45, y, 1.7);
+    // Parked vehicles aren't part of the static nav grid. Walk outward without consuming extra RNG.
+    if(this.vehicleAtSpawn(_p.x,this.terrain.heightAt(_p.x,_p.z),_p.z)){
+      const ox=_p.x,oz=_p.z;
+      for(let i=0;i<64;i++){
+        const a=i*2.399963,r=1.5+Math.floor(i/8)*1.5;
+        x=ox+r*Math.cos(a);z=oz+r*Math.sin(a);
+        if(this.nav.isBlocked(x,z))continue;
+        _p.x=x;_p.z=z;
+        this.col.resolveCircle(_p,0.45,this.terrain.heightAt(x,z),1.7);
+        if(!this.nav.isBlocked(_p.x,_p.z)&&!this.vehicleAtSpawn(_p.x,this.terrain.heightAt(_p.x,_p.z),_p.z))break;
+        _p.x=ox;_p.z=oz;
+      }
+    }
     s.pos.set(_p.x, this.terrain.heightAt(_p.x, _p.z), _p.z);
     s.yaw = Math.atan2(-(0 - s.pos.x), -(0 - s.pos.z)) + rand(-0.3, 0.3);
     s.pitch = 0;

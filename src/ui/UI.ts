@@ -507,7 +507,7 @@ export class UI {
       $('modal').classList.add('show');return;
     }
     if(kind==='realm'){
-      box.innerHTML=head('GRAND CAMPAIGN')+this.realm.render();
+      box.innerHTML=this.realm.render();
       $('modal').classList.add('show');
       box.querySelector<HTMLSelectElement>('#realmGroup')?.addEventListener('change',e=>this.realm.action(g,'realm-group',(e.target as HTMLSelectElement).value));
       return;

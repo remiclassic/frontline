@@ -33,3 +33,6 @@ Repeated all 42 rounds after the driver delivery changes on c250c1b. The result 
 
 ## 9B · Full AI rotation
 Oakheart, Frostwatch and Sunstone each had one attacking victory and one timed defense in two 12v12 trials. Three gate transitions were recorded in each. Frostwatch 93 triggered 16 navigation recoveries. See [raw outcomes](phase9b/matches.json). Two trials per layout cannot establish fairness or coverage of every room.
+
+## 0.9.5-alpha retest
+Final 12v12 samples, seeds 93 and 124 respectively, finished at 117 and 480 seconds on Oakheart, 480 and 312 on Frostwatch, 480 and 155 on Sunstone. All six had three gate transitions. The maximum recovery count was 12 in Frostwatch 93. One win per side per map is a small sample. A touch campaign exposed a [deployment inside a hull](phase9b/spawn-before.png). The [retest](phase9b/frostwatch.png) plus 240 automated deployments cover a bounded search around parked hulls. Fully packed zones may still exhaust the search.

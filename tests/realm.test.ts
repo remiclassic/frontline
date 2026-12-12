@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest';
-import { found, battlefield, validRealm, resolveTurn, plan, fate, targets, saveRealm, readRealm } from '../src/core/Realm';
+import { found, archiveDamaged, realmKey, battlefield, validRealm, resolveTurn, plan, fate, targets, saveRealm, readRealm } from '../src/core/Realm';
 import { importSaves } from '../src/core/SaveData';
 import { FACTION_IDS } from '../src/sim/Factions';
 import { MAPS } from '../src/world/maps';
@@ -45,4 +45,16 @@ it('rejects stale updates, bad regions and partial imports',()=>{
   expect(restore({'frontline.realm.1.0':JSON.stringify(found('aurora')),'frontline.x':'{}','frontline.full':'{}'}).ok).toBe(false);
   expect(readRealm(0,s)).toEqual(r);
   expect(data.size).toBe(1);
+});
+it('only releases a damaged kingdom after a verified copy and guards other tabs',()=>{
+  const key=realmKey(0), data=new Map([[key,'bad']]);
+  const s={getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>data.set(k,v),removeItem:(k:string)=>data.delete(k)};
+  expect(archiveDamaged(0,'old',s)).toBe(false);
+  expect(archiveDamaged(0,'bad',{...s,setItem:()=>{throw Error('full');}})).toBe(false);
+  expect(data.get(key)).toBe('bad');
+  expect(archiveDamaged(0,'bad',s)).toBe(true);
+  expect(readRealm(0,s)).toBeNull();
+  expect(JSON.parse([...data.values()][0]).raw).toBe('bad');
+  expect(saveRealm(0,found('karst'),null,s)).toBe(true);
+  expect(archiveDamaged(0,data.get(key)!,s)).toBe(false);
 });

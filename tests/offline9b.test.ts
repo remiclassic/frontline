@@ -43,3 +43,19 @@ test('remote towing reservations prevent abandoned vehicles from snapping back t
   expect(rig.tow===truck).toBe(true);
   cleanup(w,m);
 });
+test('Frostwatch HQ deployment clears parked vehicle hulls on both teams',()=>{
+  const w=world('frostwatch',undefined,true);
+  for(const team of [0,1]){
+    seed(93);
+    const m=match(w,{mode:'siege',teamSize:12,vehicles:true},{team});
+    expect(m.vehicles.length).toBeGreaterThan(0);
+    for(let i=0;i<120;i++){
+      m.spawn(m.player,'hq');
+      for(const v of m.vehicles){
+        const d=m.player.pos.clone().sub(v.pos),c=Math.cos(v.yaw),s=Math.sin(v.yaw);
+        expect(Math.abs(d.x*c-d.z*s)>v.spec.hx+0.4||Math.abs(d.x*s+d.z*c)>v.spec.hz+0.4||d.y>v.spec.height+0.5||d.y< -2).toBe(true);
+      }
+    }
+    cleanup(w,m);
+  }
+});

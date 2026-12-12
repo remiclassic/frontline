@@ -679,3 +679,26 @@ body:not(.touch) #hud:has(#vehHud:not(.hidden)) #prompt {
 .guideFilter {display:flex;align-items:center;gap:10px;margin:10px 0}
 .guideFilter input {flex:1;min-width:0;min-height:42px;font-size:16px}
 #modalBox:is([data-page=howto],[data-page=training]) [hidden] {display:none!important}
+
+@media (orientation:landscape) and (min-width:560px) and (max-height:480px) {
+  #modalBox[data-page=realm] .realmGrid {grid-template-columns:minmax(0,1.55fr) minmax(205px,1fr);gap:10px}
+  #modalBox[data-page=realm] .realmRow {gap:5px;margin:4px 0}
+  #modalBox[data-page=realm] .btn {padding:6px 9px}
+  #modalBox[data-page=realm] .atlas {min-height:154px}
+  #modalBox[data-page=realm] .atlas button {margin:3px;min-width:0;min-height:44px;padding:2px}
+  #modalBox[data-page=realm] .atlas small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #modalBox[data-page=realm] p {margin:5px 0}
+  #modalBox[data-page=realm] select {min-height:40px}
+}
+#modalBox[data-page=realm] > h2 {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#modalBox[data-page=realm] .realmSlots {display:flex;gap:5px;margin-inline:auto}
+#modalBox[data-page=realm] .realmSlots button {min-width:52px;margin:0}
+#modalBox[data-page=realm] .realmForce {display:block}
+@media(max-height:360px) and (orientation:landscape){
+  #modalBox[data-page=realm] .realmGrid {font-size:13px;line-height:1.2}
+  #modalBox[data-page=realm] .realmForce {display:flex;align-items:center;gap:6px}
+  #modalBox[data-page=realm] .realmForce select {min-width:0}
+}
+@media(max-width:540px) {
+  #modalBox[data-page=realm] .realmSlots {order:1;width:100%;justify-content:center}
+}

@@ -45,6 +45,21 @@ export function saveRealm(slot:number,r:Realm,previous:Realm|null,store?:Store){
     (store??localStorage).setItem(realmKey(slot),JSON.stringify(r));return true;
   } catch {return false;}
 }
+/** Copy unreadable data into the normal backup export before releasing a slot. */
+export function archiveDamaged(slot:number,expected:string,store?:Store & Pick<Storage,'removeItem'>) {
+  try {
+    const s=store??localStorage, key=realmKey(slot);
+    if(s.getItem(key)!==expected)return false;
+    try { if(validRealm(JSON.parse(expected)))return false; } catch { /* malformed JSON */ }
+    const archive='frontline.recovery.'+slot+'.'+Date.now();
+    if(s.getItem(archive)!==null)return false;
+    const copy=JSON.stringify({slot,raw:expected});
+    s.setItem(archive,copy);
+    if(s.getItem(archive)!==copy||s.getItem(key)!==expected)return false;
+    s.removeItem(key);
+    return true;
+  } catch { return false; }
+}
 export function plan(slot:number,realm:Realm,target:number,group:string):Expedition{
   if(!targets(realm).includes(target))throw Error('Unavailable region');
   return {slot,realm,target,team:realm.threat===target?1:0,group:realm.stores>=3?bgFor(group,realm.faction).id:'combined'};

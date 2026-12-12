@@ -228,3 +228,10 @@ These are pending human checks. Use a separate profile for scripted self-tests.
 - [ ] Listen to the campaign cue and verify audio sliders. Check character lines, faction reputation and unlocks. Inspect movement, clipping, weather previews, PNG exports and resuming play.
 - [ ] Seek through a full replay, advance a playlist through difficulty changes and run ten rounds while monitoring memory.
 - [ ] Capture visible 1080p frame pacing and sustained mobile thermal behavior. Compare WebGPU and WebGL 2. Keep large sizes experimental.
+
+## Phase 9B · Remaining human sign-off
+- [ ] Finish full matches on each castle as both sides. Observe gate transitions, interior rescues, vehicle exits and route recovery, especially Frostwatch.
+- [ ] Play five campaign battles without forcing outcomes. Resume a slot after a browser restart. Verify the opponent, costs, specialized force fallback, bonds, win and defeat cues.
+- [ ] On iPhone Safari and Android Chrome verify landscape safe areas, three simultaneous touches, rotation, interrupted play, photo export and small-screen dialogs. Check 640 × 320 or comparable short viewports.
+- [ ] Try controller-only, keyboard-only, reduced motion, contrast and muted play. Listen for repeated or overlapping audio. Judge passenger clearance and gait transitions on all rigs.
+- [ ] Run long 20v20 and experimental larger games. Record thermals, memory and frame pacing across repeated sessions. Use disposable profiles for quota and interrupted restore tests.

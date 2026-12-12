@@ -334,6 +334,10 @@ export class AudioManager {
   horn() {
     for (const f of [294,370]) this.tone('sfx','triangle',f,f*0.98,0.36,0.18);
   }
+  realmTurn(result:number,final:boolean){
+    const notes=result>0?[294,370,440,587]:[392,330,294,220];
+    notes.slice(0,final?4:2).forEach((f,i)=>this.tone('ui','triangle',f,f,final?0.5:0.24,0.063,i*0.14));
+  }
   kingdom(){
     [293.66,440,392,587.33].forEach((f,i)=>{
       this.tone('ui','triangle',f,f,0.48,0.067,i*0.16);

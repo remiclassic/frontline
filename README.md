@@ -4,7 +4,9 @@ A single-player tactical battlefield game that runs in the browser. Three.js on 
 fallback, TypeScript, Vite. No backend: everything is static files, and all art and sound is generated at
 run time.
 
-## 0.9.0-alpha · Woodland Realms
+## 0.9.5-alpha · Woodland Realms — Offline Completion
+
+See [Phase 9B results](docs/PHASE9B.md) and [remaining tests](docs/NEXT_ITERATION.md). This local alpha still needs human playtesting.
 
 This is a local offline playtest. See [Phase 9](docs/PHASE9.md) for scope, measurements and remaining checks. Older descriptions below cover the earlier public alpha.
 

@@ -1,3 +1,3 @@
 /** Shown on the menu, the loading screen and in exported saves and benchmark reports. */
-export const VERSION = '0.9.0-alpha';
-export const VERSION_NAME = 'Woodland Realms';
+export const VERSION = '0.9.5-alpha';
+export const VERSION_NAME = 'Woodland Realms — Offline Completion';
