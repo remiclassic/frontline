@@ -39,6 +39,42 @@ The fourth pass excluded physically impossible automatic trips. Four completed r
 
 The 57 targeted tests passed, including pickup, rescue on stairs, interruption and release, three loaded tow lanes with a stretched cable, and a test of stabilization extending the pickup window while a human override remains available. The full standard rotation still contains five unresolved approaches. One followed a Frostwatch outdoor detour. Two pairs stalled in Valley near (-132, -32) and (-13, -8). Standard-rotation rescue completions changed from 466 to 469, medical transport from six to two, supply from one to zero, engineering from six to zero and outpost construction from 43 to 35. In particular, a truck returning without ever delivering does not count as a successful trip. No guarantee of deadlock-free play is implied.
 
+## Investigation after pass four
+
+At (-132, -32) the coarse path went directly through an intact 1.05 m fence. The bounded local search could not find a closer point from inside the fenced area. A controlled Valley rescue failed before the fix. A stalled responder can now clear a low fence using the player vault impulse, stamina cost, gravity, collision and landing checks. It still uses normal paths for other movement. The test verifies sustained airborne movement and bounds displacement per step. No object or waypoint is removed to obtain success.
+
+Drivers previously waited for the selected casualty to move out of the road. They now brake for pickup and preserve existing care in an emergency. Pass five tested this with the fence fix. The sixth pass also checked automatic pickup routes using at most two searches per dispatch scan, reused a selected path, and recorded cleared vehicle waypoints under the original hard deadline.
+
+| Rotation | Scored endings | No progress | Stalled transports | Interrupted returns | Empty returns |
+|---|---:|---:|---:|---:|---:|
+| Fifth | 33/33 | 0 | 6 | 1 | 0 |
+| Sixth | 33/33 | 0 | 2 | 1 | 0 |
+| Extra fourth | 33/33 | 12 | 1 | 0 | 1 |
+| Extra sixth | 33/33 | 6 | 0 | 0 | 0 |
+
+| Natural runs | Demand | Eligible | Dispatches | Completed | Moving | At service | Cancelled | Failed | Unfinished | Connections lost |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Medical fifth | 751 | 45 | 45 | 11 | 8 | 5 | 26 | 7 | 1 | — |
+| Recovery fifth | 47 | 31 | 31 | 5 | 4 | 4 | 18 | 5 | 3 | 0 |
+| Medical sixth | 745 | 34 | 34 | 7 | 3 | 2 | 25 | 1 | 1 | — |
+| Recovery sixth | 49 | 29 | 29 | 9 | 8 | 8 | 14 | 3 | 3 | 0 |
+| Medical extra fourth | 757 | 44 | 44 | 6 | 5 | 3 | 34 | 1 | 3 | — |
+| Recovery extra fourth | 50 | 19 | 19 | 4 | 3 | 3 | 8 | 4 | 3 | 0 |
+| Medical extra sixth | 748 | 44 | 44 | 11 | 11 | 1 | 27 | 4 | 2 | — |
+| Recovery extra sixth | 40 | 17 | 17 | 2 | 2 | 2 | 9 | 4 | 2 | 0 |
+
+EXTRA_SEEDS=1 runs a second group. The rotation adds 326 to each original seed, preserving group and faction selections. Natural dispatch uses seeds 419, 521, 637 and 809 at both sizes. Extra fourth was recorded before the new movement and pickup changes.
+
+The last controlled test starts a casualty in an ambulance's aid radius but beyond boarding reach. On the first simulation tick, an entering driver's position could still be beside the vehicle. Pickup now independently checks vehicle distance, so aid can continue in place. Tests also cover a low ceiling that prevents vaulting, and six Valley approach pairs. Test outcomes use actual task records, movement, seat state and treatment completion.
+
+## Final results
+
+The final pickup-distance correction passed 65 targeted tests across eight files. The final and extra runs repeated the sixth-pass aggregate counts in both tables. Use the final/ and extra/ directories for the latest raw evidence. All 66 scored matches reached an ending. Four sandboxes reached their observation limit.
+
+Across both rotations, no-progress failures fell from 17 in the paired fourth passes to six. The original 35 sessions had none. The extra set still had six. Two medical approaches stalled across both sets and one supply return was interrupted.
+
+Across the two sets of eight dispatch matches, medical completions rose from 11 to 18, including 14 rides compared with ten. Only three reached a treatment area compared with seven previously. Recovery completions fell from 14 to 11, including ten loaded trips compared with twelve. The original group improved medical completions from five to seven but lost one recovery. The extra group accounted for most of the medical gain. The vehicle service trade-offs remain open. There were no recorded cable losses in either final set. These seeded comparisons are sensitive to other changes in the simulation and world.
+
 ## Reproduction
 
 Run `npx vitest run --config tools/vitest.balance.config.ts tools/offline.sim.ts tools/reliability.sim.ts`. Set TRACE=true for diagnostic traces and PASS to a new lowercase directory name. The default output is final. The historical Phase 10 folder is never written by these tools.
