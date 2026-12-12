@@ -40,6 +40,7 @@ export class DynamicWorld {
     deck.col=world.addBox(deck.x+Math.sin(deck.yaw)*offset,deck.z+Math.cos(deck.yaw)*offset,
       3.75,down?3.78:0.14,deck.yaw,deck.y-0.25,deck.y+(down?0.19:7.58),MAT_WOOD);
   }
+  readonly pedestals=new Set<Collider>();
   readonly wrecks=new Map<number,{col:Collider;nav:number[]}>();
   sections: Section[] = [];
   section(col: ColliderWorld, kind: Section['kind'], x:number, y:number, z:number, yaw:number, w:number,h:number,d:number,color:number) {
@@ -105,7 +106,9 @@ export class DynamicWorld {
   /** Put everything back the way the map was built. Returns true when anything had changed. */
   reset(col: ColliderWorld): boolean {
     for (const f of this.fixtures) { f.lit=true; f.stock=3; }
-    let changed = this.wrecks.size>0;
+    let changed = this.wrecks.size>0 || this.pedestals.size>0;
+    for(const c of this.pedestals) col.remove(c);
+    this.pedestals.clear();
     for (const wreck of this.wrecks.values()) col.remove(wreck.col);
     this.wrecks.clear();
     for (const b of this.sections) {

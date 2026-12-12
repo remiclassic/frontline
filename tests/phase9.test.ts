@@ -42,3 +42,33 @@ test('reinforcement waves synchronize losses and a single muster advances only e
   expect(cmd.requestSupport('muster')).not.toBe('');
   expect(cmd.favour).toBe(30);
 });
+test('Skirmish has one site, rapid redeployment and no fleet',()=>{
+  const m=match(world('valley'),{mode:'skirmish',minutes:15,vehicles:true}),p=m.player;
+  expect(m.vehicles).toHaveLength(0);expect(m.objectives).toHaveLength(1);
+  expect(m.duration).toBe(300);m.spawn(p,'hq');m.kill(p);expect(p.respawnT).toBe(3);
+});
+
+test('Hidden Supplies keeps search state per team and rewards nearby scouts',()=>{
+  const w=world('valley'),m=match(w,{mode:'caches',seed:71},{cls:'scout'}),p=m.player;
+  const o=m.objectives[0];m.spawn(p,'hq');p.pos.x=o.def.x+o.def.r+20;p.pos.z=o.def.z;
+  expect(m.known(o,p.team)).toBe(false);m.mode.tick(m,2);expect(m.known(o,p.team)).toBe(false);
+  m.mode.tick(m,0.6);expect(m.known(o,p.team)).toBe(true);expect(m.known(o,1-p.team)).toBe(false);
+  cleanup(w,m);
+  expect(match(w,{mode:'caches',seed:71}).objectives.map(q=>q.defIdx)).toEqual(m.objectives.map(q=>q.defIdx));
+});
+
+test.each(['valley','oakheart'])('%s sequential crowns clear blockers and reset cleanly',id=>{
+  const w=world(id,undefined,true),m=match(w,{mode:'crowns',events:false,vehicles:false});
+  expect(m.dyn.pedestals.size).toBeGreaterThan(0);
+  expect(m.mode.canCapture(m,m.objectives[m.chain[1]],0)).toBe(false);
+  for(const index of m.chain){
+    const o=m.objectives[index],b=o.crown!;
+    expect(m.mode.canCapture(m,o,0)).toBe(true);
+    o.owner=0;m.ev.emit('capture',{obj:o,team:0,prev:-1});
+    expect(b.broken).toBe(true);if(b.col)expect(m.col.all).not.toContain(b.col);
+  }
+  expect(m.mode.verdict(m)?.winner).toBe(0);
+  cleanup(w,m);const fresh=match(w,{mode:'crowns'});const old=[...fresh.dyn.pedestals];
+  cleanup(w,fresh);match(w);
+  for(const block of old)expect(w.col.all).not.toContain(block);
+});

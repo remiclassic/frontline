@@ -460,6 +460,7 @@ export class VehicleView {
 /** Mirrors simulation entities into scene objects with procedural animation. */
 export class EntityViews {
   private soldiers: SoldierView[] = [];
+  private crowns=new Map<number,THREE.Mesh>();
   private vehicles: VehicleView[] = [];
   private bags = new Map<number, THREE.Mesh>();
   private boxes = new Map<number, THREE.Mesh>();
@@ -476,6 +477,22 @@ export class EntityViews {
       const v = new SoldierView(s, look && (s === m.player || m.squad.includes(s)) ? look : null);
       this.soldiers.push(v);
       this.group.add(v.root);
+    }
+    for(const o of m.objectives) if(o.crown){
+      const b=o.crown;
+      const base=new GeoAcc();
+      base.box(0,0.17,0,2,0.34,2,0x555265);
+      for(let i=0;i<4;i++){
+        base.box(0,0.59+i*0.52,0,1.55-i*0.08,0.46,1.55-i*0.08,i%2?0x35455a:0x536582);
+        base.box(0,0.84+i*0.52,0,1.58-i*0.08,0.06,1.58-i*0.08,0xe6ac49);
+      }
+      for(let k=0;k<8;k++) {
+        const a=k*Math.PI/4;
+        base.box(0.53*Math.cos(a),2.62,0.53*Math.sin(a),0.31,k%2?0.54:0.93,0.31,0xffce58,-a);
+      }
+      const mesh=new THREE.Mesh(base.build(),sharedMat);
+      mesh.position.set(b.x,b.y,b.z);
+      this.group.add(mesh); this.crowns.set(o.idx,mesh);
     }
     for (const veh of m.vehicles) {
       const v = new VehicleView(veh);
@@ -777,6 +794,11 @@ export class EntityViews {
     for (let i = 0; i < m.objectives.length; i++) {
       const o = m.objectives[i], f = this.flags[o.defIdx];
       if (!f) continue;
+      if(o.crown) {
+        const mesh=this.crowns.get(i)!;
+        mesh.scale.y=o.crown.broken?0.09:1;
+        mesh.rotation.z=o.crown.broken?0.09:0;
+      }
       // an objective your side has not found yet flies a plain, lowered flag
       if (!m.known(o, m.player.team)) { f.mat.color.set(0xd8d8d8); f.mesh.position.y = f.baseY + 2.6; continue; }
       const k = Math.abs(o.control);

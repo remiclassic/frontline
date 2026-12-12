@@ -75,11 +75,18 @@ async function landscape() {
     }
   } else if (scene === 'deploy' || scene === 'play') {
     game.input.fakeLock = true;
-    game.battle = {...game.battle, map:MAP.id, teamSize:size, hazards:params.has('fires'),mode:params.has('siege')?'siege':game.battle.mode, transport:params.get('ride') as typeof game.battle.transport ?? 'standard'};
+    game.battle = {...game.battle, map:MAP.id, teamSize:size, hazards:params.has('fires'),mode:params.has('crowns')?'crowns':params.has('caches')?'caches':params.has('skirmish')?'skirmish':params.has('siege')?'siege':game.battle.mode, transport:params.get('ride') as typeof game.battle.transport ?? 'standard'};
     if (params.has('lesson')) game.startTraining(params.get('lesson')!);
     else game.startMatch(false,true);
     if (scene === 'play') {
       if (!params.has('lesson')) game.deploy();
+      if (params.has('crowns')) {
+        const m=game.match!, b=m.objectives[m.chain[0]].crown!;
+        const a=Number(params.get('angle')??0);
+        const x=b.x-8*Math.sin(a),z=b.z-8*Math.cos(a);
+        m.player.pos.set(x,m.terrain.heightAt(x,z),z);
+        game.pc!.yaw=a+Math.PI;game.pc!.pitch=-0.035;
+      }
       if (params.has('fort')) {
         const m=game.match!;
         m.player.pos.set(-115,m.terrain.heightAt(-115,-75),-75);

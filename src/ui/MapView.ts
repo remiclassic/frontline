@@ -397,9 +397,14 @@ export class MapView {
     }
     // vehicles
     if (F.vehicles) for (const v of m.vehicles) {
-      if (!v.alive || v.team !== pt) continue;
+      if (v.team !== pt || !v.alive && !m.dyn.wrecks.has(v.id)) continue;
       const x = X(v.pos.x), y = Y(v.pos.z);
       if (!seen(x, y)) continue;
+      if(!v.alive){ctx.fillStyle='#f5a46c';font(14,800);ctx.fillText('×',x,y);continue;}
+      if(v.requested || m.tasks.owner(v) || v.tow){
+        ctx.fillStyle='#ffdb85';font(9,700);
+        ctx.fillText(v.tow?'TOW':m.tasks.owner(v)?'CREW':'SOS',x,y-12*u);
+      }
       ctx.save(); ctx.translate(x, y); ctx.rotate(-v.yaw);
       ctx.fillStyle = v.occupied ? COL.friend : 'rgba(170,200,225,0.75)'; ctx.strokeStyle = opts.selVehicle === v ? '#ffffff' : 'rgba(10,14,18,0.9)'; ctx.lineWidth = (opts.selVehicle === v ? 2 : 1) * u;
       const w = (v.type === 'rover' ? 4 : 5) * u, l = (v.type === 'rover' ? 7 : v.type === 'truck' ? 10 : 9) * u;

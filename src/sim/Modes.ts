@@ -133,6 +133,82 @@ export const cellsHeld = (m: Match, team: number) => { let n = 0; const o = m.te
 export interface SurvivalState { wave: number; waves: number; pending: Set<Soldier>; breakT: number; left: number; }
 
 export const RULES: Record<GameMode, ModeRules> = {
+  skirmish: {
+    ...base,
+    objectives:()=>[{defIdx:Math.min(MAP.koth,OBJ_DEFS.length-1),owner:-1}],
+    setup:m=>{m.duration=Math.min(m.duration,300);},
+    tick:(m,dt)=>{if(m.battle.respawn) majorityDrain(m,dt,0.65);},
+    status:(m,t)=>m.objectives[0]?.owner===t?'Hold the clearing · fast reinforcements':'Take the clearing · infantry only',
+    summary:m=>'Clearing · '+(m.objectives[0]?.def.name??'No site'),
+  },
+  caches: {
+    ...base,
+    objectives:m=>{
+      const roll=seeded(m.seed), order=chainOrder();
+      for(let i=order.length-1;i>0;i--){
+        const j=Math.floor(roll()*(i+1));
+        [order[i],order[j]]=[order[j],order[i]];
+      }
+      return order.slice(0,3).map(defIdx=>({defIdx,owner:-1}));
+    },
+    setup:m=>{for(const o of m.objectives) o.search=[0,0];},
+    known:(m,o,t)=>m.revealed[t].has(o.idx),
+    tick:(m,dt)=>{
+      for(const o of m.objectives) for(const t of [0,1]){
+        if(m.revealed[t].has(o.idx)) continue;
+        let speed=0;
+        for(const s of m.teams[t]){
+          if(s.state!=='alive' || s.vehicle) continue;
+          const scout=s.cls==='scout';
+          const dx=s.pos.x-o.def.x,dz=s.pos.z-o.def.z;
+          if(dx*dx+dz*dz<(o.def.r+(scout?40:12))**2) speed=Math.max(speed,scout?2:1);
+        }
+        const progress=o.search!;
+        progress[t]=Math.min(1,progress[t]+dt*speed/5);
+        if(progress[t]>=1 || o.owner>=0){
+          m.revealed[t].add(o.idx);
+          if(t===m.player.team) m.notice('Supplies found · '+o.def.name,true);
+        }
+      }
+      if(m.battle.respawn) majorityDrain(m,dt,0.4);
+    },
+    status:(m,t)=>{
+      const count=m.revealed[t].size;
+      let nearest=Infinity,site:Objective|undefined;
+      for(const o of m.objectives) if(!m.known(o,t)){
+        const d=Math.hypot(m.player.pos.x-o.def.x,m.player.pos.z-o.def.z);
+        if(d<nearest){nearest=d;site=o;}
+      }
+      return site ? 'Search '+m.gridRef(site.def.x,site.def.z)+' · '+Math.floor(site.search![t]*100)+'% · '+count+'/'+m.objectives.length+' found' :
+        'Secure the supplies · '+held(m,t)+'/'+m.objectives.length+' held';
+    },
+    summary:m=>'Supplies held · '+held(m,0)+' – '+held(m,1)+' · seed '+m.seed,
+  },
+  crowns: {
+    ...base,
+    objectives:()=>chainOrder().slice(-3).map(defIdx=>({defIdx,owner:1})),
+    setup:m=>{
+      for(const o of m.objectives) m.placeCrown(o);
+      m.ev.on('capture',({obj,team}:{obj:Objective;team:number})=>{
+        if(team!==0) return;
+        m.breakCrown(obj);
+        const next=front(m,0);
+        if(next>=0) for(const cmd of m.commanders) for(let i=0;i<cmd.plan.length;i++){
+          if(!cmd.orders[i] && cmd.auto) m.ai.retask(cmd.team,i,next,false);
+        }
+      });
+    },
+    tick:()=>{},
+    canCapture:(m,o)=>front(m,0)===o.idx,
+    verdict:m=>front(m,0)<0?{winner:0,reason:'All crown beacons shattered'}:
+      m.tickets[0]<=0 || m.time>=m.duration?{winner:1,reason:'Crown line held'}:
+      m.tickets[1]<=0?{winner:0,reason:'Defenders exhausted'}:null,
+    status:(m,t)=>{
+      const active=m.objectives[front(m,0)];
+      return active?(t?'Protect ':'Hold to shatter ')+active.def.name+' · '+Math.ceil((1+active.control)*50)+'% intact':'Beacons cleared';
+    },
+    summary:m=>'Crown beacons shattered · '+held(m,0)+'/'+m.objectives.length,
+  },
   conquest: { ...base, objectives: () => all(startOwners) },
   koth: {
     ...base,

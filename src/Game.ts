@@ -695,6 +695,10 @@ export class Game {
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
     m.ev.on('chart',()=>{ if (!this.ui.mapOpen) this.toggleMap(); });
     m.ev.on('lantern',()=>this.dynProps?.syncLamps());
+    m.ev.on('crownLost',(b:{x:number;y:number;z:number})=>{
+      this.effects.debris(b.x,b.y+1.5,b.z,0xeab756,this.input.touchMode?4:10);
+      this.audio.smash(b.x,b.y,b.z,false);
+    });
     m.ev.on('gateRaised', (b: import('./world/Dynamic').Section) => {
       this.dynProps?.section(b);
       this.audio.gate(b.x,b.y,b.z);

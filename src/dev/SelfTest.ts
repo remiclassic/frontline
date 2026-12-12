@@ -276,6 +276,27 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     need(climbed && !p.climbing,'ladder auto-grab after jumping off');
     g.quit(); step(2); return 'lantern and ladder transitions';
   });
+  await check('Skirmish, Hidden Supplies and Crownfall',()=>{
+    for(const mode of ['skirmish','caches','crowns'] as const){
+      g.battle={...g.battle,map:'valley',mode,teamSize:6,vehicles:true,respawn:true,events:false,seed:71};
+      g.startMatch(false,true);g.deploy();step(5);
+      const m=g.match!,o=m.objectives[m.chain[0]],p=m.player;
+      need(m.battle.mode===mode,'mode reset');
+      if(mode==='skirmish') need(!m.vehicles.length && m.duration<=300,'skirmish fleet');
+      else {
+        p.pos.set(o.def.x,m.terrain.heightAt(o.def.x,o.def.z),o.def.z);
+        if(mode==='caches') {
+          need(!m.known(o,p.team),'site leaked');step(305,0.05);
+          need(m.known(o,p.team),'discovery failed');
+        } else {
+          o.control=-0.99;o.owner=-1;step(18);
+          need(o.crown?.broken && (!o.crown.col || !m.col.all.includes(o.crown.col)),'crown held');
+        }
+      }
+      g.quit();step(2);
+    }
+    return 'deployed, discovered supplies, shattered a beacon';
+  });
   await check('Commander muster',()=>{
     battle('valley',6);g.enterCommand();step(5);
     const m=g.match!,s=m.teams[m.player.team].find(q=>q.ai)!;

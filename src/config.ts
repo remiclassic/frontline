@@ -170,7 +170,7 @@ export const RADIO = {
 
 // ---------------------------------------------------------------- battle configuration
 
-export type GameMode = 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'siege' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
+export type GameMode = 'skirmish' | 'caches' | 'crowns' | 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'siege' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
 export type Difficulty = 'casual' | 'normal' | 'veteran';
 export type Weather = 'clear' | 'overcast' | 'fog' | 'rain';
 export type TimeOfDay = 'morning' | 'afternoon' | 'sunset' | 'night';
@@ -240,6 +240,9 @@ export function presetOf(b: Partial<BattleConfig>): PresetId | 'custom' {
 export function applyPreset(b: BattleConfig, id: PresetId) { Object.assign(b, PRESETS[id].set); return b; }
 
 export const MODES: Record<GameMode, { name: string; desc: string }> = {
+  skirmish: {name:'Skirmish',desc:'Infantry only. Take one clearing in five minutes or less. Individual reinforcements return in three seconds.'},
+  caches: {name:'Hidden Supplies',desc:'Search the indicated grids. Scouts discover supplies from farther away and twice as fast. Hold the majority to drain tickets.'},
+  crowns: {name:'Crownfall',desc:'The west team holds each beacon circle to shatter its crown. Defenders can restore contested beacons. Protect the final crown until time expires.'},
   conquest: { name: 'Conquest', desc: 'Five objectives. Hold the majority to drain enemy tickets.' },
   koth: { name: 'King of the Hill', desc: 'One objective at the Central Village. Whoever holds it drains the enemy.' },
   tdm: { name: 'Team Deathmatch', desc: 'No objectives. Every death costs a ticket.' },
@@ -253,7 +256,7 @@ export const MODES: Record<GameMode, { name: string; desc: string }> = {
   survival: { name: 'Survival', desc: 'Hold one position with your team against waves of attackers that grow each round.' },
   sandbox: { name: 'Sandbox', desc: 'Free play on the whole battlefield: every vehicle, no score, no time limit.' },
 };
-export const MODE_IDS: GameMode[] = ['conquest', 'aas', 'raas', 'territory', 'frontlines', 'invasion', 'siege', 'convoy', 'koth', 'tdm', 'survival', 'sandbox'];
+export const MODE_IDS: GameMode[] = ['conquest', 'aas', 'raas', 'territory', 'frontlines', 'invasion', 'siege', 'convoy', 'koth', 'tdm', 'survival', 'sandbox', 'skirmish', 'caches', 'crowns'];
 
 /** Enemy AI tuning: aim error multiplier, reaction-time multiplier, damage dealt to the player. */
 export const DIFFICULTY: Record<Difficulty, { name: string; aim: number; react: number; dmg: number }> = {

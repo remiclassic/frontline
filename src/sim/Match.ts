@@ -21,7 +21,10 @@ import { BattleEvents } from './Events';
 import { scaleFor, scaleVehicles, type ScalePlan } from './Scale';
 
 export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
-export interface Objective { idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
+export interface Objective {
+  search?:[number,number];
+  crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
+  idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
 export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle'; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
 export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number; owner: Soldier; rest: boolean; smoke: boolean; }
 export interface SmokeCloud { closure?:number[]; id: number; x: number; y: number; z: number; r: number; life: number; }
@@ -182,7 +185,7 @@ export class Match {
     if (sc) for (let team = 0; team < 2; team++) sc.squads[team].forEach((q, k) => { const info = this.squads[team][k]; if (info) { info.kind = q.kind; if (q.name) info.name = q.name; } });
     this.refreshSquads();
     // only a random route draws a number, so other modes keep the same random stream as before
-    this.seed = bc.seed && bc.seed > 0 ? Math.floor(bc.seed) : bc.mode === 'raas' ? 1 + Math.floor(Math.random() * 99999) : 0;
+    this.seed = bc.seed && bc.seed > 0 ? Math.floor(bc.seed) : (bc.mode === 'raas' || bc.mode==='caches') ? 1 + Math.floor(Math.random() * 99999) : 0;
     const mode = opts.training ? 'conquest' : bc.mode;
     this.mode = RULES[mode] ?? RULES.conquest;
     let objList = this.mode.objectives(this);
@@ -190,10 +193,10 @@ export class Match {
       const keep = objList.filter((o) => layer.objectives!.includes(o.defIdx));
       if (keep.length) objList = keep;
       // starting owners are given by side (west, east); with the sides swapped the east side is team 0
-      if (layer.owners && !['invasion', 'siege', 'koth', 'tdm', 'survival'].includes(bc.mode)) for (const o of objList) { const k = layer.objectives.indexOf(o.defIdx), side = layer.owners[k]; if (side === 0 || side === 1) o.owner = SIDES_SWAPPED ? 1 - side : side; else if (side === -1) o.owner = -1; }
+      if (layer.owners && !['invasion', 'siege', 'koth', 'tdm', 'survival','caches','crowns','skirmish'].includes(bc.mode)) for (const o of objList) { const k = layer.objectives.indexOf(o.defIdx), side = layer.owners[k]; if (side === 0 || side === 1) o.owner = SIDES_SWAPPED ? 1 - side : side; else if (side === -1) o.owner = -1; }
     }
     // a scenario can say who holds an objective at the start (by letter; team numbers, so no swap applies)
-    if (sc?.owners && !opts.training && !['invasion', 'siege', 'koth', 'tdm', 'survival'].includes(bc.mode)) for (const o of objList) { const v = sc.owners[OBJ_DEFS[o.defIdx].id]; if (v === 0 || v === 1 || v === -1) o.owner = v; }
+    if (sc?.owners && !opts.training && !['invasion', 'siege', 'koth', 'tdm', 'survival','caches','crowns','skirmish'].includes(bc.mode)) for (const o of objList) { const v = sc.owners[OBJ_DEFS[o.defIdx].id]; if (v === 0 || v === 1 || v === -1) o.owner = v; }
     for (const { defIdx, owner: own } of objList) {
       const def = OBJ_DEFS[defIdx], owner = opts.training ? -1 : own;
       this.objectives.push({ idx: this.objectives.length, defIdx, def, owner, control: owner === 0 ? -1 : owner === 1 ? 1 : 0, n: [0, 0], contested: false });
@@ -206,7 +209,7 @@ export class Match {
     let pool = opts.training ? spawns : battlegroupSpawns(layer ? layerSpawns(spawns, layer) : spawns, bgs as [Battlegroup, Battlegroup]);
     if (sc?.vehicles) pool = pool.filter((sp) => sc.vehicles!.includes(sp.type as VehicleType));
     for (const sp of opts.training ? spawns : scaleVehicles(pool, plan, (x, z) => nav.isBlocked(x, z))) {
-      if (!opts.training && !bc.vehicles) break;
+      if (!opts.training && (!bc.vehicles || mode==='skirmish')) break;
       let variant=bc.transport;
       if (variant==='train' && (MAP.id!=='valley' || this.vehicles.some(q=>q.variant==='train' && q.team===sp.team))) variant='standard';
       const v = new Vehicle(this.nextId++, sp, variant);
@@ -899,7 +902,7 @@ export class Match {
     t.hp = 0;
     const wave=this.battle.waves;
     const wait=wave===15 || wave===30 ? Math.ceil((this.time+4)/wave)*wave-this.time :
-      RESPAWN_TIME + (t.isPlayer ? 0 : rand(0,5));
+      this.battle.mode==='skirmish'?3:RESPAWN_TIME + (t.isPlayer ? 0 : rand(0,5));
     t.respawnT=this.opts.training?4:!this.battle.respawn?Infinity:wait;
     this.ev.emit('dead', { target: t });
   }
@@ -2018,6 +2021,36 @@ export class Match {
 
   // ------------------------------------------------------------------ main update
 
+  placeCrown(o:Objective) {
+    // Only reserve open ground. Destroying a pedestal returns its exact nav cells.
+    const {x,z}=o.def;
+    for(let k=0;k<20;k++){
+      const a=k*2.4,r=3+0.35*k,cx=x+Math.cos(a)*r,cz=z+Math.sin(a)*r;
+      const y=this.terrain.heightAt(cx,cz);
+      if(y<0 || this.nav.isBlocked(cx,cz) || this.groundAt(cx,cz,y+3)>y+0.4) continue;
+      const col=this.col.addBox(cx,cz,0.83,0.83,0,y-0.3,y+2.6,MAT_STONE);
+      const nav=this.nav.addDynamic(cx,cz,0.83,0.83,0);
+      this.dyn.pedestals.add(col);
+      o.crown={x:cx,y,z:cz,col,nav};
+      this.dyn.navDirty=true;
+      return;
+    }
+    // A dense layer can use the original objective pole.
+    o.crown={x,z,y:this.terrain.heightAt(x,z),nav:[]};
+  }
+
+  breakCrown(o:Objective) {
+    const b=o.crown;
+    if(!b || b.broken) return;
+    b.broken=true;
+    if(b.col) {
+      this.col.remove(b.col); this.dyn.pedestals.delete(b.col);
+      this.nav.removeDynamic(b.nav); this.dyn.navDirty=true;
+    }
+    this.ev.emit('crownLost',b);
+    this.notice(o.def.name+' · Beacon shattered');
+  }
+
   private updateObjectives(dt: number) {
     for (const o of this.objectives) {
       o.n[0] = o.n[1] = 0;
@@ -2032,6 +2065,8 @@ export class Match {
       let diff = clamp((o.n[1] - o.n[0]) / this.scale.capDivisor, -3, 3);
       // some modes lock objectives: a team can always restore its own, but may only take the ones in play for it
       if (diff !== 0) { const tm = diff > 0 ? 1 : 0; if (o.owner !== tm && !this.mode.canCapture(this, o, tm)) diff = 0; }
+      if (o.search && diff && !this.known(o,diff>0?0:1)) diff=0;
+      if (o.crown?.broken) continue;
       if (diff !== 0) o.control = clamp(o.control + diff * 0.085 * dt, -1, 1);
       else if (!o.contested) {
         const rest = o.owner === 0 ? -1 : o.owner === 1 ? 1 : o.control;
@@ -2122,6 +2157,7 @@ export class Match {
     this.updateObjectives(dt);
     if (!this.opts.training) {
       if (!this.battle.respawn) {
+        if(this.battle.mode==='caches') this.mode.tick(this,dt);
         // last team standing: "tickets" are the soldiers still in the fight
         if (t > 3) for (let k = 0; k < 2; k++) {
           let n = 0;
@@ -2201,7 +2237,7 @@ export class Match {
     if (!this.opts.training) {
       for (let k = 0; k < 2; k++) if (this.unlimited[k]) this.tickets[k] = Math.max(this.tickets[k], 1);
       if (this.scenario) this.scenario.tick(dt);
-      const v = this.scenario ? this.scenario.verdict() : this.battle.respawn ? this.mode.verdict(this) : standardVerdict(this);
+      const v = this.scenario ? this.scenario.verdict() : this.battle.respawn ? this.mode.verdict(this) : this.battle.mode==='crowns' ? this.mode.verdict(this) ?? standardVerdict(this) : standardVerdict(this);
       if (v) {
         this.tickets[0] = Math.max(0, this.tickets[0]); this.tickets[1] = Math.max(0, this.tickets[1]);
         this.over = true;

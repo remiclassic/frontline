@@ -602,7 +602,7 @@ export class UI {
         + seg('time', 'Time of day', TIME_IDS.map((t) => [t, cap(t)]))
         + seg('minutes', 'Match length', MINUTE_OPTS.map((n) => [n, n + ' min']))
         + (b.respawn ? seg('tickets', 'Starting tickets', TICKET_OPTS.map((n) => [n, String(n)])) : '')
-        + seg('vehicles', 'Vehicles', onoff) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
+        + (b.mode==='skirmish'?'':seg('vehicles', 'Vehicles', onoff)) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
         + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['airship','Airship'],...(b.map==='valley' ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']])
         + (b.respawn?seg('waves','Reinforcements',[[0,'Individual'],[15,'15 s waves'],[30,'30 s waves']]):'')
         + seg('hazards','Temporary fires',onoff)
@@ -1124,9 +1124,9 @@ export class UI {
       setClass(el, 'obj' + (!known ? ' u' : o.owner === pt ? ' f' : o.owner >= 0 ? ' e' : '') + (o.contested && known ? ' c' : ''));
       const bar = el.children[0] as HTMLElement;
       const mine = pt === 0 ? -o.control : o.control;
-      bar.style.width = Math.abs(o.control) * 100 + '%';
+      bar.style.width = (known?Math.abs(o.control):o.search?.[pt]??0) * 100 + '%';
       bar.style.background = mine > 0 ? COL.friend : COL.enemy;
-      if (p.state === 'alive' && Math.hypot(p.pos.x - o.def.x, p.pos.z - o.def.z) < o.def.r) zone = i;
+      if (known && p.state === 'alive' && Math.hypot(p.pos.x - o.def.x, p.pos.z - o.def.z) < o.def.r) zone = i;
     }
     const cap = $('capture');
     cap.classList.toggle('hidden', zone < 0);
@@ -1134,7 +1134,7 @@ export class UI {
       const o = m.objectives[zone];
       const mine = pt === 0 ? -o.control : o.control;
       const label = o.contested ? 'CONTESTED' : o.owner === pt && mine >= 0.999 ? 'SECURED' : o.n[pt] > o.n[1 - pt] ? (o.owner === 1 - pt || mine < 0 ? 'NEUTRALISING' : 'CAPTURING') : o.n[pt] < o.n[1 - pt] ? 'LOSING' : 'HOLDING';
-      setText($('capLabel'), `${label} · ${o.def.id} ${o.def.name.toUpperCase()}`);
+      setText($('capLabel'), o.crown?.broken?'BEACON SHATTERED':`${label} · ${o.def.id} ${o.def.name.toUpperCase()}`);
       const f = $('capF'), e = $('capE');
       f.style.background = COL.friend; e.style.background = COL.enemy;
       f.style.left = '50%'; f.style.width = Math.max(0, mine) * 50 + '%';

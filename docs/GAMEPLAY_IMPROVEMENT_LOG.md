@@ -45,3 +45,6 @@ Verified 461 baseline tests and Vite. Added optional shared infantry pace, a 2×
 ## Phase 9 · 2 · Dispatch and waves
 
 Commanders share a per-team favour budget between delayed couriers and accelerated reinforcement requests. Existing healthy completed towers connected to outposts speed income. The planner can aid low-stock sites. Eligibility is rechecked on delivery with refunds on cancellation. Optional waves use a shared clock. Blocked outposts explain shortages. TypeScript, 25 command, construction and phase tests and build passed. An initial scripted click missed the pointerdown handler. Added keyboard activation and checked Enter in Chrome command view. Favour fell to 30.5 and the waiting soldier had 1.95 s left. Full browser rerun follows.
+
+## Phase 9 · 3 · Offline modes
+Skirmish uses one clearing and a five-minute limit. Hidden Supplies uses seeded searches with faster Scout discovery. Crownfall breaks sequential beacons and releases their collision. Checked 472 tests, build and 38 Chrome WebGL 2 scripted checks including team support. See phase9/crown.png for the mobile HUD. Full match balance remains unverified.

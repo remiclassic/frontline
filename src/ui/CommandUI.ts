@@ -254,7 +254,7 @@ export class CommandUI {
     setHTML($('cmdHint'), this.selVehicle ? `${esc(this.selVehicle.spec.name)} selected: click an objective to send it there` : this.selSquad >= 0 && m.squads[t][this.selSquad] ? `${esc(m.squadName(t, this.selSquad))} selected: click an objective to attack or defend it · right-click anywhere for more` : 'Click a squad to select it');
 
     // squads
-    const chip = (o: CmdOrder | null | undefined, plan: { obj: number; stance: string } | undefined) => o ? `<span class="ord you">${esc(o.text)} · ${STATE_NAME[o.state].toLowerCase()}${o.note ? ' · ' + esc(o.note) : ''}</span>` : plan && m.objectives[plan.obj] ? `<span class="ord">planner: ${plan.stance} ${m.objectives[plan.obj].def.id}</span>` : `<span class="ord">no task</span>`;
+    const chip = (o: CmdOrder | null | undefined, plan: { obj: number; stance: string } | undefined) => o ? `<span class="ord you">${esc(o.text)} · ${STATE_NAME[o.state].toLowerCase()}${o.note ? ' · ' + esc(o.note) : ''}</span>` : plan && m.objectives[plan.obj] && m.known(m.objectives[plan.obj],t) ? `<span class="ord">planner: ${plan.stance} ${m.objectives[plan.obj].def.id}</span>` : `<span class="ord">no task</span>`;
     setHTML($('cmdSquads'), m.squads[t].map((q) => {
       const s = m.squadSummary(t, q.idx);
       if (!s.size) return `<button class="card sqc empty ${this.selSquad === q.idx ? 'sel' : ''}" data-cmd="sel-squad" data-v="${q.idx}"><span class="ico">${SQUAD_KINDS[q.kind].icon}</span><span><b>${esc(q.name)}</b><i>No soldiers assigned</i></span></button>`;
