@@ -629,3 +629,13 @@ These observations supersede the earlier grouped rows only for the behavior name
 |Replay length|Browser verified. ui/Highlights.ts samples 30, 90 or 180 seconds. Career.ts retains up to 30 summaries.|highlights.test.ts|360 samples at 180 seconds, [paused seek](phase9c/replay.png)|Half-second granularity, map only.|
 |Ownership markers|Automatically verified. Highlights compares successive control samples and links timestamps to seek.|highlights.test.ts|Pending real capture marker|May miss changes between samples.|
 |Recovery and imports|Automatically verified. core/SaveData.ts archives invalid records and compares each write before rollback.|saves.test.ts, realm.test.ts|Malformed kingdom archived in a fresh profile|Cross-tab changes can still interrupt writes. No multi-key transaction.|
+
+### Final Phase 9C rerun
+
+|Feature|Status and implementation|Automated check|Browser observation|Remaining work|
+|---|---|---|---|---|
+|Route changes|Verified for newly blocked vehicle cells in NavGrid and AI|routeChanges9c.test.ts and 54 timed siege runs|No manual sign-off|[Residual doorway waits](NAV9C.md)|
+|Medical dispatch|Partial in ordinary rotation|[One cancellation](TASKS9C.md)|[Controlled treatment and release in 8.84 s](phase9c/dispatch.png)|Repeat natural transfers and recovery|
+|Concurrent kingdom slots|Verified stale-turn rejection in RealmUI|realm.test.ts|A second tab refused to launch the stale turn and showed the updated army|Simultaneous writes across multiple keys|
+|Touch interruption|Partial in Touch.ts|Injected hidden flag and visibility event|Paused and released touch lock, Resume restored playing and lock|Real tab switch produced no visibility event in automated Chrome. Check on hardware.|
+|Match termination|Verified scored rules in [rotation](phase9c/matches.json)|33/33 plus 2 open sandboxes, 54/54 timed castle trials|Scripted Skirmish to replay and next round|Human balance and prolonged play|

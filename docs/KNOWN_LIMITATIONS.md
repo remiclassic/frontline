@@ -113,3 +113,7 @@ See [remaining scope](PHASE9.md). This build is local. Full offline release cert
 
 ## 0.9.5-alpha
 Visible performance sampling now covers one short WebGPU view per size. Physical phones, audio listening, full human matches, controller-only operation, long-session resource stability and late-battle frame pacing remain open. Campaign recovery preserves malformed text but cannot recreate lost progress. Writes to different storage keys and simultaneous tabs have no shared transaction. Photo Mode checks static geometry along the center ray and terrain height. Near-plane corners, moving vehicles and decorations can still clip. Replay remains an in-memory tactical map. A blocked route can keep agents waiting until a new path appears. The 4 m grid cannot represent every short wall and narrow aisle. See [next iteration](NEXT_ITERATION.md).
+
+## Phase 9C · 0.9.8-alpha
+
+See the [phase report](PHASE9C.md) for current results. Timed endings can mask AI failures. A queued follower still waited 15.25 seconds in one Frostwatch case. Natural medical transport and vehicle recovery remain unproven. The three aerial command views are observation stations. Relays use existing structures. Wall, floor and roof coverage varies by building. Kits are curated and the replay is a sampled map history. Campaign defeat needs natural verification. Cross-tab checks cannot make multiple storage writes atomic. A 24-cycle run shows heap growth and needs longer profiling. Physical mobile interruption, controller use, multi-hour stability and human balance remain open.

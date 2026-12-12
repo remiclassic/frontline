@@ -11,3 +11,9 @@
 ## Evidence
 
 tests/tasks9c.test.ts covers van treatment, service, interrupted recovery, an HQ-area multi-stop fixture with a lost destination, and independent retry delays. Existing tests/phase8b.test.ts covers two medics, upper-floor treatment, and successful recovery at base. Rotation records distinguish deaths and interrupted care from stalled approaches. A scored match ending is insufficient evidence of all job types succeeding. Browser and human interactions require separate checks. No manual sign-off.
+
+## Final rotation and dispatch
+
+The [rotation](phase9c/matches.json) recorded 758 task records across 35 battles. Completed work included 397 rescues, 37 forward bases, one resupply and one engineering job. The sole medical transport assignment was cancelled and no recovery dispatch was recorded. An unfinished record can include cancellation or the end of a round. These counts cannot establish a general transport success rate.
+
+In a separate [scripted dispatch](phase9c/dispatch.png), the browser started a medical crew 13 m away. The casualty received treatment and the job released after 8.84 s. This checks the actual command and simulation path in a controlled situation. It does not establish repeatability in ordinary battles.
