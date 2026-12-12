@@ -62,6 +62,7 @@ test.each(['oakheart','frostwatch','sunstone'])('%s medic enters closed bastion 
   const p=m.player, medic=m.teams[p.team].find(o=>o.ai)!;
   m.spawn(p,'hq'); medic.cls='medic'; m.spawn(medic,'hq');
   const room=m.dyn.indoor.rooms.find(r=>r.gallery)!;
+  if(!room.door)throw Error('Missing gallery door');
   m.dyn.setDoor(m.col,room.door,false);
   const outer=roomPoint(room,0,-6.2), top=roomPoint(room,0,0);
   p.pos.set(top.x,room.y+2.88,top.z); p.state='down'; p.hp=0; p.downT=23;

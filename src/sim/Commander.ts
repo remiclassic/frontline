@@ -328,6 +328,20 @@ export class Commander {
   private finish(o: CmdOrder, state: CmdOrder['state'], note = '') {
     if (o.state !== 'sent' && o.state !== 'acknowledged') return;
     o.state = state; o.note = note;
+    if((state==='cancelled'||state==='expired')&&o.vehicle){
+      const v=o.vehicle;
+      if(o.kind==='vehicle'&&note!=='replaced')
+        this.pendingCrew=this.pendingCrew.filter(q=>q.v!==v);
+      if(o.kind==='build'||o.kind==='supply'){
+        if(this.errand?.truck===v&&this.errand.tx===o.x&&this.errand.tz===o.z)this.errand=null;
+        const driver=v.driver,job=driver&&this.m.tasks.jobs.get(driver);
+        if(driver&&job?.target===v&&(job.duty==='supply'||job.duty==='fob')&&v.ai?.tx===o.x&&v.ai.tz===o.z){
+          this.m.tasks.release(driver,this.m.time,'cancel',note||'commander cancelled');
+          // An unassigned AI driver with no goal dismounts on its next ordinary update.
+          v.ai.job=undefined;v.ai.goal=-1;v.throttle=v.steerIn=0;
+        }
+      }
+    }
     if (o.squad >= 0 && this.orders[o.squad] === o) {
       this.orders[o.squad] = null;
       if (o.kind === 'move') for (const s of this.m.squadMembers(this.team, o.squad)) if (s.ai && s.ai.order === 'hold' && !(s.squad === this.m.player.squad && !this.m.commanding)) s.ai.order = 'none';
@@ -403,6 +417,7 @@ export class Commander {
       if (m.terrain.heightAt(tx, tz) < 0.6) return 'An outpost cannot stand in water';
       if (m.enemyNear(this.team, tx, tz, 45)) return 'The enemy is too close to that spot';
     }
+    if(this.errand?.truck.alive)return 'Supply truck already assigned';
     const truck = m.vehicles.find((v) => v.type === 'truck' && v.alive && !v.convoy && !m.tasks.owner(v) && v.home.team === this.team && !v.occupied && v.cargo >= (job === 'build' ? FOB_COST : 40) && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 12);
     if (!truck) return 'No loaded supply truck is waiting at base';
     const p = m.player;

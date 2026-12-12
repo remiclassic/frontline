@@ -4,3 +4,6 @@
 .rotationBook [aria-pressed=true]{color:#ffcf6d;border-color:#b99553;background:#343b30}
 .rotationBook output{color:#ffce88}
 .rotationBook p{font-size:14px;line-height:1.4}
+.replayEvents{display:flex;gap:5px;overflow-x:auto}
+.replayEvents button{white-space:nowrap;min-height:36px}
+.rotationBook #historyLength{min-height:36px;margin:5px}

@@ -87,3 +87,19 @@ test('retry limits survive alternating tasks, with reasons retained on reassignm
   expect(m.tasks.available(s,truck,15)).toBe(true);
   cleanup(w,m);
 });
+
+test.each([true,false])('cancelling a supply order frees the truck, crew available %s',available=>{
+  const {w,m,s,truck,cmd,log}=setup();
+  const f:Fob={id:1,team:s.team,x:truck.pos.x+150,z:truck.pos.z,y:truck.pos.y,ammo:0,supplies:0,hp:500,capT:0,yaw:0,cols:[]};
+  m.fobs.push(f);m.setCommanding(true);s.ai!.passive=!available;
+  const order=cmd.orderLogistics('supply',f.x,f.z);
+  if(typeof order==='string')throw Error(order);
+  if(available)expect(m.tasks.owner(truck)).toBe(s);
+  else expect(cmd.errand?.truck).toBe(truck);
+  cmd.cancel(order);
+  expect(m.tasks.owner(truck)).toBeUndefined();
+  expect(cmd.errand).toBeNull();
+  run(m,0.25);expect(truck.driver).toBeFalsy();
+  if(available)expect(log[0].reason).toBe('commander cancelled');
+  cleanup(w,m);
+});

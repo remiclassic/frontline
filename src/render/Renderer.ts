@@ -381,9 +381,38 @@ export class GameRenderer {
     }
   }
 
-  render() {
+  private inset?: HTMLCanvasElement;
+  private insetFailed=false;
+  /** High preset field binoculars. Reuse the current camera for one magnified
+   * sample, then present the peripheral scene at the player's normal FOV. */
+  render(peripheralFov?:number) {
     this.renderer.info.reset();
-    this.draw();
+    const cam=this.camera,zoomed=cam.fov;
+    const lens=this.inset;
+    if(peripheralFov && !this.insetFailed){
+      try{
+        if(!this.inset){
+          this.inset=document.createElement('canvas');
+          this.inset.width=this.inset.height=480;
+          this.inset.setAttribute('aria-hidden','true');
+          document.getElementById('scope')!.prepend(this.inset);
+        }
+        const ctx=this.inset.getContext('2d',{alpha:false});
+        if(!ctx)throw Error('No lens canvas');
+        const {width:w,height:h}=this.canvas;
+        const size=Math.min(w,h)*0.74;
+        this.renderer.render(this.scene,cam);
+        ctx.drawImage(this.canvas,(w-size)/2,(h-size)/2,size,size,0,0,480,480);
+        this.inset.parentElement!.classList.add('fieldGlass');
+        cam.fov=peripheralFov;cam.updateProjectionMatrix();
+      }catch{
+        this.insetFailed=true;
+        this.inset?.parentElement?.classList.remove('fieldGlass');
+      }
+    }else if(lens)lens.parentElement?.classList.remove('fieldGlass');
+    try{this.draw();}finally{
+      if(cam.fov!==zoomed){cam.fov=zoomed;cam.updateProjectionMatrix();}
+    }
     const i = this.renderer.info.render;
     this.frameCalls = i.drawCalls; this.frameTris = i.triangles;
     this.pollGpu();

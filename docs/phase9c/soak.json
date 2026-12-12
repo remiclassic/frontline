@@ -1,0 +1,458 @@
+[
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 89,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 158.15
+    },
+    "after": {
+      "geometry": 82,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 158.15,
+      "retainedMiB": 35.29
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 95,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 124.68
+    },
+    "after": {
+      "geometry": 88,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 124.68,
+      "retainedMiB": 33.41
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 88,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 144.1
+    },
+    "after": {
+      "geometry": 81,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 144.1,
+      "retainedMiB": 40.69
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 96,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 164.35
+    },
+    "after": {
+      "geometry": 89,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 164.35,
+      "retainedMiB": 38.81
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 88,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 173.06
+    },
+    "after": {
+      "geometry": 81,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 173.06,
+      "retainedMiB": 43.62
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 94,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 172.36
+    },
+    "after": {
+      "geometry": 87,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 172.36,
+      "retainedMiB": 41.34
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 88,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 166.52
+    },
+    "after": {
+      "geometry": 81,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 166.52,
+      "retainedMiB": 45.97
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 93,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 158.64
+    },
+    "after": {
+      "geometry": 86,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 158.64,
+      "retainedMiB": 41.65
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 90,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 172.1
+    },
+    "after": {
+      "geometry": 83,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 172.1,
+      "retainedMiB": 44.32
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 95,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 172.95
+    },
+    "after": {
+      "geometry": 88,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 172.95,
+      "retainedMiB": 41.84
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 88,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 164.73
+    },
+    "after": {
+      "geometry": 81,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 164.73,
+      "retainedMiB": 44.45
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 98,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 170.77
+    },
+    "after": {
+      "geometry": 91,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 170.77,
+      "retainedMiB": 39.79
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 88,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 169.91
+    },
+    "after": {
+      "geometry": 81,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 169.91,
+      "retainedMiB": 44.82
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 97,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 172.08
+    },
+    "after": {
+      "geometry": 90,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 172.08,
+      "retainedMiB": 42
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 92,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 170.81
+    },
+    "after": {
+      "geometry": 85,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 170.81,
+      "retainedMiB": 46.81
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 96,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 155.84
+    },
+    "after": {
+      "geometry": 89,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 155.84,
+      "retainedMiB": 42.2
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 91,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 171.55
+    },
+    "after": {
+      "geometry": 84,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 171.55,
+      "retainedMiB": 45.45
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 94,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 170.99
+    },
+    "after": {
+      "geometry": 87,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 170.99,
+      "retainedMiB": 42.31
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 89,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 175.32
+    },
+    "after": {
+      "geometry": 82,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 175.32,
+      "retainedMiB": 46.99
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 95,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 163.77
+    },
+    "after": {
+      "geometry": 88,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 163.77,
+      "retainedMiB": 42.37
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 90,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 181.31
+    },
+    "after": {
+      "geometry": 83,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 181.31,
+      "retainedMiB": 47.64
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 94,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 171.22
+    },
+    "after": {
+      "geometry": 87,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 171.22,
+      "retainedMiB": 42.34
+    }
+  },
+  {
+    "map": "oakheart",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 88,
+      "materials": 20,
+      "colliders": 5094,
+      "heapMiB": 175.15
+    },
+    "after": {
+      "geometry": 81,
+      "materials": 16,
+      "colliders": 5094,
+      "heapMiB": 175.15,
+      "retainedMiB": 47.14
+    }
+  },
+  {
+    "map": "valley",
+    "backend": "WebGPU",
+    "jobs": 0,
+    "nav": 0,
+    "before": {
+      "geometry": 95,
+      "materials": 24,
+      "colliders": 4664,
+      "heapMiB": 162.02
+    },
+    "after": {
+      "geometry": 88,
+      "materials": 20,
+      "colliders": 4664,
+      "heapMiB": 162.02,
+      "retainedMiB": 42.58
+    }
+  }
+]

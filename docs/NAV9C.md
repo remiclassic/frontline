@@ -22,3 +22,7 @@ All 54 integration trials ended. At the first three-system integration checkpoin
 |Shelter access|Match.ts disables shelters below 50% health and restores access once repaired.|construction.test.ts verifies damaged fallback, supplies preserved, repair and loss of the supporting outpost.|
 
 These are scripted simulation checks. Browser verification is recorded separately by the integration pass. Human gameplay review remains pending.
+
+## Retest after integrating damage and support changes
+
+All 54 trials ended. The 12v12 full-AI team 0 seed 93 retest recorded 0, 2 and 1 recoveries at Oakheart, Frostwatch and Sunstone respectively. Oakheart took three local detours. Frostwatch opened at 120.15 seconds as above. The eight fully populated 12v12 trials per map returned 7, 1 and 6 attacker wins respectively. There were 92 regroup attempts across the entire sweep. Frostwatch 124, team 1 reached only two objectives, recorded 12 failed assignments and a maximum continuous wait of 32.65 seconds. Multiple agents can still queue across successive leases. Prioritize that case in further testing. These samples do not establish balance.

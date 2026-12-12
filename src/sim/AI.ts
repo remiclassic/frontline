@@ -1072,7 +1072,7 @@ export class AISystem {
             slot.owner=s;slot.until=t+0.65;
           }else this.passage.set(key,{owner:s,until:t+0.65,index:route.index,progress:d,expires:t+2});
           const door=q.narrow.door;
-          if(key===door && !door.open && Math.hypot(s.pos.x-door.x,s.pos.z-door.z)<1.9) m.toggleDoor(door,s);
+          if(door && key===door && !door.open && Math.hypot(s.pos.x-door.x,s.pos.z-door.z)<1.9) m.toggleDoor(door,s);
         }
         const k=Math.min(1,d*0.9)/d;
         b.mx=dx*k; b.mz=dz*k; return false;

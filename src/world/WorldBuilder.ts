@@ -143,17 +143,36 @@ export class WorldBuilder {
     const wall = o.wall ?? this.pick(MAP.buildings.walls), roof = o.roof ?? this.pick(MAP.buildings.roofs);
     const dw = o.dw ?? 1.5, doorH = o.doorH ?? 2.2, windows = o.windows ?? true;
     const wh = () => (ruin ? h * this.r(0.4, 0.95) : h);
-    f.box(0, -0.8, 0, w + 0.4, 0.86, d + 0.4, 0x77726a, false);
+    const workshop=mat===MAT_METAL && dw>2.2 && !ruin;
+    let foundation=0.8;
+    if(workshop){
+      for(const side of [-1,1])for(const u of [-w/2,0,w/2]){
+        foundation=Math.max(foundation,f.y0-this.h(...f.w(u,side*d/2))+0.35);
+      }
+      // A downhill loading bay needs actual treads. A visual slab alone can
+      // leave arriving soldiers walking below the floor through a new opening.
+      for(const side of [-1,1]){
+        const clear=side===1?Math.min(w*0.55,3.6):dw;
+        for(let i=1;i<=12;i++){
+          const z=side*(d/2+0.2+0.52*(i-0.5)), top=0.06-i*0.37;
+          const grade=this.h(...f.w(0,z+side*0.66))-f.y0;
+          if(grade>=top)break;
+          const foot=grade-0.36;
+          f.box(0,foot,z,clear,top-foot,0.52,i%2?0x79756b:0x928779,true,MAT_STONE);
+        }
+      }
+    }
+    f.box(0, -foundation, 0, w + 0.4, foundation+0.06, d + 0.4, 0x77726a, workshop);
     f.box(0, 0.02, 0, w - 0.2, 0.05, d - 0.2, 0x6f6458, false);
     let rear;
     const rearHeight = wh();
-    if (!ruin && w >= 5 && h <= 5 && mat !== MAT_METAL) {
+    if (!ruin && w >= 5 && !o.gallery && (h <= 6 || mat === MAT_METAL)) {
       // Leave the corners and lintel in place when a rear bay falls.
       const bay = Math.min(3.6, w*0.55), side=(w-bay)/2, z0=(d-t)/2, bh=Math.min(h,2.65);
       for (const sign of [-1,1]) f.box(sign*(w+bay)/4,0,z0,side,bh,t,wall,true,mat);
       if (h>bh) f.box(0,bh,z0,w,h-bh,t,wall,true,mat);
       const [bx,bz]=f.w(0,z0);
-      rear=this.dyn.section(this.col,'house',bx,f.y0,bz,yaw,bay,bh,t,wall);
+      rear=this.dyn.section(this.col,'house',bx,f.y0,bz,yaw,bay,bh,t,wall,mat);
     } else f.box(0, 0, d / 2 - t / 2, w, rearHeight, t, wall, true, mat);
     if (ruin) {
       for (let i = 0; i < 11; i++) {
@@ -167,11 +186,14 @@ export class WorldBuilder {
     f.box(-(dw / 2 + seg / 2), 0, -d / 2 + t / 2, seg, fh, t, wall, true, mat);
     f.box(dw / 2 + seg / 2, 0, -d / 2 + t / 2, seg, ruin ? wh() : fh, t, wall, true, mat);
     if (!ruin && h > doorH + 0.1) f.box(0, doorH, -d / 2 + t / 2, dw, h - doorH, t, wall, true, mat);
-    if (!ruin && dw <= 2.2) {
+    if (!ruin && dw<=2.2) {
       const [dx,dz]=f.w(0,-d/2+t/2);
       this.dyn.addDoor(this.col,dx,f.y0,dz,yaw,dw,Math.min(doorH,h),false);
-      const door=this.dyn.doors[this.dyn.doors.length-1];
-      if (dw>=1.1 && d>=4 && w>=4) this.dyn.indoor.add({x,z,w,d,yaw,y:f.y0,door,rear,gallery:!!o.gallery});
+    }
+    if (!ruin && dw>=1.1 && d>=4 && w>=4) {
+      // Wide entrances are open portals. They have no hinged or interactable door.
+      const door=dw<=2.2 ? this.dyn.doors[this.dyn.doors.length-1] : undefined;
+      this.dyn.indoor.add({x,z,w,d,yaw,y:f.y0,door,rear,gallery:!!o.gallery});
     }
     for (const sx of [-1, 1]) {
       const sh = wh();
@@ -198,11 +220,11 @@ export class WorldBuilder {
       }
     }
     this.nav.blockRect(x, z, w / 2, d / 2, yaw);
-    this.dressHouse(f, w, d, h, t, wall, roof, { ruin, windows, dw, doorH, metal: mat === MAT_METAL, rh: o.roofH ?? (MAP.buildings.flatRoofs ? 0.4 : 1.5) });
+    this.dressHouse(f, w, d, h, t, wall, roof, { ruin, windows, dw, doorH, bay:rear?.w??0, metal: mat === MAT_METAL, rh: o.roofH ?? (MAP.buildings.flatRoofs ? 0.4 : 1.5) });
   }
 
   /** Architectural detail for a building shell: trim, frames, roof furniture, facade windows, furniture. Decoration never blocks movement except furniture against the back wall. */
-  private dressHouse(f: ReturnType<WorldBuilder['frame']>, w: number, d: number, h: number, t: number, wall: number, roof: number, o: { ruin: boolean; windows: boolean; dw: number; doorH: number; metal: boolean; rh: number }) {
+  private dressHouse(f: ReturnType<WorldBuilder['frame']>, w: number, d: number, h: number, t: number, wall: number, roof: number, o: { ruin: boolean; windows: boolean; dw: number; doorH: number; bay:number; metal: boolean; rh: number }) {
     const tone = (c: number, k: number) => { const r = Math.min(255, ((c >> 16) & 255) * k), g = Math.min(255, ((c >> 8) & 255) * k), b = Math.min(255, (c & 255) * k); return (r << 16) | (g << 8) | (b | 0); };
     const trim = tone(wall, 0.8), light = tone(wall, 1.14), frame = o.metal ? 0x4c555c : 0xded8ca;
     const hw = w / 2, hd = d / 2;
@@ -218,7 +240,8 @@ export class WorldBuilder {
     // base course and corner posts
     const seg = (w - o.dw) / 2;
     for (const sx of [-1, 1]) f.box(sx * (o.dw / 2 + seg / 2), 0, -hd - 0.04, seg + 0.1, 0.42, 0.1, 0x6e6a62, false);
-    f.box(0, 0, hd + 0.04, w + 0.1, 0.42, 0.1, 0x6e6a62, false);
+    if(o.bay) for(const side of [-1,1]) f.box(side*(w+o.bay)/4,0,hd+0.04,(w-o.bay)/2,0.42,0.1,0x6e6a62,false);
+    else f.box(0, 0, hd + 0.04, w + 0.1, 0.42, 0.1, 0x6e6a62, false);
     for (const sx of [-1, 1]) f.box(sx * (hw + 0.04), 0, 0, 0.1, 0.42, d + 0.18, 0x6e6a62, false);
     if (!o.metal) for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * (hw - 0.14), 0.42, sz * (hd - 0.14), 0.38, h - 0.42, 0.38, trim, false);
     // door surround, step and lamp
@@ -270,7 +293,10 @@ export class WorldBuilder {
     if (o.metal) {
       // corrugated shed: ribs along the long walls and a skylight strip
       for (const sx of [-1, 1]) for (let z = -hd + 1; z < hd - 0.5; z += 2) f.box(sx * (hw + 0.03), 0.42, z, 0.07, h - 0.42, 0.14, tone(wall, 0.84), false);
-      for (let x = -hw + 1; x < hw - 0.5; x += 2) f.box(x, 0.42, hd + 0.03, 0.14, h - 0.42, 0.07, tone(wall, 0.84), false);
+      for (let x = -hw + 1; x < hw - 0.5; x += 2) {
+        const base=Math.abs(x)<o.bay/2?2.65:0.42;
+        if(h>base)f.box(x,base,hd+0.03,0.14,h-base,0.07,tone(wall,0.84),false);
+      }
       f.box(0, h - 1.1, hd + 0.04, w * 0.7, 0.6, 0.06, 0x2c3a46, false);
       // racking and stock inside, along the side walls
       for (const sx of [-1, 1]) {
@@ -310,7 +336,7 @@ export class WorldBuilder {
           }
         };
         row(w, (u, c) => f.box(u, wy, -hd - 0.02, 1.25, whh, 0.06, c, false), fl === 0);
-        row(w, (u, c) => f.box(u, wy, hd + 0.02, 1.25, whh, 0.06, c, false), false);
+        row(w, (u, c) => {if(fl||!o.bay||Math.abs(u)>o.bay/2+0.63)f.box(u, wy, hd + 0.02, 1.25, whh, 0.06, c, false);}, false);
         for (const sx of [-1, 1]) row(d, (u, c) => f.box(sx * (hw + 0.02), wy, u, 0.06, whh, 1.25, c, false), false);
       }
       // a ceiling makes the ground floor a room, not a shaft
@@ -452,14 +478,14 @@ export class WorldBuilder {
     f.box(0, 6, 0, 3.5, 0.25, 3.5, WOOD, true, MAT_WOOD);
     for (const s of [-1, 1]) {
       f.box(0, 6.25, s * 1.65, 3.5, 0.9, 0.12, WOOD_D, false);
-      f.box(s * 1.65, 6.25, 0, 0.12, 0.9, 3.5, WOOD_D, false);
+      const [px,pz]=f.w(s*1.65,0);
+      this.dyn.section(this.col,'parapet',px,f.y0+6.25,pz,yaw+Math.PI/2,3.5,0.9,0.12,WOOD_D,MAT_WOOD);
       f.box(s * 1.6, 6.25, s * 1.6, 0.14, 2.1, 0.14, WOOD_D, false);
       f.box(s * 1.6, 6.25, -s * 1.6, 0.14, 2.1, 0.14, WOOD_D, false);
     }
     f.prism(0, 8.3, 0, 4.2, 1.1, 4.2, 0x94613c);
     for (const s of [-1,1]) {
       f.box(0,7.14,s*1.65,3.65,0.11,0.22,0xb68a55,false);
-      f.box(s*1.65,7.14,0,0.22,0.11,3.65,0xb68a55,false);
       f.beam(-1.35,0.16,1.35,5.98,s*1.35,0.15,WOOD);
       f.beam(1.35,0.16,-1.35,5.98,s*1.35,0.15,WOOD);
     }

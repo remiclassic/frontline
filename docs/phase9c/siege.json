@@ -6,26 +6,27 @@
     "team": 0,
     "peakCrewed": 2,
     "navFails": 0,
-    "revives": 7,
+    "revives": 4,
     "seed": 93,
     "seconds": 180,
     "winner": 1,
     "captures": [
-      22
+      22,
+      127
     ],
-    "gates": 1,
+    "gates": 2,
     "navigation": {
       "partialSearches": 0,
       "closureSeconds": 0,
       "queueSeconds": 0,
       "longestWait": 0,
       "regrouped": 0,
-      "localDetours": 2
+      "localDetours": 1
     },
-    "completed": 7,
-    "failed": 0,
+    "completed": 5,
+    "failed": 1,
     "tickets": [
-      240,
+      245,
       250
     ]
   },
@@ -35,15 +36,16 @@
     "minutes": 8,
     "team": 0,
     "peakCrewed": 4,
-    "navFails": 0,
-    "revives": 37,
+    "navFails": 1,
+    "revives": 13,
     "seed": 93,
-    "seconds": 480,
-    "winner": 1,
+    "seconds": 147,
+    "winner": 0,
     "captures": [
       21,
       47,
-      323
+      101,
+      147
     ],
     "gates": 3,
     "navigation": {
@@ -52,12 +54,12 @@
       "queueSeconds": 0,
       "longestWait": 0,
       "regrouped": 0,
-      "localDetours": 7
+      "localDetours": 5
     },
-    "completed": 39,
-    "failed": 6,
+    "completed": 14,
+    "failed": 1,
     "tickets": [
-      158,
+      248,
       250
     ]
   },
@@ -70,13 +72,13 @@
     "navFails": 0,
     "revives": 1,
     "seed": 93,
-    "seconds": 117,
+    "seconds": 119,
     "winner": 0,
     "captures": [
       21,
       64,
-      88,
-      117
+      91,
+      119
     ],
     "gates": 3,
     "navigation": {
@@ -85,7 +87,7 @@
       "queueSeconds": 0,
       "longestWait": 0,
       "regrouped": 0,
-      "localDetours": 2
+      "localDetours": 1
     },
     "completed": 1,
     "failed": 0,
@@ -101,80 +103,15 @@
     "team": 0,
     "peakCrewed": 4,
     "navFails": 0,
-    "revives": 8,
+    "revives": 5,
     "seed": 93,
-    "seconds": 125,
+    "seconds": 103,
     "winner": 0,
     "captures": [
       21,
       46,
-      75,
-      125
-    ],
-    "gates": 3,
-    "navigation": {
-      "partialSearches": 0,
-      "closureSeconds": 0,
-      "queueSeconds": 0,
-      "longestWait": 0,
-      "regrouped": 0,
-      "localDetours": 5
-    },
-    "completed": 9,
-    "failed": 0,
-    "tickets": [
-      249,
-      250
-    ]
-  },
-  {
-    "id": "oakheart",
-    "full": false,
-    "minutes": 8,
-    "team": 1,
-    "peakCrewed": 3,
-    "navFails": 1,
-    "revives": 69,
-    "seed": 93,
-    "seconds": 480,
-    "winner": 1,
-    "captures": [
-      21,
-      47,
-      86
-    ],
-    "gates": 3,
-    "navigation": {
-      "partialSearches": 0,
-      "closureSeconds": 0,
-      "queueSeconds": 0,
-      "longestWait": 0,
-      "regrouped": 0,
-      "localDetours": 7
-    },
-    "completed": 70,
-    "failed": 1,
-    "tickets": [
-      166,
-      250
-    ]
-  },
-  {
-    "id": "oakheart",
-    "full": true,
-    "minutes": 3,
-    "team": 1,
-    "peakCrewed": 2,
-    "navFails": 0,
-    "revives": 2,
-    "seed": 93,
-    "seconds": 112,
-    "winner": 0,
-    "captures": [
-      21,
-      48,
-      72,
-      112
+      76,
+      103
     ],
     "gates": 3,
     "navigation": {
@@ -185,8 +122,74 @@
       "regrouped": 0,
       "localDetours": 3
     },
-    "completed": 2,
-    "failed": 1,
+    "completed": 6,
+    "failed": 0,
+    "tickets": [
+      250,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": false,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 5,
+    "seed": 93,
+    "seconds": 126,
+    "winner": 0,
+    "captures": [
+      21,
+      47,
+      92,
+      126
+    ],
+    "gates": 3,
+    "navigation": {
+      "partialSearches": 0,
+      "closureSeconds": 0,
+      "queueSeconds": 0,
+      "longestWait": 0,
+      "regrouped": 0,
+      "localDetours": 3
+    },
+    "completed": 5,
+    "failed": 2,
+    "tickets": [
+      248,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 3,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 3,
+    "seed": 93,
+    "seconds": 115,
+    "winner": 0,
+    "captures": [
+      21,
+      48,
+      72,
+      115
+    ],
+    "gates": 3,
+    "navigation": {
+      "partialSearches": 0,
+      "closureSeconds": 0,
+      "queueSeconds": 0,
+      "longestWait": 0,
+      "regrouped": 0,
+      "localDetours": 4
+    },
+    "completed": 3,
+    "failed": 2,
     "tickets": [
       248,
       250
@@ -199,15 +202,15 @@
     "team": 1,
     "peakCrewed": 4,
     "navFails": 0,
-    "revives": 14,
+    "revives": 8,
     "seed": 93,
-    "seconds": 132,
+    "seconds": 125,
     "winner": 0,
     "captures": [
       21,
       49,
-      104,
-      132
+      99,
+      125
     ],
     "gates": 3,
     "navigation": {
@@ -218,10 +221,10 @@
       "regrouped": 0,
       "localDetours": 0
     },
-    "completed": 14,
+    "completed": 8,
     "failed": 1,
     "tickets": [
-      246,
+      249,
       250
     ]
   },
@@ -232,7 +235,7 @@
     "team": 0,
     "peakCrewed": 2,
     "navFails": 0,
-    "revives": 14,
+    "revives": 13,
     "seed": 124,
     "seconds": 180,
     "winner": 1,
@@ -249,10 +252,10 @@
       "regrouped": 0,
       "localDetours": 1
     },
-    "completed": 14,
+    "completed": 13,
     "failed": 1,
     "tickets": [
-      240,
+      243,
       250
     ]
   },
@@ -262,15 +265,15 @@
     "minutes": 8,
     "team": 0,
     "peakCrewed": 3,
-    "navFails": 1,
-    "revives": 46,
+    "navFails": 0,
+    "revives": 59,
     "seed": 124,
     "seconds": 480,
     "winner": 1,
     "captures": [
       21,
       56,
-      217
+      213
     ],
     "gates": 3,
     "navigation": {
@@ -279,12 +282,12 @@
       "queueSeconds": 0,
       "longestWait": 0,
       "regrouped": 0,
-      "localDetours": 2
+      "localDetours": 3
     },
-    "completed": 47,
-    "failed": 3,
+    "completed": 60,
+    "failed": 6,
     "tickets": [
-      172,
+      177,
       250
     ]
   },
@@ -297,13 +300,13 @@
     "navFails": 1,
     "revives": 3,
     "seed": 124,
-    "seconds": 108,
+    "seconds": 111,
     "winner": 0,
     "captures": [
       21,
       44,
-      82,
-      108
+      83,
+      111
     ],
     "gates": 3,
     "navigation": {
@@ -312,7 +315,7 @@
       "queueSeconds": 0,
       "longestWait": 0,
       "regrouped": 0,
-      "localDetours": 3
+      "localDetours": 2
     },
     "completed": 3,
     "failed": 0,
@@ -327,16 +330,15 @@
     "minutes": 8,
     "team": 0,
     "peakCrewed": 3,
-    "navFails": 0,
-    "revives": 24,
+    "navFails": 1,
+    "revives": 67,
     "seed": 124,
-    "seconds": 187,
-    "winner": 0,
+    "seconds": 480,
+    "winner": 1,
     "captures": [
       21,
       47,
-      82,
-      187
+      85
     ],
     "gates": 3,
     "navigation": {
@@ -345,12 +347,12 @@
       "queueSeconds": 0,
       "longestWait": 0,
       "regrouped": 0,
-      "localDetours": 4
+      "localDetours": 5
     },
-    "completed": 25,
-    "failed": 3,
+    "completed": 68,
+    "failed": 4,
     "tickets": [
-      233,
+      157,
       250
     ]
   },
@@ -361,15 +363,17 @@
     "team": 1,
     "peakCrewed": 2,
     "navFails": 1,
-    "revives": 55,
+    "revives": 2,
     "seed": 124,
-    "seconds": 480,
-    "winner": 1,
+    "seconds": 114,
+    "winner": 0,
     "captures": [
       22,
-      45
+      45,
+      81,
+      114
     ],
-    "gates": 2,
+    "gates": 3,
     "navigation": {
       "partialSearches": 0,
       "closureSeconds": 0,
@@ -378,10 +382,10 @@
       "regrouped": 0,
       "localDetours": 3
     },
-    "completed": 55,
-    "failed": 3,
+    "completed": 2,
+    "failed": 0,
     "tickets": [
-      156,
+      250,
       250
     ]
   },
@@ -392,46 +396,13 @@
     "team": 1,
     "peakCrewed": 2,
     "navFails": 0,
-    "revives": 4,
+    "revives": 6,
     "seed": 124,
-    "seconds": 132,
-    "winner": 0,
-    "captures": [
-      22,
-      46,
-      98,
-      132
-    ],
-    "gates": 3,
-    "navigation": {
-      "partialSearches": 0,
-      "closureSeconds": 0,
-      "queueSeconds": 0,
-      "longestWait": 0,
-      "regrouped": 0,
-      "localDetours": 2
-    },
-    "completed": 4,
-    "failed": 0,
-    "tickets": [
-      249,
-      250
-    ]
-  },
-  {
-    "id": "oakheart",
-    "full": true,
-    "minutes": 8,
-    "team": 1,
-    "peakCrewed": 4,
-    "navFails": 1,
-    "revives": 106,
-    "seed": 124,
-    "seconds": 480,
+    "seconds": 180,
     "winner": 1,
     "captures": [
-      21,
-      47
+      22,
+      46
     ],
     "gates": 2,
     "navigation": {
@@ -440,44 +411,12 @@
       "queueSeconds": 0,
       "longestWait": 0,
       "regrouped": 0,
-      "localDetours": 9
+      "localDetours": 2
     },
-    "completed": 107,
-    "failed": 8,
+    "completed": 6,
+    "failed": 5,
     "tickets": [
-      177,
-      250
-    ]
-  },
-  {
-    "id": "oakheart",
-    "full": true,
-    "minutes": 8,
-    "team": 0,
-    "peakCrewed": 3,
-    "navFails": 2,
-    "revives": 83,
-    "seed": 203,
-    "seconds": 480,
-    "winner": 1,
-    "captures": [
-      22,
-      45,
-      78
-    ],
-    "gates": 3,
-    "navigation": {
-      "partialSearches": 0,
-      "closureSeconds": 0,
-      "queueSeconds": 0,
-      "longestWait": 0,
-      "regrouped": 0,
-      "localDetours": 3
-    },
-    "completed": 83,
-    "failed": 2,
-    "tickets": [
-      169,
+      239,
       250
     ]
   },
@@ -488,15 +427,15 @@
     "team": 1,
     "peakCrewed": 4,
     "navFails": 0,
-    "revives": 17,
-    "seed": 203,
-    "seconds": 188,
+    "revives": 61,
+    "seed": 124,
+    "seconds": 385,
     "winner": 0,
     "captures": [
-      22,
-      48,
-      151,
-      188
+      21,
+      47,
+      221,
+      385
     ],
     "gates": 3,
     "navigation": {
@@ -505,12 +444,78 @@
       "queueSeconds": 0,
       "longestWait": 0,
       "regrouped": 0,
-      "localDetours": 3
+      "localDetours": 6
     },
-    "completed": 17,
-    "failed": 3,
+    "completed": 62,
+    "failed": 2,
     "tickets": [
-      233,
+      199,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 1,
+    "revives": 0,
+    "seed": 203,
+    "seconds": 106,
+    "winner": 0,
+    "captures": [
+      22,
+      45,
+      79,
+      106
+    ],
+    "gates": 3,
+    "navigation": {
+      "partialSearches": 0,
+      "closureSeconds": 0,
+      "queueSeconds": 0,
+      "longestWait": 0,
+      "regrouped": 0,
+      "localDetours": 2
+    },
+    "completed": 0,
+    "failed": 0,
+    "tickets": [
+      250,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 0,
+    "revives": 42,
+    "seed": 203,
+    "seconds": 228,
+    "winner": 0,
+    "captures": [
+      22,
+      48,
+      194,
+      228
+    ],
+    "gates": 3,
+    "navigation": {
+      "partialSearches": 0,
+      "closureSeconds": 0,
+      "queueSeconds": 0,
+      "longestWait": 0,
+      "regrouped": 0,
+      "localDetours": 2
+    },
+    "completed": 42,
+    "failed": 5,
+    "tickets": [
+      232,
       250
     ]
   },
@@ -553,16 +558,16 @@
     "minutes": 8,
     "team": 1,
     "peakCrewed": 4,
-    "navFails": 2,
-    "revives": 48,
+    "navFails": 0,
+    "revives": 8,
     "seed": 411,
-    "seconds": 469,
+    "seconds": 172,
     "winner": 0,
     "captures": [
       22,
       46,
-      251,
-      469
+      143,
+      172
     ],
     "gates": 3,
     "navigation": {
@@ -573,10 +578,10 @@
       "regrouped": 0,
       "localDetours": 3
     },
-    "completed": 49,
-    "failed": 5,
+    "completed": 8,
+    "failed": 0,
     "tickets": [
-      165,
+      237,
       250
     ]
   },
@@ -763,16 +768,15 @@
     "team": 1,
     "peakCrewed": 2,
     "navFails": 0,
-    "revives": 9,
+    "revives": 6,
     "seed": 93,
     "seconds": 180,
     "winner": 1,
     "captures": [
       22,
-      51,
-      156
+      51
     ],
-    "gates": 3,
+    "gates": 2,
     "navigation": {
       "partialSearches": 0,
       "closureSeconds": 0,
@@ -781,10 +785,10 @@
       "regrouped": 0,
       "localDetours": 0
     },
-    "completed": 9,
+    "completed": 6,
     "failed": 0,
     "tickets": [
-      247,
+      241,
       250
     ]
   },
@@ -795,29 +799,29 @@
     "team": 1,
     "peakCrewed": 3,
     "navFails": 2,
-    "revives": 40,
+    "revives": 4,
     "seed": 93,
-    "seconds": 425,
+    "seconds": 124,
     "winner": 0,
     "captures": [
       23,
       51,
-      89,
-      425
+      95,
+      124
     ],
     "gates": 3,
     "navigation": {
-      "partialSearches": 3,
-      "closureSeconds": 2.05,
+      "partialSearches": 1,
+      "closureSeconds": 0,
       "queueSeconds": 2.85,
       "longestWait": 2.85,
-      "regrouped": 1,
+      "regrouped": 0,
       "localDetours": 1
     },
-    "completed": 41,
+    "completed": 4,
     "failed": 1,
     "tickets": [
-      189,
+      247,
       250
     ]
   },
@@ -922,7 +926,7 @@
     "team": 0,
     "peakCrewed": 4,
     "navFails": 0,
-    "revives": 50,
+    "revives": 48,
     "seed": 124,
     "seconds": 480,
     "winner": 1,
@@ -940,10 +944,10 @@
       "regrouped": 5,
       "localDetours": 1
     },
-    "completed": 51,
-    "failed": 0,
+    "completed": 48,
+    "failed": 3,
     "tickets": [
-      162,
+      160,
       250
     ]
   },
@@ -954,29 +958,27 @@
     "team": 1,
     "peakCrewed": 3,
     "navFails": 0,
-    "revives": 22,
+    "revives": 45,
     "seed": 124,
-    "seconds": 209,
-    "winner": 0,
+    "seconds": 480,
+    "winner": 1,
     "captures": [
       23,
-      50,
-      100,
-      209
+      50
     ],
-    "gates": 3,
+    "gates": 2,
     "navigation": {
-      "partialSearches": 50,
-      "closureSeconds": 51.7,
+      "partialSearches": 210,
+      "closureSeconds": 265.75,
       "queueSeconds": 0,
       "longestWait": 7.2,
-      "regrouped": 8,
-      "localDetours": 0
+      "regrouped": 39,
+      "localDetours": 2
     },
-    "completed": 22,
+    "completed": 45,
     "failed": 0,
     "tickets": [
-      232,
+      140,
       250
     ]
   },
@@ -994,15 +996,15 @@
     "captures": [
       23,
       50,
-      129
+      131
     ],
     "gates": 3,
     "navigation": {
-      "partialSearches": 13,
-      "closureSeconds": 12.2,
+      "partialSearches": 14,
+      "closureSeconds": 14.4,
       "queueSeconds": 0,
-      "longestWait": 6.95,
-      "regrouped": 2,
+      "longestWait": 7.4,
+      "regrouped": 3,
       "localDetours": 0
     },
     "completed": 1,
@@ -1019,29 +1021,27 @@
     "team": 1,
     "peakCrewed": 4,
     "navFails": 1,
-    "revives": 43,
+    "revives": 39,
     "seed": 124,
-    "seconds": 454,
-    "winner": 0,
+    "seconds": 480,
+    "winner": 1,
     "captures": [
       22,
-      52,
-      194,
-      454
+      52
     ],
-    "gates": 3,
+    "gates": 2,
     "navigation": {
-      "partialSearches": 81,
-      "closureSeconds": 85.9,
-      "queueSeconds": 0,
-      "longestWait": 7.85,
-      "regrouped": 14,
+      "partialSearches": 114,
+      "closureSeconds": 133.95,
+      "queueSeconds": 291.4,
+      "longestWait": 32.65,
+      "regrouped": 19,
       "localDetours": 2
     },
-    "completed": 44,
-    "failed": 1,
+    "completed": 39,
+    "failed": 12,
     "tickets": [
-      168,
+      164,
       250
     ]
   },
@@ -1083,29 +1083,29 @@
     "minutes": 8,
     "team": 1,
     "peakCrewed": 4,
-    "navFails": 2,
-    "revives": 45,
+    "navFails": 1,
+    "revives": 27,
     "seed": 203,
     "seconds": 480,
     "winner": 1,
     "captures": [
       23,
       50,
-      105
+      102
     ],
     "gates": 3,
     "navigation": {
       "partialSearches": 4,
       "closureSeconds": 2.05,
-      "queueSeconds": 2.9,
-      "longestWait": 2.9,
+      "queueSeconds": 4.8,
+      "longestWait": 3.8,
       "regrouped": 1,
       "localDetours": 1
     },
-    "completed": 46,
+    "completed": 28,
     "failed": 2,
     "tickets": [
-      160,
+      128,
       250
     ]
   },
@@ -1115,30 +1115,29 @@
     "minutes": 8,
     "team": 0,
     "peakCrewed": 4,
-    "navFails": 2,
-    "revives": 25,
+    "navFails": 0,
+    "revives": 49,
     "seed": 411,
-    "seconds": 186,
-    "winner": 0,
+    "seconds": 480,
+    "winner": 1,
     "captures": [
       22,
       51,
-      143,
-      186
+      131
     ],
     "gates": 3,
     "navigation": {
-      "partialSearches": 7,
-      "closureSeconds": 8.2,
+      "partialSearches": 36,
+      "closureSeconds": 36.15,
       "queueSeconds": 3.25,
-      "longestWait": 6.15,
-      "regrouped": 1,
+      "longestWait": 11.2,
+      "regrouped": 7,
       "localDetours": 1
     },
-    "completed": 26,
-    "failed": 1,
+    "completed": 49,
+    "failed": 4,
     "tickets": [
-      237,
+      165,
       250
     ]
   },
@@ -1148,29 +1147,29 @@
     "minutes": 8,
     "team": 1,
     "peakCrewed": 4,
-    "navFails": 1,
-    "revives": 50,
+    "navFails": 0,
+    "revives": 40,
     "seed": 411,
     "seconds": 480,
     "winner": 1,
     "captures": [
       23,
       52,
-      203
+      390
     ],
     "gates": 3,
     "navigation": {
-      "partialSearches": 114,
-      "closureSeconds": 135,
+      "partialSearches": 15,
+      "closureSeconds": 14.5,
       "queueSeconds": 0,
-      "longestWait": 10.35,
-      "regrouped": 20,
-      "localDetours": 1
+      "longestWait": 4.7,
+      "regrouped": 3,
+      "localDetours": 0
     },
-    "completed": 50,
-    "failed": 0,
+    "completed": 40,
+    "failed": 1,
     "tickets": [
-      147,
+      128,
       250
     ]
   },

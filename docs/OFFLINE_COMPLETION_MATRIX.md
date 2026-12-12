@@ -590,3 +590,42 @@ TypeScript validation · Automated tests · Browser integration tests · Product
 |Frame pacing · Browser verified for Oakheart starting view|tools/pacing.mjs and Review|phase9b/medium.json|Long sessions, late battle visibility and mobile thermals.|
 
 No row has human sign-off. See [remaining work](NEXT_ITERATION.md) and [measurements](PERFORMANCE.md).
+
+## 0.9.8-alpha · individual evidence
+
+These observations supersede the earlier grouped rows only for the behavior named. All browser checks are scripted Chrome runs using isolated profiles. Manual acceptance remains pending for every row. Source paths are relative to src and test names are relative to tests. See the [navigation](NAV9C.md), [dispatch](TASKS9C.md), [field kits and vehicle](KITS9C.md), [damage](ENVIRONMENT9C.md) and [campaign](CAMPAIGN9C.md) notes for fixture details.
+
+|Feature|Status and implementation|Automated check|Browser observation|Remaining work|
+|---|---|---|---|---|
+|Closed route|Automatically verified. sim/AI.ts regroups unassigned movers at reachable friendly points and retries on revision.|navigation9c.test.ts, siege.sim.ts|Pending|Reduce long waits without bypassing closed routes.|
+|Thin geometry|Automatically verified. world/LocalPassage.ts uses bounded local collision checks.|navigation9c.test.ts|Pending|Uneven terrain near wall ends.|
+|Multiple floors|Automatically verified. world/Indoor.ts and sim/AI.ts lease entrances and staircases independently.|Two followers climb at all castles. phase8b.test.ts covers ladders.|Pending|Walkways, underground travel and peak queues.|
+|Crowded spawn|Automatically verified. sim/Match.ts checks predicted hulls and falls back to HQ. Game.ts stays in deployment on failure.|navigation9c.test.ts|Ordinary deployment after command|Moving queues under sustained traffic.|
+|Task ownership|Automatically verified. sim/Assignments.ts prevents conflicting jobs, tracks elapsed time and separate retry deadlines.|tasks9c.test.ts and offline.sim.ts|Pending|Eligibility and access estimates during reroutes.|
+|Medical vehicle|Partially implemented. Commander and AI dispatch a compatible van and use Match treatment.|Van fixture in tasks9c.test.ts|Pending|No natural completion in first 35-session sample. Verify remote casualty handoff.|
+|Recovery crew|Partially implemented. AI selects service site or HQ, releases interrupted jobs.|tasks9c.test.ts, phase8b.test.ts|Pending|Broken crossings and extreme grades.|
+|Logistics|Automatically verified for two stops. sim/AI.ts rechecks stock, diverts and returns. Commander.ts releases cancelled orders.|tasks9c.test.ts|Pending|Test long-distance requests under demand.|
+|Class packages|Browser verified. core/Kits.ts and sim/Soldier.ts validate 24 packages at deployment.|kits9c.test.ts|[Four dressings persisted](phase9c/kit.png)|Curated choices only. AI uses recommended kits.|
+|Stance handoff|Automatically verified. player/PlayerController.ts clears invalid stances at seat, ladder and water transitions.|kits9c.test.ts|Scripted vehicle entry|Check every shoreline and camera transition.|
+|Observation glass|Browser verified. render/Renderer.ts presents magnified field binoculars plus normal surroundings only while active at high desktop quality.|Runtime active and released state probes|[WebGPU](phase9c/glass-final.png), [WebGL 2](phase9c/glassgl.png)|Single-view fallback on lower presets and touch. Profile sustained cost and other equipment separately.|
+|Team dispatch|Automatically verified. sim/Commander.ts spends favour for available crews. ui/CommandUI.ts reports cooldown, crew and availability.|tasks9c.test.ts|Command screen and handback|Observe simultaneous requests and team changes.|
+|Balloon|Browser verified. sim/Watch.ts supplies a timed station at map focus. ui/WatchView.ts uses the active game camera and restores projection on exit.|watch9c.test.ts|[Touch chart, live view, mark, zoom, return](phase9c/watch.png)|Controller-only navigation.|
+|Scout aircraft|Automatically verified. Watch advances a timed orbit around map focus.|watch9c.test.ts|Pending|Camera positions only, no independent airframe.|
+|Airship|Automatically verified. Watch needs a connected shelter or tower. Outpost loss ends the view.|watch9c.test.ts|Pending|Test signal loss during motion.|
+|Lookout and relays|Partially implemented. Watch and Commander link towers and shelters above half health to nearby friendly outposts.|watch9c.test.ts|Pending|No separate relay construction family or multi-hop radio simulation.|
+|Parking|Browser verified. sim/VehicleActions.ts unifies stop and restart with parked state.|vehicleActions9c.test.ts covers 14 families|[Touch](phase9c/parking.png)|Physical handling review.|
+|Pushing|Automatically verified. VehicleActions checks crew, proximity, ownership and cooldown.|vehicleActions9c.test.ts|Pending|Limited to light vehicles.|
+|Passenger stop|Automatically verified. Match applies a temporary stop to eligible AI drivers.|vehicleActions9c.test.ts|Pending|No passenger routing.|
+|Workshop breach|Browser verified. WorldBuilder, Dynamic and DynProps update the panel, steps and collision.|destruction9c.test.ts|[Before](phase9c/workshop-before.png), [after](phase9c/workshop-after.png)|Steep approaches and other buildings.|
+|Watchtower damage|Automatically verified. WorldBuilder and Dynamic use staged geometry. MapView exposes nearby breach markers.|destruction9c.test.ts|Pending|Platform collapse unsupported.|
+|Wreck disposal|Automatically verified. Match.disposeBattleObjects removes temporary collisions at quit and restart.|sim.test.ts and destruction9c.test.ts|24 restart cycles|Longer battle stress.|
+|Game modes|Automatically verified for termination. sim/Modes.ts covers Hidden Supplies, Crownfall objective destruction and Skirmish. Sandbox stays open.|offline.sim.ts|Browser suite exercises three featured modes|Every outcome per faction and map remains unverified.|
+|Special Operations|Browser verified for launch. core/Operations.ts and sim/Scenario.ts add branching Lantern Road with rescue, transport and recovery missions.|lantern9c.test.ts|[First Light](phase9c/firstlight.png)|Manual campaign branch playthrough.|
+|Faction compatibility|Automatically verified. sim/Battlegroups.ts rejects invalid inherited names.|factions9c.test.ts checks 6 × 13 pairings|Pending|No comprehensive balance sign-off.|
+|Campaign resources|Browser verified. core/Realm.ts and ui/RealmUI.ts handle recruitment and rival economy.|campaign9c.test.ts and campaign.sim.ts|[Recruitment](phase9c/realm.png)|No unforced campaign defeat observed.|
+|Companion continuity|Automatically verified. Campaign reloads preserve the named companion record.|campaign.sim.ts|Pending|Extended conversations and relationships.|
+|Map and mode favourites|Browser verified. core/Rotation.ts validates stored preferences, ui/Playlists.ts pins selections.|rotation.test.ts|[Starred choices](phase9c/playlist.png)|Bundled maps only.|
+|Custom rotation|Browser verified. Game.ts persists a 24-round maximum queue and next-round cursor.|rotation.test.ts|Reload restored two rounds. Next battle advanced after Skirmish.|One editable list. Mid-match state is not saved.|
+|Replay length|Browser verified. ui/Highlights.ts samples 30, 90 or 180 seconds. Career.ts retains up to 30 summaries.|highlights.test.ts|360 samples at 180 seconds, [paused seek](phase9c/replay.png)|Half-second granularity, map only.|
+|Ownership markers|Automatically verified. Highlights compares successive control samples and links timestamps to seek.|highlights.test.ts|Pending real capture marker|May miss changes between samples.|
+|Recovery and imports|Automatically verified. core/SaveData.ts archives invalid records and compares each write before rollback.|saves.test.ts, realm.test.ts|Malformed kingdom archived in a fresh profile|Cross-tab changes can still interrupt writes. No multi-key transaction.|

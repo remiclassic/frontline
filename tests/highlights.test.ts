@@ -16,3 +16,10 @@ it('records friendly tickets first and identifies the player in a vehicle',()=>{
   expect(h.frames[0].tickets).toEqual([40,10]);
   expect([...h.frames[0].points]).toEqual([10,20,0,4]);
 });
+it('marks objective control changes only once and resets between matches',()=>{
+  const h=new Highlights(),o={owner:-1,def:{x:1,z:3}};
+  const m={time:0,objectives:[o],vehicles:[],soldiers:[],player:{team:1},tickets:[1,1]} as unknown as Match;
+  h.record(m);o.owner=1;m.time=0.53;h.record(m);m.time=1.22;h.record(m);
+  expect(h.frames.map(f=>f.event)).toEqual([undefined,'A · Allies',undefined]);
+  h.clear();o.owner=0;h.record(m);expect(h.frames[0].event).toBeUndefined();
+});

@@ -80,6 +80,7 @@ test.each(['oakheart','sunstone','frostwatch'])('%s two followers queue, cross a
   m.spawn(m.player,'hq');
   const dest=roomPoint(room,1,1);
   m.player.pos.set(dest.x,room.y+2.88,dest.z);
+  if(!room.door)throw Error('Missing gallery door');
   m.dyn.setDoor(m.col,room.door,false);
   followers.forEach((s,i)=>{
     m.spawn(s,'hq');

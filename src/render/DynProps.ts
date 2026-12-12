@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { UNIT, release } from '../world/Geo';
+import { MAT_METAL,MAT_WOOD } from '../world/Colliders';
 
 const solid = new THREE.MeshLambertMaterial();
 import type { DynamicWorld, Breakable, Pane, Section } from '../world/Dynamic';
@@ -101,7 +102,8 @@ export class DynProps {
     if (!mesh) return;
     const base=b.id*4, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
     const h=b.h*(b.stage===2?0.42:b.stage===1?0.85:1);
-    const wood=b.kind==='gate' || b.kind==='crate';
+    const wood=b.kind==='gate' || b.kind==='crate' || b.material===MAT_WOOD;
+    const steel=b.material===MAT_METAL;
     if (b.kind==='pine') {
       if (b.stage===3) this.falling.set(b,0);
       else this.falling.delete(b);
@@ -126,12 +128,12 @@ export class DynProps {
       }
     } else {
       this.set(mesh,base,b.x,b.y+h*0.47,b.z,b.w,h*0.94,b.d,b.yaw,b.color);
-      this.set(mesh,base+1,b.x,b.y+h*0.97,b.z,b.w+0.03,h*0.07,b.d+0.045,b.yaw,wood?0x9b754e:0xb9ab92);
+      this.set(mesh,base+1,b.x,b.y+h*0.97,b.z,b.w+0.03,h*0.07,b.d+0.045,b.yaw,steel?0x69727b:wood?0x9b754e:0xb9ab92);
       for(let i=0;i<2;i++){
         const k=base+2+i, x=(i?1:-1)*b.w*0.32;
         if(b.kind==='crate'&&b.color!==0x606949)
           this.set(mesh,k,b.x+s*(i?1:-1)*b.d*0.51,b.y+h/2,b.z+c*(i?1:-1)*b.d*0.51,b.w*0.92,0.085,0.047,b.yaw,0xbb8958);
-        else if (wood) this.set(mesh,k,b.x+c*x,b.y+h/2,b.z-s*x,0.08,h,b.d+0.06,b.yaw,0x483931);
+        else if (wood || steel) this.set(mesh,k,b.x+c*x,b.y+h/2,b.z-s*x,0.08,h,b.d+0.06,b.yaw,steel?0x4a5257:0x483931);
         else if (b.kind==='rampart' && !b.stage) this.set(mesh,k,b.x+c*x,b.y+h+0.41,b.z-s*x,b.w*0.26,0.85,b.d,b.yaw,b.color);
         else if (b.stage) this.set(mesh,k,b.x+c*x,b.y+h+0.045,b.z-s*x,b.w*(i?0.25:0.34),0.16,b.d,b.yaw,0x867668);
         else mesh.setMatrixAt(k,ZERO);

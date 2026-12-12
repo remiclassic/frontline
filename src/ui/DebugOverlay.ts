@@ -51,7 +51,7 @@ export class DebugOverlay {
     if (m) {
       const cp = cam.position;
       for(const room of m.dyn.indoor.rooms) {
-        const d=room.door;
+        const d=room.door??{x:room.x-Math.sin(room.yaw)*room.d/2,z:room.z-Math.cos(room.yaw)*room.d/2,y:room.y,open:true};
         if(Math.hypot(cp.x-d.x,cp.z-d.z)>65) continue;
         const label=this.proj(cam,d.x,d.y+2,d.z);
         if(label) { c.fillStyle=d.open?'#98fabe':'#f9cd7b'; c.fillText('L0 '+(d.open?'OPEN':'CLOSED')+(room.rear?.stage===3?' + BREACH':''),label[0],label[1]); }

@@ -44,6 +44,7 @@ export class OpsUI {
 
   // ------------------------------------------------------------ operations
   renderOps() {
+    this.box.scrollTop=0;
     const sel = OPERATIONS.find((o) => o.id === this.opSel);
     if (!sel) {
       const card = (o: Operation) => {
@@ -76,6 +77,9 @@ export class OpsUI {
     this.box.innerHTML = this.head(esc(sel.name.toUpperCase())) + head + `<p class="bdesc">${esc(sel.desc)}</p>${sum}<div class="opmissions">${rows}</div>`
       + `<div class="acts" style="margin-top:12px"><button class="btn" data-op="opback">ALL CAMPAIGNS</button>${p.history.length ? `<button class="btn" data-op="opreset">START OVER</button>` : ''}</div>`;
     this.show();
+    // The chooser can be several screens long. Bring the next playable card
+    // into view even when the selected operation was last in the list.
+    this.box.querySelector<HTMLElement>('.opmis.cur')?.scrollIntoView({block:'center'});
   }
 
   /** The end-of-campaign debrief: a verdict, the totals, and one line per battle fought. */

@@ -696,9 +696,8 @@ export class Game {
 
   private disposeMatch() {
     if (this.match) {
-      for (const b of this.match.sandbags) this.col.remove(b.col);
-      for (const f of this.match.fobs) for (const c of f.cols) this.col.remove(c);
-      for (const st of this.match.built) this.col.remove(st.col);
+      this.ui.unbindMatch();
+      this.match.disposeBattleObjects();
     }
     this.views?.dispose();
     this.vm?.dispose();
@@ -1241,7 +1240,10 @@ export class Game {
     }
     const r0 = performance.now();
     this.still?.render();
-    this.gr.render();
+    const glass=this.state==='playing' && this.pc?.scoped && m?.player.slot.def.kind==='optic'
+      && !m.player.vehicle && !this.input.touchMode && !this.ui.mapOpen &&
+      (this.settings.data.quality==='high'||this.settings.data.quality==='ultra');
+    this.gr.render(glass?this.settings.data.fov:undefined);
     this.still?.export(this.canvas);
     this.renderMs = performance.now() - r0;
     this.frameMs = performance.now() - f0;

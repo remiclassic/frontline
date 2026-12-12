@@ -20,7 +20,8 @@ export interface Breakable { id: number; kind: 'fence' | 'barrel'; x: number; y:
 
 /** The parts of a battlefield that change during a match. Built with the map, reset at the start of every match. */
 export interface Section {
-  id: number; kind: 'wall' | 'house' | 'crate' | 'gate' | 'rampart' | 'span' | 'pine';
+  id: number; kind: 'wall' | 'house' | 'crate' | 'gate' | 'rampart' | 'span' | 'pine' | 'parapet';
+  material?:number;
   x:number; y:number; z:number; yaw:number; w:number; h:number; d:number; color:number;
   rails?: Collider[];
   initial?:number; raised?:boolean; savedStage?:number; reopenAt?:number; moveUntil?:number; stage:number; col:Collider|null; nav?:number[];
@@ -43,8 +44,8 @@ export class DynamicWorld {
   readonly pedestals=new Set<Collider>();
   readonly wrecks=new Map<number,{col:Collider;nav:number[]}>();
   sections: Section[] = [];
-  section(col: ColliderWorld, kind: Section['kind'], x:number, y:number, z:number, yaw:number, w:number,h:number,d:number,color:number) {
-    const part: Section = {id:this.sections.length,kind,x,y,z,yaw,w,h,d,color,stage:0,col:null};
+  section(col: ColliderWorld, kind: Section['kind'], x:number, y:number, z:number, yaw:number, w:number,h:number,d:number,color:number,material?:number) {
+    const part: Section = {id:this.sections.length,kind,x,y,z,yaw,w,h,d,color,material,stage:0,col:null};
     this.sections.push(part);
     this.setStage(col, part, 0);
     return part;
@@ -62,7 +63,7 @@ export class DynamicWorld {
       b.col=stage===3 ? null : world.addCyl(b.x,b.z,b.w/2,b.y,b.y+b.h,MAT_WOOD);
       return;
     }
-    b.col = stage === 3 ? null : world.addBox(b.x,b.z,b.w/2,b.d/2,b.yaw,b.y,b.y+b.h*(b.kind==='span'?1:stage===2?0.42:stage===1?0.85:1),b.kind==='crate'||b.kind==='gate'?MAT_WOOD:0);
+    b.col = stage === 3 ? null : world.addBox(b.x,b.z,b.w/2,b.d/2,b.yaw,b.y,b.y+b.h*(b.kind==='span'?1:stage===2?0.42:stage===1?0.85:1),b.material??(b.kind==='crate'||b.kind==='gate'?MAT_WOOD:0));
   }
   doors: Door[] = [];
   panes: Pane[] = [];

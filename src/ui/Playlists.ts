@@ -2,6 +2,7 @@ import {lists,readBook,writeBook,legalRound,type Round,type Rotation} from '../c
 import {MODE_IDS,MODES,type GameMode} from '../config';
 import {MAP_IDS,MAPS} from '../world/maps';
 import './playlists.css';
+import {replayKey,replaySeconds} from './Highlights';
 
 export function playlists(box:HTMLElement,start:(r:Rotation)=>void){
   const book=readBook();
@@ -21,6 +22,7 @@ export function playlists(box:HTMLElement,start:(r:Rotation)=>void){
     <div class="rotationLine"><label><input id="rotateRamp" type="checkbox" ${book.ramp?'checked':''}> Increase difficulty every two rounds</label>
     <label><input id="rotateGroups" type="checkbox" ${book.signature?'checked':''}> Signature battlegroups</label></div>
     ${book.next?'<button class="btn" data-play="resume">Resume '+(book.next.queue?'queue':lists[book.next.list])+' · Round '+(book.next.round+1)+'</button>':''}
+    <label>Map replay · last <select id="historyLength" aria-label="Map replay duration">${[30,90,180].map(n=>`<option value="${n}" ${n===replaySeconds()?'selected':''}>${n} seconds</option>`).join('')}</select></label>
     <h3>My queue · ${book.queue.length}/24</h3>
     <div class="rotationLine"><select aria-label="Map">${options(MAP_IDS,id=>MAPS[id].name,book.maps,map)}</select>
     <button class="btn" data-play="map" aria-label="Favourite map" aria-pressed="${book.maps.includes(map)}">★</button>
@@ -33,8 +35,14 @@ export function playlists(box:HTMLElement,start:(r:Rotation)=>void){
     <p>Stars pin favourites. Next battle rotates factions and repeats your list. Sandbox is open-ended and stays outside custom queues. Resume restarts the saved round using your current battle rules.</p>
     <button class="ghost" data-act="battle">Custom Battle</button>`;
   }
-  wrap.onchange=()=>{
-    const [a,b]=wrap.querySelectorAll('select');
+  wrap.onchange=e=>{
+    const el=e.target as HTMLSelectElement;
+    if(el.id==='historyLength'){
+      try{localStorage.setItem(replayKey,el.value);note('Replay length saved for future battles.');}
+      catch{el.value=String(replaySeconds());note('Storage unavailable.');}
+      return;
+    }
+    const [a,b]=wrap.querySelectorAll('.rotationLine select') as NodeListOf<HTMLSelectElement>;
     map=a.value;mode=b.value as GameMode;
     book.ramp=wrap.querySelector<HTMLInputElement>('#rotateRamp')!.checked;
     book.signature=wrap.querySelector<HTMLInputElement>('#rotateGroups')!.checked;

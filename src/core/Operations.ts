@@ -80,8 +80,42 @@ const EARLY_OPERATIONS: Operation[] = [
   },
 ];
 
-/** Every operation: the six campaigns first, then the two shorter operations from 0.5 (their saved progress is kept). */
-export const OPERATIONS: Operation[] = [...CAMPAIGNS, ...EARLY_OPERATIONS];
+// Short service operation. Existing operations keep both their ids and ordering.
+const serviceMission=(id:string,name:string,goals:Scenario['goals'],extra:Partial<Scenario>={})=>make({
+  id,name,goals,map:'valley',minutes:6,playerTeam:0,mode:'conquest',tickets:[180,180],
+  squads:[[squad('rifles'),squad('crew'),squad('light')],[squad('rifles'),squad('light'),squad('recon')]],
+  vehicles:['medic','rover','truck'],owners:{A:0},
+  victory:[{team:0,when:'goals'},{team:1,when:'tickets'},{team:1,when:'time'}],...extra
+});
+const lantern:Operation={
+  id:'lantern',name:'Operation Lantern Road',
+  desc:'A relief convoy is due at Oakheart Keep. Rescue the valley crew, then escort passengers or recover a broken truck.',
+  missions:[
+    {title:'First Light',brief:'Your whole team counts. Join the medics or park a medical transport beside a fallen ally.',win:1,loss:2,
+      scenario:serviceMission('lantern-aid','First Light',[
+        {team:0,kind:'rescue',count:2,text:'Bring two teammates back to their feet'},
+        {team:0,kind:'hold',obj:'A',seconds:90,text:'Hold Farmstead for 90 seconds'},
+        {team:0,kind:'transport',count:80,text:'Carry passengers for 80 m',optional:true}
+      ],{time:'morning'})},
+    {title:'The Long Road',brief:'The team shares a travel tally. A driver alone earns no distance. Keep the village open for arrivals.',win:3,loss:2,
+      scenario:serviceMission('lantern-ride','The Long Road',[
+        {team:0,kind:'transport',count:120,text:'Carry passengers for 120 m'},
+        {team:0,kind:'hold',obj:'C',seconds:40,text:'Hold Central Village for 40 seconds'},
+        {team:0,kind:'rescue',count:2,optional:true}
+      ],{weather:'overcast'})},
+    {title:'The Broken Axle',brief:'Find the supply truck on the road just east of Farmstead. Repair it as a vehicle specialist or connect a recovery vehicle and park to restore it.',win:3,loss:-1,
+      scenario:serviceMission('lantern-service','The Broken Axle',[
+        {team:0,kind:'recover',text:'Restore the truck east of A to 85% hull and 75% mobility'},
+        {team:0,kind:'capture',obj:'C',optional:true}
+      ],{time:'sunset'})},
+    {title:'Lights over Oakheart',brief:'Raise each banner in order to open the three gates. The last banner is inside the keep.',win:-1,loss:-1,
+      scenario:serviceMission('lantern-keep','Lights over Oakheart',[
+        {team:0,kind:'capture',obj:'D',text:'Reach and secure the High Keep'},
+        {team:0,kind:'rescue',count:4,optional:true}
+      ],{map:'oakheart',mode:'siege',time:'night',minutes:12,vehicles:null,owners:{}})}
+  ]
+};
+export const OPERATIONS: Operation[] = [...CAMPAIGNS, ...EARLY_OPERATIONS,lantern];
 
 export interface OpRecord { mission: number; title: string; outcome: 'win' | 'loss' | 'draw'; score: number; kills: number; tickets: number; reason: string; goals?: [number, number]; optional?: [number, number]; }
 export interface OpProgress { cur: number; history: OpRecord[]; reserves: number; supplies: number; done: boolean; }

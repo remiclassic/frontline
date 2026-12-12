@@ -295,6 +295,19 @@ export class MapView {
         ctx.fillStyle='#fff'; font(9); ctx.fillText('CLOSED',x,y+23*u);
       }
     }
+    // Local breach markers stay off the overview and refresh with each section.
+    if(F.objectives && Z>=2)for(const part of m.dyn.sections){
+      if(part.stage!==3 || (part.kind!=='house'&&part.kind!=='rampart'))continue;
+      const x=X(part.x),y=Y(part.z);
+      if(!seen(x,y))continue;
+      ctx.save();
+      ctx.translate(x,y);ctx.rotate(-part.yaw);
+      ctx.fillStyle='#20251f';ctx.fillRect(-6*u,-3*u,12*u,6*u);
+      ctx.fillStyle='#f8ce76';
+      for(const side of [-1,1])ctx.fillRect((side*4-1)*u,-2*u,2*u,4*u);
+      ctx.fillStyle='#b6f0bb';ctx.fillRect(-u,-4*u,2*u,8*u);
+      ctx.restore();
+    }
     if(F.objectives)for(const deck of m.dyn.bridges){
       const x=X(deck.x),y=Y(deck.z);
       if(!seen(x,y))continue;

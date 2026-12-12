@@ -761,6 +761,15 @@ export class UI {
 
   // ---------------------------------------------------------------- match binding
 
+  unbindMatch(){
+    this.command.watch.close();
+    this.command.selVehicle=null;
+    this.command.closeMenu();
+    this.solMarks.clear();
+    this.highlights.clear();
+    this.m=null;
+  }
+
   bindMatch(m: Match) {
     this.highlights.clear();
     this.m = m;

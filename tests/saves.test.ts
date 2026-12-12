@@ -49,3 +49,27 @@ describe('local save management', () => {
     expect(s.m.size).toBe(1);
   });
 });
+
+test('recovery preserves invalid JSON, quota failures and damaged campaign slots',()=>{
+  const key='frontline.stats.v1',slot='frontline.realm.1.1';
+  const s=mem({[key]:'{',[slot]:'broken'});
+  expect(repairSaves({...s,setItem(){throw Error('quota');}})).toEqual([]);
+  expect(s.getItem(key)).toBe('{');
+  expect(repairSaves(s)).toEqual([key]);
+  expect(s.getItem(slot)).toBe('broken');
+  const copy=[...s.m.keys()].find(k=>k.startsWith('frontline.recovery.'))!;
+  expect(JSON.parse(s.getItem(copy)!).raw).toBe('{');
+});
+test('interrupted import does not roll back another tab or accept a silent failed write',()=>{
+  const a='frontline.a',b='frontline.b',s=mem({[a]:'1'});
+  const file=JSON.stringify({app:'frontline',data:{[a]:'2',[b]:'3'}});
+  const r=importSaves(file,{...s,setItem(k,v){if(k===b)s.setItem(a,'7');else s.setItem(k,v);}});
+  expect(r.ok).toBe(false);expect(r.error).toContain('incomplete');expect(s.getItem(a)).toBe('7');
+});
+test('rejects malformed kit and queue imports before writing',()=>{
+  for(const key of ['frontline.rotation.v1','frontline.kit.v1.scout','frontline.replay.seconds']){
+    const s=mem({});
+    expect(importSaves(JSON.stringify({app:'frontline',data:{[key]:'{}'}}),s).ok).toBe(false);
+    expect(s.length).toBe(0);
+  }
+});

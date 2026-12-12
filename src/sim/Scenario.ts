@@ -14,8 +14,9 @@ import type { Vehicle } from './Vehicle';
  */
 export interface ScenarioSquad { name?: string; kind: SquadKind; roles: ClassId[]; /** held back until this reinforcement wave (index into waves) */ wave?: number; }
 export type GoalKind = 'capture' | 'hold' | 'destroy' | 'eliminate' | 'survive';
+type ServiceGoal = 'rescue' | 'transport' | 'recover';
 export interface ScenarioGoal {
-  team: 0 | 1; kind: GoalKind; /** objective letter for capture and hold */ obj?: string; seconds?: number; count?: number; text?: string;
+  team: 0 | 1; kind: GoalKind | ServiceGoal; /** objective letter for capture and hold */ obj?: string; seconds?: number; count?: number; text?: string;
   /** an optional goal earns a bonus but is not needed to win */ optional?: boolean;
 }
 export type EventKind = 'message' | 'weather' | 'tickets' | 'supplies';
@@ -55,7 +56,7 @@ const VEH: VehicleType[] = ['rover', 'apc', 'truck', 'atv', 'medic', 'tank', 'he
 const WEATHERS: Weather[] = ['clear', 'overcast', 'fog', 'rain'];
 const TIMES: TimeOfDay[] = ['morning', 'afternoon', 'sunset', 'night'];
 const DIFFS: Difficulty[] = ['casual', 'normal', 'veteran'];
-const GOALS: GoalKind[] = ['capture', 'hold', 'destroy', 'eliminate', 'survive'];
+const GOALS: ScenarioGoal['kind'][] = ['capture', 'hold', 'destroy', 'eliminate', 'survive','rescue','transport','recover'];
 const EVENTS: EventKind[] = ['message', 'weather', 'tickets', 'supplies'];
 export const GOAL_NAMES: Record<GoalKind, string> = { capture: 'Capture an objective', hold: 'Hold an objective for a time', destroy: 'Destroy enemy vehicles', eliminate: 'Defeat enemy soldiers', survive: 'Hold out for a time' };
 export const EVENT_NAMES: Record<EventKind, string> = { message: 'Radio message', weather: 'Weather changes', tickets: 'Tickets added', supplies: 'Supplies delivered to outposts' };
@@ -115,7 +116,7 @@ export function validateScenario(raw: unknown): { sc: Scenario | null; errors: s
     const goal: ScenarioGoal = { team: team(g.team), kind: g.kind };
     if (g.kind === 'capture' || g.kind === 'hold') { goal.obj = str(g.obj, 2).toUpperCase(); if (!goal.obj) { warnings.push('A capture or hold goal has no objective letter and was left out.'); return; } }
     if (g.kind === 'hold' || g.kind === 'survive') goal.seconds = Math.round(num(g.seconds, 120, 10, 3600));
-    if (g.kind === 'destroy' || g.kind === 'eliminate') goal.count = Math.round(num(g.count, 3, 1, 500));
+    if (['destroy','eliminate','rescue','transport'].includes(g.kind)) goal.count = Math.round(num(g.count, 3, 1, 500));
     if (g.text) goal.text = str(g.text, 120);
     if (g.optional === true) goal.optional = true;
     sc.goals.push(goal);
@@ -149,7 +150,7 @@ export function validateScenario(raw: unknown): { sc: Scenario | null; errors: s
 /** Check a scenario against the battlefield it names: objective letters must exist there. */
 export function checkAgainstMap(sc: Scenario, objectiveIds: string[]): string[] {
   const out: string[] = [];
-  for (const g of sc.goals) if (g.obj && !objectiveIds.includes(g.obj)) out.push(`Goal "${GOAL_NAMES[g.kind]}" names objective ${g.obj}, which this battlefield does not have.`);
+  for (const g of sc.goals) if ((g.kind==='capture'||g.kind==='hold') && g.obj && !objectiveIds.includes(g.obj)) out.push(`Goal "${GOAL_NAMES[g.kind]}" names objective ${g.obj}, which this battlefield does not have.`);
   for (const k of Object.keys(sc.owners ?? {})) if (!objectiveIds.includes(k)) out.push(`Starting owner given for objective ${k}, which this battlefield does not have.`);
   return out;
 }
@@ -157,12 +158,15 @@ export function checkAgainstMap(sc: Scenario, objectiveIds: string[]): string[] 
 /** The battle settings a scenario plays with. */
 export function scenarioBattle(sc: Scenario): BattleConfig {
   const size = Math.max(sc.squads[0].reduce((a, q) => a + q.roles.length, 0), sc.squads[1].reduce((a, q) => a + q.roles.length, 0));
-  return { ...DEFAULT_BATTLE, map: sc.map, layer: sc.layer, mode: sc.mode, minutes: sc.minutes, difficulty: sc.difficulty, weather: sc.weather, time: sc.time, battlegroups: [...sc.battlegroups], factions: sc.factions ? [...sc.factions] : [...DEFAULT_BATTLE.factions!] as [string, string], tickets: Math.max(sc.tickets[0], sc.tickets[1]), teamSize: Math.max(2, Math.min(50, size || sc.teamSize)), vehicles: !(sc.vehicles && sc.vehicles.length === 0) };
+  return { ...DEFAULT_BATTLE, ...(sc.goals.some(g=>g.kind==='recover')?{transport:'recovery' as const}:{}), map: sc.map, layer: sc.layer, mode: sc.mode, minutes: sc.minutes, difficulty: sc.difficulty, weather: sc.weather, time: sc.time, battlegroups: [...sc.battlegroups], factions: sc.factions ? [...sc.factions] : [...DEFAULT_BATTLE.factions!] as [string, string], tickets: Math.max(sc.tickets[0], sc.tickets[1]), teamSize: Math.max(2, Math.min(50, size || sc.teamSize)), vehicles: !(sc.vehicles && sc.vehicles.length === 0) };
 }
 
 /** A goal in words: its own text if it has one, otherwise made from its kind. */
 export function goalText(g: ScenarioGoal) {
   if (g.text) return g.text;
+  if(g.kind==='rescue')return 'Revive '+g.count+' teammates';
+  if(g.kind==='transport')return 'Carry passengers for '+g.count+' m';
+  if(g.kind==='recover')return 'Return the disabled truck to service';
   return g.kind === 'capture' ? `Capture ${g.obj}` : g.kind === 'hold' ? `Hold ${g.obj} for ${Math.round(g.seconds! / 60 * 10) / 10} min` : g.kind === 'destroy' ? `Destroy ${g.count} enemy vehicles` : g.kind === 'eliminate' ? `Defeat ${g.count} enemy soldiers` : `Hold out for ${Math.round(g.seconds! / 60 * 10) / 10} min`;
 }
 
@@ -175,12 +179,35 @@ export class ScenarioRunner {
   private wavesDone = new Set<number>();
   private kills = [0, 0];
   private wrecks = [0, 0];
+  private rescues=[0,0];
+  private travelled=[0,0];
+  private escort?:{v:Vehicle;x:number;z:number;team:number}[];
+  private recoveries=new Map<number,Vehicle>();
   log: string[] = [];
 
   constructor(private m: Match, public sc: Scenario) {
     this.goals = sc.goals.map(() => ({ done: false, progress: 0 }));
     m.ev.on('kill', (e: { attacker: Soldier | null; target: Soldier }) => { if (e.attacker && e.target && e.attacker.team !== e.target.team) this.kills[e.attacker.team]++; });
     m.ev.on('vehicleDestroyed', (v: Vehicle) => { this.wrecks[1 - v.team]++; });
+    if(sc.goals.some(g=>g.kind==='rescue'))m.ev.on('revive',({target}:{target:Soldier})=>this.rescues[target.team]++);
+    if(sc.goals.some(g=>g.kind==='transport')){
+      this.escort=m.vehicles.map(v=>({v,x:v.pos.x,z:v.pos.z,team:-1}));
+    }
+    for(const goal of sc.goals)if(goal.kind==='recover'){
+      const team=goal.team;
+      const truck=m.vehicles.find(v=>v.team===team && v.type==='truck' && !v.convoy);
+      if(!truck)continue;
+      this.recoveries.set(team,truck);
+      const stranded=()=>{
+        // The road east of Green Valley's Farmstead lies outside passive HQ service.
+        if(sc.map==='valley' && sc.id==='lantern-service')truck.pos.set(-124,m.terrain.heightAt(-124,-41),-41);
+        truck.mob=0;
+        truck.hp=truck.spec.hp*0.35;
+        truck.requested=true;
+      };
+      stranded();
+      m.ev.on('vehicleRespawn',(v:Vehicle)=>{if(v===truck&&this.recoveries.has(team))stranded();});
+    }
   }
 
   /** Squads waiting for a wave stay out of the battle. */
@@ -196,6 +223,16 @@ export class ScenarioRunner {
       for (const s of m.teams[w.team]) if (s.state === 'dead' && !this.held(s) && s.respawnT > 1e6) s.respawnT = Math.random() * 4;
       this.say(w.team, w.text || `Reinforcements have arrived: ${w.tickets} more tickets.`);
     });
+    if(this.escort)for(const ride of this.escort){
+      const {v}=ride;
+      const team=v.alive&&v.driver?.state==='alive'&&v.passengers?v.team:-1;
+      if(team>=0 && ride.team===team){
+        // A blocked wheel, a respawn or an ownership change must not count as travel.
+        const d=Math.hypot(v.pos.x-ride.x,v.pos.z-ride.z);
+        if(d<=v.spec.maxSpeed*dt+0.15)this.travelled[team]+=d;
+      }
+      ride.x=v.pos.x;ride.z=v.pos.z;ride.team=team;
+    }
     sc.goals.forEach((g, i) => {
       const st = this.goals[i];
       if (st.done) return;
@@ -204,6 +241,15 @@ export class ScenarioRunner {
       else if (g.kind === 'destroy') st.progress = this.wrecks[g.team] / g.count!;
       else if (g.kind === 'eliminate') st.progress = this.kills[g.team] / g.count!;
       else if (g.kind === 'survive') st.progress = t / g.seconds!;
+      else if(g.kind==='rescue')st.progress=this.rescues[g.team]/g.count!;
+      else if(g.kind==='transport')st.progress=this.travelled[g.team]/g.count!;
+      else if(g.kind==='recover'){
+        const q=this.recoveries.get(g.team);
+        if(q?.alive && q.team===g.team){
+          st.progress=Math.min(q.hp/(q.spec.hp*0.85),q.mob/0.75);
+          if(st.progress>=1)this.recoveries.delete(g.team);
+        }else st.progress=0;
+      }
       if (st.progress >= 1) { st.done = true; st.progress = 1; this.say(g.team, `Goal complete: ${this.goalText(g)}`); m.ev.emit('scenarioGoal', { goal: g, team: g.team }); }
     });
   }

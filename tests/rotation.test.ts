@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest';
 import { DEFAULT_BATTLE } from '../src/config';
-import { lists,rotate } from '../src/core/Rotation';
+import { lists,rotate,readBook,writeBook,validBook } from '../src/core/Rotation';
 import { MAPS } from '../src/world/maps';
 it('rotates legal regional presets without mutating custom settings',()=>{
   for(let list=0;list<lists.length;list++){
@@ -18,4 +18,21 @@ it('rotates legal regional presets without mutating custom settings',()=>{
     }
     expect(b.map).toBe(DEFAULT_BATTLE.map);
   }
+});
+it('preserves favourites and bounded rounds with compatible modes and faction rotation',()=>{
+  let raw='';
+  const store={getItem:()=>raw,setItem:(_:string,v:string)=>{raw=v;}};
+  const b=readBook(store);
+  b.maps.push('oakheart');b.modes.push('siege');
+  b.queue.push({map:'valley',mode:'conquest'},{map:'oakheart',mode:'siege'});
+  b.next={list:5,round:1,start:0,queue:b.queue,ramp:false,signature:true};
+  expect(writeBook(b,store)).toBe(true);
+  expect(readBook(store)).toEqual(b);
+  const first=rotate(DEFAULT_BATTLE,readBook(store).next!);
+  const next=rotate(DEFAULT_BATTLE,{...b.next,round:2});
+  expect([first.map,next.map]).toEqual(['oakheart','valley']);
+  expect(first.factions).not.toEqual(next.factions);
+  expect(validBook({...b,queue:[{map:'valley',mode:'siege'}]})).toBe(false);
+  expect(validBook({...b,queue:Array(25).fill(b.queue[0])})).toBe(false);
+  expect(writeBook(b,{setItem(){throw Error();}})).toBe(false);
 });

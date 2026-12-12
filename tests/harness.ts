@@ -42,10 +42,8 @@ export function match(w: World, battle: Partial<BattleConfig> = {}, opts: { team
 }
 
 /** Remove colliders a match added (sandbags, outposts, structures) so the cached world stays clean. */
-export function cleanup(w: World, m: Match) {
-  for (const b of m.sandbags) w.col.remove(b.col);
-  for (const f of m.fobs) for (const c of f.cols) w.col.remove(c);
-  for (const st of m.built) w.col.remove(st.col);
+export function cleanup(_w: World, m: Match) {
+  m.disposeBattleObjects();
 }
 
 export function run(m: Match, seconds: number, dt = 0.05) {

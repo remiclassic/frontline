@@ -1,9 +1,14 @@
+import {validBook,bookKey} from './Rotation';
+import {kitFor} from './Kits';
+import {CLASS_IDS,type ClassId} from '../config';
 import { validRealm } from './Realm';
 import { VERSION } from '../version';
 
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
 const LABELS: Record<string, string> = {
+  'frontline.rotation.v1':'Favourite maps, modes and match queue',
+  'frontline.replay.seconds':'Map replay duration',
   'frontline.realm.1.0':'Grand Campaign · slot 1',
   'frontline.realm.1.1':'Grand Campaign · slot 2',
   'frontline.realm.1.2':'Grand Campaign · slot 3',
@@ -57,6 +62,12 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
     if (typeof v !== 'string') return { ok: false, count: 0, error: `Entry "${k}" is damaged.` };
     try {
       const value=JSON.parse(v);
+      if(k===bookKey&&!validBook(value))throw Error('Invalid rotation');
+      if(k==='frontline.replay.seconds'&&![30,90,180].includes(value))throw Error('Invalid duration');
+      if(k.startsWith('frontline.kit.v1.')){
+        const cls=k.slice('frontline.kit.v1.'.length) as ClassId;
+        if(!CLASS_IDS.includes(cls)||kitFor(cls,value).id!==value)throw Error('Invalid kit');
+      }
       if(k.startsWith('frontline.realm.1.')&&!validRealm(value))throw Error('Invalid kingdom');
     } catch { return { ok: false, count: 0, error: `Entry "${k}" is damaged.` }; }
   }
@@ -64,13 +75,20 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
   try {
     for(const [k,v] of entries){
       const old=store.getItem(k);
-      store.setItem(k,v as string);
       original.set(k,old);
+      store.setItem(k,v as string);
+      if(store.getItem(k)!==v)throw Error('Save interrupted');
     }
   } catch {
     let restored=true;
     for(const [key,value] of [...original].reverse()){
-      try {if(value===null) store.removeItem(key);else store.setItem(key,value);}
+      try {
+        const current=store.getItem(key);
+        if(current===value)continue;
+        if(current!==(d.data as Record<string,string>)[key]){restored=false;continue;}
+        if(value===null)store.removeItem(key);else store.setItem(key,value);
+        if(store.getItem(key)!==value)restored=false;
+      }
       catch {restored=false;}
     }
     return {ok:false,count:0,error:restored?'Storage full or blocked. Prior data restored.':'Import interrupted and rollback incomplete. Check saved data.'};
@@ -84,10 +102,24 @@ export function clearSaves(store: Store = localStorage) {
   return ks.length;
 }
 
-/** Drop any stored value that is no longer valid JSON so a damaged save cannot stop the game from starting. */
+/** Keep unreadable data in exports. If the copy fails, leave the source intact.
+ * Campaign slots have explicit in-game recovery with their own confirmation. */
 export function repairSaves(store: Store = localStorage) {
   const bad: string[] = [];
-  for (const k of keys(store)) { try { JSON.parse(store.getItem(k) ?? ''); } catch { bad.push(k); } }
-  for (const k of bad) store.removeItem(k);
+  for (const k of keys(store)) {
+    if(k.startsWith('frontline.realm.1.'))continue;
+    const raw=store.getItem(k);
+    if(raw===null)continue;
+    try{JSON.parse(raw);continue;}catch{/* malformed record */}
+    const archive='frontline.recovery.raw.'+Date.now()+'.'+bad.length;
+    const backup=JSON.stringify({key:k,raw});
+    try{
+      if(store.getItem(archive)!==null)continue;
+      store.setItem(archive,backup);
+      if(store.getItem(archive)!==backup||store.getItem(k)!==raw)continue;
+      store.removeItem(k);
+      bad.push(k);
+    }catch{/* a blocked or full store must not trigger deletion */}
+  }
   return bad;
 }

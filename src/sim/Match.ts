@@ -273,6 +273,23 @@ export class Match {
     return out;
   }
 
+  private battleObjectsDisposed=false;
+  /** Release transient colliders on quit as well as on replay. Authored
+   * scenery is restored separately by DynamicWorld.reset on the next load. */
+  disposeBattleObjects(){
+    if(this.battleObjectsDisposed)return;
+    this.battleObjectsDisposed=true;
+    for(const b of this.sandbags)this.col.remove(b.col);
+    for(const f of this.fobs)for(const c of f.cols)this.col.remove(c);
+    for(const st of this.built)this.col.remove(st.col);
+    for(const wreck of this.dyn.wrecks.values())this.col.remove(wreck.col);
+    this.dyn.wrecks.clear();
+    for(const c of this.dyn.pedestals)this.col.remove(c);
+    this.dyn.pedestals.clear();
+    // Remove transient routing masks too. A fresh match will register its gates.
+    if(this.nav.clearDynamic())this.nav.bakeVehicleGrid(this.col.all,(x,z)=>this.terrain.heightAt(x,z));
+  }
+
   spawnPoints(team: number): SpawnPoint[] {
     const out: SpawnPoint[] = [{ key: 'hq', kind: 'hq', name: 'Headquarters', note: 'Always available · vehicles', x: HQ[team].x, z: HQ[team].z, ok: true, obj: -1 }];
     for (const o of this.objectives) {

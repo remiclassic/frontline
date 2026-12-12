@@ -113,7 +113,8 @@ export const BATTLEGROUPS: Record<BattlegroupId, Battlegroup> = {
   },
 };
 export const BATTLEGROUP_IDS = Object.keys(BATTLEGROUPS) as BattlegroupId[];
-export const bgOf = (id: string | undefined): Battlegroup => BATTLEGROUPS[(id as BattlegroupId)] ?? BATTLEGROUPS.combined;
+export const bgOf = (id: string | undefined): Battlegroup =>
+  typeof id==='string' && Object.hasOwn(BATTLEGROUPS,id) ? BATTLEGROUPS[id as BattlegroupId] : BATTLEGROUPS.combined;
 /** The battlegroup a side of this faction fields: a signature battlegroup of another faction becomes its general counterpart. */
 export function bgFor(id: string | undefined, faction: FactionId): Battlegroup {
   const b = bgOf(id);

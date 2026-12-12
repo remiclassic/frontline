@@ -3,7 +3,7 @@ import type { Door, Section } from './Dynamic';
 interface Point { x:number; z:number }
 export interface Room extends Point {
   y:number; w:number; d:number; yaw:number;
-  door:Door; rear?:Section; gallery:boolean;
+  door?:Door; rear?:Section; gallery:boolean;
 }
 export interface Stop extends Point { level:number; narrow?:Room; passage?:Room|Section|Door; outdoor?:boolean }
 export interface Journey { origin?:Room; entryOpen:boolean; exitOpen:boolean; stops:Stop[]; index:number; target?:Room; upper:boolean; expires:number; rear?:Section }
