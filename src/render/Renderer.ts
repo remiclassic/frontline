@@ -26,8 +26,8 @@ interface TimeDef { dir: [number, number, number]; sun: number; sunI: number; sk
 const TIMES: Record<TimeOfDay, TimeDef> = {
   morning: { dir: [0.72, 0.36, 0.42], sun: 0xffd6a6, sunI: 2.2, sky: 0xc6d4ea, ground: 0x6b6248, hemiI: 1.0, hor: 0xe9d6c2, mid: 0xa6c4de, zen: 0x5a8cc4, exp: 1.02, cloud: 0xfff0e0, fog: 1 },
   afternoon: { dir: [-0.69, 0.51, 0.51], sun: 0xffdeac, sunI: 3.18, sky: 0xb6cffe, ground: 0x936345, hemiI: 1.27, hor: HORIZON, mid: 0x6897cb, zen: 0x355693, exp: 1.04, cloud: 0xffebd6, fog: 1 },
-  sunset: { dir: [-0.82, 0.17, 0.28], sun: 0xff9550, sunI: 2.0, sky: 0xc9a9b6, ground: 0x5a4a44, hemiI: 0.85, hor: 0xf4b488, mid: 0xc48d92, zen: 0x45568e, exp: 1.05, cloud: 0xffc9a0, fog: 1 },
-  night: { dir: [0.42, 0.72, -0.38], sun: 0xa9bff0, sunI: 1.25, sky: 0x6f8cc4, ground: 0x3a4658, hemiI: 1.5, hor: 0x1b2536, mid: 0x111a2a, zen: 0x070b14, exp: 1.3, cloud: 0x2a3446, fog: 0.75 },
+  sunset: { dir: [-0.82, 0.17, 0.28], sun: 0xffb476, sunI: 2.05, sky: 0xadc1ee, ground: 0x6b5552, hemiI: 1.12, hor: 0xf8bd92, mid: 0x988db7, zen: 0x364f84, exp: 1.05, cloud: 0xffc4a2, fog: 1 },
+  night: { dir: [0.42, 0.72, -0.38], sun: 0xc1cee9, sunI: 1.12, sky: 0x8399bb, ground: 0x414d60, hemiI: 1.47, hor: 0x334563, mid: 0x17243f, zen: 0x090d21, exp: 1.24, cloud: 0x354564, fog: 0.75 },
 };
 const RAIN_N = 700;
 
@@ -167,7 +167,7 @@ export class GameRenderer {
 
   /** Relight the scene for a time of day and weather. */
   setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number; snow?: number } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false) {
-    const key = time + '/' + weather + '/' + look.sun + look.sky + precip + (look.snow ?? '');
+    const key = [time,weather,look.sun,look.sky,look.fog,look.exposure,precip,look.snow].join('/');
     if (key === this.envKey) return;
     this.envKey = key;
     const T = TIMES[time], night = time === 'night';
@@ -176,7 +176,7 @@ export class GameRenderer {
     this.fogNearMul = 1; this.fogFarMul = T.fog;
     if (weather !== 'clear') {
       const grey = new THREE.Color(night ? 0x1a2028 : weather === 'rain' ? 0x8b9499 : weather === 'fog' ? 0xc0c7c8 : 0xa9b1b5);
-      hor.lerp(grey, 0.8); mid.lerp(grey, 0.85); zen.lerp(grey.clone().multiplyScalar(0.82), 0.85);
+      hor.lerp(grey, 0.75); mid.lerp(grey, 0.72); zen.lerp(grey.clone().multiplyScalar(0.67), 0.75);
       cloud.lerp(grey.clone().multiplyScalar(0.8), 0.7);
       sunI *= weather === 'overcast' ? 0.5 : 0.36; hemiI *= weather === 'rain' ? 1.0 : 1.12;
       if (weather === 'fog') { this.fogNearMul = 0.08; this.fogFarMul *= 0.27; }
@@ -193,15 +193,15 @@ export class GameRenderer {
     const E = this.env;
     E.c = [[this.sun.color, sunCol], [this.hemi.color, new THREE.Color(T.sky).multiply(new THREE.Color(look.sky))], [this.hemi.groundColor, new THREE.Color(T.ground).lerp(new THREE.Color(T.sky), 0.25)],
       [LOOK.hor.value, hor], [LOOK.mid.value, mid], [LOOK.zen.value, zen], [LOOK.fogCol.value, hor.clone()], [this.scene.background as THREE.Color, hor.clone()],
-      [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloud.clone().multiplyScalar(night ? 0.5 : 0.62).lerp(zen, 0.25)],
+      [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloud.clone().multiplyScalar(night ? 0.5 : 0.59).lerp(mid, 0.45)],
       [LOOK.sunCol.value, night ? new THREE.Color(0xdfe8ff).multiplyScalar(0.55) : sunCol.clone()],
       [this.fill.color, night ? new THREE.Color(0x6f86b8) : WOODLAND ? new THREE.Color(T.sky).lerp(new THREE.Color(0x8f9ad0), 0.45) : new THREE.Color(T.sky).lerp(new THREE.Color(0xffffff), 0.3)],
-      [LOOK.tint.value, new THREE.Color(time === 'sunset' ? 0xfff0e2 : night ? 0xe6eeff : time === 'morning' ? 0xfff6ea : 0xffffff)]];
+      [LOOK.tint.value, new THREE.Color(time === 'sunset' ? 0xfff7f3 : night ? 0xf4f7ff : time === 'morning' ? 0xfff8f0 : 0xffffff)]];
     E.n = [[this.sun, 'intensity', sunI], [this.hemi, 'intensity', hemiI * (night ? 1.3 : clear ? 1.3 : 1.75)], [this.fill, 'intensity', (night ? 0.7 : 0.55) * (clear ? 1 : 0.7)],
       [LOOK.cover, 'value', clear ? (time === 'sunset' ? 0.5 : 0.4) : weather === 'overcast' ? 0.86 : 1], [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? 0.25 : 0],
       [LOOK.stars, 'value', night && clear ? 1 : 0], [LOOK.wind, 'value', weather === 'rain' ? 2.1 : weather === 'overcast' ? 1.4 : weather === 'fog' ? 0.5 : 1], [LOOK.wet, 'value', weather === 'rain' && precip !== 'snow' ? 1 : 0],
       [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' ? 1 : look.snow ?? 0.55) : 0],
-      [LOOK.fogHeight, 'value', weather === 'fog' ? 0.35 : 1], [LOOK.sat, 'value', clear ? 1.1 : 0.94], [LOOK.contrast, 'value', night ? 1.0 : 1.06],
+      [LOOK.fogHeight, 'value', weather === 'fog' ? 0.35 : night ? 0.72 : 0.93], [LOOK.sat, 'value', night ? 0.89 : clear ? 1.07 : 0.94], [LOOK.contrast, 'value', night ? 1.0 : 1.05],
       [this.renderer as unknown as { value: number }, 'toneMappingExposure', T.exp * look.exposure * (night ? 1.25 : 1)]];
     LOOK.sunDir.value.copy(this.sunDir);
     if (this.envSnap || !ease) { this.easeEnv(1); this.envSnap = false; }

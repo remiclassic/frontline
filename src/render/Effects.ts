@@ -78,6 +78,32 @@ export class Effects {
     const pr = MAP.weather.precip;
     this.dirt = pr === 'snow' ? 0xe8eef2 : pr === 'dust' ? 0xd2ba8c : 0xa8946a; this.dirt2 = pr === 'snow' ? 0xcfd8de : pr === 'dust' ? 0xb9a37a : 0x8f8163;
     this.night = m.battle.time === 'night';
+    // Short, local cues share the existing bounded particle batch. Keep the
+    // centre clear and never disclose distant events through an effect.
+    m.ev.on('revive',({target}:{target:Soldier})=>{
+      if(target.team!==m.player.team || this.far(target.pos.x,target.pos.z,24))return;
+      const {x,y,z}=target.pos;
+      for(let i=0;i<this.n(5);i++){
+        const a=i*2.4;
+        this.spawn(x+Math.cos(a)*0.52,y+0.4,z+Math.sin(a)*0.52,0,1.1+i*0.14,0,0.62,0.075,0.022,0xf9f0bd,0x91dfaa,0.2,0.8,1.1);
+      }
+    });
+    m.ev.on('structDone',(st:{x:number;y:number;z:number})=>{
+      if(this.far(st.x,st.z,48))return;
+      for(let i=0;i<this.n(5);i++){
+        const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a);
+        this.spawn(st.x+dx,st.y+0.12,st.z+dz,dx,0.65,dz,0.68,0.18,0.54,this.dirt,this.dirt2,0.42,1.7);
+      }
+    });
+    m.ev.on('capture',({team,obj}:{team:number;obj:{def:{x:number;z:number}}})=>{
+      const {x,z}=obj.def;
+      if(team!==m.player.team || !this.terrainH || this.far(x,z,42))return;
+      const y=this.terrainH(x,z)+2.9;
+      for(let i=0;i<this.n(7);i++){
+        const a=i*2.4;
+        this.spawn(x,y,z,Math.cos(a)*2.2,1.4+(i%3)*0.65,Math.sin(a)*2.2,1.1,0.09,0.045,0xffe2a3,0xd48b35,4.5,0.9,1.05);
+      }
+    });
     m.ev.on('playerFire', () => {
       // spent case flicked out to the right
       if (!this.playerMuzzle || !this.playerMuzzle(this.v)) return;
@@ -272,16 +298,19 @@ export class Effects {
           const gy = this.terrainH(v.pos.x, v.pos.z), wet = gy < WATER_Y + 0.1;
           for (let i = 0; i < this.n(3); i++) { const a = Math.random() * 6.28, rr = 3 + Math.random() * 3; this.spawn(v.pos.x + Math.cos(a) * rr, Math.max(gy, WATER_Y) + 0.2, v.pos.z + Math.sin(a) * rr, Math.cos(a) * 7, 0.6, Math.sin(a) * 7, 0.9, 0.6, 2.2, wet ? 0xe6f2f4 : this.dirt, wet ? 0xa8c8ce : this.dirt2, -0.2, 2); }
         }
-        if (v.alive && v.type === 'boat' && Math.abs(v.speed) > 2) {
+        if (v.alive && (v.type === 'boat'||v.afloat) && Math.abs(v.speed) > 2 && !this.far(v.pos.x,v.pos.z,115)) {
           // bow spray and a V-shaped wake
           const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
           for (const sd of [-1, 1]) this.spawn(v.pos.x + fx * v.spec.hz * 0.8 + rx * sd * 0.9, WATER_Y + 0.15, v.pos.z + fz * v.spec.hz * 0.8 + rz * sd * 0.9, rx * sd * 3 - fx * 2, 1.6 + Math.random(), rz * sd * 3 - fz * 2, 0.7, 0.3, 0.9, 0xf2f8f9, 0xb6d2d8, 8, 1);
           for (const sd of [-1, 1]) this.spawn(v.pos.x - fx * v.spec.hz + rx * sd * 0.8, WATER_Y + 0.06, v.pos.z - fz * v.spec.hz + rz * sd * 0.8, rx * sd * 1.6, 0.05, rz * sd * 1.6, 1.8, 0.5, 1.6, 0xe6f2f4, 0x9fc4cc, 0, 0.6);
         }
-        if (v.alive && Math.abs(v.speed) > 4) {
+        // Watercraft already emit a wake. Aircraft should never trail ground
+        // dust at altitude, and distant wheels don't need a second emitter.
+        if (v.alive && v.spec.move==='ground' && !v.afloat && Math.abs(v.speed) > 4 && !this.far(v.pos.x,v.pos.z,85)) {
           const wet = v.pos.y < 0.2;
           const bx = v.pos.x + Math.sin(v.yaw) * v.spec.hz, bz = v.pos.z + Math.cos(v.yaw) * v.spec.hz;
-          for (let i = 0; i < 2; i++) this.spawn(bx + rnd(1), v.pos.y + 0.3, bz + rnd(1), rnd(1), 0.8 + Math.random(), rnd(1), wet ? 0.5 : 1.3, 0.5, wet ? 0.9 : 2.2, wet ? 0xe6f2f4 : this.dirt, wet ? 0xa8c8ce : this.dirt2, wet ? 9 : -0.1, 1.5);
+          const strength=Math.min(1,Math.abs(v.speed)/14);
+          for (let i = 0; i < this.n(2); i++) this.spawn(bx + rnd(1), v.pos.y + 0.24, bz + rnd(1), rnd(1), 0.6 + Math.random()*strength, rnd(1), wet ? 0.5 : 0.95, 0.27, wet ? 0.72 : 0.45+strength, wet ? 0xe6f2f4 : this.dirt, wet ? 0xa8c8ce : this.dirt2, wet ? 9 : -0.1, 1.5);
         }
       }
     }

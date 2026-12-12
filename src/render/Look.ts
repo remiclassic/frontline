@@ -164,7 +164,7 @@ export const foliageMat = surface('foliage');
 /** Sky colour for a view direction: gradient, sun, halo, drifting cloud deck, stars. */
 const skyColor = Fn(([dir]: [any]) => {
   const y = dir.y;
-  const grad = mix(mix(LOOK.hor, LOOK.mid, smoothstep(0.0, 0.3, y)), LOOK.zen, smoothstep(0.3, 0.9, y));
+  const grad = mix(mix(LOOK.hor, LOOK.mid, smoothstep(0.0, 0.36, y)), LOOK.zen, smoothstep(0.18, 0.85, y));
   const sd = max(dot(dir, LOOK.sunDir), 0);
   // atmospheric scattering, cheaply: a wide warm glow and a tight halo around the sun
   const glow = pow(sd, 6).mul(0.22).add(pow(sd, 48).mul(0.5)).mul(LOOK.sunVis);
@@ -172,24 +172,25 @@ const skyColor = Fn(([dir]: [any]) => {
   const disc = smoothstep(0.9992, 0.9996, sd).mul(LOOK.sunVis);
   col = mix(col, LOOK.sunCol.mul(1.6).add(0.4), disc);
   // stars
-  const st = pow(max(nz(dir.xz.div(max(y, 0).add(0.35)).mul(95)), 0), 14).mul(LOOK.stars).mul(smoothstep(0.02, 0.3, y)).mul(6);
+  const st = pow(max(nz(dir.xz.div(max(y, 0).add(0.35)).mul(148)), 0), 21).mul(LOOK.stars).mul(smoothstep(0.05, 0.33, y)).mul(1.7);
   col = col.add(st);
   // cloud deck projected on a flat layer overhead
-  const uv = dir.xz.div(max(y, 0.0).add(0.085)).mul(1.04).add(vec2(time.mul(0.006), time.mul(0.0025)));
+  const uv = dir.xz.div(max(y, 0.0).add(0.12)).mul(1.28).add(vec2(time.mul(0.006), time.mul(0.0025)));
   // three octaves from the shared noise texture, each drifting at its own pace so the deck slowly changes shape
   const facets = (q:any): any => (texture(NOISE_TEX,q.div(NOISE_CELLS)) as any).b.mul(2).sub(1);
   const big = facets(uv.mul(1.3).add(vec2(time.mul(0.0011), 0)));
   const small = facets(uv.mul(3.7).sub(vec2(4, time.mul(0.0019))));
   const detail = facets(uv.mul(7.4).add(vec2(time.mul(0.003), 3.7)));
-  const n = big.mul(0.34).add(small.mul(0.16)).add(detail.mul(0.065)).add(0.5);
+  const n = big.mul(0.36).add(small.mul(0.125)).add(detail.mul(0.046)).add(0.5);
   const thr = mix(float(0.825), float(0.26), LOOK.cover);
   const dens = smoothstep(thr, thr.add(0.012), n).mul(smoothstep(-0.02, 0.16, y)).mul(LOOK.cloudsOn);
   const lit = mix(LOOK.cloudShade, LOOK.cloudCol, smoothstep(thr.add(0.04), thr.add(0.064), n.add(small.mul(0.1)).add(detail.mul(0.05)))).add(LOOK.sunCol.mul(pow(sd, 10).mul(0.25)).mul(LOOK.sunVis));
-  const crest = smoothstep(0.035,0.16,n.sub(thr)).mul(LOOK.sunVis);
-  const cloudLight = mix(lit.mul(vec3(0.80,0.84,0.98)),lit.mul(vec3(1.14,1.02,0.91)),crest);
+  // Bright upper facets and cool bases use the already sampled deck.
+  const crest = smoothstep(0.02,0.13,n.sub(thr).add(small.mul(0.05))).mul(LOOK.sunVis);
+  const cloudLight = mix(lit.mul(vec3(0.76,0.84,1.0)),lit.mul(vec3(1.18,1.08,0.96)),crest);
   col = mix(col, cloudLight, dens.mul(0.96));
   // horizon haze
-  col = mix(col, LOOK.hor, smoothstep(0.1, -0.02, y).mul(0.9));
+  col = mix(col, LOOK.hor, float(1).sub(smoothstep(-0.02,0.14,y)).mul(0.9));
   return col;
 });
 
@@ -250,10 +251,10 @@ export function makeWater(shore: THREE.Texture | null, worldHalf: number) {
   const reflected = dot(nW, normalize(view.add(LOOK.sunDir)));
   const glint = smoothstep(0.992, 0.999, reflected).mul(smoothstep(-0.2, 0.32, w2)).mul(LOOK.sunVis);
   const ripple = smoothstep(0.41,0.49,w2.add(w1.mul(0.22))).mul(LOOK.waterAnim);
-  col = col.add(LOOK.sunCol.mul(glint.mul(0.65))).add(sky.mul(ripple.mul(0.16)));
+  col = col.add(LOOK.sunCol.mul(glint.mul(0.86))).add(sky.mul(ripple.mul(0.21)));
   // foam where the water meets land, breathing in and out
   const lap = sin(t.mul(1.3).add(w1.mul(6))).mul(0.5).add(0.5);
-  const foam = smoothstep(0.16, 0.02, depth.add(lap.mul(0.05))).mul(smoothstep(0.25, 0.6, w2.mul(0.5).add(0.5).add(lap.mul(0.3))));
+  const foam = float(1).sub(smoothstep(0.02, 0.16, depth.add(lap.mul(0.05)))).mul(smoothstep(0.25, 0.6, w2.mul(0.5).add(0.5).add(lap.mul(0.3))));
   col = mix(col, vec3(0.92, 0.95, 0.96), foam.mul(0.75));
   m.colorNode = col;
   m.opacityNode = clamp(mix(LOOK.waterAlpha.mul(0.55), float(0.97), max(fres, smoothstep(0.0, 0.5, depth).mul(LOOK.waterAlpha))).add(foam.mul(0.4)), 0, 1);
