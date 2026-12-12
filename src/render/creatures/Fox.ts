@@ -190,21 +190,28 @@ export function socket(a: GeoAcc, outline: [number, number][]) {
   // Soft animals have rounded orbital arches, the others a sweeping upper lid.
   const arch=h>w*0.85;
   fin(a,[-w*0.96,arch?h*0.68:h*0.31,-0.004],[w*0.24,h*0.99,-0.004],[w*1.36,h*(arch?0.56:0.99),0.003],0.007,FOX.dark);
-  fin(a,[-w*0.85,h*0.64,0.001],[w*0.14,h*1.3,0],[w*1.4,h*1.31,0.008],0.009,FOX.furL);
+  const strip=BODY.id==='badger'||BODY.id==='owl'||BODY.id==='stag';
+  const tilt=arch?0.8:BODY.id==='fox'?1.5:1.25;
+  fin(a,[-w*0.92,h*0.58,0.001],[w*0.14,h*1.3,0],[w*1.44,h*tilt,0.008],0.012,strip?FOX.white:FOX.furL);
+  fin(a,[-w*0.8,-h*0.44,0],[w*0.43,-h*1.08,0],[w*1.25,-h*0.34,0.016],0.003,FOX.furD);
 }
 
 /** Overlapping locks rooted in the cheek, with a softer underside. */
 export function ruff(a: GeoAcc, w: number, length: number) {
   const lock = (y: number, span: number, reach: number, color: number) => {
-    const tip: V3 = [w * reach,y - 0.023,0.065];
+    const drop=BODY.id==='stag'?0.059:BODY.id==='fox'?0.011:0.028;
+    const tip: V3 = [w * reach,y-drop+(y-0.13)*0.24,0.062+(y-0.13)*0.73];
     const base: V3[] = [[w*0.58,y+span,-0.056],[w*1.01,y+span*0.56,-0.015],
       [w*0.96,y-span*0.4,0.012],[w*0.58,y-span,0.016],[w*0.61,y,0.081]];
     for (let i = 0; i < base.length; i++) tri(a, base[(i+1)%base.length], base[i], tip, color);
   };
   lock(0.131,0.046,length,FOX.white);
   if (fine()) {
-    lock(0.104,0.041,length*0.9,FOX.whiteD);
-    lock(0.158,0.038,length*0.97,FOX.furL);
+    lock(0.108,0.051,length*0.89,FOX.whiteD);
+    lock(0.163,0.04,length*0.97,FOX.furL);
+    const root:V3=[w*0.46,0.101,-0.047];
+    fin(a,root,[w*0.89,0.091,-0.009],[w*0.94,0.042,0.044],0.022,FOX.whiteD);
+    fin(a,[w*0.28,0.114,-0.084],[w*0.49,0.055,-0.041],[w*0.16,0.001,-0.047],0.018,FOX.white);
   }
 }
 
@@ -382,11 +389,11 @@ export function foxTorso(faction: FactionId = 'nwc') {
     both(a, () => {
       const from = a.pos.length / 3;
       const sh = (x: number, w: number, h: number, d: number): V3[] => [[x, h, 0], [x, h * 0.55, -d], [x, -h * 0.35, -d * 0.95], [x, -h * 0.55, 0], [x, -h * 0.35, d * 0.95], [x, h * 0.55, d]];
-      loft(a, [sh(-0.02, 0, 0.07, 0.1), sh(0.06, 0, 0.085, 0.11), sh(0.12, 0, 0.05, 0.085)], (_c, nn) => (nn.y > 0.55 ? KIT.plateL : nn.y < -0.2 ? KIT.plateD : KIT.plate), { capStart: true, capEnd: true });
-      transformSince(a, from, mat4(0.175, 0.5, 0.0, 0, 0, -0.5));
+      loft(a, [sh(-0.043, 0, 0.077, 0.104), sh(0.06, 0, 0.089, 0.121), sh(0.146, 0, 0.064, 0.105)], (_c, nn) => (nn.y > 0.55 ? KIT.plateL : nn.y < -0.2 ? KIT.plateD : KIT.plate), { capStart: true, capEnd: true });
+      transformSince(a, from, mat4(0.179, 0.511, 0.0, 0, 0, -0.44));
       const f2 = a.pos.length / 3;
-      if (fine()) loft(a, [sh(0.0, 0, 0.05, 0.095), sh(0.06, 0, 0.06, 0.1), sh(0.1, 0, 0.035, 0.08)], (_c, nn) => (nn.y > 0.55 ? KIT.plate : KIT.plateD), { capStart: true, capEnd: true });
-      transformSince(a, f2, mat4(0.215, 0.43, 0.0, 0, 0, -0.85));
+      if (fine()) loft(a, [sh(0.0, 0, 0.058, 0.11), sh(0.06, 0, 0.066, 0.114), sh(0.1, 0, 0.044, 0.091)], (_c, nn) => (nn.y > 0.55 ? KIT.plate : KIT.plateD), { capStart: true, capEnd: true });
+      transformSince(a, f2, mat4(0.242, 0.462, 0.0, 0, 0, -0.81));
       if (fine()) for (const z of [-0.07,0.07]) fin(a,[0.227,0.53,z],[0.245,0.53,z],[0.235,0.545,z],0.01,KIT.gold);
     });
     // faction shoulder patch (heraldic shield) on the left arm side of the pauldron: identifies the side, not the character
@@ -486,7 +493,13 @@ function pack(a: GeoAcc) {
   loft(a, body, (_c, nn) => (nn.y > 0.6 ? KIT.packL : nn.z > 0.6 ? KIT.pack : shade(KIT.pack, 0.85)), { capStart: true, capEnd: true });
   // flap with a gold buckle, side pockets
   plate(a, [[-0.15, 0.47, z0 + 0.02], [0.15, 0.47, z0 + 0.02], [0.15, 0.47, z0 + 0.16], [0.12, 0.3, z0 + 0.17], [-0.12, 0.3, z0 + 0.17], [-0.15, 0.47, z0 + 0.16]], [0, 0.3, 1], 0.014, KIT.packD);
-  if (fine()) for (const x of [-0.06, 0.06]) a.box(x, 0.32, z0 + 0.17, 0.028, 0.06, 0.01, KIT.leatherD).box(x, 0.3, z0 + 0.176, 0.024, 0.02, 0.008, KIT.gold);
+  if (fine()) for (const x of [-0.067, 0.067]) {
+    // Broad reinforcements follow the flap into the lower seam, with folded brass keepers.
+    const edge=(s:number,y:number,z:number):V3=>[x+s*0.016,y,z0+z];
+    quad(a,edge(-1,0.19,0.157),edge(1,0.19,0.157),edge(1,0.31,0.188),edge(-1,0.31,0.188),KIT.leather);
+    quad(a,edge(-1,0.31,0.188),edge(1,0.31,0.188),edge(1,0.47,0.17),edge(-1,0.47,0.17),KIT.leatherD);
+    quad(a,edge(-1,0.298,0.191),edge(1,0.298,0.191),edge(1,0.319,0.191),edge(-1,0.319,0.191),KIT.gold);
+  }
   if (fine()) both(a, () => { a.box(0.165, 0.22, z0 + 0.07, 0.05, 0.14, 0.1, KIT.packD); if (fine()) a.box(0.165, 0.28, z0 + 0.07, 0.056, 0.035, 0.106, shade(KIT.packD, 0.85)); });
   const roll: V3[][] = [ring('x', [-0.18, 0.53, z0 + 0.07], 0.05, 0.05, 7), ring('x', [0.18, 0.53, z0 + 0.07], 0.05, 0.05, 7)];
   loft(a, roll, (c) => (Math.abs(c.x) > 0.11 && Math.abs(c.x) < 0.13 ? KIT.leatherD : 0x6e5a3e), { capStart: true, capEnd: true });
@@ -564,8 +577,9 @@ export const CLOAK_JOINT: V3 = [0, -0.4, 0];
 export function foxUpperArm() {
   return once('fox:uarm', (a) => {
     // red tunic sleeve, a little puffed at the shoulder, with a dark cuff above the elbow
-    const r = [ring('y', [0, 0.03, 0], 0.074, 0.074, 8), ring('y', [0, -0.1, 0], 0.07, 0.07, 8), ring('y', [0, -0.21, 0.004], 0.06, 0.062, 8)];
-    loft(a, r, (_c, nn) => (nn.y > 0.5 ? KIT.crimsonL : nn.x > 0.6 || nn.z > 0.6 ? KIT.crimsonD : KIT.crimson), { capStart: true });
+    const r = [ring('y', [0, 0.025, 0], 0.067, 0.068, 8), ring('y', [0, -0.104, 0], 0.078, 0.073, 8,
+      {lift:(_i,ang)=>Math.sin(2*ang)*0.016}), ring('y', [0, -0.21, 0.004], 0.06, 0.062, 8)];
+    loft(a, r, (c, nn) => c.y>0.03?KIT.plateD:nn.y > 0.25 ? KIT.crimsonL : nn.x > 0.6 || nn.z > 0.6 ? KIT.crimsonD : KIT.crimson, { capStart: [0,0.054,0] });
     loft(a, [ring('y', [0, -0.205, 0.004], 0.064, 0.066, 8), ring('y', [0, -0.235, 0.004], 0.062, 0.064, 8)], KIT.leatherD, {});
     // fur at the elbow, under the sleeve
     loft(a, [ring('y', [0, -0.23, 0.004], 0.054, 0.056, 8, { jitter: 0.1, seed: 2 }), ring('y', [0, -0.3, 0.004], 0.05, 0.052, 8, { jitter: 0.1, seed: 4 })], FOX.furD, { capEnd: true });
@@ -578,7 +592,10 @@ export function foxForeArm() {
     loft(a, [ring('y', [0, 0.02, 0], 0.056, 0.058, 8), ring('y', [0, -0.12, 0], 0.06, 0.06, 8), ring('y', [0, -0.235, 0], 0.05, 0.049, 8)], (_c, nn) => (nn.y > 0.4 ? KIT.bootL : nn.z > 0.5 ? KIT.bootD : KIT.boot), { capStart: true, capEnd: true });
     loft(a, [ring('y', [0, -0.005, 0], 0.062, 0.064, 8), ring('y', [0, -0.04, 0], 0.063, 0.065, 8)], KIT.ochre, {});
     loft(a, [ring('y', [0, -0.17, 0], 0.062, 0.062, 8), ring('y', [0, -0.215, 0], 0.058, 0.057, 8)], KIT.ochreL, {});
-    if (fine()) a.box(0, -0.12, 0.062, 0.024, 0.024, 0.01, KIT.gold, 0, 0, Math.PI / 4);
+    if (fine()) {
+      fin(a,[-0.02,-0.122,0.064],[0,-0.106,0.064],[0.02,-0.122,0.064],0.006,KIT.gold);
+      fin(a,[-0.02,-0.122,0.064],[0.02,-0.122,0.064],[0,-0.14,0.064],0.006,KIT.goldD);
+    }
     paw(a, -0.3, KIT.glove);
   });
 }
@@ -625,7 +642,7 @@ export function foxShin() {
     // three gold bands down the boot
     if (fine()) for (const [y, z] of [[-0.23, 0.014], [-0.31, 0.017]]) loft(a, [ring('y', [0, y, z], 0.068, 0.074, 8), ring('y', [0, y - 0.021, z], 0.069, 0.075, 8)], KIT.ochreD, {});
     // foot: heel, long sole, ochre toe cap
-    const foot: V3[][] = [ring('z', [0, -0.42, 0.06], 0.062, 0.042, 8), ring('z', [0, -0.42, -0.02], 0.072, 0.052, 8), ring('z', [0, -0.43, -0.12], 0.07, 0.036, 8), ring('z', [0, -0.44, -0.18], 0.056, 0.022, 8)];
+    const foot: V3[][] = [ring('z', [0, -0.42, 0.06], 0.062, 0.042, 8), ring('z', [0, -0.42, -0.02], 0.075, 0.048, 8), ring('z', [0, -0.43, -0.12], 0.071, 0.044, 8), ring('z', [0, -0.43, -0.163], 0.061, 0.033, 8)];
     loft(a, foot, (c, nn) => (nn.y < -0.6 ? 0x1c1410 : c.z < -0.1 ? KIT.bootL : KIT.boot), { capStart: true, capEnd: true });
     a.box(0, -0.462, -0.04, 0.145, 0.014, 0.26, 0x1c1410);
   });

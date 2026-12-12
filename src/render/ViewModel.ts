@@ -126,13 +126,18 @@ export class ViewModel {
   private inspectT = 0;
   private idleT = 0;
   private crouchK = 0;
+  private reachK = 0;
+  private stroke = 0;
+  private rung = 0;
+  private inverseRoot = new THREE.Quaternion();
+  private wrist = new THREE.Vector3();
   private wp = new THREE.Vector3();
   private hand = [new THREE.Vector3(), new THREE.Vector3()];
   private m4 = new THREE.Matrix4();
   private up = new THREE.Vector3(0, 1, 0);
   private elbow = [new THREE.Vector3(-0.34, -0.42, 0.3), new THREE.Vector3(0.2, -0.5, 0.48)];
 
-  constructor(private camera: THREE.Camera, team: number, look: Look | null = null, private settings: { data: { reducedMotion: boolean; headBob: number } } | null = null) {
+  constructor(private camera: THREE.Camera, team: number, look: Look | null = null, private settings: { data: { reducedMotion: boolean; headBob: number; viewSway?: number } } | null = null) {
     this.uniform = look?.uniform;
     const uni = look ? cosmetic('uniform', look.uniform).colors : undefined;
     const T = uni ? { ...TEAMS[team], uniform: uni[0], gear: uni[1] } : TEAMS[team];
@@ -204,7 +209,7 @@ export class ViewModel {
     // through a telescopic sight the weapon is out of view and the HUD draws the scope
     const vis = s.state === 'alive' && !s.vehicle && !pc.scoped;
     this.root.visible = vis;
-    if (!vis) return;
+    if (!vis) { this.reachK=0; return; }
     const def = s.slot.def;
     // while dressing a wound the hands hold the dressing, not the weapon
     const shown = pc.treatProg > 0 ? 'bandage' : def.id;
@@ -232,8 +237,8 @@ export class ViewModel {
     const sk = this.sprintK * (1 - ads);
     const moveK = Math.min(1, s.speed / 5) * (pc.onGround ? 1 : 0.2);
     const bobAmp = (1 - ads * 0.88) * moveK * (calm ? 0 : Math.min(1.5, bobSet));
-    const swayK = calm ? 0.25 : 1;
-    let x = lerp(0.165, 0, ads), y = lerp(-0.168, -mdl.sightY * VM_SCALE, ads), z = lerp(-0.54, -0.34, ads);
+    const swayK = (calm ? 0.25 : 1)*(this.settings?.data.viewSway ?? 1);
+    let x = lerp(0.181, 0, ads), y = lerp(-0.185, -mdl.sightY * VM_SCALE, ads), z = lerp(-0.568, -0.34, ads);
     let rx = 0, ry = lerp(0.05, 0, ads), rz = lerp(-0.03, 0, ads);
     // breathing: slow figure of eight, steadier when crouched or prone, almost gone when aiming
     const br = (calm ? 0.2 : 1) * (1 - ads * 0.75) * (1 - this.crouchK * 0.45) * (1 - moveK * 0.6);
@@ -273,13 +278,23 @@ export class ViewModel {
       x -= env * 0.07; y += env * 0.035; z += env * 0.04;
       rz += env * (0.35 + turn * 0.75); ry += env * (0.5 + turn * 0.25); rx += env * 0.18;
     }
-    const sw = Math.max(0, pc.switchT) / 0.32, swE = sw * sw * (3 - 2 * sw);
+    const sw = Math.min(1,Math.max(0, pc.switchT) / 0.32), swE = sw * sw * (3 - 2 * sw);
+    x+=Math.sin(sw*Math.PI)*0.028*swayK;
     y -= swE * 0.24 + this.throwK * 0.2; rx -= swE * 0.7 + this.throwK * 0.9; rz += swE * 0.25;
     if (this.useK > 0.01) {
       // tools and aid: bring the item up to the work and keep the hands busy
       this.useT += dt * 9;
       y += this.useK * (0.02 + Math.sin(this.useT) * 0.006); rz += this.useK * Math.sin(this.useT * 0.7) * 0.05; z -= this.useK * 0.06; rx -= this.useK * 0.12; x -= this.useK * 0.05;
     }
+    // Alternate paws while traversing. Active interactions take priority and restore the normal pose.
+    const reaching=(s.climbing||s.swimming||s.vaulting)&&!pc.using&&ads<0.03&&s.reloadT<=0&&this.flashT<=0;
+    this.reachK=damp(this.reachK,reaching?1:0,reaching?14:28,dt);
+    const reach=this.reachK;
+    this.stroke+=dt*(2.2+moveK*2.6);
+    if(s.climbing)this.rung=s.pos.y*4;
+    mdl.mesh.visible=reach<0.57;
+    this.dot.visible=mdl.dot&&reach<0.57;
+    y-=reach*0.36;
     this.root.position.set(x, y, z);
     this.root.rotation.set(rx, ry, rz);
 
@@ -290,12 +305,33 @@ export class ViewModel {
     if (ins > 0) { this.wp.set(-0.1, -0.2, -0.1); L.lerp(this.wp, ins * 0.8); }
     if (this.throwK > 0.05 && !mdl.twoHand) { /* single-handed items keep the off hand down */ }
     const two = mdl.twoHand || lh > 0;
-    this.arms[0].visible = two && sk < 0.6;
+    this.arms[0].visible = (two && sk < 0.6)||reach>0.08;
+    if (reach>0.001) this.inverseRoot.copy(this.root.quaternion).invert();
     for (let i = 0; i < 2; i++) {
       const g = this.arms[i];
+      const side=i?1:-1;
+      if(this.useK>0.01) {
+        // A small opposed wrist motion keeps the hands on the dressing.
+        const work=Math.sin(this.useT+i*Math.PI)*this.useK*(calm?0.25:1);
+        this.hand[i].y+=work*0.013;
+        this.hand[i].z+=work*0.018;
+      }
+      if(reach>0.001){
+        const phase=(s.climbing?this.rung:this.stroke)+i*Math.PI, amp=calm?0.2:1;
+        const lift=Math.sin(phase)*amp, push=Math.cos(phase)*amp;
+        // Camera-space reach converted back into local arm coordinates, independent of torso angle.
+        if(s.climbing)this.wp.set(side*0.19,-0.086+lift*0.145,-0.39+Math.max(0,push)*0.072);
+        else if(s.vaulting)this.wp.set(side*0.18,-0.177,-0.42);
+        else this.wp.set(side*(0.232-0.068*push),-0.164+lift*0.053,-0.396-0.12*push);
+        this.wp.sub(this.root.position).applyQuaternion(this.inverseRoot).divideScalar(VM_SCALE);
+        this.hand[i].lerp(this.wp,reach);
+      }
       g.position.copy(this.hand[i]);
-      this.m4.lookAt(this.elbow[i], this.hand[i], this.up);
+      this.wrist.copy(this.elbow[i]);
+      if(reach>0.001)this.wrist.lerp(this.wp.set(side*0.67,0.05,0.86),reach);
+      this.m4.lookAt(this.wrist, this.hand[i], this.up);
       g.quaternion.setFromRotationMatrix(this.m4);
+      if(reach>0.001)g.rotateZ(side*reach*(s.climbing?0.45:0.72));
     }
   }
 }

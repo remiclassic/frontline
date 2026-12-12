@@ -20,6 +20,8 @@ export class DynProps {
   private straps: THREE.InstancedMesh | null = null;
   private crateSlots = new Map<Section,number>();
   private gables?:THREE.InstancedMesh;
+  private fractureSlots = new Map<Section,number>();
+  private readonly fractureLimit=40;
   private roofSlots=new Map<Section,number>();
   private pineSlots = new Map<Section,number>();
   private falling = new Map<Section,number>();
@@ -79,7 +81,8 @@ export class DynProps {
       this.group.add(this.crowns);
     }
     if (dyn.sections.length) {
-      this.masonry=new THREE.InstancedMesh(UNIT.box,solid,dyn.sections.length*4);
+      this.masonry=new THREE.InstancedMesh(UNIT.box,solid,dyn.sections.length*4+this.fractureLimit*6);
+      this.masonry.count=dyn.sections.length*4;
       this.masonry.castShadow=this.masonry.receiveShadow=true;
       this.group.add(this.masonry);
     }
@@ -89,7 +92,7 @@ export class DynProps {
       this.boxes.castShadow = true; this.boxes.receiveShadow = true;
       this.group.add(this.boxes);
     }
-    if (barrels.length) { this.cyls = new THREE.InstancedMesh(UNIT.cyl, solid, barrels.length); this.cyls.castShadow = true; this.group.add(this.cyls); }
+    if (barrels.length) { this.cyls = new THREE.InstancedMesh(UNIT.cyl, solid, barrels.length*3); this.cyls.castShadow = true; this.group.add(this.cyls); }
     if (dyn.panes.length) {
       this.glass = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0xa9d4e4, transparent: true, opacity: 0.32, depthWrite: false }), dyn.panes.length);
       this.group.add(this.glass);
@@ -99,8 +102,8 @@ export class DynProps {
     this.sync();
   }
 
-  private set(mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, color: number) {
-    this.m4.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e.set(0, yaw, 0)), this.s.set(sx, sy, sz));
+  private set(mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, color: number, roll=0) {
+    this.m4.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e.set(0, yaw, roll,'YXZ')), this.s.set(sx, sy, sz));
     mesh.setMatrixAt(i, this.m4);
     mesh.setColorAt(i, this.c.set(color));
   }
@@ -131,6 +134,7 @@ export class DynProps {
     const mesh=this.masonry;
     if (!mesh) return;
     const base=b.id*4, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
+    this.fracture(mesh,b,pose,c,s);
     if (b.gable && this.gables) {
       const r=b.gable,k=this.roofSlots.get(b)!;
       if (!r.col) this.gables.setMatrixAt(k,ZERO);
@@ -187,6 +191,63 @@ export class DynProps {
     mesh.instanceMatrix.needsUpdate=true;
     if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
   }
+  /** Six detail pieces per damaged section, packed after the ordinary section
+   * transforms. Crowded scenes still keep the four main pieces on every bay. */
+  private fracture(mesh:THREE.InstancedMesh,b:Section,pose:number,c:number,s:number) {
+    let start=this.fractureSlots.get(b);
+    if (b.kind==='pine') return;
+    if (!b.stage || b.raised || pose>0) {
+      if (start!==undefined) for(let j=0;j<6;j++) mesh.setMatrixAt(start+j,ZERO);
+      return;
+    }
+    if (start===undefined) {
+      if (this.fractureSlots.size>=this.fractureLimit) return;
+      start=mesh.count;
+      mesh.count+=6;
+      this.fractureSlots.set(b,start);
+    }
+    const timber=b.kind==='gate'||b.kind==='crate'||b.material===MAT_WOOD;
+    const steel=b.material===MAT_METAL, span=b.kind==='span';
+    const top=b.h*(b.stage===1?0.85:0.42);
+    for(let j=0;j<6;j++){
+      const noise=Math.sin(b.id*17+j*2.73);
+      const sign=j%2?1:-1;
+      let x=b.w*((j+0.45+0.24*noise)/6-0.5);
+      let z=sign*(b.d*0.51+0.13*noise);
+      let y=b.y+0.17+Math.min(0.26,b.h*0.12);
+      let w=Math.min(0.92,b.w*(timber?0.32:0.19)), h=timber?0.072:0.196, d=0.17;
+      let yaw=b.yaw+noise, roll=0.16*noise;
+      let color=timber?j%2?0x926540:0x57331e:steel?0x5c6266:j%2?b.color:0x867562;
+      if (span) {
+        if (b.stage===3) {
+          x=sign*(b.w*0.44+noise*0.4); z=(Math.floor(j/2)-1)*b.d*0.32;
+          y=b.y+0.04; w=1.97; d=0.36; roll=sign*0.57; yaw=b.yaw+noise*0.11;
+        } else {
+          x=noise*b.stage*0.36; z=(j-2.5)*(b.d-0.78)/6;
+          w=0.09*b.stage; d=b.d*0.22; yaw=b.yaw+noise*0.52; y=b.y+b.h+0.02;h=0.019;color=0x413835;
+        }
+      } else if (b.stage<3) {
+        z=0; yaw=b.yaw+noise*0.14;
+        h=(0.12+0.21*(noise+1))*Math.min(b.h,1);
+        w=Math.min(w,b.w*0.152);d=b.d*0.87;
+        y=b.y+top+h*0.32;
+      } else if(b.gable&&j%2) {
+        w*=1.28; color=b.gable.color; h=0.106; d=0.38; roll*=1.4;
+      }
+      this.set(mesh,start+j,b.x+c*x+s*z,y,b.z-s*x+c*z,w,h,d,yaw,color,roll);
+    }
+    mesh.boundingSphere=null;
+  }
+
+  private barrel(b:Breakable,i:number) {
+    const mesh=this.cyls!;
+    if (!b.alive) {
+      for(let j=0;j<3;j++) mesh.setMatrixAt(i*3+j,ZERO);
+      return;
+    }
+    this.set(mesh,i*3,b.x,b.y+0.575,b.z,0.76,1.15,0.76,0,b.color);
+    for(let j=0;j<2;j++) this.set(mesh,i*3+j+1,b.x,b.y+0.23+j*0.69,b.z,0.802,0.075,0.802,0,0x433b32);
+  }
 
   /** Redraw everything from the current state (start of a match). */
   private drawDeck(i:number,p:number) {
@@ -222,6 +283,8 @@ export class DynProps {
     const dyn = this.dyn;
     let fi = 0, bi = 0;
     this.slot.clear();
+    this.fractureSlots.clear();
+    if (this.masonry) this.masonry.count=dyn.sections.length*4;
     this.falling.clear();
     for(const b of dyn.sections) {
       if (b.kind==='pine' && b.stage===3) this.pine(b,1);
@@ -238,7 +301,7 @@ export class DynProps {
         fi++;
       } else if (b.kind === 'barrel' && this.cyls) {
         this.slot.set(b.id, bi);
-        if (b.alive) this.set(this.cyls, bi, b.x, b.y + 0.575, b.z, 0.76, 1.15, 0.76, 0, b.color); else this.cyls.setMatrixAt(bi, ZERO);
+        this.barrel(b,bi);
         bi++;
       }
     }
@@ -252,7 +315,7 @@ export class DynProps {
     const i = this.slot.get(b.id);
     if (i === undefined) return;
     if (b.kind === 'fence' && this.boxes) { for (let k = 0; k < 3; k++) this.boxes.setMatrixAt(i * 3 + k, ZERO); this.boxes.instanceMatrix.needsUpdate = true; }
-    else if (this.cyls) { this.cyls.setMatrixAt(i, ZERO); this.cyls.instanceMatrix.needsUpdate = true; }
+    else if (b.kind==='barrel' && this.cyls) { this.barrel(b,i); this.cyls.instanceMatrix.needsUpdate = true; }
   }
   breakPane(p: Pane) { if (this.glass) { this.glass.setMatrixAt(p.id, ZERO); this.glass.instanceMatrix.needsUpdate = true; } }
 

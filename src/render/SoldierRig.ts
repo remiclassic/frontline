@@ -228,6 +228,14 @@ export class SoldierRig {
   protected air=0; protected landing=0;
   private inFlight=false;
   protected stance = 0;
+  private plant = [false,false];
+  private plantAt = [new THREE.Vector3(),new THREE.Vector3()];
+  protected liftK = 0;
+  protected swimK = 0;
+  protected saddleK = 0;
+  private swimPhase = 0;
+  private greeting = 0;
+  private gestureTarget = new THREE.Vector3();
   protected foot = [new THREE.Vector3(), new THREE.Vector3()];
 
   constructor(s: Soldier, look: Look | null, kit?: RigKit) {
@@ -267,6 +275,12 @@ export class SoldierRig {
     const { dt, t } = I;
     const down = s.state !== 'alive', lie = I.lie, pk = I.prone * (1 - lie), ck = I.crouch * (1 - lie) * (1 - pk), mv = I.move;
     const seated=s.vehicle?.variant==='sidecar'&&!down;
+    this.liftK=damp(this.liftK,s.dragging&&s.carrying&&!down?1:0,12,dt);
+    this.swimK=damp(this.swimK,s.swimming&&!down&&!s.vehicle?1:0,11,dt);
+    this.saddleK=damp(this.saddleK,seated?1:0,20,dt);
+    this.swimPhase+=dt*(2.2+mv*2.6);
+    const greet=s.gestureUntil>t&&!down&&!s.vehicle&&!s.swimming&&!s.climbing&&!s.dragging;
+    this.greeting=damp(this.greeting,greet?1:0,s.gesture==='tag'?35:15,dt);
     const flying=s.airborne&&!down&&!s.swimming&&!s.climbing&&!s.vehicle;
     if(!flying&&this.inFlight&&!down&&!s.swimming&&!s.vehicle&&!s.climbing)this.landing=this.air;
     this.inFlight=flying;
@@ -299,7 +313,7 @@ export class SoldierRig {
     const breath = Math.sin(t * 1.7 + s.id) * 0.012 * (1 - flat);
     // ---- pelvis and spine
     const hipDrop = ck * 0.38 + this.reviveK * 0.36 * (1 - ck);
-    const bounce = Math.abs(Math.cos(s.walkPhase)) * (0.03 + sk * 0.03) * mv;
+    const bounce = (0.5-0.5*Math.cos(2*s.walkPhase)) * (0.026 + sk * 0.026) * mv*(1-this.liftK*0.6);
     const hx = lie * (faceDown ? -(Math.PI / 2 - 0.06) : Math.PI / 2 - 0.08) - pk * (Math.PI / 2 - 0.1);
     this.hips.rotation.set(hx, Math.sin(s.walkPhase) * 0.07 * mv * (1 - flat), -s.lean * 0.2 * (1 - lie) + Math.sin(s.walkPhase) * 0.035 * mv * (1 - flat));
     let hipY = seated?0.5:HIP_Y - hipDrop + bounce*(1-this.air)-0.15*this.landing;
@@ -307,6 +321,8 @@ export class SoldierRig {
     this.spine.rotation.set(-lean + breath, -Math.sin(s.walkPhase) * 0.12 * mv * (1 - flat) + (1 - this.ready) * 0.12 * (1 - flat), 0);
     this.spine.rotation.x-=this.landing*0.18+this.air*(s.vaulting?0.29:0.09);
     this.spine.rotation.z-=this.lateral*mv*0.115*(1-flat);
+    this.spine.rotation.x-=this.liftK*0.145;
+    this.spine.rotation.z+=this.liftK*0.072;
     if(seated)this.spine.rotation.x=s.seat===0?-0.19:-0.04;
     if (s.state === 'down') this.spine.rotation.z = Math.sin(t * 2.6 + s.id) * 0.05;
     const bodyPitch = hx + this.spine.rotation.x;
@@ -326,6 +342,17 @@ export class SoldierRig {
       fz+=sx*rest*1.35;
       const spread=0.11+rest+ck*0.05+Math.abs(this.lateral)*0.055;
       f.set(sx*Math.max(0.065,spread+sx*across*0.6),fy,fz+0.02);
+      // Hold the sole in world space through mid-stance, fading the anchor out
+      // before toe-off. Discard it immediately after a teleport or mode change.
+      const contact=-Math.sin(ph), anchor=this.plantAt[i];
+      if(travel&&contact>0&&dt>0&&dt<0.12&&!flying&&!s.swimming&&!s.climbing&&flat<0.08){
+        if (!this.plant[i]) anchor.set(s.pos.x+f.x*cy+f.z*sy,0,s.pos.z-f.x*sy+f.z*cy);
+        this.plant[i]=true;
+        const ax=anchor.x-s.pos.x,az=anchor.z-s.pos.z;
+        const lock=Math.min(1,contact*3)*mv;
+        f.x+=lock*(sx*Math.max(0.065,Math.min(0.335,sx*(ax*cy-az*sy)))-f.x);
+        f.z+=lock*(Math.max(-0.395,Math.min(0.395,ax*sy+az*cy))-f.z);
+      } else this.plant[i]=false;
       if(this.air>0.001){
         const lead=i===0;
         f.y+=this.air*(lead?(s.vaulting?0.48:0.29):0.16);
@@ -341,17 +368,17 @@ export class SoldierRig {
     _q.copy(this.hips.quaternion).invert();
     for (let i = 0; i < 2; i++) {
       const sx = i ? 1 : -1;
-      if (flat > 0.5) {
+      _t.copy(this.foot[i]).sub(this.hips.position).applyQuaternion(_q);
+      _t.y += 0.03;
+      if (flat > 0.01) {
         // lying: legs trail behind, crawling when prone and moving, loose when down
         const crawl = pk > 0.5 ? Math.sin(s.walkPhase * 0.8 + i * Math.PI) * 0.16 * mv : 0;
-        _t.set(sx * (0.13 + lie * 0.1), -(THIGH + SHIN) * (0.97 - Math.abs(crawl) * 0.4 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.16 : 0)), -0.04 - Math.max(0, crawl) * 0.5 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.3 : 0) * (faceDown ? -0.3 : 1));
-      } else if (this.climbK > 0.5) {
+        _t.lerp(_t2.set(sx * (0.13 + lie * 0.1), -(THIGH + SHIN) * (0.97 - Math.abs(crawl) * 0.4 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.16 : 0)), -0.04 - Math.max(0, crawl) * 0.5 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.3 : 0) * (faceDown ? -0.3 : 1)),Math.min(1,flat*1.4));
+      } else if (this.climbK > 0.01) {
         const step = Math.sin(s.pos.y * 4 + i * Math.PI);
-        _t.set(sx * 0.12, -0.62 + step * 0.16, -0.2);
-      } else {
-        _t.copy(this.foot[i]).sub(this.hips.position).applyQuaternion(_q);
-        _t.y += 0.03;
+        _t.lerp(_t2.set(sx * 0.12, -0.62 + step * 0.16, -0.22 - Math.cos(s.pos.y*4+i*Math.PI)*0.055),this.climbK);
       }
+      if (this.swimK>0.01) _t.lerp(_t2.set(sx*0.165,-0.48+sx*Math.sin(this.swimPhase*2)*0.115,0.54),this.swimK);
       _pole.set(sx * 0.15, 0.1, -1);
       solveLimb(this.legU[i], this.legL[i], _t, THIGH, SHIN, _pole);
     }
@@ -395,24 +422,33 @@ export class SoldierRig {
       if (s.state === 'down') _t2.y += Math.sin(t * 2.6 + s.id) * 0.03; else _t2.set(0.44, 0.2, faceDown ? -0.14 : 0.1);
       Lh.lerp(_t, lie); R.lerp(_t2, lie);
     }
-    g.visible=!seated&&!s.swimming;
+    g.visible=!seated&&!s.swimming&&this.liftK<0.45&&!s.draggedBy;
     if(seated){
       const driving=s.seat===0;
-      for(let i=0;i<2;i++)this.hand[i].set((i?1:-1)*(driving?0.24:0.18),driving?0.29:0.03,driving?-0.55:-0.34);
-    } else if (s.swimming && s.state === 'alive' && !s.vehicle) {
-      const stroke = t * (s.sprinting ? 7 : 4) + s.id;
-      this.hips.rotation.x -= 0.35;
-      this.hips.position.y += 0.09 + Math.sin(stroke * 2) * 0.035;
+      for(let i=0;i<2;i++){
+        const x=(i?1:-1)*(driving?0.24:0.19);
+        this.hand[i].lerp(_t.set(x,driving?0.29:0.045,driving?-0.55:-0.33),this.saddleK);
+      }
+    } else if (this.swimK>0.01) {
+      const stroke=this.swimPhase+s.id;
+      this.hips.rotation.x -= 0.43*this.swimK;
+      this.hips.position.y += (0.09 + Math.sin(stroke * 2) * 0.035)*this.swimK;
+      this.spine.rotation.z+=Math.sin(stroke)*0.12*this.swimK;
       for (let i = 0; i < 2; i++) {
         const a = stroke + i * Math.PI;
-        this.hand[i].set((i ? 1 : -1) * 0.36, 0.35 + Math.sin(a) * 0.28, -0.25 - Math.cos(a) * 0.32);
+        this.hand[i].lerp(_t.set((i ? 1 : -1) * (0.35-0.1*Math.cos(a)), 0.35 + Math.sin(a) * 0.28, -0.25 - Math.cos(a) * 0.32),this.swimK);
       }
-    } else if (s.gestureUntil > t && s.state === 'alive' && !s.vehicle) {
+    } else if (this.liftK>0.01){
+      Lh.lerp(_t.set(-0.32,0.55,0.13),this.liftK);
+      R.lerp(_t.set(0.37,0.48,0.12),this.liftK);
+    } else if (this.greeting>0.01) {
+      this.gestureTarget.copy(Lh); _t2.copy(R);
       if (s.gesture === 'tag') Lh.set(-0.13,0.42,-0.23-0.46*Math.sin((s.gestureUntil-t)*Math.PI/0.38));
       else if (s.gesture === 'startle') { Lh.set(-0.51,0.68,-0.1); R.set(0.51,0.68,-0.1); }
       else if (s.gesture === 'point') Lh.set(-0.22, 0.45, -0.61);
       else Lh.set(-0.36 + Math.sin(t * 12) * 0.14, 0.89, -0.14);
       if (s.gesture === 'cheer') R.set(0.41,0.91,-0.1);
+      Lh.lerp(this.gestureTarget,1-this.greeting); R.lerp(_t2,1-this.greeting);
     }
     this.solveArms(pk);
 
@@ -420,5 +456,7 @@ export class SoldierRig {
     const look = (1 - rd) * Math.sin(t * 0.6 + s.id * 1.7) * 0.5 * (1 - flat);
     _e.set((s.pitch - bodyPitch) * (1 - lie) * 0.85 + pk * 0.25 - this.reviveK * 0.2, look - this.spine.rotation.y, 0);
     this.head.quaternion.setFromEuler(_e);
+    if(this.swimK>0.01)this.head.rotateX(0.32*this.swimK);
+    if(this.greeting>0.01)this.head.rotateX(Math.sin(t*6)*0.075*this.greeting);
   }
 }

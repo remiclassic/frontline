@@ -28,6 +28,9 @@ export class CharacterRig extends SoldierRig {
   private blinkT = 0; private blinkIn = 2;
   private earT = [0, 0]; private earIn = [3, 5];
   private capeK = 0; private capeV = 0; private tailK = 0;
+  private earFold = 0;
+  private follow = 0;
+  private tipFollow = 0;
   private swingK = 0; private swingV = 0; private yaw0 = 0;
   private seed: number;
   private faction: FactionId;
@@ -96,7 +99,7 @@ export class CharacterRig extends SoldierRig {
     const { dt, t } = I, down = s.state !== 'alive', mv = I.move, sk = this.sprintK, flat = Math.max(I.lie, I.prone * (1 - I.lie));
     const firing = t - s.lastShotT < 0.4, hurt = t - s.lastHurtT < 1.2;
     // breathing: the chest swells a little, faster after sprinting
-    const br = Math.sin(t * (1.6 + sk * 2.2) + this.seed) * (0.012 + sk * 0.01);
+    const br = (Math.sin(t*1.6+this.seed)+sk*Math.sin(t*3.8+this.seed)*0.83)*0.012;
     this.spine.children[0].scale.set(this.kit.width * (1 + br * 0.6), 1, 1 + br);
 
     // Keep foot contacts and the underlying gait phase. Broad characters
@@ -115,6 +118,7 @@ export class CharacterRig extends SoldierRig {
       // Brief glances between actions. The owl turns farther, the smaller scouts
       // move faster. The parent rig restores the base orientation every frame.
       const owl = this.character === 'owl';
+      if(owl)this.tail[0].scale.x=1+0.12*mv+0.045*Math.cos(4*t+this.seed);
       const phase = t * (quick ? 1.6 : 1.04) + this.seed * 2.17;
       const restWeight = down || firing || hurt || s.reloadT > 0 ? 0 : (1 - mv) * (1 - flat);
       const glance = restWeight * Math.pow(Math.max(0, Math.sin(phase)), 4) * Math.sin(phase * 0.48);
@@ -125,7 +129,7 @@ export class CharacterRig extends SoldierRig {
       if (this.blinkIn <= 0) { this.blinkT = 0.13; this.blinkIn = 2 + hash(this.seed + Math.floor(t)) * 4; }
       this.blinkT = Math.max(0, this.blinkT - dt);
       // The sculpted brow carries the resting expression.
-      const rest = 0;
+      const rest = quick ? 0 : Math.min(0.17,sk*0.11+this.landing*0.15);
       let lid = this.blinkT > 0 ? rest + (1 - rest) * Math.sin((this.blinkT / 0.13) * Math.PI) : rest;
       if (down) lid = Math.max(lid, s.state === 'dead' ? 1 : 0.55);
       else if (hurt) lid = Math.max(lid, 0.35);
@@ -139,11 +143,11 @@ export class CharacterRig extends SoldierRig {
     // ---- ears: alert and forward; flick now and then; flatten when firing, hurt or down
     const riding = s.vehicle?.variant==='sidecar' && !down;
     const er = this.kit.earRest;
+    const fold=(firing?0.35:0)+(hurt?0.6:0)+(down?0.9:0)+sk*0.25+Math.max(0,50-s.morale)*0.008;
+    this.earFold=damp(this.earFold,Math.min(1,fold)+this.air*(quick?0.38:0.17)-this.landing*0.18,quick?17:11,dt);
     for (let i = 0; i < this.ears.length; i++) {
       const sx = i ? -1 : 1, e = this.ears[i];
-      let back = (firing ? 0.35 : 0) + (hurt ? 0.6 : 0) + (down ? 0.9 : 0) + sk * 0.25 + Math.max(0,50-s.morale)*0.008;
-      back+=this.air*(quick?0.38:0.17)-this.landing*0.18;
-      if (this.force.ears !== undefined) back = this.force.ears;
+      const back = this.force.ears ?? this.earFold;
       let flick = 0;
       if (this.detail > 0) {
         this.earIn[i] -= dt;
@@ -160,13 +164,16 @@ export class CharacterRig extends SoldierRig {
     this.tailK = damp(this.tailK, down ? 0 : Math.min(1, mv + sk * 0.5), 3, dt);
     const tempo = this.character === 'squirrel' ? 3.4 : this.character === 'beaver' ? 1.35 : 2.4;
     const sway = Math.sin(t * tempo + this.seed) * (0.18 - this.tailK * 0.08), stride = Math.sin(s.walkPhase) * 0.32 * mv;
-    const base = riding ? 0.21 : down ? 1.35 : 0.95 + Math.max(0,50-s.morale)*0.005 - this.tailK * 0.55 + (flat > 0.5 ? 0.45 : 0);
+    const base = (down?1.35:0.95+Math.max(0,50-s.morale)*0.005-this.tailK*0.55+flat*0.45)*(1-this.saddleK)+0.12*this.saddleK;
     const tb = this.kit.tailBias;
     this.tail[0].rotation.set(base + tb[0]-this.air*0.36+this.landing*0.23,
       sway*0.6-stride-this.lateral*mv*0.28,0);
     if(this.character==='fox') this.tail[0].rotation.y-=0.52*(1-flat)*(1-mv);
-    this.tail[1]?.rotation.set(-0.35 - this.tailK * 0.15 + tb[1], sway * 0.9 - stride * 0.6, 0);
-    this.tail[2]?.rotation.set(-0.3 + Math.sin(t * 3.1 + this.seed) * 0.08 + tb[2], sway * 1.2 - stride * 0.3, 0);
+    const lag=heavy?6:quick?12:9;
+    this.follow=damp(this.follow,sway-stride*0.68-this.swingK*0.4,lag,dt);
+    this.tipFollow=damp(this.tipFollow,this.follow,lag,dt);
+    this.tail[1]?.rotation.set(-0.35 - this.tailK * 0.15 + tb[1], this.follow, 0);
+    this.tail[2]?.rotation.set(-0.3 + Math.sin(t * 3.1 + this.seed) * 0.08 + tb[2], this.tipFollow*1.35, 0);
 
     // ---- cape: trails behind on a spring. The spring models only the drag of moving; the body's lean is cancelled
     // separately (the panels hang from the spine), so the trail limit below holds in world terms.
@@ -190,7 +197,9 @@ export class CharacterRig extends SoldierRig {
     // lower panel trails at about 80% of the upper one's angle, so the cape bends rather than lifting as a board.
     // The panels hang a little outward (+z roll) so the cape falls from the shoulder down past the right hip.
     // Clear the wheel and passenger when seated, release the hem again on dismount.
-    this.cape[1].scale.y = riding ? 0.57 : 1;
+    const folded=s.draggedBy?.carrying;
+    this.cape[1].scale.y = folded?0.18:1-0.59*this.saddleK-0.31*this.liftK;
+    this.cape[0].scale.set(folded?0.63:1-0.32*this.saddleK,folded?0.58:1,1);
     this.cape[0].rotation.set((riding ? -0.86 : -0.62) + trail + comp + flap * 0.3, swing * 0.3, this.kit.capeRoll + swing * 0.4);
     this.cape[1].rotation.set(0.6 - trail * 0.2 + flap + Math.abs(brush), swing * 0.4, swing * 0.5 + brush + Math.sin(t * 2.1 + this.seed) * 0.03);
   }

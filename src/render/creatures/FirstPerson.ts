@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { GeoAcc } from '../../world/Geo';
-import { loft, ring, fin, plate, transformSince, shade, type V3 } from './Sculpt';
+import { loft, ring, fin, plate, transformSince, shade, mix, type V3 } from './Sculpt';
 import { FOX, KIT, BODY, withCharacter, type CharacterId } from './Fox';
 import { CHARACTERS } from './Species';
 
@@ -50,25 +50,40 @@ export function foxViewArm(side: 1 | -1) {
       fin(a,[x-0.002,y,z],[x+0.002,y,z],[x+s*0.002,y+0.001,z+0.012],0.002,KIT.canvasL);
     }
   }
-  // The fur cuffs fan out over the glove when the wrist rolls in view.
-  for(let i=0;i<11;i++){
-    const ang=i*Math.PI*2/11;
+  // Feathered cuffs taper over the glove. A short dense ruff separates the heavier paws.
+  const wing=BODY.id==='owl', broad=BODY.id==='badger'||BODY.id==='beaver'||BODY.id==='stag';
+  const tufts=wing?9:broad?14:11;
+  for(let i=0;i<tufts;i++){
+    const ang=i*Math.PI*2/tufts;
     const point=(offset:number,r:number,z:number):V3=>[Math.cos(ang+offset)*r,Math.sin(ang+offset)*r*0.9,z];
-    fin(a,point(-0.38,0.046,0.047),point(0.38,0.046,0.047),point(0.09,0.057,0.006+0.007*(i%3)),0.008,i%2?FOX.fur:FOX.furL);
+    const tip=point(0.11,broad?0.06:0.054,(wing?-0.027:0.002)+0.006*(i%3));
+    fin(a,point(-0.36,0.046,0.047),point(0.36,0.046,0.047),tip,0.008,i%2?FOX.fur:FOX.furL);
+    if(wing||i%3===1)fin(a,point(0.04,0.054,0.025),point(0.16,0.054,0.026),tip,0.003,FOX.white);
   }
-  loft(a,[vb(0.415,0.067),vb(0.424,0.068),vb(0.431,0.066)],(_,n)=>n.y>0?KIT.crimsonL:KIT.crimsonD);
-  // tunic sleeve over the elbow
-  loft(a, [ring('z', [0, 0, 0.4], 0.062, 0.058, 10, { jitter: 0.05, seed: 4 }), ring('z', [0, 0, 0.46], 0.07, 0.066, 10, { jitter: 0.05, seed: 5 }), ring('z', [0, 0, 0.56], 0.082, 0.074, 10), ring('z', [side*0.028, -0.05, 0.84], 0.098, 0.094, 10)], (_c, n) => (n.y > 0.3 ? KIT.crimsonL : n.y < -0.4 ? KIT.crimsonD : KIT.crimson), { capStart: true, capEnd: true });
+  // Dyed piping remains visible over a muted canvas undersleeve, with two crushed elbow folds.
+  const cloth=mix(KIT.oliveD,KIT.crimson,0.34);
+  const sleeve=(z:number,r:number,seed:number)=>ring('z',[side*Math.max(0,z-0.56)*0.1,-Math.max(0,z-0.56)*0.18,z],
+    r,r*0.938,10,{jitter:0.062,seed,lift:(_i,ang)=>Math.cos(ang+seed)*0.013});
+  loft(a,[sleeve(0.38,0.058,1),sleeve(0.43,0.072,1),sleeve(0.458,0.062,1),sleeve(0.50,0.076,3),
+    sleeve(0.521,0.071,3),sleeve(0.58,0.079,5),sleeve(0.84,0.096,7)],
+    (c,n)=>c.z<0.419?KIT.crimsonD:n.z>0.31?shade(cloth,0.68):n.z< -0.4?shade(cloth,1.07):cloth,{capStart:true,capEnd:true});
+  loft(a,[vb(0.389,0.063),vb(0.405,0.067)],KIT.leatherD);
+  loft(a,[vb(0.405,0.067),vb(0.413,0.069)],KIT.ochre);
   // gloved paw: broad back, three thick fingers curled round the grip, thumb along the side, leather palm pads
   loft(a, [ring('z', [0, 0.004, 0.055], 0.044, 0.036, 8), ring('z', [0, 0.008, 0.0], 0.05, 0.034, 8), ring('z', [0, 0.004, -0.05], 0.048, 0.03, 8)], (_c, n) => (n.y > 0.4 ? shade(KIT.glove, 1.1) : KIT.glove), { capStart: true, capEnd: true });
   for (let i = 0; i < 3; i++) {
     const x = (i - 1) * 0.03;
-    loft(a, [ring('z', [x, 0.004, -0.045], 0.014, 0.016, 6), ring('z', [x, -0.012, -0.085], 0.013, 0.014, 6), ring('z', [x, -0.045, -0.095], 0.012, 0.012, 6)], (_c, n) => (n.y > 0.3 ? shade(KIT.glove, 1.12) : KIT.glove), { capEnd: true });
+    const width=broad?0.016:wing?0.012:0.014;
+    const end=i===1?-0.104:-0.095;
+    loft(a,[ring('z',[x,0.019,-0.03],width,0.017,6),ring('z',[x,0.017,-0.056],width,0.012,6)],
+      (_,n)=>n.y>0.5?KIT.leatherL:KIT.leather,{capEnd:true});
+    loft(a, [ring('z', [x, 0.004, -0.045], 0.014, 0.016, 6), ring('z', [x, -0.012, -0.085], 0.013, 0.014, 6), ring('z', [x, -0.045, end], width*0.9, 0.012, 6)], (_c, n) => (n.y > 0.3 ? shade(KIT.glove, 1.12) : KIT.glove), { capEnd: true });
     // fur peeking out at the knuckles
-    fin(a, [x - 0.012, 0.02, -0.03], [x + 0.012, 0.02, -0.03], [x, 0.03, -0.055], 0.006, FOX.fur);
+    fin(a, [x - 0.012, 0.02, -0.03], [x + 0.012, 0.02, -0.03], [x, 0.039, wing?-0.086:-0.065], 0.006, FOX.fur);
   }
   loft(a, [ring('x', [-side * 0.04, -0.004, 0.01], 0.016, 0.016, 6), ring('x', [-side * 0.06, -0.018, -0.03], 0.013, 0.013, 6)], KIT.glove, { capStart: true, capEnd: [-side * 0.062, -0.026, -0.06] });
   g = a.build();
+  if (broad) g.scale(1.085,1.065,1);
   cache.set(key, g);
   return g;
 }

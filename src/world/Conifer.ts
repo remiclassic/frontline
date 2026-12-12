@@ -13,8 +13,9 @@ export function crown(a: GeoAcc, snowy: boolean, lod = 0, height = 1, radius = 0
       i%=n;
       const angle = i*Math.PI*2/n + 1.48*layer;
       const k = hash2(i,layer,32);
-      const l = r * ((i%2 ? 0.68 : 0.88)+0.21*k)*(snow?0.93:1);
-      return [l*Math.cos(angle), y+height*((i%2?0.047:-0.01)-0.065*k+(snow?0.038:0)), l*Math.sin(angle)];
+      const l = r * ((i%2 ? 0.59 : 0.82)+0.32*k)*(snow?0.91:1);
+      const drift = Math.sin(angle+layer*1.68)*0.043;
+      return [l*Math.cos(angle), y+height*((i%2?0.047:-0.01)-0.065*k+drift+(snow?0.033+0.019*k:0)), l*Math.sin(angle)];
     };
     for (let i=0; i<n; i++) {
       const tint = 0.8+0.26*t+0.15*hash2(i,layer,19);
