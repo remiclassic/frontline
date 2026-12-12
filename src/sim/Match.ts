@@ -337,7 +337,7 @@ export class Match {
     s.dragging = null; s.carrying = false; s.draggedBy = null;
     s.lastHurtT = -99;
     s.equip();
-    s.swimming = s.showBody = false; s.gestureUntil = 0;
+    s.swimming = s.showBody = false; s.gestureUntil = s.tagReady = s.taggedFor = 0;
     if (s.preferredSlot < s.slots.length) s.cur = s.preferredSlot;
     if (s.spawnCount > 0 && !this.opts.training && this.battle.respawn) this.tickets[s.team] = Math.max(0, this.tickets[s.team] - this.mode.spawnCost(this, s.team));
     if (pt.kind === 'rally' && this.rally) {
@@ -609,7 +609,28 @@ export class Match {
       this.suppressSoldier(s, amount * (1 - Math.sqrt(Math.max(0, miss2)) / R * 0.6) * (s.prone ? 0.6 : 1));
     }
   }
+  /** A paw tap briefly slows a rival. No health loss, stacking or forced camera motion. */
+  canTag(s: Soldier, o: Soldier) {
+    if (s.team===o.team || s.vehicle || o.vehicle || s.dragging || s.swimming ||
+        s.state!=='alive' || o.state!=='alive' || o.taggedFor>0 || s.taggedFor>0) return false;
+    const x=o.pos.x-s.pos.x, z=o.pos.z-s.pos.z, y=o.pos.y-s.pos.y;
+    const d=Math.hypot(x,y,z);
+    return d>0 && d<=1.75 && (-Math.sin(s.yaw)*x-Math.cos(s.yaw)*z)>0.55*d &&
+      !this.col.raycast(s.pos.x,s.pos.y+0.8,s.pos.z,x/d,y/d,z/d,d,_hit);
+  }
+
+  tag(s: Soldier, o: Soldier) {
+    if (this.time<s.tagReady || !this.canTag(s,o)) return false;
+    s.tagReady=this.time+2;
+    s.gesture='tag'; s.gestureUntil=this.time+0.38;
+    o.taggedFor=0.65; o.gesture='startle'; o.gestureUntil=this.time+0.55;
+    if (s.isPlayer) this.notice('Tagged '+o.name+' · slowed');
+    if (o.isPlayer) this.notice('Tagged · briefly slowed');
+    return true;
+  }
+
   private updateCondition(s: Soldier, dt: number) {
+    if (s.taggedFor>0) s.taggedFor=Math.max(0,s.taggedFor-dt);
     const t = this.time;
     if (s.suppress > 0 && t - s.suppressT > SUPPRESS.hold) s.suppress = Math.max(0, s.suppress - SUPPRESS.decay * dt * (this.ledNear(s) ? 1.7 : 1));
     if (s.bleed > 0) {

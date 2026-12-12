@@ -372,7 +372,9 @@ export class SoldierRig {
         this.hand[i].set((i ? 1 : -1) * 0.36, 0.35 + Math.sin(a) * 0.28, -0.25 - Math.cos(a) * 0.32);
       }
     } else if (s.gestureUntil > t && s.state === 'alive' && !s.vehicle) {
-      if (s.gesture === 'point') Lh.set(-0.22, 0.45, -0.61);
+      if (s.gesture === 'tag') Lh.set(-0.13,0.42,-0.23-0.46*Math.sin((s.gestureUntil-t)*Math.PI/0.38));
+      else if (s.gesture === 'startle') { Lh.set(-0.51,0.68,-0.1); R.set(0.51,0.68,-0.1); }
+      else if (s.gesture === 'point') Lh.set(-0.22, 0.45, -0.61);
       else Lh.set(-0.36 + Math.sin(t * 12) * 0.14, 0.89, -0.14);
       if (s.gesture === 'cheer') R.set(0.41,0.91,-0.1);
     }

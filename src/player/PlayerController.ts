@@ -517,6 +517,16 @@ export class PlayerController {
       } else if (!this.prompt) this.prompt = 'W / S climb · [Space] let go';
     }
     if (!this.focus && fob && this.prompt.startsWith('[B]')) this.focus = { x: fob.x, y: fob.y + 1.6, z: fob.z, key: 'B' };
+    if (!this.prompt && !this.ladder && !s.vehicle && !s.dragging) {
+      const wait=s.tagReady-m.time;
+      if (wait>0) this.prompt='Paw tag · '+wait.toFixed(1)+' s';
+      else for (const rival of m.teams[1-s.team]) {
+        if (s.dist2(rival)>3.1 || !m.canTag(s,rival)) continue;
+        this.prompt='[E] Paw tag · slow '+rival.name;
+        if (on && inp.hit('KeyE')) m.tag(s,rival);
+        break;
+      }
+    }
     if (!this.prompt && toolHint) this.prompt = toolHint;
   }
 

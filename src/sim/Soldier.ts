@@ -52,7 +52,9 @@ export class Soldier {
   bleedT = 0;
   swimming = false;
   showBody = false;
-  gesture: 'wave' | 'point' | 'cheer' = 'wave';
+  gesture: 'wave' | 'point' | 'cheer' | 'tag' | 'startle' = 'wave';
+  tagReady = 0;
+  taggedFor = 0;
   gestureUntil = 0;
   preferredSlot = 0;
   bandages = 2;
@@ -118,7 +120,7 @@ export class Soldier {
 
   get slot() { return this.slots[this.cur]; }
   get eye() { return this.prone ? 0.34 : this.crouch ? 1.08 : 1.62; }
-  get classSpeed() { return CLASSES[this.cls].speed; }
+  get classSpeed() { return CLASSES[this.cls].speed * (this.taggedFor > 0 ? 0.55 : 1); }
   /** hurt badly enough to slow down */
   get injured() { return this.state === 'alive' && (this.hp < MEDICAL.injuredHp || this.bleed > 0 && this.hp < 60); }
   get maxBandages() { return this.cls === 'medic' ? MEDICAL.medicBandages : MEDICAL.bandages; }

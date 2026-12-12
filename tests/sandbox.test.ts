@@ -284,3 +284,19 @@ test('loss of the central span closes its route, drops the deck and resets next 
   expect(fresh.groundAt(b.x,b.z,3)).toBeCloseTo(BRIDGE.y);
   expect(path()).toEqual(before);
 });
+
+test('paw tag respects cover, cooldown and respawn without health loss',()=>{
+  const w=world('valley',undefined,true), m=match(w), p=m.player, o=m.teams[1-p.team][0];
+  m.spawn(p,'hq'); m.spawn(o,'hq');
+  p.pos.set(0,80,0); p.yaw=0; o.pos.set(0,80,-1.4);
+  const hp=o.hp, speed=o.classSpeed, wall=w.col.addBox(0,-0.7,1,0.05,0,80,82,0);
+  expect(m.tag(p,o)).toBe(false);
+  w.col.remove(wall);
+  expect(m.tag(p,o)).toBe(true);
+  expect(o.hp).toBe(hp); expect(o.classSpeed).toBeLessThan(speed);
+  run(m,0.8);
+  expect(o.classSpeed).toBe(speed);
+  o.pos.copy(p.pos); o.pos.z-=1; p.yaw=0;
+  expect(m.canTag(p,o)).toBe(true); expect(m.tag(p,o)).toBe(false);
+  m.spawn(p,'hq'); expect(p.tagReady).toBe(0);
+});

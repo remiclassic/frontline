@@ -94,6 +94,13 @@ async function landscape() {
         m.player.pos.set(o.x-54,m.terrain.heightAt(o.x-54,o.z),o.z);
         game.pc!.yaw=-Math.PI/2; game.pc!.pitch=0.1;
       }
+      if (params.has('tag')) {
+        const m=game.match!, p=m.player, o=m.teams[1-p.team][0];
+        if (!o.spawnCount) m.spawn(o,'hq');
+        if (o.vehicle) m.exitVehicle(o);
+        o.pos.copy(p.pos); o.pos.z-=1.25; p.yaw=game.pc!.yaw=0;
+        m.tag(p,o);
+      }
       if (params.has('friends')) companions(game.match!,'preview',0);
       if (params.has('third') || params.has('swim')) game.pc!.thirdPerson = true;
       if (params.has('ride')) {

@@ -854,6 +854,7 @@ export class AISystem {
     b.mx = b.mz = 0;
     const tg = b.target;
     if (b.lad && this.ladder(s, b, dt)) return;
+    if (tg && b.seen && !b.lad && s.dist2(tg)<3.1) m.tag(s,tg);
     const perched = !!b.lad && b.ladPhase === 2;
     if (!b.lad && !tg && t > b.ladT && (b.state === AIState.Defend || b.state === AIState.Capture)) this.seekLadder(s, b);
 

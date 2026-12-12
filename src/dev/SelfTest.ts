@@ -119,6 +119,17 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     return 'third person and single-use supply parcel';
   });
 
+  await check('Paw tag', () => {
+    battle('valley',6); g.deploy(); step(4);
+    const m=g.match!, p=m.player, rival=m.teams[1-p.team][0];
+    if (!rival.spawnCount) m.spawn(rival,'hq');
+    if (rival.vehicle) m.exitVehicle(rival);
+    rival.pos.copy(p.pos); rival.pos.z-=1.25; p.yaw=0;
+    need(m.tag(p,rival) && rival.taggedFor>0,'contact');
+    step(2); need(!m.tag(p,rival),'cooldown');
+    g.quit(); step(2); return 'contact and cooldown';
+  });
+
   await check('Carry and release', () => {
     battle('valley', 6); g.deploy(); step(3);
     const m=g.match!, p=m.player, t=m.teams[p.team].find(q=>q!==p)!;
