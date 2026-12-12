@@ -997,7 +997,7 @@ export class AISystem {
     } else { b.stuckT = 0; b.sx = s.pos.x; b.sz = s.pos.z; }
 
     // --- integrate movement
-    const wet = m.terrain.heightAt(s.pos.x, s.pos.z) < -0.45;
+    const wet = s.pos.y < -0.45;
     // pinned down: keep low and stop rushing; out of breath: no sprint until recovered
     if (s.suppress > 0.6 && speed > 0 && b.state !== AIState.Retreat) { crouch = true; }
     if (s.winded && speed > 5.2) speed = 5.2;
@@ -1025,11 +1025,11 @@ export class AISystem {
       s.pos.x = _p.x; s.pos.z = _p.z;
       s.walkPhase += sp * dt * 1.9;
     }
-    const gy = m.groundAt(s.pos.x, s.pos.z, s.pos.y);
+    const gy = m.infantryFloor(s);
     s.pos.y = gy > s.pos.y ? gy : Math.max(gy, s.pos.y - 9 * dt);
     s.speed = sp;
     s.sprinting = sp > 5.6;
-    s.crouch = crouch && sp < 3;
+    s.crouch = !s.swimming && crouch && sp < 3;
     // steady shooters go flat when trading fire at long range
     s.prone = s.crouch && sp < 0.3 && !!tg && b.seen && (b.state === AIState.Attack || b.state === AIState.Defend) && (s.cls === 'support' || b.trait === 'cautious') && s.dist2(tg) > 55 * 55;
     if (s.prone) s.crouch = false;

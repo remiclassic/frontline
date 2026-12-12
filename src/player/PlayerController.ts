@@ -46,6 +46,8 @@ export class PlayerController {
   sprintOn = false;
   aimOn = false;
   lean = 0;
+  thirdPerson = false;
+  shoulder = 1;
   vaultT = 0;
   /** free look: where the head is turned relative to the weapon (hold Alt) */
   freeYaw = 0; freePitch = 0; freeLook = false;
@@ -125,7 +127,15 @@ export class PlayerController {
     this.bloom = damp(this.bloom, 0, 7, dt);
     this.shake = Math.max(0, this.shake - dt * 2.2);
     this.landDip = damp(this.landDip, 0, 9, dt);
+    if (inp.active && inp.hit('BracketLeft')) this.thirdPerson = !this.thirdPerson;
+    if (inp.active && inp.hit('BracketRight')) this.shoulder *= -1;
+    s.showBody = false;
     this.updateCamera(s, dt);
+    if (!this.prompt && !s.vehicle && s.state === 'alive') {
+      const b = this.m.parcel(s);
+      if (b) this.prompt = (inp.touchMode ? 'Open Pack' : '[Backspace] Pack') + ' · collect ' + b.parcel;
+      else if (s.swimming) this.prompt = s.winded ? 'Swimming · resting pace' : 'Swimming';
+    }
   }
 
   private updateFoot(s: Soldier, dt: number) {
@@ -156,7 +166,7 @@ export class PlayerController {
     s.sprinting = wantSprint && !s.crouch;
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
     this.scoped = this.ads > 0.82 && def.zoom >= 3 && s.state === 'alive';
-    const wet = m.terrain.heightAt(s.pos.x, s.pos.z) < -0.45;
+    const wet = s.pos.y < -0.45;
     // lean: hold Z / X, but never through a wall
     let wantLean = on && !s.sprinting && !s.prone ? (inp.down('KeyX') ? 1 : 0) - (inp.down('KeyZ') ? 1 : 0) : 0;
     if (wantLean) {
@@ -170,7 +180,7 @@ export class PlayerController {
     const rate = this.onGround ? 13 : 2.5;
     this.velX = damp(this.velX, (fx * f + rx * r) * speed, rate, dt);
     this.velZ = damp(this.velZ, (fz * f + rz * r) * speed, rate, dt);
-    if (inp.active && inp.hit('Space') && this.onGround) {
+    if (inp.active && inp.hit('Space') && this.onGround && !s.swimming) {
       if (s.prone) { this.proneToggle = false; }
       else {
         this.velY = s.winded ? 4.6 : 5.5; this.onGround = false; this.crouchToggle = false;
@@ -193,10 +203,10 @@ export class PlayerController {
     _p.z = clamp(s.pos.z + this.velZ * dt, -MAP_HALF + 1.5, MAP_HALF - 1.5);
     m.col.resolveCircle(_p, 0.4, s.pos.y, this.vaultT > 0 ? 0.8 : s.prone ? 0.6 : s.crouch ? 1.2 : 1.75);
     s.pos.x = _p.x; s.pos.z = _p.z;
-    const ground = m.groundAt(s.pos.x, s.pos.z, s.pos.y);
+    const ground = m.infantryFloor(s);
     let y = s.pos.y + this.velY * dt;
     if (y <= ground) {
-      if (!this.onGround) { this.landDip = Math.min(0.3, -this.velY * 0.03); if (this.velY < -4) m.ev.emit('land'); }
+      if (!this.onGround && !s.swimming) { this.landDip = Math.min(0.3, -this.velY * 0.03); if (this.velY < -4) m.ev.emit('land'); }
       y = ground; this.velY = 0; this.onGround = true;
     } else if (this.onGround && y - ground < 0.55 && this.velY <= 0) { y = ground; this.velY = 0; }
     else this.onGround = false;
@@ -226,9 +236,9 @@ export class PlayerController {
     const m = this.m;
     if (!m.col.raycast(s.pos.x, s.pos.y + 0.4, s.pos.z, fx, 0, fz, 1.15, _lh)) return 0;
     const d = _lh.t + 0.12;
-    const top = m.col.groundTop(s.pos.x + fx * d, s.pos.z + fz * d, s.pos.y + 1.1);
+    const top = m.col.groundTop(s.pos.x + fx * d, s.pos.z + fz * d, s.pos.y + 1.25);
     const h = top - s.pos.y;
-    if (!(h > 0.45 && h <= 1.5)) return 0;
+    if (!(h > 0.45 && h <= 1.6)) return 0;
     // needs clear space above the obstacle to pass through
     if (m.col.raycast(s.pos.x, s.pos.y + h + 0.45, s.pos.z, fx, 0, fz, 1.9, _lh)) return 0;
     return h;
@@ -241,7 +251,7 @@ export class PlayerController {
     if (!L) {
       for (const q of m.dyn.ladders) {
         if (Math.hypot(q.x - s.pos.x, q.z - s.pos.z) > 0.95 || s.pos.y < q.y0 - 0.5 || s.pos.y > q.y1 - 0.6) continue;
-        if (f > 0.3 && Math.cos(angleDiff(this.yaw, q.yaw)) > 0.3) { L = this.ladder = q; this.proneToggle = false; this.crouchToggle = false; break; }
+        if (f > 0.3 && Math.cos(angleDiff(this.yaw, q.yaw)) > 0.3) { L = this.ladder = q; s.swimming = false; this.proneToggle = false; this.crouchToggle = false; break; }
       }
       if (!L) { s.climbing = false; return false; }
     }
@@ -593,13 +603,25 @@ export class PlayerController {
       if (!calm) fov += Math.abs(v.speed) * 0.35;
     } else {
       const down = s.state !== 'alive';
-      this.eyeH = damp(this.eyeH, down ? 0.4 : s.prone ? 0.34 : s.crouch ? 1.08 : 1.62, down ? 6 : s.prone ? 7 : 12, dt);
+      this.eyeH = damp(this.eyeH, down ? 0.4 : s.swimming ? 1.62 : s.prone ? 0.34 : s.crouch ? 1.08 : 1.62, down ? 6 : s.prone ? 7 : 12, dt);
       const moving = this.onGround && s.speed > 0.5 && !down;
       const bobAmp = moving && !calm ? (s.sprinting ? 0.055 : 0.03) * (1 - this.ads * 0.7) * this.settings.data.headBob : 0;
       const lo = this.lean * 0.5;
       cam.position.set(s.pos.x + Math.cos(this.yaw) * lo, s.pos.y + this.eyeH - this.landDip - Math.abs(this.lean) * 0.07 + Math.sin(this.bob * 2) * bobAmp, s.pos.z - Math.sin(this.yaw) * lo);
       cam.rotation.set(this.pitch + this.recoilP + jx, this.yaw + this.recoilY + jy, down ? damp(cam.rotation.z, 0.5, 5, dt) : Math.sin(this.bob) * bobAmp * 0.25 - this.lean * 0.15);
       if (!down) fov = lerp(fov, fov / s.slot.def.zoom, this.ads) + (s.sprinting && !calm ? 5 : 0);
+    }
+    // Return to eye level during precise interactions. Only the presentation camera moves.
+    if (this.thirdPerson && !s.vehicle && s.state === 'alive' && this.ads < 0.03 && !this.input.buttons[0] && !this.build.open) {
+      const x = 3.1 * Math.sin(this.yaw) * Math.cos(this.pitch) + this.shoulder * 0.65 * Math.cos(this.yaw);
+      const z = 3.1 * Math.cos(this.yaw) * Math.cos(this.pitch) - this.shoulder * 0.65 * Math.sin(this.yaw);
+      const y = 0.65 - 3.1 * Math.sin(this.pitch), len = Math.hypot(x,y,z), p = cam.position;
+      const scale = this.m.col.raycast(p.x,p.y,p.z,x/len,y/len,z/len,len,_lh) ? clamp((_lh.t - 0.28)/len,0,1) : 1;
+      if (scale > 0.27) {
+        p.x += x * scale; p.z += z * scale;
+        p.y = Math.max(0.24, this.m.terrain.heightAt(p.x,p.z) + 0.25, p.y + y * scale);
+        s.showBody = true;
+      }
     }
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = damp(cam.fov, fov, 12, dt); cam.updateProjectionMatrix(); }
   }

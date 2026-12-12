@@ -121,6 +121,7 @@ export class TouchControls {
       { id: 'm-spot', label: 'SPOT', key: 'KeyY' }, { id: 'm-mode', label: 'FIRE MODE', key: 'KeyN' },
       { id: 'm-drag', label: 'DRAG CASUALTY', key: 'KeyJ' }, { id: 'm-down', label: 'TAKE DOWN (HOLD)', key: 'KeyU' },
       { id: 'm-seat', label: 'SWITCH SEAT', key: 'KeyX' }, { id: 'm-out', label: 'PASSENGERS OUT', key: 'KeyL' },
+      { id: 'm-pack', label:'PACK', key:'Backspace' },
       { id: 'm-cmd', label: 'COMMAND POST', key: 'KeyO' },
       { id:'m-prev', label:'PREV DRILL', key:'PageUp' }, { id:'m-next', label:'NEXT DRILL', key:'PageDown' },
       { id:'m-travel', label:'DRILL AREA', key:'Home' }, { id:'m-lean', label:'LEAN', key:'KeyZ' },

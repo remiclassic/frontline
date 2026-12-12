@@ -106,6 +106,19 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     return `moved ${moved.toFixed(1)} m · ${fired} shots · reload started`;
   });
 
+  await check('Field pack and shoulder view', () => {
+    battle('valley', 6); g.deploy(); step(4);
+    const m = g.match!, p = m.player;
+    g.pc!.thirdPerson = true; step(2);
+    need(p.showBody, 'third person camera obstructed');
+    g.pause(); g.ui.openModal('pack');
+    const tap = (action:string) => document.querySelector<HTMLButtonElement>('[data-pack="'+action+'"][data-item="bandage"]')!.click();
+    const n = p.bandages; tap('drop'); need(p.bandages === n-1, 'drop failed');
+    tap('take'); need(p.bandages === n && !m.parcel(p), 'collection failed');
+    g.ui.closeModal(); g.quit(); step(2);
+    return 'third person and single-use supply parcel';
+  });
+
   await check('Quick Play deploys in one step', () => {
     const rec = g.recommended();
     g.quickPlay(); step(20);

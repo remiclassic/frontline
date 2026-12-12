@@ -50,6 +50,11 @@ export class Soldier {
   /** health lost per second to a wound that has not been dressed (0 = not bleeding) */
   bleed = 0;
   bleedT = 0;
+  swimming = false;
+  showBody = false;
+  gesture: 'wave' | 'point' | 'cheer' = 'wave';
+  gestureUntil = 0;
+  preferredSlot = 0;
   bandages = 2;
   /** a medic's kit, 0…100 */
   medSupply = 100;

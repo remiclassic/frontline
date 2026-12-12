@@ -638,3 +638,13 @@ ul.pkbad { color: #e0574a; }
 #rotate b { display: block; font-size: 17px; letter-spacing: 0.2em; }
 #rotate i { display: block; font-style: normal; font-size: 13px; color: var(--dim); margin-top: 8px; letter-spacing: 0.06em; }
 @keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+#modalBox[data-page=pack] { width:min(850px,96vw); background:#1c1916 }
+.pack-grid { display:grid; grid-template-columns:1fr 1.14fr; gap:12px }
+.pack-grid section { min-width:0 }
+.pack-grid section div { display:flex; align-items:center; gap:3px; font-size:13px; border-bottom:1px solid var(--line) }
+.pack-grid span { flex:1 }
+.pack-grid button { margin:2px; min-height:38px; padding:6px; letter-spacing:.02em }
+.pack-grid button[data-pack=slot] { width:100%; text-align:left }
+.pack-status, .pack-grid b { color:var(--amber); font-size:13px }
+.pack-grid button.selected { background:var(--amber); color:#191612 }
+#modalBox[data-page=pack] button:focus-visible { outline:2px solid white }

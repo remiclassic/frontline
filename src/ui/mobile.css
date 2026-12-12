@@ -310,7 +310,7 @@ body.touch {
 #touch:not(.training) :is(.t-m-prev,.t-m-next,.t-m-travel,.t-m-lean,.t-m-inspect,.t-m-look) { display:none }
 #touch.training .t-more { width:min(82vw,730px); grid-template-columns:repeat(5,1fr) }
 #touch.training .t-more .t-btn { height:clamp(34px,14dvh,50px) }
-.t-more .t-m-cmd { grid-column:span 2 }
+
 #touch.training .t-m-cmd { grid-column:auto }
 .touch #mapOverlay .map-side h3 { position:sticky; top:0; left:0; display:flex; align-items:center; height:46px; background:#1c1916; z-index:1; margin:0 }
 .touch #mapOverlay .maptools { margin:4px 0 }
@@ -331,7 +331,7 @@ body.touch {
 .touch:has(#radial.show) #touch .t-btn:not(.t-orders), .touch:has(#radial.show) #hud { visibility:hidden }
 .touch .mobile-expand { background:#171512bc }
 .touch #hint, .touch #train { max-height:28dvh; text-shadow:0 1px 2px black }
-#touch.training .t-more .t-m-look { grid-column:span 5 }
+#touch.training .t-more .t-m-look { grid-column:span 4 }
 .touch #train div { padding:0 }
 .touch #mapOverlay .map-side h3 { padding-right:92px }
 .touch #ui #modalBox { background:#1c1916fa }

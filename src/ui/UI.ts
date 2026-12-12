@@ -323,9 +323,46 @@ export class UI {
     if (qs) qs.textContent = `${rm?.name ?? 'Battlefield'} · ${MODES[r.mode].name} · ${r.teamSize} v ${r.teamSize} · ${DIFFICULTY[r.difficulty].name}`;
   }
 
+  packInput(code: string) {
+    if (this.modalKind !== 'pack') return false;
+    if (code === 'Backspace' || code === 'Escape' || code === 'KeyC') {
+      this.closeModal(); this.game.resume(); return true;
+    }
+    const buttons = Array.from($('modalBox').querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    const i = buttons.findIndex(b => b === document.activeElement);
+    if (code === 'Space' || code === 'KeyE') buttons[i]?.click();
+    else if (['KeyW','KeyS','KeyA','KeyD','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Tab'].includes(code)) {
+      const step = ['KeyW','KeyA','ArrowUp','ArrowLeft'].includes(code) ? -1 : 1;
+      buttons[(i + step + buttons.length) % buttons.length]?.focus();
+    }
+    return true;
+  }
+
+  private packNote = '';
   private action(act: string, el: HTMLElement) {
     const g = this.game;
     switch (act) {
+      case 'pack-back': this.closeModal(); g.resume(); break;
+      case 'pack': this.openModal('pack'); break;
+      case 'packed': {
+        const m = g.match!, p = m.player, pc = g.pc!, tag = el.dataset.pack!;
+        const item = el.dataset.item as import('../sim/Match').Supply;
+        if (tag === 'wave' || tag === 'point' || tag === 'cheer') {
+          p.gesture = tag; p.gestureUntil = m.time + 2;
+          for (const t of m.squad) if (t !== p && t.state === 'alive' && !t.vehicle && p.dist2(t) < 225) {
+            t.gesture = 'wave'; t.gestureUntil = m.time + 2.6;
+          }
+          this.closeModal(); g.resume(); break;
+        }
+        if (tag === 'camera') pc.thirdPerson = !pc.thirdPerson;
+        if (tag === 'shoulder') { pc.thirdPerson = true; pc.shoulder *= -1; }
+        if (tag === 'slot') p.preferredSlot = Number(el.dataset.item);
+        this.packNote = tag === 'share' || tag === 'drop' || tag === 'take' ? m.transfer(p,item,tag) :
+          tag === 'slot' ? 'Starting slot saved for this battle' : 'Camera updated';
+        g.audio.switchWeapon();
+        this.openModal('pack');
+        break;
+      }
       case 'play': g.quickPlay(); break;
       case 'battle': this.openModal('battle'); break;
       case 'bench': this.closeModal(); g.startBench(g.battle.teamSize); break;
@@ -408,11 +445,28 @@ export class UI {
   // ---------------------------------------------------------------- modals
 
   openModal(kind: string) {
-    if (kind !== this.modalKind) $('modalBox').scrollTop = 0;
+    if (kind !== this.modalKind) { $('modalBox').scrollTop = 0; this.packNote = ''; }
     $('modalBox').dataset.page = kind;
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
     const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
+    if (kind === 'pack') {
+      const m = g.match!, p = m.player, pc = g.pc!, boxItem = m.parcel(p)?.parcel;
+      const button = (key:string, title:string, item = '', on = false) =>
+        `<button class="ghost ${on ? 'selected' : ''}" data-act="packed" data-pack="${key}" data-item="${item}">${esc(title)}</button>`;
+      const supplies = [['bandage','Bandages'],['smoke','Smoke'],['reserve','Reserve · 10 per pack']] as const;
+      box.innerHTML = '<h2>FIELD PACK<button class="ghost" data-act="pack-back">RETURN</button></h2>' +
+        `<div class="pack-status" role="status">${esc(this.packNote || (g.touch ? 'Choose a starting slot or share supplies with a nearby teammate.' : '[  Camera  ·  ]  Shoulder  ·  Backspace  Return'))}</div>
+        <div class="pack-grid"><section><h3>Starting slot · next spawn</h3>
+        ${p.slots.map((sl,i) => button('slot', (i+1)+'  '+sl.def.name+'  ·  '+sl.ammo+'/'+sl.reserve,String(i),p.preferredSlot===i)).join('')}
+        <h3>View</h3>${button('camera',pc.thirdPerson ? 'Third person' : 'First person')}${button('shoulder',pc.shoulder>0 ? 'Right shoulder' : 'Left shoulder')}</section>
+        <section><h3>Supplies</h3>${boxItem ? button('take','Collect '+boxItem,boxItem) : ''}
+        ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
+        <h3>Signal your squad</h3>${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}</section></div>`;
+      $('modal').classList.add('show');
+      box.querySelector('button')?.focus({preventScroll:true});
+      return;
+    }
     if (kind === 'ops') return this.ops.renderOps();
     if (kind === 'scen') return this.ops.renderScen();
     if (kind === 'browse') { this.browser.render(); $('modal').classList.add('show'); return; }
@@ -489,8 +543,8 @@ export class UI {
       const keys: [string, string][] = g.touch ? [
         ['Move', 'Drag left stick'], ['Sprint', 'Push all the way'], ['Look', 'Swipe right side'],
         ['Squad orders', 'Hold Orders and slide'], ['Map', 'Tap mini-map'], ['More actions', 'Tap •••'],
-        ['Interact', 'Tap prompt button'], ['Pause', 'Tap Ⅱ'],
-      ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
+        ['Interact', 'Tap prompt button'], ['Field pack', '••• → Pack'], ['Pause', 'Tap Ⅱ'],
+      ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', 'Backspace'], ['Camera · Shoulder', '[ · ]'], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
         ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('KeyV')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
       box.innerHTML = head('HOW TO PLAY') + `<div class="keys">${keys.map(([a, b]) => `<div><span>${a}</span><kbd>${b}</kbd></div>`).join('')}</div>
         ${g.touch ? '<ul class="tips"><li>Keep your left thumb on the stick and use the open space on the right to look around.</li><li>Follow the goal below the timer. Tap the map to see your squad and choose an objective.</li><li>Try Training from the main menu to practice at your own pace.</li></ul>' : `<ul class="tips"><li><b>Capture and Hold:</b> stand inside an objective to capture it. Hold more objectives than the enemy to drain their tickets.</li>

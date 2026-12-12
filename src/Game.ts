@@ -871,6 +871,10 @@ export class Game {
     // the battle did not resume, instead of silently showing the pause screen again
     inp.onLockError = () => { if (this.state === 'playing' && !this.ui.mapOpen && !inp.fakeLock) { this.pause(); this.ui.setPause(true, true); } };
     inp.onKey = (code) => {
+      if (this.ui.packInput(code)) return;
+      if (code === 'Backspace' && this.state === 'playing' && this.match?.player.state === 'alive') {
+        this.pause(); this.ui.openModal('pack'); return;
+      }
       if (code === 'Escape') {
         if (this.ui.modalOpen) this.ui.closeModal();
         else if (this.state === 'command') this.ui.command.closeMenu();
@@ -1049,7 +1053,7 @@ export class Game {
       this.dynProps?.update();
     this.access.update(raw, m, this.state === 'playing');
       if (m && this.vm && this.pc) { this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox'); this.vm.update(dt, this.pc, m); }
-      if (this.vm && (this.state !== 'playing' || this.photo)) this.vm.root.visible = false;
+      if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody)) this.vm.root.visible = false;
       this.effects.update(dt, cam, m);
     }
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.pc && this.state === 'playing' ? this.pc.yaw : cam.rotation.y);

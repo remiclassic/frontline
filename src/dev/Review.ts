@@ -6,7 +6,7 @@ import { buildModels } from '../render/ViewModel';
 import { characterViewArm } from '../render/creatures/FirstPerson';
 import { CLASS_CHARACTER, characterKit } from '../render/creatures/Species';
 import { sharedMat } from '../world/Geo';
-import { MAP, BRIDGE } from '../world/Layout';
+import { MAP, BRIDGE, riverX } from '../world/Layout';
 import { TIME_IDS, WEATHER_IDS } from '../config';
 
 // x, ground-relative eye height, z, heading and pitch, in radians.
@@ -63,7 +63,15 @@ async function landscape() {
     game.input.fakeLock = true;
     game.battle = {...game.battle, map:MAP.id, teamSize:size};
     game.startMatch(false,true);
-    if (scene === 'play') game.deploy();
+    if (scene === 'play') {
+      game.deploy();
+      if (params.has('third') || params.has('swim')) game.pc!.thirdPerson = true;
+      if (params.has('swim')) {
+        const z = BRIDGE.z + 45;
+        game.match!.player.pos.set(riverX(z), -1.14, z);
+        game.pc!.yaw = 0;
+      }
+    }
   } else {
     const v = params.get('view')?.split(',').map(Number);
     const [x,h,z,yaw,pitch] = v?.length === 5 && v.every(Number.isFinite) ? v : preset;
@@ -97,6 +105,7 @@ async function landscape() {
       (gr.renderer as any)._nodes?.nodeFrame?.update?.();
       g.frame(t += 1000/60);
     }
+    if (params.has('pack')) { game.pause(); game.ui.openModal('pack'); }
     // Keep a copy of the last frame when a headless window resizes after stepping.
     const still = new Image();
     still.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none';

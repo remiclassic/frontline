@@ -122,6 +122,9 @@ export class Input {
       if (gp.buttons[9]?.pressed) held.add('Escape');
       if (held.size || fire || aim || rx || ry) this.padActive = true;
     }
+    if (held.has('KeyM') && held.has('KeyB')) {
+      held.delete('KeyM'); held.delete('KeyB'); held.add('Backspace');
+    }
     for (const c of held) if (!this.padHeld.has(c)) { this.keys.add(c); if (c !== 'Escape') { this.pressed.add(c); this.onKey(c); } }
     for (const c of this.padHeld) if (!held.has(c)) { this.keys.delete(c); this.released.add(c); }
     this.padHeld = held;

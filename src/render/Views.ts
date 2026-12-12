@@ -356,6 +356,7 @@ export class EntityViews {
     m.ev.on('sandbagRemove', (b: Sandbag) => { const x = this.bags.get(b.id); if (x) { this.batch?.release(x); this.group.remove(x); release(x); this.bags.delete(b.id); } });
     m.ev.on('ammoAdd', (b: AmmoBox) => {
       const mesh = new THREE.Mesh(ammoGeo, sharedMat);
+      if (b.parcel) mesh.scale.setScalar(0.58);
       mesh.position.set(b.x, b.y, b.z); mesh.rotation.y = Math.random() * 3;
       mesh.castShadow = true;
       this.group.add(mesh); this.boxes.set(b.id, mesh); this.batch?.adopt(mesh);
@@ -480,7 +481,7 @@ export class EntityViews {
         const nv = new SoldierView(s, v.look);
         this.soldiers[i] = v = nv; this.group.add(nv.root); this.batch?.adopt(nv.root);
       } else v.cls = s.cls;
-      const hide = s.isPlayer || !!s.vehicle || (s.state === 'dead' && s.deadT > 9) || s.spawnCount === 0;
+      const hide = (s.isPlayer && !s.showBody) || !!s.vehicle || (s.state === 'dead' && s.deadT > 9) || s.spawnCount === 0;
       v.root.visible = !hide;
       if (hide) { if (s.state === 'alive') v.lie = 0; v.wasHidden = true; continue; }
       // stepping out of a vehicle or spawning: start low and rise

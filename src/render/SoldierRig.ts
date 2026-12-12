@@ -363,6 +363,19 @@ export class SoldierRig {
       if (s.state === 'down') _t2.y += Math.sin(t * 2.6 + s.id) * 0.03; else _t2.set(0.44, 0.2, faceDown ? -0.14 : 0.1);
       Lh.lerp(_t, lie); R.lerp(_t2, lie);
     }
+    if (s.swimming && s.state === 'alive' && !s.vehicle) {
+      const stroke = t * (s.sprinting ? 7 : 4) + s.id;
+      this.hips.rotation.x -= 0.35;
+      this.hips.position.y += 0.09 + Math.sin(stroke * 2) * 0.035;
+      for (let i = 0; i < 2; i++) {
+        const a = stroke + i * Math.PI;
+        this.hand[i].set((i ? 1 : -1) * 0.36, 0.35 + Math.sin(a) * 0.28, -0.25 - Math.cos(a) * 0.32);
+      }
+    } else if (s.gestureUntil > t && s.state === 'alive' && !s.vehicle) {
+      if (s.gesture === 'point') Lh.set(-0.22, 0.45, -0.61);
+      else Lh.set(-0.36 + Math.sin(t * 12) * 0.14, 0.89, -0.14);
+      if (s.gesture === 'cheer') R.set(0.41,0.91,-0.1);
+    }
     this.solveArms(pk);
 
     // ---- head: follows the aim, glances around when calm

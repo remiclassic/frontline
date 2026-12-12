@@ -30,7 +30,8 @@ export interface Fob { id: number; team: number; x: number; y: number; z: number
 /** Something built in the field. It stands as soon as it is placed, and works once `progress` reaches 1. */
 export interface Structure { id: number; kind: StructKind; team: number; x: number; y: number; z: number; yaw: number; hp: number; maxHp: number; progress: number; done: boolean; col: Collider; ammo: number; scanT: number; label: string; /** navigation cells it closes */ nav?: number[]; }
 export interface Sandbag { id: number; x: number; y: number; z: number; yaw: number; col: Collider; owner: Soldier; nav?: number[]; }
-export interface AmmoBox { id: number; x: number; y: number; z: number; team: number; life: number; tick: number; }
+export type Supply = 'bandage' | 'smoke' | 'reserve';
+export interface AmmoBox { parcel?: Supply; id: number; x: number; y: number; z: number; team: number; life: number; tick: number; }
 export interface SpawnPoint { key: string; kind: 'hq' | 'obj' | 'rally' | 'fob'; name: string; note: string; x: number; z: number; ok: boolean; obj: number; }
 /** A squad as the team sees it. Soldiers carry the squad's number; everything else about the squad lives here. */
 /** The map is a 6 × 6 grid of 100 m squares, A–F west to east and 1–6 north to south; each square has a 3 × 3 keypad. */
@@ -224,6 +225,17 @@ export class Match {
     return Math.max(this.terrain.heightAt(x, z), this.col.groundTop(x, z, feetY));
   }
 
+  /** Keep a swimmer's eyes above the waves, but never pull a jumper down or float through a bridge. */
+  infantryFloor(s: Soldier) {
+    const floor = this.groundAt(s.pos.x, s.pos.z, s.pos.y);
+    const surface = WATER_Y - 1.14;
+    const swimming = floor < surface && s.pos.y < surface + 0.18 && !s.vehicle && !s.climbing;
+    if (swimming !== s.swimming && s.isPlayer) this.ev.emit('step', { sprint: true, wet: true, surface: 'water', quiet: false });
+    s.swimming = swimming;
+    if (swimming) { s.crouch = s.prone = false; }
+    return Math.max(surface, floor);
+  }
+
   enemiesOf(team: number) { return this.teams[1 - team]; }
 
   /** Extra points of interest for the HUD and the map: the convoy, the current battlefield event. */
@@ -309,6 +321,8 @@ export class Match {
     s.dragging = null; s.draggedBy = null;
     s.lastHurtT = -99;
     s.equip();
+    s.swimming = s.showBody = false; s.gestureUntil = 0;
+    if (s.preferredSlot < s.slots.length) s.cur = s.preferredSlot;
     if (s.spawnCount > 0 && !this.opts.training && this.battle.respawn) this.tickets[s.team] = Math.max(0, this.tickets[s.team] - this.mode.spawnCost(this, s.team));
     if (pt.kind === 'rally' && this.rally) {
       this.rally.uses--;
@@ -987,6 +1001,51 @@ export class Match {
     this.nav.removeDynamic(b.nav); this.dyn.navDirty = true;
     this.ev.emit('sandbagRemove', b);
   }
+  stock(s: Soldier, item: Supply) {
+    return item === 'bandage' ? s.bandages : item === 'smoke' ? s.smokes : s.slots[0].reserve;
+  }
+
+  private changeStock(s: Soldier, item: Supply, amount: number) {
+    const cap = item === 'bandage' ? s.maxBandages : item === 'smoke' ? 2 : s.slots[0].def.reserve;
+    const next = this.stock(s, item) + amount;
+    if (next < 0 || next > cap) return false;
+    if (item === 'bandage') s.bandages = next;
+    else if (item === 'smoke') s.smokes = next;
+    else s.slots[0].reserve = next;
+    return true;
+  }
+
+  parcel(s: Soldier) {
+    return this.ammoBoxes.find(b => b.parcel && b.team === s.team && b.life > 0 &&
+      Math.hypot(b.x - s.pos.x, b.y - s.pos.y, b.z - s.pos.z) <= 2.5);
+  }
+
+  transfer(s: Soldier, item: Supply, action: 'drop' | 'share' | 'take') {
+    if (s.state !== 'alive' || s.vehicle || s.swimming || s.climbing) return 'Stand on dry ground first';
+    const amount = item === 'reserve' ? 10 : 1;
+    if (action === 'take') {
+      const box = this.parcel(s);
+      if (!box || box.parcel !== item) return 'No parcel nearby';
+      if (!this.changeStock(s, item, amount)) return 'Pack full';
+      this.ammoBoxes.splice(this.ammoBoxes.indexOf(box), 1);
+      this.ev.emit('ammoRemove', box);
+      return 'Collected';
+    }
+    if (this.stock(s, item) < amount) return 'Not enough supplies';
+    if (action === 'share') {
+      const mate = this.teams[s.team].find(t => t !== s && t.state === 'alive' && !t.vehicle &&
+        t.pos.distanceToSquared(s.pos) < 16 && this.changeStock(t, item, amount));
+      if (!mate) return 'No nearby teammate needs this';
+      this.changeStock(s, item, -amount);
+      return 'Shared with ' + mate.name;
+    }
+    if (this.ammoBoxes.filter(b => b.parcel).length >= 24) return 'Too many parcels on the field';
+    const b: AmmoBox = { id:this.nextId++, team:s.team, parcel:item, x:s.pos.x, y:s.pos.y, z:s.pos.z, life:120, tick:0 };
+    this.changeStock(s, item, -amount);
+    this.ammoBoxes.push(b); this.ev.emit('ammoAdd', b);
+    return 'Dropped';
+  }
+
   dropAmmoBox(s: Soldier, x: number, z: number) {
     const b: AmmoBox = { id: this.nextId++, x, y: this.terrain.heightAt(x, z), z, team: s.team, life: 75, tick: 0.5 };
     this.ammoBoxes.push(b);
@@ -1672,7 +1731,7 @@ export class Match {
     for (let i = this.ammoBoxes.length - 1; i >= 0; i--) {
       const b = this.ammoBoxes[i];
       b.life -= dt; b.tick -= dt;
-      if (b.tick <= 0) {
+      if (!b.parcel && b.tick <= 0) {
         b.tick = 1.6;
         for (const s of this.teams[b.team]) {
           if (s.state === 'alive' && !s.vehicle && Math.hypot(s.pos.x - b.x, s.pos.z - b.z) < 4.5) this.resupply(s);
