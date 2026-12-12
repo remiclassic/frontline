@@ -129,6 +129,12 @@ async function landscape() {
         const sections=m.dyn.sections.filter(q=>q.kind==='rampart');
         for (let i=0;i<Math.min(20,sections.length);i++) m.damageSection(sections[i],1+i%3);
       }
+      if (params.has('deck')) {
+        const m=game.match!, deck=m.dyn.bridges[0];
+        m.player.pos.set(deck.x-14,deck.y,deck.z+5);
+        game.pc!.yaw=-1.31; game.pc!.pitch=0.14;
+        if (params.has('lower')) m.raiseGate(deck.gate!);
+      }
       if (params.has('room')) {
         const m=game.match!, table=m.dyn.fixtures.find(q=>q.kind==='map')!;
         const u=1.76,v=-4.22,c=Math.cos(table.yaw),s=Math.sin(table.yaw);

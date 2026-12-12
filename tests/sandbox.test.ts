@@ -335,3 +335,19 @@ test('tower map, lantern and finite supplies work from inside and reset',()=>{
   match(w);
   expect(m.dyn.fixtures.every(f=>f.stock===3 && f.lit)).toBe(true);
 });
+
+test.each(['oakheart','frostwatch','sunstone'])('%s linked bridges follow gate capture, damage and restart',id=>{
+  const w=world(id,undefined,true), m=match(w,{mode:'siege'});
+  expect(m.dyn.bridges).toHaveLength(3);
+  const n=w.col.count;
+  for (const [i,b] of m.dyn.bridges.entries()) {
+    expect(b.gate).toBeTruthy(); expect(b.down).toBe(false);
+    const vertical=b.col!;
+    if (i===0) m.raiseGate(b.gate!); else m.damageSection(b.gate!,3);
+    expect(b.down).toBe(true); expect(w.col.all.includes(vertical)).toBe(false);
+    expect(b.col!.y1-b.y).toBeCloseTo(0.19);
+  }
+  match(w,{mode:'siege'});
+  expect(m.dyn.bridges.every(b=>!b.down && b.col!.y1>b.y+7)).toBe(true);
+  expect(w.col.count).toBe(n);
+});

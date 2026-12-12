@@ -1,5 +1,10 @@
 import { MAT_WOOD, type Collider, type ColliderWorld } from './Colliders';
 
+export interface Drawbridge {
+  x:number; y:number; z:number; yaw:number;
+  gate?:Section; down:boolean; col?:Collider;
+}
+
 export interface Fixture {
   kind:'map'|'cabinet'|'lamp';
   x:number; y:number; z:number; yaw:number;
@@ -21,7 +26,18 @@ export interface Section {
 }
 
 export class DynamicWorld {
+  bridges: Drawbridge[]=[];
   fixtures: Fixture[]=[];
+
+  /** One collider per deck. Gameplay transitions at the gate event, animation follows. */
+  setDeck(world:ColliderWorld, deck:Drawbridge, down:boolean) {
+    if (deck.col && deck.down===down) return;
+    if (deck.col) world.remove(deck.col);
+    deck.down=down;
+    const offset=down?0:3.78;
+    deck.col=world.addBox(deck.x+Math.sin(deck.yaw)*offset,deck.z+Math.cos(deck.yaw)*offset,
+      3.75,down?3.78:0.14,deck.yaw,deck.y-0.25,deck.y+(down?0.19:7.58),MAT_WOOD);
+  }
   sections: Section[] = [];
   section(col: ColliderWorld, kind: Section['kind'], x:number, y:number, z:number, yaw:number, w:number,h:number,d:number,color:number) {
     const part: Section = {id:this.sections.length,kind,x,y,z,yaw,w,h,d,color,stage:0,col:null};
@@ -35,6 +51,8 @@ export class DynamicWorld {
       for(const rail of b.rails??[]) world.remove(rail);
       b.rails=stage===3 ? [] : [-1,1].map(side=>world.addBox(b.x,b.z+side*(b.d/2-0.12),b.w/2,0.12,0,b.y+b.h,b.y+b.h+0.95,0));
     }
+    if (b.kind==='gate') for (const deck of this.bridges)
+      if (deck.gate===b) this.setDeck(world,deck,stage===3);
     b.stage = stage;
     if (b.kind==='pine') {
       b.col=stage===3 ? null : world.addCyl(b.x,b.z,b.w/2,b.y,b.y+b.h,MAT_WOOD);
@@ -49,7 +67,7 @@ export class DynamicWorld {
   /** bumped whenever something changes that vehicles need to route around */
   navDirty = false;
 
-  clear() { this.fixtures=[]; this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
+  clear() { this.bridges=[]; this.fixtures=[]; this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
 
   private doorCol(col: ColliderWorld, d: Door) { return col.addBox(d.x, d.z, d.w / 2, 0.07, d.yaw, d.y, d.y + d.h, MAT_WOOD); }
   private breakCol(col: ColliderWorld, b: Breakable) {

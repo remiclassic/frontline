@@ -10,6 +10,8 @@ const WOOD_D = 0x5a4632;
 /** Draws the changeable parts of the map: doors that swing, glass that breaks, fences and barrels that can be flattened. */
 export class DynProps {
   private group = new THREE.Group();
+  private decks: THREE.InstancedMesh | null=null;
+  private deckPose:number[]=[];
   private lamps: THREE.InstancedMesh | null = null;
   private crowns: THREE.InstancedMesh | null = null;
   private pineSlots = new Map<Section,number>();
@@ -26,6 +28,11 @@ export class DynProps {
 
   constructor(scene: THREE.Scene, private dyn: DynamicWorld) {
     scene.add(this.group);
+    if (dyn.bridges.length) {
+      this.decks=new THREE.InstancedMesh(UNIT.box,solid,dyn.bridges.length*16);
+      this.decks.castShadow=this.decks.receiveShadow=true;
+      this.group.add(this.decks);
+    }
     const lampCount=dyn.fixtures.filter(f=>f.kind==='lamp').length;
     if (lampCount) {
       this.lamps=new THREE.InstancedMesh(UNIT.box,new THREE.MeshBasicMaterial(),lampCount);
@@ -132,6 +139,23 @@ export class DynProps {
   }
 
   /** Redraw everything from the current state (start of a match). */
+  private drawDeck(i:number,p:number) {
+    this.deckPose[i]=p;
+    const mesh=this.decks!, b=this.dyn.bridges[i], angle=(1-p)*Math.PI/2;
+    const c=Math.cos(b.yaw), s=Math.sin(b.yaw), ca=Math.cos(angle), sa=Math.sin(angle);
+    this.q.setFromEuler(this.e.set(angle,b.yaw,0,'YXZ'));
+    for(let j=0;j<16;j++) {
+      const rail=j>=14, u=rail?(j===14?-2.6:2.6):0, along=rail?3.78:0.27+j*0.54;
+      const offset=3.78-along*ca-(rail?0.17*sa:0);
+      this.p.set(b.x+u*c+offset*s,b.y+0.09+sa*along-(rail?0.17*ca:0),b.z-u*s+offset*c);
+      this.m4.compose(this.p,this.q,this.s.set(rail?0.29:7.5,0.2,rail?7.56:0.53));
+      mesh.setMatrixAt(i*16+j,this.m4);
+      mesh.setColorAt(i*16+j,this.c.set(rail?0x533d31:j%3?0x97643a:0x80512f));
+    }
+    mesh.boundingSphere=null;
+    mesh.instanceMatrix.needsUpdate=mesh.instanceColor!.needsUpdate=true;
+  }
+
   syncLamps() {
     if (!this.lamps) return;
     let i=0;
@@ -144,6 +168,7 @@ export class DynProps {
 
   sync() {
     this.syncLamps();
+    this.dyn.bridges.forEach((d,i)=>this.drawDeck(i,d.down?1:0));
     const dyn = this.dyn;
     let fi = 0, bi = 0;
     this.slot.clear();
@@ -183,6 +208,9 @@ export class DynProps {
 
   /** Doors swing on their hinge; only the ones that moved are rewritten. */
   update(dt=0) {
+    for(let i=0;i<this.deckPose.length;i++){
+      if(this.deckPose[i]<1 && this.dyn.bridges[i].down) this.drawDeck(i,Math.min(1,this.deckPose[i]+dt/0.75));
+    }
     for (const [b,time] of this.falling) {
       const p=Math.min(1,time+dt/0.82);
       this.pine(b,p);
@@ -212,6 +240,6 @@ export class DynProps {
     release(this.group);
     if (this.lamps) { (this.lamps.material as THREE.Material).dispose(); this.lamps.dispose(); }
     this.glass?.material && (this.glass.material as THREE.Material).dispose();
-    for (const m of [this.boxes, this.cyls, this.glass, this.doors, this.masonry, this.crowns]) m?.dispose();
+    for (const m of [this.boxes, this.cyls, this.glass, this.doors, this.masonry, this.crowns, this.decks]) m?.dispose();
   }
 }

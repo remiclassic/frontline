@@ -96,9 +96,9 @@ Engine presets, horn, whistle, kit and gate cues use the existing procedural aud
 
 The middle span of a road bridge can now lose both rails and its deck. A map warning and a counted route closure remain until match reset. The regression suite checks an alternate crossing. Restoring colliders in arbitrary order caused a seeded replay to diverge after a previous match. Sorting the contact bins at match start resolved that divergence. Typecheck, 432 tests, production build and 25/25 browser checks on each of WebGPU and WebGL 2 passed.
 
-Run `npx vitest run --config tools/vitest.balance.config.ts tools/sandbox.sim.ts` for [simulation samples](phase8-simulation.json). Six scenarios at 6, 12, 20, 32 and 50 per side. Fixed 50 ms simulation steps, 120 warmup and 600 recorded steps per run, no renderer. Highest mean was combined 50 per side at 0.621 ms per tick (p95 2.188 ms, AI 0.580, vehicle update 0.026, localized navigation flush 0.0007 mean). Vehicle cost excludes other physics. Heap deltas include garbage collection.
+Run `npx vitest run --config tools/vitest.balance.config.ts tools/sandbox.sim.ts` for [simulation samples](phase8-simulation.json). Six scenarios at 6, 12, 20, 32 and 50 per side. Fixed 50 ms simulation steps, 120 warmup and 600 recorded steps per run, no renderer. Highest mean was combined 50 per side at 0.637 ms per tick (p95 2.199 ms, AI 0.593, vehicle update 0.027, localized navigation flush 0.0007 mean). Vehicle cost excludes other physics. Heap deltas include garbage collection.
 
-[Chrome WebGPU samples](phase8-render.json) used review.html?scene=play&map=oakheart&castle&siege&fires&stress&touch&quality=low&hud&timing&gpu&nowarm&size=6 with the same five sizes, headless at 824 × 420. Across 120 callbacks each the reported mean CPU frame cost ranged from 2.02 to 2.39 ms and GPU samples averaged 0.37 to 0.72 ms (56–59 samples per run). End snapshots ranged from 162 to 184 calls and 335189 to 344101 triangles. The page heap estimates (109–355 MiB across navigations) are not isolated allocations or evidence of leak-free cleanup. No visible FPS, thermal or real mobile claims. 32 and 50 per side remain experimental.
+[Chrome WebGPU samples](phase8-render.json) used review.html?scene=play&map=oakheart&castle&siege&fires&stress&touch&quality=low&hud&timing&gpu&nowarm&size=6 with the same five sizes, headless at 824 × 420. Across 120 callbacks each the reported mean CPU frame cost ranged from 2.31 to 2.58 ms and GPU samples averaged 0.44 to 0.88 ms (61–64 samples per run). End snapshots ranged from 165 to 193 calls and 339497 to 349036 triangles. The page heap estimates (104–200 MiB across navigations) are not isolated allocations or evidence of leak-free cleanup. No visible FPS, thermal or real mobile claims. 32 and 50 per side remain experimental.
 
 ## Contact and reactions
 
@@ -115,3 +115,24 @@ Marked local preview 0.8.0-alpha. Checked both mode and vehicle grids at 640 × 
 ## Tower rooms and traversal
 
 Castle bastions add a chart that opens the tactical map, a three-use cabinet and a switchable lantern. Use the standard interaction while facing them. These reset with the match. Lights change appearance without dynamic illumination. Bunks and shelf dressing are static. Vault assist keeps its initial direction, handles clear ledges up to 1.95 m and shows prompts. Ladder release briefly suppresses reattachment. Render checked in Oakheart. Typecheck, 435 tests, production build, WebGPU 28/28 and touch WebGL 2 28/28 passed including simulated key input at the lantern and ladder.
+
+## Drawbridges and final local checks
+
+Matching gatehouses lower a planked drawbridge when captured or broken. In the editor, put the bridge centre 5 m forward of the gate in the same orientation (local negative Z). Unpaired decks remain down. The simulation swaps collision immediately and the visual motion lasts 0.75 seconds. Standing on the bridge during this transition does not move the character with it. Checked breach, capture, collider counts and restart on all three maps. Inspected the lowering deck at Oakheart. The measurements above were refreshed after this change.
+
+| Per team | Combined simulation mean / p95 (ms) | WebGPU CPU mean (ms) | GPU mean (ms) | Calls | Triangles |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 6 | 0.1058 / 0.304 | 2.419 | 0.534 | 165 | 339497 |
+| 12 | 0.1633 / 0.309 | 2.391 | 0.840 | 167 | 341029 |
+| 20 | 0.3299 / 1.47 | 2.307 | 0.444 | 167 | 341029 |
+| 32 | 0.422 / 1.457 | 2.561 | 0.884 | 177 | 344733 |
+| 50 | 0.6373 / 2.199 | 2.581 | 0.487 | 193 | 349036 |
+
+TypeScript, 438 tests in 38 files, Vite production build, 30 fixed-step profiles, Chrome WebGPU and forced WebGL 2 touch (28 checks each) passed. The dev review page requests an absent favicon. Automated local browser runs do not establish human playability or sustained frame pacing. No publication.
+
+## What remains in the alpha
+
+- Broad indoor routing, new AI multi-floor connections and deliberate autonomous rescue, recovery and ferry dispatch. AI uses existing ladder logic and local avoidance. The timed AI test checks a match conclusion and sector progress, not consistent attacker wins.
+- Wider roof, shutter, sign and multi-storey collapse coverage, persistent wrecks, flooding, full interior visibility management and larger castle kit including tunnels. Guard rooms have interactive fixtures, ordinary houses retain their existing furniture.
+- Full saved inventory presets, mission-item workflows, advanced animated seating and cargo manipulation, more ambient species and companion cosmetics and conversation. Several controls share existing vehicle and interaction bindings.
+- Additional editor tools for rails, aviation, companions, hazards and navigation. Full compatibility and accessibility review with physical touch devices and controllers, human balance and audio sessions, sustained memory checks and per-workload GPU measurements remain open.

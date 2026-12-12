@@ -940,8 +940,7 @@ export class WorldBuilder {
       return;
     }
     if (p.k==='drawbridge') {
-      for(let i=0;i<14;i++) f.box(0,0.04,i*0.54-3.51,7.9,0.16,0.52,i%3?WOOD:WOOD_D,false);
-      f.box(0,-0.25,0,7.9,0.4,7.6,WOOD_D,true,MAT_WOOD);
+      this.dyn.bridges.push({x,z,y:f.y0,yaw,down:true});
       for(const side of [-1,1]) {
         f.box(side*3.81,0.12,0,0.21,0.26,7.7,WOOD_D);
         for (const z0 of [-3.4,0,3.4]) f.box(side*3.81,0,z0,0.29,1.23,0.29,WOOD);
@@ -1808,6 +1807,13 @@ export class WorldBuilder {
     this.buildHQ(1);
     for (const o of OBJ_DEFS) this.buildSite(o);
     this.buildMisc();
+    // Pair by hinge position after all editor props exist, regardless of placement order.
+    const gates=this.dyn.sections.filter(b=>b.kind==='gate');
+    for (const deck of this.dyn.bridges) {
+      const x=deck.x+Math.sin(deck.yaw)*5,z=deck.z+Math.cos(deck.yaw)*5;
+      deck.gate=gates.find(g=>Math.hypot(g.x-x,g.z-z)<1.8 && Math.abs(Math.cos(g.yaw-deck.yaw))>0.95);
+      this.dyn.setDeck(this.col,deck,!deck.gate || deck.gate.stage===3);
+    }
     this.scatter();
     this.clutter();
     this.verges();

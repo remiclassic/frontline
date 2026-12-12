@@ -210,6 +210,7 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     const m=g.match!, gate=m.dyn.sections.find(q=>q.kind==='gate')!;
     m.player.pos.x=gate.x-4; step(6);
     need(gate.raised && !gate.col && !gate.nav,'gate did not open');
+    for(const deck of m.dyn.bridges) if(deck.gate===gate) need(deck.down,'bridge stayed up');
     g.quit(); step(2); return 'gate opened and route cleared';
   });
   await check('Quick Play deploys in one step', () => {
