@@ -119,6 +119,21 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     return 'third person and single-use supply parcel';
   });
 
+  await check('Castle and vehicle selection',()=>{
+    const original={...g.battle};
+    try {
+      g.ui.openModal('battle');
+      const choose=(k:string,v:string)=>document.querySelector<HTMLButtonElement>('#modalBox [data-k="'+k+'"][data-v="'+v+'"]')!.click();
+      choose('map','valley'); choose('transport','train'); choose('mode','siege');
+      need(g.battle.map==='oakheart' && g.battle.transport==='standard','rail selection persisted on a castle');
+      choose('transport','airship'); choose('map','frostwatch');
+      need(g.battle.mode==='siege' && g.battle.transport==='airship','lost compatible transport');
+      choose('map','valley');
+      need(g.battle.mode!=='siege','siege on a map without gates');
+      return 'compatible transports and routes';
+    } finally { g.ui.closeModal(); g.battle=original; g.saveBattle(); }
+  });
+
   await check('Paw tag', () => {
     battle('valley',6); g.deploy(); step(4);
     const m=g.match!, p=m.player, rival=m.teams[1-p.team][0];

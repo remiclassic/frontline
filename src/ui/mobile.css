@@ -343,3 +343,28 @@ body.touch {
 }
 #touch:not(.recovery) .t-m-tow,
 #touch:is(.m-air,.m-vehicle) .t-more :is(.t-m-prone,.t-m-bandage,.t-m-act,.t-m-use,.t-m-drag,.t-m-smoke,.t-m-build,.t-m-rally,.t-m-mode,.t-m-inspect,.t-m-down,.t-m-lean) {display:none}
+
+/* Equal rows keep the added game modes and HQ vehicles within short landscape panels. */
+.touch #modalBox[data-page="battle"] .srow:has([data-k="transport"],[data-k="mode"]) {
+  display:block;
+  padding-block:6px;
+}
+.touch #modalBox[data-page="battle"] .srow:has([data-k="transport"],[data-k="mode"]) label {
+  display:block;
+  margin-bottom:5px;
+}
+.touch #modalBox[data-page="battle"] .seg:has([data-k="transport"],[data-k="mode"]) {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+}
+.touch #modalBox[data-page="battle"] .seg button:is([data-k="transport"],[data-k="mode"]) {
+  height:auto;
+  min-height:38px;
+  padding:4px;
+  line-height:1.15;
+}
+@media(max-width:500px) {
+  .touch #modalBox[data-page="battle"] .seg:has([data-k="transport"],[data-k="mode"]) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}

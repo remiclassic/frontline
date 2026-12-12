@@ -374,11 +374,13 @@ export class UI {
       case 'bpreset': { if (el.dataset.v !== 'custom') { applyPreset(g.battle, el.dataset.v as PresetId); g.saveBattle(); } this.openModal('battle'); break; }
       case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' || k === 'destruction' || k === 'fuel' || k === 'morale' || k === 'hazards' || k === 'wildlife' ? raw === '1' : raw; {
         if(k==='mode' && raw==='siege' && !g.resolveMap(g.battle.map)?.props.some(p=>p.k==='gatehouse')) {
-          g.battle.map='oakheart'; g.battle.layer='standard'; g.battle.weather='clear'; g.battle.transport='standard';
+          g.battle.map='oakheart'; g.battle.layer='standard'; g.battle.weather='clear';
+          if (g.battle.transport==='train') g.battle.transport='standard';
         }
         const d = g.resolveMap(g.battle.map);
         if (k === 'map' && d) {
           if (d.modes[0]==='siege') {g.battle.mode='siege'; g.battle.layer='standard';}
+          else if (g.battle.mode==='siege' && !d.props.some(p=>p.k==='gatehouse')) g.battle.mode=MODE_IDS.find(mode=>mode===d.modes[0])??'conquest';
            if (d.id!=='valley' && g.battle.transport==='train') g.battle.transport='standard'; g.battle.weather = d.weather.default; g.battle.time = d.weather.time; } else if (d && !d.weather.allowed.includes(g.battle.weather)) g.battle.weather = d.weather.default; } g.saveBattle(); this.openModal('battle'); break; }
       case 'breset': g.battle = { ...DEFAULT_BATTLE }; g.saveBattle(); this.openModal('battle'); break;
       case 'bstart': this.closeModal(); g.startMatch(false, true); break;
@@ -611,6 +613,13 @@ export class UI {
         + `<div class="bsum"><div><b>${b.teamSize} vs ${b.teamSize}</b><i>Battle size</i></div><div><b>${b.teamSize * 2 - 1}</b><i>AI soldiers</i></div><div><b>${b.minutes} min</b><i>Time limit</i></div><div><b>${squadCount(b.teamSize)} × ${scaleFor(b.teamSize).squadSize}</b><i>Squads a side</i></div><div><b>${b.respawn ? Math.round(b.tickets * scaleFor(b.teamSize).ticketMul) : 'Last team standing'}</b><i>${b.respawn ? 'Tickets each' : 'No respawns'}</i></div></div>`
         + this.sizeNote(b.teamSize)
         + `<div class="bacts"><button class="btn primary" data-act="bstart">START BATTLE</button><button class="ghost" data-act="bcopy">COPY CONFIGURATION</button><button class="ghost" data-act="breset">RESET</button></div>`;
+      // Rebuilding the settings must keep the selected castle visible in the touch carousel.
+      const carousel=box.querySelector<HTMLElement>('.maps');
+      const chosen=carousel?.querySelector<HTMLElement>('.mapcard.on');
+      if (carousel && chosen) requestAnimationFrame(()=>{
+        if (carousel.isConnected && carousel.scrollWidth>carousel.clientWidth)
+          carousel.scrollLeft+=chosen.getBoundingClientRect().left-carousel.getBoundingClientRect().left-(carousel.clientWidth-chosen.offsetWidth)/2;
+      });
     } else if (kind === 'stats') {
       const s = g.settings.stats;
       const kd = s.deaths ? (s.kills / s.deaths).toFixed(2) : s.kills.toFixed(2);

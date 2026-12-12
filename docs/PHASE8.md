@@ -107,3 +107,7 @@ Use the standard Use action when Paw tag appears, including TAG on touch. A time
 ## Castle approach trees
 
 Up to 48 pines per map on court sites can fall. A single shared foliage batch and a short list of moving trunks keep idle trees out of the update loop. The fallen log is decorative. Other forest trees stay static. Typecheck, 434 tests including collision and rematch, build and a WebGL 2 render of Oakheart passed.
+
+## 18 · Alpha regression
+
+Marked local preview 0.8.0-alpha. Checked both mode and vehicle grids at 640 × 300. Selecting Castle Siege picks Oakheart on a map without a gatehouse. Changing back to a normal map exits Siege. Selecting a different castle keeps compatible rides. Green Valley rail switches back to the standard ride when leaving the map. Typecheck, build, 434 tests, WebGL 2 touch and WebGPU desktop (27/27 each) passed.
