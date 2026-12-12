@@ -1,0 +1,25 @@
+[
+  {
+    "name": "camp",
+    "view": [
+      -266,
+      2.12,
+      9.15,
+      1.66,
+      0.036
+    ],
+    "scene": "camp",
+    "map": "valley",
+    "size": 12,
+    "backend": "WebGL 2",
+    "quality": "medium",
+    "width": 1000,
+    "height": 550,
+    "dpr": 1,
+    "calls": 59,
+    "triangles": 141425,
+    "geometry": 61,
+    "animationMs": 0,
+    "elapsedMs": 5066
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "name": "winter",
+    "view": [
+      -111,
+      3.6,
+      -30,
+      -1.57,
+      0.05
+    ],
+    "scene": "camp",
+    "map": "frostwatch",
+    "size": 12,
+    "backend": "WebGPU",
+    "quality": "medium",
+    "width": 1000,
+    "height": 550,
+    "dpr": 1,
+    "calls": 132,
+    "triangles": 546444,
+    "geometry": 80,
+    "animationMs": 0,
+    "elapsedMs": 4501
+  },
+  {
+    "name": "friends",
+    "view": null,
+    "scene": "play",
+    "map": "valley",
+    "size": 12,
+    "backend": "WebGPU",
+    "quality": "high",
+    "width": 1000,
+    "height": 550,
+    "dpr": 1,
+    "calls": 269,
+    "triangles": 474510,
+    "geometry": 127,
+    "animationMs": 0.30000000447034836,
+    "elapsedMs": 3995
+  }
+]

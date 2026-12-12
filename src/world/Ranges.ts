@@ -7,7 +7,7 @@ import { tri, type V3 } from '../render/creatures/Sculpt';
 export function mountainRanges() {
   const a = new GeoAcc(), count = 192;
   const { seed, border, dunes, peakLine = 55 } = MAP.terrain;
-  const highland = peakLine <= 50;
+  const highland = peakLine <= 50 || MAP.weather.precip==='snow' || MAP.vegetation.treeA==='pine';
   for (const far of [false, true]) {
     const key = seed + (far ? 414 : 365);
     const height = Math.min(260, border * (far ? 3.55 : 1.96));
@@ -34,9 +34,12 @@ export function mountainRanges() {
       const k = (i + 1) % count;
       const face = (p: V3, q: V3, r: V3) => {
         const h = (p[1] + q[1] + r[1]) / 3;
-        const snow = highland && h > height * 0.71 + hash2(i, j, key) * 24;
-        const tone = dunes ? (far ? 0xb18470 : 0x96654b)
-          : snow ? 0xe6e4e7 : far ? 0x6c7194 : h > height * 0.5 ? 0x665d70 : 0x3d505e;
+        const ridge = hash2(i, j, key);
+        const snow = highland && h > height * (0.63+ridge*0.24);
+        const warm = p[1] > r[1];
+        const tone = dunes ? (far ? 0xc39079 : 0x9a5f49)
+          : snow ? (warm ? 0xffdbb6 : 0xb7c9e6)
+          : far ? (warm ? 0xc28e7d : 0x586499) : h > height * 0.5 ? 0x665d70 : 0x384f5c;
         tri(a, p, q, r, tone, 0.72 + hash2(i, j, key) * 0.54);
       };
       face(rows[j][i], rows[j+1][i], rows[j][k]);

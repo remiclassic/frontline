@@ -1,0 +1,42 @@
+[
+  {
+    "name": "camp",
+    "view": [
+      -266,
+      2.12,
+      9.15,
+      1.66,
+      0.036
+    ],
+    "scene": "camp",
+    "map": "valley",
+    "size": 12,
+    "backend": "WebGL 2",
+    "quality": "medium",
+    "width": 1000,
+    "height": 550,
+    "dpr": 1,
+    "calls": 35,
+    "triangles": 115735,
+    "geometry": 62,
+    "animationMs": 0,
+    "elapsedMs": 4895
+  },
+  {
+    "name": "friends",
+    "view": null,
+    "scene": "play",
+    "map": "valley",
+    "size": 12,
+    "backend": "WebGL 2",
+    "quality": "high",
+    "width": 1000,
+    "height": 550,
+    "dpr": 1,
+    "calls": 220,
+    "triangles": 461618,
+    "geometry": 127,
+    "animationMs": 0.30000000447034836,
+    "elapsedMs": 4058
+  }
+]

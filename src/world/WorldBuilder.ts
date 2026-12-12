@@ -12,10 +12,12 @@ import { GeoAcc, UNIT, sharedMat, release } from './Geo';
 import { sideSign, MAP, HQ, OBJ_DEFS, BRIDGE, MAP_HALF, WORLD_HALF, WATER_Y, TRENCHES, FIELDS, siteDist, forestMask, roadDist, trenchDist, riverX, type ObjectiveDef } from './Layout';
 import type { Prop, VehicleKind } from './MapDef';
 import { VEHICLE_SPECS } from '../sim/Vehicle';
-import { pine as woodPine, rock as woodRock, grassTuft as woodGrass, pineLow, grassThin } from '../render/creatures/Woodland';
+import { rock as woodRock, grassTuft as woodGrass, grassThin } from '../render/creatures/Woodland';
 import { VegLod, type VegLevels } from '../render/VegLod';
 import { mountainRanges } from './Ranges';
+import { fir as alpineFir, valleyPine } from './Conifer';
 import { shade, tri, type V3 } from '../render/creatures/Sculpt';
+import { campDetails } from './CampDetails';
 
 export interface VehicleSpawn { team: number; type: VehicleKind; x: number; z: number; yaw: number; }
 export interface Smoker { x: number; y: number; z: number; kind: 'stack' | 'wreck' | 'steam'; }
@@ -148,6 +150,8 @@ export class WorldBuilder {
     if(workshop){
       for(const side of [-1,1])for(const u of [-w/2,0,w/2]){
         foundation=Math.max(foundation,f.y0-this.h(...f.w(u,side*d/2))+0.35);
+        f.box(side*4.6,2.62,-1.48,0.245,0.43,0.37,LAMP_GLASS,false);
+        f.box(side*4.6,2.5,-1.43,0.52,0.1,0.52,WOOD_D,false);
       }
       // A downhill loading bay needs actual treads. A visual slab alone can
       // leave arriving soldiers walking below the floor through a new opening.
@@ -275,6 +279,20 @@ export class WorldBuilder {
     if (o.rh > 0.8) {
       f.box(0, h - 0.06, 0, w + 0.95, 0.1, d + 0.95, tone(roof, 0.62), false);
       f.box(0, h + o.rh - 0.05, 0, 0.22, 0.12, d + 0.9, tone(roof, 0.75), false);
+      if (!o.metal && w>=4 && d>=4) for (const side of [-1,1]) {
+        // Half timbering sits on the fixed corner and gable, away from breakable bays.
+        const depth=side*(hd+0.415);
+        for (const end of [-1,1]) {
+          const u=end*(hw-0.12);
+          f.beam(end*(hw+0.4),h+0.03,0,h+o.rh,depth,0.156,WOOD_D);
+          f.beam(u,h-0.98,u*0.72,h-0.14,side*(hd+0.105),0.145,WOOD_D);
+          f.box(u,0.39,side*(hd+0.06),0.19,h-0.39,0.18,WOOD,false);
+          const [px,pz]=f.w(u*1.12,side*(hd+0.47));
+          this.verge(px,pz,side+end+4);
+        }
+        f.box(0,h-0.14,side*(hd+0.095),w,0.15,0.18,WOOD_D,false);
+        f.box(0,h,depth,0.16,o.rh,0.12,WOOD_D,false);
+      }
       if (!o.metal && this.drng() < 0.75) {
         const cx = this.dpick([-1, 1]) * w * 0.24, cz = this.dr(-0.25, 0.25) * d;
         f.box(cx, h + o.rh * 0.25, cz, 0.62, o.rh * 0.75 + 0.55, 0.62, 0x8a5a48, false);
@@ -490,6 +508,15 @@ export class WorldBuilder {
       f.beam(1.35,0.16,-1.35,5.98,s*1.35,0.15,WOOD);
     }
     f.banner(0,7.1,1.8,1.65,0x922f23);
+    for (const side of [-1,1]) {
+      for (const u of [-1,1]) {
+        f.beam(0,9.43,u*2.12,8.27,side*2.09,0.126,WOOD_D);
+        f.beam(u*1.57,7.72,u*1.08,8.33,side*1.61,0.131,WOOD);
+      }
+      f.box(side*1.76,8.13,0,0.22,0.23,4.3,WOOD_D,false);
+      f.box(side*1.25,7.67,1.73,0.185,0.34,0.185,LAMP_GLASS,false);
+      f.box(side*1.25,8,1.73,0.1,0.32,0.1,WOOD_D,false);
+    }
     f.box(0, 0, -1.6, 0.55, 6.1, 0.08, WOOD, false);
     { const [lx, lz] = f.w(0, -1.95); this.dyn.ladders.push({ x: lx, z: lz, yaw: yaw + Math.PI, y0: f.y0, y1: f.y0 + 6.25 }); }
     this.nav.blockRect(x, z, 1.2, 1.2, yaw, false);
@@ -497,14 +524,18 @@ export class WorldBuilder {
 
   tent(x: number, z: number, yaw: number, color: number, role?: 'command' | 'medic', banner = 0x972f24) {
     const f = this.frame(x, z, yaw);
-    const canvas = role === 'medic' ? 0xead5ab : color;
+    const command = role === 'command';
+    const canvas = role === 'medic' ? 0xffe6b0 : command ? 0xb89b54 : color;
+    const rise = command ? 2.15 : 1.35;
+    const span = command ? 2.92 : 2.4;
+    const apex = 1.6 + rise;
     f.box(0,-0.22,0,3.42,1.88,5.12,shade(canvas,0.72),false);
     // Sag the fabric between ridge, seams and eaves, keeping the gable taut.
     const roof = this.acc(x,z);
     const roofPoint = (side:number, u:number, t:number): V3 => {
-      const [px,pz] = f.w(side*2.4*u, t*3.71);
+      const [px,pz] = f.w(side*span*u, t*3.71);
       const slack = Math.sin(Math.PI*u)*Math.sin(2*Math.PI*Math.abs(t));
-      return [px, f.y0+2.83-1.23*u-0.16*slack*slack, pz];
+      return [px, f.y0+apex-rise*u-0.16*slack*slack, pz];
     };
     for (const side of [-1,1]) {
       for (let j=-4;j<4;j++) for (let i=0;i<4;i++) {
@@ -517,26 +548,37 @@ export class WorldBuilder {
       tri(roof,roofPoint(-side,1,side),roofPoint(side,1,side),roofPoint(side,0,side),canvas);
     }
     // The underside remains visible under the overhang.
-    f.box(0,1.56,0,4.74,0.065,7.36,shade(canvas,0.62),false);
-    f.box(0,2.8,0,0.13,0.11,7.66,WOOD_D,false);
+    f.box(0,1.56,0,span*2,0.065,7.36,shade(canvas,0.62),false);
+    f.box(0,apex-0.03,0,0.13,0.11,7.66,WOOD_D,false);
     for (const side of [-1,1]) {
-      f.box(side*2.32,1.43,0,0.09,0.21,7.4,shade(canvas,0.88),false);
+      f.box(side*(span-0.06),1.43,0,0.09,0.21,7.4,shade(canvas,0.88),false);
       for (const dz of [-3.48,0,3.48]) {
         f.box(side*1.77,-0.15,dz,0.115,2.13,0.115,WOOD,false);
-        f.beam(side*2.36,1.64,0,2.86,dz,0.052,shade(canvas,1.32));
+        f.beam(side*span,1.64,0,apex+0.04,dz,0.052,shade(canvas,1.32));
       }
       const front = side*3.5;
       f.box(0,0,side*2.58,2.06,1.66,0.074,0x463329,false);
       for (const u of [-1,1]) {
         f.box(u*1.35,-0.22,side*3.01,0.72,1.88,0.94,shade(canvas,0.81),false);
-        f.beam(u*2.3,1.58,u*2.98,0,side*3.4,0.032,0xc39b64);
-        f.box(u*2.98,-0.14,side*3.4,0.08,0.44,0.08,WOOD_D,false);
+        f.beam(u*span,1.58,u*3.2,0,side*3.4,0.032,0xc39b64);
+        f.box(u*3.2,-0.14,side*3.4,0.08,0.44,0.08,WOOD_D,false);
       }
       f.box(0,1.6,front,3.56,0.13,0.21,WOOD_D,false);
       for (const u of [-1,1]) {
         f.beam(u*0.91,0,u*0.56,1.59,front*1.02,0.3,shade(canvas,1.15));
-        f.beam(u*2.36,1.61,0,2.84,side*3.72,0.085,WOOD);
+        f.beam(u*span,1.61,0,apex,side*3.72,0.11,WOOD_D);
       }
+      // Rolled canopy edge, brass tie points and short diagonal supports.
+      for (const u of [-1,1]) {
+        f.beam(u*1.76,1.11,u*1.19,1.68,side*3.51,0.092,WOOD);
+        f.box(u*1.77,1.31,side*3.48,0.164,0.14,0.164,0xf2b74f,false);
+        f.beam(u*(span-0.22),1.59,0,apex-0.16,side*3.745,0.062,0xffce73);
+        if (command) {
+          f.beam(u*1.41,1.7,0,2.69,side*3.768,0.13,WOOD);
+          f.box(u*1.46,1.73,side*3.77,1.18,0.14,0.08,banner,false);
+        }
+      }
+      if (command) f.banner(0,3.21,side*3.85,1.03,banner);
       // Service counter fills the solid footprint, with supplies set back under the eaves.
       f.box(0,-0.32,side*3.28,2.14,1.03,0.4,0x795033,false);
       f.box(0,0.71,side*3.3,2.18,0.1,0.68,0xc18a4b,false);
@@ -559,10 +601,37 @@ export class WorldBuilder {
         f.box(0,1.85,side*3.73,0.22,0.72,0.06,0x296943,false);
         f.box(0,2.1,side*3.73,0.72,0.22,0.07,0x296943,false);
       }
+      if (role) campDetails(f, roof, side, role, canvas, banner);
     }
     if (role === 'command') {
-      for (const u of [-1,1]) f.box(u*0.93,2.25,0,0.088,2.97,0.088,WOOD_D,false);
-      f.banner(0,5.07,0,1.75,banner);
+      for (const u of [-1,1]) f.box(u*1.21,2.29,0,0.098,4.64,0.088,WOOD_D,false);
+      f.banner(0,6.74,0,2.21,banner);
+      // Cluster the relay with the rear tent leg, inside its existing footprint.
+      const mast = -1.62;
+      for (const u of [-1,1]) f.box(mast+u*0.31,1,-2.8,0.093,4.9,0.1,WOOD_D,false);
+      for (let i=0;i<4;i++) for (const u of [-1,1])
+        f.beam(mast+u*0.31,2.34+i*0.86,mast-u*0.31,3.2+i*0.86,-2.8,0.056,WOOD);
+      f.box(mast,5.78,-2.8,1.33,0.16,1.19,WOOD,false);
+      f.box(mast,5.93,-2.8,0.23,0.64,0.23,WOOD_D,false);
+      const [rx,rz] = f.w(mast,-2.8);
+      const azimuth = yaw+0.83;
+      roof.prim(UNIT.cyl,rx,f.y0+6.62,rz,1.73,0.21,1.73,0x745741,0,azimuth,1.03);
+      roof.prim(UNIT.cyl,rx-0.13*Math.cos(azimuth),f.y0+6.7,rz+0.13*Math.sin(azimuth),1.61,0.1,1.61,0xffedc7,0,azimuth,1.03);
+      roof.prim(UNIT.cyl6,rx-0.4*Math.cos(azimuth),f.y0+6.86,rz+0.4*Math.sin(azimuth),0.078,0.92,0.078,WOOD_D,0,azimuth,1.03);
+      f.box(mast-0.54,7,-2.21,0.18,0.2,0.22,0xc3893e,false);
+    }
+    // Open briefing board at the edge of the command awning.
+    if (command) for (const sign of [-1,1]) {
+      const k = sign * 3.78;
+      for (const u of [-2.57,-1.24]) f.box(u,-0.17,k,0.106,2.04,0.106,WOOD_D,false);
+      f.box(-1.91,0.42,k,1.59,1.33,0.18,WOOD,false);
+      f.box(-1.91,0.52,k+sign*0.1,1.39,1.09,0.04,0xffdfa6,false);
+      f.box(-1.91,1.77,k,1.83,0.114,0.71,0xa97848,false);
+      for (let j=0;j<5;j++) {
+        const u=-2.47+0.23*j, v=0.91+0.24*Math.sin(j*2);
+        f.beam(u,v,u+0.24,0.91+0.24*Math.sin((j+1)*2),k+sign*0.13,0.048,0x547c81);
+        f.box(u,1.21-0.1*Math.sin(j),k+sign*0.14,0.085,0.091,0.064,j%2?banner:0x536638,false);
+      }
     }
     if (MAP.vegetation.grass) for (const side of [-1,1]) for (let i=0;i<18;i++) {
       const k = hash2(i,side,71);
@@ -668,6 +737,24 @@ export class WorldBuilder {
 
   // ---------------------------------------------------------------- sites
 
+  /** Low foliage and stones around trail edges. Included in the terrain sector,
+   * so the camp still has a ground layer on presets with distant grass off. */
+  private verge(x:number,z:number,seed:number) {
+    const a=this.acc(x,z), snow=MAP.weather.precip==='snow';
+    const y=this.h(x,z), size=0.2+0.25*hash2(seed,1,8);
+    if (seed%4===0 || snow)
+      a.prim(UNIT.ico,x,y,z,size*1.42,size*0.84,size,snow?0xd3dfec:0x998365,0,seed*2.21);
+    if (snow) return;
+    for (let i=0;i<7;i++) {
+      const theta=i*2.4+seed, dx=Math.cos(theta)*size, dz=Math.sin(theta)*size;
+      const top:V3=[x+dx,y+size*(0.55+hash2(i,seed,9)*0.63),z+dz];
+      const l:V3=[x-dz*0.31,y-0.038,z+dx*0.31],r:V3=[x+dz*0.31,y-0.038,z-dx*0.31];
+      const color=[0xa8a43b,0x748138,0xc5ac46,0x919433][(i+seed)&3];
+      tri(a,l,r,top,color);
+      tri(a,r,l,top,color,0.83);
+    }
+  }
+
   private buildHQ(team: number) {
     const { x, z } = HQ[team];
     const sg = sideSign(team);
@@ -678,6 +765,22 @@ export class WorldBuilder {
     this.tent(x - 19 * sg, z + 7, Math.PI / 2, canvas, 'command', CULTURE[T.faction].primary);
     this.tent(x - 19 * sg, z + 15, Math.PI / 2, canvas, 'medic');
     this.tent(x - 6 * sg, z + 24, 0.15, canvas);
+    for (let i=0;i<68;i++) {
+      const u=hash2(i,72,41), v=hash2(i,98,7);
+      const px = x-sg*(i%2 ? 14.7+v*1.44 : 8+v*3.7);
+      const pz = z+2.3+(i%3)*8+u*2.05;
+      this.verge(px,pz,i);
+    }
+    // Groves behind the playable perimeter leave all original movement lanes clear.
+    const groveCount = MAP.vegetation.treeA==='pine' ? 78 : 0;
+    for (let i=0;i<groveCount;i++) {
+      const px=-sg*(MAP_HALF+6+hash2(i,31,11)*42);
+      const pz=z+(hash2(i,11,14)-0.5)*148;
+      const py=this.h(px,pz), k=hash2(i,5,81);
+      if (Math.abs(px)>=WORLD_HALF-3 || py<WATER_Y+1 || py>42 || roadDist(px,pz)<5) continue;
+      const species=i%6===0?MAP.vegetation.treeB:MAP.vegetation.treeA;
+      this.addInst(species,px,py-0.24,pz,0.87+k*0.83,0.79+k*0.42,i*1.97,1,1,1);
+    }
     this.tower(x + 15 * sg, z - 25, 0.2);
     this.tower(x + 15 * sg, z + 25, -0.2);
     this.sandbags(x + 24 * sg, z - 20, x + 24 * sg, z - 18.2);
@@ -941,6 +1044,12 @@ export class WorldBuilder {
     f.box(-3.15,0.43,2.85,0.78,0.18,0.42,0xf1deaf,false);
     f.box(-3.15,0.43,1.96,0.92,0.13,1.22,cloth,false);
     for (let i=0;i<4;i++) f.box(1.76,0.36+i*0.49,3.17,1.56,0.075,0.43,WOOD,false);
+    for (let j=0;j<3;j++) for(let i=0;i<4;i++) {
+      const u=1.23+0.31*i, y=0.437+0.49*j;
+      const height=0.19+hash2(i,j,51)*0.176;
+      f.box(u,y,3.14,0.225,height,0.26,[cloth,WOOD_D,0x497164,0xad7445][(i+j)%4],false);
+      f.box(u,y+0.06,2.997,0.22,0.032,0.022,0xeec379,false);
+    }
     f.box(1.76,1.95,3.46,1.44,0.48,0.11,cloth,false);
     for (const side of [-1,1]) f.box(1.76+0.14*side,2.06,3.39,0.07,0.25,0.04,0xffc764,false);
     register('cabinet',1.76,2.94,1.13);
@@ -987,7 +1096,17 @@ export class WorldBuilder {
       f.box(0,4.79,0,10.4,2.52,2.42,stone);
       f.box(0,7.26,0,10.76,0.29,2.72,cap);
       for(let i=-3;i<=3;i++) f.box(i*1.51,7.54,0,0.9,0.84,2.3,stone);
-      f.banner(0,7.72,-1.46,2.35,cloth);
+      // Recessed voussoirs frame the opening without intruding on the moving gate.
+      for (const face of [-1,1]) {
+        for (let i=0;i<14;i++) {
+          const t=i*Math.PI/14, u=(i+0.93)*Math.PI/14;
+          f.beam(4.27*Math.cos(t),4.91+1.74*Math.sin(t),4.27*Math.cos(u),4.91+1.74*Math.sin(u),
+            face*1.29,0.37,i%2?cap:shade(cap,0.78));
+        }
+        f.box(0,6.28,face*1.36,0.74,0.92,0.39,cap,false);
+        for(const side of [-1,1]) f.box(side*4.27,4.52,face*1.32,0.83,0.32,0.43,cap,false);
+      }
+      f.banner(0,8.28,-1.69,2.15,cloth);
       if (!snow && !sand) {
         f.box(0,8.36,0,9.52,1.02,2.45,WOOD_D);
         for (let i=-3;i<=3;i++) f.box(i*1.26,8.44,-1.24,0.76,0.78,0.12,0xffba56,false);
@@ -1025,6 +1144,26 @@ export class WorldBuilder {
       for (const u of [-2.4,0,2.4]) f.box(u,5.5,side*4.02,0.39,1.56,0.09,0x343136,false);
       f.box(-1.96+side*0.4,0,-4.51,0.1,h+1,0.1,WOOD_D,false);
     }
+    // Shallow stone courses and corbels leave the ladder, parapet and doors unobstructed.
+    for (const front of [-1,1]) {
+      for (let i=-2;i<=2;i++) {
+        if (i===0 && front<0) continue;
+        f.box(i*1.58,7.81,front*4.12,0.52,0.72,0.52,cap,false);
+        f.box(i*1.58,7.54,front*4.04,0.38,0.28,0.38,shade(stone,0.9),false);
+      }
+      for (const side of [-1,1]) {
+        f.box(side*2.42,5.38,front*4.12,0.81,0.16,0.25,cap,false);
+        f.box(side*2.42,7.04,front*4.12,0.79,0.16,0.26,cap,false);
+        if (snow || sand) f.box(side*2.42,5.88,front*4.08,0.175,0.79,0.064,LAMP_GLASS,false);
+        if (front<0) for(let j=0;j<6;j++)
+          f.box(side*(2.55+0.55*Math.sin(j*4)),0.55+j*0.74,-4.04,0.78+0.23*Math.sin(j),0.48,0.118,
+            shade(stone,0.78+0.24*(j%2)),false);
+      }
+    }
+    for(const side of [-1,1]) f.box(side*1.16,-0.1,-4.11,0.32,2.73,0.37,cap,false);
+    f.box(0,2.56,-4.11,2.89,0.38,0.44,cap,false);
+    f.box(0,2.92,-4.11,2.43,0.14,0.35,WOOD_D,false);
+    f.box(0,3.06,-4.14,0.46,0.32,0.26,LAMP_GLASS,false);
     f.banner(0,8.76,-4.28,2.8,cloth);
     for(let i=1;i<=26;i++) f.box(-1.96,i*0.34,-4.51,0.92,0.09,0.1,WOOD,false);
     // Approach from the facade. The side walls abut ramparts and winches.
@@ -1038,8 +1177,12 @@ export class WorldBuilder {
       if (snow) {
         a.prim(UNIT.cone,px,f.y0+h+5.35,pz,6.25,5.7,6.25,0x364961);
         a.prim(UNIT.cone,px,f.y0+h+6.1,pz,4.9,4.4,4.9,cap);
+        a.prim(UNIT.cyl16,px,f.y0+h+2.65,pz,6.21,0.23,6.21,cap);
+        f.cyl(1,h+8.08,1,0.094,1.41,0xe3ad54,false);
+        a.prim(UNIT.ico,px,f.y0+h+9.4,pz,0.41,0.69,0.41,0xf5c15a);
       } else {
         a.prim(UNIT.dome,px,f.y0+h+2.55,pz,5.28,5.13,5.28,cloth);
+        for (const dy of [2.6,2.91]) a.prim(UNIT.cyl16,px,f.y0+h+dy,pz,5.61,0.16,5.61,0xf7bb55);
         f.cyl(1,h+5,1,0.1,1.45,0xffc161,false);
         a.prim(UNIT.ico,px,f.y0+h+6.34,pz,0.47,0.79,0.47,0xffce72);
       }
@@ -1541,7 +1684,10 @@ export class WorldBuilder {
           for(let i=0;i<115;i++) {
             const x=o.x-49+hash2(i,side,33)*24;
             const z=o.z+side*(4+hash2(i,side,22)*21);
-            this.addInst(i%11===0?'bush':'grass',x,this.h(x,z)-0.04,z,1.47,0.94,i*2.73,1.2,0.96,0.73);
+            if (i%4===0) this.verge(x,z,i);
+            if (MAP.weather.precip!=='snow') {
+              this.addInst(i%11===0?'bush':'grass',x,this.h(x,z)-0.04,z,1.47,0.94,i*2.73,1.2,0.96,0.73);
+            }
           }
           // Leave the doorway, ladder and winch approaches clear.
           this.crates(o.x-33,o.z+side*16,3);
@@ -1656,7 +1802,12 @@ export class WorldBuilder {
       const warm = !pine && hash2(ix, iz, 7) < 0.14;
       const kind = pine ? V.treeA : V.treeB;
       if (kind === 'cactus' && hash2(ix, iz, 11) < 0.5) continue;
-      this.addInst(kind, x, y - 0.25, z, s, s * (0.9 + hash2(ix, iz, 8) * 0.3), hash2(ix, iz, 10) * 6.28,
+      // addInst multiplies the height by scale. Keep tall conifers from
+      // receiving that factor twice, without changing the trunk collider.
+      const aspect = hash2(ix,iz,8);
+      const conifer = kind==='pine' || kind==='snowpine' || kind==='fir';
+      const sy = conifer ? 0.79+aspect*0.39+0.14*(s-1) : s*(0.9+aspect*0.3);
+      this.addInst(kind, x, y - 0.25, z, s, sy, hash2(ix, iz, 10) * 6.28,
         warm ? 1.5 * tint : tint, warm ? 1.0 * tint : tint, warm ? 0.55 * tint : tint);
       if (!outside) this.col.addCyl(x, z, (kind === 'cactus' ? 0.4 : kind === 'jungle' ? 0.55 : 0.28) * s, y - 0.5, y + (kind === 'cactus' ? 2.6 : kind === 'jungle' ? 8 : 4.5) * s, MAT_WOOD);
     }
@@ -1704,7 +1855,7 @@ export class WorldBuilder {
 
   private protos(): Record<string, THREE.BufferGeometry> {
     const pine = new GeoAcc();
-    woodPine(pine, 0, 0, 6.8, 3, true);
+    valleyPine(pine, 0);
     const broad = new GeoAcc();
     broad.prim(UNIT.cyl6, 0, 1.46, 0, 0.52, 3.12, 0.52, 0x6a4630);
     for (let i = 0; i < 4; i++) {
@@ -1722,8 +1873,7 @@ export class WorldBuilder {
     woodGrass(grass, 0.18, 0.1, 9);
     const hay = new GeoAcc().prim(UNIT.cyl, 0, 0.7, 0, 1.4, 1.35, 1.4, 0xc9b25c, 0, 0, Math.PI / 2, 0.1);
     const snowpine = new GeoAcc();
-    snowpine.prim(UNIT.cyl6, 0, 1, 0, 0.36, 2.2, 0.36, 0x4d3c2c);
-    snowpine.prim(UNIT.cone, 0, 2.9, 0, 3.3, 2.8, 3.3, 0x3f6a4c).prim(UNIT.cone, 0, 3.25, 0, 2.9, 2.3, 2.9, 0xeef3f6).prim(UNIT.cone, 0, 4.45, 0, 2.5, 2.4, 2.5, 0x4a7556).prim(UNIT.cone, 0, 4.8, 0, 2.1, 1.9, 2.1, 0xf4f8fa).prim(UNIT.cone, 0, 5.9, 0, 1.6, 1.9, 1.6, 0xffffff);
+    alpineFir(snowpine,true,0);
     const palm = new GeoAcc();
     palm.prim(UNIT.cyl6, 0.15, 1.5, 0, 0.3, 3.1, 0.3, 0x8a7350, 0, 0, -0.09).prim(UNIT.cyl6, 0.45, 4.3, 0, 0.26, 2.8, 0.26, 0x7d6848, 0, 0, -0.13);
     for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; palm.prim(UNIT.cone4, 0.6 + Math.cos(a) * 1.25, 5.55, Math.sin(a) * 1.25, 0.95, 2.9, 0.2, i % 2 ? 0x3f8a3c : 0x4f9a40, 0, -a, 1.25); }
@@ -1731,7 +1881,7 @@ export class WorldBuilder {
     const cactus = new GeoAcc();
     cactus.prim(UNIT.cyl6, 0, 1.3, 0, 0.5, 2.6, 0.5, 0x5f8a4a).prim(UNIT.cyl6, 0.55, 1.5, 0, 0.26, 0.9, 0.26, 0x578244).prim(UNIT.cyl6, 0.42, 1.2, 0, 0.26, 0.5, 0.26, 0x578244, 0, 0, 1.57).prim(UNIT.cyl6, -0.5, 1.9, 0, 0.24, 0.8, 0.24, 0x66924e).prim(UNIT.cyl6, -0.38, 1.6, 0, 0.24, 0.45, 0.24, 0x66924e, 0, 0, 1.57);
     const dead = new GeoAcc();
-    dead.prim(UNIT.cyl6, 0, 1.6, 0, 0.34, 3.4, 0.34, 0x4a4038).prim(UNIT.cyl6, 0.55, 3.5, 0, 0.14, 1.9, 0.14, 0x4a4038, 0, 0, -0.75).prim(UNIT.cyl6, -0.5, 3.1, 0.2, 0.13, 1.6, 0.13, 0x554a40, 0.3, 0, 0.8).prim(UNIT.cyl6, 0.1, 4.2, -0.3, 0.1, 1.5, 0.1, 0x4a4038, -0.4, 0, 0.15);
+    dead.prim(UNIT.cyl6, 0, 1.6, 0, 0.34, 3.4, 0.34, 0x4a4038).prim(UNIT.cyl6, 0.55, 3.5, 0, 0.14, 1.9, 0.14, 0x4a4038, 0, 0, -0.75).prim(UNIT.cyl6, -0.5, 3.1, 0.2, 0.13, 1.6, 0.13, 0x554a40, 0.3, 0, 0.8).prim(UNIT.cyl6, -0.1, 3.84, -0.33, 0.127, 1.93, 0.1, 0x4a4038, -0.4, 0, 0.15);
     const flower = new GeoAcc();
     for (const [fx, fz, fh] of [[0, 0, 0.34], [0.2, 0.12, 0.26], [-0.16, 0.18, 0.3]]) flower.prim(UNIT.cone4, fx, fh / 2, fz, 0.05, fh, 0.05, 0x3f6a2e).prim(UNIT.cone4, fx, fh + 0.03, fz, 0.16, 0.1, 0.16, 0x8a8a8a, Math.PI, fx * 9);
     const pebble = new GeoAcc().prim(UNIT.ico, 0, 0.1, 0, 1, 0.6, 0.8, 0x8d877c, 0.3, 0.4).prim(UNIT.ico, 0.7, 0.05, 0.3, 0.6, 0.4, 0.5, 0x857f74, 0, 1.2);
@@ -1742,8 +1892,7 @@ export class WorldBuilder {
     const log = new GeoAcc().prim(UNIT.cyl6, 0, 0.2, 0, 0.44, 3.4, 0.44, 0x5e4a34, 0, 0, Math.PI / 2).prim(UNIT.cyl6, 1.72, 0.2, 0, 0.4, 0.04, 0.4, 0xb89a6a, 0, 0, Math.PI / 2).prim(UNIT.cyl6, -0.5, 0.42, 0.1, 0.12, 0.7, 0.12, 0x4f3d2a, 0.5, 0, 0.3);
     // alpine fir: tall and narrow, dark blue-green, many short tiers
     const fir = new GeoAcc();
-    fir.prim(UNIT.cyl6, 0, 1.2, 0, 0.34, 2.6, 0.34, 0x4a3a2a);
-    for (let i = 0; i < 5; i++) fir.prim(UNIT.cone, 0, 2.6 + i * 1.45, 0, 2.7 - i * 0.42, 2.2, 2.7 - i * 0.42, [0x23463a, 0x284d3f, 0x2c5444, 0x305a48, 0x35614c][i]);
+    alpineFir(fir,false,0);
     // olive: short, split grey trunk and a low silvery crown
     const olive = new GeoAcc();
     olive.prim(UNIT.cyl6, -0.25, 0.8, 0, 0.42, 1.8, 0.42, 0x6b6052, 0, 0, 0.25).prim(UNIT.cyl6, 0.3, 0.9, 0.1, 0.36, 1.9, 0.36, 0x625848, 0.1, 0, -0.35);
@@ -1763,7 +1912,7 @@ export class WorldBuilder {
   /** Woodland vegetation switches level of detail with distance. */
   private vegLevels(protos: Record<string, THREE.BufferGeometry>): Record<string, VegLevels> {
     const lvl = (f: (a: GeoAcc) => void) => { const a = new GeoAcc(); f(a); return a.build(); };
-    const pineMid = lvl((a) => pineLow(a, 6.8, 3, 1)), pineFar = lvl((a) => pineLow(a, 6.8, 3, 2));
+    const pineMid = lvl((a) => valleyPine(a, 1)), pineFar = lvl((a) => valleyPine(a, 2));
     const broadMid = lvl(a => {
       a.prim(UNIT.cyl6,0,1.4,0,0.48,3,0.48,0x6a4630)
         .prim(UNIT.ico,0,4.25,0,4.2,3.6,4.2,0x86933e)
@@ -1777,6 +1926,8 @@ export class WorldBuilder {
     const thin = lvl((a) => grassThin(a, 4));
     return {
       pine: { geos: [protos.pine, pineMid, pineFar], shadow: [true, true, false], grass: false },
+      snowpine: { geos: [protos.snowpine, lvl(a=>alpineFir(a,true,1)), lvl(a=>alpineFir(a,true,2))], shadow: [true,true,false], grass: false },
+      fir: { geos: [protos.fir, lvl(a=>alpineFir(a,false,1)), lvl(a=>alpineFir(a,false,2))], shadow: [true,true,false], grass: false },
       broad: { geos: [protos.broad, broadMid, broadFar], shadow: [true, true, false], grass: false },
       grass: { geos: [protos.grass, thin], shadow: [false, false], grass: true },
       flower: { geos: [protos.flower, protos.flower], shadow: [false, false], grass: true },

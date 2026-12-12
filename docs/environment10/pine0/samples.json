@@ -1,0 +1,19 @@
+[
+  {
+    "name": "friends",
+    "view": null,
+    "scene": "play",
+    "map": "valley",
+    "size": 12,
+    "backend": "WebGL 2",
+    "quality": "medium",
+    "width": 1000,
+    "height": 550,
+    "dpr": 1,
+    "calls": 202,
+    "triangles": 479294,
+    "geometry": 99,
+    "animationMs": 0.4000000059604645,
+    "elapsedMs": 6263
+  }
+]

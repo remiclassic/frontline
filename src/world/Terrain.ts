@@ -21,6 +21,7 @@ const SITE_COL: Record<string, PaletteKey> = { hq: 'hq', village: 'village', blo
 function loadPalette() {
   for (const k of Object.keys(BASE_PALETTE) as PaletteKey[]) C[k] = col(MAP.palette[k] ?? BASE_PALETTE[k]);
 }
+const iceShadow = col(0x83a4cb), snowCrest = col(0xfff4e6);
 const tmp = [0, 0, 0];
 function mix(a: number[], b: number[], t: number) {
   a[0] += (b[0] - a[0]) * t; a[1] += (b[1] - a[1]) * t; a[2] += (b[2] - a[2]) * t;
@@ -110,6 +111,18 @@ export class Terrain {
     const pl = MAP.terrain.peakLine ?? 44;
     if (h > 24) mix(tmp, C.rock, smoothstep(24, 36, h));
     if (h > pl) mix(tmp, C.peak, smoothstep(pl, pl + 22, h));
+    // Wind-scoured shoulders and damp hollows use only the baked vertex palette.
+    const patch = vnoise(x*0.16,z*0.12,23);
+    if (MAP.weather.precip==='snow') {
+      const drift = 0.66*vnoise(x*0.04+z*0.08,z*0.17,81)+0.34*n1;
+      mix(tmp,iceShadow,0.65*smoothstep(0.32,0.75,drift));
+      mix(tmp,snowCrest,0.36*smoothstep(0.38,0.1,drift));
+      mix(tmp,C.rock,0.74*smoothstep(0.38,0.76,slope+patch*0.23));
+    } else {
+      if (rd<6) mix(tmp,C.dirtDark,0.35*smoothstep(0.42,0.86,patch)*smoothstep(5,2,rd));
+      else if (dr<18) mix(tmp,C.wet,0.56*smoothstep(0.32,0.73,patch)*smoothstep(18,10,dr));
+      else if (h<22) mix(tmp,C.dry,0.33*smoothstep(0.47,0.84,patch));
+    }
   }
 
   /** Exact height of the rendered triangle surface. */

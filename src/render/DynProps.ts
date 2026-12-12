@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { UNIT, release } from '../world/Geo';
+import { UNIT, release, GeoAcc } from '../world/Geo';
+import { crown } from '../world/Conifer';
+import { MAP } from '../world/Layout';
 import { MAT_METAL,MAT_WOOD } from '../world/Colliders';
 
 const solid = new THREE.MeshLambertMaterial();
@@ -15,6 +17,8 @@ export class DynProps {
   private deckPose:number[]=[];
   private lamps: THREE.InstancedMesh | null = null;
   private crowns: THREE.InstancedMesh | null = null;
+  private straps: THREE.InstancedMesh | null = null;
+  private crateSlots = new Map<Section,number>();
   private pineSlots = new Map<Section,number>();
   private falling = new Map<Section,number>();
   private masonry: THREE.InstancedMesh | null = null;
@@ -39,9 +43,30 @@ export class DynProps {
       this.lamps=new THREE.InstancedMesh(UNIT.box,new THREE.MeshBasicMaterial(),lampCount);
       this.group.add(this.lamps);
     }
-    for (const b of dyn.sections) if (b.kind==='pine') this.pineSlots.set(b,this.pineSlots.size*3);
+    for (const b of dyn.sections) {
+      if (b.kind==='pine') this.pineSlots.set(b,this.pineSlots.size);
+      if (b.kind==='crate') this.crateSlots.set(b,this.crateSlots.size);
+    }
+    let painted: THREE.MeshLambertMaterial | undefined;
+    if (this.crateSlots.size) {
+      const a = new GeoAcc();
+      for (const side of [-1,1]) {
+        a.box(side*0.321,0,0,0.091,1.04,1.088,0x75624d);
+        a.box(0,0.28,side*0.534,0.235,0.13,0.063,0xcf9d55);
+        a.box(0,0.29,side*0.568,0.146,0.056,0.026,0x473321);
+        a.box(side*0.519,0.24,0,0.064,0.22,0.178,0xffc368);
+        a.box(side*0.548,0.24,0,0.024,0.065,0.109,0x42392f);
+      }
+      painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
+      this.straps=new THREE.InstancedMesh(a.build(),painted,this.crateSlots.size);
+      this.straps.receiveShadow=true;
+      this.group.add(this.straps);
+    }
     if (this.pineSlots.size) {
-      this.crowns=new THREE.InstancedMesh(UNIT.cone,solid,this.pineSlots.size*3);
+      const a=new GeoAcc();
+      crown(a,MAP.weather.precip==='snow');
+      painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
+      this.crowns=new THREE.InstancedMesh(a.build(),painted,this.pineSlots.size);
       this.crowns.castShadow=true;
       this.group.add(this.crowns);
     }
@@ -83,15 +108,12 @@ export class DynProps {
     this.m4.compose(this.p,this.q,this.s.set(width,length,width));
     mesh.setMatrixAt(b.id*4,this.m4);
     mesh.setColorAt(b.id*4,this.c.set(b.stage?0x54331f:0x725039));
-    for (let i=0;i<3;i++) {
-      mesh.setMatrixAt(b.id*4+i+1,ZERO);
-      const height=b.h*(0.4+i*0.23);
-      const w=b.h*(0.52-i*0.1)*(1-progress);
-      this.p.set(b.x+dx*height,b.y+0.28+Math.cos(angle)*height,b.z+dz*height);
-      this.m4.compose(this.p,this.q,this.s.set(w,b.h*0.51*(1-progress),w));
-      leaves.setMatrixAt(slot+i,progress===1?ZERO:this.m4);
-      leaves.setColorAt(slot+i,this.c.set(b.color).multiplyScalar((0.7+i*0.35)*(1-0.16*b.stage)));
-    }
+    for (let i=0;i<3;i++) mesh.setMatrixAt(b.id*4+i+1,ZERO);
+    const height=b.h*0.56, w=b.h*0.52*(1-progress);
+    this.p.set(b.x+dx*height,b.y+0.28+Math.cos(angle)*height,b.z+dz*height);
+    this.m4.compose(this.p,this.q,this.s.set(w,b.h*1.12*(1-progress),w));
+    leaves.setMatrixAt(slot,progress===1?ZERO:this.m4);
+    leaves.setColorAt(slot,this.c.set(0xffffff).multiplyScalar(1-0.16*b.stage));
     mesh.instanceMatrix.needsUpdate=leaves.instanceMatrix.needsUpdate=true;
     mesh.instanceColor!.needsUpdate=leaves.instanceColor!.needsUpdate=true;
   }
@@ -102,6 +124,13 @@ export class DynProps {
     if (!mesh) return;
     const base=b.id*4, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
     const h=b.h*(b.stage===2?0.42:b.stage===1?0.85:1);
+    if (b.kind==='crate' && this.straps) {
+      const slot=this.crateSlots.get(b)!;
+      if (b.stage===3) this.straps.setMatrixAt(slot,ZERO);
+      else this.set(this.straps,slot,b.x,b.y+h*0.5,b.z,b.w,h,b.d,b.yaw,b.stage?0xb2a18a:0xffffff);
+      this.straps.instanceMatrix.needsUpdate=true;
+      if (this.straps.instanceColor) this.straps.instanceColor.needsUpdate=true;
+    }
     const wood=b.kind==='gate' || b.kind==='crate' || b.material===MAT_WOOD;
     const steel=b.material===MAT_METAL;
     if (b.kind==='pine') {
@@ -249,6 +278,10 @@ export class DynProps {
     release(this.group);
     if (this.lamps) { (this.lamps.material as THREE.Material).dispose(); this.lamps.dispose(); }
     this.glass?.material && (this.glass.material as THREE.Material).dispose();
+    this.crowns?.geometry.dispose();
+    this.straps?.geometry.dispose();
+    ((this.crowns ?? this.straps)?.material as THREE.Material | undefined)?.dispose();
+    this.straps?.dispose();
     for (const m of [this.boxes, this.cyls, this.glass, this.doors, this.masonry, this.crowns, this.decks]) m?.dispose();
   }
 }
