@@ -15,6 +15,7 @@ import { checkCompat } from '../core/Compat';
 import * as THREE from 'three/webgpu';
 import './style.css';
 import './mobile.css';
+import './woodland.css';
 import { ICON, EMBLEM } from './Icons';
 import { VERSION, VERSION_NAME } from '../version';
 import { DRILLS, DRILL_IDS } from '../core/Training';
@@ -111,10 +112,10 @@ const TEMPLATE = `
   <nav>
     <button class="mbtn primary" data-act="play">${ICON.play}<span><b>QUICK PLAY</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
-      <button class="mtile" data-act="browse">${ICON.battle}<span><b>BROWSE</b><i>Everything playable: search, favourites</i></span></button>
+      <button class="mtile" data-act="browse">${ICON.catalog}<span><b>BROWSE</b><i>Search and favourites</i></span></button>
       <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Playlists, maps & rules</i></span></button>
-      <button class="mtile" data-act="ops">${ICON.battle}<span><b>CAMPAIGNS</b><i>Kingdoms & branching missions</i></span></button>
-      <button class="mtile" data-act="scen">${ICON.battle}<span><b>SCENARIOS</b><i>Play, build, import and share</i></span></button>
+      <button class="mtile" data-act="ops">${ICON.campaign}<span><b>CAMPAIGNS</b><i>Kingdoms and missions</i></span></button>
+      <button class="mtile" data-act="scen">${ICON.scenario}<span><b>SCENARIOS</b><i>Play or share missions</i></span></button>
       <button class="mtile" data-act="training">${ICON.training}<span><b>TRAINING</b><i>Guided drills, no pressure</i></span></button>
       <button class="mtile" data-act="editor">${ICON.editor}<span><b>EDITOR</b><i>Build your own battlefield</i></span></button>
       <button class="mtile" data-act="custom">${ICON.custom}<span><b>CUSTOMIZE</b><i>Uniforms and finishes</i></span></button>
@@ -168,6 +169,7 @@ export class UI {
   private radX = 0; private radY = 0;
   private v3 = new THREE.Vector3();
   private modalKind = '';
+  get onAtlas(){return this.modalKind==='realm'}
   private browser!: ContentBrowser;
   private packages!: PackagesUI;
   readonly ops: OpsUI;
@@ -492,6 +494,7 @@ export class UI {
   openModal(kind: string) {
     if (kind !== this.modalKind) { $('modalBox').scrollTop = 0; this.packNote = ''; }
     $('modalBox').dataset.page = kind;
+    if(this.modalKind!==kind&&(kind==='pack'||kind==='kits'))this.game.audio.pack();
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
     const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
@@ -574,12 +577,12 @@ export class UI {
       const tog = (k: keyof SettingsData, label: string) => `<div class="srow"><label>${label}</label><div class="seg"><button data-act="tog" data-v="${k}" class="${d[k] ? 'on' : ''}">${d[k] ? 'On' : 'Off'}</button></div></div>`;
       box.innerHTML = head('SETTINGS') + `<h3>Controls</h3>` + (g.touch ? sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2)) : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2))) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
         + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + (g.touch ? sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)) : '') + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
-        + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
+        + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('music', 'Music', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
         + `<h3 style="margin-top:14px">Graphics</h3><div class="srow"><label>Quality preset</label><div class="seg">${(['low', 'medium', 'high', 'ultra'] as Quality[]).map((q) => `<button data-act="q" data-v="${q}" class="${d.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>`
         + sl('renderScale', 'Render scale', 0.5, 1.25, 0.05, pct) + tog('dynRes', 'Dynamic resolution') + `<div class="srow"><label>Dynamic resolution aims for</label><div class="seg">${[30, 45, 60].map((f) => `<button data-act="dyntarget" data-v="${f}" class="${(d.dynTarget || 60) === f ? 'on' : ''}">${f} FPS</button>`).join('')}</div></div>` + `<div class="srow"><label>Drawn at</label><div class="seg"><small id="resNow">${(() => { const [w, h] = g.gr.renderSize(); return `${w} × ${h} pixels · device pixel ratio ${window.devicePixelRatio || 1}`; })()}</small></div></div>` + tog('dynWeather', 'Changing weather during battles') + tog('fxPost', 'Post-processing (colour grade)') + tog('fxBloom', 'Bloom <small>high and ultra</small>') + tog('fxAO', 'Ambient occlusion <small>ultra</small>') + tog('fxDetail', 'Surface detail, wet ground and snow cover') + tog('fxClouds', 'Cloud layer') + tog('fxWater', 'Animated water') + tog('showFps', 'FPS / frame-time display')
         + `<div class="srow"><label>Fullscreen</label><div class="seg"><button data-act="fullscreen">Toggle fullscreen</button></div></div>`
         + `<div class="srow"><label>Benchmark <small>${g.gr.backend}</small></label><div class="seg"><button data-act="bench">30-second benchmark</button><button data-act="benchsuite" title="Five battlefields at 12 v 12, then at 20 v 20. Takes about three minutes; keep the game visible.">Full suite</button></div></div>`
-        + `<h3 style="margin-top:14px">Accessibility</h3>` + sl('shake', 'Camera shake', 0, 1, 0.05, pct) + sl('headBob', 'Head bob', 0, 1, 0.05, pct) + sl('chaseDistance', 'Third-person distance', 2, 5, 0.1, v=>v.toFixed(1)+' m') + tog('reducedMotion', 'Reduced motion (no shake, bob or animated menus)')
+        + `<h3 style="margin-top:14px">Accessibility</h3>` + sl('shake', 'Camera shake', 0, 1, 0.05, pct) + sl('headBob', 'Head bob', 0, 1, 0.05, pct) + sl('viewSway', 'Arm sway', 0, 1.5, 0.05, pct) + sl('chaseDistance', 'Third-person distance', 2, 5, 0.1, v=>v.toFixed(1)+' m') + tog('reducedMotion', 'Reduced motion (no shake, bob or animated menus)')
         + sl('suppressFx', 'Suppression screen effect', 0, 1, 0.05, pct) + tog('tiredFx', 'Out-of-breath screen effect')
         + sl('hudScale', 'HUD size', 0.8, 1.5, 0.05, pct) + tog('hudLean', 'Lean HUD (hide kill feed and slot strip, smaller map)')
         + `<div class="srow"><label>Colour palette</label><div class="seg">${Object.entries(PALETTES).map(([k, v]) => `<button data-act="pal" data-v="${k}" class="${d.palette === k ? 'on' : ''}">${v.name}</button>`).join('')}</div></div>`

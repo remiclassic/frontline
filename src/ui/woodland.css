@@ -1,0 +1,103 @@
+/* Shared field stationery and the campaign chart. */
+#ui :is(button,select,input):focus-visible {
+  outline:2px solid #ffe6a3;
+  outline-offset:2px;
+  box-shadow:0 0 0 4px #151713;
+}
+#ui :is(.panel,.modal-box,.box) { scrollbar-color:#a08351 #151913 }
+#ui :is(.chip.on,.btn.primary,.deploy-btn:not(:disabled)) {
+  background:linear-gradient(132deg,#ffe0a2,#d29444);
+  color:#24180c;
+  border-color:#efc57e;
+}
+#ui :is(.btn,.card,.chip,.ghost,.mtile,.deploy-btn) { border-radius:4px }
+#ui .card.sel { background:linear-gradient(106deg,#675030a1,#392f1f61) }
+#ui .card.sel b { color:#ffe3ab }
+#ui .card:disabled { opacity:.62 }
+#menu .mtile {align-items:center}
+#menu .mtile b {letter-spacing:.08em}
+#menu .mtile i {color:#deceb1}
+#ui #menu .mtile[data-act=ops] {background:linear-gradient(110deg,#55332bf2,#242622ed)}
+#ui #menu .mtile[data-act=ops]:hover {border-color:#ffde9b}
+#menu .mtile:last-child { grid-column:span 2 }
+#menu .logo p {color:#ffd27e}
+#ui :is(.modal-box,.panel) h3 {color:#f0cc8b;letter-spacing:.17em}
+#ui .modal-box h2 {color:#f3d69b;font-family:Georgia,serif;letter-spacing:.1em}
+#ui :is(#deploy,#command) .dep-map {background:#131b18ad;outline-color:#a88751}
+#ui :is(#deploy,#command) .map-hint {width:max-content;max-width:90%;text-align:center;letter-spacing:.08em;line-height:1.35}
+#ui #deploy .card .tag {white-space:nowrap}
+#ui #deploy .card b {overflow-wrap:normal}
+#ui #deploy .card .ico {flex:none}
+#ui #command .cmd-col .row i {overflow-wrap:anywhere}
+#ui #command .cmd-col .row {flex-wrap:wrap}
+#ui #command .cmd-col {scrollbar-width:thin}
+#modalBox[data-page=realm] {background:linear-gradient(128deg,#242922fa,#161b18fa);border:1px solid #a88552}
+.realmStats,.realmKey {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0;font-weight:500;color:#dfcfae}
+.realmStats strong {color:#fff2d7;font-variant-numeric:tabular-nums}
+.realmStats b {color:#ffda8d;font:700 18px Georgia,serif}
+.realmStats span {padding-left:12px;border-left:1px solid #8b7755}
+.realmKey {font-size:12px}
+.realmKey span:first-child {color:#9de0b7}
+.realmKey span:nth-child(2) {color:#ffad94}
+.realmKey span:last-child {color:#ffce70}
+.realmCall small {display:block;font-size:11px;letter-spacing:.17em;text-transform:uppercase;color:#e9c894}
+.realmCall b {display:block;font-size:clamp(19px,2.1vw,30px);line-height:1.2;margin:5px 0 14px}
+#modalBox[data-page=realm] .realmGrid>div+div {border:1px solid #b6985864;padding:17px;border-radius:6px}
+#modalBox[data-page=realm] .realmForce select {width:100%;margin-top:5px}
+#modalBox[data-page=realm] .atlas .contested {box-shadow:0 0 0 4px #b43e29}
+#modalBox[data-page=realm] .atlas button:focus-visible {outline:3px solid #103648;outline-offset:3px}
+#modalBox[data-page=realm] .realmGrid .realmRow .btn {flex:1;letter-spacing:.06em}
+@media(min-height:560px) and (max-height:820px) {
+  #menu .menu-col {padding-block:4vh 2vh}
+  #menu nav {margin-top:3vh}
+  #menu .mtile {padding:8px 10px}
+  #menu .menu-notes {margin-top:6px;padding:6px 10px}
+}
+@media(max-height:560px) and (orientation:landscape) {
+  #modalBox[data-page=realm] .realmGrid>div+div {padding:6px}
+  .realmCall {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .realmCall b {font-size:15px;margin:0}
+  .realmCall small {letter-spacing:.06em}
+  .realmStats,.realmKey {font-size:11px;gap:6px;margin:4px 0}
+  .realmStats b {font-size:13px}
+  .realmStats span {padding-left:6px}
+  #modalBox[data-page=realm] .realmGrid .realmRow .btn {font-size:12px;padding-inline:4px}
+  #modalBox[data-page=realm] .realmForce select {margin-top:0}
+  #modalBox[data-page=realm] .atlas {min-height:164px}
+  #modalBox[data-page=realm] .atlas button {font-size:11px;min-height:37px}
+  #ui #deploy .card b {font-size:10px;letter-spacing:0}
+  #ui #deploy .card .tag {font-size:9px;letter-spacing:0}
+  #ui #deploy :is(#factions,#spawns) .card:has(.tag) {flex-wrap:wrap;row-gap:1px}
+  #ui #deploy :is(#factions,#spawns) .card .tag {flex-shrink:0;line-height:11px}
+  #ui #deploy #spawns .card b {font-size:9.7px}
+  #ui #menu .mgrid {grid-template-columns:repeat(4,1fr)}
+  #ui #menu .mtile:last-child {grid-column:span 2}
+}
+@media(pointer:fine) and (max-height:560px) and (orientation:landscape) {
+  #menu .menu-col {width:94vw;margin:auto;padding:8px 0}
+  #menu nav {margin-top:8px}
+  #menu .logo h1 {font-size:28px}
+  #menu .logo .emblem {width:44px;height:44px}
+  #menu .mtile {padding:5px;gap:6px;min-height:38px}
+  #menu .mtile b {font-size:11px}
+  #menu .mbtn.primary {padding:7px 14px;min-height:46px}
+  #menu .mbtn.primary b {font-size:18px}
+  #menu .menu-foot {display:none}
+  #ui :is(#command,#deploy) {padding:7px 9px;gap:7px}
+  #ui :is(#command,#deploy) .dep-head {gap:6px}
+  #ui :is(#command,#deploy) .dep-body {gap:7px}
+  #ui :is(#command,#deploy) .dep-head h2 {font-size:14px}
+  #ui :is(#command,#deploy) .dep-head .mode {display:none}
+  #ui :is(#command,#deploy) .dep-score {gap:6px;white-space:nowrap}
+  #ui :is(#command,#deploy) .dep-score :is(.t,b) {font-size:15px}
+  #ui :is(#command,#deploy) aside {width:27%;padding:7px;gap:4px}
+  #ui :is(#command,#deploy) aside .card {gap:5px;padding:6px}
+  #ui :is(#command,#deploy) :is(.map-hint,.card i) {display:none}
+  #ui #command .dep-head>div:first-child {display:none}
+  #ui #command .dep-head button {padding:5px 7px!important;min-height:40px;font-size:10px;letter-spacing:.02em}
+  #ui #command .maptools .mt-row:first-child {display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;justify-content:flex-start;scrollbar-width:thin}
+  #ui #command .maptools .mt-row:first-child button {flex-shrink:0}
+  #ui #command .maptools .mt-ref:empty {display:none}
+  #ui #deploy .dep-right #deployBtn {position:sticky;bottom:0;order:4;font-size:14px;min-height:40px;padding:4px}
+  #ui #deploy .dep-right>* {flex:none}
+}

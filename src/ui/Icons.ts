@@ -2,6 +2,9 @@
 const svg = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">${d}</svg>`;
 
 export const ICON = {
+  catalog: svg('<circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 6 6M7 10h6"/>'),
+  campaign: svg('<path d="M3 20V7h4v4h3V4h4v7h3V7h4v13H3ZM10 20v-4a2 2 0 0 1 4 0v4"/>'),
+  scenario: svg('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2ZM9 4v14m6-12v14"/>'),
   play: svg('<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>'),
   battle: svg('<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><path d="M13 5v4M7 10v4M15 15v4"/>'),
   training: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'),

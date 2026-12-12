@@ -7,7 +7,7 @@ import type { Game } from '../Game';
 
 const faction=(id:FactionId)=>WOODLAND?CULTURE[id].name:FACTIONS[id].name;
 const name=(i:number)=>MAPS[regions[i]].name;
-import {atlas,pins} from './Atlas';
+import {drawAtlas,pins} from './Atlas';
 export class RealmUI {
   slot=0;
   target=-1;
@@ -60,6 +60,13 @@ export class RealmUI {
       this.target=-1;
     }else this.confirm=this.confirm===act?'':act;
     g.ui.openModal('realm');
+    // Each campaign action replaces the dialog contents. Restore the originating
+    // control so keyboard users can continue through the available regions.
+    const selector = act==='realm-group'?'#realmGroup':
+      act==='realm-target'||act==='realm-new'?'.atlas button.chosen':
+      act==='realm-slot'?'[data-act="realm-slot"].primary':
+      ['realm-recruit','realm-reset','realm-auto'].includes(act)?`[data-act="${act}"]`:'';
+    if(selector) document.querySelector<HTMLElement>('#modalBox '+selector)?.focus({preventScroll:true});
   }
   render(){
     const btn=(a:string,v:string|number,label:string,selected=false)=>`<button class="btn ${selected?'primary':''}" data-act="realm-${a}" data-v="${v}">${label}</button>`;
@@ -83,16 +90,17 @@ export class RealmUI {
     const map=regions.map((_,j)=>{
       const mine=r.held.includes(j);
       const [x,y]=pins[j];
-      const label=(mine?'Home':enemy)+' · '+name(j)+(keeps.includes(j)?' · Castle':'');
-      return `<button style="left:${x/6}%;top:${y/3.5}%" aria-label="${label}" title="${label}" aria-pressed="${j===i}" class="${mine?'owned':''} ${j===i?'chosen':''}" data-act="realm-target" data-v="${j}" ${open.includes(j)?'':'disabled'}><span aria-hidden="true">${keeps.includes(j)?'♜':mine?'◆':'●'}</span> ${name(j)}</button>`;
+      const label=(mine?own:enemy)+' · '+name(j)+(r.threat===j?' · Contested':'')+(keeps.includes(j)?' · Castle':'');
+      return `<button style="left:${x/6}%;top:${y/3.5}%" aria-label="${label}" title="${label}" aria-pressed="${j===i}" class="${r.threat===j?'contested':''} ${mine?'owned':''} ${j===i?'chosen':''}" data-act="realm-target" data-v="${j}" ${open.includes(j)?'':'disabled'}><span aria-hidden="true">${r.threat===j?'⚑':keeps.includes(j)?'♜':mine?'◆':'●'}</span> ${name(j)}</button>`;
     }).join('');
-    const detail=e?`<b>${e.team?'DEFEND':'ADVANCE'} · ${name(i)}</b>
+    const detail=e?`<div class="realmCall" aria-live="polite"><small>${e.team?'Defend':'Advance'}${r.threat===i?' · Contested':''}</small><b>${name(i)}</b></div>
       <div class="realmRow">${btn('go',0,'Play battle',true)}${btn('auto',0,this.confirm==='realm-auto'?'Confirm roll':'Auto · '+odds(e)+'%')}</div>
       ${this.confirm==='realm-auto'?'<small>Spend '+(e.group==='combined'?0:3)+' stores and advance one turn. No career XP.</small>':''}
       <label class="realmForce">Force <select id="realmGroup">${battlegroupsFor(r.faction).map(id=>`<option value="${id}" ${id===e.group?'selected':''} ${id!=='combined'&&r.stores<3?'disabled':''}>${BATTLEGROUPS[id].name} · ${id==='combined'?'Free':'3 stores'}</option>`).join('')}</select></label>
       <p>${e.team&&keeps.includes(i)?'Unlimited defense': '+'+bonus(e)+' tickets'} · ${BATTLEGROUPS[e.group].desc}</p>`:`<b>${fate(r)} · ${r.wins} battles won</b>`;
-    return top+`<div class="realmRow"><b>${own}</b> Turn ${r.turn} · Army ${r.army} · Stores ${r.stores}/12 · Castles ${keeps.filter(j=>r.held.includes(j)).length}/3</div>
-      <div class="realmGrid"><div class="atlas">${atlas}${map}</div><div>${detail}</div></div>
+    return top+`<div class="realmStats">${insigniaSvg(FACTIONS[r.faction],22)} <b>${own}</b><span>Turn <strong>${r.turn}</strong></span><span>Army <strong>${r.army}</strong></span><span>Stores <strong>${r.stores}/12</strong></span><span>Castles <strong>${keeps.filter(j=>r.held.includes(j)).length}/3</strong></span></div>
+      <div class="realmGrid"><div class="atlas" role="group" aria-label="Territories. Choose a highlighted frontier.">${drawAtlas(r.held,i,r.threat)}${map}</div><div>${detail}</div></div>
+      <div class="realmKey"><span>◆ ${own}</span><span>● ${enemy}</span><span>♜ Castle</span><span>▣ Available</span></div>
       <p role="status">${r.last>=0?name(r.last)+' · '+(r.result===1?'Won':r.result?'Lost':'Draw')+' · ':''}${r.threat>=0?enemy+' advances! Defend '+name(r.threat):fate(r)?'Campaign finished.':'Hold all three castles to win.'} ${fate(r)?'':'The coast and Iron District each earn one extra store per turn.'}</p>
       ${e?`<p>${enemy} · Army ${r.rivalArmy??70} · Stores ${r.rivalStores??3}/12 · ${BATTLEGROUPS[rivalGroup(r)].name} · ${!e.team&&keeps.includes(i)?'Unlimited defense':'+'+rivalBonus(r)+' tickets'}</p>`:''}
       <div class="realmRow">

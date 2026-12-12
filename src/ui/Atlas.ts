@@ -23,8 +23,17 @@ const roads=pins.map(([x,y],i)=>neighbours(i).filter(j=>j>i).map(j=>{
   const [u,v]=pins[j];
   return `M${x} ${y} Q${(u+x)/2+(v-y)*.22} ${(v+y)/2-(u-x)*.19} ${u} ${v}`;
 }).join('')).join('');
-export const atlas=`<svg viewBox="0 0 600 350" preserveAspectRatio="none" aria-hidden="true">
+const channel='M397 -4Q385 41 304 68T285 129Q341 168 247 192T185 242Q202 290 125 275L52 294';
+const shore='M43 0Q26 25 37 57L23 76 15 105 24 145 8 179 29 198 42 220 76 232 60 252 86 282 71 317 158 329 198 350';
+export function drawAtlas(held:readonly number[],selected:number,threat:number){
+  const flags=(j:number)=>held.includes(j)?'#17483a':'#943726';
+  return `<svg viewBox="0 0 600 350" preserveAspectRatio="none" aria-hidden="true">
 <defs>
+  <linearGradient id="atlas-sun" x2=".3" y2="1"><stop stop-color="#fff1bd" stop-opacity=".33"/><stop offset=".57" stop-color="#fff0b0" stop-opacity=".04"/><stop offset="1" stop-color="#8e4d24" stop-opacity=".35"/></linearGradient>
+  <pattern id="atlas-sea" width="18" height="10" patternUnits="userSpaceOnUse">
+    <path d="M0 4Q4 2 8 4T18 4" fill="none" stroke="#bad3c5" stroke-opacity=".47"/>
+  </pattern>
+  <pattern id="atlas-conflict" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L9 0" stroke="#a12d21" stroke-width="4" opacity=".55"/></pattern>
   <pattern id="vellum" width="41" height="31" patternUnits="userSpaceOnUse">
     <path d="M1 12l6 -2m12 10 5 -1M28 5l7 -2M8 26l4 1" stroke="#482d12" stroke-opacity=".21"/>
     <path d="M19 8l7 -2M0 30l9 -1M24 25l12 -4" stroke="#ffeac5" stroke-opacity=".35"/>
@@ -37,22 +46,36 @@ export const atlas=`<svg viewBox="0 0 600 350" preserveAspectRatio="none" aria-h
     <path d="M-28 0L-11 -17 -4 -22 2 -35 12 -19 17 -16 30 0" fill="#8b7562" stroke="#665341" stroke-width="2"/>
     <path d="M-26 0L2 -33 -2 -12 -11 -2 -9 -12Z" fill="#e4c58f"/>
     <path d="M-14 -13L-5 -22 2 -34 12 -19 16 -15 4 -20 1 -14 -3 -18Z" fill="#fff1d3"/>
+    <path d="M8 -15L22 -1M7 -11L15 -1M3 -12L10 -1M0 -10L4 -1M-3 -7L-1 -1" stroke="#674332" stroke-width="1.2"/>
   </g>
   <g id="atlas-keep" stroke="#543825" stroke-width="1.6">
-    <path d="M-16 0V-20H-8V-13H8V-20H16V0Z" fill="#ebca87"/>
-    <path d="M-7 -9V-25H7V-9M-18 -20L-12 -30 -6 -20ZM6 -20L12 -30 18 -20ZM-9 -25L0 -37 9 -25Z" fill="#a84b34"/>
-    <path d="M-4 0V-6Q0 -12 4 -6V0M0 -37V-44L10 -41 0 -39" fill="#563626"/>
+    <ellipse cy="-1" rx="24" ry="5" fill="#593b26" opacity=".3" stroke="none"/>
+    <path d="M-19 0V-21H-8V-13H8V-21H19V0Z" fill="#edcc91"/>
+    <path d="M-7 -8V-27H7V-8M-19 -9H19" fill="#ffe3a0"/>
+    <path d="M-20 -21L-14 -32 -7 -21ZM7 -21L14 -32 20 -21ZM-10 -27L0 -39 10 -27Z" fill="currentColor"/>
+    <path d="M-4 0V-6Q0 -12 4 -6V0M0 -39V-47L12 -45 0 -41" fill="currentColor"/>
+    <path d="M-14 -18V-14M14 -18V-14M-3 -22V-17M3 -22V-17" stroke-width="2.3"/>
   </g>
 </defs>
 ${land}
-<path d="M0 0H43L29 37 38 62 13 105 24 145 8 179 42 220 76 232 60 252 86 282 71 317 158 329 198 350H0Z" fill="#507d83" stroke="#e0c784" stroke-width="5"/>
-<path d="M397 0Q385 41 304 68T285 129Q341 168 247 192T185 242Q202 290 125 275L52 294" fill="none" stroke="#598994" stroke-width="7"/>
+<rect width="600" height="350" fill="url(#atlas-sun)"/>
+${relief.map((p,j)=>`<path d="${p}" fill="${j===threat?'url(#atlas-conflict)':j===selected?'#ffe29675':flags(j)+'20'}" stroke="${j===selected?'#fce4a0':flags(j)}" stroke-width="${j===selected?4:1.2}"/>`).join('')}
+<path d="${shore}H0V0Z" stroke="#efce8b" stroke-width="6" fill="#47747b"/>
+<path d="${shore}H0V0Z" stroke="#664f41" stroke-width="1" fill="url(#atlas-sea)"/>
+<path d="${channel}" stroke="#f3ca89" stroke-width="10" fill="none"/>
+<path d="${channel}" stroke="#42747d" stroke-width="6" fill="none"/>
+<path d="${channel}" stroke="#bae3ce" stroke-width="1.3" fill="none"/>
+<path d="M259 185Q302 203 343 177T385 147M215 195Q193 174 144 178T78 148" stroke="#477d82" stroke-width="3" fill="none"/>
+<g fill="none" stroke="#744521" opacity=".5">${Array.from({length:5},(_,j)=>`<path d="M${250+j*7} 319q15 -16 29 -9m54 21q24 -22 46 -8m47 -3q16 -14 31 -9"/>`).join('')}</g>
 <path d="M0 0H600V350H0Z" fill="url(#vellum)"/>
 ${ranges.map(([x,y],i)=>mark('peak',x,y,.72+i%3*.21)).join('')}
 ${groves.map(([x,y],i)=>Array.from({length:7},(_,j)=>mark('pine',x+j%4*12+(j>3?5:0),y+Math.floor(j/4)*10+Math.sin(j*4)*4,.63+((i+j)%3)*.16)).join('')).join('')}
 <path fill="none" d="${roads}" stroke="#694732" stroke-width="5"/>
 <path fill="none" d="${roads}" stroke="#ffe4a3" stroke-width="2.8" stroke-dasharray="6 3"/>
-${[0,2,8].map(i=>mark('keep',pins[i][0],pins[i][1]-16)).join('')}
+${pins.map(([x,y],i)=>[0,2,8].includes(i)?`<g color="${flags(i)}">${mark('keep',x,y-12,1.04)}</g>`:
+    `<g transform="translate(${x} ${y-11})"><path d="M-10 -17L0 -22 10 -17V-7L0 1 -10 -7Z" fill="${flags(i)}" stroke="#ffdf9e" stroke-width="2"/><path d="M0 -16L4 -10 0 -6 -4 -10Z" fill="#ffdc8a"/></g>`).join('')}
 <g transform="translate(36 302)" stroke="#f8df9c" fill="#3d4d51"><circle r="18"/><path d="M0 -25L5 -4 22 0 4 4 0 22 -4 4 -22 0 -4 -4Z" fill="#ffdb89"/><path d="M0 -23V0L4 -4Z"/></g>
 <rect x="4" y="4" width="592" height="342" fill="none" stroke="#f3d08d" stroke-width="2"/>
 </svg>`;
+}
+export const atlas=drawAtlas([],-1,-1);
