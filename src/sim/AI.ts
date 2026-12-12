@@ -1,6 +1,6 @@
 import type { Journey } from '../world/Indoor';
 import { localPassage } from '../world/LocalPassage';
-import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES, MEDICAL, BUILD, FOB_MAX_SUPPLY } from '../config';
+import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES, MEDICAL, BUILD, FOB_MAX_SUPPLY, STAMINA } from '../config';
 import { clamp, rand, gauss, dampAngle, angleDiff, yawTo } from '../core/math';
 import { RADIO, RADIO2 } from '../config';
 import { HQ, MAP_HALF, WATER_Y, sideSign } from '../world/Layout';
@@ -49,11 +49,13 @@ export class AIBrain {
   aimMul = 1; reactMul = 1;
   /** ladder being used: 0 walking to it, 1 climbing, 2 on top, 3 coming down */
   roofPatient:Soldier|null=null;
+  vault?:{vx:number;vz:number;vy:number;time:number};
   lad: Ladder | null = null; ladPhase = 0; ladT = rand(4, 20); ladUntil = 0;
   smokeT = 0;
 
   onSpawn(t: number) {
     this.state = AIState.Idle;
+    this.vault=undefined;
     this.idleT = t + rand(0.4, 1.6);
     this.target = null; this.seen = false;
     this.path.length = 0; this.destX = 1e9;
@@ -127,6 +129,10 @@ export class AISystem {
     for (const s of m.soldiers) {
       const b = s.ai;
       if (!b) continue;
+      if(b.vault){
+        if(s.state==='alive'&&!s.vehicle){this.advanceVault(s,b,dt);continue;}
+        b.vault=undefined;s.vaulting=s.airborne=false;
+      }
       if (m.tasks.jobs.size && (s.state!=='alive' || s.vehicle)) {
         const duty=m.tasks.jobs.get(s)?.duty;
         if(duty && (s.state!=='alive'||duty==='rescue'||duty==='engineering'))m.tasks.release(s,m.time);
@@ -150,7 +156,8 @@ export class AISystem {
         b.thinkT = (d2 > 300 * 300 ? 0.8 * sc.thinkFar : d2 > 160 * 160 ? 0.5 * sc.thinkFar : d2 > 70 * 70 ? 0.22 * sc.thinkNear : 0.22) + Math.random() * 0.1;
         this.think(s, b);
       }
-      this.act(s, b, dt);
+      if(b.vault)this.advanceVault(s,b,dt);
+      else this.act(s, b, dt);
     }
   }
 
@@ -501,10 +508,16 @@ export class AISystem {
     let wx = tx, wz = tz;
     while (a.pi < a.path.length) {
       wx = a.path[a.pi]; wz = a.path[a.pi + 1];
-      if (Math.hypot(wx - v.pos.x, wz - v.pos.z) < 7 && a.pi < a.path.length - 2) a.pi += 2; else break;
+      if (Math.hypot(wx - v.pos.x, wz - v.pos.z) >= 7 || a.pi >= a.path.length - 2)break;
+      a.pi+=2;
+      // Count cleared road bends during detours, once per index for the
+      // entire trip. Neither replanning nor waiting extends the hard deadline.
+      const task=v.driver&&m.tasks.jobs.get(v.driver);
+      if(task && a.pi>(task.outdoorSteps??0)){task.outdoorSteps=a.pi;task.stalledAt=t+11;}
     }
     // Vehicle cells are coarse. The last cell may be beyond medical reach.
-    const pickup=v.spec.heal && v.driver && m.tasks.jobs.get(v.driver)?.duty==='transport';
+    const dispatch=v.spec.heal && v.driver ? m.tasks.jobs.get(v.driver):undefined;
+    const pickup=dispatch?.duty==='transport';
     if (a.pi >= a.path.length || pickup && a.pi===a.path.length-2 && Math.hypot(wx-v.pos.x,wz-v.pos.z)<5) { wx = tx; wz = tz; }
     const diff = angleDiff(v.yaw, yawTo(wx - v.pos.x, wz - v.pos.z));
     v.steerIn = clamp(diff * 2.2, -1, 1);
@@ -528,6 +541,12 @@ export class AISystem {
         if (o.state === 'dead' || o.vehicle) continue;
         const ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, ahead = ox * fx + oz * fz;
         if (ahead < v.spec.hz || ahead > v.spec.hz + 4 + Math.abs(v.speed) * 0.6 || Math.abs(ox * fz - oz * fx) > v.spec.hx + 0.6) continue;
+        if(pickup && o===dispatch.target && o.state==='down'){
+          // The patient cannot clear the road. Brake for a stop beside them
+          // instead of oscillating between avoidance and backing away.
+          maxS=Math.min(maxS,Math.max(1.6,Math.sqrt(Math.max(0,ahead-4)*v.spec.accel*3)-1));
+          continue;
+        }
         maxS = Math.min(maxS, 0.5); // wait for the man to clear the road
       }
     }
@@ -677,12 +696,16 @@ export class AISystem {
       const valid=patient.state==='down'&&(!patient.vehicle||boarded)&&!patient.draggedBy&&!patient.reviver&&
         !v.gunOut&&v.spec.heal>0&&(!patient.aid||v.pos.distanceTo(patient.pos)<8);
       const dest=boarded?medical.destination:patient.pos;
+      // If a parked van already supplies aid, do not break that contact to
+      // chase a closer parking spot in the patient's last seconds.
+      const providingAid=!boarded && patient.aid && (patient.downT<3||a.fails>0) && m.haven(patient,8)===v;
+      const canLoad=!boarded && v.pos.distanceTo(patient.pos)<4.3 && m.canReachPatient(s,patient);
       const arrived=boarded ? Math.hypot(v.pos.x-dest.x,v.pos.z-dest.z)<10 || t>=(medical.fieldCareAt??t) :
-        v.pos.distanceTo(patient.pos)<4.3 && m.canReachPatient(s,patient);
+        !!providingAid || canLoad;
       v.throttle=v.steerIn=0;v.braking=arrived;
       if(valid&&m.tasks.advance(medical,arrived?'assist':boarded?'return':'approach',dest,t)){
         if(arrived){
-          if(!boarded && !patient.isPlayer && Math.abs(v.speed)<1 && m.collectPatient(s,patient,v)){
+          if(canLoad && !patient.isPlayer && Math.abs(v.speed)<1 && m.collectPatient(s,patient,v)){
             medical.destination=m.careDestination(v);
             medical.fieldCareAt=t+26;
             a.path=[];a.dx=1e9;a.repathT=a.backT=a.fails=0;
@@ -917,6 +940,49 @@ export class AISystem {
 
   // ------------------------------------------------------------------ think
 
+  // An intact low fence can completely surround a medic even when the coarse
+  // path is clear. Use the existing player vault impulse and collision hull.
+  private tryVault(s:Soldier,b:AIBrain,patient:Soldier){
+    const m=this.m,p=s.pos;
+    if(s.winded||s.stamina<STAMINA.vault||s.swimming||s.dragging||b.lad||m.dyn.indoor.at(p.x,p.z,p.y))return false;
+    const dx=patient.pos.x-p.x,dz=patient.pos.z-p.z,d=Math.hypot(dx,dz);
+    if(d<2.1)return false;
+    const fx=dx/d,fz=dz/d;
+    if(!m.col.raycast(p.x,p.y+0.48,p.z,fx,0,fz,1.1,_hit))return false;
+    const depth=_hit.t+0.08;
+    const top=m.col.groundTop(p.x+fx*depth,p.z+fz*depth,p.y,1.55);
+    const h=top-p.y;
+    if(h<=0.45||h>1.55)return false;
+    // Test headroom over the whole arc and a walkable landing, not just
+    // the centre of the rail. The actual crossing still resolves each step.
+    for(let i=0;i<=4;i++){
+      _p.x=p.x+fx*i*0.5;_p.z=p.z+fz*i*0.5;
+      if(m.col.resolveCircle(_p,0.42,top+0.02,1.95,0))return false;
+    }
+    const land=m.groundAt(_p.x,_p.z,p.y);
+    if(Math.abs(land-p.y)>0.65||land<WATER_Y||m.col.resolveCircle(_p,0.42,land,1.7))return false;
+    b.vault={vx:fx*3.4,vz:fz*3.4,vy:Math.sqrt(34*(h+0.22)),time:0};
+    b.stuckT=b.sideT=0;
+    s.vaulting=s.airborne=true;s.prone=s.crouch=s.sprinting=false;
+    m.exert(s,STAMINA.vault);
+    return true;
+  }
+
+  private advanceVault(s:Soldier,b:AIBrain,dt:number){
+    const v=b.vault!,p=s.pos;
+    v.time+=dt;
+    p.y+=(v.vy-8.5*dt)*dt;v.vy-=17*dt;
+    if(v.time<0.7){
+      p.x+=v.vx*dt;p.z+=v.vz*dt;
+      this.m.col.resolveCircle(p,0.4,p.y,1.65);
+    }
+    const y=this.m.infantryFloor(s);
+    if(v.vy<=0 && p.y<=y){
+      p.y=y;b.vault=undefined;s.airborne=s.vaulting=false;
+      b.thinkT=0;b.sx=p.x;b.sz=p.z;
+    }
+  }
+
   private rescue(s:Soldier,b:AIBrain) {
     const m=this.m, t=m.time, job=m.tasks.jobs.get(s);
     if (!job || job.duty!=='rescue') return false;
@@ -932,9 +998,10 @@ export class AISystem {
       job.outdoorSteps=b.pi;job.stalledAt=t+5;
     }
     const helping=s.dragging===patient || patient.reviver===s;
-    if(valid && !helping && !s.climbing && !b.journey && !b.diversion && !b.partial &&
+    if(valid && !helping && !s.climbing && !b.journey && !b.diversion && !b.partial && t<job.stalledAt && t<job.expires &&
       job.stalledAt-t<2.5 && job.stage==='approach' && b.state===AIState.Revive && t>=b.nextDiversion && t>=this.nextLocal){
       this.nextLocal=t+0.1;b.nextDiversion=t+6;
+      if(this.tryVault(s,b,patient))return true;
       const path=localPassage(m.col,s.pos,patient.pos.x,patient.pos.z);
       if(path && Math.hypot(path.at(-2)!-s.pos.x,path.at(-1)!-s.pos.z)>0.6){
         b.diversion={path,index:0,until:t+4,revision:m.nav.version,goal:b.goal};

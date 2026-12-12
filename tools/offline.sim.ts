@@ -13,13 +13,14 @@ it('plays the offline rotation with two autonomous teams',()=>{
   let rotation=0;
   try {
     for(const mode of MODE_IDS)for(const map of mode==='siege'?['oakheart','frostwatch','sunstone']:['valley']){
-      for(const value of mode==='survival'?[93,124,203]:[93,124]){
+      for(const baselineSeed of mode==='survival'?[93,124,203]:[93,124]){
+        const value=process.env.EXTRA_SEEDS?baselineSeed+326:baselineSeed;
         seed(value);
         const w=world(map,undefined,true);
         const minutes=mode==='siege'?8:5,teamSize=mode==='siege'?12:6;
-        const group=value===203?'rangers':BATTLEGROUP_IDS[rotation++%BATTLEGROUP_IDS.length];
+        const group=baselineSeed===203?'rangers':BATTLEGROUP_IDS[rotation++%BATTLEGROUP_IDS.length];
         // Preserve the original 124 fallback case and also cover the signature group.
-        const faction=mode==='survival'&&value===124?'nwc':BATTLEGROUPS[group].faction??'nwc';
+        const faction=mode==='survival'&&baselineSeed===124?'nwc':BATTLEGROUPS[group].faction??'nwc';
         const m=match(w,{factions:[faction,faction==='mdp'?'nwc':'mdp'],mode,minutes,teamSize,seed:value,events:false,waves:15,
           battlegroups:[group,'combined'],hazards:mode==='siege',vehicles:mode!=='skirmish'});
         const tasks:TaskRecord[]=[];

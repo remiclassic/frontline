@@ -87,7 +87,8 @@ export class Commander {
       m.vehicles.filter(v=>v.alive&&v.team===this.team&&!v.occupied&&!v.convoy&&!m.tasks.owner(v)&&
         !m.vehicles.some(r=>r.tow===v)&&(engineer?v.hp<v.spec.hp*0.75||v.mob<1||v.eqp<1:v.hp<v.spec.hp||v.mob<1||v.eqp<1));
     if(!targets.length)return medical?'No unassigned casualty':'No eligible damaged vehicle';
-    let best=Infinity,choice:{s:Soldier;target:Soldier|Vehicle;ride?:Vehicle}|undefined;
+    let best=Infinity,choice:{s:Soldier;target:Soldier|Vehicle;ride?:Vehicle;path?:number[]}|undefined;
+    let searches=0;
     for(const s of m.teams[this.team]){
       if(!s.ai||s.ai.passive||s.state!=='alive'||s.dragging||s.climbing||m.tasks.jobs.has(s))continue;
       if(engineer&&(s.vehicle||s.cls!=='engineer'))continue;
@@ -99,13 +100,30 @@ export class Commander {
       for(const target of targets){
         if(!m.tasks.available(s,target,t)||kind==='recovery'&&!m.recoverable(ride!,target as Vehicle))continue;
         const d=(ride?.pos??s.pos).distanceTo(target.pos);
+        if(d>=best || d>=(medical?165:engineer?110:285))continue;
+        let path:number[]|undefined,score=d;
         if(automatic && medical && ride && 'downT' in target){
           // Even an unobstructed trip at maximum speed must reach the care
           // radius before the patient expires. Leave manual requests alone.
           const available=target.downT+Math.max(0,target.stabT-t);
-          if(d>8+available*ride.spec.maxSpeed*ride.mobF)continue;
+          const speed=ride.spec.maxSpeed*ride.mobF;
+          if(d>8+available*speed)continue;
+          // Roads can run in the opposite direction from the pickup point.
+          // Compare actual route lengths, keeping a small bounded planning cost.
+          if(d>18){
+            if(searches++>=2)continue;
+            path=m.nav.findPath(ride.pos.x,ride.pos.z,target.pos.x,target.pos.z,true);
+            if(m.nav.lastPartial||!path.length)continue;
+            let x=ride.pos.x,z=ride.pos.z,travel=0;
+            for(let i=0;i<path.length;i+=2){
+              travel+=Math.hypot(path[i]-x,path[i+1]-z);
+              x=path[i];z=path[i+1];
+            }
+            score=travel+Math.hypot(target.pos.x-x,target.pos.z-z);
+            if(score>8+available*speed)continue;
+          }
         }
-        if(d<best&&d<(medical?165:engineer?110:285)){best=d;choice={s,target,ride};}
+        if(score<best){best=score;choice={s,target,ride,path};}
       }
     }
     if(!choice)return engineer?'No engineer in reach':medical?'No crewed medical transport nearby':'No recovery crew nearby';
@@ -115,7 +133,14 @@ export class Commander {
     if(ride&&!ride.driver&&!m.ai.crew(s,ride,Math.max(0,s.ai!.goal)))return 'Crew unavailable';
     if(!m.tasks.reserve(s,target,medical?'transport':kind,100,t))return 'Assignment unavailable';
     s.ai!.thinkT=s.ai!.repathT=0;
-    if(ride?.ai){ride.ai.path=[];ride.ai.repathT=ride.ai.fails=ride.ai.backT=0;ride.ai.dx=1e9;}
+    if(ride?.ai){
+      const a=ride.ai;
+      a.path=choice.path??[];a.pi=a.stuckT=a.fails=a.backT=0;
+      a.sx=ride.pos.x;a.sz=ride.pos.z;
+      a.repathT=choice.path?t+3:0;
+      a.dx=choice.path?target.pos.x:1e9;a.dz=target.pos.z;
+      a.navVersion=m.nav.vehicleVersion;
+    }
     this.favour-=25;this.readyAt=t+30;
     m.addMark(this.team,'note',target.pos.x,target.pos.y+2,target.pos.z,s.name,medical?'Medical transport':engineer?'Field service':'Recovery',10);
     return '';

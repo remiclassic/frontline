@@ -9,7 +9,8 @@ it('autonomous recovery-equipped matches without injected requests, damage or ca
   mkdirSync(dir,{recursive:true});
   const rows=[],random=Math.random;
   try{
-    for(const teamSize of [12,20])for(const value of [93,124,203,328]){
+    const seeds=process.env.EXTRA_SEEDS?[419,521,637,809]:[93,124,203,328];
+    for(const teamSize of [12,20])for(const value of seeds){
       seed(value);
       const w=world('valley',undefined,true),m=match(w,{events:false,mode:'conquest',teamSize,seed:value,minutes:6,transport:'recovery'});
       const log:(TaskRecord & {loaded:boolean;distance:number;atStation:boolean})[]=[];
