@@ -651,3 +651,16 @@ ul.pkbad { color: #e0574a; }
 body:not(.touch) #hud:has(#vehHud:not(.hidden)) #prompt {
   top:auto; bottom:119px; max-width:70vw; white-space:normal; font-size:12px;
 }
+.realmRow {display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:8px 0}
+.realmGrid {display:grid;grid-template-columns: 1.55fr 1fr;gap:14px;align-items:center}
+.realmGrid select {max-width:100%;min-height:38px}
+#modalBox[data-page=realm] .btn {font-size:13px;padding:8px 12px;min-height:40px}
+.atlas {display:grid;grid-template-columns:repeat(3,1fr);position:relative;min-height:204px;border:2px solid #aa8855;border-radius:10px;overflow:hidden}
+.atlas svg {position:absolute;width:100%;height:100%}
+.atlas button {position:relative;background:#602c29ed;border:1px solid #eca385;border-radius:5px;color:#fff3dd;font:bold 12px system-ui;align-self:center;margin:5px;padding:3px;min-height:46px}
+.atlas small {display:block;color:#ffdea3}
+.atlas .owned {background:#153732ef;border-color:#95ccb7}
+.atlas button:disabled {opacity:1;cursor:default}
+.atlas button:enabled {cursor:pointer;border-style:dashed}
+.atlas .chosen,.atlas button:enabled:hover {outline:3px solid #ffda7b;border-style:solid}
+@media(max-width:640px){.realmGrid{grid-template-columns:100%}.atlas button{font-size:11px}}

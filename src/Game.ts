@@ -1,3 +1,4 @@
+import { bonus, resolveTurn, saveRealm, type Expedition } from './core/Realm';
 import { companions } from './core/Companions';
 import { recordMission } from './core/Operations';
 import { CLASS_CHARACTER } from './render/creatures/Species';
@@ -630,7 +631,11 @@ export class Game {
   /** the scenario being played (also kept for restarts), and the operation mission it belongs to */
   scenario: Scenario | null = null;
   operation: { op: string; mission: number } | null = null;
-  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null) {
+  expedition:Expedition|null=null;
+  realmSaved=false;
+  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null) {
+    this.expedition=expedition;
+    this.realmSaved=false;
     this.scenario = training ? null : scenario;
     if (!scenario) this.operation = null;
     else this.choice.team = scenario.playerTeam;
@@ -683,6 +688,11 @@ export class Game {
   private createMatch() {
     this.disposeMatch();
     const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario }, this.world.vehicleSpawns, this.world.dyn);
+    if(this.expedition){
+      const e=this.expedition;
+      m.tickets[e.team]+=bonus(e);
+      if(this.settings.data.companions) companions(m,'realm-'+e.realm.id,e.realm.turn);
+    }
     if (this.operation && this.settings.data.companions) {
       m.battle.morale=true;
       companions(m,this.operation.op,this.operation.mission);
@@ -734,7 +744,7 @@ export class Game {
   }
 
   setTeam(t: number) {
-    if (!this.match || this.match.player.spawnCount > 0 || t === this.choice.team) return;
+    if (this.expedition || !this.match || this.match.player.spawnCount > 0 || t === this.choice.team) return;
     this.choice.team = t;
     this.choice.spawn = 'hq';
     this.createMatch();
@@ -852,6 +862,7 @@ export class Game {
   }
 
   quit() {
+    this.expedition=null;
     if (this.testing && this.editor) {
       this.spectate = false; this.specTarget = null;
       this.ui.setSpectate(false);
@@ -870,7 +881,7 @@ export class Game {
     this.state = 'menu';
     this.ui.screen('menu');
   }
-  restart() { this.ui.setSpectate(false); if (this.testing) this.playtest(this.testing, this.testMode); else { const op = this.operation; this.startMatch(this.training, this.custom, this.preset, this.scenario); this.operation = op; } }
+  restart() { this.ui.setSpectate(false); if (this.testing) this.playtest(this.testing, this.testMode); else { const op = this.operation; this.startMatch(this.training, this.custom, this.preset, this.scenario,this.expedition); this.operation = op; } }
   /** Play a scenario. Its settings come from the scenario, not from Custom Battle. */
   startScenario(sc: Scenario, operation: { op: string; mission: number } | null = null) {
     const issues = checkAgainstMap(sc, (this.resolveMap(sc.map)?.objectives ?? []).map((o) => o.id));
@@ -1208,6 +1219,11 @@ export class Game {
       const top = m.teams[p.team].every((s) => s.score <= p.score);
       const sum: MatchSummary = { mode: m.battle.mode, result: m.winner === p.team ? 'win' : m.winner < 0 ? 'draw' : 'loss', cls: p.cls, score: p.score, kills: p.kills, deaths: p.deaths, revives: p.revives, captures: p.captures, logistics: p.logistics, built: p.built, leadership: p.leadership, topOfTeam: top, seconds: m.time, map: this.mapId, events: p.eventsDone };
       earned = this.career.record(sum);
+    }
+    if(this.expedition){
+      const e=this.expedition;
+      this.realmSaved=saveRealm(e.slot,resolveTurn(e,m.winner===e.team?1:m.winner<0?0:-1),e.realm);
+      if(this.realmSaved&&this.settings.data.companions) companions(m,'realm-'+e.realm.id,e.realm.turn,true);
     }
     // an operation mission moves the operation on, whether or not it was won
     this.ui.ops.last = null;

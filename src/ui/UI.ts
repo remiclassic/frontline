@@ -1,3 +1,4 @@
+import { RealmUI } from './RealmUI';
 import type { MapDef } from '../world/MapDef';
 import { PackagesUI } from './Packages';
 import { ContentBrowser } from './Browser';
@@ -108,7 +109,7 @@ const TEMPLATE = `
     <div class="mgrid">
       <button class="mtile" data-act="browse">${ICON.battle}<span><b>BROWSE</b><i>Everything playable: search, favourites</i></span></button>
       <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Mode, map, size, weather</i></span></button>
-      <button class="mtile" data-act="ops">${ICON.battle}<span><b>CAMPAIGNS</b><i>Six campaigns, branching missions</i></span></button>
+      <button class="mtile" data-act="ops">${ICON.battle}<span><b>CAMPAIGNS</b><i>Kingdoms & branching missions</i></span></button>
       <button class="mtile" data-act="scen">${ICON.battle}<span><b>SCENARIOS</b><i>Play, build, import and share</i></span></button>
       <button class="mtile" data-act="training">${ICON.training}<span><b>TRAINING</b><i>Guided drills, no pressure</i></span></button>
       <button class="mtile" data-act="editor">${ICON.editor}<span><b>EDITOR</b><i>Build your own battlefield</i></span></button>
@@ -338,9 +339,11 @@ export class UI {
     return true;
   }
 
+  private realm=new RealmUI();
   private packNote = '';
   private action(act: string, el: HTMLElement) {
     const g = this.game;
+    if(act.startsWith('realm'))return this.realm.action(g,act,el.dataset.v??'');
     switch (act) {
       case 'pack-back': this.closeModal(); g.resume(); break;
       case 'pack': this.openModal('pack'); break;
@@ -477,6 +480,12 @@ export class UI {
         ${m.squad.filter(s=>s.companion).map(s=>`<p class="prose"><b>${esc(s.name)} · ${s.ai!.trait} · Bond ${s.companion!.bond}/100</b><br>${esc(s.companion!.bio)} · ${s.companion!.missions} missions · ${s.companion!.rescues} rescues · ${s.companion!.banners} captures</p>`).join('')}`;
       $('modal').classList.add('show');
       box.querySelector('button')?.focus({preventScroll:true});
+      return;
+    }
+    if(kind==='realm'){
+      box.innerHTML=head('GRAND CAMPAIGN')+this.realm.render();
+      $('modal').classList.add('show');
+      box.querySelector<HTMLSelectElement>('#realmGroup')?.addEventListener('change',e=>this.realm.action(g,'realm-group',(e.target as HTMLSelectElement).value));
       return;
     }
     if (kind === 'ops') return this.ops.renderOps();
@@ -869,7 +878,7 @@ export class UI {
     el.innerHTML = `<h1>${draw ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT'}</h1><div class="sub">${reason.toUpperCase()} · ${TEAMS[pt].short} ${Math.ceil(m.tickets[pt])} — ${Math.ceil(m.tickets[1 - pt])} ${TEAMS[1 - pt].short} · ${fmtTime(m.time)}</div>
       <div class="statgrid c8">${st(Math.round(p.score), 'Score')}${st(p.kills, 'Kills')}${st(p.deaths, 'Deaths')}${st(kd, 'K / D')}${st(p.revives, 'Revives')}${st(p.captures, 'Captures')}${st(Math.round(p.leadership), 'Leadership')}${st(Math.round(p.logistics), 'Supplies')}</div>${xpHtml}
       ${this.ops.resultsBlock(m)}<div class="rsb" id="resSb"></div>
-      <div class="acts"><button class="btn primary" data-act="again">${this.game.operation ? 'REPLAY' : 'PLAY AGAIN'}</button><button class="btn" data-act="menu">MAIN MENU</button></div>`;
+      <div class="acts"><button class="btn primary" data-act="${this.game.expedition?'realm-return':'again'}">${this.game.expedition?(this.game.realmSaved?'RETURN TO KINGDOM':'UNSAVED · CHECK SLOT'):this.game.operation ? 'REPLAY' : 'PLAY AGAIN'}</button><button class="btn" data-act="menu">MAIN MENU</button></div>`;
     if (this.game.touch) {
       const results = $('results'), recap = document.createElement('div');
       recap.className = 'recap';
@@ -913,7 +922,7 @@ export class UI {
 
   private updateDeploy(m: Match) {
     const g = this.game, p = m.player, pt = p.team;
-    const started = p.spawnCount > 0;
+    const started = !!g.expedition || p.spawnCount > 0;
     setHTML($('depScore'), m.opts.training ? '<span class="t">TRAINING</span>' : `<span class="f">${TEAMS[pt].short} <b>${Math.ceil(m.tickets[pt])}</b></span><span class="t">${fmtTime(m.duration - m.time)}</span><span class="e"><b>${Math.ceil(m.tickets[1 - pt])}</b> ${TEAMS[1 - pt].short}</span>`);
     setHTML($('factions'), TEAMS.map((t) => `<button class="card ${g.choice.team === t.id ? 'sel' : ''}" data-act="team" data-v="${t.id}" ${started && g.choice.team !== t.id ? 'disabled' : ''}><span class="swatch" style="background:${t.css}"></span>${insigniaSvg(t, 22)}<span><b>${factionName(t.faction)}</b><i>${t.motto}</i></span>${started && g.choice.team !== t.id ? '<span class="tag">Locked</span>' : ''}</button>`).join(''));
     setHTML($('classes'), this.classCards());

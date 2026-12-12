@@ -1,8 +1,12 @@
+import { validRealm } from './Realm';
 import { VERSION } from '../version';
 
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
 const LABELS: Record<string, string> = {
+  'frontline.realm.1.0':'Grand Campaign · slot 1',
+  'frontline.realm.1.1':'Grand Campaign · slot 2',
+  'frontline.realm.1.2':'Grand Campaign · slot 3',
   'frontline.settings.v1': 'Settings and key bindings',
   'frontline.stats.v1': 'Match statistics',
   'frontline.battle.v1': 'Custom battle setup',
@@ -51,9 +55,26 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
   for (const [k, v] of entries) {
     if (!k.startsWith(SAVE_PREFIX) || k.length > 60) return { ok: false, count: 0, error: `Unexpected entry "${k.slice(0, 40)}" in the file.` };
     if (typeof v !== 'string') return { ok: false, count: 0, error: `Entry "${k}" is damaged.` };
-    try { JSON.parse(v); } catch { return { ok: false, count: 0, error: `Entry "${k}" is damaged.` }; }
+    try {
+      const value=JSON.parse(v);
+      if(k.startsWith('frontline.realm.1.')&&!validRealm(value))throw Error('Invalid kingdom');
+    } catch { return { ok: false, count: 0, error: `Entry "${k}" is damaged.` }; }
   }
-  try { for (const [k, v] of entries) store.setItem(k, v as string); } catch { return { ok: false, count: 0, error: 'The browser refused to store the data (storage full or blocked).' }; }
+  const original=new Map<string,string|null>();
+  try {
+    for(const [k,v] of entries){
+      const old=store.getItem(k);
+      store.setItem(k,v as string);
+      original.set(k,old);
+    }
+  } catch {
+    let restored=true;
+    for(const [key,value] of [...original].reverse()){
+      try {if(value===null) store.removeItem(key);else store.setItem(key,value);}
+      catch {restored=false;}
+    }
+    return {ok:false,count:0,error:restored?'Storage full or blocked. Prior data restored.':'Import interrupted and rollback incomplete. Check saved data.'};
+  }
   return { ok: true, count: entries.length };
 }
 

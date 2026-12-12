@@ -48,3 +48,6 @@ Commanders share a per-team favour budget between delayed couriers and accelerat
 
 ## Phase 9 · 3 · Offline modes
 Skirmish uses one clearing and a five-minute limit. Hidden Supplies uses seeded searches with faster Scout discovery. Crownfall breaks sequential beacons and releases their collision. Checked 472 tests, build and 38 Chrome WebGL 2 scripted checks including team support. See phase9/crown.png for the mobile HUD. Full match balance remains unverified.
+
+## Phase 9 · 4 · Grand Campaign
+Nine connected regional battlefields with paired rivals, force selection, local slots, auto resolution and turn recovery. Corrected a naming mismatch between the campaign board and woodland deployment. Added rollback for interrupted imports. 475 automated tests passed with build. Chrome emulated taps, reload and deployment passed.
