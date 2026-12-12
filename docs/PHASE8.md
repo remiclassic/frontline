@@ -55,3 +55,7 @@ Biplane uses the shared flight path with assisted departure, forward glide and l
 ## 8e · Ironwood Express
 
 Green Valley supports one short supply spur per side. W/S runs the express, the first arrival awards five tickets in respawning battles and AI drivers unload at the end. Fixed track following ignores cross traffic. No imported rail paths yet. The first render exposed a truck in the route. Moved the station forward and verified the clear route ahead. 391 tests, typecheck, build and WebGL 2 boarding passed. Passenger check now verifies the actual rider while allowing additional AI to board.
+
+## 8f · Cloudberry
+
+Eight-seat airship shares the aerial transport AI with reduced climb and turn rates. 393 tests, typecheck and build passed. Verified lift, hover and disembarkation in simulation and inspected a stepped airborne WebGL 2 render with a passenger. Balloon and cockpit use a simplified collision envelope. Variant-specific audio, complete drills and detailed seating are outstanding.

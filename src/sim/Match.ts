@@ -1631,13 +1631,14 @@ export class Match {
     let ground = Math.max(this.groundAt(v.pos.x, v.pos.z, v.pos.y + 0.6), WATER_Y - 0.4);
     const crewed = !!v.driver;
     const plane=v.variant==='plane';
-    const lift=crewed ? v.lift*(v.lift>0 && v.mob<=COMP.disabled ? 4 : 9) : -4;
+    const lift=crewed ? (v.variant==='airship' ? 0.56 : 1)*v.lift*(v.lift>0 && v.mob<=COMP.disabled ? 4 : 9) : -4;
     const sink=plane && v.lift<=0 ? Math.max(0,1-v.speed/10)*3 : 0;
     v.pos.y = clamp(v.pos.y + (lift-sink)*dt, ground, ground + 95);
     v.alt = v.pos.y - ground;
     const air = v.alt > 0.5;
     v.rotor += dt * (crewed ? 30 : air ? 18 : 0);
-    if (plane && (air || v.throttle>0)) {
+    if (v.variant==='airship' && !air) v.speed=damp(v.speed,0,4,dt);
+    else if (plane && (air || v.throttle>0)) {
       const target=v.throttle>0 ? sp.maxSpeed*v.mobF : v.throttle<0 || v.lift<0 ? 0 : 13;
       v.speed += clamp(target-v.speed,-dt*17,dt*sp.accel);
     } else if (air) {

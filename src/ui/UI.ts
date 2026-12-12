@@ -590,7 +590,7 @@ export class UI {
         + seg('minutes', 'Match length', MINUTE_OPTS.map((n) => [n, n + ' min']))
         + (b.respawn ? seg('tickets', 'Starting tickets', TICKET_OPTS.map((n) => [n, String(n)])) : '')
         + seg('vehicles', 'Vehicles', onoff) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
-        + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],...(b.map==='valley' ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']])
+        + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['airship','Airship'],...(b.map==='valley' ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']])
         + seg('fuel', 'Ground vehicle fuel', onoff)
         + seg('destruction', 'Structural damage', onoff)
         + seg('vehicleRespawn', 'Vehicle return time', [[0.5, 'Fast'], [1, 'Normal'], [2, 'Slow']]) + seg('vehicleTickets', 'Losing a vehicle costs tickets', onoff)

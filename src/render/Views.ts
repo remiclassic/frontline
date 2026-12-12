@@ -170,7 +170,30 @@ export class VehicleView {
     };
     this.root.rotation.order = 'YXZ';
     const dark = 0x232527, glass = 0x2b3a44;
-    if (v.variant === 'train') {
+    if (v.variant === 'airship') {
+      const a=new GeoAcc(), gold=0xe3ae59, wood=0x754735;
+      a.prim(UNIT.ico1,0,5.42,0,5.45,4.94,13.5,0xf0d99c)
+        .box(0,0.77,0,2.45,1.22,5.4,wood).box(0,1.59,-0.5,2.14,0.81,3.96,glass)
+        .box(0,2.05,-0.5,2.38,0.13,4.18,T.vehicle)
+        .box(0,1.23,0,2.5,0.18,5.44,gold)
+        .box(0,5.51,5.93,0.2,3.37,2.34,T.accent,0.36,0,0)
+        .box(0,5.42,5.83,5.43,0.15,1.58,T.vehicle);
+      for(const z of [-3.7,0,3.7]) {
+        const r=z===0?1:0.84;
+        a.prim(UNIT.cyl,0,5.42,z,5.46*r,0.37,5.04*r,T.accent,Math.PI/2);
+      }
+      for(const side of [-1,1]) {
+        for(const z of [-1.96,0,1.96]) {
+          a.box(side*1.56,3.04,z,0.074,3.99,0.074,wood,0,0,-side*0.27)
+            .box(side*1.09,1.59,z-0.5,0.12,0.92,0.12,gold);
+        }
+        a.box(side*1.32,1.52,1.94,0.28,0.45,0.29,0xffd45a);
+      }
+      this.body=new THREE.Mesh(a.build(),sharedMat);
+      this.propeller=new THREE.Mesh(new GeoAcc().box(0,0,0,2.41,0.17,0.1,wood).box(0,0,0.04,0.17,2.41,0.1,wood).box(0,0,0.12,0.32,0.32,0.29,gold).build(),sharedMat);
+      this.propeller.position.set(0,1.34,2.95);
+      this.root.add(this.propeller); this.parts.push(this.propeller);
+    } else if (v.variant === 'train') {
       const a=new GeoAcc(), iron=0x38363a, brass=0xcb9747;
       a.box(0,0.78,0,2.72,0.53,8.1,iron).box(0,1.1,0,2.84,0.14,8.15,T.accent)
         .prim(UNIT.cyl,0,1.99,-1.88,1.96,4.15,1.96,iron,Math.PI/2)
@@ -682,7 +705,7 @@ export class EntityViews {
       if (vv.lamps) vv.lamps.visible = v.alive && (v.lights ?? this.night) && v.occupied;
       for (const door of vv.doors) door.rotation.y = Math.sign(door.position.x)*Math.sin(v.doorT*Math.PI/1.2);
       for (let i=0; i<vv.loads.length; i++) vv.loads[i].visible = v.cargo > i*v.cargoCap/3;
-      if (vv.propeller) vv.propeller.rotation.z=v.rotor;
+      if (vv.propeller) vv.propeller.rotation.z=v.rotor*(v.variant==='airship'?0.35:1);
       if (vv.rotor) { vv.rotor.rotation.y = v.rotor; vv.tail!.rotation.x = v.rotor * 1.7; }
       for (let i = 0; i < vv.wheels.length; i++) {
         const w = vv.wheels[i];

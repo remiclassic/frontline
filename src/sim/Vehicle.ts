@@ -34,6 +34,7 @@ export const VEHICLE_SPECS: Record<VehicleType, VehicleSpec> = {
 export type Transport = NonNullable<BattleConfig['transport']>;
 const transports: Record<Transport,VehicleSpec> = {
   standard: VEHICLE_SPECS.rover,
+  airship: { ...VEHICLE_SPECS.rover, ...VEHICLE_SPECS.heli, name:'Cloudberry Airship', role:'Slow eight-seat lift', hp:820, seats:8, maxSpeed:13, accel:4, turn:0.68, height:7.7, cam:[18,7.4] },
   train: { ...VEHICLE_SPECS.rover, name:'Ironwood Express', role:'Deliver the first shipment for 5 tickets', hp:940, seats:6, maxSpeed:14, accel:6, turn:0, hx:1.44, hz:4.2, height:3.7, cam:[12,4.9] },
   plane: { ...VEHICLE_SPECS.rover, ...VEHICLE_SPECS.heli, name:'Swift Biplane', role:'Assisted takeoff, glide at low speed', hp:375, hx:1.5, hz:3.3, seats:2, maxSpeed:42, cam:[11,4.5] },
   recovery: { ...VEHICLE_SPECS.rover, name:'Bison Recovery', role:'Tow empty friendly vehicles', hp:610, hx:1.28, hz:2.98, seats:3, maxSpeed:14, accel:7, cam:[10,3.6] },
