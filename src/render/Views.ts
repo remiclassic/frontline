@@ -12,7 +12,7 @@ import { SoldierRig } from './SoldierRig';
 import { CharacterRig } from './creatures/CharacterRig';
 import { characterMid, CLASS_CHARACTER } from './creatures/Species';
 import { WOODLAND } from './creatures/Culture';
-import { carriageWheel, coachwork } from './Coachwork';
+import { carriageWheel, coachwork, fittings, shell } from './Coachwork';
 import { ActorBatch } from './ActorBatch';
 
 /** soldiers nearer than this use the articulated rig; beyond it the four-piece model */
@@ -167,22 +167,19 @@ export class VehicleView {
     const T = TEAMS[v.home.team];
     const body = (a: GeoAcc) => {
       coachwork(a, v.type, T);
+      fittings(a,v.type,T);
       return new THREE.Mesh(a.build(), sharedMat);
     };
     this.root.rotation.order = 'YXZ';
     const dark = 0x232527, glass = 0x2b3a44;
     if (v.variant === 'airship') {
       const a=new GeoAcc(), gold=0xe3ae59, wood=0x754735;
-      a.prim(UNIT.ico1,0,5.42,0,5.45,4.94,13.5,0xf0d99c)
-        .box(0,0.77,0,2.45,1.22,5.4,wood).box(0,1.59,-0.5,2.14,0.81,3.96,glass)
+      a.box(0,0.77,0,2.45,1.22,5.4,wood).box(0,1.59,-0.5,2.14,0.81,3.96,glass)
         .box(0,2.05,-0.5,2.38,0.13,4.18,T.vehicle)
         .box(0,1.23,0,2.5,0.18,5.44,gold)
         .box(0,5.51,5.93,0.2,3.37,2.34,T.accent,0.36,0,0)
         .box(0,5.42,5.83,5.43,0.15,1.58,T.vehicle);
-      for(const z of [-3.7,0,3.7]) {
-        const r=z===0?1:0.84;
-        a.prim(UNIT.cyl,0,5.42,z,5.46*r,0.37,5.04*r,T.accent,Math.PI/2);
-      }
+
       for(const side of [-1,1]) {
         for(const z of [-1.96,0,1.96]) {
           a.box(side*1.56,3.04,z,0.074,3.99,0.074,wood,0,0,-side*0.27)
@@ -190,6 +187,7 @@ export class VehicleView {
         }
         a.box(side*1.32,1.52,1.94,0.28,0.45,0.29,0xffd45a);
       }
+      fittings(a,v.variant,T);
       this.body=new THREE.Mesh(a.build(),sharedMat);
       this.propeller=new THREE.Mesh(new GeoAcc().box(0,0,0,2.41,0.17,0.1,wood).box(0,0,0.04,0.17,2.41,0.1,wood).box(0,0,0.12,0.32,0.32,0.29,gold).build(),sharedMat);
       this.propeller.position.set(0,1.34,2.95);
@@ -210,12 +208,12 @@ export class VehicleView {
         a.box(side*1.25,0.64,0,0.14,0.14,6.28,brass).box(side*0.94,1.94,4,0.22,0.24,0.14,0xfa6523);
       }
       for (const z of [-3.86,-2.3,-0.8]) a.prim(UNIT.cyl,0,1.99,z,2.02,0.14,2.02,brass,Math.PI/2);
+      fittings(a,v.variant,T);
       this.body=new THREE.Mesh(a.build(),sharedMat);
     } else if (v.variant === 'plane') {
       const a=new GeoAcc(), linen=0xf2cd8c;
-      a.box(0,1.36,-0.78,1.22,1.19,3.67,T.vehicle).box(0,1.37,1.93,0.66,0.7,2.54,T.truck)
-        .box(0,1.48,2.99,3.31,0.13,0.87,T.vehicle).box(0,1.98,2.91,0.16,1.17,0.89,T.accent)
-        .box(0,1.33,-2.68,1.25,1.22,0.34,0x46382d).box(0,2.04,-0.22,0.89,0.46,1.75,glass);
+      a.box(0,1.48,2.99,3.31,0.13,0.87,T.vehicle).box(0,1.98,2.91,0.16,1.17,0.89,T.accent)
+        .box(0,2.04,-0.22,0.89,0.46,1.75,glass);
       for(const side of [-1,1]) {
         for(const y of [1.11,2.79]) {
           a.box(side*2.23,y,-0.87,4.49,0.15,1.61,linen)
@@ -226,6 +224,7 @@ export class VehicleView {
         a.box(side*0.72,0.7,-1.43,0.13,0.95,0.14,dark,0,0,side*0.48);
         this.addWheel(cached('pipit',()=>carriageWheel(0.8,0.21)),side*0.89,0.4,-1.43);
       }
+      fittings(a,v.variant,T);
       this.body=new THREE.Mesh(a.build(),sharedMat);
       this.propeller=new THREE.Mesh(new GeoAcc().box(0,0,0,2.52,0.16,0.09,0x663b23).box(0,0,-0.12,0.33,0.33,0.31,linen).build(),sharedMat);
       this.propeller.position.set(0,1.36,-2.98);
@@ -242,12 +241,12 @@ export class VehicleView {
           .box(side*0.82,1.28,-2.89,0.37,0.23,0.11,0xffe3a1);
         for(const z of [-1.95,0.94,2.2]) this.addWheel(cached('wheelT',()=>carriageWheel(1.06,0.4)),side*1.18,0.53,z);
       }
+      fittings(a,v.variant,T);
       this.body = new THREE.Mesh(a.build(),sharedMat);
     } else if (v.variant === 'amphibian') {
       const a = new GeoAcc();
-      a.box(0,0.66,0.12,2.31,0.82,4.55,T.vehicle)
-        .box(0,0.86,-2.12,2.28,0.58,1,T.vehicle,0.4,0,0)
-        .box(0,1.05,0,2.38,0.09,4.6,T.accent)
+      shell(a,T.vehicle,[[-2.68,1,.91,.16],[-1.97,.69,1.16,.51],[1.9,.69,1.16,.48],[2.34,.78,1.1,.34]]);
+      a.box(0,1.05,0,2.38,0.09,4.6,T.accent)
         .box(0,1.37,-0.88,1.99,0.65,1.47,glass)
         .box(0,1.74,-0.88,2.08,0.13,1.58,T.truck)
         .box(0,1.39,-1.63,0.09,0.68,0.1,T.vehicle)
@@ -259,6 +258,7 @@ export class VehicleView {
         for(const z of [-1.55,0,1.55]) this.addWheel(cached('otter',()=>carriageWheel(0.89,0.33)),side*1.12,0.445,z);
         for(const z of [0.28,1.28]) a.box(side*0.55,1.23,z,0.87,0.33,0.62,T.truck).box(side*0.55,1.44,z,0.88,0.14,0.63,0x76513a);
       }
+      fittings(a,v.variant,T);
       this.body = new THREE.Mesh(a.build(),sharedMat);
     } else if (v.variant === 'sidecar') {
       const a = new GeoAcc(), saddle = 0x543324;
@@ -275,11 +275,11 @@ export class VehicleView {
           .box(0.45+dx*2.45,0.66,0.14,0.08,0.38,1.56,T.vehicle)
           .box(0.45+dx*2.45,0.84,0.14,0.09,0.04,1.58,T.accent);
       }
+      shell(a,T.vehicle,[[-.95,.74,.19,.13],[-.46,.67,.43,.28],[.6,.57,.42,.18],[.91,.61,.33,.18]],.45);
       a.box(0,0.41,0.21,1.62,0.13,0.9,dark)
-        .box(0.45,0.57,0.12,0.78,0.29,1.58,T.vehicle)
-        .box(0.45,0.75,-0.62,0.82,0.35,0.61,T.vehicle,0.23,0,0)
         .box(0.45,0.97,-0.44,0.72,0.28,0.06,glass,0.4,0,0)
         .box(0.45,0.86,0.73,0.74,0.48,0.21,saddle);
+      fittings(a,v.variant,T);
       this.body = new THREE.Mesh(a.build(),sharedMat);
       const wheel = cached('pipit',()=>carriageWheel(0.8,0.21));
       for (const [x,z] of [[-0.45,-1],[-0.45,1],[0.94,0.45]]) this.addWheel(wheel,x,0.4,z);
@@ -319,7 +319,8 @@ export class VehicleView {
       for (const z of [-2.0, 1.9]) for (const x of [-1.15, 1.15]) this.addWheel(wg, x, 0.53, z);
     } else if (v.type === 'tank') {
       const a = new GeoAcc(), trk = 0x2a2b2a;
-      a.box(0, 1.02, 0.15, 3.0, 0.8, 6.6, T.vehicle).box(0, 0.98, -3.3, 3.0, 0.72, 1.3, T.vehicle, 0.5, 0, 0).box(0, 1.47, 2.3, 2.4, 0.12, 2.0, 0x3f4338);
+      shell(a,T.vehicle,[[-3.24,1.02,1.52,.38],[-2.23,1.02,1.65,.47],[2.9,1.02,1.65,.43],[3.45,1.03,1.49,.36]]);
+      a.box(0, 0.98, -3.3, 3.0, 0.72, 1.3, T.vehicle, 0.5, 0, 0).box(0, 1.47, 2.3, 2.4, 0.12, 2.0, 0x3f4338);
       for (const sx of [-1, 1]) {
         a.box(sx * 1.62, 0.55, 0, 0.72, 1.0, 7.1, trk).box(sx * 1.62, 1.1, 0, 0.86, 0.1, 7.2, T.vehicle).box(sx * 1.99, 1.0, 0.2, 0.03, 0.2, 5.6, T.accent);
         for (let z = -2.8; z <= 2.81; z += 1.12) a.prim(UNIT.cyl6, sx * 1.99, 0.52, z, 0.74, 0.06, 0.74, 0x4a4c48, 0, 0, Math.PI / 2, 0);
@@ -336,7 +337,8 @@ export class VehicleView {
       this.parts.push(tm, this.barrel);
     } else if (v.type === 'heli') {
       const a = new GeoAcc();
-      a.box(0, 1.65, -0.3, 2.2, 1.9, 4.6, T.vehicle).box(0, 1.35, -3.05, 1.9, 1.3, 1.1, T.vehicle).box(0, 2.05, -2.95, 1.7, 0.75, 1.0, glass, -0.55, 0, 0);
+      shell(a,T.vehicle,[[-3.64,1.42,.54,.36],[-2.52,1.57,1.08,.94],[-1.86,1.65,1.13,1],[1.49,1.65,1.13,1],[2.4,1.85,.49,.48]]);
+      shell(a,glass,[[-3.55,1.81,.71,.13],[-2.64,2.06,1.05,.52],[-2,2.14,1.11,.49]]);
       a.box(0, 2.0, 3.7, 0.5, 0.5, 4.6, T.vehicle).box(0, 2.75, 5.75, 0.12, 1.5, 0.9, T.vehicle).box(0, 2.1, 5.6, 1.6, 0.08, 0.5, T.vehicle).box(0, 2.82, -0.2, 1.3, 0.5, 2.4, 0x3a3d36);
       a.prim(UNIT.cyl, 0, 3.15, -0.2, 0.2, 0.3, 0.2, dark);
       for (const sx of [-1, 1]) {
@@ -390,7 +392,8 @@ export class VehicleView {
       for (const z of [-2.5, 1.0, 2.4]) for (const x of [-1.2, 1.2]) this.addWheel(wg, x, 0.53, z);
     } else {
       const a = new GeoAcc();
-      a.box(0, 1.2, 0.25, 2.9, 1.05, 5.5, T.vehicle).box(0, 0.72, 0, 2.5, 0.5, 5.6, 0x3a3d36);
+      shell(a,T.vehicle,[[-2.54,1.15,1.45,.54],[-1.8,1.22,1.51,.58],[2.48,1.22,1.51,.58],[3.02,1.19,1.39,.53]]);
+      a.box(0, 0.72, 0, 2.5, 0.5, 5.6, 0x3a3d36);
       a.box(0, 1.08, -2.85, 2.9, 0.95, 1.3, T.vehicle, 0.55, 0, 0);
       a.box(0, 1.76, 1.6, 2.0, 0.1, 1.8, 0x3f4338).box(0.9, 1.78, -1.4, 0.6, 0.08, 0.6, 0x3f4338);
       a.box(1.46, 1.3, 0.2, 0.03, 0.22, 4.6, T.accent).box(-1.46, 1.3, 0.2, 0.03, 0.22, 4.6, T.accent);
