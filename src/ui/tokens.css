@@ -4,17 +4,17 @@
  */
 :root {
   /* surfaces: translucent over the 3D scene, solid where text must stay readable */
-  --bg: rgba(13, 17, 19, 0.74);
-  --bg2: rgba(22, 28, 31, 0.86);
-  --surface-solid: rgba(13, 17, 19, 0.93);
-  --field: #0c1012;
+  --bg: rgba(29, 24, 22, 0.82);
+  --bg2: rgba(46, 37, 31, 0.91);
+  --surface-solid: rgba(28, 24, 22, 0.96);
+  --field: #171513;
   --scrim: rgba(6, 9, 10, 0.72);
   --line: rgba(255, 255, 255, 0.11);
   --line2: rgba(255, 255, 255, 0.22);
 
   /* text */
-  --text: #e9e7df;
-  --dim: #98a0a0;
+  --text: #faf0da;
+  --dim: #c1b59e;
   --ink: #14181a; /* text on an accent fill */
 
   /* meaning: accent, friendly, hostile, own squad. The colour-blind palettes override these four. */

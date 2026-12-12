@@ -142,7 +142,10 @@ export function heightFn(x: number, z: number) {
   }
   // border mountains (none out to sea)
   const e = smoothstep(MAP_HALF + 4, WORLD_HALF - 8, Math.max(Math.abs(x), Math.abs(z)));
-  if (e > 0) h += e * e * t.border * smoothstep(14, 60, dr) * (1 - sea);
+  if (e > 0) {
+    const foothill = 0.22 + 0.86 * fbm(x * 0.018, z * 0.018, 3, t.seed + 35);
+    h += e * e * t.border * foothill * smoothstep(14, 60, dr) * (1 - sea);
+  }
   return h;
 }
 

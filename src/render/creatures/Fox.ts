@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { GeoAcc } from '../../world/Geo';
+import { GeoAcc, UNIT } from '../../world/Geo';
 import { loft, ring, arc, fin, plate, tri, quad, transformSince, shade, LOD, fine, type V3, type Paint } from './Sculpt';
 import { cloth, CULTURE } from './Culture';
 import type { FactionId } from '../../sim/Factions';
@@ -77,7 +77,14 @@ function withCharacterColours(look: Look7) {
 }
 
 const geo = new Map<string, THREE.BufferGeometry>();
+let packStyle = 'standard';
+export function withPack<T>(style: string, build: () => T): T {
+  const previous = packStyle;
+  packStyle = style;
+  try { return build(); } finally { packStyle = previous; }
+}
 export const once = (key: string, make: (a: GeoAcc) => void) => {
+  if (key.startsWith('fox:torso:')) key += ':' + packStyle;
   key += ':' + BODY.id + ':' + LOD.level;
   let g = geo.get(key);
   if (!g) { const a = new GeoAcc(); make(a); g = a.build(); geo.set(key, g); }
@@ -117,7 +124,7 @@ const headAt = (z: number) => {
   }
   return z > HEAD[0][0] ? HEAD[0] : HEAD[HEAD.length - 1];
 };
-export const EYE_Y = 0.192, EYE_X = 0.094, EYE_Z = -0.062;
+export const EYE_Y = 0.192, EYE_X = 0.098, EYE_Z = -0.074;
 
 const headPaint: Paint = (c, n) => {
   const [, cy, , top, bot] = headAt(c.z);
@@ -133,6 +140,37 @@ const headPaint: Paint = (c, n) => {
   if (c.z > 0.06) return n.y > 0.3 ? FOX.furD : FOX.fur;
   return n.y > 0.55 ? FOX.furL : FOX.fur;
 };
+
+/** Front-facing inlays sit on the head. Omit hidden backs and rims. */
+export function inlay(a: GeoAcc, outline: [number, number][], z: number, color: number) {
+  for (let i = 0; i < outline.length; i++) {
+    const p = outline[i], q = outline[(i + 1) % outline.length];
+    tri(a, [0, 0, z], [q[0], q[1], z], [p[0], p[1], z], color);
+  }
+}
+
+/** A sloping rim bridges the eye to the skull even when viewed edge-on. */
+export function socket(a: GeoAcc, outline: [number, number][]) {
+  inlay(a, outline, 0, FOX.dark);
+  loft(a, [outline.map(([x,y]): V3 => [x,y,0]),
+    outline.map(([x,y]): V3 => [x * 1.55,y * 1.6,0.026])],
+    (c) => c.y > 0 ? FOX.furD : FOX.fur);
+}
+
+/** Overlapping locks rooted in the cheek, with a softer underside. */
+export function ruff(a: GeoAcc, w: number, length: number) {
+  const lock = (y: number, span: number, reach: number, color: number) => {
+    const tip: V3 = [w * reach,y - 0.023,0.065];
+    const base: V3[] = [[w*0.58,y+span,-0.056],[w*1.01,y+span*0.56,-0.015],
+      [w*0.96,y-span*0.4,0.012],[w*0.58,y-span,0.016],[w*0.61,y,0.081]];
+    for (let i = 0; i < base.length; i++) tri(a, base[(i+1)%base.length], base[i], tip, color);
+  };
+  lock(0.131,0.046,length,FOX.white);
+  if (fine()) {
+    lock(0.104,0.041,length*0.9,FOX.whiteD);
+    lock(0.158,0.038,length*0.97,FOX.furL);
+  }
+}
 
 export function foxHead() {
   return once('fox:head', (a) => {
@@ -161,20 +199,20 @@ export function foxHead() {
       // mouth crease along the side of the muzzle
       if (fine()) a.box(0.044, 0.101, -0.165, 0.004, 0.005, 0.105, FOX.dark, 0.08, 0.2, 0);
       // angular cheek fur, pointing back and out
-      fin(a, [0.112, 0.15, -0.045], [0.12, 0.095, 0.02], [0.165, 0.075, 0.035], 0.03, FOX.white);
-      if (fine()) fin(a, [0.1, 0.1, -0.02], [0.085, 0.07, 0.04], [0.135, 0.045, 0.05], 0.03, FOX.white);
-      if (fine()) fin(a, [0.122, 0.17, 0.0], [0.118, 0.13, 0.06], [0.155, 0.12, 0.085], 0.025, FOX.fur);
+      ruff(a, 0.125, 1.36);
       // eye socket: a dark almond the eye sits in
       const eye = eyeOutline(0.036, 0.024);
       const from = a.pos.length / 3;
-      if (fine()) plate(a, eye.map(([x, y]): V3 => [x, y, 0]), [0, 0, -1], 0.006, FOX.dark);
-      transformSince(a, from, mat4(EYE_X, EYE_Y, EYE_Z, -0.1, -0.5, 0.1));
+      if (fine()) socket(a, eye);
+      transformSince(a, from, mat4(EYE_X, EYE_Y, EYE_Z, 0.55, -0.78, 0.1));
       // eye: amber iris, slit pupil, a highlight
       const f2 = a.pos.length / 3;
-      plate(a, eyeOutline(0.029, 0.019).map(([x, y]): V3 => [x, y, -0.006]), [0, 0, -1], 0.004, fine() ? FOX.iris : 0x8a5a20);
-      if (fine()) plate(a, [[-0.005, -0.016, -0.009], [0.005, -0.016, -0.009], [0.007, 0, -0.009], [0.005, 0.016, -0.009], [-0.005, 0.016, -0.009], [-0.007, 0, -0.009]], [0, 0, -1], 0.003, FOX.nose);
-      if (fine()) plate(a, [[0.008, 0.005, -0.011], [0.014, 0.005, -0.011], [0.014, 0.011, -0.011], [0.008, 0.011, -0.011]], [0, 0, -1], 0.002, 0xfff6e0);
-      transformSince(a, f2, mat4(EYE_X, EYE_Y, EYE_Z, -0.1, -0.5, 0.1));
+      inlay(a, eyeOutline(0.029, 0.019), -0.003, fine() ? FOX.iris : 0x8a5a20);
+      if (fine()) {
+        inlay(a, [[-0.007,-0.014],[0.007,-0.014],[0.011,0],[0.007,0.014],[-0.007,0.014],[-0.011,0]], -0.005, FOX.nose);
+        quad(a,[0.002,0.005,-0.007],[0.002,0.012,-0.007],[0.009,0.012,-0.007],[0.009,0.005,-0.007],0xfff6e0);
+      }
+      transformSince(a, f2, mat4(EYE_X, EYE_Y, EYE_Z, 0.55, -0.78, 0.1));
       // whisker spots
       if (fine()) a.box(0.036, 0.112, -0.2, 0.003, 0.012, 0.016, FOX.furD, 0, 0.3, 0);
     });
@@ -193,8 +231,8 @@ export function foxLids() {
   return once('fox:lids', (a) => {
     both(a, () => {
       const from = a.pos.length / 3;
-      plate(a, eyeOutline(0.038, 0.026).map(([x, y]): V3 => [x, y, -0.009]), [0, 0, -1], 0.004, FOX.fur);
-      transformSince(a, from, mat4(EYE_X, 0, EYE_Z, -0.1, -0.5, 0.1));
+      inlay(a, eyeOutline(0.038, 0.026), -0.009, FOX.fur);
+      transformSince(a, from, mat4(EYE_X, 0, EYE_Z, 0.55, -0.78, 0.1));
     });
   });
 }
@@ -212,7 +250,7 @@ export function foxEar(side: 1 | -1) {
     if (side < 0) transformSince(a, 0, mirrorX);
   });
 }
-export const EAR_POS: V3 = [0.072, 0.252, 0.03];
+export const EAR_POS: V3 = [0.067, 0.232, 0.03];
 
 /** Tail: three segments, each pivoting at its root and running back along +Z. */
 export function foxTail(seg: 0 | 1 | 2) {
@@ -249,6 +287,14 @@ const torsoAt = (y: number) => {
     if (y >= A[0] && y <= B[0]) { const t = (y - A[0]) / (B[0] - A[0]); return [A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]; }
   }
   return y < TORSO[0][0] ? [TORSO[0][1], TORSO[0][2]] : [TORSO[TORSO.length - 1][1], TORSO[TORSO.length - 1][2]];
+};
+
+// Lower coat, rib cage and front-to-back fullness. Keep the shoulder and
+// neck sockets in place, and shape attached straps together with the coat.
+const cut: Record<CharacterId, [number,number,number]> = {
+  fox: [1,1,1], badger: [1.12,1.04,1.14], rabbit: [1.09,0.96,0.96],
+  otter: [0.94,0.98,1], stag: [0.96,1.08,1.12], owl: [1.06,1.05,1.08],
+  squirrel: [0.92,0.95,0.91], beaver: [1.24,1,1.21],
 };
 
 export function foxTorso(faction: FactionId = 'nwc') {
@@ -307,10 +353,59 @@ export function foxTorso(faction: FactionId = 'nwc') {
       if (fine()) plate(a, [[0.13, 0.575, -0.075], [0.17, 0.575, -0.075], [0.17, 0.535, -0.07], [0.13, 0.535, -0.07]], [0, 0.3, -1], 0.012, KIT.gold, KIT.goldD);
     };
     if (BODY.look?.cloak) both(a, drape); else drape();
+    mantle(a);
     // class equipment
     BODY.look?.extras?.(a);
     // canvas backpack and bedroll
     pack(a);
+    if (BODY.id !== 'fox') {
+      const [waist,chest,depth] = cut[BODY.id];
+      for (let i=0;i<a.pos.length;i+=3) {
+        const y = a.pos[i+1];
+        const k = THREE.MathUtils.smoothstep(y,0.05,0.39);
+        const neck = 1-THREE.MathUtils.smoothstep(y,0.4,0.54);
+        const xScale = 1 + (waist+(chest-waist)*k-1)*neck;
+        const zScale = 1 + (depth-1)*neck;
+        a.pos[i] *= xScale;
+        a.pos[i+2] *= zScale;
+        const nx = a.nor[i]/xScale, ny = a.nor[i+1], nz = a.nor[i+2]/zScale;
+        const len = Math.hypot(nx,ny,nz) || 1;
+        a.nor[i] = nx/len; a.nor[i+1] = ny/len; a.nor[i+2] = nz/len;
+      }
+    }
+  });
+}
+
+/** A folded shoulder wrap with an asymmetric V-shaped bib. */
+function mantle(a: GeoAcc) {
+  const id = BODY.id;
+  const [base, light, dark] = id === 'badger' ? [0x635732, 0x93804a, 0x403925]
+    : id === 'rabbit' ? [0x913b2e, 0xb9563d, 0x60281e]
+    : id === 'otter' ? [0xb2752e, 0xd69b45, 0x77471d]
+    : id === 'stag' ? [0x65452f, 0x966746, 0x402e24]
+    : [KIT.crimson, KIT.crimsonL, KIT.crimsonD];
+  const n = fine() ? 12 : 8;
+  const wrap = (y: number, w: number, d: number, drop: number) =>
+    ring('y', [0, y, 0], w, d, n, { lift: (_i, angle) =>
+      -drop * Math.max(0, Math.cos(angle)) ** 5 + 0.019 * Math.sin(2 * angle) });
+  const edge = wrap(0.495, 0.302, 0.178, id === 'fox' ? 0.143 : 0.096);
+  loft(a, [edge, wrap(0.56, 0.216, 0.153, 0.048), wrap(0.611, 0.115, 0.105, 0.016)],
+    (c, normal) => normal.y > 0.72 ? light : c.y < 0.445 ? dark : base);
+  if (!fine()) return;
+  loft(a, [edge.map(([x,y,z]): V3 => [x * 0.996, y - 0.014, z * 0.996]), edge], id === 'fox' ? KIT.gold : dark);
+  if (id === 'fox') {
+    // Enamel shield with a three-point crown.
+    const badge: V3[] = [[-0.055,0.496,-0.174], [0,0.48,-0.18], [0.055,0.496,-0.174], [0.044,0.413,-0.186], [0,0.384,-0.19], [-0.044,0.413,-0.186]];
+    plate(a, badge, [0,0,-1], 0.009, KIT.gold);
+    const p = (x: number,y: number): V3 => [x,y,-0.197];
+    for (const x of [-0.023,0,0.023]) tri(a, p(x-0.012,0.43), p(x, x ? 0.463 : 0.475), p(x+0.012,0.43), dark);
+    quad(a,p(-0.034,0.43),p(0.034,0.43),p(0.029,0.418),p(-0.029,0.418),dark);
+  }
+  if (id === 'owl') both(a, () => {
+    for (let i = 0; i < 5; i++) {
+      const x = 0.045 + i * 0.047, z = -0.18 + 0.095 * (i / 4) ** 2;
+      fin(a, [x-0.04,0.52,z], [x+0.04,0.54,z+0.014], [x+0.085,0.36+0.027*(i%2),z-0.03], 0.022, i%2 ? light : base);
+    }
   });
 }
 
@@ -331,7 +426,11 @@ function pack(a: GeoAcc) {
   if (fine()) both(a, () => { a.box(0.165, 0.22, z0 + 0.07, 0.05, 0.14, 0.1, KIT.packD); if (fine()) a.box(0.165, 0.28, z0 + 0.07, 0.056, 0.035, 0.106, shade(KIT.packD, 0.85)); });
   const roll: V3[][] = [ring('x', [-0.18, 0.53, z0 + 0.07], 0.05, 0.05, 7), ring('x', [0.18, 0.53, z0 + 0.07], 0.05, 0.05, 7)];
   loft(a, roll, (c) => (Math.abs(c.x) > 0.11 && Math.abs(c.x) < 0.13 ? KIT.leatherD : 0x6e5a3e), { capStart: true, capEnd: true });
-  const k = BODY.look?.packScale ?? 1;
+  if (packStyle === 'radio') a.box(0.12,0.63,z0+0.08,0.012,0.48,0.012,KIT.steelD);
+  if (packStyle === 'aid') a.box(0,0.22,z0+0.17,0.13,0.13,0.025,0xe9dfc8)
+    .box(0,0.22,z0+0.185,0.035,0.106,0.01,0x28724a).box(0,0.22,z0+0.185,0.106,0.035,0.012,0x28724a);
+  if (packStyle === 'tools') a.prim(UNIT.cyl,0,0.18,z0+0.18,0.093,0.34,0.093,KIT.leatherL,0,0,Math.PI/2);
+  const k = packStyle === 'light' ? 0.6 : packStyle === 'ruck' ? 1.24 : BODY.look?.packScale ?? 1;
   // smaller packs shrink towards the shoulder blades, where the straps hold them
   if (k !== 1) transformSince(a, from, new THREE.Matrix4().makeTranslation(0, 0.46, z0).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(0, -0.46, -z0)));
 }
@@ -424,9 +523,16 @@ export function foxThigh() {
   return once('fox:thigh', (a) => {
     // dark olive trousers
     loft(a, [ring('y', [0, 0.04, 0], 0.092, 0.105, 8), ring('y', [0, -0.18, 0.005], 0.086, 0.098, 8), ring('y', [0, -0.42, 0.0], 0.068, 0.076, 8)], (_c, nn) => (nn.y > 0.5 ? KIT.trousersL : nn.z > 0.5 ? KIT.trousersD : KIT.trousers), { capStart: true, capEnd: true });
-    // olive tunic kilt: each thigh carries its half, so it swings with the stride and never clips; angular hem
-    const kilt = [ring('y', [0, 0.1, 0.0], 0.104, 0.118, 8), ring('y', [0, -0.06, 0.0], 0.11, 0.124, 8), ring('y', [0, -0.19, 0.0], 0.113, 0.128, 8, { lift: (k) => (k % 2 ? -0.03 : 0) })];
-    loft(a, kilt, (c, nn) => (nn.y > 0.4 ? KIT.kiltL : c.y < -0.2 ? KIT.kiltD : KIT.kilt), {});
+    const id = BODY.id;
+    const hem = id === 'rabbit' ? 0.31 : id === 'owl' ? 0.245 : id === 'fox' ? 0.228 : 0.177;
+    const dyed = id === 'rabbit' || id === 'fox' || id === 'owl' || id === 'otter';
+    // Split tunic: each thigh carries its half, so it swings with the stride and never clips; angular hem
+    const kilt = [ring('y', [0, 0.1, 0.0], 0.104, 0.118, 8), ring('y', [0, -0.06, 0.0], 0.11, 0.124, 8), ring('y', [0, -hem, 0.0], 0.123, 0.146, 8, { lift: (k) => (k % 2 ? (id === 'owl' ? -0.088 : -0.025) : 0) })];
+    loft(a, kilt, (c, nn) => {
+      if (!dyed) return nn.y > 0.4 ? KIT.kiltL : c.y < -0.18 ? KIT.kiltD : KIT.kilt;
+      if (id === 'fox' && c.y < -0.16) return 0xd4aa78;
+      return nn.z > 0.35 ? KIT.crimsonD : Math.abs(nn.x) > 0.8 ? KIT.crimsonL : KIT.crimson;
+    });
   });
 }
 

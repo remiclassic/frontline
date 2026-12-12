@@ -73,7 +73,14 @@ function makeNoiseTexture() {
       const v = (g(ix, iy) * (1 - tx) + g(ix + 1, iy) * tx) * (1 - ty) + (g(ix, iy + 1) * (1 - tx) + g(ix + 1, iy + 1) * tx) * ty;
       data[o + c] = Math.round(v * 255);
     }
-    data[o + 2] = 0; data[o + 3] = 255;
+    // The blue channel stores planar facets for clouds. Split each lattice
+    // square along a diagonal and interpolate within the two triangles.
+    const u = fx-ix, v = fy-iy;
+    const at = (i:number,j:number) => lat[((j % L)*L + i % L)*2];
+    const plane = u+v < 1
+      ? (1-u-v)*at(ix,iy) + u*at(ix+1,iy) + v*at(ix,iy+1)
+      : (u+v-1)*at(ix+1,iy+1) + (1-u)*at(ix,iy+1) + (1-v)*at(ix+1,iy);
+    data[o + 2] = Math.round(plane*255); data[o + 3] = 255;
   }
   const t = new THREE.DataTexture(data, NOISE_N, NOISE_N);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -103,8 +110,12 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
     // large-scale colour drift so wide open ground never reads as one flat sheet
     // both waves are far longer than the 2.5 m between terrain vertices, so they are worked out per vertex, not per pixel
     const drift = (mx_noise_float(positionLocal.xz.mul(0.018)).mul(0.1).add(mx_noise_float(positionLocal.xz.mul(0.11).add(40.0)).mul(0.06)) as any).toVarying('vDrift').mul(LOOK.detail);
-    col = col.mul(float(1).add(drift));
+    // Reuse the grain samples for broken patches of sun-dried turf and packed soil.
+    const flecks = smoothstep(0.026, 0.045, tgrain!.add(drift.mul(0.3))).mul(LOOK.detail);
+    col = col.mul(float(1).add(drift)).mul(vec3(1,1,1).add(vec3(0.13,0.065,-0.055).mul(flecks)));
   }
+  // Only the lamp glass uses HDR vertex colours in the static world batch.
+  if (kind === 'world') m.emissiveNode = vec3(2.2,1.18,0.26).mul(smoothstep(1.55,2.16,base.r));
   if (kind === 'foliage') {
     // sway grows with height above the plant's own base, so trunks stay planted
     const hgt: any = attribute('position', 'vec3').y;
@@ -154,12 +165,16 @@ const skyColor = Fn(([dir]: [any]) => {
   const st = pow(max(nz(dir.xz.div(max(y, 0).add(0.35)).mul(95)), 0), 14).mul(LOOK.stars).mul(smoothstep(0.02, 0.3, y)).mul(6);
   col = col.add(st);
   // cloud deck projected on a flat layer overhead
-  const uv = dir.xz.div(max(y, 0.0).add(0.16)).mul(0.9).add(vec2(time.mul(0.006), time.mul(0.0025)));
+  const uv = dir.xz.div(max(y, 0.0).add(0.085)).mul(1.04).add(vec2(time.mul(0.006), time.mul(0.0025)));
   // three octaves from the shared noise texture, each drifting at its own pace so the deck slowly changes shape
-  const n = nz(uv.add(vec2(time.mul(0.0011), 0))).mul(0.5).add(nz(uv.mul(2.1).sub(vec2(0, time.mul(0.0019))), 1).mul(0.25)).add(nz(uv.mul(4.4).add(vec2(time.mul(0.003), 3.7))).mul(0.125)).mul(0.62).add(0.5);
-  const thr = mix(float(0.78), float(0.26), LOOK.cover);
-  const dens = smoothstep(thr, thr.add(0.22), n).mul(smoothstep(-0.02, 0.16, y)).mul(LOOK.cloudsOn);
-  const lit = mix(LOOK.cloudShade, LOOK.cloudCol, smoothstep(thr.add(0.3), thr, n).mul(0.75).add(0.25)).add(LOOK.sunCol.mul(pow(sd, 10).mul(0.25)).mul(LOOK.sunVis));
+  const facets = (q:any): any => (texture(NOISE_TEX,q.div(NOISE_CELLS)) as any).b.mul(2).sub(1);
+  const big = facets(uv.mul(1.3).add(vec2(time.mul(0.0011), 0)));
+  const small = facets(uv.mul(3.7).sub(vec2(4, time.mul(0.0019))));
+  const detail = facets(uv.mul(7.4).add(vec2(time.mul(0.003), 3.7)));
+  const n = big.mul(0.34).add(small.mul(0.16)).add(detail.mul(0.065)).add(0.5);
+  const thr = mix(float(0.825), float(0.26), LOOK.cover);
+  const dens = smoothstep(thr, thr.add(0.012), n).mul(smoothstep(-0.02, 0.16, y)).mul(LOOK.cloudsOn);
+  const lit = mix(LOOK.cloudShade, LOOK.cloudCol, smoothstep(thr.add(0.04), thr.add(0.064), n.add(small.mul(0.1)).add(detail.mul(0.05)))).add(LOOK.sunCol.mul(pow(sd, 10).mul(0.25)).mul(LOOK.sunVis));
   col = mix(col, lit, dens.mul(0.94));
   // horizon haze
   col = mix(col, LOOK.hor, smoothstep(0.1, -0.02, y).mul(0.9));
@@ -185,7 +200,7 @@ export function makeFog() {
   const range = smoothstep(LOOK.fogNear, LOOK.fogFar, dist);
   // thinner above the valley floor: mountains keep their outline
   const h = positionWorld.y.sub(LOOK.fogBase);
-  const thin = exp(max(h, 0).mul(-0.018)).mul(0.55).add(0.45);
+  const thin = exp(max(h, 0).mul(-0.021)).mul(0.78).add(0.22);
   const factor = clamp(range.mul(mix(float(1), thin, LOOK.fogHeight)), 0, 1);
   const sd = max(dot(normalize(toFrag), LOOK.sunDir), 0);
   const col = (LOOK.fogCol as any).add((LOOK.sunCol as any).mul(pow(sd, 8).mul(0.18)).mul(LOOK.sunVis));
@@ -214,10 +229,14 @@ export function makeWater(shore: THREE.Texture | null, worldHalf: number) {
   const fres = pow(float(1).sub(max(dot(view, nW), 0)), 4);
   // depth: 0 at the shore, 1 in deep water
   const depth = shore ? clamp((texture(shore, (p as any).div(worldHalf * 2).add(0.5)) as any).r, 0, 1) : float(1);
-  const shallow = LOOK.waterCol.mul(1.35).add(vec3(0.04, 0.08, 0.06));
+  const shallow = LOOK.waterCol.mul(1.35).add(vec3(0.055, 0.14, 0.09));
   const body = mix(shallow, LOOK.waterCol.mul(0.62), smoothstep(0.0, 0.7, depth));
   const sky = mix(LOOK.hor, LOOK.mid, 0.55);
   let col: any = mix(body, sky, fres.mul(0.7)).add(w2.mul(0.02));
+  // Broken sunlight on crests, using the existing waves and weather uniforms.
+  const reflected = dot(nW, normalize(view.add(LOOK.sunDir)));
+  const glint = smoothstep(0.992, 0.999, reflected).mul(smoothstep(-0.2, 0.32, w2)).mul(LOOK.sunVis);
+  col = col.add(LOOK.sunCol.mul(glint.mul(0.65)));
   // foam where the water meets land, breathing in and out
   const lap = sin(t.mul(1.3).add(w1.mul(6))).mul(0.5).add(0.5);
   const foam = smoothstep(0.16, 0.02, depth.add(lap.mul(0.05))).mul(smoothstep(0.25, 0.6, w2.mul(0.5).add(0.5).add(lap.mul(0.3))));

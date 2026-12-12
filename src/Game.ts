@@ -173,7 +173,7 @@ export class Game {
     // It also relies on animation-frame callbacks to finish, and a tab opened in the background gets none: shaders
     // started that way would stay half-built until the tab is shown. In that case skip it and compile on first draw.
     const rafFires = await new Promise<boolean>((res) => { let hit = false; requestAnimationFrame(() => { hit = true; res(true); }); setTimeout(() => res(hit), 300); });
-    if (rafFires) { try { await Promise.race([(this.gr.renderer as any).compileAsync?.(this.gr.scene, this.gr.camera), new Promise((r) => setTimeout(r, 4000))]); } catch { /* optional */ } }
+    if (rafFires && !new URLSearchParams(location.search).has('nowarm')) { try { await Promise.race([(this.gr.renderer as any).compileAsync?.(this.gr.scene, this.gr.camera), new Promise((r) => setTimeout(r, 4000))]); } catch { /* optional */ } }
     this.gr.render();
     await nextFrame();
     this.bindInput();

@@ -1,8 +1,8 @@
 # Phase 7 visual review checkpoint
 
-Status: **waiting for approval.** Nothing below replaces the 0.6 look yet: the woodland art runs only with `?woodland`
-(game) or on `showcase.html` (dev server). The rest of the roster, faction equipment, vehicles, buildings, interface
-and audio are not started; they follow once this checkpoint is approved.
+**Current build** — [Continuous improvement log, comparisons and measured budgets](PHASE7_LOG.md).
+Woodland characters are now the default. Use `play.html?classic` for the earlier infantry models.
+The following checkpoints describe the earlier opt-in build and its measurements.
 
 All pictures are real renders captured from the running build (WebGPU, Intel Gen-12LP integrated graphics) through
 the dev server's screenshot hook. None is painted over or retouched. Concept references are in `docs/art/concepts/`.

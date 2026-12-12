@@ -11,10 +11,10 @@ const CHUNK_CELLS = 40;
 const col = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 /** Default (temperate) palette; a map definition overrides any subset. */
 const BASE_PALETTE: Record<PaletteKey, number> = {
-  grassA: 0x6c8f3c, grassB: 0x8aa648, dry: 0xa9a55c, forest: 0x4d6a33,
-  dirt: 0x9c8459, dirtDark: 0x7d6846, rock: 0x8b8474, rockHi: 0xa7a297,
+  grassA: 0x778347, grassB: 0xabba59, dry: 0xc6a35e, forest: 0x4b603e,
+  dirt: 0xbe925f, dirtDark: 0x846141, rock: 0x817972, rockHi: 0xb1a69b,
   sand: 0xb8a878, wet: 0x5f6648, fieldA: 0xc2a85a, fieldB: 0x8f9a44, fieldC: 0x7a6240,
-  hq: 0x97886a, village: 0x9d9684, depot: 0x8d8f90, farm: 0x8f7a55, trench: 0x6e5a3e, peak: 0xa7a297,
+  hq: 0xb49469, village: 0xb49b7b, depot: 0x8d8f90, farm: 0x8f7a55, trench: 0x6e5a3e, peak: 0xa7a297,
 };
 const C = {} as Record<PaletteKey, number[]>;
 const SITE_COL: Record<string, PaletteKey> = { hq: 'hq', village: 'village', blocks: 'village', compound: 'village', depot: 'depot', farm: 'farm', outpost: 'hq', ruins: 'hq' };
@@ -93,7 +93,11 @@ export class Terrain {
       if (d < p.r && C[p.key]) mix(tmp, C[p.key], smoothstep(p.r, p.r * 0.55, d + (n1 - 0.5) * 8) * 0.95);
     }
     const rd = roadDist(x, z);
-    if (rd < 6) mix(tmp, C.dirt, smoothstep(4.6, 2.2, rd + (vnoise(x * 0.4, z * 0.4, 3) - 0.5) * 1.6));
+    if (rd < 6) {
+      const edge = rd + (vnoise(x * 0.4, z * 0.4, 3) - 0.5) * 1.6;
+      mix(tmp, C.dirt, smoothstep(4.6, 2.2, edge));
+      mix(tmp, C.dirtDark, 0.36 * smoothstep(1.25, 0, Math.abs(edge - 1.55)));
+    }
     if (Math.abs(x) < 170 && Math.abs(z) < 150) {
       const td = trenchDist(x, z);
       if (td < 4.5) mix(tmp, C.trench, smoothstep(4.5, 2, td));

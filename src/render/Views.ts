@@ -12,6 +12,7 @@ import { SoldierRig } from './SoldierRig';
 import { CharacterRig } from './creatures/CharacterRig';
 import { characterMid, CLASS_CHARACTER } from './creatures/Species';
 import { WOODLAND } from './creatures/Culture';
+import { carriageWheel, coachwork } from './Coachwork';
 import { ActorBatch } from './ActorBatch';
 
 /** soldiers nearer than this use the articulated rig; beyond it the four-piece model */
@@ -123,7 +124,7 @@ class SoldierView {
     const skin = s.id % SKIN.length;
     this.look = look;
     this.cls = s.cls;
-    // woodland: the class's signature character; scouts and crew keep the 0.6 soldier until the squirrel and beaver exist
+    // Match the species used by the close-up character rig.
     const who = WOODLAND ? CLASS_CHARACTER[s.cls] : undefined;
     const fox = who ? characterMid(who, TEAMS[s.team].faction) : null;
     this.torso = new THREE.Mesh(fox?.torso ?? torsoGeo(s.team, s.cls, skin, look), sharedMat);
@@ -142,7 +143,7 @@ class SoldierView {
   }
 }
 
-class VehicleView {
+export class VehicleView {
   root = new THREE.Group();
   body: THREE.Mesh;
   wheels: THREE.Mesh[] = [];
@@ -160,6 +161,10 @@ class VehicleView {
 
   constructor(public v: Vehicle) {
     const T = TEAMS[v.home.team];
+    const body = (a: GeoAcc) => {
+      coachwork(a, v.type, T);
+      return new THREE.Mesh(a.build(), sharedMat);
+    };
     this.root.rotation.order = 'YXZ';
     const dark = 0x232527, glass = 0x2b3a44;
     if (v.type === 'rover') {
@@ -174,8 +179,8 @@ class VehicleView {
       a.box(0, 0.5, -2.14, 2.0, 0.16, 0.12, dark).box(0, 0.5, 2.1, 2.0, 0.16, 0.12, dark);
       a.box(0, 1.125, -1.35, 0.34, 0.02, 1.3, T.accent).box(0.96, 0.75, 0.3, 0.02, 0.16, 1.4, T.accent).box(-0.96, 0.75, 0.3, 0.02, 0.16, 1.4, T.accent);
       a.prim(UNIT.cyl, 0, 1.15, 2.2, 0.8, 0.26, 0.8, dark, Math.PI / 2, 0, 0);
-      this.body = new THREE.Mesh(a.build(), sharedMat);
-      const wg = cached('wheelR', () => new GeoAcc().prim(UNIT.cyl, 0, 0, 0, 0.94, 0.34, 0.94, 0x1c1c1c, 0, 0, Math.PI / 2, 0).prim(UNIT.cyl6, 0, 0, 0, 0.42, 0.36, 0.42, 0x77797a, 0, 0, Math.PI / 2, 0).build());
+      this.body = body(a);
+      const wg = cached('wheelR', () => carriageWheel(0.94, 0.34));
       for (const [x, z] of [[-1.02, -1.35], [1.02, -1.35], [-1.02, 1.35], [1.02, 1.35]]) this.addWheel(wg, x, 0.47, z);
     } else if (v.type === 'atv') {
       const a = new GeoAcc();
@@ -183,8 +188,8 @@ class VehicleView {
       a.box(0, 1.14, -0.5, 0.95, 0.06, 0.06, dark).box(0, 1.0, -0.5, 0.07, 0.3, 0.07, dark).box(0, 0.86, -1.12, 0.8, 0.05, 0.4, dark).box(0, 0.86, 1.05, 0.8, 0.05, 0.4, dark);
       a.box(0.3, 0.9, -1.1, 0.16, 0.14, 0.06, 0xf1e9c4).box(-0.3, 0.9, -1.1, 0.16, 0.14, 0.06, 0xf1e9c4).box(0, 0.8, 0, 0.98, 0.04, 0.6, T.accent);
       for (const sx of [-1, 1]) for (const sz of [-0.82, 0.82]) a.box(sx * 0.62, 0.78, sz, 0.42, 0.06, 0.8, T.vehicle);
-      this.body = new THREE.Mesh(a.build(), sharedMat);
-      const wg = cached('wheelV', () => new GeoAcc().prim(UNIT.cyl, 0, 0, 0, 0.74, 0.34, 0.74, 0x1c1c1c, 0, 0, Math.PI / 2, 0).prim(UNIT.cyl6, 0, 0, 0, 0.32, 0.36, 0.32, 0x77797a, 0, 0, Math.PI / 2, 0).build());
+      this.body = body(a);
+      const wg = cached('wheelV', () => carriageWheel(0.74, 0.34));
       for (const [x, z] of [[-0.66, -0.82], [0.66, -0.82], [-0.66, 0.82], [0.66, 0.82]]) this.addWheel(wg, x, 0.37, z);
     } else if (v.type === 'medic') {
       const a = new GeoAcc(), white = 0xe4e6e1, mark = 0x1f9c8a;
@@ -193,8 +198,8 @@ class VehicleView {
       a.box(0, 1.78, 0.85, 2.3, 1.7, 3.8, white).box(0, 2.68, -1.6, 1.0, 0.13, 0.26, 0x3fa7d6).box(0, 0.72, -3.24, 2.3, 0.2, 0.12, dark);
       for (const sx of [-1, 1]) a.box(sx * 1.16, 1.9, 0.85, 0.02, 0.95, 0.3, mark).box(sx * 1.16, 1.9, 0.85, 0.02, 0.3, 0.95, mark).box(sx * 1.16, 1.05, 0.85, 0.02, 0.16, 3.6, T.accent);
       a.box(0, 1.9, 2.76, 0.95, 0.3, 0.02, mark).box(0, 1.9, 2.76, 0.3, 0.95, 0.02, mark);
-      this.body = new THREE.Mesh(a.build(), sharedMat);
-      const wg = cached('wheelT', () => new GeoAcc().prim(UNIT.cyl, 0, 0, 0, 1.06, 0.4, 1.06, 0x1c1c1c, 0, 0, Math.PI / 2, 0).prim(UNIT.cyl6, 0, 0, 0, 0.46, 0.42, 0.46, 0x6a6c66, 0, 0, Math.PI / 2, 0).build());
+      this.body = body(a);
+      const wg = cached('wheelT', () => carriageWheel(1.06, 0.4));
       for (const z of [-2.0, 1.9]) for (const x of [-1.15, 1.15]) this.addWheel(wg, x, 0.53, z);
     } else if (v.type === 'tank') {
       const a = new GeoAcc(), trk = 0x2a2b2a;
@@ -204,7 +209,7 @@ class VehicleView {
         for (let z = -2.8; z <= 2.81; z += 1.12) a.prim(UNIT.cyl6, sx * 1.99, 0.52, z, 0.74, 0.06, 0.74, 0x4a4c48, 0, 0, Math.PI / 2, 0);
       }
       a.box(1.0, 1.2, -3.75, 0.3, 0.18, 0.08, 0xf1e9c4).box(-1.0, 1.2, -3.75, 0.3, 0.18, 0.08, 0xf1e9c4).box(0, 1.2, 3.5, 2.2, 0.5, 0.2, 0x3a3d36);
-      this.body = new THREE.Mesh(a.build(), sharedMat);
+      this.body = body(a);
       this.turret = new THREE.Group();
       this.turret.position.set(0, 1.5, -0.2);
       const tm = new THREE.Mesh(new GeoAcc().box(0, 0.42, 0.25, 2.4, 0.78, 3.0, T.vehicle).box(0, 0.42, -1.5, 1.1, 0.62, 0.5, 0x3a3d36).box(0.6, 0.86, 0.5, 0.6, 0.12, 0.6, 0x3f4338).box(-0.7, 0.9, 0.9, 0.35, 0.2, 0.5, 0x3a3d36).box(-0.9, 1.3, 1.3, 0.05, 1.1, 0.05, dark).box(0, 0.42, 1.9, 2.0, 0.5, 0.5, 0x3f4338).build(), sharedMat);
@@ -222,7 +227,7 @@ class VehicleView {
         a.box(sx * 1.05, 0.1, -0.3, 0.12, 0.12, 4.4, dark).box(sx * 1.05, 0.4, -1.5, 0.08, 0.6, 0.08, dark).box(sx * 1.05, 0.4, 0.9, 0.08, 0.6, 0.08, dark);
         a.box(sx * 1.11, 1.6, 0.2, 0.02, 1.3, 1.7, 0x191b1c).box(sx * 1.11, 2.3, -1.6, 0.02, 0.5, 0.8, glass).box(sx * 1.11, 0.95, -0.3, 0.02, 0.18, 4.2, T.accent);
       }
-      this.body = new THREE.Mesh(a.build(), sharedMat);
+      this.body = body(a);
       this.rotor = new THREE.Mesh(new GeoAcc().box(0, 0, 0, 0.3, 0.05, 11, 0x1e2022).box(0, 0, 0, 11, 0.05, 0.3, 0x1e2022).build(), sharedMat);
       this.rotor.position.set(0, 3.32, -0.2);
       this.tail = new THREE.Mesh(new GeoAcc().box(0, 0, 0, 0.04, 1.7, 0.16, 0x1e2022).box(0, 0, 0, 0.04, 0.16, 1.7, 0x1e2022).build(), sharedMat);
@@ -235,7 +240,7 @@ class VehicleView {
       a.box(0, 1.4, 0.9, 1.7, 1.15, 1.9, T.vehicle).box(0, 1.6, -0.08, 1.5, 0.5, 0.06, glass).box(0, 2.0, 0.9, 1.9, 0.08, 2.1, 0x3a3d36).box(0, 2.6, 1.4, 0.05, 1.1, 0.05, dark);
       for (const sx of [-1, 1]) a.box(sx * 1.2, 1.05, 0.4, 0.05, 0.05, 5.2, dark).box(sx * 1.26, 0.55, 0.3, 0.02, 0.2, 5.2, T.accent);
       a.box(0, 0.45, 3.4, 0.7, 0.7, 0.5, 0x2a2b2a);
-      this.body = new THREE.Mesh(a.build(), sharedMat);
+      this.body = body(a);
       this.turret = new THREE.Group();
       this.turret.position.set(0, 0.85, -1.7);
       const tm = new THREE.Mesh(new GeoAcc().box(0, 0.25, 0, 0.7, 0.5, 0.8, 0x3a3d36).box(0, 0.55, 0.35, 0.9, 0.5, 0.06, T.vehicle).build(), sharedMat);
@@ -253,8 +258,8 @@ class VehicleView {
       a.box(0, 2.75, 1.15, 2.46, 0.08, 4.4, canvas).box(1.21, 2.5, 1.15, 0.04, 0.5, 4.4, canvas).box(-1.21, 2.5, 1.15, 0.04, 0.5, 4.4, canvas);
       for (const sx of [-0.6, 0, 0.6]) a.box(sx, 1.5, 1.6, 0.55, 0.5, 0.8, sx ? 0x4a5236 : 0x6b5a3a);
       a.box(1.21, 1.4, 1.15, 0.02, 0.2, 3.4, T.accent).box(-1.21, 1.4, 1.15, 0.02, 0.2, 3.4, T.accent);
-      this.body = new THREE.Mesh(a.build(), sharedMat);
-      const wg = cached('wheelT', () => new GeoAcc().prim(UNIT.cyl, 0, 0, 0, 1.06, 0.4, 1.06, 0x1c1c1c, 0, 0, Math.PI / 2, 0).prim(UNIT.cyl6, 0, 0, 0, 0.46, 0.42, 0.46, 0x6a6c66, 0, 0, Math.PI / 2, 0).build());
+      this.body = body(a);
+      const wg = cached('wheelT', () => carriageWheel(1.06, 0.4));
       for (const z of [-2.5, 1.0, 2.4]) for (const x of [-1.2, 1.2]) this.addWheel(wg, x, 0.53, z);
     } else {
       const a = new GeoAcc();
@@ -265,8 +270,8 @@ class VehicleView {
       a.box(1.1, 1.25, -3.2, 0.3, 0.2, 0.08, 0xf1e9c4).box(-1.1, 1.25, -3.2, 0.3, 0.2, 0.08, 0xf1e9c4);
       a.box(0, 1.0, 3.04, 1.4, 0.9, 0.08, 0x3a3d36);
       for (const sx of [-1.5, 1.5]) a.box(sx, 1.05, 0.2, 0.08, 0.3, 5.2, 0x3a3d36);
-      this.body = new THREE.Mesh(a.build(), sharedMat);
-      const wg = cached('wheelA', () => new GeoAcc().prim(UNIT.cyl, 0, 0, 0, 1.14, 0.42, 1.14, 0x1c1c1c, 0, 0, Math.PI / 2, 0).prim(UNIT.cyl6, 0, 0, 0, 0.5, 0.44, 0.5, 0x6a6c66, 0, 0, Math.PI / 2, 0).build());
+      this.body = body(a);
+      const wg = cached('wheelA', () => carriageWheel(1.14, 0.42));
       for (const z of [-2.1, 0, 2.1]) for (const x of [-1.42, 1.42]) this.addWheel(wg, x, 0.57, z);
       this.turret = new THREE.Group();
       this.turret.position.set(0, 1.85, -0.3);

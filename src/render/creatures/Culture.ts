@@ -52,5 +52,5 @@ export function cloth(geo: THREE.BufferGeometry, faction: FactionId): THREE.Buff
   return n;
 }
 
-/** Woodland look switch for the Phase 7 vertical slice: `?woodland` until the art direction is approved. */
-export const WOODLAND = typeof location !== 'undefined' && new URLSearchParams(location.search).has('woodland');
+/** Keep the previous soldier art available for comparison with ?classic. */
+export const WOODLAND = typeof location === 'undefined' || !new URLSearchParams(location.search).has('classic');

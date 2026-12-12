@@ -14,4 +14,4 @@ export const ICON = {
 };
 
 /** The Frontline emblem: a chevron advancing over a horizon line inside a six-sided field marker. */
-export const EMBLEM = `<svg class="emblem" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3l25 14.500v29L32 61 7 46.500v-29z" fill="rgba(13,17,19,.72)" stroke="currentColor" stroke-width="2.200"/><path d="M17 40l15-21 15 21h-8.500L32 30.500 25.500 40z" fill="currentColor"/><path d="M15 46.500h34" stroke="currentColor" stroke-width="2.200"/></svg>`;
+export const EMBLEM = `<svg class="emblem" viewBox="0 0 64 64" aria-hidden="true"><path d="M5 9Q20 10 32 3Q44 10 59 9L56 38Q54 49 32 61Q10 49 8 38Z" fill="#72261f" stroke="currentColor" stroke-width="2"/><path d="M32 6V57Q52 46 53 37L56 12Q44 13 32 6" fill="#912f20"/><path d="M13 16L26 25H38L51 16L47 33L32 49L17 33Z" fill="currentColor"/><path d="M17 32L28 34L30 39ZM47 32L36 34L34 39ZM28 44H36L32 50" fill="#481f16"/><path d="M25 13L29 16L32 11L35 16L39 13L37 20H27Z" fill="#ffe5a8"/></svg>`;

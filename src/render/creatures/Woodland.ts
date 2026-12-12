@@ -8,7 +8,7 @@ import { loft, ring, tri, hash, shade, type V3 } from './Sculpt';
  * GeoAcc so a whole clearing merges into one draw call.
  */
 
-export const WOOD = { needle: 0x2f5a35, needleD: 0x24472b, needleL: 0x3f7040, needleTip: 0x5b8a4a, bark: 0x5a3e28, barkD: 0x3f2b1c, rock: 0x8e8676, rockL: 0xb9b1a2, rockD: 0x5f594e, moss: 0x6d7d3a, grass: 0x6a8b3c, grassD: 0x4e6e2e, grassTip: 0xb3a75a };
+export const WOOD = { needle: 0x4c6038, needleD: 0x303f2e, needleL: 0x727c3c, needleTip: 0x979544, bark: 0x5a3e28, barkD: 0x3f2b1c, rock: 0x8e8676, rockL: 0xb9b1a2, rockD: 0x5f594e, moss: 0x6d7d3a, grass: 0x6a8b3c, grassD: 0x4e6e2e, grassTip: 0xb3a75a };
 
 /** A pine: trunk plus drooping tiers, each a jagged star skirt, tilted a little at random. `lean` = fewer facets (world instances). */
 export function pine(a: GeoAcc, x: number, z: number, h: number, seed: number, lean = false) {
@@ -17,7 +17,7 @@ export function pine(a: GeoAcc, x: number, z: number, h: number, seed: number, l
   for (let i = 0; i < tiers; i++) {
     const k = i / tiers, y0 = h * (0.2 + k * 0.68), rad = r0 * (1 - k * 0.78) * (0.9 + hash(seed * 7 + i) * 0.25), drop = rad * 0.55;
     const n = lean ? 6 : 7, rot = hash(seed + i * 3) * 6.28, tilt = (hash(seed * 3 + i) - 0.5) * 0.12;
-    const apex: V3 = [x, y0 + h * 0.2, z];
+    const apex: V3 = [x, y0 + h * (i === tiers-1 ? 0.27 : 0.235), z];
     const rim: V3[] = [], inner: V3[] = [];
     for (let j = 0; j < n * 2; j++) {
       const ang = rot + (j / (n * 2)) * Math.PI * 2, out = j % 2 === 0 ? 1 : 0.72;
@@ -28,13 +28,16 @@ export function pine(a: GeoAcc, x: number, z: number, h: number, seed: number, l
     }
     const col = (c: THREE.Vector3, nn: THREE.Vector3) => {
       const lit = nn.y * 0.5 + (nn.x * -0.5 + nn.z * 0.5) * 0.35;
-      const tip = Math.hypot(c.x - x, c.z - z) > rad * 0.8;
+      const tip = lean ? i === tiers - 1 : Math.hypot(c.x - x, c.z - z) > rad * 0.8;
       return tip && lit > 0.25 ? WOOD.needleTip : lit > 0.3 ? WOOD.needleL : lit > -0.05 ? WOOD.needle : WOOD.needleD;
     };
     for (let j = 0; j < rim.length; j++) {
       const q = (j + 1) % rim.length;
-      tri(a, apex, inner[q], inner[j], col);
-      tri(a, inner[j], inner[q], rim[q], col); tri(a, inner[j], rim[q], rim[j], col);
+      if (lean) tri(a, apex, rim[q], rim[j], col);
+      else {
+        tri(a, apex, inner[q], inner[j], col);
+        tri(a, inner[j], inner[q], rim[q], col); tri(a, inner[j], rim[q], rim[j], col);
+      }
       // underside, darker, so tiers read from below
       tri(a, [x, yy(rim[j]) + drop * 0.25, z], rim[j], rim[q], WOOD.needleD);
     }
@@ -44,19 +47,19 @@ const yy = (p: V3) => p[1];
 
 /**
  * Lower levels of detail for the pine, matched to the same height and tier layout so the switch is hard to see:
- *  - level 1 (mid range): three tiers, five points each, the rim joined straight to the apex, a 4-sided trunk;
- *  - level 2 (distance): two five-sided tiers and no trunk, the silhouette and the two-tone shading only.
+ *  - level 1 (mid range): four jagged tiers on a square trunk;
+ *  - level 2 (distance): three five-sided tiers and a narrow trunk.
  * A textured billboard would cost about the same here and break the flat-shaded look, so the far tree stays geometry.
  */
 export function pineLow(a: GeoAcc, h: number, seed: number, level: 1 | 2) {
   // same tier heights as the full pine (4 tiers over 68 % of the height); the full tiers droop from an inner ring,
   // which reads narrower than a straight cone, so these are drawn at about 80 % of the full radius
-  const r0 = h * 0.24, tiers = 4, n = 5;
+  const r0 = h * 0.24, tiers = level === 1 ? 4 : 3, n = level === 1 ? 4 : 5;
   if (level === 1) loft(a, [ring('y', [0, 0, 0], h * 0.035, h * 0.035, 4, { rot: seed }), ring('y', [0, h * 0.4, 0], h * 0.024, h * 0.024, 4, { rot: seed })], (_c, nn) => (nn.x + nn.z > 0.3 ? WOOD.bark : WOOD.barkD));
   else loft(a, [ring('y', [0, 0, 0], h * 0.04, h * 0.04, 3, { rot: seed }), ring('y', [0, h * 0.3, 0], h * 0.03, h * 0.03, 3, { rot: seed })], WOOD.barkD);
   for (let i = 0; i < tiers; i++) {
-    const k = i / tiers, y0 = h * (0.2 + k * 0.68), rad = r0 * (1 - k * 0.78) * 0.82, drop = rad * 0.5;
-    const apex: V3 = [0, y0 + h * 0.2, 0], rot = hash(seed + i * 3) * 6.28;
+    const k = i / tiers, y0 = h * (0.2 + k * 0.68), rad = r0 * (1 - k * 0.78) * 0.97, drop = rad * 0.5;
+    const apex: V3 = [0, i === tiers-1 ? 0.98*h : y0+h*(0.68/tiers+0.085), 0], rot = hash(seed + i * 3) * 6.28;
     const rim: V3[] = [];
     const pts = level === 1 ? n * 2 : n;
     for (let j = 0; j < pts; j++) {
@@ -71,7 +74,7 @@ export function pineLow(a: GeoAcc, h: number, seed: number, level: 1 | 2) {
     for (let j = 0; j < rim.length; j++) {
       const q = (j + 1) % rim.length;
       tri(a, apex, rim[q], rim[j], col);
-      if (level === 1) tri(a, [0, y0 - drop * 0.3, 0], rim[j], rim[q], WOOD.needleD);
+      if (level === 1 && i === 0) tri(a, [0, y0 - drop * 0.3, 0], rim[j], rim[q], WOOD.needleD);
     }
   }
 }

@@ -26,6 +26,12 @@ export function foxViewArm(side: 1 | -1) {
   loft(a, [vb(0.05, 0.046), vb(0.16, 0.053), vb(0.3, 0.057), vb(0.42, 0.056)], (_c, n) => (n.y > 0.45 ? KIT.bootL : n.y < -0.4 ? KIT.bootD : KIT.boot), { capStart: true });
   loft(a, [ring('z', [0, 0, 0.05], 0.05, 0.047, 10), ring('z', [0, 0, 0.085], 0.052, 0.049, 10)], (_c, n) => (n.y > 0.4 ? KIT.ochreL : KIT.ochre));
   loft(a, [ring('z', [0, 0, 0.33], 0.061, 0.056, 10), ring('z', [0, 0, 0.38], 0.061, 0.056, 10)], (_c, n) => (n.y > 0.4 ? KIT.ochreL : KIT.ochre));
+  // Raised seams follow the taper, with a brass stud at each end.
+  for (const s of [-1,1]) {
+    const x = s*0.036;
+    a.box(x,0.037,0.205,0.005,0.005,0.24,KIT.bootL,-0.04);
+    for (const z of [0.108,0.302]) a.box(x,0.038+(z-0.2)*0.04,z,0.009,0.009,0.009,KIT.gold);
+  }
   acorn(a, 0, 0.054, 0.2);
   for (const z of [0.15, 0.25]) a.box(0, -0.055, z, 0.03, 0.008, 0.014, KIT.gold);
   for (let i = 0; i < 3; i++) {
@@ -33,7 +39,7 @@ export function foxViewArm(side: 1 | -1) {
     fin(a, [ox, oy, 0.05], [ox * 0.8, oy * 0.8 + 0.01, 0.06], [ox * 1.3, oy * 1.3, 0.025], 0.006, i % 2 ? FOX.fur : FOX.furD);
   }
   // red tunic sleeve over the elbow
-  loft(a, [ring('z', [0, 0, 0.4], 0.062, 0.058, 10, { jitter: 0.05, seed: 4 }), ring('z', [0, 0, 0.46], 0.07, 0.066, 10, { jitter: 0.05, seed: 5 }), ring('z', [0, 0, 0.6], 0.072, 0.068, 10)], (_c, n) => (n.y > 0.3 ? KIT.crimsonL : n.y < -0.4 ? KIT.crimsonD : KIT.crimson), { capStart: true });
+  loft(a, [ring('z', [0, 0, 0.4], 0.062, 0.058, 10, { jitter: 0.05, seed: 4 }), ring('z', [0, 0, 0.46], 0.07, 0.066, 10, { jitter: 0.05, seed: 5 }), ring('z', [0, 0, 0.56], 0.082, 0.074, 10), ring('z', [side*0.028, -0.05, 0.84], 0.098, 0.094, 10)], (_c, n) => (n.y > 0.3 ? KIT.crimsonL : n.y < -0.4 ? KIT.crimsonD : KIT.crimson), { capStart: true, capEnd: true });
   // gloved paw: broad back, three thick fingers curled round the grip, thumb along the side, leather palm pads
   loft(a, [ring('z', [0, 0.004, 0.055], 0.044, 0.036, 8), ring('z', [0, 0.008, 0.0], 0.05, 0.034, 8), ring('z', [0, 0.004, -0.05], 0.048, 0.03, 8)], (_c, n) => (n.y > 0.4 ? shade(KIT.glove, 1.3) : KIT.glove), { capStart: true, capEnd: true });
   for (let i = 0; i < 3; i++) {

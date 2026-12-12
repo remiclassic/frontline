@@ -64,7 +64,7 @@ export class Effects {
     this.bm.frustumCulled = false;
     for (let i = 0; i < MAXB; i++) this.bm.setMatrixAt(i, ZERO);
     // tracers glow: brighter than white so bloom picks them up
-    (this.tm.material as THREE.MeshBasicMaterial).color.setRGB(3.2, 2.5, 1.3);
+    (this.tm.material as THREE.MeshBasicMaterial).color.setRGB(2.35, 1.63, 0.78);
     scene.add(this.pm, this.tm, this.dm, this.bm, this.muzzleLight, this.boomLight);
   }
 
@@ -309,7 +309,7 @@ export class Effects {
       if (!this.tAlive[i]) continue;
       const o = i * 10;
       tr[o + 7] += 420 * dt;
-      const head = Math.min(tr[o + 6], tr[o + 7]), tail = Math.max(0, tr[o + 7] - 11);
+      const head = Math.min(tr[o + 6], tr[o + 7]), tail = Math.max(0, tr[o + 7] - 6.5);
       if (tail >= tr[o + 6]) { this.tAlive[i] = 0; this.tm.setMatrixAt(i, ZERO); continue; }
       const mid = (head + tail) / 2;
       this.d.set(tr[o + 3], tr[o + 4], tr[o + 5]);

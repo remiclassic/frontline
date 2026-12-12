@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
+import { cosmetic, type Look } from '../../core/Career';
 import { GeoAcc } from '../../world/Geo';
 import { loft, ring, arc, fin, plate, tri, quad, transformSince, shade, LOD, fine, type V3, type Paint } from './Sculpt';
 import { cloth, CULTURE } from './Culture';
 import type { FactionId } from '../../sim/Factions';
 import type { ClassId } from '../../config';
 import {
-  FOX, KIT, BODY, once, mat4, both, eyeOutline, withCharacter, type CharacterId, type Look7,
+  FOX, KIT, BODY, once, mat4, both, withPack, socket, ruff, inlay, eyeOutline, withCharacter, type CharacterId, type Look7,
   foxTorso, foxHead, foxUpperArm, foxForeArm, foxThigh, foxShin, leaderCarbine, foxEar, foxLids, foxTail, foxCape, foxMid,
   EAR_POS, EYE_Y, TAIL_LEN, CAPE_POS, CAPE_JOINT, CLOAK_POS, CLOAK_JOINT,
 } from './Fox';
@@ -84,6 +85,11 @@ function buildHead(def: CharacterDef) {
     if (H.noseTip !== false) loft(a, [ring('z', [0, N.y, N.z], N.w, N.h, 6, { below: N.h * 0.8 }), ring('z', [0, N.y + 0.002, N.z - 0.016], N.w * 0.65, N.h * 0.6, 6, { below: N.h * 0.5 })], N.c, { capStart: true, capEnd: true });
     eyes(a, def.eye);
     H.extras?.(a);
+    if (def.id === 'owl') return;
+    both(a, () => {
+      const w = sectionAt(H.rings, 0)[2];
+      ruff(a, w, def.id === 'badger' ? 1.26 : def.id === 'otter' ? 1.1 : 1.18);
+    });
   });
 }
 
@@ -92,17 +98,17 @@ function eyeShape(e: EyeSpec, s: number) { return e.round ? circle(e.w * s, e.h 
 function eyes(a: GeoAcc, e: EyeSpec) {
   both(a, () => {
     const from = a.pos.length / 3;
-    if (fine()) plate(a, eyeShape(e, 1.22).map(([x, y]): V3 => [x, y, 0]), [0, 0, -1], 0.006, FOX.dark);
-    transformSince(a, from, mat4(e.x, e.y, e.z, -0.05, e.ry, 0.05));
+    if (fine()) socket(a, eyeShape(e, 1.22));
+    transformSince(a, from, mat4(e.x, e.y, e.z, 0.38, e.ry, 0.05));
     const f2 = a.pos.length / 3;
-    plate(a, eyeShape(e, 1).map(([x, y]): V3 => [x, y, -0.006]), [0, 0, -1], 0.004, e.iris);
+    inlay(a, eyeShape(e, 1), -0.002, e.iris);
     if (fine()) {
-      const p = e.slit ? [[-0.005, -0.016], [0.005, -0.016], [0.007, 0], [0.005, 0.016], [-0.005, 0.016], [-0.007, 0]] : circle(Math.min(e.w, e.h) * (e.round ? 0.55 : 0.6));
-      plate(a, p.map(([x, y]): V3 => [x, y, -0.009]), [0, 0, -1], 0.003, FOX.nose);
-      const hs = Math.min(e.w, e.h) * 0.28;
-      plate(a, [[e.w * 0.25, e.h * 0.2, -0.011], [e.w * 0.25 + hs, e.h * 0.2, -0.011], [e.w * 0.25 + hs, e.h * 0.2 + hs, -0.011], [e.w * 0.25, e.h * 0.2 + hs, -0.011]], [0, 0, -1], 0.002, 0xfff6e0);
+      const p = e.slit ? [[-0.005, -0.016], [0.005, -0.016], [0.007, 0], [0.005, 0.016], [-0.005, 0.016], [-0.007, 0]] : circle(Math.min(e.w, e.h) * (e.round ? 0.68 : 0.78));
+      inlay(a, p as [number, number][], -0.004, FOX.nose);
+      const hs = Math.min(e.w, e.h) * 0.33, x = e.w * 0.12, y = e.h * 0.2;
+      quad(a,[x,y,-0.006],[x,y+hs,-0.006],[x+hs,y+hs,-0.006],[x+hs,y,-0.006],0xfff6e0);
     }
-    transformSince(a, f2, mat4(e.x, e.y, e.z, -0.05, e.ry, 0.05));
+    transformSince(a, f2, mat4(e.x, e.y, e.z, 0.38, e.ry, 0.05));
   });
 }
 
@@ -111,8 +117,8 @@ function buildLids(def: CharacterDef) {
   return once('lids', (a) => {
     both(a, () => {
       const from = a.pos.length / 3;
-      plate(a, eyeShape(e, 1.3).map(([x, y]): V3 => [x, y, -0.009]), [0, 0, -1], 0.004, FOX.fur);
-      transformSince(a, from, mat4(e.x, 0, e.z, -0.05, e.ry, 0.05));
+      inlay(a, eyeShape(e, 1.3), -0.009, FOX.fur);
+      transformSince(a, from, mat4(e.x, 0, e.z, 0.38, e.ry, 0.05));
     });
   });
 }
@@ -124,6 +130,15 @@ function buildEar(def: CharacterDef, side: 1 | -1) {
     const r = (y: number, k: number): V3[] => [[0, y, -E.d * k], [E.w * k, y, 0], [0, y, E.d * k], [-E.w * k, y, 0]];
     const out = E.outer ?? FOX.fur;
     loft(a, [r(0, 1), r(E.h * 0.55, k1), r(E.h, k2)], (c, n) => (c.y > E.h * E.tipFrom ? E.tip : n.z < -0.2 ? E.inner : out), { capEnd: [0, E.h * (E.pointed ? 1.28 : 1.1), E.d * 0.2], capStart: true });
+    if (def.id === 'rabbit') {
+      const root: V3 = [0, 0.018, -0.022], top: V3 = [0, 0.251, -0.015];
+      for (const side of [-1, 1]) {
+        const edge: V3 = [side * 0.028, 0.147, -0.009];
+        const mid: V3 = [0, 0.147, -0.019];
+        if (side > 0) quad(a, root, mid, top, edge, 0xb56953);
+        else quad(a, root, edge, top, mid, 0xc98167);
+      }
+    }
     if (side < 0) transformSince(a, 0, new THREE.Matrix4().makeScale(-1, 1, 1));
   });
 }
@@ -166,9 +181,9 @@ function lowTail(def: CharacterDef) {
 
 // ------------------------------------------------------------------------------------------------ species extras
 
-const ANTLER = 0x7a5a3a, ANTLER_TIP = 0xe0cfa8;
+const ANTLER = 0x7a5a3a, ANTLER_TIP = 0xc79256;
 function antlers(a: GeoAcc, low = false) {
-  const paint: Paint = (c) => (c.y > 0.5 ? ANTLER_TIP : ANTLER);
+  const paint: Paint = (c) => (c.y > 0.65 ? ANTLER_TIP : ANTLER);
   both(a, () => {
     if (low) {
       // mid-range model: the main beam and one fork, three-sided
@@ -177,10 +192,10 @@ function antlers(a: GeoAcc, low = false) {
       return;
     }
     const near = !fine(); // LOD1: fewer sides, no second tine
-    tube(a, [[0.05, 0.25, 0.05], [0.12, 0.36, 0.09], [0.19, 0.48, 0.07], [0.235, 0.6, 0.01], [0.25, 0.7, -0.04]], [0.02, 0.017, 0.014, 0.011, 0.006], near ? 3 : 5, paint);
+    tube(a, [[0.05, 0.25, 0.05], [0.12, 0.36, 0.09], [0.19, 0.48, 0.07], [0.235, 0.6, 0.01], [0.25, 0.7, -0.04]], [0.026, 0.022, 0.019, 0.014, 0.004], near ? 3 : 5, paint);
     // brow tine forward, a second tine back and up, the top fork
     tube(a, [[0.1, 0.33, 0.085], [0.12, 0.37, 0.0], [0.13, 0.38, -0.06]], [0.012, 0.009, 0.004], near ? 3 : 4, paint);
-    if (!near) tube(a, [[0.18, 0.46, 0.075], [0.17, 0.54, 0.11], [0.16, 0.6, 0.13]], [0.011, 0.008, 0.004], 4, paint);
+    if (!near) tube(a, [[0.18, 0.46, 0.075], [0.145, 0.54, 0.096], [0.12, 0.606, 0.073]], [0.015, 0.011, 0.004], 4, paint);
     tube(a, [[0.23, 0.58, 0.015], [0.28, 0.65, 0.04], [0.31, 0.7, 0.05]], [0.01, 0.007, 0.004], near ? 3 : 4, paint);
   });
 }
@@ -195,6 +210,17 @@ function hood(a: GeoAcc, low = false) {
   const outer = use.map(([y, w, d, z, o]) => arc([0, y, z], w, d, n, o, Math.PI * 2 - o));
   loft(a, outer, (_c, nn) => (nn.y > 0.5 ? KIT.crimsonL : KIT.crimson), { open: true });
   if (!low) {
+    const crown = outer[outer.length - 1];
+    for (let i = 0; i < crown.length - 1; i++) tri(a, crown[i+1], crown[i], [0,0.377,0.069], KIT.crimson);
+    const last = crown.length - 1;
+    quad(a, outer[3][0], outer[3][last], crown[last], crown[0], KIT.crimson);
+    tri(a, crown[0], crown[last], [0,0.377,0.069], KIT.crimson);
+    both(a, () => {
+      for (let i = 0; i < 3; i++) {
+        const p = outer[i][0], q = outer[i+1][0];
+        quad(a, p, [p[0]-0.012,p[1],p[2]-0.008], [q[0]-0.012,q[1],q[2]-0.008], q, KIT.crimsonL);
+      }
+    });
     const inner = use.map(([y, w, d, z, o]) => arc([0, y, z], w * 0.93, d * 0.93, n, o, Math.PI * 2 - o)).map((r) => r.slice().reverse());
     loft(a, inner, KIT.crimsonD, { open: true });
     // pointed peak at the back of the hood
@@ -202,16 +228,17 @@ function hood(a: GeoAcc, low = false) {
   }
 }
 
-const BEAK = 0xd9962e, TEETH = 0xe0a44a, GLASS = 0x8fc0cc;
+const BEAK = 0xd9962e, TEETH = 0xe0a44a, GLASS = 0x416578;
 
 /** Timber's pilot goggles, pushed up on the brow: a leather band round the head and two brass-rimmed lenses. */
 function goggles(a: GeoAcc) {
-  loft(a, [ring('y', [0, 0.226, 0.012], 0.121, 0.13, fine() ? 12 : 6), ring('y', [0, 0.252, 0.012], 0.114, 0.124, fine() ? 12 : 6)], KIT.leatherD, {});
+  loft(a, [ring('y', [0, 0.226, 0.012], 0.133, 0.13, fine() ? 12 : 6), ring('y', [0, 0.252, 0.012], 0.119, 0.124, fine() ? 12 : 6)], KIT.leatherD, {});
   both(a, () => {
     const ls = fine() ? 8 : 5;
-    loft(a, [ring('z', [0.046, 0.262, -0.07], 0.03, 0.028, ls), ring('z', [0.046, 0.266, -0.098], 0.027, 0.025, ls)], (_c, n) => (n.z < -0.8 ? GLASS : KIT.brass), { capStart: fine(), capEnd: true });
+    if (fine()) tri(a, [0.029,0.249,-0.129], [0.041,0.263,-0.129], [0.056,0.264,-0.129], 0xabcad3);
+    loft(a, [ring('z', [0.046, 0.245, -0.071], 0.036, 0.031, ls), ring('z', [0.046, 0.251, -0.128], 0.027, 0.025, ls)], (_c, n) => (n.z < -0.8 ? GLASS : KIT.brass), { capStart: fine(), capEnd: true });
   });
-  if (fine()) a.box(0, 0.262, -0.09, 0.02, 0.012, 0.012, KIT.brass);
+  if (fine()) a.box(0, 0.246, -0.122, 0.046, 0.012, 0.012, KIT.brass);
 }
 
 // ------------------------------------------------------------------------------------------------ class equipment
@@ -223,14 +250,28 @@ const EXTRAS: Partial<Record<CharacterId, (a: GeoAcc) => void>> = {
   badger: (a) => { egg(a, -0.09, -0.03, -0.13, KIT.olive); if (fine()) egg(a, -0.15, -0.03, -0.1, KIT.olive); },
   // Medic: a cream satchel on the left hip with a green cross (not the protected red cross)
   rabbit: (a) => {
-    a.box(-0.205, -0.06, -0.02, 0.06, 0.14, 0.15, 0xe9dfc8, 0, 0.1, 0);
-    if (fine()) a.box(-0.205, 0.0, -0.02, 0.064, 0.045, 0.155, 0xd2c6aa, 0, 0.1, 0);
-    a.box(-0.24, -0.06, -0.02, 0.006, 0.07, 0.022, 0x3f8a4a, 0, 0.1, 0).box(-0.24, -0.06, -0.02, 0.006, 0.022, 0.07, 0x3f8a4a, 0, 0.1, 0);
+    a.box(0.117, -0.068, -0.158, 0.208, 0.161, 0.078, KIT.leatherD);
+    a.box(0.117, -0.054, -0.2, 0.194, 0.132, 0.014, 0xe9dfc8);
+    a.box(0.117, -0.054, -0.21, 0.032, 0.095, 0.009, 0x28724a)
+      .box(0.117, -0.054, -0.21, 0.095, 0.032, 0.008, 0x28724a);
+    if (fine()) for (const x of [0.04,0.194]) {
+      a.box(x, -0.04, -0.213, 0.018, 0.155, 0.012, KIT.leatherD);
+      a.box(x, -0.086, -0.221, 0.023, 0.018, 0.006, KIT.gold);
+    }
   },
   // Engineer: a big wrench on the right hip, a screwdriver in the vest
   otter: (a) => {
     tube(a, [[0.21, -0.14, 0.04], [0.21, 0.08, 0.06]], [0.012, 0.012], 4, KIT.bare, true);
     a.box(0.21, 0.11, 0.06, 0.06, 0.035, 0.016, KIT.bare).box(0.21, 0.13, 0.06, 0.02, 0.03, 0.018, 0xdfe2e4);
+    if (fine()) {
+      for (const z of [-0.157, -0.18]) {
+        const loop: V3[] = Array.from({ length: 9 }, (_, i) => {
+          const t = i * Math.PI / 4;
+          return [0.154 + 0.058 * Math.sin(t), -0.072 + 0.101 * Math.cos(t), z];
+        });
+        tube(a, loop, loop.map(() => 0.013), 4, 0xca8b42, false);
+      }
+    }
     if (fine()) tube(a, [[-0.08, 0.36, -0.14], [-0.08, 0.46, -0.145]], [0.008, 0.006], 4, 0xc9b03a);
   },
   // Support: an ammunition can on the left hip and a brass-studded bandolier across the chest
@@ -268,8 +309,8 @@ const EXTRAS: Partial<Record<CharacterId, (a: GeoAcc) => void>> = {
 export const CHARACTERS: Record<CharacterId, CharacterDef> = {
   fox: null as unknown as CharacterDef, // Hawthorn is built by Fox.ts (characterKit special-cases him)
   badger: {
-    id: 'badger', name: 'Bramble', species: 'badger', role: 'Assault', cls: 'rifleman', headY: 0.53, width: 1.1, headScale: 1.12,
-    look: { sig: [0x5a2d78, 0x70409a, 0x3c1d52], fur: { fur: 0x3a3a3c, furD: 0x2a2a2c, furL: 0x4a4a4e, white: 0xe9e6df, whiteD: 0xc9c5bc }, pauldrons: false, cloak: false },
+    id: 'badger', name: 'Bramble', species: 'badger', role: 'Assault', cls: 'rifleman', headY: 0.53, width: 1.1, headScale: 1.38,
+    look: { sig: [0x5a2d78, 0x70409a, 0x3c1d52], fur: { fur: 0x3a3a3c, furD: 0x2a2a2c, furL: 0x4a4a4e, white: 0xe9e6df, whiteD: 0xc9c5bc }, pauldrons: false, cloak: false, capeLen: 0.48 },
     head: {
       rings: [[0.11, 0.16, 0.07, 0.06, 0.06], [0.07, 0.17, 0.12, 0.09, 0.09], [0.02, 0.168, 0.135, 0.095, 0.095], [-0.04, 0.16, 0.12, 0.08, 0.085], [-0.09, 0.145, 0.085, 0.058, 0.065], [-0.14, 0.13, 0.055, 0.04, 0.045], [-0.18, 0.12, 0.035, 0.028, 0.03], [-0.205, 0.117, 0.024, 0.02, 0.02]],
       capStart: [0, 0.16, 0.13], capEnd: [0, 0.115, -0.212],
@@ -283,13 +324,13 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       },
       nose: { y: 0.118, z: -0.2, w: 0.026, h: 0.018, c: 0x151010 },
     },
-    eye: { x: 0.068, y: 0.19, z: -0.07, w: 0.02, h: 0.014, round: false, ry: -0.45, iris: 0x3a2216 },
-    ears: { pos: [0.1, 0.235, 0.06], w: 0.036, d: 0.014, h: 0.04, pointed: false, rest: [0, 0, -0.35], inner: 0x2a2a2c, tip: 0xe9e6df, tipFrom: 0.62 },
+    eye: { x: 0.081, y: 0.188, z: -0.077, w: 0.024, h: 0.018, round: false, ry: -0.68, iris: 0x995728 },
+    ears: { pos: [0.09, 0.215, 0.05], w: 0.036, d: 0.014, h: 0.04, pointed: false, rest: [0, 0, -0.35], inner: 0x2a2a2c, tip: 0xe9e6df, tipFrom: 0.62 },
     tail: { segs: [[[0, 0.035], [0.06, 0.045], [0.12, 0.03]]], len: [], paint: (_s, c, n) => (c.z > 0.08 ? FOX.whiteD : n.y > 0.4 ? FOX.furL : FOX.fur) },
   },
   rabbit: {
-    id: 'rabbit', name: 'Clover', species: 'rabbit', role: 'Medic', cls: 'medic', headY: 0.56, width: 0.94, headScale: 1.08,
-    look: { sig: [0xe6dcc4, 0xf3ecda, 0xc4b89c], fur: { fur: 0xb48a5e, furD: 0x96704a, furL: 0xc89e70, white: 0xefe2cc, whiteD: 0xd6c6aa }, pauldrons: false, cloak: false },
+    id: 'rabbit', name: 'Clover', species: 'rabbit', role: 'Medic', cls: 'medic', headY: 0.56, width: 0.94, headScale: 1.28,
+    look: { sig: [0xe6dcc4, 0xf3ecda, 0xc4b89c], fur: { fur: 0xb48a5e, furD: 0x96704a, furL: 0xc89e70, white: 0xefe2cc, whiteD: 0xd6c6aa }, pauldrons: false, cloak: false, capeLen: 0.71 },
     head: {
       rings: [[0.1, 0.17, 0.065, 0.06, 0.06], [0.06, 0.18, 0.11, 0.1, 0.09], [0.0, 0.18, 0.12, 0.1, 0.1], [-0.06, 0.168, 0.105, 0.085, 0.09], [-0.11, 0.15, 0.075, 0.06, 0.068], [-0.15, 0.138, 0.05, 0.042, 0.046], [-0.175, 0.133, 0.03, 0.026, 0.028]],
       capStart: [0, 0.17, 0.12], capEnd: [0, 0.132, -0.184],
@@ -303,13 +344,13 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       nose: { y: 0.142, z: -0.178, w: 0.016, h: 0.011, c: 0xc98a8a },
       extras: (a) => { if (fine()) both(a, () => { a.box(0.012, 0.112, -0.172, 0.012, 0.016, 0.006, 0xf6f1e6); }); },
     },
-    eye: { x: 0.094, y: 0.2, z: -0.045, w: 0.024, h: 0.023, round: true, ry: -0.8, iris: 0x2a1a12 },
-    ears: { pos: [0.042, 0.27, 0.03], w: 0.046, d: 0.02, h: 0.26, pointed: false, rest: [0.1, 0.05, -0.05], inner: 0xd9a58a, tip: 0x96704a, tipFrom: 0.93 },
+    eye: { x: 0.087, y: 0.196, z: -0.073, w: 0.024, h: 0.023, round: true, ry: -0.8, iris: 0x995728 },
+    ears: { pos: [0.042, 0.253, 0.03], w: 0.046, d: 0.02, h: 0.26, pointed: false, rest: [0.17, 0.05, -0.29], inner: 0xd9a58a, tip: 0x96704a, tipFrom: 0.93 },
     tail: { segs: [[[0, 0.035], [0.035, 0.06], [0.075, 0.05]]], len: [], paint: () => FOX.white },
   },
   otter: {
-    id: 'otter', name: 'Rivet', species: 'otter', role: 'Engineer', cls: 'engineer', headY: 0.55, width: 1.0, headScale: 1.12,
-    look: { sig: [0x3f6fa8, 0x5585c0, 0x2c4f7a], fur: { fur: 0x6e4a30, furD: 0x573a25, furL: 0x84593a, white: 0xc9ad8a, whiteD: 0xb0946e }, pauldrons: false, cloak: false },
+    id: 'otter', name: 'Rivet', species: 'otter', role: 'Engineer', cls: 'engineer', headY: 0.55, width: 1.0, headScale: 1.39,
+    look: { sig: [0x3f6fa8, 0x5585c0, 0x2c4f7a], fur: { fur: 0x6e4a30, furD: 0x573a25, furL: 0x84593a, white: 0xc9ad8a, whiteD: 0xb0946e }, pauldrons: false, cloak: false, capeLen: 0.32 },
     head: {
       rings: [[0.1, 0.15, 0.07, 0.05, 0.05], [0.06, 0.16, 0.12, 0.075, 0.08], [0.0, 0.16, 0.13, 0.078, 0.085], [-0.06, 0.15, 0.12, 0.065, 0.078], [-0.11, 0.135, 0.095, 0.05, 0.062], [-0.15, 0.125, 0.07, 0.04, 0.048], [-0.175, 0.122, 0.05, 0.03, 0.035]],
       capStart: [0, 0.15, 0.12], capEnd: [0, 0.12, -0.185],
@@ -320,9 +361,9 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
         return n.y > 0.55 ? FOX.furL : FOX.fur;
       },
       nose: { y: 0.132, z: -0.178, w: 0.034, h: 0.018, c: 0x1a1210 },
-      extras: (a) => { both(a, () => { a.box(0.03, 0.112, -0.165, 0.035, 0.03, 0.035, FOX.white, 0, 0.3, 0); }); if (fine()) both(a, () => { fin(a, [0.05, 0.12, -0.16], [0.05, 0.11, -0.15], [0.1, 0.115, -0.13], 0.003, 0xe8dcc8); }); },
+      extras: (a) => { goggles(a); both(a, () => { a.box(0.03, 0.112, -0.165, 0.035, 0.03, 0.035, FOX.white, 0, 0.3, 0); }); if (fine()) both(a, () => { fin(a, [0.05, 0.12, -0.16], [0.05, 0.11, -0.15], [0.1, 0.115, -0.13], 0.003, 0xe8dcc8); }); },
     },
-    eye: { x: 0.074, y: 0.178, z: -0.075, w: 0.021, h: 0.016, round: false, ry: -0.35, iris: 0x24160e },
+    eye: { x: 0.091, y: 0.178, z: -0.091, w: 0.024, h: 0.018, round: false, ry: -0.72, iris: 0x995728 },
     ears: { pos: [0.11, 0.195, 0.045], w: 0.026, d: 0.012, h: 0.028, pointed: false, rest: [0, 0, -0.6], inner: 0x573a25, tip: 0x6e4a30, tipFrom: 2 },
     tail: {
       segs: [[[0, 0.07], [0.1, 0.066], [0.2, 0.056]], [[0, 0.056], [0.1, 0.045], [0.2, 0.034]], [[0, 0.034], [0.09, 0.022], [0.15, 0.01]]], len: [0.2, 0.2],
@@ -330,8 +371,8 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     },
   },
   stag: {
-    id: 'stag', name: 'Oak', species: 'stag', role: 'Support', cls: 'support', headY: 0.6, width: 0.97, headScale: 1.0,
-    look: { sig: [0xd8a020, 0xe8b838, 0xa87a14], fur: { fur: 0x9a6a40, furD: 0x7e5532, furL: 0xb07c4c, white: 0xe2cfa9, whiteD: 0xc8b48c }, pauldrons: false, cloak: false },
+    id: 'stag', name: 'Oak', species: 'stag', role: 'Support', cls: 'support', headY: 0.6, width: 1.1, headScale: 1.19,
+    look: { sig: [0xd8a020, 0xe8b838, 0xa87a14], fur: { fur: 0x9a6a40, furD: 0x7e5532, furL: 0xb07c4c, white: 0xe2cfa9, whiteD: 0xc8b48c }, pauldrons: false, cloak: false, capeLen: 0.39, packScale: 1.18 },
     head: {
       rings: [[0.1, 0.17, 0.06, 0.06, 0.06], [0.06, 0.18, 0.095, 0.09, 0.085], [0.0, 0.178, 0.105, 0.092, 0.09], [-0.06, 0.165, 0.09, 0.075, 0.08], [-0.12, 0.145, 0.065, 0.055, 0.062], [-0.18, 0.128, 0.048, 0.042, 0.046], [-0.23, 0.118, 0.036, 0.032, 0.034], [-0.26, 0.114, 0.026, 0.024, 0.024]],
       capStart: [0, 0.17, 0.115], capEnd: [0, 0.112, -0.27],
@@ -346,12 +387,12 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       nose: { y: 0.118, z: -0.262, w: 0.024, h: 0.016, c: 0x1a1210 },
       extras: (a) => antlers(a),
     },
-    eye: { x: 0.084, y: 0.198, z: -0.05, w: 0.026, h: 0.018, round: false, ry: -0.7, iris: 0x2a1a12 },
+    eye: { x: 0.082, y: 0.195, z: -0.071, w: 0.026, h: 0.018, round: false, ry: -1.02, iris: 0x995728 },
     ears: { pos: [0.085, 0.225, 0.06], w: 0.042, d: 0.014, h: 0.14, pointed: true, rest: [0.05, 0.2, -0.85], inner: 0xe2cfa9, tip: 0x7e5532, tipFrom: 0.9 },
     tail: { segs: [[[0, 0.028], [0.05, 0.048], [0.1, 0.038]]], len: [], paint: (_s, _c, n) => (n.y < 0.2 ? FOX.white : FOX.fur) },
   },
   owl: {
-    id: 'owl', name: 'Wisp', species: 'owl', role: 'Recon', cls: 'marksman', headY: 0.53, width: 1.02, headScale: 1.08,
+    id: 'owl', name: 'Wisp', species: 'owl', role: 'Recon', cls: 'marksman', headY: 0.53, width: 1.02, headScale: 1.28,
     look: { sig: [0x5a6a2c, 0x6e7f38, 0x3f4b1e], fur: { fur: 0x8c7a5c, furD: 0x6e5e44, furL: 0xa08e6c, white: 0xe8dcc0, whiteD: 0xccbf9f }, pauldrons: false, cloak: true },
     head: {
       rings: [[0.11, 0.17, 0.08, 0.07, 0.07], [0.07, 0.18, 0.12, 0.11, 0.1], [0.01, 0.18, 0.13, 0.115, 0.11], [-0.05, 0.175, 0.12, 0.1, 0.1], [-0.085, 0.17, 0.095, 0.08, 0.08]],
@@ -374,7 +415,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     tail: { segs: [[[0, 0.05], [0.07, 0.07], [0.13, 0.075]]], len: [], flat: 0.3, paint: (_s, c) => (c.z > 0.1 ? FOX.furD : FOX.fur) },
   },
   squirrel: {
-    id: 'squirrel', name: 'Acorn', species: 'red squirrel', role: 'Scout', cls: 'scout', headY: 0.53, width: 0.92, headScale: 1.14,
+    id: 'squirrel', name: 'Acorn', species: 'red squirrel', role: 'Scout', cls: 'scout', headY: 0.53, width: 0.92, headScale: 1.32,
     look: {
       sig: [0x2a7f78, 0x379a92, 0x1b5651], fur: { fur: 0x86664a, furD: 0x684c36, furL: 0xa0805e, white: 0xeadcc4, whiteD: 0xcfbea2 }, pauldrons: false, cloak: false,
       // a shoulder cape and a small pack, so nothing hides the tail; a light leather vest instead of the olive one
@@ -397,8 +438,8 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
         if (fine()) a.box(0, 0.116, -0.146, 0.016, 0.014, 0.006, 0xf3ead8);
       },
     },
-    eye: { x: 0.083, y: 0.195, z: -0.052, w: 0.027, h: 0.027, round: true, ry: -0.7, iris: 0x1c120c },
-    ears: { pos: [0.07, 0.255, 0.04], w: 0.034, d: 0.014, h: 0.085, pointed: true, rest: [0.08, 0.15, -0.2], scale: [1, 1.15, 1], inner: 0xd9a68a, tip: 0x5a2c16, tipFrom: 0.68 },
+    eye: { x: 0.084, y: 0.194, z: -0.068, w: 0.027, h: 0.027, round: true, ry: -0.8, iris: 0x995728 },
+    ears: { pos: [0.067, 0.238, 0.04], w: 0.034, d: 0.014, h: 0.085, pointed: true, rest: [0.08, 0.15, -0.2], scale: [1, 1.15, 1], inner: 0xd9a68a, tip: 0x5a2c16, tipFrom: 0.68 },
     tail: {
       // the huge tail curls up behind the head: three thick segments, the last turning forward over the crown
       segs: [[[0, 0.055], [0.15, 0.1], [0.3, 0.125]], [[0, 0.125], [0.25, 0.14], [0.5, 0.13]], [[0, 0.13], [0.14, 0.115], [0.28, 0.05]]], len: [0.3, 0.5],
@@ -410,7 +451,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     },
   },
   beaver: {
-    id: 'beaver', name: 'Timber', species: 'beaver', role: 'Vehicle Crew', cls: 'crewman', headY: 0.52, width: 1.12, headScale: 1.16,
+    id: 'beaver', name: 'Timber', species: 'beaver', role: 'Vehicle Crew', cls: 'crewman', headY: 0.52, width: 1.12, headScale: 1.42,
     look: {
       sig: [0xb4552a, 0xcc6c3a, 0x84391c], fur: { fur: 0x6a4128, furD: 0x52301c, furL: 0x80523a, white: 0xa88464, whiteD: 0x8e6c50 }, pauldrons: false, cloak: false,
       // a short work cape that stays clear of a vehicle seat; canvas mechanic's vest, heavy tan gloves, reinforced trousers
@@ -432,7 +473,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
         goggles(a);
       },
     },
-    eye: { x: 0.078, y: 0.192, z: -0.062, w: 0.019, h: 0.014, round: false, ry: -0.4, iris: 0x24160e },
+    eye: { x: 0.091, y: 0.189, z: -0.081, w: 0.024, h: 0.018, round: false, ry: -0.73, iris: 0x995728 },
     ears: { pos: [0.108, 0.215, 0.05], w: 0.025, d: 0.012, h: 0.026, pointed: false, rest: [0, 0, -0.5], inner: 0x52301c, tip: 0x6a4128, tipFrom: 2 },
     tail: {
       // the flat paddle: a short broad root hanging down behind, then the scaly paddle trailing back near the ground
@@ -453,28 +494,73 @@ export const CLASS_CHARACTER: Partial<Record<ClassId, CharacterId>> = { leader: 
 export const FOX_INFO = { id: 'fox' as CharacterId, name: 'Hawthorn', species: 'red fox', role: 'Squad Leader', cls: 'leader' as ClassId, sig: [0x9c2a22, 0xb8372c, 0x6e1c17] as [number, number, number] };
 export const characterLabel = (id: CharacterId) => (id === 'fox' ? FOX_INFO : CHARACTERS[id]);
 
+// Preserve the species palette on capes and fur. Career dyes affect the
+// underlying cloth and leather only. Never mutate a shared source geometry.
+const dyed = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
+export function dyeUniform(g: THREE.BufferGeometry, style?: string) {
+  if (!style || style === 'standard') return g;
+  const palette = cosmetic('uniform', style).colors;
+  if (!palette) return g;
+  let variants = dyed.get(g);
+  if (!variants) dyed.set(g, variants = new Map());
+  const old = variants.get(style);
+  if (old) return old;
+  const out = g.clone(), c = out.getAttribute('color');
+  const shades = [KIT.olive, KIT.oliveL, KIT.oliveD, KIT.kilt, KIT.trousers, KIT.leather, KIT.pack, KIT.packD]
+    .map((hex,i) => [new THREE.Color(hex), new THREE.Color(palette[i >= 4 ? 1 : 0]).multiplyScalar(i === 1 ? 1.25 : i === 2 || i === 7 ? 0.75 : 1)]);
+  const sample = new THREE.Color();
+  for (let i = 0; i < c.count; i++) {
+    sample.fromBufferAttribute(c, i);
+    for (const [src, dest] of shades) {
+      if (Math.abs(src.r-sample.r)+Math.abs(src.g-sample.g)+Math.abs(src.b-sample.b) < 0.0001) {
+        c.setXYZ(i,dest.r,dest.g,dest.b);
+        break;
+      }
+    }
+  }
+  variants.set(style,out);
+  return out;
+}
+
+function headwear(head: THREE.BufferGeometry, style?: string) {
+  if (!style || style === 'standard') return head;
+  return once('hat:' + style, (a) => {
+    a.pos = Array.from(head.attributes.position.array);
+    a.nor = Array.from(head.attributes.normal.array);
+    a.col = Array.from(head.attributes.color.array);
+    const y = BODY.id === 'owl' ? 0.313 : BODY.id === 'otter' ? 0.248 : 0.26;
+    const beret = style === 'beret', wide = style === 'boonie';
+    const rim = wide ? 0.192 : 0.136;
+    loft(a, [ring('y',[0,y,0],rim,rim,10), ring('y',[0,y+0.012,0],0.129,0.126,10),
+      ring('y',[beret ? 0.025 : 0,y+0.052,0],beret ? 0.146 : 0.099,0.106,10)],
+      beret ? KIT.crimsonD : KIT.olive, {capStart:true,capEnd:[0,y+0.067,0]});
+    if (!wide && !beret) a.box(0,y+0.003,-0.13,0.16,0.012,style === 'visor' ? 0.14 : 0.086,style === 'visor' ? KIT.steelD : KIT.oliveD,0.1);
+    a.box(-0.042,y+0.031,-0.114,0.025,0.023,0.01,KIT.gold);
+  });
+}
+
 /**
  * Every part of a character for one level of detail (0 hero, 1 near), cached, with how the rig mounts them. `faction`
  * only sets the shoulder patch; `uniform` is the optional full faction-uniform override.
  */
-export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId = 'nwc', uniform = false) {
+export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId = 'nwc', uniform = false, look?: Look | null) {
   const def = id === 'fox' ? null : CHARACTERS[id];
   const was = LOD.level;
   LOD.level = level;
-  const f = (g: THREE.BufferGeometry) => (uniform ? cloth(g, faction) : g);
+  const f = (g: THREE.BufferGeometry) => uniform ? cloth(g, faction) : dyeUniform(g, look?.uniform);
   try {
     return withCharacter(id, def?.look ?? null, () => {
-      const body = { torso: f(foxTorso(faction)), upperArm: f(foxUpperArm()), foreArm: f(foxForeArm()), thigh: foxThigh(), shin: foxShin(), gun: leaderCarbine(), cape: [f(foxCape(0)), f(foxCape(1))] };
+      const body = { torso: f(withPack(look?.pack ?? 'standard', () => foxTorso(faction))), upperArm: f(foxUpperArm()), foreArm: f(foxForeArm()), thigh: f(foxThigh()), shin: foxShin(), gun: leaderCarbine(), cape: [f(foxCape(0)), f(foxCape(1))] };
       const cloak = !!def?.look.cloak;
       const mount = { capePos: cloak ? CLOAK_POS : CAPE_POS, capeJoint: cloak ? CLOAK_JOINT : CAPE_JOINT, capeRoll: cloak ? 0 : 0.06 };
-      if (!def) return { ...body, ...mount, head: foxHead(), ears: [foxEar(1), foxEar(-1)], lids: foxLids(), tail: [foxTail(0), foxTail(1), foxTail(2)], earPos: EAR_POS, earRest: [0, 0, 0] as V3, earScale: [1.15, 1.3, 1.15] as V3, eyeY: EYE_Y, tailLen: TAIL_LEN, tailBias: [0, 0, 0] as V3, headY: 0.56, width: 1, headScale: 1 };
+      if (!def) return { ...body, ...mount, head: headwear(foxHead(), look?.helmet), ears: [foxEar(1), foxEar(-1)], lids: foxLids(), tail: [foxTail(0), foxTail(1), foxTail(2)], earPos: EAR_POS, earRest: [0, 0, 0] as V3, earScale: [1.15, 1.3, 1.15] as V3, eyeY: EYE_Y, eyeHeight: 0.026, tailLen: TAIL_LEN, tailBias: [0, 0, 0] as V3, headY: 0.56, width: 1, headScale: 1.24 };
       return {
         ...body, ...mount,
-        head: buildHead(def), lids: buildLids(def),
+        head: headwear(buildHead(def), look?.helmet), lids: buildLids(def),
         ears: def.ears ? [buildEar(def, 1), buildEar(def, -1)] : [],
         tail: def.tail.segs.map((_s, i) => buildTail(def, i)),
         earPos: def.ears?.pos ?? ([0, 0, 0] as V3), earRest: def.ears?.rest ?? ([0, 0, 0] as V3), earScale: def.ears?.scale ?? ([1, 1, 1] as V3),
-        eyeY: def.eye.y, tailLen: def.tail.len, tailBias: def.tail.bias ?? ([0, 0, 0] as V3), headY: def.headY, width: def.width, headScale: def.headScale,
+        eyeY: def.eye.y, eyeHeight: def.eye.h * 1.3, tailLen: def.tail.len, tailBias: def.tail.bias ?? ([0, 0, 0] as V3), headY: def.headY, width: def.width, headScale: def.headScale,
       };
     });
   } finally { LOD.level = was; }

@@ -38,13 +38,15 @@ export class CharacterRig extends SoldierRig {
   /** for the showcase: hold an expression or a gesture regardless of the simulation */
   force: { ears?: number; lids?: number; cheer?: number } = {};
 
-  constructor(s: Soldier, look: Look | null, faction: FactionId = TEAMS[s.team].faction, private uniform = false, character: CharacterId = CLASS_CHARACTER[s.cls] ?? 'fox') {
-    const kit = characterKit(character, 0, faction, uniform);
-    super(s, look, kit);
+  constructor(s: Soldier, private wardrobe: Look | null, faction: FactionId = TEAMS[s.team].faction, private uniform = false, character: CharacterId = CLASS_CHARACTER[s.cls] ?? 'fox') {
+    const kit = characterKit(character, 0, faction, uniform, wardrobe);
+    super(s, wardrobe, kit);
     this.kit = kit;
     this.character = character;
     this.faction = faction;
     this.seed = s.id;
+    this.blinkIn = 1 + hash(s.id + 1) * 3;
+    this.earIn = [1 + hash(s.id + 5) * 4, 2 + hash(s.id + 9) * 5];
     // the neck sits lower in the collar than the 0.6 head; the crown stays at about 1.75 m (§2)
     this.head.position.y = kit.headY;
     this.head.scale.setScalar(kit.headScale);
@@ -77,7 +79,7 @@ export class CharacterRig extends SoldierRig {
   setLod(level: 0 | 1) {
     if (level === this.lod) return;
     this.lod = level;
-    const k = characterKit(this.character, level, this.faction, this.uniform);
+    const k = characterKit(this.character, level, this.faction, this.uniform, this.wardrobe);
     (this.spine.children[0] as THREE.Mesh).geometry = k.torso;
     this.head.geometry = k.head; this.gun.geometry = k.gun; this.lids.geometry = k.lids;
     for (let i = 0; i < 2; i++) { this.armU[i].geometry = k.upperArm; this.armL[i].geometry = k.foreArm; this.legU[i].geometry = k.thigh; this.legL[i].geometry = k.shin; this.cape[i].geometry = k.cape[i]; }
@@ -95,20 +97,41 @@ export class CharacterRig extends SoldierRig {
     const br = Math.sin(t * (1.6 + sk * 2.2) + this.seed) * (0.012 + sk * 0.01);
     this.spine.children[0].scale.set(this.kit.width * (1 + br * 0.6), 1, 1 + br);
 
+    // Keep foot contacts and the underlying gait phase. Broad characters
+    // transfer more weight across the shoulders, scouts rebound on each step.
+    const quick = this.character === 'rabbit' || this.character === 'squirrel';
+    const heavy = this.character === 'beaver' || this.character === 'badger' || this.character === 'stag';
+    if (!down && !firing && !hurt && s.reloadT <= 0) {
+      const weight = mv * (1-flat);
+      const rock = Math.sin(s.walkPhase) * weight * (heavy ? 0.049 : quick ? -0.018 : 0.013);
+      this.spine.rotation.z += rock;
+      this.head.rotateZ(-rock*0.65);
+      if (quick) this.spine.rotation.x += Math.cos(s.walkPhase*2)*weight*0.036;
+    }
     // ---- face (near only)
     if (this.detail > 0) {
+      // Brief glances between actions. The owl turns farther, the smaller scouts
+      // move faster. The parent rig restores the base orientation every frame.
+      const owl = this.character === 'owl';
+      const phase = t * (quick ? 1.6 : 1.04) + this.seed * 2.17;
+      const restWeight = down || firing || hurt || s.reloadT > 0 ? 0 : (1 - mv) * (1 - flat);
+      const glance = restWeight * Math.pow(Math.max(0, Math.sin(phase)), 4) * Math.sin(phase * 0.48);
+      this.head.rotateY(glance * (owl ? 0.57 : quick ? 0.29 : 0.18));
+      this.head.rotateZ(glance * (owl ? -0.16 : 0.06));
+      this.head.rotateX(restWeight * Math.sin(phase * 1.5) * 0.022);
       this.blinkIn -= dt;
       if (this.blinkIn <= 0) { this.blinkT = 0.13; this.blinkIn = 2 + hash(this.seed + Math.floor(t)) * 4; }
       this.blinkT = Math.max(0, this.blinkT - dt);
-      // at rest the lids sit a little low: the steady, narrowed look of the reference
-      const rest = 0.26;
+      // The sculpted brow carries the resting expression.
+      const rest = 0;
       let lid = this.blinkT > 0 ? rest + (1 - rest) * Math.sin((this.blinkT / 0.13) * Math.PI) : rest;
       if (down) lid = Math.max(lid, s.state === 'dead' ? 1 : 0.55);
       else if (hurt) lid = Math.max(lid, 0.35);
       else if (firing) lid = Math.max(lid, 0.2); // squint along the sights
       if (this.force.lids !== undefined) lid = this.force.lids;
+      this.lids.position.y = this.kit.eyeY + (1 - lid) * this.kit.eyeHeight;
       this.lids.scale.y = Math.max(0.01, lid);
-      this.lids.visible = true;
+      this.lids.visible = lid > 0.035;
     } else this.lids.visible = false;
 
     // ---- ears: alert and forward; flick now and then; flatten when firing, hurt or down
@@ -129,7 +152,8 @@ export class CharacterRig extends SoldierRig {
 
     // ---- tail: hangs back and down, lifts with speed, sways, counter-swings with the stride
     this.tailK = damp(this.tailK, down ? 0 : Math.min(1, mv + sk * 0.5), 3, dt);
-    const sway = Math.sin(t * 2.4 + this.seed) * (0.18 - this.tailK * 0.08), stride = Math.sin(s.walkPhase) * 0.32 * mv;
+    const tempo = this.character === 'squirrel' ? 3.4 : this.character === 'beaver' ? 1.35 : 2.4;
+    const sway = Math.sin(t * tempo + this.seed) * (0.18 - this.tailK * 0.08), stride = Math.sin(s.walkPhase) * 0.32 * mv;
     const base = down ? 1.35 : 0.95 - this.tailK * 0.55 + (flat > 0.5 ? 0.45 : 0);
     const tb = this.kit.tailBias;
     this.tail[0].rotation.set(base + tb[0], sway * 0.6 - stride, 0);

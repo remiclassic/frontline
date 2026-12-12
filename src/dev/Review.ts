@@ -1,0 +1,190 @@
+import * as THREE from 'three/webgpu';
+import { Game } from '../Game';
+import { VEHICLE_SPECS, Vehicle, type VehicleType } from '../sim/Vehicle';
+import { VehicleView } from '../render/Views';
+import { buildModels } from '../render/ViewModel';
+import { characterViewArm } from '../render/creatures/FirstPerson';
+import { CLASS_CHARACTER, characterKit } from '../render/creatures/Species';
+import { sharedMat } from '../world/Geo';
+import { MAP, BRIDGE } from '../world/Layout';
+import { TIME_IDS, WEATHER_IDS } from '../config';
+
+// x, ground-relative eye height, z, heading and pitch, in radians.
+type View = [number, number, number, number, number];
+const views: Record<string, [string, View]> = {
+  camp: ['valley', [-268,2.1,10,1.57,0.02]],
+  village: ['valley', [-57,6,10,-1.12,0.06]],
+  tower: ['valley', [-235,2.7,37,0.78,0.2]],
+  bridge: ['valley', [0,5,-72,0,-0.12]],
+  woods: ['valley', [-65,6,20,-1.12,-0.04]],
+  mountains: ['alpine', [-160,16,-55,0.52,0.04]],
+  harbour: ['medcoast', [92,23,178,-0.55,-0.16]],
+  factory: ['valley', [118,12,55,-1.28,-0.1]],
+};
+const params = new URLSearchParams(location.search);
+const scene = params.get('scene') || 'camp';
+const panel = document.getElementById('review')!;
+const canvas = document.querySelector('canvas')!;
+const clean = params.has('clean');
+document.body.classList.toggle('clean', clean);
+function select(key: string, values: string[], current: string) {
+  const input = document.createElement('select');
+  input.setAttribute('aria-label', key);
+  values.forEach(v => input.add(new Option(v,v,false,v === current)));
+  input.onchange = () => {
+    params.set(key,input.value);
+    if (key === 'scene') for (const k of ['map','view','item']) params.delete(k);
+    location.search = params.toString();
+  };
+  panel.append(input);
+}
+select('scene', [...Object.keys(views),'battle','deploy','play','vehicles','equipment'], scene);
+const link = document.createElement('a');
+link.href = 'showcase.html'; link.textContent = 'Character studio'; panel.append(link);
+
+async function landscape() {
+  const [map, preset] = views[scene] ?? views.village;
+  if (!params.has('map')) params.set('map',map);
+  history.replaceState(null,'','?' + params);
+  const game = new Game(canvas);
+  await game.boot();
+  const gr = game.gr;
+  const quality = params.get('quality') || 'high';
+  if (quality === 'low' || quality === 'medium' || quality === 'high' || quality === 'ultra') game.settings.data.quality = quality;
+  game.settings.data.dynRes = false;
+  const scale = Number(params.get('scale') || 1);
+  game.settings.data.renderScale = Number.isFinite(scale) ? THREE.MathUtils.clamp(scale,0.5,1) : 1;
+  gr.applyQuality();
+  gr.resize();
+  const size = params.get('size') === '20' ? 20 : 12;
+  if (scene === 'battle') game.startBench(size, 1e9);
+  if (params.has('hud')) panel.hidden = true;
+  if (scene === 'deploy' || scene === 'play') {
+    game.input.fakeLock = true;
+    game.battle = {...game.battle, map:MAP.id, teamSize:size};
+    game.startMatch(false,true);
+    if (scene === 'play') game.deploy();
+  } else {
+    const v = params.get('view')?.split(',').map(Number);
+    const [x,h,z,yaw,pitch] = v?.length === 5 && v.every(Number.isFinite) ? v : preset;
+    const px = scene === 'bridge' && !v ? BRIDGE.x : x;
+    game.fixedCam = {x:px,y:game.terrain.heightAt(px,z)+h,z,yaw,pitch};
+    document.getElementById('ui')!.style.display = 'none';
+  }
+  const time = TIME_IDS.find(t => t === params.get('time')) ?? 'afternoon';
+  const weather = WEATHER_IDS.find(w => w === params.get('weather')) ?? 'clear';
+  gr.setEnvironment(time,weather,MAP.lighting,MAP.weather.precip);
+  select('time',TIME_IDS,time); select('weather',WEATHER_IDS,weather);
+  select('quality',['low','medium','high','ultra'],quality);
+  const stats = document.createElement('div'); panel.append(stats);
+  const report = () => {
+    const {width,height} = canvas;
+    const data = {scene, map: MAP.id, size, backend:gr.backend, quality, width, height, dpr:devicePixelRatio,
+      calls: gr.frameCalls, triangles:gr.frameTris, geometry:gr.renderer.info.memory.geometries, animationMs:game.animMs};
+    stats.textContent = [data.backend, width+'×'+height, data.calls+' draws',data.triangles+' triangles'].join(' · ');
+    return data;
+  };
+  Object.assign(window,{review:{game,report}});
+  if (params.has('step')) {
+    // Fixed simulation steps for structural comparisons only. Virtual clocks cannot measure FPS.
+    const g = game as unknown as { last: number; frame(t:number):void };
+    gr.renderer.setAnimationLoop(null);
+    await new Promise(resolve => setTimeout(resolve, 450));
+    let t = performance.now();
+    g.last = t;
+    const steps = THREE.MathUtils.clamp(Number(params.get('frames')) || 5,1,120);
+    for (let i = 0; i < steps; i++) {
+      (gr.renderer as any)._nodes?.nodeFrame?.update?.();
+      g.frame(t += 1000/60);
+    }
+    // Keep a copy of the last frame when a headless window resizes after stepping.
+    const still = new Image();
+    still.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none';
+    still.src = canvas.toDataURL();
+    canvas.after(still);
+    console.info('ART_REVIEW',JSON.stringify(report()));
+  } else {
+    setInterval(report,500);
+    if (params.has('timing')) {
+      const samples: number[][] = [];
+      let first = 0, gpuStart = 0;
+      const read = (now:number) => {
+        if (!first) { first = now; gpuStart = gr.gpuSamples.length; }
+        samples.push([game.frameMs,game.animMs]);
+        if (samples.length === 120) {
+          const mean = (i:number) => samples.reduce((n,row)=>n+row[i],0)/samples.length;
+          const gpu = gr.gpuSamples.slice(gpuStart);
+          console.info('ART_TIMING', JSON.stringify({...report(),frames:samples.length, elapsedMs:now-first, cpuMean:mean(0),
+            animMean:mean(1),gpuMean:gpu.length ? gpu.reduce((a,b)=>a+b,0)/gpu.length : null, gpuCount:gpu.length,
+            heapMB:(performance as any).memory?.usedJSHeapSize/1048576}));
+          samples.length = 0; first = 0;
+        }
+        requestAnimationFrame(read);
+      };
+      setTimeout(()=>requestAnimationFrame(read),2000);
+    }
+  }
+}
+
+async function gallery() {
+  const renderer = new THREE.WebGPURenderer({canvas,antialias:true,forceWebGL:params.has('webgl')});
+  await renderer.init();
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const world = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32,1,0.01,100);
+  world.background = new THREE.Color(0x48494a);
+  const sun = new THREE.DirectionalLight(0xffdfaf,2.7), rim = new THREE.DirectionalLight(0xffe9ce,2.0);
+  sun.position.set(3,5,-3); rim.position.set(-2,3,3);
+  world.add(sun,rim,new THREE.HemisphereLight(0xdeedff,0x9a795b,1.65));
+  let vehicle: VehicleView | undefined;
+  const subject = new THREE.Group();
+  if (scene === 'vehicles') {
+    const types = Object.keys(VEHICLE_SPECS) as VehicleType[];
+    const type = types.find(k=>k === params.get('item')) ?? 'truck';
+    select('item',types,type);
+    for (const key of ['motion','damage']) {
+      const label = document.createElement('label'), toggle = document.createElement('input');
+      toggle.type = 'checkbox'; toggle.checked = params.has(key);
+      toggle.onchange = () => {
+        if (toggle.checked) params.set(key,'1'); else params.delete(key);
+        location.search = params.toString();
+      };
+      label.append(toggle,key); panel.append(label);
+    }
+    vehicle = new VehicleView(new Vehicle(0,{x:0,z:0,yaw:0,team:0,type}));
+    subject.add(vehicle.root);
+    if (params.has('damage')) vehicle.body.material = new THREE.MeshStandardMaterial({vertexColors:true,color:0x564237});
+  } else {
+    const models = buildModels();
+    const items = new Map<string,THREE.Object3D>(Object.entries(models).map(([name,model])=>[name,model.mesh]));
+    for (const id of Object.values(CLASS_CHARACTER)) {
+      items.set(id+' bracer',new THREE.Mesh(characterViewArm(id,1),sharedMat));
+      items.set(id+' kit',new THREE.Mesh(characterKit(id,0).torso,sharedMat));
+    }
+    const item = params.get('item') || 'fox kit';
+    select('item',[...items.keys()],item);
+    subject.add(items.get(item) ?? items.get('fox kit')!);
+  }
+  const box = new THREE.Box3().setFromObject(subject);
+  const centre = box.getCenter(new THREE.Vector3()), radius = box.getSize(new THREE.Vector3()).length()/2;
+  world.add(subject);
+  let angle = Number(params.get('angle') ?? 0.85), elevation = 0.24, zoom = 1;
+  canvas.onpointerdown = e => canvas.setPointerCapture(e.pointerId);
+  canvas.onpointermove = e => { if (e.buttons) {angle -= e.movementX*0.01; elevation = THREE.MathUtils.clamp(elevation+e.movementY*0.008,-1.45,1.45);} };
+  canvas.onwheel = e => { zoom = THREE.MathUtils.clamp(zoom*Math.exp(e.deltaY*0.001),0.3,3); };
+  const resize = () => {renderer.setSize(innerWidth,innerHeight); camera.aspect = innerWidth/innerHeight;camera.updateProjectionMatrix();};
+  window.onresize = resize; resize();
+  renderer.setAnimationLoop(t => {
+    const r = zoom*radius*3.55/Math.min(camera.aspect,1);
+    if (vehicle && params.has('motion')) {
+      vehicle.wheels.forEach(w=>w.rotation.x=t*0.004);
+      if (vehicle.rotor) vehicle.rotor.rotation.y=t*0.014;
+      if (vehicle.tail) vehicle.tail.rotation.x=t*0.02;
+    }
+    camera.position.set(Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),-Math.cos(angle)*Math.cos(elevation)).multiplyScalar(r).add(centre);
+    camera.lookAt(centre);
+    renderer.render(world,camera);
+  });
+}
+(scene === 'vehicles' || scene === 'equipment' ? gallery() : landscape()).catch(e => {
+  document.body.classList.remove('clean'); panel.textContent = String(e); console.error(e);
+});

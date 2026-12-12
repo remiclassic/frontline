@@ -25,7 +25,7 @@ const HORIZON = 0xc9d8dc;
 interface TimeDef { dir: [number, number, number]; sun: number; sunI: number; sky: number; ground: number; hemiI: number; hor: number; mid: number; zen: number; exp: number; cloud: number; fog: number; }
 const TIMES: Record<TimeOfDay, TimeDef> = {
   morning: { dir: [0.72, 0.36, 0.42], sun: 0xffd6a6, sunI: 2.2, sky: 0xc6d4ea, ground: 0x6b6248, hemiI: 1.0, hor: 0xe9d6c2, mid: 0xa6c4de, zen: 0x5a8cc4, exp: 1.02, cloud: 0xfff0e0, fog: 1 },
-  afternoon: { dir: [-0.55, 0.62, 0.56], sun: 0xfff1d6, sunI: 2.6, sky: 0xc4dcf5, ground: 0x6b6248, hemiI: 1.15, hor: HORIZON, mid: 0x8fb9dc, zen: 0x4f86c2, exp: 1.05, cloud: 0xffffff, fog: 1 },
+  afternoon: { dir: [-0.55, 0.62, 0.56], sun: 0xffe6be, sunI: 2.65, sky: 0xc8ddff, ground: 0x937056, hemiI: 1.36, hor: HORIZON, mid: 0x689bd5, zen: 0x386bb0, exp: 1.05, cloud: 0xfff1e0, fog: 1 },
   sunset: { dir: [-0.82, 0.17, 0.28], sun: 0xff9550, sunI: 2.0, sky: 0xc9a9b6, ground: 0x5a4a44, hemiI: 0.85, hor: 0xf4b488, mid: 0xc48d92, zen: 0x45568e, exp: 1.05, cloud: 0xffc9a0, fog: 1 },
   night: { dir: [0.42, 0.72, -0.38], sun: 0xa9bff0, sunI: 1.25, sky: 0x6f8cc4, ground: 0x3a4658, hemiI: 1.5, hor: 0x1b2536, mid: 0x111a2a, zen: 0x070b14, exp: 1.3, cloud: 0x2a3446, fog: 0.75 },
 };

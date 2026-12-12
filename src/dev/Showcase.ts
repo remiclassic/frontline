@@ -64,6 +64,8 @@ function makeCast() {
 makeCast();
 let current: CharacterId = (params.get('character') as CharacterId) ?? 'fox';
 if (!ROSTER.includes(current)) current = 'fox';
+document.body.classList.toggle('clean', params.has('clean'));
+const spacing = 0.91;
 let lineup = params.has('lineup');
 const sel = () => cast.find((a) => a.id === current)!;
 
@@ -84,11 +86,11 @@ const battle = new THREE.Group();
   let k = 0;
   for (let i = 0; i < 46; i++) {
     const a = i * 2.399, r = 7 + (i % 7) * 3.4 + Math.sin(i * 7.1) * 1.5;
-    if (Math.cos(a) < -0.55 && r < 14) continue; // keep the view behind the camera's default side open
+    if (Math.sin(a) < 0 && Math.abs(Math.cos(a) * r) < 6) continue; // clear the front camera path
     pine(g, Math.cos(a) * r, Math.sin(a) * r, 5 + ((i * 37) % 9) * 0.6, i);
     k++;
   }
-  for (let i = 0; i < 14; i++) { const a = i * 1.7 + 0.4, r = 3.2 + (i % 5) * 1.6; rock(g, Math.cos(a) * r, Math.sin(a) * r, 0.25 + (i % 3) * 0.2, i); }
+  for (let i = 0; i < 14; i++) { const a = i * 1.7 + 0.4, r = 3.2 + (i % 5) * 1.6; if (Math.sin(a) < 0 && Math.abs(Math.cos(a) * r) < 4) continue; rock(g, Math.cos(a) * r, Math.sin(a) * r, 0.25 + (i % 3) * 0.2, i); }
   for (let i = 0; i < 160; i++) { const a = i * 2.39996, r = 1.4 + Math.sqrt(i) * 0.75; grassTuft(g, Math.cos(a) * r, Math.sin(a) * r, i); }
   const m = new THREE.Mesh(g.build(), sharedMat); m.receiveShadow = true; m.castShadow = true; battle.add(m);
   void k;
@@ -112,7 +114,7 @@ function setLight(l: Light) {
   st.light = l;
   studio.visible = l === 'studio'; battle.visible = l !== 'studio';
   if (l === 'studio') {
-    scene.background = new THREE.Color(0x24211e); scene.fog = null;
+    scene.background = new THREE.Color(0x4c5055); scene.fog = null;
     sun.color.set(0xfff4e6); sun.intensity = 2.4; sun.position.set(-2.5, 4.5, -3); // key from front-left
     hemi.color.set(0xd8e2f0); hemi.groundColor.set(0x4a3f33); hemi.intensity = 1.3;
     fill.color.set(0xc8d8f0); fill.intensity = 0.7; fill.position.set(3, 2, -2);
@@ -128,7 +130,7 @@ function setLight(l: Light) {
     sun.position.set(sunset ? -6 : -5, sunset ? 2.6 : 6, sunset ? 4 : 3);
     LOOK.sunDir.value.copy(sun.position).normalize();
     hemi.color.set(sunset ? 0x9aa0d0 : 0xc4dcf5); hemi.groundColor.set(sunset ? 0x5a4060 : 0x6b6248); hemi.intensity = sunset ? 1.0 : 1.2;
-    fill.color.set(sunset ? 0x6f86b8 : 0xbfd4f0); fill.intensity = 0.55; fill.position.set(4, 2, -3);
+    fill.color.set(sunset ? 0x6f86b8 : 0xbfd4f0); fill.intensity = 1.1; fill.position.set(4, 2, -3);
     rim.intensity = 0;
     renderer.toneMappingExposure = sunset ? 1.0 : 1.05;
   }
@@ -147,7 +149,7 @@ const group = (label: string, items: [string, () => void, () => boolean][]) => {
   ui.appendChild(d);
 };
 const VIEWS: [string, number][] = [['Front', 0], ['Three-quarter', 0.7], ['Side', Math.PI / 2], ['Rear', Math.PI]];
-const setCharacter = (id: CharacterId) => { current = id; lineup = false; st.lineup = false; if (st.preset) setView(st.preset); };
+const setCharacter = (id: CharacterId) => { current = id; lineup = false; st.lineup = false; setView(st.preset || 'full body'); };
 type Preset = 'front' | 'three-quarter' | 'side' | 'rear' | 'portrait' | 'full body' | 'face';
 const PRESETS: Preset[] = ['front', 'three-quarter', 'side', 'rear', 'portrait', 'full body', 'face'];
 /**
@@ -156,6 +158,8 @@ const PRESETS: Preset[] = ['front', 'three-quarter', 'side', 'rear', 'portrait',
  * three-quarter angle; the face is a close-up.
  */
 function setView(p: Preset) {
+  camera.fov = lineup ? 14 : 30;
+  camera.updateProjectionMatrix();
   st.preset = p; st.spin = false;
   update(); // pose the character on show first: a rig that has never been drawn has no posed bounds yet
   const box = new THREE.Box3();
@@ -165,7 +169,7 @@ function setView(p: Preset) {
   const fit = (h: number) => (h / 2 / Math.tan(fov / 2)) * 1.18 * (lineup ? 1 : Math.max(1, 0.75 / camera.aspect));
   const yaw: Record<Preset, number> = { front: 0, 'three-quarter': 0.7, side: Math.PI / 2, rear: Math.PI, portrait: 0.5, 'full body': 0.35, face: 0.45 };
   st.yaw = yaw[p];
-  if (lineup) { st.pitch = 0.05; st.target.set(0, top / 2, 0); const w = (cast.length - 1) * 1.25 + 1.3; st.dist = Math.max(fit(top), (w / 2 / Math.tan(fov / 2) / camera.aspect) * 1.05); return; }
+  if (lineup) { st.pitch = 0.05; st.target.set(0, top / 2, 0); const w = (cast.length - 1) * spacing + 1.3; st.dist = Math.max(fit(top), (w / 2 / Math.tan(fov / 2) / camera.aspect) * 1.14); return; }
   // the head pivot sits at the top of the neck; the face is about 0.14 m above it
   const headY = (cast.find((a) => a.id === current)?.rig.headWorldY() ?? 1.5) + 0.14;
   if (p === 'portrait') { st.pitch = 0.04; st.target.set(0, (top + headY - 0.55) / 2, 0); st.dist = fit(top - headY + 0.65); }
@@ -178,7 +182,7 @@ async function shootAll(prefix = 'sc') {
   for (const p of PRESETS) { setView(p); await new Promise((r) => setTimeout(r, 250)); out.push(await shot(`${prefix}-${lineup ? 'lineup' : current}-${p.replace(' ', '-')}`)); }
   return out;
 }
-const setLineup = (on: boolean) => { lineup = on; st.lineup = on; if (on) { st.yaw = 0.3; st.pitch = 0.06; st.dist = 9.5; st.target.set(0, 1.0, 0); } else if (st.preset) setView(st.preset); };
+const setLineup = (on: boolean) => { lineup = on; st.lineup = on; if (on) setView('front'); else setView(st.preset || 'full body'); };
 const setFaction = (f: FactionId) => { faction = f; makeCast(); };
 const setUniform = (on: boolean) => { uniform = on; makeCast(); };
 group('Character', [...ROSTER.map((id): [string, () => void, () => boolean] => [characterLabel(id).name, () => setCharacter(id), () => !lineup && current === id]), ['Line-up', () => setLineup(!lineup), () => lineup]]);
@@ -205,6 +209,7 @@ function resize() {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (lineup && st.preset) setView(st.preset);
 }
 window.addEventListener('resize', resize);
 
@@ -234,7 +239,8 @@ function update() {
     a.root.visible = show;
     stage.scale.set(lineup ? 5.8 : 1, 1, lineup ? 1.4 : 1);
     if (!show) return;
-    a.root.position.set(lineup ? ((cast.length - 1) / 2 - i) * 1.25 : 0, 0, 0);
+    a.root.rotation.y = lineup ? 0.49 : 0;
+    a.root.position.set(lineup ? ((cast.length - 1) / 2 - i) * spacing : 0, 0, 0);
     const q = a.s;
     q.sprinting = s.sprinting; q.walkPhase = s.walkPhase + i * 0.7; q.state = s.state; q.crouch = s.crouch; q.prone = s.prone; q.pitch = s.pitch; q.lastShotT = s.lastShotT; q.lastHurtT = s.lastHurtT; q.reloadT = s.reloadT;
     a.rig.setLod(st.lod === 0 ? 0 : 1);
@@ -288,6 +294,23 @@ async function shot(name: string, width = 1600) {
   resize();
   setLight((params.get('light') as Light) || 'studio');
   setLineup(lineup);
+  if (PRESETS.includes(params.get('view') as Preset)) setView(params.get('view') as Preset);
+  if (params.get('lod') === '1' || params.get('lod') === '2') st.lod = Number(params.get('lod'));
+  if (params.has('wire')) { st.wire = true; sharedMat.wireframe = true; sharedMat.needsUpdate = true; }
+  const pose = params.get('pose');
+  if (pose && ['idle','walk','sprint','fire','reload','crouch','prone','down','cheer'].includes(pose)) setPose(pose as Pose);
+  if (params.has('avatar')) {
+    canvas.style.width = canvas.style.height = '100vmin';
+    resize();
+    setView('face');
+    st.speed = 0;
+    st.target.set(0,sel().rig.headWorldY()+0.221,-0.035);
+    st.dist = current === 'rabbit' || current === 'stag' ? 1.23 : 1.02;
+    st.yaw = current === 'owl' ? 0.22 : 0.61;
+    scene.background = new THREE.Color(0x564532);
+    fill.intensity = 1.55;
+    sun.intensity = 2.9;
+  }
   (window as any).__show = { st, setPose, setLight, shot, refresh, setCharacter, setLineup, setFaction, setUniform, setView, shootAll, get rig() { return sel().rig; }, get cast() { return cast; } };
   requestAnimationFrame(frame);
 })().catch((e) => { stats.textContent = 'Could not start the renderer: ' + String(e?.message ?? e); console.error(e); });
