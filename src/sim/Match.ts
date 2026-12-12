@@ -1436,7 +1436,7 @@ export class Match {
     v.doorT = 1.2;
     const c = Math.cos(v.yaw), sn = Math.sin(v.yaw);
     _p.x = v.pos.x + side * (v.spec.hx + 1.1) * c; _p.z = v.pos.z - side * (v.spec.hx + 1.1) * sn;
-    if (v.spec.move === 'water') {
+    if (v.spec.move === 'water' || v.afloat) {
       // step ashore when land is within reach, otherwise over the side into the water
       search: for (let r = 2; r <= 12; r += 2) for (let a = 0; a < 6.28; a += 0.5) {
         const lx = v.pos.x + Math.cos(a) * (v.spec.hz + r), lz = v.pos.z + Math.sin(a) * (v.spec.hz + r);
@@ -1551,8 +1551,9 @@ export class Match {
     const g = (lx: number, lz: number) => this.groundAt(v.pos.x + lx * c + lz * s, v.pos.z - lx * s + lz * c, v.pos.y + 0.6);
     const hf = (g(-sp.hx, -sp.hz) + g(sp.hx, -sp.hz)) / 2, hb = (g(-sp.hx, sp.hz) + g(sp.hx, sp.hz)) / 2;
     const hl = (g(-sp.hx, -sp.hz) + g(-sp.hx, sp.hz)) / 2, hr = (g(sp.hx, -sp.hz) + g(sp.hx, sp.hz)) / 2;
-    if (boat) {
-      v.pos.y = damp(v.pos.y, WATER_Y - 0.12 + Math.sin(this.time * 1.7 + v.id) * 0.05, 6, dt);
+    v.afloat = v.variant === 'amphibian' && wet && this.groundAt(v.pos.x,v.pos.z,v.pos.y+1) < WATER_Y - 0.45;
+    if (boat || v.afloat) {
+      v.pos.y = damp(v.pos.y, WATER_Y - (v.afloat ? 0.54 : 0.12) + Math.sin(this.time * 1.7 + v.id) * 0.05, 6, dt);
       v.pitch = damp(v.pitch, 0.02 + v.speed / sp.maxSpeed * 0.07 + Math.sin(this.time * 1.3 + v.id) * 0.015, 4, dt);
       v.roll = damp(v.roll, -v.steer * 0.12 * v.speed / sp.maxSpeed + Math.sin(this.time * 1.1 + v.id * 2) * 0.02, 4, dt);
     } else {

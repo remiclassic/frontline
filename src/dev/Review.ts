@@ -69,6 +69,10 @@ async function landscape() {
       if (params.has('ride')) {
         const m=game.match!, v=m.vehicles.find(q=>q.team===m.player.team && (q.variant===params.get('ride') || q.type===(params.get('ride')||'truck')))!;
         if (!v || !m.enterVehicle(m.player,v)) throw Error('Review boarding failed');
+        if(v.variant==='amphibian') {
+          const z=BRIDGE.z+45;
+          v.pos.set(riverX(z),-0.54,z);
+        }
         v.lights=true; game.pc!.yaw=v.yaw+0.85;
         if (v.variant !== 'standard') {
           const buddy=m.teams[m.player.team].find(s=>s!==m.player)!;

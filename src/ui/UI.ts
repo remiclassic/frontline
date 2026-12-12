@@ -590,7 +590,7 @@ export class UI {
         + seg('minutes', 'Match length', MINUTE_OPTS.map((n) => [n, n + ' min']))
         + (b.respawn ? seg('tickets', 'Starting tickets', TICKET_OPTS.map((n) => [n, String(n)])) : '')
         + seg('vehicles', 'Vehicles', onoff) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
-        + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar']])
+        + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['amphibian','Amphibious']])
         + seg('fuel', 'Ground vehicle fuel', onoff)
         + seg('destruction', 'Structural damage', onoff)
         + seg('vehicleRespawn', 'Vehicle return time', [[0.5, 'Fast'], [1, 'Normal'], [2, 'Slow']]) + seg('vehicleTickets', 'Losing a vehicle costs tickets', onoff)
@@ -1129,7 +1129,7 @@ export class UI {
     $('vehHud').classList.toggle('hidden', !inVeh);
     if (inVeh) {
       const v = p.vehicle!;
-      setText($('vehName'), v.spec.name + (m.battle.fuel && v.spec.move === 'ground' ? ' · Fuel '+Math.ceil(v.fuel)+'%' : ''));
+      setText($('vehName'), v.spec.name + (v.afloat ? ' · Afloat' : '') + (m.battle.fuel && v.spec.move === 'ground' ? ' · Fuel '+Math.ceil(v.fuel)+'%' : ''));
       $('vehHp').style.width = (v.hp / v.spec.hp) * 100 + '%';
       { const ms = compState(v.mob), es = compState(v.eqp); setHTML($('vehInfo'), `${Math.round(Math.abs(v.speed) * 3.6)} km/h${v.spec.move === 'air' ? ` · Alt ${Math.round(v.alt)} m` : ''}${v.spec.gun ? ` · ${v.spec.gun === 2 ? 'Shells' : 'Cannon'} ${v.ammo}/${v.spec.ammo}` : ''}${v.spec.cargo ? ` · ${Math.round(v.cargo)} build · ${Math.round(v.ammoCargo)} ammo` : ''}<br><span class="cs ${ms}">${ms === 'ok' ? '●' : ms === 'damaged' ? '◐' : '○'} Mobility ${COMP_NAME[ms]}</span> <span class="cs ${es}">${es === 'ok' ? '●' : es === 'damaged' ? '◐' : '○'} ${v.spec.gun ? 'Weapon' : 'Equipment'} ${COMP_NAME[es]}</span><br>` + v.seats.map((o, i) => `<span class="seat ${o === p ? 'me' : ''}">${i + 1} ${v.seatRole(i)}: ${o ? (o === p ? 'you' : esc(o.name)) : '—'}</span>`).join(' ')); }
     } else if (p.state === 'alive') {

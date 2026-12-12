@@ -39,3 +39,7 @@ H sounds the horn and I controls lenses on ground vehicles. Touch uses More. Cab
 ## 8a · Pipit
 
 Custom Battle → HQ transport substitutes variants in existing Lynx bays, preserving map limits and team ownership. Pipit has two exposed riders and a sidecar. W/S and A/D drive, Space brakes, C switches camera. Typecheck, 383 tests, build and stepped WebGL 2 boarding with AI passenger passed. Moved first-drive hints away from the touch seat list. Rider pose uses the crouch animation, without bespoke hand placement. Variants reuse engine sounds and default AI transport behavior.
+
+## 8b · Otter
+
+Automatic flotation on the six-seat Otter Ferry uses ground clearance to distinguish decks from the channel. Same driving controls on land and water, Afloat HUD status, nearby shore exit. 385 tests, typecheck and build passed including river, deck, land and passenger checks. Inspected a stepped 806×336 WebGL 2 river render, 89 calls and 185488 triangles. AI retains its land route preference.

@@ -169,7 +169,24 @@ export class VehicleView {
     };
     this.root.rotation.order = 'YXZ';
     const dark = 0x232527, glass = 0x2b3a44;
-    if (v.variant === 'sidecar') {
+    if (v.variant === 'amphibian') {
+      const a = new GeoAcc();
+      a.box(0,0.66,0.12,2.31,0.82,4.55,T.vehicle)
+        .box(0,0.86,-2.12,2.28,0.58,1,T.vehicle,0.4,0,0)
+        .box(0,1.05,0,2.38,0.09,4.6,T.accent)
+        .box(0,1.37,-0.88,1.99,0.65,1.47,glass)
+        .box(0,1.74,-0.88,2.08,0.13,1.58,T.truck)
+        .box(0,1.39,-1.63,0.09,0.68,0.1,T.vehicle)
+        .box(0,1.26,2.26,2.12,0.45,0.14,T.vehicle);
+      for (const side of [-1,1]) {
+        a.box(side*1.09,1.28,0.3,0.18,0.44,3.78,T.vehicle)
+          .box(side*1.09,1.5,0.3,0.21,0.06,3.87,0x694834)
+          .box(side*0.79,1.21,-2.28,0.28,0.2,0.18,0xffe6a0);
+        for(const z of [-1.55,0,1.55]) this.addWheel(cached('otter',()=>carriageWheel(0.89,0.33)),side*1.12,0.445,z);
+        for(const z of [0.28,1.28]) a.box(side*0.55,1.23,z,0.87,0.33,0.62,T.truck).box(side*0.55,1.44,z,0.88,0.14,0.63,0x76513a);
+      }
+      this.body = new THREE.Mesh(a.build(),sharedMat);
+    } else if (v.variant === 'sidecar') {
       const a = new GeoAcc(), saddle = 0x543324;
       a.box(-0.45,0.52,0,0.46,0.42,1.42,dark)
         .box(-0.45,0.84,-0.38,0.49,0.32,0.68,T.vehicle,-0.1,0,0)
@@ -331,6 +348,7 @@ export class VehicleView {
     }
     // lamps: glowing lenses switched on at night while crewed
     const L: Record<string, number[][]> = { rover: [[0.6, 0.86, -2.13], [-0.6, 0.86, -2.13]], atv: [[0.3, 0.9, -1.14], [-0.3, 0.9, -1.14]], medic: [[0.72, 1.15, -3.26], [-0.72, 1.15, -3.26]], tank: [[1.0, 1.2, -3.8], [-1.0, 1.2, -3.8]], truck: [[0.75, 1.2, -3.66], [-0.75, 1.2, -3.66]], apc: [[1.1, 1.25, -3.25], [-1.1, 1.25, -3.25]], heli: [[0, 0.9, -3.5]], boat: [[0, 2.1, -0.1]] };
+    if (v.variant==='amphibian') L.rover=[[-0.79,1.21,-2.39],[0.79,1.21,-2.39]];
     if (v.variant==='sidecar') L.rover=[[-0.45,1,-1.07]];
     const lg = new GeoAcc();
     for (const [x, y, z] of L[v.type] ?? []) lg.box(x, y, z, 0.3, 0.2, 0.05, 0xffffff);
@@ -605,7 +623,7 @@ export class EntityViews {
       for (let i = 0; i < vv.wheels.length; i++) {
         const w = vv.wheels[i];
         w.rotation.x = -v.wheelSpin;
-        if (i < (v.variant==='sidecar' ? 1 : 2)) w.rotation.y = v.steer * 0.45;
+        if (w.position.z < 0) w.rotation.y = v.steer * 0.45;
       }
       if (vv.turret && vv.barrel) { vv.turret.rotation.y = v.turretYaw - v.yaw; vv.barrel.rotation.x = v.turretPitch - v.pitch * Math.cos(v.turretYaw - v.yaw); }
       if (vv.burnt === v.alive) {

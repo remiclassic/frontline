@@ -92,7 +92,7 @@ test('drivers can board and leave, fuel and controls reset on recovery', () => {
   expect([v.lights,v.doorT,v.fuel]).toEqual([null,0,100]);
 });
 
-for (const transport of ['sidecar'] as const) test(transport+' transport carries an AI passenger and drives', () => {
+for (const transport of ['sidecar','amphibian'] as const) test(transport+' transport carries an AI passenger and drives', () => {
   const m=match(world('valley'),{transport}), p=m.player;
   const buddy=m.teams[p.team].find(s=>s!==p)!;
   m.spawn(p,'hq'); m.spawn(buddy,'hq');
@@ -108,4 +108,16 @@ for (const transport of ['sidecar'] as const) test(transport+' transport carries
   expect(v.hp).toBeGreaterThan(1);
   v.reset();
   expect(v.hp).toBe(v.spec.hp);
+});
+
+test('Otter floats in the channel, stays on the bridge, then drives on land', () => {
+  const m=match(world('valley'),{transport:'amphibian'});
+  const v=m.vehicles.find(v=>v.variant==='amphibian')!, start=v.pos.clone();
+  const z=BRIDGE.z+45;
+  v.pos.set(riverX(z),-0.54,z); m.update(0.05);
+  expect(v.afloat).toBe(true);
+  v.pos.set(BRIDGE.x,3,BRIDGE.z); m.update(0.05);
+  expect(v.afloat).toBe(false);
+  v.pos.copy(start); m.update(0.05);
+  expect(v.afloat).toBe(false);
 });
