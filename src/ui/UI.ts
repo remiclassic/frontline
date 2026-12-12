@@ -1,3 +1,5 @@
+import { campfire } from '../core/Companions';
+import { Highlights } from './Highlights';
 import { lists } from '../core/Rotation';
 import { RealmUI } from './RealmUI';
 import type { MapDef } from '../world/MapDef';
@@ -340,6 +342,7 @@ export class UI {
     return true;
   }
 
+  private highlights=new Highlights();
   private realm=new RealmUI();
   private packNote = '';
   private action(act: string, el: HTMLElement) {
@@ -370,6 +373,7 @@ export class UI {
         break;
       }
       case 'play': g.quickPlay(); break;
+      case 'highlights':if(g.state==='results'&&this.highlights.frames.length)this.openModal('highlights');break;
       case 'lists':this.openModal('lists');break;
       case 'rotate':{
         const ramp=($('rotateRamp') as HTMLInputElement).checked,signature=($('rotateGroups') as HTMLInputElement).checked;
@@ -490,6 +494,11 @@ export class UI {
       $('modal').classList.add('show');
       box.querySelector('button')?.focus({preventScroll:true});
       return;
+    }
+    if(kind==='highlights'){
+      box.innerHTML=head('MATCH HIGHLIGHTS');
+      this.highlights.open(box);
+      $('modal').classList.add('show');return;
     }
     if(kind==='lists'){
       box.innerHTML=head('PLAYLISTS')+'<p>Choose Next battle after a match to change maps and sides. My rules keeps your custom mode. All lists use your custom team size and time limit.</p>'
@@ -659,6 +668,7 @@ export class UI {
         <h3>Daily challenges <small style="color:var(--dim);font-weight:400;letter-spacing:0">optional · +${DAILY_XP} XP each · new ones every day</small></h3><div class="medals" style="grid-template-columns:repeat(3,1fr)">${g.career.dailies().map((q) => `<div class="medal ${q.done ? 'got' : ''}" style="opacity:1"><b>${q.text}</b><i>${q.done ? 'Complete' : `${Math.floor(q.prog).toLocaleString()} / ${q.goal.toLocaleString()}`}</i></div>`).join('')}</div>
         <h3>Medals</h3><div class="medals">${medals}</div>
         <h3>Achievements <small style="color:var(--dim);font-weight:400;letter-spacing:0">${Object.keys(cd.achievements).length} of ${Object.keys(ACHIEVEMENTS).length}</small></h3><div class="medals">${Object.keys(ACHIEVEMENTS).map((k) => `<div class="medal ${cd.achievements[k] ? 'got' : ''}"><b>${ACHIEVEMENTS[k].name}</b><i>${cd.achievements[k] ? 'Earned ' + new Date(cd.achievements[k]).toLocaleDateString() : ACHIEVEMENTS[k].desc}</i></div>`).join('')}</div>
+        <h3>Faction reputation</h3><div class="statgrid c4">${FACTION_IDS.map(id=>st(cd.totals['rep_'+id]??0,factionName(id))).join('')}</div>
         <h3>Career totals</h3><div class="statgrid c4">${st((cd.totals.built ?? 0), 'Outposts built')}${st((cd.totals.supplies ?? 0).toLocaleString(), 'Supplies delivered')}${st(cd.totals.events ?? 0, 'Optional objectives')}${st(cd.totals.bestKills ?? 0, 'Most kills in a battle')}${st(Math.round(cd.totals.leadership ?? 0).toLocaleString(), 'Leadership')}${st(cd.totals.dailies ?? 0, 'Daily challenges')}${st(Object.keys(cd.totals).filter((k) => k.startsWith('win:')).length, 'Battlefields won on')}${st(Object.keys(cd.totals).filter((k) => k.startsWith('winmode:')).length, 'Modes won')}</div>
         <h3>Recent matches</h3>${hist}<h3>Lifetime</h3>`;
       box.innerHTML = head('SERVICE RECORD') + career + `<div class="statgrid">${st(s.matches, 'Matches')}${st(s.wins, 'Victories')}${st(s.losses, 'Defeats')}${st(s.kills, 'Kills')}${st(s.deaths, 'Deaths')}${st(kd, 'K / D')}${st(s.revives, 'Revives')}${st(s.captures, 'Captures')}${st(s.bestScore, 'Best score')}</div>
@@ -684,6 +694,7 @@ export class UI {
   // ---------------------------------------------------------------- match binding
 
   bindMatch(m: Match) {
+    this.highlights.clear();
     this.m = m;
     const pt = m.player.team;
     // the interface takes on the player's faction colour for its headers
@@ -892,6 +903,8 @@ export class UI {
     }
     el.innerHTML = `<h1>${draw ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT'}</h1><div class="sub">${reason.toUpperCase()} · ${TEAMS[pt].short} ${Math.ceil(m.tickets[pt])} — ${Math.ceil(m.tickets[1 - pt])} ${TEAMS[1 - pt].short} · ${fmtTime(m.time)}</div>
       <div class="statgrid c8">${st(Math.round(p.score), 'Score')}${st(p.kills, 'Kills')}${st(p.deaths, 'Deaths')}${st(kd, 'K / D')}${st(p.revives, 'Revives')}${st(p.captures, 'Captures')}${st(Math.round(p.leadership), 'Leadership')}${st(Math.round(p.logistics), 'Supplies')}</div>${xpHtml}
+      ${this.game.operation||this.game.expedition?'<div class="xp">'+esc(campfire(m))+'</div>':''}
+      ${this.highlights.frames.length?'<button class="ghost" data-act="highlights">WATCH MAP REPLAY</button>':''}
       ${this.ops.resultsBlock(m)}<div class="rsb" id="resSb"></div>
       <div class="acts">${this.game.rotation?'<button class="btn primary" data-act="nextRound">NEXT BATTLE</button>':''}<button class="btn primary" data-act="${this.game.expedition?'realm-return':'again'}">${this.game.expedition?(this.game.realmSaved?'RETURN TO KINGDOM':'UNSAVED · CHECK SLOT'):this.game.operation ? 'REPLAY' : 'PLAY AGAIN'}</button><button class="btn" data-act="menu">MAIN MENU</button></div>`;
     if (this.game.touch) {
@@ -917,6 +930,8 @@ export class UI {
 
   frame(dt: number) {
     const g = this.game, m = this.m;
+    if(m&&g.state==='results'&&this.modalKind==='highlights')this.highlights.draw($('modalBox'),g.mapBase,dt);
+    if(m&&g.match===m&&!m.opts.training&&!g.bench&&!g.testing&&(g.state==='playing'||g.state==='command'||g.state==='deploy'))this.highlights.record(m);
     if (!m) return;
     this.slow -= dt;
     const slow = this.slow <= 0;

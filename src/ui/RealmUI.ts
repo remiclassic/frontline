@@ -26,6 +26,7 @@ export class RealmUI {
   private shown:Realm|null=null;
   action(g:Game,act:string,v:string){
     const r=this.shown;
+    if(act==='realm')g.audio.kingdom();
     this.note='';
     if(act==='realm-return'){this.slot=g.expedition!.slot;g.quit();this.target=-1;}
     if(act==='realm-slot'){this.slot=Number(v);this.target=-1;this.group='combined';}

@@ -54,3 +54,6 @@ Nine connected regional battlefields with paired rivals, force selection, local 
 
 ## Phase 9 · 5 · Photography and playlists
 Pause freezes weather scheduling and drill updates. Photo Mode frames the player, previews time and exposure, and exports the render canvas. Six playlist options advance at the results screen. Verified 476 tests and build, touch pause, screenshot downloads, resume and castle playlist deployment. Initial touch Escape gap corrected and default camera tilted down to fit feet. Compare phase9/photo.png and phase9/webgpu.png.
+
+## Phase 9 · 6 · Debrief and performance
+Added map playback bounded to 180 samples, campaign companion lines, procedural kingdom cue, service reputation and achievements. Fixed clipped replay controls at 824×420. Chrome scripted win, pause and seek, turn advancement and service record showed three reputation points. Web Audio context running, no listening assessment. 478 tests, production build and 38/38 browser checks per renderer passed. Recorded 60 simulation and five WebGPU workloads. See PHASE9.md for remaining work.

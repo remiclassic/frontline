@@ -357,3 +357,7 @@ A character passes review when:
 5. It stays inside the LOD budget.
 
 The fox Squad Leader is the benchmark: no other character is converted until it passes this review.
+
+## Woodland Realms
+
+Keep the existing eight woodland silhouettes. The Grand Campaign uses a drawn regional board with mountain facets, river, trails and owner labels. Crownfall uses a blue and gold beacon, flattened after capture. Pause → Photo Mode opens behind the player with a downward tilt. Drag to look, use WASD and Q/E or the touch buttons, and adjust light, time and zoom. [Sunset export](phase9/webgpu.png) and [Crownfall HUD](phase9/crown.png) are actual Chrome renders. Fine fur animation, additional species and depth of field remain open.

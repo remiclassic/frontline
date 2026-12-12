@@ -4,12 +4,20 @@ A single-player tactical battlefield game that runs in the browser. Three.js on 
 fallback, TypeScript, Vite. No backend: everything is static files, and all art and sound is generated at
 run time.
 
-Version 0.6.0-alpha (Public Alpha). What changed: `docs/RELEASE_NOTES.md`.
+## 0.9.0-alpha · Woodland Realms
+
+This is a local offline playtest. See [Phase 9](docs/PHASE9.md) for scope, measurements and remaining checks. Older descriptions below cover the earlier public alpha.
+
+* Campaigns → Grand Campaign opens the [nine-region campaign](docs/CAMPAIGN_SYSTEM.md).
+* Custom Battle → Playlists rotates the battlefield and faction. Choose Next Battle on the results screen.
+* Try Skirmish, Hidden Supplies or Crownfall in Custom Battle. In a match, pause to open Photo Mode. Save PNG exports the rendered scene.
+* Watch Map Replay on the results screen shows recent positions. Starting another battle clears the replay.
+* Run `npm run check` for TypeScript, automated tests and production build. Use `play.html?selftest` for scripted browser checks and add `&webgl` for fallback rendering.
 
 ## Run it
 
 ```
-npm install
+npm ci
 npm run dev
 ```
 

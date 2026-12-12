@@ -334,6 +334,12 @@ export class AudioManager {
   horn() {
     for (const f of [294,370]) this.tone('sfx','triangle',f,f*0.98,0.36,0.18);
   }
+  kingdom(){
+    [293.66,440,392,587.33].forEach((f,i)=>{
+      this.tone('ui','triangle',f,f,0.48,0.067,i*0.16);
+      this.tone('ui','sine',f/2,f/2,0.67,0.044,i*0.16);
+    });
+  }
   uiHover() { this.tone('ui', 'sine', 1500, 1500, 0.035, 0.035); }
   uiClick() { this.tone('ui', 'square', 620, 420, 0.07, 0.07); this.play('click', 'ui', 0.3, 1.2); }
   deploy() { this.tone('ui', 'sawtooth', 110, 220, 0.5, 0.1); this.tone('ui', 'triangle', 440, 880, 0.4, 0.1, 0.1); }

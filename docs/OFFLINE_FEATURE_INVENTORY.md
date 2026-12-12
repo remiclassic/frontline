@@ -18,3 +18,7 @@ Checked the active registries, gameplay loops, README, Phase 8 and 8B reports, a
 Baseline automatically tested with npm run check. TypeScript and 461 tests across 40 files passed and the production build succeeded. The previous phase recorded 35 browser checks per backend, 45 fixed-step workloads and five headless GPU samples. See [historical measurements](PERFORMANCE.md). These records do not establish real-device frame rates.
 
 [Phase 9 status](PHASE9.md) tracks additions and outstanding work separately.
+
+## Phase 9 changes
+
+The local alpha now has 15 modes, six playlist choices, a three-slot Grand Campaign using nine existing regions, campaign service recognition, a free photo camera and a bounded tactical replay. It adds no new species, maps or chassis. See [implementation and gaps](PHASE9.md), [campaign rules](CAMPAIGN_SYSTEM.md) and [timing samples](PERFORMANCE.md).

@@ -6,13 +6,13 @@ import {writeFileSync} from 'node:fs';
 it('profile the five team sizes across sandbox workloads',()=>{
   const results=[];
   const mean=(a:number[])=>+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(4);
-  for(const scenario of ['infantry','settlement','fleet','destruction','siege','combined','indoor','medical','recovery']){
+  for(const scenario of ['infantry','settlement','fleet','destruction','siege','combined','indoor','medical','recovery','crowns','skirmish','caches']){
     const siege=scenario==='siege'||scenario==='combined';
     const breaking=scenario==='destruction'||scenario==='combined';
     const w=world(siege||scenario==='indoor'?'oakheart':scenario==='settlement'?'iron':'valley');
     for(const teamSize of [6,12,20,32,50]){
       seed(8400+teamSize);
-      const m=match(w,{teamSize,mode:siege?'siege':'conquest',hazards:breaking,morale:siege,
+      const m=match(w,{teamSize,mode:scenario==='crowns'||scenario==='skirmish'||scenario==='caches'?scenario:siege?'siege':'conquest',hazards:breaking,morale:siege,
         events:false,vehicles:['medical','recovery','fleet','combined','siege'].includes(scenario),transport:scenario==='recovery'?'recovery':scenario==='fleet'?'amphibian':'standard'});
       expect(m.soldiers.length).toBe(teamSize*2);
       if (scenario==='recovery') {
@@ -58,5 +58,5 @@ it('profile the five team sizes across sandbox workloads',()=>{
       cleanup(w,m);
     }
   }
-  writeFileSync('docs/phase8b/simulation.json',JSON.stringify(results,null,2)+'\n');
+  writeFileSync('docs/phase9/simulation.json',JSON.stringify(results,null,2)+'\n');
 });

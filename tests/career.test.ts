@@ -62,6 +62,13 @@ describe('career progression', () => {
     expect(c.dailies(DAY + 86400000).every((q) => !q.done && q.prog === 0)).toBe(true);
   });
 });
+test('campaign reputation rewards service without requiring eliminations',()=>{
+  const c=new Career();
+  for(let i=0;i<3;i++)c.record({...base,faction:'nwc',campaign:true,result:'win',revives:1,logistics:100},DAY);
+  expect(c.data.totals.rep_nwc).toBe(15);
+  expect(c.data.achievements.standard).toBe(DAY);
+  expect(c.data.totals.rep_mdp).toBeUndefined();
+});
 
 describe('cosmetics', () => {
   test('every slot has a free default; locked items cannot be equipped until earned', () => {

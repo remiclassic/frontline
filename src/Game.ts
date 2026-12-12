@@ -1241,7 +1241,7 @@ export class Game {
     let earned: ReturnType<Career['record']> | null = null;
     if (!m.opts.training && !this.testing && p.spawnCount > 0) {
       const top = m.teams[p.team].every((s) => s.score <= p.score);
-      const sum: MatchSummary = { mode: m.battle.mode, result: m.winner === p.team ? 'win' : m.winner < 0 ? 'draw' : 'loss', cls: p.cls, score: p.score, kills: p.kills, deaths: p.deaths, revives: p.revives, captures: p.captures, logistics: p.logistics, built: p.built, leadership: p.leadership, topOfTeam: top, seconds: m.time, map: this.mapId, events: p.eventsDone };
+      const sum: MatchSummary = { mode: m.battle.mode, result: m.winner === p.team ? 'win' : m.winner < 0 ? 'draw' : 'loss', cls: p.cls, score: p.score, kills: p.kills, deaths: p.deaths, revives: p.revives, captures: p.captures, logistics: p.logistics, built: p.built, leadership: p.leadership, topOfTeam: top, seconds: m.time, map: this.mapId, events: p.eventsDone, faction:this.active.factions?.[p.team], campaign:!!(this.expedition||this.operation) };
       earned = this.career.record(sum);
     }
     if(this.expedition){

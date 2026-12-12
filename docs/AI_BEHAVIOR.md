@@ -15,3 +15,7 @@ Crewed Bisons check for nearby empty damaged transports once per second. Explici
 ## Tower rescue
 
 Bastion ladders now identify the footprint of their own roof on all three castle maps. Assigned medics choose the outside landing for a high patient, yield to other climbers, suspend lookout behavior while treating and walk back to the ladder before descending. The final approach uses circle collision. A clear medical interaction checks elevation and occlusion. Assisted journeys time out. The existing cover and lookout systems still operate independently of the room graph. The three rooftop regressions check a rescue and descent at one tower per map and walk a collision probe along the last two metres at every marked ladder.
+
+## Phase 9
+
+Auto commanders can spend favour on low-stock courier runs or muster. A connected working lookout improves income. Delivery rechecks ownership and eligibility before applying supply. Crownfall redirects automatic squads to the next beacon after capture. Hidden Supplies tracks separate team discovery progress. AI search decisions are simplified. The strategic rival uses exposed borders and turn cadence, with no multi-turn economic planning. See [campaign rules](CAMPAIGN_SYSTEM.md).

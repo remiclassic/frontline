@@ -15,3 +15,7 @@ The new [Haven evacuation drill](phase8b/haven.png) starts beside a patient faci
 ## Parked delivery
 
 Drivers can park within 30 m of a friendly outpost and use B or More → Unload. Dismounted delivery remains available. Only deficits transfer. The driver and the AI errand specify their truck, preventing a nearer parked truck from losing cargo. Cargo can contain just one resource. The test covers moving, passenger, duplicate, excess stock and another closer truck. A separate browser check creates a training outpost, enters a truck and presses B to confirm stock conservation. Convoy reset now preserves the mission durability multiplier and zero stock.
+
+## Phase 9
+
+Recovery dispatch and boarding now check proximity and clearance. Tactical map overlays surface crew and recovery information. The browser suite exercises vehicle paint tracking and recovery. The [simulation profiles](phase9/simulation.json) include crewed vehicles, recovery and medical workloads. These are short scripted checks. Manually verify obstructed entry, slopes, passenger transitions, towing, wreck cleanup and vehicle audio on real hardware.

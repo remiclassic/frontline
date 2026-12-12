@@ -218,3 +218,13 @@ These are pending human checks. Use a separate profile for scripted self-tests.
 - Attempt a gate closure while the bridge is occupied, then step clear. Check visibility of the moving gate, audio from both sides and reopening. Repeat with destruction disabled.
 - Observe an AI recovery and try taking the vehicle back mid-job. Check damaged mobility and mixed passenger species during tight turns. Check wreck collisions, respawn and restarting the same map.
 - Play full-length Siege on both teams. Record first capture time, stalls, alternative routes and where the HUD obscures a destination. Check long-session memory and frame pacing on physical hardware.
+
+## Woodland Realms · pending human verification
+
+- [ ] Start from a fresh browser profile, run offline with only localhost available, change controls and restore an older JSON backup.
+- [ ] Test 640×320, notched phones, tablets and controller focus. Switch orientation during Photo Mode. Confirm fullscreen recovery and multi-touch movement.
+- [ ] Complete all three new modes on both teams. Check HUD discovery, dominance and spawn distances. Try waves with a blocked outpost and a courier cancellation.
+- [ ] Play a Grand Campaign to defeat and victory, with a defense, a restart and a companion reunion. Verify autosave under real quota pressure.
+- [ ] Listen to the campaign cue and verify audio sliders. Check character lines, faction reputation and unlocks. Inspect movement, clipping, weather previews, PNG exports and resuming play.
+- [ ] Seek through a full replay, advance a playlist through difficulty changes and run ten rounds while monitoring memory.
+- [ ] Capture visible 1080p frame pacing and sustained mobile thermal behavior. Compare WebGPU and WebGL 2. Keep large sizes experimental.

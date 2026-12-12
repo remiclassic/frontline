@@ -106,3 +106,7 @@ Partial implementation. The movement changes need human comfort testing. Keyboar
 - Selective destruction remains discrete. Gate and bridge collision switches before visual travel finishes. Wrecks expire with respawn. No structural dependency solver, universal breakable interiors, extensive fire spread or new dynamic director.
 - Companion records add totals. The roster and bios remain preset. Prior saves without totals infer participation only from retained history. No new dialogue tree, species persistence redesign or broad ambient simulation.
 - Siege trials are short and seeded. Both sides need more testing, especially prolonged defender advantages. CPU benchmarks are snapshots. No leak-free or sustained mobile performance claim. The two largest sizes remain experimental.
+
+## Phase 9 alpha
+
+See [remaining scope](PHASE9.md). This build is local. Full offline release certification, complete human matches, visible-window performance, device coverage and audio listening are pending. Auto-resolution uses a probability roll. Campaign slots retain territorial state between matches only. Map replay retains up to 180 half-second samples in memory, without sound, camera tracks, full destruction history or permanent recording. The camera can pass through scenery. Browser storage and downloads depend on browser permissions and quota. Keep exported backups.

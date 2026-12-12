@@ -1,0 +1,63 @@
+import type { Match } from '../sim/Match';
+import { MAP_HALF } from '../world/Layout';
+
+type Frame={time:number;points:Int16Array;tickets:number[]};
+export class Highlights {
+  frames:Frame[]=[];
+  private cursor=0;
+  private last=-1;
+  private playing=true;
+  private next=0;
+  clear(){this.frames=[];this.next=0;}
+  record(m:Match){
+    if(m.time<this.next)return;
+    this.next=m.time+0.5;
+    const points:number[]=[];
+    const add=(x:number,z:number,team:number,type:number)=>{
+      if(points.length<256*4)points.push(Math.round(x),Math.round(z),team<0?2:team===m.player.team?0:1,type);
+    };
+    for(const o of m.objectives)add(o.def.x,o.def.z,o.owner,2);
+    for(const v of m.vehicles)if(v.alive)add(v.pos.x,v.pos.z,v.team,1);
+    for(const s of m.soldiers)if(s.state==='alive'&&!s.vehicle)add(s.pos.x,s.pos.z,s.team,s.isPlayer?3:0);
+    if(this.frames.length===180)this.frames.shift();
+    this.frames.push({time:m.time,points:Int16Array.from(points),tickets:m.tickets.map(Math.ceil)});
+  }
+  open(box:HTMLElement){
+    this.cursor=0;this.last=-1;this.playing=true;
+    box.innerHTML+=`<canvas width="600" height="600" style="display:block;width:min(100%,51vh);margin:auto"></canvas>
+      <div class="realmRow"><button class="btn">Pause</button><select aria-label="Replay speed"><option>1</option><option>2</option><option>4</option></select>×
+      <input aria-label="Seek" type="range" min="0" max="${this.frames.length-1}" value="0"><output></output></div>
+      <small>Blue allies · Red rivals · White player · Squares are vehicles · Rings are objectives</small>`;
+    const pause=box.querySelector<HTMLButtonElement>('.realmRow button')!;
+    pause.onclick=()=>{
+      if(this.cursor>=this.frames.length-1)this.cursor=0;
+      this.playing=!this.playing;pause.textContent=this.playing?'Pause':'Play';
+    };
+    box.querySelector('input')!.oninput=e=>{this.cursor=+(e.target as HTMLInputElement).value;};
+  }
+  draw(box:HTMLElement,base:HTMLCanvasElement,dt:number){
+    if(!this.playing&&this.cursor===this.last)return;
+    if(this.playing)this.cursor+=2*dt*Number(box.querySelector('select')!.value);
+    if(this.cursor>=this.frames.length-1){
+      this.cursor=this.frames.length-1;this.playing=false;
+      box.querySelector('.realmRow button')!.textContent='Replay';
+    }
+    const index=Math.floor(this.cursor);
+    if(index===this.last)return;
+    this.last=index;
+    const f=this.frames[index],ctx=box.querySelector('canvas')!.getContext('2d')!,p=f.points;
+    box.querySelector('input')!.value=String(index);
+    box.querySelector('output')!.textContent=Math.floor(f.time/60)+':'+String(Math.floor(f.time%60)).padStart(2,'0')+' · '+f.tickets.join(' – ');
+    ctx.drawImage(base,0,0,600,600);
+    ctx.fillStyle='#12151170';ctx.fillRect(0,0,600,600);
+    for(let i=0;i<p.length;i+=4){
+      const x=300+300*p[i]/MAP_HALF,y=300+300*p[i+1]/MAP_HALF,t=p[i+3];
+      ctx.fillStyle=ctx.strokeStyle=t===3?'white':['#67caff','#ff6859','#f3d798'][p[i+2]];
+      if(t===1)ctx.fillRect(x-6,y-6,12,12);
+      else{
+        ctx.beginPath();ctx.arc(x,y,t===2?16:t===3?8:4,0,2*Math.PI);
+        if(t===2){ctx.lineWidth=4;ctx.stroke();}else ctx.fill();
+      }
+    }
+  }
+}

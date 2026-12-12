@@ -376,3 +376,19 @@ These are short-run diagnostics. The 45 rows cover infantry, settlement, fleet, 
 ### Reproduction note
 
 The review page 404 was traced to /favicon.ico in Chrome. The page now links the existing icon.svg. The measured series above predates the later roof and cargo adjustments. The build check and browser self-tests were repeated after those adjustments.
+
+## Woodland Realms · Phase 9 development sample
+
+[Simulation raw data](phase9/simulation.json) covers twelve workloads at five sizes. Run `npx vitest run --config tools/vitest.balance.config.ts tools/sandbox.sim.ts`. Each seeded run warms up for 120 steps and samples 600 steps of 50 ms simulated time. Includes infantry, settlement, fleet, destruction, Siege, combined, indoor, medical, recovery, Crownfall, Skirmish and Hidden Supplies. Each finished the harness sanity check. Mean wall cost peaked at 0.669 ms per simulation step in combined 50v50, with 2.432 ms p95, 0.631 ms AI, 0.020 ms vehicle and 0.001 ms navigation flush means. Includes JS scheduling and GC. These short runs cannot validate whole matches or long-term heap stability.
+
+[Chrome renderer samples](phase9/render.json) used headless WebGPU, 824×420 low, Oakheart, 120 frames each. Reproduce on the dev server with `review.html?scene=play&map=oakheart&castle&siege&fires&stress&touch&quality=low&hud&timing&gpu&nowarm&size=12`. CPU measures game frame work and GPU values come from available timestamp samples only. Heap is a single browser estimate per run.
+
+|Per side|CPU ms|GPU ms|GPU samples|Calls|Triangles|Heap MiB|
+|---:|---:|---:|---:|---:|---:|---:|
+|6|3.06|0.77|48|165|344129|113|
+|12|2.88|0.85|47|167|345661|197|
+|20|2.86|0.62|53|167|345661|106|
+|32|3.14|1.55|46|171|348725|112|
+|50|3.14|0.55|52|184|352725|207|
+
+Benchmarks preceded the final debrief and reputation changes. No visible frame pacing, 1080p result, integrated graphics test or physical phone measurement. Keep 32 and 50 per side experimental.

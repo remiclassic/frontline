@@ -12,7 +12,7 @@ export interface CareerData {
   look: Look;
   daily: DailyState;
 }
-export interface MatchSummary { mode: GameMode; result: 'win' | 'loss' | 'draw'; cls: ClassId; score: number; kills: number; deaths: number; revives: number; captures: number; logistics: number; built: number; leadership: number; topOfTeam: boolean; seconds: number; map?: string; events?: number; }
+export interface MatchSummary { mode: GameMode; result: 'win' | 'loss' | 'draw'; cls: ClassId; score: number; kills: number; deaths: number; revives: number; captures: number; logistics: number; built: number; leadership: number; topOfTeam: boolean; seconds: number; map?: string; events?: number; faction?:string; campaign?:boolean; }
 
 export const RANKS: [string, number][] = [
   ['Recruit', 0], ['Private', 600], ['Corporal', 1800], ['Sergeant', 4000], ['Staff Sergeant', 7500], ['Lieutenant', 12000],
@@ -49,6 +49,8 @@ type Ach = { name: string; desc: string; test: (t: Record<string, number>, d: Ca
 const tot = (t: Record<string, number>, k: string) => t[k] ?? 0;
 const countKeys = (t: Record<string, number>, prefix: string) => Object.keys(t).filter((k) => k.startsWith(prefix) && t[k] > 0).length;
 export const ACHIEVEMENTS: Record<string, Ach> = {
+  standard: {name:'Hearthkeeper',desc:'Win three campaign battles in person',test:t=>tot(t,'campaignWins')>=3},
+  roads: {name:'Keeper of the Roads',desc:'Earn 30 reputation for one faction',test:t=>Object.keys(t).some(k=>k.startsWith('rep_')&&tot(t,k)>=30)},
   first: { name: 'First Contact', desc: 'Finish your first battle', test: (t) => tot(t, 'matches') >= 1 },
   veteran: { name: 'Seasoned', desc: 'Finish 10 battles', test: (t) => tot(t, 'matches') >= 10 },
   campaigner: { name: 'Campaigner', desc: 'Finish 50 battles', test: (t) => tot(t, 'matches') >= 50 },
@@ -177,6 +179,8 @@ export class Career {
   constructor() {
     let d = fresh();
     try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); d = { ...d, ...o, look: { ...DEFAULT_LOOK, ...(o.look ?? {}) } }; } } catch { /* storage unavailable */ }
+    if(!d.totals||typeof d.totals!=='object'||Array.isArray(d.totals))d.totals={};
+    for(const k of Object.keys(d.totals))if(!Number.isFinite(d.totals[k]))delete d.totals[k];
     this.data = d;
     // anything saved by an older version, or no longer unlocked, falls back to the default
     for (const k of Object.keys(DEFAULT_LOOK) as (keyof Look)[]) if (!this.unlocked(k, d.look[k])) d.look[k] = DEFAULT_LOOK[k];
@@ -220,6 +224,11 @@ export class Career {
     // lifetime counters
     const t = this.data.totals, add = (k: string, v: number) => { t[k] = (t[k] ?? 0) + v; };
     add('matches', 1); add('kills', s.kills); add('deaths', s.deaths); add('revives', s.revives); add('captures', s.captures); add('built', s.built);
+    if(s.campaign&&s.result==='win')add('campaignWins',1);
+    if(s.faction){
+      const service=Number(s.captures>0)+Number(s.revives>0)+Number(s.logistics>=50)+Number(s.built>0)+Number(s.leadership>=50);
+      add('rep_'+s.faction,1+service+Number(s.result==='win')+Number(!!s.campaign));
+    }
     add('supplies', Math.round(s.logistics)); add('events', s.events ?? 0); add('leadership', Math.round(s.leadership)); add('seconds', Math.round(s.seconds)); add('dailies', dailyDone.length);
     add('mode:' + s.mode, 1); add('class:' + s.cls, 1);
     if (s.map) add('map:' + s.map, 1);

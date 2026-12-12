@@ -671,3 +671,8 @@ body:not(.touch) #hud:has(#vehHud:not(.hidden)) #prompt {
 #photoMode :is(#photoSave,[aria-pressed=true]) {color:#171608;background:#ffc467}
 @media(max-width:800px){#photoMode span{display:none}}
 .touch #pause .btn:last-child {grid-column:1/-1}
+#modalBox[data-page=highlights] .realmRow {flex-wrap:nowrap;justify-content:center}
+#modalBox[data-page=highlights] input[type=range] {flex:1 1 160px;min-width:55px;max-width:320px;padding:0;accent-color:#efb444}
+#modalBox[data-page=highlights] output {white-space:nowrap;font-variant-numeric:tabular-nums}
+#modalBox[data-page=highlights] small {display:block;text-align:center}
+@media(max-height:390px){#modalBox[data-page=highlights] canvas {max-width:43vh}}
