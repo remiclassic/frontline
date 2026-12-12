@@ -197,6 +197,7 @@ export interface BattleConfig {
   transport?: 'standard' | 'recovery' | 'plane' | 'train' | 'airship' | 'sidecar' | 'amphibian';
   hazards?: boolean;
   wildlife?: boolean;
+  pace?: 'arcade'|'tactical'|'simulation';
   morale?: boolean;
   fuel?: boolean;
   vehicleTickets?: boolean;
@@ -216,7 +217,7 @@ export interface BattleConfig {
 
 export const DEFAULT_BATTLE: BattleConfig = {
   map: 'valley', mode: 'conquest', teamSize: 12, difficulty: 'normal', weather: 'clear', time: 'afternoon',
-  minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, roleLimits: false, squadSize: 0, vehicleRespawn: 1, vehicleTickets: false, destruction: true, hazards:false, wildlife:true, morale: false, fuel: false, transport: 'standard', events: true, seed: 0, layer: '', battlegroups: ['combined', 'combined'], factions: ['nwc', 'mdp'],
+  minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, roleLimits: false, squadSize: 0, vehicleRespawn: 1, vehicleTickets: false, destruction: true, hazards:false, wildlife:true, pace:'tactical', morale: false, fuel: false, transport: 'standard', events: true, seed: 0, layer: '', battlegroups: ['combined', 'combined'], factions: ['nwc', 'mdp'],
 };
 
 /**
@@ -274,6 +275,12 @@ export function visibility(b: BattleConfig) {
 }
 
 /** Stamina: seconds of sprint from full, seconds to recover from empty, and the level at which a winded soldier can sprint again. */
+/** Match-wide values. Tactical preserves all pre-0.9 defaults. */
+export function infantryPace(pace:BattleConfig['pace']) {
+  if (pace==='arcade') return {speed:1.08,response:1.25,exertion:0.65,recovery:1.35};
+  if (pace==='simulation') return {speed:0.94,response:0.82,exertion:1.22,recovery:0.85};
+  return {speed:1,response:1,exertion:1,recovery:1};
+}
 export const STAMINA = { sprint: 17, recover: 9, delay: 1.1, again: 0.3, jump: 0.07, vault: 0.11 };
 /** Suppression: how long it takes to shake off, and how strongly it spoils aim at full strength. */
 export const SUPPRESS = { hold: 0.7, decay: 0.42, spread: 0.7, aiAim: 0.8, radius: 2.3 };

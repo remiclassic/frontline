@@ -597,6 +597,7 @@ export class UI {
         + lcards + `<h3 class="bh">Sides <small>factions change looks and radio only: every side fights with the same weapons and rules. Battlegroups set what each side brings.</small></h3><div class="sidepick">${sideCol(0)}${vsBar}${sideCol(1)}</div>`
         + seg('teamSize', 'Battle size', TEAM_SIZES.map((n) => [n, `${n} v ${n}${scaleFor(n).experimental ? ' ⚑' : ''}`]))
         + seg('difficulty', 'AI difficulty', DIFFICULTY_IDS.map((d) => [d, DIFFICULTY[d].name]))
+        + seg('pace','Infantry pace',[['arcade','Arcade'],['tactical','Tactical'],['simulation','Simulation-lite']])
         + seg('weather', 'Weather', WEATHER_IDS.filter((w) => md.weather.allowed.includes(w)).map((w) => [w, w === 'rain' && md.weather.precip === 'snow' ? 'Snow' : w === 'fog' && md.weather.precip === 'dust' ? 'Dust storm' : cap(w)]))
         + seg('time', 'Time of day', TIME_IDS.map((t) => [t, cap(t)]))
         + seg('minutes', 'Match length', MINUTE_OPTS.map((n) => [n, n + ' min']))
@@ -987,7 +988,7 @@ export class UI {
     {
       const sc = $('scope'), on = alive && pc.scoped && !p.vehicle;
       sc.classList.toggle('hidden', !on);
-      if (on) setText($('scopeR'), p.slot.def.kind === 'optic' && pc.rangeM ? Math.round(pc.rangeM) + ' m' : '');
+      if (on) setText($('scopeR'), p.slot.def.kind === 'optic' ? pc.opticZoom+'×'+(pc.rangeM?' · '+Math.round(pc.rangeM)+' m':'') : '');
       $('crosshair').style.visibility = on ? 'hidden' : '';
     }
     // construction menu
@@ -1159,6 +1160,7 @@ export class UI {
       const a = $('ammo');
       if (d.kind === 'gun') { setHTML(a, p.reloadT > 0 ? `<small style="margin:0">RELOADING</small>` : `${sl.ammo}<small>/ ${sl.reserve}</small>${d.modes.length > 1 ? `<em class="fm">${FIRE_MODE_NAMES[p.fireMode]}</em>` : ''}`); setClass(a, 'ammo' + (sl.ammo <= d.mag * 0.25 ? ' low' : '')); }
       else if (d.kind === 'grenade') { setHTML(a, `${p.grenades}<small>FRAG</small>`); setClass(a, 'ammo'); }
+      else if (d.kind==='optic') { setHTML(a,pc.opticZoom+'×<small> REPORT</small>'); setClass(a,'ammo'); }
       else if (d.kind === 'ammo' || d.kind === 'sandbag') { setHTML(a, `${sl.ammo}<small>/ ${d.mag}</small>`); setClass(a, 'ammo'); }
       else { setHTML(a, `<small style="margin:0">${d.kind === 'medkit' ? 'HOLD FIRE TO HEAL' : 'HOLD FIRE TO REPAIR'}</small>`); setClass(a, 'ammo'); }
       setText($('wname'), d.name);

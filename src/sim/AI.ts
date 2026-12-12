@@ -69,6 +69,32 @@ const _p = { x: 0, z: 0 };
 /** Lightweight soldier AI: staggered "think" (perception + state choice), per-frame "act" (steer, aim, fire). */
 export class AISystem {
   private budget = 0;
+  private nextDispatch=0;
+  /** Follow up an explicit request even if no fresh recruit is spawning at HQ. */
+  private dispatch() {
+    const m=this.m;
+    if (m.opts.training || m.time<this.nextDispatch || m.battle.transport!=='recovery') return;
+    this.nextDispatch=m.time+1;
+    for (const q of m.vehicles) {
+      if (!q.requested || q.occupied || !q.alive || m.tasks.owner(q)) continue;
+      for (const v of m.vehicles) {
+        if (!m.recoverable(v,q) || v.occupied || v.gunOut || v.pos.distanceToSquared(q.pos)>285**2 ||
+            m.vehicles.some(t=>t.tow===v)) continue;
+        let pick:Soldier|undefined, best=4.5**2;
+        for(const s of m.teams[q.team]) {
+          if (!s.ai || s.ai.passive || s.state!=='alive' || s.vehicle || s.dragging || s.climbing ||
+              m.tasks.jobs.has(s) || !m.tasks.available(s,q,m.time) || !m.canBoard(s,v)) continue;
+          const d=s.pos.distanceToSquared(v.pos);
+          if(d<best) {best=d;pick=s;}
+        }
+        if (pick && this.crew(pick,v,Math.max(0,pick.ai!.goal))) {
+          m.tasks.reserve(pick,q,'recovery',95,m.time);
+          if(q.team===m.player.team) m.notice(pick.name+' · Recovery on the way');
+          break;
+        }
+      }
+    }
+  }
   private passage=new Map<Room,{owner:Soldier;until:number}>();
   /** times a soldier was stuck long enough to be nudged free: a measure of navigation failures */
   navFails = 0;
@@ -88,6 +114,7 @@ export class AISystem {
   update(dt: number) {
     const m = this.m;
     this.budget = 3;
+    this.dispatch();
     const p = m.player;
     for (const s of m.soldiers) {
       const b = s.ai;
@@ -1188,7 +1215,7 @@ export class AISystem {
     if (s.injured && speed > 4.4) speed = 4.4;
     if (s.treatT > 0.01 && s.bleed > 0 && s.bandages > 0 && !(tg && b.seen)) { crouch = true; speed = Math.min(speed, 1.5); }
     if(b.journey && !b.journey.stops[b.journey.index]?.outdoor) speed=Math.min(speed,3.8);
-    const sp = speed * s.classSpeed * (wet ? 0.6 : 1) * (crouch ? 0.55 : 1);
+    const sp = speed * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (crouch ? 0.55 : 1);
     if (sp > 0) {
       let nx = s.pos.x + b.mx * sp * dt, nz = s.pos.z + b.mz * sp * dt;
       const mates = m.teams[s.team];

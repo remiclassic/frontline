@@ -5,7 +5,7 @@ import { pickLayer, layerSpawns, type MapLayer } from '../world/Layers';
 import { Vector3 } from 'three/webgpu';
 import { EventBus } from '../core/Events';
 import { clamp, rand, pick, damp } from '../core/math';
-import { STRUCTS, STRUCT_IDS, BUILD, type StructKind, SQUAD_NAMES, MAX_SQUADS, MAX_SQUAD_SIZE, type SquadKind, MEDICAL, SQUAD_TEMPLATES, squadAround, STAMINA, SUPPRESS, SPOT_LIFE, CLASSES, SOLDIER_NAMES, RESPAWN_TIME, DOWN_TIME, RADIO, RADIO2, DIFFICULTY, visibility, RALLY_USES, RALLY_COOLDOWN, FOB_COST, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_MAX, type ClassId, type BattleConfig, setFactions, TEAMS } from '../config';
+import { infantryPace, STRUCTS, STRUCT_IDS, BUILD, type StructKind, SQUAD_NAMES, MAX_SQUADS, MAX_SQUAD_SIZE, type SquadKind, MEDICAL, SQUAD_TEMPLATES, squadAround, STAMINA, SUPPRESS, SPOT_LIFE, CLASSES, SOLDIER_NAMES, RESPAWN_TIME, DOWN_TIME, RADIO, RADIO2, DIFFICULTY, visibility, RALLY_USES, RALLY_COOLDOWN, FOB_COST, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_MAX, type ClassId, type BattleConfig, setFactions, TEAMS } from '../config';
 import { Terrain } from '../world/Terrain';
 import { ColliderWorld, rayBox, raySphere, MAT_SAND, MAT_STONE, MAT_WOOD, type Collider, type RayHit } from '../world/Colliders';
 import { NavGrid } from '../world/NavGrid';
@@ -119,6 +119,7 @@ export class Match {
   private nextId = 1;
   private stations=MAP.props.filter(p=>p.k==='aidpost' || p.k==='depotcrate').slice(0,32);
   private auraT = 0;
+  readonly pace:ReturnType<typeof infantryPace>;
   private radioT = [0, 0];
 
   constructor(public terrain: Terrain, public col: ColliderWorld, public nav: NavGrid, public opts: MatchOpts, spawns: VehicleSpawn[], public dyn: DynamicWorld = new DynamicWorld()) {
@@ -129,6 +130,7 @@ export class Match {
     for (const b of dyn.sections) if (b.stage<3 && (b.kind==='gate' || b.kind==='rampart'))
       b.nav=nav.addDynamic(b.x,b.z,b.w/2,b.d/2,b.yaw);
     const bc = this.battle = opts.battle;
+    this.pace=infantryPace(bc.pace);
     // which faction each side fights as: appearance and radio voice only, the simulation is the same for all
     setFactions(bc.factions);
     const plan = this.scale = scaleFor(opts.training ? 8 : bc.teamSize);
@@ -689,12 +691,12 @@ export class Match {
       }
     }
     if (s.sprinting && !s.vehicle) {
-      s.stamina = Math.max(0, s.stamina - dt * s.handling.stamina / STAMINA.sprint);
+      s.stamina = Math.max(0, s.stamina - dt * s.handling.stamina * this.pace.exertion / STAMINA.sprint);
       s.staminaT = t;
       if (s.stamina <= 0) s.winded = true;
     } else if (t - s.staminaT > STAMINA.delay) {
       const rest = (s.vehicle ? 1.5 : s.speed < 0.5 ? (s.prone || s.crouch ? 1.5 : 1.25) : 1) * (s.bleed ? 0.5 : 1);
-      s.stamina = Math.min(1, s.stamina + dt * rest / STAMINA.recover);
+      s.stamina = Math.min(1, s.stamina + dt * rest * this.pace.recovery / STAMINA.recover);
       if (s.winded && s.stamina >= STAMINA.again) s.winded = false;
     }
   }
@@ -719,7 +721,7 @@ export class Match {
     return holders.length >= lim ? holders[0] : null;
   }
   /** Effort that is not sprinting: a jump or a vault. */
-  exert(s: Soldier, cost: number) { s.stamina = Math.max(0, s.stamina - cost); s.staminaT = this.time; if (s.stamina <= 0) s.winded = true; }
+  exert(s: Soldier, cost: number) { s.stamina = Math.max(0, s.stamina - cost*this.pace.exertion); s.staminaT = this.time; if (s.stamina <= 0) s.winded = true; }
 
   addMark(team: number, kind: Mark['kind'], x: number, y: number, z: number, by: string, label = '', life = SPOT_LIFE.ping, soldier: Soldier | null = null, vehicle: Vehicle | null = null): Mark {
     // re-reporting the same contact refreshes its mark instead of stacking a second one
@@ -1659,6 +1661,11 @@ export class Match {
   }
 
   // ------------------------------------------------------------------ vehicles
+
+  canBoard(s:Soldier,v:Vehicle) {
+    return !v.convoy && v.alive && v.freeSeat()>=0 && !v.seats.some(o=>o && o.team!==s.team) &&
+      this.reachableSupply(s,v.pos.x,v.pos.y,v.pos.z,v.spec.hz+2.3)<Infinity;
+  }
 
   enterVehicle(s: Soldier, v: Vehicle): boolean {
     if (!v.alive || s.vehicle || s.dragging || s.state !== 'alive' || v.convoy) return false;

@@ -41,6 +41,8 @@ export class PlayerController {
   giveUp = 0;
   using = false;
   lookFrozen = false;
+  opticZoom=4;
+  private zoomFor(s:Soldier) { return s.slot.def.kind==='optic'?this.opticZoom:s.slot.def.zoom; }
   crouchToggle = false;
   proneToggle = false;
   sprintOn = false;
@@ -101,7 +103,7 @@ export class PlayerController {
   update(dt: number) {
     const s = this.m.player, inp = this.input;
     if (s.showBody && !s.vehicle) this.camera.position.copy(this.eyePosition);
-    const zoom = s.state === 'alive' && !s.vehicle ? lerp(1, s.slot.def.zoom, this.ads) : 1;
+    const zoom = s.state === 'alive' && !s.vehicle ? lerp(1, this.zoomFor(s), this.ads) : 1;
     // free look: the head turns, the body and the weapon stay where they are
     const free = inp.active && !this.lookFrozen && s.state === 'alive' && inp.down('AltLeft') && !this.ladder;
     if (free) {
@@ -174,7 +176,7 @@ export class PlayerController {
     const aiming = on && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
     s.sprinting = wantSprint && !s.crouch;
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
-    this.scoped = this.ads > 0.82 && def.zoom >= 3 && s.state === 'alive';
+    this.scoped = this.ads > 0.82 && (def.kind==='optic' || def.zoom >= 3) && s.state === 'alive';
     const wet = s.pos.y < -0.45;
     // lean: hold Z / X, but never through a wall
     let wantLean = on && !s.sprinting && !s.prone ? (inp.down('KeyX') ? 1 : 0) - (inp.down('KeyZ') ? 1 : 0) : 0;
@@ -184,10 +186,10 @@ export class PlayerController {
     }
     this.lean = damp(this.lean, wantLean, 11, dt);
     s.lean = this.lean;
-    const speed = (s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1) * s.classSpeed * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
+    const speed = (s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1) * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     const opposed=this.velX*(fx*f+rx*r)+this.velZ*(fz*f+rz*r)<0;
-    const rate = s.swimming ? 7 : !this.onGround ? 2.5 : l<0.04 ? 23 : opposed ? 21 : 15;
+    const rate = s.swimming ? 7 : !this.onGround ? 2.5 : m.pace.response*(l<0.04 ? 23 : opposed ? 21 : 15);
     this.velX = damp(this.velX, (fx * f + rx * r) * speed, rate, dt);
     this.velZ = damp(this.velZ, (fz * f + rz * r) * speed, rate, dt);
     if (inp.active && inp.hit('Space') && this.onGround && !s.swimming && !s.dragging) {
@@ -356,10 +358,14 @@ export class PlayerController {
       if (on && inp.hit('KeyI') && s.reloadT <= 0 && this.switchT <= 0 && !s.sprinting) m.ev.emit('inspect');
       if (on && inp.hit('KeyR') && sl.ammo < d.mag && sl.reserve > 0 && s.reloadT <= 0 && this.switchT <= 0) { s.reloadT = d.reload; m.ev.emit('reload', d); }
     } else if (d.kind === 'optic') {
-      // the field optic: look, read the range, report
+      if (on && inp.hit('KeyR')) {
+        this.opticZoom=this.opticZoom===4?6:this.opticZoom===6?2:4;
+        m.ev.emit('switch');
+      }
       this.rangeM = 0;
       if (this.ads > 0.5) { const c = this.camera; c.getWorldDirection(this.fwd); const r = m.trace(s.team, c.position.x, c.position.y, c.position.z, this.fwd.x, this.fwd.y, this.fwd.z, 900, null); if (r.type !== 'none') this.rangeM = r.t; }
       toolHint = this.ads > 0.5 ? `[LMB] Report what you see${this.rangeM ? ' · ' + Math.round(this.rangeM) + ' m' : ''}` : '[RMB] Look through the optic · [LMB] Report what you see';
+      toolHint+=' · '+(inp.touchMode?'Zoom':'[R] Zoom')+' '+this.opticZoom+'×';
       if (click && this.switchT <= 0) this.spot(s);
     } else if (d.kind === 'medkit') {
       toolHint = s.hp < 100 ? '[LMB] Treat a teammate in front of you · [RMB] Treat yourself' : '[LMB] Treat a teammate in front of you';
@@ -460,7 +466,7 @@ export class PlayerController {
     // --- contextual interactions
     let nearV: Vehicle | null = null, bd = 1e9;
     for (const v of m.vehicles) {
-      if (!v.alive || v.freeSeat() < 0 || v.seats.some((o) => o && o.team !== s.team)) continue;
+      if (!m.canBoard(s,v)) continue;
       const dd = Math.hypot(v.pos.x - s.pos.x, v.pos.z - s.pos.z) - v.spec.hz;
       if (dd < 2.3 && dd < bd) { bd = dd; nearV = v; }
     }
@@ -583,7 +589,7 @@ export class PlayerController {
   private spot(s: Soldier) {
     const cam = this.camera;
     cam.getWorldDirection(this.fwd);
-    const mk = this.m.spot(s, cam.position.x, cam.position.y, cam.position.z, this.fwd.x, this.fwd.y, this.fwd.z, 1 + (s.slot.def.zoom - 1) * this.ads);
+    const mk = this.m.spot(s, cam.position.x, cam.position.y, cam.position.z, this.fwd.x, this.fwd.y, this.fwd.z, 1 + (this.zoomFor(s) - 1) * this.ads);
     this.m.ev.emit('spotted', mk);
   }
 
@@ -714,7 +720,7 @@ export class PlayerController {
       const lo = this.lean * 0.5;
       cam.position.set(s.pos.x + Math.cos(this.yaw) * lo, s.pos.y + this.eyeH + this.stepOffset - this.landDip - Math.abs(this.lean) * 0.07 + Math.sin(this.bob * 2) * bobAmp, s.pos.z - Math.sin(this.yaw) * lo);
       cam.rotation.set(this.pitch + this.recoilP + jx, this.yaw + this.recoilY + jy, down ? damp(cam.rotation.z, 0.5, 5, dt) : Math.sin(this.bob) * bobAmp * 0.25 - this.lean * 0.15);
-      if (!down) fov = lerp(fov, fov / s.slot.def.zoom, this.ads) + (s.sprinting && !calm ? 5 : 0);
+      if (!down) fov = lerp(fov, fov / this.zoomFor(s), this.ads) + (s.sprinting && !calm ? 5 : 0);
     }
     this.eyePosition.copy(cam.position);
     // Return to eye level during precise interactions. Only the presentation camera moves.

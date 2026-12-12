@@ -276,6 +276,21 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     need(climbed && !p.climbing,'ladder auto-grab after jumping off');
     g.quit(); step(2); return 'lantern and ladder transitions';
   });
+  await check('Scout field optic magnification',()=>{
+    g.startTraining('recon'); step(8);
+    const p=g.match!.player,pc=g.pc!;
+    const tap=(code:string)=>{
+      window.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true})); step(2);
+      window.dispatchEvent(new KeyboardEvent('keyup',{code,bubbles:true})); step(2);
+    };
+    tap('Digit3'); step(45);
+    need(p.slot.def.kind==='optic','optic not selected');
+    for(const expected of [6,2,4]){
+      tap('KeyR'); step(7); // slowHud refreshes every 100 ms
+      need(pc.opticZoom===expected && document.getElementById('ammo')?.textContent?.includes(expected+'×'),'zoom '+expected);
+    }
+    g.quit();step(2);return '6×, 2× and 4× with HUD';
+  });
   await check('Unload from a parked truck',()=>{
     g.startTraining('outposts'); step(6);
     const m=g.match!, p=m.player, v=m.vehicles.find(q=>q.type==='truck' && q.team===p.team && !q.occupied)!;

@@ -61,7 +61,7 @@ export const DRILLS: Drill[] = [
     brief: 'Engineers build cover and keep vehicles running. The scout car beside you has been damaged.',
     steps: [{ flag: 'sandbag', text: 'Select sandbags and place a wall with left mouse' }, { flag: 'repair', text: 'Select the repair tool and hold fire facing the damaged vehicle' }] },
   { id: 'recon', group: 'Roles', title: 'Scout and Squad Leader: reporting', cls: 'scout', area: 'range',
-    brief: 'Anything you report appears on the map and the HUD of your whole team for a short while. Y (or the middle mouse button) reports whatever is under your crosshair; the field optic sees much further and tells you the range.',
+    brief: 'Cycle the field optic between 2×, 4× and 6× with R or Zoom. Anything you report appears on the map and the HUD of your whole team for a short while. Y (or the middle mouse button) reports whatever is under your crosshair; the field optic sees much further and tells you the range.',
     steps: [{ flag: 'optic', text: 'Select the field optic and look through it: hold right mouse' }, { flag: 'spot', text: 'Report a range target: left mouse with the optic, or Y' }, { flag: 'ping', text: 'Mark a position on the ground with Y' }] },
   { id: 'marksman', group: 'Roles', title: 'Marksman', cls: 'marksman', area: 'range',
     brief: 'The marksman rifle fires one aimed shot at a time and hits hard at any range. It is slow to bring up, so set up before the enemy arrives, and stay with your squad: you are weak up close.',

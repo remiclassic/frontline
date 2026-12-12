@@ -378,6 +378,12 @@ export class TouchControls {
       label('jump',mode === 'air' ? 'UP' : mode === 'vehicle' ? 'BRAKE' : mode === 'downed' ? 'HOLD TO GIVE UP' : 'JUMP');
       label('crouch',p?.vehicle ? 'CAMERA' : 'CROUCH');
     }
+    const reload=this.btns.get('reload')!, zoom=mode==='foot' && p?.slot.def.kind==='optic';
+    const caption=zoom?'ZOOM':'RELOAD';
+    if (reload.getAttribute('aria-label')!==caption) {
+      reload.setAttribute('aria-label',caption);
+      reload.innerHTML=buttonContent(zoom?'':'reload',caption);
+    }
     const rig=p?.vehicle;
     const cargo=rig?.type==='truck' && !rig.convoy && p?.seat===0;
     this.root.classList.toggle('delivery',cargo);
