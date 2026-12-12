@@ -276,6 +276,16 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     need(climbed && !p.climbing,'ladder auto-grab after jumping off');
     g.quit(); step(2); return 'lantern and ladder transitions';
   });
+  await check('Survival crew returns to foot',()=>{
+    g.battle={...g.battle,map:'valley',mode:'survival',teamSize:6,vehicles:true,transport:'standard',events:false};
+    g.choice.team=0;g.startMatch(false,true);g.deploy();step(3);
+    const m=g.match!,s=m.teams[1][0],v=m.vehicles.find(q=>q.team===1&&q.type==='apc')!;
+    m.spawn(s,'hq');
+    need(!!v&&m.ai.crew(s,v,0),'crew assignment');
+    v.ai!.wait=0;step(8);
+    need(!s.vehicle&&!v.occupied&&s.ai!.goal===0,'wave stranded');
+    g.quit();step(2);return 'last driver exits and resumes objective';
+  });
   await check('Skirmish, Hidden Supplies and Crownfall',()=>{
     for(const mode of ['skirmish','caches','crowns'] as const){
       g.battle={...g.battle,map:'valley',mode,teamSize:6,vehicles:true,respawn:true,events:false,seed:71};

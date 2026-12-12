@@ -130,7 +130,7 @@ export function canTake(m: Match, c: number, team: number) {
 export const cellsHeld = (m: Match, team: number) => { let n = 0; const o = m.territory!.own; for (let i = 0; i < o.length; i++) if (o[i] === team) n++; return n; };
 
 // ---------------------------------------------------------------- survival
-export interface SurvivalState { wave: number; waves: number; pending: Set<Soldier>; breakT: number; left: number; }
+export interface SurvivalState { footlessSince?:number; wave: number; waves: number; pending: Set<Soldier>; breakT: number; left: number; }
 
 export const RULES: Record<GameMode, ModeRules> = {
   skirmish: {
@@ -428,6 +428,9 @@ export const RULES: Record<GameMode, ModeRules> = {
       let alive = 0;
       for (const s of roster) { if (s.state !== 'dead') alive++; else if (!sv.pending.has(s)) s.respawnT = Infinity; }
       sv.left = alive + sv.pending.size;
+      if(alive && !sv.pending.size && !roster.some(s=>s.state==='alive'&&!s.vehicle))
+        sv.footlessSince??=m.time;
+      else sv.footlessSince=undefined;
       if (sv.left > 0 || sv.wave > sv.waves) return;
       sv.breakT -= dt;
       if (sv.breakT > 0) return;

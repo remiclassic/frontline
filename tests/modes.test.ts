@@ -130,6 +130,19 @@ describe('game modes', () => {
     cleanup(w, m);
   });
 
+  test('survival releases the last grounded driver without changing tickets or awarding a kill',()=>{
+    const w=world('valley',undefined,true);seed(124);
+    const m=match(w,{mode:'survival',teamSize:6,vehicles:true});
+    const s=m.teams[1][0],v=m.vehicles.find(q=>q.team===1&&q.type==='apc')!;
+    const before=m.tickets[0];m.spawn(s,'hq');
+    expect(m.ai.crew(s,v,0)).toBe(true);
+    v.ai!.wait=0;run(m,0.5);
+    expect(s.state).toBe('alive');expect(v.occupied).toBe(false);
+    expect(m.tickets[0]).toBe(before);expect(m.survival!.left).toBe(1);
+    expect(m.survival!.footlessSince).toBeUndefined();
+    cleanup(w,m);
+  });
+
   test('survival: waves grow, enemies do not respawn inside a wave, clearing every wave wins, losing the position loses', () => {
     const w = world('valley'); seed(1);
     const m = match(w, { mode: 'survival', minutes: 8, tickets: 50 }, { team: 0 });

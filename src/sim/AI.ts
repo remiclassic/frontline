@@ -572,6 +572,18 @@ export class AISystem {
 
   private drive(s: Soldier, b: AIBrain, v: Vehicle, dt: number) {
     const m = this.m, t = m.time, a = v.ai!;
+    // The last wave member must participate on foot. A parked crew cannot
+    // capture a zone, so an indefinite vehicle hold would deadlock Survival.
+    const stranded=m.survival?.footlessSince;
+    if(stranded!==undefined && (m.survival!.left===1 || t-stranded>25) &&
+       s.team!==m.opts.playerTeam && v.spec.move==='ground' &&
+       !v.afloat && !v.tow && !v.railLength && Math.abs(v.speed)<1.5 && t>=a.wait){
+      this.dismount(v,true);
+      v.noBoardT=t+12;
+      b.order='none'; b.destX=1e9; b.repathT=0;
+      this.setGoal(b,0);
+      return;
+    }
     if (v.variant==='recovery' && this.recover(s,v,a,dt)) return;
     if (a.job) {
       // supply truck errand: drive out, build or restock the outpost, then carry on as infantry

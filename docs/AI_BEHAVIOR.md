@@ -19,3 +19,6 @@ Bastion ladders now identify the footprint of their own roof on all three castle
 ## Phase 9
 
 Auto commanders can spend favour on low-stock courier runs or muster. A connected working lookout improves income. Delivery rechecks ownership and eligibility before applying supply. Crownfall redirects automatic squads to the next beacon after capture. Hidden Supplies tracks separate team discovery progress. AI search decisions are simplified. The strategic rival uses exposed borders and turn cadence, with no multi-turn economic planning. See [campaign rules](CAMPAIGN_SYSTEM.md).
+
+## 9B · Survival
+A stranded wave tracks time without active infantry. Ground crews return to foot and clear their destination cache. See [seeded trials](PHASE9B.md). Assignments still cover only a subset of tasks.
