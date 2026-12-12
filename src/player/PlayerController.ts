@@ -48,6 +48,9 @@ export class PlayerController {
   lean = 0;
   thirdPerson = false;
   shoulder = 1;
+  private shoulderOffset=1;
+  private boom=0;
+  private stepOffset=0;
   vaultT = 0;
   private vaultX = 0;
   private vaultZ = 0;
@@ -77,6 +80,7 @@ export class PlayerController {
     m.ev.on('spawn', (s: Soldier) => {
       if (!s.isPlayer) return;
       this.yaw = s.yaw; this.pitch = 0;
+      this.stepOffset=this.boom=this.landDip=this.stepDist=0;
       this.velX = this.velZ = this.velY = 0;
       this.onGround = true; this.ads = 0; this.recoilP = this.recoilY = 0; this.giveUp = 0; this.crouchToggle = false; this.proneToggle = false; this.lean = 0; this.vaultT = this.ladderRelease = 0; this.ladder = null;
       this.switchT = 0.3;
@@ -182,7 +186,8 @@ export class PlayerController {
     s.lean = this.lean;
     const speed = (s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1) * s.classSpeed * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-    const rate = this.onGround ? 13 : 2.5;
+    const opposed=this.velX*(fx*f+rx*r)+this.velZ*(fz*f+rz*r)<0;
+    const rate = s.swimming ? 7 : !this.onGround ? 2.5 : l<0.04 ? 23 : opposed ? 21 : 15;
     this.velX = damp(this.velX, (fx * f + rx * r) * speed, rate, dt);
     this.velZ = damp(this.velZ, (fz * f + rz * r) * speed, rate, dt);
     if (inp.active && inp.hit('Space') && this.onGround && !s.swimming && !s.dragging) {
@@ -213,6 +218,7 @@ export class PlayerController {
     this.velY -= 17 * dt;
     _p.x = clamp(s.pos.x + this.velX * dt, -MAP_HALF + 1.5, MAP_HALF - 1.5);
     _p.z = clamp(s.pos.z + this.velZ * dt, -MAP_HALF + 1.5, MAP_HALF - 1.5);
+    const oldX=s.pos.x,oldZ=s.pos.z,oldY=s.pos.y,wasGrounded=this.onGround;
     m.col.resolveCircle(_p, 0.4, s.pos.y, this.vaultT > 0 ? 0.8 : s.prone ? 0.6 : s.crouch ? 1.2 : 1.75);
     s.pos.x = _p.x; s.pos.z = _p.z;
     const ground = m.infantryFloor(s);
@@ -223,8 +229,14 @@ export class PlayerController {
     } else if (this.onGround && y - ground < 0.55 && this.velY <= 0) { y = ground; this.velY = 0; }
     else this.onGround = false;
     s.pos.y = y;
-    const hs = Math.hypot(this.velX, this.velZ);
-    s.speed = hs;
+    // Drive gait and footsteps from resolved distance. A wall should stop both.
+    const hs=Math.min(Math.hypot(this.velX,this.velZ),Math.hypot(_p.x-oldX,_p.z-oldZ)/Math.max(dt,0.0001));
+    s.speed=hs;
+    if (s.swimming || !this.onGround || st.reducedMotion) this.stepOffset=0;
+    else {
+      if (wasGrounded && Math.abs(y-oldY)>0.06) this.stepOffset=clamp(this.stepOffset+oldY-y,-0.21,0.21);
+      this.stepOffset=damp(this.stepOffset,0,16,dt);
+    }
     if (this.onGround && hs > 0.5) {
       this.bob += hs * dt * 1.55;
       s.walkPhase = this.bob;
@@ -619,6 +631,21 @@ export class PlayerController {
     s.speed = 0;
   }
 
+  private safeBoom(ox:number,oy:number,oz:number,x:number,y:number,z:number) {
+    const len=Math.hypot(x,y,z);
+    if (len<0.01) return 0;
+    const dx=x/len, dy=y/len, dz=z/len;
+    let reach=len;
+    // Sample the centre and near-plane margins before extending into an opening.
+    for(let i=0;i<5;i++) {
+      const side=i===1?0.16:i===2?-0.16:0;
+      const a=ox+Math.cos(this.yaw)*side,b=oy+(i===3?0.14:i===4?-0.14:0),c=oz-Math.sin(this.yaw)*side;
+      if(this.m.col.raycast(a,b,c,dx,dy,dz,reach,_lh)) reach=Math.max(0,_lh.t-0.24);
+    }
+    const earth=this.m.terrain.raycast(ox,oy-0.18,oz,dx,dy,dz,reach,0.3);
+    return earth<reach ? Math.max(0,earth-0.12) : reach;
+  }
+
   private updateCamera(s: Soldier, dt: number) {
     const cam = this.camera, m = this.m;
     const calm = this.settings.data.reducedMotion;
@@ -661,23 +688,27 @@ export class PlayerController {
       const moving = this.onGround && s.speed > 0.5 && !down;
       const bobAmp = moving && !calm ? (s.sprinting ? 0.055 : 0.03) * (1 - this.ads * 0.7) * this.settings.data.headBob : 0;
       const lo = this.lean * 0.5;
-      cam.position.set(s.pos.x + Math.cos(this.yaw) * lo, s.pos.y + this.eyeH - this.landDip - Math.abs(this.lean) * 0.07 + Math.sin(this.bob * 2) * bobAmp, s.pos.z - Math.sin(this.yaw) * lo);
+      cam.position.set(s.pos.x + Math.cos(this.yaw) * lo, s.pos.y + this.eyeH + this.stepOffset - this.landDip - Math.abs(this.lean) * 0.07 + Math.sin(this.bob * 2) * bobAmp, s.pos.z - Math.sin(this.yaw) * lo);
       cam.rotation.set(this.pitch + this.recoilP + jx, this.yaw + this.recoilY + jy, down ? damp(cam.rotation.z, 0.5, 5, dt) : Math.sin(this.bob) * bobAmp * 0.25 - this.lean * 0.15);
       if (!down) fov = lerp(fov, fov / s.slot.def.zoom, this.ads) + (s.sprinting && !calm ? 5 : 0);
     }
     this.eyePosition.copy(cam.position);
     // Return to eye level during precise interactions. Only the presentation camera moves.
     if (this.thirdPerson && !s.vehicle && s.state === 'alive' && this.ads < 0.03 && !this.input.buttons[0] && !this.build.open) {
-      const x = 3.1 * Math.sin(this.yaw) * Math.cos(this.pitch) + this.shoulder * 0.65 * Math.cos(this.yaw);
-      const z = 3.1 * Math.cos(this.yaw) * Math.cos(this.pitch) - this.shoulder * 0.65 * Math.sin(this.yaw);
-      const y = 0.65 - 3.1 * Math.sin(this.pitch), len = Math.hypot(x,y,z), p = cam.position;
-      const scale = this.m.col.raycast(p.x,p.y,p.z,x/len,y/len,z/len,len,_lh) ? clamp((_lh.t - 0.28)/len,0,1) : 1;
-      if (scale > 0.27) {
-        p.x += x * scale; p.z += z * scale;
-        p.y = Math.max(0.24, this.m.terrain.heightAt(p.x,p.z) + 0.25, p.y + y * scale);
-        s.showBody = true;
+      const dist=clamp(Number(this.settings.data.chaseDistance)||3.1,2,5);
+      this.shoulderOffset=calm?this.shoulder:damp(this.shoulderOffset,this.shoulder,12,dt);
+      const side=this.shoulderOffset*0.65;
+      const x=dist*Math.sin(this.yaw)*Math.cos(this.pitch)+side*Math.cos(this.yaw);
+      const z=dist*Math.cos(this.yaw)*Math.cos(this.pitch)-side*Math.sin(this.yaw);
+      const y=0.65-dist*Math.sin(this.pitch), len=Math.hypot(x,y,z), p=cam.position;
+      const free=this.safeBoom(p.x,p.y,p.z,x,y,z);
+      this.boom=calm || free<this.boom ? free : damp(this.boom,free,15,dt);
+      if (this.boom>0.65) {
+        const scale=this.boom/len;
+        p.x+=x*scale; p.y=Math.max(0.24,p.y+y*scale); p.z+=z*scale;
+        s.showBody=true;
       }
-    }
+    } else this.boom=0;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = damp(cam.fov, fov, 12, dt); cam.updateProjectionMatrix(); }
   }
 }

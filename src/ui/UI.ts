@@ -462,7 +462,7 @@ export class UI {
     const g = this.game, d = g.settings.data, box = $('modalBox');
     const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
     if (kind === 'pack') {
-      const m = g.match!, p = m.player, pc = g.pc!, boxItem = m.parcel(p)?.parcel;
+      const m = g.match!, p = m.player, pc = g.pc!;
       const button = (key:string, title:string, item = '', on = false) =>
         `<button class="ghost ${on ? 'selected' : ''}" data-act="packed" data-pack="${key}" data-item="${item}">${esc(title)}</button>`;
       const supplies = [['bandage','Bandages'],['smoke','Smoke'],['reserve','Reserve · 10 per pack']] as const;
@@ -471,7 +471,7 @@ export class UI {
         <div class="pack-grid"><section><h3>Starting slot · next spawn</h3>
         ${p.slots.map((sl,i) => button('slot', (i+1)+'  '+sl.def.name+'  ·  '+sl.ammo+'/'+sl.reserve,String(i),p.preferredSlot===i)).join('')}
         <h3>View</h3>${button('camera',pc.thirdPerson ? 'Third person' : 'First person')}${button('shoulder',pc.shoulder>0 ? 'Right shoulder' : 'Left shoulder')}</section>
-        <section><h3>Supplies</h3>${boxItem ? button('take','Collect '+boxItem,boxItem) : ''}
+        <section><h3>Supplies</h3>${supplies.map(([k,n])=>m.parcel(p,k)?button('take','Collect '+n,k):'').join('')}
         ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
         <h3>Signal your squad</h3>${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}</section></div>
         ${m.squad.filter(s=>s.companion).map(s=>`<p class="prose"><b>${esc(s.name)} · ${s.ai!.trait} · Bond ${s.companion!.bond}/100</b><br>${esc(s.companion!.bio)} · ${s.companion!.history.length} missions</p>`).join('')}`;
@@ -514,7 +514,7 @@ export class UI {
         + sl('renderScale', 'Render scale', 0.5, 1.25, 0.05, pct) + tog('dynRes', 'Dynamic resolution') + `<div class="srow"><label>Dynamic resolution aims for</label><div class="seg">${[30, 45, 60].map((f) => `<button data-act="dyntarget" data-v="${f}" class="${(d.dynTarget || 60) === f ? 'on' : ''}">${f} FPS</button>`).join('')}</div></div>` + `<div class="srow"><label>Drawn at</label><div class="seg"><small id="resNow">${(() => { const [w, h] = g.gr.renderSize(); return `${w} × ${h} pixels · device pixel ratio ${window.devicePixelRatio || 1}`; })()}</small></div></div>` + tog('dynWeather', 'Changing weather during battles') + tog('fxPost', 'Post-processing (colour grade)') + tog('fxBloom', 'Bloom <small>high and ultra</small>') + tog('fxAO', 'Ambient occlusion <small>ultra</small>') + tog('fxDetail', 'Surface detail, wet ground and snow cover') + tog('fxClouds', 'Cloud layer') + tog('fxWater', 'Animated water') + tog('showFps', 'FPS / frame-time display')
         + `<div class="srow"><label>Fullscreen</label><div class="seg"><button data-act="fullscreen">Toggle fullscreen</button></div></div>`
         + `<div class="srow"><label>Benchmark <small>${g.gr.backend}</small></label><div class="seg"><button data-act="bench">30-second benchmark</button><button data-act="benchsuite" title="Five battlefields at 12 v 12, then at 20 v 20. Takes about three minutes; keep the game visible.">Full suite</button></div></div>`
-        + `<h3 style="margin-top:14px">Accessibility</h3>` + sl('shake', 'Camera shake', 0, 1, 0.05, pct) + sl('headBob', 'Head bob', 0, 1, 0.05, pct) + tog('reducedMotion', 'Reduced motion (no shake, bob or animated menus)')
+        + `<h3 style="margin-top:14px">Accessibility</h3>` + sl('shake', 'Camera shake', 0, 1, 0.05, pct) + sl('headBob', 'Head bob', 0, 1, 0.05, pct) + sl('chaseDistance', 'Third-person distance', 2, 5, 0.1, v=>v.toFixed(1)+' m') + tog('reducedMotion', 'Reduced motion (no shake, bob or animated menus)')
         + sl('suppressFx', 'Suppression screen effect', 0, 1, 0.05, pct) + tog('tiredFx', 'Out-of-breath screen effect')
         + sl('hudScale', 'HUD size', 0.8, 1.5, 0.05, pct) + tog('hudLean', 'Lean HUD (hide kill feed and slot strip, smaller map)')
         + `<div class="srow"><label>Colour palette</label><div class="seg">${Object.entries(PALETTES).map(([k, v]) => `<button data-act="pal" data-v="${k}" class="${d.palette === k ? 'on' : ''}">${v.name}</button>`).join('')}</div></div>`
@@ -526,7 +526,7 @@ export class UI {
           const k = inp.dataset.k as keyof SettingsData, v = Number(inp.value);
           g.settings.set(k, v as never);
           const o = inp.nextElementSibling as HTMLElement;
-          o.textContent = k === 'sens' ? v.toFixed(2) : k === 'fov' ? v + '°' : Math.round(v * 100) + '%';
+          o.textContent = k === 'chaseDistance' ? v.toFixed(1)+' m' : k === 'sens' ? v.toFixed(2) : k === 'fov' ? v + '°' : Math.round(v * 100) + '%';
         });
       });
     } else if (kind === 'training') {

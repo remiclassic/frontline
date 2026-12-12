@@ -1158,16 +1158,28 @@ export class Match {
     return true;
   }
 
-  parcel(s: Soldier) {
-    return this.ammoBoxes.find(b => b.parcel && b.team === s.team && b.life > 0 &&
-      Math.hypot(b.x - s.pos.x, b.y - s.pos.y, b.z - s.pos.z) <= 2.5);
+  private reachableSupply(s: Soldier, x:number, y:number, z:number, limit:number) {
+    const dx=x-s.pos.x, dy=y-s.pos.y, dz=z-s.pos.z;
+    const d=Math.hypot(dx,dy,dz);
+    if (d>limit || Math.abs(dy)>1.5) return Infinity;
+    return d>0.05 && this.col.raycast(s.pos.x,s.pos.y+0.75,s.pos.z,dx/d,dy/d,dz/d,d,_hit) ? Infinity : d;
+  }
+
+  parcel(s: Soldier, item?:Supply) {
+    let nearest: AmmoBox | undefined, best=Infinity;
+    for (const b of this.ammoBoxes) {
+      if (!b.parcel || (item && b.parcel!==item) || b.team!==s.team || b.life<=0) continue;
+      const d=this.reachableSupply(s,b.x,b.y,b.z,2.5);
+      if (d<best) { best=d; nearest=b; }
+    }
+    return nearest;
   }
 
   transfer(s: Soldier, item: Supply, action: 'drop' | 'share' | 'take') {
     if (s.state !== 'alive' || s.vehicle || s.swimming || s.climbing) return 'Stand on dry ground first';
     const amount = item === 'reserve' ? 10 : 1;
     if (action === 'take') {
-      const box = this.parcel(s);
+      const box = this.parcel(s,item);
       if (!box || box.parcel !== item) return 'No parcel nearby';
       if (!this.changeStock(s, item, amount)) return 'Pack full';
       this.ammoBoxes.splice(this.ammoBoxes.indexOf(box), 1);
@@ -1176,8 +1188,15 @@ export class Match {
     }
     if (this.stock(s, item) < amount) return 'Not enough supplies';
     if (action === 'share') {
-      const mate = this.teams[s.team].find(t => t !== s && t.state === 'alive' && !t.vehicle &&
-        t.pos.distanceToSquared(s.pos) < 16 && this.changeStock(t, item, amount));
+      let mate: Soldier | undefined, best=Infinity;
+      for (const t of this.teams[s.team]) {
+        if (t===s || t.state!=='alive' || t.vehicle || t.dist2(s)>16) continue;
+        const cap=item==='bandage'?t.maxBandages:item==='smoke'?2:t.slots[0].def.reserve;
+        if (this.stock(t,item)+amount>cap) continue;
+        const d=this.reachableSupply(s,t.pos.x,t.pos.y,t.pos.z,4);
+        if (d<best) { best=d; mate=t; }
+      }
+      if (mate && !this.changeStock(mate,item,amount)) return 'Pack full';
       if (!mate) return 'No nearby teammate needs this';
       this.changeStock(s, item, -amount);
       return 'Shared with ' + mate.name;
