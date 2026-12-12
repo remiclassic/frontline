@@ -1587,6 +1587,11 @@ export class Match {
     if (v.seats.some((o) => o && o.team !== s.team)) return false;
     const seat = v.freeSeat();
     if (seat < 0) return false;
+    if (!v.occupied) {
+      if (s.ai && (this.tasks.owner(v) || this.vehicles.some(other=>other.tow===v))) return false;
+      for (const other of this.vehicles) if (other.tow===v) other.tow=null;
+      v.requested=false;
+    }
     v.doorT = 1.2;
     v.seats[seat] = s;
     v.team = s.team;
@@ -1599,6 +1604,7 @@ export class Match {
   exitVehicle(s: Soldier, dying = false) {
     const v = s.vehicle;
     if (!v) return;
+    if (s===v.driver) this.leaveControls(s,v);
     v.seats[s.seat] = null;
     s.vehicle = null;
     const side = s.seat % 2 === 0 ? -1 : 1;
@@ -1640,14 +1646,29 @@ export class Match {
     return '';
   }
 
-  toggleTow(v: Vehicle) {
+  recoverable(v:Vehicle,q:Vehicle) {
+    return v!==q && v.alive && v.variant==='recovery' && !q.railLength && q.alive && !q.occupied &&
+      !q.convoy && q.team===v.team && q.spec.move==='ground' && !q.tow &&
+      !this.vehicles.some(t=>t!==v && t.tow===q);
+  }
+
+  private leaveControls(s:Soldier,v:Vehicle) {
+    v.braking=false;
+    v.tow=null;
+    if (this.tasks.jobs.get(s)?.duty==='recovery') this.tasks.release(s,this.time);
+  }
+
+  toggleTow(v: Vehicle, preferred?:Vehicle) {
     if (v.tow) { v.tow=null; return 'Tow released'; }
     if (!v.alive || !v.driver || v.variant !== 'recovery' || Math.abs(v.speed)>1 || v.gunOut) return 'Park with working equipment';
     let best=13;
     for (const q of this.vehicles) {
-      if (q===v || q.railLength || !q.alive || q.occupied || q.convoy || q.team!==v.team || q.spec.move!=='ground' || q.tow) continue;
+      if ((preferred && preferred!==q) || !this.recoverable(v,q)) continue;
+      const owner=this.tasks.owner(q);
+      if (owner && owner!==v.driver) continue;
       const d=q.pos.distanceTo(v.pos);
-      if (d>=best || this.vehicles.some(t=>t.tow===q)) continue;
+      if (d>=best || d<0.1 || this.col.raycast(v.pos.x,v.pos.y+0.8,v.pos.z,
+        (q.pos.x-v.pos.x)/d,(q.pos.y-v.pos.y)/d,(q.pos.z-v.pos.z)/d,d,_hit)) continue;
       best=d; v.tow=q;
     }
     return v.tow ? 'Attached · park to repair' : 'No empty friendly ground vehicle within 13 m';
@@ -1675,7 +1696,7 @@ export class Match {
     if (!v) return;
     for (let i = 1; i < v.seats.length; i++) {
       const k = (s.seat + i) % v.seats.length;
-      if (!v.seats[k]) { v.seats[s.seat] = null; v.seats[k] = s; s.seat = k; this.ev.emit('enterVehicle', { s, v }); return; }
+      if (!v.seats[k]) { if (s===v.driver) this.leaveControls(s,v); v.seats[s.seat] = null; v.seats[k] = s; s.seat = k; this.ev.emit('enterVehicle', { s, v }); return; }
     }
   }
 
@@ -1702,10 +1723,10 @@ export class Match {
     }
     v.cooldown -= dt;
     const sp = v.spec;
-    if (!v.driver) { v.throttle = 0; v.steerIn = 0; v.lift = 0; }
+    if (!v.driver) { v.braking=false; v.throttle = 0; v.steerIn = 0; v.lift = 0; }
     if (sp.move === 'air') { this.updateFlight(v, dt); return; }
     if (v.railLength) {
-      const target=v.throttle*sp.maxSpeed*v.mobF;
+      const target=v.braking?0:v.throttle*sp.maxSpeed*v.mobF;
       v.speed+=clamp(target-v.speed,-sp.accel*dt,sp.accel*dt);
       v.railDistance=clamp(v.railDistance+v.speed*dt,0,v.railLength);
       if (v.railDistance===0 || v.railDistance===v.railLength) v.speed=0;
@@ -1726,7 +1747,8 @@ export class Match {
     const boat = sp.move === 'water';
     const wet = !boat && this.terrain.heightAt(v.pos.x, v.pos.z) < -0.5;
     const max = (v.tow ? 5 : sp.maxSpeed) * (wet ? 0.45 : 1) * v.mobF * (v.fuel ? 1 : 0.2);
-    if (v.throttle > 0) v.speed += sp.accel * v.throttle * dt * (v.speed < 0 ? 2.2 : 1);
+    if (v.braking) v.speed-=clamp(v.speed,-sp.accel*2.4*dt,sp.accel*2.4*dt);
+    else if (v.throttle > 0) v.speed += sp.accel * v.throttle * dt * (v.speed < 0 ? 2.2 : 1);
     else if (v.throttle < 0) v.speed += sp.accel * v.throttle * dt * (v.speed > 0 ? 2.4 : 0.7);
     else v.speed = damp(v.speed, 0, v.driver ? 0.9 : 3.5, dt);
     v.speed = clamp(v.speed, -max * 0.4, max);
@@ -1769,8 +1791,8 @@ export class Match {
     // settle on terrain
     const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
     const g = (lx: number, lz: number) => this.groundAt(v.pos.x + lx * c + lz * s, v.pos.z - lx * s + lz * c, v.pos.y + 0.6);
-    const hf = (g(-sp.hx, -sp.hz) + g(sp.hx, -sp.hz)) / 2, hb = (g(-sp.hx, sp.hz) + g(sp.hx, sp.hz)) / 2;
-    const hl = (g(-sp.hx, -sp.hz) + g(-sp.hx, sp.hz)) / 2, hr = (g(sp.hx, -sp.hz) + g(sp.hx, sp.hz)) / 2;
+    const fl=g(-sp.hx,-sp.hz),fr=g(sp.hx,-sp.hz),bl=g(-sp.hx,sp.hz),br=g(sp.hx,sp.hz);
+    const hf=(fl+fr)/2,hb=(bl+br)/2,hl=(fl+bl)/2,hr=(fr+br)/2;
     v.afloat = v.variant === 'amphibian' && wet && this.groundAt(v.pos.x,v.pos.z,v.pos.y+1) < WATER_Y - 0.45;
     if (boat || v.afloat) {
       v.pos.y = damp(v.pos.y, WATER_Y - (v.afloat ? 0.54 : 0.12) + Math.sin(this.time * 1.7 + v.id) * 0.05, 6, dt);

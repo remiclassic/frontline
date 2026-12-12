@@ -144,6 +144,7 @@ class SoldierView {
 }
 
 export class VehicleView {
+  cable?:THREE.Mesh;
   root = new THREE.Group();
   body: THREE.Mesh;
   doors: THREE.Mesh[] = [];
@@ -482,6 +483,13 @@ export class EntityViews {
       if (paint) v.root.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && me.material === sharedMat) me.geometry = recolor(me.geometry, paint, TEAMS[veh.home.team].vehicle); });
       this.vehicles.push(v);
       this.group.add(v.root);
+      if (veh.variant==='recovery') {
+        const cable=new GeoAcc();
+        cable.box(0,0,0,0.07,0.07,1,0xc89752);
+        v.cable=new THREE.Mesh(cable.build(),sharedMat);
+        v.cable.visible=false;
+        this.group.add(v.cable);
+      }
       if (veh.railLength) {
         const a=new GeoAcc(), {x,z,yaw}=veh.home;
         const y=(d:number)=>m.terrain.heightAt(x-Math.sin(yaw)*d,z-Math.cos(yaw)*d);
@@ -720,8 +728,17 @@ export class EntityViews {
     }
     for (const vv of this.vehicles) {
       const v = vv.v;
+      if (vv.cable) {
+        const c=vv.cable, end=v.tow?.pos;
+        c.visible=!!end && v.alive;
+        if (end) {
+          c.position.lerpVectors(v.pos,end,0.5); c.position.y+=0.8;
+          c.lookAt(end.x,end.y+0.8,end.z);
+          c.scale.z=v.pos.distanceTo(end);
+        }
+      }
       vv.root.position.copy(v.pos);
-      vv.root.rotation.set(v.pitch, v.yaw, v.roll);
+      vv.root.rotation.set(v.pitch, v.yaw, v.roll, 'YXZ');
       // suspension: the hull squats under acceleration, dives under braking and leans out of turns
       const acc = dt > 0 ? (v.speed - vv.lastSpeed) / dt : 0;
       vv.lastSpeed = v.speed;

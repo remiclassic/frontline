@@ -372,7 +372,13 @@ export class TouchControls {
       label('jump',mode === 'air' ? 'UP' : mode === 'vehicle' ? 'BRAKE' : mode === 'downed' ? 'HOLD TO GIVE UP' : 'JUMP');
       label('crouch',p?.vehicle ? 'CAMERA' : 'CROUCH');
     }
-    this.root.classList.toggle('recovery',p?.vehicle?.variant==='recovery' && p.seat===0);
+    const rig=p?.vehicle;
+    const tow=rig?.variant==='recovery';
+    const request=rig && rig.spec.move==='ground' && !rig.railLength && (rig.mob<0.6 || rig.hp<rig.spec.hp*0.6) &&
+      m?.vehicles.some(t=>t.alive && t.team===rig.team && t.variant==='recovery');
+    this.root.classList.toggle('recovery',!!(tow || request) && p?.seat===0);
+    const action=this.btns.get('m-tow'), title=tow?(rig?.tow?'RELEASE':'TOW'):(rig?.requested?'CANCEL REQUEST':'CALL RECOVERY');
+    if (action && action.textContent!==title) { action.textContent=title; action.setAttribute('aria-label',title); }
     this.root.classList.toggle('transport', !!p?.vehicle && (!p.vehicle.spec.gun || p.seat !== 0));
     // buttons for the drawer actions the current prompt mentions
     const pr = mode === 'foot' || mode === 'downed' ? g.pc?.prompt ?? '' : '';

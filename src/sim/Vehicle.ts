@@ -49,6 +49,9 @@ export class Vehicle {
   yaw = 0;
   pitch = 0;
   roll = 0;
+  scanRecovery=0;
+  requested=false;
+  braking=false;
   tow: Vehicle | null = null;
   railLength = 0;
   railDistance = 0;
@@ -112,6 +115,8 @@ export class Vehicle {
   reset() {
     this.lights = null;
     this.tow = null;
+    this.braking=this.requested=false;
+    this.scanRecovery=0;
     this.railDistance = 0;
     this.afloat = false;
     this.fuel = 100;

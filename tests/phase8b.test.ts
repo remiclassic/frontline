@@ -1,3 +1,4 @@
+import {HQ} from '../src/world/Layout';
 import {roomPoint} from '../src/world/Indoor';
 import {test,expect} from 'vitest';
 import {world,match,run,seed,cleanup} from './harness';
@@ -90,4 +91,50 @@ test('rear breach becomes a second doorway and is sealed again on reset',()=>{
   expect(net.route(outside,r,r.y,0)?.rear).toBe(r.rear);
   match(w);
   expect(net.route(outside,r,r.y,0)?.rear).toBeUndefined();
+});
+
+test('recovery crew connects, restores mobility and releases its claim',()=>{
+  seed(119);
+  const m=match(world('valley'),{transport:'recovery',events:false}),p=m.player;
+  const v=m.vehicles.find(v=>v.variant==='recovery' && v.team===p.team)!;
+  const q=m.vehicles.find(t=>t.team===p.team && t.type==='truck')!;
+  const driver=m.teams[p.team].find(s=>s.ai)!;
+  m.spawn(driver,'hq'); expect(m.ai.crew(driver,v,0)).toBe(true);
+  q.pos.copy(v.pos); q.pos.x+=9; q.hp=100; q.mob=0; q.requested=true;
+  run(m,0.2);
+  expect(v.tow).toBe(q); expect(m.tasks.owner(q)).toBe(driver);
+  run(m,20);
+  expect(q.mob).toBeGreaterThanOrEqual(0.75);
+  expect(v.tow).toBeNull(); expect(m.tasks.owner(q)).toBeUndefined();
+  expect(q.requested).toBe(false); expect(m.tasks.completed).toBeGreaterThan(0);
+});
+
+test('braking never reverses and switching seats drops the cable',()=>{
+  const m=match(world('valley'),{transport:'recovery'}),p=m.player;
+  m.spawn(p,'hq');
+  const v=m.vehicles.find(v=>v.variant==='recovery' && v.team===p.team)!;
+  const q=m.vehicles.find(t=>t.team===p.team && t.type==='truck')!;
+  m.enterVehicle(p,v); q.pos.copy(v.pos); q.pos.x+=9;
+  v.speed=0.51; v.braking=true; v.throttle=-1; run(m,0.1);
+  expect(v.speed).toBe(0);
+  m.toggleTow(v); expect(v.tow).toBe(q);
+  m.switchSeat(p); expect(v.tow).toBeNull(); expect(v.braking).toBe(false);
+});
+
+test('field recovery drives a disabled transport back toward service',()=>{
+  seed(119);
+  const m=match(world('valley'),{transport:'recovery',events:false}),p=m.player;
+  const v=m.vehicles.find(v=>v.variant==='recovery' && v.team===p.team)!;
+  const q=m.vehicles.find(t=>t.team===p.team && t.type==='truck')!;
+  const driver=m.teams[p.team].find(s=>s.ai)!;
+  m.spawn(driver,'hq'); expect(m.ai.crew(driver,v,0)).toBe(true);
+  const h=HQ[p.team];
+  for(const [unit,d] of [[v,101],[q,85]] as const){
+    unit.pos.set(h.x+d,m.terrain.heightAt(h.x+d,h.z),h.z); unit.yaw=Math.PI/2;
+  }
+  q.hp=80; q.mob=0; q.requested=true;
+  let hooked=false;
+  for(let i=0;i<800 && q.requested;i++){m.update(0.05); hooked ||= v.tow===q;}
+  expect(hooked).toBe(true); expect(q.pos.x-h.x).toBeLessThan(83);
+  expect(q.mob).toBeGreaterThanOrEqual(0.75); expect(q.requested).toBe(false);
 });

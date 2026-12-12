@@ -603,9 +603,9 @@ export class PlayerController {
         if (inp.down('KeyW')) th += 1; if (inp.down('KeyS')) th -= 1;
         if (inp.down('KeyA')) st += 1; if (inp.down('KeyD')) st -= 1;
         th = clamp(th + inp.moveY, -1, 1); st = clamp(st - inp.moveX, -1, 1);
-        if (v.spec.move === 'air') v.lift = (inp.down('Space') ? 1 : 0) - (inp.down('ControlLeft') || inp.down('KeyC') ? 1 : 0);
-        else if (inp.down('Space')) th = v.speed > 0.5 ? -1 : v.speed < -0.5 ? 1 : 0;
+        if (v.spec.move === 'air') v.lift = (inp.down('Space') ? 1 : 0) - (inp.down('ControlLeft') ? 1 : 0);
       } else v.lift = 0;
+      v.braking=on && v.spec.move!=='air' && inp.down('Space');
       v.throttle = th; v.steerIn = st;
       if (v.spec.gun) {
         const tr = v.spec.gun === 2 ? 1.3 : 2.2;
@@ -624,7 +624,11 @@ export class PlayerController {
       if (v.railLength) this.prompt='[W/S] Follow rail · first delivery +5 tickets · [E] Exit';
       if (v.variant==='recovery') {
         if (on && inp.hit('KeyR')) m.notice(m.toggleTow(v));
-        this.prompt = (v.tow ? '[R] Release · park to repair' : '[R] Tow nearby vehicle')+' · '+this.prompt;
+        this.prompt = v.tow ? 'Hull '+Math.ceil(100*v.tow.hp/v.tow.spec.hp)+'% · Park to repair · [R] Release' : '[R] Attach within 13 m · [Space] Brake · [E] Exit';
+      } else if (!v.railLength && v.spec.move==='ground' && (v.mob<0.6 || v.hp<v.spec.hp*0.6) &&
+        m.vehicles.some(t=>t.alive && t.team===v.team && t.variant==='recovery')) {
+        if (on && inp.hit('KeyR')) v.requested=!v.requested;
+        this.prompt=v.requested?'Recovery requested · [E] Exit and clear seats · [R] Cancel':'[R] Request recovery · [E] Exit';
       }
       if (m.battle.fuel && v.spec.move === 'ground') this.prompt = 'Fuel '+Math.ceil(v.fuel)+'% · '+this.prompt;
       if (v.passengers && !(v.spec.move === 'air' && v.alt > 3.5)) this.prompt += ' · [L] Passengers out';

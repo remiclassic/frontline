@@ -15,3 +15,7 @@ Match, Soldier, AI, Assignments, PlayerController, UI and DebugOverlay now disti
 ## 3 · Two-level buildings
 
 Added Indoor.ts, registered doors and breaches, fitted the three castles with a timber gallery, and connected AI follow and rescue with doorway and stair waypoints. DebugOverlay labels the local levels. Typecheck, 38 focused tests and production build passed. Tests start a medic outside a closed door, recover an upstairs patient and follow the player back outside on each castle. [Stair view](phase8b/stairs.png) and [lower room](phase8b/gallery.png) captured with WebGL 2 touch emulation. Included a browser ascent check for the full run.
+
+## 4 · Recovery and handling
+
+Recovery originally had no driver task. Integrated requests and timed claims with normal vehicle routes and service. Reduced duplicate terrain samples and separated braking from reverse. TypeScript and 40 focused tests passed with a build, then 10 Phase 8B tests passed including the additional field return. Chrome WebGL 2 [recovery](phase8b/recovery.png) recorded 134 calls and 314,473 triangles. The preceding WebGPU self-test passed 31/31. Remaining risks include blocked returns and scarce crew. Next address wreck collision and lifecycle.

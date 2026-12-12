@@ -1151,7 +1151,7 @@ export class UI {
     $('vehHud').classList.toggle('hidden', !inVeh);
     if (inVeh) {
       const v = p.vehicle!;
-      setText($('vehName'), v.spec.name + (v.railLength ? (v.delivered ? ' · Delivered' : ' · '+Math.ceil(v.railLength-v.railDistance)+'m') : v.afloat ? ' · Afloat' : v.tow ? ' · Tow '+Math.round(100*v.tow.hp/v.tow.spec.hp)+'%' : '') + (m.battle.fuel && v.spec.move === 'ground' ? ' · Fuel '+Math.ceil(v.fuel)+'%' : ''));
+      setText($('vehName'), v.spec.name + (v.railLength ? (v.delivered ? ' · Delivered' : ' · '+Math.ceil(v.railLength-v.railDistance)+'m') : v.requested ? ' · Clear seats for recovery' : v.afloat ? ' · Afloat' : v.tow ? ' · Tow '+Math.round(100*v.tow.hp/v.tow.spec.hp)+'%' : '') + (m.battle.fuel && v.spec.move === 'ground' ? ' · Fuel '+Math.ceil(v.fuel)+'%' : ''));
       $('vehHp').style.width = (v.hp / v.spec.hp) * 100 + '%';
       { const ms = compState(v.mob), es = compState(v.eqp); setHTML($('vehInfo'), `${Math.round(Math.abs(v.speed) * 3.6)} km/h${v.spec.move === 'air' ? ` · Alt ${Math.round(v.alt)} m` : ''}${v.spec.gun ? ` · ${v.spec.gun === 2 ? 'Shells' : 'Cannon'} ${v.ammo}/${v.spec.ammo}` : ''}${v.spec.cargo ? ` · ${Math.round(v.cargo)} build · ${Math.round(v.ammoCargo)} ammo` : ''}<br><span class="cs ${ms}">${ms === 'ok' ? '●' : ms === 'damaged' ? '◐' : '○'} Mobility ${COMP_NAME[ms]}</span> <span class="cs ${es}">${es === 'ok' ? '●' : es === 'damaged' ? '◐' : '○'} ${v.spec.gun ? 'Weapon' : 'Equipment'} ${COMP_NAME[es]}</span><br>` + v.seats.map((o, i) => `<span class="seat ${o === p ? 'me' : ''}">${i + 1} ${v.seatRole(i)}: ${o ? (o === p ? 'you' : esc(o.name)) : '—'}</span>`).join(' ')); }
     } else if (p.state === 'alive') {

@@ -7,3 +7,7 @@ Medics keep travel separate from hands-on treatment. Player patients get a dista
 ## Indoor routes
 
 WorldBuilder registers compatible doorways and optional rear sections in DynamicWorld.indoor. A 16 m spatial index resolves a world position to a room. Ground and upper levels use authored threshold and stair stops in room coordinates, so rotated towers work. The outside approach uses the existing grid. A 650 ms renewable passage reservation meters entry, and a journey expires after 16 seconds. F3 shows local entrances, breaches and stairs. Rescue and follow use destination elevation, other ground destinations can route out. Roof ladders still run on the independent ladder controller. This is not a universal multilevel pathfinder. Crowds and off-axis furniture approaches need more stress testing.
+
+## Recovery
+
+Crewed Bisons check for nearby empty damaged transports once per second. Explicit requests get a distance bonus. The assignment tracks approach, return to the HQ service area and stationary repair. Travel failure releases the claim and temporarily avoids that pairing. A 65-second cap covers prolonged stalls. The player can retake the target. Dispatch uses existing crew and spawn rules. Cross-map pickup and alternate repair depots remain limitations.

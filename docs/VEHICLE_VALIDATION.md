@@ -1,0 +1,9 @@
+# Phase 8B · Vehicles
+
+The registry still contains eight vehicle types with six optional derivatives. No new chassis. Ground suspension samples four corners once each. Yaw precedes slope tilt. Space brakes without crossing zero. Ctrl descends independently of the camera switch.
+
+## Recovery
+
+Choose Bison Recovery in Custom Battle. Stop within 13 m of an unoccupied friendly ground vehicle with a clear connection. R attaches or releases. On touch, open More and choose Tow. Park to restore hull, mobility and equipment. Changing driver releases the line. In a damaged compatible vehicle, R requests a crew, then empty every seat. The request permits an eligible HQ recruit to use a reserved Bison. Dispatch depends on crew availability.
+
+The seeded Valley integration starts 101 m from HQ and drives toward a disabled truck at 85 m. It verifies a connection, movement toward HQ, restored mobility and request clearance. Other tests cover stationary repairs, loss, seat switching and braking. [Touch capture](phase8b/recovery.png) shows the connection status at 806×336 on WebGL 2. Driver comfort, tight turn clearance and every chassis on each map still need manual evaluation. This is a slack follower with normal ground collision. The cable itself has no independent collision.

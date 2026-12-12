@@ -164,7 +164,7 @@ export class AISystem {
     const o = m.objectives[b.goal];
     if (!o || Math.hypot(o.def.x - s.pos.x, o.def.z - s.pos.z) < 140) return;
     for (const v of m.vehicles) {
-      if (!v.alive || v.home.team !== s.team || v.type === 'truck' || v.reserved) continue;
+      if (!v.alive || v.home.team !== s.team || v.type === 'truck' || (v.reserved && !(v.variant==='recovery' && m.vehicles.some(q=>q.requested && m.recoverable(v,q))))) continue;
       if (Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > (v.spec.move === 'air' ? 16 : 8)) continue;
       if (!v.occupied) {
         if (v.spec.move === 'air' && Math.hypot(o.def.x - s.pos.x, o.def.z - s.pos.z) < 230) continue;
@@ -441,7 +441,7 @@ export class AISystem {
     {
       const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), look = 7 + Math.abs(v.speed) * 0.9;
       for (const o of m.vehicles) {
-        if (o === v || o.spec.move === 'air' && o.alt > 4) continue;
+        if (o === v || o===v.tow || o.spec.move === 'air' && o.alt > 4) continue;
         const ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, ahead = ox * fx + oz * fz;
         if (ahead < 0 || ahead > look + o.spec.hz) continue;
         const side = ox * fz - oz * fx; // + means the obstacle is to our left
@@ -477,8 +477,56 @@ export class AISystem {
   }
 
   /** AI driver: carry the crew towards the objective, dismount short of it; armored vehicles stay crewed and engage. */
+  private recover(s: Soldier, v: Vehicle, a: VehicleAI, dt: number) {
+    const m=this.m,t=m.time;
+    let job=m.tasks.jobs.get(s);
+    if (!job && t>=v.scanRecovery && !v.gunOut) {
+      v.scanRecovery=t+1;
+      let target:Vehicle|undefined, best=230;
+      for (const q of m.vehicles) {
+        if (!m.recoverable(v,q) || !m.tasks.available(s,q,t)) continue;
+        if (!q.requested && q.mob>0.25 && q.hp>q.spec.hp*0.45) continue;
+        const score=v.pos.distanceTo(q.pos)-(q.requested?60:0);
+        if (score<best) { target=q; best=score; }
+      }
+      if (target) job=m.tasks.reserve(s,target,'recovery',target.requested?95:65,t);
+    }
+    if (!job || job.duty!=='recovery') return false;
+    const q=job.target as Vehicle;
+    const finish=(result:'failed'|'complete'|'cancel')=>{
+      if (result==='complete') q.requested=false;
+      m.tasks.release(s,t,result);
+      v.tow=null; v.braking=false; v.throttle=v.steerIn=0;
+      a.path=[]; a.dx=1e9; a.repathT=a.backT=0;
+      return true;
+    };
+    if (!m.recoverable(v,q) || v.gunOut || (job.stage!=='approach' && v.tow!==q)) return finish('cancel');
+    const home=HQ[s.team];
+    const travel=v.tow ? Math.hypot(v.pos.x-home.x,v.pos.z-home.z)>75 : v.pos.distanceTo(q.pos)>10;
+    const dest=v.tow?home:q.pos;
+    if (!m.tasks.advance(job,v.tow?(travel?'return':'assist'):'approach',dest,t)) return finish('failed');
+    v.braking=!travel;
+    if (travel) {
+      if (!this.driveTo(v,a,dest.x,dest.z,dt)) return finish('failed');
+      return true;
+    }
+    v.throttle=v.steerIn=0;
+    if (Math.abs(v.speed)>=1) return true;
+    if (!v.tow) {
+      m.toggleTow(v,q);
+      if (!v.tow) return finish('failed');
+      a.path=[]; a.dx=1e9; a.repathT=a.backT=0;
+    } else {
+      if (q.hp>=q.spec.hp*0.85 && q.mob>=0.75 && q.eqp>=0.6) return finish('complete');
+      // Parked service is productive while the cable remains connected.
+      job.stalledAt=t+7;
+    }
+    return true;
+  }
+
   private drive(s: Soldier, b: AIBrain, v: Vehicle, dt: number) {
     const m = this.m, t = m.time, a = v.ai!;
+    if (v.variant==='recovery' && this.recover(s,v,a,dt)) return;
     if (a.job) {
       // supply truck errand: drive out, build or restock the outpost, then carry on as infantry
       v.throttle = 0; v.steerIn = 0;
