@@ -9,6 +9,20 @@ type Bus = 'sfx' | 'amb' | 'ui' | 'radio';
 export type Ambience = 'birds' | 'wind' | 'surf' | 'industrial' | 'alpine' | 'reactor' | 'harbour' | 'jungle' | 'city';
 export const AMBIENCES: Ambience[] = ['birds', 'wind', 'surf', 'industrial', 'alpine', 'reactor', 'harbour', 'jungle', 'city'];
 
+// each vehicle has its own voice: pitch range, brightness and extra layers
+const ENGINE: Record<string, number[]> = {
+  //        base  perSpeed  cutoff  cutPerSpeed  gain  chop  chopHz  wash
+  train:[32,2.1,320,18,0.13,0.18,3,0],
+  plane:[77,1.6,610,10,0.09,0.18,23,0],
+  airship:[39,0.6,265,8,0.08,0.13,5,0],
+  recovery:[32,4,230,26,0.12,0.045,8,0],
+  sidecar:[78,7,540,46,0.086,0.05,14,0],
+  amphibian:[42,3.8,280,30,0.11,0.04,8,0],
+  afloat:[42,3.4,260,22,0.1,0.026,7,0.16],
+  rover: [46, 5.5, 300, 42, 0.1, 0, 0, 0], atv: [70, 7.5, 460, 60, 0.085, 0, 0, 0], medic: [40, 4.6, 260, 34, 0.11, 0, 0, 0], truck: [34, 4.2, 220, 30, 0.12, 0.03, 7, 0],
+  apc: [30, 4.4, 200, 26, 0.13, 0.05, 9, 0], tank: [24, 3.4, 170, 20, 0.15, 0.1, 13, 0], heli: [62, 0.6, 520, 6, 0.07, 0.3, 21, 0], boat: [38, 3.2, 240, 22, 0.09, 0, 0, 0.14],
+};
+
 export class AudioManager {
   ctx: AudioContext | null = null;
   private buses = {} as Record<Bus, GainNode>;
@@ -306,6 +320,16 @@ export class AudioManager {
     const notes = gain ? [523, 659, 784, 1047] : [659, 523, 392, 330];
     notes.forEach((f, i) => this.tone('ui', 'triangle', f, f, 0.34, 0.14, i * 0.11));
   }
+  gate(x:number,y:number,z:number) {
+    this.play('thud','sfx',0.72,0.56,x,y,z,6,70);
+    if (this.ctx && this.ctx.state==='running') {
+      for(let i=0;i<5;i++) this.tone('sfx','triangle',145+i*14,70,0.18,0.06,i*0.094);
+    }
+  }
+  whistle() {
+    this.tone('sfx','sine',721,936,0.18,0.05);
+    this.tone('sfx','sine',1024,936,0.17,0.05,0.16);
+  }
   horn() {
     for (const f of [294,370]) this.tone('sfx','triangle',f,f*0.98,0.36,0.18);
   }
@@ -380,20 +404,14 @@ export class AudioManager {
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
     if (this.engGain && this.engFilter) {
-      // each vehicle has its own voice: pitch range, brightness and extra layers
-      const E: Record<string, number[]> = {
-        //        base  perSpeed  cutoff  cutPerSpeed  gain  chop  chopHz  wash
-        rover: [46, 5.5, 300, 42, 0.1, 0, 0, 0], atv: [70, 7.5, 460, 60, 0.085, 0, 0, 0], medic: [40, 4.6, 260, 34, 0.11, 0, 0, 0], truck: [34, 4.2, 220, 30, 0.12, 0.03, 7, 0],
-        apc: [30, 4.4, 200, 26, 0.13, 0.05, 9, 0], tank: [24, 3.4, 170, 20, 0.15, 0.1, 13, 0], heli: [62, 0.6, 520, 6, 0.07, 0.3, 21, 0], boat: [38, 3.2, 240, 22, 0.09, 0, 0, 0.14],
-      };
-      const e = E[this.engType] ?? E.rover, sp = Math.abs(speed);
+      const e = ENGINE[this.engType] ?? ENGINE.rover, sp = Math.abs(speed);
       this.engGain.gain.setTargetAtTime(engineOn ? e[4] : 0, t, 0.12);
       const f = e[0] + sp * e[1];
       for (const o of this.engOsc) o.frequency.setTargetAtTime(f * (o as any)._m, t, 0.08);
       this.engFilter.frequency.setTargetAtTime(e[2] + sp * e[3], t, 0.1);
       if (this.chopGain && this.chopLfo) {
-        this.chopGain.gain.setTargetAtTime(engineOn ? e[5] * (this.engType === 'heli' ? 1 : Math.min(1, sp / 4)) : 0, t, 0.15);
-        this.chopLfo.frequency.setTargetAtTime(e[6] ? e[6] + (this.engType === 'heli' ? 0 : sp * 1.2) : 11, t, 0.2);
+        this.chopGain.gain.setTargetAtTime(engineOn ? e[5] * ((this.engType === 'heli' || this.engType === 'airship' || this.engType === 'plane') ? 1 : Math.min(1, sp / 4)) : 0, t, 0.15);
+        this.chopLfo.frequency.setTargetAtTime(e[6] ? e[6] + ((this.engType === 'heli' || this.engType === 'airship' || this.engType === 'plane') ? 0 : sp * 1.2) : 11, t, 0.2);
       }
       if (this.washGain) this.washGain.gain.setTargetAtTime(engineOn ? e[7] * Math.min(1, sp / 6) : 0, t, 0.25);
     }

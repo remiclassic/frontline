@@ -466,6 +466,8 @@ export class EntityViews {
   private nades: THREE.Mesh[] = [];
   private group = new THREE.Group();
   private t = 0;
+  private flock: THREE.Group[]=[];
+  private nextFlight=0;
 
   constructor(private scene: THREE.Scene, private m: Match, private flags: FlagView[], look: Look | null = null) {
     scene.add(this.group);
@@ -577,6 +579,22 @@ export class EntityViews {
     m.ev.on('structRemove', drop);
     const ng = cached('nade', () => new GeoAcc().prim(UNIT.ico, 0, 0, 0, 0.16, 0.2, 0.16, 0x3d4a32).box(0, 0.12, 0, 0.05, 0.06, 0.05, 0x8d9296).build());
     for (let i = 0; i < 10; i++) { const n = new THREE.Mesh(ng, sharedMat); n.visible = false; this.group.add(n); this.nades.push(n); }
+    if(m.battle.wildlife) {
+      const shape=cached('rook-wing',()=>new GeoAcc()
+        .box(0.28,0,0,0.57,0.062,0.28,0x393440,0,0,0.19)
+        .box(0.67,0.027,0.09,0.43,0.043,0.18,0x24242a,0,-0.38,-0.15).build());
+      for (let i=0;i<6;i++) {
+        const bird=new THREE.Group();
+        for(const side of [-1,1]) {
+          const wing=new THREE.Mesh(shape,sharedMat);
+          wing.rotation.y=side===1?0:Math.PI;
+          bird.add(wing);
+        }
+        bird.add(new THREE.Mesh(cached('rook',()=>new GeoAcc().prim(UNIT.ico,0,0,0,0.25,0.24,0.76,0x292632)
+          .box(0,0,0.32,0.27,0.06,0.27,0x393440).build()),sharedMat));
+        this.flock.push(bird); this.group.add(bird);
+      }
+    }
     if (EntityViews.batching) { this.batch = new ActorBatch(scene, this.group); this.batch.adopt(this.group); }
   }
   /** merged drawing of all actors; ?nobatch turns it off for comparison */
@@ -621,6 +639,20 @@ export class EntityViews {
     this.night = m.battle.time === 'night';
     this.t += dt;
     const cx = cam.position.x, cz = cam.position.z;
+    // Decorative birds never join the collision or decision systems.
+    if (this.flock.length && this.t>=this.nextFlight) {
+      this.nextFlight=this.t+1/24;
+      this.flock.forEach((bird,i)=>{
+        const o=m.objectives[Math.floor(i/2)%m.objectives.length]?.def ?? m.player.pos;
+        const a=this.t*0.145+i*0.36, radius=42+5*(i%2);
+        const x=o.x+Math.cos(a)*radius, z=o.z+Math.sin(a)*radius;
+        bird.visible=(x-cx)**2+(z-cz)**2<195**2;
+        if (!bird.visible) return;
+        bird.position.set(x,m.terrain.heightAt(o.x,o.z)+17+i%2*2+Math.sin(a*4),z);
+        bird.rotation.set(0,Math.PI-a,0.18,'YXZ');
+        for(let j=0;j<2;j++) bird.children[j].rotation.z=0.23+Math.sin(this.t*9+i)*0.49*Math.max(0,Math.cos(a*3));
+      });
+    }
     this.reviving.clear();
     for (const q of m.soldiers) if (q.state === 'down' && q.reviver) this.reviving.add(q.reviver);
     for (let i = 0; i < this.soldiers.length; i++) {

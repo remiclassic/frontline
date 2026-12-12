@@ -75,7 +75,7 @@ async function landscape() {
     }
   } else if (scene === 'deploy' || scene === 'play') {
     game.input.fakeLock = true;
-    game.battle = {...game.battle, map:MAP.id, teamSize:size, mode:params.has('siege')?'siege':game.battle.mode, transport:params.get('ride') as typeof game.battle.transport ?? 'standard'};
+    game.battle = {...game.battle, map:MAP.id, teamSize:size, hazards:params.has('fires'),mode:params.has('siege')?'siege':game.battle.mode, transport:params.get('ride') as typeof game.battle.transport ?? 'standard'};
     if (params.has('lesson')) game.startTraining(params.get('lesson')!);
     else game.startMatch(false,true);
     if (scene === 'play') {

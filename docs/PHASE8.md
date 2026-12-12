@@ -87,3 +87,7 @@ Castle palette with six props, court site, gate and wall starting damage, placem
 ## 15 · Training
 
 Added Field Pack, river, gateway and all six ride drills, with touch hints. Restore eye origin before updating third-person interactions. Typecheck, 430 tests and build passed. WebGL 2 touch 25/25, including starting all vehicle drills, swimming and opening a gate. Removed the Quick Play banner from training and rechecked the render. Browser exercises enter the drills, not every completion step.
+
+## 16 · Sound and environment
+
+Engine presets, horn, whistle, kit and gate cues use the existing procedural audio. Six decorative birds use batched meshes, update at most 24 times per second and have no gameplay entities. Optional localized fires use the smoke pool and map warnings, take no health, block AI routes temporarily and expire sooner in rain. Typecheck, 431 tests and build passed. After inspecting a low-detail render, replaced the oversized white puffs with small ember and smoke particles. Audio routing was checked in code only. No flooding, civilian simulation or tree felling.

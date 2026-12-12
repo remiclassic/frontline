@@ -669,7 +669,7 @@ export class Game {
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
     m.ev.on('gateRaised', (b: import('./world/Dynamic').Section) => {
       this.dynProps?.section(b);
-      this.audio.build();
+      this.audio.gate(b.x,b.y,b.z);
     });
     m.ev.on('section', (b: import('./world/Dynamic').Section) => {
       this.dynProps?.section(b);
@@ -1116,7 +1116,8 @@ export class Game {
     {
       const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && this.nav.isBlocked(p.pos.x, p.pos.z);
       this.audio.setIndoor(inside ? 1 : 0);
-      this.audio.setEngine(p?.vehicle ? p.vehicle.type : '');
+      const ride=p?.vehicle;
+      this.audio.setEngine(!ride ? '' : ride.afloat ? 'afloat' : ride.variant==='standard' ? ride.type : ride.variant);
       this.audio.setWind(this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
       this.audio.night = this.wxTime === 'night';
     }

@@ -288,6 +288,12 @@ export class MapView {
       ctx.fillStyle = tcol(i); font(11);
       ctx.fillText('HQ', x, y + 0.5 * u);
     }
+    for(const fire of m.smokes) if(fire.closure){
+      const x=X(fire.x), y=Y(fire.z);
+      if(!seen(x,y,10*u)) continue;
+      ctx.fillStyle='#b34318'; ctx.beginPath(); ctx.arc(x,y,Math.max(6*u,fire.r*k),0,6.283); ctx.fill();
+      ctx.fillStyle='#fff4c4'; font(11); ctx.fillText('!',x,y);
+    }
     // objectives
     if (F.objectives) for (const o of m.objectives) {
       if (!m.known(o, pt)) continue;

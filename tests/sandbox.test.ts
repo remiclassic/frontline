@@ -257,3 +257,14 @@ test('editor keeps castle assets, clamps initial state and restores it between m
   match(w); expect(b.stage).toBe(3);
   expect(doc.undo()).toBe(true);
 });
+test('temporary fires have a bounded lifetime and release route cells',()=>{
+  const m=match(world('valley'),{hazards:true,weather:'rain'});
+  const base=m.nav.dynamicCount();
+  for(const b of m.dyn.sections.slice(0,20)) m.damageSection(b,3);
+  expect(m.smokes.length).toBeGreaterThan(0);
+  expect(m.smokes.length).toBeLessThanOrEqual(8);
+  expect(m.nav.dynamicCount()).toBeGreaterThan(base);
+  run(m,5.2);
+  expect(m.smokes.some(c=>c.closure)).toBe(false);
+  expect(m.nav.dynamicCount()).toBe(base);
+});

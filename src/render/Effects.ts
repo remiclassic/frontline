@@ -243,6 +243,12 @@ export class Effects {
       }
       if (m) for (const c of m.smokes) {
         if (this.far(c.x, c.z, 260)) continue;
+        if(c.closure) {
+          if(this.far(c.x,c.z,100)) continue;
+          this.spawn(c.x+rnd(0.6),c.y+0.04,c.z+rnd(0.5),0.64,1.8,0,2.3,0.65,1.94,0x50413c,0x989799,-0.09,0.3);
+          for(let i=0;i<this.n(3);i++) this.spawn(c.x+rnd(1.1),c.y-0.81,c.z+rnd(1.1),0,1.42,0,0.72,0.75,0.14,0xff9e23,0xef4319,-1,0,1.15);
+          continue;
+        }
         const k = c.life < 4 ? c.life / 4 : 1;
         for (let i = 0; i < this.n(4); i++) {
           const a = Math.random() * 6.28, rr = Math.random() * c.r * 0.75;

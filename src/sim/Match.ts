@@ -23,7 +23,7 @@ export interface MatchOpts { playerTeam: number; playerClass: ClassId; training:
 export interface Objective { idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
 export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle'; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
 export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number; owner: Soldier; rest: boolean; smoke: boolean; }
-export interface SmokeCloud { id: number; x: number; y: number; z: number; r: number; life: number; }
+export interface SmokeCloud { closure?:number[]; id: number; x: number; y: number; z: number; r: number; life: number; }
 export interface Rally { id: number; team: number; x: number; y: number; z: number; uses: number; }
 /** An outpost. `supplies` are construction supplies (the name is kept for older code); `ammo` is ammunition. */
 export interface Fob { id: number; team: number; x: number; y: number; z: number; yaw: number; supplies: number; ammo: number; hp: number; capT: number; cols: Collider[]; }
@@ -960,6 +960,12 @@ export class Match {
     this.dyn.setStage(this.col,b,Math.min(3,b.stage+Math.floor(levels)));
     if (b.stage===3 && b.nav) { this.nav.removeDynamic(b.nav); b.nav=undefined; }
     this.dyn.navDirty=true;
+    if (this.battle.hazards && b.stage===3 && b.kind!=='gate' && this.smokes.length<8 &&
+        !this.smokes.some(c=>c.closure && Math.hypot(c.x-b.x,c.z-b.z)<9)) {
+      const closure=this.nav.addDynamic(b.x,b.z,3,3,0);
+      this.smokes.push({id:this.nextId++,x:b.x,y:b.y+1.2,z:b.z,r:3.4,life:this.battle.weather==='rain'?5:12,closure});
+      if(Math.hypot(this.player.pos.x-b.x,this.player.pos.z-b.z)<15) this.notice('Fire · route temporarily closed');
+    }
     this.ev.emit('section',b);
   }
   breakProp(b: import('../world/Dynamic').Breakable) {
@@ -1804,7 +1810,14 @@ export class Match {
 
   /** Smoke, rally point and outpost upkeep. */
   private updateField(dt: number) {
-    for (let i = this.smokes.length - 1; i >= 0; i--) { this.smokes[i].life -= dt; if (this.smokes[i].life <= 0) this.smokes.splice(i, 1); }
+    for (let i=this.smokes.length-1; i>=0; i--) {
+      const c=this.smokes[i];
+      c.life-=dt;
+      if(c.life<=0) {
+        if(c.closure) {this.nav.removeDynamic(c.closure); this.dyn.navDirty=true;}
+        this.smokes.splice(i,1);
+      }
+    }
     if (this.rallyCd > 0) this.rallyCd -= dt;
     this.updateStructures(dt);
     const r = this.rally;

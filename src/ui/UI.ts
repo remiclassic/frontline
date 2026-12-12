@@ -348,6 +348,7 @@ export class UI {
         const m = g.match!, p = m.player, pc = g.pc!, tag = el.dataset.pack!;
         const item = el.dataset.item as import('../sim/Match').Supply;
         if (tag === 'wave' || tag === 'point' || tag === 'cheer') {
+          g.audio.whistle();
           p.gesture = tag; p.gestureUntil = m.time + 2;
           for (const t of m.squad) if (t !== p && t.state === 'alive' && !t.vehicle && p.dist2(t) < 225) {
             t.gesture = 'wave'; t.gestureUntil = m.time + 2.6;
@@ -357,6 +358,7 @@ export class UI {
         if (tag === 'camera') pc.thirdPerson = !pc.thirdPerson;
         if (tag === 'shoulder') { pc.thirdPerson = true; pc.shoulder *= -1; }
         if (tag === 'slot') p.preferredSlot = Number(el.dataset.item);
+        if(tag==='take' || tag==='drop' || tag==='share') g.audio.resupply();
         this.packNote = tag === 'share' || tag === 'drop' || tag === 'take' ? m.transfer(p,item,tag) :
           tag === 'slot' ? 'Starting slot saved for this battle' : 'Camera updated';
         g.audio.switchWeapon();
@@ -370,7 +372,7 @@ export class UI {
       case 'suitecopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.suiteResult ?? loadSuites(), null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'benchcopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.benchResult, null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'bpreset': { if (el.dataset.v !== 'custom') { applyPreset(g.battle, el.dataset.v as PresetId); g.saveBattle(); } this.openModal('battle'); break; }
-      case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' || k === 'destruction' || k === 'fuel' || k === 'morale' ? raw === '1' : raw; {
+      case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' || k === 'destruction' || k === 'fuel' || k === 'morale' || k === 'hazards' || k === 'wildlife' ? raw === '1' : raw; {
         if(k==='mode' && raw==='siege' && !g.resolveMap(g.battle.map)?.props.some(p=>p.k==='gatehouse')) {
           g.battle.map='oakheart'; g.battle.layer='standard'; g.battle.weather='clear'; g.battle.transport='standard';
         }
@@ -599,6 +601,8 @@ export class UI {
         + (b.respawn ? seg('tickets', 'Starting tickets', TICKET_OPTS.map((n) => [n, String(n)])) : '')
         + seg('vehicles', 'Vehicles', onoff) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
         + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['airship','Airship'],...(b.map==='valley' ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']])
+        + seg('hazards','Temporary fires',onoff)
+        + seg('wildlife','Wildlife',onoff)
         + seg('morale','Squad morale',onoff)
         + seg('fuel', 'Ground vehicle fuel', onoff)
         + seg('destruction', 'Structural damage', onoff)
