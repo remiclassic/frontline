@@ -925,6 +925,7 @@ export class Game {
     m.ev.on('step', (e: { sprint: boolean; wet: boolean; surface?: string; quiet?: boolean }) => a.step(e.sprint, e.wet, e.surface, e.quiet));
     m.ev.on('land', () => a.land());
     m.ev.on('reload', (d: { reload?: number }) => a.reload(d?.reload ?? 2.2));
+    m.ev.on('horn', () => a.horn());
     m.ev.on('inspect', () => a.inspect());
     m.ev.on('vault', () => a.vault());
     m.ev.on('dry', () => a.dry());

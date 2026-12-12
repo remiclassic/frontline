@@ -120,6 +120,7 @@ export class TouchControls {
       { id: 'm-build', label: 'BUILD', key: 'KeyB' }, { id: 'm-rally', label: 'RALLY POINT', key: 'KeyV' },
       { id: 'm-spot', label: 'SPOT', key: 'KeyY' }, { id: 'm-mode', label: 'FIRE MODE', key: 'KeyN' },
       { id: 'm-drag', label: 'DRAG CASUALTY', key: 'KeyJ' }, { id: 'm-down', label: 'TAKE DOWN (HOLD)', key: 'KeyU' },
+      { id: 'm-horn', label: 'HORN', key: 'KeyH' }, { id: 'm-light', label: 'LIGHTS', key: 'KeyI' },
       { id: 'm-seat', label: 'SWITCH SEAT', key: 'KeyX' }, { id: 'm-out', label: 'PASSENGERS OUT', key: 'KeyL' },
       { id: 'm-pack', label:'PACK', key:'Backspace' },
       { id: 'm-cmd', label: 'COMMAND POST', key: 'KeyO' },
@@ -370,8 +371,9 @@ export class TouchControls {
       label('jump',mode === 'air' ? 'UP' : mode === 'vehicle' ? 'BRAKE' : mode === 'downed' ? 'HOLD TO GIVE UP' : 'JUMP');
       label('crouch',p?.vehicle ? 'CAMERA' : 'CROUCH');
     }
+    this.root.classList.toggle('transport', !!p?.vehicle && (!p.vehicle.spec.gun || p.seat !== 0));
     // buttons for the drawer actions the current prompt mentions
-    const pr = mode && mode !== 'score' && mode !== 'map' ? g.pc?.prompt ?? '' : '';
+    const pr = mode === 'foot' || mode === 'downed' ? g.pc?.prompt ?? '' : '';
     // a button stays while a finger holds it (the prompt changes once the action starts: "Dressing the wound")
     const prompt = pr + '|' + this.heldContext + '|' + mode;
     if (this.lastPrompt === prompt) return;

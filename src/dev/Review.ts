@@ -66,6 +66,12 @@ async function landscape() {
     if (scene === 'play') {
       game.deploy();
       if (params.has('third') || params.has('swim')) game.pc!.thirdPerson = true;
+      if (params.has('ride')) {
+        const m=game.match!, v=m.vehicles.find(q=>q.team===m.player.team && q.type===(params.get('ride')||'truck'))!;
+        if (!v || !m.enterVehicle(m.player,v)) throw Error('Review boarding failed');
+        v.lights=true; game.pc!.yaw=v.yaw+0.6;
+        console.info('ART_REVIEW boarded '+v.spec.name);
+      }
       if (params.has('rubble')) {
         const m=game.match!, wall=m.dyn.sections.filter(q=>q.kind==='wall'), b=wall[3];
         if(b) {

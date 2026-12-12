@@ -306,6 +306,9 @@ export class AudioManager {
     const notes = gain ? [523, 659, 784, 1047] : [659, 523, 392, 330];
     notes.forEach((f, i) => this.tone('ui', 'triangle', f, f, 0.34, 0.14, i * 0.11));
   }
+  horn() {
+    for (const f of [294,370]) this.tone('sfx','triangle',f,f*0.98,0.36,0.18);
+  }
   uiHover() { this.tone('ui', 'sine', 1500, 1500, 0.035, 0.035); }
   uiClick() { this.tone('ui', 'square', 620, 420, 0.07, 0.07); this.play('click', 'ui', 0.3, 1.2); }
   deploy() { this.tone('ui', 'sawtooth', 110, 220, 0.5, 0.1); this.tone('ui', 'triangle', 440, 880, 0.4, 0.1, 0.1); }

@@ -561,8 +561,14 @@ export class PlayerController {
         v.turretPitch = clamp(dampAngle(v.turretPitch, this.pitch + 0.1, 8, dt), -0.14, 0.5);
         if (on && inp.buttons[0]) { if (m.fireCannon(v, s)) this.shake = Math.max(this.shake, v.spec.gun === 2 ? 0.9 : 0.35); else if (inp.btnPressed[0] && v.ammo <= 0) m.ev.emit('dry'); }
       }
+      if (on && inp.hit('KeyH') && !v.hornT) { v.hornT = 0.8; m.ev.emit('horn'); }
+      if (on && inp.hit('KeyI') && v.spec.move === 'ground') {
+        v.lights = !v.lights;
+        m.notice(v.lights ? 'Lights on' : 'Lights off');
+      }
       if (on && inp.hit('KeyL')) { const n = m.dismountPassengers(v); m.notice(n ? `${n} passenger${n === 1 ? '' : 's'} getting out` : v.spec.move === 'air' && v.alt > 3.5 ? 'Land first' : 'Nobody to let out'); }
       this.prompt = v.spec.move === 'air' ? (v.alt > 3.5 ? '[Space] Climb · [Ctrl] Descend · land to let soldiers out' : '[E] Exit · [Space] Climb · [Ctrl] Descend · W/S fly · A/D turn') : v.spec.gun ? '[E] Exit · [X] Switch seat · [LMB] Fire cannon' : v.spec.heal ? '[E] Exit · [X] Switch seat · Park to heal and revive nearby soldiers' : v.type === 'truck' ? `[E] Exit · [X] Switch seat · Cargo ${Math.round(v.cargo)}/${v.spec.cargo}` : '[E] Exit · [X] Switch seat';
+      if (m.battle.fuel && v.spec.move === 'ground') this.prompt = 'Fuel '+Math.ceil(v.fuel)+'% · '+this.prompt;
       if (v.passengers && !(v.spec.move === 'air' && v.alt > 3.5)) this.prompt += ' · [L] Passengers out';
     } else this.prompt = v.driver && v.driver.ai ? `[E] Exit · ${v.driver.name} is driving` : '[E] Exit · [X] Switch seat';
     if (on && inp.hit('KeyX')) m.switchSeat(s);

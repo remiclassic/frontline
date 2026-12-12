@@ -1416,6 +1416,7 @@ export class Match {
     if (v.seats.some((o) => o && o.team !== s.team)) return false;
     const seat = v.freeSeat();
     if (seat < 0) return false;
+    v.doorT = 1.2;
     v.seats[seat] = s;
     v.team = s.team;
     s.vehicle = v; s.seat = seat;
@@ -1432,6 +1433,7 @@ export class Match {
     const side = s.seat % 2 === 0 ? -1 : 1;
     s.seat = -1;
     if (dying) return;
+    v.doorT = 1.2;
     const c = Math.cos(v.yaw), sn = Math.sin(v.yaw);
     _p.x = v.pos.x + side * (v.spec.hx + 1.1) * c; _p.z = v.pos.z - side * (v.spec.hx + 1.1) * sn;
     if (v.spec.move === 'water') {
@@ -1488,13 +1490,22 @@ export class Match {
       v.idleT += dt;
       if (v.idleT > 120) { v.reset(); v.team = v.home.team; v.pos.y = this.homeY(v); this.ev.emit('vehicleRespawn', v); return; }
     } else v.idleT = 0;
+    v.doorT = Math.max(0, v.doorT - dt);
+    v.hornT = Math.max(0, v.hornT - dt);
+    if (this.battle.fuel && v.spec.move === 'ground' && !v.convoy) {
+      const home = HQ[v.team];
+      if (Math.hypot(v.pos.x-home.x, v.pos.z-home.z) < 110) v.fuel = Math.min(100,v.fuel+dt*12);
+      else v.fuel = Math.max(0,v.fuel-Math.abs(v.speed)*dt/36);
+      // Let an empty vehicle limp back to base, including autonomous drivers.
+      if (!v.fuel) v.throttle = clamp(v.throttle,-0.18,0.18);
+    }
     v.cooldown -= dt;
     const sp = v.spec;
     if (!v.driver) { v.throttle = 0; v.steerIn = 0; v.lift = 0; }
     if (sp.move === 'air') { this.updateHeli(v, dt); return; }
     const boat = sp.move === 'water';
     const wet = !boat && this.terrain.heightAt(v.pos.x, v.pos.z) < -0.5;
-    const max = sp.maxSpeed * (wet ? 0.45 : 1) * v.mobF;
+    const max = sp.maxSpeed * (wet ? 0.45 : 1) * v.mobF * (v.fuel ? 1 : 0.2);
     if (v.throttle > 0) v.speed += sp.accel * v.throttle * dt * (v.speed < 0 ? 2.2 : 1);
     else if (v.throttle < 0) v.speed += sp.accel * v.throttle * dt * (v.speed > 0 ? 2.4 : 0.7);
     else v.speed = damp(v.speed, 0, v.driver ? 0.9 : 3.5, dt);

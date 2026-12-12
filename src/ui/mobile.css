@@ -335,3 +335,6 @@ body.touch {
 .touch #train div { padding:0 }
 .touch #mapOverlay .map-side h3 { padding-right:92px }
 .touch #ui #modalBox { background:#1c1916fa }
+#touch.transport .t-fire,
+#touch:not(.m-vehicle,.m-air) .t-m-horn,
+#touch:not(.m-vehicle) .t-m-light {display:none!important}

@@ -78,3 +78,16 @@ test('section damage updates collision, persists for the round and resets',()=>{
   expect(next.dyn.sections[b.id].stage).toBe(0);
   expect(b.col).toBeTruthy();
 });
+
+test('drivers can board and leave, fuel and controls reset on recovery', () => {
+  const m=match(world('valley'),{fuel:true}), p=m.player;
+  m.spawn(p,'hq');
+  const v=m.vehicles.find(v=>v.type==='truck' && v.team===p.team)!;
+  expect(m.enterVehicle(p,v)).toBe(true);
+  expect(v.doorT).toBeGreaterThan(0);
+  v.fuel=50; v.lights=true;
+  m.update(0.05);
+  expect(v.fuel).toBeGreaterThan(50);
+  m.exitVehicle(p); v.reset();
+  expect([v.lights,v.doorT,v.fuel]).toEqual([null,0,100]);
+});

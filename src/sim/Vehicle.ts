@@ -38,6 +38,10 @@ export class Vehicle {
   yaw = 0;
   pitch = 0;
   roll = 0;
+  fuel = 100;
+  lights: boolean | null = null;
+  doorT = 0;
+  hornT = 0;
   speed = 0;
   steer = 0;
   throttle = 0;
@@ -89,6 +93,9 @@ export class Vehicle {
   }
 
   reset() {
+    this.lights = null;
+    this.fuel = 100;
+    this.hornT = this.doorT = 0;
     this.pos.set(this.home.x, 0, this.home.z);
     this.yaw = this.turretYaw = this.home.yaw;
     this.pitch = this.roll = this.speed = this.steer = this.turretPitch = 0;

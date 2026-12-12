@@ -29,3 +29,9 @@ Collider edits enqueue cells through the existing spatial hash. Up to 64 cells p
 Custom Battle can disable structural damage. Rear bays of small houses, selected walls, barriers and crates use four stages and shared instanced fragments. Broken doors stay open. Vehicle clearance refreshes locally. Coarse infantry footprints of houses remain, so a new breach is not yet an AI entrance. Roofs, window and shutter damage, bridge loss, trees, hazards and new furniture are outstanding.
 
 381 tests, typecheck and build passed. The cleanup test now counts absent destroyed sections and verifies the fresh match actually restores all sections and the collider total. 23/23 WebGL 2 browser checks. Stepped rubble view at low quality, 806×336, 99 calls and 208260 triangles.
+
+## 7 · Fleet interactions
+
+H sounds the horn and I controls lenses on ground vehicles. Touch uses More. Cab panels swing on entry and exit on trucks and medical carriers. Supply pallets reflect the existing logistics stock in thirds. Optional ground fuel defaults off, refills at HQ, and leaves a slow return speed. Existing convoy rules remain. No independent cargo physics, separate cabin interiors or extra wreck lifetime yet.
+
+382 tests, typecheck and build passed. Inspected the boarded Mule at 806×336 in Chrome. Moved duplicate touch seat actions into More and removed the inactive Fire button from transports after spotting overlap.

@@ -146,6 +146,8 @@ class SoldierView {
 export class VehicleView {
   root = new THREE.Group();
   body: THREE.Mesh;
+  doors: THREE.Mesh[] = [];
+  loads: THREE.Mesh[] = [];
   wheels: THREE.Mesh[] = [];
   turret: THREE.Group | null = null;
   barrel: THREE.Mesh | null = null;
@@ -256,7 +258,18 @@ export class VehicleView {
       a.box(0.75, 1.2, -3.62, 0.3, 0.2, 0.06, 0xf1e9c4).box(-0.75, 1.2, -3.62, 0.3, 0.2, 0.06, 0xf1e9c4).box(0, 0.75, -3.66, 2.4, 0.2, 0.12, dark);
       a.box(0, 1.1, 1.15, 2.4, 0.3, 4.3, T.vehicle).box(1.16, 1.75, 1.15, 0.08, 1.0, 4.3, T.vehicle).box(-1.16, 1.75, 1.15, 0.08, 1.0, 4.3, T.vehicle).box(0, 1.75, -0.98, 2.4, 1.0, 0.08, T.vehicle);
       a.box(0, 2.75, 1.15, 2.46, 0.08, 4.4, canvas).box(1.21, 2.5, 1.15, 0.04, 0.5, 4.4, canvas).box(-1.21, 2.5, 1.15, 0.04, 0.5, 4.4, canvas);
-      for (const sx of [-0.6, 0, 0.6]) a.box(sx, 1.5, 1.6, 0.55, 0.5, 0.8, sx ? 0x4a5236 : 0x6b5a3a);
+      for (const z of [0,1.2,2.4]) {
+        const load = new THREE.Mesh(cached('supplyPallet', () => {
+          const a = new GeoAcc();
+          for (const x of [-0.51, 0.51]) {
+            a.box(x,0,0,0.96,0.8,1,0x776344).box(x,0.4,0,1,0.06,1.04,0x996e40);
+            for (const dx of [-0.31,0.31]) a.box(x+dx,0,0,0.07,0.89,1.06,0x403931);
+          }
+          return a.build();
+        }), sharedMat);
+        load.position.set(0,1.68,z);
+        this.loads.push(load); this.chassis.add(load);
+      }
       a.box(1.21, 1.4, 1.15, 0.02, 0.2, 3.4, T.accent).box(-1.21, 1.4, 1.15, 0.02, 0.2, 3.4, T.accent);
       this.body = body(a);
       const wg = cached('wheelT', () => carriageWheel(1.06, 0.4));
@@ -303,6 +316,17 @@ export class VehicleView {
     this.lamps = new THREE.Mesh(lg.build(), lampMat);
     this.lamps.visible = false;
     this.chassis.add(this.lamps);
+    if (v.type === 'medic' || v.type === 'truck') {
+      const medic = v.type === 'medic';
+      for (const side of [-1,1]) {
+        const door = new THREE.Mesh(new GeoAcc()
+          .box(0,0,0.56,0.08,1,1.12,medic ? 0xe4e6e1 : T.vehicle)
+          .box(0,0.29,0.55,0.096,0.38,1,glass)
+          .box(0,0,0.92,0.13,0.06,0.22,dark).build(),sharedMat);
+        door.position.set(side*(medic ? 1.12 : 1.17),medic ? 1.54 : 1.71,medic ? -2.6 : -2.98);
+        this.doors.push(door); this.chassis.add(door);
+      }
+    }
   }
 
   private addWheel(g: THREE.BufferGeometry, x: number, y: number, z: number) {
@@ -543,7 +567,9 @@ export class EntityViews {
       vv.chassis.position.y = Math.sin(vv.bob * 2.3) * 0.012 * rough + (v.type === 'boat' && v.alive ? Math.sin(this.t * 1.6 + v.id) * 0.05 : 0);
       if (v.type === 'boat' && v.alive) vv.chassis.rotation.set(Math.sin(this.t * 1.1 + v.id) * 0.02 - Math.min(0.08, Math.abs(v.speed) * 0.006), 0, Math.sin(this.t * 0.9 + v.id * 2) * 0.03 - v.steer * Math.min(1, Math.abs(v.speed) / 8) * 0.12);
       for (const t of vv.treads) t.position.z = ((v.wheelSpin * 0.5) % 0.45 + 0.45) % 0.45 - 0.225;
-      if (vv.lamps) vv.lamps.visible = v.alive && this.night && !!v.seats.some((q) => q);
+      if (vv.lamps) vv.lamps.visible = v.alive && (v.lights ?? this.night) && v.occupied;
+      for (const door of vv.doors) door.rotation.y = Math.sign(door.position.x)*Math.sin(v.doorT*Math.PI/1.2);
+      for (let i=0; i<vv.loads.length; i++) vv.loads[i].visible = v.cargo > i*v.cargoCap/3;
       if (vv.rotor) { vv.rotor.rotation.y = v.rotor; vv.tail!.rotation.x = v.rotor * 1.7; }
       for (let i = 0; i < vv.wheels.length; i++) {
         const w = vv.wheels[i];
