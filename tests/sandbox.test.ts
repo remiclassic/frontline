@@ -316,3 +316,22 @@ test('courtyard pines drop collision, flush navigation and reset on rematch',()=
   match(w,{mode:'siege'});
   expect(b.stage).toBe(0); expect(b.col).toBeTruthy();
 });
+
+test('tower map, lantern and finite supplies work from inside and reset',()=>{
+  const w=world('oakheart',undefined,true), m=match(w,{mode:'siege'}), p=m.player;
+  m.spawn(p,'hq');
+  let opened=false;
+  m.ev.on('chart',()=>{opened=true;});
+  for (const f of m.dyn.fixtures.slice(0,3)) {
+    const a=f.yaw+(f.kind==='lamp'?-Math.PI/2:Math.PI);
+    p.pos.set(f.x+Math.sin(a)*1.45,f.y-(f.kind==='lamp'?1.5:f.kind==='map'?0.85:1.13),f.z+Math.cos(a)*1.45);
+    p.yaw=a; p.bandages=0;
+    expect(m.fixtureNear(p)).toBe(f);
+    m.useFixture(p);
+    if (f.kind==='lamp') expect(f.lit).toBe(false);
+    if (f.kind==='cabinet') {expect(f.stock).toBe(2); expect(p.bandages).toBe(1);}
+  }
+  expect(opened).toBe(true);
+  match(w);
+  expect(m.dyn.fixtures.every(f=>f.stock===3 && f.lit)).toBe(true);
+});

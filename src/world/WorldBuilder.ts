@@ -902,6 +902,32 @@ export class WorldBuilder {
     this.flagpole(o.x - 2, o.z - 4, null);
   }
 
+  /** Dress the standard rear desk, cabinet and bunk. All interaction points face the central aisle. */
+  private guardRoom(f: ReturnType<WorldBuilder['frame']>, yaw:number, cloth:number) {
+    const register=(kind:'map'|'cabinet'|'lamp',u:number,v:number,height:number)=>{
+      const [x,z]=f.w(u,v);
+      this.dyn.fixtures.push({kind,x,z,y:f.y0+height,yaw,stock:3,lit:true});
+    };
+    // Chart, ink river and three brass pins on the desk.
+    f.box(-1.76,0.79,3.07,1.37,0.03,0.49,0xffdc96,false);
+    for (let i=-1;i<=1;i++) {
+      f.box(-1.76+i*0.36,0.825,3.07+i*0.08,0.4,0.01,0.06,0x358399,false);
+      f.cyl(-1.76+i*0.34,0.84,3.02-i*0.08,0.048,0.09,0xffac32,false);
+    }
+    register('map',-1.76,2.8,0.85);
+    // Bunk, pillow, coverlet, supply shelves and a lantern in a timber sconce.
+    f.box(-3.15,0.43,2.85,0.78,0.18,0.42,0xf1deaf,false);
+    f.box(-3.15,0.43,1.96,0.92,0.13,1.22,cloth,false);
+    for (let i=0;i<4;i++) f.box(1.76,0.36+i*0.49,3.17,1.56,0.075,0.43,WOOD,false);
+    f.box(1.76,1.95,3.46,1.44,0.48,0.11,cloth,false);
+    for (const side of [-1,1]) f.box(1.76+0.14*side,2.06,3.39,0.07,0.25,0.04,0xffc764,false);
+    register('cabinet',1.76,2.94,1.13);
+    f.box(3.54,1.01,1.35,0.18,1.05,0.28,WOOD_D,false);
+    for(const y of [1.22,1.68]) f.box(3.32,y,1.35,0.52,0.09,0.44,0x493526,false);
+    register('lamp',3.27,1.35,1.5);
+    f.banner(0,2.89,3.48,1.41,cloth);
+  }
+
   /** Four independent modules. Local -Z faces the arriving player. */
   private fort(p: Prop) {
     const {x,z,yaw=0}=p, f=this.frame(x,z,yaw);
@@ -944,6 +970,7 @@ export class WorldBuilder {
     }
     const h=8.5;
     this.house(x,z,8,8,yaw,{wall:stone, roof:stone, h, roofH:0.12, dw:2,doorH:2.56});
+    this.guardRoom(f,yaw,cloth);
     f.box(0,h,0,8.84,0.46,8.84,cap);
     for (const side of [-1,1]) {
       for (let i=-2;i<=2;i++) {

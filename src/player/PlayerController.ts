@@ -49,6 +49,9 @@ export class PlayerController {
   thirdPerson = false;
   shoulder = 1;
   vaultT = 0;
+  private vaultX = 0;
+  private vaultZ = 0;
+  private ladderRelease = 0;
   /** free look: where the head is turned relative to the weapon (hold Alt) */
   freeYaw = 0; freePitch = 0; freeLook = false;
   /** the thing the current prompt is about, for the on-screen indicator */
@@ -75,7 +78,7 @@ export class PlayerController {
       if (!s.isPlayer) return;
       this.yaw = s.yaw; this.pitch = 0;
       this.velX = this.velZ = this.velY = 0;
-      this.onGround = true; this.ads = 0; this.recoilP = this.recoilY = 0; this.giveUp = 0; this.crouchToggle = false; this.proneToggle = false; this.lean = 0; this.vaultT = 0; this.ladder = null;
+      this.onGround = true; this.ads = 0; this.recoilP = this.recoilY = 0; this.giveUp = 0; this.crouchToggle = false; this.proneToggle = false; this.lean = 0; this.vaultT = this.ladderRelease = 0; this.ladder = null;
       this.switchT = 0.3;
       this.freeYaw = this.freePitch = 0;
       // the selector stays where the player last left it for each weapon
@@ -189,14 +192,21 @@ export class PlayerController {
         m.exert(s, STAMINA.jump);
         // a low wall, fence, sandbag or window sill straight ahead: go over it instead of bumping into it
         const h = this.vaultHeight(s, fx, fz);
-        if (h > 0) { this.velY = Math.sqrt(34 * (h + 0.22)); this.vaultT = 0.62; m.exert(s, STAMINA.vault - STAMINA.jump); m.ev.emit('vault'); }
+        if (h > 0 && (h<=1.6 || !s.winded)) {
+          this.vaultX=fx; this.vaultZ=fz;
+          this.velY = Math.sqrt(34 * (h + 0.22));
+          this.vaultT = h>1.6 ? 0.8 : 0.62;
+          m.exert(s, STAMINA.vault - STAMINA.jump);
+          m.ev.emit('vault');
+        }
         m.ev.emit('jump');
       }
     }
     if (this.vaultT > 0) {
       this.vaultT -= dt;
-      const along = this.velX * fx + this.velZ * fz;
-      if (along < 3.4) { this.velX += fx * (3.4 - along); this.velZ += fz * (3.4 - along); }
+      // Looking sideways mid-vault must not turn the forward boost into the obstacle.
+      const along = this.velX * this.vaultX + this.velZ * this.vaultZ;
+      if (along < 3.4) { this.velX += this.vaultX * (3.4 - along); this.velZ += this.vaultZ * (3.4 - along); }
       for (const p of m.dyn.panes) if (!p.broken && Math.hypot(p.x - s.pos.x, p.z - s.pos.z) < 0.9 && s.pos.y + 1.2 > p.y) m.breakPane(p);
       if (this.onGround && this.vaultT < 0.4) this.vaultT = 0;
     }
@@ -238,9 +248,10 @@ export class PlayerController {
     const m = this.m;
     if (!m.col.raycast(s.pos.x, s.pos.y + 0.4, s.pos.z, fx, 0, fz, 1.15, _lh)) return 0;
     const d = _lh.t + 0.12;
-    const top = m.col.groundTop(s.pos.x + fx * d, s.pos.z + fz * d, s.pos.y + 1.25);
+    const top = m.col.groundTop(s.pos.x + fx * d, s.pos.z + fz * d, s.pos.y, 1.95);
     const h = top - s.pos.y;
-    if (!(h > 0.45 && h <= 1.6)) return 0;
+    if (!(h > 0.45 && h <= 1.95)) return 0;
+    if (h>1.6 && m.col.raycast(s.pos.x,s.pos.y+h+1.6,s.pos.z,fx,0,fz,1.9,_lh)) return 0;
     // needs clear space above the obstacle to pass through
     if (m.col.raycast(s.pos.x, s.pos.y + h + 0.45, s.pos.z, fx, 0, fz, 1.9, _lh)) return 0;
     return h;
@@ -249,6 +260,8 @@ export class PlayerController {
   /** Ladders: walk into one to climb, W/S to move, Space to let go. Returns true while on the ladder. */
   private climb(s: Soldier, f: number, dt: number): boolean {
     const m = this.m, inp = this.input;
+    this.ladderRelease=Math.max(0,this.ladderRelease-dt);
+    if (this.ladderRelease>0 || s.dragging) return false;
     let L = this.ladder;
     if (!L) {
       for (const q of m.dyn.ladders) {
@@ -266,7 +279,7 @@ export class PlayerController {
     const fx = -Math.sin(L.yaw), fz = -Math.cos(L.yaw);
     if (s.pos.y >= L.y1) { s.pos.x = L.x + fx * 1.15; s.pos.z = L.z + fz * 1.15; s.pos.y = L.y1 + 0.03; this.onGround = true; this.ladder = null; s.climbing = false; }
     else if (s.pos.y <= L.y0 && f < 0) { s.pos.y = m.groundAt(s.pos.x, s.pos.z, s.pos.y + 0.3); this.onGround = true; this.ladder = null; s.climbing = false; }
-    else if (inp.active && inp.hit('Space')) { this.ladder = null; s.climbing = false; this.velX = -fx * 2.5; this.velZ = -fz * 2.5; this.velY = 2; }
+    else if (inp.active && inp.hit('Space')) { this.ladder = null; this.ladderRelease=0.45; s.climbing = false; this.velX = -fx * 2.5; this.velZ = -fz * 2.5; this.velY = 2; }
     s.speed = 0;
     return true;
   }
@@ -527,7 +540,20 @@ export class PlayerController {
         break;
       }
     }
+    if (!this.prompt && !this.ladder) {
+      const f=m.fixtureNear(s);
+      if (f) {
+        this.prompt=f.kind==='map'?'[E] Read tactical map':f.kind==='lamp'?(f.lit?'[E] Douse lantern':'[E] Light lantern'):
+          f.stock?'[E] Take supplies · '+f.stock+' left':'Cabinet empty';
+        if (on && inp.hit('KeyE')) m.useFixture(s);
+      }
+    }
     if (!this.prompt && toolHint) this.prompt = toolHint;
+    if (!this.prompt && this.onGround && !s.swimming && !s.dragging && !s.prone && !this.ladder && !s.vehicle) {
+      const h=this.vaultHeight(s,fx,fz);
+      if (h>1.6) this.prompt=s.winded?'Catch your breath to climb':'[Space] Climb ledge';
+      else if (h>0) this.prompt='[Space] Vault';
+    }
   }
 
   /** Report what is under the crosshair to the team. */

@@ -10,6 +10,7 @@ const WOOD_D = 0x5a4632;
 /** Draws the changeable parts of the map: doors that swing, glass that breaks, fences and barrels that can be flattened. */
 export class DynProps {
   private group = new THREE.Group();
+  private lamps: THREE.InstancedMesh | null = null;
   private crowns: THREE.InstancedMesh | null = null;
   private pineSlots = new Map<Section,number>();
   private falling = new Map<Section,number>();
@@ -25,6 +26,11 @@ export class DynProps {
 
   constructor(scene: THREE.Scene, private dyn: DynamicWorld) {
     scene.add(this.group);
+    const lampCount=dyn.fixtures.filter(f=>f.kind==='lamp').length;
+    if (lampCount) {
+      this.lamps=new THREE.InstancedMesh(UNIT.box,new THREE.MeshBasicMaterial(),lampCount);
+      this.group.add(this.lamps);
+    }
     for (const b of dyn.sections) if (b.kind==='pine') this.pineSlots.set(b,this.pineSlots.size*3);
     if (this.pineSlots.size) {
       this.crowns=new THREE.InstancedMesh(UNIT.cone,solid,this.pineSlots.size*3);
@@ -126,7 +132,18 @@ export class DynProps {
   }
 
   /** Redraw everything from the current state (start of a match). */
+  syncLamps() {
+    if (!this.lamps) return;
+    let i=0;
+    for (const f of this.dyn.fixtures) if (f.kind==='lamp') {
+      this.set(this.lamps,i++,f.x,f.y,f.z,0.29,0.39,0.29,f.yaw,f.lit?0xffcb45:0x322621);
+    }
+    this.lamps.instanceMatrix.needsUpdate=true;
+    this.lamps.instanceColor!.needsUpdate=true;
+  }
+
   sync() {
+    this.syncLamps();
     const dyn = this.dyn;
     let fi = 0, bi = 0;
     this.slot.clear();
@@ -193,6 +210,7 @@ export class DynProps {
   dispose() {
     this.group.removeFromParent();
     release(this.group);
+    if (this.lamps) { (this.lamps.material as THREE.Material).dispose(); this.lamps.dispose(); }
     this.glass?.material && (this.glass.material as THREE.Material).dispose();
     for (const m of [this.boxes, this.cyls, this.glass, this.doors, this.masonry, this.crowns]) m?.dispose();
   }

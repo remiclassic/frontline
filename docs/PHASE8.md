@@ -111,3 +111,7 @@ Up to 48 pines per map on court sites can fall. A single shared foliage batch an
 ## 18 · Alpha regression
 
 Marked local preview 0.8.0-alpha. Checked both mode and vehicle grids at 640 × 300. Selecting Castle Siege picks Oakheart on a map without a gatehouse. Changing back to a normal map exits Siege. Selecting a different castle keeps compatible rides. Green Valley rail switches back to the standard ride when leaving the map. Typecheck, build, 434 tests, WebGL 2 touch and WebGPU desktop (27/27 each) passed.
+
+## Tower rooms and traversal
+
+Castle bastions add a chart that opens the tactical map, a three-use cabinet and a switchable lantern. Use the standard interaction while facing them. These reset with the match. Lights change appearance without dynamic illumination. Bunks and shelf dressing are static. Vault assist keeps its initial direction, handles clear ledges up to 1.95 m and shows prompts. Ladder release briefly suppresses reattachment. Render checked in Oakheart. Typecheck, 435 tests, production build, WebGPU 28/28 and touch WebGL 2 28/28 passed including simulated key input at the lantern and ladder.

@@ -609,6 +609,34 @@ export class Match {
       this.suppressSoldier(s, amount * (1 - Math.sqrt(Math.max(0, miss2)) / R * 0.6) * (s.prone ? 0.6 : 1));
     }
   }
+  fixtureNear(s: Soldier) {
+    if (s.vehicle || s.dragging || s.state!=='alive') return;
+    let best, range=2.15;
+    for (const f of this.dyn.fixtures) {
+      const x=f.x-s.pos.x, z=f.z-s.pos.z, y=f.y-s.pos.y-1.2;
+      if (Math.abs(x)>range || Math.abs(z)>range || Math.abs(y)>1.5) continue;
+      const d=Math.hypot(x,y,z);
+      if (d<0.01 || d>=range || -Math.sin(s.yaw)*x-Math.cos(s.yaw)*z<0.35*d) continue;
+      if (this.col.raycast(s.pos.x,s.pos.y+1.2,s.pos.z,x/d,y/d,z/d,d-0.12,_hit)) continue;
+      best=f; range=d;
+    }
+    return best;
+  }
+
+  useFixture(s: Soldier) {
+    const f=this.fixtureNear(s);
+    if (!f) return;
+    if (f.kind==='map') {
+      if (s.isPlayer) this.ev.emit('chart');
+    } else if (f.kind==='lamp') {
+      f.lit=!f.lit;
+      this.ev.emit('lantern');
+    } else if (f.stock>0 && this.resupply(s)) {
+      f.stock--;
+      if (s.isPlayer) this.notice('Restocked · '+f.stock+' left');
+    } else if (s.isPlayer) this.notice(f.stock?'Pack full':'Cabinet empty');
+  }
+
   /** A paw tap briefly slows a rival. No health loss, stacking or forced camera motion. */
   canTag(s: Soldier, o: Soldier) {
     if (s.team===o.team || s.vehicle || o.vehicle || s.dragging || s.swimming ||

@@ -189,6 +189,22 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     g.quit(); step(2);
     return 'all six transport drills and river entry';
   });
+  await check('Bastion room and ladder release',()=>{
+    battle('oakheart',6); g.deploy(); step(4);
+    const m=g.match!, p=m.player, pc=g.pc!, f=m.dyn.fixtures.find(q=>q.kind==='lamp')!;
+    const a=f.yaw-Math.PI/2;
+    p.pos.set(f.x+Math.sin(a)*1.45,f.y-1.5,f.z+Math.cos(a)*1.45);
+    pc.yaw=a; step(3);
+    const key=(code:string,down:boolean)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,bubbles:true}));
+    key('KeyE',true); step(2); key('KeyE',false);
+    need(!f.lit,'lamp use · '+pc.prompt);
+    const l=m.dyn.ladders.find(q=>q.y1-q.y0>8)!;
+    p.pos.set(l.x,l.y0+1,l.z); pc.yaw=l.yaw;
+    key('KeyW',true); step(3); const climbed=p.climbing;
+    key('Space',true); step(3); key('Space',false); key('KeyW',false);
+    need(climbed && !p.climbing,'ladder auto-grab after jumping off');
+    g.quit(); step(2); return 'lantern and ladder transitions';
+  });
   await check('Siege training',()=>{
     g.startTraining('banners'); step(6);
     const m=g.match!, gate=m.dyn.sections.find(q=>q.kind==='gate')!;

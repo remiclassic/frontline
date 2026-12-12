@@ -1,5 +1,11 @@
 import { MAT_WOOD, type Collider, type ColliderWorld } from './Colliders';
 
+export interface Fixture {
+  kind:'map'|'cabinet'|'lamp';
+  x:number; y:number; z:number; yaw:number;
+  lit:boolean; stock:number;
+}
+
 export interface Door { broken?: boolean; id: number; x: number; y: number; z: number; yaw: number; w: number; h: number; open: boolean; /** 0 closed .. 1 open, for drawing */ swing: number; autoT: number; col: Collider | null; }
 export interface Pane { id: number; x: number; y: number; z: number; yaw: number; w: number; h: number; broken: boolean; }
 /** yaw is the direction the climber faces. */
@@ -15,6 +21,7 @@ export interface Section {
 }
 
 export class DynamicWorld {
+  fixtures: Fixture[]=[];
   sections: Section[] = [];
   section(col: ColliderWorld, kind: Section['kind'], x:number, y:number, z:number, yaw:number, w:number,h:number,d:number,color:number) {
     const part: Section = {id:this.sections.length,kind,x,y,z,yaw,w,h,d,color,stage:0,col:null};
@@ -42,7 +49,7 @@ export class DynamicWorld {
   /** bumped whenever something changes that vehicles need to route around */
   navDirty = false;
 
-  clear() { this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
+  clear() { this.fixtures=[]; this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
 
   private doorCol(col: ColliderWorld, d: Door) { return col.addBox(d.x, d.z, d.w / 2, 0.07, d.yaw, d.y, d.y + d.h, MAT_WOOD); }
   private breakCol(col: ColliderWorld, b: Breakable) {
@@ -76,6 +83,7 @@ export class DynamicWorld {
 
   /** Put everything back the way the map was built. Returns true when anything had changed. */
   reset(col: ColliderWorld): boolean {
+    for (const f of this.fixtures) { f.lit=true; f.stock=3; }
     let changed = false;
     for (const b of this.sections) {
       b.raised=false; b.nav = undefined;

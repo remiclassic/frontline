@@ -667,6 +667,8 @@ export class Game {
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, this.career.data.look);
     this.dynProps?.sync();
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
+    m.ev.on('chart',()=>{ if (!this.ui.mapOpen) this.toggleMap(); });
+    m.ev.on('lantern',()=>this.dynProps?.syncLamps());
     m.ev.on('gateRaised', (b: import('./world/Dynamic').Section) => {
       this.dynProps?.section(b);
       this.audio.gate(b.x,b.y,b.z);

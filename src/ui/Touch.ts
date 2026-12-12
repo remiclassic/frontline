@@ -32,7 +32,7 @@ export function stickRadius(height:number) { return Math.max(36,Math.min(56,heig
 const CTX: Record<string, [string, string]> = { E: ['KeyE','USE'], F: ['KeyF','REVIVE · FIX'], K: ['KeyK', 'BANDAGE'], J: ['KeyJ', 'DRAG'], B: ['KeyB', 'BUILD'], L: ['KeyL', 'PASSENGERS OUT'], X: ['KeyX', 'SWITCH SEAT'], U: ['KeyU', 'TAKE DOWN'] };
 /** key names in prompts and tips → the touch button that does the same */
 const WORDS: [RegExp, string][] = [
-  [/\[E\]/g, '[USE]'], [/\[F\]/g, '[REVIVE · FIX]'], [/\[Q\]/g, '[ORDERS]'], [/\[K\]/g, '[BANDAGE]'], [/\[J\]/g, '[DRAG]'], [/\[B\]/g, '[BUILD]'],
+  [/\[Space\] (Vault|Climb ledge)/g,'[JUMP] $1'], [/\[E\]/g, '[USE]'], [/\[F\]/g, '[REVIVE · FIX]'], [/\[Q\]/g, '[ORDERS]'], [/\[K\]/g, '[BANDAGE]'], [/\[J\]/g, '[DRAG]'], [/\[B\]/g, '[BUILD]'],
   [/\[L\]/g, '[PASSENGERS OUT]'], [/\[X\]/g, '[SWITCH SEAT]'], [/\[U\]/g, '[TAKE DOWN]'], [/\[Space\]/g, '[UP]'], [/\[Ctrl\]/g, '[DOWN]'],
   [/\[LMB\]/g, '[FIRE]'], [/\[RMB\]/g, '[AIM]'], [/\[1-7\]/g, '[tap a row]'], [/W \/ S climb · \[UP\] let go/g, 'Stick climbs · [JUMP] let go'],
   [/Hold Space to climb and Ctrl to descend\. W flies forward, A and D turn\./, 'Hold UP to climb and DOWN to descend. The stick flies and turns.'],
