@@ -56,7 +56,15 @@ export class DynProps {
     const base=b.id*4, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
     const h=b.h*(b.stage===2?0.42:b.stage===1?0.85:1);
     const wood=b.kind==='gate' || b.kind==='crate';
-    if (b.raised) {
+    if (b.kind==='span') {
+      if (b.stage===3) {
+        for(let i=0;i<4;i++) this.set(mesh,base+i,b.x+(i%2?1:-1)*4.45,0.19,b.z+(i<2?-1:1)*1.5,1.7,0.66,2.85,i*0.21,0x5c534c);
+      } else {
+        this.set(mesh,base,b.x,b.y+b.h/2,b.z,b.w,b.h,b.d,0,b.stage ? 0x665a52 : b.color);
+        for(let i=0;i<2;i++) this.set(mesh,base+1+i,b.x,b.y+b.h+0.475,b.z+(i?1:-1)*(b.d/2-0.12),b.w,0.95,0.24,0,b.stage?0x7d695a:0xa39d92);
+        this.set(mesh,base+3,b.x,b.y+b.h+0.01,b.z,0.11+b.stage*0.24,0.02,b.d-0.45,b.stage*0.35,0x524c4a);
+      }
+    } else if (b.raised) {
       for(let i=0;i<4;i++) this.set(mesh,base+i,b.x,b.y+b.h+0.12+i*0.19,b.z,b.w,0.18,b.d,b.yaw,b.color);
     } else if (b.stage===3) {
       for(let i=0;i<4;i++) {

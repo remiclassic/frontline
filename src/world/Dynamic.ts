@@ -8,8 +8,9 @@ export interface Breakable { id: number; kind: 'fence' | 'barrel'; x: number; y:
 
 /** The parts of a battlefield that change during a match. Built with the map, reset at the start of every match. */
 export interface Section {
-  id: number; kind: 'wall' | 'house' | 'crate' | 'gate' | 'rampart';
+  id: number; kind: 'wall' | 'house' | 'crate' | 'gate' | 'rampart' | 'span';
   x:number; y:number; z:number; yaw:number; w:number; h:number; d:number; color:number;
+  rails?: Collider[];
   initial?:number; raised?:boolean; stage:number; col:Collider|null; nav?:number[];
 }
 
@@ -23,8 +24,12 @@ export class DynamicWorld {
   }
   setStage(world: ColliderWorld, b: Section, stage: number) {
     if (b.col) world.remove(b.col);
+    if (b.kind==='span') {
+      for(const rail of b.rails??[]) world.remove(rail);
+      b.rails=stage===3 ? [] : [-1,1].map(side=>world.addBox(b.x,b.z+side*(b.d/2-0.12),b.w/2,0.12,0,b.y+b.h,b.y+b.h+0.95,0));
+    }
     b.stage = stage;
-    b.col = stage === 3 ? null : world.addBox(b.x,b.z,b.w/2,b.d/2,b.yaw,b.y,b.y+b.h*(stage===2?0.42:stage===1?0.85:1),b.kind==='crate'||b.kind==='gate'?MAT_WOOD:0);
+    b.col = stage === 3 ? null : world.addBox(b.x,b.z,b.w/2,b.d/2,b.yaw,b.y,b.y+b.h*(b.kind==='span'?1:stage===2?0.42:stage===1?0.85:1),b.kind==='crate'||b.kind==='gate'?MAT_WOOD:0);
   }
   doors: Door[] = [];
   panes: Pane[] = [];

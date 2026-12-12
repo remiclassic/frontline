@@ -91,3 +91,11 @@ Added Field Pack, river, gateway and all six ride drills, with touch hints. Rest
 ## 16 · Sound and environment
 
 Engine presets, horn, whistle, kit and gate cues use the existing procedural audio. Six decorative birds use batched meshes, update at most 24 times per second and have no gameplay entities. Optional localized fires use the smoke pool and map warnings, take no health, block AI routes temporarily and expire sooner in rain. Typecheck, 431 tests and build passed. After inspecting a low-detail render, replaced the oversized white puffs with small ember and smoke particles. Audio routing was checked in code only. No flooding, civilian simulation or tree felling.
+
+## 17 · Bridges, repeatability and performance
+
+The middle span of a road bridge can now lose both rails and its deck. A map warning and a counted route closure remain until match reset. The regression suite checks an alternate crossing. Restoring colliders in arbitrary order caused a seeded replay to diverge after a previous match. Sorting the contact bins at match start resolved that divergence. Typecheck, 432 tests, production build and 25/25 browser checks on each of WebGPU and WebGL 2 passed.
+
+Run `npx vitest run --config tools/vitest.balance.config.ts tools/sandbox.sim.ts` for [simulation samples](phase8-simulation.json). Six scenarios at 6, 12, 20, 32 and 50 per side. Fixed 50 ms simulation steps, 120 warmup and 600 recorded steps per run, no renderer. Highest mean was combined 50 per side at 0.621 ms per tick (p95 2.188 ms, AI 0.580, vehicle update 0.026, localized navigation flush 0.0007 mean). Vehicle cost excludes other physics. Heap deltas include garbage collection.
+
+[Chrome WebGPU samples](phase8-render.json) used review.html?scene=play&map=oakheart&castle&siege&fires&stress&touch&quality=low&hud&timing&gpu&nowarm&size=6 with the same five sizes, headless at 824 × 420. Across 120 callbacks each the reported mean CPU frame cost ranged from 2.02 to 2.39 ms and GPU samples averaged 0.37 to 0.72 ms (56–59 samples per run). End snapshots ranged from 162 to 184 calls and 335189 to 344101 triangles. The page heap estimates (109–355 MiB across navigations) are not isolated allocations or evidence of leak-free cleanup. No visible FPS, thermal or real mobile claims. 32 and 50 per side remain experimental.

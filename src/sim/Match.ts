@@ -96,6 +96,8 @@ export class Match {
   events: BattleEvents | null = null;
   /** time spent in the last AI update (ms), for the benchmark and debug overlay */
   aiMs = 0;
+  vehicleMs = 0;
+  navMs = 0;
   winner = -1;
   soldiers: Soldier[] = [];
   teams: Soldier[][] = [[], []];
@@ -119,8 +121,9 @@ export class Match {
 
   constructor(public terrain: Terrain, public col: ColliderWorld, public nav: NavGrid, public opts: MatchOpts, spawns: VehicleSpawn[], public dyn: DynamicWorld = new DynamicWorld()) {
     col.onChange = c => nav.markObstacle(c);
-    nav.clearDynamic();
-    if (dyn.reset(col) || nav.pending) nav.bakeVehicleGrid(col.all, (x, z) => terrain.heightAt(x, z));
+    const hadDynamic=nav.clearDynamic();
+    if (dyn.reset(col) || hadDynamic || nav.pending) nav.bakeVehicleGrid(col.all, (x, z) => terrain.heightAt(x, z));
+    col.stabilizeContacts();
     for (const b of dyn.sections) if (b.stage<3 && (b.kind==='gate' || b.kind==='rampart'))
       b.nav=nav.addDynamic(b.x,b.z,b.w/2,b.d/2,b.yaw);
     const bc = this.battle = opts.battle;
@@ -960,7 +963,10 @@ export class Match {
     this.dyn.setStage(this.col,b,Math.min(3,b.stage+Math.floor(levels)));
     if (b.stage===3 && b.nav) { this.nav.removeDynamic(b.nav); b.nav=undefined; }
     this.dyn.navDirty=true;
-    if (this.battle.hazards && b.stage===3 && b.kind!=='gate' && this.smokes.length<8 &&
+    if (b.kind==='span' && b.stage===3) {
+      b.nav=this.nav.addDynamic(b.x,b.z,b.w/2,b.d/2+1,0);
+      this.notice('Bridge closed · crossing marked on map');
+    } else if (this.battle.hazards && b.stage===3 && b.kind!=='gate' && this.smokes.length<8 &&
         !this.smokes.some(c=>c.closure && Math.hypot(c.x-b.x,c.z-b.z)<9)) {
       const closure=this.nav.addDynamic(b.x,b.z,3,3,0);
       this.smokes.push({id:this.nextId++,x:b.x,y:b.y+1.2,z:b.z,r:3.4,life:this.battle.weather==='rain'?5:12,closure});
@@ -1017,7 +1023,12 @@ export class Match {
       }
     }
     // routes are re-planned shortly after the battlefield changes
-    if (this.nav.pending) this.nav.flush(this.col, this.navHeight);
+    this.navMs=0;
+    if (this.nav.pending) {
+      const start=performance.now();
+      this.nav.flush(this.col,this.navHeight);
+      this.navMs=performance.now()-start;
+    }
     if (dyn.navDirty && !this.nav.pending) { dyn.navDirty = false; this.ev.emit('navChanged'); }
   }
 
@@ -1885,8 +1896,10 @@ export class Match {
     this.updateMarks();
     this.updateField(dt);
     this.updateGrenades(dt);
+    const vehicleStart=performance.now();
     for (const v of this.vehicles) if (v.tow) this.pullTow(v,dt);
     for (const v of this.vehicles) this.updateVehicle(v, dt);
+    this.vehicleMs=performance.now()-vehicleStart;
     for (let i = this.ammoBoxes.length - 1; i >= 0; i--) {
       const b = this.ammoBoxes[i];
       b.life -= dt; b.tick -= dt;

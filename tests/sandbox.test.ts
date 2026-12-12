@@ -268,3 +268,19 @@ test('temporary fires have a bounded lifetime and release route cells',()=>{
   expect(m.smokes.some(c=>c.closure)).toBe(false);
   expect(m.nav.dynamicCount()).toBe(base);
 });
+test('loss of the central span closes its route, drops the deck and resets next battle',()=>{
+  const w=world('valley'),m=match(w);
+  const b=m.dyn.sections.find(q=>q.kind==='span')!;
+  const path=()=>m.nav.findPath(b.x-12,b.z,b.x+12,b.z);
+  const before=path();
+  expect(m.groundAt(b.x,b.z,3)).toBeCloseTo(BRIDGE.y);
+  m.damageSection(b,3); m.update(0.05);
+  expect(m.groundAt(b.x,b.z,3)).toBeLessThan(0);
+  expect(m.nav.isBlocked(b.x,b.z)).toBe(true);
+  const after=path();
+  expect(after).not.toEqual(before);
+  expect(after.some((p,i)=>i%2 && Math.abs(p-b.z)>3.6)).toBe(true);
+  const fresh=match(w);
+  expect(fresh.groundAt(b.x,b.z,3)).toBeCloseTo(BRIDGE.y);
+  expect(path()).toEqual(before);
+});

@@ -58,6 +58,14 @@ export class ColliderWorld {
     return col;
   }
 
+  /** Restored doors and sections may have been reinserted in any order.
+   * Resolve simultaneous contacts consistently across replays. */
+  stabilizeContacts() {
+    const compare = (a: Collider, b: Collider) => a.x-b.x || a.z-b.z || a.y0-b.y0 ||
+      a.y1-b.y1 || a.hx-b.hx || a.hz-b.hz || a.c-b.c || a.s-b.s || a.r-b.r || a.mat-b.mat;
+    for (const bin of this.cells) if (bin && bin.length>1) bin.sort(compare);
+  }
+
   remove(c: Collider) {
     const ai = this.all.lastIndexOf(c);
     if (ai >= 0) this.all.splice(ai, 1);

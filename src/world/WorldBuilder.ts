@@ -841,11 +841,17 @@ export class WorldBuilder {
   private buildBridge() {
     const b = BRIDGE;
     const deck = 0x8f8a80;
-    this.box(b.x, b.y - 0.4, b.z, b.half * 2, 0.4, b.halfW * 2, 0, deck, true, MAT_STONE);
-    for (let i = -7; i <= 7; i++) this.box(b.x + i * 2.2, b.y - 0.01, b.z, 0.12, 0.03, b.halfW * 2 - 0.5, 0, 0x7a756c, false);
-    for (const s of [-1, 1]) {
-      this.box(b.x, b.y, b.z + s * (b.halfW - 0.12), b.half * 2, 0.95, 0.24, 0, 0xa39d92, true);
-      for (let i = -4; i <= 4; i++) this.box(b.x + i * 4.1, b.y, b.z + s * (b.halfW - 0.12), 0.42, 1.25, 0.42, 0, 0x8d877c, false);
+    const gap=5, len=b.half-gap;
+    this.dyn.section(this.col,'span',b.x,b.y-0.4,b.z,0,gap*2,0.4,b.halfW*2,deck);
+    for (const end of [-1,1]) {
+      const x=b.x+end*(gap+len/2);
+      this.box(x,b.y-0.4,b.z,len,0.4,b.halfW*2,0,deck,true,MAT_STONE);
+      for (let i=0;i<5;i++) this.box(x+(i-2)*2.2,b.y-0.01,b.z,0.12,0.03,b.halfW*2-0.5,0,0x7a756c,false);
+      for (const side of [-1,1]) {
+        const z=b.z+side*(b.halfW-0.12);
+        this.box(x,b.y,z,len,0.95,0.24,0,0xa39d92,true);
+        for(let i=-1;i<=1;i++) this.box(x+i*5.4,b.y,z,0.42,1.25,0.42,0,0x8d877c,false);
+      }
     }
     for (const px of [-7.5, 7.5]) this.box(b.x + px, -2.2, b.z, 1.4, b.y - 0.4 + 2.2, b.halfW * 2 - 0.6, 0, 0x7f7a70, true);
     for (const px of [-15.5, 15.5]) this.box(b.x + px, -0.5, b.z, 3, b.y - 0.4 + 0.5, b.halfW * 2 + 0.6, 0, 0x857f75, false);

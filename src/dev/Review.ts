@@ -61,7 +61,7 @@ async function landscape() {
   game.settings.data.renderScale = Number.isFinite(scale) ? THREE.MathUtils.clamp(scale,0.5,1) : 1;
   gr.applyQuality();
   gr.resize();
-  const size = params.get('size') === '20' ? 20 : 12;
+  const size = [6,12,20,32,50].find(n=>n===Number(params.get('size')))??12;
   if (scene === 'battle') game.startBench(size, 1e9);
   if (params.has('hud')) panel.hidden = true;
   if (params.has('editing')) {
@@ -117,6 +117,17 @@ async function landscape() {
         }
         console.info('ART_REVIEW boarded '+v.spec.name);
       }
+      if (params.has('stress')) {
+        const m=game.match!;
+        const sections=m.dyn.sections.filter(q=>q.kind==='rampart');
+        for (let i=0;i<Math.min(20,sections.length);i++) m.damageSection(sections[i],1+i%3);
+      }
+      if (params.has('span')) {
+        const m=game.match!, span=m.dyn.sections.find(b=>b.kind==='span')!;
+        m.player.pos.set(span.x-9,span.y+span.h,span.z);
+        game.pc!.yaw=-Math.PI/2; game.pc!.pitch=-0.39;
+        m.damageSection(span,3);
+      }
       if (params.has('rubble')) {
         const m=game.match!, wall=m.dyn.sections.filter(q=>q.kind==='wall'), b=wall[3];
         if(b) {
@@ -153,7 +164,7 @@ async function landscape() {
   const stats = document.createElement('div'); panel.append(stats);
   const report = () => {
     const {width,height} = canvas;
-    const data = {scene, map: MAP.id, size, backend:gr.backend, quality, width, height, dpr:devicePixelRatio,
+    const data = {scene, map: MAP.id, size:game.match?.teams[0].length??size, backend:gr.backend, quality, width, height, dpr:devicePixelRatio,
       calls: gr.frameCalls, triangles:gr.frameTris, geometry:gr.renderer.info.memory.geometries, animationMs:game.animMs};
     stats.textContent = [data.backend, width+'×'+height, data.calls+' draws',data.triangles+' triangles'].join(' · ');
     return data;

@@ -117,7 +117,9 @@ export class NavGrid {
   /** Forget everything built in the last battle. */
   clearDynamic() {
     if (!this.stat) return;
+    // The grown vehicle mask also contains dynamic cells, including expired route closures.
     this.blocked.set(this.stat); this.stat = null; this.dyn = null; this.version++;
+    return true;
   }
   /** Cells currently closed by battle structures (for tests and the debug view). */
   dynamicCount() { let n = 0; if (this.dyn) for (let k = 0; k < this.dyn.length; k++) if (this.dyn[k]) n++; return n; }

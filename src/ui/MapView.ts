@@ -288,6 +288,13 @@ export class MapView {
       ctx.fillStyle = tcol(i); font(11);
       ctx.fillText('HQ', x, y + 0.5 * u);
     }
+    if (BRIDGE.on && m.dyn.sections.some(b=>b.kind==='span' && b.stage===3)) {
+      const x=X(BRIDGE.x), y=Y(BRIDGE.z);
+      if(seen(x,y,18*u)) {
+        ctx.fillStyle='#972f24'; ctx.fillRect(x-19*u,y+16*u,38*u,14*u);
+        ctx.fillStyle='#fff'; font(9); ctx.fillText('CLOSED',x,y+23*u);
+      }
+    }
     for(const fire of m.smokes) if(fire.closure){
       const x=X(fire.x), y=Y(fire.z);
       if(!seen(x,y,10*u)) continue;
