@@ -49,8 +49,14 @@ export class Input {
 
   constructor(private el: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      const target=e.target as HTMLElement|null;
+      const photoControl=target?.closest?.('#photoMode');
+      const cameraKey=photoControl && /^(Key[WASDQE]|ShiftLeft|Escape)$/.test(e.code);
+      // Keep native traversal, activation and slider keys in menus, including replay.
+      if(!this.active && !this.capture && (e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow')))return;
       if (e.code === 'Tab' || e.code === 'F3' || e.code === 'Space' || e.code.startsWith('Arrow') || ((e.ctrlKey || e.altKey || e.code === 'AltLeft') && this.active)) e.preventDefault();
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      if (target?.tagName === 'INPUT' && !cameraKey) return;
+      if(cameraKey)e.preventDefault();
       if (e.repeat) return;
       if (this.capture) { const c = this.capture; this.capture = null; e.preventDefault(); c(e.code); return; }
       const code = this.look(e.code);

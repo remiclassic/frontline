@@ -7,7 +7,8 @@ it('records timed castle rounds without player input',()=>{
   const results=[];
   for(const id of ['oakheart','frostwatch','sunstone']){
     const w=world(id,undefined,true);
-    for(const value of [93,124]) for(const team of [0,1]) for(const full of [false,true]) for(const minutes of [3,8]){
+    for(const value of [93,124,203,411]) for(const team of [0,1]) for(const full of [false,true]) for(const minutes of [3,8]){
+      if(value>124 && (!full||minutes===3))continue;
       if(!full && minutes===3 && team===1) continue;
       seed(value);
       const m=match(w,{teamSize:minutes===3?6:12,mode:'siege',minutes,events:false},{team});
@@ -37,5 +38,5 @@ it('records timed castle rounds without player input',()=>{
       cleanup(w,m);
     }
   }
-  writeFileSync('docs/phase8b/siege-current.json',JSON.stringify(results,null,2)+'\n');
+  writeFileSync('docs/phase9b/siege.json',JSON.stringify(results,null,2)+'\n');
 },300000);

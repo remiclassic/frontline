@@ -55,6 +55,7 @@ export class NavGrid {
   flush(world: ColliderWorld, height: (x:number,z:number)=>number, limit=64) {
     if (!this.pending) return 0;
     const wide = this.wide();
+    let newlyBlocked=false;
     this.recent.length = 0;
     for (const k of this.dirty) {
       if (this.recent.length >= limit) break;
@@ -69,10 +70,13 @@ export class NavGrid {
         const y=height(c.x,c.z);
         if (c.y0<=y+0.5 && c.y1>=y+0.55) { block=1; break; }
       }
+      if(block && !wide[k])newlyBlocked=true;
       wide[k]=block;
     }
     this.nearby.length=0;
-    this.vehicleVersion++;
+    // Opening a lane cannot obstruct an active route. Rechecking all crews here
+    // made unrelated demolitions trigger simultaneous searches from crowded parking.
+    if(newlyBlocked)this.vehicleVersion++;
     return this.recent.length;
   }
 
@@ -102,6 +106,7 @@ export class NavGrid {
     if (out.length) {
       this.version++;
       this.markMargin(out);
+      this.vehicleVersion++;
       // grow into the vehicle grid at once; the battle re-bakes it properly a moment later
       const w = this.wideGrid;
       if (w) for (const k of out) { const i = k % this.N, j = (k / this.N) | 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < this.N && nj < this.N) w[nj * this.N + ni] = 1; } }

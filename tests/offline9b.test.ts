@@ -27,6 +27,18 @@ test('protected props survive, adjacent crates break independently and repeated 
     cleanup(w,m);
   }
 });
+test('vehicle routes notice new closures immediately and stay valid on release',()=>{
+  const w=world('valley',undefined,true),m=match(w,{teamSize:6});
+  const nav=m.nav,version=nav.vehicleVersion;
+  const cells=nav.addDynamic(-200,100,2,2,0);
+  expect(nav.vehicleVersion).toBeGreaterThan(version);
+  expect(nav.vehicleBlocked(-200,100)).toBe(true);
+  const closed=nav.vehicleVersion;
+  nav.removeDynamic(cells);
+  while(nav.pending)nav.flush(m.col,(x,z)=>m.terrain.heightAt(x,z));
+  expect(nav.vehicleVersion).toBe(closed);
+  cleanup(w,m);
+});
 
 test('remote towing reservations prevent abandoned vehicles from snapping back to base',()=>{
   const w=world('valley',undefined,true),m=match(w,{transport:'recovery'});

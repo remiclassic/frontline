@@ -9,3 +9,10 @@ it('caps replay history and captures independent positions',()=>{
   expect(h.frames[0].points[0]).toBe(320);
   h.clear();expect(h.frames).toHaveLength(0);
 });
+it('records friendly tickets first and identifies the player in a vehicle',()=>{
+  const h=new Highlights(),v={pos:{x:10,z:20},team:1,alive:true};
+  const m={time:5,objectives:[],vehicles:[v],soldiers:[],player:{team:1,vehicle:v},tickets:[10,40]} as unknown as Match;
+  h.record(m);
+  expect(h.frames[0].tickets).toEqual([40,10]);
+  expect([...h.frames[0].points]).toEqual([10,20,0,4]);
+});

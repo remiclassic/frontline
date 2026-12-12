@@ -392,3 +392,30 @@ The review page 404 was traced to /favicon.ico in Chrome. The page now links the
 |50|3.14|0.55|52|184|352725|207|
 
 Benchmarks preceded the final debrief and reputation changes. No visible frame pacing, 1080p result, integrated graphics test or physical phone measurement. Keep 32 and 50 per side experimental.
+
+## Phase 9B · Local measurements
+
+Intel Core i9-14900HX, 34,053,414,912 bytes physical memory, RTX 4070 Laptop GPU driver 32.0.16.1656, Intel UHD driver 32.0.101.6790, 2560 × 1600 display at 240 Hz. Visible Chrome 159.0.8154.59, WebGPU, high-performance adapter NVIDIA Lovelace, medium, 1920 × 1080 backing canvas, DPR approximately 1. Run Vite on 5173 and `node tools/pacing.mjs medium` with playwright-core and Chrome installed. This sample precedes the route optimization and uses the Oakheart starting view with HUD, hazards and staged rampart damage. Each load waits 2.3 seconds, then records focused visible animation callbacks during active play. [Raw results](phase9b/medium.json) include actual interval counts, heap and sampled rendering counters.
+
+|Per side|ms sampled|FPS|p50 / p95 / p99 ms|CPU ms|GPU ms|Last draws / triangles|
+|---:|---:|---:|---|---:|---:|---|
+|6|4004|238.5|4.2 / 4.3 / 4.4|2.912|0.694|217 / 392924|
+|12|4004|239.8|4.2 / 4.3 / 4.4|2.821|0.69|186 / 353061|
+|20|4004|240|4.2 / 4.3 / 4.3|3.057|0.695|189 / 353361|
+|32|4004|240|4.2 / 4.3 / 4.4|3.093|0.699|193 / 356413|
+|50|4004|239|4.2 / 4.3 / 4.4|3.396|0.712|233 / 363090|
+
+These short display-limited samples do not cover late battles, thermal throttling, every camera, or handheld performance. Counts 32 and 50 remain experimental.
+
+### Fixed-step costs
+Run `npx vitest run --config tools/vitest.balance.config.ts tools/sandbox.sim.ts`. 12 workloads × 5 sizes, 120 warm-up steps and 600 measured updates of 50 simulated milliseconds. [Before](phase9b/simulation.json) and [after](phase9b/retest.json) are CPU timings. Combined workload uses Oakheart, hazards, vehicles and 60 timed section removals. A dirty-grid flush previously triggered route checks for every crew even when lanes only opened. New blockages notify immediately for structures or at the clearance flush for colliders. Existing routes survive openings. Battle trajectories can change. Each row represents one run per revision.
+
+|Per side|Combined mean before → after (ms)|Combined p95 before → after (ms)|
+|---:|---:|---:|
+|6|0.1973 → 0.0906|1.601 → 0.053|
+|12|0.3127 → 0.1297|3.168 → 0.079|
+|20|0.6393 → 0.2654|6.422 → 0.976|
+|32|0.7791 → 0.3257|8.149 → 1.12|
+|50|1.0607 → 0.51|11.055 → 1.563|
+
+All 60 retests passed simulation sanity checks. Valley covers infantry, fleet, destruction, medical transport, recovery and three modes. Iron covers settlements. Oakheart also covers indoor treatment and Siege. CPU timing includes JS runtime and GC. The heap deltas cannot prove long-session stability.

@@ -1,0 +1,1310 @@
+[
+  {
+    "id": "oakheart",
+    "full": false,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22,
+      89
+    ],
+    "gates": 2,
+    "completed": 9,
+    "failed": 2,
+    "tickets": [
+      242,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": false,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 4,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 93,
+    "seconds": 151,
+    "winner": 0,
+    "captures": [
+      21,
+      47,
+      100,
+      151
+    ],
+    "gates": 3,
+    "completed": 9,
+    "failed": 2,
+    "tickets": [
+      246,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 11,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      21,
+      108
+    ],
+    "gates": 2,
+    "completed": 11,
+    "failed": 1,
+    "tickets": [
+      239,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 4,
+    "navFails": 7,
+    "revives": 64,
+    "seed": 93,
+    "seconds": 360,
+    "winner": 0,
+    "captures": [
+      21,
+      48,
+      85,
+      360
+    ],
+    "gates": 3,
+    "completed": 64,
+    "failed": 1,
+    "tickets": [
+      191,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": false,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 1,
+    "revives": 26,
+    "seed": 93,
+    "seconds": 198,
+    "winner": 0,
+    "captures": [
+      21,
+      46,
+      141,
+      198
+    ],
+    "gates": 3,
+    "completed": 26,
+    "failed": 1,
+    "tickets": [
+      234,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 3,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      21,
+      46,
+      77
+    ],
+    "gates": 3,
+    "completed": 9,
+    "failed": 1,
+    "tickets": [
+      241,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 0,
+    "revives": 14,
+    "seed": 93,
+    "seconds": 132,
+    "winner": 0,
+    "captures": [
+      21,
+      49,
+      104,
+      132
+    ],
+    "gates": 3,
+    "completed": 14,
+    "failed": 0,
+    "tickets": [
+      246,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": false,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 1,
+    "revives": 3,
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      21,
+      158
+    ],
+    "gates": 2,
+    "completed": 3,
+    "failed": 0,
+    "tickets": [
+      242,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": false,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 4,
+    "revives": 64,
+    "seed": 124,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      21,
+      51,
+      305
+    ],
+    "gates": 3,
+    "completed": 64,
+    "failed": 1,
+    "tickets": [
+      177,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 1,
+    "revives": 2,
+    "seed": 124,
+    "seconds": 114,
+    "winner": 0,
+    "captures": [
+      21,
+      46,
+      81,
+      114
+    ],
+    "gates": 3,
+    "completed": 2,
+    "failed": 1,
+    "tickets": [
+      249,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 2,
+    "revives": 38,
+    "seed": 124,
+    "seconds": 304,
+    "winner": 0,
+    "captures": [
+      21,
+      47,
+      86,
+      304
+    ],
+    "gates": 3,
+    "completed": 38,
+    "failed": 1,
+    "tickets": [
+      200,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": false,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 6,
+    "revives": 54,
+    "seed": 124,
+    "seconds": 392,
+    "winner": 0,
+    "captures": [
+      22,
+      45,
+      182,
+      392
+    ],
+    "gates": 3,
+    "completed": 54,
+    "failed": 3,
+    "tickets": [
+      195,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 3,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 11,
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22,
+      46,
+      83
+    ],
+    "gates": 3,
+    "completed": 11,
+    "failed": 1,
+    "tickets": [
+      243,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 2,
+    "revives": 78,
+    "seed": 124,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      21,
+      48,
+      480
+    ],
+    "gates": 3,
+    "completed": 78,
+    "failed": 7,
+    "tickets": [
+      162,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 1,
+    "revives": 3,
+    "seed": 203,
+    "seconds": 115,
+    "winner": 0,
+    "captures": [
+      22,
+      45,
+      88,
+      115
+    ],
+    "gates": 3,
+    "completed": 3,
+    "failed": 0,
+    "tickets": [
+      250,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 2,
+    "revives": 59,
+    "seed": 203,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      22,
+      49,
+      239
+    ],
+    "gates": 3,
+    "completed": 59,
+    "failed": 5,
+    "tickets": [
+      169,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 2,
+    "revives": 3,
+    "seed": 411,
+    "seconds": 115,
+    "winner": 0,
+    "captures": [
+      21,
+      48,
+      83,
+      115
+    ],
+    "gates": 3,
+    "completed": 3,
+    "failed": 0,
+    "tickets": [
+      248,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 5,
+    "revives": 54,
+    "seed": 411,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      22,
+      46,
+      207
+    ],
+    "gates": 3,
+    "completed": 54,
+    "failed": 8,
+    "tickets": [
+      154,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": false,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      23,
+      56
+    ],
+    "gates": 2,
+    "completed": 9,
+    "failed": 1,
+    "tickets": [
+      243,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": false,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 7,
+    "revives": 57,
+    "seed": 93,
+    "seconds": 451,
+    "winner": 0,
+    "captures": [
+      22,
+      53,
+      209,
+      451
+    ],
+    "gates": 3,
+    "completed": 57,
+    "failed": 3,
+    "tickets": [
+      182,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 1,
+    "revives": 3,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22,
+      52
+    ],
+    "gates": 2,
+    "completed": 3,
+    "failed": 0,
+    "tickets": [
+      240,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 25,
+    "revives": 51,
+    "seed": 93,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      23,
+      50
+    ],
+    "gates": 2,
+    "completed": 51,
+    "failed": 1,
+    "tickets": [
+      143,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": false,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 3,
+    "revives": 6,
+    "seed": 93,
+    "seconds": 127,
+    "winner": 0,
+    "captures": [
+      23,
+      51,
+      96,
+      127
+    ],
+    "gates": 3,
+    "completed": 6,
+    "failed": 0,
+    "tickets": [
+      249,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 3,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22,
+      51,
+      156
+    ],
+    "gates": 3,
+    "completed": 9,
+    "failed": 0,
+    "tickets": [
+      247,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 6,
+    "navFails": 2,
+    "revives": 28,
+    "seed": 93,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      23,
+      51,
+      89
+    ],
+    "gates": 3,
+    "completed": 28,
+    "failed": 2,
+    "tickets": [
+      156,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": false,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 3,
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      23,
+      54
+    ],
+    "gates": 2,
+    "completed": 3,
+    "failed": 0,
+    "tickets": [
+      241,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": false,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 4,
+    "revives": 16,
+    "seed": 124,
+    "seconds": 189,
+    "winner": 0,
+    "captures": [
+      22,
+      52,
+      87,
+      189
+    ],
+    "gates": 3,
+    "completed": 16,
+    "failed": 1,
+    "tickets": [
+      233,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 0,
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      23,
+      51
+    ],
+    "gates": 2,
+    "completed": 0,
+    "failed": 0,
+    "tickets": [
+      239,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 4,
+    "navFails": 2,
+    "revives": 40,
+    "seed": 124,
+    "seconds": 398,
+    "winner": 0,
+    "captures": [
+      22,
+      51,
+      94,
+      398
+    ],
+    "gates": 3,
+    "completed": 40,
+    "failed": 2,
+    "tickets": [
+      185,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": false,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 3,
+    "navFails": 19,
+    "revives": 28,
+    "seed": 124,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      23,
+      51,
+      157
+    ],
+    "gates": 3,
+    "completed": 28,
+    "failed": 1,
+    "tickets": [
+      112,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 3,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 3,
+    "revives": 4,
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      23,
+      50,
+      129
+    ],
+    "gates": 3,
+    "completed": 4,
+    "failed": 0,
+    "tickets": [
+      242,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 1,
+    "revives": 8,
+    "seed": 124,
+    "seconds": 152,
+    "winner": 0,
+    "captures": [
+      22,
+      53,
+      119,
+      152
+    ],
+    "gates": 3,
+    "completed": 8,
+    "failed": 0,
+    "tickets": [
+      239,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 18,
+    "revives": 49,
+    "seed": 203,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      22,
+      52,
+      147
+    ],
+    "gates": 3,
+    "completed": 49,
+    "failed": 0,
+    "tickets": [
+      165,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 6,
+    "revives": 29,
+    "seed": 203,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      23,
+      50
+    ],
+    "gates": 2,
+    "completed": 29,
+    "failed": 1,
+    "tickets": [
+      136,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 4,
+    "navFails": 0,
+    "revives": 28,
+    "seed": 411,
+    "seconds": 327,
+    "winner": 0,
+    "captures": [
+      22,
+      51,
+      88,
+      327
+    ],
+    "gates": 3,
+    "completed": 28,
+    "failed": 3,
+    "tickets": [
+      208,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 18,
+    "revives": 39,
+    "seed": 411,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      23,
+      52
+    ],
+    "gates": 2,
+    "completed": 39,
+    "failed": 1,
+    "tickets": [
+      144,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": false,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 4,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22
+    ],
+    "gates": 1,
+    "completed": 4,
+    "failed": 0,
+    "tickets": [
+      237,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": false,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 4,
+    "navFails": 0,
+    "revives": 39,
+    "seed": 93,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      23,
+      65,
+      101
+    ],
+    "gates": 3,
+    "completed": 39,
+    "failed": 3,
+    "tickets": [
+      167,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 18,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      23,
+      46
+    ],
+    "gates": 2,
+    "completed": 18,
+    "failed": 0,
+    "tickets": [
+      239,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 0,
+    "revives": 34,
+    "seed": 93,
+    "seconds": 235,
+    "winner": 0,
+    "captures": [
+      22,
+      46,
+      117,
+      235
+    ],
+    "gates": 3,
+    "completed": 34,
+    "failed": 1,
+    "tickets": [
+      220,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": false,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 1,
+    "revives": 56,
+    "seed": 93,
+    "seconds": 423,
+    "winner": 0,
+    "captures": [
+      22,
+      45,
+      91,
+      423
+    ],
+    "gates": 3,
+    "completed": 56,
+    "failed": 3,
+    "tickets": [
+      181,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 3,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 0,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22,
+      47,
+      82
+    ],
+    "gates": 3,
+    "completed": 0,
+    "failed": 0,
+    "tickets": [
+      243,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 1,
+    "revives": 77,
+    "seed": 93,
+    "seconds": 474,
+    "winner": 0,
+    "captures": [
+      23,
+      88,
+      211,
+      474
+    ],
+    "gates": 3,
+    "completed": 77,
+    "failed": 10,
+    "tickets": [
+      171,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": false,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 7,
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22,
+      50
+    ],
+    "gates": 2,
+    "completed": 7,
+    "failed": 2,
+    "tickets": [
+      241,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": false,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 0,
+    "revives": 52,
+    "seed": 124,
+    "seconds": 339,
+    "winner": 0,
+    "captures": [
+      22,
+      47,
+      143,
+      339
+    ],
+    "gates": 3,
+    "completed": 52,
+    "failed": 2,
+    "tickets": [
+      204,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 124,
+    "seconds": 174,
+    "winner": 0,
+    "captures": [
+      22,
+      47,
+      133,
+      174
+    ],
+    "gates": 3,
+    "completed": 9,
+    "failed": 0,
+    "tickets": [
+      239,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 1,
+    "revives": 63,
+    "seed": 124,
+    "seconds": 363,
+    "winner": 0,
+    "captures": [
+      22,
+      46,
+      332,
+      363
+    ],
+    "gates": 3,
+    "completed": 63,
+    "failed": 5,
+    "tickets": [
+      196,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": false,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 124,
+    "seconds": 122,
+    "winner": 0,
+    "captures": [
+      22,
+      46,
+      91,
+      122
+    ],
+    "gates": 3,
+    "completed": 9,
+    "failed": 1,
+    "tickets": [
+      249,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 3,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 0,
+    "seed": 124,
+    "seconds": 174,
+    "winner": 0,
+    "captures": [
+      23,
+      47,
+      99,
+      174
+    ],
+    "gates": 3,
+    "completed": 0,
+    "failed": 0,
+    "tickets": [
+      246,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 2,
+    "revives": 47,
+    "seed": 124,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      23,
+      47,
+      81
+    ],
+    "gates": 3,
+    "completed": 47,
+    "failed": 3,
+    "tickets": [
+      160,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 4,
+    "navFails": 0,
+    "revives": 41,
+    "seed": 203,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      23,
+      60,
+      97
+    ],
+    "gates": 3,
+    "completed": 41,
+    "failed": 2,
+    "tickets": [
+      152,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 0,
+    "revives": 40,
+    "seed": 203,
+    "seconds": 315,
+    "winner": 0,
+    "captures": [
+      23,
+      56,
+      199,
+      315
+    ],
+    "gates": 3,
+    "completed": 40,
+    "failed": 0,
+    "tickets": [
+      205,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 1,
+    "revives": 30,
+    "seed": 411,
+    "seconds": 284,
+    "winner": 0,
+    "captures": [
+      22,
+      57,
+      92,
+      284
+    ],
+    "gates": 3,
+    "completed": 30,
+    "failed": 1,
+    "tickets": [
+      205,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "full": true,
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 4,
+    "navFails": 0,
+    "revives": 8,
+    "seed": 411,
+    "seconds": 144,
+    "winner": 0,
+    "captures": [
+      23,
+      46,
+      105,
+      144
+    ],
+    "gates": 3,
+    "completed": 8,
+    "failed": 2,
+    "tickets": [
+      241,
+      250
+    ]
+  }
+]
