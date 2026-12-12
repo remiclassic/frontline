@@ -276,10 +276,40 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     need(climbed && !p.climbing,'ladder auto-grab after jumping off');
     g.quit(); step(2); return 'lantern and ladder transitions';
   });
+  await check('Tower ascent and descent drill',()=>{
+    g.startTraining('roof'); step(5);
+    g.input.press('KeyW');
+    for(let i=0;i<320 && !g.drill?.has('summit');i++) step(1);
+    g.input.release('KeyW'); step(4);
+    need(g.drill?.has('summit'),'missed summit '+g.match!.player.pos.toArray().map(n=>n.toFixed(2))+' '+g.pc!.prompt);
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true})); step(2);
+    window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyE',bubbles:true}));
+    g.input.press('KeyS'); step(215); g.input.release('KeyS');
+    need(g.drill?.has('backDown'),'missed descent '+g.pc!.prompt);
+    g.quit(); step(2); return 'Frostwatch roof and back';
+  });
+  await check('Haven passenger drill',()=>{
+    g.startTraining('haven'); step(5);
+    const m=g.match!,p=m.player;
+    const tap=(code:string)=>{
+      window.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true})); step(3);
+      window.dispatchEvent(new KeyboardEvent('keyup',{code,bubbles:true})); step(2);
+    };
+    tap('KeyJ');tap('KeyE');
+    need(p.carrying,'lift failed '+g.pc!.prompt);
+    g.input.press('KeyW');
+    for(let i=0;i<220 && !m.haven(p);i++) step(1);
+    g.input.release('KeyW'); tap('KeyE');
+    need(g.drill?.has('aboard'),'boarding failed '+g.pc!.prompt);
+    step(310);
+    need(g.drill?.has('treated'),'patient still waiting');
+    g.quit(); step(2); return 'carried, loaded, treated and discharged';
+  });
   await check('Siege training',()=>{
     g.startTraining('banners'); step(6);
     const m=g.match!, gate=m.dyn.sections.find(q=>q.kind==='gate')!;
-    m.player.pos.x=gate.x-4; step(6);
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true})); step(3);
+    window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyE',bubbles:true})); step(4);
     need(gate.raised && !gate.col && !gate.nav,'gate did not open');
     for(const deck of m.dyn.bridges) if(deck.gate===gate) need(deck.down,'bridge stayed up');
     g.quit(); step(2); return 'gate opened and route cleared';

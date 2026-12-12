@@ -1,0 +1,411 @@
+[
+  {
+    "id": "oakheart",
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22,
+      89
+    ],
+    "gates": 2,
+    "completed": 9,
+    "failed": 2,
+    "tickets": [
+      242,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 4,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 93,
+    "seconds": 151,
+    "winner": 0,
+    "captures": [
+      21,
+      47,
+      100,
+      151
+    ],
+    "gates": 3,
+    "completed": 9,
+    "failed": 2,
+    "tickets": [
+      246,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 3,
+    "revives": 3,
+    "seed": 93,
+    "seconds": 125,
+    "winner": 0,
+    "captures": [
+      21,
+      46,
+      98,
+      125
+    ],
+    "gates": 3,
+    "completed": 3,
+    "failed": 0,
+    "tickets": [
+      250,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 1,
+    "revives": 10,
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      21
+    ],
+    "gates": 1,
+    "completed": 10,
+    "failed": 0,
+    "tickets": [
+      242,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 3,
+    "revives": 65,
+    "seed": 124,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      21,
+      69
+    ],
+    "gates": 2,
+    "completed": 65,
+    "failed": 5,
+    "tickets": [
+      172,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 3,
+    "revives": 22,
+    "seed": 124,
+    "seconds": 237,
+    "winner": 0,
+    "captures": [
+      22,
+      45,
+      210,
+      237
+    ],
+    "gates": 3,
+    "completed": 22,
+    "failed": 0,
+    "tickets": [
+      230,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      23,
+      56
+    ],
+    "gates": 2,
+    "completed": 9,
+    "failed": 1,
+    "tickets": [
+      243,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 4,
+    "revives": 53,
+    "seed": 93,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      22,
+      53,
+      200
+    ],
+    "gates": 3,
+    "completed": 53,
+    "failed": 2,
+    "tickets": [
+      174,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 4,
+    "revives": 6,
+    "seed": 93,
+    "seconds": 205,
+    "winner": 0,
+    "captures": [
+      23,
+      52,
+      161,
+      205
+    ],
+    "gates": 3,
+    "completed": 6,
+    "failed": 1,
+    "tickets": [
+      219,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 3,
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      23,
+      54
+    ],
+    "gates": 2,
+    "completed": 3,
+    "failed": 0,
+    "tickets": [
+      241,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 3,
+    "revives": 44,
+    "seed": 124,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      23,
+      51
+    ],
+    "gates": 2,
+    "completed": 44,
+    "failed": 4,
+    "tickets": [
+      153,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 3,
+    "navFails": 16,
+    "revives": 19,
+    "seed": 124,
+    "seconds": 298,
+    "winner": 0,
+    "captures": [
+      23,
+      51,
+      139,
+      298
+    ],
+    "gates": 3,
+    "completed": 19,
+    "failed": 2,
+    "tickets": [
+      199,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 4,
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22
+    ],
+    "gates": 1,
+    "completed": 4,
+    "failed": 0,
+    "tickets": [
+      237,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 4,
+    "navFails": 1,
+    "revives": 55,
+    "seed": 93,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      23,
+      65,
+      101
+    ],
+    "gates": 3,
+    "completed": 55,
+    "failed": 4,
+    "tickets": [
+      182,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 2,
+    "revives": 14,
+    "seed": 93,
+    "seconds": 216,
+    "winner": 0,
+    "captures": [
+      22,
+      45,
+      90,
+      216
+    ],
+    "gates": 3,
+    "completed": 14,
+    "failed": 0,
+    "tickets": [
+      223,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "minutes": 3,
+    "team": 0,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 7,
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22,
+      50
+    ],
+    "gates": 2,
+    "completed": 7,
+    "failed": 2,
+    "tickets": [
+      241,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "minutes": 8,
+    "team": 0,
+    "peakCrewed": 3,
+    "navFails": 1,
+    "revives": 70,
+    "seed": 124,
+    "seconds": 480,
+    "winner": 1,
+    "captures": [
+      22
+    ],
+    "gates": 1,
+    "completed": 70,
+    "failed": 3,
+    "tickets": [
+      166,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "minutes": 8,
+    "team": 1,
+    "peakCrewed": 2,
+    "navFails": 0,
+    "revives": 9,
+    "seed": 124,
+    "seconds": 122,
+    "winner": 0,
+    "captures": [
+      22,
+      46,
+      91,
+      122
+    ],
+    "gates": 3,
+    "completed": 9,
+    "failed": 1,
+    "tickets": [
+      249,
+      250
+    ]
+  }
+]

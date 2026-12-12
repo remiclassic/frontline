@@ -7,3 +7,7 @@ The registry still contains eight vehicle types with six optional derivatives. N
 Choose Bison Recovery in Custom Battle. Stop within 13 m of an unoccupied friendly ground vehicle with a clear connection. R attaches or releases. On touch, open More and choose Tow. Park to restore hull, mobility and equipment. Changing driver releases the line. In a damaged compatible vehicle, R requests a crew, then empty every seat. The request permits an eligible HQ recruit to use a reserved Bison. Dispatch depends on crew availability.
 
 The seeded Valley integration starts 101 m from HQ and drives toward a disabled truck at 85 m. It verifies a connection, movement toward HQ, restored mobility and request clearance. Other tests cover stationary repairs, loss, seat switching and braking. [Touch capture](phase8b/recovery.png) shows the connection status at 806×336 on WebGL 2. Driver comfort, tight turn clearance and every chassis on each map still need manual evaluation. This is a slack follower with normal ground collision. The cable itself has no independent collision.
+
+## Haven
+
+The new [Haven evacuation drill](phase8b/haven.png) starts beside a patient facing a parked medical vehicle. The automated browser check uses J, E, forward movement and E again, then observes recovery and discharge. Touch buttons are labeled Drag, Carry and Load by state. Test seat availability and unloading while moving with a real controller and a real phone.

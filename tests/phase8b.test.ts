@@ -176,3 +176,29 @@ test.each(['oakheart','sunstone','frostwatch'])('%s safe gate cycle preserves pr
   m.time+=10; run(m,0.3);
   expect(deck.down).toBe(true); expect(b.nav).toBeUndefined();
 });
+
+test.each(['oakheart','sunstone','frostwatch'])('%s medic uses the exterior ladder to reach a roof patient',id=>{
+  seed(84);
+  const w=world(id,undefined,true),m=match(w,{mode:'siege',vehicles:false,events:false,teamSize:6});
+  const p=m.player, medic=m.teams[p.team].find(o=>o.ai)!;
+  m.spawn(p,'hq'); medic.cls='medic'; m.spawn(medic,'hq');
+  const l=m.dyn.ladders.find(l=>l.y1-l.y0>8)!;
+  const fx=-Math.sin(l.yaw),fz=-Math.cos(l.yaw);
+  p.pos.set(l.x+3.3*fx,l.y1,l.z+3.3*fz); p.state='down'; p.hp=0; p.downT=26;
+  for (const entry of m.dyn.ladders.filter(q=>q.roof)) for(let d=0;d<=2;d+=0.25) {
+    const x=entry.x+d*Math.sin(entry.yaw),z=entry.z+d*Math.cos(entry.yaw),probe={x,z};
+    m.col.resolveCircle(probe,0.4,entry.y0,1.7);
+    expect(Math.hypot(probe.x-x,probe.z-z),JSON.stringify(entry)).toBeLessThan(0.05);
+  }
+  medic.pos.set(l.x-3*fx,l.y0,l.z-3*fz);
+  medic.ai!.idleT=medic.ai!.thinkT=0;
+  let climbed=false;
+  for(let i=0;i<380 && p.hp===0;i++){m.update(0.05); climbed ||= medic.climbing;}
+  expect(climbed).toBe(true);
+  expect(p.state).toBe('alive'); expect(medic.revives).toBe(1);
+  expect(medic.pos.y).toBeCloseTo(l.y1,0);
+  p.pos.set(l.x-4*fx,l.y0,l.z-4*fz); medic.ai!.order='follow'; medic.ai!.thinkT=0;
+  run(m,7);
+  expect(medic.climbing).toBe(false); expect(medic.pos.y-l.y0).toBeLessThan(1);
+  cleanup(w,m);
+});

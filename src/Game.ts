@@ -394,6 +394,7 @@ export class Game {
     if (!m || !this.training || d.offline) return;
     if ((d.map ?? 'valley') !== this.trainMap || (d.transport??'standard')!==(this.active.transport??'standard')) { this.startTraining(d.id); return; }
     const p = m.player;
+    if (p.dragging) m.dropCasualty(p);
     this.drill = new DrillRun(d, this.trainProg);
     this.drillNextT = 0;
     if (p.vehicle) m.exitVehicle(p);
@@ -408,7 +409,7 @@ export class Game {
       p.hp = 70; p.bandages = 2; m.startBleed(p, 600);
       for (const s of mates) if (s.cls === 'medic' && s.ai) s.ai.passive = true;
     }
-    if (d.id === 'casualty') {
+    if (d.id === 'casualty' || d.id==='haven') {
       const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), w = mates[0];
       if (w) { const x = p.pos.x + fx * 2, z = p.pos.z + fz * 2; w.pos.set(x, m.groundAt(x, z, p.pos.y + 1), z); m.opts.training = false; m.damage(w, 500, null); m.opts.training = true; if (w.state === 'down') w.downT = 600; }
       for (const s of mates) if (s.cls === 'medic' && s.ai) s.ai.passive = true;
@@ -454,11 +455,27 @@ export class Game {
       this.dr.x=ride.pos.x; this.dr.z=ride.pos.z;
       return;
     }
-    if(d.id==='river') {
+    if(d.id==='haven') {
+      const van=m.vehicles.find(v=>v.spec.heal && v.team===p.team && v.alive);
+      const patient=m.squad.find(o=>o!==p);
+      if (!van || !patient) return;
+      if (p.dragging) m.dropCasualty(p);
+      if (patient.vehicle) m.exitVehicle(patient);
+      if (patient.state!=='down') { patient.state='down'; patient.hp=0; patient.downT=600; patient.reviveProg=0; }
+      const dx=Math.cos(van.yaw),dz=-Math.sin(van.yaw);
+      x=van.pos.x+12*dx; z=van.pos.z+12*dz;
+      patient.pos.set(x-1.7*dx,m.groundAt(x-1.7*dx,z-1.7*dz,van.pos.y+2),z-1.7*dz);
+      face=van.pos;
+    } else if(d.id==='roof') {
+      const l=m.dyn.ladders.find(q=>q.roof)!;
+      x=l.x+3*Math.sin(l.yaw); z=l.z+3*Math.cos(l.yaw); face=l;
+    } else if(d.id==='river') {
       z=BRIDGE.z+45; x=riverX(z); face={x:x+25,z};
     } else if(d.id==='banners') {
       const gate=m.dyn.sections.find(q=>q.kind==='gate')!;
-      x=gate.x-14; z=gate.z; face=gate;
+      const c=Math.cos(gate.yaw),sn=Math.sin(gate.yaw);
+      x=gate.x+4.55*c-2.3*sn; z=gate.z-4.55*sn-2.3*c;
+      face={x:x+sn,z:z+c};
     } else if (d.area === 'objective') {
       let bd = 1e9, bo = m.objectives[0];
       for (const o of m.objectives) { const dd = Math.hypot(o.def.x - hq.x, o.def.z - hq.z); if (dd < bd) { bd = dd; bo = o; } }
@@ -478,7 +495,7 @@ export class Game {
       }
     }
     p.pos.set(x, m.groundAt(x, z, this.terrain.heightAt(x, z) + 1), z);
-    if (face) { this.pc.yaw = Math.atan2(-(face.x - x), -(face.z - z)); this.pc.pitch = 0; }
+    if (face) { this.pc.yaw = Math.atan2(-(face.x - x), -(face.z - z)); this.pc.pitch = d.id==='haven' ? -0.44 : d.id==='roof' ? 0.22 : 0; }
     this.dr.x = x; this.dr.z = z; this.dr.dist = 0;
   }
   /** Something a drill is watching for has happened. */
@@ -523,9 +540,18 @@ export class Game {
     } else if(id==='fieldpack') {
       if (pc.thirdPerson) f('view');
       if (p.gestureUntil>m.time) f('signal');
+    } else if(id==='haven') {
+      const patient=m.squad.find(o=>o!==p);
+      if (p.carrying) f('lift');
+      if (patient?.vehicle?.spec.heal) f('aboard');
+      if (run.has('aboard') && patient?.state==='alive' && !patient.vehicle) f('treated');
+    } else if(id==='roof') {
+      const l=m.dyn.ladders.find(q=>q.roof)!;
+      if (p.pos.y>=l.y1 && !p.climbing) f('summit');
+      if (run.has('summit') && p.climbing && p.pos.y<l.y0+0.5) f('backDown');
     } else if(id==='banners') {
       const gate=m.dyn.sections.find(q=>q.kind==='gate')!;
-      if (Math.hypot(p.pos.x-gate.x,p.pos.z-gate.z)<6) {m.raiseGate(gate); f('openGate');}
+      if (gate.raised) f('openGate');
       if (run.has('openGate') && p.pos.x>gate.x+2) f('crossGate');
     } else if (id === 'movement') {
       if (!v && p.speed > 2 && !p.sprinting) f('move');

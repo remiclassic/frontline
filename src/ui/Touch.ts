@@ -32,6 +32,9 @@ export function stickRadius(height:number) { return Math.max(36,Math.min(56,heig
 const CTX: Record<string, [string, string]> = { E: ['KeyE','USE'], F: ['KeyF','REVIVE · FIX'], K: ['KeyK', 'BANDAGE'], J: ['KeyJ', 'DRAG'], B: ['KeyB', 'BUILD'], L: ['KeyL', 'PASSENGERS OUT'], X: ['KeyX', 'SWITCH SEAT'], U: ['KeyU', 'TAKE DOWN'] };
 /** key names in prompts and tips → the touch button that does the same */
 const WORDS: [RegExp, string][] = [
+  [/\[E\] Carry/g,'[CARRY]'], [/\[E\] Load/g,'[LOAD]'], [/\[J\] Release/g,'[RELEASE]'],
+  [/\[E\] Open gate/g,'[OPEN] Gate'], [/\[E\] Close gate/g,'[CLOSE] Gate'],
+  [/hold \[F\] first aid · \[J\] drag to a medic/g,'hold [AID] or tap [DRAG]'],
   [/\[Space\] (Vault|Climb ledge)/g,'[JUMP] $1'], [/\[E\]/g, '[USE]'], [/\[F\]/g, '[REVIVE · FIX]'], [/\[Q\]/g, '[ORDERS]'], [/\[K\]/g, '[BANDAGE]'], [/\[J\]/g, '[DRAG]'], [/\[B\]/g, '[BUILD]'],
   [/\[L\]/g, '[PASSENGERS OUT]'], [/\[X\]/g, '[SWITCH SEAT]'], [/\[U\]/g, '[TAKE DOWN]'], [/\[Space\]/g, '[UP]'], [/\[Ctrl\]/g, '[DOWN]'],
   [/\[LMB\]/g, '[FIRE]'], [/\[RMB\]/g, '[AIM]'], [/\[1-7\]/g, '[tap a row]'], [/W \/ S climb · \[UP\] let go/g, 'Stick climbs · [JUMP] let go'],
@@ -60,6 +63,9 @@ const drillLabels: Record<string,string> = {
   spot:'Tap Spot in •••', ping:'Tap Spot in •••', scope:'Hold Aim', enter:'Tap Use',
   enterTruck:'Tap Use beside the truck', fob:'Tap Build near the truck', supply:'Tap Build to unload supplies',
   seat:'Tap Camera', exit:'Stop and tap Exit', enterHeli:'Tap Use beside the helicopter',
+  lift:'Tap Drag, then Carry', aboard:'Move to the Haven and tap Load',
+  summit:'Push the stick forward to climb', backDown:'Tap Use at the top, then pull back',
+  openGate:'Tap Open beside the brass winch',
   enterBoat:'Push the stick forward', editorTest:'Tap Playtest in the toolbar',
 };
 export function touchDrill(flag:string, text:string) {
@@ -387,14 +393,19 @@ export class TouchControls {
     if (this.lastPrompt === prompt) return;
     this.lastPrompt = prompt;
     const useButton = this.ctx.querySelector('[data-tb="ctx-E"]');
-    if (useButton) useButton.textContent=pr.includes('Paw tag')?'TAG':'USE';
+    const useLabel=pr.includes('Paw tag')?'TAG':pr.includes('[E] Load')?'LOAD':pr.includes('[E] Carry')?'CARRY':
+      pr.includes('[E] Open gate')?'OPEN':pr.includes('[E] Close gate')?'CLOSE':'USE';
+    if (useButton && useButton.textContent!==useLabel) useButton.textContent=useLabel;
+    const aidButton=this.ctx.querySelector('[data-tb="ctx-F"]');
+    const aidLabel=pr.includes('first aid')?'AID':pr.includes('[F] Revive')?'REVIVE':CTX.F[1];
+    if (aidButton && aidButton.textContent!==aidLabel) aidButton.textContent=aidLabel;
     const dragButton = this.ctx.querySelector('[data-tb="ctx-J"]');
     if (dragButton) dragButton.textContent = p?.dragging ? 'RELEASE' : 'DRAG';
     const keys = [...new Set([...this.heldContext, ...[...pr.matchAll(/\[([A-Z])\]/g)]
       .map(x=>x[1]).filter(k=>CTX[k] && (k !== 'E' || mode === 'foot'))])].sort().join('');
     if (!this.heldContext && keys !== this.ctxKeys) {
       this.ctxKeys = keys;
-      this.ctx.innerHTML = [...keys].map((k) => `<div class="t-btn ctx" data-tb="ctx-${k}">${k === 'J' && p?.dragging ? 'RELEASE' : k==='E' && pr.includes('Paw tag') ? 'TAG' : CTX[k][1]}</div>`).join('');
+      this.ctx.innerHTML = [...keys].map((k) => `<div class="t-btn ctx" data-tb="ctx-${k}">${k === 'J' && p?.dragging ? 'RELEASE' : k==='E' ? useLabel : k==='F' ? aidLabel : CTX[k][1]}</div>`).join('');
     }
   }
 }

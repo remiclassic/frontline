@@ -205,3 +205,16 @@ they look, sound and feel. Nothing below has been checked by a person.
 - [ ] Bleeding shows a BANDAGE button beside the prompt; holding it bandages.
 - [ ] Drive a vehicle and fly the helicopter (UP / DOWN) by touch.
 - [ ] A 12 v 12 battle for 10 minutes: frame rate, heat and battery are acceptable.
+
+## Phase 8B · 0.8.1-alpha
+
+These are pending human checks. Use a separate profile for scripted self-tests.
+
+- Quick Play from the menu. Check focus, pausing and resuming with keyboard and touch. Try a small landscape phone with safe areas, real orientation changes, fullscreen and an attached controller.
+- Switch shoulders beside trees and door frames. Vary chase distance between 2 and 5 metres. Try stairs, uneven ground and swimming with reduced motion enabled.
+- Drop two supply types together. Collect each from the pack. Confirm a closed wall prevents sharing and pickup.
+- In Training try Haven evacuation, Tower lookout, Opening the gate and Bison recovery. Check the prompts with both key bindings and touch. Retry after dropping a patient or releasing the cable.
+- On each castle, follow a medic into a gallery and up the exterior ladder. Interrupt a rescue. Check the substitute rescuer and the stairs with several squadmates.
+- Attempt a gate closure while the bridge is occupied, then step clear. Check visibility of the moving gate, audio from both sides and reopening. Repeat with destruction disabled.
+- Observe an AI recovery and try taking the vehicle back mid-job. Check damaged mobility and mixed passenger species during tight turns. Check wreck collisions, respawn and restarting the same map.
+- Play full-length Siege on both teams. Record first capture time, stalls, alternative routes and where the HUD obscures a destination. Check long-session memory and frame pacing on physical hardware.

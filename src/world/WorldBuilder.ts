@@ -1001,15 +1001,19 @@ export class WorldBuilder {
     f.box(0,h,0,8.84,0.46,8.84,cap);
     for (const side of [-1,1]) {
       for (let i=-2;i<=2;i++) {
-        f.box(i*1.96,h+0.46,side*3.94,1.04,1.1,0.86,stone);
-        if (Math.abs(i)<2 && (side===1 || i!==0)) f.box(side*3.94,h+0.46,i*1.96,0.86,1.1,1.04,stone);
+        if (side!==-1 || i!==-1) f.box(i*1.96,h+0.46,side*3.94,1.04,1.1,0.86,stone);
+        if (Math.abs(i)<2) f.box(side*3.94,h+0.46,i*1.96,0.86,1.1,1.04,stone);
       }
       for (let i=0;i<10;i++) for (const corner of [-1,1])
         f.box(side*3.82,i*0.85,corner*3.82,i%2?0.81:0.61,0.79,0.72,cap,false);
       for (const u of [-2.4,0,2.4]) f.box(u,5.5,side*4.02,0.39,1.56,0.09,0x343136,false);
-      f.box(-4.51,0,side*0.4,0.1,h+1,0.1,WOOD_D,false);
+      f.box(-1.96+side*0.4,0,-4.51,0.1,h+1,0.1,WOOD_D,false);
     }
     f.banner(0,8.76,-4.28,2.8,cloth);
+    for(let i=1;i<=26;i++) f.box(-1.96,i*0.34,-4.51,0.92,0.09,0.1,WOOD,false);
+    // Approach from the facade. The side walls abut ramparts and winches.
+    const [lx,lz]=f.w(-1.96,-4.66);
+    this.dyn.ladders.push({x:lx,z:lz,yaw:yaw+Math.PI,y0:f.y0,y1:f.y0+h+0.46,roof:{x,z,yaw}});
     if (snow || sand) {
       const [px,pz]=f.w(1,1);
       f.cyl(1,h+0.46,1,2.47,1.95,stone,true,MAT_STONE);
@@ -1031,9 +1035,7 @@ export class WorldBuilder {
     for(const side of [-1,1]) for(let i=0;i<5;i++) {
       f.box(side*2.48,0.25+i*0.52,-4.03,1.18,0.39,0.07,shade(stone,0.8+0.05*i),false);
     }
-    for(let i=1;i<=26;i++) f.box(-4.51,i*0.34,0,0.1,0.09,0.92,WOOD,false);
-    const [lx,lz]=f.w(-4.66,0);
-    this.dyn.ladders.push({x:lx,z:lz,yaw:yaw-Math.PI/2,y0:f.y0,y1:f.y0+h+0.46});
+
   }
 
   private prop(p: Prop) {
@@ -1525,7 +1527,8 @@ export class WorldBuilder {
             const z=o.z+side*(4+hash2(i,side,22)*21);
             this.addInst(i%11===0?'bush':'grass',x,this.h(x,z)-0.04,z,1.47,0.94,i*2.73,1.2,0.96,0.73);
           }
-          this.crates(o.x-30,o.z+side*7,3);
+          // Leave the doorway, ladder and winch approaches clear.
+          this.crates(o.x-33,o.z+side*16,3);
         }
         break;
       }

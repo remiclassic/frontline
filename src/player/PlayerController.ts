@@ -468,14 +468,14 @@ export class PlayerController {
     for (const o of m.teams[s.team]) {
       if (o.state !== 'down' || o.vehicle || o.draggedBy) continue;
       const dd = o.dist2(s);
-      if (dd < bd && Math.abs(o.pos.y-s.pos.y)<1.5) { bd = dd; downMate = o; }
+      if (dd < bd && m.canReachPatient(s,o)) { bd = dd; downMate = o; }
     }
     // --- first aid: dress a wound (own, or a teammate's in front), hold the key until it is done
     let patient: Soldier | null = s.bleed ? s : null;
     if (!patient) for (const o of m.teams[s.team]) {
       if (o === s || o.state !== 'alive' || !o.bleed || o.vehicle) continue;
       const ax = o.pos.x - s.pos.x, az = o.pos.z - s.pos.z, ad = Math.hypot(ax, az);
-      if (ad < 2.8 && (ax * fx + az * fz) / (ad + 0.01) > 0.5) { patient = o; break; }
+      if (ad < 2.8 && (ax * fx + az * fz) / (ad + 0.01) > 0.5 && m.canReachPatient(s,o)) { patient = o; break; }
     }
     const canDress = s.bandages > 0 || (s.cls === 'medic' && s.medSupply >= 5);
     if (patient && canDress && on && inp.down('KeyK') && !s.dragging) {

@@ -15,7 +15,7 @@ export interface Fixture {
 export interface Door { broken?: boolean; id: number; x: number; y: number; z: number; yaw: number; w: number; h: number; open: boolean; /** 0 closed .. 1 open, for drawing */ swing: number; autoT: number; col: Collider | null; }
 export interface Pane { id: number; x: number; y: number; z: number; yaw: number; w: number; h: number; broken: boolean; }
 /** yaw is the direction the climber faces. */
-export interface Ladder { x: number; z: number; yaw: number; y0: number; y1: number; }
+export interface Ladder { x: number; z: number; yaw: number; y0: number; y1: number; roof?:{x:number;z:number;yaw:number}; }
 export interface Breakable { id: number; kind: 'fence' | 'barrel'; x: number; y: number; z: number; yaw: number; len: number; color: number; alive: boolean; col: Collider | null; }
 
 /** The parts of a battlefield that change during a match. Built with the map, reset at the start of every match. */

@@ -25,3 +25,9 @@ Recovery originally had no driver task. Integrated requests and timed claims wit
 Ground wrecks now occupy local collision and routing until respawn. Endpoint breaches invalidate indoor routes. Castle winches preserve damage and reopen crowded routes. Added a folding gate animation and spatial clack, plus morale posture and persistent companion totals. Chose an incremental version given partial Phase 8B coverage.
 
 Full check passed 457 tests and production build. Chrome WebGPU and forced WebGL 2 touch each passed 32/32 scripted browser checks. The [gate](phase8b/bridge.png) mid-animation notice prompted a wording change. See [castle trials](CASTLE_SIEGE_VALIDATION.md), [destruction](DESTRUCTION_SYSTEM.md) and [measurements](PERFORMANCE.md). Six pre-winch rounds and 45 simulation profiles completed, with five headless WebGPU timing series. Next address roof access and verify the training path.
+
+## 6 · Roof rescue, real training inputs and clearance
+
+A lookout held position after climbing, preventing treatment. The first browser test then found an obstructed tower approach. Moved ladders to the facade, cleared crates, shifted the keep annex and checked every bastion approach. Added explicit roof targets, controlled descent and treatment reach checks. Training now teaches [ascent and descent](phase8b/lookout.png), [Haven evacuation](phase8b/haven.png) and manual bridge operation. Touch text reflects the current action. Both screenshots were captured in Chrome at 806×336. The Haven view was angled down after the patient fell outside the initial frame.
+
+Full check passed 460 tests in 40 files and Vite. Both browser backends passed 34/34 after the clearance fix. Eighteen seeded simulation rounds completed. See CASTLE_SIEGE_VALIDATION.md for the idle-side bias. Open questions include long-session traversal queues, player comfort, mobile performance and paired full-roster balance.

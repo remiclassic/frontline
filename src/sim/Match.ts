@@ -1271,6 +1271,10 @@ export class Match {
     return true;
   }
 
+  canReachPatient(s:Soldier,t:Soldier) {
+    return s===t || this.reachableSupply(s,t.pos.x,t.pos.y,t.pos.z,4.5)<Infinity;
+  }
+
   private reachableSupply(s: Soldier, x:number, y:number, z:number, limit:number) {
     const dx=x-s.pos.x, dy=y-s.pos.y, dz=z-s.pos.z;
     const d=Math.hypot(dx,dy,dz);
@@ -2130,7 +2134,7 @@ export class Match {
         }
         if (s.cls === 'medic') {
           s.medSupply = Math.min(MEDICAL.supply, s.medSupply + 1.2); // AI medics restock a little as they go, so they never need managing
-          for (const m of this.teams[s.team]) if (m !== s && m.state === 'alive' && (m.hp < 100 || m.bleed) && m.dist2(s) < 20) { if (this.kitHeal(s, m, 14) > 0) s.score += 2; }
+          for (const m of this.teams[s.team]) if (m !== s && m.state === 'alive' && (m.hp < 100 || m.bleed) && m.dist2(s) < 20 && this.canReachPatient(s,m)) { if (this.kitHeal(s, m, 14) > 0) s.score += 2; }
         } else if (s.cls === 'support') {
           if (s.bandages>1 && !s.swimming && !s.climbing) {
             const mate=this.teams[s.team].find(q=>q.squad===s.squad && q.state==='alive' && !q.vehicle && !q.bandages && q.pos.distanceToSquared(s.pos)<16);

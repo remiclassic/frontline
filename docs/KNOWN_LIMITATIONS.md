@@ -96,3 +96,13 @@ screen and speakers (see `MANUAL_CHECKLIST.md`).
   ones left out; it never branches.
 - **Territory Control**: regions are 100 m squares, not shaped to the terrain; water regions count like any other.
   AI vehicle crews take part less than in other modes.
+
+## Phase 8B · 0.8.1-alpha
+
+Partial implementation. The movement changes need human comfort testing. Keyboard event automation on a touch layout does not establish physical touch, gamepad, browser chrome or battery performance. No visible FPS measurement.
+
+- Indoor routing uses authored stairs and doorways. Assigned medics can climb marked bastions. Lookouts and rescue routes do not form a general graph for every roof, tower, balcony, cellar or wall walk. AI cannot solve every obstruction. Ladder queues, long roof paths around turrets and crowded narrow stairs need further work.
+- Assignments cover rescue and recovery. Construction, supply and commander decisions retain their own logic. Recovery depends on a suitable crew and targets near the rig. Returning to HQ has a timeout. No general cargo redesign, full fleet handling pass, universal passenger fit or physical towing cable.
+- Selective destruction remains discrete. Gate and bridge collision switches before visual travel finishes. Wrecks expire with respawn. No structural dependency solver, universal breakable interiors, extensive fire spread or new dynamic director.
+- Companion records add totals. The roster and bios remain preset. Prior saves without totals infer participation only from retained history. No new dialogue tree, species persistence redesign or broad ambient simulation.
+- Siege trials are short and seeded. Both sides need more testing, especially prolonged defender advantages. CPU benchmarks are snapshots. No leak-free or sustained mobile performance claim. The two largest sizes remain experimental.

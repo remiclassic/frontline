@@ -44,6 +44,7 @@ export class AIBrain {
   trait: 'steady' | 'bold' | 'cautious' | 'lone' = (['steady', 'steady', 'steady', 'bold', 'bold', 'cautious', 'cautious', 'lone'] as const)[(Math.random() * 8) | 0];
   aimMul = 1; reactMul = 1;
   /** ladder being used: 0 walking to it, 1 climbing, 2 on top, 3 coming down */
+  roofPatient:Soldier|null=null;
   lad: Ladder | null = null; ladPhase = 0; ladT = rand(4, 20); ladUntil = 0;
   smokeT = 0;
 
@@ -56,6 +57,7 @@ export class AIBrain {
     this.journey=undefined;
     this.reviveTarget = null; this.retreatT = 0; this.dragging = false; this.dragDone = false;
     this.stuck = 0; this.burst = 3;
+    this.roofPatient=null;
     this.lad = null; this.ladPhase = 0;
   }
 }
@@ -347,6 +349,8 @@ export class AISystem {
   private ladder(s: Soldier, b: AIBrain, dt: number): boolean {
     const m = this.m, t = m.time, L = b.lad!;
     const fx = -Math.sin(L.yaw), fz = -Math.cos(L.yaw);
+    if (b.roofPatient && (b.reviveTarget!==b.roofPatient || b.roofPatient.state!=='down' ||
+        Math.abs(b.roofPatient.pos.y-L.y1)>1 || m.tasks.owner(b.roofPatient)!==s)) b.roofPatient=null;
     const busy = b.state === AIState.Move || b.state === AIState.Follow || b.state === AIState.Revive || b.state === AIState.Retreat;
     switch (b.ladPhase) {
       case 0: {
@@ -359,9 +363,12 @@ export class AISystem {
       }
       case 4: {
         const bx = L.x - fx * 0.5, bz = L.z - fz * 0.5, dx = bx - s.pos.x, dz = bz - s.pos.z, d = Math.hypot(dx, dz);
-        if (d < 0.45 || t > b.ladUntil) { b.ladPhase = 1; return true; }
+        if (d < 0.45) { b.ladPhase = 1; return true; }
+        if (t > b.ladUntil) { b.lad=null; b.roofPatient=null; b.ladT=t+5; return false; }
         const st = Math.min(d, 3.2 * dt);
-        s.pos.x += (dx / d) * st; s.pos.z += (dz / d) * st;
+        _p.x=s.pos.x+(dx/d)*st; _p.z=s.pos.z+(dz/d)*st;
+        m.col.resolveCircle(_p,0.4,s.pos.y,1.7);
+        s.pos.x=_p.x; s.pos.z=_p.z;
         s.pos.y = m.groundAt(s.pos.x, s.pos.z, s.pos.y + 0.4);
         s.yaw = dampAngle(s.yaw, yawTo(dx, dz), 9, dt); s.speed = 3.2; s.sprinting = false; s.crouch = false; s.walkPhase += 3.2 * dt * 1.9;
         return true;
@@ -378,8 +385,20 @@ export class AISystem {
         }
         return true;
       case 2:
+        if (b.roofPatient && s.pos.y>=L.y1-1) return false;
         if (busy || t > b.ladUntil || s.pos.y < L.y1 - 1) {
           if (s.pos.y < L.y1 - 1) { b.lad = null; b.ladT = t + 30; return false; } // knocked or walked off
+          b.ladUntil=Math.min(b.ladUntil,t);
+          const dx=L.x+fx*1.15-s.pos.x,dz=L.z+fz*1.15-s.pos.z,dist=Math.hypot(dx,dz);
+          if (dist>0.4 && t<b.ladUntil+4) {
+            const k=Math.min(1,dt*3/dist);
+            _p.x=s.pos.x+dx*k; _p.z=s.pos.z+dz*k;
+            m.col.resolveCircle(_p,0.4,s.pos.y,1.7);
+            s.pos.x=_p.x; s.pos.z=_p.z; s.speed=3;
+            s.yaw=dampAngle(s.yaw,yawTo(dx,dz),9,dt); s.walkPhase+=6*dt;
+            return true;
+          }
+          if (dist>0.4) { b.lad=null; b.ladT=t+5; return false; }
           b.ladPhase = 3; s.pos.x = L.x; s.pos.z = L.z; s.pos.y = L.y1 - 0.4;
         }
         return b.ladPhase === 3;
@@ -735,6 +754,7 @@ export class AISystem {
     const patient=job.target as Soldier;
     const valid=patient.state==='down' && !patient.vehicle && (!patient.draggedBy || patient.draggedBy===s) &&
       (!patient.reviver || patient.reviver===s) && (!patient.aid || patient.draggedBy===s);
+    if (s.climbing && b.roofPatient===patient && b.ladPhase===1) job.stalledAt=t+5;
     const helping=s.dragging===patient || patient.reviver===s;
     if (!valid || !m.tasks.advance(job,helping?'assist':'approach',patient.pos,t)) {
       if(s.dragging===patient) m.dropCasualty(s);
@@ -963,7 +983,7 @@ export class AISystem {
     const tg = b.target;
     if (b.lad && this.ladder(s, b, dt)) return;
     if (tg && b.seen && !b.lad && s.dist2(tg)<3.1) m.tag(s,tg);
-    const perched = !!b.lad && b.ladPhase === 2;
+    const perched = !!b.lad && b.ladPhase === 2 && !b.roofPatient;
     if (!b.lad && !tg && t > b.ladT && (b.state === AIState.Defend || b.state === AIState.Capture)) this.seekLadder(s, b);
 
     switch (b.state) {
@@ -1102,9 +1122,26 @@ export class AISystem {
             m.throwGrenade(s, s.pos.x, s.pos.y + 1.6, s.pos.z, (dx / d) * Math.cos(0.6), Math.sin(0.6), (dz / d) * Math.cos(0.6), sp2, true);
           }
         }
+        // A high casualty needs the outside landing, not the room directly below.
+        if (rt.pos.y-s.pos.y>5 && !b.lad && !s.dragging) {
+          const L=m.dyn.ladders.find(l=>{
+            if (!l.roof || Math.abs(l.y1-rt.pos.y)>0.7) return false;
+            const dx=rt.pos.x-l.roof.x,dz=rt.pos.z-l.roof.z,c=Math.cos(l.roof.yaw),sn=Math.sin(l.roof.yaw);
+            return Math.abs(dx*c-dz*sn)<4.42 && Math.abs(dx*sn+dz*c)<4.42;
+          });
+          if (L) {
+            const x=L.x+1.45*Math.sin(L.yaw),z=L.z+1.45*Math.cos(L.yaw);
+            if (!this.steer(s,b,x,z,0.85)) speed=5;
+            else if (!m.teams[s.team].some(o=>o!==s && o.state==='alive' && o.ai?.lad===L && o.ai.ladPhase!==2)) {
+              b.lad=L; b.ladPhase=4; b.ladUntil=t+2; b.roofPatient=rt;
+              b.path.length=0; b.repathT=0;
+            }
+            break;
+          }
+        }
         if (!this.steer(s, b, rt.pos.x, rt.pos.z, 1.7,rt.pos.y)) speed = 6.9;
         else {
-          if (Math.abs(rt.pos.y-s.pos.y)>1.5) break;
+          if (!m.canReachPatient(s,rt)) break;
           if (!b.dragDone && !rt.draggedBy && s.medSupply<MEDICAL.reviveCost && m.haven(s,14) && m.startDrag(s,rt)) {
             s.carrying=true; break;
           }

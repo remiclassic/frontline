@@ -11,3 +11,7 @@ WorldBuilder registers compatible doorways and optional rear sections in Dynamic
 ## Recovery
 
 Crewed Bisons check for nearby empty damaged transports once per second. Explicit requests get a distance bonus. The assignment tracks approach, return to the HQ service area and stationary repair. Travel failure releases the claim and temporarily avoids that pairing. A 65-second cap covers prolonged stalls. The player can retake the target. Dispatch uses existing crew and spawn rules. Cross-map pickup and alternate repair depots remain limitations.
+
+## Tower rescue
+
+Bastion ladders now identify the footprint of their own roof on all three castle maps. Assigned medics choose the outside landing for a high patient, yield to other climbers, suspend lookout behavior while treating and walk back to the ladder before descending. The final approach uses circle collision. A clear medical interaction checks elevation and occlusion. Assisted journeys time out. The existing cover and lookout systems still operate independently of the room graph. The three rooftop regressions check a rescue and descent at one tower per map and walk a collision probe along the last two metres at every marked ladder.
