@@ -227,6 +227,7 @@ export class SoldierRig {
   protected lateral=0; private forward=1;
   protected air=0; protected landing=0;
   private inFlight=false;
+  protected stance = 0;
   protected foot = [new THREE.Vector3(), new THREE.Vector3()];
 
   constructor(s: Soldier, look: Look | null, kit?: RigKit) {
@@ -320,7 +321,10 @@ export class SoldierRig {
       // kneel: one foot forward, the other tucked back
       fz += (ck + this.reviveK * (1 - ck)) * (i ? 0.26 : -0.2);
       const across=-Math.cos(ph)*stride*this.lateral;
-      const spread=0.11+ck*0.05+Math.abs(this.lateral)*0.055;
+      // A relaxed stagger only during the standing pose. Blend to the common stride before stepping.
+      const rest=this.stance*(1-mv)*(1-ck)*(1-this.reviveK)*(1-flat)*(1-this.air);
+      fz+=sx*rest*1.35;
+      const spread=0.11+rest+ck*0.05+Math.abs(this.lateral)*0.055;
       f.set(sx*Math.max(0.065,spread+sx*across*0.6),fy,fz+0.02);
       if(this.air>0.001){
         const lead=i===0;

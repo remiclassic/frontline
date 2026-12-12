@@ -87,7 +87,37 @@ export const once = (key: string, make: (a: GeoAcc) => void) => {
   if (key.startsWith('fox:torso:')) key += ':' + packStyle;
   key += ':' + BODY.id + ':' + LOD.level;
   let g = geo.get(key);
-  if (!g) { const a = new GeoAcc(); make(a); g = a.build(); geo.set(key, g); }
+  if (!g) {
+    const a = new GeoAcc();
+    make(a);
+    // Painted light falloff on undyed parts only. Preserve exact swatches for uniform remapping.
+    const head = key.startsWith('head:') || key.startsWith('fox:head:');
+    if (head || key.startsWith('fox:shin:') || key.startsWith('ear') || key.startsWith('fox:ear')) {
+      for (let i=0; i<a.pos.length; i+=3) {
+        const y=a.pos[i+1], z=a.pos[i+2];
+        // Compress the long snout from the bridge outwards, keeping the orbital pivots fixed.
+        if (head && z < -0.119 && (BODY.id==='fox'||BODY.id==='stag'||BODY.id==='badger')) {
+          const depth=BODY.id==='fox'?0.66:BODY.id==='stag'?0.81:0.85;
+          a.pos[i+2]=-0.119+(z+0.119)*depth;
+          a.nor[i+2]/=depth;
+          const length=Math.hypot(a.nor[i],a.nor[i+1],a.nor[i+2])||1;
+          a.nor[i]/=length; a.nor[i+1]/=length; a.nor[i+2]/=length;
+        }
+        const gain = head ? 0.63 + Math.min(0.54, Math.max(0, y*2-z*0.7))
+          : key.startsWith('fox:shin:') ? 0.72 + 0.28*Math.abs(Math.sin((y+0.07)*10))
+          : 0.69 + Math.min(0.47, y*6);
+        a.col[i]*=gain; a.col[i+1]*=gain; a.col[i+2]*=gain;
+      }
+    }
+    g = a.build();
+    // Shape surfaces once, keeping parent bone scales uniform for the limb solver.
+    if (/^fox:(uarm|farm|thigh|shin):/.test(key)) {
+      const girth=BODY.id==='beaver'||BODY.id==='badger'?1.22:BODY.id==='stag'?1.15:
+        BODY.id==='squirrel'||BODY.id==='rabbit'?0.97:1.085;
+      g.scale(girth,1,girth);
+    } else if (key.startsWith('fox:tail')) g.scale(1.27,1.27,1);
+    geo.set(key, g);
+  }
   return g;
 };
 export const mat4 = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(s, s, s));
@@ -124,11 +154,12 @@ const headAt = (z: number) => {
   }
   return z > HEAD[0][0] ? HEAD[0] : HEAD[HEAD.length - 1];
 };
-export const EYE_Y = 0.192, EYE_X = 0.098, EYE_Z = -0.074;
+export const EYE_Y = 0.192, EYE_X = 0.091, EYE_Z = -0.084;
 
 const headPaint: Paint = (c, n) => {
   const [, cy, , top, bot] = headAt(c.z);
-  if (c.z < -0.232) return FOX.nose;
+  // The leather nose is a separate overhanging pad. Keep its underside ivory.
+  if (c.z < -0.232) return c.y < 0.118 ? FOX.white : FOX.fur;
   const rel = (c.y - cy) / (c.y > cy ? top : bot);
   // white muzzle underside, jaw, cheeks and throat: the fox mask
   const face = c.z < 0.045;
@@ -155,6 +186,11 @@ export function socket(a: GeoAcc, outline: [number, number][]) {
   loft(a, [outline.map(([x,y]): V3 => [x,y,0]),
     outline.map(([x,y]): V3 => [x * 1.55,y * 1.6,0.026])],
     (c) => c.y > 0 ? FOX.furD : FOX.fur);
+  const w=Math.max(...outline.map(([x])=>x)), h=Math.max(...outline.map(([,y])=>y));
+  // Soft animals have rounded orbital arches, the others a sweeping upper lid.
+  const arch=h>w*0.85;
+  fin(a,[-w*0.96,arch?h*0.68:h*0.31,-0.004],[w*0.24,h*0.99,-0.004],[w*1.36,h*(arch?0.56:0.99),0.003],0.007,FOX.dark);
+  fin(a,[-w*0.85,h*0.64,0.001],[w*0.14,h*1.3,0],[w*1.4,h*1.31,0.008],0.009,FOX.furL);
 }
 
 /** Overlapping locks rooted in the cheek, with a softer underside. */
@@ -192,29 +228,39 @@ export function foxHead() {
     // neck: fur, white at the throat, sunk into the collar
     loft(a, [ring('y', [0, -0.03, 0.03], 0.075, 0.07, 8), ring('y', [0, 0.05, 0.025], 0.072, 0.072, 8), ring('y', [0, 0.12, 0.03], 0.078, 0.082, 8)], (c, nn) => (nn.z < -0.75 && c.y > 0.02 ? FOX.whiteD : FOX.fur), {});
     // nose pad: overhangs the end of the snout
-    const nose = ring('z', [0, 0.124, -0.244], 0.024, 0.016, 6, { below: 0.012 });
-    const noseTip = ring('z', [0, 0.126, -0.262], 0.016, 0.01, 6, { below: 0.008 });
+    const nose = ring('z', [0, 0.124, -0.234], 0.027, 0.017, 6, { below: 0.015 });
+    const noseTip = ring('z', [0, 0.124, -0.273], 0.02, 0.013, 6, { below: 0.015 });
     loft(a, [nose, noseTip], FOX.nose, { capEnd: true, capStart: true });
     both(a, () => {
       // mouth crease along the side of the muzzle
-      if (fine()) a.box(0.044, 0.101, -0.165, 0.004, 0.005, 0.105, FOX.dark, 0.08, 0.2, 0);
+      if (fine()) {
+        // Pale bridged whisker cushion, tapered mouth crease and swept cheek.
+        fin(a,[0.026,0.119,-0.231],[0.034,0.092,-0.204],[0.075,0.111,-0.108],0.013,FOX.white);
+        fin(a,[0.054,0.109,-0.152],[0.053,0.1,-0.146],[0.021,0.098,-0.237],0.006,FOX.dark);
+        fin(a,[0.053,0.1,-0.146],[0.054,0.108,-0.154],[0.079,0.118,-0.105],0.004,FOX.dark);
+        fin(a,[0.044,0.137,-0.151],[0.123,0.194,-0.02],[0.16,0.158,0.066],0.023,FOX.fur);
+      }
       // angular cheek fur, pointing back and out
       ruff(a, 0.125, 1.36);
       // eye socket: a dark almond the eye sits in
-      const eye = eyeOutline(0.036, 0.024);
+      const eye = eyeOutline(0.035, 0.019);
       const from = a.pos.length / 3;
       if (fine()) socket(a, eye);
       transformSince(a, from, mat4(EYE_X, EYE_Y, EYE_Z, 0.55, -0.78, 0.1));
       // eye: amber iris, slit pupil, a highlight
       const f2 = a.pos.length / 3;
-      inlay(a, eyeOutline(0.029, 0.019), -0.003, fine() ? FOX.iris : 0x8a5a20);
+      inlay(a, eyeOutline(0.028, 0.015), -0.003, fine() ? FOX.iris : 0x8a5a20);
       if (fine()) {
-        inlay(a, [[-0.007,-0.014],[0.007,-0.014],[0.011,0],[0.007,0.014],[-0.007,0.014],[-0.011,0]], -0.005, FOX.nose);
+        inlay(a, [[-0.007,-0.014],[0.007,-0.014],[0.014,0],[0.007,0.014],[-0.007,0.014],[-0.014,0]], -0.005, FOX.nose);
         quad(a,[0.002,0.005,-0.007],[0.002,0.012,-0.007],[0.009,0.012,-0.007],[0.009,0.005,-0.007],0xfff6e0);
+        tri(a,[-0.011,-0.004,-0.007],[-0.006,-0.004,-0.007],[-0.008,-0.008,-0.007],0xffcf86);
       }
       transformSince(a, f2, mat4(EYE_X, EYE_Y, EYE_Z, 0.55, -0.78, 0.1));
       // whisker spots
-      if (fine()) a.box(0.036, 0.112, -0.2, 0.003, 0.012, 0.016, FOX.furD, 0, 0.3, 0);
+      if (fine()) for (const z of [-0.202,-0.186,-0.171]) {
+        const x=0.042 + (z+0.202)*0.45, y=0.117+Math.sin(z*170)*0.003;
+        tri(a,[x,y-0.002,z-0.004],[x,y+0.003,z],[x,y-0.002,z+0.004],FOX.furD);
+      }
     });
     // chin and throat ruff
     fin(a, [-0.045, 0.09, -0.06], [0.045, 0.09, -0.06], [0, 0.05, -0.01], 0.035, FOX.white);
@@ -240,13 +286,17 @@ export function foxLids() {
 /** One ear (the right one; mirror for the left), pivoting at its base on the skull. */
 export function foxEar(side: 1 | -1) {
   return once('fox:ear' + side, (a) => {
-    const base: V3[] = [[0, 0, -0.024], [0.05, 0, 0.0], [0.0, 0, 0.034], [-0.05, 0, 0.0]];
-    const mid: V3[] = [[0, 0.085, -0.014], [0.034, 0.085, 0.004], [0.0, 0.085, 0.026], [-0.034, 0.085, 0.004]];
+    const base: V3[] = [[0, 0, -0.024], [0.064, 0, 0.0], [0.0, 0, 0.034], [-0.064, 0, 0.0]];
+    const mid: V3[] = [[0, 0.085, -0.014], [0.045, 0.085, 0.004], [0.0, 0.085, 0.026], [-0.045, 0.085, 0.004]];
     const hi: V3[] = [[0, 0.14, -0.004], [0.016, 0.14, 0.008], [0.0, 0.14, 0.018], [-0.016, 0.14, 0.008]];
-    loft(a, [base, mid, hi], (c, n) => (c.y > 0.1 ? FOX.dark : n.z < -0.2 ? FOX.inner : c.y > 0.07 && n.z > 0.2 ? FOX.furD : FOX.fur), { capEnd: [0, 0.185, 0.012], capStart: true });
+    loft(a, [base, mid, hi], (c, n) => (c.y > 0.1 ? FOX.dark : n.z < -0.2 ? FOX.inner : c.y > 0.07 && n.z > 0.2 ? FOX.furD : FOX.fur), { capEnd: [0, 0.162, 0.018], capStart: true });
     // white fur filling the front of the ear
-    if (fine()) fin(a, [-0.036, 0.008, -0.026], [0.036, 0.008, -0.026], [0, 0.13, -0.012], 0.008, FOX.white);
-    if (fine()) fin(a, [-0.02, 0.03, -0.03], [0.022, 0.025, -0.03], [-0.01, 0.075, -0.034], 0.004, FOX.whiteD);
+    if (fine()) fin(a, [-0.046, 0.008, -0.026], [0.046, 0.008, -0.026], [0, 0.122, -0.012], 0.008, FOX.white);
+    if (fine()) {
+      fin(a, [-0.02, 0.03, -0.03], [0.022, 0.025, -0.03], [-0.01, 0.075, -0.034], 0.004, FOX.whiteD);
+      fin(a, [-0.032,0.016,-0.029],[0,0.014,-0.031],[-0.024,0.088,-0.029],0.006,FOX.furL);
+      fin(a, [0.001,0.013,-0.027],[0.028,0.016,-0.026],[0.022,0.065,-0.025],0.005,FOX.inner);
+    }
     if (side < 0) transformSince(a, 0, mirrorX);
   });
 }
@@ -337,7 +387,7 @@ export function foxTorso(faction: FactionId = 'nwc') {
       const f2 = a.pos.length / 3;
       if (fine()) loft(a, [sh(0.0, 0, 0.05, 0.095), sh(0.06, 0, 0.06, 0.1), sh(0.1, 0, 0.035, 0.08)], (_c, nn) => (nn.y > 0.55 ? KIT.plate : KIT.plateD), { capStart: true, capEnd: true });
       transformSince(a, f2, mat4(0.215, 0.43, 0.0, 0, 0, -0.85));
-      if (fine()) a.box(0.235, 0.53, -0.07, 0.014, 0.014, 0.014, KIT.gold).box(0.235, 0.53, 0.07, 0.014, 0.014, 0.014, KIT.gold);
+      if (fine()) for (const z of [-0.07,0.07]) fin(a,[0.227,0.53,z],[0.245,0.53,z],[0.235,0.545,z],0.01,KIT.gold);
     });
     // faction shoulder patch (heraldic shield) on the left arm side of the pauldron: identifies the side, not the character
     const ps = (s: number, dz: number): V3[] => [[-0.03 * s, 0.03 * s, 0], [0.03 * s, 0.03 * s, 0], [0.03 * s, -0.01 * s, 0], [0, -0.04 * s, 0], [-0.03 * s, -0.01 * s, 0]].map(([x, y]) => [x, y, dz] as V3);
@@ -393,6 +443,14 @@ function mantle(a: GeoAcc) {
     (c, normal) => normal.y > 0.72 ? light : c.y < 0.445 ? dark : base);
   if (!fine()) return;
   loft(a, [edge.map(([x,y,z]): V3 => [x * 0.996, y - 0.014, z * 0.996]), edge], id === 'fox' ? KIT.gold : dark);
+  // Raised overlapping scarf fold catches the light above the clasp.
+  loft(a,[wrap(0.548,0.242,0.165,0.065),wrap(0.566,0.221,0.161,0.058)],
+    (c,n) => n.y>0.62 ? light : c.x>0 ? base : dark);
+  if (id !== 'fox' && id !== 'owl') {
+    const x=id==='rabbit'?0.09:-0.09;
+    const badge: V3[]=[[x-0.024,0.526,-0.164],[x,0.554,-0.163],[x+0.024,0.526,-0.164],[x,0.5,-0.177]];
+    for (let i=0;i<4;i++) tri(a,badge[i],badge[(i+1)%4],[x,0.528,-0.186],i%2?KIT.goldD:KIT.gold);
+  }
   if (id === 'fox') {
     // Enamel shield with a three-point crown.
     const badge: V3[] = [[-0.055,0.496,-0.174], [0,0.48,-0.18], [0.055,0.496,-0.174], [0.044,0.413,-0.186], [0,0.384,-0.19], [-0.044,0.413,-0.186]];
@@ -412,8 +470,14 @@ function mantle(a: GeoAcc) {
 function pouch(a: GeoAcc, x: number, y: number, z: number, w: number, h: number, d: number, c: number, ry = 0) {
   a.box(x, y, z, w, h, d, c, 0, ry, 0);
   if (!fine()) return;
-  a.box(x, y + h * 0.36, z, w * 1.08, h * 0.32, d * 1.1, shade(c, 0.8), 0, ry, 0);
-  a.box(x - Math.sin(ry) * d * 0.56, y + h * 0.12, z - Math.cos(ry) * d * 0.56, 0.014, 0.018, 0.006, KIT.gold, 0, ry, 0);
+  // Tapered flap and hanging strap over the bag. The back is sewn to the leather.
+  const from = a.pos.length / 3;
+  const zf = -d*0.55, flap = shade(c,0.78);
+  quad(a,[-w*0.52,h*0.23,zf],[-w*0.52,h*0.53,zf],[w*0.52,h*0.53,zf],[w*0.52,h*0.23,zf],flap);
+  tri(a,[-w*0.52,h*0.23,zf],[w*0.52,h*0.23,zf],[0,h*0.035,zf],flap);
+  quad(a,[-0.01,-0.017,zf-0.001],[-0.01,h*0.52,zf-0.001],[0.01,h*0.52,zf-0.001],[0.01,-0.017,zf-0.001],KIT.leatherD);
+  tri(a,[-0.01,0,zf-0.003],[0,0.015,zf-0.003],[0.01,0,zf-0.003],KIT.gold);
+  transformSince(a,from,mat4(x,y,z,0,ry,0));
 }
 
 function pack(a: GeoAcc) {
@@ -450,12 +514,14 @@ export function foxCape(panel: 0 | 1) {
     const cols = fine() ? 7 : 5, len = panel ? 0.74 * (BODY.look?.capeLen ?? 1) : 0.4, rows = panel ? (fine() ? 3 : 2) : fine() ? 2 : 1, T = 0.018;
     const pt = (j: number, r: number): V3 => {
       const u = (j / (cols - 1)) * 2 - 1, v = r / rows;
+      // Extend the lower panel under its hinge so that the two animated layers overlap.
+      const overlap = panel && !r ? 0.06 : 0;
       if (cloak) {
         // a full cloak across both shoulders: symmetric, ragged pointed hem, both edges curling round the flanks
         const half = panel ? 0.3 + v * 0.07 : 0.25 + v * 0.05;
         const hem = panel && r === rows ? (j % 2 ? -0.07 : 0) : 0;
         const fold = (j % 2 ? 0.03 : -0.005) * (panel ? 1 : 0.6) + (1 - u * u) * 0.05 - u * u * (panel ? 0.1 + v * 0.05 : 0.06);
-        return [u * half, -v * len + hem, fold];
+        return [u * half, -v * len + hem + overlap, fold];
       }
       // narrow at the shoulder, widening and drifting outward towards the hem
       const half = panel ? 0.17 + v * 0.08 : 0.13 + v * 0.04, centre = panel ? v * 0.07 : v * 0.03;
@@ -463,7 +529,7 @@ export function foxCape(panel: 0 | 1) {
       const hem = panel && r === rows ? (j % 2 ? -0.05 : 0) - u * 0.09 + 0.04 : 0;
       // angular folds; the outer edge curls forward round the flank
       const fold = (j % 2 ? 0.03 : -0.005) * (panel ? 1 : 0.6) + (1 - u * u) * (panel ? 0.06 : 0.04) - Math.max(0, u) ** 2 * (panel ? 0.1 + v * 0.06 : 0.05);
-      return [u * half + centre, -v * len + hem, fold];
+      return [u * half + centre, -v * len + hem + overlap, fold];
     };
     const outer = (j: number, r: number): V3 => { const p = pt(j, r); return [p[0], p[1], p[2] + T / 2]; };
     const inner = (j: number, r: number): V3 => { const p = pt(j, r); return [p[0], p[1], p[2] - T / 2]; };
@@ -478,6 +544,13 @@ export function foxCape(panel: 0 | 1) {
       else quad(a, outer(j, r), outer(j, r + 1), inner(j, r + 1), inner(j, r), KIT.crimsonD);
     }
     if (panel) for (let j = 0; j < cols - 1; j++) quad(a, outer(j, rows), inner(j, rows), inner(j + 1, rows), outer(j + 1, rows), KIT.crimsonD);
+    if (panel && fine()) for(let j=0;j<cols-1;j++){
+      const trim = (k:number,d:number):V3=>{
+        const [x,y,z]=outer(k,rows), p=outer(k,rows-1);
+        return [x+(p[0]-x)*d,y+(p[1]-y)*d,z+(p[2]-z)*d+0.001];
+      };
+      quad(a,trim(j,0.18),trim(j,0.11),trim(j+1,0.11),trim(j+1,0.18),BODY.id==='fox'?KIT.goldD:KIT.crimsonL);
+    }
   });
 }
 /** where panel 0 hangs from, in spine space (behind the right shoulder, under the bedroll), and panel 1 from panel 0 */
@@ -522,15 +595,15 @@ function paw(a: GeoAcc, y: number, c: number) {
 export function foxThigh() {
   return once('fox:thigh', (a) => {
     // dark olive trousers
-    loft(a, [ring('y', [0, 0.04, 0], 0.092, 0.105, 8), ring('y', [0, -0.18, 0.005], 0.086, 0.098, 8), ring('y', [0, -0.42, 0.0], 0.068, 0.076, 8)], (_c, nn) => (nn.y > 0.5 ? KIT.trousersL : nn.z > 0.5 ? KIT.trousersD : KIT.trousers), { capStart: true, capEnd: true });
+    loft(a, [ring('y', [0, 0.04, 0], 0.092, 0.105, 8), ring('y', [0, -0.18, 0.005], 0.095, 0.106, 8), ring('y', [0, -0.42, 0.0], 0.068, 0.076, 8)], (_c, nn) => (nn.y > 0.5 ? KIT.trousersL : nn.z > 0.5 ? KIT.trousersD : KIT.trousers), { capStart: true, capEnd: true });
     const id = BODY.id;
     const hem = id === 'rabbit' ? 0.31 : id === 'owl' ? 0.245 : id === 'fox' ? 0.228 : 0.177;
     const dyed = id === 'rabbit' || id === 'fox' || id === 'owl' || id === 'otter';
     // Split tunic: each thigh carries its half, so it swings with the stride and never clips; angular hem
-    const kilt = [ring('y', [0, 0.1, 0.0], 0.104, 0.118, 8), ring('y', [0, -0.06, 0.0], 0.11, 0.124, 8), ring('y', [0, -hem, 0.0], 0.123, 0.146, 8, { lift: (k) => (k % 2 ? (id === 'owl' ? -0.088 : -0.025) : 0) })];
+    const kilt = [ring('y', [0, 0.1, 0.0], 0.104, 0.118, 8), ring('y', [0, -hem*0.78, 0.0], 0.121, 0.144, 8), ring('y', [0, -hem, 0.0], 0.123, 0.146, 8, { lift: (k) => (k % 2 ? (id === 'owl' ? -0.088 : -0.025) : 0) })];
     loft(a, kilt, (c, nn) => {
       if (!dyed) return nn.y > 0.4 ? KIT.kiltL : c.y < -0.18 ? KIT.kiltD : KIT.kilt;
-      if (id === 'fox' && c.y < -0.16) return 0xd4aa78;
+      if (id === 'fox' && c.y < -0.19) return 0xd4aa78;
       return nn.z > 0.35 ? KIT.crimsonD : Math.abs(nn.x) > 0.8 ? KIT.crimsonL : KIT.crimson;
     });
   });
@@ -539,21 +612,21 @@ export function foxThigh() {
 export function foxShin() {
   return once('fox:shin', (a) => {
     // tall boot almost to the knee
-    loft(a, [ring('y', [0, -0.02, 0.0], 0.068, 0.074, 8), ring('y', [0, -0.14, 0.012], 0.066, 0.072, 8), ring('y', [0, -0.3, 0.018], 0.062, 0.068, 8), ring('y', [0, -0.4, 0.01], 0.068, 0.078, 8)], (_c, nn) => (nn.z > 0.6 ? KIT.bootD : nn.x > 0.5 ? shade(KIT.boot, 0.9) : KIT.boot), { capStart: true });
+    loft(a, [ring('y', [0, -0.02, 0.0], 0.068, 0.074, 8), ring('y', [0, -0.14, 0.012], 0.077, 0.081, 8), ring('y', [0, -0.3, 0.018], 0.062, 0.068, 8), ring('y', [0, -0.4, 0.01], 0.068, 0.078, 8)], (_c, nn) => (nn.z > 0.6 ? KIT.bootD : nn.x > 0.5 ? shade(KIT.boot, 0.9) : KIT.boot), { capStart: true });
     // ochre boot cuff and big angular knee plate with a gold stud
     loft(a, [ring('y', [0, 0.0, 0.0], 0.078, 0.084, 8), ring('y', [0, -0.07, 0.004], 0.076, 0.082, 8)], KIT.ochre, { capStart: true });
     const kp: V3[] = [[-0.06, 0.07, 0], [0.06, 0.07, 0], [0.07, 0.0, 0], [0.05, -0.07, 0], [-0.05, -0.07, 0], [-0.07, 0.0, 0]];
     {
       const from = a.pos.length / 3;
       plate(a, kp, [0, 0, -1], 0.03, (c) => (c.y > 0.03 ? KIT.ochreL : KIT.ochre), KIT.ochreD);
-      if (fine()) a.box(0, 0.0, -0.02, 0.026, 0.026, 0.012, KIT.gold, 0, 0, Math.PI / 4);
+      if (fine()) loft(a,[ring('z',[0,0,-0.013],0.022,0.022,4),ring('z',[0,0,-0.022],0.012,0.012,4)],KIT.goldD,{capEnd:[0,0,-0.027]});
       transformSince(a, from, mat4(0, 0.02, -0.085, -0.12, 0, 0));
     }
     // three gold bands down the boot
-    if (fine()) for (const [y, z] of [[-0.19, 0.013], [-0.29, 0.017]]) loft(a, [ring('y', [0, y, z], 0.068, 0.074, 8), ring('y', [0, y - 0.013, z], 0.068, 0.074, 8)], KIT.goldD, {});
+    if (fine()) for (const [y, z] of [[-0.23, 0.014], [-0.31, 0.017]]) loft(a, [ring('y', [0, y, z], 0.068, 0.074, 8), ring('y', [0, y - 0.021, z], 0.069, 0.075, 8)], KIT.ochreD, {});
     // foot: heel, long sole, ochre toe cap
     const foot: V3[][] = [ring('z', [0, -0.42, 0.06], 0.062, 0.042, 8), ring('z', [0, -0.42, -0.02], 0.072, 0.052, 8), ring('z', [0, -0.43, -0.12], 0.07, 0.036, 8), ring('z', [0, -0.44, -0.18], 0.056, 0.022, 8)];
-    loft(a, foot, (c, nn) => (nn.y < -0.6 ? 0x1c1410 : c.z < -0.1 ? KIT.ochre : KIT.boot), { capStart: true, capEnd: true });
+    loft(a, foot, (c, nn) => (nn.y < -0.6 ? 0x1c1410 : c.z < -0.1 ? KIT.bootL : KIT.boot), { capStart: true, capEnd: true });
     a.box(0, -0.462, -0.04, 0.145, 0.014, 0.26, 0x1c1410);
   });
 }

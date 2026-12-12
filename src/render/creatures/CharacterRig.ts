@@ -50,6 +50,8 @@ export class CharacterRig extends SoldierRig {
     // the neck sits lower in the collar than the 0.6 head; the crown stays at about 1.75 m (§2)
     this.head.position.y = kit.headY;
     this.head.scale.setScalar(kit.headScale);
+    this.stance = character==='badger'||character==='beaver'||character==='stag' ? 0.07 :
+      character==='squirrel'||character==='rabbit' ? 0.025 : 0.05;
     const M = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, sharedMat); m.castShadow = true; return m; };
     kit.ears.forEach((g, i) => {
       const side = i ? -1 : 1, e = M(g);
@@ -135,6 +137,7 @@ export class CharacterRig extends SoldierRig {
     } else this.lids.visible = false;
 
     // ---- ears: alert and forward; flick now and then; flatten when firing, hurt or down
+    const riding = s.vehicle?.variant==='sidecar' && !down;
     const er = this.kit.earRest;
     for (let i = 0; i < this.ears.length; i++) {
       const sx = i ? -1 : 1, e = this.ears[i];
@@ -148,17 +151,20 @@ export class CharacterRig extends SoldierRig {
         this.earT[i] = Math.max(0, this.earT[i] - dt);
         flick = Math.sin((this.earT[i] / 0.25) * Math.PI) * 0.5;
       }
-      e.rotation.set(er[0] - 0.12 - back * 0.9 - flick * 0.4, sx * (er[1] + 0.12 + back * 0.4 + flick * 0.5), sx * (er[2] - 0.2 - back * 0.25));
+      // Delayed ear rebound on the long-eared scouts, reduced in a seat.
+      const bounce=quick && this.detail && !down && !riding ? Math.sin(s.walkPhase*2-0.6-i*0.4)*mv*0.095 : 0;
+      e.rotation.set(er[0] + bounce - 0.12 - back * 0.9 - flick * 0.4, sx * (er[1] + 0.12 + back * 0.4 + flick * 0.5), sx * (er[2] - 0.2 - back * 0.25));
     }
 
     // ---- tail: hangs back and down, lifts with speed, sways, counter-swings with the stride
     this.tailK = damp(this.tailK, down ? 0 : Math.min(1, mv + sk * 0.5), 3, dt);
     const tempo = this.character === 'squirrel' ? 3.4 : this.character === 'beaver' ? 1.35 : 2.4;
     const sway = Math.sin(t * tempo + this.seed) * (0.18 - this.tailK * 0.08), stride = Math.sin(s.walkPhase) * 0.32 * mv;
-    const base = down ? 1.35 : 0.95 + Math.max(0,50-s.morale)*0.005 - this.tailK * 0.55 + (flat > 0.5 ? 0.45 : 0);
+    const base = riding ? 0.21 : down ? 1.35 : 0.95 + Math.max(0,50-s.morale)*0.005 - this.tailK * 0.55 + (flat > 0.5 ? 0.45 : 0);
     const tb = this.kit.tailBias;
     this.tail[0].rotation.set(base + tb[0]-this.air*0.36+this.landing*0.23,
       sway*0.6-stride-this.lateral*mv*0.28,0);
+    if(this.character==='fox') this.tail[0].rotation.y-=0.52*(1-flat)*(1-mv);
     this.tail[1]?.rotation.set(-0.35 - this.tailK * 0.15 + tb[1], sway * 0.9 - stride * 0.6, 0);
     this.tail[2]?.rotation.set(-0.3 + Math.sin(t * 3.1 + this.seed) * 0.08 + tb[2], sway * 1.2 - stride * 0.3, 0);
 
@@ -183,7 +189,9 @@ export class CharacterRig extends SoldierRig {
     // at rest the top panel slopes back over the pack and the lower one hangs straight down from it; moving, the
     // lower panel trails at about 80% of the upper one's angle, so the cape bends rather than lifting as a board.
     // The panels hang a little outward (+z roll) so the cape falls from the shoulder down past the right hip.
-    this.cape[0].rotation.set(-0.62 + trail + comp + flap * 0.3, swing * 0.3, this.kit.capeRoll + swing * 0.4);
+    // Clear the wheel and passenger when seated, release the hem again on dismount.
+    this.cape[1].scale.y = riding ? 0.57 : 1;
+    this.cape[0].rotation.set((riding ? -0.86 : -0.62) + trail + comp + flap * 0.3, swing * 0.3, this.kit.capeRoll + swing * 0.4);
     this.cape[1].rotation.set(0.6 - trail * 0.2 + flap + Math.abs(brush), swing * 0.4, swing * 0.5 + brush + Math.sin(t * 2.1 + this.seed) * 0.03);
   }
 
