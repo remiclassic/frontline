@@ -568,6 +568,10 @@ export class PlayerController {
       }
       if (on && inp.hit('KeyL')) { const n = m.dismountPassengers(v); m.notice(n ? `${n} passenger${n === 1 ? '' : 's'} getting out` : v.spec.move === 'air' && v.alt > 3.5 ? 'Land first' : 'Nobody to let out'); }
       this.prompt = v.spec.move === 'air' ? (v.alt > 3.5 ? '[Space] Climb · [Ctrl] Descend · land to let soldiers out' : '[E] Exit · [Space] Climb · [Ctrl] Descend · W/S fly · A/D turn') : v.spec.gun ? '[E] Exit · [X] Switch seat · [LMB] Fire cannon' : v.spec.heal ? '[E] Exit · [X] Switch seat · Park to heal and revive nearby soldiers' : v.type === 'truck' ? `[E] Exit · [X] Switch seat · Cargo ${Math.round(v.cargo)}/${v.spec.cargo}` : '[E] Exit · [X] Switch seat';
+      if (v.variant==='recovery') {
+        if (on && inp.hit('KeyR')) m.notice(m.toggleTow(v));
+        this.prompt = (v.tow ? '[R] Release · park to repair' : '[R] Tow nearby vehicle')+' · '+this.prompt;
+      }
       if (m.battle.fuel && v.spec.move === 'ground') this.prompt = 'Fuel '+Math.ceil(v.fuel)+'% · '+this.prompt;
       if (v.passengers && !(v.spec.move === 'air' && v.alt > 3.5)) this.prompt += ' · [L] Passengers out';
     } else this.prompt = v.driver && v.driver.ai ? `[E] Exit · ${v.driver.name} is driving` : '[E] Exit · [X] Switch seat';

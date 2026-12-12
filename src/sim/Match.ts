@@ -1469,6 +1469,36 @@ export class Match {
     return '';
   }
 
+  toggleTow(v: Vehicle) {
+    if (v.tow) { v.tow=null; return 'Tow released'; }
+    if (!v.alive || !v.driver || v.variant !== 'recovery' || Math.abs(v.speed)>1 || v.gunOut) return 'Park with working equipment';
+    let best=13;
+    for (const q of this.vehicles) {
+      if (q===v || !q.alive || q.occupied || q.convoy || q.team!==v.team || q.spec.move!=='ground' || q.tow) continue;
+      const d=q.pos.distanceTo(v.pos);
+      if (d>=best || this.vehicles.some(t=>t.tow===q)) continue;
+      best=d; v.tow=q;
+    }
+    return v.tow ? 'Attached · park to repair' : 'No empty friendly ground vehicle within 13 m';
+  }
+
+  private pullTow(v:Vehicle, dt:number) {
+    const q=v.tow!;
+    const d=q.pos.distanceTo(v.pos);
+    if (!v.alive || !v.driver || !q.alive || q.occupied || q.team!==v.team || d>17 || v.gunOut) {
+      v.tow=null;
+      return;
+    }
+    q.idleT=0;
+    if (Math.abs(v.speed)<1) this.repairVehicle(q,32*dt,true);
+    const slack=v.spec.hz+q.spec.hz+1;
+    if (d<=slack) return;
+    // Use normal vehicle motion and collision for the follower.
+    q.yaw=Math.atan2(q.pos.x-v.pos.x,q.pos.z-v.pos.z);
+    q.speed=Math.min(11,(d-slack)*3);
+    q.steer=0;
+  }
+
   switchSeat(s: Soldier) {
     const v = s.vehicle;
     if (!v) return;
@@ -1505,7 +1535,7 @@ export class Match {
     if (sp.move === 'air') { this.updateHeli(v, dt); return; }
     const boat = sp.move === 'water';
     const wet = !boat && this.terrain.heightAt(v.pos.x, v.pos.z) < -0.5;
-    const max = sp.maxSpeed * (wet ? 0.45 : 1) * v.mobF * (v.fuel ? 1 : 0.2);
+    const max = (v.tow ? 5 : sp.maxSpeed) * (wet ? 0.45 : 1) * v.mobF * (v.fuel ? 1 : 0.2);
     if (v.throttle > 0) v.speed += sp.accel * v.throttle * dt * (v.speed < 0 ? 2.2 : 1);
     else if (v.throttle < 0) v.speed += sp.accel * v.throttle * dt * (v.speed > 0 ? 2.4 : 0.7);
     else v.speed = damp(v.speed, 0, v.driver ? 0.9 : 3.5, dt);
@@ -1784,6 +1814,7 @@ export class Match {
     this.updateMarks();
     this.updateField(dt);
     this.updateGrenades(dt);
+    for (const v of this.vehicles) if (v.tow) this.pullTow(v,dt);
     for (const v of this.vehicles) this.updateVehicle(v, dt);
     for (let i = this.ammoBoxes.length - 1; i >= 0; i--) {
       const b = this.ammoBoxes[i];

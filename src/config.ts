@@ -194,7 +194,7 @@ export interface BattleConfig {
   vehicleRespawn?: number;
   /** losing a vehicle costs its team the vehicle's ticket value */
   destruction?: boolean;
-  transport?: 'standard' | 'sidecar' | 'amphibian';
+  transport?: 'standard' | 'recovery' | 'sidecar' | 'amphibian';
   fuel?: boolean;
   vehicleTickets?: boolean;
   /** cap specialist roles per squad (one leader, one marksman, …) */

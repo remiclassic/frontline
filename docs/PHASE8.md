@@ -43,3 +43,7 @@ Custom Battle → HQ transport substitutes variants in existing Lynx bays, prese
 ## 8b · Otter
 
 Automatic flotation on the six-seat Otter Ferry uses ground clearance to distinguish decks from the channel. Same driving controls on land and water, Afloat HUD status, nearby shore exit. 385 tests, typecheck and build passed including river, deck, land and passenger checks. Inspected a stepped 806×336 WebGL 2 river render, 89 calls and 185488 triangles. AI retains its land route preference.
+
+## 8c · Bison
+
+Park near an empty friendly ground vehicle and press R or More → Tow / Release. Stationary towing repairs the follower. Distance, crew, equipment and vehicle loss checks release it. Typecheck, 387 tests and build passed. Inspected a stepped WebGL 2 view of the attached truck at 62% health. Uses a simplified slack link without a cable mesh or autonomous recovery dispatch.

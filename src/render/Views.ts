@@ -169,7 +169,20 @@ export class VehicleView {
     };
     this.root.rotation.order = 'YXZ';
     const dark = 0x232527, glass = 0x2b3a44;
-    if (v.variant === 'amphibian') {
+    if (v.variant === 'recovery') {
+      const a = new GeoAcc(), iron=0x49413e, brass=0xe6a33b;
+      a.box(0,0.73,0,2.38,0.48,5.75,iron).box(0,1.31,-1.71,2.26,0.92,2.26,T.vehicle)
+        .box(0,1.95,-1.47,2.18,0.61,1.63,glass).box(0,2.29,-1.47,2.32,0.13,1.74,T.truck)
+        .box(0,2.46,-1.43,1.23,0.18,0.36,brass).box(0,1.06,1.12,2.24,0.25,3.48,T.vehicle)
+        .box(0,1.49,0.01,1.69,0.7,0.89,iron).box(0,2.08,1.24,0.39,0.38,3.38,brass,-0.44,0,0)
+        .box(0,2.12,2.72,0.07,1.22,0.07,dark).box(0,1.53,2.72,0.25,0.2,0.21,iron);
+      for (const side of [-1,1]) {
+        a.box(side*0.91,1.41,1.19,0.44,0.62,2.8,T.truck).box(side*0.91,1.69,1.19,0.48,0.12,2.85,T.accent)
+          .box(side*0.82,1.28,-2.89,0.37,0.23,0.11,0xffe3a1);
+        for(const z of [-1.95,0.94,2.2]) this.addWheel(cached('wheelT',()=>carriageWheel(1.06,0.4)),side*1.18,0.53,z);
+      }
+      this.body = new THREE.Mesh(a.build(),sharedMat);
+    } else if (v.variant === 'amphibian') {
       const a = new GeoAcc();
       a.box(0,0.66,0.12,2.31,0.82,4.55,T.vehicle)
         .box(0,0.86,-2.12,2.28,0.58,1,T.vehicle,0.4,0,0)
@@ -348,6 +361,7 @@ export class VehicleView {
     }
     // lamps: glowing lenses switched on at night while crewed
     const L: Record<string, number[][]> = { rover: [[0.6, 0.86, -2.13], [-0.6, 0.86, -2.13]], atv: [[0.3, 0.9, -1.14], [-0.3, 0.9, -1.14]], medic: [[0.72, 1.15, -3.26], [-0.72, 1.15, -3.26]], tank: [[1.0, 1.2, -3.8], [-1.0, 1.2, -3.8]], truck: [[0.75, 1.2, -3.66], [-0.75, 1.2, -3.66]], apc: [[1.1, 1.25, -3.25], [-1.1, 1.25, -3.25]], heli: [[0, 0.9, -3.5]], boat: [[0, 2.1, -0.1]] };
+    if (v.variant==='recovery') L.rover=[[-0.82,1.28,-2.96],[0.82,1.28,-2.96]];
     if (v.variant==='amphibian') L.rover=[[-0.79,1.21,-2.39],[0.79,1.21,-2.39]];
     if (v.variant==='sidecar') L.rover=[[-0.45,1,-1.07]];
     const lg = new GeoAcc();

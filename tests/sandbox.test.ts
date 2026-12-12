@@ -92,7 +92,7 @@ test('drivers can board and leave, fuel and controls reset on recovery', () => {
   expect([v.lights,v.doorT,v.fuel]).toEqual([null,0,100]);
 });
 
-for (const transport of ['sidecar','amphibian'] as const) test(transport+' transport carries an AI passenger and drives', () => {
+for (const transport of ['sidecar','recovery','amphibian'] as const) test(transport+' transport carries an AI passenger and drives', () => {
   const m=match(world('valley'),{transport}), p=m.player;
   const buddy=m.teams[p.team].find(s=>s!==p)!;
   m.spawn(p,'hq'); m.spawn(buddy,'hq');
@@ -120,4 +120,18 @@ test('Otter floats in the channel, stays on the bridge, then drives on land', ()
   expect(v.afloat).toBe(false);
   v.pos.copy(start); m.update(0.05);
   expect(v.afloat).toBe(false);
+});
+
+test('Bison tow repairs while parked, follows and disconnects on loss',()=>{
+  const m=match(world('valley'),{transport:'recovery'}),p=m.player;
+  m.spawn(p,'hq');
+  const v=m.vehicles.find(v=>v.variant==='recovery' && v.team===p.team)!;
+  const q=m.vehicles.find(t=>t.team===p.team && t.type==='truck')!;
+  m.enterVehicle(p,v);
+  q.pos.copy(v.pos); q.pos.x+=9; q.hp=100;
+  m.toggleTow(v); expect(v.tow).toBe(q);
+  for (let i=0;i<6;i++) m.update(0.05);
+  expect(q.hp).toBeGreaterThan(104); expect(v.pos.distanceTo(q.pos)).toBeLessThan(9);
+  q.alive=false; q.respawnT=10; m.update(0.05);
+  expect(v.tow).toBeNull();
 });

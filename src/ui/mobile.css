@@ -341,3 +341,5 @@ body.touch {
 .touch:has(#vehHud:not(.hidden)) #hint {
   top:calc(var(--t) + 54px); bottom:auto; width:min(43vw,390px);
 }
+#touch:not(.recovery) .t-m-tow,
+#touch:is(.m-air,.m-vehicle) .t-more :is(.t-m-prone,.t-m-bandage,.t-m-act,.t-m-use,.t-m-drag,.t-m-smoke,.t-m-build,.t-m-rally,.t-m-mode,.t-m-inspect,.t-m-down,.t-m-lean) {display:none}
