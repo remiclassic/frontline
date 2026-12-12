@@ -74,7 +74,7 @@ export const DRILLS: Drill[] = [
     steps: [{ flag: 'ammoBox', text: 'Select the ammunition box and drop one with left mouse' }, { flag: 'resupply', text: 'Fire some rounds, then resupply from the box' }] },
   { id: 'outposts', group: 'Logistics', title: 'Outposts and supplies', area: 'truck',
     brief: 'A supply truck can be turned into a forward outpost: a spawn point for the whole team that needs supplies to keep working. Drive it somewhere useful first in a real battle.',
-    steps: [{ flag: 'enterTruck', text: 'Get into the supply truck with E' }, { flag: 'fob', text: 'Get out, stand near it and build an outpost with B' }, { flag: 'supply', text: 'Unload more supplies into the outpost with B' }] },
+    steps: [{ flag: 'enterTruck', text: 'Get into the supply truck with E' }, { flag: 'fob', text: 'Get out, stand near it and build an outpost with B' }, { flag: 'supply', text: 'Park within 30 m and press B in the driver seat to unload' }] },
   { id: 'driving', group: 'Vehicles', title: 'Driving', area: 'rover',
     brief: 'W and S drive, A and D steer, Space brakes. X changes seat, C switches between the chase and seat cameras. Vehicles are fast but draw fire.',
     steps: [{ flag: 'enter', text: 'Get into the scout car with E' }, { flag: 'drive', text: 'Drive 100 metres' }, { flag: 'seat', text: 'Change camera with C' }, { flag: 'exit', text: 'Stop and get out with E' }] },

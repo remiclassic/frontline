@@ -125,10 +125,9 @@ export class Vehicle {
     this.yaw = this.turretYaw = this.home.yaw;
     this.pitch = this.roll = this.speed = this.steer = this.turretPitch = 0;
     this.lift = this.alt = 0;
-    if (this.convoy) { this.hp = this.spec.hp * 3; this.cargo = 0; }
-    this.hp = this.spec.hp;
+    this.hp = this.spec.hp * (this.convoy ? 3 : 1);
     this.ammo = this.spec.ammo;
-    this.cargo = this.cargoCap;
+    this.cargo = this.convoy ? 0 : this.cargoCap;
     this.mob = this.eqp = 1; this.noBoardT = 0;
     this.ammoCargo = this.spec.cargo > 0 && !this.convoy ? BUILD.truckAmmo : 0;
     this.idleT = 0;

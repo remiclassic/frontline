@@ -276,6 +276,23 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     need(climbed && !p.climbing,'ladder auto-grab after jumping off');
     g.quit(); step(2); return 'lantern and ladder transitions';
   });
+  await check('Unload from a parked truck',()=>{
+    g.startTraining('outposts'); step(6);
+    const m=g.match!, p=m.player, v=m.vehicles.find(q=>q.type==='truck' && q.team===p.team && !q.occupied)!;
+    const h=m.spawnPoints(p.team)[0];
+    for(let i=0;i<24 && !m.fobs.length;i++){
+      const x=h.x+(p.team===0?1:-1)*(117+i*3),z=h.z+(i%3-1)*32;
+      p.pos.set(x,m.terrain.heightAt(x,z),z); p.yaw=0;
+      v.pos.set(x+7,m.terrain.heightAt(x+7,z),z);
+      m.buildFob(p);
+    }
+    need(m.fobs.length>0 && m.enterVehicle(p,v),'no truck or site');
+    step(4); const f=m.fobs[0],before=f.supplies+f.ammo+v.cargo+v.ammoCargo,old=f.supplies;
+    window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',bubbles:true})); step(2);
+    window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB',bubbles:true})); step(2);
+    need(f.supplies>old && f.supplies+f.ammo+v.cargo+v.ammoCargo===before,'delivery lost supplies');
+    g.quit(); step(2); return 'outpost received the driver’s cargo';
+  });
   await check('Tower ascent and descent drill',()=>{
     g.startTraining('roof'); step(5);
     g.input.press('KeyW');

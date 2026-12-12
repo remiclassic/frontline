@@ -561,7 +561,7 @@ export class AISystem {
         s.yaw = d < 30 ? yawTo(a.tx! - s.pos.x, a.tz! - s.pos.z) : v.yaw + 1.57;
         if (job === 'fob' && m.buildFob(s)) v.idleT = 95; // could not build: the truck is recovered to base soon
         const f = m.fobNear(s.team, s.pos.x, s.pos.z, 30);
-        if (f) m.unloadSupplies(s, f);
+        if (f) m.unloadSupplies(s, f, v);
       }
       return;
     }

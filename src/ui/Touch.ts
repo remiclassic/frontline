@@ -61,7 +61,7 @@ const drillLabels: Record<string,string> = {
   view:'Open ••• → Pack and choose Third person', signal:'Use Pack to send a wave, point or cheer',
   dragStart:'Tap Drag', drag:'Move 8 m and tap Drag again', optic:'Select the optic and hold Aim',
   spot:'Tap Spot in •••', ping:'Tap Spot in •••', scope:'Hold Aim', enter:'Tap Use',
-  enterTruck:'Tap Use beside the truck', fob:'Tap Build near the truck', supply:'Tap Build to unload supplies',
+  enterTruck:'Tap Use beside the truck', fob:'Tap Build near the truck', supply:'Park within 30 m and tap ••• → Unload in the driver seat',
   seat:'Tap Camera', exit:'Stop and tap Exit', enterHeli:'Tap Use beside the helicopter',
   lift:'Tap Drag, then Carry', aboard:'Move to the Haven and tap Load',
   summit:'Push the stick forward to climb', backDown:'Tap Use at the top, then pull back',
@@ -379,6 +379,10 @@ export class TouchControls {
       label('crouch',p?.vehicle ? 'CAMERA' : 'CROUCH');
     }
     const rig=p?.vehicle;
+    const cargo=rig?.type==='truck' && !rig.convoy && p?.seat===0;
+    this.root.classList.toggle('delivery',cargo);
+    const build=this.btns.get('m-build'), label=cargo?'UNLOAD':'BUILD';
+    if (build && build.textContent!==label) { build.textContent=label; build.setAttribute('aria-label',label); }
     const tow=rig?.variant==='recovery';
     const request=rig && rig.spec.move==='ground' && !rig.railLength && (rig.mob<0.6 || rig.hp<rig.spec.hp*0.6) &&
       m?.vehicles.some(t=>t.alive && t.team===rig.team && t.variant==='recovery');

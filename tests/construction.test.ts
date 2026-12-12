@@ -165,3 +165,23 @@ describe('construction and the two resources', () => {
     cleanup(w, m2);
   });
 });
+
+it('a parked driver can deliver the remaining resource without draining another truck',()=>{
+  seed(3);
+  const m=match(world('valley'),{teamSize:6}),f=outpost(m),p=m.player;
+  const v=m.vehicles.find(v=>v.type==='truck' && v.team===p.team)!;
+  const other=m.vehicles.find(q=>q.type==='truck' && q!==v)!;
+  other.team=p.team; other.pos.set(f.x,f.y,f.z);
+  const reserve=other.ammoCargo;
+  v.cargo=0; v.ammoCargo=16; f.ammo=BUILD.fobAmmo-10;
+  expect(m.enterVehicle(p,v)).toBe(true);
+  v.speed=2; expect(m.unloadSupplies(p,f)).toMatch(/Park/);
+  expect(v.ammoCargo).toBe(16);
+  v.speed=0; m.switchSeat(p); expect(m.unloadSupplies(p,f)).toMatch(/driver/);
+  m.exitVehicle(p); m.enterVehicle(p,v);
+  const earned=p.logistics;
+  expect(m.unloadSupplies(p,f)).toBe('');
+  expect(v.ammoCargo).toBe(6); expect(f.ammo).toBe(BUILD.fobAmmo);
+  expect(p.logistics-earned).toBe(10); expect(other.ammoCargo).toBe(reserve);
+  expect(m.unloadSupplies(p,f)).not.toBe(''); expect(v.ammoCargo).toBe(6);
+});

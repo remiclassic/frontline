@@ -420,7 +420,7 @@ export class PlayerController {
     if (on && inp.hit('KeyV')) { const err = m.placeRally(s); if (err) m.notice(err); }
     if (on && inp.hit('KeyY')) this.spot(s);
     const fob = m.fobNear(s.team, s.pos.x, s.pos.z, 12);
-    const truck = m.supplyTruck(s.team, s.pos.x, s.pos.z, 1, 25);
+    const truck = fob ? m.deliveryTruck(fob) : m.supplyTruck(s.team, s.pos.x, s.pos.z, 1, 25);
     if (fob && truck && (fob.supplies < 600 || fob.ammo < BUILD.fobAmmo) && truck.cargo + truck.ammoCargo > 0) this.prompt = `[B] Unload ${Math.round(truck.cargo)} construction and ${Math.round(truck.ammoCargo)} ammunition into the outpost`;
     else if (!fob && truck && truck.cargo >= 150 && Math.hypot(s.pos.x - truck.pos.x, s.pos.z - truck.pos.z) < 12 && Math.hypot(s.pos.x - HQ[s.team].x, s.pos.z - HQ[s.team].z) > 90) this.prompt = '[B] Build outpost here (150 supplies)';
     const bm = this.build;
@@ -629,6 +629,15 @@ export class PlayerController {
       }
       if (on && inp.hit('KeyL')) { const n = m.dismountPassengers(v); m.notice(n ? `${n} passenger${n === 1 ? '' : 's'} getting out` : v.spec.move === 'air' && v.alt > 3.5 ? 'Land first' : 'Nobody to let out'); }
       this.prompt = v.spec.move === 'air' ? (v.alt > 3.5 ? '[Space] Climb · [Ctrl] Descend · land to let soldiers out' : '[E] Exit · [Space] Climb · [Ctrl] Descend · W/S fly · A/D turn') : v.spec.gun ? '[E] Exit · [X] Switch seat · [LMB] Fire cannon' : v.spec.heal ? '[E] Exit · [X] Switch seat · Park to heal and revive nearby soldiers' : v.type === 'truck' ? `[E] Exit · [X] Switch seat · Cargo ${Math.round(v.cargo)}/${v.spec.cargo}` : '[E] Exit · [X] Switch seat';
+      if (v.type==='truck' && !v.convoy) {
+        const site=m.fobNear(s.team,v.pos.x,v.pos.z,30);
+        if (site && m.deliveryTruck(site,v)) this.prompt='[B] Unload at outpost · [Space] Brake · [E] Exit';
+        if (on && inp.hit('KeyB')) {
+          const error=site?m.unloadSupplies(s,site):'Drive within 30 m of a friendly outpost';
+          if (error) m.notice(error);
+          else { m.notice('Supplies delivered',true); m.ev.emit('place'); }
+        }
+      }
       if (v.railLength) this.prompt='[W/S] Follow rail · first delivery +5 tickets · [E] Exit';
       if (v.variant==='recovery') {
         if (on && inp.hit('KeyR')) m.notice(m.toggleTow(v));

@@ -11,3 +11,7 @@ The seeded Valley integration starts 101 m from HQ and drives toward a disabled 
 ## Haven
 
 The new [Haven evacuation drill](phase8b/haven.png) starts beside a patient facing a parked medical vehicle. The automated browser check uses J, E, forward movement and E again, then observes recovery and discharge. Touch buttons are labeled Drag, Carry and Load by state. Test seat availability and unloading while moving with a real controller and a real phone.
+
+## Parked delivery
+
+Drivers can park within 30 m of a friendly outpost and use B or More → Unload. Dismounted delivery remains available. Only deficits transfer. The driver and the AI errand specify their truck, preventing a nearer parked truck from losing cargo. Cargo can contain just one resource. The test covers moving, passenger, duplicate, excess stock and another closer truck. A separate browser check creates a training outpost, enters a truck and presses B to confirm stock conservation. Convoy reset now preserves the mission durability multiplier and zero stock.

@@ -17,3 +17,14 @@ Tests exercise gallery ascent, treatment and exit, bridge links and resets, dama
 [Current results](phase8b/siege-current.json) come from the command above. Six short 6v6 rounds now all ended with the defenders holding. The 12 longer 12v12 rounds pair each map and seed with the idle player on each side. The nominal side count includes that slot. Limit eight minutes. Attackers won 7 of 12, including 3 of 4 Oakheart, 2 of 4 Frostwatch and 2 of 4 Sunstone. Attackers won 6 of 6 with the idle player defending and 1 of 6 with the idle player attacking. The navigation recovery counter reached 16 on Frostwatch seed 124 with the idle player defending. These counts include recoverable stalls.
 
 Both match length and team size differ between series. The asymmetry is large enough to avoid changing rules on this evidence. A better next comparison would assign an active autonomous leader to both sides. For a manual check, play Frostwatch at 12 per side and watch the courtyard transition, the two narrow landings and the high keep.
+
+## Full-roster comparison
+
+The same script now runs 42 rounds. Filter `full: false` for the 18 idle-slot trials above. The extra 24 assign an AIBrain to the player slot, turn off its player flag, hand squad planning to the commander and equalize bot difficulty multipliers. The reference player team still influences roster creation and some decisions. The original team and seed fields allow comparisons. No human drove these sessions.
+
+|Active bots per side and time cap|Oakheart attack wins|Frostwatch attack wins|Sunstone attack wins|
+|---|---:|---:|---:|
+|6, three minutes|1/4|0/4|2/4|
+|12, eight minutes|3/4|1/4|2/4|
+
+Both outcomes occurred in longer games on each map. The full-roster comparison reduces the idle-slot bias and still leaves Frostwatch worth a longer review. Four rounds per cell are too few to infer a reliable win probability. The script records local navigation recoveries, revives and vehicle utilization. This sample predates the parked cargo delivery revision.

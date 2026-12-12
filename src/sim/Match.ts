@@ -1602,11 +1602,27 @@ export class Match {
     return '';
   }
   /** Move a nearby truck's cargo into an outpost. Returns '' or the reason it failed. */
-  unloadSupplies(s: Soldier, f: Fob): string {
-    const truck = this.supplyTruck(s.team, f.x, f.z, 1, 30);
+  deliveryTruck(f:Fob,selected?:Vehicle) {
+    let best:Vehicle|undefined, dist=30*30;
+    for(const v of this.vehicles) {
+      if ((selected && v!==selected) || !v.alive || v.team!==f.team || v.type!=='truck' || v.convoy) continue;
+      if (!(v.cargo>0 && f.supplies<FOB_MAX_SUPPLY || v.ammoCargo>0 && f.ammo<BUILD.fobAmmo)) continue;
+      const d=(v.pos.x-f.x)**2+(v.pos.z-f.z)**2;
+      if (d<dist) { best=v; dist=d; }
+    }
+    return best;
+  }
+
+  unloadSupplies(s: Soldier, f: Fob, selected?:Vehicle): string {
+    if (f.team!==s.team || !this.fobs.includes(f)) return 'Outpost unavailable';
+    if (s.vehicle && s.vehicle.driver!==s) return 'Ask the driver to unload';
+    if (f.supplies>=FOB_MAX_SUPPLY && f.ammo>=BUILD.fobAmmo) return 'Outpost is fully stocked';
+    const truck = this.deliveryTruck(f,s.vehicle??selected);
+    if (truck && Math.abs(truck.speed)>=1) return 'Park to unload';
     if (!truck) return 'Bring a loaded supply truck within 30 m';
     const nc = Math.max(0, Math.min(truck.cargo, FOB_MAX_SUPPLY - f.supplies)), na = Math.max(0, Math.min(truck.ammoCargo, BUILD.fobAmmo - f.ammo)), n = nc + na;
     if (n <= 0) return truck.cargo + truck.ammoCargo <= 0 ? 'The truck is empty' : 'Outpost is fully stocked';
+    truck.doorT=1.2;
     truck.cargo -= nc; f.supplies += nc; truck.ammoCargo -= na; f.ammo += na;
     const pts = Math.round(n * 0.8);
     s.logistics += n; s.score += pts;

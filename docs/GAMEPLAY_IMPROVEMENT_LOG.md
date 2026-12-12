@@ -31,3 +31,9 @@ Full check passed 457 tests and production build. Chrome WebGPU and forced WebGL
 A lookout held position after climbing, preventing treatment. The first browser test then found an obstructed tower approach. Moved ladders to the facade, cleared crates, shifted the keep annex and checked every bastion approach. Added explicit roof targets, controlled descent and treatment reach checks. Training now teaches [ascent and descent](phase8b/lookout.png), [Haven evacuation](phase8b/haven.png) and manual bridge operation. Touch text reflects the current action. Both screenshots were captured in Chrome at 806×336. The Haven view was angled down after the patient fell outside the initial frame.
 
 Full check passed 460 tests in 40 files and Vite. Both browser backends passed 34/34 after the clearance fix. Eighteen seeded simulation rounds completed. See CASTLE_SIEGE_VALIDATION.md for the idle-side bias. Open questions include long-session traversal queues, player comfort, mobile performance and paired full-roster balance.
+
+## 7 · Cargo integrity and full-roster simulations
+
+The supply selector ignored trucks with only one remaining resource. The driver and AI now unload the selected truck. A parked driver can deliver without leaving the cab. The test issued B in a real browser, with separate simulation checks for movement, passenger role, excess cargo, a second truck and conservation. A convoy reset bug was also corrected.
+
+Full check passed 461 tests across 40 files and the production build. Both Chrome WebGPU and WebGL 2 passed 35/35 scripted checks. Separate touch emulation tapped Drag, Carry, Release and Open on real review scenes at 640×320, 806×336 and 932×430. Repeated 640×320 after resolving a favicon 404. No physical device. The expanded Castle Siege comparison ran 42 rounds before the cargo fix, including 24 fully staffed by bots. See the castle report. Next priorities include long-duration navigation and broader controller testing.

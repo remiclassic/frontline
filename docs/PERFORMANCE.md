@@ -372,3 +372,7 @@ Chrome headless, WebGPU, reported NVIDIA Lovelace. Review scene Oakheart Siege w
 |50|0.6695|2.224|0.6274|0.0242|0.0009|
 
 These are short-run diagnostics. The 45 rows cover infantry, settlement, fleet, destruction, Siege, combined activity, upstairs rescue, Haven care and Bison pickup. Both indoor and recovery fixtures recorded a completed task at each size. Heap deltas include GC and cannot establish leak freedom.
+
+### Reproduction note
+
+The review page 404 was traced to /favicon.ico in Chrome. The page now links the existing icon.svg. The measured series above predates the later roof and cargo adjustments. The build check and browser self-tests were repeated after those adjustments.
