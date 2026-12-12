@@ -1,13 +1,31 @@
 import { MAT_WOOD, type Collider, type ColliderWorld } from './Colliders';
 
-export interface Door { id: number; x: number; y: number; z: number; yaw: number; w: number; h: number; open: boolean; /** 0 closed .. 1 open, for drawing */ swing: number; autoT: number; col: Collider | null; }
+export interface Door { broken?: boolean; id: number; x: number; y: number; z: number; yaw: number; w: number; h: number; open: boolean; /** 0 closed .. 1 open, for drawing */ swing: number; autoT: number; col: Collider | null; }
 export interface Pane { id: number; x: number; y: number; z: number; yaw: number; w: number; h: number; broken: boolean; }
 /** yaw is the direction the climber faces. */
 export interface Ladder { x: number; z: number; yaw: number; y0: number; y1: number; }
 export interface Breakable { id: number; kind: 'fence' | 'barrel'; x: number; y: number; z: number; yaw: number; len: number; color: number; alive: boolean; col: Collider | null; }
 
 /** The parts of a battlefield that change during a match. Built with the map, reset at the start of every match. */
+export interface Section {
+  id: number; kind: 'wall' | 'house' | 'crate' | 'gate';
+  x:number; y:number; z:number; yaw:number; w:number; h:number; d:number; color:number;
+  stage:number; col:Collider|null; nav?:number[];
+}
+
 export class DynamicWorld {
+  sections: Section[] = [];
+  section(col: ColliderWorld, kind: Section['kind'], x:number, y:number, z:number, yaw:number, w:number,h:number,d:number,color:number) {
+    const part: Section = {id:this.sections.length,kind,x,y,z,yaw,w,h,d,color,stage:0,col:null};
+    this.sections.push(part);
+    this.setStage(col, part, 0);
+    return part;
+  }
+  setStage(world: ColliderWorld, b: Section, stage: number) {
+    if (b.col) world.remove(b.col);
+    b.stage = stage;
+    b.col = stage === 3 ? null : world.addBox(b.x,b.z,b.w/2,b.d/2,b.yaw,b.y,b.y+b.h*(stage===2?0.42:stage===1?0.85:1),b.kind==='crate'||b.kind==='gate'?MAT_WOOD:0);
+  }
   doors: Door[] = [];
   panes: Pane[] = [];
   ladders: Ladder[] = [];
@@ -15,7 +33,7 @@ export class DynamicWorld {
   /** bumped whenever something changes that vehicles need to route around */
   navDirty = false;
 
-  clear() { this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
+  clear() { this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
 
   private doorCol(col: ColliderWorld, d: Door) { return col.addBox(d.x, d.z, d.w / 2, 0.07, d.yaw, d.y, d.y + d.h, MAT_WOOD); }
   private breakCol(col: ColliderWorld, b: Breakable) {
@@ -50,6 +68,11 @@ export class DynamicWorld {
   /** Put everything back the way the map was built. Returns true when anything had changed. */
   reset(col: ColliderWorld): boolean {
     let changed = false;
+    for (const b of this.sections) {
+      b.nav = undefined;
+      if (b.stage) { this.setStage(col,b,0); changed=true; }
+    }
+    for (const d of this.doors) d.broken=false;
     for (const p of this.panes) p.broken = false;
     for (const b of this.breakables) if (!b.alive) { b.alive = true; b.col = this.breakCol(col, b); changed = true; }
     for (const d of this.doors) { const open = ((d.id * 7) % 10) < 4; this.setDoor(col, d, open); d.swing = open ? 1 : 0; d.autoT = 0; }

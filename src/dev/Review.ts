@@ -66,6 +66,14 @@ async function landscape() {
     if (scene === 'play') {
       game.deploy();
       if (params.has('third') || params.has('swim')) game.pc!.thirdPerson = true;
+      if (params.has('rubble')) {
+        const m=game.match!, wall=m.dyn.sections.filter(q=>q.kind==='wall'), b=wall[3];
+        if(b) {
+          m.player.pos.set(b.x,m.terrain.heightAt(b.x,b.z+6),b.z+6);
+          game.pc!.yaw=0;
+          wall.slice(1,5).forEach((part,i)=>m.damageSection(part,[1,2,3,2][i]));
+        }
+      }
       if (params.has('carry')) {
         const m=game.match!, p=m.player, t=m.teams[p.team].find(q=>q!==p)!;
         if(!t.spawnCount) m.spawn(t,'hq');

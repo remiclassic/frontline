@@ -143,6 +143,14 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     return count+' cells refreshed';
   });
 
+  await check('Modular wall damage', () => {
+    battle('valley',6); g.deploy(); step(3);
+    const m=g.match!, b=m.dyn.sections.find(q=>q.kind==='wall')!;
+    m.damageSection(b); step(2); need(b.stage===1, 'first stage');
+    m.damageSection(b,2); step(4); need(!b.col && !m.nav.pending, 'clearance not refreshed');
+    g.quit(); step(2); return 'damage, rubble and local clearance';
+  });
+
   await check('Quick Play deploys in one step', () => {
     const rec = g.recommended();
     g.quickPlay(); step(20);

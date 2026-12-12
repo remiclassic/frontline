@@ -146,7 +146,14 @@ export class WorldBuilder {
     f.box(0, -0.8, 0, w + 0.4, 0.86, d + 0.4, 0x77726a, false);
     f.box(0, 0.02, 0, w - 0.2, 0.05, d - 0.2, 0x6f6458, false);
     const rearHeight = wh();
-    f.box(0, 0, d / 2 - t / 2, w, rearHeight, t, wall, true, mat);
+    if (!ruin && w >= 5 && h <= 5 && mat !== MAT_METAL) {
+      // Leave the corners and lintel in place when a rear bay falls.
+      const bay = Math.min(3.6, w*0.55), side=(w-bay)/2, z0=(d-t)/2, bh=Math.min(h,2.65);
+      for (const sign of [-1,1]) f.box(sign*(w+bay)/4,0,z0,side,bh,t,wall,true,mat);
+      if (h>bh) f.box(0,bh,z0,w,h-bh,t,wall,true,mat);
+      const [bx,bz]=f.w(0,z0);
+      this.dyn.section(this.col,'house',bx,f.y0,bz,yaw,bay,bh,t,wall);
+    } else f.box(0, 0, d / 2 - t / 2, w, rearHeight, t, wall, true, mat);
     if (ruin) {
       for (let i = 0; i < 11; i++) {
         const r = hash2(i, Math.round(x), Math.round(z));
@@ -423,12 +430,12 @@ export class WorldBuilder {
 
   stoneWall(x1: number, z1: number, x2: number, z2: number, hgt = 1.05) {
     this.lineSegs(x1, z1, x2, z2, 2.2, (x, z, y, yaw, len, i) => {
-      this.box(x, y - 0.2, z, len + 0.05, hgt + 0.2 + (hash2(i, Math.round(x), 4) - 0.5) * 0.25, 0.5, yaw, i & 1 ? 0x9a958a : 0x8d887e, true);
+      this.dyn.section(this.col,'wall',x,y-0.2,z,yaw,len+0.05,hgt+0.2+(hash2(i,Math.round(x),4)-0.5)*0.25,0.5,i&1?0x9a958a:0x8d887e);
     });
   }
 
   barrier(x: number, z: number, yaw: number) {
-    this.box(x, this.h(x, z) - 0.1, z, 3, 1.0, 0.55, yaw, CONCRETE, true);
+    this.dyn.section(this.col,'wall',x,this.h(x,z)-0.1,z,yaw,3,1,0.55,CONCRETE);
   }
 
   tower(x: number, z: number, yaw: number) {
@@ -545,7 +552,12 @@ export class WorldBuilder {
   crates(x: number, z: number, n = 3) {
     for (let i = 0; i < n; i++) {
       const cx = x + this.r(-1.4, 1.4), cz = z + this.r(-1.4, 1.4), s = this.r(0.8, 1.2);
-      const f = this.frame(cx, cz, this.r(0, 1.5)), green = this.rng() < 0.5;
+      const yaw = this.r(0,1.5);
+      if (i === 0) {
+        this.dyn.section(this.col,'crate',cx,this.h(cx,cz)-0.05,cz,yaw,s,s,s,this.rng()<0.5?0x606949:WOOD);
+        continue;
+      }
+      const f = this.frame(cx, cz, yaw), green = this.rng() < 0.5;
       f.box(0,-0.05,0,s,s,s,green ? 0x606949 : WOOD,true,MAT_WOOD);
       f.box(0,s-0.17,0,s+0.046,0.14,s+0.046,green ? 0x818761 : 0xa97a4b,false);
       for (const u of [-1,1]) {

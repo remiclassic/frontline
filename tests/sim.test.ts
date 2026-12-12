@@ -160,7 +160,12 @@ describe('rules', () => {
     const n = w.col.all.length + open();
     for (let i = 0; i < 3; i++) { seed(20 + i); const m = match(w); run(m, 90); cleanup(w, m); }
     // fences and barrels smashed in the last match, and doors left open, stay that way until the next one starts and resets them
-    expect(w.col.all.length + open() + w.builder.dyn.breakables.filter((b) => !b.alive).length).toBe(n);
+    expect(w.col.all.length + open() + w.builder.dyn.breakables.filter((b) => !b.alive).length
+      + w.builder.dyn.sections.filter(b => b.stage === 3).length).toBe(n);
+    const fresh = match(w);
+    expect(w.col.all.length + open()).toBe(n);
+    expect(w.builder.dyn.sections.every(b => b.stage === 0 && b.col)).toBe(true);
+    cleanup(w, fresh);
   });
 
   test('destroyed vehicles come back at their bay', () => {

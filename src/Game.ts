@@ -626,6 +626,15 @@ export class Game {
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, this.career.data.look);
     this.dynProps?.sync();
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
+    m.ev.on('section', (b: import('./world/Dynamic').Section) => {
+      this.dynProps?.section(b);
+      const dist=Math.hypot(b.x-this.gr.camera.position.x,b.z-this.gr.camera.position.z);
+      if (dist<80) {
+        this.effects.debris(b.x,b.y+b.h/2,b.z,b.color,this.input.touchMode ? 3 : 7);
+        this.audio.smash(b.x,b.y,b.z,false);
+      }
+      if (dist<10) this.ui.note(['','Structure damaged','Partial collapse','Section cleared'][b.stage]);
+    });
     m.ev.on('propBreak', (b: Breakable) => { this.dynProps?.breakProp(b); this.effects.debris(b.x, b.y + 0.6, b.z, b.kind === 'fence' ? 0x8a6b45 : b.color, 7); this.audio.smash(b.x, b.y, b.z, b.kind === 'barrel'); });
     m.ev.on('paneBreak', (p: Pane) => { this.dynProps?.breakPane(p); this.effects.debris(p.x, p.y + p.h / 2, p.z, 0xcfe8f2, 9, 0.07); this.audio.glass(p.x, p.y, p.z); });
     m.ev.on('door', (e: { d: Door }) => this.audio.door(e.d.x, e.d.y + 1, e.d.z));

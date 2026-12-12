@@ -62,3 +62,19 @@ test('localized vehicle clearance agrees with a fresh bake through a live edit',
   const edited=sample(); nav.bakeVehicleGrid(m.col.all,y);
   expect(edited).toEqual(sample());
 });
+test('section damage updates collision, persists for the round and resets',()=>{
+  const w=world('valley'), m=match(w);
+  const b=m.dyn.sections.find(q=>q.kind==='house')!, initial=b.col!;
+  m.battle.destruction=false; m.damageSection(b);
+  expect(b.col).toBe(initial);
+  m.battle.destruction=true;
+  for(let i=1;i<=3;i++) {
+    m.damageSection(b); expect(b.stage).toBe(i);
+    expect(m.col.all.includes(initial)).toBe(false);
+  }
+  expect(b.col).toBeNull();
+  m.update(0.05);
+  const next=match(w);
+  expect(next.dyn.sections[b.id].stage).toBe(0);
+  expect(b.col).toBeTruthy();
+});

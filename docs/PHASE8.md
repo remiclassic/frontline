@@ -23,3 +23,9 @@ J starts a drag. E lifts the patient or transfers them to a parked friendly Have
 ## Local navigation
 
 Collider edits enqueue cells through the existing spatial hash. Up to 64 cells per simulation tick are recomputed with the same margins as the full vehicle bake. Construction still applies counted infantry blockers immediately. Vehicles and soldiers check active paths after revisions. F3 shows refreshed cells, invalidation count and stuck labels. A regression compares a local edit and removal with a fresh bake. Passed 380 tests, type check, build and 22 browser checks. The pack review exposed one stale frame of touch controls, so pause now clears them immediately. Building interiors remain coarse, without a continuous multilevel mesh.
+
+## 5–6 · Section damage
+
+Custom Battle can disable structural damage. Rear bays of small houses, selected walls, barriers and crates use four stages and shared instanced fragments. Broken doors stay open. Vehicle clearance refreshes locally. Coarse infantry footprints of houses remain, so a new breach is not yet an AI entrance. Roofs, window and shutter damage, bridge loss, trees, hazards and new furniture are outstanding.
+
+381 tests, typecheck and build passed. The cleanup test now counts absent destroyed sections and verifies the fresh match actually restores all sections and the collider total. 23/23 WebGL 2 browser checks. Stepped rubble view at low quality, 806×336, 99 calls and 208260 triangles.

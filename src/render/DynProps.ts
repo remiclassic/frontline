@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { UNIT, release } from '../world/Geo';
 
 const solid = new THREE.MeshLambertMaterial();
-import type { DynamicWorld, Breakable, Pane } from '../world/Dynamic';
+import type { DynamicWorld, Breakable, Pane, Section } from '../world/Dynamic';
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const WOOD_D = 0x5a4632;
@@ -10,6 +10,7 @@ const WOOD_D = 0x5a4632;
 /** Draws the changeable parts of the map: doors that swing, glass that breaks, fences and barrels that can be flattened. */
 export class DynProps {
   private group = new THREE.Group();
+  private masonry: THREE.InstancedMesh | null = null;
   private boxes: THREE.InstancedMesh | null = null;
   private cyls: THREE.InstancedMesh | null = null;
   private glass: THREE.InstancedMesh | null = null;
@@ -21,6 +22,11 @@ export class DynProps {
 
   constructor(scene: THREE.Scene, private dyn: DynamicWorld) {
     scene.add(this.group);
+    if (dyn.sections.length) {
+      this.masonry=new THREE.InstancedMesh(UNIT.box,solid,dyn.sections.length*4);
+      this.masonry.castShadow=this.masonry.receiveShadow=true;
+      this.group.add(this.masonry);
+    }
     const fences = dyn.breakables.filter((b) => b.kind === 'fence'), barrels = dyn.breakables.filter((b) => b.kind === 'barrel');
     if (fences.length) {
       this.boxes = new THREE.InstancedMesh(UNIT.box, solid, fences.length * 3);
@@ -43,11 +49,38 @@ export class DynProps {
     mesh.setColorAt(i, this.c.set(color));
   }
 
+  /** Four fixed slots per bay. No allocations, sorting or physics on idle frames. */
+  section(b:Section) {
+    const mesh=this.masonry;
+    if (!mesh) return;
+    const base=b.id*4, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
+    const h=b.h*(b.stage===2?0.42:b.stage===1?0.85:1);
+    const wood=b.kind==='gate' || b.kind==='crate';
+    if (b.stage===3) {
+      for(let i=0;i<4;i++) {
+        const x=b.w*(i-1.5)*0.24, z=Math.sin(b.id*7+i*5)*0.39;
+        this.set(mesh,base+i,b.x+c*x+s*z,b.y+0.12+(i%2)*0.06,b.z-s*x+c*z,b.w*0.26,0.23+i*0.05,b.d*0.83,b.yaw+z,i===0?0x62574b:b.color);
+      }
+    } else {
+      this.set(mesh,base,b.x,b.y+h*0.47,b.z,b.w,h*0.94,b.d,b.yaw,b.color);
+      this.set(mesh,base+1,b.x,b.y+h*0.97,b.z,b.w+0.03,h*0.07,b.d+0.045,b.yaw,wood?0x9b754e:0xb9ab92);
+      for(let i=0;i<2;i++){
+        const k=base+2+i, x=(i?1:-1)*b.w*0.32;
+        if (wood) this.set(mesh,k,b.x+c*x,b.y+h/2,b.z-s*x,0.08,h,b.d+0.06,b.yaw,0x483931);
+        else if (b.stage) this.set(mesh,k,b.x+c*x,b.y+h+0.045,b.z-s*x,b.w*(i?0.25:0.34),0.16,b.d,b.yaw,0x867668);
+        else mesh.setMatrixAt(k,ZERO);
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+  }
+
   /** Redraw everything from the current state (start of a match). */
   sync() {
     const dyn = this.dyn;
     let fi = 0, bi = 0;
     this.slot.clear();
+    for(const b of dyn.sections) this.section(b);
     for (const b of dyn.breakables) {
       if (b.kind === 'fence' && this.boxes) {
         this.slot.set(b.id, fi);
@@ -83,6 +116,10 @@ export class DynProps {
     if (!mesh) return;
     let dirty = false;
     for (const d of this.dyn.doors) {
+      if (d.broken) {
+        if(this.doorSwing[d.id]!==-2) { mesh.setMatrixAt(d.id,ZERO); this.doorSwing[d.id]=-2; dirty=true; }
+        continue;
+      }
       if (Math.abs(this.doorSwing[d.id] - d.swing) < 0.002) continue;
       this.doorSwing[d.id] = d.swing;
       const hx = d.x - Math.cos(d.yaw) * d.w / 2, hz = d.z + Math.sin(d.yaw) * d.w / 2;
@@ -97,6 +134,6 @@ export class DynProps {
     this.group.removeFromParent();
     release(this.group);
     this.glass?.material && (this.glass.material as THREE.Material).dispose();
-    for (const m of [this.boxes, this.cyls, this.glass, this.doors]) m?.dispose();
+    for (const m of [this.boxes, this.cyls, this.glass, this.doors, this.masonry]) m?.dispose();
   }
 }

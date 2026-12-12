@@ -193,6 +193,7 @@ export interface BattleConfig {
   /** multiplies the time a destroyed vehicle takes to come back (0.5 fast, 1 normal, 2 slow) */
   vehicleRespawn?: number;
   /** losing a vehicle costs its team the vehicle's ticket value */
+  destruction?: boolean;
   vehicleTickets?: boolean;
   /** cap specialist roles per squad (one leader, one marksman, …) */
   roleLimits?: boolean;
@@ -210,7 +211,7 @@ export interface BattleConfig {
 
 export const DEFAULT_BATTLE: BattleConfig = {
   map: 'valley', mode: 'conquest', teamSize: 12, difficulty: 'normal', weather: 'clear', time: 'afternoon',
-  minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, roleLimits: false, squadSize: 0, vehicleRespawn: 1, vehicleTickets: false, events: true, seed: 0, layer: '', battlegroups: ['combined', 'combined'], factions: ['nwc', 'mdp'],
+  minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, roleLimits: false, squadSize: 0, vehicleRespawn: 1, vehicleTickets: false, destruction: true, events: true, seed: 0, layer: '', battlegroups: ['combined', 'combined'], factions: ['nwc', 'mdp'],
 };
 
 /**

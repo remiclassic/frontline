@@ -15,7 +15,7 @@ import { Vehicle, COMP, compState, type VehicleType } from './Vehicle';
 import { AIBrain, AISystem, type OrderType } from './AI';
 import { Commander } from './Commander';
 import { RULES, standardVerdict, type ModeRules, type ConvoyState, type SurvivalState, type TerritoryState } from './Modes';
-import { DynamicWorld, type Door, type Pane } from '../world/Dynamic';
+import { DynamicWorld, type Door, type Pane, type Section } from '../world/Dynamic';
 import { BattleEvents } from './Events';
 import { scaleFor, scaleVehicles, type ScalePlan } from './Scale';
 
@@ -880,6 +880,15 @@ export class Match {
       if (owner && owner !== s) this.ev.emit('hit', { attacker: owner, target: s, head: false, killed });
     }
     for (const p of this.dyn.panes) if (!p.broken && Math.hypot(p.x - x, p.y - y, p.z - z) < radius * 1.6) this.breakPane(p);
+    if (this.battle.destruction !== false) {
+      for (const b of this.dyn.sections) {
+        const distance = Math.hypot(b.x-x,b.y+b.h/2-y,b.z-z);
+        if (distance < radius + b.w*0.25) this.damageSection(b, distance < radius*0.45 ? 3 : 1);
+      }
+      for (const d of this.dyn.doors) if (!d.broken && Math.hypot(d.x-x,d.y-y,d.z-z)<radius*0.6) {
+        this.dyn.setDoor(this.col,d,true); d.broken=true; d.autoT=0; this.ev.emit('door',{d,by:null});
+      }
+    }
     for (const b of this.dyn.breakables) if (b.alive && Math.hypot(b.x - x, b.y + 0.5 - y, b.z - z) < radius * 0.75 + b.len * 0.4) this.breakProp(b);
     for (const v of this.vehicles) {
       if (!v.alive || (owner && v.team === owner.team)) continue;
@@ -914,6 +923,13 @@ export class Match {
     p.broken = true;
     this.ev.emit('paneBreak', p);
   }
+  damageSection(b:Section, levels=1) {
+    if (this.battle.destruction === false || b.stage===3 || !Number.isFinite(levels) || levels<1) return;
+    this.dyn.setStage(this.col,b,Math.min(3,b.stage+Math.floor(levels)));
+    if (b.stage>=2 && b.nav) { this.nav.removeDynamic(b.nav); b.nav=undefined; }
+    this.dyn.navDirty=true;
+    this.ev.emit('section',b);
+  }
   breakProp(b: import('../world/Dynamic').Breakable) {
     if (!b.alive) return;
     this.dyn.destroy(this.col, b);
@@ -921,11 +937,12 @@ export class Match {
   }
   doorNear(x: number, z: number, r: number): Door | null {
     let best: Door | null = null, bd = r;
-    for (const d of this.dyn.doors) { const q = Math.hypot(d.x - x, d.z - z); if (q < bd) { bd = q; best = d; } }
+    for (const d of this.dyn.doors) { if(d.broken) continue; const q = Math.hypot(d.x - x, d.z - z); if (q < bd) { bd = q; best = d; } }
     return best;
   }
   /** Open or close a door. A door will not close on somebody standing in the doorway. */
   toggleDoor(d: Door, by: Soldier | null): boolean {
+    if (d.broken) return false;
     if (d.open) for (const s of this.soldiers) if (s.state !== 'dead' && !s.vehicle && Math.hypot(s.pos.x - d.x, s.pos.z - d.z) < 0.75) return false;
     this.dyn.setDoor(this.col, d, !d.open);
     d.autoT = 0;
