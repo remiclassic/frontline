@@ -138,3 +138,41 @@ test('field recovery drives a disabled transport back toward service',()=>{
   expect(hooked).toBe(true); expect(q.pos.x-h.x).toBeLessThan(83);
   expect(q.mob).toBeGreaterThanOrEqual(0.75); expect(q.requested).toBe(false);
 });
+
+test('wreck collision and local navigation expire on respawn or map reuse',()=>{
+  seed(905);
+  const w=world('valley',undefined,true),m=match(w,{events:false});
+  const v=m.vehicles.find(v=>v.type==='truck')!;
+  const {x,z}=v.pos;
+  m.damageVehicle(v,1e5,null);
+  const block=m.dyn.wrecks.get(v.id)!;
+  expect(w.col.all).toContain(block.col); run(m,0.6);
+  expect(m.nav.vehicleBlocked(x,z)).toBe(true);
+  v.respawnT=0.01; run(m,0.6);
+  expect(v.alive).toBe(true); expect(w.col.all).not.toContain(block.col);
+  expect(m.dyn.wrecks.size).toBe(0);
+  m.damageVehicle(v,1e5,null);
+  const again=m.dyn.wrecks.get(v.id)!;
+  cleanup(w,m); const next=match(w);
+  expect(next.dyn.wrecks.size).toBe(0); expect(w.col.all).not.toContain(again.col);
+});
+
+test.each(['oakheart','sunstone','frostwatch'])('%s safe gate cycle preserves prior damage and cannot seal a route',id=>{
+  const m=match(world(id,undefined,true),{mode:'siege',events:false}),p=m.player;
+  m.spawn(p,'hq');
+  const deck=m.dyn.bridges[0],b=deck.gate!;
+  p.pos.set(b.x+Math.cos(b.yaw)*(b.w/2+1),b.y,b.z-Math.sin(b.yaw)*(b.w/2+1));
+  expect(m.gateNear(p)).toBe(b);
+  expect(m.operateGate(p)).toBe(false);
+  m.damageSection(b); m.raiseGate(b);
+  expect(m.operateGate(p)).toBe(false);
+  m.time+=1;
+  const mate=m.teams[p.team].find(s=>s.ai)!;
+  m.spawn(mate,'hq'); mate.pos.set(deck.x,deck.y,deck.z);
+  expect(m.operateGate(p)).toBe(false);
+  mate.pos.copy(p.pos);
+  expect(m.operateGate(p)).toBe(true); expect(deck.down).toBe(false);
+  expect(b.stage).toBe(1); expect(b.nav).toBeDefined();
+  m.time+=10; run(m,0.3);
+  expect(deck.down).toBe(true); expect(b.nav).toBeUndefined();
+});

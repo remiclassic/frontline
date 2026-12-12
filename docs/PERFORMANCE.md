@@ -346,3 +346,29 @@ on-demand loading. Headless tests: 33 files, all passing (see the release notes 
 
 Run `?benchsuite` (and `?benchsuite&webgl`) with the window visible: five battlefields at five sizes on each
 renderer. Only that run can mark a battle size "Recommended here".
+
+## 0.8.1-alpha · Phase 8B checkpoint
+
+Chrome headless, WebGPU, reported NVIDIA Lovelace. Review scene Oakheart Siege with touch layout, low preset, DPR 1, HUD, fires and scripted rampart damage. Each row uses 120 rendered frames. GPU results only include returned timestamp samples. JS heap readings include browser effects and collection timing. No visible pacing or physical-device test. Larger configurations remain experimental.
+
+|Per side|CPU ms|Animation ms|GPU ms|GPU samples|Draws|Triangles|Heap MB|
+|---:|---:|---:|---:|---:|---:|---:|---:|
+|6|2.662|0.162|1.514|50|165|344129|147|
+|12|2.644|0.159|0.464|55|167|345661|227|
+|20|2.738|0.212|0.384|57|167|345661|208|
+|32|2.793|0.219|0.555|53|171|348725|287|
+|50|2.872|0.287|0.946|54|190|353321|379|
+
+[Render samples](phase8b/render.json) from /review.html?scene=play&map=oakheart&castle&siege&fires&stress&touch&quality=low&hud&timing&gpu&nowarm&size=6 and the other four sizes. One HTTP 404 appeared in console output during the series. All five timing records were returned.
+
+[Simulation samples](phase8b/simulation.json) via `npx vitest run --config tools/vitest.balance.config.ts tools/sandbox.sim.ts`. Milliseconds per 50 ms fixed simulation step, 120 warmup steps and 600 measured per scenario. The following figures exclude rendering. Vehicle timing covers the vehicle loop. There is no separate full physics timer. Navigation column measures the local flush, with route search in AI. Medical, indoor and recovery trials seed one interaction at startup, including warmup. Stationary patient care can finish during warmup. They do not model sustained high volumes of those tasks.
+
+|Combined per side|Mean|P95|AI|Vehicles|Nav flush|
+|---:|---:|---:|---:|---:|---:|
+|6|0.1128|0.331|0.0947|0.012|0.0006|
+|12|0.1703|0.558|0.153|0.0112|0.0007|
+|20|0.3535|1.428|0.3318|0.0126|0.0008|
+|32|0.4279|1.454|0.4005|0.0155|0.0009|
+|50|0.6695|2.224|0.6274|0.0242|0.0009|
+
+These are short-run diagnostics. The 45 rows cover infantry, settlement, fleet, destruction, Siege, combined activity, upstairs rescue, Haven care and Bison pickup. Both indoor and recovery fixtures recorded a completed task at each size. Heap deltas include GC and cannot establish leak freedom.

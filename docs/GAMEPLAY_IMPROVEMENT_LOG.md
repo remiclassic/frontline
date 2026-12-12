@@ -19,3 +19,9 @@ Added Indoor.ts, registered doors and breaches, fitted the three castles with a 
 ## 4 · Recovery and handling
 
 Recovery originally had no driver task. Integrated requests and timed claims with normal vehicle routes and service. Reduced duplicate terrain samples and separated braking from reverse. TypeScript and 40 focused tests passed with a build, then 10 Phase 8B tests passed including the additional field return. Chrome WebGL 2 [recovery](phase8b/recovery.png) recorded 134 calls and 314,473 triangles. The preceding WebGPU self-test passed 31/31. Remaining risks include blocked returns and scarce crew. Next address wreck collision and lifecycle.
+
+## 5 · Wrecks, gate cycles and 0.8.1-alpha
+
+Ground wrecks now occupy local collision and routing until respawn. Endpoint breaches invalidate indoor routes. Castle winches preserve damage and reopen crowded routes. Added a folding gate animation and spatial clack, plus morale posture and persistent companion totals. Chose an incremental version given partial Phase 8B coverage.
+
+Full check passed 457 tests and production build. Chrome WebGPU and forced WebGL 2 touch each passed 32/32 scripted browser checks. The [gate](phase8b/bridge.png) mid-animation notice prompted a wording change. See [castle trials](CASTLE_SIEGE_VALIDATION.md), [destruction](DESTRUCTION_SYSTEM.md) and [measurements](PERFORMANCE.md). Six pre-winch rounds and 45 simulation profiles completed, with five headless WebGPU timing series. Next address roof access and verify the training path.

@@ -96,7 +96,7 @@ export class DynProps {
   }
 
   /** Four fixed slots per bay. No allocations, sorting or physics on idle frames. */
-  section(b:Section) {
+  section(b:Section,pose=b.raised?1:0) {
     const mesh=this.masonry;
     if (!mesh) return;
     const base=b.id*4, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
@@ -116,8 +116,8 @@ export class DynProps {
         for(let i=0;i<2;i++) this.set(mesh,base+1+i,b.x,b.y+b.h+0.475,b.z+(i?1:-1)*(b.d/2-0.12),b.w,0.95,0.24,0,b.stage?0x7d695a:0xa39d92);
         this.set(mesh,base+3,b.x,b.y+b.h+0.01,b.z,0.11+b.stage*0.24,0.02,b.d-0.45,b.stage*0.35,0x524c4a);
       }
-    } else if (b.raised) {
-      for(let i=0;i<4;i++) this.set(mesh,base+i,b.x,b.y+b.h+0.12+i*0.19,b.z,b.w,0.18,b.d,b.yaw,b.color);
+    } else if (pose>0 && (b.raised || b.stage!==3)) {
+      for(let i=0;i<4;i++) this.set(mesh,base+i,b.x,b.y+(b.h+0.12+i*0.19)*pose+(1-pose)*(i+0.5)*b.h/4,b.z,b.w,0.18*pose+(1-pose)*b.h/4,b.d,b.yaw,b.color);
     } else if (b.stage===3) {
       for(let i=0;i<4;i++) {
         const x=b.w*(i-1.5)*0.24, z=Math.sin(b.id*7+i*5)*0.39;
@@ -209,7 +209,11 @@ export class DynProps {
   /** Doors swing on their hinge; only the ones that moved are rewritten. */
   update(dt=0) {
     for(let i=0;i<this.deckPose.length;i++){
-      if(this.deckPose[i]<1 && this.dyn.bridges[i].down) this.drawDeck(i,Math.min(1,this.deckPose[i]+dt/0.75));
+      const deck=this.dyn.bridges[i], old=this.deckPose[i];
+      if (old===(deck.down?1:0)) continue;
+      const pose=deck.down?Math.min(1,old+dt/0.75):Math.max(0,old-dt/0.75);
+      this.drawDeck(i,pose);
+      if (deck.gate && (deck.gate.raised || deck.gate.stage!==3)) this.section(deck.gate,pose);
     }
     for (const [b,time] of this.falling) {
       const p=Math.min(1,time+dt/0.82);

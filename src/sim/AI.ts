@@ -898,7 +898,8 @@ export class AISystem {
     const goal=ty===undefined?undefined:rooms.at(tx,tz,ty);
     const upper=!!goal?.gallery && ty!>goal.y+2.25;
     if (b.journey && (b.journey.expires<t || b.journey.target!==goal || b.journey.upper!==upper ||
-        (b.journey.rear && b.journey.rear.stage!==3))) b.journey=undefined;
+        b.journey.entryOpen!==(goal?.rear?.stage===3) ||
+        b.journey.exitOpen!==(b.journey.origin?.rear?.stage===3))) b.journey=undefined;
     if (!b.journey && (goal || rooms.at(s.pos.x,s.pos.z,s.pos.y))) {
       b.journey=rooms.route(s.pos,{x:tx,z:tz},ty??-1e5,t);
       if (b.journey) { b.path.length=0; b.partial=false; b.repathT=0; }

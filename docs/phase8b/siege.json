@@ -1,0 +1,105 @@
+[
+  {
+    "id": "oakheart",
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22,
+      156
+    ],
+    "gates": 2,
+    "completed": 6,
+    "failed": 1,
+    "tickets": [
+      244,
+      250
+    ]
+  },
+  {
+    "id": "oakheart",
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      21
+    ],
+    "gates": 1,
+    "completed": 2,
+    "failed": 0,
+    "tickets": [
+      240,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "seed": 93,
+    "seconds": 162,
+    "winner": 0,
+    "captures": [
+      23,
+      56,
+      134,
+      162
+    ],
+    "gates": 3,
+    "completed": 9,
+    "failed": 0,
+    "tickets": [
+      247,
+      250
+    ]
+  },
+  {
+    "id": "frostwatch",
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      23,
+      54
+    ],
+    "gates": 2,
+    "completed": 6,
+    "failed": 0,
+    "tickets": [
+      242,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "seed": 93,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22
+    ],
+    "gates": 1,
+    "completed": 5,
+    "failed": 0,
+    "tickets": [
+      239,
+      250
+    ]
+  },
+  {
+    "id": "sunstone",
+    "seed": 124,
+    "seconds": 180,
+    "winner": 1,
+    "captures": [
+      22,
+      50,
+      101
+    ],
+    "gates": 3,
+    "completed": 7,
+    "failed": 2,
+    "tickets": [
+      247,
+      250
+    ]
+  }
+]

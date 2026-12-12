@@ -983,6 +983,18 @@ export class Match {
     }
     v.seats.fill(null);
     if (attacker) attacker.score += 150;
+    v.tow=null; v.requested=false;
+    for (const rig of this.vehicles) if (rig.tow===v) rig.tow=null;
+    const assigned=this.tasks.owner(v);
+    if (assigned) this.tasks.release(assigned,this.time);
+    if (v.spec.move==='ground' && !v.afloat) {
+      const {x,y,z}=v.pos, {hx,hz,height}=v.spec;
+      this.dyn.wrecks.set(v.id,{
+        col:this.col.addBox(x,z,hx,hz,v.yaw,y-0.2,y+height*0.8,MAT_STONE),
+        nav:this.nav.addDynamic(x,z,hx,hz,v.yaw)
+      });
+      this.dyn.navDirty=true;
+    }
     this.ev.emit('vehicleDestroyed', v);
     this.ev.emit('explosion', { x: v.pos.x, y: v.pos.y + 1, z: v.pos.z, r: 7, big: true });
   }
@@ -1052,18 +1064,59 @@ export class Match {
     p.broken = true;
     this.ev.emit('paneBreak', p);
   }
+  gateNear(s:Soldier) {
+    for (const deck of this.dyn.bridges) {
+      const b=deck.gate;
+      if (!b || Math.abs(s.pos.y-b.y)>3 || (b.stage===3 && !b.raised)) continue;
+      const dx=s.pos.x-b.x,dz=s.pos.z-b.z;
+      const side=Math.abs(dx*Math.cos(b.yaw)-dz*Math.sin(b.yaw));
+      if (side>b.w/2+2 || side<b.w/2-1.3 || Math.abs(dx*Math.sin(b.yaw)+dz*Math.cos(b.yaw))>3) continue;
+      return b;
+    }
+  }
+
+  gateLocked(b:Section) { return this.mode===RULES.siege && b.savedStage===undefined; }
+
+  operateGate(s:Soldier) {
+    const b=this.gateNear(s);
+    if (!b || s.vehicle || s.state!=='alive' || this.gateLocked(b) || this.time<(b.moveUntil??0)) return false;
+    if (!b.raised) { this.raiseGate(b); return true; }
+    const deck=this.dyn.bridges.find(d=>d.gate===b)!;
+    const occupied=(p:{x:number;z:number},radius:number)=>{
+      const dx=p.x-deck.x,dz=p.z-deck.z,c=Math.cos(deck.yaw),sin=Math.sin(deck.yaw);
+      return Math.abs(dx*c-dz*sin)<3.75+radius && Math.abs(dx*sin+dz*c)<5.8+radius;
+    };
+    if (this.soldiers.some(q=>q.state!=='dead' && !q.vehicle && occupied(q.pos,0.43)) ||
+        this.vehicles.some(v=>occupied(v.pos,Math.hypot(v.spec.hx,v.spec.hz)))) {
+      this.notice('Clear the bridge and gateway first'); return false;
+    }
+    b.raised=false;
+    b.moveUntil=this.time+0.75;
+    b.reopenAt=this.time+9;
+    this.dyn.setStage(this.col,b,b.savedStage??0);
+    b.nav=this.nav.addDynamic(b.x,b.z,b.w/2,b.d/2,b.yaw);
+    this.dyn.navDirty=true;
+    this.ev.emit('gateRaised',b);
+    this.notice('Raising bridge · reopens in 9 s');
+    return true;
+  }
+
   raiseGate(b:Section) {
     if (b.kind!=='gate' || b.stage===3) return;
+    b.savedStage=b.stage;
+    b.reopenAt=undefined;
+    b.moveUntil=this.time+0.75;
     b.raised=true;
     this.dyn.setStage(this.col,b,3);
     this.nav.removeDynamic(b.nav); b.nav=undefined;
     this.dyn.navDirty=true;
     this.ev.emit('gateRaised',b);
-    this.notice('Gate open · route cleared');
+    this.notice('Opening gate · lowering bridge');
   }
   damageSection(b:Section, levels=1) {
     if (this.battle.destruction === false || b.stage===3 || !Number.isFinite(levels) || levels<1) return;
     this.dyn.setStage(this.col,b,Math.min(3,b.stage+Math.floor(levels)));
+    if (b.stage===3) b.reopenAt=undefined;
     if (b.stage===3 && b.nav) { this.nav.removeDynamic(b.nav); b.nav=undefined; }
     this.dyn.navDirty=true;
     if (b.kind==='span' && b.stage===3) {
@@ -1102,7 +1155,13 @@ export class Match {
     const dyn = this.dyn;
     for (const d of dyn.doors) d.swing += ((d.open ? 1 : 0) - d.swing) * Math.min(1, dt * 7);
     this.doorT -= dt;
-    if (this.doorT <= 0 && dyn.doors.length) {
+    if (this.doorT <= 0 && (dyn.doors.length || dyn.bridges.length)) {
+      for (const deck of dyn.bridges) {
+        const b=deck.gate;
+        if (!b?.reopenAt) continue;
+        if (this.time>=b.reopenAt || (this.time>=(b.moveUntil??0) && this.soldiers.some(s=>
+          s.ai && s.state==='alive' && Math.hypot(s.pos.x-deck.x,s.pos.z-deck.z)<10))) this.raiseGate(b);
+      }
       this.doorT = 0.2;
       // AI soldiers push doors open as they reach them, and the door swings shut behind them a little later
       for (const d of dyn.doors) {
@@ -1704,7 +1763,13 @@ export class Match {
     if (!v.alive) {
       v.respawnT -= dt;
       if (v.spec.move === 'air') { const g = Math.max(this.groundAt(v.pos.x, v.pos.z, v.pos.y + 0.6), WATER_Y - 0.5); if (v.pos.y > g) { v.pos.y = Math.max(g, v.pos.y - 22 * dt); v.roll += dt * 0.8; } }
-      if (v.respawnT <= 0) { v.reset(); v.team = v.home.team; v.pos.y = this.homeY(v); this.ev.emit('vehicleRespawn', v); }
+      if (v.respawnT <= 0) {
+        const wreck=this.dyn.wrecks.get(v.id);
+        if (wreck) {
+          this.col.remove(wreck.col); this.nav.removeDynamic(wreck.nav);
+          this.dyn.wrecks.delete(v.id); this.dyn.navDirty=true;
+        }
+        v.reset(); v.team = v.home.team; v.pos.y = this.homeY(v); this.ev.emit('vehicleRespawn', v); }
       return;
     }
     // abandoned vehicles are recovered to base after a while

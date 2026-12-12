@@ -18,18 +18,22 @@ export function companions(m: Match, op: string, mission: number, finish=false, 
     if (slot>=roster.length) continue;
     const [name,trait,bio]=roster[slot];
     const key='frontline.bonds.1.'+op+'.'+slot;
-    let history:number[]=[], bond=0;
+    let history:number[]=[], bond=0, rescues=0, banners=0, missions=0;
     try {
       const raw=JSON.parse((storage??localStorage).getItem(key) || '{}');
-      if (Array.isArray(raw.history)) history=raw.history.filter((x:unknown)=>Number.isInteger(x)).slice(-19);
+      if (Array.isArray(raw.history)) history=raw.history.filter((x:unknown)=>Number.isInteger(x)).slice(finish?-19:-20);
+      const count=(v:unknown)=>typeof v==='number' && Number.isSafeInteger(v) ? Math.max(0,Math.min(1e7,v)) : 0;
+      rescues=count(raw.rescues); banners=count(raw.banners);
+      missions=Math.max(history.length,count(raw.missions));
       if (Number.isSafeInteger(raw.bond)) bond=Math.max(0,Math.min(100,raw.bond));
     } catch { /* unavailable or old local storage */ }
     if (finish) {
       history.push(mission);
+      missions++; rescues+=s.revives; banners+=s.captures;
       bond=Math.min(100,bond+1+s.revives*2+s.captures);
-      try { (storage??localStorage).setItem(key,JSON.stringify({history,bond})); } catch { /* private mode */ }
+      try { (storage??localStorage).setItem(key,JSON.stringify({history,bond,rescues,banners,missions})); } catch { /* private mode */ }
     }
     s.name=name; s.ai.trait=trait;
-    s.companion={slot,bio,bond,history};
+    s.companion={slot,bio,bond,history,rescues,banners,missions};
   }
 }

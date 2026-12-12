@@ -6,7 +6,7 @@ export interface Room extends Point {
   door:Door; rear?:Section; gallery:boolean;
 }
 export interface Stop extends Point { level:number; narrow?:Room; outdoor?:boolean }
-export interface Journey { stops:Stop[]; index:number; target?:Room; upper:boolean; expires:number; rear?:Section }
+export interface Journey { origin?:Room; entryOpen:boolean; exitOpen:boolean; stops:Stop[]; index:number; target?:Room; upper:boolean; expires:number; rear?:Section }
 
 export function roomPoint(r:Room,u:number,v:number,level=0):Stop {
   const c=Math.cos(r.yaw), s=Math.sin(r.yaw);
@@ -59,6 +59,6 @@ export class Indoor {
     if (a && a!==b) portal(a,to,false);
     if (b && a!==b) portal(b,from,true);
     if (b && upper) stairs(b,true);
-    return {stops,index:0,target:b,upper,expires:now+16,rear};
+    return {stops,index:0,origin:a,entryOpen:b?.rear?.stage===3,exitOpen:a?.rear?.stage===3,target:b,upper,expires:now+16,rear};
   }
 }

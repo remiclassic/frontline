@@ -323,7 +323,8 @@ export class AudioManager {
   gate(x:number,y:number,z:number) {
     this.play('thud','sfx',0.72,0.56,x,y,z,6,70);
     if (this.ctx && this.ctx.state==='running') {
-      for(let i=0;i<5;i++) this.tone('sfx','triangle',145+i*14,70,0.18,0.06,i*0.094);
+      // Keep distant gate sounds spatial, like the door and impact cues.
+      this.play('clack','sfx',0.55,0.38,x,y+1,z,6,55);
     }
   }
   whistle() {

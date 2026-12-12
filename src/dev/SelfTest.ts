@@ -236,6 +236,20 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     g.quit(); step(2);
     return 'all six transport drills and river entry';
   });
+  await check('Gate winch and return crossing',()=>{
+    battle('sunstone',6); g.deploy(); step(4);
+    const m=g.match!,p=m.player,d=m.dyn.bridges[0],b=d.gate!;
+    p.pos.set(b.x+4.55*Math.cos(b.yaw)-2.2*Math.sin(b.yaw),b.y+0.42,b.z-4.55*Math.sin(b.yaw)-2.2*Math.cos(b.yaw));
+    g.pc!.yaw=b.yaw+Math.PI; step(3);
+    const use=()=>{
+      window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true})); step(2);
+      window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyE',bubbles:true})); step(52);
+    };
+    use(); need(d.down && b.raised,'winch did not open '+g.pc!.prompt);
+    use(); need(!d.down && !!b.col,'gate did not close');
+    g.quit(); step(2);
+    return 'lowered and raised deck with interact';
+  });
   await check('Climb a bastion stairway',()=>{
     battle('oakheart',6);g.deploy();step(3);
     const m=g.match!,p=m.player,pc=g.pc!,r=m.dyn.indoor.rooms.find(q=>q.gallery)!;

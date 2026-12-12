@@ -203,6 +203,11 @@ test('campaign roster survives damaged data, mission completion and loss',()=>{
   const ret=next.squad.find(s=>s.name===q.name)!;
   expect(ret.companion?.history).toEqual([1]);
   expect(ret.companion?.bond).toBe(5);
+  expect(ret.companion?.rescues).toBe(2);
+  expect(ret.companion?.missions).toBe(1);
+  data.set('frontline.bonds.1.demo.0',JSON.stringify({bond:21,history:[1,2],rescues:-2}));
+  companions(next,'demo',3,false,store);
+  expect(ret.companion).toMatchObject({missions:2,rescues:0,banners:0,bond:21});
   expect(ret.ai?.trait).toBe(q.ai?.trait);
 });
 test('castle breach changes physical clearance and navigation, then resets',()=>{

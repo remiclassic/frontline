@@ -960,6 +960,12 @@ export class WorldBuilder {
         this.nav.blockRect(...f.w(side*4.59,0),0.62,1.18,yaw);
         for (let i=0;i<7;i++) f.box(side*4.57,i*0.69,-1.2,1.23,0.61,0.22,i%2?cap:stone,false);
         f.box(side*4.6,2.55,-1.43,0.32,0.61,0.32,0xffcb65,false);
+        // Matching brass winches mark both sides of the gateway.
+        for (const face of [-1,1]) {
+          f.box(side*4.55,0.78,face*1.29,0.75,0.9,0.23,WOOD_D,false);
+          f.box(side*4.55,1.01,face*1.46,0.48,0.46,0.15,0xcd903e,false);
+          f.box(side*4.55,1.12,face*1.59,0.67,0.16,0.16,0xffde8a,false);
+        }
         f.prism(side*4.6,3.16,-1.43,0.48,0.25,0.5,WOOD_D);
       }
       f.box(0,4.79,0,10.4,2.52,2.42,stone);

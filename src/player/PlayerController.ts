@@ -556,6 +556,14 @@ export class PlayerController {
       }
     }
     if (!this.prompt && !this.ladder) {
+      const gate=m.gateNear(s);
+      if (gate) {
+        this.prompt=m.gateLocked(gate)?'Gate locked · secure the previous banner':
+          m.time<(gate.moveUntil??0)?'Bridge moving':gate.raised?'[E] Close gate · step clear':'[E] Open gate and lower bridge';
+        if (on && inp.hit('KeyE')) m.operateGate(s);
+      }
+    }
+    if (!this.prompt && !this.ladder) {
       const f=m.fixtureNear(s);
       if (f) {
         this.prompt=f.kind==='map'?'[E] Read tactical map':f.kind==='lamp'?(f.lit?'[E] Douse lantern':'[E] Light lantern'):

@@ -96,7 +96,7 @@ export const DRILLS: Drill[] = [
   ...([
     ['sidecar','Pipit sidecar','Drive with the stick or W and S. The second seat is in the sidecar.'],
     ['amphibian','Otter ferry','Drive out of the river. The ferry switches to wheels on shore.'],
-    ['recovery','Bison recovery','Park near the truck. Press R or More → Tow to attach, then wait to repair.'],
+    ['recovery','Bison recovery','Brake with Space or Brake within 13 m of the empty truck. Use R or More → Tow. Stay parked until the hull passes 75%. Release with R or More → Release.'],
     ['plane','Swift biplane','Hold UP or Space to climb. Turn with the stick or A and D. Descend with DOWN or Ctrl.'],
     ['train','Ironwood Express','Push forward or hold W to deliver a shipment. The rails handle steering.'],
     ['airship','Cloudberry airship','Rise with UP or Space. Release the controls to hover. DOWN or Ctrl lands.']
