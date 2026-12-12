@@ -468,7 +468,7 @@ export class PlayerController {
     for (const o of m.teams[s.team]) {
       if (o.state !== 'down' || o.vehicle || o.draggedBy) continue;
       const dd = o.dist2(s);
-      if (dd < bd) { bd = dd; downMate = o; }
+      if (dd < bd && Math.abs(o.pos.y-s.pos.y)<1.5) { bd = dd; downMate = o; }
     }
     // --- first aid: dress a wound (own, or a teammate's in front), hold the key until it is done
     let patient: Soldier | null = s.bleed ? s : null;
@@ -490,22 +490,25 @@ export class PlayerController {
     // --- moving a casualty
     if (s.dragging) {
       const c = s.dragging;
-      const transport = nearV?.spec.heal && nearV.team === s.team && Math.abs(nearV.speed) < 2 && nearV.seats.slice(1).includes(null);
+      const transport = m.haven(s);
       this.prompt = (s.carrying ? 'Carrying ' : 'Dragging ') + c.name + (transport ? ' · [E] Load' : s.carrying ? '' : ' · [E] Carry') + ' · [J] Release';
       if (on && inp.hit('KeyE')) {
-        if (nearV && transport) m.loadCasualty(s, nearV);
+        if (transport) m.loadCasualty(s,transport);
         else { s.carrying = true; this.proneToggle = false; }
       }
       if (on && inp.hit('KeyJ')) m.dropCasualty(s);
       downMate = null; nearV = null;
-    } else if (downMate && on && inp.hit('KeyJ')) { m.startDrag(s, downMate); }
+    } else if (downMate && on && inp.hit('KeyJ')) {
+      this.prompt=m.startDrag(s,downMate)?'Dragging '+downMate.name+' · [J] Release':'Move closer with a clear path';
+      downMate=null;
+    }
     if (downMate) {
       this.focus = { x: downMate.pos.x, y: downMate.pos.y + 0.9, z: downMate.pos.z, key: s.cls === 'medic' ? 'F' : '' };
       if (s.cls === 'medic') {
         if (!this.prompt) this.prompt = 'Hold [F] Revive ' + downMate.name + ' · [J] drag';
         this.reviveTarget = downMate;
         if (inp.active && inp.down('KeyF')) {
-          downMate.reviver = s;
+          downMate.reviver = s; downMate.treatmentAt=m.time;
           downMate.reviveProg += dt / 1.5;
           this.using = true;
           if (downMate.reviveProg >= 1) m.revive(downMate, s);

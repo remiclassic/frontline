@@ -181,6 +181,17 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     g.quit(); step(2); return 'contact and cooldown';
   });
 
+  await check('Aid station care and return',()=>{
+    battle('oakheart',6); g.deploy(); step(3);
+    const m=g.match!, p=m.player, post=g.resolveMap('oakheart')!.props.find(q=>q.k==='aidpost')!;
+    p.pos.set(post.x+2,m.terrain.heightAt(post.x+2,post.z),post.z);
+    p.hp=0; p.state='down'; p.downT=1;
+    step(4); need(p.aid==='Aid station' && p.reviveProg>0,'station failed to start');
+    p.reviveProg=0.99; step(6);
+    need(String(p.state)==='alive' && p.revives===0,'failed to recover');
+    g.quit(); step(2); return 'assisted with no self-credit';
+  });
+
   await check('Carry and release', () => {
     battle('valley', 6); g.deploy(); step(3);
     const m=g.match!, p=m.player, t=m.teams[p.team].find(q=>q!==p)!;

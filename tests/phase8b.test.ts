@@ -16,3 +16,40 @@ test('mixed parcels remain accessible, conserve stock and cannot pass through wa
   expect(m.transfer(p,'bandage','take')).toBe('Collected');
   expect([p.bandages,p.smokes]).toEqual([n,k]);
 });
+
+test('automatic care handles a critical patient without granting self-revive rewards',()=>{
+  const w=world('oakheart'),m=match(w,{vehicles:false,mode:'siege',events:false}),p=m.player;
+  m.spawn(p,'hq');
+  const post=w.def.props.find(q=>q.k==='aidpost')!;
+  p.pos.set(post.x,w.terrain.heightAt(post.x,post.z),post.z);
+  p.state='down'; p.downT=1; p.hp=0;
+  run(m,2);
+  expect(p.aid).toBe('Aid station'); expect(p.reviveProg).toBeCloseTo(0.4);
+  run(m,3.2);
+  expect(p.state).toBe('alive'); expect(p.revives).toBe(0);
+  cleanup(w,m);
+});
+
+test('two medics coordinate a single rescue and the second can take over',()=>{
+  seed(424);
+  const w=world('valley'),m=match(w,{vehicles:false,events:false,teamSize:12}),p=m.player;
+  m.spawn(p,'hq');
+  const medics=m.teams[p.team].filter(s=>s.ai).slice(0,2);
+  for(const [i,s] of medics.entries()){
+    s.cls='medic'; m.spawn(s,'hq'); s.pos.copy(p.pos); s.pos.x+=5+i*2;
+    s.ai!.idleT=0; s.ai!.thinkT=0;
+  }
+  p.state='down'; p.hp=0; p.downT=22;
+  m.update(0.05);
+  const first=m.tasks.owner(p)!;
+  expect(medics).toContain(first);
+  expect(p.reviver).toBeNull();
+  first.state='dead'; first.respawnT=30;
+  run(m,1.3);
+  expect(m.tasks.owner(p)).toBeTruthy(); expect(m.tasks.owner(p)).not.toBe(first);
+  expect(m.tasks.reassigned).toBeGreaterThan(0);
+  run(m,6);
+  expect(p.state).toBe('alive'); expect(m.tasks.owner(p)).toBeUndefined();
+  expect(m.teams[p.team].reduce((n,s)=>n+s.revives,0)).toBe(1);
+  cleanup(w,m);
+});

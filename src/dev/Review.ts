@@ -161,6 +161,11 @@ async function landscape() {
           wall.slice(1,5).forEach((part,i)=>m.damageSection(part,[1,2,3,2][i]));
         }
       }
+      if (params.has('aid')) {
+        const m=game.match!, p=m.player, post=MAP.props.find(q=>q.k==='aidpost')!;
+        p.pos.set(post.x+2,m.terrain.heightAt(post.x+2,post.z),post.z);
+        p.state='down';p.hp=0;p.downT=12;game.pc!.yaw=Math.PI/2;
+      }
       if (params.has('carry')) {
         const m=game.match!, p=m.player, t=m.teams[p.team].find(q=>q!==p)!;
         if(!t.spawnCount) m.spawn(t,'hq');

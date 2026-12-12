@@ -50,6 +50,7 @@ export class DebugOverlay {
     c.font = '600 10px Consolas, monospace'; c.textBaseline = 'bottom'; c.textAlign = 'center';
     if (m) {
       const cp = cam.position;
+      lines.push('Tasks '+m.tasks.jobs.size+' · complete '+m.tasks.completed+' · failed '+m.tasks.failed+' · reassigned '+m.tasks.reassigned);
       lines.push('Nav queued ' + m.nav.pending + ' · refreshed ' + m.nav.recent.length + ' · reroutes ' + m.nav.invalidations);
       for (const k of m.nav.recent) {
         const x=m.nav.cx(k%m.nav.N), z=m.nav.cx(Math.floor(k/m.nav.N));

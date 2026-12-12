@@ -727,7 +727,7 @@ export class UI {
       const p = m.player;
       if (e.team === pt && p.state === 'alive' && Math.hypot(p.pos.x - (e.obj.def as any).x, p.pos.z - (e.obj.def as any).z) < (e.obj.def as any).r) this.scorePop('+200 OBJECTIVE CAPTURED');
     });
-    m.ev.on('revive', (e: { target: Soldier; by: Soldier }) => { if (e.by.isPlayer) this.scorePop('+75 REVIVE'); });
+    m.ev.on('revive', (e: { target: Soldier; by: Soldier }) => { if (e.by.isPlayer && e.target!==e.by) this.scorePop('+75 REVIVE'); });
     m.ev.on('order', () => { this.train.order = true; });
     m.ev.on('enterVehicle', (e: { s: Soldier }) => { if (e.s.isPlayer) this.train.vehicle = true; });
     m.ev.on('playerFire', () => { this.train.fire = true; });
@@ -1087,7 +1087,7 @@ export class UI {
     if (down) {
       $('downBar').style.width = (p.downT / 24) * 100 + '%';
       $('giveBar').style.width = pc.giveUp * 100 + '%';
-      $('revWrap').classList.toggle('hidden', !p.reviver);
+      $('revWrap').classList.toggle('hidden', !p.reviver && !p.aid);
       $('revBar').style.width = p.reviveProg * 100 + '%';
     }
   }
@@ -1175,7 +1175,8 @@ export class UI {
     if (p.state === 'down') {
       let best: Soldier | null = null, bd = 1e9;
       for (const s of m.teams[pt]) if (s.cls === 'medic' && s.state === 'alive' && !s.isPlayer) { const d = s.dist2(p); if (d < bd) { bd = d; best = s; } }
-      setText($('downMsg'), p.vehicle?.spec.heal ? 'ABOARD MEDICAL TRANSPORT' : p.draggedBy ? 'ASSISTED BY ' + p.draggedBy.name : p.reviver ? `${p.reviver.name.toUpperCase()} IS REVIVING YOU` : best ? `NEAREST MEDIC: ${best.name.toUpperCase()} · ${Math.round(Math.sqrt(bd))}M` : 'NO MEDIC AVAILABLE');
+      const responder=m.tasks.owner(p);
+      setText($('downMsg'), p.aid ? p.aid.toUpperCase()+' · '+Math.floor(p.reviveProg*100)+'%' : p.vehicle?.spec.heal ? 'ABOARD MEDICAL TRANSPORT' : p.draggedBy ? 'ASSISTED BY ' + p.draggedBy.name : p.reviver ? `${p.reviver.name.toUpperCase()} IS REVIVING YOU` : responder ? responder.name.toUpperCase()+' ON THE WAY · '+Math.round(responder.pos.distanceTo(p.pos))+' m' : best ? `NEAREST MEDIC: ${best.name.toUpperCase()} · ${Math.round(Math.sqrt(bd))}M` : 'NO MEDIC AVAILABLE');
     }
     // fps
     const fps = $('fps');

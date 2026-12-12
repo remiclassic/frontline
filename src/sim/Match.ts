@@ -1,3 +1,4 @@
+import { Assignments } from './Assignments';
 import { ScenarioRunner, type Scenario } from './Scenario';
 import { bgFor, battlegroupSpawns, type Battlegroup } from './Battlegroups';
 import { pickLayer, layerSpawns, type MapLayer } from '../world/Layers';
@@ -112,6 +113,7 @@ export class Match {
   sandbags: Sandbag[] = [];
   ammoBoxes: AmmoBox[] = [];
   order: SquadOrder = { type: 'none', x: 0, z: 0, obj: -1 };
+  readonly tasks = new Assignments();
   ai: AISystem;
   trace_ = {} as TraceResult;
   private nextId = 1;
@@ -333,7 +335,7 @@ export class Match {
     s.state = 'alive';
     s.crouch = false; s.prone = false; s.lean = 0; s.climbing = false;
     s.vehicle = null; s.seat = -1;
-    s.reviveProg = 0; s.reviver = null;
+    s.reviveProg = 0; s.reviver = null; s.aid=''; s.treatmentAt=-1; this.tasks.release(s,this.time);
     s.dragging = null; s.carrying = false; s.draggedBy = null;
     s.lastHurtT = -99;
     s.equip();
@@ -538,6 +540,7 @@ export class Match {
   }
   startDrag(by: Soldier, t: Soldier): boolean {
     if (t.state !== 'down' || by.state !== 'alive' || by.vehicle || by.dragging || t.draggedBy || t.vehicle || by.team !== t.team) return false;
+    if (this.reachableSupply(by,t.pos.x,t.pos.y,t.pos.z,3)===Infinity) return false;
     by.dragging = t; t.draggedBy = by; t.reviver = null; by.carrying = false;
     this.ev.emit('drag', { target: t, by });
     return true;
@@ -555,13 +558,26 @@ export class Match {
     this.ev.emit('dragEnd', { target: t, by });
   }
   /** Patients use a passenger seat. Never leave a downed driver in control. */
+  haven(s:Soldier,range=0) {
+    let best=Infinity, haven:Vehicle|undefined;
+    for (const v of this.vehicles) {
+      if (!v.spec.heal || v.team!==s.team || !v.alive || Math.abs(v.speed)>=2 || v.eqp<=COMP.disabled ||
+          !v.seats.some((p,i)=>i>0 && !p)) continue;
+      const d=this.reachableSupply(s,v.pos.x,v.pos.y,v.pos.z,range || v.spec.hz+2.3);
+      if(d<best) {best=d; haven=v;}
+    }
+    return haven;
+  }
+
   loadCasualty(by: Soldier, v: Vehicle) {
     const t = by.dragging;
     if (!t || t.state !== 'down' || by.state !== 'alive' || !v.alive || !v.spec.heal ||
-        v.team !== by.team || Math.abs(v.speed) >= 2 || by.pos.distanceTo(v.pos) > v.spec.hz + 2.3) return false;
+        v.team !== by.team || v.eqp<=COMP.disabled || Math.abs(v.speed) >= 2 || by.pos.distanceTo(v.pos) > v.spec.hz + 2.3) return false;
     const seat = v.seats.findIndex((o, i) => i > 0 && !o);
     if (seat < 0) return false;
     this.dropCasualty(by);
+    v.doorT=1.2;
+    this.tasks.release(by,this.time,'complete');
     v.seats[seat] = t; t.vehicle = v; t.seat = seat; t.pos.copy(v.pos); t.reviver = null;
     this.ev.emit('enterVehicle', { s:t, v });
     if (by.isPlayer) this.notice(t.name + ' aboard · park to provide care', true);
@@ -854,7 +870,7 @@ export class Match {
       t.state = 'down';
       t.downT = DOWN_TIME;
       t.reviveProg = 0;
-      t.reviver = null;
+      t.reviver = null; t.aid=''; t.treatmentAt=-1;
       if (t.ai && Math.random() < 0.6) this.radio(t.team, t, RADIO.down);
       this.ev.emit('down', { target: t, attacker });
     }
@@ -878,29 +894,67 @@ export class Match {
     this.ev.emit('dead', { target: t });
   }
 
+  /** One source of assisted care per tick. A full seat, height difference or wall cannot confer remote care. */
+  private aidSource(s:Soldier) {
+    if (s.reviver || s.draggedBy) return;
+    for (const v of this.vehicles) {
+      if (!v.spec.heal || !v.alive || v.team!==s.team || v.eqp<=COMP.disabled || Math.abs(v.speed)>=2) continue;
+      if (s.vehicle===v || (!s.vehicle && s.dist2(v)<64 && this.reachableSupply(s,v.pos.x,v.pos.y,v.pos.z,8)<Infinity)) return v;
+    }
+    if (s.vehicle) return;
+    for(const point of this.stations) if (point.k==='aidpost' &&
+      Math.hypot(s.pos.x-point.x,s.pos.z-point.z)<5 &&
+      Math.abs(s.pos.y-this.terrain.heightAt(point.x,point.z))<1.7) return point;
+    for(const point of this.built) if (point.kind==='medstation' && point.done && point.team===s.team &&
+      Math.hypot(s.pos.x-point.x,s.pos.z-point.z)<5 && Math.abs(s.pos.y-point.y)<1.7) return point;
+  }
+
+  private updatePatient(s:Soldier,dt:number) {
+    if (s.reviver && (s.reviver.state!=='alive' || s.reviver.vehicle || s.reviver.pos.distanceToSquared(s.pos)>9 ||
+        this.time-s.treatmentAt>0.2)) s.reviver=null;
+    const source=this.aidSource(s);
+    s.aid=source ? ('seats' in source ? 'Medical transport':'Aid station') : '';
+    if (source) {
+      s.reviveProg+=dt/5;
+      if (s.reviveProg>=1) {
+        const driver='seats' in source?source.driver:null;
+        this.revive(s,driver??s);
+        if (driver) driver.score+=50;
+        if (s.vehicle && s.ai) this.exitVehicle(s);
+      }
+    } else {
+      if (this.time>s.stabT && !s.vehicle?.spec.heal) s.downT-=dt;
+      if (!s.reviver) s.reviveProg=Math.max(0,s.reviveProg-dt*0.5);
+      if (s.downT<=0) this.kill(s);
+    }
+  }
+
   revive(t: Soldier, by: Soldier) {
     if (t.state !== 'down') return;
     t.state = 'alive';
     // a medic with supplies left brings a soldier back in good shape; anyone else, or an empty kit, only just
-    const kit = by.cls === 'medic' && by.medSupply >= MEDICAL.reviveCost;
+    const kit = by!==t && by.cls === 'medic' && by.medSupply >= MEDICAL.reviveCost;
     if (kit) by.medSupply -= MEDICAL.reviveCost;
     t.hp = kit ? 70 : 40;
     t.bleed = 0;
     if (t.draggedBy) this.dropCasualty(t.draggedBy);
     t.reviveProg = 0; t.reviver = null;
     t.lastHurtT = this.time;
-    by.revives++;
+    t.aid='';
+    const assigned=this.tasks.owner(t);
+    if (assigned) this.tasks.release(assigned,this.time,assigned===by?'complete':'cancel');
+    if (by!==t) by.revives++;
     if (this.battle.morale) {
       t.morale=Math.max(60,t.morale);
-      by.morale=Math.min(100,by.morale+22);
-      if (t.companion && by.isPlayer) {
+      if(by!==t) by.morale=Math.min(100,by.morale+22);
+      if (t!==by && t.companion && by.isPlayer) {
         t.gesture='wave'; t.gestureUntil=this.time+1;
         this.notice(t.name+' · Thanks for coming back!');
       }
     }
-    by.score += 75;
+    if (by!==t) by.score += 75;
     if (t.ai) t.ai.onSpawn(this.time - 5);
-    if (t.isPlayer) this.radio(t.team, by, RADIO.revived, {}, true);
+    if (t.isPlayer && t!==by) this.radio(t.team, by, RADIO.revived, {}, true);
     this.ev.emit('revive', { target: t, by });
   }
 
@@ -1785,7 +1839,7 @@ export class Match {
         const d2 = (o.pos.x - v.pos.x) ** 2 + (o.pos.z - v.pos.z) ** 2;
         if (d2 > 100) continue;
         if (o.state === 'alive') { if (o.hp < 100) o.hp = Math.min(100, o.hp + sp.heal * dt); if (o.bleed) { o.bleed = 0; this.ev.emit('bandaged', { target: o, by: o }); } if (o.cls === 'medic' && o.medSupply < MEDICAL.supply) o.medSupply = Math.min(MEDICAL.supply, o.medSupply + 12 * dt); if (o.bandages < o.maxBandages && Math.random() < dt * 0.4) o.bandages++; }
-        else if (d2 < 64 && !o.reviver) { o.reviveProg += dt / 5 + dt * 0.5; o.downT += dt; if (o.reviveProg >= 1) { this.revive(o, v.driver ?? o); if (v.driver) v.driver.score += 50; } }
+
       }
     }
     // a vehicle specialist aboard patches the vehicle up when it is halted: enough to keep it moving, not a full repair
@@ -1932,11 +1986,8 @@ export class Match {
         if (s.hp < 100 && t - s.lastHurtT > 7 && !s.bleed) s.hp = Math.min(100, s.hp + 6 * dt);
         if (s.dragging && s.dragging.state !== 'down') this.dropCasualty(s);
       } else if (s.state === 'down') {
-        if (t > s.stabT && !s.vehicle?.spec.heal) s.downT -= dt;
-        this.updateCasualty(s, dt);
-        if (s.reviver && (s.reviver.state !== 'alive' || s.reviver.dist2(s) > 9)) { s.reviver = null; }
-        if (!s.reviver) s.reviveProg = Math.max(0, s.reviveProg - dt * 0.5);
-        if (s.downT <= 0) this.kill(s);
+        this.updateCasualty(s,dt);
+        this.updatePatient(s,dt);
       } else {
         s.deadT += dt;
         s.respawnT -= dt;

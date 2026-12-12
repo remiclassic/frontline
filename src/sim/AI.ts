@@ -86,6 +86,7 @@ export class AISystem {
     for (const s of m.soldiers) {
       const b = s.ai;
       if (!b) continue;
+      if (s.state!=='alive' || (s.vehicle && m.tasks.jobs.get(s)?.duty==='rescue')) m.tasks.release(s,m.time);
       if (s.state === 'dead') {
         b.state = AIState.Respawn;
         if (s.respawnT <= 0 && (m.tickets[s.team] > 0 || m.opts.training)) this.respawn(s, b);
@@ -676,6 +677,25 @@ export class AISystem {
 
   // ------------------------------------------------------------------ think
 
+  private rescue(s:Soldier,b:AIBrain) {
+    const m=this.m, t=m.time, job=m.tasks.jobs.get(s);
+    if (!job || job.duty!=='rescue') return false;
+    const patient=job.target as Soldier;
+    const valid=patient.state==='down' && !patient.vehicle && (!patient.draggedBy || patient.draggedBy===s) &&
+      (!patient.reviver || patient.reviver===s) && (!patient.aid || patient.draggedBy===s);
+    const helping=s.dragging===patient || patient.reviver===s;
+    if (!valid || !m.tasks.advance(job,helping?'assist':'approach',patient.pos,t)) {
+      if(s.dragging===patient) m.dropCasualty(s);
+      if(patient.reviver===s) patient.reviver=null;
+      m.tasks.release(s,t,valid?'failed':'cancel');
+      b.reviveTarget=null; b.dragDone=b.dragging=false;
+      return false;
+    }
+    b.reviveTarget=patient;
+    b.state=AIState.Revive;
+    return true;
+  }
+
   private think(s: Soldier, b: AIBrain) {
     const m = this.m, t = m.time;
     if (b.passive) { b.state = AIState.Idle; return; }
@@ -726,6 +746,7 @@ export class AISystem {
 
     // --- state selection
     if (t < b.idleT) { b.state = AIState.Idle; return; }
+    if (this.rescue(s,b)) return;
     const shaken=m.battle.morale && b.order==='none' && s.morale<(b.trait==='bold'?18:b.trait==='cautious'?42:32);
     if (b.state === AIState.Retreat && t < b.retreatT && (s.hp < 75 || shaken)) return;
     if ((shaken || s.hp < (b.trait === 'bold' ? 18 : b.trait === 'cautious' ? 48 : 32)) && b.target && t - b.lastRetreat > 25) {
@@ -743,11 +764,13 @@ export class AISystem {
     if (s.cls === 'medic') {
       let bestD = 45 * 45, tg: Soldier | null = null;
       for (const mate of m.teams[s.team]) {
-        if (mate.state !== 'down' || mate.vehicle || (mate.draggedBy && mate.draggedBy !== s) || mate.downT < 2.5 || (mate.reviver && mate.reviver !== s) || (m.opts.training && !mate.isPlayer)) continue;
+        if (mate.state !== 'down' || mate.aid || !m.tasks.available(s,mate,t) || mate.vehicle || (mate.draggedBy && mate.draggedBy !== s) || mate.downT < 2.5 || (mate.reviver && mate.reviver !== s) || (m.opts.training && !mate.isPlayer)) continue;
         const d = mate.dist2(s) * (mate.isPlayer ? 0.4 : 1);
         if (d < bestD) { bestD = d; tg = mate; }
       }
-      if (tg && (!b.seen || bestD < 12 * 12 || tg.isPlayer)) { b.reviveTarget = tg; tg.reviver = s; b.state = AIState.Revive; return; }
+      if (tg && (!b.seen || bestD<144 || tg.isPlayer) && m.tasks.reserve(s,tg,'rescue',tg.isPlayer?100:80,t)) {
+        b.dragDone=b.dragging=false; b.reviveTarget=tg; b.state=AIState.Revive; return;
+      }
       // nobody down: go to a wounded soldier nearby who cannot help themself
       if (!b.assist && !b.seen && s.medSupply > 10) {
         for (const mate of m.teams[s.team]) {
@@ -969,7 +992,13 @@ export class AISystem {
 
       case AIState.Revive: {
         const rt = b.reviveTarget;
-        if (!rt || rt.state !== 'down' || rt.vehicle || (rt.draggedBy && rt.draggedBy !== s)) { if (s.dragging) m.dropCasualty(s); b.reviveTarget = null; b.dragging = b.dragDone = false; b.thinkT = 0; break; }
+        if (!rt || rt.state !== 'down' || rt.vehicle || m.tasks.owner(rt)!==s || (rt.reviver && rt.reviver!==s) || (rt.draggedBy && rt.draggedBy !== s)) { if (s.dragging) m.dropCasualty(s); b.reviveTarget = null; b.dragging = b.dragDone = false; b.thinkT = 0; break; }
+        if (s.carrying && s.dragging===rt) {
+          const van=m.haven(s,16);
+          if (!van) { m.dropCasualty(s); b.dragDone=true; }
+          else if (m.loadCasualty(s,van)) { b.reviveTarget=null; b.thinkT=0; break; }
+          else { this.steer(s,b,van.pos.x,van.pos.z,2); speed=4; break; }
+        }
         if (b.dragging) {
           if (s.dragging === rt && m.vehicles.some(v => v.spec.heal && m.loadCasualty(s,v))) {
             b.reviveTarget = null; b.dragging = false; b.thinkT = 0; break;
@@ -989,11 +1018,15 @@ export class AISystem {
         }
         if (!this.steer(s, b, rt.pos.x, rt.pos.z, 1.7)) speed = 6.9;
         else {
+          if (Math.abs(rt.pos.y-s.pos.y)>1.5) break;
+          if (!b.dragDone && !rt.draggedBy && s.medSupply<MEDICAL.reviveCost && m.haven(s,14) && m.startDrag(s,rt)) {
+            s.carrying=true; break;
+          }
           // under fire in the open: drag the casualty to the nearest cover from the threat first
           if (!b.dragDone && !rt.draggedBy && tg && (b.seen || s.suppress > 0.25) && this.findCover(s, b, tg.pos.x, tg.pos.z, 12) && Math.hypot(b.coverX - s.pos.x, b.coverZ - s.pos.z) > 2.5 && m.startDrag(s, rt)) { b.dragging = true; rt.reviveProg = 0; break; }
           b.dragDone = true;
           crouch = true; face = true; fyaw = yawTo(rt.pos.x - s.pos.x, rt.pos.z - s.pos.z);
-          rt.reviver = s;
+          rt.reviver = s; rt.treatmentAt=t;
           rt.reviveProg += dt / 2.4;
           if (rt.reviveProg >= 1) { m.revive(rt, s); b.reviveTarget = null; b.thinkT = 0; }
         }

@@ -75,6 +75,8 @@ export class Soldier {
   hurtZ = 0;
   lastAttacker: Soldier | null = null;
   spottedT = -99;
+  aid = '';
+  treatmentAt = -1;
   reviveProg = 0;
   reviver: Soldier | null = null;
 
