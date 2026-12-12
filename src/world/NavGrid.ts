@@ -35,6 +35,12 @@ export class NavGrid {
   private nearby: Collider[] = [];
   recent: number[] = [];
   vehicleVersion = 0;
+  private closedAt = new Uint32Array(this.N * this.N);
+  /** A path crossing an old clearance margin needn't restart when a remote lane closes. */
+  closedSince(x:number,z:number,version:number){
+    const k=this.ci(z)*this.N+this.ci(x);
+    return this.closedAt[k]>version && !!this.wide()[k];
+  }
   invalidations = 0;
   get pending() { return this.dirty.size; }
 
@@ -70,7 +76,7 @@ export class NavGrid {
         const y=height(c.x,c.z);
         if (c.y0<=y+0.5 && c.y1>=y+0.55) { block=1; break; }
       }
-      if(block && !wide[k])newlyBlocked=true;
+      if(block && !wide[k]){newlyBlocked=true;this.closedAt[k]=this.vehicleVersion+1;}
       wide[k]=block;
     }
     this.nearby.length=0;
@@ -87,6 +93,7 @@ export class NavGrid {
     if (this.half !== MAP_HALF) {
       this.half = MAP_HALF; this.N = Math.round((MAP_HALF * 2) / CELL);
       const n = this.N * this.N;
+      this.closedAt=new Uint32Array(n);
       this.blocked = new Uint8Array(n); this.cur = this.blocked; this.cost = new Float32Array(n);
       this.g = new Float32Array(n); this.parent = new Int32Array(n); this.mark = new Uint32Array(n); this.closed = new Uint32Array(n); this.f = new Float32Array(n);
     }
@@ -109,7 +116,16 @@ export class NavGrid {
       this.vehicleVersion++;
       // grow into the vehicle grid at once; the battle re-bakes it properly a moment later
       const w = this.wideGrid;
-      if (w) for (const k of out) { const i = k % this.N, j = (k / this.N) | 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < this.N && nj < this.N) w[nj * this.N + ni] = 1; } }
+      if(w)for(const k of out){
+        const i=k%this.N,j=Math.floor(k/this.N);
+        for(let y=Math.max(0,j-1);y<=Math.min(this.N-1,j+1);y++){
+          for(let x=Math.max(0,i-1);x<=Math.min(this.N-1,i+1);x++){
+            const index=y*this.N+x;
+            this.closedAt[index]=this.vehicleVersion;
+            w[index]=1;
+          }
+        }
+      }
     }
     return out;
   }
@@ -148,6 +164,7 @@ export class NavGrid {
   bakeVehicleGrid(obstacles: { bx0: number; bx1: number; bz0: number; bz1: number; x: number; z: number; y0: number; y1: number }[], heightAt: (x: number, z: number) => number) {
     this.dirty.clear(); this.recent.length=0; this.vehicleVersion++;
     this.wideGrid = null;
+    this.closedAt.fill(this.vehicleVersion);
     const w = this.wide();
     for (const c of obstacles) {
       const gy = heightAt(c.x, c.z);

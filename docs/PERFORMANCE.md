@@ -419,3 +419,36 @@ Run `npx vitest run --config tools/vitest.balance.config.ts tools/sandbox.sim.ts
 |50|1.0607 → 0.5128|11.055 → 1.566|
 
 All 60 retests passed simulation sanity checks. Valley covers infantry, fleet, destruction, medical transport, recovery and three modes. Iron covers settlements. Oakheart also covers indoor treatment and Siege. CPU timing includes JS runtime and GC. The heap deltas cannot prove long-session stability.
+
+## Phase 9C · Renderer and repeated sessions
+
+Used the same i9-14900HX and RTX 4070 Laptop system as 9B, Chrome 159.0.8154.59, WebGPU, 1920 × 1080 backing pixels, DPR approximately 1, medium graphics, Oakheart castle camera, HUD, hazards and staged rampart damage. Each row sampled 4,004 ms of focused, visible, real-time animation callbacks. Opening samples used battle seed 0. Phase 9B did not log the seed. Random camera surroundings and draw counts vary. These are refresh-limited observations, not a controlled comparison of identical frames. The renderer run precedes the final AI doorway and route-invalidation changes.
+
+|Per side|9B FPS|9C FPS|9C p50 / p95 / p99 ms|Mean CPU / GPU ms|Final draw calls / triangles|
+|---:|---:|---:|---|---|---|
+|6|238.5|240|4.2 / 4.3 / 4.4|2.357 / 0.588|184 / 352021|
+|12|239.8|239.8|4.2 / 4.3 / 4.4|2.446 / 0.589|219 / 395596|
+|20|240|240|4.2 / 4.3 / 4.4|2.475 / 0.589|186 / 353553|
+|32 experimental|240|239.8|4.2 / 4.3 / 4.4|2.543 / 0.588|229 / 399252|
+|50 experimental|239|240|4.2 / 4.3 / 4.4|2.738 / 0.590|266 / 405704|
+|12 late|—|236.8|4.2 / 4.3 / 8.3|2.613 / 0.616|352 / 375123|
+
+Use `node tools/pacing.mjs medium` for the [opening run](phase9c/medium.json) and add `--late` for the [late run](phase9c/late-medium.json). Late sampling began at 137.35 of 180 seconds, seed 93, with no artificial clock advancement. Physical-device and extended thermal coverage are outstanding.
+
+### Repeated browser sessions
+
+`node tools/soak.mjs` uses a production preview, a new Chrome profile, WebGPU and emulated touch. The [24-cycle log](phase9c/soak.json) alternates Oakheart and Green Valley at 20 per side. Each session stages damage and renders briefly before quitting. Every fourth session saves a PNG and resumes. Post-quit references to match, controller, views and replay frames were checked. Across the last eight samples there were 81–88 renderer geometries, 16 or 20 distinct scene material references and 5094 or 4664 colliders by map. After forced GC the JS heap was 35.29 MiB after the first Oakheart exit, 47.14 after the last. The final four Valley measurements were 42.31, 42.37, 42.34 and 42.58 MiB. This short lifecycle stress test includes warm-up and cannot rule out slower leaks or GPU memory growth. Jobs were sampled very early, before sustained task traffic.
+
+### Phase 9C · Simulation
+
+`npx vitest run --config tools/vitest.balance.config.ts tools/sandbox.sim.ts` uses the same maps, 8400 + team-size seeds, 120 warm-up and 600 measured 50 ms updates as 9B. [Raw results](phase9c/simulation.json) include all 60 runs, AI, vehicle and navigation costs. These CPU timings are separate from the browser samples.
+
+|Players per side|9B combined p95 ms|9C before local invalidation p95 ms|9C after p95 ms|9C after mean ms|
+|---:|---:|---:|---:|---:|
+|6|0.052|0.060|0.044|0.0432|
+|12|0.074|0.088|0.076|0.0639|
+|20|0.987|1.617|0.107|0.1144|
+|32|1.099|1.659|0.244|0.1662|
+|50|1.566|1.770|0.861|0.3020|
+
+The intermediate profile at bc5ac36 showed expensive vehicle searches during concurrent destruction and hazards. NavGrid now tracks each clearance cell's latest closure revision. AI checks only newly closed cells since the route was last verified, including when a driver missed multiple updates. This costs four bytes per grid cell. Reopening a lane does not invalidate a valid path. tests/routeChanges9c.test.ts exercises separate closures, partial flushes and a full rebake. The measured gain varies by scenario, and 12v12 p95 was slightly higher than the older run. Single-seed timings include GC and should not set minimum device specifications.

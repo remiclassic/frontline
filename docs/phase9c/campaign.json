@@ -11,9 +11,9 @@
       271,
       203
     ],
-    "seconds": 589,
+    "seconds": 600,
     "result": -1,
-    "reason": "Tickets depleted",
+    "reason": "Time expired",
     "held": [
       0,
       3,
@@ -196,7 +196,7 @@
     "army": 60,
     "stores": 2,
     "friend": "Clover",
-    "bond": 22,
+    "bond": 23,
     "rivalArmy": 52,
     "rivalStores": 2,
     "fate": ""
@@ -227,7 +227,7 @@
     "army": 62,
     "stores": 4,
     "friend": "Clover",
-    "bond": 26,
+    "bond": 27,
     "rivalArmy": 36,
     "rivalStores": 4,
     "fate": ""
@@ -245,20 +245,21 @@
       262
     ],
     "seconds": 600,
-    "result": -1,
+    "result": 1,
     "reason": "Time expired",
     "held": [
       3,
       6,
       0,
-      2
+      2,
+      1
     ],
     "threat": -1,
-    "army": 46,
+    "army": 64,
     "stores": 3,
     "friend": "Clover",
-    "bond": 29,
-    "rivalArmy": 38,
+    "bond": 30,
+    "rivalArmy": 31,
     "rivalStores": 3,
     "fate": ""
   },
@@ -267,12 +268,12 @@
     "faction": "nwc",
     "turn": 10,
     "team": 0,
-    "map": "frost",
-    "seed": 804,
-    "group": "combined",
+    "map": "dust",
+    "seed": 810,
+    "group": "light",
     "tickets": [
-      213,
-      187
+      263,
+      183
     ],
     "seconds": 600,
     "result": -1,
@@ -281,14 +282,15 @@
       3,
       6,
       0,
-      2
+      2,
+      1
     ],
-    "threat": 2,
+    "threat": 1,
     "army": 50,
-    "stores": 3,
+    "stores": 2,
     "friend": "Clover",
     "bond": 32,
-    "rivalArmy": 40,
+    "rivalArmy": 31,
     "rivalStores": 2,
     "fate": ""
   },
@@ -362,9 +364,9 @@
       261,
       208
     ],
-    "seconds": 595,
+    "seconds": 600,
     "result": -1,
-    "reason": "Tickets depleted",
+    "reason": "Time expired",
     "held": [
       3,
       6,
@@ -374,7 +376,7 @@
     "army": 42,
     "stores": 3,
     "friend": "Clover",
-    "bond": 6,
+    "bond": 5,
     "rivalArmy": 66,
     "rivalStores": 3,
     "fate": ""
@@ -402,7 +404,7 @@
     "army": 42,
     "stores": 3,
     "friend": "Clover",
-    "bond": 7,
+    "bond": 6,
     "rivalArmy": 72,
     "rivalStores": 2,
     "fate": ""
@@ -430,7 +432,7 @@
     "army": 42,
     "stores": 3,
     "friend": "Clover",
-    "bond": 11,
+    "bond": 10,
     "rivalArmy": 78,
     "rivalStores": 4,
     "fate": ""
@@ -458,7 +460,7 @@
     "army": 58,
     "stores": 3,
     "friend": "Clover",
-    "bond": 13,
+    "bond": 14,
     "rivalArmy": 68,
     "rivalStores": 3,
     "fate": ""
@@ -487,7 +489,7 @@
     "army": 56,
     "stores": 2,
     "friend": "Clover",
-    "bond": 16,
+    "bond": 17,
     "rivalArmy": 56,
     "rivalStores": 2,
     "fate": ""
@@ -517,7 +519,7 @@
     "army": 56,
     "stores": 4,
     "friend": "Clover",
-    "bond": 17,
+    "bond": 19,
     "rivalArmy": 42,
     "rivalStores": 4,
     "fate": ""
@@ -546,7 +548,7 @@
     "army": 38,
     "stores": 3,
     "friend": "Clover",
-    "bond": 20,
+    "bond": 22,
     "rivalArmy": 46,
     "rivalStores": 3,
     "fate": ""
@@ -575,7 +577,7 @@
     "army": 40,
     "stores": 3,
     "friend": "Clover",
-    "bond": 23,
+    "bond": 25,
     "rivalArmy": 50,
     "rivalStores": 2,
     "fate": ""
@@ -604,7 +606,7 @@
     "army": 58,
     "stores": 3,
     "friend": "Clover",
-    "bond": 24,
+    "bond": 26,
     "rivalArmy": 38,
     "rivalStores": 4,
     "fate": ""
@@ -633,7 +635,7 @@
     "army": 40,
     "stores": 2,
     "friend": "Clover",
-    "bond": 26,
+    "bond": 28,
     "rivalArmy": 42,
     "rivalStores": 3,
     "fate": ""
@@ -661,7 +663,7 @@
     "army": 40,
     "stores": 2,
     "friend": "Clover",
-    "bond": 27,
+    "bond": 29,
     "rivalArmy": 48,
     "rivalStores": 2,
     "fate": ""
@@ -690,7 +692,7 @@
     "army": 58,
     "stores": 2,
     "friend": "Clover",
-    "bond": 30,
+    "bond": 32,
     "rivalArmy": 36,
     "rivalStores": 4,
     "fate": ""
@@ -718,7 +720,7 @@
     "army": 38,
     "stores": 4,
     "friend": "Clover",
-    "bond": 31,
+    "bond": 33,
     "rivalArmy": 42,
     "rivalStores": 3,
     "fate": ""
@@ -747,7 +749,7 @@
     "army": 56,
     "stores": 4,
     "friend": "Clover",
-    "bond": 34,
+    "bond": 36,
     "rivalArmy": 35,
     "rivalStores": 2,
     "fate": ""
@@ -777,7 +779,7 @@
     "army": 56,
     "stores": 3,
     "friend": "Clover",
-    "bond": 36,
+    "bond": 38,
     "rivalArmy": 33,
     "rivalStores": 4,
     "fate": ""
@@ -795,19 +797,20 @@
       259
     ],
     "seconds": 600,
-    "result": -1,
+    "result": 1,
     "reason": "Time expired",
     "held": [
       6,
       3,
-      0
+      0,
+      1
     ],
     "threat": -1,
-    "army": 38,
+    "army": 56,
     "stores": 2,
     "friend": "Clover",
-    "bond": 39,
-    "rivalArmy": 37,
+    "bond": 42,
+    "rivalArmy": 33,
     "rivalStores": 3,
     "fate": ""
   },
@@ -816,44 +819,14 @@
     "faction": "aurora",
     "turn": 19,
     "team": 0,
-    "map": "frost",
-    "seed": 1474,
-    "group": "combined",
-    "tickets": [
-      209,
-      195
-    ],
-    "seconds": 535,
-    "result": 1,
-    "reason": "Tickets depleted",
-    "held": [
-      6,
-      3,
-      0,
-      1
-    ],
-    "threat": -1,
-    "army": 58,
-    "stores": 2,
-    "friend": "Clover",
-    "bond": 43,
-    "rivalArmy": 33,
-    "rivalStores": 2,
-    "fate": ""
-  },
-  {
-    "id": 124,
-    "faction": "aurora",
-    "turn": 20,
-    "team": 0,
     "map": "frostwatch",
-    "seed": 1546,
+    "seed": 1475,
     "group": "combined",
     "tickets": [
-      209,
-      180
+      208,
+      162
     ],
-    "seconds": 400,
+    "seconds": 202,
     "result": 1,
     "reason": "The keep was captured",
     "held": [
@@ -863,12 +836,44 @@
       1,
       2
     ],
-    "threat": 1,
-    "army": 60,
+    "threat": -1,
+    "army": 58,
     "stores": 4,
     "friend": "Clover",
-    "bond": 47,
+    "bond": 45,
     "rivalArmy": 31,
+    "rivalStores": 2,
+    "fate": ""
+  },
+  {
+    "id": 124,
+    "faction": "aurora",
+    "turn": 20,
+    "team": 0,
+    "map": "dust",
+    "seed": 1551,
+    "group": "light",
+    "tickets": [
+      260,
+      195
+    ],
+    "seconds": 600,
+    "result": 1,
+    "reason": "Time expired",
+    "held": [
+      6,
+      3,
+      0,
+      1,
+      2,
+      7
+    ],
+    "threat": 7,
+    "army": 62,
+    "stores": 3,
+    "friend": "Clover",
+    "bond": 48,
+    "rivalArmy": 29,
     "rivalStores": 4,
     "fate": ""
   },
@@ -877,14 +882,76 @@
     "faction": "aurora",
     "turn": 21,
     "team": 1,
-    "map": "frost",
-    "seed": 1616,
+    "map": "dust",
+    "seed": 1622,
     "group": "light",
     "tickets": [
-      192,
-      261
+      191,
+      262
     ],
-    "seconds": 580,
+    "seconds": 600,
+    "result": -1,
+    "reason": "Time expired",
+    "held": [
+      6,
+      3,
+      0,
+      1,
+      2
+    ],
+    "threat": -1,
+    "army": 48,
+    "stores": 2,
+    "friend": "Clover",
+    "bond": 50,
+    "rivalArmy": 31,
+    "rivalStores": 3,
+    "fate": ""
+  },
+  {
+    "id": 124,
+    "faction": "aurora",
+    "turn": 22,
+    "team": 0,
+    "map": "dust",
+    "seed": 1693,
+    "group": "combined",
+    "tickets": [
+      214,
+      192
+    ],
+    "seconds": 548,
+    "result": -1,
+    "reason": "Tickets depleted",
+    "held": [
+      6,
+      3,
+      0,
+      1,
+      2
+    ],
+    "threat": 1,
+    "army": 54,
+    "stores": 2,
+    "friend": "Clover",
+    "bond": 53,
+    "rivalArmy": 31,
+    "rivalStores": 2,
+    "fate": ""
+  },
+  {
+    "id": 124,
+    "faction": "aurora",
+    "turn": 23,
+    "team": 1,
+    "map": "frost",
+    "seed": 1758,
+    "group": "combined",
+    "tickets": [
+      195,
+      217
+    ],
+    "seconds": 584,
     "result": -1,
     "reason": "Tickets depleted",
     "held": [
@@ -894,24 +961,24 @@
       2
     ],
     "threat": -1,
-    "army": 44,
-    "stores": 3,
+    "army": 58,
+    "stores": 2,
     "friend": "Clover",
-    "bond": 51,
+    "bond": 56,
     "rivalArmy": 33,
-    "rivalStores": 3,
+    "rivalStores": 4,
     "fate": ""
   },
   {
     "id": 124,
     "faction": "aurora",
-    "turn": 22,
+    "turn": 24,
     "team": 0,
     "map": "frost",
-    "seed": 1687,
+    "seed": 1829,
     "group": "combined",
     "tickets": [
-      212,
+      209,
       193
     ],
     "seconds": 600,
@@ -925,72 +992,11 @@
       1
     ],
     "threat": -1,
-    "army": 66,
-    "stores": 3,
+    "army": 60,
+    "stores": 4,
     "friend": "Clover",
-    "bond": 53,
+    "bond": 57,
     "rivalArmy": 31,
-    "rivalStores": 2,
-    "fate": ""
-  },
-  {
-    "id": 124,
-    "faction": "aurora",
-    "turn": 23,
-    "team": 0,
-    "map": "dust",
-    "seed": 1764,
-    "group": "light",
-    "tickets": [
-      264,
-      195
-    ],
-    "seconds": 600,
-    "result": -1,
-    "reason": "Time expired",
-    "held": [
-      6,
-      3,
-      0,
-      2,
-      1
-    ],
-    "threat": 1,
-    "army": 52,
-    "stores": 2,
-    "friend": "Clover",
-    "bond": 56,
-    "rivalArmy": 31,
-    "rivalStores": 4,
-    "fate": ""
-  },
-  {
-    "id": 124,
-    "faction": "aurora",
-    "turn": 24,
-    "team": 1,
-    "map": "frost",
-    "seed": 1829,
-    "group": "combined",
-    "tickets": [
-      192,
-      216
-    ],
-    "seconds": 600,
-    "result": -1,
-    "reason": "Time expired",
-    "held": [
-      6,
-      3,
-      0,
-      2
-    ],
-    "threat": -1,
-    "army": 56,
-    "stores": 2,
-    "friend": "Clover",
-    "bond": 59,
-    "rivalArmy": 33,
     "rivalStores": 3,
     "fate": ""
   },
@@ -1007,20 +1013,19 @@
       203
     ],
     "seconds": 600,
-    "result": 1,
+    "result": -1,
     "reason": "Time expired",
     "held": [
       0,
       3,
-      6,
-      1
+      6
     ],
-    "threat": -1,
-    "army": 80,
+    "threat": 0,
+    "army": 62,
     "stores": 2,
     "friend": "Clover",
-    "bond": 5,
-    "rivalArmy": 56,
+    "bond": 2,
+    "rivalArmy": 74,
     "rivalStores": 2,
     "fate": ""
   },
@@ -1028,29 +1033,27 @@
     "id": 203,
     "faction": "nwc",
     "turn": 2,
-    "team": 0,
-    "map": "frostwatch",
-    "seed": 347,
+    "team": 1,
+    "map": "oakheart",
+    "seed": 345,
     "group": "combined",
     "tickets": [
-      220,
+      217,
       180
     ],
-    "seconds": 600,
+    "seconds": 113,
     "result": -1,
-    "reason": "The keep held",
+    "reason": "The keep was captured",
     "held": [
-      0,
       3,
-      6,
-      1
+      6
     ],
-    "threat": 1,
-    "army": 64,
+    "threat": -1,
+    "army": 42,
     "stores": 4,
     "friend": "Clover",
-    "bond": 8,
-    "rivalArmy": 58,
+    "bond": 3,
+    "rivalArmy": 80,
     "rivalStores": 4,
     "fate": ""
   },
@@ -1058,29 +1061,28 @@
     "id": 203,
     "faction": "nwc",
     "turn": 3,
-    "team": 1,
-    "map": "frost",
-    "seed": 417,
-    "group": "mechanized",
+    "team": 0,
+    "map": "oakheart",
+    "seed": 416,
+    "group": "combined",
     "tickets": [
-      197,
-      227
+      211,
+      153
     ],
-    "seconds": 600,
+    "seconds": 180,
     "result": 1,
-    "reason": "Time expired",
+    "reason": "The keep was captured",
     "held": [
-      0,
       3,
       6,
-      1
+      0
     ],
     "threat": -1,
-    "army": 64,
-    "stores": 3,
+    "army": 60,
+    "stores": 4,
     "friend": "Clover",
-    "bond": 11,
-    "rivalArmy": 44,
+    "bond": 8,
+    "rivalArmy": 68,
     "rivalStores": 3,
     "fate": ""
   },
@@ -1089,29 +1091,28 @@
     "faction": "nwc",
     "turn": 4,
     "team": 0,
-    "map": "frostwatch",
-    "seed": 489,
+    "map": "frost",
+    "seed": 488,
     "group": "mechanized",
     "tickets": [
-      227,
-      153
+      225,
+      202
     ],
-    "seconds": 404,
+    "seconds": 600,
     "result": 1,
-    "reason": "The keep was captured",
+    "reason": "Time expired",
     "held": [
-      0,
       3,
       6,
-      1,
-      2
+      0,
+      1
     ],
     "threat": -1,
-    "army": 66,
-    "stores": 2,
+    "army": 60,
+    "stores": 3,
     "friend": "Clover",
-    "bond": 16,
-    "rivalArmy": 31,
+    "bond": 10,
+    "rivalArmy": 54,
     "rivalStores": 2,
     "fate": ""
   },
@@ -1120,30 +1121,29 @@
     "faction": "nwc",
     "turn": 5,
     "team": 0,
-    "map": "dust",
-    "seed": 565,
-    "group": "combined",
+    "map": "frostwatch",
+    "seed": 560,
+    "group": "mechanized",
     "tickets": [
-      213,
-      195
+      225,
+      180
     ],
-    "seconds": 600,
+    "seconds": 431,
     "result": 1,
-    "reason": "Time expired",
+    "reason": "The keep was captured",
     "held": [
-      0,
       3,
       6,
+      0,
       1,
-      2,
-      7
+      2
     ],
-    "threat": 7,
-    "army": 70,
-    "stores": 4,
+    "threat": 1,
+    "army": 62,
+    "stores": 2,
     "friend": "Clover",
-    "bond": 19,
-    "rivalArmy": 29,
+    "bond": 15,
+    "rivalArmy": 38,
     "rivalStores": 4,
     "fate": ""
   },
@@ -1152,29 +1152,28 @@
     "faction": "nwc",
     "turn": 6,
     "team": 1,
-    "map": "dust",
-    "seed": 636,
-    "group": "mechanized",
+    "map": "frost",
+    "seed": 630,
+    "group": "combined",
     "tickets": [
-      182,
-      230
+      187,
+      211
     ],
     "seconds": 600,
     "result": -1,
     "reason": "Time expired",
     "held": [
-      0,
       3,
       6,
-      1,
+      0,
       2
     ],
     "threat": -1,
-    "army": 56,
-    "stores": 3,
+    "army": 46,
+    "stores": 4,
     "friend": "Clover",
-    "bond": 21,
-    "rivalArmy": 31,
+    "bond": 17,
+    "rivalArmy": 40,
     "rivalStores": 3,
     "fate": ""
   },
@@ -1185,28 +1184,26 @@
     "team": 0,
     "map": "dust",
     "seed": 707,
-    "group": "mechanized",
+    "group": "combined",
     "tickets": [
-      223,
-      183
+      213,
+      188
     ],
-    "seconds": 600,
-    "result": 1,
-    "reason": "Time expired",
+    "seconds": 520,
+    "result": -1,
+    "reason": "Tickets depleted",
     "held": [
-      0,
       3,
       6,
-      1,
-      2,
-      7
+      0,
+      2
     ],
-    "threat": -1,
-    "army": 60,
-    "stores": 2,
+    "threat": 2,
+    "army": 50,
+    "stores": 4,
     "friend": "Clover",
-    "bond": 24,
-    "rivalArmy": 29,
+    "bond": 22,
+    "rivalArmy": 42,
     "rivalStores": 2,
     "fate": ""
   },
@@ -1214,34 +1211,203 @@
     "id": 203,
     "faction": "nwc",
     "turn": 8,
-    "team": 0,
-    "map": "sunstone",
-    "seed": 779,
+    "team": 1,
+    "map": "frostwatch",
+    "seed": 773,
     "group": "combined",
     "tickets": [
-      210,
+      201,
       180
     ],
-    "seconds": 477,
+    "seconds": 151,
+    "result": -1,
+    "reason": "The keep was captured",
+    "held": [
+      3,
+      6,
+      0
+    ],
+    "threat": -1,
+    "army": 52,
+    "stores": 4,
+    "friend": "Clover",
+    "bond": 23,
+    "rivalArmy": 46,
+    "rivalStores": 4,
+    "fate": ""
+  },
+  {
+    "id": 203,
+    "faction": "nwc",
+    "turn": 9,
+    "team": 0,
+    "map": "frost",
+    "seed": 843,
+    "group": "combined",
+    "tickets": [
+      216,
+      191
+    ],
+    "seconds": 519,
+    "result": -1,
+    "reason": "Tickets depleted",
+    "held": [
+      3,
+      6,
+      0
+    ],
+    "threat": 0,
+    "army": 54,
+    "stores": 4,
+    "friend": "Clover",
+    "bond": 25,
+    "rivalArmy": 50,
+    "rivalStores": 3,
+    "fate": ""
+  },
+  {
+    "id": 203,
+    "faction": "nwc",
+    "turn": 10,
+    "team": 1,
+    "map": "oakheart",
+    "seed": 913,
+    "group": "combined",
+    "tickets": [
+      193,
+      180
+    ],
+    "seconds": 142,
+    "result": -1,
+    "reason": "The keep was captured",
+    "held": [
+      3,
+      6
+    ],
+    "threat": -1,
+    "army": 54,
+    "stores": 4,
+    "friend": "Clover",
+    "bond": 26,
+    "rivalArmy": 56,
+    "rivalStores": 2,
+    "fate": ""
+  },
+  {
+    "id": 203,
+    "faction": "nwc",
+    "turn": 11,
+    "team": 0,
+    "map": "oakheart",
+    "seed": 984,
+    "group": "combined",
+    "tickets": [
+      217,
+      180
+    ],
+    "seconds": 264,
     "result": 1,
     "reason": "The keep was captured",
     "held": [
-      0,
       3,
       6,
-      1,
-      2,
-      7,
-      8
+      0
     ],
-    "threat": -1,
-    "army": 66,
+    "threat": 0,
+    "army": 72,
     "stores": 4,
     "friend": "Clover",
-    "bond": 29,
-    "rivalArmy": 27,
+    "bond": 30,
+    "rivalArmy": 44,
     "rivalStores": 4,
-    "fate": "Victory"
+    "fate": ""
+  },
+  {
+    "id": 203,
+    "faction": "nwc",
+    "turn": 12,
+    "team": 1,
+    "map": "oakheart",
+    "seed": 1055,
+    "group": "mechanized",
+    "tickets": [
+      190,
+      180
+    ],
+    "seconds": 300,
+    "result": -1,
+    "reason": "The keep was captured",
+    "held": [
+      3,
+      6
+    ],
+    "threat": -1,
+    "army": 52,
+    "stores": 3,
+    "friend": "Clover",
+    "bond": 31,
+    "rivalArmy": 50,
+    "rivalStores": 3,
+    "fate": ""
+  },
+  {
+    "id": 203,
+    "faction": "nwc",
+    "turn": 13,
+    "team": 0,
+    "map": "oakheart",
+    "seed": 1126,
+    "group": "combined",
+    "tickets": [
+      216,
+      153
+    ],
+    "seconds": 109,
+    "result": 1,
+    "reason": "The keep was captured",
+    "held": [
+      3,
+      6,
+      0
+    ],
+    "threat": -1,
+    "army": 70,
+    "stores": 3,
+    "friend": "Clover",
+    "bond": 35,
+    "rivalArmy": 38,
+    "rivalStores": 2,
+    "fate": ""
+  },
+  {
+    "id": 203,
+    "faction": "nwc",
+    "turn": 14,
+    "team": 0,
+    "map": "frost",
+    "seed": 1198,
+    "group": "mechanized",
+    "tickets": [
+      230,
+      199
+    ],
+    "seconds": 600,
+    "result": 1,
+    "reason": "Time expired",
+    "held": [
+      3,
+      6,
+      0,
+      1
+    ],
+    "threat": 1,
+    "army": 70,
+    "stores": 2,
+    "friend": "Clover",
+    "bond": 38,
+    "rivalArmy": 33,
+    "rivalStores": 4,
+    "fate": ""
   },
   {
     "id": 411,
@@ -1376,7 +1542,7 @@
       202,
       180
     ],
-    "seconds": 312,
+    "seconds": 323,
     "result": -1,
     "reason": "The keep was captured",
     "held": [
@@ -1579,19 +1745,20 @@
       215
     ],
     "seconds": 600,
-    "result": -1,
+    "result": 1,
     "reason": "Time expired",
     "held": [
       3,
       6,
-      0
+      0,
+      1
     ],
     "threat": -1,
-    "army": 52,
+    "army": 70,
     "stores": 12,
     "friend": "Clover",
-    "bond": 30,
-    "rivalArmy": 37,
+    "bond": 27,
+    "rivalArmy": 33,
     "rivalStores": 3,
     "fate": ""
   },
@@ -1600,28 +1767,29 @@
     "faction": "mdp",
     "turn": 13,
     "team": 0,
-    "map": "frost",
-    "seed": 1335,
+    "map": "frostwatch",
+    "seed": 1336,
     "group": "combined",
     "tickets": [
-      216,
-      240
+      215,
+      207
     ],
-    "seconds": 544,
+    "seconds": 491,
     "result": 1,
-    "reason": "Tickets depleted",
+    "reason": "The keep was captured",
     "held": [
       3,
       6,
       0,
-      1
+      1,
+      2
     ],
     "threat": -1,
     "army": 72,
     "stores": 12,
     "friend": "Clover",
-    "bond": 33,
-    "rivalArmy": 33,
+    "bond": 31,
+    "rivalArmy": 31,
     "rivalStores": 2,
     "fate": ""
   },
@@ -1630,28 +1798,29 @@
     "faction": "mdp",
     "turn": 14,
     "team": 0,
-    "map": "frostwatch",
-    "seed": 1407,
+    "map": "dust",
+    "seed": 1412,
     "group": "combined",
     "tickets": [
       216,
-      180
+      195
     ],
     "seconds": 600,
     "result": -1,
-    "reason": "The keep held",
+    "reason": "Time expired",
     "held": [
       3,
       6,
       0,
-      1
+      1,
+      2
     ],
     "threat": 1,
-    "army": 56,
+    "army": 58,
     "stores": 12,
     "friend": "Clover",
-    "bond": 36,
-    "rivalArmy": 35,
+    "bond": 33,
+    "rivalArmy": 31,
     "rivalStores": 4,
     "fate": ""
   },
@@ -1679,7 +1848,7 @@
     "army": 62,
     "stores": 2,
     "friend": "Clover",
-    "bond": 3,
+    "bond": 2,
     "rivalArmy": 74,
     "rivalStores": 2,
     "fate": ""
@@ -1707,7 +1876,7 @@
     "army": 42,
     "stores": 4,
     "friend": "Clover",
-    "bond": 4,
+    "bond": 3,
     "rivalArmy": 80,
     "rivalStores": 4,
     "fate": ""
@@ -1736,7 +1905,7 @@
     "army": 60,
     "stores": 4,
     "friend": "Clover",
-    "bond": 9,
+    "bond": 8,
     "rivalArmy": 68,
     "rivalStores": 3,
     "fate": ""
@@ -1828,7 +1997,7 @@
     "army": 64,
     "stores": 4,
     "friend": "Clover",
-    "bond": 16,
+    "bond": 18,
     "rivalArmy": 31,
     "rivalStores": 3,
     "fate": ""
@@ -1860,7 +2029,7 @@
     "army": 68,
     "stores": 3,
     "friend": "Clover",
-    "bond": 18,
+    "bond": 22,
     "rivalArmy": 29,
     "rivalStores": 2,
     "fate": ""
@@ -1893,7 +2062,7 @@
     "army": 74,
     "stores": 2,
     "friend": "Clover",
-    "bond": 21,
+    "bond": 25,
     "rivalArmy": 27,
     "rivalStores": 4,
     "fate": "Victory"
@@ -1910,7 +2079,7 @@
       220,
       239
     ],
-    "seconds": 549,
+    "seconds": 544,
     "result": -1,
     "reason": "Tickets depleted",
     "held": [
@@ -1997,19 +2166,20 @@
       238
     ],
     "seconds": 600,
-    "result": -1,
+    "result": 1,
     "reason": "Time expired",
     "held": [
       3,
       6,
-      0
+      0,
+      1
     ],
-    "threat": 0,
-    "army": 42,
+    "threat": -1,
+    "army": 60,
     "stores": 9,
     "friend": "Clover",
     "bond": 11,
-    "rivalArmy": 72,
+    "rivalArmy": 54,
     "rivalStores": 2,
     "fate": ""
   },
@@ -2017,27 +2187,29 @@
     "id": 631,
     "faction": "karst",
     "turn": 5,
-    "team": 1,
-    "map": "oakheart",
-    "seed": 986,
+    "team": 0,
+    "map": "frostwatch",
+    "seed": 988,
     "group": "combined",
     "tickets": [
-      216,
+      210,
       180
     ],
-    "seconds": 117,
+    "seconds": 600,
     "result": -1,
-    "reason": "The keep was captured",
+    "reason": "The keep held",
     "held": [
       3,
-      6
+      6,
+      0,
+      1
     ],
-    "threat": -1,
-    "army": 42,
-    "stores": 9,
+    "threat": 1,
+    "army": 44,
+    "stores": 11,
     "friend": "Clover",
-    "bond": 12,
-    "rivalArmy": 78,
+    "bond": 15,
+    "rivalArmy": 56,
     "rivalStores": 4,
     "fate": ""
   },
@@ -2045,28 +2217,28 @@
     "id": 631,
     "faction": "karst",
     "turn": 6,
-    "team": 0,
-    "map": "oakheart",
-    "seed": 1057,
+    "team": 1,
+    "map": "frost",
+    "seed": 1058,
     "group": "combined",
     "tickets": [
-      211,
-      189
+      232,
+      212
     ],
-    "seconds": 159,
-    "result": 1,
-    "reason": "The keep was captured",
+    "seconds": 600,
+    "result": -1,
+    "reason": "Time expired",
     "held": [
       3,
       6,
       0
     ],
     "threat": -1,
-    "army": 60,
-    "stores": 9,
+    "army": 46,
+    "stores": 11,
     "friend": "Clover",
-    "bond": 16,
-    "rivalArmy": 66,
+    "bond": 20,
+    "rivalArmy": 60,
     "rivalStores": 3,
     "fate": ""
   },
@@ -2079,8 +2251,8 @@
     "seed": 1129,
     "group": "combined",
     "tickets": [
-      210,
-      237
+      213,
+      234
     ],
     "seconds": 600,
     "result": -1,
@@ -2091,11 +2263,11 @@
       0
     ],
     "threat": 0,
-    "army": 42,
+    "army": 48,
     "stores": 11,
     "friend": "Clover",
-    "bond": 19,
-    "rivalArmy": 70,
+    "bond": 22,
+    "rivalArmy": 64,
     "rivalStores": 2,
     "fate": ""
   },
@@ -2108,7 +2280,7 @@
     "seed": 1199,
     "group": "combined",
     "tickets": [
-      215,
+      212,
       180
     ],
     "seconds": 260,
@@ -2119,11 +2291,11 @@
       6
     ],
     "threat": -1,
-    "army": 42,
+    "army": 48,
     "stores": 11,
     "friend": "Clover",
-    "bond": 20,
-    "rivalArmy": 76,
+    "bond": 23,
+    "rivalArmy": 70,
     "rivalStores": 4,
     "fate": ""
   },
@@ -2136,7 +2308,7 @@
     "seed": 1270,
     "group": "combined",
     "tickets": [
-      211,
+      214,
       189
     ],
     "seconds": 331,
@@ -2148,11 +2320,11 @@
       0
     ],
     "threat": -1,
-    "army": 60,
+    "army": 66,
     "stores": 11,
     "friend": "Clover",
-    "bond": 25,
-    "rivalArmy": 64,
+    "bond": 28,
+    "rivalArmy": 58,
     "rivalStores": 3,
     "fate": ""
   },
@@ -2165,8 +2337,8 @@
     "seed": 1342,
     "group": "combined",
     "tickets": [
-      210,
-      236
+      213,
+      233
     ],
     "seconds": 600,
     "result": 1,
@@ -2178,11 +2350,11 @@
       1
     ],
     "threat": -1,
-    "army": 60,
+    "army": 66,
     "stores": 12,
     "friend": "Clover",
-    "bond": 27,
-    "rivalArmy": 50,
+    "bond": 30,
+    "rivalArmy": 44,
     "rivalStores": 2,
     "fate": ""
   },
@@ -2195,7 +2367,7 @@
     "seed": 1414,
     "group": "combined",
     "tickets": [
-      210,
+      213,
       180
     ],
     "seconds": 574,
@@ -2209,11 +2381,11 @@
       2
     ],
     "threat": 1,
-    "army": 62,
+    "army": 68,
     "stores": 12,
     "friend": "Clover",
-    "bond": 31,
-    "rivalArmy": 34,
+    "bond": 34,
+    "rivalArmy": 31,
     "rivalStores": 4,
     "fate": ""
   },
@@ -2226,25 +2398,24 @@
     "seed": 1484,
     "group": "combined",
     "tickets": [
-      221,
-      211
+      219,
+      214
     ],
     "seconds": 600,
-    "result": 1,
+    "result": -1,
     "reason": "Time expired",
     "held": [
       3,
       6,
       0,
-      2,
-      1
+      2
     ],
     "threat": -1,
-    "army": 64,
+    "army": 52,
     "stores": 12,
     "friend": "Clover",
-    "bond": 34,
-    "rivalArmy": 31,
+    "bond": 35,
+    "rivalArmy": 33,
     "rivalStores": 3,
     "fate": ""
   },
@@ -2257,8 +2428,8 @@
     "seed": 1561,
     "group": "combined",
     "tickets": [
-      212,
-      219
+      216,
+      220
     ],
     "seconds": 600,
     "result": -1,
@@ -2267,15 +2438,14 @@
       3,
       6,
       0,
-      2,
-      1
+      2
     ],
-    "threat": 1,
-    "army": 50,
+    "threat": 2,
+    "army": 56,
     "stores": 12,
     "friend": "Clover",
-    "bond": 35,
-    "rivalArmy": 31,
+    "bond": 36,
+    "rivalArmy": 35,
     "rivalStores": 2,
     "fate": ""
   },
@@ -2284,29 +2454,27 @@
     "faction": "karst",
     "turn": 14,
     "team": 1,
-    "map": "frost",
-    "seed": 1626,
+    "map": "frostwatch",
+    "seed": 1627,
     "group": "combined",
     "tickets": [
-      195,
-      215
+      197,
+      180
     ],
-    "seconds": 600,
-    "result": 1,
-    "reason": "Time expired",
+    "seconds": 216,
+    "result": -1,
+    "reason": "The keep was captured",
     "held": [
       3,
       6,
-      0,
-      2,
-      1
+      0
     ],
     "threat": -1,
-    "army": 72,
+    "army": 38,
     "stores": 12,
     "friend": "Clover",
-    "bond": 38,
-    "rivalArmy": 31,
+    "bond": 37,
+    "rivalArmy": 39,
     "rivalStores": 4,
     "fate": ""
   },
@@ -2322,9 +2490,9 @@
       235,
       275
     ],
-    "seconds": 479,
+    "seconds": 600,
     "result": 1,
-    "reason": "Tickets depleted",
+    "reason": "Time expired",
     "held": [
       0,
       3,
@@ -2335,7 +2503,7 @@
     "army": 80,
     "stores": 2,
     "friend": "Clover",
-    "bond": 1,
+    "bond": 3,
     "rivalArmy": 56,
     "rivalStores": 2,
     "fate": ""
@@ -2365,7 +2533,7 @@
     "army": 64,
     "stores": 4,
     "friend": "Clover",
-    "bond": 3,
+    "bond": 5,
     "rivalArmy": 58,
     "rivalStores": 4,
     "fate": ""
@@ -2395,7 +2563,7 @@
     "army": 64,
     "stores": 3,
     "friend": "Clover",
-    "bond": 4,
+    "bond": 6,
     "rivalArmy": 44,
     "rivalStores": 3,
     "fate": ""
@@ -2426,7 +2594,7 @@
     "army": 66,
     "stores": 2,
     "friend": "Clover",
-    "bond": 9,
+    "bond": 11,
     "rivalArmy": 31,
     "rivalStores": 2,
     "fate": ""
@@ -2458,7 +2626,7 @@
     "army": 70,
     "stores": 4,
     "friend": "Clover",
-    "bond": 12,
+    "bond": 14,
     "rivalArmy": 29,
     "rivalStores": 4,
     "fate": ""
@@ -2475,7 +2643,7 @@
       254,
       230
     ],
-    "seconds": 513,
+    "seconds": 510,
     "result": 1,
     "reason": "Tickets depleted",
     "held": [
@@ -2490,7 +2658,7 @@
     "army": 74,
     "stores": 3,
     "friend": "Clover",
-    "bond": 14,
+    "bond": 16,
     "rivalArmy": 29,
     "rivalStores": 3,
     "fate": ""
@@ -2522,7 +2690,7 @@
     "army": 62,
     "stores": 2,
     "friend": "Clover",
-    "bond": 18,
+    "bond": 20,
     "rivalArmy": 29,
     "rivalStores": 2,
     "fate": ""
@@ -2744,7 +2912,7 @@
     "army": 62,
     "stores": 5,
     "friend": "Clover",
-    "bond": 2,
+    "bond": 1,
     "rivalArmy": 74,
     "rivalStores": 2,
     "fate": ""
@@ -2772,7 +2940,7 @@
     "army": 42,
     "stores": 7,
     "friend": "Clover",
-    "bond": 3,
+    "bond": 2,
     "rivalArmy": 80,
     "rivalStores": 4,
     "fate": ""
@@ -2801,7 +2969,7 @@
     "army": 60,
     "stores": 7,
     "friend": "Clover",
-    "bond": 8,
+    "bond": 7,
     "rivalArmy": 68,
     "rivalStores": 3,
     "fate": ""
@@ -2819,92 +2987,6 @@
       238
     ],
     "seconds": 600,
-    "result": -1,
-    "reason": "Time expired",
-    "held": [
-      3,
-      6,
-      0
-    ],
-    "threat": 0,
-    "army": 42,
-    "stores": 9,
-    "friend": "Clover",
-    "bond": 10,
-    "rivalArmy": 72,
-    "rivalStores": 2,
-    "fate": ""
-  },
-  {
-    "id": 855,
-    "faction": "ironwood",
-    "turn": 5,
-    "team": 1,
-    "map": "oakheart",
-    "seed": 1210,
-    "group": "combined",
-    "tickets": [
-      216,
-      180
-    ],
-    "seconds": 362,
-    "result": -1,
-    "reason": "The keep was captured",
-    "held": [
-      3,
-      6
-    ],
-    "threat": -1,
-    "army": 42,
-    "stores": 9,
-    "friend": "Clover",
-    "bond": 11,
-    "rivalArmy": 78,
-    "rivalStores": 4,
-    "fate": ""
-  },
-  {
-    "id": 855,
-    "faction": "ironwood",
-    "turn": 6,
-    "team": 0,
-    "map": "oakheart",
-    "seed": 1281,
-    "group": "combined",
-    "tickets": [
-      211,
-      189
-    ],
-    "seconds": 278,
-    "result": 1,
-    "reason": "The keep was captured",
-    "held": [
-      3,
-      6,
-      0
-    ],
-    "threat": -1,
-    "army": 60,
-    "stores": 9,
-    "friend": "Clover",
-    "bond": 15,
-    "rivalArmy": 66,
-    "rivalStores": 3,
-    "fate": ""
-  },
-  {
-    "id": 855,
-    "faction": "ironwood",
-    "turn": 7,
-    "team": 0,
-    "map": "frost",
-    "seed": 1353,
-    "group": "combined",
-    "tickets": [
-      210,
-      237
-    ],
-    "seconds": 600,
     "result": 1,
     "reason": "Time expired",
     "held": [
@@ -2915,26 +2997,26 @@
     ],
     "threat": -1,
     "army": 60,
-    "stores": 11,
+    "stores": 9,
     "friend": "Clover",
-    "bond": 18,
-    "rivalArmy": 52,
+    "bond": 8,
+    "rivalArmy": 54,
     "rivalStores": 2,
     "fate": ""
   },
   {
     "id": 855,
     "faction": "ironwood",
-    "turn": 8,
+    "turn": 5,
     "team": 0,
     "map": "frostwatch",
-    "seed": 1425,
+    "seed": 1212,
     "group": "combined",
     "tickets": [
       210,
       180
     ],
-    "seconds": 213,
+    "seconds": 308,
     "result": 1,
     "reason": "The keep was captured",
     "held": [
@@ -2946,181 +3028,54 @@
     ],
     "threat": 1,
     "army": 62,
-    "stores": 12,
+    "stores": 11,
     "friend": "Clover",
-    "bond": 21,
-    "rivalArmy": 36,
+    "bond": 13,
+    "rivalArmy": 38,
     "rivalStores": 4,
     "fate": ""
   },
   {
     "id": 855,
     "faction": "ironwood",
-    "turn": 9,
+    "turn": 6,
     "team": 1,
     "map": "frost",
-    "seed": 1495,
+    "seed": 1282,
     "group": "combined",
     "tickets": [
-      222,
+      223,
       211
     ],
     "seconds": 600,
-    "result": 1,
-    "reason": "Time expired",
-    "held": [
-      3,
-      6,
-      0,
-      2,
-      1
-    ],
-    "threat": -1,
-    "army": 64,
-    "stores": 12,
-    "friend": "Clover",
-    "bond": 24,
-    "rivalArmy": 31,
-    "rivalStores": 3,
-    "fate": ""
-  },
-  {
-    "id": 855,
-    "faction": "ironwood",
-    "turn": 10,
-    "team": 0,
-    "map": "dust",
-    "seed": 1572,
-    "group": "combined",
-    "tickets": [
-      212,
-      219
-    ],
-    "seconds": 600,
     "result": -1,
     "reason": "Time expired",
     "held": [
       3,
       6,
       0,
-      2,
-      1
-    ],
-    "threat": 1,
-    "army": 50,
-    "stores": 12,
-    "friend": "Clover",
-    "bond": 26,
-    "rivalArmy": 31,
-    "rivalStores": 2,
-    "fate": ""
-  },
-  {
-    "id": 855,
-    "faction": "ironwood",
-    "turn": 11,
-    "team": 1,
-    "map": "frost",
-    "seed": 1637,
-    "group": "combined",
-    "tickets": [
-      195,
-      215
-    ],
-    "seconds": 600,
-    "result": 1,
-    "reason": "Time expired",
-    "held": [
-      3,
-      6,
-      0,
-      2,
-      1
+      2
     ],
     "threat": -1,
-    "army": 72,
+    "army": 46,
     "stores": 12,
     "friend": "Clover",
-    "bond": 27,
-    "rivalArmy": 31,
-    "rivalStores": 4,
-    "fate": ""
-  },
-  {
-    "id": 855,
-    "faction": "ironwood",
-    "turn": 12,
-    "team": 0,
-    "map": "dust",
-    "seed": 1714,
-    "group": "combined",
-    "tickets": [
-      216,
-      219
-    ],
-    "seconds": 600,
-    "result": 1,
-    "reason": "Time expired",
-    "held": [
-      3,
-      6,
-      0,
-      2,
-      1,
-      7
-    ],
-    "threat": -1,
-    "army": 76,
-    "stores": 12,
-    "friend": "Clover",
-    "bond": 28,
-    "rivalArmy": 29,
+    "bond": 16,
+    "rivalArmy": 40,
     "rivalStores": 3,
     "fate": ""
   },
   {
     "id": 855,
     "faction": "ironwood",
-    "turn": 13,
+    "turn": 7,
     "team": 0,
-    "map": "sunstone",
-    "seed": 1786,
-    "group": "combined",
-    "tickets": [
-      218,
-      189
-    ],
-    "seconds": 600,
-    "result": -1,
-    "reason": "The keep held",
-    "held": [
-      3,
-      6,
-      0,
-      2,
-      1,
-      7
-    ],
-    "threat": 7,
-    "army": 64,
-    "stores": 12,
-    "friend": "Clover",
-    "bond": 31,
-    "rivalArmy": 29,
-    "rivalStores": 2,
-    "fate": ""
-  },
-  {
-    "id": 855,
-    "faction": "ironwood",
-    "turn": 14,
-    "team": 1,
     "map": "dust",
-    "seed": 1856,
+    "seed": 1359,
     "group": "combined",
     "tickets": [
-      194,
-      212
+      213,
+      224
     ],
     "seconds": 600,
     "result": 1,
@@ -3130,16 +3085,47 @@
       6,
       0,
       2,
-      1,
       7
     ],
     "threat": -1,
     "army": 68,
     "stores": 12,
     "friend": "Clover",
-    "bond": 33,
+    "bond": 18,
+    "rivalArmy": 31,
+    "rivalStores": 2,
+    "fate": ""
+  },
+  {
+    "id": 855,
+    "faction": "ironwood",
+    "turn": 8,
+    "team": 0,
+    "map": "sunstone",
+    "seed": 1431,
+    "group": "combined",
+    "tickets": [
+      214,
+      180
+    ],
+    "seconds": 362,
+    "result": 1,
+    "reason": "The keep was captured",
+    "held": [
+      3,
+      6,
+      0,
+      2,
+      7,
+      8
+    ],
+    "threat": -1,
+    "army": 72,
+    "stores": 12,
+    "friend": "Clover",
+    "bond": 22,
     "rivalArmy": 29,
     "rivalStores": 4,
-    "fate": ""
+    "fate": "Victory"
   }
 ]

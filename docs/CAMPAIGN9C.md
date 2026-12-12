@@ -14,13 +14,13 @@ Run `npx vitest run --config tools/vitest.balance.config.ts tools/campaign.sim.t
 
 |ID|Faction|Rounds|Won|Lost|Outcome|
 |---|---|---:|---:|---:|---|
-|93|nwc|10|4|6|Turn limit|
-|124|aurora|24|11|13|Turn limit|
-|203|nwc|8|6|2|Victory|
-|411|mdp|14|6|8|Turn limit|
+|93|nwc|10|5|5|Turn limit|
+|124|aurora|24|12|12|Turn limit|
+|203|nwc|14|6|8|Turn limit|
+|411|mdp|14|7|7|Turn limit|
 |512|aurora|8|6|2|Victory|
-|631|karst|14|7|7|Turn limit|
+|631|karst|14|5|9|Turn limit|
 |704|tidewater|13|9|4|Victory|
-|855|ironwood|14|8|6|Turn limit|
+|855|ironwood|8|5|3|Victory|
 
 All 105 matches terminated on their own. Turn limits stop subsequent launches and never alter results. Three runs reached natural campaign victory. No run reached natural campaign defeat. These checks cannot establish comprehensive faction balance or human enjoyment. Human campaign play, multi-tab race testing and physical mobile layout verification remain outstanding.

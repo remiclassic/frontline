@@ -468,11 +468,12 @@ export class AISystem {
     const m = this.m, t = m.time;
     if (t < a.backT) { v.throttle = -1; v.steerIn = a.backDir; return true; }
     if (a.navVersion !== m.nav.vehicleVersion) {
+      const previous=a.navVersion??-1;
       a.navVersion = m.nav.vehicleVersion;
       let x=v.pos.x, z=v.pos.z;
       route: for (let i=a.pi; i<a.path.length; i+=2) {
         const dx=a.path[i]-x, dz=a.path[i+1]-z, steps=Math.ceil(Math.hypot(dx,dz)/2);
-        for (let j=1; j<=steps; j++) if (m.nav.vehicleBlocked(x+dx*j/steps,z+dz*j/steps)) {
+        for (let j=1; j<=steps; j++) if (m.nav.closedSince(x+dx*j/steps,z+dz*j/steps,previous)) {
           a.path=[]; a.pi=0; a.repathT=0; m.nav.invalidations++; break route;
         }
         x+=dx; z+=dz;
