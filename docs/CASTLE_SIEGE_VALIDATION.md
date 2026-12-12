@@ -28,3 +28,5 @@ The same script now runs 42 rounds. Filter `full: false` for the 18 idle-slot tr
 |12, eight minutes|3/4|1/4|2/4|
 
 Both outcomes occurred in longer games on each map. The full-roster comparison reduces the idle-slot bias and still leaves Frostwatch worth a longer review. Four rounds per cell are too few to infer a reliable win probability. The script records local navigation recoveries, revives and vehicle utilization. This sample predates the parked cargo delivery revision.
+
+Repeated all 42 rounds after the driver delivery changes on c250c1b. The result file matched the pre-delivery sample with no Git diff.

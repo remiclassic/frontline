@@ -22,3 +22,24 @@ Ratings are engineering estimates from code and scripted observations. Frequency
 |8. Companions, training, accessibility and repeated match profiling|M|M|M|H|M|M|
 
 See [iteration log](GAMEPLAY_IMPROVEMENT_LOG.md) for changes and evidence. Historical performance estimates remain in PERFORMANCE.md.
+
+## Playable checkpoint · 0.8.1-alpha
+
+This is an incremental offline build. Open [the local game](http://localhost:5173/play.html) with the Vite server running. If starting from a fresh checkout, install the locked dependencies with `npm ci` and run `npm run dev`. Use the port Vite prints. No external account is needed to play. For a focused tour use Training → Haven evacuation, Tower lookout, Opening the gate, Bison recovery and Outposts and supplies. Then start a Custom Battle on one of the three Siege maps. Try the third-person camera and distance adjustment, or watch an assigned medic navigate the stairs.
+
+|Local checkpoint|What to inspect|
+|---|---|
+|99a7bde|Registry audit and [baseline](phase8b/baseline.png)|
+|d63d17a|Gait, camera, step response and multi-item pickups. [Shoulder view](phase8b/shoulder.png)|
+|b305629|Rescue ownership, treatment and station care. [Care](phase8b/care.png)|
+|d220a38|Doors, breach routing and playable tower galleries. [Interior](phase8b/gallery.png) and [stairs](phase8b/stairs.png)|
+|f5ce5e6|AI recovery and handling. [Bison](phase8b/recovery.png)|
+|9cce7bc|Wrecks, winches, companion totals, contextual body language and profiling. [Bridge](phase8b/bridge.png)|
+|70eb9fc|Medic ladder routes, exterior clearance and training. [Haven](phase8b/haven.png) and [lookout](phase8b/lookout.png)|
+|c250c1b|Driver unloading, cargo integrity, full-roster comparison and emulated touch controls|
+
+### Verification and handoff
+
+The production check passed 461 automated cases in 40 files. Scripted Chrome self-tests passed 35/35 on WebGPU and 35/35 on WebGL 2 with the touch layout. Separate Chrome touch emulation exercised context actions in two drills at three phone dimensions. Human input, physical controllers, actual mobile thermal behavior and visible frame pacing remain unverified.
+
+Read the [iteration log](GAMEPLAY_IMPROVEMENT_LOG.md), [AI](AI_BEHAVIOR.md), [structures](DESTRUCTION_SYSTEM.md), [vehicles](VEHICLE_VALIDATION.md), [castle trials](CASTLE_SIEGE_VALIDATION.md) and [performance](PERFORMANCE.md) reports. See [known gaps](KNOWN_LIMITATIONS.md) and the [manual checklist](MANUAL_CHECKLIST.md) before treating this as a broader release. No remote publication, networking or editor changes.
