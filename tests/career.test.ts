@@ -69,6 +69,15 @@ test('campaign reputation rewards service without requiring eliminations',()=>{
   expect(c.data.achievements.standard).toBe(DAY);
   expect(c.data.totals.rep_mdp).toBeUndefined();
 });
+test('older careers keep valid progress when one record is incomplete',()=>{
+  const game={...base,date:DAY,minutes:5,xp:42,medals:[]};
+  const career=new Career({getItem:()=>JSON.stringify({xp:47,history:[null,{},game],achievements:null,daily:{},classXp:{medic:45},totals:{revives:4,score:'invalid'}})});
+  expect(career.data.history).toEqual([game]);
+  expect(career.data.totals).toEqual({revives:4});
+  expect(career.data.classXp.medic).toBe(45);
+  expect(career.data.xp).toBe(47);
+  expect(career.data.daily.done).toHaveLength(3);
+});
 
 describe('cosmetics', () => {
   test('every slot has a free default; locked items cannot be equipped until earned', () => {

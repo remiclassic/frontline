@@ -52,7 +52,7 @@ import type { Game } from '../Game';
 import { touchWords, touchDrill } from './Touch';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '\u0022':'&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
 const fmtTime = (s: number) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function setText(el: HTMLElement, v: string) { if ((el as any)._t !== v) { (el as any)._t = v; el.textContent = v; } }
 function setHTML(el: HTMLElement, v: string) { if ((el as any)._h !== v) { (el as any)._h = v; el.innerHTML = v; } }
@@ -565,21 +565,24 @@ export class UI {
     } else if (kind === 'training') {
       const tp = g.trainProg, groups = [...new Set(DRILLS.map((d) => d.group))], nx = tp.next();
       box.innerHTML = head('TRAINING FACILITY')
-        + `<p class="prose">Fifteen short drills, each a few things to try with nothing shooting back. All of them are optional: skip any drill, do them in any order, or leave at any time. ${tp.count} of ${DRILLS.length} completed.</p>`
+        + `<p class="prose">Choose any of the ${DRILLS.length} optional drills. You can leave at any time. ${tp.count} of ${DRILLS.length} completed.</p>`
         + `<div class="btnrow"><button class="btn primary" data-act="drill" data-v="">${tp.count === 0 ? 'START TRAINING' : nx ? 'CONTINUE: ' + nx.title.toUpperCase() : 'ALL DRILLS COMPLETE · REPLAY'}</button><button class="btn" data-act="freeTrain">FREE PRACTICE</button></div>`
         + groups.map((gr) => `<h3>${gr}</h3><div class="drills">${DRILLS.filter((d) => d.group === gr).map((d) => `<button class="card ${tp.done.has(d.id) ? 'ok' : ''}" data-act="drill" data-v="${d.id}"><span class="ico">${tp.done.has(d.id) ? '✓' : DRILL_IDS.indexOf(d.id) + 1}</span><span><b>${d.title}</b><i>${d.offline ? 'Done in the editor: ' + d.steps.filter((st) => tp.seen.has(st.flag)).length + ' of ' + d.steps.length + ' steps' : d.steps.length + ' steps' + (d.cls ? ' · as ' + CLASSES[d.cls].name : '') + (d.map ? ' · ' + (MAPS[d.map]?.name ?? d.map) : '')}</i></span><span class="tag">${tp.done.has(d.id) ? 'Done' : ''}</span></button>`).join('')}</div>`).join('')
         + (g.drill?.drill.offline ? `<h3>${g.drill.drill.title}</h3><p class="prose">${g.drill.drill.brief}</p>${g.drill.drill.steps.map((st) => `<div class="sq-row"><span class="ci">${tp.seen.has(st.flag) ? '✓' : '·'}</span>${st.text}</div>`).join('')}<div class="btnrow"><button class="btn" data-act="editor">OPEN THE EDITOR</button></div>` : '')
         + `<div class="btnrow" style="justify-content:flex-end"><button class="ghost" data-act="drillReset">RESET TRAINING PROGRESS</button></div>`;
     } else if (kind === 'about') {
-      const saves = listSaves(), total = saves.reduce((a, e) => a + e.bytes, 0), kb = (n: number) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' kB');
+      let saves:ReturnType<typeof listSaves>=[],available=true;
+      try {saves=listSaves();}catch{available=false;}
+      const total = saves.reduce((a, e) => a + e.bytes, 0), kb = (n: number) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' kB');
       box.innerHTML = head('ABOUT &amp; DATA')
+        + (!available?'<p role="alert">Storage unavailable. Quick Play works, but progress cannot be saved.</p>':total>2*1024*1024?'<p role="alert">Your saves are large. Export a backup before adding more.</p>':'')
         + `<div class="about-id">${EMBLEM}<div><b>FRONTLINE</b><span>Version ${VERSION} · ${VERSION_NAME}</span><span>Renderer: ${g.gr.backend}</span></div></div>`
-        + `<p class="prose">A single-player tactical battlefield game that runs entirely in your browser: combined-arms battles against AI across five battlefields, with a battlefield editor. This is an alpha: expect rough edges, and expect saves to carry forward where possible.</p>`
+        + `<p class="prose">A single-player tactical battlefield game that runs entirely in your browser: combined-arms battles against AI across ${MAP_IDS.length} battlefields, with a battlefield editor. This is an alpha: expect rough edges, and expect saves to carry forward where possible.</p>`
         + `<h3>This device</h3><p class="prose">${esc(g.compat.summary)}<br>Suggested quality preset: <b>${g.compat.quality}</b>${g.compat.notes.length ? '' : ' · no compatibility problems found'}</p>${g.compat.notes.length ? `<ul class="tips">${g.compat.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`
         + `<h3>Privacy</h3><p class="prose">Frontline has no accounts, no servers, no analytics, no advertising and no cookies. After the page has loaded it makes no network requests. Your settings, progress and battlefields are stored only in this browser's local storage, on this device; clearing site data or using a private window removes them. Nothing you do in the game is sent anywhere.</p>`
-        + `<h3>Saved data on this device <small style="letter-spacing:0;text-transform:none">${kb(total)} in total</small></h3><table class="hist">${saves.map((e) => `<tr><td>${e.label}</td><td style="text-align:right;color:var(--dim)">${kb(e.bytes)}</td></tr>`).join('') || '<tr><td style="color:var(--dim)">Nothing saved yet.</td></tr>'}</table>`
-        + `<div class="btnrow"><button class="ghost" data-act="saveExport">EXPORT BACKUP</button><button class="ghost" data-act="saveImport">IMPORT BACKUP</button><button class="ghost" data-act="saveClear">DELETE ALL DATA</button></div>`
-        + (this.saveMsg ? `<p class="prose" style="color:var(--amber)">${this.saveMsg}</p>` : '')
+        + `<h3>Saved data on this device <small style="letter-spacing:0;text-transform:none">${kb(total)} in total</small></h3><table class="hist">${saves.map((e) => `<tr><td>${esc(e.label)}</td><td style="text-align:right;color:var(--dim)">${kb(e.bytes)}</td></tr>`).join('') || '<tr><td style="color:var(--dim)">Nothing saved yet.</td></tr>'}</table>`
+        + (available?`<div class="btnrow"><button class="ghost" data-act="saveExport">EXPORT BACKUP</button><button class="ghost" data-act="saveImport">IMPORT BACKUP</button><button class="ghost" data-act="saveClear">DELETE ALL DATA</button></div>`: '')
+        + (this.saveMsg ? `<p class="prose" style="color:var(--amber)">${esc(this.saveMsg)}</p>` : '')
         + `<h3>Credits</h3><p class="prose">Design, code, models, animation, effects, sound and music: all made for Frontline and generated procedurally at run time. The game ships no downloaded art, audio samples or fonts. Factions, names, weapons and vehicles are fictional.<br>Built with <b>Three.js</b> (MIT licence) on WebGPU, with a WebGL 2 fallback, plus TypeScript and Vite.</p>`
         + `<h3>If something goes wrong</h3><p class="prose">A black screen or very low frame rate usually means the browser is rendering without the graphics card: check that hardware acceleration is on, update the graphics driver, or lower the quality preset under Settings. Settings also lists what this browser supports.</p>`;
       this.saveMsg = '';
@@ -591,7 +594,19 @@ export class UI {
         ['Interact', 'Tap prompt button'], ['Field pack', '••• → Pack'], ['Pause', 'Tap Ⅱ'],
       ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', 'Backspace'], ['Camera · Shoulder', '[ · ]'], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
         ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('KeyV')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
-      box.innerHTML = head('HOW TO PLAY') + `<div class="keys">${keys.map(([a, b]) => `<div><span>${a}</span><kbd>${b}</kbd></div>`).join('')}</div>
+      const guide=[
+        ['Grand Campaign','Open Campaigns and choose a slot. Take the three castles. A rival advance forces a defense. Auto resolution spends stores without awarding personal experience.'],
+        ['Commander support','Use Command from deployment. Couriers supply an outpost after a delay. Muster shortens the wait for reinforcements. Connected lookout towers earn favour faster.'],
+        ['Spawn waves','When waves are enabled, check the deployment timer. A blocked outpost needs supplies or a clear area. Headquarters remains available.'],
+        ['Scout and squad leader','Use the field optic and cycle 2×, 4× and 6× with Zoom or R. Hidden Supplies rewards Scout searches.'],
+        ['Castle gates and bridges','Follow the active marker. Use the winch prompt at the gate and watch the map for route changes. Only marked structural sections can break.'],
+        ['Medical help and recovery','Check the map for assistance requests. Try Haven evacuation, Bison recovery and the Field pack drill to practise transport and sharing.'],
+        ['Camera and accessibility','Open the field pack to change shoulder or perspective. Settings adjusts camera shake, head movement and captions. Pause for Photo Mode.'],
+        ['Match rotation and replay','Custom Battle → Playlists rotates maps. Watch Map Replay in results before starting the next match.'],
+        ...MODE_IDS.map(id=>[MODES[id].name,MODES[id].desc]),
+        ...DRILLS.filter(d=>d.group==='Vehicles').map(d=>[d.title,d.brief])
+      ];
+      box.innerHTML = head('FIELD MANUAL') + `<div class="keys">${keys.map(([a, b]) => `<div><span>${a}</span><kbd>${b}</kbd></div>`).join('')}</div>
         ${g.touch ? '<ul class="tips"><li>Keep your left thumb on the stick and use the open space on the right to look around.</li><li>Follow the goal below the timer. Tap the map to see your squad and choose an objective.</li><li>Try Training from the main menu to practice at your own pace.</li></ul>' : `<ul class="tips"><li><b>Capture and Hold:</b> stand inside an objective to capture it. Hold more objectives than the enemy to drain their tickets.</li>
         <li>Every respawn costs your team a ticket. A team at zero tickets loses; when the timer ends the higher count wins.</li>
         <li>When your health reaches zero you are incapacitated. A friendly medic can revive you, saving the ticket.</li>
@@ -607,6 +622,7 @@ export class UI {
         <li><b>Modes:</b> each mode has its own rules — the line under the timer always says what your team has to do next. Amber diamonds are optional objectives worth extra score.</li>
         <li><b>Controllers</b> work too: left stick moves, right stick looks, triggers aim and fire. Keys can be changed in Settings → Change key bindings.</li>
         <li>Crouch with <kbd>C</kbd> if you prefer: <kbd>Ctrl</kbd>+<kbd>W</kbd> is a browser shortcut that the game can only intercept with a confirmation prompt.</li></ul>`}`;
+      box.insertAdjacentHTML('beforeend','<ul class="tips">'+guide.map(([title,body])=>'<li><b>'+esc(title)+'</b> · '+esc(body)+'</li>').join('')+'</ul>');
     } else if (kind === 'battle') {
       const b = g.battle;
       const seg = <K extends keyof BattleConfig>(k: K, label: string, opts: [string | number, string][]) =>
@@ -661,7 +677,7 @@ export class UI {
       const st = (v: string | number, l: string) => `<div class="stat"><b>${v}</b><i>${l}</i></div>`;
       const cd = g.career.data, rk = rankOf(cd.xp);
       const medals = Object.keys(MEDALS).map((k) => `<div class="medal ${cd.medals[k] ? 'got' : ''}" title="${MEDALS[k].desc}"><b>${MEDALS[k].name}</b><i>${cd.medals[k] ? '× ' + cd.medals[k] : MEDALS[k].desc}</i></div>`).join('');
-      const hist = cd.history.length ? `<table class="hist"><tr><th>When</th><th>Battlefield</th><th>Mode</th><th>Result</th><th>Class</th><th>K / D</th><th>Rev</th><th>Cap</th><th>Min</th><th>Score</th><th>XP</th><th>Medals</th></tr>${cd.history.map((h) => `<tr class="${h.result}"><td>${new Date(h.date).toLocaleDateString()}</td><td>${h.map ? g.resolveMap(h.map)?.name ?? 'Custom' : '—'}</td><td>${MODES[h.mode]?.name ?? h.mode}</td><td>${h.result === 'win' ? 'Victory' : h.result === 'loss' ? 'Defeat' : 'Draw'}</td><td>${CLASSES[h.cls]?.name ?? ''}</td><td>${h.kills} / ${h.deaths}</td><td>${h.revives ?? '—'}</td><td>${h.captures ?? '—'}</td><td>${h.minutes}</td><td>${h.score}</td><td>+${h.xp}</td><td title="${h.medals.map((k) => MEDALS[k]?.name ?? k).join(', ')}">${h.medals.length || ''}</td></tr>`).join('')}</table>` : `<p class="bdesc">No matches recorded yet.</p>`;
+      const hist = cd.history.length ? `<table class="hist"><tr><th>When</th><th>Battlefield</th><th>Mode</th><th>Result</th><th>Class</th><th>K / D</th><th>Rev</th><th>Cap</th><th>Min</th><th>Score</th><th>XP</th><th>Medals</th></tr>${cd.history.map((h) => `<tr class="${h.result}"><td>${new Date(h.date).toLocaleDateString()}</td><td>${h.map ? esc(g.resolveMap(h.map)?.name ?? 'Custom') : '—'}</td><td>${esc(MODES[h.mode]?.name ?? h.mode)}</td><td>${h.result === 'win' ? 'Victory' : h.result === 'loss' ? 'Defeat' : 'Draw'}</td><td>${CLASSES[h.cls]?.name ?? ''}</td><td>${h.kills} / ${h.deaths}</td><td>${h.revives ?? '—'}</td><td>${h.captures ?? '—'}</td><td>${h.minutes}</td><td>${h.score}</td><td>+${h.xp}</td><td title="${esc(h.medals.map((k) => MEDALS[k]?.name ?? k).join(', '))}">${h.medals.length || ''}</td></tr>`).join('')}</table>` : `<p class="bdesc">No matches recorded yet.</p>`;
       const career = `<div class="rank"><div class="rk-n"><b>${rk.name}</b><i>${cd.xp.toLocaleString()} XP${rk.next ? ` · ${(rk.next - cd.xp).toLocaleString()} to ${rk.nextName}` : ' · highest rank'}</i></div><div class="bar"><i style="width:${Math.round(rk.progress * 100)}%"></i></div><small>Rank ${rk.index + 1} of ${RANKS.length}</small></div>
         <h3>Class experience</h3><div class="statgrid c4">${CLASS_IDS.map((c) => st((cd.classXp[c] ?? 0).toLocaleString(), CLASSES[c].name)).join('')}</div>
         <div class="medals">${CLASS_IDS.map((c) => { const ms = masteryOf(cd.classXp[c] ?? 0); return `<div class="medal got"><b>${CLASSES[c].name}: ${ms.name}</b><div class="bar" style="height:3px;background:rgba(255,255,255,.12);margin:4px 0"><i style="display:block;height:100%;background:var(--amber);width:${Math.round(ms.progress * 100)}%"></i></div><i>${ms.next ? `Level ${ms.level} of 5` : 'Highest level'}</i></div>`; }).join('')}</div>
@@ -677,6 +693,28 @@ export class UI {
       this.command.renderManage();
     } else if (kind === 'class') {
       box.innerHTML = head('CHANGE CLASS') + `<p style="color:var(--dim);font-size:12.5px;margin-bottom:8px">Applies the next time you deploy.</p>` + this.classCards() + `<div id="classInfo2" style="font-size:12.5px;color:var(--dim);margin-top:8px">${esc(CLASSES[g.choice.cls].desc)}</div>`;
+    }
+    if(kind==='training'||kind==='howto'){
+      const training=kind==='training';
+      box.querySelector('h2')!.insertAdjacentHTML('afterend','<div class="guideFilter"><input type="search" aria-label="Search topics" placeholder="Search '+(training?'drills':'controls and topics')+'"><output aria-live="polite"></output></div>');
+      const input=box.querySelector<HTMLInputElement>('.guideFilter input')!;
+      const entries=Array.from(box.querySelectorAll<HTMLElement>(training?'.drills button':'.keys > div,.tips li'),el=>{
+        const drill=training?DRILLS.find(d=>d.id===el.dataset.v):null;
+        return {el,content:[el.textContent,drill?.brief,drill?.group,drill?.title].join(' ').toLowerCase()};
+      });
+      input.oninput=()=>{
+        const words=input.value.toLowerCase().trim().split(/\s+/);
+        let count=0;
+        for(const {el,content} of entries){
+          el.hidden=!words.every(word=>content.includes(word));
+          if(!el.hidden)count++;
+        }
+        for(const section of box.querySelectorAll<HTMLElement>('.drills,.keys,.tips')){
+          section.hidden=!section.querySelector(':scope > :not([hidden])');
+          if(section.matches('.drills'))(section.previousElementSibling as HTMLElement).hidden=section.hidden;
+        }
+        box.querySelector('.guideFilter output')!.textContent=count===1?'1 result':count?count+' results':'No matches';
+      };
     }
     $('modal').classList.add('show');
   }

@@ -32,9 +32,10 @@ export class PhotoMode {
       <span>Drag to look · WASD · Q/E · Shift</span></footer>`;
     document.body.append(bar);
     const zoom=bar.querySelectorAll('input')[0],light=bar.querySelectorAll('input')[1];
-    zoom.oninput=()=>{cam.fov=+zoom.value;cam.updateProjectionMatrix();};
+    zoom.oninput=()=>{game.framePhoto();cam.fov=+zoom.value;cam.updateProjectionMatrix();};
     light.oninput=()=>{this.exposure=+light.value/100;};
     bar.querySelector('select')!.onchange=ev=>{
+      game.framePhoto();
       setLight((ev.target as HTMLSelectElement).value as TimeOfDay);
       this.light=game.gr.renderer.toneMappingExposure;
     };

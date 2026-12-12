@@ -676,3 +676,6 @@ body:not(.touch) #hud:has(#vehHud:not(.hidden)) #prompt {
 #modalBox[data-page=highlights] output {white-space:nowrap;font-variant-numeric:tabular-nums}
 #modalBox[data-page=highlights] small {display:block;text-align:center}
 @media(max-height:390px){#modalBox[data-page=highlights] canvas {max-width:43vh}}
+.guideFilter {display:flex;align-items:center;gap:10px;margin:10px 0}
+.guideFilter input {flex:1;min-width:0;min-height:42px;font-size:16px}
+#modalBox:is([data-page=howto],[data-page=training]) [hidden] {display:none!important}

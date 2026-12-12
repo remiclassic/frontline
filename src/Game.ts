@@ -13,7 +13,7 @@ import { Settings } from './core/Settings';
 import { Input } from './core/Input';
 import { clamp, damp, distToSegment } from './core/math';
 import { factionPair } from './sim/Factions';
-import { DEFAULT_BATTLE, setFactions, factionKey, type BattleConfig, type ClassId, type WeaponDef, visibility, CLASSES } from './config';
+import { MODE_IDS, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, DEFAULT_BATTLE, setFactions, factionKey, type BattleConfig, type ClassId, type WeaponDef, visibility, CLASSES } from './config';
 import { Career, type MatchSummary } from './core/Career';
 import { Terrain } from './world/Terrain';
 import { ColliderWorld } from './world/Colliders';
@@ -53,6 +53,15 @@ function loadBattle(): BattleConfig {
     const raw = localStorage.getItem(BATTLE_KEY);
     if (raw) {
       const b: BattleConfig = { ...DEFAULT_BATTLE, ...JSON.parse(raw) };
+      if(!MODE_IDS.includes(b.mode))b.mode=DEFAULT_BATTLE.mode;
+      if(!TEAM_SIZES.includes(b.teamSize))b.teamSize=DEFAULT_BATTLE.teamSize;
+      if(!DIFFICULTY_IDS.includes(b.difficulty))b.difficulty=DEFAULT_BATTLE.difficulty;
+      if(!TIME_IDS.includes(b.time))b.time=DEFAULT_BATTLE.time;
+      if(!WEATHER_IDS.includes(b.weather))b.weather=DEFAULT_BATTLE.weather;
+      if(typeof b.map!=='string')b.map=DEFAULT_BATTLE.map;
+      if(![0,15,30].includes(b.waves??0))b.waves=0;
+      if(!Number.isFinite(b.tickets)||b.tickets<=0)b.tickets=DEFAULT_BATTLE.tickets;
+      if(!Number.isFinite(b.minutes)||b.minutes<=0)b.minutes=DEFAULT_BATTLE.minutes;
       // settings saved by 0.4 have no layer or battlegroups; anything unknown falls back to the standard ones
       if (typeof b.layer !== 'string') b.layer = '';
       if (!Array.isArray(b.battlegroups) || b.battlegroups.length !== 2) b.battlegroups = ['combined', 'combined'];
@@ -793,14 +802,24 @@ export class Game {
     this.input.unlock();
   }
   private still:PhotoMode|null=null;
+  private framedPhoto=false;
   openPhoto(){
-    if(!this.still&&this.state==='paused'&&this.match)
+    if(!this.still&&this.state==='paused'&&this.match){
+      this.framedPhoto=false;
       this.still=new PhotoMode(this,this.wxTime,t=>this.gr.setEnvironment(t,this.wx,MAP.lighting,MAP.weather.precip));
+      if(this.drill?.drill.id==='photo')this.drillFlag('openPhoto');
+    }
+  }
+  framePhoto(){
+    if(this.drill?.drill.id==='photo'&&!this.framedPhoto){
+      this.framedPhoto=true;this.drillFlag('framePhoto');
+    }
   }
   closePhoto(){this.still?.close();this.still=null;}
   resume() {
     this.closePhoto();
     if (this.state !== 'paused') return;
+    if(this.drill?.drill.id==='photo'&&this.framedPhoto)this.drillFlag('returnPhoto');
     this.ui.setPause(false);
     this.state = 'playing';
     this.lock();

@@ -176,11 +176,22 @@ export function rankOf(xp: number) {
 export class Career {
   data: CareerData;
 
-  constructor() {
+  constructor(store?:Pick<Storage,"getItem">) {
     let d = fresh();
-    try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); d = { ...d, ...o, look: { ...DEFAULT_LOOK, ...(o.look ?? {}) } }; } } catch { /* storage unavailable */ }
-    if(!d.totals||typeof d.totals!=='object'||Array.isArray(d.totals))d.totals={};
-    for(const k of Object.keys(d.totals))if(!Number.isFinite(d.totals[k]))delete d.totals[k];
+    try { const raw = (store??localStorage).getItem(KEY); if (raw) { const o = JSON.parse(raw); d = { ...d, ...o, look: { ...DEFAULT_LOOK, ...(o.look ?? {}) } }; } } catch { /* storage unavailable */ }
+    if(!Number.isFinite(d.xp)||d.xp<0)d.xp=0;
+    for(const key of ['totals','achievements','classXp','medals'] as const){
+      const field=d[key];
+      d[key]=field&&typeof field==='object'&&!Array.isArray(field)
+        ?Object.fromEntries(Object.entries(field).filter(([,n])=>Number.isFinite(n)&&n>=0)):{};
+    }
+    const daily=d.daily;
+    if(!daily||!Array.isArray(daily.prog)||!Array.isArray(daily.done)||
+        daily.prog.length!==3||daily.done.length!==3||!daily.prog.every(Number.isFinite)||!daily.done.every(v=>typeof v==='boolean'))d.daily=fresh().daily;
+    d.history=Array.isArray(d.history)?d.history.filter(h=>h&&['win','loss','draw'].includes(h.result)
+      &&typeof h.mode==='string'&&typeof h.cls==='string'&&(h.map===undefined||typeof h.map==='string')
+      &&[h.score,h.xp,h.date,h.kills,h.deaths,h.minutes,h.captures??0,h.revives??0].every(Number.isFinite)
+      &&Array.isArray(h.medals)&&h.medals.every(k=>typeof k==='string')).slice(0,30):[];
     this.data = d;
     // anything saved by an older version, or no longer unlocked, falls back to the default
     for (const k of Object.keys(DEFAULT_LOOK) as (keyof Look)[]) if (!this.unlocked(k, d.look[k])) d.look[k] = DEFAULT_LOOK[k];

@@ -57,3 +57,6 @@ Pause freezes weather scheduling and drill updates. Photo Mode frames the player
 
 ## Phase 9 · 6 · Debrief and performance
 Added map playback bounded to 180 samples, campaign companion lines, procedural kingdom cue, service reputation and achievements. Fixed clipped replay controls at 824×420. Chrome scripted win, pause and seek, turn advancement and service record showed three reputation points. Web Audio context running, no listening assessment. 478 tests, production build and 38/38 browser checks per renderer passed. Recorded 60 simulation and five WebGPU workloads. See PHASE9.md for remaining work.
+
+## Phase 9 · 7 · Field guide and offline recovery
+Training and the shared manual now support search and a portrait drill. Profile loading skips incomplete rows and restores valid progress. TypeScript, 479 tests and production build passed. Both renderer suites passed 38 checks after the guide change. Follow-up storage guard checks used fresh isolated Chrome contexts. Quick Play started with storage blocked. The production build restored 47 XP from malformed data and resumed from Photo Mode disconnected with zero external requests.

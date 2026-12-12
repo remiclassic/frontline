@@ -84,6 +84,9 @@ export const DRILLS: Drill[] = [
   { id: 'boat', group: 'Vehicles', title: 'Boat', map: 'coast', area: 'boat',
     brief: 'This drill runs on Storm Coast. Boats handle like cars on ice: they turn wide and take time to stop. Run the bow onto a beach to land troops.',
     steps: [{ flag: 'enterBoat', text: 'You start at the helm: push the throttle with W' }, { flag: 'sail', text: 'Sail 120 metres' }, { flag: 'boatTurn', text: 'Bring the boat round through a half turn' }] },
+  { id:'photo',group:'Basics',title:'Woodland portrait',area:'hq',
+    brief:'Pause and choose Photo Mode. Drag to look, adjust Zoom and preview sunset. Back returns to pause. Resume to continue.',
+    steps:[{flag:'openPhoto',text:'Open Photo Mode from pause'},{flag:'framePhoto',text:'Change the zoom or light preset'},{flag:'returnPhoto',text:'Close Photo Mode and resume'}] },
   { id:'fieldpack',group:'Basics',title:'Field pack',area:'hq',
     brief:'Backspace or More → Pack opens your supplies. Try a shoulder view and greet the squad.',
     steps:[{flag:'view',text:'Choose Third person in the pack'},{flag:'signal',text:'Send a wave, point or cheer'}] },
@@ -126,8 +129,9 @@ export class TrainingProgress {
   done = new Set<string>();
   /** steps of offline drills seen so far */
   seen = new Set<string>();
-  constructor(private store: Store | null = typeof localStorage === 'undefined' ? null : localStorage) {
+  constructor(private store?:Store|null) {
     try {
+      if(this.store===undefined)this.store=localStorage;
       const o = JSON.parse(this.store?.getItem(KEY) ?? 'null');
       if (o && Array.isArray(o.done)) for (const id of o.done) if (DRILL_IDS.includes(id)) this.done.add(id);
       if (o && Array.isArray(o.seen)) for (const f of o.seen) if (typeof f === 'string' && f.length < 30) this.seen.add(f);
