@@ -1,3 +1,4 @@
+import { MAPS } from '../world/maps';
 import { companions } from '../core/Companions';
 import * as THREE from 'three/webgpu';
 import { Game } from '../Game';
@@ -47,6 +48,9 @@ async function landscape() {
   const [map, preset] = views[scene] ?? views.village;
   if (!params.has('map')) params.set('map',map);
   history.replaceState(null,'','?' + params);
+  if (params.has('fort')) MAPS.valley.groves=[{x:-115,z:-60,r:26,clear:true}];
+  if (params.has('fort')) MAPS.valley.props.push({k:'gatehouse',x:-115,z:-50},{k:'drawbridge',x:-115,z:-55},
+    ...[-1,1].flatMap(side=>[{k:'bastion' as const,x:-115+side*9,z:-50},{k:'rampart' as const,x:-115+side*16,z:-50}]));
   const game = new Game(canvas);
   await game.boot();
   const gr = game.gr;
@@ -66,6 +70,11 @@ async function landscape() {
     game.startMatch(false,true);
     if (scene === 'play') {
       game.deploy();
+      if (params.has('fort')) {
+        const m=game.match!;
+        m.player.pos.set(-115,m.terrain.heightAt(-115,-75),-75);
+        game.pc!.yaw=Math.PI; game.pc!.pitch=0.15;
+      }
       if (params.has('friends')) companions(game.match!,'preview',0);
       if (params.has('third') || params.has('swim')) game.pc!.thirdPerson = true;
       if (params.has('ride')) {

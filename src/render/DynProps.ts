@@ -67,6 +67,7 @@ export class DynProps {
       for(let i=0;i<2;i++){
         const k=base+2+i, x=(i?1:-1)*b.w*0.32;
         if (wood) this.set(mesh,k,b.x+c*x,b.y+h/2,b.z-s*x,0.08,h,b.d+0.06,b.yaw,0x483931);
+        else if (b.kind==='rampart' && !b.stage) this.set(mesh,k,b.x+c*x,b.y+h+0.41,b.z-s*x,b.w*0.26,0.85,b.d,b.yaw,b.color);
         else if (b.stage) this.set(mesh,k,b.x+c*x,b.y+h+0.045,b.z-s*x,b.w*(i?0.25:0.34),0.16,b.d,b.yaw,0x867668);
         else mesh.setMatrixAt(k,ZERO);
       }

@@ -896,9 +896,64 @@ export class WorldBuilder {
     this.flagpole(o.x - 2, o.z - 4, null);
   }
 
+  /** Four independent modules. Local -Z faces the arriving player. */
+  private fort(p: Prop) {
+    const {x,z,yaw=0}=p, f=this.frame(x,z,yaw);
+    const sand=MAP.weather.precip==='dust', snow=MAP.weather.precip==='snow';
+    const stone=sand?0xc49162:snow?0x7f8796:0x8f867c;
+    const cap=sand?0xf1c287:snow?0xe6ecf4:0xc5b79d;
+    const cloth=sand?0x127778:snow?0x35478a:0x942f34;
+    if (p.k==='rampart') {
+      this.dyn.section(this.col,'rampart',x,f.y0-0.45,z,yaw,6.03,5.65,2.2,stone);
+      return;
+    }
+    if (p.k==='drawbridge') {
+      for(let i=0;i<14;i++) f.box(0,0.04,i*0.54-3.51,7.9,0.16,0.52,i%3?WOOD:WOOD_D,false);
+      f.box(0,-0.25,0,7.9,0.4,7.6,WOOD_D,true,MAT_WOOD);
+      for(const side of [-1,1]) {
+        f.box(side*3.81,0.12,0,0.21,0.26,7.7,WOOD_D);
+        for (const z0 of [-3.4,0,3.4]) f.box(side*3.81,0,z0,0.29,1.23,0.29,WOOD);
+      }
+      return;
+    }
+    if(p.k==='gatehouse') {
+      this.dyn.section(this.col,'gate',x,f.y0-0.42,z,yaw,8.1,5.23,0.55,WOOD);
+      for(const side of [-1,1]) {
+        f.box(side*4.59,-0.65,0,1.24,5.7,2.35,stone);
+        this.nav.blockRect(...f.w(side*4.59,0),0.62,1.18,yaw);
+        for (let i=0;i<7;i++) f.box(side*4.57,i*0.69,-1.2,1.23,0.61,0.22,i%2?cap:stone,false);
+        f.box(side*4.6,2.55,-1.43,0.32,0.61,0.32,0xffcb65,false);
+        f.prism(side*4.6,3.16,-1.43,0.48,0.25,0.5,WOOD_D);
+      }
+      f.box(0,4.79,0,10.4,2.52,2.42,stone);
+      f.box(0,7.26,0,10.76,0.29,2.72,cap);
+      for(let i=-3;i<=3;i++) f.box(i*1.51,7.54,0,0.9,0.84,2.3,stone);
+      f.banner(0,7.72,-1.46,2.35,cloth);
+      return;
+    }
+    const h=8.5;
+    this.house(x,z,8,8,yaw,{wall:stone, roof:stone, h, roofH:0.12, dw:2,doorH:2.56});
+    f.box(0,h,0,8.84,0.46,8.84,cap);
+    for (const side of [-1,1]) {
+      for (let i=-2;i<=2;i++) {
+        f.box(i*1.96,h+0.46,side*3.94,1.04,1.1,0.86,stone);
+        if (Math.abs(i)<2 && (side===1 || i!==0)) f.box(side*3.94,h+0.46,i*1.96,0.86,1.1,1.04,stone);
+      }
+      for (let i=0;i<10;i++) for (const corner of [-1,1])
+        f.box(side*3.82,i*0.85,corner*3.82,i%2?0.81:0.61,0.79,0.72,cap,false);
+      for (const u of [-2.4,0,2.4]) f.box(u,5.5,side*4.02,0.39,1.56,0.09,0x343136,false);
+      f.box(-4.51,0,side*0.4,0.1,h+1,0.1,WOOD_D,false);
+    }
+    f.banner(0,8.76,-4.28,2.8,cloth);
+    for(let i=1;i<=26;i++) f.box(-4.51,i*0.34,0,0.1,0.09,0.92,WOOD,false);
+    const [lx,lz]=f.w(-4.66,0);
+    this.dyn.ladders.push({x:lx,z:lz,yaw:yaw-Math.PI/2,y0:f.y0,y1:f.y0+h+0.46});
+  }
+
   private prop(p: Prop) {
     const yaw = p.yaw ?? 0, x2 = p.x2 ?? p.x, z2 = p.z2 ?? p.z;
     switch (p.k) {
+      case 'bastion': case 'gatehouse': case 'drawbridge': case 'rampart': this.fort(p); break;
       case 'tower': this.tower(p.x, p.z, yaw); break;
       case 'wreck': this.wreck(p.x, p.z, yaw); break;
       case 'checkpoint': this.checkpoint(p.x, p.z, yaw); break;

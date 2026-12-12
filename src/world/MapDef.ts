@@ -6,7 +6,7 @@ import type { Ambience } from '../audio/Audio';
 export type SiteKind = 'farm' | 'radio' | 'village' | 'bridge' | 'depot' | 'outpost' | 'compound' | 'blocks' | 'ruins' | 'plant' | 'harbour' | 'temple' | 'plaza' | 'lodge';
 export type TreeKind = 'pine' | 'broad' | 'snowpine' | 'palm' | 'cactus' | 'dead' | 'fir' | 'olive' | 'cypress' | 'jungle';
 export type VehicleKind = 'rover' | 'apc' | 'truck' | 'tank' | 'atv' | 'medic' | 'heli' | 'boat';
-export type PropKind = 'tower' | 'wreck' | 'checkpoint' | 'house' | 'ruin' | 'wall' | 'fence' | 'sandbags' | 'crates' | 'barrels' | 'container' | 'tent' | 'barrier' | 'rocks'
+export type PropKind = 'bastion' | 'rampart' | 'gatehouse' | 'drawbridge' | 'tower' | 'wreck' | 'checkpoint' | 'house' | 'ruin' | 'wall' | 'fence' | 'sandbags' | 'crates' | 'barrels' | 'container' | 'tent' | 'barrier' | 'rocks'
   | 'cooling' | 'pylon' | 'tank' | 'crane' | 'chapel' | 'lighthouse' | 'hut' | 'statue' | 'fountain' | 'bunker' | 'arch' | 'boat' | 'chalet';
 
 export interface ObjectiveDef { id: string; name: string; x: number; z: number; r: number; site?: SiteKind; /** extra height added to the flattened site (hilltops) */ raise?: number; }

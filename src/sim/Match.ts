@@ -120,6 +120,8 @@ export class Match {
     col.onChange = c => nav.markObstacle(c);
     nav.clearDynamic();
     if (dyn.reset(col) || nav.pending) nav.bakeVehicleGrid(col.all, (x, z) => terrain.heightAt(x, z));
+    for (const b of dyn.sections) if (b.kind==='gate' || b.kind==='rampart')
+      b.nav=nav.addDynamic(b.x,b.z,b.w/2,b.d/2,b.yaw);
     const bc = this.battle = opts.battle;
     // which faction each side fights as: appearance and radio voice only, the simulation is the same for all
     setFactions(bc.factions);
@@ -946,7 +948,7 @@ export class Match {
   damageSection(b:Section, levels=1) {
     if (this.battle.destruction === false || b.stage===3 || !Number.isFinite(levels) || levels<1) return;
     this.dyn.setStage(this.col,b,Math.min(3,b.stage+Math.floor(levels)));
-    if (b.stage>=2 && b.nav) { this.nav.removeDynamic(b.nav); b.nav=undefined; }
+    if (b.stage===3 && b.nav) { this.nav.removeDynamic(b.nav); b.nav=undefined; }
     this.dyn.navDirty=true;
     this.ev.emit('section',b);
   }

@@ -1,3 +1,4 @@
+import { MAPS } from '../src/world/maps';
 import { companions } from '../src/core/Companions';
 import { NavGrid } from '../src/world/NavGrid';
 import {test, expect} from 'vitest';
@@ -201,4 +202,15 @@ test('campaign roster survives damaged data, mission completion and loss',()=>{
   expect(ret.companion?.history).toEqual([1]);
   expect(ret.companion?.bond).toBe(5);
   expect(ret.ai?.trait).toBe(q.ai?.trait);
+});
+test('castle breach changes physical clearance and navigation, then resets',()=>{
+  const def=structuredClone(MAPS.valley);
+  def.id='forttest'; def.props.push({k:'gatehouse',x:-115,z:-50},{k:'bastion',x:-106,z:-50});
+  const w=world(def.id,def), m=match(w);
+  const b=m.dyn.sections.find(p=>p.kind==='gate')!;
+  expect(b.col).toBeTruthy(); expect(m.nav.isBlocked(b.x,b.z)).toBe(true);
+  m.damageSection(b,3);
+  expect(b.col).toBeNull(); expect(m.nav.isBlocked(b.x,b.z)).toBe(false);
+  match(w);
+  expect(b.col).toBeTruthy(); expect(m.nav.isBlocked(b.x,b.z)).toBe(true);
 });

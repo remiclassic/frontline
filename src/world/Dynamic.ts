@@ -8,7 +8,7 @@ export interface Breakable { id: number; kind: 'fence' | 'barrel'; x: number; y:
 
 /** The parts of a battlefield that change during a match. Built with the map, reset at the start of every match. */
 export interface Section {
-  id: number; kind: 'wall' | 'house' | 'crate' | 'gate';
+  id: number; kind: 'wall' | 'house' | 'crate' | 'gate' | 'rampart';
   x:number; y:number; z:number; yaw:number; w:number; h:number; d:number; color:number;
   stage:number; col:Collider|null; nav?:number[];
 }

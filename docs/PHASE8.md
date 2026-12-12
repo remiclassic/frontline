@@ -67,3 +67,7 @@ On failed A* searches that encountered a dynamic closure, agents receive a reach
 ## 10 · Morale and operations
 
 Optional Custom Battle morale influences the existing cautious, steady, bold and lone profiles. Squad losses, nearby allies, tickets, revives and captures affect morale. Operations use recurring names and traits by squad slot when enabled in Settings. Field Pack lists biographies, teamwork bonds and recent mission counts. Separate versioned local storage tolerates missing or corrupt entries. Species and kit still follow class, with no persisted cosmetics or dialogue tree. 395 tests, typecheck and build passed. Inspected a WebGL 2 touch pack with three companions.
+
+## 11 · Castle kit
+
+Independent ladder-accessible bastions, destructible merlon walls, timber bridge decks and gatehouses use the existing frames, heraldry, shared geometry, room interiors, collision and counted navigation cells. A breach removes the gate collider and navigation cells. A new battle restores both. 396 tests, typecheck and build passed. A test grove obscured the gate so the review scene now uses an explicit clearing. Inspected at 806×336, 139 calls and 304024 triangles. Bridges remain down, and there are no underground passages, round towers or dedicated tower LOD yet.
