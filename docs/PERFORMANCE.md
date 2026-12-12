@@ -412,10 +412,10 @@ Run `npx vitest run --config tools/vitest.balance.config.ts tools/sandbox.sim.ts
 
 |Per side|Combined mean before → after (ms)|Combined p95 before → after (ms)|
 |---:|---:|---:|
-|6|0.1973 → 0.0906|1.601 → 0.053|
-|12|0.3127 → 0.1297|3.168 → 0.079|
-|20|0.6393 → 0.2654|6.422 → 0.976|
-|32|0.7791 → 0.3257|8.149 → 1.12|
-|50|1.0607 → 0.51|11.055 → 1.563|
+|6|0.1973 → 0.0868|1.601 → 0.052|
+|12|0.3127 → 0.1303|3.168 → 0.074|
+|20|0.6393 → 0.2705|6.422 → 0.987|
+|32|0.7791 → 0.3256|8.149 → 1.099|
+|50|1.0607 → 0.5128|11.055 → 1.566|
 
 All 60 retests passed simulation sanity checks. Valley covers infantry, fleet, destruction, medical transport, recovery and three modes. Iron covers settlements. Oakheart also covers indoor treatment and Siege. CPU timing includes JS runtime and GC. The heap deltas cannot prove long-session stability.

@@ -573,3 +573,20 @@ TypeScript validation · Automated tests · Browser integration tests · Product
 ## Animation evidence
 
 §§8 and 38 · Automatically verified for eight finite rig transforms, sideways gait, vault and landing weights including a LOD change. Browser verified in selected staged poses. Full motion and seating review remains pending.
+
+## 0.9.5-alpha evidence by feature
+
+|Feature and classification|Gameplay code and integration|Automated or browser evidence|Open acceptance work|
+|---|---|---|---|
+|Protected scenery and stacked crates · Automatically verified|Match, WorldBuilder, DynProps. Colliders and visual states change per object.|offline9b.test, SelfTest|Traverse every architectural family and inspect overlapping debris.|
+|Parked hull clearance · Browser verified|Match.spawn uses a bounded search after resolving world collision.|240 placements and Frostwatch touch screenshot|Exhausted search and moving vehicles in packed bases.|
+|Supply dispatch · Automatically verified|Commander, CommandUI. Reserve available trucks and reject duplicate trips.|construction.test|Observe complete trips after destination loss or interrupted routes.|
+|Tow return guard · Automatically verified|Match idle checks respect towing and active reservations.|offline9b.test|Long towing and docking at different gradients.|
+|Vehicle route invalidation · Automatically verified|NavGrid reports new closures separately from open lanes.|offline9b.test and sandbox.sim|Trace every bridge and obstruction during active travel.|
+|Grand Campaign · Browser verified for accelerated victory|Realm, RealmUI, Game, Audio. Archive invalid data, guard settlement and confirm spending.|realm.test, campaign-smoke.mjs and stale-turn browser trial|Unaccelerated defeat, human evaluation, concurrent-tab races and listening.|
+|Camera and PNG · Browser verified for export|PhotoMode and Input. Speed selector, static collider probe, zoom and return to play.|Production Chrome with local network disabled after load|Physical downloads, tight interior corners and camera collision with moving bodies.|
+|Tactical replay · Browser verified for navigation|Highlights. Paused seek, local team score first and a white occupied vehicle.|highlights.test, touch seek screenshot|Review long timelines and changes of team. Map snapshots only.|
+|Landscape kingdom controls · Browser verified at 640 × 320|RealmUI and style.css keep atlas and actions side by side.|compact.png|Physical device, controller and enlarged text testing.|
+|Frame pacing · Browser verified for Oakheart starting view|tools/pacing.mjs and Review|phase9b/medium.json|Long sessions, late battle visibility and mobile thermals.|
+
+No row has human sign-off. See [remaining work](NEXT_ITERATION.md) and [measurements](PERFORMANCE.md).

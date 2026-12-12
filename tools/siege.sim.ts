@@ -27,6 +27,13 @@ it('records timed castle rounds without player input',()=>{
       let peakCrewed=0;
       for(let i=0;i<minutes*1200+20 && !m.over;i++){
         m.update(0.05);
+        if(id==='frostwatch' && full && minutes===8 && value===93 && team===0){
+          for(const s of m.soldiers){
+            const b=s.ai!;
+            if(s.state==='alive'&&!s.vehicle&&b.partial&&!b.mx&&!b.mz&&b.stuckT>0)
+              throw Error('Waiting at a closure accrued stuck time');
+          }
+        }
         if(i%20===0) peakCrewed=Math.max(peakCrewed,m.vehicles.filter(v=>v.occupied).length);
         m.objectives.forEach((o,j)=>{if(o.owner===0 && captures[j]==null) captures[j]=Math.round(m.time);});
       }

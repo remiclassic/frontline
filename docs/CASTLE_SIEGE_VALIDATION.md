@@ -39,3 +39,8 @@ Pre-optimization 12v12 samples, seeds 93 and 124 respectively, finished at 117 a
 
 ## Expanded trials
 Run `npx vitest run --config tools/vitest.balance.config.ts tools/siege.sim.ts`. [54 rounds](phase9b/siege.json) all ended. The fully AI-controlled 12v12 eight-minute subset used seeds 93, 124, 203 and 411 with both team selections. Attacking wins were 5/8 Oakheart, 3/8 Frostwatch and 6/8 Sunstone. Peak navigation recoveries in those subsets were 7, 25 and 2 respectively. Frostwatch 93, team 0 reached only two captures. Short trials and trials with the player slot idle are excluded from these win counts.
+
+## Final retest after wait-state correction
+The linked siege.json now holds the final 54 trials. In the same fully AI-controlled 12v12 subset the attacking side won 5/8 Oakheart, 4/8 Frostwatch and 6/8 Sunstone. Peak recovery counts were 7, 2 and 2. Frostwatch 93 team 0 triggered one recovery and captured three points at 23, 50 and 307 seconds. Earlier evidence is retained in commit 54903fa. Counts alone do not show how long a blocked agent waited.
+
+The separate offline.sim.ts rotation uses different battle configurations. Its final six trials had one win per side on each map and all gates transitioned. Frostwatch 93 finished at 302 seconds with one recovery in this configuration.

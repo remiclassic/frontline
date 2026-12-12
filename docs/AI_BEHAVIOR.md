@@ -22,3 +22,6 @@ Auto commanders can spend favour on low-stock courier runs or muster. A connecte
 
 ## 9B · Survival
 A stranded wave tracks time without active infantry. Ground crews return to foot and clear their destination cache. See [seeded trials](PHASE9B.md). Assignments still cover only a subset of tasks.
+
+## 9B · Blocked paths and passages
+A zero movement vector while queued in an interior passage or waiting on a partial path is deliberate. AI now suppresses running and resets the lateral recovery timer there. In the Frostwatch full 12v12 seed 93 team 0 run, repeated corrections clustered at x 126–138, z −14 to −5 while the nearest available path ended short. Recovery count dropped from 25 to 1. The seeded trial checks that the wait never accumulates stuck time. This does not guarantee a way out of a fully enclosed area.

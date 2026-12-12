@@ -25,8 +25,8 @@
     "failed": 1,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 525,
-    "heapDeltaMiB": 28.58
+    "elapsedMs": 737,
+    "heapDeltaMiB": 26.9
   },
   {
     "mode": "conquest",
@@ -56,8 +56,8 @@
     "failed": 2,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 317,
-    "heapDeltaMiB": 18.27
+    "elapsedMs": 740,
+    "heapDeltaMiB": -2.18
   },
   {
     "mode": "aas",
@@ -85,8 +85,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 221,
-    "heapDeltaMiB": -60.47
+    "elapsedMs": 713,
+    "heapDeltaMiB": 12.14
   },
   {
     "mode": "aas",
@@ -115,8 +115,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 229,
-    "heapDeltaMiB": -1.32
+    "elapsedMs": 666,
+    "heapDeltaMiB": -3.56
   },
   {
     "mode": "raas",
@@ -145,8 +145,8 @@
     "failed": 3,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 189,
-    "heapDeltaMiB": -77.65
+    "elapsedMs": 500,
+    "heapDeltaMiB": -72.3
   },
   {
     "mode": "raas",
@@ -175,8 +175,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 215,
-    "heapDeltaMiB": -22.98
+    "elapsedMs": 717,
+    "heapDeltaMiB": -141.92
   },
   {
     "mode": "territory",
@@ -202,8 +202,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 244,
-    "heapDeltaMiB": -7.61
+    "elapsedMs": 602,
+    "heapDeltaMiB": -54.29
   },
   {
     "mode": "territory",
@@ -229,8 +229,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 210,
-    "heapDeltaMiB": -20.05
+    "elapsedMs": 457,
+    "heapDeltaMiB": 1.19
   },
   {
     "mode": "frontlines",
@@ -260,8 +260,8 @@
     "failed": 1,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 192,
-    "heapDeltaMiB": -45.87
+    "elapsedMs": 348,
+    "heapDeltaMiB": 36.58
   },
   {
     "mode": "frontlines",
@@ -291,8 +291,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 133,
-    "heapDeltaMiB": -9.81
+    "elapsedMs": 268,
+    "heapDeltaMiB": -11.08
   },
   {
     "mode": "invasion",
@@ -321,8 +321,8 @@
     "failed": 1,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 160,
-    "heapDeltaMiB": 38.34
+    "elapsedMs": 337,
+    "heapDeltaMiB": 27.15
   },
   {
     "mode": "invasion",
@@ -352,8 +352,8 @@
     "failed": 2,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 139,
-    "heapDeltaMiB": 5.02
+    "elapsedMs": 253,
+    "heapDeltaMiB": -4.04
   },
   {
     "mode": "siege",
@@ -383,8 +383,8 @@
     "failed": 0,
     "reassigned": 1,
     "gates": 3,
-    "elapsedMs": 134,
-    "heapDeltaMiB": -72.58
+    "elapsedMs": 204,
+    "heapDeltaMiB": 21.05
   },
   {
     "mode": "siege",
@@ -414,8 +414,8 @@
     "failed": 4,
     "reassigned": 29,
     "gates": 3,
-    "elapsedMs": 403,
-    "heapDeltaMiB": 41.78
+    "elapsedMs": 569,
+    "heapDeltaMiB": 33.33
   },
   {
     "mode": "siege",
@@ -424,29 +424,29 @@
     "group": "light",
     "teamSize": 12,
     "over": true,
-    "seconds": 480,
-    "winner": 1,
-    "reason": "The keep held",
+    "seconds": 302,
+    "winner": 0,
+    "reason": "The keep was captured",
     "captures": [
       22,
-      52,
-      97
+      51,
+      259
     ],
-    "changes": 26,
-    "navFails": 12,
-    "stuckSeconds": 292,
-    "objectiveSeconds": 4411,
-    "vehicleSeconds": 555,
-    "peakCrewed": 4,
-    "revives": 41,
-    "logistics": 440,
-    "built": 2,
-    "completed": 41,
-    "failed": 2,
-    "reassigned": 18,
+    "changes": 32,
+    "navFails": 1,
+    "stuckSeconds": 105,
+    "objectiveSeconds": 2242,
+    "vehicleSeconds": 360,
+    "peakCrewed": 3,
+    "revives": 38,
+    "logistics": 0,
+    "built": 0,
+    "completed": 38,
+    "failed": 4,
+    "reassigned": 13,
     "gates": 3,
-    "elapsedMs": 528,
-    "heapDeltaMiB": -47.33
+    "elapsedMs": 794,
+    "heapDeltaMiB": -72.39
   },
   {
     "mode": "siege",
@@ -476,8 +476,8 @@
     "failed": 2,
     "reassigned": 20,
     "gates": 3,
-    "elapsedMs": 389,
-    "heapDeltaMiB": -39.82
+    "elapsedMs": 616,
+    "heapDeltaMiB": 1.31
   },
   {
     "mode": "siege",
@@ -507,8 +507,8 @@
     "failed": 6,
     "reassigned": 19,
     "gates": 3,
-    "elapsedMs": 373,
-    "heapDeltaMiB": -60.21
+    "elapsedMs": 487,
+    "heapDeltaMiB": 39.89
   },
   {
     "mode": "siege",
@@ -538,8 +538,8 @@
     "failed": 1,
     "reassigned": 2,
     "gates": 3,
-    "elapsedMs": 149,
-    "heapDeltaMiB": -35.81
+    "elapsedMs": 223,
+    "heapDeltaMiB": 7.13
   },
   {
     "mode": "convoy",
@@ -566,8 +566,8 @@
     "failed": 1,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 131,
-    "heapDeltaMiB": -67.68
+    "elapsedMs": 174,
+    "heapDeltaMiB": 11.71
   },
   {
     "mode": "convoy",
@@ -594,8 +594,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 178,
-    "heapDeltaMiB": 23.56
+    "elapsedMs": 258,
+    "heapDeltaMiB": 12.62
   },
   {
     "mode": "koth",
@@ -623,8 +623,8 @@
     "failed": 2,
     "reassigned": 4,
     "gates": 0,
-    "elapsedMs": 190,
-    "heapDeltaMiB": 13.71
+    "elapsedMs": 279,
+    "heapDeltaMiB": 13.68
   },
   {
     "mode": "koth",
@@ -652,8 +652,8 @@
     "failed": 2,
     "reassigned": 2,
     "gates": 0,
-    "elapsedMs": 145,
-    "heapDeltaMiB": -56.74
+    "elapsedMs": 191,
+    "heapDeltaMiB": -56.56
   },
   {
     "mode": "tdm",
@@ -679,8 +679,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 319,
-    "heapDeltaMiB": -57.75
+    "elapsedMs": 412,
+    "heapDeltaMiB": -57.5
   },
   {
     "mode": "tdm",
@@ -706,8 +706,8 @@
     "failed": 4,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 331,
-    "heapDeltaMiB": 31.68
+    "elapsedMs": 441,
+    "heapDeltaMiB": 27.83
   },
   {
     "mode": "survival",
@@ -736,8 +736,8 @@
     "failed": 1,
     "reassigned": 2,
     "gates": 0,
-    "elapsedMs": 223,
-    "heapDeltaMiB": 21.14
+    "elapsedMs": 293,
+    "heapDeltaMiB": 16.78
   },
   {
     "mode": "survival",
@@ -766,8 +766,8 @@
     "failed": 1,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 49,
-    "heapDeltaMiB": 30.69
+    "elapsedMs": 56,
+    "heapDeltaMiB": 23.01
   },
   {
     "mode": "survival",
@@ -796,8 +796,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 89,
-    "heapDeltaMiB": -14.34
+    "elapsedMs": 119,
+    "heapDeltaMiB": -20.82
   },
   {
     "mode": "sandbox",
@@ -827,8 +827,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 215,
-    "heapDeltaMiB": -8.91
+    "elapsedMs": 249,
+    "heapDeltaMiB": -23.42
   },
   {
     "mode": "sandbox",
@@ -857,8 +857,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 160,
-    "heapDeltaMiB": -53.09
+    "elapsedMs": 198,
+    "heapDeltaMiB": 18.36
   },
   {
     "mode": "skirmish",
@@ -886,8 +886,8 @@
     "failed": 7,
     "reassigned": 3,
     "gates": 0,
-    "elapsedMs": 79,
-    "heapDeltaMiB": 32.78
+    "elapsedMs": 101,
+    "heapDeltaMiB": -46.61
   },
   {
     "mode": "skirmish",
@@ -913,8 +913,8 @@
     "failed": 1,
     "reassigned": 1,
     "gates": 0,
-    "elapsedMs": 83,
-    "heapDeltaMiB": -38.84
+    "elapsedMs": 95,
+    "heapDeltaMiB": 33.44
   },
   {
     "mode": "caches",
@@ -942,8 +942,8 @@
     "failed": 3,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 161,
-    "heapDeltaMiB": -26.15
+    "elapsedMs": 190,
+    "heapDeltaMiB": -15.42
   },
   {
     "mode": "caches",
@@ -972,8 +972,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 116,
-    "heapDeltaMiB": -0.26
+    "elapsedMs": 154,
+    "heapDeltaMiB": 1.79
   },
   {
     "mode": "crowns",
@@ -1001,8 +1001,8 @@
     "failed": 0,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 193,
-    "heapDeltaMiB": -25.92
+    "elapsedMs": 229,
+    "heapDeltaMiB": 53.16
   },
   {
     "mode": "crowns",
@@ -1030,7 +1030,7 @@
     "failed": 2,
     "reassigned": 0,
     "gates": 0,
-    "elapsedMs": 169,
-    "heapDeltaMiB": -1.51
+    "elapsedMs": 190,
+    "heapDeltaMiB": -65.46
   }
 ]

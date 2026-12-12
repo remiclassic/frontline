@@ -1204,6 +1204,13 @@ export class AISystem {
     // on a platform: stay put, watch and shoot
     if (perched) { speed = 0; b.mx = b.mz = 0; if (!tg || !b.seen) { face = true; fyaw = b.lookYaw + Math.sin(t * 0.3 + s.id) * 0.9; crouch = true; } }
 
+    // A partial path ends at a closure. Waiting there or queuing for a doorway
+    // isn't failed movement and must never trigger a random position correction.
+    if(speed>0 && !b.mx && !b.mz && (b.partial || b.journey)){
+      speed=0;
+      b.stuck=0;
+      b.sideT=0;
+    }
     // --- stuck handling
     if (speed > 1) {
       b.stuckT += dt;
