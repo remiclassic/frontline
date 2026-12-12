@@ -77,7 +77,7 @@ export class Commander {
   }
 
   /** Resolve on demand. No resources or jobs change while checking button availability. */
-  private dispatchSupport(kind:'medical'|'engineering'|'recovery',send:boolean):string {
+  private dispatchSupport(kind:'medical'|'engineering'|'recovery',send:boolean,automatic=false):string {
     const m=this.m,t=m.time;
     if(m.over)return 'Match ended';
     if(t<this.readyAt)return 'Support recharging';
@@ -99,6 +99,12 @@ export class Commander {
       for(const target of targets){
         if(!m.tasks.available(s,target,t)||kind==='recovery'&&!m.recoverable(ride!,target as Vehicle))continue;
         const d=(ride?.pos??s.pos).distanceTo(target.pos);
+        if(automatic && medical && ride && 'downT' in target){
+          // Even an unobstructed trip at maximum speed must reach the care
+          // radius before the patient expires. Leave manual requests alone.
+          const available=target.downT+Math.max(0,target.stabT-t);
+          if(d>8+available*ride.spec.maxSpeed*ride.mobF)continue;
+        }
         if(d<best&&d<(medical?165:engineer?110:285)){best=d;choice={s,target,ride};}
       }
     }
@@ -174,7 +180,7 @@ export class Commander {
     else if(!m.opts.training && m.battle.vehicles && m.time>10 && this.favour>=25){
       // Give nearby medics first refusal. Keep heavy checks off the per-frame loop.
       if(m.teams[this.team].some(s=>s.state==='down'&&!s.aid&&!m.tasks.owner(s)) &&
-        !this.requestSupport('medical'))return;
+        !this.dispatchSupport('medical',true,true))return;
       if(m.vehicles.some(v=>v.team===this.team&&v.alive&&!v.occupied&&m.needsRecovery(v))){
         if(m.battle.transport!=='recovery'||this.requestSupport('recovery'))this.requestSupport('engineering');
       }

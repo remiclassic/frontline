@@ -8,7 +8,8 @@ import {BATTLEGROUPS,BATTLEGROUP_IDS} from '../src/sim/Battlegroups';
 
 it('plays the offline rotation with two autonomous teams',()=>{
   const results=[],original=Math.random;
-  mkdirSync('docs/reliability10',{recursive:true});
+  const dir='docs/reliability10b/'+(process.env.PASS?.match(/^[a-z0-9]+$/)?.[0]??'final');
+  mkdirSync(dir,{recursive:true});
   let rotation=0;
   try {
     for(const mode of MODE_IDS)for(const map of mode==='siege'?['oakheart','frostwatch','sunstone']:['valley']){
@@ -93,7 +94,7 @@ it('plays the offline rotation with two autonomous teams',()=>{
     }
   }finally{
     Math.random=original;
-    writeFileSync('docs/reliability10/'+(process.env.TRACE?'trace':'matches')+'.json',JSON.stringify(results,null,1)+'\n');
+    writeFileSync(dir+'/matches.json',JSON.stringify(results,null,1)+'\n');
   }
   expect(results.filter(r=>r.mode!=='sandbox'&&!r.over).map(r=>r.mode)).toEqual([]);
 },600000);

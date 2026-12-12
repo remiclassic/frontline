@@ -127,7 +127,10 @@ export class AISystem {
     for (const s of m.soldiers) {
       const b = s.ai;
       if (!b) continue;
-      if (s.state!=='alive' || (s.vehicle && (m.tasks.jobs.get(s)?.duty==='rescue'||m.tasks.jobs.get(s)?.duty==='engineering'))) m.tasks.release(s,m.time);
+      if (m.tasks.jobs.size && (s.state!=='alive' || s.vehicle)) {
+        const duty=m.tasks.jobs.get(s)?.duty;
+        if(duty && (s.state!=='alive'||duty==='rescue'||duty==='engineering'))m.tasks.release(s,m.time);
+      }
       if (s.state === 'dead') {
         b.state = AIState.Respawn;
         if (s.respawnT <= 0 && (m.tickets[s.team] > 0 || m.opts.training)) this.respawn(s, b);
@@ -482,6 +485,18 @@ export class AISystem {
     if ((Math.abs(tx - a.dx) > 6 || Math.abs(tz - a.dz) > 6 || a.pi >= a.path.length) && t >= a.repathT) {
       a.path = m.nav.findPath(v.pos.x, v.pos.z, tx, tz, true);
       a.pi = 0; a.dx = tx; a.dz = tz; a.repathT = t + 3;
+      // The wide grid omits moving traffic. After backing off, try a clear
+      // lateral approach instead of driving straight back into the obstruction.
+      if(a.fails>0 && v.driver && m.tasks.jobs.has(v.driver)){
+        const dx=tx-v.pos.x,dz=tz-v.pos.z,d=Math.hypot(dx,dz);
+        if(d>18)for(const sign of [a.backDir,-a.backDir]){
+          const ox=(dx*0.45-dz*sign)/d,oz=(dz*0.45+dx*sign)/d;
+          const x=v.pos.x+ox*12,z=v.pos.z+oz*12;
+          if(m.nav.vehicleBlocked(x,z)||m.col.raycast(v.pos.x,v.pos.y+0.85,v.pos.z,ox,0,oz,12,_hit))continue;
+          const path=m.nav.findPath(x,z,tx,tz,true);
+          if(path.length&&!m.nav.lastPartial){a.path=[x,z,...path];break;}
+        }
+      }
     }
     let wx = tx, wz = tz;
     while (a.pi < a.path.length) {
@@ -577,6 +592,15 @@ export class AISystem {
     const dest=v.tow?home:q.pos;
     if (!m.tasks.advance(job,v.tow?(travel?'return':'assist'):'approach',dest,t)) return finish('failed');
     v.braking=!travel;
+    if(v.tow && travel){
+      // A disabled follower may be slower than the rig. Let it take up slack
+      // before the ordinary cable limit breaks the connection.
+      const gap=v.pos.distanceTo(q.pos);
+      if(gap>13 || gap>11 && v.speed>2){
+        v.braking=true;v.throttle=v.steerIn=0;
+        return true;
+      }
+    }
     if (travel) {
       if (!this.driveTo(v,a,dest.x,dest.z,dt)) return finish('failed','route blocked');
       return true;
@@ -660,7 +684,7 @@ export class AISystem {
         if(arrived){
           if(!boarded && !patient.isPlayer && Math.abs(v.speed)<1 && m.collectPatient(s,patient,v)){
             medical.destination=m.careDestination(v);
-            medical.fieldCareAt=t+18;
+            medical.fieldCareAt=t+26;
             a.path=[];a.dx=1e9;a.repathT=a.backT=a.fails=0;
           }
           return;
@@ -725,7 +749,7 @@ export class AISystem {
       if (dist < o.def.r + 30 || (a.target && s.dist2(a.target) < 55 * 55)) {
         if(v.spec.heal||v.variant==='recovery'){
           // Let passengers continue on foot and keep a driver available for dispatch.
-          if(!a.holdT)a.holdT=t+45;
+          if(!a.holdT)a.holdT=t+(v.spec.heal?75:45);
           if(t<a.holdT){if(v.passengers)m.dismountPassengers(v);return;}
         }
         this.dismount(v, true); return;
@@ -908,6 +932,15 @@ export class AISystem {
       job.outdoorSteps=b.pi;job.stalledAt=t+5;
     }
     const helping=s.dragging===patient || patient.reviver===s;
+    if(valid && !helping && !s.climbing && !b.journey && !b.diversion && !b.partial &&
+      job.stalledAt-t<2.5 && job.stage==='approach' && b.state===AIState.Revive && t>=b.nextDiversion && t>=this.nextLocal){
+      this.nextLocal=t+0.1;b.nextDiversion=t+6;
+      const path=localPassage(m.col,s.pos,patient.pos.x,patient.pos.z);
+      if(path && Math.hypot(path.at(-2)!-s.pos.x,path.at(-1)!-s.pos.z)>0.6){
+        b.diversion={path,index:0,until:t+4,revision:m.nav.version,goal:b.goal};
+        this.navigation.localDetours++;
+      }
+    }
     if(patient.reviver===s && patient.reviveProg>0 && t-patient.treatmentAt<0.25)job.stalledAt=t+3;
     if (!valid || !m.tasks.advance(job,helping?'assist':'approach',patient.pos,t)) {
       if(s.dragging===patient) m.dropCasualty(s);
@@ -1435,14 +1468,19 @@ export class AISystem {
       const crossing=passageKey && this.passage.get(passageKey)?.owner===s;
       for (let i = 0; i < mates.length; i++) {
         const o = mates[i];
-        if (o === s || o.state !== 'alive' || Math.abs(o.pos.y-s.pos.y)>1.6) continue;
+        if (o===s || o.state!=='alive' || Math.abs(nx-o.pos.x)>1.1 ||
+            Math.abs(nz-o.pos.z)>1.1 || Math.abs(o.pos.y-s.pos.y)>1.6) continue;
         // The doorway lease already serializes movement. A stationary soldier
         // waiting in the same queue must not push the lease holder off the stop.
         if(crossing && o.ai && !o.vehicle && (o.ai.wait==='passage' &&
             o.ai.journey?.stops[o.ai.journey.index]?.passage===passageKey ||
             b.state===AIState.Revive && passageKey===b.journey?.stops[b.journey.index]?.narrow && !o.ai.mx && !o.ai.mz))continue;
         const ax = nx - o.pos.x, az = nz - o.pos.z, dd = ax * ax + az * az;
-        if (dd < 1.2 && dd > 1e-4) { const l = Math.sqrt(dd); nx += (ax / l) * (1.1 - l) * 0.5; nz += (az / l) * (1.1 - l) * 0.5; }
+        if (dd < 1.2 && dd > 1e-4) {
+          const l=Math.sqrt(dd);
+          if(crossing && b.state===AIState.Revive && l>=0.78)continue;
+          nx+=(ax/l)*(1.1-l)*0.5;nz+=(az/l)*(1.1-l)*0.5;
+        }
       }
       // walk round vehicles (parked, moving or burnt out) instead of through them
       for (const v of m.vehicles) {
