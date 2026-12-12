@@ -1,3 +1,5 @@
+import { rotate, type Rotation } from './core/Rotation';
+import { PhotoMode } from './ui/PhotoMode';
 import { bonus, resolveTurn, saveRealm, type Expedition } from './core/Realm';
 import { companions } from './core/Companions';
 import { recordMission } from './core/Operations';
@@ -631,9 +633,16 @@ export class Game {
   /** the scenario being played (also kept for restarts), and the operation mission it belongs to */
   scenario: Scenario | null = null;
   operation: { op: string; mission: number } | null = null;
+  rotation:Rotation|null=null;
+  playRotation(rotation:Rotation){
+    const battle=rotate(this.battle,rotation);
+    this.choice.team=0;
+    this.startMatch(false,false,battle,null,null,rotation);
+  }
   expedition:Expedition|null=null;
   realmSaved=false;
-  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null) {
+  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null) {
+    this.rotation=rotation;
     this.expedition=expedition;
     this.realmSaved=false;
     this.scenario = training ? null : scenario;
@@ -783,7 +792,14 @@ export class Game {
     this.touch?.update();
     this.input.unlock();
   }
+  private still:PhotoMode|null=null;
+  openPhoto(){
+    if(!this.still&&this.state==='paused'&&this.match)
+      this.still=new PhotoMode(this,this.wxTime,t=>this.gr.setEnvironment(t,this.wx,MAP.lighting,MAP.weather.precip));
+  }
+  closePhoto(){this.still?.close();this.still=null;}
   resume() {
+    this.closePhoto();
     if (this.state !== 'paused') return;
     this.ui.setPause(false);
     this.state = 'playing';
@@ -862,6 +878,8 @@ export class Game {
   }
 
   quit() {
+    this.closePhoto();
+    this.rotation=null;
     this.expedition=null;
     if (this.testing && this.editor) {
       this.spectate = false; this.specTarget = null;
@@ -881,7 +899,7 @@ export class Game {
     this.state = 'menu';
     this.ui.screen('menu');
   }
-  restart() { this.ui.setSpectate(false); if (this.testing) this.playtest(this.testing, this.testMode); else { const op = this.operation; this.startMatch(this.training, this.custom, this.preset, this.scenario,this.expedition); this.operation = op; } }
+  restart() { this.ui.setSpectate(false); if (this.testing) this.playtest(this.testing, this.testMode); else { const op = this.operation; this.startMatch(this.training, this.custom, this.preset, this.scenario,this.expedition,this.rotation); this.operation = op; } }
   /** Play a scenario. Its settings come from the scenario, not from Custom Battle. */
   startScenario(sc: Scenario, operation: { op: string; mission: number } | null = null) {
     const issues = checkAgainstMap(sc, (this.resolveMap(sc.map)?.objectives ?? []).map((o) => o.id));
@@ -971,6 +989,7 @@ export class Game {
       this.ui.toast('Window controls', 'Mouse or arrow keys to look · Esc pauses', 'f');
     };
     inp.onKey = (code) => {
+      if(this.still){if(code==='Escape')this.closePhoto();return;}
       if (this.ui.packInput(code)) return;
       if (code === 'Backspace' && this.state === 'playing' && this.match?.player.state === 'alive') {
         this.pause(); this.ui.openModal('pack'); return;
@@ -981,7 +1000,7 @@ export class Game {
         else if (this.ui.mapOpen) this.toggleMap();
         else if (this.state === 'paused') this.resume();
         else if (this.spectate) this.setSpectate(false);
-        else if (this.state === 'playing' && (inp.fakeLock || inp.windowed)) this.pause();
+        else if (this.state === 'playing' && (inp.fakeLock || inp.windowed || this.touch)) this.pause();
       } else if (code === 'KeyM') this.toggleMap();
       else if (code === 'KeyO' && this.state === 'playing' && !this.ui.modalOpen) this.enterCommand();
       else if (code === 'KeyO' && this.state === 'command' && !this.ui.modalOpen && !(document.activeElement instanceof HTMLInputElement)) this.exitCommand();
@@ -1170,8 +1189,11 @@ export class Game {
     this.audio.update(dt, engine, vspeed, this.state === 'playing' || this.state === 'deploy');
     if (this.world.blink) this.world.blink.visible = Math.sin(now * 0.004) > 0.2;
     this.world.water.position.y = Math.sin(now * 0.0007) * 0.04;
-    this.driftWeather(dt);
-    if (this.training) this.updateDrill(dt);
+    this.still?.update(dt);
+    if(this.state!=='paused'){
+      this.driftWeather(dt);
+      if(this.training)this.updateDrill(dt);
+    }
     const u0 = performance.now();
     if (this.state === 'editor' || this.state === 'menu') { if (this.culler.hidden || this.cullOn) { this.culler.showAll(this.world.scenery, this.world.grass, this.gr.q.grass); this.cullOn = false; } }
     else { this.cullOn = true; this.culler.update(raw, this.gr.camera.position, this.world.scenery, this.world.grass, this.gr.q.grass, (this.gr.scene.fog as THREE.Fog).far); }
@@ -1193,7 +1215,9 @@ export class Game {
       this.dbg.draw(m, cam, lines);
     }
     const r0 = performance.now();
+    this.still?.render();
     this.gr.render();
+    this.still?.export(this.canvas);
     this.renderMs = performance.now() - r0;
     this.frameMs = performance.now() - f0;
     this.cpuAvg += (this.frameMs - this.cpuAvg) * 0.05;

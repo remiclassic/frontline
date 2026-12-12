@@ -51,3 +51,6 @@ Skirmish uses one clearing and a five-minute limit. Hidden Supplies uses seeded 
 
 ## Phase 9 · 4 · Grand Campaign
 Nine connected regional battlefields with paired rivals, force selection, local slots, auto resolution and turn recovery. Corrected a naming mismatch between the campaign board and woodland deployment. Added rollback for interrupted imports. 475 automated tests passed with build. Chrome emulated taps, reload and deployment passed.
+
+## Phase 9 · 5 · Photography and playlists
+Pause freezes weather scheduling and drill updates. Photo Mode frames the player, previews time and exposure, and exports the render canvas. Six playlist options advance at the results screen. Verified 476 tests and build, touch pause, screenshot downloads, resume and castle playlist deployment. Initial touch Escape gap corrected and default camera tilted down to fit feet. Compare phase9/photo.png and phase9/webgpu.png.

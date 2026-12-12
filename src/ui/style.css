@@ -664,3 +664,10 @@ body:not(.touch) #hud:has(#vehHud:not(.hidden)) #prompt {
 .atlas button:enabled {cursor:pointer;border-style:dashed}
 .atlas .chosen,.atlas button:enabled:hover {outline:3px solid #ffda7b;border-style:solid}
 @media(max-width:640px){.realmGrid{grid-template-columns:100%}.atlas button{font-size:11px}}
+#photoMode {position:fixed;inset:0;z-index:1000;touch-action:none;cursor:grab;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:max(5px,env(safe-area-inset-top)) env(safe-area-inset-right) max(6px,env(safe-area-inset-bottom)) env(safe-area-inset-left);font:600 13px system-ui;color:white}
+#photoMode :is(div,footer) {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;background:#161712cc;padding:5px;border-radius:9px}
+#photoMode input {width:68px;vertical-align:middle;accent-color:#efba63}
+#photoMode :is(button,select) {min-height:40px;min-width:41px;background:#292820;color:white;border:1px solid #aa9064;border-radius:5px;font:inherit;cursor:pointer}
+#photoMode :is(#photoSave,[aria-pressed=true]) {color:#171608;background:#ffc467}
+@media(max-width:800px){#photoMode span{display:none}}
+.touch #pause .btn:last-child {grid-column:1/-1}

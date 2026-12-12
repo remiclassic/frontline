@@ -1,3 +1,4 @@
+import { lists } from '../core/Rotation';
 import { RealmUI } from './RealmUI';
 import type { MapDef } from '../world/MapDef';
 import { PackagesUI } from './Packages';
@@ -108,7 +109,7 @@ const TEMPLATE = `
     <button class="mbtn primary" data-act="play">${ICON.play}<span><b>QUICK PLAY</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
       <button class="mtile" data-act="browse">${ICON.battle}<span><b>BROWSE</b><i>Everything playable: search, favourites</i></span></button>
-      <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Mode, map, size, weather</i></span></button>
+      <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Playlists, maps & rules</i></span></button>
       <button class="mtile" data-act="ops">${ICON.battle}<span><b>CAMPAIGNS</b><i>Kingdoms & branching missions</i></span></button>
       <button class="mtile" data-act="scen">${ICON.battle}<span><b>SCENARIOS</b><i>Play, build, import and share</i></span></button>
       <button class="mtile" data-act="training">${ICON.training}<span><b>TRAINING</b><i>Guided drills, no pressure</i></span></button>
@@ -136,7 +137,7 @@ const TEMPLATE = `
     <div class="lg"><i style="background:#fff"></i>You</div><div class="lg"><i style="background:${COL.squad}"></i>Your squad</div><div class="lg"><i style="background:${COL.friend}"></i>Friendly forces</div><div class="lg"><i style="background:${COL.enemy}"></i>Spotted hostiles</div>
     <p>Click an objective to send your squad there. Friendly objectives are defended, others attacked. Right-click anywhere for more: hold a position, order one fireteam, mark a place or leave a note.</p><p>Mouse wheel zooms, dragging moves the map.</p><p id="mapOrder"></p><p><kbd>M</kbd> or <kbd>ESC</kbd> to close</p></aside></div>
 <div id="pause" class="screen overlay"><div class="panel box"><h2>PAUSED</h2>
-  <button class="btn primary" data-act="resume">RESUME</button><button class="btn" data-act="class">CHANGE CLASS</button><button class="btn" data-act="settings">SETTINGS</button><button class="btn" data-act="howto">HOW TO PLAY</button><button class="btn" data-act="quit">QUIT TO MENU</button></div></div>
+  <button class="btn primary" data-act="resume">RESUME</button><button class="btn" data-act="photo">PHOTO MODE</button><button class="btn" data-act="class">CHANGE CLASS</button><button class="btn" data-act="settings">SETTINGS</button><button class="btn" data-act="howto">HOW TO PLAY</button><button class="btn" data-act="quit">QUIT TO MENU</button></div></div>
 <div id="results" class="screen"></div>
 <div id="modal" class="screen overlay"><div class="panel modal-box" id="modalBox"></div></div>
 `;
@@ -369,6 +370,13 @@ export class UI {
         break;
       }
       case 'play': g.quickPlay(); break;
+      case 'lists':this.openModal('lists');break;
+      case 'rotate':{
+        const ramp=($('rotateRamp') as HTMLInputElement).checked,signature=($('rotateGroups') as HTMLInputElement).checked;
+        this.closeModal();
+        g.playRotation({list:Number(el.dataset.v),round:0,start:Math.floor(Math.random()*100000),ramp,signature});break;
+      }
+      case 'nextRound':if(g.rotation)g.playRotation({...g.rotation,round:g.rotation.round+1});break;
       case 'battle': this.openModal('battle'); break;
       case 'bench': this.closeModal(); g.startBench(g.battle.teamSize); break;
       case 'benchsuite': this.closeModal(); g.startSuite(); break;
@@ -433,6 +441,7 @@ export class UI {
       case 'close': this.closeModal(); break;
       case 'dep-menu': case 'quit': g.quit(); break;
       case 'brief-x': $('depBrief').classList.add('hidden'); break;
+      case 'photo': g.openPhoto();break;
       case 'resume': g.resume(); break;
       case 'again': g.restart(); break;
       case 'menu': g.quit(); break;
@@ -481,6 +490,12 @@ export class UI {
       $('modal').classList.add('show');
       box.querySelector('button')?.focus({preventScroll:true});
       return;
+    }
+    if(kind==='lists'){
+      box.innerHTML=head('PLAYLISTS')+'<p>Choose Next battle after a match to change maps and sides. My rules keeps your custom mode. All lists use your custom team size and time limit.</p>'
+        +'<div class="opgrid">'+lists.map((name,i)=>'<button class="btn" data-act="rotate" data-v="'+i+'">'+name+'</button>').join('')+'</div>'
+        +'<label class="srow">Increase difficulty every two rounds<input id="rotateRamp" type="checkbox"></label><label class="srow">Use signature battlegroups<input id="rotateGroups" type="checkbox" checked></label><button class="ghost" data-act="battle">Custom Battle</button>';
+      $('modal').classList.add('show');return;
     }
     if(kind==='realm'){
       box.innerHTML=head('GRAND CAMPAIGN')+this.realm.render();
@@ -600,7 +615,7 @@ export class UI {
       const fp = factionPair(b.factions);
       const sideCol = (side: number) => this.sidePicker(md, b, fp, side);
       const vsBar = this.matchup(md, b, fp);
-      box.innerHTML = head('CUSTOM BATTLE') + maps + `<p class="bdesc">${MODES[b.mode].desc}</p>`
+      box.innerHTML = head('CUSTOM BATTLE') + '<button class="btn" data-act="lists">PLAYLISTS</button>' + maps + `<p class="bdesc">${MODES[b.mode].desc}</p>`
         + seg('mode', 'Game mode', MODE_IDS.map((m) => [m, MODES[m].name]))
         + this.presetRow(b)
         + lcards + `<h3 class="bh">Sides <small>factions change looks and radio only: every side fights with the same weapons and rules. Battlegroups set what each side brings.</small></h3><div class="sidepick">${sideCol(0)}${vsBar}${sideCol(1)}</div>`
@@ -878,7 +893,7 @@ export class UI {
     el.innerHTML = `<h1>${draw ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT'}</h1><div class="sub">${reason.toUpperCase()} · ${TEAMS[pt].short} ${Math.ceil(m.tickets[pt])} — ${Math.ceil(m.tickets[1 - pt])} ${TEAMS[1 - pt].short} · ${fmtTime(m.time)}</div>
       <div class="statgrid c8">${st(Math.round(p.score), 'Score')}${st(p.kills, 'Kills')}${st(p.deaths, 'Deaths')}${st(kd, 'K / D')}${st(p.revives, 'Revives')}${st(p.captures, 'Captures')}${st(Math.round(p.leadership), 'Leadership')}${st(Math.round(p.logistics), 'Supplies')}</div>${xpHtml}
       ${this.ops.resultsBlock(m)}<div class="rsb" id="resSb"></div>
-      <div class="acts"><button class="btn primary" data-act="${this.game.expedition?'realm-return':'again'}">${this.game.expedition?(this.game.realmSaved?'RETURN TO KINGDOM':'UNSAVED · CHECK SLOT'):this.game.operation ? 'REPLAY' : 'PLAY AGAIN'}</button><button class="btn" data-act="menu">MAIN MENU</button></div>`;
+      <div class="acts">${this.game.rotation?'<button class="btn primary" data-act="nextRound">NEXT BATTLE</button>':''}<button class="btn primary" data-act="${this.game.expedition?'realm-return':'again'}">${this.game.expedition?(this.game.realmSaved?'RETURN TO KINGDOM':'UNSAVED · CHECK SLOT'):this.game.operation ? 'REPLAY' : 'PLAY AGAIN'}</button><button class="btn" data-act="menu">MAIN MENU</button></div>`;
     if (this.game.touch) {
       const results = $('results'), recap = document.createElement('div');
       recap.className = 'recap';
