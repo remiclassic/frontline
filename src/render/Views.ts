@@ -161,7 +161,7 @@ export class VehicleView {
   chassis = new THREE.Group();
   treads: THREE.Mesh[] = [];
   lamps: THREE.Mesh | null = null;
-  lastSpeed = 0; sag = 0; lean = 0; bob = 0;
+  lastSpeed = 0; sag = 0; lean = 0; bob = 0; trackTurn = 0;
 
   constructor(public v: Vehicle) {
     const T = TEAMS[v.home.team];
@@ -354,7 +354,8 @@ export class VehicleView {
       this.parts.push(this.rotor, this.tail);
     } else if (v.type === 'boat') {
       const a = new GeoAcc(), hull = 0x4b5560;
-      a.box(0, 0.3, 0.3, 2.5, 0.95, 6.0, hull).box(0, 0.3, -2.7, 1.77, 0.95, 1.77, hull, 0, Math.PI / 4, 0).box(0, 0.8, 0.1, 2.3, 0.06, 6.0, 0x6d7377);
+      shell(a,hull,[[-3.94,.47,.06,.43],[-2.77,.32,1.24,.497],[-1.4,.31,1.27,.51],[2.81,.31,1.27,.51],[3.31,.35,1.12,.45]]);
+      a.box(0,0.8,0.1,2.3,0.06,6.0,0x6d7377);
       a.box(0, 1.4, 0.9, 1.7, 1.15, 1.9, T.vehicle).box(0, 1.6, -0.08, 1.5, 0.5, 0.06, glass).box(0, 2.0, 0.9, 1.9, 0.08, 2.1, 0x3a3d36).box(0, 2.6, 1.4, 0.05, 1.1, 0.05, dark);
       for (const sx of [-1, 1]) a.box(sx * 1.2, 1.05, 0.4, 0.05, 0.05, 5.2, dark).box(sx * 1.26, 0.55, 0.3, 0.02, 0.2, 5.2, T.accent);
       a.box(0, 0.45, 3.4, 0.7, 0.7, 0.5, 0x2a2b2a);
@@ -421,8 +422,11 @@ export class VehicleView {
     this.root.add(this.chassis);
     if (v.type === 'tank') {
       // track cleats that run along the top and bottom of each track
-      const tg = cached('treads', () => { const a = new GeoAcc(); for (let z = -3.6; z <= 3.61; z += 0.45) a.box(0, 0.045, z, 0.76, 0.07, 0.2, 0x1c1d1c).box(0, 1.06, z, 0.76, 0.06, 0.2, 0x1c1d1c); return a.build(); });
-      for (const sx of [-1, 1]) { const t = new THREE.Mesh(tg, sharedMat); t.position.set(sx * 1.62, 0, 0); this.root.add(t); this.treads.push(t); this.parts.push(t); }
+      const tg = cached('treads', () => { const a = new GeoAcc(); for (let z = -3.375; z <= 3.376; z += 0.45) a.box(0, 0, z, 0.77, 0.07, 0.2, 0x393635); return a.build(); });
+      for(const sx of [-1,1])for(const y of [0.045,1.06]){
+        const t=new THREE.Mesh(tg,sharedMat);t.position.set(sx*1.62,y,0);
+        this.root.add(t);this.treads.push(t);this.parts.push(t);
+      }
     }
     // lamps: glowing lenses switched on at night while crewed
     const L: Record<string, number[][]> = { rover: [[0.6, 0.86, -2.13], [-0.6, 0.86, -2.13]], atv: [[0.3, 0.9, -1.14], [-0.3, 0.9, -1.14]], medic: [[0.72, 1.15, -3.26], [-0.72, 1.15, -3.26]], tank: [[1.0, 1.2, -3.8], [-1.0, 1.2, -3.8]], truck: [[0.75, 1.2, -3.66], [-0.75, 1.2, -3.66]], apc: [[1.1, 1.25, -3.25], [-1.1, 1.25, -3.25]], heli: [[0, 0.9, -3.5]], boat: [[0, 2.1, -0.1]] };
@@ -445,7 +449,7 @@ export class VehicleView {
           .box(0,0.29,0.55,0.096,0.38,1,glass)
           .box(0,0,0.92,0.13,0.06,0.22,dark).build(),sharedMat);
         door.position.set(side*(medic ? 1.12 : 1.17),medic ? 1.54 : 1.71,medic ? -2.6 : -2.98);
-        this.doors.push(door); this.chassis.add(door);
+        this.doors.push(door); this.chassis.add(door);this.parts.push(door);
       }
     }
   }
@@ -763,15 +767,28 @@ export class EntityViews {
       // suspension: the hull squats under acceleration, dives under braking and leans out of turns
       const acc = dt > 0 ? (v.speed - vv.lastSpeed) / dt : 0;
       vv.lastSpeed = v.speed;
-      const ground = v.spec.move==='ground', soft = v.type === 'tank' || v.type === 'apc' ? 0.5 : 1;
+      const sea=v.type==='boat'||v.afloat;
+      const ground = v.spec.move==='ground'&&!sea, soft = v.variant==='train'?0.14:v.type === 'tank' || v.type === 'apc' ? 0.5 : v.variant==='sidecar'||v.type==='atv'?1.28:1;
       vv.sag = damp(vv.sag, v.alive && ground ? Math.max(-1, Math.min(1, acc / 14)) * 0.045 * soft : 0, 6, dt);
       vv.lean = damp(vv.lean, v.alive && ground ? Math.max(-1, Math.min(1, v.steer * v.speed / 12)) * 0.05 * soft : 0, 5, dt);
       vv.bob += Math.abs(v.speed) * dt * 1.3;
-      const rough = v.alive && ground ? Math.min(1, Math.abs(v.speed) / 10) : 0;
+      const rough = v.alive && ground ? Math.min(1, Math.abs(v.speed) / 10)*soft : 0;
       vv.chassis.rotation.set(vv.sag + Math.sin(vv.bob * 1.7) * 0.006 * rough, 0, vv.lean + Math.sin(vv.bob) * 0.008 * rough);
       vv.chassis.position.y = Math.sin(vv.bob * 2.3) * 0.012 * rough + (v.type === 'boat' && v.alive ? Math.sin(this.t * 1.6 + v.id) * 0.05 : 0);
       if (v.type === 'boat' && v.alive) vv.chassis.rotation.set(Math.sin(this.t * 1.1 + v.id) * 0.02 - Math.min(0.08, Math.abs(v.speed) * 0.006), 0, Math.sin(this.t * 0.9 + v.id * 2) * 0.03 - v.steer * Math.min(1, Math.abs(v.speed) / 8) * 0.12);
-      for (const t of vv.treads) t.position.z = ((v.wheelSpin * 0.5) % 0.45 + 0.45) % 0.45 - 0.225;
+      if(v.afloat&&v.alive){
+        vv.chassis.position.y+=Math.sin(this.t*1.72+v.id)*0.045;
+        vv.chassis.rotation.x+=Math.sin(this.t*1.1+v.id)*0.021+Math.min(.047,Math.abs(v.speed)*.004);
+        vv.chassis.rotation.z+=Math.sin(this.t*1.28)*.025;
+      }
+      if(v.variant==='airship'&&v.alive)vv.chassis.rotation.z=Math.sin(this.t*.68+v.id)*.019;
+      if(vv.treads.length){
+        vv.trackTurn+=dt*v.steer*v.speed*.22;
+        for(const t of vv.treads){
+          const run=v.wheelSpin*.5+Math.sign(t.position.x)*vv.trackTurn;
+          t.position.z=(t.position.y>0.5?-1:1)*(((run+.225)%.45+.45)%.45-.225);
+        }
+      }
       if (vv.lamps) vv.lamps.visible = v.alive && (v.lights ?? this.night) && v.occupied;
       for (const door of vv.doors) door.rotation.y = Math.sign(door.position.x)*Math.sin(v.doorT*Math.PI/1.2);
       for (let i=0; i<vv.loads.length; i++) vv.loads[i].visible = v.cargo > i*v.cargoCap/3;
@@ -779,8 +796,10 @@ export class EntityViews {
       if (vv.rotor) { vv.rotor.rotation.y = v.rotor; vv.tail!.rotation.x = v.rotor * 1.7; }
       for (let i = 0; i < vv.wheels.length; i++) {
         const w = vv.wheels[i];
-        w.rotation.x = -v.wheelSpin;
-        if (w.position.z < 0) w.rotation.y = v.steer * 0.45;
+        // The simulation accumulates a reference-wheel angle. Convert travel to each tyre's rolling radius.
+        const travel=v.wheelSpin*(v.variant==='train'?.61:.5);
+        w.rotation.x = -travel/w.position.y;
+        if (w.position.z < 0 && ground && v.variant!=='train') w.rotation.y = v.steer * (0.415+Math.sign(w.position.x)*v.steer*0.044);
       }
       if (vv.turret && vv.barrel) { vv.turret.rotation.y = v.turretYaw - v.yaw; vv.barrel.rotation.x = v.turretPitch - v.pitch * Math.cos(v.turretYaw - v.yaw); }
       if (vv.burnt === v.alive) {

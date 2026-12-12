@@ -9,6 +9,7 @@ import type { PlayerController } from '../player/PlayerController';
 import { WOODLAND } from './creatures/Culture';
 import { dyeUniform } from './creatures/Species';
 import { characterViewArm } from './creatures/FirstPerson';
+import { Cabin } from './Cabin';
 import type { CharacterId } from './creatures/Fox';
 
 const VM_SCALE = 0.62;
@@ -112,6 +113,7 @@ export function buildModels(): Record<string, Model> {
 /** First-person weapon rig: hands that follow the weapon, magazine reloads, sway, bob, recoil, ADS, sprint, inspect and tool use. */
 export class ViewModel {
   root = new THREE.Group();
+  private cabin?: Cabin;
   private models = buildModels();
   private arms: THREE.Group[] = [];
   private flash: THREE.Mesh;
@@ -197,7 +199,7 @@ export class ViewModel {
   /** World-space muzzle position for tracers. */
   muzzleWorld(out: THREE.Vector3): boolean {
     const mdl = this.models[this.cur];
-    if (!mdl || !this.root.visible) return false;
+    if (!mdl || !this.root.visible || this.cabin?.visible) return false;
     this.camera.updateMatrixWorld(true);
     out.copy(mdl.muzzle);
     this.root.localToWorld(out);
@@ -206,6 +208,27 @@ export class ViewModel {
 
   update(dt: number, pc: PlayerController, m: Match) {
     const s = m.player;
+    if (pc.cockpit && s.vehicle && s.state==='alive') {
+      if(!this.cabin){this.cabin=new Cabin();this.root.add(this.cabin);}
+      this.root.visible=true;
+      this.cabin.visible=true;
+      this.cabin.pose(s.vehicle);
+      this.arms[0].visible=this.arms[1].visible=this.flash.visible=this.dot.visible=false;
+      if(this.models[this.cur])this.models[this.cur].mesh.visible=false;
+      this.cur='';
+      const half=.54/this.camera.projectionMatrix.elements[5];
+      const width=.54/this.camera.projectionMatrix.elements[0];
+      this.root.position.set(width*.744,-half*.804,-.54);
+      this.root.scale.setScalar(Math.min(half*1.49,width*0.85));
+      this.root.rotation.set(0,0,0);
+      this.reachK=0;
+      return;
+    }
+    if(this.cabin?.visible){
+      this.cabin.visible=false;
+      this.arms[1].visible=true;
+      this.root.scale.setScalar(VM_SCALE);
+    }
     // through a telescopic sight the weapon is out of view and the HUD draws the scope
     const vis = s.state === 'alive' && !s.vehicle && !pc.scoped;
     this.root.visible = vis;

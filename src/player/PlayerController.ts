@@ -27,6 +27,7 @@ export class PlayerController {
   ads = 0;
   recoilP = 0; recoilY = 0;
   bloom = 0;
+  private sprintView=0;
   shake = 0;
   bob = 0;
   eyeH = 1.62;
@@ -206,7 +207,7 @@ export class PlayerController {
     const speed = (s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1) * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     const opposed=this.velX*(fx*f+rx*r)+this.velZ*(fz*f+rz*r)<0;
-    const rate = s.swimming ? 7 : !this.onGround ? 2.5 : m.pace.response*(l<0.04 ? 23 : opposed ? 21 : 15);
+    const rate = s.swimming ? 7 : !this.onGround ? 2.5 : m.pace.response*(l<0.04 ? 29 : opposed ? 25 : 17);
     this.velX = damp(this.velX, (fx * f + rx * r) * speed, rate, dt);
     this.velZ = damp(this.velZ, (fz * f + rz * r) * speed, rate, dt);
     if (inp.active && inp.hit('Space') && this.onGround && !s.swimming && !s.dragging) {
@@ -729,6 +730,7 @@ export class PlayerController {
     const wamp = calm || s.state !== 'alive' ? 0 : tired * 0.006 + s.suppress * 0.007 * this.settings.data.suppressFx;
     const jx = (Math.random() - 0.5) * sh * 0.05 + Math.sin(this.wob * 5.3) * wamp + this.freePitch, jy = (Math.random() - 0.5) * sh * 0.05 + Math.sin(this.wob * 3.1 + 1) * wamp * 0.8 + this.freeYaw;
     let fov = this.settings.data.fov;
+    this.sprintView=damp(this.sprintView, s.sprinting && !calm && !s.vehicle ? 1:0,9,dt);
     if (s.vehicle && s.state === 'alive') {
       const v = s.vehicle;
       const dist = v.spec.cam[0], up = v.spec.cam[1];
@@ -738,7 +740,9 @@ export class PlayerController {
       if (this.cockpit) {
         // seat view: just above the hull (nose for helicopters), rolling and pitching with the vehicle
         const heli = v.spec.move === 'air';
-        const lz = heli ? -(v.spec.hz + 0.3) : -v.spec.hz * 0.15, ly = heli ? 1.7 : v.spec.height + 0.35;
+        // Place the viewpoint over the cab rather than on top of its canvas load.
+        const cab=v.type==='truck'||v.type==='medic'||v.variant==='recovery';
+        const lz = heli ? -(v.spec.hz + 0.3) : -v.spec.hz * (cab?0.76:0.15), ly = heli ? 1.7 : v.spec.height + 0.35;
         cam.position.set(v.pos.x + Math.sin(v.yaw) * lz, v.pos.y + ly, v.pos.z + Math.cos(v.yaw) * lz);
         cam.rotation.set(this.pitch + jx + (calm ? 0 : v.pitch * 0.6), this.yaw + jy, calm ? 0 : v.roll * 0.7);
         this.camLag.copy(cam.position);
@@ -753,7 +757,7 @@ export class PlayerController {
         cam.position.copy(this.camLag);
         cam.rotation.set(this.pitch + jx, this.yaw + jy, 0);
       }
-      if (!calm) fov += Math.abs(v.speed) * 0.35;
+      if (!calm) fov += Math.min(10,Math.abs(v.speed)*.32);
     } else {
       const down = s.state !== 'alive';
       this.eyeH = damp(this.eyeH, down ? 0.4 : s.swimming ? 1.62 : s.prone ? 0.34 : s.crouch ? 1.08 : 1.62, down ? 6 : s.prone ? 7 : 12, dt);
@@ -762,7 +766,7 @@ export class PlayerController {
       const lo = this.lean * 0.5;
       cam.position.set(s.pos.x + Math.cos(this.yaw) * lo, s.pos.y + this.eyeH + this.stepOffset - this.landDip - Math.abs(this.lean) * 0.07 + Math.sin(this.bob * 2) * bobAmp, s.pos.z - Math.sin(this.yaw) * lo);
       cam.rotation.set(this.pitch + this.recoilP + jx, this.yaw + this.recoilY + jy, down ? damp(cam.rotation.z, 0.5, 5, dt) : Math.sin(this.bob) * bobAmp * 0.25 - this.lean * 0.15);
-      if (!down) fov = lerp(fov, fov / this.zoomFor(s), this.ads) + (s.sprinting && !calm ? 5 : 0);
+      if (!down) fov = lerp(fov, fov / this.zoomFor(s), this.ads) + (calm ? 0 : this.sprintView*4);
     }
     this.eyePosition.copy(cam.position);
     // Return to eye level during precise interactions. Only the presentation camera moves.
