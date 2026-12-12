@@ -3,6 +3,10 @@
 A single-player tactical battlefield game that runs in the browser. Three.js on WebGPU with a WebGL 2
 fallback, TypeScript and Vite. The offline build includes portraits rendered from the game's 3D assets.
 
+## 0.10.5-alpha · Woodland Realms Production Polish
+
+[Phase 10B evidence](docs/PHASE10B.md) · [Local comparison gallery](docs/phase10b/gallery.html) · [Original music study](docs/phase10b/score.wav)
+
 ## 0.10.0-alpha · Woodland Realms Visual Transformation
 
 [Phase 10 gameplay comparisons and verification](docs/PHASE10.md) · [Performance](docs/PERFORMANCE.md) · [Remaining checks](docs/NEXT_ITERATION.md)

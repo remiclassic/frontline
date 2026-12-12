@@ -58,5 +58,5 @@ it('profile the five team sizes across sandbox workloads',()=>{
       cleanup(w,m);
     }
   }
-  writeFileSync('docs/phase10/after/simulation.json',JSON.stringify(results,null,2)+'\n');
+  writeFileSync('docs/phase10b/after/simulation.json',JSON.stringify(results,null,2)+'\n');
 });
