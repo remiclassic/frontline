@@ -11,6 +11,9 @@ import { GeoAcc, UNIT, sharedMat, release } from './Geo';
 import { sideSign, MAP, HQ, OBJ_DEFS, BRIDGE, MAP_HALF, WORLD_HALF, WATER_Y, TRENCHES, FIELDS, siteDist, forestMask, roadDist, trenchDist, riverX, type ObjectiveDef } from './Layout';
 import type { Prop, VehicleKind } from './MapDef';
 import { VEHICLE_SPECS } from '../sim/Vehicle';
+import { WOODLAND } from '../render/creatures/Culture';
+import { pine as woodPine, rock as woodRock, grassTuft as woodGrass, pineLow, grassThin } from '../render/creatures/Woodland';
+import { VegLod, type VegLevels } from '../render/VegLod';
 
 export interface VehicleSpawn { team: number; type: VehicleKind; x: number; z: number; yaw: number; }
 export interface Smoker { x: number; y: number; z: number; kind: 'stack' | 'wreck' | 'steam'; }
@@ -37,6 +40,8 @@ export class WorldBuilder {
   flags: FlagView[] = [];
   blink: THREE.Mesh | null = null;
   grass: THREE.Object3D[] = [];
+  /** distance levels of detail for the woodland vegetation (empty in the original look) */
+  veg = new VegLod();
   vehicleSpawns: VehicleSpawn[] = [];
   private shoreTex: THREE.DataTexture | null = null;
   water!: THREE.Mesh;
@@ -1318,11 +1323,32 @@ export class WorldBuilder {
     for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; jungle.prim(UNIT.prism, Math.cos(a) * 0.7, 0.9, Math.sin(a) * 0.7, 0.25, 1.8, 1.6, 0x655844, 0, -a, 0); }
     jungle.prim(UNIT.ico, 0, 9.6, 0, 8.2, 2.6, 7.6, 0x2f6a2a).prim(UNIT.ico, 1.8, 8.6, 1.2, 4.6, 2.0, 4.6, 0x3a7a30, 0.2, 1).prim(UNIT.ico, -2.0, 8.9, -1.0, 4.8, 2.1, 4.4, 0x28602a, 0.1, 2).prim(UNIT.ico, 0.4, 11, -0.3, 4.4, 1.6, 4.4, 0x36782e);
     for (let i = 0; i < 5; i++) { const a = i * 1.26; jungle.prim(UNIT.cyl6, Math.cos(a) * 2.6, 6.4, Math.sin(a) * 2.6, 0.06, 4.2, 0.06, 0x3f5a2a); } // hanging vines
+    if (WOODLAND) {
+      // Phase 7 slice (docs/ART_DIRECTION.md §11): tiered faceted pines, flat-planed boulders, bladed grass
+      pine.pos.length = pine.nor.length = pine.col.length = 0; woodPine(pine, 0, 0, 6.8, 3, true);
+      rock.pos.length = rock.nor.length = rock.col.length = 0; woodRock(rock, 0, 0, 0.36, 5);
+      grass.pos.length = grass.nor.length = grass.col.length = 0; woodGrass(grass, 0, 0, 2); woodGrass(grass, 0.18, 0.1, 9);
+    }
     return { fir: fir.build(), olive: olive.build(), cypress: cypress.build(), jungle: jungle.build(), pebble: pebble.build(), flower: flower.build(), reed: reed.build(), stump: stump.build(), log: log.build(), snowpine: snowpine.build(), palm: palm.build(), cactus: cactus.build(), dead: dead.build(), pine: pine.build(), broad: broad.build(), rock: rock.build(), bush: bush.build(), grass: grass.build(), hay: hay.build() };
   }
 
+  /** Woodland vegetation that switches level of detail with distance (Phase 7B §9); the original look keeps one level. */
+  private vegLevels(protos: Record<string, THREE.BufferGeometry>): Record<string, VegLevels> {
+    if (!WOODLAND) return {};
+    const lvl = (f: (a: GeoAcc) => void) => { const a = new GeoAcc(); f(a); return a.build(); };
+    const pineMid = lvl((a) => pineLow(a, 6.8, 3, 1)), pineFar = lvl((a) => pineLow(a, 6.8, 3, 2));
+    const broadFar = lvl((a) => { a.prim(UNIT.ico, 0, 3.7, 0, 4.4, 3.6, 4.4, 0x5f8a3a); });
+    const thin = lvl((a) => grassThin(a, 4));
+    return {
+      pine: { geos: [protos.pine, pineMid, pineFar], shadow: [true, true, false], grass: false },
+      broad: { geos: [protos.broad, protos.broad, broadFar], shadow: [true, true, false], grass: false },
+      grass: { geos: [protos.grass, thin], shadow: [false, false], grass: true },
+      flower: { geos: [protos.flower, protos.flower], shadow: [false, false], grass: true },
+    };
+  }
+
   private buildInstances() {
-    const protos = this.protos();
+    const protos = this.protos(), lod = this.vegLevels(protos);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), c = new THREE.Color();
     // vegetation is split into 160 m sectors so each can be culled on its own; bigger battlefields get more of them
     const SECT = 160, SN = Math.ceil((WORLD_HALF * 2) / SECT);
@@ -1337,7 +1363,20 @@ export class WorldBuilder {
       }
       for (const idx of groups.values()) {
         const soft = type === 'grass' || type === 'bush' || type === 'flower' || type === 'reed' || type === 'pebble';
-        const mesh = new THREE.InstancedMesh(protos[type], type === 'rock' || type === 'pebble' || type === 'hay' || type === 'stump' || type === 'log' || type === 'cactus' ? worldMat : foliageMat, idx.length);
+        const material = type === 'rock' || type === 'pebble' || type === 'hay' || type === 'stump' || type === 'log' || type === 'cactus' ? worldMat : foliageMat;
+        const L = lod[type];
+        if (L) {
+          const mats = new Float32Array(idx.length * 16), cols = new Float32Array(idx.length * 3);
+          for (let j = 0; j < idx.length; j++) {
+            const i = idx[j];
+            q.setFromEuler(e.set(0, data[i + 5], 0));
+            m.compose(p.set(data[i], data[i + 1], data[i + 2]), q, s.set(data[i + 3], data[i + 3] * data[i + 4], data[i + 3])).toArray(mats, j * 16);
+            cols[j * 3] = data[i + 6]; cols[j * 3 + 1] = data[i + 7]; cols[j * 3 + 2] = data[i + 8];
+          }
+          for (const lm of this.veg.add(L, mats, cols, material, false)) { lm.userData.veg = type; this.group.add(lm); if (L.grass) this.grass.push(lm); }
+          continue;
+        }
+        const mesh = new THREE.InstancedMesh(protos[type], material, idx.length);
         for (let j = 0; j < idx.length; j++) {
           const i = idx[j];
           q.setFromEuler(e.set(0, data[i + 5], 0));
@@ -1351,6 +1390,7 @@ export class WorldBuilder {
         mesh.castShadow = !soft;
         mesh.receiveShadow = type === 'rock' || type === 'hay' || type === 'log';
         mesh.matrixAutoUpdate = false;
+        mesh.userData.veg = type;
         this.group.add(mesh);
         if (type === 'grass' || type === 'flower' || type === 'reed' || type === 'pebble') this.grass.push(mesh);
       }

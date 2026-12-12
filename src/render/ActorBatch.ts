@@ -8,7 +8,7 @@ import { sharedMat, release } from '../world/Geo';
  * the posing code is unchanged. Once a frame their world matrices and visibility are copied into the batch, which the
  * renderer then submits as a single object per pass. Geometry is shared: 40 soldiers with the same leg use one copy.
  */
-interface Proxy { mesh: THREE.Mesh; batch: THREE.BatchedMesh; id: number; vis: boolean; tint: number }
+interface Proxy { mesh: THREE.Mesh; batch: THREE.BatchedMesh; id: number; vis: boolean; tint: number; geo: THREE.BufferGeometry }
 
 const HIDDEN_LAYER = 5;
 const _white = new THREE.Color(1, 1, 1), _c = new THREE.Color();
@@ -66,7 +66,7 @@ export class ActorBatch {
       const m = c as THREE.Mesh;
       if (!m.isMesh || m.material !== sharedMat || this.proxies.has(m) || !m.geometry.getAttribute('position')) return;
       const pool = this.pools[m.receiveShadow ? 1 : 0];
-      const p: Proxy = { mesh: m, batch: pool.mesh, id: pool.instance(m.geometry), vis: false, tint: 0xffffff };
+      const p: Proxy = { mesh: m, batch: pool.mesh, id: pool.instance(m.geometry), vis: false, tint: 0xffffff, geo: m.geometry };
       pool.mesh.setVisibleAt(p.id, false);
       pool.mesh.setColorAt(p.id, _white);
       m.layers.set(HIDDEN_LAYER);
@@ -104,6 +104,12 @@ export class ActorBatch {
       while (o && o !== root) { if (!o.visible) { vis = false; break; } o = o.parent; }
       if (!o) vis = false; // detached
       if (vis !== p.vis) { p.vis = vis; p.batch.setVisibleAt(p.id, vis); }
+      if (vis && p.geo !== p.mesh.geometry) {
+        // the part changed its level of detail: point the instance at the new geometry
+        const pool = this.pools.find((q) => q.mesh === p.batch)!;
+        p.geo = p.mesh.geometry;
+        p.batch.setGeometryIdAt(p.id, pool.geometry(p.geo));
+      }
       if (vis) { p.batch.setMatrixAt(p.id, p.mesh.matrixWorld); shown++; }
     }
     this.shown = shown;

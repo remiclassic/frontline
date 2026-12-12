@@ -1,6 +1,7 @@
 import { COL } from './MapView';
 import type { Game } from '../Game';
 import type { Match } from '../sim/Match';
+import { touchWords } from './Touch';
 import type { Soldier } from '../sim/Soldier';
 
 type Pal = { friend: string; enemy: string; squad: string; amber: string };
@@ -54,7 +55,8 @@ export class Access {
     hud?.classList.toggle('lean', d.hudLean);
     if (hud) for (const el of Array.from(hud.children) as HTMLElement[]) {
       if (el.id === 'markers' || el.id === 'hitmarker' || el.id === 'crosshair' || el.id === 'dmg' || el.id === 'vignette') continue;
-      el.style.zoom = d.hudScale === 1 ? '' : String(d.hudScale);
+      const z = d.hudScale * (this.g.touch ? this.g.touch.zoom : 1);
+      el.style.zoom = z === 1 ? '' : String(z);
     }
     this.g.input.setBinds(d.binds);
     this.g.input.padSens = d.padSens;
@@ -107,7 +109,7 @@ export class Access {
     if (!this.g.settings.data.hints || this.seen.has(id) || this.hintLife > 0) return;
     this.seen.add(id);
     try { localStorage.setItem(HINT_KEY, JSON.stringify([...this.seen])); } catch { /* ignore */ }
-    this.hintEl.innerHTML = `<b>${title}</b>${text}`;
+    this.hintEl.innerHTML = `<b>${title}</b>${this.g.touch ? touchWords(text) : text}`;
     this.hintEl.style.opacity = '1';
     this.hintLife = 9;
   }

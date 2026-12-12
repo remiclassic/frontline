@@ -210,33 +210,36 @@ export interface RigInput {
   ground: (x: number, z: number) => number;
 }
 
+/** Body parts for the rig, each in the space described above (lets the woodland characters reuse this skeleton). */
+export interface RigKit { torso: THREE.BufferGeometry; head: THREE.BufferGeometry; upperArm: THREE.BufferGeometry; foreArm: THREE.BufferGeometry; thigh: THREE.BufferGeometry; shin: THREE.BufferGeometry; gun: THREE.BufferGeometry }
+
 export class SoldierRig {
   root = new THREE.Group();
-  private hips = new THREE.Group();
-  private spine = new THREE.Group();
-  private head: THREE.Mesh;
-  private gun: THREE.Mesh;
-  private armU: THREE.Mesh[] = []; private armL: THREE.Mesh[] = [];
-  private legU: THREE.Mesh[] = []; private legL: THREE.Mesh[] = [];
-  private turn = 0; private lastYaw = 0; private ready = 1; private sprintK = 0; private reloadK = 0; private climbK = 0; private reviveK = 0;
-  private hand = [new THREE.Vector3(), new THREE.Vector3()];
-  private foot = [new THREE.Vector3(), new THREE.Vector3()];
+  protected hips = new THREE.Group();
+  protected spine = new THREE.Group();
+  protected head: THREE.Mesh;
+  protected gun: THREE.Mesh;
+  protected armU: THREE.Mesh[] = []; protected armL: THREE.Mesh[] = [];
+  protected legU: THREE.Mesh[] = []; protected legL: THREE.Mesh[] = [];
+  protected turn = 0; protected lastYaw = 0; protected ready = 1; protected sprintK = 0; protected reloadK = 0; protected climbK = 0; protected reviveK = 0;
+  protected hand = [new THREE.Vector3(), new THREE.Vector3()];
+  protected foot = [new THREE.Vector3(), new THREE.Vector3()];
 
-  constructor(s: Soldier, look: Look | null) {
+  constructor(s: Soldier, look: Look | null, kit?: RigKit) {
     const skin = s.id % SKIN.length, M = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, sharedMat); m.castShadow = true; return m; };
-    this.spine.add(M(torsoGeo(s.team, s.cls, skin, look)));
-    this.head = M(headGeo(s.team, s.cls, skin, look));
+    this.spine.add(M(kit?.torso ?? torsoGeo(s.team, s.cls, skin, look)));
+    this.head = M(kit?.head ?? headGeo(s.team, s.cls, skin, look));
     this.head.position.set(0, 0.6, 0);
-    this.gun = M(gunGeo(s.cls));
+    this.gun = M(kit?.gun ?? gunGeo(s.cls));
     this.gun.rotation.order = 'YXZ';
     this.spine.add(this.head, this.gun);
     for (let i = 0; i < 2; i++) {
       const sx = i ? 1 : -1;
-      const u = M(upperArmGeo(s.team, look)), l = M(foreArmGeo(s.team, skin, look));
+      const u = M(kit?.upperArm ?? upperArmGeo(s.team, look)), l = M(kit?.foreArm ?? foreArmGeo(s.team, skin, look));
       u.position.set(sx * 0.25, 0.47, 0); l.position.set(0, -UP_ARM, 0);
       u.add(l); this.spine.add(u);
       this.armU.push(u); this.armL.push(l);
-      const tu = M(thighGeo(s.team, look)), tl = M(shinGeo(s.team, look));
+      const tu = M(kit?.thigh ?? thighGeo(s.team, look)), tl = M(kit?.shin ?? shinGeo(s.team, look));
       tu.position.set(sx * 0.1, 0, 0); tl.position.set(0, -THIGH, 0);
       tu.add(tl); this.hips.add(tu);
       this.legU.push(tu); this.legL.push(tl);
@@ -244,6 +247,15 @@ export class SoldierRig {
     this.hips.add(this.spine);
     this.root.add(this.hips);
     this.lastYaw = s.yaw;
+  }
+
+  /** Reach both arms to `hand` (spine space). */
+  protected solveArms(pk = 0) {
+    for (let i = 0; i < 2; i++) {
+      const sx = i ? 1 : -1;
+      _pole.set(sx * 0.7, -1, 0.35 + pk * 0.6);
+      solveLimb(this.armU[i], this.armL[i], this.hand[i], UP_ARM, FORE + 0.02, _pole);
+    }
   }
 
   update(s: Soldier, I: RigInput) {
@@ -351,11 +363,7 @@ export class SoldierRig {
       if (s.state === 'down') _t2.y += Math.sin(t * 2.6 + s.id) * 0.03; else _t2.set(0.44, 0.2, faceDown ? -0.14 : 0.1);
       Lh.lerp(_t, lie); R.lerp(_t2, lie);
     }
-    for (let i = 0; i < 2; i++) {
-      const sx = i ? 1 : -1;
-      _pole.set(sx * 0.7, -1, 0.35 + pk * 0.6);
-      solveLimb(this.armU[i], this.armL[i], this.hand[i], UP_ARM, FORE + 0.02, _pole);
-    }
+    this.solveArms(pk);
 
     // ---- head: follows the aim, glances around when calm
     const look = (1 - rd) * Math.sin(t * 0.6 + s.id * 1.7) * 0.5 * (1 - flat);

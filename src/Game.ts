@@ -1,4 +1,5 @@
 import { recordMission } from './core/Operations';
+import { CLASS_CHARACTER } from './render/creatures/Species';
 import { scenarioBattle, checkAgainstMap, type Scenario } from './sim/Scenario';
 import { bgOf } from './sim/Battlegroups';
 import { pickLayer } from './world/Layers';
@@ -35,6 +36,7 @@ import { assess, probe, type Compat } from './core/Compat';
 import { DebugOverlay } from './ui/DebugOverlay';
 import { DynProps } from './render/DynProps';
 import { Access } from './ui/Access';
+import { TouchControls, touchWanted } from './ui/Touch';
 import type { Editor } from './editor/Editor';
 import type { Breakable, Pane, Door } from './world/Dynamic';
 import { mulberry32 } from './core/math';
@@ -107,6 +109,8 @@ export class Game {
   dbg = new DebugOverlay();
   dynProps: DynProps | null = null;
   access!: Access;
+  /** on-screen controls on phones and tablets */
+  touch: TouchControls | null = null;
   editor: Editor | null = null;
   /** the battlefield being playtested from the editor, if any */
   testing: MapDef | null = null;
@@ -129,6 +133,7 @@ export class Game {
     this.gr = new GameRenderer(canvas, this.settings);
     this.audio = new AudioManager(this.settings);
     if (new URLSearchParams(location.search).has('debug')) this.input.fakeLock = true;
+    this.input.touchMode = touchWanted();
     if (new URLSearchParams(location.search).has('ai')) this.dbg.toggle(true);
   }
 
@@ -148,7 +153,9 @@ export class Game {
     try {
       let fresh = false;
       try { fresh = localStorage.getItem('frontline.settings.v1') === null; } catch { fresh = false; }
-      this.compat = assess(probe(this.gr.backend, this.gr.gpuName, new URLSearchParams(location.search).has('webgl')));
+      const dev = probe(this.gr.backend, this.gr.gpuName, new URLSearchParams(location.search).has('webgl'));
+      if (this.input.touchMode) dev.touchOnly = true;
+      this.compat = assess(dev);
       if (fresh && this.compat.quality !== this.settings.data.quality) this.settings.set('quality', this.compat.quality);
       // integrated graphics are limited by pixel count: start with adaptive resolution on (the player can turn it off)
       if (fresh && this.compat.quality !== 'high' && this.compat.quality !== 'ultra' && !this.settings.data.dynRes) this.settings.set('dynRes', true);
@@ -159,6 +166,7 @@ export class Game {
     prog(0.92, 'Compiling shaders'); await nextFrame();
     this.ui = new UI(this);
     this.access = new Access(this);
+    if (this.input.touchMode) this.touch = new TouchControls(this);
     this.ui.setLoading(0.95, 'Compiling shaders');
     this.setMenuCamera(0);
     // pre-compiling is an optimisation only: never let it hold the game on the loading screen (it can stall under WebGL 2)
@@ -285,6 +293,10 @@ export class Game {
 
   /** what this device can do; filled in once the renderer is up */
   compat: Compat = { level: 'good', quality: 'high', notes: [], summary: '' };
+  /** Development helper: frame soldier `id` from any angle for screenshots (yaw 0 = behind, π = in front). */
+  photo: { id: number; yaw: number; dist: number; up: number; look: number } | null = null;
+  /** dev only: a fixed camera pose for repeatable measurements */
+  fixedCam: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null;
   /** Development helper: save the current picture to public/shots/<name>.jpg through the dev server (see vite.config.ts). */
   async shot(name: string, width = 1280): Promise<string> {
     if (!import.meta.env.DEV) return 'only in development';
@@ -949,6 +961,7 @@ export class Game {
     const dt = this.bench ? 1 / 60 : Math.min(raw, 0.05);
     const m = this.match, inp = this.input, ui = this.ui;
     inp.pollPad(raw);
+    this.touch?.update();
     let engine = false, vspeed = 0;
 
     if (this.state === 'menu' || this.state === 'results' || this.state === 'loading') {
@@ -1012,14 +1025,28 @@ export class Game {
     if (this.state === 'deploy' && m && this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.finishMatch(m); }
 
     const cam = this.gr.camera;
+    if (this.photo && m && import.meta.env.DEV) {
+      const P = this.photo, t = m.soldiers.find((q) => q.id === P.id);
+      if (t) {
+        const a = t.yaw + P.yaw;
+        cam.position.set(t.pos.x + Math.sin(a) * P.dist, t.pos.y + P.up, t.pos.z + Math.cos(a) * P.dist);
+        cam.rotation.order = 'YXZ';
+        cam.lookAt(t.pos.x, t.pos.y + P.look, t.pos.z);
+      }
+    }
+    if (this.fixedCam && import.meta.env.DEV) {
+      // measurement camera: a fixed pose so before/after figures compare like with like
+      const F = this.fixedCam;
+      cam.position.set(F.x, F.y, F.z); cam.rotation.order = 'YXZ'; cam.rotation.set(F.pitch, F.yaw, 0);
+    }
     if (this.state !== 'paused') {
       const v0 = performance.now();
       if (m && this.views) { this.views.update(dt, cam); const b = this.pc?.build; this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err); }
       viewMs = performance.now() - v0;
       this.dynProps?.update();
     this.access.update(raw, m, this.state === 'playing');
-      if (m && this.vm && this.pc) this.vm.update(dt, this.pc, m);
-      if (this.vm && this.state !== 'playing') this.vm.root.visible = false;
+      if (m && this.vm && this.pc) { this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox'); this.vm.update(dt, this.pc, m); }
+      if (this.vm && (this.state !== 'playing' || this.photo)) this.vm.root.visible = false;
       this.effects.update(dt, cam, m);
     }
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.pc && this.state === 'playing' ? this.pc.yaw : cam.rotation.y);
@@ -1038,6 +1065,8 @@ export class Game {
     const u0 = performance.now();
     if (this.state === 'editor' || this.state === 'menu') { if (this.culler.hidden || this.cullOn) { this.culler.showAll(this.world.scenery, this.world.grass, this.gr.q.grass); this.cullOn = false; } }
     else { this.cullOn = true; this.culler.update(raw, this.gr.camera.position, this.world.scenery, this.world.grass, this.gr.q.grass, (this.gr.scene.fog as THREE.Fog).far); }
+    this.world.veg.setRanges(this.gr.q.veg, this.input.touchMode);
+    this.world.veg.update(raw, this.gr.camera.position);
     this.gr.update(dt, raw);
     this.animMs = performance.now() - u0 + viewMs;
     const h0 = performance.now();

@@ -619,3 +619,74 @@ ul.pkbad { color: #e0574a; }
 .pkmsg.bad { border-left-color: #e0574a; background: rgba(224,87,74,.08); }
 .pkprev { padding: 8px 10px; border: 1px solid rgba(255,255,255,.12); margin-bottom: 6px; }
 .pkprev .pkname { font-size: 15px; } .pkprev p { margin: 4px 0 0; font-size: 12px; color: #c3c9cc; }
+
+/* ------------------------------------------------ touch (phones and tablets, landscape) */
+body.touch { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body.touch #game { touch-action: none; }
+body.touch #ui > .screen, body.touch #spectate, body.touch #downed, body.touch #scoreboard { zoom: var(--tz, 1); }
+body.touch .screen { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+body.touch #clickhint { display: none !important; }
+body.touch #hud { --safe: max(14px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+/* the thumbs own the bottom corners: health and weapon move to the top */
+body.touch #vitals { top: 14px; bottom: auto; left: calc(var(--safe) + 206px); }
+body.touch #squad { top: 96px; bottom: auto; left: calc(var(--safe) + 206px); }
+body.touch #weapon { top: 70px; bottom: auto; }
+body.touch #killfeed { top: 196px; }
+body.touch #slots .slot, body.touch #buildMenu div { pointer-events: auto; }
+#touch { position: fixed; inset: 0; z-index: 30; display: none; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; font-family: var(--font); }
+#touch.show { display: block; }
+#touch.m-map { pointer-events: none; }
+.t-btn { position: absolute; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; text-align: center; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; line-height: 1.1; color: #f3ead2; background: rgba(12, 16, 19, 0.42); border: 1.5px solid rgba(243, 234, 210, 0.38); backdrop-filter: blur(3px); pointer-events: auto; display: none; }
+.t-btn.on { background: rgba(242, 179, 61, 0.55); border-color: var(--amber); color: #14181a; }
+.t-fire.big { width: 92px; height: 92px; font-size: 14px; border-width: 2px; background: rgba(160, 40, 30, 0.45); }
+.t-btn.top { width: auto; min-width: 46px; height: 38px; border-radius: 6px; padding: 0 10px; font-size: 11px; }
+/* right-hand cluster, measured from the bottom-right corner */
+.t-fire { right: calc(env(safe-area-inset-right) + 26px); bottom: 26px; }
+.t-aim { right: calc(env(safe-area-inset-right) + 130px); bottom: 20px; }
+.t-jump { right: calc(env(safe-area-inset-right) + 40px); bottom: 132px; }
+.t-reload { right: calc(env(safe-area-inset-right) + 118px); bottom: 96px; }
+.t-down { right: calc(env(safe-area-inset-right) + 118px); bottom: 96px; }
+.t-crouch { right: calc(env(safe-area-inset-right) + 204px); bottom: 20px; }
+.t-prone { right: calc(env(safe-area-inset-right) + 196px); bottom: 92px; }
+.t-nade { right: calc(env(safe-area-inset-right) + 104px); bottom: 170px; }
+.t-swap { right: calc(env(safe-area-inset-right) + 32px); bottom: 206px; }
+.t-use { right: calc(env(safe-area-inset-right) + 180px); bottom: 160px; }
+.t-act { right: calc(env(safe-area-inset-right) + 278px); bottom: 20px; }
+.t-orders { right: calc(env(safe-area-inset-right) + 270px); bottom: 92px; }
+/* top-right strip */
+.t-pause { right: calc(env(safe-area-inset-right) + 12px); top: 10px; }
+.t-morebtn { right: calc(env(safe-area-inset-right) + 66px); top: 10px; }
+.t-score { right: calc(env(safe-area-inset-right) + 120px); top: 10px; }
+.t-map { right: calc(env(safe-area-inset-right) + 190px); top: 10px; }
+.t-closemap { right: calc(env(safe-area-inset-right) + 12px); top: 10px; }
+/* which buttons each situation needs */
+#touch.m-foot .t-btn:not(.t-down):not(.t-closemap):not(.t-more .t-btn) { display: grid; }
+#touch.m-vehicle :is(.t-fire, .t-jump, .t-use, .t-crouch, .t-pause, .t-map, .t-score, .t-morebtn),
+#touch.m-air :is(.t-fire, .t-jump, .t-down, .t-use, .t-crouch, .t-pause, .t-map, .t-score, .t-morebtn),
+#touch.m-downed :is(.t-jump, .t-act, .t-pause, .t-map, .t-score),
+#touch.m-map .t-closemap { display: grid; }
+#touch.m-downed .t-jump { width: 92px; height: 92px; right: calc(env(safe-area-inset-right) + 26px); bottom: 26px; }
+/* the stick appears where the left thumb lands; a faint one marks the spot until then */
+.t-stick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 1.5px solid rgba(243, 234, 210, 0.35); background: rgba(12, 16, 19, 0.25); pointer-events: none; }
+.t-stick:not(.on) { left: calc(env(safe-area-inset-left) + 110px) !important; top: calc(100% - 100px) !important; opacity: 0.45; }
+#touch:not(.m-foot):not(.m-vehicle):not(.m-air) .t-stick { display: none; }
+.t-stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(243, 234, 210, 0.55); }
+/* the drawer of less common actions */
+.t-more { position: absolute; right: calc(env(safe-area-inset-right) + 12px); top: 56px; display: none; grid-template-columns: repeat(3, auto); gap: 6px; padding: 8px; pointer-events: auto; }
+.t-more.show { display: grid; }
+.t-more .t-btn { position: static; display: grid; width: auto; height: 40px; border-radius: 6px; padding: 0 10px; }
+/* landscape only */
+#rotate { position: fixed; inset: 0; z-index: 100; display: none; place-items: center; background: #0c1012; color: #f3ead2; text-align: center; font-family: var(--font); }
+#rotate.show { display: grid; }
+#rotate svg { width: 72px; height: 72px; color: var(--amber); display: block; margin: 0 auto 18px; animation: tilt 2.4s ease-in-out infinite; }
+#rotate b { display: block; font-size: 17px; letter-spacing: 0.2em; }
+#rotate i { display: block; font-style: normal; font-size: 13px; color: var(--dim); margin-top: 8px; letter-spacing: 0.06em; }
+@keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+/* touch screens shrink the UI with zoom, so width-based media rules above misjudge the room: restore the side columns */
+body.touch .dep-left, body.touch .dep-right { width: 290px; }
+body.touch .dep-left .classgrid { grid-template-columns: 1fr; }
+body.touch #squad { top: 112px; }
+.t-ctx { position: absolute; left: 50%; top: calc(62% + 34px); transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none; }
+.t-ctx .t-btn.ctx { position: static; display: grid; width: auto; height: 40px; border-radius: 6px; padding: 0 14px; font-size: 11px; background: rgba(242, 179, 61, 0.22); border-color: var(--amber); pointer-events: auto; }
+.t-ctx .t-btn.ctx.on { background: rgba(242, 179, 61, 0.6); }
+#touch.m-vehicle .t-crouch, #touch.m-air .t-crouch { right: calc(env(safe-area-inset-right) + 32px); bottom: 206px; }

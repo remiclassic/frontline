@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { VegRanges } from './VegLod';
 import { Settings, type Quality } from '../core/Settings';
 import { GeoAcc, UNIT } from '../world/Geo';
 import { mulberry32 } from '../core/math';
@@ -7,13 +8,16 @@ import { pass, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { LOOK, makeSky, makeFog, grade } from './Look';
+import { WOODLAND } from './creatures/Culture';
 
-interface QualityDef { shadow: number; shadowR: number; fogNear: number; fogFar: number; grass: boolean; pxCap: number; particles: number; /** post-processing tier: 0 none, 1 colour grade, 2 + bloom, 3 + ambient occlusion */ post: number; detail: boolean; clouds: boolean; water: boolean; }
+interface QualityDef { shadow: number; shadowR: number; fogNear: number; fogFar: number; grass: boolean; pxCap: number; particles: number; /** post-processing tier: 0 none, 1 colour grade, 2 + bloom, 3 + ambient occlusion */ post: number; detail: boolean; clouds: boolean; water: boolean;
+  /** woodland vegetation detail distances (VegLod): full trees to `near`, simple trees to `mid`, full grass to `grassNear`, then `grassKeep` of the clumps */
+  veg: VegRanges; }
 export const QUALITY: Record<Quality, QualityDef> = {
-  low: { shadow: 0, shadowR: 0, fogNear: 80, fogFar: 320, grass: false, pxCap: 1, particles: 0.5, post: 0, detail: false, clouds: false, water: false },
-  medium: { shadow: 1024, shadowR: 55, fogNear: 100, fogFar: 420, grass: false, pxCap: 1.25, particles: 0.8, post: 1, detail: true, clouds: true, water: true },
-  high: { shadow: 2048, shadowR: 70, fogNear: 120, fogFar: 520, grass: true, pxCap: 1.5, particles: 1, post: 2, detail: true, clouds: true, water: true },
-  ultra: { shadow: 4096, shadowR: 90, fogNear: 140, fogFar: 640, grass: true, pxCap: 2, particles: 1, post: 3, detail: true, clouds: true, water: true },
+  low: { shadow: 0, shadowR: 0, fogNear: 80, fogFar: 320, grass: false, pxCap: 1, particles: 0.5, post: 0, detail: false, clouds: false, water: false, veg: { near: 20, mid: 60, grassNear: 15, grassKeep: 0.25 } },
+  medium: { shadow: 1024, shadowR: 55, fogNear: 100, fogFar: 420, grass: false, pxCap: 1.25, particles: 0.8, post: 1, detail: true, clouds: true, water: true, veg: { near: 30, mid: 90, grassNear: 20, grassKeep: 0.3 } },
+  high: { shadow: 2048, shadowR: 70, fogNear: 120, fogFar: 520, grass: true, pxCap: 1.5, particles: 1, post: 2, detail: true, clouds: true, water: true, veg: { near: 40, mid: 120, grassNear: 28, grassKeep: 0.4 } },
+  ultra: { shadow: 4096, shadowR: 90, fogNear: 140, fogFar: 640, grass: true, pxCap: 2, particles: 1, post: 3, detail: true, clouds: true, water: true, veg: { near: 55, mid: 160, grassNear: 38, grassKeep: 0.5 } },
 };
 
 const HORIZON = 0xc9d8dc;
@@ -181,6 +185,8 @@ export class GameRenderer {
     }
     this.sunDir.set(T.dir[0], T.dir[1], T.dir[2]).normalize();
     const sunCol = new THREE.Color(T.sun).multiply(new THREE.Color(look.sun));
+    // woodland look (docs/ART_DIRECTION.md §12): warmer sun, so the cool sky fill reads as blue-violet shade
+    if (WOODLAND && !night) sunCol.multiply(new THREE.Color(1.0, 0.93, 0.8)).multiplyScalar(1.06);
     hor.multiply(new THREE.Color(look.sky)); mid.multiply(new THREE.Color(look.sky));
     this.fogFarMul *= look.fog;
     const clear = weather === 'clear';
@@ -189,7 +195,7 @@ export class GameRenderer {
       [LOOK.hor.value, hor], [LOOK.mid.value, mid], [LOOK.zen.value, zen], [LOOK.fogCol.value, hor.clone()], [this.scene.background as THREE.Color, hor.clone()],
       [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloud.clone().multiplyScalar(night ? 0.5 : 0.62).lerp(zen, 0.25)],
       [LOOK.sunCol.value, night ? new THREE.Color(0xdfe8ff).multiplyScalar(0.55) : sunCol.clone()],
-      [this.fill.color, night ? new THREE.Color(0x6f86b8) : new THREE.Color(T.sky).lerp(new THREE.Color(0xffffff), 0.3)],
+      [this.fill.color, night ? new THREE.Color(0x6f86b8) : WOODLAND ? new THREE.Color(T.sky).lerp(new THREE.Color(0x8f9ad0), 0.45) : new THREE.Color(T.sky).lerp(new THREE.Color(0xffffff), 0.3)],
       [LOOK.tint.value, new THREE.Color(time === 'sunset' ? 0xfff0e2 : night ? 0xe6eeff : time === 'morning' ? 0xfff6ea : 0xffffff)]];
     E.n = [[this.sun, 'intensity', sunI], [this.hemi, 'intensity', hemiI * (night ? 1.3 : clear ? 1.3 : 1.75)], [this.fill, 'intensity', (night ? 0.7 : 0.55) * (clear ? 1 : 0.7)],
       [LOOK.cover, 'value', clear ? (time === 'sunset' ? 0.5 : 0.4) : weather === 'overcast' ? 0.86 : 1], [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? 0.25 : 0],

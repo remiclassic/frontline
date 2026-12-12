@@ -33,9 +33,9 @@ export function assess(d: DeviceInfo): Compat {
   if (d.cores > 0 && d.cores <= 2) { quality = 'low'; notes.push('This device has two processor cores or fewer. Battles of 8 v 8 or smaller will run best.'); }
   else if (d.cores > 0 && d.cores <= 4 && quality === 'high') quality = 'medium';
   if (d.memoryGb > 0 && d.memoryGb < 4) { quality = 'low'; notes.push('This device reports less than 4 GB of memory. Close other tabs if the game stutters.'); }
-  if (d.touchOnly) { level = 'unsupported'; notes.push('Frontline needs a keyboard and mouse (or a gamepad). Touch controls are not supported.'); }
+  if (d.touchOnly) { quality = 'low'; notes.push('Touch controls: left thumb moves (push to the edge to sprint), drag on the right to look. Play with the device held sideways.'); }
   else if (!d.pointerLock) { level = 'limited'; notes.push('This browser cannot capture the mouse, so aiming with the mouse will not work. A gamepad still does.'); }
-  if (d.width < 1024 || d.height < 600) { if (level === 'good') level = 'limited'; notes.push('The window is small: the HUD is designed for 1280 × 720 and larger. Fullscreen (in Settings) helps.'); }
+  if (!d.touchOnly && (d.width < 1024 || d.height < 600)) { if (level === 'good') level = 'limited'; notes.push('The window is small: the HUD is designed for 1280 × 720 and larger. Fullscreen (in Settings) helps.'); }
   if (d.width * d.dpr * d.height * d.dpr > 3840 * 2160 * 0.9 && quality !== 'low' && !DISCRETE.test(d.gpu)) notes.push('This is a very high resolution display. If the frame rate is low, reduce Render scale in Settings.');
   if (!d.storage) notes.push('Browser storage is blocked (private window or strict settings): settings, progress and battlefields will not be kept after you close the tab.');
   if (!d.audio) notes.push('This browser has no Web Audio support, so the game will be silent.');

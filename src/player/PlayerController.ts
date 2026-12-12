@@ -136,7 +136,8 @@ export class PlayerController {
     if (inp.active) {
       if (inp.down('KeyW')) f += 1; if (inp.down('KeyS')) f -= 1;
       if (inp.down('KeyD')) r += 1; if (inp.down('KeyA')) r -= 1;
-      if (st0.toggleCrouch) { if (inp.hit('KeyC')) { this.crouchToggle = !this.crouchToggle; this.proneToggle = false; } } else { this.crouchToggle = inp.down('KeyC'); if (this.crouchToggle) this.proneToggle = false; }
+      f += inp.moveY; r += inp.moveX;
+      if (st0.toggleCrouch || inp.touchMode) { if (inp.hit('KeyC')) { this.crouchToggle = !this.crouchToggle; this.proneToggle = false; } } else { this.crouchToggle = inp.down('KeyC'); if (this.crouchToggle) this.proneToggle = false; }
       if (inp.hit('KeyH')) { this.proneToggle = !this.proneToggle; this.crouchToggle = false; }
     }
     if (this.climb(s, f, dt)) { this.afterMove(s, 0, dt); return; }
@@ -150,8 +151,8 @@ export class PlayerController {
     if (wantSprint) { this.crouchToggle = false; this.proneToggle = false; }
     s.prone = this.proneToggle && this.onGround;
     s.crouch = (ctrl || this.crouchToggle) && !wantSprint && !s.prone;
-    if (st.toggleAim) { if (on && inp.btnPressed[2]) this.aimOn = !this.aimOn; if (wantSprint || s.reloadT > 0) this.aimOn = false; }
-    const aiming = on && (st.toggleAim ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
+    if (st.toggleAim || inp.touchMode) { if (on && inp.btnPressed[2]) this.aimOn = !this.aimOn; if (wantSprint || s.reloadT > 0) this.aimOn = false; }
+    const aiming = on && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
     s.sprinting = wantSprint && !s.crouch;
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
     this.scoped = this.ads > 0.82 && def.zoom >= 3 && s.state === 'alive';
@@ -533,6 +534,7 @@ export class PlayerController {
       if (inp.active) {
         if (inp.down('KeyW')) th += 1; if (inp.down('KeyS')) th -= 1;
         if (inp.down('KeyA')) st += 1; if (inp.down('KeyD')) st -= 1;
+        th = clamp(th + inp.moveY, -1, 1); st = clamp(st - inp.moveX, -1, 1);
         if (v.spec.move === 'air') v.lift = (inp.down('Space') ? 1 : 0) - (inp.down('ControlLeft') || inp.down('KeyC') ? 1 : 0);
         else if (inp.down('Space')) th = v.speed > 0.5 ? -1 : v.speed < -0.5 ? 1 : 0;
       } else v.lift = 0;

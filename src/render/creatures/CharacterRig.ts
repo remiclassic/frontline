@@ -1,0 +1,188 @@
+import * as THREE from 'three/webgpu';
+import { damp } from '../../core/math';
+import { sharedMat } from '../../world/Geo';
+import type { Look } from '../../core/Career';
+import type { Soldier } from '../../sim/Soldier';
+import { SoldierRig, type RigInput } from '../SoldierRig';
+import type { CharacterId } from './Fox';
+import { characterKit, CLASS_CHARACTER, type CharacterKit } from './Species';
+import { hash } from './Sculpt';
+import { TEAMS } from '../../config';
+import type { FactionId } from '../../sim/Factions';
+
+/**
+ * A woodland character on the soldier skeleton (docs/ART_DIRECTION.md §13).
+ *
+ * The body, arms, legs and weapon are posed by the same IK as every other soldier; on top of that come the parts
+ * that give the character life: ears that flick and flatten, eyelids that blink, a three-segment tail that sways
+ * and counter-swings with the stride, and a two-panel cape that trails behind on a damped spring. Nothing here is
+ * simulated; everything is a few sines and dampers, so a full battle of these costs little more than 0.6 soldiers.
+ *
+ * `detail` 0 drops the face and ear motion (distant soldiers, §16 LOD1).
+ */
+export class CharacterRig extends SoldierRig {
+  private ears: THREE.Mesh[] = [];
+  private lids: THREE.Mesh;
+  private tail: THREE.Mesh[] = [];
+  private cape: THREE.Mesh[] = [];
+  private blinkT = 0; private blinkIn = 2;
+  private earT = [0, 0]; private earIn = [3, 5];
+  private capeK = 0; private capeV = 0; private tailK = 0;
+  private swingK = 0; private swingV = 0; private yaw0 = 0;
+  private seed: number;
+  private faction: FactionId;
+  private kit: CharacterKit;
+  /** which signature character this is */
+  readonly character: CharacterId;
+  detail = 1;
+  /** for the showcase: hold an expression or a gesture regardless of the simulation */
+  force: { ears?: number; lids?: number; cheer?: number } = {};
+
+  constructor(s: Soldier, look: Look | null, faction: FactionId = TEAMS[s.team].faction, private uniform = false, character: CharacterId = CLASS_CHARACTER[s.cls] ?? 'fox') {
+    const kit = characterKit(character, 0, faction, uniform);
+    super(s, look, kit);
+    this.kit = kit;
+    this.character = character;
+    this.faction = faction;
+    this.seed = s.id;
+    // the neck sits lower in the collar than the 0.6 head; the crown stays at about 1.75 m (§2)
+    this.head.position.y = kit.headY;
+    this.head.scale.setScalar(kit.headScale);
+    const M = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, sharedMat); m.castShadow = true; return m; };
+    kit.ears.forEach((g, i) => {
+      const side = i ? -1 : 1, e = M(g);
+      e.position.set(kit.earPos[0] * side, kit.earPos[1], kit.earPos[2]);
+      e.rotation.order = 'YXZ';
+      e.scale.set(...kit.earScale);
+      this.head.add(e); this.ears.push(e);
+    });
+    this.lids = M(kit.lids);
+    this.lids.position.set(0, kit.eyeY, 0);
+    this.lids.castShadow = false;
+    this.lids.scale.y = 0.01;
+    this.head.add(this.lids);
+    let parent: THREE.Object3D = this.hips;
+    for (let i = 0; i < kit.tail.length; i++) {
+      const t = M(kit.tail[i]);
+      if (i === 0) t.position.set(0, 0.0, 0.13); else t.position.set(0, 0, kit.tailLen[i - 1]);
+      parent.add(t); this.tail.push(t); parent = t;
+    }
+    const c0 = M(kit.cape[0]), c1 = M(kit.cape[1]);
+    c0.position.set(...kit.capePos); c1.position.set(...kit.capeJoint);
+    c0.add(c1); this.spine.add(c0); this.cape.push(c0, c1);
+  }
+
+  private lod = 0;
+  /** Swap every part to the hero (0) or near (1) build; the skeleton and animation stay the same. */
+  setLod(level: 0 | 1) {
+    if (level === this.lod) return;
+    this.lod = level;
+    const k = characterKit(this.character, level, this.faction, this.uniform);
+    (this.spine.children[0] as THREE.Mesh).geometry = k.torso;
+    this.head.geometry = k.head; this.gun.geometry = k.gun; this.lids.geometry = k.lids;
+    for (let i = 0; i < 2; i++) { this.armU[i].geometry = k.upperArm; this.armL[i].geometry = k.foreArm; this.legU[i].geometry = k.thigh; this.legL[i].geometry = k.shin; this.cape[i].geometry = k.cape[i]; }
+    this.ears.forEach((e, i) => { e.geometry = k.ears[i]; });
+    this.tail.forEach((t, i) => { t.geometry = k.tail[i]; });
+    this.detail = level ? 0 : 1;
+    if (level) this.lids.visible = false;
+  }
+
+  update(s: Soldier, I: RigInput) {
+    super.update(s, I);
+    const { dt, t } = I, down = s.state !== 'alive', mv = I.move, sk = this.sprintK, flat = Math.max(I.lie, I.prone * (1 - I.lie));
+    const firing = t - s.lastShotT < 0.4, hurt = t - s.lastHurtT < 1.2;
+    // breathing: the chest swells a little, faster after sprinting
+    const br = Math.sin(t * (1.6 + sk * 2.2) + this.seed) * (0.012 + sk * 0.01);
+    this.spine.children[0].scale.set(this.kit.width * (1 + br * 0.6), 1, 1 + br);
+
+    // ---- face (near only)
+    if (this.detail > 0) {
+      this.blinkIn -= dt;
+      if (this.blinkIn <= 0) { this.blinkT = 0.13; this.blinkIn = 2 + hash(this.seed + Math.floor(t)) * 4; }
+      this.blinkT = Math.max(0, this.blinkT - dt);
+      // at rest the lids sit a little low: the steady, narrowed look of the reference
+      const rest = 0.26;
+      let lid = this.blinkT > 0 ? rest + (1 - rest) * Math.sin((this.blinkT / 0.13) * Math.PI) : rest;
+      if (down) lid = Math.max(lid, s.state === 'dead' ? 1 : 0.55);
+      else if (hurt) lid = Math.max(lid, 0.35);
+      else if (firing) lid = Math.max(lid, 0.2); // squint along the sights
+      if (this.force.lids !== undefined) lid = this.force.lids;
+      this.lids.scale.y = Math.max(0.01, lid);
+      this.lids.visible = true;
+    } else this.lids.visible = false;
+
+    // ---- ears: alert and forward; flick now and then; flatten when firing, hurt or down
+    const er = this.kit.earRest;
+    for (let i = 0; i < this.ears.length; i++) {
+      const sx = i ? -1 : 1, e = this.ears[i];
+      let back = (firing ? 0.35 : 0) + (hurt ? 0.6 : 0) + (down ? 0.9 : 0) + sk * 0.25;
+      if (this.force.ears !== undefined) back = this.force.ears;
+      let flick = 0;
+      if (this.detail > 0) {
+        this.earIn[i] -= dt;
+        if (this.earIn[i] <= 0) { this.earT[i] = 0.25; this.earIn[i] = 3 + hash(this.seed * 3 + i + Math.floor(t)) * 5; }
+        this.earT[i] = Math.max(0, this.earT[i] - dt);
+        flick = Math.sin((this.earT[i] / 0.25) * Math.PI) * 0.5;
+      }
+      e.rotation.set(er[0] - 0.12 - back * 0.9 - flick * 0.4, sx * (er[1] + 0.12 + back * 0.4 + flick * 0.5), sx * (er[2] - 0.2 - back * 0.25));
+    }
+
+    // ---- tail: hangs back and down, lifts with speed, sways, counter-swings with the stride
+    this.tailK = damp(this.tailK, down ? 0 : Math.min(1, mv + sk * 0.5), 3, dt);
+    const sway = Math.sin(t * 2.4 + this.seed) * (0.18 - this.tailK * 0.08), stride = Math.sin(s.walkPhase) * 0.32 * mv;
+    const base = down ? 1.35 : 0.95 - this.tailK * 0.55 + (flat > 0.5 ? 0.45 : 0);
+    const tb = this.kit.tailBias;
+    this.tail[0].rotation.set(base + tb[0], sway * 0.6 - stride, 0);
+    this.tail[1]?.rotation.set(-0.35 - this.tailK * 0.15 + tb[1], sway * 0.9 - stride * 0.6, 0);
+    this.tail[2]?.rotation.set(-0.3 + Math.sin(t * 3.1 + this.seed) * 0.08 + tb[2], sway * 1.2 - stride * 0.3, 0);
+
+    // ---- cape: trails behind on a spring. The spring models only the drag of moving; the body's lean is cancelled
+    // separately (the panels hang from the spine), so the trail limit below holds in world terms.
+    const lean = this.spine.rotation.x + this.hips.rotation.x;
+    const want = -(mv * 0.35 + sk * 0.45) * (1 - flat) + (flat > 0.5 ? -0.2 : 0);
+    const acc = (want - this.capeK) * 60 - this.capeV * 9;
+    const sdt = Math.min(dt, 0.05);
+    this.capeV += acc * sdt; this.capeK += this.capeV * sdt;
+    // a long wool cape is heavy: it trails back at most ~25° from its rest slope, even at a sprint
+    const trail = Math.max(-0.45, Math.min(0.25, this.capeK)), comp = -lean * 0.9 * (1 - flat);
+    const flap = Math.sin(t * (4 + sk * 5) + this.seed) * (0.03 + mv * 0.05);
+    // turning: the hem swings out to the side opposite the turn and settles back
+    let dy = s.yaw - this.yaw0; this.yaw0 = s.yaw;
+    if (dy > Math.PI) dy -= Math.PI * 2; else if (dy < -Math.PI) dy += Math.PI * 2;
+    const turnRate = Math.max(-6, Math.min(6, dy / Math.max(dt, 1e-3)));
+    this.swingV += ((-turnRate * 0.06 - this.swingK) * 40 - this.swingV * 7) * sdt; this.swingK += this.swingV * sdt;
+    const swing = Math.max(-0.35, Math.min(0.35, this.swingK)) * (1 - flat);
+    // walking: the lower panel brushes back and forth with the stride
+    const brush = Math.sin(s.walkPhase) * 0.06 * mv * (1 - flat);
+    // at rest the top panel slopes back over the pack and the lower one hangs straight down from it; moving, the
+    // lower panel trails at about 80% of the upper one's angle, so the cape bends rather than lifting as a board.
+    // The panels hang a little outward (+z roll) so the cape falls from the shoulder down past the right hip.
+    this.cape[0].rotation.set(-0.62 + trail + comp + flap * 0.3, swing * 0.3, this.kit.capeRoll + swing * 0.4);
+    this.cape[1].rotation.set(0.6 - trail * 0.2 + flap + Math.abs(brush), swing * 0.4, swing * 0.5 + brush + Math.sin(t * 2.1 + this.seed) * 0.03);
+  }
+
+  /** world height of the head pivot (the showcase frames its portraits on it) */
+  headWorldY() { this.root.updateMatrixWorld(true); return this.head.getWorldPosition(new THREE.Vector3()).y; }
+
+  /**
+   * Victory gesture, applied after update() (§13): chest out, chin up, the carbine held upright at the shoulder in
+   * the right paw, the left fist planted on the hip, the tail raised and swishing. Confident rather than frantic.
+   */
+  cheer(t: number) {
+    const breath = Math.sin(t * 1.4) * 0.015, lift = Math.max(0, Math.sin(t * 0.9)) * 0.03;
+    this.spine.rotation.x += 0.09 + breath;
+    this.gun.position.set(0.25, 0.68 + lift, -0.08);
+    this.gun.rotation.set(Math.PI / 2 - 0.12, -0.25, -0.12);
+    this.gun.updateMatrix();
+    this.hand[1].set(0, -0.03, 0.02).applyMatrix4(this.gun.matrix);
+    this.hand[0].set(-0.19, 0.06, -0.03);
+    this.solveArms();
+    this.head.rotation.x = -0.16; this.head.rotation.y = 0.18 + Math.sin(t * 0.7) * 0.08;
+    const tb = this.kit.tailBias;
+    // tails that already curl up or hang flat keep their own shape, a little livelier
+    this.tail[0].rotation.x = 0.35 + tb[0] * 0.75;
+    if (this.tail[1]) this.tail[1].rotation.x = -0.75 + tb[1] * 0.75;
+    if (this.tail[2]) this.tail[2].rotation.x = -0.45 + tb[2] * 0.75;
+    this.tail[0].rotation.y = Math.sin(t * 3) * 0.25;
+  }
+}

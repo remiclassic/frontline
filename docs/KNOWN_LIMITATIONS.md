@@ -15,6 +15,16 @@ screen and speakers (see `MANUAL_CHECKLIST.md`).
 - Campaign and example difficulty comes from authored ratings and AI-only simulated battles (`npm run missions`),
   not from human play.
 
+## Phones and tablets
+
+- Touch controls were tested with simulated touches in a desktop browser at phone sizes (844 × 390 and 667 × 375),
+  not on a real phone. Real-device feel, frame rate, heat and battery use are unknown.
+- Landscape only. iPhones do not allow a web page to go fullscreen or lock the orientation; add the page to the
+  home screen for a fullscreen app, and the game asks to be turned sideways when held upright.
+- The battlefield and scenario editors still need a mouse. Free look (Alt), leaning left and the inspect key have no
+  touch button.
+- Menus and the HUD are shrunk to fit; text is small on the smallest phones.
+
 ## Battlefields and battle size
 
 - Built-in battlefields are 600 m or 800 m. Sizes up to 1200 m exist for editor maps; resizing an existing map

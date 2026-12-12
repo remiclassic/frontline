@@ -33,10 +33,12 @@ describe('hardware compatibility', () => {
     expect(assess(dev({ memoryGb: 2 })).quality).toBe('low');
     expect(assess(dev({ cores: 4 })).quality).toBe('medium');
   });
-  test('phones and tablets are told the game needs a keyboard and mouse', () => {
-    const c = assess(dev({ touchOnly: true, width: 390, height: 844, dpr: 3, gpu: 'Apple GPU' }));
-    expect(c.level).toBe('unsupported');
-    expect(c.notes.join(' ')).toMatch(/keyboard and mouse/);
+  test('phones and tablets are supported with touch controls on the lowest quality', () => {
+    const c = assess(dev({ touchOnly: true, width: 844, height: 390, dpr: 3, gpu: 'Apple GPU', pointerLock: false }));
+    expect(c.level).toBe('good');
+    expect(c.quality).toBe('low');
+    expect(c.notes.join(' ')).toMatch(/Touch controls/);
+    expect(c.notes.join(' ')).not.toMatch(/window is small|capture the mouse/);
   });
   test('blocked storage, missing pointer lock and small windows each get a note', () => {
     expect(assess(dev({ storage: false })).notes.join(' ')).toMatch(/will not be kept/);

@@ -34,6 +34,7 @@ import { OpsUI } from './OpsUI';
 import { FACTIONS, FACTION_IDS, factionPair, insigniaSvg, type FactionId } from '../sim/Factions';
 import { CommandUI, mapToolsHTML } from './CommandUI';
 import type { Game } from '../Game';
+import { touchWords } from './Touch';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
@@ -417,7 +418,7 @@ export class UI {
       const pct = (v: number) => Math.round(v * 100) + '%';
       const tog = (k: keyof SettingsData, label: string) => `<div class="srow"><label>${label}</label><div class="seg"><button data-act="tog" data-v="${k}" class="${d[k] ? 'on' : ''}">${d[k] ? 'On' : 'Off'}</button></div></div>`;
       box.innerHTML = head('SETTINGS') + `<h3>Controls</h3>` + sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
-        + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
+        + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + (this.game.touch ? sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2)) : '') + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
         + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
         + `<h3 style="margin-top:14px">Graphics</h3><div class="srow"><label>Quality preset</label><div class="seg">${(['low', 'medium', 'high', 'ultra'] as Quality[]).map((q) => `<button data-act="q" data-v="${q}" class="${d.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>`
         + sl('renderScale', 'Render scale', 0.5, 1.25, 0.05, pct) + tog('dynRes', 'Dynamic resolution') + `<div class="srow"><label>Dynamic resolution aims for</label><div class="seg">${[30, 45, 60].map((f) => `<button data-act="dyntarget" data-v="${f}" class="${(d.dynTarget || 60) === f ? 'on' : ''}">${f} FPS</button>`).join('')}</div></div>` + `<div class="srow"><label>Drawn at</label><div class="seg"><small id="resNow">${(() => { const [w, h] = g.gr.renderSize(); return `${w} × ${h} pixels · device pixel ratio ${window.devicePixelRatio || 1}`; })()}</small></div></div>` + tog('dynWeather', 'Changing weather during battles') + tog('fxPost', 'Post-processing (colour grade)') + tog('fxBloom', 'Bloom <small>high and ultra</small>') + tog('fxAO', 'Ambient occlusion <small>ultra</small>') + tog('fxDetail', 'Surface detail, wet ground and snow cover') + tog('fxClouds', 'Cloud layer') + tog('fxWater', 'Animated water') + tog('showFps', 'FPS / frame-time display')
@@ -877,13 +878,13 @@ export class UI {
     {
       const b = pc.build, on = alive && b.open && !!b.site, el = $('buildMenu');
       el.classList.toggle('hidden', !on);
-      if (on) setHTML(el, `<h4>CONSTRUCTION <span>${Math.floor(b.site!.supplies)} build · ${Math.floor(b.site!.ammo)} ammo</span></h4>` + STRUCT_IDS.map((id, i) => { const d = STRUCTS[id], n = m.structCount(b.site!, id), no = n >= d.limit || b.site!.supplies < d.cost; return `<div class="${b.kind === id ? 'sel' : ''} ${no ? 'no' : ''}"><kbd>${i + 1}</kbd><b>${d.name}</b><i>${n}/${d.limit}</i><em>${d.cost}</em><small>${d.desc}</small></div>`; }).join(''));
+      if (on) setHTML(el, `<h4>CONSTRUCTION <span>${Math.floor(b.site!.supplies)} build · ${Math.floor(b.site!.ammo)} ammo</span></h4>` + STRUCT_IDS.map((id, i) => { const d = STRUCTS[id], n = m.structCount(b.site!, id), no = n >= d.limit || b.site!.supplies < d.cost; return `<div data-k="Digit${i + 1}" class="${b.kind === id ? 'sel' : ''} ${no ? 'no' : ''}"><kbd>${i + 1}</kbd><b>${d.name}</b><i>${n}/${d.limit}</i><em>${d.cost}</em><small>${d.desc}</small></div>`; }).join(''));
     }
     // prompt
     const pr = $('prompt');
     const has = alive && !!pc.prompt && !this.radialOpen;
     pr.classList.toggle('hidden', !has);
-    if (has) { setText($('promptT'), pc.prompt); $('promptB').style.width = pc.treatProg > 0 ? pc.treatProg * 100 + '%' : pc.reviveTarget ? pc.reviveTarget.reviveProg * 100 + '%' : '0'; }
+    if (has) { setText($('promptT'), this.game.touch ? touchWords(pc.prompt) : pc.prompt); $('promptB').style.width = pc.treatProg > 0 ? pc.treatProg * 100 + '%' : pc.reviveTarget ? pc.reviveTarget.reviveProg * 100 + '%' : '0'; }
     // world markers
     cam.updateMatrixWorld();
     const proj = (x: number, y: number, z: number, edge: boolean) => {
@@ -1038,7 +1039,7 @@ export class UI {
       else if (d.kind === 'ammo' || d.kind === 'sandbag') { setHTML(a, `${sl.ammo}<small>/ ${d.mag}</small>`); setClass(a, 'ammo'); }
       else { setHTML(a, `<small style="margin:0">${d.kind === 'medkit' ? 'HOLD FIRE TO HEAL' : 'HOLD FIRE TO REPAIR'}</small>`); setClass(a, 'ammo'); }
       setText($('wname'), d.name);
-      setHTML($('slots'), p.slots.map((s, i) => `<span class="slot ${i === p.cur ? 'on' : ''}"><b>${i + 1}</b>${s.def.name.split(' ').slice(-1)[0]}</span>`).join('') + `<span class="slot ${p.grenades ? '' : 'empty'}"><b>G</b>${p.grenades}× Frag</span><span class="slot ${p.smokes ? '' : 'empty'}"><b>T</b>${p.smokes}× Smoke</span>`);
+      setHTML($('slots'), p.slots.map((s, i) => `<span data-k="Digit${i + 1}" class="slot ${i === p.cur ? 'on' : ''}"><b>${i + 1}</b>${s.def.name.split(' ').slice(-1)[0]}</span>`).join('') + `<span data-k="KeyG" class="slot ${p.grenades ? '' : 'empty'}"><b>G</b>${p.grenades}× Frag</span><span data-k="KeyT" class="slot ${p.smokes ? '' : 'empty'}"><b>T</b>${p.smokes}× Smoke</span>`);
     }
     // squad
     const ordName: Record<string, string> = { none: 'Free', follow: 'Follow', attack: 'Attack', defend: 'Defend', hold: 'Hold', regroup: 'Regroup' };

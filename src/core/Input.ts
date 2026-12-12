@@ -29,6 +29,13 @@ export class Input {
   /** mouse wheel notches this frame (+ down, − up) */
   wheel = 0;
   padActive = false;
+  /** phone / tablet: on-screen controls stand in for the keyboard and mouse, and "capturing" needs no pointer lock */
+  touchMode = false;
+  /** the battle has the controls (the touch equivalent of a pointer lock) */
+  touchLock = false;
+  /** analogue movement from the on-screen stick: x right, y forward, each −1..1 */
+  moveX = 0;
+  moveY = 0;
   private padHeld = new Set<string>();
   private padBtn = [false, false];
 
@@ -73,17 +80,28 @@ export class Input {
     document.addEventListener('pointerlockerror', () => { this.lockErrors++; this.locked = false; this.onLockError(); });
   }
 
-  get active() { return this.locked || this.fakeLock; }
+  get active() { return this.locked || this.fakeLock || this.touchLock; }
 
   lock() {
     if (this.fakeLock || this.locked) return;
+    if (this.touchMode) { if (!this.touchLock) { this.touchLock = true; this.onLockChange(true); } return; }
     try {
       const p = (this.el as any).requestPointerLock({ unadjustedMovement: true });
       // some browsers refuse unadjustedMovement: ask again without it; a second refusal is reported through pointerlockerror
       if (p && p.catch) p.catch(() => { try { const q = (this.el as any).requestPointerLock(); if (q && q.catch) q.catch(() => { this.lockErrors++; this.onLockError(); }); } catch { /* ignore */ } });
     } catch { /* ignore */ }
   }
-  unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  unlock() {
+    if (this.touchLock) { this.touchLock = false; this.buttons.fill(false); this.moveX = this.moveY = 0; this.onLockChange(false); }
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  /** an on-screen button went down / up: the same as the key it stands for */
+  press(code: string) { if (this.keys.has(code)) return; this.keys.add(code); this.pressed.add(code); this.onKey(code); }
+  release(code: string) { if (!this.keys.delete(code)) return; this.released.add(code); }
+  /** a finger dragged across the look area, in screen pixels */
+  addLook(dx: number, dy: number) { if (this.active) { this.mouseDX += dx; this.mouseDY += dy; } }
+  /** an on-screen mouse button (0 fire, 2 aim) */
+  setButton(i: number, down: boolean) { if (down && !this.buttons[i]) this.btnPressed[i] = true; this.buttons[i] = down; }
 
   /** Read the first connected controller: sticks move and look, buttons press the same actions as the keyboard. */
   pollPad(dt: number) {

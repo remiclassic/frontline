@@ -6,6 +6,9 @@ import { TEAMS } from '../config';
 import { GeoAcc, UNIT, sharedMat, release } from '../world/Geo';
 import type { Match } from '../sim/Match';
 import type { PlayerController } from '../player/PlayerController';
+import { WOODLAND } from './creatures/Culture';
+import { characterViewArm } from './creatures/FirstPerson';
+import type { CharacterId } from './creatures/Fox';
 
 const VM_SCALE = 0.62;
 const DARK = 0x2c2f31, STEEL = 0x1a1b1c, POLY = 0x4c5340, WOODC = 0x5a4632, GLOVE = 0x23211e;
@@ -144,7 +147,7 @@ export class ViewModel {
       const sx = i ? 1 : -1, a = new GeoAcc();
       a.box(0, -0.005, 0.3, 0.075, 0.075, 0.52, T.uniform).box(0, -0.005, 0.07, 0.082, 0.082, 0.035, T.gear).box(0, -0.005, 0.2, 0.08, 0.02, 0.12, T.gear);
       a.box(0, 0, 0.005, 0.07, 0.06, 0.1, GLOVE).box(0, 0.012, -0.06, 0.066, 0.03, 0.06, GLOVE, -0.5, 0, 0).box(-sx * 0.04, -0.005, -0.015, 0.025, 0.03, 0.06, GLOVE, 0, sx * 0.5, 0).box(0, 0.034, 0.0, 0.05, 0.008, 0.06, 0x3a3d40);
-      const g = new THREE.Group(), mesh = new THREE.Mesh(a.build(), sharedMat);
+      const g = new THREE.Group(), mesh = new THREE.Mesh(WOODLAND ? characterViewArm('fox', sx as 1 | -1) : a.build(), sharedMat);
       mesh.frustumCulled = false;
       g.add(mesh);
       this.arms.push(g);
@@ -174,6 +177,13 @@ export class ViewModel {
     m.ev.on('switch', () => { this.inspectT = 0; });
   }
 
+  private character: CharacterId = 'fox';
+  /** Woodland: dress the first-person arms as the player's current class character. */
+  setCharacter(id: CharacterId) {
+    if (!WOODLAND || id === this.character) return;
+    this.character = id;
+    this.arms.forEach((g, i) => { (g.children[0] as THREE.Mesh).geometry = characterViewArm(id, (i ? 1 : -1) as 1 | -1); });
+  }
   dispose() { this.camera.remove(this.root); this.root.traverse((o) => { (o as THREE.Mesh).geometry?.dispose(); }); release(this.root); }
 
   /** World-space muzzle position for tracers. */

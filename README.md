@@ -49,6 +49,9 @@ battlefields in the browser's local storage only.
 | `?bench&size=12&frames=1800` | Run one benchmark scenario |
 | `?map=coast` | Load a given battlefield behind the menu |
 | `?debug` | Play without capturing the mouse (for automated checks) |
+| `?touch` / `?notouch` | Force the on-screen touch controls on or off (they turn on by themselves on phones and tablets) |
+| `?woodland` | Phase 7 preview: woodland characters, fox first-person arms, woodland pines and lighting (awaiting art review, see `docs/art/REVIEW_PHASE7.md`) |
+| `showcase.html` | Dev server only: character showcase for the six signature characters (character picker, line-up, orbit, poses, studio/battlefield/sunset light, faction patch and full-uniform switch, LOD, wireframe, animation speed, framing presets (front, three-quarter, side, rear, portrait, full body, face) and `__show.shootAll()`; `?character=badger&faction=mdp&uniform&lineup&light=battle`) |
 | `?profile&size=12` | Freeze one battle frame and show what each part of the picture costs |
 
 ## What is in 0.6.0-alpha
@@ -66,6 +69,9 @@ battlefields in the browser's local storage only.
 - **Rules presets**: Arcade, Tactical, Simulation-lite or your own mix.
 - **Battles from 6 v 6 to 50 v 50.** 32 v 32 and 50 v 50 are experimental: a size is only marked recommended
   after the in-game benchmark suite has measured it on screen on your device.
+- **Phones and tablets** (experimental): on-screen controls in landscape — a stick that appears under the left thumb
+  (push to the edge to sprint), drag on the right to look, and buttons for firing, aiming and every action. Add the
+  page to the home screen to play full screen.
 - Infantry with eight classes and medical care, commander mode, construction and logistics, vehicle damage and
   repair, and eleven modes (Conquest, Advance and Secure, Random Advance and Secure, Territory Control, Frontlines,
   Invasion, Convoy, King of the Hill, Team Deathmatch, Survival, Sandbox).

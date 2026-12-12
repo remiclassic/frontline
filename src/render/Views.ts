@@ -9,6 +9,9 @@ import { STRUCTS, type StructKind } from '../config';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import { SoldierRig } from './SoldierRig';
+import { CharacterRig } from './creatures/CharacterRig';
+import { characterMid, CLASS_CHARACTER } from './creatures/Species';
+import { WOODLAND } from './creatures/Culture';
 import { ActorBatch } from './ActorBatch';
 
 /** soldiers nearer than this use the articulated rig; beyond it the four-piece model */
@@ -114,13 +117,19 @@ class SoldierView {
   rig: SoldierRig | null = null;
   look: Look | null;
   wasHidden = true;
+  /** the class this view was built for (woodland characters differ by class) */
+  cls: Soldier['cls'];
   constructor(public s: Soldier, look: Look | null = null) {
     const skin = s.id % SKIN.length;
     this.look = look;
-    this.torso = new THREE.Mesh(torsoGeo(s.team, s.cls, skin, look), sharedMat);
-    this.legL = new THREE.Mesh(legGeo(s.team, look), sharedMat);
-    this.legR = new THREE.Mesh(legGeo(s.team, look), sharedMat);
-    this.arms = new THREE.Mesh(armsGeo(s.team, s.cls, skin, look), sharedMat);
+    this.cls = s.cls;
+    // woodland: the class's signature character; scouts and crew keep the 0.6 soldier until the squirrel and beaver exist
+    const who = WOODLAND ? CLASS_CHARACTER[s.cls] : undefined;
+    const fox = who ? characterMid(who, TEAMS[s.team].faction) : null;
+    this.torso = new THREE.Mesh(fox?.torso ?? torsoGeo(s.team, s.cls, skin, look), sharedMat);
+    this.legL = new THREE.Mesh(fox?.leg ?? legGeo(s.team, look), sharedMat);
+    this.legR = new THREE.Mesh(fox?.leg ?? legGeo(s.team, look), sharedMat);
+    this.arms = new THREE.Mesh(fox?.arms ?? armsGeo(s.team, s.cls, skin, look), sharedMat);
     this.torso.position.y = 0.86;
     this.legL.position.set(-0.12, 0.86, 0); this.legR.position.set(0.12, 0.86, 0);
     this.arms.position.set(0, 0.52, 0);
@@ -457,8 +466,15 @@ export class EntityViews {
     const cx = cam.position.x, cz = cam.position.z;
     this.reviving.clear();
     for (const q of m.soldiers) if (q.state === 'down' && q.reviver) this.reviving.add(q.reviver);
-    for (const v of this.soldiers) {
+    for (let i = 0; i < this.soldiers.length; i++) {
+      let v = this.soldiers[i];
       const s = v.s;
+      if (WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
+        // a woodland soldier who changed class becomes a different character: rebuild the view
+        this.batch?.release(v.root); this.group.remove(v.root);
+        const nv = new SoldierView(s, v.look);
+        this.soldiers[i] = v = nv; this.group.add(nv.root); this.batch?.adopt(nv.root);
+      } else v.cls = s.cls;
       const hide = s.isPlayer || !!s.vehicle || (s.state === 'dead' && s.deadT > 9) || s.spawnCount === 0;
       v.root.visible = !hide;
       if (hide) { if (s.state === 'alive') v.lie = 0; v.wasHidden = true; continue; }
@@ -487,7 +503,8 @@ export class EntityViews {
       v.body.position.z = pk * 0.7;
       if (s.state === 'dead' && s.deadT > 6) v.root.position.y -= (s.deadT - 6) * 0.25;
       if (near) {
-        if (!v.rig) { v.rig = new SoldierRig(s, v.look); v.root.add(v.rig.root); this.batch?.adopt(v.rig.root); }
+        if (!v.rig) { v.rig = WOODLAND && CLASS_CHARACTER[s.cls] ? new CharacterRig(s, v.look) : new SoldierRig(s, v.look); v.root.add(v.rig.root); this.batch?.adopt(v.rig.root); }
+        if (v.rig instanceof CharacterRig) v.rig.setLod(d2 < 25 * 25 ? 0 : 1);
         const I = this.rigIn;
         I.dt = dt; I.t = m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
         v.rig.update(s, I);

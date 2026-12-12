@@ -31,6 +31,8 @@ export interface SettingsData {
   toggleSprint: boolean;
   toggleCrouch: boolean;
   padSens: number;
+  /** look speed for dragging a finger on a touch screen */
+  touchSens: number;
   /** custom key bindings: action id → physical key code */
   binds: Record<string, string>;
   /** strength of the screen effect when rounds pass close (0 = none; the effect on aim is the same either way) */
@@ -58,7 +60,7 @@ const DEFAULTS: SettingsData = {
   master: 0.8, sfx: 1, ambient: 0.7, ui: 0.7, radio: 0.8,
   quality: 'high', renderScale: 1, dynRes: false, dynTarget: 60, dynWeather: true, showFps: false, shake: 1,
   fxPost: true, fxBloom: true, fxAO: true, fxDetail: true, fxClouds: true, fxWater: true,
-  headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
+  headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, touchSens: 1, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
 };
 const STAT_DEFAULTS: StatsData = { matches: 0, wins: 0, losses: 0, kills: 0, deaths: 0, revives: 0, captures: 0, bestScore: 0, playSeconds: 0 };
 

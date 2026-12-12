@@ -195,3 +195,13 @@ they look, sound and feel. Nothing below has been checked by a person.
 - [ ] Changing battlefield shows the stage messages and the bar moves; no white flash or half-built frame.
 - [ ] First open of the editor after a fresh load: the short "Loading the editor" note, then the editor.
 - [ ] `?benchsuite` and `?benchsuite&webgl` in a visible window; record FPS in `PERFORMANCE.md`.
+
+### Phones and tablets
+- [ ] On a real Android phone (Chrome) and an iPhone (Safari): the page opens, asks to be turned sideways when upright,
+      and the menus can be read and tapped.
+- [ ] Android: the first tap goes fullscreen and locks landscape. iPhone: Add to Home Screen opens full screen.
+- [ ] Stick, look, FIRE (drag while firing), AIM, JUMP, RELOAD, CROUCH, PRONE, GRENADE, SWAP, USE, REVIVE · FIX,
+      ORDERS (hold and slide), MAP, SCORE, pause and the ••• drawer all respond with two thumbs at once.
+- [ ] Bleeding shows a BANDAGE button beside the prompt; holding it bandages.
+- [ ] Drive a vehicle and fly the helicopter (UP / DOWN) by touch.
+- [ ] A 12 v 12 battle for 10 minutes: frame rate, heat and battery are acceptable.
