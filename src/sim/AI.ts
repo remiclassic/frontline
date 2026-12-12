@@ -1,3 +1,4 @@
+import type { Journey, Room } from '../world/Indoor';
 import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES, MEDICAL } from '../config';
 import { clamp, rand, gauss, dampAngle, angleDiff, yawTo } from '../core/math';
 import { RADIO, RADIO2 } from '../config';
@@ -27,6 +28,7 @@ export class AIBrain {
   partial = false;
   stuckT = 0; sx = 0; sz = 0; stuck = 0; sideT = 0; sideDir = 1;
   order: OrderType = 'none'; ox = 0; oz = 0; oObj = -1;
+  journey?:Journey;
   reviveTarget: Soldier | null = null;
   /** pulling the casualty to cover before treating it */
   dragging = false; dragDone = false;
@@ -51,6 +53,7 @@ export class AIBrain {
     this.target = null; this.seen = false;
     this.path.length = 0; this.destX = 1e9;
     this.goal = -1; this.holdT = 0; this.wanderT = 0;
+    this.journey=undefined;
     this.reviveTarget = null; this.retreatT = 0; this.dragging = false; this.dragDone = false;
     this.stuck = 0; this.burst = 3;
     this.lad = null; this.ladPhase = 0;
@@ -64,6 +67,7 @@ const _p = { x: 0, z: 0 };
 /** Lightweight soldier AI: staggered "think" (perception + state choice), per-frame "act" (steer, aim, fire). */
 export class AISystem {
   private budget = 0;
+  private passage=new Map<Room,{owner:Soldier;until:number}>();
   /** times a soldier was stuck long enough to be nudged free: a measure of navigation failures */
   navFails = 0;
 
@@ -840,8 +844,40 @@ export class AISystem {
   }
 
   /** Steer towards (tx, tz) using the nav grid. Returns true on arrival. */
-  private steer(s: Soldier, b: AIBrain, tx: number, tz: number, arrive = 0.8): boolean {
-    const m = this.m, t = m.time;
+  private steer(s: Soldier, b: AIBrain, tx: number, tz: number, arrive = 0.8, ty?:number): boolean {
+    const m = this.m, t = m.time, rooms=m.dyn.indoor;
+    // A point on a different level must not count as arrival merely because x/z match.
+    const goal=ty===undefined?undefined:rooms.at(tx,tz,ty);
+    const upper=!!goal?.gallery && ty!>goal.y+2.25;
+    if (b.journey && (b.journey.expires<t || b.journey.target!==goal || b.journey.upper!==upper ||
+        (b.journey.rear && b.journey.rear.stage!==3))) b.journey=undefined;
+    if (!b.journey && (goal || rooms.at(s.pos.x,s.pos.z,s.pos.y))) {
+      b.journey=rooms.route(s.pos,{x:tx,z:tz},ty??-1e5,t);
+      if (b.journey) { b.path.length=0; b.partial=false; b.repathT=0; }
+    }
+    const route=b.journey;
+    if (route) {
+      while(route.index<route.stops.length) {
+        const q=route.stops[route.index], dx=q.x-s.pos.x, dz=q.z-s.pos.z, d=Math.hypot(dx,dz);
+        if (d<(q.outdoor?0.68:0.24)) { route.index++; continue; }
+        if (q.outdoor && d>3) { tx=q.x; tz=q.z; arrive=0.5; break; }
+        if (q.narrow) {
+          const slot=this.passage.get(q.narrow);
+          if (slot && slot.owner!==s && slot.until>t && slot.owner.state==='alive' && slot.owner.ai?.journey) {
+            b.mx=b.mz=0; return false;
+          }
+          if (slot) {slot.owner=s;slot.until=t+0.65;}
+          else this.passage.set(q.narrow,{owner:s,until:t+0.65});
+          const door=q.narrow.door;
+          if(!door.open && Math.hypot(s.pos.x-door.x,s.pos.z-door.z)<1.9) m.toggleDoor(door,s);
+        }
+        const k=Math.min(1,d*0.9)/d;
+        b.mx=dx*k; b.mz=dz*k; return false;
+      }
+      if(route.index===route.stops.length) {
+        b.journey=undefined; b.repathT=0; b.path.length=0; b.partial=false;
+      }
+    }
     const d = Math.hypot(tx - s.pos.x, tz - s.pos.z);
     if (d < arrive) { b.mx = b.mz = 0; return true; }
     // something was built or torn down since this route was planned: plan again if the rest of the route now runs into it
@@ -969,15 +1005,16 @@ export class AISystem {
           break;
         }
         let tx = lead.pos.x, tz = lead.pos.z;
-        if (!b.assist) {
+        const inside=m.dyn.indoor.at(tx,tz,lead.pos.y);
+        if (!b.assist && !inside) {
           const idx = m.squad.indexOf(s);
           const lx = idx === 1 ? -2.6 : idx === 2 ? 2.6 : 0.4, lz = idx === 3 ? 5.2 : 3;
           const c = Math.cos(lead.yaw), sn = Math.sin(lead.yaw);
           tx += lx * c + lz * sn; tz += -lx * sn + lz * c;
         }
         const d = Math.hypot(tx - s.pos.x, tz - s.pos.z);
-        if (d > (b.assist ? 2.6 : 2.4)) {
-          this.steer(s, b, tx, tz, 1.2);
+        if (d > (b.assist ? 2.6 : 2.4) || b.journey || (inside && Math.abs(s.pos.y-lead.pos.y)>1.5)) {
+          this.steer(s, b, tx, tz, 1.2,lead.pos.y);
           speed = d > 11 ? 7.2 : d > 5 ? 5 : 3;
         } else {
           crouch = lead.crouch;
@@ -1016,7 +1053,7 @@ export class AISystem {
             m.throwGrenade(s, s.pos.x, s.pos.y + 1.6, s.pos.z, (dx / d) * Math.cos(0.6), Math.sin(0.6), (dz / d) * Math.cos(0.6), sp2, true);
           }
         }
-        if (!this.steer(s, b, rt.pos.x, rt.pos.z, 1.7)) speed = 6.9;
+        if (!this.steer(s, b, rt.pos.x, rt.pos.z, 1.7,rt.pos.y)) speed = 6.9;
         else {
           if (Math.abs(rt.pos.y-s.pos.y)>1.5) break;
           if (!b.dragDone && !rt.draggedBy && s.medSupply<MEDICAL.reviveCost && m.haven(s,14) && m.startDrag(s,rt)) {
@@ -1064,13 +1101,14 @@ export class AISystem {
     // hurt soldiers move slower; a soldier dressing a wound kneels to do it
     if (s.injured && speed > 4.4) speed = 4.4;
     if (s.treatT > 0.01 && s.bleed > 0 && s.bandages > 0 && !(tg && b.seen)) { crouch = true; speed = Math.min(speed, 1.5); }
+    if(b.journey && !b.journey.stops[b.journey.index]?.outdoor) speed=Math.min(speed,3.8);
     const sp = speed * s.classSpeed * (wet ? 0.6 : 1) * (crouch ? 0.55 : 1);
     if (sp > 0) {
       let nx = s.pos.x + b.mx * sp * dt, nz = s.pos.z + b.mz * sp * dt;
       const mates = m.teams[s.team];
       for (let i = 0; i < mates.length; i++) {
         const o = mates[i];
-        if (o === s || o.state !== 'alive') continue;
+        if (o === s || o.state !== 'alive' || Math.abs(o.pos.y-s.pos.y)>1.6) continue;
         const ax = nx - o.pos.x, az = nz - o.pos.z, dd = ax * ax + az * az;
         if (dd < 1.2 && dd > 1e-4) { const l = Math.sqrt(dd); nx += (ax / l) * (1.1 - l) * 0.5; nz += (az / l) * (1.1 - l) * 0.5; }
       }
@@ -1082,8 +1120,8 @@ export class AISystem {
       }
       _p.x = clamp(nx, -MAP_HALF + 2, MAP_HALF - 2); _p.z = clamp(nz, -MAP_HALF + 2, MAP_HALF - 2);
       m.col.resolveCircle(_p, 0.4, s.pos.y, 1.7);
+      s.walkPhase += Math.min(sp*dt,Math.hypot(s.pos.x-_p.x,s.pos.z-_p.z))*1.9;
       s.pos.x = _p.x; s.pos.z = _p.z;
-      s.walkPhase += sp * dt * 1.9;
     }
     const gy = m.infantryFloor(s);
     s.pos.y = gy > s.pos.y ? gy : Math.max(gy, s.pos.y - 9 * dt);

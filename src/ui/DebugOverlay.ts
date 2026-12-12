@@ -50,6 +50,16 @@ export class DebugOverlay {
     c.font = '600 10px Consolas, monospace'; c.textBaseline = 'bottom'; c.textAlign = 'center';
     if (m) {
       const cp = cam.position;
+      for(const room of m.dyn.indoor.rooms) {
+        const d=room.door;
+        if(Math.hypot(cp.x-d.x,cp.z-d.z)>65) continue;
+        const label=this.proj(cam,d.x,d.y+2,d.z);
+        if(label) { c.fillStyle=d.open?'#98fabe':'#f9cd7b'; c.fillText('L0 '+(d.open?'OPEN':'CLOSED')+(room.rear?.stage===3?' + BREACH':''),label[0],label[1]); }
+        if(room.gallery) {
+          const top=this.proj(cam,room.x,room.y+3.3,room.z);
+          if(top) { c.fillStyle='#ffd891'; c.fillText('L1 STAIRS',top[0],top[1]); }
+        }
+      }
       lines.push('Tasks '+m.tasks.jobs.size+' · complete '+m.tasks.completed+' · failed '+m.tasks.failed+' · reassigned '+m.tasks.reassigned);
       lines.push('Nav queued ' + m.nav.pending + ' · refreshed ' + m.nav.recent.length + ' · reroutes ' + m.nav.invalidations);
       for (const k of m.nav.recent) {

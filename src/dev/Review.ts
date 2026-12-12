@@ -135,6 +135,12 @@ async function landscape() {
         game.pc!.yaw=-1.31; game.pc!.pitch=0.14;
         if (params.has('lower')) m.raiseGate(deck.gate!);
       }
+      if (params.has('gallery')) {
+        const m=game.match!, r=m.dyn.indoor.rooms.find(q=>q.gallery)!;
+        const u=0.08,v=1.61,c=Math.cos(r.yaw),s=Math.sin(r.yaw);
+        m.player.pos.set(r.x+u*c+v*s,r.y,r.z-u*s+v*c);
+        game.pc!.yaw=r.yaw+0.67; game.pc!.pitch=0.12;
+      }
       if (params.has('room')) {
         const m=game.match!, table=m.dyn.fixtures.find(q=>q.kind==='map')!;
         const u=1.76,v=-4.22,c=Math.cos(table.yaw),s=Math.sin(table.yaw);

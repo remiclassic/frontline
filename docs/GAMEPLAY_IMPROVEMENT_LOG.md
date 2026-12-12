@@ -11,3 +11,7 @@ PlayerController measures resolved displacement for footfalls and gait, brakes m
 ## 2 · Care and assignments
 
 Match, Soldier, AI, Assignments, PlayerController, UI and DebugOverlay now distinguish travel, treatment, transfer and cancellation. Nearby care has a single progress clock even with multiple vehicles. Interrupted hands-on care expires. Unattended recovery awards no self-revive points. Added deterministic medic replacement and critical station tests plus a browser check. Typecheck, 34 focused tests and build passed. [Aid station HUD](phase8b/care.png) shows actual progress on a simulated phone. Background camera can still intersect large props on incapacitation.
+
+## 3 · Two-level buildings
+
+Added Indoor.ts, registered doors and breaches, fitted the three castles with a timber gallery, and connected AI follow and rescue with doorway and stair waypoints. DebugOverlay labels the local levels. Typecheck, 38 focused tests and production build passed. Tests start a medic outside a closed door, recover an upstairs patient and follow the player back outside on each castle. [Stair view](phase8b/stairs.png) and [lower room](phase8b/gallery.png) captured with WebGL 2 touch emulation. Included a browser ascent check for the full run.

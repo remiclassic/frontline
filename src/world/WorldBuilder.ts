@@ -26,7 +26,7 @@ const WOOD = 0x7a5c3c, WOOD_D = 0x5e4630, CONCRETE = 0x9a9a96, SANDBAG = 0xb5a57
 // HDR glass shares the static world batch. See the emission mask in Look.surface.
 const LAMP_GLASS = new THREE.Color(2.8,1.52,0.39);
 
-interface HouseOpts { h?: number; wall?: number; roof?: number; ruin?: boolean; dw?: number; doorH?: number; windows?: boolean; mat?: number; roofH?: number; }
+interface HouseOpts { gallery?: boolean; h?: number; wall?: number; roof?: number; ruin?: boolean; dw?: number; doorH?: number; windows?: boolean; mat?: number; roofH?: number; }
 
 /** Procedurally dresses the handcrafted layout: buildings, cover, vegetation. Registers colliders + nav blockers. */
 /** Parking bays in front of a headquarters, nearest first (x is towards the front line). */
@@ -145,6 +145,7 @@ export class WorldBuilder {
     const wh = () => (ruin ? h * this.r(0.4, 0.95) : h);
     f.box(0, -0.8, 0, w + 0.4, 0.86, d + 0.4, 0x77726a, false);
     f.box(0, 0.02, 0, w - 0.2, 0.05, d - 0.2, 0x6f6458, false);
+    let rear;
     const rearHeight = wh();
     if (!ruin && w >= 5 && h <= 5 && mat !== MAT_METAL) {
       // Leave the corners and lintel in place when a rear bay falls.
@@ -152,7 +153,7 @@ export class WorldBuilder {
       for (const sign of [-1,1]) f.box(sign*(w+bay)/4,0,z0,side,bh,t,wall,true,mat);
       if (h>bh) f.box(0,bh,z0,w,h-bh,t,wall,true,mat);
       const [bx,bz]=f.w(0,z0);
-      this.dyn.section(this.col,'house',bx,f.y0,bz,yaw,bay,bh,t,wall);
+      rear=this.dyn.section(this.col,'house',bx,f.y0,bz,yaw,bay,bh,t,wall);
     } else f.box(0, 0, d / 2 - t / 2, w, rearHeight, t, wall, true, mat);
     if (ruin) {
       for (let i = 0; i < 11; i++) {
@@ -166,7 +167,12 @@ export class WorldBuilder {
     f.box(-(dw / 2 + seg / 2), 0, -d / 2 + t / 2, seg, fh, t, wall, true, mat);
     f.box(dw / 2 + seg / 2, 0, -d / 2 + t / 2, seg, ruin ? wh() : fh, t, wall, true, mat);
     if (!ruin && h > doorH + 0.1) f.box(0, doorH, -d / 2 + t / 2, dw, h - doorH, t, wall, true, mat);
-    if (!ruin && dw <= 2.2) { const [dx, dz] = f.w(0, -d / 2 + t / 2); this.dyn.addDoor(this.col, dx, f.y0, dz, yaw, dw, Math.min(doorH, h), false); }
+    if (!ruin && dw <= 2.2) {
+      const [dx,dz]=f.w(0,-d/2+t/2);
+      this.dyn.addDoor(this.col,dx,f.y0,dz,yaw,dw,Math.min(doorH,h),false);
+      const door=this.dyn.doors[this.dyn.doors.length-1];
+      if (dw>=1.1 && d>=4 && w>=4) this.dyn.indoor.add({x,z,w,d,yaw,y:f.y0,door,rear,gallery:!!o.gallery});
+    }
     for (const sx of [-1, 1]) {
       const sh = wh();
       const len = d - 2 * t;
@@ -968,8 +974,24 @@ export class WorldBuilder {
       return;
     }
     const h=8.5;
-    this.house(x,z,8,8,yaw,{wall:stone, roof:stone, h, roofH:0.12, dw:2,doorH:2.56});
+    this.house(x,z,8,8,yaw,{wall:stone, roof:stone, h, roofH:0.12, dw:2,doorH:2.56,gallery:true});
     this.guardRoom(f,yaw,cloth);
+    // Timber gallery with an open stairwell. 36 cm risers fit the existing character step.
+    f.box(1.05,2.67,0,5.2,0.21,7.3,WOOD,true,MAT_WOOD);
+    f.box(-2.6,2.67,-3.115,2.1,0.21,1.07,WOOD,true,MAT_WOOD);
+    for (let i=0;i<8;i++) {
+      const z=0.87-i*0.46;
+      f.box(-2.48,0,z,1.68,(i+1)*0.36,0.46,i%2?WOOD:WOOD_D,true,MAT_WOOD);
+      f.box(-2.48,(i+1)*0.36-0.05,z+0.22,1.69,0.05,0.045,0xd3a25c,false);
+    }
+    for(let i=0;i<5;i++) f.box(-1.51,2.88,-1.93+i*1.25,0.12,0.84,0.12,WOOD_D,false);
+    f.box(-1.51,3.68,0.5,0.14,0.12,5.3,WOOD_D,true,MAT_WOOD);
+    for(const z of [-2.55,2.55]) {
+      f.box(3.08,2.88,z,0.83,0.78,1.13,WOOD_D,true,MAT_WOOD);
+      f.box(3.08,3.66,z,0.93,0.08,1.19,WOOD,false);
+      f.box(3.08,3.74,z,0.25,0.34,0.25,LAMP_GLASS,false);
+      f.banner(1.62,5.77,Math.sign(z)*3.49,1.31,cloth);
+    }
     f.box(0,h,0,8.84,0.46,8.84,cap);
     for (const side of [-1,1]) {
       for (let i=-2;i<=2;i++) {

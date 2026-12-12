@@ -1,3 +1,4 @@
+import {roomPoint} from '../src/world/Indoor';
 import {test,expect} from 'vitest';
 import {world,match,run,seed,cleanup} from './harness';
 
@@ -52,4 +53,41 @@ test('two medics coordinate a single rescue and the second can take over',()=>{
   expect(p.state).toBe('alive'); expect(m.tasks.owner(p)).toBeUndefined();
   expect(m.teams[p.team].reduce((n,s)=>n+s.revives,0)).toBe(1);
   cleanup(w,m);
+});
+
+test.each(['oakheart','frostwatch','sunstone'])('%s medic enters closed bastion and reaches a casualty upstairs',id=>{
+  seed(84);
+  const w=world(id,undefined,true),m=match(w,{mode:'siege',vehicles:false,events:false,teamSize:6});
+  const p=m.player, medic=m.teams[p.team].find(o=>o.ai)!;
+  m.spawn(p,'hq'); medic.cls='medic'; m.spawn(medic,'hq');
+  const room=m.dyn.indoor.rooms.find(r=>r.gallery)!;
+  m.dyn.setDoor(m.col,room.door,false);
+  const outer=roomPoint(room,0,-6.2), top=roomPoint(room,0,0);
+  p.pos.set(top.x,room.y+2.88,top.z); p.state='down'; p.hp=0; p.downT=23;
+  medic.pos.set(outer.x,m.terrain.heightAt(outer.x,outer.z),outer.z);
+  medic.ai!.idleT=medic.ai!.thinkT=0;
+  const trace:string[]=[];
+  for(let i=0;i<350 && p.hp===0;i++) {
+    m.update(0.05);
+    if(i%20===0) trace.push([medic.pos.x-room.x,medic.pos.y-room.y,medic.pos.z-room.z,medic.ai!.journey?.index??-1].map(v=>v.toFixed(1)).join(','));
+  }
+  expect(p.state,trace.join(' / ')).toBe('alive');
+  expect(medic.revives).toBe(1);
+  expect(medic.pos.y-room.y).toBeGreaterThan(2.6);
+  p.pos.set(outer.x,room.y,outer.z); medic.ai!.order='follow'; medic.ai!.thinkT=0;
+  run(m,8);
+  expect(medic.pos.y-room.y).toBeLessThan(1);
+  expect(m.dyn.indoor.at(medic.pos.x,medic.pos.z,medic.pos.y)).toBeUndefined();
+  cleanup(w,m);
+});
+
+test('rear breach becomes a second doorway and is sealed again on reset',()=>{
+  const w=world('valley',undefined,true),m=match(w), net=m.dyn.indoor;
+  const r=net.rooms.find(q=>q.rear)!;
+  const outside={...roomPoint(r,0,r.d/2+2),y:r.y};
+  expect(net.route(outside,r,r.y,0)?.rear).toBeUndefined();
+  m.damageSection(r.rear!,3);
+  expect(net.route(outside,r,r.y,0)?.rear).toBe(r.rear);
+  match(w);
+  expect(net.route(outside,r,r.y,0)?.rear).toBeUndefined();
 });

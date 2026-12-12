@@ -236,6 +236,16 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     g.quit(); step(2);
     return 'all six transport drills and river entry';
   });
+  await check('Climb a bastion stairway',()=>{
+    battle('oakheart',6);g.deploy();step(3);
+    const m=g.match!,p=m.player,pc=g.pc!,r=m.dyn.indoor.rooms.find(q=>q.gallery)!;
+    p.pos.set(r.x-2.32*Math.cos(r.yaw)+1.72*Math.sin(r.yaw),r.y,r.z+2.32*Math.sin(r.yaw)+1.72*Math.cos(r.yaw));
+    pc.yaw=r.yaw;
+    g.input.press('KeyW'); step(58); g.input.release('KeyW');
+    const rise=p.pos.y-r.y;
+    need(rise>2.7,'stuck at '+rise);
+    g.quit(); step(2); return 'reached gallery '+rise.toFixed(2)+' m';
+  });
   await check('Bastion room and ladder release',()=>{
     battle('oakheart',6); g.deploy(); step(4);
     const m=g.match!, p=m.player, pc=g.pc!, f=m.dyn.fixtures.find(q=>q.kind==='lamp')!;

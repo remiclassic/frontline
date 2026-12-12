@@ -1,3 +1,4 @@
+import { Indoor } from './Indoor';
 import { MAT_WOOD, type Collider, type ColliderWorld } from './Colliders';
 
 export interface Drawbridge {
@@ -26,6 +27,7 @@ export interface Section {
 }
 
 export class DynamicWorld {
+  indoor=new Indoor();
   bridges: Drawbridge[]=[];
   fixtures: Fixture[]=[];
 
@@ -67,7 +69,7 @@ export class DynamicWorld {
   /** bumped whenever something changes that vehicles need to route around */
   navDirty = false;
 
-  clear() { this.bridges=[]; this.fixtures=[]; this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
+  clear() { this.indoor=new Indoor(); this.bridges=[]; this.fixtures=[]; this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
 
   private doorCol(col: ColliderWorld, d: Door) { return col.addBox(d.x, d.z, d.w / 2, 0.07, d.yaw, d.y, d.y + d.h, MAT_WOOD); }
   private breakCol(col: ColliderWorld, b: Breakable) {
