@@ -1,3 +1,5 @@
+import { EditorDoc } from '../src/editor/EditorData';
+import { normalizeMap } from '../src/world/MapStore';
 import { MAPS } from '../src/world/maps';
 import { companions } from '../src/core/Companions';
 import { NavGrid } from '../src/world/NavGrid';
@@ -237,4 +239,21 @@ test('bots finish a timed Oakheart siege without player input',()=>{
   expect(m.over).toBe(true); expect([0,1]).toContain(m.winner);
   expect(m.objectives.some(o=>o.owner===0)).toBe(true);
   expect(m.dyn.sections.some(b=>b.kind==='gate' && b.stage===3)).toBe(true);
+});
+test('editor keeps castle assets, clamps initial state and restores it between matches',()=>{
+  const doc=new EditorDoc(structuredClone(MAPS.oakheart));
+  expect(doc.place('rampart',100,105)).toBe(true);
+  doc.def.props.at(-1)!.damage=100;
+  const def=normalizeMap(doc.def)!;
+  expect(def.props.at(-1)?.damage).toBe(3);
+  expect(def.modes).toContain('siege');
+  const w=world('edited-fort',def),m=match(w);
+  const b=m.dyn.sections.find(q=>q.x===100 && q.z===105)!;
+  expect(b.col).toBeNull(); expect(b.nav).toBeUndefined();
+  const post=def.props.find(p=>p.k==='aidpost')!;
+  m.spawn(m.player,'hq'); m.player.hp=50;
+  m.player.pos.set(post.x,w.terrain.heightAt(post.x,post.z),post.z);
+  m.update(0.05); expect(m.player.hp).toBeGreaterThan(50);
+  match(w); expect(b.stage).toBe(3);
+  expect(doc.undo()).toBe(true);
 });

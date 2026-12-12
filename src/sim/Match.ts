@@ -113,6 +113,7 @@ export class Match {
   ai: AISystem;
   trace_ = {} as TraceResult;
   private nextId = 1;
+  private stations=MAP.props.filter(p=>p.k==='aidpost' || p.k==='depotcrate').slice(0,32);
   private auraT = 0;
   private radioT = [0, 0];
 
@@ -120,7 +121,7 @@ export class Match {
     col.onChange = c => nav.markObstacle(c);
     nav.clearDynamic();
     if (dyn.reset(col) || nav.pending) nav.bakeVehicleGrid(col.all, (x, z) => terrain.heightAt(x, z));
-    for (const b of dyn.sections) if (b.kind==='gate' || b.kind==='rampart')
+    for (const b of dyn.sections) if (b.stage<3 && (b.kind==='gate' || b.kind==='rampart'))
       b.nav=nav.addDynamic(b.x,b.z,b.w/2,b.d/2,b.yaw);
     const bc = this.battle = opts.battle;
     // which faction each side fights as: appearance and radio voice only, the simulation is the same for all
@@ -1914,6 +1915,18 @@ export class Match {
           if (s.state !== 'alive' || s.vehicle || Math.hypot(s.pos.x - f.x, s.pos.z - f.z) > 8) continue;
           if (s.ai) { if (s.hp < 100) s.hp = Math.min(100, s.hp + 10); continue; }
           if (f.ammo >= 4 && this.resupply(s)) f.ammo -= 4;
+        }
+      }
+      for (const point of this.stations) {
+        for(const s of this.soldiers) {
+          if (s.state!=='alive' || s.vehicle || (s.pos.x-point.x)**2+(s.pos.z-point.z)**2>25) continue;
+          if (point.k==='depotcrate') this.resupply(s);
+          else {
+            s.hp=Math.min(100,s.hp+9);
+            if (s.bleed && s.isPlayer) this.ev.emit('bleedStop',{});
+            s.bleed=0;
+            if (s.bandages<s.maxBandages) s.bandages++;
+          }
         }
       }
       this.structureTick();

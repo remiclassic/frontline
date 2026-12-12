@@ -237,14 +237,14 @@ function fortress(base:MapDef,id:string,name:string,description:string,points:nu
       for(let j=0;j<count;j++) props.push({k:'rampart',x:gx,z:z+side*(16.2+j*6),yaw});
       const edge=z+side*(count*6+13.2);
       if (i===3 || id==='frostwatch') {
-        for(let j=0;j<5;j++) props.push({k:'rampart',x:gx+3+j*6,z:edge});
-        props.push({k:'bastion',x:gx+34,z:edge,yaw:-side*yaw});
+        for(let j=0;j<5;j++) props.push({k:'rampart',x:gx+4.3+j*6,z:edge});
+        props.push({k:'bastion',x:gx+35.7,z:edge,yaw:-side*yaw});
       }
       props.push({k:'crates',x:x-8,z:z+side*12,s:3});
     }
-    props.push({k:'tent',x:x+3,z:z-13,yaw:Math.PI},{k:'house',x:x+9,z:z+12,w:10,d:7});
+    props.push({k:'depotcrate',x:x+4,z:z+8},{k:'aidpost',x:x+3,z:z-13,yaw:Math.PI},{k:'house',x:x+9,z:z+12,w:10,d:7});
     if(id==='sunstone') props.push({k:'fountain',x:x-7,z:z+8});
-    if(id==='oakheart') props.push({k:'tower',x:x+20,z:z-17});
+    if(id==='oakheart' && i<3) props.push({k:'tower',x:x+20,z:z-17});
     if(i===3) {
       props.push({k:'house',x:x+19,z,w:17,d:10,s:6,yaw});
       for(const sign of [-1,1]) props.push({k:'bastion',x:x+19,z:z+sign*12.5,yaw});

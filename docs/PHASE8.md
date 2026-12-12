@@ -79,3 +79,7 @@ Sequential banner captures lift gates even when structural damage is off. Comman
 ## 13 · Fortresses
 
 Oakheart Keep, Frostwatch Citadel and Sunstone Fortress each have four sectors, three gates, team HQs, different approaches and terrain, and a library scenario. Selecting Siege from an ordinary battlefield suggests Oakheart. Select a fortress for its layout. 429 tests, typecheck and build passed after adding scenarios for every new map. The seeded automated 6 per side Oakheart match with a three-minute clock finished, gained territory and cleared a gate without player input. All three WebGL 2 touch approaches inspected. The layouts use matching kits and the same objective sequence.
+
+## 14 · Editor and service points
+
+Castle palette with six props, court site, gate and wall starting damage, placement footprints and Siege mode. Imported state is normalized. Medical posts and gold-striped supply chests serve either team within 5 m on the existing aura tick, capped at 32 posts. 430 tests, typecheck and build passed. Found placement warnings and dense labels in the first browser preview. Adjusted corners, bridge joins and zoom label density, then verified Oakheart shows Ready to play. Rail authoring, AI profile editing, interactive interiors and hazard tools remain open.

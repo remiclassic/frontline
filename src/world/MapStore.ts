@@ -24,7 +24,7 @@ export function deleteCustomMap(name: string) {
 const num = (v: unknown, def: number, lo = -1e9, hi = 1e9) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def);
 const txt = (v: unknown, def: string, max = 80) => (typeof v === 'string' ? v.replace(/[<>&"'`]/g, '').slice(0, max).trim() || def : def);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const PROPS = ['bastion','rampart','gatehouse','drawbridge','tower', 'wreck', 'checkpoint', 'house', 'ruin', 'wall', 'fence', 'sandbags', 'crates', 'barrels', 'container', 'tent', 'barrier', 'rocks', 'cooling', 'pylon', 'tank', 'crane', 'chapel', 'lighthouse', 'hut', 'statue', 'fountain', 'bunker', 'arch', 'boat', 'chalet'];
+const PROPS = ['aidpost','depotcrate','bastion','rampart','gatehouse','drawbridge','tower', 'wreck', 'checkpoint', 'house', 'ruin', 'wall', 'fence', 'sandbags', 'crates', 'barrels', 'container', 'tent', 'barrier', 'rocks', 'cooling', 'pylon', 'tank', 'crane', 'chapel', 'lighthouse', 'hut', 'statue', 'fountain', 'bunker', 'arch', 'boat', 'chalet'];
 const SITES = ['court','farm', 'radio', 'village', 'bridge', 'depot', 'outpost', 'compound', 'blocks', 'ruins', 'plant', 'harbour', 'temple', 'plaza', 'lodge'];
 const TREES = ['pine', 'broad', 'snowpine', 'palm', 'cactus', 'dead', 'fir', 'olive', 'cypress', 'jungle'];
 const VEHS = ['rover', 'apc', 'truck', 'tank', 'atv', 'medic', 'heli', 'boat'];
@@ -108,6 +108,7 @@ export function normalizeMap(raw: unknown): MapDef | null {
     fields: arr(r.fields).slice(0, 40).map((f: any) => [num(f?.[0], 0, -LIM, LIM), num(f?.[1], 0, -LIM, LIM), num(f?.[2], 0, -LIM, LIM), num(f?.[3], 0, -LIM, LIM), Math.round(num(f?.[4], 0, 0, 2))]).filter((f) => f[1] > f[0] && f[3] > f[2]),
     props: arr(r.props).slice(0, 400).filter((p: any) => p && PROPS.includes(p.k)).map((p: any) => {
       const o: any = { k: p.k, ...xz(p) };
+      if (p.k==='gatehouse' || p.k==='rampart') o.damage=Math.round(num(p.damage,0,0,3));
       if (typeof p.yaw === 'number') o.yaw = num(p.yaw, 0, -7, 7);
       if (typeof p.x2 === 'number' && typeof p.z2 === 'number') { o.x2 = num(p.x2, 0, -LIM, LIM); o.z2 = num(p.z2, 0, -LIM, LIM); }
       if (typeof p.w === 'number') o.w = num(p.w, 6, 3, 20);

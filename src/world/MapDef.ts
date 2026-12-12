@@ -6,13 +6,13 @@ import type { Ambience } from '../audio/Audio';
 export type SiteKind = 'court' | 'farm' | 'radio' | 'village' | 'bridge' | 'depot' | 'outpost' | 'compound' | 'blocks' | 'ruins' | 'plant' | 'harbour' | 'temple' | 'plaza' | 'lodge';
 export type TreeKind = 'pine' | 'broad' | 'snowpine' | 'palm' | 'cactus' | 'dead' | 'fir' | 'olive' | 'cypress' | 'jungle';
 export type VehicleKind = 'rover' | 'apc' | 'truck' | 'tank' | 'atv' | 'medic' | 'heli' | 'boat';
-export type PropKind = 'bastion' | 'rampart' | 'gatehouse' | 'drawbridge' | 'tower' | 'wreck' | 'checkpoint' | 'house' | 'ruin' | 'wall' | 'fence' | 'sandbags' | 'crates' | 'barrels' | 'container' | 'tent' | 'barrier' | 'rocks'
+export type PropKind = 'aidpost' | 'depotcrate' | 'bastion' | 'rampart' | 'gatehouse' | 'drawbridge' | 'tower' | 'wreck' | 'checkpoint' | 'house' | 'ruin' | 'wall' | 'fence' | 'sandbags' | 'crates' | 'barrels' | 'container' | 'tent' | 'barrier' | 'rocks'
   | 'cooling' | 'pylon' | 'tank' | 'crane' | 'chapel' | 'lighthouse' | 'hut' | 'statue' | 'fountain' | 'bunker' | 'arch' | 'boat' | 'chalet';
 
 export interface ObjectiveDef { id: string; name: string; x: number; z: number; r: number; site?: SiteKind; /** extra height added to the flattened site (hilltops) */ raise?: number; }
 export interface Site { x: number; z: number; r: number; h: number; kind: string; }
 /** A placed asset. Lines (wall, fence, sandbags) use x2/z2; boxes use w/d; s is a free scale / count. */
-export interface Prop { k: PropKind; x: number; z: number; yaw?: number; x2?: number; z2?: number; w?: number; d?: number; s?: number; }
+export interface Prop { damage?: number; k: PropKind; x: number; z: number; yaw?: number; x2?: number; z2?: number; w?: number; d?: number; s?: number; }
 
 export type PaletteKey = 'grassA' | 'grassB' | 'dry' | 'forest' | 'dirt' | 'dirtDark' | 'rock' | 'rockHi' | 'sand' | 'wet' | 'fieldA' | 'fieldB' | 'fieldC' | 'hq' | 'village' | 'depot' | 'farm' | 'trench' | 'peak';
 

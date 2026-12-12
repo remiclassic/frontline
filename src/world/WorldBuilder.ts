@@ -979,7 +979,28 @@ export class WorldBuilder {
   private prop(p: Prop) {
     const yaw = p.yaw ?? 0, x2 = p.x2 ?? p.x, z2 = p.z2 ?? p.z;
     switch (p.k) {
-      case 'bastion': case 'gatehouse': case 'drawbridge': case 'rampart': this.fort(p); break;
+      case 'bastion': case 'gatehouse': case 'drawbridge': case 'rampart': {
+        const first=this.dyn.sections.length;
+        this.fort(p);
+        if (p.damage && (p.k==='rampart' || p.k==='gatehouse')) {
+          const b=this.dyn.sections[first];
+          b.initial=Math.min(3,Math.max(0,Math.round(p.damage)));
+          this.dyn.setStage(this.col,b,b.initial);
+        }
+        break;
+      }
+      case 'aidpost': this.tent(p.x,p.z,yaw,0xead5ab,'medic'); break;
+      case 'depotcrate': {
+        const f=this.frame(p.x,p.z,yaw);
+        f.box(0,-0.2,0,2.2,1.42,1.32,0x484e3a,true,MAT_WOOD);
+        f.box(0,1.21,0,2.3,0.13,1.39,0x838045);
+        for(const side of [-1,1]) {
+          f.box(side*0.81,0,0,0.09,1.36,1.41,WOOD_D,false);
+          f.box(0,0.46,side*0.68,0.95,0.19,0.05,0xffce66,false);
+        }
+        this.nav.blockRect(p.x,p.z,1.1,0.66,yaw);
+        break;
+      }
       case 'tower': this.tower(p.x, p.z, yaw); break;
       case 'wreck': this.wreck(p.x, p.z, yaw); break;
       case 'checkpoint': this.checkpoint(p.x, p.z, yaw); break;

@@ -64,7 +64,16 @@ async function landscape() {
   const size = params.get('size') === '20' ? 20 : 12;
   if (scene === 'battle') game.startBench(size, 1e9);
   if (params.has('hud')) panel.hidden = true;
-  if (scene === 'deploy' || scene === 'play') {
+  if (params.has('editing')) {
+    const draft=localStorage.getItem('frontline.editor.draft');
+    try {
+      await game.openEditor();
+      game.editor?.show(structuredClone(MAPS.oakheart));
+    } finally {
+      if (draft===null) localStorage.removeItem('frontline.editor.draft');
+      else localStorage.setItem('frontline.editor.draft',draft);
+    }
+  } else if (scene === 'deploy' || scene === 'play') {
     game.input.fakeLock = true;
     game.battle = {...game.battle, map:MAP.id, teamSize:size, mode:params.has('siege')?'siege':game.battle.mode, transport:params.get('ride') as typeof game.battle.transport ?? 'standard'};
     game.startMatch(false,true);

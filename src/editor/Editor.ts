@@ -32,6 +32,8 @@ const TOOLS: [string, string, string][] = [
 ];
 const LIB: [string, string, string][] = [
   ['obj', 'Capture point', 'Gameplay'], ['v:rover', 'Rover spawn', 'Gameplay'], ['v:apc', 'APC spawn', 'Gameplay'], ['v:truck', 'Supply truck spawn', 'Gameplay'], ['v:tank', 'Tank spawn', 'Gameplay'], ['v:atv', 'ATV spawn', 'Gameplay'], ['v:medic', 'Medical transport spawn', 'Gameplay'], ['v:heli', 'Helicopter spawn', 'Gameplay'],
+  ['bastion','Bastion','Castle'], ['gatehouse','Gatehouse','Castle'], ['rampart','Rampart','Castle'], ['drawbridge','Bridge deck','Castle'],
+  ['aidpost','Medical post','Castle'], ['depotcrate','Supply chest','Castle'],
   ['house', 'House', 'Buildings'], ['ruin', 'Ruined house', 'Buildings'], ['tower', 'Watchtower', 'Buildings'], ['checkpoint', 'Checkpoint', 'Buildings'], ['tent', 'Tent', 'Buildings'], ['container', 'Container', 'Buildings'],
   ['chalet', 'Chalet', 'Buildings'], ['chapel', 'Chapel', 'Buildings'], ['hut', 'Stilt hut', 'Buildings'], ['bunker', 'Concrete bunker', 'Buildings'],
   ['cooling', 'Cooling tower', 'Landmarks'], ['pylon', 'Power pylon', 'Landmarks'], ['tank', 'Storage tank', 'Landmarks'], ['crane', 'Harbour crane', 'Landmarks'], ['lighthouse', 'Lighthouse', 'Landmarks'], ['statue', 'Statue', 'Landmarks'], ['fountain', 'Fountain', 'Landmarks'], ['arch', 'Monumental arch', 'Landmarks'], ['boat', 'Moored boat', 'Landmarks'],
@@ -454,7 +456,7 @@ export class Editor {
       else { ctx.beginPath(); ctx.arc(q[0], q[1], 10, 0, 7); ctx.fill(); ctx.stroke(); }
       ctx.fillStyle = col; ctx.fillText(text, q[0], q[1] + 0.5);
     };
-    const near = this.cam.dist < 380;
+    const near = this.cam.dist < (d.props.length>40 ? 85 : 380);
     d.props.forEach((p, i) => {
       const on = isSel('prop', i);
       if (p.x2 !== undefined) this.path([[p.x, p.z], [p.x2, p.z2!]], on ? '#fff' : 'rgba(200,210,215,0.9)', on ? 3 : 2);
@@ -512,7 +514,7 @@ export class Editor {
       hier += `<h4>${names[k]} <span style="opacity:.6">${its.length}</span></h4><div class="ed-list">${its.slice(0, 60).map((x) => `<button data-ed="sel" data-k="${x.kind}" data-i="${x.i}" ${x.j !== undefined ? `data-j="${x.j}"` : ''} class="${s && s.kind === x.kind && s.i === x.i ? 'on' : ''}">${esc(x.label)}</button>`).join('')}${its.length > 60 ? `<div style="color:var(--dim)">…and ${its.length - 60} more</div>` : ''}</div>`;
     }
     this.el.querySelector('#edLeft')!.innerHTML = `<h4>Validation</h4>${v.errors.map((e) => `<div class="ed-err">✕ ${esc(e)}</div>`).join('')}${v.warnings.map((e) => { const mk = (v.marks ?? []).find((q) => q.msg === e); return mk ? `<div class="ed-warn ed-go" data-ed="goto" data-x="${mk.x}" data-z="${mk.z}" title="Click to go there">! ${esc(e)}</div>` : `<div class="ed-warn">! ${esc(e)}</div>`; }).join('')}${!v.errors.length ? `<div class="ed-ok">✓ ${v.warnings.length ? 'Playable' : 'Ready to play'}</div>` : ''}`
-      + `<h4>Asset library</h4>${['Gameplay', 'Buildings', 'Cover', 'Ground'].map((gname) => `<div style="color:var(--dim);margin:5px 0 3px">${gname}</div><div class="ed-list">${LIB.filter((l) => l[2] === gname).map(([id, name]) => `<button data-ed="asset" data-v="${id}" class="${this.tool === 'place' && this.asset === id ? 'on' : ''}">${name}</button>`).join('')}</div>`).join('')}`
+      + `<h4>Asset library</h4>${['Gameplay','Castle', 'Buildings','Landmarks', 'Cover', 'Ground'].map((gname) => `<div style="color:var(--dim);margin:5px 0 3px">${gname}</div><div class="ed-list">${LIB.filter((l) => l[2] === gname).map(([id, name]) => `<button data-ed="asset" data-v="${id}" class="${this.tool === 'place' && this.asset === id ? 'on' : ''}">${name}</button>`).join('')}</div>`).join('')}`
       + `<h4 style="margin-top:14px">Hierarchy</h4>${hier}`;
   }
   private fields(): { title: string; f: Field[] }[] {
@@ -528,14 +530,18 @@ export class Editor {
       switch (s.kind) {
         case 'hq': return [{ title: `Headquarters ${s.i + 1}`, f: pos(o) }];
         case 'obj': return [{ title: 'Capture point ' + o.id, f: [{ label: 'Name', type: 'text', get: () => o.name, set: (v) => { o.name = clean(v, 30) || o.id; } }, ...pos(o), n('Radius', o, 'r', 1, 12, 40),
-          { label: 'Site', type: 'select', opts: ['outpost', 'farm', 'radio', 'village', 'bridge', 'depot', 'compound', 'blocks', 'ruins', 'plant', 'harbour', 'temple', 'plaza', 'lodge'], get: () => o.site ?? 'outpost', set: (v) => { o.site = v; } },
+          { label: 'Site', type: 'select', opts: ['court','outpost', 'farm', 'radio', 'village', 'bridge', 'depot', 'compound', 'blocks', 'ruins', 'plant', 'harbour', 'temple', 'plaza', 'lodge'], get: () => o.site ?? 'outpost', set: (v) => { o.site = v; } },
           { label: 'Raise (hilltop)', get: () => o.raise ?? 0, set: (v) => { const r = Math.max(0, Math.min(30, +v || 0)); if (r) o.raise = r; else delete o.raise; }, step: 1 },
           { label: 'King of the Hill point', type: 'check', get: () => d.koth === s.i, set: (v) => { if (v) d.koth = s.i; } }] }];
         case 'prop': {
           const f: Field[] = [{ label: 'Type', type: 'select', opts: LIB.filter((l) => !l[0].includes(':') && l[0] !== 'obj' && l[0] !== 'field' && LINE.has(l[0]) === LINE.has(o.k)).map((l) => l[0]), get: () => o.k, set: (v) => { o.k = v; } }, ...pos(o)];
           if (o.x2 !== undefined) f.push(n('End X', o, 'x2', 1, -288, 288), n('End Z', o, 'z2', 1, -288, 288)); else f.push(deg('Rotation (°)', o));
           if (o.w !== undefined) f.push(n('Width', o, 'w', 0.5, 3, 20), n('Depth', o, 'd', 0.5, 3, 20));
-          else if (o.x2 === undefined) f.push({ label: 'Scale', get: () => o.s ?? 1, set: (v) => { o.s = Math.max(0.3, Math.min(6, +v || 1)); }, step: 0.1 });
+          else if (o.k==='gatehouse' || o.k==='rampart') {
+            const states=['Intact','Damaged','Partial','Destroyed'];
+            f.push({label:'Initial damage',type:'select',opts:states,get:()=>states[o.damage??0],set:v=>{o.damage=Math.max(0,states.indexOf(v));}});
+          }
+          else if (o.x2 === undefined && !['bastion','drawbridge','aidpost','depotcrate'].includes(o.k)) f.push({ label: 'Scale', get: () => o.s ?? 1, set: (v) => { o.s = Math.max(0.3, Math.min(6, +v || 1)); }, step: 0.1 });
           return [{ title: 'Asset', f }];
         }
         case 'spawn': return [{ title: 'Vehicle spawn', f: [{ label: 'Vehicle', type: 'select', opts: ['rover', 'apc', 'truck', 'tank', 'atv', 'medic', 'heli', 'boat'], get: () => o.type, set: (v) => { o.type = v; } }, { label: 'Team', type: 'select', opts: ['1', '2'], get: () => String(o.team + 1), set: (v) => { o.team = v === '2' ? 1 : 0; } }, ...pos(o), deg('Facing (°)', o)] }];

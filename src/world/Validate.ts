@@ -7,7 +7,7 @@ import { MAP_HALF } from './Layout';
 export interface Validation { errors: string[]; warnings: string[]; marks?: { x: number; z: number; level: 'error' | 'warning'; msg: string }[]; }
 
 /** Rough radius each asset occupies on the ground, in metres (0 = nothing to collide with). */
-export const FOOT: Record<string, number> = { house: 5, ruin: 5, tower: 3, checkpoint: 5, tent: 3.5, container: 4, barrier: 2, crates: 2.2, barrels: 1.6, wreck: 3.5, rocks: 3, 'v:rover': 3.5, 'v:atv': 2.5, 'v:medic': 4, 'v:truck': 5, 'v:apc': 5, 'v:tank': 5.5, 'v:heli': 8, 'v:boat': 5 };
+export const FOOT: Record<string, number> = { bastion:4.4, gatehouse:4.8, rampart:3, drawbridge:3.7, aidpost:3.5, depotcrate:1.25, house: 5, ruin: 5, tower: 3, checkpoint: 5, tent: 3.5, container: 4, barrier: 2, crates: 2.2, barrels: 1.6, wreck: 3.5, rocks: 3, 'v:rover': 3.5, 'v:atv': 2.5, 'v:medic': 4, 'v:truck': 5, 'v:apc': 5, 'v:tank': 5.5, 'v:heli': 8, 'v:boat': 5 };
 
 /**
  * Why an asset should not go at (x, z): water, slope or something already standing there. Empty string when the spot is fine.
@@ -25,6 +25,9 @@ export function placementIssue(def: MapDef, asset: string, x: number, z: number,
   for (let i = 0; i < def.props.length; i++) {
     const p = def.props[i], pr = FOOT[p.k] ?? 0;
     if (!pr || p.x2 !== undefined || (ignore?.kind === 'prop' && ignore.i === i)) continue;
+    // A bridge deck meets the shallow face of the gate, inside its circular placement radius.
+    if ((p.k==='gatehouse' && asset==='drawbridge' || p.k==='drawbridge' && asset==='gatehouse') &&
+        Math.abs((p.x-x)*Math.sin(p.yaw??0)+(p.z-z)*Math.cos(p.yaw??0))>=4.95) continue;
     if (Math.hypot(p.x - x, p.z - z) < (r + pr) * 0.8) return `Overlaps the ${p.k} already here.`;
   }
   const sp = def.spawns ?? [];
