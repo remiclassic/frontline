@@ -84,6 +84,7 @@ export class Editor {
   private dirtyT = -1;
   private draft: number[][] | null = null;
   private mouse = { x: 0, z: 0, ok: false, sx: 0, sy: 0 };
+  private touchCamera = '';
   private drag: { mode: 'move' | 'pan' | 'orbit'; sx: number; sy: number; moved: boolean; snap: string; ox: number; oz: number; group: { s: Sel; x: number; z: number }[] } | null = null;
   /** a brush stroke in progress: terrain, paint or vegetation */
   private stroke: { tool: string; snap: string; lx: number; lz: number; target: number; rect: [number, number, number, number] | null; t: number; n: number } | null = null;
@@ -115,9 +116,26 @@ export class Editor {
     this.doc.onChange = () => { this.dirtyT = 0.3; this.renderAll(); };
     this.el.addEventListener('click', (e) => this.onClick(e));
     this.el.addEventListener('change', (e) => this.onChange(e));
-    this.cv.addEventListener('mousedown', (e) => this.onDown(e));
-    window.addEventListener('mousemove', (e) => this.onMove(e));
-    window.addEventListener('mouseup', () => this.onUp());
+    if (this.g.input.touchMode) {
+      const nav = document.createElement('nav');
+      nav.id = 'edTouch';
+      for (const [action, text] of Object.entries({ left:'Objects', right:'Details', pan:'Pan', orbit:'Orbit', in:'＋', out:'−', exit:'Exit' })) {
+        const button = document.createElement('button');
+        button.textContent = text;
+        button.dataset.ed = action === 'exit' ? action : 'touch-' + action;
+        nav.append(button);
+      }
+      this.el.querySelector('#edModal')!.before(nav);
+    }
+    this.cv.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary) return;
+      if (e.isTrusted) this.cv.setPointerCapture(e.pointerId);
+      this.onDown(e);
+    });
+    window.addEventListener('pointermove', (e) => { if (e.isPrimary) this.onMove(e); });
+    for (const event of ['pointerup','pointercancel'] as const) {
+      window.addEventListener(event, (e) => { if (e.isPrimary) this.onUp(); });
+    }
     this.cv.addEventListener('dblclick', () => this.finishRoad());
     this.cv.addEventListener('wheel', (e) => { e.preventDefault(); this.cam.dist = Math.max(30, Math.min(620, this.cam.dist * (e.deltaY > 0 ? 1.12 : 0.89))); }, { passive: false });
     this.cv.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -239,8 +257,8 @@ export class Editor {
     (document.activeElement as HTMLElement | null)?.blur?.();
     this.doc.status = '';
     const base = { sx: e.clientX, sy: e.clientY, moved: false, snap: '', ox: 0, oz: 0, group: [] as { s: Sel; x: number; z: number }[] };
-    if (e.button === 2) { this.drag = { ...base, mode: 'pan' }; return; }
-    if (e.button === 1 || e.altKey) { e.preventDefault(); this.drag = { ...base, mode: 'orbit' }; return; }
+    if (e.button === 2 || this.touchCamera === 'pan') { this.drag = { ...base, mode: 'pan' }; return; }
+    if (e.button === 1 || e.altKey || this.touchCamera === 'orbit') { e.preventDefault(); this.drag = { ...base, mode: 'orbit' }; return; }
     if (e.button !== 0) return;
     const p = this.pick(e.clientX, e.clientY);
     if (this.tool === 'select') {
@@ -604,7 +622,19 @@ export class Editor {
     const a = b.dataset.ed!, s = this.sel, d = this.doc;
     d.status = '';
     switch (a) {
-      case 'tool': this.tool = b.dataset.v!; this.draft = null; this.renderAll(); break;
+      case 'touch-left': case 'touch-right': {
+        const panel = a.slice(6);
+        this.el.dataset.panel = this.el.dataset.panel === panel ? '' : panel;
+        return;
+      }
+      case 'touch-in': case 'touch-out':
+        this.cam.dist = Math.max(30, Math.min(620, this.cam.dist * (a === 'touch-in' ? 0.75 : 1.33)));
+        return;
+      case 'touch-pan': case 'touch-orbit':
+        this.touchCamera = this.touchCamera === a.slice(6) ? '' : a.slice(6);
+        this.el.dataset.camera = this.touchCamera;
+        return;
+      case 'tool': this.el.dataset.camera = this.touchCamera = ''; this.tool = b.dataset.v!; this.draft = null; this.renderAll(); break;
       case 'asset': this.tool = 'place'; this.asset = b.dataset.v!; this.renderAll(); break;
       case 'undo': d.undo(); break;
       case 'redo': d.redo(); break;

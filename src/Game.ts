@@ -166,7 +166,10 @@ export class Game {
     prog(0.92, 'Compiling shaders'); await nextFrame();
     this.ui = new UI(this);
     this.access = new Access(this);
-    if (this.input.touchMode) this.touch = new TouchControls(this);
+    if (this.input.touchMode) {
+      this.touch = new TouchControls(this);
+      this.access.apply();
+    }
     this.ui.setLoading(0.95, 'Compiling shaders');
     this.setMenuCamera(0);
     // pre-compiling is an optimisation only: never let it hold the game on the loading screen (it can stall under WebGL 2)
@@ -994,7 +997,7 @@ export class Game {
       else if (!wantRadial && ui.radialOpen) this.radialPick(ui.setRadial(false));
       if (ui.radialOpen) ui.radialMove(inp.mouseDX, inp.mouseDY);
       pc.lookFrozen = ui.radialOpen || ui.mapOpen;
-      const wantScore = inp.down('Tab');
+      const wantScore = inp.down('Tab') || !!this.touch?.scoreVisible;
       if (wantScore !== ui.scoreOpen) ui.setScoreboard(wantScore);
       m.update(dt);
       pc.update(dt);

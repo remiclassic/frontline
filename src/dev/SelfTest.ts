@@ -130,18 +130,20 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     const ed = g.editor!;
     need((g.state as string) === 'editor' && ed, 'editor did not open');
     const cv = document.getElementById('edCv')!;
-    const ev = (type: string, x: number, y: number) => (type === 'mousedown' ? cv : window).dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true }));
+    const ev = (type: string, x: number, y: number) => (type === 'pointerdown' ? cv : window).dispatchEvent(
+      new PointerEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true, isPrimary: true, pointerType: g.touch ? 'touch' : 'mouse' })
+    );
     ed.tool = 'raise'; ed.brush.r = 30; ed.brush.h = 10;
     // open ground: capture sites and headquarters are kept level whatever the brush does
     (ed as any).cam.x = 70; (ed as any).cam.z = 150; (ed as any).cam.dist = 200; step(2);
     const cx = Math.round(innerWidth / 2), cy = Math.round(innerHeight / 2);
-    ev('mousemove', cx, cy); step(1);
+    ev('pointermove', cx, cy); step(1);
     const p0 = (ed as any).pick(cx, cy) as { x: number; z: number } | null;
     need(p0, 'cursor is not over the terrain');
     const h0 = g.terrain.heightAt(p0!.x, p0!.z);
-    ev('mousedown', cx, cy); for (let i = 0; i < 40; i++) { ev('mousemove', cx + i, cy); step(1); }
+    ev('pointerdown', cx, cy); for (let i = 0; i < 40; i++) { ev('pointermove', cx + i, cy); step(1); }
     const live = g.terrain.heightAt(p0!.x, p0!.z);
-    ev('mouseup', cx + 40, cy); step(40);
+    ev('pointerup', cx + 40, cy); step(40);
     need(live > h0 + 2, `stroke raised the ground only ${(live - h0).toFixed(2)} m`);
     need(ed.def.terrain.sculpt, 'sculpt layer was not stored');
     need(ed.doc.undoLabels[ed.doc.undoLabels.length - 1] === 'raise terrain', 'stroke is not one labelled undo step');

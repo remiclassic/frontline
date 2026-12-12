@@ -8,10 +8,28 @@ import type { Game } from '../Game';
  */
 interface Btn { id: string; label: string; key?: string; mouse?: number; drag?: boolean; cls?: string; act?: () => void }
 
-const STICK_R = 56;
+const icons: Record<string,string> = {
+  fire: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>',
+  aim: '<path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5"/><circle cx="12" cy="12" r="4"/>',
+  reload: '<path d="M5 9a8 8 0 1 1 0 7M4 4v6h6"/>',
+  jump: '<path d="M5 11l7-7 7 7m-7-6v12M5 20h14"/>',
+  crouch: '<circle cx="14" cy="5" r="2"/><path d="M11 9l-5 6 8 1 3 5M11 9l4 4h5M7 15l-3 6"/>',
+  orders: '<path d="M5 21V4l7-2 7 3v10l-7-3-7 2"/>',
+  morebtn: '<path stroke-width="3.5" d="M5 12h.1m6.9 0h.1m6.9 0h.1"/>',
+  pause: '<path stroke-width="3.5" d="M8 5v14m8-14v14"/>',
+  full: '<path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/>',
+  swap: '<path d="M3 8h17l-4-4m5 12H4l4 4"/>',
+};
+function buttonContent(id:string, label:string) {
+  const icon = icons[id];
+  if (!icon) return label;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg><span>${label}</span>`;
+}
+
+export function stickRadius(height:number) { return Math.max(36,Math.min(56,height*0.135)); }
 
 /** keys named in prompts that have no button of their own on the main pad: they get one beside the prompt */
-const CTX: Record<string, [string, string]> = { K: ['KeyK', 'BANDAGE'], J: ['KeyJ', 'DRAG'], B: ['KeyB', 'BUILD'], L: ['KeyL', 'PASSENGERS OUT'], X: ['KeyX', 'SWITCH SEAT'], U: ['KeyU', 'TAKE DOWN'] };
+const CTX: Record<string, [string, string]> = { E: ['KeyE','USE'], F: ['KeyF','REVIVE · FIX'], K: ['KeyK', 'BANDAGE'], J: ['KeyJ', 'DRAG'], B: ['KeyB', 'BUILD'], L: ['KeyL', 'PASSENGERS OUT'], X: ['KeyX', 'SWITCH SEAT'], U: ['KeyU', 'TAKE DOWN'] };
 /** key names in prompts and tips → the touch button that does the same */
 const WORDS: [RegExp, string][] = [
   [/\[E\]/g, '[USE]'], [/\[F\]/g, '[REVIVE · FIX]'], [/\[Q\]/g, '[ORDERS]'], [/\[K\]/g, '[BANDAGE]'], [/\[J\]/g, '[DRAG]'], [/\[B\]/g, '[BUILD]'],
@@ -27,12 +45,32 @@ const WORDS: [RegExp, string][] = [
 ];
 export function touchWords(s: string) { for (const [a, b] of WORDS) s = s.replace(a, b); return s; }
 
+// Keep drill steps in sync with the touch labels, including actions in More.
+const drillLabels: Record<string,string> = {
+  move:'Drag the left stick', sprint:'Push the stick fully forward', crouch:'Tap Crouch',
+  prone:'Open ••• and tap Prone', jump:'Tap Jump', lean:'Stand up and hold Lean in •••',
+  ads:'Hold Aim', fire:'Tap Fire', reload:'Tap Reload', switch:'Tap Swap beside the ammo count',
+  inspect:'Tap Inspect in •••', grenade:'Tap Frag', smoke:'Tap Smoke in •••',
+  fireMode:'Tap Fire Mode in •••', freeLook:'Hold Free Look in ••• and drag', wheel:'Tap Swap',
+  order:'Hold Orders and slide', map:'Tap the mini-map', mapOrder:'Tap an objective on the map',
+  rally:'Tap Rally Point in •••', revive:'Hold Revive · Fix', bandage:'Hold Bandage in •••',
+  bandageMate:'Face your teammate and hold Bandage', stabilise:'Hold Revive · Fix beside your teammate',
+  dragStart:'Tap Drag', drag:'Move 8 m and tap Drag again', optic:'Select the optic and hold Aim',
+  spot:'Tap Spot in •••', ping:'Tap Spot in •••', scope:'Hold Aim', enter:'Tap Use',
+  enterTruck:'Tap Use beside the truck', fob:'Tap Build near the truck', supply:'Tap Build to unload supplies',
+  seat:'Tap Camera', exit:'Stop and tap Exit', enterHeli:'Tap Use beside the helicopter',
+  enterBoat:'Push the stick forward', editorTest:'Tap Playtest in the toolbar',
+};
+export function touchDrill(flag:string, text:string) {
+  return drillLabels[flag] ?? text.replace('left mouse','Fire').replace('right mouse','Aim');
+}
+
 export function touchWanted(): boolean {
   const q = new URLSearchParams(location.search);
   if (q.has('touch')) return true;
   if (q.has('notouch')) return false;
   const mm = (s: string) => typeof matchMedia === 'function' && matchMedia(s).matches;
-  return mm('(pointer: coarse)') && !mm('(any-pointer: fine)');
+  return mm('(pointer: coarse)');
 }
 
 export class TouchControls {
@@ -47,7 +85,13 @@ export class TouchControls {
   private shown = '';
   private ctx: HTMLElement;
   private ctxKeys = '';
-  private askedFull = false;
+  private autoFull = true;
+  private requesting = false;
+  private radius = 48;
+  private lastPrompt = '';
+  scoreVisible = false;
+  private heldContext = '';
+  private scaleFactor = 1;
 
   constructor(private g: Game) {
     document.body.classList.add('touch');
@@ -57,26 +101,30 @@ export class TouchControls {
       { id: 'jump', label: 'JUMP', key: 'Space' },
       { id: 'reload', label: 'RELOAD', key: 'KeyR' },
       { id: 'crouch', label: 'CROUCH', key: 'KeyC' },
-      { id: 'prone', label: 'PRONE', key: 'KeyH' },
-      { id: 'nade', label: 'GRENADE', key: 'KeyG' },
+      { id: 'nade', label: 'FRAG', key: 'KeyG' },
       { id: 'swap', label: 'SWAP', act: () => { this.g.input.wheel += 1; } },
       { id: 'use', label: 'USE', key: 'KeyE' },
-      { id: 'act', label: 'REVIVE · FIX', key: 'KeyF' },
+      { id: 'full', label: 'Fullscreen', cls: 'top' },
       { id: 'orders', label: 'ORDERS', key: 'KeyQ', drag: true },
       { id: 'down', label: 'DOWN', key: 'ControlLeft' },
       { id: 'pause', label: 'Ⅱ', act: () => this.g.pause(), cls: 'top' },
       { id: 'map', label: 'MAP', key: 'KeyM', cls: 'top' },
-      { id: 'score', label: 'SCORE', key: 'Tab', cls: 'top' },
       { id: 'morebtn', label: '•••', act: () => this.more.classList.toggle('show'), cls: 'top' },
+      { id: 'closescore', label: 'CLOSE SCORE', act: () => { this.scoreVisible = false; }, cls: 'top' },
       { id: 'closemap', label: 'CLOSE MAP', key: 'KeyM', cls: 'top wide' },
     ];
     const MORE: Btn[] = [
+      { id: 'm-score', label: 'SCORE', act: () => { this.scoreVisible = true; } }, { id: 'm-prone', label: 'PRONE', key: 'KeyH' },
+      { id: 'm-use', label: 'USE', key: 'KeyE' }, { id: 'm-act', label: 'REVIVE · FIX', key: 'KeyF' },
       { id: 'm-bandage', label: 'BANDAGE (HOLD)', key: 'KeyK' }, { id: 'm-smoke', label: 'SMOKE', key: 'KeyT' },
       { id: 'm-build', label: 'BUILD', key: 'KeyB' }, { id: 'm-rally', label: 'RALLY POINT', key: 'KeyV' },
       { id: 'm-spot', label: 'SPOT', key: 'KeyY' }, { id: 'm-mode', label: 'FIRE MODE', key: 'KeyN' },
       { id: 'm-drag', label: 'DRAG CASUALTY', key: 'KeyJ' }, { id: 'm-down', label: 'TAKE DOWN (HOLD)', key: 'KeyU' },
       { id: 'm-seat', label: 'SWITCH SEAT', key: 'KeyX' }, { id: 'm-out', label: 'PASSENGERS OUT', key: 'KeyL' },
       { id: 'm-cmd', label: 'COMMAND POST', key: 'KeyO' },
+      { id:'m-prev', label:'PREV DRILL', key:'PageUp' }, { id:'m-next', label:'NEXT DRILL', key:'PageDown' },
+      { id:'m-travel', label:'DRILL AREA', key:'Home' }, { id:'m-lean', label:'LEAN', key:'KeyZ' },
+      { id:'m-inspect', label:'INSPECT', key:'KeyI' }, { id:'m-look', label:'FREE LOOK', key:'AltLeft', drag:true },
     ];
     this.root = document.createElement('div');
     this.root.id = 'touch';
@@ -89,7 +137,9 @@ export class TouchControls {
     const make = (b: Btn, parent: HTMLElement) => {
       const el = document.createElement('div');
       el.className = `t-btn t-${b.id} ${b.cls ?? ''}`;
-      el.textContent = b.label;
+      el.innerHTML = buttonContent(b.id,b.label);
+      el.setAttribute('role','button');
+      el.setAttribute('aria-label',b.id === 'pause' ? 'Pause' : b.id === 'morebtn' ? 'More actions' : b.label);
       el.dataset.tb = b.id;
       parent.appendChild(el);
       this.btns.set(b.id, el);
@@ -104,47 +154,107 @@ export class TouchControls {
     this.rotate.innerHTML = '<div><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M50 40a18 18 0 0 1-14 14" fill="none" stroke="currentColor" stroke-width="3"/><path d="M36 50l0 6 6-2" fill="none" stroke="currentColor" stroke-width="3"/></svg><b>TURN YOUR DEVICE SIDEWAYS</b><i>Frontline plays in landscape.</i></div>';
     document.body.appendChild(this.rotate);
 
+    // Separate pinned actions from content that needs to scroll on short screens.
+    const right = document.querySelector('#deploy .dep-right')!;
+    const list = document.createElement('div');
+    list.className = 'dep-scroll';
+    for (const child of Array.from(right.children)) if (child.id !== 'deployBtn') list.append(child);
+    right.prepend(list);
+    const side = document.querySelector('.map-side')!;
+    side.querySelector('p')!.textContent = 'Tap an objective to send your squad. Drag to pan when zoomed in.';
+    side.querySelector('p:nth-of-type(2)')!.remove();
+    side.querySelector('p:last-child')!.remove();
+    side.querySelector('h3')!.after(document.querySelector('#mapOverlay .maptools')!);
+    side.querySelector('.maptools')!.after(document.getElementById('squad')!);
+    for (const tools of document.querySelectorAll('.maptools')) {
+      const filters = document.createElement('details');
+      filters.innerHTML = '<summary>Map layers</summary>';
+      filters.append(tools.querySelector('.mt-row')!);
+      tools.append(filters);
+    }
+    document.querySelector('#command .dep-right')!.prepend(document.querySelector('#command .maptools')!);
+    for (const [action, name] of Object.entries({ handback:'Reset orders', squads:'Squads', leave:'Return' })) {
+      document.querySelector('#command [data-cmd="' + action + '"]')!.textContent = name;
+    }
     const opt = { passive: false } as AddEventListenerOptions;
     this.root.addEventListener('touchstart', (e) => this.start(e, all), opt);
     this.root.addEventListener('touchmove', (e) => this.move(e), opt);
     this.root.addEventListener('touchend', (e) => this.end(e), opt);
     this.root.addEventListener('touchcancel', (e) => this.end(e), opt);
-    // the first tap anywhere asks for fullscreen and a landscape lock (Android); iPhones ignore both and rely on the prompt
-    const full = () => { if (!this.askedFull) { this.askedFull = true; this.fullscreen(); } };
-    window.addEventListener('touchend', full, { passive: true });
+    // Request only during user activation. Rotation itself cannot grant fullscreen.
+    const enter = (e:Event) => {
+      if (!e.isTrusted) return;
+      const target = e.target as Element;
+      if (target.closest('[data-act="fullscreen"]')) return;
+      if (target.closest('.t-full, #rotate button') || (this.autoFull && !this.portrait)) {
+        this.autoFull = false;
+        void this.fullscreen();
+      }
+    };
+    window.addEventListener('click',enter,true);
+    this.root.addEventListener('touchend',enter,{passive:true});
+    this.rotate.querySelector('div')!.insertAdjacentHTML('beforeend','<button class="btn primary">Play fullscreen</button>');
     const orient = () => this.orient();
+    document.addEventListener('fullscreenchange',orient);
+    document.addEventListener('webkitfullscreenchange',orient);
+    window.visualViewport?.addEventListener('resize',orient);
+    window.addEventListener('blur',()=>this.releaseAll());
     window.addEventListener('resize', orient);
     screen.orientation?.addEventListener?.('change', orient);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.g.pause(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.releaseAll(); this.g.pause(); } });
     const give = document.querySelector('#downed small');
     if (give) give.textContent = 'HOLD GIVE UP TO REDEPLOY';
-    this.scale();
     this.orient();
   }
 
   /** Fullscreen and landscape lock where the browser allows them (both need a tap first). */
-  fullscreen() {
+  private get full() {
+    return !!(document.fullscreenElement || (document as Document & {webkitFullscreenElement?:Element}).webkitFullscreenElement ||
+      matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches);
+  }
+
+  async fullscreen() {
+    this.autoFull = false;
+    if (this.requesting || this.full) return;
+    this.requesting = true;
     const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
     try {
-      const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : (el.webkitRequestFullscreen?.(), null);
-      const lock = () => { try { const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }; o.lock?.('landscape').catch(() => {}); } catch { /* not supported */ } };
-      if (p && p.then) p.then(lock, () => {}); else lock();
-    } catch { /* not supported */ }
+      if (el.requestFullscreen) await el.requestFullscreen({navigationUI:'hide'});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      else throw new Error('Unsupported');
+      const orientation = screen.orientation as ScreenOrientation & {lock?: (mode:string)=>Promise<void>};
+      await orientation?.lock?.('landscape').catch(()=>{});
+    } catch {
+      const hint = 'Fullscreen unavailable · try Add to Home Screen';
+      this.g.ui.note(hint);
+      const notes = document.getElementById('menuNotes');
+      if (notes && this.g.compat.level !== 'unsupported') notes.textContent = hint;
+    } finally {
+      this.requesting = false;
+      document.body.classList.toggle('mobile-full', this.full);
+    }
   }
 
   get portrait() { return innerHeight > innerWidth; }
   private orient() {
+    document.body.classList.toggle('mobile-full',this.full);
     this.rotate.classList.toggle('show', this.portrait);
+    if (this.portrait && !this.full) this.autoFull = true;
+    this.releaseAll();
     if (this.portrait && this.g.state === 'playing') this.g.pause();
     this.scale();
   }
-  /** Menus and the HUD were laid out for 1280 × 720: shrink them to fit a phone held sideways. */
+  /** Scale legacy overlays and size the movement stick independently. */
   scale() {
-    const z = Math.max(0.55, Math.min(1, innerWidth / 1180, innerHeight / 620));
+    const z = Math.max(0.55, Math.min(1, innerWidth / 1060, innerHeight / 540));
+    this.radius = stickRadius(innerHeight);
+    this.root.style.setProperty('--stick-r',this.radius+'px');
+    this.scaleFactor = z;
     document.documentElement.style.setProperty('--tz', z.toFixed(3));
+    document.documentElement.style.setProperty('--wheel-scale', String(Math.min(1, innerHeight / 376)));
     this.g.access?.apply();
   }
-  get zoom() { return Number(getComputedStyle(document.documentElement).getPropertyValue('--tz')) || 1; }
+  get zoom() { return this.scaleFactor; }
 
   private start(e: TouchEvent, all: Map<string, Btn>) {
     e.preventDefault();
@@ -155,6 +265,7 @@ export class TouchControls {
         const b = all.get(el.dataset.tb!) ?? this.ctxBtn(el.dataset.tb!);
         el.classList.add('on');
         this.fingers.set(t.identifier, { kind: 'btn', x: t.clientX, y: t.clientY, ox: t.clientX, oy: t.clientY, btn: b, el });
+        if (b.id.startsWith('ctx-')) this.heldContext += b.id.slice(4);
         if (b.act) b.act();
         else if (b.mouse !== undefined) inp.setButton(b.mouse, true);
         else if (b.key) inp.press(b.key);
@@ -186,12 +297,12 @@ export class TouchControls {
       if (f.kind === 'stick') {
         let sx = f.x - f.ox, sy = f.y - f.oy;
         const l = Math.hypot(sx, sy);
-        if (l > STICK_R) { sx *= STICK_R / l; sy *= STICK_R / l; }
+        if (l > this.radius) { sx *= this.radius / l; sy *= this.radius / l; }
         this.knob.style.transform = `translate(${sx}px, ${sy}px)`;
         const dz = (v: number) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86);
-        inp.moveX = dz(sx / STICK_R); inp.moveY = dz(-sy / STICK_R);
+        inp.moveX = dz(sx / this.radius); inp.moveY = dz(-sy / this.radius);
         // push the stick right to the edge (mostly forward) to sprint
-        const sprint = l > STICK_R * 1.15 && -sy > Math.abs(sx);
+        const sprint = l > this.radius * 1.15 && -sy > Math.abs(sx);
         if (sprint) inp.press('ShiftLeft'); else inp.release('ShiftLeft');
       } else if (f.kind === 'look' || f.btn?.drag) inp.addLook(dx * k, dy * k);
     }
@@ -206,6 +317,7 @@ export class TouchControls {
       this.fingers.delete(t.identifier);
       if (f.kind === 'stick') { inp.moveX = inp.moveY = 0; inp.release('ShiftLeft'); this.stick.classList.remove('on'); }
       else if (f.kind === 'btn' && f.btn) {
+        if (f.btn.id.startsWith('ctx-')) this.heldContext = this.heldContext.replace(f.btn.id.slice(4),'');
         f.el?.classList.remove('on');
         if (f.btn.mouse !== undefined) inp.setButton(f.btn.mouse, false);
         else if (f.btn.key) inp.release(f.btn.key);
@@ -223,6 +335,7 @@ export class TouchControls {
       if (f.btn?.mouse !== undefined) inp.setButton(f.btn.mouse, false);
       else if (f.btn?.key) inp.release(f.btn.key);
     }
+    this.heldContext = '';
     this.fingers.clear();
     inp.moveX = inp.moveY = 0; inp.release('ShiftLeft');
     this.stick.classList.remove('on');
@@ -234,28 +347,37 @@ export class TouchControls {
     const g = this.g, m = g.match, p = m?.player, inp = g.input;
     let mode = '';
     if (g.state === 'playing' && m && p) {
-      if (g.ui.mapOpen) mode = 'map';
+      if (g.ui.scoreOpen) mode = 'score';
+      else if (g.ui.mapOpen) mode = 'map';
       else if (!inp.active) mode = '';
       else if (p.state === 'down') mode = 'downed';
       else if (p.state !== 'alive') mode = '';
       else if (p.vehicle) mode = p.vehicle.spec.move === 'air' && p.seat === 0 ? 'air' : 'vehicle';
       else mode = 'foot';
     }
+    if (g.state !== 'playing') this.scoreVisible = false;
     if (mode !== this.shown) {
-      if (!mode || mode === 'map') this.releaseAll();
+      this.releaseAll();
       this.shown = mode;
-      this.root.className = mode ? 'show m-' + mode : '';
-      const v = p?.vehicle;
-      this.btns.get('use')!.textContent = mode === 'air' || mode === 'vehicle' ? 'EXIT' : 'USE';
-      this.btns.get('jump')!.textContent = mode === 'air' ? 'UP' : mode === 'vehicle' ? 'BRAKE' : mode === 'downed' ? 'GIVE UP (HOLD)' : 'JUMP';
-      this.btns.get('crouch')!.textContent = v ? 'CAMERA' : 'CROUCH';
+      this.root.className = mode ? 'show m-' + mode + (m?.opts.training ? ' training' : '') : '';
+      const label = (id:string,text:string) => {
+        const el = this.btns.get(id)!;
+        el.innerHTML = buttonContent(mode === 'foot' ? id : '',text);
+        el.setAttribute('aria-label',text);
+      };
+      label('use','EXIT');
+      label('jump',mode === 'air' ? 'UP' : mode === 'vehicle' ? 'BRAKE' : mode === 'downed' ? 'HOLD TO GIVE UP' : 'JUMP');
+      label('crouch',p?.vehicle ? 'CAMERA' : 'CROUCH');
     }
     // buttons for the drawer actions the current prompt mentions
-    const pr = mode && mode !== 'map' ? g.pc?.prompt ?? '' : '';
+    const pr = mode && mode !== 'score' && mode !== 'map' ? g.pc?.prompt ?? '' : '';
     // a button stays while a finger holds it (the prompt changes once the action starts: "Dressing the wound")
-    const held = [...this.fingers.values()].filter((f) => f.btn?.id.startsWith('ctx-')).map((f) => f.btn!.id.slice(4));
-    const keys = [...new Set([...held, ...[...pr.matchAll(/\[([A-Z])\]/g)].map((x) => x[1]).filter((k) => CTX[k])])].sort().join('');
-    if (keys !== this.ctxKeys) {
+    const prompt = pr + '|' + this.heldContext + '|' + mode;
+    if (this.lastPrompt === prompt) return;
+    this.lastPrompt = prompt;
+    const keys = [...new Set([...this.heldContext, ...[...pr.matchAll(/\[([A-Z])\]/g)]
+      .map(x=>x[1]).filter(k=>CTX[k] && (k !== 'E' || mode === 'foot'))])].sort().join('');
+    if (!this.heldContext && keys !== this.ctxKeys) {
       this.ctxKeys = keys;
       this.ctx.innerHTML = [...keys].map((k) => `<div class="t-btn ctx" data-tb="ctx-${k}">${CTX[k][1]}</div>`).join('');
     }

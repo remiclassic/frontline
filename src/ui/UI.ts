@@ -9,6 +9,7 @@ import { ACTIONS, keyName, rebind } from '../core/Bindings';
 import { checkCompat } from '../core/Compat';
 import * as THREE from 'three/webgpu';
 import './style.css';
+import './mobile.css';
 import { ICON, EMBLEM } from './Icons';
 import { VERSION, VERSION_NAME } from '../version';
 import { DRILLS, DRILL_IDS } from '../core/Training';
@@ -44,7 +45,7 @@ function classPortrait(cls: ClassId) {
 const factionName = (id: FactionId) => WOODLAND ? CULTURE[id].name : FACTIONS[id].name;
 import { CommandUI, mapToolsHTML } from './CommandUI';
 import type { Game } from '../Game';
-import { touchWords } from './Touch';
+import { touchWords, touchDrill } from './Touch';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
@@ -101,6 +102,7 @@ const TEMPLATE = `
 <div id="loading" class="screen show"><h1>FRONTLINE</h1><div class="sub">TACTICAL BATTLEFIELD</div><div class="loadbar"><i id="loadBar"></i></div><div id="loadText">Initialising</div></div>
 <div id="menu" class="screen"><div class="menu-col">
   <div class="logo">${EMBLEM}<div><h1>FRONTLINE</h1><p>TACTICAL BATTLEFIELD</p></div></div>
+  <button class="mobile-expand ghost" data-act="fullscreen">⛶ Fullscreen</button>
   <nav>
     <button class="mbtn primary" data-act="play">${ICON.play}<span><b>QUICK PLAY</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
@@ -304,6 +306,11 @@ export class UI {
   menuNotes() {
     const c = this.game.compat, el = document.getElementById('menuNotes');
     if (!el) return;
+    if (this.game.input.touchMode && c.level !== 'unsupported') {
+      el.textContent = 'Left thumb to move  ·  Swipe on the right to look  ·  Tap the map for squad orders';
+      el.classList.add('show');
+      return;
+    }
     el.innerHTML = c.notes.length ? `<b>${c.level === 'unsupported' ? 'NOT SUPPORTED ON THIS DEVICE' : 'ABOUT THIS DEVICE'}</b>${c.notes.slice(0, 2).map((n) => `<span>${esc(n)}</span>`).join('')}${c.notes.length > 2 ? '<span>More under About &amp; Data.</span>' : ''}` : '';
     el.classList.toggle('show', c.notes.length > 0);
     el.classList.toggle('bad', c.level === 'unsupported');
@@ -345,7 +352,12 @@ export class UI {
       case 'spec-back': g.setSpectate(false); break;
       case 'spec-prev': g.spectateNext(-1); break;
       case 'spec-next': g.spectateNext(1); break;
-      case 'fullscreen': if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.(); break;
+      case 'fullscreen': {
+        if (document.fullscreenElement) void document.exitFullscreen().catch(()=>{});
+        else if (g.touch) void g.touch.fullscreen();
+        else void document.documentElement.requestFullscreen?.().catch(()=>this.note('Fullscreen unavailable'));
+        break;
+      }
       case 'resetCareer': g.career.reset(); g.settings.resetStats(); this.openModal('stats'); break;
       case 'training': this.openModal('training'); break;
       case 'drill': this.closeModal(); g.startTraining(el.dataset.v || undefined); if (g.drill?.drill.offline) this.openModal('training'); break;
@@ -396,6 +408,8 @@ export class UI {
   // ---------------------------------------------------------------- modals
 
   openModal(kind: string) {
+    if (kind !== this.modalKind) $('modalBox').scrollTop = 0;
+    $('modalBox').dataset.page = kind;
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
     const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
@@ -427,8 +441,8 @@ export class UI {
         `<div class="srow"><label>${label}</label><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${d[k]}"><output>${fmt(d[k] as number)}</output></div>`;
       const pct = (v: number) => Math.round(v * 100) + '%';
       const tog = (k: keyof SettingsData, label: string) => `<div class="srow"><label>${label}</label><div class="seg"><button data-act="tog" data-v="${k}" class="${d[k] ? 'on' : ''}">${d[k] ? 'On' : 'Off'}</button></div></div>`;
-      box.innerHTML = head('SETTINGS') + `<h3>Controls</h3>` + sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
-        + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + (this.game.touch ? sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2)) : '') + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
+      box.innerHTML = head('SETTINGS') + `<h3>Controls</h3>` + (g.touch ? sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2)) : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2))) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
+        + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + (g.touch ? sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)) : '') + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
         + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
         + `<h3 style="margin-top:14px">Graphics</h3><div class="srow"><label>Quality preset</label><div class="seg">${(['low', 'medium', 'high', 'ultra'] as Quality[]).map((q) => `<button data-act="q" data-v="${q}" class="${d.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>`
         + sl('renderScale', 'Render scale', 0.5, 1.25, 0.05, pct) + tog('dynRes', 'Dynamic resolution') + `<div class="srow"><label>Dynamic resolution aims for</label><div class="seg">${[30, 45, 60].map((f) => `<button data-act="dyntarget" data-v="${f}" class="${(d.dynTarget || 60) === f ? 'on' : ''}">${f} FPS</button>`).join('')}</div></div>` + `<div class="srow"><label>Drawn at</label><div class="seg"><small id="resNow">${(() => { const [w, h] = g.gr.renderSize(); return `${w} × ${h} pixels · device pixel ratio ${window.devicePixelRatio || 1}`; })()}</small></div></div>` + tog('dynWeather', 'Changing weather during battles') + tog('fxPost', 'Post-processing (colour grade)') + tog('fxBloom', 'Bloom <small>high and ultra</small>') + tog('fxAO', 'Ambient occlusion <small>ultra</small>') + tog('fxDetail', 'Surface detail, wet ground and snow cover') + tog('fxClouds', 'Cloud layer') + tog('fxWater', 'Animated water') + tog('showFps', 'FPS / frame-time display')
@@ -472,10 +486,14 @@ export class UI {
       this.saveMsg = '';
     } else if (kind === 'howto') {
       const K = (id: string) => keyName(d.binds[id] ?? id);
-      const keys: [string, string][] = [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
+      const keys: [string, string][] = g.touch ? [
+        ['Move', 'Drag left stick'], ['Sprint', 'Push all the way'], ['Look', 'Swipe right side'],
+        ['Squad orders', 'Hold Orders and slide'], ['Map', 'Tap mini-map'], ['More actions', 'Tap •••'],
+        ['Interact', 'Tap prompt button'], ['Pause', 'Tap Ⅱ'],
+      ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
         ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('KeyV')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
       box.innerHTML = head('HOW TO PLAY') + `<div class="keys">${keys.map(([a, b]) => `<div><span>${a}</span><kbd>${b}</kbd></div>`).join('')}</div>
-        <ul class="tips"><li><b>Capture and Hold:</b> stand inside an objective to capture it. Hold more objectives than the enemy to drain their tickets.</li>
+        ${g.touch ? '<ul class="tips"><li>Keep your left thumb on the stick and use the open space on the right to look around.</li><li>Follow the goal below the timer. Tap the map to see your squad and choose an objective.</li><li>Try Training from the main menu to practice at your own pace.</li></ul>' : `<ul class="tips"><li><b>Capture and Hold:</b> stand inside an objective to capture it. Hold more objectives than the enemy to drain their tickets.</li>
         <li>Every respawn costs your team a ticket. A team at zero tickets loses; when the timer ends the higher count wins.</li>
         <li>When your health reaches zero you are incapacitated. A friendly medic can revive you, saving the ticket.</li>
         <li>Hold <kbd>Q</kbd> and move the mouse to give your squad orders, or click an objective on the tactical map.</li>
@@ -489,7 +507,7 @@ export class UI {
         <li><b>Vehicles:</b> rovers and ATVs are fast, the APC and tank carry cannons, the medical transport heals and revives soldiers around it, the helicopter climbs with Space and descends with Ctrl, and the patrol boat only sails on water.</li>
         <li><b>Modes:</b> each mode has its own rules — the line under the timer always says what your team has to do next. Amber diamonds are optional objectives worth extra score.</li>
         <li><b>Controllers</b> work too: left stick moves, right stick looks, triggers aim and fire. Keys can be changed in Settings → Change key bindings.</li>
-        <li>Crouch with <kbd>C</kbd> if you prefer: <kbd>Ctrl</kbd>+<kbd>W</kbd> is a browser shortcut that the game can only intercept with a confirmation prompt.</li></ul>`;
+        <li>Crouch with <kbd>C</kbd> if you prefer: <kbd>Ctrl</kbd>+<kbd>W</kbd> is a browser shortcut that the game can only intercept with a confirmation prompt.</li></ul>`}`;
     } else if (kind === 'battle') {
       const b = g.battle;
       const seg = <K extends keyof BattleConfig>(k: K, label: string, opts: [string | number, string][]) =>
@@ -771,6 +789,12 @@ export class UI {
       <div class="statgrid c8">${st(Math.round(p.score), 'Score')}${st(p.kills, 'Kills')}${st(p.deaths, 'Deaths')}${st(kd, 'K / D')}${st(p.revives, 'Revives')}${st(p.captures, 'Captures')}${st(Math.round(p.leadership), 'Leadership')}${st(Math.round(p.logistics), 'Supplies')}</div>${xpHtml}
       ${this.ops.resultsBlock(m)}<div class="rsb" id="resSb"></div>
       <div class="acts"><button class="btn primary" data-act="again">${this.game.operation ? 'REPLAY' : 'PLAY AGAIN'}</button><button class="btn" data-act="menu">MAIN MENU</button></div>`;
+    if (this.game.touch) {
+      const results = $('results'), recap = document.createElement('div');
+      recap.className = 'recap';
+      while (results.children.length > 1) recap.append(results.firstElementChild!);
+      results.prepend(recap);
+    }
     this.drawScoreboard($('resSb'), m, 6);
   }
 
@@ -833,17 +857,20 @@ export class UI {
   private fast(dt: number, m: Match) {
     const g = this.game, p = m.player, pc = g.pc!, cam = g.gr.camera;
     const W = window.innerWidth, H = window.innerHeight;
+    const mobile = !!g.touch;
     const alive = p.state === 'alive';
     // compass
-    const heading = ((-pc.yaw * 180 / Math.PI) % 360 + 360) % 360;
-    $('compassStrip').style.transform = `translateX(${210 - (heading + 180) * 4}px)`;
-    for (let i = 0; i < this.cpips.length; i++) {
-      const o = m.objectives[i], el = this.cpips[i];
-      const b = Math.atan2(o.def.x - p.pos.x, -(o.def.z - p.pos.z)) * 180 / Math.PI;
-      let d = b - heading; d = ((d + 540) % 360) - 180;
-      el.style.display = Math.abs(d) < 50 && m.known(o, p.team) ? '' : 'none';
-      el.style.left = 210 + d * 4 + 'px';
-      el.style.color = o.owner < 0 ? COL.neutral : o.owner === p.team ? COL.friend : COL.enemy;
+    if (!mobile) {
+      const heading = ((-pc.yaw * 180 / Math.PI) % 360 + 360) % 360;
+      $('compassStrip').style.transform = `translateX(${210 - (heading + 180) * 4}px)`;
+      for (let i = 0; i < this.cpips.length; i++) {
+        const o = m.objectives[i], el = this.cpips[i];
+        const b = Math.atan2(o.def.x - p.pos.x, -(o.def.z - p.pos.z)) * 180 / Math.PI;
+        let d = b - heading; d = ((d + 540) % 360) - 180;
+        el.style.display = Math.abs(d) < 50 && m.known(o, p.team) ? '' : 'none';
+        el.style.left = 210 + d * 4 + 'px';
+        el.style.color = o.owner < 0 ? COL.neutral : o.owner === p.team ? COL.friend : COL.enemy;
+      }
     }
     // crosshair
     const ch = $('crosshair');
@@ -902,7 +929,10 @@ export class UI {
       let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
       const behind = v.z > 1;
       if (behind) { if (!edge) return null; sx = W - sx; sy = H - 60; }
-      if (edge) { sx = clamp(sx, 40, W - 40); sy = clamp(sy, 150, H - 130); }
+      if (edge && mobile) {
+        sx = clamp(sx, 20, W - 20);
+        sy = clamp(sy, 0.29*H, 0.68*H);
+      } else if (edge) { sx = clamp(sx, 40, W - 40); sy = clamp(sy, 150, H - 130); }
       else if (sx < -50 || sx > W + 50 || sy < -50 || sy > H + 50) return null;
       return [sx, sy];
     };
@@ -911,6 +941,10 @@ export class UI {
       if (!m.known(o, p.team)) { el.style.display = 'none'; continue; } else if (el.style.display === 'none') el.style.display = '';
       const s = proj(o.def.x, m.terrain.heightAt(o.def.x, o.def.z) + 11, o.def.z, true)!;
       const d = Math.hypot(o.def.x - p.pos.x, o.def.z - p.pos.z);
+      if (mobile && (d < o.def.r || (Math.abs(s[0]-W/2)<34 && Math.abs(s[1]-H/2)<31))) {
+        el.style.opacity = '0';
+        continue;
+      }
       const col = o.owner < 0 ? COL.neutral : o.owner === p.team ? COL.friend : COL.enemy;
       el.style.transform = `translate(${s[0] - 14}px,${s[1] - 14}px)`;
       el.style.color = col;
@@ -924,14 +958,14 @@ export class UI {
       const d = Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z);
       const sq = s.squad === p.squad;
       if (show && (d < 60 || sq || s.state === 'down')) pos = proj(s.pos.x, s.pos.y + (s.state === 'down' ? 0.9 : 2.05), s.pos.z, false);
-      show = !!pos;
+      show = !!pos && !(mobile && Math.abs(pos[0]-W/2)<32 && Math.abs(pos[1]-H/2)<24);
       if (el.style.display !== (show ? '' : 'none')) el.style.display = show ? '' : 'none';
       if (!show) continue;
       setClass(el, 'mk s' + (s.state === 'down' ? ' down' : s.bleed ? ' hurt' : ''));
       el.style.color = sq ? COL.squad : COL.friend;
       el.style.transform = `translate(${pos![0]}px,${pos![1]}px) translate(-50%,-100%)`;
       el.style.opacity = d > 40 && !sq ? '0.55' : '1';
-      setText(el, d < 30 || sq || s.state === 'down' ? s.name + (s.state === 'down' ? (s.draggedBy ? ' · being moved' : m.time < s.stabT ? ' · stable' : '') : s.bleed && d < 40 ? ' · bleeding' : '') : s.bleed && d < 40 ? 'bleeding' : '');
+      setText(el, mobile && s.state !== 'down' && !s.bleed && (!sq || d > 20) ? '' : d < 30 || sq || s.state === 'down' ? s.name + (s.state === 'down' ? (s.draggedBy ? ' · being moved' : m.time < s.stabT ? ' · stable' : '') : s.bleed && d < 40 ? ' · bleeding' : '') : s.bleed && d < 40 ? 'bleeding' : '');
     }
     // rally point and outposts
     let fi = 0;
@@ -943,7 +977,7 @@ export class UI {
       if (!s) return;
       el.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`;
       el.style.color = col;
-      setText(el, label + ' ' + Math.round(Math.hypot(x - p.pos.x, z - p.pos.z)) + 'm');
+      setText(el, mobile ? label : label + ' ' + Math.round(Math.hypot(x - p.pos.x, z - p.pos.z)) + 'm');
     };
     if (m.rally && m.rally.team === p.team) fx(m.rally.x, m.rally.y + 2.2, m.rally.z, 'RALLY', COL.squad);
     for (const f of m.fobs) if (f.team === p.team) fx(f.x, f.y + 4.6, f.z, `OUTPOST ${Math.round(f.supplies)}`, COL.friend);
@@ -952,7 +986,7 @@ export class UI {
     {
       const mine = m.marks.filter((q) => q.team === p.team && q.kind !== 'order' && q.kind !== 'note');
       mine.sort((a, b) => Math.hypot(a.x - p.pos.x, a.z - p.pos.z) - Math.hypot(b.x - p.pos.x, b.z - p.pos.z));
-      for (const q of mine.slice(0, 7)) fx(q.x, q.y, q.z, MARK_GLYPH[q.kind] + ' ' + q.label.toUpperCase(), q.kind === 'ping' ? COL.amber : COL.enemy);
+      for (const q of mine.slice(0, mobile ? 2 : 7)) fx(q.x, q.y, q.z, MARK_GLYPH[q.kind] + ' ' + q.label.toUpperCase(), q.kind === 'ping' ? COL.amber : COL.enemy);
     }
     // what the prompt is about
     {
@@ -1049,11 +1083,11 @@ export class UI {
       else if (d.kind === 'ammo' || d.kind === 'sandbag') { setHTML(a, `${sl.ammo}<small>/ ${d.mag}</small>`); setClass(a, 'ammo'); }
       else { setHTML(a, `<small style="margin:0">${d.kind === 'medkit' ? 'HOLD FIRE TO HEAL' : 'HOLD FIRE TO REPAIR'}</small>`); setClass(a, 'ammo'); }
       setText($('wname'), d.name);
-      setHTML($('slots'), p.slots.map((s, i) => `<span data-k="Digit${i + 1}" class="slot ${i === p.cur ? 'on' : ''}"><b>${i + 1}</b>${s.def.name.split(' ').slice(-1)[0]}</span>`).join('') + `<span data-k="KeyG" class="slot ${p.grenades ? '' : 'empty'}"><b>G</b>${p.grenades}× Frag</span><span data-k="KeyT" class="slot ${p.smokes ? '' : 'empty'}"><b>T</b>${p.smokes}× Smoke</span>`);
+      if (!g.touch) setHTML($('slots'), p.slots.map((s, i) => `<span data-k="Digit${i + 1}" class="slot ${i === p.cur ? 'on' : ''}"><b>${i + 1}</b>${s.def.name.split(' ').slice(-1)[0]}</span>`).join('') + `<span data-k="KeyG" class="slot ${p.grenades ? '' : 'empty'}"><b>G</b>${p.grenades}× Frag</span><span data-k="KeyT" class="slot ${p.smokes ? '' : 'empty'}"><b>T</b>${p.smokes}× Smoke</span>`);
     }
     // squad
     const ordName: Record<string, string> = { none: 'Free', follow: 'Follow', attack: 'Attack', defend: 'Defend', hold: 'Hold', regroup: 'Regroup' };
-    setHTML($('squad'), `<div class="hd">SQUAD ${m.squadName(p.team, p.squad).toUpperCase()} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
+    if (!g.touch || this.mapOpen) setHTML($('squad'), `<div class="hd">SQUAD ${m.squadName(p.team, p.squad).toUpperCase()} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
       const d = Math.round(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z));
       const st = s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state] : s.state === 'down' ? 'Down' : 'Redeploying';
       return `<div class="sm ${s.state === 'down' ? 'down' : s.state === 'dead' ? 'dead' : ''}"><span>${classPortrait(s.cls)}</span><span class="n">${esc(s.name)}<small>${st}</small></span><span class="d">${s.state === 'dead' ? '—' : d + 'm'}</span><div class="hp"><i style="width:${s.state === 'alive' ? s.hp : 0}%"></i></div></div>`;
@@ -1070,10 +1104,15 @@ export class UI {
     if (g.settings.data.showFps) setText(fps, `${g.gr.fps.toFixed(0)} FPS  ${g.gr.frameMs.toFixed(1)} ms\n${g.gr.backend} · ${g.settings.data.quality} · ${Math.round(g.gr.dynScale * g.settings.data.renderScale * 100)}% · ${g.gr.renderSize().join('×')}`);
     if (this.scoreOpen) this.drawScoreboard($('scoreboard'), m, 99);
     if (this.mapOpen) setText($('mapOrder'), 'Current order: ' + ordName[m.order.type] + (m.order.obj >= 0 && m.order.type !== 'follow' ? ' · ' + m.objectives[m.order.obj].def.name : ''));
-    this.drawMinimap(m);
+    if (!g.touch || (!this.mapOpen && !this.scoreOpen)) this.drawMinimap(m);
     if (tr) {
       const run = this.game.drill;
-      if (!run) setHTML($('train'), `<h3>Training ground</h3><p>Free practice. Press <kbd>Page Down</kbd> to start the drills.</p>`);
+      if (g.touch) {
+        const step = run?.drill.steps.find(st => !run.has(st.flag));
+        const title = run ? run.drill.title : 'Free practice';
+        const goal = step ? touchDrill(step.flag, step.text) : run ? 'Complete' : 'Choose Next Drill in •••';
+        setHTML($('train'), `<b>${esc(title)}</b><div>${esc(goal)}</div>`);
+      } else if (!run) setHTML($('train'), `<h3>Training ground</h3><p>Free practice. Press <kbd>Page Down</kbd> to start the drills.</p>`);
       else {
         const d = run.drill, i = DRILL_IDS.indexOf(d.id), next = d.steps.find((st) => !run.has(st.flag));
         setHTML($('train'), `<h3>${d.group} · drill ${i + 1} of ${DRILLS.length}</h3><b class="dt">${d.title}${run.finished ? ' <span>complete</span>' : ''}</b><p>${d.brief}</p>`

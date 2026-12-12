@@ -53,9 +53,12 @@ export class Access {
     document.body.classList.toggle('calm', d.reducedMotion);
     const hud = document.getElementById('hud');
     hud?.classList.toggle('lean', d.hudLean);
+    const touch = this.g.touch;
+    const zoom = d.hudScale * (touch ? touch.zoom : 1);
+    rs.setProperty('--hud-scale',String(d.hudScale));
     if (hud) for (const el of Array.from(hud.children) as HTMLElement[]) {
       if (el.id === 'markers' || el.id === 'hitmarker' || el.id === 'crosshair' || el.id === 'dmg' || el.id === 'vignette') continue;
-      const z = d.hudScale * (this.g.touch ? this.g.touch.zoom : 1);
+      const z = touch && (el.classList.contains('hud-top') || ['minimap','weapon','vitals','capture','prompt','vehHud','scope','supp','buildMenu','train','hint'].includes(el.id)) ? 1 : zoom;
       el.style.zoom = z === 1 ? '' : String(z);
     }
     this.g.input.setBinds(d.binds);

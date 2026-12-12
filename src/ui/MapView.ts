@@ -151,9 +151,18 @@ export class MapView {
   private drag: { x: number; y: number; cx: number; cz: number; moved: boolean } | null = null;
 
   constructor(public canvas: HTMLCanvasElement, public base: HTMLCanvasElement) {
-    canvas.addEventListener('mousedown', (e) => { this.drag = { x: e.clientX, y: e.clientY, cx: this.cx, cz: this.cz, moved: false }; });
-    window.addEventListener('mouseup', () => { setTimeout(() => { this.drag = null; }, 0); });
-    canvas.addEventListener('mousemove', (e) => {
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary) return;
+      if (e.pointerType === 'touch') canvas.setPointerCapture(e.pointerId);
+      this.drag = { x: e.clientX, y: e.clientY, cx: this.cx, cz: this.cz, moved: false }; });
+    canvas.addEventListener('pointercancel', () => { this.drag = null; });
+    window.addEventListener('pointerup', (e) => {
+      const drag = this.drag;
+      if (e.isPrimary) setTimeout(() => { if (this.drag === drag) this.drag = null; }, 0);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!e.isPrimary) return;
       const d = this.drag;
       if (d && (e.buttons & 5)) {
         if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 5) d.moved = true;

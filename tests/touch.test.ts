@@ -1,7 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { touchWords } from '../src/ui/Touch';
+import { touchWords, touchDrill, stickRadius } from '../src/ui/Touch';
 
 describe('touch controls', () => {
+  it('keeps stick travel reachable on short phones and large tablets', () => {
+    expect(stickRadius(220)).toBe(36);
+    expect(stickRadius(360)).toBeCloseTo(48.6);
+    expect(stickRadius(768)).toBe(56);
+  });
+  it('shows touch-specific directions for training and keeps non-input goals', () => {
+    expect(touchDrill('move', 'Walk with W A S D')).toContain('left stick');
+    expect(touchDrill('freeLook', 'Hold Left Alt and look around')).toContain('Free Look');
+    expect(touchDrill('drive', 'Drive 100 metres')).toBe('Drive 100 metres');
+  });
   it('prompts and tips name the on-screen buttons instead of keys', () => {
     expect(touchWords('[E] Enter Warden Armoured Vehicle · driver')).toBe('[USE] Enter Warden Armoured Vehicle · driver');
     expect(touchWords('Hold [F] Revive Tanaka · [J] drag')).toBe('Hold [REVIVE · FIX] Revive Tanaka · [DRAG] drag');
