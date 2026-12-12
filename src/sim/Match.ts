@@ -635,15 +635,35 @@ export class Match {
     return haven;
   }
 
+  careDestination(v:Vehicle) {
+    let dest:{x:number;z:number}=HQ[v.team];
+    const distance=(p:typeof dest)=>Math.hypot(v.pos.x-p.x,v.pos.z-p.z);
+    for(const p of this.stations)if(p.k==='aidpost'&&distance(p)<distance(dest))dest=p;
+    for(const p of this.built)if(p.kind==='medstation'&&p.done&&p.hp>0&&p.team===v.team&&distance(p)<distance(dest))dest=p;
+    return dest;
+  }
+
+  collectPatient(driver:Soldier,t:Soldier,v:Vehicle){
+    if(driver!==v.driver || t.state!=='down'||t.vehicle||t.draggedBy||t.reviver||t.team!==driver.team||
+      !v.alive||!v.spec.heal||v.gunOut||Math.abs(v.speed)>=1||!this.canReachPatient(driver,t)||this.tasks.owner(t)!==driver)return false;
+    return this.seatPatient(driver,t,v);
+  }
+
   loadCasualty(by: Soldier, v: Vehicle) {
     const t = by.dragging;
     if (!t || t.state !== 'down' || by.state !== 'alive' || !v.alive || !v.spec.heal ||
         v.team !== by.team || v.eqp<=COMP.disabled || Math.abs(v.speed) >= 2 || by.pos.distanceTo(v.pos) > v.spec.hz + 2.3) return false;
+    return this.seatPatient(by,t,v);
+  }
+
+  private seatPatient(by:Soldier,t:Soldier,v:Vehicle) {
     const seat = v.seats.findIndex((o, i) => i > 0 && !o);
     if (seat < 0) return false;
-    this.dropCasualty(by);
+    if(by.dragging===t){
+      this.dropCasualty(by);
+      this.tasks.release(by,this.time,'complete','patient handed to medical transport');
+    }
     v.doorT=1.2;
-    this.tasks.release(by,this.time,'complete','patient handed to medical transport');
     v.seats[seat] = t; t.vehicle = v; t.seat = seat; t.pos.copy(v.pos); t.reviver = null;
     this.ev.emit('enterVehicle', { s:t, v });
     if (by.isPlayer) this.notice(t.name + ' aboard · park to provide care', true);
@@ -1800,6 +1820,10 @@ export class Match {
     if (v.mob < 1) { v.mob = Math.min(1, v.mob + c); return 'mobility'; }
     if (v.eqp < 1) { v.eqp = Math.min(1, v.eqp + c); return 'equipment'; }
     return '';
+  }
+
+  needsRecovery(q:Vehicle){
+    return q.mob<=0.65 || q.eqp<=0.5 || q.hp<=q.spec.hp*0.7;
   }
 
   recoverable(v:Vehicle,q:Vehicle) {

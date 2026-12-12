@@ -35,7 +35,7 @@ export class AIBrain {
   journey?:Journey;
   reviveTarget: Soldier | null = null;
   /** pulling the casualty to cover before treating it */
-  dragging = false; dragDone = false;
+  dragging = false; dragDone = false; pullUntil = 0;
   retreatT = 0; lastRetreat = -99;
   holdT = 0; wanderT = 0; wx = 0; wz = 0; lookYaw = 0; idleT = 0;
   assist: Soldier | null = null; assistT = 0; assistDone = false;
@@ -540,22 +540,26 @@ export class AISystem {
       let target:Vehicle|undefined, best=230;
       for (const q of m.vehicles) {
         if (!m.recoverable(v,q) || !m.tasks.available(s,q,t)) continue;
-        if (!q.requested && q.mob>0.25 && q.hp>q.spec.hp*0.45) continue;
+        if (!q.requested && !m.needsRecovery(q)) continue;
         const score=v.pos.distanceTo(q.pos)-(q.requested?60:0);
         if (score<best) { target=q; best=score; }
       }
-      if (target) job=m.tasks.reserve(s,target,'recovery',target.requested?95:65,t);
+      if (target) {
+        m.tasks.support.recovery.opportunities++;
+        job=m.tasks.reserve(s,target,'recovery',target.requested?95:65,t);
+      }
     }
     if (!job || job.duty!=='recovery') return false;
     const q=job.target as Vehicle;
-    const finish=(result:'failed'|'complete'|'cancel')=>{
+    const finish=(result:'failed'|'complete'|'cancel',reason?:string)=>{
       if (result==='complete') q.requested=false;
-      m.tasks.release(s,t,result);
+      m.tasks.release(s,t,result,reason);
       v.tow=null; v.braking=false; v.throttle=v.steerIn=0;
       a.path=[]; a.dx=1e9; a.repathT=a.backT=0;
       return true;
     };
-    if (!m.recoverable(v,q) || v.gunOut || (job.stage!=='approach' && v.tow!==q)) return finish('cancel');
+    if (!m.recoverable(v,q) || v.gunOut) return finish('cancel',v.gunOut?'equipment unavailable':'vehicle unavailable');
+    if(job.stage!=='approach' && v.tow!==q)return finish('cancel','connection lost');
     const base=HQ[s.team];
     let home:{x:number;z:number}=base;
     if(v.tow && Math.hypot(v.pos.x-base.x,v.pos.z-base.z)>75){
@@ -572,14 +576,14 @@ export class AISystem {
     if (!m.tasks.advance(job,v.tow?(travel?'return':'assist'):'approach',dest,t)) return finish('failed');
     v.braking=!travel;
     if (travel) {
-      if (!this.driveTo(v,a,dest.x,dest.z,dt)) return finish('failed');
+      if (!this.driveTo(v,a,dest.x,dest.z,dt)) return finish('failed','route blocked');
       return true;
     }
     v.throttle=v.steerIn=0;
     if (Math.abs(v.speed)>=1) return true;
     if (!v.tow) {
       m.toggleTow(v,q);
-      if (!v.tow) return finish('failed');
+      if (!v.tow) return finish('failed','connection blocked');
       a.path=[]; a.dx=1e9; a.repathT=a.backT=0;
     } else {
       if (q.hp>=q.spec.hp*0.85 && q.mob>=0.75 && q.eqp>=0.6) return finish('complete');
@@ -605,7 +609,7 @@ export class AISystem {
     v.braking=true;
     if(Math.abs(v.speed)>=1 && valid)return;
     const finish=(reason:string)=>{
-      m.tasks.release(s,t,job.delivered?'complete':'failed',reason);
+      m.tasks.release(s,t,job.delivered && reason==='returned to base'?'complete':'failed',reason);
       this.dismount(v,true);
     };
     if(back){finish(d<=10?'returned to base':'return interrupted');return;}
@@ -643,13 +647,31 @@ export class AISystem {
     const medical=m.tasks.jobs.get(s);
     if(medical?.duty==='transport'){
       const patient=medical.target as Soldier;
-      const valid=patient.state==='down'&&!patient.vehicle&&!patient.draggedBy&&!patient.reviver&&
+      const boarded=patient.vehicle===v;
+      const valid=patient.state==='down'&&(!patient.vehicle||boarded)&&!patient.draggedBy&&!patient.reviver&&
         !v.gunOut&&v.spec.heal>0&&(!patient.aid||v.pos.distanceTo(patient.pos)<8);
-      const arrived=v.pos.distanceTo(patient.pos)<6;
+      const dest=boarded?medical.destination:patient.pos;
+      const arrived=boarded ? Math.hypot(v.pos.x-dest.x,v.pos.z-dest.z)<10 || t>=(medical.fieldCareAt??t) :
+        v.pos.distanceTo(patient.pos)<4.3 && m.canReachPatient(s,patient);
       v.throttle=v.steerIn=0;v.braking=arrived;
-      if(valid&&m.tasks.advance(medical,arrived?'assist':'approach',patient.pos,t)&&
-         (arrived||this.driveTo(v,a,patient.pos.x,patient.pos.z,dt)))return;
-      m.tasks.release(s,t,valid?'failed':'cancel',valid?'transport route stalled':'care unavailable');
+      if(valid&&m.tasks.advance(medical,arrived?'assist':boarded?'return':'approach',dest,t)){
+        if(arrived){
+          if(!boarded && !patient.isPlayer && Math.abs(v.speed)<1 && m.collectPatient(s,patient,v)){
+            medical.destination=m.careDestination(v);
+            medical.fieldCareAt=t+18;
+            a.path=[];a.dx=1e9;a.repathT=a.backT=a.fails=0;
+          }
+          return;
+        }
+        if(this.driveTo(v,a,dest.x,dest.z,dt))return;
+      }
+      // A blocked return must never strand a casualty aboard a moving van.
+      if(valid&&boarded&&medical.stage==='return'){
+        medical.fieldCareAt=t;v.braking=true;return;
+      }
+      if(boarded)m.exitVehicle(patient);
+      m.tasks.release(s,t,valid?'failed':'cancel',valid?'transport route stalled':
+        patient.state!=='down'?'patient unavailable':v.gunOut?'equipment unavailable':'other care');
       v.braking=false;a.path=[];a.repathT=a.fails=a.backT=0;a.dx=1e9;
       return;
     }
@@ -698,7 +720,14 @@ export class AISystem {
     }
     const dist = Math.hypot(o.def.x - v.pos.x, o.def.z - v.pos.z);
     if (!v.spec.gun) {
-      if (dist < o.def.r + 30 || (a.target && s.dist2(a.target) < 55 * 55)) { this.dismount(v, true); return; }
+      if (dist < o.def.r + 30 || (a.target && s.dist2(a.target) < 55 * 55)) {
+        if(v.spec.heal||v.variant==='recovery'){
+          // Let passengers continue on foot and keep a driver available for dispatch.
+          if(!a.holdT)a.holdT=t+45;
+          if(t<a.holdT){if(v.passengers)m.dismountPassengers(v);return;}
+        }
+        this.dismount(v, true); return;
+      }
       if (!this.driveTo(v, a, o.def.x, o.def.z, dt)) this.dismount(v, true);
       return;
     }
@@ -870,6 +899,7 @@ export class AISystem {
       (!patient.reviver || patient.reviver===s) && (!patient.aid || patient.draggedBy===s);
     if (s.climbing && b.roofPatient===patient && b.ladPhase===1) job.stalledAt=t+5;
     const helping=s.dragging===patient || patient.reviver===s;
+    if(patient.reviver===s && patient.reviveProg>0 && t-patient.treatmentAt<0.25)job.stalledAt=t+3;
     if (!valid || !m.tasks.advance(job,helping?'assist':'approach',patient.pos,t)) {
       if(s.dragging===patient) m.dropCasualty(s);
       if(patient.reviver===s) patient.reviver=null;
@@ -956,7 +986,7 @@ export class AISystem {
         if (d < bestD) { bestD = d; tg = mate; }
       }
       if (tg && (!b.seen || bestD<144 || tg.isPlayer) && m.tasks.reserve(s,tg,'rescue',tg.isPlayer?100:80,t)) {
-        b.dragDone=b.dragging=false; b.reviveTarget=tg; b.state=AIState.Revive; return;
+        b.diversion=undefined;b.dragDone=b.dragging=false; b.reviveTarget=tg; b.state=AIState.Revive; return;
       }
       // nobody down: go to a wounded soldier nearby who cannot help themself
       if (!b.assist && !b.seen && s.medSupply > 10) {
@@ -1031,7 +1061,7 @@ export class AISystem {
     const m = this.m, t = m.time, rooms=m.dyn.indoor;
     const alt=b.diversion;
     if(alt){
-      if(alt.until>t && alt.revision===m.nav.version && alt.goal===b.goal && b.state===AIState.Move && !m.tasks.jobs.has(s)){
+      if(alt.until>t && alt.revision===m.nav.version && alt.goal===b.goal && (b.state===AIState.Revive || b.state===AIState.Move && !m.tasks.jobs.has(s))){
         while(alt.index<alt.path.length){
           const dx=alt.path[alt.index]-s.pos.x,dz=alt.path[alt.index+1]-s.pos.z,d=Math.hypot(dx,dz);
           if(d<0.32){alt.index+=2;continue;}
@@ -1285,7 +1315,7 @@ export class AISystem {
           }
           // pull the casualty behind cover first, then treat
           if (s.dragging !== rt) { b.dragging = false; b.dragDone = true; }
-          else if (!this.steer(s, b, b.coverX, b.coverZ, 1.1)) { speed = 6.9 * MEDICAL.dragSpeed; break; }
+          else if (t<b.pullUntil && !this.steer(s, b, b.coverX, b.coverZ, 1.1)) { speed = 6.9 * MEDICAL.dragSpeed; break; }
           else { m.dropCasualty(s); b.dragging = false; b.dragDone = true; }
         }
         if (b.seen && s.smokes > 0 && t > b.smokeT) {
@@ -1313,14 +1343,15 @@ export class AISystem {
             break;
           }
         }
-        if (!this.steer(s, b, rt.pos.x, rt.pos.z, 1.7,rt.pos.y)) speed = 6.9;
+        const inReach=s.dist2(rt)<2.25*2.25 && m.canReachPatient(s,rt);
+        if (!inReach && !this.steer(s, b, rt.pos.x, rt.pos.z, 0.3,rt.pos.y)) speed = 6.9;
         else {
           if (!m.canReachPatient(s,rt)) break;
           if (!b.dragDone && !rt.draggedBy && s.medSupply<MEDICAL.reviveCost && m.haven(s,14) && m.startDrag(s,rt)) {
             s.carrying=true; break;
           }
           // under fire in the open: drag the casualty to the nearest cover from the threat first
-          if (!b.dragDone && !rt.draggedBy && tg && (b.seen || s.suppress > 0.25) && this.findCover(s, b, tg.pos.x, tg.pos.z, 12) && Math.hypot(b.coverX - s.pos.x, b.coverZ - s.pos.z) > 2.5 && m.startDrag(s, rt)) { b.dragging = true; rt.reviveProg = 0; break; }
+          if (!b.dragDone && !rt.draggedBy && tg && (b.seen || s.suppress > 0.25) && this.findCover(s, b, tg.pos.x, tg.pos.z, 12) && Math.hypot(b.coverX - s.pos.x, b.coverZ - s.pos.z) > 2.5 && m.startDrag(s, rt)) { b.dragging = true; b.pullUntil=t+2.5; rt.reviveProg = 0; break; }
           b.dragDone = true;
           crouch = true; face = true; fyaw = yawTo(rt.pos.x - s.pos.x, rt.pos.z - s.pos.z);
           rt.reviver = s; rt.treatmentAt=t;
@@ -1360,9 +1391,10 @@ export class AISystem {
         const moved = Math.hypot(s.pos.x - b.sx, s.pos.z - b.sz);
         if (moved < 0.7) {
           b.stuck++; b.destX = 1e9; b.repathT = 0; b.sideT = t + 0.7; b.sideDir = Math.random() < 0.5 ? -1 : 1;
-          if(b.stuck===2 && b.state===AIState.Move && !b.partial && !b.journey && !m.tasks.jobs.has(s) && t>=this.nextLocal){
+          if(b.stuck===2 && (b.state===AIState.Revive || b.state===AIState.Move && !m.tasks.jobs.has(s)) && !b.partial && !b.journey && t>=this.nextLocal){
             this.nextLocal=t+0.1;
-            const path=localPassage(m.col,s.pos,b.path[b.pi]??b.gx,b.path[b.pi+1]??b.gz);
+            const target=b.state===AIState.Revive?b.reviveTarget?.pos:undefined;
+            const path=localPassage(m.col,s.pos,target?.x??b.path[b.pi]??b.gx,target?.z??b.path[b.pi+1]??b.gz);
             if(path){
               b.diversion={path,index:0,until:t+5,revision:m.nav.version,goal:b.goal};
               b.sideT=0;this.navigation.localDetours++;

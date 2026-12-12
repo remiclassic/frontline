@@ -104,6 +104,7 @@ export class Commander {
     }
     if(!choice)return engineer?'No engineer in reach':medical?'No crewed medical transport nearby':'No recovery crew nearby';
     if(!send)return '';
+    if(!engineer)m.tasks.support[medical?'transport':'recovery'].opportunities++;
     const {s,target,ride}=choice;
     if(ride&&!ride.driver&&!m.ai.crew(s,ride,Math.max(0,s.ai!.goal)))return 'Crew unavailable';
     if(!m.tasks.reserve(s,target,medical?'transport':kind,100,t))return 'Assignment unavailable';
@@ -166,15 +167,15 @@ export class Commander {
     if(m.time<this.nextSupportCheck) return;
     this.nextSupportCheck=m.time+2;
     this.relayCount=this.relays;
-    if(!this.auto || (m.commanding && this.team===m.player.team) || this.readyAt>m.time) return;
+    if(!this.auto || (m.player.isPlayer && m.commanding && this.team===m.player.team) || this.readyAt>m.time) return;
     const low=m.fobs.filter(f=>f.team===this.team && f.hp>0 && f.supplies<FOB_SPAWN_COST && !this.deliveryPending(f.x,f.z)).sort((a,b)=>a.supplies-b.supplies)[0];
     if(low) this.requestSupport('courier',low.id);
     else if(m.battle.waves && m.teams[this.team].filter(s=>s.state==='dead' && s.spawnCount && Number.isFinite(s.respawnT) && s.respawnT>5).length>=3) this.requestSupport('muster');
     else if(!m.opts.training && m.battle.vehicles && m.time>10 && this.favour>=25){
       // Give nearby medics first refusal. Keep heavy checks off the per-frame loop.
-      if(m.teams[this.team].some(s=>s.state==='down'&&s.downT<20&&!s.aid&&!m.tasks.owner(s)) &&
+      if(m.teams[this.team].some(s=>s.state==='down'&&!s.aid&&!m.tasks.owner(s)) &&
         !this.requestSupport('medical'))return;
-      if(m.vehicles.some(v=>v.team===this.team&&v.alive&&!v.occupied&&(v.mob<0.5||v.hp<v.spec.hp*0.5))){
+      if(m.vehicles.some(v=>v.team===this.team&&v.alive&&!v.occupied&&m.needsRecovery(v))){
         if(m.battle.transport!=='recovery'||this.requestSupport('recovery'))this.requestSupport('engineering');
       }
     }
@@ -296,15 +297,16 @@ export class Commander {
 
   private logistics() {
     const m = this.m, team = this.team, hq = HQ[team];
-    const truck = m.vehicles.find((v) => v.type === 'truck' && v.alive && !v.convoy && !m.tasks.owner(v) && v.home.team === team && !v.occupied && v.cargo >= FOB_COST && v.hp > v.spec.hp * 0.6 && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 8);
+    const truck = m.vehicles.find((v) => v.type === 'truck' && v.alive && !v.convoy && !m.tasks.owner(v) && v.home.team === team && !v.occupied && (v.cargo>0||v.ammoCargo>0) && v.hp > v.spec.hp * 0.6 && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 8);
     this.errand = null;
     if (!truck || m.time < 25) return;
     const mine = m.fobs.filter((f) => f.team === team);
     let dest: [number, number] | null = null, job: 'fob' | 'supply' = 'fob';
-    if (mine.length < FOB_MAX) dest = this.fobSite();
-    if (!dest) { const low = mine.filter(f=>f.hp>0&&this.parcel?.id!==f.id&&
-      !this.deliveryPending(f.x,f.z)&&(f.supplies<240||f.ammo<BUILD.fobAmmo*0.25&&truck.ammoCargo>0))
-      .sort((a,b)=>a.supplies-b.supplies)[0]; if (low) { dest = [low.x, low.z]; job = 'supply'; } }
+    const low = mine.filter(f=>f.hp>0&&this.parcel?.id!==f.id&&!this.deliveryPending(f.x,f.z)&&
+      (f.supplies<240&&truck.cargo>0||f.ammo<BUILD.fobAmmo*0.25&&truck.ammoCargo>0))
+      .sort((a,b)=>a.supplies-b.supplies)[0];
+    if (mine.length < FOB_MAX && truck.cargo>=FOB_COST && (!low||low.supplies>=FOB_SPAWN_COST)) dest = this.fobSite();
+    if (!dest && low) { dest = [low.x, low.z]; job = 'supply'; }
     if (!dest) return;
     // the nearest idle soldier at base takes the wheel (never one of the player's squad)
     const p = m.player;

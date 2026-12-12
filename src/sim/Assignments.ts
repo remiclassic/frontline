@@ -14,7 +14,7 @@ export interface Assignment {
   destination:{x:number;z:number}; stage:'approach'|'assist'|'return';
   best:number; stalledAt:number; expires:number; start:number; progress:number;
   waiting:number; last:number; previous?:string; access:TaskRecord['access'];
-  stops?:Set<number>; delivered?:number;
+  stops?:Set<number>; delivered?:number; fieldCareAt?:number;
 }
 
 /** Match-local reservations, separate from hands-on treatment and vehicle seat ownership. */
@@ -31,6 +31,8 @@ export class Assignments {
       waiting:+job.waiting.toFixed(2),access:job.access,previous:job.previous,outcome,reason,
       x:Math.round(job.destination.x),z:Math.round(job.destination.z)};
   }
+  /** Pair found during dispatch scans vs successfully reserved jobs. */
+  readonly support={transport:{opportunities:0,attempts:0},recovery:{opportunities:0,attempts:0}};
   completed=0;
   failed=0;
   reassigned=0;
@@ -51,6 +53,7 @@ export class Assignments {
     const job:Assignment={owner:s,squad:s.squad,target,duty,priority,start:now,stage:'approach',
       previous:last?.reason,waiting:0,last:now,access:'unknown',
       destination:target.pos,progress:0,best:Infinity,stalledAt:now+6,expires:now+(duty==='rescue'?22:duty==='recovery'?125:180)};
+    if(duty==='transport'||duty==='recovery')this.support[duty].attempts++;
     this.jobs.set(s,job);
     this.claims.set(target,job);
     return job;

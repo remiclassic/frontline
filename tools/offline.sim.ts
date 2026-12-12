@@ -8,7 +8,7 @@ import {BATTLEGROUPS,BATTLEGROUP_IDS} from '../src/sim/Battlegroups';
 
 it('plays the offline rotation with two autonomous teams',()=>{
   const results=[],original=Math.random;
-  mkdirSync('docs/phase9c',{recursive:true});
+  mkdirSync('docs/reliability10',{recursive:true});
   let rotation=0;
   try {
     for(const mode of MODE_IDS)for(const map of mode==='siege'?['oakheart','frostwatch','sunstone']:['valley']){
@@ -22,7 +22,36 @@ it('plays the offline rotation with two autonomous teams',()=>{
         const m=match(w,{factions:[faction,faction==='mdp'?'nwc':'mdp'],mode,minutes,teamSize,seed:value,events:false,waves:15,
           battlegroups:[group,'combined'],hazards:mode==='siege',vehicles:mode!=='skirmish'});
         const tasks:TaskRecord[]=[];
-        m.tasks.report=r=>tasks.push(r);
+        const stalled:object[]=[],traces=new Map<number,{pulled:number;treated:number;blocked:number;perched:number;z:number;x:number;travel:number}>();
+        const observe=()=>{
+          for(const [s,j] of m.tasks.jobs){
+            const entry=traces.get(s.id)??{pulled:0,treated:0,blocked:0,perched:0,z:s.pos.z,x:s.pos.x,travel:0};
+            if(s.dragging)entry.pulled++;
+            if(s.ai?.lad)entry.perched++;
+            if(j.duty==='rescue'&&'reviver' in j.target){
+              if(j.target.reviver===s)entry.treated++;
+              if(s.pos.distanceTo(j.target.pos)<=3&&!m.canReachPatient(s,j.target))entry.blocked++;
+            }
+            entry.travel+=Math.hypot(s.pos.x-entry.x,s.pos.z-entry.z);
+            entry.x=s.pos.x;entry.z=s.pos.z;
+            traces.set(s.id,entry);
+          }
+        };
+        m.tasks.report=r=>{
+          tasks.push(r);
+          const trace=traces.get(r.owner);traces.delete(r.owner);
+          if(r.outcome==='failed'){
+            const s=m.soldiers.find(s=>s.id===r.owner)!,b=s.ai!;
+            const target=r.duty==='rescue'?m.soldiers.find(q=>q.id===r.target):m.vehicles.find(v=>v.id===r.target);
+            const d=target?s.pos.distanceTo(target.pos):Infinity;
+            stalled.push({agent:s.id,target:r.target,duty:r.duty,start:r.started,stage:r.stage,
+              dist:+d.toFixed(1),idle:b.mx===0&&b.mz===0,stuck:b.stuck,partial:b.partial,
+              queued:b.queuedFor,inside:!!b.journey,ladder:!!b.lad,side:b.sideT>m.time,
+              near:s.pos.toArray().map(Math.round),goal:target?.pos.toArray().map(Math.round),
+              inVehicle:!!s.vehicle,carrying:s.carrying,reason:r.reason,previous:r.previous,
+              trace:trace&&{pulled:trace.pulled,treated:trace.treated,blocked:trace.blocked,perched:trace.perched,travel:+trace.travel.toFixed(1)}});
+          }
+        };
         m.player.ai=new AIBrain();m.player.isPlayer=false;m.player.respawnT=0.5;m.setCommanding(true);
         for(const s of m.soldiers)s.ai!.aimMul=s.ai!.reactMul=1;
         const captures:number[]=[],start=performance.now(),heap=process.memoryUsage().heapUsed;
@@ -30,6 +59,7 @@ it('plays the offline rotation with two autonomous teams',()=>{
         const end=mode==='survival'?1200:minutes*60+1;
         for(let i=0;i<end*20&&!m.over;i++){
           m.update(0.05);
+          if(i%4===0)observe();
           if(i%20!==0)continue;
           const crew=m.vehicles.filter(v=>v.occupied).length;
           peakCrewed=Math.max(peakCrewed,crew);vehicleSeconds+=crew;
@@ -46,7 +76,7 @@ it('plays the offline rotation with two autonomous teams',()=>{
         results.push({mode,map,seed:value,group:m.bgs[0].id,convoyPct:m.convoy?Math.round(100*m.convoy.dist/m.convoy.total):undefined,wave:m.survival?.wave,teamSize,over:m.over,seconds:Math.round(m.time),winner:m.winner,
           reason:m.endReason,captures,changes:sum('captures'),navFails:m.ai.navFails,stuckSeconds,objectiveSeconds,
           vehicleSeconds,peakCrewed,revives:sum('revives'),logistics:sum('logistics'),built:sum('built'),
-          completed:m.tasks.completed,failed:m.tasks.failed,reassigned:m.tasks.reassigned,tasks,
+          completed:m.tasks.completed,failed:m.tasks.failed,reassigned:m.tasks.reassigned,support:m.tasks.support,tasks,stalled,
           gates:m.dyn.sections.filter(p=>p.kind==='gate'&&p.stage===3).length,
           elapsedMs:Math.round(performance.now()-start),heapDeltaMiB:+((process.memoryUsage().heapUsed-heap)/1048576).toFixed(2)});
         cleanup(w,m);
@@ -54,7 +84,7 @@ it('plays the offline rotation with two autonomous teams',()=>{
     }
   }finally{
     Math.random=original;
-    writeFileSync('docs/phase9c/'+(process.env.BASELINE?'baseline':'matches')+'.json',results.map(r=>JSON.stringify(r)).join(',\n').replace(/^/,'[\n')+'\n]\n');
+    writeFileSync('docs/reliability10/'+(process.env.BASELINE?'baseline':'matches')+'.json',JSON.stringify(results,null,1)+'\n');
   }
   expect(results.filter(r=>r.mode!=='sandbox'&&!r.over).map(r=>r.mode)).toEqual([]);
 },600000);
