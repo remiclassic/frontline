@@ -6,13 +6,13 @@
   "reason": "Time expired",
   "time": 360.0000000000476,
   "demand": {
-   "transport": 79,
-   "recovery": 5
+   "transport": 77,
+   "recovery": 6
   },
   "support": {
    "transport": {
-    "opportunities": 2,
-    "attempts": 2
+    "opportunities": 3,
+    "attempts": 3
    },
    "recovery": {
     "opportunities": 2,
@@ -89,6 +89,25 @@
     "reason": "vehicle destroyed",
     "x": 120,
     "z": 20,
+    "loaded": false,
+    "distance": 0,
+    "atStation": false
+   },
+   {
+    "duty": "transport",
+    "owner": 19,
+    "target": 13,
+    "team": 1,
+    "started": 358.5,
+    "seconds": 1.5,
+    "stage": "approach",
+    "waiting": 1.5,
+    "access": "moving",
+    "previous": "owner unavailable",
+    "outcome": "active",
+    "reason": "match ended",
+    "x": 120,
+    "z": 2,
     "loaded": false,
     "distance": 0,
     "atStation": false

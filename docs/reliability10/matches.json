@@ -288,8 +288,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 563,
-  "heapDeltaMiB": 6.98
+  "elapsedMs": 583,
+  "heapDeltaMiB": 0.11
  },
  {
   "mode": "conquest",
@@ -579,8 +579,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 326,
-  "heapDeltaMiB": 39.74
+  "elapsedMs": 322,
+  "heapDeltaMiB": 41.33
  },
  {
   "mode": "aas",
@@ -839,8 +839,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 271,
-  "heapDeltaMiB": 41.74
+  "elapsedMs": 250,
+  "heapDeltaMiB": -44.14
  },
  {
   "mode": "aas",
@@ -853,19 +853,18 @@
   "winner": 1,
   "reason": "Time expired",
   "captures": [
-   0,
-   279
+   0
   ],
   "changes": 9,
   "navFails": 0,
-  "stuckSeconds": 74,
-  "objectiveSeconds": 472,
-  "vehicleSeconds": 951,
-  "peakCrewed": 6,
-  "revives": 8,
+  "stuckSeconds": 56,
+  "objectiveSeconds": 415,
+  "vehicleSeconds": 874,
+  "peakCrewed": 4,
+  "revives": 6,
   "logistics": 880,
-  "built": 7,
-  "completed": 10,
+  "built": 4,
+  "completed": 8,
   "failed": 0,
   "reassigned": 0,
   "support": {
@@ -912,173 +911,98 @@
    {
     "duty": "rescue",
     "owner": 8,
-    "target": 9,
+    "target": 11,
     "team": 1,
-    "started": 99.15,
-    "seconds": 9.75,
+    "started": 105.4,
+    "seconds": 6.85,
     "stage": "assist",
     "waiting": 0,
     "access": "reached",
     "outcome": "complete",
     "reason": "revived",
-    "x": -15,
-    "z": 35
+    "x": -33,
+    "z": 33
    },
    {
     "duty": "rescue",
-    "owner": 6,
-    "target": 4,
-    "team": 0,
-    "started": 106.5,
-    "seconds": 2.45,
-    "stage": "approach",
+    "owner": 11,
+    "target": 9,
+    "team": 1,
+    "started": 112.25,
+    "seconds": 4.9,
+    "stage": "assist",
     "waiting": 0,
-    "access": "moving",
-    "outcome": "cancel",
-    "reason": "owner unavailable",
-    "x": -40,
-    "z": 106
+    "access": "reached",
+    "outcome": "complete",
+    "reason": "revived",
+    "x": -16,
+    "z": 34
+   },
+   {
+    "duty": "rescue",
+    "owner": 8,
+    "target": 9,
+    "team": 1,
+    "started": 121.35,
+    "seconds": 7.3,
+    "stage": "assist",
+    "waiting": 0,
+    "access": "reached",
+    "outcome": "complete",
+    "reason": "revived",
+    "x": -13,
+    "z": 26
    },
    {
     "duty": "fob",
-    "owner": 5,
+    "owner": 6,
     "target": 15,
     "team": 0,
-    "started": 120.05,
-    "seconds": 7.55,
+    "started": 128.5,
+    "seconds": 14.5,
     "stage": "assist",
-    "waiting": 1.5,
+    "waiting": 1.45,
     "access": "reached",
     "outcome": "complete",
     "reason": "outpost established",
-    "x": -142,
-    "z": -4
+    "x": -180,
+    "z": -88
    },
    {
     "duty": "fob",
     "owner": 12,
     "target": 19,
     "team": 1,
-    "started": 120.05,
-    "seconds": 16.8,
+    "started": 150.05,
+    "seconds": 43.3,
     "stage": "assist",
-    "waiting": 1.5,
+    "waiting": 1.45,
     "access": "reached",
     "outcome": "complete",
     "reason": "outpost established",
-    "x": 47,
-    "z": -43
-   },
-   {
-    "duty": "rescue",
-    "owner": 6,
-    "target": 2,
-    "team": 0,
-    "started": 160.45,
-    "seconds": 5.5,
-    "stage": "assist",
-    "waiting": 0,
-    "access": "reached",
-    "outcome": "complete",
-    "reason": "revived",
-    "x": -82,
-    "z": -2
-   },
-   {
-    "duty": "rescue",
-    "owner": 8,
-    "target": 11,
-    "team": 1,
-    "started": 166.8,
-    "seconds": 6.3,
-    "stage": "assist",
-    "waiting": 0,
-    "access": "reached",
-    "outcome": "complete",
-    "reason": "revived",
-    "x": -29,
-    "z": 4
-   },
-   {
-    "duty": "rescue",
-    "owner": 8,
-    "target": 12,
-    "team": 1,
-    "started": 173.15,
-    "seconds": 5.35,
-    "stage": "assist",
-    "waiting": 0,
-    "access": "reached",
-    "outcome": "complete",
-    "reason": "revived",
-    "x": -36,
-    "z": -17
-   },
-   {
-    "duty": "rescue",
-    "owner": 8,
-    "target": 11,
-    "team": 1,
-    "started": 178.55,
-    "seconds": 9.1,
-    "stage": "assist",
-    "waiting": 0,
-    "access": "reached",
-    "outcome": "complete",
-    "reason": "revived",
-    "x": -45,
-    "z": 18
+    "x": 31,
+    "z": 33
    },
    {
     "duty": "rescue",
     "owner": 11,
-    "target": 12,
+    "target": 8,
     "team": 1,
-    "started": 274.65,
-    "seconds": 3.15,
+    "started": 186.2,
+    "seconds": 8.35,
     "stage": "assist",
     "waiting": 0,
     "access": "reached",
     "outcome": "complete",
     "reason": "revived",
-    "x": -61,
-    "z": 56
-   },
-   {
-    "duty": "fob",
-    "owner": 9,
-    "target": 19,
-    "team": 1,
-    "started": 285,
-    "seconds": 15,
-    "stage": "approach",
-    "waiting": 1.45,
-    "access": "moving",
-    "outcome": "active",
-    "reason": "match ended",
-    "x": -5,
-    "z": 44
-   },
-   {
-    "duty": "rescue",
-    "owner": 11,
-    "target": 7,
-    "team": 1,
-    "started": 291.8,
-    "seconds": 8.2,
-    "stage": "approach",
-    "waiting": 0,
-    "access": "moving",
-    "outcome": "active",
-    "reason": "match ended",
-    "x": -54,
-    "z": -2
+    "x": -47,
+    "z": 25
    }
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 264,
-  "heapDeltaMiB": -29.94
+  "elapsedMs": 234,
+  "heapDeltaMiB": -27.66
  },
  {
   "mode": "raas",
@@ -1310,8 +1234,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 186,
-  "heapDeltaMiB": -41.59
+  "elapsedMs": 187,
+  "heapDeltaMiB": -35.2
  },
  {
   "mode": "raas",
@@ -1639,8 +1563,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 219,
-  "heapDeltaMiB": -47.33
+  "elapsedMs": 214,
+  "heapDeltaMiB": -38.88
  },
  {
   "mode": "territory",
@@ -1724,8 +1648,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 255,
-  "heapDeltaMiB": 3.14
+  "elapsedMs": 218,
+  "heapDeltaMiB": 44.57
  },
  {
   "mode": "territory",
@@ -1860,8 +1784,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 228,
-  "heapDeltaMiB": 26.48
+  "elapsedMs": 224,
+  "heapDeltaMiB": -59.17
  },
  {
   "mode": "frontlines",
@@ -2101,8 +2025,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 187,
-  "heapDeltaMiB": -42.36
+  "elapsedMs": 173,
+  "heapDeltaMiB": -32.6
  },
  {
   "mode": "frontlines",
@@ -2434,8 +2358,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 209,
-  "heapDeltaMiB": 27.41
+  "elapsedMs": 199,
+  "heapDeltaMiB": 31.19
  },
  {
   "mode": "invasion",
@@ -2597,8 +2521,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 222,
-  "heapDeltaMiB": -83.66
+  "elapsedMs": 201,
+  "heapDeltaMiB": -80.15
  },
  {
   "mode": "invasion",
@@ -2869,8 +2793,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 162,
-  "heapDeltaMiB": 36.97
+  "elapsedMs": 158,
+  "heapDeltaMiB": 36.39
  },
  {
   "mode": "siege",
@@ -3003,8 +2927,8 @@
   ],
   "stalled": [],
   "gates": 3,
-  "elapsedMs": 138,
-  "heapDeltaMiB": -3.94
+  "elapsedMs": 126,
+  "heapDeltaMiB": 2.67
  },
  {
   "mode": "siege",
@@ -3233,8 +3157,8 @@
    }
   ],
   "gates": 3,
-  "elapsedMs": 134,
-  "heapDeltaMiB": -14.2
+  "elapsedMs": 121,
+  "heapDeltaMiB": 0.37
  },
  {
   "mode": "siege",
@@ -5028,8 +4952,8 @@
    }
   ],
   "gates": 3,
-  "elapsedMs": 722,
-  "heapDeltaMiB": -13.33
+  "elapsedMs": 584,
+  "heapDeltaMiB": 15.4
  },
  {
   "mode": "siege",
@@ -6726,8 +6650,8 @@
   ],
   "stalled": [],
   "gates": 2,
-  "elapsedMs": 610,
-  "heapDeltaMiB": -52.07
+  "elapsedMs": 522,
+  "heapDeltaMiB": -46.55
  },
  {
   "mode": "siege",
@@ -8174,8 +8098,8 @@
   ],
   "stalled": [],
   "gates": 3,
-  "elapsedMs": 429,
-  "heapDeltaMiB": -15.37
+  "elapsedMs": 391,
+  "heapDeltaMiB": -1.21
  },
  {
   "mode": "siege",
@@ -9936,8 +9860,8 @@
   ],
   "stalled": [],
   "gates": 3,
-  "elapsedMs": 496,
-  "heapDeltaMiB": -18.25
+  "elapsedMs": 419,
+  "heapDeltaMiB": -11.73
  },
  {
   "mode": "convoy",
@@ -10175,8 +10099,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 280,
-  "heapDeltaMiB": -11.01
+  "elapsedMs": 227,
+  "heapDeltaMiB": -16.06
  },
  {
   "mode": "convoy",
@@ -10336,8 +10260,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 281,
-  "heapDeltaMiB": -29.54
+  "elapsedMs": 204,
+  "heapDeltaMiB": -39.07
  },
  {
   "mode": "koth",
@@ -10820,8 +10744,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 250,
-  "heapDeltaMiB": 18.47
+  "elapsedMs": 158,
+  "heapDeltaMiB": -49.25
  },
  {
   "mode": "koth",
@@ -11165,8 +11089,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 204,
-  "heapDeltaMiB": 28.74
+  "elapsedMs": 151,
+  "heapDeltaMiB": 25.67
  },
  {
   "mode": "tdm",
@@ -11630,8 +11554,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 532,
-  "heapDeltaMiB": -17.69
+  "elapsedMs": 439,
+  "heapDeltaMiB": -16.73
  },
  {
   "mode": "tdm",
@@ -11979,8 +11903,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 398,
-  "heapDeltaMiB": -42.71
+  "elapsedMs": 352,
+  "heapDeltaMiB": -47.5
  },
  {
   "mode": "survival",
@@ -12037,8 +11961,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 70,
-  "heapDeltaMiB": 21.28
+  "elapsedMs": 89,
+  "heapDeltaMiB": 21.36
  },
  {
   "mode": "survival",
@@ -12185,8 +12109,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 108,
-  "heapDeltaMiB": -18.75
+  "elapsedMs": 205,
+  "heapDeltaMiB": -25.74
  },
  {
   "mode": "survival",
@@ -12815,8 +12739,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 256,
-  "heapDeltaMiB": -19.98
+  "elapsedMs": 467,
+  "heapDeltaMiB": -31.53
  },
  {
   "mode": "sandbox",
@@ -12994,8 +12918,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 260,
-  "heapDeltaMiB": 2.79
+  "elapsedMs": 572,
+  "heapDeltaMiB": -86.54
  },
  {
   "mode": "sandbox",
@@ -13359,8 +13283,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 194,
-  "heapDeltaMiB": 34.97
+  "elapsedMs": 406,
+  "heapDeltaMiB": 37.25
  },
  {
   "mode": "skirmish",
@@ -13797,8 +13721,8 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 97,
-  "heapDeltaMiB": -53.32
+  "elapsedMs": 154,
+  "heapDeltaMiB": -48.93
  },
  {
   "mode": "skirmish",
@@ -13812,15 +13736,15 @@
   "reason": "Time expired",
   "captures": [],
   "changes": 5,
-  "navFails": 0,
-  "stuckSeconds": 249,
-  "objectiveSeconds": 1298,
+  "navFails": 1,
+  "stuckSeconds": 167,
+  "objectiveSeconds": 1109,
   "vehicleSeconds": 0,
   "peakCrewed": 0,
-  "revives": 11,
+  "revives": 16,
   "logistics": 0,
   "built": 0,
-  "completed": 11,
+  "completed": 16,
   "failed": 0,
   "reassigned": 1,
   "support": {
@@ -13988,41 +13912,41 @@
    },
    {
     "duty": "rescue",
-    "owner": 6,
-    "target": 5,
-    "team": 0,
-    "started": 187.35,
-    "seconds": 10.55,
+    "owner": 8,
+    "target": 9,
+    "team": 1,
+    "started": 158.15,
+    "seconds": 1.2,
     "stage": "assist",
     "waiting": 0,
     "access": "reached",
-    "outcome": "complete",
-    "reason": "revived",
-    "x": -104,
-    "z": -38
-   },
-   {
-    "duty": "rescue",
-    "owner": 6,
-    "target": 1,
-    "team": 0,
-    "started": 197.95,
-    "seconds": 3,
-    "stage": "assist",
-    "waiting": 0,
-    "access": "reached",
-    "outcome": "complete",
-    "reason": "revived",
-    "x": -102,
-    "z": -31
+    "outcome": "cancel",
+    "reason": "owner unavailable",
+    "x": -13,
+    "z": -15
    },
    {
     "duty": "rescue",
     "owner": 6,
     "target": 3,
     "team": 0,
-    "started": 201,
-    "seconds": 2.35,
+    "started": 185.25,
+    "seconds": 9.15,
+    "stage": "assist",
+    "waiting": 0,
+    "access": "reached",
+    "outcome": "complete",
+    "reason": "revived",
+    "x": -96,
+    "z": -34
+   },
+   {
+    "duty": "rescue",
+    "owner": 6,
+    "target": 1,
+    "team": 0,
+    "started": 194.45,
+    "seconds": 2.8,
     "stage": "assist",
     "waiting": 0,
     "access": "reached",
@@ -14036,21 +13960,111 @@
     "owner": 6,
     "target": 5,
     "team": 0,
-    "started": 204,
-    "seconds": 2.15,
-    "stage": "approach",
+    "started": 197.3,
+    "seconds": 2.5,
+    "stage": "assist",
     "waiting": 0,
-    "access": "moving",
+    "access": "reached",
+    "outcome": "complete",
+    "reason": "revived",
+    "x": -102,
+    "z": -30
+   },
+   {
+    "duty": "rescue",
+    "owner": 6,
+    "target": 3,
+    "team": 0,
+    "started": 200.4,
+    "seconds": 5.65,
+    "stage": "assist",
+    "waiting": 0,
+    "access": "reached",
+    "outcome": "complete",
+    "reason": "revived",
+    "x": -82,
+    "z": -37
+   },
+   {
+    "duty": "rescue",
+    "owner": 6,
+    "target": 1,
+    "team": 0,
+    "started": 206.35,
+    "seconds": 4.8,
+    "stage": "assist",
+    "waiting": 0,
+    "access": "reached",
+    "outcome": "complete",
+    "reason": "revived",
+    "x": -82,
+    "z": -26
+   },
+   {
+    "duty": "rescue",
+    "owner": 6,
+    "target": 5,
+    "team": 0,
+    "started": 211.2,
+    "seconds": 4.85,
+    "stage": "assist",
+    "waiting": 0,
+    "access": "reached",
+    "outcome": "complete",
+    "reason": "revived",
+    "x": -89,
+    "z": -26
+   },
+   {
+    "duty": "rescue",
+    "owner": 6,
+    "target": 1,
+    "team": 0,
+    "started": 216.1,
+    "seconds": 3.6,
+    "stage": "assist",
+    "waiting": 0,
+    "access": "reached",
+    "outcome": "complete",
+    "reason": "revived",
+    "x": -82,
+    "z": -25
+   },
+   {
+    "duty": "rescue",
+    "owner": 6,
+    "target": 4,
+    "team": 0,
+    "started": 244.55,
+    "seconds": 9.15,
+    "stage": "assist",
+    "waiting": 0,
+    "access": "reached",
+    "outcome": "complete",
+    "reason": "revived",
+    "x": -102,
+    "z": -31
+   },
+   {
+    "duty": "rescue",
+    "owner": 6,
+    "target": 4,
+    "team": 0,
+    "started": 257.6,
+    "seconds": 4.55,
+    "stage": "assist",
+    "waiting": 0,
+    "access": "reached",
     "outcome": "cancel",
     "reason": "owner unavailable",
     "x": -83,
-    "z": -32
+    "z": -26
    }
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 110,
-  "heapDeltaMiB": 38.06
+  "elapsedMs": 225,
+  "heapDeltaMiB": -27.32
  },
  {
   "mode": "caches",
@@ -14143,8 +14157,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 171,
-  "heapDeltaMiB": -4.84
+  "elapsedMs": 302,
+  "heapDeltaMiB": -3.16
  },
  {
   "mode": "caches",
@@ -14267,8 +14281,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 136,
-  "heapDeltaMiB": 27.99
+  "elapsedMs": 338,
+  "heapDeltaMiB": 22.35
  },
  {
   "mode": "crowns",
@@ -14451,8 +14465,8 @@
    }
   ],
   "gates": 0,
-  "elapsedMs": 219,
-  "heapDeltaMiB": -13.79
+  "elapsedMs": 433,
+  "heapDeltaMiB": -15.03
  },
  {
   "mode": "crowns",
@@ -14676,7 +14690,7 @@
   ],
   "stalled": [],
   "gates": 0,
-  "elapsedMs": 181,
-  "heapDeltaMiB": -35.69
+  "elapsedMs": 474,
+  "heapDeltaMiB": -44.72
  }
 ]

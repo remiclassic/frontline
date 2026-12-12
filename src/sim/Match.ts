@@ -999,6 +999,9 @@ export class Match {
   }
 
   private updatePatient(s:Soldier,dt:number) {
+    // Casualties no longer run infantry movement. Keep their treatment point
+    // outside trunks, closed doors and new obstacles just as for walking AI.
+    if(!s.vehicle && !s.draggedBy)this.col.resolveCircle(s.pos,0.4,s.pos.y,0.9);
     if (s.reviver && (s.reviver.state!=='alive' || s.reviver.vehicle || s.reviver.pos.distanceToSquared(s.pos)>9 ||
         this.time-s.treatmentAt>0.2)) s.reviver=null;
     const source=this.aidSource(s);

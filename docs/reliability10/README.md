@@ -28,15 +28,21 @@ dispatch.json covers eight Valley Conquest matches at 12 and 20 soldiers per sid
 
 | Service | Demand episodes | Dispatchable pairs found | Reservations | Complete | Cancelled | Failed | Active at end |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Medical | 744 | 39 | 39 | 9 | 27 | 3 | 0 |
-| Recovery | 47 | 29 | 29 | 6 | 16 | 1 | 6 |
+| Medical | 742 | 40 | 40 | 9 | 27 | 3 | 1 |
+| Recovery | 48 | 29 | 29 | 6 | 16 | 1 | 6 |
 
 Demand counts each new unattended downed state or unoccupied, damaged vehicle with a compatible rig. Pair counts measure successful candidate selection at dispatch checks, after cooldown and ownership rules. One incident can generate more than one dispatch. Reservations are counted independently. Movement is sampled only while aboard or attached.
 
 Two revivals were stationary. Seven involved rides including three reaching a treatment area (171.8, 143.8 and 110.5 m travelled). Four received parked care elsewhere. Drivers can stop for field treatment on a blocked return or after 18 seconds. Twenty medical cancellations lost the patient, six lost the vehicle and one lost equipment. Three routes stalled. All six completed tows reached service after 84.3–273 m. Nine recovery cancellations lost a vehicle and seven lost the connection. One hookup was blocked. A 30-second crew-pair cooldown stops immediate retries after losing a connection. Multiple crews can still struggle with the same vehicle. Open jobs have no completion credit.
 
+## Commander dispatch regression
+
+The browser fixture starts a casualty 13 m west of the medical van on Valley, inside a tree trunk. Downed actors no longer ran movement collision checks. This made treatment depend on the angle of approach and frame timing. Downed, uncarried infantry now use the regular collision grid to keep their treatment point outside scenery. The unchanged starting overlap is asserted at 16, 33 and 50 ms steps in tests/manual10.test.ts.
+
+The built game passed a scripted Chrome touch test at 824 × 420 in WebGL mode. The commander ordered help through the UI. The van carried the patient 70.9 m from pickup, returned to HQ and completed treatment 20.21 simulated seconds after dispatch. The test also required discharge, driver release and command handback. This was a synthetic casualty and an automated browser session. To repeat only this test, build the game and run `node tools/browser10.mjs` with ONLY_DISPATCH=true.
+
 ## Reproduction and limits
 
-Run `npx vitest run tests/dispatch10.test.ts tests/tasks9c.test.ts tests/phase8b.test.ts tests/phase9.test.ts tests/navigation9c.test.ts` for 50 targeted checks including three pickup lanes, three tows, interruption, blocked and lost connections, upstairs following and medics descending all three castles. Underground routes, walkways and destruction are not comprehensively validated.
+Run `npx vitest run tests/manual10.test.ts tests/dispatch10.test.ts tests/tasks9c.test.ts tests/phase8b.test.ts tests/phase9.test.ts tests/navigation9c.test.ts` for 53 targeted checks including three pickup lanes, three tows, interruption, blocked and lost connections, upstairs following and medics descending all three castles. Underground routes, walkways and destruction are not comprehensively validated.
 
 Run `npx vitest run --config tools/vitest.balance.config.ts tools/offline.sim.ts tools/reliability.sim.ts` to regenerate matches.json and dispatch.json. The historical baseline and pass1 files are preserved separately. TRACE=true writes full diagnostic matches to trace.json instead of matches.json.
