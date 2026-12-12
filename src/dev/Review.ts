@@ -69,6 +69,7 @@ async function landscape() {
       if (params.has('ride')) {
         const m=game.match!, v=m.vehicles.find(q=>q.team===m.player.team && (q.variant===params.get('ride') || q.type===(params.get('ride')||'truck')))!;
         if (!v || !m.enterVehicle(m.player,v)) throw Error('Review boarding failed');
+        if(v.spec.move==='air') { v.pos.y+=30; v.alt=30; v.speed=15; }
         if(v.variant==='recovery') {
           const q=m.vehicles.find(q=>q.team===v.team && q.type==='truck')!;
           q.pos.copy(v.pos); q.pos.x+=8; q.hp*=0.6; m.toggleTow(v);

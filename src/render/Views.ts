@@ -153,6 +153,7 @@ export class VehicleView {
   barrel: THREE.Mesh | null = null;
   parts: THREE.Mesh[] = [];
   burnt = false;
+  propeller?: THREE.Mesh;
   rotor: THREE.Mesh | null = null;
   tail: THREE.Mesh | null = null;
   /** everything sprung: hull, turret, rotor. Wheels and tracks stay on the ground. */
@@ -169,7 +170,26 @@ export class VehicleView {
     };
     this.root.rotation.order = 'YXZ';
     const dark = 0x232527, glass = 0x2b3a44;
-    if (v.variant === 'recovery') {
+    if (v.variant === 'plane') {
+      const a=new GeoAcc(), linen=0xf2cd8c;
+      a.box(0,1.36,-0.78,1.22,1.19,3.67,T.vehicle).box(0,1.37,1.93,0.66,0.7,2.54,T.truck)
+        .box(0,1.48,2.99,3.31,0.13,0.87,T.vehicle).box(0,1.98,2.91,0.16,1.17,0.89,T.accent)
+        .box(0,1.33,-2.68,1.25,1.22,0.34,0x46382d).box(0,2.04,-0.22,0.89,0.46,1.75,glass);
+      for(const side of [-1,1]) {
+        for(const y of [1.11,2.79]) {
+          a.box(side*2.23,y,-0.87,4.49,0.15,1.61,linen)
+            .box(side*4.44,y,-0.87,0.58,0.16,1.62,T.accent)
+            .box(side*2.23,y,-1.64,4.46,0.18,0.15,0x925c36);
+        }
+        for(const x of [0.83,3.58]) for(const z of [-1.35,-0.42]) a.box(side*x,1.95,z,0.075,1.68,0.075,dark);
+        a.box(side*0.72,0.7,-1.43,0.13,0.95,0.14,dark,0,0,side*0.48);
+        this.addWheel(cached('pipit',()=>carriageWheel(0.8,0.21)),side*0.89,0.4,-1.43);
+      }
+      this.body=new THREE.Mesh(a.build(),sharedMat);
+      this.propeller=new THREE.Mesh(new GeoAcc().box(0,0,0,2.52,0.16,0.09,0x663b23).box(0,0,-0.12,0.33,0.33,0.31,linen).build(),sharedMat);
+      this.propeller.position.set(0,1.36,-2.98);
+      this.root.add(this.propeller); this.parts.push(this.propeller);
+    } else if (v.variant === 'recovery') {
       const a = new GeoAcc(), iron=0x49413e, brass=0xe6a33b;
       a.box(0,0.73,0,2.38,0.48,5.75,iron).box(0,1.31,-1.71,2.26,0.92,2.26,T.vehicle)
         .box(0,1.95,-1.47,2.18,0.61,1.63,glass).box(0,2.29,-1.47,2.32,0.13,1.74,T.truck)
@@ -361,13 +381,14 @@ export class VehicleView {
     }
     // lamps: glowing lenses switched on at night while crewed
     const L: Record<string, number[][]> = { rover: [[0.6, 0.86, -2.13], [-0.6, 0.86, -2.13]], atv: [[0.3, 0.9, -1.14], [-0.3, 0.9, -1.14]], medic: [[0.72, 1.15, -3.26], [-0.72, 1.15, -3.26]], tank: [[1.0, 1.2, -3.8], [-1.0, 1.2, -3.8]], truck: [[0.75, 1.2, -3.66], [-0.75, 1.2, -3.66]], apc: [[1.1, 1.25, -3.25], [-1.1, 1.25, -3.25]], heli: [[0, 0.9, -3.5]], boat: [[0, 2.1, -0.1]] };
+    if (v.spec.move==='air') L.rover=[];
     if (v.variant==='recovery') L.rover=[[-0.82,1.28,-2.96],[0.82,1.28,-2.96]];
     if (v.variant==='amphibian') L.rover=[[-0.79,1.21,-2.39],[0.79,1.21,-2.39]];
     if (v.variant==='sidecar') L.rover=[[-0.45,1,-1.07]];
     const lg = new GeoAcc();
     for (const [x, y, z] of L[v.type] ?? []) lg.box(x, y, z, 0.3, 0.2, 0.05, 0xffffff);
     const tailZ = v.spec.hz + 0.05;
-    if (v.type !== 'heli' && v.type !== 'boat') for (const sx of [-1, 1]) lg.box(sx * (v.spec.hx - 0.25), 0.95, tailZ, 0.2, 0.12, 0.04, 0xff2a1a);
+    if (v.spec.move==='ground') for (const sx of [-1, 1]) lg.box(sx * (v.spec.hx - 0.25), 0.95, tailZ, 0.2, 0.12, 0.04, 0xff2a1a);
     this.lamps = new THREE.Mesh(lg.build(), lampMat);
     this.lamps.visible = false;
     this.chassis.add(this.lamps);
@@ -621,7 +642,7 @@ export class EntityViews {
       // suspension: the hull squats under acceleration, dives under braking and leans out of turns
       const acc = dt > 0 ? (v.speed - vv.lastSpeed) / dt : 0;
       vv.lastSpeed = v.speed;
-      const ground = v.type !== 'heli' && v.type !== 'boat', soft = v.type === 'tank' || v.type === 'apc' ? 0.5 : 1;
+      const ground = v.spec.move==='ground', soft = v.type === 'tank' || v.type === 'apc' ? 0.5 : 1;
       vv.sag = damp(vv.sag, v.alive && ground ? Math.max(-1, Math.min(1, acc / 14)) * 0.045 * soft : 0, 6, dt);
       vv.lean = damp(vv.lean, v.alive && ground ? Math.max(-1, Math.min(1, v.steer * v.speed / 12)) * 0.05 * soft : 0, 5, dt);
       vv.bob += Math.abs(v.speed) * dt * 1.3;
@@ -633,6 +654,7 @@ export class EntityViews {
       if (vv.lamps) vv.lamps.visible = v.alive && (v.lights ?? this.night) && v.occupied;
       for (const door of vv.doors) door.rotation.y = Math.sign(door.position.x)*Math.sin(v.doorT*Math.PI/1.2);
       for (let i=0; i<vv.loads.length; i++) vv.loads[i].visible = v.cargo > i*v.cargoCap/3;
+      if (vv.propeller) vv.propeller.rotation.z=v.rotor;
       if (vv.rotor) { vv.rotor.rotation.y = v.rotor; vv.tail!.rotation.x = v.rotor * 1.7; }
       for (let i = 0; i < vv.wheels.length; i++) {
         const w = vv.wheels[i];

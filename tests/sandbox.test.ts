@@ -92,7 +92,7 @@ test('drivers can board and leave, fuel and controls reset on recovery', () => {
   expect([v.lights,v.doorT,v.fuel]).toEqual([null,0,100]);
 });
 
-for (const transport of ['sidecar','recovery','amphibian'] as const) test(transport+' transport carries an AI passenger and drives', () => {
+for (const transport of ['sidecar','plane','recovery','amphibian'] as const) test(transport+' transport carries an AI passenger and drives', () => {
   const m=match(world('valley'),{transport}), p=m.player;
   const buddy=m.teams[p.team].find(s=>s!==p)!;
   m.spawn(p,'hq'); m.spawn(buddy,'hq');
@@ -134,4 +134,16 @@ test('Bison tow repairs while parked, follows and disconnects on loss',()=>{
   expect(q.hp).toBeGreaterThan(104); expect(v.pos.distanceTo(q.pos)).toBeLessThan(9);
   q.alive=false; q.respawnT=10; m.update(0.05);
   expect(v.tow).toBeNull();
+});
+
+test('Swift assisted takeoff, glide and landing',()=>{
+  const m=match(world('valley'),{transport:'plane'}), p=m.player;
+  m.spawn(p,'hq');
+  const v=m.vehicles.find(v=>v.variant==='plane' && v.team===p.team)!;
+  m.enterVehicle(p,v); v.lift=1;
+  for(let i=0;i<15;i++) m.update(0.05);
+  expect(v.alt).toBeGreaterThan(4); expect(v.speed).toBeGreaterThan(4);
+  v.lift=-1;
+  for(let i=0;i<28;i++) m.update(0.05);
+  expect(v.alt).toBeLessThan(1);
 });

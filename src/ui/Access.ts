@@ -129,7 +129,7 @@ export class Access {
     if (p.state !== 'alive' || !pc) return;
     const v = p.vehicle;
     if (v) {
-      if (v.spec.move === 'air') this.hint('heli', 'HELICOPTER', 'Hold Space to climb and Ctrl to descend. W flies forward, A and D turn. Set it down before anyone gets out.');
+      if (v.spec.move === 'air') this.hint('heli', v.spec.name.toUpperCase(), 'Hold Space to climb and Ctrl to descend. W flies forward, A and D turn. Set it down before anyone gets out.');
       else if (v.spec.move === 'water') this.hint('boat', 'PATROL BOAT', 'It only moves on water. Aim with the mouse and fire the deck gun with the left button. Press E near a shore to step off.');
       else if (v.spec.gun === 2) this.hint('tank', 'BATTLE TANK', 'Rifle fire cannot hurt it. The cannon reloads slowly — make each shell count. Rearm and repair near your headquarters.');
       else if (v.spec.heal) this.hint('medic', 'MEDICAL TRANSPORT', 'Park it near the fighting: soldiers around it heal, and the wounded beside it get back up.');

@@ -1532,7 +1532,7 @@ export class Match {
     v.cooldown -= dt;
     const sp = v.spec;
     if (!v.driver) { v.throttle = 0; v.steerIn = 0; v.lift = 0; }
-    if (sp.move === 'air') { this.updateHeli(v, dt); return; }
+    if (sp.move === 'air') { this.updateFlight(v, dt); return; }
     const boat = sp.move === 'water';
     const wet = !boat && this.terrain.heightAt(v.pos.x, v.pos.z) < -0.5;
     const max = (v.tow ? 5 : sp.maxSpeed) * (wet ? 0.45 : 1) * v.mobF * (v.fuel ? 1 : 0.2);
@@ -1597,16 +1597,22 @@ export class Match {
   /** Height a vehicle rests at on its home bay. */
   homeY(v: Vehicle) { return v.spec.move === 'water' ? WATER_Y - 0.12 : this.terrain.heightAt(v.home.x, v.home.z); }
 
-  /** Arcade helicopter: climb and descend freely, fly where the nose points, hover when the controls are released. */
-  private updateHeli(v: Vehicle, dt: number) {
+  /** Shared arcade flight, with assisted takeoff for short HQ clearings. */
+  private updateFlight(v: Vehicle, dt: number) {
     const sp = v.spec;
     let ground = Math.max(this.groundAt(v.pos.x, v.pos.z, v.pos.y + 0.6), WATER_Y - 0.4);
     const crewed = !!v.driver;
-    v.pos.y = clamp(v.pos.y + (crewed ? (v.lift > 0 && v.mob <= COMP.disabled ? v.lift * 4 : v.lift * 9) : -4) * dt, ground, ground + 95);
+    const plane=v.variant==='plane';
+    const lift=crewed ? v.lift*(v.lift>0 && v.mob<=COMP.disabled ? 4 : 9) : -4;
+    const sink=plane && v.lift<=0 ? Math.max(0,1-v.speed/10)*3 : 0;
+    v.pos.y = clamp(v.pos.y + (lift-sink)*dt, ground, ground + 95);
     v.alt = v.pos.y - ground;
     const air = v.alt > 0.5;
     v.rotor += dt * (crewed ? 30 : air ? 18 : 0);
-    if (air) {
+    if (plane && (air || v.throttle>0)) {
+      const target=v.throttle>0 ? sp.maxSpeed*v.mobF : v.throttle<0 || v.lift<0 ? 0 : 13;
+      v.speed += clamp(target-v.speed,-dt*17,dt*sp.accel);
+    } else if (air) {
       if (v.throttle !== 0) v.speed += sp.accel * v.throttle * dt; else v.speed = damp(v.speed, 0, 0.8, dt);
       v.speed = clamp(v.speed, -sp.maxSpeed * 0.35, sp.maxSpeed * v.mobF);
     } else v.speed = damp(v.speed, 0, 5, dt);
@@ -1628,7 +1634,7 @@ export class Match {
       if (v.pos.y < ground) v.pos.y = ground;
     }
     const k = v.speed / sp.maxSpeed;
-    v.pitch = damp(v.pitch, air ? -k * 0.26 : 0, 4, dt);
+    v.pitch = damp(v.pitch, air ? (plane ? (lift-sink)*0.024 : -k * 0.26) : 0, 4, dt);
     v.roll = damp(v.roll, air ? -v.steer * 0.3 * Math.abs(k) : 0, 4, dt);
     this.vehicleUpkeep(v, dt);
   }

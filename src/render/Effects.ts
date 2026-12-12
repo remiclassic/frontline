@@ -256,7 +256,7 @@ export class Effects {
         // damage shows in stages: thin grey smoke first, black smoke when critical (above)
         if (v.alive && v.hp < v.spec.hp * 0.65 && v.hp >= v.spec.hp * 0.35 && Math.random() < 0.5) this.spawn(v.pos.x + rnd(0.5), v.pos.y + 1.5, v.pos.z + rnd(0.5), rnd(0.3) + 0.5, 1.6, rnd(0.3), 1.8, 0.4, 1.6, 0x8a8782, 0xb4b2ae, -0.2, 0.5);
         const crewed = v.alive && !!v.seats[0];
-        if (crewed && v.type !== 'heli' && v.type !== 'boat' && !this.far(v.pos.x, v.pos.z, 90)) {
+        if (crewed && v.spec.move === 'ground' && !v.afloat && !this.far(v.pos.x, v.pos.z, 90)) {
           // exhaust from the rear, heavier under throttle
           const ex = v.pos.x + Math.sin(v.yaw) * (v.spec.hz + 0.1) + Math.cos(v.yaw) * 0.6, ez = v.pos.z + Math.cos(v.yaw) * (v.spec.hz + 0.1) - Math.sin(v.yaw) * 0.6;
           if (Math.random() < 0.35 + Math.abs(v.throttle) * 0.5) this.spawn(ex, v.pos.y + 0.7, ez, Math.sin(v.yaw) * 1.5 + rnd(0.3), 0.6, Math.cos(v.yaw) * 1.5 + rnd(0.3), 0.9, 0.15, 0.7 + Math.abs(v.throttle) * 0.5, v.type === 'tank' || v.type === 'apc' ? 0x3a3835 : 0x6f6c68, 0x9a9792, -0.3, 1.5);

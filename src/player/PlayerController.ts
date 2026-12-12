@@ -599,7 +599,7 @@ export class PlayerController {
       if (this.input.active && this.input.hit('KeyC')) this.cockpit = !this.cockpit;
       if (this.cockpit) {
         // seat view: just above the hull (nose for helicopters), rolling and pitching with the vehicle
-        const heli = v.type === 'heli';
+        const heli = v.spec.move === 'air';
         const lz = heli ? -(v.spec.hz + 0.3) : -v.spec.hz * 0.15, ly = heli ? 1.7 : v.spec.height + 0.35;
         cam.position.set(v.pos.x + Math.sin(v.yaw) * lz, v.pos.y + ly, v.pos.z + Math.cos(v.yaw) * lz);
         cam.rotation.set(this.pitch + jx + (calm ? 0 : v.pitch * 0.6), this.yaw + jy, calm ? 0 : v.roll * 0.7);

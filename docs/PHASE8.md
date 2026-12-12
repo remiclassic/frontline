@@ -47,3 +47,7 @@ Automatic flotation on the six-seat Otter Ferry uses ground clearance to disting
 ## 8c · Bison
 
 Park near an empty friendly ground vehicle and press R or More → Tow / Release. Stationary towing repairs the follower. Distance, crew, equipment and vehicle loss checks release it. Typecheck, 387 tests and build passed. Inspected a stepped WebGL 2 view of the attached truck at 62% health. Uses a simplified slack link without a cable mesh or autonomous recovery dispatch.
+
+## 8d · Swift
+
+Biplane uses the shared flight path with assisted departure, forward glide and low speed descent. Space climbs and Ctrl descends, with UP/DOWN on touch. Tests include takeoff and landing. 389 tests, typecheck and build passed. Inspected a stepped WebGL 2 view at 30 m and corrected air hints and ground effects. Simplified hull clearance excludes wingtips.
