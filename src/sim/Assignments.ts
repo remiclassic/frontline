@@ -15,6 +15,7 @@ export interface Assignment {
   best:number; stalledAt:number; expires:number; start:number; progress:number;
   waiting:number; last:number; previous?:string; access:TaskRecord['access'];
   stops?:Set<number>; delivered?:number; fieldCareAt?:number;
+  indoorStops?:number; outdoorSteps?:number;
 }
 
 /** Match-local reservations, separate from hands-on treatment and vehicle seat ownership. */
@@ -89,11 +90,14 @@ export class Assignments {
     else this.previous.set(job.target,{owner:s,reason});
     this.report?.(this.record(job,now,result,reason));
     if (result==='complete') { this.completed++; this.previous.delete(job.target); }
-    if (result==='failed') {
-      this.failed++;
+    if (result==='failed')this.failed++;
+    // A released cable can leave the disabled vehicle immediately eligible again.
+    // Give other crews a chance instead of repeating the same blocked tow every tick.
+    const lostTow=job.duty==='recovery'&&reason==='connection lost';
+    if (result==='failed'||lostTow) {
       let retries=this.avoid.get(s);
       if(!retries)this.avoid.set(s,retries=new WeakMap());
-      retries.set(job.target,now+12);
+      retries.set(job.target,now+(lostTow?30:12));
     }
   }
 }

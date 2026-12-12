@@ -14,11 +14,13 @@ For the 42 baseline failures with reason “no progress”, the following mutual
 | Rescue in assistance, dragging sampled | 18 | 0 |
 | Rescue within 3 m, failed reach check | 8 | 0 |
 | Other rescue approaches with less than 10 m owner travel | 5 | 0 |
-| Other rescue approaches with at least 10 m owner travel but insufficient closing progress | 10 | 7 |
+| Other rescue approaches with at least 10 m owner travel but insufficient closing progress | 10 | 5 |
 
-A carrier and casualty moved together while the old timeout measured separation. Timed pulls now end in treatment and fresh treatment renews progress. Arrival requires actual access. Stuck rescuers can take bounded local detours and a new reservation clears stale detours. Seven unresolved approaches still timed out after moving 10.7–35.4 m. These are symptoms, not proof of a particular obstacle. Failed pairs retain their retry delay and release the claim.
+Carriers and casualties moved together while the old timeout measured separation. Timed pulls now end in treatment and fresh treatment renews progress. Arrival requires actual access. Stuck rescuers can take bounded local detours and a new reservation clears stale detours. Failed pairs release their claim.
 
-Additional revised failures were four construction sites too close to base, three with nearby opponents, two stalled transport approaches and two interrupted truck returns. Successful supplies now require the truck to return after delivering. The planner prioritizes outposts below spawn stock and can use partial loads. One complete supply trip was recorded. The dedicated lost-site and two-stop regression remains in tests/tasks9c.test.ts.
+The first pass (pass1/) left seven approach failures and two transport stalls. trace.json samples those nine cases as comma-separated owner XYZ, path XZ, indoor stop XZ and index, movement XZ, with -999 for absent data. Frostwatch agents were climbing stairs or following bends away from the casualty. New waypoint progress now renews the stall window within a fixed deadline. Rescuers have more tolerance on landings and can pass stationary allies. Vans use the precise pickup point near the final navigation cell. Broad route resets worsened results and were discarded. Five approach failures remain including two indoor journeys, and two vans still stalled. Changes in route choice also affect subsequent encounters.
+
+Additional revised failures were five sites too close to base, three with nearby opponents, the two transport stalls and two interrupted returns. Successful supply trips require returning after delivery. The planner prioritizes outposts below spawn stock and can use partial loads. One complete trip was recorded. tests/tasks9c.test.ts exercises rerouting and two stops.
 
 ## Natural dispatch
 
@@ -26,15 +28,15 @@ dispatch.json covers eight Valley Conquest matches at 12 and 20 soldiers per sid
 
 | Service | Demand episodes | Dispatchable pairs found | Reservations | Complete | Cancelled | Failed | Active at end |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Medical | 748 | 36 | 36 | 11 | 22 | 2 | 1 |
-| Recovery | 44 | 25 | 25 | 4 | 13 | 2 | 6 |
+| Medical | 744 | 39 | 39 | 9 | 27 | 3 | 0 |
+| Recovery | 47 | 29 | 29 | 6 | 16 | 1 | 6 |
 
 Demand counts each new unattended downed state or unoccupied, damaged vehicle with a compatible rig. Pair counts measure successful candidate selection at dispatch checks, after cooldown and ownership rules. One incident can generate more than one dispatch. Reservations are counted independently. Movement is sampled only while aboard or attached.
 
-Five revivals were stationary aid. Six involved a ride, three reaching the designated treatment area (114.2, 172.9 and 209.3 m travelled). Three received parked care elsewhere. The driver can stop for field treatment after a blocked route or 18 seconds. Fourteen medical cancellations lost the patient, seven lost the vehicle and one lost equipment. Two approaches stalled. All four completed tows reached service after 96.8–273 m. Twelve recovery cancellations lost a vehicle and one lost the connection. Two recovery jobs timed out without progress. Outstanding work at match end has no completion credit.
+Two revivals were stationary. Seven involved rides including three reaching a treatment area (171.8, 143.8 and 110.5 m travelled). Four received parked care elsewhere. Drivers can stop for field treatment on a blocked return or after 18 seconds. Twenty medical cancellations lost the patient, six lost the vehicle and one lost equipment. Three routes stalled. All six completed tows reached service after 84.3–273 m. Nine recovery cancellations lost a vehicle and seven lost the connection. One hookup was blocked. A 30-second crew-pair cooldown stops immediate retries after losing a connection. Multiple crews can still struggle with the same vehicle. Open jobs have no completion credit.
 
 ## Reproduction and limits
 
-Run `npx vitest run tests/dispatch10.test.ts tests/tasks9c.test.ts tests/phase8b.test.ts tests/phase9.test.ts tests/navigation9c.test.ts` for the 46 targeted checks. Dispatch fixtures set initial conditions on three lanes, then let AI drive and verify travel, service and release. Two more test a blocked connection and interruption after hookup. Existing navigation fixtures exercise queues and upstairs following. This is not comprehensive validation of underground routes, castle walkways or destruction.
+Run `npx vitest run tests/dispatch10.test.ts tests/tasks9c.test.ts tests/phase8b.test.ts tests/phase9.test.ts tests/navigation9c.test.ts` for 50 targeted checks including three pickup lanes, three tows, interruption, blocked and lost connections, upstairs following and medics descending all three castles. Underground routes, walkways and destruction are not comprehensively validated.
 
-Run `npx vitest run --config tools/vitest.balance.config.ts tools/offline.sim.ts tools/reliability.sim.ts` to regenerate matches.json and dispatch.json. Preserve baseline.json as historical evidence. Its source simulation was the pre-change checkout with the instrumented offline runner and BASELINE=true.
+Run `npx vitest run --config tools/vitest.balance.config.ts tools/offline.sim.ts tools/reliability.sim.ts` to regenerate matches.json and dispatch.json. The historical baseline and pass1 files are preserved separately. TRACE=true writes full diagnostic matches to trace.json instead of matches.json.

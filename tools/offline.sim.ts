@@ -23,6 +23,7 @@ it('plays the offline rotation with two autonomous teams',()=>{
           battlegroups:[group,'combined'],hazards:mode==='siege',vehicles:mode!=='skirmish'});
         const tasks:TaskRecord[]=[];
         const stalled:object[]=[],traces=new Map<number,{pulled:number;treated:number;blocked:number;perched:number;z:number;x:number;travel:number}>();
+        const details=new Map<number,string[]>();
         const observe=()=>{
           for(const [s,j] of m.tasks.jobs){
             const entry=traces.get(s.id)??{pulled:0,treated:0,blocked:0,perched:0,z:s.pos.z,x:s.pos.x,travel:0};
@@ -35,17 +36,25 @@ it('plays the offline rotation with two autonomous teams',()=>{
             entry.travel+=Math.hypot(s.pos.x-entry.x,s.pos.z-entry.z);
             entry.x=s.pos.x;entry.z=s.pos.z;
             traces.set(s.id,entry);
+            if(process.env.TRACE){
+              const b=s.ai!,a=s.vehicle?.ai??b,p=b.journey?.stops[b.journey.index];
+              const logs=details.get(s.id)??[];
+              const next=[s.pos.x,s.pos.y,s.pos.z,a.path[a.pi],a.path[a.pi+1],p?.x,p?.z,b.journey?.index,b.mx,b.mz].map(x=>Math.round(x??-999)).join(',');
+              if(logs.at(-1)!==next)logs.push(next);
+              details.set(s.id,logs);
+            }
           }
         };
         m.tasks.report=r=>{
           tasks.push(r);
           const trace=traces.get(r.owner);traces.delete(r.owner);
+          const detail=details.get(r.owner);details.delete(r.owner);
           if(r.outcome==='failed'){
             const s=m.soldiers.find(s=>s.id===r.owner)!,b=s.ai!;
-            const target=r.duty==='rescue'?m.soldiers.find(q=>q.id===r.target):m.vehicles.find(v=>v.id===r.target);
+            const target=r.duty==='rescue'||r.duty==='transport'?m.soldiers.find(q=>q.id===r.target):m.vehicles.find(v=>v.id===r.target);
             const d=target?s.pos.distanceTo(target.pos):Infinity;
             stalled.push({agent:s.id,target:r.target,duty:r.duty,start:r.started,stage:r.stage,
-              dist:+d.toFixed(1),idle:b.mx===0&&b.mz===0,stuck:b.stuck,partial:b.partial,
+              detail,dist:+d.toFixed(1),idle:b.mx===0&&b.mz===0,stuck:b.stuck,partial:b.partial,
               queued:b.queuedFor,inside:!!b.journey,ladder:!!b.lad,side:b.sideT>m.time,
               near:s.pos.toArray().map(Math.round),goal:target?.pos.toArray().map(Math.round),
               inVehicle:!!s.vehicle,carrying:s.carrying,reason:r.reason,previous:r.previous,
@@ -84,7 +93,7 @@ it('plays the offline rotation with two autonomous teams',()=>{
     }
   }finally{
     Math.random=original;
-    writeFileSync('docs/reliability10/'+(process.env.BASELINE?'baseline':'matches')+'.json',JSON.stringify(results,null,1)+'\n');
+    writeFileSync('docs/reliability10/'+(process.env.TRACE?'trace':'matches')+'.json',JSON.stringify(results,null,1)+'\n');
   }
   expect(results.filter(r=>r.mode!=='sandbox'&&!r.over).map(r=>r.mode)).toEqual([]);
 },600000);

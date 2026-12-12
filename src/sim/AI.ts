@@ -488,7 +488,9 @@ export class AISystem {
       wx = a.path[a.pi]; wz = a.path[a.pi + 1];
       if (Math.hypot(wx - v.pos.x, wz - v.pos.z) < 7 && a.pi < a.path.length - 2) a.pi += 2; else break;
     }
-    if (a.pi >= a.path.length) { wx = tx; wz = tz; }
+    // Vehicle cells are coarse. The last cell may be beyond medical reach.
+    const pickup=v.spec.heal && v.driver && m.tasks.jobs.get(v.driver)?.duty==='transport';
+    if (a.pi >= a.path.length || pickup && a.pi===a.path.length-2 && Math.hypot(wx-v.pos.x,wz-v.pos.z)<5) { wx = tx; wz = tz; }
     const diff = angleDiff(v.yaw, yawTo(wx - v.pos.x, wz - v.pos.z));
     v.steerIn = clamp(diff * 2.2, -1, 1);
     let maxS = v.spec.maxSpeed * (1 - 0.65 * Math.min(1, Math.abs(diff) / 1.2));
@@ -898,6 +900,13 @@ export class AISystem {
     const valid=patient.state==='down' && !patient.vehicle && (!patient.draggedBy || patient.draggedBy===s) &&
       (!patient.reviver || patient.reviver===s) && (!patient.aid || patient.draggedBy===s);
     if (s.climbing && b.roofPatient===patient && b.ladPhase===1) job.stalledAt=t+5;
+    // A staircase or outdoor detour can initially lead away from the casualty.
+    // Count only newly cleared waypoints on this assignment, bounded by its deadline.
+    const reached=b.journey?.index??0;
+    if(reached>(job.indoorStops??0)){job.indoorStops=reached;job.stalledAt=t+5;}
+    if(b.pi>(job.outdoorSteps??0) && b.pi<b.path.length && !b.partial){
+      job.outdoorSteps=b.pi;job.stalledAt=t+5;
+    }
     const helping=s.dragging===patient || patient.reviver===s;
     if(patient.reviver===s && patient.reviveProg>0 && t-patient.treatmentAt<0.25)job.stalledAt=t+3;
     if (!valid || !m.tasks.advance(job,helping?'assist':'approach',patient.pos,t)) {
@@ -1085,7 +1094,9 @@ export class AISystem {
     if (route) {
       while(route.index<route.stops.length) {
         const q=route.stops[route.index], dx=q.x-s.pos.x, dz=q.z-s.pos.z, d=Math.hypot(dx,dz);
-        if (d<(q.outdoor?0.68:0.24)) { route.index++; continue; }
+        // Allow a foot-width around a stair landing. A trailing teammate may be
+        // on the same step and the exact centre can be occupied.
+        if (d<(q.outdoor?0.68:q.passage===q.narrow && b.state===AIState.Revive?0.41:0.24)) { route.index++; continue; }
         if (q.outdoor && d>3) { tx=q.x; tz=q.z; arrive=0.5; break; }
         if (q.narrow) {
           // Independent leases for the front door, rear breach and staircase.
@@ -1427,8 +1438,9 @@ export class AISystem {
         if (o === s || o.state !== 'alive' || Math.abs(o.pos.y-s.pos.y)>1.6) continue;
         // The doorway lease already serializes movement. A stationary soldier
         // waiting in the same queue must not push the lease holder off the stop.
-        if(crossing && o.ai?.wait==='passage' &&
-            o.ai.journey?.stops[o.ai.journey.index]?.passage===passageKey)continue;
+        if(crossing && o.ai && !o.vehicle && (o.ai.wait==='passage' &&
+            o.ai.journey?.stops[o.ai.journey.index]?.passage===passageKey ||
+            b.state===AIState.Revive && passageKey===b.journey?.stops[b.journey.index]?.narrow && !o.ai.mx && !o.ai.mz))continue;
         const ax = nx - o.pos.x, az = nz - o.pos.z, dd = ax * ax + az * az;
         if (dd < 1.2 && dd > 1e-4) { const l = Math.sqrt(dd); nx += (ax / l) * (1.1 - l) * 0.5; nz += (az / l) * (1.1 - l) * 0.5; }
       }

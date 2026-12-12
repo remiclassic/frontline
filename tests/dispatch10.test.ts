@@ -2,6 +2,7 @@ import {expect,test} from 'vitest';
 import {world,match,seed,cleanup,run} from './harness';
 import type {TaskRecord} from '../src/sim/Assignments';
 import {HQ} from '../src/world/Layout';
+import {roomPoint} from '../src/world/Indoor';
 
 function setup(medical:boolean,offset=20){
   seed(18);
@@ -64,6 +65,20 @@ test('recovery interrupted after hookup releases the vehicle and the claim',()=>
   cleanup(w,m);
 });
 
+test('lost connection does not trigger immediate repeat pickup by the same rig crew',()=>{
+  const {m,w,v,q,s,log}=setup(false);
+  for(let i=0;i<200&&!v.tow;i++)m.update(0.05);
+  expect(v.tow===q).toBe(true);
+  run(m,0.2);
+  v.tow=null;
+  run(m,1);
+  expect(log[0]).toMatchObject({outcome:'cancel',reason:'connection lost'});
+  expect(m.tasks.owner(q)).toBeUndefined();
+  expect(m.tasks.available(s,q,m.time)).toBe(false);
+  expect(m.tasks.available(s,q,m.time+31)).toBe(true);
+  cleanup(w,m);
+});
+
 test('a blocked connection never attaches or credits a tow and throttles retries',()=>{
   const {m,w,v,q,s,log}=setup(false);
   const wall=m.col.addBox(v.pos.x+6,v.pos.z,0.5,35,0,v.pos.y-5,v.pos.y+8);
@@ -72,4 +87,25 @@ test('a blocked connection never attaches or credits a tow and throttles retries
   expect(m.tasks.owner(q)).toBeUndefined();expect(v.tow).toBeFalsy();
   expect(m.tasks.available(s,q,m.time)).toBe(false);
   m.col.remove(wall);cleanup(w,m);
+});
+
+test.each(['frostwatch','oakheart','sunstone'])('%s a medic descends a gallery to treat a casualty outside',id=>{
+  seed(93);
+  const w=world(id,undefined,true),m=match(w,{mode:'siege',vehicles:false,teamSize:6,events:false});
+  const room=m.dyn.indoor.rooms.find(r=>r.gallery)!;
+  const s=m.teams[0].find(s=>s.ai)!,p=m.player;
+  for(const unit of m.soldiers)unit.respawnT=100;
+  m.spawn(s,'hq');m.spawn(p,'hq');s.cls='medic';
+  s.ai!.idleT=s.ai!.thinkT=0;
+  const above=roomPoint(room,1,1),below=roomPoint(room,0,-6.2);
+  s.pos.set(above.x,room.y+2.88,above.z);
+  p.pos.set(below.x,m.terrain.heightAt(below.x,below.z),below.z);
+  p.state='down';p.hp=0;p.downT=25;
+  m.dyn.setDoor(m.col,room.door!,false);
+  const log:TaskRecord[]=[];m.tasks.report=r=>log.push(r);
+  for(let i=0;i<400&&p.state==='down';i++)m.update(0.05);
+  expect(log[0]).toMatchObject({duty:'rescue',outcome:'complete'});
+  expect(p.state).toBe('alive');expect(room.door!.open).toBe(true);
+  expect(m.ai.navFails).toBe(0);
+  cleanup(w,m);
 });
