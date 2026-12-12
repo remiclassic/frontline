@@ -117,3 +117,7 @@ Visible performance sampling now covers one short WebGPU view per size. Physical
 ## Phase 9C · 0.9.8-alpha
 
 See the [phase report](PHASE9C.md) for current results. Timed endings can mask AI failures. A queued follower still waited 15.25 seconds in one Frostwatch case. Natural medical transport and vehicle recovery remain unproven. The three aerial command views are observation stations. Relays use existing structures. Wall, floor and roof coverage varies by building. Kits are curated and the replay is a sampled map history. Campaign defeat needs natural verification. Cross-tab checks cannot make multiple storage writes atomic. A 24-cycle run shows heap growth and needs longer profiling. Physical mobile interruption, controller use, multi-hour stability and human balance remain open.
+
+## 0.10.0-alpha · Phase 10
+
+The [phase report](PHASE10.md) compares actual scenes with the visual targets. Terrain density, traditional architecture, close-up faces, cabin interiors and castle differentiation still vary. New roof damage is limited to rear bays of eligible pitched buildings. Natural assignments still include five no-progress failures and two stalled medical approaches in the regular rotation. See [reliability evidence](reliability10/README.md) for cancellations and unfinished work. Physical device, controller and prolonged play remain unverified. Crowds can cause sharp draw-count spikes. Combined simulation p95 increased on 20v20 and 50v50. See [measurements](PERFORMANCE.md).

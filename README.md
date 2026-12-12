@@ -1,8 +1,11 @@
 # FRONTLINE
 
 A single-player tactical battlefield game that runs in the browser. Three.js on WebGPU with a WebGL 2
-fallback, TypeScript, Vite. No backend: everything is static files, and all art and sound is generated at
-run time.
+fallback, TypeScript and Vite. The offline build includes portraits rendered from the game's 3D assets.
+
+## 0.10.0-alpha · Woodland Realms Visual Transformation
+
+[Phase 10 gameplay comparisons and verification](docs/PHASE10.md) · [Performance](docs/PERFORMANCE.md) · [Remaining checks](docs/NEXT_ITERATION.md)
 
 ## 0.9.8-alpha · Woodland Realms — Tactical Gameplay and AI Reliability
 

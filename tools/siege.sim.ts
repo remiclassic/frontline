@@ -68,6 +68,6 @@ it('records timed castle rounds without player input',()=>{
       cleanup(w,m);
     }
   }
-  mkdirSync("docs/phase9c",{recursive:true});
-  writeFileSync('docs/phase9c/siege.json',JSON.stringify(results,null,2)+'\n');
+  mkdirSync("docs/phase10/after",{recursive:true});
+  writeFileSync('docs/phase10/after/siege.json',JSON.stringify(results,null,2)+'\n');
 },300000);

@@ -1,4 +1,13 @@
-# Remaining offline work after 0.9.8-alpha
+# Remaining offline work after Phase 10
+
+1. Replay the five remaining no-progress cases and two transport stalls. Inspect the exact waypoint, clearance, service radius and task lifetime. Preserve completed journeys and the trunk-overlap fixture in manual10.test.ts.
+2. Review the longest castle queue (10.35 seconds). Check crowds at multiple floors, underground transitions and walkways. Re-run the 54 trials after each navigation change.
+3. Profile the 20v20 combined simulation p95 increase. Keep late 50v50 crowd and shadow costs visible in testing. Compare renderer work with the same number of nearby rigs before changing LOD distances.
+4. Inspect character expressions and shoulder seams in motion, vehicle seating, camp interiors, courtyard variation and sparse village ground cover. Verify that further roof damage cannot remove walkable surfaces without navigation updates.
+5. Play full campaigns with physical touch and controller input. Check mobile landscape orientation, backgrounding and resume, small-screen charts and readability. Repeat long-session heap profiling and inspect GPU allocations.
+6. Carry forward unfinished Phase 9C checks for specialist kits, relays, natural campaign defeat, replay event markers and interrupted multi-key saves. See the [individual evidence](OFFLINE_COMPLETION_MATRIX.md).
+
+## Prior Phase 9C backlog
 
 1. Replay the 42 no-progress jobs in [matches.json](phase9c/matches.json). Separate unreachable destinations from interrupted approaches. Test patient pickup, transfer, delivery and crew release with no scripted dispatch. Run the same checks for towing and supply return after destination loss.
 2. Inspect Frostwatch seed 124 team 1 at the doorway and seed 93 team 0 after the last gate opens. Compare maximum queue time and recoveries together. Verify all castle floor transitions with human players.

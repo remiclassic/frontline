@@ -1,0 +1,50 @@
+[
+  {
+    "map": "frost",
+    "duration": 600.0042000000021,
+    "frames": 180,
+    "winner": 1,
+    "turn": 2,
+    "held": [
+      0,
+      3,
+      6
+    ],
+    "geometry": 89
+  },
+  {
+    "map": "oakheart",
+    "duration": 101.99579999999635,
+    "frames": 128,
+    "winner": 0,
+    "turn": 3,
+    "held": [
+      3,
+      6
+    ],
+    "geometry": 87
+  },
+  {
+    "map": "oakheart",
+    "duration": 600.0375000000021,
+    "frames": 180,
+    "winner": 1,
+    "turn": 4,
+    "held": [
+      3,
+      6
+    ],
+    "geometry": 89
+  },
+  {
+    "map": "valley",
+    "duration": 530.874900000065,
+    "frames": 180,
+    "winner": 0,
+    "turn": 5,
+    "held": [
+      6
+    ],
+    "geometry": 93
+  }
+]

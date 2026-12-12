@@ -452,3 +452,40 @@ Use `node tools/pacing.mjs medium` for the [opening run](phase9c/medium.json) an
 |50|1.566|1.770|0.861|0.3020|
 
 The intermediate profile at bc5ac36 showed expensive vehicle searches during concurrent destruction and hazards. NavGrid now tracks each clearance cell's latest closure revision. AI checks only newly closed cells since the route was last verified, including when a driver missed multiple updates. This costs four bytes per grid cell. Reopening a lane does not invalidate a valid path. tests/routeChanges9c.test.ts exercises separate closures, partial flushes and a full rebake. The measured gain varies by scenario, and 12v12 p95 was slightly higher than the older run. Single-seed timings include GC and should not set minimum device specifications.
+
+## Phase 10 · Woodland Realms visual transformation
+
+The original 9C record was 0.861 ms p95 at 50 per side. The comparison below uses the median p95 of three new alternating runs on this computer with the same 60 workloads, 120 warm-up and 600 timed fixed updates. Each update advances the simulation by 50 ms. Source data for the original build [1](phase10/before/simulation-1.json), [2](phase10/before/simulation-2.json), [3](phase10/before/simulation-3.json) and revised build [1](phase10/after/simulation-1.json), [2](phase10/after/simulation-2.json), [3](phase10/after/simulation-3.json). A [concurrent run](phase10/after/simulation-loaded.json) is excluded from the medians.
+
+|Combined workload|9C p95 ms|10 p95 ms|
+|---|---:|---:|
+|6v6|0.047|0.049|
+|12v12|0.066|0.064|
+|20v20|0.104|0.168|
+|32v32|0.247|0.249|
+|50v50|0.848|0.927|
+
+20v20 had the largest relative increase. In the first pair the mean update went from 0.113 to 0.128 ms and AI from 0.096 to 0.111 ms. Both ran with six crewed vehicles, 60 damage changes and eight smoke effects. Navigation flush stayed below 0.001 ms on average. Different AI decisions can change the subsequent work. The specific cause of the higher p95 remains unresolved.
+
+### Visible frames
+
+[Before](phase10/before/pacing.json) and [after](phase10/after/pacing.json) via `node tools/pacing10.mjs before` and `node tools/pacing10.mjs after`. Chrome 159, NVIDIA Lovelace laptop, 1366×768, Medium, fixed render scale, seed 93, Oakheart Siege with 20 sections staged for damage. Cameras cover the approach, inner court and elevated approach. The trial advances the simulation between samples. Each entry covers about 2.1 seconds of actual foreground requestAnimationFrame intervals with focus, visibility and active play checked. Start, 48% and 78% are separate samples. The 240 Hz ceiling limits comparisons. These are short measurements and do not measure a full-length session. Final patient clearance followed this comparison.
+
+|Renderer and size|9C FPS, start / middle / late|10 FPS, start / middle / late|
+|---|---|---|
+|WebGPU 12|203.9 / 240 / 240|215.3 / 240 / 240|
+|WebGPU 20|218.7 / 240 / 240|219.1 / 240 / 240|
+|WebGPU 50|222 / 238.1 / 239.6|232.4 / 223.4 / 187.7|
+|WebGL 2 12|197.7 / 240 / 239.1|206.3 / 240 / 240|
+|WebGL 2 20|240 / 240 / 240|240 / 240 / 240|
+|WebGL 2 50|240 / 239.6 / 240|240 / 236.7 / 238.6|
+
+CPU work averaged 2.23–4.42 ms across the new WebGPU samples. GPU timestamps averaged 0.49–1.20 ms. WebGL 2 measured 2.31–3.44 ms CPU and 0.81–6.56 ms GPU. The slowest WebGL 2 GPU reading was the opening 12v12 sample, down from 8.92 ms. Page-to-match readiness took 3161–3817 ms on WebGPU and 758–3367 ms on WebGL 2, including dev module loading and browser caching. The JSON records resolution, seed, draw calls, triangles, heap, load time, p95 and p99 intervals and sample counts.
+
+The high 50v50 WebGPU late sample recorded 3219 reported draws and 852824 triangles against 479 and 369964 on 9C. [Three additional runs](phase10/after/repeat.json) measured 237.2, 239.1 and 234.8 FPS late. One put 47 agents within rig range and reported 1968 draws compared with 615 and 667 in the two less crowded views. Live agent layouts differ with frame timing. The initial spike did not recur at its original size. Keep both large sizes experimental.
+
+### Stability
+
+[48 WebGPU teardown cycles](phase10/after/soak.json) alternated Oakheart and Valley with structural damage at 20 per side, forced garbage collection and 12 photo downloads. After quitting, Oakheart material count stayed at 17 and geometry counts ranged from 84 to 88. Valley held 21 materials and 87–91 geometries. Retained JS heap grew from 46.79 to 59.94 MiB on Oakheart and 37.41 to 47.99 MiB on Valley. Between visits 12 and 24 the increases were 0.87 and 0.80 MiB. This suggests warm-up followed by slower growth. Resource counts cannot exclude a GPU leak. The [four separate campaign rounds](phase10/after/turns.json) exercised settlement, replay and reload. Neither test replaces a multi-hour human session.
+
+`node tools/shadows10.mjs before` logged 356 matching messages, including duplicate validation reports. After removal of delayed shadow target disposal the same sequence logged zero. The [fixed-camera comparisons](PHASE10.md) use a separate High setting and stepped frames. Never infer FPS from these captures.

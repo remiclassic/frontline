@@ -639,3 +639,21 @@ These observations supersede the earlier grouped rows only for the behavior name
 |Concurrent kingdom slots|Verified stale-turn rejection in RealmUI|realm.test.ts|A second tab refused to launch the stale turn and showed the updated army|Simultaneous writes across multiple keys|
 |Touch interruption|Partial in Touch.ts|Injected hidden flag and visibility event|Paused and released touch lock, Resume restored playing and lock|Real tab switch produced no visibility event in automated Chrome. Check on hardware.|
 |Match termination|Verified scored rules in [rotation](phase9c/matches.json)|33/33 plus 2 open sandboxes, 54/54 timed castle trials|Scripted Skirmish to replay and next round|Human balance and prolonged play|
+
+## 0.10.0-alpha · Phase 10
+
+These observations supersede earlier entries for the specific behaviors tested. Each row still requires human review. See the [visual contact sheets and in-game shots](PHASE10.md) and [performance samples](PERFORMANCE.md).
+
+|Requirement|Implementation|Evidence and limits|
+|---|---|---|
+|Eight animal rigs|render/creatures, SoldierRig and FirstPerson update faces, layered costumes, stance and sleeves on existing gameplay bodies.|[Studio comparisons and limits](characters10/README.md). Moving seat clearance needs inspection.|
+|Green Valley and other regions|WorldBuilder, CampDetails, Terrain, Conifer and Ranges supply canopies, props, timbering, pine geometry and snow variation.|[Map comparisons](environment10/README.md). HQ medical counter is decorative. No new walkable tent interior.|
+|Fourteen vehicle families|Coachwork and Views bake shaped shells, paint, fittings and markings into existing models.|[Lineup](phase10/after/fleet.jpg). Silhouettes per family, no new physics. Detailed interiors and damage silhouettes remain uneven.|
+|Lighting and weather|Look and Renderer use warm directional light, cool aerial depth, moving cloud shade on scenery and broken water highlights.|Two browser backends, repeated quality switches, [river](phase10/after/river.jpg). Physical mobile GPU not tested.|
+|Campaign atlas|Atlas.ts and RealmUI use nine existing region indices and campaign neighbours.|visual10.test.ts, ui10.mjs at three small viewports, turns10.mjs through turn five. Verify physical controls.|
+|Selection, deployment and command|UI.ts and style.css use locally rendered game portraits, a transport selector, matching headers and HUD trim.|[Fleet menu](phase10/after/fleet-menu.jpg), [command](phase10/after/command.jpg) and [deployment](phase10/after/deployment.jpg). Controller review open.|
+|Rear roof bay|Dynamic, WorldBuilder and DynProps bind an instanced pitched roof segment to its supporting rear section and restore the collider on reset.|visual10.test.ts, sim.test.ts, roof10.mjs. Only eligible pitched buildings. No universal collapse, flat roof or gallery coverage.|
+|Medical clearance and transfers|Match, AI, Commander and Assignments handle approach, boarding, treatment, field fallback and discharge.|manual10.test.ts, dispatch10.test.ts, browser10.mjs. Six ordinary transport completions. [Separate recovery-equipped sample](reliability10/README.md) includes seven moving revivals and three station arrivals. Stalls remain.|
+|Autonomous recovery|Reserve eligible vehicles, return to service, release lost connections and enforce retry cooldown.|Six completed tows from 29 reservations in the special sample. One blocked hookup, six still active and 16 cancelled.|
+|Logistics and navigation|Supply return, progress tracking, waypoint detours, ascent and descent handling.|Five no-progress failures remain. [Timed sieges](phase10/after/siege.json) all ended. Full underground and walkway coverage unverified.|
+|Stability|Shadow target ownership corrected, quality transitions, repeated starts, photo export, saves and replays exercised.|[48 cycles](phase10/after/soak.json), [four campaign rounds](phase10/after/turns.json), [replay](phase10/after/replay.png). Multi-hour stability open.|
