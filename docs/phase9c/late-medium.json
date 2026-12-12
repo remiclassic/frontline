@@ -1,0 +1,37 @@
+[
+  {
+    "scene": "play",
+    "map": "oakheart",
+    "size": 12,
+    "backend": "WebGPU",
+    "quality": "medium",
+    "width": 1920,
+    "height": 1080,
+    "dpr": 1.0000000149011612,
+    "calls": 352,
+    "triangles": 375123,
+    "geometry": 92,
+    "animationMs": 0.29999999701976776,
+    "startSeconds": 137.34510000001444,
+    "duration": 180,
+    "seed": 93,
+    "visible": true,
+    "focused": true,
+    "played": true,
+    "intervals": 948,
+    "elapsedMs": 4004,
+    "fps": 236.8,
+    "p50": 4.2,
+    "p95": 4.3,
+    "p99": 8.3,
+    "cpuMs": 2.613,
+    "gpuMs": 0.616,
+    "gpuSamples": 445,
+    "heapMiB": 131,
+    "adapter": [
+      "nvidia",
+      "lovelace"
+    ],
+    "chrome": "159.0.8154.59"
+  }
+]

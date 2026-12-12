@@ -54,6 +54,11 @@ it('records timed castle rounds without player input',()=>{
       }
       expect(sane(m)).toBe(''); expect(m.over).toBe(true);
       if(full) expect(m.player.spawnCount).toBeGreaterThan(0);
+      // Repeated doorway lease handoffs once blocked the same queue for 32.65 s.
+      if(id==='frostwatch'&&value===124&&full&&team===1&&minutes===8){
+        expect(m.ai.navigation.longestWait).toBeLessThan(20);
+        expect(m.ai.navigation.queueSeconds).toBeLessThan(100);
+      }
       results.push({id,full,minutes,team,peakCrewed,navFails:m.ai.navFails,revives:m.soldiers.reduce((n,s)=>n+s.revives,0),seed:value,seconds:Math.round(m.time),winner:m.winner,captures,
         gates:m.dyn.sections.filter(b=>b.kind==='gate' && b.stage===3).length,
         navigation:{...m.ai.navigation,closureSeconds:+m.ai.navigation.closureSeconds.toFixed(2),

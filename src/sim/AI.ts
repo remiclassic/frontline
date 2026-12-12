@@ -1387,9 +1387,15 @@ export class AISystem {
     if (sp > 0) {
       let nx = s.pos.x + b.mx * sp * dt, nz = s.pos.z + b.mz * sp * dt;
       const mates = m.teams[s.team];
+      const passageKey=b.journey?.stops[b.journey.index]?.passage;
+      const crossing=passageKey && this.passage.get(passageKey)?.owner===s;
       for (let i = 0; i < mates.length; i++) {
         const o = mates[i];
         if (o === s || o.state !== 'alive' || Math.abs(o.pos.y-s.pos.y)>1.6) continue;
+        // The doorway lease already serializes movement. A stationary soldier
+        // waiting in the same queue must not push the lease holder off the stop.
+        if(crossing && o.ai?.wait==='passage' &&
+            o.ai.journey?.stops[o.ai.journey.index]?.passage===passageKey)continue;
         const ax = nx - o.pos.x, az = nz - o.pos.z, dd = ax * ax + az * az;
         if (dd < 1.2 && dd > 1e-4) { const l = Math.sqrt(dd); nx += (ax / l) * (1.1 - l) * 0.5; nz += (az / l) * (1.1 - l) * 0.5; }
       }
