@@ -276,6 +276,17 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     need(climbed && !p.climbing,'ladder auto-grab after jumping off');
     g.quit(); step(2); return 'lantern and ladder transitions';
   });
+  await check('Commander muster',()=>{
+    battle('valley',6);g.enterCommand();step(5);
+    const m=g.match!,s=m.teams[m.player.team].find(q=>q.ai)!;
+    if(!s.spawnCount) m.spawn(s,'hq');
+    m.kill(s);step(25);
+    const muster=document.querySelector<HTMLButtonElement>('[data-cmd="muster"]');
+    need(muster && !muster.disabled,'no muster control');
+    muster!.dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true})); step(3);
+    need(s.respawnT<=2 && s.respawnT>0,'muster ignored');
+    g.quit();step(2);return 'reinforcement timer shortened';
+  });
   await check('Scout field optic magnification',()=>{
     g.startTraining('recon'); step(8);
     const p=g.match!.player,pc=g.pc!;

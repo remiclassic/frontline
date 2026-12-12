@@ -59,6 +59,10 @@ export class CommandUI {
     this.map.onContext = (h, e, right) => this.onCommandMap(h, e, right);
     // buttons act on press, not on release: these lists are redrawn while the battle runs
     document.addEventListener('pointerdown', (e) => this.press(e));
+    // Enter, Space and assistive activation generate click without pointerdown.
+    document.addEventListener('click',e=>{
+      if(e.detail===0 && (e.target as HTMLElement).closest('[data-cmd]')) this.press(e);
+    });
     document.addEventListener('keydown', (e) => { if (e.code === 'Escape') this.closeMenu(); if (e.code === 'Enter' && (e.target as HTMLElement).id === 'noteIn') this.addNote(); });
     this.syncTools();
   }
@@ -85,7 +89,7 @@ export class CommandUI {
 
   // ------------------------------------------------------------------ input
 
-  private press(e: PointerEvent) {
+  private press(e: MouseEvent) {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd]');
     if (!el) { if (!(e.target as HTMLElement).closest('#mapMenu')) this.closeMenu(); return; }
     if (e.button !== 0 || (el as HTMLButtonElement).disabled) return;
@@ -104,6 +108,12 @@ export class CommandUI {
     if (!m) return;
     const t = m.player.team, cmd = m.commanders[t];
     switch (d.cmd) {
+      case 'courier': case 'muster': {
+        const err=cmd.requestSupport(d.cmd,Number(d.v));
+        if(err) {g.ui.note(err);g.audio.deny();}
+        else {g.ui.note(d.cmd==='courier'?'Courier on the way':'Reinforcements called');this.t=0;}
+        break;
+      }
       case 'auto': cmd.auto = !cmd.auto; break;
       case 'handback': cmd.handBack(); g.ui.note('The planner has the battle again'); break;
       case 'sel-squad': this.selSquad = Number(d.v); this.selVehicle = null; break;
@@ -261,7 +271,7 @@ export class CommandUI {
 
     // everything else
     const own = (o: number) => (o < 0 ? 'neutral' : o === t ? 'friend' : 'enemy');
-    const objs = m.objectives.map((o) => `<div class="row"><b class="${own(o.owner)}">${o.def.id}</b><span>${esc(o.def.name)}</span><i>${o.owner < 0 ? 'Neutral' : o.owner === t ? 'Ours' : 'Theirs'}${o.contested ? ' · contested' : Math.abs(o.control) > 0.02 && Math.abs(o.control) < 0.99 ? ' · changing' : ''}${o.n[t] ? ' · ' + o.n[t] + ' of ours there' : ''}</i></div>`).join('');
+    const objs = m.objectives.filter(o=>m.known(o,t)).map((o) => `<div class="row"><b class="${own(o.owner)}">${o.def.id}</b><span>${esc(o.def.name)}</span><i>${o.owner < 0 ? 'Neutral' : o.owner === t ? 'Ours' : 'Theirs'}${o.contested ? ' · contested' : Math.abs(o.control) > 0.02 && Math.abs(o.control) < 0.99 ? ' · changing' : ''}${o.n[t] ? ' · ' + o.n[t] + ' of ours there' : ''}</i></div>`).join('');
     const vehs = m.vehicles.map((v, i) => ({ v, i })).filter((q) => q.v.home.team === t).map(({ v, i }) => {
       const st = !v.alive ? `Destroyed · back in ${fmt(v.respawnT)}` : v.occupied ? `In the field · ${v.driver ? (v.driver.isPlayer ? 'you' : esc(v.driver.name)) : 'passengers'}` : Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 12 ? 'Ready at base' : 'Left empty at ' + m.gridRef(v.pos.x, v.pos.z);
       return `<button class="row veh ${this.selVehicle === v ? 'sel' : ''}" data-cmd="sel-veh" data-v="${i}" ${v.alive && v.type !== 'truck' && !(v.driver && !v.driver.ai) ? '' : 'disabled'}><b>${esc(v.spec.name)}</b><i>${st}${v.alive ? ' · ' + Math.round((v.hp / v.spec.hp) * 100) + '%' : ''}${v.type === 'truck' && v.alive ? ` · ${Math.round(v.cargo)} build, ${Math.round(v.ammoCargo)} ammo` : ''}${v.alive && v.occupied ? ' · ' + (v.passengers + (v.driver ? 1 : 0)) + '/' + v.seats.length + ' aboard' : ''}${v.alive && compState(v.mob) !== 'ok' ? ' · mobility ' + COMP_NAME[compState(v.mob)] : ''}${v.alive && compState(v.eqp) !== 'ok' ? ' · ' + (v.spec.gun ? 'weapon ' : 'equipment ') + COMP_NAME[compState(v.eqp)] : ''}</i></button>`;
@@ -272,7 +282,13 @@ export class CommandUI {
     const ev = m.points().map((p) => `<div class="row"><b class="amber">◇</b><span>${esc(p.label)}</span><i>${m.gridRef(p.x, p.z)}</i><button class="chip" data-cmd="show" data-x="${p.x}" data-z="${p.z}">Show</button></div>`).join('') || '<p class="dim">Nothing special is happening.</p>';
     const reports = m.marks.filter((q) => q.team === t && q.kind !== 'order').slice(-5).reverse().map((q) => `<div class="row"><b class="${q.kind === 'ping' || q.kind === 'note' ? 'amber' : 'enemy'}">${MARK_GLYPH[q.kind]}</b><span>${esc(q.label)}</span><i>${m.gridRef(q.x, q.z)} · ${esc(q.by)} · ${Math.max(0, Math.round(q.life - (m.time - q.t0)))} s left</i></div>`).join('') || '<p class="dim">No reports.</p>';
     const hist = cmd.history.slice(0, 12).map((o) => `<div class="row hist ${o.state}"><span><b>${esc(o.unit)}</b> ${esc(o.text)}</span><i>${fmt(o.t0)} · ${STATE_NAME[o.state]}${o.note ? ' · ' + esc(o.note) : ''}</i></div>`).join('') || '<p class="dim">You have not given any orders. Until you do, the planner runs the battle.</p>';
-    setHTML($('cmdRight'), `<h3>Objectives</h3>${objs}<h3>Vehicles</h3>${vehs}<h3>Outposts and supply</h3>${fobs}<h3>Reinforcements</h3>${rein}<h3>Events</h3>${ev}<h3>Reports</h3>${reports}<h3>Order history</h3>${hist}`);
+    const remaining=Math.max(0,Math.ceil(cmd.readyAt-m.time));
+    const support=`<h3>Woodland dispatch</h3><div class="row"><b>${Math.floor(cmd.favour)} favour</b><i>${cmd.relayCount} relays · ${remaining?remaining+' s':'Ready'}</i></div>
+      <div class="row"><span>${m.teams[t].filter(q=>q.state==='down').length} down · ${m.teams[t].filter(q=>q.ai && m.tasks.jobs.has(q)).length} helping</span>
+      ${m.battle.respawn?'<button class="chip" data-cmd="muster" '+(remaining||cmd.favour<30||!waiting.length?'disabled':'')+'>Muster · 30</button>':''}</div>
+      ${cmd.parcel?'<div class="row">Courier arrives in '+Math.max(0,Math.ceil(cmd.parcel.due-m.time))+' s</div>':''}
+      ${m.fobs.filter(f=>f.team===t).map(f=>'<div class="row"><span>'+m.gridRef(f.x,f.z)+' · '+Math.floor(f.supplies)+' build · '+Math.floor(f.ammo)+' stock</span><button class="chip" data-cmd="courier" data-v="'+f.id+'" '+(remaining||cmd.favour<40?'disabled':'')+'>Courier · 40</button></div>').join('')}`;
+    setHTML($('cmdRight'), `${support}<h3>Objectives</h3>${objs}<h3>Vehicles</h3>${vehs}<h3>Outposts and supply</h3>${fobs}<h3>Reinforcements</h3>${rein}<h3>Events</h3>${ev}<h3>Reports</h3>${reports}<h3>Order history</h3>${hist}`);
     if (this.manage && this.game.ui.modalOpen) this.renderManage(true);
   }
 

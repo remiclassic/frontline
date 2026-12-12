@@ -185,3 +185,19 @@ it('a parked driver can deliver the remaining resource without draining another 
   expect(p.logistics-earned).toBe(10); expect(other.ammoCargo).toBe(reserve);
   expect(m.unloadSupplies(p,f)).not.toBe(''); expect(v.ammoCargo).toBe(6);
 });
+
+it('couriers recheck capacity and site ownership on arrival',()=>{
+  seed(3);
+  const m=match(world('valley'),{events:false}),f=outpost(m),cmd=m.commanders[f.team];
+  cmd.auto=false;
+  const other=m.commanders[1-f.team];
+  expect(other.requestSupport('courier',f.id)).not.toBe('');
+  expect(cmd.requestSupport('courier',f.id)).toBe('');
+  expect(cmd.requestSupport('courier',f.id)).not.toBe('');
+  f.supplies=590; f.ammo=BUILD.fobAmmo-2;
+  run(m,8.2);expect(f.supplies).toBe(600);expect(f.ammo).toBe(BUILD.fobAmmo);
+  f.supplies=20; cmd.readyAt=0; cmd.favour=60;
+  expect(cmd.requestSupport('courier',f.id)).toBe('');
+  m.destroyFob(f,null);run(m,8.2);
+  expect(cmd.favour).toBeGreaterThanOrEqual(60);expect(cmd.parcel).toBeUndefined();
+});

@@ -604,6 +604,7 @@ export class UI {
         + (b.respawn ? seg('tickets', 'Starting tickets', TICKET_OPTS.map((n) => [n, String(n)])) : '')
         + seg('vehicles', 'Vehicles', onoff) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
         + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['airship','Airship'],...(b.map==='valley' ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']])
+        + (b.respawn?seg('waves','Reinforcements',[[0,'Individual'],[15,'15 s waves'],[30,'30 s waves']]):'')
         + seg('hazards','Temporary fires',onoff)
         + seg('wildlife','Wildlife',onoff)
         + seg('morale','Squad morale',onoff)

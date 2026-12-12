@@ -284,6 +284,11 @@ export class Match {
     }
     const r = this.rally;
     if (r && r.team === team) out.push({ key: 'rally', kind: 'rally', name: 'Squad rally point', note: `${r.uses} deployments left`, x: r.x, z: r.z, ok: !this.enemyNear(team, r.x, r.z, 25), obj: -1 });
+    for(const point of out) if(!point.ok && point.kind==='fob') {
+      const site=point.key.startsWith('st') ? this.fobNear(team,point.x,point.z,BUILD.radius+5) :
+        this.fobs.find(f=>'fob'+f.id===point.key);
+      if(site) point.note=site.supplies<FOB_SPAWN_COST?'Needs '+Math.ceil(FOB_SPAWN_COST-site.supplies)+' more construction':'Area contested';
+    }
     return out;
   }
 
@@ -892,7 +897,10 @@ export class Match {
       if (q.ai && q.squad===t.squad && q.state==='alive') q.morale=Math.max(0,q.morale-24);
     }
     t.hp = 0;
-    t.respawnT = this.opts.training ? 4 : !this.battle.respawn ? Infinity : RESPAWN_TIME + (t.isPlayer ? 0 : rand(0, 5));
+    const wave=this.battle.waves;
+    const wait=wave===15 || wave===30 ? Math.ceil((this.time+4)/wave)*wave-this.time :
+      RESPAWN_TIME + (t.isPlayer ? 0 : rand(0,5));
+    t.respawnT=this.opts.training?4:!this.battle.respawn?Infinity:wait;
     this.ev.emit('dead', { target: t });
   }
 

@@ -1,5 +1,5 @@
 import { HQ, MAP_HALF } from '../world/Layout';
-import { FOB_COST, FOB_MAX, DIFFICULTY } from '../config';
+import { BUILD, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_COST, FOB_MAX, DIFFICULTY } from '../config';
 import { rand } from '../core/math';
 import type { Match } from './Match';
 import type { Soldier } from './Soldier';
@@ -60,7 +60,74 @@ export class Commander {
     return out;
   }
 
+  // Shared, capped team budget. Each match owns its deliveries and cooldown.
+  favour=60;
+  readyAt=0;
+  parcel?:{id:number;due:number};
+
+  get relays() {
+    const m=this.m;
+    return m.built.filter(s=>s.team===this.team && s.kind==='tower' && s.done && s.hp>s.maxHp/2 &&
+      m.fobs.some(f=>f.team===s.team && f.hp>0 && Math.hypot(f.x-s.x,f.z-s.z)<=BUILD.radius+5)).length;
+  }
+
+  requestSupport(kind:'courier'|'muster',site?:number):string {
+    const m=this.m;
+    if(m.over || !m.battle.respawn && kind==='muster') return 'Reinforcements unavailable';
+    if(m.time<this.readyAt) return 'Support recharging';
+    const cost=kind==='courier'?40:30;
+    if(this.favour<cost) return 'Earn more favour';
+    if(kind==='courier') {
+      const f=m.fobs.find(q=>q.id===site && q.team===this.team && q.hp>0);
+      if(!f) return 'Choose a friendly outpost';
+      if(f.supplies>=FOB_MAX_SUPPLY && f.ammo>=BUILD.fobAmmo) return 'Outpost already full';
+      this.parcel={id:f.id,due:m.time+8};
+      m.addMark(this.team,'note',f.x,f.y+2,f.z,'Command','Courier',8);
+    } else {
+      const waiting=m.teams[this.team].filter(s=>s.state==='dead' && s.spawnCount>0 && Number.isFinite(s.respawnT) && s.respawnT>2);
+      if(!waiting.length || m.tickets[this.team]<=0) return 'No eligible reinforcements';
+      for(const s of waiting) s.respawnT=Math.min(s.respawnT,2);
+    }
+    this.favour-=cost;
+    this.readyAt=m.time+30;
+    return '';
+  }
+
+  private supportTick(dt:number) {
+    const m=this.m;
+    this.favour=Math.min(100,this.favour+dt*(0.45+0.15*Math.min(2,this.relayCount)));
+    if(!this.parcel || m.time<this.parcel.due) return;
+    const site=this.parcel.id;
+    this.parcel=undefined;
+    const f=m.fobs.find(q=>q.id===site && q.team===this.team && q.hp>0);
+    if(!f || f.supplies>=FOB_MAX_SUPPLY && f.ammo>=BUILD.fobAmmo) {
+      this.favour=Math.min(100,this.favour+40);
+      this.readyAt=m.time;
+      if(this.team===m.player.team) m.notice('Courier returned · favour restored');
+      return;
+    }
+    f.supplies=Math.min(FOB_MAX_SUPPLY,f.supplies+60);
+    f.ammo=Math.min(BUILD.fobAmmo,f.ammo+30);
+    if(this.team===m.player.team) m.notice('Courier arrived · '+m.gridRef(f.x,f.z),true);
+    m.ev.emit('courier',f);
+  }
+
+  relayCount=0;
+  private nextSupportCheck=0;
+  private supportPlan() {
+    const m=this.m;
+    if(m.time<this.nextSupportCheck) return;
+    this.nextSupportCheck=m.time+2;
+    this.relayCount=this.relays;
+    if(!this.auto || (m.commanding && this.team===m.player.team) || this.readyAt>m.time) return;
+    const low=m.fobs.find(f=>f.team===this.team && f.supplies<FOB_SPAWN_COST && f.hp>0);
+    if(low) this.requestSupport('courier',low.id);
+    else if(m.battle.waves && m.teams[this.team].filter(s=>s.state==='dead' && s.spawnCount && Number.isFinite(s.respawnT) && s.respawnT>5).length>=3) this.requestSupport('muster');
+  }
+
   update(dt: number) {
+    this.supportTick(dt);
+    this.supportPlan();
     const m = this.m;
     this.t -= dt;
     if (this.history.length) this.trackOrders();

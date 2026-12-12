@@ -29,3 +29,16 @@ test('an explicit recovery request recruits a nearby idle driver and releases th
   expect(m.enterVehicle(p,truck)).toBe(true);run(m,0.1);
   expect(m.tasks.owner(truck)).toBeUndefined();expect(rig.tow).toBeNull();
 });
+
+test('reinforcement waves synchronize losses and a single muster advances only eligible deployments',()=>{
+  const m=match(world('valley'),{waves:15,events:false}),p=m.player,cmd=m.commanders[p.team];
+  const mate=m.teams[p.team].find(q=>q.ai)!;
+  m.spawn(p,'hq');m.spawn(mate,'hq');
+  m.time=2;m.kill(p);m.time=5;m.kill(mate);
+  expect(p.respawnT+2).toBe(15);expect(mate.respawnT+5).toBe(15);
+  mate.respawnT=Infinity;
+  expect(cmd.requestSupport('muster')).toBe('');
+  expect(p.respawnT).toBe(2);expect(mate.respawnT).toBe(Infinity);
+  expect(cmd.requestSupport('muster')).not.toBe('');
+  expect(cmd.favour).toBe(30);
+});

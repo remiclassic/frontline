@@ -41,3 +41,7 @@ Full check passed 461 tests across 40 files and the production build. Both Chrom
 ## Phase 9 · 1 · Movement and observation
 
 Verified 461 baseline tests and Vite. Added optional shared infantry pace, a 2×, 4× and 6× field optic with touch Zoom, explicit dispatch of nearby drivers, and vehicle entry clearance. Tactical preserves prior movement. The field optic incorrectly displayed repair text before this change. TypeScript, 19 focused tests, build and Chrome WebGL 2 touch 36/36 passed. The first scripted zoom check ran before the slow HUD refresh. Confirmed all three values in live Chrome and waited for the HUD cadence in the test. No secondary view rendering. Next address command and deployment.
+
+## Phase 9 · 2 · Dispatch and waves
+
+Commanders share a per-team favour budget between delayed couriers and accelerated reinforcement requests. Existing healthy completed towers connected to outposts speed income. The planner can aid low-stock sites. Eligibility is rechecked on delivery with refunds on cancellation. Optional waves use a shared clock. Blocked outposts explain shortages. TypeScript, 25 command, construction and phase tests and build passed. An initial scripted click missed the pointerdown handler. Added keyboard activation and checked Enter in Chrome command view. Favour fell to 30.5 and the waiting soldier had 1.95 s left. Full browser rerun follows.

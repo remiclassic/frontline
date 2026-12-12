@@ -1008,6 +1008,7 @@ export class Game {
     if (this.training) this.bindDrills(m);
     m.ev.on('throw', () => a.switchWeapon());
     m.ev.on('place', () => a.land());
+    m.ev.on('courier', (f:{team:number})=>{if(f.team===m.player.team) a.resupply();});
     m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean }) => { if (e.attacker.isPlayer) a.hit(e.killed, e.head); });
     m.ev.on('hurt', (e: { target: Soldier }) => { if (e.target.isPlayer) a.hurt(); });
     m.ev.on('capture', (e: { team: number; prev: number }) => a.capture(e.team === m.player.team || (e.team < 0 && e.prev !== m.player.team)));

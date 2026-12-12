@@ -196,6 +196,7 @@ export interface BattleConfig {
   destruction?: boolean;
   transport?: 'standard' | 'recovery' | 'plane' | 'train' | 'airship' | 'sidecar' | 'amphibian';
   hazards?: boolean;
+  waves?:0|15|30;
   wildlife?: boolean;
   pace?: 'arcade'|'tactical'|'simulation';
   morale?: boolean;
@@ -217,7 +218,7 @@ export interface BattleConfig {
 
 export const DEFAULT_BATTLE: BattleConfig = {
   map: 'valley', mode: 'conquest', teamSize: 12, difficulty: 'normal', weather: 'clear', time: 'afternoon',
-  minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, roleLimits: false, squadSize: 0, vehicleRespawn: 1, vehicleTickets: false, destruction: true, hazards:false, wildlife:true, pace:'tactical', morale: false, fuel: false, transport: 'standard', events: true, seed: 0, layer: '', battlegroups: ['combined', 'combined'], factions: ['nwc', 'mdp'],
+  minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, roleLimits: false, squadSize: 0, vehicleRespawn: 1, vehicleTickets: false, destruction: true, hazards:false, wildlife:true, waves:0, pace:'tactical', morale: false, fuel: false, transport: 'standard', events: true, seed: 0, layer: '', battlegroups: ['combined', 'combined'], factions: ['nwc', 'mdp'],
 };
 
 /**
