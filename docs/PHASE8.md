@@ -51,3 +51,7 @@ Park near an empty friendly ground vehicle and press R or More → Tow / Release
 ## 8d · Swift
 
 Biplane uses the shared flight path with assisted departure, forward glide and low speed descent. Space climbs and Ctrl descends, with UP/DOWN on touch. Tests include takeoff and landing. 389 tests, typecheck and build passed. Inspected a stepped WebGL 2 view at 30 m and corrected air hints and ground effects. Simplified hull clearance excludes wingtips.
+
+## 8e · Ironwood Express
+
+Green Valley supports one short supply spur per side. W/S runs the express, the first arrival awards five tickets in respawning battles and AI drivers unload at the end. Fixed track following ignores cross traffic. No imported rail paths yet. The first render exposed a truck in the route. Moved the station forward and verified the clear route ahead. 391 tests, typecheck, build and WebGL 2 boarding passed. Passenger check now verifies the actual rider while allowing additional AI to board.

@@ -197,7 +197,16 @@ export class Match {
     if (sc?.vehicles) pool = pool.filter((sp) => sc.vehicles!.includes(sp.type as VehicleType));
     for (const sp of opts.training ? spawns : scaleVehicles(pool, plan, (x, z) => nav.isBlocked(x, z))) {
       if (!opts.training && !bc.vehicles) break;
-      const v = new Vehicle(this.nextId++, sp, bc.transport);
+      let variant=bc.transport;
+      if (variant==='train' && (MAP.id!=='valley' || this.vehicles.some(q=>q.variant==='train' && q.team===sp.team))) variant='standard';
+      const v = new Vehicle(this.nextId++, sp, variant);
+      if (v.variant==='train') {
+        const west=HQ[sp.team].x<0;
+        const [x,z,dx,dz]=west ? [-218,-19,61,-26] : [218,20,-46,20];
+        v.home={...sp,x,z,yaw:Math.atan2(-dx,-dz)};
+        v.railLength=Math.hypot(dx,dz);
+        v.reset();
+      }
       if (!opts.training && bgs[sp.team].cargo !== 1) { v.cargoMul = bgs[sp.team].cargo; v.cargo = v.cargoCap; }
       if (sc && v.type === 'truck' && sc.supplies[sp.team]) { v.cargoMul *= 1 + sc.supplies[sp.team] / Math.max(1, v.spec.cargo); v.cargo = v.cargoCap; }
       v.pos.y = this.homeY(v);
@@ -1474,7 +1483,7 @@ export class Match {
     if (!v.alive || !v.driver || v.variant !== 'recovery' || Math.abs(v.speed)>1 || v.gunOut) return 'Park with working equipment';
     let best=13;
     for (const q of this.vehicles) {
-      if (q===v || !q.alive || q.occupied || q.convoy || q.team!==v.team || q.spec.move!=='ground' || q.tow) continue;
+      if (q===v || q.railLength || !q.alive || q.occupied || q.convoy || q.team!==v.team || q.spec.move!=='ground' || q.tow) continue;
       const d=q.pos.distanceTo(v.pos);
       if (d>=best || this.vehicles.some(t=>t.tow===q)) continue;
       best=d; v.tow=q;
@@ -1533,6 +1542,25 @@ export class Match {
     const sp = v.spec;
     if (!v.driver) { v.throttle = 0; v.steerIn = 0; v.lift = 0; }
     if (sp.move === 'air') { this.updateFlight(v, dt); return; }
+    if (v.railLength) {
+      const target=v.throttle*sp.maxSpeed*v.mobF;
+      v.speed+=clamp(target-v.speed,-sp.accel*dt,sp.accel*dt);
+      v.railDistance=clamp(v.railDistance+v.speed*dt,0,v.railLength);
+      if (v.railDistance===0 || v.railDistance===v.railLength) v.speed=0;
+      const fx=-Math.sin(v.yaw), fz=-Math.cos(v.yaw);
+      const x=v.home.x+fx*v.railDistance,z=v.home.z+fz*v.railDistance;
+      const height=(d:number)=>this.terrain.heightAt(x+fx*d,z+fz*d);
+      v.pos.set(x,height(0)+0.09,z);
+      v.pitch=Math.atan2(height(3)-height(-3),6);
+      v.wheelSpin+=v.speed*dt/0.61;
+      if (!v.delivered && v.railDistance===v.railLength && v.driver) {
+        v.delivered=true;
+        if (this.battle.respawn && !this.opts.training) this.tickets[v.team]+=5;
+        if (v.team===this.player.team) this.notice('Rail shipment delivered');
+      }
+      this.vehicleUpkeep(v,dt);
+      return;
+    }
     const boat = sp.move === 'water';
     const wet = !boat && this.terrain.heightAt(v.pos.x, v.pos.z) < -0.5;
     const max = (v.tow ? 5 : sp.maxSpeed) * (wet ? 0.45 : 1) * v.mobF * (v.fuel ? 1 : 0.2);

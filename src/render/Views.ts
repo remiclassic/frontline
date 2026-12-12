@@ -170,7 +170,24 @@ export class VehicleView {
     };
     this.root.rotation.order = 'YXZ';
     const dark = 0x232527, glass = 0x2b3a44;
-    if (v.variant === 'plane') {
+    if (v.variant === 'train') {
+      const a=new GeoAcc(), iron=0x38363a, brass=0xcb9747;
+      a.box(0,0.78,0,2.72,0.53,8.1,iron).box(0,1.1,0,2.84,0.14,8.15,T.accent)
+        .prim(UNIT.cyl,0,1.99,-1.88,1.96,4.15,1.96,iron,Math.PI/2)
+        .prim(UNIT.cyl,0,3.09,-3.15,0.51,1.24,0.51,iron)
+        .prim(UNIT.cyl,0,3.69,-3.15,0.76,0.21,0.76,brass)
+        .box(0,2,1.97,2.52,1.75,3.92,T.vehicle)
+        .box(0,3,1.97,2.39,0.92,3.84,glass)
+        .box(0,3.54,1.97,2.83,0.21,4.16,T.truck)
+        .box(0,2.05,3.96,1.02,1.69,0.09,0x684632);
+      for(const side of [-1,1]) {
+        for(const z of [0.16,1.36,2.56,3.81]) a.box(side*1.19,3,z,0.15,1,0.14,brass);
+        for(const z of [-3,-1,1,3]) this.addWheel(cached('engineWheel',()=>carriageWheel(1.23,0.25)),side*1.04,0.68,z);
+        a.box(side*1.25,0.64,0,0.14,0.14,6.28,brass).box(side*0.94,1.94,4,0.22,0.24,0.14,0xfa6523);
+      }
+      for (const z of [-3.86,-2.3,-0.8]) a.prim(UNIT.cyl,0,1.99,z,2.02,0.14,2.02,brass,Math.PI/2);
+      this.body=new THREE.Mesh(a.build(),sharedMat);
+    } else if (v.variant === 'plane') {
       const a=new GeoAcc(), linen=0xf2cd8c;
       a.box(0,1.36,-0.78,1.22,1.19,3.67,T.vehicle).box(0,1.37,1.93,0.66,0.7,2.54,T.truck)
         .box(0,1.48,2.99,3.31,0.13,0.87,T.vehicle).box(0,1.98,2.91,0.16,1.17,0.89,T.accent)
@@ -440,6 +457,17 @@ export class EntityViews {
       if (paint) v.root.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && me.material === sharedMat) me.geometry = recolor(me.geometry, paint, TEAMS[veh.home.team].vehicle); });
       this.vehicles.push(v);
       this.group.add(v.root);
+      if (veh.railLength) {
+        const a=new GeoAcc(), {x,z,yaw}=veh.home;
+        const y=(d:number)=>m.terrain.heightAt(x-Math.sin(yaw)*d,z-Math.cos(yaw)*d);
+        for(let d=-4;d<=veh.railLength+4;d++) {
+          a.box(0,y(d)+0.025,-d,2.65,0.09,0.23,0x654932);
+          for(const sx of [-1.04,1.04]) a.box(sx,y(d)+0.09,-d,0.11,0.12,1.05,0x605951,Math.atan(y(d+0.5)-y(d-0.5)));
+        }
+        const rails=new THREE.Mesh(a.build(),sharedMat);
+        rails.position.set(x,0,z); rails.rotation.y=yaw;
+        this.group.add(rails);
+      }
     }
     const bagGeo = cached('bag', () => {
       const a = new GeoAcc();

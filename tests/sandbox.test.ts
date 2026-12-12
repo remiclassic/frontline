@@ -92,7 +92,7 @@ test('drivers can board and leave, fuel and controls reset on recovery', () => {
   expect([v.lights,v.doorT,v.fuel]).toEqual([null,0,100]);
 });
 
-for (const transport of ['sidecar','plane','recovery','amphibian'] as const) test(transport+' transport carries an AI passenger and drives', () => {
+for (const transport of ['sidecar','train','plane','recovery','amphibian'] as const) test(transport+' transport carries an AI passenger and drives', () => {
   const m=match(world('valley'),{transport}), p=m.player;
   const buddy=m.teams[p.team].find(s=>s!==p)!;
   m.spawn(p,'hq'); m.spawn(buddy,'hq');
@@ -102,7 +102,8 @@ for (const transport of ['sidecar','plane','recovery','amphibian'] as const) tes
   const origin=v.pos.clone();
   for(let i=0;i<12;i++){ v.throttle=1; m.update(0.05); }
   expect(v.pos.distanceTo(origin)).toBeGreaterThan(0.15);
-  expect(v.passengers).toBe(1);
+  expect(v.seats.slice(1)).toContain(buddy);
+  expect(v.passengers).toBeGreaterThanOrEqual(1);
   m.exitVehicle(buddy); m.exitVehicle(p);
   v.hp=1; m.repairVehicle(v,20,true);
   expect(v.hp).toBeGreaterThan(1);
@@ -146,4 +147,17 @@ test('Swift assisted takeoff, glide and landing',()=>{
   v.lift=-1;
   for(let i=0;i<28;i++) m.update(0.05);
   expect(v.alt).toBeLessThan(1);
+});
+
+test('Express on compatible tracks only, awards a single shipment',()=>{
+  expect(match(world('dust'),{transport:'train'}).vehicles.some(v=>v.railLength)).toBe(false);
+  const m=match(world('valley'),{transport:'train'}),p=m.player;
+  m.spawn(p,'hq');
+  const v=m.vehicles.find(v=>v.team===p.team && v.railLength)!;
+  m.enterVehicle(p,v); v.throttle=1; v.railDistance=v.railLength-0.001;
+  const n=m.tickets[p.team];
+  for(let i=0;i<5;i++) m.update(0.05);
+  expect(v.delivered).toBe(true);
+  expect(m.tickets[p.team]).toBe(n+5);
+  expect(v.railDistance).toBe(v.railLength);
 });

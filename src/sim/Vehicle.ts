@@ -34,6 +34,7 @@ export const VEHICLE_SPECS: Record<VehicleType, VehicleSpec> = {
 export type Transport = NonNullable<BattleConfig['transport']>;
 const transports: Record<Transport,VehicleSpec> = {
   standard: VEHICLE_SPECS.rover,
+  train: { ...VEHICLE_SPECS.rover, name:'Ironwood Express', role:'Deliver the first shipment for 5 tickets', hp:940, seats:6, maxSpeed:14, accel:6, turn:0, hx:1.44, hz:4.2, height:3.7, cam:[12,4.9] },
   plane: { ...VEHICLE_SPECS.rover, ...VEHICLE_SPECS.heli, name:'Swift Biplane', role:'Assisted takeoff, glide at low speed', hp:375, hx:1.5, hz:3.3, seats:2, maxSpeed:42, cam:[11,4.5] },
   recovery: { ...VEHICLE_SPECS.rover, name:'Bison Recovery', role:'Tow empty friendly vehicles', hp:610, hx:1.28, hz:2.98, seats:3, maxSpeed:14, accel:7, cam:[10,3.6] },
   amphibian: { ...VEHICLE_SPECS.rover, name:'Otter Ferry', role:'Six seats, floats automatically', hp:430, hx:1.27, hz:2.63, seats:6, maxSpeed:16, cam:[7.5,2.65] },
@@ -48,6 +49,9 @@ export class Vehicle {
   pitch = 0;
   roll = 0;
   tow: Vehicle | null = null;
+  railLength = 0;
+  railDistance = 0;
+  delivered = false;
   afloat = false;
   fuel = 100;
   lights: boolean | null = null;
@@ -107,6 +111,7 @@ export class Vehicle {
   reset() {
     this.lights = null;
     this.tow = null;
+    this.railDistance = 0;
     this.afloat = false;
     this.fuel = 100;
     this.hornT = this.doorT = 0;

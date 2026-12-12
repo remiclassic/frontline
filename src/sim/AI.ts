@@ -492,6 +492,11 @@ export class AISystem {
       }
       return;
     }
+    if (v.railLength) {
+      v.throttle=t<a.wait ? 0 : 1;
+      if (v.railDistance>=v.railLength-0.1) this.dismount(v,true);
+      return;
+    }
     if (v.spec.move === 'air') { this.fly(s, b, v, dt); return; }
     if (v.spec.move === 'water') { this.sail(s, v, dt); return; }
     const o = m.objectives[a.goal];

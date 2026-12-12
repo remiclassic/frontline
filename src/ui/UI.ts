@@ -370,7 +370,7 @@ export class UI {
       case 'suitecopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.suiteResult ?? loadSuites(), null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'benchcopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.benchResult, null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'bpreset': { if (el.dataset.v !== 'custom') { applyPreset(g.battle, el.dataset.v as PresetId); g.saveBattle(); } this.openModal('battle'); break; }
-      case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' || k === 'destruction' || k === 'fuel' ? raw === '1' : raw; { const d = g.resolveMap(g.battle.map); if (k === 'map' && d) { g.battle.weather = d.weather.default; g.battle.time = d.weather.time; } else if (d && !d.weather.allowed.includes(g.battle.weather)) g.battle.weather = d.weather.default; } g.saveBattle(); this.openModal('battle'); break; }
+      case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' || k === 'destruction' || k === 'fuel' ? raw === '1' : raw; { const d = g.resolveMap(g.battle.map); if (k === 'map' && d) { if (d.id!=='valley' && g.battle.transport==='train') g.battle.transport='standard'; g.battle.weather = d.weather.default; g.battle.time = d.weather.time; } else if (d && !d.weather.allowed.includes(g.battle.weather)) g.battle.weather = d.weather.default; } g.saveBattle(); this.openModal('battle'); break; }
       case 'breset': g.battle = { ...DEFAULT_BATTLE }; g.saveBattle(); this.openModal('battle'); break;
       case 'bstart': this.closeModal(); g.startMatch(false, true); break;
       case 'blayer': { const md = g.resolveMap(g.battle.map); g.battle.layer = el.dataset.v === 'standard' ? '' : el.dataset.v!; const l = md && layersFor(md).find((q) => q.id === el.dataset.v); if (l?.battlegroups) g.battle.battlegroups = [...l.battlegroups]; if (l?.time) g.battle.time = l.time; if (l?.weather && md!.weather.allowed.includes(l.weather)) g.battle.weather = l.weather; g.saveBattle(); this.openModal('battle'); break; }
@@ -590,7 +590,7 @@ export class UI {
         + seg('minutes', 'Match length', MINUTE_OPTS.map((n) => [n, n + ' min']))
         + (b.respawn ? seg('tickets', 'Starting tickets', TICKET_OPTS.map((n) => [n, String(n)])) : '')
         + seg('vehicles', 'Vehicles', onoff) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
-        + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']])
+        + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],...(b.map==='valley' ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']])
         + seg('fuel', 'Ground vehicle fuel', onoff)
         + seg('destruction', 'Structural damage', onoff)
         + seg('vehicleRespawn', 'Vehicle return time', [[0.5, 'Fast'], [1, 'Normal'], [2, 'Slow']]) + seg('vehicleTickets', 'Losing a vehicle costs tickets', onoff)
@@ -1129,7 +1129,7 @@ export class UI {
     $('vehHud').classList.toggle('hidden', !inVeh);
     if (inVeh) {
       const v = p.vehicle!;
-      setText($('vehName'), v.spec.name + (v.afloat ? ' · Afloat' : v.tow ? ' · Tow '+Math.round(100*v.tow.hp/v.tow.spec.hp)+'%' : '') + (m.battle.fuel && v.spec.move === 'ground' ? ' · Fuel '+Math.ceil(v.fuel)+'%' : ''));
+      setText($('vehName'), v.spec.name + (v.railLength ? (v.delivered ? ' · Delivered' : ' · '+Math.ceil(v.railLength-v.railDistance)+'m') : v.afloat ? ' · Afloat' : v.tow ? ' · Tow '+Math.round(100*v.tow.hp/v.tow.spec.hp)+'%' : '') + (m.battle.fuel && v.spec.move === 'ground' ? ' · Fuel '+Math.ceil(v.fuel)+'%' : ''));
       $('vehHp').style.width = (v.hp / v.spec.hp) * 100 + '%';
       { const ms = compState(v.mob), es = compState(v.eqp); setHTML($('vehInfo'), `${Math.round(Math.abs(v.speed) * 3.6)} km/h${v.spec.move === 'air' ? ` · Alt ${Math.round(v.alt)} m` : ''}${v.spec.gun ? ` · ${v.spec.gun === 2 ? 'Shells' : 'Cannon'} ${v.ammo}/${v.spec.ammo}` : ''}${v.spec.cargo ? ` · ${Math.round(v.cargo)} build · ${Math.round(v.ammoCargo)} ammo` : ''}<br><span class="cs ${ms}">${ms === 'ok' ? '●' : ms === 'damaged' ? '◐' : '○'} Mobility ${COMP_NAME[ms]}</span> <span class="cs ${es}">${es === 'ok' ? '●' : es === 'damaged' ? '◐' : '○'} ${v.spec.gun ? 'Weapon' : 'Equipment'} ${COMP_NAME[es]}</span><br>` + v.seats.map((o, i) => `<span class="seat ${o === p ? 'me' : ''}">${i + 1} ${v.seatRole(i)}: ${o ? (o === p ? 'you' : esc(o.name)) : '—'}</span>`).join(' ')); }
     } else if (p.state === 'alive') {
