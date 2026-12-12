@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, uniform, vec2, vec3, vec4, float, mix, smoothstep, dot, max, pow, exp, normalize, clamp, length, abs, sin,
-  positionLocal, positionWorld, normalWorld, cameraPosition, cameraViewMatrix, vertexColor, texture, time, screenUV,
+  positionGeometry, positionLocal, positionWorld, normalWorld, cameraPosition, cameraViewMatrix, vertexColor, texture, time, screenUV,
   mx_noise_float, mx_fractal_noise_float, fog, luminance, attribute, min,
 } from 'three/tsl';
 
@@ -102,7 +102,9 @@ const grain = Fn(([p]: [any]) => {
 function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
   const base = vertexColor().rgb;
-  const p = kind === 'terrain' ? positionLocal.mul(0.6) : positionLocal;
+  // BatchedMesh applies each part's world matrix to positionLocal before shading.
+  // Sample the original geometry so paint follows the chassis and rotating parts.
+  const p = kind === 'actor' ? positionGeometry : kind === 'terrain' ? positionLocal.mul(0.6) : positionLocal;
   // the terrain is by far the largest surface on screen, so its grain comes from the shared noise texture (two fetches)
   const tgrain = kind === 'terrain' ? nz(p.xz.mul(0.55)).mul(0.085).add(nz(p.xz.mul(2.6).add(17.0), 1).mul(0.05)) : null;
   let col: any = base.mul(float(1).add((tgrain ?? grain(p)).mul(LOOK.detail).mul(kind === 'terrain' ? 1.6 : 1)));

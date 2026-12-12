@@ -1,3 +1,6 @@
+import * as THREE from 'three/webgpu';
+import { GeoAcc, sharedMat } from '../world/Geo';
+import { LOOK } from '../render/Look';
 import type { Game } from '../Game';
 import { exportSaves, importSaves } from '../core/SaveData';
 import { DRILLS } from '../core/Training';
@@ -41,6 +44,39 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
   const battle = (map: string, size: number, time = 'afternoon') => { g.battle = { ...g.battle, map, mode: 'conquest', teamSize: size, time: time as typeof g.battle.time, weather: 'clear' }; g.startMatch(false, true); };
 
   await check('Renderer is up', () => { need(gr.backend === 'WebGPU' || gr.backend === 'WebGL 2', 'no backend'); step(3); need(gr.frameCalls > 5, `only ${gr.frameCalls} draw calls on the menu`); return `${gr.backend} · ${gr.gpuName || 'graphics card not named'} · ${gr.frameCalls} draw calls · post ${gr.postActive}`; });
+  await check('Batched vehicle paint stays attached during movement', async () => {
+    // Draw the same panel twice, four metres apart, without terrain, fog or directional shadows.
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-4, 4, 2, -2, 0.1, 10);
+    camera.position.z = 5;
+    const panel = new GeoAcc().box(0, 0, 0, 3.75, 3.75, 0.1, 0xaca675).build();
+    const batch = new THREE.BatchedMesh(2, panel.getAttribute('position').count, 0, sharedMat);
+    const id = batch.addGeometry(panel);
+    for (const x of [-2, 2]) batch.setMatrixAt(batch.addInstance(id), new THREE.Matrix4().makeTranslation(x, 0, 0));
+    scene.add(batch, new THREE.AmbientLight(0xffffff, 2));
+    const target = new THREE.RenderTarget(128, 64);
+    const prev = R.getRenderTarget(), detail = LOOK.detail.value;
+    try {
+      LOOK.detail.value = 1;
+      R.setRenderTarget(target);
+      R.render(scene, camera);
+      const pixels = await R.readRenderTargetPixelsAsync(target, 0, 0, 128, 64);
+      let delta = 0, lo = 255, hi = 0;
+      for (let y = 5; y < 59; y++) for (let x = 5; x < 59; x++) {
+        const i = (128*y+x)*4, v = pixels[i];
+        delta += Math.abs(v - pixels[i+64*4]);
+        lo = Math.min(lo, v); hi = Math.max(hi, v);
+      }
+      need(hi - lo > 2, 'missing panel detail');
+      const mean = delta / (54*54);
+      need(mean < 0.1, 'paint shifts with position · mean difference ' + mean.toFixed(3));
+      return 'mean difference ' + mean.toFixed(3);
+    } finally {
+      R.setRenderTarget(prev);
+      LOOK.detail.value = detail;
+      target.dispose(); batch.dispose(); panel.dispose();
+    }
+  });
   await check('Menu and compatibility notes', () => { need(g.state === 'menu', 'not at the menu: ' + g.state); need(document.querySelector('[data-act="play"]'), 'Quick Play button missing'); need(g.compat.summary.length > 5, 'no compatibility summary'); return `${g.compat.level} · suggests ${g.compat.quality} · ${g.compat.notes.length} notes`; });
 
   for (const map of ['valley', 'coast', 'dust', 'iron', 'frost']) {
