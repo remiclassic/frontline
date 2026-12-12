@@ -50,6 +50,12 @@ export class DebugOverlay {
     c.font = '600 10px Consolas, monospace'; c.textBaseline = 'bottom'; c.textAlign = 'center';
     if (m) {
       const cp = cam.position;
+      lines.push('Nav queued ' + m.nav.pending + ' · refreshed ' + m.nav.recent.length + ' · reroutes ' + m.nav.invalidations);
+      for (const k of m.nav.recent) {
+        const x=m.nav.cx(k%m.nav.N), z=m.nav.cx(Math.floor(k/m.nav.N));
+        const spot=this.proj(cam,x,m.terrain.heightAt(x,z)+0.25,z);
+        if (spot) { c.fillStyle=m.nav.vehicleBlocked(x,z)?'#ff9865':'#74dfaa'; c.fillRect(spot[0]-3,spot[1]-3,6,6); }
+      }
       for (const s of m.soldiers) {
         const b = s.ai;
         if (!b || s.state !== 'alive' || s.vehicle) continue;
@@ -62,7 +68,7 @@ export class DebugOverlay {
         const g = m.objectives[b.goal];
         const leader = m.commanders[s.team]?.leaders[s.squad] === s;
         c.fillStyle = 'rgba(8,10,12,0.72)';
-        const txt = `${leader ? '★' : ''}S${s.squad + 1} ${AI_STATE_NAMES[b.state]}${g ? ' →' + g.def.id : ''}${b.order !== 'none' ? ' [' + b.order + ']' : ''} ${b.trait}${b.rogue ? '!' : ''}`;
+        const txt = `${b.stuck ? 'STUCK ' : ''}${leader ? '★' : ''}S${s.squad + 1} ${AI_STATE_NAMES[b.state]}${g ? ' →' + g.def.id : ''}${b.order !== 'none' ? ' [' + b.order + ']' : ''} ${b.trait}${b.rogue ? '!' : ''}`;
         const tw = c.measureText(txt).width + 6;
         c.fillRect(p[0] - tw / 2, p[1] - 12, tw, 12);
         c.fillStyle = col; c.fillText(txt, p[0], p[1] - 1);

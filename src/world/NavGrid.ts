@@ -1,3 +1,4 @@
+import type { Collider, ColliderWorld } from './Colliders';
 import { MAP_HALF } from './Layout';
 
 const CELL = 4;
@@ -30,7 +31,55 @@ export class NavGrid {
   /** bumped on every change made during a battle, so AI can re-plan routes that crossed it */
   version = 0;
 
+  private dirty = new Set<number>();
+  private nearby: Collider[] = [];
+  recent: number[] = [];
+  vehicleVersion = 0;
+  invalidations = 0;
+  get pending() { return this.dirty.size; }
+
+  markObstacle(c: Collider) {
+    for (let j=this.ci(c.bz0-1.3); j<=this.ci(c.bz1+1.3); j++)
+      for (let i=this.ci(c.bx0-1.3); i<=this.ci(c.bx1+1.3); i++) this.dirty.add(j*this.N+i);
+  }
+
+  private markMargin(cells: number[]) {
+    for (const k of cells) {
+      const x=k%this.N, z=Math.floor(k/this.N);
+      for (let j=Math.max(0,z-1); j<=Math.min(this.N-1,z+1); j++)
+        for (let i=Math.max(0,x-1); i<=Math.min(this.N-1,x+1); i++) this.dirty.add(j*this.N+i);
+    }
+  }
+
+  /** Same clearance as the initial bake, limited to cells touched by collider edits. */
+  flush(world: ColliderWorld, height: (x:number,z:number)=>number, limit=64) {
+    if (!this.pending) return 0;
+    const wide = this.wide();
+    this.recent.length = 0;
+    for (const k of this.dirty) {
+      if (this.recent.length >= limit) break;
+      this.dirty.delete(k); this.recent.push(k);
+      const i=k%this.N, j=Math.floor(k/this.N), x=this.cx(i), z=this.cx(j);
+      let block=0;
+      for (let b=Math.max(0,j-1); !block && b<=Math.min(j+1,this.N-1); b++)
+        for (let a=Math.max(0,i-1); a<=Math.min(i+1,this.N-1); a++)
+          if (this.blocked[b*this.N+a]) { block=1; break; }
+      if (!block) for (const c of world.near(x,z,CELL/2+1.31,this.nearby)) {
+        if (i<this.ci(c.bx0-1.3) || i>this.ci(c.bx1+1.3) || j<this.ci(c.bz0-1.3) || j>this.ci(c.bz1+1.3)) continue;
+        const y=height(c.x,c.z);
+        if (c.y0<=y+0.5 && c.y1>=y+0.55) { block=1; break; }
+      }
+      wide[k]=block;
+    }
+    this.nearby.length=0;
+    this.vehicleVersion++;
+    return this.recent.length;
+  }
+
+  vehicleBlocked(x:number,z:number) { return !!this.wide()[this.ci(z)*this.N+this.ci(x)]; }
+
   clear() {
+    this.dirty.clear(); this.recent.length=0; this.invalidations=0;
     if (this.half !== MAP_HALF) {
       this.half = MAP_HALF; this.N = Math.round((MAP_HALF * 2) / CELL);
       const n = this.N * this.N;
@@ -52,6 +101,7 @@ export class NavGrid {
     }
     if (out.length) {
       this.version++;
+      this.markMargin(out);
       // grow into the vehicle grid at once; the battle re-bakes it properly a moment later
       const w = this.wideGrid;
       if (w) for (const k of out) { const i = k % this.N, j = (k / this.N) | 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ni = i + di, nj = j + dj; if (ni >= 0 && nj >= 0 && ni < this.N && nj < this.N) w[nj * this.N + ni] = 1; } }
@@ -60,6 +110,7 @@ export class NavGrid {
   }
   removeDynamic(cells: number[] | undefined) {
     if (!cells?.length || !this.dyn || !this.stat) return;
+    this.markMargin(cells);
     for (const k of cells) { if (this.dyn[k]) this.dyn[k]--; if (!this.dyn[k]) this.blocked[k] = this.stat[k]; }
     this.version++;
   }
@@ -88,6 +139,7 @@ export class NavGrid {
 
   /** Bake the vehicle grid: building footprints grown by a cell, plus every ground-level obstacle (trees, fences, sandbags). */
   bakeVehicleGrid(obstacles: { bx0: number; bx1: number; bz0: number; bz1: number; x: number; z: number; y0: number; y1: number }[], heightAt: (x: number, z: number) => number) {
+    this.dirty.clear(); this.recent.length=0; this.vehicleVersion++;
     this.wideGrid = null;
     const w = this.wide();
     for (const c of obstacles) {

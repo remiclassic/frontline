@@ -117,8 +117,9 @@ export class Match {
   private radioT = [0, 0];
 
   constructor(public terrain: Terrain, public col: ColliderWorld, public nav: NavGrid, public opts: MatchOpts, spawns: VehicleSpawn[], public dyn: DynamicWorld = new DynamicWorld()) {
+    col.onChange = c => nav.markObstacle(c);
     nav.clearDynamic();
-    if (dyn.reset(col)) nav.bakeVehicleGrid(col.all, (x, z) => terrain.heightAt(x, z));
+    if (dyn.reset(col) || nav.pending) nav.bakeVehicleGrid(col.all, (x, z) => terrain.heightAt(x, z));
     const bc = this.battle = opts.battle;
     // which faction each side fights as: appearance and radio voice only, the simulation is the same for all
     setFactions(bc.factions);
@@ -932,7 +933,7 @@ export class Match {
     return true;
   }
   private doorT = 0;
-  private navT = 0;
+  private navHeight = (x:number,z:number) => this.terrain.heightAt(x,z);
   private updateDynamic(dt: number) {
     const dyn = this.dyn;
     for (const d of dyn.doors) d.swing += ((d.open ? 1 : 0) - d.swing) * Math.min(1, dt * 7);
@@ -961,7 +962,8 @@ export class Match {
       }
     }
     // routes are re-planned shortly after the battlefield changes
-    if (dyn.navDirty) { this.navT += dt; if (this.navT > 0.6) { this.navT = 0; dyn.navDirty = false; this.nav.bakeVehicleGrid(this.col.all, (x, z) => this.terrain.heightAt(x, z)); this.ev.emit('navChanged'); } }
+    if (this.nav.pending) this.nav.flush(this.col, this.navHeight);
+    if (dyn.navDirty && !this.nav.pending) { dyn.navDirty = false; this.ev.emit('navChanged'); }
   }
 
   throwGrenade(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, speed: number, smoke = false) {

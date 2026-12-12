@@ -684,6 +684,7 @@ export class Game {
     this.ui.setScoreboard(false);
     this.ui.clickHint(false);
     this.ui.setPause(true);
+    this.touch?.update();
     this.input.unlock();
   }
   resume() {

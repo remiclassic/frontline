@@ -31,7 +31,7 @@ export const VEHICLE_SPECS: Record<VehicleType, VehicleSpec> = {
   boat: { ...G, tickets: 4, gun: 1, move: 'water', name: 'Heron Patrol Boat', role: 'Armed boat for rivers and coasts', hp: 520, hx: 1.3, hz: 3.4, height: 2.0, maxSpeed: 17, accel: 7, turn: 1.1, seats: 4, ammo: 90, bulletFactor: 0.2, cargo: 0, cam: [11, 3.6] },
 };
 
-export interface VehicleAI { wait: number; goal: number; dx: number; dz: number; path: number[]; pi: number; repathT: number; stuckT: number; sx: number; sz: number; backT: number; backDir: number; fails: number; scanT: number; target: Soldier | null; aimT: number; burst: number; pauseT: number; holdT: number; /** supply-truck errand */ job?: 'fob' | 'supply'; tx?: number; tz?: number; /** helicopter on its way home for another load */ ret?: boolean; waits?: number; /** driving to a repair station (x, z) to be mended */ fix?: { x: number; z: number } | null; }
+export interface VehicleAI { navVersion?: number; wait: number; goal: number; dx: number; dz: number; path: number[]; pi: number; repathT: number; stuckT: number; sx: number; sz: number; backT: number; backDir: number; fails: number; scanT: number; target: Soldier | null; aimT: number; burst: number; pauseT: number; holdT: number; /** supply-truck errand */ job?: 'fob' | 'supply'; tx?: number; tz?: number; /** helicopter on its way home for another load */ ret?: boolean; waits?: number; /** driving to a repair station (x, z) to be mended */ fix?: { x: number; z: number } | null; }
 
 export class Vehicle {
   pos = new Vector3();

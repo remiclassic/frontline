@@ -407,6 +407,17 @@ export class AISystem {
   private driveTo(v: Vehicle, a: VehicleAI, tx: number, tz: number, dt: number): boolean {
     const m = this.m, t = m.time;
     if (t < a.backT) { v.throttle = -1; v.steerIn = a.backDir; return true; }
+    if (a.navVersion !== m.nav.vehicleVersion) {
+      a.navVersion = m.nav.vehicleVersion;
+      let x=v.pos.x, z=v.pos.z;
+      route: for (let i=a.pi; i<a.path.length; i+=2) {
+        const dx=a.path[i]-x, dz=a.path[i+1]-z, steps=Math.ceil(Math.hypot(dx,dz)/2);
+        for (let j=1; j<=steps; j++) if (m.nav.vehicleBlocked(x+dx*j/steps,z+dz*j/steps)) {
+          a.path=[]; a.pi=0; a.repathT=0; m.nav.invalidations++; break route;
+        }
+        x+=dx; z+=dz;
+      }
+    }
     if ((Math.abs(tx - a.dx) > 6 || Math.abs(tz - a.dz) > 6 || a.pi >= a.path.length) && t >= a.repathT) {
       a.path = m.nav.findPath(v.pos.x, v.pos.z, tx, tz, true);
       a.pi = 0; a.dx = tx; a.dz = tz; a.repathT = t + 3;
@@ -804,7 +815,7 @@ export class AISystem {
     const d = Math.hypot(tx - s.pos.x, tz - s.pos.z);
     if (d < arrive) { b.mx = b.mz = 0; return true; }
     // something was built or torn down since this route was planned: plan again if the rest of the route now runs into it
-    if (b.navV !== m.nav.version) { b.navV = m.nav.version; if (b.pi < b.path.length && this.routeBlocked(s, b)) { b.destX = 1e9; b.repathT = 0; } }
+    if (b.navV !== m.nav.version) { b.navV = m.nav.version; if (b.pi < b.path.length && this.routeBlocked(s, b)) { m.nav.invalidations++; b.destX = 1e9; b.repathT = 0; } }
     if ((Math.abs(tx - b.destX) > 3 || Math.abs(tz - b.destZ) > 3 || b.pi >= b.path.length) && t >= b.repathT) {
       if (d < 7) { b.path.length = 0; b.path.push(tx, tz); b.pi = 0; b.destX = tx; b.destZ = tz; }
       else if (this.budget > 0) {

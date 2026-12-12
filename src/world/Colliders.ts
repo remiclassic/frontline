@@ -30,7 +30,8 @@ export class ColliderWorld {
   /** every static collider, for one-off bakes such as the vehicle nav grid */
   all: Collider[] = [];
 
-  clear() { this.half = WORLD_HALF; this.N = Math.ceil((WORLD_HALF * 2) / CELL); this.cells = new Array(this.N * this.N); this.all = []; this.count = 0; }
+  onChange?: (c: Collider) => void;
+  clear() { this.onChange = undefined; this.half = WORLD_HALF; this.N = Math.ceil((WORLD_HALF * 2) / CELL); this.cells = new Array(this.N * this.N); this.all = []; this.count = 0; }
 
   private insert(c: Collider) {
     this.all.push(c);
@@ -40,7 +41,7 @@ export class ColliderWorld {
       const k = iz * this.N + ix;
       (this.cells[k] ??= []).push(c);
     }
-    this.count++;
+    this.count++; this.onChange?.(c);
   }
 
   addBox(x: number, z: number, hx: number, hz: number, yaw: number, y0: number, y1: number, mat = MAT_STONE): Collider {
@@ -68,7 +69,7 @@ export class ColliderWorld {
       const i = l.indexOf(c);
       if (i >= 0) l.splice(i, 1);
     }
-    this.count--;
+    this.count--; this.onChange?.(c);
   }
 
   /** Collect colliders whose bounds are within r of (x, z). */

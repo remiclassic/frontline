@@ -46,3 +46,19 @@ test('carry to medical transport keeps driver free and releases the patient on e
   if (t.vehicle) m.exitVehicle(t);
   expect(v.seats).not.toContain(t);
 });
+test('localized vehicle clearance agrees with a fresh bake through a live edit', () => {
+  const w=world('valley'), m=match(w), nav=m.nav;
+  const y=(x:number,z:number)=>m.terrain.heightAt(x,z);
+  const x=22,z=30;
+  const c=m.col.addBox(x,z,4,1,0.2,y(x,z),y(x,z)+4);
+  const cells=nav.addDynamic(x,z,4,1,0.2);
+  expect(nav.flush(m.col,y,2)).toBe(2);
+  expect(nav.pending).toBeGreaterThan(0);
+  m.update(0.05);
+  expect(nav.vehicleBlocked(x,z)).toBe(true);
+  m.col.remove(c); nav.removeDynamic(cells); m.update(0.05);
+  expect(nav.pending).toBe(0);
+  const sample=()=>Array.from({length:121},(_,i)=>nav.vehicleBlocked(x+(i%11-5)*4,z+(Math.floor(i/11)-5)*4));
+  const edited=sample(); nav.bakeVehicleGrid(m.col.all,y);
+  expect(edited).toEqual(sample());
+});

@@ -131,6 +131,18 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     return 'casualty follows and safely releases';
   });
 
+  await check('Local navigation updates', () => {
+    battle('valley',6); g.deploy(); step(3);
+    const m=g.match!, nav=m.nav, {x,y,z}=m.player.pos;
+    const col=m.col.addBox(x+6,z,1,1,0,y-2,y+3);
+    const cells=nav.addDynamic(x+6,z,1,1,0);
+    step(3); need(nav.vehicleBlocked(x+6,z),'vehicle clearance missing');
+    m.col.remove(col); nav.removeDynamic(cells); step(3);
+    need(nav.pending===0,'pending edits did not drain');
+    const count=nav.recent.length; g.quit(); step(2);
+    return count+' cells refreshed';
+  });
+
   await check('Quick Play deploys in one step', () => {
     const rec = g.recommended();
     g.quickPlay(); step(20);
