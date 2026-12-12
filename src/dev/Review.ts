@@ -129,6 +129,12 @@ async function landscape() {
         const sections=m.dyn.sections.filter(q=>q.kind==='rampart');
         for (let i=0;i<Math.min(20,sections.length);i++) m.damageSection(sections[i],1+i%3);
       }
+      if (params.has('pine')) {
+        const m=game.match!, pine=m.dyn.sections.find(b=>b.kind==='pine')!;
+        m.player.pos.set(pine.x,m.terrain.heightAt(pine.x,pine.z+10),pine.z+10);
+        game.pc!.yaw=0; game.pc!.pitch=0.23;
+        m.damageSection(pine,3);
+      }
       if (params.has('span')) {
         const m=game.match!, span=m.dyn.sections.find(b=>b.kind==='span')!;
         m.player.pos.set(span.x-9,span.y+span.h,span.z);

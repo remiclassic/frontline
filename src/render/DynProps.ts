@@ -10,6 +10,9 @@ const WOOD_D = 0x5a4632;
 /** Draws the changeable parts of the map: doors that swing, glass that breaks, fences and barrels that can be flattened. */
 export class DynProps {
   private group = new THREE.Group();
+  private crowns: THREE.InstancedMesh | null = null;
+  private pineSlots = new Map<Section,number>();
+  private falling = new Map<Section,number>();
   private masonry: THREE.InstancedMesh | null = null;
   private boxes: THREE.InstancedMesh | null = null;
   private cyls: THREE.InstancedMesh | null = null;
@@ -22,6 +25,12 @@ export class DynProps {
 
   constructor(scene: THREE.Scene, private dyn: DynamicWorld) {
     scene.add(this.group);
+    for (const b of dyn.sections) if (b.kind==='pine') this.pineSlots.set(b,this.pineSlots.size*3);
+    if (this.pineSlots.size) {
+      this.crowns=new THREE.InstancedMesh(UNIT.cone,solid,this.pineSlots.size*3);
+      this.crowns.castShadow=true;
+      this.group.add(this.crowns);
+    }
     if (dyn.sections.length) {
       this.masonry=new THREE.InstancedMesh(UNIT.box,solid,dyn.sections.length*4);
       this.masonry.castShadow=this.masonry.receiveShadow=true;
@@ -49,6 +58,30 @@ export class DynProps {
     mesh.setColorAt(i, this.c.set(color));
   }
 
+  /** Pivot a batched trunk and three tiers together, leaving a short decorative log. */
+  private pine(b:Section, progress:number) {
+    const mesh=this.masonry!, leaves=this.crowns!, slot=this.pineSlots.get(b)!;
+    const angle=progress*progress*Math.PI/2;
+    const dx=Math.cos(b.yaw)*Math.sin(angle), dz=-Math.sin(b.yaw)*Math.sin(angle);
+    this.q.setFromEuler(this.e.set(0,b.yaw,-angle,'YXZ'));
+    const length=b.h*(0.74-0.29*progress), width=b.w*(1-0.52*progress);
+    this.p.set(b.x+dx*length/2,b.y+0.28+Math.cos(angle)*length/2,b.z+dz*length/2);
+    this.m4.compose(this.p,this.q,this.s.set(width,length,width));
+    mesh.setMatrixAt(b.id*4,this.m4);
+    mesh.setColorAt(b.id*4,this.c.set(b.stage?0x54331f:0x725039));
+    for (let i=0;i<3;i++) {
+      mesh.setMatrixAt(b.id*4+i+1,ZERO);
+      const height=b.h*(0.4+i*0.23);
+      const w=b.h*(0.52-i*0.1)*(1-progress);
+      this.p.set(b.x+dx*height,b.y+0.28+Math.cos(angle)*height,b.z+dz*height);
+      this.m4.compose(this.p,this.q,this.s.set(w,b.h*0.51*(1-progress),w));
+      leaves.setMatrixAt(slot+i,progress===1?ZERO:this.m4);
+      leaves.setColorAt(slot+i,this.c.set(b.color).multiplyScalar((0.7+i*0.35)*(1-0.16*b.stage)));
+    }
+    mesh.instanceMatrix.needsUpdate=leaves.instanceMatrix.needsUpdate=true;
+    mesh.instanceColor!.needsUpdate=leaves.instanceColor!.needsUpdate=true;
+  }
+
   /** Four fixed slots per bay. No allocations, sorting or physics on idle frames. */
   section(b:Section) {
     const mesh=this.masonry;
@@ -56,6 +89,12 @@ export class DynProps {
     const base=b.id*4, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
     const h=b.h*(b.stage===2?0.42:b.stage===1?0.85:1);
     const wood=b.kind==='gate' || b.kind==='crate';
+    if (b.kind==='pine') {
+      if (b.stage===3) this.falling.set(b,0);
+      else this.falling.delete(b);
+      this.pine(b,0);
+      return;
+    }
     if (b.kind==='span') {
       if (b.stage===3) {
         for(let i=0;i<4;i++) this.set(mesh,base+i,b.x+(i%2?1:-1)*4.45,0.19,b.z+(i<2?-1:1)*1.5,1.7,0.66,2.85,i*0.21,0x5c534c);
@@ -91,7 +130,11 @@ export class DynProps {
     const dyn = this.dyn;
     let fi = 0, bi = 0;
     this.slot.clear();
-    for(const b of dyn.sections) this.section(b);
+    this.falling.clear();
+    for(const b of dyn.sections) {
+      if (b.kind==='pine' && b.stage===3) this.pine(b,1);
+      else this.section(b);
+    }
     for (const b of dyn.breakables) {
       if (b.kind === 'fence' && this.boxes) {
         this.slot.set(b.id, fi);
@@ -122,7 +165,13 @@ export class DynProps {
   breakPane(p: Pane) { if (this.glass) { this.glass.setMatrixAt(p.id, ZERO); this.glass.instanceMatrix.needsUpdate = true; } }
 
   /** Doors swing on their hinge; only the ones that moved are rewritten. */
-  update() {
+  update(dt=0) {
+    for (const [b,time] of this.falling) {
+      const p=Math.min(1,time+dt/0.82);
+      this.pine(b,p);
+      if (p===1) this.falling.delete(b);
+      else this.falling.set(b,p);
+    }
     const mesh = this.doors;
     if (!mesh) return;
     let dirty = false;
@@ -145,6 +194,6 @@ export class DynProps {
     this.group.removeFromParent();
     release(this.group);
     this.glass?.material && (this.glass.material as THREE.Material).dispose();
-    for (const m of [this.boxes, this.cyls, this.glass, this.doors, this.masonry]) m?.dispose();
+    for (const m of [this.boxes, this.cyls, this.glass, this.doors, this.masonry, this.crowns]) m?.dispose();
   }
 }

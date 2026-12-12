@@ -1458,6 +1458,11 @@ export class WorldBuilder {
             const size=1.12+hash2(i,side,77)*0.65;
             const kind=i%3===0?MAP.vegetation.treeB:MAP.vegetation.treeA;
             const y=this.h(x,z);
+            if (i%3===1 && this.dyn.sections.filter(b=>b.kind==='pine').length<48) {
+              const color=MAP.id==='frostwatch'?0x365b56:MAP.id==='sunstone'?0x787333:0x416034;
+              this.dyn.section(this.col,'pine',x,y-0.15,z,side*0.35,0.56*size,5.7*size,0.56*size,color);
+              continue;
+            }
             this.addInst(kind,x,y-0.21,z,size,size,i*1.69,1,0.95,0.86);
             this.col.addCyl(x,z,0.28*size,y-0.45,y+4*size,MAT_WOOD);
           }

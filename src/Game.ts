@@ -1106,7 +1106,7 @@ export class Game {
       const v0 = performance.now();
       if (m && this.views) { this.views.update(dt, cam); const b = this.pc?.build; this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err); }
       viewMs = performance.now() - v0;
-      this.dynProps?.update();
+      this.dynProps?.update(dt);
     this.access.update(raw, m, this.state === 'playing');
       if (m && this.vm && this.pc) { this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox'); this.vm.update(dt, this.pc, m); }
       if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody)) this.vm.root.visible = false;

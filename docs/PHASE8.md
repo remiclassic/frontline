@@ -103,3 +103,7 @@ Run `npx vitest run --config tools/vitest.balance.config.ts tools/sandbox.sim.ts
 ## Contact and reactions
 
 Use the standard Use action when Paw tag appears, including TAG on touch. A timed reach and a surprised reaction accompany a 0.65-second slow, with no health loss. AI uses the same check. Existing interactions take precedence. The binding is remappable and there is no forced camera motion. Typecheck, 433 tests, build and WebGL 2 touch render passed.
+
+## Castle approach trees
+
+Up to 48 pines per map on court sites can fall. A single shared foliage batch and a short list of moving trunks keep idle trees out of the update loop. The fallen log is decorative. Other forest trees stay static. Typecheck, 434 tests including collision and rematch, build and a WebGL 2 render of Oakheart passed.

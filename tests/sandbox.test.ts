@@ -300,3 +300,19 @@ test('paw tag respects cover, cooldown and respawn without health loss',()=>{
   expect(m.canTag(p,o)).toBe(true); expect(m.tag(p,o)).toBe(false);
   m.spawn(p,'hq'); expect(p.tagReady).toBe(0);
 });
+
+test('courtyard pines drop collision, flush navigation and reset on rematch',()=>{
+  const w=world('oakheart',undefined,true), m=match(w,{mode:'siege'});
+  const b=m.dyn.sections.find(p=>p.kind==='pine')!, trunk=b.col!;
+  expect(trunk).toBeTruthy();
+  m.damageSection(b,2); expect(b.col).toBeTruthy();
+  const cracked=b.col!;
+  m.damageSection(b);
+  expect(b.col).toBeNull();
+  expect(w.col.all.includes(cracked)).toBe(false);
+  expect(w.nav.pending).toBeGreaterThan(0);
+  run(m,1);
+  expect(w.nav.pending).toBe(0);
+  match(w,{mode:'siege'});
+  expect(b.stage).toBe(0); expect(b.col).toBeTruthy();
+});
