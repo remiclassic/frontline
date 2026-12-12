@@ -8,7 +8,8 @@ import { sharedMat, release } from '../world/Geo';
  * the posing code is unchanged. Once a frame their world matrices and visibility are copied into the batch, which the
  * renderer then submits as a single object per pass. Geometry is shared: 40 soldiers with the same leg use one copy.
  */
-interface Proxy { mesh: THREE.Mesh; batch: THREE.BatchedMesh; id: number; vis: boolean; tint: number; geo: THREE.BufferGeometry }
+type PartGroup = {count:number; mesh?:THREE.InstancedMesh};
+interface Proxy { group?:PartGroup; visible?:boolean; mesh: THREE.Mesh; batch: THREE.BatchedMesh; id: number; vis: boolean; tint: number; geo: THREE.BufferGeometry }
 
 const HIDDEN_LAYER = 5;
 const _white = new THREE.Color(1, 1, 1), _c = new THREE.Color();
@@ -55,6 +56,25 @@ export class ActorBatch {
   pools: Pool[];
   /** parts drawn last frame / parts known */
   shown = 0;
+  // WebGL has multi-draw. WebGPU currently issues one draw per BatchedMesh
+  // subrange. Promote repeated rigid parts only while a crowd is on screen.
+  instanceCrowds=false;
+  readonly groups=new Map<THREE.BufferGeometry,PartGroup>();
+  private pack() {
+    for(const [geo,group] of this.groups){
+      const count=group.count;
+      const prev=group.mesh;
+      if(prev){prev.visible=count>=6;prev.count=0;}
+      if(count<6)continue;
+      if(prev&&prev.instanceMatrix.count>=count)continue;
+      if(prev){this.scene.remove(prev);prev.dispose();}
+      const capacity=2**Math.ceil(Math.log2(count));
+      const mesh=group.mesh=new THREE.InstancedMesh(geo,sharedMat,capacity);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.castShadow=true;mesh.count=0;
+      this.scene.add(mesh);
+    }
+  }
   constructor(private scene: THREE.Scene, private root: THREE.Object3D) {
     this.pools = [new Pool(scene, false, 1024, 120000), new Pool(scene, true, 512, 260000)];
   }
@@ -98,11 +118,28 @@ export class ActorBatch {
     this.root.updateMatrixWorld(true);
     let shown = 0;
     const root = this.root;
+    const crowd=this.instanceCrowds && this.list.length>=500;
+    for(const group of this.groups.values())group.count=0;
     for (let i = 0; i < this.list.length; i++) {
       const p = this.list[i];
       let o: THREE.Object3D | null = p.mesh, vis = true;
       while (o && o !== root) { if (!o.visible) { vis = false; break; } o = o.parent; }
       if (!o) vis = false; // detached
+      p.visible=vis;p.group=undefined;
+      if(crowd&&vis&&p.tint===0xffffff&&p.batch===this.pools[0].mesh){
+        const geo=p.mesh.geometry;
+        let group=this.groups.get(geo);
+        if(!group){group={count:0};this.groups.set(geo,group)}
+        p.group=group;group.count++;
+      }
+    }
+    this.pack();
+    for(const p of this.list){
+      const group=p.group?.mesh;
+      const vis=!!p.visible&&!group?.visible;
+      if(group?.visible){
+        group.setMatrixAt(group.count++,p.mesh.matrixWorld);shown++;
+      }
       if (vis !== p.vis) { p.vis = vis; p.batch.setVisibleAt(p.id, vis); }
       if (vis && p.geo !== p.mesh.geometry) {
         // the part changed its level of detail: point the instance at the new geometry
@@ -112,9 +149,15 @@ export class ActorBatch {
       }
       if (vis) { p.batch.setMatrixAt(p.id, p.mesh.matrixWorld); shown++; }
     }
+    for(const g of this.groups.values())if(g.mesh?.visible){
+      g.mesh.instanceMatrix.needsUpdate=true;
+      g.mesh.boundingSphere=null;
+    }
     this.shown = shown;
   }
   dispose() {
+    for(const g of this.groups.values())if(g.mesh){this.scene.remove(g.mesh);g.mesh.dispose();}
+    this.groups.clear();
     for (const pool of this.pools) { this.scene.remove(pool.mesh); pool.mesh.dispose(); release(pool.mesh); }
     for (const p of this.list) p.mesh.layers.set(0);
     this.proxies.clear(); this.list.length = 0;

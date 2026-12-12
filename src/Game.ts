@@ -27,6 +27,7 @@ import { loadCustomMaps } from './world/MapStore';
 import { Match } from './sim/Match';
 import type { Soldier } from './sim/Soldier';
 import { PlayerController } from './player/PlayerController';
+import { FieldDialogue } from './core/FieldDialogue';
 import { GameRenderer } from './render/Renderer';
 import { EntityViews } from './render/Views';
 import { Effects } from './render/Effects';
@@ -651,6 +652,7 @@ export class Game {
     this.startMatch(false,false,battle,null,null,rotation);
   }
   expedition:Expedition|null=null;
+  private dialogue?:FieldDialogue;
   realmSaved=false;
   startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null) {
     this.rotation=rotation;
@@ -695,6 +697,7 @@ export class Game {
   }
 
   private disposeMatch() {
+    this.dialogue=undefined;
     if (this.match) {
       this.ui.unbindMatch();
       this.match.disposeBattleObjects();
@@ -720,6 +723,7 @@ export class Game {
     this.match = m;
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, this.career.data.look);
+    if(this.views.batch)this.views.batch.instanceCrowds=this.gr.backend==='WebGPU';
     this.dynProps?.sync();
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
     m.ev.on('chart',()=>{ if (!this.ui.mapOpen) this.toggleMap(); });
@@ -751,6 +755,7 @@ export class Game {
       else if (e.state === 'done') this.ui.toast('Objective complete', `${e.event.title} · +${e.event.reward}`, 'f');
       else this.ui.toast('Objective missed', e.event.title, 'e');
     });
+    this.dialogue=this.settings.data.companions?new FieldDialogue(m):undefined;
     this.vm = new ViewModel(this.gr.camera, this.choice.team, this.career.data.look, this.settings);
     this.vm.bind(m);
     this.effects.bind(m);
@@ -1057,6 +1062,8 @@ export class Game {
     m.ev.on('explosion', (e: { x: number; y: number; z: number; big: boolean }) => a.explosion(e.x, e.y, e.z, e.big));
     m.ev.on('step', (e: { sprint: boolean; wet: boolean; surface?: string; quiet?: boolean }) => a.step(e.sprint, e.wet, e.surface, e.quiet));
     m.ev.on('land', () => a.land());
+    m.ev.on('jump',()=>a.play('cloth','sfx',.21,.82));
+    m.ev.on('hitch',(attached:boolean)=>a.hitch(attached));
     m.ev.on('reload', (d: { reload?: number }) => a.reload(d?.reload ?? 2.2));
     m.ev.on('horn', () => a.horn());
     m.ev.on('inspect', () => a.inspect());
@@ -1065,15 +1072,16 @@ export class Game {
     m.ev.on('switch', () => a.switchWeapon());
     if (this.training) this.bindDrills(m);
     m.ev.on('throw', () => a.switchWeapon());
-    m.ev.on('place', () => a.land());
+    m.ev.on('place', () => {a.land();a.build();});
+    m.ev.on('exitVehicle',(e:{s:Soldier})=>{if(e.s.isPlayer)a.pack()});
     m.ev.on('courier', (f:{team:number})=>{if(f.team===m.player.team) a.resupply();});
     m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean }) => { if (e.attacker.isPlayer) a.hit(e.killed, e.head); });
     m.ev.on('hurt', (e: { target: Soldier }) => { if (e.target.isPlayer) a.hurt(); });
     m.ev.on('capture', (e: { team: number; prev: number }) => a.capture(e.team === m.player.team || (e.team < 0 && e.prev !== m.player.team)));
     m.ev.on('radio', (e: { text: string; name?: string; team?: number }) => a.radio(e.text.length, (e.name ?? '').length, e.team ?? 0));
     m.ev.on('resupply', () => a.resupply());
-    m.ev.on('revive', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by.isPlayer) a.revive(); });
-    m.ev.on('enterVehicle', (e: { s: Soldier }) => { if (e.s.isPlayer) a.land(); });
+    m.ev.on('revive', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by?.isPlayer) a.revive(); });
+    m.ev.on('enterVehicle', (e: { s: Soldier }) => { if(e.s.isPlayer){a.land();a.pack();} });
     m.ev.on('smoke', (e: { x: number; y: number; z: number }) => a.smoke(e.x, e.y, e.z));
     m.ev.on('fobAdd', (e: { team: number }) => { if (e.team === m.player.team) a.build(); });
     m.ev.on('rallyAdd', () => a.build());
@@ -1201,16 +1209,21 @@ export class Game {
       if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody)) this.vm.root.visible = false;
       this.effects.update(dt, cam, m);
     }
+    if(this.state==='playing'&&this.settings.data.companions)this.dialogue?.update(this.gr.snowing||this.mapId.startsWith('frost'));
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.pc && this.state === 'playing' ? this.pc.yaw : cam.rotation.y);
     {
-      const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && this.nav.isBlocked(p.pos.x, p.pos.z);
-      this.audio.setIndoor(inside ? 1 : 0);
+      const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && !!this.match?.dyn.indoor.at(p.pos.x,p.pos.z,p.pos.y);
+      this.audio.setIndoor(inside ? 1 : p?.vehicle && this.pc?.cockpit ? .55 : 0);
       const ride=p?.vehicle;
       this.audio.setEngine(!ride ? '' : ride.afloat ? 'afloat' : ride.variant==='standard' ? ride.type : ride.variant);
       this.audio.setWind(this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
       this.audio.night = this.wxTime === 'night';
     }
-    this.audio.update(dt, engine, vspeed, this.state === 'playing' || this.state === 'deploy');
+    const cue = this.ui.onAtlas ? 'atlas' : this.state==='menu'?'menu':this.state==='deploy'?'deploy':
+      this.state==='results'&&m ? (m.winner<0?'field':m.winner===m.player.team?'win':'loss'):
+      this.state==='playing'&&m ? (m.player.suppress>.14 || engine?'active':'field'):
+      this.state==='command'?'active':'quiet';
+    this.audio.update(dt,engine,vspeed,this.state==='playing'||this.state==='deploy',cue,m?.battle.mode==='siege',this.gr.snowing);
     if (this.world.blink) this.world.blink.visible = Math.sin(now * 0.004) > 0.2;
     this.world.water.position.y = Math.sin(now * 0.0007) * 0.04;
     this.still?.update(dt);

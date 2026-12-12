@@ -683,7 +683,11 @@ export class PlayerController {
       }
       if (v.railLength) this.prompt='[W/S] Follow rail · first delivery +5 tickets · [E] Exit';
       if (v.variant==='recovery') {
-        if (on && inp.hit('KeyR')) m.notice(m.toggleTow(v));
+        if (on && inp.hit('KeyR')) {
+          const prev=v.tow;
+          m.notice(m.toggleTow(v));
+          if(prev!==v.tow)m.ev.emit('hitch',!!v.tow);
+        }
         this.prompt = v.tow ? 'Hull '+Math.ceil(100*v.tow.hp/v.tow.spec.hp)+'% · Park to repair · [R] Release' : '[R] Attach within 13 m · [Space] Brake · [E] Exit';
       } else if (!v.railLength && v.spec.move==='ground' && (v.mob<0.6 || v.hp<v.spec.hp*0.6) &&
         m.vehicles.some(t=>t.alive && t.team===v.team && t.variant==='recovery')) {

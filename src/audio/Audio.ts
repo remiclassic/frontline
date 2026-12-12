@@ -1,8 +1,9 @@
+import { WoodlandScore, type Cue } from './WoodlandScore';
 import { TEAMS } from '../config';
 import { Settings } from '../core/Settings';
 import { clamp } from '../core/math';
 
-type Bus = 'sfx' | 'amb' | 'ui' | 'radio';
+type Bus = 'sfx' | 'amb' | 'ui' | 'radio' | 'music';
 
 /** Fully procedural Web Audio soundscape: synthesised buffers, distance attenuation, stereo pan, per-bus volume. */
 /** Background sound of a battlefield. The first four are from before 0.6. */
@@ -50,6 +51,15 @@ export class AudioManager {
   private chopLfo: OscillatorNode | null = null;
   private washGain: GainNode | null = null;
   private engType = '';
+  private score?:WoodlandScore;
+  private musicLevel=-1;
+  private previousSpeed=0;
+  private stepSide=1;
+  private railAt=0;
+  private bellAt=0;
+  private engineAt=0;
+  private actionUntil=0;
+  private duckUntil=0;
   private farT = 6;
   private windBase = 0.16;
   night = false;
@@ -69,7 +79,7 @@ export class AudioManager {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.2;
     this.master.connect(comp); comp.connect(ctx.destination);
-    for (const b of ['sfx', 'amb', 'ui', 'radio'] as Bus[]) { this.buses[b] = ctx.createGain(); if (b !== 'amb') this.buses[b].connect(this.master); }
+    for (const b of ['sfx', 'amb', 'ui', 'radio', 'music'] as Bus[]) { this.buses[b] = ctx.createGain(); if (b !== 'amb') this.buses[b].connect(this.master); }
     // ambience passes through a filter that muffles it indoors
     this.ambFilter = ctx.createBiquadFilter(); this.ambFilter.type = 'lowpass'; this.ambFilter.frequency.value = 20000;
     this.buses.amb.connect(this.ambFilter); this.ambFilter.connect(this.master);
@@ -93,6 +103,7 @@ export class AudioManager {
       this.revIn = mkRev(impulse(0.7, 7.5, 0.6, 0.006)); // room: immediate, bright, short
       this.revOut.gain.value = 0.2;
     } catch { /* convolution unavailable: dry mix only */ }
+    this.score=new WoodlandScore(ctx,this.buses.music);
     this.applyVolumes();
     this.buildBuffers();
     // wind bed
@@ -161,6 +172,7 @@ export class AudioManager {
     this.buses.amb.gain.value = d.ambient;
     this.buses.ui.gain.value = d.ui;
     this.buses.radio.gain.value = d.radio;
+    this.buses.music.gain.setTargetAtTime(d.music??.38,this.ctx.currentTime,.07);
   }
 
   private make(len: number, fn: (t: number, i: number, n: number) => number) {
@@ -213,6 +225,11 @@ export class AudioManager {
     }
     { let lp = 0; this.buf.step = this.make(0.11, (t) => { const n = Math.random() * 2 - 1; lp += (n - lp) * 0.12; return lp * Math.exp(-t * 55) * 3; }); }
     { let lp = 0; this.buf.splash = this.make(0.22, (t) => { const n = Math.random() * 2 - 1; lp += (n - lp) * 0.5; return lp * Math.exp(-t * 18) * Math.min(1, t * 60) * 0.9; }); }
+    // A bowed hinge with a descending resonance and a final wooden stop.
+    this.buf.hinge=this.make(.76,(t,i,n)=>{
+      const f=6.283*(186*t-42*t*t+.07*Math.sin(28*t));
+      return Math.sin(Math.PI*i/n)**2*(Math.sin(f)+.35*Math.sin(2.03*f))*(.32+.11*Math.sin(86*t));
+    });
     this.buf.click = this.make(0.05, (t) => (Math.random() * 2 - 1) * Math.exp(-t * 160) * 0.8 + Math.sin(t * 6.283 * 2300) * Math.exp(-t * 120) * 0.5);
     this.buf.clack = this.make(0.14, (t) => {
       const a = (Math.random() * 2 - 1) * Math.exp(-t * 90) * 0.7 + Math.sin(t * 6.283 * 900) * Math.exp(-t * 70) * 0.5;
@@ -283,6 +300,10 @@ export class AudioManager {
   whiz(x: number, y: number, z: number) { this.play('whiz', 'sfx', 0.5, 0.8 + Math.random() * 0.6, x, y, z, 4, 30); }
   /** Footsteps change with the ground: soft on grass and snow, sharp on concrete, hollow on wood. */
   step(sprint: boolean, wet: boolean, surface = 'grass', quiet = false) {
+    this.stepSide*=-1;
+    const pace=sprint?1.24:1;
+    this.play('cloth','sfx',(quiet?.024:.075)*pace,pace+this.stepSide*.08+Math.random()*.08);
+    if(sprint&&this.stepSide===1)this.play('clack','sfx',.038,.69+Math.random()*.09);
     if (wet || surface === 'water') { this.play('splash', 'sfx', 0.3, 0.85 + Math.random() * 0.3); return; }
     const k = (sprint ? 1.5 : 1) * (quiet ? 0.45 : 1), r = Math.random() * 0.2;
     switch (surface) {
@@ -296,9 +317,14 @@ export class AudioManager {
   }
   glass(x: number, y: number, z: number) { for (let i = 0; i < 4; i++) setTimeout(() => this.play('click', 'sfx', 0.7, 2.2 + Math.random() * 1.6, x, y, z, 6, 70), i * 35); }
   smash(x: number, y: number, z: number, metal: boolean) { this.play('thud', 'sfx', 0.9, metal ? 1.5 : 0.8, x, y, z, 8, 90); this.play('clack', 'sfx', 0.6, metal ? 0.5 : 0.7 + Math.random() * 0.3, x, y, z, 8, 90); }
-  door(x: number, y: number, z: number) { this.play('clack', 'sfx', 0.5, 0.55 + Math.random() * 0.1, x, y, z, 4, 40); }
+  door(x: number, y: number, z: number) { this.play('hinge','sfx',.22,1.4+Math.random()*.2,x,y,z,4,31);this.play('clack', 'sfx', 0.5, 0.55 + Math.random() * 0.1, x, y, z, 4, 40); }
   stepAt(x: number, y: number, z: number) { this.play('step', 'sfx', 0.5, 0.8 + Math.random() * 0.3, x, y, z, 3, 28); }
-  land() { this.play('thud', 'sfx', 0.45, 0.9); }
+  land() { this.play('thud','sfx',.43,.78+Math.random()*.15); this.play('cloth','sfx',.16,.65); }
+  hitch(attached:boolean){
+    this.play('clack','sfx',.48,attached?.61:.87);
+    this.tone('ui','triangle',attached?240:410,attached?410:240,.125,.064,.055);
+  }
+  pack() { this.play('cloth','ui',.28,.8+Math.random()*.14);this.tone('ui','sine',480,390,.067,.032,.06); }
   /** Magazine out, magazine in, bolt: timed to the weapon's own reload time. */
   reload(seconds = 2.2) {
     const ms = seconds * 1000;
@@ -321,6 +347,7 @@ export class AudioManager {
     notes.forEach((f, i) => this.tone('ui', 'triangle', f, f, 0.34, 0.14, i * 0.11));
   }
   gate(x:number,y:number,z:number) {
+    this.play('hinge','sfx',.41,.51+Math.random()*.07,x,y+1,z,7,68);
     this.play('thud','sfx',0.72,0.56,x,y,z,6,70);
     if (this.ctx && this.ctx.state==='running') {
       // Keep distant gate sounds spatial, like the door and impact cues.
@@ -367,6 +394,7 @@ export class AudioManager {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t0 = ctx.currentTime + 0.05;
+    this.duckUntil=t0+2;
     const syll = clamp(Math.round(len / 4.5), 3, 14), sd = 0.115;
     const dur = syll * sd + 0.1;
     const out = ctx.createGain(); out.gain.value = 0.5;
@@ -410,13 +438,34 @@ export class AudioManager {
   award() { this.tone('ui', 'sine', 660, 990, 0.12, 0.05); this.tone('ui', 'sine', 990, 1320, 0.16, 0.045, 0.1); }
 
   /** Continuous layers: engine pitch, ambient birds and far-off rumble. */
-  update(dt: number, engineOn: boolean, speed: number, inMatch: boolean) {
+  update(dt:number, engineOn:boolean, speed:number, inMatch:boolean, cue:Cue='quiet', castle=false, snowy=false) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
+    if(cue==='active')this.actionUntil=t+3;
+    else if(cue!=='field')this.actionUntil=0;
+    this.score?.update(this.settings.data.music>0?(cue==='field'&&t<this.actionUntil?'active':cue):'quiet');
+    const music=this.settings.data.music*(t<this.duckUntil?.36:1);
+    if(this.musicLevel!==music){this.musicLevel=music;this.buses.music.gain.setTargetAtTime(music,t,.17)}
+    if(castle&&inMatch&&t>this.bellAt){
+      this.bellAt=t+26+Math.random()*19;
+      for(const f of [293.66,590,883,1252])this.tone('amb','sine',f,f*.996,2.8,.013,0,.47);
+    }
+    if(engineOn&&this.engType==='train'&&t>this.railAt&&speed>1){
+      this.railAt=t+Math.max(.18,3/speed);
+      this.play('clack','sfx',.17,.62+Math.random()*.05);
+      this.tone('sfx','triangle',113,75,.094,.052,.075);
+    }
     if (this.engGain && this.engFilter) {
       const e = ENGINE[this.engType] ?? ENGINE.rover, sp = Math.abs(speed);
       this.engGain.gain.setTargetAtTime(engineOn ? e[4] : 0, t, 0.12);
+      const delta=sp-this.previousSpeed;
+      this.previousSpeed=engineOn?sp:0;
+      if(engineOn&&t>this.engineAt&&Math.abs(delta)>1.35){
+        this.engineAt=t+.48;
+        this.play('cloth','sfx',.09,delta<0?.6:1.3);
+        this.play('thud','sfx',.12,delta<0?.72:.93);
+      }
       const f = e[0] + sp * e[1];
       for (const o of this.engOsc) o.frequency.setTargetAtTime(f * (o as any)._m, t, 0.08);
       this.engFilter.frequency.setTargetAtTime(e[2] + sp * e[3], t, 0.1);
@@ -434,7 +483,7 @@ export class AudioManager {
     }
     if (this.ambFilter) this.ambFilter.frequency.setTargetAtTime(20000 - this.indoorK * 18800, t, 0.15);
     if (this.windGain) this.windGain.gain.setTargetAtTime(this.windBase * (this.ambience === 'wind' ? 1.5 : this.ambience === 'alpine' ? 1.25 : this.ambience === 'jungle' || this.ambience === 'city' ? 0.6 : 1), t, 1.5);
-    if (this.rainGain) this.rainGain.gain.setTargetAtTime(this.rainOn && inMatch ? 0.2 : 0, t, 0.6);
+    if (this.rainGain) this.rainGain.gain.setTargetAtTime(this.rainOn && inMatch ? 0.2 : snowy && inMatch ? .035 : 0, t, 0.6);
     this.ambT -= dt;
     if (this.ambT <= 0 && this.rainOn) this.ambT = 6;
     if (this.ambT <= 0) {

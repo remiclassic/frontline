@@ -7,6 +7,8 @@ export interface SettingsData {
   master: number;
   sfx: number;
   ambient: number;
+  music: number;
+  viewSway: number;
   ui: number;
   radio: number;
   quality: Quality;
@@ -59,7 +61,7 @@ export interface StatsData {
 
 const DEFAULTS: SettingsData = {
   sens: 1, fov: 78, invertY: false,
-  master: 0.8, sfx: 1, ambient: 0.7, ui: 0.7, radio: 0.8,
+  master: 0.8, sfx: 1, ambient: 0.7, music: 0.38, viewSway: 1, ui: 0.7, radio: 0.8,
   quality: 'high', renderScale: 1, dynRes: false, dynTarget: 60, dynWeather: true, showFps: false, shake: 1,
   fxPost: true, fxBloom: true, fxAO: true, fxDetail: true, fxClouds: true, fxWater: true,
   chaseDistance: 3.1, headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, companions: true, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, touchSens: 1, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
