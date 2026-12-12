@@ -170,7 +170,7 @@ export const RADIO = {
 
 // ---------------------------------------------------------------- battle configuration
 
-export type GameMode = 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
+export type GameMode = 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'siege' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
 export type Difficulty = 'casual' | 'normal' | 'veteran';
 export type Weather = 'clear' | 'overcast' | 'fog' | 'rain';
 export type TimeOfDay = 'morning' | 'afternoon' | 'sunset' | 'night';
@@ -242,13 +242,14 @@ export const MODES: Record<GameMode, { name: string; desc: string }> = {
   raas: { name: 'Random Advance and Secure', desc: 'A route through the objectives drawn from a seed. Each side only learns where the next objective is once it reaches the front. The same seed always gives the same route.' },
   territory: { name: 'Territory Control', desc: 'The map is split into 100 m regions. Take regions that border land you already hold; ground cut off from your headquarters is lost. Hold most of the map to win.' },
   aas: { name: 'Advance and Secure', desc: 'Objectives must be taken in order. Each side attacks the next point in its chain and defends the one behind it.' },
+  siege: { name: 'Castle Siege', desc: 'Take each banner in order to open the gates and claim the keep. Defenders hold until time or attacker tickets run out.' },
   invasion: { name: 'Invasion', desc: 'Kestrel attacks every sector in turn with limited reinforcements. Ostrava only has to hold until the clock or the tickets run out.' },
   frontlines: { name: 'Frontlines', desc: 'A tug of war along one line of objectives. Only the points on the front can change hands; break through to the far end to win.' },
   convoy: { name: 'Convoy', desc: 'Kestrel escorts a supply truck across the map. It rolls only while escorted and unopposed. Ostrava must stop it before time runs out.' },
   survival: { name: 'Survival', desc: 'Hold one position with your team against waves of attackers that grow each round.' },
   sandbox: { name: 'Sandbox', desc: 'Free play on the whole battlefield: every vehicle, no score, no time limit.' },
 };
-export const MODE_IDS: GameMode[] = ['conquest', 'aas', 'raas', 'territory', 'frontlines', 'invasion', 'convoy', 'koth', 'tdm', 'survival', 'sandbox'];
+export const MODE_IDS: GameMode[] = ['conquest', 'aas', 'raas', 'territory', 'frontlines', 'invasion', 'siege', 'convoy', 'koth', 'tdm', 'survival', 'sandbox'];
 
 /** Enemy AI tuning: aim error multiplier, reaction-time multiplier, damage dealt to the player. */
 export const DIFFICULTY: Record<Difficulty, { name: string; aim: number; react: number; dmg: number }> = {

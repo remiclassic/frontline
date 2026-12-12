@@ -56,7 +56,9 @@ export class DynProps {
     const base=b.id*4, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
     const h=b.h*(b.stage===2?0.42:b.stage===1?0.85:1);
     const wood=b.kind==='gate' || b.kind==='crate';
-    if (b.stage===3) {
+    if (b.raised) {
+      for(let i=0;i<4;i++) this.set(mesh,base+i,b.x,b.y+b.h+0.12+i*0.19,b.z,b.w,0.18,b.d,b.yaw,b.color);
+    } else if (b.stage===3) {
       for(let i=0;i<4;i++) {
         const x=b.w*(i-1.5)*0.24, z=Math.sin(b.id*7+i*5)*0.39;
         this.set(mesh,base+i,b.x+c*x+s*z,b.y+0.12+(i%2)*0.06,b.z-s*x+c*z,b.w*0.26,0.23+i*0.05,b.d*0.83,b.yaw+z,i===0?0x62574b:b.color);

@@ -15,7 +15,7 @@ const hold = (m: ReturnType<typeof match>, team: number, idx: number, seconds: n
 
 describe('game modes', () => {
   test('every mode has a name, a description and rules', () => {
-    expect(MODE_IDS.length).toBe(11);
+    expect(MODE_IDS.length).toBe(12);
     for (const id of MODE_IDS) { expect(MODES[id].name.length).toBeGreaterThan(3); expect(MODES[id].desc.length).toBeGreaterThan(20); }
   });
 

@@ -227,6 +227,37 @@ export const RULES: Record<GameMode, ModeRules> = {
   },
 
   /** West attacks through every objective in turn with limited reinforcements; east only has to hold. */
+  siege: {
+    ...base,
+    objectives: () => all(() => 1),
+    canCapture: (m,o,team) => o.idx===front(m,0) && (team===0 || o.owner===-1),
+    setup: (m) => {
+      m.unlimited[1]=true;
+      const gates=m.dyn.sections.filter(q=>q.kind==='gate').sort((a,b)=>
+        Math.hypot(a.x-HQ[0].x,a.z-HQ[0].z)-Math.hypot(b.x-HQ[0].x,b.z-HQ[0].z));
+      m.ev.on('capture',({team}: {team:number})=>{
+        if (team!==0) return;
+        const gate=gates[held(m,0)-1];
+        if (gate && gate.stage<3) m.raiseGate(gate);
+        const next=front(m,0);
+        if (next<0) return;
+        for (const cmd of m.commanders) for (let i=0;i<cmd.plan.length;i++) {
+          if (!cmd.plan[i] || cmd.orders[i] || !cmd.auto && cmd.team===m.player.team) continue;
+          cmd.plan[i]={obj:next,stance:cmd.team===0?'attack':'defend'};
+          m.ai.retask(cmd.team,i,next,false);
+        }
+      });
+    },
+    spawnCost: (_m,team)=>team===0 ? 1 : 0,
+    tick: ()=>{},
+    verdict: m=>front(m,0)<0 ? {winner:0,reason:'The keep was captured'}
+      : m.tickets[0]<=0 || m.time>=m.duration ? {winner:1,reason:'The keep held'} : null,
+    status: (m,t)=>{
+      const o=m.objectives[front(m,0)];
+      return o ? (t===0?'Take ':'Defend ')+o.def.name+' · '+held(m,0)+'/'+m.objectives.length : 'Keep secured';
+    },
+    summary: m=>'Banners taken '+held(m,0)+' / '+m.objectives.length,
+  },
   invasion: {
     ...base,
     objectives: () => all(() => 1),

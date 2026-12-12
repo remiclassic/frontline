@@ -10,7 +10,7 @@ export interface Breakable { id: number; kind: 'fence' | 'barrel'; x: number; y:
 export interface Section {
   id: number; kind: 'wall' | 'house' | 'crate' | 'gate' | 'rampart';
   x:number; y:number; z:number; yaw:number; w:number; h:number; d:number; color:number;
-  stage:number; col:Collider|null; nav?:number[];
+  raised?:boolean; stage:number; col:Collider|null; nav?:number[];
 }
 
 export class DynamicWorld {
@@ -69,7 +69,7 @@ export class DynamicWorld {
   reset(col: ColliderWorld): boolean {
     let changed = false;
     for (const b of this.sections) {
-      b.nav = undefined;
+      b.raised=false; b.nav = undefined;
       if (b.stage) { this.setStage(col,b,0); changed=true; }
     }
     for (const d of this.doors) d.broken=false;

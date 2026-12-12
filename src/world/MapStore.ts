@@ -28,7 +28,7 @@ const PROPS = ['bastion','rampart','gatehouse','drawbridge','tower', 'wreck', 'c
 const SITES = ['farm', 'radio', 'village', 'bridge', 'depot', 'outpost', 'compound', 'blocks', 'ruins', 'plant', 'harbour', 'temple', 'plaza', 'lodge'];
 const TREES = ['pine', 'broad', 'snowpine', 'palm', 'cactus', 'dead', 'fir', 'olive', 'cypress', 'jungle'];
 const VEHS = ['rover', 'apc', 'truck', 'tank', 'atv', 'medic', 'heli', 'boat'];
-const MODE_LIST = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'frontlines', 'convoy', 'survival', 'sandbox'];
+const MODE_LIST = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'siege', 'frontlines', 'convoy', 'survival', 'sandbox'];
 const PAL = ['grassA', 'grassB', 'dry', 'forest', 'dirt', 'dirtDark', 'rock', 'rockHi', 'sand', 'wet', 'fieldA', 'fieldB', 'fieldC', 'hq', 'village', 'depot', 'farm', 'trench', 'peak'];
 const pick = <T extends string>(v: unknown, list: string[], def: T) => (typeof v === 'string' && list.includes(v) ? (v as T) : def);
 

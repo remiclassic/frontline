@@ -214,3 +214,18 @@ test('castle breach changes physical clearance and navigation, then resets',()=>
   match(w);
   expect(b.col).toBeTruthy(); expect(m.nav.isBlocked(b.x,b.z)).toBe(true);
 });
+test('siege locks later banners and opens the gate even with destruction off',()=>{
+  const def=structuredClone(MAPS.valley);
+  def.id='gate-test'; def.props.push({k:'gatehouse',x:-115,z:-50});
+  const m=match(world(def.id,def),{mode:'siege',destruction:false});
+  const gate=m.dyn.sections.find(p=>p.kind==='gate')!;
+  m.damageSection(gate,3); expect(gate.stage).toBe(0);
+  expect(m.mode.canCapture(m,m.objectives[m.chain[1]],0)).toBe(false);
+  for(const idx of m.chain){
+    const o=m.objectives[idx];
+    expect(m.mode.canCapture(m,o,0)).toBe(true);
+    o.owner=0; m.ev.emit('capture',{team:0,obj:o,prev:1});
+    expect(gate.raised).toBe(true); expect(gate.col).toBeNull();
+  }
+  expect(m.mode.verdict(m)?.winner).toBe(0);
+});

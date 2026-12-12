@@ -66,13 +66,17 @@ async function landscape() {
   if (params.has('hud')) panel.hidden = true;
   if (scene === 'deploy' || scene === 'play') {
     game.input.fakeLock = true;
-    game.battle = {...game.battle, map:MAP.id, teamSize:size, transport:params.get('ride') as typeof game.battle.transport ?? 'standard'};
+    game.battle = {...game.battle, map:MAP.id, teamSize:size, mode:params.has('siege')?'siege':game.battle.mode, transport:params.get('ride') as typeof game.battle.transport ?? 'standard'};
     game.startMatch(false,true);
     if (scene === 'play') {
       game.deploy();
       if (params.has('fort')) {
         const m=game.match!;
         m.player.pos.set(-115,m.terrain.heightAt(-115,-75),-75);
+        if (params.has('opened')) {
+          const o=m.objectives[m.chain[0]];
+          o.owner=0; o.control=-1; m.ev.emit('capture',{team:0,obj:o,prev:1});
+        }
         game.pc!.yaw=Math.PI; game.pc!.pitch=0.15;
       }
       if (params.has('friends')) companions(game.match!,'preview',0);

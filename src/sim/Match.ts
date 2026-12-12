@@ -182,10 +182,10 @@ export class Match {
       const keep = objList.filter((o) => layer.objectives!.includes(o.defIdx));
       if (keep.length) objList = keep;
       // starting owners are given by side (west, east); with the sides swapped the east side is team 0
-      if (layer.owners && !['invasion', 'koth', 'tdm', 'survival'].includes(bc.mode)) for (const o of objList) { const k = layer.objectives.indexOf(o.defIdx), side = layer.owners[k]; if (side === 0 || side === 1) o.owner = SIDES_SWAPPED ? 1 - side : side; else if (side === -1) o.owner = -1; }
+      if (layer.owners && !['invasion', 'siege', 'koth', 'tdm', 'survival'].includes(bc.mode)) for (const o of objList) { const k = layer.objectives.indexOf(o.defIdx), side = layer.owners[k]; if (side === 0 || side === 1) o.owner = SIDES_SWAPPED ? 1 - side : side; else if (side === -1) o.owner = -1; }
     }
     // a scenario can say who holds an objective at the start (by letter; team numbers, so no swap applies)
-    if (sc?.owners && !opts.training && !['invasion', 'koth', 'tdm', 'survival'].includes(bc.mode)) for (const o of objList) { const v = sc.owners[OBJ_DEFS[o.defIdx].id]; if (v === 0 || v === 1 || v === -1) o.owner = v; }
+    if (sc?.owners && !opts.training && !['invasion', 'siege', 'koth', 'tdm', 'survival'].includes(bc.mode)) for (const o of objList) { const v = sc.owners[OBJ_DEFS[o.defIdx].id]; if (v === 0 || v === 1 || v === -1) o.owner = v; }
     for (const { defIdx, owner: own } of objList) {
       const def = OBJ_DEFS[defIdx], owner = opts.training ? -1 : own;
       this.objectives.push({ idx: this.objectives.length, defIdx, def, owner, control: owner === 0 ? -1 : owner === 1 ? 1 : 0, n: [0, 0], contested: false });
@@ -944,6 +944,15 @@ export class Match {
     if (p.broken) return;
     p.broken = true;
     this.ev.emit('paneBreak', p);
+  }
+  raiseGate(b:Section) {
+    if (b.kind!=='gate' || b.stage===3) return;
+    b.raised=true;
+    this.dyn.setStage(this.col,b,3);
+    this.nav.removeDynamic(b.nav); b.nav=undefined;
+    this.dyn.navDirty=true;
+    this.ev.emit('gateRaised',b);
+    this.notice('Gate open · route cleared');
   }
   damageSection(b:Section, levels=1) {
     if (this.battle.destruction === false || b.stage===3 || !Number.isFinite(levels) || levels<1) return;

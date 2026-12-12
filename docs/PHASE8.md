@@ -71,3 +71,7 @@ Optional Custom Battle morale influences the existing cautious, steady, bold and
 ## 11 · Castle kit
 
 Independent ladder-accessible bastions, destructible merlon walls, timber bridge decks and gatehouses use the existing frames, heraldry, shared geometry, room interiors, collision and counted navigation cells. A breach removes the gate collider and navigation cells. A new battle restores both. 396 tests, typecheck and build passed. A test grove obscured the gate so the review scene now uses an explicit clearing. Inspected at 806×336, 139 calls and 304024 triangles. Bridges remain down, and there are no underground passages, round towers or dedicated tower LOD yet.
+
+## 12 · Castle Siege
+
+Sequential banner captures lift gates even when structural damage is off. Commanders retask on capture, explicit orders remain in effect. The HUD shows the current sector and progress. Typecheck, 398 tests and build passed, including the existing five-minute AI mode check. Inspected the scripted capture and gate opening in WebGL 2. The rules also work on standard battlefields as sequential capture without gates.

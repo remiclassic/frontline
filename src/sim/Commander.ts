@@ -91,6 +91,9 @@ export class Commander {
       const w = this.goalWeight(o.def.id);
       if (w.attack && o.owner !== team && m.mode.canCapture(m, o, team)) v += w.attack;
       if (w.guard && o.owner === team) { stance = 'defend'; guard = true; v = Math.max(v, w.guard + (foes > 0 ? foes * 0.3 : 0)); }
+      if (m.battle.mode==='siege' && m.mode.canCapture(m,o,0)) {
+        v+=9; stance=team===0 ? 'attack' : 'defend';
+      }
       return { o, v, stance, guard, n: 0 };
     }).sort((a, b) => b.v - a.v);
     const prev = this.plan;

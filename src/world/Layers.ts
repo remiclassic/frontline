@@ -61,7 +61,7 @@ export function standardLayers(m: MapDef): MapLayer[] {
     L.push({ id: 'armour', name: 'Armoured Push', desc: 'Each side starts holding its half of the map. Heavy vehicles and deep reserves.', objectives: we, owners: own, order: we, tickets: 1.25, vehicles: 'heavy', battlegroups: ['armored', 'mechanized'], compatible: ['armored', 'mechanized', 'combined'], modes: ['conquest', 'aas', 'frontlines', 'sandbox'] });
     L.push({ id: 'dawn', name: 'Dawn Patrol', desc: 'Morning mist over every objective, nobody holds anything yet. Scouts against light infantry.', objectives: we, owners: we.map(() => -1), weather: pickWeather(m, ['fog', 'overcast', 'clear']), time: pickTime(m, 'morning'), vehicles: 'light', battlegroups: ['recon', 'light'], compatible: ['recon', 'light', 'airmobile', 'combined'] });
     const hold = we.map((_, k) => (k === 0 ? 0 : 1));
-    L.push({ id: 'night', name: 'Night Assault', desc: 'East holds everything but the first objective. West attacks in the dark, one sector at a time.', objectives: we, owners: hold, order: we, time: pickTime(m, 'night'), tickets: 1.1, battlegroups: ['airmobile', 'combined'], modes: ['conquest', 'aas', 'invasion', 'frontlines', 'sandbox'] });
+    L.push({ id: 'night', name: 'Night Assault', desc: 'East holds everything but the first objective. West attacks in the dark, one sector at a time.', objectives: we, owners: hold, order: we, time: pickTime(m, 'night'), tickets: 1.1, battlegroups: ['airmobile', 'combined'], modes: ['conquest', 'aas', 'invasion', 'siege', 'frontlines', 'sandbox'] });
     L.push({ id: 'supply', name: 'Supply Lines', desc: 'Every objective, sides swapped, no battle events. Logistics decides it: outposts and trucks matter more than armour.', objectives: we, swap: true, events: false, vehicles: 'standard', battlegroups: ['logistics', 'logistics'], compatible: ['logistics', 'combined', 'mechanized'] });
   } else {
     // tiny custom maps: variations of time, sides and vehicles only
@@ -97,7 +97,7 @@ export function layerSpawns<T extends { type: string }>(spawns: T[], l: MapLayer
   return spawns.map((s) => (s.type === 'rover' && up++ % 2 === 0 ? { ...s, type: 'apc' } : s.type === 'atv' ? { ...s, type: 'tank' } : s));
 }
 
-const MODE_IDS: GameMode[] = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'frontlines', 'convoy', 'survival', 'sandbox'];
+const MODE_IDS: GameMode[] = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'siege', 'frontlines', 'convoy', 'survival', 'sandbox'];
 const WEATHERS: Weather[] = ['clear', 'overcast', 'fog', 'rain'];
 const TIMES: TimeOfDay[] = ['morning', 'afternoon', 'sunset', 'night'];
 
