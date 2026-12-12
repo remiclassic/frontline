@@ -7,16 +7,7 @@ import type { Game } from '../Game';
 
 const faction=(id:FactionId)=>WOODLAND?CULTURE[id].name:FACTIONS[id].name;
 const name=(i:number)=>MAPS[regions[i]].name;
-const atlas=`<svg viewBox="0 0 420 210" preserveAspectRatio="none" aria-hidden="true">
-<path fill="#416363" d="M0 0H420V210H0Z"/>
-<path fill="#687445" stroke="#cdaf73" stroke-width="3" d="M0 0H420V210H144L113 189 85 199 50 183 12 194 0 155Z"/>
-<path fill="#a58455" d="M420 125L365 134 330 160 215 149 163 210H420Z"/>
-<path fill="#849191" d="M130 0L192 78 264 55 344 98 420 75V0Z"/>
-<path fill="#d7d8bf" d="M235 60l24-45 20 40-19-16Z M269 65l29-52 24 54-25-25Z M105 55l20-41 23 44-23-20Z"/>
-<path stroke="#76b8c2" stroke-width="6" fill="none" d="M265 40Q340 90 238 86T127 143T52 186"/>
-<path stroke="#203d2a" stroke-width="12" stroke-dasharray="6 4" d="M9 65l102 13M82 130l69-21M175 55l-32 16M302 113l83 19"/>
-<path fill="none" stroke="#fce0a3" stroke-width="2" stroke-dasharray="6 4" d="M70 35H350V175H70ZM70 105H350M210 35V175"/>
-</svg>`;
+import {atlas,pins} from './Atlas';
 export class RealmUI {
   slot=0;
   target=-1;
@@ -91,7 +82,9 @@ export class RealmUI {
     const i=this.target,e=i>=0?plan(this.slot,r,i,this.group):null;
     const map=regions.map((_,j)=>{
       const mine=r.held.includes(j);
-      return `<button class="${mine?'owned':''} ${j===i?'chosen':''}" data-act="realm-target" data-v="${j}" ${open.includes(j)?'':'disabled'}><small>${keeps.includes(j)?'♜ ':''}${mine?'Home':enemy.replace(/^The /,'')}${open.includes(j)?' •':''}</small>${name(j)}</button>`;
+      const [x,y]=pins[j];
+      const label=(mine?'Home':enemy)+' · '+name(j)+(keeps.includes(j)?' · Castle':'');
+      return `<button style="left:${x/6}%;top:${y/3.5}%" aria-label="${label}" title="${label}" aria-pressed="${j===i}" class="${mine?'owned':''} ${j===i?'chosen':''}" data-act="realm-target" data-v="${j}" ${open.includes(j)?'':'disabled'}><span aria-hidden="true">${keeps.includes(j)?'♜':mine?'◆':'●'}</span> ${name(j)}</button>`;
     }).join('');
     const detail=e?`<b>${e.team?'DEFEND':'ADVANCE'} · ${name(i)}</b>
       <div class="realmRow">${btn('go',0,'Play battle',true)}${btn('auto',0,this.confirm==='realm-auto'?'Confirm roll':'Auto · '+odds(e)+'%')}</div>

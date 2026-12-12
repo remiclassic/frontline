@@ -733,3 +733,64 @@ body:not(.touch) #hud:has(#vehHud:not(.hidden)) #prompt {
   .kitGrid .kitItems {font-size:12px;gap:1px}
 }
 @media(max-width:549px) {.kitGrid {grid-template-columns:1fr}}
+
+/* Woodland field guide. The chart retains native focusable region buttons. */
+#modalBox[data-page=realm] {width:min(1100px,96vw)}
+#modalBox[data-page=realm] .atlas {display:block;min-height:255px;aspect-ratio:600/350;width:100%;background:#c29960;box-shadow:0 0 0 2px #382614,0 4px 14px #100c0680}
+#modalBox[data-page=realm] .atlas svg {inset:0;pointer-events:none}
+#modalBox[data-page=realm] .atlas button {
+  position:absolute;transform:translate(-50%,-50%);margin:0;max-width:28%;width:max-content;
+  padding:4px 8px;min-height:34px;border:1px solid #d89c66;border-radius:3px 10px;
+  background:#532d24ed;color:#fff0d1;font:bold 14px Georgia,serif;box-shadow:0 2px 4px #2f1d1690;
+}
+#modalBox[data-page=realm] .atlas button span {color:#facd77}
+#modalBox[data-page=realm] .atlas .owned {background:#153f39f0;border-color:#aad7ae}
+#modalBox[data-page=realm] .atlas button:enabled {border:2px solid #ffda89}
+#modalBox[data-page=realm] .atlas button.chosen,#modalBox[data-page=realm] .atlas button:focus-visible {background:#ffdda0;color:#38200d;outline:3px double #522b19}
+#modalBox[data-page=realm] .atlas button.chosen span {color:#91331e}
+#modalBox[data-page=realm] .realmGrid>div+div {min-width:0;padding:12px;border-block:1px solid #b5955559;background:#0b100e50}
+#modalBox[data-page=realm] .realmGrid b {color:#f5d18c;font-family:Georgia,serif}
+.seg.fleet {flex-wrap:wrap}
+.seg.fleet button {min-width:74px;flex:1 0 12%;padding:4px;font-size:12px}
+.seg.fleet img {display:block;width:72px;height:45px;margin:auto;filter:drop-shadow(0 3px 3px #16100899);pointer-events:none}
+.portrait {background:radial-gradient(ellipse at 48% 36%,#b08a53,#3e3021 66%,#151611)}
+.logo h1 {color:#ffe6b4;text-shadow:0 2px #875420,0 4px 10px #090904}
+#menu .mtile {border-color:#cba35d50;background:linear-gradient(120deg,#222925e8,#161b19b8)}
+#menu .mtile:hover,#menu .mtile:focus-visible {background:#563f24;border-color:#f4ce88}
+#menu .mbtn.primary {background:linear-gradient(112deg,#f9d590,#cd9144);color:#24190d;box-shadow:inset 0 0 0 2px #4c32194d,0 4px 12px #0b090660}
+#menu .mbtn.primary:hover {background:#ffdda0}
+#menu .mbtn.primary :is(b,i,svg) {color:#24190d;text-shadow:none}
+#menu .mbtn.primary:focus-visible {outline:3px solid #fff3cf;outline-offset:3px}
+@media(max-height:450px) and (orientation:landscape){
+  #modalBox[data-page=realm] {padding:9px 14px;max-height:96dvh}
+  #modalBox[data-page=realm] > h2 {font-size:16px;margin:0}
+  #modalBox[data-page=realm] .atlas {min-height:166px;aspect-ratio:auto;height:clamp(166px,52dvh,224px)}
+  #modalBox[data-page=realm] .realmGrid {align-items:start}
+  #modalBox[data-page=realm] .realmGrid>div+div {padding:2px}
+}
+@media(max-width:960px),(max-height:560px){
+  #modalBox[data-page=realm] .atlas {min-height:202px}
+  #modalBox[data-page=realm] .atlas button {font-size:12px;min-height:44px;padding:2px 3px;max-width:28%}
+  #modalBox[data-page=realm] .realmGrid>div+div {padding:5px}
+  .seg.fleet img {width:58px;height:36px}
+}
+@media(max-width:720px){
+  #modalBox[data-page=realm] .atlas button {font-size:11px}
+  #modalBox[data-page=realm] .atlas button span {display:none}
+}
+.motorpool {display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.motorpool span {display:flex;align-items:center;gap:2px;padding:2px 6px 2px 2px;border:1px solid #a7814c55;background:#181e1a;color:#f8d496}
+.motorpool img {width:52px;height:33px}
+:is(#deploy,#command) .dep-head h2 {font-family:Georgia,serif;color:#ffe1a6;letter-spacing:.13em}
+:is(#deploy,#command) .panel {border-color:#856b41;background:linear-gradient(155deg,#252824f7,#141914f5)}
+:is(#deploy,#command) .dep-map {outline:1px solid #ab8852;outline-offset:-1px}
+:is(#deploy,#command) .panel h3 {color:#f6cf84}
+#classes .card.sel {box-shadow:inset 3px 0 #f6c568;border-color:#f6c568}
+#classes .card.sel .portrait {outline:1px solid #ffd67d}
+#hud .tick-row {background:linear-gradient(90deg,transparent,#191b1ac9 8%,#191b1ac9 92%,transparent);border-radius:6px}
+#hud .obj {border-radius:3px 3px 9px 9px}
+body:not(.touch) #hud .tick-row {padding:4px 22px}
+body:not(.touch) #hud .sm .portrait {box-shadow:0 1px 4px #060806}
+@media(min-height:730px) and (min-width:1120px){
+  body:not(.touch) .classgrid .card .ico:has(.portrait) {width:42px;height:42px;flex:0 0 42px}
+}

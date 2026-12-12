@@ -45,7 +45,7 @@ function classPortrait(cls: ClassId) {
   const id = CLASS_CHARACTER[cls];
   if (!WOODLAND || !id) return CLASSES[cls].icon;
   const actor = characterLabel(id);
-  return `<img class="portrait" src="./portraits/${id}.png" alt="${actor.name}, ${actor.species}" title="${actor.name} · ${CLASSES[cls].name}">`;
+  return `<img class="portrait" src="./portraits/${id}.webp" alt="${actor.name}, ${actor.species}" title="${actor.name} · ${CLASSES[cls].name}">`;
 }
 const factionName = (id: FactionId) => WOODLAND ? CULTURE[id].name : FACTIONS[id].name;
 import { CommandUI, mapToolsHTML } from './CommandUI';
@@ -106,7 +106,7 @@ const TEMPLATE = `
 <div id="clickhint">CLICK TO RESUME CONTROL</div>
 <div id="loading" class="screen show"><h1>FRONTLINE</h1><div class="sub">TACTICAL BATTLEFIELD</div><div class="loadbar"><i id="loadBar"></i></div><div id="loadText">Initialising</div></div>
 <div id="menu" class="screen"><div class="menu-col">
-  <div class="logo">${EMBLEM}<div><h1>FRONTLINE</h1><p>TACTICAL BATTLEFIELD</p></div></div>
+  <div class="logo">${EMBLEM}<div><h1>FRONTLINE</h1><p>WOODLAND REALMS</p></div></div>
   <button class="mobile-expand ghost" data-act="fullscreen">⛶ Fullscreen</button>
   <nav>
     <button class="mbtn primary" data-act="play">${ICON.play}<span><b>QUICK PLAY</b><i id="quickSub">Straight into a recommended battle</i></span></button>
@@ -293,7 +293,12 @@ export class UI {
     for (const s of out) count[s.type] = (count[s.type] ?? 0) + 1;
     const names: Record<string, string> = { rover: 'transport', apc: 'armoured carrier', truck: 'supply truck', atv: 'quad', medic: 'medical transport', tank: 'tank', heli: 'helicopter', boat: 'boat' };
     const g = bgOf(bgs[side]);
-    return `Fields ${Object.entries(count).map(([t, n]) => `${n} ${names[t] ?? t}${n > 1 ? 's' : ''}`).join(', ') || 'no vehicles'} (value ${forceValue(out, side)}) · tickets ×${g.tickets}${g.cargo !== 1 ? ` · cargo ×${g.cargo}` : ''}.`;
+    const fleet = Object.entries(count).map(([type,n]) => {
+      const label = names[type];
+      if (!label) return esc(type);
+      return `<span title="${label}"><img loading="lazy" src="./fleet/${type}.webp" alt="${label}">×${n}</span>`;
+    }).join('');
+    return `${fleet ? '<span class="motorpool">'+fleet+'</span>':'No vehicles'} (value ${forceValue(out, side)}) · tickets ×${g.tickets}${g.cargo !== 1 ? ` · cargo ×${g.cargo}` : ''}.`;
   }
 
   /** Compatibility notes under the menu, only when there is something the player should know. */
@@ -655,7 +660,7 @@ export class UI {
     } else if (kind === 'battle') {
       const b = g.battle;
       const seg = <K extends keyof BattleConfig>(k: K, label: string, opts: [string | number, string][]) =>
-        `<div class="srow"><label>${label}</label><div class="seg">${opts.map(([v, t]) => `<button data-act="bset" data-k="${k}" data-v="${v}" class="${String(b[k] === true ? 1 : b[k] === false ? 0 : b[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+        `<div class="srow"><label>${label}</label><div class="seg ${k==='transport'?'fleet':''}">${opts.map(([v, t]) => `<button data-act="bset" data-k="${k}" data-v="${v}" class="${String(b[k] === true ? 1 : b[k] === false ? 0 : b[k]) === String(v) ? 'on' : ''}">${k==='transport'?`<img alt="" src="./fleet/${v==='standard'?'rover':v}.webp">`:''}${t}</button>`).join('')}</div></div>`;
       const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
       const onoff: [number, string][] = [[1, 'On'], [0, 'Off']];
       const customs = loadCustomMaps();
