@@ -3,8 +3,9 @@ import type { Game } from '../Game';
 import { CLASSES, CLASS_IDS, WEAPONS, type ClassId } from '../config';
 import { COSMETICS, DEFAULT_LOOK, EXTRA_LOOK, cosmetic, masteryOf, needText, type Look } from '../core/Career';
 import { BEASTS, hunterLook, loadHunter } from '../core/Hunts';
-import { classKits, kitFor, savedKit, saveKit } from '../core/Kits';
-import type { Item } from '../render/viewmodel/Poses';
+import { classKits, kitFor, savedKit, saveKit, stockKit } from '../core/Kits';
+import { arsenal, arsenalItem, families } from '../core/Arsenal';
+import { ArsenalPicker } from '../ui/ArsenalPicker';
 import { button, hero, grid } from './Guide';
 import { Turntable, type Exhibit } from './Turntable';
 import './fitting.css';
@@ -28,6 +29,8 @@ export class Fitting {
   private slot:Paint='uniform';
   private tint='';
   private sheet='kits';
+  private rack=new ArsenalPicker();
+  private finishPreview='';
   private note='';
   private stage?:Turntable;
   private exhibit?:Exhibit;
@@ -77,21 +80,25 @@ export class Fitting {
   }
   private armory() {
     const selected=kitFor(this.cls,this.kit), equipped=savedKit(this.cls);
-    const rows=classKits(this.cls).map(k=>option('kit-'+k.id,k.title,k.id===this.kit,k.id===equipped.id?'Equipped':WEAPONS[k.slots[0]].name));
+    const tabs=`<div class="wc-fitrow">${option('rack','Arsenal · '+arsenal.length,this.sheet==='rack')}${option('kits',hero(this.cls).name+' · Kits',this.sheet==='kits')}${option('finish','Finishes',this.sheet==='finish')}</div>`;
+    if(this.sheet==='rack')return tabs+this.rack.render(equipped,true);
+    if(this.sheet==='finish')return tabs+this.paints(arsenalItem(this.finishPreview)?.family==='melee'?['camo']:finishes);
+    const choices=classKits(this.cls).map(k=>stockKit(this.cls,k.id,equipped));
+    if(!choices.some(k=>k.id===equipped.id))choices.unshift(equipped);
+    const rows=choices.map(k=>option('kit-'+k.id,k.title,k.id===this.kit,k.id===equipped.id?'Equipped':WEAPONS[k.slots[0]].name));
     const items=selected.slots.map((id,i)=>option('item-'+i,WEAPONS[id].name,this.index===i));
-    const comparison = WEAPONS[equipped.slots[0]], item=WEAPONS[selected.slots[this.index]];
+    const comparison = WEAPONS[equipped.slots[this.index]??equipped.slots[0]], item=WEAPONS[selected.slots[this.index]];
     const stat=(name:string,value:number,current:number)=>
       `<div><small>${name}</small><b>${value}</b>${value!==current?'<small>vs '+current+'</small>':''}</div>`;
     const chart = item.kind==='gun'?`<div class="wc-fitrow wc-stats">${stat('Power',item.dmg,comparison.dmg)}
-      ${stat('Capacity',item.mag,comparison.mag)}${stat('Speed',item.rpm,comparison.rpm)}${stat('Range',item.range,comparison.range)}</div>
+      ${arsenalItem(item.id)?.family==='melee'?'':stat('Capacity',item.mag,comparison.mag)}${stat('Speed',item.rpm,comparison.rpm)}${stat('Range',item.range,comparison.range)}</div>
       <small>Game stats compared with equipped ${comparison.name}</small>`:'';
     const kit = `<div class="wc-fitrow">${rows.join('')}</div>
       <div class="wc-fitinfo">${selected.description}<small>${selected.dressings} dressings · ${selected.smoke} smoke</small></div>
       <div class="wc-fitrow">${items.join('')}</div>${chart}
       ${grid(...(this.kit!==equipped.id?[button('fit:equip','Equip kit','','battle',true)]:[button('barracks','Change character','','custom')]),
       button('practice:range','Try equipped kit','','training',this.kit===equipped.id))}`;
-    return `<div class="wc-fitrow">${option('kits',hero(this.cls).name+' · Kits',this.sheet==='kits')}${option('finish','Finishes',this.sheet==='finish')}</div>`
-      +(this.sheet==='kits'?kit:this.paints(finishes));
+    return tabs+kit;
   }
 
   panel(page:Facility,garage?:Garage) {
@@ -104,7 +111,8 @@ export class Fitting {
       this.index=0;
       this.slot=page==='armory'?'camo':'uniform';
       this.tint=look[this.slot];
-      this.sheet='kits';
+      this.sheet=page==='armory'?'rack':'kits';
+      if(page==='armory')this.rack.reset(savedKit(this.cls));
       this.note='';
       this.spin=false;
     }
@@ -122,13 +130,14 @@ export class Fitting {
     }
     if(page==='armory') {
       const kit=kitFor(this.cls,this.kit);
-      exhibit.item=kit.slots[this.index] as Item;
+      exhibit.item=this.sheet==='rack'?this.rack.selected.id:this.sheet==='finish'?this.finishPreview:kit.slots[this.index];
       if (this.sheet==='finish') look[this.slot]=this.tint;
       title=WEAPONS[exhibit.item].name;
-      detail=this.sheet==='finish'?cosmetic(this.slot,this.tint).name:kit.title;
+      detail=this.sheet==='rack'?CLASSES[this.cls].name+' · '+families[this.rack.selected.family]:
+        this.sheet==='finish'?cosmetic(this.slot,this.tint).name:kit.title;
       body=this.armory();
     }
-    if(page==='tailor'||page==='armory'){
+    if(page==='tailor'||page==='armory'&&this.sheet!=='rack'){
       const {equipped}=loadHunter();
       const detail=equipped?BEASTS[equipped].set+' equipped':'Craft from harvested materials';
       const note=equipped&&page==='tailor'?'<p>The tailor previews your base outfit. Remove the hunting set at the blacksmith to show its cape, scarf, gloves and shoulders in camp.</p>':'';
@@ -156,7 +165,14 @@ export class Fitting {
   act(arg:string) {
     const [action,id]=arg.split('-'), g=this.game;
     this.note='';
-    if(action==='left'||action==='right') {
+    if(action==='rack'){
+      const active=savedKit(this.cls);
+      if(id)this.rack.act(arg.slice(5),this.cls,active);
+      else this.rack.reset(active);
+      this.sheet='rack';
+      this.kit=savedKit(this.cls).id;
+      this.index=0;
+    } else if(action==='left'||action==='right') {
       this.spin=false;
       this.yaw=(this.stage?.yaw??this.yaw??0)+(action==='left'?-1:1)*Math.PI/4;
       if(this.stage)this.stage.yaw=this.yaw;
@@ -166,11 +182,21 @@ export class Fitting {
       g.choice.cls=this.cls;
       this.note=hero(this.cls).name+' selected';
     } else if(action==='kit') {
-      this.kit=kitFor(this.cls,id).id;
+      const active=savedKit(this.cls);
+      this.kit=id===active.id?active.id:stockKit(this.cls,kitFor(this.cls,id).baseId??id,active).id;
+      this.sheet='kits';
       this.index=0;
     } else if(action==='item'&&kitFor(this.cls,this.kit).slots[Number(id)])this.index=Number(id);
     else if(action==='kits')this.sheet='kits';
     else if(action==='finish') {
+      if(this.sheet!=='finish'){
+        const current=kitFor(this.cls,this.kit).slots[this.index];
+        this.finishPreview=this.sheet==='rack'?this.rack.selected.id:arsenalItem(current)?current:kitFor(this.cls,this.kit).slots[0];
+        if(arsenalItem(this.finishPreview)?.family==='melee'&&this.slot==='charm'){
+          this.slot='camo';
+          this.tint=g.career.data.look.camo;
+        }
+      }
       this.sheet='finish';
       this.index=0;
     } else if(action==='equip')this.note=saveKit(this.cls,this.kit)?'Kit saved':'Storage unavailable. Kit unchanged.';

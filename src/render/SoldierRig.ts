@@ -260,7 +260,7 @@ export class SoldierRig {
   private readonly placement = new FootPlacement();
   readonly support = this.placement.support;
   readonly boot: THREE.Mesh[] = [];
-  readonly interaction = new InteractionPose();
+  readonly interaction: InteractionPose;
   private readonly ankles = [new THREE.Vector3(),new THREE.Vector3()];
   private readonly boards = [new THREE.Vector3(-.13,.048,-.415),new THREE.Vector3(.13,.048,-.415)];
   private seatHeight = .5;
@@ -280,6 +280,7 @@ export class SoldierRig {
   protected foot = [new THREE.Vector3(), new THREE.Vector3()];
 
   constructor(s: Soldier, look: Look | null, kit?: RigKit, protected readonly figure?: Figure) {
+    this.interaction=new InteractionPose(look?cosmetic('camo',look.camo).colors:undefined);
     const skin = s.id % SKIN.length, M = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, sharedMat); m.castShadow = true; return m; };
     this.spine.add(M(kit?.torso ?? torsoGeo(s.team, s.cls, skin, look)));
     this.head = M(kit?.head ?? headGeo(s.team, s.cls, skin, look));

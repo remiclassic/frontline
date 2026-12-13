@@ -1,0 +1,49 @@
+# Frontline Armory
+
+Press **I** in the Warcamp or open **Quick access → Armory**. Choose a family from the dropdown, select a card and drag the 3D preview to turn it. The green check marks your equipped item. **Equip** saves the selection for the current class on this device. All 98 items are available from the start.
+
+![The Warcamp Armory with the Sentinel on the turntable](armory.jpg)
+
+## What goes in each slot
+
+- **Primary** holds one of 68 field weapons. The Armory's Kits tab also lets you try your equipped primary in the target trial.
+- **Sidearm** holds one of eight pistols or ten melee weapons. Choose Recommended or First responder to free this slot if your specialist kit has a tool there. Every class keeps its normal role tools.
+- **Hunts only** holds one of 12 enchanted weapons. This choice replaces your primary during Beast Hunts. Select **Use primary** to clear it. You can also change it from a hunt contract before accepting.
+
+During deployment, open **Kit → Arsenal** to update the next spawn. Selecting a stock kit restores its field weapons and preserves your hunt selection. Guided training keeps its original kit. Outfit presets and exported saves include custom loadouts.
+
+## All 98 weapons
+
+| Family | Count | Designs |
+| --- | ---: | --- |
+| Assault rifles | 12 | KR-7 Sentinel, KR-12 Vanguard, Ashguard, Suncrest, Northstar, Redoubt, Kingtide, Foxglove, Tamarack, Sandlark, Jetty Guard, Brass Rook |
+| Battle rifles | 6 | Ironwood MK-II, Cairn, Highpass, Mariner, Oathkeeper, Dune Stag |
+| Carbines | 6 | Stoat Carbine, Thornstrike, Blackthorn Viper, Skiff, Cloudpine, Desert Swift |
+| Submachine guns | 6 | Wren SMR, Marten PDW, Foxfire, Pipit, Brine Runner, Tunnel Rat |
+| Marksman rifles | 6 | Heron DMR, Longwatch, Frostline, Treeline, Bellspire, Sunhawk |
+| Sniper rifles | 6 | Warden, Snowblind, Pine Whisper, Sundial, Belfry, Sea Glass |
+| Light machine guns | 6 | Bulwark LMG, Oakhammer, Foghorn, Mountain Cat, Locust, Riveter |
+| Heavy machine guns | 6 | Ironfang, Oxcart, Grand Fir, Breakwater, Avalanche, Sandstorm |
+| Shotguns | 6 | Thunderbark, Downpour, Boar Bell, Snowdrift, Doorkeeper, Dust Devil |
+| Pulse launchers | 8 | Kingsguard, Starfall, Cindercone, Dewburst, Moonpool, Flarefin, Sunshard, Briar Star |
+| Pistols | 8 | P9 Sidearm, Copperhead, Silverclaw, Pebble, Minnow, Rosehip, Brass Jack, Blue Jay |
+| Melee | 10 | Briar Knife, Timber Axe, Acorn Maul, Royal Sabre, Badger Pick, Moonhook, Thistle Dirk, Copper Hatchet, Rowan Hammer, Winterblade |
+| Hunt weapons | 12 | Beastbreaker, Frostfang Repeater, Stormwing, Stonemaw Guardian, Emberdrake, Galefeather, Thornback Aegis, Rosehart, Nightglider, Cragbell, Bloodbloom, Skylark |
+
+## Beast Hunt gifts
+
+| Effect on a beast hit | Weapons |
+| --- | --- |
+| Deal 30% extra damage to intact plates | Beastbreaker, Stonemaw Guardian, Thornback Aegis, Cragbell |
+| Recover 3 health | Frostfang Repeater, Emberdrake, Rosehart, Bloodbloom |
+| Recover 12% stamina | Stormwing, Galefeather, Nightglider, Skylark |
+
+![Stormwing selected for Beast Hunts with a separate field primary and sidearm](stormwing.jpg)
+
+## Reading the cards
+
+Power shows the base value for one attack. Shotguns split that value across five hits. Launchers produce an additional pulse that can affect nearby targets once. Melee weapons have unlimited swings. Pace shows attacks per minute. Small coloured numbers compare the preview with the item in the same slot.
+
+All factions share the same catalog. The faction named on a card indicates its origin and colours. **Finishes** previews your career colours on the selected model. Accessories apply to ranged equipment.
+
+Developers can inspect each model and animation in the [viewmodel studio](../../viewmodel.html?item=stormwing).

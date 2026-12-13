@@ -1,4 +1,5 @@
 import { Assignments } from './Assignments';
+import { arsenalItem } from '../core/Arsenal';
 import type { BeastId } from '../core/Hunts';
 import { BeastEncounter, huntRules } from './BeastEncounter';
 import { FieldCommand } from './FieldCommand';
@@ -59,6 +60,8 @@ export interface SquadOrder { type: OrderType; x: number; z: number; obj: number
 export interface Mark { id: number; team: number; kind: 'infantry' | 'vehicle' | 'outpost' | 'ping' | 'order' | 'note'; x: number; y: number; z: number; t0: number; life: number; by: string; label: string; soldier: Soldier | null; vehicle: Vehicle | null; }
 
 const _hit: RayHit = { t: 0, nx: 0, ny: 1, nz: 0, mat: 0 };
+const scatterPattern = [[0,0],[-1,0],[1,0],[0,-1],[0,1]] as const;
+const pulseRadius = 3.8;
 const _box: Collider = { kind: 0, x: 0, z: 0, hx: 0, hz: 0, c: 1, s: 0, r: 0, y0: 0, y1: 0, mat: 2, stamp: 0, bx0: 0, bx1: 0, bz0: 0, bz1: 0 };
 const _p = { x: 0, z: 0 };
 
@@ -514,7 +517,7 @@ export class Match {
     s.reviveProg = 0; s.reviver = null; s.aid=''; s.treatmentAt=-1; this.tasks.release(s,this.time);
     s.dragging = null; s.carrying = false; s.draggedBy = null;
     s.lastHurtT = -99;
-    s.equip();
+    s.equip(!!this.hunt);
     s.swimming = s.showBody = s.airborne = s.vaulting = false;
     s.gestureUntil = s.tagReady = s.taggedFor = s.speed = s.walkPhase = 0;
     s.gait = new Gait();
@@ -1001,33 +1004,108 @@ export class Match {
     }
   }
 
-  /** Fire the soldier's current gun along dir. Caller has verified readiness. */
+  /** Resolve a single attack. Each swing or volley incurs one cooldown. */
   fireGun(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number) {
-    const slot = s.slot, def = slot.def;
-    slot.ammo--;
+    const slot = s.slot, def = slot.def, item = arsenalItem(def.id);
+    const melee = item?.family === 'melee';
+    if (!melee) slot.ammo--;
     s.cooldown = 60 / def.rpm;
     s.lastShotT = this.time;
+    if (item?.family === 'shotgun') {
+      this.scatter(s, ox, oy, oz, dx, dy, dz);
+      return;
+    }
     this.ffShooter = s;
-    const r = this.trace(s.team, ox, oy, oz, dx, dy, dz, 450, s.vehicle);
+    let r = this.trace(s.team, ox, oy, oz, dx, dy, dz, melee ? def.range : 450, s.vehicle);
+    // Sweep to either side on a miss, stopping at the first contact. trace reuses its result.
+    if (melee && r.type === 'none') {
+      r = { ...r };
+      for (const side of [-.27, .27]) {
+        const x = dx * Math.cos(side) - dz * Math.sin(side), z = dz * Math.cos(side) + dx * Math.sin(side);
+        const edge = this.trace(s.team, ox, oy, oz, x, dy, z, def.range, s.vehicle);
+        if (edge.type === 'soldier' || edge.type === 'beast') { r = edge; dx = x; dz = z; break; }
+      }
+    }
     this.ffShooter = null;
     this.shatter(ox, oy, oz, dx, dy, dz, r.t);
-    this.suppressAlong(s, ox, oy, oz, dx, dy, dz, r.t, def.suppress, r.soldier);
+    if (!melee) this.suppressAlong(s, ox, oy, oz, dx, dy, dz, r.t, def.suppress, r.soldier);
+    const ex = ox + dx * r.t, ey = oy + dy * r.t, ez = oz + dz * r.t;
     let dmg = def.dmg;
     if (r.t > def.range) dmg *= Math.max(0.45, 1 - (r.t - def.range) / 180);
-    if (r.type === 'beast') {
-      this.hunt!.hit(s, dmg, r.part);
-    } else if (r.type === 'soldier') {
-      const tg = r.soldier!;
-      let mul = r.head ? 1.9 : 1;
-      if (!s.isPlayer) mul *= tg.isPlayer ? 0.5 * DIFFICULTY[this.battle.difficulty].dmg : 0.75;
-      if (tg.team === s.team) mul *= 0.4;
-      const killed = this.damage(tg, dmg * mul, s, r.head, false, def.name);
-      this.ev.emit('hit', { attacker: s, target: tg, head: r.head, killed });
-    } else if (r.type === 'vehicle') {
+    if (r.type === 'beast' && item?.family === 'hunt' && this.hunt && !this.over) {
+      const gift = item.variant % 3;
+      if (gift === 0 && this.hunt.armor[r.part] > 0) dmg *= 1.3;
+      if (gift === 1) s.hp = Math.min(100, s.hp + 3);
+      if (gift === 2) {
+        s.stamina = Math.min(1, s.stamina + .12);
+        if (s.stamina >= STAMINA.again) s.winded = false;
+      }
+    }
+    if (!melee || r.type !== 'vehicle') this.impact(s, r, dmg, !melee && r.head);
+    if (item?.family === 'launcher' && r.type !== 'none') {
+      this.pulse(s, r, ex - .06 * dx, ey - .06 * dy, ez - .06 * dz, dmg * .6);
+    }
+    this.ev.emit(melee ? 'swing' : 'shot', { s, def, ox, oy, oz, ex, ey, ez, type: r.type, mat: r.mat, nx: r.nx, ny: r.ny, nz: r.nz,
+      cannon: false, pulseRadius: item?.family === 'launcher' ? pulseRadius : 0 });
+  }
+
+  private impact(s: Soldier, r: TraceResult, dmg: number, head: boolean) {
+    if (r.type === 'beast') this.hunt!.hit(s, dmg, r.part);
+    else if (r.type === 'soldier') this.hitSoldier(s, r.soldier!, dmg, head);
+    else if (r.type === 'vehicle') {
       const v = r.vehicle!;
       if (v.alive && v.team !== s.team) { this.damageVehicle(v, dmg * v.spec.bulletFactor, s); this.ev.emit('hit', { attacker: s, vehicle: v, head: false, killed: false }); }
     }
-    this.ev.emit('shot', { s, def, ox, oy, oz, ex: ox + dx * r.t, ey: oy + dy * r.t, ez: oz + dz * r.t, type: r.type, mat: r.mat, nx: r.nx, ny: r.ny, nz: r.nz, cannon: false });
+  }
+
+  private hitSoldier(s: Soldier, target: Soldier, dmg: number, head: boolean) {
+    let mul = head ? 1.9 : 1;
+    if (!s.isPlayer) mul *= target.isPlayer ? 0.5 * DIFFICULTY[this.battle.difficulty].dmg : 0.75;
+    if (target.team === s.team) mul *= 0.4;
+    const killed = this.damage(target, dmg * mul, s, head, false, s.slot.def.name);
+    this.ev.emit('hit', { attacker: s, target, head, killed });
+  }
+
+  /** Resolve the whole fan before damage so a fallen actor cannot expose a second one mid-volley. */
+  private scatter(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number) {
+    const def = s.slot.def, forward = new Vector3(dx, dy, dz);
+    const right = Math.abs(dy) > .999 ? new Vector3(1,0,0) : new Vector3(-dz,0,dx).normalize();
+    const up = new Vector3().crossVectors(right, forward).normalize(), dir = new Vector3();
+    const hits: { ray: TraceResult, dmg: number }[] = [], ends: Vector3[] = [];
+    let center!: TraceResult;
+    for (const [x, y] of scatterPattern) {
+      dir.copy(forward).addScaledVector(right, x * .042).addScaledVector(up, y * .042).normalize();
+      this.ffShooter = s;
+      const ray = { ...this.trace(s.team, ox, oy, oz, dir.x, dir.y, dir.z, 450, s.vehicle) };
+      this.ffShooter = null;
+      this.shatter(ox, oy, oz, dir.x, dir.y, dir.z, ray.t);
+      if (!x && !y) center = ray;
+      else ends.push(new Vector3(ox, oy, oz).addScaledVector(dir, ray.t));
+      if (ray.type !== 'soldier' && ray.type !== 'beast' && ray.type !== 'vehicle') continue;
+      const dmg = def.dmg / scatterPattern.length * Math.min(1, def.range / Math.max(.01, ray.t));
+      const same = hits.find(({ray: h}) => h.type === ray.type && h.soldier === ray.soldier && h.vehicle === ray.vehicle && h.part === ray.part);
+      if (same) same.dmg += dmg;
+      else hits.push({ ray, dmg });
+    }
+    this.suppressAlong(s, ox, oy, oz, dx, dy, dz, center.t, def.suppress, center.soldier);
+    for (const {ray, dmg} of hits) this.impact(s, ray, dmg, false);
+    this.ev.emit('shot', { s, def, ox, oy, oz, ex: ox + dx * center.t, ey: oy + dy * center.t, ez: oz + dz * center.t,
+      type: center.type, mat: center.mat, nx: center.nx, ny: center.ny, nz: center.nz, cannon: false, ends });
+  }
+
+  /** A pulse ripples to nearby characters once. It never stacks with the direct hit. */
+  private pulse(s: Soldier, direct: TraceResult, x: number, y: number, z: number, dmg: number) {
+    if (direct.type !== 'beast') this.hunt?.blast(s, x, y, z, pulseRadius, dmg);
+    for (const target of this.soldiers) {
+      if (target === s || target === direct.soldier || target.state !== 'alive' || target.vehicle ||
+          (s.team === target.team && !this.battle.friendlyFire)) continue;
+      const dx = target.pos.x - x, dy = target.pos.y + 1 - y, dz = target.pos.z - z;
+      const d = Math.hypot(dx, dy, dz);
+      if (d >= pulseRadius) continue;
+      if (d > .01 && (this.col.raycast(x, y, z, dx / d, dy / d, dz / d, d, _hit) ||
+          this.terrain.raycast(x, y, z, dx / d, dy / d, dz / d, d, .5) < d)) continue;
+      this.hitSoldier(s, target, dmg * (1 - d / pulseRadius), false);
+    }
   }
 
   fireCannon(v: Vehicle, shooter: Soldier) {

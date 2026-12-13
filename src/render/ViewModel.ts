@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { cosmetic, type Look } from '../core/Career';
+import { arsenalItem } from '../core/Arsenal';
 import { GeoAcc, UNIT, release } from '../world/Geo';
 import type { Match } from '../sim/Match';
 import type { PlayerController } from '../player/PlayerController';
@@ -9,8 +10,8 @@ import { Layer } from './viewmodel/Layer';
 import { Motion, intensity, type Preferences } from './viewmodel/Motion';
 import { Controls } from './viewmodel/Controls';
 import { Arm } from './viewmodel/Arm';
-import { buildModels } from './viewmodel/Equipment';
-import { presentation, readTuning, items, OPEN_HAND, type Item } from './viewmodel/Poses';
+import { buildModel, buildModels, type Model } from './viewmodel/Equipment';
+import { presentation, readTuning, items, OPEN_HAND } from './viewmodel/Poses';
 
 export { buildModels };
 
@@ -31,7 +32,7 @@ export class ViewModel {
   readonly root=new THREE.Group();
   readonly mount=new THREE.Group();
   readonly motion=new Motion();
-  readonly models:ReturnType<typeof buildModels>;
+  readonly models:Record<string,Model>;
   readonly tuning=readTuning();
   readonly arms:Arm[]=[];
   private readonly offset=new THREE.Vector3();
@@ -45,27 +46,41 @@ export class ViewModel {
   private controls?:Controls;
   private enter=0;
   private pending=0;
-  cur:Item='rifle';
+  private readonly finish?:number[];
+  private readonly charm?:string;
+  cur='rifle';
 
   constructor(private camera:THREE.Camera,_team:number,look:Look|null=null,
     private settings:{data:Preferences}={data:{reducedMotion:false,headBob:1}}){
     this.dye=look?cosmetic('uniform',look.uniform).colors:undefined;
     this.gloves=look?cosmetic('gloves',look.gloves).colors:undefined;
-    this.models=buildModels(this.layer.material,look?cosmetic('camo',look.camo).colors:undefined);
+    this.finish=look?cosmetic('camo',look.camo).colors:undefined;
+    this.charm=look?.charm;
+    this.models=buildModels(this.layer.material,this.finish);
     this.layer.scene.add(this.root);this.root.add(this.mount);
-    for(const id of items){
-      const model=this.models[id];
-      if(look&&model.mag){
-        const g=charmGeo(look.charm,id==='pistol');
-        if(g)model.mesh.add(new THREE.Mesh(g,this.layer.material));
-      }
-      model.mesh.visible=false;this.mount.add(model.mesh);
-    }
+    for(const id of items)this.attach(this.models[id]);
     this.flash=new THREE.Mesh(new GeoAcc().prim(UNIT.cone4,0,0,-.09,.093,.2,.093,0xffffff,-Math.PI/2).build(),new THREE.MeshBasicMaterial({color:0xffcb64}));
     this.dot=new THREE.Mesh(new THREE.CircleGeometry(.0034,8),new THREE.MeshBasicMaterial({color:0xff2610}));
     this.mount.add(this.flash,this.dot);
     this.setCharacter('fox');
     this.root.visible=false;
+  }
+  private attach(model:Model){
+    if(this.charm&&model.mag){
+      const g=charmGeo(this.charm,model.base==='pistol');
+      if(g)model.mesh.add(new THREE.Mesh(g,this.layer.material));
+    }
+    model.mesh.visible=false;
+    this.mount.add(model.mesh);
+  }
+  /** Build only the selected arm, including when the camp previews a single item. */
+  modelFor(id:string):Model{
+    if(Object.hasOwn(this.models,id))return this.models[id];
+    const item=arsenalItem(id);
+    if(!item)throw new Error('No equipment model for '+id);
+    const model=buildModel(item.base,this.layer.material,this.finish,item);
+    this.attach(model);
+    return this.models[id]=model;
   }
   bind(m:Match){this.motion.bind(m);}
   setCharacter(id:CharacterId){
@@ -129,7 +144,7 @@ export class ViewModel {
       return;
     }
     this.enter=0;
-    const wanted=pc.using&&(pc.treatProg>0||pc.reviveTarget?.reviver===p)?'bandage':p.slot.def.id as Item;
+    const wanted=pc.using&&(pc.treatProg>0||pc.reviveTarget?.reviver===p)?'bandage':p.slot.def.id;
     // Keep the old item in hand during the lowering phase. All gameplay
     // decisions still use the controller's slot and timers.
     if(wanted!==this.cur){
@@ -141,8 +156,8 @@ export class ViewModel {
         this.cur=wanted;this.pending=0;
       }
     }else this.pending=0;
-    const id=this.cur,model=this.models[id],pose=presentation(id),motion=this.motion;
-    motion.advance(dt,pc,m,this.camera,opt,id,model,this.mount,this.tuning[id],this.pending);
+    const id=this.cur,model=this.modelFor(id),pose=presentation(id),motion=this.motion;
+    motion.advance(dt,pc,m,this.camera,opt,id,model,this.mount,this.tuning[id]??(model.melee?undefined:this.tuning[model.base]),this.pending);
     const reach=motion.reach;
     const throwing=id==='grenade'&&motion.toss>0;
     const swing=Math.sin(motion.toss/.38*Math.PI);

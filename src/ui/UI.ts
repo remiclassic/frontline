@@ -3,7 +3,9 @@ import { HuntsUI, huntSeal } from './HuntsUI';
 import { WorkshopUI, forgeSeal } from './WorkshopUI';
 import { HuntHUD, huntPin } from './HuntHUD';
 import { BEASTS } from '../core/Hunts';
-import { classKits, savedKit, saveKit, kitFor } from '../core/Kits';
+import { classKits, savedKit, saveKit, kitFor, kitSlots, stockKit } from '../core/Kits';
+import { arsenal, arsenalItem } from '../core/Arsenal';
+import { ArsenalPicker } from './ArsenalPicker';
 import { Highlights } from './Highlights';
 import { playlists } from './Playlists';
 import { RealmUI } from './RealmUI';
@@ -178,6 +180,8 @@ export class UI {
   private radX = 0; private radY = 0;
   private v3 = new THREE.Vector3();
   private modalKind = '';
+  private rack=new ArsenalPicker();
+  private rackFromHunts=false;
   get onAtlas(){return this.modalKind==='realm'}
   private browser!: ContentBrowser;
   private packages!: PackagesUI;
@@ -208,6 +212,13 @@ export class UI {
     this.command.attachTactical(this.bigMap);
     for (const [id, cv] of [['big', 'bigMap'], ['cmd', 'cmdMap']]) $(cv).addEventListener('mousemove', (e) => this.command.hoverRef(id, e));
     this.root.addEventListener('change', (e) => { const el = e.target as HTMLElement; if (el.dataset && el.dataset.chg) this.command.change(el); });
+    this.root.addEventListener('change',e=>{
+      const el=e.target;
+      if(el instanceof HTMLSelectElement && el.hasAttribute('data-rack-family')){
+        this.rackCommand('family-'+el.value);
+        $('modalBox').querySelector<HTMLSelectElement>('[data-rack-family]')?.focus({preventScroll:true});
+      }
+    });
     // compass strip
     const strip = $('compassStrip');
     const names: Record<number, string> = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
@@ -478,6 +489,13 @@ export class UI {
       case 'menu': g.quit(); break;
       case 'team': g.setTeam(Number(el.dataset.v)); break;
       case 'kits': this.openModal('kits'); break;
+      case 'arsenal':
+        this.rackFromHunts=this.modalKind==='hunts';
+        this.rack.reset(savedKit(g.choice.cls),this.rackFromHunts||!!g.match?.hunt);
+        this.openModal('arsenal');
+        break;
+      case 'rack-back': this.openModal(this.rackFromHunts?'hunts':'kits'); break;
+      case 'rack': this.rackCommand(el.dataset.v!); break;
       case 'kit-choice': {
         const cls=g.choice.cls, selected=el.dataset.v!;
         if(!saveKit(cls,selected)){
@@ -511,6 +529,15 @@ export class UI {
 
   // ---------------------------------------------------------------- modals
 
+  private rackCommand(cmd:string) {
+    const cls=this.game.choice.cls;
+    if(this.rack.act(cmd,cls,savedKit(cls)))this.slow=0;
+    this.openModal('arsenal');
+    const controls=$('modalBox').querySelectorAll<HTMLButtonElement>('[data-act="rack"]');
+    const button=Array.from(controls).find(b=>b.dataset.v===cmd)??$('modalBox').querySelector<HTMLButtonElement>('.rack-items [aria-pressed=true]');
+    button?.focus({preventScroll:true});
+  }
+
   openModal(kind: string) {
     if (kind !== this.modalKind) { $('modalBox').scrollTop = 0; this.packNote = ''; }
     $('modalBox').dataset.page = kind;
@@ -530,19 +557,31 @@ export class UI {
       box.querySelector<HTMLButtonElement>('[data-act="hunt-pick"][aria-pressed=true]')?.focus({preventScroll:true});
       return;
     }
+    if(kind==='arsenal'){
+      const cls=g.choice.cls;
+      box.innerHTML=head(CLASSES[cls].name+' · Arsenal')+
+        '<div class="rack-open"><button class="ghost" data-act="rack-back">‹ '+(this.rackFromHunts?'Beast Hunts':'Field kits')+'</button><span>'+arsenal.length+' weapons · Saved per class</span></div>'+
+        this.rack.render(savedKit(cls),false);
+      $('modal').classList.add('show');
+      box.querySelector<HTMLButtonElement>('.rack-items [aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
     if(kind==='kits'){
       const cls=g.choice.cls,active=savedKit(cls);
+      const choices=classKits(cls).map(k=>stockKit(cls,k.id,active));
+      const slots=kitSlots(active,!!g.match?.hunt);
       box.innerHTML=head(CLASSES[cls].name+' · Field kits')+
-        '<p id="kitStatus" role="status">Choose a kit to save for this class on this device.</p>'+
-        '<div class="kitGrid">'+classKits(cls).map(k=>
+        `<div class="rack-open"><span><b>${active.title}</b><br>${slots.slice(0,2).map(id=>WEAPONS[id].name).join(' · ')}</span><button class="btn" data-act="arsenal">Arsenal · ${arsenal.length}</button></div>`+
+        '<p id="kitStatus" role="status">Choosing a kit restores its field weapons. Your hunt selection stays saved.</p>'+
+        '<div class="kitGrid">'+choices.map(k=>
         `<button data-act="kit-choice" data-v="${k.id}" aria-pressed="${active.id===k.id}">
            <b>${k.title}</b><span>${esc(k.description)}</span>
-           <span class="kitItems">${k.slots.map((s,i)=>'<span>'+(i+1)+' · '+esc(WEAPONS[s].name)+'</span>').join('')}</span>
+           <span class="kitItems">${kitSlots(k,!!g.match?.hunt).map((s,i)=>'<span>'+(i+1)+' · '+esc(WEAPONS[s].name)+'</span>').join('')}</span>
            <small>${k.dressings} dressings · ${k.smoke} smoke</small>
            <strong>${active.id===k.id?'✓ Equipped next spawn':'Select kit'}</strong>
          </button>`).join('')+'</div>';
       $('modal').classList.add('show');
-      box.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({preventScroll:true});
+      box.querySelector<HTMLButtonElement>('[data-act=arsenal]')?.focus({preventScroll:true});
       return;
     }
     if (kind === 'pack') {
@@ -681,7 +720,7 @@ export class UI {
         ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('KeyV')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
       const guide=[
         ['Parking and pushing','Stop before pressing 0 to park and switch the engine off. Press again to start. Passengers can ask a free AI driver for a short stop on land. On foot, use 0 beside the front or back of a friendly empty light vehicle to push it. Touch controls offer Push nearby and Park or Request stop under •••.'],
-        ['Field kits','Select Kit above the class list before deploying. Each class remembers its own choice. First responder exchanges one smoke pouch for two dressings. Specialty kits replace the sidearm with a tool. Training uses recommended kits.'],
+        ['Field kits','In camp, press I for the Armory. Before deploying, open Kit → Arsenal. Each class remembers a primary, a sidearm and an optional Beast Hunt weapon. Specialty kits carry a tool in place of a sidearm. Guided training uses recommended kits.'],
         ['Grand Campaign','Open Campaigns and choose a slot. Take the three castles. A rival advance forces a defense. Auto resolution spends stores without awarding personal experience.'],
         ['Commander support','Use Command from deployment. Couriers supply an outpost after a delay. Muster shortens the wait for reinforcements. Connected lookout towers earn favour faster.'],
         ['Spawn waves','When waves are enabled, check the deployment timer. A blocked outpost needs supplies or a clear area. Headquarters remains available.'],
@@ -1122,7 +1161,7 @@ export class UI {
     const fixed=m.opts.training||!!g.testing,kit=fixed?kitFor(c.id,null):savedKit(c.id);
     $('kitOpen').hidden=fixed;
     setText($('kitOpen'),'Kit · '+kit.title);
-    setHTML($('classInfo'), `${esc(kit.id==='standard'?c.desc:kit.description)}<div class="perk">${esc(c.perk)}</div><div class="load">${kit.slots.map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
+    setHTML($('classInfo'), `${esc(kit.id==='standard'?c.desc:kit.description)}<div class="perk">${esc(c.perk)}</div><div class="load">${kitSlots(kit,!!m.hunt).map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
     const pts = m.spawnPoints(pt,true);
     if (!pts.some((q) => q.key === g.choice.spawn && q.ok)) g.choice.spawn = (pts.find((q) => q.ok) ?? pts[0]).key;
     setHTML($('spawns'), pts.map((q) => `<button class="card ${q.ok ? 'ok' : 'bad'} ${g.choice.spawn === q.key ? 'sel' : ''}" data-act="spawn" data-v="${q.key}" ${q.ok ? '' : 'disabled'}><span class="ico">${q.kind === 'hq' ? 'HQ' : q.kind === 'rally' ? 'RP' : q.kind === 'fob' ? 'OP' : m.objectives[q.obj].def.id}</span><span><b>${esc(q.name)}</b><i>${esc(q.note)}</i></span><span class="tag">${q.ok ? 'Ready' : q.kind === 'fob' ? 'Unavailable' : 'Contested'}</span></button>`).join(''));
@@ -1368,7 +1407,8 @@ export class UI {
     } else if (p.state === 'alive') {
       const sl = p.slot, d = sl.def;
       const a = $('ammo');
-      if (d.kind === 'gun') { setHTML(a, p.reloadT > 0 ? `<small style="margin:0">RELOADING</small>` : `${sl.ammo}<small>/ ${sl.reserve}</small>${d.modes.length > 1 ? `<em class="fm">${FIRE_MODE_NAMES[p.fireMode]}</em>` : ''}`); setClass(a, 'ammo' + (sl.ammo <= d.mag * 0.25 ? ' low' : '')); }
+      if (arsenalItem(d.id)?.family==='melee') { setHTML(a,'∞<small> MELEE</small>'); setClass(a,'ammo'); }
+      else if (d.kind === 'gun') { setHTML(a, p.reloadT > 0 ? `<small style="margin:0">RELOADING</small>` : `${sl.ammo}<small>/ ${sl.reserve}</small>${d.modes.length > 1 ? `<em class="fm">${FIRE_MODE_NAMES[p.fireMode]}</em>` : ''}`); setClass(a, 'ammo' + (sl.ammo <= d.mag * 0.25 ? ' low' : '')); }
       else if (d.kind === 'grenade') { setHTML(a, `${p.grenades}<small>FRAG</small>`); setClass(a, 'ammo'); }
       else if (d.kind==='optic') { setHTML(a,pc.opticZoom+'×<small> REPORT</small>'); setClass(a,'ammo'); }
       else if (d.kind === 'ammo' || d.kind === 'sandbag') { setHTML(a, `${sl.ammo}<small>/ ${d.mag}</small>`); setClass(a, 'ammo'); }

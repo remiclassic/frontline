@@ -3,7 +3,7 @@ import { clamp, damp, lerp } from '../../core/math';
 import type { PlayerController } from '../../player/PlayerController';
 import type { Match } from '../../sim/Match';
 import type { Door } from '../../world/Dynamic';
-import { presentation, type Adjustment, type Item } from './Poses';
+import { presentation, type Adjustment } from './Poses';
 import type { Model } from './Equipment';
 
 const ease=T.MathUtils.smoothstep;
@@ -16,7 +16,7 @@ export class Motion {
   time=0; kick=0; flash=0; inspect=0; release=0; switching=0;
   reach=0; stroke=0; rung=0; magHand=0; toss=0;
   action:'swim'|'climb'|'vault'|'drag'|'carry'='swim';
-  vault=0; door=0;
+  vault=0; door=0; slash=0;
   doorTarget?:Door;
   private sprint=0; private crouch=0; private prone=0; private air=0;
   private use=0; private wall=0; private strafe=0; private gait=0;
@@ -25,6 +25,7 @@ export class Motion {
   private direction=new T.Vector3();
   bind(m:Match){
     m.ev.on('playerFire',()=>{this.kick=Math.min(.056,this.kick+.036);this.flash=.045;this.inspect=0;});
+    m.ev.on('swing',({s})=>{if(s===m.player)this.slash=.39;});
     m.ev.on('throw',()=>{this.toss=.38;this.inspect=0;});
     m.ev.on('place',()=>{this.release=.29;});
     m.ev.on('inspect',()=>{if(this.inspect<=0)this.inspect=2.8;});
@@ -38,7 +39,7 @@ export class Motion {
     return 1-ease(m.trace(m.player.team,p.x,p.y-.09,p.z,dir.x,dir.y,dir.z,1.26,null).t,.28,1.26);
   }
   advance(dt:number,pc:PlayerController,m:Match,cam:T.Camera,options:Preferences,
-    id:Item,model:Model,mount:T.Group,tune:Adjustment|undefined,pending:number){
+    id:string,model:Model,mount:T.Group,tune:Adjustment|undefined,pending:number){
     const p=m.player, pose=presentation(id), w=pose.weight;
     // The controller's damped zoom approaches one asymptotically. Finish the
     // sight movement while the lens settles so the reticle can lock exactly.
@@ -52,6 +53,7 @@ export class Motion {
     this.flash=Math.max(0,this.flash-dt);
     this.release=Math.max(0,this.release-dt);
     this.toss=Math.max(0,this.toss-dt);
+    this.slash=Math.max(0,this.slash-dt);
     this.switching=Math.max(0,this.switching-dt);
     this.door=Math.max(0,this.door-dt);
     this.sprint=damp(this.sprint,p.sprinting?ease(speed,.5,5):0,11/w,dt);
@@ -92,7 +94,7 @@ export class Motion {
     const t=this.time/Math.sqrt(w);
     let x=(pose.at[0]+(tune?.offset[0]??0))*free;
     let y=lerp(pose.at[1]+(tune?.offset[1]??0),-model.sight.y*scale,ads);
-    let z=lerp(pose.at[2]+(tune?.offset[2]??0),id==='optic'?-.17:id==='pistol'?-.435:-.505,ads);
+    let z=lerp(pose.at[2]+(tune?.offset[2]??0),id==='optic'?-.17:model.base==='pistol'?-.435:-.505,ads);
     let rx=(pose.angles[0]+(tune?.turn[0]??0))*free;
     let ry=(pose.angles[1]+(tune?.turn[1]??0))*free;
     let rz=(pose.angles[2]+(tune?.turn[2]??0))*free;
@@ -114,9 +116,17 @@ export class Motion {
     x-=.042*run+.017*near;y-=.059*run+.038*near+(.009*this.crouch+.016*this.prone)*free;
     ry+=.39*run+.21*near;rx-=.28*run+.22*near;
     rz+=.14*run+(.07*this.prone-.024*this.crouch)*free;
-    z+=this.kick/(w+.25)+.032*near;
+    z+=(model.melee?0:this.kick/(w+.25))+.032*near;
     // In aim the camera already supplies pitch recoil. Keep only the slide back.
-    rx+=this.kick*(.26+.79*amount)*free;
+    if(!model.melee)rx+=this.kick*(.26+.79*amount)*free;
+    else if(this.slash>0){
+      const phase=1-this.slash/.39;
+      const arc=(ease(phase,0,.32)-ease(phase,.4,1))*(.22+.78*amount);
+      x-=.21*arc;
+      y+=.054*Math.sin(phase*Math.PI*2)*amount;
+      z-=.132*arc;
+      ry+=.59*arc;rx-=.85*arc;rz+=.68*arc;
+    }
 
     this.magHand=0;
     if(model.mag){

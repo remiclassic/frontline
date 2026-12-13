@@ -1,4 +1,5 @@
 import type { V3 } from '../creatures/Sculpt';
+import { arsenal, arsenalItem } from '../../core/Arsenal';
 
 // Model units are metres. Contacts sit on the outside face of a handle or
 // the lower outside edge of a load. Both hands use the same mirrored convention.
@@ -43,17 +44,24 @@ export const POSES = {
 } satisfies Record<string,Presentation>;
 export type Item = keyof typeof POSES;
 export const items = Object.keys(POSES) as Item[];
-export const presentation = (id:Item): Presentation => POSES[id];
+export const equipmentIds=[...items,...arsenal.filter(a=>a.id!==a.base).map(a=>a.id)];
+const melee:Presentation={at:[.172,-.12,-.455],angles:[-.74,-.68,.46],scale:.95,weight:.83,
+  right:hand('wrap',.017,-.072,0)};
+export function presentation(id:string):Presentation {
+  if(Object.hasOwn(POSES,id))return POSES[id as Item];
+  const item=arsenalItem(id);
+  return item?.family==='melee'?melee:POSES[item?.base??'rifle'];
+}
 export const OPEN_HAND = hand('wrap',0,0,0);
 export const DEFAULT_FOV = 54;
 export const TUNING_KEY = 'frontline.viewmodel.1';
 export interface Adjustment { offset: V3; turn: V3; scale:number }
-export function readTuning(): Partial<Record<Item,Adjustment>> {
-  const out: Partial<Record<Item,Adjustment>> = {};
+export function readTuning(): Partial<Record<string,Adjustment>> {
+  const out: Partial<Record<string,Adjustment>> = {};
   try {
     const data = JSON.parse(localStorage.getItem(TUNING_KEY) || '{}');
     const vector = (v:unknown,limit:number) => Array.isArray(v) && v.length===3 && v.every(n=>Number.isFinite(n)&&Math.abs(n)<=limit);
-    for(const id of items){
+    for(const id of equipmentIds){
       const a = data?.[id];
       if(vector(a?.offset,.1)&&vector(a?.turn,.4)&&Number.isFinite(a?.scale)&&a.scale>=.85&&a.scale<=1.15)out[id]=a;
     }

@@ -1,4 +1,5 @@
 import { CLASSES, CLASS_IDS, MEDICAL, type ClassId } from '../config';
+import { arsenalItem, type ArsenalSlot } from './Arsenal';
 
 export interface Kit {
   id:string;
@@ -7,6 +8,8 @@ export interface Kit {
   slots:string[];
   dressings:number;
   smoke:number;
+  baseId?:string;
+  hunt?:string;
 }
 
 // Class identity, role limits and progression remain on Soldier.cls. Each package
@@ -34,9 +37,43 @@ for(const cls of CLASS_IDS){
   ]);
 }
 export const classKits=(cls:ClassId)=>kits.get(cls)!;
+
+// Keep one validated string per class, including in outfit presets and backups.
+// The three original kit keys remain the canonical form with no overrides.
+function customize(base:Kit, primary:string, secondary:string, hunt:string):Kit|undefined {
+  if(arsenalItem(primary)?.slot!=='primary')return;
+  if(secondary!==base.slots[1] && (base.slots[1]!=='pistol'||arsenalItem(secondary)?.slot!=='secondary'))return;
+  if(hunt && arsenalItem(hunt)?.slot!=='hunt')return;
+  const changed=primary!==base.slots[0]||secondary!==base.slots[1];
+  if(!changed&&!hunt)return base;
+  return {...base, baseId:base.id, id:[base.id,primary,secondary,hunt].join('.'),
+    title:changed?'Custom · '+(base.id==='standard'?'Field':base.title):base.title,
+    slots:[primary,secondary,...base.slots.slice(2)],hunt:hunt||undefined};
+}
 export function kitFor(cls:ClassId,id:unknown):Kit {
   const options=classKits(cls);
-  return options.find(k=>k.id===id)??options[0];
+  if(typeof id!=='string'||id.length>96)return options[0];
+  const parts=id.split('.');
+  const base=options.find(k=>k.id===parts[0]);
+  if(!base)return options[0];
+  if(parts.length===1)return base;
+  if(parts.length!==4)return options[0];
+  return customize(base,parts[1],parts[2],parts[3])??options[0];
+}
+
+export function setKitItem(cls:ClassId, kit:Kit, slot:ArsenalSlot, id:string):Kit|undefined {
+  const base=kitFor(cls,kit.baseId??kit.id);
+  return customize(base,slot==='primary'?id:kit.slots[0],slot==='secondary'?id:kit.slots[1],
+    slot==='hunt'?id:kit.hunt??'');
+}
+export function kitSlots(kit:Kit,hunting=false):string[] {
+  return hunting&&kit.hunt?[kit.hunt,...kit.slots.slice(1)]:kit.slots;
+}
+
+/** Selecting a stock kit resets field choices but keeps the independent hunt slot. */
+export function stockKit(cls:ClassId, id:string, active:Kit) {
+  const base=classKits(cls).find(k=>k.id===id)??classKits(cls)[0];
+  return active.hunt?setKitItem(cls,base,'hunt',active.hunt)!:base;
 }
 type Store=Pick<Storage,'getItem'|'setItem'>;
 const key=(cls:ClassId)=>'frontline.kit.v1.'+cls;

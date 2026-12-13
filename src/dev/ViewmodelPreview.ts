@@ -6,7 +6,6 @@ import { Vehicle } from '../sim/Vehicle';
 import type { CharacterId } from '../render/creatures/Fox';
 import type { PlayerController } from '../player/PlayerController';
 import type { Match } from '../sim/Match';
-import type { Item } from '../render/viewmodel/Poses';
 import { Motion } from '../render/viewmodel/Motion';
 
 export const clips=['idle','walk','run','sprint','crouch','prone','jump','land','use','aim','fire','reload','switch','inspect','enter','exit','treatment','repair','swim','vault','climb','throw','wall'] as const;
@@ -26,7 +25,7 @@ export class Preview {
   duration=3;
   time=0;
   constructor(){this.player.state='alive';}
-  select(id:CharacterId,item:Item,clip:Clip){
+  select(id:CharacterId,item:string,clip:Clip){
     this.model.setCharacter(id);
     const p=this.player;
     this.clip=clip;
@@ -62,7 +61,10 @@ export class Preview {
     p.vehicle=(c==='enter'&&k>.4)||(c==='exit'&&k<.4)?this.vehicle:null;
     pc.cockpit=!!p.vehicle;
     if(c==='inspect')model.motion.inspect=Math.max(0,2.8-t+dt);
-    if(c==='fire'&&t%.42<dt){model.motion.kick=.042;model.motion.flash=.05;}
+    if(c==='fire'&&t%.42<dt){
+      if(model.modelFor(p.slot.def.id).melee)model.motion.slash=.39;
+      else {model.motion.kick=.042;model.motion.flash=.05;}
+    }
     if(c==='throw'&&t>=.8&&t-dt<.8)model.motion.toss=.38;
     this.distance=c==='wall'?.27:2;
     model.update(dt,pc,this.match);

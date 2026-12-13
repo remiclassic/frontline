@@ -1,4 +1,5 @@
 import { FACTIONS, DEFAULT_FACTIONS, factionPair, type FactionDef, type FactionId } from './sim/Factions';
+import { registerArsenal } from './core/Arsenal';
 export type ClassId = 'leader' | 'rifleman' | 'medic' | 'engineer' | 'support' | 'marksman' | 'scout' | 'crewman';
 export type WeaponKind = 'gun' | 'medkit' | 'repair' | 'ammo' | 'grenade' | 'sandbag' | 'optic';
 
@@ -37,7 +38,7 @@ const tool = (id: string, name: string, kind: WeaponKind, mag: number): WeaponDe
   ({ id, name, kind, dmg: 0, rpm: 120, mag, reserve: 0, reload: 0, auto: true, hip: 0, ads: 0, recoil: 0, range: 0, zoom: 1, snd: 0, modes: ['auto'], suppress: 0 });
 
 export const WEAPONS: Record<string, WeaponDef> = {
-  rifle: gun('rifle', 'KR-7 Rifle', 30, 620, 30, 150, 2.3, true, 0.026, 0.003, 1.0, 90, 1.4, 0),
+  rifle: gun('rifle', 'KR-7 Sentinel', 30, 620, 30, 150, 2.3, true, 0.026, 0.003, 1.0, 90, 1.4, 0),
   smr: gun('smr', 'Wren SMR', 24, 720, 25, 125, 1.9, true, 0.028, 0.005, 0.75, 60, 1.25, 1),
   carbine: gun('carbine', 'Stoat Carbine', 26, 700, 30, 120, 2.1, true, 0.024, 0.0045, 0.85, 70, 1.3, 1),
   lmg: gun('lmg', 'Bulwark LMG', 27, 660, 100, 300, 4.2, true, 0.042, 0.008, 0.7, 95, 1.3, 2),
@@ -51,6 +52,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   grenade: tool('grenade', 'Frag Grenade', 'grenade', 1),
   sandbag: tool('sandbag', 'Sandbag Kit', 'sandbag', 3),
 };
+registerArsenal(WEAPONS);
 
 export interface ClassDef {
   id: ClassId;

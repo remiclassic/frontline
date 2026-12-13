@@ -2,14 +2,14 @@ import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
 import { WEAPONS } from '../config';
 import { savedKit } from '../core/Kits';
-import type { Item } from '../render/viewmodel/Poses';
+import { arsenalItem } from '../core/Arsenal';
 import { GeoAcc, release, sharedMat, UNIT } from '../world/Geo';
 import { button, grid } from './Guide';
 import { site } from './Places';
 import type { Walker } from './Walker';
 
 const entrance = site('training');
-const items = Object.values(WEAPONS).filter(w => w.kind === 'gun').map(w => w.id as Item);
+const items = Object.values(WEAPONS).filter(w => w.kind === 'gun' && arsenalItem(w.id)?.family!=='melee').map(w => w.id);
 const recordsKey = 'frontline.warcamp.practice.v1';
 const ground = 4, radius = .93, duration = 30;
 const course = [[-42,-13],[-47,-18],[-42,-23],[-46,-29],[-39,-31],[-36.5,-25],[-39,-19],[-36.5,-14],[-42,-10]];
@@ -112,7 +112,7 @@ export class Practice {
   private readonly reticle = document.createElement('div');
   private mode: 'range' | 'race' | '' = '';
   private best = records();
-  private previous?: { item:Item; first:boolean };
+  private previous?: { item:string; first:boolean };
   private time = 0;
   private started = false;
   private score = 0;
@@ -164,7 +164,7 @@ export class Practice {
     this.time = this.score = this.shots = this.hits = this.cooldown = this.flash = this.current = 0;
     this.started = false;
     this.result = '';
-    if (this.aiming) w.item = savedKit(this.game.choice.cls).slots[0] as Item;
+    if (this.aiming) w.item = savedKit(this.game.choice.cls).slots[0];
     else this.nextGate();
   }
 

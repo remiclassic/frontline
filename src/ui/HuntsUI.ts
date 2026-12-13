@@ -4,6 +4,8 @@ import { recipes } from '../core/Recipes';
 import { BEASTS, BEAST_IDS, loadHunter, saveHunter, available, forge, wear, research, recipe, mastery, surplus, brew,
   type BeastId, type Hunter, type HuntReport } from '../core/Hunts';
 import type { Commission } from '../core/Migration';
+import { kitSlots, savedKit } from '../core/Kits';
+import { WEAPONS } from '../config';
 import { readRealm, regions } from '../core/Realm';
 import { MAPS } from '../world/maps';
 import './hunts.css';
@@ -43,7 +45,7 @@ function rank(h:Hunter) {
   return `<div class="huntRank"><small>Hunter Mastery</small><div>${name} <span>${h.xp}${next?' / '+next:''} XP</span></div>
     <div class="huntLine"><i style="width:${next?100*(h.xp-min)/(next-min):100}%"></i></div></div>`;
 }
-function contract(id:BeastId,h:Hunter,c?:Commission){
+function contract(id:BeastId,h:Hunter,weapon:string,c?:Commission){
   const b=BEASTS[id],unlocked=available(h,id);
   const packed=h.works?.packed;
   const bonus=[h.works?.armor?'Guild armor':null,
@@ -51,7 +53,8 @@ function contract(id:BeastId,h:Hunter,c?:Commission){
     h.tonic?'Trail tonic':null].filter(Boolean);
   return `<div><small>${c?.id===id?'Commission from '+MAPS[regions[c.town]].name+' · ':''}${b.kind} · ${b.habitat}</small>
     <strong>${MAPS[b.map].name} <span>${b.minutes} min · Squad of 4</span></strong>
-    <p>${b.story}</p><p class="huntAdvice">${b.hint}</p></div>
+    <p>${b.story}</p><p class="huntAdvice">${b.hint}</p>
+    <button data-act="arsenal" class="huntWeapon">Hunt weapon · ${weapon} ↗</button></div>
     <div><small>Harvest · +${b.award+Math.ceil(b.award*.2*(h.works?.buildings.training??0))} XP</small>
     <div class="huntItems">${[...b.materials,...Object.keys(extraDrops[id])].map(m=>item(m)).join('')}</div>
     <button data-act="hunt-start" class="huntLead" ${unlocked?'':'disabled'}>${unlocked?'Accept hunt &nbsp; →':'Requires '+b.mastery+' mastery XP'}</button>
@@ -164,7 +167,7 @@ export class HuntsUI {
         ${!c?'<button data-act="work-open" data-v="armor">Crafting ↗</button>':''}
         ${g.camp&&!c?'<button class="huntVisit" data-act="hunt-lodge">Visit Lodge ↗</button>':''}</nav>
       <div class="huntCards">${cards}</div>
-      <section aria-live="polite">${tab==='bestiary'?bestiary(id,h):tab==='tonic'?infirmary(id,h):tab==='forge'?smith(id,h):contract(id,h,c)}</section>
+      <section aria-live="polite">${tab==='bestiary'?bestiary(id,h):tab==='tonic'?infirmary(id,h):tab==='forge'?smith(id,h):contract(id,h,WEAPONS[kitSlots(savedKit(g.choice.cls),true)[0]].name,c)}</section>
       <div class="huntNotice" role="status">${this.note}</div></div>`;
   }
   results(g:Game,r:HuntReport){

@@ -5,6 +5,7 @@ import { clamp, damp, lerp, dampAngle, angleDiff, smoothstep } from '../core/mat
 import { Input } from '../core/Input';
 import { keyName } from '../core/Bindings';
 import { gather } from '../core/Economy';
+import { arsenalItem } from '../core/Arsenal';
 import { Settings } from '../core/Settings';
 import { HQ, MAP, roadDist } from '../world/Layout';
 import { STAMINA, SUPPRESS, MEDICAL } from '../config';
@@ -282,7 +283,9 @@ export class PlayerController {
       }
     }
     if (st.toggleAim || inp.touchMode) { if (on && inp.btnPressed[2]) this.aimOn = !this.aimOn; if (wantSprint || s.reloadT > 0) this.aimOn = false; }
-    const aiming = on && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
+    const melee = arsenalItem(def.id)?.family === 'melee';
+    if (melee) this.aimOn = false;
+    const aiming = on && !melee && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
     s.sprinting = wantSprint && !s.crouch;
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
     this.scoped = this.ads > 0.82 && (def.kind==='optic' || def.zoom >= 3) && s.state === 'alive';
@@ -480,7 +483,17 @@ export class PlayerController {
     const unsteady = (1 + tired * 0.4 * s.handling.sway) * (1 + s.suppress * SUPPRESS.spread * s.handling.sway);
     let toolHint = '';
     this.spread = d.kind === 'gun' ? lerp(d.hip, d.ads, this.ads) * (hs > 1 ? 1.5 : 1) * (s.prone ? 0.55 : s.crouch ? 0.75 : 1) * (s.climbing ? 2.5 : 1) * (1 + Math.abs(this.lean) * 0.15) * (this.onGround ? 1 : 2.4) * unsteady + this.bloom : 0.012;
-    if (d.kind === 'gun') {
+    if (arsenalItem(d.id)?.family === 'melee') {
+      this.spread = 0;
+      if ((lmb || click) && ready) {
+        this.shotThisFrame = true;
+        this.updateCamera(s, dt);
+        const dir = this.camera.getWorldDirection(this.fwd), c = this.camera.position;
+        m.fireGun(s, c.x, c.y, c.z, dir.x, dir.y, dir.z);
+        m.ev.emit('playerFire', d);
+      }
+      if (on && inp.hit('KeyI') && this.switchT <= 0 && !s.sprinting) m.ev.emit('inspect');
+    } else if (d.kind === 'gun') {
       const mode = s.fireMode;
       if (on && inp.hit('KeyN') && d.modes.length > 1) {
         sl.mode = (sl.mode + 1) % d.modes.length; s.burstLeft = 0;

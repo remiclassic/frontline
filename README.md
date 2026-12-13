@@ -40,6 +40,10 @@ The company follows your career across kingdoms. A fixed-role mission or a small
 compatible seats than your duty roll. Use **Put first** to give a companion priority.
 Browser storage holds your progress. Use **About & saves** to make a backup.
 
+### Armory
+
+Press **I** in the Warcamp or open **Kit → Arsenal** during deployment. Each class remembers its primary, sidearm and optional Beast Hunt weapon. All 98 designs are available immediately. The [Armory guide](docs/arsenal/README.md) lists every weapon, hunt gift and slot.
+
 ### The Artisans’ Guild
 
 Open **Crafting** in the Warcamp to gather, refine and craft. A first trip to Copper Cut supplies enough stone to build the Blacksmith. Choose an ingredient on any recipe to find its source. Scouts can collect rare materials while you play, and kingdom deliveries turn your supplies into campaign stock. Combat bonuses apply only to Beast Hunts.

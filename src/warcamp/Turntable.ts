@@ -4,11 +4,10 @@ import type { ClassId } from '../config';
 import type { Look } from '../core/Career';
 import { CampRig, type Emote } from './CampActor';
 import { ViewModel } from '../render/ViewModel';
-import type { Item } from '../render/viewmodel/Poses';
 import { Soldier } from '../sim/Soldier';
 import { GeoAcc, release, sharedMat, UNIT } from '../world/Geo';
 
-export type Exhibit = { cls: ClassId, look: Look, item?: Item, vehicle?: T.Object3D, gesture?:string };
+export type Exhibit = { cls: ClassId, look: Look, item?: string, vehicle?: T.Object3D, gesture?:string };
 
 /** A separate lens in the game's foreground pass. No player camera changes,
  * additional WebGL context or GPU-to-CPU frame copies. */
@@ -61,7 +60,9 @@ export class Turntable {
       this.yaw = Math.PI - .86;
       this.pitch = .27;
     } else if (spec.item) {
-      object = vm.models[spec.item].mesh.clone();
+      const model=vm.modelFor(spec.item);
+      object = model.mesh.clone();
+      if(model.melee)object.rotation.x=-Math.PI/2;
       object.visible = true;
       this.yaw = Math.PI/2 - .16;
       this.pitch = .19;
@@ -91,7 +92,7 @@ export class Turntable {
     this.model.scale.setScalar(scale);
     this.height = scale * size.y;
     this.width = scale * diameter;
-    this.placement = spec.item ? -.42 : -this.height/2;
+    this.placement = spec.item ? Math.min(-.42,-this.height/2-.05) : -this.height/2;
     const radius = this.rig ? .76 : 1.08;
     const a = new GeoAcc();
     for (const [y,w,h,col] of [[-.07,1,.14,0x302b25],[-.015,1.01,.022,0xcb9142],[-.126,1.01,.016,0xa86a2e],[0,.97,.014,0x625038],[.006,.94,.014,0x332e2b]]) {

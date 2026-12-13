@@ -1223,8 +1223,17 @@ export class Game {
 
   private bindAudio(m: Match) {
     const a = this.audio, cam = this.gr.camera.position;
+    m.ev.on('swing', (e: { type:string; ox:number; oy:number; oz:number; ex:number; ey:number; ez:number }) => {
+      a.play('cloth', 'sfx', .48, 1.35, e.ox, e.oy, e.oz, 5, 18);
+      if (e.type !== 'none') a.play('thud', 'sfx', .48, 1.15, e.ex, e.ey, e.ez, 5, 18);
+    });
     m.ev.on('shot', (e: any) => {
       const s: Soldier = e.s;
+      if (e.pulseRadius) {
+        a.play('whiz', 'sfx', .8, .58, e.ox, e.oy, e.oz, 12, 90);
+        if (e.type !== 'none') a.play('thud', 'sfx', .9, .62, e.ex, e.ey, e.ez, 18, 90);
+        return;
+      }
       const snd = e.def ? (e.def as WeaponDef).snd : 0;
       if (s.isPlayer) { a.shot(snd, 0, 0, 0, true, e.cannon); return; }
       a.shot(snd, e.ox, e.oy, e.oz, false, e.cannon);

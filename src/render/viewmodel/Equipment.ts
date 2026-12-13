@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu';
+import type { ArsenalItem } from '../../core/Arsenal';
 import { GeoAcc, UNIT, sharedMat } from '../../world/Geo';
 import { loft, ring, shade, type V3 } from '../creatures/Sculpt';
+import { adorn, enamel, meleeModel, sidearm } from './ArsenalArt';
 import { closed,metres } from './Tailoring';
 import { items,presentation,type Item } from './Poses';
 
@@ -42,13 +44,13 @@ function handle(a:GeoAcc,id:Item){
     pin(a,s*(x*1000+2),y-39,z+6);
   }
 }
-function longModel(a:GeoAcc,id:Long,finish?:number[]){
-  const [paint,body,front,length,back,join]=colours[id], tint=finish?.[0]??paint;
+function longModel(a:GeoAcc,id:Long,length:number,finish?:number[],item?:ArsenalItem){
+  const [paint,body,front,,back,join]=colours[id], tint=finish?.[0]??paint;
   const support=presentation(id).left!.at;
   const w=-support[0]*2000,h=-support[1]*2000;
   const wide=id==='lmg'?65:55;
   bevel(a,0,0,(70-join)/2,wide,84,join+70,finish?.[1]??body,8);
-  const end=back*.84;
+  const end=back*(item&&item.variant%2 ? .74 : .84);
   bevel(a,0,3,(end+65)/2,47,72,end-65,tint,8);
   bevel(a,0,-2,end,51,84,19,black,5);
   bevel(a,0,38,(64-join)/2,wide+1,15,join+65,iron);
@@ -98,6 +100,7 @@ function longModel(a:GeoAcc,id:Long,finish?:number[]){
     bevel(a,0,45,-front+9,8,31,11,black,2);
     bevel(a,0,34,-front+9,30,12,21,iron);
   }
+  if(item)adorn(a,item,wide,end,front,length,tint);
   return sightZ;
 }
 
@@ -172,32 +175,43 @@ export function gear(a:GeoAcc,id:Item,finish?:number[]){
   }
 }
 
-export function buildModels(material:T.Material=sharedMat,finish?:number[]){
-  const models={} as Record<Item,Model>;
-  for(const id of items){
-    const a=new GeoAcc(),long=id in colours,gun=long||id==='pistol';
-    const sightZ=long?longModel(a,id as Long,finish):0;
-    if(!long)gear(a,id,finish);
+export function buildModel(id:Item,material:T.Material=sharedMat,finish?:number[],item?:ArsenalItem):Model{
+    const melee=item?.family==='melee';
+    const paint=item?enamel(item,finish):finish;
+    const a=new GeoAcc(),long=!melee&&id in colours,gun=long||(!melee&&id==='pistol');
+    const length=long?colours[id as Long][3]+(item?(item.variant%4)*19:0):0;
+    const sightZ=long?longModel(a,id as Long,length,paint,item):0;
+    if(melee)meleeModel(a,item,paint![0]);
+    else if(!long){
+      gear(a,id,paint);
+      if(item)sidearm(a,item,paint![0]);
+    }
     const mesh=new T.Mesh(metres(a),material);
-    mesh.name=id;mesh.frustumCulled=false;
-    const muzzle=new T.Vector3(0,long?.011:.03,long?-(colours[id as Long][3]+10)*.001:-.19);
+    mesh.name=item?.id??id;mesh.frustumCulled=false;
+    const muzzle=new T.Vector3(0,long?.011:.03,long?-(length+10)*.001:-.19);
     const sight=new T.Vector3(0,id==='pistol'?.057:id==='dmr'?.088:id==='optic'?0:.083,sightZ*.001);
     const box=id==='lmg',pistol=id==='pistol',depth=box?126:pistol?40:61;
-    const width=box?105:pistol?24:35,height=box?120:pistol?101:id==='pdw'||id==='smr'?175:142;
+    const width=box?105:pistol?24:35;
+    const height=(box?120:pistol?101:id==='pdw'||id==='smr'?175:142)-(item&&!pistol?item.variant%3*13:0);
     const magPos=new T.Vector3(0,pistol?-.019:-.041,pistol?.008:id==='pdw'?-.111:box?-.14:-.148);
     let mag:T.Mesh|null=null;
     if(gun){
       const b=new GeoAcc();
-      bevel(b,0,-height/2,0,width,height,depth,box?0x515534:black,5);
+      bevel(b,0,-height/2,0,width,height,depth,item?paint![2]:(box?0x515534:black),5);
       for(let k=-1;k<=1;k++)bevel(b,0,-height*.49,k*depth*.23,width+3,height*.72,5,box?0x646846:iron,1);
       bevel(b,0,-height,0,width+5,10,depth+5,iron,2);
+      if(item&&!pistol)bevel(b,0,-height+14,0,width+5,6,depth+4,item.variant%2?brass:item.color,2);
       mag=new T.Mesh(metres(b),material);mag.position.copy(magPos);mesh.add(mag);
     }
-    models[id]={mesh,muzzle,sight,dot:long&&id!=='dmr',mag,magPos,magEdge:new T.Vector3(-width*.0005,-height*.001-.006,0)};
-  }
+    return {base:id,melee,mesh,muzzle,sight,dot:long&&id!=='dmr',mag,magPos,magEdge:new T.Vector3(-width*.0005,-height*.001-.006,0)};
+}
+export function buildModels(material:T.Material=sharedMat,finish?:number[]){
+  const models={} as Record<Item,Model>;
+  for(const id of items)models[id]=buildModel(id,material,finish);
   return models;
 }
 export interface Model {
+  base:Item; melee:boolean;
   mesh:T.Mesh; muzzle:T.Vector3; sight:T.Vector3; dot:boolean;
   mag:T.Mesh|null;magPos:T.Vector3;magEdge:T.Vector3;
 }

@@ -6,7 +6,7 @@ function place(id:string, name:string, x:number, z:number, yaw:number, host:stri
 }
 export const PLACES = [
   place('command','Grand War Table',0,-26,0,'Marshal Rowan','The valley is quiet. Choose where we march next.'),
-  place('armory','Armory',-17,-6,west,'Burr the smith','Pick a field kit, then try it out at the range.'),
+  place('armory','Armory',-17,-6,west,'Burr the smith','Choose a kit, browse the arsenal or try your primary at the range.'),
   place('training','Training Grounds',-42,-7,0,'Captain Briar','Every round here is practice. Your supplies are safe.'),
   place('barracks','Barracks',-17,8,1.19,'Sergeant Hazel','Eight companions. Who will lead you into the field?'),
   place('tailor','Tailor',-13,19,1.33,'Needle','I have colours for every season.'),

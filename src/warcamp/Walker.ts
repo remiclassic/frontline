@@ -6,7 +6,7 @@ import { hunterLook } from '../core/Hunts';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { CLASS_CHARACTER } from '../render/creatures/Species';
 import { ViewModel } from '../render/ViewModel';
-import { presentation, type Item } from '../render/viewmodel/Poses';
+import { presentation } from '../render/viewmodel/Poses';
 import { WATER_Y } from '../world/Layout';
 import { CampActor, type Emote } from './CampActor';
 
@@ -26,7 +26,7 @@ export class Walker {
   first = false;
   visible = true;
   actor!: CampActor;
-  item: Item = 'optic';
+  item = 'optic';
   private look!: Look;
   private hands?: ViewModel;
   private vx = 0;
@@ -215,7 +215,7 @@ export class Walker {
     vm.root.visible = true;
     vm.models[vm.cur].mesh.visible = false;
     vm.cur = this.item;
-    vm.models[vm.cur].mesh.visible = true;
+    vm.modelFor(vm.cur).mesh.visible = true;
     // The battle-only visual effects start hidden on this independent rig.
     for (const child of vm.mount.children) if (child !== vm.models[vm.cur].mesh) child.visible = false;
     const pose = presentation(vm.cur), lower = vm.cur === 'optic' ? .093 : .035;

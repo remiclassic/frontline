@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CLASS_CHARACTER,characterLabel } from '../render/creatures/Species';
 import type { CharacterId } from '../render/creatures/Fox';
-import { DEFAULT_FOV, items, TUNING_KEY, type Adjustment, type Item } from '../render/viewmodel/Poses';
+import { DEFAULT_FOV, equipmentIds, TUNING_KEY, type Adjustment } from '../render/viewmodel/Poses';
 import { WEAPONS } from '../config';
 import { Settings } from '../core/Settings';
 import { clips, Preview, type Clip } from './ViewmodelPreview';
@@ -32,7 +32,7 @@ function check(title:string){
   box.type='checkbox';row.append(title,box);$('debug').append(row);return box;
 }
 const character=choice('Character',Object.values(CLASS_CHARACTER),params.get('character')||'badger',k=>characterLabel(k as CharacterId).name);
-const item=choice('Equipment',items,params.get('item')||'rifle',k=>WEAPONS[k]?.name??'Dressing');
+const item=choice('Equipment',equipmentIds,params.get('item')||'rifle',k=>WEAPONS[k]?.name??'Dressing');
 const clip=choice('Animation',clips,params.get('clip')||'idle');
 const lighting=choice('Light',['Afternoon','Dusk','Moonlight','Flat'],'Afternoon');
 const orbit=check('Orbit view'),skeleton=check('Joints'),sockets=check('Hand contacts'),bounds=check('Equipment bounds'),xray=check('See through equipment'),calm=check('Reduced motion');
@@ -95,7 +95,7 @@ function slider(title:string,min:number,max:number,step:number,value:number,set:
   row.append(title,input,val);$('sliders').append(row);
 }
 function sliders(){
-  const id=item.value as Item;
+  const id=item.value;
   const a:Adjustment=vm.tuning[id]??={offset:[0,0,0],turn:[0,0,0],scale:1};
   $('sliders').replaceChildren();
   slider('FOV °',46,70,1,demo.options.data.viewFov,x=>demo.options.data.viewFov=x);
@@ -110,18 +110,18 @@ $('save').onclick=()=>{
     $('note').textContent='Saved. Start a match in this browser to apply.';
   }catch{$('note').textContent='Browser storage unavailable.';}
 };
-$('reset').onclick=()=>{delete vm.tuning[item.value as Item];demo.options.data.viewFov=DEFAULT_FOV;sliders();};
+$('reset').onclick=()=>{delete vm.tuning[item.value];demo.options.data.viewFov=DEFAULT_FOV;sliders();};
 const time=$('time') as HTMLInputElement;
 let paused=params.has('paused');
 function pause(value:boolean){paused=value;$('pause').textContent=paused?'Play':'Pause';}
 time.oninput=()=>{pause(true);demo.seek(time.valueAsNumber);};
 $('pause').onclick=()=>pause(!paused);
 function selectPose(){
-  demo.select(character.value as CharacterId,item.value as Item,clip.value as Clip);
+  demo.select(character.value as CharacterId,item.value,clip.value as Clip);
   if(paused)demo.seek(time.valueAsNumber);
   sliders();
 }
-function cycle(d:number){item.selectedIndex=(item.selectedIndex+items.length+d)%items.length;selectPose();}
+function cycle(d:number){item.selectedIndex=(item.selectedIndex+equipmentIds.length+d)%equipmentIds.length;selectPose();}
 $('prev').onclick=()=>cycle(-1);$('next').onclick=()=>cycle(1);
 const panel=document.querySelector('aside')!;
 function toggle(){panel.hidden=!panel.hidden;$('reveal').hidden=!panel.hidden;}

@@ -114,6 +114,13 @@ export class Warcamp {
       g.audio.uiClick();
       this.act(el.dataset.camp!);
     });
+    this.root.addEventListener('change',e=>{
+      const el=e.target;
+      if(el instanceof HTMLSelectElement && el.hasAttribute('data-rack-family')){
+        this.act('fit:rack-family-'+el.value);
+        $('panel').querySelector<HTMLSelectElement>('[data-rack-family]')?.focus({preventScroll:true});
+      }
+    },{signal});
     canvas.addEventListener('pointerdown',e=>{
       if(this.page||g.ui.modalOpen)return;
       if(this.hidden&&g.touch){this.hidden=false;return}

@@ -1,11 +1,14 @@
 import { BufferGeometry, Group, Mesh, Quaternion, Vector3 } from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Soldier } from '../sim/Soldier';
 import type { RigInput } from './SoldierRig';
+import { arsenalItem, type ArsenalItem } from '../core/Arsenal';
+import { CLASSES } from '../config';
 import { clamp, damp, smoothstep } from '../core/math';
 import { GeoAcc } from '../world/Geo';
 import { FIGURE } from './creatures/Figure';
 import { CLASS_CHARACTER } from './creatures/Species';
-import { gear as buildTool } from './viewmodel/Equipment';
+import { buildModel, gear as buildTool } from './viewmodel/Equipment';
 import { metres } from './viewmodel/Tailoring';
 import { presentation, type Item } from './viewmodel/Poses';
 
@@ -61,6 +64,19 @@ export class InteractionPose {
   private swapAt=-Infinity;
   private work=0;
   private brace=0;
+  private readonly arms=new Map<string,BufferGeometry>();
+  constructor(private finish?:number[]){}
+  /** The third-person batch has a single mesh per held item. Bake the moving
+   * piece into it once per equipped design and keep this cache on the rig. */
+  private arm(item:ArsenalItem){
+    let geometry=this.arms.get(item.id);
+    if(!geometry){
+      const {mesh,mag}=buildModel(item.base,undefined,this.finish,item.id===item.base?undefined:item);
+      geometry=mag?mergeGeometries([mesh.geometry,mag.geometry.translate(...mag.position.toArray())]):mesh.geometry;
+      this.arms.set(item.id,geometry);
+    }
+    return geometry;
+  }
   inspect(t:number) { this.inspectAt=t; }
   door(t:number, x:number, y:number, z:number) { this.doorAt=t; this.handle.set(x,y,z); }
 
@@ -71,6 +87,20 @@ export class InteractionPose {
     if(gear.geometry!==this.equipped)this.regular=gear.geometry;
     if(this.regular)gear.geometry=this.regular;
     this.equipped=undefined;
+    const selected=s.slot?.def.id;
+    const entry=selected&&!s.treatT?arsenalItem(selected):undefined;
+    // Leave the regular class pose and the crowd's shared meshes intact.
+    const arm=entry&&(entry.id!==entry.base||s.isPlayer&&entry.id!==CLASSES[s.cls].slots[0])?entry:undefined;
+    if(arm){
+      this.equipped=gear.geometry=this.arm(arm);
+      if(arm.family==='melee'){
+        const age=t-s.lastShotT;
+        const arc=age>0&&age<.39?smoothstep(0,.12,age)-smoothstep(.15,.39,age):0;
+        gear.rotation.x-=.57+arc*.9;
+        gear.rotation.y+=arc*.72;
+        gear.position.x-=arc*.19;
+      }
+    }
     const seated=!!ride && s.state==='alive';
     const speed=ride?.speed??0;
     this.rideLean=damp(this.rideLean,seated?clamp((speed-this.lastSpeed)/Math.max(dt,.001)*.006,-.115,.09):0,10,dt);
@@ -131,7 +161,9 @@ export class InteractionPose {
       left.lerp(local(target.set(dx*c-dz*sn-.17,point.y-s.pos.y+.053,z),hips,spine),k);
       return;
     }
-    if(I.reviving||s.airborne||I.prone>.08)return;
+    // Keep the same shoulder reach and hand targets through an ordinary
+    // jump. Only the vault above transfers a hand to world support.
+    if(I.reviving||s.vaulting||I.prone>.08)return;
     const kind=s.slot.def.kind;
     const active=s.treatT>0||I.using;
     const id=s.treatT>0?'bandage':kind==='gun'?undefined:kind;
@@ -155,8 +187,8 @@ export class InteractionPose {
       gear.rotation.y+=look*.51;
       gear.rotation.z+=look*.38-swap*.34;
       gear.updateMatrix();
-      if(id){
-        const grips=presentation(id);
+      if(id||arm){
+        const grips=presentation(id??arm!.id);
         right.set(...grips.right.at).applyMatrix4(gear.matrix);
         if(grips.left)left.set(...grips.left.at).applyMatrix4(gear.matrix);
         else left.set(-.194,.15,-.24);
@@ -168,6 +200,7 @@ export class InteractionPose {
         fit(s,gear,hands,true);
       }
     }
+    if(s.airborne)return;
     const touch=(t-this.doorAt)/.39;
     if(touch>=0&&touch<1){
       const dx=this.handle.x-s.pos.x,dz=this.handle.z-s.pos.z;

@@ -1,5 +1,5 @@
 import { Vector3 } from 'three/webgpu';
-import { kitFor } from '../core/Kits';
+import { kitFor, kitSlots } from '../core/Kits';
 import { Gait } from './Gait';
 import { CLASSES, WEAPONS, type ClassId, type WeaponDef, MEDICAL } from '../config';
 import type { AIBrain } from './AI';
@@ -120,12 +120,13 @@ export class Soldier {
     this.equip();
   }
 
-  equip() {
+  equip(hunting=false) {
     const c = CLASSES[this.cls];
     const kit=kitFor(this.cls,this.kit);
     this.kit=kit.id;
-    if(this.slots[this.preferredSlot]?.def.id!==kit.slots[this.preferredSlot])this.preferredSlot=0;
-    this.slots = kit.slots.map((id) => {
+    const slots=kitSlots(kit,hunting);
+    if(this.slots[this.preferredSlot]?.def.id!==slots[this.preferredSlot])this.preferredSlot=0;
+    this.slots = slots.map((id) => {
       const def = WEAPONS[id];
       const old = this.slots.find((q) => q.def === def);
       return { def, ammo: def.kind === 'grenade' ? c.grenades : def.mag, reserve: def.reserve, mode: old ? old.mode : 0 };

@@ -1,4 +1,5 @@
 import type { Game } from '../Game';
+import { arsenalItem } from '../core/Arsenal';
 
 /**
  * Phone and tablet controls, landscape only.
@@ -383,6 +384,8 @@ export class TouchControls {
       label('crouch',p?.vehicle ? 'CAMERA' : 'CROUCH');
     }
     const reload=this.btns.get('reload')!, zoom=mode==='foot' && p?.slot.def.kind==='optic';
+    const melee=mode==='foot' && p && arsenalItem(p.slot.def.id)?.family==='melee';
+    this.btns.get('aim')!.style.display=reload.style.display=melee?'none':'';
     const caption=zoom?'ZOOM':'RELOAD';
     if (reload.getAttribute('aria-label')!==caption) {
       reload.setAttribute('aria-label',caption);

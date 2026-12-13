@@ -61,7 +61,7 @@ export function quick(g:Game) {
     button('map','Camp map','Track or travel','scenario'),
     button('social','Camp residents','Find someone · T','catalog'),
     button('barracks','Characters',hero(g.choice.cls).name,'custom'),
-    button('armory','Loadouts',CLASSES[g.choice.cls].name,'battle'),
+    button('armory','Armory','Loadouts · '+CLASSES[g.choice.cls].name,'battle'),
     button('tailor','Tailor','Customize','custom'),
     button('market','Inventory','Quartermaster','catalog'),
     button('training','Practice','Training grounds','training'),

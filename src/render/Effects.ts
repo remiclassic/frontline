@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { arsenalItem } from '../core/Arsenal';
 import { UNIT } from '../world/Geo';
 import { WATER_Y, MAP } from '../world/Layout';
 import type { Smoker } from '../world/WorldBuilder';
@@ -17,6 +18,7 @@ const Z = new THREE.Vector3(0, 0, 1);
 
 interface Shot {
   s: Soldier; cannon: boolean; type: string; mat: number;
+  def?: { id:string } | null; pulseRadius?: number; ends?: THREE.Vector3[];
   ox: number; oy: number; oz: number; ex: number; ey: number; ez: number;
   nx: number; ny: number; nz: number;
 }
@@ -130,6 +132,9 @@ export class Effects {
       }
     });
     m.ev.on('smoke', (c: { x: number; y: number; z: number }) => { for (let i = 0; i < this.n(10); i++) this.spawn(c.x + rnd(1), c.y - 1, c.z + rnd(1), rnd(3), 1 + Math.random() * 2, rnd(3), 2.5, 1.5, 5, 0xdfe2e0, 0xb9bdbb, -0.1, 1.2); });
+    m.ev.on('swing', (e: Shot) => {
+      if (e.type !== 'none' && !this.far(e.ex, e.ez, 32)) this.sparks(e.ex, e.ey, e.ez, e.nx, e.ny, e.nz, 4);
+    });
     m.ev.on('shot', (e: Shot) => {
       // The player's pose is evaluated later in this frame. Keep the simulation hit intact.
       if (e.s === m.player && !e.s.vehicle && !e.cannon) this.playerShot = e;
@@ -181,17 +186,21 @@ export class Effects {
 
   private onShot(e: Shot) {
     const s: Soldier = e.s;
+    const item = e.def && arsenalItem(e.def.id);
+    const magic = item && (item.family === 'hunt' || item.family === 'launcher');
     let mx = e.ox, my = e.oy, mz = e.oz;
     const isPlayerFoot = s.isPlayer && !s.vehicle;
     if (isPlayerFoot && this.playerMuzzle?.(this.v)) {
       mx = this.v.x; my = this.v.y; mz = this.v.z;
       const rx = Math.cos(s.yaw), rz = -Math.sin(s.yaw);
-      this.spawn(mx + Math.sin(s.yaw) * 0.45 + rx * 0.06, my - 0.02, mz + Math.cos(s.yaw) * 0.45 + rz * 0.06, rx * (2 + Math.random()), 1.6 + Math.random(), rz * (2 + Math.random()), 0.7, 0.035, 0.03, 0xd9b45a, 0xa8853a, 12, 0.4);
+      if (magic) this.spawn(mx, my, mz, 0, .28, 0, .14, .12, .025, 0xfff8cd, item.color, 0, 0, 2);
+      else this.spawn(mx + Math.sin(s.yaw) * 0.45 + rx * 0.06, my - 0.02, mz + Math.cos(s.yaw) * 0.45 + rz * 0.06, rx * (2 + Math.random()), 1.6 + Math.random(), rz * (2 + Math.random()), 0.7, 0.035, 0.03, 0xd9b45a, 0xa8853a, 12, 0.4);
     } else if (!isPlayerFoot && !e.cannon) {
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
       mx = s.pos.x + fx * 0.95 + Math.cos(s.yaw) * 0.1; my = s.pos.y + s.eye - 0.22 + Math.sin(s.pitch) * 0.9; mz = s.pos.z + fz * 0.95 - Math.sin(s.yaw) * 0.1;
     }
-    this.tracer(mx, my, mz, e.ex, e.ey, e.ez, e.cannon ? 0.09 : 0.03);
+    this.tracer(mx, my, mz, e.ex, e.ey, e.ez, e.cannon ? 0.09 : magic ? .06 : .03);
+    if (e.ends) for (const p of e.ends) this.tracer(mx, my, mz, p.x, p.y, p.z, .017);
     const near = !this.far(mx, mz, 220);
     if (near && !isPlayerFoot) {
       this.spawn(mx, my, mz, 0, 0, 0, 0.055, e.cannon ? 1.6 : 0.42, e.cannon ? 0.8 : 0.2, 0xfff2b8, 0xffb24a, 0, 0, 3.5);
@@ -200,10 +209,20 @@ export class Effects {
     }
     if (isPlayerFoot || e.cannon && s.isPlayer || !this.far(mx, mz, 26)) {
       this.muzzleLight.position.set(mx, my + 0.1, mz);
+      this.muzzleLight.color.setHex(magic ? item.color : 0xffc880);
       this.muzzleLight.intensity = e.cannon ? 60 : 16;
     }
     if (e.type === 'none' || e.cannon || this.far(e.ex, e.ez, 170)) return;
     const x = e.ex + e.nx * 0.05, y = e.ey + e.ny * 0.05, z = e.ez + e.nz * 0.05;
+    if (magic) {
+      const n = this.n(e.pulseRadius ? 32 : 7), speed = (e.pulseRadius ?? 0) / .32 || 2.3;
+      for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n;
+        this.spawn(x, y, z, Math.cos(a) * speed, e.pulseRadius ? .55 : rnd(2), Math.sin(a) * speed,
+          .32, e.pulseRadius ? .24 : .12, .04, 0xfffbd7, item.color, 0, 0, 2.8);
+      }
+      return;
+    }
     if (e.type === 'ground') {
       for (let i = 0; i < this.n(4); i++) this.spawn(x, y, z, rnd(1.6), 1.5 + Math.random() * 2, rnd(1.6), 0.5 + Math.random() * 0.3, 0.12, 0.36, this.dirt, this.dirt2, 5, 2.5);
       this.spawn(x, y, z, rnd(0.4), 0.7, rnd(0.4), 0.9, 0.25, 0.9, this.dirt, this.dirt2, -0.1, 2);

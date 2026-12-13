@@ -1,6 +1,7 @@
 import { describe,expect,it } from 'vitest';
 import * as T from 'three/webgpu';
 import { WEAPONS } from '../src/config';
+import { arsenal, arsenalItem } from '../src/core/Arsenal';
 import { Preview,clips } from '../src/dev/ViewmodelPreview';
 import { items,presentation } from '../src/render/viewmodel/Poses';
 import { wardrobe } from '../src/render/viewmodel/Tailoring';
@@ -9,8 +10,30 @@ import type { CharacterId } from '../src/render/creatures/Fox';
 const cast=Object.keys(wardrobe) as CharacterId[];
 describe('first-person equipment',()=>{
   it('covers the playable library, dressing and all eight sleeves',()=>{
-    expect([...items].sort()).toEqual([...Object.keys(WEAPONS),'bandage'].sort());
+    const profiles=Object.keys(WEAPONS).map(id=>arsenalItem(id)?.base??id);
+    expect([...items].sort()).toEqual([...new Set([...profiles,'bandage'])].sort());
     expect(new Set(cast.map(id=>wardrobe[id].cloth)).size).toBe(8);
+  });
+  it('displays each arsenal entry, sharing only the intended pose and material',()=>{
+    const preview=new Preview(), vm=preview.model;
+    expect(Object.keys(vm.models)).toHaveLength(items.length);
+    for(const item of arsenal){
+      preview.player.slots[0].def=WEAPONS[item.id];
+      preview.tick(1/60);
+      const model=vm.modelFor(item.id);
+      expect(vm.cur).toBe(item.id);
+      expect(model.mesh.visible).toBe(true);
+      expect(model.base).toBe(item.base);
+      expect(model.melee).toBe(item.family==='melee');
+      expect(model.mesh.matrixWorld.elements.every(Number.isFinite)).toBe(true);
+      model.mesh.geometry.computeBoundingBox();
+      const bounds=model.mesh.geometry.boundingBox!;
+      expect(bounds.isEmpty()).toBe(false);
+      expect(bounds.min.toArray().concat(bounds.max.toArray()).every(Number.isFinite)).toBe(true);
+      expect(vm.modelFor(item.id)).toBe(model);
+    }
+    expect(new Set(arsenal.map(a=>vm.modelFor(a.id).mesh)).size).toBe(arsenal.length);
+    vm.dispose();
   });
   it('anchors all fingers, wrists and hands for every combination and screen format',()=>{
     const d=new Preview(),vm=d.model;
