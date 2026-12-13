@@ -12,9 +12,10 @@ import type { CharacterId } from '../render/creatures/Fox';
 import { Soldier } from '../sim/Soldier';
 import { GeoAcc, UNIT, release, sharedMat } from '../world/Geo';
 import { Mantle, brushFur } from './Mantle';
+import { costume } from './Costume';
 import { shade } from '../render/creatures/Sculpt';
 
-export type Emote = 'idle' | 'wave' | 'cheer' | 'point' | 'sit' | 'carry';
+export type Emote = 'idle' | 'wave' | 'cheer' | 'point' | 'sit' | 'carry' | 'study' | 'tinker';
 
 // Backlit wool and fur catch the sun at grazing angles. Keep this material
 // local to the hero and fade the golden scatter at dusk and in storms.
@@ -26,6 +27,11 @@ const velvet=smoothstep(.12,.31,vertexColor().r.sub(vertexColor().g.mul(3)));
 heroCloth.emissiveNode=LOOK.sunCol.mul(glint).mul(edge).mul(vec3(.61,.36,.12))
   .mul(vec3(1).sub(velvet.mul(vec3(.57,.91,.96))))
   .add(vertexColor().rgb.mul(LOOK.night.mul(-.067).add(.144)));
+
+// A warm bounce keeps expressions readable inside the shaded stalls.
+const face=sharedMat.clone();
+face.emissiveNode=vertexColor().rgb.mul(vec3(.39,.35,.32)).mul(LOOK.night.mul(-.62).add(1))
+  .add(LOOK.sunCol.mul(glint).mul(edge).mul(vec3(.25,.13,.052)));
 
 /** The match rig provides locomotion, faces, cloth and tail physics. The
  * off-duty hand and seat poses stay entirely in the social scene. */
@@ -41,6 +47,8 @@ export class CampRig extends CharacterRig {
   private yaw = 0;
   private dye?:number[];
   private level=0;
+  private ornament?:THREE.Mesh;
+  private capEars:{ear:THREE.Object3D,rest:THREE.Vector3,height:number}[]=[];
   constructor(s:Soldier,look:Look|null,hero:boolean,preview=false) {
     super(s,look,'nwc');
     // Locate the existing bones by their shared cached pieces. The
@@ -48,6 +56,10 @@ export class CampRig extends CharacterRig {
     const kit=characterKit(this.character,0,'nwc',false,look);
     this.cloth=this.spine.children.find(m=>(m as THREE.Mesh).geometry===kit.cape[0]);
     this.brush=this.hips.children.find(m=>(m as THREE.Mesh).geometry===kit.tail[0]);
+    if(!hero && this.character==='fox')for(const ear of this.head.children) {
+      if(ear instanceof THREE.Mesh && kit.ears.includes(ear.geometry))
+        this.capEars.push({ear,rest:ear.position.clone(),height:ear.scale.y});
+    }
     if(hero && this.character==='fox') {
       this.head.add(new THREE.Mesh(brushFur(),sharedMat));
       this.stance=.089;
@@ -61,6 +73,9 @@ export class CampRig extends CharacterRig {
     if(hero&&!preview)this.root.traverse(o=>{
       if(o instanceof THREE.Mesh && o.material===sharedMat)o.material=heroCloth;
     });
+    if(!preview)this.head.traverse(o=>{
+      if(o instanceof THREE.Mesh)o.material=face;
+    });
     if(hero && !preview) {
       this.addFootprints();
       for(let i=0;i<2;i++) {
@@ -70,6 +85,29 @@ export class CampRig extends CharacterRig {
         this.root.add(shade);
       }
     }
+  }
+  costume(role:string) {
+    if(this.ornament) {
+      this.ornament.removeFromParent();
+      release(this.ornament);
+      this.ornament=undefined;
+    }
+    const piece=costume(role,this.character);
+    // Ears poke through the cap and keep the rig's independent flicks.
+    // Raise their sockets clear of the brim even when seen from below.
+    for(const {ear,rest,height} of this.capEars) {
+      ear.position.copy(rest);
+      ear.scale.y=height;
+      if(piece?.onHead) {
+        ear.position.y+=.048;
+        ear.position.z-=.024;
+        ear.scale.y*=1.1;
+      }
+    }
+    if(!piece)return;
+    const mesh=this.ornament=new THREE.Mesh(piece.geometry,sharedMat);
+    mesh.name=role;
+    (piece.onHead?this.head:this.spine).add(mesh);
   }
   private addFootprints() {
     for(let i=0;i<2;i++) {
@@ -110,6 +148,8 @@ export class CampRig extends CharacterRig {
     const f = FIGURE[this.character];
     this.gun.visible = false;
     const sitting = action === 'sit';
+    const working=action==='study'||action==='tinker';
+    if(working)this.head.rotation.x-=.32;
     this.sitting = damp(this.sitting, Number(sitting), 10, dt);
     this.gesture = damp(this.gesture, Number(!sitting && action !== 'idle'), 16, dt);
     this.hips.position.y *= 1 - (bench?.85:.76) * this.sitting;
@@ -158,10 +198,15 @@ export class CampRig extends CharacterRig {
         hand.lerp(this.target.set(sign * (.39 + .12 * Math.sin(t * 11)), .87, -.17), this.gesture);
       } else if (i && action === 'point') {
         hand.lerp(this.target.set(.21, .52, -.64), this.gesture);
-      } else if (action === 'carry') {
-        // The crate is attached to the root, so undo torso twist and
-        // step bounce before reaching for the handles in spine space.
-        this.target.set(sign*.31,1.125,-.448).sub(this.hips.position)
+      } else if (action === 'carry'||working) {
+        // The parcel, dispatch and wheel are attached to the actor root.
+        // Undo torso twist and step bounce before solving for each hand.
+        if(action==='study')this.target.set(sign*.19,1.26,-.411);
+        else if(action==='tinker'){
+          const tilt=i&&!reduced?Math.sin(t*8)*.051:0;
+          this.target.set(sign*.13,1.19+tilt,-.389+tilt*.46);
+        }else this.target.set(sign*.31,1.125,-.448);
+        this.target.sub(this.hips.position)
           .applyQuaternion(inverse.copy(this.hips.quaternion).invert())
           .applyQuaternion(inverse.copy(this.spine.quaternion).invert());
         hand.copy(this.target);
@@ -313,8 +358,10 @@ export class CampActor {
 
   emote(name: Emote) {
     this.action = name;
-    this.until = name === 'sit' || name === 'carry' ? Infinity : this.t + 2.25;
+    this.until = name === 'sit' || name === 'carry' ? Infinity : this.t + (name==='study'||name==='tinker'?4:2.25);
   }
+
+  costume(role:string) { this.rig.costume(role); }
 
   private ground = (x: number, z: number) => Math.max(this.game.terrain.heightAt(x,z),
     this.game.col.groundTop(x,z,this.soldier.pos.y,.22));

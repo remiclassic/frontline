@@ -70,23 +70,31 @@ export class Conversations {
   }
   get target(){return this.step>0&&this.step<steps.length?steps[this.step][0]:''}
   get complete(){return this.step===steps.length}
+  private offer(p:Person){
+    const next=steps[this.step];
+    return next&&p.place===next[0]&&p.name===site(next[0]).host?next:undefined;
+  }
   respond(action:string){
-    const p=this.person!;
+    const p=this.person;
+    if(!p)return;
     if(action==='ask')this.answer=p.reply;
-    if(action==='post'&&p.name===site(steps[this.step]?.[0])?.host){
-      this.answer=steps[this.step++][2];
+    const next=this.offer(p);
+    if(action==='post'&&next){
+      this.answer=next[2];
+      this.step++;
       try{localStorage.setItem(errandKey,JSON.stringify(this.step))}catch{this.answer+=' Progress lasts for this visit.'}
     }
   }
   panel(){
-    const p=this.person!,next=steps[this.step],place=site(p.place);
-    const offer=next&&p.name===site(next[0]).host;
+    const p=this.person;
+    if(!p)return '';
+    const next=this.offer(p),place=site(p.place);
     return `<div class="wc-kicker">${p.role}</div><blockquote>“${this.answer}”</blockquote>`+
-      (offer?button('reply:post',next[1],'Crown courier · '+(this.step+1)+' / 4','scenario',true):'')+
+      (next?button('reply:post',next[1],'Crown courier · '+(this.step+1)+' / '+steps.length,'scenario',true):'')+
       grid(button('reply:ask',p.question),button('greet','Wave goodbye'),
-        button(place.id,place.name,'Open now','play',!offer),
+        button(place.id,place.name,'Open now','play',!next),
         button('track:'+place.id,'Show me the way','Follow the marker','scenario'))+
-      (this.target?button('track:'+this.target,'Continue delivery',site(this.target).host+' · '+site(this.target).name,'record',true):'')+
+      (this.target&&!next?button('track:'+this.target,'Continue delivery',site(this.target).host+' · '+site(this.target).name,'record',true):'')+
       (this.complete?'<p>◆ Crown Courier · Dispatch delivered</p>':'');
   }
 }

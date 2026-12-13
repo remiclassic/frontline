@@ -110,6 +110,7 @@ export class Game {
   state: GameState = 'loading';
   camp?: Warcamp;
   private useCamp = false;
+  get returnsToCamp() { return this.useCamp; }
   choice = { team: 0, cls: 'rifleman' as ClassId, spawn: 'hq' };
   career = new Career();
   /** training facility: saved completion, the drill in progress and its bookkeeping */

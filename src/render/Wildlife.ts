@@ -77,7 +77,7 @@ export class Wildlife {
     tri(wing,[0,0,-.12],[.43,.072,-.08],[0,0,.21],0xffffff);
     tri(wing,[.43,.072,-.08],[.84,.008,.15],[.32,.04,.112],0xffffff);
     tri(wing,[0,0,.21],[.43,.072,-.08],[.32,.04,.112],0xffffff);
-    this.wings=pool(wing.build(),112,this.wingMat);
+    this.wings=pool(wing.build(),MAP.id==='warcamp'?126:112,this.wingMat);
     this.flutter=pool(UNIT.ico,128,this.wingMat);
     const fires=lamps.filter(l=>l.fire).length;
     this.motes=pool(UNIT.ico,Math.max(112,72+18*fires),this.sparks);
@@ -154,6 +154,12 @@ export class Wildlife {
         const beat=Math.sin(6*t+j*3.2)*.51*Math.max(.12,Math.cos(.71*t+j));
         for(const s of [-1,1])instance(this.wings,x,y,z,.83,.9,.85,Math.PI-a+(s===1?0:Math.PI),beat+s*.19,MAP.terrain.coast?0xece7d5:0x443541);
       }
+    }
+    if(animals && detail && night<.7 && MAP.id==='warcamp')for(let j=0;j<7;j++){
+      const a=t*.072-j*.086, dist=23+(j%2?j:-j)*.77;
+      const x=6+dist*Math.cos(a),z=-48+dist*Math.sin(a),y=31.7+Math.sin(t*.85+j)+j*.32;
+      const beat=Math.sin(6*t+j*3.1)*.57*Math.max(.07,Math.cos(.74*t+j));
+      for(const s of [-1,1])instance(this.wings,x,y,z,1.28,1.4,1.25,Math.PI-a+(s===1?0:Math.PI),beat+s*.21,0xffebbe);
     }
     if(animals && detail)for(const h of this.field) {
       if(!near(h.x,h.z,36))continue;

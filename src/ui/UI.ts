@@ -184,6 +184,10 @@ export class UI {
 
   constructor(private game: Game) {
     this.root.innerHTML = TEMPLATE;
+    if (game.returnsToCamp) {
+      this.root.querySelector('[data-act="dep-menu"]')!.textContent = 'WARCAMP';
+      this.root.querySelector('[data-act="quit"]')!.textContent = 'RETURN TO WARCAMP';
+    }
     this.depMap = new MapView($<HTMLCanvasElement>('depMap'), game.mapBase);
     this.bigMap = new MapView($<HTMLCanvasElement>('bigMap'), game.mapBase);
     this.depMap.onPick = (kind, key) => { if (kind === 'spawn') { game.choice.spawn = key; game.audio.uiClick(); this.slow = 0; } };
@@ -991,7 +995,7 @@ export class UI {
       ${this.game.operation||this.game.expedition?'<div class="xp">'+esc(campfire(m))+'</div>':''}
       ${this.highlights.frames.length?'<button class="ghost" data-act="highlights">WATCH MAP REPLAY</button>':''}
       ${this.ops.resultsBlock(m)}<div class="rsb" id="resSb"></div>
-      <div class="acts">${this.game.rotation?'<button class="btn primary" data-act="nextRound">NEXT BATTLE</button>':''}<button class="btn primary" data-act="${this.game.expedition?'realm-return':'again'}">${this.game.expedition?(this.game.realmSaved?'RETURN TO KINGDOM':'UNSAVED · CHECK SLOT'):this.game.operation ? 'REPLAY' : 'PLAY AGAIN'}</button><button class="btn" data-act="menu">MAIN MENU</button></div>`;
+      <div class="acts">${this.game.rotation?'<button class="btn primary" data-act="nextRound">NEXT BATTLE</button>':''}<button class="btn primary" data-act="${this.game.expedition?'realm-return':'again'}">${this.game.expedition?(this.game.realmSaved?'RETURN TO KINGDOM':'UNSAVED · CHECK SLOT'):this.game.operation ? 'REPLAY' : 'PLAY AGAIN'}</button><button class="btn" data-act="menu">${this.game.returnsToCamp?'RETURN TO WARCAMP':'MAIN MENU'}</button></div>`;
     if (this.game.touch) {
       const results = $('results'), recap = document.createElement('div');
       recap.className = 'recap';

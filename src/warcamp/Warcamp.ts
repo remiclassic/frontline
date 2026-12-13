@@ -146,6 +146,7 @@ export class Warcamp {
     this.close();
   }
   private talk(person:Person) {
+    if(this.tracking===person.name)this.tracking='';
     this.conversations.begin(person);
     this.open('talk');
   }
@@ -250,9 +251,22 @@ export class Warcamp {
         b('track:'+(this.conversations.target||'gate'),'Crown courier','Talk to '+site(this.conversations.target||'gate').host,'record'));break;
       case 'infirmary':body=grid(b('drill:medic','Medic lesson'),b('drill:firstaid','First aid'));break;
       case 'workshop':body=grid(b('drill:engineer','Engineer lesson'),b('drill:logistics','Logistics'));break;
-      case 'tavern':case 'fire':body=grid(b('emote:wave','Wave'),b('emote:cheer','Celebrate'),b('emote:point','Point'),b('emote:sit','Sit'),b('social','Friends & squad'),b('dice','Roll against Pip'))+'<p id="wc-dice" role="status">Two dice each. High roll wins.</p>';break;
-      case 'social':title='Social camp';body='<p>Local preview · Camp residents are NPCs. Online services unavailable.</p>'+grid(b('emote:wave','Wave'),b('emote:cheer','Celebrate'),b('tavern','Visit the tavern'));break;
-      case 'gate':body='<p>Move with WASD, hold Shift to run. Click the scene to look around or use the arrow keys. V changes perspective. Use E at a station. Press M to find a destination or Q for shortcuts.</p>'+grid(b('track:barracks','Find the barracks'),b('modal:howto','Field manual'),b('modal:settings','Settings'),b('map','Camp map'));break;
+      case 'tavern':case 'fire':body=grid(b('emote:wave','Wave'),b('emote:cheer','Celebrate'),b('emote:point','Point'),b('emote:sit','Sit'),b('social','Camp residents'),b('dice','Roll against Pip'))+'<p id="wc-dice" role="status">Two dice each. High roll wins.</p>';break;
+      case 'social':{
+        title='Camp residents';
+        const people=this.residents.people;
+        const atPost=(p:Person)=>site(p.place).host===p.name;
+        const find=(p:Person)=>b('track:'+p.name,p.name,atPost(p)?site(p.place).name:p.role,'scenario');
+        const use=g.touch?'tap a nearby character':g.input.padActive?'face them and press Y':'click a nearby character or face them and press '+keyName(g.settings.data.binds.KeyE??'KeyE');
+        body='<p>Choose a name to follow their marker. To talk, '+use+'.</p>'+
+          (this.tracking?b('track:','Clear marker'):'')+
+          (!this.conversations.complete?b('track:'+site(this.conversations.target||'gate').host,'Crown courier','Speak to '+site(this.conversations.target||'gate').host,'record',true):'')+
+          '<h3>Station hosts</h3>'+grid(...people.filter(atPost).map(find))+
+          '<h3>Around camp</h3>'+grid(...people.filter(p=>!atPost(p)).map(find))+
+          '<h3>Gestures</h3>'+grid(b('emote:wave','Wave'),b('emote:cheer','Celebrate'));
+        break;
+      }
+      case 'gate':body='<p>Move with WASD, hold Shift to run. Click the scene to look around or use the arrow keys. V changes perspective. Press E to talk or use a station, T to find a resident, M for the map and Q for shortcuts.</p>'+grid(b('track:barracks','Find the barracks'),b('social','Camp residents'),b('modal:howto','Field manual'),b('modal:settings','Settings'),b('map','Camp map'));break;
     }
     if(p)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;
     $('hud').hidden=true;
@@ -303,7 +317,11 @@ export class Warcamp {
     else if(code==='KeyB')this.open('barracks');
     else if(code==='KeyI')this.open('armory');
     else if(code==='KeyT')this.open('social');
-    else if(code==='KeyH')w.emote('wave');
+    else if(code==='KeyH'){
+      w.emote('wave');
+      const who=this.residents.wave(w);
+      if(who)this.message(who+' waves back');
+    }
     else if(code==='Enter')w.skip();
     return true;
   }
@@ -314,19 +332,24 @@ export class Warcamp {
     use.hidden=(!near&&!person)||w.intro;
     const label=(code:string)=>keyName(g.settings.data.binds[code]??code);
     if(near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${person?'Talk to '+person.name:near!.name}`);
-    const p=site(this.tracking);
+    const station=site(this.tracking);
+    const p=station??this.residents.locate(this.tracking);
     way.hidden=!p;
     if(p) {
       const {angle,metres}=marker(w.x,w.z,w.yaw,p);
-      way.innerHTML=`<i style="transform:rotate(${angle}rad)">↑</i>${p.name} · ${metres} m`;
-      if(near===p)this.tracking='';
+      const name=station?.name??this.tracking;
+      way.dataset.camp=station?'map':'social';
+      if(!way.firstElementChild)way.innerHTML='<i>↑</i><span></span>';
+      (way.firstElementChild as HTMLElement).style.transform=`rotate(${angle}rad)`;
+      text(way.lastElementChild as HTMLElement,`${name} · ${metres} m`);
+      if(station&&near===station)this.tracking='';
     }
     const tips=$('tips');
     if(w.intro) {
       if(!tips.firstElementChild)tips.innerHTML=button('skip','Skip arrival');
     } else {
       const hint=g.touch?'Left stick to walk · Drag to look':inp.padActive?'Left stick to walk · Y use · B view · Start menu':
-        `${['KeyW','KeyA','KeyS','KeyD'].map(label).join('')} move   ·   ${inp.active?'Esc release':'Click to look'}   ·   ${label('KeyV')} view   ·   ${label('KeyE')} use`;
+        `${['KeyW','KeyA','KeyS','KeyD'].map(label).join('')} move   ·   ${inp.active?'Esc release':'Click to look'}   ·   ${label('KeyV')} view   ·   ${label('KeyE')} talk / use`;
       text(tips,g.settings.data.hints&&!g.settings.data.hudLean&&this.elapsed<9&&!near&&!person?hint:'');
     }
   }

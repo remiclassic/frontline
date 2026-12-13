@@ -1,0 +1,160 @@
+{
+  "errors": [],
+  "camp": {
+    "backend": "WebGPU",
+    "gpu": "nvidia lovelace",
+    "quality": "high",
+    "resolution": [
+      1366,
+      768
+    ],
+    "meanMs": 7.49,
+    "p95Ms": 12.5,
+    "draws": 442.16,
+    "triangles": 867862.93,
+    "heapMB": 128.38173007965088,
+    "attributes": 1140,
+    "attributesSize": 50536708,
+    "geometries": 249,
+    "indexAttributes": 16,
+    "indexAttributesSize": 19752,
+    "indirectStorageAttributes": 0,
+    "indirectStorageAttributesSize": 0,
+    "programs": 100,
+    "programsSize": 727607,
+    "readbackBuffers": 0,
+    "readbackBuffersSize": 0,
+    "renderTargets": 15,
+    "storageAttributes": 0,
+    "storageAttributesSize": 0,
+    "textures": 25,
+    "texturesSize": 76799721,
+    "uniformBuffers": 1184,
+    "uniformBuffersSize": 277120,
+    "total": 128360908
+  },
+  "people": [
+    {
+      "name": "Marshal Rowan",
+      "place": "command"
+    },
+    {
+      "name": "Burr the smith",
+      "place": "armory"
+    },
+    {
+      "name": "Captain Briar",
+      "place": "training"
+    },
+    {
+      "name": "Sergeant Hazel",
+      "place": "barracks"
+    },
+    {
+      "name": "Needle",
+      "place": "tailor"
+    },
+    {
+      "name": "Cog",
+      "place": "motor"
+    },
+    {
+      "name": "Pip",
+      "place": "tavern"
+    },
+    {
+      "name": "Archivist Elm",
+      "place": "hall"
+    },
+    {
+      "name": "Fern",
+      "place": "market"
+    },
+    {
+      "name": "Duty officer",
+      "place": "board"
+    },
+    {
+      "name": "Sage",
+      "place": "infirmary"
+    },
+    {
+      "name": "Ash",
+      "place": "workshop"
+    },
+    {
+      "name": "Lieutenant Reed",
+      "place": "gate"
+    },
+    {
+      "name": "Flint",
+      "place": "command"
+    },
+    {
+      "name": "Moss",
+      "place": "barracks"
+    },
+    {
+      "name": "Juniper",
+      "place": "hall"
+    },
+    {
+      "name": "Cedar",
+      "place": "board"
+    },
+    {
+      "name": "Filbert",
+      "place": "fire"
+    },
+    {
+      "name": "Fennel",
+      "place": "infirmary"
+    },
+    {
+      "name": "Alder",
+      "place": "tavern"
+    },
+    {
+      "name": "Iris",
+      "place": "workshop"
+    },
+    {
+      "name": "Berry",
+      "place": "tavern"
+    },
+    {
+      "name": "Rusk",
+      "place": "motor"
+    },
+    {
+      "name": "Yew",
+      "place": "training"
+    },
+    {
+      "name": "Sorrel",
+      "place": "infirmary"
+    },
+    {
+      "name": "Sunny",
+      "place": "board"
+    },
+    {
+      "name": "Tuck",
+      "place": "market"
+    },
+    {
+      "name": "Bryn",
+      "place": "command"
+    },
+    {
+      "name": "Lin",
+      "place": "armory"
+    },
+    {
+      "name": "Mallow",
+      "place": "hall"
+    }
+  ],
+  "waveBack": true,
+  "controllerTalk": true
+}

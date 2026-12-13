@@ -15,22 +15,22 @@ function cumuluses(){
   const rng=mulberry32(732);
   const p:number[]=[],c:number[]=[];
   const hull=new THREE.IcosahedronGeometry(1,1), verts=hull.getAttribute('position');
-  const masses=[[-56,.274,.31,.22],[-40,.342,.14,.13],[-27,.394,.325,.305],
-    [-14,.54,.24,.18],[3,.585,.3,.108],[27,.402,.31,.295],[43,.313,.19,.087],[54,.292,.33,.2]];
+  const masses=[[-56,.282,.31,.22],[-40,.342,.18,.13],[-27,.374,.345,.215],
+    [-14,.55,.24,.18],[3,.61,.28,.108],[29,.393,.31,.218],[43,.313,.19,.087],[54,.292,.33,.2]];
   for(let k=0;k<11;k++)masses.push([76+k*21,.17+rng()*.22,.19+rng()*.27,.07+rng()*.29]);
   for(const [angle,base,span,h] of masses) {
     const s=Math.sin(angle*Math.PI/180),co=Math.cos(angle*Math.PI/180);
     const depth=1280+rng()*350;
     for(let i=0;i<29;i++){
       const u=i/14-1, crest=.12+.88*Math.pow(1-Math.abs(u),.63);
-      const off=depth*(.83+rng()*.3);
-      const height=h*crest*(.46+rng()*.67);
-      const width=span*(.055+.11*crest+rng()*.15);
-      const level=base+.045*rng()+.042*u*Math.sin(angle)+.011*crest;
+      const off=depth*(.94+rng()*.1);
+      const height=h*crest*(.56+rng()*.49);
+      const width=span*(.098+.19*crest+rng()*.15);
+      const level=base+.025*rng()+.032*u*Math.sin(angle)+.038*crest;
       for(let j=0;j<verts.count;j++){
         const v=verts.getY(j),w=verts.getZ(j);
         const x=u*span+width*verts.getX(j)+v*.017, z=1-w*width*.74;
-        const y=level+height*(.28+Math.max(-.56,v)*.72)+width*.09*w;
+        const y=level+height*(.26+Math.max(-.55,v)*.68)+width*.038*w;
         p.push(off*(co*x+s*z),off*y,off*(s*x-co*z));
         c.push(v*.38+.49+crest*.11,w*.5+.5,0);
       }
@@ -48,10 +48,10 @@ function cumuluses(){
   const rim=pow(max(dot(ray,normalWorld).add(1),0),3);
   const warmth=pow(light,7).mul(LOOK.sunVis).mul(LOOK.night.oneMinus());
   const top=smoothstep(.31,.91,vertexColor().r.mul(.8).add(slope.mul(.38)).add(.13));
-  const shade=vec3(.84,.88,1.08).mul(LOOK.cloudShade);
+  const shade=vec3(1.04,.93,1.15).mul(LOOK.cloudShade);
   const honey=mix(shade,LOOK.cloudCol.mul(1.6),top);
-  mat.colorNode=honey.add(LOOK.sunCol.mul(warmth).mul(rim.mul(2.4).add(.21)))
-    .add(LOOK.sunCol.mul(pow(light,105)).mul(LOOK.sunVis).mul(1.4))
+  mat.colorNode=honey.add(LOOK.sunCol.mul(warmth).mul(rim.mul(2.8).add(.26)).mul(vec3(1,.74,.68)))
+    .add(LOOK.sunCol.mul(pow(light,105)).mul(LOOK.sunVis).mul(vec3(2.2,1.28,.74)))
     .mul(LOOK.storm.mul(-.53).add(1)).add(LOOK.lightning);
   const mesh=new THREE.Mesh(geom,mat);
   mesh.frustumCulled=false;
@@ -61,7 +61,7 @@ function cumuluses(){
 
 // Distant terrain only. The outlying forts sit on a pair of spurs above
 // the northern river, connected across the ravine by a vaulted aqueduct.
-function outposts(){
+function outposts(terrain:Game['terrain']){
   const a=new GeoAcc(),rng=mulberry32(49183);
   const stone=0xb6a28c, shade=0x84736d, roof=0xa63026, gilt=0xf4b349;
   const glass=new THREE.Color(2.8,1.52,.39);
@@ -108,22 +108,28 @@ function outposts(){
       const x=side*(100+i*8),y=60+rng()*6;
       a.box(x,y,z-7,8,10,8,stone).prim(UNIT.prism,x,y+7,z-7,9,5,9,roof);
     }
-    for(let k=0;k<550;k++){
-      const t=rng(),x=side*(25+rng()*172),h=4+rng()*10;
-      const base=Math.max(0,Math.sin(.042*x+1)*7+16*t+13);
-      const v=z+14+(1-t)*20;
-      const u=x+rng()*9,tip:V3=[u,base+h,v];
-      const w=h*.23,color=k%2?0x255151:0x293f39;
-      tri(a,[u-w,base-5,v],[u+w,base-5,v],tip,color);
-      tri(a,[u,base-5,v+w],[u,base-5,v-w],tip,color,.78);
-      if(k%11===0)a.prim(UNIT.ico,u,base-16,v-4,27,30,14,0x3d4d48);
+    // A craggy skirt breaks up the vertical faces beneath the ridge castles.
+    for(let k=0;k<88;k++){
+      const x=side*(84+rng()*132),d=z+6+rng()*11;
+      const h=15+rng()*26;
+      a.prim(UNIT.ico,x,h*.29,d,13+rng()*22,h*1.59,18+rng()*8,k%3?0x5b5559:0x524c60,-.19,rng(),rng()*.45);
+    }
+    for(let k=0;k<560;k++){
+      const u=side*(24+rng()*170),v=z+14+rng()*34;
+      const base=terrain.heightAt(u,v);
+      if(base<.6||Math.abs(u-116)<9)continue;
+      const h=3.8+rng()*7.6,tip:V3=[u,base+h,v];
+      const w=h*.264,color=k%2?0x255151:0x293f39;
+      tri(a,[u-w,base-1,v],[u+w,base-1,v],tip,color);
+      tri(a,[u,base-1,v+w],[u,base-1,v-w],tip,color,.78);
+      if(k%9===0&&base>9)a.prim(UNIT.ico,u,base-2,v-2,12,10,13,0x535050);
     }
     // Strands of whitewater break around the shelves and into a fan of mist.
     for(let j=0;j<14;j++){
-      const x=side*(136+j*.65),y=54+3*rng(),off=z+20;
+      const x=side*(113+j*.9),y=57+2*rng(),off=z+19;
       for(let i=0;i<8;i++){
         const t=i/8;
-        a.box(x+t*t*(rng()-.5)*3.3,y-4-i*6.05,off+t*9.2,1+rng(),6.6,1.7,j%3?0xa0c7d3:0xe0efff,-.19);
+        a.box(x+t*t*(rng()-.5)*3.3,y-4-i*6.45,off+t*t*9.2,1+rng(),7.3,2,j%3?0x9acfd5:0xe0efff,-.06-.29*t);
       }
       a.prim(UNIT.ico,x,11+rng()*3,off+10,7,5+rng()*8,6,0xc8d8e1);
     }
@@ -133,7 +139,7 @@ function outposts(){
 
 export class Alpine {
   private banks=cumuluses();
-  private forts=outposts();
+  private forts;
   private sun=17.65;
   private weather:Weather='clear';
   private remaining=230;
@@ -141,6 +147,7 @@ export class Alpine {
   private held=false;
   private light={...CAMP_MAP.lighting,valley:true};
   constructor(private game:Game){
+    this.forts=outposts(game.terrain);
     game.gr.scene.add(this.forts,this.banks);
     this.apply(false);
   }

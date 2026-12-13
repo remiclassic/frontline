@@ -22,11 +22,12 @@ export function routines(){
     const {x,z,yaw}=site(id),s=Math.sin(yaw),c=Math.cos(yaw);
     const post=(...stop:Stop)=>list.push({cls,person:vendor(id),stops:[stop]});
     if(id==='command')post(2.48,z-1.1,2.1,8,'point');
-    else if(id==='board')post(x-.72,z-1.35,.04,8);
+    else if(id==='board')post(x-.72,z-1.35,.04,8,'study');
     else if(id==='gate')post(3.1,23.5,2.55,8,'wave');
     else if(id==='training')post(x-2.25,z-.2,-2.36,8,'point');
     else post(x-s*1.65+c*1.45,z-c*1.65-s*1.45,yaw+Math.PI+.32,8,
-      id==='market'||id==='tavern'?'wave':'idle');
+      id==='market'||id==='tavern'?'wave':id==='motor'||id==='workshop'?'tinker':
+        id==='hall'||id==='barracks'||id==='infirmary'?'study':'idle');
   }
   function stay(id:Parameters<typeof neighbour>[0],cls:ClassId,x:number,z:number,yaw:number,gesture:Emote='idle'){
     list.push({person:neighbour(id),cls,stops:[[x,z,yaw,8,gesture]],bench:gesture==='sit'});
@@ -43,15 +44,15 @@ export function routines(){
   stay('ash','support',fire+2.26,-.78,1.58);
   stay('iris','engineer',-8.8,7.8,-1.25,'point');
   stay('berry','rifleman',-7.38,7.55,1.86,'wave');
-  stay('reed','crewman',36.06,10.52,-1.46,'point');
-  stay('yew','marksman',-45,-10,0,'point');
+  stay('reed','crewman',36.06,10.52,-1.46,'tinker');
+  stay('yew','marksman',-45,-10,0,'cheer');
   list.push(
     {person:neighbour('fern'),cls:'medic',stops:[[-3.31,15,1.51,3,'wave'],[-3.3,6,1.15,5],[-2.4,-5,1.32,5,'point'],[-2.4,6,1.5,2]]},
-    {person:neighbour('sun'),cls:'scout',stops:[[7.9,5,.52,4],[10.5,7,-1.58,2],[13.5,6,-1.35,3],[10.6,6,1.7,1]]},
+    {person:neighbour('sun'),cls:'scout',stops:[[7.9,4.25,.52,4],[10.5,4.54,-1.58,2],[13.5,6,-1.35,3],[10.6,4.37,1.7,1]]},
     {person:neighbour('porter'),cls:'crewman',crate:true,stops:[[11.6,18.45,-1.5,4],[7,17.25,1.52,1],[2.22,16.3,2.89,1],[2,7.7,2.57,4],[2.65,17.1,-1.36,1]]},
     {person:neighbour('stone'),cls:'support',stops:[[-2.6,-6.3,2.97,4],[-2.68,-18.4,.23,4],[-2.6,-6.3,2.97,3]]},
     {person:neighbour('otter'),cls:'engineer',stops:[[-12.9,-6,1.55,4,'point'],[-5,-6,3.03,2],[5.6,-5.6,-1.4,3],[10,-6,-1.73,3],[-5.4,-6,1.55,2]]},
-    {person:neighbour('owl'),cls:'marksman',stops:[[2.78,-3,-1.5,3],[2.93,1.65,-1.72,3],[5.36,3.87,0,8,'point'],[2.5,1.8,1,2]]}
+    {person:neighbour('owl'),cls:'marksman',stops:[[2.78,-3,-1.5,3],[2.93,1.65,-1.72,3],[5.36,3.87,0,8,'study'],[2.5,1.8,1,2]]}
   );
   return list;
 }
@@ -64,6 +65,26 @@ function provisions(){
     a.box(0,1.125+s*.188,-.48,.61,.062,.478,0x774225);
   }
   a.box(0,1.12,-.716,.51,.052,.051,0xf5bc67,0,0,.59);
+  return new THREE.Mesh(a.build(),sharedMat);
+}
+
+function taskProp(action:Emote){
+  const a=new GeoAcc();
+  if(action==='study'){
+    a.box(0,1.26,-.411,.38,.266,.014,0xf4dea0,-.59);
+    for(let i=-2;i<3;i++){
+      const y=i*.033;
+      a.box(-.025,1.26+y,-.401-y*.667,.187+(i%2)*.03,.008,.007,0x89603e,-.59);
+    }
+    a.box(.119,1.188,-.351,.043,.045,.015,0x9a2225,-.59,0,.18);
+  }else{
+    for(let i=0;i<12;i++){
+      const a0=i*Math.PI/6;
+      a.box(.108*Math.cos(a0),1.19+.108*Math.sin(a0),-.389,.069,.047,.041,0xe8ae4c,0,0,a0);
+    }
+    for(const t of [0,Math.PI/2])a.box(0,1.19,-.39,.215,.032,.034,0xb37539,0,0,t);
+    a.box(0,1.19,-.39,.065,.065,.068,0x46342e);
+  }
   return new THREE.Mesh(a.build(),sharedMat);
 }
 
@@ -82,13 +103,17 @@ export class Residents {
   constructor(private game:Game) {
     this.crowd=routines().map(({cls,person,stops,crate,bench},i)=>{
       const actor=new CampActor(game,i+11,cls);
+      actor.costume(person.role);
       const k=(3*i)%stops.length;
       const [x,z,yaw,wait,emote]=stops[k];
       if(crate){
         const parcel=provisions();actor.root.add(parcel);this.parcels.push(parcel);
         actor.emote('carry');
       }else if(bench&&emote)actor.emote(emote);
-      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,pace:1.31+this.seed()*.63};
+      const job=stops.find(stop=>stop[4]==='study'||stop[4]==='tinker')?.[4];
+      const prop=job&&taskProp(job);
+      if(prop){actor.root.add(prop);this.parcels.push(prop);prop.visible=false;}
+      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,job,prop,pace:1.31+this.seed()*.63};
     });
     this.shadows=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10),
       new THREE.MeshBasicMaterial({color:0x271616,transparent:true,opacity:.39,depthWrite:false}),this.crowd.length);
@@ -98,6 +123,8 @@ export class Residents {
     this.leaves.frustumCulled=false;
     game.gr.scene.add(this.shadows,this.leaves);
   }
+  get people(){return this.crowd.map(q=>q.person)}
+  locate(name:string){return this.crowd.find(q=>q.person.name===name)}
   /** Forward-facing use prompt, or direct touch/click on a nearby figure.
    * Reject characters on the other side of a wall or on a different level. */
   nearby(w:Walker,pointer?:PointerEvent) {
@@ -127,6 +154,14 @@ export class Residents {
     this.speaker=person;
     const q=this.crowd.find(q=>q.person===person);
     if(q&&!q.bench&&!q.crate)q.actor.emote('wave');
+  }
+  wave(w:Walker){
+    const p=this.nearby(w);
+    if(!p)return;
+    const q=this.locate(p.name)!;
+    if(q.crate||q.bench)return;
+    q.actor.emote('wave');
+    return p.name;
   }
   /** Keep the speaker on the free side of the dialogue, including on resize. */
   frame(w:Walker,active:boolean) {
@@ -180,7 +215,7 @@ export class Residents {
           q.x+=(tx-q.x)*r;q.z+=(tz-q.z)*r;
         }else{
           q.wait-=step;q.gesture-=step;
-          if(q.gesture<=0&&emote&&!q.bench&&dist2<20**2){
+          if(q.gesture<=0&&emote&&emote!=='idle'&&!q.bench&&dist2<20**2){
             q.gesture=8+this.seed()*11;actor.emote(emote);
           }
           if(q.wait<=0){
@@ -191,6 +226,7 @@ export class Residents {
         const land=this.game.terrain.heightAt(q.x,q.z);
         const y=q.bench?land+.46:Math.max(land,this.game.col.groundTop(q.x,q.z,land));
         actor.tick(step,q.x,q.z,q.yaw,moving&&!speaking?q.pace:0,y,q.crate?-.14:.065*Math.sin(this.clock+.9*q.x));
+        if(q.prop)q.prop.visible=actor.emoteName===q.job;
       }
       if(!q.bench&&dist2<42**2){
         const {x,y,z}=actor.root.position;

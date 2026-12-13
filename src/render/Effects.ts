@@ -272,8 +272,10 @@ export class Effects {
         if (this.far(sm.x, sm.z, sm.kind === 'steam' ? 700 : 330)) continue;
         if (sm.kind === 'steam') { if (Math.random() < 0.5) this.spawn(sm.x + rnd(6), sm.y, sm.z + rnd(6), 1.2 + rnd(0.5), 2.2, 0.4, 9, 7, 22, 0xe8e8e4, 0xd6d8da, -0.08, 0.2); }
         else if (sm.kind === 'chimney') {
-          if (Math.abs(sm.x-cam.position.x)+Math.abs(sm.z-cam.position.z)<195 && this.gr.q.detail)
-            this.spawn(sm.x, sm.y, sm.z, .45, 1.24, .24, 4.8, .3, 2.55, 0xa39a92, 0xe4dbcf, -.03, .14);
+          if (Math.abs(sm.x-cam.position.x)+Math.abs(sm.z-cam.position.z)<195 && this.gr.q.detail) {
+            const dark=this.gr.look.night.value>.4;
+            this.spawn(sm.x, sm.y, sm.z, .65, 1.25, .24, 4.3, .22, 1.64, dark?0x393647:0xa39a92, dark?0x585575:0xddd3c8, -.03, .14);
+          }
         }
         else if (sm.kind === 'stack') this.spawn(sm.x + rnd(0.4), sm.y, sm.z + rnd(0.4), 1.6 + rnd(0.3), 2.6, 0.5, 7, 1.6, 7, 0x6f6c68, 0xb4b6b6, -0.12, 0.25);
         else {

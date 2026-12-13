@@ -40,7 +40,7 @@ export function quick(g:Game) {
     button('play','Quick Play','Conquest · vs AI','play',true),
     button('command','War table','Modes & campaigns','campaign'),
     button('map','Camp map','Track or travel','scenario'),
-    button('social','Friends & squad','Social camp','catalog'),
+    button('social','Camp residents','Find someone · T','catalog'),
     button('barracks','Characters',hero(g.choice.cls).name,'custom'),
     button('armory','Loadouts',CLASSES[g.choice.cls].name,'battle'),
     button('tailor','Tailor','Customize','custom'),
@@ -67,9 +67,8 @@ export function orders(g:Game) {
     button('modal:scen','Scenarios','Play or share missions','scenario'),
     button('modal:training','Training','Guided drills','training'),
     button('editor','Map editor','Build a battlefield','editor'),
-    button('social','Friends & squad','Social camp','catalog'),
-    button('modal:lists','Playlists','Battle rotations','howto'))+
-    '<p>Shared battles, match servers, ranked play and co-op campaigns are unavailable in this build.</p>';
+    button('social','Camp residents','Find someone','catalog'),
+    button('modal:lists','Playlists','Battle rotations','howto'));
 }
 export function distance(p:{x:number,z:number},q:{x:number,z:number}) { return Math.hypot(p.x-q.x,p.z-q.z); }
 export function nearest(x:number,z:number) {
@@ -80,12 +79,11 @@ export function nearest(x:number,z:number) {
   }
   return best;
 }
-export function marker(x:number,z:number,yaw:number,p:Place) {
+export function marker(x:number,z:number,yaw:number,p:{x:number,z:number}) {
   const angle=Math.atan2(p.x-x,z-p.z)+yaw;
   return {angle,metres:Math.round(distance({x,z},p))};
 }
-export type Pin = {x:number,z:number,name:string,squad:boolean};
-export function campMap(x:number,z:number,yaw:number,focus:string,pins:Pin[]=[]) {
+export function campMap(x:number,z:number,yaw:number,focus:string) {
   const selected = site(focus) ?? site('command');
   // North-up survey, expanded to include hikers outside the courtyard.
   const scale = Math.max(1,(Math.abs(x)+3)/55,(Math.abs(z)+3)/37);
@@ -93,15 +91,15 @@ export function campMap(x:number,z:number,yaw:number,focus:string,pins:Pin[]=[])
   return `<div class="wc-chart"><div class="wc-paper">
     <svg viewBox="-55 -37 110 74" style="width:${100/scale}%">
     <g stroke="#b49359" stroke-width=".45" fill="#36423b">
-      <path d="M-28 -30H28V-3H32V5H28V29H-28V5H-32V-3H-28Z"/>
+      <path d="M-28 -30H-17V-36H17V-30H28V-3H32V5H28V29H-28V5H-32V-3H-28Z"/>
       <path d="M-51 -34H-33V-5H-51ZM36 -33H53V22H36Z" stroke-dasharray="1"/>
-      <circle cx="0" cy="0" r="10"/>
-    </g><path d="M0 37V-23M-50 1H29L44-8M-43 1V-25M-19 9H18M-21-6H20M-17 19H17M-14-20L0-9L14-20" fill="none" stroke="#96805f" stroke-width="2"/>
-    <path d="M-9-27H9V-20H-9ZM-25-12H-19V-2H-25ZM-25 5H-19V13H-25ZM19-12H25V-2H19ZM19 5H25V13H19Z" stroke="#dfbd7a" stroke-width=".3" fill="#895237"/>
+      <circle cx="-8" cy="2" r="5"/>
+    </g><path d="M0 37V-27M-50 1H29L44-8M-43 1V-25M-19 9H18M-21-6H20M-17 19H17M-14-20L0-9L14-20" fill="none" stroke="#96805f" stroke-width="2"/>
+    <path d="M-10-35H10V-27H-10ZM-25-12H-19V-2H-25ZM-25 5H-19V13H-25ZM19-12H25V-2H19ZM19 5H25V13H19Z" stroke="#dfbd7a" stroke-width=".3" fill="#895237"/>
+    <path d="M-4-19H4V-9H-4Z" fill="#aa4235" stroke="#e9bb70" stroke-width=".4"/>
     </svg>
     <b>N ↑</b>
     ${PLACES.map((p,i)=>`<button data-camp="pin:${p.id}" aria-label="${p.name}" title="${p.name}" class="${p===selected?'sel':''}" style="${pin(p.x,p.z)}">${i+1}</button>`).join('')}
-    ${pins.map(p=>`<i class="wc-peer" style="${pin(p.x,p.z)};color:var(--${p.squad?'squad':'friend'})">●</i>`).join('')}
     <i style="${pin(x,z)};transform:translate(-50%,-50%) rotate(${-yaw}rad)">▲</i>
     </div>
     <div class="wc-index">${PLACES.map((p,i)=>`<button class="${p===selected?'sel':''}" data-camp="pin:${p.id}">${i+1} · ${p.name}</button>`).join('')}</div></div>

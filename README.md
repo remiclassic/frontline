@@ -3,6 +3,16 @@
 A single-player tactical battlefield game that runs in the browser. Three.js on WebGPU with a WebGL 2
 fallback, TypeScript and Vite. The offline build includes portraits rendered from the game's 3D assets.
 
+## The Golden Crown Warcamp
+
+Run `npm run dev` and open [play.html](play.html). Walk with **WASD** and turn with the mouse or arrow keys.
+Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 30 residents.
+Look for Lieutenant Reed by the gate to begin the optional Crown Courier errand.
+Use **M** for the map, **Q** for shortcuts and Photo mode, **V** to change view, **F2** to hide the HUD and **P** to deploy.
+On a controller, press **Y** to interact. On touchscreens, tap a resident or use the on-screen controls.
+
+[Gameplay captures and verification](docs/warcamp/README.md)
+
 ## Woodland Realms environments
 
 [Before and after gallery](docs/realms/index.html) · [World, performance and verification notes](docs/realms/README.md)
@@ -74,7 +84,7 @@ battlefields in the browser's local storage only.
 | `?selftest` | Run the in-browser integration test and show the results |
 | `?benchsuite` | Run the full benchmark suite (keep the window visible) |
 | `?bench&size=12&frames=1800` | Run one benchmark scenario |
-| `?map=coast` | Load a given battlefield behind the menu |
+| `?map=coast` | Preview a battlefield in the classic menu for map testing |
 | `?debug` | Play without capturing the mouse (for automated checks) |
 | `?touch` / `?notouch` | Force the on-screen touch controls on or off (they turn on by themselves on phones and tablets) |
 | `?woodland` | Phase 7 preview: woodland characters, fox first-person arms, woodland pines and lighting (awaiting art review, see `docs/art/REVIEW_PHASE7.md`) |
