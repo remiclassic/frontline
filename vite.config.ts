@@ -66,7 +66,9 @@ const gallery = (): Plugin => ({
     if (!output.dir) return;
     const folder = resolve(output.dir, 'Trailers');
     mkdirSync(folder, { recursive: true });
-    for (const title of ['Frontline-Action', 'Frontline-Woodland-Realms']) {
+    const still = 'Frontline-Oakheart-POV.png';
+    copyFileSync(resolve(import.meta.dirname, 'Trailers', still), resolve(folder, still));
+    for (const title of ['Frontline-Action', 'Frontline-Woodland-Realms', 'Frontline-Oakheart-POV']) {
       for (const suffix of ['-720p.mp4', '.mp4']) {
         const file = title + suffix;
         copyFileSync(resolve(import.meta.dirname, 'Trailers', file), resolve(folder, file));
