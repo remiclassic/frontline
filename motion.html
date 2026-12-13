@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Motion lab · Frontline</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <script type="module" crossorigin src="./assets/motion-BjqxZqSg.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/config-CG9UXgKU.js">
+  <link rel="modulepreload" crossorigin href="./assets/Layout-D4OlB0Ba.js">
+  <link rel="modulepreload" crossorigin href="./assets/three-BMtsyijS.js">
+  <link rel="modulepreload" crossorigin href="./assets/Look-ImHaSz1R.js">
+  <link rel="modulepreload" crossorigin href="./assets/Hunts-BhF2RQtr.js">
+  <link rel="modulepreload" crossorigin href="./assets/Species-xsy73bSu.js">
+  <link rel="modulepreload" crossorigin href="./assets/Colliders-P8jFQ6ea.js">
+  <link rel="modulepreload" crossorigin href="./assets/Kits-VmVIRIEE.js">
+  <link rel="modulepreload" crossorigin href="./assets/Coachwork-CFyiW_g8.js">
+  <link rel="modulepreload" crossorigin href="./assets/Journey-CbEThdNR.js">
+  <link rel="modulepreload" crossorigin href="./assets/Views-Dv0lJUOA.js">
+  <link rel="modulepreload" crossorigin href="./assets/maps-CAm21LTh.js">
+  <link rel="modulepreload" crossorigin href="./assets/Hearth-DHuFLuxa.js">
+  <link rel="modulepreload" crossorigin href="./assets/BeastView-eqeEPAMO.js">
+  <link rel="modulepreload" crossorigin href="./assets/MotionMonitor-ovW4Qejr.js">
+  <link rel="stylesheet" crossorigin href="./assets/motion-DhQEQo9b.css">
+</head>
+<body>
+  <header>
+    <a href="./showcase.html">FRONTLINE</a><span>Motion lab</span>
+    <nav><a id="first" href="./viewmodel.html">First person ↗</a>
+    <a href="./review.html?scene=play&amp;map=valley&amp;third&amp;rig&amp;size=6&amp;nowarm&amp;clean">Live match ↗</a></nav>
+  </header>
+  <aside id="controls">
+    <h2>Character</h2>
+    <label>Performer<select id="cast"></select></label>
+    <label>Movement style<select id="style"></select></label>
+    <label>Equipment<select id="item"></select></label>
+    <h2>Sequence</h2>
+    <label>Locomotion<select id="travel"></select></label>
+    <label>Action<select id="action"></select></label>
+    <div id="context"></div>
+    <label>Simulation rate<select id="rate"></select></label>
+    <label>Playback speed<select id="speed"></select></label>
+    <h2>Overlays</h2>
+    <label class="check"><input id="bones" type="checkbox"> Skeleton</label>
+    <label class="check"><input id="contacts" type="checkbox" checked> Contacts and IK targets</label>
+    <label class="check"><input id="detail" type="checkbox"> Reduced detail</label>
+  </aside>
+  <main>
+    <canvas id="scene"></canvas><canvas id="overlay" aria-hidden="true"></canvas>
+    <div id="title"><strong id="name"></strong><span id="mode">Starting renderer…</span></div>
+    <footer>
+      <div id="legend"><span>● Support</span><span>● Wrist</span><span>● Swing &amp; travel</span></div>
+      <section><button id="pause">Pause</button><button id="step">Step</button><button id="reset">Restart</button>
+      <output id="clock">0.00 s</output></section>
+      <small>Drag to orbit · Scroll to zoom · Space to pause · Right arrow to step</small>
+    </footer>
+  </main>
+  <aside id="metrics"><h2>Rig telemetry</h2><pre id="readout"></pre><button id="clear">Clear measurements</button></aside>
+</body>
+</html>
