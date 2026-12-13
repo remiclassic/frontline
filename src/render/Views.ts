@@ -793,7 +793,15 @@ export class EntityViews {
       v.root.visible = !hide;
       if (hide) { if (s.state === 'alive') v.lie = 0; v.wasHidden = true; continue; }
       // stepping out of a vehicle or spawning: start low and rise
-      if (v.wasHidden) { v.wasHidden = false; if (s.state === 'alive') v.crouchK = 1; }
+      if (v.wasHidden) {
+        v.wasHidden = false;
+        if (s.isPlayer && !s.vehicle && s.state === 'alive') {
+          // Reappear mid-stride after a camera switch or a tight doorway.
+          v.proneK = s.prone ? 1 : 0;
+          v.crouchK = s.crouch ? 1 : 0;
+          v.moveK = Math.min(1,s.gait.speed/(s.prone?1.2:3.4));
+        } else if (s.state === 'alive') v.crouchK = 1;
+      }
       // Follow the carrier's final transform after player integration.
       const carrier=s.draggedBy;
       const poseDt=seek?.5:dt;

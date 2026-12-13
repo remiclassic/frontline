@@ -1,4 +1,5 @@
 import { COL } from './MapView';
+import { keyName } from '../core/Bindings';
 import type { Game } from '../Game';
 import type { Match } from '../sim/Match';
 import { touchWords } from './Touch';
@@ -39,7 +40,8 @@ export class Access {
     let seen: string[] = [];
     try { seen = JSON.parse(localStorage.getItem(HINT_KEY) || '[]'); } catch { /* none */ }
     this.seen = new Set(seen);
-    g.settings.onChange(() => this.apply());
+    // A live camera switch must leave held movement keys and taps intact.
+    g.settings.onChange(k => { if (k !== 'thirdPerson') this.apply(); });
     this.apply();
   }
 
@@ -127,6 +129,13 @@ export class Access {
     this.hintT = 0.6;
     const p = m.player, pc = this.g.pc;
     if (p.state !== 'alive' || !pc) return;
+    if (!p.vehicle && !m.opts.training && !this.seen.has('perspective')) {
+      const d = this.g.settings.data;
+      const key = keyName(d.binds.KeyV ?? 'KeyV');
+      const tip = this.g.touch ? 'Tap View' : this.g.input.padActive ? 'Hold L3 and click R3' :
+        'Press ' + (/^[\w .\[\]-]+$/.test(key) ? key : 'your camera key');
+      this.hint('perspective','CAMERA',tip + ' to switch between first and third person while moving.');
+    }
     const v = p.vehicle;
     if (v) {
       if(v.freighter)this.hint('ferry','CORMORANT SUPPLY FERRY','Sail east with W. Hold Space to brake at the gold buoy for five seconds. Press E to step onto the deck.');

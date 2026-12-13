@@ -33,6 +33,7 @@ export interface SettingsData {
   cameraSway: number;
   landingMotion: number;
   followSmoothing: number;
+  thirdPerson: boolean;
   chaseDistance: number;
   /** 0..1 view bob while walking */ headBob: number;
   reducedMotion: boolean;
@@ -74,7 +75,7 @@ const DEFAULTS: SettingsData = {
   sens: 1, fov: 78, invertY: false,
   master: 0.8, sfx: 1, ambient: 0.7, music: 0.38, viewSway: 1, viewFov: 54, ui: 0.7, radio: 0.8,
   quality: 'high', autoQuality: true, lod: 'preset', renderScale: 1, dynRes: true, dynTarget: 60, dynWeather: true, dayCycle: true, showFps: false, shake: 1,
-  motionIntensity: 1, cameraSway: 1, landingMotion: 1, followSmoothing: 0.55,
+  motionIntensity: 1, cameraSway: 1, landingMotion: 1, followSmoothing: 0.55, thirdPerson: true,
   fxPost: true, fxBloom: true, fxAO: true, fxDetail: true, fxClouds: true, fxWater: true,
   chaseDistance: 3.1, headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, companions: true, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, touchSens: 1, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
 };
@@ -96,6 +97,15 @@ function loadSettings(): SettingsData {
   // Older saves contain a fixed preset. Keep it and the original resolution preference.
   const autoQuality = saved.autoQuality ?? !saved.quality;
   const d = { ...DEFAULTS, ...saved, autoQuality, dynRes: saved.dynRes ?? autoQuality };
+  // Move custom actions together, so old swaps involving V, [ or . keep
+  // their physical keys. Other profiles get the new V camera shortcut.
+  const old = saved.binds;
+  if (saved.thirdPerson === undefined && old &&
+      (old.KeyV || old.BracketLeft || Object.values(old).includes('Period'))) {
+    d.binds = {...old, KeyV:old.BracketLeft ?? 'BracketLeft', Period:old.KeyV ?? 'KeyV'};
+    delete d.binds.BracketLeft;
+  }
+  if (typeof d.thirdPerson !== 'boolean') d.thirdPerson = true;
   if (!QUALITIES.includes(d.quality)) d.quality = DEFAULTS.quality;
   return d;
 }

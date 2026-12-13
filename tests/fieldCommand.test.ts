@@ -10,7 +10,7 @@ import { pearlSound } from '../src/sim/Journey';
 import { scenarioBattle } from '../src/sim/Scenario';
 import { MAPS } from '../src/world/maps';
 import type { Input } from '../src/core/Input';
-import type { Settings } from '../src/core/Settings';
+import { Settings } from '../src/core/Settings';
 
 let active: Match | undefined;
 function battle(opts: Partial<BattleConfig> = {}, team = 0, training = false) {
@@ -24,7 +24,7 @@ afterEach(() => { if (active) cleanup(world('valley'),active); active = undefine
 describe('field control', () => {
   test('keeps the exact soldier, supplies, health and companion identity and excludes AI contribution from career totals', () => {
     const m = battle({},1), [captain, medic] = m.squad;
-    const pc = new PlayerController(m, {} as Input, {} as Settings, new PerspectiveCamera());
+    const pc = new PlayerController(m, {} as Input, new Settings(), new PerspectiveCamera());
     const tickets = [...m.tickets];
     const companion = medic.companion = {slot:1,bio:'A volunteer',bond:56,history:[2],rescues:3,banners:0,missions:3};
     medic.name = 'Clover'; medic.hp = 54; medic.stamina = 0.3; medic.yaw = 1.7;

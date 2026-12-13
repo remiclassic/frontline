@@ -7,13 +7,16 @@ export const ACTIONS: [string, string][] = [
   ['Space', 'Jump · vault · climb (helicopter)'], ['ShiftLeft', 'Sprint'], ['KeyC', 'Crouch · vehicle camera'], ['ControlLeft', 'Crouch (hold) · descend'],
   ['KeyH', 'Prone'], ['KeyZ', 'Lean left'], ['KeyX', 'Lean right · switch seat'],
   ['KeyR', 'Reload'], ['KeyN', 'Fire mode'], ['KeyO', 'Command post'], ['KeyK', 'Bandage (hold)'], ['KeyJ', 'Drag a casualty'], ['KeyY', 'Spot · mark (also middle mouse)'], ['AltLeft', 'Free look (hold)'], ['KeyI', 'Inspect weapon'], ['KeyE', 'Use · doors · enter / exit'], ['KeyF', 'Revive · heal · repair'],
-  ['KeyG', 'Frag grenade'], ['KeyT', 'Smoke grenade'], ['KeyV', 'Place rally point'], ['KeyB', 'Build · outpost · unload supplies'], ['KeyU', 'Take down a structure (hold)'], ['KeyL', 'Passengers out (driver)'],
-  ['KeyQ', 'Squad orders (hold)'], ['KeyM', 'Tactical map'], ['Tab', 'Scoreboard'], ['Backspace', 'Field pack'], ['BracketLeft', 'Change camera'], ['BracketRight','Swap shoulder'],
+  ['KeyG', 'Frag grenade'], ['KeyT', 'Smoke grenade'], ['Period', 'Place rally point'], ['KeyB', 'Build · outpost · unload supplies'], ['KeyU', 'Take down a structure (hold)'], ['KeyL', 'Passengers out (driver)'],
+  ['KeyQ', 'Squad orders (hold)'], ['KeyM', 'Tactical map'], ['Tab', 'Scoreboard'], ['Backspace', 'Field pack'], ['KeyV', 'First / third person'], ['BracketRight','Swap shoulder'],
   ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'],
 ];
 const IDS = new Set(ACTIONS.map((a) => a[0]));
 
 export function keyName(code: string) {
+  if (code === 'Period') return '.';
+  if (code === 'BracketLeft') return '[';
+  if (code === 'BracketRight') return ']';
   return code.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'Left Shift').replace('ShiftRight', 'Right Shift').replace('ControlLeft', 'Left Ctrl').replace('ControlRight', 'Right Ctrl').replace('AltLeft', 'Left Alt').replace('AltRight', 'Right Alt').replace(/^Arrow/, 'Arrow ').replace('Backquote', '`').replace('Numpad', 'Num ');
 }
 
@@ -22,6 +25,8 @@ export function buildLookup(binds: Record<string, string>): (physical: string) =
   const rev = new Map<string, string>();
   const moved = new Set<string>();
   for (const [action, key] of Object.entries(binds)) if (IDS.has(action) && key && key !== action) { rev.set(key, action); moved.add(action); }
+  // Keep the original camera shortcut available until either key is reassigned.
+  if (!moved.has('KeyV') && !rev.has('BracketLeft')) rev.set('BracketLeft','KeyV');
   return (physical) => rev.get(physical) ?? (moved.has(physical) ? '' : physical);
 }
 

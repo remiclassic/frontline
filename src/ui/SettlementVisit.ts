@@ -140,7 +140,7 @@ export class SettlementVisit {
     this.root.innerHTML=`<header><div><b>${MAP.name}</b><small>${season(r)} · ${traditions[i][0]}</small></div>
       <button data-visit="home">Market</button><button data-visit="leave">Back to atlas</button></header>
       <aside><span></span><p role="status"></p></aside>
-      <footer>${g.touch?'<div class="visitStick"><i></i></div><button data-visit="jump">Jump</button>':'<small>WASD move · Arrows turn · V view · Esc atlas</small>'}
+      <footer>${g.touch?'<div class="visitStick"><i></i></div><button data-visit="view">View</button><button data-visit="jump">Jump</button>':'<small>WASD move · Arrows turn · V view · Esc atlas</small>'}
       <button data-visit="talk">Talk</button></footer>`;
     document.body.append(this.root);
     this.talk=this.root.querySelector('[data-visit=talk]')!;
@@ -155,6 +155,7 @@ export class SettlementVisit {
         case 'leave':this.leave();break;
         case 'home':this.arrive();break;
         case 'jump':this.jump=true;break;
+        case 'view':this.walker.toggle();break;
       }
     };
     const canvas=document.getElementById('game')!,{signal}=this.listeners;

@@ -10,6 +10,7 @@ describe('touch controls', () => {
   it('shows touch-specific directions for training and keeps non-input goals', () => {
     expect(touchDrill('move', 'Walk with W A S D')).toContain('left stick');
     expect(touchDrill('freeLook', 'Hold Left Alt and look around')).toContain('Free Look');
+    expect(touchDrill('view', 'Change camera')).toBe('Tap View to switch to third person');
     expect(touchDrill('drive', 'Drive 100 metres')).toBe('Drive 100 metres');
   });
   it('prompts and tips name the on-screen buttons instead of keys', () => {

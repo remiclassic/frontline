@@ -46,6 +46,7 @@ export class Walker {
   get intro() { return this.elapsed < INTRO_SECONDS; }
 
   constructor(private game: Game) {
+    this.first = game.settings.data.thirdPerson === false;
     this.smoothY = this.y = this.floor(game.terrain.heightAt(this.x,this.z));
     this.appearance(game.choice.cls);
     try {
@@ -79,7 +80,11 @@ export class Walker {
     this.actor.emote(name);
     if (name !== 'idle') this.first = false;
   }
-  toggle() { this.skip(); this.first = !this.first; }
+  toggle() {
+    this.skip();
+    this.first = !this.first;
+    this.game.settings.set('thirdPerson',!this.first);
+  }
   poseFirst(first: boolean) {
     this.skip();
     this.first = first;

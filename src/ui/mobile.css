@@ -9,6 +9,7 @@ body.touch {
   --pad: clamp(44px,13dvh,62px);
   --gap: clamp(5px,1.8dvh,12px);
   --step: calc(var(--pad) + var(--gap));
+  --top-step: 49px;
   --glass: rgba(23,22,19,.76);
   --read: clamp(11px,calc(12px * var(--hud-scale)),16px);
   -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; overscroll-behavior:none;
@@ -81,13 +82,14 @@ body.touch {
 .t-btn span { pointer-events:none }
 #touch:is(.m-foot,.m-air,.m-vehicle,.m-downed) :is(.t-pause,.t-morebtn,.t-map,.t-full,.t-jump),
 #touch:is(.m-foot,.m-air,.m-vehicle) :is(.t-fire,.t-crouch),
-#touch.m-foot :is(.t-aim,.t-orders,.t-reload,.t-swap,.t-nade,.t-dodge),
+#touch.m-foot :is(.t-aim,.t-orders,.t-reload,.t-swap,.t-nade,.t-dodge,.t-view),
 #touch:is(.m-air,.m-vehicle) .t-use, #touch.m-air .t-down, #touch.m-map .t-closemap { display:flex }
-.t-btn.top { top:var(--t); border-radius:10px; width:44px; height:42px; background:var(--glass); border-color:#fff1c840 }
+.t-btn:is(.top,.t-view) { top:var(--t); border-radius:10px; width:44px; height:42px; background:var(--glass); border-color:#fff1c840 }
 .t-btn.top span, .mobile-full #touch .t-full, .mobile-full .mobile-expand { display:none!important }
 .t-pause { right:var(--r) }
-.t-morebtn { right:calc(var(--r) + 49px) }
-.t-full { right:calc(var(--r) + 98px) }
+.t-morebtn { right:calc(var(--r) + var(--top-step)) }
+.t-full, .mobile-full .t-view { right:calc(var(--r) + 2*var(--top-step)) }
+.t-view { right:calc(var(--r) + 3*var(--top-step)); font-size:10px }
 .t-btn.t-closemap { right:var(--r); width:94px }
 .t-btn.t-map { left:var(--l); background:transparent; width:var(--map); height:var(--map); justify-content:flex-end; border:0; padding-bottom:2px; font-size:10px; text-shadow:0 1px 2px black,0 0 4px black }
 .t-btn.t-swap { right:var(--r); top:calc(var(--t) + 46px); background:transparent; border:0; width:40px; height:44px; font-size:9px }
@@ -164,9 +166,12 @@ body.touch {
   .touch #depMode, .touch #deploy .dep-score .t { display:none }
   .touch #vitals { left:var(--l); top:calc(var(--t) + var(--map) + 4px); width:var(--map); padding:3px 5px }
   .touch #modeLine { width:38vw }
-  .touch .t-btn.top:not(.t-map,.t-closemap) { width:40px }
-  .touch .t-morebtn { right:calc(var(--r) + 44px) }
-  .touch .t-full { right:calc(var(--r) + 88px) }
+  body.touch { --top-step:44px }
+  .touch .t-btn:is(.top,.t-view):not(.t-map,.t-closemap) { width:40px }
+  /* The health panel moves below the map here. Use that gap for fullscreen
+     so View clears the score and stays put when fullscreen changes. */
+  .touch .t-full { left:calc(var(--l) + var(--map) + 4px); right:auto }
+  .touch .t-view { right:calc(var(--r) + 2*var(--top-step)) }
   .touch #prompt { max-width:32vw }
 }
 @media(max-height:340px) {

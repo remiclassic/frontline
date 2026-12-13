@@ -11,6 +11,12 @@ Run `npm run dev` and open [play.html](play.html). Walk with **WASD** and turn w
 Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 38 residents.
 Look for Lieutenant Reed by the gate to begin the optional Crown Courier errand.
 Use **M** for the map, **Q** for shortcuts and Photo mode, **V** to change view, **F2** to hide the HUD and **P** to deploy.
+
+### First and third person
+
+Choose your view on the deployment screen or change it while playing. Frontline starts in third person and remembers your choice on this device. Press **V** or **[** on the keyboard, tap **View** on touch screens, or hold **L3** and click **R3** on a controller. On foot, **]** swaps shoulders. The Field Pack also offers both controls. The default keyboard shortcut for a rally point is now the period key.
+
+The camera moves closer for ordinary aiming. Magnified views and very tight spaces temporarily hide your character. Your preferred view returns automatically.
 On a controller, press **Y** to interact. On touchscreens, tap a resident or use the on-screen controls.
 
 ### Graphics

@@ -28,7 +28,7 @@ export class Input {
   lockErrors = 0;
   onKey: (code: string) => void = () => {};
   /** physical key → action (custom bindings) */
-  private look: (c: string) => string = (c) => c;
+  private look = buildLookup({});
   /** when set, the next key press is handed to this instead of the game (key rebinding) */
   capture: ((code: string) => void) | null = null;
   padSens = 1;
@@ -47,6 +47,7 @@ export class Input {
   private padHeld = new Set<string>();
   private padBtn = [false, false];
   private stickFlicked = false;
+  private padView = false;
   private tap?: { x: number; y: number; pad: boolean; at: number };
   /** Keep the direction even when the player lets go before the next frame. */
   dodgeDir?: { x: number; y: number };
@@ -239,6 +240,11 @@ export class Input {
       if (gp.buttons[9]?.pressed) held.add('Escape');
       if (held.size || fire || aim || rx || ry) this.padActive = true;
     }
+    // Click the right stick while holding the left one to change view.
+    // Latch until release so lifting the left stick first won't toggle prone.
+    if (!held.has('KeyH')) this.padView = false;
+    else if (held.has('ShiftLeft') && !this.padHeld.has('KeyH')) this.padView = true;
+    if (this.padView) { held.delete('KeyH'); held.add('KeyV'); }
     if (held.has('KeyM') && held.has('KeyB')) {
       held.delete('KeyM'); held.delete('KeyB'); held.add('Backspace');
     }

@@ -9,6 +9,94 @@ import { cleanup, match, world } from './harness';
 
 const dt=1/60;
 
+it('keeps the chosen perspective while moving, jumping and using ordinary focus',()=>{
+  const w=world('valley'),m=match(w,{teamSize:6,vehicles:false}),p=m.player;
+  const settings=new Settings(),cam=new PerspectiveCamera(78,16/9,.03,800);
+  const hits=new Set<string>();
+  const input={active:true,buttons:[false,false,false],btnPressed:[],mouseDX:0,mouseDY:0,
+    moveX:0,moveY:0,down:(k:string)=>k==='KeyW',hit:(k:string)=>hits.has(k)};
+  const pc=new PlayerController(m,input as unknown as Input,settings,cam);
+  const floor=m.col.addBox(0,0,30,30,0,79.9,80);
+  const step=(n=1)=>{for(let i=0;i<n;i++){pc.update(dt);hits.clear();}};
+  try {
+    m.spawn(p,'hq');
+    p.pos.set(0,80,0);pc.yaw=0;
+    step(20);
+    expect(pc.thirdPerson&&p.showBody).toBe(true);
+    const wide=cam.position.distanceTo(p.pos);
+    hits.add('KeyV');step();
+    expect(p.showBody||settings.data.thirdPerson).toBe(false);
+    expect(cam.position.z).toBeCloseTo(p.pos.z);
+    hits.add('Space');step(9);
+    hits.add('KeyV');step(6);
+    expect(p.airborne&&p.showBody&&settings.data.thirdPerson).toBe(true);
+    expect(p.pos.z).toBeLessThan(-1);
+    hits.add('BracketRight');step(30);
+    expect(cam.position.x).toBeLessThan(p.pos.x);
+    input.buttons[2]=true;step(20);
+    expect(pc.ads).toBeGreaterThan(.8);
+    expect(p.showBody).toBe(true);
+    expect(cam.position.distanceTo(p.pos)).toBeLessThan(wide);
+    input.buttons[0]=true;
+    for(let i=0;i<18;i++){
+      step();
+      expect(p.showBody).toBe(true);
+      const focus=pc.projectFocus(new Vector3());
+      expect(Number.isFinite(focus.x+focus.y)).toBe(true);
+    }
+    hits.add('KeyV');step();
+    expect(p.showBody).toBe(false);
+  } finally { m.col.remove(floor);cleanup(w,m); }
+});
+
+it('pulls the camera in against walls and restores third person without changing stance',()=>{
+  const w=world('valley'),m=match(w,{teamSize:6,vehicles:false}),p=m.player;
+  const settings=new Settings(),cam=new PerspectiveCamera(78);
+  const input={active:true,buttons:[],btnPressed:[],mouseDX:0,mouseDY:0,moveX:0,moveY:0,
+    down:()=>false,hit:()=>false};
+  const pc=new PlayerController(m,input as unknown as Input,settings,cam);
+  const floor=m.col.addBox(0,0,20,20,0,79.9,80);
+  const wall=m.col.addBox(0,.71,5,.06,0,80,85);
+  try {
+    m.spawn(p,'hq');
+    p.pos.set(0,80,0);pc.yaw=0;
+    pc.update(dt);
+    expect(pc.thirdPerson).toBe(true);
+    expect(p.showBody).toBe(false);
+    expect(cam.position.z).toBeCloseTo(0);
+    pc.yaw=Math.PI;
+    for(let i=0;i<20;i++)pc.update(dt);
+    expect(p.showBody).toBe(true);
+    expect(cam.position.z).toBeLessThan(-2);
+    expect(p.crouch).toBe(false);
+  } finally {m.col.remove(wall);m.col.remove(floor);cleanup(w,m);}
+});
+
+it('keeps the same point on the wall in focus across both shoulders and first person',()=>{
+  const w=world('valley'),m=match(w,{teamSize:6,vehicles:false}),p=m.player;
+  const settings=new Settings(),cam=new PerspectiveCamera(78,16/9);
+  settings.data.reducedMotion=true;
+  const input={active:true,buttons:[],btnPressed:[],mouseDX:0,mouseDY:0,moveX:0,moveY:0,
+    down:()=>false,hit:()=>false};
+  const pc=new PlayerController(m,input as unknown as Input,settings,cam);
+  const floor=m.col.addBox(0,0,20,20,0,79.9,80);
+  const wall=m.col.addBox(0,-5,5,.1,0,80,85);
+  try {
+    m.spawn(p,'hq');
+    p.pos.set(0,80,0);pc.yaw=pc.pitch=0;
+    for(const shoulder of [1,-1,0]) {
+      pc.thirdPerson=!!shoulder;
+      pc.shoulder=shoulder || 1;
+      pc.update(dt);
+      cam.updateMatrixWorld();
+      const mark=pc.projectFocus(new Vector3());
+      expect(p.showBody).toBe(!!shoulder);
+      expect(mark.x*shoulder).toBeLessThanOrEqual(0);
+      expect(mark.unproject(cam).distanceTo(new Vector3(0,80+pc.eyeH,-4.9))).toBeLessThan(1e-5);
+    }
+  } finally {m.col.remove(wall);m.col.remove(floor);cleanup(w,m);}
+});
+
 it('uses resolved acceleration without moving the world lens or losing either grip',()=>{
   const demo=new Preview(),vm=demo.model,p=demo.player;
   demo.select('fox','medkit','idle');
@@ -79,6 +167,7 @@ it('disables cosmetic movement independently of input, landing and shoulder stat
   const pc=new PlayerController(m,input as unknown as Input,settings,cam);
   try{
     m.spawn(p,'hq');
+    pc.thirdPerson=false;
     settings.data.motionIntensity=0;
     pc.shake=1;pc.landDip=.13;pc.yaw=0;
     pc.update(dt);

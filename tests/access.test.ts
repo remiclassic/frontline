@@ -1,7 +1,35 @@
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 import { ACTIONS, buildLookup, rebind, keyName } from '../src/core/Bindings';
+import { Settings } from '../src/core/Settings';
 
 describe('key bindings', () => {
+  test('camera shortcuts preserve custom keys and stay separate from rally', () => {
+    const look = buildLookup({});
+    expect(look('KeyV')).toBe('KeyV');
+    expect(look('BracketLeft')).toBe('KeyV');
+    expect(look('Period')).toBe('Period');
+    expect(buildLookup(rebind({},'Space','BracketLeft'))('BracketLeft')).toBe('Space');
+    expect(buildLookup(rebind({},'KeyV','KeyJ'))('KeyV')).toBe('KeyJ');
+  });
+
+  test('old custom camera and rally bindings migrate once and view persists', () => {
+    let data=JSON.stringify({binds:{KeyV:'KeyP',BracketLeft:'Digit8',KeyW:'Period'}});
+    vi.stubGlobal('localStorage',{
+      getItem:(k:string)=>k==='frontline.settings.v1'?data:null,
+      setItem:(_k:string,v:string)=>{data=v;},
+    });
+    try {
+      const settings=new Settings();
+      expect(settings.data.thirdPerson).toBe(true);
+      settings.set('thirdPerson',false);
+      const restored=new Settings().data;
+      expect(restored.thirdPerson).toBe(false);
+      const look=buildLookup(restored.binds);
+      expect(look('KeyP')).toBe('Period');
+      expect(look('Digit8')).toBe('KeyV');
+      expect(look('Period')).toBe('KeyW');
+    } finally { vi.unstubAllGlobals(); }
+  });
   test('default bindings pass keys straight through', () => {
     const look = buildLookup({});
     for (const [id] of ACTIONS) expect(look(id)).toBe(id);

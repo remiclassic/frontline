@@ -20,6 +20,7 @@ const icons: Record<string,string> = {
   morebtn: '<path stroke-width="3.5" d="M5 12h.1m6.9 0h.1m6.9 0h.1"/>',
   pause: '<path stroke-width="3.5" d="M8 5v14m8-14v14"/>',
   full: '<path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/>',
+  view: '<path d="M3 6.5h4L9 3h6l2 3.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
   swap: '<path d="M3 8h17l-4-4m5 12H4l4 4"/>',
 };
 function buttonContent(id:string, label:string) {
@@ -61,7 +62,7 @@ const drillLabels: Record<string,string> = {
   order:'Hold Orders and slide', map:'Tap the mini-map', mapOrder:'Tap an objective on the map',
   rally:'Tap Rally Point in •••', revive:'Hold Revive · Fix', bandage:'Hold Bandage in •••',
   bandageMate:'Face your teammate and hold Bandage', stabilise:'Hold Revive · Fix beside your teammate',
-  view:'Open ••• → Pack and choose Third person', signal:'Use Pack to send a wave, point or cheer',
+  view:'Tap View to switch to third person', signal:'Use Pack to send a wave, point or cheer',
   dragStart:'Tap Drag', drag:'Move 8 m and tap Drag again', optic:'Select the optic and hold Aim',
   spot:'Tap Spot in •••', ping:'Tap Spot in •••', scope:'Hold Aim', enter:'Tap Use',
   enterTruck:'Tap Use beside the truck', fob:'Tap Build near the truck', supply:'Park within 30 m and tap ••• → Unload in the driver seat',
@@ -116,6 +117,7 @@ export class TouchControls {
       { id: 'swap', label: 'SWAP', act: () => { this.g.input.wheel += 1; } },
       { id: 'use', label: 'USE', key: 'KeyE' },
       { id: 'full', label: 'Fullscreen', cls: 'top' },
+      { id: 'view', label: 'VIEW', key: 'KeyV' },
       { id: 'orders', label: 'ORDERS', key: 'KeyQ', drag: true },
       { id: 'down', label: 'DOWN', key: 'ControlLeft' },
       { id: 'pause', label: 'Ⅱ', act: () => this.g.pause(), cls: 'top' },
@@ -128,7 +130,7 @@ export class TouchControls {
       { id: 'm-score', label: 'SCORE', act: () => { this.scoreVisible = true; } }, { id: 'm-prone', label: 'PRONE', key: 'KeyH' },
       { id: 'm-use', label: 'USE', key: 'KeyE' }, { id: 'm-act', label: 'REVIVE · FIX', key: 'KeyF' },
       { id: 'm-bandage', label: 'BANDAGE (HOLD)', key: 'KeyK' }, { id: 'm-smoke', label: 'SMOKE', key: 'KeyT' },
-      { id: 'm-build', label: 'BUILD', key: 'KeyB' }, { id: 'm-rally', label: 'RALLY POINT', key: 'KeyV' },
+      { id: 'm-build', label: 'BUILD', key: 'KeyB' }, { id: 'm-rally', label: 'RALLY POINT', key: 'Period' },
       { id: 'm-spot', label: 'SPOT', key: 'KeyY' }, { id: 'm-mode', label: 'FIRE MODE', key: 'KeyN' },
       { id: 'm-drag', label: 'DRAG CASUALTY', key: 'KeyJ' }, { id: 'm-down', label: 'TAKE DOWN (HOLD)', key: 'KeyU' },
       { id:'m-tow', label:'TOW / RELEASE', key:'KeyR' }, { id: 'm-horn', label: 'HORN', key: 'KeyH' }, { id: 'm-light', label: 'LIGHTS', key: 'KeyI' },
@@ -384,6 +386,11 @@ export class TouchControls {
       label('use','EXIT');
       label('jump',mode === 'air' ? 'UP' : mode === 'vehicle' ? 'BRAKE' : mode === 'downed' ? 'HOLD TO GIVE UP' : 'JUMP');
       label('crouch',p?.vehicle ? 'CAMERA' : 'CROUCH');
+    }
+    if (mode === 'foot') {
+      const view = this.btns.get('view')!;
+      const target = g.pc?.thirdPerson ? 'View · Switch to first person' : 'View · Switch to third person';
+      if (view.getAttribute('aria-label') !== target) view.setAttribute('aria-label',target);
     }
     const reload=this.btns.get('reload')!, zoom=mode==='foot' && p?.slot.def.kind==='optic';
     const melee=mode==='foot' && p && arsenalItem(p.slot.def.id)?.family==='melee';

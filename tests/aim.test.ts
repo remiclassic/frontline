@@ -12,7 +12,11 @@ it('projects shots into the current frame even when turning, leaning and firing 
     mouseDX:150,mouseDY:-210,moveX:0,moveY:0,keys:new Set(),
     hit:()=>false,down:(key:string)=>key==='KeyX'||key==='KeyD'
   };
-  const cam=new PerspectiveCamera(75,16/9),pc=new PlayerController(m,input as unknown as Input,new Settings(),cam);
+  // The centred projection here is the eye camera. Shoulder projection has
+  // its own parallax test in movementCamera.test.ts.
+  const settings=new Settings();
+  settings.data.thirdPerson=false;
+  const cam=new PerspectiveCamera(75,16/9),pc=new PlayerController(m,input as unknown as Input,settings,cam);
   m.spawn(p,'hq');
   pc.switchT=0;
   const hits:Vector3[]=[],origins:Vector3[]=[];

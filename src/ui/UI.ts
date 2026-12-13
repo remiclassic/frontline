@@ -145,7 +145,9 @@ const TEMPLATE = `
 <div id="deploy" class="screen">
   <header class="dep-head"><div><h2>DEPLOYMENT</h2><div class="mode" id="depMode">CAPTURE AND HOLD</div></div><div class="dep-score" id="depScore"></div><button class="ghost" data-act="dep-menu">MENU</button></header>
   <div class="dep-body">
-    <aside class="panel dep-left"><h3>Faction</h3><div id="factions"></div><h3>Class</h3><button class="ghost" data-act="kits" id="kitOpen">Choose kit</button><div id="classes"></div><div id="classInfo"></div></aside>
+    <aside class="panel dep-left"><div id="deployView" role="group" aria-label="Camera view">
+      <button data-act="perspective" data-v="first">First person</button><button data-act="perspective" data-v="third">Third person</button>
+    </div><h3>Faction</h3><div id="factions"></div><h3>Class</h3><button class="ghost" data-act="kits" id="kitOpen">Choose kit</button><div id="classes"></div><div id="classInfo"></div></aside>
     <div class="dep-map"><canvas id="depMap"></canvas><div id="depBrief" class="hidden"></div><div class="map-hint">Select a spawn point on the map or in the list</div></div>
     <aside class="panel dep-right"><h3>Spawn point</h3><div id="spawns"></div><h3 id="depSquadH">Squad</h3><div id="depSquad"></div><button id="deployBtn" class="deploy-btn" disabled>DEPLOY</button>
     <button class="ghost spec-btn hidden" data-cmd="tactical" id="depPlan">TACTICAL PAUSE</button>
@@ -367,6 +369,10 @@ export class UI {
 
   packInput(code: string) {
     if (this.modalKind !== 'pack') return false;
+    if (code === 'KeyV' || code === 'BracketRight') {
+      $('modalBox').querySelector<HTMLButtonElement>(code === 'KeyV' ? '[data-pack=camera]' : '[data-pack=shoulder]')?.click();
+      return true;
+    }
     if (code === 'Backspace' || code === 'Escape' || code === 'KeyC') {
       this.closeModal(); this.game.resume(); return true;
     }
@@ -392,6 +398,10 @@ export class UI {
     if(act.startsWith('hunt-'))return this.hunts.action(g,act,el.dataset.v??'');
     if(act.startsWith('work-'))return this.workshop.action(g,act,el.dataset.v??'');
     switch (act) {
+      case 'perspective':
+        g.pc?.setPerspective(el.dataset.v === 'third');
+        this.updatePerspective();
+        break;
       case 'pack-back': this.closeModal(); g.resume(); break;
       case 'pack': this.openModal('pack'); break;
       case 'packed': {
@@ -405,8 +415,8 @@ export class UI {
           }
           this.closeModal(); g.resume(); break;
         }
-        if (tag === 'camera') pc.thirdPerson = !pc.thirdPerson;
-        if (tag === 'shoulder') { pc.thirdPerson = true; pc.shoulder *= -1; }
+        if (tag === 'camera') pc.setPerspective(!pc.thirdPerson);
+        if (tag === 'shoulder') { pc.setPerspective(true); pc.shoulder *= -1; }
         if (tag === 'slot') p.preferredSlot = Number(el.dataset.item);
         if(tag==='take' || tag==='drop' || tag==='share') g.audio.resupply();
         this.packNote = tag === 'share' || tag === 'drop' || tag === 'take' ? m.transfer(p,item,tag) :
@@ -597,10 +607,10 @@ export class UI {
         `<button class="ghost ${on ? 'selected' : ''}" data-act="packed" data-pack="${key}" data-item="${item}">${esc(title)}</button>`;
       const supplies = [['bandage','Bandages'],['smoke','Smoke'],['reserve','Reserve · 10 per pack']] as const;
       box.innerHTML = '<h2>FIELD PACK<button class="ghost" data-act="pack-back">RETURN</button></h2>' +
-        `<div class="pack-status" role="status">${esc(this.packNote || (g.touch ? 'Choose a starting slot or share supplies with a nearby teammate.' : '[  Camera  ·  ]  Shoulder  ·  Backspace  Return'))}</div>
+        `<div class="pack-status" role="status">${esc(this.packNote || (g.touch ? 'Tap View while playing to switch perspectives.' : keyName(d.binds.KeyV ?? 'KeyV')+'  Camera  ·  '+keyName(d.binds.BracketRight ?? 'BracketRight')+'  Shoulder  ·  Backspace  Return'))}</div>
         <div class="pack-grid"><section><h3>Starting slot · next spawn</h3>
         ${p.slots.map((sl,i) => button('slot', (i+1)+'  '+sl.def.name+'  ·  '+sl.ammo+'/'+sl.reserve,String(i),p.preferredSlot===i)).join('')}
-        <h3>View</h3>${button('camera',pc.thirdPerson ? 'Third person' : 'First person')}${button('shoulder',pc.shoulder>0 ? 'Right shoulder' : 'Left shoulder')}</section>
+        <h3>View · ${pc.thirdPerson ? 'Third person' : 'First person'}</h3>${button('camera',pc.thirdPerson ? 'Switch to first person' : 'Switch to third person')}${button('shoulder',pc.shoulder>0 ? 'Use left shoulder' : 'Use right shoulder')}</section>
         <section><h3>Supplies</h3>${supplies.map(([k,n])=>m.parcel(p,k)?button('take','Collect '+n,k):'').join('')}
         ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
         <h3>Signal your squad</h3>${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}</section></div>
@@ -720,13 +730,13 @@ export class UI {
     } else if (kind === 'howto') {
       const K = (id: string) => keyName(d.binds[id] ?? id);
       const keys: [string, string][] = g.touch ? [
-        ['Move', 'Drag left stick'], ['Sprint', 'Push all the way'], ['Look', 'Swipe right side'],
+        ['Move', 'Drag left stick'], ['Sprint', 'Push all the way'], ['Look', 'Swipe right side'], ['First / third person', 'Tap View'],
         ['Jump · vault', 'Tap Jump'], ['Double jump', 'Tap Jump in midair'], ['Dodge', 'Tap Dodge'],
         ['Squad orders', 'Hold Orders and slide'], ['Map', 'Tap mini-map'], ['More actions', 'Tap •••'],
         ['Interact', 'Tap prompt button'], ['Field pack', '••• → Pack'], ['Pause', 'Tap Ⅱ'],
-      ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', 'Backspace'], ['Camera · Shoulder', '[ · ]'], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
+      ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', K('Backspace')], ['First / third person', K('KeyV')], ['Swap shoulder', K('BracketRight')], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
         ['Double jump', K('Space')+' in midair'], ['Dodge', K('Backslash')],
-        ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('KeyV')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
+        ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('Period')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
       const guide=[
         ['Double jump','Press Jump once more in midair to gain height. The extra jump returns when you land.'],
         ['Dodging',g.touch?'Hold the stick in a direction and tap Dodge. Release the stick before tapping to hop back.':'Double-tap a movement key or flick the left stick twice in the same direction. Press the Dodge key while standing still to hop back.'],
@@ -742,7 +752,7 @@ export class UI {
         ['Scout and squad leader','Use the field optic and cycle 2×, 4× and 6× with Zoom or R. Hidden Supplies rewards Scout searches.'],
         ['Castle gates and bridges','Follow the active marker. Use the winch prompt at the gate and watch the map for route changes. Only marked structural sections can break.'],
         ['Medical help and recovery','Check the map for assistance requests. Try Haven evacuation, Bison recovery and the Field pack drill to practise transport and sharing.'],
-        ['Camera and accessibility','Open the field pack to change shoulder or perspective. Settings adjusts camera shake, head movement and captions. Pause for Photo Mode.'],
+        ['Camera and accessibility',(g.touch?'Tap View':`Press ${K('KeyV')}`)+' to switch first and third person while playing. On a controller, hold the left stick down and click the right stick. Choose a shoulder in the field pack. Settings adjusts camera distance and smoothing.'],
         ['Match rotation and replay','Custom Battle → Playlists rotates maps. Results includes a 3D film of the whole battle and a recent map replay. Watch before your next match.'],
         ...MODE_IDS.map(id=>[MODES[id].name,MODES[id].desc]),
         ...DRILLS.filter(d=>d.group==='Vehicles').map(d=>[d.title,d.brief])
@@ -1167,7 +1177,15 @@ export class UI {
     if (this.mapOpen) { this.mapT -= dt; if (this.mapT <= 0) { this.mapT = 0.07; this.bigMap.draw(m); } }
   }
 
+  private updatePerspective() {
+    const third = this.game.pc?.thirdPerson ?? this.game.settings.data.thirdPerson;
+    for (const button of $('deployView').querySelectorAll('button')) {
+      button.setAttribute('aria-pressed',String((button.dataset.v === 'third') === third));
+    }
+  }
+
   private updateDeploy(m: Match) {
+    this.updatePerspective();
     const g = this.game, p = m.player, pt = p.team;
     const started = g.teamLocked;
     setHTML($('depScore'), m.opts.training ? '<span class="t">TRAINING</span>' : `<span class="f">${TEAMS[pt].short} <b>${Math.ceil(m.tickets[pt])}</b></span><span class="t">${fmtTime(m.duration - m.time)}</span><span class="e"><b>${Math.ceil(m.tickets[1 - pt])}</b> ${TEAMS[1 - pt].short}</span>`);
@@ -1218,6 +1236,10 @@ export class UI {
     const inVeh = !!p.vehicle;
     const showCh = alive && (inVeh ? !!p.vehicle!.spec.gun && p.seat === 0 : !pc.scoped && !this.game.vm?.aimDotVisible);
     ch.style.opacity = showCh ? (!inVeh && p.sprinting ? '0.35' : '1') : '0';
+    const focus = showCh && !inVeh && p.showBody ? pc.projectFocus(this.v3) : null;
+    const marker = $('hitmarker');
+    ch.style.left = marker.style.left = focus ? (50 + 50*focus.x).toFixed(3)+'%' : '';
+    ch.style.top = marker.style.top = focus ? (50 - 50*focus.y).toFixed(3)+'%' : '';
     if (showCh) {
       const pxr = (H / 2) / Math.tan((cam.fov * Math.PI) / 360);
       const gap = inVeh ? 10 : Math.min(60, pc.spread * pxr + 3);
@@ -1229,7 +1251,7 @@ export class UI {
     }
     // hit marker, damage indicators, vignette, toast
     this.hitT = Math.max(0, this.hitT - dt);
-    $('hitmarker').style.opacity = String(Math.min(1, this.hitT * 8));
+    marker.style.opacity = String(Math.min(1, this.hitT * 8));
     for (const d of this.dmgEls) {
       if (d.t <= 0) { if (d.el.style.opacity !== '0') d.el.style.opacity = '0'; continue; }
       d.t -= dt;

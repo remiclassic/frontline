@@ -65,7 +65,7 @@ export class PlayerController {
   sprintOn = false;
   aimOn = false;
   lean = 0;
-  thirdPerson = false;
+  thirdPerson: boolean;
   shoulder = 1;
   private shoulderOffset=1;
   private boom=0;
@@ -96,6 +96,7 @@ export class PlayerController {
 
   constructor(public m: Match, private input: Input, private settings: Settings, public camera: THREE.PerspectiveCamera) {
     camera.rotation.order = 'YXZ';
+    this.thirdPerson = settings.data.thirdPerson;
     m.ev.on('control', ({ player: s }: { player: Soldier }) => {
       const { prone, crouch, swimming, vehicle: v } = s;
       this.resetTraversal(s);
@@ -124,7 +125,6 @@ export class PlayerController {
       this.resetTraversal(s);
       this.yaw = s.yaw; this.pitch = 0;
       if(m.hunt){
-        if(s.spawnCount===1)this.thirdPerson=true;
         const b=m.hunt, p=b.pos;
         const range=Math.hypot(p.x-s.pos.x,p.z-s.pos.z);
         const height=b.id==='stonemaw'?4.6:2.9;
@@ -182,10 +182,31 @@ export class PlayerController {
 
   private eyePosition=new THREE.Vector3();
   private shotThisFrame = false;
+  /** Project the point the character is looking at into the offset camera.
+   * At close range the centre of the screen can be on the far side of a door. */
+  projectFocus(out: THREE.Vector3) {
+    const eye=this.eyePosition;
+    this.camera.getWorldDirection(out);
+    const depth=this.m.trace(this.m.player.team,eye.x,eye.y,eye.z,out.x,out.y,out.z,350,null).t;
+    return out.multiplyScalar(depth).add(eye).project(this.camera);
+  }
+
+  setPerspective(third: boolean) {
+    this.thirdPerson = third;
+    if (this.settings.data.thirdPerson !== third) this.settings.set('thirdPerson',third);
+  }
+
   update(dt: number) {
     const s = this.m.player, inp = this.input;
     this.shotThisFrame = false;
     if (s.showBody && !s.vehicle) this.camera.position.copy(this.eyePosition);
+    if (inp.active && !this.lookFrozen && s.state === 'alive' && !s.vehicle) {
+      if (inp.hit('KeyV')) this.setPerspective(!this.thirdPerson);
+      if (inp.hit('BracketRight')) {
+        this.setPerspective(true);
+        this.shoulder *= -1;
+      }
+    }
     const zoom = s.state === 'alive' && !s.vehicle ? lerp(1, this.zoomFor(s), this.ads) : 1;
     // free look: the head turns, the body and the weapon stay where they are
     const free = inp.active && !this.lookFrozen && s.state === 'alive' && inp.down('AltLeft') && !this.ladder;
@@ -234,9 +255,8 @@ export class PlayerController {
     this.bloom = damp(this.bloom, 0, 7, dt);
     this.shake = Math.max(0, this.shake - dt * 2.2);
     this.landDip = damp(this.landDip, 0, 9, dt);
-    if (inp.active && inp.hit('BracketLeft')) this.thirdPerson = !this.thirdPerson;
-    if (inp.active && inp.hit('BracketRight')) this.shoulder *= -1;
     if (!this.shotThisFrame || s.vehicle || s.state !== 'alive') this.updateCamera(s, dt);
+    this.presentPerspective(s,dt);
     if (!this.prompt && !s.vehicle && s.state === 'alive') {
       const b = this.m.parcel(s);
       if (b) this.prompt = (inp.touchMode ? 'Open Pack' : '[Backspace] Pack') + ' · collect ' + b.parcel;
@@ -618,7 +638,7 @@ export class PlayerController {
     }
     if (on && inp.hit('KeyG')) this.throwGrenade(s);
     if (on && inp.hit('KeyT')) this.throwGrenade(s, true);
-    if (on && inp.hit('KeyV')) { const err = m.placeRally(s); if (err) m.notice(err); }
+    if (on && inp.hit('Period')) { const err = m.placeRally(s); if (err) m.notice(err); }
     if (on && inp.hit('KeyY')) this.spot(s);
     const fob = m.fobNear(s.team, s.pos.x, s.pos.z, 12);
     const truck = fob ? m.deliveryTruck(fob) : m.supplyTruck(s.team, s.pos.x, s.pos.z, 1, 25);
@@ -990,11 +1010,18 @@ export class PlayerController {
       if (!down) fov = lerp(fov, fov / this.zoomFor(s), this.ads) + intensity*(this.sprintView*3 + evade*2);
     }
     this.eyePosition.copy(cam.position);
-    // Return to eye level during precise interactions. Only the presentation camera moves.
-    if (this.thirdPerson && !s.vehicle && s.state === 'alive' && this.ads < 0.03 && !this.shotThisFrame && !this.input.buttons[0] && !this.build.open) {
-      const dist=clamp(Number(this.settings.data.chaseDistance)||3.1,2,5);
+    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = damp(cam.fov, fov, 12, dt); cam.updateProjectionMatrix(); }
+  }
+
+  /** Apply the chase offset once, after all eye-level game interactions.
+   * Wall clearance and a magnified lens never change the saved preference. */
+  private presentPerspective(s: Soldier, dt: number) {
+    const cam=this.camera, settings=this.settings.data;
+    const follow=settings.reducedMotion ? 0 : clamp(settings.motionIntensity,0,1)*clamp(settings.followSmoothing,0,1);
+    if (this.thirdPerson && !s.vehicle && s.state === 'alive' && s.knockdownT<=0 && !this.scoped) {
+      const dist=lerp(clamp(Number(settings.chaseDistance)||3.1,2,5),1.72,this.ads);
       this.shoulderOffset=follow?damp(this.shoulderOffset,this.shoulder,7/follow,dt):this.shoulder;
-      const side=this.shoulderOffset*0.65;
+      const side=this.shoulderOffset*lerp(.65,.54,this.ads);
       const yaw=this.yaw+this.freeYaw,pitch=clamp(this.pitch+this.freePitch,-1.5,1.5);
       // Restrict the lag to a short translation, before sweeping the boom.
       // The camera always pulls inward immediately if an obstacle appears.
@@ -1006,15 +1033,15 @@ export class PlayerController {
       }else trail.setScalar(0);
       const x=dist*Math.sin(yaw)*Math.cos(pitch)+side*Math.cos(yaw)+trail.x;
       const z=dist*Math.cos(yaw)*Math.cos(pitch)-side*Math.sin(yaw)+trail.z;
-      const y=0.65-dist*Math.sin(pitch), len=Math.hypot(x,y,z), p=cam.position;
+      const y=lerp(.53,.21,this.ads)-dist*Math.sin(pitch), len=Math.hypot(x,y,z), p=cam.position;
       const free=this.safeBoom(p.x,p.y,p.z,x,y,z);
-      this.boom=!follow || free<this.boom ? free : damp(this.boom,free,9/follow,dt);
-      if (this.boom>0.65) {
+      const start=Math.max(this.boom,.88);
+      this.boom=!follow || free<start ? free : damp(start,free,9/follow,dt);
+      if (this.boom>.8) {
         const scale=this.boom/len;
         p.x+=x*scale; p.y=Math.max(0.24,p.y+y*scale); p.z+=z*scale;
         s.showBody=true;
       }
     } else {this.boom=0;this.trail.setScalar(0);}
-    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = damp(cam.fov, fov, 12, dt); cam.updateProjectionMatrix(); }
   }
 }
