@@ -194,7 +194,7 @@ function show(row){
     el('before').alt=title+', original game';
   }
   el('hint').textContent=pair?'Drag the divider or use the arrow keys.':'Updated game screenshot';
-  el('studio').href='../../review.html?scene=camp&quality=medium&map='+map+(view?'&view='+view:'')+(extra?'&'+extra:'');
+  el('studio').href='../../review.html?scene='+(view?'camp':'play')+'&quality=medium&map='+map+(view?'&view='+view:'')+(extra?'&'+extra:'');
   el('play').href='../../play.html?map='+map;
   split(position);
   for(const link of list.children) {

@@ -1,5 +1,7 @@
 # FRONTLINE
 
+[Play Woodland Realms](https://remiclassic.github.io/frontline/play.html) · [Trailers](https://remiclassic.github.io/frontline/#trailers) · [Warcamp](https://remiclassic.github.io/frontline/docs/warcamp/) · [Landscape studio](https://remiclassic.github.io/frontline/review.html?scene=camp)
+
 A single-player tactical battlefield game that runs in the browser. Three.js on WebGPU with a WebGL 2
 fallback, TypeScript and Vite. The offline build includes portraits rendered from the game's 3D assets.
 

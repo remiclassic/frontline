@@ -5,7 +5,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { createServer, preview } from 'vite';
 const require=createRequire(import.meta.url);
 const {chromium}=require(require.resolve('playwright-core',{paths:[process.cwd(),process.cwd()+'/node_modules/.phase8-tools']}));
-const out='docs/realms/';
+const out=process.env.FRONTLINE_CHECK_DIR??'docs/realms/';
 mkdirSync(out,{recursive:true});
 const server=await createServer({cacheDir:'node_modules/.vite-realms-check',server:{watch:null,hmr:false,port:5260,host:'127.0.0.1'},logLevel:'error'});
 await server.listen();
@@ -21,8 +21,9 @@ try {
   page.on('response',response=>{if(response.status()>=400)report.errors.push(response.status()+' '+response.url())});
   page.on('console',m=>{if(m.type()==='error'||/validationerror|shader_error|context_lost|post-processing failed|destroyed texture/i.test(m.text()))report.errors.push(m.text().slice(0,500))});
   const flags=webgl?'&webgl':'';
+  const app=built?.resolvedUrls.local[0]??root;
   if(process.argv.includes('--gallery')){
-    await page.goto(root+'docs/realms/index.html');
+    await page.goto(app+'docs/realms/index.html');
     const images=await page.evaluate(async()=>{
       const photos=[...document.querySelectorAll('#list a')];
       const keys=photos.map(a=>a.hash.slice(1));
@@ -50,7 +51,7 @@ try {
     report.gallery=images;
     console.log('gallery',images);
   }
-  await page.goto(root+'review.html?scene=camp&quality=high&nowarm'+flags);
+  await page.goto(app+'review.html?scene=camp&quality=high&nowarm'+flags);
   await page.waitForFunction(()=>!!window.review?.game?.fixedCam);
   await page.waitForTimeout(800);
   const before=await page.evaluate(()=>window.review.game.fixedCam.x);
@@ -77,7 +78,7 @@ try {
   assert.ok((await download).suggestedFilename().endsWith('.png'));
   report.studio={pose,exported:true};
   console.log('studio',api,pose);
-  await page.goto(root+'play.html?debug&nowarm'+flags);
+  await page.goto(app+'play.html?classic&debug&nowarm'+flags);
   await page.waitForSelector('[data-act=play]:visible');
   await page.evaluate(()=>{
     const g=window.__game;

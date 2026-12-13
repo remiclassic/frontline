@@ -6,7 +6,7 @@ The gallery uses the running Three.js game. The **First patrol** and **Camp in f
 
 ## Explore
 
-Start the Vite development server with `npm run dev`. Use the address it prints.
+Visit the [live gallery](https://remiclassic.github.io/frontline/docs/realms/) or [landscape studio](https://remiclassic.github.io/frontline/review.html?scene=camp). To explore locally, start Vite with `npm run dev` and use the address it prints.
 
 - [Play](../../play.html). In Green Valley, deploy at the western headquarters and turn back towards the tower. Both the medical and command tents are open. Follow the road to the village or the crossing. Try Oakheart, Frostwatch and Sunstone in Siege for the gatehouses, ladders, guardrooms and great halls.
 - [Landscape studio](../../review.html?scene=camp). Drag to turn, fly with WASD, descend or climb with Q/E, hold Shift to move faster and press H to hide the controls. **Bookmark view** puts the current pose, lens and adjusted settings into the URL. Copy the URL or save it as a browser bookmark. **Save PNG** exports the rendered view without the panel. Append `&webgl` to force WebGL 2.
@@ -47,7 +47,7 @@ The paired samples run for 3.6 seconds after 1.4 seconds of warm-up. The 50 v 50
 
 ## Verification and reproduction
 
-The full suite passed 663 tests in 72 files. `npm run build` checks TypeScript and creates the production client. The developer studio and comparison gallery run locally with Vite and are outside the game bundle. The commands below use the project's optional Playwright Core installation and local Chrome. On a fresh checkout, install Playwright Core as a development tool before using the capture scripts.
+`npm run build` checks TypeScript and creates the production client. The studio and comparison gallery ship as separate pages alongside the game. The commands below use the project's optional Playwright Core installation and local Chrome. On a fresh checkout, install Playwright Core as a development tool before using the capture scripts.
 
 ```sh
 npm test -- --maxWorkers=4

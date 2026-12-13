@@ -400,13 +400,37 @@ nav { margin-top: min(6vh, 54px); }
 .dep-left .card b, .dep-right .card b { letter-spacing: 0.055em; font-size: 12px; }
 @media (min-width:1280px) { .dep-left { width: 360px; } }
 .classgrid .card { margin: 0; padding: 7px 8px; min-width: 0; }
-.portrait { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
-.card .ico:has(.portrait), .sq-row .ci:has(.portrait) { border: 1px solid #b08a52; border-radius: 50%; box-shadow: 0 0 0 2px #21190f; }
-.classgrid .card:has(.portrait) { gap: 8px; background: linear-gradient(105deg, #9e784934, #e9d09608); }
-.classgrid .card.sel:has(.portrait) { background: linear-gradient(105deg, #b5772a60, #bd8a321a); }
+/* Give the portrait its own square before image decode. Even a missing file
+   cannot change the column width or push text outside a card. */
+.ico.portrait-frame, .ci.portrait-frame {
+  --face-size: 32px;
+  position: relative; display: grid; place-items: center;
+  width: var(--face-size); height: var(--face-size); flex: none;
+  overflow: hidden; border-radius: 50%; border: 1px solid #bd985e;
+  box-shadow: 0 0 0 2px #21190f; background: #372918; color: #ffe1a4;
+  line-height: 1; letter-spacing: normal;
+}
+.portrait {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center; border-radius: inherit;
+  background: radial-gradient(ellipse at 48% 36%,#b08a53,#3e3021 66%,#151611);
+}
+.classgrid .card:has(.portrait-frame) { gap: 8px; background: linear-gradient(105deg, #9e784934, #e9d09608); }
+.classgrid .card.sel:has(.portrait-frame) { background: linear-gradient(105deg, #b5772a60, #bd8a321a); }
 .classgrid .card.sel .ico { border-color: var(--amber); }
-.sm:has(.portrait) { grid-template-columns: 24px 1fr auto; }
-.sm .portrait { border: 1px solid #b08a52; }
+.classgrid .card > span + span { min-width: 0; overflow-wrap: anywhere; }
+#depSquad { container-type: inline-size; }
+#depSquad .ci.portrait-frame { --face-size: 28px; }
+#depSquad .sq-row > span + span { min-width: 0; overflow-wrap: anywhere; }
+#depSquad .st { text-align: right; }
+@container (max-width: 235px) {
+  #depSquad .sq-row { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+  #depSquad .ci { grid-row: 1 / 3; }
+  #depSquad .st { margin: 0; text-align: left; font-size: 10px; letter-spacing: 0.06em; }
+}
+.sm { grid-template-columns: auto minmax(0,1fr) auto; }
+.sm .ci.portrait-frame { --face-size: 24px; box-shadow: 0 1px 4px #060806; }
+.sm .n { min-width: 0; overflow-wrap: anywhere; }
 .classgrid .card b { font-size: 12.5px; } .classgrid .card i { font-size: 10.5px; line-height: 1.25; }
 .card.taken { opacity: 0.45; cursor: not-allowed; }
 #classInfo .perk { margin: 6px 0 2px; padding-left: 8px; border-left: 2px solid var(--amber); color: var(--text); font-size: 12px; }
@@ -753,7 +777,6 @@ body:not(.touch) #hud:has(#vehHud:not(.hidden)) #prompt {
 .seg.fleet {flex-wrap:wrap}
 .seg.fleet button {min-width:74px;flex:1 0 12%;padding:4px;font-size:12px}
 .seg.fleet img {display:block;width:72px;height:45px;margin:auto;filter:drop-shadow(0 3px 3px #16100899);pointer-events:none}
-.portrait {background:radial-gradient(ellipse at 48% 36%,#b08a53,#3e3021 66%,#151611)}
 .logo h1 {color:#ffe6b4;text-shadow:0 2px #875420,0 4px 10px #090904}
 #menu .mtile {border-color:#cba35d50;background:linear-gradient(120deg,#222925e8,#161b19b8)}
 #menu .mtile:hover,#menu .mtile:focus-visible {background:#563f24;border-color:#f4ce88}
@@ -786,11 +809,10 @@ body:not(.touch) #hud:has(#vehHud:not(.hidden)) #prompt {
 :is(#deploy,#command) .dep-map {outline:1px solid #ab8852;outline-offset:-1px}
 :is(#deploy,#command) .panel h3 {color:#f6cf84}
 #classes .card.sel {box-shadow:inset 3px 0 #f6c568;border-color:#f6c568}
-#classes .card.sel .portrait {outline:1px solid #ffd67d}
+#classes .card.sel .portrait-frame {border-color:#ffd67d;box-shadow:0 0 0 2px #422f18,0 0 9px #eabb6038}
 #hud .tick-row {background:linear-gradient(90deg,transparent,#191b1ac9 8%,#191b1ac9 92%,transparent);border-radius:6px}
 #hud .obj {border-radius:3px 3px 9px 9px}
 body:not(.touch) #hud .tick-row {padding:4px 22px}
-body:not(.touch) #hud .sm .portrait {box-shadow:0 1px 4px #060806}
 @media(min-height:730px) and (min-width:1120px){
-  body:not(.touch) .classgrid .card .ico:has(.portrait) {width:42px;height:42px;flex:0 0 42px}
+  body:not(.touch) .classgrid .ico.portrait-frame {--face-size:42px}
 }

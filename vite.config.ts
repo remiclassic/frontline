@@ -1,5 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
-import { writeFileSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync, readdirSync, copyFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
@@ -43,6 +43,35 @@ const gallery = (): Plugin => ({
         : data;
       this.emitFile({ type: 'asset', fileName: 'docs/atelier/' + file, source });
     }
+    // Only ship the captures the two galleries actually display. Keep QA
+    // reports and intermediate screenshots out of the Pages output.
+    const emit = (fileName: string) => this.emitFile({
+      type: 'asset', fileName, source: readFileSync(resolve(import.meta.dirname, fileName)),
+    });
+    emit('docs/realms/index.html');
+    for (const pass of ['before', 'after']) {
+      const folder = 'docs/realms/' + pass;
+      for (const file of readdirSync(resolve(import.meta.dirname, folder))) {
+        if (file.endsWith('.jpg')) emit(folder + '/' + file);
+      }
+    }
+    emit('docs/warcamp/index.html');
+    const camp = readFileSync(resolve(import.meta.dirname, 'docs/warcamp/index.html'), 'utf8');
+    const photos = new Set([...camp.matchAll(/(?:href|src)="([\w/-]+\.jpg)"/g)].map(m => m[1]));
+    for (const photo of photos) emit('docs/warcamp/' + photo);
+  },
+  writeBundle(output) {
+    // Plain video links keep playback optional. Copy these files without
+    // loading large media into Rollup or the game's initial request graph.
+    if (!output.dir) return;
+    const folder = resolve(output.dir, 'Trailers');
+    mkdirSync(folder, { recursive: true });
+    for (const title of ['Frontline-Action', 'Frontline-Woodland-Realms']) {
+      for (const suffix of ['-720p.mp4', '.mp4']) {
+        const file = title + suffix;
+        copyFileSync(resolve(import.meta.dirname, 'Trailers', file), resolve(folder, file));
+      }
+    }
   },
 });
 
@@ -57,6 +86,7 @@ export default defineConfig({
         index: resolve(import.meta.dirname, 'index.html'),
         play: resolve(import.meta.dirname, 'play.html'),
         showcase: resolve(import.meta.dirname, 'showcase.html'),
+        review: resolve(import.meta.dirname, 'review.html'),
       },
       // the 3D engine in a chunk of its own: it changes far less often than the game, so browsers keep it cached across updates
       output: { manualChunks: (id: string) => (id.includes('node_modules/three/') ? 'three' : undefined) },

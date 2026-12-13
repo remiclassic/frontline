@@ -1261,7 +1261,7 @@ export class Game {
         cam.lookAt(t.pos.x, t.pos.y + P.look, t.pos.z);
       }
     }
-    if (this.fixedCam && import.meta.env.DEV) {
+    if (this.fixedCam && (import.meta.env.DEV || this.reviewRanges)) {
       // measurement camera: a fixed pose so before/after figures compare like with like
       this.flyCamera?.(dt);
       const F = this.fixedCam;

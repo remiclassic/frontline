@@ -40,14 +40,7 @@ import { TERR_CELL } from '../sim/Modes';
 import { OpsUI } from './OpsUI';
 import { FACTIONS, FACTION_IDS, factionPair, insigniaSvg, type FactionId } from '../sim/Factions';
 import { WOODLAND, CULTURE } from '../render/creatures/Culture';
-import { CLASS_CHARACTER, characterLabel } from '../render/creatures/Species';
-
-function classPortrait(cls: ClassId) {
-  const id = CLASS_CHARACTER[cls];
-  if (!WOODLAND || !id) return CLASSES[cls].icon;
-  const actor = characterLabel(id);
-  return `<img class="portrait" src="./portraits/${id}.webp" alt="${actor.name}, ${actor.species}" title="${actor.name} · ${CLASSES[cls].name}">`;
-}
+import { classPortrait, fillPortraits } from './Portraits';
 const factionName = (id: FactionId) => WOODLAND ? CULTURE[id].name : FACTIONS[id].name;
 import { CommandUI, mapToolsHTML } from './CommandUI';
 import type { Game } from '../Game';
@@ -57,7 +50,12 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '\u0022':'&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
 const fmtTime = (s: number) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function setText(el: HTMLElement, v: string) { if ((el as any)._t !== v) { (el as any)._t = v; el.textContent = v; } }
-function setHTML(el: HTMLElement, v: string) { if ((el as any)._h !== v) { (el as any)._h = v; el.innerHTML = v; } }
+function setHTML(el: HTMLElement, v: string, after?: (root: HTMLElement) => void) {
+  if ((el as any)._h === v) return;
+  (el as any)._h = v;
+  el.innerHTML = v;
+  after?.(el);
+}
 function setClass(el: HTMLElement, c: string) { if ((el as any)._c !== c) { (el as any)._c = c; el.className = c; } }
 
 export const RADIAL = [
@@ -735,6 +733,7 @@ export class UI {
     } else if (kind === 'class') {
       box.innerHTML = head('CHANGE CLASS') + `<p style="color:var(--dim);font-size:12.5px;margin-bottom:8px">Applies the next time you deploy.</p>` + this.classCards() + `<div id="classInfo2" style="font-size:12.5px;color:var(--dim);margin-top:8px">${esc(CLASSES[g.choice.cls].desc)}</div>`;
       if(!g.match?.opts.training&&!g.testing)box.innerHTML+='<button class="btn" data-act="kits">Kit · '+savedKit(g.choice.cls).title+'</button>';
+      fillPortraits(box);
     }
     if(kind==='training'||kind==='howto'){
       const training=kind==='training';
@@ -767,7 +766,7 @@ export class UI {
     const m = this.game.match;
     return `<div class="classgrid">` + CLASS_IDS.map((id) => {
       const c = CLASSES[id], held = m ? m.roleTaken(m.player, id) : null;
-      return `<button class="card ${this.game.choice.cls === id ? 'sel' : ''} ${held ? 'taken' : ''}" data-act="cls" data-v="${id}" ${held ? 'disabled' : ''} title="${esc(c.perk)}"><span class="ico">${classPortrait(id)}</span><span><b>${c.name}</b><i>${held ? 'Taken by ' + esc(held.name) : c.role}</i></span></button>`;
+      return `<button class="card ${this.game.choice.cls === id ? 'sel' : ''} ${held ? 'taken' : ''}" data-act="cls" data-v="${id}" ${held ? 'disabled' : ''} title="${esc(c.perk)}">${classPortrait(id,'ico')}<span><b>${c.name}</b><i>${held ? 'Taken by ' + esc(held.name) : c.role}</i></span></button>`;
     }).join('') + `</div>`;
   }
 
@@ -1044,7 +1043,7 @@ export class UI {
     const started = !!g.expedition || p.spawnCount > 0;
     setHTML($('depScore'), m.opts.training ? '<span class="t">TRAINING</span>' : `<span class="f">${TEAMS[pt].short} <b>${Math.ceil(m.tickets[pt])}</b></span><span class="t">${fmtTime(m.duration - m.time)}</span><span class="e"><b>${Math.ceil(m.tickets[1 - pt])}</b> ${TEAMS[1 - pt].short}</span>`);
     setHTML($('factions'), TEAMS.map((t) => `<button class="card ${g.choice.team === t.id ? 'sel' : ''}" data-act="team" data-v="${t.id}" ${started && g.choice.team !== t.id ? 'disabled' : ''}><span class="swatch" style="background:${t.css}"></span>${insigniaSvg(t, 22)}<span><b>${factionName(t.faction)}</b><i>${t.motto}</i></span>${started && g.choice.team !== t.id ? '<span class="tag">Locked</span>' : ''}</button>`).join(''));
-    setHTML($('classes'), this.classCards());
+    setHTML($('classes'), this.classCards(), fillPortraits);
     const c = CLASSES[g.choice.cls];
     const fixed=m.opts.training||!!g.testing,kit=fixed?kitFor(c.id,null):savedKit(c.id);
     $('kitOpen').hidden=fixed;
@@ -1055,7 +1054,7 @@ export class UI {
     setHTML($('spawns'), pts.map((q) => `<button class="card ${q.ok ? 'ok' : 'bad'} ${g.choice.spawn === q.key ? 'sel' : ''}" data-act="spawn" data-v="${q.key}" ${q.ok ? '' : 'disabled'}><span class="ico">${q.kind === 'hq' ? 'HQ' : q.kind === 'rally' ? 'RP' : q.kind === 'fob' ? 'OP' : m.objectives[q.obj].def.id}</span><span><b>${esc(q.name)}</b><i>${esc(q.note)}</i></span><span class="tag">${q.ok ? 'Ready' : q.kind === 'fob' ? 'Unavailable' : 'Contested'}</span></button>`).join(''));
     setText($('depSquadH'), 'Squad ' + m.squadName(pt, m.player.squad));
     $('cmdBtn').classList.toggle('hidden', m.opts.training);
-    setHTML($('depSquad'), m.squad.map((s) => `<div class="sq-row"><span class="ci">${classPortrait(s.isPlayer ? g.choice.cls : s.cls)}</span><span>${esc(s.name)}</span><span class="st">${s.isPlayer ? 'Awaiting deployment' : s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state] : s.state === 'down' ? 'Incapacitated' : 'Redeploying'}</span></div>`).join(''));
+    setHTML($('depSquad'), m.squad.map((s) => `<div class="sq-row">${classPortrait(s.isPlayer ? g.choice.cls : s.cls)}<span>${esc(s.name)}</span><span class="st">${s.isPlayer ? 'Awaiting deployment' : s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state] : s.state === 'down' ? 'Incapacitated' : 'Redeploying'}</span></div>`).join(''), fillPortraits);
     const btn = $<HTMLButtonElement>('deployBtn');
     const wait = Math.ceil(p.respawnT);
     const out = !isFinite(p.respawnT);
@@ -1306,8 +1305,8 @@ export class UI {
     if (!g.touch || this.mapOpen) setHTML($('squad'), `<div class="hd">SQUAD ${m.squadName(p.team, p.squad).toUpperCase()} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
       const d = Math.round(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z));
       const st = s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state]+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
-      return `<div class="sm ${s.state === 'down' ? 'down' : s.state === 'dead' ? 'dead' : ''}"><span>${classPortrait(s.cls)}</span><span class="n">${esc(s.name)}<small>${st}</small></span><span class="d">${s.state === 'dead' ? '—' : d + 'm'}</span><div class="hp"><i style="width:${s.state === 'alive' ? s.hp : 0}%"></i></div></div>`;
-    }).join(''));
+      return `<div class="sm ${s.state === 'down' ? 'down' : s.state === 'dead' ? 'dead' : ''}">${classPortrait(s.cls)}<span class="n">${esc(s.name)}<small>${st}</small></span><span class="d">${s.state === 'dead' ? '—' : d + 'm'}</span><div class="hp"><i style="width:${s.state === 'alive' ? s.hp : 0}%"></i></div></div>`;
+    }).join(''), fillPortraits);
     // incapacitated message
     if (p.state === 'down') {
       let best: Soldier | null = null, bd = 1e9;

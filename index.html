@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="FRONTLINE is a free single-player tactical battlefield game that runs in your browser. Combined-arms battles against AI on ten battlefields, with six campaigns and a built-in battlefield editor. No download, no account." />
+    <meta name="description" content="Explore the Golden Crown Warcamp and lead your squad across 13 battlefields in Frontline · Woodland Realms, a free single-player game in your browser." />
     <meta name="theme-color" content="#0d1113" />
-    <title>FRONTLINE — Tactical battlefield game in your browser</title>
+    <title>FRONTLINE · Woodland Realms</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141a1c'/%3E%3Cpath d='M6 22l10-14 10 14h-6l-4-6-4 6z' fill='%23f2b33d'/%3E%3C/svg%3E" />
     <style>
       :root { --bg: #0d1113; --panel: #151b1e; --line: #2a3438; --text: #e9e7df; --dim: #98a0a0; --amber: #f2b33d; --ink: #14110a; --font: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif; }
@@ -87,37 +87,53 @@
 
       <main>
         <div class="hero">
-          <img src="./shots/frost.jpg" width="1280" height="760" alt="In-game view: a squad advances across a snowy valley toward a village, seen over the player's rifle." fetchpriority="high" />
+          <img src="./docs/warcamp/final/hero.jpg" width="1366" height="768" alt="A fox in a red cloak walks through the Golden Crown market toward the citadel." fetchpriority="high" />
           <div class="hero-in">
             <div class="kicker">Public alpha · free · single-player</div>
-            <h1>Combined-arms battles, straight from a browser tab.</h1>
-            <p class="lead">Lead a squad through large AI battles with infantry, armour, helicopters and boats. Nothing to download and no account to make.</p>
+            <h1>Woodland Realms</h1>
+            <p class="lead">Meet the 30 residents of Golden Crown Warcamp, explore the market and take your squad into battle. Play free in your browser.</p>
             <div class="cta" id="play">
               <a class="btn" href="./play.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l14-8.5z" fill="currentColor"/></svg>Play now</a>
-              <a href="./showcase.html?lineup">Meet the woodland squad</a>
+              <a href="#trailers">Watch trailers</a>
+              <a href="./showcase.html?lineup">Meet the squad</a>
               <small>Keyboard and mouse · Chrome, Edge or Firefox on a desktop or laptop</small>
             </div>
           </div>
         </div>
 
+        <section aria-labelledby="s-trailers" id="trailers">
+          <h2 id="s-trailers">Trailers</h2>
+          <div class="feats">
+            <div class="feat">
+              <h3>Woodland Realms</h3>
+              <div class="cta"><a href="./Trailers/Frontline-Woodland-Realms-720p.mp4">Watch in 720p</a><a href="./Trailers/Frontline-Woodland-Realms.mp4">1080p</a></div>
+            </div>
+            <div class="feat">
+              <h3>Frontline in action</h3>
+              <div class="cta"><a href="./Trailers/Frontline-Action-720p.mp4">Watch in 720p</a><a href="./Trailers/Frontline-Action.mp4">1080p</a></div>
+            </div>
+          </div>
+        </section>
+
         <section aria-labelledby="s-shots">
           <h2 id="s-shots">In the game</h2>
-          <p class="h2big">Ten battlefields, from alpine passes and a reactor zone to a city at night.</p>
+          <p class="h2big">Explore 13 battlefields, from Green Valley to Frostwatch Citadel.</p>
           <div class="shots">
-            <figure class="wide"><img src="./shots/battle.jpg" width="1280" height="760" loading="lazy" alt="Green Valley: a medic runs past a watchtower among trees, sandbags in the foreground." /><figcaption>Green Valley</figcaption></figure>
-            <figure class="wide"><img src="./shots/coast.jpg" width="1280" height="760" loading="lazy" alt="Broken Coast at sunset: palm trees and sandbag walls under a pink sky." /><figcaption>Broken Coast · sunset</figcaption></figure>
-            <figure><img src="./shots/night.jpg" width="1280" height="760" loading="lazy" alt="Iron District at night: apartment blocks under a starry sky, a tank in the distance." /><figcaption>Iron District · night</figcaption></figure>
-            <figure><img src="./shots/vehicle.jpg" width="1280" height="760" loading="lazy" alt="A tank seen from the chase camera at the team headquarters." /><figcaption>Armour</figcaption></figure>
-            <figure><img src="./shots/dust.jpg" width="1280" height="760" loading="lazy" alt="Dust Basin: desert ground and low buildings in afternoon light." /><figcaption>Dust Basin</figcaption></figure>
-            <figure><img src="./shots/alpine.jpg" width="1280" height="760" loading="lazy" alt="Alpine Divide: a soldier runs along a track through meadows and firs towards a smoking outpost under snowy cliffs." /><figcaption>Alpine Divide</figcaption></figure>
-            <figure><img src="./shots/reactor.jpg" width="1280" height="760" loading="lazy" alt="Reactor Zone: cooling towers trail steam beyond a walled compound and a wooden watchtower." /><figcaption>Reactor Zone</figcaption></figure>
-            <figure><img src="./shots/medcoast.jpg" width="1280" height="760" loading="lazy" alt="Mediterranean Coast: white houses with red roofs among cypress trees." /><figcaption>Mediterranean Coast</figcaption></figure>
+            <figure class="wide"><img src="./docs/realms/after/camp-view.jpg" width="1280" height="720" loading="lazy" alt="The camp path and tents in first person" /><figcaption>Command camp</figcaption></figure>
+            <figure class="wide"><img src="./docs/realms/after/keep.jpg" width="1280" height="720" loading="lazy" alt="Oakheart’s stone walls and gatehouse" /><figcaption>Oakheart Keep</figcaption></figure>
+            <figure><img src="./docs/realms/after/night.jpg" width="1280" height="720" loading="lazy" alt="Camp lanterns glowing after dark" /><figcaption>Night watch</figcaption></figure>
+            <figure><img src="./docs/realms/after/falls.jpg" width="1280" height="720" loading="lazy" alt="The waterfall above the valley" /><figcaption>Headwaters</figcaption></figure>
+            <figure><img src="./docs/realms/after/snow.jpg" width="1280" height="720" loading="lazy" alt="The snowbound citadel at Frostwatch" /><figcaption>Frostwatch Citadel</figcaption></figure>
+            <figure><img src="./docs/realms/after/desert.jpg" width="1280" height="720" loading="lazy" alt="The fortress among desert cliffs" /><figcaption>Sunstone Fortress</figcaption></figure>
+            <figure><img src="./docs/realms/after/jungle.jpg" width="1280" height="720" loading="lazy" alt="The jungle from above in morning light" /><figcaption>Rainforest canopy</figcaption></figure>
+            <figure><img src="./docs/realms/after/aerial.jpg" width="1280" height="720" loading="lazy" alt="A view across the valley and its river" /><figcaption>Green Valley</figcaption></figure>
           </div>
+          <p class="cta"><a href="./docs/warcamp/index.html">Tour the Warcamp</a><a href="./docs/realms/index.html">Browse all landscapes</a><a href="./review.html?scene=camp">Open landscape studio</a></p>
         </section>
 
         <section aria-labelledby="s-feat">
           <h2 id="s-feat">What you get</h2>
-          <p class="h2big">A whole battlefield game, with nothing held back for later.</p>
+          <p class="h2big">Choose a campaign or create your own battle.</p>
           <div class="feats">
             <div class="feat"><h3>Battles up to 20 v 20</h3><p>Fight alongside and against AI soldiers who capture ground, call for support, drive, fly and revive each other. Larger battles are there to try.</p></div>
             <div class="feat"><h3>Six campaigns</h3><p>Thirty-six branching missions with briefings and optional objectives. Win or lose, the story moves on, and your leftover forces carry over.</p></div>
@@ -130,7 +146,7 @@
 
         <section aria-labelledby="s-info">
           <h2 id="s-info">Before you play</h2>
-          <p class="h2big">Plain answers to the usual questions.</p>
+          <p class="h2big">System requirements and saved games.</p>
           <div class="cols">
             <div>
               <h3>What you need</h3>
@@ -158,7 +174,7 @@
       </main>
 
       <footer>
-        <span>FRONTLINE 0.10.5-alpha · Woodland Realms — Production Polish</span>
+        <span>FRONTLINE 0.10.5-alpha · Woodland Realms</span>
         <span>Built with Three.js (MIT licence), TypeScript and Vite.</span>
       </footer>
     </div>
