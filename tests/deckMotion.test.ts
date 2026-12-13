@@ -3,6 +3,10 @@ import { Mesh, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three/webgpu
 import { EntityViews, VehicleView } from '../src/render/Views';
 import { seatLayout } from '../src/render/SeatLayout';
 import { Vehicle } from '../src/sim/Vehicle';
+import { Soldier } from '../src/sim/Soldier';
+import { CharacterRig } from '../src/render/creatures/CharacterRig';
+import { FIGURE } from '../src/render/creatures/Figure';
+import { characterLabel } from '../src/render/creatures/Species';
 import { cleanup, match, seed, world } from './harness';
 
 it.each([
@@ -79,16 +83,33 @@ it.each([
   }
 });
 
-it('leaves the cabin floor clear of trim at all eight Cloudberry seats',()=>{
+it('keeps both boots clear of the cabin floor and raised footrests at every Cloudberry seat',()=>{
   const v=new Vehicle(0,{x:0,z:0,yaw:0,type:'rover',team:0},'airship');
   const view=new VehicleView(v);
   const probe=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.42);
+  const pose={dt:1/60,t:1,lie:0,prone:0,crouch:0,move:0,kick:0,reviving:false,seated:1,ground:()=>0};
+  const sole=new Vector3();
   try{
-    for(let i=0;i<v.spec.seats;i++){
-      const {x,y,z,yaw}=seatLayout(v,i);
-      probe.ray.origin.set(x-.4*Math.sin(yaw),y+.33,z-.4*Math.cos(yaw));
-      const hit=probe.intersectObject(view.body,false)[0];
-      expect(hit?.point.y).toBeCloseTo(y,4);
+    for(const id of Object.keys(FIGURE) as (keyof typeof FIGURE)[]){
+      const s=new Soldier(1,id,0,characterLabel(id).cls);
+      s.state='alive'; s.spawnCount=1; s.vehicle=v;
+      const rig=new CharacterRig(s,null,'nwc',false,id);
+      for(let i=0;i<v.spec.seats;i++){
+        const {x,y,z,yaw}=seatLayout(v,i);
+        s.seat=i;
+        rig.root.position.set(x,y,z);
+        rig.root.rotation.y=yaw;
+        rig.update(s,pose);
+        for(let j=0;j<2;j++){
+          rig.boot[j].getWorldPosition(sole);
+          // Sample under the inside edge of each sole, including the narrow footrests.
+          const inset=j?-.045:.045;
+          probe.ray.origin.set(sole.x+inset*Math.cos(yaw),y+.33,sole.z-inset*Math.sin(yaw));
+          const hit=probe.intersectObject(view.body,false)[0];
+          expect(hit?.point.y, id+' seat '+i+' boot '+j).toBeLessThanOrEqual(sole.y+.001);
+        }
+      }
+      rig.disposeCape();
     }
   } finally {
     view.root.traverse(o=>{if(o instanceof Mesh)o.geometry.dispose()});

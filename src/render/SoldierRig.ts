@@ -458,8 +458,11 @@ export class SoldierRig {
             else {
               // Lower legs hang from the seat edge. Shorter riders lift their
               // heels rather than stretching the shin to touch the floor.
-              const soleY=Math.max(.035,.5-calf-ANKLE);
-              board.set(side*((shape?.hip??.1)+.035),bike?.155:soleY,-thigh-.012);
+              // Cloudberry's two door seats have a raised footrest between the boots.
+              const raised=gunner && s.vehicle?.variant==='airship';
+              const soleY=Math.max(raised?.12:.035,.5-calf-ANKLE);
+              const spread=(shape?.hip??.1)+.035;
+              board.set(side*(raised?Math.max(.16,spread):spread),bike?.155:soleY,-thigh-.012);
             }
           }
           const u = smoothstep(i?.09:0,i?1:.91,mount);
