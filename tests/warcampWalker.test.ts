@@ -8,6 +8,8 @@ import { CampActor, Walker } from '../src/warcamp/Walker';
 import { CampRig } from '../src/warcamp/CampActor';
 import { Soldier } from '../src/sim/Soldier';
 import { characterKit } from '../src/render/creatures/Species';
+import { CLASS_CHARACTER, movementFor } from '../src/sim/CreatureMovement';
+import { CLASS_IDS, type ClassId } from '../src/config';
 
 function fixture() {
   const game = {
@@ -24,6 +26,95 @@ function fixture() {
 }
 
 describe('Warcamp locomotion', () => {
+  it.each(CLASS_IDS)('%s gets two impulses on three presses and can jump again after landing',cls=>{
+    const {walker:w}=fixture();
+    w.appearance(cls);
+    expect(w.actor['rig'].character).toBe(CLASS_CHARACTER[cls]);
+    expect(movementFor(cls).hint).toBeTruthy();
+    let launches=0, peak=0, fall=0;
+    for(let i=0;i<128;i++){
+      const before=w.velY;
+      w.tick(1/60,0,0,0,0,false,i===0||i===19||i===30);
+      if(w.velY>0 && w.velY>before+.01)launches++;
+      peak=Math.max(peak,w.y-4);
+      fall=Math.min(fall,w.velY);
+    }
+    expect(launches).toBe(2);
+    expect(w.y).toBe(4);
+    expect(peak).toBeCloseTo(cls==='medic'?2.25:1.78,2);
+    if(cls==='marksman') expect(fall).toBeCloseTo(-2.1,5);
+    w.tick(1/60,0,0,0,0,false,true);
+    expect(w.velY).toBeGreaterThan(5);
+    w.dispose();
+  });
+
+  it('pounces, steers in the air, bounds and slides according to the selected creature',()=>{
+    const {walker:w}=fixture();
+    function move(cls:ClassId) {
+      w.appearance(cls);
+      w.teleport(0,27,0);
+      let launch=0, cruise=0, slide=0;
+      for(let i=0;i<86;i++) {
+        w.tick(1/60,0,1,0,0,false,i===0||i===18);
+        const gait=w.actor.soldier.gait;
+        if(i===18)launch=gait.speed;
+        if(i===48)cruise=gait.speed;
+        if(i===70)slide=gait.speed;
+      }
+      return {launch,cruise,slide};
+    }
+    expect(move('leader').launch).toBeGreaterThan(10);
+    expect(move('support').cruise).toBeGreaterThan(7.5);
+    expect(move('engineer').slide).toBeGreaterThan(6);
+    expect(move('rifleman').slide).toBeCloseTo(4.6,1);
+    function turn(cls:ClassId) {
+      w.appearance(cls);
+      w.teleport(0,27,0);
+      for(let i=0;i<22;i++)w.tick(1/60,i<18?1:-1,0,0,0,false,i===0);
+      return w.actor.soldier.gait.vx;
+    }
+    expect(turn('leader')).toBeGreaterThan(0);
+    expect(turn('scout')).toBeLessThan(-1);
+    w.dispose();
+  });
+
+  it.each([20,30,60,120])('the owl glide and badger dive resolve consistently at %i Hz',hz=>{
+    const {walker:w}=fixture();
+    for(const cls of ['marksman','rifleman'] as const) {
+      w.appearance(cls);
+      w.teleport(0,27,0);
+      let fall=0;
+      for(let i=0;i<Math.round(hz*1.1);i++) {
+        w.tick(1/hz,0,0,0,0,false,i===0||i===hz*.3,i===hz*.6);
+        fall=Math.min(fall,w.velY);
+      }
+      if(cls==='marksman') {
+        expect(fall).toBeCloseTo(-2.1,4);
+        expect(w.y).toBeCloseTo(5.175,2);
+      } else {
+        expect(fall).toBeCloseTo(-10,4);
+        expect(w.y).toBe(4);
+      }
+    }
+    w.dispose();
+  });
+
+  it('cancels queued takeoffs on teleport and on a change of creature',()=>{
+    const {walker:w}=fixture();
+    for(const reset of [()=>w.teleport(0,27,0),()=>w.appearance('medic')]){
+      w.tick(.05,0,0,0,0,false,true);
+      w.tick(.05,0,0,0,0,false,true);
+      reset();
+      let peak=0;
+      for(let i=0;i<25;i++) {
+        w.tick(.05,0,0,0,0,false,false);
+        peak=Math.max(peak,w.y);
+      }
+      expect(peak).toBeLessThan(4.9);
+    }
+    w.dispose();
+  });
+
   it('uses the tap direction on a quick release, blocks a second dodge, then cancels on teleport',()=>{
     const {walker:w}=fixture();
     w.tick(.05,0,0,0,0,false,false,true,{x:-1,y:0});
@@ -42,7 +133,7 @@ describe('Warcamp locomotion', () => {
     expect(w.actor.soldier.gait.dodge).toBe(0);
     w.dispose();
   });
-  it('permits a late jump from a ledge once and compresses on contact',()=>{
+  it('preserves a late ledge jump, then permits just one air jump before contact',()=>{
     const {game,walker:w}=fixture();
     game.terrain.heightAt=(_x,z)=>z>=26.8?4:3;
     for(let i=0;i<2;i++)w.tick(.05,0,1,0,0,false,false);
@@ -51,12 +142,13 @@ describe('Warcamp locomotion', () => {
     expect(w.y).toBeGreaterThan(4);
     let max=w.y,landed=false;
     for(let i=0;i<23;i++){
-      w.tick(.05,0,1,0,0,false,i===0,i===1);
+      w.tick(.05,0,1,0,0,false,i===5 || i===10,i===1);
       expect(w.actor.soldier.gait.dodge).toBe(0);
       max=Math.max(max,w.y);
       landed ||= w.actor.soldier.gait.mode==='land';
     }
-    expect(max).toBeLessThan(4.9);
+    expect(max).toBeGreaterThan(5.6);
+    expect(max).toBeLessThan(5.8);
     expect(landed).toBe(true);
     expect(w.y).toBe(3);
     w.dispose();

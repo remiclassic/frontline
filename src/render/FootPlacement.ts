@@ -251,6 +251,27 @@ export class FootPlacement {
       return;
     }
     this.dodgeLead=0;
+    if(g.mode==='slide') {
+      // Carry the stagger from touchdown through Rivet's slide. Keep both
+      // soles on the changing surface and release into the suspended stride.
+      this.facing=yaw;
+      this.moving=false;
+      for(let i=0;i<2;i++) {
+        const foot=this.support[i], side=i?1:-1, prior=feet[i];
+        const depth=side===g.airLead?.21+.13*g.slide:-.095-.054*g.slide;
+        const lane=side*Math.max(.108,width+.032+side*depth*g.lateral*.55);
+        const z=-depth*g.forward;
+        foot.world.set(s.pos.x+c*lane+sn*z,s.pos.y,s.pos.z-sn*lane+c*z);
+        foot.track(s.pos.x+c*prior.x+sn*prior.z,s.pos.z-sn*prior.x+c*prior.z,dt*3.4);
+        foot.yaw=yaw-side*(.08+.14*g.slide);
+        foot.lift=0;
+        foot.sample(input,s.pos.y);
+        foot.nextHeight=foot.world.y;
+        foot.planted=true;
+        foot.local(s,prior,c,sn);
+      }
+      return;
+    }
     if (moving) {
       // Face diagonally into lateral travel while keeping the chest on aim.
       // Hysteresis prevents swapping lead legs at the pure strafe boundary.

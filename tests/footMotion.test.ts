@@ -139,26 +139,77 @@ test('diagonal dodge preserves the slide along a thin wall and never stores burs
   expect(pc.velX).toBeCloseTo(0);
 });
 
-test('jump and dodge take one edge per press, with no extra launch in the air',()=>{
-  const {m,p,hits,frame}=scene();
+test('two quick presses rebound once, preserve the lead leg and rearm only on landing',()=>{
+  const {m,p,pc,hits,frame}=scene();
   let jumps=0;
   m.ev.on('jump',()=>jumps++);
   hits.add('Space'); hits.add('Backslash'); frame();
   const lead=p.gait.airLead, energy=p.stamina;
   hits.add('Space'); hits.add('Backslash'); frame();
   expect(p.stamina).toBeCloseTo(energy);
-  for(let i=2;i<36;i++) {
+  for(let i=2;i<42;i++) {
+    if(i===19)hits.add('Space');
     frame();
     expect(p.gait.airLead).toBe(lead);
     expect(p.gait.dodge).toBe(0);
   }
-  expect(jumps).toBe(1);
+  expect(jumps).toBe(2);
+  expect(p.stamina).toBeCloseTo(energy-STAMINA.jump*m.pace.exertion);
   expect(p.gait.mode).toBe('fall');
+  for(let i=0;i<20&&!pc.onGround;i++)frame();
+  expect(pc.onGround).toBe(true);
   hits.add('Space');
   for(let i=0;i<6;i++)frame();
-  expect(jumps).toBe(2);
+  expect(jumps).toBe(3);
   expect(p.gait.mode).toBe('takeoff');
   expect(p.gait.landing).toBe(0);
+});
+
+test('a winded player can still leave the ground without buying an air jump',()=>{
+  const {m,p,pc,hits,frame}=scene();
+  p.stamina=.01;
+  let jumps=0;
+  m.ev.on('jump',()=>jumps++);
+  for (let i=0;i<50;i++) {
+    if (!i || i===17) hits.add('Space');
+    frame();
+  }
+  expect(p.winded).toBe(true);
+  expect(jumps).toBe(1);
+  expect(pc.onGround).toBe(true);
+});
+
+test('a second jump under a ceiling stops at the lintel and charges exactly once',()=>{
+  const {m,p,pc,hits,frame,box}=scene();
+  box(0,0,4,4,0,82.95,83.1);
+  let highest=0, lands=0;
+  m.ev.on('land',()=>lands++);
+  for(let i=0;i<78;i++) {
+    if (i===0 || i===19 || i===26) hits.add('Space');
+    frame();
+    highest=Math.max(highest,p.pos.y);
+  }
+  expect(highest).toBeCloseTo(81.2,4);
+  expect(p.stamina).toBeCloseTo(1-2*STAMINA.jump*m.pace.exertion);
+  expect(lands).toBe(1);
+  expect(pc.onGround).toBe(true);
+});
+
+test('air kicks stop at thin walls, cost one dodge and cannot be chained',()=>{
+  const {m,p,pc,hits,keys,frame,box}=scene();
+  p.cls='crewman';
+  box(1,0,.02,8,0,80,85);
+  hits.add('Space');
+  for(let i=0;i<12;i++)frame();
+  keys.add('KeyD'); hits.add('Backslash');
+  frame(.05);
+  expect(p.pos.x).toBeGreaterThan(.45);
+  frame(.05);
+  expect(p.pos.x).toBeCloseTo(.58,3);
+  expect(pc.velX).toBeCloseTo(0);
+  keys.clear(); keys.add('KeyA'); hits.add('Backslash'); frame();
+  expect(pc.velX).toBeGreaterThan(-1);
+  expect(p.stamina).toBeCloseTo(1-(STAMINA.jump+STAMINA.dodge)*m.pace.exertion);
 });
 
 test('an exhausted or prone player cannot dodge and losing control ends a bound',()=>{

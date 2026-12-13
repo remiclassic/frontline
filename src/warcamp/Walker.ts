@@ -33,7 +33,7 @@ export class Walker {
   private hands?: ViewModel;
   private readonly motion = { velX:0, velZ:0, stepX:0, stepZ:0 };
   private readonly actions = new MovementActions();
-  private vy = 0;
+  velY = 0;
   private sway = 0;
   private compression = 0;
   private grounded = true;
@@ -94,7 +94,7 @@ export class Walker {
     this.yaw = yaw;
     this.pitch = -.125;
     this.smoothY = this.y = this.floor(surface??this.game.terrain.heightAt(this.x,this.z));
-    this.motion.velX = this.motion.velZ = this.vy = this.sway = this.compression = 0;
+    this.motion.velX = this.motion.velZ = this.velY = this.sway = this.compression = 0;
     this.actions.reset(this.actor.soldier.gait);
     this.grounded = true;
     this.arm = Infinity;
@@ -118,15 +118,14 @@ export class Walker {
       this.z = z;
       floor = this.floor(y);
     }
-    const rise = (this.vy - 8.5*dt)*dt;
-    this.vy -= dt * 17;
-    if (rise > 0 && game.col.raycast(this.x,y+1.7,this.z,0,1,0,rise+.08,this.hit)) this.vy = 0;
+    const rise = this.actions.rise(this,dt);
+    if (rise > 0 && game.col.ceiling(this.x,this.z,.34,y+1.75,y+1.75+rise) < y+1.75+rise) this.velY = 0;
     else this.y += rise;
     if (this.y <= floor || (this.grounded && this.y - floor < .45)) {
-      if (this.vy < -4) game.audio.land();
+      if (this.velY < -4) game.audio.land();
       this.grounded = true;
       this.y = floor;
-      this.vy = 0;
+      this.velY = 0;
     } else this.grounded = false;
   }
 
@@ -140,17 +139,24 @@ export class Walker {
     this.yaw -= lookX;
     this.pitch = clamp(this.pitch + (opts.invertY ? lookY : -lookY), -1.35, 1.25);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-    const rate = this.grounded ? (length ? 18 : 36) : airResponse(!length);
-    const pace = (sprint ? 7.7 : 4.6) / Math.max(1,length);
     const q = this.motion, gait = this.actor.soldier.gait;
-    integrateStride(q,(cos*moveX - sin*moveForward)*pace,(-sin*moveX - cos*moveForward)*pace,rate,dt);
-    if (this.actions.begin(dt,this.grounded,jump)) {
+    const hero = CLASS_CHARACTER[this.actor.soldier.cls];
+    const rate = this.grounded ? (length ? 18 : 36) : airResponse(!length,hero === 'squirrel');
+    const launch = this.actions.begin(dt,this.grounded,jump,hero);
+    if (launch) {
+      if (launch === 'air') {
+        this.actions.impulse(q,this.yaw,moveX,moveForward);
+        gait.relaunch();
+      }
       this.grounded = false;
-      this.vy = 5.5;
+      this.velY = this.actions.jumpSpeed;
       this.actor.emote('idle');
-    } else if (this.grounded && dodge && this.actions.start(this.yaw,moveX,moveForward,tap)) {
+    } else if (dodge && (this.grounded ? this.actions.start(this.yaw,moveX,moveForward,tap)
+      : this.actions.airDodge(hero,q,this.yaw,moveX,moveForward,tap))) {
       this.actor.emote('idle');
     }
+    const pace = this.actions.pace(sprint ? 7.7 : 4.6,moveX,moveForward) / Math.max(1,length);
+    integrateStride(q,(cos*moveX - sin*moveForward)*pace,(-sin*moveX - cos*moveForward)*pace,rate,dt);
     const catchStep = this.actions.blend(q,gait,this.yaw,dt);
     const {x,z} = this;
     const steps = Math.max(1, Math.ceil(dt * 60), Math.ceil(Math.hypot(q.stepX,q.stepZ)/.2));

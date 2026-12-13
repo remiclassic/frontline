@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { angleDiff, clamp, damp } from '../../core/math';
+import { angleDiff, clamp, damp, smoothstep } from '../../core/math';
 import { sharedMat } from '../../world/Geo';
 import type { Look } from '../../core/Career';
 import type { Soldier } from '../../sim/Soldier';
@@ -147,6 +147,11 @@ export class CharacterRig extends SoldierRig {
   }
 
   update(s: Soldier, I: RigInput) {
+    // The owl reaches a lower terminal speed than a normal fall. Open the
+    // legs and fan the tail on that slower arc so both soles are ready.
+    if(this.character==='owl') {
+      this.glide=s.airborne&&s.gait.relaunchTime<Infinity?smoothstep(.1,1.9,-s.gait.vy):0;
+    }
     super.update(s, I);
     const { dt, t } = I, down = s.state !== 'alive' || s.knockdownT > 0, sk = this.sprintK, flat = Math.max(I.lie, I.prone * (1 - I.lie));
     const mv = I.move*(1-this.saddleK)*(1-this.swimK)*(1-this.climbK);
@@ -188,7 +193,7 @@ export class CharacterRig extends SoldierRig {
     if (this.detail > 0) {
       // Brief glances between actions. The owl turns farther, the smaller scouts
       // move faster. The parent rig restores the base orientation every frame.
-      if(owl)this.tail[0].scale.x=1+.12*mv+.045*Math.cos(4*t+this.seed)+load*.062;
+      if(owl)this.tail[0].scale.x=1+.12*mv+.045*Math.cos(4*t+this.seed)+load*.062+.48*this.glide;
       const phase = t * shape.breath * 0.72 + this.seed * 2.17;
       const restWeight = down || firing || hurt || s.reloadT > 0 || s.vehicle ? 0 : (1 - mv) * (1 - flat) * (1-this.reviveK)*(1-this.air)*(1-dodge);
       const friendly=clamp(Math.max(this.friendly,s.gestureUntil>t&&(s.gesture==='wave'||s.gesture==='cheer')?1:0),0,1);
@@ -275,12 +280,13 @@ export class CharacterRig extends SoldierRig {
       const curl=this.character==='squirrel', fox=this.character==='fox', paddle=this.character==='beaver';
       const tuck=Math.max(this.saddleK,this.liftK,flat,this.swimK);
       const fan=(curl?tb[0]*.54:fox?.82:paddle?-1.29:-1.19)*(1-tuck)*(1-mv*.76);
-      const lift=Math.max(tuck, I.crouch*.76, this.reviveK*.65);
+      const lift=Math.max(tuck, I.crouch*.76, this.reviveK*.65, s.gait.slide*.85);
       // Authored rest curves carry the bulk of the bend. Yaw the plane of
       // the sweep before lifting the root, keeping Timber's paddle off the floor.
       const pitch=curl ? .16*this.tailK+.22*this.saddleK : -.51*lift-.24*this.tailK-.16*this.air - this.saddleK*.39;
-      this.tail[0].rotation.set(pitch+load*(curl?.13:.09),fan+sway*.42-stride*.66-this.lateral*mv*.28+rudder,0,'YXZ');
-      this.tail[1].rotation.set(this.follow*.18,this.follow*.49,0);
+      const paddleStroke=paddle?s.gait.kick:0;
+      this.tail[0].rotation.set(pitch+load*(curl?.13:.09)-.47*paddleStroke,fan+sway*.42-stride*.66-this.lateral*mv*.28+rudder,0,'YXZ');
+      this.tail[1].rotation.set(this.follow*.18+.24*paddleStroke,this.follow*.49,0);
       this.tail[2]?.rotation.set(Math.sin(t*tempo+this.seed)*.047,this.tipFollow*.55,0);
     }
     // Roll the authored sweep onto its side beside the legs. Simply pitching
@@ -304,7 +310,7 @@ export class CharacterRig extends SoldierRig {
     // ---- cape: trails behind on a spring. The spring models only the drag of moving; the body's lean is cancelled
     // separately (the panels hang from the spine), so the trail limit below holds in world terms.
     const lean = this.spine.rotation.x + this.hips.rotation.x;
-    const want = -(mv*.29 + sk*.23 + acceleration*.14)*free*Math.sqrt(shape.spring)-flat*.2-this.swimK*.36;
+    const want = -(mv*.29 + sk*.23 + acceleration*.14 + this.glide*.38)*free*Math.sqrt(shape.spring)-flat*.2-this.swimK*.36;
     // a long wool cape is heavy: it trails back at most ~25° from its rest slope, even at a sprint
     const trail=Math.min(.23,this.trail.step(want,dt,heavy?7.5:10,.45,this.detail));
     const comp = -lean * .9 * (1-flat);

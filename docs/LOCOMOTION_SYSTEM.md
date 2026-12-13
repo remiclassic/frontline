@@ -48,7 +48,26 @@ Double-tap a movement key or flick the left stick twice in the same direction wi
 
 Both controllers use `MovementActions`. A dodge covers about 3 m in 360 ms on clear ground and can start again after 950 ms. It requires standing on solid ground. In a match it costs 14% stamina at the standard exertion rate. The move grants no invulnerability. The launch heading stays fixed in world space while the player turns. The controller integrates the burst and the underlying stride separately, then resolves the proposed step against the world. A blocked dodge cannot store speed for later. The leading foot catches at 72% of the bound, with one contact sound when moving.
 
-The jump accepts a press up to 120 ms before landing or 90 ms after stepping off a ledge. Launch spends that grace immediately. The unsupported leg leads, the other heel trails, and the arms counterbalance. Vertical speed drives extension on descent. The knees absorb the landing while the player can already steer. Reduced motion suppresses the extra camera and first-person movement.
+Press Jump again in midair for a second push. Each landing restores one air jump. Holding Jump never repeats it. A fast second tap waits until 140 ms after takeoff so the two pushes stay distinct. A player stepping off a ledge has 90 ms to use the ground jump. After that, only the air jump remains. Once spent, another press can queue a ground jump up to 120 ms before touchdown. Vaults, ladders, deep water and vehicle seats cancel the air jump. In matches the second jump costs the usual 7% stamina at standard exertion and requires enough stamina for the full push.
+
+The second launch keeps the lead leg and blends from the current reach into a fresh tuck. Vertical speed drives extension on descent. The knees absorb the landing while the player can already steer. Reduced motion suppresses the extra camera and first-person movement.
+
+### Creature movement
+
+The active character sets the movement ability in both Warcamp and matches. Changing the preview alone leaves the current character unchanged. Use the same Jump and Dodge bindings on every character.
+
+| Character | Ability | How to use it |
+| --- | --- | --- |
+| Hawthorn, fox | Pounce | Steer while pressing Jump a second time to dart in that direction. Leave movement neutral for a vertical jump. |
+| Bramble, badger | Power dive | Press Dodge in midair to stop horizontal travel and accelerate down. The dive commits you to landing. |
+| Clover, rabbit | High spring | Time the second jump near the apex to reach about 2.25 m above flat ground. |
+| Rivet, otter | River slide | Keep steering as a double jump lands for a short slide. Release movement to brake. Rivet also swims 40% faster in deep water. |
+| Oak, stag | Long bound | Hold forward through the second jump to cover extra distance. |
+| Wisp, owl | Glide | Double jump and steer on the way down. Descent slows automatically and tops out at 2.1 m/s. |
+| Acorn, squirrel | Branch turn | Change direction sharply while airborne or release movement to brake. |
+| Timber, beaver | Tail kick | Use Dodge in the air for one directional kick per flight. With no direction, kick backward. |
+
+Power dive and Tail kick use the regular dodge stamina cost in matches. Both work off the first or second jump. A dive ends the opportunity for another jump. All movement passes through the same collision checks as normal travel.
 
 ### Limb continuity
 

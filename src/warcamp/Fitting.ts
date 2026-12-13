@@ -6,6 +6,7 @@ import { BEASTS, hunterLook, loadHunter } from '../core/Hunts';
 import { classKits, kitFor, savedKit, saveKit, stockKit } from '../core/Kits';
 import { arsenal, arsenalItem, families } from '../core/Arsenal';
 import { ArsenalPicker } from '../ui/ArsenalPicker';
+import { movementFor } from '../sim/CreatureMovement';
 import { button, hero, grid } from './Guide';
 import { Turntable, type Exhibit } from './Turntable';
 import './fitting.css';
@@ -116,10 +117,14 @@ export class Fitting {
       this.note='';
       this.spin=false;
     }
-    let title=hero(this.cls).name, detail=hero(this.cls).role, body='';
+    let title=hero(this.cls).name, detail=hero(this.cls).role, body='', ability='';
     const exhibit:Exhibit={cls:this.cls,look};
     if(page==='barracks') {
       Object.assign(look,hunterLook(look));
+      detail=hero(this.cls).species+' · '+detail;
+      const move=movementFor(this.cls);
+      ability=`<div class="wc-move" aria-live="polite"><strong>${move.name}</strong> · ${move.hint}
+        <small>Press Jump again in midair to double jump.</small></div>`;
       body=this.roster();
     }
     if(page==='tailor') {
@@ -159,6 +164,7 @@ export class Fitting {
     return `<div class="wc-fitting">${body}<div class="wc-fitnote" role="status">${this.note}</div>
       <aside class="wc-showcase"><div><div class="wc-kicker">${detail}</div><b>${title}</b></div>
       <div id="wc-turn" aria-label="Drag to rotate the model"></div>
+      ${ability}
       <div class="wc-fitrow">${button('fit:left','↶ Turn')}${button('fit:spin',this.spin?'Pause':'Spin')}${button('fit:right','Turn ↷')}</div></aside></div>`;
   }
 

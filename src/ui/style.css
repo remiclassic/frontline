@@ -72,6 +72,8 @@ h3 { font-size: 11px; letter-spacing: 0.3em; color: var(--dim); font-weight: 600
 .card.ok .tag { color: var(--squad); }
 .swatch { width: 6px; align-self: stretch; flex: none; }
 #classInfo { font-size: 12px; color: var(--dim); line-height: 1.45; padding: 8px 2px 0; }
+.classMove { margin-bottom: 8px; color: var(--text); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.classMove strong { display: block; color: var(--amber); font-weight: 600; }
 #classInfo .load { color: var(--text); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
 #classInfo .load span { border: 1px solid var(--line); padding: 2px 7px; font-size: 11px; letter-spacing: 0.06em; }
 .sq-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 2px; border-bottom: 1px solid var(--line); letter-spacing: 0.05em; }

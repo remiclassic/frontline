@@ -512,8 +512,8 @@ export class Warcamp {
     if(w.intro) {
       if(!tips.firstElementChild)tips.innerHTML=button('skip','Skip arrival');
     } else {
-      const hint=g.touch?'Left stick to walk · Drag to look':inp.padActive?'Left stick to walk · Flick twice to dodge · A jump · Y use · B view · Start menu':
-        `${['KeyW','KeyA','KeyS','KeyD'].map(label).join('')} move · Double-tap to dodge · ${label('Space')} jump · ${inp.active?'Esc release':'Click to look'} · ${label('KeyV')} view · ${label('KeyE')} talk / use`;
+      const hint=g.touch?'Stick to walk · Drag to look · Tap Jump twice to double jump':inp.padActive?'Left stick to walk · Flick twice to dodge · A jump ×2 · Y use · B view · Start menu':
+        `${['KeyW','KeyA','KeyS','KeyD'].map(label).join('')} move · Double-tap to dodge · ${label('Space')} jump ×2 · ${inp.active?'Esc release':'Click to look'} · ${label('KeyV')} view · ${label('KeyE')} talk / use`;
       text(tips,g.settings.data.hints&&!g.settings.data.hudLean&&this.elapsed<9&&!node&&!near&&!person?hint:'');
     }
   }

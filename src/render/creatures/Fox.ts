@@ -9,6 +9,7 @@ import { loft, ring, fin, plate, tri, quad, transformSince, shade, LOD, fine, ty
 import { tailor, drape } from './Tailoring';
 import { cloth, CULTURE } from './Culture';
 import type { FactionId } from '../../sim/Factions';
+import type { CharacterId } from '../../sim/CreatureMovement';
 import { cosmetic, type Look } from '../../core/Career';
 import { artisanCosmetic } from '../../core/ArtisanLook';
 
@@ -39,7 +40,7 @@ export const KIT = {
 // family, the species' fur into the fur family (and, for characters without steel pauldrons, the signature colour into
 // the plate family) while one character's parts are built. Cache keys carry the character id.
 
-export type CharacterId = 'fox' | 'badger' | 'rabbit' | 'otter' | 'stag' | 'owl' | 'squirrel' | 'beaver';
+export type { CharacterId };
 export interface Look7 {
   /** signature colour: mid, light, dark */
   sig: [number, number, number];

@@ -45,6 +45,8 @@
 #wc-panel h3{color:var(--gold);margin-top:1.25em}
 #wc-panel p{color:#e4d8bf;line-height:1.5;margin:1em 0}
 #wc-panel strong{color:var(--gold)}
+.wc-showcase:has(.wc-move){grid-template-rows:auto 1fr auto auto}
+.wc-move{max-width:35em;margin:0 auto .6em;padding:.5em 1em;background:#111714e8;border-top:1px solid var(--edge);line-height:1.35;text-wrap:balance}
 #wc-shade:has([data-page=talk]){background:linear-gradient(90deg,#140f0bae,transparent 64%)}
 #warcamp #wc-panel[data-page=talk]{width:min(45vw,38em)}
 #wc-panel blockquote{font:normal 1.4em/1.44 Georgia,serif;letter-spacing:.01em;margin:.8em 0 1.1em}

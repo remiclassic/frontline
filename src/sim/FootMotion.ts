@@ -12,7 +12,7 @@ export interface FootMotion {
   stepZ: number;
 }
 
-export function planFootMotion(m: Match, s: Soldier, q: FootMotion, x: number, z: number, dt: number) {
+export function planFootMotion(m: Match, s: Soldier, q: FootMotion, x: number, z: number, dt: number, agile = false) {
   s.gait.requestedX = x;
   s.gait.requestedZ = z;
   const speed2 = x*x + z*z;
@@ -31,7 +31,7 @@ export function planFootMotion(m: Match, s: Soldier, q: FootMotion, x: number, z
   x *= scale; z *= scale;
   const braking = speed2 < 0.0001;
   const reverse = q.velX*x + q.velZ*z < 0;
-  const response = s.swimming ? 6.5 : air ? airResponse(braking) : m.pace.response *
+  const response = s.swimming ? 6.5 : air ? airResponse(braking, agile) : m.pace.response *
     (braking ? 27 : reverse ? 28 : s.sprinting ? 13.5 : 17);
   // Integrate dv/dt = response * (target - v) exactly. Using the end velocity
   // for the entire frame makes stops short on slow devices and long at 120 Hz.
@@ -41,7 +41,10 @@ export function planFootMotion(m: Match, s: Soldier, q: FootMotion, x: number, z
 
 // Preserve momentum on release, but give a deliberate change of direction
 // more control than passive drag. Camp and matches use the same response.
-export function airResponse(braking: boolean) { return braking ? 2.5 : 5.6; }
+export function airResponse(braking: boolean, agile = false) {
+  if (agile) return braking ? 14 : 19;
+  return braking ? 2.5 : 5.6;
+}
 
 export function integrateStride(q: FootMotion, x: number, z: number, response: number, dt: number) {
   const alpha = -Math.expm1(-response * dt);

@@ -210,10 +210,16 @@ export class CampRig extends CharacterRig {
           const pump=sign===g.airLead ? -this.kneeDrive : this.kneeDrive;
           hand.lerp(this.target.set(sign*(f.shoulder+span*(.72-.46*this.kneeDrive-.1*pump)),
             shoulder-span*(.42-(pump>0?.54:.22)*pump),span*(-.097-.685*pump)),this.air);
+          if(this.glide)hand.lerp(this.target.set(sign*(f.shoulder+.88*span),
+            shoulder-.145*span,.19*span),this.glide);
+          if(g.dive)hand.lerp(this.target.set(sign*(f.shoulder+.23*span),
+            shoulder-.52*span,.49*span),g.dive);
         }
         if(this.landBend>.001) {
           hand.lerp(this.target.set(sign*(f.shoulder+.25*span),shoulder-.68*span,.43*span),this.landBend);
         }
+        if(g.mode==='slide')hand.lerp(this.target.set(sign*(f.shoulder+.54*span),
+          shoulder-.4*span,.47*span),g.slide);
         if(g.dodge>0) {
           const front=sign*g.dodgeSide;
           const pump=sign*g.dodgeForward*(1-2*g.dodgePhase);

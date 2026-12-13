@@ -63,20 +63,22 @@ export class Motion {
     }
     const {x:side,y:tuck,z:forward}=this.brace;
     const k=freedom*intensity(options)*(options.viewSway??1);
-    if(!k||(!tuck&&this.air<.0001&&Math.abs(this.shoulder)<.0001&&this.impact<.0001&&gait.landingTime>.31))return;
+    const slide=gait.mode==='slide'?gait.slide:0;
+    if(!k||(!tuck&&!slide&&this.air<.0001&&Math.abs(this.shoulder)<.0001&&this.impact<.0001&&gait.landingTime>.31))return;
 
     // Hands lag the upward impulse, float toward the apex and lift into
     // the catch. A small return after compression follows the same impact.
     const age=gait.landingTime;
+    const kick=flight?gait.relaunchLift+.65*gait.kick:0;
     const rebound=gait.landing*ease(age,.09,.18)*(1-ease(age,.18,.31));
     const landing=(this.impact-.51*rebound)*(options.landingMotion??1);
     mount.position.x-=k*(.016*side+.007*this.shoulder);
-    mount.position.y-=k*(.026*tuck+.009*this.air+.021*this.rise+.17*landing);
-    mount.position.z+=k*(.015*tuck+.026*forward+.011*this.air);
+    mount.position.y-=k*(.026*tuck+.009*this.air+.021*this.rise+.17*landing+.011*kick+.017*slide-.012*gait.dive);
+    mount.position.z+=k*(.015*tuck+.026*forward+.011*this.air+.019*kick);
     const r=mount.rotation;
     r.set(r.x+k*(.038*this.air-.074*this.rise-.24*landing-.09*tuck-.045*forward),
       r.y+k*(.055*side+.024*this.shoulder),
-      r.z-k*(.13*side+.05*this.shoulder),r.order);
+      r.z-k*(.13*side+(.05+.034*kick)*this.shoulder),r.order);
   }
   advance(dt:number,pc:PlayerController,m:Match,cam:T.Camera,options:Preferences,
     id:string,model:Model,mount:T.Group,tune:Adjustment|undefined,pending:number){
@@ -87,7 +89,7 @@ export class Motion {
     const amount=intensity(options),sway=amount*(options.viewSway??1);
     // The studio supplies its own speed and phase without stepping a match.
     const gait=p.gait, speed=gait.active?gait.speed:p.speed;
-    const stride=Math.min(1,speed/5)*(pc.onGround&&!p.swimming&&!p.climbing&&gait.mode!=='dodge'?1:0);
+    const stride=Math.min(1,speed/5)*(pc.onGround&&!p.swimming&&!p.climbing&&gait.mode!=='dodge'&&gait.mode!=='slide'?1:0);
     this.time+=dt;
     this.kick=damp(this.kick,0,17,dt);
     this.flash=Math.max(0,this.flash-dt);

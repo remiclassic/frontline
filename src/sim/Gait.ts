@@ -2,7 +2,7 @@ import { angleDiff, clamp, damp, smoothstep, TAU } from '../core/math';
 import type { Soldier } from './Soldier';
 
 export type Motion = 'idle' | 'turn' | 'walk' | 'jog' | 'run' | 'sprint' | 'crouch' | 'crawl' | 'stairs'
-  | 'takeoff' | 'air' | 'fall' | 'land' | 'dodge' | 'swim' | 'ladder' | 'vault' | 'seated' | 'down' | 'recover';
+  | 'takeoff' | 'air' | 'fall' | 'land' | 'dodge' | 'slide' | 'swim' | 'ladder' | 'vault' | 'seated' | 'down' | 'recover';
 
 /** One clock for controllers, view, sound and distant figures. Phase zero is
  * right touchdown. Lower-body motion has priority over independent actions. */
@@ -18,6 +18,9 @@ export class Gait {
   landingTime = Infinity;
   airTime = 0;
   airLead: -1 | 1 = -1;
+  relaunchTime = Infinity;
+  relaunchLift = 0;
+  dive = 0; kick = 0; slide = 0;
   dodge = 0; dodgePhase = 1; dodgeSide = 0; dodgeForward = 0;
   contact: -1 | 0 | 1 = -1;
   strokePhase=0;
@@ -27,6 +30,12 @@ export class Gait {
   private still = 1;
   private fallSpeed = 0;
   private x = 0; private y = 0; private z = 0;
+
+  /** The second push cancels the previous fall. Keep the leg that led
+   * takeoff, the suspended stride and the uninterrupted flight clock. */
+  relaunch() {
+    this.relaunchTime = this.fallSpeed = 0;
+  }
 
   /** AI has multiple movement paths (including independent indoor routing).
    * Snapshot before the tick, then sample once after all collision corrections. */
@@ -71,13 +80,19 @@ export class Gait {
         this.landing=0;
       }
       this.airTime+=dt;
+      if (this.relaunchTime < Infinity) {
+        this.relaunchTime+=dt;
+        const t=this.relaunchTime;
+        this.relaunchLift=smoothstep(0,.145,t)*(1-smoothstep(.145,.36,t));
+      }
       this.fallSpeed=Math.max(this.fallSpeed,-this.vy);
     } else {
       if(this.airTime>0&&onFoot&&!warp) {
-        this.landing=clamp(this.fallSpeed*.105+this.airTime*.26,.08,1);
+        this.landing=clamp(this.fallSpeed*.105+Math.min(this.airTime,this.relaunchTime)*.26,.08,1);
         this.landingTime=0;
       }
-      this.airTime=this.fallSpeed=0;
+      this.airTime=this.fallSpeed=this.relaunchLift=0;
+      this.relaunchTime=Infinity;
     }
     if (!onFoot || warp || s.ai) {
       this.dodgePhase=1;
@@ -91,7 +106,7 @@ export class Gait {
     const moving=speed>.045;
     this.mode=down?'down':s.vehicle?'seated':s.climbing?'ladder':s.swimming?'swim':
       s.airborne?(s.vaulting?'vault':this.airTime<.105&&this.vy>0?'takeoff':this.vy<-.8?'fall':'air'):
-      dodging?'dodge':
+      dodging?'dodge':this.slide>0&&speed>.45&&!s.crouch&&!s.prone?'slide':
       this.recovery>0?'recover':this.landing>.27?'land':s.prone?'crawl':s.crouch?'crouch':
       !moving?(Math.abs(this.turnRate)>.38?'turn':'idle'):this.stairs>0?'stairs':
       s.sprinting&&speed>5.3?'sprint':speed>4?'run':speed>2.35?'jog':'walk';
@@ -105,7 +120,7 @@ export class Gait {
       const beat=Math.floor((this.strokePhase+s.id)/Math.PI);
       if (speed>.25 && beat!==prev) this.stroke=beat%2?1:0;
     }
-    if(!onFoot||!moving||warp||dodging||finishing){
+    if(!onFoot||!moving||warp||dodging||finishing||this.mode==='slide'){
       this.still+=dt;
       return;
     }

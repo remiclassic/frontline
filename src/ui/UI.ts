@@ -13,6 +13,7 @@ import type { MapDef } from '../world/MapDef';
 import { PackagesUI } from './Packages';
 import { ContentBrowser } from './Browser';
 import { goalText, type ScenarioGoal } from '../sim/Scenario';
+import { CLASS_CHARACTER, movementFor } from '../sim/CreatureMovement';
 import { loadSuites, compareRun } from '../core/Bench';
 import { scaleFor, sizeAdvice, squadCount } from '../sim/Scale';
 import { PALETTES } from './Access';
@@ -46,6 +47,7 @@ import { TERR_CELL } from '../sim/Modes';
 import { OpsUI } from './OpsUI';
 import { FACTIONS, FACTION_IDS, factionPair, insigniaSvg, type FactionId } from '../sim/Factions';
 import { WOODLAND, CULTURE } from '../render/creatures/Culture';
+import { characterLabel } from '../render/creatures/Species';
 import { classPortrait, fillPortraits } from './Portraits';
 const factionName = (id: FactionId) => WOODLAND ? CULTURE[id].name : FACTIONS[id].name;
 import { CommandUI, mapToolsHTML } from './CommandUI';
@@ -54,6 +56,10 @@ import { touchWords, touchDrill } from './Touch';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '\u0022':'&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+function classMovement(cls: ClassId) {
+  const actor = characterLabel(CLASS_CHARACTER[cls]), move = movementFor(cls);
+  return `<div class="classMove"><strong>${esc(actor.name)} · ${esc(move.name)}</strong> ${esc(move.hint)}</div>`;
+}
 const fmtTime = (s: number) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function setText(el: HTMLElement, v: string) { if ((el as any)._t !== v) { (el as any)._t = v; el.textContent = v; } }
 function setHTML(el: HTMLElement, v: string, after?: (root: HTMLElement) => void) {
@@ -572,6 +578,7 @@ export class UI {
       const slots=kitSlots(active,!!g.match?.hunt);
       box.innerHTML=head(CLASSES[cls].name+' · Field kits')+
         `<div class="rack-open"><span><b>${active.title}</b><br>${slots.slice(0,2).map(id=>WEAPONS[id].name).join(' · ')}</span><button class="btn" data-act="arsenal">Arsenal · ${arsenal.length}</button></div>`+
+        classMovement(cls)+
         '<p id="kitStatus" role="status">Choosing a kit restores its field weapons. Your hunt selection stays saved.</p>'+
         '<div class="kitGrid">'+choices.map(k=>
         `<button data-act="kit-choice" data-v="${k.id}" aria-pressed="${active.id===k.id}">
@@ -714,14 +721,19 @@ export class UI {
       const K = (id: string) => keyName(d.binds[id] ?? id);
       const keys: [string, string][] = g.touch ? [
         ['Move', 'Drag left stick'], ['Sprint', 'Push all the way'], ['Look', 'Swipe right side'],
-        ['Jump · vault', 'Tap Jump'], ['Dodge', 'Tap Dodge'],
+        ['Jump · vault', 'Tap Jump'], ['Double jump', 'Tap Jump in midair'], ['Dodge', 'Tap Dodge'],
         ['Squad orders', 'Hold Orders and slide'], ['Map', 'Tap mini-map'], ['More actions', 'Tap •••'],
         ['Interact', 'Tap prompt button'], ['Field pack', '••• → Pack'], ['Pause', 'Tap Ⅱ'],
       ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', 'Backspace'], ['Camera · Shoulder', '[ · ]'], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
-        ['Dodge', K('Backslash')],
+        ['Double jump', K('Space')+' in midair'], ['Dodge', K('Backslash')],
         ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('KeyV')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
       const guide=[
+        ['Double jump','Press Jump once more in midair to gain height. The extra jump returns when you land.'],
         ['Dodging',g.touch?'Hold the stick in a direction and tap Dodge. Release the stick before tapping to hop back.':'Double-tap a movement key or flick the left stick twice in the same direction. Press the Dodge key while standing still to hop back.'],
+        ...CLASS_IDS.map(cls=>{
+          const actor=characterLabel(CLASS_CHARACTER[cls]), move=movementFor(cls);
+          return [`${actor.name} the ${actor.species} · ${move.name}`,move.hint];
+        }),
         ['Parking and pushing','Stop before pressing 0 to park and switch the engine off. Press again to start. Passengers can ask a free AI driver for a short stop on land. On foot, use 0 beside the front or back of a friendly empty light vehicle to push it. Touch controls offer Push nearby and Park or Request stop under •••.'],
         ['Field kits','In camp, press I for the Armory. Before deploying, open Kit → Arsenal. Each class remembers a primary, a sidearm and an optional Beast Hunt weapon. Specialty kits carry a tool in place of a sidearm. Guided training uses recommended kits.'],
         ['Grand Campaign','Open Campaigns and choose a slot. Take the three castles. A rival advance forces a defense. Auto resolution spends stores without awarding personal experience.'],
@@ -823,7 +835,7 @@ export class UI {
     } else if (kind === 'squads') {
       this.command.renderManage();
     } else if (kind === 'class') {
-      box.innerHTML = head('CHANGE CLASS') + `<p style="color:var(--dim);font-size:12.5px;margin-bottom:8px">Applies the next time you deploy.</p>` + this.classCards() + `<div id="classInfo2" style="font-size:12.5px;color:var(--dim);margin-top:8px">${esc(CLASSES[g.choice.cls].desc)}</div>`;
+      box.innerHTML = head('CHANGE CLASS') + `<p style="color:var(--dim);font-size:12.5px;margin-bottom:8px">Applies the next time you deploy.</p>` + this.classCards() + `<div id="classInfo2" style="font-size:12.5px;color:var(--dim);margin-top:8px">${classMovement(g.choice.cls)}${esc(CLASSES[g.choice.cls].desc)}</div>`;
       if(!g.match?.opts.training&&!g.testing)box.innerHTML+='<button class="btn" data-act="kits">Kit · '+savedKit(g.choice.cls).title+'</button>';
       fillPortraits(box);
     }
@@ -857,8 +869,9 @@ export class UI {
   private classCards() {
     const m = this.game.match;
     return `<div class="classgrid">` + CLASS_IDS.map((id) => {
-      const c = CLASSES[id], held = m ? m.roleTaken(m.player, id) : null;
-      return `<button class="card ${this.game.choice.cls === id ? 'sel' : ''} ${held ? 'taken' : ''}" data-act="cls" data-v="${id}" ${held ? 'disabled' : ''} title="${esc(c.perk)}">${classPortrait(id,'ico')}<span><b>${c.name}</b><i>${held ? 'Taken by ' + esc(held.name) : c.role}</i></span></button>`;
+      const c = CLASSES[id], held = m ? m.roleTaken(m.player, id) : null, move = movementFor(id);
+      const title = `${move.name} · ${move.hint}\n${c.perk}`;
+      return `<button class="card ${this.game.choice.cls === id ? 'sel' : ''} ${held ? 'taken' : ''}" data-act="cls" data-v="${id}" ${held ? 'disabled' : ''} title="${esc(title)}">${classPortrait(id,'ico')}<span><b>${c.name}</b><i>${held ? 'Taken by ' + esc(held.name) : c.role}</i></span></button>`;
     }).join('') + `</div>`;
   }
 
@@ -1164,7 +1177,7 @@ export class UI {
     const fixed=m.opts.training||!!g.testing,kit=fixed?kitFor(c.id,null):savedKit(c.id);
     $('kitOpen').hidden=fixed;
     setText($('kitOpen'),'Kit · '+kit.title);
-    setHTML($('classInfo'), `${esc(kit.id==='standard'?c.desc:kit.description)}<div class="perk">${esc(c.perk)}</div><div class="load">${kitSlots(kit,!!m.hunt).map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
+    setHTML($('classInfo'), `${classMovement(c.id)}${esc(kit.id==='standard'?c.desc:kit.description)}<div class="perk">${esc(c.perk)}</div><div class="load">${kitSlots(kit,!!m.hunt).map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
     const pts = m.spawnPoints(pt,true);
     if (!pts.some((q) => q.key === g.choice.spawn && q.ok)) g.choice.spawn = (pts.find((q) => q.ok) ?? pts[0]).key;
     setHTML($('spawns'), pts.map((q) => `<button class="card ${q.ok ? 'ok' : 'bad'} ${g.choice.spawn === q.key ? 'sel' : ''}" data-act="spawn" data-v="${q.key}" ${q.ok ? '' : 'disabled'}><span class="ico">${q.kind === 'hq' ? 'HQ' : q.kind === 'rally' ? 'RP' : q.kind === 'fob' ? 'OP' : m.objectives[q.obj].def.id}</span><span><b>${esc(q.name)}</b><i>${esc(q.note)}</i></span><span class="tag">${q.ok ? 'Ready' : q.kind === 'fob' ? 'Unavailable' : 'Contested'}</span></button>`).join(''));

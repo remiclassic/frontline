@@ -171,8 +171,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
 };
 for (const id of Object.keys(CHARACTERS) as CharacterId[]) { const d = CHARACTERS[id]; if (d) { d.look.lowHead = lowHead(d); d.look.lowTail = lowTail(d); } }
 
-/** Which signature character plays each class (the defaults; customisation may later swap species per class). */
-export const CLASS_CHARACTER: Partial<Record<ClassId, CharacterId>> = { leader: 'fox', rifleman: 'badger', medic: 'rabbit', engineer: 'otter', support: 'stag', marksman: 'owl', scout: 'squirrel', crewman: 'beaver' };
+export { CLASS_CHARACTER } from '../../sim/CreatureMovement';
 export const FOX_INFO = { id: 'fox' as CharacterId, name: 'Hawthorn', species: 'red fox', role: 'Squad Leader', cls: 'leader' as ClassId, sig: [0x9c2a22, 0xb8372c, 0x6e1c17] as [number, number, number] };
 export const characterLabel = (id: CharacterId) => (id === 'fox' ? FOX_INFO : CHARACTERS[id]);
 

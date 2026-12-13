@@ -18,6 +18,7 @@ import type { Vehicle } from '../sim/Vehicle';
 import { moveOnFoot, vehicleClearance } from '../sim/VehicleContact';
 import { clipFootMotion, planFootMotion, traverseLadder } from '../sim/FootMotion';
 import { MovementActions } from '../sim/MovementActions';
+import { CLASS_CHARACTER } from '../sim/CreatureMovement';
 
 const _lh: RayHit = { t: 0, nx: 0, ny: 0, nz: 0, mat: 0 };
 export type Surface = 'grass' | 'sand' | 'snow' | 'gravel' | 'concrete' | 'wood' | 'water';
@@ -288,11 +289,18 @@ export class PlayerController {
       }
     }
     const mobile = on && !s.swimming && !s.dragging && !this.vaultT;
+    const hero = CLASS_CHARACTER[s.cls];
     if (!mobile || s.prone) this.actions.cancel(s.gait);
-    const jump = this.actions.begin(dt, mobile && this.onGround, mobile && inp.hit('Space'));
-    if (!jump && mobile && this.onGround && inp.hit('Backslash') && !s.prone && !s.crouch &&
+    const jump = this.actions.begin(dt, mobile && this.onGround, mobile && inp.hit('Space'), hero,
+      !s.winded && s.stamina >= STAMINA.jump*m.pace.exertion && !s.prone);
+    if (jump === 'air') {
+      this.actions.impulse(this,this.yaw,r,f);
+      s.gait.relaunch();
+    }
+    if (!jump && mobile && inp.hit('Backslash') && !s.prone && !s.crouch &&
         !s.winded && s.stamina >= STAMINA.dodge*m.pace.exertion && this.treatProg <= 0 &&
-        !this.build.open && this.actions.start(this.yaw,r,f,inp.dodgeDir)) {
+        !this.build.open && (this.onGround ? this.actions.start(this.yaw,r,f,inp.dodgeDir)
+          : this.actions.airDodge(hero,this,this.yaw,r,f,inp.dodgeDir))) {
       m.exert(s, STAMINA.dodge);
     }
     const dodging = this.actions.dodging;
@@ -314,15 +322,16 @@ export class PlayerController {
     s.lean = this.lean;
     const speed = (s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1) * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-    planFootMotion(m, s, this, (fx*f+rx*r)*speed, (fz*f+rz*r)*speed, dt);
+    const pace = this.actions.pace(speed,r,f) * (s.swimming && hero === 'otter' ? 1.4 : 1);
+    planFootMotion(m, s, this, (fx*f+rx*r)*pace, (fz*f+rz*r)*pace, dt, hero === 'squirrel');
     const catchStep = this.actions.blend(this,s.gait,this.yaw,dt);
     if (jump) {
       if (s.prone) { this.proneToggle = false; }
       else {
-        this.velY = s.winded ? 4.6 : 5.5; this.onGround = false; this.crouchToggle = false;
+        this.velY = s.winded ? 4.6 : this.actions.jumpSpeed; this.onGround = false; this.crouchToggle = false;
         m.exert(s, STAMINA.jump);
         // a low wall, fence, sandbag or window sill straight ahead: go over it instead of bumping into it
-        const h = s.airborne ? 0 : this.vaultHeight(s, fx, fz);
+        const h = jump === 'air' || s.airborne ? 0 : this.vaultHeight(s, fx, fz);
         if (h > 0 && (h<=1.6 || !s.winded)) {
           this.vaultX=fx; this.vaultZ=fz;
           s.vaultPoint = { x: oldX+fx*this.vaultDepth, y: oldY+h, z: oldZ+fz*this.vaultDepth };
@@ -385,8 +394,7 @@ export class PlayerController {
         this.vaultT = this.lean = s.lean = 0;
         this.proneToggle = this.crouchToggle = false;
       }
-      let y = p.y + (this.velY - 8.5*h)*h;
-      this.velY -= 17*h;
+      let y = p.y + this.actions.rise(this,h);
       const top = Math.max(y,ground) + height;
       if (top > p.y+height) {
         const limit = this.m.col.ceiling(p.x,p.z,0.399,p.y+height,top);
