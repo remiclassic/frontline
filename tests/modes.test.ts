@@ -15,13 +15,13 @@ const hold = (m: ReturnType<typeof match>, team: number, idx: number, seconds: n
 
 describe('game modes', () => {
   test('every mode has a name, a description and rules', () => {
-    expect(MODE_IDS.length).toBe(16);
+    expect(MODE_IDS.length).toBe(18);
     expect(new Set(MODE_IDS)).toEqual(new Set(Object.keys(MODES)));
     for (const id of MODE_IDS) { expect(MODES[id].name.length).toBeGreaterThan(3); expect(MODES[id].desc.length).toBeGreaterThan(20); }
   });
 
   test.each(MODE_IDS)('%s runs for five minutes with AI on both sides and stays sane', (mode) => {
-    const w = world('valley'); seed(8);
+    const w = world(mode==='breakthrough'||mode==='duel'?'titans-reach':'valley'); seed(8);
     const m = match(w, { mode, minutes: 20, tickets: 400 });
     if (mode==='skyfall') expect(m.deployPlayer('hq')).toBe(true);
     for (let t = 0; t < 300 && !m.over; t += 20) { run(m, 20); expect(sane(m)).toBe(''); }

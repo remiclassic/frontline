@@ -321,4 +321,12 @@ export const MORE_EXAMPLES: Scenario[] = [
     goals:[opt(cap(P,'B','Reach the Lock House')),opt(hold(P,'C',60,'Keep Bell Bridge for a minute'))],
     events:[wx(120,'overcast','The rain is easing over the canal.')],
   }),
+  ex('ironwood','aurora',P,{
+    id:'ironpass', map:'titans-reach', mode:'breakthrough', title:'Across the Divide',
+    brief:'Bring the escort across the gorge.', rating:3, plan:'attack',
+    desc:'Lead the first three stages of Operation Iron Colossus from the camp to the far bank.',
+    briefing:'Gather at A to wake the Colossus. Secure the trench line at B, then call for a crossing. Keep infantry on the far bank until the banner changes hands.',
+    size:16, minutes:15, time:'morning', bg:['light','light'], tickets:[250,250],
+    goals:[cap(P,'A','Activate the Colossus'),cap(P,'B','Take the trenches'),cap(P,'C','Secure the far bank')],
+  }),
 ];

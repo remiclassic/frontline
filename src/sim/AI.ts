@@ -8,6 +8,7 @@ import { HQ, MAP_HALF, WATER_Y, sideSign } from '../world/Layout';
 import type { Ladder } from '../world/Dynamic';
 import type { Collider, RayHit } from '../world/Colliders';
 import type { Match } from './Match';
+import { ironTarget } from './Modes';
 import type { Soldier } from './Soldier';
 import type { Vehicle, VehicleAI } from './Vehicle';
 import { mountPivot, setMountAim, type VehicleMount } from './Mounts';
@@ -143,6 +144,7 @@ export class AISystem {
     for (const s of m.soldiers) {
       const b = s.ai;
       if (!b) continue;
+      if(m.colossus?.riding(s))continue;
       if (s.state !== 'alive' || s.vehicle) {
         b.velX = b.velZ = b.velY = 0;
         b.lad=null; b.ladPhase=0;
@@ -1046,6 +1048,10 @@ export class AISystem {
 
   private assignGoal(s: Soldier, b: AIBrain, fromX = s.pos.x, fromZ = s.pos.z) {
     const m = this.m;
+    if(m.colossus && !m.commanders[s.team]?.orders[s.squad]){
+      const idx=ironTarget(m,s.team);
+      if(idx>=0){this.setGoal(b,idx);return;}
+    }
     if (!m.objectives.length) { b.goal = -1; const e = HQ[1 - s.team]; b.gx = e.x * 0.3; b.gz = e.z; return; }
     // follow the commander's plan for this squad, unless the player has the squad under orders
     const plan = m.commanders[s.team]?.plan[s.squad];
@@ -1348,6 +1354,17 @@ export class AISystem {
       return;
     }
     // objective play
+    if(m.colossus && b.order!=='attack' && !m.commanders[s.team]?.orders[s.squad]){
+      const task=m.colossus.focus(s);
+      if(task){
+        b.goal=-1;
+        b.gx=task.x; b.gz=task.z;
+        b.state=Math.hypot(s.pos.x-task.x,s.pos.z-task.z)<2?AIState.Idle:AIState.Move;
+        return;
+      }
+      const target=ironTarget(m,s.team);
+      if(target>=0 && target!==b.goal && m.commanders[s.team]?.auto)this.setGoal(b,target);
+    }
     if (b.goal < 0 || !m.objectives[b.goal]) this.assignGoal(s, b);
     const o = m.objectives[b.goal];
     const d = Math.hypot(o.def.x - s.pos.x, o.def.z - s.pos.z);

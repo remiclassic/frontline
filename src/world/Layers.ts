@@ -77,6 +77,8 @@ export function standardLayers(m: MapDef): MapLayer[] {
 /** Standard layers plus the map's own, with the map's own winning where an id is used twice. */
 export function layersFor(m: MapDef): MapLayer[] {
   const out = standardLayers(m);
+  // Changing the order, removing sites or swapping HQs would strand the escort.
+  if (m.id === 'titans-reach') return out.slice(0, 1);
   for (const l of m.layers ?? []) { const i = out.findIndex((q) => q.id === l.id); if (i >= 0) out[i] = l; else out.push(l); }
   return out;
 }
@@ -148,7 +150,10 @@ export function previewLayout(m: MapDef, l: MapLayer, mode: GameMode, playerTeam
   if (['siege', 'invasion', 'crowns'].includes(mode))
     return { ...l, objectives, owners: objectives.map(() => l.swap ? 0 : 1) };
   if (l.owners && l.objectives) return l;
-  if (mode === 'frontlines') {
+  if (mode === 'breakthrough') {
+    return {...l, objectives, owners:objectives.map(i=>i===chain[0] ? -1 : 1)};
+  }
+  if (mode === 'frontlines' || mode === 'duel') {
     const half = Math.floor(chain.length / 2);
     const owners = objectives.map(i => {
       const k = chain.indexOf(i);

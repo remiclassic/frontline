@@ -5,7 +5,7 @@ import { MODE_IDS } from '../../config';
  * The five battlefields added in 0.6. Each has its own terrain, landmark site, props, trees, ground colours, light,
  * weather and soundscape; they share the standard building blocks so nothing here is a recolour of another map.
  */
-const ALL_MODES = MODE_IDS.filter(mode => mode !== 'siege');
+const ALL_MODES = MODE_IDS.filter(mode => !['siege','breakthrough','duel'].includes(mode));
 const rocks = (pts: number[][]): Prop[] => pts.map(([x, z]) => ({ k: 'rocks' as const, x, z }));
 
 /** 800 m. A high pass between two snow-capped ridges: a lift station, a summit relay, a fortified saddle, a chapel hamlet and a dam. */

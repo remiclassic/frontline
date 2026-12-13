@@ -1,6 +1,7 @@
 import { fbm, vnoise, smoothstep, lerp, clamp, polyDist } from '../core/math';
 import type { MapDef, ObjectiveDef, Site } from './MapDef';
-import { TrenchSurvey, trenchFields } from './MarchTerrain';
+import { TrenchSurvey, surveyedTrenches } from './MarchTerrain';
+import { reachGround } from './maps/titansReach';
 export type { ObjectiveDef, Site } from './MapDef';
 
 /**
@@ -8,7 +9,7 @@ export type { ObjectiveDef, Site } from './MapDef';
  * the exported arrays are mutated in place so importers always see the current map.
  */
 /** Side lengths a battlefield can have, in metres. 600 is the size every battlefield had before 0.6. */
-export const MAP_SIZES = [400, 600, 800, 1000, 1200];
+export const MAP_SIZES = [400, 600, 800, 1000, 1200, 2000];
 export const DEFAULT_MAP_SIZE = 600;
 /** The playable square is ±MAP_HALF; beyond it, out to ±WORLD_HALF, rises a ring of scenery mountains. Set by setActiveMap. */
 export let MAP_HALF = 300;
@@ -175,6 +176,7 @@ export function heightFn(x: number, z: number) {
     const plateau=smoothstep(10,7.5,Math.abs(x))*smoothstep(-42.5,-35,z);
     h+=3.75*stair*plateau;
   }
+  if (MAP.id === 'titans-reach') h = reachGround(x, z, h);
   // trenches
   if (survey) h = survey.ground(x,z,h);
   else if (TRENCHES.length && Math.abs(x) < MAP_HALF && Math.abs(z) < MAP_HALF) {
@@ -254,7 +256,7 @@ export let SIDES_SWAPPED = false;
 
 export function setActiveMap(def: MapDef, swapped = false) {
   MAP = def;
-  survey = trenchFields.includes(def.id) ? new TrenchSurvey(def) : undefined;
+  survey = surveyedTrenches(def.id) ? new TrenchSurvey(def) : undefined;
   MAP_HALF = mapSize(def) / 2;
   // the scenery ring stays 100 m deep whatever the size
   WORLD_HALF = MAP_HALF + 100;

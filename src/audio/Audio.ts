@@ -284,6 +284,34 @@ export class AudioManager {
     { let lp = 0; this.buf.whiz = this.make(0.16, (t, i, n) => { const x = Math.random() * 2 - 1; lp += (x - lp) * 0.6; return (x - lp) * Math.sin((i / n) * Math.PI) * 0.5; }); }
   }
 
+  colossusStep(x:number,y:number,z:number){
+    if(!this.ctx)return;
+    this.play('thud','sfx',1.3,.38,x,y,z,40,225);
+    this.play('clack','sfx',.45,.34+Math.random()*.06,x,y+4,z,30,160);
+    this.play('hinge','sfx',.21,.58,x,y+10,z,28,155);
+  }
+  /** Two detuned resonators share a low motor drone. Each state bends
+   * the same call into a rising acknowledgement or a descending alert. */
+  colossusVoice(x:number,y:number,z:number,action:string){
+    if(!this.ctx||action==='Dormant')return;
+    const alarm=/repair|extraction|Defending/i.test(action);
+    const long=/Activating|Breaching|bridge/i.test(action);
+    const key=alarm?'iron-alarm':long?'iron-wake':'iron-reply';
+    if(!this.buf[key]){
+      let phase=0,breath=0;
+      const sr=this.ctx.sampleRate;
+      this.buf[key]=this.make(long?2.6:alarm?1.45:.78,(t,i,n)=>{
+        const u=i/n;
+        breath+=(Math.random()*2-1-breath)*.075;
+        const bend=alarm?1-u:Math.sin(Math.PI*u*.69);
+        phase+=Math.PI*2*(51+36*bend+1.8*Math.sin(16*t)+breath*5)/sr;
+        return Math.sin(Math.PI*u**.72)*(.38*Math.sin(phase)+.22*Math.sin(phase*1.505)
+          +.12*Math.sin(phase*3.03)+.42*breath)*(alarm?.62+.38*Math.sin(19*t):1);
+      });
+    }
+    this.play(key,'sfx',long?1.25:alarm?.92:.5,long?.86:1,x,y+14,z,55,370);
+  }
+
   setListener(x: number, y: number, z: number, yaw: number) { this.lx = x; this.ly = y; this.lz = z; this.lyaw = yaw; }
 
   /** Play a buffer, optionally positioned in the world. */

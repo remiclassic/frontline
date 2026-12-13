@@ -108,9 +108,10 @@ function cascadeMaterial() {
 
 /** The surveyed upper river starts on a high shelf. Split the spillway
  * around stone ribs and widen the curtain as it falls to the plunge pool. */
-export function headwaters() {
+export function headwaters(site?:{x:number;z:number;top:number}) {
   const source = new THREE.Group();
-  const z = -MAP_HALF-59, x = riverX(z), top = cascadeHeight();
+  const z = site?.z ?? -MAP_HALF-59, x = site?.x ?? riverX(z), top = site?.top ?? cascadeHeight();
+  const channel = site ? () => site.x : riverX;
   const key = MAP.terrain.seed;
   const rocks = new GeoAcc(), water = new GeoAcc();
   const seed = mulberry32(key+561);
@@ -150,7 +151,7 @@ export function headwaters() {
       const [dz,h] = shape[j];
       const edge = shift+(k-.5)*.79;
       const rib = hash2(i+k,4,key)-.5;
-      return [riverX(z+dz) + edge*(1+.16*(1-h)), top*h+rib*.28, z+dz+rib*2];
+      return [channel(z+dz) + edge*(1+.16*(1-h)), top*h+rib*.28, z+dz+rib*2];
     };
     for (let j=0;j<shape.length-1;j++) {
       const a=point(j,0),b=point(j,1),c=point(j+1,1),d=point(j+1,0);
@@ -159,7 +160,7 @@ export function headwaters() {
   }
   const spray: number[] = Array(water.vertexCount*2).fill(0);
   for (let j=0;j<92;j++) {
-    const u=riverX(z+9)+(seed()-.5)*14, v=z+8+seed()*3;
+    const u=channel(z+9)+(seed()-.5)*14, v=z+8+seed()*3;
     const size=.25+seed()*1.04;
     water.prim(UNIT.ico,u,-size*.47,v,size*1.4,size,size,0xc6e0e8);
     const h=seed()*2.65+.22, phase=seed();

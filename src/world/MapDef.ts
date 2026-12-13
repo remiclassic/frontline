@@ -48,7 +48,7 @@ export interface MapDef {
   name: string;
   description: string;
   biome: string;
-  /** side length of the playable square in metres: 400, 600 (the default), 800, 1000 or 1200 */
+  /** side length of the playable square in metres (see MAP_SIZES) */
   size?: number;
   terrain: TerrainParams;
   palette: Partial<Record<PaletteKey, number>>;

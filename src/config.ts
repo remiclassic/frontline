@@ -172,7 +172,8 @@ export const RADIO = {
 
 // ---------------------------------------------------------------- battle configuration
 
-export type GameMode = 'skyfall' | 'skirmish' | 'caches' | 'crowns' | 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'siege' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
+export type GameMode = 'breakthrough' | 'duel' | 'skyfall' | 'skirmish' | 'caches' | 'crowns' | 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'siege' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
+export const colossusMode = (mode:string) => mode === 'breakthrough' || mode === 'duel';
 export type Difficulty = 'casual' | 'normal' | 'veteran';
 export type Weather = 'clear' | 'overcast' | 'fog' | 'rain';
 export type TimeOfDay = 'morning' | 'afternoon' | 'sunset' | 'night';
@@ -245,6 +246,8 @@ export function presetOf(b: Partial<BattleConfig>): PresetId | 'custom' {
 export function applyPreset(b: BattleConfig, id: PresetId) { Object.assign(b, PRESETS[id].set); return b; }
 
 export const MODES: Record<GameMode, { name: string; desc: string }> = {
+  breakthrough: {name:'Colossus Breakthrough',desc:'Escort the Iron Colossus through seven sectors. Ride its palm across the Divide and breach the Iron Gate. Defenders can sabotage its systems and hold out until time runs out.'},
+  duel: {name:'Clash of Colossi',desc:'Each army has a Colossus. Fight for the Broken City, then push into the next connected sector. Hold more sectors to drain enemy tickets.'},
   skyfall: {name:'Skyfall',desc:'Board with your squad, jump and glide to a single objective. Hold it to drain enemy tickets. Reinforcements return on foot nearby.'},
   skirmish: {name:'Skirmish',desc:'Infantry only. Take one clearing in five minutes or less. Individual reinforcements return in three seconds.'},
   caches: {name:'Hidden Supplies',desc:'Search the indicated grids. Scouts discover supplies from farther away and twice as fast. Hold the majority to drain tickets.'},
@@ -262,7 +265,7 @@ export const MODES: Record<GameMode, { name: string; desc: string }> = {
   survival: { name: 'Survival', desc: 'Hold one position with your team against waves of attackers that grow each round.' },
   sandbox: { name: 'Sandbox', desc: 'Free play on the whole battlefield: every vehicle, no score, no time limit.' },
 };
-export const MODE_IDS: GameMode[] = ['conquest', 'aas', 'raas', 'territory', 'frontlines', 'invasion', 'siege', 'convoy', 'koth', 'tdm', 'survival', 'sandbox', 'skirmish', 'caches', 'crowns', 'skyfall'];
+export const MODE_IDS: GameMode[] = ['conquest', 'aas', 'raas', 'territory', 'frontlines', 'invasion', 'siege', 'convoy', 'koth', 'tdm', 'survival', 'sandbox', 'skirmish', 'caches', 'crowns', 'skyfall', 'breakthrough', 'duel'];
 
 /** Enemy AI tuning: aim error multiplier, reaction-time multiplier, damage dealt to the player. */
 export const DIFFICULTY: Record<Difficulty, { name: string; aim: number; react: number; dmg: number }> = {

@@ -1,4 +1,4 @@
-import { DEFAULT_BATTLE, MODE_IDS, type BattleConfig, type GameMode } from '../config';
+import { colossusMode, DEFAULT_BATTLE, MODE_IDS, type BattleConfig, type GameMode } from '../config';
 import { pickLayer } from '../world/Layers';
 import type { MapDef } from '../world/MapDef';
 import { MAP_IDS, MAPS } from '../world/maps';
@@ -30,6 +30,7 @@ export function fieldModes(m: MapDef): GameMode[] {
 }
 
 export function fitsMode(m: MapDef, mode: GameMode) {
+  if (colossusMode(mode)) return m.id === 'titans-reach' && m.modes.includes(mode);
   return m.modes.includes(mode) && (mode !== 'siege' || m.props.some(p => p.k === 'gatehouse'));
 }
 
@@ -56,6 +57,11 @@ export function fieldBattle(map: string, want?: GameMode, low = false): BattleCo
       weather:evening ? 'clear' : m.weather.default, time:evening ? 'sunset' : m.weather.time};
   }
   const mode = want && modes.includes(want) ? want : modes[0];
+  if (colossusMode(mode)) return {
+    ...DEFAULT_BATTLE, map, mode, layer:'standard', teamSize:low ? 12 : 20,
+    minutes:mode==='duel' ? 15 : 30, tickets:400, vehicles:false, events:false,
+    time:m.weather.time, weather:m.weather.default, battlegroups:['light','light'],
+  };
   const layer = pickLayer(m, m.layers?.find(l=>l.modes?.includes(mode))?.id ?? 'signature', mode);
   const infantry = layer.vehicles === 'none' || ['tdm', 'skirmish', 'koth', 'survival'].includes(mode);
   const size = mode === 'skirmish' ? 6 : mode === 'tdm' ? 8 : infantry ? 12 :
@@ -89,6 +95,10 @@ export function suggestedSettings(map: string, mode: GameMode, low: boolean) {
 
 /** Keep user choices where possible. A named layout belongs to its own field. */
 export function selectField(b: BattleConfig, id: string, m: MapDef) {
+  if (id === 'titans-reach' && b.map !== id) {
+    Object.assign(b,{map:id},suggestedSettings(id,'breakthrough',b.teamSize<=12));
+    return;
+  }
   if (b.map !== id) b.layer = '';
   b.map = id;
   if ((m.modes[0] === 'siege' && !fieldModes(m).includes(b.mode)) || !fitsMode(m, b.mode)) {

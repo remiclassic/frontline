@@ -30,6 +30,11 @@ export class NavGrid {
   private dyn: Uint8Array | null = null;
   /** bumped on every change made during a battle, so AI can re-plan routes that crossed it */
   version = 0;
+  /** Optional west-to-east passes on large linear battlefields. Each cut
+   * lists the road first, then alternate saddles players can always use. */
+  passes: {x:number; lanes:number[]}[] = [];
+  private passRoutes = new Map<string,number[]>();
+  private passVersion = -1;
 
   private dirty = new Set<number>();
   private nearby: Collider[] = [];
@@ -89,6 +94,7 @@ export class NavGrid {
   vehicleBlocked(x:number,z:number) { return !!this.wide()[this.ci(z)*this.N+this.ci(x)]; }
 
   clear() {
+    this.passes=[];this.passRoutes.clear();
     this.dirty.clear(); this.recent.length=0; this.invalidations=0;
     if (this.half !== MAP_HALF) {
       this.half = MAP_HALF; this.N = Math.round((MAP_HALF * 2) / CELL);
@@ -253,7 +259,47 @@ export class NavGrid {
   findPath(sx: number, sz: number, tx: number, tz: number, vehicle = false): number[] {
     this.cur = vehicle ? this.wide() : this.blocked;
     this.lastPartial=false;
-    try { return this.search(sx, sz, tx, tz); } finally { this.cur = this.blocked; }
+    try {
+      if (this.passes.length && Math.abs(tx-sx)>270 && Math.max(Math.abs(sz),Math.abs(tz))<150) {
+        const path=this.crossPasses(sx,sz,tx,tz,vehicle);
+        if(path)return path;
+      }
+      return this.search(sx, sz, tx, tz);
+    } finally { this.cur = this.blocked; }
+  }
+
+  /** Plan across the surveyed passes before asking A* for the short legs.
+   * Infantry share only the complete interior legs. An edit invalidates the
+   * route cache, and a sealed pass falls back to the unrestricted search. */
+  private crossPasses(sx:number,sz:number,tx:number,tz:number,vehicle:boolean):number[]|undefined {
+    if(this.passVersion!==this.version) {
+      this.passRoutes.clear(); this.passVersion=this.version;
+    }
+    const dir=Math.sign(tx-sx), out:number[]=[];
+    for(let i=0;i<this.passes.length;i++) {
+      const {x,lanes}=this.passes[dir>0?i:this.passes.length-1-i];
+      if ((x-sx)*dir<36 || (tx-x)*dir<36) continue;
+      // Prefer an open main road to a longer bend. If it is blocked,
+      // choose the side closest to the current approach.
+      let choice=Infinity,z=0;
+      for(const lane of lanes) {
+        if(this.cur[this.ci(lane)*this.N+this.ci(x)]) continue;
+        const score=Math.abs(lane-sz)+Math.abs(lane-tz)+(lane===lanes[0]?0:28);
+        if(score<choice) {z=lane;choice=score;}
+      }
+      if(!Number.isFinite(choice))return;
+      const key=out.length && !vehicle ? sx+','+sz+'>'+x+','+z : '';
+      let leg=key ? this.passRoutes.get(key) : undefined;
+      if(!leg) {
+        leg=this.search(sx,sz,x,z,true);
+        if(!leg.length)return;
+        if(key)this.passRoutes.set(key,leg);
+      }
+      out.push(...leg);
+      sx=x;sz=z;
+    }
+    if(!out.length)return;
+    return out.concat(this.search(sx,sz,tx,tz));
   }
 
   /** A map guide needs a complete route. It has no local AI steering to fill in gaps. */

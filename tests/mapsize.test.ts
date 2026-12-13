@@ -10,7 +10,7 @@ const sized = (id: string, size: number): MapDef => { const d = structuredClone(
 
 describe('battlefield sizes', () => {
   it('every supported size snaps, and maps from before 0.6 are 600 m', () => {
-    expect(MAP_SIZES).toEqual([400, 600, 800, 1000, 1200]);
+    expect(MAP_SIZES).toEqual([400, 600, 800, 1000, 1200, 2000]);
     expect(mapSize(MAPS.valley)).toBe(600);
     expect(mapSize({ size: 1190 })).toBe(1200); expect(mapSize({ size: 50 })).toBe(400);
     // an old saved battlefield without a size still loads as 600 m

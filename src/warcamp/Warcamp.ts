@@ -285,7 +285,7 @@ export class Warcamp {
         break;
       case 'river':if(h.data.levels.workshop){this.close();w.cancelActions();this.river.start();}break;
       case 'fish':this.river.act();break;
-      case 'modal': g.ui.openModal(arg);break;
+      case 'modal': if(arg==='iron')g.ui.iron.open(g);else g.ui.openModal(arg);break;
       case 'works':case 'hunts':
         this.modalSource=action;
         w.skip();

@@ -5,10 +5,11 @@ import { highlandMaps } from './highlands';
 import { wildlandMaps } from './wildlands';
 import { ravenspike } from './ravenspike';
 import { marches } from './marches';
+import { TITANS_REACH } from './titansReach';
 
 import { ALPINE_DIVIDE, REACTOR_ZONE, MEDITERRANEAN_COAST, EMERALD_JUNGLE, CAPITAL_DISTRICT } from './frontiers';
 
-const ALL_MODES = MODE_IDS.filter(mode => mode !== 'siege');
+const ALL_MODES = MODE_IDS.filter(mode => !['siege','breakthrough','duel'].includes(mode));
 const W = 0xffffff;
 
 export const GREEN_VALLEY: MapDef = {
@@ -275,6 +276,6 @@ const originals = {
   capital: CAPITAL_DISTRICT, oakheart, frostwatch, sunstone,
 };
 const additions = [...highlandMaps(originals), ...strongholdMaps(originals), ...wildlandMaps(originals),
-  ravenspike(GREEN_VALLEY), ...marches(originals)];
+  ravenspike(GREEN_VALLEY), ...marches(originals), TITANS_REACH];
 export const MAPS: Record<string, MapDef> = { ...originals, ...Object.fromEntries(additions.map(m => [m.id, m])) };
 export const MAP_IDS = Object.keys(MAPS);

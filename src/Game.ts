@@ -1,5 +1,7 @@
 import { rotate,saveRound, type Rotation } from './core/Rotation';
 import { SkyfallSession } from './SkyfallSession';
+import { ColossusView } from './render/ColossusView';
+import { IronHUD } from './ui/IronHUD';
 import { fieldBattle, fieldModes, suggestedSettings } from './core/Battlefields';
 import { PhotoMode } from './ui/PhotoMode';
 import { BattleFilm } from './core/BattleFilm';
@@ -127,6 +129,8 @@ export class Game {
   match: Match | null = null;
   pc: PlayerController | null = null;
   private skyfall?: SkyfallSession;
+  private ironView?: ColossusView;
+  private ironHud?: IronHUD;
   views: EntityViews | null = null;
   /** last frame's CPU time by part, in milliseconds (profiling) */
   simMs = 0; uiMs = 0; renderMs = 0; frameMs = 0;
@@ -255,7 +259,8 @@ export class Game {
     // Open shared fields in setup. A link alone should never overwrite saved custom settings.
     const skyfall=qs.has('skyfall');
     const field=qs.get('field') || (skyfall?'ravenspike':null);
-    if (this.useCamp && field && Object.hasOwn(MAPS, field)) {
+    if(qs.has('colossus')) this.ui.iron.open(this,qs.get('colossus')==='duel');
+    else if (this.useCamp && field && Object.hasOwn(MAPS, field)) {
       Object.assign(this.battle,{map:field},suggestedSettings(field,skyfall?'skyfall':fieldModes(MAPS[field])[0],this.settings.data.quality==='low'));
       this.ui.openModal('battle');
     } else if(this.useCamp && qs.has('tour')) this.ui.openModal('lists');
@@ -858,6 +863,10 @@ export class Game {
   }
 
   private disposeMatch() {
+    this.ironView?.dispose();
+    this.ironView=undefined;
+    this.ironHud?.dispose();
+    this.ironHud=undefined;
     this.skyfall?.dispose();
     this.skyfall=undefined;
     this.frontierSession?.dispose();
@@ -902,6 +911,10 @@ export class Game {
     const look=hunterLook(this.career.data.look);
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, look);
     if(m.drop)this.skyfall=new SkyfallSession(this,m.drop);
+    if(m.colossus){
+      this.ironView=new ColossusView(this,m);
+      this.ironHud=new IronHUD(this,m);
+    }
     if(m.hunt&&this.huntOrder)this.huntSession=new HuntSession(this,m,this.huntOrder);
     if(m.frontier)this.frontierSession=new FrontierSession(this,m);
     this.dynProps?.sync();
@@ -942,7 +955,7 @@ export class Game {
     this.effects.bind(m);
     this.effects.playerMuzzle = (o) => (this.vm ? this.vm.muzzleWorld(o) : false);
     this.ui.bindMatch(m);
-    if(!m.hunt&&!m.frontier&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
+    if(!m.colossus&&!m.hunt&&!m.frontier&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
     this.bindAudio(m);
     this.deathT = 0; this.endT = 0;
     m.ev.on('dead', (e: { target: Soldier }) => { if (e.target.isPlayer) this.deathT = 1.6; });
@@ -999,6 +1012,7 @@ export class Game {
   pause() {
     if (this.state !== 'playing') return;
     this.state = 'paused';
+    this.ironHud?.update(0);
     if (this.ui.mapOpen) this.ui.setMap(false);
     this.ui.setRadial(false);
     this.ui.setScoreboard(false);
@@ -1471,7 +1485,8 @@ export class Game {
     } else if (this.state === 'deploy' && m) {
       const s0 = performance.now(), sys = Math.random;
       if (this.bench && this.simRng) Math.random = this.simRng;
-      m.update(dt);
+      // Keep the initial wake-up playable even after a long visit to the kit screen.
+      if(!m.colossus || m.player.spawnCount || m.time || this.spectate || this.bench)m.update(dt);
       Math.random = sys;
       simMs = performance.now() - s0;
       const pts = m.spawnPoints(m.player.team,true);
@@ -1486,17 +1501,19 @@ export class Game {
       const pc = this.pc, p = m.player;
       // overlays driven by held keys
       const canUi = inp.active && p.state === 'alive';
-      const wantRadial = canUi && inp.down('KeyQ') && !p.vehicle;
+      const issuing=this.ironHud?.input()??false;
+      const wantRadial = canUi && !issuing && inp.down('KeyQ') && !p.vehicle;
       if (wantRadial && !ui.radialOpen) ui.setRadial(true);
       else if (!wantRadial && ui.radialOpen) this.radialPick(ui.setRadial(false));
       if (ui.radialOpen) ui.radialMove(inp.mouseDX, inp.mouseDY);
-      pc.lookFrozen = ui.radialOpen || ui.mapOpen;
+      pc.lookFrozen = ui.radialOpen || ui.mapOpen || issuing;
       const wantScore = inp.down('Tab') || !!this.touch?.scoreVisible;
       if (wantScore !== ui.scoreOpen) ui.setScoreboard(wantScore);
       const s0=performance.now();
       m.update(dt);
       simMs=performance.now()-s0;
-      pc.update(dt);
+      if(issuing)inp.withoutControls(()=>pc.update(dt));
+      else pc.update(dt);
       if(this.views)this.views.playerUsing=pc.using||pc.treatProg>0;
       if (p.vehicle && p.state === 'alive') {
         const vehicle=p.vehicle;
@@ -1565,6 +1582,10 @@ export class Game {
       if(!this.cinema)this.dynProps?.update(dt);
       if(m?.hunt)this.huntSession?.view.update(m.over?0:dt);
       if(m?.frontier)this.frontierSession?.view.update(dt);
+      if(m?.colossus){
+        this.ironView?.update(m.over?0:dt);
+        this.ironHud?.update(dt);
+      }
       viewMs = performance.now() - v0;
       this.access.update(raw, m, this.state === 'playing');
       if (m && this.vm && this.pc) { this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox'); this.vm.update(dt, this.pc, m); }

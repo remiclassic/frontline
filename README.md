@@ -71,6 +71,19 @@ Start with Thornback in Green Valley. Approach the fallen beast and use **E** to
 Hunter Mastery opens Frostfang and Stonemaw, and the Blacksmith can turn each harvest into a wearable set.
 The [hunt guide](docs/hunts/README.md) includes gameplay captures, controls, field research and campaign rewards.
 
+### Operation Iron Colossus
+
+[Colossus Breakthrough](https://remiclassic.github.io/frontline/play.html?colossus) and [Clash of Colossi](https://remiclassic.github.io/frontline/play.html?colossus=duel) share **Titan’s Reach**, a 2 km square mountain pass. In camp, choose **Deploy → Iron Colossus**. Pick 12, 16, 20, 32 or 50 per side. You play with AI allies and opponents. Start at 12 per side on slower devices.
+
+![The Iron Colossus at the Forward Encampment](public/fields/titans-reach.jpg)
+
+* **Breakthrough** gives the escort 30 minutes to take seven sectors. Prime the core at A, capture the trenches, cross the ravine, clear the city, lift infantry to the terrace, breach the gate and secure the sanctuary. Each capture restores up to one team’s worth of tickets. Choose the other faction before deploying to defend the pass.
+* **Clash** begins with three sectors per side. Each team brings a Colossus toward the Broken City. Own the majority to drain opposing tickets. Hold more linked sectors when the 15 minutes expire or take the whole line to win.
+* Hold **Comma**, steer toward an order and release. On a touch screen tap **Colossus**, then an order. Squad leaders direct the march. Anyone can request transport. Stay near the descending hand, then move and aim normally. **Ramp** takes you to or from the back deck. Press **E** or tap **Use** for the interaction on screen.
+* Engineers and vehicle specialists repair individual systems. Support delivers power and supplies, scouts and marksmen reveal detours, and medics revive passengers. Use the glowing controls at either forward deck tower to send out a ward pulse that reveals and suppresses nearby enemies. Defenders can disrupt the enemy machine up close. The bridge, cleared street and breached gate stay open until the next match.
+
+These two modes omit the 3D battle replay because the recorder cannot reconstruct the moving platforms. For autonomous match checks run `npx vitest run --config tools/vitest.balance.config.ts tools/iron.sim.ts --maxWorkers=1`. With Chrome and playwright-core installed, `node tools/iron.mjs` checks deployment and controls. Add `--touch` to exercise a palm journey, `--duel` for two machines or `--defend` to switch sides.
+
 ### Skyfall and the match shop
 
 [Play Skyfall](https://remiclassic.github.io/frontline/play.html?skyfall) for a 4v4 drop at sunset over Ravenspike. Choose **Start battle**, visit the **Shop** and select **Board airship**. Press **Space** or tap **Jump** to take your squad out over the chapel. After four seconds the squad jumps automatically. Steer with movement keys or the touch stick. The gold diamond shows where you'll touch down. Take the central flag and hold it to drain the other team's tickets. Reinforcements return on foot near the landing zone.
@@ -83,7 +96,7 @@ In any match, open **Shop** at deployment, press **9** during play, use **Pause 
 
 ### Playing a battle
 
-Choose a match from the [27-field gallery](https://remiclassic.github.io/frontline/#s-shots) or start at [Ravenspike Trenches](https://remiclassic.github.io/frontline/play.html?field=ravenspike).
+Choose a match from the [28-field gallery](https://remiclassic.github.io/frontline/#s-shots) or start at [Ravenspike Trenches](https://remiclassic.github.io/frontline/play.html?field=ravenspike).
 In camp, choose **Deploy → Playlists → Trenchline** for four matches from the chapel to the canal. **Field tour** covers all 14 additions, starting with Ironwood Valley.
 For one match, choose **Custom battle → New**, pick a map and select **Use setup**.
 The [battlefield guide](docs/BATTLEFIELDS.md) covers routes, team sizes, featured modes and Wild Frontiers expeditions.

@@ -6,6 +6,9 @@ import { BeastEncounter, huntRules } from './BeastEncounter';
 import { Frontier } from './Frontier';
 import { FieldShop } from './FieldShop';
 import { Skydrop } from './Skydrop';
+import { Colossus } from './Colossus';
+import { colossusMode } from '../config';
+import { ironTarget } from './Modes';
 import { frontierRules, type FrontierOrder } from './FrontierRules';
 import type { Upgrades } from '../core/FrontierLedger';
 import { FieldCommand } from './FieldCommand';
@@ -40,7 +43,7 @@ export interface Objective {
   search?:[number,number];
   crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
   idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
-export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast'; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
+export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast' | 'colossus'; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
 export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number; owner: Soldier; rest: boolean; smoke: boolean; }
 interface Missile { pos: Vector3; dir: Vector3; range: number; owner: Soldier; aircraft: Vehicle }
 const muzzle = new Vector3(), shotDir = new Vector3();
@@ -79,6 +82,7 @@ const _p = { x: 0, z: 0 };
 export class Match {
   readonly shop: FieldShop;
   readonly drop?: Skydrop;
+  readonly colossus?: Colossus;
   shopping = false;
   ev = new EventBus();
   /** squad layout, budgets and rules for this battle's size */
@@ -164,6 +168,15 @@ export class Match {
     // Bake once at setup, after all closed routes have registered their cells.
     if(changed||hadDynamic||nav.pending)nav.bakeVehicleGrid(col.all,(x,z)=>terrain.heightAt(x,z));
     const bc = this.battle = opts.battle;
+    if (colossusMode(bc.mode) && !opts.training) {
+      if(MAP.id !== 'titans-reach' || opts.frontier || opts.hunt) bc.mode='conquest';
+      else {
+        bc.teamSize=clamp(bc.teamSize,12,50);
+        bc.layer='standard';
+        bc.respawn=true;
+        bc.destruction=true;
+      }
+    }
     if (bc.mode === 'skyfall' && !opts.training && !opts.scenario) {
       bc.teamSize=Math.max(4,Math.min(12,bc.teamSize));
       bc.vehicles=false;
@@ -228,7 +241,7 @@ export class Match {
     this.shop = new FieldShop(this.player, !!hunt || !!frontier, this.ev);
     this.mode = hunt ? huntRules : frontier ? frontierRules : RULES[mode] ?? RULES.conquest;
     let objList = this.mode.objectives(this);
-    if (layer?.objectives && !opts.training) {
+    if (layer?.objectives && !opts.training && !colossusMode(mode)) {
       const keep = objList.filter((o) => layer.objectives!.includes(o.defIdx));
       if (keep.length) objList = keep;
       // starting owners are given by side (west, east); with the sides swapped the east side is team 0
@@ -295,6 +308,7 @@ export class Match {
     } else if (!opts.training) {
       this.commanders = [new Commander(this, 0), new Commander(this, 1)];
       if (frontier) this.frontier = new Frontier(this,frontier,opts.bonus);
+      else if (colossusMode(mode)) this.colossus = new Colossus(this,mode==='duel');
       else if (mode!=='skyfall' && bc.events && layer?.events !== false) this.events = new BattleEvents(this);
     }
     if (opts.training) { this.duration = Infinity; }
@@ -313,7 +327,8 @@ export class Match {
   // ------------------------------------------------------------------ queries
 
   groundAt(x: number, z: number, feetY: number) {
-    return Math.max(this.terrain.heightAt(x, z), this.col.groundTop(x, z, feetY));
+    return Math.max(this.terrain.heightAt(x, z), this.col.groundTop(x, z, feetY),
+      this.colossus?.groundAt(x,z,feetY) ?? -Infinity);
   }
 
   /** Keep a swimmer's eyes above the waves, but never pull a jumper down or float through a bridge. */
@@ -382,12 +397,36 @@ export class Match {
     }
     if (this.hunt) return [{ key: 'hq', kind: 'hq', name: 'Hunting party', note: 'Regroup at the trailhead', x: this.hunt.camp.x, z: this.hunt.camp.z, ok: true, obj: -1 }];
     const out: SpawnPoint[] = [{ key: 'hq', kind: 'hq', name: 'Headquarters', note: 'Always available · vehicles', x: HQ[team].x, z: HQ[team].z, ok: true, obj: -1 }];
+    if(this.colossus){
+      // Move the protected reinforcement line up behind the active sector. Never
+      // spawn attackers across the chasm, on a blockaded street or past the gate.
+      const idx=ironTarget(this,team), defending=team===1&&this.battle.mode==='breakthrough';
+      const anchor=this.objectives[idx+(team?1:-1)]?.def;
+      const target=this.objectives[idx]?.def;
+      if(target && (anchor || defending)){
+        const base=defending ? {x:target.x+116,z:target.z} : anchor!;
+        let x=base.x, z=base.z;
+        if(!defending) x+=(team?-1:1)*22;
+        // Keep the initial formation clear of the two machines' footpaths.
+        if(this.colossus.symmetric && target.id==='D') z+=team?-22:22;
+        const escort=this.colossus.unit(team);
+        if(escort && !this.colossus.symmetric && Math.abs(escort.pos.x-target.x)<90){
+          // The escort sets up an intermediate aid post once it has reached
+          // the approach. Leave room for the entire formation on the near bank.
+          x=target.id==='C'?-260:target.id==='E'?166:target.x-88;
+          z=target.z;
+        }
+        [x,z]=this.nav.nearestFree(x,z);
+        Object.assign(out[0],{name:defending?'Reserve line':'Escort camp',note:'Reinforce sector '+target.id,x,z});
+      } else out[0].note='Rally beneath the Colossus';
+    }
     if(team===0&&this.scenario?.journey?.carrier){
       out[0].name='Flight deck';out[0].note='Flagship · ferry and airship';
       if(preview){out[0].x=port.x;out[0].z=port.z;}
       if(this.scenario.journey.built)out.push({key:'pier',kind:'hq',name:'Pearl Landing',note:'Western beach',...pier,ok:true,obj:-1});
     }
     for (const o of this.objectives) {
+      if(this.colossus && o.idx===ironTarget(this,1-team))continue;
       if (o.owner === team) out.push({ key: 'o' + o.idx, kind: 'obj', name: o.def.name, note: 'Forward spawn', x: o.def.x, z: o.def.z, ok: !o.contested && o.n[1 - team] === 0, obj: o.idx });
     }
     for (const f of this.fobs) {
@@ -465,7 +504,8 @@ export class Match {
     const mates = this.squad.filter(s => s.ai?.order === 'follow' && !s.spawnCount);
     if (!mates.length) return this.spawn(p,key);
 
-    const hq = HQ[p.team], yaw = Math.atan2(hq.x,hq.z);
+    const hq = this.colossus ? this.spawnPoints(p.team)[0] : HQ[p.team];
+    const yaw = this.colossus ? (p.team?1:-1)*Math.PI/2 : Math.atan2(hq.x,hq.z);
     const c = Math.cos(yaw), sn = Math.sin(yaw);
     const slots = [[-2.95,4.5], [-1.15,5.6], [2.65,4.4], [1.15,6.1],
       [-2.4,7.4], [3.2,7.1], [-4.85,7.3], [5.1,7.4]];
@@ -553,6 +593,13 @@ export class Match {
     s.pos.set(_p.x, this.terrain.heightAt(_p.x, _p.z), _p.z);
     s.yaw = opening?.yaw ?? (Math.atan2(-(0 - s.pos.x), -(0 - s.pos.z)) + rand(-0.3, 0.3));
     s.pitch = 0;
+    if(this.colossus){
+      const target=this.objectives[ironTarget(this,s.team)]?.def;
+      const unit=this.colossus.unit(s.team);
+      const look=s.isPlayer && unit && !s.spawnCount ? unit.pos : target;
+      if(look) s.yaw=Math.atan2(s.pos.x-look.x,s.pos.z-look.z);
+      if(s.isPlayer && unit && !s.spawnCount)s.pitch=.25;
+    }
     s.hp = 100;
     s.state = 'alive';
     s.knockdownT = 0; s.lastKnockdown = -Infinity;
@@ -641,6 +688,7 @@ export class Match {
     }
     this.hunt?.trace(r,ox,oy,oz,dx,dy,dz);
     this.frontier?.wild.trace(r,ox,oy,oz,dx,dy,dz);
+    this.colossus?.trace(r,team,ox,oy,oz,dx,dy,dz);
     return r;
   }
 
@@ -1098,6 +1146,7 @@ export class Match {
 
   private impact(s: Soldier, r: TraceResult, dmg: number, head: boolean, weapon?: string) {
     if (r.type === 'beast') (this.hunt ?? this.frontier?.wild)?.hit(s, dmg, r.part);
+    else if(r.type==='colossus') this.colossus?.hit(r.part,dmg,s);
     else if (r.type === 'soldier') this.hitSoldier(s, r.soldier!, dmg, head, weapon);
     else if (r.type === 'vehicle') {
       const v = r.vehicle!;
@@ -1239,6 +1288,7 @@ export class Match {
       if(t===this.player&&armor)amount*=.9;
       if(t===this.player&&meal==='elixir'||t!==this.player&&meal==='feast')amount*=.8;
     }
+    if(this.colossus) amount*=this.colossus.protect(t);
     t.hp -= amount;
     t.lastHurtT = this.time;
     // Credit the builder without disclosing their location to the HUD or AI.
@@ -1405,6 +1455,7 @@ export class Match {
 
   explode(x: number, y: number, z: number, radius: number, dmg: number, owner: Soldier | null, weapon: string, selfDamage = true) {
     if (owner) (this.hunt ?? this.frontier?.wild)?.blast(owner,x,y,z,radius,dmg);
+    this.colossus?.blast(x,y,z,dmg,owner,radius);
     this.ev.emit('explosion', { x, y, z, r: radius, big: radius > 6 });
     for (const s of this.soldiers) {
       if (s.state === 'dead' || s.vehicle) continue;
@@ -2722,6 +2773,7 @@ export class Match {
       }
     }
     const a0 = performance.now();
+    this.colossus?.update(dt);
     for (const c of this.commanders) c.update(dt);
     this.ai.update(dt);
     this.aiMs = performance.now() - a0;

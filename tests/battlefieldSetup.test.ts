@@ -22,7 +22,8 @@ describe('battlefield recommendations', () => {
         expect(TICKET_OPTS).toContain(b.tickets);
         expect(map.weather.allowed).toContain(b.weather);
         expect(layerFits(pickLayer(map,b.layer,mode),mode)).toBe(true);
-        expect(fieldBattle(id,mode,true).teamSize).toBeLessThanOrEqual(8);
+        if(id==='titans-reach') expect(fieldBattle(id,mode,true).teamSize).toBe(12);
+        else expect(fieldBattle(id,mode,true).teamSize).toBeLessThanOrEqual(8);
       }
     }
   });

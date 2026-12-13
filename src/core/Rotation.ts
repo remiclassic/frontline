@@ -34,7 +34,7 @@ export function rotate(b:BattleConfig,r:Rotation,low=false):BattleConfig{
   const custom=!!entry||r.list===5;
   const pool=tours[r.list]??MAP_IDS.filter(id=>fitsMode(MAPS[id],b.mode)).map(map=>({map,mode:b.mode}));
   const {map,mode}=entry??pool[i%pool.length];
-  const setup=custom && mode!=='skyfall' ? {...b,map,mode,layer:'standard'} : fieldBattle(map,mode,low);
+  const setup=custom && mode!=='skyfall' && map!=='titans-reach' ? {...b,map,mode,layer:'standard'} : fieldBattle(map,mode,low);
   const left=FACTION_IDS[i%FACTION_IDS.length],right=FACTION_IDS[(i+1)%FACTION_IDS.length];
   const special=setup.transport==='train'||setup.transport==='amphibian';
   return {...setup,seed:(i*6037)>>>0,

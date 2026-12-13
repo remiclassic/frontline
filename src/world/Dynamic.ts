@@ -1,4 +1,5 @@
 import { Indoor } from './Indoor';
+import type { ReachWorks } from './ReachWorks';
 import { MAT_WOOD, type Collider, type ColliderWorld } from './Colliders';
 
 export interface Drawbridge {
@@ -30,6 +31,7 @@ export interface Section {
 }
 
 export class DynamicWorld {
+  reach?:ReachWorks;
   indoor=new Indoor();
   bridges: Drawbridge[]=[];
   fixtures: Fixture[]=[];
@@ -81,7 +83,7 @@ export class DynamicWorld {
   /** bumped whenever something changes that vehicles need to route around */
   navDirty = false;
 
-  clear() { this.indoor=new Indoor(); this.bridges=[]; this.fixtures=[]; this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
+  clear() { this.reach=undefined; this.indoor=new Indoor(); this.bridges=[]; this.fixtures=[]; this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
 
   private doorCol(col: ColliderWorld, d: Door) { return col.addBox(d.x, d.z, d.w / 2, 0.07, d.yaw, d.y, d.y + d.h, MAT_WOOD); }
   private breakCol(col: ColliderWorld, b: Breakable) {
@@ -115,6 +117,7 @@ export class DynamicWorld {
 
   /** Put everything back the way the map was built. Returns true when anything had changed. */
   reset(col: ColliderWorld): boolean {
+    this.reach?.reset();
     for (const f of this.fixtures) { f.lit=true; f.stock=3; }
     let changed = this.wrecks.size>0 || this.pedestals.size>0;
     for(const c of this.pedestals) col.remove(c);

@@ -130,7 +130,7 @@ export class PlayerController {
     m.ev.on('spawn', (s: Soldier) => {
       if (!s.isPlayer) return;
       this.resetTraversal(s);
-      this.yaw = s.yaw; this.pitch = 0;
+      this.yaw = s.yaw; this.pitch = m.colossus?s.pitch:0;
       if(m.hunt){
         const b=m.hunt, p=b.pos;
         const range=Math.hypot(p.x-s.pos.x,p.z-s.pos.z);
@@ -267,6 +267,7 @@ export class PlayerController {
         this.prompt = 'Knocked over · Getting up…';
       }
       else this.updateFoot(s, dt);
+      this.m.colossus?.constrain(s);
     } else if (s.state === 'down') {
       this.resetTraversal(s);
       if (inp.active && inp.down('Space')) { this.giveUp += dt / 1.1; if (this.giveUp >= 1) this.m.kill(s); }
@@ -643,6 +644,11 @@ export class PlayerController {
     } else if (d.kind === 'repair') {
       toolHint = '[LMB] Repair a friendly vehicle or structure beside you';
       if (lmb && this.switchT <= 0) {
+        if(m.colossus?.repair(s,dt)){
+          this.using=true;
+          this.prompt='Servicing the Iron Colossus';
+          return;
+        }
         for (const v of m.vehicles) {
           if (!v.alive || v.team !== s.team || (v.hp >= v.spec.hp && v.mob >= 1 && v.eqp >= 1)) continue;
           if (Math.hypot(v.pos.x - s.pos.x, v.pos.z - s.pos.z) < v.spec.hz + 2.6) {
@@ -802,6 +808,15 @@ export class PlayerController {
           if (on && inp.hit('KeyE')) { this.ladder = q; s.pos.y = q.y1; this.yaw = q.yaw; break; }
         }
       } else if (!this.prompt) this.prompt = 'W / S climb · [Space] let go';
+    }
+    if(m.colossus && !this.prompt && !downMate && !nearV && !this.ladder && !s.vehicle && !s.dragging){
+      const action=m.colossus.interaction(s);
+      if(action){
+        const key=inp.touchMode?'E':inp.padActive?'Y':keyName(this.settings.data.binds.KeyE||'KeyE');
+        this.prompt='['+key+'] '+action;
+        if(on && inp.hit('KeyE'))m.colossus.interact(s);
+        return;
+      }
     }
     if (!this.prompt && !this.ladder && !s.vehicle && !s.dragging) {
       const wait=s.tagReady-m.time;

@@ -1,5 +1,6 @@
 /** Every rebindable action. The id is the default key code, which is also what the game code asks the input layer about. */
 export const ACTIONS: [string, string][] = [
+  ['Comma', 'Iron Colossus commands (hold)'],
   ['Digit9', 'Match shop · buy and upgrade'],
   ['Backquote', 'Tactical pause · switch soldier'],
   ['Digit0','Push · park · request stop'],
@@ -16,6 +17,7 @@ export const ACTIONS: [string, string][] = [
 const IDS = new Set(ACTIONS.map((a) => a[0]));
 
 export function keyName(code: string) {
+  if (code === 'Comma') return ',';
   if (code === 'Period') return '.';
   if (code === 'BracketLeft') return '[';
   if (code === 'BracketRight') return ']';

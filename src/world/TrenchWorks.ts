@@ -3,7 +3,7 @@ import { hash2, polyDist } from '../core/math';
 import { quad, tri, type V3 } from '../render/creatures/Sculpt';
 import { MAT_SAND, MAT_STONE, MAT_WOOD, type ColliderWorld } from './Colliders';
 import { UNIT } from './Geo';
-import { trenchFields } from './MarchTerrain';
+import { surveyedTrenches } from './MarchTerrain';
 import type { NavGrid } from './NavGrid';
 import type { WonderSite } from './Wonders';
 
@@ -222,7 +222,7 @@ function gallery(f: Frame, col: ColliderWorld, start: number, end: number, seed:
 export function trenchWorks(w: WonderSite, col: ColliderWorld, nav: NavGrid): void {
   const {id, trenches} = w.map;
   const main = id==='ravenspike';
-  if (!trenchFields.includes(id)) return;
+  if (!surveyedTrenches(id)) return;
   const earlier: number[][][] = [];
   let seed=0;
   for (const line of trenches) {
@@ -236,8 +236,9 @@ export function trenchWorks(w: WonderSite, col: ColliderWorld, nav: NavGrid): vo
       earlier.push([line[i-1],line[i]]);
 
       // Roof only the straight, purpose-built spans between the four loops.
-      const covered = main && ((Math.abs(mx)===48 && mz===0 && x===x1)
-        || (mx===0 && Math.abs(mz)===100 && z===z1));
+      const covered = (main && ((Math.abs(mx)===48 && mz===0 && x===x1)
+        || (mx===0 && Math.abs(mz)===100 && z===z1))) ||
+        (id==='titans-reach' && x===x1 && mz===0 && length>=24);
       const span = covered ? Math.min(8,length/2-4) : 0;
       if (span>0) gallery(f,col,-span,span,seed);
       const margin=main ? 1.52 : 2;

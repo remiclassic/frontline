@@ -82,6 +82,7 @@ export function orders(g:Game) {
   const battle=g.recommended();
   return `<p>Solo battles with AI · Custom battle · ${MODES[g.battle.mode].name}</p>`+grid(
     button('play','Quick Play',`${MAPS[battle.map].name} · ${MODES[battle.mode].name} · ${battle.teamSize} v ${battle.teamSize}`,'play',true),
+    button('modal:iron','Iron Colossus','Escort or defend · Titan’s Reach','battle'),
     button('mode:skyfall','Skyfall','4 v 4 airship drop · Ravenspike','battle'),
     button('modal:realm','Grand Campaign','Territories & objectives','campaign'),
     button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),

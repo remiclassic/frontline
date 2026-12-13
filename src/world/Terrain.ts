@@ -29,6 +29,36 @@ function mix(a: number[], b: number[], t: number) {
   a[0] += (b[0] - a[0]) * t; a[1] += (b[1] - a[1]) * t; a[2] += (b[2] - a[2]) * t;
 }
 
+/** Keep a complete distant surface, but allocate the 2.5 m triangle mesh
+ * only for sectors the camera approaches. Evict with a whole chunk of
+ * hysteresis so moving around a boundary never churns vertex buffers. */
+class StreamingChunk extends THREE.LOD {
+  private detail = new THREE.Mesh(new THREE.BufferGeometry(),terrainMat);
+  private loaded = false;
+  constructor(coarse:THREE.Mesh,distance:number,private refine:()=>THREE.BufferGeometry) {
+    super();
+    this.detail.receiveShadow=true;
+    this.detail.matrixAutoUpdate=false;
+    this.detail.visible=false;
+    this.addLevel(this.detail,0);
+    this.addLevel(coarse,distance);
+  }
+  override update(camera:THREE.PerspectiveCamera|THREE.OrthographicCamera) {
+    super.update(camera);
+    if (this.detail.visible && !this.loaded) {
+      this.detail.geometry.dispose();
+      this.detail.geometry=this.refine();
+      this.loaded=true;
+    } else if(!this.detail.visible && this.loaded &&
+        camera.position.distanceTo(this.position)>this.levels[1].distance*camera.zoom+100) {
+      release(this.detail);
+      this.detail.geometry.dispose();
+      this.detail.geometry=new THREE.BufferGeometry();
+      this.loaded=false;
+    }
+  }
+}
+
 /** Heightfield terrain: owns height data, biome colours and chunked render meshes. */
 export class Terrain {
   /** vertices per side and half the side length of the generated area; set from the active map by generate() */
@@ -175,7 +205,7 @@ export class Terrain {
     while (t < maxDist) {
       t = Math.min(maxDist, t + step);
       const y = oy + dy * t;
-      if (y > 80 && dy >= 0) return maxDist;
+      if (y > (this.half>700 ? 420 : 80) && dy >= 0) return maxDist;
       if (y < this.heightAt(ox + dx * t, oz + dz * t)) {
         let a = prev, b = t;
         for (let i = 0; i < 6; i++) {
@@ -228,20 +258,22 @@ export class Terrain {
 
   /** A chunk: on the standard and smaller battlefields one full-detail mesh; on larger ones a LOD with a half-detail copy. */
   private buildChunk(ci: number, cj: number): THREE.Object3D {
-    const full = this.chunkMesh(ci, cj, 1);
-    if (this.half <= 400) return full;
-    const lod = new THREE.LOD();
-    lod.addLevel(full, 0);
-    lod.addLevel(this.chunkMesh(ci, cj, 2), this.detailDistance);
+    if (this.half <= 400) return this.chunkMesh(ci,cj,1);
+    const stream = this.half>700;
+    // Preserve the cliff edges around the objective corridor in the low
+    // mesh. Above the snow line the farther ridges need only a 10 m grid.
+    const coarse=this.chunkMesh(ci,cj,stream && Math.abs((cj+.5)*G*CHUNK_CELLS-this.half)>200 ? 4 : 2);
+    const lod=stream ? new StreamingChunk(coarse,this.detailDistance,()=>this.chunkMesh(ci,cj,1).geometry) :
+      new THREE.LOD().addLevel(this.chunkMesh(ci,cj,1),0).addLevel(coarse,this.detailDistance);
     // LOD picks a level by its own position, so put it at the chunk's centre and the meshes back by the same amount
-    const c = full.geometry.boundingSphere!.center;
+    const c = ((stream ? coarse : lod.levels[0].object) as THREE.Mesh).geometry.boundingSphere!.center;
     lod.position.copy(c);
     for (const l of lod.levels) { l.object.position.set(-c.x, -c.y, -c.z); l.object.updateMatrix(); }
     lod.updateMatrix(); lod.updateMatrixWorld(true);
     return lod;
   }
 
-  private chunkMesh(ci: number, cj: number, st: 1 | 2): THREE.Mesh {
+  private chunkMesh(ci: number, cj: number, st: 1 | 2 | 4): THREE.Mesh {
     const mat = terrainMat;
     const cells = this.N - 1;
     const h = this.heights, c = this.colors;
@@ -288,11 +320,12 @@ export class Terrain {
         tri(k + st, k + dj, k + dj + st, 2);
       }
       if (st > 1) {
-        // skirt: each edge segment gets a quad hanging 4 m straight down, coloured like the edge
+        // The coarsest mountain mesh needs a deeper skirt at mixed LOD seams.
+        const depth=this.half>700 ? 20 : 4;
         const wall = (ka: number, kb: number) => {
           const ax = -this.half + (ka % N) * G, az = -this.half + Math.floor(ka / N) * G, bx = -this.half + (kb % N) * G, bz = -this.half + Math.floor(kb / N) * G;
           const ay = h[ka], by = h[kb];
-          const quad = [[ax, ay, az, ka], [bx, by, bz, kb], [ax, ay - 4, az, ka], [bx, by, bz, kb], [bx, by - 4, bz, kb], [ax, ay - 4, az, ka]];
+          const quad = [[ax, ay, az, ka], [bx, by, bz, kb], [ax, ay - depth, az, ka], [bx, by, bz, kb], [bx, by - depth, bz, kb], [ax, ay - depth, az, ka]];
           for (const [x, y, z, id] of quad) { pos[p] = x; pos[p + 1] = y; pos[p + 2] = z; nor[p] = 0; nor[p + 1] = 1; nor[p + 2] = 0; colr[p] = c[id * 3]; colr[p + 1] = c[id * 3 + 1]; colr[p + 2] = c[id * 3 + 2]; p += 3; }
         };
         for (let i = i0; i < i1; i += st) { wall(j0 * N + i, j0 * N + i + st); wall(j1 * N + i + st, j1 * N + i); }
@@ -347,6 +380,15 @@ export class Terrain {
 
   /** True where scatter vegetation may grow. */
   isWild(x: number, z: number) {
+    if (MAP.id==='titans-reach') {
+      // A tree's entire root ball must fit on the shelf. Keep the bridge
+      // shoes and the pickup apron clear even before the deck extends.
+      if(Math.abs(x+205)<37 && Math.abs(z)<21 || Math.abs(x+610)<40 && Math.abs(z)<46 ||
+          Math.abs(x-367)<49 && Math.abs(z)<26 || Math.abs(x-380)<10 && Math.abs(z)<69 ||
+          Math.abs(x-609)<44 && Math.abs(z)<57) return false;
+      if(Math.abs(this.heightAt(x+1.5,z)-this.heightAt(x-1.5,z))>1.9 ||
+          Math.abs(this.heightAt(x,z+1.5)-this.heightAt(x,z-1.5))>1.9) return false;
+    }
     return siteDist(x, z) > 8 && roadDist(x, z) > 6.5 && Math.abs(x - riverX(z)) > 15 && fieldAt(x, z) < 0;
   }
 

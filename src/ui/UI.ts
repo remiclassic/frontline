@@ -17,6 +17,10 @@ import { BattlefieldPicker } from './BattlefieldPicker';
 import { WalkingTrail, drawTrail, nextLandmark } from './Trail';
 import { MatchShop } from './MatchShop';
 import { skyfallPreset, dropSizes, checkLayout, fieldModes, fitsMode, railAvailable, selectField, suggestedSettings } from '../core/Battlefields';
+import { IronBrief, ironSizes, ironSeal } from './IronBrief';
+import { ironTarget } from '../sim/Modes';
+import { colossusMode } from '../config';
+import { ironPins } from './IronHUD';
 import { RealmUI } from './RealmUI';
 import type { MapDef } from '../world/MapDef';
 import { PackagesUI } from './Packages';
@@ -139,6 +143,7 @@ const TEMPLATE = `
   <nav>
     <button class="mbtn primary" data-act="play">${ICON.play}<span><b>QUICK PLAY</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
+      <button class="mtile" data-act="iron-open">${ironSeal}<span><b>IRON COLOSSUS</b><i>Titan’s Reach · Two modes</i></span></button>
       <button class="mtile" data-act="frontier-open">${ICON.scenario}<span><b>WILD FRONTIERS</b><i>Resource Wars · Extract cargo</i></span></button>
       <button class="mtile" data-act="browse">${ICON.catalog}<span><b>BROWSE</b><i>Search and favourites</i></span></button>
       <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Playlists, maps & rules</i></span></button>
@@ -432,6 +437,7 @@ export class UI {
   }
 
   private fields = new BattlefieldPicker();
+  readonly iron=new IronBrief();
   private highlights=new Highlights();
   private realm=new RealmUI();
   readonly hunts=new HuntsUI();
@@ -443,6 +449,7 @@ export class UI {
   private packNote = '';
   private action(act: string, el: HTMLElement) {
     const g = this.game;
+    if(act.startsWith('iron-'))return this.iron.act(g,act,el.dataset.v??'');
     if(act.startsWith('realm'))return this.realm.action(g,act,el.dataset.v??'');
     if(act.startsWith('hunt-'))return this.hunts.action(g,act,el.dataset.v??'');
     if(act.startsWith('frontier-'))return this.frontiers.action(g,act,el.dataset.v??'');
@@ -529,6 +536,10 @@ export class UI {
           const toggle=typeof cur==='boolean'||['destruction','fuel','morale','hazards','wildlife'].includes(k);
           Object.assign(b,{[k]:typeof cur==='number'?Number(raw):toggle?raw==='1':raw});
           if (k==='mode' && raw==='skyfall') Object.assign(b,skyfallPreset());
+          if (k==='mode' && colossusMode(raw) && b.map!=='titans-reach') {
+            Object.assign(b,{map:'titans-reach'},suggestedSettings('titans-reach',b.mode,g.settings.data.quality==='low'));
+            this.fields.filter='all';
+          }
           if (k==='mode' && raw==='siege' && !g.resolveMap(b.map)?.props.some(p=>p.k==='gatehouse')) {
             selectField(b,'oakheart',MAPS.oakheart);
             this.fields.filter='all';
@@ -664,6 +675,11 @@ export class UI {
     if(this.modalKind!==kind&&(kind==='pack'||kind==='kits'))this.game.audio.pack();
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
+    if(kind==='iron'){
+      this.iron.render(g,box);
+      $('modal').classList.add('show');
+      return;
+    }
     const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
     if(kind==='frontier'||kind==='frontierLodge'){
       if(kind==='frontier')this.frontiers.open(g,box);
@@ -891,6 +907,7 @@ export class UI {
         <li>Vehicles wait at each headquarters. Return to your HQ to replenish guns and missiles.</li>
         <li><b>Rally point:</b> with a squadmate within 20 m and no enemies close, press <kbd>V</kbd> to drop a squad spawn. It lasts eight deployments and is lost if the enemy reaches it.</li>
         <li>Smoke (<kbd>T</kbd>) blocks AI line of sight for about twenty seconds. Use it to cross open ground or cover a revive.</li>
+        <li><b>Iron Colossus</b> · Hold Comma and move the mouse. Release to send an order. On touch, tap Colossus and choose a symbol. Use E at the palm, ladder or deck. Engineers repair with their kit. Defenders can disrupt power up close.</li>
         <li><b>Skyfall</b> · Start on the airship, press Jump to leave and steer with your movement controls. Both squads drop together. Hold the central objective to win.</li>
         <li><b>Match shop</b> · Press <kbd>${K('Digit9')}</kbd> or use the pause menu to buy and upgrade your primary. Keep it until the end of the match.</li>
         <li><b>Tactical pause</b> · Press <kbd>${K('Backquote')}</kbd> or use the pause menu. Your soldier stays in the field. Pick a squad, switch to a living ally with Play or queue destinations. Soldiers move when you resume. Field orders replace the current route.</li>
@@ -913,7 +930,8 @@ export class UI {
       checkLayout(b,md);
       const maps=this.fields.render(b,md,customs,g.settings.data.quality==='low');
       const recommended=fieldModes(md);
-      const modes=MODE_IDS.filter(mode=>fitsMode(md,mode)||mode==='siege')
+      const iron=colossusMode(b.mode);
+      const modes=MODE_IDS.filter(mode=>fitsMode(md,mode)||(!iron && (mode==='siege'||colossusMode(mode))))
         .sort((a,z)=>Number(z==='skyfall')-Number(a==='skyfall'));
       const target=['koth','skirmish','survival','skyfall'].includes(b.mode)?md.objectives[md.koth]?.name:undefined;
       const layers = layersFor(md).sort((a,z)=>Number(z.id==='signature')-Number(a.id==='signature'));
@@ -934,21 +952,21 @@ export class UI {
         + this.presetRow(b)
         + seg('switching', 'Switch soldiers', [['team','Team'],['squad','Squad only'],['off','Off']])
         + lcards + `<h3 class="bh">Sides <small>factions change looks and radio only: every side fights with the same weapons and rules. Battlegroups set what each side brings.</small></h3><div class="sidepick">${sideCol(0)}${vsBar}${sideCol(1)}</div>`
-        + seg('teamSize', 'Battle size', (b.mode==='skyfall'?dropSizes:TEAM_SIZES).map((n) => [n, `${n} v ${n}${scaleFor(n).experimental ? ' ⚑' : ''}`]))
+        + seg('teamSize', 'Battle size', (iron?ironSizes:b.mode==='skyfall'?dropSizes:TEAM_SIZES).map((n) => [n, `${n} v ${n}${scaleFor(n).experimental ? ' ⚑' : ''}`]))
         + seg('difficulty', 'AI difficulty', DIFFICULTY_IDS.map((d) => [d, DIFFICULTY[d].name]))
         + seg('pace','Infantry pace',[['arcade','Arcade'],['tactical','Tactical'],['simulation','Simulation-lite']])
         + seg('weather', 'Weather', WEATHER_IDS.filter(w=>md.weather.allowed.includes(w)).map(w=>[w,weatherName(md,w)]))
         + seg('time', 'Time of day', TIME_IDS.map((t) => [t, cap(t)]))
         + seg('minutes', 'Match length', MINUTE_OPTS.map((n) => [n, n + ' min']))
         + (b.respawn ? seg('tickets', 'Starting tickets', TICKET_OPTS.map((n) => [n, String(n)])) : '')
-        + (noFleet?'':seg('vehicles', 'Vehicles', onoff)) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
+        + (noFleet?'':seg('vehicles', 'Vehicles', onoff)) + (iron?'':seg('respawn', 'Respawning', onoff)) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
         + (noFleet?'':seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['airship','Airship'],...(railAvailable(b.map) ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']]))
         + (b.respawn?seg('waves','Reinforcements',[[0,'Individual'],[15,'15 s waves'],[30,'30 s waves']]):'')
         + seg('hazards','Temporary fires',onoff)
         + seg('wildlife','Wildlife',onoff)
         + seg('morale','Squad morale',onoff)
         + seg('fuel', 'Ground vehicle fuel', onoff)
-        + seg('destruction', 'Structural damage', onoff)
+        + (iron?'':seg('destruction', 'Structural damage', onoff))
         + seg('vehicleRespawn', 'Vehicle return time', [[0.5, 'Fast'], [1, 'Normal'], [2, 'Slow']]) + seg('vehicleTickets', 'Losing a vehicle costs tickets', onoff)
         + seg('squadSize', 'Squad size', [[0, 'Auto'], [4, '4'], [6, '6'], [8, '8'], [9, '9']])
         + `<div class="bsum"><div><b>${b.teamSize} vs ${b.teamSize}</b><i>Battle size</i></div><div><b>${b.teamSize * 2 - 1}</b><i>AI soldiers</i></div><div><b>${duration}</b><i>Duration</i></div><div><b>${Math.ceil(b.teamSize/squadSize)} × ${squadSize}</b><i>Squads a side</i></div><div><b>${b.respawn ? lsel==='random'?'Random':this.baseTickets(md,b) : 'Last team standing'}</b><i>${b.respawn ? 'Base tickets' : 'No respawns'}</i></div></div>`
@@ -1083,6 +1101,9 @@ export class UI {
     $('depMode').previousElementSibling!.textContent=m.opts.training ? 'DEPLOYMENT' : MAP.name.toUpperCase();
     $('depMode').textContent = m.opts.training ? 'TRAINING GROUND · NO TICKETS' : `${MODES[bc.mode].name.toUpperCase()} · ${bc.teamSize} V ${bc.teamSize} · ${DIFFICULTY[bc.difficulty].name.toUpperCase()} · ${bc.time.toUpperCase()}, ${weatherName(MAP,bc.weather).toUpperCase()}`;
     if(m.hunt)$('depMode').textContent='BEAST HUNT · '+BEASTS[m.hunt.id].name.toUpperCase();
+    if(m.colossus){
+      $('depMode').textContent=MODES[bc.mode].name.toUpperCase()+' · '+bc.teamSize+' V '+bc.teamSize+' · '+(m.colossus.unit(m.player.team)?'ESCORT':'DEFEND');
+    }
     if(m.frontier)$('depMode').textContent=OPERATIONS[m.frontier.order.mode].name.toUpperCase()+' · '+THREATS[m.frontier.order.difficulty]+' · Extracted value';
     this.fxMarks = [];
     for (let i = 0; i < 14; i++) { const el = document.createElement('div'); el.className = 'mk fx'; el.style.display = 'none'; mk.appendChild(el); this.fxMarks.push(el); }
@@ -1344,7 +1365,7 @@ export class UI {
     const g = this.game, p = m.player, pt = p.team;
     const started = g.teamLocked;
     setHTML($('depScore'), m.opts.training ? '<span class="t">TRAINING</span>' : `<span class="f">${TEAMS[pt].short} <b>${Math.ceil((m.frontier?.scores??m.tickets)[pt])}</b></span><span class="t">${fmtTime(m.duration - m.time)}</span><span class="e"><b>${Math.ceil((m.frontier?.scores??m.tickets)[1 - pt])}</b> ${TEAMS[1 - pt].short}</span>`);
-    setHTML($('factions'), TEAMS.map((t) => `<button class="card ${g.choice.team === t.id ? 'sel' : ''}" data-act="team" data-v="${t.id}" ${started && g.choice.team !== t.id ? 'disabled' : ''}><span class="swatch" style="background:${t.css}"></span>${insigniaSvg(t, 22)}<span><b>${factionName(t.faction)}</b><i>${t.motto}</i></span>${started && g.choice.team !== t.id ? '<span class="tag">Locked</span>' : ''}</button>`).join(''));
+    setHTML($('factions'), TEAMS.map((t) => `<button class="card ${g.choice.team === t.id ? 'sel' : ''}" data-act="team" data-v="${t.id}" ${started && g.choice.team !== t.id ? 'disabled' : ''}><span class="swatch" style="background:${t.css}"></span>${insigniaSvg(t, 22)}<span><b>${factionName(t.faction)}</b><i>${m.battle.mode==='breakthrough'?(t.id?'Defend the pass':'Escort the Colossus'):t.motto}</i></span>${started && g.choice.team !== t.id ? '<span class="tag">Locked</span>' : ''}</button>`).join(''));
     setHTML($('classes'), this.classCards(), fillPortraits);
     const c = CLASSES[g.choice.cls];
     const fixed=m.opts.training||!!g.testing,kit=fixed?kitFor(c.id,null):savedKit(c.id);
@@ -1390,7 +1411,7 @@ export class UI {
         const o = m.objectives[i], el = this.cpips[i];
         const b = Math.atan2(o.def.x - p.pos.x, -(o.def.z - p.pos.z)) * 180 / Math.PI;
         let d = b - heading; d = ((d + 540) % 360) - 180;
-        el.style.display = Math.abs(d) < 50 && m.known(o, p.team) ? '' : 'none';
+        el.style.display = Math.abs(d) < 50 && m.known(o, p.team) && (!m.colossus || i===ironTarget(m,p.team)) ? '' : 'none';
         el.style.left = 210 + d * 4 + 'px';
         el.style.color = o.owner < 0 ? COL.neutral : o.owner === p.team ? COL.friend : COL.enemy;
       }
@@ -1484,7 +1505,7 @@ export class UI {
     };
     for (let i = 0; i < this.objMarks.length; i++) {
       const o = m.objectives[i], el = this.objMarks[i];
-      if (!m.known(o, p.team)) { el.style.display = 'none'; continue; } else if (el.style.display === 'none') el.style.display = '';
+      if (!m.known(o, p.team) || m.colossus && i!==ironTarget(m,p.team)) { el.style.display = 'none'; continue; } else if (el.style.display === 'none') el.style.display = '';
       const s = proj(o.def.x, m.terrain.heightAt(o.def.x, o.def.z) + 11, o.def.z, true)!;
       const d = Math.hypot(o.def.x - p.pos.x, o.def.z - p.pos.z);
       if (mobile && (d < o.def.r || (Math.abs(s[0]-W/2)<34 && Math.abs(s[1]-H/2)<31))) {
@@ -1533,6 +1554,13 @@ export class UI {
       fx(f.x, f.y + 4.6, f.z, `OP · ${Math.floor(f.supplies)} SUPPLIES`, COL.friend);
     for (const q of m.points()) fx(q.x, q.y, q.z, q.label.toUpperCase(), COL.amber);
     this.frontierHUD?.markers(m,fx);
+    for(const u of m.colossus?.units??[]){
+      if(u.team!==p.team||m.colossus!.riding(p))continue;
+      const loc=u.trip?.from??u.ladder;
+      if(Math.hypot(loc.x-p.pos.x,loc.z-p.pos.z)<70)
+        fx(loc.x,loc.y+2,loc.z,loc===u.ladder?'LADDER':'PICKUP',COL.amber);
+      else fx(u.pos.x,u.deck.y+5,u.pos.z,u.state.toUpperCase(),COL.amber,true);
+    }
     // contacts and positions the team has reported: a different shape for each kind, so colour is never the only cue
     {
       const mine = m.marks.filter((q) => q.team === p.team && q.kind !== 'order' && q.kind !== 'note');
@@ -1594,11 +1622,12 @@ export class UI {
     }
     setText($('timer'), tr ? 'TRAINING' : Number.isFinite(m.duration) ? fmtTime(m.duration - m.time) : fmtTime(m.time));
     let zone = -1;
+    const escortTarget=m.colossus ? ironTarget(m,pt) : -1;
     for (let i = 0; i < m.objectives.length; i++) {
       const o = m.objectives[i], el = this.objChips[i];
       const known = m.known(o, pt);
       if (el.firstChild && el.firstChild.nodeType === 3) el.firstChild.textContent = known ? o.def.id : '?';
-      setClass(el, 'obj' + (!known ? ' u' : o.owner === pt ? ' f' : o.owner >= 0 ? ' e' : '') + (o.contested && known ? ' c' : ''));
+      setClass(el, 'obj' + (!known ? ' u' : o.owner === pt ? ' f' : o.owner >= 0 ? ' e' : '') + (o.contested && known ? ' c' : '') + (i===escortTarget?' ironActive':''));
       const bar = el.children[0] as HTMLElement;
       const mine = pt === 0 ? -o.control : o.control;
       bar.style.width = (known?Math.abs(o.control):o.search?.[pt]??0) * 100 + '%';
@@ -1611,7 +1640,9 @@ export class UI {
       const o = m.objectives[zone];
       const mine = pt === 0 ? -o.control : o.control;
       const label = o.contested ? 'CONTESTED' : o.owner === pt && mine >= 0.999 ? 'SECURED' : o.n[pt] > o.n[1 - pt] ? (o.owner === 1 - pt || mine < 0 ? 'NEUTRALISING' : 'CAPTURING') : o.n[pt] < o.n[1 - pt] ? 'LOSING' : 'HOLDING';
-      setText($('capLabel'), o.crown?.broken?'BEACON SHATTERED':`${label} · ${o.def.id} ${o.def.name.toUpperCase()}`);
+      const gated=m.colossus && o.owner!==pt && !m.mode.canCapture(m,o,pt);
+      const status=gated ? zone===escortTarget?'AWAITING ESCORT':'SECTOR LOCKED' : label;
+      setText($('capLabel'), o.crown?.broken?'BEACON SHATTERED':`${status} · ${o.def.id} ${o.def.name.toUpperCase()}`);
       const f = $('capF'), e = $('capE');
       f.style.background = COL.friend; e.style.background = COL.enemy;
       f.style.left = '50%'; f.style.width = Math.max(0, mine) * 50 + '%';
@@ -1730,8 +1761,14 @@ export class UI {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11px Bahnschrift, "Segoe UI", sans-serif';
     if (m.territory) drawTerritory(ctx, m, pt, (x) => X(x), (z) => Z(z), sc * TERR_CELL, false);
     if (this.trail.target) drawTrail(ctx,this.trail.path,X,Z,.8);
+    const reach=m.colossus && m.battle.map==='titans-reach';
+    const nextSector = reach ? ironTarget(m,pt) : -1;
     for (const o of m.objectives) {
       if (!m.known(o, pt)) continue;
+      // Only the current assignment follows the rim of the map. The other
+      // sectors line up almost due east or west and would stack on top of it.
+      if (reach && o.idx!==nextSector &&
+          Math.max(Math.abs(o.def.x-p.pos.x),Math.abs(o.def.z-p.pos.z)) > range-9/sc) continue;
       const c = o.owner < 0 ? COL.neutral : o.owner === pt ? COL.friend : COL.enemy;
       const x = clamp(X(o.def.x), 9, S - 9), y = clamp(Z(o.def.z), 9, S - 9);
       ctx.beginPath(); ctx.arc(X(o.def.x), Z(o.def.z), o.def.r * sc, 0, 6.283); ctx.fillStyle = c + '30'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.stroke();
@@ -1793,6 +1830,7 @@ export class UI {
     }
     if(m.hunt)huntPin(ctx,clamp(X(m.hunt.pos.x),10,S-10),clamp(Z(m.hunt.pos.z),10,S-10),1,m.hunt.state==='fallen');
     if(m.frontier)frontierPins(ctx,m,X,Z,1,true);
+    if(m.colossus)ironPins(ctx,m,X,Z,1,true);
     ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(-this.game.pc!.yaw);
     ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 46, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0a0e12'; ctx.lineWidth = 1;

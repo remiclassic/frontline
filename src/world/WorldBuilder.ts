@@ -31,6 +31,8 @@ import { departure, fieldWonders, waystone, craterPools } from './Wonders';
 import { MAPS } from './maps';
 import { survey } from './Layout';
 import { trenchWorks } from './TrenchWorks';
+import { ReachWorks } from './ReachWorks';
+import { reachFortifications } from './ReachWonders';
 
 export interface VehicleSpawn { team: number; type: VehicleKind; x: number; z: number; yaw: number; }
 export interface Smoker { x: number; y: number; z: number; kind: 'stack' | 'wreck' | 'steam' | 'chimney'; }
@@ -949,7 +951,7 @@ export class WorldBuilder {
     this.crates(x - 10 * sg, z - 22, 4);
     this.barrels(x - 24 * sg, z - 4, 4);
     this.box(x - 26 * sg, this.h(x - 26 * sg, z - 20), z - 20, 0.14, 11, 0.14, 0, 0x8d9296, false);
-    this.barrier(x + 31 * sg, z + 0.5, Math.PI / 2);
+    if (MAP.id!=='titans-reach') this.barrier(x + 31 * sg, z + 0.5, Math.PI / 2);
   }
 
   /** Vehicle bays are chosen last, once every building, tree and rock is in place, so nothing is parked inside scenery. */
@@ -2240,7 +2242,7 @@ export class WorldBuilder {
       if (outside && hash2(ix, iz, 9) < 0.16) continue;
       if (!t.isWild(x, z) || trenchDist(x, z) < 6) continue;
       const y = t.heightAt(x, z);
-      if (y < WATER_Y + 0.8 || y > (outside ? 59 : 46)) continue;
+      if (y < WATER_Y + 0.8 || y > (MAP.id==='titans-reach' ? 90 : outside ? 59 : 46)) continue;
       const pine = vnoise(x * 0.012, z * 0.012, 90) + (hash2(ix, iz, 4) - 0.5) * 0.3 > 0.5;
       const s = 0.85 + hash2(ix, iz, 5) * 0.75;
       const tint = 0.82 + hash2(ix, iz, 6) * 0.36;
@@ -2429,7 +2431,7 @@ export class WorldBuilder {
       const hh = this.terrain.heightAt(x, z);
       if (hh < -0.6) this.nav.setCost(x, z, 3.2);
       else if (hh < -0.1) this.nav.setCost(x, z, 1.6);
-      else if (roadDist(x, z) < 4) this.nav.setCost(x, z, 0.8);
+      else if ((MAP.id!=='titans-reach' || Math.abs(z)<120) && roadDist(x, z) < 4) this.nav.setCost(x, z, 0.8);
       if (survey && hh > .2) {
         if (survey.distance(x,z)<2.35) this.nav.setCost(x,z,.8);
         else if (survey.footing(x,z)<1) this.nav.setCost(x,z,1.35);
@@ -2445,7 +2447,8 @@ export class WorldBuilder {
       this.buildHQ(0);
       this.buildHQ(1);
       for (const o of OBJ_DEFS) {
-        if (MAP.id==='ravenspike') this.flagpole(o.x+2,o.z+2,null);
+        if (MAP.id==='titans-reach') this.flagpole(o.x+3,o.z+6,null);
+        else if (MAP.id==='ravenspike') this.flagpole(o.x+2,o.z+2,null);
         else this.buildSite(o);
       }
       this.buildMisc();
@@ -2462,6 +2465,7 @@ export class WorldBuilder {
           trenchWorks({...site,vista:new GeoAcc()},this.col,this.nav);
           craterPools(site,survey);
         }
+        if (MAP.id==='titans-reach') reachFortifications(site,this.col,this.nav,this.dyn);
         this.animateLandmarks=fieldWonders(this.group,site);
       }
     }
@@ -2478,6 +2482,21 @@ export class WorldBuilder {
     if (MAP.terrain.river || MAP.terrain.ponds || MAP.terrain.coast) {
       shoreDetails(this.terrain,(x,z)=>this.acc(x,z),(x,y,z,s,yaw)=>
         this.addInst('reed',x,y,z,s,1,yaw,.88,.94,.73));
+    }
+    if (MAP.id==='titans-reach') {
+      // The southern saddle at z=88 and freight roads around the citadel
+      // remain viable even when both creatures are immobilised.
+      for(const [lo,hi] of [[-198,-9],[9,76],[100,196]]) {
+        this.nav.blockRect(-205,(lo+hi)/2,lo<0?27:31,(hi-lo)/2,0,false);
+      }
+      this.nav.blockRect(210,0,6,76,0,false);
+      for(const side of [-1,1]) this.nav.blockRect(380,side*39,4,27,0);
+      for(let x=-235;x<=-175;x+=2)for(let z=-6;z<=6;z+=4)this.nav.setCost(x,z,.8);
+      this.nav.passes=[
+        {x:-402,lanes:[0,57]},{x:-205,lanes:[0,88]},
+        {x:0,lanes:[24,-27,64]},{x:210,lanes:[96,-96]},{x:380,lanes:[0,-78,78]},
+      ];
+      this.dyn.reach = new ReachWorks(this.group,this.col,this.nav);
     }
     this.placeVehicles(0);
     this.placeVehicles(1);
@@ -2498,6 +2517,9 @@ export class WorldBuilder {
     this.buildInstances();
     if (MAP.terrain.border > 0) this.group.add(mountainRanges());
     if (MAP.terrain.river && MAP.terrain.border > 0) this.group.add(headwaters());
+    if (MAP.id==='titans-reach') {
+      this.group.add(headwaters({x:-205,z:-167,top:66}),headwaters({x:606,z:-135,top:107}));
+    }
     LOOK.waterCol.value.set(MAP.water.color); LOOK.waterAlpha.value = MAP.water.opacity;
     const wm = makeWater(this.shoreTex, WORLD_HALF);
     const extent = MAP.terrain.coast ? WORLD_HALF + 1300 : WORLD_HALF;

@@ -2,6 +2,8 @@ import { distToSegment, smoothstep } from '../core/math';
 import type { MapDef } from './MapDef';
 
 export const trenchFields = ['ravenspike','briarwood','greywatch','mourning'];
+/** A map can use surveyed trenches without joining the trench-only rotation. */
+export const surveyedTrenches = (id:string) => id==='titans-reach' || trenchFields.includes(id);
 
 /** Spatial index for the many switchbacks. Only distances within 8 metres affect the ground. */
 export class TrenchSurvey {

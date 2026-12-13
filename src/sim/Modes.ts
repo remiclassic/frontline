@@ -56,6 +56,59 @@ export function front(m: Match, team: number): number {
   return -1;
 }
 
+/** Defenders assemble at the trenches while the west company starts the core. */
+export function ironTarget(m: Match, team: number) {
+  const defending = team === 1 && m.battle.mode === 'breakthrough';
+  const idx = front(m, defending ? 0 : team);
+  return defending && idx === 0 ? 1 : idx;
+}
+
+function ironRules(duel:boolean):ModeRules {
+  return {
+    objectives:()=>all(i=>duel ? (i < 3 ? 0 : i > 3 ? 1 : -1) : i === 0 ? -1 : 1),
+    setup(m) {
+      m.chain=m.objectives.map(o=>o.idx);
+      const initial=m.tickets[0];
+      if(!duel) m.unlimited[1]=true;
+      // Relay the new sector now, even if the commander is between planning ticks.
+      m.ev.on('capture',({team}:{team:number})=>{
+        if(team<0)return;
+        if(!duel && team===0 && !m.opts.scenario)
+          m.tickets[0]=Math.min(initial,m.tickets[0]+m.battle.teamSize);
+        for(const cmd of m.commanders){
+          const idx=ironTarget(m,cmd.team);
+          if(idx<0||!cmd.auto)continue;
+          for(const sq of m.squads[cmd.team]) if(!cmd.orders[sq.idx]){
+            cmd.plan[sq.idx]={obj:idx,stance:!duel&&cmd.team===1?'defend':'attack'};
+            m.ai.retask(cmd.team,sq.idx,idx,false);
+          }
+        }
+      });
+    },
+    canCapture(m,o,t) {
+      if(!duel && t===1) return o.idx!==0 && o.idx===front(m,0);
+      return o.idx===front(m,t) && !!m.colossus?.ready(t,o.idx);
+    },
+    tick(m,dt) { if(duel) majorityDrain(m,dt,0.55); },
+    spawnCost:(_,team)=>duel||team===0?1:0,
+    verdict(m){
+      if(front(m,0)<0)return {winner:0,reason:'Titan Sanctuary secured'};
+      if(!duel)return m.time>=m.duration || m.tickets[0]<=0 ? {winner:1,reason:'The line held'} : null;
+      if(front(m,1)<0)return {winner:1,reason:'Forward Encampment secured'};
+      if(m.time>=m.duration && held(m,0)!==held(m,1))
+        return {winner:held(m,0)>held(m,1)?0:1,reason:'More linked sectors held'};
+      return standardVerdict(m);
+    },
+    status(m,t){
+      const o=m.objectives[ironTarget(m,t)];
+      if(!o)return 'All sectors secured';
+      const order=!duel&&t===1?'Defend':m.mode.canCapture(m,o,t)?'Secure':'Escort';
+      return order+' '+o.def.id+' · '+o.def.name;
+    },
+    summary:m=>duel?'Sectors held · '+held(m,0)+' – '+held(m,1):'Sectors secured · '+held(m,0)+' / '+m.chain.length,
+  };
+}
+
 const base: Omit<ModeRules, 'objectives'> = {
   canCapture: () => true,
   tick: (m, dt) => majorityDrain(m, dt),
@@ -133,6 +186,8 @@ export const cellsHeld = (m: Match, team: number) => { let n = 0; const o = m.te
 export interface SurvivalState { footlessSince?:number; wave: number; waves: number; pending: Set<Soldier>; breakT: number; left: number; }
 
 export const RULES: Record<GameMode, ModeRules> = {
+  breakthrough:ironRules(false),
+  duel:ironRules(true),
   skyfall: {
     ...base,
     objectives:()=>[{defIdx:Math.min(MAP.koth,OBJ_DEFS.length-1),owner:-1}],

@@ -6,13 +6,14 @@ import { GRID_N, type Match, type SpawnPoint, type Mark, type Fob } from '../sim
 import type { Vehicle } from '../sim/Vehicle';
 import type { Soldier } from '../sim/Soldier';
 import { SQUAD_KINDS, WARD } from '../config';
-import { cellCentre, canTake, TERR_CELL } from '../sim/Modes';
+import { cellCentre, canTake, ironTarget, TERR_CELL } from '../sim/Modes';
 
 export const COL = { friend: '#5aa9e6', enemy: '#f0604d', neutral: '#d9d8d0', squad: '#86e07f', amber: '#f2b33d' };
 const BASE = 840;
 
 import { huntPin } from './HuntHUD';
 import { frontierPins } from './FrontierHUD';
+import { ironPins } from './IronHUD';
 
 /** Pre-render the static tactical map: terrain, roads, structures and grid. */
 export function buildMapBase(terrain: Terrain, nav: NavGrid): HTMLCanvasElement {
@@ -343,6 +344,10 @@ export class MapView {
       ctx.fillStyle='#fff4c4'; font(11); ctx.fillText('!',x,y);
     }
     if(this.trail)drawTrail(ctx,this.trail,X,Y,u);
+    const reach = m.battle.map==='titans-reach' ? m.colossus : undefined;
+    const current = reach ? ironTarget(m,pt) : -1;
+    const labelScale=Math.max(.83,u);
+    const sectorNames:{x:number;y:number;name:string;active:boolean}[]=[];
     // objectives
     if (F.objectives) for (const o of m.objectives) {
       if (!m.known(o, pt)) continue;
@@ -365,6 +370,14 @@ export class MapView {
       if (o.owner >= 0) { ctx.fillStyle = c; ctx.fillRect(x - 6 * u, y + (o.owner === pt ? 7.5 : -9.5) * u, 12 * u, 2 * u); }
       ctx.fillStyle = c; font(13);
       ctx.fillText(o.def.id, x, y + 1 * u);
+      if (reach) {
+        // The entire operation occupies a thin east-west band. At overview
+        // scale keep the letters and identify the live sector or pointed flag.
+        if (seen(x,y,0) && (Z>=1.5 || o.idx===current || this.hover==='o'+o.idx)) {
+          sectorNames.push({x,y,name:o.def.id+'  ·  '+o.def.name,active:o.idx===current});
+        }
+        continue;
+      }
       ctx.fillStyle = 'rgba(255,255,255,0.75)'; font(9.5, 600);
       ctx.fillText(o.def.name.toUpperCase(), x, y + 24 * u);
     }
@@ -530,6 +543,52 @@ export class MapView {
     }
     // spawn selection
     if(m.frontier)frontierPins(ctx,m,X,Y,u);
+    if(reach && F.objectives) {
+      const scale=labelScale;
+      // Measure on this canvas, since the fallback typeface and pixel ratio
+      // vary. Reserve the best position for the active sector, then put any
+      // overlapping names one line lower and connect them to their flags.
+      const boxes:{x:number;y:number;w:number;title:string;color:string}[]=[];
+      ctx.save();
+      ctx.font=`700 ${11*scale}px Bahnschrift, "Segoe UI", sans-serif`;
+      const lift=Z<2 ? 31*scale : 0;
+      const label=(title:string,color:string,px:number,py:number,dir:number)=>{
+        const w=ctx.measureText(title).width+14*scale;
+        const x=Math.min(S-w/2-3,Math.max(w/2+3,px));
+        let y=py+dir*(dir===1?37:28)*scale;
+        while(boxes.some(b=>Math.abs(b.x-x)<(b.w+w)/2+4*scale&&Math.abs(b.y-y)<20*scale)) y+=dir*21*scale;
+        boxes.push({x,y,w,title,color});
+        ctx.strokeStyle=color;ctx.lineWidth=scale;
+        ctx.beginPath();ctx.moveTo(px,py+dir*13*u);ctx.lineTo(px,y-dir*9*scale);ctx.stroke();
+      };
+      for(const q of sectorNames.sort((a,b)=>Number(b.active)-Number(a.active))){
+        label(q.name,q.active?'#ffcf83':'#faf4df',q.x,q.y,1);
+      }
+      // Lift the beast tag above the infantry and HQ symbols at overview
+      // scale. A stem preserves its exact location, including on deployment.
+      for(const unit of reach.units) {
+        const x=X(unit.pos.x),y=Y(unit.pos.z);
+        const c=unit.team===pt?'#ffce7a':'#fe8068';
+        ctx.strokeStyle=c;ctx.lineWidth=1.3*scale;
+        if(unit.team===pt) {
+          ctx.setLineDash([5*scale,4*scale]);
+          ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X(unit.destination.x),Y(unit.destination.z));ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if(!seen(x,y,0))continue;
+        if(lift) {
+          ctx.beginPath();ctx.moveTo(x,y-5*scale);ctx.lineTo(x,y-lift);ctx.stroke();
+        }
+        label(unit.state+'  ·  '+(m.objectives[unit.target]?.def.id??''),c,x,y-lift,-1);
+      }
+      for(const {x,y,w,title,color} of boxes) {
+        ctx.fillStyle='#101920ed';ctx.fillRect(x-w/2,y-9*scale,w,18*scale);
+        ctx.fillStyle=color;ctx.fillText(title,x,y);
+      }
+      ctx.scale(scale,scale);
+      ironPins(ctx,m,x=>X(x)/scale,z=>(Y(z)-lift)/scale,scale,true);
+      ctx.restore();
+    } else if(m.colossus && F.objectives)ironPins(ctx,m,X,Y,u);
     if (opts.spawns) {
       for (const s of opts.spawns) {
         const x = X(s.x), y = Y(s.z), sel = s.key === opts.selected, hov = s.key === this.hover;
@@ -537,7 +596,13 @@ export class MapView {
         ctx.lineWidth = (sel ? 3 : 2) * u;
         const r = (sel ? 22 + Math.sin(t * 5) * 2 : 20) * u;
         ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
-        if (sel) { ctx.fillStyle = '#ffffff'; font(9.5); ctx.fillText('▼ DEPLOY', x, y - 31 * u); }
+        if (sel) {
+          if (reach) {
+            const v=labelScale, ty=y-((Z<2?94:63)+(reach.units.length>1?22:0))*v;
+            ctx.fillStyle='#101920ed';ctx.fillRect(x-34*v,ty-9*v,68*v,18*v);
+            ctx.fillStyle='#ffffff';font(10*v/u);ctx.fillText('▼ DEPLOY',x,ty);
+          } else { ctx.fillStyle = '#ffffff'; font(9.5); ctx.fillText('▼ DEPLOY', x, y - 31 * u); }
+        }
         if (!s.ok) { ctx.beginPath(); ctx.moveTo(x - 14 * u, y - 14 * u); ctx.lineTo(x + 14 * u, y + 14 * u); ctx.stroke(); }
       }
     } else if (m.player.state !== 'dead') {

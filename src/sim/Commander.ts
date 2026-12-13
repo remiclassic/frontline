@@ -1,4 +1,5 @@
 import { network } from './Watch';
+import { ironTarget } from './Modes';
 import { HQ, MAP_HALF } from '../world/Layout';
 import { BUILD, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_COST, FOB_MAX, DIFFICULTY } from '../config';
 import { rand } from '../core/math';
@@ -255,6 +256,11 @@ export class Commander {
       if (w.guard && o.owner === team) { stance = 'defend'; guard = true; v = Math.max(v, w.guard + (foes > 0 ? foes * 0.3 : 0)); }
       if ((m.battle.mode==='siege'||m.battle.mode==='crowns') && m.mode.canCapture(m,o,0)) {
         v+=9; stance=team===0 ? 'attack' : 'defend';
+      }
+      // A locked crossing still needs escorts on approach and defenders on the far bank.
+      if(m.colossus && o.idx===ironTarget(m,team)){
+        v=40;
+        stance=m.battle.mode==='breakthrough'&&team===1?'defend':'attack';
       }
       return { o, v, stance, guard, n: 0 };
     }).sort((a, b) => b.v - a.v);
