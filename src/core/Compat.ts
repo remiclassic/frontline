@@ -1,3 +1,5 @@
+import type { Quality } from './Settings';
+
 /** Hardware and browser compatibility: what this device can do, what to warn about, and a sensible starting quality. */
 export interface DeviceInfo {
   backend: string;          // 'WebGPU' | 'WebGL 2'
@@ -11,11 +13,27 @@ export interface DeviceInfo {
   storage: boolean;         // local storage usable
   audio: boolean;
 }
-export interface Compat { level: 'good' | 'limited' | 'unsupported'; quality: 'low' | 'medium' | 'high' | 'ultra'; notes: string[]; summary: string }
+export interface Compat { level: 'good' | 'limited' | 'unsupported'; quality: Quality; notes: string[]; summary: string }
 
 const SOFTWARE = /swiftshader|llvmpipe|software|basic render|microsoft basic|softpipe/i;
 const INTEGRATED = /intel|uhd|iris|hd graphics|radeon\(tm\) graphics|vega \d|mali|adreno|powervr|apple gpu/i;
-const DISCRETE = /rtx|gtx|geforce|radeon rx|radeon pro|arc\b|quadro|apple m\d/i;
+const DISCRETE = /nvidia|rtx|gtx|geforce|radeon rx|radeon pro|arc\b|quadro|apple m\d/i;
+const FLAGSHIP = /rtx\s*(?:40[89]0|50[89]0)|rx\s*7900\s*xtx|apple m[34]\s*ultra/i;
+const FAST = /rtx\s*(?:30[89]0|[45]0[789]0)|nvidia\s+(?:lovelace|blackwell)|rx\s*(?:6[89]00|7[89]00|9070)|apple m[2345]\s*(?:max|ultra)/i;
+
+/** A starting point only. Browsers may expose just the vendor or hide the adapter entirely. */
+function desktopQuality(d: DeviceInfo): Quality {
+  const pixels = d.width * d.height * d.dpr ** 2;
+  const fastCpu = !d.cores || d.cores >= 8;
+  const ampleMemory = !d.memoryGb || d.memoryGb >= 8;
+  if (fastCpu && ampleMemory && (FAST.test(d.gpu) || FLAGSHIP.test(d.gpu))) {
+    if (FLAGSHIP.test(d.gpu) && !/laptop|mobile/i.test(d.gpu) && pixels <= 2560 * 1600) return 'max';
+    if (pixels <= 2560 * 1600 || (FLAGSHIP.test(d.gpu) && pixels <= 3840 * 2160)) return 'ultra';
+    return 'high';
+  }
+  if (!DISCRETE.test(d.gpu) && (INTEGRATED.test(d.gpu) || pixels > 3840 * 2160 * .9)) return 'medium';
+  return 'high';
+}
 
 export function assess(d: DeviceInfo): Compat {
   const notes: string[] = [];
@@ -24,11 +42,12 @@ export function assess(d: DeviceInfo): Compat {
   if (software) {
     level = 'limited'; quality = 'low';
     notes.push('The browser is drawing without the graphics card (software rendering), so the frame rate will be very low. Turn on hardware acceleration in the browser settings and update the graphics driver.');
-  } else if (d.gpu && DISCRETE.test(d.gpu)) quality = 'high';
-  else if (d.gpu && INTEGRATED.test(d.gpu)) quality = 'medium';
+  } else quality = desktopQuality(d);
   if (d.backend !== 'WebGPU') {
     notes.push(d.forcedWebGL ? 'Running on WebGL 2 because the address asks for it (?webgl). Remove that to use WebGPU where it is available.' : 'WebGPU is not available here, so the game is using WebGL 2. Everything works; some effects are simpler.');
-    if (quality === 'high') quality = 'medium';
+    if (quality === 'max') quality = 'ultra';
+    else if (quality === 'ultra') quality = 'high';
+    else if (quality === 'high') quality = 'medium';
   }
   if (d.cores > 0 && d.cores <= 2) { quality = 'low'; notes.push('This device has two processor cores or fewer. Battles of 8 v 8 or smaller will run best.'); }
   else if (d.cores > 0 && d.cores <= 4 && quality === 'high') quality = 'medium';

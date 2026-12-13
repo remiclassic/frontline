@@ -60,7 +60,8 @@ export class CoverField {
     if (!this.meshes[0].visible) { this.stale=true; return 0; }
     if (!moved && !this.stale) return 0;
     this.stale=false;
-    const near=clamp(r.grassNear,1,60);
+    // Beyond sqrt(1710) the generated meadow's instance budget would thin even nearby grass.
+    const near=clamp(r.grassNear,1,this.sample?41:60);
     const far=this.persistent ? clamp(r.mid*1.28,72,220) : near*2.75;
     const k=this.persistent ? 1 : Math.min(1,r.grassKeep*2.4,this.sample?1710/(near*near):1);
     const ix0=Math.floor((cam.x-far)/CELL), iz0=Math.floor((cam.z-far)/CELL);

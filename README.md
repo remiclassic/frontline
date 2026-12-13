@@ -13,6 +13,21 @@ Look for Lieutenant Reed by the gate to begin the optional Crown Courier errand.
 Use **M** for the map, **Q** for shortcuts and Photo mode, **V** to change view, **F2** to hide the HUD and **P** to deploy.
 On a controller, press **Y** to interact. On touchscreens, tap a resident or use the on-screen controls.
 
+### Graphics
+
+Open **Settings → Graphics**. New players start on **Auto**. If you already have a saved preset, select
+**Auto** once to enable device detection on every launch. The game uses the active graphics adapter,
+display resolution, CPU and available memory information locally. It adjusts resolution and quality
+as you play to aim for your chosen frame rate, which defaults to 60 FPS.
+
+For maximum image quality, choose **Max**. It enables all effects, full-resolution ambient occlusion,
+longer detail distances and a 125% render scale with dynamic resolution off. Check **Drawn at** for
+the actual pixel dimensions. Large displays may reach the render buffer limit.
+
+Under **Model detail (LOD)**, **Extended** doubles the base detail distances. **Full** keeps visible
+characters, buildings, trees and terrain at their highest detail. Fog, draw distance and ground cover
+limits still apply. Try **Extended** if dense forests or crowds slow down with **Full**.
+
 ### Coming home
 
 Open **My company** with **J**. Recruit any of seven companions for free and choose the two you want on duty.

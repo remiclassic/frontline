@@ -191,16 +191,12 @@ export class Game {
     }
     prog(0.2, 'Sculpting terrain'); await nextFrame();
     this.effects = new Effects(this.gr.scene, this.gr, []);
-    // look at the hardware once; on a first visit start on a quality preset this device can hold
+    // Re-evaluate the active device on every launch. Fixed presets survive hardware changes.
     try {
-      let fresh = false;
-      try { fresh = localStorage.getItem('frontline.settings.v1') === null; } catch { fresh = false; }
       const dev = probe(this.gr.backend, this.gr.gpuName, new URLSearchParams(location.search).has('webgl'));
       if (this.input.touchMode) dev.touchOnly = true;
       this.compat = assess(dev);
-      if (fresh && this.compat.quality !== this.settings.data.quality) this.settings.set('quality', this.compat.quality);
-      // integrated graphics are limited by pixel count: start with adaptive resolution on (the player can turn it off)
-      if (fresh && this.compat.quality !== 'high' && this.compat.quality !== 'ultra' && !this.settings.data.dynRes) this.settings.set('dynRes', true);
+      this.settings.detectQuality(this.compat.quality);
     } catch (err) { console.warn('Compatibility check failed', err); }
     const qs = new URLSearchParams(location.search);
     // The art studio, benchmarks and scripted map reviews need the specified battlefield immediately.
@@ -1299,6 +1295,9 @@ export class Game {
     const baseDt = this.bench ? 1 / 60 : Math.min(raw, 0.05);
     const dt = this.state === 'command' && this.match ? this.match.control.step(baseDt) : baseDt;
     const m = this.match, inp = this.input, ui = this.ui;
+    const lodScale = this.gr.lodScale;
+    if (this.views) this.views.lodScale = lodScale;
+    this.terrain.setDetailScale(lodScale);
     inp.pollPad(raw);
     this.touch?.update();
     let engine = false, vspeed = 0;
@@ -1435,10 +1434,11 @@ export class Game {
     const u0 = performance.now();
     if (this.state === 'editor' || (this.state === 'menu' && !this.camp)) { if (this.culler.hidden || this.cullOn) { this.culler.showAll(this.world.scenery, this.world.grass, this.gr.q.grass); this.cullOn = false; } }
     else { this.cullOn = true; this.culler.update(raw, this.gr.camera.position, this.world.scenery, this.world.grass, this.gr.q.grass, (this.gr.scene.fog as THREE.Fog).far); }
-    this.world.veg.setRanges(this.reviewRanges??this.gr.q.veg, this.input.touchMode);
+    this.world.veg.setRanges(this.reviewRanges ?? this.gr.q.veg, this.input.touchMode, lodScale);
     this.world.veg.update(raw, this.gr.camera.position);
     for(const geo of this.world.districts)adjustDetail(geo,cam.position,this.world.veg.r.mid);
-    this.gr.update(dt, raw);
+    const active = this.state === 'playing' || this.state === 'command' || (this.state === 'menu' && !!this.camp);
+    this.gr.update(dt, raw, active && !this.bench && !this.testing && !this.cinema && !ui.modalOpen && !document.hidden);
     this.animMs = performance.now() - u0 + viewMs;
     const h0 = performance.now();
     ui.frame(dt);
@@ -1457,7 +1457,7 @@ export class Game {
     this.still?.render();
     const glass=this.state==='playing' && this.pc?.scoped && m?.player.slot.def.kind==='optic'
       && !m.player.vehicle && !this.input.touchMode && !this.ui.mapOpen &&
-      (this.settings.data.quality==='high'||this.settings.data.quality==='ultra');
+      this.gr.q.post >= 2;
     this.gr.render(glass?this.settings.data.fov:undefined);
     this.still?.export(this.canvas);
     this.cinema?.export(this.canvas);

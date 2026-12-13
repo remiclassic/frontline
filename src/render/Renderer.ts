@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { VegRanges } from './VegLod';
 import { Settings, type Quality } from '../core/Settings';
+import { AutoQuality, detailScale } from './Graphics';
 import { GeoAcc, UNIT } from '../world/Geo';
 import { mulberry32 } from '../core/math';
 import type { TimeOfDay, Weather } from '../config';
@@ -20,6 +21,7 @@ export const QUALITY: Record<Quality, QualityDef> = {
   medium: { shadow: 1024, shadowR: 55, fogNear: 100, fogFar: 450, grass: true, pxCap: 1.25, particles: 0.8, post: 1, detail: true, clouds: true, water: true, veg: { near: 30, mid: 90, grassNear: 20, grassKeep: 0.3 } },
   high: { shadow: 2048, shadowR: 70, fogNear: 120, fogFar: 520, grass: true, pxCap: 1.5, particles: 1, post: 2, detail: true, clouds: true, water: true, veg: { near: 40, mid: 120, grassNear: 28, grassKeep: 0.4 } },
   ultra: { shadow: 4096, shadowR: 90, fogNear: 140, fogFar: 640, grass: true, pxCap: 2, particles: 1, post: 3, detail: true, clouds: true, water: true, veg: { near: 55, mid: 160, grassNear: 38, grassKeep: 0.5 } },
+  max: { shadow: 4096, shadowR: 90, fogNear: 170, fogFar: 800, grass: true, pxCap: 3, particles: 1, post: 3, detail: true, clouds: true, water: true, veg: { near: 60, mid: 180, grassNear: 41, grassKeep: 0.7 } },
 };
 
 const HORIZON = 0xc9d8dc;
@@ -61,6 +63,8 @@ export class GameRenderer {
   fps = 60;
   frameMs = 16.6;
   dynScale = 1;
+  private auto = new AutoQuality('high');
+  private maxDimension = 8192;
   grass: THREE.Object3D[] = [];
   particleScale = 1;
   private sky!: THREE.Mesh;
@@ -123,17 +127,18 @@ export class GameRenderer {
       // ?webgl forces the WebGL 2 path so the fallback can be tested on a WebGPU machine
       if (new URLSearchParams(location.search).has('webgl')) throw new Error('WebGL 2 requested');
       if (!('gpu' in navigator)) throw new Error('WebGPU is not available in this browser');
-      this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: true, trackTimestamp: this.wantGpuTime });
+      this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, powerPreference: 'high-performance', antialias: true, trackTimestamp: this.wantGpuTime });
       await this.renderer.init();
     } catch (err) {
       console.warn('WebGPU init failed, falling back to WebGL 2', err);
-      this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: true, forceWebGL: true, trackTimestamp: this.wantGpuTime });
+      this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, powerPreference: 'high-performance', antialias: true, forceWebGL: true, trackTimestamp: this.wantGpuTime });
       await this.renderer.init();
     }
     this.backend = (this.renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
-    // graphics card name, where the browser shares it (used only on this device, for the compatibility notes)
+    // Use the active adapter for local preset selection and render-target limits.
     try {
       const b = this.renderer.backend as any;
+      this.maxDimension = b.device?.limits?.maxTextureDimension2D || (b.gl && Math.min(b.gl.getParameter(b.gl.MAX_TEXTURE_SIZE), b.gl.getParameter(b.gl.MAX_RENDERBUFFER_SIZE))) || 8192;
       if (this.backend === 'WebGPU') { const i = b.adapter?.info ?? b.device?.adapterInfo; this.gpuName = String(i?.description || [i?.vendor, i?.architecture].filter(Boolean).join(' ') || ''); }
       else { const gl = b.gl as WebGL2RenderingContext | undefined, ext = gl?.getExtension('WEBGL_debug_renderer_info'); this.gpuName = String((ext && gl!.getParameter(ext.UNMASKED_RENDERER_WEBGL)) || gl?.getParameter(gl.RENDERER) || ''); }
     } catch { this.gpuName = ''; }
@@ -174,12 +179,20 @@ export class GameRenderer {
     this.applyQuality();
     this.resize();
     window.addEventListener('resize', () => this.resize());
-    this.settings.onChange((k) => {
+    this.settings.onChange((k, adaptive) => {
+      if (k === 'quality' || k === 'renderScale' || k === 'dynRes' || k === 'dynTarget') {
+        if (!adaptive) this.auto = new AutoQuality(this.settings.data.quality);
+        this.dynScale = 1;
+        this.dynCeil = 2;
+        this.slowT = this.fastT = 0;
+      }
+      if (k === 'dynTarget') this.resize();
       if (k === 'quality' || k === 'renderScale' || k === 'dynRes' || String(k).startsWith('fx')) { this.applyQuality(); this.resize(); }
     });
   }
 
   get q() { return QUALITY[this.settings.data.quality]; }
+  get lodScale() { return detailScale(this.settings.data.quality, this.settings.data.lod); }
 
   /** Relight the scene for a time of day and weather. */
   setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number; snow?: number; valley?:boolean } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false, hour = startHour[time]) {
@@ -262,7 +275,8 @@ export class GameRenderer {
 
   /** (Re)build the post-processing chain for the current settings. Falls back to plain rendering if anything is unsupported. */
   private buildPipeline() {
-    const f = this.fx, key = `${f.post}${f.bloom}${f.ao}`;
+    const f = this.fx, fullAO = f.ao && this.settings.data.quality === 'max';
+    const key = `${f.post}${f.bloom}${f.ao}${fullAO}`;
     if (key === this.pipeKey) return;
     this.pipeKey = key;
     this.pipeline?.dispose?.();
@@ -274,7 +288,7 @@ export class GameRenderer {
       let col: any = sp.getTextureNode('output');
       if (f.ao) {
         const a: any = ao(sp.getTextureNode('depth'), null as any, this.camera);
-        a.resolutionScale = 0.5;
+        a.resolutionScale = fullAO ? 1 : 0.5;
         if (a.radius) a.radius.value = 0.6;
         if (a.thickness) a.thickness.value = 1.2;
         const occ = a.getTextureNode().r;
@@ -328,9 +342,11 @@ export class GameRenderer {
   }
 
   resize() {
-    const w = window.innerWidth, h = window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio || 1, this.q.pxCap) * this.settings.data.renderScale * this.dynScale;
-    this.renderer.setPixelRatio(Math.max(0.3, pr));
+    const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+    const pr = Math.min(window.devicePixelRatio || 1, this.q.pxCap) * this.settings.data.renderScale;
+    // Bound the multisampled and post-process buffers, including on ultrawide or zoomed displays.
+    const limit = Math.min(this.maxDimension / Math.max(w, h), Math.sqrt(4800 * 2700 / (w * h)));
+    this.renderer.setPixelRatio(Math.min(limit, Math.max(0.3, Math.min(limit, pr) * this.dynScale)));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -361,13 +377,20 @@ export class GameRenderer {
   renderSize(): [number, number] { const v = this.renderer.getDrawingBufferSize(new THREE.Vector2()); return [v.x, v.y]; }
 
   /** Per-frame bookkeeping: FPS stats, dynamic resolution, sky + shadow follow. */
-  update(dt: number, rawDt: number) {
+  update(dt: number, rawDt: number, adapt = true) {
     this.frames++; this.acc += rawDt;
     if (this.acc >= 0.5) {
       this.fps = this.frames / this.acc;
       this.frameMs = (this.acc / this.frames) * 1000;
       this.frames = 0; this.acc = 0;
-      if (this.settings.data.dynRes) this.stepDynRes();
+      const d = this.settings.data;
+      if (adapt) {
+        if (d.dynRes) this.stepDynRes();
+        if (d.autoQuality) this.settings.adaptQuality(this.auto.sample(d.quality, this.frameMs, d.dynTarget, this.dynScale));
+      } else {
+        this.auto.pause();
+        this.slowT = this.fastT = 0;
+      }
     }
     const cp = this.camera.position;
     this.sky.position.copy(cp);
@@ -412,8 +435,8 @@ export class GameRenderer {
     if (this.sun.castShadow) {
       // The shadow map is redrawn every `shadowEvery` frames (1 on ultra, 2 otherwise, 3 when the frame rate is low).
       // Its camera only moves on those frames, so shadows never slide against the ground in between.
-      const base = this.settings.data.quality === 'ultra' ? 1 : 2;
-      this.shadowEvery = this.forceShadowEvery || base + (this.fps > 0 && this.fps < 42 ? 1 : 0);
+      const base = this.q.post >= 3 ? 1 : 2;
+      this.shadowEvery = this.forceShadowEvery || (this.settings.data.quality === 'max' ? 1 : base + (this.fps > 0 && this.fps < 42 ? 1 : 0));
       this.sun.shadow.autoUpdate = false;
       if (++this.shadowTick >= this.shadowEvery) {
         this.shadowTick = 0;

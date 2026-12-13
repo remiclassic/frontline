@@ -30,7 +30,7 @@ import { MAPS, MAP_IDS } from '../world/maps';
 import { loadCustomMaps } from '../world/MapStore';
 import { mapPreview } from './MapPreview';
 import { clamp, angleDiff } from '../core/math';
-import type { SettingsData, Quality } from '../core/Settings';
+import { QUALITIES, type SettingsData, type Quality, type LodMode } from '../core/Settings';
 import { MAP_HALF, HQ, MAP } from '../world/Layout';
 import { AI_STATE_NAMES } from '../sim/AI';
 import type { Match } from '../sim/Match';
@@ -491,7 +491,8 @@ export class UI {
       }
       case 'cls': g.choice.cls = el.dataset.v as ClassId; this.slow = 0; if (this.modalKind === 'class') this.openModal('class'); break;
       case 'spawn': g.choice.spawn = el.dataset.v!; this.slow = 0; break;
-      case 'q': g.settings.set('quality', el.dataset.v as Quality); this.openModal('settings'); break;
+      case 'q': g.settings.chooseQuality(el.dataset.v as Quality | 'auto'); this.openModal('settings'); break;
+      case 'lod': g.settings.set('lod', el.dataset.v as LodMode); this.openModal('settings'); break;
       case 'dyntarget': g.settings.set('dynTarget', +(el.dataset.v ?? 60)); this.openModal('settings'); break;
       case 'tog': { const k = el.dataset.v as keyof SettingsData; g.settings.set(k, !g.settings.data[k] as never); this.openModal('settings'); break; }
       case 'reset': g.settings.reset(); this.openModal('settings'); break;
@@ -605,12 +606,24 @@ export class UI {
       const sl = (k: keyof SettingsData, label: string, min: number, max: number, step: number, fmt: (v: number) => string) =>
         `<div class="srow"><label>${label}</label><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${d[k]}"><output>${fmt(d[k] as number)}</output></div>`;
       const pct = (v: number) => Math.round(v * 100) + '%';
+      const graphicsRow = (label: string, act: string, choices: readonly string[], current: string) =>
+        `<div class="srow"><label>${label}</label><div class="seg">${choices.map(v =>
+          `<button data-act="${act}" data-v="${v}" aria-pressed="${v === current}" class="${v === current ? 'on' : ''}">${v}</button>`).join('')}</div></div>`;
       const tog = (k: keyof SettingsData, label: string) => `<div class="srow"><label>${label}</label><div class="seg"><button data-act="tog" data-v="${k}" class="${d[k] ? 'on' : ''}">${d[k] ? 'On' : 'Off'}</button></div></div>`;
       box.innerHTML = head('SETTINGS') + `<h3>Controls</h3>` + (g.touch ? sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2)) : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2))) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + sl('viewFov', 'First-person equipment FOV', 46, 70, 1, v => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
         + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + (g.touch ? sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)) : '') + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
         + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('music', 'Music', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
-        + `<h3 style="margin-top:14px">Graphics</h3><div class="srow"><label>Quality preset</label><div class="seg">${(['low', 'medium', 'high', 'ultra'] as Quality[]).map((q) => `<button data-act="q" data-v="${q}" class="${d.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>`
-        + sl('renderScale', 'Render scale', 0.5, 1.25, 0.05, pct) + tog('dynRes', 'Dynamic resolution') + `<div class="srow"><label>Dynamic resolution aims for</label><div class="seg">${[30, 45, 60].map((f) => `<button data-act="dyntarget" data-v="${f}" class="${(d.dynTarget || 60) === f ? 'on' : ''}">${f} FPS</button>`).join('')}</div></div>` + `<div class="srow"><label>Drawn at</label><div class="seg"><small id="resNow">${(() => { const [w, h] = g.gr.renderSize(); return `${w} × ${h} pixels · device pixel ratio ${window.devicePixelRatio || 1}`; })()}</small></div></div>` + tog('dayCycle', 'Day and night cycle <small>36 minutes</small>') + tog('dynWeather', 'Changing weather during battles') + tog('fxPost', 'Post-processing (colour grade)') + tog('fxBloom', 'Bloom <small>high and ultra</small>') + tog('fxAO', 'Ambient occlusion <small>ultra</small>') + tog('fxDetail', 'Surface detail, wet ground and snow cover') + tog('fxClouds', 'Cloud layer') + tog('fxWater', 'Animated water') + tog('showFps', 'FPS / frame-time display')
+        + `<h3 style="margin-top:14px">Graphics</h3><p class="bdesc">${esc(g.compat.summary)}<br>Recommended <b>${g.compat.quality.toUpperCase()}</b> · Active <b>${d.quality.toUpperCase()}</b></p>`
+        + graphicsRow('Quality preset', 'q', ['auto', ...QUALITIES], d.autoQuality ? 'auto' : d.quality)
+        + `<p class="bdesc">Auto adapts quality to your frame rate. Max enables all effects and sets a fixed 125% render scale.</p>`
+        + graphicsRow('Model detail (LOD)', 'lod', ['preset', 'extended', 'full'], d.lod)
+        + `<p class="bdesc">${d.lod === 'full'
+          ? 'Full keeps visible trees, buildings, terrain and characters at their highest detail. Dense scenes can run much slower.'
+          : 'Extended doubles detail distances. Full disables model simplification within view distance.'}</p>`
+        + sl('renderScale', 'Render scale', 0.5, 1.25, 0.05, pct) + tog('dynRes', 'Dynamic resolution')
+        + `<div class="srow"><label>Target frame rate</label><div class="seg">${[30, 45, 60, 90, 120].map((f) => `<button data-act="dyntarget" data-v="${f}" class="${(d.dynTarget || 60) === f ? 'on' : ''}">${f} FPS</button>`).join('')}</div></div>`
+        + `<div class="srow"><label>Drawn at</label><div class="seg"><small id="resNow">${g.gr.renderSize().join(' × ')} pixels</small></div></div>`
+        + tog('dayCycle', 'Day and night cycle <small>36 minutes</small>') + tog('dynWeather', 'Changing weather during battles') + tog('fxPost', 'Post-processing (colour grade)') + tog('fxBloom', 'Bloom <small>High and above</small>') + tog('fxAO', 'Ambient occlusion <small>Ultra and Max</small>') + tog('fxDetail', 'Surface detail, wet ground and snow cover') + tog('fxClouds', 'Cloud layer') + tog('fxWater', 'Animated water') + tog('showFps', 'FPS / frame-time display')
         + `<div class="srow"><label>Fullscreen</label><div class="seg"><button data-act="fullscreen">Toggle fullscreen</button></div></div>`
         + `<div class="srow"><label>Benchmark <small>${g.gr.backend}</small></label><div class="seg"><button data-act="bench">30-second benchmark</button><button data-act="benchsuite" title="Five battlefields at 12 v 12, then at 20 v 20. Takes about three minutes; keep the game visible.">Full suite</button></div></div>`
         + `<h3 style="margin-top:14px">Accessibility</h3>` + tog('reducedMotion', 'Reduced motion (no shake, bob or animated menus)')
@@ -629,6 +642,7 @@ export class UI {
         inp.addEventListener('input', () => {
           const k = inp.dataset.k as keyof SettingsData, v = Number(inp.value);
           g.settings.set(k, v as never);
+          if (k === 'renderScale') $('resNow').textContent = g.gr.renderSize().join(' × ') + ' pixels';
           const o = inp.nextElementSibling as HTMLElement;
           o.textContent = k === 'chaseDistance' ? v.toFixed(1)+' m' : k === 'sens' ? v.toFixed(2) : k === 'fov' || k === 'viewFov' ? v + '°' : Math.round(v * 100) + '%';
         });

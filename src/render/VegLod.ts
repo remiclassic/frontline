@@ -80,9 +80,13 @@ export class VegLod {
     return meshes;
   }
 
-  setRanges(r: VegRanges, touch: boolean) {
+  setRanges(r: VegRanges, touch: boolean, scale = 1) {
     const k = touch ? 0.7 : 1;
-    const nr = { near: r.near * k, mid: r.mid * k, grassNear: r.grassNear * k, grassKeep: r.grassKeep * (touch ? 0.6 : 1) };
+    const nr = {
+      near: r.near * k * scale, mid: r.mid * k * scale,
+      grassNear: Math.min(60, r.grassNear * scale) * k,
+      grassKeep: Math.min(1, r.grassKeep * scale) * (touch ? 0.6 : 1),
+    };
     if (nr.near === this.r.near && nr.mid === this.r.mid && nr.grassNear === this.r.grassNear && nr.grassKeep === this.r.grassKeep) return;
     this.r = nr;
     this.t = 0;

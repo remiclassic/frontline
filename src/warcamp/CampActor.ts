@@ -393,7 +393,9 @@ export class CampActor {
     this.root.position.copy(s.pos);
     this.root.rotation.y = yaw;
     this.move = damp(this.move, Math.min(1, s.speed / 3.4), 15, dt);
-    this.distant.visible = d2 > this.detailRange ** 2 && this.action === 'idle';
+    const scale = this.game.gr.lodScale ?? 1;
+    const medium = d2 > (12 * scale) ** 2;
+    this.distant.visible = d2 > (this.detailRange * scale) ** 2 && this.action === 'idle';
     rig.root.visible = !this.distant.visible;
     if (this.distant.visible) {
       const swing = Math.cos(s.walkPhase) * this.move * .46;
@@ -403,15 +405,15 @@ export class CampActor {
       return;
     }
     this.pending += dt;
-    if (d2 > 12 ** 2 && s.gait.mode==='idle' && this.move<.01 && this.pending < 1 / 24) return;
-    rig.setLod(d2 > 12 ** 2 ? 1 : 0);
+    if (medium && s.gait.mode==='idle' && this.move<.01 && this.pending < 1 / 24) return;
+    rig.setLod(medium ? 1 : 0);
     const step = Math.min(.08, this.pending);
     this.pending = 0;
     const friendly = this.action==='wave' || this.action==='cheer';
     const glance = angleDiff(yaw,Math.atan2(x-eye.x,z-eye.z));
     rig.attention = d2<16 && Math.abs(glance)<1.25 && (friendly || (s.speed<.1 && this.action==='idle')) ? glance*.6 : 0;
     rig.friendly = friendly?1:0;
-    rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium:d2>144});
+    rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium});
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,
       this.action==='sit' && s.pos.y-land>.35,this.ground);
   }

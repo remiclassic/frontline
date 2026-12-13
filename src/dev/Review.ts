@@ -2,6 +2,7 @@ import { MAPS } from '../world/maps';
 import { companions } from '../core/Companions';
 import * as THREE from 'three/webgpu';
 import { Game } from '../Game';
+import { QUALITIES } from '../core/Settings';
 import { VEHICLE_SPECS, Vehicle, type VehicleType } from '../sim/Vehicle';
 import { VehicleView } from '../render/Views';
 import { buildModels } from '../render/ViewModel';
@@ -46,8 +47,10 @@ async function landscape() {
   const game = new Game(canvas);
   await game.boot();
   const gr = game.gr;
-  const quality = params.get('quality') || 'high';
-  if (quality === 'low' || quality === 'medium' || quality === 'high' || quality === 'ultra') game.settings.data.quality = quality;
+  const quality = QUALITIES.find(q => q === params.get('quality')) ?? 'high';
+  game.settings.data.quality = quality;
+  game.settings.data.autoQuality = false;
+  game.settings.data.lod = 'preset';
   game.settings.data.dynRes = false;
   const scale = Number(params.get('scale') || 1);
   game.settings.data.renderScale = Number.isFinite(scale) ? THREE.MathUtils.clamp(scale,0.5,1) : 1;
@@ -202,7 +205,7 @@ async function landscape() {
   game.settings.data.dayCycle=false;
   gr.setEnvironment(time,weather,MAP.lighting,MAP.weather.precip);
   select('time',TIME_IDS,time); select('weather',WEATHER_IDS,weather);
-  select('quality',['low','medium','high','ultra'],quality);
+  select('quality',[...QUALITIES],quality);
   if(game.fixedCam)studio(game,canvas,panel,params,time,weather);
   const stats = document.createElement('div'); panel.append(stats);
   const report = () => {

@@ -517,6 +517,7 @@ export class VehicleView {
 
 /** Mirrors simulation entities into scene objects with procedural animation. */
 export class EntityViews {
+  lodScale = 1;
   private port?:PortView;
   private soldiers: SoldierView[] = [];
   private crowns=new Map<number,THREE.Mesh>();
@@ -769,7 +770,7 @@ export class EntityViews {
     // A cut into a packed formation can otherwise allocate a full cast on
     // the first frame and immediately retire most of those rigs.
     this.density=Math.max(.94*smoothstep(35,82,localCast),damp(this.density,this.crowded?1:0,4,dt));
-    const heroRange = 25-15*this.density;
+    const heroRange = (25-15*this.density)*this.lodScale;
     for (let i = 0; i < this.soldiers.length; i++) {
       let v = this.soldiers[i];
       const s = film?.people[i] ?? v.s;
@@ -813,7 +814,7 @@ export class EntityViews {
       // as the camera moves, preserving riders and paired interactions.
       const priority=s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s);
       const packed=15.5+(s.id%7)*.42;
-      const range=m.scale.rigRange-(priority?0:this.density)*Math.max(0,m.scale.rigRange-packed)
+      const range=(m.scale.rigRange-(priority?0:this.density)*Math.max(0,m.scale.rigRange-packed))*this.lodScale
         +(v.rig?.root.visible?1.1:0);
       const near = d2 < range*range;
       if (v.rig) v.rig.root.visible = near;

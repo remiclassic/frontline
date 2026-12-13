@@ -4,6 +4,19 @@ import { assess, gpuLabel, type DeviceInfo } from '../src/core/Compat';
 const dev = (o: Partial<DeviceInfo> = {}): DeviceInfo => ({ backend: 'WebGPU', gpu: 'NVIDIA GeForce RTX 3060', cores: 12, memoryGb: 8, width: 1920, height: 1080, dpr: 1, touchOnly: false, pointerLock: true, storage: true, audio: true, ...o });
 
 describe('hardware compatibility', () => {
+  test('reserves the highest starting tiers for suitable hardware and display sizes', () => {
+    const gpu = 'NVIDIA GeForce RTX 4090';
+    expect(assess(dev({ gpu })).quality).toBe('max');
+    expect(assess(dev({ gpu, dpr: 2 })).quality).toBe('ultra');
+    expect(assess(dev({ gpu, backend: 'WebGL 2' })).quality).toBe('ultra');
+    expect(assess(dev({ gpu: gpu + ' Laptop GPU' })).quality).toBe('ultra');
+    expect(assess(dev({ gpu: 'AMD Radeon RX 7900 XTX' })).quality).toBe('max');
+    expect(assess(dev({ gpu: 'GeForce RTX 4070 Ti' })).quality).toBe('ultra');
+    expect(assess(dev({ gpu: 'nvidia lovelace', width: 2560, height: 1600 })).quality).toBe('ultra');
+    expect(assess(dev({ gpu, cores: 4 })).quality).toBe('medium');
+    expect(assess(dev({ gpu, memoryGb: 2 })).quality).toBe('low');
+    expect(assess(dev({ gpu, touchOnly: true })).quality).toBe('low');
+  });
   test('a desktop with a graphics card starts on high with nothing to warn about', () => {
     const c = assess(dev());
     expect(c).toMatchObject({ level: 'good', quality: 'high', notes: [] });

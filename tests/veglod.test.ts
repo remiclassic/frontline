@@ -60,4 +60,16 @@ describe('vegetation levels of detail', () => {
     expect(v.r.near).toBeCloseTo(28);
     expect(v.r.grassKeep).toBeCloseTo(0.24);
   });
+
+  it('updates visible instances immediately even when the camera is stationary', () => {
+    const { v, meshes } = field(30, 10, trees);
+    const base = { near: 40, mid: 120, grassNear: 25, grassKeep: 0.4 };
+    const cam = new THREE.Vector3();
+    for (const [scale, expected] of [[2, [8, 16, 6]], [Infinity, [30, 0, 0]], [1, [4, 8, 18]]] as const) {
+      v.setRanges(base, false, scale);
+      v.update(.01, cam);
+      expect(meshes.map(m => m.count)).toEqual(expected);
+      expect(v.r.grassNear).toBeLessThanOrEqual(60);
+    }
+  });
 });

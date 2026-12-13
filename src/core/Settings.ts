@@ -1,4 +1,6 @@
-export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+export const QUALITIES = ['low', 'medium', 'high', 'ultra', 'max'] as const;
+export type Quality = typeof QUALITIES[number];
+export type LodMode = 'preset' | 'extended' | 'full';
 
 export interface SettingsData {
   sens: number;
@@ -13,6 +15,8 @@ export interface SettingsData {
   ui: number;
   radio: number;
   quality: Quality;
+  autoQuality: boolean;
+  lod: LodMode;
   renderScale: number;
   dynRes: boolean;
   /** frame rate dynamic resolution aims for */
@@ -69,7 +73,7 @@ export interface StatsData {
 const DEFAULTS: SettingsData = {
   sens: 1, fov: 78, invertY: false,
   master: 0.8, sfx: 1, ambient: 0.7, music: 0.38, viewSway: 1, viewFov: 54, ui: 0.7, radio: 0.8,
-  quality: 'high', renderScale: 1, dynRes: false, dynTarget: 60, dynWeather: true, dayCycle: true, showFps: false, shake: 1,
+  quality: 'high', autoQuality: true, lod: 'preset', renderScale: 1, dynRes: true, dynTarget: 60, dynWeather: true, dayCycle: true, showFps: false, shake: 1,
   motionIntensity: 1, cameraSway: 1, landingMotion: 1, followSmoothing: 0.55,
   fxPost: true, fxBloom: true, fxAO: true, fxDetail: true, fxClouds: true, fxWater: true,
   chaseDistance: 3.1, headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, companions: true, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, touchSens: 1, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
@@ -87,22 +91,65 @@ function load<T>(key: string, def: T): T {
   return { ...def };
 }
 
-export class Settings {
-  data: SettingsData = load(KEY, DEFAULTS);
-  stats: StatsData = load(STAT_KEY, STAT_DEFAULTS);
-  private listeners: ((k: keyof SettingsData) => void)[] = [];
+function loadSettings(): SettingsData {
+  const saved = load<Partial<SettingsData>>(KEY, {});
+  // Older saves contain a fixed preset. Keep it and the original resolution preference.
+  const autoQuality = saved.autoQuality ?? !saved.quality;
+  const d = { ...DEFAULTS, ...saved, autoQuality, dynRes: saved.dynRes ?? autoQuality };
+  if (!QUALITIES.includes(d.quality)) d.quality = DEFAULTS.quality;
+  return d;
+}
 
-  onChange(fn: (k: keyof SettingsData) => void) { this.listeners.push(fn); }
+export class Settings {
+  data = loadSettings();
+  private recommended: Quality = 'high';
+  stats: StatsData = load(STAT_KEY, STAT_DEFAULTS);
+  private listeners: ((k: keyof SettingsData, adaptive?: boolean) => void)[] = [];
+
+  onChange(fn: (k: keyof SettingsData, adaptive?: boolean) => void) { this.listeners.push(fn); }
+
+  detectQuality(quality: Quality) {
+    this.recommended = quality;
+    if (!this.data.autoQuality) return;
+    this.data.quality = quality;
+    for (const l of this.listeners) l('quality');
+  }
+
+  /** Session feedback never saves a transient performance dip as a manual choice. */
+  adaptQuality(quality: Quality) {
+    if (!this.data.autoQuality || this.data.quality === quality) return;
+    this.data.quality = quality;
+    for (const l of this.listeners) l('quality', true);
+  }
+
+  chooseQuality(mode: Quality | 'auto') {
+    const d = this.data;
+    if (mode === 'auto' || mode === 'max') {
+      if (mode === 'auto') d.lod = 'preset';
+      d.renderScale = mode === 'max' ? 1.25 : 1;
+      d.dynRes = mode === 'auto';
+      if (mode === 'max') d.fxPost = d.fxBloom = d.fxAO = d.fxDetail = d.fxClouds = d.fxWater = true;
+    } else {
+      if (d.autoQuality) d.dynRes = false;
+      if (d.quality === 'max' && d.renderScale === 1.25) d.renderScale = 1;
+    }
+    d.autoQuality = mode === 'auto';
+    this.data.quality = mode === 'auto' ? this.recommended : mode;
+    this.save('quality');
+  }
 
   set<K extends keyof SettingsData>(k: K, v: SettingsData[K]) {
+    if (k === 'quality') return this.chooseQuality(v as Quality);
     this.data[k] = v;
+    this.save(k);
+  }
+  private save(k: keyof SettingsData) {
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* ignore */ }
     for (const l of this.listeners) l(k);
   }
   reset() {
-    this.data = { ...DEFAULTS };
-    try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* ignore */ }
-    for (const l of this.listeners) l('quality');
+    this.data = { ...DEFAULTS, quality: this.recommended };
+    this.save('quality');
   }
   saveStats() {
     try { localStorage.setItem(STAT_KEY, JSON.stringify(this.stats)); } catch { /* ignore */ }

@@ -42,6 +42,14 @@ export class Terrain {
   meshes: THREE.Object3D[] = [];
   /** beyond this distance a chunk of a large battlefield is drawn at half detail */
   static LOD_DIST = 240;
+  private detailDistance = Terrain.LOD_DIST;
+  setDetailScale(scale: number) {
+    // Three subtracts distance * hysteresis even when hysteresis is zero, so use a finite distance.
+    const distance = Number.isFinite(scale) ? Terrain.LOD_DIST * scale : Number.MAX_SAFE_INTEGER;
+    if (distance === this.detailDistance) return;
+    this.detailDistance = distance;
+    for (const mesh of this.meshes) if (mesh instanceof THREE.LOD) mesh.levels[1].distance = distance;
+  }
 
   generate() {
     loadPalette();
@@ -223,7 +231,7 @@ export class Terrain {
     if (this.half <= 400) return full;
     const lod = new THREE.LOD();
     lod.addLevel(full, 0);
-    lod.addLevel(this.chunkMesh(ci, cj, 2), Terrain.LOD_DIST);
+    lod.addLevel(this.chunkMesh(ci, cj, 2), this.detailDistance);
     // LOD picks a level by its own position, so put it at the chunk's centre and the meshes back by the same amount
     const c = full.geometry.boundingSphere!.center;
     lod.position.copy(c);
