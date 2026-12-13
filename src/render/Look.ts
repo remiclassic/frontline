@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { lightField } from './LightField';
+import { roadSurface } from '../world/Roads';
 import {
   Fn, uniform, vec2, vec3, vec4, float, mix, smoothstep, dot, max, pow, exp, normalize, clamp, length, abs, sin,
   positionGeometry, positionLocal, positionWorld, normalWorld, cameraPosition, cameraViewMatrix, vertexColor, texture, time, screenUV,
@@ -12,6 +14,11 @@ import {
 export const LOOK = {
   /** strength of the painted surface grain (0 = flat vertex colour) */
   detail: uniform(1),
+  night: uniform(0),
+  worldSpan: uniform(800),
+  storm: uniform(0),
+  lightning: uniform(0),
+  ice: uniform(0),
   /** wind strength on vegetation (weather) and its quality switch */
   wind: uniform(1),
   windOn: uniform(1),
@@ -116,6 +123,7 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
     const flecks = smoothstep(0.026, 0.045, tgrain!.add(drift.mul(0.3))).mul(LOOK.detail);
     col = col.mul(float(1).add(drift)).mul(vec3(1,1,1).add(vec3(0.13,0.065,-0.055).mul(flecks)));
   }
+  if (kind === 'terrain') col = roadSurface(col, LOOK.detail, tgrain!, texture(NOISE_TEX, positionWorld.xz.mul(.33)));
   // Broad moving light pools across the valley. Use world coordinates only
   // on fixed scenery so the colour of a moving actor stays attached to it.
   if (kind !== 'actor') {
@@ -123,14 +131,31 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
     const shadow = smoothstep(-0.24,0.56,field).mul(LOOK.sunVis).mul(LOOK.cloudsOn);
     col = col.mul(vec3(1).sub(vec3(0.37,0.27,0.12).mul(shadow)));
   }
-  // Only the lamp glass uses HDR vertex colours in the static world batch.
-  if (kind === 'world') m.emissiveNode = vec3(2.2,1.18,0.26).mul(smoothstep(1.55,2.16,base.r));
+  if (kind === 'terrain' || kind === 'world') {
+    const field: any = texture(lightField,positionWorld.xz.div(LOOK.worldSpan).add(.5));
+    if(kind === 'terrain') col = col.mul(float(1).sub(field.r.mul(.56)));
+    const dy = field.b.mul(127.5).sub(8).sub(positionWorld.y);
+    const flicker = sin(time.mul(13).add(positionWorld.x.mul(.5))).mul(.105)
+      .add(sin(time.mul(7)).mul(.13)).mul(field.a).add(1);
+    const pool = field.g.mul(flicker).div(dy.mul(dy).mul(.33).add(1));
+    const lamplight = vec3(1,.36,.061).mul(pool).mul(LOOK.night.mul(2.3).add(.56))
+      .mul(col.add(.056));
+    m.emissiveNode = kind === 'world'
+      ? lamplight.add(vec3(3.55,1.32,.18).mul(smoothstep(1.55,2.16,base.r)).mul(flicker))
+      : lamplight;
+  }
   if (kind === 'foliage') {
     // sway grows with height above the plant's own base, so trunks stay planted
     const hgt: any = attribute('position', 'vec3').y;
     const ph: any = positionLocal.x.mul(0.21).add(positionLocal.z.mul(0.17));
     const sway = sin(time.mul(1.7).add(ph)).mul(0.6).add(sin(time.mul(0.63).add(ph.mul(0.37))).mul(0.4));
-    const amp = min(max(hgt, 0).mul(0.055), 0.34).mul(LOOK.wind).mul(LOOK.windOn);
+    const bend = smoothstep(.1,.65,hgt).mul(.035).add(smoothstep(1.35,10,hgt).mul(.25));
+    const amp = bend.mul(LOOK.wind).mul(LOOK.windOn);
+    // Light transmitted through leaves, concentrated on the sun-facing edges.
+    const rim = max(dot(normalize(positionWorld.sub(cameraPosition)), LOOK.sunDir), 0);
+    m.emissiveNode = base.mul(LOOK.sunCol).mul(pow(rim,4)).mul(LOOK.sunVis)
+      .mul(smoothstep(.18,3,hgt)).mul(.42)
+      .add(base.mul(vec3(.13,.17,.2)).mul(LOOK.night.mul(-.79).add(1)));
     m.positionNode = positionLocal.add(vec3(sway.mul(amp), 0, sway.mul(amp).mul(0.55)));
   }
   // Paint and dark leather take a broader highlight than cloth and soil.
@@ -176,10 +201,11 @@ const skyColor = Fn(([dir]: [any]) => {
   const grad = mix(mix(LOOK.hor, LOOK.mid, smoothstep(0.0, 0.36, y)), LOOK.zen, smoothstep(0.18, 0.85, y));
   const sd = max(dot(dir, LOOK.sunDir), 0);
   // atmospheric scattering, cheaply: a wide warm glow and a tight halo around the sun
-  const glow = pow(sd, 6).mul(0.22).add(pow(sd, 48).mul(0.5)).mul(LOOK.sunVis);
+  const glow = pow(sd, 6).mul(0.25).add(pow(sd, 46).mul(0.8)).add(pow(sd,280).mul(1.64))
+    .mul(LOOK.sunVis).mul(LOOK.night.mul(-.85).add(1));
   let col: any = grad.add(LOOK.sunCol.mul(glow));
-  const disc = smoothstep(0.9992, 0.9996, sd).mul(LOOK.sunVis);
-  col = mix(col, LOOK.sunCol.mul(1.6).add(0.4), disc);
+  const disc = smoothstep(0.99924, 0.99938, sd).mul(LOOK.sunVis);
+  col = mix(col, LOOK.sunCol.mul(3.4).add(.7), disc);
   // stars
   const st = pow(max(nz(dir.xz.div(max(y, 0).add(0.35)).mul(148)), 0), 21).mul(LOOK.stars).mul(smoothstep(0.05, 0.33, y)).mul(1.7);
   col = col.add(st);
@@ -197,7 +223,10 @@ const skyColor = Fn(([dir]: [any]) => {
   // Bright upper facets and cool bases use the already sampled deck.
   const crest = smoothstep(0.02,0.13,n.sub(thr).add(small.mul(0.05))).mul(LOOK.sunVis);
   const cloudLight = mix(lit.mul(vec3(0.76,0.84,1.0)),lit.mul(vec3(1.18,1.08,0.96)),crest);
-  col = mix(col, cloudLight, dens.mul(0.96));
+  // A broken high veil above the sculpted, lower cumulus banks.
+  const veil = LOOK.cover.mul(.9).sub(.18).clamp(.16,.95);
+  col = mix(col, cloudLight.mul(LOOK.storm.mul(-.38).add(1)), dens.mul(veil).mul(sd.pow(64).oneMinus()));
+  col = col.add(LOOK.lightning.mul(.52));
   // horizon haze
   col = mix(col, LOOK.hor, float(1).sub(smoothstep(-0.02,0.14,y)).mul(0.9));
   return col;
@@ -206,7 +235,7 @@ const skyColor = Fn(([dir]: [any]) => {
 export function makeSky() {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, fog: false, depthWrite: false });
   m.colorNode = skyColor(normalize(positionLocal));
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 18), m);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(2480, 40, 20), m);
   // drawn after everything solid: the depth test then skips the sky shader for every pixel the world already covers
   mesh.renderOrder = 10;
   mesh.frustumCulled = false;
@@ -219,15 +248,30 @@ export function makeSky() {
 export function makeFog() {
   const toFrag = positionWorld.sub(cameraPosition);
   const dist = length(toFrag);
-  const range = smoothstep(LOOK.fogNear, LOOK.fogFar, dist);
-  // thinner above the valley floor: mountains keep their outline
-  const h = positionWorld.y.sub(LOOK.fogBase);
-  const thin = exp(max(h, 0).mul(-0.021)).mul(0.78).add(0.22);
-  const aerial = smoothstep(15.0,LOOK.fogFar.mul(0.55),dist).mul(0.19).mul(LOOK.sunVis);
-  const factor = clamp(range.add(aerial.mul(float(1).sub(range))).mul(mix(float(1), thin, LOOK.fogHeight)), 0, 1);
-  const sd = max(dot(normalize(toFrag), LOOK.sunDir), 0);
-  const col = (LOOK.fogCol as any).add((LOOK.sunCol as any).mul(pow(sd, 8).mul(0.18)).mul(LOOK.sunVis));
-  return fog(mix(col,LOOK.mid,aerial.mul(float(1).sub(range)).mul(2.8)), factor);
+  const range = smoothstep(LOOK.fogNear.mul(.5), LOOK.fogFar.mul(1.28), dist);
+  const h = max(positionWorld.y.sub(LOOK.fogBase),0);
+  const thin = exp(h.mul(-.013)).mul(.49).add(.29);
+  const aerial = smoothstep(4,LOOK.fogFar.mul(.7),dist).mul(.145);
+  const ray = normalize(toFrag);
+  const sd = max(dot(ray, LOOK.sunDir), 0);
+  const low = float(1).sub(smoothstep(6,42,h));
+  const mist = smoothstep(80,310,dist).mul(low).mul(.06);
+  const factor = clamp(range.add(aerial.mul(float(1).sub(range))).mul(mix(float(1), thin, LOOK.fogHeight)).add(mist),0,1);
+  // Warm aerial perspective towards the sun, cool slate on the opposite ridge.
+  const blue = mix(LOOK.mid,LOOK.hor,low.mul(.15).add(.1));
+  const base = mix(LOOK.fogCol, blue, LOOK.fogHeight.mul(.85));
+  const shaft = pow(sd,18).mul(.26).add(pow(sd,160).mul(.6)).mul(LOOK.sunVis)
+    .mul(LOOK.night.mul(-.87).add(1));
+  // Angular streaks appear below a low sun, only through a thickness of air.
+  const delta=ray.sub(LOOK.sunDir);
+  const across=delta.x.mul(LOOK.sunDir.z).sub(delta.z.mul(LOOK.sunDir.x));
+  const fan=across.div(delta.y.abs().add(.1));
+  const gaps=sin(fan.mul(24)).add(sin(fan.mul(41))).mul(.38);
+  const bloom=pow(sd,12).mul(.25).add(pow(sd,120).mul(.5));
+  const shafts=bloom.mul(gaps.mul(.28).add(.72)).mul(LOOK.sunVis)
+    .mul(LOOK.night.oneMinus()).mul(LOOK.cloudsOn).mul(smoothstep(5,120,dist));
+  const col = base.add(LOOK.sunCol.mul(shaft)).add(LOOK.lightning.mul(.1));
+  return fog(mix(col,vec3(1.85,1.67,1.26).mul(LOOK.sunCol),shafts), factor.add(shafts.mul(.56)).clamp(0,1));
 }
 
 // ---------------------------------------------------------------------------- water
@@ -240,34 +284,46 @@ export function makeWater(shore: THREE.Texture | null, worldHalf: number) {
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true, roughness: 0.12, metalness: 0 });
   const p: any = positionWorld.xz;
   const t: any = time.mul(LOOK.waterAnim);
-  const w1 = mx_noise_float(vec3(p.mul(0.35).add(vec2(t.mul(0.35), t.mul(0.12))), t.mul(0.4)));
-  const w2 = mx_noise_float(vec3(p.mul(1.3).sub(vec2(t.mul(0.5), t.mul(0.3))), t.mul(0.7)));
-  const eps = 0.35;
-  const w1x = mx_noise_float(vec3(p.add(vec2(eps, 0)).mul(0.35).add(vec2(t.mul(0.35), t.mul(0.12))), t.mul(0.4)));
-  const w1z = mx_noise_float(vec3(p.add(vec2(0, eps)).mul(0.35).add(vec2(t.mul(0.35), t.mul(0.12))), t.mul(0.4)));
-  const nx = w1x.sub(w1).mul(1.1).add(w2.mul(0.06)), nz = w1z.sub(w1).mul(1.1).sub(w2.mul(0.06));
-  const nW = normalize(vec3(nx.negate(), 1, nz.negate()));
+  const bed: any = shore ? texture(shore,p.div(worldHalf*2).add(.5)) : vec4(1,.5,.5,0);
+  const ice = LOOK.ice.mul(smoothstep(.02,.27,bed.r).oneMinus().mul(.25).add(.75));
+  const current = bed.gb.mul(2).sub(1);
+  const flow = current.mul(t.mul(.78).sin().mul(.46));
+  const q = p.sub(flow).sub(vec2(t.mul(.16),t.mul(.65)));
+  const wave = (uv:any):any => nz(uv.mul(vec2(.61,1.22)));
+  const w1 = wave(q);
+  const w2 = nz(p.mul(vec2(1.67,3.35)).add(vec2(t.mul(.36),t.mul(-1.8))).sub(flow),1);
+  const chop = ice.oneMinus().mul(LOOK.wet.mul(.028).add(.069)).mul(LOOK.waterAnim);
+  const nx = wave(q.add(vec2(.32,0))).sub(w1).add(w2.mul(.35)).mul(chop);
+  const nzWave = wave(q.add(vec2(0,.18))).sub(w1).sub(w2.mul(.29)).mul(chop);
+  const nW = normalize(vec3(nx.negate(), 1, nzWave.negate()));
   m.normalNode = cameraViewMatrix.transformDirection(nW);
   const view = normalize(cameraPosition.sub(positionWorld));
   const fres = pow(float(1).sub(max(dot(view, nW), 0)), 4);
   // depth: 0 at the shore, 1 in deep water
-  const depth = shore ? clamp((texture(shore, (p as any).div(worldHalf * 2).add(0.5)) as any).r, 0, 1) : float(1);
+  const depth = clamp(bed.r, 0, 1);
   const shallow = LOOK.waterCol.mul(1.35).add(vec3(0.055, 0.14, 0.09));
-  const body = mix(shallow, LOOK.waterCol.mul(0.62), smoothstep(0.0, 0.7, depth));
-  const sky = mix(LOOK.hor, LOOK.mid, 0.55);
-  let col: any = mix(body, sky, fres.mul(0.7)).add(w2.mul(0.02));
+  const body: any = mix(shallow, LOOK.waterCol.mul(0.62), smoothstep(0.0, 0.7, depth));
+  const bounce = nW.mul(dot(view,nW).mul(2)).sub(view);
+  const skyline = nz(bounce.xz.mul(16)).mul(.07).add(.14);
+  const reflectedSky = mix(LOOK.hor, LOOK.mid, smoothstep(.12,.56,bounce.y));
+  const sky = mix(vec3(.38,.54,.51).mul(LOOK.mid),reflectedSky,smoothstep(skyline,skyline.add(.05),bounce.y));
+  let col: any = mix(body, sky, fres.mul(.54)).add(w2.mul(.014));
   // Broken sunlight on crests, using the existing waves and weather uniforms.
   const reflected = dot(nW, normalize(view.add(LOOK.sunDir)));
   const glint = smoothstep(0.992, 0.999, reflected).mul(smoothstep(-0.2, 0.32, w2)).mul(LOOK.sunVis);
-  const ripple = smoothstep(0.41,0.49,w2.add(w1.mul(0.22))).mul(LOOK.waterAnim);
+  const ripple = smoothstep(.58,.72,w2.add(w1.mul(.12))).mul(LOOK.waterAnim).mul(ice.oneMinus());
   col = col.add(LOOK.sunCol.mul(glint.mul(0.86))).add(sky.mul(ripple.mul(0.21)));
   // foam where the water meets land, breathing in and out
   const lap = sin(t.mul(1.3).add(w1.mul(6))).mul(0.5).add(0.5);
-  const foam = float(1).sub(smoothstep(0.02, 0.16, depth.add(lap.mul(0.05)))).mul(smoothstep(0.25, 0.6, w2.mul(0.5).add(0.5).add(lap.mul(0.3))));
+  const fringe = float(1).sub(smoothstep(0.02, 0.16, depth.add(lap.mul(0.05)))).mul(smoothstep(0.25, 0.6, w2.mul(0.5).add(0.5).add(lap.mul(0.3))));
+  const foam = max(fringe,bed.a.mul(smoothstep(.02,.46,w2.add(w1.mul(.51))))).mul(ice.oneMinus());
   col = mix(col, vec3(0.92, 0.95, 0.96), foam.mul(0.75));
+  const cracks = nz(p.mul(.46)).abs();
+  col = mix(col, vec3(.46,.72,.89).add(cracks.mul(.15)).add(smoothstep(.0,.04,cracks).oneMinus().mul(.22)), ice);
   m.colorNode = col;
+  m.emissiveNode = sky.mul(fres.mul(.36).add(.055)).add(LOOK.sunCol.mul(glint).mul(.6));
   m.opacityNode = clamp(mix(LOOK.waterAlpha.mul(0.55), float(0.97), max(fres, smoothstep(0.0, 0.5, depth).mul(LOOK.waterAlpha))).add(foam.mul(0.4)), 0, 1);
-  m.roughnessNode = float(0.1).add(foam.mul(0.6));
+  m.roughnessNode = float(0.21).add(foam.mul(0.52)).add(ice.mul(.22));
   return m;
 }
 

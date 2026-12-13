@@ -1,0 +1,325 @@
+import type { Game } from '../Game';
+import { CLASS_IDS, DEFAULT_BATTLE, type ClassId } from '../config';
+import { keyName } from '../core/Bindings';
+import { Walker, CampActor, type Emote } from './Walker';
+import { Practice } from './Practice';
+import { Fitting } from './Fitting';
+import { MotorPool } from './MotorPool';
+import { PLACES, site } from './Places';
+import { hud, characterCard, quick, orders, button, grid, nearest, campMap, marker } from './Guide';
+import './warcamp.css';
+
+const roleKey='frontline.warcamp.class.v1';
+const $ = (id:string) => document.getElementById('wc-'+id)!;
+const text = (el:HTMLElement,value:string)=>{if(el.textContent!==value)el.textContent=value;};
+
+export class Warcamp {
+  readonly walker:Walker;
+  readonly practice:Practice;
+  readonly motor:MotorPool;
+  private fitting:Fitting;
+  private root = document.createElement('div');
+  private listeners = new AbortController();
+  private merchants:CampActor[]=[];
+  private elapsed=0;
+  private sprint=false;
+  private jump=false;
+  private pin='command';
+  private tracking='';
+  private avatar='';
+  private page='';
+  private history:string[]=[];
+  private wasModal=false;
+  private mx=0;
+  private my=0;
+  private dx=0;
+  private dy=0;
+  private needsCapture=false;
+  private toastTime=0;
+  constructor(private g:Game) {
+    g.choice.team=0;
+    try {
+      const cls=JSON.parse(localStorage.getItem(roleKey)??'null');
+      g.choice.cls=CLASS_IDS.includes(cls)?cls:'leader';
+    } catch { g.choice.cls='leader'; }
+    this.walker=new Walker(g);
+    this.practice=new Practice(g,this.walker);
+    this.motor=new MotorPool(g,this.walker);
+    this.fitting=new Fitting(g);
+    this.root.id='warcamp';
+    this.root.innerHTML=hud(!!g.touch);
+    document.getElementById('ui')!.before(this.root);
+    this.refresh();
+    this.setupControls();
+    this.tick(0);
+  }
+
+  private refresh() {
+    const {choice,career}=this.g;
+    const sig=JSON.stringify([choice.cls,career.data.look]);
+    if(sig!==this.avatar) {
+      if(this.avatar) this.walker.appearance(choice.cls);
+      this.avatar=sig;
+      try { localStorage.setItem(roleKey,JSON.stringify(choice.cls)); } catch { /* session only */ }
+    }
+    $('me').innerHTML=characterCard(this.g);
+  }
+  private setupControls() {
+    const g=this.g, input=g.input, canvas=document.getElementById('game')!;
+    const signal=this.listeners.signal;
+    this.root.addEventListener('click',e=>{
+      const el=(e.target as HTMLElement).closest<HTMLElement>('[data-camp]');
+      if(!el || el===$('shade') && el!==e.target)return;
+      g.audio.uiClick();
+      this.act(el.dataset.camp!);
+    });
+    canvas.addEventListener('pointerdown',e=>{
+      if(this.page||g.ui.modalOpen)return;
+      this.walker.skip();
+      if(e.pointerType==='mouse') {
+        if(!input.active)input.lock();
+        return;
+      }
+      canvas.setPointerCapture(e.pointerId);
+    },{signal});
+    canvas.addEventListener('pointermove',e=>{
+      if(e.pointerType!=='mouse' && canvas.hasPointerCapture(e.pointerId)) {
+        this.dx+=e.movementX*g.settings.data.touchSens*1.7;
+        this.dy+=e.movementY*g.settings.data.touchSens*1.7;
+      }
+    },{signal});
+    if(!g.touch)return;
+    const stick=$('stick');
+    const move=(e:PointerEvent)=>{
+      if(!stick.hasPointerCapture(e.pointerId))return;
+      const r=stick.getBoundingClientRect(), x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+      const d=Math.max(36,Math.hypot(x,y));
+      this.mx=x/d;this.my=-y/d;
+      stick.firstElementChild!.setAttribute('style',`transform:translate(${this.mx*31}px,${-this.my*31}px)`);
+    };
+    stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);move(e)};
+    stick.onpointermove=move;
+    stick.onlostpointercapture=()=>{this.mx=this.my=0;stick.firstElementChild!.removeAttribute('style')};
+  }
+  private close() {
+    this.fitting.close();
+    this.motor.restorePaint();
+    this.history=[];
+    this.page='';
+    $('shade').hidden=true;
+    $('hud').hidden=false;
+    $('panel').replaceChildren();
+    this.refresh();
+    if(this.needsCapture) this.g.input.lock();
+    this.needsCapture=false;
+  }
+  private back() {
+    const page=this.history.pop();
+    if(page)this.open(page,true);
+    else this.close();
+  }
+  private message(value:string) {
+    this.toastTime=3.2;
+    text($('status'),value);
+  }
+  private go(id:string) {
+    const p=site(id);
+    this.walker.teleport(p.x,p.z,p.yaw);
+    this.tracking='';
+    this.close();
+  }
+  private act(action:string) {
+    const [id,arg]=action.split(':'),g=this.g,w=this.walker;
+    switch(id) {
+      case 'modal': g.ui.openModal(arg);break;
+      case 'back':this.back();break;
+      case 'close':this.close();break;
+      case 'view':w.toggle();break;
+      case 'jump':this.jump=true;break;
+      case 'action': if(this.practice.aiming)g.input.btnPressed[0]=true;else this.key('KeyE');break;
+      case 'interact':this.key('KeyE');break;
+      case 'go':this.go(arg);break;
+      case 'track':this.tracking=arg;this.close();break;
+      case 'pin':this.pin=arg;this.open('map',true);break;
+      case 'play':g.quickPlay();break;
+      case 'mode':
+        g.startMatch(false,false,{...DEFAULT_BATTLE,map:arg==='siege'?'oakheart':'valley',mode:arg==='siege'?'siege':'conquest'});
+        break;
+      case 'editor':void g.openEditor();break;
+      case 'drill':g.startTraining(arg);break;
+      case 'practice':this.close();this.practice.start(arg);break;
+      case 'stop': this.motor.stop();this.practice.stop();break;
+      case 'cycle': if(this.motor.active)this.motor.reset();else this.practice.key('KeyR');break;
+      case 'drive':this.close();this.motor.start();break;
+      case 'fit':case 'car':case 'paint':case 'paintSave':{
+        const panel=$('panel'),top=panel.scrollTop;
+        if(id==='fit')this.fitting.act(arg);
+        else this.motor.select(id,arg);
+        this.refresh();
+        this.open(this.page,true);
+        Array.from(panel.querySelectorAll<HTMLElement>('[data-camp]')).find(el=>el.dataset.camp===action)?.focus({preventScroll:true});
+        panel.scrollTop=top;
+        break;
+      }
+      case 'emote':w.emote(arg as Emote);this.close();break;
+      case 'exit':location.href='./index.html';break;
+      case 'skip':w.skip();break;
+      case 'dice':{
+        const roll=()=>1+Math.floor(Math.random()*6);
+        const you=roll()+roll(),pip=roll()+roll();
+        text($('dice'),`You rolled ${you} · Pip rolled ${pip} · ${you===pip?'Draw':you>pip?'You win!':'Pip wins'}`);
+        if(you>pip)w.emote('cheer');
+        break;
+      }
+      default:this.open(id);
+    }
+  }
+  open(id:string,replace=false) {
+    const g=this.g,w=this.walker,p=site(id);
+    if(!this.page)this.needsCapture=g.input.locked||g.input.windowed;
+    if(!replace && this.page && this.page!==id)this.history.push(this.page);
+    if(this.page!==id){
+      this.fitting.close();
+      this.motor.restorePaint();
+    }
+    this.page=id;
+    g.input.unlock();
+    g.input.exploring=false;
+    this.mx=this.my=0;
+    w.skip();
+    let body='',title=p?.name??'The Warcamp';
+    const b=button;
+    switch(id) {
+      case 'quick':title='Quick access';body=quick(g);break;
+      case 'map':title='Headquarters map';body=campMap(w.x,w.z,w.yaw,this.pin);break;
+      case 'command':body=orders(g);break;
+      case 'armory':case 'barracks':case 'tailor':body=this.fitting.panel(id);break;
+      case 'training':body=this.practice.panel()+grid(b('modal:training','All guided drills'),b('armory','Change loadout'));break;
+      case 'market':body=b('modal:custom','Equipment & finishes');break;
+      case 'motor':body=this.fitting.panel(id,this.motor.panel());break;
+      case 'hall':case 'board':body=b('modal:stats','Challenges & service record');break;
+      case 'infirmary':body=grid(b('drill:medic','Medic lesson'),b('drill:firstaid','First aid'));break;
+      case 'workshop':body=grid(b('drill:engineer','Engineer lesson'),b('drill:logistics','Logistics'));break;
+      case 'tavern':case 'fire':body=grid(b('emote:wave','Wave'),b('emote:cheer','Celebrate'),b('emote:point','Point'),b('emote:sit','Sit'),b('social','Friends & squad'),b('dice','Roll against Pip'))+'<p id="wc-dice" role="status">Two dice each. High roll wins.</p>';break;
+      case 'social':title='Social camp';body='<p>Local preview · Camp residents are NPCs. Online services unavailable.</p>'+grid(b('emote:wave','Wave'),b('emote:cheer','Celebrate'),b('tavern','Visit the tavern'));break;
+      case 'gate':body='<p>Move with WASD, hold Shift to run. Click the scene to look around or use the arrow keys. V changes perspective. Use E at a station. Press M to find a destination or Q for shortcuts.</p>'+grid(b('track:barracks','Find the barracks'),b('modal:howto','Field manual'),b('modal:settings','Settings'),b('map','Camp map'));break;
+    }
+    if(p)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;
+    $('hud').hidden=true;
+    $('shade').hidden=false;
+    const panel=$('panel');
+    panel.dataset.page=id;
+    panel.innerHTML=`<header><div><div class="wc-kicker">${p?'Golden Crown · '+(id==='fire'?'Gathering place':'Station'):'The Warcamp'}</div><h2 id="wc-title">${title}</h2></div>${b('back',this.history.length?'Back':'Close')}</header>${body}`;
+    panel.querySelector<HTMLButtonElement>('button')?.focus({preventScroll:true});
+    panel.scrollTop=0;
+  }
+  key(code:string):boolean {
+    const {g,walker:w}=this;
+    if(code==='F3')return false;
+    if(g.ui.modalOpen || this.page) {
+      if(code==='Escape' || code==='KeyC') {
+        if(g.ui.modalOpen)g.ui.closeModal();else this.back();
+      } else if(!g.ui.modalOpen && (code==='KeyQ' || code==='KeyM'))this.close();
+      else if(g.input.padActive) {
+        const scope=g.ui.modalOpen?document.getElementById('modalBox')!:$('panel');
+        const list=Array.from(scope.querySelectorAll<HTMLElement>('button:enabled,input,select')).filter(el=>el.offsetWidth);
+        const i=list.findIndex(el=>el===document.activeElement);
+        if(code==='Space'||code==='KeyE')list[i]?.click();
+        if(['KeyW','KeyA','KeyS','KeyD'].includes(code))list[(i+list.length+(['KeyW','KeyA'].includes(code)?-1:1))%list.length]?.focus();
+      }
+      return true;
+    }
+    if(this.motor.active){
+      if(code==='Escape'||code==='KeyE')this.motor.stop();
+      if(code==='KeyR')this.motor.reset();
+      return true;
+    }
+    if(this.practice.active) {
+      this.practice.key(code);
+      return true;
+    }
+    const p=nearest(w.x,w.z);
+    if(code==='KeyE'&&p)this.open(p.id);
+    else if(code==='KeyE' || code==='KeyQ' || code==='Escape')this.open('quick');
+    else if(code==='KeyM')this.open('map');
+    else if(code==='KeyP')this.open('command');
+    else if(code==='KeyV'||code==='BracketLeft'||code==='KeyC')w.toggle();
+    else if(code==='KeyB')this.open('barracks');
+    else if(code==='KeyI')this.open('armory');
+    else if(code==='KeyT')this.open('social');
+    else if(code==='KeyH')w.emote('wave');
+    else if(code==='Enter')w.skip();
+    return true;
+  }
+  private navigation() {
+    const {walker:w,g}=this, inp=g.input;
+    const near=nearest(w.x,w.z), use=$('use'), way=$('way');
+    use.hidden=!near||w.intro;
+    const label=(code:string)=>keyName(g.settings.data.binds[code]??code);
+    if(near)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${near.name}`);
+    const p=site(this.tracking);
+    way.hidden=!p;
+    if(p) {
+      const {angle,metres}=marker(w.x,w.z,w.yaw,p);
+      way.innerHTML=`<i style="transform:rotate(${angle}rad)">↑</i>${p.name} · ${metres} m`;
+      if(near===p)this.tracking='';
+    }
+    const tips=$('tips');
+    if(w.intro) {
+      if(!tips.firstElementChild)tips.innerHTML=button('skip','Skip arrival');
+    } else {
+      const hint=g.touch?'Left stick to walk · Drag to look':inp.padActive?'Left stick to walk · Y use · B view · Start menu':
+        `${['KeyW','KeyA','KeyS','KeyD'].map(label).join('')} move   ·   ${inp.active?'Esc release':'Click to look'}   ·   ${label('KeyV')} view   ·   ${label('KeyE')} use`;
+      text(tips,g.settings.data.hints&&!g.settings.data.hudLean?hint:'');
+    }
+  }
+  tick(dt:number) {
+    const g=this.g,inp=g.input,w=this.walker,opts=g.settings.data;
+    this.elapsed+=dt;
+    const modal=g.ui.modalOpen;
+    this.root.hidden=modal;
+    if(this.wasModal&&!modal)this.refresh();
+    this.wasModal=modal;
+    inp.exploring=!this.page&&!modal;
+    if(this.page&&!modal)this.fitting.tick(dt);
+    if(inp.exploring) {
+      const axis=(a:string,b:string)=>Number(inp.down(a))-Number(inp.down(b));
+      const x=axis('KeyD','KeyA')+this.mx,z=axis('KeyW','KeyS')+this.my;
+      if(opts.toggleSprint&&inp.hit('ShiftLeft'))this.sprint=!this.sprint;
+      if(z<=.5)this.sprint=false;
+      const sprint=(opts.toggleSprint?this.sprint:inp.down('ShiftLeft'))||this.my>.91;
+      const sens=opts.sens*.0021;
+      const lx=(inp.mouseDX+this.dx)*sens+(inp.windowed?0:axis('ArrowRight','ArrowLeft')*2.2*dt);
+      const ly=(inp.mouseDY+this.dy)*sens+(inp.windowed?0:axis('ArrowDown','ArrowUp')*1.5*dt);
+      const aim=this.practice.aiming;
+      const driving=this.motor.active;
+      w.tick(dt,aim||driving?0:x,aim||driving?0:z,lx,ly,sprint,!aim&&!driving&&(this.jump||inp.hit('Space')));
+      const ride=driving?this.motor.tick(dt,x,z,this.jump||inp.down('Space')):'';
+      this.jump=false;
+      this.dx=this.dy=0;
+      const active=this.practice.active||driving;
+      $('activity').hidden=!active;
+      $('hud').classList.toggle('busy',active);
+      if(active){
+        const info=driving?ride:this.practice.tick(dt);
+        if(!$('activity').firstElementChild)$('activity').innerHTML='<span></span>'+(aim||driving?button('cycle',driving?'Reset':'Kit'):'')+button('stop','End');
+        text($('activity').firstElementChild as HTMLElement,info);
+      } else {
+        if($('activity').firstElementChild)$('activity').replaceChildren();
+        this.navigation();
+      }
+    }
+    if(this.toastTime>0 && (this.toastTime-=dt)<=0)text($('status'),'');
+  }
+  dispose() {
+    this.g.input.exploring=false;
+    this.g.input.unlock();
+    this.listeners.abort();
+    this.fitting.dispose();
+    this.motor.dispose();
+    this.practice.dispose();
+    this.walker.dispose();
+    for(const npc of this.merchants)npc.dispose();
+    this.root.remove();
+  }
+}

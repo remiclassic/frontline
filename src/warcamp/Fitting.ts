@@ -1,0 +1,201 @@
+import type { Object3D } from 'three/webgpu';
+import type { Game } from '../Game';
+import { CLASSES, CLASS_IDS, WEAPONS, type ClassId } from '../config';
+import { COSMETICS, DEFAULT_LOOK, cosmetic, masteryOf, needText, type Look } from '../core/Career';
+import { classKits, kitFor, savedKit, saveKit } from '../core/Kits';
+import type { Item } from '../render/viewmodel/Poses';
+import { button, hero, grid } from './Guide';
+import { Turntable, type Exhibit } from './Turntable';
+import './fitting.css';
+
+type Facility = 'armory' | 'barracks' | 'tailor' | 'motor';
+type Paint = 'uniform' | 'helmet' | 'pack' | 'camo' | 'charm';
+type Garage = { model:Object3D, title:string, body:string };
+type Preset = { cls:ClassId, kit:string, look:Look };
+const presetKey = 'frontline.warcamp.preset.v1.';
+const slots = Object.keys(DEFAULT_LOOK) as (keyof Look)[];
+const cloth: Paint[] = ['uniform','helmet','pack'];
+const finishes: Paint[] = ['camo','charm'];
+const option = (action:string,name:string,selected:boolean,detail='') =>
+  `<button data-camp="fit:${action}" class="${selected?'sel':''}" aria-pressed="${selected}"><span>${name}${detail?'<small>'+detail+'</small>':''}</span></button>`;
+
+export class Fitting {
+  private page?: Facility;
+  private cls:ClassId='leader';
+  private kit='';
+  private index=0;
+  private slot:Paint='uniform';
+  private tint='';
+  private sheet='kits';
+  private note='';
+  private stage?:Turntable;
+  private exhibit?:Exhibit;
+  private signature='';
+  private yaw=0;
+  private spin=false;
+  constructor(private game:Game) {}
+
+  private preset(n:number):Preset|undefined {
+    try {
+      const p = JSON.parse(localStorage.getItem(presetKey+n)??'null');
+      if (!p || !CLASS_IDS.includes(p.cls) || kitFor(p.cls,p.kit).id!==p.kit) return;
+      // Revalidate on recall in case the career has changed since saving.
+      if (!slots.every(slot=>this.game.career.unlocked(slot,p.look?.[slot]))) return;
+      return p;
+    } catch { return; }
+  }
+  private presets() {
+    return '<div class="wc-kicker">Saved outfits & kits</div>'+[1,2].map(n=>{
+      const p = this.preset(n);
+      return `<div class="wc-preset"><span>${n} · ${p?hero(p.cls).name:'Empty'}${p?'<small>'+kitFor(p.cls,p.kit).title+' · '+cosmetic('uniform',p.look.uniform).name+'</small>':''}</span>
+        ${p?button('fit:load-'+n,'Use'):''}${button('fit:save-'+n,p?'Replace':'Save current')}</div>`;
+    }).join('');
+  }
+  private roster() {
+    const active=this.game.choice.cls, member=hero(this.cls), xp=this.game.career.data.classXp[this.cls]??0;
+    const skill=masteryOf(xp);
+    return `<div class="wc-roster">${CLASS_IDS.map(id=>option('class-'+id,hero(id).name,this.cls===id,hero(id).role+(id===active?' · Active':''))).join('')}</div>
+    <div class="wc-fitinfo"><b>${member.name} · ${skill.name}</b> <small>${xp.toLocaleString()} XP${skill.next?' / '+skill.next.toLocaleString()+' XP':''} · ${savedKit(this.cls).title} kit</small>
+    <p>${CLASSES[this.cls].role}</p></div>
+    ${grid(active===this.cls?button('armory','Loadouts','','battle',true):button('fit:choose','Select '+member.name,'','custom',true),button('tailor','Visit tailor','','custom'))}
+    ${this.presets()}`;
+  }
+  private paints(types:Paint[]) {
+    const career=this.game.career, active=career.data.look[this.slot], c=cosmetic(this.slot,this.tint);
+    const unlocked = career.unlocked(this.slot,c.id);
+    const categories = types.map(t=>option('slot-'+t,COSMETICS[t].title,t===this.slot)).join('');
+    const choices = COSMETICS[this.slot].items.map(item=>{
+      const available=career.unlocked(this.slot,item.id);
+      const color = item.colors?.[0];
+      const swatch = color?`<i style="background:#${color.toString(16).padStart(6,'0')}"></i>`:'';
+      return option('look-'+item.id,swatch+item.name,this.tint===item.id,item.id===active?'Equipped':available?'Unlocked':'Locked');
+    });
+    return `<div class="wc-fitrow">${categories}</div>${grid(...choices)}
+      <div class="wc-fitinfo">${active===c.id?'Wearing '+c.name:unlocked?button('fit:apply','Equip '+c.name,'','custom',true):'<strong>Preview only</strong> · '+needText(c.need)}</div>`;
+  }
+  private armory() {
+    const selected=kitFor(this.cls,this.kit), equipped=savedKit(this.cls);
+    const rows=classKits(this.cls).map(k=>option('kit-'+k.id,k.title,k.id===this.kit,k.id===equipped.id?'Equipped':WEAPONS[k.slots[0]].name));
+    const items=selected.slots.map((id,i)=>option('item-'+i,WEAPONS[id].name,this.index===i));
+    const comparison = WEAPONS[equipped.slots[0]], item=WEAPONS[selected.slots[this.index]];
+    const stat=(name:string,value:number,current:number)=>
+      `<div><small>${name}</small><b>${value}</b>${value!==current?'<small>vs '+current+'</small>':''}</div>`;
+    const chart = item.kind==='gun'?`<div class="wc-fitrow wc-stats">${stat('Power',item.dmg,comparison.dmg)}
+      ${stat('Capacity',item.mag,comparison.mag)}${stat('Speed',item.rpm,comparison.rpm)}${stat('Range',item.range,comparison.range)}</div>
+      <small>Game stats compared with equipped ${comparison.name}</small>`:'';
+    const kit = `<div class="wc-fitrow">${rows.join('')}</div>
+      <div class="wc-fitinfo">${selected.description}<small>${selected.dressings} dressings · ${selected.smoke} smoke</small></div>
+      <div class="wc-fitrow">${items.join('')}</div>${chart}
+      ${grid(...(this.kit!==equipped.id?[button('fit:equip','Equip kit','','battle',true)]:[button('barracks','Change character','','custom')]),
+      button('practice:range','Try equipped kit','','training',this.kit===equipped.id))}`;
+    return `<div class="wc-fitrow">${option('kits',hero(this.cls).name+' · Kits',this.sheet==='kits')}${option('finish','Finishes',this.sheet==='finish')}</div>`
+      +(this.sheet==='kits'?kit:this.paints(finishes));
+  }
+
+  panel(page:Facility,garage?:Garage) {
+    const look={...this.game.career.data.look};
+    if (page!==this.page) {
+      this.page=page;
+      this.cls=this.game.choice.cls;
+      this.kit=savedKit(this.cls).id;
+      this.index=0;
+      this.slot=page==='armory'?'camo':'uniform';
+      this.tint=look[this.slot];
+      this.sheet='kits';
+      this.note='';
+      this.spin=false;
+    }
+    let title=hero(this.cls).name, detail=hero(this.cls).role, body='';
+    const exhibit:Exhibit={cls:this.cls,look};
+    if(page==='barracks') body=this.roster();
+    if(page==='tailor') {
+      look[this.slot]=this.tint;
+      detail=cosmetic(this.slot,this.tint).name;
+      body=this.paints(cloth)+grid(button('barracks','Barracks'),button('armory','Armory'));
+    }
+    if(page==='armory') {
+      const kit=kitFor(this.cls,this.kit);
+      exhibit.item=kit.slots[this.index] as Item;
+      if (this.sheet==='finish') look[this.slot]=this.tint;
+      title=WEAPONS[exhibit.item].name;
+      detail=this.sheet==='finish'?cosmetic(this.slot,this.tint).name:kit.title;
+      body=this.armory();
+    }
+    if(page==='motor' && garage) {
+      exhibit.vehicle=garage.model;
+      title=garage.title;
+      detail='Motor Pool';
+      body=garage.body;
+    }
+    const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid]);
+    if(signature!==this.signature) {
+      this.stage?.dispose();
+      this.stage=undefined;
+      this.signature=signature;
+      this.exhibit=exhibit;
+    }
+    return `<div class="wc-fitting">${body}<div class="wc-fitnote" role="status">${this.note}</div>
+      <aside class="wc-showcase"><div><div class="wc-kicker">${detail}</div><b>${title}</b></div>
+      <div id="wc-turn" aria-label="Drag to rotate the model"></div>
+      <div class="wc-fitrow">${button('fit:left','↶ Turn')}${button('fit:spin',this.spin?'Pause':'Spin')}${button('fit:right','Turn ↷')}</div></aside></div>`;
+  }
+
+  act(arg:string) {
+    const [action,id]=arg.split('-'), g=this.game;
+    this.note='';
+    if(action==='left'||action==='right') {
+      this.spin=false;
+      this.yaw=(this.stage?.yaw??this.yaw)+(action==='left'?-1:1)*Math.PI/4;
+      if(this.stage)this.stage.yaw=this.yaw;
+    } else if(action==='spin')this.spin=!this.spin;
+    else if(action==='class'&&CLASS_IDS.includes(id as ClassId))this.cls=id as ClassId;
+    else if(action==='choose') {
+      g.choice.cls=this.cls;
+      this.note=hero(this.cls).name+' selected';
+    } else if(action==='kit') {
+      this.kit=kitFor(this.cls,id).id;
+      this.index=0;
+    } else if(action==='item'&&kitFor(this.cls,this.kit).slots[Number(id)])this.index=Number(id);
+    else if(action==='kits')this.sheet='kits';
+    else if(action==='finish') {
+      this.sheet='finish';
+      this.index=0;
+    } else if(action==='equip')this.note=saveKit(this.cls,this.kit)?'Kit saved':'Storage unavailable. Kit unchanged.';
+    else if(action==='slot'&&(this.page==='tailor'?cloth:finishes).includes(id as Paint)) {
+      this.slot=id as Paint;
+      this.tint=g.career.data.look[this.slot];
+      this.yaw=this.slot==='pack'?-.22:Math.PI+.23;
+    } else if(action==='look')this.tint=cosmetic(this.slot,id).id;
+    else if(action==='apply')this.note=g.career.setLook(this.slot,this.tint)?'Equipped':'Still locked';
+    else if(action==='save'&&(id==='1'||id==='2')) {
+      const cls=g.choice.cls;
+      try {
+        localStorage.setItem(presetKey+id,JSON.stringify({cls,kit:savedKit(cls).id,look:g.career.data.look}));
+        this.note='Saved '+hero(cls).name+' in slot '+id;
+      } catch { this.note='Unable to save preset'; }
+    } else if(action==='load'&&(id==='1'||id==='2')) {
+      const preset=this.preset(Number(id));
+      if (!preset || !saveKit(preset.cls,preset.kit)) { this.note='Preset unavailable'; return; }
+      this.cls=g.choice.cls=preset.cls;
+      for(const slot of slots)g.career.setLook(slot,preset.look[slot]);
+      this.note='Equipped preset '+id;
+    }
+  }
+  tick(dt:number) {
+    if(!this.exhibit) return;
+    if(!this.stage) {
+      this.stage=new Turntable(this.game,this.exhibit);
+      if(this.page==='tailor'&&this.slot==='pack')this.stage.yaw=-.22;
+    }
+    this.stage.spinning=this.spin;
+    this.stage.tick(dt);
+  }
+  close() {
+    this.stage?.dispose();
+    this.stage=undefined;
+    this.exhibit=undefined;
+    this.page=undefined;
+    this.signature='';
+  }
+  dispose() { this.close(); }
+}

@@ -272,7 +272,7 @@ export const MINUTE_OPTS = [5, 10, 15, 30, 60];
 export const TICKET_OPTS = [100, 250, 400, 600];
 
 /** How far AI can see, relative to a clear afternoon. */
-export function visibility(b: BattleConfig) {
+export function visibility(b: Pick<BattleConfig,'weather'|'time'>) {
   const w = b.weather === 'fog' ? 0.45 : b.weather === 'rain' ? 0.75 : 1;
   const t = b.time === 'night' ? 0.55 : b.time === 'sunset' ? 0.9 : 1;
   return w * t;

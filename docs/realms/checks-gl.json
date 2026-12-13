@@ -1,0 +1,321 @@
+{
+  "errors": [],
+  "studio": {
+    "pose": {
+      "x": -269.814291,
+      "hour": 18.5,
+      "fov": 60,
+      "near": 44
+    },
+    "exported": true
+  },
+  "quality": [
+    {
+      "backend": "WebGL 2",
+      "quality": "low",
+      "mode": "playing",
+      "time": 0.9333000000000005,
+      "post": "off",
+      "draws": 219,
+      "tris": 628708,
+      "resolution": [
+        1280,
+        720
+      ],
+      "hour": 16.51036999999994
+    },
+    {
+      "backend": "WebGL 2",
+      "quality": "medium",
+      "mode": "playing",
+      "time": 1.449900000000001,
+      "post": "grade",
+      "draws": 298,
+      "tris": 924549,
+      "resolution": [
+        1280,
+        720
+      ],
+      "hour": 16.5161099999999
+    },
+    {
+      "backend": "WebGL 2",
+      "quality": "high",
+      "mode": "playing",
+      "time": 1.9832000000000027,
+      "post": "grade + bloom",
+      "draws": 261,
+      "tris": 860019,
+      "resolution": [
+        1280,
+        720
+      ],
+      "hour": 16.52203555555542
+    },
+    {
+      "backend": "WebGL 2",
+      "quality": "ultra",
+      "mode": "playing",
+      "time": 2.5124000000000017,
+      "post": "grade + bloom + ambient occlusion",
+      "draws": 280,
+      "tris": 1014552,
+      "resolution": [
+        1280,
+        720
+      ],
+      "hour": 16.527915555555403
+    },
+    {
+      "backend": "WebGL 2",
+      "quality": "medium",
+      "mode": "playing",
+      "time": 3.070500000000002,
+      "post": "grade",
+      "draws": 250,
+      "tris": 762972,
+      "resolution": [
+        1280,
+        720
+      ],
+      "hour": 16.53411666666651
+    }
+  ],
+  "integrationBuild": "production",
+  "integration": [
+    {
+      "name": "Renderer is up",
+      "ok": true,
+      "detail": "WebGL 2 · ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11) · 171 draw calls · post grade",
+      "ms": 52
+    },
+    {
+      "name": "Batched vehicle paint stays attached during movement",
+      "ok": true,
+      "detail": "mean difference 0.000",
+      "ms": 699
+    },
+    {
+      "name": "Menu and compatibility notes",
+      "ok": true,
+      "detail": "good · suggests medium · 1 notes",
+      "ms": 0
+    },
+    {
+      "name": "Battle runs and draws: valley",
+      "ok": true,
+      "detail": "308 draw calls · 918k triangles · 24 soldiers alive · warm-up 4479 ms",
+      "ms": 7927
+    },
+    {
+      "name": "Battle runs and draws: coast",
+      "ok": true,
+      "detail": "236 draw calls · 969k triangles · 24 soldiers alive · warm-up 4363 ms",
+      "ms": 8353
+    },
+    {
+      "name": "Battle runs and draws: dust",
+      "ok": true,
+      "detail": "213 draw calls · 674k triangles · 24 soldiers alive · warm-up 4174 ms",
+      "ms": 7817
+    },
+    {
+      "name": "Battle runs and draws: iron",
+      "ok": true,
+      "detail": "205 draw calls · 707k triangles · 24 soldiers alive · warm-up 3148 ms",
+      "ms": 7063
+    },
+    {
+      "name": "Battle runs and draws: frost",
+      "ok": true,
+      "detail": "218 draw calls · 705k triangles · 24 soldiers alive · warm-up 3761 ms",
+      "ms": 7705
+    },
+    {
+      "name": "20 v 20 at night",
+      "ok": true,
+      "detail": "40 soldiers · 201 draw calls",
+      "ms": 4982
+    },
+    {
+      "name": "50 v 50 experimental battle",
+      "ok": true,
+      "detail": "100 soldiers in 9 squads a side · 24 vehicles · 310 draw calls",
+      "ms": 6915
+    },
+    {
+      "name": "Player input: move, fire, reload",
+      "ok": true,
+      "detail": "moved 7.4 m · 5 shots · reload started",
+      "ms": 5947
+    },
+    {
+      "name": "Field pack and shoulder view",
+      "ok": true,
+      "detail": "third person and single-use supply parcel",
+      "ms": 1160
+    },
+    {
+      "name": "Castle and vehicle selection",
+      "ok": true,
+      "detail": "compatible transports and routes",
+      "ms": 1821
+    },
+    {
+      "name": "Paw tag",
+      "ok": true,
+      "detail": "contact and cooldown",
+      "ms": 1104
+    },
+    {
+      "name": "Aid station care and return",
+      "ok": true,
+      "detail": "assisted with no self-credit",
+      "ms": 7033
+    },
+    {
+      "name": "Carry and release",
+      "ok": true,
+      "detail": "casualty follows and safely releases",
+      "ms": 6360
+    },
+    {
+      "name": "Local navigation updates",
+      "ok": true,
+      "detail": "12 cells refreshed",
+      "ms": 1191
+    },
+    {
+      "name": "Modular wall damage",
+      "ok": true,
+      "detail": "damage, rubble and local clearance",
+      "ms": 1347
+    },
+    {
+      "name": "Transport training and swimming",
+      "ok": true,
+      "detail": "all six transport drills and river entry",
+      "ms": 7325
+    },
+    {
+      "name": "Gate winch and return crossing",
+      "ok": true,
+      "detail": "lowered and raised deck with interact",
+      "ms": 8474
+    },
+    {
+      "name": "Climb a bastion stairway",
+      "ok": true,
+      "detail": "reached gallery 2.88 m",
+      "ms": 7689
+    },
+    {
+      "name": "Bastion room and ladder release",
+      "ok": true,
+      "detail": "lantern and ladder transitions",
+      "ms": 1884
+    },
+    {
+      "name": "Survival crew returns to foot",
+      "ok": true,
+      "detail": "last driver exits and resumes objective",
+      "ms": 6337
+    },
+    {
+      "name": "Skirmish, Hidden Supplies and Crownfall",
+      "ok": true,
+      "detail": "deployed, discovered supplies, shattered a beacon",
+      "ms": 14948
+    },
+    {
+      "name": "Commander muster",
+      "ok": true,
+      "detail": "reinforcement timer shortened",
+      "ms": 1858
+    },
+    {
+      "name": "Scout field optic magnification",
+      "ok": true,
+      "detail": "6×, 2× and 4× with HUD",
+      "ms": 3346
+    },
+    {
+      "name": "Unload from a parked truck",
+      "ok": true,
+      "detail": "outpost received the driver’s cargo",
+      "ms": 326
+    },
+    {
+      "name": "Tower ascent and descent drill",
+      "ok": true,
+      "detail": "Frostwatch roof and back",
+      "ms": 3796
+    },
+    {
+      "name": "Haven passenger drill",
+      "ok": true,
+      "detail": "carried, loaded, treated and discharged",
+      "ms": 3943
+    },
+    {
+      "name": "Siege training",
+      "ok": true,
+      "detail": "gate opened and route cleared",
+      "ms": 1434
+    },
+    {
+      "name": "Quick Play deploys in one step",
+      "ok": true,
+      "detail": "valley · 12 v 12 · casual",
+      "ms": 1503
+    },
+    {
+      "name": "Training facility starts and tracks a drill",
+      "ok": true,
+      "detail": "33 drills listed · movement drill panel shown",
+      "ms": 490
+    },
+    {
+      "name": "Editor: sculpt stroke, undo, placement check, validation",
+      "ok": true,
+      "detail": "raised 10.3 m in one stroke · undo restored it · validation clean",
+      "ms": 3621
+    },
+    {
+      "name": "Random Advance and Secure: seeded route, hidden objectives",
+      "ok": true,
+      "detail": "route ABCE · 2 hidden at the start",
+      "ms": 1901
+    },
+    {
+      "name": "Territory Control: regions change hands and draw",
+      "ok": true,
+      "detail": "9 – 8 of 36 regions after 60 s",
+      "ms": 526
+    },
+    {
+      "name": "Scenario: forces, timed weather, goals",
+      "ok": true,
+      "detail": "15 v 21 · ○ Hold the River Crossing for six minutes 0%",
+      "ms": 1546
+    },
+    {
+      "name": "Repeated matches release their render objects",
+      "ok": true,
+      "detail": "830, 514, 830, 514 records after each match, 0 left over",
+      "ms": 4322
+    },
+    {
+      "name": "Save backup round trip (in memory)",
+      "ok": true,
+      "detail": "1016 bytes exported and restored · foreign file refused",
+      "ms": 1
+    },
+    {
+      "name": "No page errors during the whole run",
+      "ok": true,
+      "detail": "none",
+      "ms": 0
+    }
+  ]
+}

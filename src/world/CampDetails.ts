@@ -1,130 +1,493 @@
-import type { GeoAcc } from './Geo';
-import { shade, tri, type V3 } from '../render/creatures/Sculpt';
+import * as THREE from 'three/webgpu';
+import { UNIT, type GeoAcc } from './Geo';
+import { MAT_SAND, MAT_WOOD } from './Colliders';
+import { shade, tri, quad, type V3 } from '../render/creatures/Sculpt';
+import { CULTURE } from '../render/creatures/Culture';
+import { hash2 } from '../core/math';
 
-interface TentFrame {
+export interface Frame {
   y0: number;
+  hang?(x:number,y:number,z:number,drop:number):void;
   w(x:number,z:number): [number,number];
-  box(x:number,y:number,z:number,w:number,h:number,d:number,color:number,collide:false):void;
+  box(x:number,y:number,z:number,w:number,h:number,d:number,color:number | THREE.Color,collide:boolean,mat?:number,yaw?:number):void;
+  cyl(x:number,y:number,z:number,r:number,h:number,color:number,collide:boolean,mat?:number):void;
   beam(x:number,y:number,u:number,v:number,z:number,width:number,color:number):void;
+  banner(x:number,y:number,z:number,s:number,cloth:number):void;
+  prism(x:number,y:number,z:number,w:number,h:number,d:number,color:number,yaw?:number):void;
 }
 
-/** Dress a staffed tent's service window. Everything bakes into existing world chunks. */
-export function campDetails(f:TentFrame, geo:GeoAcc, side:number, role:'command'|'medic', canvas:number, banner:number) {
-  const medic=role==='medic', binding=medic?0x39614d:banner;
-  const oak=0x67432f, brass=0xf2b953;
-  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>f.box(x,y,z*side,w,h,d,c,false);
-  const world=([x,y,z]:V3):V3=>{
-    const [u,v]=f.w(x,z*side);
-    return [u,f.y0+y,v];
-  };
-  // Keep the front of each fold outwards at either end of the tent.
-  function face(a:V3,b:V3,c:V3,color:number,flip=false) {
-    const reverse=(side<0)!==flip;
-    tri(geo,world(a),world(reverse?c:b),world(reverse?b:c),color);
-  }
-  for (const sign of [-1,1]) {
-    const fold=(i:number,row:number):V3=>{
-      const u=i/6;
-      const x=row===0?0.41+0.93*u:row===1?0.79+0.32*u:0.76+0.62*u;
-      const y=row===0?1.56:row===1?0.87:0.09+0.06*Math.sin(i*1.6);
-      return [sign*x,y,3.755+(i%2?0.065:0)-(row===1?0.05:0)];
-    };
-    for(let j=0;j<2;j++) for(let i=0;i<6;i++) {
-      const a=fold(i,j),b=fold(i+1,j),c=fold(i+1,j+1),d=fold(i,j+1);
-      const tone=shade(canvas,i%2?1.04:0.82);
-      face(a,d,c,tone,sign<0); face(a,c,b,tone,sign<0);
-    }
-    box(sign*0.95,0.82,3.74,0.37,0.095,0.12,binding);
-    box(sign*0.95,0.835,3.81,0.068,0.063,0.025,brass);
-    f.beam(sign*0.96,0.84,sign*1.07,0.61,side*3.85,0.037,oak);
-  }
+const glass = new THREE.Color(2.8,1.52,0.39);
+const oak=0x74402a, dark=0x432a22, brass=0xf8b753;
+const sides=[-1,1];
+function palette(cloth:number) {
+  const c=Object.values(CULTURE).find(c=>c.primary===cloth) ?? CULTURE.nwc;
+  const trim = c===CULTURE.karst ? 0xffda8a : c===CULTURE.aurora ? 0xe4f3ff : c===CULTURE.nwc ? 0xffb545 : shade(c.trim,1.42);
+  const timber=c===CULTURE.mdp?0x493a42:c===CULTURE.aurora?0x48383a:c===CULTURE.ironwood?0x503427:oak;
+  return {trim,timber,c};
+}
 
-  // Bound and scalloped valance cuts a softer silhouette into the dark service window.
-  const span=medic?2.4:2.92;
-  for(let i=0;i<12;i++){
-    const x=span*(i/6-1), w=span/6;
-    const y=i>3&&i<8?1.62:1.57;
-    const a:V3=[x,y,3.79], b:V3=[x+w,y,3.79], c:V3=[x+w/2,y-0.148,3.815];
-    face(a,c,b,binding);
-    face([x+w*0.25,y-0.015,3.805],[x+w/2,y-0.092,3.832],[x+w*0.75,y-0.015,3.805],medic?canvas:brass);
-  }
-  box(0,1.586,3.76,span*2,0.05,0.08,oak);
-  // A rolled canvas edge held by leather straps, modelled as a half-cylinder.
-  const roll=(x:number,y:number,z:number,w:number,r:number,c:number)=>{
-    const p=(s:number,i:number):V3=>[x+s*w/2,y-r*Math.cos(i*Math.PI/4),z+r*Math.sin(i*Math.PI/4)];
-    for(let i=0;i<4;i++){
-      const tone=shade(c,0.78+i*0.095);
-      face(p(-1,i),p(1,i),p(1,i+1),tone);
-      face(p(-1,i),p(1,i+1),p(-1,i+1),tone);
-      for(const s of [-1,1]) face([x+s*w/2,y,z],p(s,i),p(s,i+1),c,s>0);
+function at(f:Frame, x:number,y:number,z:number):V3 {
+  const [u,v]=f.w(x,z);
+  return [u,y+f.y0,v];
+}
+
+/** Embroidered cloth, reverse and obverse. The centre fold is subtle enough to carry the inlaid device. */
+export function standard(a:GeoAcc,x:number,y:number,z:number,yaw:number,s:number,cloth:number) {
+  const {trim,c}=palette(cloth);
+  const C=Math.cos(yaw), S=Math.sin(yaw);
+  const p=(u:number,v:number,w:number):V3=>[x+s*(u*C+w*S),y-s*v,z+s*(w*C-u*S)];
+  const bar=Math.min(0.135,s*0.06);
+  a.box(x,y,z,s*1.28,bar,bar,0x845337,0,yaw);
+  for (const side of sides) {
+    if(s>1.3) {
+      a.prim(UNIT.ico,...p(side*0.65,0,0),bar*1.72,bar*1.54,bar*1.58,trim);
+      for (const u of [0.22,0.46]) a.box(...p(side*u,0,0),bar*0.81,bar*1.24,bar*1.24,trim,0,yaw);
     }
+    const q=(u:number,v:number,layer=0)=>p(side*u,v,side*(0.006+0.018*Math.abs(u)+layer));
+    for(const t of sides) {
+      const edge=0.53*t;
+      const band=(u:number,v:number,col:number)=>{
+        const l=q(u,0.02), r=q(v,0.02), b=q(v,1.38-Math.abs(v)*0.58), d=q(u,1.38-Math.abs(u)*0.58);
+        quad(a,l,d,b,r,col);
+      };
+      band(Math.min(0,edge),Math.max(0,edge),shade(cloth,t===side?1.19:0.89));
+      const u=t*0.493;
+      const piece=(l:V3,r:V3,b:V3,d:V3)=>quad(a,l,t>0?d:r,b,t>0?r:d,trim);
+      piece(q(u,.016,.002),q(edge,.016,.002),q(edge,1.08,.002),q(u,1.09,.002));
+      piece(q(0,1.319,.003),q(edge,1.011,.003),q(edge,1.08,.003),q(0,1.391,.003));
+      const face=(x1:number,y1:number,x2:number,y2:number,x3:number,y3:number,col=trim,level=0.009)=>{
+        const v=(x:number,y:number)=>q(t*x,y,level);
+        const reverse=(x2-x1)*(y3-y1)>(x3-x1)*(y2-y1);
+        const b=v(x2,y2),d=v(x3,y3);
+        tri(a,v(x1,y1),reverse===(t>0)?d:b,reverse===(t>0)?b:d,col);
+      };
+      if(c===CULTURE.ironwood) {
+        for(let j=0;j<3;j++)face(0,0.21+j*.19,0.17+j*.071,0.51+j*.19,0,0.47+j*.19);
+        face(0,.84,.05,.84,0,.99);
+      } else if (c===CULTURE.tidewater) {
+        face(0,0.23,.281,.642,.017,.64);
+        face(0,.718,.375,.635,.15,.868);
+        face(0,.718,0,.868,.15,.868);
+      } else if(c===CULTURE.aurora) {
+        face(0,.18,.085,.65,0,1);
+        face(.026,.485,.346,.36,.052,.65);
+        face(.026,.72,.346,.86,.052,.55);
+      } else if(c===CULTURE.karst) {
+        face(0,.373,.201,.576,0,.821);
+        face(0,.18,.065,.35,0,.345);
+        face(0,.99,.065,.81,0,.855);
+        for(const j of [-1,1])face(.351,.6+j*.294,.212,.6+j*.077,.133,.6+j*.155);
+        face(.395,.6,.235,.565,.235,.628);
+      } else {
+        face(0,.469,.344,.469,0,.96);
+        face(.337,.243,.27,.558,.042,.49);
+        face(.211,.547,.059,.599,.115,.646,cloth,.015);
+        if (c===CULTURE.mdp) {
+          face(.331,.584,.416,.26,.42,.521);
+          face(.273,.693,.453,.573,.341,.713);
+        }
+      }
+      if (s>1.55) {
+        // Laurel leaves follow the pointed hem.
+        for(let i=0;i<6;i++) {
+          const t=i/6;
+          const u=0.015+0.37*t, v=1.119-0.19*t-0.186*t*t;
+          face(u,v,u+.079,v-.036-.06*t,u+.11-.058*t,v-.007-.059*t);
+          face(u,v,u+.046,v-.05-.057*t,u+.016-.016*t,v-.084-.055*t);
+        }
+      }
+    }
+  }
+}
+
+export function lantern(f:Frame,x:number,y:number,z:number,s=1) {
+  const b=(u:number,v:number,w:number,h:number,d:number,c:number|THREE.Color)=>
+    f.box(x+u*s,y+v*s,z,w*s,h*s,d*s,c,false);
+  b(0,0,.244,.322,.228,glass);
+  b(0,-.07,.354,.07,.336,dark);
+  b(0,.322,.356,.066,.338,dark);
+  b(0,.391,.15,.053,.14,brass);
+  for(const t of sides) {
+    b(t*.128,0,.036,.327,.268,oak);
+    f.beam(x+t*.116*s,y,x-t*.116*s,y+.322*s,z+.129*s,.02*s,dark);
+  }
+}
+
+function chart(f:Frame,a:GeoAcc,x:number,y:number,z:number,cloth:number) {
+  const b=(u:number,v:number,d:number,w:number,h:number,th:number,c:number)=>f.box(x+u,y+v,z+d,w,h,th,c,false);
+  b(0,-.06,0,1.59,1.45,.134,dark);
+  b(0,0,.088,1.44,1.29,.058,0xffdfa6);
+  b(0,1.36,0,1.81,.111,.5,oak);
+  for(let j=0;j<6;j++){
+    const v=(i:number)=>y+.57+.245*Math.sin(i*1.97),u=x-.63+.21*j;
+    f.beam(u,v(j),u+.22,v(j+1),z+.137,.047,0x356995);
+    b(u-x,.89+.102*Math.sin(j),.151,.076,.084,.04,j%2?cloth:0x456639);
+  }
+  const p=(u:number,v:number):V3=>at(f,x+u,y+v,z+.124);
+  for (const [u,v] of [[-.55,1.07],[-.46,1.04],[-.41,.18],[-.31,.14],[.5,.73],[.46,.64]]) {
+    tri(a,p(u-.072,v),p(u+.072,v),p(u,v+.143),0x748251);
+    tri(a,p(u,v+.03),p(u+.072,v),p(u,v+.143),0x364e35);
+  }
+  for (const u of [.21,.377,.49]) {
+    tri(a,p(u-.127,1),p(u+.107,1),p(u,1.18),0x87623a);
+    tri(a,p(u,1),p(u+.107,1),p(u,1.18),0xbd9159);
+  }
+  for(const t of sides) {
+    for(const v of [.058,1.2])b(t*.64,v,.139,.054,.057,.031,brass);
+    b(t*.38,-.21,.167,.38,.48,.053,0xf3d497);
+    for(let i=0;i<4;i++)b(t*.38,-.12+i*.082,.2,.211+Math.cos(i)*.057,.019,.024,0xa16b45);
+    b(t*.38,.173,.214,.064,.067,.033,cloth);
+  }
+}
+
+function dressedInterior(f:Frame,a:GeoAcc,command:boolean,medic:boolean,cloth:number,wall:number,trim:number) {
+  const b=(x:number,y:number,z:number,w:number,h:number,d:number,c:number|THREE.Color)=>f.box(x,y,z,w,h,d,c,false);
+  const green=0x285d4c, sand=0xedcb96;
+  for (let i=0;i<14;i++) b(0,-.13,-3.28+i*.5,wall*2,.193,.49,i%3?0x976544:0x814e33);
+  b(0,.066,.29,1.95,.015,4.98,cloth);
+  for(const t of sides) {
+    b(t*.881,.082,.29,.053,.013,4.97,trim);
+    b(0,.082,.29+t*2.42,1.81,.013,.053,trim);
+    // Ledger shelves. Low bunks are tucked along the far side of the aisle.
+    const u=t*(wall-.411);
+    if (t===1 && !command || !medic && !command) {
+      f.box(u,.026,-1.24,.818,.48,2.35,oak,true,MAT_WOOD);
+      b(u,.506,-1.24,.864,.17,2.36,0xf9eacc);
+      b(u,.675,-1,.88,.083,1.65,cloth);
+      b(u,.673,-2.1,.7,.153,.457,0xffe9c8);
+    } else {
+      f.box(u,.02,-1.85,.696,.72,2.48,oak,true,MAT_WOOD);
+      for(let j=0;j<3;j++) {
+        const y=.74+.51*j;
+        b(u,y,-1.85,.75,.081,2.58,dark);
+        for(let i=0;i<5;i++) {
+          const z=-2.79+i*.468, c=[green,0x956839,sand,cloth][(i+j)%4];
+          b(u,y+.081,z,.317,.179+.184*hash2(i,j,41),.36,c);
+          b(u-.163*t,y+.157,z,.023,.054,.31,trim);
+        }
+      }
+    }
+    b(u,0,-3.18,.13,2.37,.13,dark);
+    b(t*1.48,1.83,-3.22,.031,.59,.031,dark);
+    lantern(f,t*1.48,1.52,-3.18,.82);
+  }
+  if(command) {
+    chart(f,a,0,.91,-3.315,cloth);
+    f.cyl(0,.05,-1.7,.72,.74,oak,true,MAT_WOOD);
+    f.cyl(0,.783,-1.7,.921,.106,0xc58146,false);
+    b(0,.891,-1.7,1.22,.014,.92,0xffdea9);
+    for(let i=0;i<6;i++) {
+      b(-.49+i*.19,.907,-1.6+Math.sin(i)*.135,.207,.011,.069,0x427f9b);
+      if(i%2===0)f.cyl(-.46+i*.19,.91,-1.81+Math.cos(i)*.16,.046,.108,i===2?0x397275:cloth,false);
+    }
+    lantern(f,.69,.89,-1.45,.82);
+  } else if(medic) {
+    f.box(0,.04,-2.88,2.31,.82,.84,oak,true,MAT_WOOD);
+    b(0,.86,-2.88,2.43,.07,.89,0xe7c28c);
+    for(let j=0;j<4;j++) {
+      const x=-.82+j*.16;
+      b(x,.93,-2.67,.127,j%2?.22:.264,.122,green);
+      b(x,1.11,-2.67,.072,.143,.096,oak);
+      b(x,1.026,-2.6,.097,.061,.023,0xffeaca);
+    }
+    for(let i=0;i<3;i++)b(.51,.93+i*.137,-2.92,.911-i*.07,.131,.728,i%2?sand:0xffefcd);
+  }
+}
+
+
+/** A tied-open pavilion. All extents are local, with the entrance towards +Z. */
+export function campDetails(f:Frame,a:GeoAcc,yaw:number,role:'command'|'medic'|undefined,canvas:number,cloth:number) {
+  const command=role==='command', medic=role==='medic';
+  const {trim,timber}=palette(cloth);
+  const binding=medic?0x205440:role?cloth:shade(canvas,.51);
+  const wall=command?2.51:medic?2.2:1.86;
+  const eave=command?2.54:2.32, span=wall+(command?.94:.67);
+  const rise=command?2.58:medic?1.51:1.27, apex=eave+rise;
+  const p=(x:number,y:number,z:number)=>at(f,x,y,z);
+  const b=(x:number,y:number,z:number,w:number,h:number,d:number,c:number|THREE.Color)=>f.box(x,y,z,w,h,d,c,false);
+  const clothQuad=(l:V3,r:V3,u:V3,v:V3,col:number)=>{
+    quad(a,l,r,u,v,col);
+    quad(a,l,v,u,r,shade(col,.84));
   };
-  roll(0,1.495,3.843,1.46,0.088,canvas);
-  for(const s of [-1,1]) {
-    box(s*0.48,1.394,3.854,0.071,0.214,0.165,oak);
-    box(s*0.48,1.437,3.943,0.048,0.048,0.019,brass);
-    // Lantern cage, brass cap and curled hanger.
-    box(1.32+s*0.119,1.15,3.823,0.025,0.343,0.026,oak);
-    f.beam(1.32+s*0.14,1.52,1.32,1.61,3.746*side,0.041,brass);
-    f.beam(1.32+s*0.11,1.16,1.32-s*0.11,1.5,3.832*side,0.015,0xba7d36);
+  // Each bolt sags between the three trusses and the fore and aft eaves.
+  const roof=(side:number,u:number,t:number):V3=>{
+    const slack=Math.sin(Math.PI*u);
+    const bow=slack*(.089+.113*Math.sin(2*Math.PI*t)**2)+.072*Math.cos(t*Math.PI/2);
+    return p(side*span*u,apex-rise*u-bow,t*3.84);
+  };
+  b(0,apex-.102,0,.124,.16,8.02,timber);
+  b(0,eave-.097,3.636,wall*2,.17,.162,dark);
+  f.box(0,-.36,-3.435,wall*2,.36+eave,.126,shade(canvas,.82),true,MAT_SAND);
+  for(const sign of sides) {
+    f.box(sign*wall,-.31,0,.089,.31+eave,6.96,shade(canvas,.83),true,MAT_SAND);
+    f.box(sign*(wall+1.04)/2,-.31,3.446,wall-1.04,.31+eave,.107,canvas,true,MAT_SAND);
+    for(let i=0;i<6;i++)for(let j=-6;j<6;j++){
+      const pt=(ii:number,jj:number)=>roof(sign,ii/6,jj/6);
+      let tone=shade(canvas,1.081-.025*i+.046*Math.cos(1.77*j));
+      if(command && (j===-6 || j===5)) tone=shade(cloth,1.23-i*.061);
+      if(j===-1 || j===0) tone=shade(tone,.84);
+      clothQuad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),tone);
+    }
+    for (let i=0;i<7;i++) {
+      const pleat=(k:number,side:number)=>p(sign*span*k/7,eave,side*(3.811+.046*(k%2)));
+      const col=command?shade(canvas,i%2?.817:1.14):shade(canvas,i%2?.893:1.081);
+      for(const z of sides) {
+        const peak=roof(sign,0,z);
+        tri(a,pleat(i,z),peak,pleat(i+1,z),col);
+        tri(a,pleat(i+1,z),peak,pleat(i,z),col);
+      }
+    }
+    b(sign*span,eave-.149,0,.085,.188,7.7,binding);
+    for(let j=-6;j<6;j++) {
+      const z=j*.64, u=sign*(span+.041);
+      const l=p(u,eave-.106,z), r=p(u,eave-.106,z+.64), t=p(u+.034*sign,eave-.304,z+.34);
+      tri(a,l,t,r,binding);tri(a,r,t,l,binding);
+    }
+    for (const z of [-3.52,0,3.52]) {
+      b(sign*wall,-.21,z,.161,eave+.31,.155,timber);
+      b(sign*wall,eave-.293,z,.198,.17,.194,trim);
+      f.beam(sign*span,eave-.03,0,apex-.086,z,.112,timber);
+      f.beam(sign*wall,eave-.66,sign*(wall-.64),eave-.027,z,.095,oak);
+      f.beam(sign*span,eave,sign*(span+.441),.181,z,.027,0xe9c47a);
+      b(sign*(span+.441),-.11,z,.089,.495,.089,timber);
+      b(sign*(span+.441),.261,z,.106,.08,.107,trim);
+    }
+    // Double seam with a bordered ribbon over the front edge.
+    for(const z of sides){
+      f.beam(0,apex+.04,sign*span,eave,z*3.876,.141,timber);
+      f.beam(0,apex+.067,sign*span,eave+.066,z*3.946,.049,trim);
+      f.beam(0,apex-.092,sign*(span-.202),eave-.045,z*3.932,.128,binding);
+      f.beam(0,apex-.18,sign*(span-.314),eave-.092,z*3.978,.039,trim);
+      a.prim(UNIT.ico,...p(sign*span,eave+.04,3.92*z),.245,.3,.279,trim);
+    }
+    // Raised drapery pulled apart with a leather belt. Keep the aisle full height.
+    const fold=(i:number,row:number):V3=>{
+      const u=i/8;
+      const x=row===0?.84+(wall-.84)*u:row===1?1.47+.397*u:1.03+(wall-1.03)*u;
+      const y=row===0?eave:row===1?1.08:.06+.069*Math.sin(i*1.6);
+      return p(sign*x,y,3.618+(i%2?.105:0)-(row===1?.056:0));
+    };
+    for(let j=0;j<2;j++)for(let i=0;i<8;i++) {
+      clothQuad(fold(i,j),fold(i+1,j),fold(i+1,j+1),fold(i,j+1),shade(canvas,i%2?1.15:.849));
+    }
+    b(sign*1.66,1.008,3.62,.472,.144,.149,binding);
+    b(sign*1.66,1.026,3.708,.089,.098,.026,trim);
+    f.beam(sign*1.67,1.05,sign*1.87,.719,3.748,.04,timber);
+    if(role) {
+      const x=command?sign*1.292:sign*1.597, z=command?3.879:3.88;
+      if(f.hang) f.hang(x,eave-.04,z,eave-1.91);
+      else lantern(f,x,1.697,z,1.11);
+      b(x,eave-.057,3.677,.105,.085,.573,timber);
+    }
+    // Draped swags and gold binding frame the entrance.
+    const fabric=(j:number,k:number)=>{
+      const u=j/7;
+      const x=span*u, arch=Math.sin(Math.PI*u);
+      const y=eave+(command?.63*(1-u):.076)-arch*(command?.43:.122);
+      return p(sign*x,y-[0,.097,.264,.301][k],3.951+.067*arch+(k===2?.046:0));
+    };
+    for(let j=0;j<7;j++)for(let k=0;k<3;k++){
+      const col=k===2?trim:shade(binding,k===0?1.31:1.02);
+      clothQuad(fabric(j,k),fabric(j+1,k),fabric(j+1,k+1),fabric(j,k+1),col);
+    }
   }
-  box(1.32,1.065,3.71,0.15,0.048,0.155,brass);
-  // Raised timber facing with a centre batten and an ochre lip.
-  for(let i=0;i<6;i++){
-    const x=-0.66+0.265*i;
-    box(x,0.014,3.514,0.255,0.69,0.084,i%2?0x965631:0x854826);
-    face([x-0.077,0.52,3.559],[x-0.091,0.18,3.559],[x-0.059,0.25,3.559],oak);
-    face([x+0.048,0.12,3.559],[x+0.081,0.54,3.559],[x+0.044,0.41,3.559],0xb9773f);
+  for(let i=0;i<4;i++) b(0,-.17,3.686+.324*i,2.343,.296-.025*i,.309,i%2?0xa06336:0xb77c4b);
+  if(command) {
+    f.banner(0,4.163,4.095,1.3,cloth);
+    for(const u of [-2.997,-1.648]) b(u,-.21,4.037,.122,2.2,.119,timber);
+    chart(f,a,-2.318,.486,4.084,cloth);
+    // Twin uprights carry the great standard. Brace the tenons into the ridge truss.
+    for(const sign of sides) {
+      b(sign*1.55,2.548,-.31,.14,5.98,.14,dark);
+      f.beam(sign*1.55,2.581,sign*wall,2.411,-.31,.159,timber);
+      f.beam(sign*1.55,3.493,sign*wall,2.536,-.31,.119,dark);
+      for(const y of [4,5.64,7.79,8.11])b(sign*1.55,y,-.31,.181,.115,.183,trim);
+      a.prim(UNIT.ico,...p(sign*1.55,8.569,-.31),.317,.711,.308,trim);
+    }
+    f.banner(0,8.123,-.31,2.555,cloth);
+    // Parabolic relay reflector with a turned rim and rim-mounted pickup.
+    const mast=-2.12;
+    for(const s of sides) {
+      b(mast+s*.364,0,-2.8,.114,6.131,.127,timber);
+      for(let i=0;i<3;i++)f.beam(mast+s*.364,3.232+i*.928,mast-s*.364,4.16+i*.928,-2.8,.079,timber);
+    }
+    b(mast,5.964,-2.8,1.31,.172,1.19,oak);
+    b(mast,6.08,-2.8,.25,.61,.22,dark);
+    const normal=new THREE.Vector3(-.701,.58,.415).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+    const axis=new THREE.Vector3(0,1,0).cross(normal).normalize();
+    const tangent=normal.clone().cross(axis);
+    const dish=(r:number,j:number,h:number):V3=>{
+      const q=new THREE.Vector3(...p(mast,6.788,-2.8)).addScaledVector(normal,h);
+      return q.addScaledVector(axis,r*Math.cos(j*Math.PI/8)).addScaledVector(tangent,r*Math.sin(j*Math.PI/8)).toArray();
+    };
+    for(let j=0;j<16;j++) {
+      tri(a,dish(0,0,0),dish(.957,j,.255),dish(.957,j+1,.255),j%2?0xefdfbe:0xffebc6);
+      tri(a,dish(0,0,-.121),dish(.957,j+1,.125),dish(.957,j,.125),timber);
+      quad(a,dish(.957,j,.125),dish(.957,j+1,.125),dish(.957,j+1,.255),dish(.957,j,.255),trim);
+    }
+    a.prim(UNIT.ico,...dish(0,0,.857),.213,.227,.201,trim);
+    for(const j of [2,8,14]) {
+      const pt=dish(.94,j,.232),q=dish(0,0,.857);
+      const v=new THREE.Vector3(...q).sub(new THREE.Vector3(...pt));
+      a.box(pt[0]+v.x/2,pt[1]+v.y/2,pt[2]+v.z/2,.038,.038,v.length(),dark,-Math.asin(v.y/v.length()),Math.atan2(v.x,v.z));
+    }
+  } else if(medic) {
+    b(0,eave+.202,3.979,.277,.869,.072,binding);
+    b(0,eave+.501,3.979,.865,.281,.085,binding);
+    for(let i=0;i<2;i++) {
+      const x=2.04+.171*i;
+      f.box(x,-.03+i*.58,3.947,.941,.584,.788,greenCase,true,MAT_WOOD);
+      b(x,.478+i*.58,3.947,1.007,.086,.841,oak);
+      b(x,.032+i*.58,4.361,.463,.422,.045,0xffefcc);
+      b(x,.075+i*.58,4.389,.094,.322,.026,binding);
+      b(x,.192+i*.58,4.389,.329,.092,.026,binding);
+    }
   }
-  box(0,0.597,3.563,1.72,0.098,0.051,oak);
-  box(0,0.762,3.643,1.86,0.042,0.043,0xe1a557);
-  for(const x of [-0.68,0,0.68]) box(x,0.628,3.596,0.038,0.038,0.023,brass);
-  // Countersunk pegs and splits follow the top faces of the existing low steps.
-  for(let i=0;i<4;i++) for(const s of [-1,1]){
-    const z=3.7+0.31*i,y=0.114-i*0.02,x=s*0.934;
-    face([x-0.028,y,z-0.035],[x,y,z+0.029],[x+0.028,y,z-0.035],0x3f2f20);
-    const u=s*(0.37+0.14*Math.cos(i+s));
-    face([u-0.296,y,z+0.025],[u+0.165,y,z+0.048],[u+0.205,y,z+0.019],i%2?oak:0x905936);
+  a.prim(UNIT.ico,...p(0,apex+.102,3.947),.282,.518,.295,trim);
+  dressedInterior(f,a,command,medic,binding,wall,trim);
+}
+const greenCase=0x486048;
+
+
+/** Projecting lantern gallery. The square truss below carries an eight-sided roof. */
+export function lookout(f:Frame,a:GeoAcc,yaw:number,cloth:number,snow:boolean) {
+  const {timber,trim}=palette(cloth);
+  const b=(x:number,y:number,z:number,w:number,h:number,d:number,c:number|THREE.Color)=>f.box(x,y,z,w,h,d,c,false);
+  const p=(x:number,y:number,z:number)=>at(f,x,y,z);
+  for(const u of sides)for (const v of sides) {
+    b(u*1.95,-2,v*1.95,.344,13.43,.344,timber);
+    b(u*1.95,-1.84,v*1.95,.52,2.67,.52,dark);
+    for(let i=0;i<3;i++) {
+      const y=i*3.35;
+      f.beam(u*1.95,y,-u*1.95,y+3.35,v*1.963,.19,timber);
+      a.box(...p(u*1.96,y+1.675,0),.19,Math.hypot(3.9,3.35),.19,timber,Math.atan2(v*3.9,3.35),yaw);
+      b(u*1.95,y+.71,v*1.95,.407,.183,.407,trim);
+    }
+    f.beam(u*1.95,8.51,u*3.14,9.97,v*1.95,.237,dark);
+    b(u*1.94,10.39,v*1.94,.19,2.81,.19,dark);
+    f.beam(u*1.94,12.07,u*1.111,13.07,v*1.94,.161,timber);
   }
-  if(medic){
-    // Folded linen and stoppered medicine bottles on the aid counter.
-    roll(0.37,0.958,3.43,0.322,0.065,0xfff1ce);
-    roll(0.37,1.079,3.4,0.254,0.06,0xdac9ab);
-    for(const [x,h] of [[-0.16,0.217],[0.007,0.162]]){
-      box(x,0.811,3.421,0.117,h,0.112,0x366051);
-      box(x,0.812+h,3.421,0.062,0.067,0.062,0xa56836);
-      box(x,0.86,3.483,0.102,0.073,0.008,0xffedcb);
+  for(const s of sides){
+    for(const y of [3.26,6.62,9.81]) {
+      b(0,y,s*1.98,4.63,.2,.223,dark);
+      b(s*1.98,y,0,.22,.2,4.63,dark);
     }
-    box(-0.52,0.81,3.26,0.09,0.304,0.48,0x455f48);
-  }else{
-    // Travel journals, brass corners and tied field charts.
-    box(0.34,0.889,3.344,0.389,0.066,0.295,banner);
-    box(0.34,0.902,3.495,0.348,0.032,0.012,0xf6e1b1);
-    roll(0.27,1.004,3.433,0.45,0.051,0xf6d796);
-    box(0.265,0.956,3.427,0.047,0.11,0.122,oak);
-    box(-0.167,0.816,3.481,0.147,0.118,0.126,0x313639);
-    f.beam(-0.17,0.918,-0.063,1.188,side*3.48,0.026,0xffe4a5);
-    // Pins and parchment curls on the briefing board.
-    for(const x of [-2.49,-1.34]){
-      box(x,1.504,3.939,0.073,0.072,0.028,brass);
-      box(x,0.573,3.939,0.073,0.072,0.028,brass);
-    }
-    roll(-1.91,0.53,3.944,1.405,0.056,0xce9e5d);
-    // Parchment contours, tree symbols and a dotted overland route around the river.
-    for(const [x,y] of [[-2.47,1.286],[-2.355,1.314],[-2.186,0.674],[-2.072,0.651],[-1.39,1.034]]){
-      face([x-0.064,y,3.925],[x+0.064,y,3.925],[x,y+0.143,3.925],0x778156);
-      face([x,y+0.03,3.928],[x+0.064,y,3.928],[x,y+0.143,3.928],0x364e35);
-    }
-    for(let i=0;i<8;i++){
-      const x=-2.31+i*0.091,y=1.18+Math.sin(i*0.54)*0.138;
-      face([x,y,3.93],[x+0.058,y+0.01,3.93],[x,y+0.039,3.93],0x995835);
-    }
-    for (const x of [-1.709,-1.595,-1.481]) {
-      face([x-0.106,1.347,3.924],[x+0.103,1.347,3.924],[x,1.495,3.924],0x87623a);
-      face([x,1.347,3.925],[x+0.103,1.347,3.925],[x,1.495,3.925],0xbd9159);
-    }
-    f.beam(-2.319,0.637,-2.255,0.777,side*3.937,0.038,oak);
-    f.beam(-2.251,0.773,-2.199,0.71,side*3.937,0.024,oak);
-    f.beam(-2.251,0.773,-2.338,0.763,side*3.937,0.024,oak);
+    b(s*.37,-.51,-2.36,.119,11.53,.121,oak);
   }
+  for(let j=0;j<28;j++)b(0,j*.386,-2.36,.874,.085,.092,timber);
+  const count=8;
+  const e=(j:number,r:number,y:number):V3=>p(r*Math.sin((j+.5)*Math.PI/4),y,r*Math.cos((j+.5)*Math.PI/4));
+  for(let j=0;j<count;j++) {
+    // Hipped roof facets overhang a layered fascia; roof breaks at the lower third.
+    const angle=(j+1)*Math.PI/4, color=snow?0xdceaf6:shade(cloth,j%2?.72:.87);
+    const beam=(r:number,y:number,w:number,h:number,d:number,col:number|THREE.Color)=>
+      a.box(...p(Math.sin(angle)*r,y,Math.cos(angle)*r),w,h,d,col,0,angle+yaw);
+    beam(3.07,10.14,2.62,.332,.231,timber);
+    beam(3.08,11.17,2.66,.168,.236,trim);
+    beam(3.09,10.66,2.61,.083,.169,timber);
+    a.box(...e(j,3.293,10.76),.152,1.42,.152,dark,0,yaw+angle);
+    a.prim(UNIT.ico,...e(j,3.293,11.52),.23,.32,.23,trim);
+    beam(2.092,13.01,1.93,.213,.312,dark);
+    beam(1.948,11.065,1.72,1.376,.118,oak);
+    beam(1.922,12.194,1.46,.906,.121,glass);
+    beam(2.023,12.036,.088,1.426,.094,oak);
+    beam(2.055,12.129,1.69,.107,.108,timber);
+    const skin=[ [3.446,13.04],[2.43,13.46],[.174,15.27] ];
+    for(let i=0;i<2;i++) {
+      const [r,y]=skin[i], [R,Y]=skin[i+1];
+      quad(a,e(j,r,y),e(j+1,r,y),e(j+1,R,Y),e(j,R,Y),color);
+      const t=(j+.5)*Math.PI/4;
+      a.box(...e(j,(r+R)*.5,(y+Y)*.5),.122,.107,Math.hypot(r-R,Y-y)+.095,i?dark:timber,Math.atan2(Y-y,r-R),yaw+t);
+    }
+    beam(3.17,13.021,2.757,.133,.148,trim);
+  }
+  a.prim(UNIT.cyl,...p(0,10.114,0),6.711,.438,6.711,timber,0,yaw+Math.PI/8);
+  a.prim(UNIT.cyl,...p(0,12.98,0),6.633,.094,6.633,dark,0,yaw+Math.PI/8);
+  b(0,14.54,0,.12,3.02,.13,dark);
+  a.prim(UNIT.ico,...p(0,17.619,0),.289,.513,.289,trim);
+  f.banner(0,11.195,3.307,2.61,cloth);
+}
+
+/** Quartermaster's wicket on the mountain side, behind the medicine pavilion. */
+export function stockade(f:Frame,a:GeoAcc,cloth:number,yaw:number,height:(x:number,z:number)=>number) {
+  const {trim,timber}=palette(cloth);
+  for(let i=-86;i<=86;i++) {
+    const u=i*.482;
+    if(Math.abs(u)<2.41 || Math.abs(u)>20.5&&Math.abs(u)<24.7) continue;
+    const [x,z]=f.w(u,0), y=height(x,z), h=1.673+.452*Math.sin(i*.089)+hash2(i,1,91)*.29;
+    const col=shade(timber,.923+hash2(i,2,51)*.246);
+    a.box(x,y+(h-.71)/2,z,.468,h+.71,.396,col,0,yaw);
+    a.prim(UNIT.cone4,x,y+h+.263,z,.659,.571,.593,shade(col,1.26),0,yaw+Math.PI/4);
+    if(i%12===0) {
+      a.box(x,y+1.03,z,.58,2.628,.598,dark,0,yaw);
+      a.prim(UNIT.cone4,x,y+2.653,z,.821,.689,.821,col,0,yaw+Math.PI/4);
+      a.box(x,y+2.259,z,.61,.152,.61,trim,0,yaw);
+    }
+    if (i%4===0) for (const t of [.423,1.144]) {
+      const [px,pz]=f.w(u,.228);
+      a.box(px,y+t,pz,1.97,.177,.13,dark,0,yaw);
+    }
+  }
+  for (const t of sides) {
+    f.box(t*2.342,-.82,0,.48,5.14,.596,timber,false);
+    f.beam(t*2.342,2.88,t*1.19,4.02,0,.244,timber);
+    f.box(t*2.342,3.76,0,.533,.197,.712,trim,false);
+    lantern(f,t*2.342,2.15,.44,1.331);
+    f.box(t*2.342,2.71,.264,.153,.13,.718,dark,false);
+    f.banner(t*5.031,3.85,.396,1.49,cloth);
+    f.box(t*5.031,2.79,.302,.139,1.167,.157,timber,false);
+  }
+  f.box(0,3.943,0,6.21,.293,.871,timber,false);
+  f.prism(0,4.18,0,3.04,1.27,6.65,shade(cloth,.77),Math.PI/2);
+  f.banner(0,4.182,1.541,1.461,cloth);
+}
+
+export function hearth(a:GeoAcc,x:number,y:number,z:number) {
+  for(let i=0;i<11;i++) {
+    const u=i*2*Math.PI/11;
+    a.prim(UNIT.ico,x+.726*Math.sin(u),y+.114,z+.726*Math.cos(u),.599,.379,.47,i%2?0x7e6551:0x897059,0,u);
+  }
+  for(let i=0;i<5;i++)a.prim(UNIT.cyl6,x,y+.19,z,.172,1.074,.17,i%2?0x562718:0x362b24,.082*i,1.87*i,Math.PI/2);
+  a.prim(UNIT.ico,x,y+.22,z,.731,.165,.75,glass);
+}
+
+
+/** Supply racks with linen cases, bundles, spare tools and a travel chest. */
+export function stores(f:Frame,cloth:number) {
+  const {trim,timber}=palette(cloth);
+  for (const side of sides) {
+    const x=side*.614;
+    f.box(x,-.128,0,1.178,.889,.834,greenCase,true,MAT_WOOD);
+    f.box(x,.725,0,1.2,.123,.875,shade(oak,1.18),false);
+    for(const t of sides)f.box(x+.317*t,0,0,.089,.877,.916,dark,false);
+    f.box(x,.418,.456,.241,.244,.108,trim,false);
+    f.box(x,.499,.512,.138,.071,.034,dark,false);
+    f.box(side*1.138,-.24,-.329,.137,2.019,.147,timber,false);
+  }
+  f.box(0,1.517,-.348,2.51,.154,.21,dark,false);
+  for(let i=0;i<5;i++) {
+    const x=-.276+.275*i;
+    f.beam(x,.852,x+.114,1.87+(i%3)*.146,-.167,.081,i%2?oak:0xb9884b);
+    f.box(x+.09,1.682+(i%3)*.151,-.162,.097,.154,.107,trim,false);
+    if(i%2)f.box(x+.09,1.818+(i%3)*.145,-.162,.273,.115,.094,0x52473f,false);
+  }
+  for(let i=0;i<3;i++)f.box(-.79,.861+i*.147,.071,.772,.137,.68,i%2?cloth:0xfad59d,false);
+  lantern(f,.273,.929,.139,.992);
+}
+
+export function aidSign(f:Frame,a:GeoAcc) {
+  const green=0x205440, linen=0xffefcf;
+  const p=(x:number,y:number)=>at(f,x,y,0);
+  for(const t of sides) {
+    f.box(t*.536,-.097,0,.081,3.227,.08,oak,false);
+    f.box(t*.536,3.014,0,.114,.144,.112,brass,false);
+  }
+  f.box(0,2.921,0,1.35,.076,.079,dark,false);
+  for(const side of sides) {
+    const l=p(-.434,2.91),r=p(.434,2.91),u=p(.434,1.52),v=p(-.434,1.52),tip=p(0,1.148);
+    quad(a,l,side>0?v:r,u,side>0?r:v,linen);
+    tri(a,v,side>0?tip:u,side>0?u:tip,green);
+  }
+  f.box(0,1.882,0,.179,.712,.05,green,false);
+  f.box(0,2.166,0,.591,.171,.064,green,false);
 }

@@ -8,6 +8,8 @@ import { pass, vec3, vec4, texture } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { LOOK, makeSky, makeFog, grade } from './Look';
+import { daylight, shower, startHour } from './Daylight';
+import { cloudBanks } from './Clouds';
 import { WOODLAND } from './creatures/Culture';
 
 interface QualityDef { shadow: number; shadowR: number; fogNear: number; fogFar: number; grass: boolean; pxCap: number; particles: number; /** post-processing tier: 0 none, 1 colour grade, 2 + bloom, 3 + ambient occlusion */ post: number; detail: boolean; clouds: boolean; water: boolean;
@@ -15,20 +17,14 @@ interface QualityDef { shadow: number; shadowR: number; fogNear: number; fogFar:
   veg: VegRanges; }
 export const QUALITY: Record<Quality, QualityDef> = {
   low: { shadow: 0, shadowR: 0, fogNear: 80, fogFar: 320, grass: false, pxCap: 1, particles: 0.5, post: 0, detail: false, clouds: false, water: false, veg: { near: 20, mid: 60, grassNear: 15, grassKeep: 0.25 } },
-  medium: { shadow: 1024, shadowR: 55, fogNear: 100, fogFar: 420, grass: false, pxCap: 1.25, particles: 0.8, post: 1, detail: true, clouds: true, water: true, veg: { near: 30, mid: 90, grassNear: 20, grassKeep: 0.3 } },
+  medium: { shadow: 1024, shadowR: 55, fogNear: 100, fogFar: 450, grass: true, pxCap: 1.25, particles: 0.8, post: 1, detail: true, clouds: true, water: true, veg: { near: 30, mid: 90, grassNear: 20, grassKeep: 0.3 } },
   high: { shadow: 2048, shadowR: 70, fogNear: 120, fogFar: 520, grass: true, pxCap: 1.5, particles: 1, post: 2, detail: true, clouds: true, water: true, veg: { near: 40, mid: 120, grassNear: 28, grassKeep: 0.4 } },
   ultra: { shadow: 4096, shadowR: 90, fogNear: 140, fogFar: 640, grass: true, pxCap: 2, particles: 1, post: 3, detail: true, clouds: true, water: true, veg: { near: 55, mid: 160, grassNear: 38, grassKeep: 0.5 } },
 };
 
 const HORIZON = 0xc9d8dc;
 
-interface TimeDef { dir: [number, number, number]; sun: number; sunI: number; sky: number; ground: number; hemiI: number; hor: number; mid: number; zen: number; exp: number; cloud: number; fog: number; }
-const TIMES: Record<TimeOfDay, TimeDef> = {
-  morning: { dir: [0.72, 0.36, 0.42], sun: 0xffd6a6, sunI: 2.2, sky: 0xc6d4ea, ground: 0x6b6248, hemiI: 1.0, hor: 0xe9d6c2, mid: 0xa6c4de, zen: 0x5a8cc4, exp: 1.02, cloud: 0xfff0e0, fog: 1 },
-  afternoon: { dir: [-0.69, 0.51, 0.51], sun: 0xffdeac, sunI: 3.18, sky: 0xb6cffe, ground: 0x936345, hemiI: 1.27, hor: HORIZON, mid: 0x6897cb, zen: 0x355693, exp: 1.04, cloud: 0xffebd6, fog: 1 },
-  sunset: { dir: [-0.82, 0.17, 0.28], sun: 0xffb476, sunI: 2.05, sky: 0xadc1ee, ground: 0x6b5552, hemiI: 1.12, hor: 0xf8bd92, mid: 0x988db7, zen: 0x364f84, exp: 1.05, cloud: 0xffc4a2, fog: 1 },
-  night: { dir: [0.42, 0.72, -0.38], sun: 0xc1cee9, sunI: 1.12, sky: 0x8399bb, ground: 0x414d60, hemiI: 1.47, hor: 0x334563, mid: 0x17243f, zen: 0x090d21, exp: 1.24, cloud: 0x354564, fog: 0.75 },
-};
+
 const RAIN_N = 700;
 
 /** Owns the Three.js WebGPU renderer (WebGL 2 fallback), scene, lighting, sky and performance scaling. */
@@ -47,7 +43,7 @@ export class GameRenderer {
   }
   renderer!: THREE.WebGPURenderer;
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(75, 1, 0.07, 1400);
+  camera = new THREE.PerspectiveCamera(75, 1, 0.07, 2600);
   sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
   hemi = new THREE.HemisphereLight(0xc4dcf5, 0x6b6248, 1.15);
   /** soft light from the far side of the sun so shaded faces keep their form */
@@ -68,6 +64,13 @@ export class GameRenderer {
   grass: THREE.Object3D[] = [];
   particleScale = 1;
   private sky!: THREE.Mesh;
+  private clouds!: THREE.Mesh;
+  private weatherSeconds = 0;
+  private previousFlash = 0;
+  private cloudAngle = 0;
+  hour = 16.5;
+  /** Fixed intensity for the environment inspector. */
+  rainfall: number | null = null;
   private frames = 0;
   private acc = 0;
   private slowT = 0;
@@ -156,7 +159,8 @@ export class GameRenderer {
     scene.add(this.fill);
     scene.add(this.fill.target);
     this.sky = makeSky();
-    scene.add(this.sky);
+    this.clouds=cloudBanks();
+    scene.add(this.sky,this.clouds);
     scene.fogNode = makeFog();
 
     this.rain = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0xc4d2da, transparent: true, opacity: 0.42, fog: false, depthWrite: false }), RAIN_N);
@@ -177,16 +181,18 @@ export class GameRenderer {
   get q() { return QUALITY[this.settings.data.quality]; }
 
   /** Relight the scene for a time of day and weather. */
-  setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number; snow?: number } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false) {
-    const key = [time,weather,look.sun,look.sky,look.fog,look.exposure,precip,look.snow].join('/');
+  setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number; snow?: number } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false, hour = startHour[time]) {
+    this.hour = hour;
+    const key = [time,Math.round(hour*120),weather,look.sun,look.sky,look.fog,look.exposure,precip,look.snow].join('/');
     if (key === this.envKey) return;
     this.envKey = key;
-    const T = TIMES[time], night = time === 'night';
+    const T = daylight(hour), night = T.night;
+    const wet = weather === 'rain' && precip === 'rain';
     const hor = new THREE.Color(T.hor), mid = new THREE.Color(T.mid), zen = new THREE.Color(T.zen), cloud = new THREE.Color(T.cloud);
     let sunI = T.sunI, hemiI = T.hemiI;
     this.fogNearMul = 1; this.fogFarMul = T.fog;
     if (weather !== 'clear') {
-      const grey = new THREE.Color(night ? 0x1a2028 : weather === 'rain' ? 0x8b9499 : weather === 'fog' ? 0xc0c7c8 : 0xa9b1b5);
+      const grey = new THREE.Color(weather === 'rain' ? (precip==='dust'?0xcd9f70:0x7a899b) : weather === 'fog' ? 0xc0c7c8 : 0x9fabbb).lerp(new THREE.Color(0x1a2028),night);
       hor.lerp(grey, 0.75); mid.lerp(grey, 0.72); zen.lerp(grey.clone().multiplyScalar(0.67), 0.75);
       cloud.lerp(grey.clone().multiplyScalar(0.8), 0.7);
       sunI *= weather === 'overcast' ? 0.5 : 0.36; hemiI *= weather === 'rain' ? 1.0 : 1.12;
@@ -197,33 +203,47 @@ export class GameRenderer {
     this.sunDir.set(T.dir[0], T.dir[1], T.dir[2]).normalize();
     const sunCol = new THREE.Color(T.sun).multiply(new THREE.Color(look.sun));
     // woodland look (docs/ART_DIRECTION.md §12): warmer sun, so the cool sky fill reads as blue-violet shade
-    if (WOODLAND && !night) sunCol.multiply(new THREE.Color(1.0, 0.93, 0.8)).multiplyScalar(1.06);
+    if (WOODLAND) sunCol.multiply(new THREE.Color(1.07, .975, .90).lerp(new THREE.Color(1,1,1),night));
     hor.multiply(new THREE.Color(look.sky)); mid.multiply(new THREE.Color(look.sky));
     this.fogFarMul *= look.fog;
     const clear = weather === 'clear';
     const E = this.env;
     E.c = [[this.sun.color, sunCol], [this.hemi.color, new THREE.Color(T.sky).multiply(new THREE.Color(look.sky))], [this.hemi.groundColor, new THREE.Color(T.ground).lerp(new THREE.Color(T.sky), 0.25)],
       [LOOK.hor.value, hor], [LOOK.mid.value, mid], [LOOK.zen.value, zen], [LOOK.fogCol.value, hor.clone()], [this.scene.background as THREE.Color, hor.clone()],
-      [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloud.clone().multiplyScalar(night ? 0.5 : 0.59).lerp(mid, 0.45)],
-      [LOOK.sunCol.value, night ? new THREE.Color(0xdfe8ff).multiplyScalar(0.55) : sunCol.clone()],
-      [this.fill.color, night ? new THREE.Color(0x6f86b8) : WOODLAND ? new THREE.Color(T.sky).lerp(new THREE.Color(0x8f9ad0), 0.45) : new THREE.Color(T.sky).lerp(new THREE.Color(0xffffff), 0.3)],
-      [LOOK.tint.value, new THREE.Color(time === 'sunset' ? 0xfff7f3 : night ? 0xf4f7ff : time === 'morning' ? 0xfff8f0 : 0xffffff)]];
-    E.n = [[this.sun, 'intensity', sunI], [this.hemi, 'intensity', hemiI * (night ? 1.3 : clear ? 1.3 : 1.75)], [this.fill, 'intensity', (night ? 0.7 : 0.55) * (clear ? 1 : 0.7)],
-      [LOOK.cover, 'value', clear ? (time === 'sunset' ? 0.5 : 0.4) : weather === 'overcast' ? 0.86 : 1], [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? 0.25 : 0],
-      [LOOK.stars, 'value', night && clear ? 1 : 0], [LOOK.wind, 'value', weather === 'rain' ? 2.1 : weather === 'overcast' ? 1.4 : weather === 'fog' ? 0.5 : 1], [LOOK.wet, 'value', weather === 'rain' && precip !== 'snow' ? 1 : 0],
-      [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' ? 1 : look.snow ?? 0.55) : 0],
-      [LOOK.fogHeight, 'value', weather === 'fog' ? 0.35 : night ? 0.72 : 0.93], [LOOK.sat, 'value', night ? 0.89 : clear ? 1.07 : 0.94], [LOOK.contrast, 'value', night ? 1.0 : 1.05],
-      [this.renderer as unknown as { value: number }, 'toneMappingExposure', T.exp * look.exposure * (night ? 1.25 : 1)]];
+      [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloud.clone().multiplyScalar(.53).lerp(mid, .53)],
+      [LOOK.sunCol.value, sunCol.clone().multiplyScalar(1-night*.46)],
+      [this.fill.color, new THREE.Color(T.sky).lerp(new THREE.Color(0x998ccd), .32).lerp(new THREE.Color(0x7487cf),night)],
+      [LOOK.tint.value, new THREE.Color(0xfffbf6).lerp(new THREE.Color(0xdaeaff),night)]];
+    E.n = [[this.sun, 'intensity', sunI], [this.hemi, 'intensity', hemiI * (clear ? 1.32 : 1.73)],
+      [this.fill, 'intensity', (.68-night*.35)*(clear ? 1 : .72)],
+      [LOOK.cover, 'value', clear ? .38 : weather === 'overcast' ? .86 : 1],
+      [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? .25 : 0],
+      [LOOK.stars, 'value', clear ? night : 0], [LOOK.night,'value',night],
+      [LOOK.wind, 'value', weather === 'rain' ? 2.1 : weather === 'overcast' ? 1.4 : weather === 'fog' ? .5 : 1],
+      [LOOK.wet, 'value', wet ? 1 : 0], [LOOK.ice,'value',precip==='snow' ? .67 : 0],
+      [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' ? 1 : look.snow ?? .55) : 0],
+      [LOOK.fogHeight, 'value', weather === 'fog' ? .22 : weather === 'rain' ? .47 : .98],
+      [LOOK.sat, 'value', (clear ? 1.08 : .96)-night*.14], [LOOK.contrast, 'value',1.045-night*.07],
+      [this.renderer as unknown as { value: number }, 'toneMappingExposure', T.exp * look.exposure]];
     LOOK.sunDir.value.copy(this.sunDir);
-    if (this.envSnap || !ease) { this.easeEnv(1); this.envSnap = false; }
-    this.ambientK = (night ? 0.4 : time === 'sunset' ? 0.8 : 1) * (weather === 'clear' ? 1 : 0.85);
+    if (this.envSnap || !ease) { this.easeEnv(1); this.previousFlash=0; this.envSnap = false; }
+    this.ambientK = (1-night*.6) * (weather === 'clear' ? 1 : 0.85);
+    if(!this.raining) this.weatherSeconds=0;
     this.raining = weather === 'rain';
-    this.snowing = this.raining && precip === 'snow';
-    this.dusty = precip === 'dust' && this.raining;
+    // A shower can take a few seconds to fade out. Keep its regional particle type.
+    this.snowing = (this.raining || (ease && this.rainK>.03)) && precip === 'snow';
+    this.dusty = (this.raining || (ease && this.rainK>.03)) && precip === 'dust';
     (this.rain.material as THREE.MeshBasicMaterial).color.set(this.snowing ? 0xffffff : this.dusty ? 0xd9c08a : 0xc4d2da);
     if (!ease) this.rainK = this.raining ? 1 : 0;
     this.easing = ease;
-    this.applyQuality();
+    this.updateFog();
+  }
+
+  private updateFog() {
+    const q = this.q, fog = this.scene.fog as THREE.Fog;
+    this.fogT.near = q.fogNear * this.fogNearMul;
+    this.fogT.far = q.fogFar * this.fogFarMul;
+    if (!this.easing) { fog.near = this.fogT.near; fog.far = this.fogT.far; }
   }
 
   private easeEnv(k: number) {
@@ -280,9 +300,7 @@ export class GameRenderer {
     LOOK.cloudsOn.value = f.clouds ? 1 : 0;
     LOOK.waterAnim.value = f.water ? 1 : 0;
     this.pipeDirty = true;
-    const fog = this.scene.fog as THREE.Fog;
-    this.fogT.near = q.fogNear * this.fogNearMul; this.fogT.far = q.fogFar * this.fogFarMul;
-    if (!this.easing) { fog.near = this.fogT.near; fog.far = this.fogT.far; }
+    this.updateFog();
     const want = q.shadow > 0;
     if (this.sun.castShadow !== want || (want && this.sun.shadow.mapSize.x !== q.shadow)) {
       this.sun.castShadow = want;
@@ -351,6 +369,10 @@ export class GameRenderer {
     }
     const cp = this.camera.position;
     this.sky.position.copy(cp);
+    this.clouds.visible=this.fx.clouds;
+    this.clouds.position.copy(cp);
+    this.clouds.rotation.y=(this.cloudAngle+=dt*.0024*LOOK.wind.value);
+    this.hemi.intensity-=this.previousFlash;
     this.easeEnv(1 - Math.exp(-rawDt * (this.easing ? 0.3 : 1.4)));
     const fg = this.scene.fog as THREE.Fog;
     if (this.easing) {
@@ -359,13 +381,21 @@ export class GameRenderer {
     }
     this.rainK += ((this.raining ? 1 : 0) - this.rainK) * (this.easing ? 1 - Math.exp(-rawDt * 0.35) : 1);
     this.rain.visible = this.rainK > 0.03;
-    (this.rain.material as THREE.MeshBasicMaterial).opacity = (this.snowing ? 0.85 : 0.42) * this.rainK;
+    if (!this.rain.visible && !this.raining) this.snowing=this.dusty=false;
+    if (this.rain.visible) this.weatherSeconds+=dt;
+    const wx=shower(this.weatherSeconds,!this.snowing&&!this.dusty);
+    const strength=this.rainfall ?? wx.strength;
+    LOOK.storm.value=this.rainK*(this.rainfall===null ? wx.storm : strength);
+    this.previousFlash=LOOK.lightning.value=this.settings.data.reducedMotion ? 0 : wx.flash*this.rainK*.58;
+    this.hemi.intensity+=this.previousFlash;
+    (this.rain.material as THREE.MeshBasicMaterial).opacity = (this.snowing ? .88 : .48) * this.rainK;
+    this.rain.count = Math.floor(RAIN_N * this.particleScale * (.2+.8*strength));
     LOOK.fogNear.value = fg.near; LOOK.fogFar.value = fg.far;
     this.fill.position.set(cp.x - this.sunDir.x * 100, cp.y + 60, cp.z - this.sunDir.z * 100);
     this.fill.target.position.copy(cp);
     if (this.rain.visible) {
       const o = this.rainOff, snow = this.snowing, dust = this.dusty, fall = (snow ? 4.5 : dust ? 1.5 : 30) * dt;
-      for (let i = 0; i < RAIN_N; i++) {
+      for (let i = 0; i < this.rain.count; i++) {
         const k = i * 3;
         o[k + 1] -= fall;
         if (dust) { o[k] += (16 + (i % 7)) * dt; if (o[k] > 22) o[k] -= 44; }
@@ -393,7 +423,7 @@ export class GameRenderer {
         this.sun.shadow.needsUpdate = true;
       }
     } else {
-      this.sun.position.copy(this.sunDir).multiplyScalar(200);
+      this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 200);
     }
   }
 

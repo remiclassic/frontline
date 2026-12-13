@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
+import type { CoverField } from './CoverField';
 
 /**
  * Per-instance levels of detail for the woodland vegetation (Phase 7B §9).
  *
- * Each 160 m vegetation sector keeps its instances (matrix, colour, position) once, and one InstancedMesh per level.
+ * Each tree sector keeps its instances (matrix, colour, position) once, and one InstancedMesh per level.
  * As the camera moves, every instance is written into the mesh of the level its distance calls for:
  *  - trees: full model near, a simpler model at mid range, a silhouette in the distance; the distant level casts no
  *    shadow (it lies outside the shadow map's reach anyway, and skipping it keeps it out of the shadow pass's work);
@@ -17,6 +18,8 @@ export interface VegLevels {
   geos: THREE.BufferGeometry[];
   shadow: boolean[];
   grass: boolean;
+  /** Offset the switch distances per tree so a grove never changes as a unit. */
+  stagger?: boolean;
 }
 interface Group {
   levels: VegLevels; n: number;
@@ -33,6 +36,7 @@ export interface VegRanges { near: number; mid: number; grassNear: number; grass
 
 export class VegLod {
   groups: Group[] = [];
+  cover: CoverField[] = [];
   /** every mesh made here that holds ground cover (the quality's ground-cover switch and range apply to them) */
   grassMeshes: THREE.InstancedMesh[] = [];
   r: VegRanges = { near: 40, mid: 120, grassNear: 25, grassKeep: 0.4 };
@@ -44,24 +48,28 @@ export class VegLod {
   add(levels: VegLevels, mats: Float32Array, cols: Float32Array, mat: THREE.Material, receive: boolean): THREE.InstancedMesh[] {
     const n = mats.length / 16, xz = new Float32Array(n * 2), keep = new Float32Array(n);
     const c = new THREE.Vector3(), box = new THREE.Box3();
-    let maxS = 1;
+    let maxS = 1, radius = 0;
+    for (const g of levels.geos) {
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      radius=Math.max(radius,g.boundingSphere!.radius+g.boundingSphere!.center.length());
+    }
     for (let i = 0; i < n; i++) {
       const x = mats[i * 16 + 12], y = mats[i * 16 + 13], z = mats[i * 16 + 14];
       xz[i * 2] = x; xz[i * 2 + 1] = z;
       box.expandByPoint(c.set(x, y, z));
-      maxS = Math.max(maxS, Math.hypot(mats[i * 16 + 4], mats[i * 16 + 5], mats[i * 16 + 6]));
+      for(let j=i*16;j<i*16+12;j+=4) maxS=Math.max(maxS,Math.hypot(mats[j],mats[j+1],mats[j+2]));
       // a stable share for thinning: a hash of the position, not the order instances were placed in
       const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
       keep[i] = h - Math.floor(h);
     }
     const sphere = box.getBoundingSphere(new THREE.Sphere());
-    sphere.radius += maxS * 8;
+    sphere.radius += maxS * radius + 0.6; // include branch sway
     const meshes = levels.geos.map((g, l) => {
       const m = new THREE.InstancedMesh(g, mat, n);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       m.count = 0;
       m.castShadow = levels.shadow[l];
-      m.receiveShadow = receive;
+      m.receiveShadow = receive && l<2;
       m.matrixAutoUpdate = false;
       m.boundingSphere = sphere.clone();
       m.userData.vegLevel = l;
@@ -77,11 +85,15 @@ export class VegLod {
     const nr = { near: r.near * k, mid: r.mid * k, grassNear: r.grassNear * k, grassKeep: r.grassKeep * (touch ? 0.6 : 1) };
     if (nr.near === this.r.near && nr.mid === this.r.mid && nr.grassNear === this.r.grassNear && nr.grassKeep === this.r.grassKeep) return;
     this.r = nr;
+    this.t = 0;
+    for (const field of this.cover) field.invalidate();
     for (const g of this.groups) { g.uniform = -2; g.stale = true; }
   }
 
   private level(g: Group, i: number, cx: number, cz: number): number {
-    const d = Math.hypot(g.xz[i * 2] - cx, g.xz[i * 2 + 1] - cz);
+    const d = g.levels.stagger ?
+      Math.hypot(g.xz[i * 2] - cx, g.xz[i * 2 + 1] - cz, g.mats[i*16+13]+4-this.last.y) * (0.93+g.keep[i]*0.14) :
+      Math.hypot(g.xz[i * 2] - cx, g.xz[i * 2 + 1] - cz);
     if (g.levels.grass) return d < this.r.grassNear ? 0 : g.keep[i] < this.r.grassKeep ? 1 : -1;
     return d < this.r.near ? 0 : d < this.r.mid ? 1 : 2;
   }
@@ -95,14 +107,15 @@ export class VegLod {
     if (moved || force) this.last.copy(cam);
     const cx = this.last.x, cz = this.last.z;
     this.written = 0;
+    for (const field of this.cover) this.written+=field.update(this.last,this.r,moved||force);
     for (const g of this.groups) {
       const shown = g.meshes[0].visible;
       if (!shown && !force) { g.stale = true; continue; }
       if (!moved && !g.stale && !force) continue;
       g.stale = false;
       // the whole sector at one level? (its nearest and farthest points fall in the same band)
-      const dc = Math.hypot(g.sphere.center.x - cx, g.sphere.center.z - cz);
-      const lo = Math.max(0, dc - g.sphere.radius), hi = dc + g.sphere.radius;
+      const dc = g.levels.stagger ? this.last.distanceTo(g.sphere.center) : Math.hypot(g.sphere.center.x - cx, g.sphere.center.z - cz);
+      const lo = Math.max(0, dc - g.sphere.radius)*(g.levels.stagger?0.93:1), hi = (dc + g.sphere.radius)*(g.levels.stagger?1.07:1);
       const band = (d: number) => (g.levels.grass ? (d < this.r.grassNear ? 0 : 1) : d < this.r.near ? 0 : d < this.r.mid ? 1 : 2);
       const uni = !g.levels.grass && band(lo) === band(hi) ? band(lo) : -1;
       if (uni >= 0 && g.uniform === uni) continue;

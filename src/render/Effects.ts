@@ -51,7 +51,6 @@ export class Effects {
   private bm: THREE.InstancedMesh;
   private bi = 0;
   private dirt = 0xa8946a; private dirt2 = 0x8f8163;
-  private night = false;
 
   constructor(private scene: THREE.Scene, private gr: GameRenderer, public smokers: Smoker[]) {
     this.pm = new THREE.InstancedMesh(UNIT.ico, new THREE.MeshBasicMaterial({ color: 0xffffff }), MAXP);
@@ -85,7 +84,6 @@ export class Effects {
     // kicked-up ground matches the map: snow, sand or soil
     const pr = MAP.weather.precip;
     this.dirt = pr === 'snow' ? 0xe8eef2 : pr === 'dust' ? 0xd2ba8c : 0xa8946a; this.dirt2 = pr === 'snow' ? 0xcfd8de : pr === 'dust' ? 0xb9a37a : 0x8f8163;
-    this.night = m.battle.time === 'night';
     // Short, local cues share the existing bounded particle batch. Keep the
     // centre clear and never disclose distant events through an effect.
     m.ev.on('revive',({target}:{target:Soldier})=>{
@@ -273,6 +271,10 @@ export class Effects {
       for (const sm of this.smokers) {
         if (this.far(sm.x, sm.z, sm.kind === 'steam' ? 700 : 330)) continue;
         if (sm.kind === 'steam') { if (Math.random() < 0.5) this.spawn(sm.x + rnd(6), sm.y, sm.z + rnd(6), 1.2 + rnd(0.5), 2.2, 0.4, 9, 7, 22, 0xe8e8e4, 0xd6d8da, -0.08, 0.2); }
+        else if (sm.kind === 'chimney') {
+          if (Math.abs(sm.x-cam.position.x)+Math.abs(sm.z-cam.position.z)<195 && this.gr.q.detail)
+            this.spawn(sm.x, sm.y, sm.z, .45, 1.24, .24, 4.8, .3, 2.55, 0xa39a92, 0xe4dbcf, -.03, .14);
+        }
         else if (sm.kind === 'stack') this.spawn(sm.x + rnd(0.4), sm.y, sm.z + rnd(0.4), 1.6 + rnd(0.3), 2.6, 0.5, 7, 1.6, 7, 0x6f6c68, 0xb4b6b6, -0.12, 0.25);
         else {
           this.spawn(sm.x + rnd(0.5), sm.y, sm.z + rnd(0.5), 0.9 + rnd(0.3), 1.9, 0.3, 4, 0.7, 3.4, 0x2f2c29, 0x77736e, -0.15, 0.3);

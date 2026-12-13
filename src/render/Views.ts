@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { LOOK } from './Look';
 import { damp, smoothstep } from '../core/math';
 import { TEAMS, type ClassId, type TeamDef } from '../config';
 import { GeoAcc, UNIT, sharedMat, recolor, release } from '../world/Geo';
@@ -651,7 +652,6 @@ export class EntityViews {
 
   private reviving = new Set<Soldier>();
   private crowded = false;
-  private night = false;
   private rigIn = { dt: 0, t: 0, lie: 0, prone: 0, crouch: 0, move: 0, kick: 0, reviving: false, ground: (x: number, z: number) => this.m.terrain.heightAt(x, z) };
 
   /** unfinished structures: they rise out of the ground as they are built */
@@ -675,7 +675,6 @@ export class EntityViews {
   update(dt: number, cam: THREE.Camera) {
     const m = this.m;
     for (const [st, mesh] of this.frames) mesh.scale.y = 0.2 + 0.8 * st.progress;
-    this.night = m.battle.time === 'night';
     this.t += dt;
     const cx = cam.position.x, cz = cam.position.z;
     // Decorative birds never join the collision or decision systems.
@@ -813,7 +812,7 @@ export class EntityViews {
           t.position.z=(t.position.y>0.5?-1:1)*(((run+.225)%.45+.45)%.45-.225);
         }
       }
-      if (vv.lamps) vv.lamps.visible = v.alive && (v.lights ?? this.night) && v.occupied;
+      if (vv.lamps) vv.lamps.visible = v.alive && (v.lights ?? LOOK.night.value > .55) && v.occupied;
       for (const door of vv.doors) door.rotation.y = Math.sign(door.position.x)*Math.sin(v.doorT*Math.PI/1.2);
       for (let i=0; i<vv.loads.length; i++) vv.loads[i].visible = v.cargo > i*v.cargoCap/3;
       if (vv.propeller) vv.propeller.rotation.z=v.rotor*(v.variant==='airship'?0.35:1);
@@ -854,7 +853,6 @@ export class EntityViews {
       if (o.owner < 0 && k >= 0.05) f.mat.color.lerp(new THREE.Color(0xd8d8d8), 0.45);
       f.mesh.position.y = f.baseY + 2.6 + 4.6 * (o.owner >= 0 ? 1 : k);
       f.mesh.rotation.y = Math.sin(this.t * 2.2 + i) * 0.22;
-      f.mesh.scale.x = 2.2 + Math.sin(this.t * 5 + i * 2) * 0.08;
     }
     this.batch?.sync();
   }

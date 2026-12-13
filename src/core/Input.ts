@@ -37,6 +37,8 @@ export class Input {
   padActive = false;
   /** phone / tablet: on-screen controls stand in for the keyboard and mouse, and "capturing" needs no pointer lock */
   touchMode = false;
+  /** Camp movement and gamepad look work before mouse capture. */
+  exploring = false;
   /** the battle has the controls (the touch equivalent of a pointer lock) */
   touchLock = false;
   /** analogue movement from the on-screen stick: x right, y forward, each −1..1 */
@@ -53,7 +55,7 @@ export class Input {
       const photoControl=target?.closest?.('#photoMode');
       const cameraKey=photoControl && /^(Key[WASDQE]|ShiftLeft|Escape)$/.test(e.code);
       // Keep native traversal, activation and slider keys in menus, including replay.
-      if(!this.active && !this.capture && (e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow')))return;
+      if(!this.active && !this.capture && (!this.exploring || target?.closest?.('button,input,select') || e.code==='Tab') && (e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow')))return;
       if (e.code === 'Tab' || e.code === 'F3' || e.code === 'Space' || e.code.startsWith('Arrow') || ((e.ctrlKey || e.altKey || e.code === 'AltLeft') && this.active)) e.preventDefault();
       if (target?.tagName === 'INPUT' && !cameraKey) return;
       if(cameraKey)e.preventDefault();
@@ -180,7 +182,7 @@ export class Input {
       const lx = dz(gp.axes[0] ?? 0), ly = dz(gp.axes[1] ?? 0), rx = dz(gp.axes[2] ?? 0), ry = dz(gp.axes[3] ?? 0);
       if (ly < -0.35) held.add('KeyW'); if (ly > 0.35) held.add('KeyS');
       if (lx < -0.35) held.add('KeyA'); if (lx > 0.35) held.add('KeyD');
-      if (this.active) { this.mouseDX += rx * Math.abs(rx) * 1500 * this.padSens * dt; this.mouseDY += ry * Math.abs(ry) * 1100 * this.padSens * dt; }
+      if (this.active || this.exploring) { this.mouseDX += rx * Math.abs(rx) * 1500 * this.padSens * dt; this.mouseDY += ry * Math.abs(ry) * 1100 * this.padSens * dt; }
       gp.buttons.forEach((b, i) => { if (b.pressed && PAD[i]) held.add(PAD[i]); });
       fire = (gp.buttons[7]?.value ?? 0) > 0.3; aim = (gp.buttons[6]?.value ?? 0) > 0.3;
       if (gp.buttons[9]?.pressed && !this.padHeld.has('Escape')) this.onKey('Escape');
@@ -193,7 +195,7 @@ export class Input {
     for (const c of held) if (!this.padHeld.has(c)) { this.keys.add(c); if (c !== 'Escape') { this.pressed.add(c); this.onKey(c); } }
     for (const c of this.padHeld) if (!held.has(c)) { this.keys.delete(c); this.released.add(c); }
     this.padHeld = held;
-    if (this.active) {
+    if (this.active || this.exploring) {
       if (fire !== this.padBtn[0]) { this.buttons[0] = fire; if (fire) this.btnPressed[0] = true; }
       if (aim !== this.padBtn[1]) { this.buttons[2] = aim; if (aim) this.btnPressed[2] = true; }
     }

@@ -1,0 +1,192 @@
+import * as T from 'three/webgpu';
+import type { Game } from '../Game';
+import type { ClassId } from '../config';
+import type { Look } from '../core/Career';
+import { CharacterRig } from '../render/creatures/CharacterRig';
+import { ViewModel } from '../render/ViewModel';
+import type { Item } from '../render/viewmodel/Poses';
+import { Soldier } from '../sim/Soldier';
+import { GeoAcc, release, sharedMat, UNIT } from '../world/Geo';
+
+export type Exhibit = { cls: ClassId, look: Look, item?: Item, vehicle?: T.Object3D };
+
+/** A separate lens in the game's foreground pass. No player camera changes,
+ * additional WebGL context or GPU-to-CPU frame copies. */
+export class Turntable {
+  private readonly view: ViewModel;
+  private readonly model = new T.Group();
+  private readonly canvas = document.createElement('canvas');
+  private readonly backdrop = new T.CanvasTexture(this.canvas);
+  private readonly platform: T.Mesh;
+  private rig?: CharacterRig;
+  private s?: Soldier;
+  private elapsed = 0;
+  private width = 1;
+  private height = 1;
+  private layout = '';
+  private target?: HTMLElement;
+  private drag = 0;
+  private placement = 0;
+  private pitch = 0;
+  yaw = 0;
+  spinning = false;
+
+  constructor(private game: Game, spec: Exhibit) {
+    const {gr} = game;
+    const vm = this.view = new ViewModel(gr.camera,0,spec.look,game.settings);
+    vm.root.visible = true;
+    vm.mount.visible = false;
+    for (const arm of vm.arms) arm.group.visible = false;
+    const {scene, camera} = vm.layer;
+    camera.far = 50;
+    camera.fov = 28;
+    this.backdrop.colorSpace = T.SRGBColorSpace;
+    scene.background = this.backdrop;
+    // Keep dye previews readable even at midnight or in rain.
+    scene.remove(vm.layer.key, vm.layer.sky, vm.layer.rim);
+    const key = new T.DirectionalLight(0xffe3be,3.2);
+    const rim = new T.DirectionalLight(0xffc578,4);
+    const fill = new T.DirectionalLight(0xbacff8,1.25);
+    key.position.set(-.87,1.1,1.5);
+    rim.position.set(.46,.58,-1);
+    fill.position.set(1,.5,.3);
+    scene.add(key,rim,fill,new T.HemisphereLight(0xf4efe4,0xc2a482,1.43),this.model);
+
+    let object: T.Object3D;
+    if (spec.vehicle) {
+      object = spec.vehicle.clone();
+      object.position.set(0,0,0);
+      object.rotation.set(0,0,0);
+      this.yaw = Math.PI - .86;
+      this.pitch = .27;
+    } else if (spec.item) {
+      object = vm.models[spec.item].mesh.clone();
+      object.visible = true;
+      this.yaw = Math.PI/2 - .16;
+      this.pitch = .19;
+    } else {
+      const s = this.s = new Soldier(1,'',0,spec.cls);
+      s.state = 'alive';
+      this.rig = new CharacterRig(s,spec.look,'nwc');
+      this.pose(.016);
+      object = this.rig.root;
+      this.yaw = Math.PI + .23;
+      this.pitch = .11;
+    }
+    object.updateMatrixWorld(true);
+    const bounds = new T.Box3(), box = new T.Box3();
+    object.traverseVisible(part => {
+      if (!(part instanceof T.Mesh)) return;
+      const g = part.geometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      if (g.boundingBox) bounds.union(box.copy(g.boundingBox).applyMatrix4(part.matrixWorld));
+    });
+    const size = bounds.getSize(new T.Vector3());
+    const diameter = Math.hypot(size.x,size.z);
+    const scale = 2 / Math.max(size.y,diameter,.01);
+    object.position.sub(bounds.getCenter(new T.Vector3()));
+    this.model.add(object);
+    this.model.scale.setScalar(scale);
+    this.height = scale * size.y;
+    this.width = scale * diameter;
+    this.placement = spec.item ? -.42 : -this.height/2;
+    const radius = this.rig ? .76 : 1.08;
+    const a = new GeoAcc();
+    for (const [y,w,h,col] of [[-.07,1,.14,0x302b25],[-.015,1.01,.022,0xcb9142],[-.126,1.01,.016,0xa86a2e],[0,.97,.014,0x625038],[.006,.94,.014,0x332e2b]]) {
+      a.prim(UNIT.cyl16,0,y,0,radius*w*2,h,radius*w*2,col);
+    }
+    for (let i=0; i<32; i++) {
+      const angle = i * Math.PI / 16;
+      a.box(Math.sin(angle)*radius*.89,.014,Math.cos(angle)*radius*.89,.012,.004,i%4?.04:.097,0xd89f51,0,angle);
+    }
+    this.platform = new T.Mesh(a.build(),sharedMat);
+    this.platform.position.y = this.placement;
+    scene.add(this.platform);
+    // Balance the visual centre of the figure and plinth inside the lens.
+    const lift = this.rig ? .145 : .11;
+    this.model.position.y = lift;
+    this.platform.position.y += lift;
+    this.height = Math.max(this.height, this.rig ? 0 : 1.28) + .35;
+    this.width = Math.max(this.width,radius*2);
+    gr.viewmodel = vm;
+  }
+
+  private pose(dt: number) {
+    if (!this.s || !this.rig) return;
+    this.elapsed += dt;
+    this.rig.update(this.s,{dt,t:this.elapsed,lie:0,prone:0,crouch:0,move:0,kick:0,reviving:false,ground:()=>0});
+    this.rig.showcase(this.elapsed,'class');
+  }
+
+  private frame(r: DOMRect) {
+    const w=innerWidth,h=innerHeight, x=r.left+r.width/2,y=r.top+r.height/2;
+    const key=[x,y,r.width,r.height,w,h].join(',');
+    if (this.layout === key) return;
+    this.layout = key;
+    const lens = this.view.layer.camera;
+    const span = Math.max(this.height*h/r.height,this.width*h/r.width)*1.095;
+    const d = span/(2*Math.tan(lens.fov*Math.PI/360));
+    lens.position.set(0,d*Math.sin(this.pitch),d*Math.cos(this.pitch));
+    lens.lookAt(0,0,0);
+    lens.far = d + 6;
+    lens.setViewOffset(w,h,w/2-x,h/2-y,w,h);
+    // The instrument dial follows the centre of the clear preview area.
+    const ctx = this.canvas.getContext('2d')!;
+    // A texture keeps its original GPU allocation when the display rotates.
+    // Draw in CSS coordinates on a fixed square texture at every aspect.
+    this.canvas.width = this.canvas.height = 1024;
+    ctx.scale(1024/w,1024/h);
+    const radius = Math.min(r.width,r.height)*.45;
+    const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(w*.52,radius*1.7));
+    g.addColorStop(0,'#536158');
+    g.addColorStop(.48,'#273430');
+    g.addColorStop(1,'#121718');
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,w,h);
+    ctx.translate(x,y);
+    ctx.strokeStyle='#f1ca7737';
+    for (const factor of [1,1.043]) {
+      ctx.beginPath();
+      ctx.arc(0,0,radius*factor,0,Math.PI*2);
+      ctx.stroke();
+    }
+    for (let i=0;i<96;i++) {
+      ctx.beginPath();
+      ctx.moveTo(0,radius);
+      ctx.lineTo(0,radius*(i%8?1.027:1.078));
+      ctx.stroke();
+      ctx.rotate(Math.PI/48);
+    }
+    this.backdrop.needsUpdate = true;
+  }
+
+  tick(dt:number) {
+    const el=document.getElementById('wc-turn');
+    if(!el) return;
+    if (el !== this.target) {
+      this.target=el;
+      el.onpointerdown = e => { el.setPointerCapture(e.pointerId); this.drag=e.clientX; };
+      el.onpointermove = e => {
+        if (!el.hasPointerCapture(e.pointerId)) return;
+        this.yaw += (e.clientX - this.drag)*.015;
+        this.drag = e.clientX;
+      };
+    }
+    const r=el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
+    this.frame(r);
+    if (this.spinning) this.yaw += dt*.61;
+    this.pose(this.game.settings.data.reducedMotion ? 0 : dt);
+    this.model.rotation.y=this.yaw;
+  }
+
+  dispose() {
+    const gr=this.game.gr;
+    if (gr.viewmodel===this.view) gr.removeViewmodel();
+    release(this.model);
+    this.platform.geometry.dispose();
+    release(this.platform);
+    this.backdrop.dispose();
+    this.view.dispose();
+  }
+}

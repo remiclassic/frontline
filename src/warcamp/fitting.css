@@ -1,0 +1,43 @@
+#warcamp #wc-shade:has(.wc-fitting){background:none}
+#warcamp #wc-panel:has(.wc-fitting){width:min(46vw,39em);padding:1.3em}
+#wc-panel:has(.wc-fitting) header{padding-bottom:.83em;margin-bottom:.75em}
+#wc-panel:has(.wc-fitting) .wc-speech{margin:.6em 0 .9em}
+#warcamp .wc-fitting button{padding:.62em .84em;line-height:1.15;justify-content:center}
+#warcamp .wc-fitting>button{margin-right:.5em;margin-bottom:.4em}
+#warcamp .wc-fitting button span{overflow-wrap:anywhere}
+#warcamp .wc-fitting button i{display:inline-block;width:.75em;height:.75em;margin-right:.5em;border:1px solid #eed9a877}
+.wc-roster,.wc-fitrow,.wc-preset{display:flex;align-items:stretch;gap:.48em;margin:.65em 0}
+.wc-fitrow>*{flex:1}
+.wc-roster{display:grid;grid-template-columns:repeat(4,1fr)}
+#warcamp .wc-roster button,#warcamp .wc-fitrow button{text-align:center}
+#warcamp .wc-fitting .wc-kicker{margin-top:1.25em}
+.wc-fitinfo{padding:.78em 1em;background:#060d0b66;border-left:2px solid var(--edge);line-height:1.4}
+#wc-panel .wc-fitinfo p{margin:.55em 0 0}
+.wc-fitnote{color:var(--gold);text-align:center}
+.wc-preset{align-items:center;border-top:1px solid var(--edge);padding-top:.65em}
+.wc-preset span:first-child{margin-right:auto}
+.wc-stats b{display:block;font:normal 1.55em Georgia,serif;margin-top:.2em}
+.wc-showcase{position:fixed;display:grid;grid-template-rows:auto 1fr auto;top:5vh;bottom:5vh;right:var(--gap);left:calc(min(46vw,39em) + 2 * var(--gap));text-align:center}
+#warcamp .wc-showcase .wc-kicker{margin:0 0 .4em}
+.wc-showcase b{font:normal 2.35em Georgia,serif;letter-spacing:.025em}
+.wc-showcase .wc-fitrow{margin:0 auto;white-space:nowrap}
+.wc-showcase .wc-fitrow button{min-width:6em}
+#wc-turn{cursor:grab;touch-action:none;user-select:none}
+#wc-turn:active{cursor:grabbing}
+@media(max-width:980px){
+  .wc-roster{grid-template-columns:repeat(2,1fr)}
+  #warcamp .wc-fitting button{padding:.5em}
+}
+@media(max-width:625px) and (orientation:portrait){
+  #warcamp #wc-shade:has(.wc-fitting){align-items:flex-end}
+  #warcamp #wc-panel:has(.wc-fitting){width:100%;max-height:56%;padding:.9em}
+  .wc-showcase{top:1.5vh;left:var(--gap);bottom:57vh}
+  .wc-showcase b{font-size:1.35em}
+  .wc-fitting .wc-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-height:480px){
+  .wc-showcase{top:2vh;bottom:2vh}
+  .wc-showcase b{font-size:1.45em}
+  .wc-fitrow{flex-wrap:wrap}
+  #warcamp .wc-fitting .wc-fitrow button{min-width:4.6em}
+}

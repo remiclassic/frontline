@@ -100,6 +100,21 @@ function hills(x: number, z: number) {
   return h;
 }
 
+/** A few broad folds lead out of the basin. Erosion follows narrow saddles
+ * across each fold. Keep the settled centre and authored routes gentle. */
+function uplands(x: number, z: number, edge: number) {
+  const t = MAP.terrain;
+  const strength = smoothstep(MAP_HALF * 0.53, MAP_HALF + 60, edge);
+  if (!strength || !t.border) return 0;
+  const bend = vnoise(x * 0.007, z * 0.007, t.seed + 29) - 0.5;
+  const u = x * 0.83 - z * 0.56;
+  const v = x * 0.56 + z * 0.83;
+  const crest = vnoise(u * 0.011 + bend, v * 0.004, t.seed + 31);
+  const cut = Math.abs(2 * vnoise(u * 0.016 + bend, v * 0.025, t.seed + 38) - 1);
+  const shelf = smoothstep(0.38, 0.52, crest) * 0.28 + smoothstep(0.57, 0.69, crest) * 0.42;
+  return strength * Math.min(15, t.border * 0.15) * (0.49 * crest + shelf - 0.35 * smoothstep(0.29, 0, cut));
+}
+
 /** 0 on land, 1 in open sea. */
 export function seaAt(x: number, z: number) {
   const c = MAP.terrain.coast;
@@ -107,15 +122,37 @@ export function seaAt(x: number, z: number) {
   return smoothstep(c.z0, c.z1, z + (fbm(x * 0.012, z * 0.012, 3, MAP.terrain.seed + 17) - 0.5) * 70);
 }
 
+/** Open a pass behind each headquarters. The near terraces drop to reveal
+ * the far snow line. Keep the edges crooked and taper back into the hills. */
+export function passAt(x: number, z: number) {
+  const hq = (x < 0) === (HQ[0].x < HQ[1].x) ? HQ[0] : HQ[1];
+  const turn = vnoise(x * 0.012, z * 0.011, MAP.terrain.seed + 37);
+  const lateral = z - hq.z + 33 * (turn - 0.5);
+  return smoothstep(MAP_HALF * 0.62, MAP_HALF, Math.abs(x)) * smoothstep(185, 29, Math.abs(lateral));
+}
+
 export function heightFn(x: number, z: number) {
   const t = MAP.terrain;
-  let h = base(x, z) + hills(x, z);
+  const edge = Math.max(Math.abs(x), Math.abs(z));
+  const sea = seaAt(x, z);
+  let h = base(x, z) + hills(x, z) + uplands(x, z, edge) * smoothstep(0.4, 0.08, sea);
   if (SCULPT) h += sculptAt(x, z);
   const dr = Math.abs(x - riverX(z));
   // river valley
-  if (t.river) h = lerp(h, 1.6, smoothstep(78, 18, dr) * 0.9);
-  const sea = seaAt(x, z);
-  if (sea > 0) h = lerp(h, -4.5, sea);
+  if (t.river && dr < 90) {
+    // The floodplain spreads into a patchwork of terraces and marshes. The
+    // ford, channel and bank under the bridge stay tied to the map anchors.
+    const bank = vnoise(x * 0.023, z * 0.017, t.seed + 28);
+    const inset = (bank - 0.5) * 18;
+    h = lerp(h, 1.6, smoothstep(78 + inset, 18 + inset * 0.4, dr) * 0.9);
+    const wash = smoothstep(44, 14, dr) * smoothstep(12, 18, dr);
+    h -= wash * smoothstep(0.5, 0.11, bank) * 1.55;
+  }
+  if (sea > 0) {
+    const bluff = smoothstep(0.48, 0.79, vnoise(x * 0.011, z * 0.003, t.seed + 19));
+    // Leave the shore and the launch channels at their surveyed depths.
+    h = lerp(h, -4.5, sea) + 12 * bluff * smoothstep(0, 0.25, sea) * smoothstep(0.48, 0.35, sea);
+  }
   // flatten sites
   for (let i = 0; i < SITES.length; i++) {
     const s = SITES[i];
@@ -125,28 +162,52 @@ export function heightFn(x: number, z: number) {
     // a harbour is only levelled on its landward side: the quay drops straight into the sea towards +z
     if (d2 < outer * outer) h = lerp(h, s.h, smoothstep(outer, s.r * 0.75, Math.sqrt(d2)) * (s.kind === 'harbour' ? smoothstep(29, 17, dz) : 1));
   }
+  // Keep the pedestrian square, range and proving ground on a common
+  // foundation. The east apron meets the timber deck at the river.
+  if (MAP.id==='warcamp') {
+    const d=Math.max((x-90)/7.5,(-x-90)/24,(Math.abs(z)-50)/24);
+    h=lerp(4,h,smoothstep(0,1,d));
+  }
   // trenches
   if (TRENCHES.length && Math.abs(x) < MAP_HALF && Math.abs(z) < MAP_HALF) {
     const td = trenchDist(x, z);
     if (td < 3.4) h -= 1.5 * smoothstep(3.4, 1.7, td);
   }
   // river channel (shallower at the ford)
-  if (dr < 13) {
+  if (dr < 16) {
     const fd = Math.hypot(x - FORD.x, z - FORD.z);
     const bed = lerp(-0.35, -1.4, smoothstep(8, 20, fd));
-    h = lerp(h, bed, smoothstep(12.5, 5.5, dr));
+    const shore = vnoise(x * 0.032, z * 0.061, t.seed + 57) - 0.4;
+    const widen = smoothstep(12, 28, Math.min(fd,Math.abs(z-BRIDGE.z))) * shore;
+    h = lerp(h, bed, smoothstep(12.5 + 5*widen, 5.5 + 1.7*widen, dr));
   }
   if (t.ponds) for (const p of t.ponds) {
     const d = Math.hypot(x - p.x, z - p.z);
-    if (d < p.r + 14) h = lerp(h, -p.depth, smoothstep(p.r + 14, p.r * 0.55, d));
+    if (d < p.r + 18) {
+      const delta = (vnoise(x * 0.047, z * 0.047, t.seed + 43) - 0.5) * Math.min(8, p.r * 0.33);
+      h = lerp(h, -p.depth, smoothstep(p.r + 14, p.r * 0.55, d + delta));
+    }
   }
   // border mountains (none out to sea)
-  const e = smoothstep(MAP_HALF + 4, WORLD_HALF - 8, Math.max(Math.abs(x), Math.abs(z)));
+  const e = edge - MAP_HALF;
   if (e > 0) {
-    const foothill = 0.22 + 0.86 * fbm(x * 0.018, z * 0.018, 3, t.seed + 35);
-    h += e * e * t.border * foothill * smoothstep(14, 60, dr) * (1 - sea);
+    const mass = fbm(x * 0.009, z * 0.009, 3, t.seed + 35);
+    const fault = vnoise(x * 0.031, z * 0.034, t.seed + 44) - 0.5;
+    const shelf = e + (mass - 0.5) * 66 + fault * 10;
+    const escarpment = 0.36 * smoothstep(0, 93, e) + 0.48 * smoothstep(37, 49, shelf) + 0.16 * smoothstep(68, 86, shelf);
+    const relief = (0.32 + mass * 0.73 + fault * 0.15) * escarpment * (1 - passAt(x,z) * .89);
+    h += t.border * relief * smoothstep(12, 52, dr) * (1 - sea);
+    // Break the upstream valley at a rock sill under the waterfall.
+    if (t.river && t.border > 0 && z < -MAP_HALF-56 && dr < 53) {
+      const apron = smoothstep(53, 15, dr) * smoothstep(56, 65, e);
+      h = lerp(h, cascadeHeight() - 1.5 + 8*fault + 13*smoothstep(5,21,dr), apron);
+    }
   }
   return h;
+}
+
+export function cascadeHeight() {
+  return clamp(MAP.terrain.border * (MAP.vegetation.treeA === 'jungle' ? .89 : .62), 18, 44);
 }
 
 /** Deterministic forest mask in [0,1]; > 0.5 means trees grow here. */
@@ -155,7 +216,7 @@ export function forestMask(x: number, z: number) {
 }
 
 export function siteDist(x: number, z: number) {
-  let m = 1e9;
+  let m = MAP.id==='warcamp' ? Math.max(Math.abs(x)-83, Math.abs(z)-36) : 1e9;
   for (const s of SITES) {
     const d = Math.hypot(x - s.x, z - s.z) - s.r;
     if (d < m) m = d;

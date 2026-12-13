@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { LOOK, worldMat } from './Look';
+import { drawbridgeDeck, doorPanel, rearTruss } from '../world/GateJoinery';
 import { UNIT, release, GeoAcc } from '../world/Geo';
 import { crown } from '../world/Conifer';
 import { MAP } from '../world/Layout';
@@ -10,16 +12,74 @@ import type { DynamicWorld, Breakable, Pane, Section } from '../world/Dynamic';
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const WOOD_D = 0x5a4632;
 
+/** One relief per movable wall section, scaled by the intact bay. */
+function rampartFace(){
+  const a=new GeoAcc();
+  for(const s of [-1,1]){
+    const z=s*.505;
+    a.box(0,.092,z,.993,.122,.072,0xb2afa9);
+    a.box(0,.169,z,.99,.036,.091,0xf2eee3);
+    a.box(0,.86,z,.998,.032,.104,0xbfb7ad);
+    for(const u of [-.32,.32]){
+      a.box(u,.876,z,.108,.117,.191,0xd5cfc3);
+      a.box(u,.926,z,.179,.06,.211,0xfff8e7);
+      a.box(u,1.15,z*.97,.29,.029,.147,0xf8efdb);
+    }
+    for(let n=0;n<11;n++){
+      const x=(((n*13)%11)/10-.5)*.82;
+      a.box(x,.24+.099*(n%6),z,.127+.02*(n%3),.083,.028,n%3?0xe1ddd7:0xc9c2b7);
+    }
+    for(const x of [-.462,.462]) {
+      a.box(x,.512,z,.069,.65,.063,0xc2bdb5);
+      for(let i=0;i<5;i++)a.box(x,.221+i*.132,z,.073,.103,.081,0xebe4db);
+    }
+  }
+  return a.build();
+}
+
+/** Handrails and wearing surface on the movable centre of a river crossing.
+ * Keep this geometry separate from the permanent stone abutments. */
+function timberSpan(b: Section) {
+  const a = new GeoAcc(), top = b.y+b.h;
+  for (let i=0; i<20; i++) {
+    const x=b.x+(i-9.5)*b.w/20;
+    a.box(x,top,b.z,b.w/20-.018,.028,b.d-.48,i%3 ? 0x895b39 : 0x936644);
+  }
+  for (const side of [-1,1]) {
+    const z=b.z+side*(b.d/2-.12);
+    a.box(b.x,top-.12,z,b.w,.26,.36,0x51331e);
+    a.box(b.x,top+.92,z,b.w,.095,.34,0x9d6334);
+    for (let i=0;i<6;i++) {
+      const x=b.x+(i-2.5)*(b.w-.24)/5;
+      a.box(x,top+.39,z,.235,1.24,.36,WOOD_D);
+      a.box(x,top+.93,z,.262,.115,.383,0xb9854e);
+      if (i<5) {
+        const half=(b.w-.24)/10;
+        a.box(x+half,top+.46,z,Math.hypot(2*half,.86),.092,.28,0x965a31,0,0,
+          (i%2===0?1:-1)*Math.atan2(.86,half*2));
+      }
+    }
+  }
+  const mesh = new THREE.Mesh(a.build(),worldMat);
+  mesh.name='Crossing timberwork';
+  mesh.castShadow=mesh.receiveShadow=true;
+  return mesh;
+}
+
 /** Draws the changeable parts of the map: doors that swing, glass that breaks, fences and barrels that can be flattened. */
 export class DynProps {
   private group = new THREE.Group();
   private decks: THREE.InstancedMesh | null=null;
   private deckPose:number[]=[];
+  private spans = new Map<Section,THREE.Mesh>();
   private lamps: THREE.InstancedMesh | null = null;
   private crowns: THREE.InstancedMesh | null = null;
   private straps: THREE.InstancedMesh | null = null;
+  private ramparts?:THREE.InstancedMesh;
+  private rampartSlots=new Map<Section,number>();
   private crateSlots = new Map<Section,number>();
   private gables?:THREE.InstancedMesh;
+  private trusses?:THREE.InstancedMesh;
   private fractureSlots = new Map<Section,number>();
   private readonly fractureLimit=40;
   private roofSlots=new Map<Section,number>();
@@ -37,8 +97,10 @@ export class DynProps {
 
   constructor(scene: THREE.Scene, private dyn: DynamicWorld) {
     scene.add(this.group);
+    let painted: THREE.MeshLambertMaterial | undefined;
     if (dyn.bridges.length) {
-      this.decks=new THREE.InstancedMesh(UNIT.box,solid,dyn.bridges.length*16);
+      painted = new THREE.MeshLambertMaterial({vertexColors:true});
+      this.decks=new THREE.InstancedMesh(drawbridgeDeck(MAP.weather.precip),painted,dyn.bridges.length);
       this.decks.castShadow=this.decks.receiveShadow=true;
       this.group.add(this.decks);
     }
@@ -48,15 +110,31 @@ export class DynProps {
       this.group.add(this.lamps);
     }
     for (const b of dyn.sections) {
+      if (b.kind==='span') {
+        const span=timberSpan(b);
+        this.spans.set(b,span);
+        this.group.add(span);
+      }
       if (b.gable) this.roofSlots.set(b,this.roofSlots.size);
       if (b.kind==='pine') this.pineSlots.set(b,this.pineSlots.size);
       if (b.kind==='crate') this.crateSlots.set(b,this.crateSlots.size);
+      if (b.kind==='rampart') this.rampartSlots.set(b,this.rampartSlots.size);
     }
-    let painted: THREE.MeshLambertMaterial | undefined;
+    if(this.rampartSlots.size){
+      painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
+      const wall=this.ramparts=new THREE.InstancedMesh(rampartFace(),painted,this.rampartSlots.size);
+      wall.name='Rampart stonework';
+      wall.receiveShadow=true;
+      this.group.add(wall);
+    }
     if (this.roofSlots.size) {
       const roofs=this.gables=new THREE.InstancedMesh(UNIT.prism,solid,this.roofSlots.size);
       roofs.castShadow=roofs.receiveShadow=true;
       this.group.add(roofs);
+      painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
+      this.trusses=new THREE.InstancedMesh(rearTruss(),painted,this.roofSlots.size);
+      this.trusses.receiveShadow=true;
+      this.group.add(this.trusses);
     }
     if (this.crateSlots.size) {
       const a = new GeoAcc();
@@ -97,7 +175,12 @@ export class DynProps {
       this.glass = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0xa9d4e4, transparent: true, opacity: 0.32, depthWrite: false }), dyn.panes.length);
       this.group.add(this.glass);
     }
-    if (dyn.doors.length) { this.doors = new THREE.InstancedMesh(UNIT.box, solid, dyn.doors.length); this.doors.castShadow = true; this.group.add(this.doors); }
+    if (dyn.doors.length) {
+      painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
+      this.doors = new THREE.InstancedMesh(doorPanel(),painted,dyn.doors.length);
+      this.doors.castShadow=this.doors.receiveShadow=true;
+      this.group.add(this.doors);
+    }
     this.doorSwing = new Float32Array(dyn.doors.length).fill(-1);
     this.sync();
   }
@@ -135,10 +218,23 @@ export class DynProps {
     if (!mesh) return;
     const base=b.id*4, c=Math.cos(b.yaw), s=Math.sin(b.yaw);
     this.fracture(mesh,b,pose,c,s);
+    if(b.kind==='rampart' && this.ramparts){
+      const wall=this.ramparts,k=this.rampartSlots.get(b)!;
+      if(b.stage)wall.setMatrixAt(k,ZERO);
+      else this.set(wall,k,b.x,b.y,b.z,b.w,b.h,b.d,b.yaw,b.color);
+      wall.boundingSphere=null;
+      wall.instanceMatrix.needsUpdate=true;
+      if(wall.instanceColor)wall.instanceColor.needsUpdate=true;
+    }
     if (b.gable && this.gables) {
       const r=b.gable,k=this.roofSlots.get(b)!;
       if (!r.col) this.gables.setMatrixAt(k,ZERO);
       else this.set(this.gables,k,r.x+s*.1,r.y+r.h/2,r.z+c*.1,r.w+.2,r.h,r.d,b.yaw,b.stage===2?0x644835:r.color);
+      const trusses=this.trusses!;
+      if(!r.col || b.material===MAT_METAL) trusses.setMatrixAt(k,ZERO);
+      else trusses.setMatrixAt(k,this.m4);
+      trusses.boundingSphere=null;
+      trusses.instanceMatrix.needsUpdate=true;
       this.gables.boundingSphere=null;
       this.gables.instanceMatrix.needsUpdate=true;
       if (this.gables.instanceColor) this.gables.instanceColor.needsUpdate=true;
@@ -160,11 +256,12 @@ export class DynProps {
       return;
     }
     if (b.kind==='span') {
+      this.spans.get(b)!.visible=b.stage!==3;
       if (b.stage===3) {
         for(let i=0;i<4;i++) this.set(mesh,base+i,b.x+(i%2?1:-1)*4.45,0.19,b.z+(i<2?-1:1)*1.5,1.7,0.66,2.85,i*0.21,0x5c534c);
       } else {
         this.set(mesh,base,b.x,b.y+b.h/2,b.z,b.w,b.h,b.d,0,b.stage ? 0x665a52 : b.color);
-        for(let i=0;i<2;i++) this.set(mesh,base+1+i,b.x,b.y+b.h+0.475,b.z+(i?1:-1)*(b.d/2-0.12),b.w,0.95,0.24,0,b.stage?0x7d695a:0xa39d92);
+        for(let i=0;i<2;i++) this.set(mesh,base+1+i,b.x,b.y+b.h+0.475,b.z+(i?1:-1)*(b.d/2-0.12),b.w,0.95,0.24,0,b.stage?0x543e32:0x745036);
         this.set(mesh,base+3,b.x,b.y+b.h+0.01,b.z,0.11+b.stage*0.24,0.02,b.d-0.45,b.stage*0.35,0x524c4a);
       }
     } else if (pose>0 && (b.raised || b.stage!==3)) {
@@ -253,18 +350,12 @@ export class DynProps {
   private drawDeck(i:number,p:number) {
     this.deckPose[i]=p;
     const mesh=this.decks!, b=this.dyn.bridges[i], angle=(1-p)*Math.PI/2;
-    const c=Math.cos(b.yaw), s=Math.sin(b.yaw), ca=Math.cos(angle), sa=Math.sin(angle);
     this.q.setFromEuler(this.e.set(angle,b.yaw,0,'YXZ'));
-    for(let j=0;j<16;j++) {
-      const rail=j>=14, u=rail?(j===14?-2.6:2.6):0, along=rail?3.78:0.27+j*0.54;
-      const offset=3.78-along*ca-(rail?0.17*sa:0);
-      this.p.set(b.x+u*c+offset*s,b.y+0.09+sa*along-(rail?0.17*ca:0),b.z-u*s+offset*c);
-      this.m4.compose(this.p,this.q,this.s.set(rail?0.29:7.5,0.2,rail?7.56:0.53));
-      mesh.setMatrixAt(i*16+j,this.m4);
-      mesh.setColorAt(i*16+j,this.c.set(rail?0x533d31:j%3?0x97643a:0x80512f));
-    }
+    this.p.set(b.x+3.78*Math.sin(b.yaw),b.y+.09,b.z+3.78*Math.cos(b.yaw));
+    this.m4.compose(this.p,this.q,this.s.setScalar(1));
+    mesh.setMatrixAt(i,this.m4);
     mesh.boundingSphere=null;
-    mesh.instanceMatrix.needsUpdate=mesh.instanceColor!.needsUpdate=true;
+    mesh.instanceMatrix.needsUpdate=true;
   }
 
   syncLamps() {
@@ -321,6 +412,11 @@ export class DynProps {
 
   /** Doors swing on their hinge; only the ones that moved are rewritten. */
   update(dt=0) {
+    if (this.glass) {
+      const pane = this.glass.material as THREE.MeshBasicMaterial;
+      pane.color.setRGB(.4 + LOOK.night.value*1.92, .66, .82 - LOOK.night.value*.74);
+      pane.opacity = .29 + LOOK.night.value*.26;
+    }
     for(let i=0;i<this.deckPose.length;i++){
       const deck=this.dyn.bridges[i], old=this.deckPose[i];
       if (old===(deck.down?1:0)) continue;
@@ -346,7 +442,7 @@ export class DynProps {
       this.doorSwing[d.id] = d.swing;
       const hx = d.x - Math.cos(d.yaw) * d.w / 2, hz = d.z + Math.sin(d.yaw) * d.w / 2;
       const a = d.yaw + d.swing * 1.45;
-      this.set(mesh, d.id, hx + Math.cos(a) * d.w / 2, d.y + d.h / 2, hz - Math.sin(a) * d.w / 2, d.w - 0.06, d.h - 0.04, 0.07, a, 0x6b4f35);
+      this.set(mesh, d.id, hx + Math.cos(a) * d.w / 2, d.y + d.h / 2, hz - Math.sin(a) * d.w / 2, d.w - 0.06, d.h - 0.04, 0.07, a, 0xffffff);
       dirty = true;
     }
     if (dirty) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
@@ -359,7 +455,14 @@ export class DynProps {
     this.glass?.material && (this.glass.material as THREE.Material).dispose();
     this.crowns?.geometry.dispose();
     this.straps?.geometry.dispose();
-    ((this.crowns ?? this.straps)?.material as THREE.Material | undefined)?.dispose();
+    this.doors?.geometry.dispose();
+    this.decks?.geometry.dispose();
+    for (const span of this.spans.values()) span.geometry.dispose();
+    this.trusses?.geometry.dispose();
+    this.trusses?.dispose();
+    ((this.crowns ?? this.straps ?? this.doors ?? this.decks ?? this.trusses ?? this.ramparts)?.material as THREE.Material | undefined)?.dispose();
+    this.ramparts?.geometry.dispose();
+    this.ramparts?.dispose();
     this.straps?.dispose();
     this.gables?.dispose();
     for (const m of [this.boxes, this.cyls, this.glass, this.doors, this.masonry, this.crowns, this.decks]) m?.dispose();

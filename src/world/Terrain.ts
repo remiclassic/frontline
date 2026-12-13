@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { fbm, vnoise, smoothstep, lerp, hash2 } from '../core/math';
 import { WORLD_HALF, MAP_HALF, WATER_Y, MAP, heightFn, riverX, roadDist, trenchDist, fieldAt, FIELDS, SITES, forestMask, siteDist, seaAt } from './Layout';
 import type { PaletteKey } from './MapDef';
+import { surveyRoads } from './Roads';
 
 const G = 2.5;
 const CHUNK_CELLS = 40;
@@ -34,6 +35,7 @@ export class Terrain {
   half = WORLD_HALF;
   heights = new Float32Array(this.N * this.N);
   colors = new Float32Array(this.N * this.N * 3);
+  private roads = new Int8Array(0);
   get n() { return this.N; }
   readonly step = G;
   /** one per chunk: a Mesh, or on battlefields over 600 m a THREE.LOD holding the full and the half-detail mesh */
@@ -49,6 +51,7 @@ export class Terrain {
       this.heights = new Float32Array(this.N * this.N); this.colors = new Float32Array(this.N * this.N * 3);
     }
     const h = this.heights;
+    this.roads = surveyRoads(this.N, this.half, this.step);
     for (let j = 0; j < this.N; j++) {
       const z = -this.half + j * G;
       for (let i = 0; i < this.N; i++) h[j * this.N + i] = heightFn(-this.half + i * G, z);
@@ -61,18 +64,29 @@ export class Terrain {
         const hx = h[j * this.N + Math.min(this.N - 1, i + 1)] - h[j * this.N + Math.max(0, i - 1)];
         const hz = h[Math.min(this.N - 1, j + 1) * this.N + i] - h[Math.max(0, j - 1) * this.N + i];
         const slope = Math.hypot(hx, hz) / (2 * G);
-        this.biome(x, z, h[k], slope);
+        this.biome(x, z, h[k], slope, k);
         this.colors[k * 3] = tmp[0]; this.colors[k * 3 + 1] = tmp[1]; this.colors[k * 3 + 2] = tmp[2];
       }
     }
   }
 
-  private biome(x: number, z: number, h: number, slope: number) {
+  private biome(x: number, z: number, h: number, slope: number, k: number) {
     const n1 = fbm(x * 0.02, z * 0.02, 3, 7);
     tmp[0] = C.grassA[0]; tmp[1] = C.grassA[1]; tmp[2] = C.grassA[2];
     mix(tmp, C.grassB, smoothstep(0.3, 0.7, n1));
     mix(tmp, C.dry, smoothstep(0.52, 0.72, fbm(x * 0.008 + 9, z * 0.008, 2, 21)) * 0.8);
-    mix(tmp, C.forest, smoothstep(0.5, 0.6, forestMask(x, z)) * 0.7);
+    const forest = smoothstep(MAP.vegetation.forest - 0.04, MAP.vegetation.forest + 0.095, forestMask(x, z));
+    mix(tmp, C.forest, forest * 0.68);
+    // Surface concavity is a cheap proxy for soil saturation. The drainage
+    // channels keep their moss and the wind-exposed shoulders dry out.
+    const dr = Math.abs(x - riverX(z));
+    if (Math.max(Math.abs(x), Math.abs(z)) < this.half - G) {
+      const a = this.heights;
+      const bowl = (a[k-2] + a[k+2] + a[k-2*this.N] + a[k+2*this.N]) * 0.25 - h;
+      const wet = smoothstep(0.02, 0.78, bowl) * (0.25 + 0.48 * forest + 0.24 * smoothstep(50, 16, dr));
+      mix(tmp, C.wet, wet);
+      mix(tmp, C.dry, 0.4 * smoothstep(-0.05, -0.84, bowl));
+    }
     const f = fieldAt(x, z);
     if (f >= 0) {
       const fd = FIELDS[f];
@@ -93,24 +107,29 @@ export class Terrain {
       const d = Math.hypot(x - p.x, z - p.z);
       if (d < p.r && C[p.key]) mix(tmp, C[p.key], smoothstep(p.r, p.r * 0.55, d + (n1 - 0.5) * 8) * 0.95);
     }
-    const rd = roadDist(x, z);
-    if (rd < 6) {
-      const edge = rd + (vnoise(x * 0.4, z * 0.4, 3) - 0.5) * 1.6;
-      mix(tmp, C.dirt, smoothstep(4.6, 2.2, edge));
-      mix(tmp, C.dirtDark, 0.36 * smoothstep(1.25, 0, Math.abs(edge - 1.55)));
+    const track = this.roads, rk = k * 4;
+    const width = track[rk+2]/30;
+    const rd = width ? Math.hypot(track[rk], track[rk+1]) / 18 : 1e6;
+    if (rd < width + 2) {
+      const edge = rd + (vnoise(x * 0.4, z * 0.4, 3) - 0.5) * 1.4;
+      const wear = smoothstep(width + 1.3, width - 0.84, edge);
+      mix(tmp, C.dirt, wear);
+      mix(tmp, C.rockHi, (track[rk+3] / 127) * wear * 0.7);
+      mix(tmp, C.dirtDark, 0.3 * smoothstep(1.25, 0, Math.abs(edge - 1.55)));
     }
     if (Math.abs(x) < 170 && Math.abs(z) < 150) {
       const td = trenchDist(x, z);
       if (td < 4.5) mix(tmp, C.trench, smoothstep(4.5, 2, td));
     }
-    mix(tmp, C.rock, smoothstep(0.55, 0.95, slope));
-    const dr = Math.abs(x - riverX(z));
+    const cliff = smoothstep(0.46, 0.84, slope);
+    mix(tmp, C.rock, cliff);
+    mix(tmp, C.rockHi, cliff * smoothstep(0.52, 0.84, n1));
     if (dr < 19) mix(tmp, C.sand, smoothstep(19, 11, dr));
     if (MAP.terrain.coast || MAP.terrain.ponds) { if (h < 1.9) mix(tmp, C.sand, smoothstep(1.9, 0.7, h) * (seaAt(x, z) > 0.02 || h < 1.2 ? 1 : 0)); }
     if (h < WATER_Y + 0.25) mix(tmp, C.wet, smoothstep(0.25, -0.5, h));
     const pl = MAP.terrain.peakLine ?? 44;
-    if (h > 24) mix(tmp, C.rock, smoothstep(24, 36, h));
-    if (h > pl) mix(tmp, C.peak, smoothstep(pl, pl + 22, h));
+    if (h > 24) mix(tmp, C.rock, smoothstep(24, 63, h) * (0.34 + cliff * 0.66));
+    if (h > pl) mix(tmp, C.peak, smoothstep(pl, pl + 29, h) * (1 - cliff * 0.66));
     // Wind-scoured shoulders and damp hollows use only the baked vertex palette.
     const patch = vnoise(x*0.16,z*0.12,23);
     if (MAP.weather.precip==='snow') {
@@ -179,14 +198,14 @@ export class Terrain {
     const ja = cl(Math.floor((z0 + this.half) / G) - 1), jb = cl(Math.ceil((z1 + this.half) / G) + 1);
     const h = this.heights;
     for (let j = ja; j <= jb; j++) for (let i = ia; i <= ib; i++) h[j * this.N + i] = heightFn(-this.half + i * G, -this.half + j * G);
-    for (let j = cl(ja - 1); j <= cl(jb + 1); j++) for (let i = cl(ia - 1); i <= cl(ib + 1); i++) {
+    for (let j = cl(ja - 2); j <= cl(jb + 2); j++) for (let i = cl(ia - 2); i <= cl(ib + 2); i++) {
       const k = j * this.N + i;
       const hx = h[j * this.N + Math.min(this.N - 1, i + 1)] - h[j * this.N + Math.max(0, i - 1)], hz = h[Math.min(this.N - 1, j + 1) * this.N + i] - h[Math.max(0, j - 1) * this.N + i];
-      this.biome(-this.half + i * G, -this.half + j * G, h[k], Math.hypot(hx, hz) / (2 * G));
+      this.biome(-this.half + i * G, -this.half + j * G, h[k], Math.hypot(hx, hz) / (2 * G), k);
       this.colors[k * 3] = tmp[0]; this.colors[k * 3 + 1] = tmp[1]; this.colors[k * 3 + 2] = tmp[2];
     }
     const chunks = Math.ceil((this.N - 1) / CHUNK_CELLS), cc = (v: number) => Math.max(0, Math.min(chunks - 1, Math.floor(v / CHUNK_CELLS)));
-    for (let cj = cc(ja - 2); cj <= cc(jb + 1); cj++) for (let ci = cc(ia - 2); ci <= cc(ib + 1); ci++) {
+    for (let cj = cc(ja - 3); cj <= cc(jb + 2); cj++) for (let ci = cc(ia - 3); ci <= cc(ib + 2); ci++) {
       const idx = cj * chunks + ci, old = this.meshes[idx];
       if (!old) continue;
       scene.remove(old); old.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); release(old);
@@ -222,6 +241,7 @@ export class Terrain {
       const skirt = st > 1 ? ((i1 - i0) / st + (j1 - j0) / st) * 2 * 2 : 0;
       const tris = ((i1 - i0) * (j1 - j0) * 2) / (st * st) + skirt;
       const pos = new Float32Array(tris * 9), nor = new Float32Array(tris * 9), colr = new Float32Array(tris * 9);
+      const tracks = new Int8Array(tris * 12);
       let p = 0;
       const tri = (ia: number, ib: number, ic: number, seed: number) => {
         const ids = [ia, ib, ic];
@@ -242,6 +262,9 @@ export class Terrain {
           nor[p] = nrm.x; nor[p + 1] = nrm.y; nor[p + 2] = nrm.z;
           // blend the surface type across the face (soft road and field edges) but keep a little per-face tone
           const id = ids[q];
+          const dst = (p / 3) * 4, ptr = id * 4;
+          tracks[dst] = this.roads[ptr]; tracks[dst+1] = this.roads[ptr+1];
+          tracks[dst+2] = this.roads[ptr+2]; tracks[dst+3] = this.roads[ptr+3];
           colr[p] = (c[id * 3] * 0.7 + r * 0.3 / j) * j; colr[p + 1] = (c[id * 3 + 1] * 0.7 + g * 0.3 / j) * j; colr[p + 2] = (c[id * 3 + 2] * 0.7 + bl * 0.3 / j) * j;
           p += 3;
         }
@@ -267,6 +290,7 @@ export class Terrain {
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(colr, 3));
+      geo.setAttribute('road', new THREE.BufferAttribute(tracks, 4, true));
       geo.computeBoundingSphere();
       geo.computeBoundingBox();
       const mesh = new THREE.Mesh(geo, mat);

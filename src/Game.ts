@@ -16,6 +16,11 @@ import { clamp, damp, distToSegment } from './core/math';
 import { factionPair } from './sim/Factions';
 import { MODE_IDS, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, DEFAULT_BATTLE, setFactions, factionKey, type BattleConfig, type ClassId, type WeaponDef, visibility, CLASSES } from './config';
 import { Career, type MatchSummary } from './core/Career';
+import { adjustDetail } from './render/SceneryBatch';
+import { Wildlife } from './render/Wildlife';
+import { bakeField, findLamps } from './render/LightField';
+import { startHour, dayMinutes } from './render/Daylight';
+import { WORLD_HALF, sideSign } from './world/Layout';
 import { Terrain } from './world/Terrain';
 import { ColliderWorld } from './world/Colliders';
 import { NavGrid } from './world/NavGrid';
@@ -46,6 +51,8 @@ import { TouchControls, touchWanted } from './ui/Touch';
 import type { Editor } from './editor/Editor';
 import type { Breakable, Pane, Door } from './world/Dynamic';
 import { mulberry32 } from './core/math';
+import { CAMP_MAP } from './warcamp/Settlement';
+import { Warcamp } from './warcamp/Warcamp';
 
 export type GameState = 'loading' | 'menu' | 'deploy' | 'command' | 'playing' | 'paused' | 'results' | 'editor';
 // rAF is throttled or paused in background tabs: race it against a timer so loading still completes.
@@ -91,6 +98,7 @@ export class Game {
   culler = new Culler();
   private cullOn = false;
   world!: WorldBuilder;
+  private wildlife?: Wildlife;
   mapBase!: HTMLCanvasElement;
   effects!: Effects;
   match: Match | null = null;
@@ -100,6 +108,8 @@ export class Game {
   simMs = 0; uiMs = 0; renderMs = 0; frameMs = 0;
   vm: ViewModel | null = null;
   state: GameState = 'loading';
+  camp?: Warcamp;
+  private useCamp = false;
   choice = { team: 0, cls: 'rifleman' as ClassId, spawn: 'hq' };
   career = new Career();
   /** training facility: saved completion, the drill in progress and its bookkeeping */
@@ -175,8 +185,14 @@ export class Game {
       // integrated graphics are limited by pixel count: start with adaptive resolution on (the player can turn it off)
       if (fresh && this.compat.quality !== 'high' && this.compat.quality !== 'ultra' && !this.settings.data.dynRes) this.settings.set('dynRes', true);
     } catch (err) { console.warn('Compatibility check failed', err); }
-    const first = this.resolveMap(this.battle.map) ? this.battle.map : 'valley';
-    this.loadMap(new URLSearchParams(location.search).get('map') ?? first);
+    const qs = new URLSearchParams(location.search);
+    // The art studio, benchmarks and scripted map reviews need the specified battlefield immediately.
+    this.useCamp = !document.getElementById('review') &&
+      !['map','profile','selftest','bench','benchsuite','classic'].some(k=>qs.has(k));
+    if (this.useCamp) {
+      setFactions();
+      this.loadMap(CAMP_MAP.id, CAMP_MAP);
+    } else this.loadMap(qs.get('map') ?? this.battle.map);
     prog(0.8, 'Drawing tactical map'); await nextFrame();
     prog(0.92, 'Compiling shaders'); await nextFrame();
     this.ui = new UI(this);
@@ -186,7 +202,8 @@ export class Game {
       this.access.apply();
     }
     this.ui.setLoading(0.95, 'Compiling shaders');
-    this.setMenuCamera(0);
+    if (this.useCamp) this.camp = new Warcamp(this);
+    else this.setMenuCamera(0);
     // pre-compiling is an optimisation only: never let it hold the game on the loading screen (it can stall under WebGL 2)
     // It also relies on animation-frame callbacks to finish, and a tab opened in the background gets none: shaders
     // started that way would stay half-built until the tab is shown. In that case skip it and compile on first draw.
@@ -196,10 +213,9 @@ export class Game {
     await nextFrame();
     this.bindInput();
     this.state = 'menu';
-    this.ui.screen('menu');
+    this.ui.screen(this.camp ? 'none' : 'menu');
     this.last = performance.now();
     this.gr.renderer.setAnimationLoop((t: number) => this.frame(t));
-    const qs = new URLSearchParams(location.search);
     this.bootMs = Math.round(performance.now());
     this.ui.menuNotes();
     if (qs.has('profile')) void import('./dev/Profiler').then((m) => m.runProfile(this, Number(qs.get('size')) || 12)).then((r) => { (window as any).__profile = r; });
@@ -255,6 +271,7 @@ export class Game {
     setActiveMap(def, swapped);
     const scene = this.gr.scene;
     this.terrain.dispose(scene);
+    this.wildlife?.dispose();
     this.world?.dispose();
     this.col.clear();
     this.nav.clear();
@@ -264,6 +281,14 @@ export class Game {
     yield [0.3, 'building towns, cover and vegetation'];
     this.world = new WorldBuilder(scene, this.terrain, this.col, this.nav, def.terrain.seed * 7 + 1260);
     this.world.build();
+    const lamps=[...this.world.pendants, ...findLamps(this.world.scenery)];
+    if (id !== CAMP_MAP.id) HQ.forEach((base,team)=>{
+      const x=base.x-13*sideSign(team), z=base.z+.6;
+      lamps.push({x,y:this.terrain.heightAt(x,z)+.63,z,fire:true});
+    });
+    this.gr.look.worldSpan.value=2*WORLD_HALF;
+    bakeField(WORLD_HALF,this.col.all,lamps,(x,z)=>this.terrain.heightAt(x,z));
+    this.wildlife=new Wildlife(scene,this.world.scenery,this.terrain,lamps);
     this.dynProps?.dispose();
     this.dynProps = new DynProps(scene, this.world.dyn);
     yield [0.7, 'working out routes for vehicles'];
@@ -286,6 +311,16 @@ export class Game {
   wx: BattleConfig['weather'] = 'clear';
   private wxTime: BattleConfig['time'] = 'afternoon';
   private wxT = 200;
+  private hour = 16.5;
+  private skyVisibility = 1;
+  private advanceSun(dt:number) {
+    const m=this.match;
+    if(!m || m.over || this.training || this.bench || m.scenario || !this.settings.data.dayCycle) return;
+    this.hour=(this.hour+dt*24/(dayMinutes*60))%24;
+    this.gr.setEnvironment(this.wxTime,this.wx,MAP.lighting,MAP.weather.precip,true,this.hour);
+    const night=this.gr.look.night.value;
+    m.vis=this.skyVisibility*(1-.45*night);
+  }
   /** Let the weather drift to a neighbouring state the map allows; sky, fog, rain and AI sight follow smoothly. */
   private driftWeather(dt: number) {
     const m = this.match;
@@ -299,11 +334,14 @@ export class Game {
   }
   shiftWeather(w: BattleConfig['weather']) {
     this.wx = w;
-    this.gr.setEnvironment(this.wxTime, w, MAP.lighting, MAP.weather.precip, true);
+    this.gr.setEnvironment(this.wxTime, w, MAP.lighting, MAP.weather.precip, true,this.hour);
     this.audio.setRain(this.gr.raining && !this.gr.snowing);
-    if (this.match) this.match.vis = visibility({ ...this.match.battle, weather: w });
+    this.skyVisibility=visibility({time:'afternoon',weather:w});
+    if (this.match) this.match.vis = this.skyVisibility*(1-.45*this.gr.look.night.value);
   }
   private applyEnv(time: BattleConfig['time'], weather: BattleConfig['weather']) {
+    this.hour=startHour[time];
+    this.skyVisibility=visibility({time:'afternoon',weather});
     this.wx = weather; this.wxTime = time; this.wxT = 150 + Math.random() * 120;
     this.gr.setEnvironment(time, weather, MAP.lighting, MAP.weather.precip);
     this.audio.setRain(this.gr.raining && !this.gr.snowing);
@@ -314,7 +352,9 @@ export class Game {
   /** Development helper: frame soldier `id` from any angle for screenshots (yaw 0 = behind, π = in front). */
   photo: { id: number; yaw: number; dist: number; up: number; look: number } | null = null;
   /** dev only: a fixed camera pose for repeatable measurements */
-  fixedCam: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null;
+  fixedCam: { x: number; y: number; z: number; yaw: number; pitch: number; fov?:number } | null = null;
+  flyCamera?: (dt:number)=>void;
+  reviewRanges?: import('./render/VegLod').VegRanges;
   /** Development helper: save the current picture to public/shots/<name>.jpg through the dev server (see vite.config.ts). */
   async shot(name: string, width = 1280): Promise<string> {
     if (!import.meta.env.DEV) return 'only in development';
@@ -354,7 +394,7 @@ export class Game {
   suiteResult: BenchSuite | null = null;
 
   /** Seeded AI-only battle watched through the spectator camera, measured over a fixed number of fixed-step frames. */
-  startBench(teamSize = 12, frames = 1800, map = this.mapId) {
+  startBench(teamSize = 12, frames = 1800, map = this.camp ? this.battle.map : this.mapId) {
     this.simRng = mulberry32(20260);
     const sys = Math.random;
     Math.random = this.simRng;
@@ -655,6 +695,7 @@ export class Game {
   private dialogue?:FieldDialogue;
   realmSaved=false;
   startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null) {
+    this.leaveCamp();
     this.rotation=rotation;
     this.expedition=expedition;
     this.realmSaved=false;
@@ -826,7 +867,11 @@ export class Game {
       this.framedPhoto=true;this.drillFlag('framePhoto');
     }
   }
-  closePhoto(){this.still?.close();this.still=null;}
+  closePhoto(){
+    if(!this.still)return;
+    this.still.close(); this.still=null;
+    this.gr.setEnvironment(this.wxTime,this.wx,MAP.lighting,MAP.weather.precip,false,this.hour);
+  }
   resume() {
     this.closePhoto();
     if (this.state !== 'paused') return;
@@ -882,6 +927,7 @@ export class Game {
       catch { this.ui.note('The editor could not be loaded. Check the connection and try again.'); return; }
     }
     this.drillFlag('editorOpen');
+    this.leaveCamp();
     this.disposeMatch();
     this.testing = null;
     this.input.unlock();
@@ -893,8 +939,23 @@ export class Game {
   closeEditor() {
     this.testing = null;
     this.applyEnv(MAP.weather.time, MAP.weather.default);
+    this.returnHome();
+  }
+  private leaveCamp() {
+    this.camp?.dispose();
+    this.camp = undefined;
+  }
+  private returnHome() {
     this.state = 'menu';
-    this.ui.screen('menu');
+    if (!this.useCamp || this.suite?.queue.length) {
+      this.ui.screen('menu');
+      return;
+    }
+    this.training = false;
+    setFactions();
+    this.loadMap(CAMP_MAP.id, CAMP_MAP);
+    this.camp ??= new Warcamp(this);
+    this.ui.screen('none');
   }
   /** Play a battlefield straight from the editor. Quitting the match returns to the editor. Nothing is recorded to the career. */
   playtest(def: MapDef, mode: string, layer = '') {
@@ -926,8 +987,7 @@ export class Game {
     this.ui.setMap(false);
     this.ui.hud(false);
     this.ui.clickHint(false);
-    this.state = 'menu';
-    this.ui.screen('menu');
+    this.returnHome();
   }
   restart() { this.ui.setSpectate(false); if (this.testing) this.playtest(this.testing, this.testMode); else { const op = this.operation; this.startMatch(this.training, this.custom, this.preset, this.scenario,this.expedition,this.rotation); this.operation = op; } }
   /** Play a scenario. Its settings come from the scenario, not from Custom Battle. */
@@ -1020,6 +1080,7 @@ export class Game {
     };
     inp.onKey = (code) => {
       if(this.still){if(code==='Escape')this.closePhoto();return;}
+      if (this.camp && this.state === 'menu' && this.camp.key(code)) return;
       if (this.ui.packInput(code)) return;
       if (code === 'Backspace' && this.state === 'playing' && this.match?.player.state === 'alive') {
         this.pause(); this.ui.openModal('pack'); return;
@@ -1125,7 +1186,11 @@ export class Game {
     this.touch?.update();
     let engine = false, vspeed = 0;
 
-    if (this.state === 'menu' || this.state === 'results' || this.state === 'loading') {
+    if (this.state === 'menu' && this.camp) {
+      this.camp.tick(dt);
+      const vehicle=this.camp.motor.vehicle;
+      if(vehicle){engine=true;vspeed=vehicle.speed}
+    } else if (this.state === 'menu' || this.state === 'results' || this.state === 'loading') {
       this.setMenuCamera(dt);
     } else if (this.state === 'editor' && this.editor) {
       this.editor.update(raw);
@@ -1197,7 +1262,9 @@ export class Game {
     }
     if (this.fixedCam && import.meta.env.DEV) {
       // measurement camera: a fixed pose so before/after figures compare like with like
+      this.flyCamera?.(dt);
       const F = this.fixedCam;
+      if(F.fov && cam.fov!==F.fov){cam.fov=F.fov;cam.updateProjectionMatrix()}
       cam.position.set(F.x, F.y, F.z); cam.rotation.order = 'YXZ'; cam.rotation.set(F.pitch, F.yaw, 0);
     }
     if (this.state !== 'paused') {
@@ -1205,7 +1272,7 @@ export class Game {
       if (m && this.views) { this.views.update(dt, cam); const b = this.pc?.build; this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err); }
       viewMs = performance.now() - v0;
       this.dynProps?.update(dt);
-    this.access.update(raw, m, this.state === 'playing');
+      this.access.update(raw, m, this.state === 'playing');
       if (m && this.vm && this.pc) { this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox'); this.vm.update(dt, this.pc, m); }
       if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody)) this.vm.root.visible = false;
       this.effects.update(dt, cam, m);
@@ -1215,10 +1282,10 @@ export class Game {
     {
       const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && !!this.match?.dyn.indoor.at(p.pos.x,p.pos.z,p.pos.y);
       this.audio.setIndoor(inside ? 1 : p?.vehicle && this.pc?.cockpit ? .55 : 0);
-      const ride=p?.vehicle;
+      const ride=p?.vehicle??this.camp?.motor.vehicle;
       this.audio.setEngine(!ride ? '' : ride.afloat ? 'afloat' : ride.variant==='standard' ? ride.type : ride.variant);
       this.audio.setWind(this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
-      this.audio.night = this.wxTime === 'night';
+      this.audio.night = this.gr.look.night.value>.55;
     }
     const cue = this.ui.onAtlas ? 'atlas' : this.state==='menu'?'menu':this.state==='deploy'?'deploy':
       this.state==='results'&&m ? (m.winner<0?'field':m.winner===m.player.team?'win':'loss'):
@@ -1228,15 +1295,20 @@ export class Game {
     if (this.world.blink) this.world.blink.visible = Math.sin(now * 0.004) > 0.2;
     this.world.water.position.y = Math.sin(now * 0.0007) * 0.04;
     this.still?.update(dt);
+    if(this.state!=='paused'||this.still) {
+      this.wildlife?.update(this.state==='paused'?0:dt,cam,this.gr.fx.detail,this.gr.particleScale,m?.battle.wildlife!==false,this.gr.hour);
+    }
     if(this.state!=='paused'){
+      this.advanceSun(dt);
       this.driftWeather(dt);
       if(this.training)this.updateDrill(dt);
     }
     const u0 = performance.now();
-    if (this.state === 'editor' || this.state === 'menu') { if (this.culler.hidden || this.cullOn) { this.culler.showAll(this.world.scenery, this.world.grass, this.gr.q.grass); this.cullOn = false; } }
+    if (this.state === 'editor' || (this.state === 'menu' && !this.camp)) { if (this.culler.hidden || this.cullOn) { this.culler.showAll(this.world.scenery, this.world.grass, this.gr.q.grass); this.cullOn = false; } }
     else { this.cullOn = true; this.culler.update(raw, this.gr.camera.position, this.world.scenery, this.world.grass, this.gr.q.grass, (this.gr.scene.fog as THREE.Fog).far); }
-    this.world.veg.setRanges(this.gr.q.veg, this.input.touchMode);
+    this.world.veg.setRanges(this.reviewRanges??this.gr.q.veg, this.input.touchMode);
     this.world.veg.update(raw, this.gr.camera.position);
+    for(const geo of this.world.districts)adjustDetail(geo,cam.position,this.world.veg.r.mid);
     this.gr.update(dt, raw);
     this.animMs = performance.now() - u0 + viewMs;
     const h0 = performance.now();

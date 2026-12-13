@@ -3,6 +3,14 @@
 A single-player tactical battlefield game that runs in the browser. Three.js on WebGPU with a WebGL 2
 fallback, TypeScript and Vite. The offline build includes portraits rendered from the game's 3D assets.
 
+## Woodland Realms environments
+
+[Before and after gallery](docs/realms/index.html) · [World, performance and verification notes](docs/realms/README.md)
+
+Run `npm run dev` and open [the game](play.html) or [Landscape studio](review.html?scene=camp).
+In ordinary battles a day takes 36 minutes. The day and night cycle and changing weather have separate graphics settings.
+In the studio, drag to look around, fly with WASD and Q/E, and use **Bookmark view** to save the camera and lighting in the URL.
+
 ## 0.10.5-alpha · Woodland Realms Production Polish
 
 [Character studio](https://remiclassic.github.io/frontline/showcase.html?lineup) · [Character gallery](https://remiclassic.github.io/frontline/docs/atelier/index.html) · [Rendering notes](docs/atelier/README.md)

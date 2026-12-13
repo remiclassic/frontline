@@ -11,18 +11,8 @@ import { sharedMat } from '../world/Geo';
 import { MAP, BRIDGE, riverX } from '../world/Layout';
 import { TIME_IDS, WEATHER_IDS } from '../config';
 
-// x, ground-relative eye height, z, heading and pitch, in radians.
-type View = [number, number, number, number, number];
-const views: Record<string, [string, View]> = {
-  camp: ['valley', [-268,2.1,10,1.57,0.02]],
-  village: ['valley', [-57,6,10,-1.12,0.06]],
-  tower: ['valley', [-235,2.7,37,0.78,0.2]],
-  bridge: ['valley', [0,5,-72,0,-0.12]],
-  woods: ['valley', [-65,6,20,-1.12,-0.04]],
-  mountains: ['alpine', [-160,16,-55,0.52,0.04]],
-  harbour: ['medcoast', [92,23,178,-0.55,-0.16]],
-  factory: ['valley', [118,12,55,-1.28,-0.1]],
-};
+import { VISTAS as views, studio } from './LandscapeStudio';
+import { setFactions } from '../config';
 const params = new URLSearchParams(location.search);
 const scene = params.get('scene') || 'camp';
 const panel = document.getElementById('review')!;
@@ -35,7 +25,8 @@ function select(key: string, values: string[], current: string) {
   values.forEach(v => input.add(new Option(v,v,false,v === current)));
   input.onchange = () => {
     params.set(key,input.value);
-    if (key === 'scene') for (const k of ['map','view','item']) params.delete(k);
+    if (key === 'scene') for (const k of ['map','view','item','exposure','fog','lens']) params.delete(k);
+    if (key === 'time') params.delete('hour');
     location.search = params.toString();
   };
   panel.append(input);
@@ -51,6 +42,7 @@ async function landscape() {
   if (params.has('fort')) MAPS.valley.groves=[{x:-115,z:-60,r:26,clear:true}];
   if (params.has('fort')) MAPS.valley.props.push({k:'gatehouse',x:-115,z:-50},{k:'drawbridge',x:-115,z:-55},
     ...[-1,1].flatMap(side=>[{k:'bastion' as const,x:-115+side*9,z:-50},{k:'rampart' as const,x:-115+side*16,z:-50}]));
+  if(params.has('faction'))setFactions([params.get('faction')!, 'mdp']);
   const game = new Game(canvas);
   await game.boot();
   const gr = game.gr;
@@ -80,6 +72,11 @@ async function landscape() {
     else game.startMatch(false,true);
     if (scene === 'play') {
       if (!params.has('lesson')) game.deploy();
+      if(params.has('campview')){
+        const m=game.match!;
+        m.player.pos.set(-266,m.terrain.heightAt(-266,10.45),10.45);
+        game.pc!.yaw=1.62; game.pc!.pitch=.061;
+      }
       if (params.has('crowns')) {
         const m=game.match!, b=m.objectives[m.chain[0]].crown!;
         const a=Number(params.get('angle')??0);
@@ -201,15 +198,21 @@ async function landscape() {
   }
   const time = TIME_IDS.find(t => t === params.get('time')) ?? 'afternoon';
   const weather = WEATHER_IDS.find(w => w === params.get('weather')) ?? 'clear';
+  // Review conditions must remain fixed even when the gameplay clock advances.
+  game.settings.data.dayCycle=false;
   gr.setEnvironment(time,weather,MAP.lighting,MAP.weather.precip);
   select('time',TIME_IDS,time); select('weather',WEATHER_IDS,weather);
   select('quality',['low','medium','high','ultra'],quality);
+  if(game.fixedCam)studio(game,canvas,panel,params,time,weather);
   const stats = document.createElement('div'); panel.append(stats);
   const report = () => {
     const {width,height} = canvas;
     const data = {scene, map: MAP.id, size:game.match?.teams[0].length??size, backend:gr.backend, quality, width, height, dpr:devicePixelRatio,
       calls: gr.frameCalls, triangles:gr.frameTris, geometry:gr.renderer.info.memory.geometries, animationMs:game.animMs};
-    stats.textContent = [data.backend, width+'×'+height, data.calls+' draws',data.triangles+' triangles'].join(' · ');
+    const heap=(performance as any).memory?.usedJSHeapSize;
+    stats.textContent = [data.backend, width+'×'+height, data.calls+' draws',data.triangles.toLocaleString()+' triangles',
+      data.geometry+' geometries', gr.renderer.info.memory.textures+' textures',heap ? Math.round(heap/1048576)+' MiB JS heap' : '',
+      gr.frameMs.toFixed(2)+' ms/frame',gr.fps.toFixed(0)+' FPS'].filter(Boolean).join(' · ');
     return data;
   };
   Object.assign(window,{review:{game,report}});

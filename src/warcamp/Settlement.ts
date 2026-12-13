@@ -1,0 +1,638 @@
+import * as THREE from 'three/webgpu';
+import { GREEN_VALLEY } from '../world/maps';
+import type { MapDef } from '../world/MapDef';
+import type { WorldBuilder } from '../world/WorldBuilder';
+import { type Frame, hearth, lantern, lookout, stores, aidSign } from '../world/CampDetails';
+import { market, windmill, millWheel } from '../world/Settlement';
+import { greatHall, masonry, spire } from '../world/Keep';
+import { flowingFlag } from '../world/Standards';
+import { type GeoAcc, UNIT } from '../world/Geo';
+import { type PathBed } from '../world/ForestFloor';
+import { type ColliderWorld, MAT_WOOD } from '../world/Colliders';
+import { CULTURE } from '../render/creatures/Culture';
+import { shade, quad, type V3 } from '../render/creatures/Sculpt';
+import { hash2 } from '../core/math';
+import { site, type Place } from './Places';
+
+/** Deliberately outside the playable map registry. Battle HQ anchors are off
+ * stage so the battlefield's attendant crews don't occupy the social plaza. */
+export const CAMP_MAP: MapDef = {
+  ...GREEN_VALLEY, id: 'warcamp', name: 'The Warcamp', size: 400,
+  description: 'Golden Crown headquarters in the high valley.',
+  biome: 'Woodland settlement',
+  terrain: {
+    ...GREEN_VALLEY.terrain, base: 1.8, amp: 12, border: 96, peakLine: 41,
+    river: { x: 116, a1: 6, f1: Math.PI/40, a2: 3, f2: Math.PI/80, p2: Math.PI/2, ford: 65 },
+    hills: [
+      { x: -74, z: -112, h: 31, r: 39 }, { x: 74, z: -148, h: 52, r: 43 },
+      { x: -132, z: 91, h: 25, r: 39 }, { x: 5, z: 89, h: 9, r: 26 },
+    ],
+  },
+  hq: [{x:-248,z:0},{x:248,z:0}], koth: 0,
+  objectives: [{ id:'A', name:'Footbridge', x:116, z:-40, r:7, site:'bridge' }],
+  modes: [], fields: [], props: [], trenches: [], vehicles: [],
+  roads: [
+    [[-45,137],[-12,97],[5,64],[0,43],[0,23],[0,0],[0,-25]],
+    [[-72,10],[-51,5],[-34,1],[0,1],[29,1],[43,-6]],
+    [[-22,8],[0,7],[22,8]], [[-22,-6],[0,-5],[22,-6]],
+    [[-15,19],[0,18],[15,19]], [[-15,-23],[-9,-13],[0,-11],[10,-13],[15,-23]],
+    [[-42,-8],[-42,2],[-32,19],[-27,41],[-49,67],[-95,83],[-131,72]],
+    [[-111,-107],[-85,-78],[-36,-58],[-23,-37],[-25,-16],[-32,1]],
+    [[31,1],[35,-19],[52,-41],[87,-40],[109,-40],[135,-40],[147,-69]],
+    [[87,-40],[95,-5],[93,29],[65,45],[26,43],[1,43]],
+  ],
+  palette: { grassA:0x798a48, grassB:0xaabd62, dirt:0xc59b6d, dirtDark:0x947052, rockHi:0xcab598 },
+  paint: [
+    {x:0,z:0,r:16,key:'village'}, {x:0,z:-20,r:11,key:'hq'},
+    {x:-42,z:-20,r:16,key:'farm'}, {x:63,z:0,r:34,key:'hq'},
+  ],
+  vegetation: {...GREEN_VALLEY.vegetation, forest:.449, hay:false, lone:.042},
+  lighting: {sun:0xfff5e7,sky:0xfffbef,fog:.9,exposure:1.045},
+};
+
+interface Workshop {
+  world: WorldBuilder;
+  col: ColliderWorld;
+  frame(x:number,z:number,yaw:number):Frame;
+  acc(x:number,z:number):GeoAcc;
+  plant(type:string,x:number,y:number,z:number,s:number,sy:number,ry:number,r:number,g:number,b:number):void;
+  paths: PathBed[];
+}
+
+const {primary: crimson, primaryD: wine} = CULTURE.nwc;
+const timber=0x844932, oak=0xab693d, dark=0x4a2c26, gold=0xf2b044, plaster=0xffdc9f;
+const slate=0x335865, pine=0x326058, iron=0x3a4242, stone=0x9d8971;
+const glass = new THREE.Color(2.8,1.52,.39);
+const sides = [-1,1];
+
+type Inscribe = (f:Frame, text:string, x:number, y:number, z:number, width:number) => void;
+
+/** Cedar signboards share one canvas atlas and a single draw. The wooden
+ * frames are part of the district mesh, so their shadows are cheap. */
+function signboards(world:WorldBuilder) {
+  const lettering:{ text:string; corners:V3[] }[]=[];
+  const inscribe:Inscribe=(f,text,x,y,z,width)=>{
+    const h=width*.19;
+    f.box(x,y-h/2,z,width+.14,h+.14,.16,dark,false);
+    for (const t of sides) {
+      f.box(x,y+t*(h*.5+.015)-.023,z+.08,width+.18,.046,.07,gold,false);
+      f.box(x+t*width*.39,y,z,.051,h*.91,.046,iron,false);
+    }
+    const corner=(u:number,v:number):V3=>{
+      const [a,b]=f.w(x+u*width,z+.089);
+      return [a,f.y0+y+v*h,b];
+    };
+    lettering.push({text,corners:[corner(-.5,-.5),corner(.5,-.5),corner(.5,.5),corner(-.5,.5)]});
+  };
+  const finish=()=>{
+    if(typeof document==='undefined')return;
+    const sheet=document.createElement('canvas');
+    sheet.width=1024; sheet.height=Math.pow(2,Math.ceil(Math.log2(Math.ceil(lettering.length/2)*128)));
+    const ctx=sheet.getContext('2d');
+    if(!ctx)return;
+    ctx.fillStyle='#291f1c';ctx.fillRect(0,0,sheet.width,sheet.height);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    const positions:number[]=[],uv:number[]=[];
+    lettering.forEach(({text,corners},index)=>{
+      const x=index%2*512,y=Math.floor(index/2)*128;
+      const legend=text.toUpperCase();
+      ctx.font='bold '+Math.min(65,Math.floor(785/legend.length))+'px Georgia, serif';
+      ctx.fillStyle='#ffebba';ctx.fillText(legend,x+256,y+66,477);
+      ctx.strokeStyle='#bf8944';ctx.lineWidth=3;ctx.strokeRect(x+8,y+21,496,86);
+      for(const i of [0,1,2,0,2,3]){
+        positions.push(...corners[i]);
+        uv.push((x+(i===1||i===2?510:2))/sheet.width,1-(y+(i<2?113:15))/sheet.height);
+      }
+    });
+    const tex=new THREE.CanvasTexture(sheet);
+    tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+    const material=new THREE.MeshBasicMaterial({map:tex});
+    material.addEventListener('dispose',()=>tex.dispose());
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    const signs=new THREE.Mesh(geo,material);
+    signs.name='Warcamp • cedar shop signs';
+    world.scenery.add(signs);
+  };
+  return {inscribe,finish};
+}
+
+function pennant(w: Workshop, x:number, y:number, z:number, size:number) {
+  const cloth=flowingFlag(crimson,x+z,true);
+  cloth.position.set(x,y,z);cloth.scale.setScalar(size);
+  w.world.scenery.add(cloth);
+}
+
+function command(w:Workshop, sign:Inscribe) {
+  const p=site('command'), x=p.x, z=p.z-3.35, a=w.acc(x,z);
+  const f=w.frame(x,z,0);
+  // Reuse the keep's crown of turrets on a custom through-aisle hall.
+  greatHall(w.frame(x,z,Math.PI),a,masonry('rain'));
+  f.box(0,-.25,0,16,.315,10,stone,false);
+  for(const s of sides){
+    f.box(5*s,0,4.81,6,6.1,.38,0xbd9e78,true);
+    f.box(7.82*s,0,0,.38,6.1,10,stone,true);
+    f.box(5*s,0,-4.81,6,6.1,.38,0xc9a578,true);
+    for (const t of sides) {
+      f.box(2.06*s,.05,t*4.88,.47,6.2,.63,plaster,false);
+      f.box(2.06*s,2.76,t*4.93,.602,.19,.69,gold,false);
+      f.beam(2.06*s,2.83,0,4.52,t*5,.242,dark);
+      f.hang?.(2.06*s,3.24,t*4.32,.89);
+    }
+    f.box(0,4.64,s*4.81,4,1.5,.38,timber,true);
+    f.box(0,6.02,s*4.84,16.7,.33,.63,dark,false);
+    for (const u of [3.9,6.2]) f.banner(u*s,5.73,-5.2,1.93,crimson);
+    for (const v of [2.62,-.12,-2.86]) {
+      f.box(s*6.891,3.03,v,.259,2.94,.297,timber,false);
+      f.beam(6.86*s,3.26,4.135*s,5.788,v,.229,oak);
+      f.box(6.34*s,3.031,v,1.647,.211,.359,dark,false);
+    }
+    f.banner(5*s,5.72,-4.42,2.2,crimson);
+    f.beam(s*2.035,2.833,0,4.519,-4.556,.184,timber);
+    f.box(s*1.148,3.616,-4.617,.145,1.109,.158,oak,false);
+  }
+  for (const v of [2.62,-.12,-2.86]) f.box(0,5.71,v,16,.37,.35,dark,false);
+  f.box(0,4.504,-4.616,4.224,.158,.204,dark,false);
+  f.box(0,5.97,0,16,.121,10,dark,false);
+  sign(f,p.name,0,4.63,5.69,4.32);
+  pennant(w,x,f.y0+27.35,z+1,1.57);
+  f.box(0,26.83,1,.097,1.96,.098,gold,false);
+  // Relief map with a winding blue channel, wooded slopes and planted colours.
+  f.box(0,.063,0,3.76,.87,2.17,timber,true,MAT_WOOD);
+  f.box(0,.872,0,3.91,.17,2.29,dark,false);
+  f.box(0,1.042,0,3.73,.015,2.13,0xdabb7a,false);
+  for (const t of sides) {
+    for (let i=-4;i<=4;i++) {
+      f.box(i*.391,.144,t*1.084,.365,.69,.038,shade(timber,.927+hash2(i,t,32)*.132),false);
+    }
+    f.box(0,.183,t*1.11,3.612,.084,.061,dark,false);
+    f.box(0,.773,t*1.11,3.612,.084,.061,gold,false);
+  }
+  for (const t of sides){
+    f.box(t*1.877,1.025,0,.079,.081,2.3,gold,false);
+    f.box(0,1.025,t*1.099,3.759,.081,.08,gold,false);
+    for (const s of sides) {
+      f.box(t*1.765,.066,s*1.008,.21,.901,.24,dark,false);
+      lantern(f,t*1.758,1.086,s*.98,.68);
+    }
+  }
+  for(let j=-9;j<=9;j++){
+    const u=j*.18;
+    f.box(u,1.057,.29*Math.sin(j*.43),.245,.02,.176,0x418092,false,0,-.52*Math.cos(j*.43));
+    for(const t of sides) {
+      const rise=hash2(j,t,83);
+      a.prim(UNIT.ico,x+u,f.y0+1.067,z+t*(.57+.197*rise),.39,rise*.42,.435,shade(0x839149,.72+rise*.52));
+    }
+  }
+  for(const [u,v,c] of [[.92,.51,crimson],[-1.29,-.27,slate],[-.45,.198,crimson],[1.19,-.58,slate]]){
+    f.cyl(u,1.08,v,.021,.49,dark,false);
+    f.box(u+.094,1.42,v,.18,.138,.021,c,false);
+    f.cyl(u,1.54,v,.036,.064,gold,false);
+  }
+}
+
+function lampPost(f:Frame, x:number,z:number, side:number) {
+  f.box(x,0,z,.234,3.38,.227,timber,true,MAT_WOOD);
+  f.box(x,-.11,z,.39,.65,.39,stone,false);
+  f.box(x+side*.32,3.146,z,1.24,.148,.19,dark,false);
+  f.beam(x,2.62,x+side*.52,3.14,z,.109,oak);
+  f.hang?.(x+side*.735,3.146,z,.61);
+  for (const h of [.54,2.58,3.31]) f.box(x,h,z,.28,.107,.28,gold,false);
+}
+
+function plaza(w:Workshop,sign:Inscribe) {
+  const {world,frame,acc}=w;
+  const f=frame(0,0,0), a=acc(0,0);
+  hearth(a,0,f.y0+.08,0);
+  f.cyl(0,0,0,.89,.217,0x4d2e22,true);
+  f.cyl(0,0,0,.43,.53,0x702b13,true);
+  world.pendants.push({x:0,y:f.y0+.72,z:0,fire:true});
+  // Wedge-shaped flagstones meet the old circular curb. Stagger the
+  // joints between courses, opening a little more of the joint at the toe.
+  for(let course=0;course<8;course++) {
+    const r=1.565+course*.402, n=16+4*course, delta=Math.PI*2/n;
+    const point=(angle:number,radius:number):V3=>[radius*Math.sin(angle),f.y0+.024,radius*Math.cos(angle)];
+    for(let i=0;i<n;i++){
+      const theta=(i+course*.5)*delta, hi=theta+delta-.023/r;
+      const tint=shade(course===6?0x846350:0xb8a791,.881+.217*hash2(i,course,11));
+      quad(a,point(theta,r),point(theta,r+.379),point(hi,r+.379),point(hi,r),tint);
+    }
+  }
+  // The central avenue uses the same buff stone under the banner poles.
+  for(let j=0;j<66;j++){
+    const z=5.913+j*.396;
+    for(let i=-3;i<=3;i++){
+      const wear=hash2(i,j,516);
+      if(Math.abs(i)===3&&wear<.239)continue;
+      const x=(i+(j%2?.24:-.24))*.741;
+      const colour=shade(Math.abs(i)===3?0x967c63:0xb6a38c,.904+wear*.178);
+      const y=f.y0+.013+wear*.008;
+      quad(a,[x-.361,y,z-.186],[x-.355,y,z+.189],[x+.362,y,z+.186],[x+.364,y,z-.186],colour);
+    }
+  }
+  for (let i=0;i<52;i++) {
+    const angle=i*Math.PI/26, c=Math.cos(angle),s=Math.sin(angle);
+    for(const r of [1.36,5,5.44]) {
+      a.box(r*s,f.y0+.013,r*c,r*.116,.058,.393,i%13===0?gold:shade(stone,.869+hash2(i,2,3)*.345),0,angle);
+    }
+    if (i%13===0) a.box(5.21*s,f.y0+.038,5.21*c,.46,.059,.46,0xffcb63,0,angle+.785);
+  }
+  for (const t of sides) {
+    for (const s of sides) {
+      const seat=frame(t*2.69,s*2.69,t*s*.785);
+      seat.box(0,.398,0,2.26,.112,.51,oak,true,MAT_WOOD);
+      for(const v of sides) seat.box(.842*v,0,0,.212,.42,.372,dark,false);
+    }
+    for (const z of [15,24]) {
+      lampPost(f,t*5.48,z,-t);
+      f.box(t*5.5,.1,z,.171,5.822,.153,timber,false);
+      f.banner(t*5.47,5.62,z+.19,1.666,crimson);
+    }
+    for(const z of [-9.5,9.5]) lampPost(f,t*10.22,z,-t);
+  }
+  const p=site('board'), b=frame(p.x,p.z-2.53,0);
+  for (const t of sides) b.box(t*1.48,0,0,.216,2.837,.213,timber,true,MAT_WOOD);
+  b.box(0,.627,0,3.05,1.817,.149,dark,true,MAT_WOOD);
+  b.prism(0,2.81,0,1.15,.45,3.947,crimson,Math.PI/2);
+  sign(b,p.name,0,2.566,.101,2.86);
+  for(let j=-2;j<=2;j++){
+    const x=j*.544, y=1.045+hash2(j,2,24)*.219;
+    b.box(x,y,0.087,.472,.842,.037,j%2?plaster:0xffefc7,false);
+    b.cyl(x,y+.737,.13,.032,.056,crimson,false);
+    for(let i=0;i<6;i++) b.box(x,y+.128+i*.071,.108,.308*hash2(j,i,91)+.072,.021,.014,timber,false);
+  }
+}
+
+/** Local +Z points out to the street. Clear centre aisles and porches let
+ * the same interaction point work from inside and outside the shop. */
+function lodge(w:Workshop, p:Place, sign:Inscribe, roof:number, height:number, rise:number, half=4.8) {
+  const f=w.frame(p.x,p.z,p.yaw),a=w.acc(p.x,p.z);
+  const v=-5.29;
+  w.paths.push(p.yaw?[p.x-Math.sin(p.yaw)*5,p.z,4.8,half+.25]:[p.x,p.z-5,half+.25,4.8]);
+  const b=(x:number,y:number,z:number,width:number,h:number,d:number,c:number|THREE.Color)=>f.box(x,y,z,width,h,d,c,false);
+  const tile=p.id==='hall'?0xc7b894:p.id==='armory'?0x9c8b74:p.id==='workshop'?0xc08450:plaster;
+  const front=-1.22;
+  f.box(0,-.217,v,half*2+.44,.259,8.4,stone,false);
+  for(let i=0;i<19;i++) b(0,.04,v+(i-9)*.438,half*2,.02,.42,i%2===0?oak:0x925639);
+  f.box(0,0,v-4,2*half,height,.26,tile,true);
+  for(const t of sides) {
+    const x=t*half;
+    f.box(x,0,v,.27,height,8,tile,true);
+    const panel=half-2.59;
+    f.box(t*(half-panel/2),0,front,panel,height,.29,tile,true);
+    for (const u of [x,2.58*t]) {
+      f.box(u,0,front+.14,.31,height+.19,.362,dark,false);
+      b(u,0,front+.14,.51,.637,.48,stone);
+      for (const y of [.739,2.372,height-.16]) b(u,y,front+.14,.36,.146,.421,gold);
+      f.beam(u,height-1.3,u-t*.99,height,front+.231,.164,timber);
+    }
+    const c=t*(half+2.63)*.5;
+    for (const y of [.332,1.223,2.53]) b(c,y,front+.17,panel,.16,.19,timber);
+    b(c,1.295,front+.19,panel*.72,1.13,.151,dark);
+    b(c,1.361,front+.25,panel*.57,.987,.097,glass);
+    b(c,1.303,front+.32,.092,1.189,.092,timber);
+    b(c,1.831,front+.32,panel*.689,.086,.083,timber);
+    for(let j=0;j<4;j++) {
+      const z=v-3+j*2;
+      b(x,0,z,.407,height,.21,dark);
+      b(x*.965,.32,z,.174,.292,1.984,timber);
+      b(x*1.035,2.16,z,.238,1.394,.961,timber);
+      b(x*1.046,2.31,z,.181,1.081,.725,glass);
+      b(x*1.06,2.21,z,.122,1.262,.076,dark);
+      b(x*1.06,2.8,z,.122,.081,.894,dark);
+      f.beam(x,height-1.54,x-t*1.568,height,z,.193,timber);
+    }
+    b(x,height-.374,v,.57,.483,9.802,dark);
+    f.hang?.(t*2.275,height-.202,front+.21,height-2.616);
+    // Eaves project over the arcade. Each ridge has two courses of trim.
+    for(const z of [front+.638,v-4.867]){
+      f.beam(t*(half+.844),height-.102,0,height+rise+.07,z,.298,dark);
+      f.beam(t*(half+.865),height+.13,0,height+rise+.294,z,.092,gold);
+      f.beam(t*(half*.656),height,t*.12,height+rise*.819,z-.04,.149,timber);
+      b(t*half*.45,height,z-.05,.159,rise*.52,.137,timber);
+    }
+    for(let i=1;i<6;i++) {
+      const dx=(half+.781)*i/6;
+      b(t*dx,height+rise*(1-i/6)-.023,v,.081,.098,9.961,shade(roof,.774));
+    }
+  }
+  b(0,height-.289,front+.141,half*2+.877,.336,.524,dark);
+  b(0,height-.107,v-3,half*2,.138,.234,dark);
+  f.prism(0,height-.01,v,half*2+1.56,rise,9.858,roof);
+  w.col.addBox(...f.w(0,v),half+.78,4.928,p.yaw,f.y0+height-.01,f.y0+height+rise,MAT_WOOD);
+  b(0,height+rise-.081,v,.234,.236,10.226,timber);
+  b(0,height,front+.598,.171,rise,.156,dark);
+  b(0,height+rise-.263,front+.56,.177,.911,.188,timber);
+  a.prim(UNIT.ico,...point(f,0,height+rise+.62,front+.56),.38,.727,.38,gold);
+  sign(f,p.name,0,height-.324,front+.573,4.449);
+  f.banner(0,height+rise*.78,front+.728,Math.min(1.74,rise*.523),crimson);
+  f.banner(0,height-.62,v-3.61,1.94,crimson);
+  f.hang?.(0,height-.08,v-3,.84);
+  return f;
+}
+
+function point(f:Frame,x:number,y:number,z:number):V3 {
+  const [u,v]=f.w(x,z);
+  return [u,f.y0+y,v];
+}
+
+function chimney(w:Workshop,f:Frame,x:number,z:number,h:number){
+  f.box(x,0,z,1.124,h,1.191,stone,true);
+  f.box(x,h-.581,z,1.28,.158,1.33,dark,false);
+  f.box(x,h-.066,z,1.429,.252,1.49,timber,false);
+  const [u,v]=f.w(x,z);
+  w.world.smokers.push({x:u,y:f.y0+h+.197,z:v,kind:'chimney'});
+}
+
+function banquet(w:Workshop,f:Frame) {
+  const [u,v]=f.w(0,0),a=w.acc(u,v);
+  f.box(0,0,0,2.569,.73,.87,timber,true,MAT_WOOD);
+  f.box(0,.73,0,2.781,.11,1.136,oak,false);
+  for (const t of sides) {
+    f.box(0,.412,t*.983,2.56,.103,.421,timber,true,MAT_WOOD);
+    for(const s of sides) {
+      f.box(t*.889,0,s*.984,.183,.437,.312,dark,false);
+      const x=t*(s===1?.886:.517);
+      f.cyl(x,.84,s*.336,.096,.197,0xb66a37,false);
+      f.cyl(x,1.012,s*.336,.102,.032,plaster,false);
+    }
+    f.cyl(t*.65,.842,0,.224,.038,plaster,false);
+    a.prim(UNIT.ico,...point(f,t*.659,.949,0),.328,.194,.28,t===1?0xc03927:gold);
+  }
+  lantern(f,0,.851,0,.85);
+}
+
+function shops(w:Workshop,sign:Inscribe){
+  const {frame,acc}=w;
+  const tavern=site('tavern'), armory=site('armory'), hall=site('hall'), barracks=site('barracks');
+  const tav=lodge(w,tavern,sign,wine,4.15,3.39);
+  chimney(w,tav,-3.22,-7.94,7.71);
+  for (const s of sides) {
+    banquet(w,frame(...tav.w(s*2.56,-4.64),0));
+    const bar=frame(...tav.w(s*2.833,-7.91),0);
+    bar.cyl(0,0,0,.481,1.287,oak,true,MAT_WOOD);
+    for(const h of [.124,.927,1.157])bar.cyl(0,h,0,.504,.066,iron,false);
+  }
+  banquet(w,frame(8.3,6.57,Math.PI/2));
+  const arm=lodge(w,armory,sign,slate,3.83,2.86);
+  chimney(w,arm,-3.44,-6.877,6.994);
+  for(const s of sides) {
+    stores(frame(...arm.w(s*2.738,-4.84),armory.yaw-s*Math.PI/2),crimson);
+    stores(frame(...arm.w(s*1.798,-8.327),armory.yaw),wine);
+    arm.box(s*2.852,.102,-3.44,1.971,.882,.977,timber,true,MAT_WOOD);
+    arm.box(s*2.852,.983,-3.44,2.106,.12,1.122,oak,false);
+    arm.box(s*2.852,1.103,-3.44,.665,.23,.476,iron,false);
+    arm.box(s*2.852,1.331,-3.44,.945,.168,.53,iron,false);
+  }
+  const bunks=lodge(w,barracks,sign,pine,4.562,2.44);
+  for(const s of sides)for(let i=0;i<3;i++) {
+    const z=-3.027-i*2.276;
+    bunks.box(s*3.359,.076,z,2.36,.51,1.231,timber,true,MAT_WOOD);
+    bunks.box(s*3.359,.586,z,2.323,.124,1.197,i===1?pine:wine,false);
+    bunks.box(s*4.122,.704,z,.558,.163,.936,plaster,false);
+    bunks.box(s*2.691,.71,z,.336,.031,1.24,gold,false);
+  }
+  const museum=lodge(w,hall,sign,0x365069,5.421,4.116);
+  const mh=acc(hall.x,hall.z);
+  for(const s of sides){
+    const [x,z]=museum.w(s*3.82,-6.97);
+    museum.cyl(s*3.82,5.42,-6.97,1.43,3.24,stone,false);
+    spire(mh,x,museum.y0+8.66,z,1.931,4.877,{...masonry('rain'),roof:slate});
+    for(let j=0;j<3;j++){
+      const u=s*3.311,v=-3.28-j*2.071;
+      museum.box(u,0,v,1.087,1.228,1.102,timber,true,MAT_WOOD);
+      museum.box(u,1.086,v,1.217,.189,1.217,dark,false);
+      museum.box(u-s*.558,.611,v,.077,.257,.683,gold,false);
+      const [x,z]=museum.w(u,v), y=museum.y0+1.28, metal=[0xe69c32,0xbfbeba,0xa8673f][j];
+      mh.prim(UNIT.cyl,x,y+.149,z,.249,.315,.249,metal);
+      mh.prim(UNIT.cone,x,y+.532,z,.829,.586,.829,metal,Math.PI);
+      mh.prim(UNIT.cyl,x,y+.816,z,.835,.084,.835,gold);
+      mh.prim(UNIT.ico,x,y+.91,z,.268,.521,.272,metal);
+    }
+  }
+  museum.box(0,.062,-5,2.88,.024,8.742,wine,false);
+  for(const t of sides)museum.box(t*1.421,.087,-5,.071,.019,8.705,gold,false);
+}
+
+function services(w:Workshop,sign:Inscribe) {
+  const {world,frame,acc}=w;
+  const yard=site('workshop'), med=site('infirmary');
+  const bench=lodge(w,yard,sign,0x824428,3.64,1.92,4.03);
+  for(const s of sides) {
+    stores(frame(...bench.w(2.21*s,-4.37),-s*Math.PI/2),pine);
+    bench.box(2.173*s,.066,-7.172,2.17,.99,1.648,iron,true);
+    bench.box(2.173*s,1.05,-7.172,2.28,.137,1.772,oak,false);
+    for(const k of [0,1,2]) {
+      const p=point(bench,2.21*s,1.53,-6.59-k*.42);
+      const a=acc(yard.x,yard.z);
+      a.prim(UNIT.cyl16,...p,.787,.298,.787,iron,Math.PI/2);
+      a.prim(UNIT.cyl,...p,.446,.336,.446,stone,Math.PI/2);
+    }
+  }
+  world.tent(med.x,med.z-6.9,0,plaster,'medic',crimson);
+  aidSign(frame(med.x-3.74,med.z-2.48,0),acc(med.x,med.z));
+  sign(frame(med.x,med.z,0),med.name,0,2.811,-2.84,2.472);
+  for (const [id,c] of [['market',pine],['tailor',0x643564]] as const){
+    const p=site(id), f=frame(p.x,p.z,p.yaw),a=acc(p.x,p.z);
+    const box=(x:number,z:number)=>frame(...f.w(x,z),p.yaw);
+    market(box(-2.392,-3.962),a,p.yaw,c);
+    if (id==='market') market(box(2.392,-3.962),a,p.yaw,crimson);
+    else {
+      for (const t of sides) f.box(2.392+t*1.638,0,-3.96,.176,3.137,.172,dark,true);
+      f.box(2.39,2.85,-3.96,3.486,.117,.18,oak,false);
+      for(let j=0;j<4;j++)f.banner(1.318+j*.72,2.88,-3.86,.708,[crimson,pine,slate,c][j]);
+      for(let j=0;j<7;j++)f.cyl(.963+j*.477,0,-4.07,.247,.904+(j%3)*.191,[slate,pine,crimson,c][j%4],true);
+    }
+    for (const t of sides) {
+      f.box(t*2.199,0,-2.596,.178,3.86,.178,dark,true);
+      f.box(t*2.199,3.749,-2.596,.22,.211,.22,gold,false);
+      f.hang?.(t*1.957,3.587,-2.598,1.094);
+      stores(box(t*2.44,-6.127),c);
+    }
+    f.box(0,3.442,-2.596,5.339,.161,.278,timber,false);
+    sign(f,p.name,0,3.479,-2.372,3.48);
+    w.paths.push([f.w(0,-4)[0],p.z,3.5,5.05]);
+  }
+  for (const id of ['training','motor']) {
+    const p=site(id),f=frame(p.x,p.z,p.yaw);
+    for(const t of sides) {
+      f.box(t*4.1,0,-1,.34,4.962,.36,timber,true);
+      f.box(t*4.1,4.7,-1,.47,.279,.533,gold,false);
+      f.beam(t*4.1,2.678,t*2.624,4.122,-1,.231,oak);
+      f.hang?.(t*3.896,3.494,-.774,1.012);
+    }
+    f.box(0,4.004,-1,9.789,.279,.529,dark,false);
+    sign(f,p.name,0,4.12,-.575,5.481);
+  }
+  // The back wall of the shared range in Practice stays up during races.
+  w.col.addBox(-42,-33.7,8,.155,0,4,8,MAT_WOOD);
+  // The covered repair bay opens north onto the vehicle apron.
+  const garage=frame(38,13,Math.PI);
+  for(const s of sides) {
+    garage.box(s*6.83,0,0,.3,5.24,10,timber,true);
+    for(let j=-2;j<=2;j++) garage.box(s*6.83,0,j*2.41,.512,5.412,.29,dark,false);
+    garage.box(s*2.799,0,4.96,.382,5.412,.381,dark,true);
+    garage.hang?.(s*4.427,5.14,4.831,1.017);
+    stores(frame(...garage.w(s*4.217,-3.671),Math.PI),pine);
+  }
+  garage.box(0,0,-4.87,13.8,5,.344,oak,true);
+  garage.box(0,-.17,0,14,.222,10.6,stone,false);
+  garage.box(0,4.97,4.93,14.64,.314,.613,oak,false);
+  garage.prism(0,5.24,0,14.49,2.44,11.26,slate);
+  sign(garage,'Motor Pool',0,5.33,5.782,3.32);
+  w.paths.push([38,13,7,5]);
+}
+
+/** Split the palisade into short braces, with a single collision slab for
+ * each run. Side wickets give access to both practice fields and the bridge. */
+function rampart(w:Workshop,x:number,z:number,yaw:number,len:number){
+  const f=w.frame(x,z,yaw),a=w.acc(x,z), n=Math.ceil(len/.487);
+  f.box(0,0,0,len,2.28,.393,dark,true,MAT_WOOD);
+  for(let j=0;j<n;j++) {
+    const u=((j+.5)/n-.5)*len, h=2.62+hash2(j,x,z)*.327;
+    const colour=shade(timber,.849+hash2(j,z,x)*.316);
+    f.box(u,0,0,len/n-.018,h,.46,colour,false);
+    a.prim(UNIT.cone4,...point(f,u,h+.318,0),.662,.651,.632,colour,0,yaw+Math.PI/4);
+  }
+  for(const t of sides) for(const h of [.73,2.04]) f.box(0,h,t*.247,len,.173,.142,dark,false);
+}
+
+function gatehouse(w:Workshop,sign:Inscribe) {
+  // Recess the gate behind the wall at z=32. Leave the full five-metre
+  // camera boom and the descending arrival shot clear of the eaves.
+  const gateZ=35.45;
+  const f=w.frame(0,gateZ,Math.PI);
+  for (const t of sides) {
+    const x=6.87*t;
+    rampart(w,t*20.664,32,0,23);
+    f.box(t*9.063,0,2.72,.475,4.77,2.298,timber,true,MAT_WOOD);
+    rampart(w,t*17,-34,0,26);
+    for (const z of [-15,16]) rampart(w,t*30,z,Math.PI/2,24);
+    for (const z of [-28,32]){
+      const x=z===32?27*t:26*t;
+      const tower=w.frame(x,z,z===32?Math.PI:0);
+      lookout(tower,w.acc(x,z),z===32?Math.PI:0,crimson,false);
+      tower.box(0,0,0,4,9.81,4,dark,true,MAT_WOOD);
+      pennant(w,x,tower.y0+16.89,z,.817);
+    }
+    f.box(x,0,0,4.75,8.114,4.198,timber,true,MAT_WOOD);
+    for(let j=-3;j<=3;j++){
+      f.box(x+j*.649,0,0,.587,8.03,4.255,j%2?oak:timber,false);
+    }
+    for (const h of [.32,2.73,5.117,7.929]) f.box(x,h,0,5.14,.288,4.626,dark,false);
+    f.prism(x,8.154,0,5.39,2.513,5.39,wine);
+    f.box(x,10.61,0,.178,2.402,.192,dark,false);
+    pennant(w,x,f.y0+12.33,gateZ,.95);
+    for(const s of sides){
+      const z=s*2.446;
+      f.box(t*4.524,0,z,.527,8.772,.534,dark,true,MAT_WOOD);
+      f.beam(t*4.551,3.66,t*2.164,6.005,z,.472,timber);
+      f.banner(x,7.95,z,3.96,crimson);
+      lantern(f,t*4.547,2.1,s*2.928,1.861);
+      f.box(t*4.534,2.061,s*2.67,.483,.123,.871,timber,false);
+      f.box(t*4.551,3.281,z,.611,.267,.613,gold,false);
+    }
+  }
+  f.box(0,5.9,0,10.15,1.151,5.189,dark,true,MAT_WOOD);
+  f.prism(0,7.01,0,5.657,1.531,10,crimson,Math.PI/2);
+  sign(f,'Crown Gate',0,6.383,2.655,5.41);
+  sign(w.frame(0,gateZ,0),'The Warcamp',0,6.383,2.655,5.41);
+}
+
+function footbridge(w:Workshop) {
+  const bridge=CAMP_MAP.objectives[0];
+  const {x,z}=bridge,y=2.15;
+  const f=w.frame(x,z,0),b=y-f.y0;
+  const a=w.acc(x,z);
+  f.box(0,b-.32,0,34,.32,4.32,dark,true,MAT_WOOD);
+  for(let i=-37;i<=37;i++){
+    const u=i*34/75;
+    f.box(u,b,0,34/75-.016,.043,4.133,shade(oak,.83+.29*hash2(i,1,76)),false);
+  }
+  for (const t of sides){
+    f.box(0,b-1.06,t*1.74,34,.839,.343,dark,false);
+    f.box(0,b+.924,t*2.073,34,.169,.182,timber,true,MAT_WOOD);
+    f.box(0,b+.57,t*2.073,34,.192,.183,oak,false);
+    for(let i=-4;i<=4;i++){
+      const u=i*4.112;
+      f.box(u,b-4,t*2.073,.34,5.227,.339,dark,true,MAT_WOOD);
+      f.box(u,b+1.181,t*2.073,.44,.11,.439,gold,false);
+      if(i%2===0)lantern(f,u,b+1.3,t*2.073,1.214);
+      if (i<4) for(const s of sides) {
+        f.beam(u+2.056+s*1.879,b-.863,u+2.056-s*1.879,b-2.82,t*2.081,.216,oak);
+      }
+    }
+    for(const s of sides){
+      const u=s*10.29;
+      a.prim(UNIT.cyl,...point(f,u,b-.832,t*1.58),.35,5.311,.35,timber);
+    }
+  }
+}
+
+function gardens(w:Workshop) {
+  const {plant,frame,acc,world}=w;
+  const f=frame(0,0,0);
+  function tree(x:number,z:number,kind:string,size:number,bed=false) {
+    const y=f.y0;
+    plant(kind,x,y-.061,z,size,1.09,hash2(x,z,89)*6.28,.988,1.039,.976);
+    w.col.addCyl(x,z,.277*size,y-.03,y+3.922*size,MAT_WOOD);
+    if(!bed)return;
+    const a=acc(x,z);
+    a.prim(UNIT.cyl16,x,y+.09,z,2.497,.213,2.497,0x75503a);
+    for(let j=0;j<16;j++) {
+      const theta=j*Math.PI/8,c=Math.cos(theta),s=Math.sin(theta);
+      a.box(x+1.238*s,y+.131,z+1.238*c,.482,.281,.274,j%2===0?stone:0xb9a47d,0,theta);
+      const r=.61+hash2(x,j,z)*.416,px=x+r*s,pz=z+r*c;
+      if(j%2===0)plant('fern',px,y+.177,pz,.788,.693,theta,.966,1.36,.88);
+      plant('flower',px,y+.178,pz,1.061,.96,theta,2.29,j%2?.65:1.614,.381);
+    }
+  }
+  for(const s of sides) {
+    tree(s*8.732,21.744,s===1?'maple':'oak',1.224,true);
+    tree(s*12.94,12.188,s===1?'broad':'maple',1.02,true);
+    tree(s*12.483,-11.426,'fir',1.432,true);
+    tree(s*20.57,-17.684,'pine',1.057);
+    tree(s*20.872,-29.875,'pine',1.491);
+    tree(s*12.47,28.485,'pine',1.411);
+    tree(s*23.9,26.337,'broad',1.303);
+    for(let j=0;j<7;j++) {
+      tree(s*(6.001+j*3.613),-38-hash2(j,s,81)*4.114,j%3?'pine':'fir',1.374+hash2(j,s,54)*1.32);
+    }
+    for(let j=0;j<47;j++) {
+      const u=hash2(j,s,41),v=hash2(j,s,17), z=10.89+u*15;
+      const x=s*(3.786+v*2.211);
+      if(Math.abs(z-18.5)<2.1 || Math.abs(z-23.879)<.821 || Math.abs(z-15)<.899) continue;
+      plant('flower',x,f.y0-.03,z,1.215,.87,u*6.28,1.8,.89,.76);
+      plant('grass',x+.342,f.y0-.02,z,1.245,.715,v*6.28,.99,1.147,.91);
+    }
+  }
+  for(const x of [-55,-64,-73,-83,36,44,52,64,74,83]) {
+    for (const t of sides) {
+      const z=t*(35.628+hash2(x,t,72)*.938);
+      tree(x,z,'fir',1.042+hash2(x,t,3)*.804);
+    }
+  }
+  const mill=frame(-63,-18,.825);
+  mill.cyl(0,0,0,2.33,8.968,plaster,true);
+  windmill(mill,acc(-63,-18),.825);
+  world.scenery.add(millWheel(...point(mill,0,7.886,3.862),.825,false));
+}
+
+export function buildSettlement(w: Workshop) {
+  const {world, paths} = w;
+  const {inscribe,finish}=signboards(world);
+  command(w,inscribe);
+  plaza(w,inscribe);
+  shops(w,inscribe);
+  services(w,inscribe);
+  gatehouse(w,inscribe);
+  footbridge(w);
+  gardens(w);
+  paths.push([0,0,9,10],[0,-21,9,6],[65,0,19,32],[-42,-20,10,16]);
+  world.radioTower(33,-32);
+  for (const s of sides) {
+    world.flagpole(s*7,-12,crimson);
+  }
+  finish();
+}

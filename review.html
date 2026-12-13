@@ -11,6 +11,20 @@
   #review { position:fixed; top:12px; left:12px; z-index:500; padding:10px; background:#211c19e8; color:#ffdf9c; font:13px system-ui; max-width:calc(100vw - 24px) }
   #review select { background:#352f2a; color:#fff2da; padding:5px; border:1px solid #927046; margin:2px; }
   #review a { color:inherit; margin:0 6px }
+  #review.studio { width:310px; max-height:calc(100vh - 58px); overflow:auto; padding:16px; background:rgba(16,29,35,.93); border:1px solid #8a7955; border-radius:9px; box-shadow:0 8px 35px #10191e3d }
+  #review.studio[hidden] { display:none }
+  .studio h1 { display:block; margin:0 0 10px; font:600 19px Georgia,serif; color:#faeac6 }
+  #review.studio a { position:absolute; top:20px; right:14px; font-size:11px }
+  #review.studio select,.studio button { margin:3px; font:inherit; background:#20363d; border:1px solid #586b6d; color:#fff5dc; border-radius:4px; padding:6px; max-width:100% }
+  #review.studio select { width:calc(50% - 6px) }
+  #review.studio select[aria-label="Home faction"], #review.studio select[aria-label="Battlefield"] { width:calc(100% - 6px) }
+  .studio button { cursor:pointer; color:#151f22; background:#ebc789; font-weight:600; padding:7px 15px }
+  .studio section { margin:12px 3px; padding:8px 0; border-block:1px solid #ffffff2a }
+  .studio label { display:grid; align-items:center; grid-template-columns:86px 1fr 47px; min-height:29px; color:#ede8da }
+  .studio output { text-align:right; font-variant-numeric:tabular-nums; color:#ffdd99 }
+  .studio input { width:100%; accent-color:#dfa958 }
+  .studio footer,.studio div { margin:10px 4px 0; font:12px/1.55 system-ui; color:#aebfc0 }
+  .studio div { color:#ebd4ac; font-variant-numeric:tabular-nums }
 </style>
 <canvas id="game"></canvas><div id="ui"></div><aside id="review"></aside>
 <script type="module" src="/src/dev/Review.ts"></script>

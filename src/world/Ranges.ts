@@ -1,50 +1,183 @@
-import { GeoAcc } from './Geo';
-import { MAP, WORLD_HALF, seaAt } from './Layout';
-import { hash2, vnoise } from '../core/math';
+import * as THREE from 'three/webgpu';
+import { GeoAcc, UNIT } from './Geo';
+import { MAP, WORLD_HALF, passAt, seaAt } from './Layout';
+import { hash2, vnoise, TAU, lerp, smoothstep, clamp } from '../core/math';
 import { tri, type V3 } from '../render/creatures/Sculpt';
+import { worldMat } from '../render/Look';
 
-/** Two overlapping ridges outside the heightfield. One static mesh, no collision or shadow pass. */
+// Profiles read left to right, from pass to pass. Asymmetric glacial horns,
+// paired summits and long shoulders give the skyline a sense of direction.
+const crests = [
+  [.42,.47,.58,.56,.66,.71,.83,1,.88,.74,.69,.75,.65,.52,.49,.46,.42],
+  [.42,.48,.64,.68,.62,.65,.58,.53,.58,.74,.85,.90,.73,.61,.57,.46,.42],
+  [.42,.54,.73,.91,.79,.69,.65,.74,.86,.76,.70,.67,.56,.50,.46,.44,.42],
+  [.42,.46,.51,.55,.54,.58,.72,.74,.70,.61,.62,.54,.51,.56,.51,.47,.42],
+];
+
+// Radii and elevation fractions along the slope. The closer terrace has a
+// band of steep, exposed rock between the lower and upper forest.
+const near = [[-27,0], [12,.37], [46,.51], [56,.76], [82,.8], [112,.9], [135,1], [226,.32]];
+const far = [[64,0], [134,.29], [195,.46], [229,.51], [272,.59], [316,.66], [353,.75],
+  [396,.84], [427,.9], [459,.96], [483,1], [566,.29]];
+const sectors = 16, stride = 30, count = stride * sectors;
+
+function relief(farther: boolean) {
+  const { seed, border, dunes } = MAP.terrain;
+  const key = seed + (farther ? 414 : 365);
+  const hot = !!dunes;
+  const north = MAP.weather.precip === 'snow';
+  const humid = MAP.vegetation.treeA === 'jungle' || MAP.vegetation.treeA === 'palm';
+  const alpine = north || MAP.vegetation.treeA === 'pine' || MAP.vegetation.treeA === 'fir';
+  const scale = farther ? clamp(165 + border * 2.64, 200, 445) : clamp(64 + border * 1.32, 80, 188);
+  const height = scale * (hot ? .81 : 1);
+  const steps = farther ? far : near;
+  const crown = steps.length - 2;
+  const grid: V3[][] = [];
+  for (let i = 0; i < count; i++) {
+    const theta = TAU * (i + (hash2(i,1,key)-.5)*.38) / count;
+    const dx = Math.sin(theta), dz = Math.cos(theta);
+    const edge = WORLD_HALF / Math.max(Math.abs(dx), Math.abs(dz));
+    const sea = seaAt(dx*edge,dz*edge);
+    const mass = vnoise(4.5*dx,4.5*dz,key);
+    const rib = vnoise(16*dx,16*dz,key+1);
+    const crag = vnoise(41*dx,41*dz,key+2);
+    const cut = .5 - Math.abs(vnoise(28*dx,28*dz,key+3)-.5);
+    // Vary the extent of the massifs and keep the same fold all the way
+    // down to the valley. A cut in a ridge continues as a gully below it.
+    const u = i*8/count + mass*.18 + hash2(0,0,key) + .02;
+    const profile = crests[(Math.floor(u) + key) & 3];
+    const s = (u % 1)*16, a = Math.floor(s);
+    let elevation = lerp(profile[a],profile[a+1],s-a) * (.78 + .32*mass) + (crag-.5)*.065;
+    if (!farther) elevation = .25 + .53*mass + .24*rib + .075*crag;
+    if (hot || humid) elevation = .22 + .63*smoothstep(.42,.73,elevation) + .064*rib + .025*crag;
+    // Open sea between isolated offshore headlands.
+    const island = .43*smoothstep(.5,.82,mass) * smoothstep(.14,.57,rib);
+    const land = lerp(1, island, sea);
+    const pass = passAt(dx*edge,dz*edge);
+    const heightHere = height*land*(farther ? 1.12-.14*pass : 1-.51*pass);
+    const row: V3[] = [];
+    for (let j = 0; j < steps.length; j++) {
+      const [radius,f] = steps[j], scatter = hash2(i,j,key+21)-.5;
+      const taper = Math.sin(Math.PI*f);
+      const fault = .14*(rib-.5) + .13*(crag-.5) - .13*(cut-.28);
+      const terrace = hot || humid ? (f>.72 ? .14 : -.062) * taper : 0;
+      const h = (elevation * (f+terrace) + (fault + scatter*.032)*taper) * heightHere;
+      // Ease the rectangular boundary into a rounded ridge. The small
+      // tangential shift fans out the lower ends of each spur.
+      const round = lerp(edge, WORLD_HALF*1.18, f*(farther ? .93 : .31));
+      const r = round + radius + (mass-.5)*(farther?107:58)*f + (rib-.5)*34*taper + 9*scatter;
+      const slide = (mass-.5)*(1-f)*(farther ? 120 : 22) + scatter*(farther ? 6 : 2);
+      row.push([dx*r+dz*slide, h - (j===0?19:5), dz*r-dx*slide]);
+    }
+    grid.push(row);
+  }
+  return { grid, crown, height, key, hot, north, humid, alpine };
+}
+
+/** Forest silhouettes at distances above the last regular tree LOD. Each
+ * is a solid four-sided crown with an off-axis tip, rooted in a face. */
+function grove(a: GeoAcc, p: V3, q: V3, r: V3, i: number, j: number, band: ReturnType<typeof relief>) {
+  const { key, hot, north, humid } = band;
+  if (hot || p[1] < 7 || q[1] < 7 || r[1] < 7) return;
+  const cover = vnoise(p[0]*.017,p[2]*.017,key+11);
+  if (cover < .24) return;
+  const n = Math.min(2, Math.floor(cover*2.8));
+  for (let k=0;k<n;k++) {
+    const s = hash2(i*5+k,j,key+7), t = hash2(i*5+k,j,key+8)*(1-s);
+    const x = p[0]*s + q[0]*t + r[0]*(1-s-t);
+    const y = p[1]*s + q[1]*t + r[1]*(1-s-t) - 1.9;
+    const z = p[2]*s + q[2]*t + r[2]*(1-s-t);
+    const n0 = hash2(i*5+k,j,key+9), h = 7+n0*10, w = h*(humid ? .38 : .199);
+    const tone = north ? 0x6c8590 : MAP.id==='oakheart' && s>.77 ? 0xb56b30 : humid ? 0x174a3f : s>.7 ? 0x495c38 : 0x1e4237;
+    const tip: V3 = [x+n0-.5, y+h, z+s-.5];
+    const base: V3[] = [[x-w,y,z],[x,y,z+w],[x+w,y,z],[x,y,z-w]];
+    for (let d=0;d<4;d++) tri(a,base[d],base[(d+1)%4],tip,tone,.73+s*.38);
+  }
+}
+
+/** A hill town follows one end of a high pass. Foundations extend into the
+ * slope. The far landmarks share roof, stone and banner colours by region. */
+function town(a: GeoAcc, p: V3, key: number, hot: boolean, north: boolean) {
+  const [x,y,z] = p;
+  if (y < 50) return;
+  const wall = hot ? 0xd99a57 : north ? 0xa6b4ce : 0xb7ad95;
+  const roof = hot ? 0xe2ae56 : north ? 0x334365 : 0x643431;
+  const cloth = hot ? 0xf4942c : north ? 0x416aa8 : 0x9e2232;
+  const yaw = Math.atan2(x,z);
+  const world = (u:number,v:number) => [x+Math.cos(yaw)*u+Math.sin(yaw)*v, z-Math.sin(yaw)*u+Math.cos(yaw)*v];
+  const side = hash2(5,1,key)>.5 ? 1 : -1;
+  for (let k=-2;k<=2;k++) {
+    const [tx,tz] = world(k*12, -7 + Math.abs(k)*3);
+    const top = y + (k===side ? 35 : k===0 ? 25 : 13 + hash2(k,4,key)*7);
+    const radius = k===side?11:7;
+    a.prim(UNIT.cyl6,tx,top-33,tz,radius,66,radius,wall);
+    a.prim(UNIT.cyl6,tx,top,tz,radius+2,3,radius+2,wall);
+    a.prim(hot?UNIT.dome:UNIT.cone,tx,top+(hot?1.5:9),tz,radius+2,hot?12:16,radius+2,roof);
+    if (k===side) {
+      a.box(tx,top+17,tz,.5,17,.5,0x3c3539);
+      a.box(tx+4,top+23,tz,8,4,.36,cloth);
+    }
+    if (k<2) a.box(tx+Math.cos(yaw)*6, y-3, tz-Math.sin(yaw)*6,13,24,4,wall,0,yaw);
+  }
+  for (let k=0;k<9;k++) {
+    const [cx,cz]=world(k*7-28,-12-8*hash2(k,3,key));
+    const level=y-4+hash2(k,2,key)*11;
+    a.box(cx,level-20,cz,5.7,40,7,wall,0,yaw);
+    a.prim(UNIT.prism,cx,level+2,cz,6.5,4,8,roof,0,yaw);
+  }
+}
+
+/** Separate frustum-cullable sectors, all using the same material, no
+ * shadow pass. Keep them outside gameplay distance culling as the summits
+ * rise above the atmospheric layer even when their valleys are in mist. */
 export function mountainRanges() {
-  const a = new GeoAcc(), count = 192;
-  const { seed, border, dunes, peakLine = 55 } = MAP.terrain;
-  const highland = peakLine <= 50 || MAP.weather.precip==='snow' || MAP.vegetation.treeA==='pine';
-  for (const far of [false, true]) {
-    const key = seed + (far ? 414 : 365);
-    const height = Math.min(260, border * (far ? 3.55 : 1.96));
-    const rows: V3[][] = [[], [], [], [], []];
-    for (let i = 0; i < count; i++) {
-      const theta = i * 2 * Math.PI / count;
-      const x = Math.sin(theta), z = Math.cos(theta);
-      const edge = WORLD_HALF / Math.max(Math.abs(x), Math.abs(z));
-      const land = 1 - seaAt(x * edge, z * edge);
-      const mass = vnoise(x * 6, z * 6, key);
-      const spur = vnoise(x * 17, z * 17, key + 1);
-      const peak = (0.23 + 0.68 * mass + 0.39 * spur + 0.08 * hash2(i, 0, key)) * height;
-      const base = edge + (far ? 62 : -26);
-      for (let j = 0; j < rows.length; j++) {
-        const relief = hash2(i, j, key);
-        const r = base + [0, 48, 97, 146, 204][j] + 32 * (spur - 0.5) + 16 * relief;
-        const y = j === 0 || j === 4 ? -18 : (peak * [0, 0.24, 0.56, 1][j] + (relief - 0.5) * 18) * land - 5;
-        // Offset the foot of each spur so the facets fan out below the crest.
-        const drift = (3 - j) * (mass - 0.5) * 39 + (j % 2) * 9;
-        rows[j].push([x * r + z * drift, y, z * r - x * drift]);
+  const ranges = new THREE.Group();
+  ranges.name = 'Highlands';
+  const bands = [relief(false), relief(true)];
+  for (let sector = 0; sector < sectors; sector++) {
+    const a = new GeoAcc();
+    for (const [layer,band] of bands.entries()) {
+      const { grid, crown, height, key, hot, north, humid, alpine } = band;
+      const line = (north ? .48 : .69)*height;
+      for (let i=sector*stride;i<(sector+1)*stride;i++) {
+        const col = grid[i], next = grid[(i+1)%count];
+        for (let j=0;j<=crown;j++) {
+          const p=col[j], q=col[j+1], r=next[j], s=next[j+1];
+          const sample = hash2(i,j,key);
+          const tone = (mid: THREE.Vector3, n: THREE.Vector3) => {
+            const drift = clamp(n.y,0,1);
+            if (hot) {
+              const bed = Math.floor(mid.y*.069 + .7*Math.sin(mid.x*.022)) % 4;
+              return drift>.69 ? 0xd49e68 : [0x995845,0xac6442,0xb36b52,0x975844][Math.max(0,bed)];
+            }
+            if (!layer) {
+              if (north && drift>.48) return 0xa9c0d9;
+              if (drift>.52) return humid ? 0x3a7156 : drift>.76 ? 0x778042 : 0x3d594b;
+              return drift>.25 ? 0x666073 : 0x474655;
+            }
+            // Snow follows shelves and branching couloirs below the summit.
+            const edge = line + (sample-.5)*height*.064 + (0.52-drift)*height*.34;
+            if (alpine && mid.y > edge) return drift>.55 ? 0xfff3e2 : 0xb3c1df;
+            if (humid) return drift>.56 ? 0x34584b : 0x394a55;
+            return drift>.73 ? 0x85829a : drift>.42 ? 0x645f7b : 0x454964;
+          };
+          const shade = .88 + sample*.22;
+          if (sample>.5) {
+            tri(a,p,q,r,tone,shade); tri(a,r,q,s,tone,shade);
+          } else {
+            tri(a,p,q,s,tone,shade); tri(a,p,s,r,tone,shade);
+          }
+          if (!layer && j!==2 && j>0 && j<crown) {
+            grove(a,p,q,sample>.5?r:s,i,j,band);
+            grove(a,r,sample>.5?q:p,s,i,j+11,band);
+          }
+        }
+        if (!layer && (i===61 || i===188 || i===324 || i===427)) town(a,col[crown],key+i,hot,north);
       }
     }
-    for (let j = 0; j < 4; j++) for (let i = 0; i < count; i++) {
-      const k = (i + 1) % count;
-      const face = (p: V3, q: V3, r: V3) => {
-        const h = (p[1] + q[1] + r[1]) / 3;
-        const ridge = hash2(i, j, key);
-        const snow = highland && h > height * (0.63+ridge*0.24);
-        const warm = p[1] > r[1];
-        const tone = dunes ? (far ? 0xc39079 : 0x9a5f49)
-          : snow ? (warm ? 0xffdbb6 : 0xb7c9e6)
-          : far ? (warm ? 0xc28e7d : 0x586499) : h > height * 0.5 ? 0x665d70 : 0x384f5c;
-        tri(a, p, q, r, tone, 0.72 + hash2(i, j, key) * 0.54);
-      };
-      face(rows[j][i], rows[j+1][i], rows[j][k]);
-      face(rows[j][k], rows[j+1][i], rows[j+1][k]);
-    }
+    const mesh = new THREE.Mesh(a.build(), worldMat);
+    mesh.matrixAutoUpdate = false;
+    ranges.add(mesh);
   }
-  return a.build();
+  return ranges;
 }
