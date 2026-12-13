@@ -1,100 +1,192 @@
 import * as THREE from 'three/webgpu';
 import { GeoAcc } from '../../world/Geo';
-import { loft, ring, fin, plate, transformSince, shade, mix, type V3 } from './Sculpt';
+import { loft, ring, tri, quad, shade, type V3 } from './Sculpt';
 import { FOX, KIT, BODY, withCharacter, type CharacterId } from './Fox';
 import { CHARACTERS } from './Species';
+import { finish } from './Finish';
+import { wristSeal } from './Seal';
+import { CUT } from './Limbs';
 
-/**
- * First-person fox arms, matching the master reference build: a dark leather vambrace with ochre bands and a gold
- * acorn stud, fur tufts at the wrist, a dark gloved paw with thick fingers, and the red tunic sleeve. Built like the 0.6 view arms, along +Z from the wrist (z = 0) to past the elbow, so the same posing works.
- */
+/** One merged mesh per hand. The view model puts its wrist at the origin
+ * and aims +Z towards the elbow. All offsets below stay in that frame. */
 const cache = new Map<string, THREE.BufferGeometry>();
+const gold=0xf4b44c, bronze=0xb07536, linen=0xffe8c2, iron=0x49414a;
+const oxblood=0x963537;
 
-/** The first-person arm of any signature character: the fox's construction in that character's colours. */
 export function characterViewArm(id: CharacterId, side: 1 | -1) {
   return withCharacter(id, id === 'fox' ? null : CHARACTERS[id].look, () => foxViewArm(side));
 }
 
 export function foxViewArm(side: 1 | -1) {
-  const key = 'fp:' + BODY.id + side;
-  let g = cache.get(key);
-  if (g) return g;
-  const a = new GeoAcc();
-  // dark leather vambrace over the whole forearm (the reference build), ochre bands at the wrist and the elbow,
-  // fur only showing in tufts where it meets the glove and the sleeve
-  const vb = (z: number, r: number) => ring('z', [0, 0, z], r, r * 0.92, 10);
-  loft(a, [vb(0.05, 0.046), vb(0.16, 0.053), vb(0.3, 0.057), vb(0.42, 0.056)], (_c, n) => (n.y > 0.45 ? KIT.bootL : n.y < -0.4 ? KIT.bootD : KIT.boot), { capStart: true });
-  loft(a, [ring('z', [0, 0, 0.05], 0.05, 0.047, 10), ring('z', [0, 0, 0.085], 0.052, 0.049, 10)], (_c, n) => (n.y > 0.4 ? KIT.ochreL : KIT.ochre));
-  loft(a, [ring('z', [0, 0, 0.33], 0.061, 0.056, 10), ring('z', [0, 0, 0.38], 0.061, 0.056, 10)], (_c, n) => (n.y > 0.4 ? KIT.ochreL : KIT.ochre));
-  // Raised seams follow the taper, with a brass stud at each end.
-  for (const s of [-1,1]) {
-    const x = s*0.036;
-    a.box(x,0.037,0.205,0.005,0.005,0.24,KIT.bootL,-0.04);
-    for (const z of [0.108,0.302]) a.box(x,0.038+(z-0.2)*0.04,z,0.009,0.009,0.009,KIT.gold);
-  }
-  acorn(a, 0, 0.054, 0.2);
-  for (const z of [0.15, 0.25]) a.box(0, -0.055, z, 0.03, 0.008, 0.014, KIT.gold);
-  for (let i = 0; i < 3; i++) {
-    const ang = -0.5 + i * 0.5, ox = Math.cos(ang) * 0.046 * -side, oy = Math.sin(ang) * 0.046;
-    fin(a, [ox, oy, 0.05], [ox * 0.8, oy * 0.8 + 0.01, 0.06], [ox * 1.3, oy * 1.3, 0.025], 0.006, i % 2 ? FOX.fur : FOX.furD);
-  }
-  // Quilted cuff, bound edges and raised whipstitch following the taper.
-  for (const z of [0.05,0.082,0.33,0.375]){
-    const r=z<0.1?0.053:0.062;
-    loft(a,[vb(z,r),vb(z+0.005,r)],(_,n)=>n.y>0.3?KIT.gold:KIT.goldD);
-  }
-  for (let i=0;i<9;i++) {
-    const z=0.108+i*0.024, r=0.051+i*0.0009;
-    for (const s of [-1,1]) {
-      const x=r*s*0.42, y=r*0.82;
-      fin(a,[x-0.002,y,z],[x+0.002,y,z],[x+s*0.002,y+0.001,z+0.012],0.002,KIT.canvasL);
-    }
-  }
-  // Feathered cuffs taper over the glove. A short dense ruff separates the heavier paws.
-  const wing=BODY.id==='owl', broad=BODY.id==='badger'||BODY.id==='beaver'||BODY.id==='stag';
-  const tufts=wing?9:broad?14:11;
-  for(let i=0;i<tufts;i++){
-    const ang=i*Math.PI*2/tufts;
-    const point=(offset:number,r:number,z:number):V3=>[Math.cos(ang+offset)*r,Math.sin(ang+offset)*r*0.9,z];
-    const tip=point(0.11,broad?0.06:0.054,(wing?-0.027:0.002)+0.006*(i%3));
-    fin(a,point(-0.36,0.046,0.047),point(0.36,0.046,0.047),tip,0.008,i%2?FOX.fur:FOX.furL);
-    if(wing||i%3===1)fin(a,point(0.04,0.054,0.025),point(0.16,0.054,0.026),tip,0.003,FOX.white);
-  }
-  // Dyed piping remains visible over a muted canvas undersleeve, with two crushed elbow folds.
-  const cloth=mix(KIT.oliveD,KIT.crimson,0.34);
-  const sleeve=(z:number,r:number,seed:number)=>ring('z',[side*Math.max(0,z-0.56)*0.1,-Math.max(0,z-0.56)*0.18,z],
-    r,r*0.938,10,{jitter:0.062,seed,lift:(_i,ang)=>Math.cos(ang+seed)*0.013});
-  loft(a,[sleeve(0.38,0.058,1),sleeve(0.43,0.072,1),sleeve(0.458,0.062,1),sleeve(0.50,0.076,3),
-    sleeve(0.521,0.071,3),sleeve(0.58,0.079,5),sleeve(0.84,0.096,7)],
-    (c,n)=>c.z<0.419?KIT.crimsonD:n.z>0.31?shade(cloth,0.68):n.z< -0.4?shade(cloth,1.07):cloth,{capStart:true,capEnd:true});
-  loft(a,[vb(0.389,0.063),vb(0.405,0.067)],KIT.leatherD);
-  loft(a,[vb(0.405,0.067),vb(0.413,0.069)],KIT.ochre);
-  // gloved paw: broad back, three thick fingers curled round the grip, thumb along the side, leather palm pads
-  loft(a, [ring('z', [0, 0.004, 0.055], 0.044, 0.036, 8), ring('z', [0, 0.008, 0.0], 0.05, 0.034, 8), ring('z', [0, 0.004, -0.05], 0.048, 0.03, 8)], (_c, n) => (n.y > 0.4 ? shade(KIT.glove, 1.1) : KIT.glove), { capStart: true, capEnd: true });
-  for (let i = 0; i < 3; i++) {
-    const x = (i - 1) * 0.03;
-    const width=broad?0.016:wing?0.012:0.014;
-    const end=i===1?-0.104:-0.095;
-    loft(a,[ring('z',[x,0.019,-0.03],width,0.017,6),ring('z',[x,0.017,-0.056],width,0.012,6)],
-      (_,n)=>n.y>0.5?KIT.leatherL:KIT.leather,{capEnd:true});
-    loft(a, [ring('z', [x, 0.004, -0.045], 0.014, 0.016, 6), ring('z', [x, -0.012, -0.085], 0.013, 0.014, 6), ring('z', [x, -0.045, end], width*0.9, 0.012, 6)], (_c, n) => (n.y > 0.3 ? shade(KIT.glove, 1.12) : KIT.glove), { capEnd: true });
-    // fur peeking out at the knuckles
-    fin(a, [x - 0.012, 0.02, -0.03], [x + 0.012, 0.02, -0.03], [x, 0.039, wing?-0.086:-0.065], 0.006, FOX.fur);
-  }
-  loft(a, [ring('x', [-side * 0.04, -0.004, 0.01], 0.016, 0.016, 6), ring('x', [-side * 0.06, -0.018, -0.03], 0.013, 0.013, 6)], KIT.glove, { capStart: true, capEnd: [-side * 0.062, -0.026, -0.06] });
-  g = a.build();
-  if (broad) g.scale(1.085,1.065,1);
-  cache.set(key, g);
-  return g;
+  const id=BODY.id, key='fp:' + id + side;
+  const old=cache.get(key);
+  if (old) return old;
+  const a=new GeoAcc();
+  const [flare,wrist,paw]=CUT[id].glove;
+  // Preserve the reach of the grip while varying forearm and paw independently.
+  const base=.024+wrist*.41, top=.022+flare*.51;
+  bracer(a,id,side,base,top);
+  glove(a,id,side,base,.029+paw*.37);
+  const mesh=a.build().setAttribute('finish',finish(a,key));
+  cache.set(key,mesh);
+  return mesh;
 }
 
-/** Faction badge: a gold acorn (cap, nut, stalk) set into the bracer, facing up (+Y). */
-function acorn(a: GeoAcc, x: number, y: number, z: number) {
-  const from = a.pos.length / 3;
-  const nut: V3[] = [[0, -0.016, 0], [0.011, -0.006, 0], [0.012, 0.004, 0], [-0.012, 0.004, 0], [-0.011, -0.006, 0]];
-  plate(a, nut, [0, 0, 1], 0.006, KIT.gold, KIT.goldD);
-  plate(a, [[-0.015, 0.004, 0], [0.015, 0.004, 0], [0.012, 0.014, 0], [-0.012, 0.014, 0]], [0, 0, 1], 0.008, KIT.goldD, KIT.goldD);
-  a.box(0, 0.019, 0, 0.004, 0.008, 0.006, KIT.goldD);
-  // lay it flat on the bracer, stalk towards the hand
-  transformSince(a, from, new THREE.Matrix4().compose(new THREE.Vector3(x, y + 0.002, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, Math.PI, 'YXZ')), new THREE.Vector3(1.3, 1.3, 1.3)));
+/** Recessed leather throat, turned bindings and independent elbow fold.
+ * The stitched panels follow the discrete facets of the underlying shell. */
+function bracer(a:GeoAcc,id:CharacterId,side:number,base:number,top:number) {
+  const {leather}=CUT[id];
+  const heavy=id==='badger'||id==='beaver', workshop=id==='otter'||id==='beaver';
+  const cuff=id==='rabbit'?0xeacb9f:id==='badger'?0x845132:id==='beaver'?iron:id==='owl'?0x7b5635:leather;
+  const sleeve=id==='owl'?0xb4855e:id==='squirrel'?0x995632:id==='fox'?0x673727:KIT.crimson;
+  const radius=(z:number)=>base+(top-base)*Math.max(0,Math.min(1,(z-.029)/.231));
+  const tube=(z:number,extra=0,angle=0)=>ring('z',[0,0,z],radius(z)+extra,(radius(z)+extra)*.923,10,
+    {lift:(_,t)=>angle*Math.cos(t+.62*side)});
+  const edging=(z:number,w:number,color:number,h=.005,angle=0)=>{
+    loft(a,[tube(z,-.001,angle),tube(z+.004,h,angle),tube(z+w-.004,h,angle),tube(z+w,-.001,angle)],
+      (_,n)=>n.z>.65?shade(color,1.18):n.z<-.55?shade(color,.64):color);
+  };
+  const length=workshop?.265:id==='squirrel'?.25:id==='rabbit'?.32:.36;
+  loft(a,[tube(.029),tube(.26),tube(Math.max(.27,length))],(_,n)=>n.y<-.4?shade(cuff,.65):cuff,{capStart:true});
+  const fold=(z:number,r:number,crease:number)=>ring('z',[side*Math.max(0,z-.53)*.10,-Math.max(0,z-.54)*.18,z],r,r*.956,10,
+    {lift:(_,t)=>crease*Math.cos(t+side*.84),shape:(k,t)=>1+.044*Math.sin(3*t+side)});
+  loft(a,[fold(length-.018,top*.93,.008),fold(length+.032,top*(workshop?1.34:1.17),.018),
+    fold(length+.072,top*1.02,.012),fold(length+.104,top*1.28,-.016),
+    fold(.54,top*1.19,.007),fold(.83,top*1.5,.015)],
+    (_,n)=>n.z<-.39?shade(sleeve,.67):n.z>.46?shade(sleeve,1.13):sleeve,{capEnd:true});
+  // A pitched shield over the extensors. Raised crest down the centre, a
+  // turned return at the sides and a short brass lip at the leading point.
+  const shell=(z:number,w:number,col:number,h:number)=>{
+    const row=(start:number,k:number,lift:number):V3[]=>[-1,-.66,0,.66,1].map(t=>{
+      const Z=start+w*k*Math.abs(t);
+      return [radius(Z)*.82*t,radius(Z)*(.939-.5*t*t)+lift,Z];
+    });
+    const layers=[row(z,.29,0),row(z+.009,.29,h),row(z+.021,.29,h),row(z+w,.18,h*.69),row(z+w+.006,.18,-.004)];
+    for(let i=1;i<layers.length;i++) for(let j=0;j<4;j++){
+      const p=layers[i-1],q=layers[i];
+      quad(a,p[j],q[j],q[j+1],p[j+1],i===2?gold:i===1||i===4?bronze:j===0||j===3?shade(col,.8):col);
+    }
+    for(const j of [0,4]){
+      // Return the edges of the shield to the arm instead of leaving a
+      // free-floating sheet above the leather.
+      const inner = ([x,y,z]:V3):V3=>[x*.76,y*.62,z];
+      for(let i=1;i<layers.length;i++){
+        const p=layers[i-1][j],q=layers[i][j];
+        if(j) quad(a,p,q,inner(q),inner(p),leather);
+        else quad(a,p,inner(p),inner(q),q,leather);
+      }
+    }
+  };
+  switch(id){
+    case 'fox':
+      edging(.031,.044,KIT.crimson,.006);
+      edging(.069,.013,gold,.008);
+      shell(.086,.18,KIT.crimsonD,.008);
+      wristSeal(a,id,radius(.19)*.94+.008,.19,.034,KIT.crimsonD);
+      edging(.301,.041,leather,.007,-.012); edging(.33,.014,gold,.009,-.012);
+      break;
+    case 'badger':
+      edging(.034,.056,KIT.crimsonD,.01);
+      for(const z of [.204,.129,.064]) shell(z,.095,z>.17?KIT.crimsonD:cuff,.014);
+      edging(.321,.032,bronze,.009);
+      break;
+    case 'rabbit':
+      for(let j=0;j<6;j++) edging(.03+.04*j,.05,j%2?linen:0xe8c594,.004+.001*(j%2),.018);
+      edging(.128,.077,oxblood,.01,-.011);
+      wristSeal(a,id,radius(.166)*.93+.01,.166,.034,KIT.crimsonD);
+      edging(.30,.023,oxblood,.007);
+      break;
+    case 'otter':
+      edging(.037,.04,bronze,.005);
+      edging(.084,.073,KIT.crimsonD,.008);
+      wristSeal(a,id,radius(.12)*.93+.008,.12,.036,KIT.crimsonD);
+      edging(.203,.022,bronze,.004,.013); edging(.245,.025,leather,.009);
+      break;
+    case 'stag':
+      edging(.038,.046,0x93552c,.008);
+      shell(.086,.205,KIT.crimson,.012);
+      shell(.06,.052,leather,.013);
+      edging(.331,.021,gold,.006);
+      break;
+    case 'owl':
+      edging(.037,.058,bronze,.005); edging(.103,.103,KIT.crimsonD,.004);
+      edging(.283,.057,KIT.crimson,.008,.02);
+      break;
+    case 'squirrel':
+      edging(.037,.065,KIT.crimson,.006,.015);
+      edging(.115,.058,KIT.crimsonD,.006,-.016);
+      wristSeal(a,id,radius(.144)*.94+.006,.144,.031,KIT.crimsonD);
+      edging(.213,.036,bronze,.004);
+      break;
+    case 'beaver':
+      edging(.031,.051,bronze,.009); edging(.089,.029,leather,.007);
+      shell(.112,.125,iron,.013);
+      wristSeal(a,id,radius(.19)*.94+.013,.19,.04,KIT.crimsonD);
+      edging(.243,.025,KIT.crimson,.009);
+      break;
+  }
+  if(id==='stag' || id==='fox'){
+    // Pairs of fine, cast veins strengthen the central ridge.
+    const at=(t:number,z:number):V3=>[t*radius(z),radius(z)*(.949-.52*Math.abs(t))+(id==='stag'?.012:.008),z];
+    const metal=id==='stag'?0xa95a1d:bronze;
+    for (const s of [-1,1]) for (const z of (id==='stag'?[.156,.188,.22]:[.241])){
+      const p=at(0,z),q=at(s*.4,z+.024),m=at(s*.28,z+.028),u=at(0,z+.009);
+      if(s<0) quad(a,p,q,m,u,metal); else quad(a,p,u,m,q,metal);
+    }
+  }
+  if(heavy||id==='stag'||id==='fox'){
+    for(const s of [-1,1])for(const z of (heavy?[.115,.187,.255]:[.144,.252])){
+      if(id==='beaver'&&z===.187) continue;
+      const r=radius(z), x=s*r*.48, y=r*.852+.01;
+      loft(a,[ring('y',[x,y-.012,z],.005,.005,6),ring('y',[x,y+.003,z],.005,.005,6)],bronze,{capEnd:[x,y+.006,z]});
+    }
+  }
+}
+
+function glove(a: GeoAcc,id: CharacterId,side:number,wrist:number,width:number) {
+  const {palm,leather}=CUT[id];
+  const wing=id==='owl', heavy=id==='badger'||id==='beaver';
+  const back=(z:number,y:number,r:number,d:number)=>ring('z',[0,y,z],r,d,8,
+    {lift:(_,ang)=>.004*side*Math.sin(ang)});
+  loft(a,[back(.054,0,wrist*.97,wrist*.81),back(.013,.004,width,width*.72),
+    back(-.029,.004,width*1.063,width*.705),back(-.058,.001,width*.87,width*.48)],
+    (_,n)=>n.y>.35?shade(palm,1.078):palm,{capEnd:[0,-.014,-.068]});
+  // Three separate padded knuckles. The outside digit is shorter, with
+  // the thumb opposing the first finger on the inner edge of either hand.
+  for(const i of [-1,0,1]){
+    const x=width*i*.616, r=width*(heavy?.344:wing?.284:.317);
+    const finger=(z:number,y:number,k:number)=>ring('z',[x,y,z],r*k,r*k*1.14,7);
+    const end=-.105+Math.abs(i)*.008+i*side*.005;
+    loft(a,[finger(-.028,.013,1.05),finger(-.055,.014,1),finger(-.078,-.002,.94),finger(end,-.031,.78)],
+      (c,n)=>c.z>-.055&&n.y>.31?shade(palm,1.16):n.y<-.2?shade(palm,.79):palm,
+      {capEnd:[x,-.05,end+.002]});
+    if(heavy||id==='stag'||id==='fox'){
+      const pad=(z:number,y:number,k:number)=>ring('z',[x,y,z],r*k,r*k*.54,6);
+      loft(a,[pad(-.021,.029,.78),pad(-.044,.031,.92),pad(-.062,.026,.6)],
+        (_,n)=>n.y>.45?id==='beaver'?iron:shade(leather,1.2):leather,{capEnd:true});
+    }
+  }
+  const thumb=(x:number,y:number,z:number,k:number)=>ring('z',[-side*x*width,y,z],k*width,k*width*1.1,7);
+  loft(a,[thumb(.68,-.003,.02,.43),thumb(1,-.008,-.017,.4),thumb(1.04,-.019,-.048,.3)],
+    palm,{capEnd:[-side*width*.81,-.028,-.065]});
+  // A fan of folded quills overlaps the wrist seam and wraps around the
+  // sides of the glove. Shorter fur locks show between the other cuffs.
+  const plumage=(angle:number,length:number,z:number,r:number,half:number,light:number,dark:number)=>{
+    const p=(da:number,offset:number,k:number):V3=>[Math.sin(angle+da)*r*k,Math.cos(angle+da)*r*k*.94,z-offset*length];
+    const root=p(0,0,.84), ridge=p(0,.55,1.28), tip=p(.14,1,1.29);
+    for(const s of [-1,1]){
+      const edge=p(s*half,.47,1.04);
+      const b=s>0?edge:ridge, c=s>0?ridge:edge;
+      tri(a,root,b,c,dark); tri(a,tip,c,b,s>0?light:shade(light,.89));
+      tri(a,root,c,b,dark); tri(a,tip,b,c,dark);
+    }
+  };
+  if(wing){
+    for(let j=-3;j<=3;j++){
+      plumage(j*.47,.149-.012*Math.abs(j),.156,wrist*1.32,.36,linen,0xac7747);
+      plumage(j*.46+.11,.118-.009*Math.abs(j),.247,wrist*1.54,.36,0xd4a86f,0x734628);
+    }
+  }else if(!heavy){
+    for(let j=-2;j<=2;j++) plumage(j*.65,.048+.006*(j%2),.051,wrist,.48,j%2?FOX.furL:FOX.fur,FOX.furD);
+  }
 }

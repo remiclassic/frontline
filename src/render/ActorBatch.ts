@@ -33,6 +33,11 @@ class Pool {
     let id = this.geo.get(g);
     if (id !== undefined) return id;
     const n = g.getAttribute('position').count;
+    // The non-receiving pool shares one vertex layout between the rigged
+    // cast and ordinary props. Zero selects the original material response.
+    if (!this.mesh.receiveShadow && !g.hasAttribute('finish')) {
+      g.setAttribute('finish',new THREE.BufferAttribute(new Float32Array(n*2),2));
+    }
     if (this.verts + n > this.maxVerts) { this.maxVerts = Math.max(this.maxVerts * 2, this.verts + n); this.mesh.setGeometrySize(this.maxVerts, 0); }
     if (!g.boundingSphere) g.computeBoundingSphere();
     if (!g.boundingBox) g.computeBoundingBox();

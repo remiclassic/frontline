@@ -11,6 +11,7 @@ import type { Vehicle } from '../sim/Vehicle';
 import { SoldierRig } from './SoldierRig';
 import { CharacterRig } from './creatures/CharacterRig';
 import { characterMid, CLASS_CHARACTER } from './creatures/Species';
+import { FIGURE } from './creatures/Figure';
 import { WOODLAND } from './creatures/Culture';
 import { carriageWheel, coachwork, fittings, shell } from './Coachwork';
 import { ActorBatch } from './ActorBatch';
@@ -110,6 +111,7 @@ function armsGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
 }
 
 class SoldierView {
+  readonly pelvisY: number;
   root = new THREE.Group();
   body = new THREE.Group();
   torso: THREE.Mesh; legL: THREE.Mesh; legR: THREE.Mesh; arms: THREE.Mesh;
@@ -131,9 +133,12 @@ class SoldierView {
     this.legL = new THREE.Mesh(fox?.leg ?? legGeo(s.team, look), sharedMat);
     this.legR = new THREE.Mesh(fox?.leg ?? legGeo(s.team, look), sharedMat);
     this.arms = new THREE.Mesh(fox?.arms ?? armsGeo(s.team, s.cls, skin, look), sharedMat);
-    this.torso.position.y = 0.86;
-    this.legL.position.set(-0.12, 0.86, 0); this.legR.position.set(0.12, 0.86, 0);
-    this.arms.position.set(0, 0.52, 0);
+    const shape = who && FIGURE[who];
+    this.pelvisY = shape ? shape.thigh + shape.shin : .86;
+    const spread = shape ? shape.hip+.01 : .12;
+    this.torso.position.y = this.pelvisY;
+    this.legL.position.set(-spread,this.pelvisY,0); this.legR.position.set(spread,this.pelvisY,0);
+    this.arms.position.set(0,shape ? .47*shape.torso : .52,0);
     this.arms.rotation.order = 'YXZ';
     this.torso.add(this.arms);
     this.body.add(this.torso, this.legL, this.legR);
@@ -645,6 +650,7 @@ export class EntityViews {
   }
 
   private reviving = new Set<Soldier>();
+  private crowded = false;
   private night = false;
   private rigIn = { dt: 0, t: 0, lie: 0, prone: 0, crouch: 0, move: 0, kick: 0, reviving: false, ground: (x: number, z: number) => this.m.terrain.heightAt(x, z) };
 
@@ -688,6 +694,17 @@ export class EntityViews {
     }
     this.reviving.clear();
     for (const q of m.soldiers) if (q.state === 'down' && q.reviver) this.reviving.add(q.reviver);
+    // Bound the expensive portrait meshes in a packed formation. Use hysteresis
+    // at both the crowd and the distance boundary so a small camera motion
+    // doesn't repeatedly migrate whole rigs between WebGPU instance groups.
+    let localCast = 0;
+    if (WOODLAND && this.soldiers.length >= 24) for (const view of this.soldiers) {
+      const s=view.s;
+      if (!s.spawnCount || s.state==='dead' || s.vehicle || (s.isPlayer && !s.showBody)) continue;
+      if ((s.pos.x-cx)**2+(s.pos.z-cz)**2 < 625) localCast++;
+    }
+    this.crowded = localCast >= (this.crowded ? 18 : 24);
+    const heroRange = this.crowded ? 10 : 25;
     for (let i = 0; i < this.soldiers.length; i++) {
       let v = this.soldiers[i];
       const s = v.s;
@@ -734,7 +751,10 @@ export class EntityViews {
       if (s.state === 'dead' && s.deadT > 6) v.root.position.y -= (s.deadT - 6) * 0.25;
       if (near) {
         if (!v.rig) { v.rig = WOODLAND && CLASS_CHARACTER[s.cls] ? new CharacterRig(s, v.look) : new SoldierRig(s, v.look); v.root.add(v.rig.root); this.batch?.adopt(v.rig.root); }
-        if (v.rig instanceof CharacterRig) v.rig.setLod(d2 < 25 * 25 ? 0 : 1);
+        if (v.rig instanceof CharacterRig) {
+          const radius = heroRange + (v.rig.detail ? .75 : -.75);
+          v.rig.setLod(d2 < radius * radius || s.isPlayer ? 0 : 1);
+        }
         const I = this.rigIn;
         I.dt = dt; I.t = m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
         v.rig.update(s, I);
@@ -744,7 +764,7 @@ export class EntityViews {
       v.legL.rotation.x = sw + ck * 1.05 - lie * 0.15;
       v.legR.rotation.x = -sw - ck * 0.55 + lie * 0.2;
       v.torso.rotation.x = -(0.14 * ck + (s.sprinting ? 0.24 : 0) + Math.abs(sw) * 0.04) * (1 - lie);
-      v.torso.position.y = 0.86 + Math.abs(Math.cos(s.walkPhase)) * 0.03 * v.moveK;
+      v.torso.position.y = v.pelvisY + Math.abs(Math.cos(s.walkPhase)) * 0.03 * v.moveK;
       const sprint = s.sprinting && !down ? 1 : 0;
       v.arms.rotation.x = down ? -0.9 * lie : pk > 0.5 ? Math.PI / 2 - 0.2 + s.pitch : s.climbing ? 1.2 + Math.sin(s.pos.y * 4) * 0.3 : s.pitch * (1 - sprint) - sprint * 0.55 + v.kick * 0.04 - v.torso.rotation.x;
       v.arms.rotation.y = sprint * 0.5 + (down ? 0.6 * lie : 0);

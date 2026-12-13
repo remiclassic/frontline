@@ -1,0 +1,114 @@
+{
+  "fox": [
+    {
+      "triangles": 3577,
+      "parts": 18
+    },
+    {
+      "triangles": 1379,
+      "parts": 18
+    },
+    {
+      "triangles": 285,
+      "parts": 4
+    }
+  ],
+  "badger": [
+    {
+      "triangles": 3436,
+      "parts": 16
+    },
+    {
+      "triangles": 1255,
+      "parts": 16
+    },
+    {
+      "triangles": 280,
+      "parts": 4
+    }
+  ],
+  "rabbit": [
+    {
+      "triangles": 3394,
+      "parts": 16
+    },
+    {
+      "triangles": 1183,
+      "parts": 16
+    },
+    {
+      "triangles": 280,
+      "parts": 4
+    }
+  ],
+  "otter": [
+    {
+      "triangles": 3561,
+      "parts": 18
+    },
+    {
+      "triangles": 1316,
+      "parts": 18
+    },
+    {
+      "triangles": 284,
+      "parts": 4
+    }
+  ],
+  "stag": [
+    {
+      "triangles": 3750,
+      "parts": 16
+    },
+    {
+      "triangles": 1345,
+      "parts": 16
+    },
+    {
+      "triangles": 340,
+      "parts": 4
+    }
+  ],
+  "owl": [
+    {
+      "triangles": 3367,
+      "parts": 14
+    },
+    {
+      "triangles": 1358,
+      "parts": 14
+    },
+    {
+      "triangles": 288,
+      "parts": 4
+    }
+  ],
+  "squirrel": [
+    {
+      "triangles": 3408,
+      "parts": 18
+    },
+    {
+      "triangles": 1229,
+      "parts": 18
+    },
+    {
+      "triangles": 300,
+      "parts": 4
+    }
+  ],
+  "beaver": [
+    {
+      "triangles": 3670,
+      "parts": 17
+    },
+    {
+      "triangles": 1327,
+      "parts": 17
+    },
+    {
+      "triangles": 299,
+      "parts": 4
+    }
+  ]
+}

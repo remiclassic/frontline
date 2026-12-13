@@ -3,26 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FRONTLINE — character showcase</title>
+    <title>Frontline · Woodland character studio</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <meta name="robots" content="noindex" />
     <style>
-      html, body { margin: 0; height: 100%; background: #14110e; color: #efe3c8; font: 13px/1.45 Bahnschrift, 'Segoe UI', sans-serif; overflow: hidden; }
-      #view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-      #ui { position: fixed; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
-      .grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; background: rgba(27, 23, 18, 0.85); border: 1px solid #5c4a32; padding: 5px 7px; }
-      .grp b { width: 52px; font-weight: 600; letter-spacing: 0.12em; font-size: 11px; color: #d9a531; text-transform: uppercase; }
-      button { font: inherit; font-size: 12px; background: #2a241c; color: #efe3c8; border: 1px solid #5c4a32; padding: 3px 8px; cursor: pointer; }
-      button:hover { background: #3a3126; }
-      button.on { background: #9c2a22; border-color: #d9a531; }
-      #stats { position: fixed; right: 12px; bottom: 12px; background: rgba(27, 23, 18, 0.85); border: 1px solid #5c4a32; padding: 7px 10px; text-align: right; }
-      #stats b { color: #d9a531; letter-spacing: 0.08em; }
-      body.clean #ui, body.clean #stats { display: none; }
+      html, body { margin: 0; height: 100%; background: #201b1b; color: #efe3c8; font: 13px/1.45 Bahnschrift, 'Segoe UI', sans-serif; overflow: hidden; }
+      body { display: grid; grid-template-columns: 326px 1fr; }
+      #view { width: 100%; height: 100%; min-width: 0; min-height: 0; touch-action: none; cursor: grab; }
+      #view:active { cursor: grabbing; }
+      aside { grid-column: 1; grid-row: 1; padding: 18px; border-right: 1px solid #796348; overflow: auto; scrollbar-width: thin; scrollbar-color: #755e46 transparent; }
+      h1 { margin: 0; color: #f7cd87; font: 24px Georgia, serif; letter-spacing: 0.1em; }
+      small { color: #bca794; font-size: 12px; }
+      .grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 14px; border-top: 1px solid #574435; }
+      .grp b { flex-basis: 100%; padding: 8px 0 2px; font-weight: 600; letter-spacing: 0.15em; font-size: 11px; color: #e7bc75; text-transform: uppercase; }
+      button { font: inherit; font-size: 12px; background: #302727; color: #efe3c8; border: 1px solid #584738; padding: 4px 9px; cursor: pointer; }
+      button:hover { background: #503a31; }
+      button.on { background: #823527; border-color: #dda95c; color: #fff1ca; }
+      #stats { margin-top: 16px; border-top: 1px solid #574435; padding-top: 12px; color: #c1b2a7; font-variant-numeric: tabular-nums; }
+      #stats b { color: #f6cd89; letter-spacing: 0.08em; }
+      @media (max-width: 800px) {
+        body { grid-template-columns: 1fr; grid-template-rows: 60% 40%; }
+        aside { grid-row: 2; border-top: 1px solid #796348; padding: 12px; }
+        button { padding: 7px 10px; }
+      }
+      body.clean { display: block; }
+      body.clean aside { display: none; }
     </style>
   </head>
   <body>
     <canvas id="view"></canvas>
-    <div id="ui"></div>
-    <div id="stats">Starting…</div>
+    <aside>
+      <h1>FRONTLINE</h1>
+      <small>Character studio · Drag to orbit · Scroll to zoom</small>
+      <div id="ui"></div>
+      <div id="stats">Starting…</div>
+    </aside>
     <script type="module" src="/src/dev/Showcase.ts"></script>
   </body>
 </html>

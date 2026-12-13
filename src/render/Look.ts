@@ -145,6 +145,15 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
     const patch = nz(positionWorld.xz.mul(0.35)).mul(0.5).add(0.5);
     const snowK = LOOK.snow.mul(up).mul(smoothstep(0.15, 0.6, patch.add(LOOK.snow.mul(0.6))));
     col = mix(col, vec3(0.74, 0.83, 0.98), snowK.mul(kind === 'terrain' ? 0.55 : 0.85));
+  } else {
+    // The same program works for standalone, instanced and batched actors.
+    // Unpainted geometry keeps the luminance-based material above.
+    const coat: any = Fn((builder: any) => builder.hasGeometryAttribute('finish')
+      ? attribute('finish','vec2') : vec2(0,0))();
+    const amount = smoothstep(.01,.2,coat.y);
+    rough = mix(rough,abs(coat.x),amount);
+    col = col.mul(mix(float(1),coat.y,amount));
+    m.metalnessNode = smoothstep(.02,.35,coat.x.negate()).mul(.35);
   }
   m.colorNode = col;
   m.roughnessNode = rough;

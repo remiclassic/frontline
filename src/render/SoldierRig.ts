@@ -4,6 +4,7 @@ import { TEAMS, type ClassId, type TeamDef } from '../config';
 import { GeoAcc, sharedMat } from '../world/Geo';
 import { cosmetic, type Look } from '../core/Career';
 import type { Soldier } from '../sim/Soldier';
+import type { Figure } from './creatures/Figure';
 
 /**
  * Close-range soldier model: separate head, torso, two-segment arms and legs and a weapon, posed every frame
@@ -238,7 +239,7 @@ export class SoldierRig {
   private gestureTarget = new THREE.Vector3();
   protected foot = [new THREE.Vector3(), new THREE.Vector3()];
 
-  constructor(s: Soldier, look: Look | null, kit?: RigKit) {
+  constructor(s: Soldier, look: Look | null, kit?: RigKit, protected readonly figure?: Figure) {
     const skin = s.id % SKIN.length, M = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, sharedMat); m.castShadow = true; return m; };
     this.spine.add(M(kit?.torso ?? torsoGeo(s.team, s.cls, skin, look)));
     this.head = M(kit?.head ?? headGeo(s.team, s.cls, skin, look));
@@ -249,11 +250,12 @@ export class SoldierRig {
     for (let i = 0; i < 2; i++) {
       const sx = i ? 1 : -1;
       const u = M(kit?.upperArm ?? upperArmGeo(s.team, look)), l = M(kit?.foreArm ?? foreArmGeo(s.team, skin, look));
-      u.position.set(sx * 0.25, 0.47, 0); l.position.set(0, -UP_ARM, 0);
+      u.position.set(sx * (figure?.shoulder ?? 0.25), 0.47 * (figure?.torso ?? 1), 0);
+      l.position.set(0, -(figure?.arm ?? UP_ARM), 0);
       u.add(l); this.spine.add(u);
       this.armU.push(u); this.armL.push(l);
       const tu = M(kit?.thigh ?? thighGeo(s.team, look)), tl = M(kit?.shin ?? shinGeo(s.team, look));
-      tu.position.set(sx * 0.1, 0, 0); tl.position.set(0, -THIGH, 0);
+      tu.position.set(sx * (figure?.hip ?? 0.1), 0, 0); tl.position.set(0, -(figure?.thigh ?? THIGH), 0);
       tu.add(tl); this.hips.add(tu);
       this.legU.push(tu); this.legL.push(tl);
     }
@@ -267,7 +269,7 @@ export class SoldierRig {
     for (let i = 0; i < 2; i++) {
       const sx = i ? 1 : -1;
       _pole.set(sx * 0.7, -1, 0.35 + pk * 0.6);
-      solveLimb(this.armU[i], this.armL[i], this.hand[i], UP_ARM, FORE + 0.02, _pole);
+      solveLimb(this.armU[i], this.armL[i], this.hand[i], this.figure?.arm ?? UP_ARM, this.figure?.fore ?? FORE + 0.02, _pole);
     }
   }
 
@@ -310,19 +312,27 @@ export class SoldierRig {
     const turning = Math.min(1, Math.abs(dy) / Math.max(dt, 1e-3) / 2.5) * (1 - mv);
 
     const flat = Math.max(lie, pk), sk = this.sprintK;
-    const breath = Math.sin(t * 1.7 + s.id) * 0.012 * (1 - flat);
+    const shape = this.figure, thigh = shape?.thigh ?? THIGH, shin = shape?.shin ?? SHIN;
+    const height = shape ? thigh + shin : HIP_Y, strideScale = height / HIP_Y;
+    const spring = shape?.spring ?? 1, weight = shape?.roll ?? 0.035;
+    const breath = Math.sin(t * (shape?.breath ?? 1.7) + s.id) * 0.012 * (1 - flat);
     // ---- pelvis and spine
-    const hipDrop = ck * 0.38 + this.reviveK * 0.36 * (1 - ck);
-    const bounce = (0.5-0.5*Math.cos(2*s.walkPhase)) * (0.026 + sk * 0.026) * mv*(1-this.liftK*0.6);
+    const hipDrop = (ck * 0.38 + this.reviveK * 0.36 * (1 - ck)) * strideScale;
+    const bounce = (0.5-0.5*Math.cos(2*s.walkPhase)) * (0.026 + sk * 0.026) * mv*(1-this.liftK*0.6)*spring;
     const hx = lie * (faceDown ? -(Math.PI / 2 - 0.06) : Math.PI / 2 - 0.08) - pk * (Math.PI / 2 - 0.1);
-    this.hips.rotation.set(hx, Math.sin(s.walkPhase) * 0.07 * mv * (1 - flat), -s.lean * 0.2 * (1 - lie) + Math.sin(s.walkPhase) * 0.035 * mv * (1 - flat));
-    let hipY = seated?0.5:HIP_Y - hipDrop + bounce*(1-this.air)-0.15*this.landing;
+    this.hips.rotation.set(hx, Math.sin(s.walkPhase) * 0.07 * mv * (1 - flat), -s.lean * 0.2 * (1 - lie) + Math.sin(s.walkPhase) * weight * mv * (1 - flat));
+    let hipY = seated ? (s.seat ? .5 : .565) : height - hipDrop + bounce*(1-this.air)-0.15*this.landing;
     const lean = (0.1 * ck + sk * 0.3 + mv * 0.06 + this.reviveK * 0.5 + this.climbK * 0.1) * (1 - flat);
     this.spine.rotation.set(-lean + breath, -Math.sin(s.walkPhase) * 0.12 * mv * (1 - flat) + (1 - this.ready) * 0.12 * (1 - flat), 0);
     this.spine.rotation.x-=this.landing*0.18+this.air*(s.vaulting?0.29:0.09);
     this.spine.rotation.z-=this.lateral*mv*0.115*(1-flat);
     this.spine.rotation.x-=this.liftK*0.145;
     this.spine.rotation.z+=this.liftK*0.072;
+    if (shape) {
+      const free = (1-flat)*(1-this.liftK)*(1-this.swimK)*(1-this.reviveK)*(1-this.climbK);
+      this.spine.rotation.x += (shape.tilt*(1-mv) - (spring-1)*(.09*sk+.045*ck))*free;
+      this.spine.rotation.z += (0.035-weight)*turning*Math.sign(dy)*free;
+    }
     if(seated)this.spine.rotation.x=s.seat===0?-0.19:-0.04;
     if (s.state === 'down') this.spine.rotation.z = Math.sin(t * 2.6 + s.id) * 0.05;
     const bodyPitch = hx + this.spine.rotation.x;
@@ -331,8 +341,8 @@ export class SoldierRig {
     let lowest = 0;
     for (let i = 0; i < 2; i++) {
       const sx = i ? 1 : -1, ph = s.walkPhase + (i ? Math.PI : 0), f = this.foot[i];
-      const stride = (0.3 + sk * 0.2) * mv;
-      let fz = Math.cos(ph) * stride*this.forward, fy = Math.max(0, Math.sin(ph)) * (0.13 + sk * 0.1) * mv;
+      const stride = (0.3 + sk * 0.2) * mv * strideScale;
+      let fz = Math.cos(ph) * stride*this.forward, fy = Math.max(0, Math.sin(ph)) * (0.13 + sk * 0.1) * mv * Math.sqrt(spring);
       fy += Math.max(0, Math.sin(this.turn + (i ? Math.PI : 0))) * 0.07 * turning;
       // kneel: one foot forward, the other tucked back
       fz += (ck + this.reviveK * (1 - ck)) * (i ? 0.26 : -0.2);
@@ -340,7 +350,7 @@ export class SoldierRig {
       // A relaxed stagger only during the standing pose. Blend to the common stride before stepping.
       const rest=this.stance*(1-mv)*(1-ck)*(1-this.reviveK)*(1-flat)*(1-this.air);
       fz+=sx*rest*1.35;
-      const spread=0.11+rest+ck*0.05+Math.abs(this.lateral)*0.055;
+      const spread=(shape?.hip ?? 0.1)+0.01+rest+ck*0.05+Math.abs(this.lateral)*0.055;
       f.set(sx*Math.max(0.065,spread+sx*across*0.6),fy,fz+0.02);
       // Hold the sole in world space through mid-stance, fading the anchor out
       // before toe-off. Discard it immediately after a teleport or mode change.
@@ -358,7 +368,12 @@ export class SoldierRig {
         f.y+=this.air*(lead?(s.vaulting?0.48:0.29):0.16);
         f.z+=(this.air*((lead?-0.23:0.19)-f.z));
       }
-      if(seated){f.set(sx*(s.seat?0.12:0.22),0.11,-0.37);continue;}
+      if(seated){
+        // Clear the saddle edges and return the heels to the running board.
+        if (s.seat) f.set(sx*.125,.155,-.39);
+        else f.set(sx*(.32+(shape?.hip ?? .1)*.35),.041,-.173);
+        continue;
+      }
       const wx = s.pos.x + f.x * cy + f.z * sy, wz = s.pos.z - f.x * sy + f.z * cy;
       const g = I.ground(wx, wz) - s.pos.y;
       if (Math.abs(g) < 0.45 && !s.climbing && !flying) { f.y += g; lowest = Math.min(lowest, g); }
@@ -373,14 +388,14 @@ export class SoldierRig {
       if (flat > 0.01) {
         // lying: legs trail behind, crawling when prone and moving, loose when down
         const crawl = pk > 0.5 ? Math.sin(s.walkPhase * 0.8 + i * Math.PI) * 0.16 * mv : 0;
-        _t.lerp(_t2.set(sx * (0.13 + lie * 0.1), -(THIGH + SHIN) * (0.97 - Math.abs(crawl) * 0.4 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.16 : 0)), -0.04 - Math.max(0, crawl) * 0.5 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.3 : 0) * (faceDown ? -0.3 : 1)),Math.min(1,flat*1.4));
+        _t.lerp(_t2.set(sx * (0.13 + lie * 0.1), -(thigh + shin) * (0.97 - Math.abs(crawl) * 0.4 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.16 : 0)), -0.04 - Math.max(0, crawl) * 0.5 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.3 : 0) * (faceDown ? -0.3 : 1)),Math.min(1,flat*1.4));
       } else if (this.climbK > 0.01) {
         const step = Math.sin(s.pos.y * 4 + i * Math.PI);
         _t.lerp(_t2.set(sx * 0.12, -0.62 + step * 0.16, -0.22 - Math.cos(s.pos.y*4+i*Math.PI)*0.055),this.climbK);
       }
       if (this.swimK>0.01) _t.lerp(_t2.set(sx*0.165,-0.48+sx*Math.sin(this.swimPhase*2)*0.115,0.54),this.swimK);
-      _pole.set(sx * 0.15, 0.1, -1);
-      solveLimb(this.legU[i], this.legL[i], _t, THIGH, SHIN, _pole);
+      _pole.set(sx * (seated && !s.seat ? .69 : .15), 0.1, -1);
+      solveLimb(this.legU[i], this.legL[i], _t, thigh, shin, _pole);
     }
 
     // ---- weapon (spine space)
@@ -412,7 +427,10 @@ export class SoldierRig {
       for (let i = 0; i < 2; i++) {
         const sx = i ? 1 : -1;
         if (up) _t.set(sx * 0.17, 0.72 + Math.sin(s.pos.y * 4 + i * Math.PI) * 0.16, -0.36);
-        else _t.set(sx * 0.13, 0.02 + Math.sin(t * 6 + i * 2) * 0.04, -0.5);
+        else {
+          const press = Math.sin(t * (shape?.breath ?? 1.7) * 3 + i * 2);
+          _t.set(sx * (shape?.hip ?? 0.13), 0.02 + press * 0.04, -0.5 * Math.sqrt(strideScale));
+        }
         this.hand[i].lerp(_t, cl);
       }
     }
@@ -453,7 +471,7 @@ export class SoldierRig {
     this.solveArms(pk);
 
     // ---- head: follows the aim, glances around when calm
-    const look = (1 - rd) * Math.sin(t * 0.6 + s.id * 1.7) * 0.5 * (1 - flat);
+    const look = (1 - rd) * Math.sin(t * 0.6 + s.id * 1.7) * (seated ? .067 : .5) * (1 - flat);
     _e.set((s.pitch - bodyPitch) * (1 - lie) * 0.85 + pk * 0.25 - this.reviveK * 0.2, look - this.spine.rotation.y, 0);
     this.head.quaternion.setFromEuler(_e);
     if(this.swimK>0.01)this.head.rotateX(0.32*this.swimK);
