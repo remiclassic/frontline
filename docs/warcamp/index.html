@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golden Crown · Warcamp gameplay</title>
+<link rel="icon" href="../../icon.svg">
+<style>
+*{box-sizing:border-box}body{background:#121717;color:#ffefd6;max-width:1400px;margin:auto;padding:4vw;font:16px/1.55 system-ui,sans-serif}
+h1,h2{font:normal clamp(1.9rem,4vw,4rem) Georgia,serif;margin:.3em 0}h2{font-size:clamp(1.65rem,3vw,2.7rem);margin:1.25em 0 .5em}
+small{letter-spacing:.19em;text-transform:uppercase;color:#efc481;font-weight:bold}a{color:#fbd18b}p,figcaption{color:#d7cbb9}
+img{width:100%;height:auto;display:block;border-radius:4px}figure{margin:0}figcaption{margin:.5em 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:1.2rem}
+#compare{position:relative;--cut:22%}#compare img+img{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#compare:after{position:absolute;content:'';height:100%;width:2px;top:0;left:var(--cut);background:#ffe4ae}
+label{display:flex;gap:1em;align-items:center;margin:.7em 0}input{flex:1;accent-color:#f2b658;min-width:5em}
+</style></head>
+<body>
+<small>Frontline · Woodland Realms</small>
+<p><a href="../../play.html">Enter the Warcamp</a> · <a href="../realms/index.html">Explore the battlefields</a></p>
+<h1>The Golden Crown Warcamp</h1>
+<p>Gameplay captured in Chrome. Drag the slider to compare the original playable courtyard with the finished approach. Select any capture below for the full view.</p>
+<div id="compare"><img src="final/plaza.jpg" alt="Golden Crown citadel and avenue"><img src="core/plaza.jpg" alt="Early flat courtyard"></div>
+<label>Early camp<input type="range" value="22" aria-label="Reveal the earlier courtyard" oninput="document.getElementById('compare').style.setProperty('--cut',this.value+'%')">Current camp</label>
+<h2>People of the Crown</h2>
+<div class="grid">
+<figure><a href="final/welcome.jpg"><img loading="lazy" src="final/welcome.jpg" alt="Lieutenant Reed offers the first dispatch."></a><figcaption>Lieutenant Reed offers the first dispatch.</figcaption></figure>
+<figure><a href="final/market-npc.jpg"><img loading="lazy" src="final/market-npc.jpg" alt="Fern checks the seal at the quartermaster’s stall."></a><figcaption>Fern checks the seal at the quartermaster’s stall.</figcaption></figure>
+<figure><a href="final/herbalist.jpg"><img loading="lazy" src="final/herbalist.jpg" alt="Sorrel pauses her rounds to talk about the night patrol."></a><figcaption>Sorrel pauses her rounds to talk about the night patrol.</figcaption></figure>
+<figure><a href="people/talk-fire.jpg"><img loading="lazy" src="people/talk-fire.jpg" alt="Filbert rests beside the fire."></a><figcaption>Filbert rests beside the fire.</figcaption></figure>
+<figure><a href="people/talk-tavern.jpg"><img loading="lazy" src="people/talk-tavern.jpg" alt="Pip explains the house rules at the Copper Acorn."></a><figcaption>Pip explains the house rules at the Copper Acorn.</figcaption></figure>
+<figure><a href="people/talk-hall.jpg"><img loading="lazy" src="people/talk-hall.jpg" alt="Archivist Elm shares the history of a medal."></a><figcaption>Archivist Elm shares the history of a medal.</figcaption></figure>
+</div>
+<h2>From the gate to the keep</h2>
+<a href="final/hero.jpg"><img loading="lazy" src="final/hero.jpg" alt="Hawthorn on the main avenue"></a>
+<p>The playable third-person camera with the HUD hidden.</p>
+<div class="grid">
+<figure><a href="final/arrival.jpg"><img loading="lazy" src="final/arrival.jpg" alt="Arrival above the gate"></a><figcaption>Arrival above the gate</figcaption></figure>
+<figure><a href="final/market.jpg"><img loading="lazy" src="final/market.jpg" alt="Market stalls"></a><figcaption>Market stalls</figcaption></figure>
+<figure><a href="final/stairs.jpg"><img loading="lazy" src="final/stairs.jpg" alt="Red stair"></a><figcaption>Red stair</figcaption></figure>
+<figure><a href="final/table.jpg"><img loading="lazy" src="final/table.jpg" alt="War table"></a><figcaption>War table</figcaption></figure>
+<figure><a href="final/river.jpg"><img loading="lazy" src="final/river.jpg" alt="Eastern footbridge"></a><figcaption>Eastern footbridge</figcaption></figure>
+<figure><a href="final/night.jpg"><img loading="lazy" src="final/night.jpg" alt="Evening watch"></a><figcaption>Evening watch</figcaption></figure>
+</div>
+<h2>Art passes</h2>
+<p><a href="base/plaza.jpg">First playable version</a> · <a href="pass1/plaza.jpg">First art pass</a> · <a href="pass2/plaza.jpg">Second pass</a> · <a href="pass3/plaza.jpg">Third pass</a> · <a href="final/plaza.jpg">Production build</a></p>
+</body></html>
