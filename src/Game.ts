@@ -723,7 +723,6 @@ export class Game {
     this.match = m;
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, this.career.data.look);
-    if(this.views.batch)this.views.batch.instanceCrowds=this.gr.backend==='WebGPU';
     this.dynProps?.sync();
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
     m.ev.on('chart',()=>{ if (!this.ui.mapOpen) this.toggleMap(); });

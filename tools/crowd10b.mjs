@@ -11,8 +11,9 @@ page.on('pageerror',e=>console.log(e.message.slice(0,140)));
 await page.addInitScript(()=>localStorage.setItem('frontline.battle.v1',JSON.stringify({minutes:3,seed:93})));
 
 const rows=[];
+const isolate=process.argv.includes('--isolate');
 await page.addInitScript(()=>{localStorage.setItem('frontline.settings.v1',JSON.stringify({quality:'medium'}));localStorage.setItem('frontline.battle.v1',JSON.stringify({seed:93}))});
-for(const api of ['gpu','webgl']){
+for(const api of isolate?['gpu']:['gpu','webgl']){
  await page.goto(base+'review.html?scene=play&size=50&quality=medium&gpu&clean&nowarm&'+api);
  await page.waitForFunction(()=>window.review?.game?.match,null,{timeout:75000});
  await page.evaluate(()=>{
@@ -23,7 +24,8 @@ for(const api of ['gpu','webgl']){
    g.fixedCam={x:-210,y:y+5.5,z:8,yaw:0,pitch:-.25};
    g.gr.forceShadowEvery=1;
  });
- for(const count of [24,48,96]){
+ for(const [count,enabled] of isolate?[24,48,96].flatMap(n=>[false,true,true,false,false,true].map(enabled=>[n,enabled])):[[24,true],[48,true],[96,true]]){
+   if(isolate)await page.evaluate(enabled=>window.review.game.views.batch.instanceCrowds=enabled,enabled);
    await page.evaluate(n=>{
      const g=window.review.game;
      let i=0;
@@ -48,9 +50,9 @@ for(const api of ['gpu','webgl']){
      return {...window.review.report(),count,focus,ms:mean(work),animation:mean(anim),gpuMs:mean(g.gr.gpuSamples.slice(idx)),
       avgCalls:mean(calls),parts:d.shown,total:d.count,groups:d.groups?.size||0,fps:focus?1000/mean(gaps):null,p95:gaps.sort((a,b)=>a-b)[Math.floor(gaps.length*.95)]};
    },count);
-   rows.push(row);console.log(row.backend,count,row.calls,row.triangles,row.ms,row.fps);
-   writeFileSync(out+'crowd.json',JSON.stringify(rows,null,2));
-   if(count===96)await page.screenshot({path:out+'crowd-'+api+'.jpg',quality:92});
+   rows.push({...row,enabled});console.log(row.backend,count,enabled,row.calls,row.triangles,row.ms,row.fps);
+   writeFileSync(out+(isolate?'isolation.json':'crowd.json'),JSON.stringify(rows,null,2));
+   if(!isolate&&count===96)await page.screenshot({path:out+'crowd-'+api+'.jpg',quality:92});
  }
 }
 }finally{await browser.close()}
