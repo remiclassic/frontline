@@ -507,3 +507,55 @@ The visible measurements used 1366 × 768, medium quality. Focus, backend, count
 ### Stability
 
 The fast cleanup loop alternates 20v20 matches, changes maps and exports a photo every fourth round. The separate duration test uses live 12v12 gameplay, not stepped frames. It periodically redeploys the player and samples the runtime. Reported material counts are distinct scene material references. Heap after requested GC and renderer object counts do not measure dedicated GPU memory. The longer run began during implementation and cannot certify the final build.
+
+## Character animation and contact costs
+
+[Reference profile](animation/before/pacing.json) · [Revised profile](animation/after/pacing.json) · [Crowd repeats](animation/refinement.json) · [Contact tests](ANIMATION_VALIDATION.md)
+
+The 22 scenes ran in headless desktop Chrome 159 at 960 × 540, medium quality with dynamic resolution disabled. The profiles identify NVIDIA Lovelace through WebGPU and an RTX 4070 Laptop GPU through ANGLE. Each run checks the actual backend, focus, visibility and game state. The browser used live requestAnimationFrame callbacks for at least 2.2 seconds after a one-second settling period. No stepped capture contributes to the rates. These short windows include host scheduling, camera changes and variable simulation work. They do not measure physical display refresh or mobile performance.
+
+Times are mean milliseconds per callback except for the p95 frame interval. Actor covers the entity-view update, including non-character views, or the camp resident and walker actor updates. Limb IK is an instrumented subset of that work. Physics samples player integration and AI movement, or camp walker advancement. The original AI lacked the same method, so the old probe used circle resolution as a proxy. Simulation includes player and match updates or the camp tick. CPU is the game's frame-work timer. These overlapping measurements must not be summed. GPU is the renderer's timestamp sample mean. Raw files include sample counts, median intervals, draw peaks and errors.
+
+Draws and triangles include scene passes. kTri is thousands of triangles. Heap is a point sample of JS heap in MiB across successive navigations without forced collection. The last WebGL 2 sample reached 933 MiB and is worth a longer memory check. The independent packed-scene repeat provides another reading. Neither is a measure of dedicated graphics memory.
+
+### WebGPU
+
+| Scene | Actor old → new | Limb IK | Physics | Sim | CPU | GPU | Draws | kTri | Heap | rAF Hz | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 6v6 | 0.161 → 0.213 | 0.016 | 0.012 | 0.178 | 3.90 | 0.82 | 406 | 826 | 153 | 230 | 4.4 |
+| 12v12 | 0.167 → 0.291 | 0.028 | 0.008 | 0.182 | 4.03 | 0.75 | 444 | 835 | 150 | 227.3 | 4.4 |
+| 20v20 | 0.386 → 0.408 | 0.029 | 0.010 | 0.195 | 4.26 | 0.76 | 474 | 840 | 164 | 219.2 | 8.3 |
+| 32v32 | 0.412 → 0.558 | 0.038 | 0.016 | 0.257 | 5.02 | 0.77 | 556 | 859 | 161 | 187.4 | 8.4 |
+| 50v50 | 0.951 → 0.879 | 0.058 | 0.015 | 0.363 | 6.36 | 0.56 | 609 | 878 | 149 | 148.4 | 12.5 |
+| Siege | 0.193 → 0.276 | 0.009 | 0.012 | 0.240 | 3.88 | 0.55 | 255 | 719 | 149 | 236 | 4.3 |
+| Gallery | 0.161 → 0.259 | 0.011 | 0.018 | 0.236 | 2.72 | 0.62 | 193 | 553 | 152 | 240 | 4.3 |
+| Motor pool | 0.406 → 0.675 | 0.057 | 0.013 | 0.241 | 4.41 | 0.52 | 449 | 587 | 272 | 211 | 8.3 |
+| Ramparts | 0.352 → 0.431 | 0.012 | 0.021 | 0.312 | 3.57 | 0.43 | 241 | 635 | 157 | 237.3 | 4.3 |
+| Warcamp | 0.489 → 0.487 | 0.021 | 0.010 | 0.581 | 5.77 | 0.63 | 429 | 754 | 244 | 80.8 | 8.4 |
+| Packed 100 | 2.342 → 0.804 | 0.050 | 0.041 | 0.310 | 4.95 | 0.53 | 1754 | 686 | 164 | 191.5 | 8.4 |
+
+### WebGL 2
+
+| Scene | Actor old → new | Limb IK | Physics | Sim | CPU | GPU | Draws | kTri | Heap | rAF Hz | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 6v6 | 0.250 → 0.338 | 0.019 | 0.010 | 0.193 | 6.49 | 1.31 | 272 | 832 | 153 | 147.5 | 12.4 |
+| 12v12 | 0.275 → 0.440 | 0.026 | 0.013 | 0.224 | 7.14 | 1.55 | 272 | 842 | 389 | 133.9 | 12.5 |
+| 20v20 | 0.397 → 0.732 | 0.051 | 0.015 | 0.281 | 7.39 | 1.80 | 272 | 850 | 387 | 130.2 | 12.5 |
+| 32v32 | 0.589 → 0.793 | 0.077 | 0.013 | 0.312 | 7.13 | 2.02 | 272 | 869 | 620 | 134.5 | 12.5 |
+| 50v50 | 0.685 → 1.037 | 0.093 | 0.030 | 0.386 | 8.25 | 2.38 | 272 | 899 | 816 | 116.6 | 12.6 |
+| Siege | 0.251 → 0.403 | 0.013 | 0.019 | 0.298 | 6.09 | 0.78 | 193 | 724 | 380 | 156.1 | 8.4 |
+| Gallery | 0.254 → 0.352 | 0.013 | 0.026 | 0.264 | 3.59 | 0.67 | 108 | 557 | 583 | 232.8 | 4.3 |
+| Motor pool | 0.479 → 0.689 | 0.081 | 0.012 | 0.231 | 5.10 | 1.20 | 178 | 618 | 831 | 182.9 | 8.4 |
+| Ramparts | 0.345 → 0.446 | 0.013 | 0.021 | 0.294 | 4.27 | 1.02 | 138 | 639 | 476 | 216.9 | 8.3 |
+| Warcamp | 0.407 → 0.739 | 0.045 | 0.005 | 0.856 | 9.94 | 4.11 | 469 | 777 | 722 | 97.4 | 16.7 |
+| Packed 100 | 1.353 → 1.314 | 0.068 | 0.056 | 0.428 | 8.01 | 3.10 | 198 | 694 | 933 | 119.3 | 12.6 |
+
+### What changed in the packed formation
+
+The existing batched meshes remain active. Earlier experiments in this file showed that grouping every repeated part into a separate instance buffer could cost frame time. This revision keeps that experiment disabled. The main changes reduce the number of detailed actors and the frequency of settled poses. The nearest characters keep articulated feet, expressive faces and layered motion. In a formation, camera distance and local population reduce the full-detail radius toward 10 m. The articulated range approaches 15.5–18 m with a stagger by actor ID and a 1.1 m exit margin. Priority actors keep their usual articulated range. Only a settled middle-distance figure with both feet planted can skip a pose update. One instanced draw supplies the nearby sole marks.
+
+The formation places both teams near the camera and holds new AI decisions. Simulation and drawing remain live. On WebGPU, mean reported calls went from 2,637 to 1,754. An intermediate version eased into the crowd limit so slowly that the peak reached 4,072 calls. At that frame only half the adjustment had taken effect. A population-dependent minimum reduced the repeat peak to 2,371, also observed in the final profile. The original peak was 3,581. This remains a costly view. WebGL 2 already uses multi-draw and averaged about 198 calls in both versions.
+
+Average packed actor work went from 2.342 to 0.805 ms on WebGPU and from 1.353 to 1.314 ms on WebGL 2. The independent packed runs varied considerably. For example, WebGL 2 recorded 1.722 ms on the reference and 0.853 ms on the second refinement. The data support a reduction in repeated pose work. They do not establish a universal increase in frame rate. Several ordinary battle and motor-pool views cost more after the extra probes, joints and hand solves. The largest sizes remain experimental.
+
+The motor pool frames 11 actual vehicles, including the player's sidecar. The rampart scene damages up to 20 sections with hazards enabled. The indoor camera uses the Frostwatch gallery. Warcamp includes forward movement among active residents. These scenes stress different parts of the game. The profile predates the final visual correction to the tower cornice. The castle contact recordings were repeated after that change. Run the commands in [animation validation](ANIMATION_VALIDATION.md#run-locally) to repeat the measurements.

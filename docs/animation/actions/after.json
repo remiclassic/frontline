@@ -1,0 +1,163 @@
+{
+  "swim": {
+    "first": {
+      "samples": 24,
+      "flags": {
+        "swim": 24,
+        "first": 24
+      },
+      "events": []
+    },
+    "exterior": {
+      "samples": 24,
+      "flags": {
+        "swim": 24,
+        "body": 24
+      },
+      "events": []
+    }
+  },
+  "switch": {
+    "first": {
+      "samples": 20,
+      "flags": {
+        "first": 20,
+        "switch": 8
+      },
+      "events": [
+        "switch",
+        "switch"
+      ]
+    },
+    "exterior": {
+      "samples": 20,
+      "flags": {
+        "body": 20,
+        "switch": 8
+      },
+      "events": [
+        "switch",
+        "switch"
+      ]
+    }
+  },
+  "vault": {
+    "first": {
+      "samples": 20,
+      "flags": {
+        "first": 20,
+        "vault": 8
+      },
+      "events": [
+        "vault"
+      ]
+    },
+    "exterior": {
+      "samples": 20,
+      "flags": {
+        "body": 20,
+        "vault": 8
+      },
+      "events": [
+        "vault"
+      ]
+    }
+  },
+  "carry": {
+    "first": {
+      "samples": 25,
+      "flags": {
+        "first": 25,
+        "drag": 7,
+        "carry": 16
+      },
+      "events": [
+        "drag",
+        "dragEnd"
+      ]
+    },
+    "exterior": {
+      "samples": 25,
+      "flags": {
+        "body": 25,
+        "drag": 7,
+        "carry": 16
+      },
+      "events": [
+        "drag",
+        "dragEnd"
+      ]
+    }
+  },
+  "aid": {
+    "first": {
+      "samples": 30,
+      "flags": {
+        "first": 30,
+        "treatment": 19,
+        "recovery": 9
+      },
+      "events": [
+        "revive"
+      ]
+    },
+    "exterior": {
+      "samples": 30,
+      "flags": {
+        "body": 30,
+        "treatment": 19,
+        "patientClearanceMm": -1,
+        "patientRootMm": 0,
+        "recovery": 9
+      },
+      "events": [
+        "revive"
+      ]
+    }
+  },
+  "ladder": {
+    "first": {
+      "samples": 23,
+      "flags": {
+        "climb": 23,
+        "first": 23
+      },
+      "events": []
+    },
+    "exterior": {
+      "samples": 23,
+      "flags": {
+        "climb": 23,
+        "body": 23
+      },
+      "events": []
+    }
+  },
+  "sidecar": {
+    "first": {
+      "samples": 29,
+      "flags": {
+        "first": 29,
+        "seat": 20,
+        "body": 20
+      },
+      "events": [
+        "exitVehicle",
+        "enterVehicle",
+        "exitVehicle"
+      ]
+    },
+    "exterior": {
+      "samples": 29,
+      "flags": {
+        "body": 29,
+        "seat": 20
+      },
+      "events": [
+        "exitVehicle",
+        "enterVehicle",
+        "exitVehicle"
+      ]
+    }
+  }
+}

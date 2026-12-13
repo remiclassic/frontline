@@ -1,0 +1,54 @@
+# Locomotion and ground contact
+
+The unit of movement is a metre. One cycle of `Soldier.walkPhase` spans two steps. The player, AI and Warcamp all use the same `Gait` class. The controller owns displacement. No render pose writes back to the controller, collision volume, navigation or damage model.
+
+## What caused the slide
+
+At `7891974`, several systems advanced phase independently. A speed-scaled sine moved the lower leg around a moving root. Even when the old phase tracked distance, the backwards velocity of the boot matched the ground only briefly. Strafing could move a foot sideways through its entire nominal support interval. Turning rotated both feet around the root. The toe shared a transform with the shin. Terrain-only height queries missed elevated collision surfaces. Camp footsteps had a separate distance counter.
+
+The old [pace recording](animation/before/pace.webp) shows the effect in profile. During the run, the old sole reference moved an average of 119.087 mm between successive nominal stance samples at 30 Hz. The [turn recording](animation/before/turn.webp) illustrates the same issue under lateral travel.
+
+## From controls to a pose
+
+1. `src/sim/FootMotion.ts` converts requested world velocity into velocity and integrated displacement. Forward response, reversal and braking have different rates, scaled by the match preset. Grade slows movement only on bare terrain. A floor over a hill uses its own surface.
+2. `PlayerController.integrateFoot` breaks travel into intervals of at most 22 cm or 40 ms. Each interval resolves walls, steps, vertical motion and head clearance. The controller checks the full horizontal footprint before standing. `clipFootMotion` removes velocity into the obstruction while preserving tangential motion. AI uses the same response and collision projection, including indoor approaches.
+3. A player samples the result immediately. `Match` brackets the AI movement paths with `gait.begin` and `gait.finish`. `CampActor.tick` samples the resident's new position. A spawn resets phase. A large discontinuity invalidates old contacts. Moving a camera has no effect on travel distance.
+4. `Gait.step` rotates actual velocity into forward and lateral components. The normalised signed pair drives continuous diagonal, sideways and reverse movement. Forward and side acceleration, turn rate, fall speed and landing impulse feed the additive layers. Requested velocity remains available to the diagnostic capture.
+5. `FootPlacement` chooses support, swing and rest targets. `SoldierRig` solves the hips, legs and soles, then the torso, interaction sockets and arms. The nearby shoe mesh has its own ankle transform. `CharacterRig` adds species-specific motion. The view model uses the same displacement phase and its own camera space.
+
+### Integration and cadence
+
+For constant target velocity `u`, initial velocity `v`, response `k` and step `dt`, set `a = 1 - exp(-k dt)`. The next velocity is `v + (u - v) a`. The displacement is `u dt + (v - u) a / k`. Integrating through the frame keeps the braking distance stable when the refresh rate changes.
+
+On level ground the base stride in metres is `1.03 + 0.218 min(speed, 7.75)`. Lateral travel shortens it by up to 14 percent and reversing by up to 9.5 percent. Crouching, crawling and steps use shorter cycles. The length is filtered during transitions. Advance phase by `2π × horizontal distance / stride`. Rate is in cycles per second. Phase zero is right touchdown, π is left touchdown. Support shortens from 54 percent toward 29 percent of the cycle with speed. There can be double support during walking and a flight interval during a sprint.
+
+Below 0.045 m/s, phase holds and the last swinging foot settles. After a sustained stop the new cycle begins near mid-support, with the loaded foot already under the body. Crossing a half-cycle fires one contact edge. Warps, vehicles, flight and incapacity suppress normal step events. Ascending a ladder uses rung crossings. Swimming uses alternating stroke crossings, with splashes suppressed while floating.
+
+## State priority and blending
+
+| Condition, highest first | Result | Exit |
+| --- | --- | --- |
+| Down, dead or knocked over | Release foot locks and blend to supported collapse | Recovery after the simulation restores control |
+| Occupied vehicle | Seat pose on a chassis-local anchor | Seat change or dismount handover |
+| Ladder or swim | Rung targets or alternating strokes | Lip transfer, release or shore |
+| Airborne | Vault, takeoff, air or fall, selected by the traversal flag, time and vertical velocity | Ground contact records fall speed and starts compression |
+| Recovery or landing | Short decaying pose over active input | Return to ordinary stance |
+| Prone or crouched | Low idle or travel according to actual speed | Clear posture with overhead space |
+| Stationary | Idle or pivot according to yaw rate | Translation or completed pivot |
+| Moving | Stairs, walk, jog, run or sprint | Speed and recent changes in floor height select the next blend |
+
+Alertness, aim, load, treatment, gestures and carrying are independent upper-body weights. A stationary crouch and a moving crouch share a state and differ in motion weight. A landing never waits for a pose to finish before accepting movement. The jump compresses the pose during takeoff without delaying the input.
+
+## Locking and release
+
+Each foot holds a world position, surface normal and yaw. On touchdown the target leads the pelvis by the remaining distance to mid-support. Subsequent frames transform the fixed target back through actor space. A heel, toe, centre and two edge probes distinguish ramps from discontinuities. A candidate spanning a high riser shifts onto a tread when possible. Swing uses an eased horizontal path and a lifted arc. The pelvis anticipates a lower tread and rises at a bounded rate on stairs.
+
+Each hip socket is tested against the remaining leg reach after lateral offset and pelvic roll. The more restrictive planted leg bounds pelvis height. An unloaded ankle can rise to stay within reach. A hard reversal or excessive separation releases the lock early. A turn in place lets the chest lead, then repositions one foot at a time. Walking off a destroyed support, teleporting, leaving the camera range and returning from traversal all require a new support sample.
+
+Boot rotation cancels leg rotation during stance. The hip and chest can finish rising while a newly loaded boot is already flat. A single instanced set of soft discs marks nearby supports, including when directional shadows update less often. These marks do not participate in contact measurement.
+
+## Reproducing a fault
+
+Use [validation and recordings](ANIMATION_VALIDATION.md) to locate a problematic segment. Compare requested velocity to planned and actual displacement. Check the mode and contact flags, then inspect the sole world target, sampled normal and hip height. A stationary target with a moving rendered sole indicates a reach or transform problem. A moving target during support points to an unintended release, a moving floor or a phase reset. Test both the surface and the shoe mesh before changing cadence.
+
+The controller uses static-world support and the dedicated vehicle seating path. It does not bind an ordinary foot lock to an arbitrary moving rigid body. Prone travel uses a crawl pose with unloaded soles. The distant model has no independent ankle joints.

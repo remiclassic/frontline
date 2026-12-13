@@ -1,0 +1,779 @@
+{
+  "squad": [
+    {
+      "name": "squad",
+      "n": 48,
+      "count": 48,
+      "moving": 48,
+      "dx": 7.86,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": {
+        "n": 27,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 36,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    }
+  ],
+  "pace": [
+    {
+      "name": "stand",
+      "n": 12,
+      "count": 12,
+      "moving": 0,
+      "dx": 0,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": {
+        "n": 22,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 24,
+        "mean": 0.92,
+        "p95": 1.366,
+        "max": 1.366
+      }
+    },
+    {
+      "name": "walk",
+      "n": 42,
+      "count": 42,
+      "moving": 42,
+      "dx": 0,
+      "dz": -2.462,
+      "dy": -0.044,
+      "slipMm": {
+        "n": 42,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 46,
+        "mean": 0.208,
+        "p95": 1.366,
+        "max": 1.366
+      }
+    },
+    {
+      "name": "run",
+      "n": 30,
+      "count": 30,
+      "moving": 30,
+      "dx": 0,
+      "dz": -4.908,
+      "dy": -0.018,
+      "slipMm": {
+        "n": 18,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 22,
+        "mean": 0.088,
+        "p95": 0.386,
+        "max": 0.386
+      }
+    },
+    {
+      "name": "sprint",
+      "n": 32,
+      "count": 32,
+      "moving": 32,
+      "dx": 0,
+      "dz": -8.021,
+      "dy": -0.042,
+      "slipMm": {
+        "n": 13,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 19,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    {
+      "name": "brake",
+      "n": 18,
+      "count": 18,
+      "moving": 6,
+      "dx": 0,
+      "dz": -0.285,
+      "dy": -0.006,
+      "slipMm": {
+        "n": 17,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 20,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    }
+  ],
+  "turn": [
+    {
+      "name": "reset",
+      "n": 12,
+      "count": 12,
+      "moving": 0,
+      "dx": 0,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": {
+        "n": 22,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 24,
+        "mean": 0.92,
+        "p95": 1.366,
+        "max": 1.366
+      }
+    },
+    {
+      "name": "strafe left",
+      "n": 24,
+      "count": 24,
+      "moving": 24,
+      "dx": -3.774,
+      "dz": 0,
+      "dy": 0.244,
+      "slipMm": {
+        "n": 14,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 18,
+        "mean": 0.059,
+        "p95": 0.474,
+        "max": 0.474
+      }
+    },
+    {
+      "name": "strafe right",
+      "n": 32,
+      "count": 32,
+      "moving": 32,
+      "dx": 4.981,
+      "dz": 0,
+      "dy": -0.31,
+      "slipMm": {
+        "n": 17,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 23,
+        "mean": 0.133,
+        "p95": 0.763,
+        "max": 0.763
+      }
+    },
+    {
+      "name": "stop",
+      "n": 14,
+      "count": 14,
+      "moving": 5,
+      "dx": 0.189,
+      "dz": 0,
+      "dy": -0.01,
+      "slipMm": {
+        "n": 15,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 17,
+        "mean": 0.488,
+        "p95": 1.067,
+        "max": 1.067
+      }
+    },
+    {
+      "name": "pivot",
+      "n": 32,
+      "count": 32,
+      "moving": 0,
+      "dx": 0,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": {
+        "n": 38,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 44,
+        "mean": 0.368,
+        "p95": 1.067,
+        "max": 1.067
+      }
+    },
+    {
+      "name": "settle",
+      "n": 16,
+      "count": 16,
+      "moving": 0,
+      "dx": 0,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": {
+        "n": 30,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 31,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    }
+  ],
+  "grade": [
+    {
+      "name": "reset",
+      "n": 12,
+      "count": 12,
+      "moving": 0,
+      "dx": 0,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": {
+        "n": 22,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 24,
+        "mean": 0.009,
+        "p95": 0.018,
+        "max": 0.018
+      }
+    },
+    {
+      "name": "uphill",
+      "n": 66,
+      "count": 66,
+      "moving": 66,
+      "dx": 0,
+      "dz": -5.652,
+      "dy": 0.42,
+      "slipMm": {
+        "n": 63,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 70,
+        "mean": 0.024,
+        "p95": 0.178,
+        "max": 0.178
+      }
+    },
+    {
+      "name": "downhill",
+      "n": 66,
+      "count": 66,
+      "moving": 66,
+      "dx": 0,
+      "dz": 5.585,
+      "dy": -0.415,
+      "slipMm": {
+        "n": 61,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 69,
+        "mean": 0.028,
+        "p95": 0.178,
+        "max": 0.178
+      }
+    }
+  ],
+  "first": [
+    {
+      "name": "stand",
+      "n": 12,
+      "count": 0,
+      "moving": 0,
+      "dx": 0,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": null,
+      "gapMm": null
+    },
+    {
+      "name": "walk",
+      "n": 42,
+      "count": 0,
+      "moving": 42,
+      "dx": 0,
+      "dz": -2.462,
+      "dy": -0.044,
+      "slipMm": null,
+      "gapMm": null
+    },
+    {
+      "name": "run",
+      "n": 30,
+      "count": 0,
+      "moving": 30,
+      "dx": 0,
+      "dz": -4.908,
+      "dy": -0.018,
+      "slipMm": null,
+      "gapMm": null
+    },
+    {
+      "name": "sprint",
+      "n": 32,
+      "count": 0,
+      "moving": 32,
+      "dx": 0,
+      "dz": -8.021,
+      "dy": -0.042,
+      "slipMm": null,
+      "gapMm": null
+    },
+    {
+      "name": "brake",
+      "n": 18,
+      "count": 0,
+      "moving": 6,
+      "dx": 0,
+      "dz": -0.285,
+      "dy": -0.006,
+      "slipMm": null,
+      "gapMm": null
+    }
+  ],
+  "movement": [
+    {
+      "name": "reset",
+      "n": 16,
+      "count": 16,
+      "moving": 0,
+      "dx": 0,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": {
+        "n": 20,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 24,
+        "mean": 0.429,
+        "p95": 1.353,
+        "max": 1.353
+      }
+    },
+    {
+      "name": "diagonal",
+      "n": 22,
+      "count": 22,
+      "moving": 22,
+      "dx": 2.432,
+      "dz": -2.432,
+      "dy": -0.154,
+      "slipMm": {
+        "n": 12,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 16,
+        "mean": 0.105,
+        "p95": 0.432,
+        "max": 0.432
+      }
+    },
+    {
+      "name": "brake",
+      "n": 12,
+      "count": 12,
+      "moving": 5,
+      "dx": 0.133,
+      "dz": -0.133,
+      "dy": -0.005,
+      "slipMm": {
+        "n": 11,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 13,
+        "mean": 0.633,
+        "p95": 1.542,
+        "max": 1.542
+      }
+    },
+    {
+      "name": "reverse",
+      "n": 20,
+      "count": 20,
+      "moving": 20,
+      "dx": 0,
+      "dz": 3.1,
+      "dy": 0.032,
+      "slipMm": {
+        "n": 12,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 15,
+        "mean": 0.667,
+        "p95": 2.001,
+        "max": 2.001
+      }
+    },
+    {
+      "name": "brake",
+      "n": 12,
+      "count": 12,
+      "moving": 5,
+      "dx": 0,
+      "dz": 0.189,
+      "dy": 0.004,
+      "slipMm": {
+        "n": 8,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 11,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    {
+      "name": "crouch",
+      "n": 30,
+      "count": 30,
+      "moving": 30,
+      "dx": 0,
+      "dz": -2.447,
+      "dy": -0.031,
+      "slipMm": {
+        "n": 28,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 32,
+        "mean": 0.32,
+        "p95": 1.465,
+        "max": 1.465
+      }
+    },
+    {
+      "name": "crawl",
+      "n": 38,
+      "count": 38,
+      "moving": 38,
+      "dx": 0,
+      "dz": -1.663,
+      "dy": -0.003,
+      "slipMm": null,
+      "gapMm": null
+    },
+    {
+      "name": "rise",
+      "n": 18,
+      "count": 18,
+      "moving": 4,
+      "dx": 0,
+      "dz": -0.046,
+      "dy": 0,
+      "slipMm": {
+        "n": 10,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 12,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    {
+      "name": "jump and land",
+      "n": 32,
+      "count": 32,
+      "moving": 32,
+      "dx": 0,
+      "dz": -4.355,
+      "dy": 0.037,
+      "slipMm": {
+        "n": 7,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 10,
+        "mean": 0.024,
+        "p95": 0.08,
+        "max": 0.08
+      }
+    },
+    {
+      "name": "settle",
+      "n": 20,
+      "count": 20,
+      "moving": 5,
+      "dx": 0,
+      "dz": -0.189,
+      "dy": 0.002,
+      "slipMm": {
+        "n": 25,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 27,
+        "mean": 0.028,
+        "p95": 0.08,
+        "max": 0.08
+      }
+    }
+  ],
+  "oakheart": [
+    {
+      "name": "reset",
+      "n": 12,
+      "count": 12,
+      "moving": 0,
+      "dx": 0,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": {
+        "n": 22,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 24,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    {
+      "name": "ascend",
+      "n": 64,
+      "count": 64,
+      "moving": 64,
+      "dx": -4.549,
+      "dz": 0,
+      "dy": 2.88,
+      "slipMm": {
+        "n": 62,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 71,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    {
+      "name": "descend",
+      "n": 66,
+      "count": 66,
+      "moving": 66,
+      "dx": 4.736,
+      "dz": 0,
+      "dy": -2.88,
+      "slipMm": {
+        "n": 63,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 73,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    }
+  ],
+  "frostwatch": [
+    {
+      "name": "reset",
+      "n": 12,
+      "count": 12,
+      "moving": 0,
+      "dx": 0,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": {
+        "n": 22,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 24,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    {
+      "name": "ascend",
+      "n": 64,
+      "count": 64,
+      "moving": 64,
+      "dx": -4.549,
+      "dz": 0,
+      "dy": 2.88,
+      "slipMm": {
+        "n": 62,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 71,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    {
+      "name": "descend",
+      "n": 66,
+      "count": 66,
+      "moving": 66,
+      "dx": 4.736,
+      "dz": 0,
+      "dy": -2.88,
+      "slipMm": {
+        "n": 63,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 73,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    }
+  ],
+  "sunstone": [
+    {
+      "name": "reset",
+      "n": 12,
+      "count": 12,
+      "moving": 0,
+      "dx": 0,
+      "dz": 0,
+      "dy": 0,
+      "slipMm": {
+        "n": 22,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 24,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    {
+      "name": "ascend",
+      "n": 64,
+      "count": 64,
+      "moving": 64,
+      "dx": -4.549,
+      "dz": 0,
+      "dy": 2.88,
+      "slipMm": {
+        "n": 62,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 71,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    {
+      "name": "descend",
+      "n": 66,
+      "count": 66,
+      "moving": 66,
+      "dx": 4.736,
+      "dz": 0,
+      "dy": -2.88,
+      "slipMm": {
+        "n": 63,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "gapMm": {
+        "n": 73,
+        "mean": 0,
+        "p95": 0,
+        "max": 0
+      }
+    }
+  ]
+}
