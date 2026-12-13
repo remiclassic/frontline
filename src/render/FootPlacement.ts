@@ -8,8 +8,8 @@ const right = new Vector3(1, 0, 0);
 const probe = new Vector3();
 const rotation = new Quaternion();
 
-/** World coordinates are authoritative for the full duration of a support.
- * The target is converted back through the actor and pelvis each frame. */
+/** A support stays anchored to the ground or the moving surface underfoot.
+ * Its world target is converted back through the actor and pelvis each frame. */
 class Support {
   planted = false;
   readonly world = new Vector3();
@@ -67,6 +67,11 @@ class Support {
   /** Central contact plus toe, heel and lateral probes. A height
    * discontinuity implies a riser between two level surfaces. */
   sample(input: RigInput, y: number, touchdown = false) {
+    if (input.platform) {
+      this.normal.copy(up);
+      this.world.y = input.platform.y;
+      return;
+    }
     const { x, z } = this.world, ground = input.ground;
     const h = floor(ground(x, z, y), y);
     this.normal.copy(up);
@@ -108,7 +113,7 @@ class Support {
   swing(progress: number, lift: number, pitch: number, input: RigInput, y: number, stairs=false) {
     this.progress = progress;
     const a = smoothstep(0, 1, progress), arc = 4 * progress * (1 - progress);
-    const predicted = input.ground(this.world.x,this.world.z,y);
+    const predicted = input.platform?.y ?? input.ground(this.world.x,this.world.z,y);
     this.nextHeight = Math.abs(predicted-y)<.85 ? clamp(predicted,y-.39,y+.39) : y;
     if (stairs) {
       this.sample(input,y,true);
@@ -143,6 +148,11 @@ class Support {
 
 const floor = (h: number, y: number) => Math.abs(h-y) < .56 ? h : y;
 
+function carryPoint(point:Vector3, origin:Vector3, dest:Vector3, c:number, sn:number) {
+  const x=point.x-origin.x, z=point.z-origin.z;
+  point.set(dest.x+c*x+sn*z, point.y+(dest.y-origin.y), dest.z+c*z-sn*x);
+}
+
 /** One instance per articulated actor. No stored references to the shared
  * render input, no allocations per probe or solver iteration. */
 export class FootPlacement {
@@ -158,6 +168,42 @@ export class FootPlacement {
   private turning = false;
   private dodgeLead = 0;
   private caught = false;
+  private platform?: Vector3;
+  private readonly origin = new Vector3();
+  private platformYaw = 0;
+
+  /** Move last frame's pose with its support before measuring the rider's own
+   * travel. Carry the swing origin too, so a lifting palm cannot pull the free
+   * boot backwards. Switching surfaces starts fresh contacts on the new one. */
+  carry(input:RigInput, previousHip:Vector3) {
+    const p=input.platform, yaw=input.platformYaw ?? 0;
+    let turn=0;
+    if (p!==this.platform) {
+      this.platform=p;
+      previousHip.set(NaN,NaN,NaN);
+      this.reset();
+    } else if (p) {
+      turn=angleDiff(this.platformYaw,yaw);
+      const c=Math.cos(turn), sn=Math.sin(turn);
+      carryPoint(previousHip,this.origin,p,c,sn);
+      if (this.valid) {
+        this.facing+=turn;
+        const x=this.lastDirX, z=this.lastDirZ;
+        this.lastDirX=c*x+sn*z;
+        this.lastDirZ=c*z-sn*x;
+        for (const foot of this.support) {
+          carryPoint(foot.world,this.origin,p,c,sn);
+          carryPoint(foot.from,this.origin,p,c,sn);
+          foot.nextHeight+=p.y-this.origin.y;
+          foot.yaw+=turn;
+          foot.fromYaw+=turn;
+        }
+      }
+    }
+    if (p) this.origin.copy(p);
+    this.platformYaw=yaw;
+    return turn;
+  }
 
   reset() {
     this.valid = false;
@@ -341,7 +387,7 @@ export class FootPlacement {
               foot.planted = true;
               if (this.turnStep === i) this.turnStep = -1;
             }
-          } else if (Math.abs(input.ground(foot.world.x,foot.world.z,y)-foot.world.y) > .065) {
+          } else if (!input.platform && Math.abs(input.ground(foot.world.x,foot.world.z,y)-foot.world.y) > .065) {
             // A prop or a floor may have disappeared while standing still.
             foot.sample(input,y);
           }

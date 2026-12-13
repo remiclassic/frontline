@@ -729,7 +729,7 @@ export class EntityViews {
     }
     this.soles=new FootShadows(this.soldiers.length);
     scene.add(this.soles.mesh);
-    if (EntityViews.batching) { this.batch = new ActorBatch(scene, this.group); this.batch.adopt(this.group); }
+    if (EntityViews.batching) { this.batch = new ActorBatch(scene, this.group, this.soldiers.length); this.batch.adopt(this.group); }
   }
   /** merged drawing of all actors; ?nobatch turns it off for comparison */
   static batching = typeof location === 'undefined' || !/[?&]nobatch\b/.test(location.search);
@@ -891,6 +891,7 @@ export class EntityViews {
       const s = film?.people[i] ?? v.s;
       // Pairs jump in sequence. The rear rows still ride the deck during the first glides.
       const onDeck = flight?.riders.find(r => r.s === s)?.phase === 'aboard';
+      const rider = !film ? m.colossus?.platforms.riders.get(s) : undefined;
       if (WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
         // a woodland soldier who changed class becomes a different character: rebuild the view
         if (v.rig instanceof CharacterRig) v.rig.disposeCape();
@@ -938,7 +939,7 @@ export class EntityViews {
       const far = d2 > m.scale.drawRange * m.scale.drawRange;
       // Keep the front ranks articulated. Stagger changes across a formation
       // as the camera moves, preserving riders and paired interactions.
-      const priority=onDeck||s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s);
+      const priority=onDeck||rider||s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s);
       const packed=15.5+(s.id%7)*.42;
       const range=(m.scale.rigRange-(priority?0:this.density)*Math.max(0,m.scale.rigRange-packed))*this.lodScale
         +(v.rig?.root.visible?1.1:0);
@@ -983,7 +984,10 @@ export class EntityViews {
         I.patient=this.reviving.get(s);
         I.using=s.isPlayer && this.playerUsing;
         I.seated=v.mount.seated;
-        I.onDeck=onDeck;
+        I.onDeck=onDeck||!!rider?.transfer;
+        I.platform=!rider || rider.surface==='ladder' ? undefined :
+          rider.surface==='palm' ? rider.unit.palms[rider.hand] : rider.unit.deck;
+        I.platformYaw=rider?.unit.yaw;
         this.groundY=s.pos.y;
         v.poseElapsed+=poseDt;
         // Pause only settled mid-distance idles between samples. Feet in

@@ -267,7 +267,6 @@ export class PlayerController {
         this.prompt = 'Knocked over · Getting up…';
       }
       else this.updateFoot(s, dt);
-      this.m.colossus?.constrain(s);
     } else if (s.state === 'down') {
       this.resetTraversal(s);
       if (inp.active && inp.down('Space')) { this.giveUp += dt / 1.1; if (this.giveUp >= 1) this.m.kill(s); }
@@ -311,7 +310,28 @@ export class PlayerController {
     const l = Math.hypot(f, r);
     if (l > 1) { f /= l; r /= l; }
     const oldX=s.pos.x,oldZ=s.pos.z,oldY=s.pos.y;
-    if (this.climb(s, f, dt)) {
+    const rider=m.colossus?.platforms.riders.get(s);
+    if(rider){
+      this.ladder=null;
+      this.vaultT=0;
+      // During a transfer only the moving support owns the position. Normal
+      // terrain climbing would clear the ladder pose and add a second motion.
+      if(m.colossus!.platforms.locked(s)){
+        this.actions.cancel(s.gait);
+        this.stepX=this.stepZ=this.velX=this.velY=this.velZ=this.stepOffset=this.landDip=0;
+        this.onGround=true;
+        s.climbing=rider.surface==='ladder';
+        s.airborne=s.vaulting=s.sprinting=s.crouch=s.prone=false;
+        s.speed=s.gait.requestedX=s.gait.requestedZ=0;
+        s.yaw=s.climbing?dampAngle(s.yaw,rider.unit.yaw-Math.PI/2,14,dt):this.yaw;
+        s.pitch=this.pitch;
+        s.gait.step(s,dt,0,0,0);
+        this.bob=s.walkPhase;
+        this.prompt=s.climbing?'Armor ladder':'Crossing ramp';
+        return;
+      }
+    }
+    if (!rider && this.climb(s, f, dt)) {
       this.actions.cancel(s.gait);
       s.gait.requestedX=s.gait.requestedZ=0;
       s.yaw = this.ladder ? dampAngle(s.yaw, this.ladder.yaw, 18, dt) : this.yaw;
@@ -330,7 +350,7 @@ export class PlayerController {
     s.prone = this.proneToggle && this.onGround && !s.dragging;
     s.crouch = !s.swimming && (ctrl || this.crouchToggle) && !wantSprint && !s.prone;
     // Keep the requested stance pending under a low lintel and rise once clear.
-    if (previousHeight < s.bodyHeight) {
+    if (!rider && previousHeight < s.bodyHeight) {
       const top = m.col.ceiling(oldX, oldZ, 0.399, oldY+previousHeight, oldY+s.bodyHeight);
       if (top < oldY+s.bodyHeight) {
         s.prone = top < oldY+1.2;
@@ -435,10 +455,15 @@ export class PlayerController {
     // solve could see the *second* riser before ever standing on the first.
     const steps = Math.max(1, Math.ceil(Math.hypot(dx,dz)/0.22), Math.ceil(dt/0.04));
     const h = dt/steps, p = s.pos;
+    const platforms=this.m.colossus?.platforms;
+    const riding=platforms?.riders.has(s);
     for (let i=0; i<steps; i++) {
       const height = this.vaultT > 0 ? 0.8 : s.bodyHeight;
       const x = p.x, z = p.z;
-      moveOnFoot(this.m, dx/steps, dz/steps, height);
+      if(riding){
+        p.x+=dx/steps;
+        p.z+=dz/steps;
+      } else moveOnFoot(this.m, dx/steps, dz/steps, height);
       let ground = this.m.infantryFloor(s);
       if (s.swimming) {
         this.vaultT = this.lean = s.lean = 0;
@@ -446,7 +471,7 @@ export class PlayerController {
       }
       let y = p.y + this.actions.rise(this,h);
       const top = Math.max(y,ground) + height;
-      if (top > p.y+height) {
+      if (!riding && top > p.y+height) {
         const limit = this.m.col.ceiling(p.x,p.z,0.399,p.y+height,top);
         if (limit < top) {
           if (limit < ground+height) {
@@ -468,6 +493,9 @@ export class PlayerController {
       }
     }
     s.airborne = !this.onGround && !s.swimming;
+    // Clamp before measuring gait, footsteps, weapon aim and the chase camera.
+    // At the rail, pushing forward no longer animates a run in place.
+    if(riding)platforms!.constrain(s);
     s.vaulting = s.airborne && this.vaultT > 0;
     if (!s.vaulting) s.vaultPoint = undefined;
   }
@@ -485,6 +513,7 @@ export class PlayerController {
   /** Height of a climbable obstacle directly ahead (0 when there is none or it is too tall). */
   private vaultHeight(s: Soldier, fx: number, fz: number): number {
     const m = this.m;
+    if(m.colossus?.riding(s))return 0;
     if (!m.col.raycast(s.pos.x, s.pos.y + 0.4, s.pos.z, fx, 0, fz, 1.15, _lh)) return 0;
     const d = _lh.t + 0.12;
     const top = m.col.groundTop(s.pos.x + fx * d, s.pos.z + fz * d, s.pos.y, 1.95);
@@ -793,7 +822,7 @@ export class PlayerController {
         if(on && inp.hit('Digit0')){ m.notice(pushVehicle(m,s,nearV)); return; }
       }
       if (on && inp.hit('KeyE')) { m.enterVehicle(s, nearV); this.ads = 0; }
-    } else {
+    } else if(!m.colossus?.riding(s)) {
       // doors, and ladders from the top
       const d = m.doorNear(s.pos.x - Math.sin(this.yaw) * 0.9, s.pos.z - Math.cos(this.yaw) * 0.9, 1.5);
       if (d && Math.abs(d.y - s.pos.y) < 1.5) {
@@ -1039,6 +1068,10 @@ export class PlayerController {
     if (len<0.01) return 0;
     const dx=x/len, dy=y/len, dz=z/len;
     let reach=len;
+    // A moving deck isn't in the static collision grid. Limit the chase
+    // camera to the rider's side of the floor even when looking straight up.
+    const plane=this.m.colossus?.platforms.floor(this.m.player);
+    if(plane!==undefined && dy<0)reach=Math.min(reach,Math.max(0,(oy-plane-.2)/-dy));
     // Sample the centre and near-plane margins before extending into an opening.
     for(let i=0;i<5;i++) {
       const side=i===1?0.16:i===2?-0.16:0;

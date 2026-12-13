@@ -233,3 +233,116 @@ test('damage is localized, enemy disruption has a cooldown, and recovery cannot 
     expect(u.kneel).toBeLessThan(.2);
   } finally {done();}
 });
+
+test('carriage motion never becomes a running stride or accumulated jump height',()=>{
+  const {m,c,u,p,done}=field();
+  try {
+    const q=m.teams[0][1];m.spawn(q,'hq');
+    const seats=c.platforms;
+    u.active=true;
+    const hand=u.palms[1];
+    p.pos.copy(hand);q.pos.copy(hand);
+    seats.attach(p,u,'palm');
+    seats.attach(q,u,'palm');
+    expect(q.pos.distanceTo(p.pos)).toBeGreaterThan(1);
+    const phase=q.walkPhase;
+    const offset=seats.riders.get(q)!;
+    const local=[offset.x,offset.z];
+    const dt=1/60;
+    for(let i=0;i<180;i++) {
+      q.gait.begin(q);
+      u.yaw+=.008;
+      hand.x+=.21;hand.y+=Math.sin(i*.03)*.23;
+      seats.update(dt);
+      q.gait.finish(q,dt);
+      expect(q.gait.speed).toBe(0);
+      expect(q.gait.vy).toBe(0);
+      expect(q.walkPhase).toBe(phase);
+      expect([offset.x,offset.z]).toEqual(local);
+      p.crouch=i<25;
+      p.prone=i>=25 && i<45;
+      p.airborne=i>=60 && i<120;
+      const jump=p.airborne?1.1*Math.sin(Math.PI*(i-60)/60):0;
+      // A floor from a nearby roof must not become a permanent height bias.
+      p.pos.y=hand.y+(p.airborne?jump:.25);
+      c.constrain(p);
+      expect(seats.floor(p)).toBeCloseTo(hand.y);
+      expect(p.pos.y).toBeCloseTo(hand.y+jump);
+    }
+    q.gait.begin(q);
+    hand.set(-620,32.12,0);
+    seats.update(dt);
+    expect(seats.disembark(q,hand)).toBe(true);
+    q.gait.finish(q,dt);
+    expect(q.gait.speed).toBe(0);
+    expect(q.gait.vy).toBe(0);
+    expect(seats.floor(q)).toBeUndefined();
+    p.airborne=true;p.pos.y=hand.y+1.25;
+    c.constrain(p);
+    const y=p.pos.y;
+    expect(seats.disembark(p,hand)).toBe(true);
+    expect(p.airborne).toBe(true);
+    expect(p.pos.y).toBeCloseTo(y);
+    expect(c.riding(p)).toBe(false);
+  } finally {done();}
+});
+
+test('deck transfers pass through the open rail and keep their lanes when another passenger falls',()=>{
+  const {m,c,u,p,done}=field();
+  try {
+    const seats=c.platforms,q=m.teams[0][1];
+    m.spawn(q,'hq');
+    u.yaw=0;
+    u.palms[1].copy(u.deck);u.palms[1].x+=17.5;u.palms[1].z-=13;
+    seats.attach(q,u,'deck');
+    seats.attach(p,u,'deck');
+    p.pos.x-=5.6;p.pos.z+=14.5;
+    c.constrain(p);
+    const previous=p.pos.clone();
+    let crossed=false;
+    for(let i=0;i<=165;i++) {
+      if(i===118) m.kill(q);
+      seats.ramp(u,i/165,false,1);
+      seats.update(.01);
+      expect(seats.locked(p)).toBe(i<165);
+      expect(p.pos.distanceTo(previous)).toBeLessThan(.5);
+      expect(p.pos.y).toBeCloseTo(u.deck.y);
+      const x=p.pos.x-u.deck.x;
+      if(x>7 && x<12) {
+        crossed=true;
+        expect(Math.abs(p.pos.z-u.deck.z+13)).toBeLessThan(1.65);
+      }
+      previous.copy(p.pos);
+    }
+    expect(crossed).toBe(true);
+    expect(c.riding(q)).toBe(false);
+    expect(seats.riders.get(p)?.surface).toBe('palm');
+    expect(p.pos.distanceTo(u.palms[1])).toBeLessThan(4);
+  } finally {done();}
+});
+
+test('an obstructed ladder returns the soldier to the deck and a fresh deployment clears the attachment',()=>{
+  const {m,c,u,p,done}=field();
+  const seats=c.platforms;
+  const cells=m.nav.addDynamic(u.ladder.x,u.ladder.z,9,9,0);
+  try {
+    seats.attach(p,u,'deck');
+    seats.attach(p,u,'ladder');
+    expect(seats.locked(p)).toBe(true);
+    const start=p.pos.clone();
+    for(let i=0;i<210;i++) {
+      seats.update(.05);
+      expect(p.pos.distanceTo(start)).toBeLessThan(1);
+      expect(p.pos.y).toBeCloseTo(seats.floor(p)!);
+      start.copy(p.pos);
+    }
+    expect(seats.locked(p)).toBe(false);
+    expect(seats.riders.get(p)?.surface).toBe('deck');
+    m.kill(p);
+    expect(m.spawn(p,'hq')).toBe(true);
+    const fresh=p.pos.clone();
+    seats.update(.05);
+    expect(p.pos.distanceTo(fresh)).toBe(0);
+    expect(seats.floor(p)).toBeUndefined();
+  } finally {m.nav.removeDynamic(cells);done();}
+});

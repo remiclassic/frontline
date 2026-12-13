@@ -333,6 +333,8 @@ export class Match {
 
   /** Keep a swimmer's eyes above the waves, but never pull a jumper down or float through a bridge. */
   infantryFloor(s: Soldier) {
+    const platform=this.colossus?.platforms.floor(s);
+    if(platform!==undefined)return platform;
     let floor = this.groundAt(s.pos.x, s.pos.z, s.pos.y);
     if(s.isPlayer && this.scenario?.journey){
       const craft=this.vehicles.find(v=>v.walker===s&&v.alive);

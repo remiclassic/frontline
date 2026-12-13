@@ -217,8 +217,11 @@ export interface RigInput {
   patient?: Soldier;
   using?: boolean;
   seated?: number;
-  /** Feet travel with the level Skyfall deck until this rider jumps. */
+  /** Automatic transfers and the Skyfall deck hold the rider in a fixed stance. */
   onDeck?: boolean;
+  /** Stable, mutable center of a walkable level surface in world coordinates. */
+  platform?: THREE.Vector3;
+  platformYaw?: number;
 }
 
 /** Body parts for the rig, each in the space described above (lets the woodland characters reuse this skeleton). */
@@ -255,7 +258,8 @@ export class SoldierRig {
   protected legU: THREE.Mesh[] = []; protected legL: THREE.Mesh[] = [];
   protected lastYaw = 0; protected ready = 1; protected sprintK = 0; protected reloadK = 0; protected climbK = 0; protected reviveK = 0;
   protected hand = [new THREE.Vector3(), new THREE.Vector3()];
-  private lastX=NaN; private lastZ=NaN;
+  // Last resolved root XZ and smoothed pelvis height, in the support frame.
+  private readonly previousHip=new THREE.Vector3(NaN,NaN,NaN);
   protected lateral=0;
   protected air=0; protected landing=0;
   protected kneeDrive=0; protected landBend=0;
@@ -275,7 +279,6 @@ export class SoldierRig {
   private readonly ankles = [new THREE.Vector3(),new THREE.Vector3()];
   private readonly boards = [new THREE.Vector3(-.13,.048,-.415),new THREE.Vector3(.13,.048,-.415)];
   private seatHeight = .5;
-  private pelvisY = NaN;
   private shift = 0;
   private bend = 0;
   private tilt = 0;
@@ -376,8 +379,9 @@ export class SoldierRig {
     const drive=dodge-catchStep;
     const bank=(drive-.24*catchStep)*gait.dodgeSide;
     const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw);
-    const dx=s.pos.x-this.lastX,dz=s.pos.z-this.lastZ,len=Math.hypot(dx,dz);
-    this.lastX=s.pos.x;this.lastZ=s.pos.z;
+    this.lastYaw+=this.placement.carry(I,this.previousHip);
+    const dx=s.pos.x-this.previousHip.x,dz=s.pos.z-this.previousHip.z,len=Math.hypot(dx,dz);
+    this.previousHip.x=s.pos.x;this.previousHip.z=s.pos.z;
     // Use resolved travel in body space, ignoring teleports and preview poses.
     const travel=len>0.0001&&len<1.5&&mv>0.05&&!down&&!s.vehicle;
     const side=gait.active?gait.lateral:travel?(dx*cy-dz*sy)/len:0;
@@ -563,14 +567,14 @@ export class SoldierRig {
     }
     if (grounded) {
       const target = s.pos.y + Math.min(limit,hipY);
-      const prior = this.pelvisY;
+      const prior = this.previousHip.y;
       // Work in world height so a controller's step up does not teleport
       // the pelvis. Reachability takes priority on a step down.
       const rise = gait.stairs>0 ? (1.85 + .8*gait.speed)*dt : Infinity;
-      this.pelvisY = warp || !Number.isFinite(prior) || Math.abs(prior-target)>.56 ? target :
+      this.previousHip.y = warp || !Number.isFinite(prior) || Math.abs(prior-target)>.56 ? target :
         Math.min(s.pos.y+limit, prior+rise, damp(prior,target,gait.stairs>0?15:38,dt));
-      hipY=clamp(this.pelvisY-s.pos.y,.225,height+.29);
-    } else this.pelvisY=NaN;
+      hipY=clamp(this.previousHip.y-s.pos.y,.225,height+.29);
+    } else this.previousHip.y=NaN;
     // The pack or front pockets bear the torso's weight on a fall. Keep
     // this correction local to the rendering skeleton.
     const restDepth=faceDown?this.chestDepth:this.packDepth;

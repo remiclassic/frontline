@@ -41,7 +41,11 @@ class Pool {
     if (!this.mesh.receiveShadow && !g.hasAttribute('finish')) {
       g.setAttribute('finish',new THREE.BufferAttribute(new Float32Array(n*2),2));
     }
-    if (this.verts + n > this.maxVerts) { this.maxVerts = Math.max(this.maxVerts * 2, this.verts + n); this.mesh.setGeometrySize(this.maxVerts, 0); }
+    if (this.verts + n > this.maxVerts) {
+      this.maxVerts = Math.max(this.maxVerts * 2, this.verts + n);
+      release(this.mesh);
+      this.mesh.setGeometrySize(this.maxVerts, 0);
+    }
     if (!g.boundingSphere) g.computeBoundingSphere();
     if (!g.boundingBox) g.computeBoundingBox();
     id = this.mesh.addGeometry(g);
@@ -52,7 +56,15 @@ class Pool {
   }
   instance(g: THREE.BufferGeometry) {
     const gid = this.geometry(g);
-    if (this.inst + 1 > this.maxInst) { this.maxInst *= 2; this.mesh.setInstanceCount(this.maxInst); }
+    if (this.inst + 1 > this.maxInst) {
+      this.maxInst *= 2;
+      // setInstanceCount replaces the matrix, colour and draw-order textures.
+      // Drop the render records for this batch before those textures go away.
+      // Otherwise compiled passes keep sampling the original poses while the
+      // separately drawn capes continue to follow the soldiers.
+      release(this.mesh);
+      this.mesh.setInstanceCount(this.maxInst);
+    }
     this.inst++;
     return this.mesh.addInstance(gid);
   }
@@ -84,8 +96,11 @@ export class ActorBatch {
       this.scene.add(mesh);
     }
   }
-  constructor(private scene: THREE.Scene, private root: THREE.Object3D) {
-    this.pools = [new Pool(scene, false, 1024, 120000), new Pool(scene, true, 512, 260000)];
+  constructor(private scene: THREE.Scene, private root: THREE.Object3D, soldierCount=0) {
+    // Close rigs are added lazily alongside the four retained distant parts.
+    // Allow 28 slots per soldier and room for shared field props at full LOD.
+    const capacity=Math.max(1024,soldierCount*28+256);
+    this.pools = [new Pool(scene, false, capacity, 160000), new Pool(scene, true, 512, 260000)];
   }
   get count() { return this.list.length; }
 

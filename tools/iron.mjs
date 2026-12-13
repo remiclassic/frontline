@@ -9,6 +9,7 @@ const touch=process.argv.includes('--touch');
 const photos=process.argv.includes('--photos');
 const duel=process.argv.includes('--duel');
 const defend=process.argv.includes('--defend');
+const deck=process.argv.includes('--deck');
 const native=process.argv.includes('--native');
 const dir='node_modules/.iron-check/'+(photos?'photos':touch?'touch':'desktop');
 mkdirSync(dir,{recursive:true});
@@ -96,7 +97,46 @@ try {
   await page.waitForSelector('#ironWheel:visible',{state:'hidden'});
   await page.waitForFunction(()=>__game.match.colossus.units[0].active);
   await snap('awake');
-  if(touch&&!duel&&!defend){
+  if(deck){
+    const ramp=async()=>{
+      if(touch){
+        await click('#ironTouch');
+        await click('[data-iron=ramp]');
+      }else assert.ok(await page.evaluate(()=>{
+        const m=__game.match;
+        return m.colossus.command(m.player,'ramp');
+      }));
+    };
+    await ramp();
+    await page.waitForFunction(()=>__game.match.colossus.units[0].trip?.phase==='carry');
+    await page.waitForFunction(()=>__game.match.colossus.units[0].progress>.48);
+    await snap('rising');
+    await page.waitForFunction(()=>__game.match.colossus.units[0].trip?.phase==='dock');
+    await snap('crossing');
+    await page.waitForFunction(()=>__game.match.colossus.platforms.riders.get(__game.match.player)?.surface==='deck');
+    await snap('deck');
+    if(!touch){
+      const start=await page.evaluate(()=>__game.match.time);
+      await page.keyboard.down('KeyW');
+      await page.waitForFunction(t=>__game.match.time>t+1.3,start);
+      await page.keyboard.up('KeyW');
+      await page.keyboard.down('KeyC');
+      await page.waitForFunction(t=>__game.match.time>t+2,start);
+      await snap('rail');
+      await page.keyboard.up('KeyC');
+    }
+    const gap=await page.evaluate(()=>{
+      const m=__game.match;
+      return Math.abs(m.player.pos.y-m.colossus.units[0].deck.y);
+    });
+    assert.ok(gap<.01,'Lost contact with deck');
+    await ramp();
+    await page.waitForFunction(()=>__game.match.colossus.units[0].trip?.phase==='carry');
+    await snap('return');
+    await page.waitForFunction(()=>!__game.match.colossus.riding(__game.match.player));
+    await snap('disembarked');
+    assert.equal(await page.evaluate(()=>__game.match.player.state),'alive');
+  }else if(touch&&!duel&&!defend){
     await click('#ironTouch');
     await click('[data-iron=pickup]');
     await page.waitForFunction(()=>__game.match.colossus.riding(__game.match.player));
