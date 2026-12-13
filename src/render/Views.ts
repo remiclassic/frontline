@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { damp } from '../core/math';
+import { damp, smoothstep } from '../core/math';
 import { TEAMS, type ClassId, type TeamDef } from '../config';
 import { GeoAcc, UNIT, sharedMat, recolor, release } from '../world/Geo';
 import { cosmetic, type Look } from '../core/Career';
@@ -734,8 +734,12 @@ export class EntityViews {
       const near = d2 < m.scale.rigRange * m.scale.rigRange;
       if (v.rig) v.rig.root.visible = near;
       v.body.visible = !near;
-      const down = s.state !== 'alive';
-      v.lie = damp(v.lie, down ? 1 : 0, down ? 7 : 5, dt);
+      const knocked = s.state === 'alive' && s.knockdownT > 0;
+      const down = s.state !== 'alive' || knocked;
+      // Fall quickly on impact, then finish standing up as control returns.
+      v.lie = knocked
+        ? Math.min(damp(v.lie, 1, 14, dt), smoothstep(0, 0.32, s.knockdownT))
+        : damp(v.lie, down ? 1 : 0, down ? 7 : 5, dt);
       v.proneK = damp(v.proneK, s.prone && !down ? 1 : 0, 6, dt);
       if (far && !down && v.lie < 0.01) continue;
       v.crouchK = damp(v.crouchK, (bike || s.crouch) && !down ? 1 : 0, 10, dt);

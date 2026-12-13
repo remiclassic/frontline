@@ -110,8 +110,8 @@ export class ColliderWorld {
       for (let i = 0; i < l.length; i++) {
         const c = l[i];
         if (c.y1 <= feetY + step || c.y0 >= feetY + height) continue;
-        const dx = p.x - c.x, dz = p.z - c.z;
         if (c.kind === 1) {
+          const dx = p.x - c.x, dz = p.z - c.z;
           const rr = radius + c.r;
           const d2 = dx * dx + dz * dz;
           if (d2 < rr * rr) {
@@ -120,28 +120,7 @@ export class ColliderWorld {
             p.z = c.z + (dz / d) * rr;
             moved = true;
           }
-        } else {
-          const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
-          const qx = lx < -c.hx ? -c.hx : lx > c.hx ? c.hx : lx;
-          const qz = lz < -c.hz ? -c.hz : lz > c.hz ? c.hz : lz;
-          let ox = lx - qx, oz = lz - qz;
-          const d2 = ox * ox + oz * oz;
-          if (d2 >= radius * radius) continue;
-          let nlx: number, nlz: number;
-          if (d2 > 1e-8) {
-            const d = Math.sqrt(d2);
-            nlx = qx + (ox / d) * radius;
-            nlz = qz + (oz / d) * radius;
-          } else {
-            // centre is inside the box: exit through the nearest face
-            const px = c.hx - Math.abs(lx), pz = c.hz - Math.abs(lz);
-            if (px < pz) { nlx = (lx >= 0 ? 1 : -1) * (c.hx + radius); nlz = lz; }
-            else { nlx = lx; nlz = (lz >= 0 ? 1 : -1) * (c.hz + radius); }
-          }
-          p.x = c.x + nlx * c.c + nlz * c.s;
-          p.z = c.z - nlx * c.s + nlz * c.c;
-          moved = true;
-        }
+        } else if (resolveCircleBox(p, radius, c)) moved = true;
       }
     }
     return moved;
@@ -199,8 +178,34 @@ export class ColliderWorld {
   }
 }
 
+// Grid obstacles and live vehicles share the same rounded corner and side contacts.
+export type OrientedBox = Pick<Collider, 'x' | 'z' | 'hx' | 'hz' | 'c' | 's' | 'y0' | 'y1'>;
+export function resolveCircleBox(p: { x: number; z: number }, radius: number, c: OrientedBox): boolean {
+  const dx = p.x - c.x, dz = p.z - c.z;
+  const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
+  const qx = lx < -c.hx ? -c.hx : lx > c.hx ? c.hx : lx;
+  const qz = lz < -c.hz ? -c.hz : lz > c.hz ? c.hz : lz;
+  const ox = lx - qx, oz = lz - qz;
+  const d2 = ox * ox + oz * oz;
+  if (d2 >= radius * radius) return false;
+  let nlx: number, nlz: number;
+  if (d2 > 1e-8) {
+    const d = Math.sqrt(d2);
+    nlx = qx + (ox / d) * radius;
+    nlz = qz + (oz / d) * radius;
+  } else {
+    // centre is inside the box: exit through the nearest face
+    const px = c.hx - Math.abs(lx), pz = c.hz - Math.abs(lz);
+    if (px < pz) { nlx = (lx >= 0 ? 1 : -1) * (c.hx + radius); nlz = lz; }
+    else { nlx = lx; nlz = (lz >= 0 ? 1 : -1) * (c.hz + radius); }
+  }
+  p.x = c.x + nlx * c.c + nlz * c.s;
+  p.z = c.z - nlx * c.s + nlz * c.c;
+  return true;
+}
+
 /** Ray vs oriented box collider. Returns t (or >= best if no closer hit) and writes the normal into hit. */
-export function rayBox(c: Collider, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, best: number, hit: RayHit): number {
+export function rayBox(c: OrientedBox, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, best: number, hit: RayHit): number {
   const rx = ox - c.x, rz = oz - c.z;
   const lox = rx * c.c - rz * c.s, loz = rx * c.s + rz * c.c;
   const ldx = dx * c.c - dz * c.s, ldz = dx * c.s + dz * c.c;

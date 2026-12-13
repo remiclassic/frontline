@@ -13,6 +13,7 @@ import { MAP, HQ, OBJ_DEFS, MAP_HALF, WATER_Y, type ObjectiveDef, SIDES_SWAPPED,
 import type { VehicleSpawn } from '../world/WorldBuilder';
 import { Soldier } from './Soldier';
 import { Vehicle, COMP, compState, type VehicleType } from './Vehicle';
+import { moveAgainstPlayer } from './VehicleContact';
 import { AIBrain, AISystem, type OrderType } from './AI';
 import { Commander } from './Commander';
 import { RULES, standardVerdict, type ModeRules, type ConvoyState, type SurvivalState, type TerritoryState } from './Modes';
@@ -448,6 +449,7 @@ export class Match {
     s.pitch = 0;
     s.hp = 100;
     s.state = 'alive';
+    s.knockdownT = 0; s.lastKnockdown = -Infinity;
     s.crouch = false; s.prone = false; s.lean = 0; s.climbing = false;
     s.vehicle = null; s.seat = -1;
     s.reviveProg = 0; s.reviver = null; s.aid=''; s.treatmentAt=-1; this.tasks.release(s,this.time);
@@ -1806,12 +1808,12 @@ export class Match {
   // ------------------------------------------------------------------ vehicles
 
   canBoard(s:Soldier,v:Vehicle) {
-    return !v.convoy && v.alive && v.freeSeat()>=0 && !v.seats.some(o=>o && o.team!==s.team) &&
+    return s.knockdownT <= 0 && !v.convoy && v.alive && v.freeSeat()>=0 && !v.seats.some(o=>o && o.team!==s.team) &&
       this.reachableSupply(s,v.pos.x,v.pos.y,v.pos.z,v.spec.hz+2.3)<Infinity;
   }
 
   enterVehicle(s: Soldier, v: Vehicle): boolean {
-    if (!v.alive || s.vehicle || s.dragging || s.state !== 'alive' || v.convoy) return false;
+    if (!v.alive || s.vehicle || s.dragging || s.state !== 'alive' || s.knockdownT > 0 || v.convoy) return false;
     if (s.ai && this.time < v.noBoardT) return false;
     if (v.seats.some((o) => o && o.team !== s.team)) return false;
     const seat = v.freeSeat();
@@ -2025,13 +2027,13 @@ export class Match {
       v.pos.x = clamp(nx, -MAP_HALF + 4, MAP_HALF - 4);
       v.pos.z = clamp(nz, -MAP_HALF + 4, MAP_HALF - 4);
       v.wheelSpin += v.speed * dt * 2;
-      // run over enemies
+      // AI casualties only. The player uses the swept hull contact below.
       if (Math.abs(v.speed) > 5) {
         const dir = v.speed > 0 ? 1 : -1;
         const hxp = v.pos.x + fx * sp.hz * 0.7 * dir, hzp = v.pos.z + fz * sp.hz * 0.7 * dir;
         const foes = this.teams[1 - v.team];
         for (const s of foes) {
-          if (s.state !== 'alive' || s.vehicle) continue;
+          if (s.isPlayer || s.state !== 'alive' || s.vehicle) continue;
           if (Math.abs(s.pos.x - hxp) < 1.7 && Math.abs(s.pos.z - hzp) < 1.7 && Math.abs(s.pos.y - v.pos.y) < 2) {
             this.damage(s, 300, v.driver, false, true, sp.name);
             if (v.driver) this.ev.emit('hit', { attacker: v.driver, target: s, head: false, killed: true });
@@ -2272,6 +2274,7 @@ export class Match {
   update(dt: number) {
     if (this.over) return;
     this.time += dt;
+    this.player.knockdownT = Math.max(0, this.player.knockdownT - dt);
     const t = this.time;
     for (const s of this.soldiers) {
       if (s.cooldown > 0) s.cooldown -= dt;
@@ -2323,7 +2326,11 @@ export class Match {
     this.updateGrenades(dt);
     const vehicleStart=performance.now();
     for (const v of this.vehicles) if (v.tow) this.pullTow(v,dt);
-    for (const v of this.vehicles) this.updateVehicle(v, dt);
+    for (const v of this.vehicles) {
+      const { x, y, z } = v.pos, { yaw, railDistance, alive } = v;
+      this.updateVehicle(v, dt);
+      if (alive) moveAgainstPlayer(this, v, dt, x, y, z, yaw, railDistance);
+    }
     this.vehicleMs=performance.now()-vehicleStart;
     for (let i = this.ammoBoxes.length - 1; i >= 0; i--) {
       const b = this.ammoBoxes[i];

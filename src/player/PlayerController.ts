@@ -1,10 +1,10 @@
 import { STRUCTS, STRUCT_IDS, BUILD, type StructKind } from '../config';
 import type { Fob } from '../sim/Match';
 import * as THREE from 'three/webgpu';
-import { clamp, damp, lerp, dampAngle, angleDiff } from '../core/math';
+import { clamp, damp, lerp, dampAngle, angleDiff, smoothstep } from '../core/math';
 import { Input } from '../core/Input';
 import { Settings } from '../core/Settings';
-import { MAP_HALF, HQ, MAP, roadDist } from '../world/Layout';
+import { HQ, MAP, roadDist } from '../world/Layout';
 import { STAMINA, SUPPRESS, MEDICAL } from '../config';
 import type { Ladder } from '../world/Dynamic';
 import type { RayHit } from '../world/Colliders';
@@ -12,8 +12,8 @@ import { parkOrRequest, pushVehicle, lightGroundVehicle } from '../sim/VehicleAc
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
+import { moveOnFoot, vehicleClearance } from '../sim/VehicleContact';
 
-const _p = { x: 0, z: 0 };
 const _lh: RayHit = { t: 0, nx: 0, ny: 0, nz: 0, mat: 0 };
 export type Surface = 'grass' | 'sand' | 'snow' | 'gravel' | 'concrete' | 'wood' | 'water';
 const BASE_SENS = 0.0021;
@@ -96,6 +96,13 @@ export class PlayerController {
     });
     m.ev.on('enterVehicle', (e: { s: Soldier; v: Vehicle }) => { if (e.s.isPlayer) { this.prevVYaw = e.v.yaw; this.resetTraversal(e.s); } });
     m.ev.on('exitVehicle', (e: { s: Soldier }) => { if (e.s.isPlayer) { this.velX = this.velZ = this.velY = 0; this.pitch = clamp(this.pitch, -1.2, 1.2); } });
+    m.ev.on('vehicleImpact', ({ x, z }) => {
+      const swimming = m.player.swimming;
+      this.resetTraversal(m.player);
+      m.player.swimming = swimming;
+      this.velX = x; this.velZ = z; this.velY = Math.min(this.velY, 0);
+      this.landDip = this.stepOffset = 0;
+    });
     m.ev.on('explosion', (e: { x: number; y: number; z: number; r: number }) => {
       const d = Math.hypot(e.x - camera.position.x, e.y - camera.position.y, e.z - camera.position.z);
       this.shake = Math.max(this.shake, clamp(1.4 - d / (e.r * 3.2), 0, 1));
@@ -145,6 +152,12 @@ export class PlayerController {
     if (s.state === 'alive') {
       this.giveUp = 0;
       if (s.vehicle) this.updateVehicle(s, s.vehicle, dt);
+      else if (s.knockdownT > 0) {
+        const decay = Math.exp(-4 * dt);
+        this.integrateFoot(s, dt, (1 - decay) / 4);
+        this.velX *= decay; this.velZ *= decay;
+        this.prompt = 'Knocked over · Getting up…';
+      }
       else this.updateFoot(s, dt);
     } else if (s.state === 'down') {
       this.resetTraversal(s);
@@ -236,28 +249,17 @@ export class PlayerController {
       for (const p of m.dyn.panes) if (!p.broken && Math.hypot(p.x - s.pos.x, p.z - s.pos.z) < 0.9 && s.pos.y + 1.2 > p.y) m.breakPane(p);
       if (this.onGround && this.vaultT < 0.4) this.vaultT = 0;
     }
-    this.velY -= 17 * dt;
-    _p.x = clamp(s.pos.x + this.velX * dt, -MAP_HALF + 1.5, MAP_HALF - 1.5);
-    _p.z = clamp(s.pos.z + this.velZ * dt, -MAP_HALF + 1.5, MAP_HALF - 1.5);
     const oldX=s.pos.x,oldZ=s.pos.z,oldY=s.pos.y,wasGrounded=this.onGround;
-    m.col.resolveCircle(_p, 0.4, s.pos.y, this.vaultT > 0 ? 0.8 : s.prone ? 0.6 : s.crouch ? 1.2 : 1.75);
-    s.pos.x = _p.x; s.pos.z = _p.z;
-    const ground = m.infantryFloor(s);
-    if(s.swimming){
-      this.vaultT=this.lean=s.lean=0;
-      this.proneToggle=this.crouchToggle=false;
+    this.integrateFoot(s, dt);
+    const y = s.pos.y;
+    if (this.lean) {
+      const side = Math.sign(this.lean);
+      const free = vehicleClearance(m.vehicles, s.pos.x, y + this.eyeH, s.pos.z,
+        Math.cos(this.yaw) * side, 0, -Math.sin(this.yaw) * side, 0.85);
+      s.lean = this.lean = side * Math.min(Math.abs(this.lean), clamp((free - 0.3) / 0.55, 0, 1));
     }
-    let y = s.pos.y + this.velY * dt;
-    if (y <= ground) {
-      if (!this.onGround && !s.swimming) { this.landDip = Math.min(0.3, -this.velY * 0.03); if (this.velY < -4) m.ev.emit('land'); }
-      y = ground; this.velY = 0; this.onGround = true;
-    } else if (this.onGround && y - ground < 0.55 && this.velY <= 0) { y = ground; this.velY = 0; }
-    else this.onGround = false;
-    s.pos.y = y;
-    s.airborne=!this.onGround&&!s.swimming;
-    s.vaulting=s.airborne&&this.vaultT>0;
     // Drive gait and footsteps from resolved distance. A wall should stop both.
-    const hs=Math.min(Math.hypot(this.velX,this.velZ),Math.hypot(_p.x-oldX,_p.z-oldZ)/Math.max(dt,0.0001));
+    const hs=Math.min(Math.hypot(this.velX,this.velZ),Math.hypot(s.pos.x-oldX,s.pos.z-oldZ)/Math.max(dt,0.0001));
     s.speed=hs;
     if (s.swimming || !this.onGround || st.reducedMotion) this.stepOffset=0;
     else {
@@ -271,6 +273,26 @@ export class PlayerController {
       if (this.stepDist > (s.prone ? 1.1 : s.sprinting ? 2.5 : 2.0)) { this.stepDist = 0; m.ev.emit('step', { sprint: s.sprinting, wet, surface: this.surface(s, wet), quiet: s.prone || s.crouch }); }
     }
     this.afterMove(s, hs, dt);
+  }
+
+  private integrateFoot(s: Soldier, dt: number, horizontalDt = dt) {
+    this.velY -= 17 * dt;
+    const height = this.vaultT > 0 ? 0.8 : s.bodyHeight;
+    moveOnFoot(this.m, this.velX * horizontalDt, this.velZ * horizontalDt, height);
+    const ground = this.m.infantryFloor(s);
+    if (s.swimming) {
+      this.vaultT = this.lean = s.lean = 0;
+      this.proneToggle = this.crouchToggle = false;
+    }
+    let y = s.pos.y + this.velY * dt;
+    if (y <= ground) {
+      if (!this.onGround && !s.swimming) { this.landDip = Math.min(0.3, -this.velY * 0.03); if (this.velY < -4) this.m.ev.emit('land'); }
+      y = ground; this.velY = 0; this.onGround = true;
+    } else if (this.onGround && y - ground < 0.55 && this.velY <= 0) { y = ground; this.velY = 0; }
+    else this.onGround = false;
+    s.pos.y = y;
+    s.airborne = !this.onGround && !s.swimming;
+    s.vaulting = s.airborne && this.vaultT > 0;
   }
 
   /** What the soldier is standing on, for footstep sounds. */
@@ -716,6 +738,8 @@ export class PlayerController {
       const side=i===1?0.16:i===2?-0.16:0;
       const a=ox+Math.cos(this.yaw)*side,b=oy+(i===3?0.14:i===4?-0.14:0),c=oz-Math.sin(this.yaw)*side;
       if(this.m.col.raycast(a,b,c,dx,dy,dz,reach,_lh)) reach=Math.max(0,_lh.t-0.24);
+      const clear = vehicleClearance(this.m.vehicles, a, b, c, dx, dy, dz, reach);
+      if (clear < reach) reach = Math.max(0, clear - 0.24);
     }
     const earth=this.m.terrain.raycast(ox,oy-0.18,oz,dx,dy,dz,reach,0.3);
     return earth<reach ? Math.max(0,earth-0.12) : reach;
@@ -763,12 +787,14 @@ export class PlayerController {
       if (!calm) fov += Math.min(10,Math.abs(v.speed)*.32);
     } else {
       const down = s.state !== 'alive';
-      this.eyeH = damp(this.eyeH, down ? 0.4 : s.swimming ? 1.62 : s.prone ? 0.34 : s.crouch ? 1.08 : 1.62, down ? 6 : s.prone ? 7 : 12, dt);
+      const fall = !down && !s.swimming ? smoothstep(0, 0.32, s.knockdownT) : 0;
+      this.eyeH = damp(this.eyeH, down ? 0.4 : s.swimming ? 1.62 : s.prone ? 0.34 : s.crouch ? 1.08 : 1.62 - 1.2 * fall, down ? 6 : s.prone ? 7 : 12, dt);
       const moving = this.onGround && s.speed > 0.5 && !down;
       const bobAmp = moving && !calm ? (s.sprinting ? 0.055 : 0.03) * (1 - this.ads * 0.7) * this.settings.data.headBob : 0;
       const lo = this.lean * 0.5;
       cam.position.set(s.pos.x + Math.cos(this.yaw) * lo, s.pos.y + this.eyeH + this.stepOffset - this.landDip - Math.abs(this.lean) * 0.07 + Math.sin(this.bob * 2) * bobAmp, s.pos.z - Math.sin(this.yaw) * lo);
-      cam.rotation.set(this.pitch + this.recoilP + jx, this.yaw + this.recoilY + jy, down ? damp(cam.rotation.z, 0.5, 5, dt) : Math.sin(this.bob) * bobAmp * 0.25 - this.lean * 0.15);
+      const roll = down ? damp(cam.rotation.z, 0.5, 5, dt) : fall && !calm ? damp(cam.rotation.z, 0.36 * fall, 12, dt) : Math.sin(this.bob) * bobAmp * 0.25 - this.lean * 0.15;
+      cam.rotation.set(this.pitch + this.recoilP + jx, this.yaw + this.recoilY + jy, roll);
       if (!down) fov = lerp(fov, fov / this.zoomFor(s), this.ads) + (calm ? 0 : this.sprintView*4);
     }
     this.eyePosition.copy(cam.position);

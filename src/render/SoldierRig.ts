@@ -275,7 +275,7 @@ export class SoldierRig {
 
   update(s: Soldier, I: RigInput) {
     const { dt, t } = I;
-    const down = s.state !== 'alive', lie = I.lie, pk = I.prone * (1 - lie), ck = I.crouch * (1 - lie) * (1 - pk), mv = I.move;
+    const down = s.state !== 'alive' || s.knockdownT > 0, lie = I.lie, pk = I.prone * (1 - lie), ck = I.crouch * (1 - lie) * (1 - pk), mv = I.move;
     const seated=s.vehicle?.variant==='sidecar'&&!down;
     this.liftK=damp(this.liftK,s.dragging&&s.carrying&&!down?1:0,12,dt);
     this.swimK=damp(this.swimK,s.swimming&&!down&&!s.vehicle?1:0,11,dt);

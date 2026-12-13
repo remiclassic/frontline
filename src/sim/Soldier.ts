@@ -17,6 +17,14 @@ export class Soldier {
   hp = 100;
   state: SoldierState = 'dead';
   downT = 0;
+  /** Brief stumble, distinct from a casualty awaiting a revive. */
+  knockdownT = 0;
+  lastKnockdown = -Infinity;
+  get bodyHeight() {
+    if (this.swimming) return 1.75;
+    if (this.prone || this.knockdownT > 0) return 0.6;
+    return this.crouch ? 1.2 : 1.75;
+  }
   respawnT = 0;
   deadT = 99;
   spawnCount = 0;

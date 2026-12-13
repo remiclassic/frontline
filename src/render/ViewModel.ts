@@ -98,7 +98,7 @@ export class ViewModel {
     const p=m.player,opt=this.settings.data,vm=this.layer.camera;
     this.layer.resize((this.camera as THREE.PerspectiveCamera).aspect,opt.viewFov);
     const cockpit=!!(pc.cockpit&&p.vehicle&&p.state==='alive');
-    this.root.visible=cockpit||(!p.showBody&&!p.vehicle&&!pc.scoped&&p.state==='alive');
+    this.root.visible=cockpit||(!p.showBody&&!p.vehicle&&!pc.scoped&&p.state==='alive'&&p.knockdownT<=0);
     if(p.vehicle)this.motion.switching=.28;
     if(!this.root.visible){this.motion.reach=0;this.motion.flash=0;this.enter=0;return;}
     this.mount.visible=!cockpit;

@@ -100,7 +100,7 @@ export class CharacterRig extends SoldierRig {
 
   update(s: Soldier, I: RigInput) {
     super.update(s, I);
-    const { dt, t } = I, down = s.state !== 'alive', mv = I.move, sk = this.sprintK, flat = Math.max(I.lie, I.prone * (1 - I.lie));
+    const { dt, t } = I, down = s.state !== 'alive' || s.knockdownT > 0, mv = I.move, sk = this.sprintK, flat = Math.max(I.lie, I.prone * (1 - I.lie));
     const firing = t - s.lastShotT < 0.4, hurt = t - s.lastHurtT < 1.2;
     // breathing: the chest swells a little, faster after sprinting
     const shape = FIGURE[this.character];
