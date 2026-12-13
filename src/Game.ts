@@ -1,4 +1,5 @@
 import { rotate,saveRound, type Rotation } from './core/Rotation';
+import { SkyfallSession } from './SkyfallSession';
 import { fieldBattle, fieldModes, suggestedSettings } from './core/Battlefields';
 import { PhotoMode } from './ui/PhotoMode';
 import { BattleFilm } from './core/BattleFilm';
@@ -125,6 +126,7 @@ export class Game {
   private speedEffects!: SpeedEffects;
   match: Match | null = null;
   pc: PlayerController | null = null;
+  private skyfall?: SkyfallSession;
   views: EntityViews | null = null;
   /** last frame's CPU time by part, in milliseconds (profiling) */
   simMs = 0; uiMs = 0; renderMs = 0; frameMs = 0;
@@ -251,9 +253,10 @@ export class Game {
     this.bootMs = Math.round(performance.now());
     this.ui.menuNotes();
     // Open shared fields in setup. A link alone should never overwrite saved custom settings.
-    const field=qs.get('field');
+    const skyfall=qs.has('skyfall');
+    const field=qs.get('field') || (skyfall?'ravenspike':null);
     if (this.useCamp && field && Object.hasOwn(MAPS, field)) {
-      Object.assign(this.battle,{map:field},suggestedSettings(field,fieldModes(MAPS[field])[0],this.settings.data.quality==='low'));
+      Object.assign(this.battle,{map:field},suggestedSettings(field,skyfall?'skyfall':fieldModes(MAPS[field])[0],this.settings.data.quality==='low'));
       this.ui.openModal('battle');
     } else if(this.useCamp && qs.has('tour')) this.ui.openModal('lists');
     if (qs.has('profile')) void import('./dev/Profiler').then((m) => m.runProfile(this, Number(qs.get('size')) || 12)).then((r) => { (window as any).__profile = r; });
@@ -843,6 +846,8 @@ export class Game {
   }
 
   private disposeMatch() {
+    this.skyfall?.dispose();
+    this.skyfall=undefined;
     this.frontierSession?.dispose();
     this.frontierSession=undefined;
     this.huntSession?.view.dispose();
@@ -884,6 +889,7 @@ export class Game {
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
     const look=hunterLook(this.career.data.look);
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, look);
+    if(m.drop)this.skyfall=new SkyfallSession(this,m.drop);
     if(m.hunt&&this.huntOrder)this.huntSession=new HuntSession(this,m,this.huntOrder);
     if(m.frontier)this.frontierSession=new FrontierSession(this,m);
     this.dynProps?.sync();
@@ -966,6 +972,7 @@ export class Game {
     this.state = 'playing';
     this.ui.screen('none');
     this.ui.hud(true);
+    if (m.drop?.launch()) this.skyfall?.board();
     this.audio.deploy();
     this.lock();
   }
@@ -1158,7 +1165,7 @@ export class Game {
    * command post withdraws it and returns to deployment afterwards. */
   enterCommand(tactical = false) {
     const m = this.match;
-    if (!m || m.hunt || m.over || m.opts.training || this.bench || this.ui.modalOpen || this.still ||
+    if (!m || m.drop?.active || m.hunt || m.over || m.opts.training || this.bench || this.ui.modalOpen || this.still ||
         (this.state !== 'deploy' && this.state !== 'playing' && !(tactical && this.state === 'paused'))) return;
     if (tactical) {
       if (!m.player.spawnCount) return;
@@ -1216,7 +1223,7 @@ export class Game {
   }
 
   private toggleMap() {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.match?.drop?.active) return;
     if (this.ui.mapOpen) { this.ui.setMap(false); this.lock(); }
     else { this.ui.setRadial(false); this.ui.setMap(true); this.input.unlock(); this.ui.clickHint(false); }
   }
@@ -1267,6 +1274,7 @@ export class Game {
       if(this.cinema){this.cinema.key(code);return;}
       if(this.visit){this.visit.key(code);return;}
       if (this.camp && this.state === 'menu' && this.camp.key(code)) return;
+      if (this.ui.shop.key(code)) return;
       if (this.ui.packInput(code)) return;
       if (code === 'Backspace' && this.state === 'playing' && this.match?.player.state === 'alive') {
         this.pause(); this.ui.openModal('pack'); return;
@@ -1451,6 +1459,10 @@ export class Game {
       const sp = pts.find((q) => q.key === this.choice.spawn) ?? pts[0];
       if (this.spectate) this.updateSpectate(dt);
       else this.setMenuCamera(dt, sp.x, sp.z, 62, 40);
+    } else if (this.state === 'playing' && m?.drop?.active && this.skyfall) {
+      this.skyfall.frame(dt);
+      engine=m.drop.phase==='aboard';
+      vspeed=14;
     } else if (this.state === 'playing' && m && this.pc) {
       const pc = this.pc, p = m.player;
       // overlays driven by held keys
@@ -1549,8 +1561,8 @@ export class Game {
       const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && !!this.match?.dyn.indoor.at(p.pos.x,p.pos.z,p.pos.y);
       this.audio.setIndoor(inside ? 1 : p?.vehicle && this.pc?.cockpit ? .55 : 0);
       const ride=p?.vehicle??this.camp?.motor.vehicle;
-      this.audio.setEngine(!ride ? '' : ride.afloat ? 'afloat' : ride.variant==='standard' ? ride.type : ride.variant);
-      this.audio.setWind(this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
+      this.audio.setEngine(m?.drop?.phase==='aboard' ? 'airship' : !ride ? '' : ride.afloat ? 'afloat' : ride.variant==='standard' ? ride.type : ride.variant);
+      this.audio.setWind(m?.drop?.phase==='gliding' ? 1 : this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
       this.audio.night = this.gr.look.night.value>.55;
     }
     const cue = this.ui.onAtlas ? 'atlas' : this.state==='menu'?'menu':this.state==='deploy'?'deploy':

@@ -1,5 +1,6 @@
 /** Every rebindable action. The id is the default key code, which is also what the game code asks the input layer about. */
 export const ACTIONS: [string, string][] = [
+  ['Digit9', 'Match shop · buy and upgrade'],
   ['Backquote', 'Tactical pause · switch soldier'],
   ['Digit0','Push · park · request stop'],
   ['KeyW', 'Move forward'], ['KeyS', 'Move back'], ['KeyA', 'Move left'], ['KeyD', 'Move right'],

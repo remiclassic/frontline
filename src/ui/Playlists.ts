@@ -20,6 +20,7 @@ export function playlists(box:HTMLElement,start:(r:Rotation)=>void){
   }
   function draw(){
     wrap.innerHTML=`<div class="opgrid">${lists.map((name,i)=>'<button class="btn" data-act="rotate" data-v="'+i+'">'+name+'</button>').join('')}</div>
+    <p><b>Skyfall</b> · Board the airship for a 4v4 drop on six fields, starting at Ravenspike. Buy gear before boarding or during play.</p>
     <p>Trenchline takes you from Ravenspike’s ruined chapel through Briarwood Cut and Greywatch Heights to Mourning Bells. Field tour starts in Ironwood Valley and visits all ${signatureFields.length} new fields.</p>
     <div class="rotationLine"><label><input id="rotateRamp" type="checkbox" ${book.ramp?'checked':''}> Increase difficulty every two rounds</label>
     <label><input id="rotateGroups" type="checkbox" ${book.signature?'checked':''}> Signature battlegroups</label></div>

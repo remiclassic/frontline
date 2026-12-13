@@ -133,7 +133,7 @@ export function cleanLayer(raw: unknown, objectiveCount: number): MapLayer | nul
 export function previewLayout(m: MapDef, l: MapLayer, mode: GameMode, playerTeam: number): MapLayer {
   if (['tdm', 'convoy', 'territory', 'caches', 'raas'].includes(mode))
     return { ...l, objectives: [], owners: [], order: undefined };
-  if (['koth', 'skirmish', 'survival'].includes(mode)) {
+  if (['koth', 'skirmish', 'survival', 'skyfall'].includes(mode)) {
     const side = l.swap ? 1 - playerTeam : playerTeam;
     return { ...l, objectives: [m.koth], owners: [mode === 'survival' ? side : -1], order: undefined };
   }

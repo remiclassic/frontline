@@ -71,6 +71,16 @@ Start with Thornback in Green Valley. Approach the fallen beast and use **E** to
 Hunter Mastery opens Frostfang and Stonemaw, and the Blacksmith can turn each harvest into a wearable set.
 The [hunt guide](docs/hunts/README.md) includes gameplay captures, controls, field research and campaign rewards.
 
+### Skyfall and the match shop
+
+[Play Skyfall](https://remiclassic.github.io/frontline/play.html?skyfall) for a 4v4 drop at sunset over Ravenspike. Choose **Start battle**, visit the **Shop** and select **Board airship**. Press **Space** or tap **Jump** to take your squad out over the chapel. After four seconds the squad jumps automatically. Steer with movement keys or the touch stick. The gold diamond shows where you'll touch down. Take the central flag and hold it to drain the other team's tickets. Reinforcements return on foot near the landing zone.
+
+![Skyfall over Ravenspike](public/fields/skyfall.jpg)
+
+In camp, **Deploy → Skyfall** starts the featured drop. **Custom battle → Skyfall** supports 4, 6, 8 or 12 per side. **Playlists → Skyfall** visits Ravenspike, Blackhammer, Mourning Bells, Ashwick, Briarwood and Emberfall. The game is single-player with AI teammates and opponents.
+
+In any match, open **Shop** at deployment, press **9** during play, use **Pause → Match shop**, or tap **••• → Shop**. Shopping pauses the match. Start with 300 credits, then earn more from time alive, score, assists and teamwork. Select a primary and choose **Buy & equip**. The three upgrade tiers cost 120, 220 and 320 credits. Purchased items and upgrades stay with you through respawns and soldier switches. The next match starts fresh. Career and campaign currencies stay separate.
+
 ### Playing a battle
 
 Choose a match from the [27-field gallery](https://remiclassic.github.io/frontline/#s-shots) or start at [Ravenspike Trenches](https://remiclassic.github.io/frontline/play.html?field=ravenspike).

@@ -1,0 +1,362 @@
+/* The shop is a native dialog outside #ui, above both the HUD and the pause screen. */
+#matchShop {
+  --gold:#ffd590;
+  --coin:#ffc857;
+  --faint:#becdd4;
+  --brass:#a98957;
+  --edge:clamp(16px,2vw,28px);
+  --gap:clamp(10px,1.25vw,18px);
+  --honey:linear-gradient(115deg,#ffdf95,#efad49 94%);
+  --shade:linear-gradient(120deg,#203649,#132536 90%);
+  position:fixed;
+  inset:0;
+  width:min(1160px,95vw);
+  height:min(780px,92dvh);
+  max-width:calc(100vw - var(--l,10px) - var(--r,10px));
+  max-height:calc(100dvh - var(--t,10px) - var(--b,10px));
+  margin:auto;
+  padding:0;
+  border:1px solid var(--brass);
+  border-radius:10px;
+  background:radial-gradient(ellipse at 23% -45%,#2d5268,transparent 70%),#0b1725;
+  box-shadow:0 26px 90px #010812c9,0 0 0 3px #0e1920,0 0 0 4px #c8a57269,inset 0 0 2px #f6d597;
+  font:500 15px/1.35 var(--font);
+  font-variant-numeric:tabular-nums;
+  color:#fff4dc;
+  overflow:hidden;
+  overscroll-behavior:contain;
+}
+#matchShop[open] {display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+#matchShop::backdrop {background:#020b14ac;backdrop-filter:blur(5px)}
+#matchShop button {
+  min-width:0;
+  color:inherit;
+  font:inherit;
+  font-weight:600;
+  border-radius:5px;
+  border:1px solid transparent;
+  background:none;
+  touch-action:manipulation;
+  transition:background-color .14s,border-color .14s,filter .14s;
+}
+#matchShop button:focus-visible {outline:2px solid #ffecad;outline-offset:-4px}
+#matchShop button:disabled {cursor:default}
+#matchShop :is(.mc-shelf,.mc-detail,.mc-families) {
+  min-width:0;
+  min-height:0;
+  scrollbar-width:thin;
+  scrollbar-color:#bc965c #091422;
+  overscroll-behavior:contain;
+}
+#matchShop header {
+  display:flex;
+  align-items:center;
+  gap:var(--edge);
+  padding:clamp(12px,2.3vh,21px) var(--edge);
+  background:linear-gradient(107deg,#44637b24,#03101a40);
+  border-bottom:1px solid #d9af7057;
+}
+#matchShop small {
+  display:block;
+  color:var(--gold);
+  font:bold 11px/1.2 var(--font);
+  letter-spacing:.2em;
+  text-transform:uppercase;
+}
+#matchShop h2,#matchShop h3 {
+  margin:4px 0 0;
+  font:600 clamp(26px,2.6vw,36px)/1.12 Georgia,serif;
+  color:#fff3d8;
+  text-transform:none;
+  letter-spacing:.015em;
+  overflow-wrap:anywhere;
+}
+.mc-coin {display:inline-block;flex:none;width:1.17em;height:1.17em;vertical-align:middle;color:#ffc857}
+#matchShop .mc-cash {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-left:auto;
+  color:var(--coin);
+  font-size:clamp(21px,2vw,30px);
+  letter-spacing:.025em;
+}
+#matchShop .mc-back {
+  min-height:42px;
+  padding:7px 20px;
+  white-space:nowrap;
+  color:var(--gold);
+  border-color:#c8a66f9c;
+  background-color:#0f2030;
+}
+#matchShop .mc-families {
+  display:flex;
+  flex-flow:row nowrap;
+  margin:0;
+  padding:10px var(--edge);
+  gap:3px;
+  background:#06121fa8;
+  border-bottom:1px solid #8ba9be2e;
+  overflow-x:auto;
+  scroll-padding-inline:var(--edge);
+}
+#matchShop [data-family] {
+  flex:1 0 auto;
+  padding:7px 10px;
+  min-height:35px;
+  color:#cad7df;
+  font-size:13px;
+  white-space:nowrap;
+}
+#matchShop [data-family][aria-pressed=true] {
+  background:var(--honey);
+  color:#271806;
+  border-color:#ffe8b2;
+}
+#matchShop .mc-layout {
+  min-height:0;
+  min-width:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(285px,31%,370px);
+  gap:var(--gap);
+  padding:var(--gap) var(--edge);
+}
+#matchShop .mc-shelf {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+  align-content:start;
+  overflow-y:auto;
+  padding-right:8px;
+  scroll-padding-block:8px;
+}
+#matchShop .mc-card {
+  display:grid;
+  grid-template-rows:auto 1fr auto;
+  align-items:center;
+  padding:9px 11px 11px;
+  gap:4px;
+  background:radial-gradient(ellipse at 50% 42%,#3960788c,transparent 71%),var(--shade);
+  box-shadow:inset 0 1px 0 #a1ccdf13,0 2px 4px #02060f3b;
+  border-color:#89a8b84d;
+}
+#matchShop .mc-card.selected {
+  border-color:#ffcd72;
+  color:#ffe0a4;
+  background:radial-gradient(ellipse at 50% 47%,#9f703c88,transparent 76%),linear-gradient(120deg,#5e4329,#352a23);
+  box-shadow:inset 0 0 0 1px #fcb65499,inset 0 1px 20px #ffce7724;
+}
+#matchShop .mc-info {
+  display:flex;
+  gap:4px;
+  align-items:center;
+  font-size:12px;
+  color:var(--gold);
+}
+#matchShop .mc-rank {margin-left:auto}
+.mc-rank {display:inline-flex;gap:.36em;align-items:center;padding:0 .12em;vertical-align:middle}
+.mc-rank i {
+  display:block;
+  width:.59em;
+  height:.59em;
+  transform:rotate(45deg);
+  background:#0813215c;
+  border:1px solid #bd9f6c;
+}
+.mc-rank i.filled {background:#ffc968;border-color:#ffe29f;box-shadow:0 0 7px #f2af3880}
+#matchShop .mc-card b {font-size:14px;overflow-wrap:anywhere;line-height:1.18}
+#matchShop .arsenal-art {
+  display:block;
+  width:100%;
+  height:clamp(48px,8dvh,68px);
+  filter:drop-shadow(2px 5px 3px #070f19a6);
+}
+#matchShop .mc-detail {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  padding:clamp(14px,2.2vw,24px);
+  border:1px solid var(--brass);
+  border-radius:6px;
+  overflow-y:auto;
+  background:linear-gradient(150deg,#243d4e,#142639 55%,#10202f);
+  box-shadow:inset 0 0 0 4px #132638,inset 0 0 0 5px #c69c5252;
+}
+#matchShop .mc-detail>* {flex:none}
+#matchShop .mc-detail h3 {font-size:clamp(22px,2.1vw,30px);margin-top:-5px}
+#matchShop .mc-detail .mc-display {
+  flex:1 0 83px;
+  position:relative;
+  display:grid;
+  place-items:center;
+  border-block:1px solid #efd4ac42;
+  background:
+    radial-gradient(ellipse closest-side,#75aec940,transparent),
+    repeating-linear-gradient(135deg,#e8f6ff05 0 1px,transparent 1px 8px);
+}
+#matchShop .mc-display::before,#matchShop .mc-display::after {
+  content:'';
+  position:absolute;
+  top:-4px;
+  width:7px;
+  height:7px;
+  background:var(--brass);
+  transform:rotate(45deg);
+}
+#matchShop .mc-display::after {top:auto;bottom:-4px}
+#matchShop .mc-display .arsenal-art {
+  height:100%;
+  position:absolute;
+  transform:rotate(-9deg);
+  filter:drop-shadow(4px 11px 4px #0408118c);
+}
+#matchShop .mc-tier {
+  display:flex;
+  align-items:center;
+  font-size:16px;
+  font-weight:700;
+  letter-spacing:.065em;
+  color:var(--gold);
+}
+#matchShop .mc-effect {color:#e0e8eb;line-height:1.45}
+#matchShop .mc-buy {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:6px;
+  min-height:48px;
+  padding:9px 14px;
+  font-size:16px;
+  font-weight:700;
+  background:var(--honey);
+  color:#271806;
+  border-color:#ffdb94;
+  box-shadow:0 3px 0 #805131;
+}
+#matchShop .mc-buy span,#ui #depShop span {display:inline-flex;align-items:center;gap:4px}
+#matchShop .mc-buy span {border-left:1px solid #6a491573;padding-left:10px;margin-left:4px}
+#matchShop .mc-buy:not(:disabled) .mc-coin {color:#ffda83;filter:drop-shadow(0 1px 1px #815115)}
+#matchShop .mc-buy:disabled {background:#182735;color:#c2cdd1;border-color:#627787;box-shadow:none}
+#matchShop .mc-buy:focus-visible,#matchShop [data-family][aria-pressed=true]:focus-visible {outline-color:#483018}
+#matchShop .mc-note {font-size:13px;color:var(--gold);text-align:center;overflow-wrap:anywhere}
+#matchShop footer {
+  color:var(--faint);
+  font-size:13px;
+  text-align:center;
+  background:#071321a8;
+  padding:12px var(--edge);
+  border-top:1px solid #cbac783b;
+}
+@media(hover:hover) {
+  #matchShop button:hover:not(:disabled),#ui #depShop:hover {filter:brightness(1.16);border-color:#f7d697}
+  #matchShop [data-family][aria-pressed=false]:hover {background-color:#254155}
+}
+@media(prefers-reduced-motion:reduce) { #matchShop button {transition:none} }
+
+/* Deployment and in-world entry points share the same currency mark. */
+#ui #depShop {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  gap:12px;
+  margin-top:auto;
+  border:1px solid #dea961;
+  border-radius:4px;
+  background:linear-gradient(120deg,#233541,#101d26);
+  color:#ffd995;
+  padding:6px 8px;
+  min-height:35px;
+  font-size:14px;
+  letter-spacing:.07em;
+  font-weight:600;
+}
+#ui #depShop span {font-variant-numeric:tabular-nums;letter-spacing:.03em}
+#ui #depShop + #deployBtn {margin-top:0}
+#ui .dep-scroll #depShop {position:sticky;bottom:0}
+#ui #pause .box {max-height:94dvh;overflow-y:auto;overscroll-behavior:contain}
+#weapon #shopBalance {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  color:#ffcf77;
+  white-space:nowrap;
+  font-weight:600;
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+#weapon #shopBalance kbd {font:inherit;line-height:1.2;padding:1px 5px;border:1px solid #e4bd78a6;border-radius:3px}
+#weapon .mc-rank {margin-left:3px;font-size:10px}
+@media(min-width:1051px) and (min-height:521px) {
+  body:not(.touch) #weapon {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px}
+  body:not(.touch) #weapon :is(#slots,#wname) {grid-column:1/-1}
+}
+@media(max-width:1050px),(max-height:520px) {
+  body:not(.touch) #weapon #shopBalance {font-size:11px;margin-bottom:4px;justify-content:flex-end}
+}
+.touch #weapon #shopBalance {font-size:10px;gap:2px;margin-bottom:2px}
+.touch #weapon .mc-rank {display:none}
+
+@media(max-width:1060px) {
+  #matchShop .mc-shelf {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:800px) {
+  #matchShop .mc-shelf {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #matchShop .mc-layout {grid-template-columns:minmax(0,1fr) min(265px,42%)}
+}
+@media(max-height:680px),(max-width:900px) {
+  #matchShop {--edge:14px;--gap:10px;height:96dvh;width:97vw;font-size:14px}
+  #matchShop header {padding-block:9px}
+  #matchShop h2 {font-size:25px}
+  #matchShop .mc-families {padding-block:6px}
+  #matchShop .mc-shelf {gap:7px;padding-right:5px}
+  #matchShop .mc-card {gap:2px;padding:6px 8px 8px}
+  #matchShop .mc-card b {font-size:13px}
+  #matchShop .mc-detail {padding:15px;gap:9px}
+  #matchShop .mc-buy {min-height:42px;padding:7px 9px;font-size:14px}
+  #matchShop footer {padding-block:7px;font-size:12px}
+}
+@media(max-height:510px) and (orientation:landscape) {
+  #matchShop {--gap:7px;--edge:10px;width:98vw;height:98dvh;font-size:12px}
+  #matchShop header {padding-block:5px}
+  #matchShop header small {display:none}
+  #matchShop h2 {font-size:22px;margin:0}
+  #matchShop .mc-back {min-height:36px;padding:4px 14px;font-size:14px}
+  #matchShop .mc-families {padding-block:3px}
+  #matchShop .mc-layout {grid-template-columns:minmax(0,1fr) clamp(226px,34%,292px)}
+  #matchShop .mc-card .arsenal-art {height:39px}
+  #matchShop .mc-detail {padding:10px 13px;gap:5px}
+  #matchShop .mc-detail h3 {font-size:19px;margin:0}
+  #matchShop small {font-size:10px;letter-spacing:.13em}
+  #matchShop .mc-detail .mc-display {flex-basis:46px}
+  #matchShop .mc-display .arsenal-art {transform:none}
+  #matchShop .mc-tier {font-size:13px}
+  #matchShop .mc-effect {line-height:1.22}
+  #matchShop .mc-buy {min-height:36px;padding:5px 6px}
+  #matchShop .mc-note {font-size:12px;margin-top:2px}
+  #matchShop footer {padding-block:4px;font-size:11px}
+}
+@media(max-height:350px) and (orientation:landscape) {
+  #matchShop .mc-detail .mc-display {display:none}
+}
+@media(max-width:580px) {
+  #matchShop {--edge:10px;--gap:8px}
+  #matchShop header small {font-size:9px;letter-spacing:.08em}
+  #matchShop h2 {font-size:20px}
+  #matchShop .mc-cash {font-size:18px;gap:4px}
+  #matchShop .mc-back {padding:6px 9px;font-size:12px}
+  #matchShop .mc-shelf {gap:5px}
+  #matchShop .mc-info {font-size:10px}
+  #matchShop .mc-card {padding:5px}
+  #matchShop .mc-card b {font-size:12px}
+}
+@media(max-width:610px) and (orientation:portrait) {
+  #matchShop .mc-layout {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  #matchShop .mc-shelf {grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  #matchShop .mc-detail {gap:6px;padding:13px;max-height:40dvh}
+  #matchShop .mc-detail .mc-display {display:none}
+  #matchShop .mc-detail h3 {font-size:20px;margin:0}
+  #matchShop .mc-effect,#matchShop .mc-tier {font-size:13px}
+  #matchShop .mc-note {font-size:12px;margin-top:3px}
+}

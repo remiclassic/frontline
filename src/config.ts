@@ -172,7 +172,7 @@ export const RADIO = {
 
 // ---------------------------------------------------------------- battle configuration
 
-export type GameMode = 'skirmish' | 'caches' | 'crowns' | 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'siege' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
+export type GameMode = 'skyfall' | 'skirmish' | 'caches' | 'crowns' | 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'siege' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
 export type Difficulty = 'casual' | 'normal' | 'veteran';
 export type Weather = 'clear' | 'overcast' | 'fog' | 'rain';
 export type TimeOfDay = 'morning' | 'afternoon' | 'sunset' | 'night';
@@ -245,6 +245,7 @@ export function presetOf(b: Partial<BattleConfig>): PresetId | 'custom' {
 export function applyPreset(b: BattleConfig, id: PresetId) { Object.assign(b, PRESETS[id].set); return b; }
 
 export const MODES: Record<GameMode, { name: string; desc: string }> = {
+  skyfall: {name:'Skyfall',desc:'Board with your squad, jump and glide to a single objective. Hold it to drain enemy tickets. Reinforcements return on foot nearby.'},
   skirmish: {name:'Skirmish',desc:'Infantry only. Take one clearing in five minutes or less. Individual reinforcements return in three seconds.'},
   caches: {name:'Hidden Supplies',desc:'Search the indicated grids. Scouts discover supplies from farther away and twice as fast. Hold the majority to drain tickets.'},
   crowns: {name:'Crownfall',desc:'The west team holds each beacon circle to shatter its crown. Defenders can restore contested beacons. Protect the final crown until time expires.'},
@@ -261,7 +262,7 @@ export const MODES: Record<GameMode, { name: string; desc: string }> = {
   survival: { name: 'Survival', desc: 'Hold one position with your team against waves of attackers that grow each round.' },
   sandbox: { name: 'Sandbox', desc: 'Free play on the whole battlefield: every vehicle, no score, no time limit.' },
 };
-export const MODE_IDS: GameMode[] = ['conquest', 'aas', 'raas', 'territory', 'frontlines', 'invasion', 'siege', 'convoy', 'koth', 'tdm', 'survival', 'sandbox', 'skirmish', 'caches', 'crowns'];
+export const MODE_IDS: GameMode[] = ['conquest', 'aas', 'raas', 'territory', 'frontlines', 'invasion', 'siege', 'convoy', 'koth', 'tdm', 'survival', 'sandbox', 'skirmish', 'caches', 'crowns', 'skyfall'];
 
 /** Enemy AI tuning: aim error multiplier, reaction-time multiplier, damage dealt to the player. */
 export const DIFFICULTY: Record<Difficulty, { name: string; aim: number; react: number; dmg: number }> = {
@@ -272,7 +273,7 @@ export const DIFFICULTY: Record<Difficulty, { name: string; aim: number; react: 
 export const DIFFICULTY_IDS: Difficulty[] = ['casual', 'normal', 'veteran'];
 export const WEATHER_IDS: Weather[] = ['clear', 'overcast', 'fog', 'rain'];
 export const TIME_IDS: TimeOfDay[] = ['morning', 'afternoon', 'sunset', 'night'];
-export const TEAM_SIZES = [6, 8, 12, 16, 20, 32, 50];
+export const TEAM_SIZES = [4, 6, 8, 12, 16, 20, 32, 50];
 export const MINUTE_OPTS = [5, 10, 15, 30, 60];
 export const TICKET_OPTS = [100, 250, 400, 600];
 

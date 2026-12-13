@@ -141,7 +141,7 @@ export class TouchControls {
       { id:'m-tow', label:'TOW / RELEASE', key:'KeyR' }, { id: 'm-horn', label: 'HORN', key: 'KeyH' }, { id: 'm-light', label: 'LIGHTS', key: 'KeyI' },
       { id: 'm-seat', label: 'SWITCH SEAT', key: 'KeyX' }, { id: 'm-out', label: 'PASSENGERS OUT', key: 'KeyL' },
       { id:'m-park',label:'PARK',key:'Digit0' },
-      { id: 'm-pack', label:'PACK', key:'Backspace' },
+      { id: 'm-pack', label:'PACK', key:'Backspace' }, { id:'m-shop', label:'SHOP', key:'Digit9' },
       { id: 'm-cmd', label: 'COMMAND POST', key: 'KeyO' },
       { id:'m-prev', label:'PREV DRILL', key:'PageUp' }, { id:'m-next', label:'NEXT DRILL', key:'PageDown' },
       { id:'m-travel', label:'DRILL AREA', key:'Home' }, { id:'m-lean', label:'LEAN', key:'KeyZ' },
@@ -179,7 +179,7 @@ export class TouchControls {
     const right = document.querySelector('#deploy .dep-right')!;
     const list = document.createElement('div');
     list.className = 'dep-scroll';
-    for (const child of Array.from(right.children)) if (child.id !== 'deployBtn') list.append(child);
+    for (const child of Array.from(right.children)) if (child.id !== 'deployBtn' && child.id !== 'depShop') list.append(child);
     right.prepend(list);
     const side = document.querySelector('.map-side')!;
     side.querySelector('p')!.textContent = 'Tap an objective to send your squad. Drag to pan when zoomed in.';

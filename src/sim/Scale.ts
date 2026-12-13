@@ -32,7 +32,7 @@ export interface ScalePlan {
 
 export const BATTLE_SIZES = [6, 12, 20, 32, 50];
 /** every size a saved configuration may hold (8 and 16 predate the presets above) */
-export const ALL_SIZES = [6, 8, 12, 16, 20, 32, 50];
+export const ALL_SIZES = [4, 6, 8, 12, 16, 20, 32, 50];
 export const EXPERIMENTAL_ABOVE = 20;
 
 export function scaleFor(size: number): ScalePlan {
@@ -42,7 +42,7 @@ export function scaleFor(size: number): ScalePlan {
     size: n,
     label: n <= 6 ? 'Skirmish' : n <= 12 ? 'Standard' : n <= 20 ? 'Large' : n <= 32 ? 'Very large' : 'Massive',
     experimental: big,
-    squadSize: n <= 6 ? 3 : n <= 20 ? 4 : 6,
+    squadSize: n === 4 ? 4 : n <= 6 ? 3 : n <= 20 ? 4 : 6,
     ticketMul: n <= 20 ? 1 : Math.round((n / 20) * 4) / 4,
     vehicleMul: n <= 6 ? 0.5 : n <= 20 ? 1 : n <= 32 ? 1.25 : 1.5,
     spawnSpread: n <= 12 ? 1 : n <= 20 ? 1.2 : n <= 32 ? 1.5 : 1.9,

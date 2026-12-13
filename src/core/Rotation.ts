@@ -6,9 +6,10 @@ import { castles, fieldBattle, fieldModes, fitsMode, railAvailable, signatureFie
 import { trenchFields } from '../world/MarchTerrain';
 
 // Append only. Saved rotations store numeric indices.
-export const lists=['Shuffle','Infantry','Vehicles','Castles','Expeditions','My rules','Field tour','Trenchline'];
+export const lists=['Shuffle','Infantry','Vehicles','Castles','Expeditions','My rules','Field tour','Trenchline','Skyfall'];
 export const tourIndex=6;
 export const trenchIndex=7;
+export const skyfallIndex=8;
 export type Rotation={list:number;round:number;start:number;ramp:boolean;signature:boolean;queue?:Round[]};
 const featured = (map:string):Round => ({map,mode:fieldModes(MAPS[map])[0]});
 const playlist = (modes:GameMode[]) => [...signatureFields,...MAP_IDS.filter(id=>!signatureFields.includes(id))]
@@ -24,6 +25,7 @@ const tours: Record<number,Round[]> = {
   4: playlist(['caches','crowns','raas']),
   [tourIndex]: signatureFields.map(featured),
   [trenchIndex]: trenchFields.map(featured),
+  [skyfallIndex]: ['ravenspike','blackhammer','mourning','ashwick','briarwood','emberfall'].map(map=>({map,mode:'skyfall'})),
 };
 
 export function rotate(b:BattleConfig,r:Rotation,low=false):BattleConfig{
@@ -32,12 +34,12 @@ export function rotate(b:BattleConfig,r:Rotation,low=false):BattleConfig{
   const custom=!!entry||r.list===5;
   const pool=tours[r.list]??MAP_IDS.filter(id=>fitsMode(MAPS[id],b.mode)).map(map=>({map,mode:b.mode}));
   const {map,mode}=entry??pool[i%pool.length];
-  const setup=custom ? {...b,map,mode,layer:'standard'} : fieldBattle(map,mode,low);
+  const setup=custom && mode!=='skyfall' ? {...b,map,mode,layer:'standard'} : fieldBattle(map,mode,low);
   const left=FACTION_IDS[i%FACTION_IDS.length],right=FACTION_IDS[(i+1)%FACTION_IDS.length];
   const special=setup.transport==='train'||setup.transport==='amphibian';
   return {...setup,seed:(i*6037)>>>0,
     factions:[left,right],battlegroups:r.signature&&!special?[signatureOf(left)?.id??'combined',signatureOf(right)?.id??'combined']:setup.battlegroups,
-    vehicles:mode!=='skirmish'&&(mode==='convoy'||setup.vehicles),
+    vehicles:mode!=='skirmish'&&mode!=='skyfall'&&(mode==='convoy'||setup.vehicles),
     transport:setup.transport==='train'&&!railAvailable(map)?'standard':setup.transport,
     difficulty:r.ramp?(r.round<2?'casual':r.round<4?'normal':'veteran'):b.difficulty};
 }

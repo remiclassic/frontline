@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BATTLE, MODE_IDS, TEAM_SIZES, MINUTE_OPTS, TICKET_OPTS } from '../src/config';
 import { fieldBattle, fieldModes, fitsMode, signatureFields, selectField, checkLayout } from '../src/core/Battlefields';
-import { legalRound, rotate, tourIndex } from '../src/core/Rotation';
+import { legalRound, rotate, tourIndex, skyfallIndex } from '../src/core/Rotation';
 import { MAPS, MAP_IDS } from '../src/world/maps';
 import { normalizeMap } from '../src/world/MapStore';
 import { pickLayer, layerFits, previewLayout } from '../src/world/Layers';
@@ -75,12 +75,16 @@ describe('battlefield recommendations', () => {
       seed(77);
       const b=fieldBattle(id,mode), m=match(w,b);
       try {
-        expect(m.layer?.id).toBe(id==='ravenspike'&&mode==='invasion'?'breakthrough':'signature');
+        expect(m.layer?.id).toBe(mode==='skyfall'?'standard':id==='ravenspike'&&mode==='invasion'?'breakthrough':'signature');
+        if (mode==='skyfall') {
+          expect(m.drop?.phase).toBe('waiting');
+          expect(m.deployPlayer('hq')).toBe(true);
+        }
         expect(m.teams.map(t=>t.length)).toEqual([b.teamSize,b.teamSize]);
         if (!b.vehicles) expect(m.vehicles).toHaveLength(0);
         if (mode==='convoy') expect(m.convoy?.truck).toBeTruthy();
         if (mode==='caches') expect(m.objectives).toHaveLength(3);
-        if (['survival','koth','skirmish'].includes(mode)) expect(m.objectives.map(o=>o.defIdx)).toEqual([w.def.koth]);
+        if (['survival','koth','skirmish','skyfall'].includes(mode)) expect(m.objectives.map(o=>o.defIdx)).toEqual([w.def.koth]);
         if (mode==='tdm') expect(m.objectives).toHaveLength(0);
         if (mode==='conquest') expect(m.objectives.length).toBeGreaterThanOrEqual(3);
         const picture=previewLayout(w.def,m.layer!,mode,m.opts.playerTeam);
@@ -88,10 +92,22 @@ describe('battlefield recommendations', () => {
         const visible=['caches','raas'].includes(mode) ? [] : m.objectives.map(o=>[o.defIdx,o.owner]);
         expect(flags.sort(),mode).toEqual(visible.sort());
         run(m,15);
+        if(mode==='skyfall') expect(m.drop?.phase).toBe('landed');
         expect(sane(m)).toBe('');
         expect(m.over,mode).toBe(false);
       } finally {cleanup(w,m);}
     }
+  });
+
+  it('rotates six Skyfall drops with short matches and one squad per side',()=>{
+    const fields=new Set<string>();
+    for(let round=0;round<6;round++){
+      const b=rotate(DEFAULT_BATTLE,{list:skyfallIndex,round,start:0,signature:false,ramp:false});
+      expect(b).toMatchObject({mode:'skyfall',teamSize:4,squadSize:4,minutes:5,vehicles:false,events:false,respawn:true});
+      expect(legalRound(b)).toBe(true);
+      fields.add(b.map);
+    }
+    expect(fields.size).toBe(6);
   });
 
   it('keeps a visible objective when the convoy escort brings no trucks',()=>{

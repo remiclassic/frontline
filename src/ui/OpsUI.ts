@@ -153,7 +153,7 @@ export class OpsUI {
         <label>Name ${f('name', s.name, 'maxlength="48"')}</label>
         <label>Battlefield ${sel('map', this.maps().map((m) => m.id), s.map, (v) => this.maps().find((m) => m.id === v)?.name ?? v)}</label>
         <label>Layer <select data-f="layer"><option value="">Standard</option>${layers.filter((l) => l.id !== 'standard').map((l) => `<option value="${l.id}" ${s.layer === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>
-        <label>Mode ${sel('mode', MODE_IDS.filter((x) => x !== 'sandbox' && x !== 'survival'), s.mode, (v) => MODES[v as keyof typeof MODES].name)}</label>
+        <label>Mode ${sel('mode', MODE_IDS.filter((x) => x !== 'sandbox' && x !== 'survival' && x !== 'skyfall'), s.mode, (v) => MODES[v as keyof typeof MODES].name)}</label>
         <label>Player side ${sel('playerTeam', ['0', '1'], String(s.playerTeam), (v) => SIDE[+v])}</label>
         <label>Minutes ${f('minutes', s.minutes, 'type="number" min="2" max="60"')}</label>
         <label>Difficulty ${sel('difficulty', ['casual', 'normal', 'veteran'], s.difficulty, (v) => DIFFICULTY[v as keyof typeof DIFFICULTY].name)}</label>

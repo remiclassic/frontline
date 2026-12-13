@@ -4,6 +4,8 @@ import { arsenalItem } from '../core/Arsenal';
 import type { BeastId } from '../core/Hunts';
 import { BeastEncounter, huntRules } from './BeastEncounter';
 import { Frontier } from './Frontier';
+import { FieldShop } from './FieldShop';
+import { Skydrop } from './Skydrop';
 import { frontierRules, type FrontierOrder } from './FrontierRules';
 import type { Upgrades } from '../core/FrontierLedger';
 import { FieldCommand } from './FieldCommand';
@@ -72,6 +74,9 @@ const _p = { x: 0, z: 0 };
 
 /** Authoritative match simulation: rules, combat resolution, entities. Emits events; never touches the scene. */
 export class Match {
+  readonly shop: FieldShop;
+  readonly drop?: Skydrop;
+  shopping = false;
   ev = new EventBus();
   /** squad layout, budgets and rules for this battle's size */
   scale: ScalePlan = scaleFor(12);
@@ -155,6 +160,11 @@ export class Match {
     // Bake once at setup, after all closed routes have registered their cells.
     if(changed||hadDynamic||nav.pending)nav.bakeVehicleGrid(col.all,(x,z)=>terrain.heightAt(x,z));
     const bc = this.battle = opts.battle;
+    if (bc.mode === 'skyfall' && !opts.training && !opts.scenario) {
+      bc.teamSize=Math.max(4,Math.min(12,bc.teamSize));
+      bc.vehicles=false;
+      bc.squadSize=4;
+    }
     this.pace=infantryPace(bc.pace);
     // which faction each side fights as: appearance and radio voice only, the simulation is the same for all
     setFactions(bc.factions);
@@ -211,16 +221,17 @@ export class Match {
     this.seed = bc.seed && bc.seed > 0 ? Math.floor(bc.seed) : (bc.mode === 'raas' || bc.mode==='caches') ? 1 + Math.floor(Math.random() * 99999) : 0;
     const mode = opts.training ? 'conquest' : bc.mode;
     const frontier = hunt || opts.training || sc ? undefined : opts.frontier;
+    this.shop = new FieldShop(this.player, !!hunt || !!frontier, this.ev);
     this.mode = hunt ? huntRules : frontier ? frontierRules : RULES[mode] ?? RULES.conquest;
     let objList = this.mode.objectives(this);
     if (layer?.objectives && !opts.training) {
       const keep = objList.filter((o) => layer.objectives!.includes(o.defIdx));
       if (keep.length) objList = keep;
       // starting owners are given by side (west, east); with the sides swapped the east side is team 0
-      if (layer.owners && !['invasion', 'siege', 'koth', 'tdm', 'survival','caches','crowns','skirmish'].includes(bc.mode)) for (const o of objList) { const k = layer.objectives.indexOf(o.defIdx), side = layer.owners[k]; if (side === 0 || side === 1) o.owner = SIDES_SWAPPED ? 1 - side : side; else if (side === -1) o.owner = -1; }
+      if (layer.owners && !['invasion', 'siege', 'koth', 'tdm', 'survival','caches','crowns','skirmish','skyfall'].includes(bc.mode)) for (const o of objList) { const k = layer.objectives.indexOf(o.defIdx), side = layer.owners[k]; if (side === 0 || side === 1) o.owner = SIDES_SWAPPED ? 1 - side : side; else if (side === -1) o.owner = -1; }
     }
     // a scenario can say who holds an objective at the start (by letter; team numbers, so no swap applies)
-    if (sc?.owners && !opts.training && !['invasion', 'siege', 'koth', 'tdm', 'survival','caches','crowns','skirmish'].includes(bc.mode)) for (const o of objList) { const v = sc.owners[OBJ_DEFS[o.defIdx].id]; if (v === 0 || v === 1 || v === -1) o.owner = v; }
+    if (sc?.owners && !opts.training && !['invasion', 'siege', 'koth', 'tdm', 'survival','caches','crowns','skirmish','skyfall'].includes(bc.mode)) for (const o of objList) { const v = sc.owners[OBJ_DEFS[o.defIdx].id]; if (v === 0 || v === 1 || v === -1) o.owner = v; }
     for (const { defIdx, owner: own } of objList) {
       const def = OBJ_DEFS[defIdx], owner = opts.training ? -1 : own;
       this.objectives.push({ idx: this.objectives.length, defIdx, def, owner, control: owner === 0 ? -1 : owner === 1 ? 1 : 0, n: [0, 0], contested: false });
@@ -233,7 +244,7 @@ export class Match {
     let pool = opts.training ? spawns : battlegroupSpawns(layer ? layerSpawns(spawns, layer) : spawns, bgs as [Battlegroup, Battlegroup]);
     if (sc?.vehicles) pool = pool.filter((sp) => sc.vehicles!.includes(sp.type as VehicleType));
     for (const sp of opts.training ? spawns : scaleVehicles(pool, plan, (x, z) => nav.isBlocked(x, z))) {
-      if (hunt || !opts.training && (!bc.vehicles || mode==='skirmish')) break;
+      if (hunt || !opts.training && (!bc.vehicles || mode==='skirmish' || mode==='skyfall')) break;
       let variant=bc.transport;
       if (variant==='train' && ((MAP.id!=='valley' && MAP.id!=='frostbite') || this.vehicles.some(q=>q.variant==='train' && q.team===sp.team))) variant='standard';
       const v = new Vehicle(this.nextId++, sp, variant);
@@ -280,7 +291,7 @@ export class Match {
     } else if (!opts.training) {
       this.commanders = [new Commander(this, 0), new Commander(this, 1)];
       if (frontier) this.frontier = new Frontier(this,frontier,opts.bonus);
-      else if (bc.events && layer?.events !== false) this.events = new BattleEvents(this);
+      else if (mode!=='skyfall' && bc.events && layer?.events !== false) this.events = new BattleEvents(this);
     }
     if (opts.training) { this.duration = Infinity; }
     else this.mode.setup?.(this);
@@ -289,6 +300,7 @@ export class Match {
       for (const s of this.soldiers) if (this.scenario.held(s)) s.respawnT = Infinity;
     }
     this.ev.on('weatherChange', () => { this.vis = visibility(this.battle); });
+    if (mode==='skyfall' && !hunt && !frontier && !sc) this.drop = new Skydrop(this);
     // squad follows the player by default
     for (const s of this.squad) if (s.ai) s.ai.order = 'follow';
     this.order.type = 'follow';
@@ -358,6 +370,12 @@ export class Match {
   }
 
   spawnPoints(team: number, preview=false): SpawnPoint[] {
+    if (this.drop) {
+      const {x,z}=this.drop.base(team);
+      return [{ key:'hq',kind:'hq',x,z,ok:true,obj:-1,
+        name:this.drop.active?'Skyship deck':'Forward camp',
+        note:this.drop.active?'Jump with your squad':'Return to the landing zone' }];
+    }
     if (this.hunt) return [{ key: 'hq', kind: 'hq', name: 'Hunting party', note: 'Regroup at the trailhead', x: this.hunt.camp.x, z: this.hunt.camp.z, ok: true, obj: -1 }];
     const out: SpawnPoint[] = [{ key: 'hq', kind: 'hq', name: 'Headquarters', note: 'Always available · vehicles', x: HQ[team].x, z: HQ[team].z, ok: true, obj: -1 }];
     if(team===0&&this.scenario?.journey?.carrier){
@@ -432,6 +450,7 @@ export class Match {
   /** Pick an unobstructed first HQ view before emitting any spawn events. */
   deployPlayer(key: string) {
     const p = this.player;
+    if (this.drop) return this.spawn(p,'hq');
     if (this.hunt) {
       if (!this.spawn(p, 'hq')) return false;
       for (const s of this.squad) if (s.ai && !s.spawnCount) this.spawn(s, 'hq');
@@ -482,7 +501,13 @@ export class Match {
     return this.spawn(p,key);
   }
 
-  spawn(s: Soldier, key: string) { return this.spawnAt(s,key,this.hunt?.opening(s)); }
+  spawn(s: Soldier, key: string) {
+    if (this.drop && !this.drop.active) {
+      const {x,z} = this.drop.spawn(s);
+      return this.spawnAt(s,'hq',{x,z,yaw:this.drop.yaw(s.team)});
+    }
+    return this.spawnAt(s,key,this.hunt?.opening(s));
+  }
 
   private spawnAt(s: Soldier, key: string, opening?: { x:number; z:number; yaw:number }) {
     const pts = this.spawnPoints(s.team);
@@ -537,6 +562,7 @@ export class Match {
     s.gestureUntil = s.tagReady = s.taggedFor = s.speed = s.walkPhase = 0;
     s.gait = new Gait();
     if (s.preferredSlot < s.slots.length) s.cur = s.preferredSlot;
+    if (s===this.player) this.shop.spawn();
     if (s.spawnCount > 0 && !this.opts.training && this.battle.respawn) this.tickets[s.team] = Math.max(0, this.tickets[s.team] - this.mode.spawnCost(this, s.team));
     if (pt.kind === 'rally' && this.rally) {
       this.rally.uses--;
@@ -1207,7 +1233,7 @@ export class Match {
     t.hp = 0;
     const wave=this.battle.waves;
     const wait=wave===15 || wave===30 ? Math.ceil((this.time+4)/wave)*wave-this.time :
-      this.battle.mode==='skirmish'?3:RESPAWN_TIME + (t.isPlayer ? 0 : rand(0,5));
+      (this.battle.mode==='skirmish'||this.drop)?3:RESPAWN_TIME + (t.isPlayer ? 0 : rand(0,5));
     t.respawnT=this.opts.training?4:!this.battle.respawn?Infinity:wait;
     this.ev.emit('dead', { target: t });
   }
@@ -2596,7 +2622,9 @@ export class Match {
   }
 
   update(dt: number) {
-    if (this.over || dt <= 0) return;
+    if (this.over || dt <= 0 || this.shopping) return;
+    if (this.drop?.active) { this.drop.update(dt); return; }
+    this.shop.tick(dt);
     this.time += dt;
     this.player.knockdownT = Math.max(0, this.player.knockdownT - dt);
     const t = this.time;

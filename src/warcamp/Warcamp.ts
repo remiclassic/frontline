@@ -317,7 +317,8 @@ export class Warcamp {
       case 'pin':this.pin=arg;this.open('map',true);break;
       case 'play':g.quickPlay();break;
       case 'mode':
-        g.startMatch(false,false,fieldBattle(arg==='siege'?'kingsfall':'ironwood',undefined,g.settings.data.quality==='low'));
+        const field=arg==='skyfall'?'ravenspike':arg==='siege'?'kingsfall':'ironwood';
+        g.startMatch(false,false,fieldBattle(field,arg==='skyfall'?'skyfall':undefined,g.settings.data.quality==='low'));
         break;
       case 'editor':void g.openEditor();break;
       case 'drill':g.startTraining(arg);break;

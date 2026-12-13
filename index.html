@@ -35,6 +35,8 @@
       h1 { font-size: clamp(34px, 6.4vw, 68px); line-height: 1.02; letter-spacing: 0.02em; margin: 10px 0 14px; text-wrap: balance; }
       .lead { font-size: clamp(16px, 1.9vw, 19px); color: #d3d2ca; max-width: 56ch; margin: 0 0 24px; }
       .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+      .cta .sky-link { padding:12px 16px; border:1px solid #e4b46099; border-radius:4px; background:#211d15bc; color:#ffdc97; font-weight:700 }
+      .cta .sky-link:hover { background:#42331a; }
       .cta small { color: var(--dim); font-size: 13px; letter-spacing: 0.04em; }
 
       section { padding: clamp(44px, 7vw, 84px) 0 0; }
@@ -99,12 +101,22 @@
             <p class="lead">Meet the 30 residents of Golden Crown Warcamp, explore the market and take your squad into battle. Play free in your browser.</p>
             <div class="cta" id="play">
               <a class="btn" href="./play.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l14-8.5z" fill="currentColor"/></svg>Play now</a>
+              <a class="sky-link" href="./play.html?skyfall">Skyfall · 4v4 airship drop</a>
               <a href="#trailers">Watch trailers</a>
               <a href="./showcase.html?lineup">Meet the squad</a>
               <small>Keyboard and mouse · Chrome, Edge or Firefox on a desktop or laptop</small>
             </div>
           </div>
         </div>
+
+        <section aria-labelledby="s-skyfall">
+          <h2 id="s-skyfall">Skyfall</h2>
+          <p class="h2big">One objective. Two airships.</p>
+          <div class="shots">
+            <figure class="wide"><a href="./play.html?skyfall"><img src="./fields/airship.jpg" width="1366" height="768" loading="lazy" alt="Four squadmates jumping from the Crown airship" /><figcaption>Play Skyfall · 4 v 4</figcaption></a></figure>
+            <figure class="wide"><a href="./play.html?tour"><img src="./fields/skyfall.jpg" width="1366" height="768" loading="lazy" alt="A gilded glider over the chapel at sunset" /><figcaption>Open playlists · Six Skyfall maps</figcaption></a></figure>
+          </div>
+        </section>
 
         <section aria-labelledby="s-trailers" id="trailers">
           <h2 id="s-trailers">Trailers</h2>
@@ -170,6 +182,8 @@
             <div class="feat"><h3>Six campaigns</h3><p>Thirty-six branching missions with briefings and optional objectives. Win or lose, the story moves on, and your leftover forces carry over.</p></div>
             <div class="feat"><h3>Six factions</h3><p>Six invented armies, each with its own uniforms, insignia, vehicle paint, radio voice and signature battlegroup. Pick any two to meet.</p></div>
             <div class="feat"><h3>Eight classes, eight vehicles</h3><p>From medic to engineer, from quad bike to transport helicopter. Lead your squad, or take command of the whole side.</p></div>
+            <div class="feat"><h3>Skyfall</h3><p>Board an airship with your squad, jump together and glide to a contested landing zone. Pick a 4v4 drop or bring up to 12 per side.</p></div>
+            <div class="feat"><h3>Match shop</h3><p>Every match starts with 300 credits. Earn more with your squad and spend them on gear and upgrades until the match ends.</p></div>
             <div class="feat"><h3>Trenchline</h3><p>Follow the lanterns around Ravenspike’s ruined chapel, contest the railway in Briarwood Cut, climb Greywatch Heights and cross the canal at Mourning Bells.</p></div>
             <div class="feat"><h3>Make and share</h3><p>Build battlefields and scenarios in the editors, then share them as one package file. Imports are checked first and never run code.</p></div>
           </div>

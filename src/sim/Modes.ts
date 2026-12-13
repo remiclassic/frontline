@@ -133,6 +133,13 @@ export const cellsHeld = (m: Match, team: number) => { let n = 0; const o = m.te
 export interface SurvivalState { footlessSince?:number; wave: number; waves: number; pending: Set<Soldier>; breakT: number; left: number; }
 
 export const RULES: Record<GameMode, ModeRules> = {
+  skyfall: {
+    ...base,
+    objectives:()=>[{defIdx:Math.min(MAP.koth,OBJ_DEFS.length-1),owner:-1}],
+    tick:(m,dt)=>{if(m.battle.respawn) majorityDrain(m,dt,0.7);},
+    status:(m,t)=> (m.objectives[0].owner===t?'Hold ':'Secure ')+m.objectives[0].def.name+' · Skyfall',
+    summary:m=>'Landing zone · '+m.objectives[0].def.name,
+  },
   skirmish: {
     ...base,
     objectives:()=>[{defIdx:Math.min(MAP.koth,OBJ_DEFS.length-1),owner:-1}],

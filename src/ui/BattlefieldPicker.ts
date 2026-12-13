@@ -45,6 +45,7 @@ export class BattlefieldPicker {
     const ready = battle && Object.entries(battle).every(([k,v]) =>
       k==='layer' ? (b.layer||'standard')===v : String(b[k as keyof BattleConfig])===String(v));
     const op = expeditions[b.map];
+    const featuredDrop=b.mode==='skyfall'&&b.map==='ravenspike';
     const settings = battle ? [
       MODES[battle.mode].name, `${battle.teamSize} v ${battle.teamSize}`,
       battle.mode==='sandbox' ? 'Free play' : battle.mode==='survival' ? '5 waves' : battle.minutes+' min',
@@ -58,9 +59,9 @@ export class BattlefieldPicker {
       </div>
       <div class="maps" aria-label="Battlefields">${maps.join('')}</div>
       <div class="fieldBrief">
-        ${MAP_IDS.includes(b.map) ? `<img class="fieldPhoto" src="./fields/${b.map}.jpg" alt="View of ${escape(selected.name)}">` : ''}
+        ${MAP_IDS.includes(b.map) ? `<img class="fieldPhoto" src="./fields/${featuredDrop?'skyfall':b.map}.jpg" alt="View of ${escape(selected.name)}">` : ''}
         <div><b>${escape(selected.name)}</b>${layer ? `<small>${escape(layer.name)}</small>` : ''}
-        <p>${escape(selected.description)}</p>
+        <p>${featuredDrop?'Jump from the airship with your squad and glide to the chapel. Visit the shop before you board or during play.':escape(selected.description)}</p>
         ${battle ? `<div class="fieldFit">${ready?'Selected':'Suggested'} · ${settings}</div>` : ''}</div>
         <div class="fieldActions">
           ${battle ? `<button class="btn" data-act="map-setup" title="Set mode, layout, teams, vehicles, time, weather and rules">${ready?'Setup applied ✓':'Use setup'}</button>` : ''}

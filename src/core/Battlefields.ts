@@ -23,8 +23,10 @@ const classics: Record<string, GameMode[]> = {
 
 export function fieldModes(m: MapDef): GameMode[] {
   const signature = m.layers?.find(l => l.id === 'signature');
-  if (signature?.modes) return [...new Set([ ...signature.modes,...m.layers!.flatMap(l=>l.modes??[]) ])];
-  return classics[m.id] ?? MODE_IDS.filter(id => m.modes.includes(id));
+  const modes = signature?.modes ? [...new Set([...signature.modes,...m.layers!.flatMap(l=>l.modes??[])])] :
+    classics[m.id] ?? MODE_IDS.filter(id => m.modes.includes(id));
+  if (m.modes.includes('skyfall') && (m.size ?? 600) <= 600 && !modes.includes('skyfall')) return [...modes, 'skyfall' as const];
+  return modes;
 }
 
 export function fitsMode(m: MapDef, mode: GameMode) {
@@ -35,9 +37,24 @@ export const signatureFields = MAP_IDS.filter(id => MAPS[id].layers?.some(l => l
 export const castles = MAP_IDS.filter(id => fitsMode(MAPS[id], 'siege'));
 export const railAvailable = (id: string) => id === 'valley' || id === 'frostbite';
 
+// Airship decks seat up to three squads. Keep the landing zone infantry-only.
+export const dropSizes = [4,6,8,12];
+export function skyfallPreset() {
+  return {
+    mode:'skyfall' as const, layer:'standard', teamSize:4, squadSize:4, minutes:5, tickets:100,
+    vehicles:false, transport:'standard' as const, events:false, hazards:false, waves:0 as const,
+    respawn:true, battlegroups:['light','light'] as [string,string],
+  };
+}
+
 /** A hand-picked battle, independent of the player's saved custom setup. */
 export function fieldBattle(map: string, want?: GameMode, low = false): BattleConfig {
   const m = MAPS[map], modes = fieldModes(m);
+  if (want === 'skyfall' && m.modes.includes(want)) {
+    const evening = map==='ravenspike';
+    return {...DEFAULT_BATTLE, ...skyfallPreset(), map,
+      weather:evening ? 'clear' : m.weather.default, time:evening ? 'sunset' : m.weather.time};
+  }
   const mode = want && modes.includes(want) ? want : modes[0];
   const layer = pickLayer(m, m.layers?.find(l=>l.modes?.includes(mode))?.id ?? 'signature', mode);
   const infantry = layer.vehicles === 'none' || ['tdm', 'skirmish', 'koth', 'survival'].includes(mode);
