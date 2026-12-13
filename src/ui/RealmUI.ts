@@ -10,6 +10,8 @@ import { SettlementVisit } from './SettlementVisit';
 import { chronicle, contractPanel, pages } from './Chronicle';
 import { drawAtlas, pins } from './Atlas';
 import { migration } from '../core/Migration';
+import { reliefOrder, reliefTarget } from '../core/FrontierCommission';
+import { OPERATIONS, THREATS } from '../sim/FrontierRules';
 import { BEASTS } from '../core/Hunts';
 import './kingdom.css';
 import type { Game } from '../Game';
@@ -60,6 +62,24 @@ export class RealmUI {
   action(g:Game,act:string,v:string){
     const r=this.shown;
     if(act==='realm')g.audio.kingdom();
+    if(act==='realm-relief-return'&&g.state==='results'&&g.match?.frontier?.order.commission){
+      this.slot=g.match.frontier.order.commission.slot;
+      this.confirm=this.note='';
+      g.quit();
+      g.ui.openModal('realm');
+      return;
+    }
+    if(act==='realm-relief'&&r){
+      this.confirm=this.note='';
+      const order=reliefOrder(this.slot,r);
+      try{
+        if(!order||JSON.stringify(readRealm(this.slot))!==JSON.stringify(r))throw Error('stale');
+      }catch{
+        this.note='Review the latest campaign turn before taking a relief job.';
+        g.ui.openModal('realm');return;
+      }
+      g.startFrontier(order);return;
+    }
     if(act==='realm-hunt'&&r){
       const offer=migration(this.slot,r);
       if(offer){g.openHunts('contracts',offer);return;}
@@ -177,6 +197,7 @@ export class RealmUI {
     if(!r.held.includes(this.town))this.town=-1;
     const managing=this.town>=0,chosen=managing?this.town:i,k=kingdom(r),news=report(r);
     const sighting=migration(this.slot,r);
+    const relief=reliefOrder(this.slot,r),town=relief?.commission?.town;
     const map=regions.map((_,j)=>{
       const mine=r.held.includes(j);
       const [x,y]=pins[j];
@@ -198,6 +219,10 @@ export class RealmUI {
     if(this.book>=0)return summary+chronicle(k,this.book);
     return summary+`<div class="realmGrid"><div class="atlas" role="group" aria-label="${managing?'Choose a settlement':'Choose a highlighted frontier'}">${drawAtlas(r.held,chosen,r.threat,activeRoads(r))}${map}</div><div>${detail}</div></div>
       <div class="realmKey"><span>◆ ${own}</span><span>● ${enemy}</span><span>♜ Castle</span><span>▣ Available</span></div>
+      ${relief&&town!==undefined?`<div class="realmRow realmRelief">
+        ${btn('relief',0,'Wild Frontiers · Deploy<small>'+OPERATIONS[relief.mode].name+' · '+relief.minutes+' min · '+THREATS[relief.difficulty]+'</small>')}
+        <small><b>${name(town)} reports a migrating pack.</b> Deliver ${reliefTarget} value yourself and extract to
+        ${k.towns[town].shortage?'restore production and ':''}earn up to 2 ${specialty[town]} and 1 store. No turn cost.</small></div>`:''}
       ${sighting?`<div class="realmRow realmHunt">${btn('hunt',0,'Beast Hunt · '+BEASTS[sighting.id].name)}
         <small>${name(sighting.town)} reported tracks. ${k.towns[sighting.town].shortage?'End the shortage and earn':'Earn'} up to 2 ${specialty[sighting.town]} and 1 store. No turn cost.</small></div>`:''}
       ${!managing&&e?contractPanel(r):''}

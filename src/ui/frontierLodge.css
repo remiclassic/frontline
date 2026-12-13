@@ -1,0 +1,31 @@
+#ui #modalBox[data-page=frontierLodge] {
+  display:block; width:min(1060px,96vw); height:auto; max-height:95dvh; overflow:auto;
+  padding:0; border:1px solid #bd965d; border-radius:7px; background:#172221; color:#f6efdf;
+  scrollbar-width:thin; scrollbar-color:#946f45 #19211f; box-shadow:0 16px 80px #080b0acf
+}
+#ui .ws.flLodge header>svg { width:58px; height:58px; background:#142927; clip-path:none; border-radius:50% }
+#ui .flLodge nav button:last-child { margin-left:auto; color:var(--gold) }
+#ui .flLodge .wsDetail { --gem:#e5c883 }
+#ui .flLodge .wsEntry em { font-size:11px }
+#ui .flLodge progress { width:100%; height:10px; accent-color:#c99a51 }
+#ui .flLodge .flUses { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+#ui .flLodge .flUses .wsEntry { padding:8px; gap:7px }
+#ui .flLodge .flUses em { display:none }
+#ui .flLodge .wsEntry span { overflow-wrap:anywhere }
+#ui .flLodge .wsMat b { white-space:nowrap }
+@media(max-width:760px) {
+  #ui .flLodge nav { flex-wrap:wrap }
+  #ui .flLodge nav button { padding:10px 7px; font-size:13px }
+  #ui .flLodge header>svg { width:42px; height:42px }
+  #ui .flLodge .wsList .wsEntry { flex-basis:174px }
+  #ui .flLodge .wsHero h3 { font-size:21px }
+}
+@media(max-width:490px) {
+  #ui .flLodge .flUses { grid-template-columns:1fr }
+  #ui .flLodge nav button { flex:auto; text-align:center }
+  #ui .flLodge .wsHero .wsMedal { width:62px; height:62px }
+  #ui .flLodge h2 { font-size:21px }
+}
+@media(max-height:500px) {
+  #ui .ws.flLodge header>svg { width:32px; height:32px }
+}

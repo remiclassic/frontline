@@ -1,13 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { TAU, angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
-import { moves, type BeastEncounter } from '../sim/BeastEncounter';
+import { moves } from '../sim/BeastEncounter';
 import { GeoAcc, release, sharedMat } from '../world/Geo';
 import type { Terrain } from '../world/Terrain';
 import {
   beastCrown, beastEyes, beastFoot, beastHead, beastJaw, beastLeg, beastShoulder,
   beastTail, beastTorso, stoneArm,
 } from './creatures/Beasts';
-import { BeastSignals } from './BeastSignals';
+import { BeastSignals, type BeastPose } from './BeastSignals';
 
 const V = THREE.Vector3, up=new V(0,1,0), down=new V(0,-1,0);
 const axis=new V(), knee=new V(), bend=new V(), foot=new V(), hip=new V();
@@ -45,8 +45,10 @@ function link(mesh:THREE.Mesh,start:THREE.Vector3,end:THREE.Vector3) {
   mesh.quaternion.setFromUnitVectors(down,axis.normalize());
 }
 
-/** Visual only. Root position, facing, attack windows, armour and outcome
- * are owned by the fixed-step simulation. One instance lives for one hunt. */
+/** Regional variants can sculpt individual bones around the same IK rig. */
+export type SculptBone=(a:GeoAcc,name:string,base:()=>void)=>void;
+
+/** Root position, facing, attack windows and armour belong to the simulation. */
 export class BeastView {
   readonly root=new THREE.Group();
   private torso:THREE.Mesh;
@@ -69,15 +71,18 @@ export class BeastView {
   private fall=0;
   private bodyHeight:number;
 
-  constructor(scene:THREE.Scene,private terrain:Terrain,private beast:BeastEncounter) {
-    const {id}=beast, giant=id==='stonemaw', wolf=id==='frostfang';
-    this.root.name=id;
+  constructor(scene:THREE.Scene,private terrain:Terrain,private beast:BeastPose,variant?:SculptBone) {
+    const id=beast.id==='nightstalker'?'frostfang':beast.id==='worldbreaker'?'stonemaw':beast.id;
+    const giant=id==='stonemaw', wolf=id==='frostfang';
+    this.root.name=beast.id;
+    this.root.scale.setScalar(beast.rigScale??1);
     this.lastYaw=beast.yaw;
     this.bodyHeight=giant ? 4.6 : 3;
     const headHeight=giant ? 6.54 : wolf ? 4.02 : 3.5;
     const mesh=(parent:THREE.Object3D,name:string,sculpt:(a:GeoAcc)=>void,lit=true)=>{
       const a=new GeoAcc();
-      sculpt(a);
+      if(variant)variant(a,name,()=>sculpt(a));
+      else sculpt(a);
       const m=new THREE.Mesh(a.build(),lit ? sharedMat : this.glow);
       m.name=name;
       m.castShadow=m.receiveShadow=lit;
@@ -125,7 +130,7 @@ export class BeastView {
   }
 
   update(dt:number) {
-    const b=this.beast, giant=b.id==='stonemaw', wolf=b.id==='frostfang';
+    const b=this.beast, giant=b.id==='stonemaw'||b.id==='worldbreaker', wolf=b.id==='frostfang'||b.id==='nightstalker';
     const t=this.time+=dt, p=b.progress, state=b.state;
     const wind=state==='windup' ? smoothstep(0,.89,p) : 0;
     const action=state==='attack', recover=state==='recover' ? 1-smoothstep(.02,.86,p) : 0;
@@ -146,7 +151,7 @@ export class BeastView {
     const dead=smoothstep(0,.9,this.fall);
     const turn=Math.abs(angleDiff(this.lastYaw,b.yaw));
     this.lastYaw=b.yaw;
-    const travel=jump>0 ? 0:b.speed;
+    const k=this.root.scale.y, travel=jump>0 ? 0:b.speed/k;
     const stride=giant ? 4.8:wolf ? 5.7 : 4.57;
     this.walk=damp(this.walk,clamp(travel*.54+turn/Math.max(dt,.01)*.23,0,1),10,dt);
     this.cycle=(this.cycle+Math.min(.28,(dt*travel+turn*1.83)/stride))%1;
@@ -158,8 +163,8 @@ export class BeastView {
     this.root.rotation.y=b.yaw;
     // A slight uphill lean follows the terrain under the shoulder and hip.
     const cs=Math.cos(b.yaw), sn=Math.sin(b.yaw);
-    const slope=clamp((this.terrain.heightAt(b.pos.x-2*sn,b.pos.z-2*cs)
-      -this.terrain.heightAt(b.pos.x+2*sn,b.pos.z+2*cs))*.22,-.27,.27);
+    const slope=clamp((this.terrain.heightAt(b.pos.x-2*k*sn,b.pos.z-2*k*cs)
+      -this.terrain.heightAt(b.pos.x+2*k*sn,b.pos.z+2*k*cs))*.22/k,-.27,.27);
     const compression=wolf ? .58*(action ? 1-smoothstep(0,.19,p):wind) : charge*.38;
     const crouch=this.sleep*.99+dead*(giant ? 2.01 : 1.06)+recoil*.55+slam*.72+compression;
     this.torso.position.set(roll*(giant ? .31 : .1),this.bodyHeight+breath*.064+bob*(giant ? .18 : .115)-crouch,0);
@@ -199,8 +204,9 @@ export class BeastView {
     const bias=l.joint.z+(l.front ? -.19 : .09);
     const lane=l.joint.x*(1.14+.39*dead);
     const step=bias+stride*gait*(u-stance*.5-(u>stance ? 1 : 0));
-    const x=pos.x+c*lane+s*step,z=pos.z-s*lane+c*step;
-    const reset=this.time===0 || jump>0 || gait<.045 || Math.hypot(l.anchor.x-x,l.anchor.z-z)>stride*1.28;
+    const k=this.root.scale.y;
+    const x=pos.x+(c*lane+s*step)*k,z=pos.z+(-s*lane+c*step)*k;
+    const reset=this.time===0 || jump>0 || gait<.045 || Math.hypot(l.anchor.x-x,l.anchor.z-z)>stride*k*1.28;
     const landing=!reset && !l.front && !l.planted && u<=stance && gait>.5 && !dead;
     // Store contacts in world space through the support phase. Swing toward
     // the next predicted footprint, then solve the knee against that anchor.
@@ -215,19 +221,19 @@ export class BeastView {
     const planted=smoothstep(.045,.75,gait);
     const ax=lerp(x,l.anchor.x,planted),az=lerp(z,l.anchor.z,planted);
     const ground=this.terrain.heightAt(ax,az);
-    const groundOffset=clamp(ground-pos.y,-1.32,1.26)*(1-jump);
+    const groundOffset=clamp((ground-pos.y)/k,-1.32,1.26)*(1-jump);
     const y=groundOffset+lift*gait*(giant ? .61 : .54)+jump*(l.front ? .6 : 1.32);
-    foot.set((ax-pos.x)*c-(az-pos.z)*s,y,(az-pos.z)*c+(ax-pos.x)*s+(l.front ? -1 : 1)*jump);
+    foot.set(((ax-pos.x)*c-(az-pos.z)*s)/k,y,((az-pos.z)*c+(ax-pos.x)*s)/k+(l.front ? -1 : 1)*jump);
     l.paw.position.copy(foot);
     axis.set(this.terrain.heightAt(ax-.35,az)-this.terrain.heightAt(ax+.35,az),.7,
       this.terrain.heightAt(ax,az-.35)-this.terrain.heightAt(ax,az+.35)).normalize();
     const nx=axis.x*c-axis.z*s,nz=axis.z*c+axis.x*s;
     l.paw.quaternion.setFromUnitVectors(up,axis.set(nx,axis.y,nz));
     if(landing)this.signals.plant(ax,ground,az,l.paw.quaternion);
-    const contact=(1-smoothstep(.01,.56,pos.y+y-ground))*(giant ? 1.72 : 1);
+    const contact=(1-smoothstep(.01,.56,y+(pos.y-ground)/k))*(giant ? 1.72 : 1);
     if(contact>.01){
       axis.copy(foot);
-      axis.y=ground-pos.y+.026;
+      axis.y=(ground-pos.y+.026)/k;
       this.contacts.setMatrixAt(this.contacts.count++,mark.compose(
         axis,l.paw.quaternion,extent.set(contact*1.1,1,contact*1.54)));
     }

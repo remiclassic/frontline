@@ -17,7 +17,7 @@ export type Province={level:number;shortage:number;helped:boolean;damage:Damage;
 type Road=[number,number];
 export type Kingdom={
   seed:number;difficulty:Difficulty;stock:Stock;roads:Road[];towns:Province[];
-  lastContract?:number;contracts?:number;huntTurn?:number;
+  lastContract?:number;contracts?:number;huntTurn?:number;frontierTurn?:number;
 };
 export function charter(seed:number,difficulty:Difficulty='normal'):Kingdom {
   return {seed,difficulty,stock:{food:3,timber:3,iron:2,herbs:1},roads:[],
@@ -34,6 +34,7 @@ export function validKingdom(k:Kingdom) {
       (t.seal===undefined||typeof t.seal==='boolean')&&validDamage(t.damage))&&
     (k.lastContract===undefined||within(k.lastContract,99991231))&&
     (k.huntTurn===undefined||within(k.huntTurn,1000000))&&
+    (k.frontierTurn===undefined||within(k.frontierTurn,1000000))&&
     (k.contracts===undefined||within(k.contracts,1000000))&&
     Array.isArray(k.roads)&&k.roads.length<=12&&k.roads.every(p=>Array.isArray(p)&&p.length===2&&p[0]<p[1]&&adjacent(...p))&&
     new Set(k.roads.map(p=>p.join('/'))).size===k.roads.length;

@@ -2,6 +2,7 @@ import type { Cosmetic, Look } from './Career';
 import { artisanLook } from './ArtisanLook';
 import { validWorks, type Works } from './Economy';
 import { materials as supplies } from './Recipes';
+import { validFrontier, type FrontierRecord } from './FrontierLedger';
 
 export const BEAST_IDS = ['thornback','frostfang','stonemaw'] as const;
 export type BeastId = typeof BEAST_IDS[number];
@@ -44,6 +45,7 @@ export type Hunter = {
   tonic?:boolean;
   /** Optional on existing saves. The lodge and workshop share one inventory and save write. */
   works?:Works;
+  frontier?:FrontierRecord;
   records:Record<BeastId,Survey>;
 };
 type Store = Pick<Storage,'getItem'|'setItem'>;
@@ -60,6 +62,7 @@ export function validHunter(h:Hunter) {
     materials.every(name=>count(h.inventory?.[name])) && !Array.isArray(h.inventory) &&
     Object.entries(h.inventory).every(([k,n])=>Object.hasOwn(supplies,k)&&count(n)) &&
     (h.works===undefined||validWorks(h.works)&&!(h.works.armor&&h.equipped)) &&
+    (h.frontier===undefined||validFrontier(h.frontier)) &&
     BEAST_IDS.every(id=>{
       const r=h.records?.[id];
       return r && count(r.attempts) && count(r.wins) && r.wins<=r.attempts &&

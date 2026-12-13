@@ -182,6 +182,30 @@ export class AudioManager {
     return b;
   }
 
+  frontierCall(kind:'signal'|'final'|'tick'){
+    if(kind==='tick'){this.tone('ui','sine',720,530,.11,.09);return;}
+    const final=kind==='final';
+    (final?[196,293,392,293]:[392,494,587]).forEach((hz,i)=>
+      this.tone('ui','triangle',hz*.96,hz,final?.55:.26,.13,i*(final?.27:.11)));
+  }
+
+  chitter(p:{x:number,y:number,z:number},swarm:boolean,heavy:boolean,fall:boolean){
+    if(!this.ctx)return;
+    const key=swarm?'wild-pack':'wild-chirp';
+    if(!this.buf[key]){
+      const sr=this.ctx.sampleRate;
+      let phase=0,noise=0;
+      this.buf[key]=this.make(swarm?1.65:.44,(t,i,n)=>{
+        const u=i/n;
+        noise+=((Math.random()*2-1)-noise)*.6;
+        phase+=(swarm?230:410)*(1+.68*Math.sin(17*t)-.35*u)*6.283/sr;
+        const pulse=.5+.5*Math.sin(t*89+Math.sin(57*t));
+        return Math.sin(Math.PI*u)*pulse*(.31*Math.sin(phase)+.18*Math.sin(2.1*phase)+noise*.66);
+      });
+    }
+    this.play(key,'sfx',swarm?.88:.53,fall?.45:heavy?.58:1,p.x,p.y+1,p.z,swarm?24:8,swarm?135:58);
+  }
+
   /** Synthesize a spatial warning call once per species on first encounter. */
   beast(id:import('../core/Hunts').BeastId,p:{x:number;y:number;z:number},fallen:boolean) {
     if(!this.ctx)return;

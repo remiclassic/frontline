@@ -329,7 +329,7 @@ export class CommandUI {
     this.t = 0.35;
     const cmd = m.commanders[t], T = TEAMS;
     setHTML($('cmdMode'), `${MODES[m.battle.mode].name.toUpperCase()} · ${m.battle.teamSize} V ${m.battle.teamSize} · ${m.squads[t].filter((q) => m.squadMembers(t, q.idx).length).length} SQUADS`);
-    setHTML($('cmdScore'), `<span class="f">${T[t].short} <b>${Math.ceil(m.tickets[t])}</b></span><span class="t">${fmt(m.duration - m.time)}</span><span class="e"><b>${Math.ceil(m.tickets[1 - t])}</b> ${T[1 - t].short}</span>`);
+    setHTML($('cmdScore'), `<span class="f">${T[t].short} <b>${Math.ceil((m.frontier?.scores??m.tickets)[t])}</b></span><span class="t">${fmt(m.duration - m.time)}</span><span class="e"><b>${Math.ceil((m.frontier?.scores??m.tickets)[1 - t])}</b> ${T[1 - t].short}</span>`);
     $('cmdTitle').textContent = m.control.tactical ? 'TACTICAL MAP' : 'COMMAND POST';
     $('postLeave').textContent = m.control.tactical && m.player.state !== 'dead' ? 'RESUME' : 'DEPLOYMENT';
     const auto = $('cmdAuto'); auto.textContent = cmd.auto ? 'Auto · on' : 'Auto · off'; auto.classList.toggle('on', cmd.auto);

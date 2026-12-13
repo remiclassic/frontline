@@ -52,9 +52,17 @@ Press **I** in the Warcamp or open **Kit → Arsenal** during deployment. Each c
 
 ### The Artisans’ Guild
 
-Open **Crafting** in the Warcamp to gather, refine and craft. A first trip to Copper Cut supplies enough stone to build the Blacksmith. Choose an ingredient on any recipe to find its source. Scouts can collect rare materials while you play, and kingdom deliveries turn your supplies into campaign stock. Combat bonuses apply only to Beast Hunts.
+Open **Crafting** in the Warcamp to gather, refine and craft. A first trip to Copper Cut supplies enough stone to build the Blacksmith. Choose an ingredient on any recipe to find its source. Scouts can collect rare materials while you play, and kingdom deliveries turn your supplies into campaign stock. Traditional tactical battles keep their regular stats.
 
 See the [workshop guide](docs/WORKSHOP.md) for gathering routes, professions, equipment and expeditions.
+
+### Wild Frontiers
+
+Choose **Wild Frontiers → Resource Wars** in the Warcamp. Race the opposing army for cargo while wild packs and titans hunt both sides. **M** opens the mission board. Press **E** at a diamond to gather, then stop inside a friendly green ring until the cargo is secure.
+
+Go back out for another haul or press **E** on foot at the pad to signal the final evacuation. Defend the ring for **15 seconds** to leave. Both armies keep their deliveries. The army with the most banked value wins Resource Wars.
+
+See the [expedition guide and performance notes](docs/frontiers/README.md) or [watch an extraction](docs/frontiers/sortie.mp4).
 
 ### Beasts of the Wild
 

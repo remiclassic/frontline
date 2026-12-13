@@ -440,7 +440,8 @@ export class TouchControls {
     if (this.lastPrompt === prompt) return;
     this.lastPrompt = prompt;
     const useButton = this.ctx.querySelector('[data-tb="ctx-E"]');
-    const useLabel=pr.includes('Paw tag')?'TAG':pr.includes('[E] Load')?'LOAD':pr.includes('[E] Carry')?'CARRY':
+    const useLabel=pr.includes('[E] Gather')?'GATHER':pr.includes('[E] Call final')?'EVAC':
+      pr.includes('Paw tag')?'TAG':pr.includes('[E] Load')?'LOAD':pr.includes('[E] Carry')?'CARRY':
       pr.includes('[E] Open gate')?'OPEN':pr.includes('[E] Close gate')?'CLOSE':'USE';
     if (useButton && useButton.textContent!==useLabel) useButton.textContent=useLabel;
     const aidButton=this.ctx.querySelector('[data-tb="ctx-F"]');

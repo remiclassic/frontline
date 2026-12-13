@@ -3,6 +3,8 @@ import { GeoAcc, UNIT, release, sharedMat } from '../world/Geo';
 import { projects, type HearthData } from '../core/Hearth';
 import { type BeastId } from '../core/Hunts';
 import { showSpecimens } from './HuntingLodge';
+import { frontierTrophy } from './FrontierTrophy';
+import type { FieldId } from '../core/FrontierLedger';
 import { site } from './Places';
 import type { Game } from '../Game';
 
@@ -15,15 +17,17 @@ export class Homecoming {
   private time=0;
   private basis=new THREE.Object3D();
   constructor(private g:Game){}
-  sync(d:HearthData,specimens:readonly BeastId[]=[]) {
-    const key=JSON.stringify([d.levels,d.wins>d.feasts,d.members.map(m=>m.completed),Math.min(d.wins,7),specimens]);
+  sync(d:HearthData,specimens:readonly BeastId[]=[],trophy:FieldId|null=null) {
+    const key=JSON.stringify([d.levels,d.wins>d.feasts,d.members.map(m=>m.completed),Math.min(d.wins,7),specimens,trophy]);
     if(key===this.key)return;
     this.key=key;
     this.dispose();
     const a=new GeoAcc();
-    if(specimens.length){
+    if(specimens.length||trophy){
       const {x,z}=site('lodge');
-      showSpecimens(a,this.g.terrain.heightAt(x,z),specimens);
+      const floor=this.g.terrain.heightAt(x,z);
+      showSpecimens(a,floor,specimens);
+      if(trophy)frontierTrophy(a,floor,trophy);
     }
     const gold=0xffbd4c,cream=0xffefbb,ruby=0xab2925,blue=0x37887c;
     const lamp=new THREE.Color(2.65,1.44,.44);

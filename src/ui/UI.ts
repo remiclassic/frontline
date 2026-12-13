@@ -2,6 +2,10 @@ import { campfire } from '../core/Companions';
 import { HuntsUI, huntSeal } from './HuntsUI';
 import { WorkshopUI, forgeSeal } from './WorkshopUI';
 import { HuntHUD, huntPin } from './HuntHUD';
+import { FrontierPanel } from './FrontierPanel';
+import { FrontierLodge } from './FrontierLodge';
+import { FrontierHUD, frontierPins } from './FrontierHUD';
+import { OPERATIONS, THREATS } from '../sim/FrontierRules';
 import { BEASTS } from '../core/Hunts';
 import { classKits, savedKit, saveKit, kitFor, kitSlots, stockKit } from '../core/Kits';
 import { arsenal, arsenalItem } from '../core/Arsenal';
@@ -125,6 +129,7 @@ const TEMPLATE = `
   <nav>
     <button class="mbtn primary" data-act="play">${ICON.play}<span><b>QUICK PLAY</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
+      <button class="mtile" data-act="frontier-open">${ICON.scenario}<span><b>WILD FRONTIERS</b><i>Resource Wars · Extract cargo</i></span></button>
       <button class="mtile" data-act="browse">${ICON.catalog}<span><b>BROWSE</b><i>Search and favourites</i></span></button>
       <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Playlists, maps & rules</i></span></button>
       <button class="mtile" data-act="ops">${ICON.campaign}<span><b>CAMPAIGNS</b><i>Kingdoms and missions</i></span></button>
@@ -390,6 +395,9 @@ export class UI {
   private highlights=new Highlights();
   private realm=new RealmUI();
   readonly hunts=new HuntsUI();
+  readonly frontiers=new FrontierPanel();
+  readonly lodge=new FrontierLodge();
+  private frontierHUD?:FrontierHUD;
   readonly workshop=new WorkshopUI();
   private huntHUD?:HuntHUD;
   private packNote = '';
@@ -397,6 +405,12 @@ export class UI {
     const g = this.game;
     if(act.startsWith('realm'))return this.realm.action(g,act,el.dataset.v??'');
     if(act.startsWith('hunt-'))return this.hunts.action(g,act,el.dataset.v??'');
+    if(act.startsWith('frontier-'))return this.frontiers.action(g,act,el.dataset.v??'');
+    if(act.startsWith('lodge-')){
+      if(g.state==='results')g.quit();
+      if(g.state==='menu')this.lodge.action(g,act,el.dataset.v??'');
+      return;
+    }
     if(act.startsWith('work-'))return this.workshop.action(g,act,el.dataset.v??'');
     switch (act) {
       case 'perspective':
@@ -508,7 +522,7 @@ export class UI {
       case 'kits': this.openModal('kits'); break;
       case 'arsenal':
         this.rackFromHunts=this.modalKind==='hunts';
-        this.rack.reset(savedKit(g.choice.cls),this.rackFromHunts||!!g.match?.hunt);
+        this.rack.reset(savedKit(g.choice.cls),this.rackFromHunts||!!(g.match?.hunt||g.match?.frontier));
         this.openModal('arsenal');
         break;
       case 'rack-back': this.openModal(this.rackFromHunts?'hunts':'kits'); break;
@@ -562,6 +576,12 @@ export class UI {
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
     const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
+    if(kind==='frontier'||kind==='frontierLodge'){
+      if(kind==='frontier')this.frontiers.open(g,box);
+      else box.innerHTML=this.lodge.render();
+      $('modal').classList.add('show');
+      return;
+    }
     if(kind==='workshop'){
       box.innerHTML=this.workshop.render(g);
       $('modal').classList.add('show');
@@ -586,7 +606,7 @@ export class UI {
     if(kind==='kits'){
       const cls=g.choice.cls,active=savedKit(cls);
       const choices=classKits(cls).map(k=>stockKit(cls,k.id,active));
-      const slots=kitSlots(active,!!g.match?.hunt);
+      const slots=kitSlots(active,!!(g.match?.hunt||g.match?.frontier));
       box.innerHTML=head(CLASSES[cls].name+' · Field kits')+
         `<div class="rack-open"><span><b>${active.title}</b><br>${slots.slice(0,2).map(id=>WEAPONS[id].name).join(' · ')}</span><button class="btn" data-act="arsenal">Arsenal · ${arsenal.length}</button></div>`+
         classMovement(cls)+
@@ -594,7 +614,7 @@ export class UI {
         '<div class="kitGrid">'+choices.map(k=>
         `<button data-act="kit-choice" data-v="${k.id}" aria-pressed="${active.id===k.id}">
            <b>${k.title}</b><span>${esc(k.description)}</span>
-           <span class="kitItems">${kitSlots(k,!!g.match?.hunt).map((s,i)=>'<span>'+(i+1)+' · '+esc(WEAPONS[s].name)+'</span>').join('')}</span>
+           <span class="kitItems">${kitSlots(k,!!(g.match?.hunt||g.match?.frontier)).map((s,i)=>'<span>'+(i+1)+' · '+esc(WEAPONS[s].name)+'</span>').join('')}</span>
            <small>${k.dressings} dressings · ${k.smoke} smoke</small>
            <strong>${active.id===k.id?'✓ Equipped next spawn':'Select kit'}</strong>
          </button>`).join('')+'</div>';
@@ -904,6 +924,9 @@ export class UI {
     $('toast').style.opacity=$('note').style.opacity='0';
     this.huntHUD?.dispose();
     this.huntHUD=undefined;
+    this.frontierHUD?.dispose();
+    this.frontierHUD=undefined;
+    this.root.classList.remove('wild');
     this.root.classList.remove('hunting');
     this.command.watch.close();
     this.command.selVehicle=null;
@@ -917,6 +940,8 @@ export class UI {
     this.highlights.clear();
     this.root.classList.toggle('hunting',!!m.hunt);
     if(m.hunt)this.huntHUD=new HuntHUD();
+    this.root.classList.toggle('wild',!!m.frontier);
+    if(m.frontier)this.frontierHUD=new FrontierHUD();
     this.m = m;
     const pt = m.player.team;
     // the interface takes on the player's faction colour for its headers
@@ -949,6 +974,7 @@ export class UI {
     const bc = m.battle;
     $('depMode').textContent = m.opts.training ? 'TRAINING GROUND · NO TICKETS' : `${MODES[bc.mode].name.toUpperCase()} · ${bc.teamSize} V ${bc.teamSize} · ${DIFFICULTY[bc.difficulty].name.toUpperCase()} · ${bc.time.toUpperCase()}, ${(bc.weather==='rain'&&MAP.weather.precip==='snow'?'SNOW':bc.weather.toUpperCase())}`;
     if(m.hunt)$('depMode').textContent='BEAST HUNT · '+BEASTS[m.hunt.id].name.toUpperCase();
+    if(m.frontier)$('depMode').textContent=OPERATIONS[m.frontier.order.mode].name.toUpperCase()+' · '+THREATS[m.frontier.order.difficulty]+' · Extracted value';
     this.fxMarks = [];
     for (let i = 0; i < 14; i++) { const el = document.createElement('div'); el.className = 'mk fx'; el.style.display = 'none'; mk.appendChild(el); this.fxMarks.push(el); }
 
@@ -1158,7 +1184,7 @@ export class UI {
     const pt = m.player.team;
     const table = (team: number) => {
       const rows = [...m.teams[team]].sort((a, b) => b.score - a.score).slice(0, limit);
-      return `<div class="panel sb"><h4 style="color:${team === pt ? COL.friend : COL.enemy}"><span>${factionName(TEAMS[team].faction).toUpperCase()}</span><span>${m.opts.training ? '∞' : Math.ceil(m.tickets[team])}</span></h4>
+      return `<div class="panel sb"><h4 style="color:${team === pt ? COL.friend : COL.enemy}"><span>${factionName(TEAMS[team].faction).toUpperCase()}</span><span>${m.opts.training ? '∞' : Math.ceil((m.frontier?.scores??m.tickets)[team])}</span></h4>
         <table><tr><th>Soldier</th><th>Class</th><th>K</th><th>D</th><th>Score</th></tr>${rows.map((s) => `<tr class="${s.isPlayer ? 'me' : ''} ${s.state === 'dead' ? 'dead' : ''}"><td>${esc(s.name)}</td><td>${CLASSES[s.cls].icon} ${CLASSES[s.cls].name}</td><td>${s.kills}</td><td>${s.deaths}</td><td>${Math.round(s.score)}</td></tr>`).join('')}</table></div>`;
     };
     setHTML(el, table(pt) + table(1 - pt));
@@ -1169,7 +1195,7 @@ export class UI {
   frame(dt: number) {
     const g = this.game, m = this.m;
     if(m&&g.state==='results'&&this.modalKind==='highlights')this.highlights.draw($('modalBox'),g.mapBase,dt);
-    if(m&&g.match===m&&!m.hunt&&!m.opts.training&&!g.bench&&!g.testing&&(g.state==='playing'||g.state==='command'||g.state==='deploy'))this.highlights.record(m);
+    if(m&&g.match===m&&!m.hunt&&!m.frontier&&!m.opts.training&&!g.bench&&!g.testing&&(g.state==='playing'||g.state==='command'||g.state==='deploy'))this.highlights.record(m);
     if (!m) return;
     this.slow -= dt;
     const slow = this.slow <= 0;
@@ -1200,19 +1226,19 @@ export class UI {
     this.updatePerspective();
     const g = this.game, p = m.player, pt = p.team;
     const started = g.teamLocked;
-    setHTML($('depScore'), m.opts.training ? '<span class="t">TRAINING</span>' : `<span class="f">${TEAMS[pt].short} <b>${Math.ceil(m.tickets[pt])}</b></span><span class="t">${fmtTime(m.duration - m.time)}</span><span class="e"><b>${Math.ceil(m.tickets[1 - pt])}</b> ${TEAMS[1 - pt].short}</span>`);
+    setHTML($('depScore'), m.opts.training ? '<span class="t">TRAINING</span>' : `<span class="f">${TEAMS[pt].short} <b>${Math.ceil((m.frontier?.scores??m.tickets)[pt])}</b></span><span class="t">${fmtTime(m.duration - m.time)}</span><span class="e"><b>${Math.ceil((m.frontier?.scores??m.tickets)[1 - pt])}</b> ${TEAMS[1 - pt].short}</span>`);
     setHTML($('factions'), TEAMS.map((t) => `<button class="card ${g.choice.team === t.id ? 'sel' : ''}" data-act="team" data-v="${t.id}" ${started && g.choice.team !== t.id ? 'disabled' : ''}><span class="swatch" style="background:${t.css}"></span>${insigniaSvg(t, 22)}<span><b>${factionName(t.faction)}</b><i>${t.motto}</i></span>${started && g.choice.team !== t.id ? '<span class="tag">Locked</span>' : ''}</button>`).join(''));
     setHTML($('classes'), this.classCards(), fillPortraits);
     const c = CLASSES[g.choice.cls];
     const fixed=m.opts.training||!!g.testing,kit=fixed?kitFor(c.id,null):savedKit(c.id);
     $('kitOpen').hidden=fixed;
     setText($('kitOpen'),'Kit · '+kit.title);
-    setHTML($('classInfo'), `${classMovement(c.id)}${esc(kit.id==='standard'?c.desc:kit.description)}<div class="perk">${esc(c.perk)}</div><div class="load">${kitSlots(kit,!!m.hunt).map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
+    setHTML($('classInfo'), `${classMovement(c.id)}${esc(kit.id==='standard'?c.desc:kit.description)}<div class="perk">${esc(c.perk)}</div><div class="load">${kitSlots(kit,!!(m.hunt||m.frontier)).map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
     const pts = m.spawnPoints(pt,true);
     if (!pts.some((q) => q.key === g.choice.spawn && q.ok)) g.choice.spawn = (pts.find((q) => q.ok) ?? pts[0]).key;
     setHTML($('spawns'), pts.map((q) => `<button class="card ${q.ok ? 'ok' : 'bad'} ${g.choice.spawn === q.key ? 'sel' : ''}" data-act="spawn" data-v="${q.key}" ${q.ok ? '' : 'disabled'}><span class="ico">${q.kind === 'hq' ? 'HQ' : q.kind === 'rally' ? 'RP' : q.kind === 'fob' ? 'OP' : m.objectives[q.obj].def.id}</span><span><b>${esc(q.name)}</b><i>${esc(q.note)}</i></span><span class="tag">${q.ok ? 'Ready' : q.kind === 'fob' ? 'Unavailable' : 'Contested'}</span></button>`).join(''));
     setText($('depSquadH'), 'Squad ' + m.squadName(pt, m.player.squad));
-    $('cmdBtn').classList.toggle('hidden', m.opts.training);
+    $('cmdBtn').classList.toggle('hidden', m.opts.training||!!m.frontier);
     $('depPlan').classList.toggle('hidden', m.opts.training || !p.spawnCount);
     setHTML($('depSquad'), m.squad.map((s) => `<div class="sq-row">${classPortrait(s.isPlayer ? g.choice.cls : s.cls)}<span>${esc(s.name)}</span><span class="st">${s.isPlayer ? 'Awaiting deployment' : s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state] : s.state === 'down' ? 'Incapacitated' : 'Redeploying'}</span></div>`).join(''), fillPortraits);
     const btn = $<HTMLButtonElement>('deployBtn');
@@ -1374,6 +1400,7 @@ export class UI {
     for (const f of m.fobs) if (f.team === p.team && f !== pc.build.site)
       fx(f.x, f.y + 4.6, f.z, `OP · ${Math.floor(f.supplies)} SUPPLIES`, COL.friend);
     for (const q of m.points()) fx(q.x, q.y, q.z, q.label.toUpperCase(), COL.amber);
+    this.frontierHUD?.markers(m,fx);
     // contacts and positions the team has reported: a different shape for each kind, so colour is never the only cue
     {
       const mine = m.marks.filter((q) => q.team === p.team && q.kind !== 'order' && q.kind !== 'note');
@@ -1423,10 +1450,16 @@ export class UI {
   private slowHud(m: Match) {
     const g = this.game, p = m.player, pt = p.team, pc = g.pc!;
     this.huntHUD?.draw(m,pc.yaw);
+    this.frontierHUD?.draw(m,pc.yaw,this.mapOpen);
     const tr = m.opts.training;
     setText($('tkF'), tr || m.unlimited[pt] ? '∞' : String(Math.ceil(m.tickets[pt]))); setText($('tkE'), tr || m.unlimited[1 - pt] ? '∞' : String(Math.ceil(m.tickets[1 - pt])));
     this.modeLine(m);
     $('tkFb').style.width = clamp(m.tickets[pt] / m.ticketsStart, 0, 1) * 100 + '%'; $('tkEb').style.width = clamp(m.tickets[1 - pt] / m.ticketsStart, 0, 1) * 100 + '%';
+    if(m.frontier){
+      const scores=m.frontier.scores,total=Math.max(1,scores[0]+scores[1]);
+      setText($('tkF'),String(scores[pt]));setText($('tkE'),String(scores[1-pt]));
+      $('tkFb').style.width=(100*scores[pt]/total)+'%';$('tkEb').style.width=(100*scores[1-pt]/total)+'%';
+    }
     setText($('timer'), tr ? 'TRAINING' : Number.isFinite(m.duration) ? fmtTime(m.duration - m.time) : fmtTime(m.time));
     let zone = -1;
     for (let i = 0; i < m.objectives.length; i++) {
@@ -1610,6 +1643,7 @@ export class UI {
       drawMark(ctx, q.kind, x, y, 1, q.kind === 'ping' ? COL.amber : COL.enemy, 1 - Math.max(0, (t - q.t0) / q.life - 0.7) / 0.3);
     }
     if(m.hunt)huntPin(ctx,clamp(X(m.hunt.pos.x),10,S-10),clamp(Z(m.hunt.pos.z),10,S-10),1,m.hunt.state==='fallen');
+    if(m.frontier)frontierPins(ctx,m,X,Z,1,true);
     ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(-this.game.pc!.yaw);
     ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 46, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0a0e12'; ctx.lineWidth = 1;

@@ -3,6 +3,9 @@ import { CAMP, siteObstacle } from './BuildSites';
 import { arsenalItem } from '../core/Arsenal';
 import type { BeastId } from '../core/Hunts';
 import { BeastEncounter, huntRules } from './BeastEncounter';
+import { Frontier } from './Frontier';
+import { frontierRules, type FrontierOrder } from './FrontierRules';
+import type { Upgrades } from '../core/FrontierLedger';
 import { FieldCommand } from './FieldCommand';
 import { ScenarioRunner, type Scenario } from './Scenario';
 import { bgFor, battlegroupSpawns, type Battlegroup } from './Battlegroups';
@@ -28,7 +31,7 @@ import { DynamicWorld, type Door, type Pane, type Section } from '../world/Dynam
 import { BattleEvents } from './Events';
 import { scaleFor, scaleVehicles, type ScalePlan } from './Scale';
 
-export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; hunt?: BeastId; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
+export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; hunt?: BeastId; frontier?:FrontierOrder; bonus?:Upgrades; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
 export interface Objective {
   search?:[number,number];
   crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
@@ -103,6 +106,7 @@ export class Match {
   /** the scenario being played, if any */
   scenario: ScenarioRunner | null = null;
   readonly hunt: BeastEncounter | null = null;
+  readonly frontier: Frontier | null = null;
   /** Set only by the player's local Beast Hunt session. */
   provisions?: {armor:boolean;meal:string|null};
   /** route seed (Random Advance and Secure) */
@@ -205,7 +209,8 @@ export class Match {
     // only a random route draws a number, so other modes keep the same random stream as before
     this.seed = bc.seed && bc.seed > 0 ? Math.floor(bc.seed) : (bc.mode === 'raas' || bc.mode==='caches') ? 1 + Math.floor(Math.random() * 99999) : 0;
     const mode = opts.training ? 'conquest' : bc.mode;
-    this.mode = hunt ? huntRules : RULES[mode] ?? RULES.conquest;
+    const frontier = hunt || opts.training || sc ? undefined : opts.frontier;
+    this.mode = hunt ? huntRules : frontier ? frontierRules : RULES[mode] ?? RULES.conquest;
     let objList = this.mode.objectives(this);
     if (layer?.objectives && !opts.training) {
       const keep = objList.filter((o) => layer.objectives!.includes(o.defIdx));
@@ -266,7 +271,8 @@ export class Match {
       this.unlimited[opts.playerTeam] = true;
     } else if (!opts.training) {
       this.commanders = [new Commander(this, 0), new Commander(this, 1)];
-      if (bc.events && layer?.events !== false) this.events = new BattleEvents(this);
+      if (frontier) this.frontier = new Frontier(this,frontier,opts.bonus);
+      else if (bc.events && layer?.events !== false) this.events = new BattleEvents(this);
     }
     if (opts.training) { this.duration = Infinity; }
     else this.mode.setup?.(this);
@@ -518,7 +524,7 @@ export class Match {
     s.reviveProg = 0; s.reviver = null; s.aid=''; s.treatmentAt=-1; this.tasks.release(s,this.time);
     s.dragging = null; s.carrying = false; s.draggedBy = null;
     s.lastHurtT = -99;
-    s.equip(!!this.hunt);
+    s.equip(!!this.hunt || !!this.frontier);
     s.swimming = s.showBody = s.airborne = s.vaulting = false;
     s.gestureUntil = s.tagReady = s.taggedFor = s.speed = s.walkPhase = 0;
     s.gait = new Gait();
@@ -596,6 +602,7 @@ export class Match {
       if (tv < r.t) { r.t = tv; r.type = 'vehicle'; r.vehicle = v; r.soldier = null; r.mat = 2; r.nx = _hit.nx; r.ny = _hit.ny; r.nz = _hit.nz; }
     }
     this.hunt?.trace(r,ox,oy,oz,dx,dy,dz);
+    this.frontier?.wild.trace(r,ox,oy,oz,dx,dy,dz);
     return r;
   }
 
@@ -670,6 +677,7 @@ export class Match {
   /** The player leaves the field for the command post: no death, no ticket, and the squad goes back under the commander. */
   withdraw(p: Soldier): string {
     if (this.hunt) return 'Stay with your hunting party';
+    if (this.frontier) return 'Use the tactical map to give orders while in the field';
     if (p.state === 'down') return 'You cannot take command while incapacitated';
     if (p.state === 'alive') {
       if (this.time - p.lastHurtT < 5) return 'You cannot take command while under fire';
@@ -1033,9 +1041,9 @@ export class Match {
     const ex = ox + dx * r.t, ey = oy + dy * r.t, ez = oz + dz * r.t;
     let dmg = def.dmg;
     if (r.t > def.range) dmg *= Math.max(0.45, 1 - (r.t - def.range) / 180);
-    if (r.type === 'beast' && item?.family === 'hunt' && this.hunt && !this.over) {
+    if (r.type === 'beast' && item?.family === 'hunt' && !this.over) {
       const gift = item.variant % 3;
-      if (gift === 0 && this.hunt.armor[r.part] > 0) dmg *= 1.3;
+      if (gift === 0 && (this.hunt ? this.hunt.armor[r.part] > 0 : this.frontier?.wild.plated(r.part))) dmg *= 1.3;
       if (gift === 1) s.hp = Math.min(100, s.hp + 3);
       if (gift === 2) {
         s.stamina = Math.min(1, s.stamina + .12);
@@ -1051,7 +1059,7 @@ export class Match {
   }
 
   private impact(s: Soldier, r: TraceResult, dmg: number, head: boolean) {
-    if (r.type === 'beast') this.hunt!.hit(s, dmg, r.part);
+    if (r.type === 'beast') (this.hunt ?? this.frontier?.wild)?.hit(s, dmg, r.part);
     else if (r.type === 'soldier') this.hitSoldier(s, r.soldier!, dmg, head);
     else if (r.type === 'vehicle') {
       const v = r.vehicle!;
@@ -1097,6 +1105,7 @@ export class Match {
   /** A pulse ripples to nearby characters once. It never stacks with the direct hit. */
   private pulse(s: Soldier, direct: TraceResult, x: number, y: number, z: number, dmg: number) {
     if (direct.type !== 'beast') this.hunt?.blast(s, x, y, z, pulseRadius, dmg);
+    this.frontier?.wild.blast(s,x,y,z,pulseRadius,dmg,direct.type==='beast'?direct.part:undefined);
     for (const target of this.soldiers) {
       if (target === s || target === direct.soldier || target.state !== 'alive' || target.vehicle ||
           (s.team === target.team && !this.battle.friendlyFire)) continue;
@@ -1307,7 +1316,7 @@ export class Match {
   }
 
   explode(x: number, y: number, z: number, radius: number, dmg: number, owner: Soldier | null, weapon: string, selfDamage = true) {
-    if (owner) this.hunt?.blast(owner,x,y,z,radius,dmg);
+    if (owner) (this.hunt ?? this.frontier?.wild)?.blast(owner,x,y,z,radius,dmg);
     this.ev.emit('explosion', { x, y, z, r: radius, big: radius > 6 });
     for (const s of this.soldiers) {
       if (s.state === 'dead' || s.vehicle) continue;
@@ -1583,7 +1592,7 @@ export class Match {
     return s===t || this.reachableSupply(s,t.pos.x,t.pos.y,t.pos.z,4.5)<Infinity;
   }
 
-  private reachableSupply(s: Soldier, x:number, y:number, z:number, limit:number) {
+  reachableSupply(s: Soldier, x:number, y:number, z:number, limit:number) {
     const dx=x-s.pos.x, dy=y-s.pos.y, dz=z-s.pos.z;
     const d=Math.hypot(dx,dy,dz);
     if (d>limit || Math.abs(dy)>1.5) return Infinity;
@@ -2263,7 +2272,7 @@ export class Match {
     if (!v.occupied && !v.walker && !v.convoy && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > 30 &&
         !v.tow && !this.tasks.owner(v) && this.player.dist2(v) > 70 * 70 && !this.vehicles.some(rig=>rig.tow===v) && !(v.type === 'truck' && v.cargo > 0 && this.player.team === v.team && this.fobNear(v.team, v.pos.x, v.pos.z, 35))) {
       v.idleT += dt;
-      if (v.idleT > 120) { v.reset(); v.team = v.home.team; v.pos.y = this.homeY(v); this.ev.emit('vehicleRespawn', v); return; }
+      if (v.idleT > 120) { this.frontier?.spill(v); v.reset(); v.team = v.home.team; v.pos.y = this.homeY(v); this.ev.emit('vehicleRespawn', v); return; }
     } else v.idleT = 0;
     v.doorT = Math.max(0, v.doorT - dt);
     v.hornT = Math.max(0, v.hornT - dt);

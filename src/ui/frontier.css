@@ -1,0 +1,96 @@
+#ui #modalBox[data-page=frontier],#ui #results.wfReport .wfBook{
+  display:block;width:min(945px,95vw);max-height:94dvh;height:auto;overflow:auto;padding:0;
+  border:1px solid #b99961;border-radius:5px;background:#15211f;box-shadow:0 24px 110px #070a09bf;
+  scrollbar-width:thin;scrollbar-color:#ae8c59 #15211f
+}
+#ui #results.wfReport{justify-content:center;padding:0}
+#ui .wfBook{
+  --edge:#e7bd7338;--gold:#f7cf8b;color:#fff0d5;text-align:left;letter-spacing:normal;
+  background:linear-gradient(115deg,#25312d,#171e1b 78%);font:15px/1.44 "Segoe UI",sans-serif;
+}
+#ui .wfBook header{isolation:isolate;position:relative;overflow:hidden;background:#131c19;border-bottom:1px solid var(--edge)}
+#ui .wfArt{position:absolute;z-index:-2;top:0;right:0;width:64%;height:100%}
+#ui .wfBook header:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#131c19 38%,transparent 76%),linear-gradient(transparent 70%,#0d141044)}
+#ui .wfBook header>div{width:52%;padding:30px 0 30px 34px}
+#ui .wfBook h2{display:block;margin:5px 0 7px;font:normal clamp(32px,4vw,52px)/1.1 Georgia,serif;color:#fff1d2;letter-spacing:-.02em}
+#ui .wfBook small{display:block;font:700 11px/1.4 "Segoe UI",sans-serif;letter-spacing:.15em;color:var(--gold);text-transform:uppercase;margin:0 0 5px}
+#ui .wfBook p{margin:0;color:#d0cbbb;font:inherit;letter-spacing:normal}
+#ui .wfBook button,#ui .wfBook select{
+  border:1px solid var(--edge);padding:10px 13px;color:#f7ead0;border-radius:3px;cursor:pointer;
+  background:#121a18;letter-spacing:.012em;font:600 14px/1.4 "Segoe UI",sans-serif;min-height:40px
+}
+#ui .wfBook select{width:100%;color-scheme:dark;padding:7px 10px}
+#ui .wfBook button:is(:hover,:focus-visible),#ui .wfBook select:is(:hover,:focus-visible){border-color:var(--gold);filter:brightness(1.18)}
+#ui .wfBook .wfClose{position:absolute;right:14px;top:14px;border-radius:50%;font-size:24px;padding:0;width:40px;background:#0b1615d1}
+#ui .wfPlan{display:grid;grid-template-columns:1.47fr 1fr;gap:32px;padding:26px 34px}
+#ui .wfOptions{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#ui .wfOptions label{min-width:0}
+#ui .wfThreat{grid-column:1/-1}
+#ui .wfThreat>div{display:flex;gap:4px}
+#ui .wfThreat button{flex:1;padding:6px;min-height:34px;font:600 15px Georgia,serif}
+#ui .wfThreat p{margin-top:6px;font-size:13px}
+#ui .wfBook .wfGo,#ui .wfThreat button[aria-pressed=true]{
+  background:linear-gradient(120deg,#ffdfa0,#e3ad58);border-color:#ffd994;color:#251b0d;box-shadow:inset 0 0 0 2px #4c361d24
+}
+#ui .wfBook aside{border-left:1px solid var(--edge);padding-left:26px;align-self:center}
+#ui .wfBook aside p{margin-top:15px;font-size:14px}
+#ui .wfBook aside label{display:block;margin-top:18px}
+#ui .wfBook aside b{display:block;color:#fff1cd;font-size:15px;margin-bottom:2px}
+#ui .wfBook footer{display:flex;gap:8px;align-items:center;border-top:1px solid var(--edge);padding:18px 34px;background:#131a18}
+#ui .wfBook .wfGo{margin-left:auto;min-width:190px;font-size:17px}
+#ui .wfLoot{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}
+#ui .wfLoot>span{padding:5px 8px;background:#111816;border-left:3px solid var(--ink);font-size:13px}
+#ui .wfRow{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--edge);color:var(--gold)}
+#ui #wfHud,#wfWarning{font:600 14px/1.42 "Segoe UI",sans-serif;color:#fff2d0;text-shadow:0 1px 3px #000;pointer-events:none}
+#ui #wfHud{top:217px;left:var(--safe);min-width:192px;padding:8px 12px;letter-spacing:.015em;
+  background:linear-gradient(100deg,#0b1918ee,#122120b8);border-left:2px solid #f5c468}
+#ui #wfHud>div:first-child{color:#f6d388;font-size:12px}
+#ui #wfHud.evac>div:first-child{color:#ffac7a}
+#ui #wfHud>div:last-of-type{color:#aff5d0}
+#ui #wfHud>i{position:absolute;left:0;bottom:0;height:3px;background:#8dffd1}
+#ui #wfWarning{top:126px;left:50%;transform:translateX(-50%);padding:5px 14px;background:#171c19e3;color:#ffdfa8;border-bottom:2px solid #df9653}
+#ui #wfWarning.alert{background:#852f1ae8;color:white}
+#wfWarning:empty{display:none}
+#ui.wild #hud .tick-row{gap:12px}
+#ui.wild #objs:before{content:'EXTRACTED';font-weight:700;font-size:11px;color:#ffe3a7;letter-spacing:.1em}
+#ui.wild #hud .tick .bar{width:72px}
+#ui.wild #hud .mk.fx{background:#0a171ad1;padding:3px 6px;border-radius:2px}
+#ui.wild #mapOverlay aside{max-height:88dvh;overflow:auto}
+#ui.wild #mapOverlay aside>p:first-of-type{display:none}
+#ui #wfBoard{color:#f7dfb5;font:14px/1.55 "Segoe UI",sans-serif;margin-bottom:8px}
+#ui #wfBoard strong{color:#90f6ce}
+@media(max-width:800px),(max-height:650px){
+  #ui .wfPlan{gap:16px;padding:15px 20px;grid-template-columns:1.35fr 1fr}
+  #ui .wfBook aside{padding-left:16px}
+  #ui .wfOptions{gap:9px}
+  #ui .wfBook aside p{margin-top:6px;font-size:13px}
+  #ui .wfBook header>div{padding:15px 0 15px 20px;width:58%}
+  #ui .wfBook header p{font-size:13px}
+  #ui .wfBook footer{position:sticky;bottom:0;padding:10px 16px;gap:5px;flex-wrap:wrap}
+  #ui .wfBook footer button{padding:6px 9px;min-width:0;font-size:13px}
+  #ui #wfHud{top:155px;min-width:auto;font-size:12px}
+  #ui #wfHud>div:first-child{font-size:11px}
+  #ui #wfWarning{top:85px;font-size:11px}
+}
+.touch #ui #wfHud{top:calc(var(--t) + 10px);left:calc(var(--l) + 104px);min-width:0;font-size:10.5px;padding:4px 6px}
+.touch #ui #wfHud>div:first-child{font-size:10px}
+.touch #ui #wfWarning{top:calc(var(--t) + 51px);font-size:11px;padding:2px 5px}
+.touch #ui.wild #objs:before{font-size:9px}
+@media(max-width:740px){
+  #ui .wfBook .wfArt{width:54%}
+  #ui .wfBook header:before{background:linear-gradient(90deg,#131c19 48%,transparent)}
+}
+.touch #ui.wild #wfHud{left:calc(var(--l) + var(--map) + 5px);top:calc(var(--t) + 48px)}
+@media(max-width:660px){
+  .touch #ui.wild #wfHud{font-size:10px;top:calc(var(--t) + 45px);max-width:130px}
+  .touch #ui.wild #wfHud>div:first-child{display:none}
+  .touch #ui #wfWarning{max-width:34vw;text-align:center}
+}
+@media(max-width:625px){
+  #ui .wfPlan{display:block}
+  #ui .wfBook aside{border:0;padding:18px 0 0}
+  #ui .wfBook header>div{width:69%}
+  #ui .wfBook header:before{background:linear-gradient(90deg,#131c19 42%,#131c19ac 66%,transparent)}
+  #ui .wfOptions select{font-size:12px;padding:5px}
+  #ui .wfBook .wfGo{flex:1 0 100%}
+}

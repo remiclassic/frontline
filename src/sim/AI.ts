@@ -223,6 +223,13 @@ export class AISystem {
   private tryMount(s: Soldier, b: AIBrain) {
     const m = this.m, t = m.time;
     if (m.opts.training) return;
+    if (m.frontier?.runners.has(s) && b.order==='none') {
+      // Keep the supply truck available to the commander. A light courier
+      // uses the same roads, boarding and recovery rules as other drivers.
+      const carrier=m.vehicles.find(v=>v.team===s.team && v.alive && !v.reserved && !v.occupied &&
+        v.type==='atv' && v.pos.distanceToSquared(s.pos)<65**2);
+      if(carrier && this.crew(s,carrier,-1))return;
+    }
     const cmd = m.commanders[s.team], er = cmd?.errand;
     if (er && !(s.team === m.player.team && s.squad === m.player.squad) && Math.hypot(er.truck.pos.x - s.pos.x, er.truck.pos.z - s.pos.z) < 90) { cmd.crewTruck(s, er.truck, er.job, er.tx, er.tz); if (s.vehicle) return; }
     if (cmd?.pendingCrew.length && !(s.team === m.player.team && s.squad === m.player.squad && !m.commanding)) {
@@ -799,6 +806,17 @@ export class AISystem {
       return;
     }
     if (v.variant==='recovery' && this.recover(s,v,a,dt)) return;
+    if(m.frontier && v.type==='atv' && !a.job) {
+      const {target,stop}=m.frontier.courier(s,v);
+      v.braking=stop || t<a.wait;
+      v.throttle=v.steerIn=0;
+      if(!v.braking&&!this.driveTo(v,a,target.x,target.z,dt)){
+        this.dismount(v,true);
+        v.noBoardT=t+12;
+        b.thinkT=0;
+      }
+      return;
+    }
     if(a.job==='supply'){this.supplyRun(s,v,a,dt);return;}
     if (a.job) {
       // A builder must dismount before the actual site validation and transfer.
@@ -1206,6 +1224,13 @@ export class AISystem {
     const helping = b.assist && t < b.assistT && b.assist.state !== 'dead';
     if (!helping) b.assist = null;
     const regroup = b.order === 'regroup' && m.player.state !== 'dead';
+    if(m.frontier && b.order==='none' && !helping &&
+        (!b.seen || !b.target || s.dist2(b.target)>(m.frontier.load(s)?16:48)**2)) {
+      const target=m.frontier.destination(s);
+      b.gx=target.x;b.gz=target.z;
+      b.state=s.pos.distanceToSquared(target)<2.4**2?AIState.Idle:AIState.Move;
+      return;
+    }
     if (b.seen && b.target && !(regroup && s.dist2(b.target) > 20 * 20 && s.dist2(m.player) > 12 * 12)) {
       if (b.state === AIState.SeekCover && t < b.coverT) return;
       if (t - s.lastHurtT < 1.3 && Math.random() < 0.4 && this.findCover(s, b, b.target.pos.x, b.target.pos.z)) {
@@ -1436,7 +1461,7 @@ export class AISystem {
         if (!this.steer(s, b, b.gx, b.gz, 1.5)) speed = 6.4;
         // squad cohesion: whoever runs ahead of the squad leader eases off so the group arrives together
         const ld = m.commanders[s.team]?.leaders[s.squad];
-        if (speed > 3 && ld && ld !== s && ld.state === 'alive' && !ld.vehicle && ld.ai && ld.ai.goal === b.goal && b.trait !== 'lone') {
+        if (!m.frontier && speed > 3 && ld && ld !== s && ld.state === 'alive' && !ld.vehicle && ld.ai && ld.ai.goal === b.goal && b.trait !== 'lone') {
           const mine = Math.hypot(b.gx - s.pos.x, b.gz - s.pos.z), his = Math.hypot(b.gx - ld.pos.x, b.gz - ld.pos.z);
           if (mine < his - 22 && mine > 40) speed = 2.6;
         }
@@ -1702,6 +1727,7 @@ export class AISystem {
     if (s.prone) s.crouch = false;
 
     // --- facing + fire
+    if (m.frontier?.wild.assist(s,dt)) { s.sprinting=false;return; }
     if (tg && face && b.seen && (b.state === AIState.Attack || b.state === AIState.SeekCover || b.state === AIState.Retreat)) {
       const ty = tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + (tg.prone ? 0.25 : tg.crouch ? 0.75 : 1.15);
       const dx = tg.pos.x - s.pos.x, dz = tg.pos.z - s.pos.z, dy = ty - (s.pos.y + s.eye);

@@ -21,6 +21,9 @@
 #warcamp #wc-me{display:block;background:linear-gradient(90deg,#111717ed,#14161175);border:none;border-left:2px solid var(--gold);min-width:13em;border-radius:0}
 #wc-me b{font:normal 1.55em Georgia,serif}
 #warcamp .wc-bar button{height:3.6em;letter-spacing:.04em}
+#warcamp .wc-bar #wc-frontier{background:linear-gradient(120deg,#77412bf5,#43251ef5);border-color:#ecbb74d6;color:#ffe2af}
+@media(max-width:980px){#warcamp .wc-bar button svg{display:none}#warcamp .wc-bar small{display:none}}
+@media(max-width:805px){#warcamp .wc-bar #wc-frontier{position:fixed;right:var(--gap);bottom:calc(var(--gap) + 3.7em)}}
 #warcamp .wc-bar #wc-hunts{background:linear-gradient(120deg,#22483bf5,#142f26f5);color:#ffde9f;border-color:#dda64c9c}
 #warcamp .wc-bar #wc-hunts:hover{border-color:var(--gold);filter:brightness(1.19)}
 #warcamp .wc-bar #wc-craft{background:linear-gradient(120deg,#653a25f5,#452819f5);color:#ffe1a9;border-color:#dda64caa}

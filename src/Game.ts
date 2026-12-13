@@ -63,6 +63,9 @@ import { Warcamp } from './warcamp/Warcamp';
 import { available, hunterLook, loadHunter, type BeastId } from './core/Hunts';
 import { type Commission } from './core/Migration';
 import { HuntSession, huntingGround, type HuntOrder } from './HuntSession';
+import { FrontierSession } from './FrontierSession';
+import { frontierBattle, type FrontierOrder } from './sim/FrontierRules';
+import { frontierBonus } from './core/FrontierSave';
 import type { HuntTab } from './ui/HuntsUI';
 
 export type GameState = 'loading' | 'menu' | 'deploy' | 'command' | 'playing' | 'paused' | 'results' | 'editor';
@@ -332,6 +335,7 @@ export class Game {
   private skyVisibility = 1;
   private advanceSun(dt:number) {
     const m=this.match;
+    if(m?.frontier?.order.mode==='night')return;
     if(!m || m.over || this.training || this.bench || m.scenario || !this.settings.data.dayCycle) return;
     this.hour=(this.hour+dt*24/(dayMinutes*60))%24;
     this.gr.setEnvironment(this.wxTime,this.wx,MAP.lighting,MAP.weather.precip,true,this.hour);
@@ -739,6 +743,16 @@ export class Game {
   private huntSession?:HuntSession;
   private huntOrder?:HuntOrder;
   private beforeHunt?:Game['choice'];
+  private frontierSession?:FrontierSession;
+  private frontierOrder?:FrontierOrder;
+  startFrontier(order:FrontierOrder,cls=this.choice.cls){
+    if(this.state!=='menu'&&this.state!=='results')return;
+    this.ui.closeModal();
+    this.beforeHunt??={...this.choice};
+    this.choice={team:order.team,cls,spawn:'hq'};
+    this.autoDeploy=true;
+    this.startMatch(false,false,frontierBattle(order),null,null,null,undefined,{...order});
+  }
   openHunts(tab:HuntTab='contracts',commission?:Commission,id?:BeastId) {
     if(this.state!=='menu')return;
     this.ui.hunts.open(this,tab,commission,id);
@@ -752,8 +766,9 @@ export class Game {
     this.startMatch(false,false,huntingGround(id),null,null,null,{id,commission});
   }
   realmSaved=false;
-  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null,hunt?:HuntOrder) {
+  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null,hunt?:HuntOrder,frontier?:FrontierOrder) {
     this.leaveCamp();
+    this.frontierOrder=frontier;
     this.huntOrder=hunt;
     this.rotation=rotation;
     this.expedition=expedition;
@@ -779,8 +794,8 @@ export class Game {
       if (def) {
         const l = pickLayer(def, this.active.layer, this.active.mode);
         this.active.layer = l.id; swap = !!l.swap;
-        if (!expedition && !hunt && l.time) this.active.time = l.time;
-        if (!expedition && !hunt && l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
+        if (!expedition && !hunt && !frontier && l.time) this.active.time = l.time;
+        if (!expedition && !hunt && !frontier && l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
       }
     }
     const go = async (staged: boolean) => {
@@ -789,7 +804,13 @@ export class Game {
       this.state = 'deploy';
       this.ui.screen('deploy');
       this.ui.hud(false);
-      if (this.autoDeploy) { this.autoDeploy = false; this.deploy(); if (this.training && this.pendingDrill) { const d = this.pendingDrill; this.pendingDrill = ''; this.beginDrill(drillById(d)); } if (!hunt && !this.training && !this.input.windowed && (this.state as string) === 'playing') this.ui.toast('Quick Play', 'Follow the objective markers. Esc pauses.', 'f'); }
+      if (this.autoDeploy) {
+        this.autoDeploy=false;
+        this.deploy();
+        if(this.training && this.pendingDrill){const d=this.pendingDrill;this.pendingDrill='';this.beginDrill(drillById(d));}
+        if(frontier)this.ui.toast('Wild Frontiers','Collect gold diamonds · Return to a green pad','f');
+        else if(!hunt&&!this.training&&!this.input.windowed&&(this.state as string)==='playing')this.ui.toast('Quick Play','Follow the objective markers. Esc pauses.','f');
+      }
     };
     // switching battlefield takes a moment: show the loading screen for one frame first
     if ((expedition || want !== this.mapId || swap !== this.mapSwapped || factionKey() !== this.mapFactions) && !this.input.fakeLock) { this.state = 'loading'; this.ui.busy('Preparing ' + (this.resolveMap(want)?.name ?? 'battlefield')); setTimeout(() => void go(true), 40); }
@@ -797,6 +818,8 @@ export class Game {
   }
 
   private disposeMatch() {
+    this.frontierSession?.dispose();
+    this.frontierSession=undefined;
     this.huntSession?.view.dispose();
     this.huntSession=undefined;
     this.cinema?.close();
@@ -814,7 +837,8 @@ export class Game {
 
   private createMatch() {
     this.disposeMatch();
-    const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario, hunt:this.huntOrder?.id }, this.world.vehicleSpawns, this.world.dyn);
+    const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario, hunt:this.huntOrder?.id,
+      frontier:this.frontierOrder,bonus:this.frontierOrder?frontierBonus():undefined }, this.world.vehicleSpawns, this.world.dyn);
     if(this.expedition){
       const e=this.expedition;
       applyReinforcements(m,e);
@@ -832,6 +856,7 @@ export class Game {
     const look=hunterLook(this.career.data.look);
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, look);
     if(m.hunt&&this.huntOrder)this.huntSession=new HuntSession(this,m,this.huntOrder);
+    if(m.frontier)this.frontierSession=new FrontierSession(this,m);
     this.dynProps?.sync();
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
     m.ev.on('chart',()=>{ if (!this.ui.mapOpen) this.toggleMap(); });
@@ -870,21 +895,22 @@ export class Game {
     this.effects.bind(m);
     this.effects.playerMuzzle = (o) => (this.vm ? this.vm.muzzleWorld(o) : false);
     this.ui.bindMatch(m);
-    if(!m.hunt&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
+    if(!m.hunt&&!m.frontier&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
     this.bindAudio(m);
     this.deathT = 0; this.endT = 0;
     m.ev.on('dead', (e: { target: Soldier }) => { if (e.target.isPlayer) this.deathT = 1.6; });
     m.ev.on('matchEnd', () => {
       const won=m.winner===m.player.team;
-      this.endT=m.hunt?1.5:3;
+      this.endT=m.hunt||m.frontier?1.5:3;
       if(m.hunt)this.ui.toast('Beast Hunt', won?'Harvest secured':'Time expired',won?'f':'e');
+      else if(m.frontier)this.ui.toast(m.endReason,'Extracted value · '+m.frontier.scores[m.player.team],m.frontier.extracted?'f':'e');
       else this.ui.toast('Match over', won?'Victory':m.winner<0?'Draw':'Defeat',won?'f':'e');
       this.audio.matchEnd(won);
     });
   }
 
   get teamLocked() {
-    return !!(this.huntOrder || this.expedition || this.operation || this.match?.player.spawnCount ||
+    return !!(this.huntOrder || this.frontierOrder || this.expedition || this.operation || this.match?.player.spawnCount ||
       this.match?.scenario?.journey || this.scenario && loyalty.includes(this.scenario));
   }
   setTeam(t: number) {
@@ -1052,6 +1078,7 @@ export class Game {
     this.closePhoto();
     if(this.beforeHunt)this.choice=this.beforeHunt;
     this.beforeHunt=this.huntOrder=undefined;
+    this.frontierOrder=undefined;
     this.rotation=null;
     this.expedition=null;
     this.scenario=null;
@@ -1074,6 +1101,7 @@ export class Game {
     this.returnHome();
   }
   restart() {
+    if(this.frontierOrder)return this.startFrontier(this.frontierOrder);
     if(this.huntOrder)return this.startHunt(this.huntOrder.id,this.huntSession?.report?.won?undefined:this.huntOrder.commission);
     this.ui.setSpectate(false);
     if(this.testing)this.playtest(this.testing,this.testMode);
@@ -1381,7 +1409,9 @@ export class Game {
       pc.lookFrozen = ui.radialOpen || ui.mapOpen;
       const wantScore = inp.down('Tab') || !!this.touch?.scoreVisible;
       if (wantScore !== ui.scoreOpen) ui.setScoreboard(wantScore);
+      const s0=performance.now();
       m.update(dt);
+      simMs=performance.now()-s0;
       pc.update(dt);
       if(this.views)this.views.playerUsing=pc.using||pc.treatProg>0;
       if (p.vehicle && p.state === 'alive') { engine = !p.vehicle.parked; vspeed = p.vehicle.speed + (p.vehicle.throttle !== 0 ? 2 : 0); }
@@ -1440,9 +1470,10 @@ export class Game {
         const b = this.pc?.build;
         this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err);
       }
-      viewMs = performance.now() - v0;
       if(!this.cinema)this.dynProps?.update(dt);
       if(m?.hunt)this.huntSession?.view.update(m.over?0:dt);
+      if(m?.frontier)this.frontierSession?.view.update(dt);
+      viewMs = performance.now() - v0;
       this.access.update(raw, m, this.state === 'playing');
       if (m && this.vm && this.pc) { this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox'); this.vm.update(dt, this.pc, m); }
       if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody || this.pc?.build.open)) this.vm.root.visible = false;
@@ -1460,7 +1491,7 @@ export class Game {
     }
     const cue = this.ui.onAtlas ? 'atlas' : this.state==='menu'?'menu':this.state==='deploy'?'deploy':
       this.state==='results'&&m ? (m.winner<0?'field':m.winner===m.player.team?'win':'loss'):
-      this.state==='playing'&&m ? (m.player.suppress>.14 || engine?'active':'field'):
+      this.state==='playing'&&m ? (m.player.suppress>.14 || engine || m.frontier?.evac?'active':'field'):
       this.state==='command'?'active':'quiet';
     this.audio.update(dt,engine,vspeed,this.state==='playing'||this.state==='deploy',cue,m?.battle.mode==='siege',this.gr.snowing);
     if (this.world.blink) this.world.blink.visible = Math.sin(now * 0.004) > 0.2;
@@ -1518,6 +1549,16 @@ export class Game {
   private finishMatch(m: Match) {
     if(this.settled.has(m))return;
     this.settled.add(m);
+    if(m.frontier&&this.frontierSession){
+      this.state='results';
+      this.input.unlock();
+      this.ui.setMap(false);
+      this.ui.hud(false);
+      this.ui.clickHint(false);
+      this.ui.screen('none');
+      this.ui.frontiers.results(this,m,this.frontierSession.saved,this.frontierSession.campaign);
+      return;
+    }
     if(m.hunt&&this.huntSession?.report){
       this.state='results';
       this.input.unlock();

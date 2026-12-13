@@ -16,6 +16,12 @@
 #modalBox[data-page=realm] .realmStats,#modalBox[data-page=realm] .realmKey {margin:3px 0}
 #modalBox[data-page=realm] .realmSections {margin:3px 0}
 #modalBox[data-page=realm] .realmLedger .realmRow {margin:0}
+#modalBox[data-page=realm] .realmRelief {
+  border-left:3px solid #8edcbb;background:#183d31a8;padding:7px 10px;column-gap:14px;
+}
+#modalBox[data-page=realm] .realmRelief>small {flex:1 1 240px;line-height:1.35}
+#modalBox[data-page=realm] .realmRelief .btn {padding:7px 10px;letter-spacing:.03em;color:#bcf9dc}
+#modalBox[data-page=realm] .realmRelief .btn small {display:block;font-size:12px;letter-spacing:0;margin-top:4px}
 @media(min-height:561px){
   #modalBox[data-page=realm] {padding:16px 22px;gap:8px;max-height:95dvh}
   #modalBox[data-page=realm] > h2 {margin:0}

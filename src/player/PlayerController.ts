@@ -693,6 +693,19 @@ export class PlayerController {
     }
     // Face a parked vehicle to reboard it even when its cargo is on a pad.
     // Turning away leaves Use available for a nearby cache or evac call.
+    if(m.frontier && !s.dragging && !this.ladder && !this.treatProg && !inp.down('KeyK') &&
+       !(downMate&&(inp.down('KeyF')||inp.hit('KeyJ')))){
+      const facingVehicle=nearV&&(nearV.pos.x-s.pos.x)*fx+(nearV.pos.z-s.pos.z)*fz>.3;
+      if(!facingVehicle||m.frontier.gathering){
+        const prompt=m.frontier.interact(on&&inp.hit('KeyE'));
+        if(prompt){
+          const key=inp.touchMode?'E':inp.padActive?'Y':keyName(this.settings.data.binds.KeyE||'KeyE');
+          this.prompt=prompt.replace('[E]','['+key+']');
+          this.using=!!m.frontier.gathering;
+          return;
+        }
+      }
+    }
     // --- first aid: dress a wound (own, or a teammate's in front), hold the key until it is done
     let patient: Soldier | null = s.bleed ? s : null;
     if (!patient) for (const o of m.teams[s.team]) {

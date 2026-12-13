@@ -102,7 +102,7 @@ export class Warcamp {
     const d=this.hearth.data;
     text($('home'),d.wins>d.feasts?'Victory supper':'My company');
     $('home').classList.toggle('gold',d.wins>d.feasts);
-    this.homecoming.sync(d,BEAST_IDS.filter(id=>hunt.records[id].wins>0));
+    this.homecoming.sync(d,BEAST_IDS.filter(id=>hunt.records[id].wins>0),hunt.frontier?.trophy);
     this.residents.syncCompany(d);
   }
   private setupControls() {

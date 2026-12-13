@@ -36,6 +36,7 @@ export function hud(touch:boolean) {
             <ellipse cx="20.8" cy="10.6" rx="2.1" ry="3" transform="rotate(24 20.8 10.6)"/>
           </svg>Beast Hunts
         </button>
+        <button data-camp="modal:frontier" id="wc-frontier">${ICON.scenario}Wild Frontiers</button>
         ${button('command','Deploy',touch?'':'P','play',true)}
       </div>
     </div>
@@ -54,6 +55,7 @@ export function quick(g:Game) {
   return grid(
     button('play','Quick Play','Conquest · vs AI','play',true),
     button('command','War table','Modes & campaigns','campaign'),
+    button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),
     button('lodge','Beast Hunts','Huntsmaster’s Lodge','training'),
     button('works:craft','Crafting','Recipes & professions','custom'),
     button('works:gather','Gathering','Find natural resources','scenario'),
@@ -78,6 +80,7 @@ export function orders(g:Game) {
   return `<p>Solo battles with AI · Your next custom game is set to ${g.battle.mode}.</p>`+grid(
     button('play','Quick Play',`Conquest · ${g.recommended().teamSize} per side`,'play',true),
     button('modal:realm','Grand Campaign','Territories & objectives','campaign'),
+    button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),
     button('hunts:contracts','Beast Hunts','PvE · Hunting contracts','training'),
     button('hearth','My company','Roster & personal missions','record'),
     button('mode:conquest','Conquest','Green Valley','scenario'),
@@ -96,6 +99,7 @@ export function lodgePanel(h:Hunter,visiting:boolean){
   const record=`${mastery(h.xp).name} · ${h.xp} Hunter Mastery XP`;
   return grid(
     button('hunts:contracts','Hunting contracts',record,'training',true),
+    button('modal:frontier','Wild Frontiers','Expeditions, trophies & crafting','scenario'),
     button('hunts:bestiary','Bestiary','Field notes & research','howto'),
     button('hunts:forge','Blacksmith',h.equipped?BEASTS[h.equipped].set+' equipped':'Craft a hunting outfit','custom'),
     button('hearth','My company','Manage companions','record'))+

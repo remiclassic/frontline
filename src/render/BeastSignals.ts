@@ -2,20 +2,29 @@ import * as THREE from 'three/webgpu';
 import { TAU, clamp, lerp, mulberry32 } from '../core/math';
 import { moves, type BeastEncounter } from '../sim/BeastEncounter';
 import type { Terrain } from '../world/Terrain';
+import { WATER_Y } from '../world/Layout';
 import { GeoAcc, UNIT, release } from '../world/Geo';
+
+/** Both the solitary hunt and field encounters drive these same rigs. */
+export type BeastPose = Pick<BeastEncounter,
+  'pos'|'target'|'state'|'attack'|'yaw'|'speed'|'phase'|'armor'|'progress'> & {
+    readonly id:BeastEncounter['id']|'nightstalker'|'worldbreaker';
+    readonly rigScale?:number;
+  };
+type SignalPose = Omit<BeastPose,'id'> & {readonly id:string};
 
 const pose=new THREE.Object3D(), point=new THREE.Vector3();
 const segments=128;
 const up=new THREE.Vector3(0,1,0), trailLength=32;
 
 /** One draw call for the most recent tracks, from actual planted back feet. */
-function trail(id:BeastEncounter['id']){
+function trail(id:string){
   const g=new GeoAcc();
   const pad=(x:number,z:number,w:number,d:number,turn=0)=>
     g.prim(UNIT.ico,x,0,z,w,.02,d,0xffffff,0,turn);
   if(id==='thornback'){
     for(const side of [-1,1])pad(.17*side,0,.31,.77,.22*side);
-  }else if(id==='frostfang'){
+  }else if(id==='frostfang'||id==='nightstalker'){
     pad(0,.15,.65,.52);
     for(const side of [-1,1]){
       pad(.13*side,-.3,.21,.27);
@@ -49,11 +58,14 @@ export class BeastSignals {
   private tracks:ReturnType<typeof trail>;
   private step=0;
 
-  constructor(scene:THREE.Scene,private terrain:Terrain,private b:BeastEncounter) {
+  constructor(scene:THREE.Scene,private terrain:Terrain,private b:SignalPose,
+      private spray:{radius:number;half:number;strike:number}=moves.frost) {
     const indices=[];
     for(let i=0;i<segments*2;i+=2)indices.push(i,i+1,i+2,i+2,i+1,i+3);
     this.ribbon.setAttribute('position',this.position).setIndex(indices);
-    this.mineral.color.setHex(b.id==='frostfang' ? 0x98ebff:b.id==='stonemaw' ? 0xffc562 : 0xffb664);
+    const cool=b.id==='frostfang'||b.id==='tidebreaker'||b.id==='stormwing';
+    this.mineral.color.setHex(cool ? 0x98ebff:b.id==='spitter'?0xb8ff39:
+      b.id==='worldbreaker'?0xff561b:b.id==='stonemaw' ? 0xffc562 : 0xffb664);
     this.shards.count=0;
     this.outline.frustumCulled=this.shards.frustumCulled=false;
     this.root.name='Hunt signals';
@@ -65,7 +77,7 @@ export class BeastSignals {
   plant(x:number,y:number,z:number,tilt:THREE.Quaternion){
     pose.position.set(x,y+.036,z);
     pose.quaternion.setFromAxisAngle(up,this.b.yaw).multiply(tilt);
-    pose.scale.setScalar(1);
+    pose.scale.setScalar(this.b.rigScale??1);
     pose.updateMatrix();
     this.tracks.setMatrixAt(this.step++%trailLength,pose.matrix);
     this.tracks.count=Math.min(trailLength,this.step);
@@ -81,8 +93,12 @@ export class BeastSignals {
     }
   }
 
+  private surface(x:number,z:number) {
+    const y=this.terrain.heightAt(x,z);
+    return this.b.id==='tidebreaker'?Math.max(WATER_Y+.1,y):y;
+  }
   private vertex(i:number,x:number,z:number) {
-    this.position.setXYZ(i,x,this.terrain.heightAt(x,z)+.12,z);
+    this.position.setXYZ(i,x,this.surface(x,z)+.12,z);
   }
 
   update(dt:number) {
@@ -91,9 +107,9 @@ export class BeastSignals {
     this.outline.visible=wind||active;
     const c=Math.cos(b.yaw),s=Math.sin(b.yaw);
     const origin=leap ? b.target : b.pos;
-    const {radius:reach,strike}=moves[b.attack];
+    const {radius:reach,strike}=frost?this.spray:moves[b.attack];
     const radius=quake&&active ? Math.max(.5,reach*(p-strike)/(1-strike)) : reach;
-    const {half}=moves.frost;
+    const {half}=this.spray;
     if(this.outline.visible) {
       this.paint.color.setHex(wind ? 0xff782d:frost ? 0x88eaff : 0xffc252);
       this.paint.opacity=wind ? .64+.21*Math.sin(p*p*34) : .91;
@@ -146,15 +162,17 @@ export class BeastSignals {
       this.shards.setMatrixAt(this.shards.count++,pose.matrix);
     }
     if(active&&(quake||frost)){
+      const acid=b.id==='spitter', sprayY=acid?1.3:3.22;
+      const front=acid?clamp((p-strike)/(1-strike),0,1):1;
       for(let i=0;i<36;i++){
         const t=(p*3.8+i*.618)%1;
         const a=quake ? TAU*i/36:b.yaw+half*Math.sin(i*3.83);
-        const r=quake ? radius:lerp(4,reach,t);
+        const r=quake ? radius:lerp(acid?1.53:4,Math.max(1.53,reach*front),t);
         const x=b.pos.x-r*Math.sin(a),z=b.pos.z-r*Math.cos(a);
-        const y=this.terrain.heightAt(x,z);
-        pose.position.set(x,quake ? y+.44:lerp(b.pos.y+3.22,y,t)+1.13*Math.sin(i)*t,z);
+        const y=this.surface(x,z);
+        pose.position.set(x,quake ? y+.44:lerp(b.pos.y+sprayY,y,t*front)+1.13*Math.sin(i)*t,z);
         pose.rotation.set(t*4,a,0);
-        pose.scale.set(.33,quake ? 1.98 : 1.46,.39).multiplyScalar(Math.sin(Math.PI*t));
+        pose.scale.set(.33,quake ? 1.98 : acid?.54:1.46,.39).multiplyScalar(Math.sin(Math.PI*t));
         pose.updateMatrix();
         this.shards.setMatrixAt(this.shards.count++,pose.matrix);
       }

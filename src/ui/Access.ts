@@ -123,7 +123,7 @@ export class Access {
   update(dt: number, m: Match | null, playing: boolean) {
     for (let i = this.caps.length - 1; i >= 0; i--) { const c = this.caps[i]; c.t -= dt; if (c.t <= 0) { c.el.remove(); this.caps.splice(i, 1); } }
     if (this.hintLife > 0) { this.hintLife -= dt; if (this.hintLife <= 0 || !playing) { this.hintLife = 0; this.hintEl.style.opacity = '0'; } }
-    if (!m || !playing || !this.g.settings.data.hints) return;
+    if (!m || !playing || !this.g.settings.data.hints || m.frontier&&(m.time<6||m.frontier.evac)) return;
     this.hintT -= dt;
     if (this.hintT > 0) return;
     this.hintT = 0.6;
@@ -161,6 +161,7 @@ export class Access {
     else if (m.events?.active) this.hint('event', 'OPTIONAL OBJECTIVES', 'The amber diamond marks an optional task. Completing it earns extra score and a few tickets for your team. Ignoring it costs nothing.');
     else if (p.lastHurtT > m.time - 1.5 && p.hp < 60) this.hint('cover', 'UNDER FIRE', 'Press C to crouch or H to go prone and make yourself a smaller target. Hold Z or X to lean around a corner without stepping out.');
     else if (m.squad.some((s) => s.state === 'down') && p.cls === 'medic') this.hint('revive', 'REVIVE', 'A squad mate is down. Stand over them and hold F to bring them back.');
+    else if (m.frontier&&m.time>20)this.hint('frontier','MISSION BOARD','Open the map to check contracts. Bring cargo to a friendly ring to secure it.');
     else if (m.time > 20) this.hint('orders', 'SQUAD ORDERS', 'Hold Q to give your squad an order. Open the map with M and click an objective to send them there.');
   }
 }

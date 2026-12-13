@@ -11,6 +11,7 @@ export const COL = { friend: '#5aa9e6', enemy: '#f0604d', neutral: '#d9d8d0', sq
 const BASE = 840;
 
 import { huntPin } from './HuntHUD';
+import { frontierPins } from './FrontierHUD';
 
 /** Pre-render the static tactical map: terrain, roads, structures and grid. */
 export function buildMapBase(terrain: Terrain, nav: NavGrid): HTMLCanvasElement {
@@ -509,6 +510,7 @@ export class MapView {
       ctx.fillStyle = sel ? '#0a0e12' : sum.alive ? '#ffffff' : 'rgba(255,255,255,0.5)'; ctx.fillText(label, x, y + 0.5 * u);
     }
     // spawn selection
+    if(m.frontier)frontierPins(ctx,m,X,Y,u);
     if (opts.spawns) {
       for (const s of opts.spawns) {
         const x = X(s.x), y = Y(s.z), sel = s.key === opts.selected, hov = s.key === this.hover;
