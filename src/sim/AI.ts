@@ -522,6 +522,16 @@ export class AISystem {
     const diff = angleDiff(v.yaw, yawTo(wx - v.pos.x, wz - v.pos.z));
     v.steerIn = clamp(diff * 2.2, -1, 1);
     let maxS = v.spec.maxSpeed * (1 - 0.65 * Math.min(1, Math.abs(diff) / 1.2));
+    // The boarding check uses a radius around the van. A projected distance
+    // along its nose oscillates during turns and misses off-axis pickups.
+    // Use the same 2.4 × acceleration as the ground brake in Match, reserving
+    // one simulation step for reaction. Creep the last stretch to seat range.
+    if(pickup && dispatch.stage==='approach'){
+      const remaining=Math.hypot(tx-v.pos.x,tz-v.pos.z)-4-Math.max(0,v.speed)*dt;
+      const limit=Math.max(1.6,Math.sqrt(2*2.4*v.spec.accel*Math.max(0,remaining)));
+      if(v.speed>limit)v.braking=true;
+      maxS=Math.min(maxS,limit);
+    }
     // things that were not there when the route was planned: parked or wrecked vehicles, and our own infantry
     {
       const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), look = 7 + Math.abs(v.speed) * 0.9;
@@ -541,12 +551,7 @@ export class AISystem {
         if (o.state === 'dead' || o.vehicle) continue;
         const ox = o.pos.x - v.pos.x, oz = o.pos.z - v.pos.z, ahead = ox * fx + oz * fz;
         if (ahead < v.spec.hz || ahead > v.spec.hz + 4 + Math.abs(v.speed) * 0.6 || Math.abs(ox * fz - oz * fx) > v.spec.hx + 0.6) continue;
-        if(pickup && o===dispatch.target && o.state==='down'){
-          // The patient cannot clear the road. Brake for a stop beside them
-          // instead of oscillating between avoidance and backing away.
-          maxS=Math.min(maxS,Math.max(1.6,Math.sqrt(Math.max(0,ahead-4)*v.spec.accel*3)-1));
-          continue;
-        }
+        if(pickup && o===dispatch.target && o.state==='down')continue;
         maxS = Math.min(maxS, 0.5); // wait for the man to clear the road
       }
     }
