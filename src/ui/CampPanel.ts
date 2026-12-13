@@ -24,9 +24,11 @@ const shortName: Partial<Record<StructKind, string>> = {
 
 /** Keep prompt tokens intact for touch (it builds contextual actions from them). */
 export function fieldKeys(text: string, g: Game) {
-  const pad: Record<string,string> = { B: '↓', R: 'X', E: 'Y', F: 'RB', U: 'RB', Space: 'A', LMB: 'RT', 1: 'D-pad ▶', 8: 'D-pad ◀' };
-  return text.replace(/\[(B|R|E|F|U|Space|LMB|1|8)\]/g, (_, code: string) => {
+  const pad: Record<string,string> = { B: '↓', R: 'X', E: 'Y', F: 'RB', U: 'RB', Space: 'A', LMB: 'RT', 1: 'D-pad ▶', 8: 'D-pad ◀',
+    X: 'RB', C: 'B', Ctrl: 'LB', 0: 'D-pad ◀', L: 'D-pad ▶' };
+  return text.replace(/\[(B|R|E|F|U|Space|LMB|1|8|X|C|Ctrl|0|L)\]/g, (_, code: string) => {
     if (g.input.padActive) return '[' + pad[code] + ']';
+    if (code === 'Ctrl') return '[' + keyName(g.settings.data.binds.ControlLeft ?? 'Ctrl') + ']';
     const id = code === 'Space' || code === 'LMB' ? code : (/\d/.test(code) ? 'Digit' : 'Key') + code;
     return '[' + keyName(g.settings.data.binds[id] ?? id) + ']';
   });

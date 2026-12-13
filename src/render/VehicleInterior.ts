@@ -43,14 +43,41 @@ export function cabinSeats(a: GeoAcc, v: Vehicle) {
   const bike = v.type === 'atv' || v.variant === 'sidecar';
   for (let i=0;i<v.spec.seats;i++) {
     const seat = seatLayout(v, i);
-    if (seat.gunner) continue;
+    if (seat.swivel) continue;
     if (!bike) cushion(a, seat, Math.abs(seat.yaw) === Math.PI/2);
     if (i === 0 && !v.freighter) controls(a, seat, bike || v.variant === 'plane' || v.type === 'heli');
+    if (seat.gunner) {
+      const {x,y,z,yaw} = seat, dx = Math.sin(yaw), dz = Math.cos(yaw);
+      // The handles stay on the stand as the upper housing traverses.
+      a.box(x-.42*dx,y+.83,z-.42*dz,.5,.047,.05,brass,0,yaw);
+      for (const side of [-.18,.18]) {
+        a.box(x-.42*dx+side*dz,y+.83,z-.42*dz-side*dx,.07,.16,.063,leather,0,yaw);
+      }
+      a.box(x-.46*dx,y+.8,z-.46*dz,.105,.12,.16,iron,0,yaw);
+    }
+  }
+  for (const mount of v.mounts) {
+    const {kind,x,y,z,center} = mount;
+    if (kind === 'missile') {
+      // Underwing hangers on the plane, short outriggers below the cabin doors.
+      for (const side of [-1,1]) {
+        if (v.variant === 'plane') a.box(x*side,y+.23,z,.116,.29,.41,iron);
+        else a.box((x+1)*.5*side,y,z,x-1,.131,.54,iron);
+        a.prim(UNIT.ico1,x*side,y,z,.441,.447,.425,brass);
+      }
+    } else {
+      const dx = Math.sin(center), dz = Math.cos(center);
+      a.box(x+.24*dx,y-.846,z+.24*dz,.278,.11,.676,iron,0,center)
+        .prim(UNIT.cyl,x,y-.46,z,.106,.844,.106,iron)
+        .prim(UNIT.cyl,x,y-.2,z,.153,.093,.153,brass)
+        .prim(UNIT.ico1,x,y-.071,z,.241,.21,.241,iron);
+    }
   }
   // Contiguous rear bench planks with room underneath for the three cargo groups.
   if (v.type === 'truck') for (const side of [-1,1]) {
     a.box(side*.77,1.517,1.36,.489,.084,2.83,oak);
-    a.box(side*1.087,1.849,1.36,.063,.217,2.83,oak);
+    const open = side === -1 && v.mountAt(2);
+    a.box(side*1.087,1.849,open ? 1.855 : 1.36,.063,.217,open ? 1.84 : 2.83,oak);
     for (const z of [.04,1.36,2.68]) a.box(side*.77,1.343,z,.461,.3,.078,iron);
   }
 }

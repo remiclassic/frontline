@@ -10,6 +10,11 @@ const states = ['alive','down','dead'] as const;
 const gaitFields = ['vx','vy','vz','speed','forward','lateral','turnRate','accelForward','accelSide','stride','stance','rate','landing','stairs','strokePhase'] as const;
 const motions:Motion[] = ['idle','turn','walk','jog','run','sprint','crouch','crawl','stairs','takeoff','air','fall','land','swim','ladder','vault','seated','down','recover'];
 const foot = 24 + gaitFields.length, wheel = 16;
+// Mounts vary by vehicle but the fleet layout is fixed for a match. Pack only
+// the actual yaw/pitch pairs after the fixed-size chassis records.
+function fleetSize(m: Match) {
+  return m.vehicles.reduce((n,v)=>n+wheel+2*v.mounts.length,0);
+}
 export type FilmCue = {time:number;kind:'flash';x:number;y:number;z:number;ex:number;ey:number;ez:number;wide:boolean}
   | {time:number;kind:'burst'|'smoke';x:number;y:number;z:number;radius:number};
 interface Sample {
@@ -34,7 +39,7 @@ export interface FilmPose {
 
 function snapshot(m:Match,hour:number,weather:Weather,last?:Sample):Sample {
   const people=new Float32Array(foot*m.soldiers.length);
-  const fleet=new Float32Array(wheel*m.vehicles.length);
+  const fleet=new Float32Array(fleetSize(m));
   const flags=new Float32Array(m.objectives.length*3);
   let structures=last?.structures;
   const sections=m.dyn.sections;
@@ -56,6 +61,11 @@ function snapshot(m:Match,hour:number,weather:Weather,last?:Sample):Sample {
   });
   m.vehicles.forEach((v,i)=>fleet.set([v.pos.x,v.pos.y,v.pos.z,v.yaw,v.pitch,v.roll,v.speed,v.steer,v.wheelSpin,
     v.rotor,v.turretYaw,v.turretPitch,+v.alive,+v.afloat,v.cargo,v.hp],i*wheel));
+  let cursor=wheel*m.vehicles.length;
+  for(const v of m.vehicles)for(const mount of v.mounts){
+    fleet[cursor++]=mount.yaw;
+    fleet[cursor++]=mount.pitch;
+  }
   m.objectives.forEach((o,i)=>flags.set([o.owner,o.control,Number(!!o.crown?.broken)],i*3));
   return {time:m.time,hour,weather,people,fleet,flags,structures,pier:!!m.scenario?.journey?.built};
 }
@@ -112,7 +122,7 @@ export class BattleFilm {
   get length(){return this.frames.length;}
   constructor(private match:Match,hour=12){
     const m=match;
-    this.limit=clamp(Math.floor(25_000_000/(4*(m.soldiers.length*foot+m.vehicles.length*wheel+3*m.objectives.length)+240)),960,4800);
+    this.limit=clamp(Math.floor(25_000_000/(4*(m.soldiers.length*foot+fleetSize(m)+3*m.objectives.length)+240)),960,4800);
     const mark=(label:string,s?:Soldier,v?:Vehicle)=>{
       if(this.marks.length>=128)this.marks.shift();
       this.marks.push({time:m.time,label,actor:s?m.soldiers.indexOf(s):undefined,vehicle:v?m.vehicles.indexOf(v):undefined});
@@ -158,7 +168,7 @@ export class BattleFilm {
     const m=this.match, f=this.frames;
     const pose=this.pose??={
       people:m.soldiers.map(s=>Object.assign(proxy(s),{showBody:true,gait:Object.create(s.gait),reviver:null,draggedBy:null,dragging:null})),
-      fleet:m.vehicles.map(v=>Object.assign(proxy(v),{seats:v.seats.map(()=>null),tow:null})),
+      fleet:m.vehicles.map(v=>Object.assign(proxy(v),{seats:v.seats.map(()=>null),tow:null,mounts:v.mounts.map(g=>({...g}))})),
       time:0,flags:f[0].flags,structures:f[0].structures,pier:false,hour:0,weather:f[0].weather
     };
     time=clamp(time,this.start,this.end);
@@ -168,6 +178,7 @@ export class BattleFilm {
     pose.time=time;pose.flags=a.flags;pose.structures=a.structures;pose.pier=a.pier;
     pose.hour=(a.hour+((b.hour-a.hour+36)%24-12)*k+24)%24;pose.weather=a.weather;
     const u=a.fleet,w=b.fleet;
+    let cursor=wheel*pose.fleet.length;
     pose.fleet.forEach((v,j)=>{
       const i=j*wheel;
       const mix=u[i+12]===w[i+12]?k:0;
@@ -175,6 +186,11 @@ export class BattleFilm {
       v.roll=angle(u[i+5],w[i+5],mix);v.speed=u[i+6];v.steer=u[i+7];
       v.wheelSpin=u[i+8]+(w[i+8]-u[i+8])*mix;v.rotor=u[i+9]+(w[i+9]-u[i+9])*mix;
       v.turretYaw=angle(u[i+10],w[i+10],mix);v.turretPitch=angle(u[i+11],w[i+11],mix);
+      for(const mount of v.mounts){
+        mount.yaw=angle(u[cursor],w[cursor],mix);
+        mount.pitch=angle(u[cursor+1],w[cursor+1],mix);
+        cursor+=2;
+      }
       v.alive=!!u[i+12];v.afloat=!!u[i+13];v.cargo=u[i+14];v.hp=u[i+15];v.seats.fill(null);
     });
     const x=a.people,y=b.people;

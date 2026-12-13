@@ -160,12 +160,19 @@ h3 { font-size: 11px; letter-spacing: 0.3em; color: var(--dim); font-weight: 600
 #vehHud .vn { font-size: 11px; letter-spacing: 0.24em; color: var(--dim); text-transform: uppercase; }
 #vehHud .bar { height: 5px; background: rgba(255, 255, 255, 0.1); margin: 6px 0; }
 #vehHud .bar i { display: block; height: 100%; background: var(--amber); }
-#vehHud .vi { font-size: 13px; letter-spacing: 0.1em; font-variant-numeric: tabular-nums; }
+#vehHud .vi { font-size: 13px; letter-spacing: .04em; line-height: 1.32; font-variant-numeric: tabular-nums; }
+#vehAction:not(:empty) { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--amber); font-size: 12px; line-height: 1.35; letter-spacing: .035em; }
+body:not(.touch) #vehHud { width: min(640px, 46vw); }
+#vehInfo .seat.me { font-weight: 700; }
 #crosshair { left: 50%; top: 50%; width: 0; height: 0; }
 #crosshair i { position: absolute; background: #fff; box-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }
 #crosshair .l, #crosshair .r { width: 8px; height: 2px; top: -1px; }
 #crosshair .u, #crosshair .d { width: 2px; height: 8px; left: -1px; }
 #crosshair .dot { width: 2px; height: 2px; left: -1px; top: -1px; }
+#crosshair.missile::before { content: ''; position: absolute; inset: -14px; border: 1.5px solid white; border-radius: 50%; box-shadow: 0 0 2px #000, inset 0 0 2px #000; }
+#crosshair.cycling::before { border-color: var(--amber); border-style: dashed; }
+#crosshair.offline i { background: var(--enemy); }
+#crosshair.offline::before { border-color: var(--enemy); }
 #hitmarker { left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0; transform: rotate(45deg); }
 #hitmarker::before, #hitmarker::after { content: ''; position: absolute; background: currentColor; box-shadow: 0 0 2px #000; }
 #hitmarker::before { left: 12px; top: 0; width: 2px; height: 26px; -webkit-mask: linear-gradient(#000 32%, transparent 32%, transparent 68%, #000 68%); mask: linear-gradient(#000 32%, transparent 32%, transparent 68%, #000 68%); }
@@ -763,9 +770,6 @@ ul.pkbad { color: #e0574a; }
 .pack-status, .pack-grid b { color:var(--amber); font-size:13px }
 .pack-grid button.selected { background:var(--amber); color:#191612 }
 #modalBox[data-page=pack] button:focus-visible { outline:2px solid white }
-body:not(.touch) #hud:has(#vehHud:not(.hidden)) #prompt {
-  top:auto; bottom:119px; max-width:70vw; white-space:normal; font-size:12px;
-}
 .realmRow {display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:8px 0}
 .realmGrid {display:grid;grid-template-columns: 1.55fr 1fr;gap:14px;align-items:center}
 .realmGrid select {max-width:100%;min-height:38px}

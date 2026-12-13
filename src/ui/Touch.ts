@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import { arsenalItem } from '../core/Arsenal';
+import type { Vehicle } from '../sim/Vehicle';
 
 /**
  * Phone and tablet controls, landscape only.
@@ -68,8 +69,10 @@ const drillLabels: Record<string,string> = {
   enterTruck:'Tap Use beside the truck, then Exit', fob:'Exit, then tap Build and Place on open ground',
   supply:'Tap Unload in Build', campWall:'Tap Sandbag wall. Step sideways and tap Place.',
   campWard:'Tap Ward turret, then Place. Stay close until it finishes.',
-  rearSeat:'Tap SEAT to move to the rear bench', riderView:'Tap CAMERA to see your squad from your seat',
+  rearSeat:'Tap SEAT to take the rear bench gun', riderView:'Tap CAMERA for the gunner’s view',
   rideExit:'Tap EXIT to step out of the truck',
+  pilotLaunch:'Tap FIRE to launch a missile', leftBurst:'Tap LEFT GUN, then FIRE',
+  rightBurst:'Tap RIGHT GUN, then FIRE', returnPilot:'Tap PILOT to take the controls again',
   seat:'Tap Camera', exit:'Stop and tap Exit', enterHeli:'Tap Use beside the helicopter',
   lift:'Tap Drag, then Carry', aboard:'Move to the Haven and tap Load',
   summit:'Push the stick forward to climb', backDown:'Tap Use at the top, then pull back',
@@ -78,6 +81,20 @@ const drillLabels: Record<string,string> = {
 };
 export function touchDrill(flag:string, text:string) {
   return drillLabels[flag] ?? text.replace('left mouse','Fire').replace('right mouse','Aim');
+}
+
+/** The small circular button names the next position, including both doors. */
+export function seatAction(v: Vehicle, seat: number) {
+  const next = v.nextSeat(seat);
+  if (next === 0) return v.spec.move === 'air' ? 'PILOT' : 'DRIVE';
+  const mount = v.mountAt(next);
+  if (mount) {
+    if (mount.label === 'Left gunner') return 'LEFT GUN';
+    if (mount.label === 'Right gunner') return 'RIGHT GUN';
+    if (mount.label === 'Rear gunner') return 'REAR GUN';
+    return 'GUNNER';
+  }
+  return v.spec.gun ? 'GUNNER' : 'SEAT';
 }
 
 export function touchWanted(): boolean {
@@ -299,7 +316,7 @@ export class TouchControls {
       // weapon slots and construction-menu rows on the HUD can be tapped
       const hudItem = document.elementsFromPoint(t.clientX, t.clientY).map((n) => (n as HTMLElement).closest?.('#hud [data-k]') as HTMLElement | null).find((n) => n);
       if (hudItem) { const k = hudItem.dataset.k!; inp.press(k); setTimeout(() => inp.release(k), 80); continue; }
-      if (t.clientX < innerWidth * 0.42) {
+      if (t.clientX < innerWidth * 0.42 && !this.root.classList.contains('passenger')) {
         if ([...this.fingers.values()].some((f) => f.kind === 'stick')) continue;
         this.fingers.set(t.identifier, { kind: 'stick', x: t.clientX, y: t.clientY, ox: t.clientX, oy: t.clientY });
         this.stick.style.left = t.clientX + 'px'; this.stick.style.top = t.clientY + 'px';
@@ -430,9 +447,9 @@ export class TouchControls {
     this.root.classList.toggle('recovery',!!(tow || request) && p?.seat===0);
     const action=this.btns.get('m-tow'), title=tow?(rig?.tow?'RELEASE':'TOW'):(rig?.requested?'CANCEL REQUEST':'CALL RECOVERY');
     if (action && action.textContent!==title) { action.textContent=title; action.setAttribute('aria-label',title); }
-    this.root.classList.toggle('transport', !!rig && rig.operator !== p);
+    this.root.classList.toggle('transport', !!rig && rig.operator !== p && !rig.mountAt(p!.seat));
     this.root.classList.toggle('passenger', !!rig && rig.driver !== p);
-    actionLabel('seat', rig?.spec.gun ? (p?.seat === 1 ? 'DRIVE' : 'GUNNER') : 'SEAT');
+    actionLabel('seat', rig && p && g.drill?.drill.id !== 'riders' ? seatAction(rig, p.seat) : 'SEAT');
     // buttons for the drawer actions the current prompt mentions
     const pr = mode === 'foot' || mode === 'downed' ? g.pc?.prompt ?? '' : '';
     // a button stays while a finger holds it (the prompt changes once the action starts: "Dressing the wound")

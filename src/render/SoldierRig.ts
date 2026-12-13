@@ -331,7 +331,9 @@ export class SoldierRig {
     const down = s.state !== 'alive' || s.knockdownT > 0;
     const seated=!!s.vehicle && s.state!=='dead';
     const mount=s.state==='dead' ? 0 : I.seated ?? (seated ? 1 : 0);
-    const gunner=s.vehicle && s.seat===1 && seatLayout(s.vehicle,s.seat)?.gunner;
+    const gunner=s.vehicle && seatLayout(s.vehicle,s.seat)?.gunner;
+    const station=gunner && s.vehicle ? s.vehicle.mountAt(s.seat) : undefined;
+    const bearing=station && !down ? angleDiff(s.vehicle!.yaw+station.center,station.yaw) : 0;
     // A casualty folds over the bench during transport, then lies flat again on discharge.
     const lie=I.lie*(1-mount), pk=I.prone*(1-lie)*(1-mount), ck=I.crouch*(1-lie)*(1-pk), mv=I.move;
     const bike = s.vehicle?.variant === 'sidecar';
@@ -525,6 +527,8 @@ export class SoldierRig {
       const lean=down?-.48:gunner?-.22:Math.min(-this.cabinLean,s.seat===0?-.17:-.045);
       this.spine.rotation.x=lerp(this.spine.rotation.x,lean+breath*.55,mount);
       this.spine.rotation.y*=1-mount;
+      // The hips stay on the cushion while the shoulders follow the gun.
+      this.spine.rotation.y+=bearing*.32*mount;
     }
     if (s.state === 'down') this.spine.rotation.z += Math.sin(t*2.6+s.id)*.05;
     const bodyPitch = hx + this.spine.rotation.x;
@@ -691,9 +695,9 @@ export class SoldierRig {
     _e.set((s.pitch - bodyPitch) * (1 - lie) * 0.85 + pk * 0.25 - this.reviveK * 0.2, look - this.spine.rotation.y - this.hips.rotation.y, 0);
     if (seated) {
       const steer=s.vehicle!.steer??0;
-      const gaze=gunner ? s.vehicle!.turretPitch : 0;
+      const gaze=gunner ? station?.pitch ?? s.vehicle!.turretPitch : 0;
       _e.x=lerp(_e.x,down?-.27:clamp(gaze-bodyPitch,-.42,.56),mount);
-      _e.y+=mount*(s.seat===0?steer*.14:gunner||down?0:.14*Math.sin(t*.75+s.id));
+      _e.y+=mount*(s.seat===0?steer*.14:gunner||down?bearing:.14*Math.sin(t*.75+s.id));
     }
     this.head.quaternion.setFromEuler(_e);
     if(bank)this.head.rotateZ(bank*.235);

@@ -392,7 +392,7 @@ export const RULES: Record<GameMode, ModeRules> = {
       let total = 0;
       for (let i = 2; i < path.length; i += 2) total += Math.hypot(path[i] - path[i - 2], path[i + 1] - path[i - 1]);
       const truck = m.vehicles.find((v) => v.type === 'truck' && v.home.team === 0) ?? null;
-      if (truck) { truck.convoy = true; truck.cargo = truck.ammoCargo = 0; truck.hp = truck.spec.hp * 3; }
+      if (truck) { truck.convoy = true; truck.mounts.length = 0; truck.cargo = truck.ammoCargo = 0; truck.hp = truck.spec.hp * 3; }
       m.convoy = { truck, path, dist: 0, total, state: 'waiting', losses: 0 };
     },
     tick: (m, dt) => {

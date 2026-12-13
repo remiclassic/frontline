@@ -1,13 +1,15 @@
 import type { Vehicle, VehicleType, Transport } from '../sim/Vehicle';
+import type { VehicleMount } from '../sim/Mounts';
 
 /** Rider root in the sprung chassis. The pelvis is about half a metre above this. */
-export type Seat = Readonly<{ x: number; y: number; z: number; yaw: number; gunner?: boolean }>;
+export type Seat = Readonly<{ x: number; y: number; z: number; yaw: number; gunner?: boolean; swivel?: boolean }>;
 const seat = (x: number, y: number, z: number, yaw = 0): Seat => ({ x, y, z, yaw });
 const pair = (x: number, y: number, z: number, inward = false) => {
   const turn = inward ? Math.PI / 2 : 0;
   return [seat(-x,y,z,-turn), seat(x,y,z,turn)];
 };
-const station = (y: number, z: number): Seat => ({ x: 0, y, z, yaw: 0, gunner: true });
+const station = (y: number, z: number): Seat => ({ x: 0, y, z, yaw: 0, gunner: true, swivel: true });
+const gunnerSeats = new WeakMap<VehicleMount, Seat>();
 
 const seats: Record<VehicleType | Exclude<Transport,'standard'> | 'ferry', Seat[]> = {
   truck: [...pair(.53,.98,-2.21), ...pair(.77,1.21,.38,true), ...pair(.77,1.21,2.31,true)],
@@ -29,6 +31,18 @@ const seats: Record<VehicleType | Exclude<Transport,'standard'> | 'ferry', Seat[
 };
 
 export function seatLayout(v: Vehicle, i: number): Seat {
+  const mount = i > 0 ? v.mountAt(i) : undefined;
+  // A door gun turns above a fixed bench. Lay out the rider and the controls
+  // from the same pivot as the moving model, including opposite sides of a cabin.
+  if (mount?.kind === 'gun') {
+    let result = gunnerSeats.get(mount);
+    if (!result) {
+      const { x, y, z, center } = mount;
+      result = { ...seat(x + .51*Math.sin(center), y - .91, z + .51*Math.cos(center), center), gunner: true };
+      gunnerSeats.set(mount, result);
+    }
+    return result;
+  }
   return seats[v.freighter ? 'ferry' : v.variant === 'standard' ? v.type : v.variant][i];
 }
 

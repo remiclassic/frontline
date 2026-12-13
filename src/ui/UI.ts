@@ -113,7 +113,7 @@ const TEMPLATE = `
     <div id="vitals"><div class="row"><span class="hpn" id="hpn">100</span><span style="color:var(--dim);font-size:11px;letter-spacing:.2em">HEALTH</span><span class="cls" id="clsName"></span></div><div class="bar"><i id="hpb"></i></div><div class="bar stam" title="Stamina"><i id="stb"></i></div><div id="medline"></div></div>
   </div>
   <div id="weapon"><div id="shopBalance"></div><div class="ammo" id="ammo"></div><div class="nm" id="wname"></div><div id="slots"></div></div>
-  <div id="vehHud" class="hidden"><div class="vn" id="vehName"></div><div class="bar"><i id="vehHp"></i></div><div class="vi" id="vehInfo"></div></div>
+  <div id="vehHud" class="hidden"><div class="vn" id="vehName"></div><div class="bar"><i id="vehHp"></i></div><div class="vi" id="vehInfo"></div><div id="vehAction"></div></div>
   <div id="crosshair"><i class="l"></i><i class="r"></i><i class="u"></i><i class="d"></i><i class="dot"></i></div>
   <div id="hitmarker"></div>
   <div id="dmg"></div>
@@ -842,6 +842,7 @@ export class UI {
       const keys: [string, string][] = g.touch ? [
         ['Move', 'Drag left stick'], ['Sprint', 'Push all the way'], ['Look', 'Swipe right side'], ['First / third person', 'Tap View'],
         ['Jump · vault', 'Tap Jump'], ['Double jump', 'Tap Jump in midair'], ['Dodge', 'Tap Dodge'],
+        ['Change crew position', 'Tap the next role'], ['Vehicle gun / missile', 'Drag Fire'],
         ['Squad orders', 'Hold Orders and slide'], ['Map', 'Tap mini-map'], ['More actions', 'Tap •••'],
         ['Forward camp', 'Build → Place'], ['Defenses', 'Build → tap a structure'], ['Interact', 'Tap prompt button'], ['Field pack', '••• → Pack'], ['Pause', 'Tap Ⅱ'],
       ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', K('Backspace')], ['First / third person', K('KeyV')], ['Swap shoulder', K('BracketRight')], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
@@ -854,9 +855,11 @@ export class UI {
           const actor=characterLabel(CLASS_CHARACTER[cls]), move=movementFor(cls);
           return [`${actor.name} the ${actor.species} · ${move.name}`,move.hint];
         }),
-        ['Vehicle seats', (g.touch ? 'Tap Seat to change places or Camera to look out from your seat. Drag to look around.' :
-          'Press ' + K('KeyX') + ' to switch seats or ' + K('KeyC') + ' to look out from your seat. Move the mouse to look around.') +
-          ' Stop before leaving the wheel. Squadmates on Follow can board nearby. The Warden, Bastion and Heron have a gunner seat. The driver takes over when it is empty.'],
+        ['Vehicle seats', (g.touch ? 'Tap the next role to change places. Tap Camera to see the view from your seat. Drag Fire to aim and shoot.' :
+          'Press ' + K('KeyX') + ' to switch roles and ' + K('KeyC') + ' to change camera. Move the mouse to aim and left-click to fire.') +
+          ' Squadmates on Follow can board and operate their own guns. Stop before leaving the wheel unless a crewmate can take over. Drivers can use the Warden, Bastion and Heron turrets when the gunner seat is empty.'],
+        ['Aircrew', 'Kestrel and Swift pilots launch missiles. A rear gunner covers the Swift. The Kestrel and Cloudberry each have two side gunners. When flying solo, level off above 3.5 m to switch roles. The Swift keeps gliding. Cycle back to Pilot to steer and land.'],
+        ['Vehicle controls on a gamepad', 'RB changes seats. Aim with the right stick and fire with RT. Use A to climb or brake, LB to descend, B to change camera and Y to exit.'],
         ['Parking and pushing','Stop before pressing 0 to park and switch the engine off. Press again to start. Passengers can ask a free AI driver for a short stop on land. On foot, use 0 beside the front or back of a friendly empty light vehicle to push it. Touch controls offer Push nearby and Park or Request stop under •••.'],
         ['Field kits','In camp, press I for the Armory. Before deploying, open Kit → Arsenal. Each class remembers a primary, a sidearm and an optional Beast Hunt weapon. Specialty kits carry a tool in place of a sidearm. Guided training uses recommended kits.'],
         ['Forward camps (OP)', 'Choose a battle with supply trucks. Any class can move the team spawn closer to an objective. Drive at least 90 m from HQ and stay 80 m from friendly camps. Stop, exit and face open ground within 25 m of a truck carrying 150 supplies. ' +
@@ -885,7 +888,7 @@ export class UI {
         <li>When your health reaches zero you are incapacitated. A friendly medic can revive you, saving the ticket.</li>
         <li>Hold <kbd>Q</kbd> and move the mouse to give your squad orders, or click an objective on the tactical map.</li>
         <li>Medics heal with the medical kit (hold fire; right mouse to heal yourself). Engineers repair vehicles and place sandbags. Support drops ammo boxes.</li>
-        <li>Vehicles wait at each headquarters. The armored vehicle's cannon rearms near your HQ.</li>
+        <li>Vehicles wait at each headquarters. Return to your HQ to replenish guns and missiles.</li>
         <li><b>Rally point:</b> with a squadmate within 20 m and no enemies close, press <kbd>V</kbd> to drop a squad spawn. It lasts eight deployments and is lost if the enemy reaches it.</li>
         <li>Smoke (<kbd>T</kbd>) blocks AI line of sight for about twenty seconds. Use it to cross open ground or cover a revive.</li>
         <li><b>Skyfall</b> · Start on the airship, press Jump to leave and steer with your movement controls. Both squads drop together. Hold the central objective to win.</li>
@@ -1393,17 +1396,22 @@ export class UI {
       }
     }
     // crosshair
+    cam.updateMatrixWorld();
     const ch = $('crosshair');
     const inVeh = !!p.vehicle;
-    const showCh = alive && !pc.build.open && (inVeh ? p.vehicle!.operator === p : !pc.scoped && !this.game.vm?.aimDotVisible);
+    const mount = p.vehicle?.mountAt(p.seat);
+    const showCh = alive && !pc.build.open && (inVeh ? p.vehicle!.operator === p || (!!mount && !pc.freeLook) : !pc.scoped && !this.game.vm?.aimDotVisible);
     ch.style.opacity = showCh ? (!inVeh && p.sprinting ? '0.35' : '1') : '0';
-    const focus = showCh && !inVeh && p.showBody ? pc.projectFocus(this.v3) : null;
+    ch.classList.toggle('missile', mount?.kind === 'missile');
+    ch.classList.toggle('offline', !!mount && (p.vehicle!.gunOut || !mount.ammo));
+    ch.classList.toggle('cycling', mount?.kind === 'missile' && mount.cooldown > 0);
+    const focus = showCh && (mount || (!inVeh && p.showBody)) ? pc.projectFocus(this.v3) : null;
     const marker = $('hitmarker');
     ch.style.left = marker.style.left = focus ? (50 + 50*focus.x).toFixed(3)+'%' : '';
     ch.style.top = marker.style.top = focus ? (50 - 50*focus.y).toFixed(3)+'%' : '';
     if (showCh) {
       const pxr = (H / 2) / Math.tan((cam.fov * Math.PI) / 360);
-      const gap = inVeh ? 10 : Math.min(60, pc.spread * pxr + 3);
+      const gap = mount?.kind === 'missile' ? 15 : inVeh ? 10 : Math.min(60, pc.spread * pxr + 3);
       const c = ch.children as HTMLCollectionOf<HTMLElement>;
       // Keep the centre point through the whole transition, including iron sights.
       const bars = inVeh ? '1' : String(clamp(1 - pc.ads * 1.6, 0, 1));
@@ -1451,16 +1459,17 @@ export class UI {
     // prompt
     const pr = $('prompt');
     const has = alive && !!pc.prompt && !this.radialOpen;
-    pr.classList.toggle('hidden', !has);
-    if (has) {
-      const camp = pc.build.open || pc.prompt.includes('[B]') || pc.prompt.includes('[U]') || p.vehicle?.type === 'truck';
+    pr.classList.toggle('hidden', !has || inVeh);
+    if (inVeh) {
+      if (!mobile) setText($('vehAction'), has ? fieldKeys(pc.prompt, g) : '');
+    } else if (has) {
+      const camp = pc.build.open || pc.prompt.includes('[B]') || pc.prompt.includes('[U]');
       const prompt = g.touch ? touchWords(pc.prompt).replace('[DRAG] Release','[RELEASE]') :
         camp ? fieldKeys(pc.prompt, g) : pc.prompt;
       setText($('promptT'), prompt);
       $('promptB').style.width = pc.treatProg > 0 ? pc.treatProg * 100 + '%' : pc.reviveTarget ? pc.reviveTarget.reviveProg * 100 + '%' : '0';
     }
     // world markers
-    cam.updateMatrixWorld();
     const proj = (x: number, y: number, z: number, edge: boolean) => {
       const v = this.v3.set(x, y, z).project(cam);
       let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
@@ -1626,16 +1635,31 @@ export class UI {
       setText($('vehName'), (driverTip || v.spec.name) + (v.railLength ? (v.delivered ? ' · Delivered' : ' · '+Math.ceil(v.railLength-v.railDistance)+'m') : v.requested ? ' · Clear seats for recovery' : v.afloat ? ' · Afloat' : v.tow ? ' · Tow '+Math.round(100*v.tow.hp/v.tow.spec.hp)+'%' : '') + (m.battle.fuel && v.spec.move === 'ground' ? ' · Fuel '+Math.ceil(v.fuel)+'%' : ''));
       $('vehHp').style.width = (v.hp / v.spec.hp) * 100 + '%';
       const ms = compState(v.mob), es = compState(v.eqp);
+      const mount = v.mountAt(p.seat);
+      const speed = Math.round(Math.abs(v.speed) * 3.6) + ' km/h';
+      const status = [speed];
+      if (v.spec.move === 'air') status.push('Alt ' + Math.round(v.alt) + ' m');
+      if (v.spec.gun) status.push((v.spec.gun === 2 ? 'Shells ' : 'Cannon ') + v.ammo + '/' + v.spec.ammo);
+      if (mount) {
+        const wait = mount.kind === 'missile' && mount.ammo > 0 && mount.cooldown > 0 ? ' · ' + mount.cooldown.toFixed(1) + ' s' : '';
+        const stock = mount.ammo ? mount.ammo + '/' + mount.capacity + wait : 'Rearm at HQ';
+        status.unshift((mount.kind === 'missile' ? 'Missiles ' : 'Gun ') + stock);
+      }
+      if (!rideLesson && v.spec.cargo && (!g.touch || !mount)) status.push(Math.floor(v.cargo) + ' supplies', Math.floor(v.ammoCargo) + ' ammo');
+      const gear = v.spec.gun || v.mounts.length ? 'Weapon' : 'Equipment';
       if (g.touch) {
-        const position = v.type === 'truck' && p.seat >= 2 ? 'Rear bench' : v.seatRole(p.seat);
-        const status = [position, v.seats.filter(Boolean).length + '/' + v.seats.length + ' aboard', Math.round(Math.abs(v.speed) * 3.6) + ' km/h'];
-        if (!rideLesson && v.spec.cargo) status.push(Math.floor(v.cargo) + ' supplies', Math.floor(v.ammoCargo) + ' ammo');
-        if (v.spec.move === 'air') status.push('Alt ' + Math.round(v.alt) + ' m');
-        if (v.spec.gun) status.push(v.ammo + '/' + v.spec.ammo + ' ammo');
+        status.unshift(v.seatRole(p.seat));
+        if (!mount) status.push(v.seats.filter(Boolean).length + '/' + v.seats.length + ' aboard');
         if (ms !== 'ok') status.push('Mobility ' + COMP_NAME[ms]);
-        if (es !== 'ok') status.push('Equipment ' + COMP_NAME[es]);
+        if (es !== 'ok') status.push(gear + ' ' + COMP_NAME[es]);
         setText($('vehInfo'), status.join(' · '));
-      } else { setHTML($('vehInfo'), `${Math.round(Math.abs(v.speed) * 3.6)} km/h${v.spec.move === 'air' ? ` · Alt ${Math.round(v.alt)} m` : ''}${v.spec.gun ? ` · ${v.spec.gun === 2 ? 'Shells' : 'Cannon'} ${v.ammo}/${v.spec.ammo}` : ''}${v.spec.cargo ? ` · ${Math.round(v.cargo)} build · ${Math.round(v.ammoCargo)} ammo` : ''}<br><span class="cs ${ms}">${ms === 'ok' ? '●' : ms === 'damaged' ? '◐' : '○'} Mobility ${COMP_NAME[ms]}</span> <span class="cs ${es}">${es === 'ok' ? '●' : es === 'damaged' ? '◐' : '○'} ${v.spec.gun ? 'Weapon' : 'Equipment'} ${COMP_NAME[es]}</span><br>` + v.seats.map((o, i) => `<span class="seat ${o === p ? 'me' : ''}">${i + 1} ${v.seatRole(i)}: ${o ? (o === p ? 'you' : esc(o.name)) : '—'}</span>`).join(' ')); }
+      } else {
+        const component = (name: string, state: typeof ms) =>
+          `<span class="cs ${state}">${state === 'ok' ? '●' : state === 'damaged' ? '◐' : '○'} ${name} ${COMP_NAME[state]}</span>`;
+        const seats = v.seats.map((o, i) =>
+          `<span class="seat ${o === p ? 'me' : ''}">${i + 1} ${v.seatRole(i)}: ${o ? (o === p ? 'you' : esc(o.name)) : '—'}</span>`);
+        setHTML($('vehInfo'), status.join(' · ') + '<br>' + component('Mobility', ms) + ' ' + component(gear, es) + '<br>' + seats.join(' '));
+      }
     } else if (p.state === 'alive') {
       const sl = p.slot, d = sl.def;
       const a = $('ammo');
@@ -1688,7 +1712,7 @@ export class UI {
       else {
         const d = run.drill, i = DRILL_IDS.indexOf(d.id), next = d.steps.find((st) => !run.has(st.flag));
         setHTML($('train'), `<h3>${d.group} · drill ${i + 1} of ${DRILLS.length}</h3><b class="dt">${d.title}${run.finished ? ' <span>complete</span>' : ''}</b><p>${d.brief}</p>`
-          + d.steps.map((st) => `<div class="${run.has(st.flag) ? 'ok' : st === next ? 'cur' : ''}">${d.id === 'outposts' ? esc(fieldKeys(st.text, g)) : st.text}</div>`).join('')
+          + d.steps.map((st) => `<div class="${run.has(st.flag) ? 'ok' : st === next ? 'cur' : ''}">${d.id === 'outposts' || d.group === 'Vehicles' ? esc(fieldKeys(st.text, g)) : st.text}</div>`).join('')
           + `<p class="dkeys"><kbd>Home</kbd> go to the drill area · <kbd>PgDn</kbd> next · <kbd>PgUp</kbd> previous<br>${this.game.trainProg.count} of ${DRILLS.length} drills completed</p>`);
       }
     }

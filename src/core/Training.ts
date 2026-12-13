@@ -82,18 +82,26 @@ export const DRILLS: Drill[] = [
       { flag: 'campWard', text: 'Choose Ward turret [8]. Place it on clear ground and stay nearby until it finishes' },
     ] },
   { id: 'riders', group: 'Vehicles', title: 'Ride with your squad', area: 'truck',
-    brief: 'Your squad is aboard the parked Mule. Look around the truck, then join your teammates on the rear benches.',
+    brief: 'Your squad is aboard the parked Mule. Join the rear bench crew and look out over the mounted gun.',
     steps: [
-      { flag: 'rearSeat', text: 'Press [X] to move to the rear bench' },
-      { flag: 'riderView', text: 'Press [C] to see your squad from your seat' },
+      { flag: 'rearSeat', text: 'Press [X] to take the rear bench gun' },
+      { flag: 'riderView', text: 'Press [C] for the gunner’s view' },
       { flag: 'rideExit', text: 'Press [E] to step out of the truck' },
     ] },
   { id: 'driving', group: 'Vehicles', title: 'Driving', area: 'rover',
     brief: 'W and S drive, A and D steer, Space brakes. X changes seat, C switches between the chase and seat cameras. Vehicles are fast but draw fire.',
     steps: [{ flag: 'enter', text: 'Get into the scout car with E' }, { flag: 'drive', text: 'Drive 100 metres' }, { flag: 'seat', text: 'Change camera with C' }, { flag: 'exit', text: 'Stop and get out with E' }] },
   { id: 'helicopter', group: 'Vehicles', title: 'Helicopter', area: 'heli',
-    brief: 'Space climbs, Left Ctrl descends, W tilts forward to gain speed, A and D turn. Come down slowly: a hard landing destroys the aircraft.',
+    brief: 'Space climbs, Left Ctrl descends. W flies forward and A or D turns. Pilots launch missiles. Switch seats to try the left and right door guns. Land gently.',
     steps: [{ flag: 'enterHeli', text: 'Board the helicopter with E' }, { flag: 'climb', text: 'Climb above 15 metres' }, { flag: 'fly', text: 'Fly 150 metres' }, { flag: 'land', text: 'Land gently and stay in one piece' }] },
+  { id: 'aircrew', group: 'Vehicles', title: 'Kestrel aircrew', area: 'heli',
+    brief: 'Your squad is hovering over the valley. Each door gun has its own field of fire and ammunition.',
+    steps: [
+      { flag: 'pilotLaunch', text: 'Press [LMB] to launch a missile as pilot' },
+      { flag: 'leftBurst', text: 'Press [X] for the left door and hold fire' },
+      { flag: 'rightBurst', text: 'Press [X] for the right door and hold fire' },
+      { flag: 'returnPilot', text: 'Press [X] to return to the pilot seat' },
+    ] },
   { id: 'boat', group: 'Vehicles', title: 'Boat', map: 'coast', area: 'boat',
     brief: 'This drill runs on Storm Coast. Boats handle like cars on ice: they turn wide and take time to stop. Run the bow onto a beach to land troops.',
     steps: [{ flag: 'enterBoat', text: 'You start at the helm: push the throttle with W' }, { flag: 'sail', text: 'Sail 120 metres' }, { flag: 'boatTurn', text: 'Bring the boat round through a half turn' }] },
@@ -116,12 +124,12 @@ export const DRILLS: Drill[] = [
     brief:'In Castle Siege each captured banner opens the next gate. In practice, stand beside either brass winch to open the gate. Wait for the bridge to lower and cross.',
     steps:[{flag:'openGate',text:'Press E beside a brass gate winch'},{flag:'crossGate',text:'Pass through to the courtyard'}] },
   ...([
-    ['sidecar','Pipit sidecar','Drive with the stick or W and S. The second seat is in the sidecar.'],
+    ['sidecar','Pipit sidecar','Drive with the stick or W and S. The sidecar rider controls the gun.'],
     ['amphibian','Otter ferry','Drive out of the river. The ferry switches to wheels on shore.'],
     ['recovery','Bison recovery','Brake with Space or Brake within 13 m of the empty truck. Use R or More → Tow. Stay parked until the hull passes 75%. Release with R or More → Release.'],
-    ['plane','Swift biplane','Hold UP or Space to climb. Turn with the stick or A and D. Descend with DOWN or Ctrl.'],
+    ['plane','Swift biplane','Hold UP or Space to climb. Turn with the stick or A and D. Descend with DOWN or Ctrl. Pilots launch missiles and the rear gunner covers the tail.'],
     ['train','Ironwood Express','Push forward or hold W to deliver a shipment. The rails handle steering.'],
-    ['airship','Cloudberry airship','Rise with UP or Space. Release the controls to hover. DOWN or Ctrl lands.']
+    ['airship','Cloudberry airship','Rise with UP or Space. Release the controls to hover and switch to either side gun. DOWN or Ctrl lands.']
   ] as const).map(([transport,title,brief]):Drill=>({
     id:'ride-'+transport,transport,group:'Vehicles',title,brief,area:'rover',
     steps:[{flag:'pilot',text:'Take the driver seat'},{flag:'trial',text:transport==='train'?'Reach the end of the track':transport==='recovery'?'Attach and repair the truck':transport==='amphibian'?'Leave the water':transport==='plane'||transport==='airship'?'Climb above 15 m':'Drive 30 metres'}]

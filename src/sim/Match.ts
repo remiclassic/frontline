@@ -25,6 +25,7 @@ import type { VehicleSpawn } from '../world/WorldBuilder';
 import { Soldier } from './Soldier';
 import { Gait } from './Gait';
 import { Vehicle, COMP, compState, type VehicleType } from './Vehicle';
+import { mountRay, setMountAim } from './Mounts';
 import { moveAgainstPlayer } from './VehicleContact';
 import { maritime, hasJourney, port, pier, buoy } from './Journey';
 import { AIBrain, AISystem, type OrderType } from './AI';
@@ -41,6 +42,8 @@ export interface Objective {
   idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
 export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast'; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
 export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number; owner: Soldier; rest: boolean; smoke: boolean; }
+interface Missile { pos: Vector3; dir: Vector3; range: number; owner: Soldier; aircraft: Vehicle }
+const muzzle = new Vector3(), shotDir = new Vector3();
 export interface SmokeCloud { closure?:number[]; id: number; x: number; y: number; z: number; r: number; life: number; }
 export interface Rally { id: number; team: number; x: number; y: number; z: number; uses: number; }
 /** An outpost. `supplies` are construction supplies (the name is kept for older code); `ammo` is ammunition. */
@@ -138,6 +141,7 @@ export class Match {
   vehicles: Vehicle[] = [];
   objectives: Objective[] = [];
   grenades: Grenade[] = [];
+  missiles: Missile[] = [];
   sandbags: Sandbag[] = [];
   ammoBoxes: AmmoBox[] = [];
   order: SquadOrder = { type: 'none', x: 0, z: 0, obj: -1 };
@@ -1092,20 +1096,20 @@ export class Match {
       cannon: false, pulseRadius: item?.family === 'launcher' ? pulseRadius : 0 });
   }
 
-  private impact(s: Soldier, r: TraceResult, dmg: number, head: boolean) {
+  private impact(s: Soldier, r: TraceResult, dmg: number, head: boolean, weapon?: string) {
     if (r.type === 'beast') (this.hunt ?? this.frontier?.wild)?.hit(s, dmg, r.part);
-    else if (r.type === 'soldier') this.hitSoldier(s, r.soldier!, dmg, head);
+    else if (r.type === 'soldier') this.hitSoldier(s, r.soldier!, dmg, head, weapon);
     else if (r.type === 'vehicle') {
       const v = r.vehicle!;
       if (v.alive && v.team !== s.team) { this.damageVehicle(v, dmg * v.spec.bulletFactor, s); this.ev.emit('hit', { attacker: s, vehicle: v, head: false, killed: false }); }
     }
   }
 
-  private hitSoldier(s: Soldier, target: Soldier, dmg: number, head: boolean) {
+  private hitSoldier(s: Soldier, target: Soldier, dmg: number, head: boolean, weapon = s.slot.def.name) {
     let mul = head ? 1.9 : 1;
     if (!s.isPlayer) mul *= target.isPlayer ? 0.5 * DIFFICULTY[this.battle.difficulty].dmg : 0.75;
     if (target.team === s.team) mul *= 0.4;
-    const killed = this.damage(target, dmg * mul, s, head, false, s.slot.def.name);
+    const killed = this.damage(target, dmg * mul, s, head, false, weapon);
     this.ev.emit('hit', { attacker: s, target, head, killed });
   }
 
@@ -1149,6 +1153,56 @@ export class Match {
       if (d > .01 && (this.col.raycast(x, y, z, dx / d, dy / d, dz / d, d, _hit) ||
           this.terrain.raycast(x, y, z, dx / d, dy / d, dz / d, d, .5) < d)) continue;
       this.hitSoldier(s, target, dmg * (1 - d / pulseRadius), false);
+    }
+  }
+
+  fireMount(v: Vehicle, shooter: Soldier) {
+    const gun = v.mountAt(shooter.seat);
+    if (!gun || !v.alive || v.gunOut || gun.cooldown > 0 || gun.ammo <= 0 ||
+        v.seats[gun.seat] !== shooter || shooter.state !== 'alive' || shooter.vehicle !== v) return false;
+    setMountAim(v, gun, gun.yaw, gun.pitch);
+    mountRay(v, gun, muzzle, shotDir);
+    const { x: ox, y: oy, z: oz } = muzzle, { x: dx, y: dy, z: dz } = shotDir;
+    const missile = gun.kind === 'missile';
+    gun.cooldown = (missile ? .85 : .105) * (v.eqp <= COMP.damaged ? 1.6 : 1);
+    gun.ammo--;
+    shooter.lastShotT = this.time;
+    if (missile) {
+      this.missiles.push({ pos: muzzle.clone(), dir: shotDir.clone(), range: gun.range, owner: shooter, aircraft: v });
+      gun.side *= -1;
+      this.ev.emit('shot', { s: shooter, def: null, mounted: true, missile: true, cannon: true,
+        ox, oy, oz, ex: ox + dx * 6, ey: oy + dy * 6, ez: oz + dz * 6, type: 'none' });
+    } else {
+      this.ffShooter = shooter;
+      const r = this.trace(shooter.team, ox, oy, oz, dx, dy, dz, gun.range, v);
+      this.ffShooter = null;
+      this.ev.emit('shot', { s: shooter, def: null, mounted: true, cannon: false,
+        ox, oy, oz, ex: ox + dx * r.t, ey: oy + dy * r.t, ez: oz + dz * r.t,
+        type: r.type, mat: r.mat, nx: r.nx, ny: r.ny, nz: r.nz });
+      this.suppressAlong(shooter, ox, oy, oz, dx, dy, dz, r.t, .16, r.soldier);
+      this.impact(shooter, r, 32, r.head, 'Mounted gun');
+    }
+    return true;
+  }
+
+  /** Sweep the distance travelled this tick so moving targets and cover can intercept a launch. */
+  private updateMissiles(dt: number) {
+    for (let i = this.missiles.length - 1; i >= 0; i--) {
+      const missile = this.missiles[i], { pos, dir, owner, aircraft } = missile;
+      this.ffShooter = owner;
+      const r = this.trace(owner.team, pos.x, pos.y, pos.z, dir.x, dir.y, dir.z, Math.min(125 * dt, missile.range), aircraft);
+      this.ffShooter = null;
+      pos.addScaledVector(dir, r.t);
+      missile.range -= r.t;
+      if (r.type === 'none' && missile.range > 0) continue;
+      this.missiles.splice(i, 1);
+      if (r.type === 'none') continue;
+      if (r.vehicle?.alive && r.vehicle.team !== owner.team) {
+        this.damageVehicle(r.vehicle, 215, owner);
+        this.ev.emit('hit', { attacker: owner, vehicle: r.vehicle, head: false, killed: !r.vehicle.alive });
+      }
+      pos.addScaledVector(dir, -.15);
+      this.explode(pos.x, pos.y + .12, pos.z, 6.6, 140, owner, 'Air missile', false);
     }
   }
 
@@ -2106,12 +2160,19 @@ export class Match {
       this.reachableSupply(s,v.pos.x,v.pos.y,v.pos.z,v.spec.hz+2.3)<Infinity;
   }
 
+  /** Fill the helm and open guns first. Staged drills and story decks have assigned boarding orders. */
+  boardingSeat(v: Vehicle) {
+    const seat = v.freeSeat();
+    if (seat <= 0 || this.opts.training || v.promenade || v.freighter) return seat;
+    return v.mounts.find(g => !v.seats[g.seat])?.seat ?? seat;
+  }
+
   enterVehicle(s: Soldier, v: Vehicle): boolean {
     if(v.walker&&s!==v.walker)return false;
     if (!v.alive || s.vehicle || s.dragging || s.state !== 'alive' || s.knockdownT > 0 || v.convoy) return false;
     if (s.ai && this.time < v.noBoardT) return false;
     if (v.seats.some((o) => o && o.team !== s.team)) return false;
-    const seat = v.freeSeat();
+    const seat = this.boardingSeat(v);
     if (seat < 0) return false;
     if (!v.occupied) {
       if (s.ai && (this.tasks.owner(v) || this.vehicles.some(other=>other.tow===v))) return false;
@@ -2124,7 +2185,7 @@ export class Match {
     v.team = s.team;
     s.vehicle = v; s.seat = seat;
     s.crouch = false;
-    if (seat === 0 && s.ai && v.gunner?.isPlayer) this.takeWheel(s, v);
+    if (seat === 0 && s.ai && (v.gunner?.isPlayer || v.mounts.some(g => v.seats[g.seat]?.isPlayer))) this.takeWheel(s, v);
     this.ev.emit('enterVehicle', { s, v });
     return true;
   }
@@ -2255,14 +2316,11 @@ export class Match {
   switchSeat(s: Soldier) {
     const v = s.vehicle;
     if (!v?.alive || s.state!=='alive' || v.seats[s.seat]!==s) return;
-    if (s===v.driver && (v.alt>0.5 || Math.abs(v.speed)>1.5)) {
-      if(s.isPlayer)this.notice(v.alt>0.5?'Land before changing seats':'Stop before changing seats');
-      return;
-    }
     // The player can always return to the controls, including in a full crew.
-    if (v.spec.gun && s.isPlayer) {
-      const from = s.seat, to = from === 1 ? 0 : 1, mate = v.seats[to];
-      if (mate && !mate.ai) return;
+    if (s.isPlayer) {
+      const blocked = v.switchBlock(s.seat);
+      if (blocked) { this.notice(blocked); return; }
+      const from = s.seat, to = v.nextSeat(from), mate = v.seats[to];
       if (from === 0 || to === 0) {
         if (v.driver) this.leaveControls(v.driver, v);
         if (v.ai) {
@@ -2270,7 +2328,7 @@ export class Match {
           if (cmd) for (const o of [...cmd.unitOrders]) if (o.vehicle === v) cmd.cancel(o);
           v.ai = null;
         }
-        v.throttle = v.steerIn = 0;
+        v.throttle = v.steerIn = v.lift = 0;
       }
       v.seats[from] = mate;
       v.seats[to] = s;
@@ -2282,11 +2340,11 @@ export class Match {
       this.ev.emit('enterVehicle', { s, v });
       return;
     }
+    if (s === v.driver && (v.alt > .5 || Math.abs(v.speed) > 1.5)) return;
     for (let i = 1; i < v.seats.length; i++) {
       const k = (s.seat + i) % v.seats.length;
       if (!v.seats[k]) { if (s===v.driver) this.leaveControls(s,v); v.seats[s.seat] = null; v.seats[k] = s; s.seat = k; this.ev.emit('enterVehicle', { s, v }); return; }
     }
-    if(s.isPlayer)this.notice('All seats occupied');
   }
 
   private updateVehicle(v: Vehicle, dt: number) {
@@ -2412,10 +2470,12 @@ export class Match {
     const sp = v.spec;
     let ground = Math.max(this.groundAt(v.pos.x, v.pos.z, v.pos.y + 0.6), WATER_Y - 0.4);
     if(v.walker&&(v.walker.state!=='alive'||v.walker!==this.player))v.walker=null;
-    const crewed = (!!v.driver||!!v.walker) && !v.parked;
+    // Solo door gunners hold altitude. The Swift continues to glide while the pilot is aft.
+    const assist = !v.driver && this.player.vehicle === v && v.mountAt(this.player.seat)?.kind === 'gun';
+    const crewed = (!!v.driver || !!v.walker || assist) && !v.parked;
     const plane=v.variant==='plane';
     const lift=v.walker?0:crewed ? (v.variant==='airship' ? 0.56 : 1)*v.lift*(v.lift>0 && v.mob<=COMP.disabled ? 4 : 9) : -4;
-    const sink=plane && v.lift<=0 ? Math.max(0,1-v.speed/10)*3 : 0;
+    const sink=plane && !assist && v.lift<=0 ? Math.max(0,1-v.speed/10)*3 : 0;
     v.pos.y = clamp(v.pos.y + (lift-sink)*dt, ground, ground + 95);
     v.alt = v.pos.y - ground;
     const air = v.alt > 0.5;
@@ -2473,6 +2533,13 @@ export class Match {
     const hq = HQ[v.team];
     if (Math.hypot(v.pos.x - hq.x, v.pos.z - hq.z) < 110) {
       if (v.ammo < sp.ammo && Math.random() < dt * 1.2) v.ammo++;
+      for (const gun of v.mounts) {
+        if (gun.ammo === gun.capacity || gun.cooldown > 0) continue;
+        gun.refill += dt * (gun.kind === 'missile' ? .8 : 24);
+        const n = Math.floor(gun.refill);
+        gun.ammo = Math.min(gun.capacity, gun.ammo + n);
+        gun.refill -= n;
+      }
       if (v.hp < sp.hp) v.hp = Math.min(sp.hp, v.hp + 12 * dt);
       if (v.mob < 1) v.mob = Math.min(1, v.mob + 0.06 * dt);
       if (v.eqp < 1) v.eqp = Math.min(1, v.eqp + 0.06 * dt);
@@ -2678,12 +2745,18 @@ export class Match {
     this.updateMarks();
     this.updateField(dt);
     this.updateGrenades(dt);
+    this.updateMissiles(dt);
     const vehicleStart=performance.now();
     for (const v of this.vehicles) if (v.tow) this.pullTow(v,dt);
     for (const v of this.vehicles) {
       const { x, y, z } = v.pos, { yaw, railDistance, alive } = v;
       this.updateVehicle(v, dt);
       if (alive) moveAgainstPlayer(this, v, dt, x, y, z, yaw, railDistance);
+      if (alive && v.alive) for (const gun of v.mounts) {
+        gun.cooldown = Math.max(0, gun.cooldown - dt);
+        gun.yaw = v.seats[gun.seat] ? gun.yaw + v.yaw - yaw : v.yaw + gun.center;
+        if (!v.seats[gun.seat]) gun.pitch = 0;
+      }
     }
     this.vehicleMs=performance.now()-vehicleStart;
     for (const s of this.soldiers) if (s.ai) s.gait.finish(s,dt);

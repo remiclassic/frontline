@@ -54,7 +54,7 @@ export function coachwork(a: GeoAcc, type: VehicleType, team: TeamDef) {
       a.prim(UNIT.cyl,s*dx,lamp,nose,0.38,0.145,0.38,brass,Math.PI/2)
         .prim(UNIT.cyl,s*dx,lamp,nose-0.078,0.304,0.05,0.304,0xffdf9b,Math.PI/2);
       if (small) {
-        a.box(s*.88,1.77,-.72,.074,1.32,.09,iron,.18);
+        a.box(s*.88,1.77,s > 0 ? -.47 : -.72,.074,1.32,.09,iron,.18);
         a.box(s*1.02,0.99,-1.36,0.49,0.085,1.18,paint);
         a.box(s*1.02,0.99,1.36,0.49,0.085,1.18,paint);
         continue;
@@ -86,17 +86,18 @@ export function coachwork(a: GeoAcc, type: VehicleType, team: TeamDef) {
           a.box(s*1.204,2.725,z,.102,.105,.121,brass);
         }
         a.box(s*1.204,2.804,1.16,.074,.074,4.28,iron);
-        a.box(s*1.225,1.668,1.16,.094,.108,4.32,oak);
+        a.box(s*1.225,1.668,s < 0 ? 2.115 : 1.16,.094,.108,s < 0 ? 2.41 : 4.32,oak);
+        if (s < 0) a.box(s*1.225,1.668,-.57,.094,.108,.86,oak);
         a.prim(UNIT.cyl,s*.88,2.795,-.18,.273,.131,.273,leather,0,0,Math.PI/2);
       }
       a.box(0,1.375,3.34,2.46,.38,.1,0x816043);
       for (const x of [-.89,0,.89]) a.box(x,1.375,3.41,.086,.4,.05,iron);
       escutcheon(1.263,1.438,1.35,.279);
     } else {
-      for (const x of [-1,1]) a.box(x,1.82,2.79,.065,1.7,.064,0x868477);
+      for (const x of [-1,1]) a.box(x,1.82,x < 0 ? 2.56 : 2.79,.065,1.7,.064,0x868477);
     }
   } else if (type === 'atv') {
-    locker(0,1.057,1.17,.73,.39);
+    locker(0,.991,1.095,.73,.39);
   } else if (type === 'heli') {
     for (const s of sides) {
       a.box(s*1.129,1.85,1.6,.066,1.48,.49,paint);
@@ -168,15 +169,15 @@ export function fittings(a:GeoAcc,id:string,team:TeamDef){
     const truck=id==='truck',med=id==='medic',body=med?0xe1d8be:paint;
     const cab=truck?-2.35:med?-1.95:-1.47;
     crown(2.686,cab,1.23,1.04,body);
-    const front=truck?-3.62:med?-3.2:-2.79, y=truck?1.44:med?1.38:1.74;
+    const front=truck?-3.62:med?-3.2:-2.79, y=truck?1.44:med?1.38:1.48;
     shell(a,body,[[front,y-.06,.96,.085],[front+.2,y,1.06,.12],[front+.5,y+.012,1.06,.13]]);
-    a.box(0,2.052,truck?-3.191:med?-2.731:-2.241,.06,1.184,.056,brass,.1);
+    a.box(truck||med ? 0 : -.12,2.052,truck?-3.191:med?-2.731:-2.241,.06,1.184,.056,brass,.1);
     if(med)crown(2.689,.85,1.22,1.97,0xf2e3c7);
   }
   if(id==='rover'){
     shell(a,paint,[[-2.08,.98,.79,.145],[-1.84,1,.935,.19],[-.76,1,.945,.22]]);
     a.box(0,1.196,-1.45,.205,.044,1.23,cloth,.063);
-    a.box(0,1.77,-.72,.053,1.32,.055,brass,.18);
+    a.box(-.22,1.77,-.72,.053,1.32,.055,brass,.18);
     crown(2.44,.11,.99,.73,team.truck);
   }
   if(id==='atv') shell(a,cloth,[[-1.16,.87,.28,.12],[-.84,.92,.438,.165],[-.38,.94,.305,.135]]);
@@ -204,7 +205,7 @@ export function fittings(a:GeoAcc,id:string,team:TeamDef){
   }
   if(id==='plane'){
     shell(a,cloth,[[-2.68,1.36,.63,.63],[-1.53,1.36,.71,.69],[-1.31,1.02,.61,.221],
-      [1.16,1.08,.57,.158],[1.47,1.38,.43,.4],[2.94,1.52,.21,.25]]);
+      [1.16,1.08,.57,.158],[1.47,1.12,.43,.207],[2.94,1.27,.21,.131]]);
     a.prim(UNIT.cyl,0,1.36,-2.66,1.36,.33,1.36,iron,Math.PI/2)
       .prim(UNIT.cyl,0,1.36,-2.82,1.39,.08,1.39,trim,Math.PI/2);
   }
@@ -254,13 +255,13 @@ export function fittings(a:GeoAcc,id:string,team:TeamDef){
         lamp(s*1.08,1.16,-4.09,.39);
         break;
       case 'sidecar':
-        a.box(.45+s*.33,.99,-.44,.05,.36,.07,brass,.4);
+        a.box(.45+s*.33,.886,-.44,.05,.176,.07,brass,.4);
         a.prim(UNIT.cyl,-.45+s*.19,.56,.12,.4,.16,.4,brass,0,0,Math.PI/2);
-        if(s===1){crest(.88,.63,-.28,.24);lamp(-.45,1,-1.04,.33)}
+        if(s===1){crest(.88,.63,-.28,.24);lamp(-.45,.879,-1.04,.249)}
         break;
       case 'recovery':
         crest(1.15,1.31,-1.57,.42);
-        a.box(s*1.07,2.04,-2.18,.13,1.16,.11,paint).box(s*1.1,2.04,-.675,.1,1.16,.1,paint);
+        a.box(s*1.07,2.04,s === 1 ? -1.85 : -2.18,.13,1.16,.11,paint).box(s*1.1,2.04,-.675,.1,1.16,.1,paint);
         for(const z of [.31,1.2,2.1])a.box(s*1.16,1.41,z,.07,.48,.074,iron);
         lamp(.86*s,1.32,-2.94,.36);
         break;

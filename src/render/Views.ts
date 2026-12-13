@@ -18,6 +18,7 @@ import { FIGURE } from './creatures/Figure';
 import { WOODLAND } from './creatures/Culture';
 import { carriageWheel, coachwork, fittings, shell } from './Coachwork';
 import { cabinSeats, crewStation } from './VehicleInterior';
+import { MountView } from './MountView';
 import { gunnerPivot } from './SeatLayout';
 import { coachFinish, coachPaint, type CoachFinish } from '../core/ArtisanLook';
 import { addCoachDetails } from './CoachDyes';
@@ -174,6 +175,7 @@ export class VehicleView {
   wheels: THREE.Mesh[] = [];
   turret: THREE.Group | null = null;
   barrel: THREE.Mesh | null = null;
+  mounts: MountView[] = [];
   parts: THREE.Mesh[] = [];
   burnt = false;
   propeller?: THREE.Mesh;
@@ -250,8 +252,11 @@ export class VehicleView {
       this.body=body(a);
     } else if (v.variant === 'plane') {
       const a=new GeoAcc(), linen=0xf2cd8c;
-      a.box(0,1.48,2.99,3.31,0.13,0.87,T.vehicle).box(0,1.98,2.91,0.16,1.17,0.89,T.accent);
+      // Twin fins leave the rear gunner a sightline down the centre.
+      a.box(0,1.29,2.99,3.31,0.13,0.87,T.vehicle);
       for(const side of [-1,1]) {
+        a.box(side*1.36,1.61,2.91,.14,.792,.89,T.accent)
+          .box(side*1.36,2,2.91,.17,.078,.92,linen);
         a.box(side*.51,1.55,-.04,.089,.52,2.42,T.vehicle).box(side*.51,1.82,-.04,.109,.06,2.45,linen);
         for(const y of [1.11,3.09]) {
           a.box(side*2.23,y,-0.87,4.49,0.15,1.61,linen)
@@ -268,7 +273,7 @@ export class VehicleView {
       this.root.add(this.propeller); this.parts.push(this.propeller);
     } else if (v.variant === 'recovery') {
       const a = new GeoAcc(), iron=0x49413e, brass=0xe6a33b;
-      a.box(0,0.71,0,2.38,0.46,5.75,iron).box(0,1.31,-2.52,2.26,0.82,.75,T.vehicle)
+      a.box(0,0.71,0,2.38,0.46,5.75,iron).box(0,1.21,-2.52,2.26,0.62,.75,T.vehicle)
         .box(0,2.79,-1.43,1.23,0.18,0.36,brass).box(0,1.06,1.12,2.24,0.25,3.48,T.vehicle)
         .box(0,1.49,0.01,1.69,0.7,0.89,iron).box(0,2.08,1.24,0.39,0.38,3.38,brass,-0.44,0,0)
         .box(0,2.12,2.72,0.07,1.22,0.07,dark).box(0,1.53,2.72,0.25,0.2,0.21,iron);
@@ -299,7 +304,7 @@ export class VehicleView {
         .box(-0.45,0.84,-0.38,0.49,0.32,0.68,T.vehicle,-0.1,0,0)
         .box(-0.45,0.83,0.36,0.48,0.17,0.84,saddle)
         .box(-0.45,1.01,-0.43,0.065,0.38,0.065,dark,0.75,0,0)
-        .box(-0.45,1,-0.94,0.3,0.29,0.22,0xffdc85)
+        .box(-0.45,.879,-0.94,0.249,.21,0.22,0xffdc85)
         .box(-0.45,0.79,1,0.34,0.22,0.49,T.vehicle)
         .box(-0.45,0.81,1.26,0.21,0.12,0.05,0xbd3523);
       for (const dx of [-0.16,0.16]) {
@@ -309,7 +314,7 @@ export class VehicleView {
       }
       shell(a,T.vehicle,[[-.95,.74,.19,.13],[-.46,.67,.43,.28],[.6,.57,.42,.18],[.91,.61,.33,.18]],.45);
       a.box(0,0.41,0.21,1.62,0.13,0.9,dark)
-        .box(0.45,0.97,-0.44,0.72,0.28,0.06,glass,0.4,0,0)
+        .box(0.45,0.874,-0.44,0.72,0.122,0.06,glass,0.4,0,0)
         .box(0.45,0.86,0.73,0.74,0.48,0.21,saddle);
       this.body = body(a);
       const wheel = cached('pipit',()=>carriageWheel(0.8,0.21));
@@ -377,7 +382,11 @@ export class VehicleView {
       a.prim(UNIT.cyl, 0, 3.15, -0.2, 0.2, 0.3, 0.2, dark);
       for (const sx of [-1, 1]) {
         a.box(sx * 1.05, 0.1, -0.3, 0.12, 0.12, 4.4, dark).box(sx * 1.05, 0.4, -1.5, 0.08, 0.6, 0.08, dark).box(sx * 1.05, 0.4, 0.9, 0.08, 0.6, 0.08, dark);
-        a.box(sx*1.11,1.08,-.47,.06,.5,4.23,T.vehicle).box(sx*1.144,.98,-.47,.03,.16,4.21,T.accent);
+        // Recess the door sill where each gunner sits facing outboard.
+        for (const [z,d] of [[-1.78,1.61],[.916,1.454]]) {
+          a.box(sx*1.11,1.08,z,.06,.5,d,T.vehicle).box(sx*1.144,.98,z,.03,.16,d,T.accent);
+        }
+        a.box(sx*1.128,.86,-.393,.23,.104,1.164,T.accent);
         for(const z of [-2.6,-1.17,1.55]) a.box(sx*1.078,1.92,z,.095,1.45,.1,T.vehicle);
       }
       this.body = body(a);
@@ -425,7 +434,12 @@ export class VehicleView {
       a.box(0,1.2,-3.31,2.2,.55,.58,T.vehicle).box(0,1.547,-3.064,2.366,.134,.113,dark);
       a.box(0.75, 1.2, -3.62, 0.3, 0.2, 0.06, 0xf1e9c4).box(-0.75, 1.2, -3.62, 0.3, 0.2, 0.06, 0xf1e9c4).box(0, 0.75, -3.66, 2.4, 0.2, 0.12, dark);
       a.box(0,1.06,1.15,2.4,.29,4.3,T.vehicle).box(0,1.53,-.98,2.4,.68,.08,T.vehicle);
-      for (const side of [-1,1]) a.box(side*1.16,1.445,1.15,.08,.57,4.3,T.vehicle);
+      for (const side of [-1,1]) {
+        if (side > 0) a.box(side*1.16,1.445,1.15,.08,.57,4.3,T.vehicle);
+        else a.box(-1.16,1.445,-.57,.08,.57,.86,T.vehicle)
+          .box(-1.16,1.445,2.105,.08,.57,2.39,T.vehicle)
+          .box(-1.188,1.227,.385,.237,.093,1.06,dark);
+      }
       // One pair of chests behind the cab and the other cargo under the benches.
       // Loading or unloading never puts a crate through an occupied seat.
       for (const z of [-.55,.78,2.22]) {
@@ -444,7 +458,8 @@ export class VehicleView {
         this.loads.push(load); this.chassis.add(load);
       }
       for (const side of [-1,1]) {
-        a.box(side*1.21,1.4,1.15,.02,.2,4.12,T.accent);
+        if (side > 0) a.box(side*1.21,1.4,1.15,.02,.2,4.12,T.accent);
+        else a.box(-1.21,1.4,-.525,.02,.2,.77,T.accent).box(-1.21,1.4,2.06,.02,.2,2.3,T.accent);
         for (const z of [-.88,-.24,1.08,1.62,2.92,3.2]) a.box(side*1.224,1.405,z,.046,.453,.061,dark);
       }
       this.body = body(a);
@@ -474,6 +489,13 @@ export class VehicleView {
     }
     this.root.add(this.body);
     this.parts.push(this.body);
+    for (const mount of v.mounts) {
+      const model = new MountView(mount.seat, mount, T.vehicle, T.accent);
+      model.sync(v, this.chassis, 0);
+      this.mounts.push(model);
+      this.chassis.add(...model.pieces);
+      this.parts.push(...model.pieces);
+    }
     for (const p of this.parts) { p.castShadow = true; p.receiveShadow = true; }
     // sprung mass rides on the chassis group
     for (const c of [...this.root.children]) if (!this.wheels.includes(c as THREE.Mesh)) this.chassis.add(c);
@@ -491,7 +513,7 @@ export class VehicleView {
     if (v.spec.move==='air') L.rover=[];
     if (v.variant==='recovery') L.rover=[[-0.82,1.28,-2.96],[0.82,1.28,-2.96]];
     if (v.variant==='amphibian') L.rover=[[-0.79,1.21,-2.39],[0.79,1.21,-2.39]];
-    if (v.variant==='sidecar') L.rover=[[-0.45,1,-1.07]];
+    if (v.variant==='sidecar') L.rover=[[-0.45,.879,-1.146]];
     const lg = new GeoAcc();
     for (const [x, y, z] of L[v.type] ?? []) lg.box(x, y, z, 0.3, 0.2, 0.05, 0xffffff);
     const tailZ = v.spec.hz + 0.05;
@@ -807,6 +829,7 @@ export class EntityViews {
         if (w.position.z < 0 && ground && v.variant!=='train') w.rotation.y = v.steer * (0.415+Math.sign(w.position.x)*v.steer*0.044);
       }
       if (vv.turret && vv.barrel) { vv.turret.rotation.y = v.turretYaw - v.yaw; vv.barrel.rotation.x = v.turretPitch - v.pitch * Math.cos(v.turretYaw - v.yaw); }
+      for (const mount of vv.mounts) mount.sync(v, vv.chassis, film?.time ?? this.m.time);
       if (vv.burnt === v.alive) {
         vv.burnt = !v.alive;
         if (this.batch) for (const p of vv.parts) this.batch.tint(p, vv.burnt ? 0x3a3632 : 0xffffff);

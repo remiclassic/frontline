@@ -115,7 +115,7 @@ export class InteractionPose {
       const seat=ride && seatLayout(ride,s.seat);
       const mounted=I.seated??1;
       const driving=s.seat===0, gunner=!!seat?.gunner;
-      const yaw=ride && gunner ? ride.turretYaw-ride.yaw : seat?.yaw??0;
+      const yaw=ride && seat?.swivel ? ride.turretYaw-ride.yaw : seat?.yaw??0;
       // Acceleration and cornering act in the chassis frame, even for riders
       // facing across the aisle or turning with a rotating seat.
       const c=Math.cos(yaw), sn=Math.sin(yaw);

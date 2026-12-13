@@ -18,6 +18,7 @@ import { parkOrRequest, pushVehicle, lightGroundVehicle } from '../sim/VehicleAc
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
+import { mountPivot, mountRay, setMountAim } from '../sim/Mounts';
 import { moveOnFoot, vehicleClearance } from '../sim/VehicleContact';
 import { clipFootMotion, planFootMotion, traverseLadder } from '../sim/FootMotion';
 import { MovementActions } from '../sim/MovementActions';
@@ -110,9 +111,8 @@ export class PlayerController {
       s.prone = this.proneToggle = prone;
       s.crouch = this.crouchToggle = crouch;
       s.swimming = swimming;
-      this.prevVYaw = v?.yaw ?? 0;
-      this.yaw = v ? v.operator === s ? v.turretYaw : v.yaw : s.yaw;
-      this.pitch = v ? v.operator === s ? v.turretPitch - 0.1 : 0 : clamp(s.pitch, -1.5, 1.5);
+      if (v) this.faceStation(s, v);
+      else { this.yaw = s.yaw; this.pitch = clamp(s.pitch, -1.5, 1.5); }
       this.onGround = true;
       this.velX = this.velZ = this.velY = this.shake = this.bloom = this.giveUp = 0;
       this.recoilP = this.recoilY = this.swayX = this.swayY = this.ammoRegen = 0;
@@ -151,11 +151,7 @@ export class PlayerController {
     });
     m.ev.on('enterVehicle', ({s,v}: {s: Soldier; v: Vehicle}) => {
       if (!s.isPlayer) return;
-      this.prevVYaw = v.yaw;
-      this.viewedVehicle = null;
-      if (v.operator === s) { this.yaw = v.turretYaw; this.pitch = v.turretPitch - 0.1; }
-      else if (v.spec.gun) { this.yaw = v.yaw; this.pitch = 0; }
-      if(v.freighter||v.promenade){this.yaw=v.yaw;this.pitch=-.13;}
+      this.faceStation(s, v, this.viewedVehicle !== v);
       this.resetTraversal(s);
       this.sprintView=this.compression=this.bobWeight=this.bank=this.seatPitch=this.seatRoll=0;
       this.camLag.set(0,-999,0);
@@ -173,6 +169,19 @@ export class PlayerController {
       this.shake = Math.max(this.shake, clamp(1.4 - d / (e.r * 3.2), 0, 1));
     });
     m.ev.on('hurt', (e: { target: Soldier; amount: number }) => { if (e.target.isPlayer) this.shake = Math.max(this.shake, clamp(e.amount / 60, 0.15, 0.6)); });
+  }
+
+  /** Enter on the current aim, including when taking over an AI crew member. */
+  private faceStation(s: Soldier, v: Vehicle, boarding = false) {
+    this.prevVYaw = v.yaw;
+    this.viewedVehicle = v;
+    this.viewedSeat = -1;
+    const mount = v.mountAt(s.seat);
+    // Entering a transport from the ground keeps the approach view. In
+    // particular the outpost exercise relies on facing across the truck.
+    if (boarding && !mount && !v.spec.gun && !v.freighter && !v.promenade) return;
+    this.yaw = mount?.yaw ?? (v.operator === s ? v.turretYaw : v.yaw);
+    this.pitch = mount?.pitch ?? (v.operator === s ? v.turretPitch - .1 : v.freighter || v.promenade ? -.13 : 0);
   }
 
   /** Cancel latched on-foot state before a spawn, seat change or incapacitation. */
@@ -195,6 +204,15 @@ export class PlayerController {
   /** Project the point the character is looking at into the offset camera.
    * At close range the centre of the screen can be on the far side of a door. */
   projectFocus(out: THREE.Vector3) {
+    const p = this.m.player, v = p.vehicle, mount = v?.mountAt(p.seat);
+    if (v && mount) {
+      // Project from the actual firing point, including the next alternating
+      // missile pod. Both seat and chase views retain the same point of aim.
+      const dir = this.fwd;
+      mountRay(v, mount, out, dir);
+      const depth = this.m.trace(p.team, out.x, out.y, out.z, dir.x, dir.y, dir.z, mount.range, v).t;
+      return out.addScaledVector(dir, depth).project(this.camera);
+    }
     const eye=this.eyePosition;
     this.camera.getWorldDirection(out);
     const depth=this.m.trace(this.m.player.team,eye.x,eye.y,eye.z,out.x,out.y,out.z,350,null).t;
@@ -762,7 +780,7 @@ export class PlayerController {
         }
       }
     } else if (nearV) {
-      if (!this.prompt) this.prompt = '[E] Enter ' + nearV.spec.name + ' · ' + nearV.seatRole(nearV.freeSeat());
+      if (!this.prompt) this.prompt = '[E] Enter ' + nearV.spec.name + ' · ' + nearV.seatRole(m.boardingSeat(nearV));
       this.focus = { x: nearV.pos.x, y: nearV.pos.y + nearV.spec.height + 0.5, z: nearV.pos.z, key: 'E' };
       if(lightGroundVehicle(nearV)&&!nearV.occupied&&nearV.team===s.team&&!s.swimming&&!s.climbing){
         this.prompt+=' · [0] Push';
@@ -896,10 +914,19 @@ export class PlayerController {
   private updateVehicle(s: Soldier, v: Vehicle, dt: number) {
     const m = this.m, inp = this.input, on = inp.active && !this.lookFrozen;
     this.ads = 0;
-    this.pitch = clamp(this.pitch, -0.9, 0.5);
+    const mount = v.mountAt(s.seat);
+    if (!mount) this.pitch = clamp(this.pitch, -0.9, 0.5);
     if (v.operator !== s) this.yaw += angleDiff(this.prevVYaw, v.yaw);
     this.prevVYaw = v.yaw;
-    if (v.operator === s) {
+    if (mount) {
+      setMountAim(v, mount, this.yaw, this.pitch);
+      this.yaw = mount.yaw;
+      this.pitch = mount.pitch;
+      if (on && !inp.hit('KeyX') && (inp.buttons[0] || inp.btnPressed[0])) {
+        if (m.fireMount(v, s)) this.shake = Math.max(this.shake, mount.kind === 'missile' ? .58 : .21);
+        else if (inp.btnPressed[0] && (mount.ammo <= 0 || v.gunOut)) m.ev.emit('dry');
+      }
+    } else if (v.operator === s) {
       const tr = v.spec.gun === 2 ? 1.3 : 2.2;
       const dy = clamp(angleDiff(v.turretYaw, this.yaw), -tr * dt, tr * dt);
       v.turretYaw += dy;
@@ -925,7 +952,9 @@ export class PlayerController {
         m.notice(v.lights ? 'Lights on' : 'Lights off');
       }
       if (on && inp.hit('KeyL')) { const n = m.dismountPassengers(v); m.notice(n ? `${n} passenger${n === 1 ? '' : 's'} getting out` : v.spec.move === 'air' && v.alt > 3.5 ? 'Land first' : 'Nobody to let out'); }
-      this.prompt = v.spec.move === 'air' ? (v.alt > 3.5 ? '[Space] Climb · [Ctrl] Descend · land to let soldiers out' : '[E] Exit · [Space] Climb · [Ctrl] Descend · W/S fly · A/D turn') : v.spec.gun ? (v.gunner ? `${v.gunner.name} on turret` : '[LMB] Fire cannon') + ' · [X] Gunner · [E] Exit' : v.spec.heal ? '[E] Exit · [X] Switch seat · Park to heal and revive nearby soldiers' : v.type === 'truck' ? `[E] Exit · [X] Switch seat · Cargo ${Math.round(v.cargo)}/${v.spec.cargo}` : '[E] Exit · [X] Switch seat';
+      if (v.spec.move === 'air') this.prompt = '[Space] Climb · [Ctrl] Descend · ' + (v.alt > 3.5 ? 'Land to exit' : '[E] Exit');
+      else if (v.spec.gun) this.prompt = (v.gunner ? v.gunner.name + ' on turret' : '[LMB] Fire cannon') + ' · [X] Gunner · [E] Exit';
+      else this.prompt = v.spec.heal ? 'Park to heal and revive nearby soldiers · [E] Exit' : '[Space] Brake · [E] Exit';
       if (v.type==='truck' && !v.convoy) {
         const nearest = m.buildSite(s.team, v.pos.x, v.pos.z);
         const site = nearest && Math.hypot(v.pos.x - nearest.x, v.pos.z - nearest.z) <= CAMP.delivery ? nearest : null;
@@ -958,19 +987,30 @@ export class PlayerController {
       }
       if (m.battle.fuel && v.spec.move === 'ground') this.prompt = 'Fuel '+Math.ceil(v.fuel)+'% · '+this.prompt;
       if (v.passengers && !(v.spec.move === 'air' && v.alt > 3.5)) this.prompt += ' · [L] Passengers out';
+    } else if (mount) {
+      this.prompt = v.spec.move === 'air' && v.alt > 3.5 ? 'Land to exit' : '[E] Exit';
     } else if (v.gunner === s) {
       this.prompt = 'Gunner · [LMB] Fire · [X] Drive · [E] Exit';
     } else if (v.spec.gun) this.prompt = 'Passenger · [X] Gunner · [E] Exit';
-    else this.prompt = v.driver && v.driver.ai ? `[E] Exit · ${v.driver.name} is driving` : '[E] Exit · [X] Switch seat';
+    else this.prompt = v.spec.move === 'air' && v.alt > 3.5 ? 'Land to exit' : '[E] Exit';
     if (on && inp.hit('Digit0')) m.notice(parkOrRequest(m,s));
     if(s.seat===0) {
       if(v.parked)this.prompt=(this.campAction ? this.campAction + ' · ' : '') + 'Parked · [0] Start engine · [E] Exit';
       else if(Math.abs(v.speed)<0.75 && v.alt<=0.3 && !v.tow)this.prompt+=' · [0] Park';
     } else if(v.stopUntil>m.time)this.prompt='Stopping · [E] Exit';
     else if(v.driver?.ai&&v.spec.move==='ground'&&!v.railLength&&!v.afloat)this.prompt+=' · [0] Request stop';
-    if (on && inp.hit('KeyX')) m.switchSeat(s);
     const deck=v.promenade&&s===v.driver&&v.alt>3.5;
     if(deck)this.prompt='[E] Walk the observation deck · [Ctrl] Descend · [Space] Climb';
+    if (!v.spec.gun) {
+      const next = v.nextSeat(s.seat);
+      const role = v.mounts.length ? v.seatRole(next) : 'Switch seat';
+      const block = v.switchBlock(s.seat);
+      const change = '[X] ' + role + (block ? ' (' + block + ')' : '');
+      const fire = !mount ? '' : v.gunOut ? 'Weapon disabled · ' : mount.ammo <= 0 ? 'Rearm at HQ · ' :
+        mount.kind === 'missile' ? '[LMB] Launch missile · ' : '[LMB] Fire · ';
+      this.prompt = fire + change + ' · ' + this.prompt;
+    }
+    if (on && inp.hit('KeyX')) m.switchSeat(s);
     if (on && inp.hit('KeyE')) {
       if(deck)m.exitVehicle(s,false,true);
       else if(v.spec.move==='air'&&v.alt>3.5)m.notice('Too high — land first');
@@ -1015,16 +1055,33 @@ export class PlayerController {
     this.sprintView=damp(this.sprintView,sprint,9,dt);
     if (s.vehicle && s.state === 'alive') {
       const v = s.vehicle;
+      const mount = v.mountAt(s.seat);
       // Frame a parked crew more closely, then widen back out as the vehicle accelerates.
       const close = v.type === 'truck' || v.type === 'medic' || v.type === 'apc' || v.type === 'tank'
         ? 1 - smoothstep(0, 8, Math.abs(v.speed)) : 0;
       const dist = v.spec.cam[0] * (1 - .32 * close);
       // Keep heads clear of the reticle when the crew is framed up close.
-      const up = v.operator === s ? v.spec.cam[1] + .35 * close : v.spec.cam[1] * (1 - .35 * close);
+      const up = mount ? Math.max(v.spec.cam[1], mount.y + 1.32) + (v.type === 'heli' || v.variant === 'plane' ? 3.5 * Math.abs(Math.sin(this.pitch)) : 0)
+        : v.operator === s ? v.spec.cam[1] + .35 * close : v.spec.cam[1] * (1 - .35 * close);
       const cp = Math.cos(this.pitch);
       const fx = -Math.sin(this.yaw) * cp, fy = Math.sin(this.pitch), fz = -Math.cos(this.yaw) * cp;
       if (this.input.active && this.input.hit('KeyC')) this.cockpit = !this.cockpit;
-      if (this.cockpit) {
+      if (this.cockpit && mount && (mount.kind === 'missile' || v.variant === 'plane')) {
+        // Use the aircraft's nose or tail camera. At steep angles the nose,
+        // lower wing and tailplane would otherwise obscure the point of aim.
+        const rear = mount.kind === 'gun';
+        cam.position.set(0, rear ? 2.13 : 1.68, rear ? v.spec.hz + .2 : -v.spec.hz)
+          .applyEuler(this.seatBasis.set(v.pitch, v.yaw, v.roll, 'YXZ')).add(v.pos);
+        cam.rotation.set(this.pitch + jx, this.yaw + jy, 0);
+        this.camLag.copy(v.pos);
+      } else if (this.cockpit && mount) {
+        // Keep the sight just above the barrel, even at steep downward angles.
+        mountPivot(v, mount, cam.position);
+        cam.position.addScaledVector(this.fwd.set(Math.sin(this.yaw) * fy, cp, Math.cos(this.yaw) * fy), .22);
+        cam.position.addScaledVector(this.fwd.set(fx, fy, fz), -.08);
+        cam.rotation.set(this.pitch + jx, this.yaw + jy, 0);
+        this.camLag.copy(v.pos);
+      } else if (this.cockpit) {
         // Look out from this seat, including side-facing benches and the rotating crew station.
         const localYaw = seatTransform(v, s.seat, cam.position);
         if ((this.viewedVehicle !== v || this.viewedSeat !== s.seat) && v.operator !== s) {
@@ -1042,17 +1099,22 @@ export class PlayerController {
         cam.rotation.set(this.pitch + jx + sway*this.seatPitch, this.yaw + jy, sway*this.seatRoll);
         this.camLag.copy(v.pos);
       } else {
-        this.viewedVehicle = null;
+        this.viewedSeat = -1;
         // Smooth the vehicle pivot, never the player's view direction.
         if (!follow || this.camLag.distanceToSquared(v.pos)>60*60) this.camLag.copy(v.pos);
         else this.camLag.lerp(v.pos,1-Math.exp(-8*dt/follow));
         cam.position.copy(this.camLag);
         cam.position.x-=fx*dist; cam.position.z-=fz*dist;
-        cam.position.y=Math.max(cam.position.y+up-fy*dist,m.terrain.heightAt(cam.position.x,cam.position.z)+.7);
+        // A vertical-only offset would put the aircraft across the sights
+        // when the door gunner looks straight down.
+        if (mount) cam.position.addScaledVector(this.fwd.set(Math.sin(this.yaw) * fy, cp, Math.cos(this.yaw) * fy), up);
+        else cam.position.y += up;
+        cam.position.y=Math.max(cam.position.y-fy*dist,m.terrain.heightAt(cam.position.x,cam.position.z)+.7);
         cam.rotation.set(this.pitch + jx, this.yaw + jy, 0);
       }
       fov += intensity*Math.min(8,Math.abs(v.speed)*.27);
     } else {
+      this.viewedVehicle = null;
       const down = s.state !== 'alive';
       const fall = !down && !s.swimming ? smoothstep(0, 0.32, s.knockdownT) : 0;
       this.eyeH = damp(this.eyeH, down ? 0.4 : s.swimming ? 1.62 : s.prone ? 0.34 : s.crouch ? 1.08 : 1.62 - 1.2 * fall, down ? 6 : s.prone ? 7 : 12, dt);

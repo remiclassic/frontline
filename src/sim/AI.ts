@@ -1,3 +1,4 @@
+import { Vector3 } from 'three/webgpu';
 import type { Journey } from '../world/Indoor';
 import { localPassage } from '../world/LocalPassage';
 import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES, MEDICAL, BUILD, FOB_MAX_SUPPLY, STAMINA } from '../config';
@@ -9,6 +10,7 @@ import type { Collider, RayHit } from '../world/Colliders';
 import type { Match } from './Match';
 import type { Soldier } from './Soldier';
 import type { Vehicle, VehicleAI } from './Vehicle';
+import { mountPivot, setMountAim, type VehicleMount } from './Mounts';
 import { clipFootMotion, planFootMotion, traverseLadder } from './FootMotion';
 
 export enum AIState { Idle, Move, Attack, Defend, SeekCover, Capture, Follow, Revive, Retreat, Respawn }
@@ -17,8 +19,8 @@ export type OrderType = 'none' | 'follow' | 'attack' | 'defend' | 'hold' | 'regr
 type VehicleAim = Pick<VehicleAI, 'scanT' | 'target' | 'aimT' | 'burst' | 'pauseT'>;
 
 export class AIBrain {
-  /** Separate from route planning when a human drives or the AI is sailing. */
-  mount?: VehicleAim;
+  /** Each crew member aims independently of the driver's route and the other seats. */
+  mount?: VehicleAim & { station?: VehicleMount };
   state = AIState.Respawn;
   passive = false;
   homeX = 0; homeZ = 0;
@@ -62,6 +64,7 @@ export class AIBrain {
   opening?: { dx:number; dz:number; until:number };
   onSpawn(t: number) {
     this.opening = undefined;
+    this.mount = undefined;
     this.state = AIState.Idle;
     this.vault=undefined;
     this.velX = this.velZ = this.velY = 0;
@@ -82,6 +85,8 @@ export class AIBrain {
 const _hit: RayHit = { t: 0, nx: 0, ny: 0, nz: 0, mat: 0 };
 const _near: Collider[] = [];
 const _p = { x: 0, z: 0 };
+const _pivot = new Vector3();
+const mountTargetY = (e: Soldier) => e.pos.y + (e.vehicle ? Math.min(1.4, e.vehicle.spec.height * .6) : e.bodyHeight * .65);
 
 /** Lightweight soldier AI: staggered "think" (perception + state choice), per-frame "act" (steer, aim, fire). */
 export class AISystem {
@@ -162,19 +167,37 @@ export class AISystem {
       if (s.vehicle) {
         const v = s.vehicle;
         if (v.ai && v.driver === s) this.drive(s, b, v, dt);
-        else if (!(v.ai && v.driver && v.driver.ai) && (p.state !== 'alive' || (p.vehicle !== v && !m.control.onDeck(v)))) m.exitVehicle(s);
-        // Ground AI drivers coordinate with their crew in drive(). Everyone else
-        // needs independent control of seat 1, even when v.ai is null.
-        if (v.operator === s && (!v.ai || v.spec.move === 'water') && !b.passive && !m.opts.training) {
-          const a = b.mount ??= { scanT: 0, target: null, aimT: 0, burst: 4, pauseT: 0 };
-          this.scanVehicle(s, v, a, dt);
-          this.operateTurret(s, v, a, dt);
+        // Changing character from a solo gunner can leave an aircraft coasting
+        // with no pilot. Wait for it to descend before leaving the seat.
+        else if (!(v.ai && v.driver?.ai) && (v.driver || v.alt <= 3.5) &&
+                 (p.state !== 'alive' || (p.vehicle !== v && !m.control.onDeck(v)))) m.exitVehicle(s);
+        // A driver may have unloaded everyone in drive(). Do not use an old
+        // seat's target after a handoff, even between opposite doors in flight.
+        const station = v.mountAt(s.seat);
+        const turret = v.operator === s && (!v.ai || v.spec.move === 'water');
+        if (s.vehicle === v && (station || turret) && !b.passive && !m.opts.training) {
+          if (!b.mount || b.mount.station !== station) {
+            b.mount = { station, scanT: 0, target: null, aimT: 0, burst: 4, pauseT: 0 };
+          }
+          if (station) this.operateMount(s, v, station, b.mount, dt);
+          else {
+            this.scanVehicle(s, v, b.mount, dt);
+            this.operateTurret(s, v, b.mount, dt);
+          }
         } else b.mount = undefined;
         continue;
       }
       b.mount = undefined;
       b.thinkT -= dt;
       if (b.thinkT <= 0) {
+        // A nearby follower can fill a vacant station even when enemies are
+        // visible. Respect requests to dismount and ongoing field work.
+        const ride = p.vehicle;
+        if (ride && b.order === 'follow' && m.time >= b.idleT && s.team === p.team && !m.opts.training &&
+            !b.passive && !b.assist && !s.climbing && !s.airborne && !m.tasks.jobs.has(s) &&
+            m.time >= ride.noBoardT && ((!ride.driver && ride.mountAt(p.seat)) ||
+              ride.mounts.some(g => g.kind === 'gun' && !ride.seats[g.seat])) &&
+            m.canBoard(s, ride) && m.enterVehicle(s, ride)) continue;
         // thinking budget: soldiers far from the player decide less often, and less often still in very large battles
         const d2 = s.dist2(p), sc = m.scale;
         b.thinkT = (d2 > 300 * 300 ? 0.8 * sc.thinkFar : d2 > 160 * 160 ? 0.5 * sc.thinkFar : d2 > 70 * 70 ? 0.22 * sc.thinkNear : 0.22) + Math.random() * 0.1;
@@ -856,7 +879,8 @@ export class AISystem {
     this.scanVehicle(s, v, a, dt);
     const dist = Math.hypot(o.def.x - v.pos.x, o.def.z - v.pos.z);
     if (!v.spec.gun) {
-      if (dist < o.def.r + 30 || (a.target && s.dist2(a.target) < 55 * 55)) {
+      const humanGunner = m.player.vehicle === v && v.mountAt(m.player.seat);
+      if (dist < o.def.r + 30 || (!humanGunner && a.target && s.dist2(a.target) < 55 * 55)) {
         if(v.spec.heal||v.variant==='recovery'){
           // Let passengers continue on foot and keep a driver available for dispatch.
           if(!a.holdT)a.holdT=t+(v.spec.heal?75:45);
@@ -899,6 +923,65 @@ export class AISystem {
     a.scanT = 0.45;
     const tg = this.scan(s, v.spec.gun === 2 ? 210 : v.spec.gun ? 170 : 75);
     if (tg !== a.target) { a.target = tg; a.aimT = this.m.time + 0.9 * s.ai!.reactMul; }
+  }
+
+  /** Select within this station's field of view. A nearer opponent on the other
+   * side of the aircraft must never distract a door gunner from their own side. */
+  private scanMount(v: Vehicle, gun: VehicleMount) {
+    const m = this.m, missile = gun.kind === 'missile';
+    let best: Soldier | null = null, nearest = ((missile ? 175 : 120) * m.vis) ** 2;
+    for (const e of m.enemiesOf(v.team)) {
+      if (e.state !== 'alive') continue;
+      const d2 = e.pos.distanceToSquared(_pivot);
+      if (d2 >= nearest || d2 < (missile ? 20 ** 2 : gun.length ** 2)) continue;
+      const dx = e.pos.x - _pivot.x, dz = e.pos.z - _pivot.z;
+      if (Math.abs(angleDiff(v.yaw + gun.center, yawTo(dx, dz))) > gun.arc) continue;
+      const y = mountTargetY(e), pitch = Math.atan2(y - _pivot.y, Math.hypot(dx, dz));
+      if (pitch < gun.minPitch || pitch > gun.maxPitch || !this.visible(_pivot.x, _pivot.y, _pivot.z, e, y)) continue;
+      nearest = d2;
+      best = e;
+    }
+    return best;
+  }
+
+  private operateMount(s: Soldier, v: Vehicle, gun: VehicleMount, a: VehicleAim, dt: number) {
+    const m = this.m, t = m.time, b = s.ai!, missile = gun.kind === 'missile';
+    const center = v.yaw + gun.center;
+    if (v.gunOut || !gun.ammo || (missile && v.alt <= 3.5)) {
+      a.target = null;
+      a.scanT = 0;
+      return;
+    }
+    mountPivot(v, gun, _pivot);
+    a.scanT -= dt;
+    if (a.scanT <= 0 || (a.target && a.target.state !== 'alive')) {
+      a.scanT = .35;
+      const target = this.scanMount(v, gun);
+      if (target !== a.target) {
+        a.target = target;
+        a.aimT = t + (missile ? .75 : .45) * b.reactMul;
+      }
+    }
+    const e = a.target;
+    const dx = e ? e.pos.x - _pivot.x : 0, dz = e ? e.pos.z - _pivot.z : 0;
+    const yaw = e ? yawTo(dx, dz) : center;
+    const pitch = e ? Math.atan2(mountTargetY(e) - _pivot.y, Math.hypot(dx, dz)) : 0;
+    // For a limited arc, turn through the centre, never through the hull.
+    const turn = gun.arc >= Math.PI ? angleDiff(gun.yaw, yaw) : angleDiff(center, yaw) - angleDiff(center, gun.yaw);
+    setMountAim(v, gun, gun.yaw + clamp(turn, -4 * dt, 4 * dt), gun.pitch + clamp(pitch - gun.pitch, -3 * dt, 3 * dt));
+    if (!e || t < a.aimT || t < a.pauseT || gun.cooldown > 0 ||
+        Math.abs(angleDiff(gun.yaw, yaw)) > .025 || Math.abs(gun.pitch - pitch) > .025 ||
+        (missile && e.pos.distanceToSquared(_pivot) < 20 ** 2) ||
+        !this.visible(_pivot.x, _pivot.y, _pivot.z, e, mountTargetY(e))) return;
+    const sig = (missile ? .014 : .019) * b.aimMul * (e.isPlayer ? 1.35 : 1);
+    const oldYaw = gun.yaw, oldPitch = gun.pitch;
+    setMountAim(v, gun, yaw + gauss() * sig, pitch + gauss() * sig * .7);
+    const fired = m.fireMount(v, s);
+    setMountAim(v, gun, oldYaw, oldPitch);
+    if (fired && (missile || --a.burst <= 0)) {
+      a.burst = 4 + ((Math.random() * 4) | 0);
+      a.pauseT = t + (missile ? 2.8 : rand(.6, 1.25));
+    }
   }
 
   private operateTurret(s: Soldier, v: Vehicle, a: VehicleAim, dt: number) {
@@ -1019,9 +1102,12 @@ export class AISystem {
   }
 
   private los(s: Soldier, e: Soldier): boolean {
-    const m = this.m;
-    const ox = s.pos.x, oy = s.pos.y + s.eye, oz = s.pos.z;
     const ty = e.vehicle ? e.pos.y + 1.5 : e.pos.y + (e.prone ? 0.3 : e.crouch ? 0.9 : 1.4);
+    return this.visible(s.pos.x, s.pos.y + s.eye, s.pos.z, e, ty);
+  }
+
+  private visible(ox: number, oy: number, oz: number, e: Soldier, ty: number) {
+    const m = this.m;
     let dx = e.pos.x - ox, dy = ty - oy, dz = e.pos.z - oz;
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d < 1) return true;
@@ -1534,7 +1620,7 @@ export class AISystem {
       case AIState.Follow: {
         const lead = b.assist ?? m.player;
         if (lead.vehicle && !b.assist) {
-          if (s.dist2(lead) < 9 * 9) { if (m.enterVehicle(s, lead.vehicle)) return; }
+          if (lead.vehicle.alt <= 3.5 && s.dist2(lead) < 9 * 9 && m.enterVehicle(s, lead.vehicle)) return;
           if (!this.steer(s, b, lead.pos.x, lead.pos.z, 3)) speed = 6.8;
           break;
         }

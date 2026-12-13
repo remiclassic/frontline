@@ -19,7 +19,7 @@ import * as THREE from 'three/webgpu';
 import { DRILLS, DRILL_IDS, drillById, TrainingProgress, DrillRun, type Drill } from './core/Training';
 import { Settings } from './core/Settings';
 import { stageCampDrill } from './sim/CampDrill';
-import { leaveRideDrill, stageRideDrill } from './sim/RideDrill';
+import { leaveRideDrill, stageAircrew, stageRideDrill } from './sim/RideDrill';
 import { Input } from './core/Input';
 import { clamp, damp, distToSegment } from './core/math';
 import { factionPair } from './sim/Factions';
@@ -259,6 +259,7 @@ export class Game {
       Object.assign(this.battle,{map:field},suggestedSettings(field,skyfall?'skyfall':fieldModes(MAPS[field])[0],this.settings.data.quality==='low'));
       this.ui.openModal('battle');
     } else if(this.useCamp && qs.has('tour')) this.ui.openModal('lists');
+    else if (this.useCamp && qs.has('aircrew')) this.startTraining('aircrew');
     if (qs.has('profile')) void import('./dev/Profiler').then((m) => m.runProfile(this, Number(qs.get('size')) || 12)).then((r) => { (window as any).__profile = r; });
     else if (qs.has('selftest')) void import('./dev/SelfTest').then((m) => m.runSelfTest(this)).then((r) => { (window as any).__selftest = r; });
     else if (qs.has('benchsuite')) this.startSuite(Number(qs.get('frames')) || 900);
@@ -495,7 +496,7 @@ export class Game {
     if ((d.map ?? 'valley') !== this.trainMap || (d.transport??'standard')!==(this.active.transport??'standard')) { this.startTraining(d.id); return; }
     const p = m.player;
     if (p.dragging) m.dropCasualty(p);
-    if (this.drill?.drill.id === 'riders' || d.id === 'riders') {
+    if (this.drill?.drill.id === 'riders' || d.id === 'riders' || this.drill?.drill.id === 'aircrew' || d.id === 'aircrew') {
       leaveRideDrill(m);
       if (this.pc) this.pc.cockpit = false;
     }
@@ -546,6 +547,11 @@ export class Game {
     const hq = m.spawnPoints(p.team)[0];
     let x = hq.x, z = hq.z, face: { x: number; z: number } | null = null;
     const veh = (type: string) => m.vehicles.find((q) => q.alive && q.type === type && q.home.team === p.team && !q.occupied);
+    if (d.id === 'aircrew') {
+      stageAircrew(m);
+      this.pc.cockpit = false;
+      return;
+    }
     if (d.id === 'riders') {
       const truck = stageRideDrill(m);
       if (!truck) return;
@@ -644,7 +650,9 @@ export class Game {
     const step = Math.hypot(p.pos.x - this.dr.x, p.pos.z - this.dr.z);
     if (step < 30) this.dr.dist += step;
     this.dr.x = p.pos.x; this.dr.z = p.pos.z;
-    if (id === 'riders') {
+    if (id === 'aircrew') {
+      if (v?.type === 'heli' && v.driver === p && run.has('leftBurst') && run.has('rightBurst')) f('returnPilot');
+    } else if (id === 'riders') {
       if (v?.type === 'truck' && p.seat >= 2) {
         f('rearSeat');
         if (pc.cockpit) f('riderView');
@@ -721,6 +729,10 @@ export class Game {
     const p = m.player, f = (k: string) => this.drillFlag(k);
     m.ev.on('jump', () => f('jump'));
     m.ev.on('playerFire', () => f('fire'));
+    m.ev.on('shot', ({ s, mounted }) => {
+      if (mounted && s === p && p.vehicle?.type === 'heli' && this.drill?.drill.id === 'aircrew')
+        f(p.seat === 0 ? 'pilotLaunch' : p.seat === 2 ? 'leftBurst' : 'rightBurst');
+    });
     m.ev.on('hit', (e: { attacker: Soldier; target?: Soldier }) => { if (e.attacker === p && e.target) f('hit'); });
     m.ev.on('reload', () => f('reload'));
     m.ev.on('bandaged', (e: { target: Soldier; by: Soldier }) => { if (e.by === p) f(e.target === p ? 'bandage' : 'bandageMate'); });
@@ -974,7 +986,9 @@ export class Game {
     this.ui.hud(true);
     if (m.drop?.launch()) this.skyfall?.board();
     this.audio.deploy();
-    this.lock();
+    // A shared drill link opens without a gesture. Wait for a click before capturing the mouse.
+    if (this.pendingDrill === 'aircrew' && !this.input.touchMode && !navigator.userActivation?.hasBeenActive) this.hintT = .1;
+    else this.lock();
   }
 
   private lock() {
@@ -1318,6 +1332,11 @@ export class Game {
     });
     m.ev.on('shot', (e: any) => {
       const s: Soldier = e.s;
+      if (e.missile) {
+        a.play('whiz', 'sfx', 1.1, .48, e.ox, e.oy, e.oz, 18, 160);
+        a.play('thud', 'sfx', .9, .7, e.ox, e.oy, e.oz, 18, 160);
+        return;
+      }
       if (e.pulseRadius) {
         a.play('whiz', 'sfx', .8, .58, e.ox, e.oy, e.oz, 12, 90);
         if (e.type !== 'none') a.play('thud', 'sfx', .9, .62, e.ex, e.ey, e.ez, 18, 90);
@@ -1421,7 +1440,7 @@ export class Game {
     const lodScale = this.gr.lodScale;
     if (this.views) this.views.lodScale = lodScale;
     this.terrain.setDetailScale(lodScale);
-    inp.pollPad(raw);
+    inp.pollPad(raw, !!m?.player.vehicle);
     this.touch?.update();
     let engine = false, vspeed = 0;
 

@@ -19,10 +19,22 @@ const AXIS = new THREE.Vector3(0.6, 0.7, 0.38).normalize();
 const Z = new THREE.Vector3(0, 0, 1);
 const tracerShape = new THREE.CylinderGeometry(.47,.085,1,4,1,true).rotateX(Math.PI/2);
 const ember=0xffb45c, starlight=0xffe9ac, jade=0x9af2bd;
+// The tapered exhaust shares the body mesh. It stays connected at low frame rates.
+const missileShape = new THREE.LatheGeometry([
+  new THREE.Vector2(0, -3.2), new THREE.Vector2(.19, -1.2), new THREE.Vector2(.15, -.63),
+  new THREE.Vector2(0, -.63), new THREE.Vector2(.135, -.42),
+  new THREE.Vector2(.10, -.33), new THREE.Vector2(.10, .29), new THREE.Vector2(0, .59),
+], 8).rotateX(Math.PI / 2);
+const missileColors = [];
+for (let i = 0; i <= 8; i++) {
+  missileColors.push(1,.09,.01, 2,.65,.04, 2,1.7,.61, .17,.13,.1, .26,.23,.17, .84,.79,.63, .97,.82,.51, 1,.2,.04);
+}
+missileShape.setAttribute('color', new THREE.Float32BufferAttribute(missileColors, 3));
 
 interface Shot {
   s: Soldier; cannon: boolean; type: string; mat: number;
   def?: { id:string } | null; pulseRadius?: number; ends?: THREE.Vector3[];
+  mounted?: boolean; missile?: boolean;
   ox: number; oy: number; oz: number; ex: number; ey: number; ez: number;
   nx: number; ny: number; nz: number;
 }
@@ -33,6 +45,8 @@ export class Effects {
   private playerShot: Shot | null = null;
   private pm: THREE.InstancedMesh;
   private tm: THREE.InstancedMesh;
+  private missiles = new THREE.InstancedMesh(missileShape, new THREE.MeshBasicMaterial({ vertexColors: true }), 48);
+  private trailAt = new WeakMap<object, number>();
   private p = new Float32Array(MAXP * STRIDE);
   private alive = new Uint8Array(MAXP);
   private pi = 0;
@@ -80,10 +94,14 @@ export class Effects {
     this.bm = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0x151412, transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), MAXB);
     this.bm.frustumCulled = false;
     for (let i = 0; i < MAXB; i++) this.bm.setMatrixAt(i, ZERO);
-    scene.add(this.pm, this.tm, this.dm, this.bm, this.muzzleLight, this.boomLight);
+    this.missiles.name = 'Airborne missiles';
+    this.missiles.frustumCulled = false;
+    this.missiles.count = 0;
+    scene.add(this.pm, this.tm, this.dm, this.bm, this.missiles, this.muzzleLight, this.boomLight);
   }
 
   clearFilm(){
+    this.missiles.count = 0;
     this.alive.fill(0);this.tAlive.fill(0);
     this.shapes.clear();
     this.playerShot=null;
@@ -279,11 +297,11 @@ export class Effects {
       const rx = Math.cos(s.yaw), rz = -Math.sin(s.yaw);
       if (magic) this.spawn(mx, my, mz, 0, .28, 0, .14, .12, .025, 0xfff8cd, item.color, 0, 0, 2);
       else this.spawn(mx + Math.sin(s.yaw) * 0.45 + rx * 0.06, my - 0.02, mz + Math.cos(s.yaw) * 0.45 + rz * 0.06, rx * (2 + Math.random()), 1.6 + Math.random(), rz * (2 + Math.random()), 0.7, 0.035, 0.03, 0xd9b45a, 0xa8853a, 12, 0.4);
-    } else if (!isPlayerFoot && !e.cannon) {
+    } else if (!isPlayerFoot && !e.cannon && !e.mounted) {
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
       mx = s.pos.x + fx * 0.95 + Math.cos(s.yaw) * 0.1; my = s.pos.y + s.eye - 0.22 + Math.sin(s.pitch) * 0.9; mz = s.pos.z + fz * 0.95 - Math.sin(s.yaw) * 0.1;
     }
-    this.tracer(mx, my, mz, e.ex, e.ey, e.ez, e.cannon ? 0.15 : magic ? .074 : .039,magic?item.color:starlight);
+    if (!e.missile) this.tracer(mx, my, mz, e.ex, e.ey, e.ez, e.cannon ? 0.15 : magic ? .074 : e.mounted ? .06 : .039,magic?item.color:starlight);
     if (e.ends) for (const p of e.ends) this.tracer(mx, my, mz, p.x, p.y, p.z, .017);
     this.muzzle(mx,my,mz,e.ex,e.ey,e.ez,e.cannon?1.8:magic?.68:.50,magic?item.color:ember,isPlayerFoot&&!s.showBody);
     const near = !this.far(mx, mz, 220);
@@ -406,6 +424,28 @@ export class Effects {
 
   update(dt: number, cam: THREE.Camera, m: Match | null, fleet=m?.vehicles) {
     this.cam.copy(cam.position);
+    this.missiles.count = 0;
+    if (m?.missiles?.length) {
+      const reduced = this.reducedMotion(), spacing = reduced ? 2.8 : this.gr.particleScale < .6 ? 1.15 : .74;
+      for (const shot of m.missiles) {
+        const { pos, dir, range } = shot;
+        if (this.far(pos.x, pos.z, 330) || this.missiles.count === this.missiles.instanceMatrix.count) continue;
+        this.m4.compose(pos, this.q.setFromUnitVectors(Z, dir), this.s.setScalar(1));
+        this.missiles.setMatrixAt(this.missiles.count++, this.m4);
+        // Space the puffs by distance, so a slow device sees the same connected trail.
+        let next = Math.min(this.trailAt.get(shot) ?? range, range + 12);
+        while (next >= range) {
+          const d = next - range + 1.6;
+          this.spawn(pos.x - dir.x*d, pos.y - dir.y*d, pos.z - dir.z*d,
+            0, .45, 0, reduced ? .22 : .62, .43, 1.2, 0xffe0ab, 0xb4b7ae, -.16, .3);
+          next -= spacing;
+        }
+        this.trailAt.set(shot, next);
+        this.spawn(pos.x - dir.x*.7, pos.y - dir.y*.7, pos.z - dir.z*.7, 0, 0, 0,
+          .085, .37, .09, 0xfffbaf, 0xff682a, 0, 0, reduced ? 1 : 3);
+      }
+      this.missiles.instanceMatrix.needsUpdate = true;
+    }
     if (this.playerShot) {
       if (m?.player === this.playerShot.s) this.onShot(this.playerShot);
       this.playerShot = null;

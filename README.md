@@ -100,12 +100,33 @@ The [battlefield guide](docs/BATTLEFIELDS.md) covers routes, team sizes, feature
 
 ### Riding with your squad
 
-Try **Training → Vehicles → Ride with your squad**. The Mule carries six riders, with two seats in the cab
-and four on the rear benches. Set your squad to **Follow** and stop near them to let them board.
+Try [Kestrel aircrew](https://remiclassic.github.io/frontline/play.html?aircrew) in **Training → Vehicles**.
+Start in a hover, launch a missile, take each door gun and return to the pilot seat.
+For ground practice, **Ride with your squad** starts you in the parked Mule.
 
-- Tap **Seat** (**X**) to change seats, **Camera** (**C**) to look around from your seat and **Exit** (**E**) to get out.
-- In the Warden, Bastion and Heron, use **Gunner** and **Drive** (**X**) to swap roles while stopped.
-  The driver can operate the turret whenever the gunner seat is empty.
+| Action | Keyboard and mouse | Controller | Touch |
+| --- | --- | --- | --- |
+| Change crew position | X | RB | Tap the next role |
+| Fire or launch | Left mouse | RT | Fire |
+| Change camera | C | B | Camera |
+| Climb or descend | Space or Ctrl | A or LB | Up or Down |
+| Exit | E | Y | Exit |
+
+Give your squad **Follow** and stop near them. In battle, teammates take open guns before ordinary passenger seats.
+Switching into an occupied position trades places with the AI. With no replacement driver, stop on the ground
+or release climb and descend above 3.5 m in flight. The helicopter and airship hold altitude while you use the
+guns solo. The biplane continues gliding. Land before exiting. Each position has its own ammunition and
+rearms near friendly HQ.
+
+| Vehicle | Crew positions |
+| --- | --- |
+| Kestrel helicopter | Pilot missiles, left and right door guns |
+| Swift biplane | Pilot missiles and rear gun |
+| Cloudberry airship | Left and right door guns |
+| Lynx, Bison, Otter, Pipit | Forward gun beside the driver |
+| Mule and Cormorant | Left gun |
+| Dart, Haven, Ironwood Express | Rear gun |
+| Warden, Bastion, Heron | Turret shared with the driver when the gunner seat is empty |
 
 ![A squad riding in the Mule during vehicle training](docs/vehicle-crew.jpg)
 

@@ -73,7 +73,7 @@ test.each([-1,1])('medical loading and discharge clear the rear corner from side
   }
 });
 
-test('truck bench passengers face one another and stay aboard a moving truck during a seat change',()=>{
+test('truck gunner faces outside while the other riders face inward as the truck moves',()=>{
   const {s,v,root,step}=ride('truck');
   s.vehicle=v; s.seat=2;
   for(const seat of [2,3,4,5]){
@@ -84,7 +84,7 @@ test('truck bench passengers face one another and stay aboard a moving truck dur
       expect(Math.abs(root.position.z-v.pos.z)).toBeLessThan(2.6);
     }
     const forward=new Vector3(0,0,-1).applyQuaternion(root.quaternion);
-    expect(Math.sign(root.position.x)*forward.x).toBeCloseTo(-1);
+    expect(Math.sign(root.position.x)*forward.x).toBeCloseTo(seat===2 ? 1 : -1);
   }
 });
 

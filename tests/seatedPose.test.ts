@@ -62,11 +62,18 @@ test.each(Object.keys(FIGURE) as Cast[])('%s bends at the knees and reaches both
     expect(rig.boot[i].getWorldPosition(new Vector3()).y).toBeGreaterThan(-.01);
   }
   rig.setLod(1);
-  s.seat = 2;
+  s.seat = 3;
   settle();
   expect(rig.tailReach()).toBeLessThan(.53);
   expect(rig.paw(0).y).toBeCloseTo(.595, 2);
   expect(rig.paw(1).y).toBeCloseTo(.595, 2);
+  s.seat = 2;
+  const mount = truck.mountAt(2)!;
+  mount.yaw += mount.arc;
+  settle();
+  for (let i = 0; i < 2; i++) {
+    expect(rig.paw(i).distanceTo(new Vector3(i ? .18 : -.18, .83, -.42))).toBeLessThan(.006);
+  }
   s.vehicle = new Vehicle(1, { x: 0, z: 0, yaw: 0, type: 'apc', team: 0 });
   s.vehicle.turretYaw = 1.58;
   s.seat = 1;

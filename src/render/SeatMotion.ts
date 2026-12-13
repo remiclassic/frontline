@@ -12,7 +12,7 @@ const origin = new Vector3(), up = new Vector3(0,1,0);
 export function seatTransform(v: Vehicle, i: number, out: Vector3): number {
   const seat = seatLayout(v,i);
   out.set(seat.x, seat.y, seat.z);
-  if (!seat.gunner) return seat.yaw;
+  if (!seat.swivel) return seat.yaw;
   const pivot = gunnerPivot(v), turn = v.turretYaw - v.yaw;
   const dx = seat.x - pivot.x, dz = seat.z - pivot.z, c = Math.cos(turn), sn = Math.sin(turn);
   out.x = pivot.x + dx*c + dz*sn;

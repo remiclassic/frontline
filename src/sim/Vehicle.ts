@@ -2,6 +2,7 @@ import { BUILD, type BattleConfig } from '../config';
 import { Vector3 } from 'three/webgpu';
 import type { Soldier } from './Soldier';
 import type { VehicleSpawn } from '../world/WorldBuilder';
+import { vehicleMounts, type VehicleMount } from './Mounts';
 
 /** Component thresholds: above `damaged` it works normally, below `disabled` it barely works or not at all. */
 export const COMP = { damaged: 0.6, disabled: 0.25 };
@@ -10,7 +11,7 @@ export const compState = (x: number): CompState => (x > COMP.damaged ? 'ok' : x 
 export const COMP_NAME: Record<CompState, string> = { ok: 'working', damaged: 'damaged', disabled: 'out of action' };
 export interface VehicleSpec {
   name: string; hp: number; hx: number; hz: number; height: number; maxSpeed: number; accel: number; turn: number; seats: number; ammo: number; bulletFactor: number; cargo: number;
-  /** 0 unarmed, 1 autocannon, 2 tank cannon */ gun: 0 | 1 | 2;
+  /** Primary turret only. Independent crew positions are defined in Mounts. */ gun: 0 | 1 | 2;
   /** tickets the team loses with it, when that rule is on */ tickets: number;
   move: 'ground' | 'air' | 'water';
   /** health per second given to friendly soldiers close by */ heal: number;
@@ -78,6 +79,7 @@ export class Vehicle {
   alive = true;
   respawnT = 0;
   seats: (Soldier | null)[];
+  mounts: VehicleMount[] = [];
   turretYaw = 0;
   turretPitch = 0;
   ammo: number;
@@ -136,6 +138,15 @@ export class Vehicle {
     this.hornT = this.doorT = 0;
     this.pos.set(this.home.x, 0, this.home.z);
     this.yaw = this.turretYaw = this.home.yaw;
+    this.cooldown = 0;
+    // Journey converts a patrol boat into the walkable ferry before resetting it.
+    if (!this.mounts.length || this.convoy) this.mounts = vehicleMounts(this);
+    for (const gun of this.mounts) {
+      gun.yaw = this.yaw + gun.center;
+      gun.pitch = gun.cooldown = gun.refill = 0;
+      gun.ammo = gun.capacity;
+      gun.side = 1;
+    }
     this.pitch = this.roll = this.speed = this.steer = this.turretPitch = 0;
     this.lift = this.alt = 0;
     this.hp = this.spec.hp * (this.convoy ? 3 : 1);
@@ -150,15 +161,42 @@ export class Vehicle {
   }
 
   get driver() { return this.seats[0]; }
-  /** Only armed vehicles have a dedicated second-seat gunner. */
+  /** Shared primary turret on the Warden, Bastion and Heron. */
   get gunner() { return this.spec.gun ? this.seats[1] : null; }
   get operator() { return this.spec.gun ? this.gunner ?? this.driver : null; }
   /** How much of its top speed the vehicle still has. A helicopter with a damaged rotor stays flyable. */
   get mobF() { return this.mob > COMP.damaged ? 1 : this.mob > COMP.disabled ? 0.6 : this.spec.move === 'air' ? 0.45 : 0.22; }
   get gunOut() { return this.eqp <= COMP.disabled; }
+  mountAt(seat: number) { return this.mounts.find(m => m.seat === seat); }
+  /** Cycle through crew jobs first, even with a full set of AI riders. */
+  nextSeat(from: number) {
+    if (this.spec.gun) return from === 1 ? 0 : 1;
+    if (this.mounts.length) {
+      const index = this.mounts.findIndex(m => m.seat === from);
+      for (let i = index + 1; i < this.mounts.length; i++) {
+        if (this.mounts[i].seat !== 0) return this.mounts[i].seat;
+      }
+      return 0;
+    }
+    for (let i = 1; i < this.seats.length; i++) {
+      const next = (from + i) % this.seats.length;
+      if (!this.seats[next]) return next;
+    }
+    return from;
+  }
+  switchBlock(from: number) {
+    const to = this.nextSeat(from), mate = this.seats[to];
+    if (from === to || (mate && !mate.ai)) return 'Seat occupied';
+    if (from !== 0 || mate?.ai && !mate.ai.passive) return '';
+    if (this.spec.move === 'air' && this.alt > .5) {
+      if (this.alt <= 3.5) return 'Climb higher or land before changing seats';
+      return this.lift ? 'Release climb or descend to change seats' : '';
+    }
+    return Math.abs(this.speed) > 1.5 ? 'Stop before changing seats' : '';
+  }
   seatRole(i: number) {
     if (i === 1 && this.spec.gun) return 'Gunner';
-    if (i !== 0) return this.variant === 'sidecar' ? 'Sidecar' : 'Passenger';
+    if (i !== 0) return this.mountAt(i)?.label ?? 'Passenger';
     const role = this.spec.move === 'air' ? 'Pilot' : this.spec.move === 'water' ? 'Helmsman' : 'Driver';
     return role + (this.spec.gun && !this.gunner ? ' and gunner' : '');
   }

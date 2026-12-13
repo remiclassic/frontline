@@ -3,6 +3,7 @@ import { keyName } from '../core/Bindings';
 import type { Game } from '../Game';
 import type { Match } from '../sim/Match';
 import { touchWords } from './Touch';
+import { fieldKeys } from './CampPanel';
 import type { Soldier } from '../sim/Soldier';
 
 type Pal = { friend: string; enemy: string; squad: string; amber: string };
@@ -114,7 +115,9 @@ export class Access {
     if (!this.g.settings.data.hints || this.seen.has(id) || this.hintLife > 0) return;
     this.seen.add(id);
     try { localStorage.setItem(HINT_KEY, JSON.stringify([...this.seen])); } catch { /* ignore */ }
-    this.hintEl.innerHTML = `<b>${title}</b>${this.g.touch ? touchWords(text) : text}`;
+    const header = document.createElement('b');
+    header.textContent = title;
+    this.hintEl.replaceChildren(header, this.g.touch ? touchWords(text) : text);
     this.hintEl.style.opacity = '1';
     this.hintLife = 9;
   }
@@ -138,10 +141,19 @@ export class Access {
     }
     const v = p.vehicle;
     if (v) {
-      if (this.g.drill?.drill.id === 'riders' || this.g.drill?.drill.id === 'outposts') return;
-      if(v.freighter)this.hint('ferry','CORMORANT SUPPLY FERRY','Sail east with W. Hold Space to brake at the gold buoy for five seconds. Press E to step onto the deck.');
+      if (['riders', 'outposts', 'aircrew'].includes(this.g.drill?.drill.id ?? '')) return;
+      const mount = v.mountAt(p.seat);
+      if (mount?.kind === 'gun') this.hint('mounted', mount.label.toUpperCase(), this.g.touch ?
+        'Drag FIRE to aim and shoot. Tap CAMERA for a closer view. Tap the next role to change seats.' :
+        fieldKeys('Use [LMB] to fire. Press [C] for a closer view and [X] to switch stations. Return to HQ for ammo.', this.g));
+      else if(v.freighter)this.hint('ferry','CORMORANT SUPPLY FERRY','Sail east with W. Hold Space to brake at the gold buoy for five seconds. Press E to step onto the deck.');
       else if(v.promenade)this.hint('skywalk','CLOUDBERRY AIRSHIP','Space climbs, Ctrl descends. Press E in flight to walk the observation deck. Press E again to take the helm.');
-      else if (v.spec.move === 'air') this.hint('heli', v.spec.name.toUpperCase(), 'Hold Space to climb and Ctrl to descend. W flies forward, A and D turn. Set it down before anyone gets out.');
+      else if (v.spec.move === 'air') {
+        const flight = this.g.touch ? 'UP climbs and DOWN descends.' : fieldKeys('[Space] climbs and [Ctrl] descends.', this.g);
+        const fire = !mount ? '' : this.g.touch ? ' Tap FIRE for missiles.' : fieldKeys(' [LMB] launches missiles.', this.g);
+        const seats = this.g.touch ? ' Tap a gun role to change seats.' : fieldKeys(' [X] changes seats.', this.g);
+        this.hint('aircrew', v.spec.name.toUpperCase(), flight + fire + seats + ' Land before exiting.');
+      }
       else if (v.spec.move === 'water') this.hint('boat', 'PATROL BOAT', 'It only moves on water. Aim with the mouse and fire the deck gun with the left button. Press E near a shore to step off.');
       else if (v.spec.gun === 2) this.hint('tank', 'BATTLE TANK', 'Rifle fire cannot hurt it. The cannon reloads slowly — make each shell count. Rearm and repair near your headquarters.');
       else if (v.spec.heal) this.hint('medic', 'MEDICAL TRANSPORT', 'Park it near the fighting: soldiers around it heal, and the wounded beside it get back up.');
@@ -152,7 +164,9 @@ export class Access {
         this.hint('forwardCamp', 'FORWARD CAMPS', (m.battle.respawn ? 'Give your team a closer spawn and a place to restock.' : 'Restock and build defenses away from HQ.') +
           ' Drive 90 m from HQ, stop, exit and ' + action + ' to preview a camp.');
       }
-      else this.hint('veh', 'VEHICLES', 'W and S drive, A and D steer, Space brakes. X changes seat and E gets out.');
+      else this.hint('veh', 'VEHICLES', this.g.touch ?
+        'Use the stick to drive and BRAKE to stop. Tap a crew role to switch seats or EXIT to get out.' :
+        fieldKeys('[Space] brakes. [X] changes crew position and [E] gets out. Squadmates can operate the guns.', this.g));
       return;
     }
     if (pc.ladder) this.hint('ladder', 'LADDERS', 'W climbs, S goes down, Space lets go.');

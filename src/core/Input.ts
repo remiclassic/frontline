@@ -2,6 +2,7 @@ import { buildLookup } from './Bindings';
 
 /** Xbox-layout controller buttons → the action each one presses. */
 const PAD: Record<number, string> = { 0: 'Space', 1: 'KeyC', 2: 'KeyR', 3: 'KeyE', 4: 'KeyG', 5: 'KeyF', 8: 'KeyM', 10: 'ShiftLeft', 11: 'KeyH', 12: 'KeyQ', 13: 'KeyB', 14: 'Digit1', 15: 'Digit2' };
+const VEHICLE_PAD: Record<number, string> = { 4: 'ControlLeft', 5: 'KeyX', 14: 'Digit0', 15: 'KeyL' };
 
 /** Keyboard / mouse state with per-frame edge detection and pointer lock handling. */
 export class Input {
@@ -211,7 +212,7 @@ export class Input {
   setButton(i: number, down: boolean) { if (down && !this.buttons[i]) this.btnPressed[i] = true; this.buttons[i] = down; }
 
   /** Read the first connected controller: sticks move and look, buttons press the same actions as the keyboard. */
-  pollPad(dt: number) {
+  pollPad(dt: number, inVehicle = false) {
     // Allow continuous turns even with the mouse at the edge of the window.
     if (this.windowed) {
       this.mouseDX += (Number(this.down('ArrowRight')) - Number(this.down('ArrowLeft'))) * 1050 * dt;
@@ -236,7 +237,14 @@ export class Input {
         this.movementTap(Math.abs(lx) > .35 ? Math.sign(lx) : 0, Math.abs(ly) > .35 ? -Math.sign(ly) : 0, true);
       }
       if (this.active || this.exploring) { this.mouseDX += rx * Math.abs(rx) * 1500 * this.padSens * dt; this.mouseDY += ry * Math.abs(ry) * 1100 * this.padSens * dt; }
-      gp.buttons.forEach((b, i) => { if (b.pressed && PAD[i]) held.add(PAD[i]); });
+      gp.buttons.forEach((b, i) => {
+        if (!b.pressed || !PAD[i]) return;
+        // Retain the action until release. Holding descend while exiting must
+        // never turn into a fresh grenade press.
+        const vehicleKey = VEHICLE_PAD[i];
+        const useVehicleKey = vehicleKey && (this.padHeld.has(vehicleKey) || (inVehicle && !this.padHeld.has(PAD[i])));
+        held.add(useVehicleKey ? vehicleKey : PAD[i]);
+      });
       fire = (gp.buttons[7]?.value ?? 0) > 0.3; aim = (gp.buttons[6]?.value ?? 0) > 0.3;
       if (gp.buttons[9]?.pressed && !this.padHeld.has('Escape')) this.onKey('Escape');
       if (gp.buttons[9]?.pressed) held.add('Escape');
