@@ -12,6 +12,10 @@ import { arsenal, arsenalItem } from '../core/Arsenal';
 import { ArsenalPicker } from './ArsenalPicker';
 import { Highlights } from './Highlights';
 import { playlists } from './Playlists';
+import { tourIndex, trenchIndex } from '../core/Rotation';
+import { BattlefieldPicker } from './BattlefieldPicker';
+import { WalkingTrail, drawTrail, nextLandmark } from './Trail';
+import { checkLayout, fieldModes, fitsMode, railAvailable, selectField, suggestedSettings } from '../core/Battlefields';
 import { RealmUI } from './RealmUI';
 import type { MapDef } from '../world/MapDef';
 import { PackagesUI } from './Packages';
@@ -19,7 +23,7 @@ import { ContentBrowser } from './Browser';
 import { goalText, type ScenarioGoal } from '../sim/Scenario';
 import { CLASS_CHARACTER, movementFor } from '../sim/CreatureMovement';
 import { loadSuites, compareRun } from '../core/Bench';
-import { scaleFor, sizeAdvice, squadCount } from '../sim/Scale';
+import { scaleFor, sizeAdvice } from '../sim/Scale';
 import { PALETTES } from './Access';
 import { ACTIONS, keyName, rebind } from '../core/Bindings';
 import { checkCompat } from '../core/Compat';
@@ -44,7 +48,7 @@ import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import { BUILD, FOB_SPAWN_COST, WARD } from '../config';
 import { campPanel, fieldKeys } from './CampPanel';
-import { layersFor, layerFits, layerPreview, type MapLayer } from '../world/Layers';
+import { layersFor, layerFits, layerPreview, layerSpawns, previewLayout, type MapLayer } from '../world/Layers';
 import { BATTLEGROUPS, bgOf, bgFor, battlegroupsFor, battlegroupSpawns, forceValue, type Battlegroup } from '../sim/Battlegroups';
 import { compState, COMP_NAME } from '../sim/Vehicle';
 import { MapView, COL, drawMark, MARK_GLYPH, drawTerritory } from './MapView';
@@ -61,6 +65,11 @@ import { touchWords, touchDrill } from './Touch';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '\u0022':'&quot;', '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+function weatherName(m:MapDef, w:BattleConfig['weather']) {
+  if (w==='rain' && m.weather.precip==='snow') return 'Snow';
+  if (w==='rain' && m.weather.precip==='dust') return m.id==='emberfall' ? 'Ash storm' : 'Dust storm';
+  return w[0].toUpperCase()+w.slice(1);
+}
 function classMovement(cls: ClassId) {
   const actor = characterLabel(CLASS_CHARACTER[cls]), move = movementFor(cls);
   return `<div class="classMove"><strong>${esc(actor.name)} · ${esc(move.name)}</strong> ${esc(move.hint)}</div>`;
@@ -154,7 +163,9 @@ const TEMPLATE = `
     <aside class="panel dep-left"><div id="deployView" role="group" aria-label="Camera view">
       <button data-act="perspective" data-v="first">First person</button><button data-act="perspective" data-v="third">Third person</button>
     </div><h3>Faction</h3><div id="factions"></div><h3>Class</h3><button class="ghost" data-act="kits" id="kitOpen">Choose kit</button><div id="classes"></div><div id="classInfo"></div></aside>
-    <div class="dep-map"><canvas id="depMap"></canvas><div id="depBrief" class="hidden"></div><div class="map-hint">Select a spawn point on the map or in the list</div></div>
+    <div class="dep-map"><canvas id="depMap"></canvas><div id="depBrief" class="hidden"></div>
+      <div id="trailPlan"><span id="trailHint">Select a spawn or tap the map to plan a trail</span><button id="trailBtn" data-act="trail" hidden></button></div>
+    </div>
     <aside class="panel dep-right"><h3>Spawn point</h3><div id="spawns"></div><h3 id="depSquadH">Squad</h3><div id="depSquad"></div><button id="deployBtn" class="deploy-btn" disabled>DEPLOY</button>
     <button class="ghost spec-btn hidden" data-cmd="tactical" id="depPlan">TACTICAL PAUSE</button>
     <button class="ghost spec-btn" id="specBtn" data-act="spectate">SPECTATE THE BATTLE</button><button class="ghost spec-btn" id="cmdBtn" data-cmd="enter" title="Run the battle from the map: give every squad, vehicle and supply truck its orders">TAKE COMMAND</button><button class="ghost spec-btn" data-cmd="squads">SQUADS</button></aside>
@@ -162,6 +173,7 @@ const TEMPLATE = `
 </div>
 <div id="mapOverlay" class="screen overlay"><div class="map-wrap"><canvas id="bigMap"></canvas>${mapToolsHTML('big')}</div>
   <aside class="panel map-side"><h3>Tactical map</h3>
+    <button class="ghost wide" data-act="trail" id="trailClear" hidden>Clear trail</button>
     <button class="ghost wide" data-cmd="tactical">TACTICAL PAUSE</button>
     <div class="lg"><i style="background:#fff"></i>You</div><div class="lg"><i style="background:${COL.squad}"></i>Your squad</div><div class="lg"><i style="background:${COL.friend}"></i>Friendly forces</div><div class="lg"><i style="background:${COL.enemy}"></i>Spotted hostiles</div>
     <p>Click an objective to send your squad there. Friendly objectives are defended, others attacked. Right-click anywhere for more: hold a position, order one fireteam, mark a place or leave a note.</p><p>Mouse wheel zooms, dragging moves the map.</p><p id="mapOrder"></p><p><kbd>M</kbd> or <kbd>ESC</kbd> to close</p></aside></div>
@@ -178,6 +190,7 @@ export class UI {
   private root = $('ui');
   private m: Match | null = null;
   private depMap!: MapView;
+  private trail = new WalkingTrail();
   private bigMap!: MapView;
   private slow = 0;
   private mapT = 0;
@@ -218,6 +231,17 @@ export class UI {
     this.depMap = new MapView($<HTMLCanvasElement>('depMap'), game.mapBase);
     this.bigMap = new MapView($<HTMLCanvasElement>('bigMap'), game.mapBase);
     this.depMap.onPick = (kind, key) => { if (kind === 'spawn') { game.choice.spawn = key; game.audio.uiClick(); this.slow = 0; } };
+    this.depMap.onContext = (hit,_event,right) => {
+      const m=this.m;
+      if (!m || m.opts.training) return;
+      if (right) this.trail.clear();
+      else {
+        const o=m.objectives[hit.obj];
+        this.trail.set(m.player.team, o && m.known(o,m.player.team) ? o.def : {x:hit.x,z:hit.z,name:'Waypoint'});
+      }
+      game.audio.uiClick();
+      this.slow=0;
+    };
     this.bigMap.onPick = (kind, _key, idx) => { if (kind === 'obj') { game.orderObjective(idx); game.audio.uiClick(); } };
     this.command = new CommandUI(game, this.root);
     this.ops = new OpsUI(game, this.root);
@@ -279,7 +303,8 @@ export class UI {
   private layerImgs = new Map<string, string>();
   private layerIds = new Map<string, string>();
   /** Layer previews are drawn once per map and layer. */
-  private layerImg(md: MapDef, l: MapLayer) {
+  private layerImg(md: MapDef, layer: MapLayer) {
+    const l = previewLayout(md, layer, this.game.battle.mode, this.game.choice.team);
     const key = md.id + '|' + md.name + '|' + JSON.stringify(l);
     let u = this.layerImgs.get(key);
     if (!u) {
@@ -287,18 +312,24 @@ export class UI {
       u = layerPreview(null, md, l); this.layerImgs.set(key, u);
       // the terrain picture arrives a moment later; swap it in without redrawing the dialog
       img.onload = () => { const done = layerPreview(img, md, l); this.layerImgs.set(key, done); document.querySelectorAll<HTMLImageElement>(`img[data-lk="${id}"]`).forEach((i) => { i.src = done; }); };
-      img.src = mapPreview(md, md.id);
+      img.src = mapPreview(md, md.id==='custom' ? 'custom:'+md.name : md.id, 132, false);
       this.layerIds.set(key, id);
     }
     return `${u}" data-lk="${this.layerIds.get(key)}`;
   }
-  /** What a battlegroup fields on this map, in plain numbers. */
+  /** Reflect infantry-only layouts and light/heavy vehicle substitutions in the setup screen. */
+  private bays(md: MapDef, b: BattleConfig, team:number) {
+    const layer=layersFor(md).find(l=>l.id===b.layer);
+    if (!b.vehicles || b.mode==='skirmish') return [];
+    const bays=md.vehicles.map(type=>({team,type}));
+    return layer ? layerSpawns(bays,layer) : bays;
+  }
   /** One side of the Custom Battle matchup: faction, its battlegroups as cards, and what the chosen one brings. */
   private sidePicker(md: MapDef, b: BattleConfig, fp: [FactionId, FactionId], side: number) {
     const F = FACTIONS[fp[side]], bgs = (b.battlegroups ?? ['combined', 'combined']) as [string, string];
     const cur = bgFor(bgs[side], F.id);
     const chips = FACTION_IDS.map((id) => `<button data-act="bfac" data-side="${side}" data-v="${id}" class="${fp[side] === id ? 'on' : ''}" style="--fc:${FACTIONS[id].css}" title="${esc(factionName(id) + ': ' + FACTIONS[id].motto)}">${insigniaSvg(FACTIONS[id], 14)}${FACTIONS[id].short}</button>`).join('');
-    const bays = md.vehicles.map((type) => ({ team: side, type }));
+    const bays = this.bays(md,b,side);
     const card = (id: string) => {
       const g = BATTLEGROUPS[id as keyof typeof BATTLEGROUPS], val = forceValue(battlegroupSpawns(bays, side ? [BATTLEGROUPS.combined, g] : [g, BATTLEGROUPS.combined]), side);
       return `<button class="bgcard ${cur.id === id ? 'on' : ''} ${g.faction ? 'sig' : ''}" data-act="bbg" data-side="${side}" data-v="${id}" title="${esc(g.desc)}">${g.faction ? insigniaSvg(FACTIONS[g.faction], 14) : ''}<b>${esc(g.name)}</b>${g.faction ? '<em>signature</em>' : ''}<span class="bgmeter"><i style="width:${Math.min(100, val * 1.6)}%"></i></span><small>armour ${val} · tickets ×${g.tickets}</small></button>`;
@@ -312,22 +343,23 @@ export class UI {
     return `<div class="sidecol" style="--fc:${F.css}"><div class="sidehead">${insigniaSvg(F, 30)}<div><b>${esc(factionName(fp[side]))}</b><i>${esc(F.motto)}</i></div><em>${side ? 'East' : 'West'}</em></div>
       <div class="seg wrap facs">${chips}</div><p class="bdesc small">${esc(F.description)}</p>
       <div class="bgcards">${battlegroupsFor(F.id).sort((x, z) => +!!BATTLEGROUPS[z].faction - +!!BATTLEGROUPS[x].faction).map(card).join('')}</div>
-      <div class="bgdetail"><b>${esc(cur.name)}</b>${cur.doctrine ? `<i>“${esc(cur.doctrine)}”</i>` : ''}<p>${esc(cur.desc)}</p><div class="mix">${mix}</div><p class="small">${this.bgNote(md, bgs.map((x, i) => bgFor(x, fp[i]).id) as [string, string], side)}${extras ? ' · ' + extras : ''}</p></div></div>`;
+      <div class="bgdetail"><b>${esc(cur.name)}</b>${cur.doctrine ? `<i>“${esc(cur.doctrine)}”</i>` : ''}<p>${esc(cur.desc)}</p><div class="mix">${mix}</div><p class="small">${this.bgNote(md, b, bgs.map((x, i) => bgFor(x, fp[i]).id) as [string, string], side)}${extras ? ' · ' + extras : ''}</p></div></div>`;
   }
 
   /** The middle of the matchup: armour and reinforcements of the two sides, side by side. */
   private matchup(md: MapDef, b: BattleConfig, fp: [FactionId, FactionId]) {
     const bgs = (b.battlegroups ?? ['combined', 'combined']) as [string, string];
     const G = [bgFor(bgs[0], fp[0]), bgFor(bgs[1], fp[1])] as [Battlegroup, Battlegroup];
-    const bays = [0, 1].flatMap((team) => md.vehicles.map((type) => ({ team, type })));
+    const bays = [0, 1].flatMap((team) => this.bays(md,b,team));
     const out = battlegroupSpawns(bays, G), arm = [forceValue(out, 0), forceValue(out, 1)];
-    const tk = G.map((g) => (b.respawn ? Math.round(b.tickets * scaleFor(b.teamSize).ticketMul * g.tickets) : 0));
+    const base = this.baseTickets(md,b);
+    const tk = G.map(g => b.respawn ? Math.round(base * g.tickets) : 0);
     const bar = (a: number, z: number, label: string) => { const p = a + z ? Math.round((a / (a + z)) * 100) : 50; return `<div class="vsrow"><span>${a}</span><div class="vsbar"><i style="width:${p}%;background:${FACTIONS[fp[0]].css}"></i><i style="width:${100 - p}%;background:${FACTIONS[fp[1]].css}"></i></div><span>${z}</span><small>${label}</small></div>`; };
     return `<div class="vs"><b>VS</b>${bar(arm[0], arm[1], 'armour value')}${b.respawn ? bar(tk[0], tk[1], 'tickets') : ''}<small class="vsnote">Lighter forces get more tickets to make up for less armour.</small></div>`;
   }
 
-  private bgNote(md: MapDef, bgs: [string, string], side: number) {
-    const bays = md.vehicles.map((type) => ({ team: side, type }));
+  private bgNote(md: MapDef, b: BattleConfig, bgs: [string, string], side: number) {
+    const bays = this.bays(md,b,side);
     const out = battlegroupSpawns(bays, [bgOf(bgs[0]), bgOf(bgs[1])]);
     const count: Record<string, number> = {};
     for (const s of out) count[s.type] = (count[s.type] ?? 0) + 1;
@@ -341,7 +373,11 @@ export class UI {
     return `${fleet ? '<span class="motorpool">'+fleet+'</span>':'No vehicles'} (value ${forceValue(out, side)}) · tickets ×${g.tickets}${g.cargo !== 1 ? ` · cargo ×${g.cargo}` : ''}.`;
   }
 
-  /** Compatibility notes under the menu, only when there is something the player should know. */
+  private baseTickets(md:MapDef,b:BattleConfig) {
+    const layer = layersFor(md).find(l=>l.id===b.layer);
+    const tickets = Math.round(b.tickets * scaleFor(b.teamSize).ticketMul);
+    return layer?.tickets ? Math.max(10,Math.round(tickets * layer.tickets)) : tickets;
+  }
   /** What is known about this battle size on this device: only real, on-screen benchmark runs count. */
   private sizeNote(size: number) {
     const plan = scaleFor(size), suite = loadSuites()[this.game.gr.backend]?.current;
@@ -392,6 +428,7 @@ export class UI {
     return true;
   }
 
+  private fields = new BattlefieldPicker();
   private highlights=new Highlights();
   private realm=new RealmUI();
   readonly hunts=new HuntsUI();
@@ -447,7 +484,8 @@ export class UI {
       case 'rotate':{
         const ramp=($('rotateRamp') as HTMLInputElement).checked,signature=($('rotateGroups') as HTMLInputElement).checked;
         this.closeModal();
-        g.playRotation({list:Number(el.dataset.v),round:0,start:Math.floor(Math.random()*100000),ramp,signature});break;
+        const list = Number(el.dataset.v);
+        g.playRotation({list,round:0,start:list===tourIndex || list===trenchIndex ? 0 : Math.floor(Math.random()*100000),ramp,signature});break;
       }
       case 'nextRound':if(g.rotation)g.playRotation({...g.rotation,round:g.rotation.round+1});break;
       case 'battle': this.openModal('battle'); break;
@@ -456,16 +494,49 @@ export class UI {
       case 'suitecopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.suiteResult ?? loadSuites(), null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'benchcopy': try { void navigator.clipboard?.writeText(JSON.stringify(g.benchResult, null, 2)); el.textContent = 'COPIED'; } catch { el.textContent = 'CLIPBOARD BLOCKED'; } break;
       case 'bpreset': { if (el.dataset.v !== 'custom') { applyPreset(g.battle, el.dataset.v as PresetId); g.saveBattle(); } this.openModal('battle'); break; }
-      case 'bset': { const k = el.dataset.k as keyof BattleConfig, raw = el.dataset.v!; const cur = g.battle[k]; (g.battle as any)[k] = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' || k === 'destruction' || k === 'fuel' || k === 'morale' || k === 'hazards' || k === 'wildlife' ? raw === '1' : raw; {
-        if(k==='mode' && raw==='siege' && !g.resolveMap(g.battle.map)?.props.some(p=>p.k==='gatehouse')) {
-          g.battle.map='oakheart'; g.battle.layer='standard'; g.battle.weather='clear';
-          if (g.battle.transport==='train') g.battle.transport='standard';
+      case 'map-scroll':
+        $('modalBox').querySelector<HTMLElement>('.maps')!.scrollBy({left:Number(el.dataset.v)*Math.max(140,el.parentElement!.clientWidth-145)});
+        break;
+      case 'map-filter':
+        this.fields.filter=el.dataset.v!;
+        this.openModal('battle');
+        $('modalBox').querySelector<HTMLElement>('.fieldTabs [aria-pressed=true]')?.focus({preventScroll:true});
+        break;
+      case 'map-expedition': {
+        const mode=el.dataset.v as keyof typeof OPERATIONS;
+        Object.assign(this.frontiers.order,{map:g.battle.map,mode,commission:undefined});
+        this.openModal('frontier');
+        break;
+      }
+      case 'map-setup': {
+        const b=g.battle, setup=suggestedSettings(b.map,b.mode,g.settings.data.quality==='low');
+        Object.assign(b,setup);
+        g.saveBattle(); this.openModal('battle');
+        this.note(`${MODES[setup.mode].name} · ${setup.teamSize} v ${setup.teamSize} ready`);
+        break;
+      }
+      case 'bset': {
+        const b=g.battle, k=el.dataset.k as keyof BattleConfig, raw=el.dataset.v!;
+        if (k==='map') {
+          const chosen=g.resolveMap(raw);
+          if (chosen) selectField(b, raw, chosen);
+        } else {
+          const cur=b[k];
+          const toggle=typeof cur==='boolean'||['destruction','fuel','morale','hazards','wildlife'].includes(k);
+          Object.assign(b,{[k]:typeof cur==='number'?Number(raw):toggle?raw==='1':raw});
+          if (k==='mode' && raw==='siege' && !g.resolveMap(b.map)?.props.some(p=>p.k==='gatehouse')) {
+            selectField(b,'oakheart',MAPS.oakheart);
+            this.fields.filter='all';
+          }
         }
-        const d = g.resolveMap(g.battle.map);
-        if (k === 'map' && d) {
-          if (d.modes[0]==='siege') {g.battle.mode='siege'; g.battle.layer='standard';}
-          else if (g.battle.mode==='siege' && !d.props.some(p=>p.k==='gatehouse')) g.battle.mode=MODE_IDS.find(mode=>mode===d.modes[0])??'conquest';
-           if (d.id!=='valley' && g.battle.transport==='train') g.battle.transport='standard'; g.battle.weather = d.weather.default; g.battle.time = d.weather.time; } else if (d && !d.weather.allowed.includes(g.battle.weather)) g.battle.weather = d.weather.default; } g.saveBattle(); this.openModal('battle'); break; }
+        const d=g.resolveMap(b.map);
+        if (d) {
+          if (!d.weather.allowed.includes(b.weather)) b.weather=d.weather.default;
+          checkLayout(b,d);
+        }
+        g.saveBattle(); this.openModal('battle');
+        break;
+      }
       case 'breset': g.battle = { ...DEFAULT_BATTLE }; g.saveBattle(); this.openModal('battle'); break;
       case 'bstart': this.closeModal(); g.startMatch(false, true); break;
       case 'blayer': { const md = g.resolveMap(g.battle.map); g.battle.layer = el.dataset.v === 'standard' ? '' : el.dataset.v!; const l = md && layersFor(md).find((q) => q.id === el.dataset.v); if (l?.battlegroups) g.battle.battlegroups = [...l.battlegroups]; if (l?.time) g.battle.time = l.time; if (l?.weather && md!.weather.allowed.includes(l.weather)) g.battle.weather = l.weather; g.saveBattle(); this.openModal('battle'); break; }
@@ -540,6 +611,18 @@ export class UI {
       }
       case 'cls': g.choice.cls = el.dataset.v as ClassId; this.slow = 0; if (this.modalKind === 'class') this.openModal('class'); break;
       case 'spawn': g.choice.spawn = el.dataset.v!; this.slow = 0; break;
+      case 'trail': {
+        const match=this.m;
+        if (!match) break;
+        if (this.trail.target) this.trail.clear();
+        else if (g.state==='deploy') {
+          const spawn=match.spawnPoints(match.player.team,true).find(p=>p.key===g.choice.spawn);
+          const target=spawn && nextLandmark(match,spawn);
+          if(target)this.trail.set(match.player.team,target);
+        }
+        this.slow=this.mapT=0;
+        break;
+      }
       case 'q': g.settings.chooseQuality(el.dataset.v as Quality | 'auto'); this.openModal('settings'); break;
       case 'lod': g.settings.set('lod', el.dataset.v as LodMode); this.openModal('settings'); break;
       case 'dyntarget': g.settings.set('dynTarget', +(el.dataset.v ?? 60)); this.openModal('settings'); break;
@@ -570,6 +653,7 @@ export class UI {
   }
 
   openModal(kind: string) {
+    if (kind !== 'battle') this.fields.close();
     if (kind !== this.modalKind) { $('modalBox').scrollTop = 0; this.packNote = ''; }
     $('modalBox').dataset.page = kind;
     if(this.modalKind!==kind&&(kind==='pack'||kind==='kits'))this.game.audio.pack();
@@ -814,30 +898,40 @@ export class UI {
       const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
       const onoff: [number, string][] = [[1, 'On'], [0, 'Off']];
       const customs = loadCustomMaps();
-      const mapList: [string, { name: string; biome: string; description: string }][] = [...MAP_IDS.map((id) => [id, MAPS[id]] as [string, typeof MAPS[string]]), ...Object.keys(customs).map((n) => ['custom:' + n, customs[n]] as [string, typeof MAPS[string]])];
       const md = g.resolveMap(b.map) ?? MAPS.valley;
       if (!g.resolveMap(b.map)) b.map = 'valley';
-      const maps = `<div class="maps">${mapList.map(([id, d]) => `<button class="mapcard ${b.map === id ? 'on' : ''}" data-act="bset" data-k="map" data-v="${esc(id)}"><img src="${mapPreview(g.resolveMap(id)!, id)}" alt=""><b>${esc(d.name)}</b><i>${esc(d.biome)}</i></button>`).join('')}</div><p class="bdesc"><b>${esc(md.name)}.</b> ${esc(md.description)} ${md.objectives.length} capture points.</p>`;
-      const layers = layersFor(md), lsel = layers.find((l) => l.id === b.layer) ? b.layer! : b.layer === 'random' ? 'random' : 'standard';
+      checkLayout(b,md);
+      const maps=this.fields.render(b,md,customs,g.settings.data.quality==='low');
+      const recommended=fieldModes(md);
+      const modes=MODE_IDS.filter(mode=>fitsMode(md,mode)||mode==='siege');
+      const target=['koth','skirmish','survival'].includes(b.mode)?md.objectives[md.koth]?.name:undefined;
+      const layers = layersFor(md).sort((a,z)=>Number(z.id==='signature')-Number(a.id==='signature'));
+      const lsel = layers.find(l=>l.id===b.layer) ? b.layer! : b.layer==='random' ? 'random' : 'standard';
       const lcards = `<h3 class="bh">Layer <small>how the battle is set up on this map · ${layers.length} layouts</small></h3><div class="layers">${layers.map((l) => { const fits = layerFits(l, b.mode); return `<button class="lcard ${lsel === l.id ? 'on' : ''}" data-act="blayer" data-v="${esc(l.id)}" ${fits ? '' : 'disabled'} title="${esc(l.desc)}"><img alt="" src="${this.layerImg(md, l)}"><b>${esc(l.name)}</b><i>${fits ? esc(l.desc) : 'Not for ' + MODES[b.mode].name}</i>${l.battlegroups ? `<em>${bgOf(l.battlegroups[0]).short} v ${bgOf(l.battlegroups[1]).short}</em>` : ''}</button>`; }).join('')}<button class="lcard ${lsel === 'random' ? 'on' : ''}" data-act="blayer" data-v="random"><div class="rnd">?</div><b>Random</b><i>A layer that suits the mode, picked when the battle starts</i></button></div>`;
       const bgs = b.battlegroups ?? ['combined', 'combined'];
       const fp = factionPair(b.factions);
+      const layout=layers.find(l=>l.id===lsel);
+      const noFleet=b.mode==='skirmish' || layout?.vehicles==='none';
+      const squadSize=b.squadSize||scaleFor(b.teamSize).squadSize;
+      const duration=b.mode==='sandbox'?'Unlimited':b.mode==='survival'?
+        Math.min(10,Math.max(4,Math.round(b.minutes/2)))+' waves':(b.mode==='skirmish'?Math.min(5,b.minutes):b.minutes)+' min';
       const sideCol = (side: number) => this.sidePicker(md, b, fp, side);
       const vsBar = this.matchup(md, b, fp);
-      box.innerHTML = head('CUSTOM BATTLE') + '<button class="btn" data-act="lists">PLAYLISTS</button>' + maps + `<p class="bdesc">${MODES[b.mode].desc}</p>`
-        + seg('mode', 'Game mode', MODE_IDS.map((m) => [m, MODES[m].name]))
+      box.innerHTML = `<h2>CUSTOM BATTLE<button class="ghost" data-act="lists">PLAYLISTS</button><button class="ghost" data-act="close">CLOSE</button></h2>`
+        + maps + seg('mode', 'Game mode', modes.map(m=>[m, MODES[m].name]))
+        + `<p class="bdesc modeHelp">${target?'<b>'+esc(target)+'</b> · ':''}${MODES[b.mode].desc}</p>`
         + this.presetRow(b)
         + seg('switching', 'Switch soldiers', [['team','Team'],['squad','Squad only'],['off','Off']])
         + lcards + `<h3 class="bh">Sides <small>factions change looks and radio only: every side fights with the same weapons and rules. Battlegroups set what each side brings.</small></h3><div class="sidepick">${sideCol(0)}${vsBar}${sideCol(1)}</div>`
         + seg('teamSize', 'Battle size', TEAM_SIZES.map((n) => [n, `${n} v ${n}${scaleFor(n).experimental ? ' ⚑' : ''}`]))
         + seg('difficulty', 'AI difficulty', DIFFICULTY_IDS.map((d) => [d, DIFFICULTY[d].name]))
         + seg('pace','Infantry pace',[['arcade','Arcade'],['tactical','Tactical'],['simulation','Simulation-lite']])
-        + seg('weather', 'Weather', WEATHER_IDS.filter((w) => md.weather.allowed.includes(w)).map((w) => [w, w === 'rain' && md.weather.precip === 'snow' ? 'Snow' : w === 'fog' && md.weather.precip === 'dust' ? 'Dust storm' : cap(w)]))
+        + seg('weather', 'Weather', WEATHER_IDS.filter(w=>md.weather.allowed.includes(w)).map(w=>[w,weatherName(md,w)]))
         + seg('time', 'Time of day', TIME_IDS.map((t) => [t, cap(t)]))
         + seg('minutes', 'Match length', MINUTE_OPTS.map((n) => [n, n + ' min']))
         + (b.respawn ? seg('tickets', 'Starting tickets', TICKET_OPTS.map((n) => [n, String(n)])) : '')
-        + (b.mode==='skirmish'?'':seg('vehicles', 'Vehicles', onoff)) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
-        + seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['airship','Airship'],...(b.map==='valley' ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']])
+        + (noFleet?'':seg('vehicles', 'Vehicles', onoff)) + seg('respawn', 'Respawning', onoff) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
+        + (noFleet?'':seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['airship','Airship'],...(railAvailable(b.map) ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']]))
         + (b.respawn?seg('waves','Reinforcements',[[0,'Individual'],[15,'15 s waves'],[30,'30 s waves']]):'')
         + seg('hazards','Temporary fires',onoff)
         + seg('wildlife','Wildlife',onoff)
@@ -846,16 +940,17 @@ export class UI {
         + seg('destruction', 'Structural damage', onoff)
         + seg('vehicleRespawn', 'Vehicle return time', [[0.5, 'Fast'], [1, 'Normal'], [2, 'Slow']]) + seg('vehicleTickets', 'Losing a vehicle costs tickets', onoff)
         + seg('squadSize', 'Squad size', [[0, 'Auto'], [4, '4'], [6, '6'], [8, '8'], [9, '9']])
-        + `<div class="bsum"><div><b>${b.teamSize} vs ${b.teamSize}</b><i>Battle size</i></div><div><b>${b.teamSize * 2 - 1}</b><i>AI soldiers</i></div><div><b>${b.minutes} min</b><i>Time limit</i></div><div><b>${squadCount(b.teamSize)} × ${scaleFor(b.teamSize).squadSize}</b><i>Squads a side</i></div><div><b>${b.respawn ? Math.round(b.tickets * scaleFor(b.teamSize).ticketMul) : 'Last team standing'}</b><i>${b.respawn ? 'Tickets each' : 'No respawns'}</i></div></div>`
+        + `<div class="bsum"><div><b>${b.teamSize} vs ${b.teamSize}</b><i>Battle size</i></div><div><b>${b.teamSize * 2 - 1}</b><i>AI soldiers</i></div><div><b>${duration}</b><i>Duration</i></div><div><b>${Math.ceil(b.teamSize/squadSize)} × ${squadSize}</b><i>Squads a side</i></div><div><b>${b.respawn ? lsel==='random'?'Random':this.baseTickets(md,b) : 'Last team standing'}</b><i>${b.respawn ? 'Base tickets' : 'No respawns'}</i></div></div>`
         + this.sizeNote(b.teamSize)
-        + `<div class="bacts"><button class="btn primary" data-act="bstart">START BATTLE</button><button class="ghost" data-act="bcopy">COPY CONFIGURATION</button><button class="ghost" data-act="breset">RESET</button></div>`;
-      // Rebuilding the settings must keep the selected castle visible in the touch carousel.
-      const carousel=box.querySelector<HTMLElement>('.maps');
-      const chosen=carousel?.querySelector<HTMLElement>('.mapcard.on');
-      if (carousel && chosen) requestAnimationFrame(()=>{
-        if (carousel.isConnected && carousel.scrollWidth>carousel.clientWidth)
-          carousel.scrollLeft+=chosen.getBoundingClientRect().left-carousel.getBoundingClientRect().left-(carousel.clientWidth-chosen.offsetWidth)/2;
-      });
+        + `<div class="bacts"><button class="btn primary" data-act="bstart">START BATTLE<small>${MODES[b.mode].name} · ${b.teamSize} v ${b.teamSize} · ${esc(layout?.name??'Random')}</small></button><button class="ghost" data-act="bcopy">COPY CONFIGURATION</button><button class="ghost" data-act="breset">RESET</button></div>`;
+      for (const btn of box.querySelectorAll<HTMLElement>('[data-k=mode]')) {
+        if (recommended.some(mode=>mode===btn.dataset.v)) {
+          btn.classList.add('suited');
+          btn.title='Recommended on '+md.name;
+        }
+      }
+      $('modal').classList.add('show');
+      this.fields.mount(box,customs);
     } else if (kind === 'stats') {
       const s = g.settings.stats;
       const kd = s.deaths ? (s.kills / s.deaths).toFixed(2) : s.kills.toFixed(2);
@@ -905,7 +1000,7 @@ export class UI {
     }
     $('modal').classList.add('show');
   }
-  closeModal() { this.modalKind = ''; this.command.closeManage(); $('modal').classList.remove('show'); this.menuFoot(); }
+  closeModal() { this.fields.close(); this.modalKind = ''; this.command.closeManage(); $('modal').classList.remove('show'); this.menuFoot(); }
   get modalOpen() { return this.modalKind !== ''; }
 
   private classCards() {
@@ -937,6 +1032,7 @@ export class UI {
   }
 
   bindMatch(m: Match) {
+    this.trail.clear();
     this.highlights.clear();
     this.root.classList.toggle('hunting',!!m.hunt);
     if(m.hunt)this.huntHUD=new HuntHUD();
@@ -972,7 +1068,8 @@ export class UI {
     this.cpips = Array.from($('cpips').children) as HTMLElement[];
     $('train').classList.toggle('hidden', !m.opts.training);
     const bc = m.battle;
-    $('depMode').textContent = m.opts.training ? 'TRAINING GROUND · NO TICKETS' : `${MODES[bc.mode].name.toUpperCase()} · ${bc.teamSize} V ${bc.teamSize} · ${DIFFICULTY[bc.difficulty].name.toUpperCase()} · ${bc.time.toUpperCase()}, ${(bc.weather==='rain'&&MAP.weather.precip==='snow'?'SNOW':bc.weather.toUpperCase())}`;
+    $('depMode').previousElementSibling!.textContent=m.opts.training ? 'DEPLOYMENT' : MAP.name.toUpperCase();
+    $('depMode').textContent = m.opts.training ? 'TRAINING GROUND · NO TICKETS' : `${MODES[bc.mode].name.toUpperCase()} · ${bc.teamSize} V ${bc.teamSize} · ${DIFFICULTY[bc.difficulty].name.toUpperCase()} · ${bc.time.toUpperCase()}, ${weatherName(MAP,bc.weather).toUpperCase()}`;
     if(m.hunt)$('depMode').textContent='BEAST HUNT · '+BEASTS[m.hunt.id].name.toUpperCase();
     if(m.frontier)$('depMode').textContent=OPERATIONS[m.frontier.order.mode].name.toUpperCase()+' · '+THREATS[m.frontier.order.difficulty]+' · Extracted value';
     this.fxMarks = [];
@@ -1212,7 +1309,15 @@ export class UI {
     if (g.state !== 'playing' && g.state !== 'paused') return;
     this.fast(dt, m);
     if (slow) this.slowHud(m);
-    if (this.mapOpen) { this.mapT -= dt; if (this.mapT <= 0) { this.mapT = 0.07; this.bigMap.draw(m); } }
+    if (this.mapOpen) {
+      this.mapT -= dt;
+      if (this.mapT <= 0) {
+        this.mapT = 0.07;
+        $('trailClear').hidden=!this.trail.target;
+        this.bigMap.trail=this.trail.path;
+        this.bigMap.draw(m);
+      }
+    }
   }
 
   private updatePerspective() {
@@ -1248,6 +1353,14 @@ export class UI {
     btn.disabled = wait > 0 || noTickets;
     setText(btn, out ? 'NO RESPAWNS THIS BATTLE' : noTickets ? 'NO TICKETS REMAINING' : wait > 0 ? `REDEPLOY IN ${wait}` : 'DEPLOY');
     $('specBtn').style.display = g.expedition || p.spawnCount > 0 ? '' : 'none';
+    const spawn=pts.find(q=>q.key===g.choice.spawn)??pts[0];
+    if(spawn) this.trail.update(m,spawn,true);
+    const suggestion=spawn && !m.opts.training && !this.trail.target ? nextLandmark(m,spawn) : undefined;
+    $('trailPlan').hidden=!!m.opts.training;
+    $('trailBtn').hidden=!suggestion&&!this.trail.target;
+    setText($('trailBtn'),suggestion?'Trail to '+suggestion.name:'Clear trail');
+    setText($('trailHint'),this.trail.target?this.trail.label():'Select a spawn or tap terrain to plot a trail');
+    this.depMap.trail=this.trail.path;
     this.depMap.draw(m, { spawns: pts, selected: g.choice.spawn });
   }
 
@@ -1551,6 +1664,7 @@ export class UI {
     fps.classList.toggle('hidden', !g.settings.data.showFps);
     if (g.settings.data.showFps) setText(fps, `${g.gr.fps.toFixed(0)} FPS  ${g.gr.frameMs.toFixed(1)} ms\n${g.gr.backend} · ${g.settings.data.quality} · ${Math.round(g.gr.dynScale * g.settings.data.renderScale * 100)}% · ${g.gr.renderSize().join('×')}`);
     if (this.scoreOpen) this.drawScoreboard($('scoreboard'), m, 99);
+    if (p.state==='alive') this.trail.update(m,p.pos);
     if (this.mapOpen) setText($('mapOrder'), 'Current order: ' + ordName[m.order.type] + (m.order.obj >= 0 && m.order.type !== 'follow' ? ' · ' + m.objectives[m.order.obj].def.name : ''));
     if (!g.touch || (!this.mapOpen && !this.scoreOpen)) this.drawMinimap(m);
     if (tr) {
@@ -1581,6 +1695,7 @@ export class UI {
     const pt = p.team, t = m.time;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11px Bahnschrift, "Segoe UI", sans-serif';
     if (m.territory) drawTerritory(ctx, m, pt, (x) => X(x), (z) => Z(z), sc * TERR_CELL, false);
+    if (this.trail.target) drawTrail(ctx,this.trail.path,X,Z,.8);
     for (const o of m.objectives) {
       if (!m.known(o, pt)) continue;
       const c = o.owner < 0 ? COL.neutral : o.owner === pt ? COL.friend : COL.enemy;

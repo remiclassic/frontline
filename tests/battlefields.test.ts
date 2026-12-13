@@ -10,7 +10,9 @@ const NEW = ['alpine', 'reactor', 'medcoast', 'jungle', 'capital'];
 
 describe('the 0.6 battlefields', () => {
   it('are listed with names, descriptions and their own look and sound', () => {
-    expect(MAP_IDS).toEqual(['valley', 'dust', 'frost', 'iron', 'coast', ...NEW, 'oakheart', 'frostwatch', 'sunstone']);
+    expect(MAP_IDS).toEqual(['valley', 'dust', 'frost', 'iron', 'coast', ...NEW, 'oakheart', 'frostwatch', 'sunstone',
+      'ironwood','shattered','twinfang','frostbite','kingsfall','ashwick','blackhammer','hollowlands','dreadmarsh','emberfall',
+      'ravenspike','briarwood','greywatch','mourning']);
     const amb = new Set<string>(), trees = new Set<string>();
     for (const id of NEW) {
       const d = MAPS[id];

@@ -13,10 +13,7 @@ const select=(label:string,key:string,value:string|number,items:(string|number)[
     `<option value="${k}" ${String(value)===String(k)?'selected':''}>${text(String(k))}</option>`).join('')}</select></label>`;
 
 function art(map:string){
-  const [x,y]=map==='coast'?[987,567]:map==='frost'||map==='alpine'?[990,150]:
-    map==='oakheart'?[140,568]:[141,149];
-  return `<svg class="wfArt" viewBox="${x} ${y} 610 296" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <image width="1672" height="941" href="./hunts.png"/></svg>`;
+  return `<img class="wfArt" alt="" src="./fields/${MAPS[map].id}.jpg" style="object-fit:cover">`;
 }
 
 export function manifest(c:Cargo){
@@ -27,7 +24,7 @@ export function manifest(c:Cargo){
 }
 
 export class FrontierPanel {
-  order={...defaultFrontier};
+  order={...defaultFrontier,map:regionsFor(defaultFrontier.mode)[0]};
   private selected?:Game['choice']['cls'];
   action(g:Game,a:string,v:string){
     const o=this.order;
@@ -54,11 +51,13 @@ export class FrontierPanel {
       <section class="wfPlan">
         <div class="wfOptions">
           ${select('Expedition','mode',o.mode,Object.keys(OPERATIONS),k=>OPERATIONS[k as FrontierMode].name)}
-          ${select('Battlefield','map',o.map,regions,k=>MAPS[k].name)}
+          ${select(o.map===regions[0]?'Battlefield · Suggested':'Battlefield','map',o.map,regions,k=>MAPS[k].name)}
           ${select('Army','team',o.team,[0,1],k=>Number(k)?'Meridian Pact':'Northwind Coalition')}
           ${select('Role','cls',cls,CLASS_IDS,k=>CLASSES[k as typeof cls].name)}
           ${select('Army size','teamSize',o.teamSize,[6,12,20,50],k=>k+' v '+k+(k==='50'?' · Experimental':''))}
           ${select('Time limit','minutes',o.minutes,o.mode==='royal'?[30,60]:[5,15,30,60],k=>k+' minutes')}
+          <div class="wfThreat"><small>${MAPS[o.map].biome} &nbsp; / &nbsp; ${MAPS[o.map].size??600} m</small>
+            <p>${fieldNotes[o.map]??MAPS[o.map].description}</p></div>
           <div class="wfThreat"><small>Threat &nbsp; / &nbsp; ${THREATS[o.difficulty]}</small>
             <div role="group" aria-label="Threat level">${THREATS.map((name,i)=>`<button title="${name}" data-act="frontier-threat" aria-label="${name}" aria-pressed="${o.difficulty===i}" data-v="${i}">${['I','II','III','IV','V','VI','VII'][i]}</button>`).join('')}</div>
             <p>${['Sparse packs and generous reserves.','Small packs roam beyond the trail.','Heavy beasts join the migration.','Large swarms and fewer reserves.','More ambushes. Supplies recover slowly.','Short breaks between attacks.','Overlapping packs and scarce reinforcements.'][o.difficulty]}</p>
@@ -80,8 +79,7 @@ export class FrontierPanel {
       const v=el.value,key=el.dataset.wild!;
       if(key==='mode'){
         o.mode=v as FrontierMode;
-        if(o.mode==='salvage')o.map='iron';
-        if(o.mode==='lost'||o.mode==='infestation')o.map='jungle';
+        o.map=regionsFor(o.mode)[0];
       }
       if(key==='map')o.map=v;
       if(key==='population')o.population=v==='0'?undefined:Number(v) as typeof o.population;
@@ -117,3 +115,9 @@ export class FrontierPanel {
     el.querySelector<HTMLButtonElement>('.wfGo')?.focus({preventScroll:true});
   }
 }
+
+const fieldNotes:Record<string,string>={
+  hollowlands:'Search the nests between the pools. The migration exposes relics at Hollow Lodge and draws Stonemaw to the clearing.',
+  dreadmarsh:'Mark the northern ford before the mist lifts. Tidebreaker prowls the estuary, where the ebb reveals moon pearls.',
+  emberfall:'When the mountain erupts, the ramparts crumble. Watch for fire, then recover amber beneath the arches.',
+};

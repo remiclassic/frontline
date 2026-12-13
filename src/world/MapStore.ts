@@ -1,4 +1,5 @@
 import { AMBIENCES } from '../audio/Audio';
+import { MODE_IDS } from '../config';
 import { cleanLayer, type MapLayer } from './Layers';
 import type { MapDef } from './MapDef';
 import { mapSize, DEFAULT_MAP_SIZE } from './Layout';
@@ -28,7 +29,7 @@ const PROPS = ['aidpost','depotcrate','bastion','rampart','gatehouse','drawbridg
 const SITES = ['court','farm', 'radio', 'village', 'bridge', 'depot', 'outpost', 'compound', 'blocks', 'ruins', 'plant', 'harbour', 'temple', 'plaza', 'lodge'];
 const TREES = ['pine', 'broad', 'snowpine', 'palm', 'cactus', 'dead', 'fir', 'olive', 'cypress', 'jungle'];
 const VEHS = ['rover', 'apc', 'truck', 'tank', 'atv', 'medic', 'heli', 'boat'];
-const MODE_LIST = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'siege', 'frontlines', 'convoy', 'survival', 'sandbox'];
+const MODE_LIST: readonly string[] = MODE_IDS;
 const PAL = ['grassA', 'grassB', 'dry', 'forest', 'dirt', 'dirtDark', 'rock', 'rockHi', 'sand', 'wet', 'fieldA', 'fieldB', 'fieldC', 'hq', 'village', 'depot', 'farm', 'trench', 'peak'];
 const pick = <T extends string>(v: unknown, list: string[], def: T) => (typeof v === 'string' && list.includes(v) ? (v as T) : def);
 
@@ -140,6 +141,7 @@ export function normalizeMap(raw: unknown): MapDef | null {
   if (!def.buildings.walls.length) def.buildings.walls = b.buildings.walls;
   if (!def.buildings.roofs.length) def.buildings.roofs = b.buildings.roofs;
   if (!def.modes.length) def.modes = ['conquest'];
+  if (['Spring','Summer','Autumn','Winter'].includes(r.season)) def.season = r.season;
   // layers are optional: maps from 0.4 have none, and an empty list is not written back
   const layers = arr(r.layers).slice(0, 24).map((l) => cleanLayer(l, def.objectives.length)).filter((l): l is MapLayer => !!l);
   if (layers.length) def.layers = layers;

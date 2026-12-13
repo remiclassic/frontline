@@ -317,11 +317,30 @@ export class Frontier extends FrontierField {
     this.m.duration=Math.min(this.m.duration,this.m.time+55);
     this.changePhase(4);
   }
+  /** Run once when the forward lifts open. Both sides can reach the
+   * discovery, including players who did not trigger a harvest alarm. */
+  private migration(){
+    if(this.order.map==='hollowlands'){
+      for(const side of [-1,1])this.seam('relic',side*16,6,2);
+      return 'Relics at Hollow Lodge · Watch the clearing';
+    }
+    if(this.order.map==='dreadmarsh'){
+      for(const side of [-1,1])this.seam('pearl',side*52,182,7);
+      return 'Mist lifting · Fresh pearls on the southern shore';
+    }
+    if(this.order.map==='emberfall'){
+      for(const section of this.m.dyn.sections)if(section.kind==='rampart')this.m.damageSection(section,3);
+      for(const side of [-1,1])this.seam('amber',side*48,side*14,8);
+      return 'Eruption · Fire amber at the temple arches';
+    }
+    return 'Sky lifts open · heavy beasts roaming';
+  }
   private changePhase(next:number){
     this.phase=next;
     this.evac=next===4;
     this.refreshField(next);
-    const weather=next===2?'overcast':next===4&&this.order.difficulty>=3?'rain':null;
+    const weather=next===2?(this.order.map==='emberfall'?'rain':this.order.map==='dreadmarsh'?'clear':'overcast'):
+      next===4&&this.order.difficulty>=3?'rain':null;
     if(weather&&MAP.weather.allowed.includes(weather)){
       this.m.battle.weather=weather;
       this.m.ev.emit('weatherChange',weather);
@@ -337,7 +356,8 @@ export class Frontier extends FrontierField {
         this.m.damageSection(section,next===4?3:1);
     }
     if(this.evac)for(const e of this.exits)this.wild.disturb(e.pos.x,e.pos.z);
-    this.m.ev.emit('wildBulletin',{title:PHASES[next],body:['','Convoys open · watch the nests','Sky lifts open · heavy beasts roaming','Recover the heart before your rivals','Reach a green pad and defend it for 15 seconds'][next]});
+    const body=next===2?this.migration():['','Convoys open · watch the nests','','Recover the heart before your rivals','Reach a green pad and defend it for 15 seconds'][next];
+    this.m.ev.emit('wildBulletin',{title:PHASES[next],body});
   }
   private defend(dt:number){
     for(const team of [0,1]){

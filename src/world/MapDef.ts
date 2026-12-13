@@ -42,7 +42,7 @@ export interface TerrainParams {
 export interface MapDef {
   /** The temporary Tidewatch layout has a tidal passage under its western headland. */
   pearlSound?: boolean;
-  /** Only set on the short-lived copy built for a Grand Campaign visit. */
+  /** Seasonal terrain, including frozen inland water in winter. */
   season?: 'Spring' | 'Summer' | 'Autumn' | 'Winter';
   id: string;
   name: string;

@@ -1,6 +1,7 @@
 import {lists,readBook,writeBook,legalRound,type Round,type Rotation} from '../core/Rotation';
 import {MODE_IDS,MODES,type GameMode} from '../config';
 import {MAP_IDS,MAPS} from '../world/maps';
+import {castles,signatureFields} from '../core/Battlefields';
 import './playlists.css';
 import {replayKey,replaySeconds} from './Highlights';
 
@@ -19,6 +20,7 @@ export function playlists(box:HTMLElement,start:(r:Rotation)=>void){
   }
   function draw(){
     wrap.innerHTML=`<div class="opgrid">${lists.map((name,i)=>'<button class="btn" data-act="rotate" data-v="'+i+'">'+name+'</button>').join('')}</div>
+    <p>Trenchline takes you from Ravenspike’s ruined chapel through Briarwood Cut and Greywatch Heights to Mourning Bells. Field tour starts in Ironwood Valley and visits all ${signatureFields.length} new fields.</p>
     <div class="rotationLine"><label><input id="rotateRamp" type="checkbox" ${book.ramp?'checked':''}> Increase difficulty every two rounds</label>
     <label><input id="rotateGroups" type="checkbox" ${book.signature?'checked':''}> Signature battlegroups</label></div>
     ${book.next?'<button class="btn" data-play="resume">Resume '+(book.next.queue?'queue':lists[book.next.list])+' · Round '+(book.next.round+1)+'</button>':''}
@@ -57,7 +59,7 @@ export function playlists(box:HTMLElement,start:(r:Rotation)=>void){
     if(act==='resume'&&book.next)return start(book.next);
     if(act==='start'&&book.queue.length)return start({list:5,round:0,start:0,ramp:book.ramp,signature:book.signature,queue:book.queue.slice()});
     if(act==='add'){
-      if(!legalRound({map,mode}))return note('Castle Siege needs Oakheart, Frostwatch or Sunstone.');
+      if(!legalRound({map,mode}))return note('Castle Siege needs a fortress. Choose '+castles.map(id=>MAPS[id].name).join(', ')+'.');
       if(book.queue.length>=24)return note('Remove a round before adding another.');
       book.queue.push({map,mode});
     }

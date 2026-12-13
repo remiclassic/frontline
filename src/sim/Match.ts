@@ -10,6 +10,7 @@ import { FieldCommand } from './FieldCommand';
 import { ScenarioRunner, type Scenario } from './Scenario';
 import { bgFor, battlegroupSpawns, type Battlegroup } from './Battlegroups';
 import { pickLayer, layerSpawns, type MapLayer } from '../world/Layers';
+import { frostbiteRail } from '../world/maps/highlands';
 import { Vector3 } from 'three/webgpu';
 import { EventBus } from '../core/Events';
 import { clamp, rand, pick, damp } from '../core/math';
@@ -234,11 +235,11 @@ export class Match {
     for (const sp of opts.training ? spawns : scaleVehicles(pool, plan, (x, z) => nav.isBlocked(x, z))) {
       if (hunt || !opts.training && (!bc.vehicles || mode==='skirmish')) break;
       let variant=bc.transport;
-      if (variant==='train' && (MAP.id!=='valley' || this.vehicles.some(q=>q.variant==='train' && q.team===sp.team))) variant='standard';
+      if (variant==='train' && ((MAP.id!=='valley' && MAP.id!=='frostbite') || this.vehicles.some(q=>q.variant==='train' && q.team===sp.team))) variant='standard';
       const v = new Vehicle(this.nextId++, sp, variant);
       if (v.variant==='train') {
         const west=HQ[sp.team].x<0;
-        const [x,z,dx,dz]=west ? [-218,-19,61,-26] : [218,20,-46,20];
+        const [x,z,dx,dz]=MAP.id==='frostbite' ? frostbiteRail[west?0:1] : west ? [-218,-19,61,-26] : [218,20,-46,20];
         v.home={...sp,x,z,yaw:Math.atan2(-dx,-dz)};
         v.railLength=Math.hypot(dx,dz);
         v.reset();
@@ -248,6 +249,13 @@ export class Match {
       v.pos.y = this.homeY(v);
       if (sp.team === opts.playerTeam && sp.type === 'rover' && !this.vehicles.some((q) => q.reserved)) v.reserved = true;
       this.vehicles.push(v);
+    }
+    // The escort objective needs a visible truck even when a battlegroup
+    // trades all its trucks away or the rest of the vehicle pool is off.
+    if (!opts.training && mode === 'convoy' && !this.vehicles.some(v=>v.team===0 && v.type==='truck')) {
+      const truck = new Vehicle(this.nextId++, { type:'truck', team:0, ...HQ[0], yaw:0 });
+      truck.pos.y=this.homeY(truck);
+      this.vehicles.push(truck);
     }
     if (sc && hasJourney(sc)) {
       const add=(type:VehicleType,x:number,z:number,variant:Vehicle['variant']='standard')=>{
@@ -2625,7 +2633,8 @@ export class Match {
     this.updateObjectives(dt);
     if (!this.opts.training) {
       if (!this.battle.respawn) {
-        if(this.battle.mode==='caches') this.mode.tick(this,dt);
+        // Keep the objective running even when there are no reinforcements.
+        if(['caches','convoy','territory','survival','raas'].includes(this.battle.mode)) this.mode.tick(this,dt);
         // last team standing: "tickets" are the soldiers still in the fight
         if (t > 3) for (let k = 0; k < 2; k++) {
           let n = 0;

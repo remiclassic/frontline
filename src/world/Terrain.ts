@@ -5,6 +5,7 @@ import { fbm, vnoise, smoothstep, lerp, hash2 } from '../core/math';
 import { WORLD_HALF, MAP_HALF, WATER_Y, MAP, heightFn, riverX, roadDist, trenchDist, fieldAt, FIELDS, SITES, forestMask, siteDist, seaAt } from './Layout';
 import type { PaletteKey } from './MapDef';
 import { surveyRoads } from './Roads';
+import { survey } from './Layout';
 
 const G = 2.5;
 const CHUNK_CELLS = 40;
@@ -125,7 +126,7 @@ export class Terrain {
       mix(tmp, C.rockHi, (track[rk+3] / 127) * wear * 0.7);
       mix(tmp, C.dirtDark, 0.3 * smoothstep(1.25, 0, Math.abs(edge - 1.55)));
     }
-    if (Math.abs(x) < 170 && Math.abs(z) < 150) {
+    if (survey || (Math.abs(x) < 170 && Math.abs(z) < 150)) {
       const td = trenchDist(x, z);
       if (td < 4.5) mix(tmp, C.trench, smoothstep(4.5, 2, td));
     }

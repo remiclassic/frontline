@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Explore the Golden Crown Warcamp and lead your squad across 13 battlefields in Frontline · Woodland Realms, a free single-player game in your browser." />
+    <meta name="description" content="Explore the Golden Crown Warcamp and lead your squad across 27 battlefields in Frontline · Woodland Realms, a free single-player game in your browser." />
     <meta name="theme-color" content="#0d1113" />
     <title>FRONTLINE · Woodland Realms</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141a1c'/%3E%3Cpath d='M6 22l10-14 10 14h-6l-4-6-4 6z' fill='%23f2b33d'/%3E%3C/svg%3E" />
@@ -44,8 +44,12 @@
       .shots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
       .shots figure { margin: 0; position: relative; border: 1px solid var(--line); overflow: hidden; background: var(--panel); grid-column: span 2; }
       .shots figure.wide { grid-column: span 3; }
+      @media (min-width: 761px) { .more-fields .shots figure:nth-child(-n+4) { grid-column: span 3; } }
       .shots img { width: 100%; aspect-ratio: 16 / 9.5; object-fit: cover; transition: transform 0.4s; }
       .shots figure:hover img { transform: scale(1.03); }
+      .shots a { display:block; color:#fff1d4; text-decoration:none }
+      .shots a:focus-visible { outline:3px solid var(--amber); outline-offset:-4px }
+      .more-fields summary { color:var(--amber); margin:18px 0; cursor:pointer; font-weight:700 }
       .shots figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 9px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; background: linear-gradient(transparent, rgba(13, 17, 19, 0.9)); }
 
       .feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
@@ -68,10 +72,10 @@
         .hero::before { background: linear-gradient(180deg, transparent 10%, rgba(13, 17, 19, 0.78) 35%, var(--bg) 100%); }
         .shots { grid-template-columns: 1fr 1fr; }
         .shots figure, .shots figure.wide { grid-column: span 1; }
-        .shots figure.wide:first-child { grid-column: span 2; }
+        .shots figure.wide, .more-fields .shots figure:first-child { grid-column: span 2; }
         header.top .btn { display: none; }
       }
-      @media (max-width: 460px) { .shots { grid-template-columns: 1fr; } .shots figure.wide:first-child { grid-column: span 1; } .btn { width: 100%; justify-content: center; } }
+      @media (max-width: 460px) { .shots { grid-template-columns: 1fr; } .shots figure.wide, .more-fields .shots figure:first-child { grid-column: span 1; } .btn { width: 100%; justify-content: center; } }
       @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
     </style>
   </head>
@@ -122,18 +126,40 @@
 
         <section aria-labelledby="s-shots">
           <h2 id="s-shots">In the game</h2>
-          <p class="h2big">Explore 13 battlefields, from Green Valley to Frostwatch Citadel.</p>
+          <p class="h2big">Choose a battlefield to open its featured match.</p>
           <div class="shots">
-            <figure class="wide"><img src="./docs/realms/after/camp-view.jpg" width="1280" height="720" loading="lazy" alt="The camp path and tents in first person" /><figcaption>Command camp</figcaption></figure>
-            <figure class="wide"><img src="./docs/realms/after/keep.jpg" width="1280" height="720" loading="lazy" alt="Oakheart’s stone walls and gatehouse" /><figcaption>Oakheart Keep</figcaption></figure>
-            <figure><img src="./docs/realms/after/night.jpg" width="1280" height="720" loading="lazy" alt="Camp lanterns glowing after dark" /><figcaption>Night watch</figcaption></figure>
-            <figure><img src="./docs/realms/after/falls.jpg" width="1280" height="720" loading="lazy" alt="The waterfall above the valley" /><figcaption>Headwaters</figcaption></figure>
-            <figure><img src="./docs/realms/after/snow.jpg" width="1280" height="720" loading="lazy" alt="The snowbound citadel at Frostwatch" /><figcaption>Frostwatch Citadel</figcaption></figure>
-            <figure><img src="./docs/realms/after/desert.jpg" width="1280" height="720" loading="lazy" alt="The fortress among desert cliffs" /><figcaption>Sunstone Fortress</figcaption></figure>
-            <figure><img src="./docs/realms/after/jungle.jpg" width="1280" height="720" loading="lazy" alt="The jungle from above in morning light" /><figcaption>Rainforest canopy</figcaption></figure>
-            <figure><img src="./docs/realms/after/aerial.jpg" width="1280" height="720" loading="lazy" alt="A view across the valley and its river" /><figcaption>Green Valley</figcaption></figure>
+            <figure class="wide"><a href="./play.html?field=ravenspike"><img src="./fields/ravenspike.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Ravenspike Trenches · Frontlines</figcaption></a></figure>
+            <figure class="wide"><a href="./play.html?field=ironwood"><img src="./fields/ironwood.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Ironwood Valley · Conquest</figcaption></a></figure>
+            <figure><a href="./play.html?field=briarwood"><img src="./fields/briarwood.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Briarwood Cut · King of the Hill</figcaption></a></figure>
+            <figure><a href="./play.html?field=greywatch"><img src="./fields/greywatch.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Greywatch Heights · Invasion</figcaption></a></figure>
+            <figure><a href="./play.html?field=mourning"><img src="./fields/mourning.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Mourning Bells · Conquest</figcaption></a></figure>
+            <figure><a href="./play.html?field=kingsfall"><img src="./fields/kingsfall.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Kingsfall Citadel · Castle Siege</figcaption></a></figure>
+            <figure><a href="./play.html?field=ashwick"><img src="./fields/ashwick.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Ashwick City · Team Deathmatch</figcaption></a></figure>
+            <figure><a href="./play.html?field=emberfall"><img src="./fields/emberfall.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Emberfall · King of the Hill</figcaption></a></figure>
           </div>
-          <p class="cta"><a href="./docs/warcamp/index.html">Tour the Warcamp</a><a href="./docs/realms/index.html">Browse all landscapes</a><a href="./review.html?scene=camp">Open landscape studio</a></p>
+          <details class="more-fields"><summary>Explore all 27 battlefields</summary>
+          <div class="shots">
+            <figure><a href="./play.html?field=shattered"><img src="./fields/shattered.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Shattered Coast · Invasion</figcaption></a></figure>
+            <figure><a href="./play.html?field=hollowlands"><img src="./fields/hollowlands.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>The Hollowlands · Hidden Supplies</figcaption></a></figure>
+            <figure><a href="./play.html?field=frostbite"><img src="./fields/frostbite.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Frostbite Pass · Convoy</figcaption></a></figure>
+            <figure><a href="./play.html?field=blackhammer"><img src="./fields/blackhammer.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Blackhammer Works · Skirmish</figcaption></a></figure>
+            <figure><a href="./play.html?field=dreadmarsh"><img src="./fields/dreadmarsh.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Dreadmarsh · Advance and Secure</figcaption></a></figure>
+            <figure><a href="./play.html?field=twinfang"><img src="./fields/twinfang.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Twinfang Canyon · Frontlines</figcaption></a></figure>
+            <figure><a href="./play.html?field=valley"><img src="./fields/valley.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Green Valley · Conquest</figcaption></a></figure>
+            <figure><a href="./play.html?field=oakheart"><img src="./fields/oakheart.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Oakheart Keep · Castle Siege</figcaption></a></figure>
+            <figure><a href="./play.html?field=sunstone"><img src="./fields/sunstone.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Sunstone Fortress · Castle Siege</figcaption></a></figure>
+            <figure><a href="./play.html?field=frostwatch"><img src="./fields/frostwatch.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Frostwatch Citadel · Castle Siege</figcaption></a></figure>
+            <figure><a href="./play.html?field=jungle"><img src="./fields/jungle.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Emerald Jungle · Hidden Supplies</figcaption></a></figure>
+            <figure><a href="./play.html?field=alpine"><img src="./fields/alpine.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Alpine Divide · Random Advance and Secure</figcaption></a></figure>
+            <figure><a href="./play.html?field=medcoast"><img src="./fields/medcoast.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Mediterranean Coast · Invasion</figcaption></a></figure>
+            <figure><a href="./play.html?field=capital"><img src="./fields/capital.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Capital District · Frontlines</figcaption></a></figure>
+            <figure><a href="./play.html?field=dust"><img src="./fields/dust.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Dust Basin · Territory Control</figcaption></a></figure>
+            <figure><a href="./play.html?field=coast"><img src="./fields/coast.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Broken Coast · Invasion</figcaption></a></figure>
+            <figure><a href="./play.html?field=frost"><img src="./fields/frost.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Frostline · Frontlines</figcaption></a></figure>
+            <figure><a href="./play.html?field=iron"><img src="./fields/iron.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Iron District · Team Deathmatch</figcaption></a></figure>
+            <figure><a href="./play.html?field=reactor"><img src="./fields/reactor.jpg" width="960" height="540" loading="lazy" alt="" /><figcaption>Reactor Zone · Advance and Secure</figcaption></a></figure>
+          </div></details>
+          <p class="cta"><a href="./play.html?tour">Playlists &amp; Field tour</a><a href="./docs/warcamp/index.html">Tour the Warcamp</a><a href="./docs/realms/index.html">Browse all landscapes</a><a href="./review.html?scene=ravenspike">Open landscape studio</a></p>
         </section>
 
         <section aria-labelledby="s-feat">
@@ -144,7 +170,7 @@
             <div class="feat"><h3>Six campaigns</h3><p>Thirty-six branching missions with briefings and optional objectives. Win or lose, the story moves on, and your leftover forces carry over.</p></div>
             <div class="feat"><h3>Six factions</h3><p>Six invented armies, each with its own uniforms, insignia, vehicle paint, radio voice and signature battlegroup. Pick any two to meet.</p></div>
             <div class="feat"><h3>Eight classes, eight vehicles</h3><p>From medic to engineer, from quad bike to transport helicopter. Lead your squad, or take command of the whole side.</p></div>
-            <div class="feat"><h3>27 ready-made scenarios</h3><p>Raids, sieges and night battles across every battlefield. Browse, search, favourite, or let Random Pick choose.</p></div>
+            <div class="feat"><h3>Trenchline</h3><p>Follow the lanterns around Ravenspike’s ruined chapel, contest the railway in Briarwood Cut, climb Greywatch Heights and cross the canal at Mourning Bells.</p></div>
             <div class="feat"><h3>Make and share</h3><p>Build battlefields and scenarios in the editors, then share them as one package file. Imports are checked first and never run code.</p></div>
           </div>
         </section>

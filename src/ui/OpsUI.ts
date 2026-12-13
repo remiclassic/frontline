@@ -186,7 +186,7 @@ export class OpsUI {
       const id = 'sk' + this.scImgs.size, img = new Image();
       u = scenarioPreview(null, md, s); this.scImgs.set(key, u);
       img.onload = () => { const done = scenarioPreview(img, md, s); this.scImgs.set(key, done); document.querySelectorAll<HTMLImageElement>(`img[data-sk="${id}"]`).forEach((i) => { i.src = done; }); };
-      img.src = mapPreview(md, md.id);
+      img.src = mapPreview(md, md.id==='custom' ? 'custom:'+md.name : md.id, 132, false);
       this.scIds.set(key, id);
     }
     return `<img class="scprev" alt="" src="${u}" data-sk="${this.scIds.get(key)}">`;

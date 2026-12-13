@@ -1,6 +1,7 @@
 import { Terrain } from '../world/Terrain';
+import { drawTrail } from './Trail';
 import { NavGrid } from '../world/NavGrid';
-import { MAP_HALF, ROADS, HQ, BRIDGE } from '../world/Layout';
+import { MAP_HALF, ROADS, HQ, BRIDGE, TRENCHES, survey } from '../world/Layout';
 import { GRID_N, type Match, type SpawnPoint, type Mark, type Fob } from '../sim/Match';
 import type { Vehicle } from '../sim/Vehicle';
 import type { Soldier } from '../sim/Soldier';
@@ -32,6 +33,22 @@ export function buildMapBase(terrain: Terrain, nav: NavGrid): HTMLCanvasElement 
       r.forEach((q, i) => (i ? ctx.lineTo(p(q[0]), p(q[1])) : ctx.moveTo(p(q[0]), p(q[1]))));
       ctx.stroke();
     }
+  }
+  if(survey) {
+    for(const pit of survey.pits) {
+      ctx.beginPath();ctx.arc(p(pit.x),p(pit.z),pit.r*k*.85,0,2*Math.PI);
+      ctx.fillStyle='#24170d85';ctx.fill();ctx.strokeStyle='#b1885e';ctx.lineWidth=1.4;ctx.stroke();
+    }
+    for(const [width,color] of [[5.2,'#412313'],[3.2,'#a77648'],[1.6,'#ffda9b']] as const) {
+      ctx.strokeStyle=color;ctx.lineWidth=width*k;
+      ctx.setLineDash(width===1.6?[1.5*k,.85*k]:[]);
+      for(const trench of TRENCHES){
+        ctx.beginPath();
+        trench.forEach(([x,z],i)=>i?ctx.lineTo(p(x),p(z)):ctx.moveTo(p(x),p(z)));
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
   }
   ctx.fillStyle = '#cfc8b4';
   if (BRIDGE.on) ctx.fillRect(p(BRIDGE.x - BRIDGE.half), p(BRIDGE.z - BRIDGE.halfW), BRIDGE.half * 2 * k, BRIDGE.halfW * 2 * k);
@@ -140,6 +157,7 @@ export interface MapHit { x: number; z: number; obj: number; squad: number; vehi
 
 /** Interactive tactical map: the deployment screen, the in-game overlay and the command post all draw through this. */
 export class MapView {
+  trail?: number[];
   onPick: (kind: 'spawn' | 'obj', key: string, idx: number) => void = () => {};
   /** a click that was not on a spawn or (outside command mode) an objective, or any right click */
   onContext: (hit: MapHit, e: MouseEvent, right: boolean) => void = () => {};
@@ -324,6 +342,7 @@ export class MapView {
       ctx.fillStyle='#b34318'; ctx.beginPath(); ctx.arc(x,y,Math.max(6*u,fire.r*k),0,6.283); ctx.fill();
       ctx.fillStyle='#fff4c4'; font(11); ctx.fillText('!',x,y);
     }
+    if(this.trail)drawTrail(ctx,this.trail,X,Y,u);
     // objectives
     if (F.objectives) for (const o of m.objectives) {
       if (!m.known(o, pt)) continue;

@@ -10,7 +10,7 @@ import { keyName } from '../core/Bindings';
 import { gather } from '../core/Economy';
 import { arsenalItem } from '../core/Arsenal';
 import { Settings } from '../core/Settings';
-import { HQ, MAP, roadDist } from '../world/Layout';
+import { HQ, MAP, roadDist, survey } from '../world/Layout';
 import { STAMINA, SUPPRESS, MEDICAL } from '../config';
 import type { Ladder } from '../world/Dynamic';
 import type { RayHit } from '../world/Colliders';
@@ -457,6 +457,7 @@ export class PlayerController {
   surface(s: Soldier, wet: boolean): Surface {
     const m = this.m;
     if (wet) return 'water';
+    if (survey && survey.distance(s.pos.x,s.pos.z)<.86) return 'wood';
     if (s.pos.y > m.terrain.heightAt(s.pos.x, s.pos.z) + 0.2 || m.nav.isBlocked(s.pos.x, s.pos.z)) return 'wood';
     if (roadDist(s.pos.x, s.pos.z) < 3.2) return MAP.biome === 'urban' ? 'concrete' : 'gravel';
     return MAP.biome === 'snow' ? 'snow' : MAP.biome === 'desert' || MAP.biome === 'coast' ? 'sand' : MAP.biome === 'urban' ? 'concrete' : 'grass';

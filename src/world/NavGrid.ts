@@ -256,7 +256,12 @@ export class NavGrid {
     try { return this.search(sx, sz, tx, tz); } finally { this.cur = this.blocked; }
   }
 
-  private search(sx: number, sz: number, tx: number, tz: number): number[] {
+  /** A map guide needs a complete route. It has no local AI steering to fill in gaps. */
+  walkingRoute(sx: number, sz: number, tx: number, tz: number): number[] {
+    return this.search(sx, sz, tx, tz, true);
+  }
+
+  private search(sx: number, sz: number, tx: number, tz: number, complete = false): number[] {
     [sx, sz] = this.nearestFree(sx, sz);
     [tx, tz] = this.nearestFree(tx, tz);
     const si = this.ci(sx), sj = this.ci(sz), ti = this.ci(tx), tj = this.ci(tz);
@@ -270,7 +275,7 @@ export class NavGrid {
     let hitClosure=false;
     let found = false, expanded = 0, closest = start;
     let best = (si-ti)**2+(sj-tj)**2;
-    const cap = this.cur === this.blocked ? Math.max(9000, (this.N * this.N) >> 3) : this.N * this.N;
+    const cap = !complete && this.cur === this.blocked ? Math.max(9000, (this.N * this.N) >> 3) : this.N * this.N;
     while (this.heap.length && expanded < cap) {
       const k = this.pop();
       if (closed[k] === run) continue;
@@ -301,6 +306,7 @@ export class NavGrid {
     }
     // A search cut short by a closure or its node budget may only promise a reachable prefix.
     if (!found) {
+      if (complete) return [];
       // Static footprints approximate passable doors and narrow streets. Keep their local steering fallback.
       if (!hitClosure) return [tx,tz];
       this.lastPartial=true;

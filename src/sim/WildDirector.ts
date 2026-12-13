@@ -190,8 +190,9 @@ export class WildDirector {
       this.nextWave=t+(stage===0?10:finale?0:3);
       if(finale) for(const b of this.beasts) b.raiding=false;
     }
-    if(!this.coastSeen && (opts.mode==='leviathan' || m.battle.map==='coast' && stage>=2)) {
-      const sea=this.spawn('tidebreaker',{x:0,z:235});
+    const region=m.battle.map;
+    if(!this.coastSeen && (opts.mode==='leviathan' || (region==='coast'||region==='dreadmarsh') && stage>=2)) {
+      const sea=this.spawn('tidebreaker',{x:0,z:region==='shattered'?255:235});
       if(sea) {
         this.coastSeen=true;
         this.cue('roar',sea);
@@ -207,9 +208,9 @@ export class WildDirector {
         m.notice('Broodmother calls the hive · '+m.gridRef(queen.pos.x,queen.pos.z));
       }
     }
-    if(!this.titanSeen && (stage>=3 || opts.mode==='titan')) {
+    if(!this.titanSeen && (stage>=3 || opts.mode==='titan' || region==='hollowlands' && stage===2)) {
       // An unmistakeable appearance close enough to join, outside attack range.
-      const at=m.player.state==='alive'?m.player.pos:this.dens[0];
+      const at=region==='hollowlands'?{x:0,z:0}:m.player.state==='alive'?m.player.pos:this.dens[0];
       const titan=this.spawn('stonemaw',at);
       if(titan) {
         this.titanSeen=true;

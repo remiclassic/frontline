@@ -1,4 +1,6 @@
-import type { GameMode } from '../config';
+import { MODES, type GameMode } from '../config';
+import { fieldModes } from './Battlefields';
+import { MAPS } from '../world/maps';
 import type { Scenario } from '../sim/Scenario';
 import type { Operation } from './Operations';
 
@@ -36,7 +38,10 @@ interface MapLike { name: string; description: string; biome: string; size?: num
 
 export function libraryItems(src: { maps: Record<string, MapLike>; custom: Record<string, MapLike>; examples: Scenario[]; mine: Scenario[]; campaigns: Operation[]; mapName: (id: string) => string }): LibItem[] {
   const out: LibItem[] = [];
-  for (const [id, d] of Object.entries(src.maps)) out.push({ key: 'battlefield:' + id, kind: 'battlefield', id, name: d.name, desc: d.description, map: id, size: d.size ?? 0, words: `${d.biome} ${d.objectives.length} objectives`, index: -1 });
+  for (const [id, d] of Object.entries(src.maps)) {
+    const modes = MAPS[id] ? fieldModes(MAPS[id]).map(m=>MODES[m].name).join(' ') : '';
+    out.push({ key: 'battlefield:' + id, kind: 'battlefield', id, name: d.name, desc: d.description, map: id, size: d.size ?? 0, words: `${d.biome} ${d.objectives.length} objectives ${modes}`, index: -1 });
+  }
   for (const [n, d] of Object.entries(src.custom)) out.push({ key: 'battlefield:custom:' + n, kind: 'battlefield', id: 'custom:' + n, name: d.name || n, desc: d.description || 'A battlefield made in the editor.', map: 'custom:' + n, size: d.size ?? 0, words: `${d.biome} editor custom`, index: -1 });
   const sc = (s: Scenario, kind: 'scenario' | 'mine', index: number): LibItem => ({
     key: `${kind}:${s.id}:${kind === 'mine' ? index : ''}`, kind, id: s.id, name: s.name, desc: s.desc, map: s.map, mode: s.mode, minutes: s.minutes, rating: s.rating,
@@ -68,7 +73,9 @@ export function queryLibrary(items: LibItem[], q: LibQuery, favs: Set<string>, r
   const list = items.filter((it) => {
     if (q.kind === 'fav' ? !favs.has(it.key) : q.kind === 'recent' ? !when.has(it.key) : q.kind !== 'all' && it.kind !== q.kind) return false;
     if (q.map && it.map !== q.map) return false;
-    if (q.mode && it.mode !== q.mode) return false;
+    if (q.mode && it.mode !== q.mode) {
+      if (it.kind!=='battlefield'||!MAPS[it.map]||!fieldModes(MAPS[it.map]).some(mode=>mode===q.mode)) return false;
+    }
     if (q.maxRating < 5 && (it.rating ?? 0) > q.maxRating) return false;
     const hay = `${it.name} ${it.desc} ${it.words} ${KIND_NAMES[it.kind]}`.toLowerCase();
     return words.every((w) => hay.includes(w));
@@ -79,7 +86,8 @@ export function queryLibrary(items: LibItem[], q: LibQuery, favs: Set<string>, r
     length: (a, b) => (a.minutes ?? 0) - (b.minutes ?? 0) || a.name.localeCompare(b.name),
     recent: (a, b) => (when.get(b.key) ?? 0) - (when.get(a.key) ?? 0) || a.name.localeCompare(b.name),
   };
-  return list.sort(q.kind === 'recent' ? by.recent : by[q.sort]);
+  return list.sort(q.kind === 'recent' ? by.recent : by[q.sort]).map(it=>
+    q.mode && it.kind==='battlefield' ? {...it,mode:q.mode as GameMode} : it);
 }
 
 /** A random pick among what the filters show; rnd is injectable so tests can pin it. */

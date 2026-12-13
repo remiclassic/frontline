@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
-import { CLASS_IDS, DEFAULT_BATTLE, type Weather } from '../config';
+import { CLASS_IDS, type Weather } from '../config';
+import { fieldBattle } from '../core/Battlefields';
 import { Alpine } from './Alpine';
 import { keyName } from '../core/Bindings';
 import { Walker, type Emote } from './Walker';
@@ -316,7 +317,7 @@ export class Warcamp {
       case 'pin':this.pin=arg;this.open('map',true);break;
       case 'play':g.quickPlay();break;
       case 'mode':
-        g.startMatch(false,false,{...DEFAULT_BATTLE,map:arg==='siege'?'oakheart':'valley',mode:arg==='siege'?'siege':'conquest'});
+        g.startMatch(false,false,fieldBattle(arg==='siege'?'kingsfall':'ironwood',undefined,g.settings.data.quality==='low'));
         break;
       case 'editor':void g.openEditor();break;
       case 'drill':g.startTraining(arg);break;

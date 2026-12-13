@@ -1,8 +1,14 @@
 import type { MapDef } from '../MapDef';
+import { MODE_IDS } from '../../config';
+import { strongholdMaps } from './strongholds';
+import { highlandMaps } from './highlands';
+import { wildlandMaps } from './wildlands';
+import { ravenspike } from './ravenspike';
+import { marches } from './marches';
 
 import { ALPINE_DIVIDE, REACTOR_ZONE, MEDITERRANEAN_COAST, EMERALD_JUNGLE, CAPITAL_DISTRICT } from './frontiers';
 
-const ALL_MODES = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'frontlines', 'convoy', 'survival', 'sandbox'];
+const ALL_MODES = MODE_IDS.filter(mode => mode !== 'siege');
 const W = 0xffffff;
 
 export const GREEN_VALLEY: MapDef = {
@@ -263,5 +269,12 @@ export const oakheart=fortress(GREEN_VALLEY,'oakheart','Oakheart Keep','A wooded
 export const frostwatch=fortress(FROSTLINE,'frostwatch','Frostwatch Citadel','A switchback mountain road climbs through narrow snowbound courts.',[[-162,50],[-57,-30],[46,39],[152,-21]]);
 export const sunstone=fortress(DUST_BASIN,'sunstone','Sunstone Fortress','Wide sandstone walls and teal standards guard the fountain courts.',[[-168,-58],[-57,-52],[39,-16],[135,46]]);
 
-export const MAPS: Record<string, MapDef> = { oakheart,frostwatch,sunstone, valley: GREEN_VALLEY, dust: DUST_BASIN, frost: FROSTLINE, iron: IRON_DISTRICT, coast: BROKEN_COAST, alpine: ALPINE_DIVIDE, reactor: REACTOR_ZONE, medcoast: MEDITERRANEAN_COAST, jungle: EMERALD_JUNGLE, capital: CAPITAL_DISTRICT };
-export const MAP_IDS = ['valley', 'dust', 'frost', 'iron', 'coast', 'alpine', 'reactor', 'medcoast', 'jungle', 'capital','oakheart','frostwatch','sunstone'];
+const originals = {
+  valley: GREEN_VALLEY, dust: DUST_BASIN, frost: FROSTLINE, iron: IRON_DISTRICT, coast: BROKEN_COAST,
+  alpine: ALPINE_DIVIDE, reactor: REACTOR_ZONE, medcoast: MEDITERRANEAN_COAST, jungle: EMERALD_JUNGLE,
+  capital: CAPITAL_DISTRICT, oakheart, frostwatch, sunstone,
+};
+const additions = [...highlandMaps(originals), ...strongholdMaps(originals), ...wildlandMaps(originals),
+  ravenspike(GREEN_VALLEY), ...marches(originals)];
+export const MAPS: Record<string, MapDef> = { ...originals, ...Object.fromEntries(additions.map(m => [m.id, m])) };
+export const MAP_IDS = Object.keys(MAPS);

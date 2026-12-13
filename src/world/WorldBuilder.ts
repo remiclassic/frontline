@@ -27,6 +27,10 @@ import { flowingFlag } from './Standards';
 import { villageHouse, market, windmill, millWheel, railStation } from './Settlement';
 import { bastionDrum, belfry, masonry, greatHall } from './Keep';
 import { CAMP_MAP, buildSettlement } from '../warcamp/Settlement';
+import { departure, fieldWonders, waystone, craterPools } from './Wonders';
+import { MAPS } from './maps';
+import { survey } from './Layout';
+import { trenchWorks } from './TrenchWorks';
 
 export interface VehicleSpawn { team: number; type: VehicleKind; x: number; z: number; yaw: number; }
 export interface Smoker { x: number; y: number; z: number; kind: 'stack' | 'wreck' | 'steam' | 'chimney'; }
@@ -56,6 +60,7 @@ export class WorldBuilder {
   private rng: () => number;
   smokers: Smoker[] = [];
   flags: FlagView[] = [];
+  animateLandmarks?: (dt:number)=>void;
   readonly pendants:import('../render/LightField').Lamp[]=[];
   blink: THREE.Mesh | null = null;
   grass: THREE.Object3D[] = [];
@@ -716,6 +721,10 @@ export class WorldBuilder {
     this.acc(x,z).prim(UNIT.ico,x,y+8.24,z,.284,.52,.284,0xffc55d);
     this.col.addCyl(x, z, 0.15, y, y + 8, MAT_METAL);
     const mesh=flowingFlag(color ?? 0xd8d8d8,x+z);
+    if (color === null && MAPS[MAP.id] === MAP) {
+      waystone(this.acc(x,z),x,y,z);
+      mesh.scale.set(1.23,1.1,1.1);
+    }
     const mat=mesh.material;
     mesh.position.set(x + .08, y + 7.2, z);
     this.group.add(mesh);
@@ -1232,7 +1241,7 @@ export class WorldBuilder {
   private buildDepot(o: ObjectiveDef) {
     const steel = 0x7c8a94, steel2 = 0x8b7f6c;
     this.house(o.x - 24, o.z - 6, 12, 18, -Math.PI / 2, { h: 6, wall: steel, roof: 0x525a60, dw: 5, doorH: 3.8, windows: false, mat: MAT_METAL, roofH: 1.1 });
-    if ((MAP.id==='iron' && o.id==='A') || (MAP.id==='reactor' && o.id==='E') || (MAP.id==='capital' && o.id==='A')) {
+    if ((MAP.id==='iron' && o.id==='A') || (MAP.id==='reactor' && o.id==='E') || (MAP.id==='capital' && o.id==='A') || (MAP.id==='frostbite' && o.id==='C')) {
       const x=o.x-24,z=o.z-6,yaw=-Math.PI/2;
       this.group.add(...railStation(this.frame(x,z,yaw),this.acc(x,z),yaw,MAP.id));
     }
@@ -2165,7 +2174,7 @@ export class WorldBuilder {
     if (MAP.buildings.urban) { this.buildUrban(MAP.buildings.urban); this.streetProps(); }
     for (const p of MAP.props) this.prop(p);
     // sandbag lips + supply clutter along trenches
-    for (const tr of TRENCHES) {
+    if (!survey) for (const tr of TRENCHES) {
       for (let i = 0; i < tr.length - 1; i++) {
         const [x1, z1] = tr[i], [x2, z2] = tr[i + 1];
         const dx = x2 - x1, dz = z2 - z1, l = Math.hypot(dx, dz);
@@ -2264,7 +2273,7 @@ export class WorldBuilder {
     // rocks: authored clusters plus random singles
     const clusters = this.rockClusters;
     const rock = (x: number, z: number, s: number) => {
-      if (!t.isWild(x, z) || this.nav.isBlocked(x, z)) return;
+      if (!t.isWild(x, z) || this.nav.isBlocked(x, z) || (survey && survey.distance(x,z)<5)) return;
       const y = t.heightAt(x, z);
       const sy = this.r(0.6, 1.1);
       const g = this.r(0.85, 1.1);
@@ -2287,7 +2296,7 @@ export class WorldBuilder {
     }
     for (let i = 0; i < V.bushes * area; i++) {
       const x = this.r(-L, L), z = this.r(-L, L);
-      if (!t.isWild(x, z) || this.nav.isBlocked(x, z)) continue;
+      if (!t.isWild(x, z) || this.nav.isBlocked(x, z) || (survey && survey.distance(x,z)<3)) continue;
       const y = t.heightAt(x, z);
       if (y < 0.9) continue;
       const g = this.r(0.8, 1.25);
@@ -2421,6 +2430,10 @@ export class WorldBuilder {
       if (hh < -0.6) this.nav.setCost(x, z, 3.2);
       else if (hh < -0.1) this.nav.setCost(x, z, 1.6);
       else if (roadDist(x, z) < 4) this.nav.setCost(x, z, 0.8);
+      if (survey && hh > .2) {
+        if (survey.distance(x,z)<2.35) this.nav.setCost(x,z,.8);
+        else if (survey.footing(x,z)<1) this.nav.setCost(x,z,1.35);
+      }
     }
     if (BRIDGE.on) for (let x = BRIDGE.x - BRIDGE.half; x <= BRIDGE.x + BRIDGE.half; x += 2) this.nav.setCost(x, BRIDGE.z, 0.7);
     if (MAP===CAMP_MAP) {
@@ -2431,8 +2444,26 @@ export class WorldBuilder {
     } else {
       this.buildHQ(0);
       this.buildHQ(1);
-      for (const o of OBJ_DEFS) this.buildSite(o);
+      for (const o of OBJ_DEFS) {
+        if (MAP.id==='ravenspike') this.flagpole(o.x+2,o.z+2,null);
+        else this.buildSite(o);
+      }
       this.buildMisc();
+      if (MAPS[MAP.id] === MAP) {
+        const site={
+          map:MAP, h:this.h.bind(this), acc:this.acc.bind(this),
+          smoke:(x:number,y:number,z:number,kind:Smoker['kind']) => { this.smokers.push({x,y,z,kind}); },
+        };
+        for (const t of [0,1]) {
+          const {primary,trim}=CULTURE[TEAMS[t].faction];
+          departure(site,HQ[t].x,HQ[t].z,sideSign(t),primary,trim);
+        }
+        if(survey){
+          trenchWorks({...site,vista:new GeoAcc()},this.col,this.nav);
+          craterPools(site,survey);
+        }
+        this.animateLandmarks=fieldWonders(this.group,site);
+      }
     }
     // Pair by hinge position after all editor props exist, regardless of placement order.
     const gates=this.dyn.sections.filter(b=>b.kind==='gate');

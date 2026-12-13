@@ -1,5 +1,6 @@
 import { DEFAULT_BATTLE, type BattleConfig } from '../config';
 import { GOODS, cargoValue, type Good, type Cargo } from '../core/FrontierGoods';
+import { MAPS } from '../world/maps';
 import type { ModeRules } from './Modes';
 import type { FrontierCommission } from '../core/FrontierCommission';
 
@@ -21,10 +22,27 @@ export const OPERATIONS={
   royal:{name:'Royal Expedition',brief:'Deliver a crown tribute of crystal, relic and titan spoils for a 1,500 point bonus.'},
 };
 export type FrontierMode=keyof typeof OPERATIONS;
+
+/** The first choice is the suggested pairing in the expedition book.
+ * Keep the original options available for veterans and campaign orders. */
+const recommended:Record<FrontierMode,string[]>={
+  resource:['hollowlands','ironwood','twinfang','dreadmarsh','emberfall'],
+  titan:['hollowlands','twinfang','frostbite'],
+  crystal:['emberfall','frostbite'],
+  relic:['ashwick','emberfall','hollowlands','dreadmarsh','greywatch'],
+  infestation:['hollowlands','dreadmarsh','blackhammer'],
+  lost:['ironwood','frostbite','hollowlands','briarwood'],
+  salvage:['blackhammer','ashwick','shattered','ravenspike'],
+  hold:['twinfang','kingsfall'],
+  siege:['kingsfall'],
+  leviathan:['shattered','dreadmarsh'],
+  night:['dreadmarsh','ashwick','hollowlands','mourning'],
+  royal:['kingsfall','ironwood','emberfall','hollowlands'],
+};
 export function regionsFor(mode:FrontierMode){
-  if(mode==='leviathan')return ['coast'];
-  if(mode==='siege'||mode==='hold')return ['oakheart','frostwatch','sunstone'];
-  return ['valley','frost','oakheart','coast','jungle','alpine','iron','dust'];
+  const legacy=mode==='leviathan'?['coast']:mode==='siege'||mode==='hold'?['oakheart','frostwatch','sunstone']:
+    ['valley','frost','oakheart','coast','jungle','alpine','iron','dust'];
+  return [...recommended[mode],...legacy];
 }
 export const orders:Record<FrontierMode,Good[]>={
   resource:[],titan:['heart','fragment'],crystal:['crystal','amber'],relic:['relic','pearl'],
@@ -52,9 +70,11 @@ export const defaultFrontier:FrontierOrder={mode:'resource',map:'valley',minutes
 export function frontierBattle(o:FrontierOrder):BattleConfig {
   // Like solo hunts, use the base free-roaming battlefield layout. The
   // expedition supplies all objectives, reinforcements and the verdict.
+  const climate=recommended[o.mode].includes(o.map)?MAPS[o.map]?.weather:undefined;
   return {...DEFAULT_BATTLE,map:o.map,mode:'tdm',teamSize:o.teamSize,minutes:o.minutes,events:false,
     factions:o.commission?[o.commission.realm.faction,o.commission.realm.rival]:DEFAULT_BATTLE.factions,
-    time:o.mode==='night'?'sunset':'afternoon',
+    time:o.mode==='night'?'sunset':climate?.time??'afternoon',weather:climate?.default??'clear',
+    hazards:o.map==='emberfall',
     difficulty:o.difficulty<2?'casual':o.difficulty>4?'veteran':'normal',
     tickets:Math.ceil(o.minutes*(7.5-o.difficulty*.78)*Math.min(1.7,o.teamSize/12)),
     switching:'off',layer:'standard',pace:'arcade',transport:'recovery'};

@@ -1,4 +1,5 @@
 import { clamp } from '../core/math';
+import { survey } from '../world/Layout';
 import type { Ladder } from '../world/Dynamic';
 import type { Match } from './Match';
 import type { Soldier } from './Soldier';
@@ -26,6 +27,7 @@ export function planFootMotion(m: Match, s: Soldier, q: FootMotion, x: number, z
       const reach = 0.65 / Math.sqrt(speed2);
       const grade = (m.terrain.heightAt(p.x + reach*x, p.z + reach*z) - h) / 0.65;
       scale -= clamp((Math.abs(grade) - 0.06) * (grade > 0 ? 0.33 : 0.15), 0, 0.24);
+      if (survey) scale*=survey.footing(p.x,p.z);
     }
   }
   x *= scale; z *= scale;

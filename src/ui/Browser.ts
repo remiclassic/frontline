@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
-import { MODES, MODE_IDS, type BattleConfig } from '../config';
+import { DEFAULT_BATTLE, MODES, MODE_IDS, type GameMode } from '../config';
+import { fieldBattle, fieldModes, selectField } from '../core/Battlefields';
 import { MAPS, MAP_IDS } from '../world/maps';
 import { loadCustomMaps } from '../world/MapStore';
 import { mapSize } from '../world/Layout';
@@ -67,7 +68,8 @@ export class ContentBrowser {
     const f = it.factions ? factionPair(it.factions) : null;
     const sides = f ? `${insigniaSvg(FACTIONS[f[0]], 12)}${FACTIONS[f[0]].short} v ${insigniaSvg(FACTIONS[f[1]], 12)}${FACTIONS[f[1]].short} · ` : '';
     let meta = '';
-    if (it.kind === 'battlefield') meta = `${it.size} m · ${md?.objectives.length ?? 0} objectives · ${esc(md?.biome ?? '')}`;
+    if (it.kind === 'battlefield') meta = `${it.size} m · ${md?.objectives.length ?? 0} objectives · ${esc(md?.biome ?? '')}` +
+      (md && MAPS[it.map] ? ' · '+fieldModes(md).map(mode=>MODES[mode].name).join(' / ') : '');
     else if (it.kind === 'campaign') { const op = OPERATIONS.find((o) => o.id === it.id)!, p = opProgress(it.id); meta = `${sides}${op.missions.length} missions · ${p.done ? 'complete' : p.history.length ? `mission ${p.history.length + 1} next` : 'not started'}`; }
     else meta = `${sides}${esc(md?.name ?? it.map)} · ${it.mode ? MODES[it.mode].name : ''} · ${it.minutes} min`;
     const play = it.kind === 'battlefield' ? 'SET UP' : it.kind === 'campaign' ? 'OPEN' : 'PLAY';
@@ -106,8 +108,16 @@ export class ContentBrowser {
     if (it.kind === 'battlefield') {
       const md = g.resolveMap(it.map);
       if (!md) return;
-      if (now) { const b: BattleConfig = { ...g.recommended(), map: it.map, weather: md.weather.default, time: md.weather.time }; g.ui.closeModal(); g.startMatch(false, false, b); return; }
-      g.battle.map = it.map; g.battle.weather = md.weather.default; g.battle.time = md.weather.time; g.saveBattle(); g.ui.openModal('battle'); return;
+      const wanted=this.q.mode as GameMode | '';
+      if (now) {
+        const b = MAPS[it.map] ? fieldBattle(it.map, wanted || undefined, g.settings.data.quality==='low') : {...DEFAULT_BATTLE};
+        if (!MAPS[it.map]) selectField(b,it.map,md);
+        b.difficulty=g.recommended().difficulty;
+        g.ui.closeModal(); g.startMatch(false, false, b); return;
+      }
+      selectField(g.battle,it.map,md);
+      if (wanted && fieldModes(md).includes(wanted)) g.battle.mode=wanted;
+      g.saveBattle(); g.ui.openModal('battle'); return;
     }
     const s = (it.kind === 'scenario' ? EXAMPLE_SCENARIOS : loadScenarios())[it.index];
     if (s) { g.ui.closeModal(); g.startScenario(s); }

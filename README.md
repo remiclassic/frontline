@@ -73,6 +73,11 @@ The [hunt guide](docs/hunts/README.md) includes gameplay captures, controls, fie
 
 ### Playing a battle
 
+Choose a match from the [27-field gallery](https://remiclassic.github.io/frontline/#s-shots) or start at [Ravenspike Trenches](https://remiclassic.github.io/frontline/play.html?field=ravenspike).
+In camp, choose **Deploy → Playlists → Trenchline** for four matches from the chapel to the canal. **Field tour** covers all 14 additions, starting with Ironwood Valley.
+For one match, choose **Custom battle → New**, pick a map and select **Use setup**.
+The [battlefield guide](docs/BATTLEFIELDS.md) covers routes, team sizes, featured modes and Wild Frontiers expeditions.
+
 - Press **P** in the field for tactical pause. The backtick key also opens it and can be rebound.
   Choose a squad, use **Queue** for successive destinations or **Ride** for a pickup.
   Choose pause, ¼×, ½× or normal speed. **Resume** takes you back to your soldier.

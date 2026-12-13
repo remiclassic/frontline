@@ -1,21 +1,44 @@
 import { MODE_IDS, type BattleConfig,type GameMode } from '../config';
 import { FACTION_IDS } from '../sim/Factions';
 import { signatureOf } from '../sim/Battlegroups';
-import { MAP_IDS } from '../world/maps';
+import { MAP_IDS, MAPS } from '../world/maps';
+import { castles, fieldBattle, fieldModes, fitsMode, railAvailable, signatureFields } from './Battlefields';
+import { trenchFields } from '../world/MarchTerrain';
 
-export const lists=['Shuffle','Infantry','Vehicles','Castles','Expeditions','My rules'];
+// Append only. Saved rotations store numeric indices.
+export const lists=['Shuffle','Infantry','Vehicles','Castles','Expeditions','My rules','Field tour','Trenchline'];
+export const tourIndex=6;
+export const trenchIndex=7;
 export type Rotation={list:number;round:number;start:number;ramp:boolean;signature:boolean;queue?:Round[]};
-export function rotate(b:BattleConfig,r:Rotation):BattleConfig{
+const featured = (map:string):Round => ({map,mode:fieldModes(MAPS[map])[0]});
+const playlist = (modes:GameMode[]) => [...signatureFields,...MAP_IDS.filter(id=>!signatureFields.includes(id))]
+  .flatMap(map => {
+    const mode=fieldModes(MAPS[map]).find(m=>modes.includes(m));
+    return mode ? [{map,mode}] : [];
+  });
+const tours: Record<number,Round[]> = {
+  0: MAP_IDS.map(featured),
+  1: playlist(['skirmish','koth','tdm','survival']),
+  2: playlist(['conquest','frontlines','territory','convoy','aas','invasion']).filter(r=>fieldBattle(r.map,r.mode).vehicles),
+  3: castles.map(map=>({map,mode:'siege'})),
+  4: playlist(['caches','crowns','raas']),
+  [tourIndex]: signatureFields.map(featured),
+  [trenchIndex]: trenchFields.map(featured),
+};
+
+export function rotate(b:BattleConfig,r:Rotation,low=false):BattleConfig{
   const i=r.start+r.round;
   const entry=r.queue?.[r.round%r.queue.length];
-  const siege=r.list===3||(r.list===5&&b.mode==='siege');
-  const maps=siege?['oakheart','frostwatch','sunstone']:MAP_IDS.filter(m=>!['oakheart','frostwatch','sunstone'].includes(m));
-  const modes:GameMode[][]=[['conquest','skirmish','crowns','caches','invasion'],['skirmish','koth','tdm'],['conquest','aas','frontlines'],['siege'],['caches','crowns','raas'],[b.mode]];
-  const pool=modes[r.list],mode=entry?.mode??pool[i%pool.length];
+  const custom=!!entry||r.list===5;
+  const pool=tours[r.list]??MAP_IDS.filter(id=>fitsMode(MAPS[id],b.mode)).map(map=>({map,mode:b.mode}));
+  const {map,mode}=entry??pool[i%pool.length];
+  const setup=custom ? {...b,map,mode,layer:'standard'} : fieldBattle(map,mode,low);
   const left=FACTION_IDS[i%FACTION_IDS.length],right=FACTION_IDS[(i+1)%FACTION_IDS.length];
-  return {...b,mode,map:entry?.map??maps[i%maps.length],layer:'standard',seed:(i*6037)>>>0,
-    factions:[left,right],battlegroups:r.signature?[signatureOf(left)?.id??'combined',signatureOf(right)?.id??'combined']:['combined','combined'],
-    vehicles:entry?mode!=='skirmish'&&(mode==='convoy'||b.vehicles):r.list===5?b.vehicles:r.list!==1&&mode!=='skirmish',
+  const special=setup.transport==='train'||setup.transport==='amphibian';
+  return {...setup,seed:(i*6037)>>>0,
+    factions:[left,right],battlegroups:r.signature&&!special?[signatureOf(left)?.id??'combined',signatureOf(right)?.id??'combined']:setup.battlegroups,
+    vehicles:mode!=='skirmish'&&(mode==='convoy'||setup.vehicles),
+    transport:setup.transport==='train'&&!railAvailable(map)?'standard':setup.transport,
     difficulty:r.ramp?(r.round<2?'casual':r.round<4?'normal':'veteran'):b.difficulty};
 }
 
@@ -23,8 +46,7 @@ export type Round={map:string;mode:GameMode};
 export type Book={maps:string[];modes:GameMode[];queue:Round[];ramp:boolean;signature:boolean;next?:Rotation};
 export const bookKey='frontline.rotation.v1';
 export function legalRound(r:Round){
-  return !!r&&MAP_IDS.includes(r.map)&&MODE_IDS.includes(r.mode)&&
-    (r.mode!=='siege'||['oakheart','frostwatch','sunstone'].includes(r.map))&&r.mode!=='sandbox';
+  return !!r&&MAP_IDS.includes(r.map)&&MODE_IDS.includes(r.mode)&&fitsMode(MAPS[r.map],r.mode)&&r.mode!=='sandbox';
 }
 export function validBook(b:Book){
   const validQueue=(q:Round[])=>Array.isArray(q)&&q.length<=24&&q.every(legalRound);

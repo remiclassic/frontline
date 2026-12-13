@@ -61,8 +61,15 @@ export class FrontierField {
 
   private missionSites(){
     const mode=this.order.mode;
-    if(mode==='leviathan'||this.order.map==='coast'){
+    if(mode==='leviathan'||this.order.map==='coast'||this.order.map==='dreadmarsh'){
       for(const x of [-72,-35,-12,12,35,72])this.seam('pearl',x,213,5);
+    }
+    if(this.order.map==='hollowlands'){
+      // The high and low routes both offer a relic. The shorter route
+      // between the pools puts the carrier within reach of two dens.
+      this.seam('relic',-45,-159,2);
+      this.seam('relic',30,172,2);
+      for(const side of [-1,1])this.seam('silk',side*24,88,4);
     }
     if(mode==='siege')for(const o of MAP.objectives)this.seam('relic',o.x,o.z,2);
     if(mode==='salvage')for(const o of MAP.props)if(o.k==='wreck')this.seam('parts',o.x,o.z,6);

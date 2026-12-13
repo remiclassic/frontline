@@ -1,4 +1,5 @@
 import { rotate,saveRound, type Rotation } from './core/Rotation';
+import { fieldBattle, fieldModes, suggestedSettings } from './core/Battlefields';
 import { PhotoMode } from './ui/PhotoMode';
 import { BattleFilm } from './core/BattleFilm';
 import { maritime, pearlSound } from './sim/Journey';
@@ -249,6 +250,12 @@ export class Game {
     this.gr.renderer.setAnimationLoop((t: number) => this.frame(t));
     this.bootMs = Math.round(performance.now());
     this.ui.menuNotes();
+    // Open shared fields in setup. A link alone should never overwrite saved custom settings.
+    const field=qs.get('field');
+    if (this.useCamp && field && Object.hasOwn(MAPS, field)) {
+      Object.assign(this.battle,{map:field},suggestedSettings(field,fieldModes(MAPS[field])[0],this.settings.data.quality==='low'));
+      this.ui.openModal('battle');
+    } else if(this.useCamp && qs.has('tour')) this.ui.openModal('lists');
     if (qs.has('profile')) void import('./dev/Profiler').then((m) => m.runProfile(this, Number(qs.get('size')) || 12)).then((r) => { (window as any).__profile = r; });
     else if (qs.has('selftest')) void import('./dev/SelfTest').then((m) => m.runSelfTest(this)).then((r) => { (window as any).__selftest = r; });
     else if (qs.has('benchsuite')) this.startSuite(Number(qs.get('frames')) || 900);
@@ -460,9 +467,10 @@ export class Game {
   /** The battle Quick Play would start right now: a different map each time, sized for this machine, gentle for newcomers. */
   recommended(): BattleConfig {
     const st = this.settings.stats, n = st.matches;
-    const maps = ['valley', 'coast', 'dust', 'iron', 'frost'];
-    const times = ['afternoon', 'morning', 'sunset'] as const;
-    return { ...DEFAULT_BATTLE, map: maps[n % maps.length], mode: 'conquest', teamSize: this.settings.data.quality === 'low' ? 8 : 12, difficulty: n < 3 ? 'casual' : 'normal', time: times[n % times.length], weather: 'clear' };
+    const low = this.settings.data.quality === 'low';
+    const maps = low ? ['blackhammer','valley','ashwick','iron','twinfang','emberfall','frost','dreadmarsh'] :
+      ['ironwood','blackhammer','ashwick','valley','shattered','twinfang','frostbite','kingsfall','hollowlands','dreadmarsh','emberfall','coast','dust','iron','frost'];
+    return { ...fieldBattle(maps[n % maps.length], undefined, low), difficulty: n < 3 ? 'casual' : 'normal' };
   }
   private preset: BattleConfig | null = null;
   private autoDeploy = false;
@@ -743,7 +751,7 @@ export class Game {
   operation: { op: string; mission: number } | null = null;
   rotation:Rotation|null=null;
   playRotation(rotation:Rotation){
-    const battle=rotate(this.battle,rotation);
+    const battle=rotate(this.battle,rotation,this.settings.data.quality==='low');
     if(!saveRound(rotation))this.ui.note('Playing without a saved rotation');
     this.choice.team=0;
     this.startMatch(false,false,battle,null,null,rotation);
@@ -807,8 +815,12 @@ export class Game {
       if (def) {
         const l = pickLayer(def, this.active.layer, this.active.mode);
         this.active.layer = l.id; swap = !!l.swap;
-        if (!expedition && !hunt && !frontier && l.time) this.active.time = l.time;
-        if (!expedition && !hunt && !frontier && l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
+        // Custom Battle applies a named layer when the player picks it.
+        // Keep any weather or time changes made after that selection.
+        if ((!custom || this.battle.layer==='random') && !expedition && !hunt && !frontier) {
+          if (l.time) this.active.time = l.time;
+          if (l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
+        }
       }
     }
     const go = async (staged: boolean) => {
@@ -1547,6 +1559,7 @@ export class Game {
       this.state==='command'?'active':'quiet';
     this.audio.update(dt,engine,vspeed,this.state==='playing'||this.state==='deploy',cue,m?.battle.mode==='siege',this.gr.snowing);
     if (this.world.blink) this.world.blink.visible = Math.sin(now * 0.004) > 0.2;
+    if(this.state!=='paused' && !this.settings.data.reducedMotion) this.world.animateLandmarks?.(dt);
     this.world.water.position.y = Math.sin(now * 0.0007) * 0.04;
     this.still?.update(dt);
     if(this.state!=='paused'||this.still) {

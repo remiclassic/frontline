@@ -1,5 +1,6 @@
 import { fbm, vnoise, smoothstep, lerp, clamp, polyDist } from '../core/math';
 import type { MapDef, ObjectiveDef, Site } from './MapDef';
+import { TrenchSurvey, trenchFields } from './MarchTerrain';
 export type { ObjectiveDef, Site } from './MapDef';
 
 /**
@@ -41,7 +42,8 @@ export function riverX(z: number) {
 }
 
 export const roadDist = (x: number, z: number) => (ROADS.length ? polyDist(ROADS, x, z) : FAR);
-export const trenchDist = (x: number, z: number) => (TRENCHES.length ? polyDist(TRENCHES, x, z) : FAR);
+export let survey: TrenchSurvey | undefined;
+export const trenchDist = (x: number, z: number) => survey ? survey.distance(x,z) : (TRENCHES.length ? polyDist(TRENCHES, x, z) : FAR);
 
 export function fieldAt(x: number, z: number) {
   for (let i = 0; i < FIELDS.length; i++) {
@@ -174,7 +176,8 @@ export function heightFn(x: number, z: number) {
     h+=3.75*stair*plateau;
   }
   // trenches
-  if (TRENCHES.length && Math.abs(x) < MAP_HALF && Math.abs(z) < MAP_HALF) {
+  if (survey) h = survey.ground(x,z,h);
+  else if (TRENCHES.length && Math.abs(x) < MAP_HALF && Math.abs(z) < MAP_HALF) {
     const td = trenchDist(x, z);
     if (td < 3.4) h -= 1.5 * smoothstep(3.4, 1.7, td);
   }
@@ -251,6 +254,7 @@ export let SIDES_SWAPPED = false;
 
 export function setActiveMap(def: MapDef, swapped = false) {
   MAP = def;
+  survey = trenchFields.includes(def.id) ? new TrenchSurvey(def) : undefined;
   MAP_HALF = mapSize(def) / 2;
   // the scenery ring stays 100 m deep whatever the size
   WORLD_HALF = MAP_HALF + 100;

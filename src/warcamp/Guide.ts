@@ -3,7 +3,8 @@ import { PLACES, site, type Place } from './Places';
 import type { Game } from '../Game';
 import { savedKit } from '../core/Kits';
 import { CLASS_CHARACTER, characterLabel } from '../render/creatures/Species';
-import { type ClassId, CLASSES } from '../config';
+import { type ClassId, CLASSES, MODES } from '../config';
+import { MAPS } from '../world/maps';
 import { rankOf } from '../core/Career';
 import { BEAST_IDS, BEASTS, mastery, type Hunter } from '../core/Hunts';
 import { GATHER_SITES } from './GatherSites';
@@ -52,8 +53,9 @@ export function characterCard(g:Game) {
   return `<span class="wc-kicker">${rankOf(g.career.data.xp).name} · ${hero(c).role}</span><b>${hero(c).name}</b><small>${savedKit(c).title} kit</small>`;
 }
 export function quick(g:Game) {
+  const battle=g.recommended();
   return grid(
-    button('play','Quick Play','Conquest · vs AI','play',true),
+    button('play','Quick Play',MAPS[battle.map].name+' · '+MODES[battle.mode].name,'play',true),
     button('command','War table','Modes & campaigns','campaign'),
     button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),
     button('lodge','Beast Hunts','Huntsmaster’s Lodge','training'),
@@ -77,14 +79,15 @@ export function quick(g:Game) {
     button('exit','Exit to title','Leave camp','play'));
 }
 export function orders(g:Game) {
-  return `<p>Solo battles with AI · Your next custom game is set to ${g.battle.mode}.</p>`+grid(
-    button('play','Quick Play',`Conquest · ${g.recommended().teamSize} per side`,'play',true),
+  const battle=g.recommended();
+  return `<p>Solo battles with AI · Custom battle · ${MODES[g.battle.mode].name}</p>`+grid(
+    button('play','Quick Play',`${MAPS[battle.map].name} · ${MODES[battle.mode].name} · ${battle.teamSize} v ${battle.teamSize}`,'play',true),
     button('modal:realm','Grand Campaign','Territories & objectives','campaign'),
     button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),
     button('hunts:contracts','Beast Hunts','PvE · Hunting contracts','training'),
     button('hearth','My company','Roster & personal missions','record'),
-    button('mode:conquest','Conquest','Green Valley','scenario'),
-    button('mode:siege','Castle Siege','Oakheart','campaign'),
+    button('mode:conquest','Conquest','Ironwood Valley','scenario'),
+    button('mode:siege','Castle Siege','Kingsfall Citadel','campaign'),
     button('modal:battle','Custom battle','All modes, maps & rules','battle'),
     button('modal:browse','Browse','Search & favourites','catalog'),
     button('modal:ops','Campaigns','Missions & operations','record'),

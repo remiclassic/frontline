@@ -1,0 +1,88 @@
+#modalBox[data-page=battle] {
+  width:min(940px,94vw);
+  background:linear-gradient(128deg,#242922fa,#161b18fa);
+  border:1px solid #a88552;
+}
+#modalBox[data-page=battle] h2 {gap:12px;align-items:center}
+#modalBox[data-page=battle] h2 button:first-of-type {margin-left:auto}
+.fieldTabs {display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:12px 0 4px}
+.fieldTabs span {flex:1}
+.fieldTabs button {min-height:34px;padding:5px 10px;color:#d7d0bb;border:1px solid #aa946746;font-size:13px}
+.fieldTabs small {opacity:.8;margin-left:3px;font-variant-numeric:tabular-nums}
+.fieldTabs button[aria-pressed=true] {border-color:#d1a159;color:#ffdc98;background:#9974392e}
+.fieldTabs button:hover {background:#9982593a}
+.fieldTabs button[data-act=map-scroll] {font-size:23px;line-height:1;width:36px}
+#modalBox .maps {
+  position:relative;display:flex;flex:none;overflow-x:auto;padding:5px 3px 8px;
+  scroll-snap-type:x proximity;scrollbar-width:thin;
+}
+#modalBox .mapcard {flex:0 0 136px;scroll-snap-align:center;border-radius:4px}
+#modalBox .mapcard img {width:100%;height:104px;object-fit:contain;background:#101915}
+#modalBox .mapcard b {letter-spacing:.04em;line-height:1.2}
+#modalBox .mapcard i {font-size:11px;letter-spacing:0;color:#d0c8b5}
+.fieldBrief {display:flex;flex:none;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border-left:3px solid #d3a05a;background:#c8a06312}
+.fieldBrief b {color:#fff4df;font:600 19px Georgia,serif}
+.fieldPhoto {display:block;flex:none;width:20%;height:auto;aspect-ratio:16/9;object-fit:cover;border:1px solid #b89b64;border-radius:3px}
+.fieldBrief small {margin-left:12px;letter-spacing:.1em;text-transform:uppercase;color:#eaca8f;font-size:11px}
+.fieldBrief p {margin:4px 0 7px;line-height:1.35;font-size:13px;max-width:72ch;color:#e4dece}
+.fieldFit {font-weight:600;font-size:13px;color:#ffd996}
+.fieldActions {display:grid;gap:5px;flex-shrink:0}
+.fieldBrief > div:first-of-type {flex:1}
+.fieldActions .btn,.fieldActions .ghost {letter-spacing:.05em;padding:8px 10px;font-size:12px;min-height:36px}
+#modalBox .fieldActions .btn {border:1px solid #d2a263;color:#ffdb98;background:#513c24}
+#modalBox .fieldActions .btn:hover {background:#78562b}
+#modalBox .modeHelp {margin:8px 0;color:#d4cbb5}
+#modalBox .seg:has([data-k=mode]) {display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+#modalBox .seg [data-k=mode] {min-height:38px;letter-spacing:.04em}
+#modalBox .seg [data-k=mode].suited:not(.on) {border-color:#b79457;color:#ffe1aa}
+#modalBox .lcard[data-v=signature] {border-color:#c29a55}
+#modalBox .lcard b {font-size:12px}
+#modalBox .lcard i {font-size:11px;color:#d0cbbe}
+#modalBox[data-page=battle] .bsum {grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+#modalBox[data-page=battle] .bacts {position:sticky;bottom:-26px;padding:8px;background:#181b16;z-index:2;box-shadow:0 -5px 15px #1117}
+#modalBox .bacts .btn small {display:block;font-size:11px;letter-spacing:.04em;margin-top:2px}
+.touch #modalBox[data-page=battle] .bacts {bottom:-12px}
+.touch #modalBox .bacts .btn small {display:none}
+@media (max-height:460px) {
+  .touch #modalBox .fieldTabs {margin:0}
+  .touch #modalBox .maps {margin-bottom:0}
+  .touch #modalBox .maps i {display:none}
+  .touch #modalBox .fieldBrief {padding:6px 8px}
+  .touch #modalBox .fieldPhoto {width:15%}
+  .touch #modalBox .fieldBrief p {margin:3px 0;font-size:12px}
+  .touch #modalBox .fieldFit {font-size:12px}
+}
+@media (max-width:760px) {
+  #modalBox .seg:has([data-k=mode]) {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .fieldTabs button {padding-inline:6px;font-size:12px}
+  #modalBox[data-page=battle] h2 {font-size:17px;letter-spacing:.08em;flex-wrap:wrap}
+}
+@media (max-width:550px) {
+  .fieldPhoto {display:none}
+  .fieldBrief {display:block}
+  .fieldActions {display:flex;flex-wrap:wrap;margin-top:6px}
+  .fieldTabs span,.fieldTabs [data-act=map-scroll] {display:none}
+}
+.touch #modalBox .fieldTabs button {min-height:40px}
+.touch #modalBox .maps img {object-fit:contain}
+
+#deploy .dep-map {flex-direction:column; gap:5px}
+#ui #deploy .dep-map:has(#trailPlan:not([hidden])) #depMap {
+  width:min(100cqw, calc(100cqh - 45px)); height:min(100cqw, calc(100cqh - 45px)); flex:none;
+}
+#trailPlan:not([hidden]) {
+  display:flex; gap:10px; justify-content:center; align-items:center; flex:none;
+  width:100%; min-height:36px; padding:0 5px; color:#e7d3ac; font-size:12px; line-height:1.2;
+}
+#trailPlan button {
+  border:1px solid #ac8345; color:#ffe1a0; background:#352915; padding:6px 10px;
+  min-height:34px; font:inherit; border-radius:4px; cursor:pointer; font-weight:700;
+}
+#trailPlan button:hover,#trailPlan button:focus-visible {background:#614121;color:white}
+#trailPlan button[hidden],#trailClear[hidden] {display:none!important}
+@container (max-width:475px) {
+  #trailPlan:not([hidden]) {font-size:11px;gap:5px;text-align:center}
+  #trailHint {flex:1;min-width:0}
+  #trailBtn {flex:1.1;min-width:0}
+  #trailPlan button {padding:3px;min-height:36px}
+}

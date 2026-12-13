@@ -1,14 +1,15 @@
-import { MAP, MAP_HALF, heightFn, setActiveMap, ROADS, HQ, OBJ_DEFS } from '../world/Layout';
+import { MAP, MAP_HALF, SIDES_SWAPPED, heightFn, setActiveMap, ROADS, HQ, OBJ_DEFS } from '../world/Layout';
 import type { MapDef } from '../world/MapDef';
 
 const cache = new Map<string, string>();
 const rgb = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
 
 /** Small top-down picture of a map, drawn straight from its definition (no terrain build needed). */
-export function mapPreview(def: MapDef, key = def.id, size = 132): string {
+export function mapPreview(def: MapDef, key = def.id, size = 132, markers = true): string {
+  if (!markers) key = 'terrain|' + key;
   const hit = cache.get(key);
   if (hit) return hit;
-  const prev = MAP;
+  const prev = MAP, swapped = SIDES_SWAPPED;
   setActiveMap(def);
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
@@ -30,12 +31,16 @@ export function mapPreview(def: MapDef, key = def.id, size = 132): string {
   const p = (v: number) => (v + MAP_HALF) / k;
   ctx.strokeStyle = 'rgba(30,26,20,0.55)'; ctx.lineWidth = 1.2;
   for (const r of ROADS) { ctx.beginPath(); r.forEach(([x, z], i) => (i ? ctx.lineTo(p(x), p(z)) : ctx.moveTo(p(x), p(z)))); ctx.stroke(); }
+  ctx.strokeStyle='#422311'; ctx.lineWidth=1.6;
+  for(const r of def.trenches) { ctx.beginPath(); r.forEach(([x,z],i)=>i?ctx.lineTo(p(x),p(z)):ctx.moveTo(p(x),p(z))); ctx.stroke(); }
   ctx.font = '700 9px Bahnschrift, "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const o of OBJ_DEFS) { ctx.fillStyle = 'rgba(12,16,19,0.85)'; ctx.beginPath(); ctx.arc(p(o.x), p(o.z), 6.5, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(o.id, p(o.x), p(o.z) + 0.5); }
-  HQ.forEach((h, i) => { ctx.fillStyle = i ? '#f0604d' : '#5ab0f0'; ctx.fillRect(p(h.x) - 4, p(h.z) - 4, 8, 8); });
-  setActiveMap(prev);
+  if (markers) {
+    for (const o of OBJ_DEFS) { ctx.fillStyle = 'rgba(12,16,19,0.85)'; ctx.beginPath(); ctx.arc(p(o.x), p(o.z), 6.5, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(o.id, p(o.x), p(o.z) + 0.5); }
+    HQ.forEach((h, i) => { ctx.fillStyle = i ? '#f0604d' : '#5ab0f0'; ctx.fillRect(p(h.x) - 4, p(h.z) - 4, 8, 8); });
+  }
+  setActiveMap(prev, swapped);
   const url = cv.toDataURL('image/jpeg', 0.8);
   cache.set(key, url);
   return url;
 }
-export function clearPreview(key: string) { cache.delete(key); }
+export function clearPreview(key: string) { cache.delete(key); cache.delete('terrain|' + key); }

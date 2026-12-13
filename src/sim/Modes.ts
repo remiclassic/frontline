@@ -372,9 +372,16 @@ export const RULES: Record<GameMode, ModeRules> = {
     objectives: () => [],
     setup: (m) => {
       const a = HQ[0], b = HQ[1];
-      const [sx, sz] = m.nav.nearestFree(a.x + 45, a.z + 2), [tx, tz] = m.nav.nearestFree(b.x - 70, b.z);
-      let path = m.nav.findPath(sx, sz, tx, tz, true);
-      if (path.length < 4) path = [sx, sz, tx, tz];
+      const direction = Math.sign(b.x - a.x);
+      // Compact fields need the finish beyond the final block, clear of the HQ.
+      // Allow room for navigation to snap a blocked street to a nearby cell.
+      const startOffset = 45, desiredLength = 220;
+      const finishOffset = Math.max(55, Math.min(70, Math.abs(b.x - a.x) - startOffset - desiredLength));
+      const [sx, sz] = m.nav.nearestFree(a.x + direction * startOffset, a.z + 2);
+      const [tx, tz] = m.nav.nearestFree(b.x - direction * finishOffset, b.z);
+      // NavGrid returns waypoints after the start. Include the first stretch
+      // so the truck always meets its escort outside their own headquarters.
+      const path = [sx, sz, ...m.nav.findPath(sx, sz, tx, tz, true)];
       let total = 0;
       for (let i = 2; i < path.length; i += 2) total += Math.hypot(path[i] - path[i - 2], path[i + 1] - path[i - 1]);
       const truck = m.vehicles.find((v) => v.type === 'truck' && v.home.team === 0) ?? null;

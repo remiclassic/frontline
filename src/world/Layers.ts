@@ -1,4 +1,4 @@
-import type { GameMode, TimeOfDay, Weather } from '../config';
+import { MODE_IDS, type GameMode, type TimeOfDay, type Weather } from '../config';
 import type { MapDef } from './MapDef';
 import { mapSize } from './Layout';
 import type { Scenario } from '../sim/Scenario';
@@ -85,7 +85,7 @@ export function layerFits(l: MapLayer, mode: GameMode) { return !l.modes || l.mo
 export function pickLayer(m: MapDef, id: string | undefined, mode: GameMode, rnd = Math.random): MapLayer {
   const all = layersFor(m);
   if (id === 'random') { const ok = all.filter((l) => layerFits(l, mode)); return ok[Math.floor(rnd() * ok.length)] ?? all[0]; }
-  return all.find((l) => l.id === id) ?? all[0];
+  return all.find((l) => l.id === id && layerFits(l, mode)) ?? all[0];
 }
 
 /** Vehicle bays a layer keeps or changes: light drops armour, heavy upgrades light transports, none empties them. */
@@ -97,7 +97,6 @@ export function layerSpawns<T extends { type: string }>(spawns: T[], l: MapLayer
   return spawns.map((s) => (s.type === 'rover' && up++ % 2 === 0 ? { ...s, type: 'apc' } : s.type === 'atv' ? { ...s, type: 'tank' } : s));
 }
 
-const MODE_IDS: GameMode[] = ['conquest', 'koth', 'tdm', 'aas', 'raas', 'territory', 'invasion', 'siege', 'frontlines', 'convoy', 'survival', 'sandbox'];
 const WEATHERS: Weather[] = ['clear', 'overcast', 'fog', 'rain'];
 const TIMES: TimeOfDay[] = ['morning', 'afternoon', 'sunset', 'night'];
 
@@ -127,6 +126,43 @@ export function cleanLayer(raw: unknown, objectiveCount: number): MapLayer | nul
   if (TIMES.includes(r.time as TimeOfDay)) l.time = r.time as TimeOfDay;
   if (Array.isArray(r.modes)) { const ms = r.modes.filter((x) => MODE_IDS.includes(x as GameMode)) as GameMode[]; if (ms.length) l.modes = ms; }
   if (typeof r.events === 'boolean') l.events = r.events;
+  return l;
+}
+
+/** Only show the flags visible before deployment. Keep random routes and hidden caches secret. */
+export function previewLayout(m: MapDef, l: MapLayer, mode: GameMode, playerTeam: number): MapLayer {
+  if (['tdm', 'convoy', 'territory', 'caches', 'raas'].includes(mode))
+    return { ...l, objectives: [], owners: [], order: undefined };
+  if (['koth', 'skirmish', 'survival'].includes(mode)) {
+    const side = l.swap ? 1 - playerTeam : playerTeam;
+    return { ...l, objectives: [m.koth], owners: [mode === 'survival' ? side : -1], order: undefined };
+  }
+  const all = m.objectives.map((_, i) => i);
+  const west = WEST(m), east = EAST(m), start = l.swap ? east : west;
+  const chain = all.slice().sort((a,b) => dist(m.objectives[a], start) - dist(m.objectives[b], start));
+  let objectives = l.objectives ?? all;
+  if (mode === 'crowns') {
+    const last = chain.slice(-3), keep = last.filter(i => objectives.includes(i));
+    objectives = keep.length ? keep : last;
+  }
+  if (['siege', 'invasion', 'crowns'].includes(mode))
+    return { ...l, objectives, owners: objectives.map(() => l.swap ? 0 : 1) };
+  if (l.owners && l.objectives) return l;
+  if (mode === 'frontlines') {
+    const half = Math.floor(chain.length / 2);
+    const owners = objectives.map(i => {
+      const k = chain.indexOf(i);
+      if (k < half) return l.swap ? 1 : 0;
+      if (k >= chain.length - half) return l.swap ? 0 : 1;
+      return -1;
+    });
+    return { ...l, objectives, owners };
+  }
+  if ((mode === 'conquest' || mode === 'aas') && all.length >= 3) {
+    const nearest = (p: typeof west) => all.reduce((a,b) => dist(m.objectives[b], p) < dist(m.objectives[a], p) ? b : a);
+    const a = nearest(west), b = nearest(east);
+    return { ...l, objectives, owners: objectives.map(i => i === a ? 0 : i === b ? 1 : -1) };
+  }
   return l;
 }
 
@@ -161,7 +197,7 @@ export function layerPreview(base: CanvasImageSource | null, m: MapDef, l: MapLa
  * red for the enemy's). A star marks the player's headquarters.
  */
 export function scenarioPreview(base: CanvasImageSource | null, m: MapDef, sc: Scenario, size = 160): string {
-  const l = pickLayer(m, sc.layer, sc.mode);
+  const l = previewLayout(m, pickLayer(m, sc.layer, sc.mode), sc.mode, sc.playerTeam);
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
   const S = mapSize(m), ctx = cv.getContext('2d')!, k = size / S, X = (x: number) => (x + S / 2) * k, Y = (z: number) => (z + S / 2) * k;
@@ -176,8 +212,8 @@ export function scenarioPreview(base: CanvasImageSource | null, m: MapDef, sc: S
   keep.forEach((i, j) => {
     const o = m.objectives[i];
     if (!o) return;
-    let own = l.owners?.[j] ?? -1;
-    if (sc.owners && sc.owners[o.id] !== undefined) own = sc.owners[o.id];
+    const side = l.owners?.[j] ?? -1;
+    const own = sc.owners?.[o.id] ?? (l.swap && side >= 0 ? 1 - side : side);
     const x = X(o.x), y = Y(o.z);
     for (const g of sc.goals.filter((q) => q.obj === o.id)) {
       ctx.lineWidth = 2; ctx.strokeStyle = g.team === sc.playerTeam ? '#f2b33d' : '#e0574a';
@@ -185,7 +221,7 @@ export function scenarioPreview(base: CanvasImageSource | null, m: MapDef, sc: S
       ctx.beginPath(); ctx.arc(x, y, g.team === sc.playerTeam ? 10 : 12.5, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.beginPath(); ctx.arc(x, y, 6, 0, 6.283);
-    ctx.fillStyle = own === 0 || own === 1 ? col[l.swap ? 1 - own : own] : '#d8dcdf'; ctx.fill();
+    ctx.fillStyle = own === 0 || own === 1 ? col[own] : '#d8dcdf'; ctx.fill();
     ctx.fillStyle = '#0a0e12'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.id, x, y + 0.5);
   });
   return cv.toDataURL();
