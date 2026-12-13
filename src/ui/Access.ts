@@ -138,13 +138,20 @@ export class Access {
     }
     const v = p.vehicle;
     if (v) {
+      if (this.g.drill?.drill.id === 'riders' || this.g.drill?.drill.id === 'outposts') return;
       if(v.freighter)this.hint('ferry','CORMORANT SUPPLY FERRY','Sail east with W. Hold Space to brake at the gold buoy for five seconds. Press E to step onto the deck.');
       else if(v.promenade)this.hint('skywalk','CLOUDBERRY AIRSHIP','Space climbs, Ctrl descends. Press E in flight to walk the observation deck. Press E again to take the helm.');
       else if (v.spec.move === 'air') this.hint('heli', v.spec.name.toUpperCase(), 'Hold Space to climb and Ctrl to descend. W flies forward, A and D turn. Set it down before anyone gets out.');
       else if (v.spec.move === 'water') this.hint('boat', 'PATROL BOAT', 'It only moves on water. Aim with the mouse and fire the deck gun with the left button. Press E near a shore to step off.');
       else if (v.spec.gun === 2) this.hint('tank', 'BATTLE TANK', 'Rifle fire cannot hurt it. The cannon reloads slowly — make each shell count. Rearm and repair near your headquarters.');
       else if (v.spec.heal) this.hint('medic', 'MEDICAL TRANSPORT', 'Park it near the fighting: soldiers around it heal, and the wounded beside it get back up.');
-      else if (v.type === 'truck') this.hint('truck', 'SUPPLY TRUCK', 'Drive it forward and press B outside to build an outpost. Outposts are forward spawn points for your whole team.');
+      else if (v.type === 'truck' && !v.convoy && !m.opts.training) {
+        const key = keyName(this.g.settings.data.binds.KeyB ?? 'KeyB');
+        const action = this.g.touch ? 'tap Build' : this.g.input.padActive ? 'press D-pad down' :
+          'press ' + (/^[\w .\[\]-]+$/.test(key) ? key : 'your build key');
+        this.hint('forwardCamp', 'FORWARD CAMPS', (m.battle.respawn ? 'Give your team a closer spawn and a place to restock.' : 'Restock and build defenses away from HQ.') +
+          ' Drive 90 m from HQ, stop, exit and ' + action + ' to preview a camp.');
+      }
       else this.hint('veh', 'VEHICLES', 'W and S drive, A and D steer, Space brakes. X changes seat and E gets out.');
       return;
     }

@@ -6,7 +6,7 @@ import { GeoAcc, UNIT, sharedMat, recolor, release } from '../world/Geo';
 import { cosmetic, type Look } from '../core/Career';
 import type { FlagView } from '../world/WorldBuilder';
 import type { Match, Sandbag, AmmoBox, Rally, Fob, Structure } from '../sim/Match';
-import { STRUCTS, type StructKind } from '../config';
+import { WARD, type StructKind } from '../config';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import { SoldierRig, type RigInput } from './SoldierRig';
@@ -17,9 +17,13 @@ import { characterMid, CLASS_CHARACTER } from './creatures/Species';
 import { FIGURE } from './creatures/Figure';
 import { WOODLAND } from './creatures/Culture';
 import { carriageWheel, coachwork, fittings, shell } from './Coachwork';
+import { cabinSeats, crewStation } from './VehicleInterior';
+import { gunnerPivot } from './SeatLayout';
 import { coachFinish, coachPaint, type CoachFinish } from '../core/ArtisanLook';
 import { addCoachDetails } from './CoachDyes';
 import { ActorBatch } from './ActorBatch';
+import { BuildPreview, type PreviewKind } from './BuildPreview';
+import { fieldBarrier, forwardCamp, sandbagBank, wardLight, wardPedestal } from './ForwardCamp';
 
 /** soldiers nearer than this use the articulated rig; beyond it the four-piece model */
 
@@ -185,17 +189,23 @@ export class VehicleView {
     const team=TEAMS[v.home.team];
     const T=finish ? {...team,vehicle:coachPaint[finish][0],accent:coachPaint[finish][2]} : team;
     const body = (a: GeoAcc) => {
-      coachwork(a, v.type, T);
-      fittings(a,v.type,T);
+      if (v.variant === 'standard') coachwork(a, v.type, T);
+      fittings(a, v.variant === 'standard' ? v.type : v.variant, T);
+      cabinSeats(a, v);
       if(finish)addCoachDetails(a,v,finish);
       return new THREE.Mesh(a.build(), sharedMat);
+    };
+    const crew = (turret: THREE.Group, height: number) => {
+      const pivot = gunnerPivot(v);
+      turret.position.set(pivot.x, height, pivot.z);
+      return new THREE.Mesh(crewStation(new GeoAcc(), v, height, T.vehicle).build(), sharedMat);
     };
     this.root.rotation.order = 'YXZ';
     const dark = 0x232527, glass = 0x2b3a44;
     if (v.variant === 'airship') {
       const a=new GeoAcc(), gold=0xe3ae59, wood=0x754735;
-      a.box(0,0.77,0,2.45,1.22,5.4,wood).box(0,1.59,-0.5,2.14,0.81,3.96,glass)
-        .box(0,2.05,-0.5,2.38,0.13,4.18,T.vehicle)
+      a.box(0,0.64,0,2.45,.78,5.4,wood)
+        .box(0,2.79,0,2.48,0.13,5.18,T.vehicle)
         .box(0,1.23,0,2.5,0.18,5.44,gold)
         .box(0,5.51,5.93,0.2,3.37,2.34,T.accent,0.36,0,0)
         .box(0,5.42,5.83,5.43,0.15,1.58,T.vehicle);
@@ -203,11 +213,10 @@ export class VehicleView {
       for(const side of [-1,1]) {
         for(const z of [-1.96,0,1.96]) {
           a.box(side*1.56,3.04,z,0.074,3.99,0.074,wood,0,0,-side*0.27)
-            .box(side*1.09,1.59,z-0.5,0.12,0.92,0.12,gold);
+            .box(side*1.14,1.95,z*1.26,0.09,1.69,0.09,gold);
         }
         a.box(side*1.32,1.52,1.94,0.28,0.45,0.29,0xffd45a);
       }
-      fittings(a,v.variant,T);
       if(v.promenade){
         // Braced port observation gallery. The floor is also used by
         // infantryFloor and the rail limits in VehicleContact.
@@ -218,7 +227,7 @@ export class VehicleView {
         }
         for(const y of [1.64,2.19])a.box(2.94,y,0,.11,.11,5.01,y<2?wood:gold);
       }
-      this.body=new THREE.Mesh(a.build(),sharedMat);
+      this.body=body(a);
       this.propeller=new THREE.Mesh(new GeoAcc().box(0,0,0,2.41,0.17,0.1,wood).box(0,0,0.04,0.17,2.41,0.1,wood).box(0,0,0.12,0.32,0.32,0.29,gold).build(),sharedMat);
       this.propeller.position.set(0,1.34,2.95);
       this.root.add(this.propeller); this.parts.push(this.propeller);
@@ -228,75 +237,68 @@ export class VehicleView {
         .prim(UNIT.cyl,0,1.99,-1.88,1.96,4.15,1.96,iron,Math.PI/2)
         .prim(UNIT.cyl,0,3.09,-3.15,0.51,1.24,0.51,iron)
         .prim(UNIT.cyl,0,3.69,-3.15,0.76,0.21,0.76,brass)
-        .box(0,2,1.97,2.52,1.75,3.92,T.vehicle)
-        .box(0,3,1.97,2.39,0.92,3.84,glass)
+        .box(0,1.34,1.97,2.52,.44,3.92,T.vehicle)
         .box(0,3.54,1.97,2.83,0.21,4.16,T.truck)
-        .box(0,2.05,3.96,1.02,1.69,0.09,0x684632);
+        .box(0,1.84,3.96,2.49,.65,0.09,0x684632);
       for(const side of [-1,1]) {
-        for(const z of [0.16,1.36,2.56,3.81]) a.box(side*1.19,3,z,0.15,1,0.14,brass);
+        a.box(side*1.19,1.83,1.97,.11,.62,3.86,T.vehicle);
+        for(const z of [0.16,1.47,2.72,3.81]) a.box(side*1.19,2.76,z,.096,1.4,.1,brass);
         for(const z of [-3,-1,1,3]) this.addWheel(cached('engineWheel',()=>carriageWheel(1.23,0.25)),side*1.04,0.68,z);
         a.box(side*1.25,0.64,0,0.14,0.14,6.28,brass).box(side*0.94,1.94,4,0.22,0.24,0.14,0xfa6523);
       }
       for (const z of [-3.86,-2.3,-0.8]) a.prim(UNIT.cyl,0,1.99,z,2.02,0.14,2.02,brass,Math.PI/2);
-      fittings(a,v.variant,T);
-      this.body=new THREE.Mesh(a.build(),sharedMat);
+      this.body=body(a);
     } else if (v.variant === 'plane') {
       const a=new GeoAcc(), linen=0xf2cd8c;
-      a.box(0,1.48,2.99,3.31,0.13,0.87,T.vehicle).box(0,1.98,2.91,0.16,1.17,0.89,T.accent)
-        .box(0,2.04,-0.22,0.89,0.46,1.75,glass);
+      a.box(0,1.48,2.99,3.31,0.13,0.87,T.vehicle).box(0,1.98,2.91,0.16,1.17,0.89,T.accent);
       for(const side of [-1,1]) {
-        for(const y of [1.11,2.79]) {
+        a.box(side*.51,1.55,-.04,.089,.52,2.42,T.vehicle).box(side*.51,1.82,-.04,.109,.06,2.45,linen);
+        for(const y of [1.11,3.09]) {
           a.box(side*2.23,y,-0.87,4.49,0.15,1.61,linen)
             .box(side*4.44,y,-0.87,0.58,0.16,1.62,T.accent)
             .box(side*2.23,y,-1.64,4.46,0.18,0.15,0x925c36);
         }
-        for(const x of [0.83,3.58]) for(const z of [-1.35,-0.42]) a.box(side*x,1.95,z,0.075,1.68,0.075,dark);
+        for(const x of [0.83,3.58]) for(const z of [-1.35,-0.42]) a.box(side*x,2.1,z,0.075,1.98,0.075,dark);
         a.box(side*0.72,0.7,-1.43,0.13,0.95,0.14,dark,0,0,side*0.48);
         this.addWheel(cached('pipit',()=>carriageWheel(0.8,0.21)),side*0.89,0.4,-1.43);
       }
-      fittings(a,v.variant,T);
-      this.body=new THREE.Mesh(a.build(),sharedMat);
+      this.body=body(a);
       this.propeller=new THREE.Mesh(new GeoAcc().box(0,0,0,2.52,0.16,0.09,0x663b23).box(0,0,-0.12,0.33,0.33,0.31,linen).build(),sharedMat);
       this.propeller.position.set(0,1.36,-2.98);
       this.root.add(this.propeller); this.parts.push(this.propeller);
     } else if (v.variant === 'recovery') {
       const a = new GeoAcc(), iron=0x49413e, brass=0xe6a33b;
-      a.box(0,0.73,0,2.38,0.48,5.75,iron).box(0,1.31,-1.71,2.26,0.92,2.26,T.vehicle)
-        .box(0,1.95,-1.47,2.18,0.61,1.63,glass).box(0,2.29,-1.47,2.32,0.13,1.74,T.truck)
-        .box(0,2.46,-1.43,1.23,0.18,0.36,brass).box(0,1.06,1.12,2.24,0.25,3.48,T.vehicle)
+      a.box(0,0.71,0,2.38,0.46,5.75,iron).box(0,1.31,-2.52,2.26,0.82,.75,T.vehicle)
+        .box(0,2.79,-1.43,1.23,0.18,0.36,brass).box(0,1.06,1.12,2.24,0.25,3.48,T.vehicle)
         .box(0,1.49,0.01,1.69,0.7,0.89,iron).box(0,2.08,1.24,0.39,0.38,3.38,brass,-0.44,0,0)
         .box(0,2.12,2.72,0.07,1.22,0.07,dark).box(0,1.53,2.72,0.25,0.2,0.21,iron);
       for (const side of [-1,1]) {
+        a.box(side*1.09,1.21,-1.4,.12,.63,1.52,T.vehicle);
         a.box(side*0.91,1.41,1.19,0.44,0.62,2.8,T.truck).box(side*0.91,1.69,1.19,0.48,0.12,2.85,T.accent)
           .box(side*0.82,1.28,-2.89,0.37,0.23,0.11,0xffe3a1);
         for(const z of [-1.95,0.94,2.2]) this.addWheel(cached('wheelT',()=>carriageWheel(1.06,0.4)),side*1.18,0.53,z);
       }
-      fittings(a,v.variant,T);
-      this.body = new THREE.Mesh(a.build(),sharedMat);
+      this.body = body(a);
     } else if (v.variant === 'amphibian') {
       const a = new GeoAcc();
-      shell(a,T.vehicle,[[-2.68,1,.91,.16],[-1.97,.69,1.16,.51],[1.9,.69,1.16,.48],[2.34,.78,1.1,.34]]);
-      a.box(0,1.05,0,2.38,0.09,4.6,T.accent)
-        .box(0,1.37,-0.88,1.99,0.65,1.47,glass)
-        .box(0,1.74,-0.88,2.08,0.13,1.58,T.truck)
-        .box(0,1.39,-1.63,0.09,0.68,0.1,T.vehicle)
+      shell(a,T.vehicle,[[-2.68,1,.91,.16],[-1.97,.57,1.16,.41],[1.9,.57,1.16,.41],[2.34,.78,1.1,.34]]);
+      a.box(0,.98,0,2.38,0.09,4.6,T.accent)
+        .box(0,1.97,-1.63,0.06,1.46,0.08,T.vehicle)
         .box(0,1.26,2.26,2.12,0.45,0.14,T.vehicle);
       for (const side of [-1,1]) {
         a.box(side*1.09,1.28,0.3,0.18,0.44,3.78,T.vehicle)
           .box(side*1.09,1.5,0.3,0.21,0.06,3.87,0x694834)
           .box(side*0.79,1.21,-2.28,0.28,0.2,0.18,0xffe6a0);
         for(const z of [-1.55,0,1.55]) this.addWheel(cached('otter',()=>carriageWheel(0.89,0.33)),side*1.12,0.445,z);
-        for(const z of [0.28,1.28]) a.box(side*0.55,1.23,z,0.87,0.33,0.62,T.truck).box(side*0.55,1.44,z,0.88,0.14,0.63,0x76513a);
+        for(const z of [-1.64,-.12]) a.box(side*1.01,2.08,z,.07,1.31,.07,T.truck);
       }
-      fittings(a,v.variant,T);
-      this.body = new THREE.Mesh(a.build(),sharedMat);
+      this.body = body(a);
     } else if (v.variant === 'sidecar') {
       const a = new GeoAcc(), saddle = 0x543324;
       a.box(-0.45,0.52,0,0.46,0.42,1.42,dark)
         .box(-0.45,0.84,-0.38,0.49,0.32,0.68,T.vehicle,-0.1,0,0)
         .box(-0.45,0.83,0.36,0.48,0.17,0.84,saddle)
-        .box(-0.45,1.13,-0.39,0.64,0.065,0.08,dark)
-        .box(-0.45,1.01,-0.52,0.065,0.38,0.065,dark,0.75,0,0)
+        .box(-0.45,1.01,-0.43,0.065,0.38,0.065,dark,0.75,0,0)
         .box(-0.45,1,-0.94,0.3,0.29,0.22,0xffdc85)
         .box(-0.45,0.79,1,0.34,0.22,0.49,T.vehicle)
         .box(-0.45,0.81,1.26,0.21,0.12,0.05,0xbd3523);
@@ -309,19 +311,17 @@ export class VehicleView {
       a.box(0,0.41,0.21,1.62,0.13,0.9,dark)
         .box(0.45,0.97,-0.44,0.72,0.28,0.06,glass,0.4,0,0)
         .box(0.45,0.86,0.73,0.74,0.48,0.21,saddle);
-      fittings(a,v.variant,T);
-      this.body = new THREE.Mesh(a.build(),sharedMat);
+      this.body = body(a);
       const wheel = cached('pipit',()=>carriageWheel(0.8,0.21));
       for (const [x,z] of [[-0.45,-1],[-0.45,1],[0.94,0.45]]) this.addWheel(wheel,x,0.4,z);
     } else if (v.type === 'rover') {
       const a = new GeoAcc();
-      a.box(0, 0.64, 0, 1.9, 0.42, 4.1, T.vehicle).box(0, 0.97, -1.35, 1.8, 0.3, 1.3, T.vehicle).box(0, 0.82, -2.06, 1.6, 0.38, 0.08, dark);
+      a.box(0, 0.58, 0, 1.9, 0.3, 4.1, T.vehicle).box(0, 0.97, -1.35, 1.8, 0.3, 1.3, T.vehicle).box(0, 0.82, -2.06, 1.6, 0.38, 0.08, dark);
       a.box(0.6, 0.86, -2.09, 0.26, 0.2, 0.06, 0xf1e9c4).box(-0.6, 0.86, -2.09, 0.26, 0.2, 0.06, 0xf1e9c4);
-      a.box(0.92, 1.02, 0.3, 0.08, 0.4, 2.2, T.vehicle).box(-0.92, 1.02, 0.3, 0.08, 0.4, 2.2, T.vehicle).box(0, 0.97, 1.55, 1.8, 0.3, 1.0, T.vehicle);
-      a.box(0, 1.45, -0.72, 1.8, 0.7, 0.06, glass, -0.25, 0, 0);
-      for (const sx of [-1, 1]) a.box(sx * 0.88, 1.55, 0.6, 0.08, 0.95, 0.08, dark).box(sx * 0.88, 2.0, 0.1, 0.08, 0.08, 1.1, dark);
-      a.box(0, 2.0, 0.6, 1.84, 0.08, 0.08, dark).box(0, 2.0, -0.42, 1.84, 0.08, 0.08, dark);
-      for (const sx of [-0.45, 0.45]) for (const sz of [-0.1, 0.9]) a.box(sx, 1.0, sz, 0.5, 0.5, 0.5, 0x34302a).box(sx, 1.35, sz + 0.22, 0.5, 0.5, 0.1, 0x34302a);
+      a.box(0.92, .95, 0.3, 0.08, .45, 2.2, T.vehicle).box(-0.92,.95,0.3,0.08,.45,2.2,T.vehicle)
+        .box(0,.9,1.73,1.8,.37,.61,T.vehicle);
+      for (const sx of [-1, 1]) a.box(sx*.88,1.75,.55,.08,1.31,.08,dark).box(sx*.88,2.39,.1,.08,.08,1.1,dark);
+      a.box(0,2.39,.55,1.84,.08,.08,dark).box(0,2.39,-.42,1.84,.08,.08,dark);
       a.box(0, 0.5, -2.14, 2.0, 0.16, 0.12, dark).box(0, 0.5, 2.1, 2.0, 0.16, 0.12, dark);
       a.box(0, 1.125, -1.35, 0.34, 0.02, 1.3, T.accent).box(0.96, 0.75, 0.3, 0.02, 0.16, 1.4, T.accent).box(-0.96, 0.75, 0.3, 0.02, 0.16, 1.4, T.accent);
       a.prim(UNIT.cyl, 0, 1.15, 2.2, 0.8, 0.26, 0.8, dark, Math.PI / 2, 0, 0);
@@ -331,7 +331,7 @@ export class VehicleView {
     } else if (v.type === 'atv') {
       const a = new GeoAcc();
       a.box(0, 0.62, 0, 0.95, 0.34, 2.1, T.vehicle).box(0, 0.92, 0.35, 0.5, 0.2, 1.05, 0x2a2826).box(0, 0.86, -0.75, 0.7, 0.26, 0.7, T.vehicle);
-      a.box(0, 1.14, -0.5, 0.95, 0.06, 0.06, dark).box(0, 1.0, -0.5, 0.07, 0.3, 0.07, dark).box(0, 0.86, -1.12, 0.8, 0.05, 0.4, dark).box(0, 0.86, 1.05, 0.8, 0.05, 0.4, dark);
+      a.box(0, 1.0, -0.5, 0.07, 0.3, 0.07, dark).box(0, 0.86, -1.12, 0.8, 0.05, 0.4, dark).box(0, 0.86, 1.05, 0.8, 0.05, 0.4, dark);
       a.box(0.3, 0.9, -1.1, 0.16, 0.14, 0.06, 0xf1e9c4).box(-0.3, 0.9, -1.1, 0.16, 0.14, 0.06, 0xf1e9c4).box(0, 0.8, 0, 0.98, 0.04, 0.6, T.accent);
       for (const sx of [-1, 1]) for (const sz of [-0.82, 0.82]) a.box(sx * 0.62, 0.78, sz, 0.42, 0.06, 0.8, T.vehicle);
       this.body = body(a);
@@ -339,11 +339,15 @@ export class VehicleView {
       for (const [x, z] of [[-0.66, -0.82], [0.66, -0.82], [-0.66, 0.82], [0.66, 0.82]]) this.addWheel(wg, x, 0.37, z);
     } else if (v.type === 'medic') {
       const a = new GeoAcc(), white = 0xe4e6e1, mark = 0x1f9c8a;
-      a.box(0, 0.75, 0, 2.2, 0.36, 5.6, 0x3a3d36).box(0, 1.5, -1.95, 2.2, 1.15, 1.6, white).box(0, 1.15, -2.95, 2.1, 0.5, 0.5, white);
-      a.box(0, 1.85, -2.78, 1.9, 0.6, 0.06, glass, -0.18, 0, 0).box(0.72, 1.15, -3.22, 0.3, 0.2, 0.06, 0xf1e9c4).box(-0.72, 1.15, -3.22, 0.3, 0.2, 0.06, 0xf1e9c4);
-      a.box(0, 1.78, 0.85, 2.3, 1.7, 3.8, white).box(0, 2.68, -1.6, 1.0, 0.13, 0.26, 0x3fa7d6).box(0, 0.72, -3.24, 2.3, 0.2, 0.12, dark);
-      for (const sx of [-1, 1]) a.box(sx * 1.16, 1.9, 0.85, 0.02, 0.95, 0.3, mark).box(sx * 1.16, 1.9, 0.85, 0.02, 0.3, 0.95, mark).box(sx * 1.16, 1.05, 0.85, 0.02, 0.16, 3.6, T.accent);
-      a.box(0, 1.9, 2.76, 0.95, 0.3, 0.02, mark).box(0, 1.9, 2.76, 0.3, 0.95, 0.02, mark);
+      a.box(0,.75,0,2.2,.41,5.6,0x3a3d36).box(0,1.15,-2.9,2.1,.5,.63,white);
+      a.box(0,2.85,-1.6,1,.13,.26,0x3fa7d6).box(0,.72,-3.24,2.3,.2,.12,dark);
+      for (const s of [-1,1]) {
+        a.box(s*1.12,1.25,.85,.09,.69,3.8,white).box(s*1.12,2.1,.84,.09,1.22,.98,white);
+        a.box(s*1.17,2.1,.84,.034,.8,.24,mark).box(s*1.17,2.1,.84,.034,.24,.8,mark);
+        a.box(s*1.17,1.13,.85,.02,.16,3.6,T.accent);
+      }
+      a.box(0,2.53,2.75,2.25,.38,.091,white).box(0,2.53,2.805,.32,.094,.025,mark)
+        .box(0,2.53,2.805,.094,.32,.025,mark);
       this.body = body(a);
       const wg = cached('wheelT', () => carriageWheel(1.06, 0.4));
       for (const z of [-2.0, 1.9]) for (const x of [-1.15, 1.15]) this.addWheel(wg, x, 0.53, z);
@@ -356,10 +360,10 @@ export class VehicleView {
         for (let z = -2.8; z <= 2.81; z += 1.12) a.prim(UNIT.cyl6, sx * 1.99, 0.52, z, 0.74, 0.06, 0.74, 0x4a4c48, 0, 0, Math.PI / 2, 0);
       }
       a.box(1.0, 1.2, -3.75, 0.3, 0.18, 0.08, 0xf1e9c4).box(-1.0, 1.2, -3.75, 0.3, 0.18, 0.08, 0xf1e9c4).box(0, 1.2, 3.5, 2.2, 0.5, 0.2, 0x3a3d36);
+      a.prim(UNIT.cyl,0,1.68,-.2,1.92,.52,1.92,T.vehicle);
       this.body = body(a);
       this.turret = new THREE.Group();
-      this.turret.position.set(0, 1.5, -0.2);
-      const tm = new THREE.Mesh(new GeoAcc().box(0, 0.42, 0.25, 2.4, 0.78, 3.0, T.vehicle).box(0, 0.42, -1.5, 1.1, 0.62, 0.5, 0x3a3d36).box(0.6, 0.86, 0.5, 0.6, 0.12, 0.6, 0x3f4338).box(-0.7, 0.9, 0.9, 0.35, 0.2, 0.5, 0x3a3d36).box(-0.9, 1.3, 1.3, 0.05, 1.1, 0.05, dark).box(0, 0.42, 1.9, 2.0, 0.5, 0.5, 0x3f4338).build(), sharedMat);
+      const tm = crew(this.turret,1.5);
       this.barrel = new THREE.Mesh(new GeoAcc().prim(UNIT.cyl, 0, 0, -2.3, 0.22, 4.6, 0.22, dark, Math.PI / 2, 0, 0, 0).prim(UNIT.cyl, 0, 0, -4.5, 0.34, 0.5, 0.34, 0x1b1c1d, Math.PI / 2, 0, 0, 0).prim(UNIT.cyl, 0, 0, -1.6, 0.32, 0.8, 0.32, 0x3a3d36, Math.PI / 2, 0, 0, 0).build(), sharedMat);
       this.barrel.position.set(0, 0.45, -1.5);
       this.turret.add(tm, this.barrel);
@@ -367,13 +371,14 @@ export class VehicleView {
       this.parts.push(tm, this.barrel);
     } else if (v.type === 'heli') {
       const a = new GeoAcc();
-      shell(a,T.vehicle,[[-3.64,1.42,.54,.36],[-2.52,1.57,1.08,.94],[-1.86,1.65,1.13,1],[1.49,1.65,1.13,1],[2.4,1.85,.49,.48]]);
-      shell(a,glass,[[-3.55,1.81,.71,.13],[-2.64,2.06,1.05,.52],[-2,2.14,1.11,.49]]);
+      shell(a,T.vehicle,[[-3.64,1.42,.54,.36],[-2.81,1.2,1.04,.41],[-2.57,.79,1.13,.12],[1.54,.79,1.13,.12],[2.4,1.85,.49,.48]]);
+      shell(a,T.vehicle,[[-2.74,2.52,1.06,.08],[-1.87,2.64,1.14,.12],[1.58,2.64,1.14,.12],[2.43,2.08,.45,.19]]);
       a.box(0, 2.0, 3.7, 0.5, 0.5, 4.6, T.vehicle).box(0, 2.75, 5.75, 0.12, 1.5, 0.9, T.vehicle).box(0, 2.1, 5.6, 1.6, 0.08, 0.5, T.vehicle).box(0, 2.82, -0.2, 1.3, 0.5, 2.4, 0x3a3d36);
       a.prim(UNIT.cyl, 0, 3.15, -0.2, 0.2, 0.3, 0.2, dark);
       for (const sx of [-1, 1]) {
         a.box(sx * 1.05, 0.1, -0.3, 0.12, 0.12, 4.4, dark).box(sx * 1.05, 0.4, -1.5, 0.08, 0.6, 0.08, dark).box(sx * 1.05, 0.4, 0.9, 0.08, 0.6, 0.08, dark);
-        a.box(sx * 1.11, 1.6, 0.2, 0.02, 1.3, 1.7, 0x191b1c).box(sx * 1.11, 2.3, -1.6, 0.02, 0.5, 0.8, glass).box(sx * 1.11, 0.95, -0.3, 0.02, 0.18, 4.2, T.accent);
+        a.box(sx*1.11,1.08,-.47,.06,.5,4.23,T.vehicle).box(sx*1.144,.98,-.47,.03,.16,4.21,T.accent);
+        for(const z of [-2.6,-1.17,1.55]) a.box(sx*1.078,1.92,z,.095,1.45,.1,T.vehicle);
       }
       this.body = body(a);
       this.rotor = new THREE.Mesh(new GeoAcc().box(0, 0, 0, 0.3, 0.05, 11, 0x1e2022).box(0, 0, 0, 11, 0.05, 0.3, 0x1e2022).build(), sharedMat);
@@ -384,6 +389,11 @@ export class VehicleView {
       this.parts.push(this.rotor, this.tail);
     } else if(v.freighter){
       this.body=ferryHull(T.vehicle);
+      const a = new GeoAcc();
+      cabinSeats(a, v);
+      const benches = new THREE.Mesh(a.build(), sharedMat);
+      this.root.add(benches);
+      this.parts.push(benches);
       for(const side of [-1,1])for(const z of [3.18,4.92]){
         const a=new GeoAcc();
         a.box(0,.41,0,1.2,.82,1.5,0x965835);
@@ -398,47 +408,55 @@ export class VehicleView {
       const a = new GeoAcc(), hull = 0x4b5560;
       shell(a,hull,[[-3.94,.47,.06,.43],[-2.77,.32,1.24,.497],[-1.4,.31,1.27,.51],[2.81,.31,1.27,.51],[3.31,.35,1.12,.45]]);
       a.box(0,0.8,0.1,2.3,0.06,6.0,0x6d7377);
-      a.box(0, 1.4, 0.9, 1.7, 1.15, 1.9, T.vehicle).box(0, 1.6, -0.08, 1.5, 0.5, 0.06, glass).box(0, 2.0, 0.9, 1.9, 0.08, 2.1, 0x3a3d36).box(0, 2.6, 1.4, 0.05, 1.1, 0.05, dark);
+      a.box(0,1.09,-.06,1.7,.52,.11,T.vehicle).box(0,2.89,1.4,.05,1.02,.05,dark);
       for (const sx of [-1, 1]) a.box(sx * 1.2, 1.05, 0.4, 0.05, 0.05, 5.2, dark).box(sx * 1.26, 0.55, 0.3, 0.02, 0.2, 5.2, T.accent);
       a.box(0, 0.45, 3.4, 0.7, 0.7, 0.5, 0x2a2b2a);
       this.body = body(a);
       this.turret = new THREE.Group();
-      this.turret.position.set(0, 0.85, -1.7);
-      const tm = new THREE.Mesh(new GeoAcc().box(0, 0.25, 0, 0.7, 0.5, 0.8, 0x3a3d36).box(0, 0.55, 0.35, 0.9, 0.5, 0.06, T.vehicle).build(), sharedMat);
+      const tm = crew(this.turret,.85);
       this.barrel = new THREE.Mesh(new GeoAcc().prim(UNIT.cyl, 0, 0, -0.8, 0.1, 1.6, 0.1, dark, Math.PI / 2, 0, 0, 0).build(), sharedMat);
       this.barrel.position.set(0, 0.45, -0.3);
       this.turret.add(tm, this.barrel);
       this.root.add(this.turret);
       this.parts.push(tm, this.barrel);
     } else if (v.type === 'truck') {
-      const a = new GeoAcc(), canvas = T.truck;
+      const a = new GeoAcc();
       a.box(0, 0.78, 0.2, 2.3, 0.36, 6.4, 0x3a3d36);
-      a.box(0, 1.6, -2.35, 2.3, 1.3, 1.7, T.vehicle).box(0, 1.2, -3.35, 2.2, 0.55, 0.5, T.vehicle).box(0, 2.0, -3.22, 2.0, 0.55, 0.06, glass, -0.12, 0, 0);
+      a.box(0,1.2,-3.31,2.2,.55,.58,T.vehicle).box(0,1.547,-3.064,2.366,.134,.113,dark);
       a.box(0.75, 1.2, -3.62, 0.3, 0.2, 0.06, 0xf1e9c4).box(-0.75, 1.2, -3.62, 0.3, 0.2, 0.06, 0xf1e9c4).box(0, 0.75, -3.66, 2.4, 0.2, 0.12, dark);
-      a.box(0, 1.1, 1.15, 2.4, 0.3, 4.3, T.vehicle).box(1.16, 1.75, 1.15, 0.08, 1.0, 4.3, T.vehicle).box(-1.16, 1.75, 1.15, 0.08, 1.0, 4.3, T.vehicle).box(0, 1.75, -0.98, 2.4, 1.0, 0.08, T.vehicle);
-      a.box(0, 2.75, 1.15, 2.46, 0.08, 4.4, canvas).box(1.21, 2.5, 1.15, 0.04, 0.5, 4.4, canvas).box(-1.21, 2.5, 1.15, 0.04, 0.5, 4.4, canvas);
-      for (const z of [0,1.2,2.4]) {
-        const load = new THREE.Mesh(cached('supplyPallet', () => {
-          const a = new GeoAcc();
-          for (const x of [-0.51, 0.51]) {
-            a.box(x,0,0,0.96,0.8,1,0x776344).box(x,0.4,0,1,0.06,1.04,0x996e40);
-            for (const dx of [-0.31,0.31]) a.box(x+dx,0,0,0.07,0.89,1.06,0x403931);
+      a.box(0,1.06,1.15,2.4,.29,4.3,T.vehicle).box(0,1.53,-.98,2.4,.68,.08,T.vehicle);
+      for (const side of [-1,1]) a.box(side*1.16,1.445,1.15,.08,.57,4.3,T.vehicle);
+      // One pair of chests behind the cab and the other cargo under the benches.
+      // Loading or unloading never puts a crate through an occupied seat.
+      for (const z of [-.55,.78,2.22]) {
+        const under = z > 0;
+        const load = new THREE.Mesh(cached(under ? 'benchCargo' : 'cabCargo', () => {
+          const cargo = new GeoAcc(), w = under ? .44 : .96, h = under ? .205 : .63, d = under ? .82 : .68;
+          for (const side of [-1,1]) {
+            const x = side * (under ? .76 : .51);
+            cargo.box(x,h/2,0,w,h,d,0x776344).box(x,h,0,w+.025,.045,d+.03,0xb7804e);
+            for (const dx of [-.31,.31]) cargo.box(x+dx*w,h/2,0,.064,h+.056,d+.055,0x403931);
+            cargo.box(x,h*.75,d*.52,.102,.092,.047,0xecba64);
           }
-          return a.build();
+          return cargo.build();
         }), sharedMat);
-        load.position.set(0,1.68,z);
+        load.position.set(0,1.22,z);
         this.loads.push(load); this.chassis.add(load);
       }
-      a.box(1.21, 1.4, 1.15, 0.02, 0.2, 3.4, T.accent).box(-1.21, 1.4, 1.15, 0.02, 0.2, 3.4, T.accent);
+      for (const side of [-1,1]) {
+        a.box(side*1.21,1.4,1.15,.02,.2,4.12,T.accent);
+        for (const z of [-.88,-.24,1.08,1.62,2.92,3.2]) a.box(side*1.224,1.405,z,.046,.453,.061,dark);
+      }
       this.body = body(a);
       const wg = cached('wheelT', () => carriageWheel(1.06, 0.4));
       for (const z of [-2.5, 1.0, 2.4]) for (const x of [-1.2, 1.2]) this.addWheel(wg, x, 0.53, z);
     } else {
       const a = new GeoAcc();
-      shell(a,T.vehicle,[[-2.54,1.15,1.45,.54],[-1.8,1.22,1.51,.58],[2.48,1.22,1.51,.58],[3.02,1.19,1.39,.53]]);
+      shell(a,T.vehicle,[[-2.54,1,1.45,.38],[-1.8,1,1.51,.41],[2.48,1,1.51,.45],[3.02,1,1.39,.42]]);
       a.box(0, 0.72, 0, 2.5, 0.5, 5.6, 0x3a3d36);
       a.box(0, 1.08, -2.85, 2.9, 0.95, 1.3, T.vehicle, 0.55, 0, 0);
-      a.box(0, 1.76, 1.6, 2.0, 0.1, 1.8, 0x3f4338).box(0.9, 1.78, -1.4, 0.6, 0.08, 0.6, 0x3f4338);
+      a.prim(UNIT.cyl,0,1.66,-.3,1.56,.612,1.56,0x3f4338);
+      for(const side of [-1,1]) a.box(side*1.31,1.57,.15,.128,.47,5.38,T.vehicle);
       a.box(1.46, 1.3, 0.2, 0.03, 0.22, 4.6, T.accent).box(-1.46, 1.3, 0.2, 0.03, 0.22, 4.6, T.accent);
       a.box(1.1, 1.25, -3.2, 0.3, 0.2, 0.08, 0xf1e9c4).box(-1.1, 1.25, -3.2, 0.3, 0.2, 0.08, 0xf1e9c4);
       a.box(0, 1.0, 3.04, 1.4, 0.9, 0.08, 0x3a3d36);
@@ -447,22 +465,12 @@ export class VehicleView {
       const wg = cached('wheelA', () => carriageWheel(1.14, 0.42));
       for (const z of [-2.1, 0, 2.1]) for (const x of [-1.42, 1.42]) this.addWheel(wg, x, 0.57, z);
       this.turret = new THREE.Group();
-      this.turret.position.set(0, 1.85, -0.3);
-      const tg = new GeoAcc().box(0, 0.3, 0, 1.7, 0.56, 1.9, T.vehicle).box(0, 0.3, -1.0, 0.7, 0.42, 0.3, 0x3a3d36).box(0.5, 0.62, 0.3, 0.5, 0.1, 0.5, 0x3f4338).box(-0.6, 0.75, 0.5, 0.05, 0.9, 0.05, dark).build();
-      const tm = new THREE.Mesh(tg, sharedMat);
+      const tm = crew(this.turret,1.85);
       this.barrel = new THREE.Mesh(new GeoAcc().prim(UNIT.cyl, 0, 0, -1.4, 0.15, 2.7, 0.15, dark, Math.PI / 2, 0, 0, 0).prim(UNIT.cyl, 0, 0, -2.7, 0.24, 0.4, 0.24, 0x1b1c1d, Math.PI / 2, 0, 0, 0).build(), sharedMat);
       this.barrel.position.set(0, 0.3, -0.95);
       this.turret.add(tm, this.barrel);
       this.root.add(this.turret);
       this.parts.push(tm, this.barrel);
-    }
-    if(finish&&v.variant!=='standard'){
-      const a=new GeoAcc();
-      addCoachDetails(a,v,finish);
-      if(a.vertexCount){
-        const trim=new THREE.Mesh(a.build(),sharedMat);
-        this.root.add(trim); this.parts.push(trim);
-      }
     }
     this.root.add(this.body);
     this.parts.push(this.body);
@@ -495,10 +503,10 @@ export class VehicleView {
       const medic = v.type === 'medic';
       for (const side of [-1,1]) {
         const door = new THREE.Mesh(new GeoAcc()
-          .box(0,0,0.56,0.08,1,1.12,medic ? 0xe4e6e1 : T.vehicle)
-          .box(0,0.29,0.55,0.096,0.38,1,glass)
-          .box(0,0,0.92,0.13,0.06,0.22,dark).build(),sharedMat);
-        door.position.set(side*(medic ? 1.12 : 1.17),medic ? 1.54 : 1.71,medic ? -2.6 : -2.98);
+          .box(0,0,.66,.08,.64,1.32,medic ? 0xe4e6e1 : T.vehicle)
+          .box(0,.35,.66,.097,.056,1.32,T.accent)
+          .box(0,.19,1.12,.13,.06,.22,dark).build(),sharedMat);
+        door.position.set(side*(medic ? 1.12 : 1.17),1.29,medic ? -2.6 : -3);
         this.doors.push(door); this.chassis.add(door);this.parts.push(door);
       }
     }
@@ -525,6 +533,7 @@ export class EntityViews {
   private bags = new Map<number, THREE.Mesh>();
   private boxes = new Map<number, THREE.Mesh>();
   private extra = new Map<number, THREE.Mesh>();
+  private wards = new Map<Structure, { crystal: THREE.Mesh; pulse: THREE.Mesh; flashUntil: number }>();
   private nades: THREE.Mesh[] = [];
   private group = new THREE.Group();
   private t = 0;
@@ -615,20 +624,7 @@ export class EntityViews {
       mesh.position.set(r.x, r.y, r.z); mesh.rotation.y = Math.random() * 6; mesh.castShadow = true;
       this.group.add(mesh); this.extra.set(r.id, mesh); this.batch?.adopt(mesh);
     });
-    const fobGeo = (team: number) => cached('fob' + TEAMS[team].faction, () => {
-      const T = TEAMS[team], canvas = T.canvas, a = new GeoAcc();
-      // radio + crates (matches the collider), spawn tent, antenna, flag, two sandbag arcs
-      a.box(0, 0.5, 0.6, 1.9, 1.0, 1.3, 0x4a5236).box(-0.4, 1.22, 0.6, 0.9, 0.44, 0.7, 0x6b5a3a).box(0.55, 1.14, 0.6, 0.6, 0.28, 0.5, 0x2c2f31).box(0.55, 1.3, 0.38, 0.4, 0.04, 0.04, 0xd9b23a);
-      a.box(0.8, 2.6, 0.6, 0.04, 2.7, 0.04, 0x8d9296).box(0.8, 3.9, 0.6, 0.5, 0.03, 0.03, 0x8d9296);
-      a.box(0, 1.25, 3.6, 3.6, 0.08, 3.2, canvas, 0, 0, 0.5).box(0, 1.25, 3.6, 3.6, 0.08, 3.2, canvas, 0, 0, -0.5);
-      a.box(-1.55, 0.4, 3.6, 0.08, 0.8, 3.2, canvas).box(1.55, 0.4, 3.6, 0.08, 0.8, 3.2, canvas).box(0, 1.05, 5.2, 0.06, 2.1, 0.06, 0x5a4a32).box(0, 1.05, 2.0, 0.06, 2.1, 0.06, 0x5a4a32);
-      a.box(-2.2, 2.0, 0.2, 0.06, 4.0, 0.06, 0x8d9296).box(-1.75, 3.6, 0.2, 0.85, 0.55, 0.03, T.accent);
-      for (const sx of [-1, 1]) for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) {
-        const lx = -1 + i, c = Math.cos(sx * -0.35), sn = Math.sin(sx * -0.35);
-        a.box(sx * 2.6 + lx * c, 0.22 + r * 0.46, -2.4 - lx * sn, 0.98, 0.46, 0.7 - r * 0.1, (i + r) & 1 ? 0xb5a57a : 0xa39369, 0, sx * -0.35, 0);
-      }
-      return a.build();
-    });
+    const fobGeo = (team: number) => cached('fob' + TEAMS[team].faction, () => forwardCamp(TEAMS[team]));
     m.ev.on('fobAdd', (f: Fob) => {
       const mesh = new THREE.Mesh(fobGeo(f.team), sharedMat);
       mesh.position.set(f.x, f.y - 0.05, f.z); mesh.rotation.y = f.yaw; mesh.castShadow = mesh.receiveShadow = true;
@@ -636,8 +632,8 @@ export class EntityViews {
     });
     const structGeo = (kind: StructKind, team: number) => cached('st' + kind + TEAMS[team].faction, () => {
       const T = TEAMS[team], canvas = T.canvas, a = new GeoAcc();
-      if (kind === 'wall') { for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) a.box(-1.5 + i + (r & 1 ? 0.12 : 0), 0.19 + r * 0.37, 0, 0.98, 0.37, 0.8 - r * 0.08, (i + r) & 1 ? 0xb5a57a : 0xa39369); }
-      else if (kind === 'barrier') { for (const x of [-1.07, 0, 1.07]) a.box(x, 1.05, 0, 1.02, 2.1, 0.86, x ? 0x8b8d8a : 0x7f8280).box(x, 0.12, 0, 1.06, 0.24, 1.0, 0x6d6f6c).box(x, 1.9, 0, 0.5, 0.12, 0.9, T.accent); }
+      if (kind === 'wall') sandbagBank(a);
+      else if (kind === 'barrier') fieldBarrier(a, T);
       else if (kind === 'crate') { a.box(0, 0.4, 0, 1.6, 0.8, 1.2, 0x4a5236).box(0, 0.84, 0, 1.66, 0.08, 1.26, 0x3a4129).box(-0.35, 1.0, 0.1, 0.5, 0.24, 0.34, 0x6b5a3a).box(0.35, 0.98, -0.1, 0.44, 0.2, 0.3, 0x2c2f31).box(0, 0.4, 0.61, 0.5, 0.3, 0.02, 0xd9b23a); }
       else if (kind === 'medstation') {
         a.box(0, 1.95, 0.66, 3.0, 0.07, 1.5, 0xdcd9cf, 0.42, 0, 0).box(0, 1.95, -0.66, 3.0, 0.07, 1.5, 0xdcd9cf, -0.42, 0, 0);
@@ -649,6 +645,8 @@ export class EntityViews {
         a.box(0, 3.3, 0, 1.9, 0.1, 1.9, 0x6b5a3a).box(0, 5.25, 0, 2.2, 0.08, 2.2, canvas).box(0, 1.4, -0.8, 1.7, 0.07, 0.07, 0x5a4a32, 0, 0, 0.6).box(0, 1.4, 0.8, 1.7, 0.07, 0.07, 0x5a4a32, 0, 0, -0.6);
         for (const [x, z, sx, sz] of [[0, -0.9, 1.9, 0.06], [0, 0.9, 1.9, 0.06], [-0.9, 0, 0.06, 1.9], [0.9, 0, 0.06, 1.9]]) a.box(x, 3.85, z, sx, 0.9, sz, 0x4a5236);
         a.box(0.5, 4.45, 0, 0.14, 0.14, 0.4, 0x2c2f31);
+      } else if (kind === 'turret') {
+        wardPedestal(a, T);
       } else if (kind === 'repair') {
         a.box(0, 0.8, 0.5, 2.4, 0.1, 0.8, 0x6b5a3a).box(-1.1, 0.4, 0.5, 0.1, 0.8, 0.7, 0x5c6063).box(1.1, 0.4, 0.5, 0.1, 0.8, 0.7, 0x5c6063);
         a.box(-0.5, 1.0, 0.5, 0.6, 0.3, 0.4, 0xb5412f).box(0.6, 0.95, 0.5, 0.4, 0.2, 0.3, 0x2c2f31).box(0.9, 0.3, -0.5, 0.6, 0.6, 0.6, 0x3d5a80).box(-0.8, 0.25, -0.5, 0.5, 0.5, 0.5, 0x4a5236);
@@ -659,13 +657,32 @@ export class EntityViews {
       }
       return a.build();
     });
+    this.previewGeometry = kind => kind === 'camp' ? fobGeo(m.player.team) : structGeo(kind, m.player.team);
     m.ev.on('structAdd', (st: Structure) => {
       const mesh = new THREE.Mesh(structGeo(st.kind, st.team), sharedMat);
       mesh.position.set(st.x, st.y - 0.08, st.z); mesh.rotation.y = st.yaw; mesh.scale.y = 0.2; mesh.castShadow = mesh.receiveShadow = true;
+      if (st.kind === 'turret') {
+        const friendly = st.team === m.player.team;
+        const crystal = new THREE.Mesh(cached('crystal' + friendly, () => wardLight(friendly, false)), lampMat);
+        const pulse = new THREE.Mesh(cached('pulse' + friendly, () => wardLight(friendly, true)), lampMat);
+        crystal.name = 'Ward crystal';
+        pulse.name = 'Ward pulse';
+        crystal.position.y = pulse.position.y = WARD.height + .08;
+        crystal.visible = pulse.visible = false;
+        mesh.add(crystal, pulse);
+        this.wards.set(st, { crystal, pulse, flashUntil: 0 });
+      }
       this.group.add(mesh); this.extra.set(st.id, mesh); this.batch?.adopt(mesh); this.frames.set(st, mesh);
     });
+    m.ev.on('wardPulse', ({ st, x, y, z }: { st: Structure; x: number; y: number; z: number }) => {
+      const ward = this.wards.get(st);
+      if (!ward) return;
+      ward.pulse.lookAt(x, y, z);
+      ward.pulse.scale.z = Math.hypot(x - st.x, y - st.y - WARD.height, z - st.z);
+      ward.flashUntil = m.time + .23;
+    });
     m.ev.on('structDone', (st: Structure) => { const x = this.frames.get(st); if (x) { x.scale.y = 1; this.frames.delete(st); } });
-    m.ev.on('structRemove', (st: Structure) => { this.frames.delete(st); });
+    m.ev.on('structRemove', (st: Structure) => { this.frames.delete(st); this.wards.delete(st); });
     const drop = (e: { id: number }) => { const x = this.extra.get(e.id); if (x) { this.batch?.release(x); this.group.remove(x); release(x); this.extra.delete(e.id); } };
     m.ev.on('rallyRemove', drop);
     m.ev.on('fobRemove', drop);
@@ -697,7 +714,8 @@ export class EntityViews {
   batch: ActorBatch | null = null;
 
   dispose() {
-    if (this.ghost) { this.ghost.parent?.remove(this.ghost); this.ghost.geometry.dispose(); this.ghostMat!.dispose(); this.ghost = null; }
+    this.ghost?.dispose();
+    this.wards.clear();
     this.batch?.dispose(); this.batch = null;
     this.soles.dispose();
     this.scene.remove(this.group);
@@ -718,190 +736,22 @@ export class EntityViews {
 
   /** unfinished structures: they rise out of the ground as they are built */
   private frames = new Map<Structure, THREE.Mesh>();
-  private ghost: THREE.Mesh | null = null;
-  private ghostMat: THREE.MeshBasicMaterial | null = null;
-  /** The placement preview: a see-through block the size of the structure, green where it can go and red where it cannot. */
-  setGhost(kind: StructKind | null, x = 0, z = 0, yaw = 0, ok = false) {
-    if (!kind) { if (this.ghost) this.ghost.visible = false; return; }
+  private ghost?: BuildPreview;
+  private readonly previewGeometry: (kind: PreviewKind) => THREE.BufferGeometry;
+  setGhost(kind: PreviewKind | null, x = 0, z = 0, yaw = 0, ok = false) {
+    if (!kind) { if (this.ghost) this.ghost.model.visible = false; return; }
+    const geometry = this.previewGeometry(kind);
     if (!this.ghost) {
-      this.ghostMat = new THREE.MeshBasicMaterial({ color: 0x66ff88, transparent: true, opacity: 0.4, depthWrite: false });
-      this.ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.ghostMat);
-      this.ghost.renderOrder = 5; this.group.parent!.add(this.ghost);
+      this.ghost = new BuildPreview(geometry);
+      this.scene.add(this.ghost.model);
     }
-    const d = STRUCTS[kind], y = this.m.terrain.heightAt(x, z);
-    this.ghost.visible = true;
-    this.ghost.position.set(x, y + d.h / 2, z); this.ghost.rotation.y = yaw; this.ghost.scale.set(d.hx * 2, d.h, d.hz * 2);
-    this.ghostMat!.color.setHex(ok ? 0x66ff88 : 0xff5a44);
+    this.ghost.place(this.m.terrain, kind, geometry, x, z, yaw, ok);
   }
 
-  update(dt: number, cam: THREE.Camera, film?:import('../core/BattleFilm').FilmPose, seek=false) {
-    const m = this.m;
-    for (const [st, mesh] of this.frames) mesh.scale.y = 0.2 + 0.8 * st.progress;
-    this.t = film?.time ?? this.t+dt;
-    this.port?.update(this.t,film?.pier);
-    const cx = cam.position.x, cz = cam.position.z;
-    // Decorative birds never join the collision or decision systems.
-    if (this.flock.length && this.t>=this.nextFlight) {
-      this.nextFlight=this.t+1/24;
-      this.flock.forEach((bird,i)=>{
-        const o=m.objectives[Math.floor(i/2)%m.objectives.length]?.def ?? m.player.pos;
-        const a=this.t*0.145+i*0.36, radius=42+5*(i%2);
-        const x=o.x+Math.cos(a)*radius, z=o.z+Math.sin(a)*radius;
-        bird.visible=(x-cx)**2+(z-cz)**2<195**2;
-        if (!bird.visible) return;
-        bird.position.set(x,m.terrain.heightAt(o.x,o.z)+17+i%2*2+Math.sin(a*4),z);
-        bird.rotation.set(0,Math.PI-a,0.18,'YXZ');
-        for(let j=0;j<2;j++) bird.children[j].rotation.z=0.23+Math.sin(this.t*9+i)*0.49*Math.max(0,Math.cos(a*3));
-      });
-    }
-    this.reviving.clear();
-    this.soles.mesh.count=0;
-    for (const q of film?.people??m.soldiers) if (q.state === 'down' && q.reviver) this.reviving.set(q.reviver,q);
-    // Bound the expensive portrait meshes in a packed formation. Use hysteresis
-    // at both the crowd and the distance boundary so a small camera motion
-    // doesn't repeatedly migrate whole rigs between WebGPU instance groups.
-    let localCast = 0;
-    if (WOODLAND && this.soldiers.length >= 24) for (let i=0;i<this.soldiers.length;i++) {
-      const s=film?.people[i]??this.soldiers[i].s;
-      if (!s.spawnCount || s.state==='dead' || s.vehicle || (s.isPlayer && !s.showBody)) continue;
-      if ((s.pos.x-cx)**2+(s.pos.z-cz)**2 < 625) localCast++;
-    }
-    this.crowded = localCast >= (this.crowded ? 18 : 24);
-    // A cut into a packed formation can otherwise allocate a full cast on
-    // the first frame and immediately retire most of those rigs.
-    this.density=Math.max(.94*smoothstep(35,82,localCast),damp(this.density,this.crowded?1:0,4,dt));
-    const heroRange = (25-15*this.density)*this.lodScale;
-    for (let i = 0; i < this.soldiers.length; i++) {
-      let v = this.soldiers[i];
-      const s = film?.people[i] ?? v.s;
-      if (WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
-        // a woodland soldier who changed class becomes a different character: rebuild the view
-        this.batch?.release(v.root); this.group.remove(v.root);
-        const nv = new SoldierView(s, v.look);
-        nv.s=m.soldiers[i];
-        this.soldiers[i] = v = nv; this.group.add(nv.root); this.batch?.adopt(nv.root);
-      } else v.cls = s.cls;
-      const bike = s.vehicle?.variant === 'sidecar' ? s.vehicle : null;
-      v.root.position.copy(s.pos);
-      v.root.rotation.set(0,s.yaw,0,'YXZ');
-      const chassis=s.vehicle?this.vehicles.find(q=>q.v.id===s.vehicle?.id)?.chassis:undefined;
-      const boarding=v.mount.update(s,v.root,seek?.3:dt,chassis);
-      const shoulder=s.draggedBy;
-      const hide = (s.vehicle ? !boarding : s.isPlayer && !s.showBody)
-        || !!(shoulder?.carrying && shoulder.isPlayer && !shoulder.showBody)
-        || (s.state === 'dead' && s.deadT > 9) || s.spawnCount === 0;
-      v.root.visible = !hide;
-      if (hide) { if (s.state === 'alive') v.lie = 0; v.wasHidden = true; continue; }
-      // stepping out of a vehicle or spawning: start low and rise
-      if (v.wasHidden) {
-        v.wasHidden = false;
-        if (s.isPlayer && !s.vehicle && s.state === 'alive') {
-          // Reappear mid-stride after a camera switch or a tight doorway.
-          v.proneK = s.prone ? 1 : 0;
-          v.crouchK = s.crouch ? 1 : 0;
-          v.moveK = Math.min(1,s.gait.speed/(s.prone?1.2:3.4));
-        } else if (s.state === 'alive') v.crouchK = 1;
-      }
-      // Follow the carrier's final transform after player integration.
-      const carrier=s.draggedBy;
-      const poseDt=seek?.5:dt;
-      v.lifted=damp(v.lifted,carrier?.carrying?1:0,13,poseDt);
-      if(carrier?.carrying){
-        v.root.position.copy(carrier.pos);
-        v.root.position.y+=(carrier.crouch?.92:1.32)-.23*(1-v.lifted)
-          +Math.sin(carrier.walkPhase*2)*.018*Math.min(1,carrier.gait.speed/3);
-        v.root.rotation.y=carrier.yaw+Math.PI/2;
-        v.root.rotation.z=-.092*v.lifted;
-        v.root.translateX(-.103);
-      } else if(carrier){
-        v.root.rotation.y=Math.atan2(carrier.pos.x-s.pos.x,carrier.pos.z-s.pos.z)+(s.id%2?0:Math.PI);
-      }
-      const d2 = (s.pos.x - cx) ** 2 + (s.pos.z - cz) ** 2;
-      const far = d2 > m.scale.drawRange * m.scale.drawRange;
-      // Keep the front ranks articulated. Stagger changes across a formation
-      // as the camera moves, preserving riders and paired interactions.
-      const priority=s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s);
-      const packed=15.5+(s.id%7)*.42;
-      const range=(m.scale.rigRange-(priority?0:this.density)*Math.max(0,m.scale.rigRange-packed))*this.lodScale
-        +(v.rig?.root.visible?1.1:0);
-      const near = d2 < range*range;
-      if (v.rig) v.rig.root.visible = near;
-      v.body.visible = !near;
-      const knocked = s.state === 'alive' && s.knockdownT > 0;
-      const down = s.state !== 'alive' || knocked;
-      // Fall quickly on impact, then finish standing up as control returns.
-      v.lie = knocked
-        ? Math.min(damp(v.lie, 1, 14, dt), smoothstep(0, 0.32, s.knockdownT))
-        : damp(v.lie, down ? 1 : 0, down ? 7 : 5, dt);
-      v.proneK = damp(v.proneK, s.prone && !down ? 1 : 0, 6, dt);
-      if (far && !down && v.lie < 0.01) { v.root.visible=false; continue; }
-      v.crouchK = damp(v.crouchK, (bike || s.crouch) && !down ? 1 : 0, 10, dt);
-      const actual=s.gait.active?s.gait.speed:s.speed;
-      v.moveK = damp(v.moveK, down || s.vehicle ? 0 : Math.min(1, actual / (s.prone?1.2:3.4)), 13, dt);
-      v.kick = film ? Math.max(0,1-(film.time-s.lastShotT)*14) : Math.max(0, v.kick - dt * 14);
-      if(seek){
-        v.lie=down?1:0;v.proneK=s.prone&&!down?1:0;v.crouchK=(bike||s.crouch)&&!down?1:0;
-        v.moveK=down?0:Math.min(1,s.speed/4);
-      }
-      const ck = v.crouchK, lie = v.lie;
-      const pk = v.proneK * (1 - lie);
-      // prone: tip forward onto the chest (downed soldiers fall onto their back instead); leaning rolls the body
-      v.body.rotation.x = lie * (Math.PI / 2 - 0.08) - pk * (Math.PI / 2 - 0.12);
-      v.body.rotation.z = -s.lean * 0.22 * (1 - lie);
-      v.body.position.y = -0.34 * ck * (1 - lie) + lie * 0.16 + pk * 0.2;
-      v.body.position.z = pk * 0.7;
-      if (s.state === 'dead' && s.deadT > 6) v.root.position.y -= (s.deadT - 6) * 0.25;
-      if (near) {
-        if (!v.rig) { v.rig = WOODLAND && CLASS_CHARACTER[s.cls] ? new CharacterRig(s, v.look) : new SoldierRig(s, v.look); v.root.add(v.rig.root); this.batch?.adopt(v.rig.root); }
-        if (v.rig instanceof CharacterRig) {
-          const radius = heroRange + (v.rig.detail ? .75 : -.75);
-          v.rig.setLod(d2 < radius * radius || s.isPlayer ? 0 : 1);
-        }
-        const I = this.rigIn;
-        I.medium=v.rig instanceof CharacterRig && !v.rig.detail;
-        I.patient=this.reviving.get(s);
-        I.using=s.isPlayer && this.playerUsing;
-        I.seated=v.mount.seated;
-        this.groundY=s.pos.y;
-        v.poseElapsed+=poseDt;
-        // Pause only settled mid-distance idles between samples. Feet in
-        // motion, turns and all interactions still solve at draw rate.
-        if (I.medium && !priority && !down && !s.airborne && !s.swimming && !s.climbing
-          && v.lie<.01 && v.proneK<.01 && v.crouchK<.01
-          && v.rig.support[0].planted && v.rig.support[1].planted
-          && v.moveK<.01 && actual<.01 && s.gait.mode==='idle' && v.kick===0 && s.reloadT<=0
-          && v.poseElapsed < 1/24) {
-          this.soles.add(v.rig,d2);
-          continue;
-        }
-        I.dt = v.poseElapsed; I.t = film?.time ?? m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
-        v.poseElapsed=0;
-        v.rig.update(s, I);
-        this.soles.add(v.rig,d2);
-        continue;
-      }
-      // Sample the distant silhouette at 18 Hz and interpolate at draw rate.
-      if (seek || this.t>=v.distantTime || this.t<v.distantTime-.09) {
-        v.distantTime=this.t+1/18;
-        const phase=-Math.cos(s.walkPhase)*v.moveK*(s.sprinting?.78:.55);
-        v.swing=phase*(s.gait.active?s.gait.forward:1);
-        v.side=phase*s.gait.lateral;
-      }
-      const sw=v.swing;
-      v.legL.rotation.x=damp(v.legL.rotation.x,s.vehicle?1.22:sw+ck*1.05-lie*.15,32,poseDt);
-      v.legR.rotation.x=damp(v.legR.rotation.x,s.vehicle?1.22:-sw-ck*.55+lie*.15,32,poseDt);
-      v.legL.rotation.z=damp(v.legL.rotation.z,v.side,32,poseDt);
-      v.legR.rotation.z=-v.legL.rotation.z;
-      v.torso.rotation.x = -(0.14 * ck + (s.sprinting ? 0.24 : 0) + Math.abs(sw) * 0.04) * (1 - lie);
-      v.torso.position.y = v.pelvisY + Math.abs(Math.cos(s.walkPhase)) * 0.03 * v.moveK;
-      const sprint = s.sprinting && !down ? 1 : 0;
-      v.arms.rotation.x = down ? -0.9 * lie : pk > 0.5 ? Math.PI / 2 - 0.2 + s.pitch : s.climbing ? 1.2 + Math.sin(s.pos.y * 4) * 0.3 : s.pitch * (1 - sprint) - sprint * 0.55 + v.kick * 0.04 - v.torso.rotation.x;
-      v.arms.rotation.y = sprint * 0.5 + (down ? 0.6 * lie : 0);
-      v.arms.position.z = v.kick * 0.03;
-      if (down && s.state === 'down') v.torso.rotation.z = Math.sin(this.t * 3 + s.id) * 0.04;
-      else v.torso.rotation.z=0;
-    }
-    this.soles.finish();
+  /** A seat camera replaces only the local rider. Spectators and replay still see every occupied seat. */
+  cockpitRider: Soldier | null = null;
+
+  private updateVehicles(dt: number, film?:import('../core/BattleFilm').FilmPose) {
     for (let index=0;index<this.vehicles.length;index++) {
       const vv=this.vehicles[index],v = film?.fleet[index] ?? vv.v;
       if (vv.cable) {
@@ -963,6 +813,189 @@ export class EntityViews {
         else for (const p of vv.parts) p.material = vv.burnt ? burntMat : sharedMat;
       }
     }
+  }
+
+  update(dt: number, cam: THREE.Camera, film?:import('../core/BattleFilm').FilmPose, seek=false) {
+    const m = this.m;
+    for (const [st, mesh] of this.frames) mesh.scale.y = 0.2 + 0.8 * st.progress;
+    this.t = film?.time ?? this.t+dt;
+    for (const [st, ward] of this.wards) {
+      const flash = film ? 0 : Math.max(0, (ward.flashUntil - m.time) / .23);
+      ward.pulse.visible = flash > 0;
+      ward.pulse.scale.x = ward.pulse.scale.y = flash;
+      ward.crystal.visible = flash > 0 || m.wardStatus(st) === 'Guarding';
+      ward.crystal.rotation.y = this.t * 1.1;
+      ward.crystal.scale.setScalar(1 + .22 * flash + .045 * Math.sin(this.t * 3 + st.id));
+    }
+    this.port?.update(this.t,film?.pier);
+    // Solve suspension before attaching the occupants, including on replay seeks.
+    this.updateVehicles(dt, film);
+    const cx = cam.position.x, cz = cam.position.z;
+    // Decorative birds never join the collision or decision systems.
+    if (this.flock.length && this.t>=this.nextFlight) {
+      this.nextFlight=this.t+1/24;
+      this.flock.forEach((bird,i)=>{
+        const o=m.objectives[Math.floor(i/2)%m.objectives.length]?.def ?? m.player.pos;
+        const a=this.t*0.145+i*0.36, radius=42+5*(i%2);
+        const x=o.x+Math.cos(a)*radius, z=o.z+Math.sin(a)*radius;
+        bird.visible=(x-cx)**2+(z-cz)**2<195**2;
+        if (!bird.visible) return;
+        bird.position.set(x,m.terrain.heightAt(o.x,o.z)+17+i%2*2+Math.sin(a*4),z);
+        bird.rotation.set(0,Math.PI-a,0.18,'YXZ');
+        for(let j=0;j<2;j++) bird.children[j].rotation.z=0.23+Math.sin(this.t*9+i)*0.49*Math.max(0,Math.cos(a*3));
+      });
+    }
+    this.reviving.clear();
+    this.soles.mesh.count=0;
+    for (const q of film?.people??m.soldiers) if (q.state === 'down' && q.reviver) this.reviving.set(q.reviver,q);
+    // Bound the expensive portrait meshes in a packed formation. Use hysteresis
+    // at both the crowd and the distance boundary so a small camera motion
+    // doesn't repeatedly migrate whole rigs between WebGPU instance groups.
+    let localCast = 0;
+    if (WOODLAND && this.soldiers.length >= 24) for (let i=0;i<this.soldiers.length;i++) {
+      const s=film?.people[i]??this.soldiers[i].s;
+      if (!s.spawnCount || s.state==='dead' || s.vehicle || (s.isPlayer && !s.showBody)) continue;
+      if ((s.pos.x-cx)**2+(s.pos.z-cz)**2 < 625) localCast++;
+    }
+    this.crowded = localCast >= (this.crowded ? 18 : 24);
+    // A cut into a packed formation can otherwise allocate a full cast on
+    // the first frame and immediately retire most of those rigs.
+    this.density=Math.max(.94*smoothstep(35,82,localCast),damp(this.density,this.crowded?1:0,4,dt));
+    const heroRange = (25-15*this.density)*this.lodScale;
+    for (let i = 0; i < this.soldiers.length; i++) {
+      let v = this.soldiers[i];
+      const s = film?.people[i] ?? v.s;
+      if (WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
+        // a woodland soldier who changed class becomes a different character: rebuild the view
+        this.batch?.release(v.root); this.group.remove(v.root);
+        const nv = new SoldierView(s, v.look);
+        nv.s=m.soldiers[i];
+        this.soldiers[i] = v = nv; this.group.add(nv.root); this.batch?.adopt(nv.root);
+      } else v.cls = s.cls;
+      const bike = s.vehicle?.variant === 'sidecar' ? s.vehicle : null;
+      v.root.position.copy(s.pos);
+      v.root.rotation.set(0,s.yaw,0,'YXZ');
+      const chassis=s.vehicle?this.vehicles.find(q=>q.v.id===s.vehicle?.id)?.chassis:undefined;
+      const boarding=v.mount.update(s,v.root,seek?.3:dt,chassis);
+      const shoulder=s.draggedBy;
+      const hide = (s.vehicle ? !boarding || (!film && s === this.cockpitRider) : s.isPlayer && !s.showBody)
+        || !!(shoulder?.carrying && shoulder.isPlayer && !shoulder.showBody)
+        || (s.state === 'dead' && s.deadT > 9) || s.spawnCount === 0;
+      v.root.visible = !hide;
+      if (hide) { if (s.state === 'alive') v.lie = 0; v.wasHidden = true; continue; }
+      // stepping out of a vehicle or spawning: start low and rise
+      if (v.wasHidden) {
+        v.wasHidden = false;
+        if (s.isPlayer && !s.vehicle && s.state === 'alive') {
+          // Reappear mid-stride after a camera switch or a tight doorway.
+          v.proneK = s.prone ? 1 : 0;
+          v.crouchK = s.crouch ? 1 : 0;
+          v.moveK = Math.min(1,s.gait.speed/(s.prone?1.2:3.4));
+        } else if (s.state === 'alive') v.crouchK = 1;
+      }
+      // Follow the carrier's final transform after player integration.
+      const carrier=s.draggedBy;
+      const poseDt=seek?.5:dt;
+      v.lifted=damp(v.lifted,carrier?.carrying?1:0,13,poseDt);
+      if(carrier?.carrying){
+        v.root.position.copy(carrier.pos);
+        v.root.position.y+=(carrier.crouch?.92:1.32)-.23*(1-v.lifted)
+          +Math.sin(carrier.walkPhase*2)*.018*Math.min(1,carrier.gait.speed/3);
+        v.root.rotation.y=carrier.yaw+Math.PI/2;
+        v.root.rotation.z=-.092*v.lifted;
+        v.root.translateX(-.103);
+      } else if(carrier){
+        v.root.rotation.y=Math.atan2(carrier.pos.x-s.pos.x,carrier.pos.z-s.pos.z)+(s.id%2?0:Math.PI);
+      }
+      const d2 = (s.pos.x - cx) ** 2 + (s.pos.z - cz) ** 2;
+      const far = d2 > m.scale.drawRange * m.scale.drawRange;
+      // Keep the front ranks articulated. Stagger changes across a formation
+      // as the camera moves, preserving riders and paired interactions.
+      const priority=s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s);
+      const packed=15.5+(s.id%7)*.42;
+      const range=(m.scale.rigRange-(priority?0:this.density)*Math.max(0,m.scale.rigRange-packed))*this.lodScale
+        +(v.rig?.root.visible?1.1:0);
+      const near = d2 < range*range || !!s.vehicle && d2 < 22*22;
+      if (v.rig) v.rig.root.visible = near;
+      v.body.visible = !near;
+      const knocked = s.state === 'alive' && s.knockdownT > 0;
+      const down = s.state !== 'alive' || knocked;
+      // Fall quickly on impact, then finish standing up as control returns.
+      v.lie = knocked
+        ? Math.min(damp(v.lie, 1, 14, dt), smoothstep(0, 0.32, s.knockdownT))
+        : damp(v.lie, down ? 1 : 0, down ? 7 : 5, dt);
+      v.proneK = damp(v.proneK, s.prone && !down ? 1 : 0, 6, dt);
+      if (far && !down && v.lie < 0.01) { v.root.visible=false; continue; }
+      v.crouchK = damp(v.crouchK, (bike || s.crouch) && !down ? 1 : 0, 10, dt);
+      const actual=s.gait.active?s.gait.speed:s.speed;
+      v.moveK = damp(v.moveK, down || s.vehicle ? 0 : Math.min(1, actual / (s.prone?1.2:3.4)), 13, dt);
+      v.kick = film ? Math.max(0,1-(film.time-s.lastShotT)*14) : Math.max(0, v.kick - dt * 14);
+      if(seek){
+        v.lie=down?1:0;v.proneK=s.prone&&!down?1:0;v.crouchK=(bike||s.crouch)&&!down?1:0;
+        v.moveK=down?0:Math.min(1,s.speed/4);
+      }
+      const ck = v.crouchK, lie = v.lie;
+      const pk = v.proneK * (1 - lie);
+      // prone: tip forward onto the chest (downed soldiers fall onto their back instead); leaning rolls the body
+      v.body.rotation.x = lie * (Math.PI / 2 - 0.08) - pk * (Math.PI / 2 - 0.12);
+      v.body.rotation.z = -s.lean * 0.22 * (1 - lie);
+      v.body.position.y = s.vehicle && !down ? (bike && !s.seat ? .565 : .5) - v.pelvisY :
+        -0.34 * ck * (1 - lie) + lie * 0.16 + pk * 0.2;
+      // The distant standing arm mesh carries field equipment. Keep it stowed aboard.
+      v.arms.visible = !s.vehicle;
+      v.body.position.z = pk * 0.7;
+      if (s.state === 'dead' && s.deadT > 6) v.root.position.y -= (s.deadT - 6) * 0.25;
+      if (near) {
+        if (!v.rig) { v.rig = WOODLAND && CLASS_CHARACTER[s.cls] ? new CharacterRig(s, v.look) : new SoldierRig(s, v.look); v.root.add(v.rig.root); this.batch?.adopt(v.rig.root); }
+        if (v.rig instanceof CharacterRig) {
+          const radius = heroRange + (v.rig.detail ? .75 : -.75);
+          v.rig.setLod(d2 < radius * radius || s.isPlayer ? 0 : 1);
+        }
+        const I = this.rigIn;
+        I.medium=v.rig instanceof CharacterRig && !v.rig.detail;
+        I.patient=this.reviving.get(s);
+        I.using=s.isPlayer && this.playerUsing;
+        I.seated=v.mount.seated;
+        this.groundY=s.pos.y;
+        v.poseElapsed+=poseDt;
+        // Pause only settled mid-distance idles between samples. Feet in
+        // motion, turns and all interactions still solve at draw rate.
+        if (I.medium && !priority && !down && !s.airborne && !s.swimming && !s.climbing
+          && v.lie<.01 && v.proneK<.01 && v.crouchK<.01
+          && v.rig.support[0].planted && v.rig.support[1].planted
+          && v.moveK<.01 && actual<.01 && s.gait.mode==='idle' && v.kick===0 && s.reloadT<=0
+          && v.poseElapsed < 1/24) {
+          this.soles.add(v.rig,d2);
+          continue;
+        }
+        I.dt = v.poseElapsed; I.t = film?.time ?? m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
+        v.poseElapsed=0;
+        v.rig.update(s, I);
+        if (!s.vehicle) this.soles.add(v.rig,d2);
+        continue;
+      }
+      // Sample the distant silhouette at 18 Hz and interpolate at draw rate.
+      if (seek || this.t>=v.distantTime || this.t<v.distantTime-.09) {
+        v.distantTime=this.t+1/18;
+        const phase=-Math.cos(s.walkPhase)*v.moveK*(s.sprinting?.78:.55);
+        v.swing=phase*(s.gait.active?s.gait.forward:1);
+        v.side=phase*s.gait.lateral;
+      }
+      const sw=v.swing;
+      v.legL.rotation.x=damp(v.legL.rotation.x,s.vehicle?1.22:sw+ck*1.05-lie*.15,32,poseDt);
+      v.legR.rotation.x=damp(v.legR.rotation.x,s.vehicle?1.22:-sw-ck*.55+lie*.15,32,poseDt);
+      v.legL.rotation.z=damp(v.legL.rotation.z,v.side,32,poseDt);
+      v.legR.rotation.z=-v.legL.rotation.z;
+      v.torso.rotation.x = -(0.14 * ck + (s.sprinting ? 0.24 : 0) + Math.abs(sw) * 0.04) * (1 - lie);
+      v.torso.position.y = v.pelvisY + Math.abs(Math.cos(s.walkPhase)) * 0.03 * v.moveK;
+      const sprint = s.sprinting && !down ? 1 : 0;
+      v.arms.rotation.x = down ? -0.9 * lie : pk > 0.5 ? Math.PI / 2 - 0.2 + s.pitch : s.climbing ? 1.2 + Math.sin(s.pos.y * 4) * 0.3 : s.pitch * (1 - sprint) - sprint * 0.55 + v.kick * 0.04 - v.torso.rotation.x;
+      v.arms.rotation.y = sprint * 0.5 + (down ? 0.6 * lie : 0);
+      v.arms.position.z = v.kick * 0.03;
+      if (down && s.state === 'down') v.torso.rotation.z = Math.sin(this.t * 3 + s.id) * 0.04;
+      else v.torso.rotation.z=0;
+    }
+    this.soles.finish();
     for (let i = 0; i < this.nades.length; i++) {
       const g = film?null:m.grenades[i], n = this.nades[i];
       n.visible = !!g;

@@ -183,6 +183,9 @@ export class MotorPool {
   stop(){
     if(!this.active)return;
     this.active=this.arch.visible=false;
+    this.walker.actor.soldier.vehicle=null;
+    this.walker.actor.soldier.seat=-1;
+    this.model.v.seats[0]=null;
     this.walker.visible=true;
     this.walker.teleport(43,-7,-Math.PI/2);
     this.walker.poseFirst(this.first);
@@ -208,6 +211,7 @@ export class MotorPool {
     }
     root.position.set(p.x,4,p.z);
     root.rotation.y=v.yaw;
+    this.walker.actor.drive(dt,v,root.position);
     for(const wheel of wheels)wheel.rotation.set(-v.wheelSpin,wheel.position.z<0?v.steer*.32:0,0,'YXZ');
     const s=Math.sin(v.yaw),c=Math.cos(v.yaw),back=v.spec.cam[0];
     cam.position.set(p.x+s*back,4+v.spec.cam[1]+2.1,p.z+c*back);

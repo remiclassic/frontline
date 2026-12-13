@@ -126,7 +126,11 @@ they look, sound and feel with a real mouse, keyboard and screen.
 - [ ] SQUADS dialog: rename, change purpose and leader, move a soldier between squads, create a squad.
 
 ### Construction and logistics
-- [ ] B near an outpost opens the build menu; the green/red placement preview matches where building is allowed.
+- [ ] In Forward camps & defenses, enter and exit the truck. Preview with B and cancel. The truck keeps all its supplies.
+- [ ] Confirm on a solid outline. The camp gets 150 supplies. F in Build unloads the remaining cargo. B opens and closes Build on foot.
+- [ ] Move and rotate a wall into a blocked site. The dashed preview explains the issue and confirming costs nothing.
+- [ ] Place a wall and a Ward turret on clear ground. Stay close until the Ward reads Guarding and its range appears on the map.
+- [ ] Repeat the drill with the touch controls. Unload, the eight structure tiles, Rotate, Place and Back are reachable.
 - [ ] A structure rises while soldiers work on it; repair tool repairs it; hold U takes it down with a refund.
 - [ ] Spawn shelter appears as a deploy point; medical station heals; repair station repairs vehicles.
 

@@ -82,7 +82,7 @@ describe('construction and the two resources', () => {
     const f = outpost(m); f.supplies = 600; f.ammo = 100;
     for (const s of m.soldiers) if (!s.isPlayer) { s.state = 'dead'; s.respawnT = 1e9; }
     const put = (k: any, dx: number, dz: number) => { expect(m.placeStructure(p, k, f.x + dx, f.z + dz, 0)).toBe(''); const st = m.built[m.built.length - 1]; st.progress = 1; (m as any).updateStructures(0.01); expect(st.done).toBe(true); return st; };
-    const crate = put('crate', 12, 0), med = put('medstation', -12, 0), rep = put('repair', 0, 14), sh = put('shelter', 0, -16);
+    const crate = put('crate', 12, 0), med = put('medstation', -12, 0), rep = put('repair', 0, 14), sh = put('shelter', 0, -12);
     const tick = () => (m as any).structureTick();
     // crate: fills from the outpost, then resupplies
     tick(); expect(crate.ammo).toBe(10); expect(f.ammo).toBe(90);
@@ -154,6 +154,7 @@ describe('construction and the two resources', () => {
     const f = outpost(m);
     f.supplies = 300;
     const x = f.x + 14, z = f.z;
+    const campCells = m.nav.dynamicCount();
     expect(m.nav.isBlocked(x, z)).toBe(false);
     const v0 = m.nav.version;
     expect(m.placeStructure(p, 'barrier', x, z, Math.PI / 2)).toBe('');
@@ -164,10 +165,10 @@ describe('construction and the two resources', () => {
     for (let i = 0; i < path.length; i += 2) expect(m.nav.isBlocked(path[i], path[i + 1])).toBe(false);
     m.removeStructure(m.built[0]);
     expect(m.nav.isBlocked(x, z)).toBe(false);
-    expect(m.nav.dynamicCount()).toBe(0);
+    expect(m.nav.dynamicCount()).toBe(campCells);
     // a new battle on the same battlefield starts with nothing built
     expect(m.placeStructure(p, 'barrier', x, z, 0)).toBe('');
-    expect(m.nav.dynamicCount()).toBeGreaterThan(0);
+    expect(m.nav.dynamicCount()).toBeGreaterThan(campCells);
     const m2 = match(w, { teamSize: 6 });
     expect(m2.nav.dynamicCount()).toBe(0); expect(m2.nav.isBlocked(x, z)).toBe(false);
     cleanup(w, m2);

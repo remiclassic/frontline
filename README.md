@@ -75,6 +75,41 @@ The [hunt guide](docs/hunts/README.md) includes gameplay captures, controls, fie
   **Save PNG** exports the view. The replay stays in memory until you leave the battle and samples older footage
   less frequently in long matches. **Watch map replay** gives the original tactical overview.
 
+### Riding with your squad
+
+Try **Training → Vehicles → Ride with your squad**. The Mule carries six riders, with two seats in the cab
+and four on the rear benches. Set your squad to **Follow** and stop near them to let them board.
+
+- Tap **Seat** (**X**) to change seats, **Camera** (**C**) to look around from your seat and **Exit** (**E**) to get out.
+- In the Warden, Bastion and Heron, use **Gunner** and **Drive** (**X**) to swap roles while stopped.
+  The driver can operate the turret whenever the gunner seat is empty.
+
+![A squad riding in the Mule during vehicle training](docs/vehicle-crew.jpg)
+
+### Forward camps and defenses
+
+A forward camp (**OP** on the map) lets teammates restock and, in battles with respawns, deploy closer to an objective.
+Try **Training → Forward camps & defenses** to practise with a truck already parked outside HQ.
+
+1. Choose a battle with supply trucks. Find one on the map (**M**), enter with **E** and drive at least 90 m from HQ.
+   Stop, exit and stay within 25 m of the truck. Leave 80 m between friendly camps.
+2. Face open ground and press **B** to preview the camp. Move or turn until the outline is solid.
+   Left-click to transfer 150 supplies into the new camp. Right-click cancels without spending anything.
+3. Press **F** in Build to unload the remaining cargo. For later deliveries, stop within 30 m of the camp and press **B** as the driver.
+   Trucks refill at HQ. Keep 10 supplies for each deployment. Nearby enemies can block the spawn.
+4. Press **B** on foot within 60 m of the camp. Choose a sandbag wall (**1**), barrier (**2**), lookout tower (**5**) or Ward turret (**8**).
+   Step clear of the tent, rotate with **R** and left-click to place. Stay within 7 m to help finish construction.
+   Engineers build faster and repair nearby structures. Close Build with **B** and hold **U** beside a structure to recover part of its cost.
+
+Each camp supports one **Ward turret** for 65 supplies. When its status reads **Guarding**, it automatically responds to visible enemies
+on foot within 45 m. Each pulse uses one unit of ammo from the camp or its crates. The Ward needs a standing camp and at least half health.
+A lookout tower reports enemies on the map.
+
+On touch, tap **Build**, choose a tile and use **Rotate**, **Place** or **Back**. Tap **Unload** in Build to restock.
+On a controller, D-pad down toggles Build, left and right cycle plans, **X** rotates, **RT** places, **LT** goes back and **RB** unloads.
+
+![The completed training camp with its supply truck, tent, sandbag wall and Ward turret. The Build menu shows the Ward is guarding.](docs/forward-camp.jpg)
+
 ### Campaigns
 
 - **Legendary Operations → Tidewatch · The Pearl Sound** starts aboard a floating headquarters.

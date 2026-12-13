@@ -312,7 +312,8 @@ export const SPOT_LIFE = { infantry: 14, vehicle: 25, outpost: 60, ping: 30 };
 export const RALLY_USES = 8;
 export const RALLY_COOLDOWN = 45;
 /** Things a team can build around an outpost. Costs are construction supplies; `time` is seconds of work by one soldier. */
-export type StructKind = 'wall' | 'barrier' | 'crate' | 'medstation' | 'tower' | 'repair' | 'shelter';
+export type StructKind = 'wall' | 'barrier' | 'crate' | 'medstation' | 'tower' | 'repair' | 'shelter' | 'turret';
+export const WARD = { range: 45, height: 2.3, damage: 16 };
 export interface StructDef { id: StructKind; name: string; desc: string; cost: number; time: number; hp: number; limit: number; hx: number; hz: number; h: number; reach: number; }
 export const STRUCTS: Record<StructKind, StructDef> = {
   wall: { id: 'wall', name: 'Sandbag wall', desc: 'Chest-high cover, four metres long.', cost: 15, time: 6, hp: 260, limit: 8, hx: 2.0, hz: 0.42, h: 1.1, reach: 3.2 },
@@ -322,10 +323,12 @@ export const STRUCTS: Record<StructKind, StructDef> = {
   tower: { id: 'tower', name: 'Observation tower', desc: 'Its lookout reports enemies seen within 130 metres.', cost: 70, time: 14, hp: 340, limit: 2, hx: 0.9, hz: 0.9, h: 5.2, reach: 3.6 },
   repair: { id: 'repair', name: 'Vehicle repair station', desc: 'Repairs friendly vehicles parked beside it.', cost: 80, time: 14, hp: 380, limit: 1, hx: 1.3, hz: 1.0, h: 1.6, reach: 4 },
   shelter: { id: 'shelter', name: 'Spawn shelter', desc: 'A second place to deploy near the outpost.', cost: 60, time: 12, hp: 320, limit: 1, hx: 1.6, hz: 1.5, h: 2.0, reach: 4.4 },
+  turret: { id: 'turret', name: 'Ward turret', desc: `Guards ${WARD.range} m automatically. Uses 1 ammo per pulse.`, cost: 65, time: 12, hp: 240, limit: 1, hx: 0.85, hz: 0.85, h: WARD.height, reach: 3.6 },
 };
 export const STRUCT_IDS = Object.keys(STRUCTS) as StructKind[];
 export const BUILD = { radius: 60, refund: 0.5, max: 16, truckAmmo: 200, fobAmmo: 400, crateAmmo: 60, selfWork: 0.35, reserve: 70 };
 export const FOB_COST = 150;
+export const FOB_HP = 600;
 export const FOB_MAX_SUPPLY = 600;
 export const FOB_SPAWN_COST = 10;
 export const FOB_MAX = 2;

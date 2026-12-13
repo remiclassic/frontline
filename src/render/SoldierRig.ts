@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
 import { FootPlacement } from './FootPlacement';
 import { InteractionPose } from './InteractionPose';
+import { seatLayout } from './SeatLayout';
 import { TEAMS, type ClassId, type TeamDef } from '../config';
 import { GeoAcc, sharedMat } from '../world/Geo';
 import { cosmetic, type Look } from '../core/Career';
@@ -282,6 +283,7 @@ export class SoldierRig {
   protected liftK = 0;
   protected swimK = 0;
   protected saddleK = 0;
+  protected cabinLean = 0;
   private swimPhase = 0;
   private greeting = 0;
   private gestureTarget = new THREE.Vector3();
@@ -326,15 +328,18 @@ export class SoldierRig {
 
   update(s: Soldier, I: RigInput) {
     const { dt, t } = I;
-    const down = s.state !== 'alive' || s.knockdownT > 0, lie = I.lie, pk = I.prone * (1 - lie), ck = I.crouch * (1 - lie) * (1 - pk), mv = I.move;
-    const seated=!!s.vehicle&&!down;
-    const mount=down ? 0 : I.seated ?? (seated ? 1 : 0);
+    const down = s.state !== 'alive' || s.knockdownT > 0;
+    const seated=!!s.vehicle && s.state!=='dead';
+    const mount=s.state==='dead' ? 0 : I.seated ?? (seated ? 1 : 0);
+    const gunner=s.vehicle && s.seat===1 && seatLayout(s.vehicle,s.seat)?.gunner;
+    // A casualty folds over the bench during transport, then lies flat again on discharge.
+    const lie=I.lie*(1-mount), pk=I.prone*(1-lie)*(1-mount), ck=I.crouch*(1-lie)*(1-pk), mv=I.move;
     const bike = s.vehicle?.variant === 'sidecar';
     const quad = s.vehicle?.type === 'atv' && !bike;
     const gait = s.gait;
     this.liftK=damp(this.liftK,s.dragging&&s.carrying&&!down?1:0,12,dt);
     this.swimK=damp(this.swimK,s.swimming&&!down&&!s.vehicle?1:0,11,dt);
-    this.saddleK=damp(this.saddleK,mount,20,dt);
+    this.saddleK=mount===1 ? 1 : damp(this.saddleK,mount,20,dt);
     this.swimPhase=s.gait.active?s.gait.strokePhase:this.swimPhase+dt*(2.2+mv*2.6);
     const greet=s.gestureUntil>t&&!down&&!s.vehicle&&!s.swimming&&!s.climbing&&!s.dragging;
     this.greeting=damp(this.greeting,greet?1:0,s.gesture==='tag'?35:15,dt);
@@ -446,8 +451,12 @@ export class SoldierRig {
           if (seated) {
             if (bike && !s.seat) board.set(side*(.32+(shape?.hip ?? .1)*.35),.041,-.173);
             else if (quad) board.set(side*.42,.03,-.2);
-            else if (s.vehicle?.type === 'boat' && s.seat>0) board.set(side*.135,.2,-.408);
-            else board.set(side*.13, bike?.155:.048, bike?-.39:-.415);
+            else {
+              // Lower legs hang from the seat edge. Shorter riders lift their
+              // heels rather than stretching the shin to touch the floor.
+              const soleY=Math.max(.035,.5-calf-ANKLE);
+              board.set(side*((shape?.hip??.1)+.035),bike?.155:soleY,-thigh-.012);
+            }
           }
           const u = smoothstep(i?.09:0,i?1:.91,mount);
           f.lerp(board,u);
@@ -512,7 +521,11 @@ export class SoldierRig {
       this.spine.rotation.x += (shape.tilt*(1-mv) - (spring-1)*(.09*sk+.045*ck))*free;
       this.spine.rotation.z += (.035-weight)*turning*Math.sign(dy)*free;
     }
-    if(seated)this.spine.rotation.x=s.seat===0?-.19:-.04;
+    if(seated){
+      const lean=down?-.48:gunner?-.22:Math.min(-this.cabinLean,s.seat===0?-.17:-.045);
+      this.spine.rotation.x=lerp(this.spine.rotation.x,lean+breath*.55,mount);
+      this.spine.rotation.y*=1-mount;
+    }
     if (s.state === 'down') this.spine.rotation.z += Math.sin(t*2.6+s.id)*.05;
     const bodyPitch = hx + this.spine.rotation.x;
 
@@ -644,14 +657,10 @@ export class SoldierRig {
       if (s.state === 'down') _t2.y += Math.sin(t * 2.6 + s.id) * 0.03; else _t2.set(0.44, 0.2, faceDown ? -0.14 : 0.1);
       Lh.lerp(_t, lie); R.lerp(_t2, lie);
     }
-    g.visible=!seated&&!s.swimming&&this.liftK<0.45&&!s.draggedBy&&lie<.5;
-    if(seated){
-      const driving=s.seat===0;
-      for(let i=0;i<2;i++){
-        const x=(i?1:-1)*(driving?0.24:0.19);
-        this.hand[i].lerp(_t.set(x,driving?0.29:0.045,driving?-0.55:-0.33),this.saddleK);
-      }
-    } else if (this.swimK>0.01) {
+    g.visible=!seated&&mount<.08&&!s.swimming&&this.liftK<0.45&&!s.draggedBy&&lie<.5;
+    if(seated && down){
+      for(let i=0;i<2;i++) this.hand[i].lerp(_t.set(i?.16:-.16,.04,-.25),mount);
+    } else if (!seated && this.swimK>0.01) {
       const stroke=this.swimPhase+s.id;
       if(!grounded){
         this.hips.rotation.x -= 0.43*this.swimK;
@@ -680,6 +689,12 @@ export class SoldierRig {
     // ---- head: follows the aim, glances around when calm
     const look = (1 - rd) * Math.sin(t * 0.6 + s.id * 1.7) * (seated ? .067 : .5) * (1 - flat)*(1-this.air)*(1-dodge);
     _e.set((s.pitch - bodyPitch) * (1 - lie) * 0.85 + pk * 0.25 - this.reviveK * 0.2, look - this.spine.rotation.y - this.hips.rotation.y, 0);
+    if (seated) {
+      const steer=s.vehicle!.steer??0;
+      const gaze=gunner ? s.vehicle!.turretPitch : 0;
+      _e.x=lerp(_e.x,down?-.27:clamp(gaze-bodyPitch,-.42,.56),mount);
+      _e.y+=mount*(s.seat===0?steer*.14:gunner||down?0:.14*Math.sin(t*.75+s.id));
+    }
     this.head.quaternion.setFromEuler(_e);
     if(bank)this.head.rotateZ(bank*.235);
     if(faceDown&&lie>0)this.head.rotateY(lie*((s.id&2)?-.98:.98));

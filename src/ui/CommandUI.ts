@@ -7,7 +7,7 @@ import { compState, COMP_NAME, type Vehicle } from '../sim/Vehicle';
 import type { CmdOrder } from '../sim/Commander';
 import { POST_SPEEDS } from '../sim/FieldCommand';
 import './fieldCommand.css';
-import { BUILD, FOB_MAX_SUPPLY, CLASSES, TEAMS, SQUAD_KINDS, MAX_SQUADS, MODES, type SquadKind } from '../config';
+import { BUILD, FOB_HP, FOB_MAX_SUPPLY, CLASSES, TEAMS, SQUAD_KINDS, MAX_SQUADS, MODES, type SquadKind } from '../config';
 import { AI_STATE_NAMES } from '../sim/AI';
 import { MapView, FILTER_NAMES, LEGEND, MARK_GLYPH, COL, type MapHit } from './MapView';
 
@@ -386,7 +386,7 @@ export class CommandUI {
       const st = !v.alive ? `Destroyed · back in ${fmt(v.respawnT)}` : v.occupied ? `In the field · ${v.driver ? (v.driver.isPlayer ? 'you' : esc(v.driver.name)) : 'passengers'}` : Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) < 12 ? 'Ready at base' : 'Left empty at ' + m.gridRef(v.pos.x, v.pos.z);
       return `<button class="row veh ${this.selVehicle === v ? 'sel' : ''}" data-cmd="sel-veh" data-v="${i}" ${v.alive && v.type !== 'truck' && !(v.driver && !v.driver.ai) ? '' : 'disabled'}><b>${esc(v.spec.name)}</b><i>${st}${v.alive ? ' · ' + Math.round((v.hp / v.spec.hp) * 100) + '%' : ''}${v.type === 'truck' && v.alive ? ` · ${Math.round(v.cargo)} build, ${Math.round(v.ammoCargo)} ammo` : ''}${v.alive && v.occupied ? ' · ' + (v.passengers + (v.driver ? 1 : 0)) + '/' + v.seats.length + ' aboard' : ''}${v.alive && compState(v.mob) !== 'ok' ? ' · mobility ' + COMP_NAME[compState(v.mob)] : ''}${v.alive && compState(v.eqp) !== 'ok' ? ' · ' + (v.spec.gun ? 'weapon ' : 'equipment ') + COMP_NAME[compState(v.eqp)] : ''}</i></button>`;
     }).join('') || '<p class="dim">Vehicles are switched off for this battle.</p>';
-    const fobs = m.fobs.filter((f) => f.team === t).map((f) => `<div class="row"><b class="friend">OP</b><span>${m.gridRef(f.x, f.z)}</span><i>${esc(m.supplyLabel(f).toLowerCase())} · ${Math.round(f.hp)}% intact</i><button class="chip" data-cmd="show" data-x="${f.x}" data-z="${f.z}">Show</button></div>`).join('') || '<p class="dim">No outposts yet. Right-click the map to send a supply truck to build one.</p>';
+    const fobs = m.fobs.filter((f) => f.team === t).map((f) => `<div class="row"><b class="friend">OP</b><span>${m.gridRef(f.x, f.z)}</span><i>${esc(m.supplyLabel(f).toLowerCase())} · ${Math.round(f.hp / FOB_HP * 100)}% intact</i><button class="chip" data-cmd="show" data-x="${f.x}" data-z="${f.z}">Show</button></div>`).join('') || '<p class="dim">No outposts yet. Right-click the map to send a supply truck to build one.</p>';
     const waiting = m.teams[t].filter((s) => s.state === 'dead' && !s.isPlayer && s.spawnCount > 0), next = waiting.length ? Math.min(...waiting.map((s) => s.respawnT)) : 0;
     const rein = !m.battle.respawn ? '<p class="dim">No reinforcements in this battle: every loss is final.</p>' : `<div class="row"><span>${waiting.length} soldier${waiting.length === 1 ? '' : 's'} waiting to deploy</span><i>${waiting.length ? 'next in ' + Math.max(0, Math.ceil(next)) + ' s' : 'everyone is in the field'}</i></div><div class="row"><span>${m.teams[t].filter((s) => s.state === 'down').length} down, waiting for a medic</span></div>`;
     const ev = m.points().map((p) => `<div class="row"><b class="amber">◇</b><span>${esc(p.label)}</span><i>${m.gridRef(p.x, p.z)}</i><button class="chip" data-cmd="show" data-x="${p.x}" data-z="${p.z}">Show</button></div>`).join('') || '<p class="dim">Nothing special is happening.</p>';
@@ -408,7 +408,7 @@ export class CommandUI {
         return '<div class="row"><span>'+m.gridRef(f.x,f.z)+' · '+Math.floor(f.supplies)+' build · '+Math.floor(f.ammo)+' stock</span><button class="chip" data-cmd="courier" data-v="'+f.id+'" '+(label||remaining||cmd.favour<40?'disabled':'')+'>'+(label||'Courier · 40')+'</button></div>';
       }).join('')}`;
     const active = cmd.unitOrders.map(o => `<div class="row"><span>${esc(o.unit)} · ${esc(o.text)}</span><i>${esc(o.note || STATE_NAME[o.state])}</i><button class="chip" data-cmd="cancel" data-v="${o.id}">Cancel</button></div>`).join('');
-    setHTML($('cmdRight'), `${support}${active}<h3>Objectives</h3>${objs}<h3>Vehicles</h3>${vehs}<h3>Outposts and supply</h3>${fobs}<h3>Reinforcements</h3>${rein}<h3>Events</h3>${ev}<h3>Reports</h3>${reports}<h3>Order history</h3>${hist}`);
+    setHTML($('cmdRight'), `${support}${active}<h3>Objectives</h3>${objs}<h3>Vehicles</h3>${vehs}<h3>Forward camps and supply</h3>${fobs}<h3>Reinforcements</h3>${rein}<h3>Events</h3>${ev}<h3>Reports</h3>${reports}<h3>Order history</h3>${hist}`);
     if (this.manage && this.game.ui.modalOpen) this.renderManage(true);
   }
 

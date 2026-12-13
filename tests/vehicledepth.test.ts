@@ -66,13 +66,16 @@ describe('vehicle depth', () => {
     seed(14); const w = world('valley'), m = match(w, { teamSize: 6 }), p = m.player;
     for (const s of m.soldiers) { if (s.ai) s.ai.passive = true; if (s.state !== 'alive') m.spawn(s, 'hq'); }
     const v = m.vehicles.find((q) => q.type === 'apc' && q.home.team === p.team)!;
-    expect(v.seatRole(0)).toBe('Driver and gunner'); expect(v.seatRole(1)).toBe('Passenger');
+    expect(v.seatRole(0)).toBe('Driver and gunner'); expect(v.seatRole(1)).toBe('Gunner');
     expect(m.vehicles.find((q) => q.type === 'heli')!.seatRole(0)).toBe('Pilot');
     m.enterVehicle(p, v);
     const mates = m.teams[p.team].filter((s) => !s.isPlayer).slice(0, 2);
     for (const s of mates) expect(m.enterVehicle(s, v)).toBe(true);
     expect(v.passengers).toBe(2);
+    expect(v.seatRole(0)).toBe('Driver');
+    expect(v.operator).toBe(mates[0]);
     expect(m.dismountPassengers(v)).toBe(2);
+    expect(v.operator).toBe(p);
     expect(v.passengers).toBe(0); expect(mates.every((s) => !s.vehicle)).toBe(true); expect(p.vehicle).toBe(v);
     expect(m.enterVehicle(mates[0], v)).toBe(false); // asked to stay out for a moment
     m.time += 16;

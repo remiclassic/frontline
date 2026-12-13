@@ -16,6 +16,8 @@ import { pickLayer } from './world/Layers';
 import * as THREE from 'three/webgpu';
 import { DRILLS, DRILL_IDS, drillById, TrainingProgress, DrillRun, type Drill } from './core/Training';
 import { Settings } from './core/Settings';
+import { stageCampDrill } from './sim/CampDrill';
+import { leaveRideDrill, stageRideDrill } from './sim/RideDrill';
 import { Input } from './core/Input';
 import { clamp, damp, distToSegment } from './core/math';
 import { factionPair } from './sim/Factions';
@@ -135,7 +137,7 @@ export class Game {
   private trainMap = 'valley';
   private pendingDrill = '';
   private drillNextT = 0;
-  private dr = { x: 0, z: 0, dist: 0, yaw: 0, turn: 0, flown: false, firstOrder: '', fobs: new Map<object, number>() };
+  private dr = { x: 0, z: 0, dist: 0, yaw: 0, turn: 0, flown: false, firstOrder: '' };
   /** the custom battle being edited in the menu (persisted) */
   battle: BattleConfig = loadBattle();
   /** the configuration of the running match */
@@ -465,6 +467,10 @@ export class Game {
     if ((d.map ?? 'valley') !== this.trainMap || (d.transport??'standard')!==(this.active.transport??'standard')) { this.startTraining(d.id); return; }
     const p = m.player;
     if (p.dragging) m.dropCasualty(p);
+    if (this.drill?.drill.id === 'riders' || d.id === 'riders') {
+      leaveRideDrill(m);
+      if (this.pc) this.pc.cockpit = false;
+    }
     this.drill = new DrillRun(d, this.trainProg);
     this.drillNextT = 0;
     if (p.vehicle) m.exitVehicle(p);
@@ -496,7 +502,9 @@ export class Game {
     }
     if (d.id === 'crew') { const v = m.vehicles.find((q) => q.alive && q.type === 'rover' && q.home.team === p.team); if (v) { v.hp = v.spec.hp * 0.2; const hq = HQ[p.team]; if (Math.hypot(v.pos.x - hq.x, v.pos.z - hq.z) < 115) { const ax = v.pos.x - hq.x, az = v.pos.z - hq.z, l = Math.hypot(ax, az) || 1; const x = hq.x + ax / l * 125, z = hq.z + az / l * 125; if (!m.nav.isBlocked(x, z)) { v.pos.x = x; v.pos.z = z; v.pos.y = m.terrain.heightAt(x, z); } } } }
     if (d.id === 'engineer') { const v = m.vehicles.find((q) => q.alive && q.type === 'rover' && q.home.team === p.team); if (v) v.hp = v.spec.hp * 0.45; }
-    this.dr = { x: p.pos.x, z: p.pos.z, dist: 0, yaw: 0, turn: 0, flown: false, firstOrder: '', fobs: new Map() };
+    this.dr = { x: p.pos.x, z: p.pos.z, dist: 0, yaw: 0, turn: 0, flown: false, firstOrder: '' };
+    this.pc?.build.close();
+    if (d.id === 'outposts') stageCampDrill(m);
     this.drillTravel();
     this.ui.toast(d.title, 'Drill started', 'f');
   }
@@ -510,6 +518,15 @@ export class Game {
     const hq = m.spawnPoints(p.team)[0];
     let x = hq.x, z = hq.z, face: { x: number; z: number } | null = null;
     const veh = (type: string) => m.vehicles.find((q) => q.alive && q.type === type && q.home.team === p.team && !q.occupied);
+    if (d.id === 'riders') {
+      const truck = stageRideDrill(m);
+      if (!truck) return;
+      this.pc.cockpit = false;
+      this.pc.yaw = truck.yaw - 1.28;
+      this.pc.pitch = -.16;
+      this.dr.x = truck.pos.x; this.dr.z = truck.pos.z; this.dr.dist = 0;
+      return;
+    }
     if (d.transport) {
       const ride=m.vehicles.find(q=>q.variant===d.transport && q.team===p.team && q.alive);
       if (!ride) return;
@@ -599,7 +616,13 @@ export class Game {
     const step = Math.hypot(p.pos.x - this.dr.x, p.pos.z - this.dr.z);
     if (step < 30) this.dr.dist += step;
     this.dr.x = p.pos.x; this.dr.z = p.pos.z;
-    if (run.drill.transport && v && v.variant===run.drill.transport && v.driver===p) {
+    if (id === 'riders') {
+      if (v?.type === 'truck' && p.seat >= 2) {
+        f('rearSeat');
+        if (pc.cockpit) f('riderView');
+      }
+      if (!v && p.state === 'alive' && run.has('riderView')) f('rideExit');
+    } else if (run.drill.transport && v && v.variant===run.drill.transport && v.driver===p) {
       if (!run.has('pilot')) f('pilot');
       if (v.afloat) this.dr.flown=true;
       if (v.variant==='train' ? v.delivered : v.variant==='recovery' ? v.tow && v.tow.hp>v.tow.spec.hp*0.75 :
@@ -645,9 +668,7 @@ export class Game {
     else if (id === 'recon') { if (pc.scoped && p.slot.def.kind === 'optic') f('optic'); }
     else if (id === 'marksman') { if (pc.scoped) f('scope'); }
     else if (id === 'crew') { if (v) { f('enter'); if (v.hp > v.spec.hp * 0.5) f('crewFix'); } }
-    else if (id === 'outposts') {
-      for (const fb of m.fobs) { if (fb.team !== p.team) continue; const was = this.dr.fobs.get(fb); if (was !== undefined && fb.supplies > was + 1) f('supply'); this.dr.fobs.set(fb, fb.supplies); }
-    } else if (id === 'driving') {
+    else if (id === 'driving') {
       if (v && v.driver === p && v.spec.move === 'ground') { if (!run.has('enter')) { f('enter'); this.dr.dist = 0; } if (this.dr.dist > 100) f('drive'); if (pc.cockpit) f('seat'); }
       else if (!v && run.has('drive')) f('exit');
     } else if (id === 'helicopter') {
@@ -691,7 +712,10 @@ export class Game {
     m.ev.on('sandbagAdd', () => f('sandbag'));
     m.ev.on('ammoAdd', () => f('ammoBox'));
     m.ev.on('resupply', () => f('resupply'));
-    m.ev.on('fobAdd', () => f('fob'));
+    m.ev.on('fobAdd', site => { if (site.team === p.team) f('fob'); });
+    m.ev.on('suppliesDelivered', e => { if (e.s === p) f('supply'); });
+    m.ev.on('structAdd', st => { if (st.team === p.team && st.kind === 'wall') f('campWall'); });
+    m.ev.on('structDone', st => { if (st.team === p.team && st.kind === 'turret') f('campWard'); });
     m.ev.on('enterVehicle', (e: { s: Soldier; v: { type: string } }) => { if (e.s === p && e.v.type === 'truck') f('enterTruck'); });
   }
   /** Recommended battle, no questions: straight past the deployment screen into the field as the current class. */
@@ -1271,6 +1295,11 @@ export class Game {
     m.ev.on('notice', (e: { text: string; good: boolean }) => { if (!e.good) a.deny(); this.ui.note(e.text); });
     m.ev.on('vehicleComp', (e: { v: import('./sim/Vehicle').Vehicle; part: string; state: string }) => { if (m.player.vehicle === e.v) this.ui.note(e.state === 'disabled' ? `${e.part === 'mobility' ? 'Mobility' : e.v.spec.gun ? 'Weapon' : 'Equipment'} out of action` : `${e.part === 'mobility' ? 'Mobility' : e.v.spec.gun ? 'Weapon' : 'Equipment'} damaged`); });
     m.ev.on('weatherChange', (w: BattleConfig['weather']) => this.shiftWeather(w));
+    m.ev.on('nightfall',()=>{
+      this.hour=startHour.night;
+      this.wxTime='night';
+      this.shiftWeather(this.wx);
+    });
     m.ev.on('bleed', (s: Soldier) => { if (s.isPlayer) { a.deny(); this.ui.note(s.bandages > 0 ? 'You are bleeding: hold K to bandage' : 'You are bleeding and out of bandages: ask for a medic'); } });
     m.ev.on('bandaged', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by.isPlayer) { a.switchWeapon(); this.ui.note(e.target.isPlayer ? (e.by.isPlayer ? 'Wound dressed' : `${e.by.name} dressed your wound`) : `You dressed ${e.target.name}'s wound`); } });
     m.ev.on('bleedStop', (s: Soldier) => { if (s.isPlayer) this.ui.note('The bleeding has stopped'); });
@@ -1405,13 +1434,18 @@ export class Game {
     }
     if (this.state !== 'paused') {
       const v0 = performance.now();
-      if (m && this.views && !this.cinema) { this.views.update(dt, cam); const b = this.pc?.build; this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err); }
+      if (m && this.views && !this.cinema) {
+        this.views.cockpitRider = this.state === 'playing' && !this.photo && this.pc?.cockpit ? m.player : null;
+        this.views.update(dt, cam);
+        const b = this.pc?.build;
+        this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err);
+      }
       viewMs = performance.now() - v0;
       if(!this.cinema)this.dynProps?.update(dt);
       if(m?.hunt)this.huntSession?.view.update(m.over?0:dt);
       this.access.update(raw, m, this.state === 'playing');
       if (m && this.vm && this.pc) { this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox'); this.vm.update(dt, this.pc, m); }
-      if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody)) this.vm.root.visible = false;
+      if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody || this.pc?.build.open)) this.vm.root.visible = false;
       if(!this.cinema)this.effects.update(dt, cam, m);
     }
     if(this.state==='playing'&&this.settings.data.companions)this.dialogue?.update(this.gr.snowing||this.mapId.startsWith('frost'));

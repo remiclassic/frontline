@@ -43,7 +43,7 @@ const WORDS: [RegExp, string][] = [
   [/\[L\]/g, '[PASSENGERS OUT]'], [/\[X\]/g, '[SWITCH SEAT]'], [/\[U\]/g, '[TAKE DOWN]'], [/\[Space\]/g, '[UP]'], [/\[Ctrl\]/g, '[DOWN]'],
   [/\[LMB\]/g, '[FIRE]'], [/\[RMB\]/g, '[AIM]'], [/\[1-7\]/g, '[tap a row]'], [/W \/ S climb · \[UP\] let go/g, 'Stick climbs · [JUMP] let go'],
   [/Hold Space to climb and Ctrl to descend\. W flies forward, A and D turn\./, 'Hold UP to climb and DOWN to descend. The stick flies and turns.'],
-  [/W and S drive, A and D steer, Space brakes\. X changes seat and E gets out\./, 'The left stick drives and steers, BRAKE brakes. EXIT gets out; SWITCH SEAT is under •••.'],
+  [/W and S drive, A and D steer, Space brakes\. X changes seat and E gets out\./, 'The left stick drives and steers, BRAKE brakes. EXIT gets out; tap SEAT to switch seats.'],
   [/Aim with the mouse and fire the deck gun with the left button\. Press E near a shore to step off\./, 'Drag to aim and hold FIRE for the deck gun. EXIT near a shore to step off.'],
   [/W climbs, S goes down, Space lets go\./, 'The stick climbs and goes down, JUMP lets go.'],
   [/Press E to open or close a door\./, 'Tap USE to open or close a door.'], [/press B outside/, 'tap BUILD (under •••) outside'],
@@ -65,7 +65,11 @@ const drillLabels: Record<string,string> = {
   view:'Tap View to switch to third person', signal:'Use Pack to send a wave, point or cheer',
   dragStart:'Tap Drag', drag:'Move 8 m and tap Drag again', optic:'Select the optic and hold Aim',
   spot:'Tap Spot in •••', ping:'Tap Spot in •••', scope:'Hold Aim', enter:'Tap Use',
-  enterTruck:'Tap Use beside the truck', fob:'Tap Build near the truck', supply:'Park within 30 m and tap ••• → Unload in the driver seat',
+  enterTruck:'Tap Use beside the truck, then Exit', fob:'Exit, then tap Build and Place on open ground',
+  supply:'Tap Unload in Build', campWall:'Tap Sandbag wall. Step sideways and tap Place.',
+  campWard:'Tap Ward turret, then Place. Stay close until it finishes.',
+  rearSeat:'Tap SEAT to move to the rear bench', riderView:'Tap CAMERA to see your squad from your seat',
+  rideExit:'Tap EXIT to step out of the truck',
   seat:'Tap Camera', exit:'Stop and tap Exit', enterHeli:'Tap Use beside the helicopter',
   lift:'Tap Drag, then Carry', aboard:'Move to the Haven and tap Load',
   summit:'Push the stick forward to climb', backDown:'Tap Use at the top, then pull back',
@@ -116,6 +120,7 @@ export class TouchControls {
       { id: 'nade', label: 'FRAG', key: 'KeyG' },
       { id: 'swap', label: 'SWAP', act: () => { this.g.input.wheel += 1; } },
       { id: 'use', label: 'USE', key: 'KeyE' },
+      { id: 'seat', label: 'SEAT', key: 'KeyX' },
       { id: 'full', label: 'Fullscreen', cls: 'top' },
       { id: 'view', label: 'VIEW', key: 'KeyV' },
       { id: 'orders', label: 'ORDERS', key: 'KeyQ', drag: true },
@@ -394,12 +399,21 @@ export class TouchControls {
     }
     const reload=this.btns.get('reload')!, zoom=mode==='foot' && p?.slot.def.kind==='optic';
     const melee=mode==='foot' && p && arsenalItem(p.slot.def.id)?.family==='melee';
-    this.btns.get('aim')!.style.display=reload.style.display=melee?'none':'';
-    const caption=zoom?'ZOOM':'RELOAD';
-    if (reload.getAttribute('aria-label')!==caption) {
-      reload.setAttribute('aria-label',caption);
-      reload.innerHTML=buttonContent(zoom?'':'reload',caption);
-    }
+    const b = g.pc?.build, building = mode === 'foot' && !!b?.open;
+    this.root.classList.toggle('building', building);
+    this.root.classList.toggle('placing', building && !!b?.kind);
+    this.root.classList.toggle('camp-plan', building && b?.kind === 'camp');
+    this.btns.get('aim')!.style.display = reload.style.display = melee && !building ? 'none' : '';
+    const actionLabel = (id: string, label: string) => {
+      const el = this.btns.get(id)!;
+      if (el.getAttribute('aria-label') !== label) {
+        el.setAttribute('aria-label', label);
+        el.innerHTML = buttonContent(building || (id === 'reload' && zoom) ? '' : id, label);
+      }
+    };
+    actionLabel('fire', building ? 'PLACE' : 'FIRE');
+    actionLabel('aim', building ? b.kind ? 'BACK' : 'CLOSE' : 'AIM');
+    actionLabel('reload', building ? 'ROTATE' : zoom ? 'ZOOM' : 'RELOAD');
     const rig=p?.vehicle;
     const park=this.btns.get('m-park')!;
     const command=p?.seat===0?(rig?.parked?'START ENGINE':'PARK'):'REQUEST STOP';
@@ -416,7 +430,9 @@ export class TouchControls {
     this.root.classList.toggle('recovery',!!(tow || request) && p?.seat===0);
     const action=this.btns.get('m-tow'), title=tow?(rig?.tow?'RELEASE':'TOW'):(rig?.requested?'CANCEL REQUEST':'CALL RECOVERY');
     if (action && action.textContent!==title) { action.textContent=title; action.setAttribute('aria-label',title); }
-    this.root.classList.toggle('transport', !!p?.vehicle && (!p.vehicle.spec.gun || p.seat !== 0));
+    this.root.classList.toggle('transport', !!rig && rig.operator !== p);
+    this.root.classList.toggle('passenger', !!rig && rig.driver !== p);
+    actionLabel('seat', rig?.spec.gun ? (p?.seat === 1 ? 'DRIVE' : 'GUNNER') : 'SEAT');
     // buttons for the drawer actions the current prompt mentions
     const pr = mode === 'foot' || mode === 'downed' ? g.pc?.prompt ?? '' : '';
     // a button stays while a finger holds it (the prompt changes once the action starts: "Dressing the wound")

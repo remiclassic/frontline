@@ -1,5 +1,8 @@
-import { STRUCTS, STRUCT_IDS, BUILD, type StructKind } from '../config';
-import type { Fob } from '../sim/Match';
+import { FOB_COST } from '../config';
+import { seatTransform } from '../render/SeatMotion';
+import { FieldConstruction } from './FieldConstruction';
+import { CAMP } from '../sim/BuildSites';
+import type { Structure } from '../sim/Match';
 import * as THREE from 'three/webgpu';
 import { clamp, damp, lerp, dampAngle, angleDiff, smoothstep } from '../core/math';
 import { Input } from '../core/Input';
@@ -42,6 +45,9 @@ export class PlayerController {
   private compression=0;
   private seatPitch=0;
   private seatRoll=0;
+  private seatBasis = new THREE.Euler(0, 0, 0, 'YXZ');
+  private viewedSeat = -1;
+  private viewedVehicle: Vehicle | null = null;
   private trail=new THREE.Vector3();
   shake = 0;
   bob = 0;
@@ -50,10 +56,11 @@ export class PlayerController {
   swayX = 0; swayY = 0;
   switchT = 0;
   spread = 0.02;
-  /** construction: the menu, the chosen structure and where its preview stands */
-  build: { open: boolean; kind: StructKind | null; x: number; z: number; yaw: number; err: string; site: Fob | null } = { open: false, kind: null, x: 0, z: 0, yaw: 0, err: '', site: null };
+  readonly build = new FieldConstruction();
+  private dismantling: Structure | null = null;
   private dismT = 0;
   prompt = '';
+  campAction = '';
   reviveTarget: Soldier | null = null;
   giveUp = 0;
   using = false;
@@ -104,8 +111,8 @@ export class PlayerController {
       s.crouch = this.crouchToggle = crouch;
       s.swimming = swimming;
       this.prevVYaw = v?.yaw ?? 0;
-      this.yaw = v ? v.driver === s && v.spec.gun ? v.turretYaw : v.yaw : s.yaw;
-      this.pitch = v ? v.driver === s && v.spec.gun ? v.turretPitch - 0.1 : 0 : clamp(s.pitch, -1.5, 1.5);
+      this.yaw = v ? v.operator === s ? v.turretYaw : v.yaw : s.yaw;
+      this.pitch = v ? v.operator === s ? v.turretPitch - 0.1 : 0 : clamp(s.pitch, -1.5, 1.5);
       this.onGround = true;
       this.velX = this.velZ = this.velY = this.shake = this.bloom = this.giveUp = 0;
       this.recoilP = this.recoilY = this.swayX = this.swayY = this.ammoRegen = 0;
@@ -145,6 +152,9 @@ export class PlayerController {
     m.ev.on('enterVehicle', ({s,v}: {s: Soldier; v: Vehicle}) => {
       if (!s.isPlayer) return;
       this.prevVYaw = v.yaw;
+      this.viewedVehicle = null;
+      if (v.operator === s) { this.yaw = v.turretYaw; this.pitch = v.turretPitch - 0.1; }
+      else if (v.spec.gun) { this.yaw = v.yaw; this.pitch = 0; }
       if(v.freighter||v.promenade){this.yaw=v.yaw;this.pitch=-.13;}
       this.resetTraversal(s);
       this.sprintView=this.compression=this.bobWeight=this.bank=this.seatPitch=this.seatRoll=0;
@@ -173,8 +183,8 @@ export class PlayerController {
     s.gait.requestedX=s.gait.requestedZ=0;
     this.vaultT=this.ladderRelease=this.ads=this.lean=this.freeYaw=this.freePitch=0;
     this.crouchToggle=this.proneToggle=this.sprintOn=this.aimOn=this.freeLook=this.scoped=false;
-    this.build.open=false;
-    this.build.kind=this.build.site=null;
+    this.build.close();
+    this.dismantling = null;
     this.treatProg=this.dismT=0;
     s.prone=s.crouch=s.sprinting=s.climbing=s.swimming=s.airborne=s.vaulting=false;
     s.lean=0;
@@ -224,7 +234,7 @@ export class PlayerController {
       this.swayX = damp(this.swayX, clamp(inp.mouseDX * 0.0012, -0.06, 0.06), 12, dt);
       this.swayY = damp(this.swayY, clamp(inp.mouseDY * 0.0012, -0.06, 0.06), 12, dt);
     } else { this.swayX = damp(this.swayX, 0, 12, dt); this.swayY = damp(this.swayY, 0, 12, dt); }
-    this.prompt = '';
+    this.prompt = this.campAction = '';
     this.focus = null;
     this.reviveTarget = null;
     this.using = false;
@@ -245,6 +255,7 @@ export class PlayerController {
       else this.giveUp = Math.max(0, this.giveUp - dt * 2);
     }
     if (!onFoot) {
+      this.build.close();
       this.actions.cancel(s.gait);
       s.gait.requestedX = s.gait.requestedZ = 0;
       s.gait.step(s, dt, 0, 0, 0);
@@ -326,8 +337,8 @@ export class PlayerController {
     const dodging = this.actions.dodging;
     if (st.toggleAim || inp.touchMode) { if (on && inp.btnPressed[2]) this.aimOn = !this.aimOn; if (wantSprint || s.reloadT > 0) this.aimOn = false; }
     const melee = arsenalItem(def.id)?.family === 'melee';
-    if (melee) this.aimOn = false;
-    const aiming = on && !dodging && !melee && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
+    if (melee || this.build.open) this.aimOn = false;
+    const aiming = on && !this.build.open && !dodging && !melee && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
     s.sprinting = wantSprint && !s.crouch;
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
     this.scoped = this.ads > 0.82 && (def.kind==='optic' || def.zoom >= 3) && s.state === 'alive';
@@ -488,8 +499,7 @@ export class PlayerController {
     s.airborne=s.vaulting=false;this.vaultT=0;s.vaultPoint=undefined;
     this.ads=this.lean=s.lean=this.freeYaw=this.freePitch=0;
     this.aimOn=this.sprintOn=this.scoped=this.freeLook=this.crouchToggle=this.proneToggle=false;
-    this.build.open=false;
-    this.build.kind=null;
+    this.build.close();
     s.climbing = true; s.prone = false; s.crouch = false; s.sprinting = false;
     this.velX = this.velZ = this.velY = 0; this.onGround = false;
     const before = s.pos.y;
@@ -511,17 +521,31 @@ export class PlayerController {
     if (!s.climbing) s.yaw = this.yaw;
     s.pitch = this.pitch;
 
-    // --- equipment
     if (this.switchT > 0) this.switchT -= dt;
+    // Placement owns the number keys, wheel, triggers, rotate and unload.
+    // A click here must never also use a tool, enter a truck or start treatment.
+    if (!on || s.climbing || s.swimming || s.vaulting || s.dragging || s.airborne) {
+      const wasBuilding = this.build.open;
+      this.build.close();
+      if (wasBuilding) return;
+    } else if (this.build.open || inp.hit('KeyB')) {
+      this.aimOn = this.scoped = false;
+      this.ads = this.treatProg = this.dismT = 0;
+      this.dismantling = null;
+      this.prompt = this.build.update(m, inp);
+      return;
+    }
+
+    // --- equipment
     if (on) {
       for (let i = 0; i < s.slots.length; i++) {
-        if (!this.build.open && inp.hit('Digit' + (i + 1)) && s.cur !== i) { s.cur = i; s.reloadT = 0; s.burstLeft = 0; this.switchT = 0.32 * s.handling.swap; m.ev.emit('switch'); }
+        if (inp.hit('Digit' + (i + 1)) && s.cur !== i) { s.cur = i; s.reloadT = 0; s.burstLeft = 0; this.switchT = 0.32 * s.handling.swap; m.ev.emit('switch'); }
       }
       // the mouse wheel steps through the equipment
       if (inp.wheel && this.switchT <= 0.1) { s.cur = (s.cur + (inp.wheel > 0 ? 1 : s.slots.length - 1)) % s.slots.length; s.reloadT = 0; s.burstLeft = 0; this.switchT = 0.32 * s.handling.swap; m.ev.emit('switch'); }
     }
     const sl = s.slot, d = sl.def;
-    const lmb = on && !this.build.open && inp.buttons[0], click = on && !this.build.open && inp.btnPressed[0];
+    const lmb = on && inp.buttons[0], click = on && inp.btnPressed[0];
     const ready = s.cooldown <= 0 && s.reloadT <= 0 && this.switchT <= 0 && !s.sprinting && !this.freeLook && this.treatProg <= 0 && !s.dragging;
     // out of breath or pinned down: the weapon is harder to hold steady
     const tired = clamp((0.4 - s.stamina) / 0.4, 0, 1);
@@ -640,44 +664,6 @@ export class PlayerController {
     if (on && inp.hit('KeyT')) this.throwGrenade(s, true);
     if (on && inp.hit('Period')) { const err = m.placeRally(s); if (err) m.notice(err); }
     if (on && inp.hit('KeyY')) this.spot(s);
-    const fob = m.fobNear(s.team, s.pos.x, s.pos.z, 12);
-    const truck = fob ? m.deliveryTruck(fob) : m.supplyTruck(s.team, s.pos.x, s.pos.z, 1, 25);
-    if (fob && truck && (fob.supplies < 600 || fob.ammo < BUILD.fobAmmo) && truck.cargo + truck.ammoCargo > 0) this.prompt = `[B] Unload ${Math.round(truck.cargo)} construction and ${Math.round(truck.ammoCargo)} ammunition into the outpost`;
-    else if (!fob && truck && truck.cargo >= 150 && Math.hypot(s.pos.x - truck.pos.x, s.pos.z - truck.pos.z) < 12 && Math.hypot(s.pos.x - HQ[s.team].x, s.pos.z - HQ[s.team].z) > 90) this.prompt = '[B] Build outpost here (150 supplies)';
-    const bm = this.build;
-    if (on && !s.climbing && !s.swimming && !s.vaulting && inp.hit('KeyB')) {
-      if (bm.open) { bm.open = false; bm.kind = null; }
-      else if (fob && truck && truck.cargo + truck.ammoCargo > 0) { const err = m.unloadSupplies(s, fob); if (err) m.notice(err); else m.ev.emit('place'); }
-      else if (m.buildSite(s.team, s.pos.x, s.pos.z)) { bm.open = true; bm.kind = null; m.ev.emit('switch'); }
-      else { const err = m.buildFob(s); if (err) m.notice(err); else m.ev.emit('place'); }
-    }
-    if (bm.open) {
-      bm.site = m.buildSite(s.team, s.pos.x, s.pos.z);
-      if (!on || !bm.site || s.swimming || s.vaulting || s.climbing) { bm.open = false; bm.kind = null; }
-      else {
-        STRUCT_IDS.forEach((id, i) => { if (inp.hit('Digit' + (i + 1))) { bm.kind = bm.kind === id ? null : id; m.ev.emit('switch'); } });
-        if (inp.btnPressed[2]) { if (bm.kind) bm.kind = null; else bm.open = false; }
-        if (bm.kind) {
-          const def = STRUCTS[bm.kind];
-          bm.x = s.pos.x + fx * def.reach; bm.z = s.pos.z + fz * def.reach; bm.yaw = this.yaw;
-          bm.err = m.canBuild(s.team, bm.kind, bm.x, bm.z);
-          this.prompt = bm.err ? `${def.name}: ${bm.err}` : `[LMB] Build ${def.name} here · ${def.cost} construction supplies · [RMB] back`;
-          if (inp.btnPressed[0]) {
-            const err = m.placeStructure(s, bm.kind, bm.x, bm.z, bm.yaw);
-            if (err) m.notice(err); else { m.ev.emit('place'); if (m.canBuild(s.team, bm.kind, bm.x + fx * 30, bm.z + fz * 30).startsWith('This outpost already')) bm.kind = null; }
-          }
-        } else this.prompt = '[1-7] Choose what to build · [B] close';
-      }
-    } else if (on && !this.prompt) {
-      // a friendly structure in front of you: its state, and taking it down
-      const st = m.structureAt(s, 3.2);
-      if (st) {
-        const pct = Math.round((st.done ? st.hp / st.maxHp : st.progress) * 100);
-        if (inp.keys.has('KeyU')) { this.dismT += dt; this.treatProg = Math.min(1, this.dismT / 1.2); this.prompt = `Taking down the ${st.label.toLowerCase()}`; if (this.dismT >= 1.2) { m.dismantle(s, st); this.dismT = 0; this.treatProg = 0; m.ev.emit('place'); } }
-        else { if (this.dismT > 0) { this.dismT = 0; this.treatProg = 0; } this.prompt = `${st.label} · ${st.done ? pct + '% intact' : 'building ' + pct + '%'}${st.kind === 'crate' && st.done ? ' · ' + Math.round(st.ammo) + ' ammunition' : ''} · hold [U] to take down`; }
-      } else if (this.dismT > 0) { this.dismT = 0; this.treatProg = 0; }
-    }
-
     // --- contextual interactions
     if(m.hunt?.canHarvest()){
       const p=m.hunt.pos;
@@ -705,6 +691,8 @@ export class PlayerController {
       const dd = o.dist2(s);
       if (dd < bd && m.canReachPatient(s,o)) { bd = dd; downMate = o; }
     }
+    // Face a parked vehicle to reboard it even when its cargo is on a pad.
+    // Turning away leaves Use available for a nearby cache or evac call.
     // --- first aid: dress a wound (own, or a teammate's in front), hold the key until it is done
     let patient: Soldier | null = s.bleed ? s : null;
     if (!patient) for (const o of m.teams[s.team]) {
@@ -760,7 +748,7 @@ export class PlayerController {
         }
       }
     } else if (nearV) {
-      if (!this.prompt) this.prompt = '[E] Enter ' + nearV.spec.name + (nearV.freeSeat() === 0 ? ' · driver' : ` · seat ${nearV.freeSeat() + 1} of ${nearV.seats.length}`);
+      if (!this.prompt) this.prompt = '[E] Enter ' + nearV.spec.name + ' · ' + nearV.seatRole(nearV.freeSeat());
       this.focus = { x: nearV.pos.x, y: nearV.pos.y + nearV.spec.height + 0.5, z: nearV.pos.z, key: 'E' };
       if(lightGroundVehicle(nearV)&&!nearV.occupied&&nearV.team===s.team&&!s.swimming&&!s.climbing){
         this.prompt+=' · [0] Push';
@@ -783,7 +771,6 @@ export class PlayerController {
         }
       } else if (!this.prompt) this.prompt = 'W / S climb · [Space] let go';
     }
-    if (!this.focus && fob && this.prompt.startsWith('[B]')) this.focus = { x: fob.x, y: fob.y + 1.6, z: fob.z, key: 'B' };
     if (!this.prompt && !this.ladder && !s.vehicle && !s.dragging) {
       const wait=s.tagReady-m.time;
       if (wait>0) this.prompt='Paw tag · '+wait.toFixed(1)+' s';
@@ -828,6 +815,42 @@ export class PlayerController {
         break;
       }
     }
+    if (on && !s.vehicle && !s.dragging && !s.swimming && !s.climbing && !s.vaulting && !s.airborne) {
+      const st = !this.prompt ? m.structureAt(s, 3.2) : null;
+      const remove = inp.padActive && !inp.touchMode ? 'KeyF' : 'KeyU';
+      if (st && st === this.dismantling && inp.down(remove)) {
+        this.dismT += dt;
+        this.treatProg = Math.min(1, this.dismT / 1.2);
+        this.prompt = 'Taking down ' + st.label;
+        if (this.dismT >= 1.2) {
+          m.dismantle(s, st);
+          this.dismantling = null;
+          this.dismT = this.treatProg = 0;
+          m.ev.emit('place');
+        }
+      } else {
+        this.dismantling = st && inp.hit(remove) ? st : null;
+        this.dismT = 0;
+        if (st) {
+          const state = !st.done ? Math.floor(st.progress * 100) + '% · stay close to help' :
+            Math.round(st.hp / st.maxHp * 100) + '% intact' +
+            (st.kind === 'turret' ? ' · ' + m.wardStatus(st) : st.kind === 'crate' ? ' · ' + Math.floor(st.ammo) + ' ammo' : '');
+          this.prompt = `${st.label} · ${state} · hold [U] to remove`;
+        }
+      }
+      const canHint = !this.prompt || (nearV?.type === 'truck' && this.prompt.startsWith('[E] Enter'));
+      if (canHint) {
+        const f = m.buildSite(s.team, s.pos.x, s.pos.z);
+        const truck = !f && m.supplyTruck(s.team, s.pos.x, s.pos.z, FOB_COST);
+        const hint = f ? `[B] Camp defenses${m.deliveryTruck(f) ? ' & supplies' : ''}` :
+          truck && Math.hypot(s.pos.x - HQ[s.team].x, s.pos.z - HQ[s.team].z) > CAMP.hq - CAMP.reach ?
+          '[B] Plan forward camp' : '';
+        if (hint) this.prompt += (this.prompt ? ' · ' : '') + hint;
+      }
+    } else {
+      this.dismantling = null;
+      this.dismT = 0;
+    }
     if (!this.prompt && toolHint) this.prompt = toolHint;
     if (!this.prompt && this.onGround && !s.swimming && !s.dragging && !s.prone && !this.ladder && !s.vehicle) {
       const h=this.vaultHeight(s,fx,fz);
@@ -860,8 +883,18 @@ export class PlayerController {
     const m = this.m, inp = this.input, on = inp.active && !this.lookFrozen;
     this.ads = 0;
     this.pitch = clamp(this.pitch, -0.9, 0.5);
-    if (!v.spec.gun || s.seat !== 0) this.yaw += angleDiff(this.prevVYaw, v.yaw);
+    if (v.operator !== s) this.yaw += angleDiff(this.prevVYaw, v.yaw);
     this.prevVYaw = v.yaw;
+    if (v.operator === s) {
+      const tr = v.spec.gun === 2 ? 1.3 : 2.2;
+      const dy = clamp(angleDiff(v.turretYaw, this.yaw), -tr * dt, tr * dt);
+      v.turretYaw += dy;
+      v.turretPitch = clamp(dampAngle(v.turretPitch, this.pitch + 0.1, 8, dt), -0.14, 0.5);
+      if (on && (inp.buttons[0] || inp.btnPressed[0])) {
+        if (m.fireCannon(v, s)) this.shake = Math.max(this.shake, v.spec.gun === 2 ? 0.9 : 0.35);
+        else if (inp.btnPressed[0] && v.ammo <= 0) m.ev.emit('dry');
+      }
+    }
     if (s.seat === 0) {
       let th = 0, st = 0;
       if (inp.active) {
@@ -872,25 +905,25 @@ export class PlayerController {
       } else v.lift = 0;
       v.braking=on && v.spec.move!=='air' && inp.down('Space');
       v.throttle = th; v.steerIn = st;
-      if (v.spec.gun) {
-        const tr = v.spec.gun === 2 ? 1.3 : 2.2;
-        const dy = clamp(angleDiff(v.turretYaw, this.yaw), -tr * dt, tr * dt);
-        v.turretYaw += dy;
-        v.turretPitch = clamp(dampAngle(v.turretPitch, this.pitch + 0.1, 8, dt), -0.14, 0.5);
-        if (on && inp.buttons[0]) { if (m.fireCannon(v, s)) this.shake = Math.max(this.shake, v.spec.gun === 2 ? 0.9 : 0.35); else if (inp.btnPressed[0] && v.ammo <= 0) m.ev.emit('dry'); }
-      }
       if (on && inp.hit('KeyH') && !v.hornT) { v.hornT = 0.8; m.ev.emit('horn'); }
       if (on && inp.hit('KeyI') && v.spec.move === 'ground') {
         v.lights = !v.lights;
         m.notice(v.lights ? 'Lights on' : 'Lights off');
       }
       if (on && inp.hit('KeyL')) { const n = m.dismountPassengers(v); m.notice(n ? `${n} passenger${n === 1 ? '' : 's'} getting out` : v.spec.move === 'air' && v.alt > 3.5 ? 'Land first' : 'Nobody to let out'); }
-      this.prompt = v.spec.move === 'air' ? (v.alt > 3.5 ? '[Space] Climb · [Ctrl] Descend · land to let soldiers out' : '[E] Exit · [Space] Climb · [Ctrl] Descend · W/S fly · A/D turn') : v.spec.gun ? '[E] Exit · [X] Switch seat · [LMB] Fire cannon' : v.spec.heal ? '[E] Exit · [X] Switch seat · Park to heal and revive nearby soldiers' : v.type === 'truck' ? `[E] Exit · [X] Switch seat · Cargo ${Math.round(v.cargo)}/${v.spec.cargo}` : '[E] Exit · [X] Switch seat';
+      this.prompt = v.spec.move === 'air' ? (v.alt > 3.5 ? '[Space] Climb · [Ctrl] Descend · land to let soldiers out' : '[E] Exit · [Space] Climb · [Ctrl] Descend · W/S fly · A/D turn') : v.spec.gun ? (v.gunner ? `${v.gunner.name} on turret` : '[LMB] Fire cannon') + ' · [X] Gunner · [E] Exit' : v.spec.heal ? '[E] Exit · [X] Switch seat · Park to heal and revive nearby soldiers' : v.type === 'truck' ? `[E] Exit · [X] Switch seat · Cargo ${Math.round(v.cargo)}/${v.spec.cargo}` : '[E] Exit · [X] Switch seat';
       if (v.type==='truck' && !v.convoy) {
-        const site=m.fobNear(s.team,v.pos.x,v.pos.z,30);
-        if (site && m.deliveryTruck(site,v)) this.prompt='[B] Unload at outpost · [Space] Brake · [E] Exit';
+        const nearest = m.buildSite(s.team, v.pos.x, v.pos.z);
+        const site = nearest && Math.hypot(v.pos.x - nearest.x, v.pos.z - nearest.z) <= CAMP.delivery ? nearest : null;
+        const canUnload = site && m.deliveryTruck(site, v);
+        const dist = Math.floor(Math.hypot(v.pos.x - HQ[s.team].x, v.pos.z - HQ[s.team].z));
+        this.campAction = canUnload ? '[B] Unload at outpost' : site ? 'Camp nearby · build on foot' :
+          v.cargo < FOB_COST ? 'Refill at HQ' : dist < CAMP.hq ? `Forward camp · ${dist}/${CAMP.hq} m from HQ` :
+          'Forward camp · stop and exit to plan';
+        this.prompt = this.campAction + ' · [Space] Brake · [E] Exit';
         if (on && inp.hit('KeyB')) {
-          const error=site?m.unloadSupplies(s,site):'Drive within 30 m of a friendly outpost';
+          const error = site ? m.unloadSupplies(s,site) : v.cargo < FOB_COST ?
+            'Refill at HQ or deliver to a camp within 30 m' : 'Stop and exit to plan a camp on foot';
           if (error) m.notice(error);
           else { m.notice('Supplies delivered',true); m.ev.emit('place'); }
         }
@@ -911,10 +944,13 @@ export class PlayerController {
       }
       if (m.battle.fuel && v.spec.move === 'ground') this.prompt = 'Fuel '+Math.ceil(v.fuel)+'% · '+this.prompt;
       if (v.passengers && !(v.spec.move === 'air' && v.alt > 3.5)) this.prompt += ' · [L] Passengers out';
-    } else this.prompt = v.driver && v.driver.ai ? `[E] Exit · ${v.driver.name} is driving` : '[E] Exit · [X] Switch seat';
+    } else if (v.gunner === s) {
+      this.prompt = 'Gunner · [LMB] Fire · [X] Drive · [E] Exit';
+    } else if (v.spec.gun) this.prompt = 'Passenger · [X] Gunner · [E] Exit';
+    else this.prompt = v.driver && v.driver.ai ? `[E] Exit · ${v.driver.name} is driving` : '[E] Exit · [X] Switch seat';
     if (on && inp.hit('Digit0')) m.notice(parkOrRequest(m,s));
     if(s.seat===0) {
-      if(v.parked)this.prompt='Parked · [0] Start engine · [E] Exit';
+      if(v.parked)this.prompt=(this.campAction ? this.campAction + ' · ' : '') + 'Parked · [0] Start engine · [E] Exit';
       else if(Math.abs(v.speed)<0.75 && v.alt<=0.3 && !v.tow)this.prompt+=' · [0] Park';
     } else if(v.stopUntil>m.time)this.prompt='Stopping · [E] Exit';
     else if(v.driver?.ai&&v.spec.move==='ground'&&!v.railLength&&!v.afloat)this.prompt+=' · [0] Request stop';
@@ -965,22 +1001,34 @@ export class PlayerController {
     this.sprintView=damp(this.sprintView,sprint,9,dt);
     if (s.vehicle && s.state === 'alive') {
       const v = s.vehicle;
-      const dist = v.spec.cam[0], up = v.spec.cam[1];
+      // Frame a parked crew more closely, then widen back out as the vehicle accelerates.
+      const close = v.type === 'truck' || v.type === 'medic' || v.type === 'apc' || v.type === 'tank'
+        ? 1 - smoothstep(0, 8, Math.abs(v.speed)) : 0;
+      const dist = v.spec.cam[0] * (1 - .32 * close);
+      // Keep heads clear of the reticle when the crew is framed up close.
+      const up = v.operator === s ? v.spec.cam[1] + .35 * close : v.spec.cam[1] * (1 - .35 * close);
       const cp = Math.cos(this.pitch);
       const fx = -Math.sin(this.yaw) * cp, fy = Math.sin(this.pitch), fz = -Math.cos(this.yaw) * cp;
       if (this.input.active && this.input.hit('KeyC')) this.cockpit = !this.cockpit;
       if (this.cockpit) {
-        // seat view: just above the hull (nose for helicopters), rolling and pitching with the vehicle
-        const heli = v.spec.move === 'air';
-        // Place the viewpoint over the cab rather than on top of its canvas load.
-        const cab=v.type==='truck'||v.type==='medic'||v.variant==='recovery';
-        const lz = heli ? -(v.spec.hz + 0.3) : -v.spec.hz * (cab?0.76:0.15), ly = heli ? 1.7 : v.spec.height + 0.35;
-        cam.position.set(v.pos.x + Math.sin(v.yaw) * lz, v.pos.y + ly, v.pos.z + Math.cos(v.yaw) * lz);
+        // Look out from this seat, including side-facing benches and the rotating crew station.
+        const localYaw = seatTransform(v, s.seat, cam.position);
+        if ((this.viewedVehicle !== v || this.viewedSeat !== s.seat) && v.operator !== s) {
+          this.yaw = v.yaw + localYaw;
+          this.pitch = -.08;
+        }
+        this.viewedVehicle = v;
+        this.viewedSeat = s.seat;
+        cam.position.y += v.gunner === s ? 1.29 : 1.12;
+        cam.position.x -= Math.sin(localYaw)*.11;
+        cam.position.z -= Math.cos(localYaw)*.11;
+        cam.position.applyEuler(this.seatBasis.set(v.pitch, v.yaw, v.roll, 'YXZ')).add(v.pos);
         this.seatPitch=damp(this.seatPitch,clamp(v.pitch*.48,-.19,.19),11,dt);
         this.seatRoll=damp(this.seatRoll,clamp(v.roll*.52,-.15,.15),9,dt);
         cam.rotation.set(this.pitch + jx + sway*this.seatPitch, this.yaw + jy, sway*this.seatRoll);
         this.camLag.copy(v.pos);
       } else {
+        this.viewedVehicle = null;
         // Smooth the vehicle pivot, never the player's view direction.
         if (!follow || this.camLag.distanceToSquared(v.pos)>60*60) this.camLag.copy(v.pos);
         else this.camLag.lerp(v.pos,1-Math.exp(-8*dt/follow));

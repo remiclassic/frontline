@@ -38,7 +38,8 @@ import { MAP_HALF, HQ, MAP } from '../world/Layout';
 import { AI_STATE_NAMES } from '../sim/AI';
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
-import { STRUCTS, STRUCT_IDS } from '../config';
+import { BUILD, FOB_SPAWN_COST, WARD } from '../config';
+import { campPanel, fieldKeys } from './CampPanel';
 import { layersFor, layerFits, layerPreview, type MapLayer } from '../world/Layers';
 import { BATTLEGROUPS, bgOf, bgFor, battlegroupsFor, battlegroupSpawns, forceValue, type Battlegroup } from '../sim/Battlegroups';
 import { compState, COMP_NAME } from '../sim/Vehicle';
@@ -733,10 +734,10 @@ export class UI {
         ['Move', 'Drag left stick'], ['Sprint', 'Push all the way'], ['Look', 'Swipe right side'], ['First / third person', 'Tap View'],
         ['Jump · vault', 'Tap Jump'], ['Double jump', 'Tap Jump in midair'], ['Dodge', 'Tap Dodge'],
         ['Squad orders', 'Hold Orders and slide'], ['Map', 'Tap mini-map'], ['More actions', 'Tap •••'],
-        ['Interact', 'Tap prompt button'], ['Field pack', '••• → Pack'], ['Pause', 'Tap Ⅱ'],
+        ['Forward camp', 'Build → Place'], ['Defenses', 'Build → tap a structure'], ['Interact', 'Tap prompt button'], ['Field pack', '••• → Pack'], ['Pause', 'Tap Ⅱ'],
       ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', K('Backspace')], ['First / third person', K('KeyV')], ['Swap shoulder', K('BracketRight')], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
         ['Double jump', K('Space')+' in midair'], ['Dodge', K('Backslash')],
-        ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('Period')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
+        ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('Period')], ['Forward camp / defenses', K('KeyB')], ['Select structure', 'Number or wheel'], ['Rotate / place', K('KeyR') + ' · Left mouse'], ['Unload in build menu', K('KeyF')], ['Dismantle on foot', 'Hold ' + K('KeyU')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
       const guide=[
         ['Double jump','Press Jump once more in midair to gain height. The extra jump returns when you land.'],
         ['Dodging',g.touch?'Hold the stick in a direction and tap Dodge. Release the stick before tapping to hop back.':'Double-tap a movement key or flick the left stick twice in the same direction. Press the Dodge key while standing still to hop back.'],
@@ -744,8 +745,20 @@ export class UI {
           const actor=characterLabel(CLASS_CHARACTER[cls]), move=movementFor(cls);
           return [`${actor.name} the ${actor.species} · ${move.name}`,move.hint];
         }),
+        ['Vehicle seats', (g.touch ? 'Tap Seat to change places or Camera to look out from your seat. Drag to look around.' :
+          'Press ' + K('KeyX') + ' to switch seats or ' + K('KeyC') + ' to look out from your seat. Move the mouse to look around.') +
+          ' Stop before leaving the wheel. Squadmates on Follow can board nearby. The Warden, Bastion and Heron have a gunner seat. The driver takes over when it is empty.'],
         ['Parking and pushing','Stop before pressing 0 to park and switch the engine off. Press again to start. Passengers can ask a free AI driver for a short stop on land. On foot, use 0 beside the front or back of a friendly empty light vehicle to push it. Touch controls offer Push nearby and Park or Request stop under •••.'],
         ['Field kits','In camp, press I for the Armory. Before deploying, open Kit → Arsenal. Each class remembers a primary, a sidearm and an optional Beast Hunt weapon. Specialty kits carry a tool in place of a sidearm. Guided training uses recommended kits.'],
+        ['Forward camps (OP)', 'Choose a battle with supply trucks. Any class can move the team spawn closer to an objective. Drive at least 90 m from HQ and stay 80 m from friendly camps. Stop, exit and face open ground within 25 m of a truck carrying 150 supplies. ' +
+          (g.touch ? 'Tap Build, then Place when the outline is solid.' : 'Press ' + K('KeyB') + ' to preview, left click to place or right click to cancel.')],
+        ['Camp defenses', 'Open Build within 60 m of an OP. Face away from the tent. ' +
+          (g.touch ? 'Tap a structure, then Rotate or Place.' : 'Use numbers or the wheel, ' + K('KeyR') + ' to rotate and left click to place.') +
+          ' Start with a sandbag wall for cover. Stay within 7 m to build faster. Engineers also repair nearby structures. Close Build and hold ' + (g.touch ? 'Take Down' : K('KeyU')) + ' near a structure for a partial refund.'],
+        ['Ward turret', 'Slot 8 costs 65 supplies. When complete it automatically guards against visible enemies on foot within ' + WARD.range + ' m. Each pulse uses 1 ammo from the camp or its crates. Keep the turret at half health or better. Lookout towers report enemies.'],
+        ['Restocking the camp', 'Restock within 8 m of the tent. Each deployment uses ' + FOB_SPAWN_COST + ' construction supplies. Park a loaded truck within 30 m of the OP and ' +
+          (g.touch ? 'tap Unload in Build or ••• → Unload as driver.' : 'press ' + K('KeyF') + ' in Build or ' + K('KeyB') + ' as driver.') + ' Trucks refill at HQ. Practise in Training → Forward camps & defenses.'],
+        ['Building with a controller', 'D-pad down opens or closes Build. Left and right cycle the plans. X rotates, RT places, LT goes back and RB unloads in the menu. Close Build and hold RB by a structure to remove it.'],
         ['Grand Campaign','Open Campaigns and choose a slot. Take the three castles. A rival advance forces a defense. Auto resolution spends stores without awarding personal experience.'],
         ['Commander support','Use Command from deployment. Couriers supply an outpost after a delay. Muster shortens the wait for reinforcements. Connected lookout towers earn favour faster.'],
         ['Spawn waves','When waves are enabled, check the deployment timer. A blocked outpost needs supplies or a clear area. Headquarters remains available.'],
@@ -765,7 +778,6 @@ export class UI {
         <li>Medics heal with the medical kit (hold fire; right mouse to heal yourself). Engineers repair vehicles and place sandbags. Support drops ammo boxes.</li>
         <li>Vehicles wait at each headquarters. The armored vehicle's cannon rearms near your HQ.</li>
         <li><b>Rally point:</b> with a squadmate within 20 m and no enemies close, press <kbd>V</kbd> to drop a squad spawn. It lasts eight deployments and is lost if the enemy reaches it.</li>
-        <li><b>Outposts:</b> drive the supply truck forward, step out and press <kbd>B</kbd> to build an outpost: a spawn point for the whole team that also resupplies and patches up soldiers. Each deployment uses supplies; bring more with the truck (it reloads at HQ) and press <kbd>B</kbd> again to unload.</li>
         <li>Smoke (<kbd>T</kbd>) blocks AI line of sight for about twenty seconds. Use it to cross open ground or cover a revive.</li>
         <li><b>Tactical pause</b> · Press <kbd>${K('Backquote')}</kbd> or use the pause menu. Your soldier stays in the field. Pick a squad, switch to a living ally with Play or queue destinations. Soldiers move when you resume. Field orders replace the current route.</li>
         <li>Leading pays: squad captures, squad kills under orders, rally deployments, supply runs and revives all earn career experience.</li>
@@ -972,7 +984,7 @@ export class UI {
       this.vig = Math.min(1, this.vig + e.amount / 45);
       if (!e.attacker || e.attacker === e.target) return;
       const d = this.dmgEls.reduce((a, b) => (a.t < b.t ? a : b));
-      d.t = 1.4; d.x = e.attacker.pos.x; d.z = e.attacker.pos.z;
+      d.t = 1.4; d.x = e.target.hurtX; d.z = e.target.hurtZ;
     });
     m.ev.on('scenarioGoal', (e: { goal: ScenarioGoal; team: number }) => {
       const txt = goalText(e.goal);
@@ -1234,7 +1246,7 @@ export class UI {
     // crosshair
     const ch = $('crosshair');
     const inVeh = !!p.vehicle;
-    const showCh = alive && (inVeh ? !!p.vehicle!.spec.gun && p.seat === 0 : !pc.scoped && !this.game.vm?.aimDotVisible);
+    const showCh = alive && !pc.build.open && (inVeh ? p.vehicle!.operator === p : !pc.scoped && !this.game.vm?.aimDotVisible);
     ch.style.opacity = showCh ? (!inVeh && p.sprinting ? '0.35' : '1') : '0';
     const focus = showCh && !inVeh && p.showBody ? pc.projectFocus(this.v3) : null;
     const marker = $('hitmarker');
@@ -1279,15 +1291,25 @@ export class UI {
     }
     // construction menu
     {
-      const b = pc.build, on = alive && b.open && !!b.site, el = $('buildMenu');
+      const b = pc.build, on = alive && b.open, el = $('buildMenu');
       el.classList.toggle('hidden', !on);
-      if (on) setHTML(el, `<h4>CONSTRUCTION <span>${Math.floor(b.site!.supplies)} build · ${Math.floor(b.site!.ammo)} ammo</span></h4>` + STRUCT_IDS.map((id, i) => { const d = STRUCTS[id], n = m.structCount(b.site!, id), no = n >= d.limit || b.site!.supplies < d.cost; return `<div data-k="Digit${i + 1}" class="${b.kind === id ? 'sel' : ''} ${no ? 'no' : ''}"><kbd>${i + 1}</kbd><b>${d.name}</b><i>${n}/${d.limit}</i><em>${d.cost}</em><small>${d.desc}</small></div>`; }).join(''));
+      if (on) {
+        el.classList.toggle('placing', !!b.kind);
+        el.classList.toggle('blocked', !!b.err);
+        setHTML(el, campPanel(g, m, b, esc));
+      }
     }
     // prompt
     const pr = $('prompt');
     const has = alive && !!pc.prompt && !this.radialOpen;
     pr.classList.toggle('hidden', !has);
-    if (has) { setText($('promptT'), this.game.touch ? touchWords(pc.prompt).replace('[DRAG] Release','[RELEASE]') : pc.prompt); $('promptB').style.width = pc.treatProg > 0 ? pc.treatProg * 100 + '%' : pc.reviveTarget ? pc.reviveTarget.reviveProg * 100 + '%' : '0'; }
+    if (has) {
+      const camp = pc.build.open || pc.prompt.includes('[B]') || pc.prompt.includes('[U]') || p.vehicle?.type === 'truck';
+      const prompt = g.touch ? touchWords(pc.prompt).replace('[DRAG] Release','[RELEASE]') :
+        camp ? fieldKeys(pc.prompt, g) : pc.prompt;
+      setText($('promptT'), prompt);
+      $('promptB').style.width = pc.treatProg > 0 ? pc.treatProg * 100 + '%' : pc.reviveTarget ? pc.reviveTarget.reviveProg * 100 + '%' : '0';
+    }
     // world markers
     cam.updateMatrixWorld();
     const proj = (x: number, y: number, z: number, edge: boolean) => {
@@ -1335,10 +1357,10 @@ export class UI {
     }
     // rally point and outposts
     let fi = 0;
-    const fx = (x: number, y: number, z: number, label: string, col: string) => {
+    const fx = (x: number, y: number, z: number, label: string, col: string, edge = false) => {
       const el = this.fxMarks[fi++];
       if (!el) return;
-      const s = proj(x, y, z, false);
+      const s = proj(x, y, z, edge);
       el.style.display = s ? '' : 'none';
       if (!s) return;
       el.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`;
@@ -1346,7 +1368,11 @@ export class UI {
       setText(el, mobile ? label : label + ' ' + Math.round(Math.hypot(x - p.pos.x, z - p.pos.z)) + 'm');
     };
     if (m.rally && m.rally.team === p.team) fx(m.rally.x, m.rally.y + 2.2, m.rally.z, 'RALLY', COL.squad);
-    for (const f of m.fobs) if (f.team === p.team) fx(f.x, f.y + 4.6, f.z, `OUTPOST ${Math.round(f.supplies)}`, COL.friend);
+    const guide = pc.build.truck;
+    if (guide?.alive && guide.team === p.team && pc.build.guideUntil > m.time)
+      fx(guide.pos.x, guide.pos.y + 3.4, guide.pos.z, 'SUPPLY TRUCK', COL.amber, true);
+    for (const f of m.fobs) if (f.team === p.team && f !== pc.build.site)
+      fx(f.x, f.y + 4.6, f.z, `OP · ${Math.floor(f.supplies)} SUPPLIES`, COL.friend);
     for (const q of m.points()) fx(q.x, q.y, q.z, q.label.toUpperCase(), COL.amber);
     // contacts and positions the team has reported: a different shape for each kind, so colour is never the only cue
     {
@@ -1358,7 +1384,7 @@ export class UI {
     {
       const f = pc.focus, el = $('focus'), s2 = f && alive && !this.radialOpen ? proj(f.x, f.y, f.z, false) : null;
       el.classList.toggle('hidden', !s2);
-      if (s2 && f) { el.style.transform = `translate(${s2[0]}px,${s2[1]}px) translate(-50%,-50%)`; setText($('focusK'), f.key); }
+      if (s2 && f) { el.style.transform = `translate(${s2[0]}px,${s2[1]}px) translate(-50%,-50%)`; setText($('focusK'), f.key === 'E' ? fieldKeys('[E]', g).slice(1, -1) : f.key); }
     }
     for (; fi < this.fxMarks.length; fi++) this.fxMarks[fi].style.display = 'none';
     const ord = m.order;
@@ -1439,9 +1465,21 @@ export class UI {
     $('vehHud').classList.toggle('hidden', !inVeh);
     if (inVeh) {
       const v = p.vehicle!;
-      setText($('vehName'), v.spec.name + (g.input.touchMode && g.pc?.prompt.includes('[B] Unload') ? ' · ••• Unload' : '') + (v.railLength ? (v.delivered ? ' · Delivered' : ' · '+Math.ceil(v.railLength-v.railDistance)+'m') : v.requested ? ' · Clear seats for recovery' : v.afloat ? ' · Afloat' : v.tow ? ' · Tow '+Math.round(100*v.tow.hp/v.tow.spec.hp)+'%' : '') + (m.battle.fuel && v.spec.move === 'ground' ? ' · Fuel '+Math.ceil(v.fuel)+'%' : ''));
+      const rideLesson = g.drill?.drill.id === 'riders';
+      const driverTip = g.input.touchMode && !rideLesson && v.type === 'truck' && p.seat === 0 ? pc.campAction.replace('[B]', '•••') : '';
+      setText($('vehName'), (driverTip || v.spec.name) + (v.railLength ? (v.delivered ? ' · Delivered' : ' · '+Math.ceil(v.railLength-v.railDistance)+'m') : v.requested ? ' · Clear seats for recovery' : v.afloat ? ' · Afloat' : v.tow ? ' · Tow '+Math.round(100*v.tow.hp/v.tow.spec.hp)+'%' : '') + (m.battle.fuel && v.spec.move === 'ground' ? ' · Fuel '+Math.ceil(v.fuel)+'%' : ''));
       $('vehHp').style.width = (v.hp / v.spec.hp) * 100 + '%';
-      { const ms = compState(v.mob), es = compState(v.eqp); setHTML($('vehInfo'), `${Math.round(Math.abs(v.speed) * 3.6)} km/h${v.spec.move === 'air' ? ` · Alt ${Math.round(v.alt)} m` : ''}${v.spec.gun ? ` · ${v.spec.gun === 2 ? 'Shells' : 'Cannon'} ${v.ammo}/${v.spec.ammo}` : ''}${v.spec.cargo ? ` · ${Math.round(v.cargo)} build · ${Math.round(v.ammoCargo)} ammo` : ''}<br><span class="cs ${ms}">${ms === 'ok' ? '●' : ms === 'damaged' ? '◐' : '○'} Mobility ${COMP_NAME[ms]}</span> <span class="cs ${es}">${es === 'ok' ? '●' : es === 'damaged' ? '◐' : '○'} ${v.spec.gun ? 'Weapon' : 'Equipment'} ${COMP_NAME[es]}</span><br>` + v.seats.map((o, i) => `<span class="seat ${o === p ? 'me' : ''}">${i + 1} ${v.seatRole(i)}: ${o ? (o === p ? 'you' : esc(o.name)) : '—'}</span>`).join(' ')); }
+      const ms = compState(v.mob), es = compState(v.eqp);
+      if (g.touch) {
+        const position = v.type === 'truck' && p.seat >= 2 ? 'Rear bench' : v.seatRole(p.seat);
+        const status = [position, v.seats.filter(Boolean).length + '/' + v.seats.length + ' aboard', Math.round(Math.abs(v.speed) * 3.6) + ' km/h'];
+        if (!rideLesson && v.spec.cargo) status.push(Math.floor(v.cargo) + ' supplies', Math.floor(v.ammoCargo) + ' ammo');
+        if (v.spec.move === 'air') status.push('Alt ' + Math.round(v.alt) + ' m');
+        if (v.spec.gun) status.push(v.ammo + '/' + v.spec.ammo + ' ammo');
+        if (ms !== 'ok') status.push('Mobility ' + COMP_NAME[ms]);
+        if (es !== 'ok') status.push('Equipment ' + COMP_NAME[es]);
+        setText($('vehInfo'), status.join(' · '));
+      } else { setHTML($('vehInfo'), `${Math.round(Math.abs(v.speed) * 3.6)} km/h${v.spec.move === 'air' ? ` · Alt ${Math.round(v.alt)} m` : ''}${v.spec.gun ? ` · ${v.spec.gun === 2 ? 'Shells' : 'Cannon'} ${v.ammo}/${v.spec.ammo}` : ''}${v.spec.cargo ? ` · ${Math.round(v.cargo)} build · ${Math.round(v.ammoCargo)} ammo` : ''}<br><span class="cs ${ms}">${ms === 'ok' ? '●' : ms === 'damaged' ? '◐' : '○'} Mobility ${COMP_NAME[ms]}</span> <span class="cs ${es}">${es === 'ok' ? '●' : es === 'damaged' ? '◐' : '○'} ${v.spec.gun ? 'Weapon' : 'Equipment'} ${COMP_NAME[es]}</span><br>` + v.seats.map((o, i) => `<span class="seat ${o === p ? 'me' : ''}">${i + 1} ${v.seatRole(i)}: ${o ? (o === p ? 'you' : esc(o.name)) : '—'}</span>`).join(' ')); }
     } else if (p.state === 'alive') {
       const sl = p.slot, d = sl.def;
       const a = $('ammo');
@@ -1493,7 +1531,7 @@ export class UI {
       else {
         const d = run.drill, i = DRILL_IDS.indexOf(d.id), next = d.steps.find((st) => !run.has(st.flag));
         setHTML($('train'), `<h3>${d.group} · drill ${i + 1} of ${DRILLS.length}</h3><b class="dt">${d.title}${run.finished ? ' <span>complete</span>' : ''}</b><p>${d.brief}</p>`
-          + d.steps.map((st) => `<div class="${run.has(st.flag) ? 'ok' : st === next ? 'cur' : ''}">${st.text}</div>`).join('')
+          + d.steps.map((st) => `<div class="${run.has(st.flag) ? 'ok' : st === next ? 'cur' : ''}">${d.id === 'outposts' ? esc(fieldKeys(st.text, g)) : st.text}</div>`).join('')
           + `<p class="dkeys"><kbd>Home</kbd> go to the drill area · <kbd>PgDn</kbd> next · <kbd>PgUp</kbd> previous<br>${this.game.trainProg.count} of ${DRILLS.length} drills completed</p>`);
       }
     }
@@ -1517,6 +1555,21 @@ export class UI {
       ctx.beginPath(); ctx.arc(X(o.def.x), Z(o.def.z), o.def.r * sc, 0, 6.283); ctx.fillStyle = c + '30'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.stroke();
       ctx.beginPath(); ctx.arc(x, y, 8, 0, 6.283); ctx.fillStyle = 'rgba(10,14,18,0.9)'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.fillStyle = c; ctx.fillText(o.def.id, x, y + 0.5);
+    }
+    const plan = this.game.pc?.build;
+    const ring = (x: number, z: number, metres: number, color: string) => {
+      ctx.beginPath(); ctx.arc(X(x), Z(z), metres * sc, 0, Math.PI * 2);
+      ctx.strokeStyle = color; ctx.lineWidth = 1.25; ctx.stroke();
+    };
+    if (plan?.open && plan.site) {
+      ctx.setLineDash([4, 3]); ring(plan.site.x, plan.site.z, BUILD.radius, COL.friend); ctx.setLineDash([]);
+      if (plan.kind === 'turret') ring(plan.x, plan.z, WARD.range, plan.err ? COL.enemy : COL.squad);
+    }
+    for (const st of m.built) if (st.team === pt && st.kind === 'turret') {
+      const ready = m.wardStatus(st) === 'Guarding';
+      if (ready && plan?.open) ring(st.x, st.z, WARD.range, COL.squad);
+      ctx.fillStyle = ready ? COL.squad : COL.amber;
+      ctx.fillText('◆', X(st.x), Z(st.z));
     }
     for (const f of m.fobs) {
       if (f.team !== pt) continue;

@@ -4,6 +4,7 @@ import { sharedMat } from '../../world/Geo';
 import type { Look } from '../../core/Career';
 import type { Soldier } from '../../sim/Soldier';
 import { SoldierRig, type RigInput } from '../SoldierRig';
+import { roofed } from '../SeatLayout';
 import type { CharacterId } from './Fox';
 import { characterKit, CLASS_CHARACTER, type CharacterKit } from './Species';
 import { hash } from './Sculpt';
@@ -152,8 +153,11 @@ export class CharacterRig extends SoldierRig {
     if(this.character==='owl') {
       this.glide=s.airborne&&s.gait.relaunchTime<Infinity?smoothstep(.1,1.9,-s.gait.vy):0;
     }
+    const lowRoof=s.vehicle && roofed(s.vehicle,s.seat);
+    this.cabinLean=lowRoof && this.character==='stag' ? .68 : 0;
     super.update(s, I);
-    const { dt, t } = I, down = s.state !== 'alive' || s.knockdownT > 0, sk = this.sprintK, flat = Math.max(I.lie, I.prone * (1 - I.lie));
+    const duck=lowRoof ? this.saddleK : 0;
+    const { dt, t } = I, down = s.state !== 'alive' || s.knockdownT > 0, sk = this.sprintK, flat = Math.max(I.lie, I.prone * (1 - I.lie))*(1-this.saddleK);
     const mv = I.move*(1-this.saddleK)*(1-this.swimK)*(1-this.climbK);
     const firing = t - s.lastShotT < 0.4, hurt = t - s.lastHurtT < 1.2;
     // breathing: the chest swells a little, faster after sprinting
@@ -235,12 +239,13 @@ export class CharacterRig extends SoldierRig {
     }
 
     // ---- ears: alert and forward; flick now and then; flatten when firing, hurt or down
-    const riding = !!s.vehicle && !down;
+    const riding = !!s.vehicle;
     if (this.character === 'stag') {
       // Keep the crown forward of the frame pack. Limit sideways sweep in the sidecar.
+      this.head.position.y = this.kit.headY*shape.torso - .078*duck;
       this.head.position.z = -0.035 - 0.045*this.saddleK;
       if (riding) this.head.rotation.y = THREE.MathUtils.clamp(this.head.rotation.y,-0.21,0.21);
-      this.head.rotation.x = Math.min(this.head.rotation.x, 0.45 - this.saddleK*0.26);
+      this.head.rotation.x = Math.min(this.head.rotation.x, 0.45 - this.saddleK*0.26+.31*duck);
     }
     if(this.character==='stag'||this.character==='otter'||this.character==='beaver'){
       if(this.character!=='stag')this.head.position.z=0;
@@ -251,7 +256,7 @@ export class CharacterRig extends SoldierRig {
     this.earFold=damp(this.earFold,Math.min(1,fold+dodge*.42)+this.air*(quick?0.38:0.17)-this.landBend*0.18,quick?17:11,dt);
     for (let i = 0; i < this.ears.length; i++) {
       const sx = i ? -1 : 1, e = this.ears[i];
-      const back = this.force.ears ?? this.earFold;
+      const back = this.force.ears ?? Math.max(this.earFold,duck*(this.character==='rabbit'?.9:.45));
       let flick = 0;
       if (this.detail > 0) {
         this.earIn[i] -= dt;
@@ -296,6 +301,16 @@ export class CharacterRig extends SoldierRig {
     const faceUp=this.hips.rotation.x>0;
     const rise=(faceUp?this.packDepth:this.chestDepth)-.17;
     brushRoot.position.set(-.061*flat,0,restZ*(1-flat)+(faceUp?0:.037)*flat+(faceUp?rise:-rise)*I.lie);
+    if(this.saddleK>.001 && this.tail.length>1){
+      // Fold long tails up beside the backrest. The paddle needs an extra
+      // bend at its hinge to keep the tip clear of the rider behind it.
+      const paddle=this.character==='beaver', curl=this.character==='squirrel';
+      const pitch=curl?-.68:paddle?-2.7:this.character==='otter'?-2.46:-2.33;
+      brushRoot.position.z+=this.saddleK*(curl?.074:.095);
+      tailOrientation.setFromEuler(tailAngles.set(pitch,sway*.21,.14+(curl?.34:.22)*duck));
+      brushRoot.quaternion.slerp(tailOrientation,this.saddleK);
+      if(paddle)this.tail[1].rotation.x+=this.saddleK*1.34;
+    }
     if(flat>.001){
       const curl=this.character==='squirrel';
       const sweep=curl?.89:this.tail.length===1?1.15:.02;

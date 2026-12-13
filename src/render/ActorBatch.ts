@@ -21,6 +21,9 @@ class Pool {
   constructor(scene: THREE.Scene, receive: boolean, maxInst: number, maxVerts: number) {
     this.maxInst = maxInst; this.maxVerts = maxVerts;
     this.mesh = new THREE.BatchedMesh(maxInst, maxVerts, 0, sharedMat);
+    // With no vehicles at startup, compiling this batch before it has a
+    // vertex layout can leave every structure added later invisible.
+    this.mesh.visible = false;
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = receive;
     // parts are culled one by one against each camera; the batch as a whole is always considered
@@ -42,6 +45,7 @@ class Pool {
     if (!g.boundingSphere) g.computeBoundingSphere();
     if (!g.boundingBox) g.computeBoundingBox();
     id = this.mesh.addGeometry(g);
+    this.mesh.visible = true;
     this.verts += n;
     this.geo.set(g, id);
     return id;

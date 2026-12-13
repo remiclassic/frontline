@@ -88,6 +88,7 @@ export class Input {
       const code = this.look(e.code);
       if (!code) return;
       // Input timestamps survive a busy render frame delaying event dispatch.
+      this.padActive = false;
       this.press(code, e.timeStamp);
     });
     window.addEventListener('keyup', (e) => {
@@ -101,6 +102,7 @@ export class Input {
     });
     document.addEventListener('mousedown', (e) => {
       if (!this.active || e.button > 2) return;
+      this.padActive = false;
       this.buttons[e.button] = true;
       this.btnPressed[e.button] = true;
     });

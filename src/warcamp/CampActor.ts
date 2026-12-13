@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import type { Vehicle } from '../sim/Vehicle';
+import { seatLayout } from '../render/SeatLayout';
 import { cameraPosition, dot, max, normalize, normalWorld, positionWorld, pow, smoothstep, vec3, vertexColor } from 'three/tsl';
 import { LOOK } from '../render/Look';
 import type { Game } from '../Game';
@@ -146,6 +148,12 @@ export class CampRig extends CharacterRig {
     this.mantle?.animate(dt,0,0,this.spine.rotation.x,0,false);
   }
   dispose(){this.mantle?.dispose();}
+  driving(dt: number, reduced: boolean) {
+    this.freeLast = false;
+    for (const shade of this.contact) shade.visible=false;
+    for (const shade of this.shadows) shade.visible=false;
+    this.mantle?.animate(dt, 0, 0, this.spine.rotation.x, 1, reduced);
+  }
   relax(s: Soldier, t: number, dt: number, move: number, action: Emote, reduced:boolean,
     bench:boolean, ground:(x:number,z:number)=>number) {
     const f = FIGURE[this.character];
@@ -380,6 +388,7 @@ function restingSleeves(id: CharacterId) {
   return geo;
 }
 
+const UP = new THREE.Vector3(0,1,0);
 /** Render-only avatar. No Match, AI brain, input, collision or combat state machine. */
 export class CampActor {
   readonly root = new THREE.Group();
@@ -423,6 +432,26 @@ export class CampActor {
   }
 
   costume(role:string) { this.rig.costume(role); }
+
+  /** The course borrows the player's actual avatar and its usual driving pose. */
+  drive(dt: number, v: Vehicle, origin: THREE.Vector3) {
+    const s = this.soldier, rig = this.rig;
+    this.t += dt;
+    s.vehicle = v; s.seat = 0; v.seats[0] = s;
+    s.airborne = s.sprinting = false;
+    s.pos.copy(origin);
+    s.yaw = v.yaw;
+    s.pitch = s.speed = this.move = 0;
+    const seat = seatLayout(v, 0);
+    this.root.position.set(seat.x,seat.y,seat.z).applyAxisAngle(UP, v.yaw).add(origin);
+    this.root.rotation.y = v.yaw;
+    this.root.visible = rig.root.visible = true;
+    this.distant.visible = false;
+    rig.setLod(0);
+    rig.attention = rig.friendly = 0;
+    rig.update(s, { dt, t:this.t, move:0, lie:0, prone:0, crouch:0, kick:0, reviving:false, seated:1, ground:this.ground });
+    rig.driving(dt, this.game.settings.data.reducedMotion);
+  }
 
   private ground = (x: number, z: number, referenceY=this.soldier.pos.y) => Math.max(this.game.terrain.heightAt(x,z),
     this.game.col.groundTop(x,z,referenceY));

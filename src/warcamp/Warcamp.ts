@@ -581,8 +581,8 @@ export class Warcamp {
       const driving=this.motor.active;
       const fishing=this.river.active;
       if(fishing)w.tick(dt,0,0,0,0,false,false);
-      else w.tick(dt,aim||driving?0:x,aim||driving?0:z,lx/w.rangeZoom,ly/w.rangeZoom,sprint,
-        !aim&&!driving&&(this.jump||inp.hit('Space')), !aim&&!driving&&inp.hit('Backslash'), inp.dodgeDir);
+      else if (!driving) w.tick(dt,aim?0:x,aim?0:z,lx/w.rangeZoom,ly/w.rangeZoom,sprint,
+        !aim&&(this.jump||inp.hit('Space')), !aim&&inp.hit('Backslash'), inp.dodgeDir);
       const ride=driving?this.motor.tick(dt,x,z,this.jump||inp.down('Space')):'';
       this.jump=false;
       this.dx=this.dy=0;

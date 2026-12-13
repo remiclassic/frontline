@@ -4,7 +4,7 @@ import { MAP_HALF, ROADS, HQ, BRIDGE } from '../world/Layout';
 import { GRID_N, type Match, type SpawnPoint, type Mark, type Fob } from '../sim/Match';
 import type { Vehicle } from '../sim/Vehicle';
 import type { Soldier } from '../sim/Soldier';
-import { SQUAD_KINDS } from '../config';
+import { SQUAD_KINDS, WARD } from '../config';
 import { cellCentre, canTake, TERR_CELL } from '../sim/Modes';
 
 export const COL = { friend: '#5aa9e6', enemy: '#f0604d', neutral: '#d9d8d0', squad: '#86e07f', amber: '#f2b33d' };
@@ -130,7 +130,7 @@ export const LEGEND: [string, string, string][] = [
   ['●', 'friend', 'Friendly soldier (green: your squad)'], ['✚', 'friend', 'Friendly soldier down'], ['▮', 'friend', 'Friendly vehicle (pale: empty)'],
   ['◆', 'enemy', 'Enemy soldier, seen or reported'], ['■', 'enemy', 'Enemy vehicle, reported'], ['⌂', 'enemy', 'Enemy outpost, reported'],
   ['▼', 'amber', 'Marked position'], ['✎', 'amber', 'Note you placed'], ['◇', 'amber', 'Event or convoy'],
-  ['OP', 'friend', 'Friendly outpost and its supplies'], ['R', 'squad', 'Squad rally point'], ['HQ', 'friend', 'Headquarters'],
+  ['OP', 'friend', 'Forward camp and its supplies'], ['◇', 'squad', 'Ward turret · ring shows guarding range'], ['R', 'squad', 'Squad rally point'], ['HQ', 'friend', 'Headquarters'],
   ['Ⓐ', 'neutral', 'Objective: ring colour is the owner, arc is capture progress'], ['┄', 'squad', 'Order: solid from you, dashed from the planner'],
 ];
 
@@ -371,6 +371,18 @@ export class MapView {
         if (st.team !== pt) continue;
         const x = X(st.x), y = Y(st.z);
         if (!seen(x, y)) continue;
+        if (st.kind === 'turret') {
+          const state = m.wardStatus(st);
+          const color = state === 'Guarding' ? COL.squad : COL.amber;
+          ctx.strokeStyle = color;
+          if (state === 'Guarding') {
+            ctx.lineWidth = u; ctx.setLineDash([4*u, 3*u]);
+            ctx.beginPath(); ctx.arc(x, y, WARD.range * k, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+          }
+          ctx.fillStyle = color; font(16); ctx.fillText('◇', x, y);
+          if (Z >= 2) { font(8); ctx.fillText('WARD · ' + state.toUpperCase(), x, y + 12*u); }
+          continue;
+        }
         ctx.strokeStyle = st.done ? COL.friend : COL.amber; ctx.fillStyle = 'rgba(10,14,18,0.8)'; ctx.lineWidth = 1.3 * u;
         ctx.beginPath(); ctx.rect(x - 4.5 * u, y - 4.5 * u, 9 * u, 9 * u); ctx.fill(); ctx.stroke();
         if (Z >= 2) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; font(7.5, 600); ctx.fillText(st.label.toUpperCase(), x, y + 11 * u); }
@@ -448,7 +460,9 @@ export class MapView {
       const w = (v.type === 'rover' ? 4 : 5) * u, l = (v.type === 'rover' ? 7 : v.type === 'truck' ? 10 : 9) * u;
       ctx.beginPath(); ctx.rect(-w / 2, -l / 2, w, l); ctx.fill(); ctx.stroke();
       ctx.restore();
-      if (opts.command && Z >= 1.8) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; font(7.5, 600); ctx.fillText(v.spec.name.split(' ')[0].toUpperCase(), x, y + 10 * u); }
+      if (F.supply && v.type === 'truck' && !v.convoy) {
+        ctx.fillStyle = COL.amber; font(9); ctx.fillText('SUPPLY' + (Z >= 2 ? ' · ' + Math.floor(v.cargo) : ''), x, y + 11*u);
+      } else if (opts.command && Z >= 1.8) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; font(7.5, 600); ctx.fillText(v.spec.name.split(' ')[0].toUpperCase(), x, y + 10 * u); }
     }
     // soldiers: friends always, enemies only while somebody on the team can see them
     if (F.units) for (const s of m.soldiers) {

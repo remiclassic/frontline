@@ -14,8 +14,11 @@ import { clipFootMotion, planFootMotion, traverseLadder } from './FootMotion';
 export enum AIState { Idle, Move, Attack, Defend, SeekCover, Capture, Follow, Revive, Retreat, Respawn }
 export const AI_STATE_NAMES = ['Idle', 'Moving', 'Attacking', 'Defending', 'Seeking cover', 'Capturing', 'Following', 'Reviving', 'Retreating', 'Respawning'];
 export type OrderType = 'none' | 'follow' | 'attack' | 'defend' | 'hold' | 'regroup';
+type VehicleAim = Pick<VehicleAI, 'scanT' | 'target' | 'aimT' | 'burst' | 'pauseT'>;
 
 export class AIBrain {
+  /** Separate from route planning when a human drives or the AI is sailing. */
+  mount?: VehicleAim;
   state = AIState.Respawn;
   passive = false;
   homeX = 0; homeZ = 0;
@@ -160,8 +163,16 @@ export class AISystem {
         const v = s.vehicle;
         if (v.ai && v.driver === s) this.drive(s, b, v, dt);
         else if (!(v.ai && v.driver && v.driver.ai) && (p.state !== 'alive' || (p.vehicle !== v && !m.control.onDeck(v)))) m.exitVehicle(s);
+        // Ground AI drivers coordinate with their crew in drive(). Everyone else
+        // needs independent control of seat 1, even when v.ai is null.
+        if (v.operator === s && (!v.ai || v.spec.move === 'water') && !b.passive && !m.opts.training) {
+          const a = b.mount ??= { scanT: 0, target: null, aimT: 0, burst: 4, pauseT: 0 };
+          this.scanVehicle(s, v, a, dt);
+          this.operateTurret(s, v, a, dt);
+        } else b.mount = undefined;
         continue;
       }
+      b.mount = undefined;
       b.thinkT -= dt;
       if (b.thinkT <= 0) {
         // thinking budget: soldiers far from the player decide less often, and less often still in very large battles
@@ -250,7 +261,7 @@ export class AISystem {
   }
 
   private dismount(v: Vehicle, all: boolean) {
-    for (const o of [...v.seats]) if (o && o.ai && (all || o !== v.driver)) this.m.exitVehicle(o);
+    for (const o of [...v.seats]) if (o && o.ai && (all || (o !== v.driver && o !== v.gunner))) this.m.exitVehicle(o);
     if (all) { v.ai = null; v.throttle = 0; v.steerIn = 0; }
   }
 
@@ -824,12 +835,7 @@ export class AISystem {
     if (!o || v.hp < v.spec.hp * 0.25) { this.dismount(v, true); return; }
     v.throttle = 0; v.steerIn = 0;
     if (t < a.wait) return;
-    a.scanT -= dt;
-    if (a.scanT <= 0) {
-      a.scanT = 0.45;
-      const tg = this.scan(s, v.spec.gun === 2 ? 210 : v.spec.gun ? 170 : 75);
-      if (tg !== a.target) { a.target = tg; a.aimT = t + 0.9 * b.reactMul; }
-    }
+    this.scanVehicle(s, v, a, dt);
     const dist = Math.hypot(o.def.x - v.pos.x, o.def.z - v.pos.z);
     if (!v.spec.gun) {
       if (dist < o.def.r + 30 || (a.target && s.dist2(a.target) < 55 * 55)) {
@@ -852,9 +858,35 @@ export class AISystem {
       return;
     }
     if (a.holdT < 0) a.holdT = 0;
+    const operator = v.operator;
+    if (operator?.ai && !operator.ai.passive) this.operateTurret(operator, v, a, dt);
+    if (a.target?.state === 'alive') {
+      if (v.passengers && dist < 130) this.dismount(v, false);
+      return;
+    }
+    if (dist < o.def.r + 38) {
+      this.dismount(v, false);
+      if (o.owner === s.team && o.n[1 - s.team] === 0) {
+        if (!a.holdT) a.holdT = t + rand(14, 26);
+        if (t > a.holdT) { this.assignGoal(s, b, v.pos.x, v.pos.z); a.goal = b.goal; a.holdT = 0; a.dx = 1e9; }
+      } else a.holdT = 0;
+      return;
+    }
+    if (!this.driveTo(v, a, o.def.x, o.def.z, dt)) this.dismount(v, true);
+  }
+
+  private scanVehicle(s: Soldier, v: Vehicle, a: VehicleAim, dt: number) {
+    a.scanT -= dt;
+    if (a.scanT > 0) return;
+    a.scanT = 0.45;
+    const tg = this.scan(s, v.spec.gun === 2 ? 210 : v.spec.gun ? 170 : 75);
+    if (tg !== a.target) { a.target = tg; a.aimT = this.m.time + 0.9 * s.ai!.reactMul; }
+  }
+
+  private operateTurret(s: Soldier, v: Vehicle, a: VehicleAim, dt: number) {
+    const m = this.m, t = m.time, b = s.ai!;
     const tg = a.target;
     if (tg && tg.state === 'alive') {
-      if (v.seats.some((q) => q && q !== s && q.ai) && dist < 130) this.dismount(v, false);
       const ty = tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + 1.0;
       const dx = tg.pos.x - v.pos.x, dz = tg.pos.z - v.pos.z, d = Math.hypot(dx, dz) || 1;
       const wantYaw = yawTo(dx, dz), wantPitch = clamp(Math.atan2(ty - (v.pos.y + 2.45) - (v.spec.gun === 2 ? 0.9 : 0), d), -0.14, 0.5);
@@ -871,15 +903,6 @@ export class AISystem {
       return;
     }
     v.turretYaw += clamp(angleDiff(v.turretYaw, v.yaw), -1.2 * dt, 1.2 * dt);
-    if (dist < o.def.r + 38) {
-      this.dismount(v, false);
-      if (o.owner === s.team && o.n[1 - s.team] === 0) {
-        if (!a.holdT) a.holdT = t + rand(14, 26);
-        if (t > a.holdT) { this.assignGoal(s, b, v.pos.x, v.pos.z); a.goal = b.goal; a.holdT = 0; a.dx = 1e9; }
-      } else a.holdT = 0;
-      return;
-    }
-    if (!this.driveTo(v, a, o.def.x, o.def.z, dt)) this.dismount(v, true);
   }
 
   /**

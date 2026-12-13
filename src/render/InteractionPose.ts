@@ -2,6 +2,7 @@ import { BufferGeometry, Group, Mesh, Quaternion, Vector3 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Soldier } from '../sim/Soldier';
 import type { RigInput } from './SoldierRig';
+import { seatLayout } from './SeatLayout';
 import { arsenalItem, type ArsenalItem } from '../core/Arsenal';
 import { CLASSES } from '../config';
 import { clamp, damp, smoothstep } from '../core/math';
@@ -60,6 +61,8 @@ export class InteractionPose {
   private lastSpeed=0;
   private rideLean=0;
   private seatRoll=0;
+  private controls?: number;
+  private seatTurn=0;
   private lastSlot=-1;
   private swapAt=-Infinity;
   private work=0;
@@ -106,21 +109,32 @@ export class InteractionPose {
     this.rideLean=damp(this.rideLean,seated?clamp((speed-this.lastSpeed)/Math.max(dt,.001)*.006,-.115,.09):0,10,dt);
     this.seatRoll=damp(this.seatRoll,seated?clamp((ride?.steer??0)*speed*.009,-.105,.105):0,9,dt);
     this.lastSpeed=speed;
+    if(!ride&&!I.seated)this.controls=undefined;
     if(s.state!=='alive'||s.knockdownT>0||s.draggedBy||I.lie>.08)return;
-    if(ride){
-      spine.rotation.x+=this.rideLean;
-      spine.rotation.z-=this.seatRoll;
-      const driving=s.seat===0, bike=ride.variant==='sidecar', quad=ride.type==='atv';
+    if(ride || I.seated){
+      const seat=ride && seatLayout(ride,s.seat);
+      const mounted=I.seated??1;
+      const driving=s.seat===0, gunner=!!seat?.gunner;
+      const yaw=ride && gunner ? ride.turretYaw-ride.yaw : seat?.yaw??0;
+      // Acceleration and cornering act in the chassis frame, even for riders
+      // facing across the aisle or turning with a rotating seat.
+      const c=Math.cos(yaw), sn=Math.sin(yaw);
+      spine.rotation.x+=mounted*(this.rideLean*c+this.seatRoll*sn);
+      spine.rotation.z+=mounted*(this.rideLean*sn-this.seatRoll*c);
+      const goal=driving||gunner?1:0;
+      this.controls=damp(this.controls??goal,goal,20,dt);
+      if (ride) {
+        const wheel=ride.type!=='atv' && ride.type!=='heli' && ride.variant!=='sidecar' && ride.variant!=='plane';
+        this.seatTurn=driving && wheel ? (ride.steer??0)*.33 : 0;
+      }
+      const turn=this.seatTurn;
       for(let i=0;i<2;i++) {
         const side=i?1:-1;
-        if(driving){
-          if(bike)target.set(side*.246,.66,-.56);
-          else if(quad)target.set(side*.35,.57,-.5);
-          else target.set(side*.19,.75+side*(ride.steer??0)*.056,-.409);
-        } else if(bike)target.set(side*.36,.57,-.18);
-        else if(ride.type==='boat')target.set(side*.31,.48,-.21);
-        else target.set(side*.23,.55,-.29);
-        hands[i].copy(local(target,hips,spine));
+        // Hands rest on the thighs or reach the two grips. Solve after the
+        // body lean so the paws stay on the rim through a turn.
+        target.set(side*.16,.595,-.29);
+        target.lerp(delta.set(side*.18*Math.cos(turn),.83+side*.18*Math.sin(turn),-.42),this.controls);
+        hands[i].lerp(local(target,hips,spine),mounted);
       }
       return;
     }

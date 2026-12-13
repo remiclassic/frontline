@@ -1,4 +1,5 @@
 import { Assignments } from './Assignments';
+import { CAMP, siteObstacle } from './BuildSites';
 import { arsenalItem } from '../core/Arsenal';
 import type { BeastId } from '../core/Hunts';
 import { BeastEncounter, huntRules } from './BeastEncounter';
@@ -9,7 +10,7 @@ import { pickLayer, layerSpawns, type MapLayer } from '../world/Layers';
 import { Vector3 } from 'three/webgpu';
 import { EventBus } from '../core/Events';
 import { clamp, rand, pick, damp } from '../core/math';
-import { infantryPace, STRUCTS, STRUCT_IDS, BUILD, type StructKind, SQUAD_NAMES, MAX_SQUADS, MAX_SQUAD_SIZE, type SquadKind, MEDICAL, SQUAD_TEMPLATES, squadAround, STAMINA, SUPPRESS, SPOT_LIFE, CLASSES, SOLDIER_NAMES, RESPAWN_TIME, DOWN_TIME, RADIO, RADIO2, DIFFICULTY, visibility, RALLY_USES, RALLY_COOLDOWN, FOB_COST, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_MAX, type ClassId, type BattleConfig, setFactions, TEAMS } from '../config';
+import { infantryPace, STRUCTS, STRUCT_IDS, BUILD, WARD, type StructKind, SQUAD_NAMES, MAX_SQUADS, MAX_SQUAD_SIZE, type SquadKind, MEDICAL, SQUAD_TEMPLATES, squadAround, STAMINA, SUPPRESS, SPOT_LIFE, CLASSES, SOLDIER_NAMES, RESPAWN_TIME, DOWN_TIME, RADIO, RADIO2, DIFFICULTY, visibility, RALLY_USES, RALLY_COOLDOWN, FOB_COST, FOB_HP, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_MAX, type ClassId, type BattleConfig, setFactions, TEAMS } from '../config';
 import { Terrain } from '../world/Terrain';
 import { ColliderWorld, rayBox, raySphere, MAT_SAND, MAT_STONE, MAT_WOOD, type Collider, type RayHit } from '../world/Colliders';
 import { NavGrid } from '../world/NavGrid';
@@ -37,9 +38,9 @@ export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number;
 export interface SmokeCloud { closure?:number[]; id: number; x: number; y: number; z: number; r: number; life: number; }
 export interface Rally { id: number; team: number; x: number; y: number; z: number; uses: number; }
 /** An outpost. `supplies` are construction supplies (the name is kept for older code); `ammo` is ammunition. */
-export interface Fob { id: number; team: number; x: number; y: number; z: number; yaw: number; supplies: number; ammo: number; hp: number; capT: number; cols: Collider[]; }
+export interface Fob { id: number; team: number; x: number; y: number; z: number; yaw: number; supplies: number; ammo: number; hp: number; capT: number; cols: Collider[]; nav?: number[]; manualUntil?: number; }
 /** Something built in the field. It stands as soon as it is placed, and works once `progress` reaches 1. */
-export interface Structure { id: number; kind: StructKind; team: number; x: number; y: number; z: number; yaw: number; hp: number; maxHp: number; progress: number; done: boolean; col: Collider; ammo: number; scanT: number; label: string; /** navigation cells it closes */ nav?: number[]; }
+export interface Structure { id: number; kind: StructKind; team: number; x: number; y: number; z: number; yaw: number; hp: number; maxHp: number; progress: number; done: boolean; col: Collider; ammo: number; scanT: number; label: string; builder?: Soldier; /** navigation cells it closes */ nav?: number[]; }
 export interface Sandbag { id: number; x: number; y: number; z: number; yaw: number; col: Collider; owner: Soldier; nav?: number[]; }
 export type Supply = 'bandage' | 'smoke' | 'reserve';
 export interface AmmoBox { parcel?: Supply; id: number; x: number; y: number; z: number; team: number; life: number; tick: number; }
@@ -355,11 +356,11 @@ export class Match {
     }
     for (const f of this.fobs) {
       if (f.team !== team) continue;
-      out.push({ key: 'fob' + f.id, kind: 'fob', name: 'Outpost', note: `${Math.round(f.supplies)} construction · ${Math.round(f.ammo)} ammunition`, x: f.x, z: f.z, ok: f.supplies >= FOB_SPAWN_COST && !this.enemyNear(team, f.x, f.z, 30), obj: -1 });
+      out.push({ key: 'fob' + f.id, kind: 'fob', name: 'Forward camp · ' + this.gridRef(f.x, f.z), note: `${Math.floor(f.supplies)} construction · ${Math.floor(f.ammo)} ammunition`, x: f.x, z: f.z, ok: f.supplies >= FOB_SPAWN_COST && !this.enemyNear(team, f.x, f.z, 30), obj: -1 });
     }
     for (const st of this.built) {
       if (st.team !== team || st.kind !== 'shelter' || !st.done) continue;
-      const f = this.fobNear(team, st.x, st.z, BUILD.radius + 5);
+      const f = this.buildSite(team, st.x, st.z);
       const damaged=st.hp<st.maxHp*0.5;
       const note=!f?'Its outpost is gone':damaged?'Repair shelter to 50%':f.supplies<FOB_SPAWN_COST?
         'Needs '+Math.ceil(FOB_SPAWN_COST-f.supplies)+' more construction':this.enemyNear(team,st.x,st.z,25)?'Area contested':'Built by your team';
@@ -528,7 +529,7 @@ export class Match {
       if (!s.isPlayer) this.lead(20, 'Squad deployed on rally');
       if (this.rally.uses <= 0) this.removeRally(false);
     } else if (pt.kind === 'fob') {
-      const f = pt.key.startsWith('st') ? this.fobNear(s.team, pt.x, pt.z, BUILD.radius + 5) : this.fobs.find((q) => 'fob' + q.id === pt.key);
+      const f = pt.key.startsWith('st') ? this.buildSite(s.team, pt.x, pt.z) : this.fobs.find((q) => 'fob' + q.id === pt.key);
       if (f) f.supplies = Math.max(0, f.supplies - FOB_SPAWN_COST);
     }
     s.spawnCount++;
@@ -1109,6 +1110,7 @@ export class Match {
   }
 
   fireCannon(v: Vehicle, shooter: Soldier) {
+    if (v.operator !== shooter || shooter.vehicle !== v || shooter.state !== 'alive') return false;
     if (v.cooldown > 0 || v.ammo <= 0 || !v.alive || v.gunOut) return false;
     const big = v.spec.gun === 2;
     const len = big ? 4.9 : v.type === 'boat' ? 1.6 : 2.9, mh = big ? 1.95 : v.type === 'boat' ? 1.3 : 2.45, wname = big ? 'Tank Cannon' : 'Autocannon';
@@ -1133,7 +1135,7 @@ export class Match {
   }
 
   /** Apply damage. Returns true when the target went down or died. */
-  damage(t: Soldier, amount: number, attacker: Soldier | null, head = false, explosive = false, weapon = ''): boolean {
+  damage(t: Soldier, amount: number, attacker: Soldier | null, head = false, explosive = false, weapon = '', source?: Structure): boolean {
     if (t.state !== 'alive') return false;
     if(this.hunt&&this.provisions&&t.team===this.player.team){
       const {armor,meal}=this.provisions;
@@ -1142,7 +1144,9 @@ export class Match {
     }
     t.hp -= amount;
     t.lastHurtT = this.time;
-    if (attacker) { t.hurtX = attacker.pos.x; t.hurtZ = attacker.pos.z; t.lastAttacker = attacker; }
+    // Credit the builder without disclosing their location to the HUD or AI.
+    if (source) { t.hurtX = source.x; t.hurtZ = source.z; t.lastAttacker = null; }
+    else if (attacker) { t.hurtX = attacker.pos.x; t.hurtZ = attacker.pos.z; t.lastAttacker = attacker; }
     this.ev.emit('hurt', { target: t, amount, attacker });
     if (t.hp > 0) {
       if (amount >= MEDICAL.bleedMin && !this.opts.training && !t.vehicle && Math.random() < MEDICAL.bleedChance) this.startBleed(t);
@@ -1684,15 +1688,20 @@ export class Match {
     this.ev.emit('rallyRemove', r);
   }
 
-  /** Nearest friendly supply truck carrying at least `need` supplies. */
-  supplyTruck(team: number, x: number, z: number, need: number, range = 25): Vehicle | null {
-    let best: Vehicle | null = null, bd = range * range;
+  /** Prefer a parked truck. A moving one can still be shown with a prompt to stop. */
+  private nearbyTruck(team: number, x: number, z: number, range: number, accepts: (v: Vehicle) => boolean): Vehicle | null {
+    let best: Vehicle | null = null, bd = Infinity;
     for (const v of this.vehicles) {
-      if (!v.alive || v.team !== team || v.type !== 'truck' || v.convoy || v.cargo < need) continue;
+      if (!v.alive || v.team !== team || v.type !== 'truck' || v.convoy || !accepts(v)) continue;
       const d = (v.pos.x - x) ** 2 + (v.pos.z - z) ** 2;
-      if (d < bd) { bd = d; best = v; }
+      if (d > range * range) continue;
+      const score = d + (Math.abs(v.speed) >= 1 ? range * range + 1 : 0);
+      if (score < bd) { bd = score; best = v; }
     }
     return best;
+  }
+  supplyTruck(team: number, x: number, z: number, need: number, range = CAMP.truck): Vehicle | null {
+    return this.nearbyTruck(team, x, z, range, v => v.cargo >= need);
   }
   fobNear(team: number, x: number, z: number, range: number): Fob | null {
     for (const f of this.fobs) if (f.team === team && Math.hypot(f.x - x, f.z - z) < range) return f;
@@ -1703,36 +1712,36 @@ export class Match {
 
   /** The outpost a structure at this place would belong to and be paid for by. */
   buildSite(team: number, x: number, z: number): Fob | null {
-    let best: Fob | null = null, bd = BUILD.radius;
-    for (const f of this.fobs) { if (f.team !== team) continue; const d = Math.hypot(f.x - x, f.z - z); if (d < bd) { bd = d; best = f; } }
+    let best: Fob | null = null, bd = Infinity;
+    for (const f of this.fobs) {
+      if (f.team !== team) continue;
+      const d = Math.hypot(f.x - x, f.z - z);
+      if (d <= BUILD.radius && d < bd) { bd = d; best = f; }
+    }
     return best;
   }
   /** How many of a kind stand around an outpost. */
-  structCount(f: Fob, kind?: StructKind) { let n = 0; for (const st of this.built) if (st.team === f.team && (!kind || st.kind === kind) && Math.hypot(st.x - f.x, st.z - f.z) < BUILD.radius + 1) n++; return n; }
+  structCount(f: Fob, kind?: StructKind) {
+    let n = 0;
+    for (const st of this.built) if (st.team === f.team && (!kind || st.kind === kind) && this.buildSite(st.team, st.x, st.z) === f) n++;
+    return n;
+  }
   /** Why this cannot be built here, or '' when it can. The placement preview and the placing itself use the same answer. */
-  canBuild(team: number, kind: StructKind, x: number, z: number): string {
+  canBuild(team: number, kind: StructKind, x: number, z: number, yaw = 0): string {
     const def = STRUCTS[kind], f = this.buildSite(team, x, z);
     if (!f) return `Needs a friendly outpost within ${BUILD.radius} m`;
     if (this.structCount(f, kind) >= def.limit) return `This outpost already has ${def.limit === 1 ? 'one' : def.limit} of these`;
     if (f.supplies < def.cost) return `Not enough construction supplies (${Math.floor(f.supplies)} of ${def.cost})`;
     if (this.structCount(f) >= BUILD.max) return 'This outpost cannot support more structures';
-    if (Math.abs(x) > MAP_HALF - 6 || Math.abs(z) > MAP_HALF - 6) return 'Outside the battlefield';
-    const y = this.terrain.heightAt(x, z);
-    if (y < 0.2) return 'Cannot build in water';
-    const r = Math.max(def.hx, def.hz);
-    if (Math.abs(this.terrain.heightAt(x + r, z) - this.terrain.heightAt(x - r, z)) > r * 1.1 || Math.abs(this.terrain.heightAt(x, z + r) - this.terrain.heightAt(x, z - r)) > r * 1.1) return 'The ground is too steep';
-    if (this.nav.isBlocked(x, z) && kind !== 'wall' && kind !== 'barrier') return 'Something is in the way';
-    if (Math.hypot(f.x - x, f.z - z) < 6 + r) return 'Too close to the outpost itself';
-    for (const st of this.built) { const o = STRUCTS[st.kind]; if (Math.hypot(st.x - x, st.z - z) < Math.min(r, 1.2) + Math.min(Math.max(o.hx, o.hz), 1.2) + 0.2) return 'Too close to another structure'; }
-    for (const v of this.vehicles) if (v.alive && Math.hypot(v.pos.x - x, v.pos.z - z) < r + v.spec.hz + 0.5) return 'A vehicle is in the way';
-    for (const s of this.soldiers) if (s.state !== 'dead' && !s.vehicle && Math.hypot(s.pos.x - x, s.pos.z - z) < Math.min(def.hx, def.hz) + 0.45) return 'Somebody is standing there';
-    if (this.enemyNear(team, x, z, 20)) return 'Enemies too close';
-    return '';
+    const clearance = 6 + Math.max(def.hx, def.hz);
+    if (Math.hypot(f.x - x, f.z - z) < clearance) return 'Too close to the outpost · step sideways or turn away';
+    if (this.enemyNear(team, x, z, 20)) return 'Enemies within 20 m';
+    return siteObstacle(this, x, z, yaw, def);
   }
   /** Put up a structure. The cost is paid at once; it starts as a frame and is finished by soldiers working near it. */
   placeStructure(s: Soldier, kind: StructKind, x: number, z: number, yaw: number): string {
     if (s.state !== 'alive' || s.vehicle) return 'You cannot build from here';
-    const err = this.canBuild(s.team, kind, x, z);
+    const err = this.canBuild(s.team, kind, x, z, yaw);
     if (err) return err;
     const def = STRUCTS[kind], f = this.buildSite(s.team, x, z)!;
     f.supplies -= def.cost;
@@ -1740,6 +1749,7 @@ export class Match {
     const col = this.col.addBox(x, z, def.hx, def.hz, yaw, y - 0.4, y + def.h, kind === 'wall' ? MAT_SAND : kind === 'barrier' ? MAT_STONE : MAT_WOOD);
     const st: Structure = { id: this.nextId++, kind, team: s.team, x, y, z, yaw, hp: def.hp * 0.3, maxHp: def.hp, progress: 0.04, done: false, col, ammo: 0, scanT: 0, label: def.name, nav: this.nav.addDynamic(x, z, def.hx, def.hz, yaw) };
     this.dyn.navDirty = true;
+    if (kind === 'turret') st.builder = s;
     this.built.push(st);
     s.built++; s.score += 20;
     this.ev.emit('structAdd', st);
@@ -1763,9 +1773,12 @@ export class Match {
   /** Take a friendly structure down and hand part of its cost back to the outpost. Returns '' or the reason it failed. */
   dismantle(s: Soldier, st: Structure): string {
     if (st.team !== s.team) return 'That is not yours to take down';
+    if (!this.built.includes(st)) return 'That structure is already gone';
+    if (s.state !== 'alive' || s.vehicle) return 'Dismount to remove structures';
     const f = this.buildSite(st.team, st.x, st.z);
-    const back = Math.round(STRUCTS[st.kind].cost * BUILD.refund * Math.min(1, st.hp / st.maxHp));
-    if (f) f.supplies = Math.min(FOB_MAX_SUPPLY, f.supplies + back);
+    const refund = Math.round(STRUCTS[st.kind].cost * BUILD.refund * clamp(st.hp / st.maxHp, 0, 1));
+    const back = f ? Math.max(0, Math.min(FOB_MAX_SUPPLY - f.supplies, refund)) : 0;
+    if (f) f.supplies += back;
     this.removeStructure(st);
     if (s.isPlayer) this.notice(f && back > 0 ? `${st.label} removed · ${back} construction supplies returned` : `${st.label} removed`);
     return '';
@@ -1796,7 +1809,7 @@ export class Match {
       if (st.done && st.hp >= st.maxHp) continue;
       let work = 0;
       for (const s of this.teams[st.team]) {
-        if (s.state !== 'alive' || s.vehicle || Math.abs(s.pos.x - st.x) > 7 || Math.abs(s.pos.z - st.z) > 7) continue;
+        if (s.state !== 'alive' || s.vehicle || (s.pos.x - st.x) ** 2 + (s.pos.z - st.z) ** 2 > 7 ** 2) continue;
         work += s.cls === 'engineer' ? 2.5 : st.done ? 0 : 1;
         if (work >= 5) break;
       }
@@ -1816,26 +1829,67 @@ export class Match {
   private autoBuild() {
     if (this.opts.training || !this.fobs.length) return;
     const f = this.fobs[this.autoBuildI++ % this.fobs.length];
+    if ((f.manualUntil ?? 0) > this.time) return;
     let who: Soldier | null = null;
     for (const s of this.teams[f.team]) if (s.ai && s.state === 'alive' && !s.vehicle && Math.hypot(s.pos.x - f.x, s.pos.z - f.z) < 45 && (!who || s.cls === 'engineer')) who = s;
     if (!who) return;
-    const want: StructKind[] = ['crate', 'wall', 'medstation', 'wall', 'tower', 'repair', 'barrier', 'wall'];
+    const want: StructKind[] = ['crate', 'wall', 'medstation', 'wall', 'turret', 'tower', 'repair', 'barrier', 'wall'];
     const have: Partial<Record<StructKind, number>> = {};
     let kind: StructKind | null = null;
     for (const k of want) { have[k] = (have[k] ?? 0) + 1; if (this.structCount(f, k) < have[k]!) { kind = k; break; } }
     if (!kind || f.supplies < STRUCTS[kind].cost + BUILD.reserve) return;
     // walls and barriers face the enemy; the rest goes behind the outpost
-    const e = HQ[1 - f.team], toE = Math.atan2(e.x - f.x, e.z - f.z), front = kind === 'wall' || kind === 'barrier' || kind === 'tower';
+    const e = HQ[1 - f.team], toE = Math.atan2(e.x - f.x, e.z - f.z), front = kind === 'wall' || kind === 'barrier' || kind === 'tower' || kind === 'turret';
     for (let i = 0; i < 10; i++) {
       const a = (front ? toE : toE + Math.PI) + (((i + 1) >> 1) * (i & 1 ? 1 : -1)) * 0.42, r = (front ? 13 : 10) + (i % 3) * 2.5;
       const x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r;
-      if (this.canBuild(f.team, kind, x, z)) continue;
       const err = this.placeStructureAt(who, kind, x, z, a + Math.PI);
       if (!err) return;
     }
   }
   /** Placing for AI: the builder does not have to stand at the spot. */
   private placeStructureAt(s: Soldier, kind: StructKind, x: number, z: number, yaw: number) { return this.placeStructure(s, kind, x, z, yaw); }
+  /** Return a store to draw from, or the reason the ward is offline. */
+  private wardSupply(st: Structure, f: Fob | null) {
+    if (!st.done) return 'Building';
+    if (!f || f.hp <= 0) return 'Needs outpost';
+    if (st.hp < st.maxHp / 2) return 'Repair to 50%';
+    if (f.ammo >= 1) return f;
+    // Crates automatically draw from the outpost. Moving its last charge into a crate
+    // must not disable a ward while that charge is still available in the same camp.
+    return this.built.find(c => c.kind === 'crate' && c.done && c.team === st.team && c.ammo >= 1 &&
+      this.buildSite(c.team, c.x, c.z) === f) ?? 'Needs ammo';
+  }
+
+  wardStatus(st: Structure) {
+    const supply = this.wardSupply(st, this.buildSite(st.team, st.x, st.z));
+    return typeof supply === 'string' ? supply : 'Guarding';
+  }
+
+  /** One magical pulse per tick, spent only on a visible opponent. */
+  private wardTick(st: Structure, f: Fob) {
+    const supply = this.wardSupply(st, f);
+    if (typeof supply === 'string') return;
+    let target: Soldier | undefined, best = WARD.range;
+    // Trace from the top face of the ward's collider, so it never blocks its own view.
+    const oy = st.y + WARD.height;
+    for (const e of this.teams[1 - st.team]) {
+      if (e.state !== 'alive' || e.vehicle) continue;
+      const y = e.pos.y + e.eye * 0.75;
+      const dx = e.pos.x - st.x, dy = y - oy, dz = e.pos.z - st.z;
+      const d = Math.hypot(dx, dy, dz);
+      if (d > best || d < 0.01 || this.smoked(st.x, oy, st.z, e.pos.x, y, e.pos.z)) continue;
+      // The ordinary trace includes terrain, cover, vehicles and the character's current stance.
+      if (this.trace(st.team, st.x, oy, st.z, dx / d, dy / d, dz / d, d, null).soldier !== e) continue;
+      target = e;
+      best = d;
+    }
+    if (!target) return;
+    supply.ammo--;
+    this.ev.emit('wardPulse', { st, x: target.pos.x, y: target.pos.y + target.eye * 0.75, z: target.pos.z });
+    this.damage(target, WARD.damage, st.builder ?? null, false, false, st.label, st);
+  }
+
   /** Once a second: what finished structures do for the soldiers and vehicles around them. */
   private structureTick() {
     for (const st of this.built) {
@@ -1854,6 +1908,8 @@ export class Match {
         }
       } else if (st.kind === 'repair') {
         for (const v of this.vehicles) if (v.alive && v.team === st.team && (v.hp < v.spec.hp || v.mob < 1 || v.eqp < 1) && Math.abs(v.speed) < 1.5 && Math.hypot(v.pos.x - st.x, v.pos.z - st.z) < 11) { this.repairVehicle(v, v.spec.hp * 0.035, true); this.ev.emit('repairSpark', { x: v.pos.x, y: v.pos.y + 1.2, z: v.pos.z }); }
+      } else if (st.kind === 'turret') {
+        if (f) this.wardTick(st, f);
       } else if (st.kind === 'tower') {
         if (this.time < st.scanT) continue;
         st.scanT = this.time + 4;
@@ -1875,30 +1931,62 @@ export class Match {
     }
   }
 
+  private campAt(s: Soldier, yaw: number, reach: number) {
+    const x = s.pos.x - Math.sin(yaw) * reach, z = s.pos.z - Math.cos(yaw) * reach;
+    const truck = this.supplyTruck(s.team, s.pos.x, s.pos.z, FOB_COST) ?? this.supplyTruck(s.team, s.pos.x, s.pos.z, 0);
+    const hq = HQ[s.team], dist = Math.hypot(x - hq.x, z - hq.z);
+    let err: string;
+    if (s.state !== 'alive' || s.vehicle || s.climbing || s.swimming || s.vaulting) err = 'Build on foot on dry land';
+    else if (!truck) err = `Park a friendly supply truck within ${CAMP.truck} m`;
+    else if (truck.cargo < FOB_COST) err = `Need ${FOB_COST} construction · refill the truck at HQ`;
+    else if (Math.abs(truck.speed) >= 1) err = 'Park the supply truck before building';
+    else if (this.fobs.filter(f => f.team === s.team).length >= FOB_MAX) err = `Outpost limit reached (${FOB_MAX})`;
+    else if (dist < CAMP.hq) err = `Move ${Math.ceil(CAMP.hq - dist)} m farther from HQ`;
+    else if (this.fobNear(s.team, x, z, CAMP.spacing)) err = `Stay ${CAMP.spacing} m from other friendly outposts`;
+    else if (this.enemyNear(s.team, x, z, CAMP.enemy)) err = `Enemies within ${CAMP.enemy} m · find a safer site`;
+    else err = siteObstacle(this, x, z, yaw);
+    return { x, z, yaw, truck, err };
+  }
+
+  /** Preview a camp without spending cargo. The builder stands behind the tent. */
+  campPlan(s: Soldier) {
+    const plan = this.campAt(s, s.yaw, CAMP.reach);
+    if (!s.ai || !plan.err) return plan;
+    // An AI driver dismounts once. Check both sides of the road for level ground in delivery range.
+    for (const reach of [CAMP.reach, 16]) for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      if (turn === 0 && reach === CAMP.reach) continue;
+      const candidate = this.campAt(s, s.yaw + turn * Math.PI / 4, reach);
+      if (!candidate.err) return candidate;
+    }
+    return plan;
+  }
+
   /** Build an outpost from a nearby supply truck. Returns '' or the reason it failed. */
   buildFob(s: Soldier): string {
-    const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
-    const x = s.pos.x + fx * 4.5, z = s.pos.z + fz * 4.5;
-    const truck = this.supplyTruck(s.team, s.pos.x, s.pos.z, FOB_COST);
-    if (!truck) return `Need a supply truck with ${FOB_COST} supplies within 25 m`;
-    if (Math.hypot(x - HQ[s.team].x, z - HQ[s.team].z) < 90) return 'Too close to headquarters';
-    if (this.fobs.filter((f) => f.team === s.team).length >= FOB_MAX) return `Outpost limit reached (${FOB_MAX})`;
-    if (this.fobNear(s.team, x, z, 80)) return 'Too close to another outpost';
-    if (this.nav.isBlocked(x, z) || this.terrain.heightAt(x, z) < 0.2) return 'Cannot build here';
-    if (this.enemyNear(s.team, x, z, 35)) return 'Enemies too close';
+    const { x, z, yaw, truck, err } = this.campPlan(s);
+    if (err || !truck) return err;
     truck.cargo -= FOB_COST;
     const ammo0 = Math.min(truck.ammoCargo, 60); truck.ammoCargo -= ammo0;
-    const y = this.terrain.heightAt(x, z), yaw = s.yaw;
+    const y = this.terrain.heightAt(x, z);
     const c = Math.cos(yaw), sn = Math.sin(yaw);
     const at = (lx: number, lz: number): [number, number] => [x + lx * c + lz * sn, z - lx * sn + lz * c];
     const cols: Collider[] = [];
     const [cx, cz] = at(0, 0.6);
     cols.push(this.col.addBox(cx, cz, 1.0, 0.7, yaw, y - 0.3, y + 1.25, MAT_WOOD));
+    // Leave the entrance usable. The two canvas sides flank an open aisle to the stores.
+    for (const side of [-1, 1]) {
+      const [tx, tz] = at(side * 1.55, 3.6);
+      cols.push(this.col.addBox(tx, tz, .1, 1.6, yaw, y - .35, y + 1.6, MAT_WOOD));
+    }
     for (const [lx, lz, ry] of [[-2.6, -2.4, 0.35], [2.6, -2.4, -0.35]]) {
       const [bx, bz] = at(lx, lz);
       cols.push(this.col.addBox(bx, bz, 1.5, 0.4, yaw + ry, y - 0.3, y + 1.05, MAT_SAND));
     }
-    const f: Fob = { id: this.nextId++, team: s.team, x, y, z, yaw, supplies: FOB_COST + (this.opts.training ? 0 : this.bgs[s.team].fobBonus), ammo: ammo0, hp: 600, capT: 0, cols };
+    const f: Fob = { id: this.nextId++, team: s.team, x, y, z, yaw, supplies: FOB_COST + (this.opts.training ? 0 : this.bgs[s.team].fobBonus), ammo: ammo0, hp: FOB_HP, capT: 0, cols };
+    f.nav = cols.flatMap(col => this.nav.addDynamic(col.x, col.z, col.hx, col.hz, Math.atan2(col.s, col.c)));
+    this.dyn.navDirty = true;
+    const [tx, tz] = at(0, 3.6);
+    cols.push(this.col.addBox(tx, tz, 1.5, 1.6, yaw, y + 2.15, y + 2.4, MAT_WOOD));
     this.fobs.push(f);
     s.built++; s.logistics += FOB_COST; s.score += 250;
     this.radio(s.team, null, RADIO2.fob, {}, true);
@@ -1906,44 +1994,44 @@ export class Match {
     if (s.isPlayer) this.ev.emit('award', { points: 250, label: 'Outpost established' });
     return '';
   }
-  /** Move a nearby truck's cargo into an outpost. Returns '' or the reason it failed. */
-  deliveryTruck(f:Fob,selected?:Vehicle) {
-    let best:Vehicle|undefined, dist=30*30;
-    for(const v of this.vehicles) {
-      if ((selected && v!==selected) || !v.alive || v.team!==f.team || v.type!=='truck' || v.convoy) continue;
-      if (!(v.cargo>0 && f.supplies<FOB_MAX_SUPPLY || v.ammoCargo>0 && f.ammo<BUILD.fobAmmo)) continue;
-      const d=(v.pos.x-f.x)**2+(v.pos.z-f.z)**2;
-      if (d<dist) { best=v; dist=d; }
-    }
-    return best;
+  deliveryTruck(f: Fob, selected?: Vehicle) {
+    return this.nearbyTruck(f.team, f.x, f.z, CAMP.delivery, v =>
+      (!selected || v === selected) && (v.cargo > 0 && f.supplies < FOB_MAX_SUPPLY || v.ammoCargo > 0 && f.ammo < BUILD.fobAmmo)
+    ) ?? undefined;
   }
 
+  /** Move a nearby truck's cargo into an outpost. Returns '' or the reason it failed. */
   unloadSupplies(s: Soldier, f: Fob, selected?:Vehicle): string {
     if (f.team!==s.team || !this.fobs.includes(f)) return 'Outpost unavailable';
     if (s.vehicle && s.vehicle.driver!==s) return 'Ask the driver to unload';
     if (f.supplies>=FOB_MAX_SUPPLY && f.ammo>=BUILD.fobAmmo) return 'Outpost is fully stocked';
     const truck = this.deliveryTruck(f,s.vehicle??selected);
     if (truck && Math.abs(truck.speed)>=1) return 'Park to unload';
-    if (!truck) return 'Bring a loaded supply truck within 30 m';
+    if (!truck) return `Bring a loaded supply truck within ${CAMP.delivery} m`;
     const nc = Math.max(0, Math.min(truck.cargo, FOB_MAX_SUPPLY - f.supplies)), na = Math.max(0, Math.min(truck.ammoCargo, BUILD.fobAmmo - f.ammo)), n = nc + na;
     if (n <= 0) return truck.cargo + truck.ammoCargo <= 0 ? 'The truck is empty' : 'Outpost is fully stocked';
     truck.doorT=1.2;
     truck.cargo -= nc; f.supplies += nc; truck.ammoCargo -= na; f.ammo += na;
     const pts = Math.round(n * 0.8);
     s.logistics += n; s.score += pts;
+    this.ev.emit('suppliesDelivered', { s, f, construction: nc, ammo: na });
     this.radio(s.team, null, RADIO2.supplies, {}, true);
     if (s.isPlayer) this.ev.emit('award', { points: pts, label: `${Math.round(n)} supplies delivered` });
     return '';
   }
-  destroyFob(f: Fob, by: Soldier | null) {
+  destroyFob(f: Fob, by: Soldier | null, silent = false) {
     const i = this.fobs.indexOf(f);
     if (i < 0) return;
     this.fobs.splice(i, 1);
     for (const c of f.cols) this.col.remove(c);
+    this.nav.removeDynamic(f.nav);
+    this.dyn.navDirty = true;
     if (by && by.team !== f.team) { by.score += 200; if (by.isPlayer) this.ev.emit('award', { points: 200, label: 'Enemy outpost destroyed' }); }
     if (!this.opts.training && this.battle.respawn) this.tickets[f.team] = Math.max(0, this.tickets[f.team] - 10);
-    this.radio(f.team, null, RADIO2.fobLost, {}, true);
-    this.ev.emit('explosion', { x: f.x, y: f.y + 0.8, z: f.z, r: 6, big: false });
+    if (!silent) {
+      this.radio(f.team, null, RADIO2.fobLost, {}, true);
+      this.ev.emit('explosion', { x: f.x, y: f.y + 0.8, z: f.z, r: 6, big: false });
+    }
     this.ev.emit('fobRemove', f);
   }
 
@@ -1993,6 +2081,7 @@ export class Match {
     v.team = s.team;
     s.vehicle = v; s.seat = seat;
     s.crouch = false;
+    if (seat === 0 && s.ai && v.gunner?.isPlayer) this.takeWheel(s, v);
     this.ev.emit('enterVehicle', { s, v });
     return true;
   }
@@ -2113,11 +2202,41 @@ export class Match {
     q.steer=0;
   }
 
+  /** A squadmate taking the wheel stays at the practice ground during training. */
+  private takeWheel(s: Soldier, v: Vehicle) {
+    if (this.opts.training || !s.ai || s.ai.passive) return;
+    const goal = this.commanders[s.team]?.plan[s.squad]?.obj ?? Math.max(0, s.ai.goal);
+    this.ai.resumeDriver(s, v, goal, 2);
+  }
+
   switchSeat(s: Soldier) {
     const v = s.vehicle;
     if (!v?.alive || s.state!=='alive' || v.seats[s.seat]!==s) return;
     if (s===v.driver && (v.alt>0.5 || Math.abs(v.speed)>1.5)) {
       if(s.isPlayer)this.notice(v.alt>0.5?'Land before changing seats':'Stop before changing seats');
+      return;
+    }
+    // The player can always return to the controls, including in a full crew.
+    if (v.spec.gun && s.isPlayer) {
+      const from = s.seat, to = from === 1 ? 0 : 1, mate = v.seats[to];
+      if (mate && !mate.ai) return;
+      if (from === 0 || to === 0) {
+        if (v.driver) this.leaveControls(v.driver, v);
+        if (v.ai) {
+          const cmd = this.commanders[v.team];
+          if (cmd) for (const o of [...cmd.unitOrders]) if (o.vehicle === v) cmd.cancel(o);
+          v.ai = null;
+        }
+        v.throttle = v.steerIn = 0;
+      }
+      v.seats[from] = mate;
+      v.seats[to] = s;
+      s.seat = to;
+      if (mate) {
+        mate.seat = from;
+        if (from === 0) this.takeWheel(mate, v);
+      }
+      this.ev.emit('enterVehicle', { s, v });
       return;
     }
     for (let i = 1; i < v.seats.length; i++) {

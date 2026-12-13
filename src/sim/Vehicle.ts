@@ -150,11 +150,18 @@ export class Vehicle {
   }
 
   get driver() { return this.seats[0]; }
+  /** Only armed vehicles have a dedicated second-seat gunner. */
+  get gunner() { return this.spec.gun ? this.seats[1] : null; }
+  get operator() { return this.spec.gun ? this.gunner ?? this.driver : null; }
   /** How much of its top speed the vehicle still has. A helicopter with a damaged rotor stays flyable. */
   get mobF() { return this.mob > COMP.damaged ? 1 : this.mob > COMP.disabled ? 0.6 : this.spec.move === 'air' ? 0.45 : 0.22; }
   get gunOut() { return this.eqp <= COMP.disabled; }
-  /** What a seat is for. The driver also works the weapon, so there is no separate gunner. */
-  seatRole(i: number) { return i === 0 ? (this.spec.move === 'air' ? 'Pilot' : this.spec.move === 'water' ? 'Helmsman' : 'Driver') + (this.spec.gun ? ' and gunner' : '') : this.variant === 'sidecar' ? 'Sidecar' : 'Passenger'; }
+  seatRole(i: number) {
+    if (i === 1 && this.spec.gun) return 'Gunner';
+    if (i !== 0) return this.variant === 'sidecar' ? 'Sidecar' : 'Passenger';
+    const role = this.spec.move === 'air' ? 'Pilot' : this.spec.move === 'water' ? 'Helmsman' : 'Driver';
+    return role + (this.spec.gun && !this.gunner ? ' and gunner' : '');
+  }
   get passengers() { let n = 0; for (let i = 1; i < this.seats.length; i++) if (this.seats[i]) n++; return n; }
   get occupied() { return this.seats.some((s) => s); }
   freeSeat() { return this.seats.indexOf(null); }
