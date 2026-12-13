@@ -356,12 +356,62 @@ export class Match {
     });
   }
 
-  spawn(s: Soldier, key: string) {
+  /** Pick an unobstructed first HQ view before emitting any spawn events. */
+  deployPlayer(key: string) {
+    const p = this.player;
+    if (key !== 'hq' || p.spawnCount || this.opts.training || this.scenario ||
+        this.commanding || this.time > 1.5 || this.tickets[p.team] <= 0) return this.spawn(p,key);
+    const mates = this.squad.filter(s => s.ai?.order === 'follow' && !s.spawnCount);
+    if (!mates.length) return this.spawn(p,key);
+
+    const hq = HQ[p.team], yaw = Math.atan2(hq.x,hq.z);
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    const slots = [[-2.95,4.5], [-1.15,5.6], [2.65,4.4], [1.15,6.1],
+      [-2.4,7.4], [3.2,7.1], [-4.85,7.3], [5.1,7.4]];
+    const clear = (x:number, z:number, y:number) =>
+      Math.abs(x)<MAP_HALF-1 && Math.abs(z)<MAP_HALF-1 && y>WATER_Y &&
+      !this.nav.isBlocked(x,z) && !this.vehicleAtSpawn(x,y,z) &&
+      !this.col.resolveCircle({x,z},.55,y,1.9,0) &&
+      !this.soldiers.some(q => q.spawnCount && (q.pos.x-x)**2+(q.pos.z-z)**2 < 1.65**2);
+
+    // Search the departure lane, keeping parked vehicles out of the view.
+    for (const depth of [10,13,7,16,4]) for (const side of [0,-3,3,-6,6,-9,9]) {
+      const x = hq.x + side*c - depth*sn, z = hq.z - side*sn - depth*c;
+      const y = this.terrain.heightAt(x,z);
+      if (!clear(x,z,y)) continue;
+      const points = [];
+      for (let i=0; i<mates.length && i<slots.length; i++) {
+        const [lateral,forward] = slots[i];
+        const dx = lateral*c - forward*sn, dz = -lateral*sn - forward*c;
+        const dy = this.terrain.heightAt(x+dx,z+dz)-y;
+        const dist = Math.hypot(dx,dy,dz);
+        if (Math.abs(dy)>1.2 || !clear(x+dx,z+dz,y+dy) ||
+            this.col.raycast(x,y+1.35,z,dx/dist,dy/dist,dz/dist,dist,_hit)) break;
+        if ([.25,.5,.75].some(k => this.vehicleAtSpawn(x+dx*k,y+dy*k,z+dz*k))) break;
+        points.push({x:x+dx,z:z+dz,yaw,dx:dx-3.5*sn,dz:dz-3.5*c});
+      }
+      if (points.length !== mates.length) continue;
+      if (!this.spawnAt(p,key,{x,z,yaw})) return false;
+      points.forEach((point,i) => {
+        const mate = mates[i];
+        if (!this.spawnAt(mate,key,point)) return;
+        mate.ai!.opening = {dx:point.dx,dz:point.dz,until:this.time+4};
+        mate.ai!.idleT = this.time + i*.08;
+      });
+      return true;
+    }
+    // A confined or obstructed HQ keeps the regular staggered spawn rules.
+    return this.spawn(p,key);
+  }
+
+  spawn(s: Soldier, key: string) { return this.spawnAt(s,key); }
+
+  private spawnAt(s: Soldier, key: string, opening?: { x:number; z:number; yaw:number }) {
     const pts = this.spawnPoints(s.team);
     let pt = pts.find((p) => p.key === key && p.ok) ?? pts[0];
-    let x = pt.x, z = pt.z;
+    let x = opening?.x ?? pt.x, z = opening?.z ?? pt.z;
     const sg = sideSign(s.team);
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; !opening && i < 12; i++) {
       const wide = this.scale.spawnSpread;
       if (pt.kind === 'hq') { x = pt.x + sg * rand(2, 12 * wide); z = pt.z + rand(-7, 7) * wide; }
       else { const a = rand(0, 6.28), r = pt.kind === 'obj' ? rand(4, 13 * Math.min(1.4, wide)) : rand(2.5, 6 * Math.min(1.4, wide)); x = pt.x + Math.cos(a) * r; z = pt.z + Math.sin(a) * r; }
@@ -394,7 +444,7 @@ export class Match {
       }
     }
     s.pos.set(_p.x, this.terrain.heightAt(_p.x, _p.z), _p.z);
-    s.yaw = Math.atan2(-(0 - s.pos.x), -(0 - s.pos.z)) + rand(-0.3, 0.3);
+    s.yaw = opening?.yaw ?? (Math.atan2(-(0 - s.pos.x), -(0 - s.pos.z)) + rand(-0.3, 0.3));
     s.pitch = 0;
     s.hp = 100;
     s.state = 'alive';

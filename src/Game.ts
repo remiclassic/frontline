@@ -785,7 +785,7 @@ export class Game {
     if (holder) { this.ui.note(`${CLASSES[this.choice.cls].name} is taken by ${holder.name}: deploying as Rifleman`); this.choice.cls = 'rifleman'; }
     p.cls = this.choice.cls;
     p.kit = this.training || this.testing ? 'standard' : savedKit(p.cls).id;
-    if(!m.spawn(p, this.choice.spawn)){
+    if(!(this.testing ? m.spawn(p,this.choice.spawn) : m.deployPlayer(this.choice.spawn))){
       this.ui.note('Deployment area blocked. Choose another spawn or try again.');
       return;
     }

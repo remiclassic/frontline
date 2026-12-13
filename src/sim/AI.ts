@@ -53,7 +53,9 @@ export class AIBrain {
   lad: Ladder | null = null; ladPhase = 0; ladT = rand(4, 20); ladUntil = 0;
   smokeT = 0;
 
+  opening?: { dx:number; dz:number; until:number };
   onSpawn(t: number) {
+    this.opening = undefined;
     this.state = AIState.Idle;
     this.vault=undefined;
     this.idleT = t + rand(0.4, 1.6);
@@ -1394,15 +1396,23 @@ export class AISystem {
           break;
         }
         let tx = lead.pos.x, tz = lead.pos.z;
+        let stopDistance = b.assist ? 2.6 : 2.4;
         const inside=m.dyn.indoor.at(tx,tz,lead.pos.y);
         if (!b.assist && !inside) {
           const idx = m.squad.indexOf(s);
-          const lx = idx === 1 ? -2.6 : idx === 2 ? 2.6 : 0.4, lz = idx === 3 ? 5.2 : 3;
+          const opening = b.opening;
+          const lx = idx === 1 ? -2.6 : idx === 2 ? 2.6 : 0.4;
+          const lz = idx === 3 ? 5.2 : 3;
           const c = Math.cos(lead.yaw), sn = Math.sin(lead.yaw);
-          tx += lx * c + lz * sn; tz += -lx * sn + lz * c;
+          if (opening && t < opening.until && b.order === 'follow') {
+            tx += opening.dx; tz += opening.dz;
+            stopDistance = 1.25;
+          } else {
+            tx += lx * c + lz * sn; tz += -lx * sn + lz * c;
+          }
         }
         const d = Math.hypot(tx - s.pos.x, tz - s.pos.z);
-        if (d > (b.assist ? 2.6 : 2.4) || b.journey || (inside && Math.abs(s.pos.y-lead.pos.y)>1.5)) {
+        if (d > stopDistance || b.journey || (inside && Math.abs(s.pos.y-lead.pos.y)>1.5)) {
           this.steer(s, b, tx, tz, 1.2,lead.pos.y);
           speed = d > 11 ? 7.2 : d > 5 ? 5 : 3;
         } else {
