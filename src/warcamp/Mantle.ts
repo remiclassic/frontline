@@ -1,3 +1,4 @@
+import { ClothFollow } from '../render/ClothFollow';
 import * as T from 'three/webgpu';
 import { GeoAcc, sharedMat, UNIT } from '../world/Geo';
 import { loft, quad, shade, tri, type V3 } from '../render/creatures/Sculpt';
@@ -156,23 +157,6 @@ interface MantlePose {
   lift?:number;
   acceleration?:number;
   lateral?:number;
-}
-
-/** A frame-rate independent response for lateral swing, lift and drag. */
-class ClothFollow {
-  readonly value=new T.Vector3();
-  private readonly velocity=new T.Vector3();
-  private readonly offset=new T.Vector3();
-
-  step(target:T.Vector3, dt:number, frequency:number, resistance:number) {
-    const damping=resistance*frequency, wave=Math.sqrt(1-resistance*resistance)*frequency;
-    const falloff=Math.exp(-damping*dt), cosine=Math.cos(wave*dt), sine=Math.sin(wave*dt)/wave;
-    const offset=this.offset.subVectors(this.value,target);
-    this.value.copy(target).addScaledVector(offset,falloff*(cosine+damping*sine))
-      .addScaledVector(this.velocity,falloff*sine);
-    this.velocity.multiplyScalar(falloff*(cosine-damping*sine))
-      .addScaledVector(offset,-falloff*frequency*frequency*sine);
-  }
 }
 
 const brushSections=[0,1,2].map(part=>tailSections('fox',part));

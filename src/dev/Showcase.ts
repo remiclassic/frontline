@@ -50,7 +50,7 @@ let cast: Actor[] = [];
 const actor = new THREE.Group();
 scene.add(actor);
 function makeCast() {
-  for (const a of cast) actor.remove(a.root);
+  for (const a of cast) { a.rig.disposeCape(); actor.remove(a.root); }
   cast = ROSTER.map((id, i) => {
     const L = characterLabel(id);
     const s = new Soldier(1 + i, L.name, 0, L.cls);

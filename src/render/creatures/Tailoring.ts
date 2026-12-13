@@ -519,6 +519,8 @@ export function tailor(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FO
 
 export const capeDrop = (id: CharacterId, length: number) => length * (id === 'owl' ? .827 : .74);
 
+export const trainRows=(id:CharacterId)=>fine()?(id==='fox'||id==='stag'||id==='owl'?4:3):2;
+
 /** The shoulder yoke overlaps the train. Each span of the train starts and
  * ends on the same cross-section as its neighbour so it can bend in the rig. */
 export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, length: number, dye?: number[]) {
@@ -527,18 +529,18 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
   const base=dye?.[0]??(id==='rabbit'?oxblood:id==='badger'?0x595034:id==='beaver'?k.leather:k.crimson);
   const lining=dye?.[1]??(id==='rabbit'?0x622326:id==='badger'?0x3e3827:id==='beaver'?k.leatherD:k.crimsonD);
   const trim=dye?.[2]??(id==='owl'?0xc1a55d:royal||id==='squirrel'?k.goldD:shade(base,1.2));
-  const cols=fine()?(cloak||royal?9:7):5;
-  const rows=fine()?(lower?3:2):lower?2:1;
+  const cols=fine()?7:5;
+  const rows=lower?trainRows(id):fine()?2:1;
   const start=lower?panel-1:0, end=lower?panel:rows;
   const hem = (j:number, r:number, side:number):V3=>{
     const u=j/(cols-1)*2-1, v=r/rows, level=lower?1+v:v;
     const edge=lower&&r===rows;
     const tuck=lower&&!r?.04:0;
     const width=half+(lower?sweep*(.42+v*.58):sweep*v*.42);
-    const drift=cloak?0:lower?v*(royal?.106:.041):v*.03;
+    const drift=cloak?0:lower?v*(id==='fox'?.018:royal?.106:.041):v*.03;
     const x=width*u+drift;
     const hemline = !edge ? 0 : cloak?.068*(u*u)+(j%2?-.036:0)
-      : (.031*Math.sin(4*u-.9)-u*(royal?.105:.038))*Math.min(1,length*1.4);
+      : (.031*Math.sin(4*u-.9)-u*(royal?.069:.038))*Math.min(1,length*1.4);
     const y=-v*(lower?capeDrop(id,length):.4)+hemline+tuck;
     // Broad pleats drift across the length and open towards the hem.
     const pleat = Math.sin(7.6*u+.87*level+.4)*(.012+.008*level)+Math.sin(3.4*u+.31)*.013;
@@ -553,32 +555,25 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
     return [x,lower&&r>0?y:y-z*Math.sin(turn),z*Math.cos(turn)+side*.006+roll-tuck*.78];
   };
   const out=(j:number,r:number)=>hem(j,r,1), inn=(j:number,r:number)=>hem(j,r,-1);
+  // Cut the gold bands into the face. A raised decal can disappear inside
+  // a twisting quad as its two triangles change inclination.
+  const c=cols-1, braid=fine()&&(royal||cloak);
+  const inset=(p:V3,q:V3,t:number):V3=>[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])];
+  const face=(j:number,r:number)=>braid&&j===c?inset(out(c,r),out(c-1,r),.17):out(j,r);
+  const field=(j:number,r:number)=>fine()&&lower&&r===rows?inset(face(j,r),face(j,r-1),.088):face(j,r);
   for (let r=start;r<end;r++) for(let j=0;j<cols-1;j++) {
     const u=(j+.5)/(cols-1)*2-1;
     const tone = shade(base,.972+.027*Math.cos(u*5.3+.6));
-    quad(a,out(j,r),out(j,r+1),out(j+1,r+1),out(j+1,r),tone);
+    quad(a,field(j,r),field(j,r+1),field(j+1,r+1),field(j+1,r),tone);
     quad(a,inn(j,r),inn(j+1,r),inn(j+1,r+1),inn(j,r+1),lining);
   }
   for(let r=start;r<end;r++){
-    const c=cols-1;
     quad(a,out(0,r),inn(0,r),inn(0,r+1),out(0,r+1),lining);
     quad(a,out(c,r),out(c,r+1),inn(c,r+1),inn(c,r),trim);
-    if(fine() && (royal||cloak)) {
-      const border = (i:number):V3=>{
-        const [x,y,z]=out(c,i), q=out(c-1,i);
-        return [x+.22*(q[0]-x),y+.22*(q[1]-y),z+.22*(q[2]-z)+.002];
-      };
-      quad(a,border(r),border(r+1),out(c,r+1),out(c,r),trim);
-    }
+    if(braid)quad(a,face(c,r),face(c,r+1),out(c,r+1),out(c,r),trim);
   }
   if(lower && end===rows) for(let j=0;j<cols-1;j++){
     quad(a,out(j,rows),inn(j,rows),inn(j+1,rows),out(j+1,rows),lining);
-    if(fine()){
-      const line=(i:number,t:number):V3=>{
-        const [x,y,z]=out(i,rows), v=out(i,rows-1);
-        return [x+t*(v[0]-x),y+t*(v[1]-y),z+t*(v[2]-z)+.002];
-      };
-      quad(a,line(j,.21),line(j,.135),line(j+1,.135),line(j+1,.21),trim);
-    }
+    if(fine())quad(a,field(j,rows),face(j,rows),face(j+1,rows),field(j+1,rows),trim);
   }
 }

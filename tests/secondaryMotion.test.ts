@@ -97,6 +97,30 @@ it('bends the cape train while keeping adjoining fabric and trim joined through 
     rig.root.updateMatrixWorld(true);
     const kit=characterKit('fox',lod), yoke=rig.root.getObjectByProperty('geometry',kit.cape[0]) as Mesh;
     const bands=yoke.children[0].children.filter(o=>o.visible) as Mesh[];
+    if(!lod){
+      expect(bands).toHaveLength(1);
+      const positions=bands[0].geometry.attributes.position;
+      const points=new Map<string,Vector3>();
+      let index=0, motion=0;
+      for(const panel of kit.cape.slice(1)){
+        const rest=panel.attributes.position;
+        let joined=0;
+        const previous=new Set(points.keys());
+        for(let i=0;i<rest.count;i++){
+          const p=new Vector3().fromBufferAttribute(rest,i), key=p.toArray().join(',');
+          const moved=new Vector3().fromBufferAttribute(positions,index++);
+          if(previous.has(key))joined++;
+          if(points.has(key))expect(moved.distanceTo(points.get(key)!)).toBeLessThan(.000001);
+          points.set(key,moved);
+          if(p.y>=0)expect(moved.distanceTo(p)).toBeLessThan(.000001);
+          motion=Math.max(motion,p.distanceTo(moved));
+        }
+        if(previous.size)expect(joined).toBeGreaterThanOrEqual(10);
+      }
+      expect(index).toBe(positions.count);
+      expect(motion).toBeGreaterThan(.08);
+      continue;
+    }
     expect(bands).toHaveLength(kit.cape.length-1);
     const atRest=new Vector3(0,-kit.capeDrop,0), moving=atRest.clone().applyMatrix4(bands[bands.length-1].matrix);
     expect(moving.distanceTo(atRest)).toBeGreaterThan(.025);
@@ -140,4 +164,33 @@ it('rests on the floor with the full visible body clear in both fall directions 
       expect.soft(min,poseName).toBeLessThan(.03);
     }
   }
+});
+
+it('ripples across the sprinting hem, carries momentum through a stop and settles',()=>{
+  const s=new Soldier(3,'Hawthorn',0,'leader');
+  s.state='alive';s.gait.active=true;
+  const rig=new Sample(s,null);
+  const train=rig.root.getObjectByName('Flowing train') as Mesh;
+  const kit=characterKit('fox',0), rest=kit.cape.slice(1).flatMap(g=>{
+    const p=g.attributes.position;
+    return Array.from({length:p.count},(_,i)=>new Vector3().fromBufferAttribute(p,i));
+  });
+  const edge=rest.filter(p=>p.y<-.85*kit.capeDrop).sort((a,b)=>a.x-b.x);
+  const left=rest.indexOf(edge[0]),right=rest.indexOf(edge[edge.length-1]);
+  const delta=(i:number)=>new Vector3().fromBufferAttribute(train.geometry.attributes.position,i).sub(rest[i]);
+  let t=0;
+  const step=(move:number)=>{
+    s.sprinting=!!move;s.speed=s.gait.speed=move*7;s.gait.forward=move;
+    s.walkPhase+=.23*move;
+    rig.update(s,{dt:1/60,t:t+=1/60,lie:0,prone:0,crouch:0,move,kick:0,reviving:false,ground:()=>0});
+    return delta(left).z-delta(right).z;
+  };
+  for(let i=0;i<90;i++)step(1);
+  const twist=Array.from({length:120},()=>step(1));
+  expect(Math.max(...twist)-Math.min(...twist)).toBeGreaterThan(.09);
+  for(let i=0;i<6;i++)step(0);
+  expect(delta(left).z+delta(right).z).toBeGreaterThan(.14);
+  for(let i=0;i<180;i++)step(0);
+  expect(delta(left).length()).toBeLessThan(.065);
+  expect(delta(right).length()).toBeLessThan(.065);
 });

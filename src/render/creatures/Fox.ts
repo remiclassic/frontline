@@ -6,7 +6,7 @@ import { sculptHead, sculptLids, sculptEar, eyePivot } from './Faces';
 import * as THREE from 'three/webgpu';
 import { GeoAcc } from '../../world/Geo';
 import { loft, ring, fin, plate, tri, quad, transformSince, shade, LOD, fine, type V3, type Paint } from './Sculpt';
-import { tailor, drape } from './Tailoring';
+import { tailor, drape, trainRows } from './Tailoring';
 import { cloth, CULTURE } from './Culture';
 import type { FactionId } from '../../sim/Factions';
 import type { CharacterId } from '../../sim/CreatureMovement';
@@ -146,7 +146,7 @@ export function foxTorso(faction: FactionId = 'nwc', look?:Look|null) {
 
 const variation=(s?:string)=>s&&s!=='standard'?':'+s:'';
 export function foxCapes(style='standard') {
-  const panels=fine()?[0,1,2,3]:[0,1,2];
+  const panels=Array.from({length:trainRows(BODY.id)+1},(_,i)=>i);
   return panels.map(panel=>once('fox:cape' + panel+variation(style), a => {
     drape(a, BODY.id, KIT, panel, BODY.look?.capeLen ?? 1,cosmetic('cape',style).colors);
     if (BODY.id === 'fox') transformSince(a, 0, mirrorX);

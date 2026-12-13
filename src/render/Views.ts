@@ -867,6 +867,7 @@ export class EntityViews {
       const s = film?.people[i] ?? v.s;
       if (WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
         // a woodland soldier who changed class becomes a different character: rebuild the view
+        if (v.rig instanceof CharacterRig) v.rig.disposeCape();
         this.batch?.release(v.root); this.group.remove(v.root);
         const nv = new SoldierView(s, v.look);
         nv.s=m.soldiers[i];

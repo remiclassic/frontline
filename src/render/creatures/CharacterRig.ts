@@ -10,6 +10,7 @@ import { characterKit, CLASS_CHARACTER, type CharacterKit } from './Species';
 import { hash } from './Sculpt';
 import { FIGURE } from './Figure';
 import { expressiveHead, gazeAxis } from './Faces';
+import { FieldCape } from './FieldCape';
 import { tailJoint } from './Tails';
 import { TEAMS } from '../../config';
 import type { FactionId } from '../../sim/Factions';
@@ -58,8 +59,7 @@ export class CharacterRig extends SoldierRig {
   private trail=new Spring();
   private hem=new Spring();
   private load=new Spring();
-  private capeReach=new Spring();
-  private capeSway=new Spring();
+  private readonly fabric:FieldCape;
   private capePhase=0;
   private capeFlutter=0;
   private capeFreedom=0;
@@ -135,8 +135,11 @@ export class CharacterRig extends SoldierRig {
     this.capeYoke.position.set(...kit.capePos);
     this.capeYoke.position.y *= shape.torso;
     this.capeTrain.position.set(...kit.capeJoint);
-    this.capeSpans = kit.cape.slice(1).map(g => {
+    this.fabric=new FieldCape(kit.cape,kit.capeDrop);
+    this.capeTrain.add(this.fabric.mesh);
+    this.capeSpans = kit.cape.slice(1,3).map(g => {
       const span = M(g);
+      span.visible=false;
       span.matrixAutoUpdate = false;
       this.capeTrain.add(span);
       return span;
@@ -144,6 +147,8 @@ export class CharacterRig extends SoldierRig {
     this.capeYoke.add(this.capeTrain);
     this.spine.add(this.capeYoke);
   }
+
+  disposeCape(){ this.fabric.mesh.geometry.dispose(); }
 
   private lod = 0;
   /** Swap every part to the hero (0) or near (1) build; the skeleton and animation stay the same. */
@@ -159,11 +164,12 @@ export class CharacterRig extends SoldierRig {
     this.capeYoke.geometry = k.cape[0];
     this.capeSpans.forEach((span, i) => {
       const g = k.cape[i+1];
-      span.visible = !!g;
+      span.visible = !!level;
       if (g) span.geometry = g;
     });
     this.ears.forEach((e, i) => { e.geometry = k.ears[i]; });
     this.tail.forEach((t, i) => { t.geometry = k.tail[i]; });
+    this.fabric.mesh.visible=!level;
     this.detail = level ? 0 : 1;
     this.bendCape();
     if (level) this.lids.visible = false;
@@ -346,24 +352,28 @@ export class CharacterRig extends SoldierRig {
 
     // The shoulder follows the body while the train keeps moving through a stop or turn.
     const lean = this.spine.rotation.x + this.hips.rotation.x;
-    const want = -(mv*.29 + sk*.23 + acceleration*.14 + this.glide*.38)*free*Math.sqrt(shape.spring)-flat*.2-this.swimK*.36;
+    const want = -(mv*.16 + sk*.13 + acceleration*.07 + this.glide*.38)*free*Math.sqrt(shape.spring)-flat*.2-this.swimK*.36;
     const trail=Math.min(.23,this.trail.step(want,dt,heavy?7.5:10,.45,this.detail));
     const comp = -lean * .9 * (1-flat);
-    this.capePhase = (this.capePhase + dt*(3.6 + 4.2*sk)) % TAU;
+    this.capePhase = (this.capePhase + dt*(3.8 + 1.7*mv + 1.8*sk)) % TAU;
     const phase = this.capePhase + this.seed;
     const folded=s.draggedBy?.carrying;
     const unlocked = this.capeFreedom = folded ? 0 : free*(1-this.climbK)*(1-this.liftK);
-    this.capeSway.step((swing*.38-dodge*s.gait.dodgeSide*.085)*unlocked,dt,heavy?5.4:7,.14,this.detail);
-    this.capeReach.step((-trail*.32-load*.055+this.glide*.05)*unlocked,dt,heavy?4.8:6.2,.18,this.detail);
-    const flutter = this.capeFlutter = (.021 + .027*mv + .015*sk)*(this.detail?1:.45);
+    this.fabric.target.set(
+      clamp(-rate*.16-this.lateral*mv*.52-side*.32-dodge*s.gait.dodgeSide*.64,-1,1)*unlocked,
+      clamp(cycle*.55+load*.43+this.air*.64-this.landBend,-1,1)*unlocked,
+      clamp(mv*.68+sk*.32+acceleration*.31+this.glide*.38,-.22,1.2)*unlocked
+    );
+    this.fabric.step(dt,heavy?.87:quick?1.1:1);
+    const flutter = this.capeFlutter = .26+.44*mv+.3*sk;
     const brush = Math.sin(s.walkPhase)*.039*strideWeight*unlocked;
 
     // Shorten the drape around a seat or carried body, and press it flat on a fall.
     const top=this.capeYoke, train=this.capeTrain;
     train.scale.y = folded?0.18:(1-0.59*this.saddleK-0.31*this.liftK) * Math.min(1.14,(shape.thigh+shape.shin)/0.84);
     top.scale.set(folded?0.63:1-0.32*this.saddleK,folded?0.58:1,1);
-    top.rotation.set(-.62 - .24*this.saddleK + trail + comp + Math.sin(phase)*.009*unlocked, swing*.3, this.kit.capeRoll+swing*.4);
-    train.rotation.set(.6 - trail*.2 + Math.sin(phase-.8)*flutter*.51*unlocked, swing*.4, swing*.46+brush);
+    top.rotation.set(-.62 - .24*this.saddleK + trail + comp + Math.sin(phase)*.009*unlocked, swing*.16, this.kit.capeRoll+swing*.2);
+    train.rotation.set(.6 - trail*.2 + Math.sin(phase-.8)*flutter*.054*unlocked, swing*.22, swing*.21+brush);
     top.rotation.x+=((faceUp?.071:-.21)-top.rotation.x)*I.lie;
     train.rotation.x+=((faceUp?.09:.35)-train.rotation.x)*I.lie;
     this.bendCape();
@@ -372,14 +382,19 @@ export class CharacterRig extends SoldierRig {
   // Shared affine spans fit both endpoints of the cloth curve, keeping the
   // trim and lining joined as the bend travels through their seam.
   private bendCape() {
-    const spans = this.capeSpans.length - this.lod;
+    if(!this.lod){
+      this.fabric.pose(this.capePhase+this.seed,this.capeFlutter,this.capeFreedom);
+      return;
+    }
+    const spans = this.capeSpans.length;
     const drop = this.kit.capeDrop, scale = drop*this.capeFreedom;
     const phase = this.capePhase + this.seed, flutter = this.capeFlutter;
     let x=0, y=0, z=0;
     for(let i=0;i<spans;i++){
       const v=(i+1)/spans, bend=scale*v*v, wave=phase-3.9*v;
-      const nextX=bend*(this.capeSway.value+flutter*.5*Math.sin(wave+1.2));
-      const nextZ=bend*(this.capeReach.value+flutter*Math.sin(wave));
+      const follow=i===0?this.fabric.middle.value:this.fabric.hem.value;
+      const nextX=bend*(follow.x*.39+flutter*.058*Math.sin(wave+1.2));
+      const nextZ=bend*(follow.z*.26+follow.y*.12+flutter*.088*Math.sin(wave));
       const nextY=Math.max(0,nextZ)*.21;
       const dx=(x-nextX)*spans/drop, dy=(y-nextY)*spans/drop, dz=(z-nextZ)*spans/drop;
       const start=-drop*i/spans;
