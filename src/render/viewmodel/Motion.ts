@@ -1,0 +1,120 @@
+import * as T from 'three/webgpu';
+import { clamp, damp, lerp } from '../../core/math';
+import type { PlayerController } from '../../player/PlayerController';
+import type { Match } from '../../sim/Match';
+import { presentation, type Adjustment, type Item } from './Poses';
+import type { Model } from './Equipment';
+
+const ease=T.MathUtils.smoothstep;
+export interface Preferences { reducedMotion:boolean; headBob:number; viewSway?:number; viewFov?:number }
+export class Motion {
+  time=0; kick=0; flash=0; inspect=0; release=0; switching=0;
+  reach=0; stroke=0; rung=0; magHand=0; toss=0;
+  private sprint=0; private crouch=0; private prone=0; private air=0;
+  private use=0; private wall=0; private strafe=0; private gait=0;
+  private tilt=0; private turn=0;
+  private direction=new T.Vector3();
+  bind(m:Match){
+    m.ev.on('playerFire',()=>{this.kick=Math.min(.056,this.kick+.036);this.flash=.045;this.inspect=0;});
+    m.ev.on('throw',()=>{this.toss=.38;this.inspect=0;});
+    m.ev.on('place',()=>{this.release=.29;});
+    m.ev.on('inspect',()=>{if(this.inspect<=0)this.inspect=2.8;});
+    m.ev.on('reload',()=>{this.inspect=0;});
+    m.ev.on('switch',()=>{this.inspect=0;});
+  }
+  private proximity(m:Match,cam:T.Camera){
+    if(!m.trace)return 0; // studio
+    const p=cam.position,dir=cam.getWorldDirection(this.direction);
+    return 1-ease(m.trace(m.player.team,p.x,p.y-.09,p.z,dir.x,dir.y,dir.z,1.26,null).t,.28,1.26);
+  }
+  advance(dt:number,pc:PlayerController,m:Match,cam:T.Camera,options:Preferences,
+    id:Item,model:Model,mount:T.Group,tune:Adjustment|undefined,pending:number){
+    const p=m.player, pose=presentation(id), w=pose.weight;
+    const ads=pc.ads,free=1-ads,calm=options.reducedMotion;
+    const sway=calm?0:(options.viewSway??1);
+    const stride=Math.min(1,p.speed/5)*(pc.onGround?1:.18);
+    this.time+=dt;
+    this.kick=damp(this.kick,0,17,dt);
+    this.flash=Math.max(0,this.flash-dt);
+    this.release=Math.max(0,this.release-dt);
+    this.toss=Math.max(0,this.toss-dt);
+    this.switching=Math.max(0,this.switching-dt);
+    this.sprint=damp(this.sprint,p.sprinting?1:0,11/w,dt);
+    this.crouch=damp(this.crouch,p.crouch?1:0,10,dt);
+    this.prone=damp(this.prone,p.prone?1:0,8,dt);
+    this.air=damp(this.air,p.airborne?1:0,12,dt);
+    this.use=damp(this.use,pc.using?1:0,13,dt);
+    this.wall=damp(this.wall,this.proximity(m,cam),9,dt);
+    this.gait=damp(this.gait,stride,10/w,dt);
+    this.strafe=damp(this.strafe,clamp(((pc.velX||0)*Math.cos(pc.yaw||0)-(pc.velZ||0)*Math.sin(pc.yaw||0))/5,-1,1),10/w,dt);
+    this.inspect=Math.max(0,this.inspect-dt);
+    if(ads>.2||p.sprinting||p.reloadT>0)this.inspect=0;
+    const phase=1-this.inspect/2.8;
+    const inspection=ease(phase,0,.19)*(1-ease(phase,.81,1));
+    this.tilt=damp(this.tilt,inspection,18,dt);
+    this.turn=damp(this.turn,inspection*Math.sin(phase*Math.PI*2),18,dt);
+    const reaching=(p.climbing||p.swimming||p.vaulting)&&!pc.using&&ads<.03&&p.reloadT<=0&&this.flash<=0;
+    this.reach=damp(this.reach,reaching?1:0,reaching?13:21,dt);
+    this.stroke+=dt*(2.2+stride*2.6);
+    if(p.climbing)this.rung=p.pos.y*4;
+
+    const scale=pose.scale*(tune?.scale??1);
+    const run=this.sprint*free, breath=sway*free*(1-.65*this.gait)*(1-.35*this.crouch-.5*this.prone);
+    const bob=free*this.gait*(calm?0:options.headBob);
+    const near=this.wall*free*(1-this.use);
+    const drift=free*sway;
+    const t=this.time/Math.sqrt(w);
+    let x=(pose.at[0]+(tune?.offset[0]??0))*free;
+    let y=lerp(pose.at[1]+(tune?.offset[1]??0),-model.sight.y*scale,ads);
+    let z=lerp(pose.at[2]+(tune?.offset[2]??0),id==='optic'?-.17:id==='pistol'?-.435:-.505,ads);
+    let rx=(pose.angles[0]+(tune?.turn[0]??0))*free;
+    let ry=(pose.angles[1]+(tune?.turn[1]??0))*free;
+    let rz=(pose.angles[2]+(tune?.turn[2]??0))*free;
+    x+=Math.sin(t*.88)*.0024*breath+Math.sin(pc.bob)*.009*bob;
+    y+=Math.sin(t*1.84)*.0032*breath+Math.cos(2*pc.bob)*.006*bob;
+    rx+=Math.sin(t*1.84+.6)*.004*breath;
+    x-=(pc.swayX*.28+this.strafe*.014)*drift;
+    y+=pc.swayY*.21*drift-(this.air*.019+pc.landDip*.19)*drift;
+    ry-=pc.swayX*.88*drift;
+    rx+=(-pc.swayY*.68+this.air*.074)*drift;
+    rz-=(pc.swayX*.51+this.strafe*.07)*drift+pc.lean*.095*free;
+    x-=.042*run+.017*near;y-=.059*run+.038*near+(.009*this.crouch+.016*this.prone)*free;
+    ry+=.39*run+.21*near;rx-=.28*run+.22*near;
+    rz+=.14*run+(.07*this.prone-.024*this.crouch)*free;
+    z+=this.kick/(w+.25)+.032*near;
+    rx+=this.kick*(calm?.26:1.05)*(1-ads*.65);
+
+    this.magHand=0;
+    if(model.mag){
+      const f=p.reloadT>0&&p.slot.def.reload>0?clamp(1-p.reloadT/p.slot.def.reload,0,1):0;
+      const tilt=ease(f,0,.16)*(1-ease(f,.8,1));
+      const travel=ease(f,.22,.42)-ease(f,.48,.72);
+      const seat=Math.sin(Math.PI*clamp((f-.72)/.09,0,1));
+      this.magHand=ease(f,.03,.22)*(1-ease(f,.76,.95));
+      model.mag.position.copy(model.magPos);
+      model.mag.position.y-=travel*.32;
+      model.mag.position.x-=travel*.053;
+      rz-=.46*tilt;rx+=.17*tilt-.04*seat;ry+=.16*tilt;
+      y+=tilt*.027+.008*seat;x-=tilt*.043;
+    }
+    x-=this.tilt*.079;y+=this.tilt*.012;z-=this.tilt*.062;
+    rz+=this.tilt*.17+this.turn*.66;ry+=this.tilt*.43+this.turn*.22;rx+=this.tilt*.072;
+    const sw=pending?pending/.095:Math.max(this.switching/.184,pc.switchT/.208);
+    const cast=this.toss>0;
+    const swing=Math.sin(this.toss/.38*Math.PI);
+    const drop=(cast?(id==='grenade'?0:swing):ease(sw,0,1))+Math.sin(this.release/.29*Math.PI)*.65;
+    y-=drop*.42;rx-=drop*.68;rz+=drop*.19;
+    if(cast&&id==='grenade'){
+      x-=swing*.06;y+=swing*.045;z-=swing*.21;
+      rx+=swing*.36;rz-=swing*.35;
+    }
+    const work=this.use, rhythm=Math.sin(this.time*(id==='repair'?16:7))*sway;
+    y+=work*(.021+rhythm*.005);z-=work*(.067+rhythm*.009);
+    x-=work*(id==='bandage'?.02:.054);rz+=work*rhythm*(id==='bandage'?.13:.038);rx-=work*.11;
+    y-=ease(this.reach,0,.56)*.87;
+    mount.position.set(x,y,z);
+    mount.scale.setScalar(scale);
+    mount.rotation.set(rx,ry,rz,'YXZ');
+    mount.updateMatrix();
+  }
+}

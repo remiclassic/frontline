@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Woodland Realms · First person studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#252931;color:#eee7d3;font:14px/1.4 system-ui}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+aside{position:fixed;top:14px;left:14px;max-height:calc(100dvh - 28px);overflow:auto;width:min(284px,90vw);padding:16px;background:#171e20ee;border:1px solid #b0996870;border-radius:8px;box-shadow:0 8px 32px #10141650}
+h1{font:600 21px Georgia;margin:0 0 4px}small,output{color:#dfbc74;font-size:12px}
+label,section{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:7px 0}
+select,button{background:#303b3b;color:inherit;border:1px solid #636352;padding:6px;border-radius:4px;cursor:pointer}
+button{flex:1}button:hover,button:focus,select:focus{border-color:#deb263}select{width:144px}
+summary{cursor:pointer;padding:5px 0;color:#f6cb7d}
+details{border-top:1px solid #ede3ce26;margin:10px 0}
+input{accent-color:#e0aa53;margin:0}input[type=range]{width:110px}
+output{min-width:36px;text-align:right}
+#reveal{position:fixed;left:10px;top:10px}
+</style>
+</head>
+<body>
+<canvas></canvas>
+<button id="reveal" hidden>Show controls</button>
+<aside>
+<small id="status">WOODLAND REALMS</small>
+<h1>First person studio</h1>
+<div id="choices"></div>
+<section><button id="prev">← Previous</button><button id="next">Next →</button><button id="pause">Pause</button></section>
+<label>Time<input id="time" type="range" min="0" max="1" step=".001" value="0"><output id="phase"></output></label>
+<details open><summary>Rig inspection</summary><div id="debug"></div></details>
+<details><summary>Composition</summary><div id="sliders"></div>
+<section><button id="save">Save locally</button><button id="reset">Reset item</button></section>
+<small id="note">Offsets apply to this item. FOV is shared.</small></details>
+<section><button id="shot">Save PNG</button><button id="hide">Hide panel</button></section>
+<small>Space pauses · H toggles controls · Drag in orbit view to rotate, scroll to zoom.</small>
+</aside>
+<script type="module" src="/src/dev/ViewmodelStudio.ts"></script>
+</body></html>

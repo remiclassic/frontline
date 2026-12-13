@@ -575,7 +575,7 @@ export class UI {
         `<div class="srow"><label>${label}</label><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${d[k]}"><output>${fmt(d[k] as number)}</output></div>`;
       const pct = (v: number) => Math.round(v * 100) + '%';
       const tog = (k: keyof SettingsData, label: string) => `<div class="srow"><label>${label}</label><div class="seg"><button data-act="tog" data-v="${k}" class="${d[k] ? 'on' : ''}">${d[k] ? 'On' : 'Off'}</button></div></div>`;
-      box.innerHTML = head('SETTINGS') + `<h3>Controls</h3>` + (g.touch ? sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2)) : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2))) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
+      box.innerHTML = head('SETTINGS') + `<h3>Controls</h3>` + (g.touch ? sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2)) : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2))) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + sl('viewFov', 'First-person equipment FOV', 46, 70, 1, v => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
         + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + (g.touch ? sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)) : '') + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
         + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('music', 'Music', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
         + `<h3 style="margin-top:14px">Graphics</h3><div class="srow"><label>Quality preset</label><div class="seg">${(['low', 'medium', 'high', 'ultra'] as Quality[]).map((q) => `<button data-act="q" data-v="${q}" class="${d.quality === q ? 'on' : ''}">${q}</button>`).join('')}</div></div>`
@@ -594,7 +594,7 @@ export class UI {
           const k = inp.dataset.k as keyof SettingsData, v = Number(inp.value);
           g.settings.set(k, v as never);
           const o = inp.nextElementSibling as HTMLElement;
-          o.textContent = k === 'chaseDistance' ? v.toFixed(1)+' m' : k === 'sens' ? v.toFixed(2) : k === 'fov' ? v + '°' : Math.round(v * 100) + '%';
+          o.textContent = k === 'chaseDistance' ? v.toFixed(1)+' m' : k === 'sens' ? v.toFixed(2) : k === 'fov' || k === 'viewFov' ? v + '°' : Math.round(v * 100) + '%';
         });
       });
     } else if (kind === 'training') {

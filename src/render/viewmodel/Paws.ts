@@ -1,0 +1,135 @@
+import * as T from 'three/webgpu';
+import { GeoAcc } from '../../world/Geo';
+import { loft, ring, shade, tri, type V3 } from '../creatures/Sculpt';
+import type { CharacterId } from '../creatures/Fox';
+import { closed, metres, wardrobe } from './Tailoring';
+import type { Grip } from './Poses';
+
+type Path = V3[];
+const across = new T.Vector3(0,1,0), along = new T.Vector3(0,0,1);
+
+// Parallel cross-sections perpendicular to each joint's bisecting tangent.
+// Fixed topology lets the GPU interpolate the two authored finger poses.
+function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip:number, heavy:boolean) {
+  const points=path.map(p=>new T.Vector3(...p));
+  const radii=[1.1,1.09,.96,.94,1,.97,1.01,.94,.67];
+  const sections=points.map((p,i)=>{
+    const t=new T.Vector3().subVectors(points[Math.min(i+1,8)],points[Math.max(i-1,0)]).normalize();
+    const v=new T.Vector3().crossVectors(t,axis).normalize();
+    const u=new T.Vector3().crossVectors(v,t);
+    return Array.from({length:8},(_,j)=>{
+      const angle=(j+.5)*Math.PI/4, radius=radii[i]*r;
+      return p.clone().addScaledVector(u,Math.cos(angle)*radius).addScaledVector(v,Math.sin(angle)*radius*1.09).toArray() as V3;
+    });
+  });
+  const palette=[shade(hide,1.11),hide,shade(hide,.63),heavy?shade(hide,1.13):hide,shade(hide,.66),shade(hide,1.1),shade(tip,.78),tip];
+  for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+    const k=(j+1)%8,p=sections[i],q=sections[i+1],c=palette[i];
+    tri(a,p[j],p[k],q[j],c);tri(a,p[k],q[k],q[j],c);
+    if(i===0)tri(a,p[k],p[j],path[0],hide);
+    if(i===7){
+      const end=points[8].clone().sub(points[7]).setLength(r*.28).add(points[8]);
+      tri(a,q[j],q[k],end.toArray() as V3,shade(tip,.95));
+    }
+  }
+  // Raised binding at the end of each leather finger and a small inset
+  // nail on the distal pad. The same local frame travels with the joint.
+  const t=points[8].clone().sub(points[6]).normalize();
+  const v=new T.Vector3().crossVectors(t,axis).normalize();
+  const u=new T.Vector3().crossVectors(v,t);
+  const band=(f:number,scale:number)=>sections[6].map(p=>new T.Vector3(...p)
+    .sub(points[6]).multiplyScalar(scale).add(points[6]).addScaledVector(t,r*f).toArray() as V3);
+  loft(a,[band(-.25,1.03),band(-.12,1.08),band(.075,1.07),band(.12,.98)],shade(hide,.78));
+  const center=points[7].clone().lerp(points[8],.39);
+  const nail=(h:number,scale:number)=>Array.from({length:8},(_,i)=>{
+    const rad=(i+.5)*Math.PI/4;
+    return center.clone().addScaledVector(v,r*h).addScaledVector(u,Math.sin(rad)*scale*r*.53)
+      .addScaledVector(t,Math.cos(rad)*scale*r*.59).toArray() as V3;
+  });
+  loft(a,[nail(.68,1),nail(.99,1),nail(1.04,.86)],shade(tip,.65),{capEnd:false});
+  loft(a,[nail(1.04,.86),nail(1.07,.74)],shade(tip,1.1),{capEnd:true});
+}
+
+export interface Paw { geometry:T.BufferGeometry; wrist:T.Vector3; joints:T.Vector3[]; openJoints:T.Vector3[] }
+export function paw(id: CharacterId, grip:Grip):Paw {
+  const w=wardrobe[id],{hide,paw:size}=w, heavy=size>1.02;
+  const upright=grip==='wrap'||grip==='small'||grip==='cup';
+  const cup=grip==='cup',small=grip==='small',brace=grip==='brace';
+  const tip=id==='owl'?w.lining:id==='badger'?0xbf6d3e:id==='rabbit'?0xd19273:w.fur;
+  const wrist:V3=upright?[-4,-17,cup?78:73]:[26,-29,77];
+  const palm=new GeoAcc(), dark=shade(hide,.64), raised=shade(hide,1.12);
+  const section=(x:number,y:number,z:number,rx:number,ry:number)=>ring('z',[x,y,z],rx*size,ry*size,10);
+  const palmSections=upright?
+    [section(13,-1,-14,11,33),section(16,0,1,17,44),section(18,0,23,20,44),section(9,-6,39,26,39),section(-4,-10,56,31,34),section(...wrist,30,31),section(-4,-16,wrist[2]+12,22,22)]:
+    [section(9,6,-46,12,17),section(12,3,-31,17,26),section(14,4,-5,20,31),section(15,1,22,22,31),section(18,-9,44,24,32),section(...wrist,30,31),section(26,-29,86,20,24)];
+  loft(palm,palmSections,(_,n)=>n.x<-.2?dark:n.y>.48?raised:hide,closed);
+  // Saddle leather laid over the back of the paw. The gusset bridges
+  // the metacarpals, leaving four separate knuckles visible at the edge.
+  const panel=(offset:number,color:number)=>{
+    const pts:V3[]=upright?[[27,-18,-7],[28,21,-8],[34,33,9],[37,21,29],[36,-8,45],[33,-30,14]]:
+      [[26,-8,-32],[26,19,-29],[29,30,-8],[32,24,17],[35,1,39],[32,-17,18]];
+    const edge=pts.map(([x,y,z]):V3=>[x*size+offset,y*size,z]);
+    const top:V3=[(heavy?43:40)*size+offset,6,7];
+    loft(palm,[edge.map(([x,y,z])=>[x-10,y,z]),edge],dark);
+    for(let i=0;i<edge.length;i++){
+      const p=edge[i],q=edge[(i+1)%edge.length];
+      const sub=(k:number,h:number):V3=>[p[0]+(q[0]-p[0])*k+h,p[1]+(q[1]-p[1])*k,p[2]+(q[2]-p[2])*k];
+      tri(palm,p,q,top,color);
+      for(let j=0;j<3;j++){
+        const k=j/3+.04;
+        loft(palm,[ring('z',sub(k,1),.68,1,4),ring('z',sub(k+.17,1),.68,1,4)],shade(hide,1.32),closed);
+      }
+    }
+  };
+  panel(1,heavy?raised:hide);
+  if(heavy||id==='fox'||id==='otter'){
+    loft(palm,[ring('x',[37*size,6,7],11,16,4),ring('x',[43*size,6,7],9,14,4)],w.metal,{capEnd:[48*size,6,7]});
+  }
+  const a=new GeoAcc(), b=new GeoAcc(), joints:T.Vector3[]=[], openJoints:T.Vector3[]=[];
+  const trace=(p:Path,q:Path,axis:T.Vector3,r:number)=>{
+    for(const i of [0,2,4,6,8]){
+      joints.push(new T.Vector3(...p[i]).multiplyScalar(.001));openJoints.push(new T.Vector3(...q[i]).multiplyScalar(.001));
+    }
+    digit(a,p,axis,r*size,hide,tip,heavy);digit(b,q,axis,r*size,hide,tip,heavy);
+  };
+  for(let i=0;i<4;i++){
+    const short=i===3?7:i===2?2:0;
+    if(upright){
+      const y=(1.5-i)*21*size+(i===0&&!cup?4:0), z=cup?42:small?32:34;
+      const x=cup?63:small?44:49, f=z+(i===0&&!cup?12:0);
+      const depth=i===0?42:i===3?43:48;
+      const p:Path=cup?
+        [[14,y,1],[12,y,-11],[6,y,-depth*.55],[1,y,-depth*.73],[-11,y,-depth*.86],[-23,y,-depth],[-39,y,-depth],[-54,y,-depth*.94],[-64+short,y,-depth*.81]]:
+        [[14,y,1],[13,y,-13],[10,y,-f+9],[6,y,-f+4],[-4,y,-f],[-x*.53,y,-f-1],[-x+5,y,-f+5],[-x-2,y,-f+17],[-x+2,y-2,-f+37-short]];
+      const q:Path=p.map(([u,v,l],j)=>[j<2?u:13-j*.42,v+(1.5-i)*j*1.1,j<2?l:-11-(j-1)*(12-short*.26)]);
+      trace(p,q,across,i===3?10:11.35);
+    } else {
+      const z=(i-1.5)*22*size, d=grip==='carry'?55:grip==='pinch'?42:brace?71:70;
+      const lift=grip==='carry'||grip==='pinch'?0:brace?16:31;
+      const p:Path=[[12,8,z],[8,-3,z],[0,-10,z],[-5,-11,z],[-19,-12,z],[-d+19,-12,z],[-d+7,-12+lift*.06,z],[-d,-11+lift*.45,z],[-d+short*.42,-9+lift,z]];
+      const q:Path=p.map(([u,v,l],j)=>[j<2?u:7-(j-1)*(12-short*.24),j<2?v:-4-j*1.75,l+(i-1.5)*j*1.2]);
+      trace(p,q,along,i===3?10:11.4);
+    }
+  }
+  if(upright){
+    const z=cup?62:36;
+    trace([[17,4,z],[10,14,z+4],[0,22,z+6],[-6,25,z+6],[-19,29,z+5],[-31,32,z+2],[-40,33,z-2],[-45,32,z-10],[-46,30,z-21]],
+      [[17,4,z],[10,14,z+4],[5,24,z+4],[3,30,z+3],[1,41,z],[0,51,z-5],[-1,62,z-11],[-2,66,z-17],[-2,69,z-23]],across,13.6);
+  }else{
+    const h=brace?43:grip==='pinch'?35:49;
+    trace([[19,3,29],[19,15,22],[17,h*.62,13],[16,h*.72,8],[14,h*.9,0],[13,h,-12],[11,h+2,-24],[10,h+4,-33],[9,h+4,-40]],
+      [[19,3,29],[19,15,22],[18,26,10],[17,29,4],[17,34,-9],[16,39,-22],[15,41,-34],[14,41,-44],[13,40,-51]],across,13.8);
+  }
+  if(a.vertexCount!==b.vertexCount)throw Error('Incompatible paw targets');
+  const from=palm.vertexCount*3;
+  palm.pos.push(...a.pos);palm.nor.push(...a.nor);palm.col.push(...a.col);
+  const geometry=metres(palm);
+  for(const [attr,values] of [['position',b.pos],['normal',b.nor]] as const){
+    const data=new Float32Array(geometry.getAttribute(attr).array);
+    data.set(values,from);
+    if(attr==='position')for(let j=from;j<data.length;j++)data[j]*=.001;
+    geometry.morphAttributes[attr]=[new T.BufferAttribute(data,3)];
+  }
+  // Reflection belongs to the mesh transform so winding and morphs stay paired.
+  return {geometry,wrist:new T.Vector3(...wrist).multiplyScalar(.001),joints,openJoints};
+}

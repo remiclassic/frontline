@@ -4,7 +4,7 @@ import { Settings, type Quality } from '../core/Settings';
 import { GeoAcc, UNIT } from '../world/Geo';
 import { mulberry32 } from '../core/math';
 import type { TimeOfDay, Weather } from '../config';
-import { pass, vec3, vec4 } from 'three/tsl';
+import { pass, vec3, vec4, texture } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { LOOK, makeSky, makeFog, grade } from './Look';
@@ -34,6 +34,17 @@ const RAIN_N = 700;
 /** Owns the Three.js WebGPU renderer (WebGL 2 fallback), scene, lighting, sky and performance scaling. */
 const clampN = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export class GameRenderer {
+  viewmodel?: import('./ViewModel').ViewModel;
+  private overlay = new THREE.RenderTarget(1,1,{samples:4,type:THREE.HalfFloatType,
+    resolveDepthBuffer:false,storeMultisampledColorBuffer:false,storeMultisampledDepthBuffer:false});
+  private overlayEmpty=false;
+  private emptyScene=new THREE.Scene();
+  private clearColour=new THREE.Color();
+  removeViewmodel(){
+    this.viewmodel=undefined;
+    this.overlay.setSize(1,1);
+    this.overlayEmpty=false;
+  }
   renderer!: THREE.WebGPURenderer;
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(75, 1, 0.07, 1400);
@@ -249,7 +260,10 @@ export class GameRenderer {
       }
       if (f.bloom) col = col.add(bloom(col, 0.22, 0.45, 1.15));
       const p = new THREE.RenderPipeline(this.renderer);
-      p.outputNode = grade(col);
+      // The MSAA resolve already weights edge pixels by coverage. Composite
+      // before output conversion, keeping battlefield AO off the hands.
+      const fg=texture(this.overlay.texture);
+      p.outputNode = grade(col).mul(fg.a.oneMinus()).add(fg);
       this.pipeline = p;
       this.postActive = 'grade' + (f.bloom ? ' + bloom' : '') + (f.ao ? ' + ambient occlusion' : '');
     } catch (err) {
@@ -443,12 +457,34 @@ export class GameRenderer {
   }
   private draw() {
     if (this.pipeDirty) { this.pipeDirty = false; this.buildPipeline(); }
+    const layer=this.viewmodel?.root.visible?this.viewmodel.layer:null;
+    if(layer)layer.light(this.sun,this.hemi);
     if (this.pipeline) {
-      try { this.pipeline.render(); return; } catch (err) {
+      try {
+        if(layer||!this.overlayEmpty){
+          const r=this.renderer,prev=r.getRenderTarget(),alpha=r.getClearAlpha();
+          r.getClearColor(this.clearColour);
+          try{
+            if(layer)this.overlay.setSize(this.canvas.width,this.canvas.height);
+            else if(!this.viewmodel)this.overlay.setSize(1,1);
+            r.setRenderTarget(this.overlay);
+            r.setClearColor(0,0);
+            if(layer)layer.render(r,true);
+            // A render pass honours transient MSAA store flags on WebGPU.
+            else r.render(this.emptyScene,this.camera);
+            this.overlayEmpty=!layer;
+          }finally{
+            r.setRenderTarget(prev);
+            r.setClearColor(this.clearColour,alpha);
+          }
+        }
+        this.pipeline.render(); return;
+      } catch (err) {
         console.warn('Post-processing failed, rendering directly from now on', err);
         this.pipeline = null; this.postActive = 'off (failed)';
       }
     }
     this.renderer.render(this.scene, this.camera);
+    layer?.render(this.renderer);
   }
 }

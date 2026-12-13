@@ -704,6 +704,7 @@ export class Game {
     }
     this.views?.dispose();
     this.vm?.dispose();
+    this.gr.removeViewmodel();
     this.match = null; this.pc = null; this.views = null; this.vm = null;
   }
 
@@ -756,6 +757,7 @@ export class Game {
     });
     this.dialogue=this.settings.data.companions?new FieldDialogue(m):undefined;
     this.vm = new ViewModel(this.gr.camera, this.choice.team, this.career.data.look, this.settings);
+    this.gr.viewmodel = this.vm;
     this.vm.bind(m);
     this.effects.bind(m);
     this.effects.playerMuzzle = (o) => (this.vm ? this.vm.muzzleWorld(o) : false);
