@@ -661,11 +661,14 @@ export class UI {
       const K = (id: string) => keyName(d.binds[id] ?? id);
       const keys: [string, string][] = g.touch ? [
         ['Move', 'Drag left stick'], ['Sprint', 'Push all the way'], ['Look', 'Swipe right side'],
+        ['Jump · vault', 'Tap Jump'], ['Dodge', 'Tap Dodge'],
         ['Squad orders', 'Hold Orders and slide'], ['Map', 'Tap mini-map'], ['More actions', 'Tap •••'],
         ['Interact', 'Tap prompt button'], ['Field pack', '••• → Pack'], ['Pause', 'Tap Ⅱ'],
       ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', 'Backspace'], ['Camera · Shoulder', '[ · ]'], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
+        ['Dodge', K('Backslash')],
         ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('KeyV')], ['Build / supply outpost', K('KeyB')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
       const guide=[
+        ['Dodging',g.touch?'Hold the stick in a direction and tap Dodge. Release the stick before tapping to hop back.':'Double-tap a movement key or flick the left stick twice in the same direction. Press the Dodge key while standing still to hop back.'],
         ['Parking and pushing','Stop before pressing 0 to park and switch the engine off. Press again to start. Passengers can ask a free AI driver for a short stop on land. On foot, use 0 beside the front or back of a friendly empty light vehicle to push it. Touch controls offer Push nearby and Park or Request stop under •••.'],
         ['Field kits','Select Kit above the class list before deploying. Each class remembers its own choice. First responder exchanges one smoke pouch for two dressings. Specialty kits replace the sidearm with a tool. Training uses recommended kits.'],
         ['Grand Campaign','Open Campaigns and choose a slot. Take the three castles. A rival advance forces a defense. Auto resolution spends stores without awarding personal experience.'],

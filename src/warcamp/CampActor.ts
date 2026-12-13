@@ -192,6 +192,25 @@ export class CampRig extends CharacterRig {
       const swing = sign * Math.cos(s.walkPhase-.16) * move;
       hand.set(sign * (f.shoulder + .041), .47 * f.torso - f.arm - f.fore + .042 +
         .15 * Math.abs(swing)+.08*this.sprintK, -.102 + swing * .29 - .055*this.sprintK);
+      if(action==='idle') {
+        // Free hands drive opposite the rising knee, open for balance on
+        // descent, then sweep past the waist as the knees absorb the drop.
+        const g=s.gait, span=f.arm+f.fore, shoulder=.47*f.torso;
+        if(this.air>.001) {
+          const pump=sign===g.airLead ? -this.kneeDrive : this.kneeDrive;
+          hand.lerp(this.target.set(sign*(f.shoulder+span*(.72-.46*this.kneeDrive-.1*pump)),
+            shoulder-span*(.42-(pump>0?.54:.22)*pump),span*(-.097-.685*pump)),this.air);
+        }
+        if(this.landBend>.001) {
+          hand.lerp(this.target.set(sign*(f.shoulder+.25*span),shoulder-.68*span,.43*span),this.landBend);
+        }
+        if(g.dodge>0) {
+          const front=sign*g.dodgeSide;
+          const pump=sign*g.dodgeForward*(1-2*g.dodgePhase);
+          hand.lerp(this.target.set(sign*(f.shoulder+span*(.4-.31*front)),
+            shoulder-span*(.41-.13*front),span*(-.19-.46*front-.54*pump)),g.dodge);
+        }
+      }
       if (this.sitting > .001) {
         // Let the legs hang over a bench or fold them up on the ground.
         this.legU[i].quaternion.slerp(bench?benchThigh:seatedThigh, this.sitting);

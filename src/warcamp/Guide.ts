@@ -41,7 +41,7 @@ export function hud(touch:boolean) {
     </div>
     <button id="wc-use" data-camp="interact" hidden></button>
     <div id="wc-tips"></div><div id="wc-status" role="status"></div>
-    ${touch?`<div id="wc-stick" aria-label="Movement stick"><i></i></div><div class="wc-touch">${button('view','View')}${button('jump','Jump')}${button('action','Use')}</div>`:''}
+    ${touch?`<div id="wc-stick" aria-label="Movement stick"><i></i></div><div class="wc-touch">${button('view','View')}${button('action','Use')}${button('dodge','Dodge')}${button('jump','Jump')}</div>`:''}
     <div id="wc-activity" hidden></div>
   </div>
   <div id="wc-shade" hidden data-camp="back"><section id="wc-panel" role="dialog" aria-modal="true" aria-labelledby="wc-title"></section></div>`;

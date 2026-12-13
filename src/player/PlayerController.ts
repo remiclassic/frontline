@@ -16,6 +16,7 @@ import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import { moveOnFoot, vehicleClearance } from '../sim/VehicleContact';
 import { clipFootMotion, planFootMotion, traverseLadder } from '../sim/FootMotion';
+import { MovementActions } from '../sim/MovementActions';
 
 const _lh: RayHit = { t: 0, nx: 0, ny: 0, nz: 0, mat: 0 };
 export type Surface = 'grass' | 'sand' | 'snow' | 'gravel' | 'concrete' | 'wood' | 'water';
@@ -28,6 +29,7 @@ export class PlayerController {
   pitch = 0;
   velX = 0; velZ = 0; velY = 0;
   stepX = 0; stepZ = 0;
+  private readonly actions = new MovementActions();
   onGround = true;
   ads = 0;
   recoilP = 0; recoilY = 0;
@@ -163,6 +165,7 @@ export class PlayerController {
 
   /** Cancel latched on-foot state before a spawn, seat change or incapacitation. */
   private resetTraversal(s:Soldier){
+    this.actions.reset(s.gait);
     this.ladder=null;
     s.ladder=s.vaultPoint=undefined;
     s.gait.requestedX=s.gait.requestedZ=0;
@@ -219,6 +222,7 @@ export class PlayerController {
       else this.giveUp = Math.max(0, this.giveUp - dt * 2);
     }
     if (!onFoot) {
+      this.actions.cancel(s.gait);
       s.gait.requestedX = s.gait.requestedZ = 0;
       s.gait.step(s, dt, 0, 0, 0);
       this.bob = s.walkPhase;
@@ -256,6 +260,7 @@ export class PlayerController {
     if (l > 1) { f /= l; r /= l; }
     const oldX=s.pos.x,oldZ=s.pos.z,oldY=s.pos.y;
     if (this.climb(s, f, dt)) {
+      this.actions.cancel(s.gait);
       s.gait.requestedX=s.gait.requestedZ=0;
       s.yaw = this.ladder ? dampAngle(s.yaw, this.ladder.yaw, 18, dt) : this.yaw;
       s.gait.step(s,dt,s.pos.x-oldX,s.pos.z-oldZ,s.pos.y-oldY);
@@ -281,14 +286,23 @@ export class PlayerController {
         wantSprint = false;
       }
     }
+    const mobile = on && !s.swimming && !s.dragging && !this.vaultT;
+    if (!mobile || s.prone) this.actions.cancel(s.gait);
+    const jump = this.actions.begin(dt, mobile && this.onGround, mobile && inp.hit('Space'));
+    if (!jump && mobile && this.onGround && inp.hit('Backslash') && !s.prone && !s.crouch &&
+        !s.winded && s.stamina >= STAMINA.dodge*m.pace.exertion && this.treatProg <= 0 &&
+        !this.build.open && this.actions.start(this.yaw,r,f,inp.dodgeDir)) {
+      m.exert(s, STAMINA.dodge);
+    }
+    const dodging = this.actions.dodging;
     if (st.toggleAim || inp.touchMode) { if (on && inp.btnPressed[2]) this.aimOn = !this.aimOn; if (wantSprint || s.reloadT > 0) this.aimOn = false; }
-    const aiming = on && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
+    const aiming = on && !dodging && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
     s.sprinting = wantSprint && !s.crouch;
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
     this.scoped = this.ads > 0.82 && (def.kind==='optic' || def.zoom >= 3) && s.state === 'alive';
     const wet = s.pos.y < -0.45;
     // lean: hold Z / X, but never through a wall
-    let wantLean = on && !s.swimming && !s.sprinting && !s.prone ? (inp.down('KeyX') ? 1 : 0) - (inp.down('KeyZ') ? 1 : 0) : 0;
+    let wantLean = on && !dodging && !s.swimming && !s.sprinting && !s.prone ? (inp.down('KeyX') ? 1 : 0) - (inp.down('KeyZ') ? 1 : 0) : 0;
     if (wantLean) {
       const lx = Math.cos(this.yaw) * wantLean, lz = -Math.sin(this.yaw) * wantLean;
       if (m.col.raycast(s.pos.x, s.pos.y + this.eyeH, s.pos.z, lx, 0, lz, 0.85, _lh)) wantLean *= clamp((_lh.t - 0.3) / 0.55, 0, 1);
@@ -298,13 +312,14 @@ export class PlayerController {
     const speed = (s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1) * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     planFootMotion(m, s, this, (fx*f+rx*r)*speed, (fz*f+rz*r)*speed, dt);
-    if (inp.active && inp.hit('Space') && this.onGround && !s.swimming && !s.dragging) {
+    const catchStep = this.actions.blend(this,s.gait,this.yaw,dt);
+    if (jump) {
       if (s.prone) { this.proneToggle = false; }
       else {
         this.velY = s.winded ? 4.6 : 5.5; this.onGround = false; this.crouchToggle = false;
         m.exert(s, STAMINA.jump);
         // a low wall, fence, sandbag or window sill straight ahead: go over it instead of bumping into it
-        const h = this.vaultHeight(s, fx, fz);
+        const h = s.airborne ? 0 : this.vaultHeight(s, fx, fz);
         if (h > 0 && (h<=1.6 || !s.winded)) {
           this.vaultX=fx; this.vaultZ=fz;
           s.vaultPoint = { x: oldX+fx*this.vaultDepth, y: oldY+h, z: oldZ+fz*this.vaultDepth };
@@ -328,6 +343,7 @@ export class PlayerController {
     const wasGrounded=this.onGround;
     this.integrateFoot(s, dt, this.stepX, this.stepZ);
     clipFootMotion(this, s.pos.x-oldX, s.pos.z-oldZ);
+    if (s.swimming || (dodging && !this.onGround)) this.actions.cancel(s.gait);
     const y = s.pos.y;
     if (this.lean) {
       const side = Math.sign(this.lean);
@@ -347,7 +363,8 @@ export class PlayerController {
     s.yaw = this.yaw;
     s.gait.step(s,dt,s.pos.x-oldX,s.pos.z-oldZ,s.pos.y-oldY);
     this.bob=s.walkPhase;
-    if (s.gait.contact >= 0) m.ev.emit('step', { sprint: s.sprinting, wet: y < -0.45, surface: this.surface(s, y < -0.45), quiet: s.prone || s.crouch });
+    if (s.gait.contact >= 0 || (catchStep && hs > .5 && s.gait.mode === 'dodge'))
+      m.ev.emit('step', { sprint: s.sprinting || catchStep, wet: y < -0.45, surface: this.surface(s, y < -0.45), quiet: s.prone || s.crouch });
     this.afterMove(s, hs, dt);
   }
 
@@ -937,18 +954,19 @@ export class PlayerController {
       const fall = !down && !s.swimming ? smoothstep(0, 0.32, s.knockdownT) : 0;
       this.eyeH = damp(this.eyeH, down ? 0.4 : s.swimming ? 1.62 : s.prone ? 0.34 : s.crouch ? 1.08 : 1.62 - 1.2 * fall, down ? 6 : s.prone ? 7 : 12, dt);
       const grounded = this.onGround && !down && !fall && !s.swimming && !s.climbing;
-      this.bobWeight=damp(this.bobWeight,grounded?smoothstep(0,4,speed):0,17,dt);
+      const evade = s.gait.dodge * (1-this.ads);
+      this.bobWeight=damp(this.bobWeight,grounded?smoothstep(0,4,speed)*(1-evade):0,17,dt);
       const bobAmp=this.bobWeight*(.014+.01*this.sprintView)*(1-.8*this.ads)*intensity*settings.headBob;
       // Compress after contact, then recover with the controller's landing envelope.
       this.compression=damp(this.compression,grounded?Math.min(.16,this.landDip):0,28,dt);
-      const dip=this.compression*intensity*(settings.landingMotion??1);
+      const dip=intensity*(this.compression*(settings.landingMotion??1) + .094*evade);
       this.bank=damp(this.bank,grounded?clamp(-s.gait.accelSide*.00074+s.gait.turnRate*.0014,-.018,.018):0,11,dt);
       const lo = this.lean * 0.5;
       cam.position.set(s.pos.x + Math.cos(this.yaw) * lo, s.pos.y + this.eyeH + this.stepOffset - dip - Math.abs(this.lean) * 0.07 - Math.cos(this.bob * 2) * bobAmp, s.pos.z - Math.sin(this.yaw) * lo);
       const roll = down || fall ? (sway ? damp(cam.rotation.z, sway*(down?.5:.36*fall),down?5:12,dt) : 0)
-        : Math.sin(this.bob)*bobAmp*.19+sway*(this.bank*(1-this.ads)-this.lean*.15);
+        : Math.sin(this.bob)*bobAmp*.19+sway*(this.bank*(1-this.ads)-this.lean*.15-.023*evade*s.gait.dodgeSide);
       cam.rotation.set(this.pitch + this.recoilP + jx, this.yaw + this.recoilY + jy, roll);
-      if (!down) fov = lerp(fov, fov / this.zoomFor(s), this.ads) + intensity*this.sprintView*3;
+      if (!down) fov = lerp(fov, fov / this.zoomFor(s), this.ads) + intensity*(this.sprintView*3 + evade*2);
     }
     this.eyePosition.copy(cam.position);
     // Return to eye level during precise interactions. Only the presentation camera moves.

@@ -32,12 +32,23 @@ Below 0.045 m/s, phase holds and the last swinging foot settles. After a sustain
 | Occupied vehicle | Seat pose on a chassis-local anchor | Seat change or dismount handover |
 | Ladder or swim | Rung targets or alternating strokes | Lip transfer, release or shore |
 | Airborne | Vault, takeoff, air or fall, selected by the traversal flag, time and vertical velocity | Ground contact records fall speed and starts compression |
+| Dodge | Plant the trailing boot, push sideways or along the requested heading, then catch with the leading heel | Blend back to the current stride or release into a fall at a ledge |
 | Recovery or landing | Short decaying pose over active input | Return to ordinary stance |
 | Prone or crouched | Low idle or travel according to actual speed | Clear posture with overhead space |
 | Stationary | Idle or pivot according to yaw rate | Translation or completed pivot |
 | Moving | Stairs, walk, jog, run or sprint | Speed and recent changes in floor height select the next blend |
 
 Alertness, aim, load, treatment, gestures and carrying are independent upper-body weights. A stationary crouch and a moving crouch share a state and differ in motion weight. A landing never waits for a pose to finish before accepting movement. The jump compresses the pose during takeoff without delaying the input.
+
+## Dodging and jumping
+
+[Watch the Warcamp movement clip](animation/dodge-jump.mp4) for both lateral dodges, a running jump in profile and a diagonal dodge from the chase camera. These are in-game poses captured at 30 simulation steps per second.
+
+Double-tap a movement key or flick the left stick twice in the same direction within 230 ms. The dedicated Dodge key defaults to backslash and can be rebound. On touch, tap Dodge while steering. With no direction the dedicated control steps back. Space, controller A and the Jump button all use the same jump timing.
+
+Both controllers use `MovementActions`. A dodge covers about 3 m in 360 ms on clear ground and can start again after 950 ms. It requires standing on solid ground. In a match it costs 14% stamina at the standard exertion rate. The move grants no invulnerability. The launch heading stays fixed in world space while the player turns. The controller integrates the burst and the underlying stride separately, then resolves the proposed step against the world. A blocked dodge cannot store speed for later. The leading foot catches at 72% of the bound, with one contact sound when moving.
+
+The jump accepts a press up to 120 ms before landing or 90 ms after stepping off a ledge. Launch spends that grace immediately. The unsupported leg leads, the other heel trails, and the arms counterbalance. Vertical speed drives extension on descent. The knees absorb the landing while the player can already steer. Reduced motion suppresses the extra camera and first-person movement.
 
 ## Locking and release
 

@@ -46,8 +46,31 @@ export class Input {
   moveY = 0;
   private padHeld = new Set<string>();
   private padBtn = [false, false];
+  private stickFlicked = false;
+  private tap?: { x: number; y: number; pad: boolean; at: number };
+  /** Keep the direction even when the player lets go before the next frame. */
+  dodgeDir?: { x: number; y: number };
 
-  setBinds(b: Record<string, string>) { this.look = buildLookup(b); this.keys.clear(); }
+  queueDodge(x: number, y: number) {
+    this.pressed.add('Backslash');
+    this.dodgeDir = x || y ? { x, y } : undefined;
+    this.tap = undefined;
+  }
+
+  private movementTap(x: number, y: number, pad: boolean, now = performance.now()) {
+    if (!this.active && !this.exploring) { this.tap = undefined; return; }
+    const t = this.tap;
+    if (t && t.pad === pad && t.x === x && t.y === y && now >= t.at && now - t.at <= 230) {
+      this.queueDodge(x, y);
+    } else this.tap = { x, y, pad, at: now };
+  }
+
+  private resetDodge() {
+    this.tap = this.dodgeDir = undefined;
+    this.pressed.delete('Backslash');
+  }
+
+  setBinds(b: Record<string, string>) { this.look = buildLookup(b); this.keys.clear(); this.resetDodge(); }
 
   constructor(private el: HTMLElement) {
     window.addEventListener('keydown', (e) => {
@@ -63,16 +86,15 @@ export class Input {
       if (this.capture) { const c = this.capture; this.capture = null; e.preventDefault(); c(e.code); return; }
       const code = this.look(e.code);
       if (!code) return;
-      this.keys.add(code);
-      this.pressed.add(code);
-      this.onKey(code);
+      // Input timestamps survive a busy render frame delaying event dispatch.
+      this.press(code, e.timeStamp);
     });
     window.addEventListener('keyup', (e) => {
       const code = this.look(e.code);
       this.keys.delete(code);
       this.released.add(code);
     });
-    window.addEventListener('blur', () => { this.keys.clear(); this.buttons.fill(false); if (this.windowed) this.unlock(); });
+    window.addEventListener('blur', () => { this.resetDodge(); this.keys.clear(); this.buttons.fill(false); if (this.windowed) this.unlock(); });
     document.addEventListener('mousemove', (e) => {
       if (this.active) { this.mouseDX += e.movementX; this.mouseDY += e.movementY; }
     });
@@ -97,6 +119,7 @@ export class Input {
       } else if (this.locked) {
         // Only losing an actual capture (usually Escape) should pause play.
         this.locked = this.wantsMouse = false;
+        this.resetDodge();
         this.buttons.fill(false);
         this.onLockChange(false);
       }
@@ -111,6 +134,7 @@ export class Input {
   /** Keep gravity and movement ticking in live command view without turning
    * map clicks into field actions, including in the windowed test harness. */
   withoutControls(run: () => void) {
+    this.resetDodge();
     this.idle = true;
     try { run(); } finally { this.idle = false; }
   }
@@ -154,6 +178,7 @@ export class Input {
     request(true);
   }
   unlock() {
+    this.resetDodge();
     this.wantsMouse = false;
     this.finishRequest();
     if (this.windowed) {
@@ -164,8 +189,18 @@ export class Input {
     if (this.touchLock) { this.touchLock = false; this.buttons.fill(false); this.moveX = this.moveY = 0; this.onLockChange(false); }
     if (document.pointerLockElement) document.exitPointerLock();
   }
-  /** an on-screen button went down / up: the same as the key it stands for */
-  press(code: string) { if (this.keys.has(code)) return; this.keys.add(code); this.pressed.add(code); this.onKey(code); }
+  /** Physical and on-screen buttons share the same action edges. */
+  press(code: string, at?: number) {
+    if (this.keys.has(code)) return;
+    this.keys.add(code);
+    if (code === 'Backslash') this.queueDodge(
+      Number(this.down('KeyD')) - Number(this.down('KeyA')) + this.moveX,
+      Number(this.down('KeyW')) - Number(this.down('KeyS')) + this.moveY);
+    else this.pressed.add(code);
+    if (code === 'KeyA' || code === 'KeyD') this.movementTap(code === 'KeyD' ? 1 : -1, 0, false, at);
+    if (code === 'KeyW' || code === 'KeyS') this.movementTap(0, code === 'KeyW' ? 1 : -1, false, at);
+    this.onKey(code);
+  }
   release(code: string) { if (!this.keys.delete(code)) return; this.released.add(code); }
   /** a finger dragged across the look area, in screen pixels */
   addLook(dx: number, dy: number) { if (this.active) { this.mouseDX += dx; this.mouseDY += dy; } }
@@ -189,6 +224,14 @@ export class Input {
       const lx = dz(gp.axes[0] ?? 0), ly = dz(gp.axes[1] ?? 0), rx = dz(gp.axes[2] ?? 0), ry = dz(gp.axes[3] ?? 0);
       if (ly < -0.35) held.add('KeyW'); if (ly > 0.35) held.add('KeyS');
       if (lx < -0.35) held.add('KeyA'); if (lx > 0.35) held.add('KeyD');
+      // Require a return to centre between deliberate flicks. Normal steering
+      // and stick noise near the walk threshold must never trigger a dodge.
+      const tilt = lx * lx + ly * ly;
+      if (tilt < .2 * .2) this.stickFlicked = false;
+      if (!this.stickFlicked && tilt > .68 * .68) {
+        this.stickFlicked = true;
+        this.movementTap(Math.abs(lx) > .35 ? Math.sign(lx) : 0, Math.abs(ly) > .35 ? -Math.sign(ly) : 0, true);
+      }
       if (this.active || this.exploring) { this.mouseDX += rx * Math.abs(rx) * 1500 * this.padSens * dt; this.mouseDY += ry * Math.abs(ry) * 1100 * this.padSens * dt; }
       gp.buttons.forEach((b, i) => { if (b.pressed && PAD[i]) held.add(PAD[i]); });
       fire = (gp.buttons[7]?.value ?? 0) > 0.3; aim = (gp.buttons[6]?.value ?? 0) > 0.3;
@@ -213,6 +256,8 @@ export class Input {
   hit(code: string) { return this.pressed.has(code); }
 
   endFrame() {
+    if (!this.active && !this.exploring) this.tap = undefined;
+    this.dodgeDir = undefined;
     this.pressed.clear();
     this.released.clear();
     this.mouseDX = 0;

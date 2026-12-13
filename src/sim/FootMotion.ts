@@ -31,16 +31,24 @@ export function planFootMotion(m: Match, s: Soldier, q: FootMotion, x: number, z
   x *= scale; z *= scale;
   const braking = speed2 < 0.0001;
   const reverse = q.velX*x + q.velZ*z < 0;
-  const response = s.swimming ? 6.5 : air ? 2.5 : m.pace.response *
+  const response = s.swimming ? 6.5 : air ? airResponse(braking) : m.pace.response *
     (braking ? 27 : reverse ? 28 : s.sprinting ? 13.5 : 17);
   // Integrate dv/dt = response * (target - v) exactly. Using the end velocity
   // for the entire frame makes stops short on slow devices and long at 120 Hz.
+  integrateStride(q,x,z,response,dt);
+  if (braking && q.velX*q.velX + q.velZ*q.velZ < 0.0004) q.velX = q.velZ = 0;
+}
+
+// Preserve momentum on release, but give a deliberate change of direction
+// more control than passive drag. Camp and matches use the same response.
+export function airResponse(braking: boolean) { return braking ? 2.5 : 5.6; }
+
+export function integrateStride(q: FootMotion, x: number, z: number, response: number, dt: number) {
   const alpha = -Math.expm1(-response * dt);
   q.stepX = x*dt + (q.velX - x) * alpha / response;
   q.stepZ = z*dt + (q.velZ - z) * alpha / response;
   q.velX += (x - q.velX)*alpha;
   q.velZ += (z - q.velZ)*alpha;
-  if (braking && q.velX*q.velX + q.velZ*q.velZ < 0.0004) q.velX = q.velZ = 0;
 }
 
 /** A contact cancels momentum into the wall, preserving the parallel component.

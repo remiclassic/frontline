@@ -81,7 +81,7 @@ body.touch {
 .t-btn span { pointer-events:none }
 #touch:is(.m-foot,.m-air,.m-vehicle,.m-downed) :is(.t-pause,.t-morebtn,.t-map,.t-full,.t-jump),
 #touch:is(.m-foot,.m-air,.m-vehicle) :is(.t-fire,.t-crouch),
-#touch.m-foot :is(.t-aim,.t-orders,.t-reload,.t-swap,.t-nade),
+#touch.m-foot :is(.t-aim,.t-orders,.t-reload,.t-swap,.t-nade,.t-dodge),
 #touch:is(.m-air,.m-vehicle) .t-use, #touch.m-air .t-down, #touch.m-map .t-closemap { display:flex }
 .t-btn.top { top:var(--t); border-radius:10px; width:44px; height:42px; background:var(--glass); border-color:#fff1c840 }
 .t-btn.top span, .mobile-full #touch .t-full, .mobile-full .mobile-expand { display:none!important }
@@ -99,6 +99,7 @@ body.touch {
 .t-aim, .t-down { bottom:var(--b); right:calc(var(--r) + 1.55*var(--pad) + var(--gap)) }
 .t-crouch { bottom:var(--b); right:calc(var(--r) + 1.55*var(--pad) + var(--gap) + var(--step)) }
 .t-jump { bottom:calc(var(--b) + 1.55*var(--pad) + var(--gap)); right:calc(var(--r) + .15*var(--pad)) }
+.t-dodge { bottom:calc(var(--b) + 2.23*var(--step)); right:calc(var(--r) + 1.55*var(--pad) + var(--gap)) }
 .t-reload, .t-use { bottom:calc(var(--b) + 1.23*var(--step)); right:calc(var(--r) + 1.55*var(--pad) + var(--gap)) }
 .t-nade { bottom:calc(var(--b) + var(--step)); right:calc(var(--r) + 1.55*var(--pad) + var(--gap) + var(--step)) }
 .t-orders { bottom:var(--b); left:calc(var(--l) + 3.1*var(--stick-r)) }

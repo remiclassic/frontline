@@ -24,6 +24,43 @@ function fixture() {
 }
 
 describe('Warcamp locomotion', () => {
+  it('uses the tap direction on a quick release, blocks a second dodge, then cancels on teleport',()=>{
+    const {walker:w}=fixture();
+    w.tick(.05,0,0,0,0,false,false,true,{x:-1,y:0});
+    expect(w.actor.soldier.gait.dodgeSide).toBe(-1);
+    for(let i=0;i<9;i++)w.tick(.05,0,0,0,0,false,false,i===3);
+    expect(w.x).toBeCloseTo(-3.01275,5);
+    expect(w.z).toBe(27);
+    w.tick(.05,0,0,0,0,false,false,true);
+    expect(w.actor.soldier.gait.mode).toBe('idle');
+    w.teleport(3,8,0);
+    w.tick(.05,0,0,0,0,false,false,true);
+    expect(w.z).toBeGreaterThan(8);
+    w.teleport(3,8,0);
+    w.tick(.05,0,0,0,0,false,false);
+    expect(w.z).toBe(8);
+    expect(w.actor.soldier.gait.dodge).toBe(0);
+    w.dispose();
+  });
+  it('permits a late jump from a ledge once and compresses on contact',()=>{
+    const {game,walker:w}=fixture();
+    game.terrain.heightAt=(_x,z)=>z>=26.8?4:3;
+    for(let i=0;i<2;i++)w.tick(.05,0,1,0,0,false,false);
+    expect(w.actor.soldier.airborne).toBe(true);
+    w.tick(.05,0,1,0,0,false,true);
+    expect(w.y).toBeGreaterThan(4);
+    let max=w.y,landed=false;
+    for(let i=0;i<23;i++){
+      w.tick(.05,0,1,0,0,false,i===0,i===1);
+      expect(w.actor.soldier.gait.dodge).toBe(0);
+      max=Math.max(max,w.y);
+      landed ||= w.actor.soldier.gait.mode==='land';
+    }
+    expect(max).toBeLessThan(4.9);
+    expect(landed).toBe(true);
+    expect(w.y).toBe(3);
+    w.dispose();
+  });
   it('frames the royal spire and stays inside the gate throughout arrival',()=>{
     const {game,walker:w}=fixture(), cam=game.gr.camera;
     const peak=new THREE.Vector3(0,39,-32);

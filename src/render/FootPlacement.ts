@@ -120,12 +120,69 @@ export class FootPlacement {
   private turnStep = -1;
   private reversing = false;
   private turning = false;
+  private dodgeLead = 0;
+  private caught = false;
 
   reset() {
     this.valid = false;
+    this.dodgeLead = 0;
     for (const foot of this.support) {
       foot.planted = false;
       foot.rotation.identity();
+    }
+  }
+
+  /** A bound has one push and one catch, independent of stride cadence. The
+   * trailing sole stays behind until toe-off. The leading heel then reaches
+   * into the deceleration and anchors on the actual tread, even on a turn. */
+  private bound(s: Soldier, input: RigInput, feet: Vector3[], width: number, reset: boolean) {
+    const g=s.gait, p=g.dodgePhase, side=g.dodgeSide, forward=g.dodgeForward;
+    if (!this.dodgeLead || reset) {
+      this.dodgeLead = Math.abs(side)>.18 ? Math.sign(side) : Math.cos(s.walkPhase)>0 ? -1 : 1;
+      this.caught=false;
+    }
+    this.facing=s.yaw;
+    this.turning=false;
+    this.turnStep=-1;
+    this.moving=false;
+    const c=Math.cos(s.yaw), sn=Math.sin(s.yaw), y=s.pos.y;
+    for(let i=0;i<2;i++) {
+      const foot=this.support[i], sign=i?1:-1, lead=sign===this.dodgeLead;
+      const x=s.pos.x+c*sign*width, z=s.pos.z-sn*sign*width;
+      const dx=foot.world.x-x, dz=foot.world.z-z;
+      const reachable=!reset && foot.planted && dx*dx+dz*dz<.37*.37 && Math.abs(foot.world.y-y)<.3 &&
+        sign*(dx*c-dz*sn)>-.38*width;
+      const contact=lead ? p>=.72 : (p<.105 && reachable) || p>=.96;
+      if (lead && this.caught && !reachable) {
+        // Holding sprint can carry the root past the catch before the
+        // burst has ended. Start the next swing from that exact point.
+        if(foot.planted)foot.release();
+        foot.world.set(x+.035*g.vx,y,z+.035*g.vz);
+        foot.yaw=s.yaw-sign*.09;
+        foot.swing(Math.min(1,foot.progress+input.dt*6),.13,.62,input,y);
+      } else if(!contact || !reachable) {
+        const release=smoothstep(lead?0:.072,lead?.25:.34,p);
+        const catchUp=smoothstep(lead?.34:.54,lead?.72:.96,p);
+        const lift=release*(1-catchUp);
+        const reach=lead ? .27*release : -.31*(1-catchUp);
+        // A camera reversal changes local travel but cannot swap feet.
+        const lane=sign*Math.max(.83*width,width+.044*lift+sign*side*reach);
+        const depth=-forward*reach + (lead ? -.092 : .107)*lift;
+        // Blend from the last moving pose before the launch foot leaves.
+        const blend=reset ? 1 : smoothstep(0,.16,p);
+        const u=feet[i].x+(lane-feet[i].x)*blend, v=feet[i].z+(depth-feet[i].z)*blend;
+        foot.world.set(s.pos.x+c*u+sn*v,y,s.pos.z-sn*u+c*v);
+        foot.yaw=s.yaw-sign*.09-side*.21*g.dodge;
+        foot.sample(input,y,contact);
+        foot.lift=(lead?.16:-.52)*lift;
+        foot.world.y+=lift*(lead?.143:.186);
+        foot.planted=contact;
+        if(!contact) foot.release();
+      }
+      if(lead && contact)this.caught=true;
+      foot.previousPhase=-1;
+      foot.nextHeight=foot.world.y;
+      foot.local(s,feet[i],c,sn);
     }
   }
 
@@ -142,6 +199,11 @@ export class FootPlacement {
     }
     this.valid = true;
     this.time = t;
+    if (g.mode==='dodge') {
+      this.bound(s,input,feet,width,reset);
+      return;
+    }
+    this.dodgeLead=0;
     if (moving) {
       // Face diagonally into lateral travel while keeping the chest on aim.
       // Hysteresis prevents swapping lead legs at the pure strafe boundary.

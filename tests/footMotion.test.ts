@@ -5,6 +5,8 @@ import { CharacterRig } from '../src/render/creatures/CharacterRig';
 import { Settings } from '../src/core/Settings';
 import type { Input } from '../src/core/Input';
 import { PlayerController } from '../src/player/PlayerController';
+import { DODGE } from '../src/sim/MovementActions';
+import { STAMINA } from '../src/config';
 import { AIState } from '../src/sim/AI';
 import { roomPoint } from '../src/world/Indoor';
 import { cleanup, match, seed, world } from './harness';
@@ -89,6 +91,90 @@ test('a crouched player keeps head clearance until the whole collision footprint
   for(let i=0;i<30;i++)frame();
   expect(p.pos.z).toBeLessThan(-1.4);
   expect(p.crouch).toBe(false);
+});
+
+test.each([20,30,60,120])('dodge has a fixed world direction, distance and recovery at %i Hz', hz=>{
+  const {m,p,pc,hits,frame}=scene();
+  // No direction is a backstep. Turning the view must not steer a second burst.
+  let catches=0;
+  m.ev.on('step',()=>catches++);
+  hits.add('Backslash');
+  for(let i=0;i<hz/2;i++){
+    if(i===2)pc.yaw=Math.PI/2;
+    frame(1/hz);
+    if((i+1)/hz < DODGE.duration) {
+      expect(p.gait.mode).toBe('dodge');
+      expect(p.gait.contact).toBe(-1);
+      if(i===2)expect(p.gait.dodgeSide).toBeCloseTo(-1);
+    }
+  }
+  expect(p.gait.dodge).toBe(0);
+  expect(p.gait.mode).toBe('idle');
+  expect(p.walkPhase).toBe(0);
+  expect(catches).toBe(1);
+  expect(p.pos.z).toBeCloseTo(3.01275,5);
+  expect(p.pos.x).toBeCloseTo(0);
+  expect(p.stamina).toBeCloseTo(1-STAMINA.dodge*m.pace.exertion);
+  hits.add('Backslash'); frame(1/hz);
+  expect(p.gait.mode).toBe('idle');
+  for(let i=0;i<hz/2;i++)frame(1/hz);
+  hits.add('Backslash'); frame(1/hz);
+  expect(p.gait.mode).toBe('dodge');
+  expect(p.pos.x).toBeGreaterThan(0);
+});
+
+test('diagonal dodge preserves the slide along a thin wall and never stores burst velocity',()=>{
+  const {p,pc,keys,hits,frame,box}=scene();
+  box(0,-1.15,8,.02,0,80,84);
+  keys.add('KeyW'); keys.add('KeyD'); hits.add('Backslash');
+  frame(.05);
+  expect(p.gait.dodgeSide).toBeCloseTo(Math.SQRT1_2);
+  expect(p.gait.dodgeForward).toBeCloseTo(Math.SQRT1_2);
+  keys.clear();
+  for(let i=0;i<9;i++)frame(.05);
+  expect(p.pos.z).toBeCloseTo(-.73);
+  expect(p.pos.x).toBeGreaterThan(2);
+  expect(p.pos.x).toBeLessThan(2.35);
+  expect(pc.velZ).toBeCloseTo(0);
+  expect(pc.velX).toBeCloseTo(0);
+});
+
+test('jump and dodge take one edge per press, with no extra launch in the air',()=>{
+  const {m,p,hits,frame}=scene();
+  let jumps=0;
+  m.ev.on('jump',()=>jumps++);
+  hits.add('Space'); hits.add('Backslash'); frame();
+  const lead=p.gait.airLead, energy=p.stamina;
+  hits.add('Space'); hits.add('Backslash'); frame();
+  expect(p.stamina).toBeCloseTo(energy);
+  for(let i=2;i<36;i++) {
+    frame();
+    expect(p.gait.airLead).toBe(lead);
+    expect(p.gait.dodge).toBe(0);
+  }
+  expect(jumps).toBe(1);
+  expect(p.gait.mode).toBe('fall');
+  hits.add('Space');
+  for(let i=0;i<6;i++)frame();
+  expect(jumps).toBe(2);
+  expect(p.gait.mode).toBe('takeoff');
+  expect(p.gait.landing).toBe(0);
+});
+
+test('an exhausted or prone player cannot dodge and losing control ends a bound',()=>{
+  const {m,p,hits,frame}=scene();
+  p.stamina=.03; hits.add('Backslash'); frame();
+  expect(p.pos.z).toBe(0);
+  p.stamina=1; hits.add('KeyH'); hits.add('Backslash'); frame();
+  expect(p.prone).toBe(true);
+  expect(p.pos.z).toBe(0);
+  hits.add('KeyH'); hits.add('Backslash'); frame();
+  expect(p.gait.mode).toBe('dodge');
+  m.ev.emit('control',{player:p});
+  const z=p.pos.z;
+  frame();
+  expect(p.pos.z).toBe(z);
+  expect(p.gait.dodge).toBe(0);
 });
 
 test('jump apex, landing and ceiling collisions use vertical velocity',()=>{
