@@ -177,6 +177,8 @@ export class TouchControls {
     side.querySelector('p:last-child')!.remove();
     side.querySelector('h3')!.after(document.querySelector('#mapOverlay .maptools')!);
     side.querySelector('.maptools')!.after(document.getElementById('squad')!);
+    // On touch the health panel belongs beside the minimap, independent of the squad.
+    document.getElementById('fieldStatus')!.replaceWith(document.getElementById('vitals')!);
     for (const tools of document.querySelectorAll('.maptools')) {
       const filters = document.createElement('details');
       filters.innerHTML = '<summary>Map layers</summary>';

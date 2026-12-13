@@ -36,6 +36,10 @@ async function inspect(page,live,label) {
       counts[selector]=rows.length;
       if (!expected.length || rows.length!==expected.length) issues.push(selector+' count '+rows.length+' expected '+expected.length);
       const bounds=root.getBoundingClientRect();
+      if (live && root.closest('#hud')) {
+        const health=document.querySelector('#vitals').getBoundingClientRect();
+        if (bounds.bottom+4>health.top) issues.push('Squad overlaps health panel');
+      }
       if (overflow(root)||bounds.left< -1||bounds.right>innerWidth+1) issues.push(selector+' overflow');
       const unique=new Set();
       rows.forEach((row,i)=>{

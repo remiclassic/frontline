@@ -81,8 +81,10 @@ const TEMPLATE = `
   <div id="fps" class="hidden"></div>
   <div id="killfeed"></div>
   <div id="radio"></div>
-  <div id="squad"></div>
-  <div id="vitals"><div class="row"><span class="hpn" id="hpn">100</span><span style="color:var(--dim);font-size:11px;letter-spacing:.2em">HEALTH</span><span class="cls" id="clsName"></span></div><div class="bar"><i id="hpb"></i></div><div class="bar stam" title="Stamina"><i id="stb"></i></div><div id="medline"></div></div>
+  <div id="fieldStatus">
+    <div id="squad"></div>
+    <div id="vitals"><div class="row"><span class="hpn" id="hpn">100</span><span style="color:var(--dim);font-size:11px;letter-spacing:.2em">HEALTH</span><span class="cls" id="clsName"></span></div><div class="bar"><i id="hpb"></i></div><div class="bar stam" title="Stamina"><i id="stb"></i></div><div id="medline"></div></div>
+  </div>
   <div id="weapon"><div class="ammo" id="ammo"></div><div class="nm" id="wname"></div><div id="slots"></div></div>
   <div id="vehHud" class="hidden"><div class="vn" id="vehName"></div><div class="bar"><i id="vehHp"></i></div><div class="vi" id="vehInfo"></div></div>
   <div id="crosshair"><i class="l"></i><i class="r"></i><i class="u"></i><i class="d"></i><i class="dot"></i></div>

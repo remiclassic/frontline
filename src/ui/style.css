@@ -123,7 +123,8 @@ h3 { font-size: 11px; letter-spacing: 0.3em; color: var(--dim); font-weight: 600
 .rd { background: linear-gradient(90deg, rgba(13, 17, 19, 0.7), rgba(13, 17, 19, 0)); padding: 3px 8px; border-left: 2px solid var(--squad); animation: kfin 0.2s reverse; animation: rdin 0.25s; text-shadow: 0 1px 2px #000; }
 .rd b { color: var(--squad); font-weight: 600; margin-right: 6px; letter-spacing: 0.06em; }
 @keyframes rdin { from { opacity: 0; transform: translateX(-10px); } }
-#squad { left: var(--safe); bottom: 96px; width: 230px; }
+#fieldStatus { left: var(--safe); bottom: 16px; display: grid; gap: 8px; }
+#squad { width: 230px; }
 #squad .hd { font-size: 10px; letter-spacing: 0.26em; color: var(--squad); margin-bottom: 4px; text-shadow: 0 1px 2px #000; }
 .sm { display: grid; grid-template-columns: 16px 1fr auto; gap: 6px; align-items: center; font-size: 12px; background: var(--bg); padding: 3px 7px; margin-top: 2px; border-left: 2px solid var(--squad); }
 .sm .hp { grid-column: 1 / 4; height: 2px; background: rgba(255, 255, 255, 0.12); }
@@ -132,7 +133,7 @@ h3 { font-size: 11px; letter-spacing: 0.3em; color: var(--dim); font-weight: 600
 .sm.down { border-left-color: var(--enemy); } .sm.down .n { color: var(--enemy); }
 .sm.dead { opacity: 0.45; }
 .sm small { color: var(--dim); font-size: 10px; margin-left: 5px; letter-spacing: 0.06em; }
-#vitals { left: var(--safe); bottom: 16px; width: 250px; background: var(--bg); border: 1px solid var(--line); padding: 9px 12px; }
+#vitals { width: 250px; background: var(--bg); border: 1px solid var(--line); padding: 9px 12px; }
 #vitals .row { display: flex; align-items: baseline; gap: 8px; }
 #vitals .hpn { font-size: 30px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 #vitals .cls { margin-left: auto; font-size: 11px; letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; }
