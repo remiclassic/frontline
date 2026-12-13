@@ -25,7 +25,7 @@ const roads=pins.map(([x,y],i)=>neighbours(i).filter(j=>j>i).map(j=>{
 }).join('')).join('');
 const channel='M397 -4Q385 41 304 68T285 129Q341 168 247 192T185 242Q202 290 125 275L52 294';
 const shore='M43 0Q26 25 37 57L23 76 15 105 24 145 8 179 29 198 42 220 76 232 60 252 86 282 71 317 158 329 198 350';
-export function drawAtlas(held:readonly number[],selected:number,threat:number){
+export function drawAtlas(held:readonly number[],selected:number,threat:number,links:readonly [number,number][]=[]){
   const flags=(j:number)=>held.includes(j)?'#17483a':'#943726';
   return `<svg viewBox="0 0 600 350" preserveAspectRatio="none" aria-hidden="true">
 <defs>
@@ -72,6 +72,10 @@ ${ranges.map(([x,y],i)=>mark('peak',x,y,.72+i%3*.21)).join('')}
 ${groves.map(([x,y],i)=>Array.from({length:7},(_,j)=>mark('pine',x+j%4*12+(j>3?5:0),y+Math.floor(j/4)*10+Math.sin(j*4)*4,.63+((i+j)%3)*.16)).join('')).join('')}
 <path fill="none" d="${roads}" stroke="#694732" stroke-width="5"/>
 <path fill="none" d="${roads}" stroke="#ffe4a3" stroke-width="2.8" stroke-dasharray="6 3"/>
+${links.map(([i,j])=>{
+  const [x,y]=pins[i],[u,v]=pins[j],d=`M${x} ${y} Q${(u+x)/2+(v-y)*.22} ${(v+y)/2-(u-x)*.19} ${u} ${v}`;
+  return `<path d="${d}" fill="none" stroke="#135446" stroke-width="8"/><path d="${d}" fill="none" stroke="#9af0bc" stroke-width="3" stroke-dasharray="9 4"/>`;
+}).join('')}
 ${pins.map(([x,y],i)=>[0,2,8].includes(i)?`<g color="${flags(i)}">${mark('keep',x,y-12,1.04)}</g>`:
     `<g transform="translate(${x} ${y-11})"><path d="M-10 -17L0 -22 10 -17V-7L0 1 -10 -7Z" fill="${flags(i)}" stroke="#ffdf9e" stroke-width="2"/><path d="M0 -16L4 -10 0 -6 -4 -10Z" fill="#ffdc8a"/></g>`).join('')}
 <g transform="translate(36 302)" stroke="#f8df9c" fill="#3d4d51"><circle r="18"/><path d="M0 -25L5 -4 22 0 4 4 0 22 -4 4 -22 0 -4 -4Z" fill="#ffdb89"/><path d="M0 -23V0L4 -4Z"/></g>

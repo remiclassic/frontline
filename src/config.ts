@@ -204,6 +204,8 @@ export interface BattleConfig {
   vehicleTickets?: boolean;
   /** cap specialist roles per squad (one leader, one marksman, …) */
   roleLimits?: boolean;
+  /** Transfer field control between living allies. */
+  switching?: 'team' | 'squad' | 'off';
   /** optional secondary objectives during the battle */
   events: boolean;
   /** route seed for Random Advance and Secure; 0 draws a new one each battle */
@@ -217,6 +219,7 @@ export interface BattleConfig {
 }
 
 export const DEFAULT_BATTLE: BattleConfig = {
+  switching: 'team',
   map: 'valley', mode: 'conquest', teamSize: 12, difficulty: 'normal', weather: 'clear', time: 'afternoon',
   minutes: 15, tickets: 250, vehicles: true, respawn: true, friendlyFire: false, roleLimits: false, squadSize: 0, vehicleRespawn: 1, vehicleTickets: false, destruction: true, hazards:false, wildlife:true, waves:0, pace:'tactical', morale: false, fuel: false, transport: 'standard', events: true, seed: 0, layer: '', battlegroups: ['combined', 'combined'], factions: ['nwc', 'mdp'],
 };
@@ -226,11 +229,11 @@ export const DEFAULT_BATTLE: BattleConfig = {
  * weather and time alone. Any other mix of these options is Custom.
  */
 export type PresetId = 'arcade' | 'tactical' | 'simlite';
-export const PRESET_KEYS = ['difficulty', 'tickets', 'friendlyFire', 'roleLimits', 'vehicleRespawn', 'vehicleTickets', 'events'] as const;
+export const PRESET_KEYS = ['difficulty', 'tickets', 'friendlyFire', 'roleLimits', 'vehicleRespawn', 'vehicleTickets', 'events', 'switching'] as const;
 export const PRESETS: Record<PresetId, { name: string; desc: string; set: Pick<BattleConfig, typeof PRESET_KEYS[number]> }> = {
-  arcade: { name: 'Arcade', desc: 'Forgiving AI, deep ticket pools, vehicles back quickly and nothing extra costs tickets.', set: { difficulty: 'casual', tickets: 400, friendlyFire: false, roleLimits: false, vehicleRespawn: 0.5, vehicleTickets: false, events: true } },
-  tactical: { name: 'Tactical', desc: 'The standard rules: normal AI, 250 tickets, vehicles return at the normal pace.', set: { difficulty: 'normal', tickets: 250, friendlyFire: false, roleLimits: false, vehicleRespawn: 1, vehicleTickets: false, events: true } },
-  simlite: { name: 'Simulation-lite', desc: 'Veteran AI, friendly fire, one specialist of each kind per squad, slow vehicle returns and lost vehicles cost tickets.', set: { difficulty: 'veteran', tickets: 250, friendlyFire: true, roleLimits: true, vehicleRespawn: 2, vehicleTickets: true, events: false } },
+  arcade: { name: 'Arcade', desc: 'Forgiving AI, deep ticket pools, quick vehicle returns and free switching across the team.', set: { difficulty: 'casual', tickets: 400, friendlyFire: false, roleLimits: false, vehicleRespawn: 0.5, vehicleTickets: false, events: true, switching: 'team' } },
+  tactical: { name: 'Tactical', desc: 'Normal AI, 250 tickets, standard vehicle returns and switching across the team.', set: { difficulty: 'normal', tickets: 250, friendlyFire: false, roleLimits: false, vehicleRespawn: 1, vehicleTickets: false, events: true, switching: 'team' } },
+  simlite: { name: 'Simulation-lite', desc: 'Veteran AI, friendly fire, specialist limits, slow vehicle returns, ticket costs for lost vehicles and no soldier switching.', set: { difficulty: 'veteran', tickets: 250, friendlyFire: true, roleLimits: true, vehicleRespawn: 2, vehicleTickets: true, events: false, switching: 'off' } },
 };
 export const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
 /** The preset a battle's options match, or 'custom'. Missing options count as their defaults. */

@@ -113,6 +113,8 @@ function armsGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
   });
 }
 
+import { ferryHull, PortView } from './PearlSound';
+
 class SoldierView {
   readonly mount = new SeatMotion();
   distantTime=0;
@@ -202,6 +204,16 @@ export class VehicleView {
         a.box(side*1.32,1.52,1.94,0.28,0.45,0.29,0xffd45a);
       }
       fittings(a,v.variant,T);
+      if(v.promenade){
+        // Braced port observation gallery. The floor is also used by
+        // infantryFloor and the rail limits in VehicleContact.
+        for(let i=0;i<7;i++)a.box(1.41+i*.24,1.21,0,.233,.14,5.05,i%2?wood:0xb97948);
+        for(const z of [-2.45,-1.25,0,1.25,2.45]){
+          a.box(2.94,1.75,z,.095,1,.095,gold).box(2.13,.82,z,1.72,.13,.13,wood,0,0,.38);
+          if(Math.abs(z)>2)a.box(2.12,2.19,z,1.67,.115,.115,gold);
+        }
+        for(const y of [1.64,2.19])a.box(2.94,y,0,.11,.11,5.01,y<2?wood:gold);
+      }
       this.body=new THREE.Mesh(a.build(),sharedMat);
       this.propeller=new THREE.Mesh(new GeoAcc().box(0,0,0,2.41,0.17,0.1,wood).box(0,0,0.04,0.17,2.41,0.1,wood).box(0,0,0.12,0.32,0.32,0.29,gold).build(),sharedMat);
       this.propeller.position.set(0,1.34,2.95);
@@ -366,6 +378,18 @@ export class VehicleView {
       this.tail.position.set(0.14, 2.8, 5.75);
       this.root.add(this.rotor, this.tail);
       this.parts.push(this.rotor, this.tail);
+    } else if(v.freighter){
+      this.body=ferryHull(T.vehicle);
+      for(const side of [-1,1])for(const z of [3.18,4.92]){
+        const a=new GeoAcc();
+        a.box(0,.41,0,1.2,.82,1.5,0x965835);
+        for(const dz of [-.59,.59])a.box(0,.42,dz,1.24,.88,.115,0x452f26);
+        for(const dx of [-.51,.51])a.box(dx,.85,0,.12,.065,1.52,0xe5ab53);
+        a.box(0,.85,0,.51,.05,.6,0xfaf1d0);
+        const cargo=new THREE.Mesh(a.build(),sharedMat);
+        cargo.position.set(side*1.65,1.43,z);
+        this.loads.push(cargo);this.chassis.add(cargo);
+      }
     } else if (v.type === 'boat') {
       const a = new GeoAcc(), hull = 0x4b5560;
       shell(a,hull,[[-3.94,.47,.06,.43],[-2.77,.32,1.24,.497],[-1.4,.31,1.27,.51],[2.81,.31,1.27,.51],[3.31,.35,1.12,.45]]);
@@ -481,6 +505,7 @@ export class VehicleView {
 
 /** Mirrors simulation entities into scene objects with procedural animation. */
 export class EntityViews {
+  private port?:PortView;
   private soldiers: SoldierView[] = [];
   private crowns=new Map<number,THREE.Mesh>();
   private vehicles: VehicleView[] = [];
@@ -495,8 +520,10 @@ export class EntityViews {
 
   constructor(private scene: THREE.Scene, private m: Match, private flags: FlagView[], look: Look | null = null) {
     scene.add(this.group);
+    if(m.scenario?.journey?.carrier)this.port=new PortView(this.group,m.scenario.journey);
     for (const s of m.soldiers) {
-      const v = new SoldierView(s, look && (s === m.player || m.squad.includes(s)) ? look : null);
+      const outfit=look && (s === m.player || m.squad.includes(s)) ? look : null;
+      const v = new SoldierView(s, outfit&&s.companion?.badge?{...outfit,badge:s.companion.badge}:outfit);
       this.soldiers.push(v);
       this.group.add(v.root);
     }
@@ -692,10 +719,11 @@ export class EntityViews {
     this.ghostMat!.color.setHex(ok ? 0x66ff88 : 0xff5a44);
   }
 
-  update(dt: number, cam: THREE.Camera) {
+  update(dt: number, cam: THREE.Camera, film?:import('../core/BattleFilm').FilmPose, seek=false) {
     const m = this.m;
     for (const [st, mesh] of this.frames) mesh.scale.y = 0.2 + 0.8 * st.progress;
-    this.t += dt;
+    this.t = film?.time ?? this.t+dt;
+    this.port?.update(this.t,film?.pier);
     const cx = cam.position.x, cz = cam.position.z;
     // Decorative birds never join the collision or decision systems.
     if (this.flock.length && this.t>=this.nextFlight) {
@@ -713,13 +741,13 @@ export class EntityViews {
     }
     this.reviving.clear();
     this.soles.mesh.count=0;
-    for (const q of m.soldiers) if (q.state === 'down' && q.reviver) this.reviving.set(q.reviver,q);
+    for (const q of film?.people??m.soldiers) if (q.state === 'down' && q.reviver) this.reviving.set(q.reviver,q);
     // Bound the expensive portrait meshes in a packed formation. Use hysteresis
     // at both the crowd and the distance boundary so a small camera motion
     // doesn't repeatedly migrate whole rigs between WebGPU instance groups.
     let localCast = 0;
-    if (WOODLAND && this.soldiers.length >= 24) for (const view of this.soldiers) {
-      const s=view.s;
+    if (WOODLAND && this.soldiers.length >= 24) for (let i=0;i<this.soldiers.length;i++) {
+      const s=film?.people[i]??this.soldiers[i].s;
       if (!s.spawnCount || s.state==='dead' || s.vehicle || (s.isPlayer && !s.showBody)) continue;
       if ((s.pos.x-cx)**2+(s.pos.z-cz)**2 < 625) localCast++;
     }
@@ -730,18 +758,19 @@ export class EntityViews {
     const heroRange = 25-15*this.density;
     for (let i = 0; i < this.soldiers.length; i++) {
       let v = this.soldiers[i];
-      const s = v.s;
+      const s = film?.people[i] ?? v.s;
       if (WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
         // a woodland soldier who changed class becomes a different character: rebuild the view
         this.batch?.release(v.root); this.group.remove(v.root);
         const nv = new SoldierView(s, v.look);
+        nv.s=m.soldiers[i];
         this.soldiers[i] = v = nv; this.group.add(nv.root); this.batch?.adopt(nv.root);
       } else v.cls = s.cls;
       const bike = s.vehicle?.variant === 'sidecar' ? s.vehicle : null;
       v.root.position.copy(s.pos);
       v.root.rotation.set(0,s.yaw,0,'YXZ');
       const chassis=s.vehicle?this.vehicles.find(q=>q.v.id===s.vehicle?.id)?.chassis:undefined;
-      const boarding=v.mount.update(s,v.root,dt,chassis);
+      const boarding=v.mount.update(s,v.root,seek?.3:dt,chassis);
       const shoulder=s.draggedBy;
       const hide = (s.vehicle ? !boarding : s.isPlayer && !s.showBody)
         || !!(shoulder?.carrying && shoulder.isPlayer && !shoulder.showBody)
@@ -752,7 +781,8 @@ export class EntityViews {
       if (v.wasHidden) { v.wasHidden = false; if (s.state === 'alive') v.crouchK = 1; }
       // Follow the carrier's final transform after player integration.
       const carrier=s.draggedBy;
-      v.lifted=damp(v.lifted,carrier?.carrying?1:0,13,dt);
+      const poseDt=seek?.5:dt;
+      v.lifted=damp(v.lifted,carrier?.carrying?1:0,13,poseDt);
       if(carrier?.carrying){
         v.root.position.copy(carrier.pos);
         v.root.position.y+=(carrier.crouch?.92:1.32)-.23*(1-v.lifted)
@@ -785,7 +815,11 @@ export class EntityViews {
       v.crouchK = damp(v.crouchK, (bike || s.crouch) && !down ? 1 : 0, 10, dt);
       const actual=s.gait.active?s.gait.speed:s.speed;
       v.moveK = damp(v.moveK, down || s.vehicle ? 0 : Math.min(1, actual / (s.prone?1.2:3.4)), 13, dt);
-      v.kick = Math.max(0, v.kick - dt * 14);
+      v.kick = film ? Math.max(0,1-(film.time-s.lastShotT)*14) : Math.max(0, v.kick - dt * 14);
+      if(seek){
+        v.lie=down?1:0;v.proneK=s.prone&&!down?1:0;v.crouchK=(bike||s.crouch)&&!down?1:0;
+        v.moveK=down?0:Math.min(1,s.speed/4);
+      }
       const ck = v.crouchK, lie = v.lie;
       const pk = v.proneK * (1 - lie);
       // prone: tip forward onto the chest (downed soldiers fall onto their back instead); leaning rolls the body
@@ -806,7 +840,7 @@ export class EntityViews {
         I.using=s.isPlayer && this.playerUsing;
         I.seated=v.mount.seated;
         this.groundY=s.pos.y;
-        v.poseElapsed+=dt;
+        v.poseElapsed+=poseDt;
         // Pause only settled mid-distance idles between samples. Feet in
         // motion, turns and all interactions still solve at draw rate.
         if (I.medium && !priority && !down && !s.airborne && !s.swimming && !s.climbing
@@ -817,23 +851,23 @@ export class EntityViews {
           this.soles.add(v.rig,d2);
           continue;
         }
-        I.dt = v.poseElapsed; I.t = m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
+        I.dt = v.poseElapsed; I.t = film?.time ?? m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
         v.poseElapsed=0;
         v.rig.update(s, I);
         this.soles.add(v.rig,d2);
         continue;
       }
       // Sample the distant silhouette at 18 Hz and interpolate at draw rate.
-      if (this.t>=v.distantTime || this.t<v.distantTime-.09) {
+      if (seek || this.t>=v.distantTime || this.t<v.distantTime-.09) {
         v.distantTime=this.t+1/18;
         const phase=-Math.cos(s.walkPhase)*v.moveK*(s.sprinting?.78:.55);
         v.swing=phase*(s.gait.active?s.gait.forward:1);
         v.side=phase*s.gait.lateral;
       }
       const sw=v.swing;
-      v.legL.rotation.x=damp(v.legL.rotation.x,s.vehicle?1.22:sw+ck*1.05-lie*.15,32,dt);
-      v.legR.rotation.x=damp(v.legR.rotation.x,s.vehicle?1.22:-sw-ck*.55+lie*.15,32,dt);
-      v.legL.rotation.z=damp(v.legL.rotation.z,v.side,32,dt);
+      v.legL.rotation.x=damp(v.legL.rotation.x,s.vehicle?1.22:sw+ck*1.05-lie*.15,32,poseDt);
+      v.legR.rotation.x=damp(v.legR.rotation.x,s.vehicle?1.22:-sw-ck*.55+lie*.15,32,poseDt);
+      v.legL.rotation.z=damp(v.legL.rotation.z,v.side,32,poseDt);
       v.legR.rotation.z=-v.legL.rotation.z;
       v.torso.rotation.x = -(0.14 * ck + (s.sprinting ? 0.24 : 0) + Math.abs(sw) * 0.04) * (1 - lie);
       v.torso.position.y = v.pelvisY + Math.abs(Math.cos(s.walkPhase)) * 0.03 * v.moveK;
@@ -845,8 +879,8 @@ export class EntityViews {
       else v.torso.rotation.z=0;
     }
     this.soles.finish();
-    for (const vv of this.vehicles) {
-      const v = vv.v;
+    for (let index=0;index<this.vehicles.length;index++) {
+      const vv=this.vehicles[index],v = film?.fleet[index] ?? vv.v;
       if (vv.cable) {
         const c=vv.cable, end=v.tow?.pos;
         c.visible=!!end && v.alive;
@@ -876,6 +910,10 @@ export class EntityViews {
         vv.chassis.rotation.z+=Math.sin(this.t*1.28)*.025;
       }
       if(v.variant==='airship'&&v.alive)vv.chassis.rotation.z=Math.sin(this.t*.68+v.id)*.019;
+      if(v.freighter){
+        vv.root.rotation.set(0,v.yaw,0,'YXZ');
+        vv.chassis.rotation.set(0,0,0);vv.chassis.position.y=0;
+      }
       if(vv.treads.length){
         vv.trackTurn+=dt*v.steer*v.speed*.22;
         for(const t of vv.treads){
@@ -885,7 +923,7 @@ export class EntityViews {
       }
       if (vv.lamps) vv.lamps.visible = v.alive && (v.lights ?? LOOK.night.value > .55) && v.occupied;
       for (const door of vv.doors) door.rotation.y = Math.sign(door.position.x)*Math.sin(v.doorT*Math.PI/1.2);
-      for (let i=0; i<vv.loads.length; i++) vv.loads[i].visible = v.cargo > i*v.cargoCap/3;
+      for (let i=0; i<vv.loads.length; i++) vv.loads[i].visible = v.cargo > i*v.cargoCap/vv.loads.length;
       if (vv.propeller) vv.propeller.rotation.z=v.rotor*(v.variant==='airship'?0.35:1);
       if (vv.rotor) { vv.rotor.rotation.y = v.rotor; vv.tail!.rotation.x = v.rotor * 1.7; }
       for (let i = 0; i < vv.wheels.length; i++) {
@@ -903,21 +941,23 @@ export class EntityViews {
       }
     }
     for (let i = 0; i < this.nades.length; i++) {
-      const g = m.grenades[i], n = this.nades[i];
+      const g = film?null:m.grenades[i], n = this.nades[i];
       n.visible = !!g;
       if (g) { n.position.copy(g.pos); if (!g.rest) { n.rotation.x += dt * 9; n.rotation.z += dt * 6; } }
     }
     // objective flags: faction colour, raised by control
     for (let i = 0; i < m.objectives.length; i++) {
-      const o = m.objectives[i], f = this.flags[o.defIdx];
+      const live=m.objectives[i];
+      const o=film?{...live,owner:film.flags[i*3],control:film.flags[i*3+1]}:live, f = this.flags[o.defIdx];
       if (!f) continue;
       if(o.crown) {
         const mesh=this.crowns.get(i)!;
-        mesh.scale.y=o.crown.broken?0.09:1;
-        mesh.rotation.z=o.crown.broken?0.09:0;
+        const broken=film?film.flags[i*3+2]:o.crown.broken;
+        mesh.scale.y=broken?0.09:1;
+        mesh.rotation.z=broken?0.09:0;
       }
       // an objective your side has not found yet flies a plain, lowered flag
-      if (!m.known(o, m.player.team)) { f.mat.color.set(0xd8d8d8); f.mesh.position.y = f.baseY + 2.6; continue; }
+      if (!film&&!m.known(live, m.player.team)) { f.mat.color.set(0xd8d8d8); f.mesh.position.y = f.baseY + 2.6; continue; }
       const k = Math.abs(o.control);
       const side = o.control < 0 ? 0 : 1;
       f.mat.color.set(k < 0.05 ? 0xd8d8d8 : TEAMS[side].accent);

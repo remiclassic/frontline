@@ -21,18 +21,18 @@ export class Arm {
   private rotation=new T.Quaternion();
   private angles=new T.Euler();
   pose:Paw;
-  constructor(readonly side:Side,readonly id:CharacterId,material:T.Material,dye?:number[]){
+  constructor(readonly side:Side,readonly id:CharacterId,material:T.Material,dye?:number[],private gloves?:number[]){
     this.pose=this.getPose(side===1?'wrap':'barrel');
     this.hand=new T.Mesh(this.pose.geometry,material);
     this.hand.scale.x=side;
-    this.forearm=new T.Mesh(sleeve(id,side,false,dye),material);
+    this.forearm=new T.Mesh(sleeve(id,side,false,dye,gloves?.[1]),material);
     this.upper=new T.Mesh(sleeve(id,side,true),material);
     this.group.add(this.hand,this.forearm,this.upper);
     for(const child of this.group.children)child.frustumCulled=false;
   }
   private getPose(grip:Grip){
     let data=this.cache.get(grip);
-    if(!data)this.cache.set(grip,data=paw(this.id,grip));
+    if(!data)this.cache.set(grip,data=paw(this.id,grip,this.gloves?.[0]));
     return data;
   }
   dispose(){

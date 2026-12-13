@@ -5,6 +5,7 @@ import { savedKit } from '../core/Kits';
 import { CLASS_CHARACTER, characterLabel } from '../render/creatures/Species';
 import { type ClassId, CLASSES } from '../config';
 import { rankOf } from '../core/Career';
+import { BEAST_IDS, BEASTS, mastery, type Hunter } from '../core/Hunts';
 
 export const hero = (cls:ClassId) => characterLabel(CLASS_CHARACTER[cls]!);
 export function button(id:string,title:string,subtitle='',icon?:keyof typeof ICON, main=false) {
@@ -14,13 +15,21 @@ export const grid = (...items:string[])=>`<div class="wc-grid">${items.join('')}
 export function hud(touch:boolean) {
   return `<div id="wc-hud">
     <div class="wc-brand">${EMBLEM}<div><div class="wc-kicker">Golden Crown</div><strong>The Warcamp</strong></div></div>
-    <div class="wc-account"><button data-camp="social" id="wc-online">Camp residents</button><button data-camp="modal:settings" aria-label="Settings">${ICON.settings}</button></div>
+    <div class="wc-account"><button data-camp="hearth" id="wc-home">My company</button><button data-camp="social" id="wc-online">Camp residents</button><button data-camp="modal:settings" aria-label="Settings">${ICON.settings}</button></div>
     <button id="wc-way" data-camp="map" hidden></button>
     <div class="wc-foot">
       <button id="wc-me" data-camp="barracks"></button>
       <div class="wc-bar">
         ${button('map','Map',touch?'':'M','scenario')}
         ${button('quick','Quick access',touch?'':'Q','battle')}
+        <button data-camp="hunts:contracts" id="wc-hunts">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 10c-3.1 0-9.3 6.5-8.2 9.4.9 2.5 3.3 2.3 5.3 1.6 2.1-.7 3.7-.7 5.8 0 2 .7 4.4.9 5.3-1.6C21.3 16.5 15.1 10 12 10Z"/>
+            <ellipse cx="8.3" cy="5.3" rx="2.4" ry="3.6"/><ellipse cx="15.7" cy="5.3" rx="2.4" ry="3.6"/>
+            <ellipse cx="3.2" cy="10.6" rx="2.1" ry="3" transform="rotate(-24 3.2 10.6)"/>
+            <ellipse cx="20.8" cy="10.6" rx="2.1" ry="3" transform="rotate(24 20.8 10.6)"/>
+          </svg>Beast Hunts
+        </button>
         ${button('command','Deploy',touch?'':'P','play',true)}
       </div>
     </div>
@@ -39,6 +48,8 @@ export function quick(g:Game) {
   return grid(
     button('play','Quick Play','Conquest · vs AI','play',true),
     button('command','War table','Modes & campaigns','campaign'),
+    button('lodge','Beast Hunts','Huntsmaster’s Lodge','training'),
+    button('hearth','My company','Recruit & build · J','record'),
     button('map','Camp map','Track or travel','scenario'),
     button('social','Camp residents','Find someone · T','catalog'),
     button('barracks','Characters',hero(g.choice.cls).name,'custom'),
@@ -59,6 +70,8 @@ export function orders(g:Game) {
   return `<p>Solo battles with AI · Your next custom game is set to ${g.battle.mode}.</p>`+grid(
     button('play','Quick Play',`Conquest · ${g.recommended().teamSize} per side`,'play',true),
     button('modal:realm','Grand Campaign','Territories & objectives','campaign'),
+    button('hunts:contracts','Beast Hunts','PvE · Hunting contracts','training'),
+    button('hearth','My company','Roster & personal missions','record'),
     button('mode:conquest','Conquest','Green Valley','scenario'),
     button('mode:siege','Castle Siege','Oakheart','campaign'),
     button('modal:battle','Custom battle','All modes, maps & rules','battle'),
@@ -70,10 +83,25 @@ export function orders(g:Game) {
     button('social','Camp residents','Find someone','catalog'),
     button('modal:lists','Playlists','Battle rotations','howto'));
 }
+export function lodgePanel(h:Hunter,visiting:boolean){
+  const trophies=BEAST_IDS.filter(id=>h.records[id].wins>0).map(id=>BEASTS[id].trophy);
+  const record=`${mastery(h.xp).name} · ${h.xp} Hunter Mastery XP`;
+  return grid(
+    button('hunts:contracts','Hunting contracts',record,'training',true),
+    button('hunts:bestiary','Bestiary','Field notes & research','howto'),
+    button('hunts:forge','Blacksmith',h.equipped?BEASTS[h.equipped].set+' equipped':'Craft a hunting outfit','custom'),
+    button('hearth','My company','Manage companions','record'))+
+    '<h3>Trophy gallery · '+trophies.length+' / '+BEAST_IDS.length+'</h3>'+
+    '<p>'+(trophies.length?trophies.join(' · '):'Your first successful harvest earns a trophy for the lodge.')+'</p>'+
+    (visiting?grid(button('track:armory','Find Burr the smith','Armory','scenario'),button('track:hall','Find Archivist Elm','Hall of Champions','scenario')):
+    grid(button('track:lodge','Track lodge','North of the Hall of Champions','scenario'),button('go:lodge','Visit lodge','Fast travel','play')));
+}
 export function distance(p:{x:number,z:number},q:{x:number,z:number}) { return Math.hypot(p.x-q.x,p.z-q.z); }
 export function nearest(x:number,z:number) {
   let best:Place|undefined,range=3.8;
   for (const p of PLACES) {
+    // Let players browse at the specimen stands as well as on the porch.
+    if(p.id==='lodge'&&x>=p.x&&x<p.x+9.2&&Math.abs(z-p.z)<3.1)return p;
     const d=distance(p,{x,z});
     if(d<range) { best=p;range=d; }
   }
@@ -95,7 +123,7 @@ export function campMap(x:number,z:number,yaw:number,focus:string) {
       <path d="M-51 -34H-33V-5H-51ZM36 -33H53V22H36Z" stroke-dasharray="1"/>
       <circle cx="-8" cy="2" r="5"/>
     </g><path d="M0 37V-27M-50 1H29L44-8M-43 1V-25M-19 9H18M-21-6H20M-17 19H17M-14-20L0-9L14-20" fill="none" stroke="#96805f" stroke-width="2"/>
-    <path d="M-10-35H10V-27H-10ZM-25-12H-19V-2H-25ZM-25 5H-19V13H-25ZM19-12H25V-2H19ZM19 5H25V13H19Z" stroke="#dfbd7a" stroke-width=".3" fill="#895237"/>
+    <path d="M-10-35H10V-27H-10ZM-25-12H-19V-2H-25ZM-25 5H-19V13H-25ZM19-12H25V-2H19ZM19 5H25V13H19ZM18-18H26V-12H18Z" stroke="#dfbd7a" stroke-width=".3" fill="#895237"/>
     <path d="M-4-19H4V-9H-4Z" fill="#aa4235" stroke="#e9bb70" stroke-width=".4"/>
     </svg>
     <b>N ↑</b>

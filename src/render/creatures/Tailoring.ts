@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GeoAcc } from '../../world/Geo';
 import type { CharacterId, FOX, KIT } from './Fox';
 import type { Culture } from './Culture';
+import { cosmetic, type Look } from '../../core/Career';
 import { fine, loft, quad, ring, shade, transformSince, tri, type V3 } from './Sculpt';
 
 /** Spine-space tailoring. Radii (waist / lower ribs / chest / shoulder) and front-to-back
@@ -100,11 +101,11 @@ function pin(a: GeoAcc, r: number, style: 'oak'|'clover'|'star', ground: number)
   }
 }
 
-function coat(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FOX, p: Pattern) {
+function coat(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FOX, p: Pattern, dye?:number) {
   const w=p.width,d=p.depth;
   const yb=.042+p.belt/2;
   const leather=id==='fox'||id==='squirrel'||id==='stag', down=id==='owl';
-  const coat = leather?k.leather:down?0xc49867:k.crimson;
+  const coat = dye??(leather?k.leather:down?0xc49867:k.crimson);
   const turn = (i: number, y: number) => ring('y',[0,y,0],w[i],d[i],12,{
     lift: (_i,t)=>i===3?.022*Math.cos(2*t):0,
   });
@@ -200,11 +201,13 @@ function coat(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FOX, p: Pat
 
 /** Rolled collars and shoulder yokes. Lower rim is cut on the bias and folded under,
  * with different overlap directions for the wide mantle and narrower neck wraps. */
-function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: Culture) {
+function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: Culture, look?:Look|null) {
+  const scarf=look&&cosmetic('scarf',look.scarf).colors;
+  const plate=look&&cosmetic('shoulders',look.shoulders).colors?.[0];
   const enamel = id==='fox'||id==='stag';
   const dark = id==='otter'||id==='badger';
-  const base = id==='rabbit'?oxblood:dark?k.crimsonD:k.crimson;
-  const edge = id==='rabbit'?0xb84638:id==='beaver'?k.leatherL:enamel?k.gold:shade(base,1.16);
+  const base = scarf?.[0]??(id==='rabbit'?oxblood:dark?k.crimsonD:k.crimson);
+  const edge = scarf?.[1]??(id==='rabbit'?0xb84638:id==='beaver'?k.leatherL:enamel?k.gold:shade(base,1.16));
   const high = p.collar, low = Math.min(.509,high-.083);
   const radius = Math.max(p.depth[2]+.024,.162);
   const wrap = (y:number,w:number,d:number,drop:number,lean:number) => ring('y',[0,y,.004],w,d,16,{
@@ -236,11 +239,11 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
     loft(a,[fold(.05,.015),fold(.27,.098)],shade(base,.65));
     if(id!=='stag') loft(a,[fold(.27,.098),fold(.61,.022)],shade(base,1.037));
   }
-  const plated = id==='fox'||id==='badger'||id==='stag'||id==='beaver';
+  const plated = !!plate||id==='fox'||id==='badger'||id==='stag'||id==='beaver';
   if (plated) for (const s of [-1,1]) {
     const heavy = id==='badger'||id==='beaver';
-    const outer = id==='badger'?.399:heavy?.389:.355;
-    const metal = id==='badger'?0x91713a:id==='beaver'?0x8c4221:id==='fox'?0x84302c:k.crimson;
+    const outer = id==='badger'?.399:heavy?.389:id==='rabbit'||id==='squirrel'?.321:.355;
+    const metal = plate??(id==='badger'?0x91713a:id==='beaver'?0x8c4221:id==='fox'?0x84302c:k.crimson);
     // Nested lames form a closed arch over the shoulder socket.
     const crest = (x:number, y:number, depth:number): V3[]=>[
       [s*x,y-.12,-depth*.92],[s*x,y-.053,-depth],
@@ -259,7 +262,7 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
         ()=>pin(a,.045,id==='beaver'?'star':'oak',id==='beaver'?hide:k.crimsonD),-s*Math.PI*.5);
     }
   }
-  if (id==='otter'||id==='rabbit') {
+  if (!plated&&(id==='otter'||id==='rabbit')) {
     for (const s of [-1,1]) {
       const y=id==='otter'?.519:.513;
       const cuff = (y:number,r:number)=>ring('y',[s*.22,y,0],r*(id==='otter'?1.1:1),r*1.17,8,{
@@ -290,7 +293,10 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
   // Enamel clasp sits directly on the gathered fabric.
   const x=id==='fox'?.107:id==='rabbit'?-.067:id==='squirrel'?.09:0;
   const z=-radius*Math.sqrt(1-(x/p.spread)**2);
-  if(id==='fox'||id==='rabbit'||id==='squirrel') {
+  const badge=look?.badge;
+  if(badge==='star'||badge==='oak'||badge==='clover'){
+    at(a,[x,low-.016,z-.016],()=>pin(a,.063,badge,cosmetic('badge',badge).colors![0]),-x*2,0,.24);
+  } else if(id==='fox'||id==='rabbit'||id==='squirrel') {
     at(a,[x,low-.013,z],()=>pin(a,id==='fox'?.054:.037,
         id==='fox'?'oak':id==='rabbit'?'clover':'star',id==='rabbit'?0xffedc7:k.crimsonD),-x*2,0,.24);
   }
@@ -496,22 +502,22 @@ function loadout(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, style: s
   },Math.PI);
 }
 
-export function tailor(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FOX, side: Culture, style: string) {
+export function tailor(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FOX, side: Culture, style: string,look?:Look|null) {
   const p=cuts[id];
-  coat(a,id,k,fur,p);
-  shoulders(a,id,k,p,side);
+  coat(a,id,k,fur,p,look?cosmetic('uniform',look.uniform).colors?.[0]:undefined);
+  shoulders(a,id,k,p,side,look);
   equipment(a,id,k,p);
   loadout(a,id,k,p,style);
 }
 
 /** Both panels use the same fold at their shared hinge. The top of the second
  * slips under the first, so the drape remains continuous through large turns. */
-export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, lower: boolean, length: number) {
+export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, lower: boolean, length: number,dye?:number[]) {
   const [half,sweep,curve]=cuts[id].cape;
   const cloak=id==='owl', royal=id==='fox'||id==='stag';
-  const base=id==='rabbit'?oxblood:id==='badger'?0x595034:id==='beaver'?k.leather:k.crimson;
-  const lining=id==='rabbit'?0x622326:id==='badger'?0x3e3827:id==='beaver'?k.leatherD:k.crimsonD;
-  const trim=id==='owl'?0xc1a55d:royal||id==='squirrel'?k.goldD:shade(base,1.2);
+  const base=dye?.[0]??(id==='rabbit'?oxblood:id==='badger'?0x595034:id==='beaver'?k.leather:k.crimson);
+  const lining=dye?.[1]??(id==='rabbit'?0x622326:id==='badger'?0x3e3827:id==='beaver'?k.leatherD:k.crimsonD);
+  const trim=dye?.[2]??(id==='owl'?0xc1a55d:royal||id==='squirrel'?k.goldD:shade(base,1.2));
   const cols=fine()?(cloak||royal?9:7):5;
   const rows=fine()?(lower?3:2):lower?2:1;
   const hem = (j:number, r:number, side:number):V3=>{

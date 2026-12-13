@@ -368,6 +368,20 @@ export class DynProps {
     this.lamps.instanceColor!.needsUpdate=true;
   }
 
+  /** Reuse the section's render slots while preserving simulation state. */
+  replaySections(stages:Uint8Array,last?:Uint8Array) {
+    this.dyn.sections.forEach((s,i)=>{
+      const code=stages[i];
+      if(code===(last?.[i]??s.stage+(s.raised?4:0)))return;
+      const stage=s.stage,raised=s.raised;
+      try {
+        s.stage=code&3;s.raised=!!(code&4);
+        if(s.kind==='pine'&&s.stage===3)this.pine(s,1);
+        else this.section(s);
+      } finally {s.stage=stage;s.raised=raised;}
+    });
+  }
+
   sync() {
     this.syncLamps();
     this.dyn.bridges.forEach((d,i)=>this.drawDeck(i,d.down?1:0));

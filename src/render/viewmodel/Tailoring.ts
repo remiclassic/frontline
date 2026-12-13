@@ -29,9 +29,9 @@ export function stud(a:GeoAcc,x:number,y:number,z:number,r:number,c:number){
 
 // Cloth profiles run along +Z from the wrist. The displaced cross-sections
 // fold across the grain, with a bound seam sewn along the actual surface.
-export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[]){
+export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:number){
   const a=new GeoAcc(), w=wardrobe[id], {width,metal,cloth,fur,lining,piping}=w;
-  const heavy=width>1.08, hide=dye?mix(w.hide,dye[1],.45):w.hide;
+  const heavy=width>1.08, hide=leather??(dye?mix(w.hide,dye[1],.45):w.hide);
   const hem=67+w.cuff;
   const profile=upper ? [[-39,58,4],[-10,70,2],[38,78,7],[136,89,3],[219,85,3],[263,96,8],[346,101,1],[391,87,2]]
     : [[hem-11,46,0],[hem+12,52,2],[hem+38,55,6],[hem+87,65,11],[hem+117,70,13],[hem+136,65,13],[hem+145,71,11],[297,79,16],[320,72,14],[332,80,12],[372,76,5],[406,54,0]];

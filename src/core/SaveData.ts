@@ -1,4 +1,6 @@
 import {validBook,bookKey} from './Rotation';
+import { HUNTER_KEY, validHunter } from './Hunts';
+import {hearthKey,validHearth} from './Hearth';
 import {kitFor} from './Kits';
 import {CLASS_IDS,type ClassId} from '../config';
 import { validRealm } from './Realm';
@@ -7,6 +9,8 @@ import { VERSION } from '../version';
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
 const LABELS: Record<string, string> = {
+  [HUNTER_KEY]:'Beast Hunts, mastery, materials and crafted sets',
+  [hearthKey]:'Warcamp, company roll and keepsakes',
   'frontline.rotation.v1':'Favourite maps, modes and match queue',
   'frontline.replay.seconds':'Map replay duration',
   'frontline.realm.1.0':'Grand Campaign · slot 1',
@@ -63,6 +67,8 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
     try {
       const value=JSON.parse(v);
       if(k===bookKey&&!validBook(value))throw Error('Invalid rotation');
+      if(k===HUNTER_KEY&&!validHunter(value))throw Error('Invalid hunter record');
+      if(k===hearthKey&&!validHearth(value))throw Error('Invalid Warcamp');
       if(k==='frontline.replay.seconds'&&![30,90,180].includes(value))throw Error('Invalid duration');
       if(k.startsWith('frontline.kit.v1.')){
         const cls=k.slice('frontline.kit.v1.'.length) as ClassId;

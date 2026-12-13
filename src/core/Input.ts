@@ -52,8 +52,8 @@ export class Input {
   constructor(private el: HTMLElement) {
     window.addEventListener('keydown', (e) => {
       const target=e.target as HTMLElement|null;
-      const photoControl=target?.closest?.('#photoMode');
-      const cameraKey=photoControl && /^(Key[WASDQE]|ShiftLeft|Escape)$/.test(e.code);
+      const photoControl=target?.closest?.('#photoMode,#cinema');
+      const cameraKey=photoControl && /^(Key[WASDQEH]|ShiftLeft|Escape)$/.test(e.code);
       // Keep native traversal, activation and slider keys in menus, including replay.
       if(!this.active && !this.capture && (!this.exploring || target?.closest?.('button,input,select') || e.code==='Tab') && (e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow')))return;
       if (e.code === 'Tab' || e.code === 'F3' || e.code === 'Space' || e.code.startsWith('Arrow') || ((e.ctrlKey || e.altKey || e.code === 'AltLeft') && this.active)) e.preventDefault();
@@ -107,7 +107,14 @@ export class Input {
     });
   }
 
-  get active() { return this.locked || this.windowed || this.fakeLock || this.touchLock; }
+  private idle = false;
+  /** Keep gravity and movement ticking in live command view without turning
+   * map clicks into field actions, including in the windowed test harness. */
+  withoutControls(run: () => void) {
+    this.idle = true;
+    try { run(); } finally { this.idle = false; }
+  }
+  get active() { return !this.idle && (this.locked || this.windowed || this.fakeLock || this.touchLock); }
 
   private finishRequest() {
     this.pending = false;

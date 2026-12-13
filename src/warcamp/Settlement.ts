@@ -15,6 +15,7 @@ import { hash2 } from '../core/math';
 import { site, type Place } from './Places';
 import { avenue } from './Avenue';
 import { citadel } from './Citadel';
+import { huntingLodge } from './HuntingLodge';
 
 /** Deliberately outside the playable map registry. Battle HQ anchors are off
  * stage so the battlefield's attendant crews don't occupy the social plaza. */
@@ -227,7 +228,7 @@ function lodge(w:Workshop, p:Place, sign:Inscribe, roof:number, height:number, r
   const [cx,cz]=f.w(0,v), s=Math.abs(Math.sin(p.yaw)),c=Math.abs(Math.cos(p.yaw));
   w.paths.push([cx,cz,(half+.31)*c+4.54*s,(half+.31)*s+4.54*c]);
   const b=(x:number,y:number,z:number,width:number,h:number,d:number,c:number|THREE.Color)=>f.box(x,y,z,width,h,d,c,false);
-  const tile=p.id==='hall'?0xc7b894:p.id==='armory'?0x9c8b74:p.id==='workshop'?0xc08450:plaster;
+  const tile=p.id==='lodge'?0x976347:p.id==='hall'?0xc7b894:p.id==='armory'?0x9c8b74:p.id==='workshop'?0xc08450:plaster;
   const front=-1.22;
   f.box(0,-.217,v,half*2+.44,.259,8.4,stone,false);
   for(let i=0;i<19;i++) b(0,.04,v+(i-9)*.438,half*2,.02,.42,i%2===0?oak:0x925639);
@@ -302,7 +303,7 @@ function lodge(w:Workshop, p:Place, sign:Inscribe, roof:number, height:number, r
   b(0,height+rise-.263,front+.56,.177,.911,.188,timber);
   a.prim(UNIT.ico,...point(f,0,height+rise+.62,front+.56),.38,.727,.38,gold);
   sign(f,p.name,0,height-.324,front+.573,4.449);
-  f.banner(0,height+rise*.78,front+1.135,Math.min(1.74,rise*.523),crimson);
+  if(p.id!=='lodge')f.banner(0,height+rise*.78,front+1.135,Math.min(1.74,rise*.523),crimson);
   f.banner(0,height-.62,v-3.61,1.94,crimson);
   f.hang?.(0,height-.08,v-3,.84);
   return f;
@@ -414,6 +415,8 @@ function shops(w:Workshop,sign:Inscribe){
   }
   museum.box(0,.062,-5,2.88,.024,8.742,wine,false);
   for(const t of sides)museum.box(t*1.421,.087,-5,.071,.019,8.705,gold,false);
+  const hunts=site('lodge');
+  huntingLodge(w,lodge(w,hunts,sign,0x234d40,4.14,3.15,3.15),sign);
 }
 
 function services(w:Workshop,sign:Inscribe) {
@@ -592,7 +595,8 @@ function gardens(w:Workshop) {
   for(const s of sides) {
     if(s===1)tree(12.94,12.188,'bush',1.02,true);
     tree(s*12.483,-11.426,'fir',s===1?.785:.481,true);
-    tree(s*20.57,-17.684,'pine',1.057);
+    if(s<0) tree(-20.57,-17.684,'pine',1.057);
+    else tree(24.5,-21.7,'pine',1.057);
     tree(s*12.47,28.485,'pine',1.411);
     tree(s*23.9,26.337,'broad',1.303);
   }

@@ -181,10 +181,12 @@ export function heightFn(x: number, z: number) {
   // river channel (shallower at the ford)
   if (dr < 16) {
     const fd = Math.hypot(x - FORD.x, z - FORD.z);
-    const bed = lerp(-0.35, -1.4, smoothstep(8, 20, fd));
+    // Spring runoff widens the channel without removing the marked ford.
+    const flood=MAP.season==='Spring'?smoothstep(12,32,Math.min(fd,Math.abs(z-BRIDGE.z))):0;
+    const bed = lerp(-0.35, -1.4, smoothstep(8, 20, fd))-.23*flood;
     const shore = vnoise(x * 0.032, z * 0.061, t.seed + 57) - 0.4;
     const widen = smoothstep(12, 28, Math.min(fd,Math.abs(z-BRIDGE.z))) * shore;
-    h = lerp(h, bed, smoothstep(12.5 + 5*widen, 5.5 + 1.7*widen, dr));
+    h = lerp(h, bed, smoothstep(12.5 + 5*widen+1.2*flood, 5.5 + 1.7*widen+flood, dr));
   }
   if (t.ponds) for (const p of t.ponds) {
     const d = Math.hypot(x - p.x, z - p.z);
@@ -193,6 +195,15 @@ export function heightFn(x: number, z: number) {
       h = lerp(h, -p.depth, smoothstep(p.r + 14, p.r * 0.55, d + delta));
     }
   }
+  // The fort's western entrance runs in from the pier below the local
+  // plateau. Its ceiling and the walkable battlement are static world solids.
+  if(MAP.pearlSound && x>-45 && x<-8 && Math.abs(z-220)<6){
+    const mouth=smoothstep(-45,-40,x)*smoothstep(-8,-17.5,x)*smoothstep(6,2.5,Math.abs(z-220));
+    h=lerp(h,1.22,mouth);
+  }
+  // The same ice surface drives the mesh, collision, navigation and map.
+  // Leave salt water and the shipping lanes open.
+  if(MAP.season==='Winter'&&!t.coast&&(t.river||t.ponds)&&h<.14)h=.14;
   // border mountains (none out to sea)
   const e = edge - MAP_HALF;
   if (e > 0) {

@@ -9,6 +9,8 @@
 .wc-roster,.wc-fitrow,.wc-preset{display:flex;align-items:stretch;gap:.48em;margin:.65em 0}
 .wc-fitrow>*{flex:1}
 .wc-roster{display:grid;grid-template-columns:repeat(4,1fr)}
+.wc-garments{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:.38em}
+#warcamp .wc-garments button{padding:.67em .32em;text-align:center}
 #warcamp .wc-roster button,#warcamp .wc-fitrow button{text-align:center}
 #warcamp .wc-fitting .wc-kicker{margin-top:1.25em}
 .wc-fitinfo{padding:.78em 1em;background:#060d0b66;border-left:2px solid var(--edge);line-height:1.4}

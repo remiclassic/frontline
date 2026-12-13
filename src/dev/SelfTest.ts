@@ -258,9 +258,11 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     const m=g.match!,p=m.player,pc=g.pc!,r=m.dyn.indoor.rooms.find(q=>q.gallery)!;
     p.pos.set(r.x-2.32*Math.cos(r.yaw)+1.72*Math.sin(r.yaw),r.y,r.z+2.32*Math.sin(r.yaw)+1.72*Math.cos(r.yaw));
     pc.yaw=r.yaw;
-    g.input.press('KeyW'); step(58); g.input.release('KeyW');
+    g.input.press('KeyW');
+    for(let i=0;i<90 && p.pos.y<r.y+2.7;i++) step(1);
+    g.input.release('KeyW'); step(12);
     const rise=p.pos.y-r.y;
-    need(rise>2.7,'stuck at '+rise);
+    need(Math.abs(rise-2.88)<0.05 && pc.onGround,'missed gallery landing at '+rise.toFixed(2)+' m');
     g.quit(); step(2); return 'reached gallery '+rise.toFixed(2)+' m';
   });
   await check('Bastion room and ladder release',()=>{
@@ -309,6 +311,41 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
       g.quit();step(2);
     }
     return 'deployed, discovered supplies, shattered a beacon';
+  });
+  await check('Tactical pause, orders and control transfer', () => {
+    const choice = {...g.choice}, config = g.battle;
+    try {
+      g.battle = {...config,switching:'team',vehicles:false};
+      battle('valley',12);
+      g.deploy(); step(6);
+      const m = g.match!, from = m.player, cmd = m.commanders[from.team];
+      const ally = m.squad.find(s => !!s.ai)!;
+      if (!ally.spawnCount) m.spawn(ally,'hq');
+      const tap = (selector: string) => {
+        const b = document.querySelector<HTMLButtonElement>(selector);
+        need(b && !b.disabled, 'Missing action ' + selector); b!.click(); step(2);
+      };
+      g.pause();
+      const time = m.time;
+      tap('#pause [data-cmd=tactical]');
+      need(g.state === 'command' && m.time === time && from.state === 'alive', 'Tactical pause withdrew player or advanced the clock');
+      tap('[data-cmd=queue]');
+      const map = document.getElementById('cmdMap')!, r = map.getBoundingClientRect();
+      for (const n of [.29,.71]) {
+        map.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:r.left + r.width*n,clientY:r.top + .28*r.height}));
+        step(1);
+      }
+      need(cmd.orders[from.squad] && cmd.queues[from.squad]?.length===1,'Route missing');
+      tap('[data-cmd=speed][data-v="0.5"]');
+      need(Math.abs(m.time-time-1/60)<1e-6, 'Half-speed clock incorrect');
+      tap('[data-cmd=speed][data-v="0"]');
+      tap('[data-cmd=assume][data-v="'+ally.id+'"]');
+      need(m.player === ally && !ally.ai && from.ai && m.control.speed === 1, 'Transfer failed');
+      need((g.state as string) === 'playing' && cmd.queues[from.squad]?.length === 1,'Route lost on return');
+      return 'Clock paused, two map destinations, half speed, AI handoff and return';
+    } finally {
+      g.quit(); g.battle = config; Object.assign(g.choice,choice); step(2);
+    }
   });
   await check('Commander muster',()=>{
     battle('valley',6);g.enterCommand();step(5);
@@ -361,8 +398,14 @@ export async function runSelfTest(game: Game): Promise<SelfTestResult[]> {
     need(g.drill?.has('summit'),'missed summit '+g.match!.player.pos.toArray().map(n=>n.toFixed(2))+' '+g.pc!.prompt);
     window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true})); step(2);
     window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyE',bubbles:true}));
-    g.input.press('KeyS'); step(215); g.input.release('KeyS');
-    need(g.drill?.has('backDown'),'missed descent '+g.pc!.prompt);
+    const p=g.match!.player, ladder=g.match!.dyn.ladders.find(q=>q.roof)!;
+    need(p.ladder===ladder,'missed ladder on roof '+g.pc!.prompt);
+    g.input.press('KeyS');
+    for(let i=0;i<300 && p.climbing;i++) step(1);
+    g.input.release('KeyS'); step(4);
+    const height=p.pos.y-ladder.y0;
+    need(g.drill?.has('backDown') && !p.climbing && g.pc!.onGround && Math.abs(height)<0.5,
+      'missed descent at '+height.toFixed(2)+' m '+g.pc!.prompt);
     g.quit(); step(2); return 'Frostwatch roof and back';
   });
   await check('Haven passenger drill',()=>{

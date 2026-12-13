@@ -15,7 +15,7 @@ import { Mantle, brushFur } from './Mantle';
 import { costume } from './Costume';
 import { shade } from '../render/creatures/Sculpt';
 
-export type Emote = 'idle' | 'wave' | 'cheer' | 'point' | 'sit' | 'carry' | 'study' | 'tinker';
+export type Emote = 'idle' | 'wave' | 'cheer' | 'point' | 'sit' | 'carry' | 'study' | 'tinker' | 'bow' | 'salute';
 
 // Backlit wool and fur catch the sun at grazing angles. Keep this material
 // local to the hero and fade the golden scatter at dusk and in storms.
@@ -66,7 +66,7 @@ export class CampRig extends CharacterRig {
     }
     if(hero && this.character==='fox' && this.cloth && (!look || look.pack==='standard')) {
       this.cloth.visible=false;
-      this.mantle=new Mantle(this.spine);
+      this.mantle=new Mantle(this.spine,look);
     }
     this.dye = look ? cosmetic('uniform',look.uniform).colors : undefined;
     this.dress();
@@ -152,6 +152,10 @@ export class CampRig extends CharacterRig {
     if(working)this.head.rotation.x-=.32;
     this.sitting = damp(this.sitting, Number(sitting), 10, dt);
     this.gesture = damp(this.gesture, Number(!sitting && action !== 'idle'), 16, dt);
+    if(action==='bow'){
+      this.spine.rotation.x-=.42*this.gesture;
+      this.head.rotation.x-=.29*this.gesture;
+    }
     this.hips.position.y *= 1 - (bench?.85:.76) * this.sitting;
     this.spine.rotation.x -= .14 * this.sitting;
     const wind = reduced ? 0 : Math.sin(t*2.4+s.id)*.05 + Math.sin(t*3.7)*.028;
@@ -196,6 +200,10 @@ export class CampRig extends CharacterRig {
       }
       if (action === 'cheer' || (i && action === 'wave')) {
         hand.lerp(this.target.set(sign * (.39 + .12 * Math.sin(t * 11)), .87, -.17), this.gesture);
+      } else if(i&&action==='salute'){
+        hand.lerp(this.target.set(.224,.786*f.torso,-.227),this.gesture);
+      } else if(i&&action==='bow'){
+        hand.lerp(this.target.set(-.081,.316*f.torso,-.25),this.gesture);
       } else if (i && action === 'point') {
         hand.lerp(this.target.set(.21, .52, -.64), this.gesture);
       } else if (action === 'carry'||working) {

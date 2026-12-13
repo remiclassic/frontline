@@ -182,6 +182,26 @@ export class AudioManager {
     return b;
   }
 
+  /** Synthesize a spatial warning call once per species on first encounter. */
+  beast(id:import('../core/Hunts').BeastId,p:{x:number;y:number;z:number},fallen:boolean) {
+    if(!this.ctx)return;
+    const key='beast-'+id;
+    if(!this.buf[key]){
+      const sr=this.ctx.sampleRate, wolf=id==='frostfang', rock=id==='stonemaw';
+      let phase=0, breath=0;
+      this.buf[key]=this.make(wolf?1.15:rock?1.3:.86,(t,i,n)=>{
+        const u=i/n, rise=Math.sin(Math.PI*u**.66);
+        breath+=((Math.random()*2-1)-breath)*(rock?.048:.11);
+        const base=wolf?168+114*rise:rock?47+22*rise:77+44*rise;
+        phase+=Math.PI*2*(base+Math.sin(t*38)*4+breath*11)/sr;
+        const tone=Math.sin(phase)+.38*Math.sin(phase*2.02)+.18*Math.sin(phase*3);
+        const rasp=wolf?.14:rock?.95:1.5;
+        return rise*(.42*tone+rasp*(breath+.22*Math.sin(phase*.51)))*(.84+.16*Math.sin(t*(rock?24:73)));
+      });
+    }
+    this.play(key,'sfx',.9,fallen?.62:1,p.x,p.y+2,p.z,16,180);
+  }
+
   private buildBuffers() {
     const sr = this.ctx!.sampleRate;
     this.buf.noise = this.make(2.5, () => Math.random() * 2 - 1);

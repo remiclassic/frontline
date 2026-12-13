@@ -172,7 +172,14 @@ export class Wildlife {
         const hop=Math.max(0,Math.sin(u*1.04)-.52);
         const z=h.z+Math.cos(u*1.04)*1.4;
         instance(this.animals,h.x,this.terrain.heightAt(h.x,z)+hop*Math.abs(Math.sin(u*8))*.46,z,1,1,1,Math.sin(u*1.04)>0?.2:3.2);
-      }else if(h.kind==='butterfly' && this.flutter.count<120*density && wind<1.9) {
+      }else if(h.kind==='butterfly' && this.flutter.count<120*density && MAP.season==='Autumn') {
+        for(let i=0;i<5;i++){
+          const a=(u*.17+i*.197)%1,phase=u*2.1+i*29;
+          const x=h.x+Math.sin(phase)*.7+a*wind*3,z=h.z+Math.cos(phase*.54)*.77;
+          const y=this.terrain.heightAt(x,z)+.04+(1-a)*5;
+          instance(this.flutter,x,y,z,.15,.024,.097,phase,.66*Math.sin(phase),i%2?0xf0a23f:0xaa4830);
+        }
+      }else if(h.kind==='butterfly' && this.flutter.count<120*density && wind<1.9 && MAP.season!=='Winter') {
         const x=h.x+Math.sin(.84*u),z=h.z+Math.cos(.78*u),y=h.y+.8+.26*Math.sin(2.8*u);
         if(night<.6){
           for(const s of [-1,1])instance(this.flutter,x+.035*s,y,z,.087,.018,.081,0,s*(.64+Math.sin(23*u)*.91),h.seed>8?0xe69b32:0xf9dfb2);

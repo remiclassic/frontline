@@ -7,13 +7,15 @@ import { GeoAcc, release, sharedMat } from '../world/Geo';
 import { site } from './Places';
 import { neighbour,vendor, type Person } from './Conversations';
 import type { Walker } from './Walker';
+import { COMPANY,type HearthData } from '../core/Hearth';
+import { DEFAULT_LOOK } from '../core/Career';
 
 type Stop=[x:number,z:number,yaw:number,wait:number,gesture?:Emote];
-type Routine={person:Person,cls:ClassId,stops:Stop[],crate?:boolean,bench?:boolean};
+type Routine={person:Person,cls:ClassId,stops:Stop[],crate?:boolean,bench?:boolean,daily?:boolean};
 const vendorRoles:Record<string,ClassId>={
   command:'support',armory:'rifleman',training:'leader',barracks:'crewman',
   tailor:'scout',motor:'engineer',tavern:'rifleman',hall:'marksman',market:'crewman',
-  board:'scout',infirmary:'medic',workshop:'engineer',gate:'leader'
+  board:'scout',infirmary:'medic',workshop:'engineer',gate:'leader',lodge:'marksman'
 };
 
 export function routines(){
@@ -27,7 +29,7 @@ export function routines(){
     else if(id==='training')post(x-2.25,z-.2,-2.36,8,'point');
     else post(x-s*1.65+c*1.45,z-c*1.65-s*1.45,yaw+Math.PI+.32,8,
       id==='market'||id==='tavern'?'wave':id==='motor'||id==='workshop'?'tinker':
-        id==='hall'||id==='barracks'||id==='infirmary'?'study':'idle');
+        id==='hall'||id==='barracks'||id==='infirmary'||id==='lodge'?'study':'idle');
   }
   function stay(id:Parameters<typeof neighbour>[0],cls:ClassId,x:number,z:number,yaw:number,gesture:Emote='idle'){
     list.push({person:neighbour(id),cls,stops:[[x,z,yaw,8,gesture]],bench:gesture==='sit'});
@@ -54,6 +56,18 @@ export function routines(){
     {person:neighbour('otter'),cls:'engineer',stops:[[-12.9,-6,1.55,4,'point'],[-5,-6,3.03,2],[5.6,-5.6,-1.4,3],[10,-6,-1.73,3],[-5.4,-6,1.55,2]]},
     {person:neighbour('owl'),cls:'marksman',stops:[[2.78,-3,-1.5,3],[2.93,1.65,-1.72,3],[5.36,3.87,0,8,'study'],[2.5,1.8,1,2]]}
   );
+  // Each off-duty companion has a morning post and an evening destination.
+  // Reverse along the very same collision-tested path after the dawn bell.
+  function shift(id:Parameters<typeof neighbour>[0],cls:ClassId,...stops:Stop[]){
+    list.push({person:neighbour(id),cls,stops,daily:true});
+  }
+  shift('clover','medic',[-11.5,-17.5,-2.5,8,'study'],[-11.2,-15.3,-2.2,8,'wave']);
+  shift('bramble','rifleman',[12,17,-.7,8,'wave'],[5,16,2.1,8,'point']);
+  shift('rivet','engineer',[11.5,-17.5,2.5,8,'tinker'],[11.2,-15.3,2.3,8,'wave']);
+  shift('oakStag','support',[14,8,-1.6,8,'point'],[11,7.3,1.65,8,'wave']);
+  shift('wisp','marksman',[15,-6,-1.3,8,'study'],[6,-6,2,8,'study']);
+  shift('acorn','scout',[-14,-6,1.55,8,'wave'],[-6,-6,-2.15,8,'point']);
+  shift('timber','crewman',[39,10.5,-2.5,8,'tinker'],[38,3.8,1.5,8,'wave']);
   return list;
 }
 
@@ -101,10 +115,10 @@ export class Residents {
   private hit={t:0,nx:0,ny:0,nz:0,mat:0};
   private talking=false;
   constructor(private game:Game) {
-    this.crowd=routines().map(({cls,person,stops,crate,bench},i)=>{
+    this.crowd=routines().map(({cls,person,stops,crate,bench,daily},i)=>{
       const actor=new CampActor(game,i+11,cls);
       actor.costume(person.role);
-      const k=(3*i)%stops.length;
+      const k=daily?this.shift():(3*i)%stops.length;
       const [x,z,yaw,wait,emote]=stops[k];
       if(crate){
         const parcel=provisions();actor.root.add(parcel);this.parcels.push(parcel);
@@ -113,7 +127,7 @@ export class Residents {
       const job=stops.find(stop=>stop[4]==='study'||stop[4]==='tinker')?.[4];
       const prop=job&&taskProp(job);
       if(prop){actor.root.add(prop);this.parcels.push(prop);prop.visible=false;}
-      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,job,prop,pace:1.31+this.seed()*.63};
+      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,job,prop,daily,badge:'standard',pace:1.31+this.seed()*.63};
     });
     this.shadows=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10),
       new THREE.MeshBasicMaterial({color:0x271616,transparent:true,opacity:.39,depthWrite:false}),this.crowd.length);
@@ -124,6 +138,21 @@ export class Residents {
     game.gr.scene.add(this.shadows,this.leaves);
   }
   get people(){return this.crowd.map(q=>q.person)}
+  syncCompany(d:HearthData){
+    for(const [i,c] of COMPANY.entries()){
+      const q=this.locate(c.name),badge=d.members[i].badge??'standard';
+      if(!q||q.badge===badge)continue;
+      q.badge=badge;
+      const old=q.actor;
+      q.actor=new CampActor(this.game,old.soldier.id,c.cls,{...DEFAULT_LOOK,badge});
+      if(q.prop)q.actor.root.add(q.prop);
+      old.dispose();
+    }
+  }
+  private shift(){return this.game.gr.hour>=6&&this.game.gr.hour<17?0:1}
+  celebrate(){
+    for(const q of this.crowd)if(!q.crate&&!q.bench)q.actor.emote('cheer');
+  }
   locate(name:string){return this.crowd.find(q=>q.person.name===name)}
   /** Forward-facing use prompt, or direct touch/click on a nearby figure.
    * Reject characters on the other side of a wall or on a different level. */
@@ -219,7 +248,7 @@ export class Residents {
             q.gesture=8+this.seed()*11;actor.emote(emote);
           }
           if(q.wait<=0){
-            q.k=(q.k+1)%stops.length;
+            q.k=q.daily?this.shift():(q.k+1)%stops.length;
             q.wait=stops[q.k][3]+this.seed();
           }
         }

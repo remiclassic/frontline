@@ -10,6 +10,8 @@ import { cellCentre, canTake, TERR_CELL } from '../sim/Modes';
 export const COL = { friend: '#5aa9e6', enemy: '#f0604d', neutral: '#d9d8d0', squad: '#86e07f', amber: '#f2b33d' };
 const BASE = 840;
 
+import { huntPin } from './HuntHUD';
+
 /** Pre-render the static tactical map: terrain, roads, structures and grid. */
 export function buildMapBase(terrain: Terrain, nav: NavGrid): HTMLCanvasElement {
   const cv = document.createElement('canvas');
@@ -395,6 +397,7 @@ export class MapView {
           const sum = m.squadSummary(pt, q.idx);
           if (!sum.size) continue;
           const mine = cmd.orders[q.idx], plan = cmd.plan[q.idx];
+          if (!mine && plan && m.objectives[plan.obj] && !m.known(m.objectives[plan.obj],pt)) continue;
           const tx = mine ? mine.x : plan && m.objectives[plan.obj] ? m.objectives[plan.obj].def.x : null, tz = mine ? mine.z : plan && m.objectives[plan.obj] ? m.objectives[plan.obj].def.z : null;
           if (tx === null || tz === null) continue;
           const sel = opts.selSquad === q.idx;
@@ -406,6 +409,21 @@ export class MapView {
           const nx = (bx2 - ax) / l, ny = (by2 - ay) / l;
           ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - nx * 7 * u - ny * 4 * u, ey - ny * 7 * u + nx * 4 * u); ctx.lineTo(ex - nx * 7 * u + ny * 4 * u, ey - ny * 7 * u - nx * 4 * u); ctx.closePath(); ctx.fill();
           if (mine && mine.kind !== 'attack') { ctx.beginPath(); ctx.arc(bx2, by2, 17 * u, 0, 6.283); ctx.stroke(); }
+          if (mine && sel && cmd.queues[q.idx]?.length) {
+            const legs = [mine, ...cmd.queues[q.idx]];
+            ctx.strokeStyle = COL.amber; ctx.lineWidth = 2 * u;
+            ctx.beginPath(); ctx.moveTo(bx2,by2); ctx.setLineDash([7*u,4*u]);
+            for (const leg of legs) ctx.lineTo(X(leg.x),Y(leg.z));
+            ctx.stroke(); ctx.setLineDash([]);
+            font(13,800);
+            legs.forEach((leg,index) => {
+              const x = X(leg.x) + (leg.obj >= 0 ? 16*u : 0), y = Y(leg.z) - (leg.obj >= 0 ? 16*u : 0);
+              ctx.fillStyle = '#121916';
+              ctx.beginPath(); ctx.arc(x,y,10*u,0,Math.PI*2); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = COL.amber;
+              ctx.fillText(String(index+1),x,y);
+            });
+          }
         }
         for (const o of cmd.unitOrders) {
           if (!o.vehicle || !o.vehicle.alive) continue;
@@ -494,6 +512,7 @@ export class MapView {
       ctx.beginPath(); ctx.moveTo(0, -8 * u); ctx.lineTo(5.5 * u, 6 * u); ctx.lineTo(0, 3 * u); ctx.lineTo(-5.5 * u, 6 * u); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore();
     }
+    if(m.hunt)huntPin(ctx,X(m.hunt.pos.x),Y(m.hunt.pos.z),1.5*u,m.hunt.state==='fallen');
     // scale bar
     {
       const metres = [200, 100, 50, 25, 10].find((q) => q * k < S * 0.3) ?? 10, w = metres * k, x0 = S - w - 12 * u, y0 = 36 * u;

@@ -9,6 +9,7 @@ import { loft, ring, fin, plate, tri, quad, transformSince, shade, LOD, fine, ty
 import { tailor, drape } from './Tailoring';
 import { cloth, CULTURE } from './Culture';
 import type { FactionId } from '../../sim/Factions';
+import { cosmetic, type Look } from '../../core/Career';
 
 /**
  * Hawthorn, the red fox Squad Leader: the Phase 7 benchmark character (docs/ART_DIRECTION.md §2–7, §17).
@@ -135,13 +136,16 @@ export const foxTail = (part: 0 | 1 | 2) => once('fox:tail'+part, a => sweepTail
 export const TAIL_LEN = tailLengths('fox');
 
 // Torso and cape share the existing rig pivots and cached material.
-export function foxTorso(faction: FactionId = 'nwc') {
-  return once('fox:torso:' + faction, a => tailor(a, BODY.id, KIT, FOX, CULTURE[faction], packStyle));
+export function foxTorso(faction: FactionId = 'nwc', look?:Look|null) {
+  const style=look?[look.scarf,look.shoulders,look.badge,look.uniform].map(s=>s??'standard'):[];
+  const suffix=style.some(s=>s!=='standard')?':'+style.join('.'):'';
+  return once('fox:torso:' + faction+suffix, a => tailor(a, BODY.id, KIT, FOX, CULTURE[faction], packStyle,look));
 }
 
-export function foxCape(panel: 0 | 1) {
-  return once('fox:cape' + panel, a => {
-    drape(a, BODY.id, KIT, !!panel, BODY.look?.capeLen ?? 1);
+const variation=(s?:string)=>s&&s!=='standard'?':'+s:'';
+export function foxCape(panel: 0 | 1,style='standard') {
+  return once('fox:cape' + panel+variation(style), a => {
+    drape(a, BODY.id, KIT, !!panel, BODY.look?.capeLen ?? 1,cosmetic('cape',style).colors);
     if (BODY.id === 'fox') transformSince(a, 0, mirrorX);
   });
 }
@@ -155,10 +159,10 @@ export const CLOAK_JOINT: V3 = [0, -0.4, 0];
 // ------------------------------------------------------------------------------------------------ limbs
 
 export const foxUpperArm = () => once('fox:uarm', a => sleeve(a,BODY.id,KIT));
-export const foxForeArm = () => once('fox:farm', a => gauntlet(a,BODY.id,KIT));
+export const foxForeArm = (style='standard') => once('fox:farm'+variation(style), a => gauntlet(a,BODY.id,KIT,cosmetic('gloves',style).colors));
 export const foxThigh = () => once('fox:thigh', a => breeches(a,BODY.id,KIT));
-export const foxShin = () => once('fox:shin', a => greave(a,BODY.id,KIT));
-export const foxBoot = () => once('fox:shin:boot', a => boot(a,BODY.id));
+export const foxShin = (style='standard') => once('fox:shin'+variation(style), a => greave(a,BODY.id,KIT,cosmetic('boots',style).colors));
+export const foxBoot = (style='standard') => once('fox:shin:boot'+variation(style), a => boot(a,BODY.id,cosmetic('boots',style).colors));
 // ------------------------------------------------------------------------------------------------ weapon
 
 /** Leader's carbine (§9): wooden stock, painted receiver with a brass plate, square framed sight, cooling shroud. */

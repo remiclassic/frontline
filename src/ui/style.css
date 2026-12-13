@@ -250,6 +250,29 @@ kbd { font-family: inherit; background: rgba(255, 255, 255, 0.1); border: 1px so
 #results .statgrid { grid-template-columns: repeat(6, 130px); }
 #results .rsb { display: flex; gap: 14px; }
 #results .acts { display: flex; gap: 10px; margin-top: 6px; }
+#results .replayActions { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+body:not(.touch) #results { gap: 6px; padding: 12px 0 16px; }
+body:not(.touch) #results .recap {
+  min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center;
+  gap: 11px; overflow: auto; overscroll-behavior: contain; padding: 4px 12px 8px;
+}
+body:not(.touch) #results .recap > * { flex: none; max-width: 100%; }
+body:not(.touch) #results .acts, body:not(.touch) #results .rsb { flex: none; flex-wrap: wrap; justify-content: center; }
+body:not(.touch) #results .opres { width: min(760px,92vw); }
+body:not(.touch) #results .sub { text-align: center; }
+body:not(.touch) #hud #note { top: 55%; max-width: 66vw; text-align: center; white-space: normal; }
+@media (max-height: 900px) {
+  body:not(.touch) #results h1 { font-size: clamp(28px,5.9vh,50px); }
+  body:not(.touch) #results .sub { margin: 0; }
+  body:not(.touch) #results .xp { margin: 2px auto; }
+  body:not(.touch) #results .recap { gap: 8px; }
+  body:not(.touch) #results .sb { padding: 8px 12px; }
+}
+@media (max-width: 600px) {
+  body:not(.touch) #results .statgrid.c8, body:not(.touch) #results .medals { grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; }
+  body:not(.touch) #results h1 { font-size: 7vw; }
+  body:not(.touch) #results .sb { max-width: 100%; overflow: auto; }
+}
 #radial { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: none; }
 #radial.show { display: block; }
 #radial .ring { position: absolute; left: -165px; top: -165px; width: 330px; height: 330px; border-radius: 50%; background: radial-gradient(circle, rgba(13, 17, 19, 0) 26%, rgba(13, 17, 19, 0.78) 27%, rgba(13, 17, 19, 0.78) 99%, transparent 100%); border: 1px solid var(--line2); }

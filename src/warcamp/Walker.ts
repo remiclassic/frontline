@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
 import type { ClassId } from '../config';
 import type { Look } from '../core/Career';
+import { hunterLook } from '../core/Hunts';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { CLASS_CHARACTER } from '../render/creatures/Species';
 import { ViewModel } from '../render/ViewModel';
@@ -61,7 +62,7 @@ export class Walker {
     this.actor.dispose();
   }
 
-  appearance(cls: ClassId, look = this.game.career.data.look) {
+  appearance(cls: ClassId, look = hunterLook(this.game.career.data.look)) {
     this.actor?.dispose();
     this.clearHands();
     this.look = {...look};
@@ -80,13 +81,13 @@ export class Walker {
     this.arm = Infinity;
   }
   skip() { this.elapsed = INTRO_SECONDS; }
-  teleport(x: number, z: number, yaw: number) {
+  teleport(x: number, z: number, yaw: number, surface?:number) {
     this.skip();
     this.x = clamp(x,-145,145);
     this.z = clamp(z,-145,145);
     this.yaw = yaw;
     this.pitch = -.125;
-    this.smoothY = this.y = this.floor(this.game.terrain.heightAt(this.x,this.z));
+    this.smoothY = this.y = this.floor(surface??this.game.terrain.heightAt(this.x,this.z));
     this.vx = this.vy = this.vz = 0;
     this.grounded = true;
     this.arm = Infinity;

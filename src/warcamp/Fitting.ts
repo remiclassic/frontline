@@ -1,7 +1,8 @@
 import type { Object3D } from 'three/webgpu';
 import type { Game } from '../Game';
 import { CLASSES, CLASS_IDS, WEAPONS, type ClassId } from '../config';
-import { COSMETICS, DEFAULT_LOOK, cosmetic, masteryOf, needText, type Look } from '../core/Career';
+import { COSMETICS, DEFAULT_LOOK, EXTRA_LOOK, cosmetic, masteryOf, needText, type Look } from '../core/Career';
+import { BEASTS, hunterLook, loadHunter } from '../core/Hunts';
 import { classKits, kitFor, savedKit, saveKit } from '../core/Kits';
 import type { Item } from '../render/viewmodel/Poses';
 import { button, hero, grid } from './Guide';
@@ -9,12 +10,12 @@ import { Turntable, type Exhibit } from './Turntable';
 import './fitting.css';
 
 type Facility = 'armory' | 'barracks' | 'tailor' | 'motor';
-type Paint = 'uniform' | 'helmet' | 'pack' | 'camo' | 'charm';
+type Paint = Exclude<keyof Look,'vehicle'>;
 type Garage = { model:Object3D, title:string, body:string };
 type Preset = { cls:ClassId, kit:string, look:Look };
 const presetKey = 'frontline.warcamp.preset.v1.';
 const slots = Object.keys(DEFAULT_LOOK) as (keyof Look)[];
-const cloth: Paint[] = ['uniform','helmet','pack'];
+const cloth: Paint[] = ['uniform','helmet','pack','cape','scarf','shoulders','gloves','boots','badge','celebration'];
 const finishes: Paint[] = ['camo','charm'];
 const option = (action:string,name:string,selected:boolean,detail='') =>
   `<button data-camp="fit:${action}" class="${selected?'sel':''}" aria-pressed="${selected}"><span>${name}${detail?'<small>'+detail+'</small>':''}</span></button>`;
@@ -39,6 +40,7 @@ export class Fitting {
     try {
       const p = JSON.parse(localStorage.getItem(presetKey+n)??'null');
       if (!p || !CLASS_IDS.includes(p.cls) || kitFor(p.cls,p.kit).id!==p.kit) return;
+      p.look={...EXTRA_LOOK,...p.look};
       // Revalidate on recall in case the career has changed since saving.
       if (!slots.every(slot=>this.game.career.unlocked(slot,p.look?.[slot]))) return;
       return p;
@@ -70,7 +72,7 @@ export class Fitting {
       const swatch = color?`<i style="background:#${color.toString(16).padStart(6,'0')}"></i>`:'';
       return option('look-'+item.id,swatch+item.name,this.tint===item.id,item.id===active?'Equipped':available?'Unlocked':'Locked');
     });
-    return `<div class="wc-fitrow">${categories}</div>${grid(...choices)}
+    return `<div class="${types===cloth?'wc-garments':'wc-fitrow'}">${categories}</div>${grid(...choices)}
       <div class="wc-fitinfo">${active===c.id?'Wearing '+c.name:unlocked?button('fit:apply','Equip '+c.name,'','custom',true):'<strong>Preview only</strong> · '+needText(c.need)}</div>`;
   }
   private armory() {
@@ -108,9 +110,13 @@ export class Fitting {
     }
     let title=hero(this.cls).name, detail=hero(this.cls).role, body='';
     const exhibit:Exhibit={cls:this.cls,look};
-    if(page==='barracks') body=this.roster();
+    if(page==='barracks') {
+      Object.assign(look,hunterLook(look));
+      body=this.roster();
+    }
     if(page==='tailor') {
       look[this.slot]=this.tint;
+      if(this.slot==='celebration')exhibit.gesture=this.tint;
       detail=cosmetic(this.slot,this.tint).name;
       body=this.paints(cloth)+grid(button('barracks','Barracks'),button('armory','Armory'));
     }
@@ -122,13 +128,19 @@ export class Fitting {
       detail=this.sheet==='finish'?cosmetic(this.slot,this.tint).name:kit.title;
       body=this.armory();
     }
+    if(page==='tailor'||page==='armory'){
+      const {equipped}=loadHunter();
+      const detail=equipped?BEASTS[equipped].set+' equipped':'Craft from harvested materials';
+      const note=equipped&&page==='tailor'?'<p>The tailor previews your base outfit. Remove the hunting set at the blacksmith to show its cape, scarf, gloves and shoulders in camp.</p>':'';
+      body=button('hunts:forge','Blacksmith',detail,'custom')+note+body;
+    }
     if(page==='motor' && garage) {
       exhibit.vehicle=garage.model;
       title=garage.title;
       detail='Motor Pool';
       body=garage.body;
     }
-    const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid]);
+    const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid,exhibit.gesture]);
     if(signature!==this.signature) {
       this.stage?.dispose();
       this.stage=undefined;
@@ -168,7 +180,7 @@ export class Fitting {
       // Selecting a different garment can reuse the same figure. Reframe
       // even if the equipped look hasn't changed, especially for packs.
       if(this.page==='tailor') {
-        this.yaw=this.slot==='pack'?-.22:Math.PI+.23;
+        this.yaw=this.slot==='pack'||this.slot==='cape'?-.22:Math.PI+.23;
         if(this.stage)this.stage.yaw=this.yaw;
       }
     } else if(action==='look') {

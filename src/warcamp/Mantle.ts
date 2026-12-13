@@ -2,23 +2,25 @@ import * as T from 'three/webgpu';
 import { GeoAcc, sharedMat, UNIT } from '../world/Geo';
 import { loft, quad, shade, tri, type V3 } from '../render/creatures/Sculpt';
 import { clamp, damp } from '../core/math';
+import { cosmetic, type Look } from '../core/Career';
 
 const gold=0xeeb34b, gleam=0xffdb78, brass=0xb96a24, lining=0x660e1b;
 const red=0xac1925;
 
 /** The ribbon and the embroidery are cut on the same cloth coordinates.
  * The yoke stays pinned while the larger folds gather towards the hem. */
-function cut() {
+function cut(palette?:number[]) {
   const a = new GeoAcc();
+  const cloth=palette?.[0]??red,inside=palette?.[1]??lining,trim=palette?.[2]??gold;
   const xs = [0,.025,.043,.097,.18,.266,.35,.42,.51,.6,.68,.76,.84,.904,.953,.975,1];
   const ys = [0,.08,.17,.26,.35,.45,.6,.74,.87,.938,.956,.996,1];
   for(let i=1;i<xs.length;i++)for(let j=1;j<ys.length;j++) {
     const left=xs[i-1],right=xs[i],top=-ys[j-1],bottom=-ys[j];
     const rim=i===1||i===xs.length-1||j===ys.length-2;
     const inner=i===2||i===xs.length-2||j===ys.length-3;
-    const dye=rim?gold:inner?lining:shade(red,.91+.13*Math.sin(i*1.63));
+    const dye=rim?trim:inner?inside:shade(cloth,.91+.13*Math.sin(i*1.63));
     quad(a,[left,top,0],[left,bottom,0],[right,bottom,0],[right,top,0],dye);
-    quad(a,[left,top,-.009],[right,top,-.009],[right,bottom,-.009],[left,bottom,-.009],rim?brass:lining);
+    quad(a,[left,top,-.009],[right,top,-.009],[right,bottom,-.009],[left,bottom,-.009],rim?brass:inside);
     if(i===1)quad(a,[0,top,0],[0,top,-.009],[0,bottom,-.009],[0,bottom,0],gleam);
     if(i===xs.length-1)quad(a,[1,top,0],[1,bottom,0],[1,bottom,-.009],[1,top,-.009],brass);
     if(j===ys.length-1)quad(a,[left,-1,0],[left,-1,-.009],[right,-1,-.009],[right,-1,0],brass);
@@ -67,7 +69,7 @@ function cut() {
   return {geometry,rest,source};
 }
 
-let pattern:ReturnType<typeof cut>|undefined;
+const patterns=new Map<string,ReturnType<typeof cut>>();
 let parade: T.BufferGeometry | undefined;
 let ruff:T.BufferGeometry|undefined;
 
@@ -129,13 +131,20 @@ function gorget() {
 }
 
 export class Mantle {
-  private readonly pattern=pattern??=cut();
-  readonly cloak=new T.Mesh(this.pattern.geometry.clone(), sharedMat);
+  private readonly pattern:ReturnType<typeof cut>;
+  readonly cloak:T.Mesh<T.BufferGeometry,typeof sharedMat>;
   readonly collar=new T.Mesh(gorget(), sharedMat);
   private turn=0;
   private drag=0;
   private clock=0;
-  constructor(spine:T.Group) {
+  constructor(spine:T.Group,look?:Look|null) {
+    const cape=cosmetic('cape',look?.cape??'standard');
+    if(!patterns.has(cape.id))patterns.set(cape.id,cut(cape.colors));
+    this.pattern=patterns.get(cape.id)!;
+    this.cloak=new T.Mesh(this.pattern.geometry.clone(),sharedMat);
+    // The ceremonial over-collar is removable. Revealing the tailored
+    // yoke underneath lets individual shoulder and scarf choices show.
+    this.collar.visible=(!look?.shoulders||look.shoulders==='standard')&&(!look?.scarf||look.scarf==='standard');
     const g=this.cloak.geometry;
     (g.attributes.position as T.BufferAttribute).setUsage(T.DynamicDrawUsage);
     (g.attributes.normal as T.BufferAttribute).setUsage(T.DynamicDrawUsage);

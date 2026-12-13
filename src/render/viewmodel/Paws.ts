@@ -51,8 +51,8 @@ function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip
 }
 
 export interface Paw { geometry:T.BufferGeometry; wrist:T.Vector3; joints:T.Vector3[]; openJoints:T.Vector3[] }
-export function paw(id: CharacterId, grip:Grip):Paw {
-  const w=wardrobe[id],{hide,paw:size}=w, heavy=size>1.02;
+export function paw(id: CharacterId, grip:Grip,leather?:number):Paw {
+  const w=wardrobe[id],hide=leather??w.hide,size=w.paw, heavy=size>1.02;
   const upright=grip==='wrap'||grip==='small'||grip==='cup';
   const cup=grip==='cup',small=grip==='small',brace=grip==='brace';
   const tip=id==='owl'?w.lining:id==='badger'?0xbf6d3e:id==='rabbit'?0xd19273:w.fur;

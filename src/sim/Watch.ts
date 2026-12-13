@@ -32,7 +32,7 @@ export class Watch {
     this.tilt=tower?0.18:0.75;
   }
   static open(m:Match,kind:Station,focus:{x:number;z:number}):Watch|string{
-    if(!m.commanding||m.over)return 'Command unavailable';
+    if(!(m.commanding||m.control.tactical)||m.over)return 'Command unavailable';
     const team=m.player.team,c=m.commanders[team],d=stations[kind],net=network(m,team);
     const near=net.towers.sort((a,b)=>Math.hypot(a.x-focus.x,a.z-focus.z)-Math.hypot(b.x-focus.x,b.z-focus.z))[0];
     if(kind==='tower')return near?new Watch(m,kind,near,near):'Build or repair a connected lookout';
@@ -44,7 +44,7 @@ export class Watch {
   }
   get remaining(){return stations[this.kind].seconds-(this.m.time-this.start);}
   get available(){
-    if(!this.m.commanding||this.m.over||this.m.player.team!==this.team)return false;
+    if(!(this.m.commanding||this.m.control.tactical)||this.m.over||this.m.player.team!==this.team)return false;
     if(this.tower)return this.m.built.includes(this.tower)&&linked(this.m,this.tower);
     return this.remaining>0&&(this.kind!=='airship'||network(this.m,this.team).online.length>0);
   }

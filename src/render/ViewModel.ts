@@ -40,6 +40,7 @@ export class ViewModel {
   private readonly flash:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly dot:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly dye?:number[];
+  private readonly gloves?:number[];
   private cabin?:Cabin;
   private controls?:Controls;
   private enter=0;
@@ -49,6 +50,7 @@ export class ViewModel {
   constructor(private camera:THREE.Camera,_team:number,look:Look|null=null,
     private settings:{data:Preferences}={data:{reducedMotion:false,headBob:1}}){
     this.dye=look?cosmetic('uniform',look.uniform).colors:undefined;
+    this.gloves=look?cosmetic('gloves',look.gloves).colors:undefined;
     this.models=buildModels(this.layer.material,look?cosmetic('camo',look.camo).colors:undefined);
     this.layer.scene.add(this.root);this.root.add(this.mount);
     for(const id of items){
@@ -71,7 +73,7 @@ export class ViewModel {
     for(const arm of this.arms){this.root.remove(arm.group);arm.dispose();release(arm.group);}
     this.arms.length=0;
     for(const side of [-1,1] as const){
-      const arm=new Arm(side,id,this.layer.material,this.dye);
+      const arm=new Arm(side,id,this.layer.material,this.dye,this.gloves);
       this.arms.push(arm);this.root.add(arm.group);
     }
   }

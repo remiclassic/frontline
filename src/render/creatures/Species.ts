@@ -231,7 +231,12 @@ export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId =
   try {
     return withCharacter(id, def?.look ?? null, () => {
       const lengths = def && 'sweep' in def.tail ? tailLengths(def.tail.sweep) : [];
-      const body = { torso: f(withPack(look?.pack ?? 'standard', () => foxTorso(faction))), upperArm: f(foxUpperArm()), foreArm: f(foxForeArm()), thigh: f(foxThigh()), shin: foxShin(), boot: foxBoot(), gun: leaderCarbine(), cape: [f(foxCape(0)), f(foxCape(1))] };
+      const body = {
+        torso:f(withPack(look?.pack??'standard',()=>foxTorso(faction,look))),
+        upperArm:f(foxUpperArm()),foreArm:f(foxForeArm(look?.gloves)),thigh:f(foxThigh()),
+        shin:foxShin(look?.boots),boot:foxBoot(look?.boots),gun:leaderCarbine(),
+        cape:[f(foxCape(0,look?.cape)),f(foxCape(1,look?.cape))]
+      };
       const cloak = !!def?.look.cloak;
       // Heavier loads leave the broad drape over the outside shoulder.
       const sideMount: V3 = [id === 'stag' || id === 'beaver' || id === 'badger' ? .233 : .176, .529, .098];

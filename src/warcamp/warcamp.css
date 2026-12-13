@@ -21,6 +21,8 @@
 #warcamp #wc-me{display:block;background:linear-gradient(90deg,#111717ed,#14161175);border:none;border-left:2px solid var(--gold);min-width:13em;border-radius:0}
 #wc-me b{font:normal 1.55em Georgia,serif}
 #warcamp .wc-bar button{height:3.6em;letter-spacing:.04em}
+#warcamp .wc-bar #wc-hunts{background:linear-gradient(120deg,#22483bf5,#142f26f5);color:#ffde9f;border-color:#dda64c9c}
+#warcamp .wc-bar #wc-hunts:hover{border-color:var(--gold);filter:brightness(1.19)}
 #warcamp .wc-bar span{display:flex;align-items:center;gap:1em}
 #warcamp .wc-bar small{font-size:.77em;border:1px solid currentColor;border-radius:3px;min-width:1.6em;line-height:1.5;text-align:center;margin:0;font-weight:600}
 #wc-use,#wc-way,#wc-tips,#wc-status,#wc-activity{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;text-align:center}
@@ -28,7 +30,7 @@
 #wc-way,#wc-activity{top:4%}
 #wc-way i{color:var(--gold);font-style:normal;font-size:1.5em}
 #wc-status{top:14%}
-#wc-tips{bottom:calc(var(--gap) + 4em);font-weight:500;font-size:.94em}
+#wc-tips{bottom:calc(var(--gap) + 5em);font-weight:500;font-size:.94em}
 #wc-activity,#wc-status:not(:empty),#wc-tips:not(:empty){padding:.55em 1.2em;background:#111714d9;border-radius:3px}
 #wc-activity button{margin-left:.5em}
 #wc-hud.busy>:is(.wc-foot,.wc-account,.wc-brand,#wc-use,#wc-way,#wc-tips){display:none!important}
@@ -81,3 +83,37 @@ body:has(#warcamp) #game{touch-action:none}
   .wc-touch{bottom:18%}
 }
 @media(max-width:600px){.wc-chart{display:block}.wc-index{grid-template-columns:1fr 1fr;margin-top:1em}.wc-account{top:65px}.wc-bar small{display:none!important}.wc-bar{gap:.3em}.wc-brand{top:15px}#wc-way{top:16%}.wc-touch{flex-direction:column}.wc-grid{grid-template-columns:1fr}}
+.wc-ledger{display:grid;grid-template-columns:repeat(4,1fr);gap:.4em;background:linear-gradient(110deg,#634a28a8,#382b1a4d);padding:.9em .5em;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);margin:.85em 0;color:var(--gold);text-align:center}
+.wc-ledger b{font:normal 1.4em Georgia,serif}
+.wc-ledger span+span{border-left:1px solid var(--edge)}
+#warcamp .wc-friend{padding:.55em .65em;line-height:1.35}
+#warcamp .wc-duty{border-left:3px solid var(--gold)}
+.wc-profile{display:flex;align-items:center;gap:1em;line-height:1.5}
+#warcamp .wc-profile .portrait-frame{--face-size:5.5em}
+#warcamp .wc-friend .portrait-frame{--face-size:3.1em}
+#wc-panel[data-page=companion] blockquote{font-size:1.21em;padding-left:.8em;border-left:2px solid var(--edge)}
+#wc-panel :is(.wc-entry,.wc-works,details){border-bottom:1px solid var(--edge);padding:1em .2em;line-height:1.4}
+#wc-panel summary{cursor:pointer}
+#wc-panel summary:hover{color:var(--gold)}
+#wc-panel .wc-works button{display:flex;margin-top:.6em;width:100%}
+#wc-panel .wc-works p{margin-bottom:0}
+@media(max-width:960px){
+  #warcamp #wc-way{top:18%}
+  #warcamp #wc-status{top:30%}
+}
+@media(max-width:600px){
+  .wc-account{left:var(--gap);right:auto;gap:.36em}
+  #warcamp .wc-account button{padding:.55em .7em;font-size:.9em}
+  #warcamp #wc-way{top:116px}
+  #warcamp #wc-status{top:165px}
+  #warcamp .wc-ledger b{font-size:1.14em}
+  #warcamp .wc-friend .portrait-frame{--face-size:2.9em}
+}
+@media(max-width:495px){
+  #warcamp .wc-bar button{white-space:nowrap;padding:.5em .6em;letter-spacing:0}
+  #warcamp .wc-bar button:not(#wc-hunts) svg{display:none}
+}
+@media(max-width:365px){
+  #warcamp .wc-bar button{padding:.5em .45em;font-size:11px}
+  #warcamp .wc-bar #wc-hunts svg{display:none}
+}

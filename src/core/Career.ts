@@ -1,7 +1,11 @@
 import type { ClassId, GameMode } from '../config';
+import { hunterCosmetic } from './Hunts';
 
 export interface MatchRecord { date: number; mode: GameMode; result: 'win' | 'loss' | 'draw'; score: number; kills: number; deaths: number; xp: number; minutes: number; cls: ClassId; medals: string[]; map?: string; revives?: number; captures?: number; events?: number; built?: number; supplies?: number; }
-export interface Look { uniform: string; helmet: string; pack: string; camo: string; charm: string; vehicle: string; }
+export interface Look {
+  uniform: string; helmet: string; pack: string; camo: string; charm: string; vehicle: string;
+  cape:string; scarf:string; shoulders:string; gloves:string; boots:string; badge:string; celebration:string;
+}
 export interface DailyState { day: string; prog: number[]; done: boolean[]; }
 export interface CareerData {
   xp: number; classXp: Record<string, number>; medals: Record<string, number>; history: MatchRecord[];
@@ -101,7 +105,7 @@ export function dailyFor(day: string): number[] {
 export type Need = { rank?: number; ach?: string; mastery?: [string, number] };
 export type Cosmetic = { id: string; name: string; need?: Need; colors?: number[] };
 export const COSMETICS: Record<keyof Look, { title: string; items: Cosmetic[] }> = {
-  uniform: { title: 'Uniform', items: [
+  uniform: { title: 'Tunic', items: [
     { id: 'standard', name: 'Standard issue' },
     { id: 'woodland', name: 'Woodland', need: { rank: 1 }, colors: [0x4c5a3a, 0x2f3826] },
     { id: 'arid', name: 'Arid', need: { rank: 2 }, colors: [0xb09a6c, 0x6b5a3c] },
@@ -109,6 +113,48 @@ export const COSMETICS: Record<keyof Look, { title: string; items: Cosmetic[] }>
     { id: 'urban', name: 'Urban grey', need: { rank: 4 }, colors: [0x6c7174, 0x3c4144] },
     { id: 'night', name: 'Night ops', need: { rank: 6 }, colors: [0x2e3438, 0x1d2124] },
   ] },
+  cape: { title:'Cape', items:[
+    {id:'standard',name:'Class cape'},
+    {id:'brook',name:'Kingfisher',colors:[0x226988,0x18324a,0xd5ded5]},
+    {id:'winter',name:'Snowbell',need:{ach:'veteran'},colors:[0xddd4b3,0x886445,0xd6aa42]},
+    {id:'court',name:'Royal procession',need:{ach:'standard'},colors:[0x674092,0x37264d,0xf4c050]}
+  ]},
+  scarf: { title:'Scarf', items:[
+    {id:'standard',name:'Class scarf'},
+    {id:'sage',name:'Sage wool',colors:[0x577748,0xd6c78d]},
+    {id:'indigo',name:'Twilight silk',need:{ach:'first'},colors:[0x3b407f,0xb994c7]},
+    {id:'rose',name:'Rose ribbon',need:{mastery:['medic',1]},colors:[0xbc3a46,0xffedbf]}
+  ]},
+  shoulders: { title:'Shoulders', items:[
+    {id:'standard',name:'Class shoulders'},
+    {id:'copper',name:'Copper scales',colors:[0xa35130]},
+    {id:'steel',name:'Steel pauldrons',need:{rank:2},colors:[0x809299]},
+    {id:'gold',name:'Coronation plate',need:{ach:'officer'},colors:[0xd29a35]}
+  ]},
+  gloves: { title:'Gloves', items:[
+    {id:'standard',name:'Class gloves'},
+    {id:'tan',name:'Honey leather',colors:[0xbb793c,0x905028]},
+    {id:'dark',name:'Blackthorn',need:{rank:1},colors:[0x382d3f,0x271f2e]},
+    {id:'ivory',name:'Parade gloves',need:{ach:'roads'},colors:[0xd9cead,0xac8e67]}
+  ]},
+  boots: { title:'Boots', items:[
+    {id:'standard',name:'Class boots'},
+    {id:'red',name:'Oxblood',colors:[0x832d2c,0x541e20]},
+    {id:'black',name:'Black walnut',need:{rank:1},colors:[0x352a32,0x18161b]},
+    {id:'buckskin',name:'Trail shoes',need:{mastery:['scout',1]},colors:[0xbd8a47,0x88532a]}
+  ]},
+  badge: { title:'Heraldry', items:[
+    {id:'standard',name:'Class clasp'},
+    {id:'star',name:'North Star',colors:[0x274365]},
+    {id:'oak',name:'Old Oak',need:{ach:'builder'},colors:[0x6e2422]},
+    {id:'clover',name:'Wild clover',need:{ach:'medic25'},colors:[0xf9edce]}
+  ]},
+  celebration: { title:'Victory pose', items:[
+    {id:'cheer',name:'Three cheers'},
+    {id:'wave',name:'Royal wave'},
+    {id:'salute',name:'Salute',need:{ach:'first'}},
+    {id:'bow',name:'Court bow',need:{ach:'standard'}}
+  ]},
   helmet: { title: 'Headgear', items: [
     { id: 'standard', name: 'Standard helmet' },
     { id: 'cap', name: 'Field cap', need: { rank: 1 } },
@@ -152,8 +198,9 @@ export const COSMETICS: Record<keyof Look, { title: string; items: Cosmetic[] }>
     { id: 'stripes', name: 'Hazard stripes', need: { ach: 'builder' }, colors: [0x3a3d40, 0xd9b23a, 0x3a3d40] },
   ] },
 };
-export const DEFAULT_LOOK: Look = { uniform: 'standard', helmet: 'standard', pack: 'standard', camo: 'none', charm: 'none', vehicle: 'standard' };
-export function cosmetic(slot: keyof Look, id: string) { return COSMETICS[slot].items.find((c) => c.id === id) ?? COSMETICS[slot].items[0]; }
+export const EXTRA_LOOK = {cape:'standard',scarf:'standard',shoulders:'standard',gloves:'standard',boots:'standard',badge:'standard',celebration:'cheer'};
+export const DEFAULT_LOOK: Look = { uniform: 'standard', helmet: 'standard', pack: 'standard', camo: 'none', charm: 'none', vehicle: 'standard', ...EXTRA_LOOK };
+export function cosmetic(slot: keyof Look, id: string) { return hunterCosmetic(slot,id) ?? COSMETICS[slot].items.find((c) => c.id === id) ?? COSMETICS[slot].items[0]; }
 export function needText(n?: Need) {
   if (!n) return '';
   if (n.rank !== undefined) return `Reach ${RANKS[n.rank][0]}`;

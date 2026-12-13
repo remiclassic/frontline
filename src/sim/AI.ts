@@ -155,10 +155,11 @@ export class AISystem {
         continue;
       }
       if (s.state === 'down') continue;
+      if(!s.vehicle && m.scenario?.journey?.waitingToBoard(s))continue;
       if (s.vehicle) {
         const v = s.vehicle;
         if (v.ai && v.driver === s) this.drive(s, b, v, dt);
-        else if (!(v.ai && v.driver && v.driver.ai) && (p.vehicle !== v || p.state !== 'alive')) m.exitVehicle(s);
+        else if (!(v.ai && v.driver && v.driver.ai) && (p.state !== 'alive' || (p.vehicle !== v && !m.control.onDeck(v)))) m.exitVehicle(s);
         continue;
       }
       b.thinkT -= dt;
@@ -244,7 +245,7 @@ export class AISystem {
         return;
       }
       // a squad under a standing order only rides with a vehicle going the same way
-      if (v.ai && v.driver && v.driver.ai && t < v.ai.wait && v.freeSeat() >= 0 && (!cmd?.orders[s.squad] || v.ai.goal === b.goal) && m.enterVehicle(s, v)) { this.setGoal(b, v.ai.goal); return; }
+      if (v.ai && !v.pickup && v.driver && v.driver.ai && t < v.ai.wait && v.freeSeat() >= 0 && (!cmd?.orders[s.squad] || v.ai.goal === b.goal) && m.enterVehicle(s, v)) { this.setGoal(b, v.ai.goal); return; }
     }
   }
 
@@ -382,6 +383,12 @@ export class AISystem {
     const m = this.m, t = m.time, a = v.ai!;
     v.throttle = 0; v.steerIn = 0;
     if (t < a.wait) return;
+    if (!a.path.length) {
+      const dest = m.objectives[a.goal]?.def ?? v.home;
+      a.path = this.waterPath(v.pos.x, v.pos.z, dest.x, dest.z) ?? [];
+      a.pi = 0;
+      if (!a.path.length) { this.dismount(v, true); return; }
+    }
     if (a.holdT === 0) { a.holdT = t + 150; a.sx = v.pos.x; a.sz = v.pos.z; m.radio(s.team, s, RADIO2.boat); }
     while (a.pi < a.path.length - 2 && Math.hypot(a.path[a.pi] - v.pos.x, a.path[a.pi + 1] - v.pos.z) < 11) a.pi += 2;
     const wx = a.path[a.pi], wz = a.path[a.pi + 1], last = a.pi >= a.path.length - 2;
@@ -694,8 +701,45 @@ export class AISystem {
     job.stage=next?'approach':'return';
   }
 
+  /** Board nearby free AI on arrival. The player always chooses whether to board. */
+  private pickup(s: Soldier, v: Vehicle, a: VehicleAI, dt: number) {
+    const m = this.m, request = v.pickup!, cmd = m.commanders[s.team];
+    const group = m.squadMembers(s.team, request.squad)
+      .filter(q => q.state === 'alive' && !q.vehicle && !q.dragging && !q.climbing &&
+        !q.airborne && !m.tasks.jobs.has(q))
+      .sort((p,q) => p.dist2(v) - q.dist2(v));
+    const hasPassenger = () => v.seats.some(q => q && q !== s && q.squad === request.squad);
+    const target = group.find(q => q.isPlayer) ?? group[0];
+    v.throttle = v.steerIn = 0;
+    if (m.time >= request.deadline || !target || v.freeSeat() < 0 || v.mob < 0.25) {
+      cmd.rideResult(v, hasPassenger());
+      return;
+    }
+    if (!request.departAt && target.dist2(v) > 8**2) {
+      v.braking = false;
+      if (!this.driveTo(v,a,target.pos.x,target.pos.z,dt)) cmd.rideResult(v,hasPassenger());
+      return;
+    }
+    v.braking = true;
+    if (Math.abs(v.speed) > 1) return;
+    if (!request.departAt) {
+      request.departAt = m.time + 12;
+      if (s.team === m.player.team) {
+        m.notice(`${v.spec.name} waiting · 12 s to board`, true);
+        m.addMark(s.team,'note',v.pos.x,v.pos.y + 2,v.pos.z,s.name,'Pickup',12);
+      }
+    }
+    const reserved = group.some(q => q.isPlayer) ? 1 : 0;
+    for (const q of group) {
+      if (!q.ai || q.dist2(v) > 9**2 || v.seats.length - 1 - v.passengers <= reserved) continue;
+      if (m.enterVehicle(q,v)) this.setGoal(q.ai, a.goal);
+    }
+    if (m.time >= request.departAt || v.freeSeat() < 0) cmd.rideResult(v,hasPassenger());
+  }
+
   private drive(s: Soldier, b: AIBrain, v: Vehicle, dt: number) {
     const m = this.m, t = m.time, a = v.ai!;
+    if (v.pickup) { this.pickup(s,v,a,dt); return; }
     // The last wave member must participate on foot. A parked crew cannot
     // capture a zone, so an indefinite vehicle hold would deadlock Survival.
     const stranded=m.survival?.footlessSince;
@@ -907,9 +951,16 @@ export class AISystem {
   crew(s: Soldier, v: Vehicle, goal: number): boolean {
     const m = this.m;
     if (!s.ai || m.tasks.jobs.has(s) || v.occupied || !v.alive || !m.enterVehicle(s, v)) return false;
-    s.ai.goal = goal;
-    v.ai = { wait: m.time + (v.spec.move === 'air' ? 6 : 3), goal, dx: 1e9, dz: 1e9, path: [], pi: 0, repathT: 0, stuckT: 0, sx: v.pos.x, sz: v.pos.z, backT: 0, backDir: 1, fails: 0, scanT: 0, target: null, aimT: 0, burst: 4, pauseT: 0, holdT: 0 };
+    this.resumeDriver(s, v, goal, v.spec.move === 'air' ? 6 : 3);
     return true;
+  }
+  /** Resume in place, including in flight. The old route may start hundreds of metres away. */
+  resumeDriver(s: Soldier, v: Vehicle, goal: number, wait = 0) {
+    if (s !== v.driver || !s.ai) return;
+    s.ai.goal = goal;
+    v.parked = v.braking = false;
+    v.stopUntil = v.throttle = v.steerIn = v.lift = 0;
+    v.ai = { wait: this.m.time + wait, goal, dx: 1e9, dz: 1e9, path: [], pi: 0, repathT: 0, stuckT: 0, sx: v.pos.x, sz: v.pos.z, backT: 0, backDir: 1, fails: 0, scanT: 0, target: null, aimT: 0, burst: 4, pauseT: 0, holdT: 0 };
   }
   setGoal(b: AIBrain, idx: number) {
     const m = this.m;
@@ -1373,8 +1424,11 @@ export class AISystem {
       case AIState.Defend: {
         const hold = b.order === 'hold' && b.state === AIState.Defend;
         const useOrder = (b.order === 'hold' || b.order === 'defend');
-        const cx = useOrder ? b.ox : m.objectives[Math.max(0, b.goal)].def.x, cz = useOrder ? b.oz : m.objectives[Math.max(0, b.goal)].def.z;
-        const rad = useOrder ? (hold ? 0 : 7) : m.objectives[Math.max(0, b.goal)].def.r * 0.6;
+        const objective = m.objectives[Math.max(0, b.goal)];
+        // A follow order can replace a field hold between AI decisions on a map without objectives.
+        if (!useOrder && !objective) { b.thinkT = 0; break; }
+        const cx = useOrder ? b.ox : objective.def.x, cz = useOrder ? b.oz : objective.def.z;
+        const rad = useOrder ? (hold ? 0 : 7) : objective.def.r * 0.6;
         if (t > b.wanderT) {
           b.wanderT = t + rand(4, 10);
           if (hold) { b.wx = b.ox; b.wz = b.oz; }

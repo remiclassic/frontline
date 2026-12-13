@@ -1,8 +1,13 @@
 import { rotate,saveRound, type Rotation } from './core/Rotation';
 import { PhotoMode } from './ui/PhotoMode';
+import { BattleFilm } from './core/BattleFilm';
+import { maritime, pearlSound } from './sim/Journey';
+import { Cinema } from './ui/Cinema';
 import { savedKit } from './core/Kits';
-import { applyReinforcements, resolveTurn, saveRealm, type Expedition } from './core/Realm';
-import { companions } from './core/Companions';
+import { applyReinforcements, resolveTurn, saveRealm, seasonalMap, restoreRegion, type Expedition } from './core/Realm';
+import { SettlementVisit } from './ui/SettlementVisit';
+import { assignCompany, companions, settleCompany } from './core/Companions';
+import { loyalty } from './core/Loyalty';
 import { recordMission } from './core/Operations';
 import { CLASS_CHARACTER } from './render/creatures/Species';
 import { scenarioBattle, checkAgainstMap, type Scenario } from './sim/Scenario';
@@ -53,6 +58,10 @@ import type { Breakable, Pane, Door } from './world/Dynamic';
 import { mulberry32 } from './core/math';
 import { CAMP_MAP } from './warcamp/Settlement';
 import { Warcamp } from './warcamp/Warcamp';
+import { available, hunterLook, loadHunter, type BeastId } from './core/Hunts';
+import { type Commission } from './core/Migration';
+import { HuntSession, huntingGround, type HuntOrder } from './HuntSession';
+import type { HuntTab } from './ui/HuntsUI';
 
 export type GameState = 'loading' | 'menu' | 'deploy' | 'command' | 'playing' | 'paused' | 'results' | 'editor';
 // rAF is throttled or paused in background tabs: race it against a timer so loading still completes.
@@ -69,6 +78,7 @@ function loadBattle(): BattleConfig {
       if(!WEATHER_IDS.includes(b.weather))b.weather=DEFAULT_BATTLE.weather;
       if(typeof b.map!=='string')b.map=DEFAULT_BATTLE.map;
       if(![0,15,30].includes(b.waves??0))b.waves=0;
+      if(!['team','squad','off'].includes(b.switching ?? '')) b.switching = 'team';
       if(!Number.isFinite(b.tickets)||b.tickets<=0)b.tickets=DEFAULT_BATTLE.tickets;
       if(!Number.isFinite(b.minutes)||b.minutes<=0)b.minutes=DEFAULT_BATTLE.minutes;
       // settings saved by 0.4 have no layer or battlegroups; anything unknown falls back to the standard ones
@@ -109,6 +119,12 @@ export class Game {
   vm: ViewModel | null = null;
   state: GameState = 'loading';
   camp?: Warcamp;
+  visit?: SettlementVisit;
+  film?: BattleFilm;
+  cinema?: Cinema;
+  watchFilm(){
+    if(this.state==='results' && this.film && !this.cinema)this.cinema=new Cinema(this,this.film);
+  }
   private useCamp = false;
   get returnsToCamp() { return this.useCamp; }
   choice = { team: 0, cls: 'rifleman' as ClassId, spawn: 'hq' };
@@ -263,8 +279,10 @@ export class Game {
   private *mapSteps(id: string, def: MapDef | null, swapped: boolean): Generator<[number, string]> {
     def = def ?? this.resolveMap(id);
     if (!def) { id = 'valley'; def = MAPS.valley; }
+    if (this.expedition && id === this.active.map) def = seasonalMap(def, this.expedition);
+    if(id==='coast' && maritime(this.scenario) && this.active.map===id) def=pearlSound(def);
     // headquarters are dressed in their faction's colours, so a new pairing rebuilds the battlefield too
-    if (id === this.mapId && swapped === this.mapSwapped && factionKey() === this.mapFactions && !id.startsWith('custom:') && id !== 'editor') return;
+    if (def === MAP && id === this.mapId && swapped === this.mapSwapped && factionKey() === this.mapFactions && !id.startsWith('custom:') && id !== 'editor') return;
     this.mapSwapped = swapped;
     this.mapFactions = factionKey();
     const t0 = performance.now();
@@ -415,6 +433,7 @@ export class Game {
   private endBench() {
     const b = this.bench!, m = this.match!, i = this.gr.renderer.info;
     this.bench = null;
+    this.simRng = null;
     this.benchResult = b.result({ map: this.mapId, teamSize: this.active.teamSize, quality: this.settings.data.quality, backend: this.gr.backend, resolution: `${this.canvas.width}x${this.canvas.height}`, geometries: i.memory.geometries, textures: i.memory.textures, loadMs: Math.round(this.loadMs), kills: m.soldiers.reduce((a, s) => a + s.kills, 0) }, this.gr.gpuTiming ? this.gr.gpuSamples : null);
     this.quit();
     if (this.suite) { this.suite.runs.push(this.benchResult); this.nextSuiteRun(); return; }
@@ -694,9 +713,25 @@ export class Game {
   }
   expedition:Expedition|null=null;
   private dialogue?:FieldDialogue;
+  private huntSession?:HuntSession;
+  private huntOrder?:HuntOrder;
+  private beforeHunt?:Game['choice'];
+  openHunts(tab:HuntTab='contracts',commission?:Commission,id?:BeastId) {
+    if(this.state!=='menu')return;
+    this.ui.hunts.open(this,tab,commission,id);
+  }
+  startHunt(id:BeastId,commission?:Commission) {
+    if(this.state!=='menu'&&this.state!=='results'||!available(loadHunter(),id))return;
+    this.ui.closeModal();
+    this.beforeHunt??={...this.choice};
+    this.choice={team:0,cls:this.choice.cls,spawn:'hq'};
+    this.autoDeploy=true;
+    this.startMatch(false,false,huntingGround(id),null,null,null,{id,commission});
+  }
   realmSaved=false;
-  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null) {
+  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null,hunt?:HuntOrder) {
     this.leaveCamp();
+    this.huntOrder=hunt;
     this.rotation=rotation;
     this.expedition=expedition;
     this.realmSaved=false;
@@ -721,8 +756,8 @@ export class Game {
       if (def) {
         const l = pickLayer(def, this.active.layer, this.active.mode);
         this.active.layer = l.id; swap = !!l.swap;
-        if (l.time) this.active.time = l.time;
-        if (l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
+        if (!expedition && !hunt && l.time) this.active.time = l.time;
+        if (!expedition && !hunt && l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
       }
     }
     const go = async (staged: boolean) => {
@@ -731,14 +766,18 @@ export class Game {
       this.state = 'deploy';
       this.ui.screen('deploy');
       this.ui.hud(false);
-      if (this.autoDeploy) { this.autoDeploy = false; this.deploy(); if (this.training && this.pendingDrill) { const d = this.pendingDrill; this.pendingDrill = ''; this.beginDrill(drillById(d)); } if (!this.training && !this.input.windowed && (this.state as string) === 'playing') this.ui.toast('Quick Play', 'Follow the objective markers. Esc pauses.', 'f'); }
+      if (this.autoDeploy) { this.autoDeploy = false; this.deploy(); if (this.training && this.pendingDrill) { const d = this.pendingDrill; this.pendingDrill = ''; this.beginDrill(drillById(d)); } if (!hunt && !this.training && !this.input.windowed && (this.state as string) === 'playing') this.ui.toast('Quick Play', 'Follow the objective markers. Esc pauses.', 'f'); }
     };
     // switching battlefield takes a moment: show the loading screen for one frame first
-    if ((want !== this.mapId || swap !== this.mapSwapped || factionKey() !== this.mapFactions) && !this.input.fakeLock) { this.state = 'loading'; this.ui.busy('Preparing ' + (this.resolveMap(want)?.name ?? 'battlefield')); setTimeout(() => void go(true), 40); }
+    if ((expedition || want !== this.mapId || swap !== this.mapSwapped || factionKey() !== this.mapFactions) && !this.input.fakeLock) { this.state = 'loading'; this.ui.busy('Preparing ' + (this.resolveMap(want)?.name ?? 'battlefield')); setTimeout(() => void go(true), 40); }
     else void go(false);
   }
 
   private disposeMatch() {
+    this.huntSession?.view.dispose();
+    this.huntSession=undefined;
+    this.cinema?.close();
+    this.film=undefined;
     this.dialogue=undefined;
     if (this.match) {
       this.ui.unbindMatch();
@@ -752,20 +791,24 @@ export class Game {
 
   private createMatch() {
     this.disposeMatch();
-    const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario }, this.world.vehicleSpawns, this.world.dyn);
+    const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario, hunt:this.huntOrder?.id }, this.world.vehicleSpawns, this.world.dyn);
     if(this.expedition){
       const e=this.expedition;
       applyReinforcements(m,e);
+      restoreRegion(m,e);
       if(this.settings.data.companions) companions(m,'realm-'+e.realm.id,e.realm.turn);
     }
     if (this.operation && this.settings.data.companions) {
       m.battle.morale=true;
       companions(m,this.operation.op,this.operation.mission);
     }
+    if (this.settings.data.companions && !this.testing && !this.training && !this.simRng) assignCompany(m);
     this.applyEnv(this.training ? 'afternoon' : this.active.time, this.training ? 'clear' : this.active.weather);
     this.match = m;
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
-    this.views = new EntityViews(this.gr.scene, m, this.world.flags, this.career.data.look);
+    const look=hunterLook(this.career.data.look);
+    this.views = new EntityViews(this.gr.scene, m, this.world.flags, look);
+    if(m.hunt&&this.huntOrder)this.huntSession=new HuntSession(this,m,this.huntOrder);
     this.dynProps?.sync();
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
     m.ev.on('chart',()=>{ if (!this.ui.mapOpen) this.toggleMap(); });
@@ -798,20 +841,31 @@ export class Game {
       else this.ui.toast('Objective missed', e.event.title, 'e');
     });
     this.dialogue=this.settings.data.companions?new FieldDialogue(m):undefined;
-    this.vm = new ViewModel(this.gr.camera, this.choice.team, this.career.data.look, this.settings);
+    this.vm = new ViewModel(this.gr.camera, this.choice.team, look, this.settings);
     this.gr.viewmodel = this.vm;
     this.vm.bind(m);
     this.effects.bind(m);
     this.effects.playerMuzzle = (o) => (this.vm ? this.vm.muzzleWorld(o) : false);
     this.ui.bindMatch(m);
+    if(!m.hunt&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
     this.bindAudio(m);
     this.deathT = 0; this.endT = 0;
     m.ev.on('dead', (e: { target: Soldier }) => { if (e.target.isPlayer) this.deathT = 1.6; });
-    m.ev.on('matchEnd', () => { this.endT = 3; this.ui.toast('Match over', m.winner === m.player.team ? 'Victory' : m.winner < 0 ? 'Draw' : 'Defeat', m.winner === m.player.team ? 'f' : 'e'); this.audio.matchEnd(m.winner === m.player.team); });
+    m.ev.on('matchEnd', () => {
+      const won=m.winner===m.player.team;
+      this.endT=m.hunt?1.5:3;
+      if(m.hunt)this.ui.toast('Beast Hunt', won?'Harvest secured':'Time expired',won?'f':'e');
+      else this.ui.toast('Match over', won?'Victory':m.winner<0?'Draw':'Defeat',won?'f':'e');
+      this.audio.matchEnd(won);
+    });
   }
 
+  get teamLocked() {
+    return !!(this.huntOrder || this.expedition || this.operation || this.match?.player.spawnCount ||
+      this.match?.scenario?.journey || this.scenario && loyalty.includes(this.scenario));
+  }
   setTeam(t: number) {
-    if (this.expedition || !this.match || this.match.player.spawnCount > 0 || t === this.choice.team) return;
+    if (this.teamLocked || !this.match || t === this.choice.team) return;
     this.choice.team = t;
     this.choice.spawn = 'hq';
     this.createMatch();
@@ -942,11 +996,13 @@ export class Game {
     this.applyEnv(MAP.weather.time, MAP.weather.default);
     this.returnHome();
   }
-  private leaveCamp() {
+  leaveCamp() {
+    this.visit?.dispose();
+    this.visit = undefined;
     this.camp?.dispose();
     this.camp = undefined;
   }
-  private returnHome() {
+  returnHome() {
     this.state = 'menu';
     if (!this.useCamp || this.suite?.queue.length) {
       this.ui.screen('menu');
@@ -971,8 +1027,12 @@ export class Game {
 
   quit() {
     this.closePhoto();
+    if(this.beforeHunt)this.choice=this.beforeHunt;
+    this.beforeHunt=this.huntOrder=undefined;
     this.rotation=null;
     this.expedition=null;
+    this.scenario=null;
+    this.operation=null;
     if (this.testing && this.editor) {
       this.spectate = false; this.specTarget = null;
       this.ui.setSpectate(false);
@@ -990,14 +1050,19 @@ export class Game {
     this.ui.clickHint(false);
     this.returnHome();
   }
-  restart() { this.ui.setSpectate(false); if (this.testing) this.playtest(this.testing, this.testMode); else { const op = this.operation; this.startMatch(this.training, this.custom, this.preset, this.scenario,this.expedition,this.rotation); this.operation = op; } }
+  restart() {
+    if(this.huntOrder)return this.startHunt(this.huntOrder.id,this.huntSession?.report?.won?undefined:this.huntOrder.commission);
+    this.ui.setSpectate(false);
+    if(this.testing)this.playtest(this.testing,this.testMode);
+    else { const op = this.operation; this.startMatch(this.training, this.custom, this.preset, this.scenario,this.expedition,this.rotation); this.operation = op; }
+  }
   /** Play a scenario. Its settings come from the scenario, not from Custom Battle. */
   startScenario(sc: Scenario, operation: { op: string; mission: number } | null = null) {
     const issues = checkAgainstMap(sc, (this.resolveMap(sc.map)?.objectives ?? []).map((o) => o.id));
     if (!this.resolveMap(sc.map)) { this.ui.note('This scenario needs a battlefield that is not available here'); return false; }
     if (issues.length) this.ui.note(issues[0]);
-    this.startMatch(false, false, scenarioBattle(sc), sc);
     this.operation = operation;
+    this.startMatch(false, false, scenarioBattle(sc), sc);
     return true;
   }
 
@@ -1009,27 +1074,65 @@ export class Game {
     return this.elev;
   }
 
-  /** Leave the field for the command post. The battle keeps running; the player gives orders from the map. */
-  enterCommand() {
+  /** Tactical pause leaves the body on the battlefield. The traditional
+   * command post withdraws it and returns to deployment afterwards. */
+  enterCommand(tactical = false) {
     const m = this.match;
-    if (!m || m.over || m.opts.training || (this.state !== 'deploy' && this.state !== 'playing')) return;
-    const err = m.withdraw(m.player);
-    if (err) { this.ui.note(err); this.audio.deny(); return; }
+    if (!m || m.hunt || m.over || m.opts.training || this.bench || this.ui.modalOpen || this.still ||
+        (this.state !== 'deploy' && this.state !== 'playing' && !(tactical && this.state === 'paused'))) return;
+    if (tactical) {
+      if (!m.player.spawnCount) return;
+      m.control.tactical = true;
+      m.control.speed = 0;
+      this.ui.setPause(false);
+    } else {
+      const err = m.withdraw(m.player);
+      if (err) { this.ui.note(err); this.audio.deny(); return; }
+    }
     this.deathT = 0;
     if (this.ui.mapOpen) this.ui.setMap(false);
+    this.ui.setScoreboard(false);
+    this.ui.setRadial(false);
     this.setSpectate(false);
+    this.ui.command.selSquad = m.player.squad;
     this.state = 'command';
     this.ui.hud(false); this.ui.clickHint(false);
     this.ui.screen('command');
     this.input.unlock();
   }
-  /** Back to the deployment screen: the planner takes the squads again and the player picks a spawn. */
+  /** In-place handover from the roster or the ally currently in the spectator camera. */
+  assume(s: Soldier | null) {
+    const m = this.match;
+    if (!s || !m || this.bench || this.ui.modalOpen ||
+        !(this.state === 'command' || this.state === 'deploy' && this.spectate)) return;
+    const reason = m.control.take(s);
+    if (reason) { this.ui.note(reason); this.audio.deny(); return; }
+    this.choice.cls = s.cls;
+    this.ui.command.selSquad = s.squad;
+    this.setSpectate(false);
+    this.specTarget = null;
+    this.returnToBody(m);
+    this.ui.toast(s.name, `${CLASSES[s.cls].name} · ${s.vehicle?.spec.name ?? m.squadName(s.team, s.squad)}`, 'f');
+  }
+  private returnToBody(m: Match) {
+    this.deathT = 0;
+    m.control.close();
+    this.state = 'playing';
+    this.ui.screen('none');
+    this.ui.hud(true);
+    this.input.endFrame();
+    this.input.buttons.fill(false);
+    this.lock();
+  }
   exitCommand() {
     const m = this.match;
     if (!m || this.state !== 'command') return;
+    if (m.control.tactical && m.player.state !== 'dead') { this.returnToBody(m); return; }
+    m.control.close();
     m.setCommanding(false);
     this.state = 'deploy';
     this.ui.screen('deploy');
+    if (!Number.isFinite(m.player.respawnT)) this.setSpectate(true);
   }
 
   private toggleMap() {
@@ -1081,6 +1184,8 @@ export class Game {
     };
     inp.onKey = (code) => {
       if(this.still){if(code==='Escape')this.closePhoto();return;}
+      if(this.cinema){this.cinema.key(code);return;}
+      if(this.visit){this.visit.key(code);return;}
       if (this.camp && this.state === 'menu' && this.camp.key(code)) return;
       if (this.ui.packInput(code)) return;
       if (code === 'Backspace' && this.state === 'playing' && this.match?.player.state === 'alive') {
@@ -1088,12 +1193,19 @@ export class Game {
       }
       if (code === 'Escape') {
         if (this.ui.modalOpen) this.ui.closeModal();
-        else if (this.state === 'command') {this.ui.command.watch.close();this.ui.command.closeMenu();}
+        else if (this.state === 'command') {
+          if (this.ui.command.hasOverlay) { this.ui.command.watch.close(); this.ui.command.closeMenu(); }
+          else this.exitCommand();
+        }
         else if (this.ui.mapOpen) this.toggleMap();
         else if (this.state === 'paused') this.resume();
         else if (this.spectate) this.setSpectate(false);
         else if (this.state === 'playing' && (inp.fakeLock || inp.windowed || this.touch)) this.pause();
       } else if (code === 'KeyM') this.toggleMap();
+      else if ((code === 'Backquote' || code === 'KeyP') && !this.ui.modalOpen) {
+        if (this.state === 'command') this.exitCommand();
+        else this.enterCommand(true);
+      }
       else if (code === 'KeyO' && this.state === 'playing' && !this.ui.modalOpen) this.enterCommand();
       else if (code === 'KeyO' && this.state === 'command' && !this.ui.modalOpen && !(document.activeElement instanceof HTMLInputElement)) this.exitCommand();
       else if (this.training && this.state === 'playing' && code === 'PageDown') this.drillStep(1);
@@ -1181,13 +1293,16 @@ export class Game {
     this.last = now;
     const f0 = performance.now();
     let simMs = 0, viewMs = 0;
-    const dt = this.bench ? 1 / 60 : Math.min(raw, 0.05);
+    const baseDt = this.bench ? 1 / 60 : Math.min(raw, 0.05);
+    const dt = this.state === 'command' && this.match ? this.match.control.step(baseDt) : baseDt;
     const m = this.match, inp = this.input, ui = this.ui;
     inp.pollPad(raw);
     this.touch?.update();
     let engine = false, vspeed = 0;
 
-    if (this.state === 'menu' && this.camp) {
+    if (this.cinema) this.cinema.update(raw);
+    else if (this.visit) this.visit.tick(dt);
+    else if (this.state === 'menu' && this.camp) {
       this.camp.tick(dt);
       const vehicle=this.camp.motor.vehicle;
       if(vehicle){engine=true;vspeed=vehicle.speed}
@@ -1197,7 +1312,10 @@ export class Game {
       this.editor.update(raw);
     } else if (this.state === 'command' && m) {
       const s0 = performance.now();
-      m.update(dt);
+      if (dt > 0) {
+        m.update(dt);
+        if (m.control.tactical && m.player.state !== 'dead') inp.withoutControls(() => this.pc?.update(dt));
+      }
       simMs = performance.now() - s0;
       this.ui.command.update(raw);
       if(!this.ui.command.watch.update())this.setMenuCamera(dt, 0, 0, 150, 120);
@@ -1208,7 +1326,7 @@ export class Game {
       m.update(dt);
       Math.random = sys;
       simMs = performance.now() - s0;
-      const pts = m.spawnPoints(m.player.team);
+      const pts = m.spawnPoints(m.player.team,true);
       const sp = pts.find((q) => q.key === this.choice.spawn) ?? pts[0];
       if (this.spectate) this.updateSpectate(dt);
       else this.setMenuCamera(dt, sp.x, sp.z, 62, 40);
@@ -1256,6 +1374,7 @@ export class Game {
     }
     if (this.state === 'deploy' && m && this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.finishMatch(m); }
 
+    if(this.film && m && this.state!=='results')this.film.record(this.hour,this.wx);
     const cam = this.gr.camera;
     if (this.photo && m && import.meta.env.DEV) {
       const P = this.photo, t = m.soldiers.find((q) => q.id === P.id);
@@ -1275,13 +1394,14 @@ export class Game {
     }
     if (this.state !== 'paused') {
       const v0 = performance.now();
-      if (m && this.views) { this.views.update(dt, cam); const b = this.pc?.build; this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err); }
+      if (m && this.views && !this.cinema) { this.views.update(dt, cam); const b = this.pc?.build; this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err); }
       viewMs = performance.now() - v0;
-      this.dynProps?.update(dt);
+      if(!this.cinema)this.dynProps?.update(dt);
+      if(m?.hunt)this.huntSession?.view.update(m.over?0:dt);
       this.access.update(raw, m, this.state === 'playing');
       if (m && this.vm && this.pc) { this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox'); this.vm.update(dt, this.pc, m); }
       if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody)) this.vm.root.visible = false;
-      this.effects.update(dt, cam, m);
+      if(!this.cinema)this.effects.update(dt, cam, m);
     }
     if(this.state==='playing'&&this.settings.data.companions)this.dialogue?.update(this.gr.snowing||this.mapId.startsWith('frost'));
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.pc && this.state === 'playing' ? this.pc.yaw : cam.rotation.y);
@@ -1337,6 +1457,7 @@ export class Game {
       (this.settings.data.quality==='high'||this.settings.data.quality==='ultra');
     this.gr.render(glass?this.settings.data.fov:undefined);
     this.still?.export(this.canvas);
+    this.cinema?.export(this.canvas);
     this.renderMs = performance.now() - r0;
     this.frameMs = performance.now() - f0;
     this.cpuAvg += (this.frameMs - this.cpuAvg) * 0.05;
@@ -1351,14 +1472,24 @@ export class Game {
   private finishMatch(m: Match) {
     if(this.settled.has(m))return;
     this.settled.add(m);
+    if(m.hunt&&this.huntSession?.report){
+      this.state='results';
+      this.input.unlock();
+      this.ui.setMap(false);
+      this.ui.hud(false);
+      this.ui.clickHint(false);
+      this.ui.screen('none');
+      this.ui.hunts.results(this,this.huntSession.report);
+      return;
+    }
     if(this.rotation)saveRound(this.rotation,true);
     if(this.expedition){
       const e=this.expedition;
-      this.realmSaved=saveRealm(e.slot,resolveTurn(e,m.winner===e.team?1:m.winner<0?0:-1),e.realm);
+      this.realmSaved=saveRealm(e.slot,resolveTurn(e,m.winner===e.team?1:m.winner<0?0:-1,m),e.realm);
       if(this.realmSaved&&this.settings.data.companions) companions(m,'realm-'+e.realm.id,e.realm.turn,true);
     }
     const accepted=!this.testing&&(!this.expedition||this.realmSaved);
-    const p = m.player, st = this.settings.stats;
+    const p = m.playerSummary(), st = this.settings.stats;
     if (accepted) {
       st.matches++;
       if (m.winner === p.team) st.wins++; else if (m.winner >= 0) st.losses++;
@@ -1381,6 +1512,7 @@ export class Game {
       const prog = recordMission(o.op, o.mission, { outcome: m.winner === pt ? 'win' : m.winner < 0 ? 'draw' : 'loss', score: Math.round(p.score), kills: p.kills, tickets: Math.ceil(Math.max(0, m.tickets[pt])), reason: m.endReason || '', ...(m.scenario ? { goals: m.scenario.tally(pt)[0], optional: m.scenario.tally(pt)[1] } : {}) });
       this.ui.ops.last = { op: o.op, mission: o.mission, p: prog };
     }
+    if (earned) settleCompany(m);
     this.spectate = false;
     this.ui.setSpectate(false);
     this.state = 'results';

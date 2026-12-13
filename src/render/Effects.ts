@@ -74,6 +74,25 @@ export class Effects {
     scene.add(this.pm, this.tm, this.dm, this.bm, this.muzzleLight, this.boomLight);
   }
 
+  clearFilm(){
+    this.alive.fill(0);this.tAlive.fill(0);
+    this.playerShot=null;
+    this.boomLight.intensity=this.muzzleLight.intensity=0;
+    for(const mesh of [this.tm,this.pm,this.bm,this.dm]){
+      for(let i=0;i<mesh.count;i++)mesh.setMatrixAt(i,ZERO);
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+  }
+  cue(e:import('../core/BattleFilm').FilmCue){
+    if(e.kind==='burst')this.explosion(e.x,e.y,e.z,e.radius);
+    else if(e.kind==='flash'){
+      this.tracer(e.x,e.y,e.z,e.ex,e.ey,e.ez,e.wide?.09:.03);
+      this.spawn(e.x,e.y,e.z,0,0,0,.08,e.wide?1.4:.38,.1,0xffea9f,0xffbb61,0,0,3);
+    }else for(let i=0;i<this.n(8);i++){
+      this.spawn(e.x+rnd(1),e.y-.7,e.z+rnd(1),rnd(2),1,rnd(2),3,1.3,5,0xe4e6e3,0xbfc3c1,-.1,1.2);
+    }
+  }
+
   bind(m: Match) {
     this.playerShot = null;
     this.terrainH = (x, z) => m.terrain.heightAt(x, z);
@@ -263,7 +282,7 @@ export class Effects {
         .34,.055,.115,0xe6f2f4,0x9fc4cc,8,1);
   }
 
-  update(dt: number, cam: THREE.Camera, m: Match | null) {
+  update(dt: number, cam: THREE.Camera, m: Match | null, fleet=m?.vehicles) {
     this.cam.copy(cam.position);
     if (this.playerShot) {
       if (m?.player === this.playerShot.s) this.onShot(this.playerShot);
@@ -305,7 +324,7 @@ export class Effects {
           this.spawn(c.x + Math.cos(a) * rr, c.y - 1.2 + Math.random() * 2.6, c.z + Math.sin(a) * rr, rnd(0.5) + 0.3, 0.25 + Math.random() * 0.4, rnd(0.5), 2.6, 3.2 * k, 6.5 * k, 0xe4e6e3, 0xbfc3c1, -0.05, 0.6);
         }
       }
-      if (m) for (const v of m.vehicles) {
+      if (fleet) for (const v of fleet) {
         if (this.far(v.pos.x, v.pos.z, 200)) continue;
         if (!v.alive || v.hp < v.spec.hp * 0.35) this.spawn(v.pos.x + rnd(0.6), v.pos.y + 1.6, v.pos.z + rnd(0.6), rnd(0.4) + 0.8, 2.2, rnd(0.4), 2.6, 0.6, 2.8, 0x2b2927, 0x6c6965, -0.2, 0.4);
         if (!v.alive && Math.random() < 0.5) this.spawn(v.pos.x + rnd(0.9), v.pos.y + 1.2, v.pos.z + rnd(0.9), 0, 1.5, 0, 0.5, 0.7, 0.2, 0xffb040, 0xd8401c, -1, 0, 2.4);

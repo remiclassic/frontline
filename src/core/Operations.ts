@@ -115,7 +115,8 @@ const lantern:Operation={
       ],{map:'oakheart',mode:'siege',time:'night',minutes:12,vehicles:null,owners:{}})}
   ]
 };
-export const OPERATIONS: Operation[] = [...CAMPAIGNS, ...EARLY_OPERATIONS,lantern];
+import { LEGENDS } from './Legends';
+export const OPERATIONS: Operation[] = [...CAMPAIGNS, ...EARLY_OPERATIONS,lantern,...LEGENDS];
 
 export interface OpRecord { mission: number; title: string; outcome: 'win' | 'loss' | 'draw'; score: number; kills: number; tickets: number; reason: string; goals?: [number, number]; optional?: [number, number]; }
 export interface OpProgress { cur: number; history: OpRecord[]; reserves: number; supplies: number; done: boolean; }

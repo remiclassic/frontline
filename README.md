@@ -8,12 +8,56 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 ## The Golden Crown Warcamp
 
 Run `npm run dev` and open [play.html](play.html). Walk with **WASD** and turn with the mouse or arrow keys.
-Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 30 residents.
+Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 38 residents.
 Look for Lieutenant Reed by the gate to begin the optional Crown Courier errand.
 Use **M** for the map, **Q** for shortcuts and Photo mode, **V** to change view, **F2** to hide the HUD and **P** to deploy.
 On a controller, press **Y** to interact. On touchscreens, tap a resident or use the on-screen controls.
 
-[Gameplay captures and verification](docs/warcamp/README.md)
+### Coming home
+
+Open **My company** with **J**. Recruit any of seven companions for free and choose the two you want on duty.
+Talk to them, choose their kit and clasp, and fight together. A shared battle and 10 bond unlock a personal
+mission. Visit the Hall of keepsakes to see honours and recent outings. After a win, invite everyone to supper.
+Spend crowns to expand the barracks, improve the quartermaster and hearth, or open the fishing club at the
+Engineers’ Yard. The Tailor, Armory and Motor Pool handle clothing, equipment finishes and vehicle paint.
+
+The company follows your career across kingdoms. A fixed-role mission or a small squad can have fewer
+compatible seats than your duty roll. Use **Put first** to give a companion priority.
+Browser storage holds your progress. Use **About & saves** to make a backup.
+
+### Beasts of the Wild
+
+Choose **Beast Hunts** in the Warcamp or visit Warden Lark at the Huntsmaster’s Lodge.
+Start with Thornback in Green Valley. Approach the fallen beast and use **E** to harvest.
+Hunter Mastery opens Frostfang and Stonemaw, and the Blacksmith can turn each harvest into a wearable set.
+The [hunt guide](docs/hunts/README.md) includes gameplay captures, controls, field research and campaign rewards.
+
+### Playing a battle
+
+- Press **P** in the field for tactical pause. The backtick key also opens it and can be rebound.
+  Choose a squad, use **Queue** for successive destinations or **Ride** for a pickup.
+  Choose pause, ¼×, ½× or normal speed. **Resume** takes you back to your soldier.
+- Use **Play** beside an eligible ally to take over on foot or in a vehicle. The AI takes your previous place.
+  You can also switch while down or spectating. Custom battles can restrict the choice to your squad or disable it.
+- Choose **Watch 3D replay** in Results to follow a character or vehicle, orbit, skip to a highlight or scrub the timeline.
+  Drag to look around, scroll to zoom and use **WASD** with **Q/E** in free camera. **H** hides the controls.
+  **Save PNG** exports the view. The replay stays in memory until you leave the battle and samples older footage
+  less frequently in long matches. **Watch map replay** gives the original tactical overview.
+
+### Campaigns
+
+- **Legendary Operations → Tidewatch · The Pearl Sound** starts aboard a floating headquarters.
+  Walk forward to the ferry and press **E**. Sail east with **W** and hold **Space** at the gold buoy for five seconds.
+  Press **E** to step out, move right onto the pier and follow the tunnel to Pearl Fort.
+  In the second mission **Space** lifts the airship, **Ctrl** descends and **E** at altitude
+  switches between the observation deck and the helm.
+- **Legendary Operations → The King’s Return** has six chapters. The outcome of the train delivery determines
+  whether you supply a village in winter or take the ferry across the river. The paths meet at Frostwatch.
+- **Grand Campaign** offers seeded kingdoms and difficulty settings. Each resolved turn advances the season.
+  Visit **Settlements** for reconstruction, trade links, upgrades and peaceful market visits.
+  Check **Frontier** for contracts and **Journal** for the 27 collectible pages.
+
+[Gameplay captures](docs/return-to-camp/README.md) · [Warcamp guide](docs/warcamp/README.md) · [Grand Campaign guide](docs/CAMPAIGN_SYSTEM.md)
 
 ## Woodland Realms environments
 

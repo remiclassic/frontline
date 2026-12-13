@@ -68,10 +68,10 @@ export function sleeve(a: GeoAcc,id: CharacterId,k:Kit) {
 
 /** A bracer tapering into a turned cuff and a curved fist, with the knuckle
  * line set on the hand target of the two-bone solver. */
-export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit) {
-  const p=CUT[id], [flare,wrist,width]=p.glove, len=FIGURE[id].fore;
+export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[]) {
+  const p=dye?{...CUT[id],palm:dye[0],leather:dye[1]}:CUT[id], [flare,wrist,width]=p.glove, len=FIGURE[id].fore;
   const heavy=id==='beaver'||id==='badger', wrap=id==='rabbit', light=id==='squirrel';
-  const bracer=wrap?0xf2d6ac:id==='badger'?0x8b5632:id==='beaver'?iron:id==='owl'?0x7b5635:p.leather;
+  const bracer=dye?.[1]??(wrap?0xf2d6ac:id==='badger'?0x8b5632:id==='beaver'?iron:id==='owl'?0x7b5635:p.leather);
   const band=wrap?0xaa4234:light?k.crimson:id==='beaver'?0xcf873a:id==='owl'?0xd1a361:0x94552a;
   const at=(d:number,w:number,tilt=0)=>ring('y',[0,-len*d,0],w,w*.945,8,{lift:(_,t)=>tilt*Math.cos(t)});
   const form=[at(-.012,flare*.77),at(.192,flare,-.014),at(.773,wrist)];
@@ -126,8 +126,8 @@ export function breeches(a:GeoAcc,id:CharacterId,k:Kit) {
   }
 }
 
-export function greave(a:GeoAcc,id:CharacterId,k:Kit) {
-  const p=CUT[id], len=FIGURE[id].shin, [calf,heel]=p.boot;
+export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[]) {
+  const p=dye?{...CUT[id],leather:dye[0]}:CUT[id], len=FIGURE[id].shin, [calf,heel]=p.boot;
   const heavy=id==='badger'||id==='beaver', talon=id==='owl', wrap=id==='rabbit';
   const high=id==='fox'||id==='stag', gaiter=id==='otter'||id==='squirrel';
   const shaft=(t:number,r:number,slant=0)=>ring('y',[0,-t*len,.012],r,r*1.032,8,{lift:(_,q)=>slant*Math.cos(q)});
@@ -137,7 +137,7 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit) {
   const upper=[calfTop,shaft(.699,heel*.853),shaft(.932,heel*.84)];
   if(fine())upper.splice(1,0,shaft((rim+.65)*.5,calf*.99,.016));
   loft(a,upper,(_,n)=>n.z>.48?shade(p.leather,.7):p.leather);
-  const cuff=wrap?linen:gaiter?k.leatherL:heavy?0x733e27:0x965226;
+  const cuff=dye?.[1]??(wrap?linen:gaiter?k.leatherL:heavy?0x733e27:0x965226);
   loft(a,[shaft(rim-.031,calf*1.134,.018),shaft(rim+.089,calf*1.057,.018)],cuff);
   if(fine()){
     const y=.704;
@@ -185,8 +185,8 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit) {
 
 /** The ankle rotates independently of the greave. Its origin projects to
  * the heel, with the entire weight-bearing surface on the local Y=0 plane. */
-export function boot(a:GeoAcc,id:CharacterId) {
-  const p=CUT[id], [,,toe,reach]=p.boot, heel=p.boot[1];
+export function boot(a:GeoAcc,id:CharacterId,dye?:number[]) {
+  const p=dye?{...CUT[id],leather:dye[0]}:CUT[id], [,,toe,reach]=p.boot, heel=p.boot[1];
   const heavy=id==='badger'||id==='beaver', talon=id==='owl';
   const footprint=(y:number,r:number,front:number,arch:number)=> {
     const points=fine()?[[-.58,-1],[.58,-1],[1,-.736],[.91,-.27],[.82,.77],[.58,1.04],[-.58,1.04],[-.82,.77],[-.91,-.27],[-1,-.736]]:

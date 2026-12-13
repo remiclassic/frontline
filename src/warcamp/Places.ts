@@ -19,6 +19,7 @@ export const PLACES = [
   place('workshop','Engineers’ Yard',14,-19,0,'Ash','We keep the roads open. Try a workshop lesson.'),
   place('fire','Hearth Plaza',-8,2,0,'Campfire','Gather round the embers.'),
   place('gate','Crown Gate',4,24,Math.PI,'Lieutenant Reed','Welcome to the Golden Crown. Let me show you around.'),
+  place('lodge','Huntsmaster’s Lodge',17,-15,east,'Warden Lark','Bring back a specimen from each hunt. I’ll put the first of each kind on display.'),
 ];
 export type Place = typeof PLACES[number];
 export const site = (id:string) => PLACES.find(p => p.id === id)!;

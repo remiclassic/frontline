@@ -1,4 +1,7 @@
 import { campfire } from '../core/Companions';
+import { HuntsUI, huntSeal } from './HuntsUI';
+import { HuntHUD, huntPin } from './HuntHUD';
+import { BEASTS } from '../core/Hunts';
 import { classKits, savedKit, saveKit, kitFor } from '../core/Kits';
 import { Highlights } from './Highlights';
 import { playlists } from './Playlists';
@@ -27,7 +30,7 @@ import { loadCustomMaps } from '../world/MapStore';
 import { mapPreview } from './MapPreview';
 import { clamp, angleDiff } from '../core/math';
 import type { SettingsData, Quality } from '../core/Settings';
-import { MAP_HALF, HQ } from '../world/Layout';
+import { MAP_HALF, HQ, MAP } from '../world/Layout';
 import { AI_STATE_NAMES } from '../sim/AI';
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
@@ -100,8 +103,8 @@ const TEMPLATE = `
   <div id="train" class="hidden"></div>
   <div id="note"></div>
 </div>
-<div id="spectate"><div class="sp-top">SPECTATING</div><div class="sp-name" id="specName"></div><div class="sp-sub" id="specSub"></div><div class="sp-acts"><button class="ghost" data-act="spec-prev">◀ PREVIOUS</button><button class="btn primary" data-act="spec-back">DEPLOYMENT</button><button class="ghost" data-act="spec-next">NEXT ▶</button></div><small>CLICK TO CYCLE · <kbd>SPACE</kbd> TO RETURN</small></div>
-<div id="downed"><h2>INCAPACITATED</h2><p id="downMsg"></p><div class="bar"><i id="downBar"></i></div><div class="bar r hidden" id="revWrap"><i id="revBar"></i></div><small>HOLD <kbd>SPACE</kbd> TO GIVE UP AND REDEPLOY</small><div class="bar g"><i id="giveBar"></i></div></div>
+<div id="spectate"><div class="sp-top">SPECTATING</div><div class="sp-name" id="specName"></div><div class="sp-sub" id="specSub"></div><div class="sp-acts"><button class="ghost" data-act="spec-prev">◀ PREVIOUS</button><button class="ghost" data-act="spec-back">DEPLOYMENT</button><button class="btn primary hidden" id="specAssume" data-cmd="spec-assume">TAKE CONTROL</button><button class="ghost" data-act="spec-next">NEXT ▶</button></div><small>CLICK TO CYCLE · <kbd>SPACE</kbd> TO RETURN</small></div>
+<div id="downed"><h2>INCAPACITATED</h2><p id="downMsg"></p><div class="bar"><i id="downBar"></i></div><div class="bar r hidden" id="revWrap"><i id="revBar"></i></div><small>HOLD <kbd>SPACE</kbd> TO GIVE UP AND REDEPLOY</small><div class="bar g"><i id="giveBar"></i></div><small class="hidden" id="downSwitch"></small></div>
 <div id="radial"><div class="ring"></div><div id="radItems"></div><div class="ctr" id="radCtr">SQUAD ORDERS</div><div class="cur" id="radCur"></div></div>
 <div id="scoreboard"></div>
 <div id="clickhint">CLICK TO RESUME CONTROL</div>
@@ -115,6 +118,7 @@ const TEMPLATE = `
       <button class="mtile" data-act="browse">${ICON.catalog}<span><b>BROWSE</b><i>Search and favourites</i></span></button>
       <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Playlists, maps & rules</i></span></button>
       <button class="mtile" data-act="ops">${ICON.campaign}<span><b>CAMPAIGNS</b><i>Kingdoms and missions</i></span></button>
+      <button class="mtile" data-act="hunt-open">${huntSeal}<span><b>BEAST HUNTS</b><i>Contracts and crafting</i></span></button>
       <button class="mtile" data-act="scen">${ICON.scenario}<span><b>SCENARIOS</b><i>Play or share missions</i></span></button>
       <button class="mtile" data-act="training">${ICON.training}<span><b>TRAINING</b><i>Guided drills, no pressure</i></span></button>
       <button class="mtile" data-act="editor">${ICON.editor}<span><b>EDITOR</b><i>Build your own battlefield</i></span></button>
@@ -133,15 +137,18 @@ const TEMPLATE = `
   <div class="dep-body">
     <aside class="panel dep-left"><h3>Faction</h3><div id="factions"></div><h3>Class</h3><button class="ghost" data-act="kits" id="kitOpen">Choose kit</button><div id="classes"></div><div id="classInfo"></div></aside>
     <div class="dep-map"><canvas id="depMap"></canvas><div id="depBrief" class="hidden"></div><div class="map-hint">Select a spawn point on the map or in the list</div></div>
-    <aside class="panel dep-right"><h3>Spawn point</h3><div id="spawns"></div><h3 id="depSquadH">Squad</h3><div id="depSquad"></div><button id="deployBtn" class="deploy-btn" disabled>DEPLOY</button><button class="ghost spec-btn" id="specBtn" data-act="spectate">SPECTATE THE BATTLE</button><button class="ghost spec-btn" id="cmdBtn" data-cmd="enter" title="Run the battle from the map: give every squad, vehicle and supply truck its orders">TAKE COMMAND</button><button class="ghost spec-btn" data-cmd="squads">SQUADS</button></aside>
+    <aside class="panel dep-right"><h3>Spawn point</h3><div id="spawns"></div><h3 id="depSquadH">Squad</h3><div id="depSquad"></div><button id="deployBtn" class="deploy-btn" disabled>DEPLOY</button>
+    <button class="ghost spec-btn hidden" data-cmd="tactical" id="depPlan">TACTICAL PAUSE</button>
+    <button class="ghost spec-btn" id="specBtn" data-act="spectate">SPECTATE THE BATTLE</button><button class="ghost spec-btn" id="cmdBtn" data-cmd="enter" title="Run the battle from the map: give every squad, vehicle and supply truck its orders">TAKE COMMAND</button><button class="ghost spec-btn" data-cmd="squads">SQUADS</button></aside>
   </div>
 </div>
 <div id="mapOverlay" class="screen overlay"><div class="map-wrap"><canvas id="bigMap"></canvas>${mapToolsHTML('big')}</div>
   <aside class="panel map-side"><h3>Tactical map</h3>
+    <button class="ghost wide" data-cmd="tactical">TACTICAL PAUSE</button>
     <div class="lg"><i style="background:#fff"></i>You</div><div class="lg"><i style="background:${COL.squad}"></i>Your squad</div><div class="lg"><i style="background:${COL.friend}"></i>Friendly forces</div><div class="lg"><i style="background:${COL.enemy}"></i>Spotted hostiles</div>
     <p>Click an objective to send your squad there. Friendly objectives are defended, others attacked. Right-click anywhere for more: hold a position, order one fireteam, mark a place or leave a note.</p><p>Mouse wheel zooms, dragging moves the map.</p><p id="mapOrder"></p><p><kbd>M</kbd> or <kbd>ESC</kbd> to close</p></aside></div>
 <div id="pause" class="screen overlay"><div class="panel box"><h2>PAUSED</h2>
-  <button class="btn primary" data-act="resume">RESUME</button><button class="btn" data-act="photo">PHOTO MODE</button><button class="btn" data-act="class">CHANGE CLASS</button><button class="btn" data-act="settings">SETTINGS</button><button class="btn" data-act="howto">HOW TO PLAY</button><button class="btn" data-act="quit">QUIT TO MENU</button></div></div>
+  <button class="btn primary" data-act="resume">RESUME</button><button class="btn" data-cmd="tactical">TACTICAL PAUSE</button><button class="btn" data-act="photo">PHOTO MODE</button><button class="btn" data-act="class">CHANGE CLASS</button><button class="btn" data-act="settings">SETTINGS</button><button class="btn" data-act="howto">HOW TO PLAY</button><button class="btn" data-act="quit">QUIT TO MENU</button></div></div>
 <div id="results" class="screen"></div>
 <div id="modal" class="screen overlay"><div class="panel modal-box" id="modalBox"></div></div>
 `;
@@ -356,10 +363,13 @@ export class UI {
 
   private highlights=new Highlights();
   private realm=new RealmUI();
+  readonly hunts=new HuntsUI();
+  private huntHUD?:HuntHUD;
   private packNote = '';
   private action(act: string, el: HTMLElement) {
     const g = this.game;
     if(act.startsWith('realm'))return this.realm.action(g,act,el.dataset.v??'');
+    if(act.startsWith('hunt-'))return this.hunts.action(g,act,el.dataset.v??'');
     switch (act) {
       case 'pack-back': this.closeModal(); g.resume(); break;
       case 'pack': this.openModal('pack'); break;
@@ -386,6 +396,7 @@ export class UI {
       }
       case 'play': g.quickPlay(); break;
       case 'highlights':if(g.state==='results'&&this.highlights.frames.length)this.openModal('highlights');break;
+      case 'cinema': g.watchFilm();break;
       case 'lists':this.openModal('lists');break;
       case 'rotate':{
         const ramp=($('rotateRamp') as HTMLInputElement).checked,signature=($('rotateGroups') as HTMLInputElement).checked;
@@ -502,6 +513,12 @@ export class UI {
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
     const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
+    if(kind==='hunts'){
+      box.innerHTML=this.hunts.render(g);
+      $('modal').classList.add('show');
+      box.querySelector<HTMLButtonElement>('[data-act="hunt-pick"][aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
     if(kind==='kits'){
       const cls=g.choice.cls,active=savedKit(cls);
       box.innerHTML=head(CLASSES[cls].name+' · Field kits')+
@@ -530,7 +547,7 @@ export class UI {
         <section><h3>Supplies</h3>${supplies.map(([k,n])=>m.parcel(p,k)?button('take','Collect '+n,k):'').join('')}
         ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
         <h3>Signal your squad</h3>${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}</section></div>
-        ${m.squad.filter(s=>s.companion).map(s=>`<p class="prose"><b>${esc(s.name)} · ${s.ai!.trait} · Bond ${s.companion!.bond}/100</b><br>${esc(s.companion!.bio)} · ${s.companion!.missions} missions · ${s.companion!.rescues} rescues · ${s.companion!.banners} captures</p>`).join('')}`;
+        ${m.squad.filter(s=>s.companion).map(s=>`<p class="prose"><b>${esc(s.name)} · ${s.ai?.trait ?? 'You'} · Bond ${s.companion!.bond}/100</b><br>${esc(s.companion!.bio)} · ${s.companion!.missions} missions · ${s.companion!.rescues} rescues · ${s.companion!.banners} captures</p>`).join('')}`;
       $('modal').classList.add('show');
       box.querySelector('button')?.focus({preventScroll:true});
       return;
@@ -595,7 +612,7 @@ export class UI {
         + sl('suppressFx', 'Suppression screen effect', 0, 1, 0.05, pct) + tog('tiredFx', 'Out-of-breath screen effect')
         + sl('hudScale', 'HUD size', 0.8, 1.5, 0.05, pct) + tog('hudLean', 'Lean HUD (hide kill feed and slot strip, smaller map)')
         + `<div class="srow"><label>Colour palette</label><div class="seg">${Object.entries(PALETTES).map(([k, v]) => `<button data-act="pal" data-v="${k}" class="${d.palette === k ? 'on' : ''}">${v.name}</button>`).join('')}</div></div>`
-        + tog('captions', 'Captions for sounds (with direction)') + tog('companions','Recurring companions in operations') + tog('hints', 'Tips while playing') + `<div class="srow"><label>Tips</label><div class="seg"><button data-act="rehint">Show all tips again</button></div></div>`
+        + tog('captions', 'Captions for sounds (with direction)') + tog('companions','Warcamp squad and recurring companions') + tog('hints', 'Tips while playing') + `<div class="srow"><label>Tips</label><div class="seg"><button data-act="rehint">Show all tips again</button></div></div>`
         + `<h3 style="margin-top:14px">This browser</h3><table class="hist">${checkCompat(g.gr.backend).map((c) => `<tr><td>${c.name}</td><td style="color:${c.ok ? 'var(--squad)' : c.need ? 'var(--enemy)' : 'var(--amber)'}">${c.ok ? 'OK' : c.need ? 'MISSING' : 'LIMITED'}</td><td style="color:var(--dim)">${c.note}</td></tr>`).join('')}</table>`
         + `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span style="color:var(--dim);font-size:12px">Renderer: ${g.gr.backend}</span><button class="ghost" data-act="reset">RESET DEFAULTS</button></div>`;
       box.querySelectorAll<HTMLInputElement>('input[type=range]').forEach((inp) => {
@@ -648,7 +665,7 @@ export class UI {
         ['Castle gates and bridges','Follow the active marker. Use the winch prompt at the gate and watch the map for route changes. Only marked structural sections can break.'],
         ['Medical help and recovery','Check the map for assistance requests. Try Haven evacuation, Bison recovery and the Field pack drill to practise transport and sharing.'],
         ['Camera and accessibility','Open the field pack to change shoulder or perspective. Settings adjusts camera shake, head movement and captions. Pause for Photo Mode.'],
-        ['Match rotation and replay','Custom Battle → Playlists rotates maps. Watch Map Replay in results before starting the next match.'],
+        ['Match rotation and replay','Custom Battle → Playlists rotates maps. Results includes a 3D film of the whole battle and a recent map replay. Watch before your next match.'],
         ...MODE_IDS.map(id=>[MODES[id].name,MODES[id].desc]),
         ...DRILLS.filter(d=>d.group==='Vehicles').map(d=>[d.title,d.brief])
       ];
@@ -662,6 +679,7 @@ export class UI {
         <li><b>Rally point:</b> with a squadmate within 20 m and no enemies close, press <kbd>V</kbd> to drop a squad spawn. It lasts eight deployments and is lost if the enemy reaches it.</li>
         <li><b>Outposts:</b> drive the supply truck forward, step out and press <kbd>B</kbd> to build an outpost: a spawn point for the whole team that also resupplies and patches up soldiers. Each deployment uses supplies; bring more with the truck (it reloads at HQ) and press <kbd>B</kbd> again to unload.</li>
         <li>Smoke (<kbd>T</kbd>) blocks AI line of sight for about twenty seconds. Use it to cross open ground or cover a revive.</li>
+        <li><b>Tactical pause</b> · Press <kbd>${K('Backquote')}</kbd> or use the pause menu. Your soldier stays in the field. Pick a squad, switch to a living ally with Play or queue destinations. Soldiers move when you resume. Field orders replace the current route.</li>
         <li>Leading pays: squad captures, squad kills under orders, rally deployments, supply runs and revives all earn career experience.</li>
         <li><b>Movement:</b> go prone for the steadiest aim and the smallest target; lean around corners; jump at a fence, low wall or window sill to vault it. Walk into a ladder to climb. Doors open with the use key, glass breaks when shot, and fences and barrels can be smashed or driven through.</li>
         <li><b>Vehicles:</b> rovers and ATVs are fast, the APC and tank carry cannons, the medical transport heals and revives soldiers around it, the helicopter climbs with Space and descends with Ctrl, and the patrol boat only sails on water.</li>
@@ -689,6 +707,7 @@ export class UI {
       box.innerHTML = head('CUSTOM BATTLE') + '<button class="btn" data-act="lists">PLAYLISTS</button>' + maps + `<p class="bdesc">${MODES[b.mode].desc}</p>`
         + seg('mode', 'Game mode', MODE_IDS.map((m) => [m, MODES[m].name]))
         + this.presetRow(b)
+        + seg('switching', 'Switch soldiers', [['team','Team'],['squad','Squad only'],['off','Off']])
         + lcards + `<h3 class="bh">Sides <small>factions change looks and radio only: every side fights with the same weapons and rules. Battlegroups set what each side brings.</small></h3><div class="sidepick">${sideCol(0)}${vsBar}${sideCol(1)}</div>`
         + seg('teamSize', 'Battle size', TEAM_SIZES.map((n) => [n, `${n} v ${n}${scaleFor(n).experimental ? ' ⚑' : ''}`]))
         + seg('difficulty', 'AI difficulty', DIFFICULTY_IDS.map((d) => [d, DIFFICULTY[d].name]))
@@ -780,6 +799,11 @@ export class UI {
   // ---------------------------------------------------------------- match binding
 
   unbindMatch(){
+    this.toastT=this.noteT=0;
+    $('toast').style.opacity=$('note').style.opacity='0';
+    this.huntHUD?.dispose();
+    this.huntHUD=undefined;
+    this.root.classList.remove('hunting');
     this.command.watch.close();
     this.command.selVehicle=null;
     this.command.closeMenu();
@@ -790,6 +814,8 @@ export class UI {
 
   bindMatch(m: Match) {
     this.highlights.clear();
+    this.root.classList.toggle('hunting',!!m.hunt);
+    if(m.hunt)this.huntHUD=new HuntHUD();
     this.m = m;
     const pt = m.player.team;
     // the interface takes on the player's faction colour for its headers
@@ -803,13 +829,25 @@ export class UI {
     this.objMarks = m.objectives.map((o) => { const el = document.createElement('div'); el.className = 'mk o'; el.innerHTML = `<div class="b"><span>${o.def.id}</span></div><div class="d"></div><div class="tg"></div>`; mk.appendChild(el); return el; });
     this.briefing(m);
     this.solMarks.clear();
-    for (const s of m.teams[pt]) { if (s.isPlayer) continue; const el = document.createElement('div'); el.className = 'mk s'; el.textContent = s.name; mk.appendChild(el); this.solMarks.set(s, el); }
+    for (const s of m.teams[pt]) { const el = document.createElement('div'); el.className = 'mk s'; el.textContent = s.name; mk.appendChild(el); this.solMarks.set(s, el); }
+    for (const btn of document.querySelectorAll<HTMLElement>('[data-cmd="tactical"]')) {
+      btn.classList.toggle('hidden', m.opts.training || btn.id === 'depPlan');
+      btn.textContent = 'TACTICAL PAUSE' + (m.battle.switching === 'off' ? '' : ' · SWITCH');
+    }
+    m.ev.on('control', () => {
+      this.hitT = this.vig = this.slow = this.noteT = 0;
+      for (const d of this.dmgEls) d.t = 0;
+      $('note').style.opacity = '0';
+      $('downed').classList.remove('show');
+      if (!this.game.settings.data.reducedMotion) this.command.transition();
+    });
     this.ordMark = document.createElement('div'); this.ordMark.className = 'mk ord'; mk.appendChild(this.ordMark);
     $('cpips').innerHTML = m.objectives.map((o) => `<div class="cpip">${o.def.id}</div>`).join('');
     this.cpips = Array.from($('cpips').children) as HTMLElement[];
     $('train').classList.toggle('hidden', !m.opts.training);
     const bc = m.battle;
-    $('depMode').textContent = m.opts.training ? 'TRAINING GROUND · NO TICKETS' : `${MODES[bc.mode].name.toUpperCase()} · ${bc.teamSize} V ${bc.teamSize} · ${DIFFICULTY[bc.difficulty].name.toUpperCase()} · ${bc.time.toUpperCase()}, ${bc.weather.toUpperCase()}`;
+    $('depMode').textContent = m.opts.training ? 'TRAINING GROUND · NO TICKETS' : `${MODES[bc.mode].name.toUpperCase()} · ${bc.teamSize} V ${bc.teamSize} · ${DIFFICULTY[bc.difficulty].name.toUpperCase()} · ${bc.time.toUpperCase()}, ${(bc.weather==='rain'&&MAP.weather.precip==='snow'?'SNOW':bc.weather.toUpperCase())}`;
+    if(m.hunt)$('depMode').textContent='BEAST HUNT · '+BEASTS[m.hunt.id].name.toUpperCase();
     this.fxMarks = [];
     for (let i = 0; i < 14; i++) { const el = document.createElement('div'); el.className = 'mk fx'; el.style.display = 'none'; mk.appendChild(el); this.fxMarks.push(el); }
 
@@ -901,6 +939,7 @@ export class UI {
     this.toastT = 3.2;
   }
   note(text: string) {
+    if (this.command?.open) { this.command.note(text); return; }
     const n = $('note');
     n.textContent = text;
     n.style.opacity = '1';
@@ -985,7 +1024,7 @@ export class UI {
   // ---------------------------------------------------------------- results
 
   showResults(m: Match, earned: ReturnType<Career['record']> | null = null) {
-    const p = m.player, pt = p.team, el = $('results');
+    const p = m.playerSummary(), pt = p.team, el = $('results');
     const win = m.winner === pt, draw = m.winner < 0;
     el.className = 'screen show ' + (draw ? '' : win ? 'win' : 'lose');
     const st = (v: string | number, l: string) => `<div class="stat"><b>${v}</b><i>${l}</i></div>`;
@@ -998,16 +1037,19 @@ export class UI {
     }
     el.innerHTML = `<h1>${draw ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT'}</h1><div class="sub">${reason.toUpperCase()} · ${TEAMS[pt].short} ${Math.ceil(m.tickets[pt])} — ${Math.ceil(m.tickets[1 - pt])} ${TEAMS[1 - pt].short} · ${fmtTime(m.time)}</div>
       <div class="statgrid c8">${st(Math.round(p.score), 'Score')}${st(p.kills, 'Kills')}${st(p.deaths, 'Deaths')}${st(kd, 'K / D')}${st(p.revives, 'Revives')}${st(p.captures, 'Captures')}${st(Math.round(p.leadership), 'Leadership')}${st(Math.round(p.logistics), 'Supplies')}</div>${xpHtml}
-      ${this.game.operation||this.game.expedition?'<div class="xp">'+esc(campfire(m))+'</div>':''}
-      ${this.highlights.frames.length?'<button class="ghost" data-act="highlights">WATCH MAP REPLAY</button>':''}
+      ${campfire(m)?'<div class="xp">'+esc(campfire(m))+'</div>':''}
+      <div class="replayActions">
+        ${this.game.film?.length?'<button class="btn" data-act="cinema">WATCH 3D REPLAY</button>':''}
+        ${this.highlights.frames.length?'<button class="ghost" data-act="highlights">WATCH MAP REPLAY</button>':''}
+      </div>
       ${this.ops.resultsBlock(m)}<div class="rsb" id="resSb"></div>
       <div class="acts">${this.game.rotation?'<button class="btn primary" data-act="nextRound">NEXT BATTLE</button>':''}<button class="btn primary" data-act="${this.game.expedition?'realm-return':'again'}">${this.game.expedition?(this.game.realmSaved?'RETURN TO KINGDOM':'UNSAVED · CHECK SLOT'):this.game.operation ? 'REPLAY' : 'PLAY AGAIN'}</button><button class="btn" data-act="menu">${this.game.returnsToCamp?'RETURN TO WARCAMP':'MAIN MENU'}</button></div>`;
-    if (this.game.touch) {
-      const results = $('results'), recap = document.createElement('div');
-      recap.className = 'recap';
-      while (results.children.length > 1) recap.append(results.firstElementChild!);
-      results.prepend(recap);
-    }
+    // Keep navigation reachable even when promotions, campaign outcomes
+    // and the companion debrief all appear at once on a short display.
+    const recap = document.createElement('div');
+    recap.className = 'recap';
+    while (el.children.length > 1) recap.append(el.firstElementChild!);
+    el.prepend(recap);
     this.drawScoreboard($('resSb'), m, 6);
   }
 
@@ -1026,7 +1068,7 @@ export class UI {
   frame(dt: number) {
     const g = this.game, m = this.m;
     if(m&&g.state==='results'&&this.modalKind==='highlights')this.highlights.draw($('modalBox'),g.mapBase,dt);
-    if(m&&g.match===m&&!m.opts.training&&!g.bench&&!g.testing&&(g.state==='playing'||g.state==='command'||g.state==='deploy'))this.highlights.record(m);
+    if(m&&g.match===m&&!m.hunt&&!m.opts.training&&!g.bench&&!g.testing&&(g.state==='playing'||g.state==='command'||g.state==='deploy'))this.highlights.record(m);
     if (!m) return;
     this.slow -= dt;
     const slow = this.slow <= 0;
@@ -1034,6 +1076,7 @@ export class UI {
     if (g.state === 'deploy') {
       if (slow && g.spectate) {
         const t = g.specTarget;
+        $('specAssume').classList.toggle('hidden', !t || !!m.control.reason(t) || !!g.bench);
         setText($('specName'), t ? t.name.toUpperCase() : 'NO ONE LEFT TO FOLLOW');
         setText($('specSub'), t ? `${factionName(TEAMS[t.team].faction)} · ${CLASSES[t.cls].name} · ${t.vehicle ? t.vehicle.spec.name : AI_STATE_NAMES[t.ai ? t.ai.state : 0]} · ${Math.ceil(t.hp)} HP` : '');
       } else if (slow) this.updateDeploy(m);
@@ -1047,7 +1090,7 @@ export class UI {
 
   private updateDeploy(m: Match) {
     const g = this.game, p = m.player, pt = p.team;
-    const started = !!g.expedition || p.spawnCount > 0;
+    const started = g.teamLocked;
     setHTML($('depScore'), m.opts.training ? '<span class="t">TRAINING</span>' : `<span class="f">${TEAMS[pt].short} <b>${Math.ceil(m.tickets[pt])}</b></span><span class="t">${fmtTime(m.duration - m.time)}</span><span class="e"><b>${Math.ceil(m.tickets[1 - pt])}</b> ${TEAMS[1 - pt].short}</span>`);
     setHTML($('factions'), TEAMS.map((t) => `<button class="card ${g.choice.team === t.id ? 'sel' : ''}" data-act="team" data-v="${t.id}" ${started && g.choice.team !== t.id ? 'disabled' : ''}><span class="swatch" style="background:${t.css}"></span>${insigniaSvg(t, 22)}<span><b>${factionName(t.faction)}</b><i>${t.motto}</i></span>${started && g.choice.team !== t.id ? '<span class="tag">Locked</span>' : ''}</button>`).join(''));
     setHTML($('classes'), this.classCards(), fillPortraits);
@@ -1056,11 +1099,12 @@ export class UI {
     $('kitOpen').hidden=fixed;
     setText($('kitOpen'),'Kit · '+kit.title);
     setHTML($('classInfo'), `${esc(kit.id==='standard'?c.desc:kit.description)}<div class="perk">${esc(c.perk)}</div><div class="load">${kit.slots.map((s) => `<span>${WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
-    const pts = m.spawnPoints(pt);
+    const pts = m.spawnPoints(pt,true);
     if (!pts.some((q) => q.key === g.choice.spawn && q.ok)) g.choice.spawn = (pts.find((q) => q.ok) ?? pts[0]).key;
     setHTML($('spawns'), pts.map((q) => `<button class="card ${q.ok ? 'ok' : 'bad'} ${g.choice.spawn === q.key ? 'sel' : ''}" data-act="spawn" data-v="${q.key}" ${q.ok ? '' : 'disabled'}><span class="ico">${q.kind === 'hq' ? 'HQ' : q.kind === 'rally' ? 'RP' : q.kind === 'fob' ? 'OP' : m.objectives[q.obj].def.id}</span><span><b>${esc(q.name)}</b><i>${esc(q.note)}</i></span><span class="tag">${q.ok ? 'Ready' : q.kind === 'fob' ? 'Unavailable' : 'Contested'}</span></button>`).join(''));
     setText($('depSquadH'), 'Squad ' + m.squadName(pt, m.player.squad));
     $('cmdBtn').classList.toggle('hidden', m.opts.training);
+    $('depPlan').classList.toggle('hidden', m.opts.training || !p.spawnCount);
     setHTML($('depSquad'), m.squad.map((s) => `<div class="sq-row">${classPortrait(s.isPlayer ? g.choice.cls : s.cls)}<span>${esc(s.name)}</span><span class="st">${s.isPlayer ? 'Awaiting deployment' : s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state] : s.state === 'down' ? 'Incapacitated' : 'Redeploying'}</span></div>`).join(''), fillPortraits);
     const btn = $<HTMLButtonElement>('deployBtn');
     const wait = Math.ceil(p.respawnT);
@@ -1068,7 +1112,7 @@ export class UI {
     const noTickets = !m.opts.training && m.tickets[pt] <= 0;
     btn.disabled = wait > 0 || noTickets;
     setText(btn, out ? 'NO RESPAWNS THIS BATTLE' : noTickets ? 'NO TICKETS REMAINING' : wait > 0 ? `REDEPLOY IN ${wait}` : 'DEPLOY');
-    $('specBtn').style.display = started ? '' : 'none';
+    $('specBtn').style.display = g.expedition || p.spawnCount > 0 ? '' : 'none';
     this.depMap.draw(m, { spawns: pts, selected: g.choice.spawn });
   }
 
@@ -1174,7 +1218,7 @@ export class UI {
       if (m.scenario) { const tg = m.scenario.tag(o.def.id, p.team); setText(el.children[2] as HTMLElement, tg); setClass(el.children[2] as HTMLElement, 'tg' + (tg ? ' on' : '') + (tg === 'DEFEND' ? ' def' : '')); }
     }
     for (const [s, el] of this.solMarks) {
-      let show = s.state !== 'dead' && !s.vehicle && s.spawnCount > 0 && !inVeh;
+      let show = !s.isPlayer && s.state !== 'dead' && !s.vehicle && s.spawnCount > 0 && !inVeh;
       let pos: number[] | null = null;
       const d = Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z);
       const sq = s.squad === p.squad;
@@ -1251,6 +1295,7 @@ export class UI {
 
   private slowHud(m: Match) {
     const g = this.game, p = m.player, pt = p.team, pc = g.pc!;
+    this.huntHUD?.draw(m,pc.yaw);
     const tr = m.opts.training;
     setText($('tkF'), tr || m.unlimited[pt] ? '∞' : String(Math.ceil(m.tickets[pt]))); setText($('tkE'), tr || m.unlimited[1 - pt] ? '∞' : String(Math.ceil(m.tickets[1 - pt])));
     this.modeLine(m);
@@ -1311,11 +1356,18 @@ export class UI {
     const ordName: Record<string, string> = { none: 'Free', follow: 'Follow', attack: 'Attack', defend: 'Defend', hold: 'Hold', regroup: 'Regroup' };
     if (!g.touch || this.mapOpen) setHTML($('squad'), `<div class="hd">SQUAD ${m.squadName(p.team, p.squad).toUpperCase()} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
       const d = Math.round(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z));
-      const st = s.state === 'alive' ? AI_STATE_NAMES[s.ai!.state]+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
+      const st = s.state === 'alive' ? (s.ai ? AI_STATE_NAMES[s.ai.state] : 'In field')+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
       return `<div class="sm ${s.state === 'down' ? 'down' : s.state === 'dead' ? 'dead' : ''}">${classPortrait(s.cls)}<span class="n">${esc(s.name)}<small>${st}</small></span><span class="d">${s.state === 'dead' ? '—' : d + 'm'}</span><div class="hp"><i style="width:${s.state === 'alive' ? s.hp : 0}%"></i></div></div>`;
     }).join(''), fillPortraits);
     // incapacitated message
     if (p.state === 'down') {
+      const canSwitch = m.teams[pt].some(s => !m.control.reason(s));
+      $('downSwitch').classList.toggle('hidden', !canSwitch);
+      if (canSwitch) {
+        const key = g.settings.data.binds.Backquote;
+        const shortcut = key ? keyName(key) : Object.values(g.settings.data.binds).includes('KeyP') ? 'Backquote' : 'P';
+        setText($('downSwitch'), (g.touch ? 'PAUSE' : '['+shortcut+']') + ' · SWITCH TO A LIVING ALLY');
+      }
       let best: Soldier | null = null, bd = 1e9;
       for (const s of m.teams[pt]) if (s.cls === 'medic' && s.state === 'alive' && !s.isPlayer) { const d = s.dist2(p); if (d < bd) { bd = d; best = s; } }
       const responder=m.tasks.owner(p);
@@ -1402,6 +1454,7 @@ export class UI {
       if (x < 4 || y < 4 || x > S - 4 || y > S - 4) continue;
       drawMark(ctx, q.kind, x, y, 1, q.kind === 'ping' ? COL.amber : COL.enemy, 1 - Math.max(0, (t - q.t0) / q.life - 0.7) / 0.3);
     }
+    if(m.hunt)huntPin(ctx,clamp(X(m.hunt.pos.x),10,S-10),clamp(Z(m.hunt.pos.z),10,S-10),1,m.hunt.state==='fallen');
     ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(-this.game.pc!.yaw);
     ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 46, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0a0e12'; ctx.lineWidth = 1;

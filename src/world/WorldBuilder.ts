@@ -2029,6 +2029,55 @@ export class WorldBuilder {
   }
 
   /** Broken walls and roofless shells. */
+  /** Sea cave below the customs house. The floor is sculpted into Layout,
+   * so walkers, navigation, footsteps and the camera agree on the incline. */
+  private tideGate() {
+    const a=this.acc(-25,220);
+    const slate=[0x505568,0x625e67,0x706965,0x67656c,0x485061];
+    const z=220, brass=0xe2aa56, pine=0x51352f;
+    this.box(-25,4.75,z,18,1.05,8.4,0,slate[0]);
+    this.box(-25,5.8,z,18,.22,8.4,0,0x68783d);
+    for(const sign of [-1,1]){
+      const v=z+sign*3.28;
+      this.box(-25,.1,v,18,4.67,2.12,0,slate[0]);
+      this.nav.blockRect(-25,v,9,1.06,0);
+      for(let i=0;i<10;i++){
+        const x=-33.25+i*1.85;
+        const k=hash2(i,sign,134);
+        a.prim(UNIT.ico1,x,2.64,v,3.8,5.1+k,2.72+k*.58,slate[i%5],0,k*.4);
+        a.prim(UNIT.ico1,x,3.05,v+sign*1.27,4.15,6.2+k,3.2,slate[(i+3)%5],.1,k);
+        a.prim(UNIT.ico1,x,5.9,v+sign*.57,2.94,.97,2.05,0x798245,0,k);
+        a.prim(UNIT.ico1,x,4.7,z+sign*.96,3.32,1.05+k,3.13,slate[(i+1)%5],.03,k*.4);
+        a.prim(UNIT.ico,x,1.27,z+sign*1.66,1.48,.35+k*.5,.78,slate[(i+2)%5],0,k);
+      }
+    }
+    for(let i=0;i<5;i++){
+      const x=-34+i*4.5;
+      this.box(x,4.05,z,.38,.4,4.75,0,pine,true,MAT_WOOD);
+      for(const sign of [-1,1]){
+        const v=z+1.87*sign;
+        this.box(x,1.08,v,.38,3.02,.35,0,pine,true,MAT_WOOD);
+        for(const y of [1.59,3.71])a.box(x,y,v,.41,.13,.38,brass);
+        a.box(x,3.7,z+1.48*sign,.29,1.39,.29,WOOD,.82*sign);
+        if(i%2===0){
+          const u=x+(i===4?.36:-.36);
+          a.box(u,2.88,v,.27,.48,.27,LAMP_GLASS);
+          for(const y of [2.62,3.14])a.box(u,y,v,.36,.09,.36,brass);
+          this.pendants.push({x:u,y:2.88,z:v});
+        }
+      }
+    }
+    // Tidewatch insignia and a crenellated lookout above the western portal.
+    this.box(-33.6,5.73,z,1,.99,8.4,0,0xad927a);
+    for(let i=-3;i<=3;i++)this.box(-33.6,6.72,z+i*1.22,.93,.88,.66,0,0xd7b990);
+    for(const sign of [-1,1]){
+      const v=z+3.36*sign;
+      a.box(-34.19,5.71,v,.19,3.3,1.14,0x165460)
+        .box(-34.3,5.91,v,.05,.57,.57,brass,.785)
+        .box(-34.3,4.23,v,.05,.17,1.14,brass);
+    }
+  }
+
   private buildRuins(o: ObjectiveDef) {
     const wall = this.pick(MAP.buildings.walls);
     for (let i = 0; i < 6; i++) {
@@ -2037,7 +2086,8 @@ export class WorldBuilder {
       if (roadDist(x, z) < 6) continue;
       this.house(x, z, this.r(6, 9), this.r(5.5, 8), a + 1.2, { ruin: true, wall, h: this.r(3, 4.6) });
     }
-    this.stoneWall(o.x - 26, o.z - 8, o.x - 26, o.z + 10, 1.6);
+    if(MAP.pearlSound && o.id==='B')this.tideGate();
+    else this.stoneWall(o.x - 26, o.z - 8, o.x - 26, o.z + 10, 1.6);
     this.stoneWall(o.x + 6, o.z + 26, o.x + 22, o.z + 22, 1.6);
     this.stoneWall(o.x - 8, o.z - 27, o.x + 10, o.z - 25, 1.6);
     this.cyl(o.x + 3, this.h(o.x + 3, o.z + 2) - 0.2, o.z + 2, 0.7, 4.2, 0xc8bda2, true, MAT_STONE);
@@ -2196,7 +2246,7 @@ export class WorldBuilder {
       this.addInst(kind, x, y - 0.12, z, s, sy, hash2(ix, iz, 10) * 6.28,
         warm ? 1.5 * tint : tint, warm ? 1.0 * tint : tint, warm ? 0.55 * tint : tint);
       if (!outside && (conifer || kind==='broad'||kind==='jungle'||kind==='olive')) {
-        const autumn=autumnWoods(MAP.id), rainy=kind==='jungle', snow=kind==='snowpine';
+        const autumn=MAP.season?MAP.season==='Autumn':autumnWoods(MAP.id), rainy=kind==='jungle', snow=kind==='snowpine';
         const edge=m<V.forest+0.05;
         const n=snow?1:rainy?7:3+Math.floor(hash2(ix,iz,101)*3);
         for(let j=0;j<n;j++){
@@ -2272,7 +2322,7 @@ export class WorldBuilder {
   }
 
   private buildInstances() {
-    const props=this.groundProps(), autumn=autumnWoods(MAP.id);
+    const props=this.groundProps(), autumn=MAP.season?MAP.season==='Autumn':autumnWoods(MAP.id);
     const m=new THREE.Matrix4(), q=new THREE.Quaternion(), p=new THREE.Vector3(), s=new THREE.Vector3(), e=new THREE.Euler(), c=new THREE.Color();
     const sectors=Math.ceil(WORLD_HALF*2/205), width=WORLD_HALF*2/sectors;
     const floors=new Set(['grass','bush','pebble','flower','fern','sapling','litter','mushroom','reed','log','stump']);

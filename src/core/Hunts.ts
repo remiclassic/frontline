@@ -1,0 +1,158 @@
+import type { Cosmetic, Look } from './Career';
+
+export const BEAST_IDS = ['thornback','frostfang','stonemaw'] as const;
+export type BeastId = typeof BEAST_IDS[number];
+export const BEASTS = {
+  thornback: {
+    name:'Thornback', kind:'Ironwood boar', map:'valley', habitat:'Woodland', tier:'II', minutes:12, mastery:0, award:100,
+    parts:['Ironbark crown','Left plate','Right plate'],
+    materials:['Thornhide','Tusks','Ironwood'], set:'Briar guard', colors:[0x668442,0x452c28,0xffbf5c],
+    story:'The millers found a trail of split trees through Green Valley. Look for the great boar where the orchard meets the pines.',
+    note:'Old stories say a thorn grows for every winter the boar survives. Moss takes root between the plates, hiding the herd while it rests.',
+    hint:'Move across its path when it lowers its tusks. The boar needs a moment to turn after a rush.',
+    trophy:'Twin tusks',
+  },
+  frostfang: {
+    name:'Frostfang', kind:'Glacier wolf', map:'frost', habitat:'Northern mountains', tier:'III', minutes:10, mastery:100, award:150,
+    parts:['Ice crest','Left mantle','Right mantle'],
+    materials:['Winter hide','Fangs','Frost crystals'], set:'Rime walker', colors:[0x75d8ed,0x243a64,0xe8feff],
+    story:'Blue light follows the tracks above Ranger Camp. Find the wolf before the next caravan enters the frozen pass.',
+    note:'Frostfang sleeps high above the tree line. Its winter coat traps snow, which hardens into a collar of blue ice as it runs.',
+    hint:'Watch the landing point of each leap. Sidestep the icy breath or it will slow you down.',
+    trophy:'Glacial fang',
+  },
+  stonemaw: {
+    name:'Stonemaw', kind:'Living mountain', map:'alpine', habitat:'Mountain caves', tier:'IV', minutes:8, mastery:250, award:200,
+    parts:['Basalt crown','Left crag','Right crag'],
+    materials:['Living stone','Iron crystals'], set:'Amber warden', colors:[0xe59932,0x393842,0xffe399],
+    story:'Miners heard footsteps under the Alpine Divide. A mountain elder has climbed out of the caves, and the valley is shaking.',
+    note:'Clumps of alpine flowers grow on the elder’s back. When it settles for the night, only the amber seams distinguish it from the cliffs.',
+    hint:'Jump the shock wave. Watch for a second tremor when the elder grows angry.',
+    trophy:'Heart of the mountain',
+  },
+} as const;
+const materials = BEAST_IDS.flatMap(id => [...BEASTS[id].materials]);
+export const HUNTER_KEY = 'frontline.hunter.v1';
+type Survey = {
+  attempts:number; wins:number; best:number; broken:number; crafted:boolean;
+};
+export type Hunter = {
+  version:1; xp:number; inventory:Record<string,number>; equipped:BeastId|null;
+  tonic?:boolean;
+  records:Record<BeastId,Survey>;
+};
+type Store = Pick<Storage,'getItem'|'setItem'>;
+export function newHunter():Hunter {
+  return {
+    version:1, xp:0, equipped:null,
+    inventory:Object.fromEntries(materials.map(name=>[name,0])),
+    records:Object.fromEntries(BEAST_IDS.map(id=>[id,{attempts:0,wins:0,best:0,broken:0,crafted:false}])) as Hunter['records'],
+  };
+}
+const count = (n:number)=>Number.isSafeInteger(n)&&n>=0;
+export function validHunter(h:Hunter) {
+  return h?.version===1 && count(h.xp) && (h.tonic===undefined||typeof h.tonic==='boolean') &&
+    materials.every(name=>count(h.inventory?.[name])) &&
+    BEAST_IDS.every(id=>{
+      const r=h.records?.[id];
+      return r && count(r.attempts) && count(r.wins) && r.wins<=r.attempts &&
+        count(r.broken) && r.broken<=7 && count(r.best) && !!r.best===!!r.wins &&
+        typeof r.crafted==='boolean' && (!r.crafted||r.wins>0);
+    }) && (h.equipped===null || BEAST_IDS.includes(h.equipped)&&h.records[h.equipped].crafted);
+}
+function readHunter(store:Store) {
+  const raw=store.getItem(HUNTER_KEY);
+  if(raw===null)return newHunter();
+  const h=JSON.parse(raw);
+  if(!validHunter(h))throw Error('Invalid hunter record');
+  return h as Hunter;
+}
+export function loadHunter(store?:Store) {
+  try{return readHunter(store??localStorage);}catch{return newHunter();}
+}
+/** Never overwrite a damaged record, another tab's harvest or a newer outfit. */
+export function saveHunter(next:Hunter,previous:Hunter,store?:Store) {
+  try {
+    const s=store??localStorage;
+    if(!validHunter(next)||JSON.stringify(readHunter(s))!==JSON.stringify(previous))return false;
+    const raw=JSON.stringify(next);
+    s.setItem(HUNTER_KEY,raw);
+    return s.getItem(HUNTER_KEY)===raw;
+  }catch{return false;}
+}
+
+export const masteryRanks = [
+  [0,'Tracker'],[100,'Ranger'],[250,'Warden'],[450,'Huntsmaster'],
+] as const;
+export function mastery(xp:number) {
+  const i=masteryRanks.filter(([min])=>xp>=min).length-1;
+  const [min,name]=masteryRanks[i];
+  return {name,min,next:masteryRanks[i+1]?.[0]??null};
+}
+export const available = (h:Hunter,id:BeastId)=>h.xp>=BEASTS[id].mastery;
+export function research(r:Survey) {
+  return (r.attempts?20:0)+(r.wins?35:0)+[1,2,4].filter(bit=>r.broken&bit).length*15;
+}
+/** A failed expedition keeps observations. Only a returned harvest earns goods and mastery. */
+export function concludeHunt(h:Hunter,id:BeastId,won:boolean,seconds:number,armor:readonly number[]) {
+  const b=BEASTS[id], prior=h.records[id], elapsed=Math.max(1,Math.ceil(seconds));
+  const record={...prior,attempts:prior.attempts+1};
+  let breaks=0;
+  for(let i=0;i<3;i++)if(armor[i]<=0){record.broken|=1<<i;breaks++;}
+  const loot:Record<string,number>={};
+  const xp=won?b.award+breaks*15:0;
+  const inventory={...h.inventory};
+  if(won){
+    record.wins++;
+    record.best=Math.min(prior.best||elapsed,elapsed);
+    b.materials.forEach((mat,i)=>{
+      // Crown yields a rare part. Shoulder plates supply hides, wood or stone.
+      const bonus=i===1?Number(armor[0]<=0):i===0?Number(armor[1]<=0)+Number(b.materials.length===2&&armor[2]<=0):Number(armor[2]<=0);
+      loot[mat]=(i===0?2:1)+bonus;
+      inventory[mat]+=loot[mat];
+    });
+  }
+  const next:Hunter={...h,xp:h.xp+xp,records:{...h.records,[id]:record},inventory};
+  return {next,loot,xp,elapsed,breaks,id,won};
+}
+export type HuntReport = ReturnType<typeof concludeHunt> & {saved:boolean; campaign?:string};
+export const recipe = (id:BeastId)=>BEASTS[id].materials.map((name,i)=>({name,cost:i===0?2:1}));
+export function forge(h:Hunter,id:BeastId):Hunter|null {
+  const r=h.records[id],cost=recipe(id);
+  if(r.crafted||!r.wins||cost.some(c=>h.inventory[c.name]<c.cost))return null;
+  const inventory={...h.inventory};
+  for(const c of cost)inventory[c.name]-=c.cost;
+  return {...h,inventory,equipped:id,records:{...h.records,[id]:{...r,crafted:true}}};
+}
+export function wear(h:Hunter,id:BeastId|null):Hunter|null {
+  if(id&&!h.records[id].crafted)return null;
+  return {...h,equipped:id};
+}
+/** The infirmary trades one surplus material for a single packed dose.
+ * Always leave enough for the first set from that creature. */
+export function surplus(h:Hunter,id:BeastId) {
+  return recipe(id).filter(({name,cost})=>h.inventory[name]>(h.records[id].crafted?0:cost));
+}
+export function brew(h:Hunter,id:BeastId,name:string):Hunter|null {
+  if(h.tonic||!surplus(h,id).some(m=>m.name===name))return null;
+  return {...h,tonic:true,inventory:{...h.inventory,[name]:h.inventory[name]-1}};
+}
+export function useTonic(store?:Store) {
+  const h=loadHunter(store);
+  return !!h.tonic&&saveHunter({...h,tonic:false},h,store);
+}
+// Use the same tailoring paths as the player's outfit. Removing a set restores
+// every underlying career choice, including those made while wearing it.
+export function hunterLook(look:Look,h=loadHunter()):Look {
+  if(!h.equipped)return look;
+  const id='hunt-'+h.equipped;
+  return {...look,cape:id,shoulders:id,gloves:id,scarf:id};
+}
+export function hunterCosmetic(slot:keyof Look,id:string):Cosmetic|undefined {
+  if(typeof id!=='string'||!id.startsWith('hunt-'))return;
+  const beast=id.slice(5) as BeastId;
+  if(!BEAST_IDS.includes(beast))return;
+  const b=BEASTS[beast], [cloth,shade,trim]=b.colors;
+  const colors=slot==='cape'?[cloth,shade,trim]:slot==='shoulders'?[trim]:slot==='scarf'?[shade,trim]:slot==='gloves'?[cloth,shade]:null;
+  if(colors)return {id,name:b.set,colors};
+}

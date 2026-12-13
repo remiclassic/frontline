@@ -5,11 +5,18 @@ import { keyName } from '../core/Bindings';
 import { Walker, type Emote } from './Walker';
 import { Residents } from './Residents';
 import { Conversations,type Person } from './Conversations';
+import { COMPANY,Hearth,projects,unlocked,works,type Project } from '../core/Hearth';
+import { BEAST_IDS, hunterLook, loadHunter } from '../core/Hunts';
+import { loyalty } from '../core/Loyalty';
+import { fillPortraits } from '../ui/Portraits';
+import { archive,household,profile,projectsPage } from './Household';
+import { Homecoming } from './Homecoming';
+import { RiverClub } from './RiverClub';
 import { Practice } from './Practice';
 import { Fitting } from './Fitting';
 import { MotorPool } from './MotorPool';
 import { site } from './Places';
-import { hud, characterCard, quick, orders, button, grid, nearest, campMap, marker } from './Guide';
+import { hud, characterCard, quick, orders, lodgePanel, button, grid, nearest, campMap, marker } from './Guide';
 import './warcamp.css';
 
 const roleKey='frontline.warcamp.class.v1';
@@ -27,6 +34,11 @@ export class Warcamp {
   private listeners = new AbortController();
   private residents:Residents;
   readonly conversations=new Conversations();
+  readonly hearth=new Hearth();
+  readonly river:RiverClub;
+  private homecoming:Homecoming;
+  private member=0;
+  private feedback='';
   npcMs=0;
   private elapsed=0;
   private sprint=false;
@@ -37,6 +49,7 @@ export class Warcamp {
   private page='';
   private history:string[]=[];
   private wasModal=false;
+  private huntSource='';
   private mx=0;
   private my=0;
   private dx=0;
@@ -52,6 +65,8 @@ export class Warcamp {
     this.walker=new Walker(g);
     this.alpine=new Alpine(g);
     this.residents=new Residents(g);
+    this.river=new RiverClub(g,this.walker,this.hearth);
+    this.homecoming=new Homecoming(g);
     this.practice=new Practice(g,this.walker);
     this.motor=new MotorPool(g,this.walker);
     this.fitting=new Fitting(g);
@@ -62,17 +77,25 @@ export class Warcamp {
     this.tracking=this.conversations.target;
     this.setupControls();
     this.tick(0);
+    if(this.hearth.data.wins>this.hearth.data.feasts)this.message('Victory supper waiting · My company');
+    else if(this.hearth.warning)this.message(this.hearth.warning);
   }
 
   private refresh() {
     const {choice,career}=this.g;
-    const sig=JSON.stringify([choice.cls,career.data.look]);
+    const hunt=loadHunter(), look=hunterLook(career.data.look,hunt);
+    const sig=JSON.stringify([choice.cls,look]);
     if(sig!==this.avatar) {
-      if(this.avatar) this.walker.appearance(choice.cls);
+      if(this.avatar) this.walker.appearance(choice.cls,look);
       this.avatar=sig;
       try { localStorage.setItem(roleKey,JSON.stringify(choice.cls)); } catch { /* session only */ }
     }
     $('me').innerHTML=characterCard(this.g);
+    const d=this.hearth.data;
+    text($('home'),d.wins>d.feasts?'Victory supper':'My company');
+    $('home').classList.toggle('gold',d.wins>d.feasts);
+    this.homecoming.sync(d,BEAST_IDS.filter(id=>hunt.records[id].wins>0));
+    this.residents.syncCompany(d);
   }
   private setupControls() {
     const g=this.g, input=g.input, canvas=document.getElementById('game')!;
@@ -87,7 +110,7 @@ export class Warcamp {
       if(this.page||g.ui.modalOpen)return;
       if(this.hidden&&g.touch){this.hidden=false;return}
       this.walker.skip();
-      if(!input.active&&!this.hidden&&!this.practice.active&&!this.motor.active){
+      if(!input.active&&!this.hidden&&!this.practice.active&&!this.motor.active&&!this.river.active){
         const person=this.residents.nearby(this.walker,e);
         if(person){this.talk(person);return}
       }
@@ -145,6 +168,10 @@ export class Warcamp {
     this.tracking='';
     this.close();
   }
+  visitLodge(){
+    this.huntSource='';
+    this.go('lodge');
+  }
   private talk(person:Person) {
     if(this.tracking===person.name)this.tracking='';
     this.conversations.begin(person);
@@ -157,9 +184,53 @@ export class Warcamp {
     return this.residents.nearby(w);
   }
   private act(action:string) {
-    const [id,arg]=action.split(':'),g=this.g,w=this.walker;
+    const [id,arg,kit]=action.split(':'),g=this.g,w=this.walker;
+    const h=this.hearth,i=Number(arg);
+    this.feedback='';
     switch(id) {
+      case 'member':
+        if(COMPANY[i]){this.member=i;this.open('companion');}
+        break;
+      case 'recruit':case 'join':case 'rest':case 'first':case 'outfit':case 'badge':case 'story':case 'build':case 'delivery':{
+        const panel=$('panel'),top=panel.scrollTop,p=arg as Project;
+        const changed=id==='build'?h.build(p):id==='delivery'?this.conversations.complete&&h.delivery():
+          id==='story'?h.chat(i):id==='outfit'?h.outfit(i,kit):id==='badge'?h.heraldry(i,kit):id==='recruit'?h.recruit(i):h.duty(i,id);
+        if(changed){
+          if(id==='build'||id==='recruit')g.audio.kingdom();
+          this.feedback=id==='build'?works[p].name+' improved':id==='delivery'?'Crown Courier · 3 crowns received':
+            id==='story'?'Bond strengthened · '+h.data.members[i].bond+'/100':id==='outfit'?'Personal kit saved':
+            id==='badge'?'Personal clasp saved':id==='recruit'?COMPANY[i].name+' joined your company':'Company roll updated';
+          this.refresh();
+        }
+        this.open(this.page,true);
+        if(!h.warning&&id!=='recruit')panel.scrollTop=top;
+        const next=Array.from(panel.querySelectorAll<HTMLElement>('[data-camp]')).find(el=>el.dataset.camp===action);
+        next?.focus({preventScroll:true});
+        break;
+      }
+      case 'loyalty':
+        if(g.settings.data.companions&&h.data.active.includes(i)&&unlocked(h.data.members[i]))g.startScenario(loyalty[i]);
+        break;
+      case 'feast':
+        if(h.celebrate()){
+          this.go('fire');
+          w.emote(g.career.data.look.celebration as Emote);this.residents.celebrate();this.homecoming.salute();g.audio.kingdom();
+          this.message('Victory supper · +'+(h.data.levels.fire>=2?5:2)+' bond for all recruits');
+        }else this.open(this.page,true);
+        break;
+      case 'river':if(h.data.levels.workshop){this.close();this.river.start();}break;
+      case 'fish':this.river.act();break;
       case 'modal': g.ui.openModal(arg);break;
+      case 'hunts':
+        if(arg==='contracts'||arg==='forge'||arg==='bestiary'||arg==='tonic'){
+          this.huntSource=action;
+          w.skip();
+          g.input.unlock();
+          g.input.exploring=false;
+          this.mx=this.my=this.dx=this.dy=0;
+          g.openHunts(arg);
+        }
+        break;
       case 'back':this.back();break;
       case 'reply':
         this.conversations.respond(arg);
@@ -186,7 +257,7 @@ export class Warcamp {
       case 'editor':void g.openEditor();break;
       case 'drill':g.startTraining(arg);break;
       case 'practice':this.close();this.practice.start(arg);break;
-      case 'stop': this.motor.stop();this.practice.stop();break;
+      case 'stop': this.motor.stop();this.practice.stop();this.river.stop();break;
       case 'cycle': if(this.motor.active)this.motor.reset();else this.practice.key('KeyR');break;
       case 'drive':this.close();this.motor.start();break;
       case 'fit':case 'car':case 'paint':case 'paintSave':{
@@ -199,7 +270,7 @@ export class Warcamp {
         panel.scrollTop=top;
         break;
       }
-      case 'emote':w.emote(arg as Emote);this.close();break;
+      case 'emote':w.emote((arg==='cheer'?g.career.data.look.celebration:arg) as Emote);this.close();break;
       case 'exit':location.href='./index.html';break;
       case 'skip':w.skip();break;
       case 'clean':this.close();this.hidden=true;break;
@@ -233,23 +304,36 @@ export class Warcamp {
     w.skip();
     let body='',title=p?.name??'The Warcamp';
     const b=button;
+    const d=this.hearth.data;
     switch(id) {
+      case 'hearth':title='My company';body=household(d,g.settings.data.companions);break;
+      case 'companion':title=COMPANY[this.member].name;body=profile(d,this.member,g.settings.data.companions);break;
+      case 'projects':title='Camp improvements';body=projectsPage(d,this.conversations.complete);break;
+      case 'archive':title='Hall of keepsakes';body=archive(d,g,this.conversations.complete);break;
       case 'quick':title='Quick access';body=quick(g);break;
-      case 'talk':title=this.conversations.person!.name;body=this.conversations.panel();break;
+      case 'talk':{
+        title=this.conversations.person!.name;
+        const index=COMPANY.findIndex(c=>c.name===title);
+        body=this.conversations.panel();
+        if(index>=0)body+=b('member:'+index,d.members[index].recruited?'Company record':'Recruit '+title,'Bond & personal mission','record',true);
+        if(this.conversations.complete&&!d.courier)body+=b('delivery','Claim 3 crowns','Crown Courier','record',true);
+        break;
+      }
       case 'photo':
         title='Photo mode';
         body='<p>Choose a light or weather preset to hold the scene. Hide the HUD to explore. F2 or a tap restores it.</p>'+
           grid(b('time:5.7','Dawn'),b('time:8','Morning'),b('time:12','Midday'),b('time:17.65','Golden hour'),b('time:18.85','Sunset'),b('time:19.65','Twilight'),b('time:23','Night'),b('time:auto','Resume cycle'),b('sky:rain','Rain'),b('sky:fog','Valley fog'),b('sky:clear','Clear skies'),b('clean','Hide HUD','F2','play',true));break;
       case 'map':title='Headquarters map';body=campMap(w.x,w.z,w.yaw,this.pin);break;
       case 'command':body=orders(g);break;
+      case 'lodge':body=lodgePanel(loadHunter(),nearest(w.x,w.z)?.id==='lodge');break;
       case 'armory':case 'barracks':case 'tailor':body=this.fitting.panel(id);break;
       case 'training':body=this.practice.panel()+grid(b('modal:training','All guided drills'),b('armory','Change loadout'));break;
-      case 'market':body=b('modal:custom','Equipment & finishes');break;
+      case 'market':body=grid(b('modal:custom','Equipment & finishes'),b('hunts:forge','Harvested materials','Inventory & crafting','custom'));break;
       case 'motor':body=this.fitting.panel(id,this.motor.panel());break;
       case 'hall':case 'board':body=b('modal:stats','Challenges & service record')+
         (this.conversations.complete?'<h3>◆ Crown Courier</h3><p>You helped Reed get the supply cart back on the road.</p>':
         b('track:'+(this.conversations.target||'gate'),'Crown courier','Talk to '+site(this.conversations.target||'gate').host,'record'));break;
-      case 'infirmary':body=grid(b('drill:medic','Medic lesson'),b('drill:firstaid','First aid'));break;
+      case 'infirmary':body=grid(b('drill:medic','Medic lesson'),b('drill:firstaid','First aid'),b('hunts:tonic','Apothecary','Trade spare materials for trail tonic','training'));break;
       case 'workshop':body=grid(b('drill:engineer','Engineer lesson'),b('drill:logistics','Logistics'));break;
       case 'tavern':case 'fire':body=grid(b('emote:wave','Wave'),b('emote:cheer','Celebrate'),b('emote:point','Point'),b('emote:sit','Sit'),b('social','Camp residents'),b('dice','Roll against Pip'))+'<p id="wc-dice" role="status">Two dice each. High roll wins.</p>';break;
       case 'social':{
@@ -268,18 +352,34 @@ export class Warcamp {
       }
       case 'gate':body='<p>Move with WASD, hold Shift to run. Click the scene to look around or use the arrow keys. V changes perspective. Press E to talk or use a station, T to find a resident, M for the map and Q for shortcuts.</p>'+grid(b('track:barracks','Find the barracks'),b('social','Camp residents'),b('modal:howto','Field manual'),b('modal:settings','Settings'),b('map','Camp map'));break;
     }
+    if(id==='hall')body=grid(b('archive','Hall of keepsakes','Stories & campaign honours','record'),b('hearth','My company','Recruit & build','campaign'),
+      b('hunts:bestiary','Bestiary','Field research','howto'),b('go:lodge','Trophy gallery','Visit Huntsmaster’s Lodge','scenario'))+body;
+    if(id==='board')body=b('hunts:contracts','Beast Hunts','Hunting contracts','training')+body;
+    if(id==='board'||id==='barracks'||id==='social')body=b('hearth','My company','Recruit & assign companions','record')+body;
+    if(projects.includes(id as Project))body+=b('projects','Improve camp',d.crowns+' crowns · '+works[id as Project].name+' level '+d.levels[id as Project],'custom');
+    if(id==='workshop'&&d.levels.workshop)body+=b('river','Fish at East Bridge','Travel to the fishing club','play');
+    if(id==='fire'||id==='tavern')body+=d.wins>d.feasts?b('feast','Join victory supper','Celebrate at the hearth','campaign',true):b('hearth','Share a meal','Choose a companion','record');
+    if(this.conversations.complete&&!d.courier&&id==='hall')body+=b('delivery','Claim 3 crowns','Crown Courier','record',true);
     if(p)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;
+    if(this.hearth.warning||this.feedback)body='<p class="wc-fitinfo" role="status">'+(this.hearth.warning||this.feedback)+'</p>'+body;
+    this.feedback='';
     $('hud').hidden=true;
     $('shade').hidden=false;
     const panel=$('panel');
     panel.dataset.page=id;
     panel.innerHTML=`<header><div><div class="wc-kicker">${p?'Golden Crown · '+(id==='fire'?'Gathering place':'Station'):'The Warcamp'}</div><h2 id="wc-title">${title}</h2></div>${b('back',this.history.length?'Back':'Close')}</header>${body}`;
     panel.querySelector<HTMLButtonElement>('button')?.focus({preventScroll:true});
+    fillPortraits(panel);
     panel.scrollTop=0;
   }
   key(code:string):boolean {
     const {g,walker:w}=this;
     if(code==='F3')return false;
+    if(this.river.active){
+      if(code==='Escape'||code==='KeyQ')this.river.stop();
+      else if(code==='KeyE'||code==='Space')this.river.act();
+      return true;
+    }
     if(code==='F2'&&!g.ui.modalOpen&&!this.page&&!this.motor.active&&!this.practice.active){
       this.hidden=!this.hidden;return true;
     }
@@ -315,6 +415,7 @@ export class Warcamp {
     else if(code==='KeyP')this.open('command');
     else if(code==='KeyV'||code==='BracketLeft'||code==='KeyC')w.toggle();
     else if(code==='KeyB')this.open('barracks');
+    else if(code==='KeyJ')this.open('hearth');
     else if(code==='KeyI')this.open('armory');
     else if(code==='KeyT')this.open('social');
     else if(code==='KeyH'){
@@ -358,7 +459,15 @@ export class Warcamp {
     this.elapsed+=dt;
     const modal=g.ui.modalOpen;
     this.root.hidden=modal||this.hidden;
-    if(this.wasModal&&!modal)this.refresh();
+    if(this.wasModal&&!modal){
+      this.hearth.reload();this.refresh();
+      if(['hearth','companion','archive','projects','lodge','tailor','armory','barracks'].includes(this.page))this.open(this.page,true);
+      if(this.huntSource){
+        // A focused HUD button would consume jump and camera keys on return.
+        if(this.page)$('panel').querySelector<HTMLElement>(`[data-camp="${this.huntSource}"]`)?.focus({preventScroll:true});
+        this.huntSource='';
+      }
+    }
     this.wasModal=modal;
     inp.exploring=!this.page&&!modal;
     if(this.page&&!modal)this.fitting.tick(dt);
@@ -373,17 +482,25 @@ export class Warcamp {
       const ly=(inp.mouseDY+this.dy)*sens+(inp.windowed?0:axis('ArrowDown','ArrowUp')*1.5*dt);
       const aim=this.practice.aiming;
       const driving=this.motor.active;
-      w.tick(dt,aim||driving?0:x,aim||driving?0:z,lx,ly,sprint,!aim&&!driving&&(this.jump||inp.hit('Space')));
+      const fishing=this.river.active;
+      if(fishing)w.tick(dt,0,0,0,0,false,false);
+      else w.tick(dt,aim||driving?0:x,aim||driving?0:z,lx,ly,sprint,!aim&&!driving&&(this.jump||inp.hit('Space')));
       const ride=driving?this.motor.tick(dt,x,z,this.jump||inp.down('Space')):'';
       this.jump=false;
       this.dx=this.dy=0;
-      const active=this.practice.active||driving;
+      const active=this.practice.active||driving||fishing;
       $('activity').hidden=!active;
       $('hud').classList.toggle('busy',active);
       if(active){
-        const info=driving?ride:this.practice.tick(dt);
-        if(!$('activity').firstElementChild)$('activity').innerHTML='<span></span>'+(aim||driving?button('cycle',driving?'Reset':'Kit'):'')+button('stop','End');
-        text($('activity').firstElementChild as HTMLElement,info);
+        const info=fishing?this.river.tick(dt):driving?ride:this.practice.tick(dt);
+        // A menu can open before the next frame clears the previous activity.
+        const bar=$('activity'),mode=fishing?'fish':driving?'drive':aim?'range':'race';
+        if(!bar.firstElementChild||bar.dataset.mode!==mode){
+          bar.dataset.mode=mode;
+          bar.innerHTML='<span></span>'+(fishing?button('fish',this.river.action):aim||driving?button('cycle',driving?'Reset':'Kit'):'')+button('stop','End');
+        }
+        if(fishing)text(bar.querySelector('[data-camp=fish] span')!,this.river.action+(g.touch?'':inp.padActive?' · Y':' · '+keyName(opts.binds.KeyE??'KeyE')));
+        text(bar.firstElementChild as HTMLElement,info);
       } else {
         if($('activity').firstElementChild)$('activity').replaceChildren();
         this.navigation();
@@ -391,6 +508,7 @@ export class Warcamp {
     }
     if(this.toastTime>0 && (this.toastTime-=dt)<=0)text($('status'),'');
     this.alpine.tick(dt);
+    this.homecoming.tick(dt);
     const start=performance.now();
     this.residents.tick(dt,w);
     this.residents.frame(w,this.page==='talk');
@@ -402,6 +520,8 @@ export class Warcamp {
     this.g.input.unlock();
     this.listeners.abort();
     this.alpine.dispose();
+    this.river.stop();
+    this.homecoming.dispose();
     this.fitting.dispose();
     this.motor.dispose();
     this.practice.dispose();

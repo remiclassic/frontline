@@ -9,11 +9,16 @@ import type { Vehicle } from './Vehicle';
 export interface SquadPlan { obj: number; stance: 'attack' | 'defend'; }
 export type Posture = 'push' | 'balanced' | 'hold';
 export type CmdKind = 'attack' | 'defend' | 'move' | 'vehicle' | 'build' | 'supply';
+export interface RouteStep {
+  kind: 'attack' | 'defend' | 'move'; obj: number; x: number; z: number; text: string;
+}
+export const ROUTE_LIMIT = 6;
 /** An order given by the player from the command post. It overrides the planner for one unit until it is done, expires or is cancelled. */
 export interface CmdOrder {
   id: number; kind: CmdKind; squad: number; vehicle: Vehicle | null; obj: number; x: number; z: number;
   t0: number; ackT: number; state: 'sent' | 'acknowledged' | 'complete' | 'expired' | 'cancelled' | 'failed';
   unit: string; text: string; note: string;
+  heldSince?: number;
 }
 /** How long an order stands before the squad goes back to the planner. */
 export const ORDER_LIFE = 300;
@@ -35,6 +40,8 @@ export class Commander {
   private period: number;
   /** standing player orders, by squad number */
   orders: (CmdOrder | null)[] = [];
+  /** Future legs do not start their acknowledgement or expiry clocks until dispatched. */
+  queues: RouteStep[][] = [];
   /** orders to vehicle crews and supply trucks that are still being carried out */
   unitOrders: CmdOrder[] = [];
   /** every order given this battle, newest first */
@@ -199,7 +206,7 @@ export class Commander {
     if(m.time<this.nextSupportCheck) return;
     this.nextSupportCheck=m.time+2;
     this.relayCount=this.relays;
-    if(!this.auto || (m.player.isPlayer && m.commanding && this.team===m.player.team) || this.readyAt>m.time) return;
+    if(!this.auto || (m.player.isPlayer && (m.commanding || m.control.tactical) && this.team===m.player.team) || this.readyAt>m.time) return;
     const low=m.fobs.filter(f=>f.team===this.team && f.hp>0 && f.supplies<FOB_SPAWN_COST && !this.deliveryPending(f.x,f.z)).sort((a,b)=>a.supplies-b.supplies)[0];
     if(low) this.requestSupport('courier',low.id);
     else if(m.battle.waves && m.teams[this.team].filter(s=>s.state==='dead' && s.spawnCount && Number.isFinite(s.respawnT) && s.respawnT>5).length>=3) this.requestSupport('muster');
@@ -364,6 +371,7 @@ export class Commander {
     o.state = state; o.note = note;
     if((state==='cancelled'||state==='expired')&&o.vehicle){
       const v=o.vehicle;
+      if (v.pickup && o.kind === 'vehicle') { v.pickup = undefined; v.braking = false; }
       if(o.kind==='vehicle'&&note!=='replaced')
         this.pendingCrew=this.pendingCrew.filter(q=>q.v!==v);
       if(o.kind==='build'||o.kind==='supply'){
@@ -378,25 +386,58 @@ export class Commander {
     }
     if (o.squad >= 0 && this.orders[o.squad] === o) {
       this.orders[o.squad] = null;
-      if (o.kind === 'move') for (const s of this.m.squadMembers(this.team, o.squad)) if (s.ai && s.ai.order === 'hold' && !(s.squad === this.m.player.squad && !this.m.commanding)) s.ai.order = 'none';
+      const next = state === 'complete' ? this.queues[o.squad]?.shift() : undefined;
+      const player = this.m.player;
+      if (this.team === player.team) this.m.control.syncSquad(o.squad, !this.m.commanding && o.squad === player.squad);
+      else if (o.kind === 'move') for (const s of this.m.squadMembers(this.team, o.squad)) if (s.ai?.order === 'hold') s.ai.order = 'none';
+      if (!next || !this.orderSquad(o.squad, next.kind, next.obj, next.x, next.z)) this.queues[o.squad] = [];
     }
     const k = this.unitOrders.indexOf(o);
     if (k >= 0) this.unitOrders.splice(k, 1);
     this.m.ev.emit('cmdOrder', o);
   }
+  private destination(kind: RouteStep['kind'], obj: number, x: number, z: number): RouteStep | null {
+    const m = this.m;
+    if (m.over) return null;
+    if (kind === 'move') {
+      if (!Number.isFinite(x + z) || Math.max(Math.abs(x),Math.abs(z)) > MAP_HALF) return null;
+      [x,z] = m.nav.nearestFree(x, z);
+      return { kind, obj: -1, x, z, text: `move to ${m.gridRef(x,z)}` };
+    }
+    const o = m.objectives[obj];
+    if (!o) return null;
+    return { kind, obj, x: o.def.x, z: o.def.z, text: `${kind} ${o.def.id} · ${o.def.name}` };
+  }
+  /** Append a leg, starting the first order immediately if the squad is free. */
+  queueSquad(squad: number, kind: RouteStep['kind'], obj: number, x = 0, z = 0): string {
+    if (!this.orders[squad]) return this.orderSquad(squad, kind, obj, x, z) ? '' : 'Select a squad and a valid destination';
+    const step = this.destination(kind, obj, x, z);
+    if (!step) return 'Invalid destination';
+    const queue = this.queues[squad] ??= [];
+    if (queue.length >= ROUTE_LIMIT) return `Up to ${ROUTE_LIMIT} orders can wait`;
+    queue.push(step);
+    return '';
+  }
+  skipToNext(squad: number) {
+    const order = this.orders[squad];
+    if (order && this.queues[squad]?.length) this.finish(order, 'complete', 'moved on by command');
+  }
   /** Send a squad at an objective (attack or defend, whichever fits who holds it) or to a place on the map. */
   orderSquad(squad: number, kind: 'attack' | 'defend' | 'move', obj: number, x = 0, z = 0): CmdOrder | null {
     const m = this.m, info = m.squads[this.team][squad];
     if (!info || !m.squadMembers(this.team, squad).length) return null;
-    const o = m.objectives[obj];
-    if (kind !== 'move' && !o) return null;
+    const step = this.destination(kind, obj, x, z);
+    if (!step) return null;
     const old = this.orders[squad];
     if (old) this.finish(old, 'cancelled', 'replaced');
-    if (kind === 'move') { const f = m.nav.nearestFree(x, z); x = f[0]; z = f[1]; } else { x = o.def.x; z = o.def.z; }
-    const ord = this.record({ kind, squad, vehicle: null, obj: kind === 'move' ? -1 : obj, x, z, unit: info.name, text: kind === 'move' ? `move to ${m.gridRef(x, z)}` : `${kind} ${o.def.id} · ${o.def.name}` });
+    x = step.x; z = step.z;
+    const ord = this.record({ ...step, squad, vehicle: null, unit: info.name });
     this.orders[squad] = ord;
     // the player's own squad, when the player is in the field with it, takes the order as a squad order
-    if (squad === m.player.squad && this.team === m.player.team && !m.commanding) m.giveOrder(kind === 'move' ? 'hold' : kind, x, z, ord.obj);
+    for (const s of m.squadMembers(this.team, squad)) if (s.ai) {
+      s.ai.opening = undefined; s.ai.thinkT = s.ai.repathT = 0;
+    }
+    if (squad === m.player.squad && this.team === m.player.team && !m.commanding) m.giveOrder(kind === 'move' ? 'hold' : kind, x, z, ord.obj, -1, true);
     else {
       const mem = m.squadMembers(this.team, squad);
       mem.forEach((s, i) => {
@@ -408,11 +449,52 @@ export class Commander {
     }
     return ord;
   }
+  /** Dispatch a ground transport to the selected squad, then to the chosen banner. */
+  requestRide(squad: number, obj: number): string {
+    const m = this.m, t = m.time, o = m.objectives[obj];
+    if (m.over || !o || !m.known(o,this.team)) return 'Select a known objective';
+    if (t < this.readyAt || this.favour < 20) return 'Transport needs 20 favour and a ready dispatch';
+    const group = m.squadMembers(this.team,squad).filter(s => s.state === 'alive' && !s.vehicle);
+    if (!group.length) return 'No soldiers on foot';
+    const candidates = m.vehicles.filter(v => v.team === this.team && v.home.team === this.team &&
+      !v.requested && !(v.reserved && m.scenario) &&
+      v.alive && !v.convoy && !v.tow && !v.railLength && !v.afloat && v.spec.move === 'ground' &&
+      v.type !== 'truck' && !v.spec.heal && !v.spec.gun && v.mob > 0.5 && v.hp > v.spec.hp * 0.4 &&
+      v.noBoardT <= t && !v.passengers && !m.tasks.owner(v) && !this.unitOrders.some(q => q.vehicle === v) &&
+      (!v.driver || v.driver.ai && v.ai && !m.tasks.jobs.has(v.driver)));
+    const target = group.find(s=>s.isPlayer) ?? group[0];
+    for (const v of candidates.sort((a,b) => target.dist2(a) - target.dist2(b))) {
+      if (!v.driver) {
+        const driver = m.teams[this.team].filter(s => s.ai && !s.ai.passive && s.state === 'alive' && !s.vehicle &&
+          !s.dragging && !s.climbing && !s.airborne && !m.tasks.jobs.has(s) && s.dist2(v) < 55*55 &&
+          (!group.includes(s) || group.length > 1)).sort((a,b) => a.dist2(v) - b.dist2(v))[0];
+        if (!driver || !m.ai.crew(driver,v,obj)) continue;
+      } else m.ai.resumeDriver(v.driver,v,obj);
+      v.pickup = { squad, deadline: t + 90 };
+      this.favour -= 20;
+      this.readyAt = t + 20;
+      const name = m.squadName(this.team, squad);
+      this.unitOrders.push(this.record({ kind: 'vehicle', squad: -1, vehicle: v, obj,
+        x: o.def.x, z: o.def.z, unit: v.spec.name, text: `take ${name} to ${o.def.id}` }));
+      return '';
+    }
+    return 'No free ground transport with a nearby driver';
+  }
+  rideResult(v: Vehicle, boarded: boolean) {
+    const o = this.unitOrders.find(order => order.vehicle === v);
+    v.braking = false;
+    v.pickup = undefined;
+    if (v.ai) { v.ai.path = []; v.ai.pi = v.ai.fails = v.ai.repathT = v.ai.backT = v.ai.stuckT = 0; v.ai.dx = 1e9; }
+    if (!o) return;
+    if (boarded) o.note = 'passengers aboard';
+    else this.finish(o, 'failed', 'could not collect squad');
+    if (this.team === this.m.player.team) this.m.notice(`${v.spec.name} · ${o.note}`, boarded);
+  }
   /** Send a vehicle and its crew to an objective. A parked vehicle is crewed by the nearest free soldier at base. */
   orderVehicle(v: Vehicle, obj: number): CmdOrder | string {
     const m = this.m, o = m.objectives[obj];
     if (!o) return 'Pick an objective for the vehicle';
-    if (!v.alive || v.home.team !== this.team) return 'That vehicle is not available';
+    if (!v.alive || v.home.team !== this.team || v.team !== this.team || v.convoy) return 'That vehicle is not available';
     if (v.type === 'truck') return 'Supply trucks take construction and supply orders';
     if (v.driver && !v.driver.ai) return 'You are driving that one yourself';
     if (m.tasks.owner(v)||v.driver&&m.tasks.jobs.has(v.driver))return 'Vehicle assigned to support';
@@ -477,7 +559,10 @@ export class Commander {
   /** Acknowledgements, completion and expiry of standing orders. */
   private trackOrders() {
     const m = this.m, t = m.time;
-    for (const o of this.history) {
+    // History is bounded for the HUD. Never lose a standing order when its
+    // history row scrolls away, or advance two legs of a route in one tick.
+    for (const o of [...this.orders, ...this.unitOrders]) {
+      if (!o) continue;
       if (o.state !== 'sent' && o.state !== 'acknowledged') continue;
       if (o.state === 'sent' && t >= o.ackT) {
         o.state = 'acknowledged';
@@ -491,9 +576,27 @@ export class Commander {
         const ob = m.objectives[o.obj];
         if (o.kind === 'attack' && ob && ob.owner === this.team) { this.finish(o, 'complete', `${ob.def.name} taken`); continue; }
         if (o.kind === 'defend' && ob && ob.owner !== this.team && ob.owner >= 0) { this.finish(o, 'failed', `${ob.def.name} was lost`); continue; }
-        if (o.kind === 'move') { const up = mem.filter((s) => s.state === 'alive'); if (up.length && up.filter((s) => Math.hypot(s.pos.x - o.x, s.pos.z - o.z) < 14).length >= Math.ceil(up.length * 0.6)) { o.note = 'in position'; if (t - o.t0 > 120) { this.finish(o, 'complete', 'held the position'); continue; } } }
+        const queued = !!this.queues[o.squad]?.length;
+        if (o.kind === 'move' || queued && o.kind === 'defend' && ob) {
+          const up = mem.filter(s => s.state === 'alive');
+          const radius = o.kind === 'move' ? 14 : ob.def.r + 10;
+          const arrived = up.length > 0 && up.filter(s => Math.hypot(s.pos.x - o.x, s.pos.z - o.z) < radius).length >= Math.ceil(up.length * 0.6);
+          if (arrived && (o.kind === 'move' || ob.owner === this.team && !ob.contested)) {
+            o.heldSince ??= t;
+            o.note = 'in position';
+            if (queued ? o.kind === 'move' || t - o.heldSince >= 12 : t - o.t0 > 120) {
+              this.finish(o, 'complete', queued && o.kind === 'move' ? 'arrived' : 'held the position');
+              continue;
+            }
+          } else { o.heldSince = undefined; o.note = ''; }
+        }
       } else if (o.vehicle) {
         const v = o.vehicle;
+        if (v.pickup) {
+          if (!v.alive || !v.driver?.ai || !v.ai) this.rideResult(v, false);
+          else o.note = v.pickup.departAt ? 'boarding' : 'on the way to squad';
+          continue;
+        }
         if (!v.alive) { this.finish(o, 'failed', 'the vehicle was destroyed'); continue; }
         if (o.kind === 'vehicle' && !v.occupied) o.note = 'waiting for a crew';
         else if (o.note === 'waiting for a crew') o.note = '';

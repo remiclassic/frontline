@@ -4,13 +4,42 @@
 
 ## A first walk
 
+For [Beast Hunts](../hunts/README.md), follow the northeastern path past the Hall of Champions to Warden Lark.
+The Huntsmaster’s Lodge displays your trophies. You can also open **Beast Hunts** from the lower toolbar,
+use **Visit Lodge** for fast travel, or visit Burr at the Armory and Sage at the Infirmary after a successful hunt.
+
 Open [the game](../../play.html) through the Vite server. Press Enter to skip the opening camera move. Look for the fox wearing a plumed cap on the right side of the avenue. Click Lieutenant Reed, tap him on a touchscreen or face him at close range and press E or gamepad Y. Choose **Take a dispatch**. Follow the marker to Fern, take her delivery to Cog and report back to Reed. The Hall of Champions records the Crown Courier badge. This optional errand has its own local storage key.
 
-Press **T** or use **Quick access → Camp residents** to track any of the 30 residents, including people on patrol. **H** waves. Nearby residents who are standing with free hands can wave back. Each character has an authored greeting, a question, directions and a link to a relevant camp activity. Try a game of dice with Pip in the Copper Acorn. The dialogue is text based.
+Press **T** or use **Quick access → Camp residents** to track any of the 38 residents, including people on patrol. **H** waves. Nearby residents who are standing with free hands can wave back. Each character has an authored greeting, a question, directions and a link to a relevant camp activity. Try a game of dice with Pip in the Copper Acorn. The dialogue is text based.
 
 Press **M** to track a station or travel directly. **Q** opens shortcuts and Photo mode. **F2** hides or restores the HUD. **V** changes perspective and **P** opens the war table. The uppermost towers, distant forts and falls are scenic. The lower court, red stair, war table, market, stations and practice areas are accessible.
 
-## What changed in the captures
+## My company
+
+Press **J** or open **My company**. Recruit Clover, Bramble, Rivet, Oak, Wisp, Acorn or Timber from a portrait or in person. They change posts at dawn and in the evening. Recruiting is free. You can set a personal field kit and clasp for each companion.
+
+Your roll starts with room for two on duty. **Stand down** keeps a companion in reserve with their bond intact. **Put first** gives someone priority when there are fewer squad seats than names. Fixed-role scenarios require a matching class. Ordinary battles keep squad leaders and honour the selected role limits. Once you recruit, this roll takes the place of automatic operation companions. Old campaign bonds stay in storage. You can turn off companion deployment in Settings.
+
+Share a story or meal between outings for 2 bond. Completing a battle together gives at least 8 more. Friends gain an extra 2 when deployed together and rivals gain it for winning together. At 10 bond after one shared outing, open that companion’s portrait and select their mission. Call them to duty first. The first win grants a keepsake, 5 crowns and 20 bond. Replays grant regular rewards. The Hall of keepsakes collects stories, honours and the latest 20 outings.
+
+## Buildings and activities
+
+Start with 6 crowns. A credited battle earns 3, plus 2 for a victory. Claim 3 more once after finishing Crown Courier. Training and editor tests give no crowns. **My company → Improve camp** shows each project’s next cost and benefit.
+
+| Building | First improvement | Second improvement |
+| --- | --- | --- |
+| Barracks | Three on duty | Five on duty |
+| Quartermaster | One extra crown per battle | Two extra crowns per battle |
+| Hearth Plaza | Stories earn 4 bond | Victory suppers earn 5 bond |
+| Engineers’ Yard | East Bridge fishing club | Longer bite window and two crowns per catch |
+
+Each victory earns a supper. Select it in My company or at the hearth to celebrate and raise bond with every recruit. At the Tailor, select **Victory pose** to preview and equip a gesture. The Tailor also offers tunics, headgear, packs, capes, scarves, shoulder armour, gloves, boots and heraldic clasps. Equipment finishes are at the Armory and vehicle paint is in the Motor Pool. These appearance choices have no effect on battle stats.
+
+Once the fishing club opens, choose **Fish at East Bridge**. Press **E** or use **Cast**, wait for the float to dip and the bite prompt to appear, then press **E** or **Reel**. On a controller use **Y**. Select **End** to keep exploring, or press **Esc**. Reduced motion gives a longer bite window.
+
+The Warcamp record is included in **About & saves** backups. `node tools/hearth.mjs` uses the same optional local Playwright setup as the other camp checks. It tests dressing, a locked preview, screen sizes, reload, recruitment, heraldry, building and fishing. Add `--webgl` to exercise the fallback renderer.
+
+## What changed in the earlier captures
 
 - [Early courtyard](core/plaza.jpg) and [first playable version](base/plaza.jpg) show the original level approach with the smaller keep.
 - [Pass one](pass1/plaza.jpg) and [pass two](pass2/plaza.jpg) show the development of the raised citadel, skyline, avenue and foreground.
@@ -19,11 +48,11 @@ Press **M** to track a station or travel directly. **Q** opens shortcuts and Pho
 
 ## Checks
 
-The final production build and full test run passed all 702 tests in 79 files. A prior run failed the battlefield bandage transfer assertion once. The isolated repeat and full rerun passed without a change to battlefield logic.
+The original courtyard build and full test run passed all 702 tests in 79 files. A prior run failed the battlefield bandage transfer assertion once. The isolated repeat and full rerun passed without a change to battlefield logic.
 
 The browser runs use Chrome in fresh, isolated contexts with local Vite servers. The tests place the camera or walker at selected locations to repeat a view. The screenshots are produced by the game renderer. All user data exercised by the tests is confined to the temporary contexts.
 
-- [Resident interactions](people/report.json) covers approaching all 30 residents, asking questions, entering each linked activity and returning to the speaker. The controller path uses simulated standard gamepad input.
+- [Resident interactions](people/report.json) covers approaching the original 30 residents, asking questions, entering each linked activity and returning to the speaker. The controller path uses simulated standard gamepad input.
 - [Courier and patrol checks](final/report.json) cover clicking characters in the 3D scene, interrupting a moving herbalist, resuming the patrol, delivering the dispatch and confirming completion after reload.
 - [WebGL 2 playthrough](play-gl/report.json) covers movement, first person, travel, the war table, practice, the garage, changing and saving a kit, the campaign screen, siege deployment, Quick Play and return to camp.
 - The unit tests sample each resident route at intervals of at most 15 cm. Residents use lightweight animation and stay passable. A crowd can overlap briefly when paths cross.

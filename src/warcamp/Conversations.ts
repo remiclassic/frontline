@@ -1,5 +1,6 @@
 import { button,grid } from './Guide';
 import { site } from './Places';
+import { COMPANY } from '../core/Hearth';
 
 export type Person={name:string,role:string,line:string,question:string,reply:string,place:string};
 const shops:Record<string,[string,string,string]>={
@@ -16,12 +17,19 @@ const shops:Record<string,[string,string,string]>={
   board:['Dispatch clerk','Where do the orders come from?','Up those stairs, down the red carpet, straight from the marshal. I put the newest challenges on this board.'],
   infirmary:['Camp medic','Can I help?','There’s always room on the care team. Try the field lesson, then visit the barracks to travel with Clover.'],
   workshop:['Workshop foreman','Who built the bridge?','The beavers got the deck in place before the first snow. We added lanterns last spring so the night watch can find the crossing.'],
+  lodge:['Huntsmaster','Where do I start?','Look for Thornback’s tracks. When the hunt is over, gather what you can before heading home. Burr at the Armory can work even the toughest thornhide.'],
 };
 export function vendor(id:string):Person {
   const p=site(id),[role,question,reply]=shops[id];
   return {place:id,name:p.host,role,question,reply,line:p.line};
 }
+const visitor=(i:number)=>{
+  const c=COMPANY[i];
+  return [c.name,c.role,c.greeting,c.question,c.story,c.place] as const;
+};
 export const neighbours={
+  clover:visitor(0),bramble:visitor(1),rivet:visitor(2),oakStag:visitor(3),
+  wisp:visitor(4),acorn:visitor(5),timber:visitor(6),
   flint:['Flint','West watch','The marshal is at the table. Mind the fresh polish.','Why the red carpet?','To hide all the red clay the scouts bring in. Works every spring.','command'],
   june:['Juniper','East watch','Welcome to the high court.','Where can I see the medals?','Down the steps on the eastern side. Look for the hall with the blue roof.','hall'],
   moss:['Moss','Stair guard','I’m on the early watch. The first patrol has just gone out.','Where do I sign up?','Speak with Hazel in the barracks. She keeps every name in the roll.','barracks'],

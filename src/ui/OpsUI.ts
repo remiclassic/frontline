@@ -1,4 +1,5 @@
 import type { Game } from '../Game';
+import { LEGENDS } from '../core/Legends';
 import { noteRecent } from '../core/Library';
 import type { Match } from '../sim/Match';
 import { TEAMS, MODES, MODE_IDS, CLASS_IDS, CLASSES, SQUAD_KINDS, DIFFICULTY, type SquadKind } from '../config';
@@ -54,8 +55,9 @@ export class OpsUI {
         const maps = [...new Set(o.missions.map((m) => MAPS[m.scenario.map]?.name ?? m.scenario.map))].join(' · ');
         return `<button class="opcard ${o.campaign ? 'camp' : ''}" data-op="opsel" data-v="${o.id}" ${o.player ? `style="--fc:${FACTIONS[o.player].css}"` : ''}>${sides}<b>${esc(o.name)}</b><i>${esc(o.desc)}</i><small>${o.missions.length} missions · ${esc(maps)}</small><span>${state}</span></button>`;
       };
-      const camps = OPERATIONS.filter((o) => o.campaign), ops = OPERATIONS.filter((o) => !o.campaign);
+      const camps = OPERATIONS.filter((o) => o.campaign), ops = OPERATIONS.filter((o) => !o.campaign&&!LEGENDS.includes(o));
       this.box.innerHTML = this.head('CAMPAIGNS') + '<button class="btn primary" data-act="realm">GRAND CAMPAIGN · NINE REGIONS</button>' + `<p class="bdesc">Connected battles played offline. How each battle ends decides the next: win and you press on, lose and you fight to recover. A quarter of the tickets you have left (up to 100) and 100 construction supplies for every win carry into the next mission. Progress is saved on this device.</p>`
+        + `<h3>LEGENDARY OPERATIONS</h3><div class="opgrid">${LEGENDS.map(card).join('')}</div>`
         + `<h3>CAMPAIGNS <small>six missions each · four or five played per run</small></h3><div class="opgrid">${camps.map(card).join('')}</div>`
         + `<h3 style="margin-top:14px">SHORT OPERATIONS</h3><div class="opgrid">${ops.map(card).join('')}</div>`;
       return this.show();

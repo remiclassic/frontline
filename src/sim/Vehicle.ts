@@ -44,7 +44,14 @@ const transports: Record<Transport,VehicleSpec> = {
 
 export interface VehicleAI { navVersion?: number; wait: number; goal: number; dx: number; dz: number; path: number[]; pi: number; repathT: number; stuckT: number; sx: number; sz: number; backT: number; backDir: number; fails: number; scanT: number; target: Soldier | null; aimT: number; burst: number; pauseT: number; holdT: number; /** supply-truck errand */ job?: 'fob' | 'supply'; tx?: number; tz?: number; /** helicopter on its way home for another load */ ret?: boolean; waits?: number; /** driving to a repair station (x, z) to be mended */ fix?: { x: number; z: number } | null; }
 
+export interface SquadPickup { squad: number; deadline: number; departAt?: number; }
+
 export class Vehicle {
+  freighter=false;
+  deckBase?:number;
+  promenade=false;
+  walker:Soldier|null=null;
+  pickup?: SquadPickup;
   pos = new Vector3();
   yaw = 0;
   pitch = 0;
@@ -115,6 +122,8 @@ export class Vehicle {
   }
 
   reset() {
+    this.walker=null;
+    this.pickup = undefined;
     this.lights = null;
     this.tow = null;
     this.braking=this.requested=false;

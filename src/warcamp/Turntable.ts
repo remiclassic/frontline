@@ -2,13 +2,13 @@ import * as T from 'three/webgpu';
 import type { Game } from '../Game';
 import type { ClassId } from '../config';
 import type { Look } from '../core/Career';
-import { CampRig } from './CampActor';
+import { CampRig, type Emote } from './CampActor';
 import { ViewModel } from '../render/ViewModel';
 import type { Item } from '../render/viewmodel/Poses';
 import { Soldier } from '../sim/Soldier';
 import { GeoAcc, release, sharedMat, UNIT } from '../world/Geo';
 
-export type Exhibit = { cls: ClassId, look: Look, item?: Item, vehicle?: T.Object3D };
+export type Exhibit = { cls: ClassId, look: Look, item?: Item, vehicle?: T.Object3D, gesture?:string };
 
 /** A separate lens in the game's foreground pass. No player camera changes,
  * additional WebGL context or GPU-to-CPU frame copies. */
@@ -20,6 +20,7 @@ export class Turntable {
   private readonly platform: T.Mesh;
   private rig?: CampRig;
   private s?: Soldier;
+  private gesture?:Emote;
   private elapsed = 0;
   private width = 1;
   private height = 1;
@@ -68,7 +69,8 @@ export class Turntable {
       const s = this.s = new Soldier(1,'',0,spec.cls);
       s.state = 'alive';
       this.rig = new CampRig(s,spec.look,true,true);
-      this.pose(.016);
+      this.gesture=spec.gesture as Emote|undefined;
+      this.pose(this.gesture ? .26 : .016);
       object = this.rig.root;
       this.yaw = Math.PI + .23;
       this.pitch = .11;
@@ -115,7 +117,8 @@ export class Turntable {
     if (!this.s || !this.rig) return;
     this.elapsed += dt;
     this.rig.update(this.s,{dt,t:this.elapsed,lie:0,prone:0,crouch:0,move:0,kick:0,reviving:false,ground:()=>0});
-    this.rig.preview(this.elapsed,dt);
+    if(this.gesture)this.rig.relax(this.s,this.elapsed,dt,0,this.gesture,this.game.settings.data.reducedMotion,false,()=>0);
+    else this.rig.preview(this.elapsed,dt);
   }
 
   private frame(r: DOMRect) {

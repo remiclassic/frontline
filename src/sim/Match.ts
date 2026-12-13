@@ -1,4 +1,7 @@
 import { Assignments } from './Assignments';
+import type { BeastId } from '../core/Hunts';
+import { BeastEncounter, huntRules } from './BeastEncounter';
+import { FieldCommand } from './FieldCommand';
 import { ScenarioRunner, type Scenario } from './Scenario';
 import { bgFor, battlegroupSpawns, type Battlegroup } from './Battlegroups';
 import { pickLayer, layerSpawns, type MapLayer } from '../world/Layers';
@@ -15,6 +18,7 @@ import { Soldier } from './Soldier';
 import { Gait } from './Gait';
 import { Vehicle, COMP, compState, type VehicleType } from './Vehicle';
 import { moveAgainstPlayer } from './VehicleContact';
+import { maritime, hasJourney, port, pier, buoy } from './Journey';
 import { AIBrain, AISystem, type OrderType } from './AI';
 import { Commander } from './Commander';
 import { RULES, standardVerdict, type ModeRules, type ConvoyState, type SurvivalState, type TerritoryState } from './Modes';
@@ -22,12 +26,12 @@ import { DynamicWorld, type Door, type Pane, type Section } from '../world/Dynam
 import { BattleEvents } from './Events';
 import { scaleFor, scaleVehicles, type ScalePlan } from './Scale';
 
-export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
+export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; hunt?: BeastId; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
 export interface Objective {
   search?:[number,number];
   crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
   idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
-export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle'; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
+export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast'; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
 export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number; owner: Soldier; rest: boolean; smoke: boolean; }
 export interface SmokeCloud { closure?:number[]; id: number; x: number; y: number; z: number; r: number; life: number; }
 export interface Rally { id: number; team: number; x: number; y: number; z: number; uses: number; }
@@ -94,6 +98,7 @@ export class Match {
   territory: TerritoryState | null = null;
   /** the scenario being played, if any */
   scenario: ScenarioRunner | null = null;
+  readonly hunt: BeastEncounter | null = null;
   /** route seed (Random Advance and Secure) */
   seed = 0;
   /** objectives each side has seen (Random Advance and Secure) */
@@ -108,6 +113,8 @@ export class Match {
   soldiers: Soldier[] = [];
   teams: Soldier[][] = [[], []];
   player!: Soldier;
+  readonly control = new FieldCommand(this);
+  playerSummary() { return this.control.summary(); }
   squad: Soldier[] = [];
   squads: SquadInfo[][] = [[], []];
   /** the player is running the battle from the command post, not from the field */
@@ -152,20 +159,21 @@ export class Match {
     const layer = this.layer = opts.training ? null : pickLayer(MAP, bc.layer, bc.mode);
     if (layer?.tickets) { this.ticketsStart = Math.max(10, Math.round(this.ticketsStart * layer.tickets)); }
     this.tickets = opts.training ? [this.ticketsStart, this.ticketsStart] : [Math.round(this.ticketsStart * bgs[0].tickets), Math.round(this.ticketsStart * bgs[1].tickets)];
-    const per = opts.training ? 4 : bc.squadSize && bc.squadSize >= 2 ? Math.min(MAX_SQUAD_SIZE, bc.squadSize) : plan.squadSize;
+    const hunt = opts.training || opts.scenario ? undefined : opts.hunt;
+    const per = opts.training || hunt ? 4 : bc.squadSize && bc.squadSize >= 2 ? Math.min(MAX_SQUAD_SIZE, bc.squadSize) : plan.squadSize;
     const sc = opts.training ? null : opts.scenario ?? null;
     if (sc) { this.tickets = [...sc.tickets]; this.ticketsStart = Math.max(...sc.tickets); }
     for (let team = 0; team < 2; team++) {
       // a scenario lists every squad and role; otherwise squads are cut from the battlegroup templates
       const plan2 = sc && sc.squads[team].length ? sc.squads[team].flatMap((q, k) => q.roles.map((r) => ({ sq: k, cls: r }))) : null;
-      const size = opts.training && team !== opts.playerTeam ? 8 : opts.training ? 4 : plan2 ? plan2.length : bc.teamSize;
+      const size = hunt ? (team === opts.playerTeam ? per : 0) : opts.training && team !== opts.playerTeam ? 8 : opts.training ? 4 : plan2 ? plan2.length : bc.teamSize;
       for (let i = 0; i < size; i++) {
         const sq = plan2 ? plan2[i].sq : Math.floor(i / per);
         let cls = plan2 ? plan2[i].cls : opts.training ? (['rifleman', 'medic', 'support', 'engineer'] as ClassId[])[i % per] : (bgs[team].templates[sq % 3] ?? SQUAD_TEMPLATES[sq % 3])[i % per] ?? 'rifleman';
         const isPlayer = team === opts.playerTeam && i === 0;
         if (team === opts.playerTeam && sq === 0 && plan2) { if (i === 0) cls = opts.playerClass; }
         else if (team === opts.playerTeam && sq === 0) {
-          const mates: ClassId[] = opts.training ? (opts.playerClass === 'medic' ? ['rifleman', 'support', 'engineer'] : opts.playerClass === 'support' ? ['medic', 'rifleman', 'engineer'] : ['medic', 'support', opts.playerClass === 'rifleman' ? 'engineer' : 'rifleman']) : squadAround(opts.playerClass, bgs[team].templates[0], per);
+          const mates: ClassId[] = opts.training || hunt ? (opts.playerClass === 'medic' ? ['rifleman', 'support', 'engineer'] : opts.playerClass === 'support' ? ['medic', 'rifleman', 'engineer'] : ['medic', 'support', opts.playerClass === 'rifleman' ? 'engineer' : 'rifleman']) : squadAround(opts.playerClass, bgs[team].templates[0], per);
           cls = isPlayer ? opts.playerClass : mates[i - 1] ?? 'rifleman';
         }
         const s = new Soldier(this.nextId++, isPlayer ? 'You' : names[ni++ % names.length], team, cls);
@@ -191,7 +199,7 @@ export class Match {
     // only a random route draws a number, so other modes keep the same random stream as before
     this.seed = bc.seed && bc.seed > 0 ? Math.floor(bc.seed) : (bc.mode === 'raas' || bc.mode==='caches') ? 1 + Math.floor(Math.random() * 99999) : 0;
     const mode = opts.training ? 'conquest' : bc.mode;
-    this.mode = RULES[mode] ?? RULES.conquest;
+    this.mode = hunt ? huntRules : RULES[mode] ?? RULES.conquest;
     let objList = this.mode.objectives(this);
     if (layer?.objectives && !opts.training) {
       const keep = objList.filter((o) => layer.objectives!.includes(o.defIdx));
@@ -213,7 +221,7 @@ export class Match {
     let pool = opts.training ? spawns : battlegroupSpawns(layer ? layerSpawns(spawns, layer) : spawns, bgs as [Battlegroup, Battlegroup]);
     if (sc?.vehicles) pool = pool.filter((sp) => sc.vehicles!.includes(sp.type as VehicleType));
     for (const sp of opts.training ? spawns : scaleVehicles(pool, plan, (x, z) => nav.isBlocked(x, z))) {
-      if (!opts.training && (!bc.vehicles || mode==='skirmish')) break;
+      if (hunt || !opts.training && (!bc.vehicles || mode==='skirmish')) break;
       let variant=bc.transport;
       if (variant==='train' && (MAP.id!=='valley' || this.vehicles.some(q=>q.variant==='train' && q.team===sp.team))) variant='standard';
       const v = new Vehicle(this.nextId++, sp, variant);
@@ -230,10 +238,30 @@ export class Match {
       if (sp.team === opts.playerTeam && sp.type === 'rover' && !this.vehicles.some((q) => q.reserved)) v.reserved = true;
       this.vehicles.push(v);
     }
+    if (sc && hasJourney(sc)) {
+      const add=(type:VehicleType,x:number,z:number,variant:Vehicle['variant']='standard')=>{
+        const v=new Vehicle(this.nextId++,{type,team:0,x,z,yaw:-Math.PI/2},variant);
+        v.pos.y=this.homeY(v);
+        this.vehicles.push(v);
+        return v;
+      };
+      if(maritime(sc)){
+        if(!this.vehicles.some(v=>v.team===0&&v.type==='boat'))add('boat',-146,209.4);
+        add('rover',-176,220,'airship').deckBase=port.y;
+        add('boat',-149,231);
+      }else if(sc.id==='crown-winter'&&!this.vehicles.some(v=>v.team===0&&v.type==='truck')){
+        add('truck',HQ[0].x+4,HQ[0].z+14);
+      }
+    }
     if (!bc.respawn && !opts.training) this.ticketsStart = bc.teamSize;
     this.ai = new AISystem(this);
-    if (!opts.training) this.commanders = [new Commander(this, 0), new Commander(this, 1)];
-    if (!opts.training && bc.events && layer?.events !== false) this.events = new BattleEvents(this);
+    if (hunt) {
+      this.hunt = new BeastEncounter(this, hunt);
+      this.unlimited[opts.playerTeam] = true;
+    } else if (!opts.training) {
+      this.commanders = [new Commander(this, 0), new Commander(this, 1)];
+      if (bc.events && layer?.events !== false) this.events = new BattleEvents(this);
+    }
     if (opts.training) { this.duration = Infinity; }
     else this.mode.setup?.(this);
     if (sc) {
@@ -254,7 +282,17 @@ export class Match {
 
   /** Keep a swimmer's eyes above the waves, but never pull a jumper down or float through a bridge. */
   infantryFloor(s: Soldier) {
-    const floor = this.groundAt(s.pos.x, s.pos.z, s.pos.y);
+    let floor = this.groundAt(s.pos.x, s.pos.z, s.pos.y);
+    if(s.isPlayer && this.scenario?.journey){
+      const craft=this.vehicles.find(v=>v.walker===s&&v.alive);
+      if(craft)return craft.pos.y+1.28;
+    }
+    if(this.scenario?.journey?.carrier)for(const v of this.vehicles){
+      if(!v.freighter||!v.alive||s.pos.y<v.pos.y+v.spec.height-.22)continue;
+      const dx=s.pos.x-v.pos.x,dz=s.pos.z-v.pos.z,c=Math.cos(v.yaw),sn=Math.sin(v.yaw);
+      if(Math.abs(dx*c-dz*sn)<v.spec.hx+.12&&Math.abs(dx*sn+dz*c)<v.spec.hz+.12)
+        floor=Math.max(floor,v.pos.y+v.spec.height);
+    }
     const surface = WATER_Y - 1.14;
     const swimming = floor < surface && s.pos.y < surface + 0.18 && !s.vehicle && !s.climbing;
     if (swimming !== s.swimming && s.isPlayer) this.ev.emit('step', { sprint: true, wet: true, surface: 'water', quiet: false });
@@ -268,6 +306,12 @@ export class Match {
   /** Extra points of interest for the HUD and the map: the convoy, the current battlefield event. */
   points(): { x: number; y: number; z: number; label: string; kind: 'event' | 'convoy' }[] {
     const out: { x: number; y: number; z: number; label: string; kind: 'event' | 'convoy' }[] = [];
+    if (this.hunt && this.hunt.hp && !this.player.slots[0].reserve) {
+      const { x,y,z } = this.hunt.camp;
+      out.push({ x,y:y+2,z,label:'Trailhead supplies',kind:'event' });
+    }
+    const point=this.scenario?.journey?.marker();
+    if(point)out.push({...point,kind:'event'});
     const e = this.events?.active;
     if (e) out.push({ x: e.x, y: this.terrain.heightAt(e.x, e.z) + 3.5, z: e.z, label: e.title, kind: 'event' });
     const c = this.convoy;
@@ -281,6 +325,7 @@ export class Match {
   disposeBattleObjects(){
     if(this.battleObjectsDisposed)return;
     this.battleObjectsDisposed=true;
+    this.scenario?.journey?.dispose();
     for(const b of this.sandbags)this.col.remove(b.col);
     for(const f of this.fobs)for(const c of f.cols)this.col.remove(c);
     for(const st of this.built)this.col.remove(st.col);
@@ -292,8 +337,14 @@ export class Match {
     if(this.nav.clearDynamic())this.nav.bakeVehicleGrid(this.col.all,(x,z)=>this.terrain.heightAt(x,z));
   }
 
-  spawnPoints(team: number): SpawnPoint[] {
+  spawnPoints(team: number, preview=false): SpawnPoint[] {
+    if (this.hunt) return [{ key: 'hq', kind: 'hq', name: 'Hunting party', note: 'Regroup at the trailhead', x: this.hunt.camp.x, z: this.hunt.camp.z, ok: true, obj: -1 }];
     const out: SpawnPoint[] = [{ key: 'hq', kind: 'hq', name: 'Headquarters', note: 'Always available · vehicles', x: HQ[team].x, z: HQ[team].z, ok: true, obj: -1 }];
+    if(team===0&&this.scenario?.journey?.carrier){
+      out[0].name='Flight deck';out[0].note='Flagship · ferry and airship';
+      if(preview){out[0].x=port.x;out[0].z=port.z;}
+      if(this.scenario.journey.built)out.push({key:'pier',kind:'hq',name:'Pearl Landing',note:'Western beach',...pier,ok:true,obj:-1});
+    }
     for (const o of this.objectives) {
       if (o.owner === team) out.push({ key: 'o' + o.idx, kind: 'obj', name: o.def.name, note: 'Forward spawn', x: o.def.x, z: o.def.z, ok: !o.contested && o.n[1 - team] === 0, obj: o.idx });
     }
@@ -361,6 +412,11 @@ export class Match {
   /** Pick an unobstructed first HQ view before emitting any spawn events. */
   deployPlayer(key: string) {
     const p = this.player;
+    if (this.hunt) {
+      if (!this.spawn(p, 'hq')) return false;
+      for (const s of this.squad) if (s.ai && !s.spawnCount) this.spawn(s, 'hq');
+      return true;
+    }
     if (key !== 'hq' || p.spawnCount || this.opts.training || this.scenario ||
         this.commanding || this.time > 1.5 || this.tickets[p.team] <= 0) return this.spawn(p,key);
     const mates = this.squad.filter(s => s.ai?.order === 'follow' && !s.spawnCount);
@@ -406,7 +462,7 @@ export class Match {
     return this.spawn(p,key);
   }
 
-  spawn(s: Soldier, key: string) { return this.spawnAt(s,key); }
+  spawn(s: Soldier, key: string) { return this.spawnAt(s,key,this.hunt?.opening(s)); }
 
   private spawnAt(s: Soldier, key: string, opening?: { x:number; z:number; yaw:number }) {
     const pts = this.spawnPoints(s.team);
@@ -471,6 +527,11 @@ export class Match {
       if (f) f.supplies = Math.max(0, f.supplies - FOB_SPAWN_COST);
     }
     s.spawnCount++;
+    if (this.hunt && s.isPlayer && s.spawnCount === 1) {
+      // A visible fallback if the supply specialist is separated or down.
+      this.dropAmmoBox(s,s.pos.x-2.5*Math.cos(s.yaw),s.pos.z+2.5*Math.sin(s.yaw),this.duration);
+    }
+    this.scenario?.journey?.deploy(s,pt.key);
     if (s.ai) s.ai.onSpawn(this.time);
     this.ev.emit('spawn', s);
     return true;
@@ -481,7 +542,7 @@ export class Match {
   /** Hitscan against world, terrain, water, enemy soldiers and vehicles. dir must be normalised. */
   trace(team: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number, ignore: Vehicle | null): TraceResult {
     const r = this.trace_;
-    r.t = maxDist; r.type = 'none'; r.soldier = null; r.vehicle = null; r.head = false; r.mat = 0; r.nx = 0; r.ny = 1; r.nz = 0;
+    r.t = maxDist; r.type = 'none'; r.part = -1; r.soldier = null; r.vehicle = null; r.head = false; r.mat = 0; r.nx = 0; r.ny = 1; r.nz = 0;
     if (this.col.raycast(ox, oy, oz, dx, dy, dz, r.t, _hit)) { r.t = _hit.t; r.type = 'world'; r.mat = _hit.mat; r.nx = _hit.nx; r.ny = _hit.ny; r.nz = _hit.nz; }
     const tt = this.terrain.raycast(ox, oy, oz, dx, dy, dz, r.t);
     if (tt < r.t) { r.t = tt; r.type = 'ground'; r.nx = 0; r.ny = 1; r.nz = 0; }
@@ -528,6 +589,7 @@ export class Match {
       const tv = rayBox(_box, ox, oy, oz, dx, dy, dz, r.t, _hit);
       if (tv < r.t) { r.t = tv; r.type = 'vehicle'; r.vehicle = v; r.soldier = null; r.mat = 2; r.nx = _hit.nx; r.ny = _hit.ny; r.nz = _hit.nz; }
     }
+    this.hunt?.trace(r,ox,oy,oz,dx,dy,dz);
     return r;
   }
 
@@ -601,6 +663,7 @@ export class Match {
   }
   /** The player leaves the field for the command post: no death, no ticket, and the squad goes back under the commander. */
   withdraw(p: Soldier): string {
+    if (this.hunt) return 'Stay with your hunting party';
     if (p.state === 'down') return 'You cannot take command while incapacitated';
     if (p.state === 'alive') {
       if (this.time - p.lastHurtT < 5) return 'You cannot take command while under fire';
@@ -612,11 +675,12 @@ export class Match {
     this.setCommanding(true);
     return '';
   }
-  setCommanding(on: boolean) {
+  setCommanding(on: boolean, keepOrders = false) {
     if (this.commanding === on) return;
     this.commanding = on;
     for (const s of this.squad) if (s.ai) { s.ai.order = on ? 'none' : this.order.type; s.ai.goal = -1; }
-    if (!on) this.commanders[this.player.team]?.handBack();
+    if (!on && !keepOrders) this.commanders[this.player.team]?.handBack();
+    if (keepOrders) this.control.syncSquad(this.player.squad, true);
     this.ev.emit('commanding', on);
   }
 
@@ -946,7 +1010,9 @@ export class Match {
     this.suppressAlong(s, ox, oy, oz, dx, dy, dz, r.t, def.suppress, r.soldier);
     let dmg = def.dmg;
     if (r.t > def.range) dmg *= Math.max(0.45, 1 - (r.t - def.range) / 180);
-    if (r.type === 'soldier') {
+    if (r.type === 'beast') {
+      this.hunt!.hit(s, dmg, r.part);
+    } else if (r.type === 'soldier') {
       const tg = r.soldier!;
       let mul = r.head ? 1.9 : 1;
       if (!s.isPlayer) mul *= tg.isPlayer ? 0.5 * DIFFICULTY[this.battle.difficulty].dmg : 0.75;
@@ -1150,6 +1216,7 @@ export class Match {
   }
 
   explode(x: number, y: number, z: number, radius: number, dmg: number, owner: Soldier | null, weapon: string, selfDamage = true) {
+    if (owner) this.hunt?.blast(owner,x,y,z,radius,dmg);
     this.ev.emit('explosion', { x, y, z, r: radius, big: radius > 6 });
     for (const s of this.soldiers) {
       if (s.state === 'dead' || s.vehicle) continue;
@@ -1475,8 +1542,8 @@ export class Match {
     return 'Dropped';
   }
 
-  dropAmmoBox(s: Soldier, x: number, z: number) {
-    const b: AmmoBox = { id: this.nextId++, x, y: this.terrain.heightAt(x, z), z, team: s.team, life: 75, tick: 0.5 };
+  dropAmmoBox(s: Soldier, x: number, z: number, life=75) {
+    const b: AmmoBox = { id: this.nextId++, x, y: this.terrain.heightAt(x, z), z, team: s.team, life, tick: 0.5 };
     this.ammoBoxes.push(b);
     this.ev.emit('ammoAdd', b);
   }
@@ -1503,6 +1570,7 @@ export class Match {
 
   /** Squad leader places a rally point: a temporary spawn for the squad. Returns '' or the reason it failed. */
   placeRally(s: Soldier): string {
+    if (this.hunt) return 'Hunting parties regroup at the trailhead';
     if (this.rallyCd > 0) return `Rally point ready in ${Math.ceil(this.rallyCd)}s`;
     if (!this.battle.respawn && !this.opts.training) return 'No respawns in this battle';
     let mates = 0;
@@ -1811,11 +1879,17 @@ export class Match {
   // ------------------------------------------------------------------ vehicles
 
   canBoard(s:Soldier,v:Vehicle) {
+    if(v.walker)return v.walker===s&&v.alive;
+    if(v.freighter&&s.isPlayer&&s.knockdownT<=0&&v.alive&&v.team===s.team&&v.freeSeat()>=0) {
+      const dx=s.pos.x-v.pos.x,dz=s.pos.z-v.pos.z,c=Math.cos(v.yaw),sn=Math.sin(v.yaw);
+      return Math.abs(s.pos.y-v.pos.y)<3.4&&Math.abs(dx*c-dz*sn)<v.spec.hx+2.4&&Math.abs(dx*sn+dz*c)<v.spec.hz+1.6;
+    }
     return s.knockdownT <= 0 && !v.convoy && v.alive && v.freeSeat()>=0 && !v.seats.some(o=>o && o.team!==s.team) &&
       this.reachableSupply(s,v.pos.x,v.pos.y,v.pos.z,v.spec.hz+2.3)<Infinity;
   }
 
   enterVehicle(s: Soldier, v: Vehicle): boolean {
+    if(v.walker&&s!==v.walker)return false;
     if (!v.alive || s.vehicle || s.dragging || s.state !== 'alive' || s.knockdownT > 0 || v.convoy) return false;
     if (s.ai && this.time < v.noBoardT) return false;
     if (v.seats.some((o) => o && o.team !== s.team)) return false;
@@ -1827,6 +1901,7 @@ export class Match {
       v.requested=false;
     }
     v.doorT = 1.2;
+    v.walker=null;
     v.seats[seat] = s;
     v.team = s.team;
     s.vehicle = v; s.seat = seat;
@@ -1835,9 +1910,10 @@ export class Match {
     return true;
   }
 
-  exitVehicle(s: Soldier, dying = false) {
+  exitVehicle(s: Soldier, dying = false, walkDeck=false) {
     const v = s.vehicle;
     if (!v) return;
+    const seat=s.seat;
     if (s===v.driver) this.leaveControls(s,v);
     v.seats[s.seat] = null;
     s.vehicle = null;
@@ -1846,6 +1922,23 @@ export class Match {
     if (dying) return;
     v.doorT = 1.2;
     const c = Math.cos(v.yaw), sn = Math.sin(v.yaw);
+    if(s.isPlayer&&v.alive&&v.promenade&&walkDeck){
+      v.walker=s;
+      s.pos.set(v.pos.x+2.23*c,v.pos.y+1.28,v.pos.z-2.23*sn);
+      this.ev.emit('exitVehicle',{s,v});
+      return;
+    }
+    if(s.isPlayer&&v.alive&&v.freighter){
+      s.pos.set(v.pos.x-2*sn,v.pos.y+v.spec.height,v.pos.z-2*c);
+      this.ev.emit('exitVehicle',{s,v});
+      return;
+    }
+    if(v.freighter&&v.alive&&this.scenario?.journey?.built&&
+        Math.hypot(v.pos.x-buoy.x,v.pos.z-buoy.z)<2){
+      s.pos.set(v.pos.x+seat*.82,1.3,pier.z+(seat%2?.57:-.57));
+      this.ev.emit('exitVehicle',{s,v});
+      return;
+    }
     _p.x = v.pos.x + side * (v.spec.hx + 1.1) * c; _p.z = v.pos.z - side * (v.spec.hx + 1.1) * sn;
     if (v.spec.move === 'water' || v.afloat) {
       // step ashore when land is within reach, otherwise over the side into the water
@@ -1854,7 +1947,7 @@ export class Match {
         if (this.terrain.heightAt(lx, lz) > WATER_Y + 0.1 && !this.nav.isBlocked(lx, lz)) { _p.x = lx; _p.z = lz; break search; }
       }
     }
-    const y = this.terrain.heightAt(_p.x, _p.z);
+    const y = v.deckBase!==undefined||v.variant==='airship'?this.groundAt(_p.x,_p.z,v.pos.y+.5):this.terrain.heightAt(_p.x, _p.z);
     this.col.resolveCircle(_p, 0.45, y, 1.7);
     s.pos.set(_p.x, this.groundAt(_p.x, _p.z, y + 0.5), _p.z);
     this.ev.emit('exitVehicle', { s, v });
@@ -1961,7 +2054,7 @@ export class Match {
       return;
     }
     // abandoned vehicles are recovered to base after a while
-    if (!v.occupied && !v.convoy && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > 30 &&
+    if (!v.occupied && !v.walker && !v.convoy && Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > 30 &&
         !v.tow && !this.tasks.owner(v) && this.player.dist2(v) > 70 * 70 && !this.vehicles.some(rig=>rig.tow===v) && !(v.type === 'truck' && v.cargo > 0 && this.player.team === v.team && this.fobNear(v.team, v.pos.x, v.pos.z, 35))) {
       v.idleT += dt;
       if (v.idleT > 120) { v.reset(); v.team = v.home.team; v.pos.y = this.homeY(v); this.ev.emit('vehicleRespawn', v); return; }
@@ -2063,15 +2156,16 @@ export class Match {
   }
 
   /** Height a vehicle rests at on its home bay. */
-  homeY(v: Vehicle) { return v.spec.move === 'water' ? WATER_Y - 0.12 : this.terrain.heightAt(v.home.x, v.home.z); }
+  homeY(v: Vehicle) { return v.deckBase??(v.spec.move === 'water' ? WATER_Y - 0.12 : this.terrain.heightAt(v.home.x, v.home.z)); }
 
   /** Shared arcade flight, with assisted takeoff for short HQ clearings. */
   private updateFlight(v: Vehicle, dt: number) {
     const sp = v.spec;
     let ground = Math.max(this.groundAt(v.pos.x, v.pos.z, v.pos.y + 0.6), WATER_Y - 0.4);
-    const crewed = !!v.driver && !v.parked;
+    if(v.walker&&(v.walker.state!=='alive'||v.walker!==this.player))v.walker=null;
+    const crewed = (!!v.driver||!!v.walker) && !v.parked;
     const plane=v.variant==='plane';
-    const lift=crewed ? (v.variant==='airship' ? 0.56 : 1)*v.lift*(v.lift>0 && v.mob<=COMP.disabled ? 4 : 9) : -4;
+    const lift=v.walker?0:crewed ? (v.variant==='airship' ? 0.56 : 1)*v.lift*(v.lift>0 && v.mob<=COMP.disabled ? 4 : 9) : -4;
     const sink=plane && v.lift<=0 ? Math.max(0,1-v.speed/10)*3 : 0;
     v.pos.y = clamp(v.pos.y + (lift-sink)*dt, ground, ground + 95);
     v.alt = v.pos.y - ground;
@@ -2142,8 +2236,10 @@ export class Match {
   // ------------------------------------------------------------------ orders
 
   /** Order the player's squad, or with `fireteam` 0 / 1 only that half of it (the squad's standing order is unchanged). */
-  giveOrder(type: OrderType, x = 0, z = 0, obj = -1, fireteam = -1) {
+  giveOrder(type: OrderType, x = 0, z = 0, obj = -1, fireteam = -1, fromCommand = false) {
     const p = this.player;
+    const standing = this.commanders[p.team]?.orders[p.squad];
+    if (standing && fireteam < 0 && !fromCommand) this.commanders[p.team].cancel(standing);
     if (fireteam < 0) this.order = { type, x, z, obj };
     const mates = this.squad.filter((s) => s.ai && s.state !== 'dead' && (fireteam < 0 || s.fireteam === fireteam));
     for (const s of this.squad) {
@@ -2210,6 +2306,8 @@ export class Match {
       const r2 = o.def.r * o.def.r;
       for (const s of this.soldiers) {
         if (s.state !== 'alive' || s.ai?.passive) continue;
+        if(this.scenario?.journey && ((s.vehicle?.alt??0)>3.5 ||
+            s.isPlayer && this.scenario.journey.ride?.walker===s))continue;
         const dx = s.pos.x - o.def.x, dz = s.pos.z - o.def.z;
         if (dx * dx + dz * dz < r2) o.n[s.team]++;
       }
@@ -2275,7 +2373,7 @@ export class Match {
   }
 
   update(dt: number) {
-    if (this.over) return;
+    if (this.over || dt <= 0) return;
     this.time += dt;
     this.player.knockdownT = Math.max(0, this.player.knockdownT - dt);
     const t = this.time;

@@ -3,6 +3,7 @@ import type { Fob } from '../sim/Match';
 import * as THREE from 'three/webgpu';
 import { clamp, damp, lerp, dampAngle, angleDiff, smoothstep } from '../core/math';
 import { Input } from '../core/Input';
+import { keyName } from '../core/Bindings';
 import { Settings } from '../core/Settings';
 import { HQ, MAP, roadDist } from '../world/Layout';
 import { STAMINA, SUPPRESS, MEDICAL } from '../config';
@@ -89,10 +90,41 @@ export class PlayerController {
 
   constructor(public m: Match, private input: Input, private settings: Settings, public camera: THREE.PerspectiveCamera) {
     camera.rotation.order = 'YXZ';
+    m.ev.on('control', ({ player: s }: { player: Soldier }) => {
+      const { prone, crouch, swimming, vehicle: v } = s;
+      this.resetTraversal(s);
+      s.prone = this.proneToggle = prone;
+      s.crouch = this.crouchToggle = crouch;
+      s.swimming = swimming;
+      this.prevVYaw = v?.yaw ?? 0;
+      this.yaw = v ? v.driver === s && v.spec.gun ? v.turretYaw : v.yaw : s.yaw;
+      this.pitch = v ? v.driver === s && v.spec.gun ? v.turretPitch - 0.1 : 0 : clamp(s.pitch, -1.5, 1.5);
+      this.onGround = true;
+      this.velX = this.velZ = this.velY = this.shake = this.bloom = this.giveUp = 0;
+      this.recoilP = this.recoilY = this.swayX = this.swayY = this.ammoRegen = 0;
+      this.sprintView = this.compression = this.bobWeight = this.bank = this.seatPitch = this.seatRoll = 0;
+      this.stepOffset = this.boom = this.landDip = this.bob = 0;
+      this.trail.setScalar(0);
+      this.camLag.set(0,-999,0);
+      this.eyeH = s.eye;
+      this.reviveTarget = null;
+      this.using = this.lookFrozen = false;
+      this.focus = null;
+      this.prompt = '';
+      this.switchT = 0.18;
+    });
     m.ev.on('spawn', (s: Soldier) => {
       if (!s.isPlayer) return;
       this.resetTraversal(s);
       this.yaw = s.yaw; this.pitch = 0;
+      if(m.hunt){
+        if(s.spawnCount===1)this.thirdPerson=true;
+        const b=m.hunt, p=b.pos;
+        const range=Math.hypot(p.x-s.pos.x,p.z-s.pos.z);
+        const height=b.id==='stonemaw'?4.6:2.9;
+        this.pitch=Math.atan2(p.y+height-s.pos.y-s.eye,Math.max(4,range));
+        this.input.endFrame();
+      }
       this.sprintView=this.compression=this.bobWeight=this.bank=0;
       this.trail.setScalar(0);
       this.stepOffset=this.boom=this.landDip=this.bob=0;
@@ -107,6 +139,7 @@ export class PlayerController {
     m.ev.on('enterVehicle', ({s,v}: {s: Soldier; v: Vehicle}) => {
       if (!s.isPlayer) return;
       this.prevVYaw = v.yaw;
+      if(v.freighter||v.promenade){this.yaw=v.yaw;this.pitch=-.13;}
       this.resetTraversal(s);
       this.sprintView=this.compression=this.bobWeight=this.bank=this.seatPitch=this.seatRoll=0;
       this.camLag.set(0,-999,0);
@@ -586,6 +619,20 @@ export class PlayerController {
     }
 
     // --- contextual interactions
+    if(m.hunt?.canHarvest()){
+      const p=m.hunt.pos;
+      const key=inp.touchMode?'E':inp.padActive?'Y':keyName(this.settings.data.binds.KeyE||'KeyE');
+      this.prompt='['+key+'] Harvest materials and return';
+      this.focus={x:p.x,y:p.y+1.6,z:p.z,key};
+      if(on&&inp.hit('KeyE'))m.hunt.harvest();
+      return;
+    }
+    const deck=m.scenario?.journey&&m.vehicles.find(v=>v.walker===s&&v.alive);
+    if(deck){
+      this.prompt='[E] Return to the helm · Cloudberry observation deck';
+      if(on&&inp.hit('KeyE'))m.enterVehicle(s,deck);
+      return;
+    }
     let nearV: Vehicle | null = null, bd = 1e9;
     for (const v of m.vehicles) {
       if (!m.canBoard(s,v)) continue;
@@ -771,6 +818,7 @@ export class PlayerController {
         }
       }
       if (v.railLength) this.prompt='[W/S] Follow rail · first delivery +5 tickets · [E] Exit';
+      if(v.freighter)this.prompt='[W/S] Sail · [Space] Brake · [E] Walk deck · Cargo '+Math.round(v.cargo);
       if (v.variant==='recovery') {
         if (on && inp.hit('KeyR')) {
           const prev=v.tow;
@@ -793,7 +841,13 @@ export class PlayerController {
     } else if(v.stopUntil>m.time)this.prompt='Stopping · [E] Exit';
     else if(v.driver?.ai&&v.spec.move==='ground'&&!v.railLength&&!v.afloat)this.prompt+=' · [0] Request stop';
     if (on && inp.hit('KeyX')) m.switchSeat(s);
-    if (on && inp.hit('KeyE')) { if (v.spec.move === 'air' && v.alt > 3.5) m.notice('Too high — land first'); else m.exitVehicle(s); }
+    const deck=v.promenade&&s===v.driver&&v.alt>3.5;
+    if(deck)this.prompt='[E] Walk the observation deck · [Ctrl] Descend · [Space] Climb';
+    if (on && inp.hit('KeyE')) {
+      if(deck)m.exitVehicle(s,false,true);
+      else if(v.spec.move==='air'&&v.alt>3.5)m.notice('Too high — land first');
+      else m.exitVehicle(s);
+    }
     s.speed = 0;
   }
 

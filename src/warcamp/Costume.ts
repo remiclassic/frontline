@@ -17,6 +17,10 @@ function beret(a:GeoAcc,dye:number,plume:number) {
   loft(a,[rim,band(0,.254,-.012,.129,.125),top],(p,n)=>p.y<.255?gold:leather,{capStart:true});
   loft(a,[top,band(-.019,.292,-.009,.149,.136),band(-.042,.313,.004,.113,.093)],
     (_,n)=>n.y<-.3?shade(dye,.57):n.y>.5?shade(dye,1.31):dye,{capEnd:[-.051,.328,.006]});
+  featherPin(a,plume);
+}
+
+function featherPin(a:GeoAcc,plume:number) {
   const leaf=(u:number,r:number):V3=>[-.065-.148*u,.273+.168*u-.076*u*u+r,-.139+.083*u];
   for(let i=0;i<6;i++) {
     const t=i/6, next=t+1/6;
@@ -149,6 +153,7 @@ export function costume(role:string,id:CharacterId):Garment|undefined {
   switch(role) {
     case 'Welcoming officer':onHead=true;beret(a,wine,parchment);break;
     case 'Drill captain':onHead=true;beret(a,0x243547,0xc83427);break;
+    case 'Huntsmaster':onHead=true;featherPin(a,0xffa048);break;
     case 'Royal archivist':onHead=true;spectacles(a);break;
     case 'Camp medic':onHead=true;circlet(a);break;
     case 'Campaign marshal':medals(a);break;

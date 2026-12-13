@@ -127,6 +127,9 @@ export class Terrain {
     if (dr < 19) mix(tmp, C.sand, smoothstep(19, 11, dr));
     if (MAP.terrain.coast || MAP.terrain.ponds) { if (h < 1.9) mix(tmp, C.sand, smoothstep(1.9, 0.7, h) * (seaAt(x, z) > 0.02 || h < 1.2 ? 1 : 0)); }
     if (h < WATER_Y + 0.25) mix(tmp, C.wet, smoothstep(0.25, -0.5, h));
+    if (MAP.season==='Winter' && !MAP.terrain.coast && h<=.15) {
+      tmp[0]=.39+.14*n1;tmp[1]=.62+.18*n1;tmp[2]=.76+.16*n1;
+    }
     const pl = MAP.terrain.peakLine ?? 44;
     if (h > 24) mix(tmp, C.rock, smoothstep(24, 63, h) * (0.34 + cliff * 0.66));
     if (h > pl) mix(tmp, C.peak, smoothstep(pl, pl + 29, h) * (1 - cliff * 0.66));

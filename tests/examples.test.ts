@@ -62,9 +62,11 @@ describe('simulated mission battles and rule presets', () => {
       const b = applyPreset({ ...DEFAULT_BATTLE, map: 'dust', mode: 'aas', teamSize: 16, factions: ['karst', 'aurora'] }, id);
       expect(presetOf(b)).toBe(id);
       expect([b.map, b.mode, b.teamSize, b.factions]).toEqual(['dust', 'aas', 16, ['karst', 'aurora']]);
-      expect(Object.keys(PRESETS[id].set).sort()).toEqual(['difficulty', 'events', 'friendlyFire', 'roleLimits', 'tickets', 'vehicleRespawn', 'vehicleTickets']);
+      expect(Object.keys(PRESETS[id].set).sort()).toEqual(['difficulty', 'events', 'friendlyFire', 'roleLimits', 'switching', 'tickets', 'vehicleRespawn', 'vehicleTickets']);
+      expect(b.switching).toBe(id === 'simlite' ? 'off' : 'team');
     }
     expect(presetOf({ ...DEFAULT_BATTLE, friendlyFire: true })).toBe('custom');
+    expect(presetOf({ ...DEFAULT_BATTLE, switching: 'squad' })).toBe('custom');
     expect(PRESETS.simlite.set.friendlyFire && PRESETS.simlite.set.roleLimits && PRESETS.simlite.set.vehicleTickets).toBe(true);
     expect(PRESETS.arcade.set.difficulty).toBe('casual');
   });

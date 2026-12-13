@@ -5,6 +5,8 @@ import type { Game } from '../Game';
 import type { Match, Mark } from '../sim/Match';
 import { compState, COMP_NAME, type Vehicle } from '../sim/Vehicle';
 import type { CmdOrder } from '../sim/Commander';
+import { POST_SPEEDS } from '../sim/FieldCommand';
+import './fieldCommand.css';
 import { BUILD, FOB_MAX_SUPPLY, CLASSES, TEAMS, SQUAD_KINDS, MAX_SQUADS, MODES, type SquadKind } from '../config';
 import { AI_STATE_NAMES } from '../sim/AI';
 import { MapView, FILTER_NAMES, LEGEND, MARK_GLYPH, COL, type MapHit } from './MapView';
@@ -41,21 +43,35 @@ export class CommandUI {
   private menu: MenuItem[] = [];
   private noteAt: { x: number; z: number } | null = null;
   private manage = false;
+  private append = false;
+  private ride = false;
+  private messageTime = 0;
 
   constructor(private game: Game, root: HTMLElement) {
     root.insertAdjacentHTML('beforeend', `
 <div id="command" class="screen">
-  <header class="dep-head"><div><h2>COMMAND POST</h2><div class="mode" id="cmdMode"></div></div><div class="dep-score" id="cmdScore"></div>
-    <button class="ghost" data-cmd="auto" id="cmdAuto" title="When on, the planner directs every squad you have not given an order"></button>
-    <button class="ghost" data-cmd="handback" title="Drop all of your orders and let the planner run the battle">HAND BACK TO THE PLANNER</button>
-    <button class="ghost" data-cmd="squads">MANAGE SQUADS</button>
-    <button class="deploy-btn" style="width:auto;margin:0;padding:10px 18px" data-cmd="leave">RETURN TO THE FIELD</button></header>
+  <header class="dep-head"><div><h2 id="cmdTitle">COMMAND POST</h2><div class="mode" id="cmdMode"></div></div><div class="dep-score" id="cmdScore"></div>
+    <div class="post-speed" role="group" aria-label="Battle speed">${POST_SPEEDS.map(speed =>
+      `<button class="ghost" data-cmd="speed" data-v="${speed}" aria-pressed="false">${speed === 0 ? 'Pause' : speed + '×'}</button>`
+    ).join('')}</div>
+    <button class="ghost" data-cmd="squads">SQUADS</button>
+    <button class="deploy-btn" id="postLeave" data-cmd="leave">RETURN</button></header>
   <div class="dep-body">
-    <aside class="panel dep-left cmd-col"><h3>Squads</h3><div id="cmdSquads"></div><div id="cmdSquad"></div></aside>
+    <aside class="panel dep-left cmd-col">
+      <div class="post-actions">
+        <button class="ghost" data-cmd="queue" id="postQueue" aria-pressed="false" title="Append map destinations to this squad's route">＋ Queue</button>
+        <button class="ghost" data-cmd="ride" id="postRide" aria-pressed="false" title="Choose an objective to request a pickup">Ride · 20</button>
+      </div>
+      <div id="cmdSquad"></div><h3>Other squads</h3><div id="cmdSquads"></div>
+      <div class="post-actions"><button class="ghost" data-cmd="auto" id="cmdAuto" title="When on, the planner directs every squad you have not given an order"></button>
+      <button class="ghost" data-cmd="handback" title="Drop all of your orders and let the planner run the battle">Reset orders</button></div>
+    </aside>
     <div class="dep-map"><canvas id="cmdMap"></canvas>${mapToolsHTML('cmd')}<div class="map-hint" id="cmdHint"></div></div>
     <aside class="panel dep-right cmd-col"><div id="cmdRight"></div></aside>
   </div>
+  <output id="postNotice" hidden aria-live="polite"></output>
 </div>
+<div id="postTransfer" aria-hidden="true"></div>
 <div id="mapMenu" class="panel hidden"></div>`);
     this.map = new MapView($<HTMLCanvasElement>('cmdMap'), game.mapBase);
     this.watch=new WatchView(game,this.map);
@@ -63,13 +79,17 @@ export class CommandUI {
     this.map.onContext = (h, e, right) => this.onCommandMap(h, e, right);
     // buttons act on press, not on release: these lists are redrawn while the battle runs
     // Waiting for release prevents touch clicks landing on the next screen.
-    const stable=(e:MouseEvent)=>(e.target as HTMLElement).closest('[data-cmd="enter"],[data-cmd="leave"]');
+    const stable=(e:MouseEvent)=>(e.target as HTMLElement).closest('[data-cmd="enter"],[data-cmd="leave"],[data-cmd="tactical"],[data-cmd="assume"],[data-cmd="spec-assume"]');
     document.addEventListener('pointerdown', e=>{if(!stable(e))this.press(e);});
     // Enter, Space and assistive activation generate click without pointerdown.
     document.addEventListener('click',e=>{
       if(stable(e)||e.detail===0 && (e.target as HTMLElement).closest('[data-cmd]')) this.press(e);
     });
-    document.addEventListener('keydown', (e) => { if (e.code === 'Escape') this.closeMenu(); if (e.code === 'Enter' && (e.target as HTMLElement).id === 'noteIn') this.addNote(); });
+    document.addEventListener('keydown', (e) => {
+      const editing = (e.target as HTMLElement).id === 'noteIn';
+      if (e.code === 'Escape' && (editing || !this.open)) this.closeMenu();
+      if (e.code === 'Enter' && editing) this.addNote();
+    });
     this.syncTools();
   }
 
@@ -87,11 +107,24 @@ export class CommandUI {
   show(on: boolean) {
     $('command').classList.toggle('show', on);
     if (!on) { this.watch.close();this.closeMenu(); return; }
-    this.t = 0; this.selVehicle = null;
+    this.t = 0; this.selVehicle = null; this.ride = this.append = false;
+    $('postNotice').hidden = true;
+    for (const col of document.querySelectorAll<HTMLElement>('#command .cmd-col')) col.scrollTop = 0;
     const m = this.m;
     if (m && (this.selSquad < 0 || !m.squads[m.player.team][this.selSquad])) this.selSquad = m.player.squad;
   }
   get open() { return $('command').classList.contains('show'); }
+  get hasOverlay() { return !$('mapMenu').classList.contains('hidden') || !$('watchView').hidden; }
+  note(text: string) {
+    const el = $('postNotice');
+    el.textContent = text;
+    el.hidden = false;
+    this.messageTime = 3;
+  }
+  transition() {
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      $('postTransfer').animate([{ opacity: 0.86 }, { opacity: 0 }], {duration: 360, easing: 'ease-out'});
+  }
 
   // ------------------------------------------------------------------ input
 
@@ -110,11 +143,29 @@ export class CommandUI {
       case 'watch':this.watch.open(d.v as Station|'back');this.t=0;break;
       case 'leave': g.exitCommand(); break;
       case 'enter': g.enterCommand(); break;
+      case 'tactical': g.enterCommand(true); break;
+      case 'assume': if (m) g.assume(m.soldiers.find(s => s.id === Number(d.v)) ?? null); break;
+      case 'spec-assume': g.assume(g.specTarget); break;
       case 'squads': this.manage = true; g.ui.openModal('squads'); break;
     }
     if (!m) return;
     const t = m.player.team, cmd = m.commanders[t];
     switch (d.cmd) {
+      case 'speed': {
+        const speed = POST_SPEEDS.find(s => s === Number(d.v));
+        if (this.open && speed !== undefined && !m.over) m.control.speed = speed;
+        break;
+      }
+      case 'queue':
+        this.selVehicle = null; this.ride = false; this.append = !this.append;
+        if (this.append) this.note('Choose destinations on the map in order');
+        break;
+      case 'ride':
+        this.selVehicle = null; this.append = false; this.ride = !this.ride;
+        if (this.ride) this.note('Choose a banner on the map for drop-off');
+        break;
+      case 'omit': cmd.queues[this.selSquad]?.splice(Number(d.v), 1); break;
+      case 'next': cmd.skipToNext(this.selSquad); break;
       case 'medical':case 'recovery':case 'engineering':
       case 'courier': case 'muster': {
         const err=cmd.requestSupport(d.cmd,Number(d.v));
@@ -124,9 +175,9 @@ export class CommandUI {
       }
       case 'auto': cmd.auto = !cmd.auto; break;
       case 'handback': cmd.handBack(); g.ui.note('The planner has the battle again'); break;
-      case 'sel-squad': this.selSquad = Number(d.v); this.selVehicle = null; break;
-      case 'sel-veh': { const v = m.vehicles[Number(d.v)]; this.selVehicle = this.selVehicle === v ? null : v; if (this.selVehicle) this.map.focus(v.pos.x, v.pos.z, this.map.zoom); break; }
-      case 'cancel': { const o = cmd.history.find((q) => q.id === Number(d.v)); if (o) cmd.cancel(o); break; }
+      case 'sel-squad': this.selectSquad(Number(d.v)); break;
+      case 'sel-veh': { this.append = this.ride = false; const v = m.vehicles[Number(d.v)]; this.selVehicle = this.selVehicle === v ? null : v; if (this.selVehicle) this.map.focus(v.pos.x, v.pos.z, this.map.zoom); break; }
+      case 'cancel': { const o = [...cmd.orders,...cmd.unitOrders].find(q => q?.id === Number(d.v)); if (o) cmd.cancel(o); break; }
       case 'show': this.map.focus(Number(d.x), Number(d.z)); break;
       // squad management (the modal)
       case 'sq-new': { const info = m.createSquad(t, '', (d.v as SquadKind) || 'infantry'); if (info) this.selSquad = info.idx; else g.ui.note(`A team can have ${MAX_SQUADS} squads at most`); this.renderManage(); break; }
@@ -157,14 +208,30 @@ export class CommandUI {
 
   // ------------------------------------------------------------------ the map
 
+  private selectSquad(index: number) {
+    this.selSquad = index;
+    this.selVehicle = null;
+    this.ride = this.append = false;
+    $('cmdSquad').parentElement!.scrollTop = 0;
+  }
+
   private onCommandMap(h: MapHit, e: MouseEvent, right: boolean) {
     const m = this.m;
     if (!m) return;
     if (!right) {
       this.closeMenu();
-      if (h.squad >= 0) { this.selSquad = h.squad; this.selVehicle = null; }
+      if (this.ride) {
+        const error = this.cmd.requestRide(this.selSquad,h.obj);
+        this.note(error || 'Transport dispatched · board at the pickup marker');
+        if (!error) this.ride = false;
+      } else if (this.append || e.shiftKey) {
+        const obj = m.objectives[h.obj];
+        const error = this.cmd.queueSquad(this.selSquad, obj ? obj.owner === m.player.team ? 'defend' : 'attack' : 'move', h.obj, h.x,h.z);
+        if (error) this.note(error);
+      } else if (h.obj >= 0) this.sendTo(h.obj);
+      else if (h.squad >= 0) this.selectSquad(h.squad);
       else if (h.vehicle) this.selVehicle = this.selVehicle === h.vehicle ? null : h.vehicle;
-      else if (h.obj >= 0) this.sendTo(h.obj);
+      else if (this.game.input.touchMode) this.commandMenu(h,e);
       this.t = 0;
       return;
     }
@@ -184,12 +251,16 @@ export class CommandUI {
     const m = this.m!, t = m.player.team, cmd = this.cmd, g = this.game, items: MenuItem[] = [];
     const sq = m.squads[t][this.selSquad], ref = m.gridRef(h.x, h.z);
     const say = (r: CmdOrder | string | null, none = 'That order could not be given') => { if (!r) g.ui.note(none); else if (typeof r === 'string') g.ui.note(r); };
-    if (h.squad >= 0 && h.squad !== this.selSquad) items.push({ label: `Select ${m.squadName(t, h.squad)}`, run: () => { this.selSquad = h.squad; this.selVehicle = null; } });
-    if (h.vehicle) items.push({ label: `Select ${h.vehicle.spec.name}`, run: () => { this.selVehicle = h.vehicle; } });
+    if (h.squad >= 0 && h.squad !== this.selSquad) items.push({ label: `Select ${m.squadName(t, h.squad)}`, run: () => this.selectSquad(h.squad) });
+    if (h.vehicle) items.push({ label: `Select ${h.vehicle.spec.name}`, run: () => { this.ride = this.append = false; this.selVehicle = h.vehicle; } });
     if (sq && m.squadMembers(t, sq.idx).length) {
       if (h.obj >= 0) { const o = m.objectives[h.obj]; items.push({ label: `${sq.name}: attack ${o.def.id}`, run: () => say(cmd.orderSquad(sq.idx, 'attack', h.obj)) }, { label: `${sq.name}: defend ${o.def.id}`, run: () => say(cmd.orderSquad(sq.idx, 'defend', h.obj)) }); }
       items.push({ label: `${sq.name}: move to ${ref}`, run: () => say(cmd.orderSquad(sq.idx, 'move', -1, h.x, h.z)) });
-      if (cmd.orders[sq.idx]) items.push({ label: `${sq.name}: cancel its order`, run: () => cmd.cancel(cmd.orders[sq.idx]!) });
+      const order = cmd.orders[sq.idx];
+      if (order) items.push({ label: `${sq.name} · queue move to ${ref}`, run: () => {
+        const error = cmd.queueSquad(sq.idx,'move',-1,h.x,h.z);
+        if (error) this.note(error);
+      } }, { label: `${sq.name} · cancel route`, run: () => cmd.cancel(order) });
     }
     if (this.selVehicle && h.obj >= 0) { const v = this.selVehicle; items.push({ label: `${v.spec.name}: drive to ${m.objectives[h.obj].def.id}`, run: () => { say(cmd.orderVehicle(v, h.obj)); this.selVehicle = null; } }); }
     if (m.battle.vehicles) items.push({ label: `Logistics: build an outpost at ${ref}`, run: () => say(cmd.orderLogistics('build', h.x, h.z)) });
@@ -250,6 +321,7 @@ export class CommandUI {
   update(dt: number) {
     const m = this.m;
     if (!m) return;
+    if (!$('postNotice').hidden && (this.messageTime -= dt) <= 0) $('postNotice').hidden = true;
     const t = m.player.team;
     this.map.draw(m, { command: true, selSquad: this.selSquad, selVehicle: this.selVehicle });
     this.t -= dt;
@@ -258,12 +330,26 @@ export class CommandUI {
     const cmd = m.commanders[t], T = TEAMS;
     setHTML($('cmdMode'), `${MODES[m.battle.mode].name.toUpperCase()} · ${m.battle.teamSize} V ${m.battle.teamSize} · ${m.squads[t].filter((q) => m.squadMembers(t, q.idx).length).length} SQUADS`);
     setHTML($('cmdScore'), `<span class="f">${T[t].short} <b>${Math.ceil(m.tickets[t])}</b></span><span class="t">${fmt(m.duration - m.time)}</span><span class="e"><b>${Math.ceil(m.tickets[1 - t])}</b> ${T[1 - t].short}</span>`);
-    const auto = $('cmdAuto'); auto.textContent = cmd.auto ? 'AUTO-ASSIST: ON' : 'AUTO-ASSIST: OFF'; auto.classList.toggle('on', cmd.auto);
-    setHTML($('cmdHint'), this.selVehicle ? `${esc(this.selVehicle.spec.name)} selected: click an objective to send it there` : this.selSquad >= 0 && m.squads[t][this.selSquad] ? `${esc(m.squadName(t, this.selSquad))} selected: click an objective to attack or defend it · right-click anywhere for more` : 'Click a squad to select it');
+    $('cmdTitle').textContent = m.control.tactical ? 'TACTICAL MAP' : 'COMMAND POST';
+    $('postLeave').textContent = m.control.tactical && m.player.state !== 'dead' ? 'RESUME' : 'DEPLOYMENT';
+    const auto = $('cmdAuto'); auto.textContent = cmd.auto ? 'Auto · on' : 'Auto · off'; auto.classList.toggle('on', cmd.auto);
+    const pressed = (el: HTMLElement, on: boolean) => {
+      el.classList.toggle('on',on);
+      el.setAttribute('aria-pressed',String(on));
+    };
+    for (const el of document.querySelectorAll<HTMLElement>('#command [data-cmd="speed"]')) pressed(el, Number(el.dataset.v) === m.control.speed);
+    pressed($('postQueue'),this.append);
+    pressed($('postRide'),this.ride);
+    $('postRide').classList.toggle('hidden', !m.battle.vehicles || !m.objectives.length);
+    const selected = esc(m.squadName(t,this.selSquad));
+    setHTML($('cmdHint'), this.selVehicle ? `${esc(this.selVehicle.spec.name)} · click a banner to send it there` :
+      this.ride ? `${selected} pickup · choose a banner for drop-off` : this.append ?
+      `${selected} · click each destination to add to route` :
+      `${selected} · click a banner to order · Shift-click to queue · right-click for more`);
 
     // squads
     const chip = (o: CmdOrder | null | undefined, plan: { obj: number; stance: string } | undefined) => o ? `<span class="ord you">${esc(o.text)} · ${STATE_NAME[o.state].toLowerCase()}${o.note ? ' · ' + esc(o.note) : ''}</span>` : plan && m.objectives[plan.obj] && m.known(m.objectives[plan.obj],t) ? `<span class="ord">planner: ${plan.stance} ${m.objectives[plan.obj].def.id}</span>` : `<span class="ord">no task</span>`;
-    setHTML($('cmdSquads'), m.squads[t].map((q) => {
+    setHTML($('cmdSquads'), m.squads[t].filter(q => q.idx !== this.selSquad).map((q) => {
       const s = m.squadSummary(t, q.idx);
       if (!s.size) return `<button class="card sqc empty ${this.selSquad === q.idx ? 'sel' : ''}" data-cmd="sel-squad" data-v="${q.idx}"><span class="ico">${SQUAD_KINDS[q.kind].icon}</span><span><b>${esc(q.name)}</b><i>No soldiers assigned</i></span></button>`;
       return `<button class="card sqc ${this.selSquad === q.idx ? 'sel' : ''}" data-cmd="sel-squad" data-v="${q.idx}"><span class="ico">${SQUAD_KINDS[q.kind].icon}</span><span><b>${esc(q.name)}${q.idx === m.player.squad ? ' · yours' : ''}</b><i>${SQUAD_KINDS[q.kind].name} · ${s.alive}/${s.size} up${s.down ? ' · ' + s.down + ' down' : ''}</i>${chip(cmd.orders[q.idx], cmd.plan[q.idx])}</span></button>`;
@@ -271,10 +357,26 @@ export class CommandUI {
     const sel = m.squads[t][this.selSquad];
     if (sel) {
       const s = m.squadSummary(t, sel.idx), o = cmd.orders[sel.idx];
-      setHTML($('cmdSquad'), `<h3>${esc(sel.name)} <small>led by ${esc(s.leader)}</small></h3>`
-        + m.squadMembers(t, sel.idx).map((q) => `<div class="sq-row"><span class="ci">${CLASSES[q.cls].icon}</span><span>${q.isPlayer ? 'You' : esc(q.name)}${s.size >= 5 ? ` <em>${'AB'[q.fireteam]}</em>` : ''}</span><span class="st">${q.isPlayer ? 'At the command post' : q.state === 'alive' ? (q.vehicle ? 'In ' + q.vehicle.spec.name.split(' ')[0] : q.bleed ? 'Wounded' : AI_STATE_NAMES[q.ai!.state]) : q.state === 'down' ? 'Down' : 'Redeploying'}</span></div>`).join('')
-        + `<div class="sq-sum"><span><b>${s.kills}</b>kills</span><span><b>${s.deaths}</b>losses</span><span><b>${s.captures}</b>captures</span><span><b>${s.revives}</b>revives</span><span><b>${s.score}</b>score</span></div>`
-        + (o ? `<button class="ghost wide" data-cmd="cancel" data-v="${o.id}">CANCEL ITS ORDER</button>` : ''));
+      const queue = cmd.queues[sel.idx] ?? [];
+      const current = o ? `<div class="post-route"><strong>1 · ${esc(o.text)}</strong>
+        ${queue.map((leg,i) => `<div><span>${i+2} · ${esc(leg.text)}</span><button class="chip" data-cmd="omit" data-v="${i}" aria-label="Remove destination ${i+2}">×</button></div>`).join('')}
+        <div>${queue.length ? '<button class="chip" data-cmd="next">Next leg</button>' : ''}
+        <button class="chip" data-cmd="cancel" data-v="${o.id}">Cancel route</button></div></div>` : '';
+      const members = m.squadMembers(t, sel.idx).map(q => {
+        const reason = m.control.reason(q);
+        const status = q.isPlayer && m.commanding ? 'Command post' : q.state === 'alive' ?
+          q.vehicle ? (q.seat === 0 ? 'Driver' : 'Crew') + ' · ' + q.vehicle.spec.name.split(' ')[0] :
+          q.bleed ? 'Wounded' : q.ai ? AI_STATE_NAMES[q.ai.state] : Math.ceil(q.hp) + ' HP' :
+          q.state === 'down' ? 'Down' : !Number.isFinite(q.respawnT) ? 'Out' : 'Reserve';
+        const play = q.isPlayer || m.battle.switching === 'off' || !m.player.spawnCount || q.state !== 'alive' ? '' :
+          `<button class="chip" data-cmd="assume" data-v="${q.id}" ${reason ? 'disabled' : ''} title="${esc(reason || 'Play as ' + q.name)}" aria-label="Play as ${esc(q.name)}">Play</button>`;
+        return `<div class="sq-row post-soldier"><span class="ci">${CLASSES[q.cls].icon}</span><span>${esc(q.name)}${q.isPlayer && q.name !== 'You' ? ' · You' : ''}
+          <small>${CLASSES[q.cls].name} · ${esc(status)}</small></span>${play}</div>`;
+      }).join('');
+      const limit = m.battle.switching === 'off' ? 'Switching disabled' : !m.player.spawnCount ? 'Deploy before switching' :
+        m.battle.switching === 'squad' ? 'Switch within your squad' : 'Play as a living ally';
+      setHTML($('cmdSquad'), `<h3>${esc(sel.name)} <small>${s.alive}/${s.size} up · ${esc(s.leader)}</small></h3>
+        ${current}<p class="post-limit">${limit}</p>${members || '<p>No assigned soldiers</p>'}`);
     } else setHTML($('cmdSquad'), '');
 
     // everything else
@@ -305,7 +407,8 @@ export class CommandUI {
         const label=cmd.deliveryPending(f.x,f.z)?'Truck assigned':f.supplies>=FOB_MAX_SUPPLY&&f.ammo>=BUILD.fobAmmo?'Stock full':'';
         return '<div class="row"><span>'+m.gridRef(f.x,f.z)+' · '+Math.floor(f.supplies)+' build · '+Math.floor(f.ammo)+' stock</span><button class="chip" data-cmd="courier" data-v="'+f.id+'" '+(label||remaining||cmd.favour<40?'disabled':'')+'>'+(label||'Courier · 40')+'</button></div>';
       }).join('')}`;
-    setHTML($('cmdRight'), `${support}<h3>Objectives</h3>${objs}<h3>Vehicles</h3>${vehs}<h3>Outposts and supply</h3>${fobs}<h3>Reinforcements</h3>${rein}<h3>Events</h3>${ev}<h3>Reports</h3>${reports}<h3>Order history</h3>${hist}`);
+    const active = cmd.unitOrders.map(o => `<div class="row"><span>${esc(o.unit)} · ${esc(o.text)}</span><i>${esc(o.note || STATE_NAME[o.state])}</i><button class="chip" data-cmd="cancel" data-v="${o.id}">Cancel</button></div>`).join('');
+    setHTML($('cmdRight'), `${support}${active}<h3>Objectives</h3>${objs}<h3>Vehicles</h3>${vehs}<h3>Outposts and supply</h3>${fobs}<h3>Reinforcements</h3>${rein}<h3>Events</h3>${ev}<h3>Reports</h3>${reports}<h3>Order history</h3>${hist}`);
     if (this.manage && this.game.ui.modalOpen) this.renderManage(true);
   }
 

@@ -46,6 +46,14 @@ function resolveHulls(m: Match, height: number, ignore?: Vehicle) {
 /** Apply walking or knockback in short steps so a long frame can't skip a narrow hull. */
 export function moveOnFoot(m: Match, dx: number, dz: number, height: number) {
   const p = m.player.pos, edge = MAP_HALF - 1.5;
+  const deck=m.scenario?.journey&&m.vehicles.find(q=>q.walker===m.player&&q.alive);
+  if(deck){
+    const c=Math.cos(deck.yaw),s=Math.sin(deck.yaw);
+    const x=p.x+dx-deck.pos.x,z=p.z+dz-deck.pos.z;
+    const side=clamp(x*c-z*s,1.88,2.65),ahead=clamp(x*s+z*c,-2.08,2.08);
+    p.x=deck.pos.x+c*side+s*ahead;p.z=deck.pos.z-s*side+c*ahead;
+    return;
+  }
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / radius));
   for (let i = 0; i < steps; i++) {
     candidate.x = clamp(p.x + dx / steps, -edge, edge);
@@ -56,6 +64,15 @@ export function moveOnFoot(m: Match, dx: number, dz: number, height: number) {
       m.col.resolveCharacter(candidate, radius, p.y, height);
       const x = candidate.x, z = candidate.z;
       if (resolveHulls(m, height) && Math.hypot(candidate.x - x, candidate.z - z) > 1e-5) break;
+    }
+    // Respect the ferry cargo and wheelhouse, leaving both midship gangways open.
+    if(m.scenario?.journey?.carrier)for(const v of m.vehicles){
+      if(!v.freighter||!v.alive||p.y<v.pos.y+v.spec.height-.12||p.y>v.pos.y+v.spec.height+.78)continue;
+      const c=Math.cos(v.yaw),s=Math.sin(v.yaw);
+      const lx=(candidate.x-v.pos.x)*c-(candidate.z-v.pos.z)*s;
+      const lz=(candidate.x-v.pos.x)*s+(candidate.z-v.pos.z)*c;
+      if(Math.abs(lx)<1.06&&Math.abs(lz+3.98)<.63)return;
+      if(lz>2.08&&lz<6.12&&Math.abs(lx)> .68&&Math.abs(lx)<2.62&&v.cargo>(lx<0?0:v.cargoCap/2))return;
     }
     p.x = candidate.x; p.z = candidate.z;
   }
@@ -68,8 +85,24 @@ export function moveAgainstPlayer(m: Match, v: Vehicle, dt: number, x: number, y
   if (s.vehicle || s.state !== 'alive' || !v.alive || dt <= 0) return;
   const dx = v.pos.x - x, dy = v.pos.y - y, dz = v.pos.z - z, turn = angleDiff(yaw, v.yaw);
   const travel = Math.hypot(dx, dz);
+  if(v.walker===s){
+    const lx=p.x-x,lz=p.z-z;
+    p.x=v.pos.x+lx*Math.cos(turn)+lz*Math.sin(turn);
+    p.z=v.pos.z-lx*Math.sin(turn)+lz*Math.cos(turn);p.y+=dy;
+    return;
+  }
   // A vehicle returning to base mustn't sweep the entire map.
   if (travel > v.spec.maxSpeed * dt + 2 || !nearby(v, p.x, p.z, travel + radius)) return;
+  if(v.freighter && p.y>=y+v.spec.height-.12){
+    const lx=p.x-x,lz=p.z-z,c=Math.cos(yaw),sn=Math.sin(yaw);
+    // Ride the deck in local coordinates through turns and wave motion.
+    if(Math.abs(lx*c-lz*sn)<v.spec.hx+.16&&Math.abs(lx*sn+lz*c)<v.spec.hz+.16&&p.y<y+v.spec.height+.15){
+      p.x=v.pos.x+lx*Math.cos(turn)+lz*Math.sin(turn);
+      p.z=v.pos.z-lx*Math.sin(turn)+lz*Math.cos(turn);
+      p.y+=dy;
+    }
+    return;
+  }
   const height = s.bodyHeight;
   const steps = Math.max(1, Math.ceil((travel + Math.abs(turn) * v.spec.hz) / radius));
   for (let i = 1; i <= steps; i++) {

@@ -29,6 +29,11 @@ function mount(v: Vehicle, i: number, side: number, p: Vector3) {
   switch (v.type) {
     case 'atv': p.set(0,.57,i ? .66 : 0); return true;
     case 'boat':
+      if(v.freighter){
+        if(!i)p.set(0,1.53,-3.36);
+        else p.set(pair*1.77,1.5,-2+Math.floor((i-1)/2)*1.17);
+        return true;
+      }
       if (!i) { p.set(side*1.11,.83,.88); return false; }
       if (i===1) p.set(.41,.70,2.55);
       else p.set(-1.14,.61,i===2 ? 2.5 : -.82);
