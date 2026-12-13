@@ -29,6 +29,10 @@ export class Walker {
   visible = true;
   actor!: CampActor;
   item = 'optic';
+  rangePose: 'standing'|'wall'|'prone'='standing';
+  rangeZoom=1;
+  rangeSwing=0;
+  private lowerBy=0;
   private look!: Look;
   private hands?: ViewModel;
   private readonly motion = { velX:0, velZ:0, stepX:0, stepZ:0 };
@@ -210,7 +214,9 @@ export class Walker {
     const off = this.offset.set(s * back + c * side, .38 * third - Math.sin(this.pitch)*distance, c * back - s * side);
     const base = this.y - (this.actor.emoteName === 'sit' ? .56 : 0);
     this.smoothY = reduced ? base : damp(this.smoothY,base,21,dt);
-    pos.set(this.x,this.smoothY + 1.62 - dip,this.z);
+    const height=this.rangePose==='wall'?.33:this.rangePose==='prone'?1.15:0;
+    this.lowerBy=reduced?height:damp(this.lowerBy,height,19,dt);
+    pos.set(this.x,this.smoothY + 1.62 - dip-this.lowerBy,this.z);
     const reach = this.clearance(pos, off, off.length());
     this.arm = reduced || this.arm >= reach ? reach : damp(this.arm, reach, 14, dt);
     pos.addScaledVector(off,this.arm);
@@ -224,7 +230,7 @@ export class Walker {
     }
     const roll = -.023*intensity*opts.cameraSway*gait.dodgeSide*gait.dodge;
     camera.rotation.set(this.pitch - .077*arrival,this.yaw - .055*arrival,roll,'YXZ');
-    const fov = lerp(opts.fov + 2*intensity*gait.dodge, 69, arrival);
+    const fov = lerp(opts.fov + 2*intensity*gait.dodge, 69, arrival)/this.rangeZoom;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     this.actor.root.visible = this.visible && (this.intro || this.arm > .94);
     if (this.hands) this.hands.root.visible = false;
@@ -255,6 +261,17 @@ export class Walker {
     vm.mount.position.set(pose.at[0]+.019*sway*Math.sin(phase),pose.at[1]-lower-third-.011*sway*Math.cos(2*phase),pose.at[2]);
     vm.mount.rotation.set(...pose.angles);
     vm.motion.travel(dt,vm.mount,gait,opts,pose.weight);
+    if(this.rangePose==='wall')vm.mount.position.y+=.038;
+    if(this.rangePose==='prone')vm.mount.position.x-=.032;
+    this.rangeSwing=Math.max(0,this.rangeSwing-dt);
+    if(this.rangeSwing>0&&!opts.reducedMotion){
+      const arc=Math.sin(this.rangeSwing/.31*Math.PI);
+      if(vm.models[vm.cur].melee){
+        vm.mount.position.x-=.22*arc;
+        vm.mount.rotation.x-=.92*arc;
+        vm.mount.rotation.y+=.49*arc;
+      }else vm.mount.position.z+=arc*(this.rangePose==='standing'?.036:.013);
+    }
     vm.mount.scale.setScalar(pose.scale);
     vm.mount.updateMatrix();
     for (const arm of vm.arms) {

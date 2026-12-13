@@ -24,7 +24,7 @@ function range() {
     gr:{camera,scene},
     choice:{cls:'rifleman'},
     input:{buttons:[false],btnPressed:[false]},
-    audio:{play:vi.fn(),hit:vi.fn(),award:vi.fn(),switchWeapon:vi.fn()},
+    audio:{shot:vi.fn(),play:vi.fn(),hit:vi.fn(),award:vi.fn(),switchWeapon:vi.fn()},
   };
   const w = {
     x:0,z:0,yaw:0,first:false,item:'optic',

@@ -122,6 +122,9 @@ export class Warcamp {
       this.act(el.dataset.camp!);
     };
     this.root.addEventListener('click',activate);
+    this.root.addEventListener('mousedown',e=>{
+      if(this.practice.aiming)e.stopPropagation();
+    },{signal});
     this.root.addEventListener('change',e=>{
       const el=e.target;
       if(el instanceof HTMLSelectElement && el.hasAttribute('data-rack-family')){
@@ -129,7 +132,20 @@ export class Warcamp {
         $('panel').querySelector<HTMLSelectElement>('[data-rack-family]')?.focus({preventScroll:true});
       }
     },{signal});
-    if(g.touch)this.root.addEventListener('pointerdown',activate);
+    if(g.touch){
+      this.root.addEventListener('pointerdown',activate);
+      const trigger=this.root.querySelector<HTMLElement>('[data-camp=action]')!;
+      trigger.addEventListener('pointerdown',e=>{
+        if(!this.practice.aiming)return;
+        trigger.setPointerCapture(e.pointerId);
+        this.practice.touchHeld=true;
+        g.input.btnPressed[0]=true;
+      },{signal});
+      trigger.addEventListener('lostpointercapture',()=>{this.practice.touchHeld=false;},{signal});
+      trigger.addEventListener('click',e=>{
+        if(this.practice.aiming&&e.detail)e.stopPropagation();
+      },{signal});
+    }
     canvas.addEventListener('pointerdown',e=>{
       if(this.page||g.ui.modalOpen)return;
       if(this.hidden&&g.touch){this.hidden=false;return}
@@ -304,7 +320,19 @@ export class Warcamp {
         break;
       case 'editor':void g.openEditor();break;
       case 'drill':g.startTraining(arg);break;
-      case 'practice':this.close();w.cancelActions();this.practice.start(arg);break;
+      case 'practice':this.close();w.cancelActions();this.practice.start(arg,kit);break;
+      case 'rangebook':
+        this.practice.browse();
+        this.open('rangebook');break;
+      case 'rangefamily':
+        this.practice.group(arg);this.open('rangebook',true);
+        $('panel').querySelector<HTMLElement>('.range-tabs .sel')?.focus({preventScroll:true});break;
+      case 'borrow':
+        this.practice.borrow(arg);
+        if(this.practice.aiming)this.close();else this.back();
+        break;
+      case 'pose':this.practice.key(arg);break;
+      case 'trials':this.practice.stop();this.open('training');break;
       case 'stop': this.motor.stop();this.practice.stop();this.river.stop();break;
       case 'cycle': if(this.motor.active)this.motor.reset();else this.practice.key('KeyR');break;
       case 'drive':this.close();w.cancelActions();this.motor.start();break;
@@ -336,6 +364,7 @@ export class Warcamp {
   }
   open(id:string,replace=false) {
     const g=this.g,w=this.walker,p=site(id);
+    this.practice.touchHeld=false;
     if(!this.page)this.needsCapture=g.input.locked||g.input.windowed;
     if(!replace && this.page && this.page!==id)this.history.push(this.page);
     if(this.page!==id){
@@ -375,6 +404,7 @@ export class Warcamp {
       case 'command':body=orders(g);break;
       case 'lodge':body=lodgePanel(loadHunter(),nearest(w.x,w.z)?.id==='lodge');break;
       case 'armory':case 'barracks':case 'tailor':body=this.fitting.panel(id);break;
+      case 'rangebook':title='Borrow a weapon';body=this.practice.picker();break;
       case 'training':body=this.practice.panel()+grid(b('modal:training','All guided drills'),b('armory','Change loadout'));break;
       case 'market':body=grid(b('modal:custom','Equipment & finishes'),b('hunts:forge','Harvested materials','Inventory & crafting','custom'));break;
       case 'motor':body=this.fitting.panel(id,this.motor.panel());break;
@@ -455,7 +485,9 @@ export class Warcamp {
       return true;
     }
     if(this.practice.active) {
-      this.practice.key(code);
+      if(this.practice.aiming&&(code==='KeyI'||code==='KeyE'))this.act('rangebook');
+      else if(this.practice.aiming&&code==='KeyQ')this.act('trials');
+      else this.practice.key(code);
       return true;
     }
     const resource=code==='KeyE'?gatheringAt(w.x,w.z):undefined;
@@ -532,6 +564,7 @@ export class Warcamp {
       }
     }
     this.wasModal=modal;
+    this.practice.showReticle(!this.page&&!modal);
     inp.exploring=!this.page&&!modal;
     if(this.page&&!modal)this.fitting.tick(dt);
     if(inp.exploring) {
@@ -544,14 +577,16 @@ export class Warcamp {
       const lx=(inp.mouseDX+this.dx)*sens+(inp.windowed?0:axis('ArrowRight','ArrowLeft')*2.2*dt);
       const ly=(inp.mouseDY+this.dy)*sens+(inp.windowed?0:axis('ArrowDown','ArrowUp')*1.5*dt);
       const aim=this.practice.aiming;
+      if(aim&&inp.wheel)this.practice.key(inp.wheel>0?'Digit2':'Digit1');
       const driving=this.motor.active;
       const fishing=this.river.active;
       if(fishing)w.tick(dt,0,0,0,0,false,false);
-      else w.tick(dt,aim||driving?0:x,aim||driving?0:z,lx,ly,sprint,
+      else w.tick(dt,aim||driving?0:x,aim||driving?0:z,lx/w.rangeZoom,ly/w.rangeZoom,sprint,
         !aim&&!driving&&(this.jump||inp.hit('Space')), !aim&&!driving&&inp.hit('Backslash'), inp.dodgeDir);
       const ride=driving?this.motor.tick(dt,x,z,this.jump||inp.down('Space')):'';
       this.jump=false;
       this.dx=this.dy=0;
+      if(g.touch)text(this.root.querySelector<HTMLElement>('[data-camp=action] span')!,aim?this.practice.melee?'Swing':'Fire':'Use');
       const active=this.practice.active||driving||fishing;
       $('activity').hidden=!active;
       $('hud').classList.toggle('busy',active);
@@ -561,8 +596,9 @@ export class Warcamp {
         const bar=$('activity'),mode=fishing?'fish':driving?'drive':aim?'range':'race';
         if(!bar.firstElementChild||bar.dataset.mode!==mode){
           bar.dataset.mode=mode;
-          bar.innerHTML='<span></span>'+(fishing?button('fish',this.river.action):aim||driving?button('cycle',driving?'Reset':'Kit'):'')+button('stop','End');
+          bar.innerHTML=aim&&!driving&&!fishing?this.practice.controls():'<span></span>'+(fishing?button('fish',this.river.action):aim||driving?button('cycle',driving?'Reset':'Kit'):'')+button('stop','End');
         }
+        if(aim)this.practice.updateControls(bar);
         if(fishing)text(bar.querySelector('[data-camp=fish] span')!,this.river.action+(g.touch?'':inp.padActive?' · Y':' · '+keyName(opts.binds.KeyE??'KeyE')));
         text(bar.firstElementChild as HTMLElement,info);
       } else {

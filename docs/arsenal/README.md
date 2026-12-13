@@ -12,6 +12,27 @@ Press **I** in the Warcamp or open **Quick access → Armory**. Choose a family 
 
 During deployment, open **Kit → Arsenal** to update the next spawn. Selecting a stock kit restores its field weapons and preserves your hunt selection. Guided training keeps its original kit. Outfit presets and exported saves include custom loadouts.
 
+## Camp training grounds
+
+Select **Try at range** on a Warcamp Armory card or choose **Quick access → Practice**. Borrow any weapon, including a hunt weapon or melee item, without spending inventory. Only **Keep** in free practice changes the class kit. It respects the reserved tool slot and the separate hunt slot.
+
+| Keyboard | Action |
+| --- | --- |
+| I or E | Open the weapon picker. The timer pauses while it is open. |
+| 1 / 2 or mouse wheel | Previous / next in free practice and Target rush |
+| K | Keep the current selection in the class kit |
+| L | Cycle automatic, near and far layouts in free practice |
+| B / Z | Wall mount / prone. Repeat to stand. |
+| F | Toggle focus |
+| Q | Choose a challenge |
+| R after a result | Retry |
+
+The melee lane brings the discs closer and uses standing swings. Ranged equipment refills automatically. In the range, enchanted weapons earn a bonus in place of their beast effects.
+
+**Target rush** gives you 30 seconds to score. Red discs are worth 10 and moving discs 20. Gold adds 5. Earn another 10 for a mounted hit on a moving disc or a prone bullseye.
+
+**Crown relay** asks for one crowned disc from each family. Match the requested position and beat your best time. **All 98** moves through unstamped designs automatically. Every range mode adds to your collection, which saves on this device. Finish the set to replay it.
+
 ## All 98 weapons
 
 | Family | Count | Designs |

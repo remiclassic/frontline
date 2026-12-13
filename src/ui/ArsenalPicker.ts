@@ -86,7 +86,7 @@ export class ArsenalPicker {
         <div class="rack-stats" title="Difference from equipped ${compare.name}">
           ${stat('Power',d.dmg,compare.dmg)}${stat('Pace',d.rpm,compare.rpm)}${melee?'':stat('Capacity',d.mag,compare.mag)}${stat(melee?'Reach':'Range',d.range,compare.range)}
         </div>
-        <div class="rack-actions">${a.slot==='hunt'&&kit.hunt?`<button ${attrs('clear')}>Use primary</button>`:''}${primaryAction}</div>
+        <div class="rack-actions">${camp?`<button data-camp="practice:free:${a.id}">Try at range</button>`:''}${a.slot==='hunt'&&kit.hunt?`<button ${attrs('clear')}>Use primary</button>`:''}${primaryAction}</div>
         <div role="status">${this.note||(!blocked&&a.id!==compare.id?'Compared with '+compare.name:'')}</div>
       </div>
     </section>`;
