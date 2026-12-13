@@ -67,13 +67,48 @@ EXTRA_SEEDS=1 runs a second group. The rotation adds 326 to each original seed, 
 
 The last controlled test starts a casualty in an ambulance's aid radius but beyond boarding reach. On the first simulation tick, an entering driver's position could still be beside the vehicle. Pickup now independently checks vehicle distance, so aid can continue in place. Tests also cover a low ceiling that prevents vaulting, and six Valley approach pairs. Test outcomes use actual task records, movement, seat state and treatment completion.
 
-## Final results
+## Pickup and reachability results before pacing review
 
-The final pickup-distance correction passed 65 targeted tests across eight files. The final and extra runs repeated the sixth-pass aggregate counts in both tables. Use the final/ and extra/ directories for the latest raw evidence. All 66 scored matches reached an ending. Four sandboxes reached their observation limit.
+The pickup-distance correction passed 65 targeted tests across eight files. The final and extra runs repeated the sixth-pass aggregate counts in both tables. The final/ and extra/ directories preserve that checkpoint. All 66 scored matches reached an ending. Four sandboxes reached their observation limit.
 
 Across both rotations, no-progress failures fell from 17 in the paired fourth passes to six. The original 35 sessions had none. The extra set still had six. Two medical approaches stalled across both sets and one supply return was interrupted.
 
 Across the two sets of eight dispatch matches, medical completions rose from 11 to 18, including 14 rides compared with ten. Only three reached a treatment area compared with seven previously. Recovery completions fell from 14 to 11, including ten loaded trips compared with twelve. The original group improved medical completions from five to seven but lost one recovery. The extra group accounted for most of the medical gain. The vehicle service trade-offs remain open. There were no recorded cable losses in either final set. These seeded comparisons are sensitive to other changes in the simulation and world.
+
+## Pacing regression review
+
+The original default Conquest fixture failed at c2d3bff. It recorded 53 and 93 kills after eight minutes, a ratio of 0.570 below its 0.6 lower bound. A replay showed a difference in an already crewed ambulance's movement by 147 seconds, before reaching the first patient. The assignment reset both the route and the sample used to detect a stationary driver. Preserving the displacement sample allows a blocked driver to resume recovery on the existing schedule. Each new assignment still clears the old path, failures and reverse manoeuvre. The pickup brake at 0eaf669 also uses horizontal distance to the casualty and the ground braking rate, so an angled approach cannot switch braking on and off based solely on the steering angle.
+
+The original 70 tests in nine targeted suites passed at 0eaf669, including default pacing, all six responder routes, low clearance and the three ambulance and recovery lanes. No test criteria, team-specific rules or random seeds changed. Eight independent fresh Valley maps reproduced the default idle-player setup. All lasted past the observed eight minutes. Seven of eight ratios fell within the existing bounds at c2d3bff and eight of eight at 0eaf669. The original fixture reached 75/81. Aggregate counts changed from 503/654 to 515/626. Seven of the eight still favoured the second team. This is a limited check of a seeded regression, not evidence that the teams have equal win rates.
+
+Run `node docs/reliability10b/pacing.mjs 0eaf669` with the corresponding checkout for the eight records. Supply individual numeric seeds after the revision to restrict the replay. Output uses one JSON record per line. Only AI.ts and Commander.ts are substituted from the named revision. The rest of the simulation comes from the current checkout. The metrics count one-second samples of active, mounted, medical transport, stationary unassigned ambulance driver and rescue time, plus cumulative kills. PACING_JOBS=1 includes pickup observations.
+
+## Candidate 0eaf669
+
+The current candidate results are in `balance/` and `balanceextra/`. Each group contains 33 scored sessions, two time-limited sandboxes and eight separate dispatch matches. The isolated full suite passed all 584 tests. The reachability tests check six specified approaches and do not guarantee that every casualty on every map can be reached.
+
+| Rotation | Scored endings | No progress | Indoors | Transport stalls | Interrupted returns | Empty returns |
+|---|---:|---:|---:|---:|---:|---:|
+| Standard | 33/33 | 0 | 0 | 3 | 1 | 0 |
+| Extra | 33/33 | 7 | 0 | 0 | 0 | 0 |
+| Both | 66/66 | 7 | 0 | 3 | 1 | 0 |
+
+| Dispatch group | Demand | Eligible | Dispatched | Completed | Moving | At service | Cancelled | Failed | Unfinished |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Standard medical | 734 | 34 | 34 | 6 | 4 | 1 | 24 | 2 | 2 |
+| Extra medical | 736 | 40 | 40 | 8 | 7 | 4 | 28 | 3 | 1 |
+| Both medical | 1470 | 74 | 74 | 14 | 11 | 5 | 52 | 5 | 3 |
+| Standard recovery | 43 | 22 | 22 | 5 | 5 | 5 | 12 | 4 | 1 |
+| Extra recovery | 40 | 14 | 14 | 3 | 3 | 3 | 7 | 4 | 0 |
+| Both recovery | 83 | 36 | 36 | 8 | 8 | 8 | 19 | 8 | 1 |
+
+No cable losses were recorded. Compared with c2d3bff, the two groups together lost four medical completions and three recovery completions. Two more completed medical trips reached a treatment destination. One more approach failed for lack of progress and one more transport stalled. These costs remain open. A passing pacing regression does not establish better service reliability.
+
+### Displacement sample comparison
+
+The `sample/` and `sampleextra/` runs substituted AI.ts from c2d3bff in memory, retaining the commander change at 0eaf669. The default fixture reached 89/61 and all eight pacing ratios were within bounds. Combined sessions had 66 scored endings, eight no-progress failures outdoors, three transport stalls and one interrupted return. The 16 dispatch matches delivered 13 medical completions from 82 assignments, ten moving and five at destination. Recovery completed eight of 43 assignments, all eight moving and reaching service. Retaining the radius-based brake in 0eaf669 yielded one additional medical completion and one fewer outdoor no-progress failure across these groups. The comparison does not isolate the outcomes of individual trips because changes can affect all later decisions.
+
+To reproduce the substitution on 0eaf669, use `node docs/reliability10b/pacing.mjs c2d3bff+0eaf669`. For rotation comparisons set REPLAY_AI=c2d3bff and use `docs/reliability10b/replay.config.ts` in the simulation command below. Use a fresh PASS name for each group. Leave EXTRA_SEEDS unset for standard runs.
 
 ## Reproduction
 
