@@ -5,6 +5,8 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 
 ## 0.10.5-alpha · Woodland Realms Production Polish
 
+[Character studio](https://remiclassic.github.io/frontline/showcase.html?lineup) · [Character gallery](https://remiclassic.github.io/frontline/docs/atelier/index.html) · [Rendering notes](docs/atelier/README.md)
+
 [Phase 10B evidence](docs/PHASE10B.md) · [Local comparison gallery](docs/phase10b/gallery.html) · [Original music study](docs/phase10b/score.wav)
 
 ## 0.10.0-alpha · Woodland Realms Visual Transformation
@@ -68,7 +70,7 @@ battlefields in the browser's local storage only.
 | `?debug` | Play without capturing the mouse (for automated checks) |
 | `?touch` / `?notouch` | Force the on-screen touch controls on or off (they turn on by themselves on phones and tablets) |
 | `?woodland` | Phase 7 preview: woodland characters, fox first-person arms, woodland pines and lighting (awaiting art review, see `docs/art/REVIEW_PHASE7.md`) |
-| `showcase.html` | Dev server only: character showcase for the six signature characters (character picker, line-up, orbit, poses, studio/battlefield/sunset light, faction patch and full-uniform switch, LOD, wireframe, animation speed, framing presets (front, three-quarter, side, rear, portrait, full body, face) and `__show.shootAll()`; `?character=badger&faction=mdp&uniform&lineup&light=battle`) |
+| `showcase.html?lineup` | All eight woodland characters. Pick a character, pose, camera, light, faction and detail level. Local screenshot saving requires the development server. |
 | `?profile&size=12` | Freeze one battle frame and show what each part of the picture costs |
 
 ## What is in 0.6.0-alpha
