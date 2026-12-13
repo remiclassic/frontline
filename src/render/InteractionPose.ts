@@ -131,7 +131,9 @@ export class InteractionPose {
       left.lerp(local(target.set(dx*c-dz*sn-.17,point.y-s.pos.y+.053,z),hips,spine),k);
       return;
     }
-    if(I.reviving||s.airborne||I.prone>.08)return;
+    // Keep the same shoulder reach and hand targets through an ordinary
+    // jump. Only the vault above transfers a hand to world support.
+    if(I.reviving||s.vaulting||I.prone>.08)return;
     const kind=s.slot.def.kind;
     const active=s.treatT>0||I.using;
     const id=s.treatT>0?'bandage':kind==='gun'?undefined:kind;
@@ -168,6 +170,7 @@ export class InteractionPose {
         fit(s,gear,hands,true);
       }
     }
+    if(s.airborne)return;
     const touch=(t-this.doorAt)/.39;
     if(touch>=0&&touch<1){
       const dx=this.handle.x-s.pos.x,dz=this.handle.z-s.pos.z;

@@ -6,6 +6,7 @@ import type { ClassId } from '../config';
 import { cosmetic, type Look } from '../core/Career';
 import { angleDiff, damp } from '../core/math';
 import { CharacterRig } from '../render/creatures/CharacterRig';
+import { solveLimb } from '../render/SoldierRig';
 import { FIGURE } from '../render/creatures/Figure';
 import { characterKit, characterLabel, characterMid } from '../render/creatures/Species';
 import type { CharacterId } from '../render/creatures/Fox';
@@ -39,6 +40,8 @@ export class CampRig extends CharacterRig {
   private gesture = 0;
   private sitting = 0;
   private target = new THREE.Vector3();
+  private readonly freeHands = [new THREE.Vector3(),new THREE.Vector3()];
+  private freeLast = false;
   private contact: THREE.Mesh[]=[];
   private shadows:THREE.Mesh[]=[];
   private mantle?: Mantle;
@@ -187,15 +190,22 @@ export class CampRig extends CharacterRig {
         if(!groundShade.opacity)cast=0;
       }
     }
+    const span=f.arm+f.fore, shoulder=.47*f.torso;
+    const free=action==='idle' && this.sitting<.001;
+    const follow=1-Math.exp(-42*dt), maxStep=span*dt*9.5;
     for (let i = 0; i < 2; i++) {
       const sign = i ? 1 : -1, hand = this.hand[i];
       const swing = sign * Math.cos(s.walkPhase-.16) * move;
-      hand.set(sign * (f.shoulder + .041), .47 * f.torso - f.arm - f.fore + .042 +
-        .15 * Math.abs(swing)+.08*this.sprintK, -.102 + swing * .29 - .055*this.sprintK);
+      // The hand sweeps up in front and lengthens behind the hip. Keep the
+      // arc proportional to the arm so shorter species retain a bent elbow.
+      const run=this.sprintK;
+      const lift=.15*move+.10*run + (.16+.06*run)*swing*swing - (.13+.08*run)*swing;
+      hand.set(sign*(f.shoulder+span*.08),shoulder+span*(lift-.92),
+        span*(-.174+swing*(.48+.055*run)));
       if(action==='idle') {
         // Free hands drive opposite the rising knee, open for balance on
         // descent, then sweep past the waist as the knees absorb the drop.
-        const g=s.gait, span=f.arm+f.fore, shoulder=.47*f.torso;
+        const g=s.gait;
         if(this.air>.001) {
           const pump=sign===g.airLead ? -this.kneeDrive : this.kneeDrive;
           hand.lerp(this.target.set(sign*(f.shoulder+span*(.72-.46*this.kneeDrive-.1*pump)),
@@ -209,6 +219,23 @@ export class CampRig extends CharacterRig {
           const pump=sign*g.dodgeForward*(1-2*g.dodgePhase);
           hand.lerp(this.target.set(sign*(f.shoulder+span*(.4-.31*front)),
             shoulder-span*(.41-.13*front),span*(-.19-.46*front-.54*pump)),g.dodge);
+        }
+        if(free){
+          // Limit the change in shoulder space across contact and stride
+          // resets. The arm catches up without trailing a moving character.
+          const last=this.freeHands[i],upper=this.armU[i];
+          if(this.freeLast) {
+            const step=this.target.subVectors(hand,last);
+            hand.copy(last).addScaledVector(step,Math.min(follow,maxStep/Math.max(1e-6,step.length())));
+          }
+          const offset=this.target.subVectors(hand,upper.position);
+          offset.clampLength(.54*span,.96*span);
+          hand.copy(upper.position).add(offset);
+          last.copy(hand);
+          // A fixed elbow pole can line up with a hand sweeping back and
+          // flip the sleeve. Follow the wrist's sagittal arc instead.
+          this.target.set(sign*.22*span,offset.z,-offset.y);
+          solveLimb(upper,this.armL[i],hand,f.arm,f.fore,this.target);
         }
       }
       if (this.sitting > .001) {
@@ -253,7 +280,8 @@ export class CampRig extends CharacterRig {
         }
       }
     }
-    this.solveArms();
+    this.freeLast=free;
+    if(!free)this.solveArms();
   }
 }
 

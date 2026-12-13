@@ -66,7 +66,7 @@ export class Gait {
     if (s.airborne&&valid&&!s.climbing&&!s.swimming) {
       if (!this.airTime) {
         // Release the unsupported leg first and keep that lead past the apex.
-        this.airLead = Math.cos(s.walkPhase) >= 0 ? -1 : 1;
+        this.airLead = (s.walkPhase % TAU) < Math.PI ? -1 : 1;
         this.landingTime=Infinity;
         this.landing=0;
       }
@@ -121,6 +121,15 @@ export class Gait {
     this.stance=this.stairs>0||s.crouch||s.prone?.54:.54-.25*blend;
     this.rate=speed/this.stride;
     const before=Math.floor(s.walkPhase/Math.PI);
+    if (this.landingTime===0) {
+      // Resume on the foot that reached for the ground. It is already
+      // supporting the landing, so do not generate a second step sound.
+      const support = before%2===0 ? 1 : -1;
+      const next = support===this.airLead ? before : before+1;
+      const phase = (next + .4*this.stance)*Math.PI;
+      s.walkPhase = phase < s.walkPhase ? phase + TAU : phase;
+      return;
+    }
     if(starting)s.walkPhase=(before+this.stance)*Math.PI;
     s.walkPhase+=TAU*travel/this.stride;
     const after=Math.floor(s.walkPhase/Math.PI);

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { angleDiff, clamp, damp, smoothstep } from '../core/math';
+import { angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
 import { FootPlacement } from './FootPlacement';
 import { InteractionPose } from './InteractionPose';
 import { TEAMS, type ClassId, type TeamDef } from '../config';
@@ -258,6 +258,9 @@ export class SoldierRig {
   protected kneeDrive=0; protected landBend=0;
   private jumped=false;
   private inFlight=false;
+  private launchTwist=0;
+  private readonly launchRotation=[new THREE.Quaternion(),new THREE.Quaternion()];
+  private readonly launchSole=[new THREE.Vector3(),new THREE.Vector3()];
   protected stance = 0;
   private readonly placement = new FootPlacement();
   readonly support = this.placement.support;
@@ -332,6 +335,7 @@ export class SoldierRig {
     const greet=s.gestureUntil>t&&!down&&!s.vehicle&&!s.swimming&&!s.climbing&&!s.dragging;
     this.greeting=damp(this.greeting,greet?1:0,s.gesture==='tag'?35:15,dt);
     const flying=s.airborne&&!down&&!s.swimming&&!s.climbing&&!s.vehicle;
+    const lifting=flying&&!this.inFlight;
     if(!flying)this.jumped=false;
     else if(gait.vy>0)this.jumped=true;
     if(gait.active)this.landing=gait.landing;
@@ -382,9 +386,17 @@ export class SoldierRig {
     const grounded = !flying && !seated && mount<.01 && !down && !s.swimming && !s.climbing &&
       flat < .09 && this.swimK < .06 && this.climbK < .06;
     const warp = !Number.isFinite(len) || len > Math.max(.62,dt*13);
+    if(lifting) {
+      this.launchTwist=this.hips.rotation.y;
+      for(let i=0;i<2;i++){
+        this.launchRotation[i].copy(this.support[i].rotation);
+        this.launchSole[i].copy(this.foot[i]);
+      }
+    }
+    const launchBlend=smoothstep(0,.14,gait.airTime);
     if (grounded) {
       this.placement.update(s,I,this.foot,(shape?.hip ?? .1)+.018,
-        this.stance,kneel,sk,spring,warp);
+        this.stance,kneel,sk,spring,warp,height);
     } else {
       this.placement.reset();
       for (let i=0; i<2; i++) {
@@ -395,13 +407,20 @@ export class SoldierRig {
           const float=this.air*(1-extend);
           const lift=lead ? .041*float+.356*tuck : .093*float+.16*tuck;
           const reach=lead ? -.127-.146*tuck : .075+.251*tuck;
+          const travelling=smoothstep(.15,2,gait.speed);
+          const depth=lead ? .208 : -.092;
+          // Unfold toward the actual direction of travel. A stationary
+          // landing keeps a short stagger instead of swapping the feet.
+          const lane=side*((shape?.hip??.1)+.027+.039*tuck);
+          const landingX=side*Math.max(.105,side*lane+side*depth*gait.lateral*.65);
+          const landingZ=lerp(.017+side*this.stance*1.22,-depth*gait.forward,travelling);
           // Carry the launch stride into the air before drawing the
           // trailing heel up. The leading foot unfolds first to land.
-          const blend=smoothstep(0,.14,gait.airTime);
-          f.lerp(_t.set(side*((shape?.hip??.1)+.027+.039*tuck),
-            lift*strideScale,reach*strideScale),blend);
+          f.copy(this.launchSole[i]).lerp(_t.set(lerp(lane,landingX,extend),
+            lift*strideScale,lerp(reach*strideScale,landingZ,extend)),launchBlend);
           const pitch=lead ? -.15*float+.14*extend : -.22*float-.47*tuck;
-          this.support[i].rotation.setFromEuler(toe.set(pitch,-side*(.08+.09*tuck),0));
+          this.support[i].rotation.setFromEuler(toe.set(pitch,-side*(.08+.09*tuck),0))
+            .slerp(this.launchRotation[i],1-launchBlend);
           continue;
         }
         f.set(side*((shape?.hip ?? .10)+.025),0,.02);
@@ -430,7 +449,8 @@ export class SoldierRig {
 
     // A small hip turn lets the head lead. Undo most of it at the chest
     // so lateral travel never forces a change of aim.
-    const twist = grounded ? clamp(angleDiff(s.yaw,this.placement.facing),-1.16,1.16) : 0;
+    const twist = grounded ? clamp(angleDiff(s.yaw,this.placement.facing),-1.16,1.16) :
+      jump && gait.active ? this.launchTwist*(1-launchBlend) : 0;
     const wave = Math.sin(s.walkPhase), push = Math.cos(s.walkPhase);
     const strideWeight = mv*(1-flat)*(1-this.air)*(1-this.swimK)*(1-this.climbK)*(1-this.saddleK)*(1-dodge);
     const run = smoothstep(1.9,5.8,gait.speed);
@@ -556,8 +576,9 @@ export class SoldierRig {
       // Fold back toward the greave for a kick, crawl or fall.
       sole.copy(this.hips.quaternion).multiply(this.legU[i].quaternion).multiply(this.legL[i].quaternion).invert();
       shoe.quaternion.copy(sole).multiply(this.support[i].rotation);
-      const release = bearing || (jump && gait.active) ? 0 : Math.max(flat,this.air,this.swimK);
-      if(release>.001) shoe.quaternion.slerp(sole.setFromEuler(toe.set(.12+sx*this.collapse,0,sx*lie*.18)),release);
+      const fold = bearing || (jump && gait.active) ? 0 :
+        Math.max(flat,grounded ? 0 : this.air,this.swimK);
+      if(fold>.001) shoe.quaternion.slerp(sole.setFromEuler(toe.set(.12+sx*this.collapse,0,sx*lie*.18)),fold);
       shoe.position.set(0,-ANKLE,0).applyQuaternion(shoe.quaternion);
       shoe.position.y -= calf;
     }
