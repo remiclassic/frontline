@@ -11,19 +11,20 @@ export interface Presentation {
 const hand = (grip: Grip,x:number,y:number,z:number,rx=0,ry=0,rz=0):Socket =>
   ({ grip,at:[x,y,z],angles:[rx,ry,rz] });
 export const POSES = {
-  rifle: {at:[.142,-.12,-.706],angles:[.081,.346,-.035],scale:.98,weight:1,
+  // At rest the projected barrel leads toward the reticle from below right.
+  rifle: {at:[.142,-.12,-.706],angles:[.087,.114,-.035],scale:.98,weight:1,
     right:hand('wrap',.018,-.086,.02,-.16),left:hand('barrel',-.028,-.036,-.392)},
-  carbine: {at:[.14,-.119,-.671],angles:[.089,.319,-.054],scale:.98,weight:.88,
+  carbine: {at:[.14,-.119,-.671],angles:[.105,.137,-.054],scale:.98,weight:.88,
     right:hand('wrap',.018,-.086,.02,-.16),left:hand('barrel',-.027,-.035,-.355)},
-  smr: {at:[.119,-.118,-.635],angles:[.103,.325,-.065],scale:.96,weight:.78,
+  smr: {at:[.119,-.118,-.635],angles:[.129,.144,-.065],scale:.96,weight:.78,
     right:hand('wrap',.018,-.086,.02,-.16),left:hand('barrel',-.026,-.031,-.284)},
-  lmg: {at:[.147,-.133,-.755],angles:[.083,.31,-.06],scale:1.02,weight:1.35,
+  lmg: {at:[.147,-.133,-.755],angles:[.079,.096,-.06],scale:1.02,weight:1.35,
     right:hand('wrap',.018,-.092,.044,-.16),left:hand('barrel',-.03,-.038,-.443)},
-  pdw: {at:[.121,-.108,-.596],angles:[.12,.35,-.05],scale:.92,weight:.7,
+  pdw: {at:[.121,-.108,-.596],angles:[.15,.187,-.05],scale:.92,weight:.7,
     right:hand('wrap',.018,-.086,.03,-.16),left:hand('barrel',-.024,-.029,-.223)},
-  dmr: {at:[.144,-.132,-.74],angles:[.082,.286,-.03],scale:1,weight:1.14,
+  dmr: {at:[.144,-.132,-.74],angles:[.076,.091,-.03],scale:1,weight:1.14,
     right:hand('wrap',.018,-.086,.02,-.16),left:hand('barrel',-.027,-.035,-.436)},
-  pistol: {at:[.09,-.101,-.523],angles:[.178,.29,-.04],scale:.97,weight:.62,
+  pistol: {at:[.09,-.101,-.523],angles:[.205,.255,-.04],scale:.97,weight:.62,
     right:hand('small',.016,-.063,.005,-.19),left:hand('brace',-.037,-.126,-.027,-.08,0,-.15)},
   optic: {at:[.048,-.129,-.421],angles:[.17,.19,-.096],scale:1.05,weight:.72,
     right:hand('carry',.071,-.033,-.113),left:hand('carry',-.071,-.033,-.113)},

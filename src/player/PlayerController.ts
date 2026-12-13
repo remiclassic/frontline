@@ -116,8 +116,10 @@ export class PlayerController {
   }
 
   private eyePosition=new THREE.Vector3();
+  private shotThisFrame = false;
   update(dt: number) {
     const s = this.m.player, inp = this.input;
+    this.shotThisFrame = false;
     if (s.showBody && !s.vehicle) this.camera.position.copy(this.eyePosition);
     const zoom = s.state === 'alive' && !s.vehicle ? lerp(1, this.zoomFor(s), this.ads) : 1;
     // free look: the head turns, the body and the weapon stay where they are
@@ -156,8 +158,7 @@ export class PlayerController {
     this.landDip = damp(this.landDip, 0, 9, dt);
     if (inp.active && inp.hit('BracketLeft')) this.thirdPerson = !this.thirdPerson;
     if (inp.active && inp.hit('BracketRight')) this.shoulder *= -1;
-    s.showBody = false;
-    this.updateCamera(s, dt);
+    if (!this.shotThisFrame || s.vehicle || s.state !== 'alive') this.updateCamera(s, dt);
     if (!this.prompt && !s.vehicle && s.state === 'alive') {
       const b = this.m.parcel(s);
       if (b) this.prompt = (inp.touchMode ? 'Open Pack' : '[Backspace] Pack') + ' · collect ' + b.parcel;
@@ -366,16 +367,13 @@ export class PlayerController {
       if (pull && ready) {
         if (mode === 'burst') s.burstLeft--;
         if (sl.ammo > 0) {
-          this.camera.getWorldDirection(this.fwd);
-          const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * this.spread;
-          // perturb inside a cone using camera right/up
-          const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
-          const ux = rr * Math.cos(a), uy = rr * Math.sin(a);
-          let dx = this.fwd.x + cy * ux, dy = this.fwd.y + uy, dz = this.fwd.z - sy * ux;
-          const n = Math.hypot(dx, dy, dz);
-          dx /= n; dy /= n; dz /= n;
+          // Render the exact view used for this shot. Apply the new recoil to the next frame.
+          this.shotThisFrame = true;
+          this.updateCamera(s, dt);
+          const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * this.spread;
+          const dir = this.fwd.set(rr * Math.cos(a), rr * Math.sin(a), -1).normalize().applyQuaternion(this.camera.quaternion);
           const c = this.camera.position;
-          m.fireGun(s, c.x, c.y, c.z, dx, dy, dz);
+          m.fireGun(s, c.x, c.y, c.z, dir.x, dir.y, dir.z);
           const k = 1 - 0.4 * this.ads;
           this.recoilP += d.recoil * 0.0115 * k;
           this.pitch = clamp(this.pitch + d.recoil * 0.0035 * k, -1.5, 1.5);
@@ -724,6 +722,7 @@ export class PlayerController {
   }
 
   private updateCamera(s: Soldier, dt: number) {
+    s.showBody = false;
     const cam = this.camera, m = this.m;
     const calm = this.settings.data.reducedMotion;
     const sh = calm ? 0 : this.shake * this.shake * this.settings.data.shake;
@@ -774,7 +773,7 @@ export class PlayerController {
     }
     this.eyePosition.copy(cam.position);
     // Return to eye level during precise interactions. Only the presentation camera moves.
-    if (this.thirdPerson && !s.vehicle && s.state === 'alive' && this.ads < 0.03 && !this.input.buttons[0] && !this.build.open) {
+    if (this.thirdPerson && !s.vehicle && s.state === 'alive' && this.ads < 0.03 && !this.shotThisFrame && !this.input.buttons[0] && !this.build.open) {
       const dist=clamp(Number(this.settings.data.chaseDistance)||3.1,2,5);
       this.shoulderOffset=calm?this.shoulder:damp(this.shoulderOffset,this.shoulder,12,dt);
       const side=this.shoulderOffset*0.65;

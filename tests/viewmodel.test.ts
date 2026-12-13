@@ -78,6 +78,31 @@ describe('first-person equipment',()=>{
     expect(vm.muzzleWorld(v)).toBe(false);
     vm.dispose();
   });
+  it('hands off to a centred sight only when aligned and keeps it there during kick',()=>{
+    const d=new Preview(),vm=d.model;
+    for(const item of items){
+      if(WEAPONS[item]?.kind!=='gun')continue;
+      const m=vm.models[item];
+      d.select('badger',item,'idle');
+      expect(vm.aimDotVisible).toBe(false);
+      const tip=m.muzzle.clone().applyMatrix4(vm.mount.matrix).project(vm.layer.camera);
+      const back=m.muzzle.clone().setZ(0).applyMatrix4(vm.mount.matrix).project(vm.layer.camera);
+      expect(tip.x).toBeGreaterThan(0);expect(tip.x).toBeLessThan(back.x);
+      expect(tip.y).toBeLessThan(0);expect(tip.y).toBeGreaterThan(back.y);
+      for(const ads of [.5,.8,.92,1]){
+        d.pc.ads=ads;d.pc.lean=.7;d.pc.swayX=.04;
+        vm.motion.kick=.05;
+        vm.update(1/60,d.pc,d.match);
+        expect(vm.aimDotVisible).toBe(m.dot&&ads>.9);
+        if(ads>.9){
+          const centre=m.sight.clone().applyMatrix4(vm.mount.matrix).project(vm.layer.camera);
+          expect(Math.hypot(centre.x,centre.y)).toBeLessThan(1e-7);
+        }
+      }
+      d.pc.lean=d.pc.swayX=0;
+    }
+    vm.dispose();
+  });
   it('honours reduced motion and responds to nearby cover without moving the world camera',()=>{
     const d=new Preview();d.options.data.reducedMotion=true;
     d.select('fox','carbine','walk');

@@ -15,9 +15,16 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const AXIS = new THREE.Vector3(0.6, 0.7, 0.38).normalize();
 const Z = new THREE.Vector3(0, 0, 1);
 
+interface Shot {
+  s: Soldier; cannon: boolean; type: string; mat: number;
+  ox: number; oy: number; oz: number; ex: number; ey: number; ez: number;
+  nx: number; ny: number; nz: number;
+}
+
 /** Pooled, instanced particles + tracers and two pooled lights. No per-effect allocations. */
 export class Effects {
   playerMuzzle: ((out: THREE.Vector3) => boolean) | null = null;
+  private playerShot: Shot | null = null;
   private pm: THREE.InstancedMesh;
   private tm: THREE.InstancedMesh;
   private p = new Float32Array(MAXP * STRIDE);
@@ -69,6 +76,7 @@ export class Effects {
   }
 
   bind(m: Match) {
+    this.playerShot = null;
     this.terrainH = (x, z) => m.terrain.heightAt(x, z);
     for (let i = 0; i < MAXD; i++) this.dm.setMatrixAt(i, ZERO);
     this.dm.instanceMatrix.needsUpdate = true;
@@ -104,14 +112,12 @@ export class Effects {
         this.spawn(x,y,z,Math.cos(a)*2.2,1.4+(i%3)*0.65,Math.sin(a)*2.2,1.1,0.09,0.045,0xffe2a3,0xd48b35,4.5,0.9,1.05);
       }
     });
-    m.ev.on('playerFire', () => {
-      // spent case flicked out to the right
-      if (!this.playerMuzzle || !this.playerMuzzle(this.v)) return;
-      const s = m.player, rx = Math.cos(s.yaw), rz = -Math.sin(s.yaw);
-      this.spawn(this.v.x + Math.sin(s.yaw) * 0.45 + rx * 0.06, this.v.y - 0.02, this.v.z + Math.cos(s.yaw) * 0.45 + rz * 0.06, rx * (2 + Math.random()), 1.6 + Math.random(), rz * (2 + Math.random()), 0.7, 0.035, 0.03, 0xd9b45a, 0xa8853a, 12, 0.4);
-    });
     m.ev.on('smoke', (c: { x: number; y: number; z: number }) => { for (let i = 0; i < this.n(10); i++) this.spawn(c.x + rnd(1), c.y - 1, c.z + rnd(1), rnd(3), 1 + Math.random() * 2, rnd(3), 2.5, 1.5, 5, 0xdfe2e0, 0xb9bdbb, -0.1, 1.2); });
-    m.ev.on('shot', (e: any) => this.onShot(m, e));
+    m.ev.on('shot', (e: Shot) => {
+      // The player's pose is evaluated later in this frame. Keep the simulation hit intact.
+      if (e.s === m.player && !e.s.vehicle && !e.cannon) this.playerShot = e;
+      else this.onShot(e);
+    });
     m.ev.on('explosion', (e: { x: number; y: number; z: number; r: number; big: boolean }) => this.explosion(e.x, e.y, e.z, e.r));
     m.ev.on('hurt', (e: { target: Soldier }) => {
       const t = e.target;
@@ -156,13 +162,15 @@ export class Effects {
     this.tAlive[i] = 1;
   }
 
-  private onShot(m: Match, e: any) {
+  private onShot(e: Shot) {
     const s: Soldier = e.s;
     let mx = e.ox, my = e.oy, mz = e.oz;
     const isPlayerFoot = s.isPlayer && !s.vehicle;
-    if (e.cannon) { /* origin is the muzzle already */ }
-    else if (isPlayerFoot && this.playerMuzzle && this.playerMuzzle(this.v)) { mx = this.v.x; my = this.v.y; mz = this.v.z; }
-    else {
+    if (isPlayerFoot && this.playerMuzzle?.(this.v)) {
+      mx = this.v.x; my = this.v.y; mz = this.v.z;
+      const rx = Math.cos(s.yaw), rz = -Math.sin(s.yaw);
+      this.spawn(mx + Math.sin(s.yaw) * 0.45 + rx * 0.06, my - 0.02, mz + Math.cos(s.yaw) * 0.45 + rz * 0.06, rx * (2 + Math.random()), 1.6 + Math.random(), rz * (2 + Math.random()), 0.7, 0.035, 0.03, 0xd9b45a, 0xa8853a, 12, 0.4);
+    } else if (!isPlayerFoot && !e.cannon) {
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
       mx = s.pos.x + fx * 0.95 + Math.cos(s.yaw) * 0.1; my = s.pos.y + s.eye - 0.22 + Math.sin(s.pitch) * 0.9; mz = s.pos.z + fz * 0.95 - Math.sin(s.yaw) * 0.1;
     }
@@ -251,6 +259,10 @@ export class Effects {
 
   update(dt: number, cam: THREE.Camera, m: Match | null) {
     this.cam.copy(cam.position);
+    if (this.playerShot) {
+      if (m?.player === this.playerShot.s) this.onShot(this.playerShot);
+      this.playerShot = null;
+    }
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 320);
     this.boomLight.intensity = Math.max(0, this.boomLight.intensity - dt * 900);
 

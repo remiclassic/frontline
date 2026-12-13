@@ -82,6 +82,8 @@ export class ViewModel {
     release(this.root);
   }
 
+  get aimDotVisible(){return this.root.visible&&this.mount.visible&&this.dot.visible;}
+
   muzzleWorld(out:THREE.Vector3){
     const model=this.models[this.cur];
     if(!this.root.visible||!this.mount.visible||!model.mesh.visible||!model.mag)return false;
@@ -134,7 +136,9 @@ export class ViewModel {
     const throwing=id==='grenade'&&motion.toss>0;
     const swing=Math.sin(motion.toss/.38*Math.PI);
     model.mesh.visible=reach<.56&&!(throwing&&swing>.38);
-    this.dot.visible=model.dot&&model.mesh.visible;
+    // Hand off from the HUD only once the sight actually covers screen centre.
+    const sight=this.spare.copy(model.sight).applyMatrix4(this.mount.matrix);
+    this.dot.visible=model.dot&&model.mesh.visible&&pc.ads>.8&&Math.abs(sight.x)<1e-6&&Math.abs(sight.y)<1e-6;
     this.dot.position.copy(model.sight);
     this.flash.position.copy(model.muzzle);
     this.flash.visible=motion.flash>0&&model.mesh.visible&&!!model.mag;

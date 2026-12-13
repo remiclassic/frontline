@@ -1083,12 +1083,15 @@ export class UI {
     // crosshair
     const ch = $('crosshair');
     const inVeh = !!p.vehicle;
-    const showCh = alive && (!inVeh || (!!p.vehicle!.spec.gun && p.seat === 0));
-    ch.style.opacity = showCh ? String(inVeh ? 1 : clamp(1 - pc.ads * 1.6, 0, 1) * (p.sprinting ? 0.35 : 1)) : '0';
+    const showCh = alive && (inVeh ? !!p.vehicle!.spec.gun && p.seat === 0 : !pc.scoped && !this.game.vm?.aimDotVisible);
+    ch.style.opacity = showCh ? (!inVeh && p.sprinting ? '0.35' : '1') : '0';
     if (showCh) {
       const pxr = (H / 2) / Math.tan((cam.fov * Math.PI) / 360);
       const gap = inVeh ? 10 : Math.min(60, pc.spread * pxr + 3);
       const c = ch.children as HTMLCollectionOf<HTMLElement>;
+      // Keep the centre point through the whole transition, including iron sights.
+      const bars = inVeh ? '1' : String(clamp(1 - pc.ads * 1.6, 0, 1));
+      for (let i = 0; i < 4; i++) c[i].style.opacity = bars;
       c[0].style.left = -gap - 8 + 'px'; c[1].style.left = gap + 'px'; c[2].style.top = -gap - 8 + 'px'; c[3].style.top = gap + 'px';
     }
     // hit marker, damage indicators, vignette, toast

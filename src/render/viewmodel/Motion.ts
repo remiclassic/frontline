@@ -30,7 +30,9 @@ export class Motion {
   advance(dt:number,pc:PlayerController,m:Match,cam:T.Camera,options:Preferences,
     id:Item,model:Model,mount:T.Group,tune:Adjustment|undefined,pending:number){
     const p=m.player, pose=presentation(id), w=pose.weight;
-    const ads=pc.ads,free=1-ads,calm=options.reducedMotion;
+    // The controller's damped zoom approaches one asymptotically. Finish the
+    // sight movement while the lens settles so the reticle can lock exactly.
+    const ads=model.mag?ease(pc.ads,0,.88):pc.ads,free=1-ads,calm=options.reducedMotion;
     const sway=calm?0:(options.viewSway??1);
     const stride=Math.min(1,p.speed/5)*(pc.onGround?1:.18);
     this.time+=dt;
@@ -82,7 +84,8 @@ export class Motion {
     ry+=.39*run+.21*near;rx-=.28*run+.22*near;
     rz+=.14*run+(.07*this.prone-.024*this.crouch)*free;
     z+=this.kick/(w+.25)+.032*near;
-    rx+=this.kick*(calm?.26:1.05)*(1-ads*.65);
+    // In aim the camera already supplies pitch recoil. Keep only the slide back.
+    rx+=this.kick*(calm?.26:1.05)*free;
 
     this.magHand=0;
     if(model.mag){
@@ -97,8 +100,9 @@ export class Motion {
       rz-=.46*tilt;rx+=.17*tilt-.04*seat;ry+=.16*tilt;
       y+=tilt*.027+.008*seat;x-=tilt*.043;
     }
-    x-=this.tilt*.079;y+=this.tilt*.012;z-=this.tilt*.062;
-    rz+=this.tilt*.17+this.turn*.66;ry+=this.tilt*.43+this.turn*.22;rx+=this.tilt*.072;
+    const tilt=this.tilt*free,turn=this.turn*free;
+    x-=tilt*.079;y+=tilt*.012;z-=tilt*.062;
+    rz+=tilt*.17+turn*.66;ry+=tilt*.43+turn*.22;rx+=tilt*.072;
     const sw=pending?pending/.095:Math.max(this.switching/.184,pc.switchT/.208);
     const cast=this.toss>0;
     const swing=Math.sin(this.toss/.38*Math.PI);
@@ -108,10 +112,10 @@ export class Motion {
       x-=swing*.06;y+=swing*.045;z-=swing*.21;
       rx+=swing*.36;rz-=swing*.35;
     }
-    const work=this.use, rhythm=Math.sin(this.time*(id==='repair'?16:7))*sway;
+    const work=this.use*free, rhythm=Math.sin(this.time*(id==='repair'?16:7))*sway;
     y+=work*(.021+rhythm*.005);z-=work*(.067+rhythm*.009);
     x-=work*(id==='bandage'?.02:.054);rz+=work*rhythm*(id==='bandage'?.13:.038);rx-=work*.11;
-    y-=ease(this.reach,0,.56)*.87;
+    y-=ease(this.reach,0,.56)*.87*free;
     mount.position.set(x,y,z);
     mount.scale.setScalar(scale);
     mount.rotation.set(rx,ry,rz,'YXZ');
