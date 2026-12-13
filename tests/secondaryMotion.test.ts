@@ -1,0 +1,108 @@
+import {expect,it} from 'vitest';
+import {Mesh,Object3D,Vector3} from 'three/webgpu';
+import {CharacterRig} from '../src/render/creatures/CharacterRig';
+import {FIGURE} from '../src/render/creatures/Figure';
+import type {CharacterId} from '../src/render/creatures/Fox';
+import {characterKit,characterLabel} from '../src/render/creatures/Species';
+import {expressiveHead} from '../src/render/creatures/Faces';
+import {Soldier} from '../src/sim/Soldier';
+
+class Sample extends CharacterRig {
+  get surface(){return this.spine.children[0];}
+  get face(){return this.head.geometry;}
+  heightRange(root:Object3D){
+    const p=new Vector3();
+    let min=Infinity,max=-Infinity;
+    this.root.updateMatrixWorld(true);
+    root.traverseVisible(o=>{
+      if(!(o instanceof Mesh))return;
+      const positions=o.geometry.attributes.position;
+      for(let i=0;i<positions.count;i++){
+        const y=p.fromBufferAttribute(positions,i).applyMatrix4(o.matrixWorld).y;
+        min=Math.min(min,y);max=Math.max(max,y);
+      }
+    });
+    return {min,max};
+  }
+}
+
+it('shares the expressive head and swaps to a single face without losing triangles or finish',()=>{
+  for(const id of Object.keys(FIGURE) as CharacterId[]){
+    const hero=characterKit(id,0).head;
+    const parts=expressiveHead(id,hero);
+    expect(expressiveHead(id,hero)).toBe(parts);
+    for(const key of ['position','normal','color','finish']){
+      const count=parts.expression.attributes[key].count;
+      expect(count).toBeGreaterThan(0);
+      expect(count+parts.skull.attributes[key].count).toBe(hero.attributes[key].count);
+    }
+    const s=new Soldier(4,id,0,characterLabel(id).cls);
+    const rig=new Sample(s,null,'nwc',false,id);
+    const eyes=rig.root.getObjectByName('Gaze') as Mesh;
+    expect(eyes.geometry).toBe(parts.expression);
+    rig.setLod(1);
+    expect(eyes.visible).toBe(false);
+    expect(rig.face).toBe(characterKit(id,1).head);
+    rig.setLod(0);
+    expect(eyes.visible).toBe(true);
+    expect(rig.face).toBe(parts.skull);
+  }
+});
+
+it('leads a glance, settles the load after acceleration and bounds a long frame',()=>{
+  const s=new Soldier(1,'Bramble',0,'rifleman');
+  s.state='alive';s.lastHurtT=s.lastShotT=-99;
+  const rig=new Sample(s,null,'nwc',false,'badger');
+  const eyes=rig.root.getObjectByName('Gaze')!;
+  let t=8;
+  const step=(dt:number)=>{
+    rig.update(s,{dt,t:t+=dt,lie:0,prone:0,crouch:0,move:0,kick:0,reviving:false,ground:()=>0});
+    expect(Math.abs(rig.surface.position.y)).toBeLessThanOrEqual(.009);
+    expect(Math.abs(eyes.rotation.y)).toBeLessThanOrEqual(.03);
+  };
+  rig.attention=.4;rig.friendly=1;
+  s.gait.accelForward=32;s.gait.accelSide=-37;
+  step(1/30);
+  expect(eyes.rotation.y).toBeGreaterThan(0);
+  expect(eyes.scale.y).toBeGreaterThan(1);
+  step(.16);
+  expect(Math.abs(rig.surface.position.y)).toBeGreaterThan(.001);
+  s.gait.accelForward=s.gait.accelSide=0;
+  rig.attention=0;
+  for(let i=0;i<60;i++)step(1/30);
+  expect(rig.surface.position.y).toBeCloseTo(0,6);
+  expect(rig.surface.rotation.z).toBeCloseTo(0,5);
+  expect(eyes.rotation.y).toBeCloseTo(0,6);
+});
+
+it('lays the full brush alongside the body in prone and both resting fall poses',()=>{
+  for(const id of Object.keys(FIGURE) as CharacterId[])for(const pose of [0,1,2]){
+    const s=new Soldier(pose,id,0,characterLabel(id).cls);
+    s.state=pose===2?'alive':'down';
+    s.prone=pose===2;
+    const rig=new Sample(s,null,'nwc',false,id);
+    const tail=rig.root.getObjectByProperty('geometry',characterKit(id,0).tail[0]) as Mesh;
+    rig.update(s,{dt:.05,t:8,lie:+!s.prone,prone:+s.prone,crouch:0,move:0,kick:0,reviving:false,ground:()=>0});
+    const {min,max}=rig.heightRange(tail);
+    expect(min,id+' '+pose).toBeGreaterThan(-.012);
+    expect(max,id+' '+pose).toBeLessThan(.44);
+  }
+});
+
+it('rests on the floor with the full visible body clear in both fall directions and on either knee',()=>{
+  for(const id of Object.keys(FIGURE) as CharacterId[])for(const pose of [0,1,2,3]){
+    const s=new Soldier(pose,id,0,characterLabel(id).cls);
+    s.state='down';
+    const rig=new Sample(s,null,'nwc',false,id);
+    for(let i=0;i<45;i++){
+      rig.update(s,{dt:.04,t:i*.04+8,lie:1,prone:0,crouch:0,move:0,kick:0,reviving:false,ground:()=>0});
+    }
+    for(const lod of [0,1] as const){
+      rig.setLod(lod);
+      const {min}=rig.heightRange(rig.root);
+      const poseName=id+' fall '+pose+' LOD '+lod;
+      expect.soft(min,poseName).toBeGreaterThan(-.015);
+      expect.soft(min,poseName).toBeLessThan(.03);
+    }
+  }
+});

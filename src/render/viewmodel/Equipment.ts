@@ -101,7 +101,7 @@ function longModel(a:GeoAcc,id:Long,finish?:number[]){
   return sightZ;
 }
 
-function gear(a:GeoAcc,id:Item,finish?:number[]){
+export function gear(a:GeoAcc,id:Item,finish?:number[]){
   switch(id){
     case 'pistol':
       handle(a,id);

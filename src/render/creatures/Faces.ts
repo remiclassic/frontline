@@ -83,6 +83,49 @@ const faces: Record<CharacterId, Portrait> = {
 };
 const metres = new THREE.Matrix4().makeScale(.001,.001,.001);
 export const eyePivot = (id: CharacterId) => ({ y: faces[id].eye[1]/1000, h: faces[id].eye[4]/1000 });
+
+/** The two eye normals meet on this axis. Rotate around it to keep the
+ * pupils flush even on the flatter owl face. */
+export function gazeAxis(id:CharacterId){
+  const [x,,z,,,yaw]=faces[id].eye;
+  const radius=x/Math.tan(-yaw);
+  return {z:(z+radius)/1000,gain:Math.min(1,88/radius)};
+}
+
+// Record the authored ranges before mirroring. The headwear builder only
+// appends vertices. Portraits and distant figures retain the complete head.
+interface EyeParts { from:number; pupil:number; end:number; brow:number; count:number }
+const ranges=new Map<CharacterId,EyeParts>();
+const animated=new WeakMap<THREE.BufferGeometry,{skull:THREE.BufferGeometry;expression:THREE.BufferGeometry}>();
+
+/** Separate the existing pupils, glints and brows as one rigid part. Preserve
+ * every attribute including per-vertex material finish and all triangle counts. */
+export function expressiveHead(id:CharacterId,head:THREE.BufferGeometry){
+  const hit=animated.get(head);
+  if(hit)return hit;
+  const {from,pupil,end,brow,count}=ranges.get(id)!;
+  const parts={skull:new THREE.BufferGeometry(),expression:new THREE.BufferGeometry()};
+  const n=head.attributes.position.count;
+  const selected=new Uint8Array(n);
+  for(const offset of [0,count]){
+    selected.fill(1,pupil+offset,end+offset);
+    selected.fill(1,brow+offset,from+count+offset);
+  }
+  const moving=selected.reduce((a,b)=>a+b,0);
+  for(const [name,attr] of Object.entries(head.attributes)){
+    const stride=attr.itemSize,base=new Float32Array((n-moving)*stride),feature=new Float32Array(moving*stride);
+    let fixed=0,live=0;
+    for(let i=0;i<n;i++)for(let j=0;j<stride;j++){
+      const value=attr.array[i*stride+j];
+      if(selected[i])feature[live++]=value;
+      else base[fixed++]=value;
+    }
+    parts.skull.setAttribute(name,new THREE.BufferAttribute(base,stride));
+    parts.expression.setAttribute(name,new THREE.BufferAttribute(feature,stride));
+  }
+  animated.set(head,parts);
+  return parts;
+}
 const ink = 0x201417;
 
 function skull(a: GeoAcc, id: CharacterId, F: Fur, pair: Pair) {
@@ -174,7 +217,7 @@ function skull(a: GeoAcc, id: CharacterId, F: Fur, pair: Pair) {
 
 /** Eye rims slope back into the skull. The pupil and lid share one local basis,
  * including the roll of the outer corner, so the lid covers the coloured iris. */
-function orbit(a: GeoAcc,id: CharacterId,F: Fur,pair: Pair,closed=false) {
+function orbit(a: GeoAcc,id: CharacterId,F: Fur,pair: Pair,closed=false,start=0) {
   const [x,y,z,w,h,ry,rx,rz,iris] = faces[id].eye;
   const owl=id==='owl', soft=id==='rabbit'||id==='squirrel'||id==='otter';
   const side = soft || owl ? .71 : .53;
@@ -201,10 +244,12 @@ function orbit(a: GeoAcc,id: CharacterId,F: Fur,pair: Pair,closed=false) {
       const r=Math.min(w,h)*(owl ? .84 : .94);
       const offset=owl ? 0 : -.11*w;
       disc(lens(r*(soft||owl?1.05:1.24),r,-.9,offset),shade(iris,.58),iris);
+      const pupil=a.vertexCount;
       disc(lens(r*.73,r*.85,-1.9,offset),0x130f12,0x180f10);
       const X=offset+r*.29, Y=h*.36, s=r*.23;
       quad(a,[X-s,Y,-3],[X,Y+s,-3],[X+s,Y,-3],[X,Y-s,-3],0xfff8ec);
       tri(a,[offset-.57*r,-.41*h,-3],[offset-.26*r,-.41*h,-3],[offset-.49*r,-.6*h,-3],0xffd793);
+      const end=a.vertexCount;
       // A folded upper lid, thickest at the temple. Shorter animals have
       // a rounded arch while the scout's and leader's sweep up and out.
       const peak = owl ? 1.69 : soft ? .58 : 1.06;
@@ -213,6 +258,7 @@ function orbit(a: GeoAcc,id: CharacterId,F: Fur,pair: Pair,closed=false) {
         quad(a,rim[i],rim[i+1],brow[i+1],brow[i],ink);
         quad(a,brow[i],brow[i+1],inset[i+1],inset[i],owl ? F.white : id==='fox' ? F.fur : F.furL);
       }
+      const archFrom=a.vertexCount;
       if(!owl) {
         const b=soft ? 1.39 : 1.77;
         const arch=soft ? F.furD : id==='badger' ? F.whiteD : shade(F.furD,.68);
@@ -224,6 +270,7 @@ function orbit(a: GeoAcc,id: CharacterId,F: Fur,pair: Pair,closed=false) {
         tri(a,B,A,[0,h*1.96,23],F.furL);
         tri(a,C,B,[0,h*1.96,23],F.furL);
       }
+      ranges.set(id,{from:from-start,pupil:pupil-start,end:end-start,brow:archFrom-start,count:a.vertexCount-from});
     } else {
       // A narrow bridge under each near-LOD eye prevents the disc from
       // detaching in profile even though the brow and lid were culled.
@@ -433,7 +480,7 @@ export function sculptHead(a:GeoAcc,id:CharacterId,F:Fur,pair:Pair,mid=false) {
     skull(a,id,F,pair);
     if(id==='owl')plumage(a,F,pair);
     if(id==='beaver'||id==='otter')goggles(a,id==='beaver',pair);
-    orbit(a,id,F,pair);
+    orbit(a,id,F,pair,false,start);
   }
   if(id==='stag')antlers(a,pair,mid);
   transformSince(a,start,metres);

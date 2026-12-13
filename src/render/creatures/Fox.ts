@@ -1,7 +1,7 @@
 import { sweepTail, tailLengths } from './Tails';
 import { finish } from './Finish';
 import { FIGURE } from './Figure';
-import { CUT, sleeve, gauntlet, breeches, boot } from './Limbs';
+import { CUT, sleeve, gauntlet, breeches, greave, boot } from './Limbs';
 import { sculptHead, sculptLids, sculptEar, eyePivot } from './Faces';
 import * as THREE from 'three/webgpu';
 import { GeoAcc } from '../../world/Geo';
@@ -157,7 +157,8 @@ export const CLOAK_JOINT: V3 = [0, -0.4, 0];
 export const foxUpperArm = () => once('fox:uarm', a => sleeve(a,BODY.id,KIT));
 export const foxForeArm = () => once('fox:farm', a => gauntlet(a,BODY.id,KIT));
 export const foxThigh = () => once('fox:thigh', a => breeches(a,BODY.id,KIT));
-export const foxShin = () => once('fox:shin', a => boot(a,BODY.id,KIT));
+export const foxShin = () => once('fox:shin', a => greave(a,BODY.id,KIT));
+export const foxBoot = () => once('fox:shin:boot', a => boot(a,BODY.id));
 // ------------------------------------------------------------------------------------------------ weapon
 
 /** Leader's carbine (§9): wooden stock, painted receiver with a brass plate, square framed sight, cooling shroud. */
@@ -242,7 +243,7 @@ export function foxKit(level: 0 | 1, faction: FactionId = 'nwc', uniform = false
   const f = (g: THREE.BufferGeometry) => (uniform ? cloth(g, faction) : g);
   try {
     return {
-      torso: f(foxTorso(faction)), head: foxHead(), upperArm: f(foxUpperArm()), foreArm: f(foxForeArm()), thigh: foxThigh(), shin: foxShin(), gun: leaderCarbine(),
+      torso: f(foxTorso(faction)), head: foxHead(), upperArm: f(foxUpperArm()), foreArm: f(foxForeArm()), thigh: foxThigh(), shin: foxShin(), boot: foxBoot(), gun: leaderCarbine(),
       ears: [foxEar(1), foxEar(-1)], lids: foxLids(), tail: [foxTail(0), foxTail(1), foxTail(2)], cape: [f(foxCape(0)), f(foxCape(1))],
     };
   } finally { LOD.level = was; }

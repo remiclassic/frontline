@@ -1,8 +1,10 @@
 import { Vector3 } from 'three/webgpu';
 import { kitFor } from '../core/Kits';
+import { Gait } from './Gait';
 import { CLASSES, WEAPONS, type ClassId, type WeaponDef, MEDICAL } from '../config';
 import type { AIBrain } from './AI';
 import type { Vehicle } from './Vehicle';
+import type { Ladder } from '../world/Dynamic';
 
 export type SoldierState = 'alive' | 'down' | 'dead';
 export interface Slot { def: WeaponDef; ammo: number; reserve: number; /** index into def.modes */ mode: number; }
@@ -33,11 +35,14 @@ export class Soldier {
   /** -1 leaning left .. 1 leaning right */
   lean = 0;
   climbing = false;
+  ladder?: Ladder;
+  vaultPoint?: { x: number; y: number; z: number };
   airborne = false;
   vaulting = false;
   sprinting = false;
   speed = 0;
   walkPhase = 0;
+  gait = new Gait();
 
   slots: Slot[] = [];
   cur = 0;

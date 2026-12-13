@@ -2,16 +2,25 @@ import * as T from 'three/webgpu';
 import { clamp, damp, lerp } from '../../core/math';
 import type { PlayerController } from '../../player/PlayerController';
 import type { Match } from '../../sim/Match';
+import type { Door } from '../../world/Dynamic';
 import { presentation, type Adjustment, type Item } from './Poses';
 import type { Model } from './Equipment';
 
 const ease=T.MathUtils.smoothstep;
-export interface Preferences { reducedMotion:boolean; headBob:number; viewSway?:number; viewFov?:number }
+export interface Preferences {
+  reducedMotion:boolean; headBob:number; viewSway?:number; viewFov?:number;
+  motionIntensity?:number; landingMotion?:number;
+}
+export const intensity=(p:Preferences)=>p.reducedMotion?0:clamp(p.motionIntensity??1,0,1);
 export class Motion {
   time=0; kick=0; flash=0; inspect=0; release=0; switching=0;
   reach=0; stroke=0; rung=0; magHand=0; toss=0;
+  action:'swim'|'climb'|'vault'|'drag'|'carry'='swim';
+  vault=0; door=0;
+  doorTarget?:Door;
   private sprint=0; private crouch=0; private prone=0; private air=0;
   private use=0; private wall=0; private strafe=0; private gait=0;
+  private push=0; private bank=0; private impact=0;
   private tilt=0; private turn=0;
   private direction=new T.Vector3();
   bind(m:Match){
@@ -21,6 +30,7 @@ export class Motion {
     m.ev.on('inspect',()=>{if(this.inspect<=0)this.inspect=2.8;});
     m.ev.on('reload',()=>{this.inspect=0;});
     m.ev.on('switch',()=>{this.inspect=0;});
+    m.ev.on('door',({by,d})=>{if(by===m.player){this.door=.34;this.doorTarget=d;this.inspect=0;}});
   }
   private proximity(m:Match,cam:T.Camera){
     if(!m.trace)return 0; // studio
@@ -32,37 +42,51 @@ export class Motion {
     const p=m.player, pose=presentation(id), w=pose.weight;
     // The controller's damped zoom approaches one asymptotically. Finish the
     // sight movement while the lens settles so the reticle can lock exactly.
-    const ads=model.mag?ease(pc.ads,0,.88):pc.ads,free=1-ads,calm=options.reducedMotion;
-    const sway=calm?0:(options.viewSway??1);
-    const stride=Math.min(1,p.speed/5)*(pc.onGround?1:.18);
+    const ads=model.mag?ease(pc.ads,0,.88):pc.ads,free=1-ads;
+    const amount=intensity(options),sway=amount*(options.viewSway??1);
+    // The studio supplies its own speed and phase without stepping a match.
+    const gait=p.gait, speed=gait.active?gait.speed:p.speed;
+    const stride=Math.min(1,speed/5)*(pc.onGround&&!p.swimming&&!p.climbing?1:0);
     this.time+=dt;
     this.kick=damp(this.kick,0,17,dt);
     this.flash=Math.max(0,this.flash-dt);
     this.release=Math.max(0,this.release-dt);
     this.toss=Math.max(0,this.toss-dt);
     this.switching=Math.max(0,this.switching-dt);
-    this.sprint=damp(this.sprint,p.sprinting?1:0,11/w,dt);
+    this.door=Math.max(0,this.door-dt);
+    this.sprint=damp(this.sprint,p.sprinting?ease(speed,.5,5):0,11/w,dt);
     this.crouch=damp(this.crouch,p.crouch?1:0,10,dt);
     this.prone=damp(this.prone,p.prone?1:0,8,dt);
     this.air=damp(this.air,p.airborne?1:0,12,dt);
     this.use=damp(this.use,pc.using?1:0,13,dt);
     this.wall=damp(this.wall,this.proximity(m,cam),9,dt);
     this.gait=damp(this.gait,stride,10/w,dt);
-    this.strafe=damp(this.strafe,clamp(((pc.velX||0)*Math.cos(pc.yaw||0)-(pc.velZ||0)*Math.sin(pc.yaw||0))/5,-1,1),10/w,dt);
+    this.strafe=damp(this.strafe,clamp(gait.lateral*speed/5,-1,1),10/w,dt);
+    this.push=damp(this.push,clamp(gait.accelForward/24,-1,1),14/w,dt);
+    this.bank=damp(this.bank,clamp(gait.accelSide/24,-1,1),13/w,dt);
+    this.impact=damp(this.impact,clamp(pc.landDip,0,.18),26/w,dt);
     this.inspect=Math.max(0,this.inspect-dt);
     if(ads>.2||p.sprinting||p.reloadT>0)this.inspect=0;
     const phase=1-this.inspect/2.8;
     const inspection=ease(phase,0,.19)*(1-ease(phase,.81,1));
     this.tilt=damp(this.tilt,inspection,18,dt);
     this.turn=damp(this.turn,inspection*Math.sin(phase*Math.PI*2),18,dt);
-    const reaching=(p.climbing||p.swimming||p.vaulting)&&!pc.using&&ads<.03&&p.reloadT<=0&&this.flash<=0;
-    this.reach=damp(this.reach,reaching?1:0,reaching?13:21,dt);
-    this.stroke+=dt*(2.2+stride*2.6);
-    if(p.climbing)this.rung=p.pos.y*4;
+    const reaching=(p.climbing||p.swimming||p.vaulting||!!p.dragging)&&!pc.using&&ads<.03&&p.reloadT<=0&&this.flash<=0;
+    // Keep the outgoing action through release. Leaving a ladder should
+    // return the palms to their sockets without a frame of swimming.
+    if(reaching){
+      this.action=p.climbing?'climb':p.vaulting?'vault':p.dragging?p.carrying?'carry':'drag':'swim';
+      this.inspect=this.door=0;
+    }
+    this.reach=damp(this.reach,reaching?1:0,reaching?13:18,dt);
+    if(this.reach<.001)this.reach=0;
+    if(p.swimming)this.stroke+=dt*(1.8+Math.min(1,speed/3)*3.2);
+    if(p.climbing)this.rung=(p.pos.y-(pc.ladder?.y0??0))/.34;
+    if(p.vaulting)this.vault=clamp(1-(pc.vaultT??.35)/.65,0,1);
 
     const scale=pose.scale*(tune?.scale??1);
     const run=this.sprint*free, breath=sway*free*(1-.65*this.gait)*(1-.35*this.crouch-.5*this.prone);
-    const bob=free*this.gait*(calm?0:options.headBob);
+    const bob=free*this.gait*amount*options.headBob;
     const near=this.wall*free*(1-this.use);
     const drift=free*sway;
     const t=this.time/Math.sqrt(w);
@@ -72,11 +96,18 @@ export class Motion {
     let rx=(pose.angles[0]+(tune?.turn[0]??0))*free;
     let ry=(pose.angles[1]+(tune?.turn[1]??0))*free;
     let rz=(pose.angles[2]+(tune?.turn[2]??0))*free;
-    x+=Math.sin(t*.88)*.0024*breath+Math.sin(pc.bob)*.009*bob;
-    y+=Math.sin(t*1.84)*.0032*breath+Math.cos(2*pc.bob)*.006*bob;
+    const phaseLag=pc.bob-.28*w;
+    x+=Math.sin(t*.88)*.0024*breath+Math.sin(phaseLag)*.009*bob;
+    y+=Math.sin(t*1.84)*.0032*breath+Math.cos(2*phaseLag)*.006*bob;
+    // Lag the change in body velocity, not the view direction or lens.
+    // All offsets precede the socket solve and fade completely in aim.
+    x-=this.bank*.018*drift;
+    z+=this.push*.027*drift;
+    rx-=(this.push*.032+this.impact*(options.landingMotion??1)*.24)*drift;
+    rz+=this.bank*.048*drift+Math.sin(phaseLag)*.022*bob;
     rx+=Math.sin(t*1.84+.6)*.004*breath;
     x-=(pc.swayX*.28+this.strafe*.014)*drift;
-    y+=pc.swayY*.21*drift-(this.air*.019+pc.landDip*.19)*drift;
+    y+=pc.swayY*.21*drift-(this.air*.019+this.impact*(options.landingMotion??1)*.17)*drift;
     ry-=pc.swayX*.88*drift;
     rx+=(-pc.swayY*.68+this.air*.074)*drift;
     rz-=(pc.swayX*.51+this.strafe*.07)*drift+pc.lean*.095*free;
@@ -85,7 +116,7 @@ export class Motion {
     rz+=.14*run+(.07*this.prone-.024*this.crouch)*free;
     z+=this.kick/(w+.25)+.032*near;
     // In aim the camera already supplies pitch recoil. Keep only the slide back.
-    rx+=this.kick*(calm?.26:1.05)*free;
+    rx+=this.kick*(.26+.79*amount)*free;
 
     this.magHand=0;
     if(model.mag){
@@ -115,7 +146,18 @@ export class Motion {
     const work=this.use*free, rhythm=Math.sin(this.time*(id==='repair'?16:7))*sway;
     y+=work*(.021+rhythm*.005);z-=work*(.067+rhythm*.009);
     x-=work*(id==='bandage'?.02:.054);rz+=work*rhythm*(id==='bandage'?.13:.038);rx-=work*.11;
-    y-=ease(this.reach,0,.56)*.87*free;
+    if(id==='bandage'&&pc.treatProg){
+      const wrap=Math.sin(pc.treatProg*6*Math.PI);
+      rx+=.15*wrap*work*amount;
+      y-=.019*Math.abs(wrap)*work*amount;
+    }else if(id==='repair'){
+      rz+=.14*rhythm*work;
+      z+=.024*rhythm*work;
+    }
+    // Lower only to the rim of the frame. Hands peel off the same moving
+    // sockets and the equipment is hidden once out of view.
+    const lower=ease(this.reach,0,.55)*free;
+    y-=lower*.29;rx-=lower*.42;
     mount.position.set(x,y,z);
     mount.scale.setScalar(scale);
     mount.rotation.set(rx,ry,rz,'YXZ');

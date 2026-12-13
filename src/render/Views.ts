@@ -9,7 +9,9 @@ import type { Match, Sandbag, AmmoBox, Rally, Fob, Structure } from '../sim/Matc
 import { STRUCTS, type StructKind } from '../config';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
-import { SoldierRig } from './SoldierRig';
+import { SoldierRig, type RigInput } from './SoldierRig';
+import { SeatMotion } from './SeatMotion';
+import { FootShadows } from './FootShadows';
 import { CharacterRig } from './creatures/CharacterRig';
 import { characterMid, CLASS_CHARACTER } from './creatures/Species';
 import { FIGURE } from './creatures/Figure';
@@ -112,6 +114,12 @@ function armsGeo(team: number, cls: ClassId, skin: number, look?: Look | null) {
 }
 
 class SoldierView {
+  readonly mount = new SeatMotion();
+  distantTime=0;
+  swing=0;
+  side=0;
+  lifted=0;
+  poseElapsed=0;
   readonly pelvisY: number;
   root = new THREE.Group();
   body = new THREE.Group();
@@ -555,6 +563,10 @@ export class EntityViews {
     });
     m.ev.on('ammoRemove', (b: AmmoBox) => { const x = this.boxes.get(b.id); if (x) { this.batch?.release(x); this.group.remove(x); release(x); this.boxes.delete(b.id); } });
     m.ev.on('shot', (e: { s: Soldier }) => { const v = this.soldiers.find((q) => q.s === e.s); if (v) v.kick = 1; });
+    m.ev.on('inspect',()=>this.soldiers.find(q=>q.s===m.player)?.rig?.interaction.inspect(m.time));
+    m.ev.on('door',({d,by}:{d:{x:number;z:number};by:Soldier|null})=>{
+      if(by)this.soldiers.find(q=>q.s===by)?.rig?.interaction.door(m.time,d.x,by.pos.y+1.03,d.z);
+    });
     const rallyGeo = cached('rally', () => new GeoAcc().box(0, 0.28, 0, 0.5, 0.56, 0.36, 0x4a5236).box(0, 0.6, 0.02, 0.44, 0.14, 0.3, 0x3a4129).box(0.2, 1.1, 0, 0.03, 1.6, 0.03, 0x8d9296).box(0.36, 1.72, 0, 0.3, 0.2, 0.02, 0x86e07f).box(-0.42, 0.12, 0.25, 0.3, 0.24, 0.3, 0x6b5a3a).build());
     m.ev.on('rallyAdd', (r: Rally) => {
       const mesh = new THREE.Mesh(rallyGeo, sharedMat);
@@ -634,6 +646,8 @@ export class EntityViews {
         this.flock.push(bird); this.group.add(bird);
       }
     }
+    this.soles=new FootShadows(this.soldiers.length);
+    scene.add(this.soles.mesh);
     if (EntityViews.batching) { this.batch = new ActorBatch(scene, this.group); this.batch.adopt(this.group); }
   }
   /** merged drawing of all actors; ?nobatch turns it off for comparison */
@@ -643,6 +657,7 @@ export class EntityViews {
   dispose() {
     if (this.ghost) { this.ghost.parent?.remove(this.ghost); this.ghost.geometry.dispose(); this.ghostMat!.dispose(); this.ghost = null; }
     this.batch?.dispose(); this.batch = null;
+    this.soles.dispose();
     this.scene.remove(this.group);
     release(this.group);
     // free GPU buffers; shared geometry re-uploads on next use
@@ -650,9 +665,14 @@ export class EntityViews {
     for (const f of this.flags) { f.mat.color.set(0xd8d8d8); f.mesh.position.y = f.baseY + 3; }
   }
 
-  private reviving = new Set<Soldier>();
+  private reviving = new Map<Soldier,Soldier>();
+  private readonly soles:FootShadows;
+  playerUsing=false;
   private crowded = false;
-  private rigIn = { dt: 0, t: 0, lie: 0, prone: 0, crouch: 0, move: 0, kick: 0, reviving: false, ground: (x: number, z: number) => this.m.terrain.heightAt(x, z) };
+  private density = 0;
+  private groundY=0;
+  private rigIn: RigInput = { dt: 0, t: 0, lie: 0, prone: 0, crouch: 0, move: 0, kick: 0, reviving: false,
+    ground: (x,z,y=this.groundY) => this.m.groundAt(x,z,y) };
 
   /** unfinished structures: they rise out of the ground as they are built */
   private frames = new Map<Structure, THREE.Mesh>();
@@ -692,7 +712,8 @@ export class EntityViews {
       });
     }
     this.reviving.clear();
-    for (const q of m.soldiers) if (q.state === 'down' && q.reviver) this.reviving.add(q.reviver);
+    this.soles.mesh.count=0;
+    for (const q of m.soldiers) if (q.state === 'down' && q.reviver) this.reviving.set(q.reviver,q);
     // Bound the expensive portrait meshes in a packed formation. Use hysteresis
     // at both the crowd and the distance boundary so a small camera motion
     // doesn't repeatedly migrate whole rigs between WebGPU instance groups.
@@ -703,7 +724,10 @@ export class EntityViews {
       if ((s.pos.x-cx)**2+(s.pos.z-cz)**2 < 625) localCast++;
     }
     this.crowded = localCast >= (this.crowded ? 18 : 24);
-    const heroRange = this.crowded ? 10 : 25;
+    // A cut into a packed formation can otherwise allocate a full cast on
+    // the first frame and immediately retire most of those rigs.
+    this.density=Math.max(.94*smoothstep(35,82,localCast),damp(this.density,this.crowded?1:0,4,dt));
+    const heroRange = 25-15*this.density;
     for (let i = 0; i < this.soldiers.length; i++) {
       let v = this.soldiers[i];
       const s = v.s;
@@ -714,23 +738,40 @@ export class EntityViews {
         this.soldiers[i] = v = nv; this.group.add(nv.root); this.batch?.adopt(nv.root);
       } else v.cls = s.cls;
       const bike = s.vehicle?.variant === 'sidecar' ? s.vehicle : null;
-      const hide = (!bike && ((s.isPlayer && !s.showBody) || !!s.vehicle)) || (s.state === 'dead' && s.deadT > 9) || s.spawnCount === 0;
+      v.root.position.copy(s.pos);
+      v.root.rotation.set(0,s.yaw,0,'YXZ');
+      const chassis=s.vehicle?this.vehicles.find(q=>q.v.id===s.vehicle?.id)?.chassis:undefined;
+      const boarding=v.mount.update(s,v.root,dt,chassis);
+      const shoulder=s.draggedBy;
+      const hide = (s.vehicle ? !boarding : s.isPlayer && !s.showBody)
+        || !!(shoulder?.carrying && shoulder.isPlayer && !shoulder.showBody)
+        || (s.state === 'dead' && s.deadT > 9) || s.spawnCount === 0;
       v.root.visible = !hide;
       if (hide) { if (s.state === 'alive') v.lie = 0; v.wasHidden = true; continue; }
       // stepping out of a vehicle or spawning: start low and rise
       if (v.wasHidden) { v.wasHidden = false; if (s.state === 'alive') v.crouchK = 1; }
-      v.root.position.copy(s.pos);
-      v.root.rotation.set(0,s.yaw,0,'YXZ');
-      if (bike) {
-        v.root.rotation.set(bike.pitch,bike.yaw,bike.roll,'YXZ');
-        v.root.position.copy(bike.pos);
-        v.root.translateX(s.seat ? 0.45 : -0.45);
-        v.root.translateY(s.seat ? 0.27 : 0.47);
-        v.root.translateZ(s.seat ? 0.29 : 0.17);
+      // Follow the carrier's final transform after player integration.
+      const carrier=s.draggedBy;
+      v.lifted=damp(v.lifted,carrier?.carrying?1:0,13,dt);
+      if(carrier?.carrying){
+        v.root.position.copy(carrier.pos);
+        v.root.position.y+=(carrier.crouch?.92:1.32)-.23*(1-v.lifted)
+          +Math.sin(carrier.walkPhase*2)*.018*Math.min(1,carrier.gait.speed/3);
+        v.root.rotation.y=carrier.yaw+Math.PI/2;
+        v.root.rotation.z=-.092*v.lifted;
+        v.root.translateX(-.103);
+      } else if(carrier){
+        v.root.rotation.y=Math.atan2(carrier.pos.x-s.pos.x,carrier.pos.z-s.pos.z)+(s.id%2?0:Math.PI);
       }
       const d2 = (s.pos.x - cx) ** 2 + (s.pos.z - cz) ** 2;
       const far = d2 > m.scale.drawRange * m.scale.drawRange;
-      const near = d2 < m.scale.rigRange * m.scale.rigRange;
+      // Keep the front ranks articulated. Stagger changes across a formation
+      // as the camera moves, preserving riders and paired interactions.
+      const priority=s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s);
+      const packed=15.5+(s.id%7)*.42;
+      const range=m.scale.rigRange-(priority?0:this.density)*Math.max(0,m.scale.rigRange-packed)
+        +(v.rig?.root.visible?1.1:0);
+      const near = d2 < range*range;
       if (v.rig) v.rig.root.visible = near;
       v.body.visible = !near;
       const knocked = s.state === 'alive' && s.knockdownT > 0;
@@ -740,9 +781,10 @@ export class EntityViews {
         ? Math.min(damp(v.lie, 1, 14, dt), smoothstep(0, 0.32, s.knockdownT))
         : damp(v.lie, down ? 1 : 0, down ? 7 : 5, dt);
       v.proneK = damp(v.proneK, s.prone && !down ? 1 : 0, 6, dt);
-      if (far && !down && v.lie < 0.01) continue;
+      if (far && !down && v.lie < 0.01) { v.root.visible=false; continue; }
       v.crouchK = damp(v.crouchK, (bike || s.crouch) && !down ? 1 : 0, 10, dt);
-      v.moveK = damp(v.moveK, down ? 0 : Math.min(1, s.speed / 4), 10, dt);
+      const actual=s.gait.active?s.gait.speed:s.speed;
+      v.moveK = damp(v.moveK, down || s.vehicle ? 0 : Math.min(1, actual / (s.prone?1.2:3.4)), 13, dt);
       v.kick = Math.max(0, v.kick - dt * 14);
       const ck = v.crouchK, lie = v.lie;
       const pk = v.proneK * (1 - lie);
@@ -759,13 +801,40 @@ export class EntityViews {
           v.rig.setLod(d2 < radius * radius || s.isPlayer ? 0 : 1);
         }
         const I = this.rigIn;
-        I.dt = dt; I.t = m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
+        I.medium=v.rig instanceof CharacterRig && !v.rig.detail;
+        I.patient=this.reviving.get(s);
+        I.using=s.isPlayer && this.playerUsing;
+        I.seated=v.mount.seated;
+        this.groundY=s.pos.y;
+        v.poseElapsed+=dt;
+        // Pause only settled mid-distance idles between samples. Feet in
+        // motion, turns and all interactions still solve at draw rate.
+        if (I.medium && !priority && !down && !s.airborne && !s.swimming && !s.climbing
+          && v.lie<.01 && v.proneK<.01 && v.crouchK<.01
+          && v.rig.support[0].planted && v.rig.support[1].planted
+          && v.moveK<.01 && actual<.01 && s.gait.mode==='idle' && v.kick===0 && s.reloadT<=0
+          && v.poseElapsed < 1/24) {
+          this.soles.add(v.rig,d2);
+          continue;
+        }
+        I.dt = v.poseElapsed; I.t = m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
+        v.poseElapsed=0;
         v.rig.update(s, I);
+        this.soles.add(v.rig,d2);
         continue;
       }
-      const sw = Math.sin(s.walkPhase) * 0.8 * v.moveK;
-      v.legL.rotation.x = sw + ck * 1.05 - lie * 0.15;
-      v.legR.rotation.x = -sw - ck * 0.55 + lie * 0.2;
+      // Sample the distant silhouette at 18 Hz and interpolate at draw rate.
+      if (this.t>=v.distantTime || this.t<v.distantTime-.09) {
+        v.distantTime=this.t+1/18;
+        const phase=-Math.cos(s.walkPhase)*v.moveK*(s.sprinting?.78:.55);
+        v.swing=phase*(s.gait.active?s.gait.forward:1);
+        v.side=phase*s.gait.lateral;
+      }
+      const sw=v.swing;
+      v.legL.rotation.x=damp(v.legL.rotation.x,s.vehicle?1.22:sw+ck*1.05-lie*.15,32,dt);
+      v.legR.rotation.x=damp(v.legR.rotation.x,s.vehicle?1.22:-sw-ck*.55+lie*.15,32,dt);
+      v.legL.rotation.z=damp(v.legL.rotation.z,v.side,32,dt);
+      v.legR.rotation.z=-v.legL.rotation.z;
       v.torso.rotation.x = -(0.14 * ck + (s.sprinting ? 0.24 : 0) + Math.abs(sw) * 0.04) * (1 - lie);
       v.torso.position.y = v.pelvisY + Math.abs(Math.cos(s.walkPhase)) * 0.03 * v.moveK;
       const sprint = s.sprinting && !down ? 1 : 0;
@@ -773,7 +842,9 @@ export class EntityViews {
       v.arms.rotation.y = sprint * 0.5 + (down ? 0.6 * lie : 0);
       v.arms.position.z = v.kick * 0.03;
       if (down && s.state === 'down') v.torso.rotation.z = Math.sin(this.t * 3 + s.id) * 0.04;
+      else v.torso.rotation.z=0;
     }
+    this.soles.finish();
     for (const vv of this.vehicles) {
       const v = vv.v;
       if (vv.cable) {

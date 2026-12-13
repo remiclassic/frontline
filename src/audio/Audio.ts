@@ -318,7 +318,11 @@ export class AudioManager {
   glass(x: number, y: number, z: number) { for (let i = 0; i < 4; i++) setTimeout(() => this.play('click', 'sfx', 0.7, 2.2 + Math.random() * 1.6, x, y, z, 6, 70), i * 35); }
   smash(x: number, y: number, z: number, metal: boolean) { this.play('thud', 'sfx', 0.9, metal ? 1.5 : 0.8, x, y, z, 8, 90); this.play('clack', 'sfx', 0.6, metal ? 0.5 : 0.7 + Math.random() * 0.3, x, y, z, 8, 90); }
   door(x: number, y: number, z: number) { this.play('hinge','sfx',.22,1.4+Math.random()*.2,x,y,z,4,31);this.play('clack', 'sfx', 0.5, 0.55 + Math.random() * 0.1, x, y, z, 4, 40); }
-  stepAt(x: number, y: number, z: number) { this.play('step', 'sfx', 0.5, 0.8 + Math.random() * 0.3, x, y, z, 3, 28); }
+  stepAt(x: number, y: number, z: number, surface='grass', quiet=false) {
+    const hard=surface==='wood'||surface==='concrete';
+    const pitch=hard?1.42:surface==='snow'?.54:surface==='sand'?.7:surface==='gravel'?1.19:.9;
+    this.play(hard?'thud':surface==='water'?'splash':'step','sfx',quiet?.11:.28,pitch+Math.random()*.14,x,y,z,3,28);
+  }
   land() { this.play('thud','sfx',.43,.78+Math.random()*.15); this.play('cloth','sfx',.16,.65); }
   hitch(attached:boolean){
     this.play('clack','sfx',.48,attached?.61:.87);

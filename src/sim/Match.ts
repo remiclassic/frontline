@@ -12,6 +12,7 @@ import { NavGrid } from '../world/NavGrid';
 import { MAP, HQ, OBJ_DEFS, MAP_HALF, WATER_Y, type ObjectiveDef, SIDES_SWAPPED, sideSign } from '../world/Layout';
 import type { VehicleSpawn } from '../world/WorldBuilder';
 import { Soldier } from './Soldier';
+import { Gait } from './Gait';
 import { Vehicle, COMP, compState, type VehicleType } from './Vehicle';
 import { moveAgainstPlayer } from './VehicleContact';
 import { AIBrain, AISystem, type OrderType } from './AI';
@@ -456,7 +457,9 @@ export class Match {
     s.dragging = null; s.carrying = false; s.draggedBy = null;
     s.lastHurtT = -99;
     s.equip();
-    s.swimming = s.showBody = false; s.gestureUntil = s.tagReady = s.taggedFor = 0;
+    s.swimming = s.showBody = s.airborne = s.vaulting = false;
+    s.gestureUntil = s.tagReady = s.taggedFor = s.speed = s.walkPhase = 0;
+    s.gait = new Gait();
     if (s.preferredSlot < s.slots.length) s.cur = s.preferredSlot;
     if (s.spawnCount > 0 && !this.opts.training && this.battle.respawn) this.tickets[s.team] = Math.max(0, this.tickets[s.team] - this.mode.spawnCost(this, s.team));
     if (pt.kind === 'rally' && this.rally) {
@@ -2277,6 +2280,7 @@ export class Match {
     this.player.knockdownT = Math.max(0, this.player.knockdownT - dt);
     const t = this.time;
     for (const s of this.soldiers) {
+      if (s.ai) s.gait.begin(s);
       if (s.cooldown > 0) s.cooldown -= dt;
       if (s.reloadT > 0) {
         s.reloadT -= dt;
@@ -2332,6 +2336,7 @@ export class Match {
       if (alive) moveAgainstPlayer(this, v, dt, x, y, z, yaw, railDistance);
     }
     this.vehicleMs=performance.now()-vehicleStart;
+    for (const s of this.soldiers) if (s.ai) s.gait.finish(s,dt);
     for (let i = this.ammoBoxes.length - 1; i >= 0; i--) {
       const b = this.ammoBoxes[i];
       b.life -= dt; b.tick -= dt;

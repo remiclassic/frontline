@@ -18,7 +18,7 @@ class ReviewRig extends CharacterRig {
   get held(){return this.gun.visible;}
   get reaches(){return this.hand.map(p=>p.toArray());}
   sole(i:number) {
-    const leg=this.legL[i], p=leg.geometry.getAttribute('position'), v=new T.Vector3();
+    const leg=this.boot[i], p=leg.geometry.getAttribute('position'), v=new T.Vector3();
     let bottom=Infinity;
     for(let j=0;j<p.count;j++) bottom=Math.min(bottom,v.fromBufferAttribute(p,j).applyMatrix4(leg.matrixWorld).y);
     return bottom;
@@ -71,7 +71,7 @@ describe('woodland character production',()=>{
       }
     }
     const k=characterKit(id,0);
-    for (const g of [k.torso,k.head,k.foreArm,k.shin,...k.tail,characterViewArm(id,1),characterViewArm(id,-1)]) {
+    for (const g of [k.torso,k.head,k.foreArm,k.shin,k.boot,...k.tail,characterViewArm(id,1),characterViewArm(id,-1)]) {
       const surface=g.attributes.finish;
       expect(surface.count).toBe(g.attributes.position.count);
       expect(surface.itemSize).toBe(2);

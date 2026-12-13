@@ -13,7 +13,7 @@ const tris = (g: THREE.BufferGeometry) => g.getAttribute('position').count / 3;
 
 function count(id: CharacterId, level: 0 | 1) {
   const k = characterKit(id, level);
-  const parts = [k.torso, k.head, k.gun, k.upperArm, k.upperArm, k.foreArm, k.foreArm, k.thigh, k.thigh, k.shin, k.shin, ...k.ears, ...k.tail, ...k.cape];
+  const parts = [k.torso, k.head, k.gun, k.upperArm, k.upperArm, k.foreArm, k.foreArm, k.thigh, k.thigh, k.shin, k.shin, k.boot, k.boot, ...k.ears, ...k.tail, ...k.cape];
   return parts.reduce((n, g) => n + tris(g), 0) + (level === 0 ? tris(k.lids) : 0);
 }
 

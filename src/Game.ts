@@ -1225,12 +1225,17 @@ export class Game {
       if (wantScore !== ui.scoreOpen) ui.setScoreboard(wantScore);
       m.update(dt);
       pc.update(dt);
+      if(this.views)this.views.playerUsing=pc.using||pc.treatProg>0;
       if (p.vehicle && p.state === 'alive') { engine = !p.vehicle.parked; vspeed = p.vehicle.speed + (p.vehicle.throttle !== 0 ? 2 : 0); }
-      // nearby AI footsteps
+      // The same touchdown that drives the pose, even on the cheap distant model.
       for (const s of m.soldiers) {
-        if (!s.ai || s.state !== 'alive' || s.speed < 2) continue;
-        const ph = Math.floor(s.walkPhase / Math.PI);
-        if (ph !== (s as any)._ph) { (s as any)._ph = ph; if (s.dist2(p) < 22 * 22) this.audio.stepAt(s.pos.x, s.pos.y, s.pos.z); }
+        if(s.swimming && s.gait.stroke>=0 && s.dist2(p)<22*22) {
+          this.effects.stroke(s.pos.x,s.pos.z,s.yaw,s.gait.stroke);
+          if(s===p)this.audio.step(false,true);
+          else this.audio.stepAt(s.pos.x,s.pos.y,s.pos.z,'water',true);
+        }
+        if (!s.ai || s.gait.contact < 0 || s.dist2(p) >= 22 * 22) continue;
+        this.audio.stepAt(s.pos.x,s.pos.y,s.pos.z,pc.surface(s,s.pos.y<-.45),s.prone||s.crouch);
       }
       if (this.deathT > 0) {
         this.deathT -= dt;

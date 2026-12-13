@@ -50,10 +50,10 @@ export function moveOnFoot(m: Match, dx: number, dz: number, height: number) {
   for (let i = 0; i < steps; i++) {
     candidate.x = clamp(p.x + dx / steps, -edge, edge);
     candidate.z = clamp(p.z + dz / steps, -edge, edge);
-    m.col.resolveCircle(candidate, radius, p.y, height);
+    m.col.resolveCharacter(candidate, radius, p.y, height);
     if (resolveHulls(m, height)) {
       // If the gap is too narrow for the player, keep the last valid position.
-      m.col.resolveCircle(candidate, radius, p.y, height);
+      m.col.resolveCharacter(candidate, radius, p.y, height);
       const x = candidate.x, z = candidate.z;
       if (resolveHulls(m, height) && Math.hypot(candidate.x - x, candidate.z - z) > 1e-5) break;
     }

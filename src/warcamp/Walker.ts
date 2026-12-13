@@ -32,7 +32,6 @@ export class Walker {
   private vy = 0;
   private vz = 0;
   private grounded = true;
-  private step = 0;
   private smoothY: number;
   private arm = Infinity;
   private transition = 1;
@@ -88,7 +87,7 @@ export class Walker {
     this.yaw = yaw;
     this.pitch = -.125;
     this.smoothY = this.y = this.floor(this.game.terrain.heightAt(this.x,this.z));
-    this.vx = this.vy = this.vz = this.step = 0;
+    this.vx = this.vy = this.vz = 0;
     this.grounded = true;
     this.arm = Infinity;
     this.actor.emote('idle');
@@ -145,15 +144,11 @@ export class Walker {
     for (let i = 0; i < steps; i++) this.advance(dt / steps);
     const distance = Math.hypot(this.x - x, this.z - z);
     const speed = Math.min(distance / Math.max(dt,.0001), Math.hypot(this.vx,this.vz));
-    if (this.grounded) {
-      this.step += distance;
-      if (this.step > (sprint ? 1.91 : 1.43)) {
-        this.step = 0;
-        const top = this.game.terrain.heightAt(this.x,this.z);
-        this.game.audio.step(sprint, this.y < WATER_Y, this.y > top + .04 ? 'wood' : 'grass');
-      }
-    }
     this.actor.tick(dt,this.x,this.z,this.yaw,speed,this.y,this.pitch * .48,!this.grounded);
+    if (this.grounded && this.actor.soldier.gait.contact>=0) {
+      const top = this.game.terrain.heightAt(this.x,this.z);
+      this.game.audio.step(sprint, this.y < WATER_Y, this.y > top + .04 ? 'wood' : 'grass');
+    }
     this.camera(dt, speed);
   }
 

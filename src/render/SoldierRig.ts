@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { damp } from '../core/math';
+import { angleDiff, clamp, damp, smoothstep } from '../core/math';
+import { FootPlacement } from './FootPlacement';
+import { InteractionPose } from './InteractionPose';
 import { TEAMS, type ClassId, type TeamDef } from '../config';
 import { GeoAcc, sharedMat } from '../world/Geo';
 import { cosmetic, type Look } from '../core/Career';
@@ -147,8 +149,9 @@ const thighGeo = (team: number, look?: Look | null) => cached(`TH${TEAMS[team].f
 });
 const shinGeo = (team: number, look?: Look | null) => cached(`SH${TEAMS[team].faction}${look?.uniform ?? ''}`, () => {
   const T = dress(team, look);
-  return new GeoAcc().box(0, -0.18, 0, 0.14, 0.36, 0.16, T.uniform).box(0, -0.39, -0.03, 0.16, 0.14, 0.27, BOOT).box(0, -0.455, -0.03, 0.165, 0.025, 0.28, 0x191715).box(0, -0.3, 0, 0.15, 0.08, 0.17, BOOT);
+  return new GeoAcc().box(0, -0.18, 0, 0.14, 0.36, 0.16, T.uniform).box(0, -0.35, 0, 0.15, 0.15, 0.17, BOOT);
 });
+const bootGeo = () => cached('boot', () => new GeoAcc().box(0,.075,-.03,.16,.12,.27,BOOT).box(0,.0125,-.03,.165,.025,.28,0x191715));
 
 /** Third-person weapon, grip at the origin, barrel along -Z. */
 function gunGeo(cls: ClassId) {
@@ -184,12 +187,12 @@ const _t = new THREE.Vector3(), _t2 = new THREE.Vector3(), _pole = new THREE.Vec
 export function solveLimb(upper: THREE.Object3D, lower: THREE.Object3D, target: THREE.Vector3, a: number, b: number, pole: THREE.Vector3) {
   _d.subVectors(target, upper.position);
   let L = _d.length();
-  if (L < 1e-5) { _d.set(0, -1, 0); L = 1e-5; }
-  _d.multiplyScalar(1 / L);
+  if (L < 1e-5) _d.set(0, -1, 0);
+  else _d.multiplyScalar(1 / L);
   L = Math.min(a + b - 0.002, Math.max(Math.abs(a - b) + 0.02, L));
   const A = Math.acos(Math.min(1, Math.max(-1, (a * a + L * L - b * b) / (2 * a * L))));
   _n.crossVectors(_d, pole);
-  if (_n.lengthSq() < 1e-6) _n.set(1, 0, 0);
+  if (_n.lengthSq() < 1e-6) _n.crossVectors(_d, Math.abs(_d.z)<.9 ? _p.set(0,0,-1) : _p.set(0,1,0));
   _n.normalize();
   _p.crossVectors(_n, _d);
   _u.copy(_d).multiplyScalar(Math.cos(A)).addScaledVector(_p, Math.sin(A));
@@ -207,30 +210,67 @@ export interface RigInput {
   lie: number; prone: number; crouch: number; move: number; kick: number;
   /** another soldier is being revived by this one */
   reviving: boolean;
-  /** terrain height lookup for foot placement */
-  ground: (x: number, z: number) => number;
+  /** Walkable surface under the sole on the actor's current floor. */
+  ground: (x: number, z: number, referenceY?: number) => number;
+  medium?: boolean;
+  patient?: Soldier;
+  using?: boolean;
+  seated?: number;
 }
 
 /** Body parts for the rig, each in the space described above (lets the woodland characters reuse this skeleton). */
-export interface RigKit { torso: THREE.BufferGeometry; head: THREE.BufferGeometry; upperArm: THREE.BufferGeometry; foreArm: THREE.BufferGeometry; thigh: THREE.BufferGeometry; shin: THREE.BufferGeometry; gun: THREE.BufferGeometry }
+export interface RigKit { torso: THREE.BufferGeometry; head: THREE.BufferGeometry; upperArm: THREE.BufferGeometry; foreArm: THREE.BufferGeometry; thigh: THREE.BufferGeometry; shin: THREE.BufferGeometry; boot: THREE.BufferGeometry; gun: THREE.BufferGeometry }
+
+const ANKLE = .072;
+const sole = new THREE.Quaternion(), toe = new THREE.Euler();
+
+/** Alternate opposite paws and boots. Indexing from the ladder base keeps
+ * the same rung during pauses and when reversing the climb. */
+function rung(s: Soldier, i: number, hand: boolean, height: number, out: THREE.Vector3) {
+  const L=s.ladder, pitch=.34;
+  const distance=s.pos.y-(L?.y0 ?? 0);
+  const level=distance/pitch + (hand ? 1-i : i);
+  const cycle=Math.floor(level*.5), phase=level*.5-cycle;
+  const t=smoothstep(.52,1,phase), side=i ? 1 : -1;
+  const row=2*cycle-(hand ? 1-i : i) + (hand ? Math.round((height+.67)/pitch) : 1);
+  const y=Math.min((row+2*t)*pitch, L ? L.y1-L.y0 : Infinity);
+  const depth=L ? (L.x-s.pos.x)*Math.sin(s.yaw)+(L.z-s.pos.z)*Math.cos(s.yaw) : 0;
+  const pull=4*t*(1-t);
+  return out.set(side*(hand?.204:.125), y-distance+(hand?0:.044),
+    clamp(depth,-.22,.04) - (hand?.15:.014) + pull*(hand?.09:.12));
+}
 
 export class SoldierRig {
   root = new THREE.Group();
   protected hips = new THREE.Group();
+  protected chestDepth=.2;
+  protected packDepth=.2;
   protected spine = new THREE.Group();
   protected head: THREE.Mesh;
   protected gun: THREE.Mesh;
   protected armU: THREE.Mesh[] = []; protected armL: THREE.Mesh[] = [];
   protected legU: THREE.Mesh[] = []; protected legL: THREE.Mesh[] = [];
-  protected turn = 0; protected lastYaw = 0; protected ready = 1; protected sprintK = 0; protected reloadK = 0; protected climbK = 0; protected reviveK = 0;
+  protected lastYaw = 0; protected ready = 1; protected sprintK = 0; protected reloadK = 0; protected climbK = 0; protected reviveK = 0;
   protected hand = [new THREE.Vector3(), new THREE.Vector3()];
   private lastX=NaN; private lastZ=NaN;
-  protected lateral=0; private forward=1;
+  protected lateral=0;
   protected air=0; protected landing=0;
   private inFlight=false;
   protected stance = 0;
-  private plant = [false,false];
-  private plantAt = [new THREE.Vector3(),new THREE.Vector3()];
+  private readonly placement = new FootPlacement();
+  readonly support = this.placement.support;
+  readonly boot: THREE.Mesh[] = [];
+  readonly interaction = new InteractionPose();
+  private readonly ankles = [new THREE.Vector3(),new THREE.Vector3()];
+  private readonly boards = [new THREE.Vector3(-.13,.048,-.415),new THREE.Vector3(.13,.048,-.415)];
+  private seatHeight = .5;
+  private pelvisY = NaN;
+  private shift = 0;
+  private bend = 0;
+  private tilt = 0;
+  private collapse = 0;
+  private collapseV = 0;
+  private tending = 0;
   protected liftK = 0;
   protected swimK = 0;
   protected saddleK = 0;
@@ -255,6 +295,8 @@ export class SoldierRig {
       u.add(l); this.spine.add(u);
       this.armU.push(u); this.armL.push(l);
       const tu = M(kit?.thigh ?? thighGeo(s.team, look)), tl = M(kit?.shin ?? shinGeo(s.team, look));
+      const boot = M(kit?.boot ?? bootGeo());
+      tl.add(boot); this.boot.push(boot);
       tu.position.set(sx * (figure?.hip ?? 0.1), 0, 0); tl.position.set(0, -(figure?.thigh ?? THIGH), 0);
       tu.add(tl); this.hips.add(tu);
       this.legU.push(tu); this.legL.push(tl);
@@ -276,39 +318,41 @@ export class SoldierRig {
   update(s: Soldier, I: RigInput) {
     const { dt, t } = I;
     const down = s.state !== 'alive' || s.knockdownT > 0, lie = I.lie, pk = I.prone * (1 - lie), ck = I.crouch * (1 - lie) * (1 - pk), mv = I.move;
-    const seated=s.vehicle?.variant==='sidecar'&&!down;
+    const seated=!!s.vehicle&&!down;
+    const mount=down ? 0 : I.seated ?? (seated ? 1 : 0);
+    const bike = s.vehicle?.variant === 'sidecar';
+    const quad = s.vehicle?.type === 'atv' && !bike;
+    const gait = s.gait;
     this.liftK=damp(this.liftK,s.dragging&&s.carrying&&!down?1:0,12,dt);
     this.swimK=damp(this.swimK,s.swimming&&!down&&!s.vehicle?1:0,11,dt);
-    this.saddleK=damp(this.saddleK,seated?1:0,20,dt);
-    this.swimPhase+=dt*(2.2+mv*2.6);
+    this.saddleK=damp(this.saddleK,mount,20,dt);
+    this.swimPhase=s.gait.active?s.gait.strokePhase:this.swimPhase+dt*(2.2+mv*2.6);
     const greet=s.gestureUntil>t&&!down&&!s.vehicle&&!s.swimming&&!s.climbing&&!s.dragging;
     this.greeting=damp(this.greeting,greet?1:0,s.gesture==='tag'?35:15,dt);
     const flying=s.airborne&&!down&&!s.swimming&&!s.climbing&&!s.vehicle;
-    if(!flying&&this.inFlight&&!down&&!s.swimming&&!s.vehicle&&!s.climbing)this.landing=this.air;
+    if(gait.active)this.landing=gait.landing;
+    else if(!flying&&this.inFlight&&!down&&!s.swimming&&!s.vehicle&&!s.climbing)this.landing=this.air;
     this.inFlight=flying;
     this.air=damp(this.air,flying?1:0,flying?12:25,dt);
-    this.landing=damp(this.landing,0,10,dt);
+    if(!gait.active)this.landing=damp(this.landing,0,10,dt);
     const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw);
     const dx=s.pos.x-this.lastX,dz=s.pos.z-this.lastZ,len=Math.hypot(dx,dz);
     this.lastX=s.pos.x;this.lastZ=s.pos.z;
     // Use resolved travel in body space, ignoring teleports and preview poses.
     const travel=len>0.0001&&len<1.5&&mv>0.05&&!down&&!s.vehicle;
-    const side=travel?(dx*cy-dz*sy)/len:0;
+    const side=gait.active?gait.lateral:travel?(dx*cy-dz*sy)/len:0;
     this.lateral=damp(this.lateral,side,15,dt);
-    this.forward=damp(this.forward,travel?-(dx*sy+dz*cy)/len:1,15,dt);
     const faceDown = s.id % 2 === 0;
-    const sprint = s.sprinting && !down ? 1 : 0;
+    const sprint = s.sprinting && !down ? (gait.active?smoothstep(3.9,6.1,gait.speed):1) : 0;
     this.sprintK = damp(this.sprintK, sprint, 9, dt);
     this.reloadK = damp(this.reloadK, s.reloadT > 0 && !down ? 1 : 0, 9, dt);
     this.climbK = damp(this.climbK, s.climbing && !down ? 1 : 0, 10, dt);
     this.reviveK = damp(this.reviveK, I.reviving ? 1 : 0, 8, dt);
+    this.tending = damp(this.tending, I.reviving && I.patient && !down && !seated ? 1 : 0, 8, dt);
     // weapon up while fighting, lowered when it has been quiet for a while
     const calm = t - s.lastShotT > 5 && t - s.lastHurtT > 5 && !s.isPlayer;
     this.ready = damp(this.ready, calm ? 0 : 1, 4, dt);
-    // shuffle the feet when turning on the spot
-    let dy = s.yaw - this.lastYaw; this.lastYaw = s.yaw;
-    if (dy > Math.PI) dy -= Math.PI * 2; else if (dy < -Math.PI) dy += Math.PI * 2;
-    this.turn += Math.min(0.5, Math.abs(dy)) * 2.4;
+    const dy = angleDiff(this.lastYaw,s.yaw); this.lastYaw = s.yaw;
     const turning = Math.min(1, Math.abs(dy) / Math.max(dt, 1e-3) / 2.5) * (1 - mv);
 
     const flat = Math.max(lie, pk), sk = this.sprintK;
@@ -316,86 +360,171 @@ export class SoldierRig {
     const height = shape ? thigh + shin : HIP_Y, strideScale = height / HIP_Y;
     const spring = shape?.spring ?? 1, weight = shape?.roll ?? 0.035;
     const breath = Math.sin(t * (shape?.breath ?? 1.7) + s.id) * 0.012 * (1 - flat);
-    // ---- pelvis and spine
-    const hipDrop = (ck * 0.38 + this.reviveK * 0.36 * (1 - ck)) * strideScale;
-    const bounce = (0.5-0.5*Math.cos(2*s.walkPhase)) * (0.026 + sk * 0.026) * mv*(1-this.liftK*0.6)*spring;
-    const hx = lie * (faceDown ? -(Math.PI / 2 - 0.06) : Math.PI / 2 - 0.08) - pk * (Math.PI / 2 - 0.1);
-    this.hips.rotation.set(hx, Math.sin(s.walkPhase) * 0.07 * mv * (1 - flat), -s.lean * 0.2 * (1 - lie) + Math.sin(s.walkPhase) * weight * mv * (1 - flat));
-    let hipY = seated ? (s.seat ? .5 : .565) : height - hipDrop + bounce*(1-this.air)-0.15*this.landing;
-    const lean = (0.1 * ck + sk * 0.3 + mv * 0.06 + this.reviveK * 0.5 + this.climbK * 0.1) * (1 - flat);
-    this.spine.rotation.set(-lean + breath, -Math.sin(s.walkPhase) * 0.12 * mv * (1 - flat) + (1 - this.ready) * 0.12 * (1 - flat), 0);
-    this.spine.rotation.x-=this.landing*0.18+this.air*(s.vaulting?0.29:0.09);
-    this.spine.rotation.z-=this.lateral*mv*0.115*(1-flat);
-    this.spine.rotation.x-=this.liftK*0.145;
-    this.spine.rotation.z+=this.liftK*0.072;
+    // The original sole projected .032 beyond the nominal shin. Keep that
+    // total length when both joints are straight.
+    const calf = shin + .032 - ANKLE;
+    const kneel = ck + this.reviveK * (1-ck);
+    const grounded = !flying && !seated && mount<.01 && !down && !s.swimming && !s.climbing &&
+      flat < .09 && this.swimK < .06 && this.climbK < .06;
+    const warp = !Number.isFinite(len) || len > Math.max(.62,dt*13);
+    if (grounded) {
+      this.placement.update(s,I,this.foot,(shape?.hip ?? .1)+.018,
+        this.stance,kneel,sk,spring,warp);
+    } else {
+      this.placement.reset();
+      for (let i=0; i<2; i++) {
+        const f=this.foot[i], side=i ? 1 : -1;
+        f.set(side*((shape?.hip ?? .10)+.025),0,.02);
+        if (seated || mount>0) {
+          // Retain the last support during exit, when simulation ownership
+          // has already returned to the infantry controller.
+          const board = this.boards[i];
+          if (seated) {
+            if (bike && !s.seat) board.set(side*(.32+(shape?.hip ?? .1)*.35),.041,-.173);
+            else if (quad) board.set(side*.42,.03,-.2);
+            else if (s.vehicle?.type === 'boat' && s.seat>0) board.set(side*.135,.2,-.408);
+            else board.set(side*.13, bike?.155:.048, bike?-.39:-.415);
+          }
+          const u = smoothstep(i?.09:0,i?1:.91,mount);
+          f.lerp(board,u);
+          f.y += 4*u*(1-u)*(i?.065:.174);
+        } else if (this.air>.001) {
+          const tuck = s.vaulting ? .48 : .29 - smoothstep(.2,5,-gait.vy)*.12;
+          f.y = this.air * (i ? .16 : tuck);
+          f.z += this.air * (i ? .19 : -.23);
+        } else if (this.climbK>.001) {
+          f.lerp(rung(s,i,false,height,_t),this.climbK);
+        }
+      }
+    }
+
+    // A small hip turn lets the head lead. Undo most of it at the chest
+    // so lateral travel never forces a change of aim.
+    const twist = grounded ? clamp(angleDiff(s.yaw,this.placement.facing),-1.16,1.16) : 0;
+    const wave = Math.sin(s.walkPhase), push = Math.cos(s.walkPhase);
+    const strideWeight = mv*(1-flat)*(1-this.air)*(1-this.swimK)*(1-this.climbK)*(1-this.saddleK);
+    const run = smoothstep(1.9,5.8,gait.speed);
+    // Keep the shoulders over the patient during the low part of the
+    // dressing stroke. Tall rigs fold farther at the waist, with only a
+    // small extra knee bend so the trailing knee clears the floor.
+    const aidLean = this.tending * (.21 + .17*smoothstep(.65,.92,height));
+    const hipDrop = (ck*.34 + this.reviveK*.373*(1-ck) + .04*this.tending) * strideScale;
+    const bounce = (.024 + run*.016 + sk*.011) * strideWeight * (1-this.liftK*.6) * spring;
+    const hx = lie * (faceDown ? -(Math.PI / 2 - .06) : Math.PI / 2 - .08) - pk*(Math.PI/2-.1);
+    const support = (this.support[1].planted?1:0) - (this.support[0].planted?1:0);
+    this.shift = damp(this.shift,support*strideWeight*(.017+weight*.17),17,dt);
+    this.hips.rotation.set(hx, twist + push*.075*strideWeight, -s.lean*.2*(1-lie) + wave*weight*strideWeight, 'YXZ');
+    let hipY = height - hipDrop - (.046+.045*run)*strideWeight + wave*wave*bounce
+      - .14*this.landing - .042*this.climbK;
+    if (gait.mode==='takeoff') hipY -= .066*(1-this.air);
+    if (seated) this.seatHeight = bike && !s.seat ? .565 : .5;
+    hipY += (this.seatHeight-hipY)*mount;
+
+    // Drive the upper additive layers with resolved acceleration. A bounded
+    // damped angular impulse settles during incapacitation and recovery.
+    const airFree = (1-flat)*(1-this.air)*(1-this.swimK)*(1-this.saddleK);
+    const slope = this.support[0].normal.z + this.support[1].normal.z;
+    const cross = this.support[0].normal.x + this.support[1].normal.x;
+    const grade = grounded ? (cy*slope + sy*cross)*.5 : 0;
+    this.bend = damp(this.bend,clamp(gait.accelForward*.006 + grade*.18,-.15,.16)*airFree,20,dt);
+    this.tilt = damp(this.tilt,clamp(gait.accelSide*.005-gait.turnRate*.012*mv,-.14,.14)*airFree,16,dt);
+    const step = Math.min(.05,dt);
+    this.collapseV += ((down ? (faceDown ? .108 : -.108) : 0) - this.collapse)*step*95;
+    this.collapseV *= Math.exp(-11*step);
+    this.collapse = clamp(this.collapse + step*this.collapseV,-.14,.14);
+    const lean = (.1*ck + sk*.24 + run*.07 + mv*.05 + this.reviveK*.5 + aidLean + this.climbK*.1) * (1-flat);
+    this.spine.rotation.set(-lean+breath-this.bend, -twist - push*.125*strideWeight + (1-this.ready)*.12*(1-flat), -this.tilt, 'YXZ');
+    this.spine.rotation.x-=this.landing*.18+this.air*(s.vaulting?.29:.09);
+    this.spine.rotation.z-=this.lateral*strideWeight*.088;
+    this.spine.rotation.x-=this.liftK*.145;
+    this.spine.rotation.z+=this.liftK*.072+this.collapse;
     if (shape) {
       const free = (1-flat)*(1-this.liftK)*(1-this.swimK)*(1-this.reviveK)*(1-this.climbK);
       this.spine.rotation.x += (shape.tilt*(1-mv) - (spring-1)*(.09*sk+.045*ck))*free;
-      this.spine.rotation.z += (0.035-weight)*turning*Math.sign(dy)*free;
+      this.spine.rotation.z += (.035-weight)*turning*Math.sign(dy)*free;
     }
-    if(seated)this.spine.rotation.x=s.seat===0?-0.19:-0.04;
-    if (s.state === 'down') this.spine.rotation.z = Math.sin(t * 2.6 + s.id) * 0.05;
+    if(seated)this.spine.rotation.x=s.seat===0?-.19:-.04;
+    if (s.state === 'down') this.spine.rotation.z += Math.sin(t*2.6+s.id)*.05;
     const bodyPitch = hx + this.spine.rotation.x;
 
-    // ---- feet (root space), then legs
-    let lowest = 0;
-    for (let i = 0; i < 2; i++) {
-      const sx = i ? 1 : -1, ph = s.walkPhase + (i ? Math.PI : 0), f = this.foot[i];
-      const stride = (0.3 + sk * 0.2) * mv * strideScale;
-      let fz = Math.cos(ph) * stride*this.forward, fy = Math.max(0, Math.sin(ph)) * (0.13 + sk * 0.1) * mv * Math.sqrt(spring);
-      fy += Math.max(0, Math.sin(this.turn + (i ? Math.PI : 0))) * 0.07 * turning;
-      // kneel: one foot forward, the other tucked back
-      fz += (ck + this.reviveK * (1 - ck)) * (i ? 0.26 : -0.2);
-      const across=-Math.cos(ph)*stride*this.lateral;
-      // A relaxed stagger only during the standing pose. Blend to the common stride before stepping.
-      const rest=this.stance*(1-mv)*(1-ck)*(1-this.reviveK)*(1-flat)*(1-this.air);
-      fz+=sx*rest*1.35;
-      const spread=(shape?.hip ?? 0.1)+0.01+rest+ck*0.05+Math.abs(this.lateral)*0.055;
-      f.set(sx*Math.max(0.065,spread+sx*across*0.6),fy,fz+0.02);
-      // Hold the sole in world space through mid-stance, fading the anchor out
-      // before toe-off. Discard it immediately after a teleport or mode change.
-      const contact=-Math.sin(ph), anchor=this.plantAt[i];
-      if(travel&&contact>0&&dt>0&&dt<0.12&&!flying&&!s.swimming&&!s.climbing&&flat<0.08){
-        if (!this.plant[i]) anchor.set(s.pos.x+f.x*cy+f.z*sy,0,s.pos.z-f.x*sy+f.z*cy);
-        this.plant[i]=true;
-        const ax=anchor.x-s.pos.x,az=anchor.z-s.pos.z;
-        const lock=Math.min(1,contact*3)*mv;
-        f.x+=lock*(sx*Math.max(0.065,Math.min(0.335,sx*(ax*cy-az*sy)))-f.x);
-        f.z+=lock*(Math.max(-0.395,Math.min(0.395,ax*sy+az*cy))-f.z);
-      } else this.plant[i]=false;
-      if(this.air>0.001){
-        const lead=i===0;
-        f.y+=this.air*(lead?(s.vaulting?0.48:0.29):0.16);
-        f.z+=(this.air*((lead?-0.23:0.19)-f.z));
+    // Solve the reachable height analytically for each hip socket. Apply
+    // weight shift and roll before computing the bound, never after IK.
+    this.hips.position.set(this.shift*Math.cos(twist),0,pk*.55-this.shift*Math.sin(twist)+.13*this.climbK);
+    let limit=Infinity;
+    for (let i=0;i<2;i++) {
+      const q=this.support[i], ankle=this.ankles[i];
+      ankle.set(0,ANKLE,0).applyQuaternion(q.rotation).add(this.foot[i]);
+      if (!grounded) continue;
+      _t.copy(this.legU[i].position).applyQuaternion(this.hips.quaternion).add(this.hips.position);
+      const x=ankle.x-_t.x, z=ankle.z-_t.z, reach=thigh+calf-.004;
+      // During swing the flexed knee can lift the ankle instead of dragging
+      // the whole torso down. Only a supporting foot sets the hard bound.
+      const rise=Math.sqrt(Math.max(.001,reach*reach-x*x-z*z));
+      if(q.planted) limit=Math.min(limit,ankle.y+rise-_t.y);
+      else if(q.nextHeight<s.pos.y-.14) {
+        // Anticipate a lower tread before the first frame of support. This
+        // removes the large downward correction that a hard clamp would cause.
+        const descend = q.nextHeight-s.pos.y + height - .055;
+        hipY += Math.min(0,descend-hipY)*smoothstep(.18,.95,q.progress);
       }
-      if(seated){
-        // Clear the saddle edges and return the heels to the running board.
-        if (s.seat) f.set(sx*.125,.155,-.39);
-        else f.set(sx*(.32+(shape?.hip ?? .1)*.35),.041,-.173);
-        continue;
-      }
-      const wx = s.pos.x + f.x * cy + f.z * sy, wz = s.pos.z - f.x * sy + f.z * cy;
-      const g = I.ground(wx, wz) - s.pos.y;
-      if (Math.abs(g) < 0.45 && !s.climbing && !flying) { f.y += g; lowest = Math.min(lowest, g); }
     }
-    hipY += lowest * 0.8;
-    this.hips.position.set(0, hipY * (1 - flat) + flat * (lie > pk ? 0.17 : 0.2), pk * 0.55);
+    if (grounded) {
+      const target = s.pos.y + Math.min(limit,hipY);
+      const prior = this.pelvisY;
+      // Work in world height so a controller's step up does not teleport
+      // the pelvis. Reachability takes priority on a step down.
+      const rise = gait.stairs>0 ? (1.85 + .8*gait.speed)*dt : Infinity;
+      this.pelvisY = warp || !Number.isFinite(prior) || Math.abs(prior-target)>.56 ? target :
+        Math.min(s.pos.y+limit, prior+rise, damp(prior,target,gait.stairs>0?15:38,dt));
+      hipY=clamp(this.pelvisY-s.pos.y,.225,height+.29);
+    } else this.pelvisY=NaN;
+    // The pack or front pockets bear the torso's weight on a fall. Keep
+    // this correction local to the rendering skeleton.
+    const restDepth=faceDown?this.chestDepth:this.packDepth;
+    this.hips.position.y=hipY*(1-flat) + flat*.2 + lie*(restDepth-.2);
     _q.copy(this.hips.quaternion).invert();
-    for (let i = 0; i < 2; i++) {
-      const sx = i ? 1 : -1;
-      _t.copy(this.foot[i]).sub(this.hips.position).applyQuaternion(_q);
-      _t.y += 0.03;
-      if (flat > 0.01) {
-        // lying: legs trail behind, crawling when prone and moving, loose when down
-        const crawl = pk > 0.5 ? Math.sin(s.walkPhase * 0.8 + i * Math.PI) * 0.16 * mv : 0;
-        _t.lerp(_t2.set(sx * (0.13 + lie * 0.1), -(thigh + shin) * (0.97 - Math.abs(crawl) * 0.4 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.16 : 0)), -0.04 - Math.max(0, crawl) * 0.5 - (lie > 0.5 && i === (s.id >> 1) % 2 ? 0.3 : 0) * (faceDown ? -0.3 : 1)),Math.min(1,flat*1.4));
-      } else if (this.climbK > 0.01) {
-        const step = Math.sin(s.pos.y * 4 + i * Math.PI);
-        _t.lerp(_t2.set(sx * 0.12, -0.62 + step * 0.16, -0.22 - Math.cos(s.pos.y*4+i*Math.PI)*0.055),this.climbK);
+    for (let i=0;i<2;i++) {
+      const sx=i ? 1 : -1;
+      if (grounded && !this.support[i].planted) {
+        // At toe-off on a tall step, an overextended chain would pull the
+        // boot horizontally into the riser. Flex the knee and lift first.
+        const ankle=this.ankles[i], reach=thigh+calf-.004;
+        _t.copy(this.legU[i].position).applyQuaternion(this.hips.quaternion).add(this.hips.position);
+        const x=ankle.x-_t.x, z=ankle.z-_t.z;
+        const extra = _t.y - ankle.y - Math.sqrt(Math.max(.001,reach*reach-x*x-z*z));
+        if (extra>0) {
+          ankle.y+=extra;
+          this.foot[i].y+=extra;
+          this.support[i].world.y+=extra;
+        }
       }
-      if (this.swimK>0.01) _t.lerp(_t2.set(sx*0.165,-0.48+sx*Math.sin(this.swimPhase*2)*0.115,0.54),this.swimK);
-      _pole.set(sx * (seated && !s.seat ? .69 : .15), 0.1, -1);
-      solveLimb(this.legU[i], this.legL[i], _t, thigh, shin, _pole);
+      _t.copy(this.ankles[i]).sub(this.hips.position).applyQuaternion(_q);
+      // A new plant ends the distal blend, even while the chest is still
+      // recovering from a crawl or landing. Otherwise the tip rotates away.
+      const bearing=grounded && this.support[i].planted;
+      if (!bearing && flat>.01) {
+        const crawl = Math.sin(s.walkPhase+i*Math.PI)*.145*mv*pk;
+        const bent = lie * (i === (s.id >> 1) % 2 ? 1 : 0);
+        const width=shape?.hip??.11;
+        const heel=faceDown ? width-.123 : restDepth-.134+Math.max(0,.122-width);
+        _t.lerp(_t2.set(sx*(.13+lie*.085), -(thigh+calf)*(.96-Math.abs(crawl)*.46-bent*.16),
+          -.05-Math.max(0,crawl)*.5+lie*heel),Math.min(1,flat*1.4));
+      }
+      if(!bearing && this.swimK>.001)_t.lerp(_t2.set(sx*.165,-.48+sx*Math.sin(this.swimPhase*2)*.115,.54),this.swimK);
+      _pole.set(sx*(quad || (bike&&!s.seat) ? .69 : .15),.1,-1);
+      // With the knee facing the ground, open the hip to the side so
+      // the lower leg can bend without pushing the knee into the floor.
+      if(faceDown&&lie>0)_pole.lerp(_t2.set(sx,.1,-.19),lie);
+      solveLimb(this.legU[i],this.legL[i],_t,thigh,calf,_pole);
+      const shoe = this.boot[i];
+      // The distal joint cancels the shin rotation while bearing weight.
+      // Fold back toward the greave for a kick, crawl or fall.
+      sole.copy(this.hips.quaternion).multiply(this.legU[i].quaternion).multiply(this.legL[i].quaternion).invert();
+      shoe.quaternion.copy(sole).multiply(this.support[i].rotation);
+      const release = bearing ? 0 : Math.max(flat,this.air,this.swimK);
+      if(release>.001) shoe.quaternion.slerp(sole.setFromEuler(toe.set(.12+sx*this.collapse,0,sx*lie*.18)),release);
+      shoe.position.set(0,-ANKLE,0).applyQuaternion(shoe.quaternion);
+      shoe.position.y -= calf;
     }
 
     // ---- weapon (spine space)
@@ -426,7 +555,10 @@ export class SoldierRig {
       const up = this.climbK >= this.reviveK;
       for (let i = 0; i < 2; i++) {
         const sx = i ? 1 : -1;
-        if (up) _t.set(sx * 0.17, 0.72 + Math.sin(s.pos.y * 4 + i * Math.PI) * 0.16, -0.36);
+        if (up) {
+          rung(s,i,true,height,_t).sub(this.hips.position).applyQuaternion(_q)
+            .applyQuaternion(sole.copy(this.spine.quaternion).invert());
+        }
         else {
           const press = Math.sin(t * (shape?.breath ?? 1.7) * 3 + i * 2);
           _t.set(sx * (shape?.hip ?? 0.13), 0.02 + press * 0.04, -0.5 * Math.sqrt(strideScale));
@@ -436,11 +568,11 @@ export class SoldierRig {
     }
     if (lie > 0.02) {
       // wounded: one hand to the body, the other out; dead: both loose
-      _t.set(-0.42, 0.34, faceDown ? -0.16 : 0.12); _t2.set(0.1, 0.28, faceDown ? -0.2 : -0.22);
+      _t.set(-0.42, 0.34, faceDown ? -0.12 : restDepth-.08); _t2.set(0.1, 0.28, faceDown ? -0.105 : -0.22);
       if (s.state === 'down') _t2.y += Math.sin(t * 2.6 + s.id) * 0.03; else _t2.set(0.44, 0.2, faceDown ? -0.14 : 0.1);
       Lh.lerp(_t, lie); R.lerp(_t2, lie);
     }
-    g.visible=!seated&&!s.swimming&&this.liftK<0.45&&!s.draggedBy;
+    g.visible=!seated&&!s.swimming&&this.liftK<0.45&&!s.draggedBy&&lie<.5;
     if(seated){
       const driving=s.seat===0;
       for(let i=0;i<2;i++){
@@ -449,8 +581,10 @@ export class SoldierRig {
       }
     } else if (this.swimK>0.01) {
       const stroke=this.swimPhase+s.id;
-      this.hips.rotation.x -= 0.43*this.swimK;
-      this.hips.position.y += (0.09 + Math.sin(stroke * 2) * 0.035)*this.swimK;
+      if(!grounded){
+        this.hips.rotation.x -= 0.43*this.swimK;
+        this.hips.position.y += (0.09 + Math.sin(stroke * 2) * 0.035)*this.swimK;
+      }
       this.spine.rotation.z+=Math.sin(stroke)*0.12*this.swimK;
       for (let i = 0; i < 2; i++) {
         const a = stroke + i * Math.PI;
@@ -468,12 +602,14 @@ export class SoldierRig {
       if (s.gesture === 'cheer') R.set(0.41,0.91,-0.1);
       Lh.lerp(this.gestureTarget,1-this.greeting); R.lerp(_t2,1-this.greeting);
     }
+    this.interaction.apply(s,I,this.hips,this.spine,this.gun,this.hand);
     this.solveArms(pk);
 
     // ---- head: follows the aim, glances around when calm
     const look = (1 - rd) * Math.sin(t * 0.6 + s.id * 1.7) * (seated ? .067 : .5) * (1 - flat);
-    _e.set((s.pitch - bodyPitch) * (1 - lie) * 0.85 + pk * 0.25 - this.reviveK * 0.2, look - this.spine.rotation.y, 0);
+    _e.set((s.pitch - bodyPitch) * (1 - lie) * 0.85 + pk * 0.25 - this.reviveK * 0.2, look - this.spine.rotation.y - this.hips.rotation.y, 0);
     this.head.quaternion.setFromEuler(_e);
+    if(faceDown&&lie>0)this.head.rotateY(lie*((s.id&2)?-.98:.98));
     if(this.swimK>0.01)this.head.rotateX(0.32*this.swimK);
     if(this.greeting>0.01)this.head.rotateX(Math.sin(t*6)*0.075*this.greeting);
   }

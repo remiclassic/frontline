@@ -6,7 +6,8 @@ import type { PlayerController } from '../player/PlayerController';
 import type { CharacterId } from './creatures/Fox';
 import { Cabin } from './Cabin';
 import { Layer } from './viewmodel/Layer';
-import { Motion, type Preferences } from './viewmodel/Motion';
+import { Motion, intensity, type Preferences } from './viewmodel/Motion';
+import { Controls } from './viewmodel/Controls';
 import { Arm } from './viewmodel/Arm';
 import { buildModels } from './viewmodel/Equipment';
 import { presentation, readTuning, items, OPEN_HAND, type Item } from './viewmodel/Poses';
@@ -40,6 +41,7 @@ export class ViewModel {
   private readonly dot:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly dye?:number[];
   private cabin?:Cabin;
+  private controls?:Controls;
   private enter=0;
   private pending=0;
   cur:Item='rifle';
@@ -78,6 +80,7 @@ export class ViewModel {
     for(const arm of this.arms)arm.dispose();
     this.mount.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
     this.cabin?.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
+    this.controls?.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
     this.layer.material.dispose();this.flash.material.dispose();this.dot.material.dispose();
     release(this.root);
   }
@@ -100,25 +103,31 @@ export class ViewModel {
     const cockpit=!!(pc.cockpit&&p.vehicle&&p.state==='alive');
     this.root.visible=cockpit||(!p.showBody&&!p.vehicle&&!pc.scoped&&p.state==='alive'&&p.knockdownT<=0);
     if(p.vehicle)this.motion.switching=.28;
-    if(!this.root.visible){this.motion.reach=0;this.motion.flash=0;this.enter=0;return;}
+    if(!this.root.visible||cockpit){
+      this.motion.reach=this.motion.flash=this.motion.door=this.motion.inspect=0;
+      if(!this.root.visible){this.enter=0;return;}
+    }
     this.mount.visible=!cockpit;
     if(this.cabin)this.cabin.visible=cockpit;
+    if(this.controls)this.controls.visible=cockpit;
+    const amount=intensity(opt);
     if(cockpit){
       if(!this.cabin){
         this.cabin=new Cabin();
         this.cabin.traverse(o=>{if(o instanceof THREE.Mesh)o.material=this.layer.material;});
-        this.root.add(this.cabin);
+        this.controls=new Controls(this.layer.material);
+        this.root.add(this.cabin,this.controls);
       }
-      this.enter=opt.reducedMotion?1:Math.min(1,this.enter+dt*4);
+      this.enter=amount?Math.min(1,this.enter+dt*4/amount):1;
       const h=.54/vm.projectionMatrix.elements[5],w=.54/vm.projectionMatrix.elements[0];
       this.cabin.position.set(w*.744,-h*(.804+.45*(1-this.enter)**2),-.54);
       this.cabin.scale.setScalar(Math.min(h*1.49,w*.85));
       this.cabin.pose(p.vehicle!);
-      for(const arm of this.arms)arm.group.visible=false;
+      this.controls!.update(dt,p.vehicle!,p.seat===0,this.arms,h,this.enter,amount);
       return;
     }
     this.enter=0;
-    const wanted=pc.treatProg>0&&pc.using?'bandage':p.slot.def.id as Item;
+    const wanted=pc.using&&(pc.treatProg>0||pc.reviveTarget?.reviver===p)?'bandage':p.slot.def.id as Item;
     // Keep the old item in hand during the lowering phase. All gameplay
     // decisions still use the controller's slot and timers.
     if(wanted!==this.cur){
@@ -135,7 +144,7 @@ export class ViewModel {
     const reach=motion.reach;
     const throwing=id==='grenade'&&motion.toss>0;
     const swing=Math.sin(motion.toss/.38*Math.PI);
-    model.mesh.visible=reach<.56&&!(throwing&&swing>.38);
+    model.mesh.visible=reach<.55&&!(throwing&&swing>.38);
     // Hand off from the HUD only once the sight actually covers screen centre.
     const sight=this.spare.copy(model.sight).applyMatrix4(this.mount.matrix);
     this.dot.visible=model.dot&&model.mesh.visible&&pc.ads>.8&&Math.abs(sight.x)<1e-6&&Math.abs(sight.y)<1e-6;
@@ -145,23 +154,69 @@ export class ViewModel {
 
     for(let i=0;i<2;i++){
       const arm=this.arms[i],side=arm.side;
-      arm.group.visible=!!i||!!pose.left||reach>.56;
+      const door=!i&&motion.door>0&&pc.ads<.03&&!p.reloadT&&motion.doorTarget;
+      arm.group.visible=!!i||!!pose.left||reach>.26||!!door;
       if(!arm.group.visible)continue;
-      const socket=reach>.56?OPEN_HAND:i?pose.right:pose.left??pose.right;
+      const socket=i?pose.right:pose.left??OPEN_HAND;
       const offset=this.offset.set(0,0,0);
-      let open=reach>.56?1:throwing?THREE.MathUtils.smoothstep(swing,.24,.77):0;
+      let open=throwing?THREE.MathUtils.smoothstep(swing,.24,.77):0;
+      if(!i&&!pose.left)offset.set(-.39,-.21,0);
       if(!i&&motion.magHand>0&&model.mag){
         const k=motion.magHand,arc=Math.sin(Math.PI*k);
         offset.copy(model.mag.position).add(model.magEdge).sub(this.spare.set(...socket.at)).multiplyScalar(k);
         offset.x-=arc*.109;offset.y-=arc*.046;
         open=arc*.64;
       }
-      const phase=(p.climbing?motion.rung:motion.stroke)+i*Math.PI,amp=opt.reducedMotion?0:1;
-      const lift=Math.sin(phase)*amp,push=Math.cos(phase)*amp;
-      if(p.climbing)this.destination.set(side*.165,-.09+lift*.13,-.59+push*.07);
-      else if(p.vaulting)this.destination.set(side*.19,-.172,-.585);
-      else this.destination.set(side*(.24-.055*push),-.17+lift*.07,-.57-.16*push);
-      arm.solve(this.mount,socket,offset,open,THREE.MathUtils.smoothstep(reach,.56,1),this.destination);
+      let weight=THREE.MathUtils.smoothstep(reach,.24,.94), pitch=.27;
+      if(door){
+        const a=door.yaw+door.swing*1.45,half=door.w*.5;
+        this.target(door.x-Math.cos(door.yaw)*half+Math.cos(a)*door.w*.78,
+          door.y+door.h*.49,door.z+Math.sin(door.yaw)*half-Math.sin(a)*door.w*.78,-.58);
+        weight=Math.sin(Math.PI*motion.door/.34);
+        open=weight;
+      }else if(weight){
+        const target=this.destination;
+        open=weight;
+        if(motion.action==='climb'){
+          // Hands alternate by one 34 cm rung. Hold through mid-stance and
+          // release only for the short swing, including when descending.
+          const rung=(motion.rung+i)*.5, f=rung-Math.floor(rung);
+          const swing=THREE.MathUtils.smoothstep(f,.55,1);
+          const lift=(swing-f+.275)*.68;
+          const arc=Math.sin(Math.PI*swing)*amount;
+          target.set(side*(.164+.026*arc),-.059+lift*amount,-.59+.084*arc);
+          pitch=.69-.45*arc;
+          open*=.24+.76*arc;
+        }else if(motion.action==='vault'){
+          const press=motion.vault*amount;
+          pitch=-.19;
+          if(p.vaultPoint){
+            const q=p.vaultPoint;
+            this.target(q.x+side*.19*Math.cos(p.yaw),q.y,q.z-side*.19*Math.sin(p.yaw),-.63+.17*press);
+          }else target.set(side*.19,-.126-.08*press,-.63+.17*press);
+        }else if(motion.action==='carry'||motion.action==='drag'){
+          const carry=motion.action==='carry';
+          target.set(side*(carry?.274:.19),carry?-.155:-.22,carry?-.394:-.57);
+          open*=.25;
+        }else{
+          const phase=motion.stroke+i*Math.PI;
+          const lift=Math.sin(phase)*amount,push=Math.cos(phase)*amount;
+          pitch=.08+.31*lift;
+          target.set(side*(.216-.064*push),-.141+lift*.084,-.604-.118*push);
+        }
+      }
+      arm.solve(this.mount,socket,offset,open,weight,this.destination,pitch);
     }
+  }
+
+  /** Match a world anchor's projection through the independent equipment lens.
+   * Limit the reach to the lower viewport when outside the arm's working area. */
+  private target(x:number,y:number,z:number,depth:number){
+    const ray=this.destination.set(x,y,z);
+    this.camera.worldToLocal(ray);
+    const world=this.camera.projectionMatrix.elements,view=this.layer.camera.projectionMatrix.elements;
+    const k=depth/Math.min(-.28,ray.z);
+    ray.set(THREE.MathUtils.clamp(ray.x*k*world[0]/view[0],-.32,.32),
+      THREE.MathUtils.clamp(ray.y*k*world[5]/view[5],-.22,.02),depth);
   }
 }

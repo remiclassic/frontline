@@ -9,7 +9,7 @@ import type { FactionId } from '../../sim/Factions';
 import type { ClassId } from '../../config';
 import {
   FOX, KIT, BODY, once, mat4, both, withPack, withCharacter, type CharacterId, type Look7,
-  foxTorso, foxHead, foxUpperArm, foxForeArm, foxThigh, foxShin, leaderCarbine, foxEar, foxLids, foxTail, foxCape, foxMid,
+  foxTorso, foxHead, foxUpperArm, foxForeArm, foxThigh, foxShin, foxBoot, leaderCarbine, foxEar, foxLids, foxTail, foxCape, foxMid,
   EAR_POS, EYE_Y, TAIL_LEN, CAPE_POS, CAPE_JOINT, LEADER_JOINT, CLOAK_POS, CLOAK_JOINT,
 } from './Fox';
 
@@ -231,7 +231,7 @@ export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId =
   try {
     return withCharacter(id, def?.look ?? null, () => {
       const lengths = def && 'sweep' in def.tail ? tailLengths(def.tail.sweep) : [];
-      const body = { torso: f(withPack(look?.pack ?? 'standard', () => foxTorso(faction))), upperArm: f(foxUpperArm()), foreArm: f(foxForeArm()), thigh: f(foxThigh()), shin: foxShin(), gun: leaderCarbine(), cape: [f(foxCape(0)), f(foxCape(1))] };
+      const body = { torso: f(withPack(look?.pack ?? 'standard', () => foxTorso(faction))), upperArm: f(foxUpperArm()), foreArm: f(foxForeArm()), thigh: f(foxThigh()), shin: foxShin(), boot: foxBoot(), gun: leaderCarbine(), cape: [f(foxCape(0)), f(foxCape(1))] };
       const cloak = !!def?.look.cloak;
       // Heavier loads leave the broad drape over the outside shoulder.
       const sideMount: V3 = [id === 'stag' || id === 'beaver' || id === 'badger' ? .233 : .176, .529, .098];

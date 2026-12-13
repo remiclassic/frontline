@@ -363,8 +363,8 @@ export class CampActor {
 
   costume(role:string) { this.rig.costume(role); }
 
-  private ground = (x: number, z: number) => Math.max(this.game.terrain.heightAt(x,z),
-    this.game.col.groundTop(x,z,this.soldier.pos.y,.22));
+  private ground = (x: number, z: number, referenceY=this.soldier.pos.y) => Math.max(this.game.terrain.heightAt(x,z),
+    this.game.col.groundTop(x,z,referenceY));
 
   tick(dt: number, x: number, z: number, yaw: number, speed = 0, y?: number, pitch = 0, airborne = false) {
     const s = this.soldier, rig = this.rig, eye = this.game.gr.camera.position;
@@ -374,16 +374,17 @@ export class CampActor {
     if (!this.root.visible) return;
     if (this.t >= this.until || (this.action === 'sit' && speed > .2)) this.action = 'idle';
     const land = this.game.terrain.heightAt(x, z);
+    s.gait.begin(s);
     s.pos.set(x, y ?? Math.max(land, this.game.col.groundTop(x, z, land)), z);
     s.yaw = yaw;
     s.pitch = pitch;
-    s.speed = speed;
-    s.sprinting = speed > 5.5;
     s.airborne = airborne;
-    s.walkPhase += speed * dt * (s.sprinting ? 1.64 : 2.2);
+    s.sprinting = speed > 5.5;
+    s.gait.finish(s,dt);
+    s.speed = s.gait.speed;
     this.root.position.copy(s.pos);
     this.root.rotation.y = yaw;
-    this.move = damp(this.move, Math.min(1, speed / 3.4), 15, dt);
+    this.move = damp(this.move, Math.min(1, s.speed / 3.4), 15, dt);
     this.distant.visible = d2 > this.detailRange ** 2 && this.action === 'idle';
     rig.root.visible = !this.distant.visible;
     if (this.distant.visible) {
@@ -394,11 +395,15 @@ export class CampActor {
       return;
     }
     this.pending += dt;
-    if (d2 > 12 ** 2 && this.pending < 1 / 24) return;
+    if (d2 > 12 ** 2 && s.gait.mode==='idle' && this.move<.01 && this.pending < 1 / 24) return;
     rig.setLod(d2 > 12 ** 2 ? 1 : 0);
     const step = Math.min(.08, this.pending);
     this.pending = 0;
-    rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground});
+    const friendly = this.action==='wave' || this.action==='cheer';
+    const glance = angleDiff(yaw,Math.atan2(x-eye.x,z-eye.z));
+    rig.attention = d2<16 && Math.abs(glance)<1.25 && (friendly || (s.speed<.1 && this.action==='idle')) ? glance*.6 : 0;
+    rig.friendly = friendly?1:0;
+    rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium:d2>144});
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,
       this.action==='sit' && s.pos.y-land>.35,this.ground);
   }

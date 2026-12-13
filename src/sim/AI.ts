@@ -9,6 +9,7 @@ import type { Collider, RayHit } from '../world/Colliders';
 import type { Match } from './Match';
 import type { Soldier } from './Soldier';
 import type { Vehicle, VehicleAI } from './Vehicle';
+import { clipFootMotion, planFootMotion, traverseLadder } from './FootMotion';
 
 export enum AIState { Idle, Move, Attack, Defend, SeekCover, Capture, Follow, Revive, Retreat, Respawn }
 export const AI_STATE_NAMES = ['Idle', 'Moving', 'Attacking', 'Defending', 'Seeking cover', 'Capturing', 'Following', 'Reviving', 'Retreating', 'Respawning'];
@@ -21,6 +22,8 @@ export class AIBrain {
   goal = -1; gx = 0; gz = 0;
   path: number[] = []; pi = 0; destX = 1e9; destZ = 1e9; repathT = 0; navV = 0;
   mx = 0; mz = 0;
+  velX = 0; velZ = 0; velY = 0;
+  stepX = 0; stepZ = 0;
   target: Soldier | null = null; seen = false; lastSeenT = -99; lkx = 0; lkz = 0; reactT = 0;
   burst = 4; pauseT = 0;
   strafe = 0; strafeT = 0; crouchNow = false;
@@ -58,6 +61,7 @@ export class AIBrain {
     this.opening = undefined;
     this.state = AIState.Idle;
     this.vault=undefined;
+    this.velX = this.velZ = this.velY = 0;
     this.idleT = t + rand(0.4, 1.6);
     this.target = null; this.seen = false;
     this.path.length = 0; this.destX = 1e9;
@@ -131,6 +135,12 @@ export class AISystem {
     for (const s of m.soldiers) {
       const b = s.ai;
       if (!b) continue;
+      if (s.state !== 'alive' || s.vehicle) {
+        b.velX = b.velZ = b.velY = 0;
+        b.lad=null; b.ladPhase=0;
+        s.climbing=s.airborne=s.vaulting=false;
+        s.ladder=s.vaultPoint=undefined;
+      }
       if(b.vault){
         if(s.state==='alive'&&!s.vehicle){this.advanceVault(s,b,dt);continue;}
         b.vault=undefined;s.vaulting=s.airborne=false;
@@ -395,6 +405,10 @@ export class AISystem {
   /** Runs before the usual behaviour. Returns true while the soldier is on the rungs and nothing else should move it. */
   private ladder(s: Soldier, b: AIBrain, dt: number): boolean {
     const m = this.m, t = m.time, L = b.lad!;
+    if (!m.dyn.ladders.includes(L)) {
+      s.climbing=false; s.ladder=undefined; b.lad=null; b.ladT=t+5;
+      return false;
+    }
     const fx = -Math.sin(L.yaw), fz = -Math.cos(L.yaw);
     if (b.roofPatient && (b.reviveTarget!==b.roofPatient || b.roofPatient.state!=='down' ||
         Math.abs(b.roofPatient.pos.y-L.y1)>1 || m.tasks.owner(b.roofPatient)!==s)) b.roofPatient=null;
@@ -412,20 +426,18 @@ export class AISystem {
         const bx = L.x - fx * 0.5, bz = L.z - fz * 0.5, dx = bx - s.pos.x, dz = bz - s.pos.z, d = Math.hypot(dx, dz);
         if (d < 0.45) { b.ladPhase = 1; return true; }
         if (t > b.ladUntil) { b.lad=null; b.roofPatient=null; b.ladT=t+5; return false; }
-        const st = Math.min(d, 3.2 * dt);
-        _p.x=s.pos.x+(dx/d)*st; _p.z=s.pos.z+(dz/d)*st;
-        m.col.resolveCircle(_p,0.4,s.pos.y,1.7);
-        s.pos.x=_p.x; s.pos.z=_p.z;
-        s.pos.y = m.groundAt(s.pos.x, s.pos.z, s.pos.y + 0.4);
-        s.yaw = dampAngle(s.yaw, yawTo(dx, dz), 9, dt); s.speed = 3.2; s.sprinting = false; s.crouch = false; s.walkPhase += 3.2 * dt * 1.9;
+        planFootMotion(m,s,b,dx/d*3.2,dz/d*3.2,dt);
+        this.moveFoot(s,b,dt,b.stepX,b.stepZ);
+        s.yaw = dampAngle(s.yaw, yawTo(dx, dz), 9, dt); s.sprinting = false; s.crouch = false;
         return true;
       }
       case 1:
         s.climbing = true; s.crouch = false; s.prone = false; s.sprinting = false;
-        s.pos.x = L.x; s.pos.z = L.z; s.yaw = L.yaw; s.pitch = 0;
-        s.pos.y += 2.4 * dt; s.speed = 2.4; s.walkPhase += dt * 6;
-        if (s.pos.y >= L.y1) {
-          s.pos.x = L.x + fx * 1.15; s.pos.z = L.z + fz * 1.15; s.pos.y = L.y1 + 0.03;
+        s.ladder=L; s.airborne=false; b.velX=b.velZ=b.velY=0;
+        s.yaw = dampAngle(s.yaw,L.yaw,18,dt); s.pitch = 0;
+        s.speed = 2.4;
+        if (traverseLadder(s,L,2.4,dt)) {
+          s.ladder=undefined; s.speed=0;
           s.climbing = false; b.ladPhase = 2; b.ladUntil = t + rand(50, 100);
           const hq = HQ[1 - s.team];
           b.lookYaw = yawTo(hq.x - s.pos.x, hq.z - s.pos.z);
@@ -438,23 +450,23 @@ export class AISystem {
           b.ladUntil=Math.min(b.ladUntil,t);
           const dx=L.x+fx*1.15-s.pos.x,dz=L.z+fz*1.15-s.pos.z,dist=Math.hypot(dx,dz);
           if (dist>0.4 && t<b.ladUntil+4) {
-            const k=Math.min(1,dt*3/dist);
-            _p.x=s.pos.x+dx*k; _p.z=s.pos.z+dz*k;
-            m.col.resolveCircle(_p,0.4,s.pos.y,1.7);
-            s.pos.x=_p.x; s.pos.z=_p.z; s.speed=3;
-            s.yaw=dampAngle(s.yaw,yawTo(dx,dz),9,dt); s.walkPhase+=6*dt;
+            planFootMotion(m,s,b,dx/dist*3,dz/dist*3,dt);
+            this.moveFoot(s,b,dt,b.stepX,b.stepZ);
+            s.yaw=dampAngle(s.yaw,yawTo(dx,dz),9,dt);
             return true;
           }
           if (dist>0.4) { b.lad=null; b.ladT=t+5; return false; }
-          b.ladPhase = 3; s.pos.x = L.x; s.pos.z = L.z; s.pos.y = L.y1 - 0.4;
+          b.ladPhase = 3; s.pos.y = L.y1;
         }
         return b.ladPhase === 3;
       default:
         s.climbing = true; s.crouch = false; s.prone = false;
-        s.pos.x = L.x; s.pos.z = L.z; s.yaw = L.yaw; s.pitch = 0;
-        s.pos.y -= 3 * dt; s.speed = 3; s.walkPhase += dt * 7;
+        s.ladder=L; s.airborne=false; b.velX=b.velZ=b.velY=0;
+        s.yaw = dampAngle(s.yaw,L.yaw,18,dt); s.pitch = 0;
+        traverseLadder(s,L,-3,dt); s.speed=3;
         if (s.pos.y <= L.y0 + 0.05) {
-          s.pos.x = L.x - fx * 0.8; s.pos.z = L.z - fz * 0.8;
+          s.ladder=undefined; s.speed=0;
+          b.velX=-fx*3; b.velZ=-fz*3;
           s.pos.y = m.groundAt(s.pos.x, s.pos.z, L.y0 + 0.5);
           s.climbing = false; b.lad = null; b.ladT = t + rand(40, 80); b.destX = 1e9; b.repathT = 0;
         }
@@ -969,6 +981,8 @@ export class AISystem {
     const land=m.groundAt(_p.x,_p.z,p.y);
     if(Math.abs(land-p.y)>0.65||land<WATER_Y||m.col.resolveCircle(_p,0.42,land,1.7))return false;
     b.vault={vx:fx*3.4,vz:fz*3.4,vy:Math.sqrt(34*(h+0.22)),time:0};
+    s.vaultPoint={x:p.x+fx*depth,y:top,z:p.z+fz*depth};
+    b.velX=b.velZ=b.velY=0;
     b.stuckT=b.sideT=0;
     s.vaulting=s.airborne=true;s.prone=s.crouch=s.sprinting=false;
     m.exert(s,STAMINA.vault);
@@ -978,14 +992,15 @@ export class AISystem {
   private advanceVault(s:Soldier,b:AIBrain,dt:number){
     const v=b.vault!,p=s.pos;
     v.time+=dt;
+    s.gait.requestedX=v.vx; s.gait.requestedZ=v.vz;
     p.y+=(v.vy-8.5*dt)*dt;v.vy-=17*dt;
     if(v.time<0.7){
       p.x+=v.vx*dt;p.z+=v.vz*dt;
-      this.m.col.resolveCircle(p,0.4,p.y,1.65);
+      this.m.col.resolveCharacter(p,0.4,p.y,1.65);
     }
     const y=this.m.infantryFloor(s);
     if(v.vy<=0 && p.y<=y){
-      p.y=y;b.vault=undefined;s.airborne=s.vaulting=false;
+      p.y=y;b.vault=undefined;s.airborne=s.vaulting=false;s.vaultPoint=undefined;
       b.thinkT=0;b.sx=p.x;b.sz=p.z;
     }
   }
@@ -1279,6 +1294,32 @@ export class AISystem {
     return false;
   }
 
+  /** Keep single queries on short flat moves. Revisit support during a long
+   * displacement so even a fast follower can take each 46 cm gallery tread. */
+  private moveFoot(s: Soldier, b: AIBrain, dt: number, dx: number, dz: number) {
+    const p=s.pos, m=this.m, x=p.x, z=p.z;
+    const steps=Math.max(1, Math.ceil(Math.sqrt(dx*dx+dz*dz)/0.33));
+    const h=dt/steps;
+    b.stepX=dx; b.stepZ=dz;
+    for (let i=0;i<steps;i++) {
+      if (dx || dz) {
+        p.x=clamp(p.x+dx/steps,-MAP_HALF+2,MAP_HALF-2);
+        p.z=clamp(p.z+dz/steps,-MAP_HALF+2,MAP_HALF-2);
+        m.col.resolveCharacter(p,0.4,p.y,s.bodyHeight);
+      }
+      const floor=m.infantryFloor(s);
+      if (floor >= p.y || (!s.airborne && p.y-floor < 0.48)) {
+        p.y=floor; b.velY=0; s.airborne=false;
+      } else {
+        p.y=Math.max(floor,p.y+(b.velY-8.5*h)*h);
+        s.airborne=p.y>floor && !s.swimming;
+        b.velY=s.airborne?b.velY-17*h:0;
+      }
+    }
+    clipFootMotion(b,p.x-x,p.z-z);
+    s.speed=Math.hypot(p.x-x,p.z-z)/Math.max(dt,0.0001);
+  }
+
   private act(s: Soldier, b: AIBrain, dt: number) {
     const m = this.m, t = m.time;
     b.wait=null;
@@ -1543,14 +1584,15 @@ export class AISystem {
     if (s.treatT > 0.01 && s.bleed > 0 && s.bandages > 0 && !(tg && b.seen)) { crouch = true; speed = Math.min(speed, 1.5); }
     if(b.journey && !b.journey.stops[b.journey.index]?.outdoor) speed=Math.min(speed,3.8);
     const sp = speed * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (crouch ? 0.55 : 1);
-    if (sp > 0) {
-      let nx = s.pos.x + b.mx * sp * dt, nz = s.pos.z + b.mz * sp * dt;
+    planFootMotion(m,s,b,b.mx*sp,b.mz*sp,dt);
+    let nx = s.pos.x + b.stepX, nz = s.pos.z + b.stepZ;
+    if (sp > 0 || (!b.wait && !b.passive && !perched)) {
       const mates = m.teams[s.team];
       const passageKey=b.journey?.stops[b.journey.index]?.passage;
       const crossing=passageKey && this.passage.get(passageKey)?.owner===s;
       for (let i = 0; i < mates.length; i++) {
         const o = mates[i];
-        if (o===s || o.state!=='alive' || Math.abs(nx-o.pos.x)>1.1 ||
+        if (o===s || o.vehicle || o.state!=='alive' || Math.abs(nx-o.pos.x)>1.1 ||
             Math.abs(nz-o.pos.z)>1.1 || Math.abs(o.pos.y-s.pos.y)>1.6) continue;
         // The doorway lease already serializes movement. A stationary soldier
         // waiting in the same queue must not push the lease holder off the stop.
@@ -1558,27 +1600,25 @@ export class AISystem {
             o.ai.journey?.stops[o.ai.journey.index]?.passage===passageKey ||
             b.state===AIState.Revive && passageKey===b.journey?.stops[b.journey.index]?.narrow && !o.ai.mx && !o.ai.mz))continue;
         const ax = nx - o.pos.x, az = nz - o.pos.z, dd = ax * ax + az * az;
-        if (dd < 1.2 && dd > 1e-4) {
-          const l=Math.sqrt(dd);
+        const spacing=sp>0?1.1:0.78;
+        if (dd < spacing*spacing) {
+          const l=Math.sqrt(dd), push=Math.min(2.6*dt,(spacing-l)*(1-Math.exp(-14*dt)));
           if(crossing && b.state===AIState.Revive && l>=0.78)continue;
-          nx+=(ax/l)*(1.1-l)*0.5;nz+=(az/l)*(1.1-l)*0.5;
+          if (l > 1e-5) { nx+=ax/l*push; nz+=az/l*push; }
+          else nx+=s.id<o.id?-push:push;
         }
       }
+    }
+    if (sp > 0 || b.stepX || b.stepZ) {
       // walk round vehicles (parked, moving or burnt out) instead of through them
       for (const v of m.vehicles) {
         if (v.spec.move === 'air' && v.alt > 3) continue;
         const ax = nx - v.pos.x, az = nz - v.pos.z, r = Math.max(v.spec.hx, v.spec.hz * 0.75) + 0.5, dd = ax * ax + az * az;
-        if (dd < r * r && dd > 1e-4 && Math.abs(v.pos.y - s.pos.y) < 3) { const l = Math.sqrt(dd), k = Math.min(1, (r - l)); nx += (ax / l) * k + (-az / l) * k * 0.6; nz += (az / l) * k + (ax / l) * k * 0.6; }
+        if (dd < r * r && dd > 1e-4 && Math.abs(v.pos.y - s.pos.y) < 3) { const l = Math.sqrt(dd), k = Math.min(8*dt, (r - l)); nx += (ax / l) * k + (-az / l) * k * 0.6; nz += (az / l) * k + (ax / l) * k * 0.6; }
       }
-      _p.x = clamp(nx, -MAP_HALF + 2, MAP_HALF - 2); _p.z = clamp(nz, -MAP_HALF + 2, MAP_HALF - 2);
-      m.col.resolveCircle(_p, 0.4, s.pos.y, 1.7);
-      s.walkPhase += Math.min(sp*dt,Math.hypot(s.pos.x-_p.x,s.pos.z-_p.z))*1.9;
-      s.pos.x = _p.x; s.pos.z = _p.z;
     }
-    const gy = m.infantryFloor(s);
-    s.pos.y = gy > s.pos.y ? gy : Math.max(gy, s.pos.y - 9 * dt);
-    s.speed = sp;
-    s.sprinting = sp > 5.6;
+    this.moveFoot(s,b,dt,nx-s.pos.x,nz-s.pos.z);
+    s.sprinting = sp > 5.6 && s.speed > 0.5 && !s.swimming && !s.airborne;
     s.crouch = !s.swimming && crouch && sp < 3;
     // steady shooters go flat when trading fire at long range
     s.prone = s.crouch && sp < 0.3 && !!tg && b.seen && (b.state === AIState.Attack || b.state === AIState.Defend) && (s.cls === 'support' || b.trait === 'cautious') && s.dist2(tg) > 55 * 55;

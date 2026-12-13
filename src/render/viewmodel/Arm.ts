@@ -39,9 +39,11 @@ export class Arm {
     for(const p of this.cache.values())p.geometry.dispose();
     this.forearm.geometry.dispose();this.upper.geometry.dispose();
   }
-  solve(mount:T.Group,socket:Socket,offset:T.Vector3,open:number,reach:number,destination:T.Vector3){
+  solve(mount:T.Group,socket:Socket,offset:T.Vector3,open:number,reach:number,destination:T.Vector3,palmPitch=.27){
     const s=this.side, {hand,forearm,upper,elbow,wrist,shoulder,axis,pole}=this;
-    const pose=this.getPose(socket.grip);
+    // The carrying paw's fingers unfold across the load. Once the palm
+    // releases, switch to the forward-reaching finger and wrist geometry.
+    const pose=this.getPose(reach>.16?'wrap':socket.grip);
     if(this.pose!==pose){
       this.pose=pose;
       hand.geometry=pose.geometry;hand.updateMorphTargets();
@@ -51,7 +53,7 @@ export class Arm {
     hand.quaternion.setFromEuler(this.angles.set(...socket.angles)).premultiply(mount.quaternion);
     if(reach>0){
       // Lay the open palms flat, fingertips leading the stroke.
-      this.rotation.setFromEuler(this.angles.set(.27,-s*.24,s*1.49,'YXZ'));
+      this.rotation.setFromEuler(this.angles.set(palmPitch,-s*.17,s*1.49,'YXZ'));
       hand.quaternion.slerp(this.rotation,reach);
     }
     hand.scale.set(s,1,1).multiplyScalar(mount.scale.x);

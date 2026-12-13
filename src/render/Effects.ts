@@ -255,6 +255,14 @@ export class Effects {
     }
   }
 
+  stroke(x:number,z:number,yaw:number,hand:number) {
+    const side=hand?1:-1, c=Math.cos(yaw), s=Math.sin(yaw);
+    const px=x+side*.32*c-.46*s, pz=z-side*.32*s-.46*c;
+    for(let i=0;i<this.n(3);i++)
+      this.spawn(px,WATER_Y+.04,pz,side*.47*c+rnd(.32),1.05+i*.27,-side*.47*s+rnd(.32),
+        .34,.055,.115,0xe6f2f4,0x9fc4cc,8,1);
+  }
+
   update(dt: number, cam: THREE.Camera, m: Match | null) {
     this.cam.copy(cam.position);
     if (this.playerShot) {

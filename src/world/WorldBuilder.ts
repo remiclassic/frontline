@@ -1519,7 +1519,14 @@ export class WorldBuilder {
     }
     f.cyl(2.94,h+.43,2.844,.083,4.1,WOOD_D,false);
     f.banner(2.966,h+4.431,2.846,1.243,cloth);
-    for (const y of [3.3,6.99]) f.box(0,y,0,8.31,0.22,8.31,shade(stone,0.86),false);
+    // The lower cornice crosses the standing volume above the stair and
+    // gallery. Keep the exterior moulding clear of the playable interior.
+    const cornice=shade(stone,.86);
+    for (const side of [-1,1]) {
+      f.box(0,3.3,side*3.99,8.31,.22,.33,cornice,false);
+      f.box(side*3.99,3.3,0,.33,.22,7.65,cornice,false);
+    }
+    f.box(0,6.99,0,8.31,.22,8.31,cornice,false);
     for(const side of [-1,1]) for(let i=0;i<5;i++) {
       f.box(side*2.48,0.25+i*0.52,-4.03,1.18,0.39,0.07,shade(stone,0.8+0.05*i),false);
     }

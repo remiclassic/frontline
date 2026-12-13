@@ -115,15 +115,48 @@ export class ColliderWorld {
           const rr = radius + c.r;
           const d2 = dx * dx + dz * dz;
           if (d2 < rr * rr) {
-            const d = Math.sqrt(d2) || 0.0001;
-            p.x = c.x + (dx / d) * rr;
-            p.z = c.z + (dz / d) * rr;
+            const d = Math.sqrt(d2);
+            p.x = c.x + (d ? dx / d : 1) * rr;
+            p.z = c.z + (d ? dz / d : 0) * rr;
             moved = true;
           }
         } else if (resolveCircleBox(p, radius, c)) moved = true;
       }
     }
     return moved;
+  }
+
+  /** A second wall can project the character back into the first. Revisit
+   * contacts in tight corners, keeping the common free-space path to one query. */
+  resolveCharacter(p: { x: number; z: number }, radius: number, feetY: number, height: number) {
+    for (let i = 0; i < 4; i++) {
+      const x = p.x, z = p.z;
+      if (!this.resolveCircle(p, radius, feetY, height) ||
+          Math.abs(p.x-x) + Math.abs(p.z-z) < 1e-6) break;
+    }
+  }
+
+  /** Sweep the top of a character's collision column against undersides.
+   * Side walls merely touching the column do not obstruct a stance change. */
+  ceiling(x: number, z: number, radius: number, from: number, to: number) {
+    const x0 = Math.max(0, Math.floor((x-radius+this.half)/CELL)), x1 = Math.min(this.N-1, Math.floor((x+radius+this.half)/CELL));
+    const z0 = Math.max(0, Math.floor((z-radius+this.half)/CELL)), z1 = Math.min(this.N-1, Math.floor((z+radius+this.half)/CELL));
+    for (let iz=z0; iz<=z1; iz++) for (let ix=x0; ix<=x1; ix++) {
+      const cell = this.cells[iz*this.N + ix];
+      if (!cell) continue;
+      for (const c of cell) {
+        if (c.y0 < from-1e-5 || c.y0 >= to) continue;
+        const dx = x-c.x, dz = z-c.z;
+        if (c.kind === 1) {
+          if (dx*dx + dz*dz < (radius+c.r)**2) to = c.y0;
+        } else {
+          const u = Math.max(0, Math.abs(dx*c.c-dz*c.s)-c.hx);
+          const v = Math.max(0, Math.abs(dx*c.s+dz*c.c)-c.hz);
+          if (u*u + v*v < radius*radius) to = c.y0;
+        }
+      }
+    }
+    return to;
   }
 
   /** Highest obstacle top under (x, z) that can be stood on from feetY (within step). */

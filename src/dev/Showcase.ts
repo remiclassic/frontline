@@ -285,7 +285,6 @@ function advance(dt: number) {
   // pose → the same soldier fields and blends the game uses
   const speed = p === 'walk' ? 2.6 : p === 'run' ? 4.4 : p === 'sprint' ? 6.2 : 0;
   s.sprinting = p === 'sprint';
-  s.walkPhase += dt * speed * 1.9;
   const first = st.preset === 'arms';
   const mounted = p === 'seated' && !first;
   seat.root.visible = mounted;
@@ -318,7 +317,11 @@ function advance(dt: number) {
     const q = a.s;
     q.speed = speed; q.pos.z -= speed * dt;
     q.vehicle = mounted ? seat.bike : null; q.seat = mounted ? 0 : -1;
-    q.sprinting = s.sprinting; q.walkPhase = s.walkPhase + i * 0.7; q.state = s.state; q.crouch = s.crouch; q.prone = s.prone; q.pitch = s.pitch; q.lastShotT = s.lastShotT; q.lastHurtT = s.lastHurtT; q.reloadT = s.reloadT;
+    q.sprinting = s.sprinting; q.state = s.state; q.crouch = s.crouch; q.prone = s.prone; q.pitch = s.pitch; q.lastShotT = s.lastShotT; q.lastHurtT = s.lastHurtT; q.reloadT = s.reloadT;
+    // The studio camera follows the virtual root. Give each actor the same
+    // displacement and contact clock as an unobstructed match traversal.
+    if (!q.gait.active) q.walkPhase = i * .7;
+    q.gait.step(q,dt,0,-speed*dt,0);
     a.rig.setLod(st.lod === 0 ? 0 : 1);
     a.rig.force = p === 'cheer' ? { ears: -0.1, lids: 0.35 } : capture ? { lids: 0 } : {};
     a.rig.update(q, I);

@@ -126,15 +126,15 @@ export function breeches(a:GeoAcc,id:CharacterId,k:Kit) {
   }
 }
 
-export function boot(a:GeoAcc,id:CharacterId,k:Kit) {
-  const p=CUT[id], len=FIGURE[id].shin, [calf,heel,toe,reach]=p.boot;
+export function greave(a:GeoAcc,id:CharacterId,k:Kit) {
+  const p=CUT[id], len=FIGURE[id].shin, [calf,heel]=p.boot;
   const heavy=id==='badger'||id==='beaver', talon=id==='owl', wrap=id==='rabbit';
   const high=id==='fox'||id==='stag', gaiter=id==='otter'||id==='squirrel';
   const shaft=(t:number,r:number,slant=0)=>ring('y',[0,-t*len,.012],r,r*1.032,8,{lift:(_,q)=>slant*Math.cos(q)});
   const rim=high?.121:heavy?.287:gaiter?.39:.32, knee=p.thigh[2];
   const calfTop=shaft(rim,calf,.018);
   loft(a,[shaft(-.046,knee),calfTop],talon?0x855337:p.breeches,{capStart:[0,.036,0]});
-  const upper=[calfTop,shaft(.699,heel*.853),shaft(.907,heel*.955)];
+  const upper=[calfTop,shaft(.699,heel*.853),shaft(.932,heel*.84)];
   if(fine())upper.splice(1,0,shaft((rim+.65)*.5,calf*.99,.016));
   loft(a,upper,(_,n)=>n.z>.48?shade(p.leather,.7):p.leather);
   const cuff=wrap?linen:gaiter?k.leatherL:heavy?0x733e27:0x965226;
@@ -181,14 +181,19 @@ export function boot(a:GeoAcc,id:CharacterId,k:Kit) {
       tri(a,[-.014,y,z],[.014,y,z],[0,y-.019,z],burnished);
     }
   }
-  // Boot last: a narrow heel, convex instep, pitched toe and a flat sole.
-  // Counter-pitch the sole against the resting shin angle.
+}
+
+/** The ankle rotates independently of the greave. Its origin projects to
+ * the heel, with the entire weight-bearing surface on the local Y=0 plane. */
+export function boot(a:GeoAcc,id:CharacterId) {
+  const p=CUT[id], [,,toe,reach]=p.boot, heel=p.boot[1];
+  const heavy=id==='badger'||id==='beaver', talon=id==='owl';
   const footprint=(y:number,r:number,front:number,arch:number)=> {
     const points=fine()?[[-.58,-1],[.58,-1],[1,-.736],[.91,-.27],[.82,.77],[.58,1.04],[-.58,1.04],[-.82,.77],[-.91,-.27],[-1,-.736]]:
       [[-.76,-1],[.76,-1],[1,-.22],[.72,.96],[-.72,.96],[-1,-.22]];
     return points.map(([x,z]):V3=>{
       const d=z*(z>0?heel:front);
-      return [x*r*(z>0?heel:toe), -len-.032+y-d*.23+arch*(1-Math.max(-z,0)),d];
+      return [x*r*(z>0?heel:toe), y+arch*(1-Math.max(-z,0)),d];
     });
   };
   const base=footprint(0,1,reach,0),welt=footprint(heavy?.035:.023,1.01,reach,0);
@@ -198,7 +203,7 @@ export function boot(a:GeoAcc,id:CharacterId,k:Kit) {
   loft(a,vamp,(c,n)=>c.z<-reach*.62?(id==='beaver'?iron:shade(p.leather,1.086)):n.y>.57?shade(p.leather,1.045):p.leather,{capEnd:true});
   if (talon) for(const i of [-1,0,1]){
     const x=i*.046;
-    loft(a,[ring('z',[x,-len+.065,-.08],.028,.032,5),ring('z',[x*1.19,-len+.064,-.137],.022,.022,5)],
-      (_,n)=>n.y>.2?0xd29340:0x824b25,{capEnd:[x*1.42,-len+.011,-.197+Math.abs(i)*.022]});
+    loft(a,[ring('z',[x,.097,-.08],.028,.032,5),ring('z',[x*1.19,.096,-.137],.022,.022,5)],
+      (_,n)=>n.y>.2?0xd29340:0x824b25,{capEnd:[x*1.42,.043,-.197+Math.abs(i)*.022]});
   }
 }
