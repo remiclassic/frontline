@@ -1,0 +1,37 @@
+{
+  "errors": [],
+  "camp": {
+    "backend": "WebGPU",
+    "gpu": "nvidia lovelace",
+    "quality": "high",
+    "resolution": [
+      1366,
+      768
+    ],
+    "meanMs": 7.87,
+    "p95Ms": 12.5,
+    "draws": 438.16,
+    "triangles": 863942.93,
+    "heapMB": 136.48391246795654,
+    "attributes": 1125,
+    "attributesSize": 50078108,
+    "geometries": 244,
+    "indexAttributes": 16,
+    "indexAttributesSize": 19752,
+    "indirectStorageAttributes": 0,
+    "indirectStorageAttributesSize": 0,
+    "programs": 96,
+    "programsSize": 674329,
+    "readbackBuffers": 0,
+    "readbackBuffersSize": 0,
+    "renderTargets": 15,
+    "storageAttributes": 0,
+    "storageAttributesSize": 0,
+    "textures": 25,
+    "texturesSize": 76799721,
+    "uniformBuffers": 1158,
+    "uniformBuffersSize": 270528,
+    "total": 127842438
+  },
+  "courier": true
+}

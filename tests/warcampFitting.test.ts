@@ -5,6 +5,15 @@ import {savedKit} from '../src/core/Kits';
 import {CLASS_IDS} from '../src/config';
 import {Fitting} from '../src/warcamp/Fitting';
 
+const review=vi.hoisted(()=>({yaw:0}));
+vi.mock('../src/warcamp/Turntable',()=>({
+  Turntable:class {
+    yaw=Math.PI;
+    tick(){review.yaw=this.yaw;}
+    dispose(){}
+  }
+}));
+
 function fixture() {
   const game={choice:{cls:'leader'},career:new Career()} as Game;
   return {game,fit:new Fitting(game)};
@@ -62,5 +71,19 @@ describe('Warcamp fitting room',()=>{
     const panel=fit.panel('barracks');
     expect(panel).not.toContain('untrusted');
     expect(panel).not.toContain('fit:load-');
+  });
+  it('turns to the backpack on a reused model and holds a dragged angle across swatches',()=>{
+    const {fit}=fixture();
+    const show=()=>{fit.panel('tailor');fit.tick(.016);return review.yaw;};
+    expect(show()).toBeCloseTo(Math.PI);
+    fit.act('slot-pack');
+    expect(Math.abs(show())).toBeLessThan(.4);
+    fit.act('right');
+    const turned=show();
+    fit.act('look-radio');
+    expect(show()).toBeCloseTo(turned);
+    fit.act('slot-helmet');
+    expect(show()).toBeGreaterThan(Math.PI);
+    fit.dispose();
   });
 });

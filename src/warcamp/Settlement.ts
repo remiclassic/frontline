@@ -4,7 +4,7 @@ import type { MapDef } from '../world/MapDef';
 import type { WorldBuilder } from '../world/WorldBuilder';
 import { type Frame, hearth, lantern, lookout, stores, aidSign } from '../world/CampDetails';
 import { market, windmill, millWheel } from '../world/Settlement';
-import { greatHall, masonry, spire } from '../world/Keep';
+import { masonry, spire } from '../world/Keep';
 import { flowingFlag } from '../world/Standards';
 import { type GeoAcc, UNIT } from '../world/Geo';
 import { type PathBed } from '../world/ForestFloor';
@@ -13,6 +13,8 @@ import { CULTURE } from '../render/creatures/Culture';
 import { shade, quad, type V3 } from '../render/creatures/Sculpt';
 import { hash2 } from '../core/math';
 import { site, type Place } from './Places';
+import { avenue } from './Avenue';
+import { citadel } from './Citadel';
 
 /** Deliberately outside the playable map registry. Battle HQ anchors are off
  * stage so the battlefield's attendant crews don't occupy the social plaza. */
@@ -50,7 +52,7 @@ export const CAMP_MAP: MapDef = {
   lighting: {sun:0xfff5e7,sky:0xfffbef,fog:.9,exposure:1.045},
 };
 
-interface Workshop {
+export interface Workshop {
   world: WorldBuilder;
   col: ColliderWorld;
   frame(x:number,z:number,yaw:number):Frame;
@@ -65,7 +67,7 @@ const slate=0x335865, pine=0x326058, iron=0x3a4242, stone=0x9d8971;
 const glass = new THREE.Color(2.8,1.52,.39);
 const sides = [-1,1];
 
-type Inscribe = (f:Frame, text:string, x:number, y:number, z:number, width:number) => void;
+export type Inscribe = (f:Frame, text:string, x:number, y:number, z:number, width:number) => void;
 
 /** Cedar signboards share one canvas atlas and a single draw. The wooden
  * frames are part of the district mesh, so their shadows are cheap. */
@@ -127,37 +129,6 @@ function pennant(w: Workshop, x:number, y:number, z:number, size:number) {
 function command(w:Workshop, sign:Inscribe) {
   const p=site('command'), x=p.x, z=p.z-3.35, a=w.acc(x,z);
   const f=w.frame(x,z,0);
-  // Reuse the keep's crown of turrets on a custom through-aisle hall.
-  greatHall(w.frame(x,z,Math.PI),a,masonry('rain'));
-  f.box(0,-.25,0,16,.315,10,stone,false);
-  for(const s of sides){
-    f.box(5*s,0,4.81,6,6.1,.38,0xbd9e78,true);
-    f.box(7.82*s,0,0,.38,6.1,10,stone,true);
-    f.box(5*s,0,-4.81,6,6.1,.38,0xc9a578,true);
-    for (const t of sides) {
-      f.box(2.06*s,.05,t*4.88,.47,6.2,.63,plaster,false);
-      f.box(2.06*s,2.76,t*4.93,.602,.19,.69,gold,false);
-      f.beam(2.06*s,2.83,0,4.52,t*5,.242,dark);
-      f.hang?.(2.06*s,3.24,t*4.32,.89);
-    }
-    f.box(0,4.64,s*4.81,4,1.5,.38,timber,true);
-    f.box(0,6.02,s*4.84,16.7,.33,.63,dark,false);
-    for (const u of [3.9,6.2]) f.banner(u*s,5.73,-5.2,1.93,crimson);
-    for (const v of [2.62,-.12,-2.86]) {
-      f.box(s*6.891,3.03,v,.259,2.94,.297,timber,false);
-      f.beam(6.86*s,3.26,4.135*s,5.788,v,.229,oak);
-      f.box(6.34*s,3.031,v,1.647,.211,.359,dark,false);
-    }
-    f.banner(5*s,5.72,-4.42,2.2,crimson);
-    f.beam(s*2.035,2.833,0,4.519,-4.556,.184,timber);
-    f.box(s*1.148,3.616,-4.617,.145,1.109,.158,oak,false);
-  }
-  for (const v of [2.62,-.12,-2.86]) f.box(0,5.71,v,16,.37,.35,dark,false);
-  f.box(0,4.504,-4.616,4.224,.158,.204,dark,false);
-  f.box(0,5.97,0,16,.121,10,dark,false);
-  sign(f,p.name,0,4.63,5.69,4.32);
-  pennant(w,x,f.y0+27.35,z+1,1.57);
-  f.box(0,26.83,1,.097,1.96,.098,gold,false);
   // Relief map with a winding blue channel, wooded slopes and planted colours.
   f.box(0,.063,0,3.76,.87,2.17,timber,true,MAT_WOOD);
   f.box(0,.872,0,3.91,.17,2.29,dark,false);
@@ -203,53 +174,37 @@ function lampPost(f:Frame, x:number,z:number, side:number) {
 
 function plaza(w:Workshop,sign:Inscribe) {
   const {world,frame,acc}=w;
-  const f=frame(0,0,0), a=acc(0,0);
-  hearth(a,0,f.y0+.08,0);
+  const x0=site('fire').x;
+  const f=frame(x0,0,0), a=acc(x0,0);
+  hearth(a,x0,f.y0+.08,0);
   f.cyl(0,0,0,.89,.217,0x4d2e22,true);
   f.cyl(0,0,0,.43,.53,0x702b13,true);
-  world.pendants.push({x:0,y:f.y0+.72,z:0,fire:true});
+  world.pendants.push({x:x0,y:f.y0+.72,z:0,fire:true});
   // Wedge-shaped flagstones meet the old circular curb. Stagger the
   // joints between courses, opening a little more of the joint at the toe.
   for(let course=0;course<8;course++) {
     const r=1.565+course*.402, n=16+4*course, delta=Math.PI*2/n;
-    const point=(angle:number,radius:number):V3=>[radius*Math.sin(angle),f.y0+.024,radius*Math.cos(angle)];
+    const point=(angle:number,radius:number):V3=>[x0+radius*Math.sin(angle),f.y0+.024,radius*Math.cos(angle)];
     for(let i=0;i<n;i++){
       const theta=(i+course*.5)*delta, hi=theta+delta-.023/r;
       const tint=shade(course===6?0x846350:0xb8a791,.881+.217*hash2(i,course,11));
       quad(a,point(theta,r),point(theta,r+.379),point(hi,r+.379),point(hi,r),tint);
     }
   }
-  // The central avenue uses the same buff stone under the banner poles.
-  for(let j=0;j<66;j++){
-    const z=5.913+j*.396;
-    for(let i=-3;i<=3;i++){
-      const wear=hash2(i,j,516);
-      if(Math.abs(i)===3&&wear<.239)continue;
-      const x=(i+(j%2?.24:-.24))*.741;
-      const colour=shade(Math.abs(i)===3?0x967c63:0xb6a38c,.904+wear*.178);
-      const y=f.y0+.013+wear*.008;
-      quad(a,[x-.361,y,z-.186],[x-.355,y,z+.189],[x+.362,y,z+.186],[x+.364,y,z-.186],colour);
-    }
-  }
   for (let i=0;i<52;i++) {
     const angle=i*Math.PI/26, c=Math.cos(angle),s=Math.sin(angle);
     for(const r of [1.36,5,5.44]) {
-      a.box(r*s,f.y0+.013,r*c,r*.116,.058,.393,i%13===0?gold:shade(stone,.869+hash2(i,2,3)*.345),0,angle);
+      a.box(x0+r*s,f.y0+.013,r*c,r*.116,.058,.393,i%13===0?gold:shade(stone,.869+hash2(i,2,3)*.345),0,angle);
     }
-    if (i%13===0) a.box(5.21*s,f.y0+.038,5.21*c,.46,.059,.46,0xffcb63,0,angle+.785);
+    if (i%13===0) a.box(x0+5.21*s,f.y0+.038,5.21*c,.46,.059,.46,0xffcb63,0,angle+.785);
   }
   for (const t of sides) {
     for (const s of sides) {
-      const seat=frame(t*2.69,s*2.69,t*s*.785);
+      const seat=frame(x0+t*2.69,s*2.69,t*s*.785);
       seat.box(0,.398,0,2.26,.112,.51,oak,true,MAT_WOOD);
       for(const v of sides) seat.box(.842*v,0,0,.212,.42,.372,dark,false);
     }
-    for (const z of [15,24]) {
-      lampPost(f,t*5.48,z,-t);
-      f.box(t*5.5,.1,z,.171,5.822,.153,timber,false);
-      f.banner(t*5.47,5.62,z+.19,1.666,crimson);
-    }
-    for(const z of [-9.5,9.5]) lampPost(f,t*10.22,z,-t);
+    for(const z of [-9.5,9.5]) lampPost(frame(0,0,0),t*10.22,z,-t);
   }
   const p=site('board'), b=frame(p.x,p.z-2.53,0);
   for (const t of sides) b.box(t*1.48,0,0,.216,2.837,.213,timber,true,MAT_WOOD);
@@ -269,7 +224,8 @@ function plaza(w:Workshop,sign:Inscribe) {
 function lodge(w:Workshop, p:Place, sign:Inscribe, roof:number, height:number, rise:number, half=4.8) {
   const f=w.frame(p.x,p.z,p.yaw),a=w.acc(p.x,p.z);
   const v=-5.29;
-  w.paths.push(p.yaw?[p.x-Math.sin(p.yaw)*5,p.z,4.8,half+.25]:[p.x,p.z-5,half+.25,4.8]);
+  const [cx,cz]=f.w(0,v), s=Math.abs(Math.sin(p.yaw)),c=Math.abs(Math.cos(p.yaw));
+  w.paths.push([cx,cz,(half+.31)*c+4.54*s,(half+.31)*s+4.54*c]);
   const b=(x:number,y:number,z:number,width:number,h:number,d:number,c:number|THREE.Color)=>f.box(x,y,z,width,h,d,c,false);
   const tile=p.id==='hall'?0xc7b894:p.id==='armory'?0x9c8b74:p.id==='workshop'?0xc08450:plaster;
   const front=-1.22;
@@ -321,12 +277,32 @@ function lodge(w:Workshop, p:Place, sign:Inscribe, roof:number, height:number, r
   b(0,height-.107,v-3,half*2,.138,.234,dark);
   f.prism(0,height-.01,v,half*2+1.56,rise,9.858,roof);
   w.col.addBox(...f.w(0,v),half+.78,4.928,p.yaw,f.y0+height-.01,f.y0+height+rise,MAT_WOOD);
+  // Paired eyebrow dormers on the street-facing slope of the two lodges.
+  if(p.id==='barracks'||p.id==='tavern'||p.id==='armory'){
+    const side=p.id==='tavern'?1:-1;
+    for(const z of [-3.17,-6.167]){
+      if(p.id==='armory'&&z< -5)continue;
+      const d=w.frame(...f.w(side*(half-.994),z),p.yaw+side*Math.PI/2);
+      const h=height+rise*.237;
+      d.box(0,h,-.741,1.347,1.081,1.719,plaster,false);
+      d.box(0,h+.192,.148,1.151,.827,.14,dark,false);
+      d.box(0,h+.253,.233,.921,.697,.052,glass,false);
+      d.box(0,h+.191,.277,.095,.845,.072,timber,false);
+      d.box(0,h+.532,.279,.983,.085,.069,timber,false);
+      d.box(0,h+.117,.216,1.531,.108,.236,timber,false);
+      d.prism(0,h+1.018,-.887,1.796,.782,2.477,shade(roof,.819));
+      for(const t of sides) {
+        d.beam(t*.896,h+1.013,0,h+1.78,.387,.114,oak);
+        d.box(.592*t,h+.094,.177,.083,1.001,.116,dark,false);
+      }
+    }
+  }
   b(0,height+rise-.081,v,.234,.236,10.226,timber);
   b(0,height,front+.598,.171,rise,.156,dark);
   b(0,height+rise-.263,front+.56,.177,.911,.188,timber);
   a.prim(UNIT.ico,...point(f,0,height+rise+.62,front+.56),.38,.727,.38,gold);
   sign(f,p.name,0,height-.324,front+.573,4.449);
-  f.banner(0,height+rise*.78,front+.728,Math.min(1.74,rise*.523),crimson);
+  f.banner(0,height+rise*.78,front+1.135,Math.min(1.74,rise*.523),crimson);
   f.banner(0,height-.62,v-3.61,1.94,crimson);
   f.hang?.(0,height-.08,v-3,.84);
   return f;
@@ -368,6 +344,27 @@ function shops(w:Workshop,sign:Inscribe){
   const tavern=site('tavern'), armory=site('armory'), hall=site('hall'), barracks=site('barracks');
   const tav=lodge(w,tavern,sign,wine,4.15,3.39);
   chimney(w,tav,-3.22,-7.94,7.71);
+  // The bar faces the open aisle. The side of the cask rack carries
+  // coloured glass and a line of mugs catches the glow from the rafters.
+  tav.box(0,.06,-7.14,3.738,.996,.77,timber,true,MAT_WOOD);
+  tav.box(0,1.054,-7.14,3.883,.127,.867,oak,false);
+  for(const side of sides) {
+    tav.box(side*1.787,.087,-8.988,.163,2.57,.27,dark,false);
+    lantern(tav,side*1.597,1.199,-7.147,.876);
+    for(const h of [.899,1.436]){
+      if(side===1)tav.box(0,h,-8.907,3.639,.081,.41,oak,false);
+      for(let i=1;i<=5;i++){
+        const x=side*i*.294, col=[0x24726c,0x4a333e,0xb26333][i%3];
+        tav.cyl(x,h+.084,-8.854,.096,.229,col,false);
+        tav.cyl(x,h+.309,-8.854,.051,.095,col,false);
+        tav.cyl(x,h+.4,-8.854,.058,.04,gold,false);
+      }
+    }
+    for(let i=1;i<=4;i++){
+      tav.cyl(side*i*.281,1.18,-7.138,.098,.218,0x924323,false);
+      tav.cyl(side*i*.281,1.373,-7.138,.109,.051,plaster,false);
+    }
+  }
   for (const s of sides) {
     banquet(w,frame(...tav.w(s*2.56,-4.64),0));
     const bar=frame(...tav.w(s*2.833,-7.91),0);
@@ -386,12 +383,16 @@ function shops(w:Workshop,sign:Inscribe){
     arm.box(s*2.852,1.331,-3.44,.945,.168,.53,iron,false);
   }
   const bunks=lodge(w,barracks,sign,pine,4.562,2.44);
+  stores(frame(...bunks.w(0,-8.373),barracks.yaw),crimson);
   for(const s of sides)for(let i=0;i<3;i++) {
     const z=-3.027-i*2.276;
     bunks.box(s*3.359,.076,z,2.36,.51,1.231,timber,true,MAT_WOOD);
     bunks.box(s*3.359,.586,z,2.323,.124,1.197,i===1?pine:wine,false);
     bunks.box(s*4.122,.704,z,.558,.163,.936,plaster,false);
     bunks.box(s*2.691,.71,z,.336,.031,1.24,gold,false);
+    bunks.box(s*4.567,.674,z,.156,1.254,1.34,dark,false);
+    bunks.box(s*4.468,1.291,z,.12,.129,.641,gold,false);
+    bunks.box(s*3.287,.123,z+.617,.213,.269,.087,gold,false);
   }
   const museum=lodge(w,hall,sign,0x365069,5.421,4.116);
   const mh=acc(hall.x,hall.z);
@@ -507,12 +508,12 @@ function gatehouse(w:Workshop,sign:Inscribe) {
     const x=6.87*t;
     rampart(w,t*20.664,32,0,23);
     f.box(t*9.063,0,2.72,.475,4.77,2.298,timber,true,MAT_WOOD);
-    rampart(w,t*17,-34,0,26);
-    for (const z of [-15,16]) rampart(w,t*30,z,Math.PI/2,24);
-    for (const z of [-28,32]){
-      const x=z===32?27*t:26*t;
-      const tower=w.frame(x,z,z===32?Math.PI:0);
-      lookout(tower,w.acc(x,z),z===32?Math.PI:0,crimson,false);
+    rampart(w,t*30,-18,Math.PI/2,30);
+    rampart(w,t*30,16,Math.PI/2,24);
+    {
+      const z=32, x=27*t;
+      const tower=w.frame(x,z,Math.PI);
+      lookout(tower,w.acc(x,z),Math.PI,crimson,false);
       tower.box(0,0,0,4,9.81,4,dark,true,MAT_WOOD);
       pennant(w,x,tower.y0+16.89,z,.817);
     }
@@ -574,9 +575,9 @@ function gardens(w:Workshop) {
   const {plant,frame,acc,world}=w;
   const f=frame(0,0,0);
   function tree(x:number,z:number,kind:string,size:number,bed=false) {
-    const y=f.y0;
+    const y=w.frame(x,z,0).y0;
     plant(kind,x,y-.061,z,size,1.09,hash2(x,z,89)*6.28,.988,1.039,.976);
-    w.col.addCyl(x,z,.277*size,y-.03,y+3.922*size,MAT_WOOD);
+    if(kind!=='bush')w.col.addCyl(x,z,.277*size,y-.03,y+3.922*size,MAT_WOOD);
     if(!bed)return;
     const a=acc(x,z);
     a.prim(UNIT.cyl16,x,y+.09,z,2.497,.213,2.497,0x75503a);
@@ -589,23 +590,11 @@ function gardens(w:Workshop) {
     }
   }
   for(const s of sides) {
-    tree(s*8.732,21.744,s===1?'maple':'oak',1.224,true);
-    tree(s*12.94,12.188,s===1?'broad':'maple',1.02,true);
-    tree(s*12.483,-11.426,'fir',1.432,true);
+    if(s===1)tree(12.94,12.188,'bush',1.02,true);
+    tree(s*12.483,-11.426,'fir',s===1?.785:.481,true);
     tree(s*20.57,-17.684,'pine',1.057);
-    tree(s*20.872,-29.875,'pine',1.491);
     tree(s*12.47,28.485,'pine',1.411);
     tree(s*23.9,26.337,'broad',1.303);
-    for(let j=0;j<7;j++) {
-      tree(s*(6.001+j*3.613),-38-hash2(j,s,81)*4.114,j%3?'pine':'fir',1.374+hash2(j,s,54)*1.32);
-    }
-    for(let j=0;j<47;j++) {
-      const u=hash2(j,s,41),v=hash2(j,s,17), z=10.89+u*15;
-      const x=s*(3.786+v*2.211);
-      if(Math.abs(z-18.5)<2.1 || Math.abs(z-23.879)<.821 || Math.abs(z-15)<.899) continue;
-      plant('flower',x,f.y0-.03,z,1.215,.87,u*6.28,1.8,.89,.76);
-      plant('grass',x+.342,f.y0-.02,z,1.245,.715,v*6.28,.99,1.147,.91);
-    }
   }
   for(const x of [-55,-64,-73,-83,36,44,52,64,74,83]) {
     for (const t of sides) {
@@ -622,6 +611,7 @@ function gardens(w:Workshop) {
 export function buildSettlement(w: Workshop) {
   const {world, paths} = w;
   const {inscribe,finish}=signboards(world);
+  citadel(w,inscribe);
   command(w,inscribe);
   plaza(w,inscribe);
   shops(w,inscribe);
@@ -629,10 +619,8 @@ export function buildSettlement(w: Workshop) {
   gatehouse(w,inscribe);
   footbridge(w);
   gardens(w);
+  avenue(w);
   paths.push([0,0,9,10],[0,-21,9,6],[65,0,19,32],[-42,-20,10,16]);
-  world.radioTower(33,-32);
-  for (const s of sides) {
-    world.flagpole(s*7,-12,crimson);
-  }
+  world.radioTower(82,43);
   finish();
 }

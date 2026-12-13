@@ -79,7 +79,8 @@ export class Wildlife {
     tri(wing,[0,0,.21],[.43,.072,-.08],[.32,.04,.112],0xffffff);
     this.wings=pool(wing.build(),112,this.wingMat);
     this.flutter=pool(UNIT.ico,128,this.wingMat);
-    this.motes=pool(UNIT.ico,112,this.sparks);
+    const fires=lamps.filter(l=>l.fire).length;
+    this.motes=pool(UNIT.ico,Math.max(112,72+18*fires),this.sparks);
     this.glow=pool(new THREE.PlaneGeometry(1,1),128,this.additive);
     const hare=new GeoAcc();
     hare.prim(UNIT.ico1,0,.154,.04,.238,.25,.405,0x8e623f)
@@ -98,7 +99,7 @@ export class Wildlife {
     const flame=new GeoAcc();
     flame.prim(UNIT.ico,.02,.31,0,.75,.8,.76,new THREE.Color(3.3,.46,.018))
       .prim(UNIT.cone,.11,.74,0,.54,1.05,.64,new THREE.Color(4,1.15,.076),.14,0,-.17);
-    this.flames=pool(flame.build(),24,this.fireMat);
+    this.flames=pool(flame.build(),Math.max(24,9*fires),this.fireMat);
     const n=Math.max(1,lamps.filter(l=>l.drop!==undefined).length);
     this.pendants=pool(pendant(),n,worldMat);
     this.chains=pool(new GeoAcc().box(0,0,0,.024,1,.024,0x463225).build(),n,worldMat);

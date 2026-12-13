@@ -1,46 +1,184 @@
 import * as THREE from 'three/webgpu';
+import { cameraPosition, dot, max, normalize, normalWorld, positionWorld, pow, smoothstep, vec3, vertexColor } from 'three/tsl';
+import { LOOK } from '../render/Look';
 import type { Game } from '../Game';
 import type { ClassId } from '../config';
-import type { Look } from '../core/Career';
-import { damp } from '../core/math';
+import { cosmetic, type Look } from '../core/Career';
+import { angleDiff, damp } from '../core/math';
 import { CharacterRig } from '../render/creatures/CharacterRig';
 import { FIGURE } from '../render/creatures/Figure';
-import { characterLabel, characterMid } from '../render/creatures/Species';
+import { characterKit, characterLabel, characterMid } from '../render/creatures/Species';
 import type { CharacterId } from '../render/creatures/Fox';
 import { Soldier } from '../sim/Soldier';
 import { GeoAcc, UNIT, release, sharedMat } from '../world/Geo';
+import { Mantle, brushFur } from './Mantle';
+import { shade } from '../render/creatures/Sculpt';
 
-export type Emote = 'idle' | 'wave' | 'cheer' | 'point' | 'sit';
+export type Emote = 'idle' | 'wave' | 'cheer' | 'point' | 'sit' | 'carry';
+
+// Backlit wool and fur catch the sun at grazing angles. Keep this material
+// local to the hero and fade the golden scatter at dusk and in storms.
+const heroCloth=sharedMat.clone();
+const eye=normalize(cameraPosition.sub(positionWorld));
+const edge=pow(max(dot(normalWorld,eye).oneMinus(),0),2.6);
+const glint=max(dot(normalWorld,LOOK.sunDir).add(.36),0).mul(LOOK.sunVis).mul(LOOK.night.oneMinus());
+const velvet=smoothstep(.12,.31,vertexColor().r.sub(vertexColor().g.mul(3)));
+heroCloth.emissiveNode=LOOK.sunCol.mul(glint).mul(edge).mul(vec3(.61,.36,.12))
+  .mul(vec3(1).sub(velvet.mul(vec3(.57,.91,.96))))
+  .add(vertexColor().rgb.mul(LOOK.night.mul(-.067).add(.144)));
 
 /** The match rig provides locomotion, faces, cloth and tail physics. The
  * off-duty hand and seat poses stay entirely in the social scene. */
-class CampRig extends CharacterRig {
+export class CampRig extends CharacterRig {
   private gesture = 0;
   private sitting = 0;
   private target = new THREE.Vector3();
-  relax(s: Soldier, t: number, dt: number, move: number, action: Emote) {
+  private contact: THREE.Mesh[]=[];
+  private shadows:THREE.Mesh[]=[];
+  private mantle?: Mantle;
+  private cloth?: THREE.Object3D;
+  private brush?: THREE.Object3D;
+  private yaw = 0;
+  private dye?:number[];
+  private level=0;
+  constructor(s:Soldier,look:Look|null,hero:boolean,preview=false) {
+    super(s,look,'nwc');
+    // Locate the existing bones by their shared cached pieces. The
+    // battlefield rig keeps ownership of the animation and LOD changes.
+    const kit=characterKit(this.character,0,'nwc',false,look);
+    this.cloth=this.spine.children.find(m=>(m as THREE.Mesh).geometry===kit.cape[0]);
+    this.brush=this.hips.children.find(m=>(m as THREE.Mesh).geometry===kit.tail[0]);
+    if(hero && this.character==='fox') {
+      this.head.add(new THREE.Mesh(brushFur(),sharedMat));
+      this.stance=.089;
+    }
+    if(hero && this.character==='fox' && this.cloth && (!look || look.pack==='standard')) {
+      this.cloth.visible=false;
+      this.mantle=new Mantle(this.spine);
+    }
+    this.dye = look ? cosmetic('uniform',look.uniform).colors : undefined;
+    this.dress();
+    if(hero&&!preview)this.root.traverse(o=>{
+      if(o instanceof THREE.Mesh && o.material===sharedMat)o.material=heroCloth;
+    });
+    if(hero && !preview) {
+      this.addFootprints();
+      for(let i=0;i<2;i++) {
+        const shade = new THREE.Mesh(projection,groundShade);
+        shade.name='Sun projection';
+        this.shadows.push(shade);
+        this.root.add(shade);
+      }
+    }
+  }
+  private addFootprints() {
+    for(let i=0;i<2;i++) {
+      const pad = new THREE.Mesh(footprint,contactShade);
+      pad.name='Boot contact';
+      this.contact.push(pad);
+      this.root.add(pad);
+    }
+  }
+  private dress(){
+    if (!this.dye) return;
+    // Some signature uniforms use different cloth colours from the
+    // generic battle kit. Preserve their species trim and fur.
+    const id=this.character, member=characterLabel(id);
+    const main='look' in member?member.look.sig[0]:member.sig[0];
+    const shirt=id==='owl'?0xb4855e:id==='squirrel'?0x995632:id==='fox'?0x673727:main;
+    const hem=id==='owl'?0xdabc95:id==='stag'||id==='squirrel'?0x8a5a36:main;
+    const body=this.spine.children[0] as THREE.Mesh;
+    if(!['fox','squirrel','stag'].includes(id))body.geometry=tint(body.geometry,id==='owl'?0xc49867:main,this.dye[0]);
+    for(let i=0;i<2;i++) {
+      this.armU[i].geometry=tint(this.armU[i].geometry,shirt,this.dye[0]);
+      this.legU[i].geometry=tint(this.legU[i].geometry,hem,this.dye[1]);
+    }
+  }
+  override setLod(level:0|1) {
+    if(this.level===level)return;
+    this.level=level;
+    super.setLod(level);
+    this.dress();
+  }
+  preview(t:number,dt:number) {
+    this.showcase(t,'class');
+    this.mantle?.animate(dt,0,0,this.spine.rotation.x,0,false);
+  }
+  dispose(){this.mantle?.dispose();}
+  relax(s: Soldier, t: number, dt: number, move: number, action: Emote, reduced:boolean,
+    bench:boolean, ground:(x:number,z:number)=>number) {
     const f = FIGURE[this.character];
     this.gun.visible = false;
     const sitting = action === 'sit';
     this.sitting = damp(this.sitting, Number(sitting), 10, dt);
     this.gesture = damp(this.gesture, Number(!sitting && action !== 'idle'), 16, dt);
-    this.hips.position.y *= 1 - .76 * this.sitting;
+    this.hips.position.y *= 1 - (bench?.85:.76) * this.sitting;
     this.spine.rotation.x -= .14 * this.sitting;
+    const wind = reduced ? 0 : Math.sin(t*2.4+s.id)*.05 + Math.sin(t*3.7)*.028;
+    const turn=angleDiff(this.yaw,s.yaw)/Math.max(dt,.001);
+    this.yaw=s.yaw;
+    if(this.mantle) {
+      this.mantle.animate(dt,move*(.57+.43*this.sprintK),turn*.29,this.spine.rotation.x,this.sitting,reduced);
+    } else if(this.cloth) {
+      this.cloth.rotation.z += wind;
+      this.cloth.scale.y *= 1-.42*this.sitting;
+    }
+    if(this.brush && this.character==='fox') {
+      this.brush.rotation.y += .193+wind+.25*move+.43*this.sitting;
+      this.brush.rotation.x -= .204+.43*this.sitting;
+    }
+    if(bench && !this.contact.length)this.addFootprints();
+    const sun=LOOK.sunDir.value;
+    let cast=0;
+    if(this.shadows.length && !s.airborne && !sitting && sun.y>.01) {
+      const daylight = Math.min(1,sun.y*6) * LOOK.sunVis.value * (1-LOOK.night.value);
+      const horizontal = Math.hypot(sun.x,sun.z);
+      cast = Math.min(2.2,horizontal / sun.y);
+      if(daylight<.03 || horizontal<.01)cast=0;
+      // A long, flat shadow would hang in the air over the stairs.
+      if(cast>0) {
+        const {x,y,z}=s.pos, dx=sun.x*cast/horizontal, dz=sun.z*cast/horizontal;
+        const delta=Math.max(Math.abs(y-ground(x-dx,z-dz)),Math.abs(y-ground(x-dx*.5,z-dz*.5)));
+        groundShade.opacity=.53*daylight*Math.min(1,Math.max(0,1.25-delta*10));
+        if(!groundShade.opacity)cast=0;
+      }
+    }
     for (let i = 0; i < 2; i++) {
       const sign = i ? 1 : -1, hand = this.hand[i];
-      const swing = sign * Math.cos(s.walkPhase) * move;
+      const swing = sign * Math.cos(s.walkPhase-.16) * move;
       hand.set(sign * (f.shoulder + .041), .47 * f.torso - f.arm - f.fore + .042 +
-        .15 * Math.abs(swing), -.102 + swing * .26);
+        .15 * Math.abs(swing)+.08*this.sprintK, -.102 + swing * .29 - .055*this.sprintK);
       if (this.sitting > .001) {
-        // Rest on the ground with shins angled down, paws over the knees.
-        this.legU[i].quaternion.slerp(seatedThigh, this.sitting);
-        this.legL[i].quaternion.slerp(seatedShin, this.sitting);
-        hand.lerp(this.target.set(sign * .16, .24, -.38), this.sitting);
+        // Let the legs hang over a bench or fold them up on the ground.
+        this.legU[i].quaternion.slerp(bench?benchThigh:seatedThigh, this.sitting);
+        this.legL[i].quaternion.slerp(bench?benchShin:seatedShin, this.sitting);
+        hand.lerp(this.target.set(sign * .16, bench?.045:.24, bench?-.28:-.38), this.sitting);
       }
       if (action === 'cheer' || (i && action === 'wave')) {
         hand.lerp(this.target.set(sign * (.39 + .12 * Math.sin(t * 11)), .87, -.17), this.gesture);
       } else if (i && action === 'point') {
         hand.lerp(this.target.set(.21, .52, -.64), this.gesture);
+      } else if (action === 'carry') {
+        // The crate is attached to the root, so undo torso twist and
+        // step bounce before reaching for the handles in spine space.
+        this.target.set(sign*.31,1.125,-.448).sub(this.hips.position)
+          .applyQuaternion(inverse.copy(this.hips.quaternion).invert())
+          .applyQuaternion(inverse.copy(this.spine.quaternion).invert());
+        hand.copy(this.target);
+      }
+      const pad=this.contact[i];
+      if(pad) {
+        const p=this.foot[i];
+        pad.position.set(p.x,bench?-.415:.057+Math.min(0,p.y),bench?-.344:p.z-.032);
+        pad.scale.setScalar(Math.max(.44,1.22-p.y*3));
+        pad.visible=!s.airborne && (bench || (this.shadows.length>0 && !sitting));
+        if(this.shadows.length) {
+          const extended=this.shadows[i];
+          extended.visible=cast>0;
+          extended.position.copy(pad.position);
+          extended.rotation.y=Math.atan2(-sun.x,-sun.z)-s.yaw;
+          extended.scale.set(1,1,cast);
+        }
       }
     }
     this.solveArms();
@@ -49,6 +187,74 @@ class CampRig extends CharacterRig {
 
 const seatedThigh = new THREE.Quaternion().setFromEuler(new THREE.Euler(2.01, 0, 0));
 const seatedShin = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.45, 0, 0));
+const benchThigh = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.18,0,0));
+const benchShin = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.095,0,0));
+const inverse = new THREE.Quaternion();
+
+const dyes=new WeakMap<THREE.BufferGeometry,Map<number,THREE.BufferGeometry>>();
+function tint(source:THREE.BufferGeometry,from:number,to:number) {
+  let variants=dyes.get(source);
+  if(!variants)dyes.set(source,variants=new Map());
+  const hit=variants.get(to);
+  if(hit)return hit;
+  const colors=source.getAttribute('color').clone();
+  const swatches=[1,.73,.84,.69,.72,.76,.86,1.06].map(k=>[
+    new THREE.Color(shade(from,k)),new THREE.Color(shade(to,k))
+  ]);
+  const sample=new THREE.Color();
+  for(let i=0;i<colors.count;i++){
+    sample.fromBufferAttribute(colors,i);
+    for(const [before,after] of swatches) {
+      if(Math.abs(sample.r-before.r)+Math.abs(sample.g-before.g)+Math.abs(sample.b-before.b)<.0001) {
+        colors.setXYZ(i,after.r,after.g,after.b);
+        break;
+      }
+    }
+  }
+  const g=source.clone();
+  g.setAttribute('color',colors);
+  variants.set(to,g);
+  return g;
+}
+
+// Contact fades away from each boot, including when shadow maps are off.
+const contactShade = new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false});
+const groundShade = new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false});
+const projection = new THREE.BufferGeometry();
+{
+  // Narrow heel shadows join into a softer shadow under the torso. Only
+  // the player needs this extra ground detail in the near foreground.
+  const positions:number[]=[],colors:number[]=[],indices:number[]=[];
+  for(const [z,r,strength] of [[-.07,.061,.32],[.08,.13,.94],[.33,.143,.85],[.6,.26,.71],[.79,.32,.49],[1,.28,0]]) {
+    for(const x of [-1,-.72,.72,1]) {
+      const k=positions.length/3;
+      positions.push(x*r,0,z);
+      colors.push(.017,.007,.014,Math.abs(x)===1?0:strength);
+      if(k>=4 && x!==1)indices.push(k-4,k,k+1,k-4,k+1,k-3);
+    }
+  }
+  projection.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  projection.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));
+  projection.setIndex(indices);
+}
+const footprint = new THREE.BufferGeometry();
+{
+  const positions:number[]=[], colors:number[]=[], indices:number[]=[];
+  for (const [radius,opacity] of [[.001,.55],[.52,.27],[1,0]]) {
+    for(let i=0;i<12;i++) {
+      const t=i*Math.PI/6, k=positions.length/3;
+      positions.push(Math.sin(t)*radius*.21,0,Math.cos(t)*radius*.27);
+      colors.push(.024,.009,.003,opacity);
+      if(k>=12){
+        const n=i===11?k-11:k+1;
+        indices.push(k-12,k,n,k-12,n,n-12);
+      }
+    }
+  }
+  footprint.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  footprint.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));
+  footprint.setIndex(indices);
+}
 
 // The battlefield silhouette carries a weapon, so make resting sleeves here.
 const sleeves = new Map<CharacterId, THREE.BufferGeometry>();
@@ -72,6 +278,7 @@ function restingSleeves(id: CharacterId) {
 export class CampActor {
   readonly root = new THREE.Group();
   readonly soldier: Soldier;
+  detailRange=32;
   private readonly rig: CampRig;
   private readonly distant = new THREE.Group();
   private readonly legs: THREE.Mesh[] = [];
@@ -81,10 +288,10 @@ export class CampActor {
   private until = 0;
   private action: Emote = 'idle';
   get emoteName() { return this.action; }
-  constructor(private game: Game, id: number, cls: ClassId, look: Look | null = null) {
+  constructor(private game: Game, id: number, cls: ClassId, look: Look | null = null, hero=false) {
     const s = this.soldier = new Soldier(id, '', 0, cls);
     s.state = 'alive';
-    const rig = this.rig = new CampRig(s, look, 'nwc');
+    const rig = this.rig = new CampRig(s,look,hero);
     this.root.add(rig.root, this.distant);
     this.root.visible = false;
     game.gr.scene.add(this.root);
@@ -106,7 +313,7 @@ export class CampActor {
 
   emote(name: Emote) {
     this.action = name;
-    this.until = name === 'sit' ? Infinity : this.t + 2.25;
+    this.until = name === 'sit' || name === 'carry' ? Infinity : this.t + 2.25;
   }
 
   private ground = (x: number, z: number) => Math.max(this.game.terrain.heightAt(x,z),
@@ -130,7 +337,7 @@ export class CampActor {
     this.root.position.copy(s.pos);
     this.root.rotation.y = yaw;
     this.move = damp(this.move, Math.min(1, speed / 3.4), 15, dt);
-    this.distant.visible = d2 > 32 ** 2 && this.action === 'idle';
+    this.distant.visible = d2 > this.detailRange ** 2 && this.action === 'idle';
     rig.root.visible = !this.distant.visible;
     if (this.distant.visible) {
       const swing = Math.cos(s.walkPhase) * this.move * .46;
@@ -145,11 +352,13 @@ export class CampActor {
     const step = Math.min(.08, this.pending);
     this.pending = 0;
     rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground});
-    rig.relax(s, this.t, step, this.move, this.action);
+    rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,
+      this.action==='sit' && s.pos.y-land>.35,this.ground);
   }
 
   dispose() {
     this.root.removeFromParent();
+    this.rig.dispose();
     release(this.root); // All character geometries are shared with the battlefield.
   }
 }

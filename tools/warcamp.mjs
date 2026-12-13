@@ -37,6 +37,40 @@ try{
   await snap('arrival');
   await key('Enter');await snap('plaza');
   report.camp=await measure();console.log(report.camp);
+  if(opts.includes('--art')){
+    await key('F2');await snap('hero');
+    const vista=async(name,x,z,yaw,pitch,hour=17.65)=>{
+      await page.evaluate(([x,z,yaw,pitch,hour])=>{
+        const c=__game.camp;c.walker.teleport(x,z,yaw);c.walker.pitch=pitch;c.alpine.set(hour,'clear');
+      },[x,z,yaw,pitch,hour]);
+      await snap(name);
+    };
+    await vista('court',0,7,0,.17);
+    await vista('market',4,12,-2.3,-.1);
+    await vista('barracks',-4,10,1.5,-.11);
+    await vista('stairs',0,-12,0,.15);
+    await vista('table',0,-26,0,-.23);
+    await vista('night',0,24,0,-.11,23);
+    await vista('sunrise',-2,-10,Math.PI,-.1,6.1);
+    await vista('river',101,-40,-1.57,-.08,12);
+    await vista('gallery',-13,5,-.39,.15);
+    await vista('home',0,27,0,-.125);
+    await key('F2');
+    for(const [station,name] of [['gate','Lieutenant Reed'],['market','Fern'],['motor','Cog'],['gate','Lieutenant Reed']]){
+      await key('m');await click('pin:'+station);await click('go:'+station);
+      await snap(station+'-prompt');
+      console.log(station,await page.locator('#wc-use').innerText());
+      await key('e');await snap(station+'-npc');
+      assert.equal(await page.locator('#wc-title').textContent(),name);
+      await click('reply:ask');await snap(station+'-voice');
+      await click('reply:post');await snap(station+'-delivery');
+      await click('greet');
+    }
+    assert(await page.evaluate(()=>__game.camp.conversations.complete));
+    await page.reload();await ready();
+    assert(await page.evaluate(()=>__game.camp.conversations.complete));
+    report.courier=true;
+  } else {
   await hold('w',640);
   assert(await page.evaluate(()=>__game.camp.walker.z<26));
   await key('v');await page.waitForFunction(()=>__game.camp.walker.first);await snap('first');
@@ -82,6 +116,7 @@ try{
   await page.evaluate(()=>__game.pause());
   await page.click('[data-act=quit]');await ready();await snap('return');
   console.log('deployment',report.deployed);
+  }
   assert(!errors.length,errors[0]);
 }finally{
   writeFileSync(out+'report.json',JSON.stringify(report,null,2));

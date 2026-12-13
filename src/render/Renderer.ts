@@ -8,7 +8,7 @@ import { pass, vec3, vec4, texture } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { LOOK, makeSky, makeFog, grade } from './Look';
-import { daylight, shower, startHour } from './Daylight';
+import { daylight, shower, startHour, valleyLight } from './Daylight';
 import { cloudBanks } from './Clouds';
 import { WOODLAND } from './creatures/Culture';
 
@@ -65,6 +65,7 @@ export class GameRenderer {
   particleScale = 1;
   private sky!: THREE.Mesh;
   private clouds!: THREE.Mesh;
+  private inValley = false;
   private weatherSeconds = 0;
   private previousFlash = 0;
   private cloudAngle = 0;
@@ -181,16 +182,17 @@ export class GameRenderer {
   get q() { return QUALITY[this.settings.data.quality]; }
 
   /** Relight the scene for a time of day and weather. */
-  setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number; snow?: number } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false, hour = startHour[time]) {
+  setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number; snow?: number; valley?:boolean } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false, hour = startHour[time]) {
     this.hour = hour;
-    const key = [time,Math.round(hour*120),weather,look.sun,look.sky,look.fog,look.exposure,precip,look.snow].join('/');
+    this.inValley=!!look.valley;
+    const key = [time,Math.round(hour*120),weather,look.sun,look.sky,look.fog,look.exposure,precip,look.snow,this.inValley].join('/');
     if (key === this.envKey) return;
     this.envKey = key;
-    const T = daylight(hour), night = T.night;
+    const T = this.inValley?valleyLight(hour):daylight(hour), night = T.night;
     const wet = weather === 'rain' && precip === 'rain';
     const hor = new THREE.Color(T.hor), mid = new THREE.Color(T.mid), zen = new THREE.Color(T.zen), cloud = new THREE.Color(T.cloud);
     let sunI = T.sunI, hemiI = T.hemiI;
-    this.fogNearMul = 1; this.fogFarMul = T.fog;
+    this.fogNearMul = this.inValley?.22:1; this.fogFarMul = T.fog;
     if (weather !== 'clear') {
       const grey = new THREE.Color(weather === 'rain' ? (precip==='dust'?0xcd9f70:0x7a899b) : weather === 'fog' ? 0xc0c7c8 : 0x9fabbb).lerp(new THREE.Color(0x1a2028),night);
       hor.lerp(grey, 0.75); mid.lerp(grey, 0.72); zen.lerp(grey.clone().multiplyScalar(0.67), 0.75);
@@ -210,7 +212,7 @@ export class GameRenderer {
     const E = this.env;
     E.c = [[this.sun.color, sunCol], [this.hemi.color, new THREE.Color(T.sky).multiply(new THREE.Color(look.sky))], [this.hemi.groundColor, new THREE.Color(T.ground).lerp(new THREE.Color(T.sky), 0.25)],
       [LOOK.hor.value, hor], [LOOK.mid.value, mid], [LOOK.zen.value, zen], [LOOK.fogCol.value, hor.clone()], [this.scene.background as THREE.Color, hor.clone()],
-      [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloud.clone().multiplyScalar(.53).lerp(mid, .53)],
+      [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloud.clone().multiplyScalar(this.inValley?.26:.53).lerp(mid, .53)],
       [LOOK.sunCol.value, sunCol.clone().multiplyScalar(1-night*.46)],
       [this.fill.color, new THREE.Color(T.sky).lerp(new THREE.Color(0x998ccd), .32).lerp(new THREE.Color(0x7487cf),night)],
       [LOOK.tint.value, new THREE.Color(0xfffbf6).lerp(new THREE.Color(0xdaeaff),night)]];
@@ -369,7 +371,7 @@ export class GameRenderer {
     }
     const cp = this.camera.position;
     this.sky.position.copy(cp);
-    this.clouds.visible=this.fx.clouds;
+    this.clouds.visible=this.fx.clouds&&!this.inValley;
     this.clouds.position.copy(cp);
     this.clouds.rotation.y=(this.cloudAngle+=dt*.0024*LOOK.wind.value);
     this.hemi.intensity-=this.previousFlash;

@@ -1,11 +1,14 @@
 import type { Game } from '../Game';
-import { CLASS_IDS, DEFAULT_BATTLE, type ClassId } from '../config';
+import { CLASS_IDS, DEFAULT_BATTLE, type Weather } from '../config';
+import { Alpine } from './Alpine';
 import { keyName } from '../core/Bindings';
-import { Walker, CampActor, type Emote } from './Walker';
+import { Walker, type Emote } from './Walker';
+import { Residents } from './Residents';
+import { Conversations,type Person } from './Conversations';
 import { Practice } from './Practice';
 import { Fitting } from './Fitting';
 import { MotorPool } from './MotorPool';
-import { PLACES, site } from './Places';
+import { site } from './Places';
 import { hud, characterCard, quick, orders, button, grid, nearest, campMap, marker } from './Guide';
 import './warcamp.css';
 
@@ -18,9 +21,13 @@ export class Warcamp {
   readonly practice:Practice;
   readonly motor:MotorPool;
   private fitting:Fitting;
+  readonly alpine:Alpine;
+  private hidden=false;
   private root = document.createElement('div');
   private listeners = new AbortController();
-  private merchants:CampActor[]=[];
+  private residents:Residents;
+  readonly conversations=new Conversations();
+  npcMs=0;
   private elapsed=0;
   private sprint=false;
   private jump=false;
@@ -43,6 +50,8 @@ export class Warcamp {
       g.choice.cls=CLASS_IDS.includes(cls)?cls:'leader';
     } catch { g.choice.cls='leader'; }
     this.walker=new Walker(g);
+    this.alpine=new Alpine(g);
+    this.residents=new Residents(g);
     this.practice=new Practice(g,this.walker);
     this.motor=new MotorPool(g,this.walker);
     this.fitting=new Fitting(g);
@@ -50,6 +59,7 @@ export class Warcamp {
     this.root.innerHTML=hud(!!g.touch);
     document.getElementById('ui')!.before(this.root);
     this.refresh();
+    this.tracking=this.conversations.target;
     this.setupControls();
     this.tick(0);
   }
@@ -75,7 +85,12 @@ export class Warcamp {
     });
     canvas.addEventListener('pointerdown',e=>{
       if(this.page||g.ui.modalOpen)return;
+      if(this.hidden&&g.touch){this.hidden=false;return}
       this.walker.skip();
+      if(!input.active&&!this.hidden&&!this.practice.active&&!this.motor.active){
+        const person=this.residents.nearby(this.walker,e);
+        if(person){this.talk(person);return}
+      }
       if(e.pointerType==='mouse') {
         if(!input.active)input.lock();
         return;
@@ -102,6 +117,8 @@ export class Warcamp {
     stick.onlostpointercapture=()=>{this.mx=this.my=0;stick.firstElementChild!.removeAttribute('style')};
   }
   private close() {
+    this.residents.frame(this.walker,false);
+    this.residents.engage();
     this.fitting.close();
     this.motor.restorePaint();
     this.history=[];
@@ -128,11 +145,31 @@ export class Warcamp {
     this.tracking='';
     this.close();
   }
+  private talk(person:Person) {
+    this.conversations.begin(person);
+    this.open('talk');
+  }
+  private contact() {
+    const w=this.walker,p=nearest(w.x,w.z);
+    // Keep the central table and drill line directly usable from their marks.
+    if(p&&['command','training'].includes(p.id)&&Math.hypot(w.x-p.x,w.z-p.z)<1.1)return;
+    return this.residents.nearby(w);
+  }
   private act(action:string) {
     const [id,arg]=action.split(':'),g=this.g,w=this.walker;
     switch(id) {
       case 'modal': g.ui.openModal(arg);break;
       case 'back':this.back();break;
+      case 'reply':
+        this.conversations.respond(arg);
+        if(arg==='post'){
+          this.tracking=this.conversations.target;
+          g.audio.kingdom();
+        }
+        this.open('talk',true);break;
+      case 'greet':
+        this.residents.engage(this.conversations.person);
+        this.close();w.emote('wave');break;
       case 'close':this.close();break;
       case 'view':w.toggle();break;
       case 'jump':this.jump=true;break;
@@ -164,6 +201,9 @@ export class Warcamp {
       case 'emote':w.emote(arg as Emote);this.close();break;
       case 'exit':location.href='./index.html';break;
       case 'skip':w.skip();break;
+      case 'clean':this.close();this.hidden=true;break;
+      case 'time':this.alpine.set(arg==='auto'?17.65:Number(arg),'clear',arg!=='auto');this.close();break;
+      case 'sky':this.alpine.set(g.gr.hour,arg as Weather);this.close();break;
       case 'dice':{
         const roll=()=>1+Math.floor(Math.random()*6);
         const you=roll()+roll(),pip=roll()+roll();
@@ -181,8 +221,11 @@ export class Warcamp {
     if(this.page!==id){
       this.fitting.close();
       this.motor.restorePaint();
+      this.residents.frame(w,false);
+      this.residents.engage(id==='talk'?this.conversations.person:undefined);
     }
     this.page=id;
+    this.hidden=false;
     g.input.unlock();
     g.input.exploring=false;
     this.mx=this.my=0;
@@ -191,13 +234,20 @@ export class Warcamp {
     const b=button;
     switch(id) {
       case 'quick':title='Quick access';body=quick(g);break;
+      case 'talk':title=this.conversations.person!.name;body=this.conversations.panel();break;
+      case 'photo':
+        title='Photo mode';
+        body='<p>Choose a light or weather preset to hold the scene. Hide the HUD to explore. F2 or a tap restores it.</p>'+
+          grid(b('time:5.7','Dawn'),b('time:8','Morning'),b('time:12','Midday'),b('time:17.65','Golden hour'),b('time:18.85','Sunset'),b('time:19.65','Twilight'),b('time:23','Night'),b('time:auto','Resume cycle'),b('sky:rain','Rain'),b('sky:fog','Valley fog'),b('sky:clear','Clear skies'),b('clean','Hide HUD','F2','play',true));break;
       case 'map':title='Headquarters map';body=campMap(w.x,w.z,w.yaw,this.pin);break;
       case 'command':body=orders(g);break;
       case 'armory':case 'barracks':case 'tailor':body=this.fitting.panel(id);break;
       case 'training':body=this.practice.panel()+grid(b('modal:training','All guided drills'),b('armory','Change loadout'));break;
       case 'market':body=b('modal:custom','Equipment & finishes');break;
       case 'motor':body=this.fitting.panel(id,this.motor.panel());break;
-      case 'hall':case 'board':body=b('modal:stats','Challenges & service record');break;
+      case 'hall':case 'board':body=b('modal:stats','Challenges & service record')+
+        (this.conversations.complete?'<h3>◆ Crown Courier</h3><p>You helped Reed get the supply cart back on the road.</p>':
+        b('track:'+(this.conversations.target||'gate'),'Crown courier','Talk to '+site(this.conversations.target||'gate').host,'record'));break;
       case 'infirmary':body=grid(b('drill:medic','Medic lesson'),b('drill:firstaid','First aid'));break;
       case 'workshop':body=grid(b('drill:engineer','Engineer lesson'),b('drill:logistics','Logistics'));break;
       case 'tavern':case 'fire':body=grid(b('emote:wave','Wave'),b('emote:cheer','Celebrate'),b('emote:point','Point'),b('emote:sit','Sit'),b('social','Friends & squad'),b('dice','Roll against Pip'))+'<p id="wc-dice" role="status">Two dice each. High roll wins.</p>';break;
@@ -216,6 +266,10 @@ export class Warcamp {
   key(code:string):boolean {
     const {g,walker:w}=this;
     if(code==='F3')return false;
+    if(code==='F2'&&!g.ui.modalOpen&&!this.page&&!this.motor.active&&!this.practice.active){
+      this.hidden=!this.hidden;return true;
+    }
+    if(this.hidden&&code==='Escape'){this.hidden=false;return true}
     if(g.ui.modalOpen || this.page) {
       if(code==='Escape' || code==='KeyC') {
         if(g.ui.modalOpen)g.ui.closeModal();else this.back();
@@ -239,7 +293,9 @@ export class Warcamp {
       return true;
     }
     const p=nearest(w.x,w.z);
-    if(code==='KeyE'&&p)this.open(p.id);
+    const person=code==='KeyE'?this.contact():undefined;
+    if(person)this.talk(person);
+    else if(code==='KeyE'&&p)this.open(p.id);
     else if(code==='KeyE' || code==='KeyQ' || code==='Escape')this.open('quick');
     else if(code==='KeyM')this.open('map');
     else if(code==='KeyP')this.open('command');
@@ -254,9 +310,10 @@ export class Warcamp {
   private navigation() {
     const {walker:w,g}=this, inp=g.input;
     const near=nearest(w.x,w.z), use=$('use'), way=$('way');
-    use.hidden=!near||w.intro;
+    const person=this.contact();
+    use.hidden=(!near&&!person)||w.intro;
     const label=(code:string)=>keyName(g.settings.data.binds[code]??code);
-    if(near)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${near.name}`);
+    if(near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${person?'Talk to '+person.name:near!.name}`);
     const p=site(this.tracking);
     way.hidden=!p;
     if(p) {
@@ -270,14 +327,14 @@ export class Warcamp {
     } else {
       const hint=g.touch?'Left stick to walk · Drag to look':inp.padActive?'Left stick to walk · Y use · B view · Start menu':
         `${['KeyW','KeyA','KeyS','KeyD'].map(label).join('')} move   ·   ${inp.active?'Esc release':'Click to look'}   ·   ${label('KeyV')} view   ·   ${label('KeyE')} use`;
-      text(tips,g.settings.data.hints&&!g.settings.data.hudLean?hint:'');
+      text(tips,g.settings.data.hints&&!g.settings.data.hudLean&&this.elapsed<9&&!near&&!person?hint:'');
     }
   }
   tick(dt:number) {
     const g=this.g,inp=g.input,w=this.walker,opts=g.settings.data;
     this.elapsed+=dt;
     const modal=g.ui.modalOpen;
-    this.root.hidden=modal;
+    this.root.hidden=modal||this.hidden;
     if(this.wasModal&&!modal)this.refresh();
     this.wasModal=modal;
     inp.exploring=!this.page&&!modal;
@@ -310,16 +367,23 @@ export class Warcamp {
       }
     }
     if(this.toastTime>0 && (this.toastTime-=dt)<=0)text($('status'),'');
+    this.alpine.tick(dt);
+    const start=performance.now();
+    this.residents.tick(dt,w);
+    this.residents.frame(w,this.page==='talk');
+    this.npcMs=performance.now()-start;
   }
   dispose() {
+    this.residents.frame(this.walker,false);
     this.g.input.exploring=false;
     this.g.input.unlock();
     this.listeners.abort();
+    this.alpine.dispose();
     this.fitting.dispose();
     this.motor.dispose();
     this.practice.dispose();
     this.walker.dispose();
-    for(const npc of this.merchants)npc.dispose();
+    this.residents.dispose();
     this.root.remove();
   }
 }

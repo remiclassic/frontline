@@ -21,6 +21,21 @@ const far = [[64,0], [134,.29], [195,.46], [229,.51], [272,.59], [316,.66], [353
   [396,.84], [427,.9], [459,.96], [483,1], [566,.29]];
 const sectors = 16, stride = 30, count = stride * sectors;
 
+// A wide glacial saddle lets the low afternoon sun reach the capital.
+// Bearings are relative to the north road. Heights are metres at the summit.
+const crownSkyline = [
+  [-70,315],[-54,237],[-49,263],[-45,171],[-40,132],[-35,176],[-31,246],
+  [-28,231],[-24,321],[-21,298],[-16,388],[-14,366],[-13,373],[-10,302],
+  [-5,260],[3,232],[10,321],[14,282],[17,303],[23,399],[25,352],[27,376],
+  [32,244],[34,282],[39,208],[43,257],[48,175],[54,238],[67,320]
+];
+function royalPass(angle:number) {
+  const i=crownSkyline.findIndex(p=>p[0]>=angle);
+  if(i<1)return 310;
+  const [l,a]=crownSkyline[i-1], [r,b]=crownSkyline[i];
+  return lerp(a,b,(angle-l)/(r-l));
+}
+
 function relief(farther: boolean) {
   const { seed, border, dunes } = MAP.terrain;
   const key = seed + (farther ? 414 : 365);
@@ -54,7 +69,14 @@ function relief(farther: boolean) {
     const island = .43*smoothstep(.5,.82,mass) * smoothstep(.14,.57,rib);
     const land = lerp(1, island, sea);
     const pass = passAt(dx*edge,dz*edge);
-    const heightHere = height*land*(farther ? 1.12-.14*pass : 1-.51*pass);
+    let heightHere = height*land*(farther ? 1.12-.14*pass : 1-.51*pass);
+    if(MAP.id==='warcamp'){
+      const angle=Math.atan2(dx,-dz)*180/Math.PI;
+      const weight=1-smoothstep(53,67,Math.abs(angle));
+      const top=farther?royalPass(angle)+29*(crag-.5)+16*(rib-.5):
+        Math.max(56,royalPass(angle)*.39+44*(rib-.5)+18*(crag-.5));
+      heightHere=lerp(heightHere,top/elevation,weight);
+    }
     const row: V3[] = [];
     for (let j = 0; j < steps.length; j++) {
       const [radius,f] = steps[j], scatter = hash2(i,j,key+21)-.5;
@@ -138,7 +160,7 @@ export function mountainRanges() {
     const a = new GeoAcc();
     for (const [layer,band] of bands.entries()) {
       const { grid, crown, height, key, hot, north, humid, alpine } = band;
-      const line = (north ? .48 : .69)*height;
+      const line = (north ? .48 : MAP.id==='warcamp' ? .57 : .69)*height;
       for (let i=sector*stride;i<(sector+1)*stride;i++) {
         const col = grid[i], next = grid[(i+1)%count];
         for (let j=0;j<=crown;j++) {
@@ -157,7 +179,7 @@ export function mountainRanges() {
             }
             // Snow follows shelves and branching couloirs below the summit.
             const edge = line + (sample-.5)*height*.064 + (0.52-drift)*height*.34;
-            if (alpine && mid.y > edge) return drift>.55 ? 0xfff3e2 : 0xb3c1df;
+            if ((alpine || MAP.id==='warcamp') && mid.y > edge) return drift>.55 ? 0xfff3e2 : 0xb3c1df;
             if (humid) return drift>.56 ? 0x34584b : 0x394a55;
             return drift>.73 ? 0x85829a : drift>.42 ? 0x645f7b : 0x454964;
           };

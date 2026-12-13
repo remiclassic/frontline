@@ -31,7 +31,7 @@ export class Fitting {
   private stage?:Turntable;
   private exhibit?:Exhibit;
   private signature='';
-  private yaw=0;
+  private yaw?:number;
   private spin=false;
   constructor(private game:Game) {}
 
@@ -95,6 +95,7 @@ export class Fitting {
   panel(page:Facility,garage?:Garage) {
     const look={...this.game.career.data.look};
     if (page!==this.page) {
+      this.yaw=undefined;
       this.page=page;
       this.cls=this.game.choice.cls;
       this.kit=savedKit(this.cls).id;
@@ -145,7 +146,7 @@ export class Fitting {
     this.note='';
     if(action==='left'||action==='right') {
       this.spin=false;
-      this.yaw=(this.stage?.yaw??this.yaw)+(action==='left'?-1:1)*Math.PI/4;
+      this.yaw=(this.stage?.yaw??this.yaw??0)+(action==='left'?-1:1)*Math.PI/4;
       if(this.stage)this.stage.yaw=this.yaw;
     } else if(action==='spin')this.spin=!this.spin;
     else if(action==='class'&&CLASS_IDS.includes(id as ClassId))this.cls=id as ClassId;
@@ -164,8 +165,17 @@ export class Fitting {
     else if(action==='slot'&&(this.page==='tailor'?cloth:finishes).includes(id as Paint)) {
       this.slot=id as Paint;
       this.tint=g.career.data.look[this.slot];
-      this.yaw=this.slot==='pack'?-.22:Math.PI+.23;
-    } else if(action==='look')this.tint=cosmetic(this.slot,id).id;
+      // Selecting a different garment can reuse the same figure. Reframe
+      // even if the equipped look hasn't changed, especially for packs.
+      if(this.page==='tailor') {
+        this.yaw=this.slot==='pack'?-.22:Math.PI+.23;
+        if(this.stage)this.stage.yaw=this.yaw;
+      }
+    } else if(action==='look') {
+      // Preserve a hand-picked angle when comparing adjacent finishes.
+      this.yaw=this.stage?.yaw??this.yaw;
+      this.tint=cosmetic(this.slot,id).id;
+    }
     else if(action==='apply')this.note=g.career.setLook(this.slot,this.tint)?'Equipped':'Still locked';
     else if(action==='save'&&(id==='1'||id==='2')) {
       const cls=g.choice.cls;
@@ -185,7 +195,7 @@ export class Fitting {
     if(!this.exhibit) return;
     if(!this.stage) {
       this.stage=new Turntable(this.game,this.exhibit);
-      if(this.page==='tailor'&&this.slot==='pack')this.stage.yaw=-.22;
+      if(this.yaw!==undefined)this.stage.yaw=this.yaw;
     }
     this.stage.spinning=this.spin;
     this.stage.tick(dt);
@@ -195,6 +205,7 @@ export class Fitting {
     this.stage=undefined;
     this.exhibit=undefined;
     this.page=undefined;
+    this.yaw=undefined;
     this.signature='';
   }
   dispose() { this.close(); }

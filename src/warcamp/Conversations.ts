@@ -1,0 +1,92 @@
+import { button,grid } from './Guide';
+import { site } from './Places';
+
+export type Person={name:string,role:string,line:string,question:string,reply:string,place:string};
+const shops:Record<string,[string,string,string]>={
+  gate:['Welcoming officer','What’s above the gate?','That fox is the Crown’s oldest seal. Follow its gaze up the red stair to the war table. The smaller shields mark the way back.'],
+  command:['Campaign marshal','Why build so high?','You can see every valley from the gallery. On a clear day even the wardens by the falls can read our signal flags.'],
+  armory:['Smith','Who made all these kits?','The patrols did. Every time one comes home with a good idea, I make a new pattern. Try yours out in the training yard.'],
+  barracks:['Roster keeper','Where do the patrols sleep?','Upstairs. Stags by the windows, owls in the rafters. You can change your companion here and keep two outfits ready for the next march.'],
+  tailor:['Tailor','Who stitched the royal standard?','My grandmother and her seven sisters. The gold thread comes from rushes growing by the ford. Hold it up to the light sometime.'],
+  training:['Drill captain','Any challenges today?','There’s a slalom through the barrels and a thirty-second target trial. I keep your best runs right here.'],
+  motor:['Mechanic','What’s the course record?','I only keep your own best time. Follow the gold marks round seven gates and come to a full stop in the last bay.'],
+  tavern:['Innkeeper','What are the house rules?','Two dice each. Highest total gets to choose the next song. Nobody here plays for coins.'],
+  hall:['Royal archivist','What’s your favourite exhibit?','The oldest medal was pressed from a copper kettle. A cook carried an entire field hospital across the ford, one cart at a time.'],
+  market:['Quartermaster','What’s in the wagons?','Waxed capes, winter blankets and a month of dried apples. If you see Cog, tell him I found his spare wheel.'],
+  board:['Dispatch clerk','Where do the orders come from?','Up those stairs, down the red carpet, straight from the marshal. I put the newest challenges on this board.'],
+  infirmary:['Camp medic','Can I help?','There’s always room on the care team. Try the field lesson, then visit the barracks to travel with Clover.'],
+  workshop:['Workshop foreman','Who built the bridge?','The beavers got the deck in place before the first snow. We added lanterns last spring so the night watch can find the crossing.'],
+};
+export function vendor(id:string):Person {
+  const p=site(id),[role,question,reply]=shops[id];
+  return {place:id,name:p.host,role,question,reply,line:p.line};
+}
+export const neighbours={
+  flint:['Flint','West watch','The marshal is at the table. Mind the fresh polish.','Why the red carpet?','To hide all the red clay the scouts bring in. Works every spring.','command'],
+  june:['Juniper','East watch','Welcome to the high court.','Where can I see the medals?','Down the steps on the eastern side. Look for the hall with the blue roof.','hall'],
+  moss:['Moss','Stair guard','I’m on the early watch. The first patrol has just gone out.','Where do I sign up?','Speak with Hazel in the barracks. She keeps every name in the roll.','barracks'],
+  oak:['Cedar','Stair guard','Evening watch at your service.','What’s on the board?','Daily assignments and progress from the field. The clerk can tell you more.','board'],
+  nut:['Filbert','Trail scout','I saved you a spot by the fire.','Any good stories?','I raced the post otter all the way from the bridge. Turns out a river counts as a shortcut.','fire'],
+  fennel:['Fennel','Field nurse','Have a rest. The fire is warm enough for two.','Long day?','Three splinters and a bruised paw. Same squirrel, all three times.','infirmary'],
+  ash:['Alder','Camp cook','Soup’s almost ready. Smells like thyme, doesn’t it?','What’s for supper?','Chestnuts, wild onions and the last of the orchard cider. Pip has a bowl waiting.','tavern'],
+  iris:['Iris','Millwright','We’ve got the west mill turning again.','Who helped?','The crew from the yard. Ask Ash about the other things they build.','workshop'],
+  berry:['Berry','Patrol drummer','One more march before supper.','Where’s the band?','At the Copper Acorn. If you hurry you might beat Pip at dice.','tavern'],
+  reed:['Rusk','Garage hand','The supply truck is nearly ready.','Can I take a turn?','Pick a vehicle by the arch. The practice track is all yours.','motor'],
+  yew:['Yew','Trial judge','There goes another personal best!','How can I enter?','Speak to Briar at the entrance. You can try the gates as often as you like.','training'],
+  fern:['Sorrel','Herbalist','I’m looking for mint beside the road.','What’s it for?','Tea for the night patrol. Sage keeps a pot warm in the infirmary.','infirmary'],
+  sun:['Sunny','Scout','That board is full of new orders.','What are you taking?','Something out in the valley. You can pick a challenge of your own.','board'],
+  porter:['Tuck','Supply porter','Make way for the apple delivery!','Where are you headed?','Back to Fern. She’s the only one who knows how to stack a cart properly.','market'],
+  stone:['Bryn','Royal courier','Sealed orders for the marshal.','Is the pass open?','It is. The war table has the latest reports from every region.','command'],
+  otter:['Lin','Apprentice smith','Off to collect a fresh set of buckles.','Where’s the forge?','West of the fire. You’ll find Burr behind the counter.','armory'],
+  owl:['Mallow','Map reader','You’re just in time for the new dispatch.','Who writes the maps?','Elm keeps the originals. The old borders are fascinating.','hall'],
+} as const;
+export function neighbour(id:keyof typeof neighbours):Person {
+  const [name,role,line,question,reply,place]=neighbours[id];
+  return {name,role,line,question,reply,place};
+}
+
+const errandKey='frontline.warcamp.post.v1';
+const steps=[
+  ['gate','Take a dispatch','Fern needs the order for a new cartwheel. Can you take it to her at the quartermaster’s stall?'],
+  ['market','Give Fern the order','Reed’s seal! Here, take this brass hub to Cog in the motor pool.'],
+  ['motor','Deliver the brass hub','Perfect fit. Tell Lieutenant Reed the supply cart can roll out at dawn.'],
+  ['gate','Report back to Reed','The patrol can leave on time. You’ve earned the Crown Courier badge.'],
+];
+export class Conversations {
+  step=0;
+  private answer='';
+  private seen=new Set<string>();
+  person?:Person;
+  constructor(){
+    try {
+      const n=JSON.parse(localStorage.getItem(errandKey)??'0');
+      if(Number.isInteger(n)&&n>=0&&n<=steps.length)this.step=n;
+    }catch{ /* Optional local memento. */ }
+  }
+  begin(p:Person) {
+    this.person=p;
+    this.answer=this.seen.has(p.name)?'Good to see you again. '+p.line:p.line;
+    this.seen.add(p.name);
+  }
+  get target(){return this.step>0&&this.step<steps.length?steps[this.step][0]:''}
+  get complete(){return this.step===steps.length}
+  respond(action:string){
+    const p=this.person!;
+    if(action==='ask')this.answer=p.reply;
+    if(action==='post'&&p.name===site(steps[this.step]?.[0])?.host){
+      this.answer=steps[this.step++][2];
+      try{localStorage.setItem(errandKey,JSON.stringify(this.step))}catch{this.answer+=' Progress lasts for this visit.'}
+    }
+  }
+  panel(){
+    const p=this.person!,next=steps[this.step],place=site(p.place);
+    const offer=next&&p.name===site(next[0]).host;
+    return `<div class="wc-kicker">${p.role}</div><blockquote>“${this.answer}”</blockquote>`+
+      (offer?button('reply:post',next[1],'Crown courier · '+(this.step+1)+' / 4','scenario',true):'')+
+      grid(button('reply:ask',p.question),button('greet','Wave goodbye'),
+        button(place.id,place.name,'Open now','play',!offer),
+        button('track:'+place.id,'Show me the way','Follow the marker','scenario'))+
+      (this.target?button('track:'+this.target,'Continue delivery',site(this.target).host+' · '+site(this.target).name,'record',true):'')+
+      (this.complete?'<p>◆ Crown Courier · Dispatch delivered</p>':'');
+  }
+}

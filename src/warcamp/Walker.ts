@@ -66,7 +66,7 @@ export class Walker {
     this.actor?.dispose();
     this.clearHands();
     this.look = {...look};
-    this.actor = new CampActor(this.game, 1, cls, this.look);
+    this.actor = new CampActor(this.game, 1, cls, this.look,true);
   }
   emote(name: Emote) {
     this.skip();
@@ -181,9 +181,9 @@ export class Walker {
     this.transition = reduced ? target : clamp(this.transition + (this.first ? -dt : dt) * 4, 0, 1);
     const third = smoothstep(0,1,this.transition);
     const distance = clamp(opts.chaseDistance,2,5) * third;
-    const side = .51 * third, back = Math.cos(this.pitch) * distance;
+    const side = .52 * third, back = Math.cos(this.pitch) * distance - .046 * third;
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
-    const off = this.offset.set(s * back + c * side, .3 * third - Math.sin(this.pitch)*distance, c * back - s * side);
+    const off = this.offset.set(s * back + c * side, .38 * third - Math.sin(this.pitch)*distance, c * back - s * side);
     const base = this.y - (this.actor.emoteName === 'sit' ? .56 : 0);
     this.smoothY = reduced ? base : damp(this.smoothY,base,21,dt);
     pos.set(this.x,this.smoothY + 1.62,this.z);
@@ -192,12 +192,14 @@ export class Walker {
     pos.addScaledVector(off,this.arm);
     const arrival = 1 - smoothstep(0,INTRO_SECONDS,this.elapsed);
     if (this.intro) {
-      pos.x -= 7.6 * arrival;
-      pos.y += 19 * arrival;
-      pos.z -= 1.25 * arrival;
+      // Descend inside the gate, between the standards. Keep the skyline
+      // in shot throughout the move from the high terrace to the shoulder.
+      pos.x -= 3.22 * arrival;
+      pos.y += 17.6 * arrival;
+      pos.z -= 1.8 * arrival;
     }
-    camera.rotation.set(this.pitch - .42*arrival,this.yaw - .245*arrival,0,'YXZ');
-    const fov = lerp(opts.fov, 62, arrival);
+    camera.rotation.set(this.pitch - .077*arrival,this.yaw - .055*arrival,0,'YXZ');
+    const fov = lerp(opts.fov, 69, arrival);
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     this.actor.root.visible = this.visible && (this.intro || this.arm > .94);
     if (this.hands) this.hands.root.visible = false;

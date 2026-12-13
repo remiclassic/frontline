@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import type { Game } from '../Game';
 import type { ClassId } from '../config';
 import type { Look } from '../core/Career';
-import { CharacterRig } from '../render/creatures/CharacterRig';
+import { CampRig } from './CampActor';
 import { ViewModel } from '../render/ViewModel';
 import type { Item } from '../render/viewmodel/Poses';
 import { Soldier } from '../sim/Soldier';
@@ -18,7 +18,7 @@ export class Turntable {
   private readonly canvas = document.createElement('canvas');
   private readonly backdrop = new T.CanvasTexture(this.canvas);
   private readonly platform: T.Mesh;
-  private rig?: CharacterRig;
+  private rig?: CampRig;
   private s?: Soldier;
   private elapsed = 0;
   private width = 1;
@@ -67,7 +67,7 @@ export class Turntable {
     } else {
       const s = this.s = new Soldier(1,'',0,spec.cls);
       s.state = 'alive';
-      this.rig = new CharacterRig(s,spec.look,'nwc');
+      this.rig = new CampRig(s,spec.look,true,true);
       this.pose(.016);
       object = this.rig.root;
       this.yaw = Math.PI + .23;
@@ -115,7 +115,7 @@ export class Turntable {
     if (!this.s || !this.rig) return;
     this.elapsed += dt;
     this.rig.update(this.s,{dt,t:this.elapsed,lie:0,prone:0,crouch:0,move:0,kick:0,reviving:false,ground:()=>0});
-    this.rig.showcase(this.elapsed,'class');
+    this.rig.preview(this.elapsed,dt);
   }
 
   private frame(r: DOMRect) {
@@ -183,6 +183,7 @@ export class Turntable {
   dispose() {
     const gr=this.game.gr;
     if (gr.viewmodel===this.view) gr.removeViewmodel();
+    this.rig?.dispose();
     release(this.model);
     this.platform.geometry.dispose();
     release(this.platform);

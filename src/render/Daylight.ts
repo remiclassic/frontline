@@ -46,6 +46,28 @@ export function daylight(hour:number) {
   };
 }
 
+/** The camp avenue points towards the western pass. Rotate the solar arc,
+ * and retain a cooler, sky-lit fill on the shaded limestone at sundown. */
+export function valleyLight(hour:number) {
+  const d=daylight(hour), t=d.hour;
+  const golden=MathUtils.smoothstep(t,14,17.4)*(1-MathUtils.smoothstep(t,18.3,19.8));
+  const [x,y,z]=d.dir;
+  const mix=(a:number,b:number)=>MathUtils.lerp(a,b,golden);
+  const tone=(a:number,b:number)=>new Color(a).lerp(new Color(b),golden).getHex();
+  d.dir=[mix(-z,-.855),mix(y,.348+(17.65-t)*.088),mix(x,-1)];
+  d.sun=tone(d.sun,0xffc78d);
+  d.sunI=mix(d.sunI,4.72);
+  d.sky=tone(d.sky,0xc1d5ff);
+  d.ground=tone(d.ground,0x9a6872);
+  d.hemiI=mix(d.hemiI,1.42);
+  d.hor=tone(d.hor,0xffbb90);
+  d.mid=tone(d.mid,0x788bc1);
+  d.zen=tone(d.zen,0x183574);
+  d.cloud=tone(d.cloud,0xffbd91);
+  d.exp=mix(d.exp,1.03);
+  return d;
+}
+
 /** Precipitation intensifies in bands. Thunderheads only form in liquid rain. */
 export function shower(seconds:number, rain:boolean) {
   const wave=(Math.sin(seconds*.072)+Math.sin(seconds*.167+1.4)*.41)*.38+.51;

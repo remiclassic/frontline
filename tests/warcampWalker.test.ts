@@ -5,6 +5,9 @@ import { DEFAULT_LOOK } from '../src/core/Career';
 import { Settings } from '../src/core/Settings';
 import { ColliderWorld } from '../src/world/Colliders';
 import { CampActor, Walker } from '../src/warcamp/Walker';
+import { CampRig } from '../src/warcamp/CampActor';
+import { Soldier } from '../src/sim/Soldier';
+import { characterKit } from '../src/render/creatures/Species';
 
 function fixture() {
   const game = {
@@ -21,6 +24,97 @@ function fixture() {
 }
 
 describe('Warcamp locomotion', () => {
+  it('frames the royal spire and stays inside the gate throughout arrival',()=>{
+    const {game,walker:w}=fixture(), cam=game.gr.camera;
+    const peak=new THREE.Vector3(0,39,-32);
+    for(let i=0;i<42;i++){
+      w.tick(.1,0,0,0,0,false,false);
+      cam.updateMatrixWorld(true);
+      const p=peak.clone().project(cam);
+      expect(Math.abs(p.x)).toBeLessThan(.28);
+      expect(p.y).toBeLessThan(.98);
+      expect(p.y).toBeGreaterThan(0);
+      expect(cam.position.z).toBeLessThan(30.5);
+    }
+    expect(w.intro).toBe(false);
+    const ear=new THREE.Vector3(w.x,w.y+1.92,w.z).project(cam);
+    const boot=new THREE.Vector3(w.x,w.y,w.z).project(cam);
+    expect(ear.y-boot.y).toBeGreaterThan(.68);
+    expect(boot.y).toBeGreaterThan(-.92);
+    w.dispose();
+  });
+  it('pins the embroidered cloak at the shoulders and animates a separate hem on the player',()=>{
+    const {game,walker:w}=fixture();
+    const mantle=w.actor.root.getObjectByName('Crown mantle') as THREE.Mesh;
+    expect(mantle?.castShadow).toBe(true);
+    const guard = new CampActor(game,3,'leader');
+    expect(guard.root.getObjectByName('Crown mantle')).toBeUndefined();
+    const pos = mantle.geometry.getAttribute('position');
+    const before = Float32Array.from(pos.array);
+    w.skip();
+    for (let i=0;i<20;i++)w.tick(.05,0,0,0,0,false,false);
+    expect(pos.array.every(Number.isFinite)).toBe(true);
+    let shoulder=0,hem=0;
+    for(let i=0;i<pos.count;i++) {
+      const delta=Math.abs(pos.getX(i)-before[i*3]);
+      if(pos.getY(i)>.505)shoulder=Math.max(shoulder,delta);
+      if(pos.getY(i)<-.25)hem=Math.max(hem,delta);
+    }
+    expect(shoulder).toBeLessThan(.001);
+    expect(hem).toBeGreaterThan(.01);
+    guard.dispose();
+    w.dispose();
+  });
+  it('changes dyed sleeves in the preview and the camp without recolouring the shared source',()=>{
+    class Review extends CampRig {
+      get sleeve(){return this.armU[0].geometry.getAttribute('color');}
+    }
+    const s=new Soldier(14,'',0,'medic');
+    const fresh=characterKit('rabbit',0).upperArm;
+    const base=Float32Array.from(fresh.getAttribute('color').array);
+    const dyed={...DEFAULT_LOOK,uniform:'woodland'};
+    const display=new Review(s,dyed,true,true), live=new Review(s,dyed,true);
+    expect(display.sleeve.array).not.toEqual(base);
+    expect(display.sleeve).toBe(live.sleeve);
+    live.setLod(1);
+    live.setLod(0);
+    expect(live.sleeve).toBe(display.sleeve);
+    expect(fresh.getAttribute('color').array).toEqual(base);
+    display.dispose();
+    live.dispose();
+  });
+  it('keeps the carrier holding a crate while walking and releases the pose on command',()=>{
+    const {game,walker:w}=fixture();
+    const porter=new CampActor(game,8,'rifleman');
+    porter.detailRange=17;
+    porter.emote('carry');
+    for(let i=0;i<50;i++)porter.tick(.1,1,22+i*.12,Math.PI,1.2);
+    expect(porter.emoteName).toBe('carry');
+    porter.emote('idle');
+    expect(porter.emoteName).toBe('idle');
+    porter.dispose();
+    w.dispose();
+  });
+  it('keeps boot shadows at the foot of a bench and avoids projecting over ledges or while jumping',()=>{
+    const {game,walker:w}=fixture();
+    const projected=w.actor.root.getObjectByName('Sun projection')!;
+    expect(projected.visible).toBe(true);
+    game.terrain.heightAt=(x,z)=>Math.hypot(x,z-27)<.42?4:3;
+    w.tick(1/30,0,0,0,0,false,false);
+    expect(projected.visible).toBe(false);
+    game.terrain.heightAt=()=>4;
+    w.tick(1/30,0,0,0,0,false,true);
+    expect(projected.visible).toBe(false);
+    expect(w.actor.root.getObjectByName('Boot contact')!.visible).toBe(false);
+    const seated=new CampActor(game,5,'scout');
+    seated.emote('sit');
+    for(let i=0;i<40;i++)seated.tick(1/30,1,20,.5,0,4.46);
+    const shadow=seated.root.getObjectByName('Boot contact')!;
+    expect(shadow.visible).toBe(true);
+    expect(shadow.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(4.045);
+    seated.dispose();
+    w.dispose();
+  });
   it('interrupts the establishing shot, walks relative to the camera and normalises diagonals', () => {
     const {game, walker:w} = fixture();
     expect(w.intro).toBe(true);

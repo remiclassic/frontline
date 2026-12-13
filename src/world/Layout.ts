@@ -167,6 +167,11 @@ export function heightFn(x: number, z: number) {
   if (MAP.id==='warcamp') {
     const d=Math.max((x-90)/7.5,(-x-90)/24,(Math.abs(z)-50)/24);
     h=lerp(4,h,smoothstep(0,1,d));
+    // The incline beneath the royal stair and the upper bailey must remain
+    // part of the actual heightfield for fast travel, foot IK and camera rays.
+    const stair=clamp((-z-10)/7.5,0,1);
+    const plateau=smoothstep(10,7.5,Math.abs(x))*smoothstep(-42.5,-35,z);
+    h+=3.75*stair*plateau;
   }
   // trenches
   if (TRENCHES.length && Math.abs(x) < MAP_HALF && Math.abs(z) < MAP_HALF) {
@@ -216,7 +221,7 @@ export function forestMask(x: number, z: number) {
 }
 
 export function siteDist(x: number, z: number) {
-  let m = MAP.id==='warcamp' ? Math.max(Math.abs(x)-83, Math.abs(z)-36) : 1e9;
+  let m = MAP.id==='warcamp' ? Math.max(Math.abs(x)-83,z-36,-z-48) : 1e9;
   for (const s of SITES) {
     const d = Math.hypot(x - s.x, z - s.z) - s.r;
     if (d < m) m = d;

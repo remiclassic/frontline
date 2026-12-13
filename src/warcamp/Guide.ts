@@ -52,6 +52,7 @@ export function quick(g:Game) {
     button('modal:settings','Settings','Accessibility & controls','settings'),
     button('gate','Help','Orientation & manual','howto'),
     button('modal:about','About & saves','Import or export','about'),
+    button('photo','Photo mode','Light, weather & HUD','settings'),
     button('exit','Exit to title','Leave camp','play'));
 }
 export function orders(g:Game) {

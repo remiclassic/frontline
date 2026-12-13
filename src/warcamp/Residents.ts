@@ -1,0 +1,225 @@
+import * as THREE from 'three/webgpu';
+import type { Game } from '../Game';
+import { type ClassId } from '../config';
+import { dampAngle, yawTo, mulberry32 } from '../core/math';
+import { CampActor, type Emote } from './CampActor';
+import { GeoAcc, release, sharedMat } from '../world/Geo';
+import { site } from './Places';
+import { neighbour,vendor, type Person } from './Conversations';
+import type { Walker } from './Walker';
+
+type Stop=[x:number,z:number,yaw:number,wait:number,gesture?:Emote];
+type Routine={person:Person,cls:ClassId,stops:Stop[],crate?:boolean,bench?:boolean};
+const vendorRoles:Record<string,ClassId>={
+  command:'support',armory:'rifleman',training:'leader',barracks:'crewman',
+  tailor:'scout',motor:'engineer',tavern:'rifleman',hall:'marksman',market:'crewman',
+  board:'scout',infirmary:'medic',workshop:'engineer',gate:'leader'
+};
+
+export function routines(){
+  const list:Routine[]=[];
+  for(const [id,cls] of Object.entries(vendorRoles)){
+    const {x,z,yaw}=site(id),s=Math.sin(yaw),c=Math.cos(yaw);
+    const post=(...stop:Stop)=>list.push({cls,person:vendor(id),stops:[stop]});
+    if(id==='command')post(2.48,z-1.1,2.1,8,'point');
+    else if(id==='board')post(x-.72,z-1.35,.04,8);
+    else if(id==='gate')post(3.1,23.5,2.55,8,'wave');
+    else if(id==='training')post(x-2.25,z-.2,-2.36,8,'point');
+    else post(x-s*1.65+c*1.45,z-c*1.65-s*1.45,yaw+Math.PI+.32,8,
+      id==='market'||id==='tavern'?'wave':'idle');
+  }
+  function stay(id:Parameters<typeof neighbour>[0],cls:ClassId,x:number,z:number,yaw:number,gesture:Emote='idle'){
+    list.push({person:neighbour(id),cls,stops:[[x,z,yaw,8,gesture]],bench:gesture==='sit'});
+  }
+  // Royal guard, off-duty companions and craftspeople. Fixed patrol stops
+  // avoid crowd physics and leave the middle of the stair and road open.
+  for(const s of [-1,1]){
+    stay(s<0?'flint':'june','leader',s*3.07,-18.65,Math.PI+s*.23);
+    stay(s<0?'moss':'oak','rifleman',s*3.48,-9.05,Math.PI+s*.39);
+  }
+  const fire=site('fire').x;
+  stay('nut','scout',fire-2.69,-2.69,-2.32,'sit');
+  stay('fennel','medic',fire+2.69,2.69,.81,'sit');
+  stay('ash','support',fire+2.26,-.78,1.58);
+  stay('iris','engineer',-8.8,7.8,-1.25,'point');
+  stay('berry','rifleman',-7.38,7.55,1.86,'wave');
+  stay('reed','crewman',36.06,10.52,-1.46,'point');
+  stay('yew','marksman',-45,-10,0,'point');
+  list.push(
+    {person:neighbour('fern'),cls:'medic',stops:[[-3.31,15,1.51,3,'wave'],[-3.3,6,1.15,5],[-2.4,-5,1.32,5,'point'],[-2.4,6,1.5,2]]},
+    {person:neighbour('sun'),cls:'scout',stops:[[7.9,5,.52,4],[10.5,7,-1.58,2],[13.5,6,-1.35,3],[10.6,6,1.7,1]]},
+    {person:neighbour('porter'),cls:'crewman',crate:true,stops:[[11.6,18.45,-1.5,4],[7,17.25,1.52,1],[2.22,16.3,2.89,1],[2,7.7,2.57,4],[2.65,17.1,-1.36,1]]},
+    {person:neighbour('stone'),cls:'support',stops:[[-2.6,-6.3,2.97,4],[-2.68,-18.4,.23,4],[-2.6,-6.3,2.97,3]]},
+    {person:neighbour('otter'),cls:'engineer',stops:[[-12.9,-6,1.55,4,'point'],[-5,-6,3.03,2],[5.6,-5.6,-1.4,3],[10,-6,-1.73,3],[-5.4,-6,1.55,2]]},
+    {person:neighbour('owl'),cls:'marksman',stops:[[2.78,-3,-1.5,3],[2.93,1.65,-1.72,3],[5.36,3.87,0,8,'point'],[2.5,1.8,1,2]]}
+  );
+  return list;
+}
+
+function provisions(){
+  const a=new GeoAcc();
+  a.box(0,1.13,-.48,.57,.41,.45,0xc88949);
+  for(const s of [-1,1]){
+    a.box(s*.222,1.13,-.48,.065,.455,.49,0x613821);
+    a.box(0,1.125+s*.188,-.48,.61,.062,.478,0x774225);
+  }
+  a.box(0,1.12,-.716,.51,.052,.051,0xf5bc67,0,0,.59);
+  return new THREE.Mesh(a.build(),sharedMat);
+}
+
+export class Residents {
+  private clock=0;
+  private seed=mulberry32(47);
+  private crowd;
+  private shadows:THREE.InstancedMesh;
+  private basis=new THREE.Object3D();
+  private parcels:THREE.Mesh[]=[];
+  private leaves:THREE.InstancedMesh;
+  private speaker?:Person;
+  private point=new THREE.Vector3();
+  private hit={t:0,nx:0,ny:0,nz:0,mat:0};
+  private talking=false;
+  constructor(private game:Game) {
+    this.crowd=routines().map(({cls,person,stops,crate,bench},i)=>{
+      const actor=new CampActor(game,i+11,cls);
+      const k=(3*i)%stops.length;
+      const [x,z,yaw,wait,emote]=stops[k];
+      if(crate){
+        const parcel=provisions();actor.root.add(parcel);this.parcels.push(parcel);
+        actor.emote('carry');
+      }else if(bench&&emote)actor.emote(emote);
+      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,pace:1.31+this.seed()*.63};
+    });
+    this.shadows=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10),
+      new THREE.MeshBasicMaterial({color:0x271616,transparent:true,opacity:.39,depthWrite:false}),this.crowd.length);
+    this.shadows.frustumCulled=false;
+    this.leaves=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.048),
+      new THREE.MeshLambertMaterial({color:0xffb348}),52);
+    this.leaves.frustumCulled=false;
+    game.gr.scene.add(this.shadows,this.leaves);
+  }
+  /** Forward-facing use prompt, or direct touch/click on a nearby figure.
+   * Reject characters on the other side of a wall or on a different level. */
+  nearby(w:Walker,pointer?:PointerEvent) {
+    let best:Person|undefined,score=Infinity;
+    const cam=this.game.gr.camera;
+    for(const q of this.crowd){
+      const dx=q.x-w.x,dz=q.z-w.z,dist=Math.hypot(dx,dz);
+      if(dist>(pointer?6.5:3.4)||!q.actor.root.visible)continue;
+      const facing=-(dx*Math.sin(w.yaw)+dz*Math.cos(w.yaw))/Math.max(.01,dist);
+      if(!pointer&&facing<.08&&dist>1.32)continue;
+      const y=q.actor.soldier.pos.y+(q.bench?.88:1.23);
+      const dy=y-(w.y+1.47),len=Math.hypot(dx,dz,dy);
+      if(Math.abs(dy)>1.7||this.game.col.raycast(w.x,w.y+1.47,w.z,dx/len,dy/len,dz/len,len-.2,this.hit))continue;
+      let cost=dist-facing*1.18;
+      if(pointer) {
+        const pos=this.point.set(q.x,y,q.z).project(cam);
+        if(pos.z<0||pos.z>1)continue;
+        const r=innerHeight/(2*Math.tan(cam.fov*Math.PI/360)*Math.max(.1,cam.position.distanceTo(q.actor.root.position)));
+        cost=Math.hypot((pointer.clientX-innerWidth*(1+pos.x)*.5)/.48,(pointer.clientY-innerHeight*(1-pos.y)*.5)/.94)/r;
+        if(cost>1)continue;
+      }
+      if(cost<score){score=cost;best=q.person}
+    }
+    return best;
+  }
+  engage(person?:Person){
+    this.speaker=person;
+    const q=this.crowd.find(q=>q.person===person);
+    if(q&&!q.bench&&!q.crate)q.actor.emote('wave');
+  }
+  /** Keep the speaker on the free side of the dialogue, including on resize. */
+  frame(w:Walker,active:boolean) {
+    const cam=this.game.gr.camera;
+    if(!active||!this.speaker){
+      if(this.talking){
+        cam.clearViewOffset();
+        w.visible=true;w.tick(0,0,0,0,0,false,false);
+        this.talking=false;
+      }
+      return;
+    }
+    const q=this.crowd.find(v=>v.person===this.speaker)!;
+    if(!this.talking){
+      this.talking=true;
+      w.visible=false;w.tick(0,0,0,0,0,false,false);
+    }
+    const y=q.actor.soldier.pos.y+(q.bench?.84:1.33);
+    const dx=Math.sin(q.yaw),dz=Math.cos(q.yaw);
+    const blocked=this.game.col.raycast(q.x,y,q.z,-dx,0,-dz,2.25,this.hit);
+    const reach=blocked?Math.max(1,this.hit.t-.17):2.25;
+    cam.position.set(q.x-dx*reach,y+.23,q.z-dz*reach);
+    cam.fov=42;
+    cam.lookAt(q.x,y,q.z);
+    const portrait=innerWidth<670;
+    cam.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*.23,portrait?innerHeight*.275:0,innerWidth,innerHeight);
+  }
+  tick(dt:number,walker:Walker) {
+    this.clock+=dt;
+    const camera=this.game.gr.camera.position,low=this.game.settings.data.quality==='low';
+    const b=this.basis;
+    this.shadows.count=0;
+    for(const q of this.crowd){
+      const {actor,stops}=q;
+      const dist2=(camera.x-q.x)**2+(camera.z-q.z)**2;
+      if(dist2>72**2){actor.root.visible=false;continue}
+      actor.detailRange=low?11:18;
+      q.pending+=dt;
+      if(q.pending>=(dist2>25**2?.083:dist2>12**2?.032:0)||!actor.root.visible){
+        const step=Math.min(.12,q.pending);
+        q.pending=0;
+        const [tx,tz,face,wait,emote]=stops[q.k];
+        const far=Math.hypot(tx-q.x,tz-q.z);
+        const moving=far>.02;
+        q.yaw=dampAngle(q.yaw,moving?yawTo(tx-q.x,tz-q.z):face,7,step);
+        const speaking=q.person===this.speaker;
+        if(speaking){
+          if(!q.bench)q.yaw=yawTo(walker.x-q.x,walker.z-q.z);
+        }else if(moving){
+          const r=Math.min(1,q.pace*step/far);
+          q.x+=(tx-q.x)*r;q.z+=(tz-q.z)*r;
+        }else{
+          q.wait-=step;q.gesture-=step;
+          if(q.gesture<=0&&emote&&!q.bench&&dist2<20**2){
+            q.gesture=8+this.seed()*11;actor.emote(emote);
+          }
+          if(q.wait<=0){
+            q.k=(q.k+1)%stops.length;
+            q.wait=stops[q.k][3]+this.seed();
+          }
+        }
+        const land=this.game.terrain.heightAt(q.x,q.z);
+        const y=q.bench?land+.46:Math.max(land,this.game.col.groundTop(q.x,q.z,land));
+        actor.tick(step,q.x,q.z,q.yaw,moving&&!speaking?q.pace:0,y,q.crate?-.14:.065*Math.sin(this.clock+.9*q.x));
+      }
+      if(!q.bench&&dist2<42**2){
+        const {x,y,z}=actor.root.position;
+        b.position.set(x,y+.076,z);
+        b.rotation.set(-Math.PI/2,0,-.29);
+        b.scale.set(.43,.28,1);
+        b.updateMatrix();
+        this.shadows.setMatrixAt(this.shadows.count++,b.matrix);
+      }
+    }
+    this.shadows.instanceMatrix.needsUpdate=true;
+    this.leaves.visible=!low&&!this.game.settings.data.reducedMotion;
+    if(this.leaves.visible) {
+      const t=this.clock;
+      for(let i=0;i<this.leaves.count;i++){
+        const a=(t*.095+i*.738)%1;
+        b.position.set(Math.sin(i*6.9)*15+a*5+Math.sin(9*a+i),4+8*(1-a),Math.cos(i*3.47)*22+Math.sin(t+i));
+        b.rotation.set(t*2+i,t*.56,t*1.6);
+        b.scale.set(1.54,.127,.72);b.updateMatrix();
+        this.leaves.setMatrixAt(i,b.matrix);
+      }
+      this.leaves.instanceMatrix.needsUpdate=true;
+    }
+  }
+  dispose(){
+    for(const q of this.crowd)q.actor.dispose();
+    for(const p of this.parcels)p.geometry.dispose();
+    for(const m of [this.shadows,this.leaves]){
+      m.removeFromParent();m.geometry.dispose();(m.material as THREE.Material).dispose();m.dispose();release(m);
+    }
+  }
+}
