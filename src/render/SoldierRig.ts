@@ -214,6 +214,8 @@ export interface RigInput {
   /** Walkable surface under the sole on the actor's current floor. */
   ground: (x: number, z: number, referenceY?: number) => number;
   medium?: boolean;
+  /** Plan a single swing over many separate low stones. */
+  paving?: boolean;
   patient?: Soldier;
   using?: boolean;
   aim?: number;
@@ -263,6 +265,9 @@ export class SoldierRig {
   // Last resolved root XZ and smoothed pelvis height, in the support frame.
   private readonly previousHip=new THREE.Vector3(NaN,NaN,NaN);
   protected lateral=0;
+  protected offDuty=false;
+  protected travelForward=0;
+  protected stepWeight=0;
   protected air=0; protected landing=0;
   protected kneeDrive=0; protected landBend=0;
   protected glide=0;
@@ -408,7 +413,7 @@ export class SoldierRig {
     this.reviveK = damp(this.reviveK, I.reviving ? 1 : 0, 8, dt);
     this.tending = damp(this.tending, I.reviving && I.patient && !down && !seated ? 1 : 0, 8, dt);
     // weapon up while fighting, lowered when it has been quiet for a while
-    const calm = t - s.lastShotT > 5 && t - s.lastHurtT > 5 && !s.isPlayer;
+    const calm = !this.offDuty && t - s.lastShotT > 5 && t - s.lastHurtT > 5 && !s.isPlayer;
     this.ready = damp(this.ready, calm ? 0 : 1, 4, dt);
     const dy = angleDiff(this.lastYaw,s.yaw); this.lastYaw = s.yaw;
     const turning = Math.min(1, Math.abs(dy) / Math.max(dt, 1e-3) / 2.5) * (1 - mv);
@@ -503,6 +508,19 @@ export class SoldierRig {
     const wave = Math.sin(s.walkPhase), push = Math.cos(s.walkPhase);
     const strideWeight = mv*(1-flat)*(1-this.air)*(1-this.swimK)*(1-this.climbK)*(1-this.saddleK)*(1-dodge)*(1-slide);
     const run = smoothstep(1.9,5.8,gait.speed);
+    // Slow walkers already transfer most of their weight before the upper
+    // body reaches a running swing. Keep this envelope independent of mv.
+    const walking=grounded&&!warp&&!gait.stairs&&gait.rate>0;
+    const load=walking ? smoothstep(.08,1.24,gait.speed)*(1-kneel) : 0;
+    this.stepWeight=warp?0:damp(this.stepWeight,load,load>this.stepWeight?12:19,dt);
+    this.travelForward=damp(this.travelForward,walking?gait.forward:0,16,dt);
+    const stepWeight=this.stepWeight*(1-flat)*(1-this.air)*(1-this.saddleK)*(1-this.swimK)*(1-this.climbK)*(1-dodge)*(1-slide);
+    const progress=stepWeight*(1-.77*sk);
+    const forward=this.travelForward;
+    // Reach the forward hip just before touchdown and let the rib cage
+    // follow later. Counterturn is strongest in the unencumbered camp gait.
+    const legTurn=lerp(push*.075*strideWeight, (.108*push-.018*wave)*forward,progress);
+    const chestTurn=lerp(-push*.05*strideWeight,(-.093*push-.036*wave)*forward,progress*(this.offDuty?1:.29));
     // Keep the shoulders over the patient during the low part of the
     // dressing stroke. Tall rigs fold farther at the waist, with only a
     // small extra knee bend so the trailing knee clears the floor.
@@ -518,11 +536,22 @@ export class SoldierRig {
     this.brace = warp ? 0 : damp(this.brace,gait.brake*loading,25,dt);
     const balance=Math.max(strideWeight,.76*freeLegs);
     const restShift=Math.sin(t*(shape?.breath??1.7)*.51+s.id)*(.004+weight*.06)*(1-mv)*loading;
-    this.shift = damp(this.shift,support*balance*(.017+weight*.17)+restShift,17,dt);
+    // A continuous pass over the loaded foot avoids rocking between two
+    // discrete support flags. Fall back to the locks for pivots and stops.
+    const transfer=(wave*.95+push*.28)*(.029+weight*.15-.014*run);
+    this.shift = damp(this.shift,lerp(support*balance*(.017+weight*.17),transfer,progress)+restShift,19,dt);
     const pivot=.15*(this.kneeDrive*gait.airLead-dodge*gait.dodgeSide);
-    this.hips.rotation.set(hx, twist + pivot + push*.075*strideWeight,
-      -s.lean*.2*(1-lie) + wave*weight*strideWeight - bank*.102, 'YXZ');
-    let hipY = height - hipDrop - (.046+.045*run)*strideWeight + wave*wave*bounce
+    const roll=lerp(wave*weight*strideWeight,(wave*.9-push*.29)*(.031+weight*.44),progress);
+    this.hips.rotation.set(hx, twist + pivot + legTurn,
+      -s.lean*.2*(1-lie) + roll - bank*.102, 'YXZ');
+    // Cushion the first part of support, then rise as the free leg passes.
+    // Short legs need more bend before heel strike, otherwise the geometric
+    // reach limit visibly snaps the pelvis down on the contact frame.
+    const pass=wave*.974-push*.226;
+    const flex=.052+.026*(1-smoothstep(.66,.9,height))+.034*run;
+    const rise=pass*pass*(.032+.016*run)*(.76+.24*spring);
+    const compression=lerp((.046+.045*run)*strideWeight-wave*wave*bounce,flex-rise,progress);
+    let hipY = height - hipDrop - compression
       - (Math.max(.243*this.landBend,.274*slide)+.131*dodge+.136*catchStep
         + this.brace*(.072+weight*.21))*strideScale - .042*this.climbK;
     if (gait.mode==='takeoff') hipY -= .066*(1-this.air);
@@ -542,7 +571,8 @@ export class SoldierRig {
     this.collapseV *= Math.exp(-11*step);
     this.collapse = clamp(this.collapse + step*this.collapseV,-.14,.14);
     const lean = (.1*ck + sk*.24*(1-dodge) + run*.07 + mv*.05 + this.reviveK*.5 + aidLean + this.climbK*.1) * (1-flat);
-    this.spine.rotation.set(-lean+breath-this.bend, -twist - pivot - push*.125*strideWeight + (1-this.ready)*.12*(1-flat), -this.tilt, 'YXZ');
+    this.spine.rotation.set(-lean+breath-this.bend, -twist - pivot - legTurn + chestTurn + (1-this.ready)*.12*(1-flat),
+      -this.tilt-progress*(.018*wave+.009*push), 'YXZ');
     this.spine.rotation.x-=this.landBend*.3+this.brace*.062+this.air*(s.vaulting?.29:.045)+this.kneeDrive*(.255-.16*sk)
       + .21*dodge + .163*drive*gait.dodgeForward - .097*kick
       + .12*gait.dive+.09*slide;
@@ -730,7 +760,7 @@ export class SoldierRig {
       _e.y+=mount*(s.seat===0?steer*.14:gunner||down?bearing:.14*Math.sin(t*.75+s.id));
     }
     this.head.quaternion.setFromEuler(_e);
-    if(grounded)this.head.rotateZ((this.tilt-wave*weight*strideWeight)*.45);
+    if(grounded)this.head.rotateZ((this.tilt-roll)*.45);
     if(bank)this.head.rotateZ(bank*.235);
     if(faceDown&&lie>0)this.head.rotateY(lie*((s.id&2)?-.98:.98));
     if(this.swimK>0.01)this.head.rotateX(0.32*this.swimK);

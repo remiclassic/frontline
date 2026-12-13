@@ -16,6 +16,7 @@ import { Soldier } from '../sim/Soldier';
 import { GeoAcc, UNIT, release, sharedMat } from '../world/Geo';
 import { Mantle, brushFur } from './Mantle';
 import { costume } from './Costume';
+import { paverHeight } from './AvenueGround';
 import { shade } from '../render/creatures/Sculpt';
 
 export type Emote = 'idle' | 'wave' | 'cheer' | 'point' | 'sit' | 'carry' | 'study' | 'tinker' | 'bow' | 'salute' | 'talk' | 'listen';
@@ -70,6 +71,7 @@ export class CampRig extends CharacterRig {
   private capEars:{ear:THREE.Object3D,rest:THREE.Vector3,height:number}[]=[];
   constructor(s:Soldier,look:Look|null,hero:boolean,preview=false,model?:CampModel) {
     super(s,look,'nwc',false,model?.frame,model?.kit);
+    this.offDuty=true;
     if(model?.species==='lion')this.motionStyle='lion';
     // Locate the existing bones by their shared cached pieces. The
     // battlefield rig keeps ownership of the animation and LOD changes.
@@ -294,15 +296,34 @@ export class CampRig extends CharacterRig {
     }
     const occupied=Math.max(this.sitting,this.gesture,work);
     const follow=1-Math.exp(-(42-19*occupied)*dt), maxStep=span*dt*(9.5-3.2*occupied);
+    // Build the wrist arc from a swinging upper arm and a trailing forearm.
+    // Elbows open as the hand passes the hip, then fold on the way forward.
+    // This keeps the idle, social and airborne poses on the same IK path.
+    const step=Math.max(move,this.stepWeight*.85)*(1-this.sitting);
+    const jog=ease(1.85,4.85,s.gait.speed)*step;
+    const run=this.sprintK;
+    const forward=s.gait.active?this.travelForward:1;
+    const light=(f.spring-1)*.5;
+    const turnLean=reduced?0:Math.tanh(turn*.25);
+    const rest=reduced?0:Math.sin(t*f.breath*.83+s.id)*(1-step);
+    const timing=s.walkPhase-.065-.09*jog;
+    const pendulum=Math.cos(timing),returning=Math.sin(timing);
+    const sideStep=Math.abs(this.lateral)*step;
+    const motion=step*(.343+.222*jog+.055*run+light*.12);
     for (let i = 0; i < 2; i++) {
       const sign = i ? 1 : -1, hand = this.hand[i];
-      const swing = sign * Math.cos(s.walkPhase-.16) * move;
-      // The hand sweeps up in front and lengthens behind the hip. Keep the
-      // arc proportional to the arm so shorter species retain a bent elbow.
-      const run=this.sprintK;
-      const lift=.15*move+.10*run + (.16+.06*run)*swing*swing - (.13+.08*run)*swing;
-      hand.set(sign*(f.shoulder+span*.08),shoulder+span*(lift-.92),
-        span*(-.174+swing*(.48+.055*run)));
+      const swing=sign*(pendulum+sign*.052*returning)*forward;
+      const trail=sign*returning*forward;
+      const angle=-.17-.072*jog+rest*.034-motion*(swing-.11*trail)
+        -.13*sign*turnLean-.10*s.gait.brake;
+      const bend=.68+.13*step+.60*jog+.13*run+light*.21*step
+        +step*(.15*trail-.16*swing)+.12*sideStep;
+      const fore=angle+bend;
+      const width=.086+.041*step+.05*turnLean*sign+.13*sideStep
+        +.042*step*returning*returning+.019*rest*sign;
+      hand.set(sign*(f.shoulder+span*width)-.07*span*this.lateral*pendulum*step,
+        shoulder-f.arm*Math.cos(angle)-f.fore*Math.cos(fore),
+        -f.arm*Math.sin(angle)-f.fore*Math.sin(fore));
       if(action==='idle') {
         // Free hands drive opposite the rising knee, open for balance on
         // descent, then sweep past the waist as the knees absorb the drop.
@@ -460,17 +481,14 @@ const footprint = new THREE.BufferGeometry();
 
 // The battlefield silhouette carries a weapon, so make resting sleeves here.
 const sleeves = new Map<CharacterId, THREE.BufferGeometry>();
-function restingSleeves(id: CharacterId) {
+function walkingSleeve(id: CharacterId) {
   const cached = sleeves.get(id);
   if (cached) return cached;
   const a = new GeoAcc(), f = FIGURE[id], member = characterLabel(id);
   const sig = 'look' in member ? member.look.sig : member.sig;
-  for (const side of [-1,1]) {
-    const x = f.shoulder * side;
-    a.prim(UNIT.cyl6,x,-f.arm/2,0,.158,f.arm+.08,.168,sig[0]);
-    a.prim(UNIT.cyl6,x,-f.arm-f.fore*.42,-.067,.14,f.fore,.153,sig[2],.47);
-    a.prim(UNIT.ico,x,-f.arm-f.fore*.79,-.128,.156,.15,.156,0x4a271f);
-  }
+  a.prim(UNIT.cyl6,0,-f.arm/2,0,.158,f.arm+.08,.168,sig[0]);
+  a.prim(UNIT.cyl6,0,-f.arm-f.fore*.42,-.067,.14,f.fore,.153,sig[2],.47);
+  a.prim(UNIT.ico,0,-f.arm-f.fore*.79,-.128,.156,.15,.156,0x4a271f);
   const geo = a.build();
   sleeves.set(id,geo);
   return geo;
@@ -485,6 +503,8 @@ export class CampActor {
   focus?:{x:number;z:number};
   private readonly rig: CampRig;
   private readonly distant = new THREE.Group();
+  private readonly farBody:THREE.Mesh;
+  private readonly farArms:THREE.Mesh[]=[];
   private readonly legs: THREE.Mesh[] = [];
   private t = 0;
   private pending = 1;
@@ -500,13 +520,21 @@ export class CampActor {
     this.root.add(rig.root, this.distant);
     this.root.visible = false;
     game.gr.scene.add(this.root);
-    // Four draws for distant figures, sharing the game's cached silhouettes.
+    // Keep a visible counter-swing even when the joint solve is culled.
     const custom=model?.distant();
     const { torso, leg } = custom ?? characterMid(rig.character), f = FIGURE[rig.character];
-    const body = new THREE.Mesh(torso, sharedMat);
-    const arms = new THREE.Mesh(custom?.sleeves ?? restingSleeves(rig.character), sharedMat);
-    arms.position.y = .47 * f.torso;
-    body.add(arms);
+    const body = this.farBody = new THREE.Mesh(torso, sharedMat);
+    if(custom){
+      const arms=new THREE.Mesh(custom.sleeves,sharedMat);
+      arms.position.y=.47*f.torso;
+      body.add(arms);
+    }else for(const side of [-1,1]){
+      const arm=new THREE.Mesh(walkingSleeve(rig.character),sharedMat);
+      arm.position.set(side*f.shoulder,.47*f.torso,0);
+      arm.rotation.z=side*.1;
+      body.add(arm);
+      this.farArms.push(arm);
+    }
     body.position.y = f.thigh + f.shin;
     this.distant.add(body);
     for (const side of [-1, 1]) {
@@ -545,8 +573,14 @@ export class CampActor {
     rig.driving(dt, this.game.settings.data.reducedMotion);
   }
 
-  private ground = (x: number, z: number, referenceY=this.soldier.pos.y) => Math.max(this.game.terrain.heightAt(x,z),
-    this.game.col.groundTop(x,z,referenceY));
+  private ground = (x: number, z: number, referenceY=this.soldier.pos.y) => {
+    const floor=Math.max(this.game.terrain.heightAt(x,z),this.game.col.groundTop(x,z,referenceY));
+    // Paving is visual geometry above the continuous collision floor. The
+    // same surface drives footprints. Leave player and route motion smooth.
+    if(Math.abs(x)>5.5||z< -11||z>34)return floor;
+    const top=paverHeight(x,z);
+    return top!==undefined&&top-floor<.12?Math.max(floor,top):floor;
+  };
 
   tick(dt: number, x: number, z: number, yaw: number, speed = 0, y?: number, pitch = 0, airborne = false) {
     const s = this.soldier, rig = this.rig, eye = this.game.gr.camera.position;
@@ -572,9 +606,16 @@ export class CampActor {
     this.distant.visible = d2 > (this.detailRange * scale) ** 2 && this.action === 'idle';
     rig.root.visible = !this.distant.visible;
     if (this.distant.visible) {
-      const swing = Math.cos(s.walkPhase) * this.move * .46;
+      const stride=Math.min(1,this.move*1.92);
+      const wave=Math.sin(s.walkPhase),push=Math.cos(s.walkPhase);
+      const swing = push*stride*.46;
       this.legs[0].rotation.x = -swing;
       this.legs[1].rotation.x = swing;
+      const f=FIGURE[rig.character];
+      this.farBody.position.set(wave*stride*.022,f.thigh+f.shin-.032*stride*push*push,0);
+      this.farBody.rotation.set(-.047*stride,-.084*push*stride,.019*wave*stride);
+      for(let i=0;i<this.farArms.length;i++)
+        this.farArms[i].rotation.x=(i?-1:1)*(push+.19*wave)*stride*.34;
       this.pending = 1;
       return;
     }
@@ -589,7 +630,8 @@ export class CampActor {
     rig.attention = (this.focus||d2<16) && Math.abs(glance)<1.25 &&
       (friendly || (s.speed<.1 && this.action==='idle')) ? glance*.6 : 0;
     rig.friendly = friendly?1:0;
-    rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium});
+    const paving=!medium&&Math.abs(x)<6&&z> -12&&z<35;
+    rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium,paving});
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,
       this.action==='sit' && s.pos.y-land>.35,this.ground);
   }

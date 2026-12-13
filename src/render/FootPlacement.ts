@@ -28,9 +28,11 @@ class Support {
   treadShift = 0;
   riserTime = 0;
   breadth = .12;
+  private crest=-Infinity;
 
   release() {
     this.planted = false;
+    this.crest=-Infinity;
     this.from.copy(this.world);
     this.fromNormal.copy(this.normal);
     this.fromYaw = this.yaw;
@@ -149,29 +151,63 @@ class Support {
 
   /** Reach the landing point with zero horizontal speed relative to the
    * ground. Lift early on ascent and delay the drop when stepping off. */
-  swing(progress: number, lift: number, pitch: number, input: RigInput, y: number, stairs=false) {
+  swing(progress: number, lift: number, pitch: number, input: RigInput, y: number,
+        stairs=false, walking=0, outward=0, forward=1) {
     this.progress = progress;
-    const a = smoothstep(0, 1, progress), arc = 4 * progress * (1 - progress);
-    const predicted = input.platform?.y ?? input.ground(this.world.x,this.world.z,y);
-    this.nextHeight = Math.abs(predicted-y)<.85 ? clamp(predicted,y-.39,y+.39) : y;
-    if (stairs) {
-      this.sample(input,y,true);
+    const a = smoothstep(0, 1, progress), bound = 4 * progress * (1 - progress);
+    // Gather the heel early, clear the opposite ankle and ease down into
+    // support. The walk envelope has zero vertical speed at both endpoints.
+    const gather=smoothstep(0,.385,progress)*(1-smoothstep(.385,1,progress));
+    const arc=bound+(gather-bound)*walking;
+    const clearance=arc*lift;
+    // Sample the full landing footprint. During a step over cobbles the
+    // airborne toe must not chase the height of every individual stone.
+    const paving=input.paving&&!stairs&&!input.platform;
+    if(paving&&this.crest===-Infinity){
+      const x=this.world.x,z=this.world.z;
+      for(let i=1;i<=4;i++){
+        this.world.x=this.from.x+(x-this.from.x)*i/5;
+        this.world.z=this.from.z+(z-this.from.z)*i/5;
+        this.sample(input,y);
+        this.crest=Math.max(this.crest,Math.min(y+.115,this.world.y));
+      }
+      this.world.x=x;this.world.z=z;
+    }
+    if (stairs||paving) {
+      this.sample(input,y,stairs);
       this.nextHeight = this.world.y;
+    }else{
+      const predicted = input.platform?.y ?? input.ground(this.world.x,this.world.z,y);
+      this.nextHeight = Math.abs(predicted-y)<.85 ? clamp(predicted,y-.39,y+.39) : y;
     }
     this.world.lerp(this.from, 1-a);
     this.yaw = this.fromYaw + a * angleDiff(this.fromYaw, this.yaw);
-    this.sample(input, y);
+    if(outward) {
+      this.world.x+=Math.cos(this.yaw)*outward*gather;
+      this.world.z-=Math.sin(this.yaw)*outward*gather;
+    }
+    if(!paving)this.sample(input, y);
     const rise = this.nextHeight - this.from.y;
-    if (rise<0 && !stairs) {
+    if(paving){
+      const top=Math.max(this.from.y,this.crest,this.nextHeight);
+      this.world.y=this.from.y+(top-this.from.y)*smoothstep(0,.37,progress)
+        +(this.nextHeight-top)*smoothstep(.58,1,progress)+clearance;
+    }else if (rise<0 && !stairs) {
       // Redirecting a lifted boot starts above the ground. Blend that
       // height into the new arc without adding a second lift on top.
-      this.world.y=Math.max(this.world.y + arc*lift, this.from.y + rise*smoothstep(0,.82,progress));
+      this.world.y=Math.max(this.world.y + clearance, this.from.y + rise*smoothstep(0,.82,progress));
     } else if (Math.abs(rise)>.13) {
       const arcY = rise>0 ? smoothstep(0,.5,progress) : smoothstep(.46,1,progress);
-      this.world.y = Math.max(this.world.y, this.from.y + rise*arcY) + arc*lift;
-    } else this.world.y += arc*lift;
+      this.world.y = Math.max(this.world.y, this.from.y + rise*arcY) + clearance;
+    } else this.world.y += clearance;
     this.normal.lerp(this.fromNormal, 1-a).normalize();
-    this.lift = arc * pitch * (progress - .72);
+    // Roll onto the toe as the heel leaves, then show the heel on approach.
+    // Reverse the roll for backpedalling. The maximum pitch is bounded by
+    // available clearance at the longest toe and heel, including wide boots.
+    const roll=forward*(-.42+.81*smoothstep(.22,.78,progress));
+    const angle=arc*pitch*((progress-.72)*(1-walking)+roll*walking);
+    this.lift=walking?clamp(angle,-4.1*clearance,7.7*clearance):angle;
+    return clearance;
   }
 
   local(s: Soldier, target: Vector3, c: number, sn: number) {
@@ -401,12 +437,17 @@ export class FootPlacement {
     const holdSingle=walking && !reset && left.planted!==right.planted;
     const stride = preview ? 1.2 + sprint*.58 : g.stride;
     const swing = (moving ? smoothstep(.05, 1.7, g.speed) : input.move);
-    const lift = (.087 + .046 * smoothstep(1.8, 4.7, g.speed) + sprint*.079) *
-      (.65 + .35*swing) * Math.sqrt(spring) * (1-.28*kneel);
+    const pace = smoothstep(1.8,4.7,g.speed);
+    const boundLift = (.087 + .046*pace + sprint*.079) * Math.sqrt(spring);
+    const walkLift = (.056 + .043*pace) * (.8 + .2*spring);
+    const liftScale = (.65 + .35*swing) * (1-.28*kneel);
+    const walk = moving && !g.stairs ? 1-smoothstep(4.5,6.5,g.speed) : 0;
     const rest = locomotion ? 0 : stagger * (1-kneel);
     const base = width + rest + kneel*.043 + (moving ? Math.abs(g.lateral)*.039 : 0);
     const fx = preview ? -sn : g.vx / Math.max(.045,g.speed);
     const fz = preview ? -c : g.vz / Math.max(.045,g.speed);
+    const forward=-(fx*ss+fz*cs);
+    const sweep=(.012+.009*spring)*(1-.55*Math.abs(g.lateral))*(1-.4*kneel);
     // A leading foot travels inward in pelvis space throughout support.
     // Leave enough lateral clearance for the *end* of that support, too.
     // Otherwise short, narrow rigs lift early and float on every side step.
@@ -438,7 +479,9 @@ export class FootPlacement {
       foot.breadth=clamp(width-.01,.1,.147);
       const span=base+clamp(.078+side*crossing-base,0,.108);
       const lane = side * span;
-      const bias = .017 + side*(rest*1.22 + kneel*(locomotion ? .06 : .209));
+      // The relaxed pose sets the heel behind the hip. Centre walking
+      // support on the socket so the trailing leg has room to push off.
+      const bias = .017*(1-walk*swing) + side*(rest*1.22 + kneel*(locomotion ? .06 : .209));
       const x = s.pos.x + cs*lane + ss*bias, z = s.pos.z - ss*lane + cs*bias;
       const heading = this.facing - side * (.075 + kneel*.09);
       const y = s.pos.y;
@@ -540,11 +583,14 @@ export class FootPlacement {
           foot.world.set(x+fx*(offset+stride),y,z+fz*(offset+stride));
           foot.yaw = heading;
           const u = Math.max(0,(phase-foot.toeOff)/(1-foot.toeOff));
-          foot.swing(u, lift, .64+.49*sprint, input, y, g.stairs>0 && !input.medium);
+          const blend=foot.riserTime>0?0:walk;
+          const lift=(boundLift+(walkLift-boundLift)*blend)*liftScale;
+          const clearance=foot.swing(u, lift, .64+.49*sprint, input, y, g.stairs>0 && !input.medium,
+            blend,side*blend*sweep,forward);
           const adjusted=foot.track(px,pz,maxStep);
           if (foot.constrain(x,z,cs,ss,lane,radius) || adjusted) {
             foot.sample(input,y);
-            foot.world.y+=Math.max(4*u*(1-u)*lift,prior.y-5.5*dt);
+            foot.world.y+=Math.max(clearance,prior.y-5.5*dt);
           }
         }
         foot.previousPhase = phase;

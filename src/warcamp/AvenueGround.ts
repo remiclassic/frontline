@@ -63,9 +63,14 @@ function inside(x:number,z:number,polygon:V3[]) {
 export function avenueSurfaceAt(x:number,z:number) {
   const puddle=puddles.find(lip=>inside(x,z,lip));
   if(puddle)return {kind:'wet' as const,y:puddle[0][1]};
+  const y=paverHeight(x,z);
+  if(y!==undefined)return {kind:'stone' as const,y};
+}
+
+/** The sole probes only need the solid surface under the boot. */
+export function paverHeight(x:number,z:number){
   const stones=pavers.get(`${Math.floor(x)},${Math.floor(z)}`);
-  const stone=stones?.find(({top})=>inside(x,z,top));
-  if(stone)return {kind:'stone' as const,y:stone.y};
+  if(stones)for(const stone of stones)if(inside(x,z,stone.top))return stone.y;
 }
 
 export function paving(w:Workshop) {

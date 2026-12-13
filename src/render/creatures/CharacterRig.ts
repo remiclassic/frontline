@@ -68,6 +68,7 @@ export class CharacterRig extends SoldierRig {
   private trail=new Spring();
   private hem=new Spring();
   private load=new Spring();
+  private readonly earTrail:[Spring,Spring]|undefined;
   private readonly fabric:FieldCape;
   private capePhase=0;
   private capeFlutter=0;
@@ -102,6 +103,7 @@ export class CharacterRig extends SoldierRig {
     const kit = custom ?? characterKit(character, 0, faction, uniform, wardrobe);
     const shape = FIGURE[character];
     super(s, wardrobe, kit, shape);
+    if(character==='rabbit')this.earTrail=[new Spring(),new Spring()];
     if(!kit.torso.boundingBox)kit.torso.computeBoundingBox();
     const box=kit.torso.boundingBox!;
     this.chestDepth=Math.max(.23,-box.min.z+.002);
@@ -237,10 +239,12 @@ export class CharacterRig extends SoldierRig {
     if (posture>.001) {
       const weight = mv*posture;
       const settle=Math.sin(t*shape.breath*.42+this.seed*2.13)*(1-mv)*posture;
-      const rock = Math.sin(s.walkPhase) * weight * (style.roll - .023) + settle*style.roll*.39;
+      const rock = Math.sin(s.walkPhase) * weight * (style.roll - shape.roll) + settle*style.roll*.39;
       this.spine.rotation.z += rock;
       this.head.rotateZ(-rock*0.65);
-      const bounce=cycle*posture*style.bounce;
+      // Let the shirt and pack settle behind the hips. Keep the eyes level
+      // through the much faster impacts of a run.
+      const bounce=(.24*cycle+load*.7)*posture*style.bounce;
       this.spine.rotation.x+=bounce;
       this.head.rotateX(-bounce*.58);
     }
@@ -264,7 +268,9 @@ export class CharacterRig extends SoldierRig {
         const z=target?target.pos.z-s.pos.z:s.gait.requestedZ;
         if(x*x+z*z>.1)focus=clamp(angleDiff(s.yaw,yawTo(x,z)),-.65,.65)*(target?.85:.46)*posture;
       }
-      const look=clamp(glance*style.glance+lead+focus,-.71,.71);
+      const travelLook=this.offDuty ? posture*(this.stepWeight*.28*glance+
+        clamp(rate*.088-this.lateral*.24,-.38,.38)+this.stepWeight*this.attention*.52) : 0;
+      const look=clamp(glance*style.glance+lead+focus+travelLook,-.71,.71);
       this.lookAtYaw=damp(this.lookAtYaw,look,style.response*.56,dt);
       this.head.rotateY(this.lookAtYaw);
       this.head.rotateZ(this.lookAtYaw*(owl?-.26:.17)+friendly*.045);
@@ -326,9 +332,20 @@ export class CharacterRig extends SoldierRig {
         flick = Math.sin((this.earT[i] / 0.25) * Math.PI) * 0.5;
       }
       // Delayed ear rebound on the long-eared scouts, reduced in a seat.
-      const bounce=this.detail&&!down&&!riding ? load*style.ear : 0;
+      let bounce=this.detail&&!down&&!riding ? load*style.ear : 0;
+      let cant=0;
+      if(this.earTrail){
+        // Each long ear has its own mass and return time. A turn loads the
+        // outside ear, then it recovers even after the last foot has stopped.
+        const moving=posture*this.stepWeight;
+        const drift=moving*(.13*Math.cos(2*s.walkPhase-.66)+sx*.058*Math.sin(s.walkPhase));
+        const pull=drift-.16*acceleration+.09*side*sx-.047*rate*sx-.064*moving;
+        const response=this.earTrail[i].step(this.detail&&!down&&!riding?pull:0,dt,i?16.5:21,.27,this.detail);
+        bounce=bounce*.46+response;
+        cant=sx*response*.37-.032*rate*moving;
+      }
       const swivel=this.detail&&!down&&!riding ? clamp(this.lookAtYaw*.28,-.16,.16) : 0;
-      e.rotation.set(er[0] + bounce - 0.12 - back * 0.9 - flick * 0.4, sx * (er[1] + 0.12 + back * 0.4 + flick * 0.5)+swing*.18+swivel, sx * (er[2] - 0.2 - back * 0.25));
+      e.rotation.set(er[0] + bounce - 0.12 - back * 0.9 - flick * 0.4, sx * (er[1] + 0.12 + back * 0.4 + flick * 0.5)+swing*.18+swivel, sx * (er[2] - 0.2 - back * 0.25)+cant);
     }
 
     // ---- tail: hangs back and down, lifts with speed, sways, counter-swings with the stride

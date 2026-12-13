@@ -1,5 +1,14 @@
 import { angleDiff, clamp, damp, smoothstep, TAU } from '../core/math';
+import { CLASS_CHARACTER, type CharacterId } from './CreatureMovement';
 import type { Soldier } from './Soldier';
+
+// Shorter legs need a closer touchdown to keep some knee flexion during
+// support. At a run the flight interval supplies the extra reach instead.
+// These ratios change the distance clock only, never controller speed.
+const walkingStride: Record<CharacterId, number> = {
+  fox: .97, badger: .92, rabbit: .875, otter: .905,
+  stag: 1, owl: .83, squirrel: .84, beaver: .89,
+};
 
 export type Motion = 'idle' | 'turn' | 'walk' | 'jog' | 'run' | 'sprint' | 'crouch' | 'crawl' | 'stairs'
   | 'takeoff' | 'air' | 'fall' | 'land' | 'dodge' | 'slide' | 'swim' | 'ladder' | 'vault' | 'seated' | 'down' | 'recover';
@@ -135,8 +144,12 @@ export class Gait {
     }
     const blend=smoothstep(1.8,6.8,speed);
     const directional=1-.14*Math.abs(this.lateral)-.095*Math.max(0,-this.forward);
+    const scale=walkingStride[CLASS_CHARACTER[s.cls]];
+    // The lateral blend already shortens side steps and leaves both lanes
+    // clear. Avoid applying a second shortening to the same step.
+    const reach=1-(1-scale)*(1-smoothstep(1.6,5.5,speed))*(1-smoothstep(.2,.92,Math.abs(this.lateral)));
     const base=s.prone?.98:this.stairs>0?.92:s.crouch?1.13*directional:
-      (1.03+.218*Math.min(7.75,speed))*directional;
+      (1.03+.218*Math.min(7.75,speed))*directional*reach;
     // Shorten steps on tight curves so a planted leg can follow the
     // pelvis around the arc. Keep the rung and tread cadence independent.
     const arc=Math.abs(this.turnRate)*base/Math.max(.75,speed);
@@ -146,7 +159,10 @@ export class Gait {
     const starting=this.still>.34;
     this.still=0;
     this.stride=starting?length:damp(this.stride,length,24,dt);
-    this.stance=this.stairs>0||s.crouch||s.prone?.54:.54-.25*blend;
+    // Release the trailing heel before it can tug the pelvis down. The
+    // flight interval takes up the extra travel as a walk becomes a run.
+    const toeOff=smoothstep(2.41,3.72,speed)*(1-smoothstep(4.45,6.45,speed));
+    this.stance=this.stairs>0||s.crouch||s.prone?.54:.54-.25*blend-(.036+.22*(1-scale))*toeOff;
     this.rate=speed/this.stride;
     let before=Math.floor(s.walkPhase/Math.PI);
     if (this.landingTime===0) {

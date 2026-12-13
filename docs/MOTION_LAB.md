@@ -2,6 +2,25 @@
 
 December 13, 2026 · [Watch the 12-second comparison](animation/motion/comparison.mp4) · [Before](animation/motion/before.json) · [After](animation/motion/after.json)
 
+## Warcamp walk follow-up
+
+[Watch Fern and Clover before and after](animation/warcamp/rabbit-walk.mp4) · [Measurements](animation/warcamp/rabbit-walk.json) · [Inspect the rabbit walk](http://localhost:5173/motion.html?cast=rabbit&travel=walk&action=unarmed)
+
+The first clip follows Fern on her regular patrol. The second follows Clover crossing the avenue at the standard keyboard pace and stopping. The left side shows the first movement overhaul. The right side includes the follow-up changes to walking. Both passes use the same routes, camera offsets, simulation rate and input. The video shows every other simulation step at 30 fps.
+
+| Peak vertical change between adjacent 60 Hz samples | First pass | Revised walk |
+| --- | ---: | ---: |
+| Fern, hips at 1.33 m/s | 24.1 mm | 3.9 mm |
+| Fern, boot at 1.33 m/s | 31.5 mm | 22.7 mm |
+| Clover, hips at 4.60 m/s | 47.8 mm | 9.2 mm |
+| Clover, boot at 4.60 m/s | 51.0 mm | 29.1 mm |
+
+The measurement covers steady travel from simulation ticks 50 through 199. It shows how sharply each pose changes, independently of the total rise and fall over a stride. Peak drift on consecutive planted samples rounded to zero in both passes. Clover's rear foot releases earlier during a run so it spends less time planted.
+
+The shorter walk cycle follows leg proportions. The pelvis transfers weight gradually, the knee cushions the landing and the heel gathers before passing the planted foot. On the avenue the rig checks the landing and intervening pavers before lifting over a curb. Camp wrists follow the shoulder and elbow arcs, the head leads a turn and the rabbit's ears settle at different rates. The controller's travel speeds are unchanged.
+
+To reproduce the comparison, run `node tools/warcamp-walk.mjs before path/to/starting-source` followed by `node tools/warcamp-walk.mjs after .` with the same browser and FFmpeg setup described below. The starting tree needs `play.html`, `src`, `public/portraits` and access to the project dependencies.
+
 ## Try the movement
 
 Run `npm run dev` and use the server address Vite prints. These links assume port 5173.
@@ -48,7 +67,7 @@ The separate `supportTransfer` regression runs eight builds through repeated dia
 
 ## Validation and limits
 
-All 1,559 tests in 161 files passed. TypeScript and the production build passed in a separate output folder. The build reported seven missing files under `Trailers`. Those promotional assets were absent before the work began and will be absent from a clean build. The existing `dist` directory was left in place.
+All 1,568 tests in 163 files passed after the Warcamp walk follow-up. TypeScript and the production build passed in a separate output folder. The build reported seven missing files under `Trailers`. Those promotional assets were absent before the work began and will be absent from a clean build. The existing `dist` directory was left in place.
 
 Chrome exercised keyboard, mouse and emulated 844 × 390 touch input on both APIs. Checks included simultaneous sprint and look, stopping, changing stance and perspective, jumping, dodging, aiming during a strafe, moving through a reload and switching equipment. The studio smoke test stepped through each menu independently on both backends, covering 26 locomotion choices, 41 action choices, 12 style choices including the default, 9 performers and 104 items. This does not exhaust all combinations.
 

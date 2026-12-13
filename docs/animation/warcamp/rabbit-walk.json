@@ -1,0 +1,41 @@
+{
+  "simulationHz": 60,
+  "firstTick": 50,
+  "lastTick": 199,
+  "before": [
+    {
+      "actor": "Fern",
+      "speedMps": 1.33,
+      "maxVerticalHipStepMm": 24.091,
+      "maxVerticalBootStepMm": 31.502,
+      "maxPlantedDriftMm": 0,
+      "pairs": 155
+    },
+    {
+      "actor": "Clover",
+      "speedMps": 4.6,
+      "maxVerticalHipStepMm": 47.77,
+      "maxVerticalBootStepMm": 51.021,
+      "maxPlantedDriftMm": 0,
+      "pairs": 106
+    }
+  ],
+  "after": [
+    {
+      "actor": "Fern",
+      "speedMps": 1.33,
+      "maxVerticalHipStepMm": 3.881,
+      "maxVerticalBootStepMm": 22.651,
+      "maxPlantedDriftMm": 0,
+      "pairs": 156
+    },
+    {
+      "actor": "Clover",
+      "speedMps": 4.6,
+      "maxVerticalHipStepMm": 9.163,
+      "maxVerticalBootStepMm": 29.14,
+      "maxPlantedDriftMm": 0,
+      "pairs": 84
+    }
+  ]
+}
