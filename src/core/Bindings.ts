@@ -3,6 +3,7 @@ export const ACTIONS: [string, string][] = [
   ['Backquote', 'Tactical pause · switch soldier'],
   ['Digit0','Push · park · request stop'],
   ['KeyW', 'Move forward'], ['KeyS', 'Move back'], ['KeyA', 'Move left'], ['KeyD', 'Move right'],
+  ['Backslash', 'Dodge · or double-tap a move key'],
   ['Space', 'Jump · vault · climb (helicopter)'], ['ShiftLeft', 'Sprint'], ['KeyC', 'Crouch · vehicle camera'], ['ControlLeft', 'Crouch (hold) · descend'],
   ['KeyH', 'Prone'], ['KeyZ', 'Lean left'], ['KeyX', 'Lean right · switch seat'],
   ['KeyR', 'Reload'], ['KeyN', 'Fire mode'], ['KeyO', 'Command post'], ['KeyK', 'Bandage (hold)'], ['KeyJ', 'Drag a casualty'], ['KeyY', 'Spot · mark (also middle mouse)'], ['AltLeft', 'Free look (hold)'], ['KeyI', 'Inspect weapon'], ['KeyE', 'Use · doors · enter / exit'], ['KeyF', 'Revive · heal · repair'],

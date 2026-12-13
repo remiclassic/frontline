@@ -2,7 +2,7 @@ import { angleDiff, clamp, damp, smoothstep, TAU } from '../core/math';
 import type { Soldier } from './Soldier';
 
 export type Motion = 'idle' | 'turn' | 'walk' | 'jog' | 'run' | 'sprint' | 'crouch' | 'crawl' | 'stairs'
-  | 'takeoff' | 'air' | 'fall' | 'land' | 'swim' | 'ladder' | 'vault' | 'seated' | 'down' | 'recover';
+  | 'takeoff' | 'air' | 'fall' | 'land' | 'dodge' | 'swim' | 'ladder' | 'vault' | 'seated' | 'down' | 'recover';
 
 /** One clock for controllers, view, sound and distant figures. Phase zero is
  * right touchdown. Lower-body motion has priority over independent actions. */
@@ -15,12 +15,15 @@ export class Gait {
   accelForward = 0; accelSide = 0;
   stride = 1.14; stance = .54; rate = 0; distance = 0;
   landing = 0; stairs = 0;
+  landingTime = Infinity;
+  airTime = 0;
+  airLead: -1 | 1 = -1;
+  dodge = 0; dodgePhase = 1; dodgeSide = 0; dodgeForward = 0;
   contact: -1 | 0 | 1 = -1;
   strokePhase=0;
   stroke: -1 | 0 | 1 = -1;
   private recovery = 0;
   private yaw = 0;
-  private flight = 0;
   private still = 1;
   private fallSpeed = 0;
   private x = 0; private y = 0; private z = 0;
@@ -59,19 +62,36 @@ export class Gait {
     this.lateral=speed>.025?(vx*c-vz*sn)/speed:0;
     this.forward=speed>.025?-(vx*sn+vz*c)/speed:0;
     this.landing=damp(this.landing,0,10,dt);
+    this.landingTime+=dt;
     if (s.airborne&&valid&&!s.climbing&&!s.swimming) {
-      this.flight+=dt;
+      if (!this.airTime) {
+        // Release the unsupported leg first and keep that lead past the apex.
+        this.airLead = (s.walkPhase % TAU) < Math.PI ? -1 : 1;
+        this.landingTime=Infinity;
+        this.landing=0;
+      }
+      this.airTime+=dt;
       this.fallSpeed=Math.max(this.fallSpeed,-this.vy);
     } else {
-      if(this.flight>0&&onFoot&&!warp)
-        this.landing=clamp(this.fallSpeed*.105+this.flight*.26,.08,1);
-      this.flight=this.fallSpeed=0;
+      if(this.airTime>0&&onFoot&&!warp) {
+        this.landing=clamp(this.fallSpeed*.105+this.airTime*.26,.08,1);
+        this.landingTime=0;
+      }
+      this.airTime=this.fallSpeed=0;
     }
+    if (!onFoot || warp || s.ai) {
+      this.dodgePhase=1;
+      this.dodge=this.dodgeSide=this.dodgeForward=0;
+    }
+    // The final frame can contain the tail of the burst. Do not mistake it
+    // for the first stride of a walk when the player has released the keys.
+    const dodging=this.dodgePhase<1, finishing=this.mode==='dodge';
     this.recovery=down?.42:Math.max(0,this.recovery-dt);
     this.stairs=onFoot&&valid?(Math.abs(dy)>.14&&Math.abs(dy)<.47&&speed>.1?.34:Math.max(0,this.stairs-dt)):0;
     const moving=speed>.045;
     this.mode=down?'down':s.vehicle?'seated':s.climbing?'ladder':s.swimming?'swim':
-      s.airborne?(s.vaulting?'vault':this.flight<.105&&this.vy>0?'takeoff':this.vy<-.8?'fall':'air'):
+      s.airborne?(s.vaulting?'vault':this.airTime<.105&&this.vy>0?'takeoff':this.vy<-.8?'fall':'air'):
+      dodging?'dodge':
       this.recovery>0?'recover':this.landing>.27?'land':s.prone?'crawl':s.crouch?'crouch':
       !moving?(Math.abs(this.turnRate)>.38?'turn':'idle'):this.stairs>0?'stairs':
       s.sprinting&&speed>5.3?'sprint':speed>4?'run':speed>2.35?'jog':'walk';
@@ -85,7 +105,7 @@ export class Gait {
       const beat=Math.floor((this.strokePhase+s.id)/Math.PI);
       if (speed>.25 && beat!==prev) this.stroke=beat%2?1:0;
     }
-    if(!onFoot||!moving||warp){
+    if(!onFoot||!moving||warp||dodging||finishing){
       this.still+=dt;
       return;
     }
@@ -101,6 +121,15 @@ export class Gait {
     this.stance=this.stairs>0||s.crouch||s.prone?.54:.54-.25*blend;
     this.rate=speed/this.stride;
     const before=Math.floor(s.walkPhase/Math.PI);
+    if (this.landingTime===0) {
+      // Resume on the foot that reached for the ground. It is already
+      // supporting the landing, so do not generate a second step sound.
+      const support = before%2===0 ? 1 : -1;
+      const next = support===this.airLead ? before : before+1;
+      const phase = (next + .4*this.stance)*Math.PI;
+      s.walkPhase = phase < s.walkPhase ? phase + TAU : phase;
+      return;
+    }
     if(starting)s.walkPhase=(before+this.stance)*Math.PI;
     s.walkPhase+=TAU*travel/this.stride;
     const after=Math.floor(s.walkPhase/Math.PI);

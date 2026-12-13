@@ -4,7 +4,9 @@ import { sleeve, wardrobe, type Side } from './Tailoring';
 import type { CharacterId } from '../creatures/Fox';
 import type { Grip, Socket } from './Poses';
 
-const up=new T.Vector3(0,1,0);
+// A tucked elbow can sit directly below the shoulder. A tilted reference
+// keeps the upper sleeve from spinning around its seam at that crossing.
+const up=new T.Vector3(0,1,0), upperUp=new T.Vector3(0,1,-.65);
 export class Arm {
   readonly group=new T.Group();
   readonly hand:T.Mesh;
@@ -66,17 +68,37 @@ export class Arm {
     const distance=Math.max(.001,axis.length());
     axis.divideScalar(distance);
     const length=(s<0?.505:.376)*(.88+bulk*.12);
-    const half=distance*.5;
+    // Let the off-camera shoulder follow a long reach. This eases into
+    // extension without stretching the forearm or snapping the elbow straight.
+    const extra=Math.max(0,distance-1.88*length);
+    const carry=extra*extra/(extra+.12*length);
+    shoulder.addScaledVector(axis,-carry);
+    const half=(distance-carry)*.5;
     const bend=Math.sqrt(Math.max(.0025,length*length-half*half));
     pole.set(s*(s<0?1.2:.58),-1,.04);
     pole.addScaledVector(axis,-pole.dot(axis)).normalize();
     elbow.copy(wrist).addScaledVector(axis,half).addScaledVector(pole,bend);
+    // A wide load turning across the chest can fold the supporting paw
+    // back through its cuff. Guide the elbow onto a cone around the palm
+    // axis, easing from 60 to 70 degrees while keeping the grip fixed.
+    const palm=this.target.subVectors(wrist,hand.position).normalize();
+    const arm=axis.subVectors(elbow,wrist);
+    const cosine=arm.dot(palm)/length;
+    if(cosine<.5){
+      const k=Math.min(1,(.5-cosine)/.3);
+      const limit=.5-.3*k*(1-.5*k);
+      arm.addScaledVector(palm,-cosine*length);
+      if(arm.lengthSq()<1e-10)arm.set(s,-1,0).projectOnPlane(palm);
+      arm.setLength(length*Math.sqrt(1-limit*limit));
+      elbow.copy(wrist).add(arm).addScaledVector(palm,limit*length);
+      shoulder.sub(elbow).setLength(length).add(elbow);
+    }
     this.segment(forearm,wrist,elbow,.375);
     this.segment(upper,elbow,shoulder,.345);
   }
   private segment(mesh:T.Mesh,from:T.Vector3,to:T.Vector3,length:number){
     mesh.position.copy(from);
-    this.basis.lookAt(to,from,up);
+    this.basis.lookAt(to,from,mesh===this.upper?upperUp:up);
     mesh.quaternion.setFromRotationMatrix(this.basis);
     mesh.scale.z=this.target.subVectors(to,from).length()/length;
   }

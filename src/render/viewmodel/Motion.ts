@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import { clamp, damp, lerp } from '../../core/math';
 import type { PlayerController } from '../../player/PlayerController';
+import type { Gait } from '../../sim/Gait';
 import type { Match } from '../../sim/Match';
 import type { Door } from '../../world/Dynamic';
 import { presentation, type Adjustment } from './Poses';
@@ -21,8 +22,10 @@ export class Motion {
   private sprint=0; private crouch=0; private prone=0; private air=0;
   private use=0; private wall=0; private strafe=0; private gait=0;
   private push=0; private bank=0; private impact=0;
+  private rise=0; private shoulder=0;
   private tilt=0; private turn=0;
   private direction=new T.Vector3();
+  private brace=new T.Vector3();
   bind(m:Match){
     m.ev.on('playerFire',()=>{this.kick=Math.min(.056,this.kick+.036);this.flash=.045;this.inspect=0;});
     m.ev.on('swing',({s})=>{if(s===m.player)this.slash=.39;});
@@ -38,6 +41,43 @@ export class Motion {
     const p=cam.position,dir=cam.getWorldDirection(this.direction);
     return 1-ease(m.trace(m.player.team,p.x,p.y-.09,p.z,dir.x,dir.y,dir.z,1.26,null).t,.28,1.26);
   }
+  /** Shared by the camp and field rigs. Move the entire load before solving
+   * the wrists so the two palms follow the same arc. The studio can supply
+   * flight and impact directly when there is no simulation running. */
+  travel(dt:number,mount:T.Group,gait:Gait,options:Preferences,weight:number,
+    freedom=1,airborne=gait.airTime>0,dip=gait.landing*.21){
+    const flight=airborne&&gait.mode!=='vault';
+    const response=19/Math.sqrt(weight);
+    this.air=damp(this.air,flight?1:0,response,dt);
+    this.rise=damp(this.rise,flight?clamp(gait.vy/4,-1,1):0,response,dt);
+    this.shoulder=damp(this.shoulder,flight?gait.airLead:0,response*.74,dt);
+    this.impact=damp(this.impact,clamp(dip,0,.18),26/weight,dt);
+    // The initial lag reverses into the braking step. When a ledge cuts
+    // the bound short, release the hold gradually into freefall.
+    if(gait.dodge){
+      const lag=gait.dodge*(1-1.5*ease(gait.dodgePhase,.33,.88));
+      this.brace.set(lag*gait.dodgeSide,gait.dodge,lag*gait.dodgeForward);
+    }else if(this.brace.y){
+      this.brace.multiplyScalar(Math.exp(-response*dt));
+      if(this.brace.y<.0001)this.brace.setScalar(0);
+    }
+    const {x:side,y:tuck,z:forward}=this.brace;
+    const k=freedom*intensity(options)*(options.viewSway??1);
+    if(!k||(!tuck&&this.air<.0001&&Math.abs(this.shoulder)<.0001&&this.impact<.0001&&gait.landingTime>.31))return;
+
+    // Hands lag the upward impulse, float toward the apex and lift into
+    // the catch. A small return after compression follows the same impact.
+    const age=gait.landingTime;
+    const rebound=gait.landing*ease(age,.09,.18)*(1-ease(age,.18,.31));
+    const landing=(this.impact-.51*rebound)*(options.landingMotion??1);
+    mount.position.x-=k*(.016*side+.007*this.shoulder);
+    mount.position.y-=k*(.026*tuck+.009*this.air+.021*this.rise+.17*landing);
+    mount.position.z+=k*(.015*tuck+.026*forward+.011*this.air);
+    const r=mount.rotation;
+    r.set(r.x+k*(.038*this.air-.074*this.rise-.24*landing-.09*tuck-.045*forward),
+      r.y+k*(.055*side+.024*this.shoulder),
+      r.z-k*(.13*side+.05*this.shoulder),r.order);
+  }
   advance(dt:number,pc:PlayerController,m:Match,cam:T.Camera,options:Preferences,
     id:string,model:Model,mount:T.Group,tune:Adjustment|undefined,pending:number){
     const p=m.player, pose=presentation(id), w=pose.weight;
@@ -47,7 +87,7 @@ export class Motion {
     const amount=intensity(options),sway=amount*(options.viewSway??1);
     // The studio supplies its own speed and phase without stepping a match.
     const gait=p.gait, speed=gait.active?gait.speed:p.speed;
-    const stride=Math.min(1,speed/5)*(pc.onGround&&!p.swimming&&!p.climbing?1:0);
+    const stride=Math.min(1,speed/5)*(pc.onGround&&!p.swimming&&!p.climbing&&gait.mode!=='dodge'?1:0);
     this.time+=dt;
     this.kick=damp(this.kick,0,17,dt);
     this.flash=Math.max(0,this.flash-dt);
@@ -56,19 +96,17 @@ export class Motion {
     this.slash=Math.max(0,this.slash-dt);
     this.switching=Math.max(0,this.switching-dt);
     this.door=Math.max(0,this.door-dt);
-    this.sprint=damp(this.sprint,p.sprinting?ease(speed,.5,5):0,11/w,dt);
+    this.sprint=damp(this.sprint,p.sprinting&&gait.mode!=='dodge'?ease(speed,.5,5):0,11/w,dt);
     this.crouch=damp(this.crouch,p.crouch?1:0,10,dt);
     this.prone=damp(this.prone,p.prone?1:0,8,dt);
-    this.air=damp(this.air,p.airborne?1:0,12,dt);
     this.use=damp(this.use,pc.using?1:0,13,dt);
     this.wall=damp(this.wall,this.proximity(m,cam),9,dt);
     this.gait=damp(this.gait,stride,10/w,dt);
     this.strafe=damp(this.strafe,clamp(gait.lateral*speed/5,-1,1),10/w,dt);
     this.push=damp(this.push,clamp(gait.accelForward/24,-1,1),14/w,dt);
     this.bank=damp(this.bank,clamp(gait.accelSide/24,-1,1),13/w,dt);
-    this.impact=damp(this.impact,clamp(pc.landDip,0,.18),26/w,dt);
     this.inspect=Math.max(0,this.inspect-dt);
-    if(ads>.2||p.sprinting||p.reloadT>0)this.inspect=0;
+    if(ads>.2||p.sprinting||p.reloadT>0||gait.mode==='dodge')this.inspect=0;
     const phase=1-this.inspect/2.8;
     const inspection=ease(phase,0,.19)*(1-ease(phase,.81,1));
     this.tilt=damp(this.tilt,inspection,18,dt);
@@ -105,13 +143,13 @@ export class Motion {
     // All offsets precede the socket solve and fade completely in aim.
     x-=this.bank*.018*drift;
     z+=this.push*.027*drift;
-    rx-=(this.push*.032+this.impact*(options.landingMotion??1)*.24)*drift;
+    rx-=this.push*.032*drift;
     rz+=this.bank*.048*drift+Math.sin(phaseLag)*.022*bob;
     rx+=Math.sin(t*1.84+.6)*.004*breath;
     x-=(pc.swayX*.28+this.strafe*.014)*drift;
-    y+=pc.swayY*.21*drift-(this.air*.019+this.impact*(options.landingMotion??1)*.17)*drift;
+    y+=pc.swayY*.21*drift;
     ry-=pc.swayX*.88*drift;
-    rx+=(-pc.swayY*.68+this.air*.074)*drift;
+    rx-=pc.swayY*.68*drift;
     rz-=(pc.swayX*.51+this.strafe*.07)*drift+pc.lean*.095*free;
     x-=.042*run+.017*near;y-=.059*run+.038*near+(.009*this.crouch+.016*this.prone)*free;
     ry+=.39*run+.21*near;rx-=.28*run+.22*near;
@@ -171,6 +209,9 @@ export class Motion {
     mount.position.set(x,y,z);
     mount.scale.setScalar(scale);
     mount.rotation.set(rx,ry,rz,'YXZ');
+    const mobility=free*(1-this.reach)*(1-this.use)*(1-this.wall)*(1-this.tilt)*(1-this.magHand)
+      *(1-clamp(cast?swing:drop,0,1));
+    this.travel(dt,mount,gait,options,w,mobility,p.airborne&&!p.vaulting,pc.landDip);
     mount.updateMatrix();
   }
 }

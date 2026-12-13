@@ -4,6 +4,8 @@ import type { ClassId } from '../config';
 import type { Look } from '../core/Career';
 import { hunterLook } from '../core/Hunts';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
+import { airResponse, clipFootMotion, integrateStride } from '../sim/FootMotion';
+import { MovementActions } from '../sim/MovementActions';
 import { CLASS_CHARACTER } from '../render/creatures/Species';
 import { ViewModel } from '../render/ViewModel';
 import { presentation } from '../render/viewmodel/Poses';
@@ -29,9 +31,11 @@ export class Walker {
   item = 'optic';
   private look!: Look;
   private hands?: ViewModel;
-  private vx = 0;
+  private readonly motion = { velX:0, velZ:0, stepX:0, stepZ:0 };
+  private readonly actions = new MovementActions();
   private vy = 0;
-  private vz = 0;
+  private sway = 0;
+  private compression = 0;
   private grounded = true;
   private smoothY: number;
   private arm = Infinity;
@@ -67,7 +71,9 @@ export class Walker {
     this.clearHands();
     this.look = {...look};
     this.actor = new CampActor(this.game, 1, cls, this.look,true);
+    this.actions.reset(this.actor.soldier.gait);
   }
+  cancelActions() { this.actions.cancel(this.actor.soldier.gait); }
   emote(name: Emote) {
     this.skip();
     this.actor.emote(name);
@@ -88,7 +94,8 @@ export class Walker {
     this.yaw = yaw;
     this.pitch = -.125;
     this.smoothY = this.y = this.floor(surface??this.game.terrain.heightAt(this.x,this.z));
-    this.vx = this.vy = this.vz = 0;
+    this.motion.velX = this.motion.velZ = this.vy = this.sway = this.compression = 0;
+    this.actions.reset(this.actor.soldier.gait);
     this.grounded = true;
     this.arm = Infinity;
     this.actor.emote('idle');
@@ -98,10 +105,10 @@ export class Walker {
     const {x,z,game} = this;
     return Math.max(game.terrain.heightAt(x,z), game.col.groundTop(x,z,reference));
   }
-  private advance(dt: number) {
+  private advance(dt: number, dx: number, dz: number) {
     const {game,x,z,y} = this;
-    this.x = clamp(x + this.vx * dt, -145, 145);
-    this.z = clamp(z + this.vz * dt, -145, 145);
+    this.x = clamp(x + dx, -145, 145);
+    this.z = clamp(z + dz, -145, 145);
     game.col.resolveCircle(this, .34, y, 1.76, .4);
     // Stay on the banks unless there is a solid crossing. Check the
     // walkable surface first, since the river bed may be far below it.
@@ -111,10 +118,10 @@ export class Walker {
       this.z = z;
       floor = this.floor(y);
     }
+    const rise = (this.vy - 8.5*dt)*dt;
     this.vy -= dt * 17;
-    const rise = this.vy * dt;
     if (rise > 0 && game.col.raycast(this.x,y+1.7,this.z,0,1,0,rise+.08,this.hit)) this.vy = 0;
-    this.y += this.vy * dt;
+    else this.y += rise;
     if (this.y <= floor || (this.grounded && this.y - floor < .45)) {
       if (this.vy < -4) game.audio.land();
       this.grounded = true;
@@ -123,32 +130,39 @@ export class Walker {
     } else this.grounded = false;
   }
 
-  tick(dt: number, moveX: number, moveForward: number, lookX: number, lookY: number, sprint: boolean, jump: boolean) {
+  tick(dt: number, moveX: number, moveForward: number, lookX: number, lookY: number, sprint: boolean,
+    jump: boolean, dodge = false, tap?: {x:number; y:number}) {
     dt = clamp(dt,0,.1);
     const opts = this.game.settings.data;
     const length = Math.hypot(moveX, moveForward);
-    if (opts.reducedMotion || length || lookX || lookY || jump) this.skip();
+    if (opts.reducedMotion || length || lookX || lookY || jump || dodge) this.skip();
     this.elapsed += dt;
     this.yaw -= lookX;
     this.pitch = clamp(this.pitch + (opts.invertY ? lookY : -lookY), -1.35, 1.25);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-    const rate = length ? 18 : 36, pace = (sprint ? 7.7 : 4.6) / Math.max(1,length);
-    this.vx = damp(this.vx, (cos * moveX - sin * moveForward) * pace, rate, dt);
-    this.vz = damp(this.vz, (-sin * moveX - cos * moveForward) * pace, rate, dt);
-    if (jump && this.grounded) {
+    const rate = this.grounded ? (length ? 18 : 36) : airResponse(!length);
+    const pace = (sprint ? 7.7 : 4.6) / Math.max(1,length);
+    const q = this.motion, gait = this.actor.soldier.gait;
+    integrateStride(q,(cos*moveX - sin*moveForward)*pace,(-sin*moveX - cos*moveForward)*pace,rate,dt);
+    if (this.actions.begin(dt,this.grounded,jump)) {
       this.grounded = false;
       this.vy = 5.5;
       this.actor.emote('idle');
+    } else if (this.grounded && dodge && this.actions.start(this.yaw,moveX,moveForward,tap)) {
+      this.actor.emote('idle');
     }
+    const catchStep = this.actions.blend(q,gait,this.yaw,dt);
     const {x,z} = this;
-    const steps = Math.ceil(dt * 60);
-    for (let i = 0; i < steps; i++) this.advance(dt / steps);
+    const steps = Math.max(1, Math.ceil(dt * 60), Math.ceil(Math.hypot(q.stepX,q.stepZ)/.2));
+    for (let i = 0; i < steps; i++) this.advance(dt / steps,q.stepX/steps,q.stepZ/steps);
+    clipFootMotion(q,this.x-x,this.z-z);
+    if (!this.grounded && this.actions.dodging) this.cancelActions();
     const distance = Math.hypot(this.x - x, this.z - z);
-    const speed = Math.min(distance / Math.max(dt,.0001), Math.hypot(this.vx,this.vz));
+    const speed = distance / Math.max(dt,.0001);
     this.actor.tick(dt,this.x,this.z,this.yaw,speed,this.y,this.pitch * .48,!this.grounded);
-    if (this.grounded && this.actor.soldier.gait.contact>=0) {
+    if (this.grounded && (gait.contact>=0 || (catchStep && speed>.5))) {
       const top = this.game.terrain.heightAt(this.x,this.z);
-      this.game.audio.step(sprint, this.y < WATER_Y, this.y > top + .04 ? 'wood' : 'grass');
+      this.game.audio.step(sprint || catchStep, this.y < WATER_Y, this.y > top + .04 ? 'wood' : 'grass');
     }
     this.camera(dt, speed);
   }
@@ -173,6 +187,9 @@ export class Walker {
   private camera(dt: number, speed: number) {
     const {camera} = this.game.gr, opts = this.game.settings.data, pos = camera.position;
     const reduced = opts.reducedMotion;
+    const gait = this.actor.soldier.gait, intensity = reduced ? 0 : opts.motionIntensity;
+    this.compression = damp(this.compression,gait.landing,28,dt);
+    const dip = intensity*(.094*gait.dodge + .16*this.compression*opts.landingMotion);
     const target = this.first ? 0 : 1;
     this.transition = reduced ? target : clamp(this.transition + (this.first ? -dt : dt) * 4, 0, 1);
     const third = smoothstep(0,1,this.transition);
@@ -182,7 +199,7 @@ export class Walker {
     const off = this.offset.set(s * back + c * side, .38 * third - Math.sin(this.pitch)*distance, c * back - s * side);
     const base = this.y - (this.actor.emoteName === 'sit' ? .56 : 0);
     this.smoothY = reduced ? base : damp(this.smoothY,base,21,dt);
-    pos.set(this.x,this.smoothY + 1.62,this.z);
+    pos.set(this.x,this.smoothY + 1.62 - dip,this.z);
     const reach = this.clearance(pos, off, off.length());
     this.arm = reduced || this.arm >= reach ? reach : damp(this.arm, reach, 14, dt);
     pos.addScaledVector(off,this.arm);
@@ -194,17 +211,18 @@ export class Walker {
       pos.y += 17.6 * arrival;
       pos.z -= 1.8 * arrival;
     }
-    camera.rotation.set(this.pitch - .077*arrival,this.yaw - .055*arrival,0,'YXZ');
-    const fov = lerp(opts.fov, 69, arrival);
+    const roll = -.023*intensity*opts.cameraSway*gait.dodgeSide*gait.dodge;
+    camera.rotation.set(this.pitch - .077*arrival,this.yaw - .055*arrival,roll,'YXZ');
+    const fov = lerp(opts.fov + 2*intensity*gait.dodge, 69, arrival);
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     this.actor.root.visible = this.visible && (this.intro || this.arm > .94);
     if (this.hands) this.hands.root.visible = false;
-    if (this.visible && !this.intro && third < .28) this.hold(speed,third);
+    if (this.visible && !this.intro && third < .28) this.hold(speed,third,dt);
   }
 
   /** Use the same independent depth layer, species paws and equipment as
    * the field. Carry lowered field glasses when walking through the plaza. */
-  private hold(speed: number, third: number) {
+  private hold(speed: number, third: number, dt: number) {
     const {gr,settings} = this.game;
     if (!this.hands) {
       this.hands = new ViewModel(gr.camera,0,this.look,settings);
@@ -220,9 +238,12 @@ export class Walker {
     for (const child of vm.mount.children) if (child !== vm.models[vm.cur].mesh) child.visible = false;
     const pose = presentation(vm.cur), lower = vm.cur === 'optic' ? .093 : .035;
     const phase = this.actor.soldier.walkPhase;
-    const sway = opts.reducedMotion ? 0 : Math.min(speed/4.6,1) * opts.headBob * opts.viewSway;
+    const gait = this.actor.soldier.gait;
+    this.sway = damp(this.sway,this.grounded ? Math.min(speed/4.6,1)*(1-gait.dodge) : 0,17,dt);
+    const sway = opts.reducedMotion ? 0 : this.sway * opts.motionIntensity * opts.headBob * opts.viewSway;
     vm.mount.position.set(pose.at[0]+.019*sway*Math.sin(phase),pose.at[1]-lower-third-.011*sway*Math.cos(2*phase),pose.at[2]);
     vm.mount.rotation.set(...pose.angles);
+    vm.motion.travel(dt,vm.mount,gait,opts,pose.weight);
     vm.mount.scale.setScalar(pose.scale);
     vm.mount.updateMatrix();
     for (const arm of vm.arms) {

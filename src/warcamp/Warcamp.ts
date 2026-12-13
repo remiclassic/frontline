@@ -108,12 +108,20 @@ export class Warcamp {
   private setupControls() {
     const g=this.g, input=g.input, canvas=document.getElementById('game')!;
     const signal=this.listeners.signal;
-    this.root.addEventListener('click',e=>{
+    const activate=(e:MouseEvent)=>{
       const el=(e.target as HTMLElement).closest<HTMLElement>('[data-camp]');
       if(!el || el===$('shade') && el!==e.target)return;
+      // Movement starts on finger-down. Keep keyboard and assistive clicks
+      // working without repeating the action when a held finger lifts.
+      const instant=el.dataset.camp==='jump'||el.dataset.camp==='dodge';
+      if(e.type==='pointerdown'){
+        if(!instant||e.button!==0)return;
+        e.preventDefault();
+      }else if(instant&&e.detail)return;
       g.audio.uiClick();
       this.act(el.dataset.camp!);
-    });
+    };
+    this.root.addEventListener('click',activate);
     this.root.addEventListener('change',e=>{
       const el=e.target;
       if(el instanceof HTMLSelectElement && el.hasAttribute('data-rack-family')){
@@ -121,6 +129,7 @@ export class Warcamp {
         $('panel').querySelector<HTMLSelectElement>('[data-rack-family]')?.focus({preventScroll:true});
       }
     },{signal});
+    if(g.touch)this.root.addEventListener('pointerdown',activate);
     canvas.addEventListener('pointerdown',e=>{
       if(this.page||g.ui.modalOpen)return;
       if(this.hidden&&g.touch){this.hidden=false;return}
@@ -257,7 +266,7 @@ export class Warcamp {
           this.message('Victory supper · +'+(h.data.levels.fire>=2?5:2)+' bond for all recruits');
         }else this.open(this.page,true);
         break;
-      case 'river':if(h.data.levels.workshop){this.close();this.river.start();}break;
+      case 'river':if(h.data.levels.workshop){this.close();w.cancelActions();this.river.start();}break;
       case 'fish':this.river.act();break;
       case 'modal': g.ui.openModal(arg);break;
       case 'works':case 'hunts':
@@ -283,6 +292,7 @@ export class Warcamp {
       case 'close':this.close();break;
       case 'view':w.toggle();break;
       case 'jump':this.jump=true;break;
+      case 'dodge':g.input.queueDodge(this.mx,this.my);break;
       case 'action': if(this.practice.aiming)g.input.btnPressed[0]=true;else this.key('KeyE');break;
       case 'interact':this.key('KeyE');break;
       case 'go':this.go(arg);break;
@@ -294,10 +304,10 @@ export class Warcamp {
         break;
       case 'editor':void g.openEditor();break;
       case 'drill':g.startTraining(arg);break;
-      case 'practice':this.close();this.practice.start(arg);break;
+      case 'practice':this.close();w.cancelActions();this.practice.start(arg);break;
       case 'stop': this.motor.stop();this.practice.stop();this.river.stop();break;
       case 'cycle': if(this.motor.active)this.motor.reset();else this.practice.key('KeyR');break;
-      case 'drive':this.close();this.motor.start();break;
+      case 'drive':this.close();w.cancelActions();this.motor.start();break;
       case 'fit':case 'car':case 'paint':case 'paintSave':{
         const panel=$('panel'),top=panel.scrollTop;
         if(id==='fit')this.fitting.act(arg);
@@ -502,8 +512,8 @@ export class Warcamp {
     if(w.intro) {
       if(!tips.firstElementChild)tips.innerHTML=button('skip','Skip arrival');
     } else {
-      const hint=g.touch?'Left stick to walk · Drag to look':inp.padActive?'Left stick to walk · Y use · B view · Start menu':
-        `${['KeyW','KeyA','KeyS','KeyD'].map(label).join('')} move   ·   ${inp.active?'Esc release':'Click to look'}   ·   ${label('KeyV')} view   ·   ${label('KeyE')} talk / use`;
+      const hint=g.touch?'Left stick to walk · Drag to look':inp.padActive?'Left stick to walk · Flick twice to dodge · A jump · Y use · B view · Start menu':
+        `${['KeyW','KeyA','KeyS','KeyD'].map(label).join('')} move · Double-tap to dodge · ${label('Space')} jump · ${inp.active?'Esc release':'Click to look'} · ${label('KeyV')} view · ${label('KeyE')} talk / use`;
       text(tips,g.settings.data.hints&&!g.settings.data.hudLean&&this.elapsed<9&&!node&&!near&&!person?hint:'');
     }
   }
@@ -537,7 +547,8 @@ export class Warcamp {
       const driving=this.motor.active;
       const fishing=this.river.active;
       if(fishing)w.tick(dt,0,0,0,0,false,false);
-      else w.tick(dt,aim||driving?0:x,aim||driving?0:z,lx,ly,sprint,!aim&&!driving&&(this.jump||inp.hit('Space')));
+      else w.tick(dt,aim||driving?0:x,aim||driving?0:z,lx,ly,sprint,
+        !aim&&!driving&&(this.jump||inp.hit('Space')), !aim&&!driving&&inp.hit('Backslash'), inp.dodgeDir);
       const ride=driving?this.motor.tick(dt,x,z,this.jump||inp.down('Space')):'';
       this.jump=false;
       this.dx=this.dy=0;

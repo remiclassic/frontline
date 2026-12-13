@@ -32,12 +32,39 @@ Below 0.045 m/s, phase holds and the last swinging foot settles. After a sustain
 | Occupied vehicle | Seat pose on a chassis-local anchor | Seat change or dismount handover |
 | Ladder or swim | Rung targets or alternating strokes | Lip transfer, release or shore |
 | Airborne | Vault, takeoff, air or fall, selected by the traversal flag, time and vertical velocity | Ground contact records fall speed and starts compression |
+| Dodge | Plant the trailing boot, push sideways or along the requested heading, then catch with the leading heel | Blend back to the current stride or release into a fall at a ledge |
 | Recovery or landing | Short decaying pose over active input | Return to ordinary stance |
 | Prone or crouched | Low idle or travel according to actual speed | Clear posture with overhead space |
 | Stationary | Idle or pivot according to yaw rate | Translation or completed pivot |
 | Moving | Stairs, walk, jog, run or sprint | Speed and recent changes in floor height select the next blend |
 
 Alertness, aim, load, treatment, gestures and carrying are independent upper-body weights. A stationary crouch and a moving crouch share a state and differ in motion weight. A landing never waits for a pose to finish before accepting movement. The jump compresses the pose during takeoff without delaying the input.
+
+## Dodging and jumping
+
+[Watch the Warcamp movement clip](animation/dodge-jump.mp4) for both lateral dodges, a running jump in profile and a diagonal dodge from the chase camera. These are in-game poses captured at 60 simulation steps per second.
+
+Double-tap a movement key or flick the left stick twice in the same direction within 230 ms. The dedicated Dodge key defaults to backslash and can be rebound. On touch, tap Dodge while steering. With no direction the dedicated control steps back. Space, controller A and the Jump button all use the same jump timing.
+
+Both controllers use `MovementActions`. A dodge covers about 3 m in 360 ms on clear ground and can start again after 950 ms. It requires standing on solid ground. In a match it costs 14% stamina at the standard exertion rate. The move grants no invulnerability. The launch heading stays fixed in world space while the player turns. The controller integrates the burst and the underlying stride separately, then resolves the proposed step against the world. A blocked dodge cannot store speed for later. The leading foot catches at 72% of the bound, with one contact sound when moving.
+
+The jump accepts a press up to 120 ms before landing or 90 ms after stepping off a ledge. Launch spends that grace immediately. The unsupported leg leads, the other heel trails, and the arms counterbalance. Vertical speed drives extension on descent. The knees absorb the landing while the player can already steer. Reduced motion suppresses the extra camera and first-person movement.
+
+### Limb continuity
+
+The jump keeps the launch pose and then unfolds the leading leg toward the direction of travel. The first support after landing starts from the airborne boot position. During a quick reversal the free boot starts a new swing from its current position. Its reach depends on the character's leg length. Warcamp elbows follow the hand arc, and the first-person sleeves keep their length as the wrists move.
+
+These are the largest frame-to-frame movements of the rendered joints in character space across all eight Warcamp builds in a 60 Hz test. The reversal used a 5 m/s lateral target in each direction. Each jump sample includes touchdown. Smaller numbers here reflect removal of abrupt jumps between poses.
+
+| Motion and joint | Previous build a6c2769 | Revised build |
+| --- | ---: | ---: |
+| Strafe reversal, boot | 109.8 cm | 11.0 cm |
+| Strafe reversal, knee | 67.6 cm | 13.5 cm |
+| Running jump, boot | 37.8 cm | 10.2 cm |
+| Sideways jump, boot | 45.9 cm | 8.5 cm |
+| Forward dodge, elbow | 45.9 cm | 9.5 cm |
+
+Run `npx vitest run tests/legContinuity.test.ts tests/campArmMotion.test.ts tests/armContinuity.test.ts` to check the solved joints, reach and sleeve contact. The tests use several frame rates and include the transition frames. They sample representative motions and do not guarantee that every costume clears every pose.
 
 ## Locking and release
 
