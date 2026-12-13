@@ -217,6 +217,8 @@ export interface RigInput {
   patient?: Soldier;
   using?: boolean;
   seated?: number;
+  /** Feet travel with the level Skyfall deck until this rider jumps. */
+  onDeck?: boolean;
 }
 
 /** Body parts for the rig, each in the space described above (lets the woodland characters reuse this skeleton). */

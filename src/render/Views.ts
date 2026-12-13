@@ -208,14 +208,14 @@ export class VehicleView {
       const a=new GeoAcc(), gold=0xe3ae59, wood=0x754735;
       a.box(0,0.64,0,2.45,.78,5.4,wood)
         .box(0,2.79,0,2.48,0.13,5.18,T.vehicle)
-        .box(0,1.23,0,2.5,0.18,5.44,gold)
+        .box(0,.93,0,2.5,.18,5.44,gold) // Brass band below the cabin floor and passengers' boots.
         .box(0,5.51,5.93,0.2,3.37,2.34,T.accent,0.36,0,0)
         .box(0,5.42,5.83,5.43,0.15,1.58,T.vehicle);
 
       for(const side of [-1,1]) {
         for(const z of [-1.96,0,1.96]) {
           a.box(side*1.56,3.04,z,0.074,3.99,0.074,wood,0,0,-side*0.27)
-            .box(side*1.14,1.95,z*1.26,0.09,1.69,0.09,gold);
+            .box(side*1.14,1.90,z*1.26,0.09,1.79,0.09,gold);
         }
         a.box(side*1.32,1.52,1.94,0.28,0.45,0.29,0xffd45a);
       }
@@ -885,9 +885,12 @@ export class EntityViews {
     // the first frame and immediately retire most of those rigs.
     this.density=Math.max(.94*smoothstep(35,82,localCast),damp(this.density,this.crowded?1:0,4,dt));
     const heroRange = (25-15*this.density)*this.lodScale;
+    const flight = !film && m.drop?.active ? m.drop : undefined;
     for (let i = 0; i < this.soldiers.length; i++) {
       let v = this.soldiers[i];
       const s = film?.people[i] ?? v.s;
+      // Pairs jump in sequence. The rear rows still ride the deck during the first glides.
+      const onDeck = flight?.riders.find(r => r.s === s)?.phase === 'aboard';
       if (WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
         // a woodland soldier who changed class becomes a different character: rebuild the view
         if (v.rig instanceof CharacterRig) v.rig.disposeCape();
@@ -910,8 +913,8 @@ export class EntityViews {
       // stepping out of a vehicle or spawning: start low and rise
       if (v.wasHidden) {
         v.wasHidden = false;
-        if (s.isPlayer && !s.vehicle && s.state === 'alive') {
-          // Reappear mid-stride after a camera switch or a tight doorway.
+        if ((s.isPlayer || onDeck) && !s.vehicle && s.state === 'alive') {
+          // Preserve the current stance on camera switches and when revealing the crew.
           v.proneK = s.prone ? 1 : 0;
           v.crouchK = s.crouch ? 1 : 0;
           v.moveK = Math.min(1,s.gait.speed/(s.prone?1.2:3.4));
@@ -935,7 +938,7 @@ export class EntityViews {
       const far = d2 > m.scale.drawRange * m.scale.drawRange;
       // Keep the front ranks articulated. Stagger changes across a formation
       // as the camera moves, preserving riders and paired interactions.
-      const priority=s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s);
+      const priority=onDeck||s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s);
       const packed=15.5+(s.id%7)*.42;
       const range=(m.scale.rigRange-(priority?0:this.density)*Math.max(0,m.scale.rigRange-packed))*this.lodScale
         +(v.rig?.root.visible?1.1:0);
@@ -980,6 +983,7 @@ export class EntityViews {
         I.patient=this.reviving.get(s);
         I.using=s.isPlayer && this.playerUsing;
         I.seated=v.mount.seated;
+        I.onDeck=onDeck;
         this.groundY=s.pos.y;
         v.poseElapsed+=poseDt;
         // Pause only settled mid-distance idles between samples. Feet in
@@ -992,7 +996,7 @@ export class EntityViews {
           this.soles.add(v.rig,d2);
           continue;
         }
-        I.dt = v.poseElapsed; I.t = film?.time ?? m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
+        I.dt = v.poseElapsed; I.t = film?.time ?? flight?.time ?? m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
         v.poseElapsed=0;
         v.rig.update(s, I);
         if (!s.vehicle) this.soles.add(v.rig,d2);

@@ -231,7 +231,8 @@ export class FootPlacement {
   update(s: Soldier, input: RigInput, feet: Vector3[], width: number, stagger: number,
          kneel: number, sprint: number, spring: number, teleported: boolean, legLength: number) {
     const { dt, t } = input, g = s.gait;
-    const reset = !this.valid || teleported || t-this.time > .22 || t < this.time;
+    // Rebuild deck contacts from the rider's local stance as the ship moves.
+    const reset = input.onDeck || !this.valid || teleported || t-this.time > .22 || t < this.time;
     const touchdown = !this.valid && !teleported && g.landingTime===0;
     const moving = g.active && g.rate>0;
     const yaw = s.yaw, c = Math.cos(yaw), sn = Math.sin(yaw);
@@ -317,7 +318,8 @@ export class FootPlacement {
         if (reset) {
           foot.world.set(x,y,z);
           foot.yaw = heading;
-          foot.sample(input, y);
+          if (input.onDeck) foot.normal.copy(up);
+          else foot.sample(input, y);
           foot.planted = true;
         } else {
           // Finish the airborne foot first. A trailing boot may need a
