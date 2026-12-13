@@ -17,6 +17,8 @@ import { characterMid, CLASS_CHARACTER } from './creatures/Species';
 import { FIGURE } from './creatures/Figure';
 import { WOODLAND } from './creatures/Culture';
 import { carriageWheel, coachwork, fittings, shell } from './Coachwork';
+import { coachFinish, coachPaint, type CoachFinish } from '../core/ArtisanLook';
+import { addCoachDetails } from './CoachDyes';
 import { ActorBatch } from './ActorBatch';
 
 /** soldiers nearer than this use the articulated rig; beyond it the four-piece model */
@@ -179,11 +181,13 @@ export class VehicleView {
   lamps: THREE.Mesh | null = null;
   lastSpeed = 0; sag = 0; lean = 0; bob = 0; trackTurn = 0;
 
-  constructor(public v: Vehicle) {
-    const T = TEAMS[v.home.team];
+  constructor(public v: Vehicle,finish?: CoachFinish) {
+    const team=TEAMS[v.home.team];
+    const T=finish ? {...team,vehicle:coachPaint[finish][0],accent:coachPaint[finish][2]} : team;
     const body = (a: GeoAcc) => {
       coachwork(a, v.type, T);
       fittings(a,v.type,T);
+      if(finish)addCoachDetails(a,v,finish);
       return new THREE.Mesh(a.build(), sharedMat);
     };
     this.root.rotation.order = 'YXZ';
@@ -452,6 +456,14 @@ export class VehicleView {
       this.root.add(this.turret);
       this.parts.push(tm, this.barrel);
     }
+    if(finish&&v.variant!=='standard'){
+      const a=new GeoAcc();
+      addCoachDetails(a,v,finish);
+      if(a.vertexCount){
+        const trim=new THREE.Mesh(a.build(),sharedMat);
+        this.root.add(trim); this.parts.push(trim);
+      }
+    }
     this.root.add(this.body);
     this.parts.push(this.body);
     for (const p of this.parts) { p.castShadow = true; p.receiveShadow = true; }
@@ -544,8 +556,10 @@ export class EntityViews {
       this.group.add(mesh); this.crowns.set(o.idx,mesh);
     }
     for (const veh of m.vehicles) {
-      const v = new VehicleView(veh);
-      const paint = (look && veh.home.team === m.player.team ? cosmetic('vehicle', look.vehicle).colors : undefined) ?? TEAMS[veh.home.team].camo;
+      const allied=veh.home.team===m.player.team;
+      const finish=allied ? coachFinish(look?.vehicle) : undefined;
+      const v = new VehicleView(veh,finish);
+      const paint = finish ? undefined : (look && allied ? cosmetic('vehicle', look.vehicle).colors : undefined) ?? TEAMS[veh.home.team].camo;
       if (paint) v.root.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && me.material === sharedMat) me.geometry = recolor(me.geometry, paint, TEAMS[veh.home.team].vehicle); });
       this.vehicles.push(v);
       this.group.add(v.root);

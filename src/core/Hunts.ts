@@ -1,4 +1,7 @@
 import type { Cosmetic, Look } from './Career';
+import { artisanLook } from './ArtisanLook';
+import { validWorks, type Works } from './Economy';
+import { materials as supplies } from './Recipes';
 
 export const BEAST_IDS = ['thornback','frostfang','stonemaw'] as const;
 export type BeastId = typeof BEAST_IDS[number];
@@ -39,6 +42,8 @@ type Survey = {
 export type Hunter = {
   version:1; xp:number; inventory:Record<string,number>; equipped:BeastId|null;
   tonic?:boolean;
+  /** Optional on existing saves. The lodge and workshop share one inventory and save write. */
+  works?:Works;
   records:Record<BeastId,Survey>;
 };
 type Store = Pick<Storage,'getItem'|'setItem'>;
@@ -52,7 +57,9 @@ export function newHunter():Hunter {
 const count = (n:number)=>Number.isSafeInteger(n)&&n>=0;
 export function validHunter(h:Hunter) {
   return h?.version===1 && count(h.xp) && (h.tonic===undefined||typeof h.tonic==='boolean') &&
-    materials.every(name=>count(h.inventory?.[name])) &&
+    materials.every(name=>count(h.inventory?.[name])) && !Array.isArray(h.inventory) &&
+    Object.entries(h.inventory).every(([k,n])=>Object.hasOwn(supplies,k)&&count(n)) &&
+    (h.works===undefined||validWorks(h.works)&&!(h.works.armor&&h.equipped)) &&
     BEAST_IDS.every(id=>{
       const r=h.records?.[id];
       return r && count(r.attempts) && count(r.wins) && r.wins<=r.attempts &&
@@ -122,11 +129,14 @@ export function forge(h:Hunter,id:BeastId):Hunter|null {
   if(r.crafted||!r.wins||cost.some(c=>h.inventory[c.name]<c.cost))return null;
   const inventory={...h.inventory};
   for(const c of cost)inventory[c.name]-=c.cost;
-  return {...h,inventory,equipped:id,records:{...h.records,[id]:{...r,crafted:true}}};
+  return {...wearBase(h,id),inventory,records:{...h.records,[id]:{...r,crafted:true}}};
+}
+function wearBase(h:Hunter,id:BeastId|null):Hunter {
+  return h.works?{...h,equipped:id,works:{...h.works,armor:null}}:{...h,equipped:id};
 }
 export function wear(h:Hunter,id:BeastId|null):Hunter|null {
   if(id&&!h.records[id].crafted)return null;
-  return {...h,equipped:id};
+  return wearBase(h,id);
 }
 /** The infirmary trades one surplus material for a single packed dose.
  * Always leave enough for the first set from that creature. */
@@ -144,9 +154,9 @@ export function useTonic(store?:Store) {
 // Use the same tailoring paths as the player's outfit. Removing a set restores
 // every underlying career choice, including those made while wearing it.
 export function hunterLook(look:Look,h=loadHunter()):Look {
-  if(!h.equipped)return look;
-  const id='hunt-'+h.equipped;
-  return {...look,cape:id,shoulders:id,gloves:id,scarf:id};
+  const id='hunt-'+h.equipped,w=h.works;
+  const base=h.equipped?{...look,cape:id,shoulders:id,gloves:id,scarf:id}:look;
+  return w?artisanLook(base,w.armor,w.gear,w.vehicle):base;
 }
 export function hunterCosmetic(slot:keyof Look,id:string):Cosmetic|undefined {
   if(typeof id!=='string'||!id.startsWith('hunt-'))return;

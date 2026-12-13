@@ -25,6 +25,12 @@ The company follows your career across kingdoms. A fixed-role mission or a small
 compatible seats than your duty roll. Use **Put first** to give a companion priority.
 Browser storage holds your progress. Use **About & saves** to make a backup.
 
+### The Artisans’ Guild
+
+Open **Crafting** in the Warcamp to gather, refine and craft. A first trip to Copper Cut supplies enough stone to build the Blacksmith. Choose an ingredient on any recipe to find its source. Scouts can collect rare materials while you play, and kingdom deliveries turn your supplies into campaign stock. Combat bonuses apply only to Beast Hunts.
+
+See the [workshop guide](docs/WORKSHOP.md) for gathering routes, professions, equipment and expeditions.
+
 ### Beasts of the Wild
 
 Choose **Beast Hunts** in the Warcamp or visit Warden Lark at the Huntsmaster’s Lodge.

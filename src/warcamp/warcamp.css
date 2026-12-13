@@ -23,6 +23,10 @@
 #warcamp .wc-bar button{height:3.6em;letter-spacing:.04em}
 #warcamp .wc-bar #wc-hunts{background:linear-gradient(120deg,#22483bf5,#142f26f5);color:#ffde9f;border-color:#dda64c9c}
 #warcamp .wc-bar #wc-hunts:hover{border-color:var(--gold);filter:brightness(1.19)}
+#warcamp .wc-bar #wc-craft{background:linear-gradient(120deg,#653a25f5,#452819f5);color:#ffe1a9;border-color:#dda64caa}
+#warcamp .wc-bar #wc-craft:is(:hover,:focus-visible){filter:brightness(1.26)}
+#wc-panel .wc-sources{display:flex;align-items:center;gap:1.1em;margin-bottom:1em;color:#dfc799;line-height:1.5}
+#warcamp #wc-panel .wc-sources button{flex:none;border-color:#dda64caa;color:#ffde9f}
 #warcamp .wc-bar span{display:flex;align-items:center;gap:1em}
 #warcamp .wc-bar small{font-size:.77em;border:1px solid currentColor;border-radius:3px;min-width:1.6em;line-height:1.5;text-align:center;margin:0;font-weight:600}
 #wc-use,#wc-way,#wc-tips,#wc-status,#wc-activity{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;text-align:center}
@@ -101,6 +105,10 @@ body:has(#warcamp) #game{touch-action:none}
   #warcamp #wc-way{top:18%}
   #warcamp #wc-status{top:30%}
 }
+@media(min-width:640px){
+  #warcamp #wc-use.wc-collect{bottom:max(73px,17%)!important}
+  #warcamp #wc-use.wc-collect~#wc-status{top:max(59px,14%)}
+}
 @media(max-width:600px){
   .wc-account{left:var(--gap);right:auto;gap:.36em}
   #warcamp .wc-account button{padding:.55em .7em;font-size:.9em}
@@ -109,11 +117,23 @@ body:has(#warcamp) #game{touch-action:none}
   #warcamp .wc-ledger b{font-size:1.14em}
   #warcamp .wc-friend .portrait-frame{--face-size:2.9em}
 }
-@media(max-width:495px){
-  #warcamp .wc-bar button{white-space:nowrap;padding:.5em .6em;letter-spacing:0}
-  #warcamp .wc-bar button:not(#wc-hunts) svg{display:none}
+@media(max-width:1020px){
+  #warcamp .wc-bar button{padding:.66em .71em;gap:.52em;letter-spacing:0}
+  .wc-bar{gap:.36em}
 }
-@media(max-width:365px){
-  #warcamp .wc-bar button{padding:.5em .45em;font-size:11px}
-  #warcamp .wc-bar #wc-hunts svg{display:none}
+@media(max-width:680px){
+  .wc-bar small{display:none!important}
+}
+@media(max-width:560px){
+  #warcamp .wc-bar button{white-space:nowrap;padding:.5em .6em;letter-spacing:0}
+  #warcamp .wc-bar button svg{display:none}
+  #wc-panel .wc-sources{display:block}
+  #wc-panel .wc-sources>span{display:none}
+}
+@media(max-width:415px){
+  #warcamp .wc-bar button{padding:.5em .4em;font-size:11px}
+}
+@media(max-width:352px){
+  #warcamp .wc-bar{flex-wrap:wrap;justify-content:center}
+  #wc-use{bottom:36%!important}
 }

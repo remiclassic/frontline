@@ -6,7 +6,7 @@ import { Match } from '../src/sim/Match';
 import { AIState } from '../src/sim/AI';
 import type { BeastAttack, BeastEncounter } from '../src/sim/BeastEncounter';
 import { MAT_STONE } from '../src/world/Colliders';
-import { run, sane, seed, world } from './harness';
+import { run, sane, seed, world, match } from './harness';
 
 let active:Match;
 function launch(id:BeastId) {
@@ -28,6 +28,26 @@ function aim(m:Match, target:Vector3, fire=false) {
 }
 
 describe('Beast Hunts · offline encounter',()=>{
+  test('crafted bonuses protect the intended party members only on hunts',()=>{
+    const {m,p}=launch('thornback');
+    const companion=m.teams[p.team].find(s=>s!==p&&s.state==='alive')!;
+    const hp=companion.hp;
+    m.provisions={armor:true,meal:'feast'};
+    m.damage(p,10,null);
+    m.damage(companion,10,null);
+    expect(p.hp).toBeCloseTo(91);
+    expect(companion.hp).toBeCloseTo(hp-8);
+    m.provisions.meal='elixir';
+    m.damage(p,10,null);
+    expect(p.hp).toBeCloseTo(83.8);
+    const normal=match(world('valley',undefined,true),{teamSize:4});
+    try{
+      normal.deployPlayer('hq');
+      normal.provisions={armor:true,meal:'elixir'};
+      normal.damage(normal.player,10,null);
+      expect(normal.player.hp).toBeCloseTo(90);
+    }finally{normal.disposeBattleObjects();}
+  });
   test.each(BEAST_IDS)('%s starts in sight and stays peaceful until approached or hit',id=>{
     const {m,p,b}=launch(id);
     expect(m.squad.length).toBe(4);

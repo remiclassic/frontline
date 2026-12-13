@@ -2,6 +2,8 @@ import { sweepTail, tailLengths, type LongTail } from './Tails';
 import { sculptHead, sculptLids, sculptEar, eyePivot } from './Faces';
 import * as THREE from 'three/webgpu';
 import { cosmetic, type Look } from '../../core/Career';
+import type { ArtisanOutfit } from '../../core/ArtisanLook';
+import { artisanHelm } from './ArtisanArmor';
 import { GeoAcc } from '../../world/Geo';
 import { loft, ring, plate, tri, transformSince, LOD, type V3 } from './Sculpt';
 import { cloth } from './Culture';
@@ -209,6 +211,7 @@ function headwear(head: THREE.BufferGeometry, style?: string) {
     a.nor = Array.from(head.attributes.normal.array);
     a.col = Array.from(head.attributes.color.array);
     const y = BODY.id === 'owl' ? 0.313 : BODY.id === 'otter' ? 0.248 : 0.26;
+    if (artisanHelm(a,y,style)) return;
     const beret = style === 'beret', wide = style === 'boonie';
     const rim = wide ? 0.192 : 0.136;
     loft(a, [ring('y',[0,y,0],rim,rim,10), ring('y',[0,y+0.012,0],0.129,0.126,10),
@@ -223,7 +226,7 @@ function headwear(head: THREE.BufferGeometry, style?: string) {
  * Every part of a character for one level of detail (0 hero, 1 near), cached, with how the rig mounts them. `faction`
  * only sets the shoulder patch; `uniform` is the optional full faction-uniform override.
  */
-export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId = 'nwc', uniform = false, look?: Look | null) {
+export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId = 'nwc', uniform = false, look?: ArtisanOutfit | null) {
   const def = id === 'fox' ? null : CHARACTERS[id];
   const was = LOD.level;
   LOD.level = level;
@@ -233,7 +236,7 @@ export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId =
       const lengths = def && 'sweep' in def.tail ? tailLengths(def.tail.sweep) : [];
       const body = {
         torso:f(withPack(look?.pack??'standard',()=>foxTorso(faction,look))),
-        upperArm:f(foxUpperArm()),foreArm:f(foxForeArm(look?.gloves)),thigh:f(foxThigh()),
+        upperArm:f(foxUpperArm()),foreArm:f(foxForeArm(look?.gloves)),thigh:f(foxThigh(look?.leggings)),
         shin:foxShin(look?.boots),boot:foxBoot(look?.boots),gun:leaderCarbine(),
         cape:[f(foxCape(0,look?.cape)),f(foxCape(1,look?.cape))]
       };

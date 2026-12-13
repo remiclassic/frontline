@@ -713,6 +713,9 @@ export class Game {
   }
   expedition:Expedition|null=null;
   private dialogue?:FieldDialogue;
+  openWorkshop(tab='craft'){
+    if(this.state==='menu')this.ui.workshop.open(this,tab);
+  }
   private huntSession?:HuntSession;
   private huntOrder?:HuntOrder;
   private beforeHunt?:Game['choice'];

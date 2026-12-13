@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
 import type { Hearth } from '../core/Hearth';
+import { gather } from '../core/Economy';
 import { GeoAcc, UNIT, release, sharedMat } from '../world/Geo';
 import type { Walker } from './Walker';
 
@@ -94,8 +95,9 @@ export class RiverClub {
       this.w.emote('cheer');
       if(this.camp.catchFish()){
         this.jump=1;
+        const catchLoot=gather('fish','river');
         const catchName=['Brook trout','Golden perch','Silver chub','Rosefin'][Math.floor(Math.random()*4)];
-        this.note=catchName+' · +'+tier+' crown'+(tier===1?'':'s')+' · '+this.camp.data.catches+' caught';
+        this.note=catchName+' · +'+tier+' crown'+(tier===1?'':'s')+' · '+this.camp.data.catches+' caught · '+catchLoot;
         this.g.audio.kingdom();
       }else this.note=this.camp.warning||'Catch released';
     }else this.note='Too soon · Cast again';

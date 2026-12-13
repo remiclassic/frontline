@@ -99,6 +99,8 @@ export class Match {
   /** the scenario being played, if any */
   scenario: ScenarioRunner | null = null;
   readonly hunt: BeastEncounter | null = null;
+  /** Set only by the player's local Beast Hunt session. */
+  provisions?: {armor:boolean;meal:string|null};
   /** route seed (Random Advance and Secure) */
   seed = 0;
   /** objectives each side has seen (Random Advance and Secure) */
@@ -894,12 +896,14 @@ export class Match {
       }
     }
     if (s.sprinting && !s.vehicle) {
-      s.stamina = Math.max(0, s.stamina - dt * s.handling.stamina * this.pace.exertion / STAMINA.sprint);
+      const effort=s.isPlayer&&this.hunt&&this.provisions?.meal==='stew' ? .7 : 1;
+      s.stamina = Math.max(0, s.stamina - dt * s.handling.stamina * this.pace.exertion * effort / STAMINA.sprint);
       s.staminaT = t;
       if (s.stamina <= 0) s.winded = true;
     } else if (t - s.staminaT > STAMINA.delay) {
       const rest = (s.vehicle ? 1.5 : s.speed < 0.5 ? (s.prone || s.crouch ? 1.5 : 1.25) : 1) * (s.bleed ? 0.5 : 1);
-      s.stamina = Math.min(1, s.stamina + dt * rest * this.pace.recovery / STAMINA.recover);
+      const recovery=s.isPlayer&&this.hunt&&this.provisions?.meal==='energy' ? 1.5 : 1;
+      s.stamina = Math.min(1, s.stamina + dt * rest * this.pace.recovery * recovery / STAMINA.recover);
       if (s.winded && s.stamina >= STAMINA.again) s.winded = false;
     }
   }
@@ -1053,6 +1057,11 @@ export class Match {
   /** Apply damage. Returns true when the target went down or died. */
   damage(t: Soldier, amount: number, attacker: Soldier | null, head = false, explosive = false, weapon = ''): boolean {
     if (t.state !== 'alive') return false;
+    if(this.hunt&&this.provisions&&t.team===this.player.team){
+      const {armor,meal}=this.provisions;
+      if(t===this.player&&armor)amount*=.9;
+      if(t===this.player&&meal==='elixir'||t!==this.player&&meal==='feast')amount*=.8;
+    }
     t.hp -= amount;
     t.lastHurtT = this.time;
     if (attacker) { t.hurtX = attacker.pos.x; t.hurtZ = attacker.pos.z; t.lastAttacker = attacker; }

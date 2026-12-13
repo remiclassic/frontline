@@ -1,5 +1,6 @@
 import type { ClassId, GameMode } from '../config';
 import { hunterCosmetic } from './Hunts';
+import { artisanCosmetic } from './ArtisanLook';
 
 export interface MatchRecord { date: number; mode: GameMode; result: 'win' | 'loss' | 'draw'; score: number; kills: number; deaths: number; xp: number; minutes: number; cls: ClassId; medals: string[]; map?: string; revives?: number; captures?: number; events?: number; built?: number; supplies?: number; }
 export interface Look {
@@ -200,7 +201,7 @@ export const COSMETICS: Record<keyof Look, { title: string; items: Cosmetic[] }>
 };
 export const EXTRA_LOOK = {cape:'standard',scarf:'standard',shoulders:'standard',gloves:'standard',boots:'standard',badge:'standard',celebration:'cheer'};
 export const DEFAULT_LOOK: Look = { uniform: 'standard', helmet: 'standard', pack: 'standard', camo: 'none', charm: 'none', vehicle: 'standard', ...EXTRA_LOOK };
-export function cosmetic(slot: keyof Look, id: string) { return hunterCosmetic(slot,id) ?? COSMETICS[slot].items.find((c) => c.id === id) ?? COSMETICS[slot].items[0]; }
+export function cosmetic(slot: keyof Look, id: string) { return artisanCosmetic(slot,id) ?? hunterCosmetic(slot,id) ?? COSMETICS[slot].items.find((c) => c.id === id) ?? COSMETICS[slot].items[0]; }
 export function needText(n?: Need) {
   if (!n) return '';
   if (n.rank !== undefined) return `Reach ${RANKS[n.rank][0]}`;

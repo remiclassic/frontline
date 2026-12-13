@@ -16,6 +16,7 @@ import { site, type Place } from './Places';
 import { avenue } from './Avenue';
 import { citadel } from './Citadel';
 import { huntingLodge } from './HuntingLodge';
+import { GATHER_SITES } from './GatherSites';
 
 /** Deliberately outside the playable map registry. Battle HQ anchors are off
  * stage so the battlefield's attendant crews don't occupy the social plaza. */
@@ -624,6 +625,12 @@ export function buildSettlement(w: Workshop) {
   footbridge(w);
   gardens(w);
   avenue(w);
+  for(const p of GATHER_SITES){
+    if(p.deck!==undefined)continue;
+    const y=w.frame(p.cx,p.cz,0).y0;
+    if(p.source!=='herb')w.col.addCyl(p.cx,p.cz,.79,y-.08,y+(p.source==='wood'?3.45:1.14),MAT_WOOD);
+    paths.push([p.cx,p.cz,1.33,1.33]);
+  }
   paths.push([0,0,9,10],[0,-21,9,6],[65,0,19,32],[-42,-20,10,16]);
   world.radioTower(82,43);
   finish();

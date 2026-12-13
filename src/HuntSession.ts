@@ -6,6 +6,8 @@ import { aidTown, type Commission } from './core/Migration';
 import { regions, saveRealm } from './core/Realm';
 import { kingdom, specialty } from './core/Kingdom';
 import { MAPS } from './world/maps';
+import { consumeProvision, workshopHarvest, worksOf } from './core/Economy';
+import { recipes } from './core/Recipes';
 import { DEFAULT_BATTLE, type BattleConfig } from './config';
 
 export type HuntOrder = {id:BeastId; commission?:Commission};
@@ -24,9 +26,27 @@ export class HuntSession {
     const beast=m.hunt!,id=beast.id,b=BEASTS[id],pos=beast.pos;
     this.view=new BeastView(g.gr.scene,g.terrain,beast);
     const color=b.colors[0];
-    let packed=loadHunter().tonic;
+    const hunter=loadHunter(),w=worksOf(hunter),dose=consumeProvision(hunter);
+    let packed=hunter.tonic,medicine=false;
+    m.provisions={armor:!!w.armor,meal:null};
+    if(dose&&(dose.id!=='tea'||id==='frostfang')){
+      if(saveHunter(dose.next,hunter)){
+        m.provisions.meal=dose.id;
+        medicine=dose.id==='medicine';
+        g.ui.note(recipes.find(r=>r.id===dose.id)!.name+' · Active this hunt');
+      }else g.ui.note('Provision unavailable · Check storage');
+    }
     m.ev.on('hurt',({target}:{target:Match['player']})=>{
-      if(!packed||target!==m.player||target.hp<=0||target.hp>50||m.over)return;
+      if(target!==m.player||target.hp<=0||target.hp>50||m.over)return;
+      if(medicine){
+        medicine=false;
+        const heal=30+5*w.buildings.clinic;
+        target.hp+=heal;
+        g.audio.resupply();
+        g.ui.note('Herbal medicine · +'+heal+' health');
+        return;
+      }
+      if(!packed)return;
       packed=false;
       if(useTonic()){
         target.hp+=30;
@@ -51,7 +71,7 @@ export class HuntSession {
     m.ev.on('matchEnd',()=>{
       if(this.report)return;
       const h=loadHunter(), won=m.winner===m.player.team;
-      const reward=concludeHunt(h,id,won,m.time,beast.armor);
+      const reward=workshopHarvest(concludeHunt(h,id,won,m.time,beast.armor));
       this.report={...reward,saved:saveHunter(reward.next,h)};
       const c=order.commission;
       if(won&&c&&c.id===id){

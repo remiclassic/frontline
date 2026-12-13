@@ -367,8 +367,9 @@ export class BeastEncounter {
       if (dist>1 && this.m.col.raycast(this.pos.x,this.pos.y+2,this.pos.z,dx/dist,dy/dist,dz/dist,dist-.4,hit)) continue;
       this.struck.add(s);
       s.hurtX=this.pos.x; s.hurtZ=this.pos.z;
-      this.m.damage(s,spec.damage,null,false,false,BEASTS[this.id].name);
-      if (move==='frost') s.taggedFor=2.8;
+      const warm=move==='frost'&&s===this.m.player&&this.m.provisions?.meal==='tea';
+      this.m.damage(s,warm?spec.damage*.5:spec.damage,null,false,false,BEASTS[this.id].name);
+      if (move==='frost'&&!warm) s.taggedFor=2.8;
       if (s.isPlayer && (move==='slam' || move==='charge')) s.knockdownT=.42;
     }
     if (k<1) return;

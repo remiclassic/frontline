@@ -99,8 +99,8 @@ export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[]) {
     p.palm,{capEnd:[1.2*width,-len-.25*width,-.56*width]});
 }
 
-export function breeches(a:GeoAcc,id:CharacterId,k:Kit) {
-  const p=CUT[id], [hip,quad,knee]=p.thigh, len=FIGURE[id].thigh;
+export function breeches(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],greaves=false) {
+  const p=dye?{...CUT[id],breeches:dye[0]}:CUT[id], [hip,quad,knee]=p.thigh, len=FIGURE[id].thigh;
   const fold=(t:number,w:number,rise=0)=>ring('y',[0,-t*len,.016*Math.sin(Math.PI*t)],w,w*1.09,8,{
     lift:(_,q)=>rise*Math.sin(2*q+.62),
   });
@@ -109,7 +109,11 @@ export function breeches(a:GeoAcc,id:CharacterId,k:Kit) {
   loft(a,leg,(_,n)=>n.y<-.28?shade(p.breeches,.69):n.z>.6?shade(p.breeches,.78):p.breeches,
     {capEnd:[0,-len-.034,0]});
   const down=id==='owl', plated=id==='stag'||id==='squirrel';
-  const color=down?0xdabc95:plated?k.leatherL:k.crimson;
+  if(greaves)for(const t of [.61,.79]){
+    loft(a,[fold(t,quad*1.034),fold(t+.084,quad*1.069),fold(t+.146,quad*1.044)],
+      (_,n)=>n.z<-.27?0x938b82:iron);
+  }
+  const color=dye?.[1]??(down?0xdabc95:plated?k.leatherL:k.crimson);
   const h=p.hem, r=Math.max(hip,quad);
   const top=ring('y',[0,.027,0],hip*.96,hip*1.06,8);
   const panel=(w:number,y:number)=>ring('y',[0,-h+y,-.006],r*w,r*(w+.195),8,{
@@ -185,7 +189,7 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[]) {
 
 /** The ankle rotates independently of the greave. Its origin projects to
  * the heel, with the entire weight-bearing surface on the local Y=0 plane. */
-export function boot(a:GeoAcc,id:CharacterId,dye?:number[]) {
+export function boot(a:GeoAcc,id:CharacterId,dye?:number[],crampons=false) {
   const p=dye?{...CUT[id],leather:dye[0]}:CUT[id], [,,toe,reach]=p.boot, heel=p.boot[1];
   const heavy=id==='badger'||id==='beaver', talon=id==='owl';
   const footprint=(y:number,r:number,front:number,arch:number)=> {
@@ -198,6 +202,15 @@ export function boot(a:GeoAcc,id:CharacterId,dye?:number[]) {
   };
   const base=footprint(0,1,reach,0),welt=footprint(heavy?.035:.023,1.01,reach,0);
   loft(a,[base,welt],sole,{capStart:true});
+  if(crampons){
+    loft(a,[footprint(.019,1.075,reach*1.06,0),footprint(.04,1.054,reach*1.04,0)],iron);
+    for(const s of [-1,1]){
+      const root=s*toe*.43;
+      loft(a,[ring('z',[root,.028,-reach],.023,.021,5),
+        ring('z',[root,.023,-reach-.021],.018,.015,5)],0xcaedff,
+        {capEnd:[root,.002,-reach-.057]});
+    }
+  }
   const vamp=[welt,footprint(.068,.954,reach*.944,.027),footprint(.098,.76,heel,.04)];
   if(!fine())vamp.splice(1,1);
   loft(a,vamp,(c,n)=>c.z<-reach*.62?(id==='beaver'?iron:shade(p.leather,1.086)):n.y>.57?shade(p.leather,1.045):p.leather,{capEnd:true});

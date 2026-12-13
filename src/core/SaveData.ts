@@ -9,7 +9,7 @@ import { VERSION } from '../version';
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
 const LABELS: Record<string, string> = {
-  [HUNTER_KEY]:'Beast Hunts, mastery, materials and crafted sets',
+  [HUNTER_KEY]:'Beast Hunts, materials, professions, workshops and expeditions',
   [hearthKey]:'Warcamp, company roll and keepsakes',
   'frontline.rotation.v1':'Favourite maps, modes and match queue',
   'frontline.replay.seconds':'Map replay duration',

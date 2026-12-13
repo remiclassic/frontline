@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { clamp, damp, lerp, dampAngle, angleDiff, smoothstep } from '../core/math';
 import { Input } from '../core/Input';
 import { keyName } from '../core/Bindings';
+import { gather } from '../core/Economy';
 import { Settings } from '../core/Settings';
 import { HQ, MAP, roadDist } from '../world/Layout';
 import { STAMINA, SUPPRESS, MEDICAL } from '../config';
@@ -22,6 +23,7 @@ const BASE_SENS = 0.0021;
 
 /** Translates input into the player's soldier state and drives the camera. */
 export class PlayerController {
+  private salvaged=new WeakSet<object>();
   yaw = 0;
   pitch = 0;
   velX = 0; velZ = 0; velY = 0;
@@ -748,6 +750,24 @@ export class PlayerController {
         this.prompt=f.kind==='map'?'[E] Read tactical map':f.kind==='lamp'?(f.lit?'[E] Douse lantern':'[E] Light lantern'):
           f.stock?'[E] Take supplies · '+f.stock+' left':'Cabinet empty';
         if (on && inp.hit('KeyE')) m.useFixture(s);
+      }
+    }
+    // A respawn creates a different wreck, even when the vehicle ID is reused.
+    if (!this.prompt && !this.ladder && !s.vehicle && !s.dragging && !m.over && !m.opts.training && m.dyn.wrecks.size) {
+      for(const v of m.vehicles){
+        const wreck=m.dyn.wrecks.get(v.id);
+        if(!wreck||this.salvaged.has(wreck)||Math.abs(v.pos.y-s.pos.y)>3)continue;
+        const dx=v.pos.x-s.pos.x,dz=v.pos.z-s.pos.z,c=Math.cos(v.yaw),sn=Math.sin(v.yaw);
+        if(Math.abs(dx*c-dz*sn)>v.spec.hx+2||Math.abs(dx*sn+dz*c)>v.spec.hz+2)continue;
+        const key=inp.touchMode?'E':inp.padActive?'Y':keyName(this.settings.data.binds.KeyE||'KeyE');
+        this.prompt='['+key+'] Salvage wreck for Warcamp';
+        this.focus={x:v.pos.x,y:v.pos.y+1,z:v.pos.z,key:'E'};
+        if(on&&inp.hit('KeyE')){
+          const message=gather('scrap','wreck');
+          if(message.startsWith('+'))this.salvaged.add(wreck);
+          m.notice(message);
+        }
+        break;
       }
     }
     if (!this.prompt && toolHint) this.prompt = toolHint;

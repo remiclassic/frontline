@@ -1,5 +1,6 @@
 import { campfire } from '../core/Companions';
 import { HuntsUI, huntSeal } from './HuntsUI';
+import { WorkshopUI, forgeSeal } from './WorkshopUI';
 import { HuntHUD, huntPin } from './HuntHUD';
 import { BEASTS } from '../core/Hunts';
 import { classKits, savedKit, saveKit, kitFor } from '../core/Kits';
@@ -119,6 +120,7 @@ const TEMPLATE = `
       <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Playlists, maps & rules</i></span></button>
       <button class="mtile" data-act="ops">${ICON.campaign}<span><b>CAMPAIGNS</b><i>Kingdoms and missions</i></span></button>
       <button class="mtile" data-act="hunt-open">${huntSeal}<span><b>BEAST HUNTS</b><i>Contracts and crafting</i></span></button>
+      <button class="mtile" data-act="work-open">${forgeSeal}<span><b>CRAFTING</b><i>Materials and workshops</i></span></button>
       <button class="mtile" data-act="scen">${ICON.scenario}<span><b>SCENARIOS</b><i>Play or share missions</i></span></button>
       <button class="mtile" data-act="training">${ICON.training}<span><b>TRAINING</b><i>Guided drills, no pressure</i></span></button>
       <button class="mtile" data-act="editor">${ICON.editor}<span><b>EDITOR</b><i>Build your own battlefield</i></span></button>
@@ -364,12 +366,14 @@ export class UI {
   private highlights=new Highlights();
   private realm=new RealmUI();
   readonly hunts=new HuntsUI();
+  readonly workshop=new WorkshopUI();
   private huntHUD?:HuntHUD;
   private packNote = '';
   private action(act: string, el: HTMLElement) {
     const g = this.game;
     if(act.startsWith('realm'))return this.realm.action(g,act,el.dataset.v??'');
     if(act.startsWith('hunt-'))return this.hunts.action(g,act,el.dataset.v??'');
+    if(act.startsWith('work-'))return this.workshop.action(g,act,el.dataset.v??'');
     switch (act) {
       case 'pack-back': this.closeModal(); g.resume(); break;
       case 'pack': this.openModal('pack'); break;
@@ -513,6 +517,12 @@ export class UI {
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
     const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
+    if(kind==='workshop'){
+      box.innerHTML=this.workshop.render(g);
+      $('modal').classList.add('show');
+      this.workshop.bind(g,box);
+      return;
+    }
     if(kind==='hunts'){
       box.innerHTML=this.hunts.render(g);
       $('modal').classList.add('show');

@@ -15,6 +15,9 @@ import { RiverClub } from './RiverClub';
 import { Practice } from './Practice';
 import { Fitting } from './Fitting';
 import { MotorPool } from './MotorPool';
+import { Gathering } from './Gathering';
+import { gatheringAt, gatherSite } from './GatherSites';
+import { WorksView } from './WorksView';
 import { site } from './Places';
 import { hud, characterCard, quick, orders, lodgePanel, button, grid, nearest, campMap, marker } from './Guide';
 import './warcamp.css';
@@ -37,6 +40,8 @@ export class Warcamp {
   readonly hearth=new Hearth();
   readonly river:RiverClub;
   private homecoming:Homecoming;
+  private resources:Gathering;
+  private works:WorksView;
   private member=0;
   private feedback='';
   npcMs=0;
@@ -49,7 +54,7 @@ export class Warcamp {
   private page='';
   private history:string[]=[];
   private wasModal=false;
-  private huntSource='';
+  private modalSource='';
   private mx=0;
   private my=0;
   private dx=0;
@@ -67,6 +72,9 @@ export class Warcamp {
     this.residents=new Residents(g);
     this.river=new RiverClub(g,this.walker,this.hearth);
     this.homecoming=new Homecoming(g);
+    this.resources=new Gathering(g);
+    this.works=new WorksView(g.gr.scene,g.terrain);
+    this.works.refresh();
     this.practice=new Practice(g,this.walker);
     this.motor=new MotorPool(g,this.walker);
     this.fitting=new Fitting(g);
@@ -169,8 +177,32 @@ export class Warcamp {
     this.close();
   }
   visitLodge(){
-    this.huntSource='';
+    this.modalSource='';
     this.go('lodge');
+  }
+  visitGather(key:string) {
+    const p=gatherSite(key);
+    if(!p)return;
+    this.modalSource=this.tracking='';
+    // Frame the node beside the avatar. In first person look straight at it.
+    const w=this.walker;
+    w.teleport(p.x,p.z,p.yaw+(w.first?0:.58),p.deck);
+    w.pitch=p.source==='herb'?-.58:p.source==='wood'?-.16:p.source==='ore'?-.27:-.385;
+    this.close();
+    this.message(p.name+' · '+p.directions);
+  }
+  trackGather(key:string) {
+    const p=gatherSite(key);
+    if(!p)return;
+    this.modalSource='';
+    this.tracking=p.key;
+    this.close();
+    this.message(p.directions);
+  }
+  refreshWorks(){
+    this.works.refresh();
+    this.motor.restorePaint();
+    this.refresh();
   }
   private talk(person:Person) {
     if(this.tracking===person.name)this.tracking='';
@@ -221,15 +253,14 @@ export class Warcamp {
       case 'river':if(h.data.levels.workshop){this.close();this.river.start();}break;
       case 'fish':this.river.act();break;
       case 'modal': g.ui.openModal(arg);break;
-      case 'hunts':
-        if(arg==='contracts'||arg==='forge'||arg==='bestiary'||arg==='tonic'){
-          this.huntSource=action;
-          w.skip();
-          g.input.unlock();
-          g.input.exploring=false;
-          this.mx=this.my=this.dx=this.dy=0;
-          g.openHunts(arg);
-        }
+      case 'works':case 'hunts':
+        this.modalSource=action;
+        w.skip();
+        g.input.unlock();
+        g.input.exploring=false;
+        this.mx=this.my=this.dx=this.dy=0;
+        if(id==='works')g.openWorkshop(arg);
+        else if(arg==='contracts'||arg==='forge'||arg==='bestiary'||arg==='tonic')g.openHunts(arg);
         break;
       case 'back':this.back();break;
       case 'reply':
@@ -355,6 +386,10 @@ export class Warcamp {
     if(id==='hall')body=grid(b('archive','Hall of keepsakes','Stories & campaign honours','record'),b('hearth','My company','Recruit & build','campaign'),
       b('hunts:bestiary','Bestiary','Field research','howto'),b('go:lodge','Trophy gallery','Visit Huntsmaster’s Lodge','scenario'))+body;
     if(id==='board')body=b('hunts:contracts','Beast Hunts','Hunting contracts','training')+body;
+    if(['armory','tailor','motor','infirmary','tavern','fire','lodge','workshop'].includes(id))
+      body=b('works:craft','Crafting','Recipes & materials','custom')+body;
+    if(id==='workshop')body=b('works:build','Construction','Upgrade camp buildings','campaign')+body;
+    if(id==='market')body=grid(b('works:pack','Inventory','Stored goods','catalog'),b('works:gather','Gathering sites','Find resources','scenario'))+body;
     if(id==='board'||id==='barracks'||id==='social')body=b('hearth','My company','Recruit & assign companions','record')+body;
     if(projects.includes(id as Project))body+=b('projects','Improve camp',d.crowns+' crowns · '+works[id as Project].name+' level '+d.levels[id as Project],'custom');
     if(id==='workshop'&&d.levels.workshop)body+=b('river','Fish at East Bridge','Travel to the fishing club','play');
@@ -406,6 +441,15 @@ export class Warcamp {
       this.practice.key(code);
       return true;
     }
+    const resource=code==='KeyE'?gatheringAt(w.x,w.z):undefined;
+    if(resource){
+      w.skip();
+      this.message(this.resources.use(resource,()=>{
+        if(!w.first)w.emote(resource.source==='herb'?'bow':'tinker');
+      }));
+      this.toastTime=4.3;
+      return true;
+    }
     const p=nearest(w.x,w.z);
     const person=code==='KeyE'?this.contact():undefined;
     if(person)this.talk(person);
@@ -429,21 +473,23 @@ export class Warcamp {
   private navigation() {
     const {walker:w,g}=this, inp=g.input;
     const near=nearest(w.x,w.z), use=$('use'), way=$('way');
-    const person=this.contact();
-    use.hidden=(!near&&!person)||w.intro;
+    const node=gatheringAt(w.x,w.z),person=node?undefined:this.contact();
+    use.classList.toggle('wc-collect',!!node);
+    use.hidden=(!node&&!near&&!person)||w.intro;
     const label=(code:string)=>keyName(g.settings.data.binds[code]??code);
-    if(near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${person?'Talk to '+person.name:near!.name}`);
+    if(node||near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${node?this.resources.label(node):person?'Talk to '+person.name:near!.name}`);
     const station=site(this.tracking);
-    const p=station??this.residents.locate(this.tracking);
+    const source=gatherSite(this.tracking);
+    const p=station??source??this.residents.locate(this.tracking);
     way.hidden=!p;
     if(p) {
       const {angle,metres}=marker(w.x,w.z,w.yaw,p);
-      const name=station?.name??this.tracking;
-      way.dataset.camp=station?'map':'social';
+      const name=station?.name??source?.name??this.tracking;
+      way.dataset.camp=source?'works:gather':station?'map':'social';
       if(!way.firstElementChild)way.innerHTML='<i>↑</i><span></span>';
       (way.firstElementChild as HTMLElement).style.transform=`rotate(${angle}rad)`;
       text(way.lastElementChild as HTMLElement,`${name} · ${metres} m`);
-      if(station&&near===station)this.tracking='';
+      if(station&&near===station||source&&node===source)this.tracking='';
     }
     const tips=$('tips');
     if(w.intro) {
@@ -451,7 +497,7 @@ export class Warcamp {
     } else {
       const hint=g.touch?'Left stick to walk · Drag to look':inp.padActive?'Left stick to walk · Y use · B view · Start menu':
         `${['KeyW','KeyA','KeyS','KeyD'].map(label).join('')} move   ·   ${inp.active?'Esc release':'Click to look'}   ·   ${label('KeyV')} view   ·   ${label('KeyE')} talk / use`;
-      text(tips,g.settings.data.hints&&!g.settings.data.hudLean&&this.elapsed<9&&!near&&!person?hint:'');
+      text(tips,g.settings.data.hints&&!g.settings.data.hudLean&&this.elapsed<9&&!node&&!near&&!person?hint:'');
     }
   }
   tick(dt:number) {
@@ -461,11 +507,11 @@ export class Warcamp {
     this.root.hidden=modal||this.hidden;
     if(this.wasModal&&!modal){
       this.hearth.reload();this.refresh();
-      if(['hearth','companion','archive','projects','lodge','tailor','armory','barracks'].includes(this.page))this.open(this.page,true);
-      if(this.huntSource){
+      if(['hearth','companion','archive','projects','lodge','tailor','armory','barracks','motor'].includes(this.page))this.open(this.page,true);
+      if(this.modalSource){
         // A focused HUD button would consume jump and camera keys on return.
-        if(this.page)$('panel').querySelector<HTMLElement>(`[data-camp="${this.huntSource}"]`)?.focus({preventScroll:true});
-        this.huntSource='';
+        if(this.page)$('panel').querySelector<HTMLElement>(`[data-camp="${this.modalSource}"]`)?.focus({preventScroll:true});
+        this.modalSource='';
       }
     }
     this.wasModal=modal;
@@ -508,6 +554,7 @@ export class Warcamp {
     }
     if(this.toastTime>0 && (this.toastTime-=dt)<=0)text($('status'),'');
     this.alpine.tick(dt);
+    this.resources.tick(dt);
     this.homecoming.tick(dt);
     const start=performance.now();
     this.residents.tick(dt,w);
@@ -522,6 +569,8 @@ export class Warcamp {
     this.alpine.dispose();
     this.river.stop();
     this.homecoming.dispose();
+    this.resources.dispose();
+    this.works.dispose();
     this.fitting.dispose();
     this.motor.dispose();
     this.practice.dispose();

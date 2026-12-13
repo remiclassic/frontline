@@ -1,4 +1,6 @@
 import type { Game } from '../Game';
+import { extraDrops, expeditionMeal } from '../core/Economy';
+import { recipes } from '../core/Recipes';
 import { BEASTS, BEAST_IDS, loadHunter, saveHunter, available, forge, wear, research, recipe, mastery, surplus, brew,
   type BeastId, type Hunter, type HuntReport } from '../core/Hunts';
 import type { Commission } from '../core/Migration';
@@ -43,13 +45,17 @@ function rank(h:Hunter) {
 }
 function contract(id:BeastId,h:Hunter,c?:Commission){
   const b=BEASTS[id],unlocked=available(h,id);
+  const packed=h.works?.packed;
+  const bonus=[h.works?.armor?'Guild armor':null,
+    packed&&!expeditionMeal(packed)&&(packed!=='tea'||id==='frostfang')?recipes.find(r=>r.id===packed)?.name:null,
+    h.tonic?'Trail tonic':null].filter(Boolean);
   return `<div><small>${c?.id===id?'Commission from '+MAPS[regions[c.town]].name+' · ':''}${b.kind} · ${b.habitat}</small>
     <strong>${MAPS[b.map].name} <span>${b.minutes} min · Squad of 4</span></strong>
     <p>${b.story}</p><p class="huntAdvice">${b.hint}</p></div>
-    <div><small>Harvest · +${b.award} XP</small>
-    <div class="huntItems">${b.materials.map(m=>item(m)).join('')}</div>
+    <div><small>Harvest · +${b.award+Math.ceil(b.award*.2*(h.works?.buildings.training??0))} XP</small>
+    <div class="huntItems">${[...b.materials,...Object.keys(extraDrops[id])].map(m=>item(m)).join('')}</div>
     <button data-act="hunt-start" class="huntLead" ${unlocked?'':'disabled'}>${unlocked?'Accept hunt &nbsp; →':'Requires '+b.mastery+' mastery XP'}</button>
-    <p class="huntFine">${unlocked?(h.tonic?'Trail tonic packed. ':'Break plates for extra drops. ')+'Approach the fallen beast to harvest.':'Complete earlier hunts to earn Hunter Mastery.'}</p></div>`;
+    <p class="huntFine">${unlocked?(bonus.length?bonus.join(' · ')+'. ':'Break plates for extra drops. ')+'Approach the fallen beast to harvest.':'Complete earlier hunts to earn Hunter Mastery.'}</p></div>`;
 }
 function smith(id:BeastId,h:Hunter){
   const b=BEASTS[id],owned=h.records[id].crafted,active=h.equipped===id;
@@ -155,6 +161,7 @@ export class HuntsUI {
       <header>${huntSeal}<div><small>Huntsmaster’s Lodge</small><h2>Beasts of the Wild</h2></div>${rank(h)}
         <button class="huntClose" data-act="${c?'hunt-back':'close'}" aria-label="${c?'Return to campaign':'Close'}">${c?'↩':'×'}</button></header>
       <nav aria-label="Beast Hunts">${Object.entries(tabs).map(([k,t])=>`<button data-act="hunt-tab" data-v="${k}" aria-pressed="${k===tab}">${t}</button>`).join('')}
+        ${!c?'<button data-act="work-open" data-v="armor">Crafting ↗</button>':''}
         ${g.camp&&!c?'<button class="huntVisit" data-act="hunt-lodge">Visit Lodge ↗</button>':''}</nav>
       <div class="huntCards">${cards}</div>
       <section aria-live="polite">${tab==='bestiary'?bestiary(id,h):tab==='tonic'?infirmary(id,h):tab==='forge'?smith(id,h):contract(id,h,c)}</section>

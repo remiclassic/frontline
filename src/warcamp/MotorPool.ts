@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
 import { TEAMS } from '../config';
 import { cosmetic, COSMETICS, needText } from '../core/Career';
+import { hunterLook } from '../core/Hunts';
 import { clamp,damp } from '../core/math';
 import { Vehicle, VEHICLE_SPECS, type Transport, type VehicleType } from '../sim/Vehicle';
 import { VehicleView } from '../render/Views';
@@ -110,7 +111,7 @@ export class MotorPool {
     }catch{return 0}
   }
   constructor(private g:Game,private walker:Walker) {
-    this.paint=g.career.data.look.vehicle;
+    this.paint=hunterLook(g.career.data.look).vehicle;
     this.track.position.y=4;
     this.arch.visible=false;
     this.parked.root.position.set(38,4.06,12);
@@ -152,8 +153,9 @@ export class MotorPool {
     this.setup();
   }
   restorePaint(){
-    if(this.paint!==this.g.career.data.look.vehicle){
-      this.paint=this.g.career.data.look.vehicle;
+    const paint=hunterLook(this.g.career.data.look).vehicle;
+    if(this.paint!==paint){
+      this.paint=paint;
       this.setup();
     }
   }

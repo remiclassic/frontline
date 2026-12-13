@@ -10,6 +10,7 @@ import { tailor, drape } from './Tailoring';
 import { cloth, CULTURE } from './Culture';
 import type { FactionId } from '../../sim/Factions';
 import { cosmetic, type Look } from '../../core/Career';
+import { artisanCosmetic } from '../../core/ArtisanLook';
 
 /**
  * Hawthorn, the red fox Squad Leader: the Phase 7 benchmark character (docs/ART_DIRECTION.md §2–7, §17).
@@ -160,9 +161,10 @@ export const CLOAK_JOINT: V3 = [0, -0.4, 0];
 
 export const foxUpperArm = () => once('fox:uarm', a => sleeve(a,BODY.id,KIT));
 export const foxForeArm = (style='standard') => once('fox:farm'+variation(style), a => gauntlet(a,BODY.id,KIT,cosmetic('gloves',style).colors));
-export const foxThigh = () => once('fox:thigh', a => breeches(a,BODY.id,KIT));
+export const foxThigh = (style='standard') => once('fox:thigh'+variation(style),
+  a => breeches(a,BODY.id,KIT,artisanCosmetic('leggings',style)?.colors,style==='made-greaves'));
 export const foxShin = (style='standard') => once('fox:shin'+variation(style), a => greave(a,BODY.id,KIT,cosmetic('boots',style).colors));
-export const foxBoot = (style='standard') => once('fox:shin:boot'+variation(style), a => boot(a,BODY.id,cosmetic('boots',style).colors));
+export const foxBoot = (style='standard') => once('fox:shin:boot'+variation(style), a => boot(a,BODY.id,cosmetic('boots',style).colors,style==='made-crampons'));
 // ------------------------------------------------------------------------------------------------ weapon
 
 /** Leader's carbine (§9): wooden stock, painted receiver with a brass plate, square framed sight, cooling shroud. */

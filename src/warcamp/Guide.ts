@@ -6,6 +6,7 @@ import { CLASS_CHARACTER, characterLabel } from '../render/creatures/Species';
 import { type ClassId, CLASSES } from '../config';
 import { rankOf } from '../core/Career';
 import { BEAST_IDS, BEASTS, mastery, type Hunter } from '../core/Hunts';
+import { GATHER_SITES } from './GatherSites';
 
 export const hero = (cls:ClassId) => characterLabel(CLASS_CHARACTER[cls]!);
 export function button(id:string,title:string,subtitle='',icon?:keyof typeof ICON, main=false) {
@@ -22,6 +23,11 @@ export function hud(touch:boolean) {
       <div class="wc-bar">
         ${button('map','Map',touch?'':'M','scenario')}
         ${button('quick','Quick access',touch?'':'Q','battle')}
+        <button data-camp="works:craft" id="wc-craft">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 3l11 11-4 4L6 7zM10 11l-8 8 3 3 8-8M4 4l2-2M18 3v5M15.5 5.5h5"/>
+          </svg>Crafting
+        </button>
         <button data-camp="hunts:contracts" id="wc-hunts">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 10c-3.1 0-9.3 6.5-8.2 9.4.9 2.5 3.3 2.3 5.3 1.6 2.1-.7 3.7-.7 5.8 0 2 .7 4.4.9 5.3-1.6C21.3 16.5 15.1 10 12 10Z"/>
@@ -49,6 +55,8 @@ export function quick(g:Game) {
     button('play','Quick Play','Conquest · vs AI','play',true),
     button('command','War table','Modes & campaigns','campaign'),
     button('lodge','Beast Hunts','Huntsmaster’s Lodge','training'),
+    button('works:craft','Crafting','Recipes & professions','custom'),
+    button('works:gather','Gathering','Find natural resources','scenario'),
     button('hearth','My company','Recruit & build · J','record'),
     button('map','Camp map','Track or travel','scenario'),
     button('social','Camp residents','Find someone · T','catalog'),
@@ -116,7 +124,9 @@ export function campMap(x:number,z:number,yaw:number,focus:string) {
   // North-up survey, expanded to include hikers outside the courtyard.
   const scale = Math.max(1,(Math.abs(x)+3)/55,(Math.abs(z)+3)/37);
   const pin=(a:number,b:number)=>`left:${50+a*100/(110*scale)}%;top:${50+b*100/(74*scale)}%`;
-  return `<div class="wc-chart"><div class="wc-paper">
+  return `<div class="wc-sources">${button('works:gather','Gathering sites','Track or travel','scenario')}
+    <span>${GATHER_SITES.filter(p=>p.key.endsWith('1')).map(p=>p.name).join(' · ')}</span></div>
+    <div class="wc-chart"><div class="wc-paper">
     <svg viewBox="-55 -37 110 74" style="width:${100/scale}%">
     <g stroke="#b49359" stroke-width=".45" fill="#36423b">
       <path d="M-28 -30H-17V-36H17V-30H28V-3H32V5H28V29H-28V5H-32V-3H-28Z"/>

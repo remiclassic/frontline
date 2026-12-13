@@ -3,6 +3,7 @@ import type { GeoAcc } from '../../world/Geo';
 import type { CharacterId, FOX, KIT } from './Fox';
 import type { Culture } from './Culture';
 import { cosmetic, type Look } from '../../core/Career';
+import { artisanChest, artisanShoulder } from './ArtisanArmor';
 import { fine, loft, quad, ring, shade, transformSince, tri, type V3 } from './Sculpt';
 
 /** Spine-space tailoring. Radii (waist / lower ribs / chest / shoulder) and front-to-back
@@ -243,6 +244,7 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
   if (plated) for (const s of [-1,1]) {
     const heavy = id==='badger'||id==='beaver';
     const outer = id==='badger'?.399:heavy?.389:id==='rabbit'||id==='squirrel'?.321:.355;
+    artisanShoulder(a,look?.shoulders,s,outer);
     const metal = plate??(id==='badger'?0x91713a:id==='beaver'?0x8c4221:id==='fox'?0x84302c:k.crimson);
     // Nested lames form a closed arch over the shoulder socket.
     const crest = (x:number, y:number, depth:number): V3[]=>[
@@ -294,7 +296,11 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
   const x=id==='fox'?.107:id==='rabbit'?-.067:id==='squirrel'?.09:0;
   const z=-radius*Math.sqrt(1-(x/p.spread)**2);
   const badge=look?.badge;
-  if(badge==='star'||badge==='oak'||badge==='clover'){
+  if(badge==='made-charm'){
+    at(a,[x,low-.019,z-.016],()=>pin(a,.068,'star',0x1e7275),-x*2,0,.24);
+    loft(a,[ring('y',[x,low-.111,z-.02],.014,.014,8),ring('y',[x,low-.088,z-.02],.031,.03,8),
+      ring('y',[x,low-.062,z-.02],.011,.011,8)],0xfff1e6,{capStart:true,capEnd:true});
+  } else if(badge==='star'||badge==='oak'||badge==='clover'){
     at(a,[x,low-.016,z-.016],()=>pin(a,.063,badge,cosmetic('badge',badge).colors![0]),-x*2,0,.24);
   } else if(id==='fox'||id==='rabbit'||id==='squirrel') {
     at(a,[x,low-.013,z],()=>pin(a,id==='fox'?.054:.037,
@@ -505,6 +511,7 @@ function loadout(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, style: s
 export function tailor(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FOX, side: Culture, style: string,look?:Look|null) {
   const p=cuts[id];
   coat(a,id,k,fur,p,look?cosmetic('uniform',look.uniform).colors?.[0]:undefined);
+  artisanChest(a,look?.uniform,p.width[2],p.depth[2]);
   shoulders(a,id,k,p,side,look);
   equipment(a,id,k,p);
   loadout(a,id,k,p,style);
