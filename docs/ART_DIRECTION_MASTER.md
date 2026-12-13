@@ -3081,3 +3081,15 @@ Preserve performance.
 Repeat.
 
 This art bible is the authoritative visual production standard for all future Frontline development.
+
+## Phase 10B field review
+
+Compare the [gallery](phase10b/gallery.html) at play distance first. The roster, movement, seat and weather frames are produced by the game. A studio pose can reveal an eyelid or cuff intersection. Use the patrol, casualty and driver clips to check whether the fix holds up when the camera moves.
+
+- Keep ear shapes and facial markings readable against the skyline. Preserve the distinct paws, feather edges, tails and collar silhouettes in motion.
+- Anchor the woodland camp around the command tent, work areas and a clear walking lane. Keep branches and flowers away from that lane. Vary the outline of each fortress before increasing prop density.
+- Judge seat framing with the full HUD visible. Keep the road visible above the instruments. Check the dashboard on narrow screens before increasing its size.
+- Keep snow edges readable in cool shade. Compare rain, dusk and night against the same road and skyline. Use the [eight lighting studies](weather10b/README.md) for this review.
+- The [original score](phase10b/score.wav) leaves space between patrol phrases. Review it with dialogue and voice notifications enabled as well as in isolation.
+
+Human art, motion and listening approval remain open.

@@ -489,3 +489,21 @@ The high 50v50 WebGPU late sample recorded 3219 reported draws and 852824 triang
 [48 WebGPU teardown cycles](phase10/after/soak.json) alternated Oakheart and Valley with structural damage at 20 per side, forced garbage collection and 12 photo downloads. After quitting, Oakheart material count stayed at 17 and geometry counts ranged from 84 to 88. Valley held 21 materials and 87–91 geometries. Retained JS heap grew from 46.79 to 59.94 MiB on Oakheart and 37.41 to 47.99 MiB on Valley. Between visits 12 and 24 the increases were 0.87 and 0.80 MiB. This suggests warm-up followed by slower growth. Resource counts cannot exclude a GPU leak. The [four separate campaign rounds](phase10/after/turns.json) exercised settlement, replay and reload. Neither test replaces a multi-hour human session.
 
 `node tools/shadows10.mjs before` logged 356 matching messages, including duplicate validation reports. After removal of delayed shadow target disposal the same sequence logged zero. The [fixed-camera comparisons](PHASE10.md) use a separate High setting and stepped frames. Never infer FPS from these captures.
+
+## Phase 10B · 0.10.5-alpha
+
+[Raw comparisons and summary](phase10b/metrics.md) · [Test conditions and limits](PHASE10B.md)
+
+### Simulation
+
+Three alternating pairs compared aad64fb and 0eaf669, with 12 workloads at five sizes, 120 warmup and 600 measured steps each. The final render-path change in 78e9a4a does not touch simulation. The combined workload's median 20v20 mean fell from 0.1583 to 0.1383 ms but its p95 rose from 0.212 to 0.229 ms. At 50v50 the mean fell from 0.3472 to 0.3257 ms and p95 fell from 1.012 to 0.993 ms. The earlier regression at 20v20 is unresolved. AI accounts for most of the measured update time. The navigation flush is just one part of routing. Task and local route work within an agent decision is included in AI time. Keep large teams experimental.
+
+### Rendering
+
+The fixed camera uses a grid of 24, 48 or 96 animated actors and a shadow pass every frame. A WebGPU batched mesh can submit a draw per part while WebGL 2 can use multi-draw. The experiment grouped repeated untinted geometries into shared instance buffers. The [first grouped run](phase10b/after/grouped.json) submitted 480 draws at 96 rigs. The [within-scene trial](phase10b/after/isolation.json) ran the same build in off, on, on, off, off, on order. The 96-rig medians were 58.52 FPS off versus 44.98 on. Despite the lower draw count, enabling it cost frame time. The release leaves the experiment off. Reproduce with `node tools/crowd10b.mjs after --isolate`. The original high draw count therefore remains a problem.
+
+The visible measurements used 1366 × 768, medium quality. Focus, backend, counts and available GPU queries are in the JSON files. Oakheart uses three separate cameras and match phases. A median across them cannot describe every camera or the longest frame. Host contention was substantial. The [earlier loaded run](phase10b/after/crowd-loaded.json) illustrates the variability. The later paired passes ran without the other production test scripts, while the headless duration test was still active. Treat small timing differences cautiously.
+
+### Stability
+
+The fast cleanup loop alternates 20v20 matches, changes maps and exports a photo every fourth round. The separate duration test uses live 12v12 gameplay, not stepped frames. It periodically redeploys the player and samples the runtime. Reported material counts are distinct scene material references. Heap after requested GC and renderer object counts do not measure dedicated GPU memory. The longer run began during implementation and cannot certify the final build.

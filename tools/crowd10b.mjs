@@ -47,10 +47,10 @@ for(const api of isolate?['gpu']:['gpu','webgl']){
      }));
      const mean=a=>a.length?a.reduce((x,y)=>x+y)/a.length:null;
      const d=g.views.batch;
-     return {...window.review.report(),count,focus,ms:mean(work),animation:mean(anim),gpuMs:mean(g.gr.gpuSamples.slice(idx)),
+     return {...window.review.report(),count,focus,enabled:!!d.instanceCrowds,ms:mean(work),animation:mean(anim),gpuMs:mean(g.gr.gpuSamples.slice(idx)),
       avgCalls:mean(calls),parts:d.shown,total:d.count,groups:d.groups?.size||0,fps:focus?1000/mean(gaps):null,p95:gaps.sort((a,b)=>a-b)[Math.floor(gaps.length*.95)]};
    },count);
-   rows.push({...row,enabled});console.log(row.backend,count,enabled,row.calls,row.triangles,row.ms,row.fps);
+   rows.push(row);console.log(row.backend,count,row.enabled,row.calls,row.triangles,row.ms,row.fps);
    writeFileSync(out+(isolate?'isolation.json':'crowd.json'),JSON.stringify(rows,null,2));
    if(!isolate&&count===96)await page.screenshot({path:out+'crowd-'+api+'.jpg',quality:92});
  }

@@ -15,3 +15,10 @@
 4. Run longer campaign trials to observe a natural defeat, replay real ownership changes, and repeat recovery tests through interrupted storage writes.
 5. Profile retained heap across multiple warm 24-round batches. Repeat late-frame sampling on WebGL 2 and mobile. Test backgrounding, orientation changes and Resume on real devices. Keep 32 and 50 per side experimental.
 6. Recheck the individual [acceptance records](OFFLINE_COMPLETION_MATRIX.md) before changing release status. Keep the visual reference and actual screenshots together for the dedicated graphics pass.
+
+## Phase 10B follow-up
+
+1. Reproduce the seven outdoor no-progress cases and three stalled transports from [the two final rotations](reliability10b/README.md). Keep the default Conquest pacing check and all 66 scored endings. Trace patient availability through the final leg to a station. Only one of the four completed rides in the standard set arrived there.
+2. Profile the visible rig parts separately from driver submission overhead. The 96-character instance experiment lowered draw calls but increased frame time in paired tests. Keep it opt-in until it improves measured pacing. Check the 20v20 simulation tail, where combined p95 increased even as the mean fell.
+3. Trace post-GC heap growth across repeated map changes. Check long sessions on the final build under controlled load, including entry into late battles. Capture device-level GPU and thermal data separately.
+4. Check the first frame of casualty carrying, outfit intersections, seat visibility on narrow devices and the complete controller-only path. Follow [the hardware checklist](MANUAL_CHECKLIST.md). Review the score and effects by ear at game volume before approving the mix.

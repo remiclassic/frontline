@@ -657,3 +657,17 @@ These observations supersede earlier entries for the specific behaviors tested. 
 |Autonomous recovery|Reserve eligible vehicles, return to service, release lost connections and enforce retry cooldown.|Six completed tows from 29 reservations in the special sample. One blocked hookup, six still active and 16 cancelled.|
 |Logistics and navigation|Supply return, progress tracking, waypoint detours, ascent and descent handling.|Five no-progress failures remain. [Timed sieges](phase10/after/siege.json) all ended. Full underground and walkway coverage unverified.|
 |Stability|Shadow target ownership corrected, quality transitions, repeated starts, photo export, saves and replays exercised.|[48 cycles](phase10/after/soak.json), [four campaign rounds](phase10/after/turns.json), [replay](phase10/after/replay.png). Multi-hour stability open.|
+
+## Woodland Realms 0.10.5-alpha
+
+| Area | Evidence | Open work |
+| --- | --- | --- |
+| Characters and first person | [Eight portraits and motion clips](characters10b/README.md) | Carry start, outfit combinations and occluded riders |
+| Settlements, damage and castles | [Thirteen environment pairs](environment10b/README.md) and [sky studies](weather10b/README.md) | Compare silhouette and approach readability on small displays |
+| Existing fleet | [Fourteen family review](fleet10b/README.md) | Shared gauge cluster and limited cab geometry |
+| Campaign and touch | [Atlas and screen tests](ui10b/README.md) | Physical touch, browser interruption and controller-only use |
+| Music and companion feedback | [Signal checks](phase10b/score.json) and automated dialogue tests | Human listening and accessibility review |
+| AI and dispatch | [Final comparisons](reliability10b/README.md) | Outdoor stalls and fewer completed medical and recovery jobs on the original seeds |
+| Stability and performance | [Measurements](phase10b/metrics.md) and [conditions](PHASE10B.md) | Retained heap, crowded WebGPU submissions and thermal behavior |
+
+The candidate uses the existing offline saves. It does not require a new sign-in, network service or external music source.

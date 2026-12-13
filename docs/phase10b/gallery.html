@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Woodland Realms • Field gallery</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#faf0d4;background:radial-gradient(ellipse at top,#283c38,#111a1b 60%);min-height:100vh;font:16px system-ui}
+main{width:min(96%,1560px);margin:auto;padding:3vh 0}
+header,nav,footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+h1{font:normal clamp(25px,3vw,42px) Georgia;margin:.3em 0}
+small,figcaption{font:bold 12px system-ui;letter-spacing:2px;text-transform:uppercase;color:#edc782}
+button,select{font:inherit;color:inherit;background:#182a28;border:1px solid #978059;padding:10px 14px;border-radius:6px;cursor:pointer;min-height:44px}
+select{max-width:100%;flex:1}
+button:hover,button[aria-pressed=true]{background:#efcc89;color:#192827}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px auto}
+section.single{grid-template-columns:1fr}
+figure{margin:0;min-width:0}
+figcaption{padding:.8em 0}
+img{display:block;width:100%;height:min(45vw,66vh);object-fit:contain;background:#0a1213}
+p{color:#c0ccc3;font-size:14px;line-height:1.6}
+audio{max-width:100%}
+@media(max-width:760px){section{grid-template-columns:1fr}img{height:auto}select{flex-basis:100%}}
+</style>
+<main>
+<header><div><small>Frontline &nbsp; / &nbsp; 0.10.5-alpha</small><h1>Woodland Realms</h1></div><small>Field gallery &nbsp; • &nbsp; December 2026</small></header>
+<nav><select aria-label="Scene"></select><button id="prev">← Previous</button><button id="next">Next →</button><button aria-pressed="true" id="pair">Compare</button></nav>
+<section></section>
+<footer><div><small>Music study</small><p>Eight seconds each of menu, atlas, deployment, patrol, action, victory, defeat and silence.</p></div><audio controls preload="none" src="score.wav"></audio></footer>
+<p>Open an image for its original size. Use the arrow keys to browse. Scripted game captures and model studies compare the previous build with individual revisions. Moving scenes can differ in timing and character placement.</p>
+</main>
+<script>
+const entries=[],picker=document.querySelector('select'),stage=document.querySelector('section');
+function add(folder,ext,names){
+ for(const name of names.split(' ')){
+   const pattern=folder==='characters'?'../characters10b/@-':(folder?'../'+folder+'10b/':'')+'@/';
+   const title=(folder||'Battlefield')+'  ·  '+name.replaceAll('-',' ');
+   picker.add(new Option((entries.length+1)+' / '+title,entries.length));
+   entries.push([pattern+name+'.'+ext,title]);
+ }
+}
+add('characters','webp','hawthorn roster faces turnaround motion patrol swim ride carry near far');
+add('environment','png','camp yard village forest woods room rubble court watch winter');
+add('','jpg','oakheart frostwatch sunstone mountains river battle tactical patrol damage crowd-gpu crowd-webgl');
+add('fleet','jpg','fleet seat');
+add('weather','png','morning midday golden sunset night mist rain overcast');
+add('ui','jpg','atlas atlas844 atlas667 atlas390 menu menu844 deployment deployment667 command command844 custom667 fleet-menu');
+function show(n){
+ picker.selectedIndex=(n+entries.length)%entries.length;
+ const [path,label]=entries[picker.selectedIndex];
+ stage.replaceChildren();
+ for(const side of stage.classList.contains('single')?['after']:['before','after']){
+  const fig=document.createElement('figure'),caption=document.createElement('figcaption'),link=document.createElement('a'),img=new Image();
+  caption.textContent=side==='before'?'Before  /  aad64fb':'After  /  Production polish';
+  link.target='_blank';link.rel='noopener';img.alt=label+' '+side;
+  link.href=img.src=path.replace('@',side+(path.includes('ui10b')&&/\d\.jpg/.test(path)?'touch':''));
+  link.append(img);fig.append(caption,link);stage.append(fig);
+ }
+}
+picker.onchange=()=>show(picker.selectedIndex);
+document.querySelector('#prev').onclick=()=>show(picker.selectedIndex-1);
+document.querySelector('#next').onclick=()=>show(picker.selectedIndex+1);
+document.querySelector('#pair').onclick=e=>{e.target.setAttribute('aria-pressed',String(!stage.classList.toggle('single')));show(picker.selectedIndex)};
+document.onkeydown=e=>{if(e.target===picker||e.target.tagName==='AUDIO')return;if(e.key==='ArrowLeft')show(picker.selectedIndex-1);if(e.key==='ArrowRight')show(picker.selectedIndex+1)};
+show(0);
+</script>
+</html>

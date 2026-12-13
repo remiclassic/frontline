@@ -1,0 +1,10 @@
+[
+  {
+    "title": "SELF-TEST · 39 OF 39 PASSED",
+    "description": "WebGPU · version 0.10.5-alpha · frames stepped by the test, so this says nothing about frame rate"
+  },
+  {
+    "title": "SELF-TEST · 39 OF 39 PASSED",
+    "description": "WebGL 2 · version 0.10.5-alpha · frames stepped by the test, so this says nothing about frame rate"
+  }
+]

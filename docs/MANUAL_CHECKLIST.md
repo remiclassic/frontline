@@ -235,3 +235,16 @@ These are pending human checks. Use a separate profile for scripted self-tests.
 - [ ] On iPhone Safari and Android Chrome verify landscape safe areas, three simultaneous touches, rotation, interrupted play, photo export and small-screen dialogs. Check 640 × 320 or comparable short viewports.
 - [ ] Try controller-only, keyboard-only, reduced motion, contrast and muted play. Listen for repeated or overlapping audio. Judge passenger clearance and gait transitions on all rigs.
 - [ ] Run long 20v20 and experimental larger games. Record thermals, memory and frame pacing across repeated sessions. Use disposable profiles for quota and interrupted restore tests.
+
+## 0.10.5-alpha hardware sign-off
+
+Record device, browser, graphics backend and preset for each pass. Keep a photo or recording of failures.
+
+- [ ] On Android Chrome and iPhone Safari, open Quick Play from portrait, rotate to landscape and try fullscreen from a touch gesture. Check safe areas, camera cutouts, browser bars, minimap, gauges and all four screen corners.
+- [ ] Walk and turn simultaneously, sprint, open the pack, board a vehicle and return to the field. Interrupt with the app switcher, lock the screen, then resume. Verify no stuck inputs, blank canvas, repeated pause or silent audio.
+- [ ] Play a 30-minute match rotation on battery power. Record heat, frame pacing, screen dimming and any resolution changes after ten and thirty minutes.
+- [ ] With a physical controller alone, navigate deployment, atlas, inventory and results. Disconnect and reconnect mid-match. Check stick drift, focus and button hints.
+- [ ] Test reduced motion, zero arm sway, text scale, contrast and each bus mute. Listen on speakers and headphones for harsh transients, lost calls, looping notes and abrupt music transitions.
+- [ ] Compare [the gallery](phase10b/gallery.html) with live play at near and far distances. Check carry starts, headwear and dashboard clipping. Repeat a late campaign save and reload with companions enabled.
+
+Browser emulation covers layout and scripted input only. No physical-device approval is recorded here.
