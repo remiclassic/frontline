@@ -1,4 +1,5 @@
 import type { Game } from '../Game';
+import { panelHeading } from './PanelHeading';
 import { DEFAULT_BATTLE, MODES, MODE_IDS, type GameMode } from '../config';
 import { fieldBattle, fieldModes, selectField } from '../core/Battlefields';
 import { MAPS, MAP_IDS } from '../world/maps';
@@ -40,7 +41,7 @@ export class ContentBrowser {
     const box = document.getElementById('modalBox')!, q = this.q;
     const maps: [string, string][] = [['', 'Any battlefield'], ...MAP_IDS.map((id) => [id, MAPS[id].name] as [string, string]), ...Object.keys(loadCustomMaps()).map((n) => ['custom:' + n, n] as [string, string])];
     const sel = (k: keyof LibQuery, opts: [string | number, string][]) => `<select data-lq="${k}">${opts.map(([v, t]) => `<option value="${esc(String(v))}" ${String(q[k]) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-    box.innerHTML = `<h2>BROWSE<button class="ghost" data-act="close">CLOSE</button></h2>`
+    box.innerHTML = panelHeading('browse','Browse')
       + `<div class="lbtop"><button class="btn primary" data-lb="quick" title="A recommended battle, straight away">QUICK PLAY</button><button class="btn" data-lb="random" title="Play something picked at random from what the filters show">RANDOM PICK</button><button class="btn" data-act="packages" title="Share battlefields and scenarios as one file, or import a package">PACKAGES</button>`
       + `<input type="search" data-lq="text" placeholder="Search names, battlefields, factions, modes…" value="${esc(q.text)}" aria-label="Search"></div>`
       + `<div class="lbkinds">${KINDS.map(([k, t]) => `<button data-lb="kind" data-v="${k}" class="${q.kind === k ? 'on' : ''}">${t}</button>`).join('')}</div>`

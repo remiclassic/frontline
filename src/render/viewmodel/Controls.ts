@@ -27,6 +27,7 @@ export class Controls extends T.Group {
     }
     this.add(new T.Mesh(rail.build(),material));
   }
+  reset(){this.angle=0;}
   update(dt:number,v:Vehicle,driver:boolean,arms:Arm[],height:number,enter:number,motion:number){
     const steering=driver&&!v.railLength?v.steer:0;
     this.angle=damp(this.angle,steering,16,dt);

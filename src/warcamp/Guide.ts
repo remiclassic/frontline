@@ -1,4 +1,5 @@
 import { ICON, EMBLEM } from '../ui/Icons';
+import { warIcon, warIconGradient } from '../ui/WarTableIcons';
 import { PLACES, site, type Place } from './Places';
 import type { Game } from '../Game';
 import { savedKit } from '../core/Kits';
@@ -10,14 +11,45 @@ import { BEAST_IDS, BEASTS, mastery, type Hunter } from '../core/Hunts';
 import { GATHER_SITES } from './GatherSites';
 
 export const hero = (cls:ClassId) => characterLabel(CLASS_CHARACTER[cls]!);
+
+// Keep destinations recognizable from the War Table, the shortcuts and
+// dialogue. Actions without a destination keep their original symbol.
+const symbols:Record<string,string> = {
+  command:'play', play:'quick', quick:'custom', board:'missions', market:'inventory',
+  hearth:'company', barracks:'company', social:'company', companion:'shield',
+  hall:'trophy', archive:'library', projects:'siege', map:'map', tailor:'customize',
+  lodge:'hunts', armory:'play', training:'training', motor:'iron', gate:'hub',
+  infirmary:'shield', workshop:'custom', fire:'hub', tavern:'hub', rangebook:'training',
+  'modal:custom':'customize', 'modal:frontier':'frontier', 'modal:howto':'campaign',
+  'modal:settings':'settings', 'modal:stats':'trophy', 'hunts:bestiary':'campaign',
+  'hunts:contracts':'hunts', 'hunts:forge':'shield', 'works:pack':'inventory',
+  'works:craft':'custom', 'works:gather':'frontier', 'works:build':'siege',
+  'track':'map', 'go':'quick', 'story':'campaign', 'recruit':'company',
+  'fit:left':'left','fit:right':'right', 'exit':'back',photo:'camera',
+};
+
+export function campHeader(id:string,title:string,kicker:string,back:boolean) {
+  return `<header>
+    <div class="wc-seal">${symbols[id]?warIcon(symbols[id]):EMBLEM}</div>
+    <div><div class="wc-kicker">${kicker}</div><h2 id="wc-title">${title}</h2></div>
+    <button data-camp="back">${warIcon(back?'back':'close')}${back?'Back':'Close'}</button>
+  </header>`;
+}
+
 export function button(id:string,title:string,subtitle='',icon?:keyof typeof ICON, main=false) {
-  return `<button data-camp="${id}" class="${main?'gold':''}">${icon?ICON[icon]:''}<span>${title}${subtitle?`<small>${subtitle}</small>`:''}</span></button>`;
+  const symbol=symbols[id]??symbols[id.split(':')[0]];
+  const mark=symbol?warIcon(symbol,main?'wc-bright':'wc-gold'):icon?ICON[icon]:'';
+  return `<button data-camp="${id}" class="${main?'gold':''}">${mark}<span>${title}${subtitle?`<small>${subtitle}</small>`:''}</span></button>`;
 }
 export const grid = (...items:string[])=>`<div class="wc-grid">${items.join('')}</div>`;
 export function hud(touch:boolean) {
-  return `<div id="wc-hud">
+  return `<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    ${warIconGradient('wc-gold')}
+    <g class="wc-bright">${warIconGradient('wc-bright')}</g>
+  </svg>
+  <div id="wc-hud">
     <div class="wc-brand">${EMBLEM}<div><div class="wc-kicker">Golden Crown</div><strong>The Warcamp</strong></div></div>
-    <div class="wc-account"><button data-camp="hearth" id="wc-home">My company</button><button data-camp="social" id="wc-online">Camp residents</button><button data-camp="modal:settings" aria-label="Settings">${ICON.settings}</button></div>
+    <div class="wc-account"><button data-camp="hearth" id="wc-home">${warIcon('company')}<span id="wc-home-name">My company</span></button><button data-camp="social" id="wc-online">Camp residents</button><button data-camp="modal:settings" aria-label="Settings">${warIcon('settings')}</button></div>
     <button id="wc-way" data-camp="map" hidden></button>
     <div class="wc-foot">
       <button id="wc-me" data-camp="barracks"></button>
@@ -29,15 +61,8 @@ export function hud(touch:boolean) {
             <path d="M10 3l11 11-4 4L6 7zM10 11l-8 8 3 3 8-8M4 4l2-2M18 3v5M15.5 5.5h5"/>
           </svg>Crafting
         </button>
-        <button data-camp="hunts:contracts" id="wc-hunts">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 10c-3.1 0-9.3 6.5-8.2 9.4.9 2.5 3.3 2.3 5.3 1.6 2.1-.7 3.7-.7 5.8 0 2 .7 4.4.9 5.3-1.6C21.3 16.5 15.1 10 12 10Z"/>
-            <ellipse cx="8.3" cy="5.3" rx="2.4" ry="3.6"/><ellipse cx="15.7" cy="5.3" rx="2.4" ry="3.6"/>
-            <ellipse cx="3.2" cy="10.6" rx="2.1" ry="3" transform="rotate(-24 3.2 10.6)"/>
-            <ellipse cx="20.8" cy="10.6" rx="2.1" ry="3" transform="rotate(24 20.8 10.6)"/>
-          </svg>Beast Hunts
-        </button>
-        <button data-camp="modal:frontier" id="wc-frontier">${ICON.scenario}Wild Frontiers</button>
+        <button data-camp="hunts:contracts" id="wc-hunts">${warIcon('hunts')}Beast Hunts</button>
+        <button data-camp="modal:frontier" id="wc-frontier">${warIcon('frontier')}Wild Frontiers</button>
         ${button('command','Deploy',touch?'':'P','play',true)}
       </div>
     </div>
@@ -78,27 +103,6 @@ export function quick(g:Game) {
     button('photo','Photo mode','Light, weather & HUD','settings'),
     button('exit','Exit to title','Leave camp','play'));
 }
-export function orders(g:Game) {
-  const battle=g.recommended();
-  return `<p>Solo battles with AI · Custom battle · ${MODES[g.battle.mode].name}</p>`+grid(
-    button('play','Quick Play',`${MAPS[battle.map].name} · ${MODES[battle.mode].name} · ${battle.teamSize} v ${battle.teamSize}`,'play',true),
-    button('modal:iron','Iron Colossus','Escort or defend · Titan’s Reach','battle'),
-    button('mode:skyfall','Skyfall','4 v 4 airship drop · Ravenspike','battle'),
-    button('modal:realm','Grand Campaign','Territories & objectives','campaign'),
-    button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),
-    button('hunts:contracts','Beast Hunts','PvE · Hunting contracts','training'),
-    button('hearth','My company','Roster & personal missions','record'),
-    button('mode:conquest','Conquest','Ironwood Valley','scenario'),
-    button('mode:siege','Castle Siege','Kingsfall Citadel','campaign'),
-    button('modal:battle','Custom battle','All modes, maps & rules','battle'),
-    button('modal:browse','Browse','Search & favourites','catalog'),
-    button('modal:ops','Campaigns','Missions & operations','record'),
-    button('modal:scen','Scenarios','Play or share missions','scenario'),
-    button('modal:training','Training','Guided drills','training'),
-    button('editor','Map editor','Build a battlefield','editor'),
-    button('social','Camp residents','Find someone','catalog'),
-    button('modal:lists','Playlists','Battle rotations','howto'));
-}
 export function lodgePanel(h:Hunter,visiting:boolean){
   const trophies=BEAST_IDS.filter(id=>h.records[id].wins>0).map(id=>BEASTS[id].trophy);
   const record=`${mastery(h.xp).name} · ${h.xp} Hunter Mastery XP`;
@@ -136,12 +140,23 @@ export function campMap(x:number,z:number,yaw:number,focus:string) {
   return `<div class="wc-sources">${button('works:gather','Gathering sites','Track or travel','scenario')}
     <span>${GATHER_SITES.filter(p=>p.key.endsWith('1')).map(p=>p.name).join(' · ')}</span></div>
     <div class="wc-chart"><div class="wc-paper">
-    <svg viewBox="-55 -37 110 74" style="width:${100/scale}%">
-    <g stroke="#b49359" stroke-width=".45" fill="#36423b">
+    <svg aria-hidden="true" viewBox="-55 -37 110 74" style="width:${100/scale}%">
+    <defs>
+      <pattern id="wc-canopy" width="5" height="6" patternUnits="userSpaceOnUse">
+        <path d="M1 0l-1 2h.45L0 3h2l-.45-1H2zM3.5 3l-1 2h.45L2.5 6h2l-.45-1h.45z" fill="#88a494" opacity=".33"/>
+      </pattern>
+      <pattern id="wc-ruling" width="5" height="5" patternUnits="userSpaceOnUse">
+        <path d="M0 5V0H5" stroke="#dcc481" stroke-width=".11" opacity=".45" fill="none"/>
+      </pattern>
+    </defs>
+    <rect x="-55" y="-37" width="110" height="74" fill="url(#wc-canopy)"/>
+    <g stroke="#c59959" stroke-width=".45" fill="#233038">
       <path d="M-28 -30H-17V-36H17V-30H28V-3H32V5H28V29H-28V5H-32V-3H-28Z"/>
       <path d="M-51 -34H-33V-5H-51ZM36 -33H53V22H36Z" stroke-dasharray="1"/>
       <circle cx="-8" cy="2" r="5"/>
-    </g><path d="M0 37V-27M-50 1H29L44-8M-43 1V-25M-19 9H18M-21-6H20M-17 19H17M-14-20L0-9L14-20" fill="none" stroke="#96805f" stroke-width="2"/>
+    </g>
+    <rect x="-55" y="-37" width="110" height="74" fill="url(#wc-ruling)"/>
+    <path d="M0 37V-27M-50 1H29L44-8M-43 1V-25M-19 9H18M-21-6H20M-17 19H17M-14-20L0-9L14-20" fill="none" stroke="#937858" stroke-width="1.65"/>
     <path d="M-10-35H10V-27H-10ZM-25-12H-19V-2H-25ZM-25 5H-19V13H-25ZM19-12H25V-2H19ZM19 5H25V13H19ZM18-18H26V-12H18Z" stroke="#dfbd7a" stroke-width=".3" fill="#895237"/>
     <path d="M-4-19H4V-9H-4Z" fill="#aa4235" stroke="#e9bb70" stroke-width=".4"/>
     </svg>
@@ -149,7 +164,9 @@ export function campMap(x:number,z:number,yaw:number,focus:string) {
     ${PLACES.map((p,i)=>`<button data-camp="pin:${p.id}" aria-label="${p.name}" title="${p.name}" class="${p===selected?'sel':''}" style="${pin(p.x,p.z)}">${i+1}</button>`).join('')}
     <i style="${pin(x,z)};transform:translate(-50%,-50%) rotate(${-yaw}rad)">▲</i>
     </div>
-    <div class="wc-index">${PLACES.map((p,i)=>`<button class="${p===selected?'sel':''}" data-camp="pin:${p.id}">${i+1} · ${p.name}</button>`).join('')}</div></div>
-    <p>▲ You · ${selected.name} · ${Math.round(distance({x,z},selected))} m</p>
-    ${grid(button('track:'+selected.id,'Track destination','','scenario'),button('go:'+selected.id,'Fast travel','','play',true))}`;
+    <div class="wc-index">${PLACES.map((p,i)=>`<button class="${p===selected?'sel':''}" aria-pressed="${p===selected}" data-camp="pin:${p.id}"><b>${i+1}</b>${p.name}</button>`).join('')}</div>
+    <div class="wc-destination">
+      <p>▲ You · <strong>${selected.name}</strong> · ${Math.round(distance({x,z},selected))} m</p>
+      ${grid(button('track:'+selected.id,'Track destination','','scenario'),button('go:'+selected.id,'Fast travel','','play',true))}
+    </div></div>`;
 }

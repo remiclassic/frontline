@@ -4,6 +4,10 @@ import {writeFileSync,mkdirSync} from 'node:fs';
 const require=createRequire(import.meta.url);
 const {chromium}=require(require.resolve('playwright-core',{paths:[process.cwd(),process.cwd()+'/node_modules/.phase8-tools']}));
 const [tag='after',base='http://127.0.0.1:5173/']=process.argv.slice(2);
+// For repeatable warmed measurements, allow the normal compile path, let the
+// scene settle before input, then sample a longer stretch of live movement.
+const warm=process.argv.includes('--warm');
+const preInputDelayMs=warm?6000:0,windowMs=warm?10000:2200;
 if(!/^[a-z0-9-]+$/i.test(tag))throw Error('Invalid tag');
 const dir='docs/animation/'+tag+'/'; mkdirSync(dir,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-precise-memory-info','--enable-unsafe-webgpu']});
@@ -37,8 +41,9 @@ try{
    const camp=name==='warcamp', mark=errors.length;
    const url=camp?'play.html?debug&':'review.html?scene=play&third&size='+size+'&quality=medium&clean&'+params+'&';
    try{
-     await page.goto(new URL(url+'nowarm&gpu'+(api==='webgl'?'&webgl':''),base).href,{timeout:90000});
+     await page.goto(new URL(url+(warm?'':'nowarm&')+'gpu'+(api==='webgl'?'&webgl':''),base).href,{timeout:90000});
      await page.waitForFunction(camp=>!!(camp?window.__game?.camp:window.review?.game?.match),camp,{timeout:55000});
+     if(preInputDelayMs)await page.waitForTimeout(preInputDelayMs);
      const actual=await page.evaluate(({camp,name})=>{
        const g=camp?window.__game:window.review.game,m=g.match;
        function wrap(obj,method,key){
@@ -94,7 +99,7 @@ try{
      },{camp,name});
      if((api==='gpu')!==(actual==='WebGPU'))throw Error('Requested '+api+', got '+actual);
      await page.waitForTimeout(1000);
-     const row=await page.evaluate(async camp=>{
+     const row=await page.evaluate(async ({camp,windowMs})=>{
        const g=camp?window.__game:window.review.game,r=g.gr, samples=[],gaps=[];
        const idx=r.gpuSamples.length, simStart=g.match?.time;
        let start,last,visible=true,focus=true,live=true;
@@ -108,7 +113,7 @@ try{
          }else start=t;
          for(const key in window.costs)window.costs[key]=0;
          last=t;
-         if(t-start>=2200&&gaps.length>=14)done();else requestAnimationFrame(tick);
+         if(t-start>=windowMs&&gaps.length>=14)done();else requestAnimationFrame(tick);
        }));
        const mean=a=>a.length?+(a.reduce((t,x)=>t+x,0)/a.length).toFixed(4):null;
        const gpu=r.gpuSamples.slice(idx);
@@ -118,13 +123,13 @@ try{
        const frames=gaps.length,elapsed=last-start;
        const good=visible&&focus&&live&&(camp||g.match.time>simStart);
        return {backend:r.backend,adapter:r.gpuName,visible,focus,live,frames,elapsedMs:Math.round(elapsed),rafHz:good?+(frames*1000/elapsed).toFixed(1):null,
-         p50:gaps[Math.floor(frames*.5)],p95:gaps[Math.ceil(frames*.95)-1],...stats,peakCalls:Math.max(...samples.map(s=>s.calls)),
+         p50:gaps[Math.floor(frames*.5)],p95:gaps[Math.ceil(frames*.95)-1],longestGapMs:gaps.at(-1),...stats,peakCalls:Math.max(...samples.map(s=>s.calls)),
          gpuMs:mean(gpu),gpuSamples:gpu.length,heapMiB:Math.round(performance.memory.usedJSHeapSize/1048576),geometry:r.renderer.info.memory.geometries,
          fleetCount:window.fleetCount,walker:camp?[g.camp.walker.x,g.camp.walker.z]:undefined,
          densityAtPeak:samples.reduce((a,b)=>a.calls>b.calls?a:b).density,
          latePeakCalls:Math.max(...samples.slice(Math.floor(samples.length/2)).map(s=>s.calls))};
-     },camp);
-     rows.push({name,size,...row,errors:errors.slice(mark)});
+     },{camp,windowMs});
+     rows.push({name,size,preInputDelayMs,...row,errors:errors.slice(mark)});
      console.log(name,size,row.backend,row.rafHz,row.actors,row.limbs,row.calls);
    }catch(e){
      rows.push({name,size,api,error:e.message.slice(0,180),errors:errors.slice(mark)});

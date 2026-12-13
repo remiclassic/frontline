@@ -1,9 +1,9 @@
 #ui #modalBox[data-page=frontierLodge] {
   display:block; width:min(1060px,96vw); height:auto; max-height:95dvh; overflow:auto;
-  padding:0; border:1px solid #bd965d; border-radius:7px; background:#172221; color:#f6efdf;
-  scrollbar-width:thin; scrollbar-color:#946f45 #19211f; box-shadow:0 16px 80px #080b0acf
+  padding:0; overscroll-behavior:contain;
 }
-#ui .ws.flLodge header>svg { width:58px; height:58px; background:#142927; clip-path:none; border-radius:50% }
+#ui .ws.flLodge { --backdrop:url(/warcamp/march.webp) }
+#ui .ws.flLodge header>svg { width:58px; height:58px; background:var(--royal-tile); clip-path:none; border-radius:50% }
 #ui .flLodge nav button:last-child { margin-left:auto; color:var(--gold) }
 #ui .flLodge .wsDetail { --gem:#e5c883 }
 #ui .flLodge .wsEntry em { font-size:11px }

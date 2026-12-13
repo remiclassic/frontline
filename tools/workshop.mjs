@@ -42,7 +42,8 @@ try{
   try{
     await page.goto(server.resolvedUrls.local[0]+'play.html?nowarm'+(touch?'&touch&webgl':'&notouch'));
     await ready();
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('p');
+    await click('#wc-panel [data-camp=close]');
     await snap('camp');
     await click('#wc-craft');
     await snap('workshop');
@@ -89,7 +90,8 @@ try{
       Object.assign(record.inventory,{Thornhide:12,'Iron ingot':20,'Forest resin':6,Leather:15});
       localStorage[key]=JSON.stringify(record);
     });
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('p');
+    await click('#wc-panel [data-camp=close]');
     await click('#wc-craft');
     await act('tab','journey');
     await act('claim','tidebreaker');

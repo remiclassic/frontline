@@ -1,5 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
-import { writeFileSync, mkdirSync, readFileSync, readdirSync, copyFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync, readdirSync, copyFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
@@ -66,12 +66,16 @@ const gallery = (): Plugin => ({
     if (!output.dir) return;
     const folder = resolve(output.dir, 'Trailers');
     mkdirSync(folder, { recursive: true });
-    const still = 'Frontline-Oakheart-POV.png';
-    copyFileSync(resolve(import.meta.dirname, 'Trailers', still), resolve(folder, still));
+    const copyTrailer=(file:string)=>{
+      const source=resolve(import.meta.dirname,'Trailers',file);
+      if(existsSync(source))copyFileSync(source,resolve(folder,file));
+      else this.warn('Missing optional trailer asset '+file);
+    };
+    copyTrailer('Frontline-Oakheart-POV.png');
     for (const title of ['Frontline-Action', 'Frontline-Woodland-Realms', 'Frontline-Oakheart-POV']) {
       for (const suffix of ['-720p.mp4', '.mp4']) {
         const file = title + suffix;
-        copyFileSync(resolve(import.meta.dirname, 'Trailers', file), resolve(folder, file));
+        copyTrailer(file);
       }
     }
   },
@@ -88,6 +92,8 @@ export default defineConfig({
         index: resolve(import.meta.dirname, 'index.html'),
         play: resolve(import.meta.dirname, 'play.html'),
         showcase: resolve(import.meta.dirname, 'showcase.html'),
+        motion: resolve(import.meta.dirname, 'motion.html'),
+        viewmodel: resolve(import.meta.dirname, 'viewmodel.html'),
         review: resolve(import.meta.dirname, 'review.html'),
       },
       // the 3D engine in a chunk of its own: it changes far less often than the game, so browsers keep it cached across updates

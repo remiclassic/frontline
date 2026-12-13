@@ -20,12 +20,17 @@ import { Gathering } from './Gathering';
 import { gatheringAt, gatherSite } from './GatherSites';
 import { WorksView } from './WorksView';
 import { site } from './Places';
-import { hud, characterCard, quick, orders, lodgePanel, button, grid, nearest, campMap, marker } from './Guide';
+import { hud, campHeader, characterCard, quick, lodgePanel, button, grid, nearest, campMap, marker } from './Guide';
+import { warTable } from './WarTable';
 import './warcamp.css';
+import './warTable.css';
 
 const roleKey='frontline.warcamp.class.v1';
 const $ = (id:string) => document.getElementById('wc-'+id)!;
 const text = (el:HTMLElement,value:string)=>{if(el.textContent!==value)el.textContent=value;};
+const shortcuts:Record<string,string> = {
+  KeyQ:'quick', KeyM:'map', KeyB:'barracks', KeyJ:'hearth', KeyI:'armory', KeyT:'social', KeyP:'command',
+};
 
 export class Warcamp {
   readonly walker:Walker;
@@ -53,6 +58,8 @@ export class Warcamp {
   private tracking='';
   private avatar='';
   private page='';
+  private tablePage=0;
+  private arriving=true;
   private history:string[]=[];
   private wasModal=false;
   private modalSource='';
@@ -101,7 +108,7 @@ export class Warcamp {
     }
     $('me').innerHTML=characterCard(this.g);
     const d=this.hearth.data;
-    text($('home'),d.wins>d.feasts?'Victory supper':'My company');
+    text($('home-name'),d.wins>d.feasts?'Victory supper':'My company');
     $('home').classList.toggle('gold',d.wins>d.feasts);
     this.homecoming.sync(d,BEAST_IDS.filter(id=>hunt.records[id].wins>0),hunt.frontier?.trophy);
     this.residents.syncCompany(d);
@@ -123,6 +130,13 @@ export class Warcamp {
       this.act(el.dataset.camp!);
     };
     this.root.addEventListener('click',activate);
+    window.addEventListener('resize',()=>this.frameTable(),{signal});
+    $('panel').addEventListener('keydown',e=>{
+      if(this.page!=='command'||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;
+      e.preventDefault();
+      const arrows=$('panel').querySelectorAll<HTMLButtonElement>('.wt-arrow');
+      arrows[e.key==='ArrowLeft'?0:1].click();
+    },{signal});
     this.root.addEventListener('mousedown',e=>{
       if(this.practice.aiming)e.stopPropagation();
     },{signal});
@@ -149,6 +163,7 @@ export class Warcamp {
     }
     canvas.addEventListener('pointerdown',e=>{
       if(this.page||g.ui.modalOpen)return;
+      this.arriving=false;
       if(this.hidden&&g.touch){this.hidden=false;return}
       this.walker.skip();
       if(!input.active&&!this.hidden&&!this.practice.active&&!this.motor.active&&!this.river.active){
@@ -180,8 +195,14 @@ export class Warcamp {
     stick.onpointermove=move;
     stick.onlostpointercapture=()=>{this.mx=this.my=0;stick.firstElementChild!.removeAttribute('style')};
   }
+  private frameTable() {
+    if(this.page!=='command'||this.root.hidden)return;
+    const layout=$('panel').querySelector<HTMLElement>('.wt-layout')!;
+    this.walker.tableView(true,0,layout.getBoundingClientRect().right/innerWidth);
+  }
   private close() {
     this.residents.frame(this.walker,false);
+    this.walker.tableView(false);
     this.residents.engage();
     this.fitting.close();
     this.motor.restorePaint();
@@ -253,6 +274,14 @@ export class Warcamp {
     const h=this.hearth,i=Number(arg);
     this.feedback='';
     switch(id) {
+      case 'table': {
+        const direction=document.activeElement?.querySelector('.wt-arrow .wt-icon')?.getAttribute('data-icon');
+        this.tablePage=i;
+        this.open('command',true);
+        const target=direction?`.wt-arrow:has([data-icon="${direction}"])`:'.wt-dot[aria-current]';
+        $('panel').querySelector<HTMLButtonElement>(target)?.focus({preventScroll:true});
+        break;
+      }
       case 'member':
         if(COMPANY[i]){this.member=i;this.open('companion');}
         break;
@@ -366,6 +395,9 @@ export class Warcamp {
   }
   open(id:string,replace=false) {
     const g=this.g,w=this.walker,p=site(id);
+    const arrival=this.arriving&&id==='command';
+    this.arriving=false;
+    if(id==='command'&&!replace)this.tablePage=0;
     this.practice.touchHeld=false;
     if(!this.page)this.needsCapture=g.input.locked||g.input.windowed;
     if(!replace && this.page && this.page!==id)this.history.push(this.page);
@@ -381,6 +413,7 @@ export class Warcamp {
     g.input.exploring=false;
     this.mx=this.my=0;
     w.skip();
+    if(id!=='command')w.tableView(false);
     let body='',title=p?.name??'The Warcamp';
     const b=button;
     const d=this.hearth.data;
@@ -403,7 +436,7 @@ export class Warcamp {
         body='<p>Choose a light or weather preset to hold the scene. Hide the HUD to explore. F2 or a tap restores it.</p>'+
           grid(b('time:5.7','Dawn'),b('time:8','Morning'),b('time:12','Midday'),b('time:17.65','Golden hour'),b('time:18.85','Sunset'),b('time:19.65','Twilight'),b('time:23','Night'),b('time:auto','Resume cycle'),b('sky:rain','Rain'),b('sky:fog','Valley fog'),b('sky:clear','Clear skies'),b('clean','Hide HUD','F2','play',true));break;
       case 'map':title='Headquarters map';body=campMap(w.x,w.z,w.yaw,this.pin);break;
-      case 'command':body=orders(g);break;
+      case 'command':body=warTable(g.recommended(),this.tablePage,!!this.history.length);break;
       case 'lodge':body=lodgePanel(loadHunter(),nearest(w.x,w.z)?.id==='lodge');break;
       case 'armory':case 'barracks':case 'tailor':body=this.fitting.panel(id);break;
       case 'rangebook':title='Borrow a weapon';body=this.practice.picker();break;
@@ -444,21 +477,39 @@ export class Warcamp {
     if(id==='workshop'&&d.levels.workshop)body+=b('river','Fish at East Bridge','Travel to the fishing club','play');
     if(id==='fire'||id==='tavern')body+=d.wins>d.feasts?b('feast','Join victory supper','Celebrate at the hearth','campaign',true):b('hearth','Share a meal','Choose a companion','record');
     if(this.conversations.complete&&!d.courier&&id==='hall')body+=b('delivery','Claim 3 crowns','Crown Courier','record',true);
-    if(p)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;
-    if(this.hearth.warning||this.feedback)body='<p class="wc-fitinfo" role="status">'+(this.hearth.warning||this.feedback)+'</p>'+body;
+    if(id!=='command'){
+      if(p)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;
+      if(this.hearth.warning||this.feedback)body='<p class="wc-fitinfo" role="status">'+(this.hearth.warning||this.feedback)+'</p>'+body;
+      const kicker=p?'Golden Crown · '+(id==='fire'?'Gathering place':'Station'):'The Warcamp';
+      body=campHeader(id,title,kicker,!!this.history.length)+body;
+    }
     this.feedback='';
     $('hud').hidden=true;
     $('shade').hidden=false;
     const panel=$('panel');
     panel.dataset.page=id;
-    panel.innerHTML=`<header><div><div class="wc-kicker">${p?'Golden Crown · '+(id==='fire'?'Gathering place':'Station'):'The Warcamp'}</div><h2 id="wc-title">${title}</h2></div>${b('back',this.history.length?'Back':'Close')}</header>${body}`;
-    panel.querySelector<HTMLButtonElement>('button')?.focus({preventScroll:true});
+    panel.innerHTML=body;
+    this.frameTable();
+    // Pressing Enter to skip arrival should never also start a match.
+    if(arrival&&!g.input.padActive){
+      panel.tabIndex=-1;
+      panel.focus({preventScroll:true});
+    } else panel.querySelector<HTMLButtonElement>(id==='command'?'.wt-quick':'button')?.focus({preventScroll:true});
     fillPortraits(panel);
     panel.scrollTop=0;
   }
   key(code:string):boolean {
     const {g,walker:w}=this;
     if(code==='F3')return false;
+    if(code!=='Enter')this.arriving=false;
+    if(!g.ui.modalOpen&&this.page==='command'&&!g.input.padActive) {
+      // Walking and the usual camp shortcuts also work at the arrival menu.
+      if(['KeyW','KeyA','KeyS','KeyD','KeyV','KeyE','F2'].includes(code))this.close();
+      else if(shortcuts[code]){
+        this.open(shortcuts[code]);
+        return true;
+      }
+    }
     if(this.river.active){
       if(code==='Escape'||code==='KeyQ')this.river.stop();
       else if(code==='KeyE'||code==='Space')this.river.act();
@@ -505,14 +556,9 @@ export class Warcamp {
     const person=code==='KeyE'?this.contact():undefined;
     if(person)this.talk(person);
     else if(code==='KeyE'&&p)this.open(p.id);
-    else if(code==='KeyE' || code==='KeyQ' || code==='Escape')this.open('quick');
-    else if(code==='KeyM')this.open('map');
-    else if(code==='KeyP')this.open('command');
+    else if(code==='KeyE' || code==='Escape')this.open('quick');
+    else if(shortcuts[code])this.open(shortcuts[code]);
     else if(code==='KeyV'||code==='BracketLeft'||code==='KeyC')w.toggle();
-    else if(code==='KeyB')this.open('barracks');
-    else if(code==='KeyJ')this.open('hearth');
-    else if(code==='KeyI')this.open('armory');
-    else if(code==='KeyT')this.open('social');
     else if(code==='KeyH'){
       w.emote('wave');
       const who=this.residents.wave(w);
@@ -558,6 +604,7 @@ export class Warcamp {
     this.root.hidden=modal||this.hidden;
     if(this.wasModal&&!modal){
       this.hearth.reload();this.refresh();
+      this.frameTable();
       if(['hearth','companion','archive','projects','lodge','tailor','armory','barracks','motor'].includes(this.page))this.open(this.page,true);
       if(this.modalSource){
         // A focused HUD button would consume jump and camera keys on return.
@@ -569,6 +616,7 @@ export class Warcamp {
     this.practice.showReticle(!this.page&&!modal);
     inp.exploring=!this.page&&!modal;
     if(this.page&&!modal)this.fitting.tick(dt);
+    if(this.page==='command'&&!modal)w.tableView(true,dt);
     if(inp.exploring) {
       const axis=(a:string,b:string)=>Number(inp.down(a))-Number(inp.down(b));
       const x=axis('KeyD','KeyA')+this.mx,z=axis('KeyW','KeyS')+this.my;
@@ -607,6 +655,9 @@ export class Warcamp {
         if($('activity').firstElementChild)$('activity').replaceChildren();
         this.navigation();
       }
+      // Let the first fly-in finish. Never interrupt a player who has already started exploring.
+      if(x||z||lx||ly||inp.active)this.arriving=false;
+      if(this.arriving&&!w.intro)this.open('command');
     }
     if(this.toastTime>0 && (this.toastTime-=dt)<=0)text($('status'),'');
     this.alpine.tick(dt);

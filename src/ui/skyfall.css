@@ -1,19 +1,19 @@
 #skyFlight { display:none }
 body[data-sky] #hud > :not(#skyFlight) { visibility:hidden }
 body[data-sky] #skyFlight { display:block; position:absolute; inset:0; pointer-events:none; color:#fff1d4; text-align:center; font-weight:700; text-shadow:0 2px 3px #130e10 }
-.sky-banner,.sky-hint { position:absolute; left:50%; transform:translateX(-50%); background:linear-gradient(100deg,#12212fee,#182635ef 60%,#273438eb); border:1px solid #eab966a1; box-shadow:0 5px 20px #10111461; border-radius:4px; white-space:nowrap }
+.sky-banner,.sky-hint { position:absolute; left:50%; transform:translateX(-50%); background:var(--royal-panel); border:1px solid var(--royal-rule); box-shadow:var(--royal-rim); border-radius:8px; white-space:nowrap; overflow:hidden }
 .sky-banner { top:3%; padding:11px 38px 13px; min-width:272px }
-.sky-banner small { color:#ffcf80; letter-spacing:.18em; text-transform:uppercase; font-size:11px }
-.sky-banner strong { margin-top:4px; display:block; font:700 23px Georgia,serif; letter-spacing:.03em; font-variant-numeric:tabular-nums }
+.sky-banner small { color:var(--royal-gold); letter-spacing:.18em; text-transform:uppercase; font-size:11px }
+.sky-banner strong { margin-top:4px; display:block; font:700 23px var(--royal-heading); letter-spacing:.03em; font-variant-numeric:tabular-nums }
 .sky-track { position:absolute; bottom:0; height:3px; width:100%; left:0; background:#101a1c }
-.sky-track i { display:block; height:100%; background:#ffc15f; transform-origin:left }
+.sky-track i { display:block; height:100%; background:linear-gradient(90deg,#d9852f,#ffe292); transform-origin:left; box-shadow:0 0 7px #ffb845 }
 .sky-hint { bottom:6%; padding:12px 20px; font-size:14px; color:#ffedc6; letter-spacing:.05em; white-space:pre }
 .sky-touchdown { position:absolute; width:30px; height:30px; border:2px solid #fff2c0; background:#ffc95547; box-shadow:0 0 0 1px #6a4825,0 0 8px #ffc660; transform:translate(-50%,-50%) rotate(45deg) }
 .sky-touchdown span { position:absolute; inset:8px; background:#ffda82; border:1px solid #593626 }
 body[data-sky] #touch > .t-btn:not(.t-pause,.t-jump,.t-morebtn),body[data-sky] #touch .t-ctx,body[data-sky=glide] #touch .t-jump { display:none!important }
 body[data-sky] #touch .t-more .t-btn:not(.t-m-shop){display:none!important}
 body[data-sky] #pause [data-cmd=tactical],body[data-sky] #pause [data-act=class] { display:none }
-body[data-sky] #touch .t-jump { height:72px; width:72px; background:#a86822db; border:2px solid #ffd48a }
+body[data-sky] #touch .t-jump { height:72px; width:72px; background:var(--royal-action); border:2px solid #ffd48a; box-shadow:var(--royal-glow) }
 @media(max-height:520px),(max-width:720px){
  .sky-banner { padding:5px 14px 7px; min-width:212px }
  .sky-banner small { font-size:9px }

@@ -172,6 +172,63 @@ describe('Warcamp locomotion', () => {
     expect(boot.y).toBeGreaterThan(-.92);
     w.dispose();
   });
+  it('frames the player beside the war table on resize and restores first person on close',()=>{
+    const {game,walker:w}=fixture(), cam=game.gr.camera;
+    w.teleport(2,17,1.1);
+    w.poseFirst(true);
+    w.tick(0,0,0,0,0,false,false);
+    const pos=cam.position.clone(), rot=cam.quaternion.clone(), fov=cam.fov;
+    w.tableView(true);
+    cam.updateMatrixWorld(true);
+    const boot=new THREE.Vector3(w.x,w.y,w.z), ear=new THREE.Vector3(w.x,w.y+1.92,w.z);
+    const feet=boot.clone().project(cam);
+    expect(feet.x).toBeCloseTo(.2,1);
+    expect(feet.y).toBeCloseTo(-.72,1);
+    expect(ear.project(cam).y-feet.y).toBeCloseTo(.8,1);
+    expect(w.actor.root.visible).toBe(true);
+    expect(game.gr.viewmodel?.root.visible).toBe(false);
+    cam.aspect=4/3;
+    w.tableView(true);
+    expect(boot.project(cam).x).toBeGreaterThan(.4);
+    w.tableView(false);
+    expect(cam.view?.enabled).toBe(false);
+    expect(cam.position.equals(pos)).toBe(true);
+    expect(cam.quaternion.equals(rot)).toBe(true);
+    expect(cam.fov).toBe(fov);
+    expect(game.gr.viewmodel?.root.visible).toBe(true);
+    expect(w.actor.root.visible).toBe(false);
+    w.dispose();
+  });
+  it('keeps the table camera in front of walls and releases its lens on deployment',()=>{
+    const {game,walker:w}=fixture();
+    game.col.addBox(0,28,8,.1,0,4,10);
+    w.skip();
+    w.tableView(true);
+    expect(game.gr.camera.position.z).toBeLessThan(27.9);
+    w.dispose();
+    expect(game.gr.camera.view?.enabled).toBe(false);
+  });
+  it('uses the measured panel width to keep the player in view on a short landscape screen',()=>{
+    const {game,walker:w}=fixture(), cam=game.gr.camera;
+    cam.aspect=844/390;
+    w.skip();
+    w.tableView(true,0,470/844);
+    cam.updateMatrixWorld(true);
+    const hero=new THREE.Vector3(w.x,w.y+1,w.z).project(cam);
+    expect((hero.x+1)*422).toBeGreaterThan(470+48);
+    w.dispose();
+  });
+  it('shows the active character on arrival and after outfit changes without moving them',()=>{
+    const {walker:w}=fixture();
+    w.skip();
+    w.tableView(true);
+    expect(w.actor.root.visible).toBe(true);
+    w.appearance('medic');
+    w.tableView(true,1/60);
+    expect(w.actor.root.visible).toBe(true);
+    expect(w.actor.root.position.toArray()).toEqual([0,4,27]);
+    w.dispose();
+  });
   it('pins the embroidered cloak at the shoulders and animates a separate hem on the player',()=>{
     const {game,walker:w}=fixture();
     const mantle=w.actor.root.getObjectByName('Crown mantle') as THREE.Mesh;

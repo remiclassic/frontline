@@ -35,7 +35,7 @@ try{
   try {
     await page.goto(server.resolvedUrls.local[0]+'play.html?nowarm'+(touch?'&touch':'&notouch')+(gl?'&webgl':''));
     await ready();
-    if(touch)await click('#wc-hunts');
+    if(touch)await click('[data-camp="hunts:contracts"]');
     else {
       await page.keyboard.press('p');
       await click('[data-camp="modal:realm"]');
@@ -120,7 +120,7 @@ try{
     await ready();
     assert.equal((await data()).equipped,'stonemaw');
     await snap('returned');
-    await click('#wc-hunts');await act('hunt-tab','forge');
+    await click('[data-camp="hunts:contracts"]');await act('hunt-tab','forge');
     await act('hunt-pick','stonemaw');
     await act('hunt-make');
     assert.equal((await data()).equipped,null);

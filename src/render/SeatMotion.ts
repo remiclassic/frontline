@@ -42,6 +42,12 @@ export class SeatMotion {
   private readonly rotation = new Quaternion();
   seated = 0;
 
+  /** A passenger lifted by another actor may be above the collision root. */
+  remember(root:Group){
+    this.last.copy(root.position);
+    this.lastRotation.copy(root.quaternion);
+  }
+
   update(s: Soldier, root: Group, dt: number, chassis?: Group) {
     const v = s.vehicle;
     const fresh = s.spawnCount!==this.spawn || dt>.25 || s.state==='dead' || s.knockdownT>0;
@@ -50,8 +56,7 @@ export class SeatMotion {
     this.spawn = s.spawnCount;
     if (fresh) this.progress=1;
     if (!v && !changed && this.progress===1) {
-      this.last.copy(root.position);
-      this.lastRotation.copy(root.quaternion);
+      this.remember(root);
       this.seated=0;
       return false;
     }
@@ -128,8 +133,7 @@ export class SeatMotion {
       root.position.applyQuaternion(hull).add(origin);
       root.quaternion.premultiply(hull);
     }
-    this.last.copy(root.position);
-    this.lastRotation.copy(root.quaternion);
+    this.remember(root);
     return s.state!=='dead' && (!v || v.alive) && (this.progress<1 || !!v);
   }
 }

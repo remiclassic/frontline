@@ -45,6 +45,9 @@ export class Walker {
   private arm = Infinity;
   private transition = 1;
   private elapsed = 0;
+  private tableAspect = 0;
+  private tableEdge = 0;
+  private tableReach = 0;
   private hit = {t:0,nx:0,ny:0,nz:0,mat:0};
   private offset = new THREE.Vector3();
   get intro() { return this.elapsed < INTRO_SECONDS; }
@@ -67,6 +70,7 @@ export class Walker {
     this.hands = undefined;
   }
   dispose() {
+    this.tableView(false);
     this.clearHands();
     this.actor.dispose();
   }
@@ -201,6 +205,40 @@ export class Walker {
     }
     const ground = terrain.raycast(x,y-.18,z,dir.x,dir.y,dir.z,free,.26);
     return ground < free ? Math.max(0,ground-.12) : free;
+  }
+
+  /** Frame the player beside the war table without changing their look or chase camera. */
+  tableView(active: boolean, dt = 0, edge = this.tableEdge) {
+    const {camera} = this.game.gr;
+    if (!active) {
+      if (!this.tableAspect) return;
+      this.tableAspect = 0;
+      this.tableEdge = 0;
+      camera.clearViewOffset();
+      this.camera(0,0);
+      return;
+    }
+
+    const {aspect} = camera;
+    if (this.tableAspect !== aspect || this.tableEdge !== edge) {
+      this.tableAspect = aspect;
+      this.tableEdge = edge;
+      const pos = camera.position.set(this.x,this.y+1.62,this.z);
+      const off = this.offset.set(Math.sin(this.yaw)*3.1,1.23,Math.cos(this.yaw)*3.1);
+      this.tableReach = this.clearance(pos,off,off.length());
+      pos.addScaledVector(off,this.tableReach);
+      camera.rotation.set(-.33,this.yaw,0,'YXZ');
+      camera.fov = 63;
+      // Clear both the table's actual right edge and the Play button below.
+      const shift = clamp(Math.max(.6/aspect - .24,edge + .17/aspect - .5),.08,.30);
+      const lift = clamp((shift - .105)*.8,0,.12);
+      camera.setViewOffset(aspect,1,-shift*aspect,lift,aspect,1);
+      if (this.hands) this.hands.root.visible = false;
+    }
+    // Refresh the pose even when a new outfit was fitted while movement was paused.
+    if (this.visible && this.tableReach > 1.5) {
+      this.actor.tick(dt,this.x,this.z,this.yaw,0,this.y,this.pitch*.48,!this.grounded);
+    } else this.actor.root.visible = false;
   }
 
   private camera(dt: number, speed: number) {

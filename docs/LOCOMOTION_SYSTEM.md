@@ -1,5 +1,7 @@
 # Locomotion and ground contact
 
+For the December 2026 changes, see [Motion lab and gameplay validation](MOTION_LAB.md). It covers interrupted steps, action blending, the camera, the Warcamp and the latest [matched gameplay capture](animation/motion/comparison.mp4). The earlier recordings below document the original move to planted feet.
+
 The unit of movement is a metre. One cycle of `Soldier.walkPhase` spans two steps. The player, AI and Warcamp all use the same `Gait` class. The controller owns displacement. No render pose writes back to the controller, collision volume, navigation or damage model.
 
 ## What caused the slide

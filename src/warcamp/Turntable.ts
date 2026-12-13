@@ -142,9 +142,9 @@ export class Turntable {
     ctx.scale(1024/w,1024/h);
     const radius = Math.min(r.width,r.height)*.45;
     const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(w*.52,radius*1.7));
-    g.addColorStop(0,'#536158');
-    g.addColorStop(.48,'#273430');
-    g.addColorStop(1,'#121718');
+    g.addColorStop(0,'#565969');
+    g.addColorStop(.48,'#262d39');
+    g.addColorStop(1,'#0e1119');
     ctx.fillStyle=g;
     ctx.fillRect(0,0,w,h);
     ctx.translate(x,y);

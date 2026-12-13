@@ -32,9 +32,24 @@ export function planFootMotion(m: Match, s: Soldier, q: FootMotion, x: number, z
   }
   x *= scale; z *= scale;
   const braking = speed2 < 0.0001;
-  const reverse = q.velX*x + q.velZ*z < 0;
+  const along = q.velX*x + q.velZ*z;
   const response = s.swimming ? 6.5 : air ? airResponse(braking, agile) : m.pace.response *
-    (braking ? 27 : reverse ? 28 : s.sprinting ? 13.5 : 17);
+    (braking ? 27 : s.sprinting ? 13.5 : 17);
+  if (!braking && !air && !s.swimming && along<0) {
+    // On a reversal the fast braking response ends as soon as velocity
+    // crosses zero along the new heading. Split the exact solution there
+    // instead of extending the boost to the end of a long frame.
+    const rate=28*m.pace.response;
+    const stop=Math.log1p(-along/(x*x + z*z))/rate;
+    integrateStride(q,x,z,rate,Math.min(dt,stop));
+    if (stop<dt) {
+      const dx=q.stepX, dz=q.stepZ;
+      integrateStride(q,x,z,response,dt-stop);
+      q.stepX+=dx;
+      q.stepZ+=dz;
+    }
+    return;
+  }
   // Integrate dv/dt = response * (target - v) exactly. Using the end velocity
   // for the entire frame makes stops short on slow devices and long at 120 Hz.
   integrateStride(q,x,z,response,dt);

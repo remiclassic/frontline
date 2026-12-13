@@ -55,12 +55,13 @@ function circlet(a:GeoAcc) {
 }
 
 function medals(a:GeoAcc){
+  // Follow the curve of Rowan's breastplate, clear of the sash and clasp.
   for(let i=0;i<3;i++) {
-    const x=.031+.046*i, z=-.204+.012*i;
-    a.box(x,.356,z,.044,.082,.012,[wine,0x23496d,0xfceecf][i]);
-    a.box(x,.358,z-.008,.012,.071,.006,gold);
-    a.prim(UNIT.cyl,x,.309,z-.019,.059,.014,.059,gold,Math.PI/2);
-    a.prim(UNIT.ico,x,.309,z-.03,.037,.034,.013,i===0?wine:brass);
+    const x=-.086-.037*i, z=-.196+.016*i;
+    a.box(x,.345,z,.034,.064,.012,[wine,0x23496d,0xfceecf][i],0,.38);
+    a.box(x-.003,.346,z-.008,.01,.056,.006,gold,0,.38);
+    a.prim(UNIT.cyl,x-.006,.308,z-.013,.043,.013,.043,gold,Math.PI/2,0,-.38);
+    a.prim(UNIT.ico,x-.009,.308,z-.021,.027,.024,.013,i===0?wine:brass,0,.38);
   }
 }
 

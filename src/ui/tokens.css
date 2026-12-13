@@ -1,24 +1,32 @@
-/*
- * FRONTLINE design tokens. Every screen — menus, deployment, HUD, results, editor — draws from this one set.
- * Change a value here and it changes everywhere; nothing else in the interface hard-codes a colour, size or timing.
- */
+/* Visual language of the Grand War Table. Team and accessibility colours
+   remain independent of the gold trim on the menus. */
 :root {
+  --royal-heading: Georgia, 'Times New Roman', serif;
+  --royal-text: #fff4dc;
+  --royal-gold: #ffce78;
+  --royal-rule: #85613c;
+  --royal-panel: radial-gradient(ellipse at 92% 0%, #38373955, transparent 54%), linear-gradient(138deg,#1a2028fa,#0d1118fc 57%,#141921fd);
+  --royal-tile: linear-gradient(170deg,#2a3037,#1b2128 54%,#14191f);
+  --royal-active: linear-gradient(140deg,#613e1e,#34251a 56%,#523116);
+  --royal-action: linear-gradient(#ac6425,#814216 49%,#66320d 55%,#99531a);
+  --royal-rim: inset 0 1px #fff5d252, inset 0 -2px #08050982, 0 2px 5px #03050866;
+  --royal-glow: inset 0 0 0 1px #ffe8a4, inset 0 0 13px #ffae44a8, 0 0 7px #ff931561, 0 3px 6px #0007;
   /* surfaces: translucent over the 3D scene, solid where text must stay readable */
-  --bg: rgba(29, 24, 22, 0.82);
-  --bg2: rgba(46, 37, 31, 0.91);
-  --surface-solid: rgba(28, 24, 22, 0.96);
-  --field: #171513;
-  --scrim: rgba(6, 9, 10, 0.72);
-  --line: rgba(255, 255, 255, 0.11);
-  --line2: rgba(255, 255, 255, 0.22);
+  --bg: rgba(13, 18, 26, .88);
+  --bg2: rgba(28, 34, 42, .94);
+  --surface-solid: rgba(15, 20, 28, .98);
+  --field: #0c1017;
+  --scrim: rgba(6, 9, 14, .72);
+  --line: #efd49d30;
+  --line2: #edcc936b;
 
   /* text */
-  --text: #faf0da;
-  --dim: #c1b59e;
+  --text: var(--royal-text);
+  --dim: #d0c5b2;
   --ink: #14181a; /* text on an accent fill */
 
   /* meaning: accent, friendly, hostile, own squad. The colour-blind palettes override these four. */
-  --amber: #f2b33d;
+  --amber: #ffca6b;
   --friend: #5aa9e6;
   --enemy: #f0604d;
   --squad: #86e07f;

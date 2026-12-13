@@ -61,7 +61,8 @@ export class BeastView {
   private arms:{upper:THREE.Mesh; lower:THREE.Mesh; side:number}[]=[];
   private glow=new THREE.MeshBasicMaterial({vertexColors:true});
   private contacts=contactShade();
-  private signals:BeastSignals;
+  private signals?:BeastSignals;
+  private terrain:Pick<Terrain,'heightAt'>;
   private lastYaw=0;
   private cycle=0;
   private time=0;
@@ -71,7 +72,9 @@ export class BeastView {
   private fall=0;
   private bodyHeight:number;
 
-  constructor(scene:THREE.Scene,private terrain:Terrain,private beast:BeastPose,variant?:SculptBone) {
+  constructor(scene:THREE.Scene,terrain:Terrain|null,private beast:BeastPose,variant?:SculptBone) {
+    // A studio preview has a level floor and no battlefield trail emitters.
+    this.terrain=terrain??{heightAt:()=>0};
     const id=beast.id==='nightstalker'?'frostfang':beast.id==='worldbreaker'?'stonemaw':beast.id;
     const giant=id==='stonemaw', wolf=id==='frostfang';
     this.root.name=beast.id;
@@ -123,7 +126,7 @@ export class BeastView {
         });
       }
     }
-    this.signals=new BeastSignals(scene,terrain,beast);
+    if(terrain)this.signals=new BeastSignals(scene,terrain,beast);
     this.root.add(this.contacts);
     scene.add(this.root);
     this.update(0);
@@ -190,11 +193,11 @@ export class BeastView {
     for(let i=0;i<this.plates.length;i++){
       const plate=this.plates[i];
       if(plate.visible && b.armor[i]<=0) {
-        if(t>0)this.signals.break(plate);
+        if(t>0)this.signals?.break(plate);
         plate.visible=false;
       }
     }
-    this.signals.update(dt);
+    this.signals?.update(dt);
   }
 
   private placeLeg(l:Limb,c:number,s:number,stride:number,gait:number,jump:number,dead:number,giant:boolean) {
@@ -229,7 +232,7 @@ export class BeastView {
       this.terrain.heightAt(ax,az-.35)-this.terrain.heightAt(ax,az+.35)).normalize();
     const nx=axis.x*c-axis.z*s,nz=axis.z*c+axis.x*s;
     l.paw.quaternion.setFromUnitVectors(up,axis.set(nx,axis.y,nz));
-    if(landing)this.signals.plant(ax,ground,az,l.paw.quaternion);
+    if(landing)this.signals?.plant(ax,ground,az,l.paw.quaternion);
     const contact=(1-smoothstep(.01,.56,y+(pos.y-ground)/k))*(giant ? 1.72 : 1);
     if(contact>.01){
       axis.copy(foot);
@@ -258,6 +261,6 @@ export class BeastView {
     this.contacts.material.dispose();
     this.contacts.dispose();
     this.glow.dispose();
-    this.signals.dispose();
+    this.signals?.dispose();
   }
 }

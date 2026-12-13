@@ -11,7 +11,10 @@ import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import { SoldierRig, type RigInput } from './SoldierRig';
 import { SeatMotion } from './SeatMotion';
+import { CasualtyMotion } from './CasualtyMotion';
 import { FootShadows } from './FootShadows';
+import { CameraSweep, equipmentContact } from '../player/CameraSweep';
+import type { Door } from '../world/Dynamic';
 import { CharacterRig } from './creatures/CharacterRig';
 import { characterMid, CLASS_CHARACTER } from './creatures/Species';
 import { FIGURE } from './creatures/Figure';
@@ -127,8 +130,10 @@ class SoldierView {
   distantTime=0;
   swing=0;
   side=0;
-  lifted=0;
+  casualty?:CasualtyMotion;
   poseElapsed=0;
+  fallPitch=0;
+  fallRoll=0;
   readonly pelvisY: number;
   root = new THREE.Group();
   body = new THREE.Group();
@@ -547,6 +552,13 @@ export class VehicleView {
 
 /** Mirrors simulation entities into scene objects with procedural animation. */
 export class EntityViews {
+  private readonly lens=new THREE.Frustum();
+  private readonly clip=new THREE.Matrix4();
+  private readonly bounds=new THREE.Sphere(new THREE.Vector3(),3.4);
+  private readonly sweep=new CameraSweep();
+  readonly animationCounts={solved:0,skipped:0,distant:0};
+  /** Read by the developer overlay only. */
+  actor(s:Soldier){return this.soldiers.find(v=>v.s===s);}
   lodScale = 1;
   private port?:PortView;
   private soldiers: SoldierView[] = [];
@@ -636,9 +648,11 @@ export class EntityViews {
     });
     m.ev.on('ammoRemove', (b: AmmoBox) => { const x = this.boxes.get(b.id); if (x) { this.batch?.release(x); this.group.remove(x); release(x); this.boxes.delete(b.id); } });
     m.ev.on('shot', (e: { s: Soldier }) => { const v = this.soldiers.find((q) => q.s === e.s); if (v) v.kick = 1; });
-    m.ev.on('inspect',()=>this.soldiers.find(q=>q.s===m.player)?.rig?.interaction.inspect(m.time));
-    m.ev.on('door',({d,by}:{d:{x:number;z:number};by:Soldier|null})=>{
-      if(by)this.soldiers.find(q=>q.s===by)?.rig?.interaction.door(m.time,d.x,by.pos.y+1.03,d.z);
+    m.ev.on('inspect',()=>{m.player.inspectAt=m.time;});
+    m.ev.on('switch',()=>this.actor(m.player)?.rig?.interaction.layers.switchItem());
+    m.ev.on('resupply',(s:Soldier)=>this.actor(s)?.rig?.interaction.layers.retrieve(m.time));
+    m.ev.on('door',({d,by}:{d:Door;by:Soldier|null})=>{
+      if(by)this.actor(by)?.rig?.interaction.door(m.time,d.x,by.pos.y+1.03,d.z,d);
     });
     const rallyGeo = cached('rally', () => new GeoAcc().box(0, 0.28, 0, 0.5, 0.56, 0.36, 0x4a5236).box(0, 0.6, 0.02, 0.44, 0.14, 0.3, 0x3a4129).box(0.2, 1.1, 0, 0.03, 1.6, 0.03, 0x8d9296).box(0.36, 1.72, 0, 0.3, 0.2, 0.02, 0x86e07f).box(-0.42, 0.12, 0.25, 0.3, 0.24, 0.3, 0x6b5a3a).build());
     m.ev.on('rallyAdd', (r: Rally) => {
@@ -885,6 +899,10 @@ export class EntityViews {
     // the first frame and immediately retire most of those rigs.
     this.density=Math.max(.94*smoothstep(35,82,localCast),damp(this.density,this.crowded?1:0,4,dt));
     const heroRange = (25-15*this.density)*this.lodScale;
+    cam.updateMatrixWorld();
+    this.lens.setFromProjectionMatrix(this.clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem);
+    const counts=this.animationCounts;
+    counts.skipped=counts.solved=counts.distant=0;
     const flight = !film && m.drop?.active ? m.drop : undefined;
     for (let i = 0; i < this.soldiers.length; i++) {
       let v = this.soldiers[i];
@@ -912,6 +930,7 @@ export class EntityViews {
       v.root.visible = !hide;
       if (hide) { if (s.state === 'alive') v.lie = 0; v.wasHidden = true; continue; }
       // stepping out of a vehicle or spawning: start low and rise
+      const revealed=v.wasHidden;
       if (v.wasHidden) {
         v.wasHidden = false;
         if ((s.isPlayer || onDeck) && !s.vehicle && s.state === 'alive') {
@@ -924,26 +943,22 @@ export class EntityViews {
       // Follow the carrier's final transform after player integration.
       const carrier=s.draggedBy;
       const poseDt=seek?.5:dt;
-      v.lifted=damp(v.lifted,carrier?.carrying?1:0,13,poseDt);
-      if(carrier?.carrying){
-        v.root.position.copy(carrier.pos);
-        v.root.position.y+=(carrier.crouch?.92:1.32)-.23*(1-v.lifted)
-          +Math.sin(carrier.walkPhase*2)*.018*Math.min(1,carrier.gait.speed/3);
-        v.root.rotation.y=carrier.yaw+Math.PI/2;
-        v.root.rotation.z=-.092*v.lifted;
-        v.root.translateX(-.103);
-      } else if(carrier){
-        v.root.rotation.y=Math.atan2(carrier.pos.x-s.pos.x,carrier.pos.z-s.pos.z)+(s.id%2?0:Math.PI);
+      if(carrier||s.state==='down'||v.casualty){
+        const transfer=v.casualty??=new CasualtyMotion();
+        transfer.update(s,v.root,poseDt,seek||revealed);
+        if(carrier)v.mount.remember(v.root);
+        if(s.state==='alive'&&v.lie<.01)v.casualty=undefined;
       }
       const d2 = (s.pos.x - cx) ** 2 + (s.pos.z - cz) ** 2;
       const far = d2 > m.scale.drawRange * m.scale.drawRange;
       // Keep the front ranks articulated. Stagger changes across a formation
       // as the camera moves, preserving riders and paired interactions.
-      const priority=onDeck||rider||s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s);
+      const priority=onDeck||rider||s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s)
+        ||d2<12*12||s.airborne||s.climbing||s.swimming;
       const packed=15.5+(s.id%7)*.42;
       const range=(m.scale.rigRange-(priority?0:this.density)*Math.max(0,m.scale.rigRange-packed))*this.lodScale
         +(v.rig?.root.visible?1.1:0);
-      const near = d2 < range*range || !!s.vehicle && d2 < 22*22;
+      const near = d2 < range*range || !!s.vehicle && d2 < 22*22 || d2<12*12;
       if (v.rig) v.rig.root.visible = near;
       v.body.visible = !near;
       const knocked = s.state === 'alive' && s.knockdownT > 0;
@@ -963,6 +978,18 @@ export class EntityViews {
         v.moveK=down?0:Math.min(1,s.speed/4);
       }
       const ck = v.crouchK, lie = v.lie;
+      // Let the torso settle along a bank. Sample along both body axes
+      // and reject discontinuities such as the lip of a trench.
+      if(lie>.01&&near&&!carrier&&!s.vehicle&&!rider&&!onDeck){
+        const x=s.pos.x,y=s.pos.y,z=s.pos.z,c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+        const dz=m.groundAt(x+.68*sn,z+.68*c,y)-m.groundAt(x-.68*sn,z-.68*c,y);
+        const dx=m.groundAt(x+.35*c,z-.35*sn,y)-m.groundAt(x-.35*c,z+.35*sn,y);
+        const k=smoothstep(.12,.83,lie);
+        v.fallPitch=damp(v.fallPitch,Math.abs(dz)<.68?-Math.atan(dz/1.36):0,17,poseDt);
+        v.fallRoll=damp(v.fallRoll,Math.abs(dx)<.34?Math.atan(dx/.7):0,17,poseDt);
+        v.root.rotation.x=k*v.fallPitch;
+        v.root.rotation.z=k*v.fallRoll;
+      }else v.fallPitch=v.fallRoll=0;
       const pk = v.proneK * (1 - lie);
       // prone: tip forward onto the chest (downed soldiers fall onto their back instead); leaning rolls the body
       v.body.rotation.x = lie * (Math.PI / 2 - 0.08) - pk * (Math.PI / 2 - 0.12);
@@ -973,6 +1000,15 @@ export class EntityViews {
       v.arms.visible = !s.vehicle;
       v.body.position.z = pk * 0.7;
       if (s.state === 'dead' && s.deadT > 6) v.root.position.y -= (s.deadT - 6) * 0.25;
+      // Retain a shadow caster but skip skeletal work beyond a generous
+      // frustum margin. Keep animation clocks running in the simulation.
+      this.bounds.center.copy(s.pos).y+=.92;
+      if(!priority&&!seek&&!down&&lie<.01&&!this.lens.intersectsSphere(this.bounds)){
+        if(!v.rig)v.body.visible=true;
+        v.poseElapsed=0;
+        counts.skipped++;
+        continue;
+      }
       if (near) {
         if (!v.rig) { v.rig = WOODLAND && CLASS_CHARACTER[s.cls] ? new CharacterRig(s, v.look) : new SoldierRig(s, v.look); v.root.add(v.rig.root); this.batch?.adopt(v.rig.root); }
         if (v.rig instanceof CharacterRig) {
@@ -983,6 +1019,13 @@ export class EntityViews {
         I.medium=v.rig instanceof CharacterRig && !v.rig.detail;
         I.patient=this.reviving.get(s);
         I.using=s.isPlayer && this.playerUsing;
+        I.aim=s.isPlayer?s.aimWeight:0;
+        I.obstruction=0;
+        if(!down&&!s.vehicle&&!s.climbing&&!s.swimming&&s.slot.def.kind==='gun'&&(s.isPlayer||d2<10*10)){
+          const c=Math.cos(s.yaw),sn=Math.sin(s.yaw),cp=Math.cos(s.pitch);
+          I.obstruction=equipmentContact(this.sweep,m,s.pos.x+c*.12,s.pos.y+s.eye-.21,s.pos.z-sn*.12,
+            -sn*cp,Math.sin(s.pitch),-c*cp,s.slot.def.id==='pistol'?.63:.93);
+        }
         I.seated=v.mount.seated;
         I.onDeck=onDeck||!!rider?.transfer;
         I.platform=!rider || rider.surface==='ladder' ? undefined :
@@ -996,30 +1039,35 @@ export class EntityViews {
           && v.lie<.01 && v.proneK<.01 && v.crouchK<.01
           && v.rig.support[0].planted && v.rig.support[1].planted
           && v.moveK<.01 && actual<.01 && s.gait.mode==='idle' && v.kick===0 && s.reloadT<=0
-          && v.poseElapsed < 1/24) {
+          && m.time-s.impactAt>.85&&m.time-s.throwAt>.5&&s.gestureUntil<m.time
+          && v.poseElapsed < (d2>34*34?1/15:1/24)) {
           this.soles.add(v.rig,d2);
+          counts.skipped++;
           continue;
         }
         I.dt = v.poseElapsed; I.t = film?.time ?? flight?.time ?? m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
         v.poseElapsed=0;
         v.rig.update(s, I);
+        counts.solved++;
         if (!s.vehicle) this.soles.add(v.rig,d2);
         continue;
       }
-      // Sample the distant silhouette at 18 Hz and interpolate at draw rate.
+      // Sample slowly changing amplitudes at distance. Evaluate phase at
+      // render time so the feet never alias against the reduced update rate.
+      counts.distant++;
       if (seek || this.t>=v.distantTime || this.t<v.distantTime-.09) {
-        v.distantTime=this.t+1/18;
-        const phase=-Math.cos(s.walkPhase)*v.moveK*(s.sprinting?.78:.55);
-        v.swing=phase*(s.gait.active?s.gait.forward:1);
-        v.side=phase*s.gait.lateral;
+        v.distantTime=this.t+1/(d2>85*85?12:20);
+        const weight=v.moveK*(s.sprinting?.78:.55);
+        v.swing=weight*(s.gait.active?s.gait.forward:1);
+        v.side=weight*s.gait.lateral;
       }
-      const sw=v.swing;
+      const phase=-Math.cos(s.walkPhase),sw=v.swing*phase;
       v.legL.rotation.x=damp(v.legL.rotation.x,s.vehicle?1.22:sw+ck*1.05-lie*.15,32,poseDt);
       v.legR.rotation.x=damp(v.legR.rotation.x,s.vehicle?1.22:-sw-ck*.55+lie*.15,32,poseDt);
-      v.legL.rotation.z=damp(v.legL.rotation.z,v.side,32,poseDt);
+      v.legL.rotation.z=damp(v.legL.rotation.z,v.side*phase,32,poseDt);
       v.legR.rotation.z=-v.legL.rotation.z;
       v.torso.rotation.x = -(0.14 * ck + (s.sprinting ? 0.24 : 0) + Math.abs(sw) * 0.04) * (1 - lie);
-      v.torso.position.y = v.pelvisY + Math.abs(Math.cos(s.walkPhase)) * 0.03 * v.moveK;
+      v.torso.position.y = v.pelvisY + Math.abs(phase) * 0.03 * v.moveK;
       const sprint = s.sprinting && !down ? 1 : 0;
       v.arms.rotation.x = down ? -0.9 * lie : pk > 0.5 ? Math.PI / 2 - 0.2 + s.pitch : s.climbing ? 1.2 + Math.sin(s.pos.y * 4) * 0.3 : s.pitch * (1 - sprint) - sprint * 0.55 + v.kick * 0.04 - v.torso.rotation.x;
       v.arms.rotation.y = sprint * 0.5 + (down ? 0.6 * lie : 0);

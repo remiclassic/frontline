@@ -1514,6 +1514,7 @@ export class Game {
       simMs=performance.now()-s0;
       if(issuing)inp.withoutControls(()=>pc.update(dt));
       else pc.update(dt);
+      p.aimWeight=pc.ads;
       if(this.views)this.views.playerUsing=pc.using||pc.treatProg>0;
       if (p.vehicle && p.state === 'alive') {
         const vehicle=p.vehicle;

@@ -1,4 +1,4 @@
-import { CLASS_IDS, type Weather } from '../config';
+import { CLASS_IDS, WEAPONS, type Weather } from '../config';
 import { clamp } from './math';
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
@@ -7,9 +7,12 @@ import type { Motion } from '../sim/Gait';
 
 const gestures = ['wave','point','cheer','tag','startle'] as const;
 const states = ['alive','down','dead'] as const;
-const gaitFields = ['vx','vy','vz','speed','forward','lateral','turnRate','accelForward','accelSide','stride','stance','rate','landing','stairs','strokePhase'] as const;
-const motions:Motion[] = ['idle','turn','walk','jog','run','sprint','crouch','crawl','stairs','takeoff','air','fall','land','swim','ladder','vault','seated','down','recover'];
-const foot = 24 + gaitFields.length, wheel = 16;
+const gaitFields = ['vx','vy','vz','speed','forward','lateral','turnRate','accelForward','accelSide','stride','stance','rate','landing','stairs','strokePhase',
+  'brake','dodge','dodgePhase','dodgeSide','dodgeForward','dive','kick','slide','airTime','relaunchLift'] as const;
+const motions:Motion[] = ['idle','turn','walk','jog','run','sprint','crouch','crawl','stairs','takeoff','air','fall','land','swim','ladder','vault','seated','down','recover','dodge','slide'];
+const items=Object.values(WEAPONS);
+const itemIds=new Map(items.map((item,i)=>[item.id,i]));
+const action=24+gaitFields.length, foot=action+13, wheel=16;
 // Mounts vary by vehicle but the fleet layout is fixed for a match. Pack only
 // the actual yaw/pitch pairs after the fixed-size chassis records.
 function fleetSize(m: Match) {
@@ -58,6 +61,8 @@ function snapshot(m:Match,hour:number,weather:Weather,last?:Sample):Sample {
     people[at+22]=s.draggedBy?m.soldiers.indexOf(s.draggedBy):-1;
     people[at+23]=s.reviver?m.soldiers.indexOf(s.reviver):-1;
     for(let k=0;k<gaitFields.length;k++)people[at+24+k]=s.gait[gaitFields[k]];
+    people.set([s.gait.landingTime,s.gait.relaunchTime,s.gait.airLead,s.impactAt,s.impactX,s.impactZ,+s.blast,
+      s.aimWeight,s.throwAt,s.inspectAt,itemIds.get(s.slot.def.id)??0,s.slot.ammo,s.cur],at+action);
   });
   m.vehicles.forEach((v,i)=>fleet.set([v.pos.x,v.pos.y,v.pos.z,v.yaw,v.pitch,v.roll,v.speed,v.steer,v.wheelSpin,
     v.rotor,v.turretYaw,v.turretPitch,+v.alive,+v.afloat,v.cargo,v.hp],i*wheel));
@@ -167,7 +172,8 @@ export class BattleFilm {
   sample(time:number):FilmPose {
     const m=this.match, f=this.frames;
     const pose=this.pose??={
-      people:m.soldiers.map(s=>Object.assign(proxy(s),{showBody:true,gait:Object.create(s.gait),reviver:null,draggedBy:null,dragging:null})),
+      people:m.soldiers.map(s=>Object.assign(proxy(s),{showBody:true,gait:Object.create(s.gait),
+        slots:s.slots.map(slot=>({...slot})),reviver:null,draggedBy:null,dragging:null})),
       fleet:m.vehicles.map(v=>Object.assign(proxy(v),{seats:v.seats.map(()=>null),tow:null,mounts:v.mounts.map(g=>({...g}))})),
       time:0,flags:f[0].flags,structures:f[0].structures,pier:false,hour:0,weather:f[0].weather
     };
@@ -215,6 +221,20 @@ export class BattleFilm {
         const j=i+24+q;
         s.gait[gaitFields[q]]=x[j]+(y[j]-x[j])*mix;
       }
+      const at=i+action;
+      // Ages can be infinite or restart between samples. Never interpolate
+      // infinity or move a release event to before it actually happened.
+      const elapsed=(time-a.time);
+      s.gait.landingTime=x[at]+elapsed;
+      s.gait.relaunchTime=x[at+1]+elapsed;
+      s.gait.airLead=x[at+2]===1?1:-1;
+      s.impactAt=x[at+3];s.impactX=x[at+4];s.impactZ=x[at+5];s.blast=!!x[at+6];
+      s.aimWeight=x[at+7]+(y[at+7]-x[at+7])*mix;
+      s.throwAt=x[at+8];s.inspectAt=x[at+9];
+      s.cur=x[at+12];
+      const slot=s.slots[s.cur]??={...s.slots[0]};
+      slot.def=items[x[at+10]];slot.ammo=x[at+11];
+      if(s.reloadT>0)s.reloadT=Math.max(0,s.reloadT-elapsed);
     });
     return pose;
   }

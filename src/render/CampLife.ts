@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { cloth, CULTURE } from './creatures/Culture';
-import { characterKit, characterMid } from './creatures/Species';
+import { characterKit, characterLabel, characterMid } from './creatures/Species';
+import { CharacterRig } from './creatures/CharacterRig';
+import { Soldier } from '../sim/Soldier';
+import { damp, smoothstep } from '../core/math';
 import { worldMat } from './Look';
 import { tailJoint } from './creatures/Tails';
 import { FIGURE } from './creatures/Figure';
@@ -14,6 +17,7 @@ type Worker = {
   root:THREE.Group; body:THREE.Mesh; legs:THREE.Mesh[]; arms:THREE.Mesh;
   near:THREE.BufferGeometry; far:THREE.BufferGeometry;
   task:Task; hip:number; team:number; u:number; v:number; heading:number;
+  courier?:Courier;
 };
 
 const roster = [
@@ -25,6 +29,50 @@ const roster = [
   ['work','beaver',12.62,-10.75,Math.PI/2],
   ['rounds','squirrel',12,15,-Math.PI/2],
 ] as const;
+
+function parcel(a:GeoAcc,width:number,medical:boolean) {
+  a.box(0,-.205,-.38,width,.314,.335,medical?0xe3d7ac:0x986338);
+  for(const side of [-1,1])a.box(side*width*.36,-.205,-.38,.038,.332,.35,0x503326);
+  if(medical)a.box(0,-.205,-.554,.135,.048,.015,0x346347).box(0,-.205,-.554,.047,.144,.015,0x346347);
+}
+
+/** Only the two walkers per HQ need a full gait. The low-detail kit keeps
+ * moving hands, knees and sole contacts without per-vertex cloth or eyes. */
+class Courier extends CharacterRig {
+  private last=-Infinity;
+  private move=0;
+  private readonly cargo:THREE.Mesh;
+  private ground=(x:number,z:number)=>this.terrain.heightAt(x,z)+.046;
+  constructor(private actor:Soldier,private terrain:Terrain,medical:boolean) {
+    super(actor,null,TEAMS[actor.team].faction,true);
+    actor.state='alive';
+    const shape=FIGURE[this.character],a=new GeoAcc();
+    parcel(a,shape.shoulder*1.74,medical);
+    this.cargo=new THREE.Mesh(a.build(),worldMat);
+    this.cargo.position.y=.406*shape.torso;
+    this.cargo.castShadow=this.cargo.receiveShadow=true;
+    this.spine.add(this.cargo);
+    this.setLod(1);
+  }
+  pose(t:number,root:THREE.Group) {
+    const s=this.actor,elapsed=t-this.last;
+    this.last=t;
+    if(elapsed>.15||elapsed<0)s.pos.copy(root.position);
+    const dt=Math.min(.08,Math.max(0,elapsed));
+    s.gait.begin(s);
+    s.pos.copy(root.position);
+    s.yaw=root.rotation.y;
+    s.gait.finish(s,dt);
+    s.speed=s.gait.speed;
+    this.move=damp(this.move,Math.min(1,s.speed/3.4),15,dt);
+    this.update(s,{dt,t,move:this.move,crouch:0,prone:0,lie:0,kick:0,reviving:false,ground:this.ground,medium:true});
+    this.gun.visible=false;
+    const shape=FIGURE[this.character];
+    for(let i=0;i<2;i++)this.hand[i].set((i?1:-1)*shape.shoulder,this.cargo.position.y-.22,-.37);
+    this.solveArms();
+  }
+  dispose(){this.disposeCape();this.cargo.geometry.dispose();}
+}
 
 /** Off-duty figures use the same character designs as the match but never
  * enter a roster, occupy a route, receive orders or affect the simulation. */
@@ -97,10 +145,7 @@ export class CampLife {
         a.prim(UNIT.ico,x,holding?-.22:-.43,holding?-.37:-.23,.137,.14,.152,0x5f3623);
       }
       if(task==='portage'||task==='rounds'){
-        const w=f.shoulder*1.74;
-        a.box(0,-.205,-.38,w,.314,.335,task==='rounds'?0xe3d7ac:0x986338);
-        for(const side of [-1,1])a.box(side*w*.36,-.205,-.38,.038,.332,.35,0x503326);
-        if(task==='rounds')a.box(0,-.205,-.554,.135,.048,.015,0x346347).box(0,-.205,-.554,.047,.144,.015,0x346347);
+        parcel(a,f.shoulder*1.74,task==='rounds');
       } else if(task==='map') {
         a.box(0,-.227,-.433,.468,.02,.31,0xf4dfa4,.38);
         a.box(0,-.196,-.38,.22,.02,.08,0x517856,.38);
@@ -130,20 +175,37 @@ export class CampLife {
       if(walk) {
         // Pause to receive or deliver the package at each end of the boardwalk.
         const a=(t+(carrying?3:7))%(carrying?18:14), half=carrying?9:7;
-        const f=Math.min(1,(a%half)/(half-2));
+        const elapsed=a%half, duration=half-2, ramp=.47;
+        const time=Math.min(elapsed,duration),rest=duration-time;
+        // Trapezoidal speed along the same route, then turn during the stop.
+        const f=(time<ramp ? time*time/(2*ramp) : rest<ramp ? duration-ramp-rest*rest/(2*ramp) : time-.5*ramp)/(duration-ramp);
         const d=a<half?f:1-f;
         if(carrying) v+=7.98*d;
         else u+=6.15*d;
-        heading+=Math.PI*(a<half?1:0)+Math.PI*THREE.MathUtils.smoothstep(f,.94,1);
+        heading+=Math.PI*(a<half?1:0)+Math.PI*smoothstep(duration+.6,half-.13,elapsed);
         step=Math.sin(d*Math.PI*(carrying?14:12))*.385;
       }
       const x=base.x-sg*u, z=base.z+v;
       // Keep the camera clear, including when walking through the infirmary.
       if((eye.x-x)**2+(eye.z-z)**2<.74){root.visible=false; continue}
-      body.geometry=detail && (eye.x-x)**2+(eye.z-z)**2<22**2?w.near:w.far;
+      const distance2=(eye.x-x)**2+(eye.z-z)**2;
+      body.geometry=detail && distance2<22**2?w.near:w.far;
       const y=this.terrain.heightAt(x,z)+(walk?.046:0);
       root.position.set(x,y,z);
-      root.rotation.y=sg*heading+(walk?step*.085:Math.sin(.72*t+u)*.126);
+      root.rotation.y=sg*heading+(walk?0:Math.sin(.72*t+u)*.126);
+      const near=walk&&distance2<(detail?16:9)**2;
+      body.visible=legs[0].visible=legs[1].visible=!near;
+      if(near) {
+        if(!w.courier) {
+          const cls=characterLabel(carrying?'badger':'squirrel').cls;
+          w.courier=new Courier(new Soldier(this.workers.indexOf(w)+1,task,team,cls),this.terrain,!carrying);
+          root.add(w.courier.root);
+        }
+        w.courier.root.visible=true;
+        w.courier.pose(t,root);
+        continue;
+      }
+      if(w.courier)w.courier.root.visible=false;
       const work=task==='medical'||task==='work'||task==='map';
       const breath=Math.sin((work?2.84:1.63)*t+v);
       const hip=rest?.45:w.hip-.128*step*step;
@@ -156,5 +218,8 @@ export class CampLife {
       }
     }
   }
-  dispose(){for(const geo of this.own)geo.dispose()}
+  dispose(){
+    for(const w of this.workers)w.courier?.dispose();
+    for(const geo of this.own)geo.dispose();
+  }
 }

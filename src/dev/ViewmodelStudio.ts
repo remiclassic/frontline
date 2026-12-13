@@ -33,7 +33,11 @@ function check(title:string){
 }
 const character=choice('Character',Object.values(CLASS_CHARACTER),params.get('character')||'badger',k=>characterLabel(k as CharacterId).name);
 const item=choice('Equipment',equipmentIds,params.get('item')||'rifle',k=>WEAPONS[k]?.name??'Dressing');
-const clip=choice('Animation',clips,params.get('clip')||'idle');
+const titles:Partial<Record<Clip,string>>={
+  reload:'Tactical reload','reload-moving':'Walking reload','reload-empty':'Empty reload',
+  'quick-throw':'Quick throw','strafe-aim':'Aimed strafe','impact-left':'Impact from left','impact-right':'Impact from right'
+};
+const clip=choice('Animation',clips,params.get('clip')||'idle',k=>titles[k as Clip]??k[0].toUpperCase()+k.slice(1));
 const lighting=choice('Light',['Afternoon','Dusk','Moonlight','Flat'],'Afternoon');
 const orbit=check('Orbit view'),skeleton=check('Joints'),sockets=check('Hand contacts'),bounds=check('Equipment bounds'),xray=check('See through equipment'),calm=check('Reduced motion');
 const probe=check('Finger crossings in red');
@@ -112,6 +116,7 @@ $('save').onclick=()=>{
 };
 $('reset').onclick=()=>{delete vm.tuning[item.value];demo.options.data.viewFov=DEFAULT_FOV;sliders();};
 const time=$('time') as HTMLInputElement;
+const metrics=$('metrics');
 let paused=params.has('paused');
 function pause(value:boolean){paused=value;$('pause').textContent=paused?'Play':'Pause';}
 time.oninput=()=>{pause(true);demo.seek(time.valueAsNumber);};
@@ -158,6 +163,11 @@ function animate(){
   if(!paused&&demo.time>=demo.duration)demo.seek(0);
   demo.tick(paused?0:dt);
   time.value=String(demo.time/demo.duration);$('phase').textContent=demo.time.toFixed(2)+'s';
+  const pct=(x:number)=>Math.round(x*100)+'%';
+  const text=clip.value.startsWith('reload')&&!vm.models[vm.cur]?.mag
+    ? 'Select equipment with a reload animation.'
+    : 'Aim '+pct(demo.pc.ads)+' · Grip transfer '+pct(vm.motion.magHand)+' · Cover '+pct(vm.motion.obstruction);
+  if(metrics.textContent!==text)metrics.textContent=text;
   draw();
 }
 if(params.has('capture')){

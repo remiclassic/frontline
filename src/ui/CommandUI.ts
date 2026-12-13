@@ -7,6 +7,7 @@ import { compState, COMP_NAME, type Vehicle } from '../sim/Vehicle';
 import type { CmdOrder } from '../sim/Commander';
 import { POST_SPEEDS } from '../sim/FieldCommand';
 import './fieldCommand.css';
+import { panelHeading } from './PanelHeading';
 import { BUILD, FOB_HP, FOB_MAX_SUPPLY, CLASSES, TEAMS, SQUAD_KINDS, MAX_SQUADS, MODES, type SquadKind } from '../config';
 import { AI_STATE_NAMES } from '../sim/AI';
 import { MapView, FILTER_NAMES, LEGEND, MARK_GLYPH, COL, type MapHit } from './MapView';
@@ -43,6 +44,7 @@ export class CommandUI {
   private menu: MenuItem[] = [];
   private noteAt: { x: number; z: number } | null = null;
   private manage = false;
+  private squadHeading = '';
   private append = false;
   private ride = false;
   private messageTime = 0;
@@ -426,7 +428,10 @@ export class CommandUI {
     if (!list[this.selSquad]) this.selSquad = m.player.squad;
     const sel = list[this.selSquad], mem = m.squadMembers(t, sel.idx), s = m.squadSummary(t, sel.idx);
     const opts = (cur: number) => list.map((q) => `<option value="${q.idx}" ${q.idx === cur ? 'selected' : ''}>${esc(q.name)} (${m.squadMembers(t, q.idx).length})</option>`).join('');
-    const html = `<h2>SQUADS<button class="ghost" data-act="close">CLOSE</button></h2>
+    // Keep SVG paint IDs stable during the live squad refresh so an unchanged
+    // list can skip the DOM write, preserving its scroll and focus.
+    if(!soft)this.squadHeading=panelHeading('squads','Squads');
+    const html = `${this.squadHeading}
       <div class="sqm"><div class="sqm-list">${list.map((q) => `<button class="card ${q.idx === sel.idx ? 'sel' : ''}" data-cmd="sq-pick" data-v="${q.idx}"><span class="ico">${SQUAD_KINDS[q.kind].icon}</span><span><b>${esc(q.name)}${q.idx === m.player.squad ? ' · yours' : ''}</b><i>${SQUAD_KINDS[q.kind].name} · ${m.squadMembers(t, q.idx).length} soldiers</i></span></button>`).join('')}
         <button class="ghost wide" data-cmd="sq-new" ${list.length >= MAX_SQUADS ? 'disabled' : ''}>＋ NEW SQUAD</button></div>
       <div class="sqm-main"><div class="srow"><label>Name</label><input data-chg="sq-name" data-sq="${sel.idx}" maxlength="16" value="${esc(sel.name)}"></div>

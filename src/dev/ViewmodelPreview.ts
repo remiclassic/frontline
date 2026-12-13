@@ -6,9 +6,10 @@ import { Vehicle } from '../sim/Vehicle';
 import type { CharacterId } from '../render/creatures/Fox';
 import type { PlayerController } from '../player/PlayerController';
 import type { Match } from '../sim/Match';
-import { Motion } from '../render/viewmodel/Motion';
 
-export const clips=['idle','walk','run','sprint','crouch','prone','jump','land','use','aim','fire','reload','switch','inspect','enter','exit','treatment','repair','swim','vault','climb','throw','wall'] as const;
+export const clips=['idle','walk','run','sprint','crouch','prone','jump','land','use','aim','strafe-aim','fire',
+  'reload','reload-empty','reload-moving','switch','inspect','enter','exit','treatment','repair','swim','vault','climb','throw','quick-throw',
+  'impact-left','impact-right','blast','wall'] as const;
 export type Clip=typeof clips[number];
 
 /** A deterministic source of gameplay inputs for the studio and regression suite. */
@@ -31,13 +32,19 @@ export class Preview {
     this.clip=clip;
     const def=WEAPONS[clip==='repair'?'repair':clip==='throw'?'grenade':item==='bandage'?'rifle':item];
     p.slots[0].def=def;
-    this.duration=(clip==='reload'&&def.reload)|| (clip==='inspect'?2.8:clip==='switch'?1:3);
+    p.slots[0].ammo=clip==='reload-empty'?0:Math.max(1,def.mag-1);
+    this.duration=(clip.startsWith('reload')&&def.reload)|| (clip==='inspect'?2.8:clip==='switch'||clip==='quick-throw'?1:3);
+    p.impactAt=-99;
+    if(clip==='impact-left'||clip==='impact-right'||clip==='blast'){
+      this.duration=1;
+      p.impact(.42,clip==='impact-left'?-1:clip==='impact-right'?1:0,clip==='blast'?-1:0,55,clip==='blast');
+    }
     this.pc.treatProg=item==='bandage'||clip==='treatment'?.5:0;
     this.seek(0);
   }
   seek(phase:number){
     this.time=0;
-    Object.assign(this.model.motion,new Motion());
+    this.model.resetPresentation(this.pc.treatProg?'bandage':this.player.slot.def.id);
     this.tick(0);
     const target=this.duration*phase;
     while(this.time+1/60<target)this.tick(1/60);
@@ -47,16 +54,18 @@ export class Preview {
     const {model,clip:c,pc,player:p}=this;
     this.time+=dt;
     const t=this.time,k=t/this.duration;
+    this.match.time=t;
     p.sprinting=c==='sprint';p.crouch=c==='crouch';p.prone=c==='prone';
     p.swimming=c==='swim';p.vaulting=c==='vault';p.climbing=c==='climb';
-    p.speed=p.sprinting?7:c==='walk'?2:c==='run'?5:p.prone?1.2:p.swimming?2:0;
+    p.speed=p.sprinting?7:c==='walk'||c==='reload-moving'?2:c==='strafe-aim'?3.2:c==='run'?5:p.prone?1.2:p.swimming?2:0;
+    p.gait.lateral=c==='strafe-aim'?1:0;
     pc.bob=t*p.speed*1.95;p.pos.y=p.climbing?t:0;
     p.airborne=c==='jump'||p.vaulting||(c==='land'&&k<.35);
     pc.landDip=c==='land'&&k>=.35?.13*Math.exp(-28*(k-.35)):0;
     pc.onGround=!p.airborne&&!p.swimming&&!p.climbing;
     pc.using=c==='use'||c==='repair'||pc.treatProg>0;
-    pc.ads=c==='aim'?T.MathUtils.smoothstep(k,0,.28)*(1-T.MathUtils.smoothstep(k,.73,1)):0;
-    p.reloadT=c==='reload'?(1-k)*p.slot.def.reload:0;
+    pc.ads=c==='aim'||c==='strafe-aim'?T.MathUtils.smoothstep(k,0,.28)*(1-T.MathUtils.smoothstep(k,.73,1)):0;
+    p.reloadT=c.startsWith('reload')?(1-k)*p.slot.def.reload:0;
     pc.switchT=c==='switch'?Math.max(0,.32-t):0;
     p.vehicle=(c==='enter'&&k>.4)||(c==='exit'&&k<.4)?this.vehicle:null;
     pc.cockpit=!!p.vehicle;
@@ -65,7 +74,10 @@ export class Preview {
       if(model.modelFor(p.slot.def.id).melee)model.motion.slash=.39;
       else {model.motion.kick=.042;model.motion.flash=.05;}
     }
-    if(c==='throw'&&t>=.8&&t-dt<.8)model.motion.toss=.38;
+    if(c==='throw'||c==='quick-throw'){
+      const start=c==='throw'?.8:.3;
+      model.motion.toss=t>=start?Math.max(0,.38-(t-start)+dt):0;
+    }
     this.distance=c==='wall'?.27:2;
     model.update(dt,pc,this.match);
     model.root.updateMatrixWorld(true);

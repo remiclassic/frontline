@@ -2,7 +2,8 @@ import { Vector3 } from 'three/webgpu';
 import type { Journey } from '../world/Indoor';
 import { localPassage } from '../world/LocalPassage';
 import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES, MEDICAL, BUILD, FOB_MAX_SUPPLY, STAMINA } from '../config';
-import { clamp, rand, gauss, dampAngle, angleDiff, yawTo } from '../core/math';
+import { clamp, rand, gauss, damp, angleDiff, yawTo } from '../core/math';
+import { turnToward } from './Facing';
 import { RADIO, RADIO2 } from '../config';
 import { HQ, MAP_HALF, WATER_Y, sideSign } from '../world/Layout';
 import type { Ladder } from '../world/Dynamic';
@@ -37,7 +38,7 @@ export class AIBrain {
   thinkT = Math.random() * 0.3;
   partial = false;
   blockedFor=0; queuedFor=0; wait:'closure'|'passage'|null=null;
-  diversion?:{path:number[];index:number;until:number;revision:number;goal:number};
+  diversion?:{path:number[];index:number;until:number;revision:number;goal:number;escape?:AIState};
   nextDiversion=0;
   stuckT = 0; sx = 0; sz = 0; stuck = 0; sideT = 0; sideDir = 1;
   order: OrderType = 'none'; ox = 0; oz = 0; oObj = -1;
@@ -121,7 +122,7 @@ export class AISystem {
   private passage=new Map<object,{owner:Soldier;until:number;index:number;progress:number;expires:number}>();
   readonly navigation={partialSearches:0, closureSeconds:0, queueSeconds:0, longestWait:0, regrouped:0, localDetours:0};
   private nextLocal=0;
-  /** times a soldier was stuck long enough to be nudged free: a measure of navigation failures */
+  /** Times a soldier exhausted ordinary steering and requested a local escape. */
   navFails = 0;
 
   constructor(private m: Match) {
@@ -478,13 +479,13 @@ export class AISystem {
         if (t > b.ladUntil) { b.lad=null; b.roofPatient=null; b.ladT=t+5; return false; }
         planFootMotion(m,s,b,dx/d*3.2,dz/d*3.2,dt);
         this.moveFoot(s,b,dt,b.stepX,b.stepZ);
-        s.yaw = dampAngle(s.yaw, yawTo(dx, dz), 9, dt); s.sprinting = false; s.crouch = false;
+        s.yaw = turnToward(s.yaw,yawTo(dx,dz),dt,7,9); s.sprinting = false; s.crouch = false;
         return true;
       }
       case 1:
         s.climbing = true; s.crouch = false; s.prone = false; s.sprinting = false;
         s.ladder=L; s.airborne=false; b.velX=b.velZ=b.velY=0;
-        s.yaw = dampAngle(s.yaw,L.yaw,18,dt); s.pitch = 0;
+        s.yaw = turnToward(s.yaw,L.yaw,dt,10,18); s.pitch = damp(s.pitch,0,18,dt);
         s.speed = 2.4;
         if (traverseLadder(s,L,2.4,dt)) {
           s.ladder=undefined; s.speed=0;
@@ -502,7 +503,7 @@ export class AISystem {
           if (dist>0.4 && t<b.ladUntil+4) {
             planFootMotion(m,s,b,dx/dist*3,dz/dist*3,dt);
             this.moveFoot(s,b,dt,b.stepX,b.stepZ);
-            s.yaw=dampAngle(s.yaw,yawTo(dx,dz),9,dt);
+            s.yaw=turnToward(s.yaw,yawTo(dx,dz),dt,7,9);
             return true;
           }
           if (dist>0.4) { b.lad=null; b.ladT=t+5; return false; }
@@ -512,7 +513,7 @@ export class AISystem {
       default:
         s.climbing = true; s.crouch = false; s.prone = false;
         s.ladder=L; s.airborne=false; b.velX=b.velZ=b.velY=0;
-        s.yaw = dampAngle(s.yaw,L.yaw,18,dt); s.pitch = 0;
+        s.yaw = turnToward(s.yaw,L.yaw,dt,10,18); s.pitch = damp(s.pitch,0,18,dt);
         traverseLadder(s,L,-3,dt); s.speed=3;
         if (s.pos.y <= L.y0 + 0.05) {
           s.ladder=undefined; s.speed=0;
@@ -1394,7 +1395,9 @@ export class AISystem {
     const m = this.m, t = m.time, rooms=m.dyn.indoor;
     const alt=b.diversion;
     if(alt){
-      if(alt.until>t && alt.revision===m.nav.version && alt.goal===b.goal && (b.state===AIState.Revive || b.state===AIState.Move && !m.tasks.jobs.has(s))){
+      const applicable=alt.escape!==undefined ? alt.escape===b.state :
+        b.state===AIState.Revive || b.state===AIState.Move && !m.tasks.jobs.has(s);
+      if(alt.until>t && alt.revision===m.nav.version && alt.goal===b.goal && applicable){
         while(alt.index<alt.path.length){
           const dx=alt.path[alt.index]-s.pos.x,dz=alt.path[alt.index+1]-s.pos.z,d=Math.hypot(dx,dz);
           if(d<0.32){alt.index+=2;continue;}
@@ -1772,7 +1775,20 @@ export class AISystem {
               b.sideT=0;this.navigation.localDetours++;
             }
           }
-          if (b.stuck > 4) { this.navFails++; const [nx, nz] = m.nav.nearestFree(s.pos.x + rand(-4, 4), s.pos.z + rand(-4, 4)); s.pos.x = nx; s.pos.z = nz; b.stuck = 0; }
+          if (b.stuck > 4 && t>=this.nextLocal) {
+            // A free navigation cell may be several metres away or beyond a
+            // wall. Walk the collision-tested prefix instead of warping there.
+            this.nextLocal=t+.1;
+            this.navFails++;
+            const [nx,nz]=m.nav.nearestFree(s.pos.x+rand(-4,4),s.pos.z+rand(-4,4));
+            const path=localPassage(m.col,s.pos,nx,nz);
+            if(path) {
+              b.diversion={path,index:0,until:t+2,revision:m.nav.version,goal:b.goal,escape:b.state};
+              b.sideT=0;
+              this.navigation.localDetours++;
+            }
+            b.stuck=0;
+          }
         } else b.stuck = 0;
         b.stuckT = 0; b.sx = s.pos.x; b.sz = s.pos.z;
       }
@@ -1822,7 +1838,8 @@ export class AISystem {
         if (dd < r * r && dd > 1e-4 && Math.abs(v.pos.y - s.pos.y) < 3) { const l = Math.sqrt(dd), k = Math.min(8*dt, (r - l)); nx += (ax / l) * k + (-az / l) * k * 0.6; nz += (az / l) * k + (ax / l) * k * 0.6; }
       }
     }
-    this.moveFoot(s,b,dt,nx-s.pos.x,nz-s.pos.z);
+    const startX=s.pos.x,startZ=s.pos.z;
+    this.moveFoot(s,b,dt,nx-startX,nz-startZ);
     s.sprinting = sp > 5.6 && s.speed > 0.5 && !s.swimming && !s.airborne;
     s.crouch = !s.swimming && crouch && sp < 3;
     // steady shooters go flat when trading fire at long range
@@ -1836,8 +1853,8 @@ export class AISystem {
       const dx = tg.pos.x - s.pos.x, dz = tg.pos.z - s.pos.z, dy = ty - (s.pos.y + s.eye);
       const d = Math.hypot(dx, dz) || 1;
       fyaw = yawTo(dx, dz); fpitch = Math.atan2(dy, d);
-      s.yaw = dampAngle(s.yaw, fyaw, 10, dt);
-      s.pitch += (fpitch - s.pitch) * Math.min(1, dt * 10);
+      s.yaw = turnToward(s.yaw,fyaw,dt,10,10);
+      s.pitch = damp(s.pitch,fpitch,10,dt);
       if (fire && t > b.reactT && s.reloadT <= 0 && Math.abs(angleDiff(s.yaw, fyaw)) < 0.14) {
         const sl = s.slot;
         if (sl.ammo <= 0) s.reloadT = sl.def.reload;
@@ -1862,9 +1879,15 @@ export class AISystem {
         }
       }
     } else {
-      if (!face && sp > 0.5) fyaw = yawTo(b.mx, b.mz);
-      s.yaw = dampAngle(s.yaw, fyaw, sp > 0.5 || face ? 7 : 0, dt);
-      s.pitch *= Math.max(0, 1 - dt * 5);
+      // Look into the next turn while the feet absorb the old momentum.
+      // A collision redirects the body along the wall. A squadmate's
+      // separation impulse alone should never redirect the actor's gaze.
+      if (!face && sp>.5 && s.speed>.35 && (b.mx||b.mz)) {
+        const clipped=Math.abs(s.pos.x-nx)+Math.abs(s.pos.z-nz)>1e-5;
+        fyaw=clipped?yawTo(s.pos.x-startX,s.pos.z-startZ):yawTo(b.mx,b.mz);
+      }
+      if(fyaw!==s.yaw)s.yaw=turnToward(s.yaw,fyaw,dt,7,7);
+      s.pitch = damp(s.pitch,0,5,dt);
     }
   }
 }

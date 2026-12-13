@@ -1,4 +1,5 @@
 import type { Game } from '../Game';
+import { panelHeading } from './PanelHeading';
 import { MODES } from '../config';
 import { loadCustomMaps, saveCustomMap } from '../world/MapStore';
 import { loadScenarios, saveScenarios } from '../core/Operations';
@@ -32,7 +33,7 @@ export class PackagesUI {
 
   render() {
     const box = document.getElementById('modalBox')!;
-    const head = `<h2>PACKAGES<button class="ghost" data-act="close">CLOSE</button></h2>`;
+    const head = panelHeading('packages','Packages');
     if (this.preview) { box.innerHTML = head + this.previewHTML(this.preview); return; }
     const maps = loadCustomMaps(), scs = loadScenarios();
     const needed = mapsNeeded(scs.filter((_, i) => this.pickSc.has(i)));

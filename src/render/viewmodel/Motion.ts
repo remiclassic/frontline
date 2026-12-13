@@ -1,9 +1,11 @@
 import * as T from 'three/webgpu';
 import { clamp, damp, lerp } from '../../core/math';
 import type { PlayerController } from '../../player/PlayerController';
+import { CameraSweep, equipmentContact } from '../../player/CameraSweep';
 import type { Gait } from '../../sim/Gait';
 import type { Match } from '../../sim/Match';
 import type { Door } from '../../world/Dynamic';
+import { response } from '../BodyReaction';
 import { presentation, type Adjustment } from './Poses';
 import type { Model } from './Equipment';
 
@@ -24,10 +26,18 @@ export class Motion {
   private push=0; private bank=0; private impact=0;
   private rise=0; private shoulder=0;
   private tilt=0; private turn=0;
+  private lookX=0; private lookY=0;
+  private fired=false;
+  private readonly sweep=new CameraSweep();
+  private origin=new T.Vector3();
   private direction=new T.Vector3();
   private brace=new T.Vector3();
+  private reloading='';
+  private reloadPhase=0;
+  private reloadFade=0;
+  emptyReload=false;
   bind(m:Match){
-    m.ev.on('playerFire',()=>{this.kick=Math.min(.056,this.kick+.036);this.flash=.045;this.inspect=0;});
+    m.ev.on('playerFire',()=>{this.fired=true;this.kick=Math.min(.056,this.kick+.036);this.flash=.045;this.inspect=0;});
     m.ev.on('swing',({s})=>{if(s===m.player)this.slash=.39;});
     m.ev.on('throw',()=>{this.toss=.38;this.inspect=0;});
     m.ev.on('place',()=>{this.release=.29;});
@@ -36,10 +46,63 @@ export class Motion {
     m.ev.on('switch',()=>{this.inspect=0;});
     m.ev.on('door',({by,d})=>{if(by===m.player){this.door=.34;this.doorTarget=d;this.inspect=0;}});
   }
-  private proximity(m:Match,cam:T.Camera){
-    if(!m.trace)return 0; // studio
-    const p=cam.position,dir=cam.getWorldDirection(this.direction);
-    return 1-ease(m.trace(m.player.team,p.x,p.y-.09,p.z,dir.x,dir.y,dir.z,1.26,null).t,.28,1.26);
+  private proximity(m:Match,cam:T.Camera,depth:number){
+    // Measure from the unobstructed socket. Feeding last frame's lowered
+    // transform back into the query makes an item seesaw at a wall.
+    const dir=cam.getWorldDirection(this.direction);
+    const p=this.origin.set(.055,-.09,0).applyQuaternion(cam.quaternion).add(cam.position);
+    return equipmentContact(this.sweep,m,p.x,p.y,p.z,dir.x,dir.y,dir.z,depth);
+  }
+  get obstruction(){return this.wall;}
+
+  private timers(dt:number){
+    this.time+=dt;
+    // A new event belongs to this frame. It must be displayed even when
+    // the previous frame interval was longer than the event's duration.
+    if(!this.fired){
+      this.kick=damp(this.kick,0,17,dt);
+      this.flash=Math.max(0,this.flash-dt);
+    }
+    this.fired=false;
+    this.release=Math.max(0,this.release-dt);
+    this.toss=Math.max(0,this.toss-dt);
+    this.slash=Math.max(0,this.slash-dt);
+    this.switching=Math.max(0,this.switching-dt);
+    this.door=Math.max(0,this.door-dt);
+    this.inspect=Math.max(0,this.inspect-dt);
+  }
+
+  /** No geometry evaluation in chase view. Continue to age one-shots so
+   * returning to first person cannot replay an old toss, hit or landing. */
+  hidden(dt:number){
+    this.timers(dt);
+    this.flash=this.reach=this.door=this.inspect=this.magHand=0;
+    this.reloading='';
+    this.emptyReload=false;
+    this.air=this.rise=this.shoulder=this.impact=this.wall=this.tilt=this.turn=0;
+    this.strafe=this.bank=this.push=this.lookX=this.lookY=0;
+    this.gait=this.sprint=this.use=this.crouch=this.prone=0;
+    this.brace.setScalar(0);
+  }
+
+  /** Reload timing belongs to the slot. Keep the last pose on an
+   * interrupted outgoing item until it clears the frame during holster. */
+  private reload(dt:number,m:Match,id:string,pending:number){
+    const p=m.player, slot=p.slot;
+    if(this.reloading!==id){
+      this.reloading=id;
+      this.reloadFade=this.reloadPhase=0;
+      this.emptyReload=false;
+    }
+    if(p.reloadT>0 && slot.def.reload>0 && slot.def.id===id){
+      this.reloadPhase=clamp(1-p.reloadT/slot.def.reload,0,1);
+      this.emptyReload=slot.ammo<=0;
+      this.reloadFade=1;
+    }else if(!pending){
+      this.reloadFade=this.reloadPhase>.95 ? 0 : Math.max(0,this.reloadFade-dt/.18);
+      if(this.reloadFade===0)this.emptyReload=false;
+    }
+    return ease(this.reloadFade,0,1);
   }
   /** Shared by the camp and field rigs. Move the entire load before solving
    * the wrists so the two palms follow the same arc. The studio can supply
@@ -90,24 +153,21 @@ export class Motion {
     // The studio supplies its own speed and phase without stepping a match.
     const gait=p.gait, speed=gait.active?gait.speed:p.speed;
     const stride=Math.min(1,speed/5)*(pc.onGround&&!p.swimming&&!p.climbing&&gait.mode!=='dodge'&&gait.mode!=='slide'?1:0);
-    this.time+=dt;
-    this.kick=damp(this.kick,0,17,dt);
-    this.flash=Math.max(0,this.flash-dt);
-    this.release=Math.max(0,this.release-dt);
-    this.toss=Math.max(0,this.toss-dt);
-    this.slash=Math.max(0,this.slash-dt);
-    this.switching=Math.max(0,this.switching-dt);
-    this.door=Math.max(0,this.door-dt);
+    this.timers(dt);
     this.sprint=damp(this.sprint,p.sprinting&&gait.mode!=='dodge'?ease(speed,.5,5):0,11/w,dt);
     this.crouch=damp(this.crouch,p.crouch?1:0,10,dt);
     this.prone=damp(this.prone,p.prone?1:0,8,dt);
     this.use=damp(this.use,pc.using?1:0,13,dt);
-    this.wall=damp(this.wall,this.proximity(m,cam),9,dt);
+    const scale=pose.scale*(tune?.scale??1);
+    const depth=clamp(-pose.at[2]-(tune?.offset[2]??0)-model.muzzle.z*scale+.045,.6,1.65);
+    const obstacle=this.proximity(m,cam,depth);
+    this.wall=damp(this.wall,obstacle,obstacle>this.wall?25:9,dt);
     this.gait=damp(this.gait,stride,10/w,dt);
     this.strafe=damp(this.strafe,clamp(gait.lateral*speed/5,-1,1),10/w,dt);
     this.push=damp(this.push,clamp(gait.accelForward/24,-1,1),14/w,dt);
     this.bank=damp(this.bank,clamp(gait.accelSide/24,-1,1),13/w,dt);
-    this.inspect=Math.max(0,this.inspect-dt);
+    this.lookX=damp(this.lookX,pc.swayX,17/w,dt);
+    this.lookY=damp(this.lookY,pc.swayY,17/w,dt);
     if(ads>.2||p.sprinting||p.reloadT>0||gait.mode==='dodge')this.inspect=0;
     const phase=1-this.inspect/2.8;
     const inspection=ease(phase,0,.19)*(1-ease(phase,.81,1));
@@ -122,14 +182,13 @@ export class Motion {
     }
     this.reach=damp(this.reach,reaching?1:0,reaching?13:18,dt);
     if(this.reach<.001)this.reach=0;
-    if(p.swimming)this.stroke+=dt*(1.8+Math.min(1,speed/3)*3.2);
+    if(p.swimming)this.stroke=gait.active?gait.strokePhase+p.id:this.stroke+dt*(1.8+Math.min(1,speed/3)*3.2);
     if(p.climbing)this.rung=(p.pos.y-(pc.ladder?.y0??0))/.34;
     if(p.vaulting)this.vault=clamp(1-(pc.vaultT??.35)/.65,0,1);
 
-    const scale=pose.scale*(tune?.scale??1);
-    const run=this.sprint*free, breath=sway*free*(1-.65*this.gait)*(1-.35*this.crouch-.5*this.prone);
-    const bob=free*this.gait*amount*options.headBob;
     const near=this.wall*free*(1-this.use);
+    const run=this.sprint*free*(1-.65*near), breath=sway*free*(1-.65*this.gait)*(1-.35*this.crouch-.5*this.prone);
+    const bob=free*this.gait*amount*options.headBob;
     const drift=free*sway;
     const t=this.time/Math.sqrt(w);
     let x=(pose.at[0]+(tune?.offset[0]??0))*free;
@@ -148,15 +207,17 @@ export class Motion {
     rx-=this.push*.032*drift;
     rz+=this.bank*.048*drift+Math.sin(phaseLag)*.022*bob;
     rx+=Math.sin(t*1.84+.6)*.004*breath;
-    x-=(pc.swayX*.28+this.strafe*.014)*drift;
-    y+=pc.swayY*.21*drift;
-    ry-=pc.swayX*.88*drift;
-    rx-=pc.swayY*.68*drift;
-    rz-=(pc.swayX*.51+this.strafe*.07)*drift+pc.lean*.095*free;
-    x-=.042*run+.017*near;y-=.059*run+.038*near+(.009*this.crouch+.016*this.prone)*free;
-    ry+=.39*run+.21*near;rx-=.28*run+.22*near;
+    // Translation follows the turn immediately. The far end and the
+    // roll catch up more slowly on heavy items. Aim retains zero drift.
+    x-=(pc.swayX*.22+this.strafe*.014)*drift;
+    y+=pc.swayY*.17*drift;
+    ry+=this.lookX*.46*drift;
+    rx+=this.lookY*.36*drift;
+    rz-=(this.lookX*.45+this.strafe*.07)*drift+pc.lean*.095*free;
+    x-=.042*run+.017*near;y-=.059*run+.051*near+(.009*this.crouch+.016*this.prone)*free;
+    ry+=.39*run+.32*near;rx-=.28*run+.36*near;
     rz+=.14*run+(.07*this.prone-.024*this.crouch)*free;
-    z+=(model.melee?0:this.kick/(w+.25))+.032*near;
+    z+=(model.melee?0:this.kick/(w+.25))+.077*near;
     // In aim the camera already supplies pitch recoil. Keep only the slide back.
     if(!model.melee)rx+=this.kick*(.26+.79*amount)*free;
     else if(this.slash>0){
@@ -168,18 +229,25 @@ export class Motion {
       ry+=.59*arc;rx-=.85*arc;rz+=.68*arc;
     }
 
+    const load=this.reload(dt,m,id,pending);
     this.magHand=0;
     if(model.mag){
-      const f=p.reloadT>0&&p.slot.def.reload>0?clamp(1-p.reloadT/p.slot.def.reload,0,1):0;
-      const tilt=ease(f,0,.16)*(1-ease(f,.8,1));
-      const travel=ease(f,.22,.42)-ease(f,.48,.72);
-      const seat=Math.sin(Math.PI*clamp((f-.72)/.09,0,1));
-      this.magHand=ease(f,.03,.22)*(1-ease(f,.76,.95));
+      const f=this.reloadPhase, empty=this.emptyReload;
+      // Different curves share one contact interval. The empty version
+      // dips away earlier and settles back into the shoulder on return.
+      const tilt=load*ease(f,0,.16)*(1-ease(f,.8,1));
+      const travel=load*(ease(f,.22,empty?.365:.42)-ease(f,empty?.455:.5,.72));
+      const seat=load*Math.sin(Math.PI*clamp((f-.72)/.09,0,1));
+      const settle=empty?load*amount*ease(f,.78,.87)*(1-ease(f,.87,1)):0;
+      this.magHand=load*ease(f,.03,.22)*(1-ease(f,empty?.79:.755,.95));
       model.mag.position.copy(model.magPos);
-      model.mag.position.y-=travel*.32;
-      model.mag.position.x-=travel*.053;
-      rz-=.46*tilt;rx+=.17*tilt-.04*seat;ry+=.16*tilt;
-      y+=tilt*.027+.008*seat;x-=tilt*.043;
+      model.mag.position.y-=travel*(empty?.33:.275);
+      model.mag.position.x-=travel*(empty?.04:.078);
+      model.mag.position.z+=travel*(empty?.015:.07);
+      rz-=(empty?.49:.405)*tilt-.08*settle;
+      rx+=.17*tilt-.04*seat-.074*settle;ry+=.16*tilt;
+      y+=tilt*.027+.008*seat-.018*settle;x-=tilt*.043;
+      z+=travel*(empty?.018:0)+.033*settle;
     }
     const tilt=this.tilt*free,turn=this.turn*free;
     x-=tilt*.079;y+=tilt*.012;z-=tilt*.062;
@@ -214,6 +282,20 @@ export class Motion {
     const mobility=free*(1-this.reach)*(1-this.use)*(1-this.wall)*(1-this.tilt)*(1-this.magHand)
       *(1-clamp(cast?swing:drop,0,1));
     this.travel(dt,mount,gait,options,w,mobility,p.airborne&&!p.vaulting,pc.landDip);
+    // Sample the same impact as the visible torso. Move the held object
+    // before solving both palms. No camera, controls or shot state changes.
+    const age=m.time-p.impactAt;
+    if(age>=0&&age<.85&&mobility>0&&sway){
+      const impulse=response(age,p.blast?12:17)*mobility*sway*(p.blast?1.25:1)/Math.sqrt(w);
+      const c=Math.cos(pc.yaw), s=Math.sin(pc.yaw);
+      const side=(p.impactX*c-p.impactZ*s)*impulse;
+      const back=(p.impactX*s+p.impactZ*c)*impulse;
+      mount.position.x+=.019*side;
+      mount.position.y-=.01*Math.hypot(side,back);
+      mount.position.z+=.022*back;
+      mount.rotation.z-=.058*side;
+      mount.rotation.x+=.036*back;
+    }
     mount.updateMatrix();
   }
 }

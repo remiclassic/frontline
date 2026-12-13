@@ -614,6 +614,9 @@ export class Match {
     s.swimming = s.showBody = s.airborne = s.vaulting = false;
     s.gestureUntil = s.tagReady = s.taggedFor = s.speed = s.walkPhase = 0;
     s.gait = new Gait();
+    s.impactAt=s.throwAt=s.inspectAt=-99;
+    s.impactX=s.impactZ=s.aimWeight=0;
+    s.blast=false;
     if (s.preferredSlot < s.slots.length) s.cur = s.preferredSlot;
     if (s===this.player) this.shop.spawn();
     if (s.spawnCount > 0 && !this.opts.training && this.battle.respawn) this.tickets[s.team] = Math.max(0, this.tickets[s.team] - this.mode.spawnCost(this, s.team));
@@ -903,7 +906,7 @@ export class Match {
       return;
     }
     // the casualty trails just behind whoever is pulling
-    const tx = by.pos.x + Math.sin(by.yaw) * 1.15, tz = by.pos.z + Math.cos(by.yaw) * 1.15, k = Math.min(1, dt * 9);
+    const tx = by.pos.x + Math.sin(by.yaw) * 1.15, tz = by.pos.z + Math.cos(by.yaw) * 1.15, k = -Math.expm1(-dt * 9);
     const nx = s.pos.x + (tx - s.pos.x) * k, nz = s.pos.z + (tz - s.pos.z) * k;
     if (!this.nav.isBlocked(nx, nz)) { s.pos.x = nx; s.pos.z = nz; s.pos.y = this.groundAt(nx, nz, by.pos.y + 1); }
   }
@@ -1296,6 +1299,8 @@ export class Match {
     // Credit the builder without disclosing their location to the HUD or AI.
     if (source) { t.hurtX = source.x; t.hurtZ = source.z; t.lastAttacker = null; }
     else if (attacker) { t.hurtX = attacker.pos.x; t.hurtZ = attacker.pos.z; t.lastAttacker = attacker; }
+    const origin=source??attacker?.pos;
+    if(origin||explosive)t.impact(this.time,origin?.x??t.pos.x,origin?.z??t.pos.z,amount,explosive);
     this.ev.emit('hurt', { target: t, amount, attacker });
     if (t.hp > 0) {
       if (amount >= MEDICAL.bleedMin && !this.opts.training && !t.vehicle && Math.random() < MEDICAL.bleedChance) this.startBleed(t);
@@ -1476,6 +1481,8 @@ export class Match {
       if (s === owner) amount *= 0.6;
       if (owner && owner.ai && s.isPlayer) amount *= 0.6;
       const killed = this.damage(s, amount, owner, false, amount > 130, weapon);
+      // Body response follows the blast centre. HUD and AI attribution stay separate.
+      s.impact(this.time,x,z,amount,true);
       if (owner && owner !== s) this.ev.emit('hit', { attacker: owner, target: s, head: false, killed });
     }
     for (const p of this.dyn.panes) if (!p.broken && Math.hypot(p.x - x, p.y - y, p.z - z) < radius * 1.6) this.breakPane(p);
@@ -1653,6 +1660,7 @@ export class Match {
   }
 
   throwGrenade(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, speed: number, smoke = false) {
+    s.throwAt=this.time;
     this.grenades.push({ id: this.nextId++, pos: new Vector3(ox, oy, oz), vel: new Vector3(dx * speed, dy * speed, dz * speed), fuse: smoke ? 1.8 : 2.7, owner: s, rest: false, smoke });
     this.ev.emit('grenade', { s });
     if (s.ai && Math.random() < 0.5) this.radio(s.team, s, smoke ? RADIO2.smoke : RADIO.nade);

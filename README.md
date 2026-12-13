@@ -7,7 +7,9 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 
 ## The Golden Crown Warcamp
 
-Run `npm run dev` and open [play.html](play.html). Walk with **WASD** and turn with the mouse or arrow keys.
+Run `npm run dev` and open [play.html](play.html). The **Grand War Table** opens after arrival. Choose a mode directly or use **Play** to start the featured Quick Play match. The arrows below the modes open more activities and camp services.
+
+Choose **Explore camp**, press **Esc**, or walk with **WASD** to leave the table. Turn with the mouse or arrow keys.
 Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 38 residents.
 Look for Lieutenant Reed by the gate to begin the optional Crown Courier errand.
 Use **M** for the map, **Q** for shortcuts and Photo mode, **V** to change view, **F2** to hide the HUD and **P** to deploy.

@@ -370,7 +370,6 @@ body.touch {
 #touch.training .t-more .t-m-look { grid-column:span 4 }
 .touch #train div { padding:0 }
 .touch #mapOverlay .map-side h3 { padding-right:92px }
-.touch #ui #modalBox { background:#1c1916fa }
 #touch:is(.m-air,.m-vehicle) .t-seat { display:flex; border-color:var(--amber); background:var(--glass); color:var(--amber) }
 #touch:is(.m-air,.m-vehicle).passenger :is(.t-jump,.t-stick,.t-m-out),
 #touch.transport .t-fire,

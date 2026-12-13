@@ -12,7 +12,8 @@ export class Gait {
   requestedX = 0; requestedZ = 0;
   vx = 0; vy = 0; vz = 0; speed = 0;
   forward = 0; lateral = 0; turnRate = 0;
-  accelForward = 0; accelSide = 0;
+  accelForward = 0; accelSide = 0; brake = 0;
+  private accelX = 0; private accelZ = 0;
   stride = 1.14; stance = .54; rate = 0; distance = 0;
   landing = 0; stairs = 0;
   landingTime = Infinity;
@@ -60,9 +61,17 @@ export class Gait {
     const inv=valid?1/dt:0, speed=travel*inv;
     const vx=dx*inv, vz=dz*inv;
     const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
-    const ax=(vx-this.vx)*inv,az=(vz-this.vz)*inv;
-    this.accelForward=damp(this.accelForward,clamp(-ax*sn-az*c,-48,48),14,dt);
-    this.accelSide=damp(this.accelSide,clamp(ax*c-az*sn,-48,48),14,dt);
+    // Integrate the impulse before limiting its visual effect. Capping dv/dt
+    // first discards more of a short impact as the frame interval decreases.
+    // Filter in world space so a turn doesn't rotate yesterday's momentum.
+    this.accelX=valid?damp(this.accelX,(vx-this.vx)*inv,14,dt):0;
+    this.accelZ=valid?damp(this.accelZ,(vz-this.vz)*inv,14,dt):0;
+    this.accelForward=clamp(-this.accelX*sn-this.accelZ*c,-48,48);
+    this.accelSide=clamp(this.accelX*c-this.accelZ*sn,-48,48);
+    // Compression follows actual lost speed. A constant-speed corner banks
+    // the shoulders but doesn't play a stop, even if the actor turns sharply.
+    const slowing=this.rate>0?Math.max(0,this.speed-speed)*inv:0;
+    this.brake=valid&&onFoot?Math.min(1,damp(this.brake,slowing/52,16,dt)):0;
     this.turnRate=this.active?clamp(angleDiff(this.yaw,s.yaw)*inv,-12,12):0;
     this.yaw=s.yaw;
     this.vx=vx; this.vz=vz; this.vy=dy*inv;
@@ -126,8 +135,12 @@ export class Gait {
     }
     const blend=smoothstep(1.8,6.8,speed);
     const directional=1-.14*Math.abs(this.lateral)-.095*Math.max(0,-this.forward);
-    const length=s.prone?.98:this.stairs>0?.92:s.crouch?1.13*directional:
+    const base=s.prone?.98:this.stairs>0?.92:s.crouch?1.13*directional:
       (1.03+.218*Math.min(7.75,speed))*directional;
+    // Shorten steps on tight curves so a planted leg can follow the
+    // pelvis around the arc. Keep the rung and tread cadence independent.
+    const arc=Math.abs(this.turnRate)*base/Math.max(.75,speed);
+    const length=s.prone||this.stairs>0?base:base*(1-.44*smoothstep(1.15,2.7,arc));
     // An idle heel is already under the pelvis, halfway through support.
     // Enter the current half-cycle there, without firing another step.
     const starting=this.still>.34;
@@ -135,7 +148,7 @@ export class Gait {
     this.stride=starting?length:damp(this.stride,length,24,dt);
     this.stance=this.stairs>0||s.crouch||s.prone?.54:.54-.25*blend;
     this.rate=speed/this.stride;
-    const before=Math.floor(s.walkPhase/Math.PI);
+    let before=Math.floor(s.walkPhase/Math.PI);
     if (this.landingTime===0) {
       // Resume on the foot that reached for the ground. It is already
       // supporting the landing, so do not generate a second step sound.
@@ -145,7 +158,12 @@ export class Gait {
       s.walkPhase = phase < s.walkPhase ? phase + TAU : phase;
       return;
     }
-    if(starting)s.walkPhase=(before+this.stance)*Math.PI;
+    if(starting) {
+      // Start a side step on the outside foot. Leaving the inside foot
+      // loaded allows the pelvis to move without crossing the ankles.
+      if(Math.abs(this.lateral)>.72 && (before%2===0)===(this.lateral>0))before++;
+      s.walkPhase=(before+this.stance)*Math.PI;
+    }
     s.walkPhase+=TAU*travel/this.stride;
     const after=Math.floor(s.walkPhase/Math.PI);
     if(after!==before)this.contact=after%2?0:1;

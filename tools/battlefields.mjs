@@ -63,7 +63,7 @@ try {
   } else {
   await page.goto(base+'play.html?nowarm&webgl&'+(touch?'touch':'notouch'));
   await page.waitForFunction(()=>window.__game?.camp&&__game.state==='menu'&&__game.bootMs>0);
-  await click('[data-camp=command]');
+  if(!await page.locator('#wc-panel[data-page=command]').isVisible())await click('[data-camp=command]');
   await click('[data-camp="modal:battle"]');
   assert.equal(await page.locator('.maps .mapcard').count(),27);
   await click('[data-act=map-filter][data-v=new]');

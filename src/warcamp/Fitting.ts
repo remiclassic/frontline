@@ -7,6 +7,7 @@ import { classKits, kitFor, savedKit, saveKit, stockKit } from '../core/Kits';
 import { arsenal, arsenalItem, families } from '../core/Arsenal';
 import { ArsenalPicker } from '../ui/ArsenalPicker';
 import { movementFor } from '../sim/CreatureMovement';
+import { classPortrait } from '../ui/Portraits';
 import { button, hero, grid } from './Guide';
 import { Turntable, type Exhibit } from './Turntable';
 import './fitting.css';
@@ -60,7 +61,7 @@ export class Fitting {
   private roster() {
     const active=this.game.choice.cls, member=hero(this.cls), xp=this.game.career.data.classXp[this.cls]??0;
     const skill=masteryOf(xp);
-    return `<div class="wc-roster">${CLASS_IDS.map(id=>option('class-'+id,hero(id).name,this.cls===id,hero(id).role+(id===active?' · Active':''))).join('')}</div>
+    return `<div class="wc-roster">${CLASS_IDS.map(id=>option('class-'+id,classPortrait(id)+hero(id).name,this.cls===id,hero(id).role+(id===active?' · Active':''))).join('')}</div>
     <div class="wc-fitinfo"><b>${member.name} · ${skill.name}</b> <small>${xp.toLocaleString()} XP${skill.next?' / '+skill.next.toLocaleString()+' XP':''} · ${savedKit(this.cls).title} kit</small>
     <p>${CLASSES[this.cls].role}</p></div>
     ${grid(active===this.cls?button('armory','Loadouts','','battle',true):button('fit:choose','Select '+member.name,'','custom',true),button('tailor','Visit tailor','','custom'))}
@@ -165,7 +166,7 @@ export class Fitting {
       <aside class="wc-showcase"><div><div class="wc-kicker">${detail}</div><b>${title}</b></div>
       <div id="wc-turn" aria-label="Drag to rotate the model"></div>
       ${ability}
-      <div class="wc-fitrow">${button('fit:left','↶ Turn')}${button('fit:spin',this.spin?'Pause':'Spin')}${button('fit:right','Turn ↷')}</div></aside></div>`;
+      <div class="wc-fitrow">${button('fit:left','Turn left')}${button('fit:spin',this.spin?'Pause':'Spin')}${button('fit:right','Turn right')}</div></aside></div>`;
   }
 
   act(arg:string) {

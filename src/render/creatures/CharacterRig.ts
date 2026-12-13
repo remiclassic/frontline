@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { angleDiff, clamp, damp, smoothstep, TAU } from '../../core/math';
+import { angleDiff, clamp, damp, smoothstep, TAU, yawTo } from '../../core/math';
+import { LOOK } from '../Look';
+import { MOTION_STYLES, type MotionStyle } from './MotionStyle';
 import { sharedMat } from '../../world/Geo';
 import type { Look } from '../../core/Career';
 import type { Soldier } from '../../sim/Soldier';
@@ -16,6 +18,13 @@ import { TEAMS } from '../../config';
 import type { FactionId } from '../../sim/Factions';
 
 const tailOrientation=new THREE.Quaternion(),tailAngles=new THREE.Euler(0,0,0,'YXZ');
+
+/** A named character can share a skeleton without sharing its species' sculpt.
+ * The detailed face has a separate animated expression. The simpler one is baked. */
+export type RigVariant = (level:0|1) => CharacterKit & {
+  expression:THREE.BufferGeometry;
+  eyeAxis:ReturnType<typeof gazeAxis>;
+};
 
 /** Closed-form underdamped joint response. Preserve momentum on changes of
  * direction. Long frames cannot inject energy or push through the hard stop. */
@@ -71,21 +80,26 @@ export class CharacterRig extends SoldierRig {
   private lookAtYaw=0;
   private gaze=0;
   private brow=1;
+  private posture=0;
+  private friendliness=0;
   private readonly eyeAxis;
   /** Optional social layer. A request is in body-relative radians. */
   attention=0;
   friendly=0;
   private seed: number;
   private faction: FactionId;
-  private kit: CharacterKit;
+  protected readonly kit: CharacterKit;
   /** which signature character this is */
   readonly character: CharacterId;
+  motionStyle:MotionStyle;
   detail = 1;
   /** for the showcase: hold an expression or a gesture regardless of the simulation */
   force: { ears?: number; lids?: number; cheer?: number } = {};
 
-  constructor(s: Soldier, private wardrobe: Look | null, faction: FactionId = TEAMS[s.team].faction, private uniform = false, character: CharacterId = CLASS_CHARACTER[s.cls] ?? 'fox') {
-    const kit = characterKit(character, 0, faction, uniform, wardrobe);
+  constructor(s: Soldier, private wardrobe: Look | null, faction: FactionId = TEAMS[s.team].faction, private uniform = false,
+    character: CharacterId = CLASS_CHARACTER[s.cls] ?? 'fox', private readonly variant?:RigVariant) {
+    const custom=variant?.(0);
+    const kit = custom ?? characterKit(character, 0, faction, uniform, wardrobe);
     const shape = FIGURE[character];
     super(s, wardrobe, kit, shape);
     if(!kit.torso.boundingBox)kit.torso.computeBoundingBox();
@@ -94,7 +108,8 @@ export class CharacterRig extends SoldierRig {
     this.packDepth=Math.max(character==='squirrel'?.145:.183,box.max.z-.013);
     this.kit = kit;
     this.character = character;
-    this.eyeAxis=gazeAxis(character);
+    this.motionStyle = character;
+    this.eyeAxis=custom?.eyeAxis ?? gazeAxis(character);
     this.faction = faction;
     this.seed = s.id;
     this.yaw0=s.yaw;
@@ -104,7 +119,7 @@ export class CharacterRig extends SoldierRig {
     this.head.scale.setScalar(kit.headScale);
     this.stance = shape.stance;
     const M = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, sharedMat); m.castShadow = true; return m; };
-    const parts=expressiveHead(character,kit.head);
+    const parts=custom ? {skull:custom.head,expression:custom.expression} : expressiveHead(character,kit.head);
     this.head.geometry=parts.skull;
     this.expression=M(parts.expression);
     this.expression.name='Gaze';
@@ -155,9 +170,9 @@ export class CharacterRig extends SoldierRig {
   setLod(level: 0 | 1) {
     if (level === this.lod) return;
     this.lod = level;
-    const k = characterKit(this.character, level, this.faction, this.uniform, this.wardrobe);
+    const k = this.variant?.(level) ?? characterKit(this.character, level, this.faction, this.uniform, this.wardrobe);
     (this.spine.children[0] as THREE.Mesh).geometry = k.torso;
-    this.head.geometry = level?k.head:expressiveHead(this.character,k.head).skull;
+    this.head.geometry = level || this.variant ? k.head : expressiveHead(this.character,k.head).skull;
     this.expression.visible=!level;
     this.gun.geometry = k.gun; this.lids.geometry = k.lids;
     for (let i = 0; i < 2; i++) { this.armU[i].geometry = k.upperArm; this.armL[i].geometry = k.foreArm; this.legU[i].geometry = k.thigh; this.legL[i].geometry = k.shin; this.boot[i].geometry = k.boot; }
@@ -196,8 +211,8 @@ export class CharacterRig extends SoldierRig {
 
     // Keep foot contacts and the underlying gait phase. Broad characters
     // transfer more weight across the shoulders, scouts rebound on each step.
-    const quick = this.character === 'rabbit' || this.character === 'squirrel';
-    const heavy = this.character === 'beaver' || this.character === 'badger' || this.character === 'stag';
+    const style=MOTION_STYLES[this.motionStyle];
+    const quick = style.response>=24, heavy=style.response<=17;
     const owl = this.character === 'owl';
     const dy=angleDiff(this.yaw0,s.yaw);
     this.yaw0=s.yaw;
@@ -209,17 +224,25 @@ export class CharacterRig extends SoldierRig {
     const dodge=s.gait.dodge;
     const strideWeight=mv*(1-this.air)*(1-dodge);
     const cycle=Math.cos(2*s.walkPhase)*strideWeight;
-    const load=this.load.step((cycle*.37-this.landBend*.95+this.kneeDrive*.25+acceleration*.35)*free,dt,quick?24:heavy?16:20,1,this.detail);
+    const impact=hurt?Math.max(0,1-(t-s.lastHurtT)/.19):0;
+    const load=this.load.step((cycle*.37-this.landBend*.95+this.kneeDrive*.25+acceleration*.35-impact*.35)*free,dt,style.response,1,this.detail);
     // The pack, straps, pouches and scarf are one tailored mesh. Move the
     // fabric a few millimetres against the skeleton without extra draw calls.
     cloth.position.y=load*(heavy?.009:.006);
     cloth.rotation.z=swing*.028;
-    if (!down && !firing && !hurt && s.reloadT <= 0) {
-      const weight = strideWeight * (1-flat);
-      const rock = Math.sin(s.walkPhase) * weight * (shape.roll - 0.023);
+    // Ease the overlay out when the hands or weapon need a specific pose.
+    const relaxed=!down&&!firing&&!hurt&&s.reloadT<=0&&!s.dragging&&!I.using&&!I.reviving&&!s.climbing;
+    this.posture=damp(this.posture,relaxed?1:0,16,dt);
+    const posture=this.posture*free*(1-this.climbK)*(1-this.reviveK)*(1-this.air)*(1-dodge);
+    if (posture>.001) {
+      const weight = mv*posture;
+      const settle=Math.sin(t*shape.breath*.42+this.seed*2.13)*(1-mv)*posture;
+      const rock = Math.sin(s.walkPhase) * weight * (style.roll - .023) + settle*style.roll*.39;
       this.spine.rotation.z += rock;
       this.head.rotateZ(-rock*0.65);
-      if (quick) this.spine.rotation.x += Math.cos(s.walkPhase*2)*weight*0.036;
+      const bounce=cycle*posture*style.bounce;
+      this.spine.rotation.x+=bounce;
+      this.head.rotateX(-bounce*.58);
     }
     // ---- face (near only)
     if (this.detail > 0) {
@@ -228,11 +251,21 @@ export class CharacterRig extends SoldierRig {
       if(owl)this.tail[0].scale.x=1+.12*mv+.045*Math.cos(4*t+this.seed)+load*.062+.48*this.glide;
       const phase = t * shape.breath * 0.72 + this.seed * 2.17;
       const restWeight = down || firing || hurt || s.reloadT > 0 || s.vehicle ? 0 : (1 - mv) * (1 - flat) * (1-this.reviveK)*(1-this.air)*(1-dodge);
-      const friendly=clamp(Math.max(this.friendly,s.gestureUntil>t&&(s.gesture==='wave'||s.gesture==='cheer')?1:0),0,1);
+      const greeting=clamp(Math.max(this.friendly,s.gestureUntil>t&&(s.gesture==='wave'||s.gesture==='cheer')?1:0),0,1);
+      const friendly=this.friendliness=damp(this.friendliness,greeting,16,dt);
       const glance=restWeight*(1-friendly)*Math.pow(Math.max(0,Math.sin(phase)),4)*Math.sin(phase*.48);
       const lead=clamp(this.attention,-.6,.6)*restWeight;
-      const look=glance*(owl?.57:quick?.29:.18)+lead;
-      this.lookAtYaw=damp(this.lookAtYaw,look,quick?15:owl?11:8,dt);
+      // Eyes acquire the visible target or the next turn before the hips.
+      // Check visibility in the brain to avoid tracking a hidden opponent.
+      const target=s.ai?.seen?s.ai.target:null;
+      let focus=0;
+      if(s.ai&&relaxed&&!s.vehicle) {
+        const x=target?target.pos.x-s.pos.x:s.gait.requestedX;
+        const z=target?target.pos.z-s.pos.z:s.gait.requestedZ;
+        if(x*x+z*z>.1)focus=clamp(angleDiff(s.yaw,yawTo(x,z)),-.65,.65)*(target?.85:.46)*posture;
+      }
+      const look=clamp(glance*style.glance+lead+focus,-.71,.71);
+      this.lookAtYaw=damp(this.lookAtYaw,look,style.response*.56,dt);
       this.head.rotateY(this.lookAtYaw);
       this.head.rotateZ(this.lookAtYaw*(owl?-.26:.17)+friendly*.045);
       this.head.rotateX(restWeight*Math.sin(phase*1.5)*.022+friendly*Math.sin(phase*4.6)*.042);
@@ -293,17 +326,18 @@ export class CharacterRig extends SoldierRig {
         flick = Math.sin((this.earT[i] / 0.25) * Math.PI) * 0.5;
       }
       // Delayed ear rebound on the long-eared scouts, reduced in a seat.
-      const bounce=this.detail&&!down&&!riding ? load*(quick?.29:this.character==='fox'?.18:.08) : 0;
-      e.rotation.set(er[0] + bounce - 0.12 - back * 0.9 - flick * 0.4, sx * (er[1] + 0.12 + back * 0.4 + flick * 0.5)+swing*.18, sx * (er[2] - 0.2 - back * 0.25));
+      const bounce=this.detail&&!down&&!riding ? load*style.ear : 0;
+      const swivel=this.detail&&!down&&!riding ? clamp(this.lookAtYaw*.28,-.16,.16) : 0;
+      e.rotation.set(er[0] + bounce - 0.12 - back * 0.9 - flick * 0.4, sx * (er[1] + 0.12 + back * 0.4 + flick * 0.5)+swing*.18+swivel, sx * (er[2] - 0.2 - back * 0.25));
     }
 
     // ---- tail: hangs back and down, lifts with speed, sways, counter-swings with the stride
     this.tailK = damp(this.tailK, down ? 0 : Math.min(1, mv + sk * 0.5), 3, dt);
-    const tempo = this.character === 'squirrel' ? 3.4 : this.character === 'beaver' ? 1.35 : 2.4;
+    const tempo = style.sweep;
     const sway = Math.sin(t * tempo + this.seed) * (0.18 - this.tailK * 0.08), stride = Math.sin(s.walkPhase) * 0.32 * strideWeight;
     const base = (down?1.35:0.95+Math.max(0,50-s.morale)*0.005-this.tailK*0.55+flat*0.45)*(1-this.saddleK)+0.12*this.saddleK;
     const tb = this.kit.tailBias;
-    const lag=heavy?6:quick?12:9;
+    const lag=style.response*.45;
     const rudder=Math.sin(t*4.1+this.seed)*this.swimK*(this.character==='otter'?.31:.15);
     this.follow=damp(this.follow,sway-stride*.68-swing*.68+rudder-dodge*s.gait.dodgeSide*.39,lag,dt);
     this.tipFollow=damp(this.tipFollow,this.follow,lag,dt);
@@ -359,13 +393,17 @@ export class CharacterRig extends SoldierRig {
     const phase = this.capePhase + this.seed;
     const folded=s.draggedBy?.carrying;
     const unlocked = this.capeFreedom = folded ? 0 : free*(1-this.climbK)*(1-this.liftK);
+    // Nearby figures share a travelling gust across the map. Resolve the
+    // crosswind into the wearer's local frame before exciting the cloth.
+    const wind=clamp(LOOK.wind.value*LOOK.windOn.value,0,2.1);
+    const gust=this.detail ? wind*(.54+.29*Math.sin(t*2.1-s.pos.x*.31-s.pos.z*.14)) : 0;
     this.fabric.target.set(
-      clamp(-rate*.16-this.lateral*mv*.52-side*.32-dodge*s.gait.dodgeSide*.64,-1,1)*unlocked,
+      clamp(-rate*.16-this.lateral*mv*.52-side*.32-dodge*s.gait.dodgeSide*.64+gust*Math.cos(s.yaw+.42)*.09,-1,1)*unlocked,
       clamp(cycle*.55+load*.43+this.air*.64-this.landBend,-1,1)*unlocked,
       clamp(mv*.68+sk*.32+acceleration*.31+this.glide*.38,-.22,1.2)*unlocked
     );
-    this.fabric.step(dt,heavy?.87:quick?1.1:1);
-    const flutter = this.capeFlutter = .26+.44*mv+.3*sk;
+    this.fabric.step(dt,Math.sqrt(style.response/20));
+    const flutter = this.capeFlutter = .26*Math.sqrt(wind)+.44*mv+.3*sk;
     const brush = Math.sin(s.walkPhase)*.039*strideWeight*unlocked;
 
     // Shorten the drape around a seat or carried body, and press it flat on a fall.

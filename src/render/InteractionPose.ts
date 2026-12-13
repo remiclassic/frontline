@@ -12,8 +12,12 @@ import { CLASS_CHARACTER } from './creatures/Species';
 import { buildModel, gear as buildTool } from './viewmodel/Equipment';
 import { metres } from './viewmodel/Tailoring';
 import { presentation, type Item } from './viewmodel/Poses';
+import { BodyReaction } from './BodyReaction';
+import { ActionLayers } from './ActionLayers';
+import type { Door } from '../world/Dynamic';
 
 const tools=new Map<Item,BufferGeometry>();
+const standardModels=new Map<string,BufferGeometry>();
 function tool(id: Item) {
   let g=tools.get(id);
   if(!g){
@@ -52,10 +56,12 @@ function fit(s:Soldier, item:Mesh, hands:Vector3[], left:boolean) {
 }
 
 export class InteractionPose {
+  readonly reaction=new BodyReaction();
+  readonly layers=new ActionLayers();
   private regular?: BufferGeometry;
   private equipped?: BufferGeometry;
-  private inspectAt=-Infinity;
   private doorAt=-Infinity;
+  private doorLeaf?:Door;
   private handle=new Vector3();
   private use=0;
   private lastSpeed=0;
@@ -63,14 +69,15 @@ export class InteractionPose {
   private seatRoll=0;
   private controls?: number;
   private seatTurn=0;
-  private lastSlot=-1;
-  private swapAt=-Infinity;
   private work=0;
+  private lift=0;
   private brace=0;
-  private readonly arms=new Map<string,BufferGeometry>();
-  constructor(private finish?:number[]){}
+  private readonly arms:Map<string,BufferGeometry>;
+  constructor(private finish?:number[]){
+    this.arms=finish?new Map():standardModels;
+  }
   /** The third-person batch has a single mesh per held item. Bake the moving
-   * piece into it once per equipped design and keep this cache on the rig. */
+   * piece into it once per design. Only custom finishes need a local cache. */
   private arm(item:ArsenalItem){
     let geometry=this.arms.get(item.id);
     if(!geometry){
@@ -80,20 +87,27 @@ export class InteractionPose {
     }
     return geometry;
   }
-  inspect(t:number) { this.inspectAt=t; }
-  door(t:number, x:number, y:number, z:number) { this.doorAt=t; this.handle.set(x,y,z); }
+  inspect(t:number) { this.layers.inspect(t); }
+  door(t:number, x:number, y:number, z:number, leaf?:Door) {
+    this.doorAt=t; this.handle.set(x,y,z); this.doorLeaf=leaf;
+  }
 
   apply(s: Soldier, I: RigInput, hips: Group, spine: Group, gear: Mesh, hands: Vector3[]) {
     const {dt,t}=I, [left,right]=hands;
+    this.reaction.apply(s,I,spine);
     const ride=s.vehicle;
+    const blocked=!!(ride||I.seated||s.state!=='alive'||s.knockdownT>0||s.draggedBy||I.lie>.08||
+      s.climbing||s.swimming||s.gestureUntil>t||s.dragging||I.reviving||s.vaulting||s.treatT>0);
+    this.layers.update(s,I,blocked);
     // The host can change LOD or clothing without rebuilding the armature.
     if(gear.geometry!==this.equipped)this.regular=gear.geometry;
     if(this.regular)gear.geometry=this.regular;
     this.equipped=undefined;
-    const selected=s.slot?.def.id;
+    const held=s.slots[this.layers.heldSlot].def;
+    const selected=held.id;
     const entry=selected&&!s.treatT?arsenalItem(selected):undefined;
     // Leave the regular class pose and the crowd's shared meshes intact.
-    const arm=entry&&(entry.id!==entry.base||s.isPlayer&&entry.id!==CLASSES[s.cls].slots[0])?entry:undefined;
+    const arm=entry&&(entry.id!==entry.base||entry.id!==CLASSES[s.cls].slots[0])?entry:undefined;
     if(arm){
       this.equipped=gear.geometry=this.arm(arm);
       if(arm.family==='melee'){
@@ -146,6 +160,7 @@ export class InteractionPose {
     const aid=!!patient && I.reviving;
     this.brace=damp(this.brace,s.vaulting&&s.vaultPoint?1:0,22,dt);
     this.work=damp(this.work,aid||s.dragging?1:0,13,dt);
+    this.lift=clamp(this.lift+(s.dragging&&s.carrying?1:-1)*dt/.395,0,1);
     if(aid||s.dragging){
       gear.visible=false;
       const other=(patient??s.dragging)!;
@@ -157,12 +172,13 @@ export class InteractionPose {
         if(aid){
           const press=Math.sin(other.reviveProg*Math.PI*6+i*.32);
           target.set(x+side*.083,other.pos.y-s.pos.y+.32+.037*press,z+.09);
-        } else if(s.carrying){
-          target.set(side*.356,hips.position.y+.45+i*.062,.068);
         } else {
           // The casualty trails the moving root. Bend the arm back toward
           // its near shoulder without translating either collision volume.
           target.set(side*.205+clamp(x,-.15,.15),hips.position.y+.052,clamp(z-.6,.19,.43));
+          const lift=smoothstep(0,1,this.lift);
+          target.lerp(delta.set(side*.356,hips.position.y+.45+i*.062,.068),lift);
+          target.x+=side*4*lift*(1-lift)*.084;
         }
         hands[i].lerp(local(target,hips,spine),this.work);
       }
@@ -177,17 +193,11 @@ export class InteractionPose {
     }
     // Keep the same shoulder reach and hand targets through an ordinary
     // jump. Only the vault above transfers a hand to world support.
-    if(I.reviving||s.vaulting||I.prone>.08)return;
-    const kind=s.slot.def.kind;
+    if(I.reviving||s.vaulting)return;
+    const kind=held.kind;
     const active=s.treatT>0||I.using;
     const id=s.treatT>0?'bandage':kind==='gun'?undefined:kind;
-    if(this.lastSlot!==s.cur){
-      if(this.lastSlot>=0)this.swapAt=t;
-      this.lastSlot=s.cur;
-    }
-    const checking=(t-this.inspectAt)/2.4, switching=(t-this.swapAt)/.32;
-    const look=checking>=0&&checking<1?Math.sin(Math.PI*checking):0;
-    const swap=switching>=0&&switching<1?Math.sin(Math.PI*switching):0;
+    const {look,swap,aim,wall,toss,pickup}=this.layers;
     this.use=damp(this.use,active?1:0,13,dt);
     if(id){
       this.equipped=gear.geometry=tool(id);
@@ -195,11 +205,20 @@ export class InteractionPose {
       gear.position.set(.028+toolWork*.114,.34+lift*.287+.037*this.use*Math.sin(t*7),-.266-.051*toolWork);
       gear.rotation.set(.11*lift-.24*toolWork,.21*(1-lift),.11*toolWork*Math.cos(t*9),'YXZ');
     }
-    if(s.reloadT<=0){
-      gear.position.y+=look*.18-swap*.17;
-      gear.position.z+=swap*.052+look*.034;
-      gear.rotation.y+=look*.51;
-      gear.rotation.z+=look*.38-swap*.34;
+    {
+      // Pose the attachment first. Reproject both grips even during
+      // reloads so the working paw alone can release its socket.
+      const raise=aim*(1-I.prone);
+      const lower=Math.max(wall,swap,toss,pickup*.65);
+      gear.position.x-=.059*raise+.07*toss;
+      gear.position.y+=look*.156+.102*raise-lower*.148;
+      gear.position.z+=lower*.078+look*.034+.029*raise;
+      gear.rotation.x-=.72*wall+.17*pickup;
+      gear.rotation.y+=look*.51+lower*.39;
+      gear.rotation.z+=look*.38-lower*.34;
+      spine.rotation.x-=raise*.053+pickup*.24;
+      spine.rotation.y+=toss*.195;
+      if(kind==='grenade'&&toss>.4)gear.visible=false;
       gear.updateMatrix();
       if(id||arm){
         const grips=presentation(id??arm!.id);
@@ -214,9 +233,16 @@ export class InteractionPose {
         fit(s,gear,hands,true);
       }
     }
+    this.layers.solve(hands);
     if(s.airborne)return;
     const touch=(t-this.doorAt)/.39;
-    if(touch>=0&&touch<1){
+    if(touch>=0&&touch<1&&!s.reloadT&&!toss){
+      const d=this.doorLeaf;
+      if(d){
+        const turn=d.yaw+d.swing*1.45;
+        this.handle.set(d.x+(.78*Math.cos(turn)-.5*Math.cos(d.yaw))*d.w,
+          d.y+.49*d.h,d.z+(.5*Math.sin(d.yaw)-.78*Math.sin(turn))*d.w);
+      }
       const dx=this.handle.x-s.pos.x,dz=this.handle.z-s.pos.z;
       target.set(dx*c-dz*sn,this.handle.y-s.pos.y,dx*sn+dz*c);
       left.lerp(local(target,hips,spine),Math.sin(touch*Math.PI));

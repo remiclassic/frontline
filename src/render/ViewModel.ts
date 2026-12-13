@@ -16,6 +16,48 @@ import { flashStar } from './CombatShapes';
 
 export { buildModels };
 
+/** A hand can change tasks without ever returning to its grip, for example
+ * when lifting a dragged ally. Cross-fade the last solved target into the
+ * new task, then leave stationary contacts completely unfiltered. */
+class PalmTransition {
+  private task='';
+  private elapsed=.13;
+  private readonly from=new THREE.Vector3();
+  private readonly last=new THREE.Vector3();
+  private startPitch=0;
+  private startOpen=0;
+  private startWeight=0;
+  pitch=0;
+  open=0;
+  weight=0;
+
+  reset(){this.task='';this.weight=0;this.elapsed=.13;}
+
+  update(dt:number,task:string,target:THREE.Vector3,pitch:number,open:number,weight:number){
+    if(this.task!==task){
+      this.elapsed=this.weight>.08?0:.13;
+      this.from.copy(this.last);
+      this.startPitch=this.pitch;
+      this.startOpen=this.open;
+      this.startWeight=this.weight;
+      this.task=task;
+    }
+    if(this.elapsed<.13){
+      this.elapsed+=dt;
+      const k=THREE.MathUtils.smoothstep(this.elapsed,0,.13);
+      if(task)target.lerp(this.from,1-k);
+      else target.copy(this.from);
+      pitch=THREE.MathUtils.lerp(this.startPitch,pitch,k);
+      open=THREE.MathUtils.lerp(this.startOpen,open,k);
+      weight=THREE.MathUtils.lerp(this.startWeight,weight,k);
+    }
+    this.pitch=pitch;
+    this.open=open;
+    this.weight=weight;
+    this.last.copy(target);
+  }
+}
+
 /** Small cosmetic accessory fixed to the weapon. */
 function charmGeo(id: string, small: boolean): THREE.BufferGeometry | null {
   const a = new GeoAcc(), z = small ? 0.02 : 0.02, y = small ? -0.05 : -0.085;
@@ -36,6 +78,7 @@ export class ViewModel {
   readonly models:Record<string,Model>;
   readonly tuning=readTuning();
   readonly arms:Arm[]=[];
+  private readonly palms=[new PalmTransition(),new PalmTransition()];
   private readonly offset=new THREE.Vector3();
   private readonly destination=new THREE.Vector3();
   private readonly spare=new THREE.Vector3();
@@ -88,7 +131,23 @@ export class ViewModel {
     this.attach(model);
     return this.models[id]=model;
   }
-  bind(m:Match){this.motion.bind(m);}
+  bind(m:Match){
+    this.motion.bind(m);
+    m.ev.on('control',({player})=>this.resetPresentation(player.slot.def.id));
+    m.ev.on('spawn',s=>{if(s===m.player)this.resetPresentation(s.slot.def.id);});
+  }
+  /** A new owner or studio seek starts a fresh presentation. Ordinary
+   * slot changes still play the outgoing item's entire holster phase. */
+  resetPresentation(id:string){
+    this.models[this.cur].mesh.visible=false;
+    this.modelFor(id);
+    this.cur=id;
+    this.pending=this.enter=0;
+    this.palms[0].reset();this.palms[1].reset();
+    this.controls?.reset();
+    // Preserve the object subscribed to the match event bus.
+    Object.assign(this.motion,new Motion());
+  }
   setCharacter(id:CharacterId){
     if(this.arms[0]?.id===id)return;
     for(const arm of this.arms){this.root.remove(arm.group);arm.dispose();release(arm.group);}
@@ -127,7 +186,9 @@ export class ViewModel {
     this.root.visible=cockpit||(!p.showBody&&!p.vehicle&&!pc.scoped&&p.state==='alive'&&p.knockdownT<=0);
     if(p.vehicle)this.motion.switching=.28;
     if(!this.root.visible||cockpit){
-      this.motion.reach=this.motion.flash=this.motion.door=this.motion.inspect=0;
+      this.pending=0;
+      this.motion.hidden(dt);
+      this.palms[0].reset();this.palms[1].reset();
       if(!this.root.visible){this.enter=0;return;}
     }
     this.mount.visible=!cockpit;
@@ -192,9 +253,10 @@ export class ViewModel {
     }
 
     for(let i=0;i<2;i++){
-      const arm=this.arms[i],side=arm.side;
+      const arm=this.arms[i],side=arm.side,palm=this.palms[i];
+      if(motion.time===0)palm.reset();
       const door=!i&&motion.door>0&&pc.ads<.03&&!p.reloadT&&motion.doorTarget;
-      arm.group.visible=!!i||!!pose.left||reach>.26||!!door;
+      arm.group.visible=!!i||!!pose.left||reach>.26||!!door||palm.weight>.005;
       if(!arm.group.visible)continue;
       const socket=i?pose.right:pose.left??OPEN_HAND;
       const offset=this.offset.set(0,0,0);
@@ -206,14 +268,27 @@ export class ViewModel {
         offset.x-=arc*.109;offset.y-=arc*.046;
         open=arc*.64;
       }
-      let weight=THREE.MathUtils.smoothstep(reach,.24,.94), pitch=.27;
-      if(door){
+      let weight=THREE.MathUtils.smoothstep(reach,.24,.94), pitch=.27,task='';
+      if(i && motion.toss>0 && !throwing && !weight){
+        // A quick throw leaves the equipped item in the supporting paw.
+        // The throwing paw follows through independently and comes back
+        // to the same moving socket without changing the selected slot.
+        const t=1-motion.toss/.38;
+        task='throw';
+        weight=THREE.MathUtils.smoothstep(t,0,.32)*(1-THREE.MathUtils.smoothstep(t,.53,1));
+        const arc=Math.sin(Math.PI*t)*amount;
+        this.destination.set(.215-.088*arc,-.162+.158*arc,-.447-.261*arc);
+        open=weight;
+        pitch=.16+.31*arc;
+      }else if(door){
+        task='door';
         const a=door.yaw+door.swing*1.45,half=door.w*.5;
         this.target(door.x-Math.cos(door.yaw)*half+Math.cos(a)*door.w*.78,
           door.y+door.h*.49,door.z+Math.sin(door.yaw)*half-Math.sin(a)*door.w*.78,-.58);
         weight=Math.sin(Math.PI*motion.door/.34);
         open=weight;
       }else if(weight){
+        task=motion.action;
         const target=this.destination;
         open=weight;
         if(motion.action==='climb'){
@@ -244,7 +319,8 @@ export class ViewModel {
           target.set(side*(.216-.064*push),-.141+lift*.084,-.604-.118*push);
         }
       }
-      arm.solve(this.mount,socket,offset,open,weight,this.destination,pitch);
+      palm.update(dt,task,this.destination,pitch,open,weight);
+      arm.solve(this.mount,socket,offset,palm.open,palm.weight,this.destination,palm.pitch);
     }
   }
 

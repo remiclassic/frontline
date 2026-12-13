@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
 import { type ClassId } from '../config';
-import { dampAngle, yawTo, mulberry32 } from '../core/math';
-import { CampActor, type Emote } from './CampActor';
-import { GeoAcc, release, sharedMat } from '../world/Geo';
+import { angleDiff, clamp, smoothstep, yawTo, mulberry32 } from '../core/math';
+import { turnToward } from '../sim/Facing';
+import { CampActor, type CampModel, type Emote } from './CampActor';
+import { rowan } from './Rowan';
+import { GeoAcc, UNIT, release, sharedMat } from '../world/Geo';
 import { site } from './Places';
 import { neighbour,vendor, type Person } from './Conversations';
 import type { Walker } from './Walker';
@@ -11,7 +13,7 @@ import { COMPANY,type HearthData } from '../core/Hearth';
 import { DEFAULT_LOOK } from '../core/Career';
 
 type Stop=[x:number,z:number,yaw:number,wait:number,gesture?:Emote];
-type Routine={person:Person,cls:ClassId,stops:Stop[],crate?:boolean,bench?:boolean,daily?:boolean};
+type Routine={person:Person,cls:ClassId,stops:Stop[],model?:CampModel,crate?:boolean,bench?:boolean,daily?:boolean,partner?:string};
 const vendorRoles:Record<string,ClassId>={
   command:'support',armory:'rifleman',training:'leader',barracks:'crewman',
   tailor:'scout',motor:'engineer',tavern:'rifleman',hall:'marksman',market:'crewman',
@@ -23,7 +25,7 @@ export function routines(){
   for(const [id,cls] of Object.entries(vendorRoles)){
     const {x,z,yaw}=site(id),s=Math.sin(yaw),c=Math.cos(yaw);
     const post=(...stop:Stop)=>list.push({cls,person:vendor(id),stops:[stop]});
-    if(id==='command')post(2.48,z-1.1,2.1,8,'point');
+    if(id==='command')list.push({cls,person:vendor(id),model:rowan,stops:[[2.48,z-1.1,2.1,8,'point']]});
     else if(id==='board')post(x-.72,z-1.35,.04,8,'study');
     else if(id==='gate')post(3.1,23.5,2.55,8,'wave');
     else if(id==='training')post(x-2.25,z-.2,-2.36,8,'point');
@@ -31,8 +33,8 @@ export function routines(){
       id==='market'||id==='tavern'?'wave':id==='motor'||id==='workshop'?'tinker':
         id==='hall'||id==='barracks'||id==='infirmary'||id==='lodge'?'study':'idle');
   }
-  function stay(id:Parameters<typeof neighbour>[0],cls:ClassId,x:number,z:number,yaw:number,gesture:Emote='idle'){
-    list.push({person:neighbour(id),cls,stops:[[x,z,yaw,8,gesture]],bench:gesture==='sit'});
+  function stay(id:Parameters<typeof neighbour>[0],cls:ClassId,x:number,z:number,yaw:number,gesture:Emote='idle',partner?:Parameters<typeof neighbour>[0]){
+    list.push({person:neighbour(id),cls,stops:[[x,z,yaw,8,gesture]],bench:gesture==='sit',partner:partner&&neighbour(partner).name});
   }
   // Royal guard, off-duty companions and craftspeople. Fixed patrol stops
   // avoid crowd physics and leave the middle of the stair and road open.
@@ -44,8 +46,8 @@ export function routines(){
   stay('nut','scout',fire-2.69,-2.69,-2.32,'sit');
   stay('fennel','medic',fire+2.69,2.69,.81,'sit');
   stay('ash','support',fire+2.26,-.78,1.58);
-  stay('iris','engineer',-8.8,7.8,-1.25,'point');
-  stay('berry','rifleman',-7.38,7.55,1.86,'wave');
+  stay('iris','engineer',-8.8,7.8,-1.25,'point','berry');
+  stay('berry','rifleman',-7.38,7.55,1.86,'wave','iris');
   stay('reed','crewman',36.06,10.52,-1.46,'tinker');
   stay('yew','marksman',-45,-10,0,'cheer');
   list.push(
@@ -79,7 +81,17 @@ function provisions(){
     a.box(0,1.125+s*.188,-.48,.61,.062,.478,0x774225);
   }
   a.box(0,1.12,-.716,.51,.052,.051,0xf5bc67,0,0,.59);
-  return new THREE.Mesh(a.build(),sharedMat);
+  return new THREE.Mesh(a.build().translate(0,-1.125,.448),sharedMat);
+}
+
+function apple() {
+  const a=new GeoAcc();
+  a.prim(UNIT.ico1,0,0,0,.132,.124,.128,0xd7391d);
+  a.prim(UNIT.cyl6,0,.061,0,.013,.038,.014,0x633716,0,0,.23);
+  a.prim(UNIT.ico,.024,.064,.008,.063,.02,.041,0x7cac3b,0,0,.43);
+  const fruit=new THREE.Mesh(a.build(),sharedMat);
+  fruit.name='Orchard apple';
+  return fruit;
 }
 
 function taskProp(action:Emote){
@@ -99,7 +111,37 @@ function taskProp(action:Emote){
     for(const t of [0,Math.PI/2])a.box(0,1.19,-.39,.215,.032,.034,0xb37539,0,0,t);
     a.box(0,1.19,-.39,.065,.065,.068,0x46342e);
   }
-  return new THREE.Mesh(a.build(),sharedMat);
+  const geometry=a.build();
+  if(action==='study')geometry.translate(0,-1.26,.411);
+  else geometry.translate(0,-1.19,.389);
+  return new THREE.Mesh(geometry,sharedMat);
+}
+
+/** The lab uses exactly the same local grip origins as residents. */
+export function campProp(action:'eat'|'supplies'|'study'|'tinker') {
+  return action==='eat'?apple():action==='supplies'?provisions():taskProp(action);
+}
+
+/** Speeds are measured along the authored, collision-tested segment. A
+ * delivery starts only after the carrier's feet turn onto the next route.
+ * Reserve enough distance to brake and integrate the changing speed. */
+export function walkRoute(q:{x:number;z:number;yaw:number;pace:number;speed:number},
+  tx:number,tz:number,dt:number,walker:{x:number;z:number},loaded:boolean) {
+  const dx=tx-q.x,dz=tz-q.z,d=Math.hypot(dx,dz);
+  if(d<1e-6||dt<=0)return;
+  const bearing=yawTo(dx,dz);
+  q.yaw=turnToward(q.yaw,bearing,dt,loaded?3.2:4.4,8);
+  const facing=1-smoothstep(.4,1.73,Math.abs(angleDiff(q.yaw,bearing)));
+  // Slow for a passer-by without stepping off the safe stair or boardwalk.
+  const px=walker.x-q.x,pz=walker.z-q.z;
+  const giveWay=dx*px+dz*pz>0 ? smoothstep(.32,1.65,px*px+pz*pz) : 1;
+  const brake=loaded?3.8:5.2,accel=loaded?2.9:4.1;
+  const goal=Math.min(q.pace*facing*(.32+.68*giveWay),Math.sqrt(2*brake*d));
+  const next=q.speed+clamp(goal-q.speed,-brake*dt,accel*dt);
+  // Use the exact remaining fraction on the last stride.
+  const k=Math.min(1,(q.speed+next)*.5*dt/d);
+  q.x+=dx*k;q.z+=dz*k;
+  q.speed=k===1?0:next;
 }
 
 export class Residents {
@@ -114,20 +156,25 @@ export class Residents {
   private point=new THREE.Vector3();
   private hit={t:0,nx:0,ny:0,nz:0,mat:0};
   private talking=false;
+  private portraitYaw=0;
   constructor(private game:Game) {
-    this.crowd=routines().map(({cls,person,stops,crate,bench,daily},i)=>{
-      const actor=new CampActor(game,i+11,cls);
+    this.crowd=routines().map(({cls,person,stops,model,crate,bench,daily,partner},i)=>{
+      const actor=new CampActor(game,i+11,cls,null,false,model);
+      actor.root.name=person.name;
       actor.costume(person.role);
       const k=daily?this.shift():(3*i)%stops.length;
       const [x,z,yaw,wait,emote]=stops[k];
       if(crate){
-        const parcel=provisions();actor.root.add(parcel);this.parcels.push(parcel);
+        const parcel=provisions();actor.hold(parcel);this.parcels.push(parcel);
         actor.emote('carry');
-      }else if(bench&&emote)actor.emote(emote);
+      }else if(bench&&emote) {
+        actor.emote(emote);
+        const fruit=apple();actor.hold(fruit,true);this.parcels.push(fruit);
+      }
       const job=stops.find(stop=>stop[4]==='study'||stop[4]==='tinker')?.[4];
       const prop=job&&taskProp(job);
-      if(prop){actor.root.add(prop);this.parcels.push(prop);prop.visible=false;}
-      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,job,prop,daily,badge:'standard',pace:1.31+this.seed()*.63};
+      if(prop){actor.hold(prop);this.parcels.push(prop);prop.visible=false;}
+      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,partner,prop,daily,badge:'standard',speed:0,pace:1.31+this.seed()*.63};
     });
     this.shadows=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10),
       new THREE.MeshBasicMaterial({color:0x271616,transparent:true,opacity:.39,depthWrite:false}),this.crowd.length);
@@ -145,7 +192,9 @@ export class Residents {
       q.badge=badge;
       const old=q.actor;
       q.actor=new CampActor(this.game,old.soldier.id,c.cls,{...DEFAULT_LOOK,badge});
-      if(q.prop)q.actor.root.add(q.prop);
+      q.actor.root.name=old.root.name;
+      q.actor.costume(q.person.role);
+      if(q.prop)q.actor.hold(q.prop);
       old.dispose();
     }
   }
@@ -206,10 +255,12 @@ export class Residents {
     const q=this.crowd.find(v=>v.person===this.speaker)!;
     if(!this.talking){
       this.talking=true;
+      // Hold a single sightline while the speaker turns to face the visitor.
+      this.portraitYaw=q.bench?q.yaw:yawTo(w.x-q.x,w.z-q.z);
       w.visible=false;w.tick(0,0,0,0,0,false,false);
     }
     const y=q.actor.soldier.pos.y+(q.bench?.84:1.33);
-    const dx=Math.sin(q.yaw),dz=Math.cos(q.yaw);
+    const dx=Math.sin(this.portraitYaw),dz=Math.cos(this.portraitYaw);
     const blocked=this.game.col.raycast(q.x,y,q.z,-dx,0,-dz,2.25,this.hit);
     const reach=blocked?Math.max(1,this.hit.t-.17):2.25;
     cam.position.set(q.x-dx*reach,y+.23,q.z-dz*reach);
@@ -232,19 +283,28 @@ export class Residents {
       if(q.pending>=(dist2>25**2?.083:dist2>12**2?.032:0)||!actor.root.visible){
         const step=Math.min(.12,q.pending);
         q.pending=0;
-        const [tx,tz,face,wait,emote]=stops[q.k];
+        const [tx,tz,face,,emote]=stops[q.k];
         const far=Math.hypot(tx-q.x,tz-q.z);
-        const moving=far>.02;
-        q.yaw=dampAngle(q.yaw,moving?yawTo(tx-q.x,tz-q.z):face,7,step);
+        const moving=far>1e-6;
         const speaking=q.person===this.speaker;
+        const partner=q.partner&&dist2<17**2 ? this.locate(q.partner) : undefined;
+        actor.focus=speaking?walker:partner??((q.x-walker.x)**2+(q.z-walker.z)**2<8?walker:undefined);
         if(speaking){
-          if(!q.bench)q.yaw=yawTo(walker.x-q.x,walker.z-q.z);
+          q.speed=0;
+          if(!q.bench)q.yaw=turnToward(q.yaw,yawTo(walker.x-q.x,walker.z-q.z),step,5.4,9);
+          if(!q.crate&&!q.bench&&actor.emoteName==='idle')actor.emote('talk');
         }else if(moving){
-          const r=Math.min(1,q.pace*step/far);
-          q.x+=(tx-q.x)*r;q.z+=(tz-q.z)*r;
+          walkRoute(q,tx,tz,step,walker,!!q.crate);
         }else{
+          q.yaw=turnToward(q.yaw,face,step,4,7);
           q.wait-=step;q.gesture-=step;
-          if(q.gesture<=0&&emote&&emote!=='idle'&&!q.bench&&dist2<20**2){
+          if(partner&&partner.person!==this.speaker) {
+            const myTurn=(this.clock%5<2.5)===(q.x<partner.x);
+            // Partners may tick at different LOD rates. Synchronize on
+            // the camp clock while allowing a visitor's wave to interrupt.
+            const next=myTurn?'talk':'listen',active=actor.emoteName;
+            if(active!==next&&(active==='idle'||active==='talk'||active==='listen'))actor.emote(next);
+          }else if(q.gesture<=0&&emote&&emote!=='idle'&&!q.bench&&dist2<20**2&&!partner){
             q.gesture=8+this.seed()*11;actor.emote(emote);
           }
           if(q.wait<=0){
@@ -254,8 +314,7 @@ export class Residents {
         }
         const land=this.game.terrain.heightAt(q.x,q.z);
         const y=q.bench?land+.46:Math.max(land,this.game.col.groundTop(q.x,q.z,land));
-        actor.tick(step,q.x,q.z,q.yaw,moving&&!speaking?q.pace:0,y,q.crate?-.14:.065*Math.sin(this.clock+.9*q.x));
-        if(q.prop)q.prop.visible=actor.emoteName===q.job;
+        actor.tick(step,q.x,q.z,q.yaw,q.speed,y,q.crate?-.14:.065*Math.sin(this.clock+.9*q.x));
       }
       if(!q.bench&&dist2<42**2){
         const {x,y,z}=actor.root.position;

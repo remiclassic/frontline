@@ -219,6 +219,7 @@ async function landscape() {
     return data;
   };
   Object.assign(window,{review:{game,report}});
+  if(scene==='play'&&params.has('rig')&&game.views)(await import('./MotionMonitor')).observeMatch(game);
   if (params.has('step')) {
     // Fixed simulation steps for structural comparisons only. Virtual clocks cannot measure FPS.
     const g = game as unknown as { last: number; frame(t:number):void };

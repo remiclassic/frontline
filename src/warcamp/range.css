@@ -1,14 +1,14 @@
-.range-selection{display:flex;gap:1em;align-items:center;padding:.55em .9em;background:#0a1210aa;border:1px solid var(--edge)}
+.range-selection{display:flex;gap:1em;align-items:center;padding:.55em .9em;background:var(--royal-tile);border:1px solid var(--edge);border-radius:.56em;box-shadow:var(--royal-rim)}
 .range-selection svg{width:25%;max-width:120px}
 .range-selection div{flex:1}
-.range-selection strong{display:block;font:1.35em Georgia,serif}
-.range-track{background:#080c0c;height:.4em}
-.range-track i{display:block;height:100%;background:linear-gradient(90deg,#529d8b,#eec373)}
+.range-selection strong{display:block;font:bold 1.35em var(--royal-heading)}
+.range-track{background:#080c13;height:.4em;border-radius:.2em;overflow:hidden}
+.range-track i{display:block;height:100%;background:linear-gradient(90deg,#a3632c,#ffe3a3)}
 .range-count{text-align:right;color:#edcd92;font-size:.9em;margin:.4em 0 1em}
 .range-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:1em}
 #warcamp .range-tabs button{font-size:.9em;padding:.57em .73em}
 #warcamp #wc-panel[data-page=rangebook]{width:min(49em,100%)}
-#warcamp #wc-activity[data-mode=range]{display:grid;gap:.5em;background:linear-gradient(120deg,#121a19ee,#16160eea);border:1px solid var(--edge);border-radius:6px;padding:.75em 1em;top:2%;max-width:96%}
+#warcamp #wc-activity[data-mode=range]{display:grid;gap:.5em;background:var(--royal-panel);border:1px solid var(--royal-rule);border-radius:6px;padding:.75em 1em;top:2%;max-width:96%}
 #warcamp .range-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:.35em}
 #warcamp .range-tools button{font-size:.9em;min-height:2.6em;padding:.45em .8em;margin:0}
 #warcamp .range-tools button:first-child{color:var(--gold)}

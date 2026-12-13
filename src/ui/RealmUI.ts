@@ -14,6 +14,7 @@ import { reliefOrder, reliefTarget } from '../core/FrontierCommission';
 import { OPERATIONS, THREATS } from '../sim/FrontierRules';
 import { BEASTS } from '../core/Hunts';
 import './kingdom.css';
+import { panelHeading } from './PanelHeading';
 import type { Game } from '../Game';
 
 const faction=(id:FactionId)=>WOODLAND?CULTURE[id].name:FACTIONS[id].name;
@@ -168,7 +169,8 @@ export class RealmUI {
     if(typeof document!=='undefined'&&!document.querySelector('#modal.show'))this.confirm='';
     const previous=this.shown;
     const tabs=[0,1,2].map(i=>btn('slot',i,'Slot '+(i+1),this.slot===i)).join('');
-    const top=`<h2>GRAND CAMPAIGN<span class="realmSlots">${tabs}</span><button class="ghost" data-act="close">CLOSE</button></h2><strong role="status">${this.note}</strong>`;
+    const top=panelHeading('realm','Grand Campaign',`<span class="realmSlots">${tabs}</span>`)
+      +`<strong role="status">${this.note}</strong>`;
     try {this.shown=readRealm(this.slot);this.damaged=null;}catch{
       this.shown=null;
       let raw;

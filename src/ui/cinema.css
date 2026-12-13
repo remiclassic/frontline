@@ -1,23 +1,23 @@
 #cinema {
   --edge:clamp(8px,2vw,26px);
   position:fixed;inset:0;z-index:110;touch-action:none;cursor:grab;
-  color:#fff6db;font:500 14px/1.35 system-ui,sans-serif;
+  color:var(--royal-text);font:500 14px/1.35 var(--font);color-scheme:dark;
 }
 #cinema:active{cursor:grabbing}
 #cinema.clean>*{visibility:hidden}
 #cinema header,#cinema footer,#cinema aside{
   position:absolute;left:50%;transform:translateX(-50%);display:flex;
-  background:linear-gradient(120deg,#1b2928f7,#131d21ed);box-shadow:0 5px 28px #08090150;
-  padding:7px;gap:6px;border:1px solid #cbb57d75;border-radius:8px;cursor:default;
+  background:var(--royal-panel);box-shadow:var(--royal-rim);
+  padding:7px;gap:6px;border:1px solid var(--royal-rule);border-radius:8px;cursor:default;
 }
 #cinema header{top:var(--edge);width:max-content;max-width:95%;flex-wrap:wrap;justify-content:center}
 #cinema footer{bottom:var(--edge);width:min(840px,93%);flex-direction:column}
 #cinema button,#cinema select{
-  font:600 13px system-ui,sans-serif;cursor:pointer;border-radius:4px;
-  background:#30413e;color:#fff3cf;border:1px solid #eac98839;padding:8px 12px;min-height:36px;
+  font:600 13px var(--font);cursor:pointer;border-radius:5px;
+  background:var(--royal-tile);color:var(--royal-text);border:1px solid var(--line2);padding:8px 12px;min-height:36px;
 }
-#cinema button:hover,#cinema button:focus-visible,#cinema .cinePlay{color:#24211e;background:#f3c675}
-#cinema .cinePlay{width:76px}
+#cinema button:is(:hover,:focus-visible){border-color:var(--royal-gold);filter:brightness(1.16)}
+#cinema .cinePlay{width:76px;background:var(--royal-action);border-color:var(--royal-gold);box-shadow:var(--royal-glow)}
 #cinema .cineTarget{max-width:200px}
 #cinema .cineHints{color:#e0d9bc;font-size:12px;text-align:center}
 #cinema .cineChapters,#cinema .cineTrack{display:flex;align-items:center;gap:8px}

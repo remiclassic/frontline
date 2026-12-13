@@ -216,6 +216,8 @@ export interface RigInput {
   medium?: boolean;
   patient?: Soldier;
   using?: boolean;
+  aim?: number;
+  obstruction?: number;
   seated?: number;
   /** Automatic transfers and the Skyfall deck hold the rider in a fixed stance. */
   onDeck?: boolean;
@@ -274,12 +276,17 @@ export class SoldierRig {
   protected stance = 0;
   private readonly placement = new FootPlacement();
   readonly support = this.placement.support;
+  /** Off-duty seating can substitute its own solved contacts for inspection. */
+  get contacts():Array<{planted:boolean;world:THREE.Vector3;normal:THREE.Vector3}> {
+    return this.support;
+  }
   readonly boot: THREE.Mesh[] = [];
   readonly interaction: InteractionPose;
   private readonly ankles = [new THREE.Vector3(),new THREE.Vector3()];
   private readonly boards = [new THREE.Vector3(-.13,.048,-.415),new THREE.Vector3(.13,.048,-.415)];
   private seatHeight = .5;
   private shift = 0;
+  private brace = 0;
   private bend = 0;
   private tilt = 0;
   private collapse = 0;
@@ -293,6 +300,13 @@ export class SoldierRig {
   private greeting = 0;
   private gestureTarget = new THREE.Vector3();
   protected foot = [new THREE.Vector3(), new THREE.Vector3()];
+
+  /** Developer probes only. Read the same solved hierarchy the renderer uses. */
+  get joints() {
+    return { hips:this.hips, spine:this.spine, head:this.head, armU:this.armU, armL:this.armL,
+      legU:this.legU, legL:this.legL, hands:this.hand, sprint:this.sprintK, reload:this.reloadK,
+      climb:this.climbK, revive:this.reviveK, air:this.air, land:this.landBend, ready:this.ready };
+  }
 
   constructor(s: Soldier, look: Look | null, kit?: RigKit, protected readonly figure?: Figure) {
     this.interaction=new InteractionPose(look?cosmetic('camo',look.camo).colors:undefined);
@@ -497,12 +511,20 @@ export class SoldierRig {
     const bounce = (.024 + run*.016 + sk*.011) * strideWeight * (1-this.liftK*.6) * spring;
     const hx = lie * (faceDown ? -(Math.PI / 2 - .06) : Math.PI / 2 - .08) - pk*(Math.PI/2-.1);
     const support = (this.support[1].planted?1:0) - (this.support[0].planted?1:0);
-    this.shift = damp(this.shift,support*strideWeight*(.017+weight*.17),17,dt);
+    // Walking and pivoting both transfer weight onto the supporting leg.
+    // The second filter lets the body settle after the controller brakes.
+    const freeLegs=grounded?(1-flat)*(1-dodge)*(1-slide)*(1-this.reviveK):0;
+    const loading=freeLegs*(1-.5*kneel);
+    this.brace = warp ? 0 : damp(this.brace,gait.brake*loading,25,dt);
+    const balance=Math.max(strideWeight,.76*freeLegs);
+    const restShift=Math.sin(t*(shape?.breath??1.7)*.51+s.id)*(.004+weight*.06)*(1-mv)*loading;
+    this.shift = damp(this.shift,support*balance*(.017+weight*.17)+restShift,17,dt);
     const pivot=.15*(this.kneeDrive*gait.airLead-dodge*gait.dodgeSide);
     this.hips.rotation.set(hx, twist + pivot + push*.075*strideWeight,
       -s.lean*.2*(1-lie) + wave*weight*strideWeight - bank*.102, 'YXZ');
     let hipY = height - hipDrop - (.046+.045*run)*strideWeight + wave*wave*bounce
-      - (Math.max(.243*this.landBend,.274*slide)+.131*dodge+.136*catchStep)*strideScale - .042*this.climbK;
+      - (Math.max(.243*this.landBend,.274*slide)+.131*dodge+.136*catchStep
+        + this.brace*(.072+weight*.21))*strideScale - .042*this.climbK;
     if (gait.mode==='takeoff') hipY -= .066*(1-this.air);
     if (seated) this.seatHeight = bike && !s.seat ? .565 : .5;
     hipY += (this.seatHeight-hipY)*mount;
@@ -521,7 +543,7 @@ export class SoldierRig {
     this.collapse = clamp(this.collapse + step*this.collapseV,-.14,.14);
     const lean = (.1*ck + sk*.24*(1-dodge) + run*.07 + mv*.05 + this.reviveK*.5 + aidLean + this.climbK*.1) * (1-flat);
     this.spine.rotation.set(-lean+breath-this.bend, -twist - pivot - push*.125*strideWeight + (1-this.ready)*.12*(1-flat), -this.tilt, 'YXZ');
-    this.spine.rotation.x-=this.landBend*.3+this.air*(s.vaulting?.29:.045)+this.kneeDrive*(.255-.16*sk)
+    this.spine.rotation.x-=this.landBend*.3+this.brace*.062+this.air*(s.vaulting?.29:.045)+this.kneeDrive*(.255-.16*sk)
       + .21*dodge + .163*drive*gait.dodgeForward - .097*kick
       + .12*gait.dive+.09*slide;
     this.spine.rotation.z-=this.lateral*strideWeight*.088+bank*.343;
@@ -547,6 +569,7 @@ export class SoldierRig {
     this.hips.position.set(this.shift*Math.cos(twist),0,pk*.55-this.shift*Math.sin(twist)+.13*this.climbK);
     this.hips.position.x+=bank*.054;
     this.hips.position.z-=(drive-catchStep)*gait.dodgeForward*.052;
+    if(grounded)hipY-=this.interaction.reaction.recoil(s,I,this.hips);
     let limit=Infinity;
     for (let i=0;i<2;i++) {
       const q=this.support[i], ankle=this.ankles[i];
@@ -627,7 +650,6 @@ export class SoldierRig {
 
     // ---- weapon (spine space)
     const g = this.gun, rd = this.ready, rk = this.reloadK, cl = Math.max(this.climbK, this.reviveK);
-    const reloadSwing = s.reloadT > 0 ? Math.sin(s.reloadT * 3.2) : 0;
     let gx = 0.13, gy = 0.36 - (1 - rd) * 0.1, gz = -0.27;
     let rx = s.pitch - bodyPitch - (1 - rd) * 0.55, ry = (1 - rd) * 0.5, rz = 0;
     // sprint: carried across the chest
@@ -648,7 +670,6 @@ export class SoldierRig {
     const R = this.hand[1], Lh = this.hand[0];
     R.set(0, -0.03, 0.02).applyMatrix4(g.matrix);
     Lh.set(0, 0.0, s.cls === 'medic' || s.cls === 'scout' ? -0.24 : -0.34).applyMatrix4(g.matrix);
-    if (rk > 0.01) { _t.set(-0.12, 0.12, -0.16); Lh.lerp(_t, rk * (0.5 + 0.5 * reloadSwing)); }
     if (cl > 0.01) {
       const up = this.climbK >= this.reviveK;
       for (let i = 0; i < 2; i++) {
@@ -709,9 +730,11 @@ export class SoldierRig {
       _e.y+=mount*(s.seat===0?steer*.14:gunner||down?bearing:.14*Math.sin(t*.75+s.id));
     }
     this.head.quaternion.setFromEuler(_e);
+    if(grounded)this.head.rotateZ((this.tilt-wave*weight*strideWeight)*.45);
     if(bank)this.head.rotateZ(bank*.235);
     if(faceDown&&lie>0)this.head.rotateY(lie*((s.id&2)?-.98:.98));
     if(this.swimK>0.01)this.head.rotateX(0.32*this.swimK);
     if(this.greeting>0.01)this.head.rotateX(Math.sin(t*6)*0.075*this.greeting);
+    this.interaction.reaction.settle(s,I,this.armU,this.armL,this.legU,this.legL,this.head);
   }
 }

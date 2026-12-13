@@ -1,6 +1,7 @@
 import { FOB_COST } from '../config';
 import { seatTransform } from '../render/SeatMotion';
 import { FieldConstruction } from './FieldConstruction';
+import { CameraSweep, lensRadius } from './CameraSweep';
 import { CAMP } from '../sim/BuildSites';
 import type { Structure } from '../sim/Match';
 import * as THREE from 'three/webgpu';
@@ -19,7 +20,7 @@ import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import { mountPivot, mountRay, setMountAim } from '../sim/Mounts';
-import { moveOnFoot, vehicleClearance } from '../sim/VehicleContact';
+import { moveOnFoot } from '../sim/VehicleContact';
 import { clipFootMotion, planFootMotion, traverseLadder } from '../sim/FootMotion';
 import { MovementActions } from '../sim/MovementActions';
 import { CLASS_CHARACTER } from '../sim/CreatureMovement';
@@ -77,6 +78,10 @@ export class PlayerController {
   shoulder = 1;
   private shoulderOffset=1;
   private boom=0;
+  private readonly sweep=new CameraSweep();
+  private closeQuarters=false;
+  private interactionView=0;
+  private vehicleBoom=-1;
   private stepOffset=0;
   vaultT = 0;
   private vaultX = 0;
@@ -118,6 +123,9 @@ export class PlayerController {
       this.recoilP = this.recoilY = this.swayX = this.swayY = this.ammoRegen = 0;
       this.sprintView = this.compression = this.bobWeight = this.bank = this.seatPitch = this.seatRoll = 0;
       this.stepOffset = this.boom = this.landDip = this.bob = 0;
+      this.closeQuarters=false;
+      this.interactionView=0;
+      this.vehicleBoom=-1;
       this.trail.setScalar(0);
       this.camLag.set(0,-999,0);
       this.eyeH = s.eye;
@@ -141,6 +149,9 @@ export class PlayerController {
       this.sprintView=this.compression=this.bobWeight=this.bank=0;
       this.trail.setScalar(0);
       this.stepOffset=this.boom=this.landDip=this.bob=0;
+      this.closeQuarters=false;
+      this.swayX=this.swayY=this.interactionView=0;
+      this.vehicleBoom=-1;
       this.velX = this.velZ = this.velY = 0;
       this.vaultT=0;s.airborne=s.vaulting=false;
       this.onGround = true; this.ads = 0; this.recoilP = this.recoilY = 0; this.giveUp = 0; this.crouchToggle = false; this.proneToggle = false; this.lean = 0; this.vaultT = this.ladderRelease = 0; this.ladder = null;
@@ -154,6 +165,7 @@ export class PlayerController {
       this.faceStation(s, v, this.viewedVehicle !== v);
       this.resetTraversal(s);
       this.sprintView=this.compression=this.bobWeight=this.bank=this.seatPitch=this.seatRoll=0;
+      this.vehicleBoom=-1;
       this.camLag.set(0,-999,0);
     });
     m.ev.on('exitVehicle', (e: { s: Soldier }) => { if (e.s.isPlayer) { this.velX = this.velZ = this.velY = 0; this.pitch = clamp(this.pitch, -1.2, 1.2); } });
@@ -249,8 +261,12 @@ export class PlayerController {
       this.yaw -= inp.mouseDX * k;
       this.pitch -= inp.mouseDY * k * (this.settings.data.invertY ? -1 : 1);
       this.pitch = clamp(this.pitch, -1.5, 1.5);
-      this.swayX = damp(this.swayX, clamp(inp.mouseDX * 0.0012, -0.06, 0.06), 12, dt);
-      this.swayY = damp(this.swayY, clamp(inp.mouseDY * 0.0012, -0.06, 0.06), 12, dt);
+      // Mouse, touch, arrow keys and stick all deliver deltas accumulated
+      // over this frame. The lens consumes the delta once. Only the hands
+      // respond to angular velocity, preserving the original 60 Hz gain.
+      const rate = dt > 0 ? k * (.0012 / (BASE_SENS * 60)) / dt : 0;
+      this.swayX = damp(this.swayX, clamp(inp.mouseDX * rate, -.06, .06), 12, dt);
+      this.swayY = damp(this.swayY, clamp(inp.mouseDY * rate * (this.settings.data.invertY ? -1 : 1), -.06, .06), 12, dt);
     } else { this.swayX = damp(this.swayX, 0, 12, dt); this.swayY = damp(this.swayY, 0, 12, dt); }
     this.prompt = this.campAction = '';
     this.focus = null;
@@ -382,12 +398,8 @@ export class PlayerController {
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
     this.scoped = this.ads > 0.82 && (def.kind==='optic' || def.zoom >= 3) && s.state === 'alive';
     const wet = s.pos.y < -0.45;
-    // lean: hold Z / X, but never through a wall
-    let wantLean = on && !dodging && !s.swimming && !s.sprinting && !s.prone ? (inp.down('KeyX') ? 1 : 0) - (inp.down('KeyZ') ? 1 : 0) : 0;
-    if (wantLean) {
-      const lx = Math.cos(this.yaw) * wantLean, lz = -Math.sin(this.yaw) * wantLean;
-      if (m.col.raycast(s.pos.x, s.pos.y + this.eyeH, s.pos.z, lx, 0, lz, 0.85, _lh)) wantLean *= clamp((_lh.t - 0.3) / 0.55, 0, 1);
-    }
+    // Resolve the lean against the new position after integrating the step.
+    const wantLean = on && !dodging && !s.swimming && !s.sprinting && !s.prone ? (inp.down('KeyX') ? 1 : 0) - (inp.down('KeyZ') ? 1 : 0) : 0;
     this.lean = damp(this.lean, wantLean, 11, dt);
     s.lean = this.lean;
     const speed = (s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1) * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
@@ -427,12 +439,12 @@ export class PlayerController {
     clipFootMotion(this, s.pos.x-oldX, s.pos.z-oldZ);
     if (s.swimming || (dodging && !this.onGround)) this.actions.cancel(s.gait);
     const y = s.pos.y;
-    if (this.lean) {
+    if (Math.abs(this.lean) > 1e-4) {
       const side = Math.sign(this.lean);
-      const free = vehicleClearance(m.vehicles, s.pos.x, y + this.eyeH, s.pos.z,
-        Math.cos(this.yaw) * side, 0, -Math.sin(this.yaw) * side, 0.85);
-      s.lean = this.lean = side * Math.min(Math.abs(this.lean), clamp((free - 0.3) / 0.55, 0, 1));
-    }
+      const free = this.sweep.distance(m, s.pos.x, y + this.eyeH, s.pos.z,
+        Math.cos(this.yaw) * side, 0, -Math.sin(this.yaw) * side, .5, Math.max(.3,lensRadius(this.camera)));
+      s.lean = this.lean = side * Math.min(Math.abs(this.lean), 2*free);
+    } else s.lean = this.lean = 0;
     // Drive gait and footsteps from resolved distance. A wall should stop both.
     const hs=Math.hypot(s.pos.x-oldX,s.pos.z-oldZ)/Math.max(dt,0.0001);
     s.speed=hs;
@@ -1067,21 +1079,28 @@ export class PlayerController {
     const len=Math.hypot(x,y,z);
     if (len<0.01) return 0;
     const dx=x/len, dy=y/len, dz=z/len;
+    const radius=lensRadius(this.camera);
     let reach=len;
     // A moving deck isn't in the static collision grid. Limit the chase
     // camera to the rider's side of the floor even when looking straight up.
     const plane=this.m.colossus?.platforms.floor(this.m.player);
-    if(plane!==undefined && dy<0)reach=Math.min(reach,Math.max(0,(oy-plane-.2)/-dy));
-    // Sample the centre and near-plane margins before extending into an opening.
-    for(let i=0;i<5;i++) {
-      const side=i===1?0.16:i===2?-0.16:0;
-      const a=ox+Math.cos(this.yaw)*side,b=oy+(i===3?0.14:i===4?-0.14:0),c=oz-Math.sin(this.yaw)*side;
-      if(this.m.col.raycast(a,b,c,dx,dy,dz,reach,_lh)) reach=Math.max(0,_lh.t-0.24);
-      const clear = vehicleClearance(this.m.vehicles, a, b, c, dx, dy, dz, reach);
-      if (clear < reach) reach = Math.max(0, clear - 0.24);
-    }
-    const earth=this.m.terrain.raycast(ox,oy-0.18,oz,dx,dy,dz,reach,0.3);
-    return earth<reach ? Math.max(0,earth-0.12) : reach;
+    if(plane!==undefined && dy<0)reach=Math.min(reach,Math.max(0,(oy-plane-radius)/-dy));
+    return this.sweep.distance(this.m,ox,oy,oz,dx,dy,dz,reach,radius);
+  }
+
+  /** Resolve lag against the actual hull, so the pivot cannot drift around
+   * a corner and pull the camera through the wall during a fast turn. */
+  private clearVehicleView(v:Vehicle, follow:number, dt:number) {
+    const p=this.camera.position, radius=lensRadius(this.camera);
+    const x=v.pos.x, y=v.pos.y+v.spec.height+radius, z=v.pos.z;
+    const dx=p.x-x, dy=p.y-y, dz=p.z-z, len=Math.hypot(dx,dy,dz);
+    if(len<.001)return;
+    const safe=this.sweep.distance(this.m,x,y,z,dx/len,dy/len,dz/len,len,radius,v);
+    const ratio=safe/len;
+    this.vehicleBoom=!follow || this.vehicleBoom<0 || ratio<this.vehicleBoom ? ratio :
+      damp(this.vehicleBoom,ratio,8/follow,dt);
+    if (this.vehicleBoom>.99999 && ratio===1) this.vehicleBoom=1;
+    p.set(x+dx*this.vehicleBoom,y+dy*this.vehicleBoom,z+dz*this.vehicleBoom);
   }
 
   private updateCamera(s: Soldier, dt: number) {
@@ -1097,7 +1116,10 @@ export class PlayerController {
     this.wob += dt;
     const tired = this.settings.data.tiredFx ? clamp((0.4 - s.stamina) / 0.4, 0, 1) : 0;
     const wamp = s.state !== 'alive' ? 0 : sway * (tired * 0.006 + s.suppress * 0.007 * settings.suppressFx);
-    const jx = (Math.random() - 0.5) * sh * 0.05 + Math.sin(this.wob * 5.3) * wamp + this.freePitch, jy = (Math.random() - 0.5) * sh * 0.05 + Math.sin(this.wob * 3.1 + 1) * wamp * 0.8 + this.freeYaw;
+    // Sample a continuous, bounded impulse at render time. Random samples
+    // every frame made the same impact buzz harder on high refresh panels.
+    const jx = sh*(.013*Math.sin(53*this.wob)+.006*Math.sin(86*this.wob)) + Math.sin(this.wob*5.3)*wamp + this.freePitch;
+    const jy = sh*(.011*Math.sin(47*this.wob+.8)+.005*Math.sin(77*this.wob)) + Math.sin(this.wob*3.1+1)*wamp*.8 + this.freeYaw;
     let fov = this.settings.data.fov;
     const speed=s.gait.speed, sprint=s.sprinting && !s.vehicle ? smoothstep(1.6,6,speed) : 0;
     this.sprintView=damp(this.sprintView,sprint,9,dt);
@@ -1114,6 +1136,7 @@ export class PlayerController {
       const cp = Math.cos(this.pitch);
       const fx = -Math.sin(this.yaw) * cp, fy = Math.sin(this.pitch), fz = -Math.cos(this.yaw) * cp;
       if (this.input.active && this.input.hit('KeyC')) this.cockpit = !this.cockpit;
+      if (this.cockpit) this.vehicleBoom=-1;
       if (this.cockpit && mount && (mount.kind === 'missile' || v.variant === 'plane')) {
         // Use the aircraft's nose or tail camera. At steep angles the nose,
         // lower wing and tailplane would otherwise obscure the point of aim.
@@ -1158,6 +1181,7 @@ export class PlayerController {
         if (mount) cam.position.addScaledVector(this.fwd.set(Math.sin(this.yaw) * fy, cp, Math.cos(this.yaw) * fy), up);
         else cam.position.y += up;
         cam.position.y=Math.max(cam.position.y-fy*dist,m.terrain.heightAt(cam.position.x,cam.position.z)+.7);
+        this.clearVehicleView(v,follow,dt);
         cam.rotation.set(this.pitch + jx, this.yaw + jy, 0);
       }
       fov += intensity*Math.min(8,Math.abs(v.speed)*.27);
@@ -1166,6 +1190,13 @@ export class PlayerController {
       const down = s.state !== 'alive';
       const fall = !down && !s.swimming ? smoothstep(0, 0.32, s.knockdownT) : 0;
       this.eyeH = damp(this.eyeH, down ? 0.4 : s.swimming ? 1.62 : s.prone ? 0.34 : s.crouch ? 1.08 : 1.62 - 1.2 * fall, down ? 6 : s.prone ? 7 : 12, dt);
+      // Lowering the collision column is immediate. Keep a lagging eye
+      // beneath a lintel even if we crossed it in that same frame.
+      if ((s.prone || s.crouch) && this.eyeH + this.stepOffset + .1 > s.bodyHeight) {
+        const head=s.pos.y+this.eyeH+this.stepOffset+.1;
+        const roof=m.col.ceiling(s.pos.x,s.pos.z,.399,s.pos.y+s.bodyHeight,head);
+        if(roof<head)this.eyeH=roof-s.pos.y-this.stepOffset-.1;
+      }
       const grounded = this.onGround && !down && !fall && !s.swimming && !s.climbing;
       const evade = s.gait.dodge * (1-this.ads);
       this.bobWeight=damp(this.bobWeight,grounded?smoothstep(0,4,speed)*(1-evade):0,17,dt);
@@ -1191,9 +1222,12 @@ export class PlayerController {
     const cam=this.camera, settings=this.settings.data;
     const follow=settings.reducedMotion ? 0 : clamp(settings.motionIntensity,0,1)*clamp(settings.followSmoothing,0,1);
     if (this.thirdPerson && !s.vehicle && s.state === 'alive' && s.knockdownT<=0 && !this.scoped) {
-      const dist=lerp(clamp(Number(settings.chaseDistance)||3.1,2,5),1.72,this.ads);
+      const working=s.climbing || s.vaulting || !!s.dragging || this.using || this.treatProg>0;
+      this.interactionView=damp(this.interactionView,working?1:0,12,dt);
+      const activity=follow*this.interactionView*(1-this.ads);
+      const dist=lerp(clamp(Number(settings.chaseDistance)||3.1,2,5)+.32*follow*this.sprintView,1.72,this.ads)+.38*activity;
       this.shoulderOffset=follow?damp(this.shoulderOffset,this.shoulder,7/follow,dt):this.shoulder;
-      const side=this.shoulderOffset*lerp(.65,.54,this.ads);
+      const side=this.shoulderOffset*(lerp(.65,.54,this.ads)-.32*activity);
       const yaw=this.yaw+this.freeYaw,pitch=clamp(this.pitch+this.freePitch,-1.5,1.5);
       // Restrict the lag to a short translation, before sweeping the boom.
       // The camera always pulls inward immediately if an obstacle appears.
@@ -1205,8 +1239,12 @@ export class PlayerController {
       }else trail.setScalar(0);
       const x=dist*Math.sin(yaw)*Math.cos(pitch)+side*Math.cos(yaw)+trail.x;
       const z=dist*Math.cos(yaw)*Math.cos(pitch)-side*Math.sin(yaw)+trail.z;
-      const y=lerp(.53,.21,this.ads)-dist*Math.sin(pitch), len=Math.hypot(x,y,z), p=cam.position;
+      const y=lerp(.53,.21,this.ads)+.16*activity-dist*Math.sin(pitch), len=Math.hypot(x,y,z), p=cam.position;
       const free=this.safeBoom(p.x,p.y,p.z,x,y,z);
+      // The return needs a little extra space. Tiny movements at a door
+      // edge should not alternate the body and foreground every frame.
+      this.closeQuarters=free < (this.closeQuarters ? 1.06 : .8);
+      if(this.closeQuarters){this.boom=0;return;}
       const start=Math.max(this.boom,.88);
       this.boom=!follow || free<start ? free : damp(start,free,9/follow,dt);
       if (this.boom>.8) {
@@ -1214,6 +1252,6 @@ export class PlayerController {
         p.x+=x*scale; p.y=Math.max(0.24,p.y+y*scale); p.z+=z*scale;
         s.showBody=true;
       }
-    } else {this.boom=0;this.trail.setScalar(0);}
+    } else {this.boom=this.interactionView=0;this.closeQuarters=false;this.trail.setScalar(0);}
   }
 }

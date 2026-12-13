@@ -1,5 +1,5 @@
 import { campfire } from '../core/Companions';
-import { HuntsUI, huntSeal } from './HuntsUI';
+import { HuntsUI } from './HuntsUI';
 import { WorkshopUI, forgeSeal } from './WorkshopUI';
 import { HuntHUD, huntPin } from './HuntHUD';
 import { FrontierPanel } from './FrontierPanel';
@@ -17,7 +17,7 @@ import { BattlefieldPicker } from './BattlefieldPicker';
 import { WalkingTrail, drawTrail, nextLandmark } from './Trail';
 import { MatchShop } from './MatchShop';
 import { skyfallPreset, dropSizes, checkLayout, fieldModes, fitsMode, railAvailable, selectField, suggestedSettings } from '../core/Battlefields';
-import { IronBrief, ironSizes, ironSeal } from './IronBrief';
+import { IronBrief, ironSizes } from './IronBrief';
 import { ironTarget } from '../sim/Modes';
 import { colossusMode } from '../config';
 import { ironPins } from './IronHUD';
@@ -36,6 +36,11 @@ import * as THREE from 'three/webgpu';
 import './style.css';
 import './mobile.css';
 import './woodland.css';
+import './royal.css';
+import './royalModes.css';
+import './royalMatch.css';
+import { warIcon } from './WarTableIcons';
+import { panelHeading } from './PanelHeading';
 import { ICON, EMBLEM } from './Icons';
 import { VERSION, VERSION_NAME } from '../version';
 import { DRILLS, DRILL_IDS } from '../core/Training';
@@ -136,28 +141,32 @@ const TEMPLATE = `
 <div id="radial"><div class="ring"></div><div id="radItems"></div><div class="ctr" id="radCtr">SQUAD ORDERS</div><div class="cur" id="radCur"></div></div>
 <div id="scoreboard"></div>
 <div id="clickhint">CLICK TO RESUME CONTROL</div>
-<div id="loading" class="screen show"><h1>FRONTLINE</h1><div class="sub">TACTICAL BATTLEFIELD</div><div class="loadbar"><i id="loadBar"></i></div><div id="loadText">Initialising</div></div>
+<div id="loading" class="screen show">
+  <div class="load-crest" aria-hidden="true">${warIcon('laurel')}${EMBLEM}${warIcon('laurel')}</div>
+  <h1>Frontline</h1><div class="sub">Woodland Realms</div>
+  <div class="loadbar"><i id="loadBar"></i></div><div id="loadText" role="status">Initialising</div>
+</div>
 <div id="menu" class="screen"><div class="menu-col">
   <div class="logo">${EMBLEM}<div><h1>FRONTLINE</h1><p>WOODLAND REALMS</p></div></div>
   <button class="mobile-expand ghost" data-act="fullscreen">⛶ Fullscreen</button>
   <nav>
-    <button class="mbtn primary" data-act="play">${ICON.play}<span><b>QUICK PLAY</b><i id="quickSub">Straight into a recommended battle</i></span></button>
+    <button class="mbtn primary" data-act="play">${warIcon('quick')}<span><b>Quick Play</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
-      <button class="mtile" data-act="iron-open">${ironSeal}<span><b>IRON COLOSSUS</b><i>Titan’s Reach · Two modes</i></span></button>
-      <button class="mtile" data-act="frontier-open">${ICON.scenario}<span><b>WILD FRONTIERS</b><i>Resource Wars · Extract cargo</i></span></button>
-      <button class="mtile" data-act="browse">${ICON.catalog}<span><b>BROWSE</b><i>Search and favourites</i></span></button>
-      <button class="mtile" data-act="battle">${ICON.battle}<span><b>CUSTOM BATTLE</b><i>Playlists, maps & rules</i></span></button>
-      <button class="mtile" data-act="ops">${ICON.campaign}<span><b>CAMPAIGNS</b><i>Kingdoms and missions</i></span></button>
-      <button class="mtile" data-act="hunt-open">${huntSeal}<span><b>BEAST HUNTS</b><i>Contracts and crafting</i></span></button>
-      <button class="mtile" data-act="work-open">${forgeSeal}<span><b>CRAFTING</b><i>Materials and workshops</i></span></button>
-      <button class="mtile" data-act="scen">${ICON.scenario}<span><b>SCENARIOS</b><i>Play or share missions</i></span></button>
-      <button class="mtile" data-act="training">${ICON.training}<span><b>TRAINING</b><i>Guided drills, no pressure</i></span></button>
-      <button class="mtile" data-act="editor">${ICON.editor}<span><b>EDITOR</b><i>Build your own battlefield</i></span></button>
-      <button class="mtile" data-act="custom">${ICON.custom}<span><b>CUSTOMIZE</b><i>Uniforms and finishes</i></span></button>
-      <button class="mtile" data-act="stats">${ICON.record}<span><b>SERVICE RECORD</b><i>Rank, medals, challenges</i></span></button>
-      <button class="mtile" data-act="settings">${ICON.settings}<span><b>SETTINGS</b><i>Controls, audio, graphics</i></span></button>
-      <button class="mtile" data-act="howto">${ICON.howto}<span><b>FIELD MANUAL</b><i>Controls and how to play</i></span></button>
-      <button class="mtile" data-act="about">${ICON.about}<span><b>ABOUT &amp; DATA</b><i>Credits, privacy, saves</i></span></button>
+      <button class="mtile" data-act="iron-open">${warIcon('iron')}<span><b>Iron Colossus</b><i>Titan’s Reach · Two modes</i></span></button>
+      <button class="mtile" data-act="frontier-open">${warIcon('frontier')}<span><b>Wild Frontiers</b><i>Resource Wars · Extract cargo</i></span></button>
+      <button class="mtile" data-act="browse">${warIcon('map')}<span><b>Browse</b><i>Search and favourites</i></span></button>
+      <button class="mtile" data-act="battle">${warIcon('custom')}<span><b>Custom Battle</b><i>Playlists, maps & rules</i></span></button>
+      <button class="mtile" data-act="ops">${warIcon('campaign')}<span><b>Campaigns</b><i>Kingdoms and missions</i></span></button>
+      <button class="mtile" data-act="hunt-open">${warIcon('hunts')}<span><b>Beast Hunts</b><i>Contracts and crafting</i></span></button>
+      <button class="mtile" data-act="work-open">${forgeSeal}<span><b>Crafting</b><i>Materials and workshops</i></span></button>
+      <button class="mtile" data-act="scen">${warIcon('missions')}<span><b>Scenarios</b><i>Play or share missions</i></span></button>
+      <button class="mtile" data-act="training">${warIcon('training')}<span><b>Training</b><i>Guided drills, no pressure</i></span></button>
+      <button class="mtile" data-act="editor">${ICON.editor}<span><b>Editor</b><i>Build your own battlefield</i></span></button>
+      <button class="mtile" data-act="custom">${warIcon('customize')}<span><b>Customize</b><i>Uniforms and finishes</i></span></button>
+      <button class="mtile" data-act="stats">${warIcon('trophy')}<span><b>Service Record</b><i>Rank, medals, challenges</i></span></button>
+      <button class="mtile" data-act="settings">${warIcon('settings')}<span><b>Settings</b><i>Controls, audio, graphics</i></span></button>
+      <button class="mtile" data-act="howto">${warIcon('library')}<span><b>Field Manual</b><i>Controls and how to play</i></span></button>
+      <button class="mtile" data-act="about">${warIcon('shield')}<span><b>About &amp; Data</b><i>Credits, privacy, saves</i></span></button>
     </div>
   </nav>
   <div class="menu-notes" id="menuNotes" role="status"></div>
@@ -183,8 +192,16 @@ const TEMPLATE = `
     <button class="ghost wide" data-cmd="tactical">TACTICAL PAUSE</button>
     <div class="lg"><i style="background:#fff"></i>You</div><div class="lg"><i style="background:${COL.squad}"></i>Your squad</div><div class="lg"><i style="background:${COL.friend}"></i>Friendly forces</div><div class="lg"><i style="background:${COL.enemy}"></i>Spotted hostiles</div>
     <p>Click an objective to send your squad there. Friendly objectives are defended, others attacked. Right-click anywhere for more: hold a position, order one fireteam, mark a place or leave a note.</p><p>Mouse wheel zooms, dragging moves the map.</p><p id="mapOrder"></p><p><kbd>M</kbd> or <kbd>ESC</kbd> to close</p></aside></div>
-<div id="pause" class="screen overlay"><div class="panel box"><h2>PAUSED</h2>
-  <button class="btn primary" data-act="resume">RESUME</button><button class="btn" data-act="field-shop">MATCH SHOP</button><button class="btn" data-cmd="tactical">TACTICAL PAUSE</button><button class="btn" data-act="photo">PHOTO MODE</button><button class="btn" data-act="class">CHANGE CLASS</button><button class="btn" data-act="settings">SETTINGS</button><button class="btn" data-act="howto">HOW TO PLAY</button><button class="btn" data-act="quit">QUIT TO MENU</button></div></div>
+<div id="pause" class="screen overlay"><div class="panel box"><h2>Paused</h2>
+  <button class="btn primary" data-act="resume">${warIcon('quick')}Resume</button>
+  <button class="btn" data-act="field-shop">${warIcon('inventory')}Match Shop</button>
+  <button class="btn" data-cmd="tactical">${warIcon('map')}<span>Tactical Pause</span></button>
+  <button class="btn" data-act="photo">${warIcon('camera')}Photo Mode</button>
+  <button class="btn" data-act="class">${warIcon('company')}Change Class</button>
+  <button class="btn" data-act="settings">${warIcon('settings')}Settings</button>
+  <button class="btn" data-act="howto">${warIcon('campaign')}How to Play</button>
+  <button class="btn" data-act="quit">${warIcon('back')}<span>Quit to Menu</span></button>
+</div></div>
 <div id="results" class="screen"></div>
 <div id="modal" class="screen overlay"><div class="panel modal-box" id="modalBox"></div></div>
 `;
@@ -234,7 +251,7 @@ export class UI {
     this.shop=new MatchShop(game);
     if (game.returnsToCamp) {
       this.root.querySelector('[data-act="dep-menu"]')!.textContent = 'WARCAMP';
-      this.root.querySelector('[data-act="quit"]')!.textContent = 'RETURN TO WARCAMP';
+      this.root.querySelector('#pause [data-act="quit"] span')!.textContent = 'Return to Warcamp';
     }
     this.depMap = new MapView($<HTMLCanvasElement>('depMap'), game.mapBase);
     this.bigMap = new MapView($<HTMLCanvasElement>('bigMap'), game.mapBase);
@@ -680,7 +697,7 @@ export class UI {
       $('modal').classList.add('show');
       return;
     }
-    const head = (t: string) => `<h2>${t}<button class="ghost" data-act="close">CLOSE</button></h2>`;
+    const head = (title:string) => panelHeading(kind,title);
     if(kind==='frontier'||kind==='frontierLodge'){
       if(kind==='frontier')this.frontiers.open(g,box);
       else box.innerHTML=this.lodge.render();
@@ -732,7 +749,7 @@ export class UI {
       const button = (key:string, title:string, item = '', on = false) =>
         `<button class="ghost ${on ? 'selected' : ''}" data-act="packed" data-pack="${key}" data-item="${item}">${esc(title)}</button>`;
       const supplies = [['bandage','Bandages'],['smoke','Smoke'],['reserve','Reserve · 10 per pack']] as const;
-      box.innerHTML = '<h2>FIELD PACK<button class="ghost" data-act="pack-back">RETURN</button></h2>' +
+      box.innerHTML = head('Field Pack') +
         `<div class="pack-status" role="status">${esc(this.packNote || (g.touch ? 'Tap View while playing to switch perspectives.' : keyName(d.binds.KeyV ?? 'KeyV')+'  Camera  ·  '+keyName(d.binds.BracketRight ?? 'BracketRight')+'  Shoulder  ·  Backspace  Return'))}</div>
         <div class="pack-grid"><section><h3>Starting slot · next spawn</h3>
         ${p.slots.map((sl,i) => button('slot', (i+1)+'  '+sl.def.name+'  ·  '+sl.ammo+'/'+sl.reserve,String(i),p.preferredSlot===i)).join('')}
@@ -746,12 +763,12 @@ export class UI {
       return;
     }
     if(kind==='highlights'){
-      box.innerHTML=head('MATCH HIGHLIGHTS');
+      box.innerHTML=head('Match Highlights');
       this.highlights.open(box);
       $('modal').classList.add('show');return;
     }
     if(kind==='lists'){
-      box.innerHTML=head('PLAYLISTS');
+      box.innerHTML=head('Playlists');
       playlists(box,r=>{this.closeModal();g.playRotation(r);});
       $('modal').classList.add('show');return;
     }
@@ -768,7 +785,7 @@ export class UI {
     if (kind === 'custom') {
       const c = g.career, L = c.data.look;
       const sw = (cols?: number[]) => (cols ? `<span style="display:inline-flex;margin-right:6px;vertical-align:-1px">${cols.map((x) => `<i style="width:9px;height:9px;background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span>` : '');
-      box.innerHTML = head('CUSTOMIZE') + `<p class="bdesc">Everything here is cosmetic and changes nothing about how the game plays. Your uniform, headgear and pack are worn by you and shown on your squad; shoulder patches always keep the faction colour. Finishes apply from your next deployment.</p>`
+      box.innerHTML = head('Customize') + `<p class="bdesc">Everything here is cosmetic and changes nothing about how the game plays. Your uniform, headgear and pack are worn by you and shown on your squad; shoulder patches always keep the faction colour. Finishes apply from your next deployment.</p>`
         + (Object.keys(COSMETICS) as (keyof typeof COSMETICS)[]).map((slot) => `<h3 style="margin-top:12px">${COSMETICS[slot].title}</h3><div class="medals">${COSMETICS[slot].items.map((it) => {
           const ok = c.unlocked(slot, it.id), on = L[slot] === it.id;
           return `<div class="medal ${ok ? 'got' : ''}" ${ok ? `data-act="look" data-k="${slot}" data-v="${it.id}" style="cursor:pointer;${on ? 'outline:2px solid var(--amber)' : ''}"` : ''}><b>${sw(it.colors)}${it.name}</b><i>${on ? 'Equipped' : ok ? 'Available' : needText(it.need)}</i></div>`;
@@ -778,7 +795,7 @@ export class UI {
     }
     if (kind === 'keys') {
       const b = d.binds;
-      box.innerHTML = head('KEY BINDINGS') + `<p class="bdesc">Click an action, then press the key you want. If the key is already used, the two actions swap. Fire is the left mouse button and aim is the right; controllers use a fixed layout.</p>`
+      box.innerHTML = head('Key Bindings') + `<p class="bdesc">Click an action, then press the key you want. If the key is already used, the two actions swap. Fire is the left mouse button and aim is the right; controllers use a fixed layout.</p>`
         + ACTIONS.map(([id, label]) => `<div class="srow"><label>${label}</label><div class="seg"><button data-act="bind" data-v="${id}" class="${b[id] ? 'on' : ''}">${keyName(b[id] ?? id)}</button></div></div>`).join('')
         + `<div style="display:flex;justify-content:space-between;margin-top:14px"><button class="ghost" data-act="settings">BACK TO SETTINGS</button><button class="ghost" data-act="keysReset">RESET ALL KEYS</button></div>`;
       $('modal').classList.add('show');
@@ -786,13 +803,13 @@ export class UI {
     }
     if (kind === 'settings') {
       const sl = (k: keyof SettingsData, label: string, min: number, max: number, step: number, fmt: (v: number) => string) =>
-        `<div class="srow"><label>${label}</label><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${d[k]}"><output>${fmt(d[k] as number)}</output></div>`;
+        `<div class="srow"><label for="opt-${k}">${label}</label><input id="opt-${k}" type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${d[k]}"><output>${fmt(d[k] as number)}</output></div>`;
       const pct = (v: number) => Math.round(v * 100) + '%';
       const graphicsRow = (label: string, act: string, choices: readonly string[], current: string) =>
         `<div class="srow"><label>${label}</label><div class="seg">${choices.map(v =>
           `<button data-act="${act}" data-v="${v}" aria-pressed="${v === current}" class="${v === current ? 'on' : ''}">${v}</button>`).join('')}</div></div>`;
-      const tog = (k: keyof SettingsData, label: string) => `<div class="srow"><label>${label}</label><div class="seg"><button data-act="tog" data-v="${k}" class="${d[k] ? 'on' : ''}">${d[k] ? 'On' : 'Off'}</button></div></div>`;
-      box.innerHTML = head('SETTINGS') + `<h3>Controls</h3>` + (g.touch ? sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2)) : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2))) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + sl('viewFov', 'First-person equipment FOV', 46, 70, 1, v => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
+      const tog = (k: keyof SettingsData, label: string) => `<div class="srow"><label for="opt-${k}">${label}</label><div class="seg"><button id="opt-${k}" data-act="tog" data-v="${k}" aria-pressed="${!!d[k]}" class="${d[k] ? 'on' : ''}">${d[k] ? 'On' : 'Off'}</button></div></div>`;
+      box.innerHTML = head('Settings') + `<h3>Controls</h3>` + (g.touch ? sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2)) : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2))) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + sl('viewFov', 'First-person equipment FOV', 46, 70, 1, v => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
         + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + (g.touch ? sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)) : '') + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
         + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('music', 'Music', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
         + `<h3 style="margin-top:14px">Graphics</h3><p class="bdesc">${esc(g.compat.summary)}<br>Recommended <b>${g.compat.quality.toUpperCase()}</b> · Active <b>${d.quality.toUpperCase()}</b></p>`
@@ -831,7 +848,7 @@ export class UI {
       });
     } else if (kind === 'training') {
       const tp = g.trainProg, groups = [...new Set(DRILLS.map((d) => d.group))], nx = tp.next();
-      box.innerHTML = head('TRAINING FACILITY')
+      box.innerHTML = head('Training Facility')
         + `<p class="prose">Choose any of the ${DRILLS.length} optional drills. You can leave at any time. ${tp.count} of ${DRILLS.length} completed.</p>`
         + `<div class="btnrow"><button class="btn primary" data-act="drill" data-v="">${tp.count === 0 ? 'START TRAINING' : nx ? 'CONTINUE: ' + nx.title.toUpperCase() : 'ALL DRILLS COMPLETE · REPLAY'}</button><button class="btn" data-act="freeTrain">FREE PRACTICE</button></div>`
         + groups.map((gr) => `<h3>${gr}</h3><div class="drills">${DRILLS.filter((d) => d.group === gr).map((d) => `<button class="card ${tp.done.has(d.id) ? 'ok' : ''}" data-act="drill" data-v="${d.id}"><span class="ico">${tp.done.has(d.id) ? '✓' : DRILL_IDS.indexOf(d.id) + 1}</span><span><b>${d.title}</b><i>${d.offline ? 'Done in the editor: ' + d.steps.filter((st) => tp.seen.has(st.flag)).length + ' of ' + d.steps.length + ' steps' : d.steps.length + ' steps' + (d.cls ? ' · as ' + CLASSES[d.cls].name : '') + (d.map ? ' · ' + (MAPS[d.map]?.name ?? d.map) : '')}</i></span><span class="tag">${tp.done.has(d.id) ? 'Done' : ''}</span></button>`).join('')}</div>`).join('')
@@ -841,7 +858,7 @@ export class UI {
       let saves:ReturnType<typeof listSaves>=[],available=true;
       try {saves=listSaves();}catch{available=false;}
       const total = saves.reduce((a, e) => a + e.bytes, 0), kb = (n: number) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' kB');
-      box.innerHTML = head('ABOUT &amp; DATA')
+      box.innerHTML = head('About &amp; Data')
         + (!available?'<p role="alert">Storage unavailable. Quick Play works, but progress cannot be saved.</p>':total>2*1024*1024?'<p role="alert">Your saves are large. Export a backup before adding more.</p>':'')
         + `<div class="about-id">${EMBLEM}<div><b>FRONTLINE</b><span>Version ${VERSION} · ${VERSION_NAME}</span><span>Renderer: ${g.gr.backend}</span></div></div>`
         + `<p class="prose">A single-player tactical battlefield game that runs entirely in your browser: combined-arms battles against AI across ${MAP_IDS.length} battlefields, with a battlefield editor. This is an alpha: expect rough edges, and expect saves to carry forward where possible.</p>`
@@ -898,7 +915,7 @@ export class UI {
         ...MODE_IDS.map(id=>[MODES[id].name,MODES[id].desc]),
         ...DRILLS.filter(d=>d.group==='Vehicles').map(d=>[d.title,d.brief])
       ];
-      box.innerHTML = head('FIELD MANUAL') + `<div class="keys">${keys.map(([a, b]) => `<div><span>${a}</span><kbd>${b}</kbd></div>`).join('')}</div>
+      box.innerHTML = head('Field Manual') + `<div class="keys">${keys.map(([a, b]) => `<div><span>${a}</span><kbd>${b}</kbd></div>`).join('')}</div>
         ${g.touch ? '<ul class="tips"><li>Keep your left thumb on the stick and use the open space on the right to look around.</li><li>Follow the goal below the timer. Tap the map to see your squad and choose an objective.</li><li>Try Training from the main menu to practice at your own pace.</li></ul>' : `<ul class="tips"><li><b>Capture and Hold:</b> stand inside an objective to capture it. Hold more objectives than the enemy to drain their tickets.</li>
         <li>Every respawn costs your team a ticket. A team at zero tickets loses; when the timer ends the higher count wins.</li>
         <li>When your health reaches zero you are incapacitated. A friendly medic can revive you, saving the ticket.</li>
@@ -946,7 +963,7 @@ export class UI {
         Math.min(10,Math.max(4,Math.round(b.minutes/2)))+' waves':(b.mode==='skirmish'?Math.min(5,b.minutes):b.minutes)+' min';
       const sideCol = (side: number) => this.sidePicker(md, b, fp, side);
       const vsBar = this.matchup(md, b, fp);
-      box.innerHTML = `<h2>CUSTOM BATTLE<button class="ghost" data-act="lists">PLAYLISTS</button><button class="ghost" data-act="close">CLOSE</button></h2>`
+      box.innerHTML = head('Custom Battle')
         + maps + seg('mode', 'Game mode', modes.map(m=>[m, MODES[m].name]))
         + `<p class="bdesc modeHelp">${target?'<b>'+esc(target)+'</b> · ':''}${MODES[b.mode].desc}</p>`
         + this.presetRow(b)
@@ -988,20 +1005,27 @@ export class UI {
       const medals = Object.keys(MEDALS).map((k) => `<div class="medal ${cd.medals[k] ? 'got' : ''}" title="${MEDALS[k].desc}"><b>${MEDALS[k].name}</b><i>${cd.medals[k] ? '× ' + cd.medals[k] : MEDALS[k].desc}</i></div>`).join('');
       const hist = cd.history.length ? `<table class="hist"><tr><th>When</th><th>Battlefield</th><th>Mode</th><th>Result</th><th>Class</th><th>K / D</th><th>Rev</th><th>Cap</th><th>Min</th><th>Score</th><th>XP</th><th>Medals</th></tr>${cd.history.map((h) => `<tr class="${h.result}"><td>${new Date(h.date).toLocaleDateString()}</td><td>${h.map ? esc(g.resolveMap(h.map)?.name ?? 'Custom') : '—'}</td><td>${esc(MODES[h.mode]?.name ?? h.mode)}</td><td>${h.result === 'win' ? 'Victory' : h.result === 'loss' ? 'Defeat' : 'Draw'}</td><td>${CLASSES[h.cls]?.name ?? ''}</td><td>${h.kills} / ${h.deaths}</td><td>${h.revives ?? '—'}</td><td>${h.captures ?? '—'}</td><td>${h.minutes}</td><td>${h.score}</td><td>+${h.xp}</td><td title="${esc(h.medals.map((k) => MEDALS[k]?.name ?? k).join(', '))}">${h.medals.length || ''}</td></tr>`).join('')}</table>` : `<p class="bdesc">No matches recorded yet.</p>`;
       const career = `<div class="rank"><div class="rk-n"><b>${rk.name}</b><i>${cd.xp.toLocaleString()} XP${rk.next ? ` · ${(rk.next - cd.xp).toLocaleString()} to ${rk.nextName}` : ' · highest rank'}</i></div><div class="bar"><i style="width:${Math.round(rk.progress * 100)}%"></i></div><small>Rank ${rk.index + 1} of ${RANKS.length}</small></div>
-        <h3>Class experience</h3><div class="statgrid c4">${CLASS_IDS.map((c) => st((cd.classXp[c] ?? 0).toLocaleString(), CLASSES[c].name)).join('')}</div>
-        <div class="medals">${CLASS_IDS.map((c) => { const ms = masteryOf(cd.classXp[c] ?? 0); return `<div class="medal got"><b>${CLASSES[c].name}: ${ms.name}</b><div class="bar" style="height:3px;background:rgba(255,255,255,.12);margin:4px 0"><i style="display:block;height:100%;background:var(--amber);width:${Math.round(ms.progress * 100)}%"></i></div><i>${ms.next ? `Level ${ms.level} of 5` : 'Highest level'}</i></div>`; }).join('')}</div>
+        <h3>Class experience</h3><div class="class-records">${CLASS_IDS.map(c=>{
+          const xp=cd.classXp[c]??0, ms=masteryOf(xp);
+          return `<div class="class-record">${classPortrait(c)}
+            <div><b>${CLASSES[c].name}</b><span>${xp.toLocaleString()} XP · ${ms.name}</span></div>
+            <small>${ms.next?'Level '+ms.level+' of 5':'Highest level'}</small>
+            <div class="bar"><i style="width:${Math.round(ms.progress*100)}%"></i></div>
+          </div>`;
+        }).join('')}</div>
         <h3>Daily challenges <small style="color:var(--dim);font-weight:400;letter-spacing:0">optional · +${DAILY_XP} XP each · new ones every day</small></h3><div class="medals" style="grid-template-columns:repeat(3,1fr)">${g.career.dailies().map((q) => `<div class="medal ${q.done ? 'got' : ''}" style="opacity:1"><b>${q.text}</b><i>${q.done ? 'Complete' : `${Math.floor(q.prog).toLocaleString()} / ${q.goal.toLocaleString()}`}</i></div>`).join('')}</div>
         <h3>Medals</h3><div class="medals">${medals}</div>
         <h3>Achievements <small style="color:var(--dim);font-weight:400;letter-spacing:0">${Object.keys(cd.achievements).length} of ${Object.keys(ACHIEVEMENTS).length}</small></h3><div class="medals">${Object.keys(ACHIEVEMENTS).map((k) => `<div class="medal ${cd.achievements[k] ? 'got' : ''}"><b>${ACHIEVEMENTS[k].name}</b><i>${cd.achievements[k] ? 'Earned ' + new Date(cd.achievements[k]).toLocaleDateString() : ACHIEVEMENTS[k].desc}</i></div>`).join('')}</div>
         <h3>Faction reputation</h3><div class="statgrid c4">${FACTION_IDS.map(id=>st(cd.totals['rep_'+id]??0,factionName(id))).join('')}</div>
         <h3>Career totals</h3><div class="statgrid c4">${st((cd.totals.built ?? 0), 'Outposts built')}${st((cd.totals.supplies ?? 0).toLocaleString(), 'Supplies delivered')}${st(cd.totals.events ?? 0, 'Optional objectives')}${st(cd.totals.bestKills ?? 0, 'Most kills in a battle')}${st(Math.round(cd.totals.leadership ?? 0).toLocaleString(), 'Leadership')}${st(cd.totals.dailies ?? 0, 'Daily challenges')}${st(Object.keys(cd.totals).filter((k) => k.startsWith('win:')).length, 'Battlefields won on')}${st(Object.keys(cd.totals).filter((k) => k.startsWith('winmode:')).length, 'Modes won')}</div>
         <h3>Recent matches</h3>${hist}<h3>Lifetime</h3>`;
-      box.innerHTML = head('SERVICE RECORD') + career + `<div class="statgrid">${st(s.matches, 'Matches')}${st(s.wins, 'Victories')}${st(s.losses, 'Defeats')}${st(s.kills, 'Kills')}${st(s.deaths, 'Deaths')}${st(kd, 'K / D')}${st(s.revives, 'Revives')}${st(s.captures, 'Captures')}${st(s.bestScore, 'Best score')}</div>
+      box.innerHTML = head('Service Record') + career + `<div class="statgrid">${st(s.matches, 'Matches')}${st(s.wins, 'Victories')}${st(s.losses, 'Defeats')}${st(s.kills, 'Kills')}${st(s.deaths, 'Deaths')}${st(kd, 'K / D')}${st(s.revives, 'Revives')}${st(s.captures, 'Captures')}${st(s.bestScore, 'Best score')}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span style="color:var(--dim);font-size:12px">Time in the field: ${Math.floor(s.playSeconds / 60)} min · stored locally in this browser</span><button class="ghost" data-act="resetCareer">RESET RECORD</button></div>`;
+      fillPortraits(box);
     } else if (kind === 'squads') {
       this.command.renderManage();
     } else if (kind === 'class') {
-      box.innerHTML = head('CHANGE CLASS') + `<p style="color:var(--dim);font-size:12.5px;margin-bottom:8px">Applies the next time you deploy.</p>` + this.classCards() + `<div id="classInfo2" style="font-size:12.5px;color:var(--dim);margin-top:8px">${classMovement(g.choice.cls)}${esc(CLASSES[g.choice.cls].desc)}</div>`;
+      box.innerHTML = head('Change Class') + `<p style="color:var(--dim);font-size:12.5px;margin-bottom:8px">Applies the next time you deploy.</p>` + this.classCards() + `<div id="classInfo2" style="font-size:12.5px;color:var(--dim);margin-top:8px">${classMovement(g.choice.cls)}${esc(CLASSES[g.choice.cls].desc)}</div>`;
       if(!g.match?.opts.training&&!g.testing)box.innerHTML+='<button class="btn" data-act="kits">Kit · '+savedKit(g.choice.cls).title+'</button>';
       fillPortraits(box);
     }
@@ -1084,7 +1108,8 @@ export class UI {
     for (const s of m.teams[pt]) { const el = document.createElement('div'); el.className = 'mk s'; el.textContent = s.name; mk.appendChild(el); this.solMarks.set(s, el); }
     for (const btn of document.querySelectorAll<HTMLElement>('[data-cmd="tactical"]')) {
       btn.classList.toggle('hidden', m.opts.training || btn.id === 'depPlan');
-      btn.textContent = 'TACTICAL PAUSE' + (m.battle.switching === 'off' ? '' : ' · SWITCH');
+      const label = btn.querySelector('span') ?? btn;
+      label.textContent = 'Tactical Pause' + (m.battle.switching === 'off' ? '' : ' · Switch');
     }
     m.ev.on('control', () => {
       this.hitT = this.vig = this.slow = this.noteT = 0;
@@ -1209,7 +1234,7 @@ export class UI {
     this.noteT = 0; $('note').style.opacity = '0'; $('note').style.top = '';
     this.openModal('howto');
     const row = (k: string, v: string | number) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`;
-    $('modalBox').innerHTML = `<h2>BENCHMARK RESULT<button class="ghost" data-act="close">CLOSE</button></h2><table class="hist bench">`
+    $('modalBox').innerHTML = `${panelHeading('stats','Benchmark Result')}<table class="hist bench">`
       + row('Scenario', `${esc(r.map)} · ${r.teamSize} v ${r.teamSize} · ${r.frames} frames · seeded`)
       + row('Renderer', `${r.backend} · ${r.resolution} · ${r.quality} quality`)
       + (r.visible ? row('Frame rate', `${r.fps.avg} FPS average · ${r.fps.low1} FPS 1% low · ${r.fps.min} FPS minimum`) + row('Frame time', `${r.frameMs.avg} ms average · ${r.frameMs.p95} ms p95 · ${r.frameMs.p99} ms p99 · ${r.frameMs.max} ms worst`)
@@ -1235,7 +1260,7 @@ export class UI {
       const c = compareRun(r, base);
       return `<tr><td>${esc(r.map)}</td><td>${r.teamSize} v ${r.teamSize}</td><td><b>${r.visible ? r.fps.avg : '—'}</b>${d(c?.fps, true)}</td><td>${r.visible ? r.fps.low1 : '—'}</td><td>${r.cpuMs.avg}${d(c?.cpu, false)}</td><td>${r.gpu ? r.gpu.avg : '—'}</td><td>${r.aiMs.avg}</td><td>${r.animMs.avg}</td><td>${r.drawCalls.avg}${d(c?.calls, false)}</td><td>${Math.round(r.triangles.avg / 1000)}k</td><td>${r.stalls.over50}</td><td>${r.heapMb ?? '—'}</td><td>${r.loadMs}</td></tr>`;
     }).join('');
-    $('modalBox').innerHTML = `<h2>BENCHMARK SUITE<button class="ghost" data-act="close">CLOSE</button></h2>
+    $('modalBox').innerHTML = `${panelHeading('stats','Benchmark Suite')}
       <p class="bdesc">${esc(su.backend)} · ${esc(su.resolution)} · ${esc(su.quality)} quality · version ${esc(su.version)} · start-up ${su.bootMs} ms${base ? ` · compared with the run of ${esc(base.when.slice(0, 16).replace('T', ' '))}` : ' · no earlier run to compare with yet'}</p>
       ${valid ? '' : '<p class="bdesc" style="color:var(--amber)">Frame rates are blank where the tab was hidden or throttled. CPU, draw-call and memory figures are still valid.</p>'}
       <div style="overflow:auto"><table class="hist bench suite"><tr><th>Map</th><th>Size</th><th>FPS avg</th><th>1% low</th><th>CPU ms</th><th>GPU ms</th><th>AI ms</th><th>Anim ms</th><th>Draws</th><th>Tris</th><th>Stalls</th><th>Heap MB</th><th>Load ms</th></tr>${rows}</table></div>
@@ -1292,7 +1317,7 @@ export class UI {
       const rk = earned.rank;
       xpHtml = `<div class="xp">${earned.promoted ? `<div class="promo">PROMOTED TO ${rk.name.toUpperCase()}</div>` : ''}<div class="xp-row"><b>+${earned.xp.toLocaleString()} XP</b><span>${rk.name}${rk.nextName ? ' → ' + rk.nextName : ''}</span></div><div class="bar"><i style="width:${Math.round(rk.progress * 100)}%"></i></div>${earned.medals.length ? `<div class="medals">${earned.medals.map((k) => `<div class="medal got"><b>${MEDALS[k].name}</b><i>${MEDALS[k].desc}</i></div>`).join('')}</div>` : ''}${earned.achievements.length || earned.dailyDone.length ? `<div class="medals">${earned.achievements.map((k) => `<div class="medal got"><b>ACHIEVEMENT · ${ACHIEVEMENTS[k].name}</b><i>${ACHIEVEMENTS[k].desc}</i></div>`).join('')}${earned.dailyDone.map((t) => `<div class="medal got"><b>DAILY CHALLENGE</b><i>${t} · +${DAILY_XP} XP</i></div>`).join('')}</div>` : ''}</div>`;
     }
-    el.innerHTML = `<h1>${draw ? 'DRAW' : win ? 'VICTORY' : 'DEFEAT'}</h1><div class="sub">${reason.toUpperCase()} · ${TEAMS[pt].short} ${Math.ceil(m.tickets[pt])} — ${Math.ceil(m.tickets[1 - pt])} ${TEAMS[1 - pt].short} · ${fmtTime(m.time)}</div>
+    el.innerHTML = `<h1>${warIcon('laurel')}${draw ? 'Draw' : win ? 'Victory' : 'Defeat'}${warIcon('laurel')}</h1><div class="sub">${reason.toUpperCase()} · ${TEAMS[pt].short} ${Math.ceil(m.tickets[pt])} — ${Math.ceil(m.tickets[1 - pt])} ${TEAMS[1 - pt].short} · ${fmtTime(m.time)}</div>
       <div class="statgrid c8">${st(Math.round(p.score), 'Score')}${st(p.kills, 'Kills')}${st(p.deaths, 'Deaths')}${st(kd, 'K / D')}${st(p.revives, 'Revives')}${st(p.captures, 'Captures')}${st(Math.round(p.leadership), 'Leadership')}${st(Math.round(p.logistics), 'Supplies')}</div>${xpHtml}
       ${campfire(m)?'<div class="xp">'+esc(campfire(m))+'</div>':''}
       <div class="replayActions">

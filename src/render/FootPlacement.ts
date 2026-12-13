@@ -24,6 +24,10 @@ class Support {
   previousPhase = -1;
   toeOff = 0;
   nextHeight = 0;
+  floorY = 0;
+  treadShift = 0;
+  riserTime = 0;
+  breadth = .12;
 
   release() {
     this.planted = false;
@@ -67,6 +71,7 @@ class Support {
   /** Central contact plus toe, heel and lateral probes. A height
    * discontinuity implies a riser between two level surfaces. */
   sample(input: RigInput, y: number, touchdown = false) {
+    this.treadShift=0;
     if (input.platform) {
       this.normal.copy(up);
       this.world.y = input.platform.y;
@@ -74,6 +79,7 @@ class Support {
     }
     const { x, z } = this.world, ground = input.ground;
     const h = floor(ground(x, z, y), y);
+    this.floorY=h;
     this.normal.copy(up);
     this.world.y = h;
     if (input.medium) return;
@@ -84,11 +90,43 @@ class Support {
     const left = floor(ground(x-.078*c, z+.078*s, y), h);
     const outer = floor(ground(x+.078*c, z-.078*s, y), h);
     const dx = (left - outer) / .156, dz = (toe - heel) / .34;
+    const edge=Math.abs(toe-heel)>.16 || Math.abs(left-outer)>.16;
+    if (this.riserTime>0 || edge || Math.abs(h-y)>.28) {
+      // A turned boot can meet a riser at a corner before the toe probe.
+      // Probe the projected width of the sole, then move an uncommitted
+      // landing across the edge, independent of the character's heading.
+      const cx=x-.05*s, cz=z-.05*c;
+      const rx=Math.min(.184,.17*Math.abs(s)+this.breadth*Math.abs(c));
+      const rz=Math.min(.184,.17*Math.abs(c)+this.breadth*Math.abs(s));
+      const a=floor(ground(cx-rx,cz,y),h), b=floor(ground(cx+rx,cz,y),h);
+      const d=floor(ground(cx,cz-rz,y),h), e=floor(ground(cx,cz+rz,y),h);
+      if (Math.max(Math.abs(b-a),Math.abs(e-d))>.28 && (Math.abs(a+b-2*h)>.14 || Math.abs(d+e-2*h)>.14)) {
+        if (touchdown) {
+          const rise=Math.hypot(b-a,e-d);
+          const ux=(b-a)/rise, uz=(e-d)/rise;
+          const r=Math.min(.184,.17*Math.abs(ux*s+uz*c)+this.breadth*Math.abs(ux*c-uz*s));
+          let lo=-r,hi=r;
+          const bottom=ground(cx-r*ux,cz-r*uz,y);
+          for(let n=0;n<5;n++){
+            const m=(lo+hi)*.5;
+            if(Math.abs(ground(cx+m*ux,cz+m*uz,y)-bottom)<.08)lo=m;
+            else hi=m;
+          }
+          const shift=Math.abs(lo)<Math.abs(hi)?lo-r-.005:hi+r+.005;
+          this.world.x+=shift*ux;
+          this.world.z+=shift*uz;
+          this.sample(input,y);
+          this.treadShift=Math.abs(shift);
+          return;
+        }
+        this.world.y=Math.max(h,a,b,d,e,toe,heel,left,outer);
+        return;
+      }
+    }
     if (dx*dx + dz*dz > .85 || Math.abs(toe - .225*dz - h) > .025 ||
         Math.abs((left+outer)*.5 - h) > .036) {
       if (touchdown && Math.abs(toe-heel) > .16) {
-        // A toe hovering over the next riser is a poor place to put any
-        // weight. Bias the landing onto the adjacent tread when possible.
+        // Bias the landing onto the adjacent tread when possible.
         let back = -.115, front = .225;
         for (let n=0; n<4; n++) {
           const mid = (back+front)*.5;
@@ -99,6 +137,7 @@ class Support {
         this.world.x-=shift*s;
         this.world.z-=shift*c;
         this.sample(input,y);
+        this.treadShift=Math.abs(shift);
         return;
       }
       this.world.y = Math.max(h, toe, heel, left, outer);
@@ -164,6 +203,9 @@ export class FootPlacement {
   private lastDirX = 0;
   private lastDirZ = 0;
   private turnStep = -1;
+  private catchStep = -1;
+  private lastSpeed = 0;
+  private transfer = 0;
   private reversing = false;
   private turning = false;
   private dodgeLead = 0;
@@ -208,6 +250,9 @@ export class FootPlacement {
   reset() {
     this.valid = false;
     this.dodgeLead = 0;
+    this.lastSpeed = 0;
+    this.transfer = 0;
+    this.catchStep = -1;
     for (const foot of this.support) {
       foot.planted = false;
       foot.rotation.identity();
@@ -280,11 +325,19 @@ export class FootPlacement {
     // Rebuild deck contacts from the rider's local stance as the ship moves.
     const reset = input.onDeck || !this.valid || teleported || t-this.time > .22 || t < this.time;
     const touchdown = !this.valid && !teleported && g.landingTime===0;
-    const moving = g.active && g.rate>0;
+    // Once only centimetres of braking travel remain a distance-driven
+    // swing can take hundreds of milliseconds to finish. Transfer to the
+    // timed stop while the root decelerates, keeping the loaded heel fixed.
+    const slowing = this.lastSpeed-g.speed > .35*dt;
+    const stopping = slowing && ((g.speed<2.4 && g.brake>.28) || (!this.moving && g.speed<.45));
+    const moving = g.active && g.rate>0 && !stopping;
+    this.lastSpeed=g.speed;
     const yaw = s.yaw, c = Math.cos(yaw), sn = Math.sin(yaw);
     if (reset) {
       this.facing = yaw;
       this.turnStep = -1;
+      this.catchStep = -1;
+      this.transfer = 0;
       this.turning = false;
     }
     this.valid = true;
@@ -292,6 +345,10 @@ export class FootPlacement {
     const radius = Math.min(.50,.56*legLength);
     // Gait suppresses stride events on the last burst frame. Continue the
     // catch for that frame instead of starting an idle step during a sprint.
+    if(g.mode==='dodge' || g.mode==='slide') {
+      this.transfer=0;
+      this.catchStep=-1;
+    }
     if (g.mode==='dodge' || (this.dodgeLead && !moving && g.speed>.45 && !reset)) {
       this.bound(s,input,feet,width,reset,radius);
       if(g.mode!=='dodge')this.dodgeLead=0;
@@ -322,7 +379,7 @@ export class FootPlacement {
     if (moving) {
       // Face diagonally into lateral travel while keeping the chest on aim.
       // Hysteresis prevents swapping lead legs at the pure strafe boundary.
-      if (Math.abs(g.forward) > .32) this.reversing = g.forward < 0;
+      if (reset || !this.moving || Math.abs(g.forward) > .32) this.reversing = g.forward < -.15;
       const bias = Math.atan2(g.lateral, Math.abs(g.forward)) * (this.reversing ? .65 : -.65);
       this.facing = dampAngle(this.facing, yaw+bias, 16, dt);
       this.turnStep = -1;
@@ -339,20 +396,47 @@ export class FootPlacement {
     const preview = !g.active && input.move > .05;
     const locomotion = moving || preview;
     const duration = preview ? .5 : g.stance;
+    const walking = moving && duration>=.5;
+    const [left,right]=this.support;
+    const holdSingle=walking && !reset && left.planted!==right.planted;
     const stride = preview ? 1.2 + sprint*.58 : g.stride;
     const swing = (moving ? smoothstep(.05, 1.7, g.speed) : input.move);
     const lift = (.087 + .046 * smoothstep(1.8, 4.7, g.speed) + sprint*.079) *
       (.65 + .35*swing) * Math.sqrt(spring) * (1-.28*kneel);
     const rest = locomotion ? 0 : stagger * (1-kneel);
-    const span = width + rest + kneel*.043 + (moving ? Math.abs(g.lateral)*.039 : 0);
+    const base = width + rest + kneel*.043 + (moving ? Math.abs(g.lateral)*.039 : 0);
     const fx = preview ? -sn : g.vx / Math.max(.045,g.speed);
     const fz = preview ? -c : g.vz / Math.max(.045,g.speed);
+    // A leading foot travels inward in pelvis space throughout support.
+    // Leave enough lateral clearance for the *end* of that support, too.
+    // Otherwise short, narrow rigs lift early and float on every side step.
+    const crossing = moving ? (fx*cs-fz*ss)*duration*stride*.5 : 0;
     const redirect = moving && this.moving && !reset && fx*this.lastDirX + fz*this.lastDirZ < .72;
     const maxStep = reset || g.stairs>0 || preview ? Infinity : Math.max(6.3,1.32*g.speed)*dt;
     this.lastDirX = fx;
     this.lastDirZ = fz;
+    if (!locomotion && !reset && this.moving) {
+      // Select support before visiting either leg. Otherwise the first
+      // foot can lift for a corrective step while the other is in flight.
+      this.turnStep=-1;
+      for(let i=0;i<2;i++) if(!this.support[i].planted) {
+        this.support[i].release();
+        this.turnStep=i;
+      }
+      if (!left.planted && !right.planted) {
+        // Braking in the flight interval of a run. Bring the lower foot
+        // down close to its current location, then settle the other leg.
+        if(this.catchStep<0)this.catchStep=left.world.y<right.world.y?0:1;
+        this.turnStep=1-this.catchStep;
+      }
+    }
     for (let i = 0; i < 2; i++) {
       const foot = this.support[i], side = i ? 1 : -1;
+      // Keep corner probes active during the first step before the root
+      // crosses the riser, then return to the normal five probes.
+      foot.riserTime=reset?0:g.stairs>0 || foot.treadShift>0?.28:Math.max(0,foot.riserTime-dt);
+      foot.breadth=clamp(width-.01,.1,.147);
+      const span=base+clamp(.078+side*crossing-base,0,.108);
       const lane = side * span;
       const bias = .017 + side*(rest*1.22 + kneel*(locomotion ? .06 : .209));
       const x = s.pos.x + cs*lane + ss*bias, z = s.pos.z - ss*lane + cs*bias;
@@ -363,33 +447,42 @@ export class FootPlacement {
         const dx = x-foot.world.x, dz = z-foot.world.z;
         if (reset) {
           foot.world.set(x,y,z);
+          if(touchdown) {
+            // Keep the last airborne reach when braking to a standstill in
+            // the air. Any remaining stagger settles via the idle steps.
+            const f=feet[i];
+            foot.world.set(s.pos.x+c*f.x+sn*f.z,y,s.pos.z-sn*f.x+c*f.z);
+            foot.constrain(x,z,cs,ss,lane,radius);
+          }
           foot.yaw = heading;
           if (input.onDeck) foot.normal.copy(up);
-          else foot.sample(input, y);
+          else foot.sample(input, y,true);
           foot.planted = true;
         } else {
           // Finish the airborne foot first. A trailing boot may need a
           // second, smaller catch-up step; never interpolate a planted boot.
-          if (this.moving && !foot.planted) {
-            foot.release();
-            this.turnStep = i;
-          }
-          if (this.turnStep < 0 && (dx*dx+dz*dz > .0049 || Math.abs(angleDiff(foot.yaw,heading)) > .34)) {
+          const lost=foot.planted && !input.platform &&
+            Math.abs(floor(input.ground(foot.world.x,foot.world.z,y),y)-foot.floorY)>.065;
+          const tolerance=Math.max(.07,foot.treadShift+.01);
+          if (this.turnStep < 0 && (lost || dx*dx+dz*dz > tolerance*tolerance || Math.abs(angleDiff(foot.yaw,heading)) > .34)) {
             this.turnStep = i;
             foot.release();
           }
           if (i === this.turnStep || !foot.planted) {
+            const catchNow=this.catchStep===i;
             foot.world.set(x,y,z);
+            if(catchNow) {
+              foot.world.lerp(foot.from,.67);
+              foot.constrain(x,z,cs,ss,lane,.75*radius);
+            }
             foot.yaw = heading;
             const u = Math.min(1, foot.progress + dt * (this.turning ? 8.4 : 6.75));
-            foot.swing(u, .05, .23, input, y);
+            foot.swing(u, catchNow?0:.05, catchNow?0:.23, input, y);
             if (u >= 1) {
+              foot.sample(input,y,true);
               foot.planted = true;
               if (this.turnStep === i) this.turnStep = -1;
             }
-          } else if (!input.platform && Math.abs(input.ground(foot.world.x,foot.world.z,y)-foot.world.y) > .065) {
-            // A prop or a floor may have disappeared while standing still.
-            foot.sample(input,y);
           }
         }
       } else {
@@ -397,7 +490,7 @@ export class FootPlacement {
         const px=s.pos.x+c*prior.x+sn*prior.z,pz=s.pos.z-sn*prior.x+c*prior.z;
         const phase = (s.walkPhase / TAU + (i ? 0 : .5)) % 1;
         const landed = phase < foot.previousPhase;
-        const contact = phase < duration && (preview || reset || foot.planted || landed);
+        const contact = (holdSingle && foot.planted) || (phase < duration && (preview || reset || foot.planted || landed));
         // At touchdown the ankle leads the root by half the support
         // distance. Remove any distance already travelled into that phase.
         const offset = (.5*duration - phase) * stride;
@@ -441,7 +534,8 @@ export class FootPlacement {
         if (!contact || trailing) {
           if (foot.planted || redirect || (!this.moving && !reset && !preview)) {
             foot.release();
-            foot.toeOff = this.moving && !trailing && !redirect ? Math.min(duration, phase) : phase;
+            foot.toeOff = this.moving && !trailing && !redirect ?
+              clamp(duration,phase-g.rate*dt,phase) : phase;
           }
           foot.world.set(x+fx*(offset+stride),y,z+fz*(offset+stride));
           foot.yaw = heading;
@@ -456,6 +550,29 @@ export class FootPlacement {
         foot.previousPhase = phase;
       }
       foot.local(s,feet[i], c, sn);
+    }
+    // A tight curve or reversal can bring a supporting ankle to its
+    // anatomical limit before the next beat. Land the other foot early
+    // instead of suspending both feet until the distance clock catches up.
+    if((walking || !locomotion) && !left.planted && !right.planted) {
+      if(this.catchStep<0) {
+        const advance=(right.world.x-left.world.x)*fx+(right.world.z-left.world.z)*fz;
+        this.catchStep=advance*.5>right.world.y-left.world.y?1:0;
+      }
+      const foot=this.support[this.catchStep], height=foot.world.y;
+      // A long frame must still show a release between separate locks.
+      this.transfer+=Math.min(dt,.05);
+      const weight=smoothstep(0,.062,this.transfer);
+      foot.sample(input,s.pos.y,weight===1);
+      foot.world.y+=Math.max(0,height-foot.world.y)*(1-weight);
+      foot.lift*=1-weight;
+      foot.planted=weight===1;
+      foot.local(s,feet[this.catchStep],c,sn);
+      if(!locomotion)this.turnStep=1-this.catchStep;
+    }
+    if ((!walking && locomotion) || left.planted || right.planted) {
+      this.transfer=0;
+      this.catchStep=-1;
     }
     this.moving = moving;
   }

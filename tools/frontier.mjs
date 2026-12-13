@@ -91,7 +91,7 @@ try{
   await page.waitForFunction(()=>window.__game?.camp&&__game.state==='menu'&&__game.bootMs>0);
   console.log(await page.evaluate(()=>[__game.gr.backend,__game.gr.gpuName]));
   await snap('warcamp');
-  await click('#wc-frontier');
+  await click('[data-camp="modal:frontier"]');
   await snap('mission');
   await click('[data-act="frontier-threat"][data-v="0"]');
   // Repeat the same encounter layout on both backends.
@@ -174,7 +174,7 @@ try{
   await page.evaluate(()=>__game.quit());
   assert.equal(await page.locator('#wfHud').count(),0);
   if(arg('tour')){
-    await click('#wc-frontier');
+    await click('[data-camp="modal:frontier"]');
     const field=page.locator('[data-wild="mode"]');
     const modes=await field.locator('option').evaluateAll(opts=>opts.map(o=>o.value));
     assert.equal(modes.length,12);

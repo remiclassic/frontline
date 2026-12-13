@@ -65,7 +65,7 @@ function lichen(a:GeoAcc,x:number,y:number,z:number,k:number,s:number) {
   thorn(a,[x+s*.37*k,y,z],[x+s*1.12*k,y-.83*k,z-.21*k],.21*k,0x717d27,false,.64);
 }
 
-export function beastTorso(a:GeoAcc,id:BeastId) {
+export function beastTorso(a:GeoAcc,id:BeastId,smoothBack=false) {
   if (id==='stonemaw') {
     crag(a,0,-1,0,1.77,1.46,1.44,basalt);
     crag(a,0,.5,.18,2.43,2.05,1.54,basalt,5);
@@ -101,6 +101,7 @@ export function beastTorso(a:GeoAcc,id:BeastId) {
     trunk(a,[[-2.54,.94,1,1.11,1.44],[-1.37,.55,1.65,1.63,1.87],[0,.49,1.3,1.42,1.55],
       [1.11,.39,1,1.23,1.04],[2.36,.35,1.28,1.4,1.46],[3.04,.33,.81,.89,.95]],
       (p,n)=>n.y<-.28 ? snow : p.y>.55 ? 0x768cb4 : 0xabbae0);
+    if(smoothBack)return;
     for(let i=0;i<5;i++){
       const z=i*.87-1.85, y=1.79-.13*i, k=1.09-.105*i;
       thorn(a,[0,y,z],[0,y+1.7*k,z+1.38*k],.64*k,i%2 ? 0x86dfff:ice,true);

@@ -87,6 +87,24 @@ export class Soldier {
   stabT = -99;
 
   lastShotT = -99;
+  // Presentation events use simulation time, including during culling and replay.
+  throwAt = -99;
+  inspectAt = -99;
+  aimWeight = 0;
+  impactAt = -99;
+  impactX = 0;
+  impactZ = 0;
+  blast = false;
+
+  impact(time:number, x:number, z:number, amount:number, blast=false) {
+    const dx=this.pos.x-x, dz=this.pos.z-z;
+    const strength=Math.min(1,Math.max(0,amount)/(blast?75:55));
+    const length=Math.hypot(dx,dz);
+    this.impactAt=time;
+    this.impactX=strength*(length>.001?dx/length:Math.sin(this.yaw));
+    this.impactZ=strength*(length>.001?dz/length:Math.cos(this.yaw));
+    this.blast=blast;
+  }
   lastHurtT = -99;
   hurtX = 0;
   hurtZ = 0;

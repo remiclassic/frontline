@@ -1,14 +1,11 @@
 /* Lodge panels share the game's modal, focus handling and scroll container. */
 #ui #modalBox[data-page=hunts], #ui #results.huntResults .huntBook {
   display:block; width:min(94vw,1040px); max-height:94dvh; height:auto; padding:0; overflow:auto;
-  color:#faeedb; background:radial-gradient(ellipse at top left,#40372c66,transparent 64%),linear-gradient(127deg,#242723,#181d1e);
-  border:1px solid #c19a5c; border-radius:6px;
-  box-shadow:0 24px 100px #0b0a09ba,inset 0 0 0 4px #191b18,inset 0 0 0 5px #efcb723d;
-  scrollbar-width:thin; scrollbar-color:#936f44 #151915;
+  overscroll-behavior:contain;
 }
 #ui .huntBook {
-  --line:#d5af7542; --gold:#f3ca82; --subtle:#c7beac;
-  padding:clamp(18px,3vw,34px); font:15px/1.38 "Segoe UI",sans-serif; letter-spacing:0;
+  --subtle:#d4cbbb;
+  padding:clamp(18px,3vw,34px); font:15px/1.38 var(--font); letter-spacing:0;
 }
 #ui #results.huntResults {justify-content:center; padding:0}
 #ui #results.huntResults .huntBook {width:min(92vw,800px);padding:26px 30px}
@@ -16,57 +13,57 @@
   display:flex;align-items:center;gap:12px;
 }
 .huntBook header>svg {height:58px;width:auto;filter:drop-shadow(1px 3px 2px #0a090891)}
-#ui .huntBook h2 {display:block;font:700 clamp(25px,3.1vw,39px)/1.17 Georgia,serif;color:#ffebcb;letter-spacing:.01em;margin:2px 0 0}
+#ui .huntBook h2 {display:block;font:700 clamp(25px,3.1vw,39px)/1.17 var(--royal-heading);margin:2px 0 0}
 .huntBook small {
-  display:block;color:var(--gold);font:700 11px/1.4 "Segoe UI",sans-serif;
+  display:block;color:var(--gold);font:700 11px/1.4 var(--font);
   letter-spacing:.16em;text-transform:uppercase;
 }
 .huntRank {margin-left:auto;min-width:180px}
-.huntRank>div {justify-content:space-between;font:700 17px/1.6 Georgia,serif}
-.huntRank>div span {color:#d4cbbc;font:600 12px/1.3 "Segoe UI",sans-serif}
+.huntRank>div {justify-content:space-between;font:700 17px/1.6 var(--royal-heading)}
+.huntRank>div span {color:#d4cbbc;font:600 12px/1.3 var(--font)}
 .huntLine {background:#101417;border-radius:1px;margin:5px 0 0;height:5px}
 .huntLine i {display:block;height:100%;background:linear-gradient(90deg,#b07339,#f8d895)}
-.huntBook button {color:var(--subtle);font:600 14px/1.3 "Segoe UI",sans-serif;letter-spacing:.025em;padding:10px 15px}
+.huntBook button {color:var(--subtle);font:600 14px/1.3 var(--font);letter-spacing:.025em;padding:10px 15px}
 .huntBook button:hover:not(:disabled) {color:#fff3d7;background-color:#edc06a12}
-.huntBook .huntClose {margin-left:10px; font-size:24px; padding:3px 10px;border:1px solid var(--line);border-radius:50%}
-.huntBook nav {flex-direction:row;margin:20px 0 18px; border-block:1px solid var(--line);gap:6px}
-.huntBook nav button {border-block:2px solid transparent}
-.huntBook nav button[aria-pressed=true] {border-bottom-color:var(--gold);background:linear-gradient(transparent,#cca95118);color:var(--gold)}
+.huntBook .huntClose {margin-left:10px; font-size:24px; padding:3px 10px;}
+.huntBook nav {flex-direction:row;margin:20px 0 18px;flex-wrap:wrap}
+.huntBook nav button {white-space:nowrap}
+.huntBook nav button[aria-pressed=true] {font-weight:700}
 .huntBook .huntVisit {margin-left:auto;padding-right:0}
 .huntCards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(7px,1.4vw,16px)}
 .huntBook .huntCards button {
   width:100%; padding:0; position:relative; isolation:isolate; aspect-ratio:1.55; overflow:hidden;
-  text-align:left; border-radius:4px; border:1px solid #947448; background:#131915;
+  text-align:left; border-radius:10px; border:1px solid #786752; background:#10141b; box-shadow:0 3px 6px #0009;
 }
 .huntArt {display:block;height:100%;width:100%;pointer-events:none}
-.huntCards button:after {content:"";position:absolute;inset:0;background:linear-gradient(0deg,#121312 0%,#0d1012b3 19%,transparent 49%)}
-.huntBook .huntCards button[aria-pressed=true] {border-color:#ffdf99; box-shadow:0 0 0 2px #d2a666}
+.huntCards button:after {content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0a0e16 0%,#0b0e14bd 22%,transparent 57%)}
+.huntBook .huntCards button[aria-pressed=true] {border-color:#ffe598; box-shadow:var(--royal-glow)}
 .huntCards button[aria-pressed=false] .huntArt {filter:brightness(.8) saturate(.77)}
 .huntCards button:hover .huntArt {filter:brightness(1.08)}
 .huntTier {position:absolute;top:0;left:13px;padding:5px 5px 14px;color:#ffe2a6;min-width:32px;text-align:center;
-  font:700 16px Georgia,serif;background:#682e26;clip-path:polygon(0 0,100% 0,100% 100%,50% 81%,0 100%);border-inline:1px solid #d3a363}
+  font:700 16px var(--royal-heading);background:#682e26;clip-path:polygon(0 0,100% 0,100% 100%,50% 81%,0 100%);border-inline:1px solid #d3a363}
 .huntCaption {position:absolute;z-index:1;bottom:8%;left:6%;right:5%;line-height:1.45;color:#e6d5b9;text-shadow:0 2px 3px #181713}
-.huntCaption b {display:block;color:#fff1d7;font:700 clamp(20px,2.35vw,31px)/1.2 Georgia,serif}
+.huntCaption b {display:block;color:#fff1d7;font:700 clamp(20px,2.35vw,31px)/1.2 var(--royal-heading)}
 .huntCaption span {font-size:12px;letter-spacing:.04em}
 .huntBook section {display:grid;grid-template-columns:1.35fr 1fr;gap:5%;margin-top:23px;align-items:center}
 .huntBook section>div+div {border-left:1px solid var(--line);padding-left:7%}
-.huntBook section strong {display:block;font:700 23px/1.32 Georgia,serif;color:#ffebcb;margin-top:3px}
-.huntBook section strong span {display:inline-block;margin-left:8px;font:600 13px/1.4 "Segoe UI",sans-serif;color:var(--subtle)}
+.huntBook section strong {display:block;font:700 23px/1.32 var(--royal-heading);color:#ffebcb;margin-top:3px}
+.huntBook section strong span {display:inline-block;margin-left:8px;font:600 13px/1.4 var(--font);color:var(--subtle)}
 #ui .huntBook p {margin:7px 0 0;font-size:14px;color:#e0dacc;line-height:1.45;letter-spacing:0}
-#ui .huntBook p.huntAdvice {color:#e4c897;font:italic 15px/1.42 Georgia,serif}
+#ui .huntBook p.huntAdvice {color:#e4c897;font:italic 15px/1.42 var(--royal-heading)}
 #ui .huntBook p.huntFine {color:var(--subtle);font-size:12px}
 .huntBook .huntItems,.huntParts {flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:10px 0}
 .huntBook .huntItems>span {gap:5px}
 .huntItems b,.huntParts .done,.huntNotice {color:var(--gold)}
 .huntPreview .huntCloth {flex:none;height:auto;width:25%;filter:drop-shadow(0 4px 6px #0b0b0bcc)}
 .huntBook button.huntLead {
-  border-radius:3px; border:1px solid #ffdca2; color:#291d0f; background:linear-gradient(168deg,#ffe3a8,#d29952);
-  font-weight:750;text-transform:uppercase;font-size:13px;letter-spacing:.105em;padding:13px 20px;
+  border-radius:6px; border:1px solid var(--line);
+  font:700 17px/1.15 var(--royal-heading);letter-spacing:0;padding:13px 20px;
 }
 .huntBook section .huntLead {width:100%;margin-top:5px}
-.huntBook .huntTrade {margin:3px 5px 0 0;padding:8px;border:1px solid #987245;color:var(--gold)}
-.huntBook button.huntLead:hover:not(:disabled) {filter:brightness(1.14);color:#160d04}
-.huntBook button.huntLead:disabled {background:#39372f;color:#d7c8ae;cursor:default;border-color:#796648}
+.huntBook .huntTrade {margin:3px 5px 0 0;padding:8px;border:1px solid var(--royal-rule);background:var(--royal-tile);border-radius:6px;color:var(--gold)}
+.huntBook .huntTrade:enabled:hover {border-color:var(--gold);filter:brightness(1.13)}
+.huntBook button.huntLead:disabled {background:#1f2127;color:#c9c3b6;cursor:default;border-color:#585455}
 .huntNotice:not(:empty) {margin-top:12px;text-align:right;font-size:13px}
 .huntBook .huntSummary {border-radius:4px;overflow:hidden;border:1px solid #987245;aspect-ratio:1.75}
 .huntBook footer {margin-top:22px;border-top:1px solid var(--line);padding-top:18px;justify-content:center;flex-wrap:wrap;gap:5px}
@@ -85,12 +82,12 @@
 #huntHud {
   top:10px;left:50%;transform:translateX(-50%);width:clamp(300px,34vw,455px);padding:3px 18px 0;
   color:#fff1d5;text-shadow:0 1px 3px #130c04,0 0 5px #130c04;
-  font:600 13px/1.3 "Segoe UI",sans-serif;
-  background:linear-gradient(90deg,transparent,#15120fd4 8%,#15120fd4 92%,transparent);
+  font:600 13px/1.3 var(--font);
+  background:linear-gradient(90deg,transparent,#0d1018db 8%,#0d1018db 92%,transparent);
 }
 #huntHud>div:first-child {display:flex;justify-content:space-between;align-items:center;padding-left:30px;color:#ffe4b2}
 #huntHud svg {position:absolute;left:12px;top:1px;width:31px;height:34px}
-#huntHud strong {font:700 22px/1.25 Georgia,serif}
+#huntHud strong {font:700 22px/1.25 var(--royal-heading)}
 #huntHud .huntHealth {margin:3px 3px 5px 6px;position:relative;transform:skewX(-26deg);border:1px solid #f7d388;background:#2c1d19;height:11px}
 .huntHealth i {display:block;height:100%;background:linear-gradient(#f18366,#c23f35)}
 .huntHealth:after {content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#311e19ac calc(10% - 2px) 10%)}

@@ -121,7 +121,7 @@ async function check(touch,sizes) {
     });
     await page.goto(url.href);
     await page.waitForFunction(()=>window.__game?.camp && __game.state==='menu' && __game.bootMs>0);
-    await activate('#warcamp .wc-bar [data-camp="command"]');
+    if(!await page.locator('#wc-panel[data-page=command]').isVisible())await activate('#warcamp .wc-bar [data-camp="command"]');
     await activate('#wc-panel [data-camp="mode:conquest"]');
     await page.locator('#classes .card').first().waitFor();
     await capture(sizes[0],false);

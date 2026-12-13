@@ -4,25 +4,10 @@
   outline-offset:2px;
   box-shadow:0 0 0 4px #151713;
 }
-#ui :is(.panel,.modal-box,.box) { scrollbar-color:#a08351 #151913 }
-#ui :is(.chip.on,.btn.primary,.deploy-btn:not(:disabled)) {
-  background:linear-gradient(132deg,#ffe0a2,#d29444);
-  color:#24180c;
-  border-color:#efc57e;
-}
-#ui :is(.btn,.card,.chip,.ghost,.mtile,.deploy-btn) { border-radius:4px }
-#ui .card.sel { background:linear-gradient(106deg,#675030a1,#392f1f61) }
-#ui .card.sel b { color:#ffe3ab }
 #ui .card:disabled { opacity:.62 }
 #menu .mtile {align-items:center}
-#menu .mtile b {letter-spacing:.08em}
-#menu .mtile i {color:#deceb1}
-#ui #menu .mtile[data-act=ops] {background:linear-gradient(110deg,#55332bf2,#242622ed)}
-#ui #menu .mtile[data-act=ops]:hover {border-color:#ffde9b}
 #menu .mtile:last-child { grid-column:span 2 }
 #menu .logo p {color:#ffd27e}
-#ui :is(.modal-box,.panel) h3 {color:#f0cc8b;letter-spacing:.17em}
-#ui .modal-box h2 {color:#f3d69b;font-family:Georgia,serif;letter-spacing:.1em}
 #ui :is(#deploy,#command) .dep-map {background:#131b18ad;outline-color:#a88751}
 #ui :is(#deploy,#command) .map-hint {width:max-content;max-width:90%;text-align:center;letter-spacing:.08em;line-height:1.35}
 #ui #deploy .card .tag {white-space:nowrap}

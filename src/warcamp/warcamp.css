@@ -1,79 +1,150 @@
-#warcamp{--gold:#f2c578;--edge:#ddbc784f;--coal:#161917ed;position:fixed;inset:0;pointer-events:none;color:#fff2d8;--gap:clamp(16px,2.7vw,56px);font-size:clamp(13px,1.08vw,18px)}
+#warcamp{--gold:var(--royal-gold);--edge:#ddbc784f;position:fixed;inset:0;pointer-events:none;color:var(--royal-text);--gap:clamp(16px,2.7vw,56px);font-size:clamp(14px,1.08vw,18px)}
 #warcamp [hidden],#warcamp[hidden]{display:none!important}
-#warcamp button{display:inline-flex;align-items:center;text-align:left;gap:.75em;pointer-events:auto;background:var(--coal);border:1px solid var(--edge);border-radius:4px;padding:.75em 1em;font-weight:600;transition:background .15s,border-color .15s}
-#warcamp button:is(:hover,:focus-visible,.sel){border-color:var(--gold);background:#58432b;outline:1px solid #e9bf74}
-#warcamp button.gold{background:linear-gradient(115deg,#ffe4a5,#d69a43);color:#261a0e;border-color:#ffdb8b;box-shadow:inset 0 0 0 2px #41241038}
-#warcamp .gold:hover{filter:brightness(1.13)}
-#warcamp button svg{width:1.48em;height:1.48em;flex:none;color:var(--gold)}
-#warcamp button.gold svg,#warcamp button.gold small{color:inherit}
-#warcamp small{display:block;color:#d2c5ab;margin-top:4px;font-size:.82em;font-weight:400}
-#wc-hud{position:absolute;inset:0;background:linear-gradient(#0e151951,transparent 18%,transparent 77%,#100f11a6);text-shadow:0 2px 6px #161516}
+#warcamp button{display:inline-flex;align-items:center;text-align:left;gap:.75em;pointer-events:auto}
+#warcamp button svg{width:1.65em;height:1.65em;flex:none;color:var(--gold)}
+#warcamp small{display:block;color:#e1d7c6;margin-top:.26em;font-size:.86em;font-weight:400;line-height:1.23}
+#warcamp .wc-bright { --wt-icon-top:#fffdeb; --wt-icon-mid:#ffefb4; --wt-icon-bottom:#ffbf58 }
+
+/* The landing table has its own geometry and focus treatment. */
+#warcamp :where(#wc-hud,#wc-panel:not([data-page=command])) {
+  button {
+    min-width:0; padding:.76em .98em; font-weight:600; line-height:1.2;
+    border:1px solid #55555a; border-radius:.54em;
+    background:var(--royal-tile); box-shadow:var(--royal-rim);
+    text-shadow:0 .1em .16em #060506;
+    transition:border-color .14s,box-shadow .14s,filter .14s;
+  }
+  button > span { min-width:0; overflow-wrap:anywhere }
+  button:disabled { opacity:.58; cursor:default }
+  button:where(.sel,[aria-pressed=true]) {
+    color:#ffedc1; border-color:#ffc86d; background:var(--royal-active);
+    box-shadow:inset 0 0 .6em #e6953144,0 0 .42em #ffae312e;
+  }
+  button:is(:hover,:focus-visible):enabled { border-color:var(--gold); filter:brightness(1.17) }
+  :is(button,summary,select):focus-visible { outline:2px solid #ffe8a2; outline-offset:2px }
+  button:enabled:active { filter:brightness(.91) }
+  button.gold {
+    background:var(--royal-action); color:#fff4cf; border-color:#ffbf59; box-shadow:var(--royal-glow);
+  }
+  button.gold :is(svg,small) { color:inherit }
+  button svg.wt-icon { filter:drop-shadow(0 .08em .07em #0009) }
+}
+#wc-hud{position:absolute;inset:0;background:linear-gradient(#0b1019a1,transparent 20%,transparent 73%,#090b14cc);text-shadow:0 2px 6px #161516}
 .wc-brand,.wc-account,.wc-foot,.wc-bar,#wc-panel header{display:flex;align-items:center;gap:.65em}
 .wc-brand,.wc-account{position:absolute;top:var(--gap)}
 .wc-brand{left:var(--gap);gap:1em}
 .wc-brand svg{width:clamp(45px,4.6vw,88px);color:var(--gold);filter:drop-shadow(0 2px 3px #17151588)}
-.wc-brand strong{display:block;font:normal clamp(28px,2.5vw,52px) Georgia,serif;letter-spacing:.015em}
+.wc-brand strong{display:block;font:bold clamp(28px,2.5vw,52px) var(--royal-heading);letter-spacing:-.025em}
 .wc-kicker{display:block;color:#ffda94;font-size:.8em;letter-spacing:.22em;text-transform:uppercase;font-weight:600;margin-bottom:.25em}
 .wc-account{right:var(--gap)}
 #warcamp .wc-account button{font-size:.92em;min-height:3em}
 #wc-online:before{content:'';width:.5em;height:.5em;transform:rotate(45deg);background:var(--gold)}
 .wc-foot{position:absolute;bottom:var(--gap);left:var(--gap);right:var(--gap);justify-content:space-between}
-#warcamp #wc-me{display:block;background:linear-gradient(90deg,#111717ed,#14161175);border:none;border-left:2px solid var(--gold);min-width:13em;border-radius:0}
-#wc-me b{font:normal 1.55em Georgia,serif}
-#warcamp .wc-bar button{height:3.6em;letter-spacing:.04em}
-#warcamp .wc-bar #wc-frontier{background:linear-gradient(120deg,#77412bf5,#43251ef5);border-color:#ecbb74d6;color:#ffe2af}
-@media(max-width:980px){#warcamp .wc-bar button svg{display:none}#warcamp .wc-bar small{display:none}}
-@media(max-width:805px){#warcamp .wc-bar #wc-frontier{position:fixed;right:var(--gap);bottom:calc(var(--gap) + 3.7em)}}
-#warcamp .wc-bar #wc-hunts{background:linear-gradient(120deg,#22483bf5,#142f26f5);color:#ffde9f;border-color:#dda64c9c}
-#warcamp .wc-bar #wc-hunts:hover{border-color:var(--gold);filter:brightness(1.19)}
-#warcamp .wc-bar #wc-craft{background:linear-gradient(120deg,#653a25f5,#452819f5);color:#ffe1a9;border-color:#dda64caa}
-#warcamp .wc-bar #wc-craft:is(:hover,:focus-visible){filter:brightness(1.26)}
+#warcamp #wc-me{display:block;background:linear-gradient(100deg,#0d1019f5,#1a202bed);border-color:var(--royal-rule);border-left:3px solid var(--gold);min-width:13em}
+#wc-me b{font:bold 1.55em var(--royal-heading)}
+#warcamp .wc-bar button{height:3.65em;white-space:nowrap}
+#warcamp .wc-bar button.gold{min-width:9em;justify-content:center}
+#warcamp .wc-bar button.gold>span{font:bold 1.35em var(--royal-heading)}
+#warcamp .wc-bar button.gold small{font:600 .59em/1.5 var(--font)}
+@media(max-width:1230px){#warcamp .wc-bar button{padding-inline:.65em;gap:.5em}#warcamp .wc-bar small{display:none}}
+@media(max-width:1010px){#warcamp .wc-bar button svg{display:none}#warcamp .wc-bar button.gold{min-width:6em}}
 #wc-panel .wc-sources{display:flex;align-items:center;gap:1.1em;margin-bottom:1em;color:#dfc799;line-height:1.5}
 #warcamp #wc-panel .wc-sources button{flex:none;border-color:#dda64caa;color:#ffde9f}
 #warcamp .wc-bar span{display:flex;align-items:center;gap:1em}
 #warcamp .wc-bar small{font-size:.77em;border:1px solid currentColor;border-radius:3px;min-width:1.6em;line-height:1.5;text-align:center;margin:0;font-weight:600}
 #wc-use,#wc-way,#wc-tips,#wc-status,#wc-activity{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;text-align:center}
-#warcamp #wc-use{bottom:23%;background:#151913f5;border-color:var(--gold);white-space:pre;font-size:1.13em;box-shadow:0 4px 16px #0005}
+#warcamp #wc-use{bottom:23%;background:var(--royal-panel);border-color:var(--gold);white-space:pre-wrap;font-size:1.13em;box-shadow:var(--royal-rim),0 0 15px #f4942b66}
 #wc-way,#wc-activity{top:4%}
 #wc-way i{color:var(--gold);font-style:normal;font-size:1.5em}
 #wc-status{top:14%}
 #wc-tips{bottom:calc(var(--gap) + 5em);font-weight:500;font-size:.94em}
-#wc-activity,#wc-status:not(:empty),#wc-tips:not(:empty){padding:.55em 1.2em;background:#111714d9;border-radius:3px}
+#wc-activity,#wc-status:not(:empty),#wc-tips:not(:empty){padding:.55em 1.2em;background:#0e131de6;border:1px solid var(--edge);border-radius:.48em;box-shadow:var(--royal-rim)}
 #wc-activity button{margin-left:.5em}
 #wc-hud.busy>:is(.wc-foot,.wc-account,.wc-brand,#wc-use,#wc-way,#wc-tips){display:none!important}
-#wc-shade{position:absolute;inset:0;pointer-events:auto;background:linear-gradient(105deg,#11140fb8,#11130e4d);display:flex;align-items:center;padding:var(--gap)}
-#wc-panel{pointer-events:auto;border:1px solid #bb9d63;border-top:3px solid var(--gold);background:linear-gradient(135deg,#23251ffb,#121615fa);box-shadow:0 20px 68px #0007,inset 0 0 0 5px #0003;padding:1.65em;max-height:93%;width:min(100%,41em);overflow:auto;scrollbar-color:#b8985c #171b18;overscroll-behavior:contain;border-radius:3px}
-#wc-panel header{justify-content:space-between;border-bottom:1px solid var(--edge);padding-bottom:1.1em;margin-bottom:1.1em}
-#wc-panel h2{font:normal 2.25em Georgia,serif}
-#wc-panel h3{color:var(--gold);margin-top:1.25em}
-#wc-panel p{color:#e4d8bf;line-height:1.5;margin:1em 0}
+#wc-shade{position:absolute;inset:0;pointer-events:auto;background:linear-gradient(105deg,#090d16c9,#0d101a42);display:flex;align-items:center;padding:var(--gap)}
+#wc-panel{
+  --pad:1.35em;
+  pointer-events:auto;border:1px solid #a67a45;border-top:2px solid #ebc280;
+  background:var(--royal-panel);box-shadow:0 1em 3em #0009,inset 0 0 0 .23em #06080c99;
+  padding:0 var(--pad) var(--pad);max-height:100%;width:min(100%,43em);
+  overflow:auto;scrollbar-color:#b88a51 #10141b;scrollbar-width:thin;overscroll-behavior:contain;
+  scroll-padding-block:7em 1em;border-radius:.85em
+}
+#wc-panel header{
+  --scene:url(/warcamp/campaign.webp);
+  position:sticky;top:0;z-index:2;gap:.98em;
+  min-height:6.25em;padding:.94em var(--pad);margin:0 calc(-1 * var(--pad)) 1em;
+  background:linear-gradient(90deg,#171b24 22%,#121620f5 41%,#0c121b42 80%,#090b135e),
+             var(--scene) center right/66% auto no-repeat,#141923;
+  box-shadow:inset 0 -1px #b48b53,0 .25em .64em #0005;
+  text-shadow:0 .12em .23em #070505;
+}
+#wc-panel:is([data-page=hall],[data-page=archive],[data-page=board],[data-page=talk]) header{--scene:url(/warcamp/ledger.webp)}
+#wc-panel:is([data-page=training],[data-page=motor],[data-page=armory]) header{--scene:url(/warcamp/march.webp)}
+#wc-panel:is([data-page=quick],[data-page=map]) header{--scene:url(/warcamp/scroll.webp)}
+.wc-seal{
+  display:grid;place-items:center;flex:none;width:4em;height:4em;color:var(--gold);
+  border-radius:.8em;border:1px solid #b28242;background:linear-gradient(135deg,#463223,#14151b 66%,#44301c);
+  box-shadow:inset 0 .09em .13em #ffd79873,0 .2em .55em #02020499
+}
+.wc-seal svg{width:72%;height:72%;filter:drop-shadow(0 .18em .14em #0007)}
+#warcamp #wc-panel header button{margin-left:auto;flex:none;gap:.46em;padding:.65em .87em;border-color:#b28d54}
+#warcamp #wc-panel header button svg{width:1.13em;height:1.13em}
+#wc-panel h2{font:bold 2.15em/1.08 var(--royal-heading);letter-spacing:-.025em;text-wrap:balance}
+#wc-panel h3{display:flex;align-items:center;gap:.65em;color:var(--gold);font:bold 1.38em var(--royal-heading);margin-top:1.08em;letter-spacing:0;text-transform:none}
+#wc-panel h3::after{content:'';height:1px;flex:1;background:linear-gradient(90deg,#bc8949,transparent)}
+#wc-panel p{color:#e9dfd0;line-height:1.45;margin:.86em 0}
+#wc-panel .wc-speech{margin:.85em 0 1.15em;line-height:1.38}
 #wc-panel strong{color:var(--gold)}
 .wc-showcase:has(.wc-move){grid-template-rows:auto 1fr auto auto}
-.wc-move{max-width:35em;margin:0 auto .6em;padding:.5em 1em;background:#111714e8;border-top:1px solid var(--edge);line-height:1.35;text-wrap:balance}
-#wc-shade:has([data-page=talk]){background:linear-gradient(90deg,#140f0bae,transparent 64%)}
+.wc-move{max-width:35em;margin:0 auto .6em;padding:.5em 1em;background:var(--royal-panel);border:1px solid var(--royal-rule);border-radius:.5em;line-height:1.35;text-wrap:balance}
+#wc-shade:has([data-page=talk]){background:linear-gradient(90deg,#0c0e15b5,transparent 64%)}
 #warcamp #wc-panel[data-page=talk]{width:min(45vw,38em)}
-#wc-panel blockquote{font:normal 1.4em/1.44 Georgia,serif;letter-spacing:.01em;margin:.8em 0 1.1em}
+#wc-panel blockquote{font:normal 1.4em/1.44 var(--royal-heading);letter-spacing:.01em;margin:.65em 0 1.08em}
 #warcamp #wc-panel[data-page=talk] button{line-height:1.3}
 @media(max-width:669px){
   #wc-shade:has([data-page=talk]){align-items:end;background:linear-gradient(0deg,#140f0bae,transparent 70%)}
   #warcamp #wc-panel[data-page=talk]{width:100%;max-height:57%}
   #wc-panel[data-page=talk] .wc-grid{grid-template-columns:repeat(2,1fr)}
 }
-#wc-panel>button{margin:.2em .4em .2em 0}
-.wc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.48em;margin:.6em 0}
-#warcamp #wc-panel button:not(.gold,.sel,:hover,:focus-visible){background:#ffffff08}
-#wc-panel[data-page=map]{width:min(100%,62em)}
-.wc-chart{display:grid;grid-template-columns:2fr 1fr;gap:.8em;align-items:center}
-.wc-paper{position:relative;aspect-ratio:110/74;display:grid;place-items:center;border:1px solid var(--edge);background:radial-gradient(#465343,#1b2823);overflow:hidden}
+#wc-panel:not([data-page=command])>button{margin:.2em 0 .45em;width:100%}
+.wc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65em;margin:.65em 0}
+#wc-panel>.wc-grid>button{font-size:1.07em;min-height:3.6em}
+#wc-panel>.wc-grid button svg{width:1.96em;height:1.96em}
+#wc-panel:is([data-page=market],[data-page=hall])>.wc-grid button{min-height:5.3em}
+#wc-panel[data-page=board]>button{font-size:1.12em;min-height:4.25em}
+#wc-panel[data-page=board]>button svg{width:2em;height:2em}
+#warcamp #wc-panel[data-page=board]>[data-camp=hearth]{
+  border-color:#b4894c;
+  background:linear-gradient(90deg,#18191f 26%,#10141de8 45%,#0d151c1a 96%),url(/warcamp/valley.webp) right 43% / 65% auto no-repeat;
+}
+#wc-panel[data-page=quick] {width:min(100%,60em)}
+#wc-panel[data-page=quick] .wc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#warcamp #wc-panel[data-page=quick] [data-camp=play]{
+  grid-column:1/-1;min-height:5.3em;padding-left:1.42em;
+  background:linear-gradient(90deg,#38230f,#201815 37%,transparent 82%),url(/warcamp/march.webp) right center / 65% auto no-repeat,#241810;
+}
+#wc-panel[data-page=quick] [data-camp=play] span{font:bold 1.4em var(--royal-heading)}
+#wc-panel[data-page=quick] [data-camp=play] small{font:400 .72em var(--font)}
+#wc-panel[data-page=map]{width:min(100%,66em)}
+.wc-chart{display:grid;grid-template-columns:minmax(0,2fr) minmax(15em,1fr);gap:0 1em;align-items:center}
+.wc-paper{position:relative;aspect-ratio:110/74;display:grid;place-items:center;border:1px solid #ae844d;border-radius:.55em;box-shadow:inset 0 0 2em #080d11cc,0 .25em .5em #070911;background:radial-gradient(#3c5249,#172927);overflow:hidden;container-type:inline-size}
 .wc-paper>*{position:absolute}
 .wc-paper b{right:.6em;top:.5em;color:var(--gold)}
-#warcamp .wc-paper button{transform:translate(-50%,-50%);border-radius:50%;width:1.86em;height:1.86em;padding:0;justify-content:center;font-size:.86em;background:#1d1c18!important;border-color:#ebc077}
-#warcamp .wc-paper button.sel{background:#b34526!important}
+#warcamp .wc-paper button{transform:translate(-50%,-50%);border-radius:50%;width:1.95em;height:1.95em;padding:0;justify-content:center;font-size:.91em;background:var(--royal-tile);border-color:#ebc077;box-shadow:0 .15em .3em #000a}
+#warcamp .wc-paper button.sel{background:var(--royal-action);box-shadow:var(--royal-glow)}
+@container (max-width:430px){
+  #warcamp .wc-paper button{width:1.7em;height:1.7em;font-size:clamp(9px,2.58cqi,11px)}
+  #warcamp .wc-paper [data-camp="pin:workshop"]{translate:-.3em -.26em}
+}
 .wc-paper i{pointer-events:none;font:normal 1.4em Arial;color:#fff;filter:drop-shadow(0 0 3px #101010)}
-.wc-index{display:grid;gap:2px}
-#warcamp .wc-index button{font-size:.93em;padding:.3em .6em}
+.wc-index{display:grid;gap:.25em;grid-column:2;grid-row:1/3}
+#warcamp .wc-index button{font-size:.98em;padding:.39em .65em;gap:.55em;border-radius:.38em}
+#warcamp .wc-index b{color:var(--gold);width:1.7em;text-align:center;border-right:1px solid var(--edge);padding-right:.42em}
+.wc-destination{text-align:center}
+#warcamp .wc-destination button{justify-content:center}
 #wc-stick,.wc-touch{position:absolute;pointer-events:auto;bottom:24%;touch-action:none}
-#wc-stick{background:#13160d69;border:1px solid var(--edge);border-radius:50%;width:100px;height:100px;left:5%;display:grid;place-items:center}
+#wc-stick{background:#0b121b88;border:1px solid var(--edge);box-shadow:inset 0 0 0 .32em #06080c40;border-radius:50%;width:100px;height:100px;left:5%;display:grid;place-items:center}
 #wc-stick i{background:#ffe9b788;width:38px;height:38px;border-radius:50%}
 .wc-touch{right:4%;display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
 #warcamp .wc-touch button{min-height:44px;padding:.56em .7em;justify-content:center}
@@ -81,7 +152,9 @@
 body:has(#warcamp) #game{touch-action:none}
 @media(max-width:830px),(max-height:530px){
   #warcamp{font-size:12px;--gap:12px}
-  #wc-panel{padding:1em;max-height:100%}
+  #wc-panel{--pad:1em;scroll-padding-block:5.5em 1em}
+  #wc-panel header{min-height:4.8em;gap:.64em;padding-block:.68em;margin-bottom:.75em}
+  .wc-seal{width:3.2em;height:3.2em}
   #wc-panel h2{font-size:1.65em}
   .wc-brand strong{font-size:1.68em}
   .wc-brand svg{width:34px}
@@ -93,17 +166,31 @@ body:has(#warcamp) #game{touch-action:none}
   #wc-stick{width:86px;height:86px}
   .wc-touch{bottom:18%}
 }
-@media(max-width:600px){.wc-chart{display:block}.wc-index{grid-template-columns:1fr 1fr;margin-top:1em}.wc-account{top:65px}.wc-bar small{display:none!important}.wc-bar{gap:.3em}.wc-brand{top:15px}#wc-way{top:16%}.wc-grid{grid-template-columns:1fr}}
-.wc-ledger{display:grid;grid-template-columns:repeat(4,1fr);gap:.4em;background:linear-gradient(110deg,#634a28a8,#382b1a4d);padding:.9em .5em;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);margin:.85em 0;color:var(--gold);text-align:center}
-.wc-ledger b{font:normal 1.4em Georgia,serif}
+@media(max-width:680px){
+  #wc-panel[data-page=quick] .wc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #wc-panel>.wc-grid>button{padding:.66em .72em;gap:.54em}
+  #wc-panel>.wc-grid button svg{width:1.55em;height:1.55em}
+}
+@media(max-width:600px){
+  .wc-chart{display:flex;flex-direction:column;align-items:stretch}
+  .wc-index{order:1;grid-template-columns:1fr 1fr;margin-top:.7em;gap:.38em}
+  #warcamp .wc-index button{min-height:3em;text-align:left}
+  .wc-account{top:65px}.wc-brand{top:15px}
+  .wc-grid{grid-template-columns:1fr}
+  .wc-destination .wc-grid,.wc-grid:has(.wc-friend){grid-template-columns:repeat(2,minmax(0,1fr))}
+  #warcamp #wc-panel header button{padding:.65em}
+  #wc-panel header .wc-kicker{letter-spacing:.12em}
+}
+.wc-ledger{display:grid;grid-template-columns:repeat(4,1fr);gap:.4em;background:linear-gradient(105deg,#59402563,#2a272737),#161b23;padding:.86em .5em;border:1px solid var(--edge);border-radius:.6em;margin:.85em 0;color:var(--gold);text-align:center}
+.wc-ledger b{font:bold 1.4em var(--royal-heading)}
 .wc-ledger span+span{border-left:1px solid var(--edge)}
 #warcamp .wc-friend{padding:.55em .65em;line-height:1.35}
-#warcamp .wc-duty{border-left:3px solid var(--gold)}
+#warcamp .wc-duty{border-left:3px solid var(--gold);background:var(--royal-active)}
 .wc-profile{display:flex;align-items:center;gap:1em;line-height:1.5}
 #warcamp .wc-profile .portrait-frame{--face-size:5.5em}
 #warcamp .wc-friend .portrait-frame{--face-size:3.1em}
 #wc-panel[data-page=companion] blockquote{font-size:1.21em;padding-left:.8em;border-left:2px solid var(--edge)}
-#wc-panel :is(.wc-entry,.wc-works,details){border-bottom:1px solid var(--edge);padding:1em .2em;line-height:1.4}
+#wc-panel :is(.wc-entry,.wc-works,details){border:1px solid #494a50;border-radius:.5em;background:#ffffff07;padding:1em;line-height:1.4;margin:.56em 0}
 #wc-panel summary{cursor:pointer}
 #wc-panel summary:hover{color:var(--gold)}
 #wc-panel .wc-works button{display:flex;margin-top:.6em;width:100%}
@@ -128,19 +215,44 @@ body:has(#warcamp) #game{touch-action:none}
   #warcamp .wc-bar button{padding:.66em .71em;gap:.52em;letter-spacing:0}
   .wc-bar{gap:.36em}
 }
-@media(max-width:680px){
-  .wc-bar small{display:none!important}
-}
 @media(max-width:560px){
-  #warcamp .wc-bar button{white-space:nowrap;padding:.5em .6em;letter-spacing:0}
-  #warcamp .wc-bar button svg{display:none}
+  #warcamp .wc-bar{display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:.4em}
+  #warcamp .wc-bar button{justify-content:center;padding:.5em .2em}
+  .wc-touch{bottom:max(19%,8.5em)}
   #wc-panel .wc-sources{display:block}
   #wc-panel .wc-sources>span{display:none}
 }
 @media(max-width:415px){
-  #warcamp .wc-bar button{padding:.5em .4em;font-size:11px}
+  #wc-panel .wc-seal{display:none}
+  #warcamp #wc-panel[data-page=quick] [data-camp=play]{background-size:auto,auto 100%}
+  #warcamp .wc-index button{padding:.4em;gap:.38em}
 }
 @media(max-width:352px){
-  #warcamp .wc-bar{flex-wrap:wrap;justify-content:center}
+  #wc-panel[data-page=quick] .wc-grid,.wc-grid:has(.wc-friend){grid-template-columns:1fr}
   #wc-use{bottom:36%!important}
+}
+/* Fit fast travel and the whole index alongside the map on short screens. */
+@media(max-height:530px) and (min-width:560px) and (orientation:landscape){
+  #wc-panel header{position:relative}
+  #warcamp #wc-panel[data-page=map]{width:100%;display:grid;grid-template-columns:minmax(0,1fr)}
+  #wc-panel[data-page=map] header,#wc-panel .wc-sources{grid-area:1/1}
+  #wc-panel .wc-sources{display:flex;justify-self:end;z-index:3;margin:0 7.6em .75em 0}
+  #wc-panel .wc-sources>span,#wc-panel .wc-sources small{display:none}
+  .wc-chart{display:grid;grid-template-columns:minmax(0,min(45%,145vh - 19em)) minmax(0,1fr);align-items:center}
+  .wc-index{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;align-self:stretch}
+  #warcamp .wc-index button{padding:.28em .36em;min-height:2.24em;gap:.34em}
+  #wc-panel .wc-destination p{margin:.48em 0}
+  .wc-destination .wc-grid{margin:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #warcamp .wc-destination button{padding:.62em .4em;gap:.4em}
+}
+@media(max-height:530px) and (min-width:700px){
+  #warcamp .wc-bar button svg{display:block}
+}
+@media(max-height:360px) and (min-width:560px){
+  #wc-panel[data-page=map]{padding-bottom:.5em}
+  #wc-panel[data-page=map] header{min-height:3.58em;padding-block:.32em;margin-bottom:.48em}
+  #wc-panel[data-page=map] header :is(.wc-kicker,.wc-seal),#wc-panel .wc-destination button svg{display:none}
+  #warcamp #wc-panel .wc-sources button{padding-block:.58em}
+  #wc-panel .wc-sources{margin-bottom:.48em}
+  #warcamp .wc-index button{font-size:.92em}
 }
