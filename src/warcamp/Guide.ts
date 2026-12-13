@@ -14,7 +14,7 @@ export const grid = (...items:string[])=>`<div class="wc-grid">${items.join('')}
 export function hud(touch:boolean) {
   return `<div id="wc-hud">
     <div class="wc-brand">${EMBLEM}<div><div class="wc-kicker">Golden Crown</div><strong>The Warcamp</strong></div></div>
-    <div class="wc-account"><button data-camp="social" id="wc-online">Local preview</button><button data-camp="modal:settings" aria-label="Settings">${ICON.settings}</button></div>
+    <div class="wc-account"><button data-camp="social" id="wc-online">Camp residents</button><button data-camp="modal:settings" aria-label="Settings">${ICON.settings}</button></div>
     <button id="wc-way" data-camp="map" hidden></button>
     <div class="wc-foot">
       <button id="wc-me" data-camp="barracks"></button>
