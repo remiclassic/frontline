@@ -119,7 +119,7 @@ export class Turntable {
     this.elapsed += dt;
     this.rig.update(this.s,{dt,t:this.elapsed,lie:0,prone:0,crouch:0,move:0,kick:0,reviving:false,ground:()=>0});
     if(this.gesture)this.rig.relax(this.s,this.elapsed,dt,0,this.gesture,this.game.settings.data.reducedMotion,false,()=>0);
-    else this.rig.preview(this.elapsed,dt);
+    else this.rig.preview(this.elapsed,dt,this.game.settings.data.reducedMotion);
   }
 
   private frame(r: DOMRect) {

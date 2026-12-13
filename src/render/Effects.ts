@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { WARD } from '../config';
 import { arsenalItem } from '../core/Arsenal';
 import { UNIT } from '../world/Geo';
 import { WATER_Y, MAP } from '../world/Layout';
@@ -6,6 +7,7 @@ import type { Smoker } from '../world/WorldBuilder';
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import type { GameRenderer } from './Renderer';
+import { CombatShapes, type CombatShape } from './CombatShapes';
 
 const MAXP = 1500;
 const MAXD = 48;
@@ -15,6 +17,8 @@ const MAXB = 96;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const AXIS = new THREE.Vector3(0.6, 0.7, 0.38).normalize();
 const Z = new THREE.Vector3(0, 0, 1);
+const tracerShape = new THREE.CylinderGeometry(.47,.085,1,4,1,true).rotateX(Math.PI/2);
+const ember=0xffb45c, starlight=0xffe9ac, jade=0x9af2bd;
 
 interface Shot {
   s: Soldier; cannon: boolean; type: string; mat: number;
@@ -53,17 +57,22 @@ export class Effects {
   private bm: THREE.InstancedMesh;
   private bi = 0;
   private dirt = 0xa8946a; private dirt2 = 0x8f8163;
+  private readonly shapes:CombatShapes;
 
-  constructor(private scene: THREE.Scene, private gr: GameRenderer, public smokers: Smoker[]) {
+  constructor(scene: THREE.Scene, private gr: GameRenderer, public smokers: Smoker[], private readonly reducedMotion=()=>false) {
+    this.shapes=new CombatShapes(scene);
     this.pm = new THREE.InstancedMesh(UNIT.ico, new THREE.MeshBasicMaterial({ color: 0xffffff }), MAXP);
+    this.pm.name='World particles';
     this.pm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.pm.frustumCulled = false;
     for (let i = 0; i < MAXP; i++) { this.pm.setMatrixAt(i, ZERO); this.pm.setColorAt(i, this.c.set(0xffffff)); }
     this.pm.instanceColor!.setUsage(THREE.DynamicDrawUsage);
-    this.tm = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0xffe9b0, fog: false }), MAXT);
+    this.tm = new THREE.InstancedMesh(tracerShape, new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,fog:false}), MAXT);
+    this.tm.name='Combat tracer ribbons';
     this.tm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.tm.frustumCulled = false;
-    for (let i = 0; i < MAXT; i++) this.tm.setMatrixAt(i, ZERO);
+    for (let i = 0; i < MAXT; i++) { this.tm.setMatrixAt(i, ZERO); this.tm.setColorAt(i,this.c.set(starlight)); }
+    this.tm.instanceColor!.setUsage(THREE.DynamicDrawUsage);
     // persistent scorch marks left by explosions
     this.dm = new THREE.InstancedMesh(UNIT.cyl, new THREE.MeshBasicMaterial({ color: 0x1b1916, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MAXD);
     this.dm.frustumCulled = false;
@@ -71,13 +80,12 @@ export class Effects {
     this.bm = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0x151412, transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), MAXB);
     this.bm.frustumCulled = false;
     for (let i = 0; i < MAXB; i++) this.bm.setMatrixAt(i, ZERO);
-    // tracers glow: brighter than white so bloom picks them up
-    (this.tm.material as THREE.MeshBasicMaterial).color.setRGB(2.35, 1.63, 0.78);
     scene.add(this.pm, this.tm, this.dm, this.bm, this.muzzleLight, this.boomLight);
   }
 
   clearFilm(){
     this.alive.fill(0);this.tAlive.fill(0);
+    this.shapes.clear();
     this.playerShot=null;
     this.boomLight.intensity=this.muzzleLight.intensity=0;
     for(const mesh of [this.tm,this.pm,this.bm,this.dm]){
@@ -89,6 +97,7 @@ export class Effects {
     if(e.kind==='burst')this.explosion(e.x,e.y,e.z,e.radius);
     else if(e.kind==='flash'){
       this.tracer(e.x,e.y,e.z,e.ex,e.ey,e.ez,e.wide?.09:.03);
+      this.muzzle(e.x,e.y,e.z,e.ex,e.ey,e.ez,e.wide?1.64:.55,ember,false);
       this.spawn(e.x,e.y,e.z,0,0,0,.08,e.wide?1.4:.38,.1,0xffea9f,0xffbb61,0,0,3);
     }else for(let i=0;i<this.n(8);i++){
       this.spawn(e.x+rnd(1),e.y-.7,e.z+rnd(1),rnd(2),1,rnd(2),3,1.3,5,0xe4e6e3,0xbfc3c1,-.1,1.2);
@@ -97,6 +106,7 @@ export class Effects {
 
   bind(m: Match) {
     this.playerShot = null;
+    this.shapes.clear();
     this.terrainH = (x, z) => m.terrain.heightAt(x, z);
     for (let i = 0; i < MAXD; i++) this.dm.setMatrixAt(i, ZERO);
     this.dm.instanceMatrix.needsUpdate = true;
@@ -110,22 +120,47 @@ export class Effects {
     m.ev.on('revive',({target}:{target:Soldier})=>{
       if(target.team!==m.player.team || this.far(target.pos.x,target.pos.z,24))return;
       const {x,y,z}=target.pos;
+      this.accent('ring',x,y+.1,z,.77,jade,0,1,0);
+      this.accent('star',x,y+.96,z,.55,0xc9ffe0);
       for(let i=0;i<this.n(5);i++){
         const a=i*2.4;
         this.spawn(x+Math.cos(a)*0.52,y+0.4,z+Math.sin(a)*0.52,0,1.1+i*0.14,0,0.62,0.075,0.022,0xf9f0bd,0x91dfaa,0.2,0.8,1.1);
       }
     });
-    m.ev.on('structDone',(st:{x:number;y:number;z:number})=>{
+    m.ev.on('bandaged',({target,by}:{target:Soldier;by:Soldier})=>{
+      if(target.team!==m.player.team || this.far(target.pos.x,target.pos.z,20))return;
+      const {x,y,z}=target.pos;
+      this.accent('ring',x,y+.065,z,.58,jade,0,1,0);
+      if(!target.isPlayer||target.showBody)this.accent('star',x,y+.68,z,.32,0xc9ffe0);
+      if(by===m.player||target===m.player)for(let i=0;i<this.n(3);i++) {
+        const angle=i*2.4;
+        this.spawn(x+Math.cos(angle)*.4,y+.35,z+Math.sin(angle)*.4,0,.96+i*.22,0,.48,.075,.025,0xe8ffe4,jade,0,.8,1.1);
+      }
+    });
+    m.ev.on('resupply',()=>{
+      const {x,y,z}=m.player.pos;
+      this.accent('ring',x,y+.06,z,.72,starlight,0,1,0);
+    });
+    m.ev.on('structDone',(st:{x:number;y:number;z:number;team:number})=>{
       if(this.far(st.x,st.z,48))return;
+      if(st.team===m.player.team)this.accent('ring',st.x,st.y+.16,st.z,1.3,ember,0,1,0);
       for(let i=0;i<this.n(5);i++){
         const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a);
         this.spawn(st.x+dx,st.y+0.12,st.z+dz,dx,0.65,dz,0.68,0.18,0.54,this.dirt,this.dirt2,0.42,1.7);
       }
     });
+    m.ev.on('wardPulse',({st}:{st:{x:number;y:number;z:number;team:number}})=>{
+      if(st.team!==m.player.team||this.far(st.x,st.z,42))return;
+      const y=st.y+WARD.height+.08;
+      this.accent('ring',st.x,y,st.z,.72,0x7ee9ef);
+      this.accent('star',st.x,y,st.z,.40,0xb5ffe9);
+    });
     m.ev.on('capture',({team,obj}:{team:number;obj:{def:{x:number;z:number}}})=>{
       const {x,z}=obj.def;
       if(team!==m.player.team || !this.terrainH || this.far(x,z,42))return;
       const y=this.terrainH(x,z)+2.9;
+      this.accent('ring',x,y,z,1.36,starlight);
+      this.accent('star',x,y+.25,z,1.0,starlight);
       for(let i=0;i<this.n(7);i++){
         const a=i*2.4;
         this.spawn(x,y,z,Math.cos(a)*2.2,1.4+(i%3)*0.65,Math.sin(a)*2.2,1.1,0.09,0.045,0xffe2a3,0xd48b35,4.5,0.9,1.05);
@@ -133,6 +168,10 @@ export class Effects {
     });
     m.ev.on('smoke', (c: { x: number; y: number; z: number }) => { for (let i = 0; i < this.n(10); i++) this.spawn(c.x + rnd(1), c.y - 1, c.z + rnd(1), rnd(3), 1 + Math.random() * 2, rnd(3), 2.5, 1.5, 5, 0xdfe2e0, 0xb9bdbb, -0.1, 1.2); });
     m.ev.on('swing', (e: Shot) => {
+      if(!this.far(e.ox,e.oz,42)) {
+        const dx=e.ex-e.ox,dy=e.ey-e.oy,dz=e.ez-e.oz,k=.75/Math.max(1,Math.hypot(dx,dy,dz));
+        this.accent('slash',e.ox+dx*k,e.oy+dy*k-.17,e.oz+dz*k,.69,0xffdca1);
+      }
       if (e.type !== 'none' && !this.far(e.ex, e.ez, 32)) this.sparks(e.ex, e.ey, e.ez, e.nx, e.ny, e.nz, 4);
     });
     m.ev.on('shot', (e: Shot) => {
@@ -146,11 +185,54 @@ export class Effects {
       if (t.isPlayer || this.far(t.pos.x, t.pos.z, 120)) return;
       for (let i = 0; i < 3; i++) this.spawn(t.pos.x, t.pos.y + 1.2, t.pos.z, rnd(1.5), 0.5 + Math.random(), rnd(1.5), 0.35, 0.1, 0.22, 0x7a2f28, 0x4a3a34, 4, 3);
     });
-    m.ev.on('repairSpark', (e: { x: number; y: number; z: number }) => this.sparks(e.x, e.y, e.z, 0, 1, 0, 3));
+    m.ev.on('repairSpark', (e: { x: number; y: number; z: number }) => {
+      if(this.far(e.x,e.z,42))return;
+      this.accent('star',e.x,e.y,e.z,.35,jade);
+      this.sparks(e.x, e.y, e.z, 0, 1, 0, 3);
+    });
     m.ev.on('bounce', (g: { pos: THREE.Vector3 }) => { if (!this.far(g.pos.x, g.pos.z, 60)) this.spawn(g.pos.x, g.pos.y, g.pos.z, rnd(0.6), 0.6, rnd(0.6), 0.4, 0.1, 0.3, 0xb5a27c, 0xb5a27c, 1, 3); });
   }
 
   private far(x: number, z: number, d: number) { const dx = x - this.cam.x, dz = z - this.cam.z; return dx * dx + dz * dz > d * d; }
+
+  /** A single local cue. A zero normal faces the view. */
+  accent(kind:CombatShape,x:number,y:number,z:number,size:number,color:number,nx=0,ny=0,nz=0) {
+    if(size>0&&!this.far(x,z,145))this.shapes.show(kind,x,y,z,size,color,nx,ny,nz,this.reducedMotion());
+  }
+
+  rangeShot(origin:THREE.Vector3,end:THREE.Vector3,hit:boolean,itemId?:string) {
+    const item=itemId?arsenalItem(itemId):undefined;
+    const arcane=item&&(item.family==='hunt'||item.family==='launcher');
+    const color=arcane?item.color:ember;
+    this.tracer(origin.x,origin.y,origin.z,end.x,end.y,end.z,arcane?.06:.032,arcane?color:starlight);
+    this.muzzle(origin.x,origin.y,origin.z,end.x,end.y,end.z,arcane?.37:.295,color,false);
+    if(hit) {
+      this.accent('ring',end.x,end.y,end.z,arcane?.60:.42,color);
+      this.accent('star',end.x,end.y,end.z,.34,starlight);
+      if(arcane)for(let i=0;i<this.n(8);i++) {
+        const a=i*2.4;
+        this.spawn(end.x,end.y,end.z,Math.cos(a)*2.4,Math.sin(a)*2.4,rnd(.68),.37,.09,.024,0xc5f9ff,color,1.2,1.4,1.5);
+      }
+      else this.sparks(end.x,end.y,end.z,0,1,0,4);
+    }
+  }
+
+  private muzzle(x:number,y:number,z:number,ex:number,ey:number,ez:number,size:number,color:number,firstPerson:boolean) {
+    if(this.far(x,z,76))return;
+    const dx=ex-x,dy=ey-y,dz=ez-z,dist=Math.max(1e-3,Math.hypot(dx,dy,dz));
+    const nx=dx/dist,ny=dy/dist,nz=dz/dist;
+    if(!firstPerson) {
+      this.accent('star',x,y,z,size,starlight);
+      if(this.gr.particleScale>.5&&(!this.reducedMotion()||size>.8)) {
+        const d=size*.14;
+        this.accent('ring',x+nx*d,y+ny*d,z+nz*d,size*.55,color,nx,ny,nz);
+      }
+    }
+    if(!this.reducedMotion())for(let i=0;i<this.n(size>.8?5:3);i++) {
+      const speed=2.4+Math.random()*3*size;
+      this.spawn(x,y,z,nx*speed+rnd(2*size),ny*speed+rnd(2*size),nz*speed+rnd(2*size),.21+Math.random()*.14,.043+.038*size,.02,starlight,color,2.6,1.3,1.35);
+    }
+  }
 
   spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, c1: number, c2: number, grav: number, drag: number, glow = 0) {
     const i = this.pi; this.pi = (this.pi + 1) % MAXP;
@@ -175,12 +257,14 @@ export class Effects {
     for (let i = 0; i < this.n(count); i++) this.spawn(x, y, z, nx * 3 + rnd(4), ny * 3 + rnd(4) + 1.5, nz * 3 + rnd(4), 0.18 + Math.random() * 0.25, 0.07, 0.02, 0xfff1a8, 0xff8a2a, 9, 1, 3);
   }
 
-  private tracer(ox: number, oy: number, oz: number, ex: number, ey: number, ez: number, width: number) {
+  private tracer(ox: number, oy: number, oz: number, ex: number, ey: number, ez: number, width: number,color=starlight) {
     const dx = ex - ox, dy = ey - oy, dz = ez - oz, dist = Math.hypot(dx, dy, dz);
     if (dist < 3) return;
     const i = this.ti; this.ti = (this.ti + 1) % MAXT;
     const o = i * 10, t = this.tr;
     t[o] = ox; t[o + 1] = oy; t[o + 2] = oz; t[o + 3] = dx / dist; t[o + 4] = dy / dist; t[o + 5] = dz / dist; t[o + 6] = dist; t[o + 7] = 0; t[o + 8] = width;
+    this.tm.setColorAt(i,this.c.setHex(color).multiplyScalar(this.reducedMotion()?1.05:1.7));
+    this.tm.instanceColor!.needsUpdate=true;
     this.tAlive[i] = 1;
   }
 
@@ -199,8 +283,9 @@ export class Effects {
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
       mx = s.pos.x + fx * 0.95 + Math.cos(s.yaw) * 0.1; my = s.pos.y + s.eye - 0.22 + Math.sin(s.pitch) * 0.9; mz = s.pos.z + fz * 0.95 - Math.sin(s.yaw) * 0.1;
     }
-    this.tracer(mx, my, mz, e.ex, e.ey, e.ez, e.cannon ? 0.09 : magic ? .06 : .03);
+    this.tracer(mx, my, mz, e.ex, e.ey, e.ez, e.cannon ? 0.15 : magic ? .074 : .039,magic?item.color:starlight);
     if (e.ends) for (const p of e.ends) this.tracer(mx, my, mz, p.x, p.y, p.z, .017);
+    this.muzzle(mx,my,mz,e.ex,e.ey,e.ez,e.cannon?1.8:magic?.68:.50,magic?item.color:ember,isPlayerFoot&&!s.showBody);
     const near = !this.far(mx, mz, 220);
     if (near && !isPlayerFoot) {
       this.spawn(mx, my, mz, 0, 0, 0, 0.055, e.cannon ? 1.6 : 0.42, e.cannon ? 0.8 : 0.2, 0xfff2b8, 0xffb24a, 0, 0, 3.5);
@@ -210,11 +295,13 @@ export class Effects {
     if (isPlayerFoot || e.cannon && s.isPlayer || !this.far(mx, mz, 26)) {
       this.muzzleLight.position.set(mx, my + 0.1, mz);
       this.muzzleLight.color.setHex(magic ? item.color : 0xffc880);
-      this.muzzleLight.intensity = e.cannon ? 60 : 16;
+      this.muzzleLight.intensity = this.reducedMotion()?0:e.cannon?60:16;
     }
     if (e.type === 'none' || e.cannon || this.far(e.ex, e.ez, 170)) return;
     const x = e.ex + e.nx * 0.05, y = e.ey + e.ny * 0.05, z = e.ez + e.nz * 0.05;
     if (magic) {
+      this.accent('ring',x,y+.025,z,e.pulseRadius||.56,item.color,0,1,0);
+      this.accent('star',x,y,z,.66,0xfff0bd);
       const n = this.n(e.pulseRadius ? 32 : 7), speed = (e.pulseRadius ?? 0) / .32 || 2.3;
       for (let i = 0; i < n; i++) {
         const a = i * Math.PI * 2 / n;
@@ -224,20 +311,31 @@ export class Effects {
       return;
     }
     if (e.type === 'ground') {
+      if(!this.far(x,z,37))this.accent('slash',x,y+.025,z,.30,0xe7c792,e.nx,e.ny,e.nz);
       for (let i = 0; i < this.n(4); i++) this.spawn(x, y, z, rnd(1.6), 1.5 + Math.random() * 2, rnd(1.6), 0.5 + Math.random() * 0.3, 0.12, 0.36, this.dirt, this.dirt2, 5, 2.5);
       this.spawn(x, y, z, rnd(0.4), 0.7, rnd(0.4), 0.9, 0.25, 0.9, this.dirt, this.dirt2, -0.1, 2);
       this.mark(x, y, z, e.nx, e.ny, e.nz, 0.11);
     } else if (e.type === 'water') {
+      this.accent('ring',x,WATER_Y+.061,z,.58,0xafedf4,0,1,0);
       for (let i = 0; i < this.n(5); i++) this.spawn(x, WATER_Y + 0.05, z, rnd(1), 3 + Math.random() * 2.5, rnd(1), 0.45, 0.1, 0.22, 0xe6f2f4, 0x9fc4cc, 10, 1);
     } else if (e.type === 'world') {
       this.mark(x, y, z, e.nx, e.ny, e.nz, e.mat === 1 ? 0.05 : 0.07);
-      if (e.mat === 2) this.sparks(x, y, z, e.nx, e.ny, e.nz, 5);
+      if (e.mat === 2) {
+        this.accent('star',x,y,z,.36,starlight);
+        this.accent('slash',x+e.nx*.025,y+e.ny*.025,z+e.nz*.025,.32,ember,e.nx,e.ny,e.nz);
+        this.sparks(x, y, z, e.nx, e.ny, e.nz, 5);
+      }
       else {
         const c = e.mat === 1 ? 0x8a6a45 : e.mat === 3 ? 0xb8a777 : 0xa9a59b;
         for (let i = 0; i < this.n(4); i++) this.spawn(x, y, z, e.nx * 2 + rnd(1.5), e.ny * 2 + rnd(1.5) + 1, e.nz * 2 + rnd(1.5), 0.45 + Math.random() * 0.3, 0.1, 0.3, c, c, 4, 2.5);
         if (e.mat === 0) this.sparks(x, y, z, e.nx, e.ny, e.nz, 1);
       }
-    } else if (e.type === 'vehicle') this.sparks(x, y, z, e.nx, e.ny, e.nz, 6);
+    } else if (e.type === 'vehicle') {
+      this.accent('star',x,y,z,.48,starlight);
+      this.sparks(x, y, z, e.nx, e.ny, e.nz, 6);
+    } else if((e.type==='soldier'||e.type==='beast')&&!this.far(x,z,64)) {
+      this.accent('star',x,y,z,e.type==='beast'?.65:.34,e.type==='beast'?0xbdeaff:starlight);
+    }
   }
 
   /** Leave a small dark mark where a round struck. Oldest marks are reused. */
@@ -255,6 +353,7 @@ export class Effects {
 
   explosion(x: number, y: number, z: number, r: number) {
     const k = r / 9;
+    const quiet=this.reducedMotion();
     if (this.terrainH) {
       const gy = this.terrainH(x, z);
       if (y - gy < 2.5 && gy > 0.1) {
@@ -266,9 +365,12 @@ export class Effects {
       }
     }
     this.boomLight.position.set(x, y + 1.5, z);
-    this.boomLight.intensity = 260 * k;
+    this.boomLight.intensity = quiet?0:260*k;
     if (this.far(x, z, 320)) return;
-    this.spawn(x, y + 0.6, z, 0, 0, 0, 0.11, 2.5 * k, 8 * k, 0xfffbe0, 0xffc860, 0, 0, 5);
+    this.accent('star',x,y+.6,z,Math.min(4.1,r*.61),starlight);
+    this.accent('ring',x,y+.19,z,Math.min(8,r*.85),ember,0,1,0);
+    if(this.gr.particleScale>.5&&!quiet)this.accent('slash',x,y+.9,z,Math.min(4.6,r*.63),0xff9c59);
+    this.spawn(x, y + 0.6, z, 0, 0, 0, 0.11, 2.5 * k, (quiet?3.5:8) * k, 0xfffbe0, 0xffc860, 0, 0, quiet?1:5);
     // shock ring racing outwards along the ground
     for (let i = 0; i < this.n(16); i++) { const a = (i / 16) * 6.28; this.spawn(x, y + 0.15, z, Math.cos(a) * 22 * k, 0.2, Math.sin(a) * 22 * k, 0.28, 0.5 * k, 1.5 * k, 0xe9e4d8, 0xb9b2a2, 0, 5); }
     // embers that keep glowing as they fall
@@ -296,6 +398,7 @@ export class Effects {
   stroke(x:number,z:number,yaw:number,hand:number) {
     const side=hand?1:-1, c=Math.cos(yaw), s=Math.sin(yaw);
     const px=x+side*.32*c-.46*s, pz=z-side*.32*s-.46*c;
+    if(hand===0&&!this.far(px,pz,16))this.accent('ring',px,WATER_Y+.052,pz,.44,0x90dfe5,0,1,0);
     for(let i=0;i<this.n(3);i++)
       this.spawn(px,WATER_Y+.04,pz,side*.47*c+rnd(.32),1.05+i*.27,-side*.47*s+rnd(.32),
         .34,.055,.115,0xe6f2f4,0x9fc4cc,8,1);
@@ -368,7 +471,7 @@ export class Effects {
         }
         // Watercraft already emit a wake. Aircraft should never trail ground
         // dust at altitude, and distant wheels don't need a second emitter.
-        if (v.alive && v.spec.move==='ground' && !v.afloat && Math.abs(v.speed) > 4 && !this.far(v.pos.x,v.pos.z,85)) {
+        if (v.alive && v.spec.move==='ground' && !v.afloat && Math.abs(v.speed) > 4 && !this.far(v.pos.x,v.pos.z,85) && !(m && v.seats.includes(m.player))) {
           const wet = v.pos.y < 0.2;
           const bx = v.pos.x + Math.sin(v.yaw) * v.spec.hz, bz = v.pos.z + Math.cos(v.yaw) * v.spec.hz;
           const strength=Math.min(1,Math.abs(v.speed)/14);
@@ -415,6 +518,7 @@ export class Effects {
       this.tm.setMatrixAt(i, this.m4);
     }
     this.tm.instanceMatrix.needsUpdate = true;
+    this.shapes.update(dt,cam);
   }
 }
 

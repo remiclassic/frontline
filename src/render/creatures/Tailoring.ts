@@ -517,16 +517,19 @@ export function tailor(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FO
   loadout(a,id,k,p,style);
 }
 
-/** Both panels use the same fold at their shared hinge. The top of the second
- * slips under the first, so the drape remains continuous through large turns. */
-export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, lower: boolean, length: number,dye?:number[]) {
+export const capeDrop = (id: CharacterId, length: number) => length * (id === 'owl' ? .827 : .74);
+
+/** The shoulder yoke overlaps the train. Each span of the train starts and
+ * ends on the same cross-section as its neighbour so it can bend in the rig. */
+export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, length: number, dye?: number[]) {
   const [half,sweep,curve]=cuts[id].cape;
-  const cloak=id==='owl', royal=id==='fox'||id==='stag';
+  const cloak=id==='owl', royal=id==='fox'||id==='stag', lower=panel>0;
   const base=dye?.[0]??(id==='rabbit'?oxblood:id==='badger'?0x595034:id==='beaver'?k.leather:k.crimson);
   const lining=dye?.[1]??(id==='rabbit'?0x622326:id==='badger'?0x3e3827:id==='beaver'?k.leatherD:k.crimsonD);
   const trim=dye?.[2]??(id==='owl'?0xc1a55d:royal||id==='squirrel'?k.goldD:shade(base,1.2));
   const cols=fine()?(cloak||royal?9:7):5;
   const rows=fine()?(lower?3:2):lower?2:1;
+  const start=lower?panel-1:0, end=lower?panel:rows;
   const hem = (j:number, r:number, side:number):V3=>{
     const u=j/(cols-1)*2-1, v=r/rows, level=lower?1+v:v;
     const edge=lower&&r===rows;
@@ -536,36 +539,39 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, lower: boolean,
     const x=width*u+drift;
     const hemline = !edge ? 0 : cloak?.068*(u*u)+(j%2?-.036:0)
       : (.031*Math.sin(4*u-.9)-u*(royal?.105:.038))*Math.min(1,length*1.4);
-    const y=-v*(lower?length*(cloak?.827:.74):.4)+hemline+tuck;
-    // A ridge, a pair of softer pleats and a rolled outside edge.
-    const pleat = (j%2?.019:-.011)*(.46+.62*level)+Math.sin(4*u+.31)*.012;
+    const y=-v*(lower?capeDrop(id,length):.4)+hemline+tuck;
+    // Broad pleats drift across the length and open towards the hem.
+    const pleat = Math.sin(7.6*u+.87*level+.4)*(.012+.008*level)+Math.sin(3.4*u+.31)*.013;
     const curl = cloak?u*u:Math.max(0,u)**2;
     const z = pleat + .042*(1-u*u)-curve*curl*(.56+level*.4)-(id==='squirrel'?.121*Math.min(1,level):0);
     // Split the resting hinge angle between the two edge rows and ease the
     // folds around it. This avoids a hard horizontal step above the waist.
     const turn=lower?-.3*(1-v):.3*v;
     const roll=lower?.033*Math.sin(v*Math.PI*.9):.044*Math.sin(v*Math.PI);
-    return [x,y-z*Math.sin(turn),z*Math.cos(turn)+side*.006+roll-tuck*.78];
+    // Interior train seams lie in constant-Y planes. The baked overlap at
+    // the first row still pitches under the shoulder yoke.
+    return [x,lower&&r>0?y:y-z*Math.sin(turn),z*Math.cos(turn)+side*.006+roll-tuck*.78];
   };
   const out=(j:number,r:number)=>hem(j,r,1), inn=(j:number,r:number)=>hem(j,r,-1);
-  for (let r=0;r<rows;r++) for(let j=0;j<cols-1;j++) {
-    const tone = j%2?base:shade(base,.86);
+  for (let r=start;r<end;r++) for(let j=0;j<cols-1;j++) {
+    const u=(j+.5)/(cols-1)*2-1;
+    const tone = shade(base,.972+.027*Math.cos(u*5.3+.6));
     quad(a,out(j,r),out(j,r+1),out(j+1,r+1),out(j+1,r),tone);
     quad(a,inn(j,r),inn(j+1,r),inn(j+1,r+1),inn(j,r+1),lining);
   }
-  for(let r=0;r<rows;r++){
+  for(let r=start;r<end;r++){
     const c=cols-1;
     quad(a,out(0,r),inn(0,r),inn(0,r+1),out(0,r+1),lining);
     quad(a,out(c,r),out(c,r+1),inn(c,r+1),inn(c,r),trim);
     if(fine() && (royal||cloak)) {
       const border = (i:number):V3=>{
         const [x,y,z]=out(c,i), q=out(c-1,i);
-        return [x+.087*(q[0]-x),y+.087*(q[1]-y),z+.087*(q[2]-z)+.002];
+        return [x+.22*(q[0]-x),y+.22*(q[1]-y),z+.22*(q[2]-z)+.002];
       };
       quad(a,border(r),border(r+1),out(c,r+1),out(c,r),trim);
     }
   }
-  if(lower) for(let j=0;j<cols-1;j++){
+  if(lower && end===rows) for(let j=0;j<cols-1;j++){
     quad(a,out(j,rows),inn(j,rows),inn(j+1,rows),out(j+1,rows),lining);
     if(fine()){
       const line=(i:number,t:number):V3=>{

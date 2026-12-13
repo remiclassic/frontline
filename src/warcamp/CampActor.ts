@@ -71,7 +71,7 @@ export class CampRig extends CharacterRig {
     }
     if(hero && this.character==='fox' && this.cloth && (!look || look.pack==='standard')) {
       this.cloth.visible=false;
-      this.mantle=new Mantle(this.spine,look);
+      this.mantle=new Mantle(this.spine,look,this.brush);
     }
     this.dye = look ? cosmetic('uniform',look.uniform).colors : undefined;
     this.dress();
@@ -143,16 +143,16 @@ export class CampRig extends CharacterRig {
     super.setLod(level);
     this.dress();
   }
-  preview(t:number,dt:number) {
+  preview(t:number,dt:number,reduced:boolean) {
     this.showcase(t,'class');
-    this.mantle?.animate(dt,0,0,this.spine.rotation.x,0,false);
+    this.mantle?.animate(dt,{lean:this.spine.rotation.x,reduced});
   }
   dispose(){this.mantle?.dispose();}
   driving(dt: number, reduced: boolean) {
     this.freeLast = false;
     for (const shade of this.contact) shade.visible=false;
     for (const shade of this.shadows) shade.visible=false;
-    this.mantle?.animate(dt, 0, 0, this.spine.rotation.x, 1, reduced);
+    this.mantle?.animate(dt,{lean:this.spine.rotation.x,seated:1,reduced});
   }
   relax(s: Soldier, t: number, dt: number, move: number, action: Emote, reduced:boolean,
     bench:boolean, ground:(x:number,z:number)=>number) {
@@ -170,17 +170,23 @@ export class CampRig extends CharacterRig {
     this.hips.position.y *= 1 - (bench?.85:.76) * this.sitting;
     this.spine.rotation.x -= .14 * this.sitting;
     const wind = reduced ? 0 : Math.sin(t*2.4+s.id)*.05 + Math.sin(t*3.7)*.028;
-    const turn=angleDiff(this.yaw,s.yaw)/Math.max(dt,.001);
+    const turn=s.gait.active?s.gait.turnRate:angleDiff(this.yaw,s.yaw)/Math.max(dt,.001);
     this.yaw=s.yaw;
-    if(this.mantle) {
-      this.mantle.animate(dt,move*(.57+.43*this.sprintK),turn*.29,this.spine.rotation.x,this.sitting,reduced);
-    } else if(this.cloth) {
-      this.cloth.rotation.z += wind;
-      this.cloth.scale.y *= 1-.42*this.sitting;
-    }
     if(this.brush && this.character==='fox') {
       this.brush.rotation.y += .193+wind+.25*move+.43*this.sitting;
       this.brush.rotation.x -= .204+.43*this.sitting;
+    }
+    if(this.mantle) {
+      this.mantle.animate(dt,{
+        move:move*(.57+.43*this.sprintK), turn:turn*.24, lean:this.spine.rotation.x,
+        seated:this.sitting, reduced, lateral:this.lateral*move,
+        stride:Math.cos(2*s.walkPhase)*move*(1-this.air),
+        lift:-s.gait.vy*.18*this.air-this.landBend*.75,
+        acceleration:s.gait.accelForward/24,
+      });
+    } else if(this.cloth) {
+      this.cloth.rotation.z += wind;
+      this.cloth.scale.y *= 1-.42*this.sitting;
     }
     if(bench && !this.contact.length)this.addFootprints();
     const sun=LOOK.sunDir.value;

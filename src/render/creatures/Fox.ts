@@ -145,11 +145,12 @@ export function foxTorso(faction: FactionId = 'nwc', look?:Look|null) {
 }
 
 const variation=(s?:string)=>s&&s!=='standard'?':'+s:'';
-export function foxCape(panel: 0 | 1,style='standard') {
-  return once('fox:cape' + panel+variation(style), a => {
-    drape(a, BODY.id, KIT, !!panel, BODY.look?.capeLen ?? 1,cosmetic('cape',style).colors);
+export function foxCapes(style='standard') {
+  const panels=fine()?[0,1,2,3]:[0,1,2];
+  return panels.map(panel=>once('fox:cape' + panel+variation(style), a => {
+    drape(a, BODY.id, KIT, panel, BODY.look?.capeLen ?? 1,cosmetic('cape',style).colors);
     if (BODY.id === 'fox') transformSince(a, 0, mirrorX);
-  });
+  }));
 }
 /** Anchors in spine space. The commander wears his cape opposite the sweep of his tail. */
 export const CAPE_POS: V3 = [-0.155, 0.53, 0.112];
@@ -251,7 +252,7 @@ export function foxKit(level: 0 | 1, faction: FactionId = 'nwc', uniform = false
   try {
     return {
       torso: f(foxTorso(faction)), head: foxHead(), upperArm: f(foxUpperArm()), foreArm: f(foxForeArm()), thigh: foxThigh(), shin: foxShin(), boot: foxBoot(), gun: leaderCarbine(),
-      ears: [foxEar(1), foxEar(-1)], lids: foxLids(), tail: [foxTail(0), foxTail(1), foxTail(2)], cape: [f(foxCape(0)), f(foxCape(1))],
+      ears: [foxEar(1), foxEar(-1)], lids: foxLids(), tail: [foxTail(0), foxTail(1), foxTail(2)], cape: foxCapes().map(f),
     };
   } finally { LOD.level = was; }
 }

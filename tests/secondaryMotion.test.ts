@@ -75,6 +75,41 @@ it('leads a glance, settles the load after acceleration and bounds a long frame'
   expect(eyes.rotation.y).toBeCloseTo(0,6);
 });
 
+it('bends the cape train while keeping adjoining fabric and trim joined through LOD swaps',()=>{
+  const s=new Soldier(1,'Hawthorn',0,'leader');
+  s.state='alive';s.sprinting=true;s.speed=6;
+  s.gait.active=true;s.gait.speed=6;s.gait.forward=1;s.gait.turnRate=5;
+  const rig=new Sample(s,null);
+  for(let i=0;i<34;i++){
+    s.walkPhase+=.23;
+    rig.update(s,{dt:1/60,t:8+i/60,lie:0,prone:0,crouch:0,move:1,kick:0,reviving:false,ground:()=>0});
+  }
+  const vertices=(span:Mesh)=>{
+    const entries=new Map<string,Vector3>(), positions=span.geometry.attributes.position;
+    for(let i=0;i<positions.count;i++){
+      const point=new Vector3().fromBufferAttribute(positions,i);
+      entries.set(point.toArray().join(','),point.applyMatrix4(span.matrixWorld));
+    }
+    return entries;
+  };
+  for(const lod of [0,1,0] as const){
+    rig.setLod(lod);
+    rig.root.updateMatrixWorld(true);
+    const kit=characterKit('fox',lod), yoke=rig.root.getObjectByProperty('geometry',kit.cape[0]) as Mesh;
+    const bands=yoke.children[0].children.filter(o=>o.visible) as Mesh[];
+    expect(bands).toHaveLength(kit.cape.length-1);
+    const atRest=new Vector3(0,-kit.capeDrop,0), moving=atRest.clone().applyMatrix4(bands[bands.length-1].matrix);
+    expect(moving.distanceTo(atRest)).toBeGreaterThan(.025);
+    expect(bands[0].matrix.equals(bands[bands.length-1].matrix)).toBe(false);
+    for(let i=1;i<bands.length;i++){
+      const upper=vertices(bands[i-1]),lower=vertices(bands[i]);
+      const seam=[...upper].filter(([key])=>lower.has(key));
+      expect(seam.length).toBeGreaterThanOrEqual(10);
+      for(const [key,point] of seam)expect(point.distanceTo(lower.get(key)!)).toBeLessThan(.000001);
+    }
+  }
+});
+
 it('lays the full brush alongside the body in prone and both resting fall poses',()=>{
   for(const id of Object.keys(FIGURE) as CharacterId[])for(const pose of [0,1,2]){
     const s=new Soldier(pose,id,0,characterLabel(id).cls);

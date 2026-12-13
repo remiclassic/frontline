@@ -42,6 +42,14 @@ export function tailLengths(id:LongTail) {
   return sweeps[id].joints.map((_,i)=>Math.hypot(...tailJoint(id,i)));
 }
 
+/** Section centers and outer radii in the same bone space as the tail mesh. */
+export function tailSections(id:LongTail, part:number): [y:number,z:number,radius:number][] {
+  const {path,joints}=sweeps[id];
+  const first=part?joints[part-1]:0, last=joints[part]??path.length-1;
+  const [z0,y0]=path[first];
+  return path.slice(first,last+1).map(([z,y,w,h])=>[y-y0,z-z0,Math.max(w,h)]);
+}
+
 export function sweepTail(a:GeoAcc,id:LongTail,part:number,p:typeof FOX) {
   const {path,joints}=sweeps[id];
   const first=part ? joints[part-1] : 0, last=joints[part] ?? path.length-1;

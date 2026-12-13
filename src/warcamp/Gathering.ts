@@ -8,6 +8,7 @@ import type { Game } from '../Game';
 const pine=0x245644, amber=0xf9ae38, ivory=0xffe7a6, iron=0x43535c, rust=0xad5936;
 const glow=new THREE.Color(3.2,1.68,.27);
 const sides=[-1,1];
+const harvestColors:Record<Source,number>={wood:0xffce83,ore:0xbbd8ff,herb:0xb8f0a1,fish:0x94ece0,scrap:0xffd4a3};
 
 function grove(base:GeoAcc,full:GeoAcc) {
   // The stump remains after logging. Scalloped skirts overlap in layers.
@@ -174,6 +175,8 @@ export class Gathering {
     if(post.left>0){
       post.pulse=.58;
       this.g.audio.award();
+      const floor=p.deck??this.g.terrain.heightAt(p.cx,p.cz);
+      this.g.actionEffects?.reward(p.cx,floor+post.height*.42,p.cz,harvestColors[p.source],1.05,this.g.settings.data.reducedMotion);
       harvested?.();
     }
     return message;

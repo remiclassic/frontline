@@ -19,6 +19,7 @@ export class FrontierSession {
     const f=match.frontier!;
     match.ev.on('wildBank',({s}:{s:Match['player']})=>{
       this.save(false);
+      if(s.isPlayer)game.actionEffects?.reward(s.pos.x,s.pos.y,s.pos.z,0xa8efc2,1.4,game.settings.data.reducedMotion);
       if(f.order.commission&&s.isPlayer)ui.note(f.personal>=reliefTarget?
         'Relief cargo secured · Extract to resupply the settlement':'Relief · '+(reliefTarget-f.personal)+' more value needed');
     });
@@ -26,7 +27,11 @@ export class FrontierSession {
       this.save(true);
       this.campaign??=settleRelief(f.order,f.personal,f.extracted);
     });
-    match.ev.on('wildPickup',()=>audio.pack());
+    match.ev.on('wildPickup',({pos,good}:{pos:Match['player']['pos'];good:string})=>{
+      audio.pack();
+      const heart=good==='heart';
+      game.actionEffects?.reward(pos.x,pos.y,pos.z,heart?0xffd480:0xc2e4fa,heart?1.85:.82,game.settings.data.reducedMotion);
+    });
     match.ev.on('wildBulletin',({title,body}:{title:string,body:string})=>{
       ui.toast(title,body,'f');
       audio.frontierCall(title==='Final extraction'?'final':'signal');

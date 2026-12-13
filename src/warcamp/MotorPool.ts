@@ -27,6 +27,7 @@ function makeVehicle(index:number) {
 export function drive(v:Vehicle,dt:number,x:number,z:number,brake:boolean) {
   const sp=v.spec;
   const accel=sp.accel*dt;
+  v.braking=brake;
   if(brake)v.speed-=clamp(v.speed,-accel*2.4,accel*2.4);
   else if(z>0)v.speed+=accel*z*(v.speed<0?2.2:1);
   else if(z<0)v.speed+=accel*z*(v.speed>0?2.4:.7);
@@ -200,6 +201,7 @@ export class MotorPool {
       const [a,b]=route[this.next],last=this.next===route.length-1;
       if(Math.hypot(p.x-a,p.z-b)<(last?2.75:4.25)&&(!last||Math.abs(v.speed)<.65)){
         this.g.audio.uiClick();
+        this.g.actionEffects?.reward(a,4.1,b,last?0xffdd98:0xbaf0d8,last?2.3:1.58,this.g.settings.data.reducedMotion);
         if(last){
           const best=!this.best||this.time<this.best;
           this.result=(best?'New best':'Finished')+' · '+this.time.toFixed(2)+' s';
@@ -209,7 +211,8 @@ export class MotorPool {
         }else{this.next++;this.mark()}
       }
     }
-    root.position.set(p.x,4,p.z);
+    p.y=4;
+    root.position.copy(p);
     root.rotation.y=v.yaw;
     this.walker.actor.drive(dt,v,root.position);
     for(const wheel of wheels)wheel.rotation.set(-v.wheelSpin,wheel.position.z<0?v.steer*.32:0,0,'YXZ');

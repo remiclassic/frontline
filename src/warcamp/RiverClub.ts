@@ -95,6 +95,8 @@ export class RiverClub {
       this.w.emote('cheer');
       if(this.camp.catchFish()){
         this.jump=1;
+        const bobber=this.float!.position;
+        this.g.actionEffects?.reward(bobber.x,.06,bobber.z,0xacf1df,1.25,this.g.settings.data.reducedMotion);
         const catchLoot=gather('fish','river');
         const catchName=['Brook trout','Golden perch','Silver chub','Rosefin'][Math.floor(Math.random()*4)];
         this.note=catchName+' · +'+tier+' crown'+(tier===1?'':'s')+' · '+this.camp.data.catches+' caught · '+catchLoot;
@@ -108,7 +110,10 @@ export class RiverClub {
     const bite=this.timer.state==='bite';
     if(was!==this.timer.state){
       this.note=bite?'A bite! Reel now':'It got away · Cast again';
-      if(bite)this.g.audio.uiClick();
+      if(bite){
+        this.g.audio.uiClick();
+        this.g.effects?.accent('ring',f.position.x,.045,f.position.z,.78,0xc6fff0,0,1,0);
+      }
     }
     f.visible=this.timer.state!=='ready';
     const sway=this.g.settings.data.reducedMotion?0:Math.sin(this.timer.time*(bite?20:3));

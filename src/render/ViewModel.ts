@@ -12,6 +12,7 @@ import { Controls } from './viewmodel/Controls';
 import { Arm } from './viewmodel/Arm';
 import { buildModel, buildModels, type Model } from './viewmodel/Equipment';
 import { presentation, readTuning, items, OPEN_HAND } from './viewmodel/Poses';
+import { flashStar } from './CombatShapes';
 
 export { buildModels };
 
@@ -39,6 +40,7 @@ export class ViewModel {
   private readonly destination=new THREE.Vector3();
   private readonly spare=new THREE.Vector3();
   private readonly flash:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
+  private readonly reloadSpark:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly dot:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly dye?:number[];
   private readonly gloves?:number[];
@@ -59,9 +61,13 @@ export class ViewModel {
     this.models=buildModels(this.layer.material,this.finish);
     this.layer.scene.add(this.root);this.root.add(this.mount);
     for(const id of items)this.attach(this.models[id]);
-    this.flash=new THREE.Mesh(new GeoAcc().prim(UNIT.cone4,0,0,-.09,.093,.2,.093,0xffffff,-Math.PI/2).build(),new THREE.MeshBasicMaterial({color:0xffcb64}));
+    const ink=flashStar();
+    this.flash=new THREE.Mesh(ink,new THREE.MeshBasicMaterial({color:0xffdfa0,vertexColors:true,side:THREE.DoubleSide,depthWrite:false}));
+    this.reloadSpark=new THREE.Mesh(ink.clone(),new THREE.MeshBasicMaterial({color:0xccf9df,vertexColors:true,side:THREE.DoubleSide,depthWrite:false}));
+    this.flash.name='Muzzle star';this.reloadSpark.name='Magazine seating glint';
+    this.flash.visible=this.reloadSpark.visible=false;
     this.dot=new THREE.Mesh(new THREE.CircleGeometry(.0034,8),new THREE.MeshBasicMaterial({color:0xff2610}));
-    this.mount.add(this.flash,this.dot);
+    this.mount.add(this.flash,this.reloadSpark,this.dot);
     this.setCharacter('fox');
     this.root.visible=false;
   }
@@ -98,7 +104,7 @@ export class ViewModel {
     this.mount.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
     this.cabin?.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
     this.controls?.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
-    this.layer.material.dispose();this.flash.material.dispose();this.dot.material.dispose();
+    this.layer.material.dispose();this.flash.material.dispose();this.reloadSpark.material.dispose();this.dot.material.dispose();
     release(this.root);
   }
 
@@ -167,7 +173,23 @@ export class ViewModel {
     this.dot.visible=model.dot&&model.mesh.visible&&pc.ads>.8&&Math.abs(sight.x)<1e-6&&Math.abs(sight.y)<1e-6;
     this.dot.position.copy(model.sight);
     this.flash.position.copy(model.muzzle);
+    this.flash.position.z-=.025;
     this.flash.visible=motion.flash>0&&model.mesh.visible&&!!model.mag;
+    if(this.flash.visible) {
+      const item=arsenalItem(id), arcane=item&&(item.family==='launcher'||item.family==='hunt');
+      const sightClearance=1-.42*pc.ads;
+      this.flash.material.color.setHex(arcane?item.color:0xffdda3).multiplyScalar(opt.reducedMotion?.66:1);
+      this.flash.scale.setScalar((opt.reducedMotion?.084:.142+.052*motion.flash/.045)*sightClearance);
+      this.flash.rotation.z=opt.reducedMotion?0:(Math.floor(p.lastShotT*109)%13)*.43;
+    }
+    const reload=p.reloadT>0&&p.slot.def.reload>0?1-p.reloadT/p.slot.def.reload:0;
+    this.reloadSpark.visible=!!model.mag&&model.mesh.visible&&p.slot.def.id===id&&reload>.733&&reload<.804;
+    if(this.reloadSpark.visible&&model.mag) {
+      this.reloadSpark.position.copy(model.mag.position).add(model.magEdge);
+      this.reloadSpark.position.x-=.014;
+      this.reloadSpark.rotation.z=.32;
+      this.reloadSpark.scale.setScalar((opt.reducedMotion?.029:.055)*Math.sin(Math.PI*(reload-.733)/.071));
+    }
 
     for(let i=0;i<2;i++){
       const arm=this.arms[i],side=arm.side;

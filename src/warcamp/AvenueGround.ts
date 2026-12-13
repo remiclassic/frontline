@@ -13,11 +13,13 @@ const pools=[
   [.72,22.26,.36,.18],[-2.34,19.52,.87,.46],[1.084,16.56,.76,.38],
   [-.66,10.09,.49,.48],[2.47,-4.22,.53,.32],
 ];
+const puddles:V3[][]=[];
 // The surface stays within a few centimetres of the smooth collision floor.
 function poolMesh(w:Workshop,y:number) {
   const a=new GeoAcc(), soil=w.acc(0,22);
   for(const [x,z,rx,rz] of pools) {
     const lip=ring('y',[x,y+.022,z],rx,rz,17,{seed:x,jitter:.47});
+    puddles.push(lip);
     for(let i=0;i<lip.length;i++) {
       const u=lip[i],v=lip[(i+1)%lip.length];
       const land=(p:V3):V3=>[x+(p[0]-x)*1.27,y+.006,z+(p[2]-z)*1.25];
@@ -45,9 +47,31 @@ function poolMesh(w:Workshop,y:number) {
 
 const colours=[0xb88b6a,0xab856b,0xb49376,0x96786b,0xad8870,0xc69e7a,0xbb9070,0x9b8277];
 const edge=(z:number)=>3.16+.19*Math.cos(.63*z)+.22*Math.cos(.29*z)+Math.min(.85,Math.max(0,(10-z)*.18));
+const pavers=new Map<string,{top:V3[]; y:number}[]>();
+
+function inside(x:number,z:number,polygon:V3[]) {
+  let found=false;
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++) {
+    const [a,,b]=polygon[i], [u,,v]=polygon[j];
+    if((b>z)!==(v>z)&&x<a+(u-a)*(z-b)/(v-b))found=!found;
+  }
+  return found;
+}
+
+/** Painted pavers and puddles sit above the smooth walking floor. Footprints
+ * and splash effects sample these same authored shapes. */
+export function avenueSurfaceAt(x:number,z:number) {
+  const puddle=puddles.find(lip=>inside(x,z,lip));
+  if(puddle)return {kind:'wet' as const,y:puddle[0][1]};
+  const stones=pavers.get(`${Math.floor(x)},${Math.floor(z)}`);
+  const stone=stones?.find(({top})=>inside(x,z,top));
+  if(stone)return {kind:'stone' as const,y:stone.y};
+}
 
 export function paving(w:Workshop) {
   const random=mulberry32(6578), y=w.frame(0,0,0).y0;
+  pavers.clear();
+  puddles.length=0;
   // The pavers are hand-cut octagons. Clip individual corners differently,
   // shade each bevel, then break the courses where wheels collect water.
   function stone(x:number,z:number,sx:number,sz:number,colour:number,thickness:number,drift=0) {
@@ -58,6 +82,15 @@ export function paving(w:Workshop) {
       part(.5,.5-nick()),part(.5,-.5+nick()),part(.5-nick(),-.5),part(-.5+nick(),-.5)];
     const bottom=top.map(([u,,v]):V3=>[x+(u-x)*1.097,y-.014,z+(v-z)*1.106]);
     loft(a,[bottom,top],colour,{capEnd:[x,h+.007,z]});
+    const stone={top,y:h+.007};
+    for(let ix=Math.floor(x-sx/2);ix<=Math.floor(x+sx/2);ix++){
+      for(let iz=Math.floor(z-sz/2-Math.abs(drift)/2);iz<=Math.floor(z+sz/2+Math.abs(drift)/2);iz++){
+        const key=`${ix},${iz}`;
+        let cell=pavers.get(key);
+        if(!cell)pavers.set(key,cell=[]);
+        cell.push(stone);
+      }
+    }
   }
   for(let z=-9.97;z<33;) {
     const depth=.236+.294*random(), width=edge(z);

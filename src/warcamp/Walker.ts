@@ -175,6 +175,10 @@ export class Walker {
     const distance = Math.hypot(this.x - x, this.z - z);
     const speed = distance / Math.max(dt,.0001);
     this.actor.tick(dt,this.x,this.z,this.yaw,speed,this.y,this.pitch * .48,!this.grounded);
+    if(dt>0) {
+      this.game.groundTrails?.track(this.actor.soldier,this.game.terrain,this.game.col,true);
+      this.game.actionEffects?.track(this.actor.soldier,opts.reducedMotion);
+    }
     if (this.grounded && (gait.contact>=0 || (catchStep && speed>.5))) {
       const top = this.game.terrain.heightAt(this.x,this.z);
       this.game.audio.step(sprint || catchStep, this.y < WATER_Y, this.y > top + .04 ? 'wood' : 'grass');

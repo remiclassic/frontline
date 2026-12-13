@@ -125,6 +125,8 @@ export class Practice {
   private readonly course = new THREE.Mesh(slalom(),sharedMat);
   private readonly gate = new THREE.Mesh(gate(),sharedMat);
   private readonly direction = new THREE.Vector3();
+  private readonly shotOrigin = new THREE.Vector3();
+  private readonly shotEnd = new THREE.Vector3();
   private readonly discs = [-46,-42,-38,-45,-39].map((x,i) => ({
     x, home:x, moving:i>=3, down:0, face:new THREE.Mesh(disc(i>=3),sharedMat)
   }));
@@ -364,16 +366,30 @@ export class Practice {
     }).sort((a,b)=>a.dist-b.dist);
     const first=targets[0];
     const reach=melee?1.48:a.family==='shotgun'?1.6:radius;
-    if(!first||first.t<=0||first.dist>reach||melee&&first.t>def.range){
+    const strike=first&&first.t>0&&first.dist<=reach&&(!melee||first.t<=def.range)?first:undefined;
+    if(!melee){
+      const backstop=dir.z<-.08?(-28.4-cam.position.z)/dir.z:25;
+      const distance=strike?.t??Math.min(def.range,Math.max(4,backstop),32);
+      if(!this.game.gr.viewmodel?.muzzleWorld(this.shotOrigin)){
+        this.shotOrigin.copy(cam.position).addScaledVector(dir,.66);
+        this.shotOrigin.y-=.16;
+      }
+      this.shotEnd.copy(cam.position).addScaledVector(dir,distance);
+      this.game.effects?.rangeShot(this.shotOrigin,this.shotEnd,!!strike,a.id);
+    }else if(strike){
+      this.shotEnd.copy(cam.position).addScaledVector(dir,strike.t);
+      this.game.effects?.accent('slash',this.shotEnd.x,this.shotEnd.y,this.shotEnd.z,.64,0xffe3a4);
+    }
+    if(!strike){
       this.streak=0;return;
     }
-    if(this.marked>=0&&first.d!==this.discs[this.marked]){
+    if(this.marked>=0&&strike.d!==this.discs[this.marked]){
       this.say('Tag the crowned disc');this.streak=0;return;
     }
     if(this.mode==='relay'&&w.rangePose!==relayLeg(this.leg).stance){
       this.say('Switch to '+positions[relayLeg(this.leg).stance]);return;
     }
-    const gold=first.dist<.19;
+    const gold=strike.dist<.19;
     this.game.audio.hit(true,gold);
     this.flash=.18;
     this.hits++;
@@ -381,7 +397,7 @@ export class Practice {
     this.started=true;
     let points=0;
     for(const hit of targets){
-      if(hit!==first&&!(a.family==='launcher'&&hit.d.face.position.distanceTo(first.d.face.position)<3.8)&&
+      if(hit!==strike&&!(a.family==='launcher'&&hit.d.face.position.distanceTo(strike.d.face.position)<3.8)&&
         !(a.family==='shotgun'&&hit.dist<1.6)&&!(melee&&hit.dist<1.48))continue;
       hit.d.down=2.4;
       points+=bonuses(w.rangePose,hit.d.moving,hit.dist<.19);
@@ -476,6 +492,7 @@ export class Practice {
     }
     const p = this.gate.position;
     if (Math.hypot(w.x-p.x,w.z-p.z) < 1.43) {
+      this.game.actionEffects?.reward(p.x,ground+.09,p.z,0xffd994,1.45,this.game.settings.data.reducedMotion);
       if (++this.current === course.length) { this.finish(); return this.result; }
       this.nextGate();
       this.game.audio.hit(true,false);

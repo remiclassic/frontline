@@ -43,10 +43,13 @@ import { FieldDialogue } from './core/FieldDialogue';
 import { GameRenderer } from './render/Renderer';
 import { EntityViews } from './render/Views';
 import { Effects } from './render/Effects';
+import { ActionEffects } from './render/ActionEffects';
+import { GroundTrails } from './render/GroundTrails';
 import { Culler } from './render/Culler';
 import { ViewModel } from './render/ViewModel';
 import { AudioManager } from './audio/Audio';
 import { UI } from './ui/UI';
+import { SpeedEffects } from './ui/SpeedEffects';
 import { buildMapBase, buildElevation } from './ui/MapView';
 import { Bench, SUITE_MAPS, SUITE_SIZES, saveSuite, type BenchResult, type BenchSuite } from './core/Bench';
 import { VERSION } from './version';
@@ -116,6 +119,9 @@ export class Game {
   private wildlife?: Wildlife;
   mapBase!: HTMLCanvasElement;
   effects!: Effects;
+  groundTrails!: GroundTrails;
+  actionEffects!: ActionEffects;
+  private speedEffects!: SpeedEffects;
   match: Match | null = null;
   pc: PlayerController | null = null;
   views: EntityViews | null = null;
@@ -128,7 +134,10 @@ export class Game {
   film?: BattleFilm;
   cinema?: Cinema;
   watchFilm(){
-    if(this.state==='results' && this.film && !this.cinema)this.cinema=new Cinema(this,this.film);
+    if(this.state==='results' && this.film && !this.cinema){
+      this.groundTrails?.clear();
+      this.cinema=new Cinema(this,this.film);
+    }
   }
   private useCamp = false;
   get returnsToCamp() { return this.useCamp; }
@@ -195,7 +204,11 @@ export class Game {
       throw err;
     }
     prog(0.2, 'Sculpting terrain'); await nextFrame();
-    this.effects = new Effects(this.gr.scene, this.gr, []);
+    this.effects = new Effects(this.gr.scene, this.gr, [], () => this.settings.data.reducedMotion);
+    this.groundTrails = new GroundTrails(this.gr.scene, () => this.settings.data.reducedMotion
+      ? Math.min(.36,this.gr.particleScale) : this.gr.particleScale);
+    this.actionEffects = new ActionEffects(this.effects, () => this.gr.particleScale);
+    this.speedEffects = new SpeedEffects(this.canvas);
     // Re-evaluate the active device on every launch. Fixed presets survive hardware changes.
     try {
       const dev = probe(this.gr.backend, this.gr.gpuName, new URLSearchParams(location.search).has('webgl'));
@@ -833,6 +846,10 @@ export class Game {
     this.vm?.dispose();
     this.gr.removeViewmodel();
     this.match = null; this.pc = null; this.views = null; this.vm = null;
+    this.groundTrails?.clear();
+    this.actionEffects?.clear();
+    this.effects?.clearFilm();
+    this.speedEffects?.update(0);
   }
 
   private createMatch() {
@@ -1351,6 +1368,26 @@ export class Game {
     if (cam.fov !== 55) { cam.fov = 55; cam.updateProjectionMatrix(); }
   }
 
+  private updateSpeedEffects(dt:number) {
+    const {ui,pc}=this;
+    const camp=this.state==='menu'&&this.input.exploring?this.camp:undefined;
+    const player=this.state==='playing'?this.match?.player:camp?.walker.actor.soldier;
+    if(!player || player.state!=='alive' || this.cinema || this.visit || this.photo ||
+      ui.modalOpen || ui.mapOpen || ui.scoreOpen || ui.radialOpen || pc?.scoped || camp?.practice.aiming) {
+      this.speedEffects.update(dt);
+      return;
+    }
+    const ride=camp?.motor.vehicle??player.vehicle, gait=player.gait;
+    const medium=player.swimming||ride?.afloat||ride?.spec.move==='water'?'water':ride?.spec.move==='air'||player.airborne?'air':'ground';
+    const diveSpeed=player.airborne&&gait.dive>.05?Math.abs(gait.vy)*.74:0;
+    this.speedEffects.update(dt,{
+      speed:ride?.speed??Math.max(player.speed,diveSpeed), vehicleMaxSpeed:ride?.spec.maxSpeed, medium,
+      turn:clamp(ride?.steer??gait.turnRate/5,-1,1), lateral:ride?0:gait.lateral,
+      surge:Math.max(gait.dodge,gait.slide,gait.kick,gait.dive), intensity:this.settings.data.motionIntensity,
+      reducedMotion:this.settings.data.reducedMotion, detail:this.gr.fx.detail,
+    });
+  }
+
   private frame(now: number) {
     // a battlefield is being built in stages: the world is half made, so draw nothing until it is done
     if (this.building) { this.last = now; return; }
@@ -1373,7 +1410,11 @@ export class Game {
     else if (this.state === 'menu' && this.camp) {
       this.camp.tick(dt);
       const vehicle=this.camp.motor.vehicle;
-      if(vehicle){engine=true;vspeed=vehicle.speed}
+      if(vehicle){
+        engine=true;vspeed=vehicle.speed;
+        this.groundTrails.vehicle(vehicle,this.terrain,this.col,true);
+        this.actionEffects.ride(vehicle,vehicle.pos.y,this.settings.data.reducedMotion);
+      }
     } else if (this.state === 'menu' || this.state === 'results' || this.state === 'loading') {
       this.setMenuCamera(dt);
     } else if (this.state === 'editor' && this.editor) {
@@ -1414,9 +1455,17 @@ export class Game {
       simMs=performance.now()-s0;
       pc.update(dt);
       if(this.views)this.views.playerUsing=pc.using||pc.treatProg>0;
-      if (p.vehicle && p.state === 'alive') { engine = !p.vehicle.parked; vspeed = p.vehicle.speed + (p.vehicle.throttle !== 0 ? 2 : 0); }
+      if (p.vehicle && p.state === 'alive') {
+        const vehicle=p.vehicle;
+        engine = !vehicle.parked; vspeed = vehicle.speed + (vehicle.throttle !== 0 ? 2 : 0);
+        this.groundTrails.vehicle(vehicle,this.terrain,this.col);
+        this.actionEffects.ride(vehicle,vehicle.pos.y,this.settings.data.reducedMotion);
+      }
+      this.groundTrails.track(p,this.terrain,this.col);
+      this.actionEffects.track(p,this.settings.data.reducedMotion);
       // The same touchdown that drives the pose, even on the cheap distant model.
       for (const s of m.soldiers) {
+        if(s.ai && s.team===p.team && s.dist2(p)<18*18)this.groundTrails.track(s,this.terrain,this.col);
         if(s.swimming && s.gait.stroke>=0 && s.dist2(p)<22*22) {
           this.effects.stroke(s.pos.x,s.pos.z,s.yaw,s.gait.stroke);
           if(s===p)this.audio.step(false,true);
@@ -1477,7 +1526,10 @@ export class Game {
       this.access.update(raw, m, this.state === 'playing');
       if (m && this.vm && this.pc) { this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox'); this.vm.update(dt, this.pc, m); }
       if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody || this.pc?.build.open)) this.vm.root.visible = false;
-      if(!this.cinema)this.effects.update(dt, cam, m);
+      if(!this.cinema){
+        this.groundTrails.update(baseDt);
+        this.effects.update(dt, cam, m);
+      }
     }
     if(this.state==='playing'&&this.settings.data.companions)this.dialogue?.update(this.gr.snowing||this.mapId.startsWith('frost'));
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.pc && this.state === 'playing' ? this.pc.yaw : cam.rotation.y);
@@ -1512,6 +1564,7 @@ export class Game {
     this.world.veg.update(raw, this.gr.camera.position);
     for(const geo of this.world.districts)adjustDetail(geo,cam.position,this.world.veg.r.mid);
     const active = this.state === 'playing' || this.state === 'command' || (this.state === 'menu' && !!this.camp);
+    this.updateSpeedEffects(baseDt);
     this.gr.update(dt, raw, active && !this.bench && !this.testing && !this.cinema && !ui.modalOpen && !document.hidden);
     this.animMs = performance.now() - u0 + viewMs;
     const h0 = performance.now();

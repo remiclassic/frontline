@@ -61,12 +61,16 @@ export class HuntSession {
     });
     m.ev.on('beastBreak',({part}:{part:number})=>{
       g.effects.debris(pos.x,pos.y+2,pos.z,color,10);
+      if(pos.distanceToSquared(m.player.pos)<65*65)
+        g.effects.accent('star',pos.x,pos.y+2,pos.z,1.07,0xffe0a5);
       g.audio.smash(pos.x,pos.y+2,pos.z,false);
       g.ui.note(b.parts[part]+' broken · Staggered');
     });
     m.ev.on('beastImpact',()=>{
       g.audio.play('thud','sfx',1.3,.48,pos.x,pos.y,pos.z,18,150);
       g.effects.debris(pos.x,pos.y+.25,pos.z,id==='frostfang'?0xcdeaff:0x977150,9);
+      if(pos.distanceToSquared(m.player.pos)<55*55)
+        g.effects.accent('ring',pos.x,pos.y+.095,pos.z,2.2,id==='frostfang'?0xcdeaff:0xe5ba7d,0,1,0);
     });
     m.ev.on('matchEnd',()=>{
       if(this.report)return;

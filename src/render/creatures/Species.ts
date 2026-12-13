@@ -7,11 +7,12 @@ import { artisanHelm } from './ArtisanArmor';
 import { GeoAcc } from '../../world/Geo';
 import { loft, ring, plate, tri, transformSince, LOD, type V3 } from './Sculpt';
 import { cloth } from './Culture';
+import { capeDrop } from './Tailoring';
 import type { FactionId } from '../../sim/Factions';
 import type { ClassId } from '../../config';
 import {
   FOX, KIT, BODY, once, mat4, both, withPack, withCharacter, type CharacterId, type Look7,
-  foxTorso, foxHead, foxUpperArm, foxForeArm, foxThigh, foxShin, foxBoot, leaderCarbine, foxEar, foxLids, foxTail, foxCape, foxMid,
+  foxTorso, foxHead, foxUpperArm, foxForeArm, foxThigh, foxShin, foxBoot, leaderCarbine, foxEar, foxLids, foxTail, foxCapes, foxMid,
   EAR_POS, EYE_Y, TAIL_LEN, CAPE_POS, CAPE_JOINT, LEADER_JOINT, CLOAK_POS, CLOAK_JOINT,
 } from './Fox';
 
@@ -237,7 +238,7 @@ export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId =
         torso:f(withPack(look?.pack??'standard',()=>foxTorso(faction,look))),
         upperArm:f(foxUpperArm()),foreArm:f(foxForeArm(look?.gloves)),thigh:f(foxThigh(look?.leggings)),
         shin:foxShin(look?.boots),boot:foxBoot(look?.boots),gun:leaderCarbine(),
-        cape:[f(foxCape(0,look?.cape)),f(foxCape(1,look?.cape))]
+        cape:foxCapes(look?.cape).map(f), capeDrop:capeDrop(id,def?.look.capeLen??1),
       };
       const cloak = !!def?.look.cloak;
       // Heavier loads leave the broad drape over the outside shoulder.

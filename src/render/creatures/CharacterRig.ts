@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { angleDiff, clamp, damp, smoothstep } from '../../core/math';
+import { angleDiff, clamp, damp, smoothstep, TAU } from '../../core/math';
 import { sharedMat } from '../../world/Geo';
 import type { Look } from '../../core/Career';
 import type { Soldier } from '../../sim/Soldier';
@@ -41,7 +41,7 @@ class Spring {
  *
  * The body, arms, legs and weapon are posed by the same IK as every other soldier; on top of that come the parts
  * that give the character life: ears that flick and flatten, eyelids that blink, a three-segment tail that sways
- * and counter-swings with the stride, and a two-panel cape that trails behind on a damped spring.
+ * and counter-swings with the stride, and a cape with a pinned yoke and a train that follows on damped springs.
  *
  * `detail` 0 drops the face and ear motion (distant soldiers, §16 LOD1).
  */
@@ -50,12 +50,19 @@ export class CharacterRig extends SoldierRig {
   private lids: THREE.Mesh;
   private expression: THREE.Mesh;
   private tail: THREE.Mesh[] = [];
-  private cape: THREE.Mesh[] = [];
+  private readonly capeYoke: THREE.Mesh;
+  private readonly capeTrain = new THREE.Group();
+  private readonly capeSpans: THREE.Mesh[];
   private blinkT = 0; private blinkIn = 2;
   private earT = [0, 0]; private earIn = [3, 5];
   private trail=new Spring();
   private hem=new Spring();
   private load=new Spring();
+  private capeReach=new Spring();
+  private capeSway=new Spring();
+  private capePhase=0;
+  private capeFlutter=0;
+  private capeFreedom=0;
   private tailK = 0;
   private earFold = 0;
   private follow = 0;
@@ -124,10 +131,18 @@ export class CharacterRig extends SoldierRig {
       }
       parent.add(t); this.tail.push(t); parent = t;
     }
-    const c0 = M(kit.cape[0]), c1 = M(kit.cape[1]);
-    c0.position.set(...kit.capePos); c1.position.set(...kit.capeJoint);
-    c0.position.y *= shape.torso;
-    c0.add(c1); this.spine.add(c0); this.cape.push(c0, c1);
+    this.capeYoke = M(kit.cape[0]);
+    this.capeYoke.position.set(...kit.capePos);
+    this.capeYoke.position.y *= shape.torso;
+    this.capeTrain.position.set(...kit.capeJoint);
+    this.capeSpans = kit.cape.slice(1).map(g => {
+      const span = M(g);
+      span.matrixAutoUpdate = false;
+      this.capeTrain.add(span);
+      return span;
+    });
+    this.capeYoke.add(this.capeTrain);
+    this.spine.add(this.capeYoke);
   }
 
   private lod = 0;
@@ -140,10 +155,17 @@ export class CharacterRig extends SoldierRig {
     this.head.geometry = level?k.head:expressiveHead(this.character,k.head).skull;
     this.expression.visible=!level;
     this.gun.geometry = k.gun; this.lids.geometry = k.lids;
-    for (let i = 0; i < 2; i++) { this.armU[i].geometry = k.upperArm; this.armL[i].geometry = k.foreArm; this.legU[i].geometry = k.thigh; this.legL[i].geometry = k.shin; this.boot[i].geometry = k.boot; this.cape[i].geometry = k.cape[i]; }
+    for (let i = 0; i < 2; i++) { this.armU[i].geometry = k.upperArm; this.armL[i].geometry = k.foreArm; this.legU[i].geometry = k.thigh; this.legL[i].geometry = k.shin; this.boot[i].geometry = k.boot; }
+    this.capeYoke.geometry = k.cape[0];
+    this.capeSpans.forEach((span, i) => {
+      const g = k.cape[i+1];
+      span.visible = !!g;
+      if (g) span.geometry = g;
+    });
     this.ears.forEach((e, i) => { e.geometry = k.ears[i]; });
     this.tail.forEach((t, i) => { t.geometry = k.tail[i]; });
     this.detail = level ? 0 : 1;
+    this.bendCape();
     if (level) this.lids.visible = false;
   }
 
@@ -322,31 +344,49 @@ export class CharacterRig extends SoldierRig {
       }
     }
 
-    // ---- cape: trails behind on a spring. The spring models only the drag of moving; the body's lean is cancelled
-    // separately (the panels hang from the spine), so the trail limit below holds in world terms.
+    // The shoulder follows the body while the train keeps moving through a stop or turn.
     const lean = this.spine.rotation.x + this.hips.rotation.x;
     const want = -(mv*.29 + sk*.23 + acceleration*.14 + this.glide*.38)*free*Math.sqrt(shape.spring)-flat*.2-this.swimK*.36;
-    // a long wool cape is heavy: it trails back at most ~25° from its rest slope, even at a sprint
     const trail=Math.min(.23,this.trail.step(want,dt,heavy?7.5:10,.45,this.detail));
     const comp = -lean * .9 * (1-flat);
-    const flap = Math.sin(t * (4 + sk * 5) + this.seed) * (.022 + mv*.05)*(this.detail?1:.25)*free;
-    // walking: the lower panel brushes back and forth with the stride
-    const brush = Math.sin(s.walkPhase) * 0.06 * strideWeight * (1 - flat);
-    // at rest the top panel slopes back over the pack and the lower one hangs straight down from it; moving, the
-    // lower panel trails at about 80% of the upper one's angle, so the cape bends rather than lifting as a board.
-    // The panels hang a little outward (+z roll) so the cape falls from the shoulder down past the right hip.
-    // Clear the wheel and passenger when seated, release the hem again on dismount.
+    this.capePhase = (this.capePhase + dt*(3.6 + 4.2*sk)) % TAU;
+    const phase = this.capePhase + this.seed;
     const folded=s.draggedBy?.carrying;
-    this.cape[1].scale.y = folded?0.18:(1-0.59*this.saddleK-0.31*this.liftK) * Math.min(1.14,(shape.thigh+shape.shin)/0.84);
-    this.cape[0].scale.set(folded?0.63:1-0.32*this.saddleK,folded?0.58:1,1);
-    this.cape[0].rotation.set((riding ? -0.86 : -0.62) + trail + comp + flap * 0.3, swing * 0.3, this.kit.capeRoll + swing * 0.4);
-    this.cape[1].rotation.set(0.6 - trail * 0.2 + flap + Math.abs(brush), swing * 0.4, swing * 0.5 + brush + Math.sin(t * 2.1 + this.seed) * 0.03);
-    // On a fall the two panels settle on the pack or press beneath it.
-    if(I.lie>0){
-      const top=this.cape[0].rotation,hem=this.cape[1].rotation;
-      const drape=faceUp?.071:-.21;
-      top.x+=(drape-top.x)*I.lie;
-      hem.x+=((faceUp?.09:.35)-hem.x)*I.lie;
+    const unlocked = this.capeFreedom = folded ? 0 : free*(1-this.climbK)*(1-this.liftK);
+    this.capeSway.step((swing*.38-dodge*s.gait.dodgeSide*.085)*unlocked,dt,heavy?5.4:7,.14,this.detail);
+    this.capeReach.step((-trail*.32-load*.055+this.glide*.05)*unlocked,dt,heavy?4.8:6.2,.18,this.detail);
+    const flutter = this.capeFlutter = (.021 + .027*mv + .015*sk)*(this.detail?1:.45);
+    const brush = Math.sin(s.walkPhase)*.039*strideWeight*unlocked;
+
+    // Shorten the drape around a seat or carried body, and press it flat on a fall.
+    const top=this.capeYoke, train=this.capeTrain;
+    train.scale.y = folded?0.18:(1-0.59*this.saddleK-0.31*this.liftK) * Math.min(1.14,(shape.thigh+shape.shin)/0.84);
+    top.scale.set(folded?0.63:1-0.32*this.saddleK,folded?0.58:1,1);
+    top.rotation.set(-.62 - .24*this.saddleK + trail + comp + Math.sin(phase)*.009*unlocked, swing*.3, this.kit.capeRoll+swing*.4);
+    train.rotation.set(.6 - trail*.2 + Math.sin(phase-.8)*flutter*.51*unlocked, swing*.4, swing*.46+brush);
+    top.rotation.x+=((faceUp?.071:-.21)-top.rotation.x)*I.lie;
+    train.rotation.x+=((faceUp?.09:.35)-train.rotation.x)*I.lie;
+    this.bendCape();
+  }
+
+  // Shared affine spans fit both endpoints of the cloth curve, keeping the
+  // trim and lining joined as the bend travels through their seam.
+  private bendCape() {
+    const spans = this.capeSpans.length - this.lod;
+    const drop = this.kit.capeDrop, scale = drop*this.capeFreedom;
+    const phase = this.capePhase + this.seed, flutter = this.capeFlutter;
+    let x=0, y=0, z=0;
+    for(let i=0;i<spans;i++){
+      const v=(i+1)/spans, bend=scale*v*v, wave=phase-3.9*v;
+      const nextX=bend*(this.capeSway.value+flutter*.5*Math.sin(wave+1.2));
+      const nextZ=bend*(this.capeReach.value+flutter*Math.sin(wave));
+      const nextY=Math.max(0,nextZ)*.21;
+      const dx=(x-nextX)*spans/drop, dy=(y-nextY)*spans/drop, dz=(z-nextZ)*spans/drop;
+      const start=-drop*i/spans;
+      const span=this.capeSpans[i];
+      span.matrix.set(1,dx,0,x-dx*start, 0,1+dy,0,y-dy*start, 0,dz,1,z-dz*start, 0,0,0,1);
+      span.matrixWorldNeedsUpdate=true;
+      x=nextX; y=nextY; z=nextZ;
     }
   }
 
