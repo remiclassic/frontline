@@ -35,6 +35,7 @@ import { hud, campHeader, characterCard, hero, quick, lodgePanel, button, grid, 
 import { campSection, warTable } from './WarTable';
 import { inventory, missionBoard } from './CampSections';
 import { marchBrief, marchRole } from './MarchBrief';
+import { MarchBackdrop } from './MarchBackdrop';
 import './warcamp.css';
 import './warTable.css';
 import './campSections.css';
@@ -93,6 +94,7 @@ export class Warcamp {
   private page='';
   private tablePage=0;
   private marchClass: ReturnType<typeof marchRole> | undefined;
+  private marchBackdrop?: MarchBackdrop;
   private tableFrame?:HTMLElement;
   private tableEdge=0;
   private arriving=true;
@@ -307,6 +309,8 @@ export class Warcamp {
     this.motor.restorePaint();
     this.history=[];
     this.page='';
+    this.marchBackdrop?.dispose();
+    this.marchBackdrop=undefined;
     $('shade').hidden=true;
     $('hud').hidden=false;
     $('panel').replaceChildren();
@@ -665,6 +669,8 @@ export class Warcamp {
     }
   }
   open(id:string,replace=false) {
+    this.marchBackdrop?.dispose();
+    this.marchBackdrop=undefined;
     const g=this.g,w=this.walker,p=site(id);
     w.stowBinoculars();
     const arrival=this.arriving&&id==='command';
@@ -825,6 +831,7 @@ export class Warcamp {
     }
     panel.dataset.page=id;
     panel.innerHTML=body;
+    if(id==='march')this.marchBackdrop=new MarchBackdrop(panel.querySelector('video')!);
     // Keep the avatar beside the menu when browsing from the table. A
     // fitting-room preview or a standalone station has its own camera.
     const fromTable=section&&this.history.some(entry=>entry.page==='command');
@@ -984,6 +991,7 @@ export class Warcamp {
     const modal=g.ui.modalOpen;
     if(modal)w.stowBinoculars();
     this.root.hidden=modal||this.hidden;
+    this.marchBackdrop?.sync(!this.root.hidden && !opts.reducedMotion);
     if(this.wasModal&&!modal){
       this.hearth.reload();this.refresh();
       this.frameTable();
@@ -1094,6 +1102,7 @@ export class Warcamp {
     this.npcMs=performance.now()-start;
   }
   dispose() {
+    this.marchBackdrop?.dispose();
     this.residence.dispose();
     this.buildings.close();
     this.offDuty.dispose();

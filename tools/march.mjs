@@ -29,11 +29,21 @@ try {
       photo.src=getComputedStyle(document.querySelector(selector)).backgroundImage.match(/url\("([^"]+)"\)/)[1];
       return photo.decode();
     }));
-    await Promise.all(document.querySelector('.march-brief').getAnimations({subtree:true}).map(a=>a.finished));
+    await Promise.all(document.querySelector('.march-brief').getAnimations({subtree:true})
+      .filter(a=>Number.isFinite(a.effect.getTiming().iterations)).map(a=>a.finished));
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   });
   assert.deepEqual(await page.locator('.march-art').evaluateAll(art=>art.map(el=>getComputedStyle(el).backgroundPositionX)),['0%','50%','100%']);
+  const loop=page.locator('.march-scene video');
+  await page.waitForFunction(()=>document.querySelector('.march-scene video.ready')?.currentTime>0.9);
+  assert.equal(await loop.evaluate(v=>v.loop && v.muted && !v.paused),true);
   await snap('brief');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>document.querySelector('.march-scene video').paused);
+  assert.equal(await page.locator('.march-sparks').isVisible(),false);
+  await snap('reduced');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForFunction(()=>!document.querySelector('.march-scene video').paused);
   for(const [width,height] of [[844,390],[390,844],[320,568],[667,375],[768,1024],[1280,720]]){
     await page.setViewportSize({width,height});
     await snap(width===844?'compact':'brief-'+width);
@@ -43,6 +53,7 @@ try {
   }
   await page.setViewportSize({width:1280,height:720});
   await action('all-modes').click();
+  assert.equal(await loop.count(),0);
   await action('march-menu').click();
   for (const role of ['rifleman','leader','medic']) {
     await action('march-role:'+role).click();

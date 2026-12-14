@@ -4,12 +4,20 @@
 }
 #warcamp #wc-panel[data-page=march] {
   width:100%;height:100%;border:0;border-radius:0;box-shadow:none;
-  display:flex;align-items:safe center;
+  display:flex;align-items:safe center;isolation:isolate;
   padding:clamp(20px,6vw,120px);
-  background:linear-gradient(90deg,#080f17fa,#0b1624e6 29%,#101a2799 52%,transparent 85%),
-             linear-gradient(0deg,#080f1799,transparent 60%);
+  background:transparent;
   scroll-padding:1em;
 }
+#warcamp .march-scene {position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#warcamp .march-scene video {width:100%;height:100%;object-fit:cover;object-position:67% center;opacity:0}
+#warcamp .march-scene video.ready {opacity:1;transition:opacity .65s ease}
+#warcamp .march-scene::after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#080f17fa,#0b1624e6 29%,#101a2799 52%,transparent 85%),
+             linear-gradient(0deg,#080f1799,transparent 60%);
+}
+#warcamp .march-sparks {display:none}
 #warcamp .march-brief {
   width:min(100%,39em);color:#fff5dc;text-shadow:0 2px 6px #050b12;
   .march-kicker {display:flex;align-items:center;gap:.85em;text-transform:uppercase;color:#f6cf88;
@@ -38,7 +46,8 @@
   button:enabled:is(:focus-visible,:hover) {border-color:#ffe5a1;filter:brightness(1.2)}
 }
 @media(max-width:640px),(max-height:520px) {
-  #warcamp #wc-panel[data-page=march] {padding:16px;background:#08111ccc}
+  #warcamp #wc-panel[data-page=march] {padding:16px}
+  #warcamp .march-scene::after {background:linear-gradient(90deg,#07101def,#08111ca8 75%,#121e2b77)}
   #warcamp .march-brief {
     margin:auto;font-size:13px;
     .march-roles {margin:1em 0}
@@ -67,6 +76,50 @@
   }
 }
 @media(prefers-reduced-motion:no-preference) {
-  body:not(.calm) #warcamp .march-art {transition:transform .16s ease-out}
-  body:not(.calm) #warcamp .march-roles button:is(:hover,:focus-visible) .march-art {transform:scale(1.07)}
+  body:not(.calm) #warcamp {
+    .march-sparks {
+      display:block;position:absolute;inset:0;z-index:1;
+      mask-image:linear-gradient(90deg,#0003,transparent 12% 44%,black 68%);
+    }
+    .march-sparks i {
+      position:absolute;bottom:-10px;display:block;width:var(--size);height:var(--size);
+      background:#ffeab0;box-shadow:0 0 5px 1px #ffae4e,0 0 14px 3px #ff742685;
+      border-radius:80% 5%;animation:march-ember var(--period) linear var(--delay) infinite;
+    }
+    .march-kicker,#wc-title,.march-brief p,.march-roles,.march-play,.march-links {
+      animation:march-in .4s ease-out backwards;
+    }
+    .march-brief p {animation-delay:.06s}
+    .march-roles {animation-delay:.11s}
+    .march-play {animation-delay:.16s;position:relative;overflow:hidden}
+    .march-links {animation-delay:.2s}
+    .march-play::after {
+      content:"";position:absolute;inset:-30% auto -30% 0;width:20%;pointer-events:none;
+      background:linear-gradient(90deg,transparent,#fff9,transparent);animation:march-glint 5s ease-in-out infinite;
+    }
+    .march-play svg {animation:march-rally 4s ease-in-out infinite}
+    .march-brief button,.march-art {
+      transition:transform .18s ease-out,box-shadow .2s,border-color .2s,filter .16s;
+    }
+    .march-roles button[aria-pressed=true] .march-art {animation:march-pick .36s ease-out}
+    .march-roles button:is(:hover,:focus-visible) .march-art {transform:scale(1.09)}
+    .march-brief button:is(:hover,:focus-visible) {transform:translateY(-2px)}
+    .march-brief button:active {transform:scale(.97);transition-duration:.07s}
+    .march-play:hover {box-shadow:0 0 24px #ffbc4a66}
+  }
+}
+@keyframes march-in {from {opacity:0;translate:0 10px}}
+@keyframes march-glint {
+  0%,68% {transform:translateX(-160%) skewX(-24deg)}
+  94%,100% {transform:translateX(650%) skewX(-24deg)}
+}
+@keyframes march-rally {0%,75%,100% {rotate:0deg} 83% {rotate:-12deg} 91% {rotate:8deg}}
+@keyframes march-pick {0% {scale:.86} 55% {scale:1.12;box-shadow:0 0 15px #ffd16f} 100% {scale:1}}
+@keyframes march-ember {
+  0% {transform:translate(0,0) rotate(0);opacity:0}
+  12% {opacity:.9}
+  38% {transform:translate(calc(var(--drift)*.7),-31vh) rotate(165deg);opacity:.35}
+  57% {opacity:.85}
+  75% {transform:translate(var(--drift),-61vh) rotate(310deg);opacity:.48}
+  100% {transform:translate(calc(var(--drift)*1.65),-84vh) rotate(440deg);opacity:0}
 }

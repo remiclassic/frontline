@@ -14,7 +14,12 @@ export function marchRole(cls:string): MarchRole {
 }
 
 export function marchBrief(selected:MarchRole) {
-  return `<div class="march-brief">
+  return `<div class="march-scene" aria-hidden="true">
+    <video muted playsinline loop preload="none" disablepictureinpicture></video>
+    <div class="march-sparks">${Array.from({length:26},(_,i)=>
+      `<i style="left:${(i*37)%100}%;--drift:${30+i*23%115}px;--size:${2+i%4}px;--period:${5+i%7}s;--delay:-${(i*1.73).toFixed(2)}s"></i>`
+    ).join('')}</div>
+  </div><div class="march-brief">
     <div class="march-kicker">${warIcon('iron')} Woodland Realms &nbsp; / &nbsp; Breakthrough</div>
     <h2 id="wc-title">Titan’s Reach</h2>
     <p>Lead your squad alongside the Iron Colossus. Capture seven sectors and hold the sanctuary before time runs out.</p>
