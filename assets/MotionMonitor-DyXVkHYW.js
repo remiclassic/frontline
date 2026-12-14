@@ -1,0 +1,1 @@
+export{r as observeMatch}from"./MotionMonitor-K-MJ8joh.js";
