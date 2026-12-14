@@ -72,6 +72,7 @@ export class FieldShop {
     }
   }
 
+  rewardPackLeader() { this.balance+=75; }
   get credits() { return Math.floor(this.balance+1e-7); }
   get issued() { return this.previewId ?? this.originalDef.id; }
   get equipped() { return this.available(this.issued) ? this.selected ?? this.issued : this.issued; }

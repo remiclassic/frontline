@@ -2342,6 +2342,7 @@ export class WorldBuilder {
       const ix = Math.round(gx * 10), iz = Math.round(gz * 10);
       const x = gx + (hash2(ix, iz, 1) - 0.5) * 6, z = gz + (hash2(ix, iz, 2) - 0.5) * 6;
       const outside = Math.abs(x) > MAP_HALF || Math.abs(z) > MAP_HALF;
+      if (!outside && MAP.id==='big-valley') continue; // Hunt trees can fall independently.
       const m = forestMask(x, z);
       const lone = hash2(ix, iz, 3) < V.lone;
       let grove = 0;

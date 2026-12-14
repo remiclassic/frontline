@@ -2,7 +2,7 @@ import { campfire } from '../core/Companions';
 import { StoryPanel } from './StoryPanel';
 import { HuntsUI } from './HuntsUI';
 import { WorkshopUI, forgeSeal } from './WorkshopUI';
-import { HuntHUD, huntPin } from './HuntHUD';
+import { HuntHUD, huntPin, valleyPins } from './HuntHUD';
 import { FrontierPanel } from './FrontierPanel';
 import { FrontierLodge } from './FrontierLodge';
 import { FrontierHUD, frontierPins } from './FrontierHUD';
@@ -1982,7 +1982,8 @@ export class UI {
       if (x < 4 || y < 4 || x > S - 4 || y > S - 4) continue;
       drawMark(ctx, q.kind, x, y, 1, q.kind === 'ping' ? COL.amber : COL.enemy, 1 - Math.max(0, (t - q.t0) / q.life - 0.7) / 0.3);
     }
-    if(m.hunt)huntPin(ctx,clamp(X(m.hunt.pos.x),10,S-10),clamp(Z(m.hunt.pos.z),10,S-10),1,m.hunt.state==='fallen');
+    if(m.hunt?.valley)valleyPins(ctx,m,X,Z,S,sc);
+    if(m.hunt&&(!m.hunt.valley||m.hunt.engaged||!m.hunt.hp))huntPin(ctx,clamp(X(m.hunt.pos.x),10,S-10),clamp(Z(m.hunt.pos.z),10,S-10),1,m.hunt.state==='fallen');
     if(m.frontier)frontierPins(ctx,m,X,Z,1,true);
     if(m.zombies?.phase==='escape')dawnGatePin(ctx,clamp(X(m.zombies.exit.x),9,S-9),clamp(Z(m.zombies.exit.z),9,S-9),1,true);
     const trial=m.zombies?.target;

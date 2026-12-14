@@ -149,7 +149,7 @@ See the [expedition guide and performance notes](docs/frontiers/README.md) or [w
 ### Beasts of the Wild
 
 Choose **Beast Hunts** in the Warcamp or visit Warden Lark at the Huntsmaster’s Lodge.
-Start with Thornback in Green Valley. Approach the fallen beast and use **E** to harvest.
+Start with Razorback in Big Valley. Thin the packs, seal caves and bait his charge into a boulder to expose him. Approach the fallen beast and use **E** to harvest.
 Hunter Mastery opens Frostfang and Stonemaw, and the Blacksmith can turn each harvest into a wearable set.
 The [hunt guide](docs/hunts/README.md) includes gameplay captures, controls, field research and campaign rewards.
 

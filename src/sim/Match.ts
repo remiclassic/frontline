@@ -415,6 +415,7 @@ export class Match {
   disposeBattleObjects(){
     if(this.battleObjectsDisposed)return;
     this.battleObjectsDisposed=true;
+    this.hunt?.valley?.dispose();
     this.scenario?.journey?.dispose();
     for(const b of this.sandbags)this.col.remove(b.col);
     for(const f of this.fobs)for(const c of f.cols)this.col.remove(c);

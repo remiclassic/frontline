@@ -2,7 +2,8 @@ import { Vector3 } from 'three/webgpu';
 import { BEASTS, type BeastId } from '../core/Hunts';
 import { angleDiff, clamp, dampAngle, yawTo } from '../core/math';
 import { MAT_STONE, MAT_WOOD, raySphere, type RayHit } from '../world/Colliders';
-import { MAP_HALF, WATER_Y } from '../world/Layout';
+import { Valley } from './Valley';
+import { MAP, MAP_HALF, WATER_Y } from '../world/Layout';
 import type { Match, TraceResult } from './Match';
 import type { ModeRules } from './Modes';
 import type { Soldier } from './Soldier';
@@ -65,6 +66,10 @@ export const moves = {
 const hit: RayHit = { t: 0, nx: 0, ny: 0, nz: 0, mat: 0 };
 
 export class BeastEncounter {
+  readonly valley?:Valley;
+  get deflecting(){
+    return !!this.valley && this.engaged && this.hp>0 && this.state!=='stagger' && !this.valley.trapped;
+  }
   readonly pos = new Vector3();
   readonly camp = new Vector3();
   readonly target = new Vector3();
@@ -103,7 +108,11 @@ export class BeastEncounter {
     this.zones = id === 'stonemaw' ? giant : quadruped;
     this.attack = id === 'thornback' ? 'charge' : id === 'frostfang' ? 'pounce' : 'slam';
     this.state = id === 'thornback' ? 'feed' : 'rest';
-    this.place();
+    if(id==='thornback' && MAP.id==='big-valley'){
+      this.den.set(136,this.m.terrain.heightAt(136,-36),-36);
+      this.pos.copy(this.den);
+      this.valley=new Valley(m,this);
+    }else this.place();
     this.pos.copy(this.den);
     this.yaw = yawTo(this.camp.x-this.pos.x, this.camp.z-this.pos.z) + .62;
   }
@@ -151,6 +160,7 @@ export class BeastEncounter {
    * nearer rock, crest or building with a beast behind it. */
   trace(r:TraceResult, ox:number, oy:number, oz:number, dx:number, dy:number, dz:number) {
     if (!this.hp) return;
+    this.valley?.trace(r,ox,oy,oz,dx,dy,dz);
     const c=Math.cos(this.yaw), sn=Math.sin(this.yaw);
     // Follow the visible drop of the head and plates through the largest poses.
     const winding=this.state==='windup' ? this.progress : this.state==='attack' ? 1 :
@@ -173,6 +183,7 @@ export class BeastEncounter {
   }
 
   blast(s:Soldier,x:number,y:number,z:number,radius:number,damage:number) {
+    this.valley?.blast(s,new Vector3(x,y,z),radius,damage);
     const dx=this.pos.x-x, dy=this.pos.y+3-y, dz=this.pos.z-z, d=Math.hypot(dx,dy,dz);
     if (d<radius+2 && (d<2 || !this.m.col.raycast(x,y+.3,z,dx/d,dy/d,dz/d,d-2,hit))) {
       this.hit(s,damage*(1-Math.max(0,d-2)/radius),-1);
@@ -181,6 +192,8 @@ export class BeastEncounter {
 
   hit(s: Soldier, damage: number, part: number) {
     if (!this.hp || this.m.over || !(damage>0)) return;
+    if(this.valley && part<-1){this.valley.hit(s,damage,part);return;}
+    if(this.deflecting)return;
     // Companions contribute while the player is engaged, but can't hunt alone.
     if (s.isPlayer) this.lastHit=this.m.time;
     else {
@@ -196,7 +209,7 @@ export class BeastEncounter {
       this.armor[part]=Math.max(0,this.armor[part]-damage/this.species.plate);
       if (!this.armor[part]) {
         this.m.ev.emit('beastBreak',{beast:this,part});
-        if (this.hp) this.enter('stagger',1.9);
+        if (this.hp && !this.valley) this.enter('stagger',1.9);
       }
     }
     if (!this.hp) {
@@ -204,7 +217,7 @@ export class BeastEncounter {
       this.m.notice(BEASTS[this.id].name+' fell · approach to harvest',true);
     } else {
       const next=this.hp/this.maxHp;
-      if (next<.35 && this.phase!==3) { this.phase=3; this.fleeing=true; }
+      if (next<.35 && this.phase!==3) { this.phase=3; this.fleeing=!this.valley; }
       else if (next<.7 && this.phase===1) this.phase=2;
       if (this.peaceful) this.enter('pursue');
     }
@@ -277,6 +290,16 @@ export class BeastEncounter {
       const y=this.m.terrain.heightAt(next.x,next.z);
       if (Math.max(Math.abs(next.x),Math.abs(next.z))>MAP_HALF-4 ||
           y<=WATER_Y || Math.abs(y-p.y)>.9) return false;
+      if(this.valley){
+        const obstacle=this.valley.obstacle(new Vector3(next.x,y,next.z),rushing);
+        if(obstacle){
+          p.set(next.x,y,next.z);
+          this.enter('stagger',obstacle==='rock'?6:4);
+          this.m.ev.emit('beastImpact',this);
+          return false;
+        }
+        this.valley.clearTrees(p,this.yaw);
+      }
       if (rushing) this.breakScenery(3.15);
       const block=this.m.col.resolveCircle(next,2.25,y,5,.9);
       if (block && (rushing || Math.hypot(p.x-next.x,p.z-next.z)>d+.1)) return false;
@@ -289,14 +312,14 @@ export class BeastEncounter {
   private walk(dt:number, dest:Vector3, pace:number) {
     const p=this.pos;
     if (this.m.time>=this.repath) {
-      this.path=this.m.nav.findPath(p.x,p.z,dest.x,dest.z,true);
+      this.path=this.m.nav.findPath(p.x,p.z,dest.x,dest.z,!this.valley);
       this.repath=this.m.time+.75;
     }
     while (this.path.length>=2 && Math.hypot(this.path[0]-p.x,this.path[1]-p.z)<2.8) this.path.splice(0,2);
     const aim=yawTo((this.path[0]??dest.x)-p.x,(this.path[1]??dest.z)-p.z);
     const step=this.species.turn*dt;
     this.yaw+=clamp(angleDiff(this.yaw,aim),-step,step);
-    this.speed=pace*(this.snaredUntil>this.m.time ? .55 : 1)*Math.max(0,Math.cos(angleDiff(this.yaw,aim)));
+    this.speed=pace*(this.valley?.wet(p)?.45:1)*(this.snaredUntil>this.m.time ? .55 : 1)*Math.max(0,Math.cos(angleDiff(this.yaw,aim)));
     if (!this.travel(this.speed*dt)) this.speed=0;
   }
 
@@ -331,7 +354,7 @@ export class BeastEncounter {
     this.target.copy(prey.pos);
     this.target.y=this.m.terrain.heightAt(this.target.x,this.target.z);
     this.turns++;
-    if (this.id==='thornback') this.windup(d<7.5 ? 'sweep' : 'charge');
+    if (this.id==='thornback') this.windup(!this.valley && d<7.5 ? 'sweep' : 'charge');
     else if (this.id==='frostfang') {
       // A mid-leap stagger or defeat must still leave the beast on reachable ground.
       this.windup(this.turns%2===0 || !this.canLand(d) ? 'frost' : 'pounce');
@@ -355,7 +378,8 @@ export class BeastEncounter {
       this.speed=moves.charge.length/spec.span;
       const covered=Math.hypot(this.start.x-this.pos.x,this.start.z-this.pos.z);
       if (!this.travel(Math.min(dt*this.speed,moves.charge.length-covered),true)) {
-        this.enter('stagger',2.1);
+        if(!this.valley)this.enter('stagger',2.1);
+        else if(this.state!=='stagger')this.enter('recover',1);
         return;
       }
     } else if (move==='pounce') {
@@ -386,7 +410,7 @@ export class BeastEncounter {
       beastStrike(this.m,s,move,spec.damage,BEASTS[this.id].name,true);
     }
     if (k<1) return;
-    if (move==='charge' && this.phase>1 && this.m.player.dist2(this)<moves.sweep.radius**2) {
+    if (!this.valley && move==='charge' && this.phase>1 && this.m.player.dist2(this)<moves.sweep.radius**2) {
       // After the first phase watch for a follow-through instead of a safe pause.
       this.windup('sweep');
     } else if (move==='quake' && this.phase===3 && !this.secondWave) {
@@ -399,6 +423,7 @@ export class BeastEncounter {
   }
 
   update(dt:number) {
+    this.valley?.update(dt);
     this.progress=Math.min(1,this.progress+dt/this.duration);
     if (!this.hp) return;
     const player=this.m.player;
@@ -415,7 +440,7 @@ export class BeastEncounter {
       if (s.ai && this.engaged && this.m.time-this.lastHit<5 && this.support<this.maxHp*.28) this.assist(s);
       if (!this.hp) return;
     }
-    if (this.peaceful && player.state==='alive' && player.dist2(this)<19**2 && !veiled(this.m,player,player.dist2(this))) {
+    if (this.peaceful && player.state==='alive' && player.dist2(this)<(this.valley?34:19)**2 && !veiled(this.m,player,player.dist2(this))) {
       this.engaged=true;
       this.enter('pursue');
     }
@@ -430,14 +455,18 @@ export class BeastEncounter {
           const a=++this.patrol*2.4;
           this.target.copy(this.den);
           this.target.x+=9*Math.cos(a); this.target.z+=9*Math.sin(a);
-          this.enter('roam',6);
+          if(this.valley){
+            this.target.set(205*Math.cos(a),0,180*Math.sin(a));
+            this.target.y=this.m.terrain.heightAt(this.target.x,this.target.z);
+          }
+          this.enter('roam',this.valley?64:6);
         }
         break;
       case 'roam': case 'retreat':
         if (this.progress===1 || this.target.distanceToSquared(this.pos)<5) {
           if (this.state==='retreat') this.enter('pursue');
           else this.enter(this.patrol%2 ? 'rest' : 'feed',5);
-        } else this.walk(dt,this.target,this.state==='roam' ? 1.65 : this.species.pace*1.4);
+        } else this.walk(dt,this.target,this.state==='roam' ? (this.valley?3.9:1.65) : this.species.pace*1.4);
         break;
       case 'pursue':
         if (prey) this.pursue(dt,prey);
@@ -448,7 +477,7 @@ export class BeastEncounter {
         break;
       case 'attack': this.strike(dt); break;
       case 'recover': case 'stagger':
-        if (this.progress===1) this.enter('pursue');
+        if (this.progress===1) this.enter(this.valley&&!this.engaged?'feed':'pursue');
         break;
     }
     for (const s of this.m.soldiers) if (s.state==='alive') this.separate(s);

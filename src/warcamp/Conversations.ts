@@ -19,7 +19,7 @@ const shops:Record<string,[string,string,string]>={
   board:['Dispatch clerk','Where do the orders come from?','Up those stairs, down the red carpet, straight from the marshal. I put the newest challenges on this board.'],
   infirmary:['Camp medic','Can I help?','There’s always room on the care team. Try the field lesson, then visit the barracks to travel with Clover.'],
   workshop:['Workshop foreman','Who built the bridge?','The beavers got the deck in place before the first snow. We added lanterns last spring so the night watch can find the crossing.'],
-  lodge:['Huntsmaster','Where do I start?','Look for Thornback’s tracks. When the hunt is over, gather what you can before heading home. Burr at the Armory can work even the toughest thornhide.'],
+  lodge:['Huntsmaster','Where do I start?','Look for Razorback’s tracks. When the hunt is over, gather what you can before heading home. Burr at the Armory can work even the toughest thornhide.'],
 };
 export function vendor(id:string):Person {
   const p=site(id),[role,question,reply]=shops[id];

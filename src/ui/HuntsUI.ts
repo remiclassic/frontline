@@ -53,7 +53,7 @@ function contract(id:BeastId,h:Hunter,weapon:string,armored:boolean,cls:ClassId,
     packed&&!expeditionMeal(packed)&&(packed!=='tea'||id==='frostfang')?recipes.find(r=>r.id===packed)?.name:null,
     h.tonic?'Trail tonic':null].filter(Boolean);
   return `<div><small>${c?.id===id?'Commission from '+MAPS[regions[c.town]].name+' · ':''}${b.kind} · ${b.habitat}</small>
-    <strong>${MAPS[b.map].name} <span>${b.minutes} min · Squad of 4</span></strong>
+    <strong>${id==='thornback'?'Big Valley':MAPS[b.map].name} <span>${b.minutes} min · Squad of 4</span></strong>
     <p>${b.story}</p><p class="huntAdvice">${b.hint}</p>
     <button data-act="arsenal" class="huntWeapon">Hunt weapon · ${weapon} ↗</button></div>
     <div><small>Harvest · +${b.award+huntTrainingBonus(b.award,h.works?.buildings.training??0)} XP</small>

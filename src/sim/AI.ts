@@ -1964,7 +1964,7 @@ export class AISystem {
     if (!s.zombie && s.injured && speed > 4.4) speed = 4.4;
     if (s.treatT > 0.01 && s.bleed > 0 && s.bandages > 0 && !(tg && b.seen)) { crouch = true; speed = Math.min(speed, 1.5); }
     if(b.journey && !b.journey.stops[b.journey.index]?.outdoor) speed=Math.min(speed,3.8);
-    const sp = speed * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (crouch ? 0.55 : 1);
+    const sp = speed * m.pace.speed * s.classSpeed * (m.hunt?.valley?.footing(s) ?? 1) * (wet ? 0.6 : 1) * (crouch ? 0.55 : 1);
     planFootMotion(m,s,b,b.mx*sp,b.mz*sp,dt);
     let nx = s.pos.x + b.stepX, nz = s.pos.z + b.stepZ;
     if (sp > 0 || (!b.wait && !b.passive && !perched)) {

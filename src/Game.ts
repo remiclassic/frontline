@@ -1,3 +1,4 @@
+import { BIG_VALLEY } from './world/BigValley';
 import { rotate,saveRound, type Rotation } from './core/Rotation';
 import { StoryRun, chapter } from './core/StoryRun';
 import type { StoryPhase } from './core/StoryChapters';
@@ -316,6 +317,7 @@ export class Game {
 
   /** Built-in map by id, or a saved editor map as 'custom:<name>'. */
   resolveMap(id: string): MapDef | null {
+    if (id === BIG_VALLEY.id) return BIG_VALLEY;
     if (id === 'editor') return this.testing ?? this.editor?.def ?? null;
     if (MAPS[id]) return MAPS[id];
     if (id.startsWith('custom:')) return loadCustomMaps()[id.slice(7)] ?? null;
@@ -906,7 +908,7 @@ export class Game {
     this.spectate = false; this.specTarget = null;
     this.choice.spawn = 'hq';
     if (training && this.pendingDrill) this.active.transport=drillById(this.pendingDrill).transport??'standard';
-    const want = training ? this.trainMap : this.active.map;
+    const want = training ? this.trainMap : hunt?.id==='thornback' ? BIG_VALLEY.id : this.active.map;
     if (!training) this.drill = null;
     const pair = setFactions(this.active.factions);
     this.active.factions = [pair[0], pair[1]];
@@ -959,7 +961,7 @@ export class Game {
     this.skyfall=undefined;
     this.frontierSession?.dispose();
     this.frontierSession=undefined;
-    this.huntSession?.view.dispose();
+    this.huntSession?.dispose();
     this.huntSession=undefined;
     this.cinema?.close();
     this.film=undefined;
@@ -1803,7 +1805,7 @@ export class Game {
         this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err);
       }
       if(!this.cinema)this.dynProps?.update(dt);
-      if(m?.hunt)this.huntSession?.view.update(m.over?0:dt);
+      if(m?.hunt)this.huntSession?.update(m.over?0:dt);
       if(m?.frontier)this.frontierSession?.view.update(dt);
       if(m?.zombies)this.zombieSession?.update();
       if(m?.colossus){

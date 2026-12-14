@@ -28,7 +28,7 @@ export const fieldGuide:Record<FieldId,Entry>={
     tip:'A lowered crown signals a short rush. Move sideways, wait for the claws to pass and watch for cracks in the plates.',
   },
   thornback:{
-    name:BEASTS.thornback.name,kind:BEASTS.thornback.kind,trophy:BEASTS.thornback.trophy,drops:['hide','tusk','bark'],
+    name:'Thornback',kind:BEASTS.thornback.kind,trophy:BEASTS.thornback.trophy,drops:['hide','tusk','bark'],
     tip:'The bull swings its tusks after a rush. Give it room to turn and circle around the exposed shoulder.',
   },
   frostfang:{

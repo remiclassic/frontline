@@ -19,6 +19,7 @@ export class HuntHUD {
   private clock=document.createElement('span');
   private health=document.createElement('i');
   private status=document.createElement('div');
+  private objectives=document.createElement('div');
   private plates:HTMLElement[]=[];
   constructor(){
     this.root.id='huntHud';
@@ -32,7 +33,7 @@ export class HuntHUD {
       this.plates.push(plate);
       parts.append(plate);
     }
-    this.root.append(head,bar,parts,this.status);
+    this.root.append(head,bar,parts,this.objectives,this.status);
     document.getElementById('hud')!.append(this.root);
   }
   dispose(){this.root.remove();}
@@ -51,6 +52,27 @@ export class HuntHUD {
       el.classList.toggle('broken',!hp);
       el.style.setProperty('--strength',100*hp+'%');
     });
+    const v=h.valley;
+    if(v&&!m.over&&h.hp){
+      const leaders=v.leaders.filter(a=>a.hp).length,caves=v.caves.filter(a=>a.hp).length;
+      this.objectives.style.textAlign='center';
+      const packs=leaders?`Hunt ${leaders} leader${leaders===1?'':'s'}`:'Leaders down';
+      const dens=caves?`Shoot ${caves} cave mouth${caves===1?'':'s'}`:'Caves sealed';
+      this.objectives.textContent=leaders||caves?packs+' · '+dens:'Herd thinned';
+      if(!h.engaged){
+        this.status.textContent='Big Valley · Tracks near '+m.gridRef(h.pos.x,h.pos.z);
+        return;
+      }
+      if(h.state==='stagger'){
+        this.status.className='';
+        this.status.textContent=(v.trapped?'Bogged down':'Stunned')+' · Attack now!';
+        return;
+      }
+      this.status.className=h.state==='windup'||h.state==='attack'?'warning':'';
+      this.status.textContent=dir+(h.state==='windup'||h.state==='attack'?'Charge · Dodge beside a boulder!':'Deflecting · Lure him into rock or mud');
+      return;
+    }
+    this.objectives.textContent='';
     const warn=h.state==='windup'||h.state==='attack';
     const state=h.state==='windup'||h.state==='attack'?warnings[h.attack]:actions[h.state];
     this.status.className=warn?'warning':'';
@@ -69,6 +91,28 @@ export function huntPin(ctx:CanvasRenderingContext2D,x:number,y:number,size:numb
   ctx.fillStyle='#ffe5bd';
   for(const [dx,dy,r] of [[0,2,3],[-4,-1,1.25],[-1.5,-4,1.25],[1.5,-4,1.25],[4,-1,1.25]]){
     ctx.beginPath();ctx.arc(dx,dy,r,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function valleyPins(ctx:CanvasRenderingContext2D,m:Match,X:(x:number)=>number,Y:(z:number)=>number,size:number,k:number){
+  const v=m.hunt!.valley!;
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,0,size,size);ctx.clip();
+  for(const q of v.bogs){
+    ctx.fillStyle='#44552cce';ctx.strokeStyle='#bfbb73';
+    ctx.beginPath();ctx.arc(X(q.x),Y(q.z),13*k,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+  ctx.fillStyle='#eee0bd';
+  for(const q of v.rocks)ctx.fillRect(X(q.x)-1.5,Y(q.z)-1.5,3,3);
+  for(const a of [...v.caves,...v.leaders]){
+    if(!a.hp)continue;
+    const x=X(a.pos.x),y=Y(a.pos.z);
+    ctx.fillStyle=a.cave?'#392519':'#ac3021';ctx.strokeStyle='#ffe2a6';ctx.lineWidth=1.5;
+    ctx.beginPath();
+    if(a.cave){ctx.arc(x,y,6,Math.PI,Math.PI*2);ctx.lineTo(x+6,y+3);ctx.lineTo(x-6,y+3);}
+    else {ctx.moveTo(x-7,y-5);ctx.lineTo(x-3,y-1);ctx.lineTo(x,y-7);ctx.lineTo(x+3,y-1);ctx.lineTo(x+7,y-5);ctx.lineTo(x+5,y+4);ctx.lineTo(x-5,y+4);}
+    ctx.closePath();ctx.fill();ctx.stroke();
   }
   ctx.restore();
 }

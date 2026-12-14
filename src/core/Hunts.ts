@@ -10,12 +10,12 @@ export const BEAST_IDS = ['thornback','frostfang','stonemaw'] as const;
 export type BeastId = typeof BEAST_IDS[number];
 export const BEASTS = {
   thornback: {
-    name:'Thornback', kind:'Ironwood boar', map:'valley', habitat:'Woodland', tier:'II', minutes:12, mastery:0, award:100,
+    name:'Razorback', kind:'Ironwood boar', map:'valley', habitat:'Woodland', tier:'II', minutes:12, mastery:0, award:100,
     parts:['Ironbark crown','Left plate','Right plate'],
     materials:['Thornhide','Tusks','Ironwood'], set:'Briar guard', colors:[0x668442,0x452c28,0xffbf5c],
-    story:'The millers found a trail of split trees through Green Valley. Look for the great boar where the orchard meets the pines.',
+    story:'Follow fallen pines through Big Valley. Hunt the pack leaders and shoot cave mouths shut first or the herd will swarm you.',
     note:'Old stories say a thorn grows for every winter the boar survives. Moss takes root between the plates, hiding the herd while it rests.',
-    hint:'Move across its path when it lowers its tusks. The boar needs a moment to turn after a rush.',
+    hint:'Golden hide deflects damage. Dodge beside a boulder to stun him or lure him into a swamp. Watch for falling trees.',
     trophy:'Twin tusks',
   },
   frostfang: {

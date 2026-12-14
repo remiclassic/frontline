@@ -55,8 +55,8 @@ export const storyChapters: StoryChapter[] = [
     'Survey a campsite, establish a forward camp and restore the relay.',
     'The field phone clicks. “My name is Nell. Graft is the basin. That word on your paper is my house.” She asks for Bramble’s old orchard ledger. The crew waits for your order.'),
   chapter('05', 'Under the bark', 'valley', false,
-    'Bramble kept the ledger in a dry loft. Thornback brought the loft down in one afternoon. Warden Lark meets you on the trail with three volunteers.',
-    'Hunt and harvest Thornback, then count the households.',
+    'Bramble kept the ledger in a dry loft. Razorback brought the loft down in one afternoon. Warden Lark meets you on the trail with three volunteers.',
+    'Hunt and harvest Razorback, then count the households.',
     'Ash lifts the wet ink onto a clean sheet. Bramble puts a finger on the orchard brand. The same mark is carved into Rivet’s old lock register.'),
   chapter('06', 'Half a river', 'dreadmarsh', true,
     'The supply ferry lies crooked against a wall. Rivet reaches into the bell tower and takes down a little wooden model. “Show me how to make the two sides level.”',
@@ -229,7 +229,7 @@ export function storyPhases(id:string, choices:StoryChoices, difficulty:Difficul
         radio(82,'Acorn · A Karst reserve is marching out of the timber yard.'),
         {at:140,kind:'supplies',team:0,amount:80,text:'Fern · Tools and canvas from the yard.'}],
     })];
-    case '05': return [hunt('thornback','Read Thornback’s charge, dodge clear and stay with the hunting party. Approach the fallen boar and use Interact to harvest.')];
+    case '05': return [hunt('thornback','Thin the packs and seal caves before hunting Razorback. Bait a charge into a boulder to break his guard. Approach the fallen boar and use Interact to harvest.')];
     case '06': return [mission((mast?'The restored mast brings a clear approach. ':'Alder Bridge is open. Extra supplies have arrived. ')+
       'Sail for 3 seconds. Take B and C, then reach friendly Drowned Priory D.',[
       {kind:'afloat',team:0,seconds:3,text:'Travel by water for 3 s'},take('B','Secure Bell Tower B'),take('C','Take Lantern Bridge C'),reach('D','Reach friendly Drowned Priory D'),

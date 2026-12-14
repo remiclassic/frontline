@@ -1,3 +1,4 @@
+import { ValleyView } from './render/ValleyView';
 import type { Game } from './Game';
 import type { Match } from './sim/Match';
 import { BeastView } from './render/BeastView';
@@ -21,10 +22,24 @@ export function huntingGround(id:BeastId):BattleConfig {
  * leaves during the short celebration before the report appears. */
 export class HuntSession {
   readonly view:BeastView;
+  readonly valley?:ValleyView;
+  update(dt:number){this.view.update(dt);this.valley?.update();}
+  dispose(){this.view.dispose();this.valley?.dispose();}
   report?:HuntReport;
   constructor(g:Game, m:Match, order:HuntOrder) {
     const beast=m.hunt!,id=beast.id,b=BEASTS[id],pos=beast.pos;
     this.view=new BeastView(g.gr.scene,g.terrain,beast);
+    if(beast.valley){
+      this.valley=new ValleyView(g.gr.scene,m);
+      m.ev.on('pineFall',p=>{
+        if(p.distanceToSquared(m.player.pos)<100**2)g.audio.smash(p.x,p.y+1,p.z,false);
+      });
+      m.ev.on('herdDown',({pos:p,cave})=>{
+        g.effects.debris(p.x,p.y+1,p.z,cave?0x807b6c:0x98613b,cave?18:6);
+        if(cave)g.audio.smash(p.x,p.y,p.z,false);
+      });
+      m.ev.on('herdCall',()=>g.audio.beast(id,pos,false));
+    }
     const color=b.colors[0];
     const hunter=loadHunter(),w=worksOf(hunter),dose=g.storyField?undefined:consumeProvision(hunter);
     let packed=!g.storyField&&hunter.tonic,medicine=false;
@@ -66,7 +81,7 @@ export class HuntSession {
       if(pos.distanceToSquared(m.player.pos)<65*65)
         g.effects.accent('star',pos.x,pos.y+2,pos.z,1.07,0xffe0a5);
       g.audio.smash(pos.x,pos.y+2,pos.z,false);
-      g.ui.note(b.parts[part]+' broken · Staggered');
+      g.ui.note(b.parts[part]+(beast.valley?' broken':' broken · Staggered'));
     });
     m.ev.on('beastImpact',()=>{
       g.audio.play('thud','sfx',1.3,.48,pos.x,pos.y,pos.z,18,150);

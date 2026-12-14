@@ -509,7 +509,7 @@ export class PlayerController {
     const wantLean = mobile && this.onGround && !dodging && !s.prone && !this.build.open ? leanKey : 0;
     const paceLimit = s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1;
     const speed = (wantLean ? Math.min(paceLimit,lerp(3,1.85,s.wallBrace)) : paceLimit)
-      * m.pace.speed * s.classSpeed * (s.sprinting && activeSignature(m,s)==='scout' ? 1.2 : 1)
+      * m.pace.speed * s.classSpeed * (m.hunt?.valley?.footing(s) ?? 1) * (s.sprinting && activeSignature(m,s)==='scout' ? 1.2 : 1)
       * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     const pace = this.actions.pace(speed,r,f) * (s.swimming && hero === 'otter' ? 1.4 : 1);

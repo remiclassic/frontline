@@ -2,21 +2,23 @@
 
 Select **Beast Hunts** in the [Warcamp](../warcamp/README.md) or walk to the Huntsmaster’s Lodge just north of the Hall of Champions. Speak to Warden Lark and choose **Hunting contracts**. Each hunt is an offline outing with three AI companions. You can bring recruited members of your company by assigning them to active duty before leaving.
 
-![Thornback charging the hunting party in Green Valley](thornback.jpg)
+In Big Valley, follow the grid hint and listen for cracking pines. A falling trunk can knock you down. Crowns on the map mark three pack leaders worth 75 field credits each. Shoot the five cave mouths marked with arches to stop new arrivals. You can skip these targets, but the first clash calls in surviving packs from the flanks.
+
+Pale squares mark boulders. Put one behind you and sidestep when Razorback lowers his head. A collision gives you six seconds to attack. The green pools trap him for four seconds, but they also catch hunters and smaller boars.
 
 ## Bring back a harvest
 
 The [contract board](contracts.jpg) shows your next unlock and the materials each beast drops. You keep your current Warcamp class. Hunts start in third person. Press the left bracket key to change perspective or the right bracket key to switch shoulders.
 
-Choose a portrait and **Accept hunt**. Your party arrives at a trailhead overlooking the beast. The paw on both maps marks its position. The top bar shows the distance, phase and remaining time. Each creature rests, feeds or roams until you draw its attention.
+Choose a portrait and **Accept hunt**. In Big Valley, your party starts west of the forest. The paw marker appears on both maps once Razorback engages. The other hunts start within sight of the beast. The top bar shows the phase and remaining time. Each creature rests, feeds or roams until you draw its attention.
 
 | Hunt | Hunting ground | Mastery required | Time | Field notes |
 | --- | --- | ---: | ---: | --- |
-| Thornback | Green Valley | 0 XP | 12 min | Step clear of the charge lane. In later phases, the boar can follow with a sweep. |
+| Razorback | Big Valley | 0 XP | 12 min | Dodge beside a boulder or lure him into a swamp. His golden hide deflects damage until he is stunned or bogged down. |
 | Frostfang | Frostline | 100 XP | 10 min | Leave the landing circle and avoid the frost cone, which slows the party. |
 | Stonemaw | Alpine Divide | 250 XP | 8 min | Clear the slam zone. Jump the expanding shock wave and watch for a second wave in phase three. |
 
-Breaking armor briefly staggers the beast. Each of its three plates grants an extra material and 15 bonus XP on a successful return. A wounded beast can retreat and change its attack pattern. If you need to regroup, look for supplies at the trailhead. The clock keeps running during redeployment.
+Breaking armor briefly staggers Frostfang and Stonemaw. Each of its three plates grants an extra material and 15 bonus XP on a successful return. A wounded beast can retreat and change its attack pattern. If you need to regroup, look for supplies at the trailhead. The clock keeps running during redeployment.
 
 Approach within six metres when the beast falls. Use **E**, gamepad **Y** or the touch **Use** button when the harvest prompt appears. The harvest completes the contract. A timeout keeps field observations, with no materials or XP. Quitting early abandons the contract.
 
