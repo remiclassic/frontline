@@ -175,7 +175,7 @@ export class Warcamp {
       const action=el.dataset.camp!;
       // A second tab may be checking the same purse, item or recipe. Keep
       // the read, validation and synchronous write inside one browser lock.
-      if(/^(home:(buy|upgrade|use)|fox:(buy|cook|pack|guest|talk)|decor:(buy|craft|confirm|remove|wall|floor|undo|redo))($|:)/.test(action)&&navigator.locks){
+      if(/^(life:(wake|water|page|finish|post|flip)|home:(buy|upgrade|use)|fox:(buy|cook|pack|guest|talk)|decor:(buy|craft|confirm|remove|wall|floor|undo|redo))($|:)/.test(action)&&navigator.locks){
         void navigator.locks.request('frontline.warcamp.housing',()=>{
           if(el.isConnected&&el.dataset.camp===action)this.act(action);
         });
@@ -294,6 +294,7 @@ export class Warcamp {
   get atWarTable() { return this.page==='command'&&!this.hidden; }
   get canBrowse() { return !this.walker.intro&&!this.practice.active&&!this.motor.active&&!this.river.active; }
   private close() {
+    this.residence.life.leave();
     this.residence.editor.leave();
     this.leavePreview();
     this.offDuty.leave();
@@ -376,6 +377,11 @@ export class Warcamp {
     this.arriving=false;
     this.tracking='';
     this.close();
+    if(new URLSearchParams(location.search).get('housing')==='201'){
+      this.residence.act('go','201');
+      this.open('apartment');
+      return;
+    }
     this.residence.visit();
     this.message('Golden Fox Inn · Dining downstairs · Your home is 201');
   }
@@ -465,6 +471,14 @@ export class Warcamp {
     const h=this.hearth,i=Number(arg);
     this.feedback='';
     switch(id) {
+      case 'life':{
+        const home=this.residence;
+        if(this.page==='life'){
+          if(home.life.act(arg,kit))this.back();
+          else home.life.mount($('panel'));
+        }else if(this.page==='apartment'&&home.here===home.room&&home.life.begin(home.room,arg))this.open('life');
+        break;
+      }
       case 'fox':
         if(this.page==='fox'){
           if(this.residence.social.act(action.slice(4)))this.close();
@@ -677,6 +691,7 @@ export class Warcamp {
     });
     if(id==='command'&&!replace)this.tablePage=0;
     if(this.page!==id){
+      if(this.page==='life')this.residence.life.leave();
       this.residence.editor.leave();
       this.leavePreview();
       this.offDuty.leave();
@@ -693,7 +708,7 @@ export class Warcamp {
     g.input.exploring=false;
     this.mx=this.my=0;
     w.skip();
-    if(['homes','apartment','fox','decorate','stores'].includes(id)){
+    if(['homes','apartment','fox','decorate','stores','life'].includes(id)){
       this.tableFrame=undefined;
       w.tableView(false);
       $('hud').hidden=true;
@@ -703,6 +718,7 @@ export class Warcamp {
       panel.dataset.page=id;
       panel.replaceChildren();
       if(id==='decorate')this.residence.mount(panel);
+      else if(id==='life')this.residence.life.mount(panel);
       else{
         panel.innerHTML=this.residence.panel(id,!!this.history.length);
         panel.querySelector('button')?.focus({preventScroll:true});

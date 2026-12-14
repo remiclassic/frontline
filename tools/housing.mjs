@@ -142,7 +142,8 @@ try{
    assert.equal(await page.evaluate(()=>__game.camp.page),'stores');
    await page.evaluate(()=>__game.camp.close());
    await walk([[-66.55,16.9]]);await page.evaluate(()=>__game.camp.walker.yaw=Math.PI/2);await use();await click('home:use');
-   assert.equal(await page.evaluate(()=>__game.camp.walker.actor.emoteName),'sit');await shot('rest');
+   assert.equal(await page.evaluate(()=>__game.camp.residence.life.active),true);await shot('rest');
+   await click('life:wake:0');await click('life:back');await click('back');
    await walk([[-65.25,16.9],[-65.25,27],[-70,27],[-70,21],[-72,21],[-72,27],[-61,27],[-61,33]]);
    const saved=await state();
    console.log('After décor',saved.rooms[201].items.map(p=>p.id));

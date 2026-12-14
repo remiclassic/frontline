@@ -2,6 +2,7 @@ import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import { COMPANY, Hearth, marketBonus, unlocked, type Member } from './Hearth';
 import { loyalty } from './Loyalty';
+import { rested } from '../warcamp/housing/HomeDays';
 
 type Store=Pick<Storage,'getItem'|'setItem'>;
 const parties=new WeakMap<Match,Map<number,Soldier>>();
@@ -52,6 +53,7 @@ export function settleCompany(m:Match,store?:Store){
   const saved=camp.change(d=>{
     const party=Array.from(roster.keys()).filter(i=>d.members[i].recruited&&roster.get(i)!.spawnCount>0);
     let crowns=3+(win?2:0)+marketBonus(d);
+    if(rested(d)){crowns++;gained.push('Well rested +1 included');}
     d.battles++;
     if(win)d.wins++;
     for(const i of party){

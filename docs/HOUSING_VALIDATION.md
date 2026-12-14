@@ -46,6 +46,12 @@ node tools/housing.mjs --production --webgl --touch --restart --measure
 
 This release covers a single inn with four open-plan homes, two private balconies and a shared rooftop. Additional housing blocks, estates and partitioned bedrooms remain outside this release. Residents follow set routes and shifts. Admitted guests appear at their assigned seat or by the door. They have no independent daily routine in the apartments.
 
-Armour and medal displays use authored models. They do not replicate the exact loadout, individual medal history or imported Photo Mode images. Resting uses a seated animation. Warcamp movement uses the existing walker with no separate crouch mode.
+Armour and medal displays use authored models. They do not replicate the exact loadout, individual medal history or imported Photo Mode images. Warcamp movement uses the existing walker with no separate crouch mode.
 
 Touch checks use Chrome emulation at 844 × 390 on the test laptop. Physical phone thermals, gamepad-only play, a multi-hour endurance run and every possible arrangement remain unverified. The repeat-visit check can detect steady growth in several renderer counters but cannot exclude all memory leaks.
+
+## Home comforts follow-up
+
+Run `node tools/home-life.mjs --production` after building. Add `--touch` for a landscape WebGL 2 pass or `--touch --portrait` to go through Browse Warcamp. This walkthrough plays a full evening in a disposable profile, leaves a book mid-story, resumes it, checks the gift, waters a cutting, sleeps until dawn, matches the board, recruits a guest, sends a letter and reloads to check the balance and progress. The perfect board uses known tile positions to exercise scoring deterministically.
+
+The focused tests cover lying down across all eight species and four bed orientations, chair poses, reusing and releasing the held book, recovery of first-person view, all four books and their gifts, invalid save records, stale tabs, credited battle payouts and repeat activity limits. See [home activities](../tests/homeDays.test.ts), [poses](../tests/homePose.test.ts) and [Woodland Pairs](../tests/homePairs.test.ts).

@@ -39,9 +39,27 @@ Each home has two upgrades. The first adds six furniture spaces for three crowns
 
 A message explains blocked placements. Keep the door and aisle clear and leave space to walk around large objects. Put tabletop pieces on a clear surface. **Place** and **Confirm** save changes immediately. Undo and redo cover up to 32 layout changes during the visit. Purchases and crafting remain in your inventory.
 
-## Settle in
+## An evening at home
 
-Face the bed and choose **Rest on bed** to sit on its edge. Walk to get up. The chest opens shared storage. You can switch a lamp, open curtains, change outfits at a wardrobe or read the service record at a desk. Approach the furniture merchant downstairs to shop. The [furniture guide](FURNITURE_SYSTEM.md) lists recipes and trophy requirements.
+[Go straight to apartment 201](https://remiclassic.github.io/frontline/play.html?housing=201) or press **E** or tap **Use** inside your apartment. Choose an activity from the room menu or approach a particular piece of furniture to use it. On a phone held upright, choose **Browse Warcamp** → **Housing** → **Go home**. Turn the phone sideways to walk around.
+
+Try watering the fern and then sleeping until dawn. A vase of **Marsh stars** appears in storage, you earn **one crown** for completing two different activities, and you have **one extra crown** waiting at the end of your next credited battle. You can spend these crowns on new furniture or dinner downstairs.
+
+![Clover’s story in the player’s apartment](warcamp/housing/reading.jpg)
+
+| Activity | What to try | What you keep |
+| --- | --- | --- |
+| Sleep | Lie down in a bed and choose dawn, midday, dusk or night. **Get up** cancels before you choose. | Well rested adds one crown to the next credited battle. Repeated naps only move the camp clock and can finish a cutting. |
+| Read a book | Open a shelf or journals, or read from a chair. Turn the pages and select **Finish book**. | Your place in each story and a decoration the first time you finish each title. |
+| Woodland Pairs | Choose a seat or table and match four pairs of illustrated tiles. Each two reveals count as one move. | Your lowest move count. |
+| Tend plants | Water a cutting at a fern, flower arrangement, tree or window trough. Sleep to harvest it. | The gifts rotate through Marsh stars, Sorrel’s fern and Cliff pine. |
+| Write a letter | Choose a chair or table, pick a recruited companion, read the draft and send it. | Up to two bond points. Reopen the letter to see the reply until your next battle. |
+
+**Home comforts** pays one crown for any two different activities above. You can also sit quietly in an available chair and enjoy the view. The checklist, watering and post refresh after a credited battle, win or lose. All apartments share progress. Training, quitting, moving rooms or changing the hour cannot reset the rewards.
+
+Each of the four books has its own gift. Clover gives you the **Moon moth study**, Rivet the **Supper service**, Bramble a **Potted apple tree** and Wisp a **Wayfinder’s globe**. Place them from **Decorate** → **Browse** → **In storage**. If you store all the furniture for an activity, its button will tell you what to put back.
+
+The chest opens shared storage. You can switch a lamp, open curtains, change outfits at a wardrobe or review the service record at a desk. Approach the furniture merchant downstairs to shop. The [furniture guide](FURNITURE_SYSTEM.md) lists recipes and trophy requirements.
 
 To host a guest, use **Invite company**, choose a companion and answer the knock. Try the same companion over supper downstairs. See [dining and visits](RESTAURANTS_AND_SOCIAL_SYSTEMS.md) for bond rewards and schedules.
 

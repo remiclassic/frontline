@@ -23,6 +23,8 @@ import { isSocialEmote, SOCIAL_EMOTES, SocialPose, type Emote } from './Emotes';
 
 export type { Emote };
 
+export type HomeActivity = 'sleep' | 'sit' | 'read' | 'browse';
+
 export interface CampModel {
   species:string;
   frame:CharacterId;
@@ -57,6 +59,8 @@ export class CampRig extends CharacterRig {
   private loading=0;
   private working = 0;
   private reading = false;
+  private activity?:HomeActivity;
+  private book?:THREE.Mesh;
   private held?:THREE.Mesh;
   private snacking = false;
   private serving?:{item:THREE.Mesh;start:number};
@@ -211,6 +215,47 @@ export class CampRig extends CharacterRig {
     for (const shade of this.shadows) shade.visible=false;
     this.mantle?.animate(dt,{lean:this.spine.rotation.x,seated:1,reduced});
   }
+  /** Apartment activities borrow the hero rig. Enter on a settled frame, and
+   * clear the wrist and seat smoothing before releasing control to the walk. */
+  atHome(activity?:HomeActivity,book?:THREE.Mesh) {
+    this.book?.removeFromParent();
+    this.book=book;
+    if(book)this.spine.add(book);
+    this.activity=activity;
+    this.hasHands=false;
+    this.sitting=Number(activity==='sit'||activity==='read');
+    this.working=Number(!!book);
+    this.reading=!!book;
+    if(this.mantle)this.mantle.cloak.visible=activity!=='sleep';
+    else if(this.cloth)this.cloth.visible=activity!=='sleep';
+  }
+  /** The bed's headboard is along local +Z in the character's frame. Turn
+   * the pelvis onto the quilt, lift the neck on the pillow and ease one knee.
+   * The tail curls alongside the legs instead of penetrating the mattress. */
+  private sleep(t:number,reduced:boolean,glance:number) {
+    const f=FIGURE[this.character];
+    const breath=reduced?0:Math.sin(t*1.36);
+    this.hips.position.set(0,.167,.02);
+    this.hips.rotation.set(Math.PI/2,0,0);
+    this.spine.rotation.set(-.13-.015*breath,.024,0);
+    this.head.rotation.set(-.23,.46*Math.sin(glance),.035);
+    this.expressionBeat(1,.24,0);
+    if(this.brush){
+      this.brush.position.set(-.065,0,.024);
+      const sweep=this.character==='squirrel'?1.5:this.kit.tail.length===1?1.15:.45;
+      this.brush.rotation.set(sweep,-Math.PI/2,0);
+    }
+    for(let i=0;i<2;i++) {
+      const side=i?1:-1;
+      const bend=i?.32:.13;
+      this.legU[i].rotation.set(bend,0,side*.078);
+      this.legL[i].rotation.set(-bend*2-.076,0,0);
+      const shoe=this.boot[i];
+      shoe.rotation.set(bend-.04,-side*.32,0);
+      shoe.position.set(0,-.072,0).applyQuaternion(shoe.quaternion);
+      shoe.position.y-=f.shin-.04;
+    }
+  }
   /** Report the posed ankles without overwriting the gait's persistent locks. */
   get contacts():Array<{planted:boolean;world:THREE.Vector3;normal:THREE.Vector3}> {
     if(this.sitting<=.001 && this.social.dance<=.001 && this.loading<=.001)return this.support;
@@ -255,7 +300,7 @@ export class CampRig extends CharacterRig {
     shoe.position.y-=calf;
   }
   relax(s: Soldier, t: number, dt: number, move: number, action: Emote, reduced:boolean,
-    bench:boolean, ground:(x:number,z:number)=>number, age=t) {
+    bench:boolean, ground:(x:number,z:number)=>number, age=t,glance=0) {
     const f = FIGURE[this.character];
     this.gun.visible = false;
     if(s.swimming||this.swimK>0){
@@ -263,9 +308,10 @@ export class CampRig extends CharacterRig {
       this.hasHands=false;
       return;
     }
-    const sitting = action === 'sit', carrying=action==='carry';
-    const working=action==='study'||action==='tinker';
-    if(working)this.reading=action==='study';
+    const sleeping=this.activity==='sleep';
+    const sitting = action === 'sit' && !sleeping && this.activity!=='browse', carrying=action==='carry';
+    const working=action==='study'||action==='tinker'||!!this.book;
+    if(working)this.reading=action==='study'||!!this.book;
     this.working=damp(this.working,Number(working),10,dt);
     // Allow the raised paws to come down before the hips reach the seat.
     // Recover more quickly when the player starts moving.
@@ -298,10 +344,15 @@ export class CampRig extends CharacterRig {
     this.head.rotation.x-=bite*(.14+.022*Math.sin(14*t));
     this.hips.position.y *= 1 - (bench?.85:.76) * this.sitting;
     this.spine.rotation.x -= .14 * this.sitting;
+    if(sleeping)this.sleep(t,reduced,glance);
+    if(this.book){
+      this.spine.rotation.x=sitting?-.108:-.054;
+      this.head.rotation.set(-.44,reduced?0:.061*Math.sin(t*1.95),-.028);
+    }
     const wind = reduced ? 0 : Math.sin(t*2.4+s.id)*.05 + Math.sin(t*3.7)*.028;
     const turn=s.gait.active?s.gait.turnRate:angleDiff(this.yaw,s.yaw)/Math.max(dt,.001);
     this.yaw=s.yaw;
-    if(this.brush && this.character==='fox') {
+    if(!sleeping && this.brush && this.character==='fox') {
       this.brush.rotation.y += .193+wind+.25*move+.43*this.sitting;
       this.brush.rotation.x -= .204+.43*this.sitting;
     }
@@ -320,7 +371,7 @@ export class CampRig extends CharacterRig {
     if(bench && !this.contact.length)this.addFootprints();
     const sun=LOOK.sunDir.value;
     let cast=0;
-    if(this.shadows.length && !s.airborne && !sitting && sun.y>.01) {
+    if(this.shadows.length && !s.airborne && !sitting && !sleeping && sun.y>.01) {
       const daylight = Math.min(1,sun.y*6) * LOOK.sunVis.value * (1-LOOK.night.value);
       const horizontal = Math.hypot(sun.x,sun.z);
       cast = Math.min(2.2,horizontal / sun.y);
@@ -337,10 +388,11 @@ export class CampRig extends CharacterRig {
     // A dispatch unfolds from the belt. Adjust the grip to each actor's
     // reach, including the small owl, and rotate the gear between both paws.
     const work=this.working;
-    const gripY=shoulder-span*(carrying?.42:.65-(this.reading?.56:.41)*work);
-    const gripZ=-span*(carrying?.768:.32+.414*work);
+    const gripY=shoulder-span*(this.book?.184:carrying?.42:.65-(this.reading?.56:.41)*work);
+    const gripZ=-span*(this.book?.79:carrying?.768:.32+.414*work);
     const roll=!carrying&&!this.reading&&!reduced ? Math.sin(7*t+s.id)*.33*work : 0;
     const size=carrying?1:.39+.61*work;
+    if(this.book)this.book.position.set(0,gripY,gripZ);
     if(this.held) {
       this.held.visible=carrying||work>.07;
       this.held.position.set(0,gripY,gripZ);
@@ -434,6 +486,7 @@ export class CampRig extends CharacterRig {
         this.target.set(side*Math.cos(roll),gripY+side*Math.sin(roll),gripZ);
         hand.lerp(this.target,carrying?1:ease(.015,.47,work));
       }
+      if(sleeping)hand.set(sign*.058,shoulder-span*(i?.61:.43),-this.chestDepth-.046);
       // All changes, including a greeting that interrupts work or a sit,
       // pass through one wrist trajectory. In a firm grasp transfer control
       // to the moving socket so the gear cannot drift away from the hands.
@@ -441,7 +494,7 @@ export class CampRig extends CharacterRig {
       upper.position.y=shoulder+span*pose.crane;
       if(this.hasHands) {
         const delta=this.target.subVectors(hand,last);
-        const lock=carrying?1:ease(.42,.72,work);
+        const lock=carrying||sleeping?1:ease(.42,.72,work);
         const amount=Math.min(follow+(1-follow)*lock,maxStep/Math.max(1e-6,delta.length()));
         hand.copy(last).addScaledVector(delta,amount);
       }
@@ -451,7 +504,8 @@ export class CampRig extends CharacterRig {
       last.copy(hand);
       // A fixed elbow pole can flip the sleeve when a hand sweeps behind
       // the hips. Gradually point it outward as the arm is raised.
-      this.target.set(sign*(.22*span+.24*occupied),offset.z-.24*occupied,-offset.y*(1-occupied)+.13*occupied);
+      if(sleeping)this.target.set(sign*.65,-.37,.44);
+      else this.target.set(sign*(.22*span+.24*occupied),offset.z-.24*occupied,-offset.y*(1-occupied)+.13*occupied);
       solveLimb(upper,this.armL[i],hand,f.arm,f.fore,this.target);
       const paw=this.paws[i];
       paw.solve(upper,this.armL[i],this.gun,undefined,0,dt);
@@ -480,7 +534,7 @@ export class CampRig extends CharacterRig {
         const p=this.foot[i];
         pad.position.set(p.x,bench?-.415:.057+Math.min(0,p.y),bench?-.344:p.z-.032);
         pad.scale.setScalar(Math.max(.44,1.22-p.y*3));
-        pad.visible=!s.airborne && (bench || (this.shadows.length>0 && !sitting));
+        pad.visible=!sleeping && !s.airborne && (bench || (this.shadows.length>0 && !sitting));
         if(this.shadows.length) {
           const extended=this.shadows[i];
           extended.visible=cast>0;
@@ -643,6 +697,11 @@ export class CampActor {
   /** Start a fresh serving at the beginning of the reach, independent of the idle clock. */
   serve(item:THREE.Mesh,delay=0) { this.rig.hold(item,true,this.t+delay); }
   finishSnack(item:THREE.Mesh) { this.rig.finishSnack(item); }
+  atHome(activity?:HomeActivity,book?:THREE.Mesh) {
+    this.move=0;
+    this.pending=1;
+    this.rig.atHome(activity,book);
+  }
 
   /** The course borrows the player's actual avatar and its usual driving pose. */
   drive(dt: number, v: Vehicle, origin: THREE.Vector3) {
@@ -729,7 +788,7 @@ export class CampActor {
     const paving=!medium&&Math.abs(x)<6&&z> -12&&z<35;
     rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium,paving});
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,
-      this.action==='sit' && s.pos.y-land>.35,this.ground,this.t-this.started);
+      this.action==='sit' && s.pos.y-land>.35,this.ground,this.t-this.started,glance);
   }
 
   dispose() {

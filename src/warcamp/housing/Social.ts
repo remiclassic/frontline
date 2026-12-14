@@ -9,6 +9,7 @@ import type { Walker } from '../Walker';
 import { FARE, KITCHEN, TEA, atHome, bondFor, order, recollect, shiftAt, story, unavailable, type Dish } from './SocialMenu';
 import { SocialRoom, dining, distance, type HomeVisit } from './SocialRoom';
 import { finishNames } from './HomePlan';
+import { INN } from './InnPlan';
 import './Social.css';
 
 const sketches={
@@ -49,6 +50,10 @@ export class Social {
   private note='';
   private course='';
   get guestName(){return this.room.guest===undefined?undefined:COMPANY[this.room.guest].name;}
+  occupies(id:number,p:{x:number;z:number}){
+    const home=this.room.home,s=home?.seat;
+    return !!s&&Number(home!.room)===id&&Math.hypot(s.x-INN.x-p.x,s.z-INN.z-p.z)<.1;
+  }
 
   constructor(private g:Game,private w:Walker,private h:Hearth){
     this.room=new SocialRoom(g,w,h);

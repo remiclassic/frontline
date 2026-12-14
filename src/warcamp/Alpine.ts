@@ -151,6 +151,11 @@ export class Alpine {
     game.gr.scene.add(this.forts,this.banks);
     this.apply(false);
   }
+  /** Advance the camp clock while respecting the player's weather and time controls. */
+  wake(hour:number){
+    this.sun=hour;
+    this.apply(false);
+  }
   set(hour:number,weather:Weather,hold=true){
     this.sun=hour;this.weather=weather;this.held=hold;this.remaining=230;
     this.apply(false);

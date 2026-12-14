@@ -9,6 +9,7 @@ import {HomeStore} from './HomeStore';
 import {HomeView} from './HomeView';
 import {Decorator} from './Decorator';
 import {Social} from './Social';
+import {HomeLife,homeVerb} from './HomeLife';
 import './housing.css';
 
 const benches=[{x:-6.7,z:-2,y:FLOOR*3},{x:10.9,z:8,y:-.24}];
@@ -19,6 +20,7 @@ export class Residence {
   readonly social:Social;
   readonly editor:Decorator;
   readonly store:HomeStore;
+  readonly life:HomeLife;
   room=ROOMS[0];
   private note='';
   private interaction=-1;
@@ -31,6 +33,7 @@ export class Residence {
     this.view=new HomeView(g,w);
     this.editor=new Decorator(g,this.view,this.store);
     this.social=new Social(g,w,h);
+    this.life=new HomeLife(g,w,this.store,this.social);
   }
   get local(){return {x:this.w.x-INN.x,y:this.w.y-INN.y,z:this.w.z-INN.z};}
   waypoint(){
@@ -75,7 +78,8 @@ export class Residence {
     const r=this.here;
     if(r&&home.rooms[r.id]){
       const item=this.nearby(r);
-      return {title:(item>=0?furniture(home.rooms[r.id].items[item].id).name+' · ':'')+'Home '+r.id,action:'apartment',r,item};
+      const p=home.rooms[r.id].items[item];
+      return {title:p?(homeVerb(p)??furniture(p.id).name)+' · Home '+r.id:'Home '+r.id+' · Sleep, read & decorate',action:'apartment',r,item};
     }
     const door=ROOMS.find(r=>Math.abs(r.y-y)<1.2&&Math.hypot(r.door-x,DOOR_Z-z)<2.25);
     if(door){
@@ -116,7 +120,7 @@ export class Residence {
   visit(r?:InnRoom){
     this.guide=0;
     this.view.openDoor(r?.id??0);
-    if(r)this.w.teleport(INN.x+r.door,INN.z+1,0,INN.y+r.y);
+    if(r)this.w.teleport(INN.x+r.door,INN.z-1.25,0,INN.y+r.y);
     else{
       this.w.teleport(frontGate.x,frontGate.z+7,0);
       this.w.pitch=this.w.first?.24:.275;
@@ -134,16 +138,12 @@ export class Residence {
   }
   private use(p:Piece){
     const f=furniture(p.id);
+    if(homeVerb(p)){
+      if(this.life.use(this.room,p))return 'life';
+      this.note='This seat is taken. Try another or say goodbye to your guest.';
+      return 'apartment';
+    }
     switch(f.action){
-      case 'rest':case 'sit':
-        this.w.drink(false);
-        if(f.action==='rest'){
-          const turn=p.turn*Math.PI/2;
-          const side=(p.x-this.room.x)*Math.cos(turn)-(p.z-this.room.z)*Math.sin(turn)<0?1:-1;
-          const across=side*(f.w/2-.16);
-          this.seat(p.x+Math.cos(turn)*across,p.z-Math.sin(turn)*across,this.room.y+.67,turn-side*Math.PI/2);
-        }else this.seat(p.x,p.z,this.room.y+.46,angle(p));
-        return 'walk';
       case 'storage':return 'stores';
       case 'wardrobe':return 'tailor';
       case 'desk':return 'archive';
@@ -175,7 +175,12 @@ export class Residence {
         if(r&&h.rooms[r.id])this.note=this.store.upgrade(r)||'Six new furniture spaces unlocked.';
         return 'homes';
       case 'go':
-        if(r&&h.rooms[r.id]){this.visit(r);return 'walk';}
+        if(r&&h.rooms[r.id]){
+          this.visit(r);
+          this.room=r;this.interaction=-1;
+          // Portrait mode can browse camp menus, but has no walking controls.
+          return this.g.touch?.portrait?'apartment':'walk';
+        }
         break;
       case 'edit':case 'preview':case 'inventory':
         if(!r||action!=='preview'&&!h.rooms[r.id])break;
@@ -193,7 +198,7 @@ export class Residence {
   mount(panel:HTMLElement){this.editor.begin(this.room,panel,this.preview,this.section);}
   private directory(){
     const h=this.store.home;
-    return `<div class="hf-intro"><div><b>West of the gym</b><small>Dining & joinery downstairs · Roof garden above floor 3</small></div>
+    return this.life.summary()+`<div class="hf-intro"><div><b>West of the gym</b><small>Sleep, read & play upstairs · Roof garden above floor 3</small></div>
       ${button('home:track','Track inn')}${button('home:outside','Visit inn','','play',true)}</div>
       <div class="hf-directory">${ROOMS.map(r=>{
         const l=lease(r.id),s=h.rooms[r.id];
@@ -215,8 +220,9 @@ export class Residence {
     const awards=FURNITURE.filter(f=>f.award);
     const hunter=this.store.hunter;
     const count=awards.filter(f=>!furnitureLock(f,hunter,this.g.career.data)).length;
-    return (f?`<div class="hf-near">${furnitureIcon(f,p.dye)}<div><h3>${f.name}</h3><p>${f.story}</p>${button('home:use',names[f.action],'','play',true)}</div></div>`:'')+
-      `<p>Level ${s.level+1} · ${finishNames[s.wall]} · ${s.items.length} / ${capacity(id,s.level)} pieces · ${count} / ${awards.length} awards</p>`+
+    return (f?`<div class="hf-near">${furnitureIcon(f,p.dye)}<div><h3>${f.name}</h3><p>${f.story}</p>${button('home:use',homeVerb(p)??names[f.action],'','play',true)}</div></div>`:'')+
+      this.life.shortcuts(this.room)+
+      `<p class="hl-room">Level ${s.level+1} · ${finishNames[s.wall]} · ${s.items.length} / ${capacity(id,s.level)} pieces · ${count} / ${awards.length} awards</p>`+
       grid(button('home:edit:'+id,'Decorate','Furniture & finishes','custom',true),button('home:invite','Invite company','A visit at home','record'),
         button('stores','Storage','Furniture & materials'),button('homes','Directory','Homes & upgrades'),button('tailor','Wardrobe'),button('armory','Loadout'),
         button('archive','Service record'),button('photo','Photo mode'),button('board','Daily challenges'),button('hearth','My company'));
@@ -237,8 +243,9 @@ export class Residence {
   }
   tick(dt:number){
     if(Math.abs(this.w.x-INN.x)<23&&Math.abs(this.w.z-INN.z)<22)warmFurniture();
+    this.life.tick(dt);
     this.view.tick(dt,this.store.home,this.editor.omit);
     this.social.tick(dt,this.editor.active);
   }
-  dispose(){this.editor.leave();this.view.dispose();this.social.dispose();}
+  dispose(){this.life.dispose();this.editor.leave();this.view.dispose();this.social.dispose();}
 }

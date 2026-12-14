@@ -1,6 +1,7 @@
 import type { CareerData } from '../../core/Career';
 import { debit } from '../../core/Economy';
-import type { Hearth } from '../../core/Hearth';
+import type { Hearth, HearthData } from '../../core/Hearth';
+import {dayFor,recordHomeAction,type Outcome,type VisitAction} from './HomeDays';
 import { loadHunter, saveHunter } from '../../core/Hunts';
 import { furnitureLock, type Furniture } from './FurnitureCatalog';
 import { firstHome, grantRoom, lease, stock, checkRoom, validCounts, validHome, type Housing, type Suite } from './HomePlan';
@@ -29,14 +30,23 @@ export class HomeStore {
   stock(except?:number,h=this.hunter){
     return stock(this.home,validCounts(h.furnishings)?h.furnishings:{},except);
   }
-  private edit(cost:number,change:(next:Housing)=>string){
+  get day(){return dayFor(this.home,this.hearth.data.battles);}
+  activity(action:VisitAction):Outcome{
+    let result:Outcome={};
+    const error=this.edit(0,(home,d)=>{
+      result=recordHomeAction(home,d,action);
+      return result.error??'';
+    });
+    return error?{error}:result;
+  }
+  private edit(cost:number,change:(next:Housing,d:HearthData)=>string){
     void this.home;
     if(this.invalid)return damaged;
     let why='';
     const ok=this.hearth.change(d=>{
       if(d.crowns<cost){why='You need '+(cost-d.crowns)+' more crowns.';return false;}
       const home=d.housing??=firstHome();
-      why=change(home);
+      why=change(home,d);
       if(why||!validHome(home))return false;
       d.crowns-=cost;
       return true;

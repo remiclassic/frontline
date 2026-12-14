@@ -16,6 +16,8 @@ Each owned room stores upgrade level, wall and floor palette indices and an orde
 
 ## Avoiding lost or duplicated items
 
+The optional `housing.life` record stores the current battle count, completed activities, bookmarks, finished books, best pairs score, growing cutting, harvest count and letter recipient. Earlier version 1 homes gain these fields on first use. [HomeDays](../src/warcamp/housing/HomeDays.ts) applies the gift, crown or bond change together with progress. The next credited battle settles Well rested in the Warcamp payout before incrementing the battle count. A new count refreshes the checklist. Active cuttings, bookmarks, completed stories and personal bests carry over. The physical pose, clock selection and unfinished matching board are temporary.
+
 - [HomeStore](../src/warcamp/housing/HomeStore.ts) saves a purchase or upgrade with the crown debit in a single Warcamp write. Each earned keepsake is claimable once. Crafting writes the material debit and crafted output together in Hunter.
 - Available copies equal the sum of furniture grants, purchases, claims and crafted output minus every placed copy across all homes. Moving an item between apartments requires storing it first. Undo replaces the room layout and rechecks available copies.
 - [HomePlan](../src/warcamp/housing/HomePlan.ts) checks room ownership, bounds, door clearance, supported placements and walking access. [SaveData](../src/core/SaveData.ts) validates the optional fields during import.

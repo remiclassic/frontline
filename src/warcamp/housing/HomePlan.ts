@@ -1,4 +1,5 @@
 import { DYES, FURNITURE, furniture, type Furniture } from './FurnitureCatalog';
+import { validDays, type HomeDays } from './HomeDays';
 import { ROOMS, BALCONY_DEPTH, BALCONY_Z, DOOR_Z, WINDOW_WIDTH, type InnRoom } from './InnPlan';
 
 export const leases=[
@@ -14,7 +15,7 @@ export const walls=[0xf3cb8d,0xd78a70,0x8cafa9,0xffe8c5];
 export const floors=[0xad6b3c,0x824431,0x655451,0xc99465];
 export type Piece={id:string,x:number,z:number,turn:number,dye:number,on:boolean};
 export type Suite={level:number,wall:number,floor:number,items:Piece[]};
-export type Housing={version:1,rooms:Record<number,Suite>,owned:Record<string,number>,recent:string[]};
+export type Housing={version:1,rooms:Record<number,Suite>,owned:Record<string,number>,recent:string[],life?:HomeDays};
 export const piece=(id:string,x:number,z:number,turn=0,dye=0):Piece=>({id,x,z,turn,dye,on:true});
 export const capacity=(id:number,level:number)=>lease(id).limit+level*6;
 const even=(p:Piece)=>p.turn%2===0;
@@ -166,7 +167,7 @@ export function validCounts(v:unknown):v is Record<string,number>{
 export function validHome(v:unknown):v is Housing{
   const h=v as Housing;
   const ids=catalogIds();
-  if(!h||h.version!==1||!h.rooms?.[201]||Array.isArray(h.rooms)||!validCounts(h.owned)||
+  if(!h||h.version!==1||!h.rooms?.[201]||Array.isArray(h.rooms)||!validCounts(h.owned)||h.life!==undefined&&!validDays(h.life)||
     !Array.isArray(h.recent)||h.recent.length>12||!h.recent.every(k=>ids.has(k)))return false;
   return Object.entries(h.rooms).every(([k,s])=>{
     const r=plan(+k);
