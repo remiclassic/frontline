@@ -72,10 +72,13 @@ describe('Closed driving course',()=>{
     const v=make();
     for (let i=0;i<60;i++)drive(v,1/60,0,1,false);
     expect(v.pos.z).toBeLessThan(5);
+    expect(v.throttle).toBe(1);
     drive(v,.05,1,1,false);
     expect(v.yaw).toBeLessThan(0);
     for(let i=0;i<60;i++)drive(v,1/60,0,0,true);
     expect(v.speed).toBe(0);
+    expect(v.throttle).toBe(0);
+    expect(v.braking).toBe(true);
     expect(v.fuel).toBe(100);
     v.reset();
     expect(v.pos.z).toBe(10);

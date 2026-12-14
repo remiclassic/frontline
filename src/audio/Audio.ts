@@ -5,6 +5,10 @@ import { buildBattleEffects } from './BattleEffects';
 import { buildFoley } from './Foley';
 import { Footsteps } from './Footsteps';
 import { CampAmbience } from './CampAmbience';
+import { VehicleAudio } from './VehicleAudio';
+import { buildVehicleFoley } from './VehicleFoley';
+import type { VehicleScene } from './VehicleMotion';
+import type { Vehicle } from '../sim/Vehicle';
 import { TEAMS } from '../config';
 import { Settings } from '../core/Settings';
 import { clamp } from '../core/math';
@@ -17,20 +21,6 @@ type Bus = 'sfx' | 'steps' | 'amb' | 'ui' | 'radio' | 'music';
 export type Ambience = 'birds' | 'wind' | 'surf' | 'industrial' | 'alpine' | 'reactor' | 'harbour' | 'jungle' | 'city';
 export const AMBIENCES: Ambience[] = ['birds', 'wind', 'surf', 'industrial', 'alpine', 'reactor', 'harbour', 'jungle', 'city'];
 
-// each vehicle has its own voice: pitch range, brightness and extra layers
-const ENGINE: Record<string, number[]> = {
-  //        base  perSpeed  cutoff  cutPerSpeed  gain  chop  chopHz  wash
-  train:[32,2.1,320,18,0.13,0.18,3,0],
-  plane:[77,1.6,610,10,0.09,0.18,23,0],
-  airship:[39,0.6,265,8,0.08,0.13,5,0],
-  recovery:[32,4,230,26,0.12,0.045,8,0],
-  sidecar:[78,7,540,46,0.086,0.05,14,0],
-  amphibian:[42,3.8,280,30,0.11,0.04,8,0],
-  afloat:[42,3.4,260,22,0.1,0.026,7,0.16],
-  rover: [46, 5.5, 300, 42, 0.1, 0, 0, 0], atv: [70, 7.5, 460, 60, 0.085, 0, 0, 0], medic: [40, 4.6, 260, 34, 0.11, 0, 0, 0], truck: [34, 4.2, 220, 30, 0.12, 0.03, 7, 0],
-  apc: [30, 4.4, 200, 26, 0.13, 0.05, 9, 0], tank: [24, 3.4, 170, 20, 0.15, 0.1, 13, 0], heli: [62, 0.6, 520, 6, 0.07, 0.3, 21, 0], boat: [38, 3.2, 240, 22, 0.09, 0, 0, 0.14],
-};
-
 export class AudioManager {
   ctx: AudioContext | null = null;
   private buses = {} as Record<Bus, GainNode>;
@@ -38,9 +28,7 @@ export class AudioManager {
   private buf: Record<string, AudioBuffer> = {};
   private lx = 0; private ly = 0; private lz = 0; private lyaw = 0;
   private voices = 0;
-  private engGain: GainNode | null = null;
-  private engOsc: OscillatorNode[] = [];
-  private engFilter: BiquadFilterNode | null = null;
+  private vehicles?: VehicleAudio;
   private windGain: GainNode | null = null;
   private rainGain: GainNode | null = null;
   private rainOn = false;
@@ -56,20 +44,12 @@ export class AudioManager {
   private ambFilter: BiquadFilterNode | null = null;
   private indoorK = 0;
   private indoorWant = 0;
-  // extra engine layers: rotor chop, track clatter, water wash
-  private chopGain: GainNode | null = null;
-  private chopLfo: OscillatorNode | null = null;
-  private washGain: GainNode | null = null;
-  private engType = '';
   private score?:WoodlandScore;
   private musicLevel=-1;
   private pianoUntil=0;
-  private previousSpeed=0;
   private readonly footsteps = new Footsteps(this);
   private campAmbience?: CampAmbience;
-  private railAt=0;
   private bellAt=0;
-  private engineAt=0;
   private duckUntil=0;
   private farT = 6;
   private hollowT = 1.6;
@@ -84,6 +64,8 @@ export class AudioManager {
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
   }
+
+  stopVehicles() { this.vehicles?.stop(); }
 
   init() {
     if (this.ctx) return;
@@ -156,41 +138,14 @@ export class AudioManager {
     this.rainGain = ctx.createGain(); this.rainGain.gain.value = 0;
     rain.connect(rf); rf.connect(this.rainGain); this.rainGain.connect(this.buses.amb);
     rain.start();
-    // engine
-    this.engGain = ctx.createGain(); this.engGain.gain.value = 0;
-    this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.frequency.value = 320;
-    for (const mult of [1, 1.51, 0.5]) {
-      const o = ctx.createOscillator(); o.type = mult === 1 ? 'sawtooth' : 'triangle'; o.frequency.value = 50 * mult;
-      (o as any)._m = mult;
-      o.connect(this.engFilter); o.start(); this.engOsc.push(o);
-    }
-    this.engFilter.connect(this.engGain); this.engGain.connect(this.buses.sfx);
-    // rotor / track layer: noise chopped by a low oscillator
-    {
-      const src = ctx.createBufferSource(); src.buffer = this.buf.noise; src.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520;
-      const am = ctx.createGain(); am.gain.value = .38;
-      this.chopLfo = ctx.createOscillator(); this.chopLfo.type = 'sine'; this.chopLfo.frequency.value = 11;
-      const depth = ctx.createGain(); depth.gain.value = 0.5;
-      this.chopLfo.connect(depth); depth.connect(am.gain);
-      this.chopGain = ctx.createGain(); this.chopGain.gain.value = 0;
-      src.connect(f); f.connect(am); am.connect(this.chopGain); this.chopGain.connect(this.buses.sfx);
-      src.start(); this.chopLfo.start();
-    }
-    // water wash for boats and wading vehicles
-    {
-      const src = ctx.createBufferSource(); src.buffer = this.buf.noise; src.loop = true; src.playbackRate.value = 0.8;
-      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 0.4;
-      this.washGain = ctx.createGain(); this.washGain.gain.value = 0;
-      src.connect(f); f.connect(this.washGain); this.washGain.connect(this.buses.sfx);
-      src.start();
-    }
+    this.vehicles = new VehicleAudio(ctx, this.buses.sfx, this.buf);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.stopVehicles();
+    });
   }
 
   /** Where the listener is: 0 outdoors … 1 inside a building. Changes the echo and muffles the world outside. */
   setIndoor(k: number) { this.indoorWant = k; }
-  /** Which engine is running under the player ('' for none). */
-  setEngine(type: string) { this.engType = type; }
   /** Wind strength for the current weather (0 calm … 1 storm). */
   setWind(k: number) { this.windBase = 0.1 + k * 0.22; }
 
@@ -315,6 +270,7 @@ export class AudioManager {
     Object.assign(this.buf, buildBattleEffects(this.ctx!));
     this.footsteps.build(this.ctx!, this.buf);
     Object.assign(this.buf, buildFoley(this.ctx!));
+    buildVehicleFoley(this.ctx!,this.buf);
   }
 
   colossusStep(x:number,y:number,z:number){
@@ -507,8 +463,15 @@ export class AudioManager {
     this.tone('sfx','sine',721,936,0.18,0.05);
     this.tone('sfx','sine',1024,936,0.17,0.05,0.16);
   }
-  horn() {
-    for (const f of [294,370]) this.tone('sfx','triangle',f,f*0.98,0.36,0.115);
+  horn(v: Vehicle | null) {
+    const pitch = !v ? 1 : v.spec.move === 'water' || v.variant === 'train' ? .47 :
+      v.spec.hx > 1.2 ? .69 : v.type === 'atv' || v.variant === 'sidecar' ? 1.27 : .96;
+    this.play('carHorn','sfx',.61,pitch);
+  }
+  vehicleDoor(v: Vehicle, entering: boolean) {
+    const open = v.type === 'atv' || v.variant === 'sidecar' || v.spec.move === 'water';
+    this.play('cloth','sfx',.15,entering ? 1.13 : .91);
+    if (!open) this.play('hatch','sfx',.38,(v.spec.hx > 1.2 ? .76 : 1) * (entering ? 1 : 1.12));
   }
   realmTurn(result:number,final:boolean){
     this.signal(result > 0 ? [1,1.5] : [1,.75],final ? .22 : .14);
@@ -616,8 +579,8 @@ export class AudioManager {
   deny() { this.play('token','ui',.38,.49); }
   award() { this.signal([1.5],.135); }
 
-  /** Continuous layers: engine pitch, ambient birds and far-off rumble. */
-  update(dt:number, engineOn:boolean, speed:number, inMatch:boolean, cue:Cue='quiet', castle=false, snowy=false) {
+  /** Continuous vehicle, environment and music layers. */
+  update(dt:number, scene:VehicleScene | undefined, inMatch:boolean, cue:Cue='quiet', castle=false, snowy=false) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
@@ -632,30 +595,7 @@ export class AudioManager {
       this.bellAt=t+26+Math.random()*19;
       for(const f of [293.66,590,883,1252])this.tone('amb','sine',f,f*.996,2.8,.013,0,.47);
     }
-    if(engineOn&&this.engType==='train'&&t>this.railAt&&speed>1){
-      this.railAt=t+Math.max(.18,3/speed);
-      this.play('clack','sfx',.17,.62+Math.random()*.05);
-      this.tone('sfx','triangle',113,75,.094,.052,.075);
-    }
-    if (this.engGain && this.engFilter) {
-      const e = ENGINE[this.engType] ?? ENGINE.rover, sp = Math.abs(speed);
-      this.engGain.gain.setTargetAtTime(engineOn ? e[4] * .74 : 0, t, 0.12);
-      const delta=sp-this.previousSpeed;
-      this.previousSpeed=engineOn?sp:0;
-      if(engineOn&&t>this.engineAt&&Math.abs(delta)>1.35){
-        this.engineAt=t+.48;
-        this.play('cloth','sfx',.09,delta<0?.6:1.3);
-        this.play('thud','sfx',.12,delta<0?.72:.93);
-      }
-      const f = e[0] + sp * e[1];
-      for (const o of this.engOsc) o.frequency.setTargetAtTime(f * (o as any)._m, t, 0.08);
-      this.engFilter.frequency.setTargetAtTime(e[2] + sp * e[3], t, 0.1);
-      if (this.chopGain && this.chopLfo) {
-        this.chopGain.gain.setTargetAtTime(engineOn ? e[5] * ((this.engType === 'heli' || this.engType === 'airship' || this.engType === 'plane') ? 1 : Math.min(1, sp / 4)) : 0, t, 0.15);
-        this.chopLfo.frequency.setTargetAtTime(e[6] ? e[6] + ((this.engType === 'heli' || this.engType === 'airship' || this.engType === 'plane') ? 0 : sp * 1.2) : 11, t, 0.2);
-      }
-      if (this.washGain) this.washGain.gain.setTargetAtTime(engineOn ? e[7] * Math.min(1, sp / 6) : 0, t, 0.25);
-    }
+    if (!document.hidden) this.vehicles?.update(dt,scene,{x:this.lx,y:this.ly,z:this.lz,yaw:this.lyaw,indoor:this.indoorK});
     // reverb and outside-world muffling follow the listener in and out of buildings
     this.indoorK += (this.indoorWant - this.indoorK) * Math.min(1, dt * 5);
     if (this.revOut && this.revIn) {

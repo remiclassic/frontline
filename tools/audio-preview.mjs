@@ -21,6 +21,7 @@ try {
     Math.random = mulberry32(220);
     const {AudioManager} = await import('/src/audio/Audio.ts');
     const {Settings} = await import('/src/core/Settings.ts');
+    const {Vehicle} = await import('/src/sim/Vehicle.ts');
     const rate = 32000, seconds = effects ? 42 : 78;
     // Only this isolated page uses the offline clock. Each render quantum is
     // paused for scheduling, when the live mixer would be running.
@@ -34,6 +35,8 @@ try {
     audio.init();
     if (!effects && !await audio.score.ready) throw Error('Instrument bank failed to load');
     if (!await audio.footsteps.ready) throw Error('Footstep bank failed to load');
+    if (effects && !await audio.vehicles.ready) throw Error('Vehicle bank failed to load');
+    const ride = new Vehicle(1,{type:'rover',x:0,z:0,yaw:0,team:0});
     const boots = Object.entries(audio.buf).filter(([key]) => key.startsWith('boot-'));
     if (boots.length !== 60) throw Error('Incomplete footstep bank');
     for (const [key, clip] of boots) {
@@ -53,7 +56,11 @@ try {
     let pending = [], now = 0;
     window.setTimeout = (fn,ms) => pending.push({at:now+ms/1000,fn});
     function effectFrame(i, cue) {
-      audio.update(tick,cue==='engine',cue==='engine' ? 11 : 0,false);
+      const time = i*tick-32;
+      ride.throttle = time>.4 && time<2.2 ? 1 : 0;
+      ride.braking = time>=2.2;
+      ride.speed = Math.max(0,Math.min(21,(time-.4)*13,21-(time-2.2)*31.2));
+      audio.update(tick,cue==='engine' ? {ride,surface:'stone'} : undefined,false);
       if (i<360 && i%5===2) audio.step(false,false,cue);
       if (cue==='sprint' && i%4===1) audio.step(true,false,'grass');
       if (i===405 || i===428) audio.land();
@@ -81,7 +88,7 @@ try {
       audio.night = cue === 'night';
       audio.setListener(walking ? -Math.min(8,t) : battle ? 0 : -8,1.5,walking ? Math.max(2,14-t*1.6) : 2,0);
       audio.setWind(walking ? .18 : .31);
-      audio.update(tick,false,0,battle,cue);
+      audio.update(tick,undefined,battle,cue);
       if (index > 10 && index < 170 && !(index%10))
         audio.step(false,false,index<50 ? 'concrete' : index<100 ? 'dirt' : 'grass');
       if (t === 22) audio.uiClick();

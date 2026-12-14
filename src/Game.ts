@@ -47,16 +47,18 @@ import type { MapDef } from './world/MapDef';
 import { loadCustomMaps } from './world/MapStore';
 import { Match } from './sim/Match';
 import type { Soldier } from './sim/Soldier';
+import type { Vehicle } from './sim/Vehicle';
 import { PlayerController } from './player/PlayerController';
 import { FieldDialogue } from './core/FieldDialogue';
 import { GameRenderer } from './render/Renderer';
 import { EntityViews } from './render/Views';
 import { Effects } from './render/Effects';
 import { ActionEffects } from './render/ActionEffects';
-import { GroundTrails } from './render/GroundTrails';
+import { GroundTrails, sampleGround } from './render/GroundTrails';
 import { Culler } from './render/Culler';
 import { ViewModel } from './render/ViewModel';
 import { AudioManager } from './audio/Audio';
+import type { VehicleScene } from './audio/VehicleMotion';
 import { MusicDirector } from './audio/MusicDirector';
 import { UI } from './ui/UI';
 import { SpeedEffects } from './ui/SpeedEffects';
@@ -137,6 +139,11 @@ export class Game {
   mapBase!: HTMLCanvasElement;
   effects!: Effects;
   groundTrails!: GroundTrails;
+  // Resolve the tire spray's material even with visual effects disabled.
+  private tireSurface = (v:Vehicle) => {
+    const {x,y,z} = v.pos;
+    return sampleGround(this.terrain,this.col,x,z,y,false).kind;
+  };
   actionEffects!: ActionEffects;
   private speedEffects!: SpeedEffects;
   match: Match | null = null;
@@ -321,6 +328,7 @@ export class Game {
   async loadMapStaged(id: string, def: MapDef | null = null, swapped = false) {
     const name = (def ?? this.resolveMap(id))?.name ?? 'battlefield';
     this.building = true;
+    this.audio.stopVehicles();
     try {
       for (const [f, label] of this.mapSteps(id, def, swapped)) {
         this.ui.setLoading(f, `${name}: ${label}`);
@@ -1497,7 +1505,7 @@ export class Game {
     m.ev.on('jump',()=>a.play('cloth','sfx',.21,.82));
     m.ev.on('hitch',(attached:boolean)=>a.hitch(attached));
     m.ev.on('reload', (d: { reload?: number }) => a.reload(d?.reload ?? 2.2));
-    m.ev.on('horn', () => a.horn());
+    m.ev.on('horn', () => a.horn(m.player.vehicle));
     m.ev.on('mechReady',v=>{
       const key=keyName(this.settings.data.binds.Enter??'Enter');
       this.ui.toast(v.spec.name+' ready',this.touch?'Tap Call mech on foot':'Press '+(this.input.padActive?'LT + Y':key)+' on foot to deploy','f');
@@ -1526,7 +1534,7 @@ export class Game {
     if (this.training) this.bindDrills(m);
     m.ev.on('throw', () => a.switchWeapon());
     m.ev.on('place', () => a.build());
-    m.ev.on('exitVehicle',(e:{s:Soldier})=>{if(e.s.isPlayer)a.pack()});
+    m.ev.on('exitVehicle',(e:{s:Soldier; v:Vehicle})=>{if(e.s.isPlayer)a.vehicleDoor(e.v,false)});
     m.ev.on('courier', (f:{team:number})=>{if(f.team===m.player.team) a.resupply();});
     m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean }) => { if (e.attacker.isPlayer) a.hit(e.killed, e.head); });
     m.ev.on('hurt', (e: { target: Soldier }) => { if (e.target.isPlayer) a.hurt(); });
@@ -1534,7 +1542,11 @@ export class Game {
     m.ev.on('radio', (e: { text: string; name?: string; team?: number }) => a.radio(e.text.length, (e.name ?? '').length, e.team ?? 0));
     m.ev.on('resupply', () => a.resupply());
     m.ev.on('revive', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by?.isPlayer) a.revive(); });
-    m.ev.on('enterVehicle', (e: { s: Soldier }) => { if(e.s.isPlayer)a.pack(); });
+    m.ev.on('enterVehicle', (e: {s:Soldier; v:Vehicle; switched?:boolean}) => {
+      if (!e.s.isPlayer) return;
+      if (e.switched) a.play('cloth','sfx',.16,.98);
+      else a.vehicleDoor(e.v,true);
+    });
     m.ev.on('smoke', (e: { x: number; y: number; z: number }) => a.smoke(e.x, e.y, e.z));
     m.ev.on('fobAdd', (e: { team: number }) => { if (e.team === m.player.team) a.build(); });
     m.ev.on('rallyAdd', () => a.build());
@@ -1614,17 +1626,17 @@ export class Game {
     inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready);
     this.touch?.update();
     if (this.state === 'menu' && ui.trainingMap?.frame(raw)) {
-      this.audio.update(dt, false, 0, false, this.music.cue(this));
+      this.audio.update(dt, undefined, false, this.music.cue(this));
       inp.endFrame();
       return;
     }
     if(this.state==='menu'&&ui.story.film){
-      this.audio.update(dt,false,0,false,ui.story.film.score);
+      this.audio.update(dt,undefined,false,ui.story.film.score);
       ui.story.film.frame(raw);
       inp.endFrame();
       return;
     }
-    let engine = false, vspeed = 0;
+    let vehicles: VehicleScene | undefined;
 
     if (this.cinema) this.cinema.update(raw);
     else if (this.visit) this.visit.tick(dt);
@@ -1632,7 +1644,7 @@ export class Game {
       this.camp.tick(dt);
       const vehicle=this.camp.motor.vehicle;
       if(vehicle){
-        engine=true;vspeed=vehicle.speed;
+        vehicles={ride:vehicle,surface:'stone'};
         this.groundTrails.vehicle(vehicle,this.terrain,this.col,true);
         this.actionEffects.ride(vehicle,vehicle.pos.y,this.settings.data.reducedMotion);
       }
@@ -1664,8 +1676,7 @@ export class Game {
       else this.setMenuCamera(dt, sp.x, sp.z, 62, 40);
     } else if (this.state === 'playing' && m?.drop?.active && this.skyfall) {
       this.skyfall.frame(dt);
-      engine=m.drop.phase==='aboard';
-      vspeed=14;
+      if (m.drop.phase==='aboard') vehicles={ride:'airship'};
     } else if (this.state === 'playing' && m && this.pc) {
       const pc = this.pc, p = m.player;
       // overlays driven by held keys
@@ -1702,7 +1713,7 @@ export class Game {
       if(this.views)this.views.playerUsing=pc.using||pc.treatProg>0;
       if (p.vehicle && p.state === 'alive') {
         const vehicle=p.vehicle;
-        engine = !vehicle.parked; vspeed = vehicle.speed + (vehicle.throttle !== 0 ? 2 : 0);
+        vehicles={ride:vehicle,cockpit:pc.cockpit && !this.photo};
         if(!vehicle.mech){
           this.groundTrails.vehicle(vehicle,this.terrain,this.col);
           this.actionEffects.ride(vehicle,vehicle.pos.y,this.settings.data.reducedMotion);
@@ -1787,14 +1798,16 @@ export class Game {
     {
       const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && !!this.match?.dyn.indoor.at(p.pos.x,p.pos.z,p.pos.y);
       this.audio.setIndoor(inside || this.camp?.interior ? 1 : p?.vehicle && this.pc?.cockpit ? .55 : 0);
-      const ride=p?.vehicle??this.camp?.motor.vehicle;
-      this.audio.setEngine(m?.drop?.phase==='aboard' ? 'airship' : !ride ? '' : ride.afloat ? 'afloat' : ride.variant==='standard' ? ride.type : ride.variant);
       this.audio.setWind(m?.drop?.phase==='gliding' ? 1 : this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
       this.audio.night = this.gr.look.night.value>.55;
     }
     const cue = this.music.cue(this);
     const inBattle = !m?.over && (this.state==='playing'||this.state==='deploy'||this.state==='command');
-    this.audio.update(dt,engine,vspeed,inBattle,cue,m?.battle.mode==='siege',this.gr.snowing);
+    if (m && inBattle && dt>0 && !this.cinema && !m.drop?.active && (this.state!=='deploy' || this.spectate)) {
+      (vehicles ??= {}).nearby=m.vehicles;
+      vehicles.surfaceAt=this.tireSurface;
+    }
+    this.audio.update(dt,vehicles,inBattle,cue,m?.battle.mode==='siege',this.gr.snowing);
     if (this.world.blink) this.world.blink.visible = Math.sin(now * 0.004) > 0.2;
     if(this.state!=='paused' && !this.settings.data.reducedMotion) this.world.animateLandmarks?.(dt);
     this.world.water.position.y = Math.sin(now * 0.0007) * 0.04;

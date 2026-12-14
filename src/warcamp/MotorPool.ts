@@ -29,6 +29,7 @@ export function drive(v:Vehicle,dt:number,x:number,z:number,brake:boolean) {
   const sp=v.spec;
   const accel=sp.accel*dt;
   v.braking=brake;
+  v.throttle=brake?0:z;
   if(brake)v.speed-=clamp(v.speed,-accel*2.4,accel*2.4);
   else if(z>0)v.speed+=accel*z*(v.speed<0?2.2:1);
   else if(z<0)v.speed+=accel*z*(v.speed>0?2.4:.7);
@@ -209,7 +210,7 @@ export class MotorPool {
           this.result=(best?'New best':'Finished')+' · '+this.time.toFixed(2)+' s';
           if(best)try{ localStorage.setItem(recordKey,JSON.stringify(this.time)) }catch{this.result+=' · Not saved'}
           this.arch.visible=false;
-          v.speed=0;
+          v.speed=v.throttle=0;
         }else{this.next++;this.mark()}
       }
     }

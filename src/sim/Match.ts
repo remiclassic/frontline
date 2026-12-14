@@ -2485,7 +2485,7 @@ export class Match {
         mate.seat = from;
         if (from === 0) this.takeWheel(mate, v);
       }
-      this.ev.emit('enterVehicle', { s, v });
+      this.ev.emit('enterVehicle', { s, v, switched:true });
       return;
     }
     if (s === v.driver && (v.alt > .5 || Math.abs(v.speed) > 1.5)) return;

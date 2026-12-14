@@ -21,7 +21,39 @@ The Grand War Table, atlas, deployment, daytime walks and night walks each have 
 
 Patrol, nearby fighting, combat and peak pressure share an eighth-note clock at 122 BPM. The arrangement can change on the next unscheduled step without repeating the opening. Three 12-bar passages rotate in battle. Three separate 8-bar themes rotate at camp. After direct contact ends, the drums recede in stages. Riding alone keeps the patrol arrangement. A nearby contested point, a hunt, or final extraction can bring the ensemble back. Victory, defeat and draw play once each.
 
-## Recordings and local tools
+## Vehicle sound
+
+[Listen to the 42-second stereo driving preview](audio/Vehicles.mp3). It runs the game mixer at the default effects level with music and ambience muted. Headphones make the final pass easier to follow.
+
+| Seconds | What to listen for |
+| --- | --- |
+| 0–10 | The Lynx starts, accelerates through two shifts, changes to cockpit view at 3.2 seconds, then turns, brakes and reverses onto dirt. The horn and door close the sequence. |
+| 10–19 | The Bastion starts with a diesel crank, picks up track noise and releases its brakes. The Pipit follows on loose ground. |
+| 19–29 | The Kestrel lifts into a hover and flies forward. The Otter moves from sand into water at 26 seconds. |
+| 29–34 | The Ironwood Express accelerates and stops. Listen for the paired clicks at rail joints. |
+| 34–42 | A Lynx approaches from the left, passes the listener at 37 seconds and recedes to the right. |
+
+Try **Warcamp → Motor Pool → Start course** or **Training → Vehicles**. In a match, **C** changes the camera, **H** sounds the horn and **0** stops or starts a stationary vehicle when you're driving. Vehicle audio follows **Settings → Audio → Weapons and effects**.
+
+Throttle changes the engine load. The pitch follows the wheels through three simulated ratios on road vehicles. These shifts only affect sound. Loose ground, wet ground, water, hard turns and braking change the contact sounds. The mixer keeps the player's motor and up to three nearby vehicles, with distance, direction and relative speed affecting what reaches the listener. Local synthesis supplies the engine pulse, track contacts, rotor beat and airflow while the recording bank loads or if decoding fails.
+
+### Vehicle recordings
+
+The edited excerpts below come from [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings on Freesound. Playback uses only bundled assets.
+
+| Layer | Recordings |
+| --- | --- |
+| Light engines | [50898 · RutgerMuller](https://freesound.org/people/RutgerMuller/sounds/50898/), [865228 · microman502](https://freesound.org/people/microman502/sounds/865228/), [865222 · Mihacappy](https://freesound.org/people/Mihacappy/sounds/865222/) |
+| Heavy engines and air brakes | [435656 · YellowJacketStudios](https://freesound.org/people/YellowJacketStudios/sounds/435656/), [405085 · kyles](https://freesound.org/people/kyles/sounds/405085/), [504865 · rabbydaw](https://freesound.org/people/rabbydaw/sounds/504865/) |
+| Motorcycle | [148868 · martian](https://freesound.org/people/martian/sounds/148868/) |
+| Road, gravel and tire scrub | [685233 · felix.blume](https://freesound.org/people/felix.blume/sounds/685233/), [390798 · mhad](https://freesound.org/people/mhad/sounds/390798/), [104026 · RutgerMuller](https://freesound.org/people/RutgerMuller/sounds/104026/) |
+| Helicopter and plane | [348991 · bzamecnik](https://freesound.org/people/bzamecnik/sounds/348991/), [403316 · straget](https://freesound.org/people/straget/sounds/403316/) |
+| Marine engine and wake | [690161 · nomadas](https://freesound.org/people/nomadas/sounds/690161/), [371169 · borralbi](https://freesound.org/people/borralbi/sounds/371169/) |
+| Steam train | [470646 · ralph.whitehead](https://freesound.org/people/ralph.whitehead/sounds/470646/) |
+
+To rebuild the bank, place the high-quality MP3 previews in one directory under their numeric IDs (for example, `865228.mp3`). Run `python tools/vehicles.py path/to/recordings` with NumPy, SciPy and FFmpeg. It writes `src/audio/vehicles.mp3` and `src/audio/vehicles.json`. Run `node tools/vehicle-preview.mjs` with Chrome, Playwright Core and FFmpeg to check levels, pass direction and fade-out and regenerate the preview.
+
+## Footstep and music recordings
 
 The boots mix recordings released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The edits use different left and right takes, trimmed and filtered to keep each surface audible without sharp peaks.
 

@@ -104,7 +104,7 @@ function ripple() {
 
 interface Probe { y:number; kind:Ground }
 
-function sample(terrain:Terrain,col:ColliderWorld,x:number,z:number,reference:number,camp:boolean):Probe {
+export function sampleGround(terrain:Terrain,col:ColliderWorld,x:number,z:number,reference:number,camp:boolean):Probe {
   const earth=terrain.heightAt(x,z), floor=col.groundTop(x,z,reference,.23);
   if(floor>earth+.064) {
     const hit={t:0,nx:0,ny:0,nz:0,mat:MAT_STONE};
@@ -199,7 +199,7 @@ export class GroundTrails {
     for(const side of [-1,1]) {
       const flank=side*v.spec.hx*.81, rear=sign*v.spec.hz*.66;
       const x=v.pos.x+cs*flank+sn*rear,z=v.pos.z-sn*flank+cs*rear;
-      const surface=sample(terrain,col,x,z,v.pos.y,camp);
+      const surface=sampleGround(terrain,col,x,z,v.pos.y,camp);
       if(Math.abs(v.pos.y-surface.y)>.83)continue;
       this.kick(x,surface.y,z,sign*sn*.92+cs*side*.39,sign*cs*.92-sn*side*.39,surface.kind,.85+.82*strength,true);
     }
@@ -215,7 +215,7 @@ export class GroundTrails {
     const drag=stamp?clamp((g.stance*.5-walkPhase)*g.stride,-.15,.39):g.mode==='slide'?.23:0;
     const fx=g.speed>.1?g.vx/g.speed:-Math.sin(yaw), fz=g.speed>.1?g.vz/g.speed:-Math.cos(yaw);
     const x=pos.x+cs*lane+fx*drag,z=pos.z-sn*lane+fz*drag;
-    const ground=sample(terrain,col,x,z,pos.y,camp);
+    const ground=sampleGround(terrain,col,x,z,pos.y,camp);
     if(Math.abs(ground.y-pos.y)>.36)return;
     if(stamp&&style[ground.kind].life>0)this.stamp(x,ground,z,facing-side*.086,lerp(.86,1.12,smoothstep(.086,.14,f.hip)),terrain);
     this.kick(x,ground.y,z,-fx*.79+cs*side*.38,-fz*.79-sn*side*.38,ground.kind,effort,heavy);
