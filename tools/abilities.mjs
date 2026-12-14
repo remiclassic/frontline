@@ -42,6 +42,7 @@ try {
   await click('[data-act=abilities]');
   await click('.ap-pins button:last-child');
   await click('.ap-options [data-v=mending]');
+  assert.equal(await page.locator('.ap-options .ap-preview').count(),6);
   await snap('picker');
   await click('#modalBox [data-act=close]');
   await click('#deployBtn');
@@ -63,8 +64,11 @@ try {
   await snap('healing');
   await press('Minus');
   await page.waitForFunction(()=>__game.match.powers.bramble?.shield===24);
+  await page.waitForSelector('#castFlare[data-id=bramble]:visible');
+  await snap('ward');
   await press('Slash','KeyU');
   await page.waitForFunction(()=>__game.match.signature?.id==='rifleman');
+  await page.waitForSelector('#castFlare[data-id=rifleman]:visible');
   await snap('active');
   if (touch) {
     for (const [width,height,name] of [[667,375,'small'],[568,320,'compact'],[1024,768,'tablet']]) {
@@ -108,6 +112,49 @@ try {
     assert.equal(await page.evaluate(()=>__game.match.time),paused);
     await click('#postLeave');
     await page.waitForSelector(slot('Slash'));
+  }
+  if (process.argv.includes('--effects')) {
+    // Keep the test in one isolated match, selecting a new pair and
+    // clearing the previous cast between scenes. Use real input for each.
+    for (const id of ['spring','veil','echo','roots','bramble']) {
+      await page.evaluate(id=>{
+        const g=__game, m=g.match, p=m.player;
+        m.time+=40;
+        localStorage.setItem('frontline.abilities.v2.'+p.cls,JSON.stringify([id,'mending']));
+        g.pc.abilities.invalidate();
+        g.pc.setPerspective(id!=='bramble');
+        g.pc.pitch=-.1;
+        if (id==='spring') {
+          for (let distance=16;distance<=42;distance+=2) {
+            const x=p.pos.x-Math.sin(p.yaw)*distance,z=p.pos.z-Math.cos(p.yaw)*distance;
+            if (m.vehicles.every(v=>Math.hypot(x-v.pos.x,z-v.pos.z)>9)) {
+              p.pos.set(x,m.groundAt(x,z,p.pos.y),z);
+              break;
+            }
+          }
+        }
+        if (id==='echo'||id==='roots') {
+          const rivals=m.teams[1-p.team], enemy=rivals.find(s=>!s.vehicle)??rivals[0];
+          if (enemy.vehicle) m.exitVehicle(enemy,true);
+          if(enemy.state!=='alive') m.spawn(enemy,'hq');
+          if (enemy.ai) {enemy.ai.target=null;enemy.ai.thinkT=10;}
+          enemy.pos.copy(p.pos);
+          enemy.pos.x-=Math.sin(p.yaw)*7;
+          enemy.pos.z-=Math.cos(p.yaw)*7;
+          enemy.pos.y=m.groundAt(enemy.pos.x,enemy.pos.z,p.pos.y);
+        }
+      },id);
+      await page.waitForSelector('#abilityBar [data-icon="'+id+'"][aria-disabled=false]');
+      await press('Minus');
+      await page.waitForSelector('#castFlare[data-id="'+id+'"]:visible',{timeout:5000});
+      await snap(id);
+      await page.waitForFunction(id=>{
+        const m=__game.match;
+        return m.time-m.powers[id].start>1.6;
+      },id);
+      await snap(id+'-sustain');
+      if (id==='bramble') assert.equal(await page.locator('#castFlare').isVisible(),true);
+    }
   }
   assert.deepEqual(errors,[]);
 } finally {

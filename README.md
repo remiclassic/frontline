@@ -36,6 +36,10 @@ Select **Zombie Survival** beside Quick Play at the Grand War Table or open [Hol
 
 ### Field abilities
 
+Each card previews the power in motion. In a match, try **Bramble Ward** in third person to see the violet shield rotate around you. In first person, violet facets appear at the edges of the screen to keep the centre clear. **Reduced motion** keeps the previews still and calms the field effects.
+
+![Bramble Ward, Mending Mist and Adrenaline active together on a phone layout](docs/abilities/field-effects.jpg)
+
 Open **Armory → Abilities** in Warcamp or **Kit → Abilities** before deploying. Select a slot and choose a power. Each class remembers its own pair. Choosing the power in the other slot swaps them. **Reset** restores that class’s defaults.
 
 | Power | Effect | Cooldown |

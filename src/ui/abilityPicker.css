@@ -1,5 +1,12 @@
 /* The same controls fit the Armory column and the wider field-kit dialog. */
-#ui #modalBox[data-page=abilities]{width:min(660px,96vw)}
+#ui #modalBox[data-page=abilities]{width:min(760px,96vw)}
+#ui #modalBox[data-page=abilities] .rack-open{margin:0}
+@media(min-width:460px){
+  #ui #modalBox[data-page=abilities]{display:grid;grid-template-columns:minmax(0,1fr)}
+  #ui #modalBox[data-page=abilities] :is(.rack-open,.ability-picker){grid-area:2 / 1}
+  #ui #modalBox[data-page=abilities] .rack-open{place-self:start;z-index:1}
+  #ui #modalBox[data-page=abilities] .ap-head{margin:0 0 .6em;min-height:36px;padding-left:115px}
+}
 #ui #modalBox[data-page=kits] .rack-open{flex-wrap:wrap}
 #ui #modalBox[data-page=kits] .rack-open>span{flex:auto}
 #warcamp #wc-panel:has(.ability-picker){padding:0 var(--pad) var(--pad)}
@@ -87,3 +94,52 @@
   :is(#ui,#warcamp) .ability-picker .ap-pins button{flex-wrap:wrap;gap:.35em}
   :is(#ui,#warcamp) .ability-picker .ap-pins svg{display:none}
 }
+
+/* Short, looping illustrations stay legible as a still when motion is off. */
+:is(#ui,#warcamp) .ability-picker :is(.ap-pins,.ap-options) svg{color:var(--flare)}
+:is(#ui,#warcamp) .ability-picker .ap-options button{
+  --period:3.2s;
+  padding-top:4px;
+}
+:is(#ui,#warcamp) .ability-picker .ap-options button:is([aria-pressed=true],:hover,:active,:focus-visible){
+  --period:1.85s;
+}
+:is(#ui,#warcamp) .ability-picker .ap-options svg.ap-preview{
+  display:block;width:100%;height:clamp(38px,7vh,48px);pointer-events:none;
+  border-radius:4px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(ellipse at 50% 75%,color-mix(in srgb,var(--flare) 28%,transparent),transparent 73%),#070e1d;
+  box-shadow:inset 0 -1px color-mix(in srgb,var(--flare) 32%,transparent);
+}
+.ap-preview .ap-burst{opacity:0}
+.ap-preview .ap-fade{opacity:.55}
+.ap-preview .ap-offset{--delay:-1.45s}
+.ability-picker .ap-title{color:color-mix(in srgb,var(--flare) 72%,white)}
+.ability-picker .ap-fixed svg{filter:drop-shadow(0 0 5px #ffcb6280)}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.calm) .ap-preview{
+    .ap-stars{animation:ap-stars var(--period) ease-in-out infinite alternate}
+    .ap-wave{transform-origin:77px 34px;animation:ap-wave var(--period) ease-out var(--delay,-.7s) infinite}
+    .ap-ward{transform-origin:77px 22px;animation:ap-ward var(--period) ease-in-out infinite}
+    .ap-thorns,.ap-root{transform-origin:77px 36px;animation:ap-grow var(--period) ease-in-out infinite}
+    .ap-blip{animation:ap-stars var(--period) ease-in-out -.5s infinite}
+    .ap-jump{animation:ap-jump var(--period) ease-in-out infinite}
+    .ap-rush{transform-origin:77px 36px;animation:ap-grow var(--period) ease-in-out -.3s infinite}
+    .ap-rise{animation:ap-rise var(--period) ease-in-out var(--delay,-.5s) infinite}
+    .ap-fade{animation:ap-fade var(--period) ease-in-out infinite}
+    .ap-wisp{animation:ap-wisp var(--period) ease-in-out infinite alternate}
+    .ap-leaf{animation:ap-leaf var(--period) ease-in-out var(--delay,-.8s) infinite}
+  }
+  body:not(.calm) .ap-options button:is(:hover,:active,:focus-visible,[aria-pressed=true]) .ap-burst{
+    transform-origin:77px 21px;animation:ap-burst .65s ease-out;
+  }
+}
+@keyframes ap-stars{0%,100%{opacity:.24;transform:translateY(3px)}50%{opacity:1;transform:translateY(-3px)}}
+@keyframes ap-wave{from{opacity:.98;transform:scale(.24)}to{opacity:0;transform:scale(1.18)}}
+@keyframes ap-ward{0%,100%{transform:scale(.85);opacity:.7}48%{transform:scale(1.04);opacity:1}}
+@keyframes ap-grow{0%,100%{transform:scale(.76,.34);opacity:.62}32%,72%{transform:scale(1);opacity:1}}
+@keyframes ap-jump{0%,76%,100%{transform:translateY(0)}31%,44%{transform:translateY(-6px)}}
+@keyframes ap-rise{from{transform:translateY(10px);opacity:0}28%,65%{opacity:1}to{transform:translateY(-15px);opacity:0}}
+@keyframes ap-fade{0%,100%{opacity:.96}40%,68%{opacity:.16;transform:translateX(3px)}}
+@keyframes ap-wisp{from{transform:translate(-8px,4px)}to{transform:translate(10px,-3px)}}
+@keyframes ap-leaf{from{transform:translate(-11px,4px) rotate(-15deg);opacity:0}25%,75%{opacity:1}to{transform:translate(12px,-8px) rotate(85deg);opacity:0}}
+@keyframes ap-burst{from{transform:scale(.45);opacity:.8}to{transform:scale(3.6,1.7);opacity:0}}

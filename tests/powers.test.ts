@@ -133,9 +133,12 @@ test('Echo pulse reaches beyond the snare, which slows only nearby foes on foot 
   const speed=near.classSpeed;
   expect(activatePower(m,'echo')).toBe(true);
   expect(m.marks.map(mark=>mark.soldier)).toEqual([near,far]);
+  expect(m.powers.echo?.targets?.map(t=>t.entity)).toEqual([near,far]);
   expect(activatePower(m,'roots')).toBe(true);
   expect(near.classSpeed).toBeCloseTo(.55*speed);
   far.pos.x=8;
+  expect(m.powers.roots?.targets?.map(t=>t.entity)).toEqual([near]);
+  expect(m.powers.roots?.targets?.[0].spawn).toBe(near.spawnCount);
   expect([far.taggedFor,rider.taggedFor,p.taggedFor]).toEqual([0,0,0]);
 });
 
@@ -164,6 +167,7 @@ test('Beast Hunts support echo, stealth and snares, including a dormant beast',(
   const m=deploy('hunt'),p=m.player,b=m.hunt!;
   expect(activatePower(m,'echo')).toBe(true);
   expect(m.marks[0].label).toBe('Beast');
+  expect(m.powers.echo?.targets?.[0].entity).toBe(b);
   p.pos.copy(b.pos);p.pos.x+=13;
   activatePower(m,'veil');
   b.update(.05);

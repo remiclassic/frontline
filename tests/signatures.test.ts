@@ -125,6 +125,8 @@ test('Triage spends kit supplies and can neither revive nor treat through a wall
   } finally { m.col.remove(wall); }
   activateSignature(m);
   expect(mate.hp).toBe(74);
+  expect(m.signature?.targets[0]).toEqual(mate.pos);
+  expect(m.signature?.targets[0]).not.toBe(mate.pos);
   expect(mate.bleed).toBe(0);
   expect(p.medSupply).toBeCloseTo(MEDICAL.supply-24*MEDICAL.healCost);
   expect(down.state).toBe('down');

@@ -47,6 +47,11 @@ export interface SignatureUse {
   id: SignatureId;
   owner: Soldier;
   spawn: number;
+  /** Captured once so instant actions can finish animating at the work site. */
+  start: number;
+  pos: Soldier['pos'];
+  yaw: number;
+  targets: Soldier['pos'][];
   until: number;
   readyAt: number;
 }
@@ -108,6 +113,7 @@ export function activateSignature(m:Match):void {
   const p=m.player, skill=signatureState(m);
   if (skill.blocked) return m.notice(skill.blocked);
   if (skill.readyIn>0) return m.notice(skill.name+' · Ready in '+Math.ceil(skill.readyIn)+'s');
+  const targets:SignatureUse['targets']=[];
   let result=skill.duration+'s';
   switch (skill.id) {
     case 'leader': {
@@ -132,6 +138,7 @@ export function activateSignature(m:Match):void {
           if (mate.hp>=100 && !mate.bleed) continue;
           m.kitHeal(p,mate,24);
         } else if (!m.resupply(mate)) continue;
+        if (mate!==p) targets.push(mate.pos.clone());
         count++;
       }
       if (!count) return m.notice(healing?'No wounds within 4.5 m':'Nearby packs are full');
@@ -142,6 +149,7 @@ export function activateSignature(m:Match):void {
       const st=m.structureAt(p,3.4);
       if (st && (!st.done || st.hp<st.maxHp)) {
         m.repairStructure(st,140);
+        targets.push(p.pos.clone().set(st.x,st.y,st.z));
         m.ev.emit('repairSpark',{x:st.x,y:st.y+1,z:st.z});
         result=st.label;
       } else {
@@ -161,10 +169,12 @@ export function activateSignature(m:Match):void {
       }
       if (nearest) {
         result=nearest.spec.name+' · '+m.repairVehicle(nearest,120,true);
+        targets.push(nearest.pos.clone().setY(nearest.pos.y+nearest.spec.height*.7));
         m.ev.emit('repairSpark',{x:nearest.pos.x,y:nearest.pos.y+1,z:nearest.pos.z});
       } else {
         const mate=m.teams[p.team].find(s=>s.state==='down' && !s.vehicle && s.stabT<=0 && m.canReachPatient(p,s));
         if (!mate || !m.stabilise(p,mate)) return m.notice('Stand by a damaged vehicle or bring a bandage to a downed ally');
+        targets.push(mate.pos.clone());
         result=mate.name+' stabilised';
       }
       break;
@@ -184,6 +194,7 @@ export function activateSignature(m:Match):void {
       p.taggedFor=0;
       break;
   }
-  m.signature={ id:skill.id,owner:p,spawn:p.spawnCount,until:m.time+skill.duration,readyAt:m.time+skill.cooldown };
+  m.signature={ id:skill.id,owner:p,spawn:p.spawnCount,start:m.time,pos:p.pos.clone(),yaw:p.yaw,targets,
+    until:m.time+skill.duration,readyAt:m.time+skill.cooldown };
   m.notice(skill.name+' · '+result,true);
 }

@@ -6,6 +6,7 @@ import { loadHunter } from '../core/Hunts';
 import { POWERS, type PowerId } from '../sim/Powers';
 import { signatureFor } from '../sim/Signatures';
 import { abilityIcon } from './AbilityIcons';
+import { powerColor, powerPreview } from './PowerPreview';
 import './abilityPicker.css';
 
 const choices=Object.keys(POWERS) as PowerId[];
@@ -47,13 +48,14 @@ export class AbilityPicker {
     };
     const slots=ids.map((id,i)=>{
       const name=POWERS[id].name;
-      return `<button ${attrs('slot-'+i)} aria-pressed="${this.slot===i}" aria-label="Slot ${i+1}, ${name}">
+      return `<button ${attrs('slot-'+i)} style="--flare:${powerColor[id]}" aria-pressed="${this.slot===i}" aria-label="Slot ${i+1}, ${name}">
         ${abilityIcon(id)}<span><small>Slot ${i+1}</small>${name}</span>${key(i?'Equal':'Minus')}</button>`;
     });
     const options=choices.map(id=>{
       const power=POWERS[id],pos=ids.indexOf(id);
       const badge=pos<0?'':`<b aria-label="In slot ${pos+1}">${pos+1}</b>`;
-      return `<button ${attrs(id)} aria-pressed="${pos===this.slot}">
+      return `<button ${attrs(id)} style="--flare:${powerColor[id]}" aria-pressed="${pos===this.slot}">
+        ${powerPreview(id)}
         <span class="ap-title">${abilityIcon(id)}${power.name}${badge}</span>
         <span class="ap-time">${timing(power)}</span>
         <span class="ap-detail">${power.description}</span></button>`;

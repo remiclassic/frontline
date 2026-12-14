@@ -55,4 +55,15 @@ describe('Warcamp and deployment ability picker',()=>{
     expect(picker.render(cls,true,{Slash:'<bad>',Minus:'<bad>'})).not.toContain('<bad>');
     expect(savedAbilities(cls)).toEqual(defaultAbilities(cls));
   });
+  it('illustrates every selectable power in both pickers and highlights the selected effect',()=>{
+    const picker=new AbilityPicker();
+    picker.act('mending','scout');
+    for(const camp of [true,false]){
+      const html=picker.render('scout',camp);
+      const previews=[...html.matchAll(/<svg class="ap-preview" data-preview="(\w+)" aria-hidden="true"[^>]*>([\s\S]*?)<\/svg>/g)];
+      expect(previews.map(p=>p[1])).toEqual(Object.keys(POWERS));
+      expect(new Set(previews.map(p=>p[2])).size).toBe(6);
+      expect(html).toMatch(/aria-pressed="true">\s*<svg class="ap-preview" data-preview="mending"/);
+    }
+  });
 });

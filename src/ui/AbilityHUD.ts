@@ -5,6 +5,7 @@ import { characterLabel } from '../render/creatures/Species';
 import { CLASS_CHARACTER } from '../sim/CreatureMovement';
 import type { Match } from '../sim/Match';
 import { abilityIcon } from './AbilityIcons';
+import { CastFlare, effectColor } from './CastFlare';
 import './abilityBar.css';
 
 const pad=['View + A','View + B','LT + ↑'];
@@ -19,6 +20,7 @@ export class AbilityHUD {
   readonly root=document.createElement('div');
   private readonly title=document.createElement('div');
   private readonly row=document.createElement('div');
+  private readonly flare:CastFlare;
   private readonly cells=ABILITY_KEYS.map(action=>{
     const el=document.createElement('div');
     el.dataset.ability=action;
@@ -27,6 +29,7 @@ export class AbilityHUD {
     return el;
   });
   constructor(hud:HTMLElement) {
+    this.flare=new CastFlare(hud);
     this.root.id='abilityBar';
     this.root.hidden=true;
     this.root.setAttribute('role','group');
@@ -43,7 +46,7 @@ export class AbilityHUD {
       pc.lookFrozen || pc.watchingDrop || p.knockdownT>0 ||
       ui.mapOpen || ui.scoreOpen || ui.modalOpen || ui.radialOpen;
     if (this.root.hidden!==hidden) this.root.hidden=hidden;
-    if (hidden) return;
+    if (hidden) return this.flare.hide();
     const hero=characterLabel(CLASS_CHARACTER[p.cls]);
     const title=hero.name+' · '+hero.role;
     if (this.title.textContent!==title) {
@@ -51,6 +54,8 @@ export class AbilityHUD {
       this.root.setAttribute('aria-label',title+' abilities');
     }
     const slots=pc.abilities.slots(m);
+    if (pc.scoped) this.flare.hide();
+    else this.flare.update(m,slots,!pc.thirdPerson,g.settings.data.reducedMotion);
     for (let i=0;i<slots.length;i++) {
       const action=ABILITY_KEYS[i];
       const key=input.touchMode?'':input.padActive?pad[i]:keyName(g.settings.data.binds[action]||action);
@@ -62,6 +67,7 @@ export class AbilityHUD {
     const [cap,badge,icon,clock,label,meter]=el.children;
     if (el.dataset.icon!==s.id) {
       el.dataset.icon=s.id;
+      el.style.setProperty('--aura',effectColor(s.id));
       icon.innerHTML=abilityIcon(s.id);
       el.setAttribute('role',touch?'button':'img');
     }

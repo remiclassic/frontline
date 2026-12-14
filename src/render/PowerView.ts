@@ -1,156 +1,338 @@
 import * as T from 'three/webgpu';
 import { clamp, smoothstep, TAU } from '../core/math';
 import type { Match } from '../sim/Match';
-import { POWER_RADIUS, powerActive, type PowerId } from '../sim/Powers';
+import { POWER_RADIUS, powerActive, type PowerId, type PowerUse } from '../sim/Powers';
+import type { Soldier } from '../sim/Soldier';
 import type { RayHit } from '../world/Colliders';
+import { PowerArt } from './PowerArt';
 
 const colors = {
-  mending:0x58f6bf, roots:0xf0ac54, echo:0x6dcfff,
-  bramble:0xc5e780, spring:0xffdf86, veil:0xc7b2ff
+  mending:0x54ffd0, roots:0xffad49, echo:0x62cbff,
+  bramble:0xcd9aff, spring:0xffe166, veil:0x97f684
 } satisfies Record<PowerId,number>;
-const ids = Object.keys(colors) as PowerId[];
-const spans = 72, crosses = 16;
-// Two strips per effect and two short strokes per healing cross, even if all
-// six powers overlap. The mesh is outside ActorBatch and owns its buffers.
-const vertices = 4 * (ids.length * spans * 2 + crosses * 2);
+const ids=Object.keys(colors) as PowerId[];
+const spans=72;
+// Local outline of one ward plate, from the crest to its two bottom facets.
+const plate=[[0,.42],[.24,.21],[.21,-.08],[0,-.44],[-.21,-.08],[-.24,.21]];
+const facets=[0xd6aaff,0xa468ff,0x733ad5,0x9044ee,0xc67aff,0xf1cdff];
 
 export class PowerView {
   static inUse(m:Match) {
-    for (const id of ids) if (m.powers?.[id] && powerActive(m,id)) return true;
+    for(const id of ids)if(m.powers?.[id] && powerActive(m,id))return true;
     return false;
   }
 
-  private position = new T.BufferAttribute(new Float32Array(vertices*3),3).setUsage(T.DynamicDrawUsage);
-  private color = new T.BufferAttribute(new Float32Array(vertices*4),4).setUsage(T.DynamicDrawUsage);
-  private tint = new T.Color();
-  private right = new T.Vector3();
-  private reach = new Float32Array(spans);
-  private refresh = -Infinity;
-  private hit:RayHit = { t:0,nx:0,ny:0,nz:0,mat:0 };
-  private count = 0;
-  private mesh = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({
-    vertexColors:true, transparent:true, depthWrite:false, side:T.DoubleSide, forceSinglePass:true,
-  }));
+  private art:PowerArt;
+  private camera=new T.Vector3();
+  private a=new T.Vector3();
+  private b=new T.Vector3();
+  private c=new T.Vector3();
+  private d=new T.Vector3();
+  private edge=plate.map(()=>new T.Vector3());
+  private reach=new Float32Array(spans);
+  private refresh=-Infinity;
+  private hit:RayHit={t:0,nx:0,ny:0,nz:0,mat:0};
+  private trail=Array.from({length:10},()=>({p:new T.Vector3(),time:-Infinity}));
+  private head=0;
 
-  constructor(scene:T.Scene) {
-    const indices:number[] = [];
-    for (let i=0;i<vertices;i+=4) indices.push(i,i+1,i+2,i+2,i+1,i+3);
-    this.mesh.geometry.setAttribute('position',this.position).setAttribute('color',this.color).setIndex(indices);
-    this.mesh.visible=this.mesh.frustumCulled=false;
-    this.mesh.name='Field powers';
-    scene.add(this.mesh);
+  constructor(scene:T.Scene) { this.art=new PowerArt(scene,'Field powers',2400,288); }
+  dispose() { this.art.dispose(); }
+
+  /** Tilt the ward's facets outward. Thin, lit edges remain visible as
+   * shield health drops and the centres become increasingly transparent. */
+  private ward(use:PowerUse,t:number,alpha:number) {
+    const {art,edge,a}=this, {pos:p,bodyHeight:h}=use.owner;
+    const scale=Math.min(1,h*.78), r=.72+.14*(1-smoothstep(0,.4,t));
+    for(let i=0;i<7;i++) {
+      const angle=TAU*i/7+t*.82, x=Math.cos(angle), z=Math.sin(angle);
+      const y=p.y+h*(.6+.105*Math.sin(i*3+t*2.8));
+      // Leave the avatar legible through the plates closest to the camera.
+      const opacity=alpha*(1-.62*smoothstep(.36,1,-x*art.forward.x-z*art.forward.z));
+      a.set(p.x+x*(r+.13),y,p.z+z*(r+.13));
+      for(let j=0;j<6;j++) {
+        const u=plate[j][0],v=plate[j][1]*scale;
+        edge[j].set(p.x+x*(r+.13*v)-z*u,y+v,p.z+z*(r+.13*v)+x*u);
+      }
+      for(let j=0;j<6;j++) {
+        const v=edge[j],w=edge[(j+1)%6];
+        art.tone(facets[j],1.24);
+        art.triangle(a,v,w,opacity*(.28+.47*use.shield/24));
+        art.tone(colors.bramble,2.3);
+        art.beam(v,w,.013,.009,opacity);
+        art.beam(a,v,.004,.001,opacity*.86);
+      }
+      art.tone(0x9634ff);
+      art.halo(a,.98,1.28,opacity*.54);
+      art.tone(0xffdeff,2);
+      art.glint(edge[0],.092+.042*Math.cos(4*t+i),opacity);
+    }
   }
 
-  dispose() {
-    this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
+  /** Two folded halves give each leaf a light-catching ridge as it turns. */
+  private leaf(p:T.Vector3,angle:number,size:number,alpha:number) {
+    const {art,a,b,c}=this, u=Math.sin(angle)*size,v=Math.cos(angle)*size;
+    a.copy(p).addScaledVector(art.right,u).addScaledVector(art.up,v);
+    b.copy(p).addScaledVector(art.right,-u).addScaledVector(art.up,-v);
+    c.copy(p).addScaledVector(art.right,.5*v).addScaledVector(art.up,-.5*u);
+    art.tone(0x38cc67);
+    art.triangle(a,b,c,alpha);
+    c.copy(p).addScaledVector(art.right,-.37*v).addScaledVector(art.up,.37*u);
+    art.tone(colors.veil,1.65);
+    art.triangle(a,b,c,alpha);
+    art.halo(p,size*3,size*3,alpha*.25);
   }
 
-  private vertex(x:number,y:number,z:number,alpha:number) {
-    const i=this.count++, c=this.tint;
-    this.position.setXYZ(i,x,y,z);
-    this.color.setXYZW(i,c.r,c.g,c.b,alpha);
+  /** Gold wind spirals climb from the feet. Veil flows from shoulders
+   * down and behind the body, with a soft train in the direction of travel. */
+  private mantle(s:Soldier,veil:boolean,t:number,alpha:number,density:number) {
+    const {art,a,b,d}=this, {pos:p,bodyHeight:h,gait:g}=s;
+    const color=veil?colors.veil:colors.spring;
+    for(let j=0;j<3;j++) {
+      const phase=j*TAU/3+t*(veil?1.24:2.8);
+      for(let i=0;i<=24;i++) {
+        const u=i/24, angle=phase+u*(veil?3.6:5.5);
+        const y=veil?1-u:u, r=(veil?.63:.51)+u*.44+.04*Math.sin(9*u+phase);
+        const drag=(veil?.16*u:.06*(1-u));
+        b.set(p.x+Math.cos(angle)*r-g.vx*drag,p.y+h*(.03+.92*y),p.z+Math.sin(angle)*r-g.vz*drag);
+        if(i) {
+          const width=(veil?.156:.081)*Math.sin(Math.PI*u);
+          art.tone(veil?0x43ca6c:0xffaf17);
+          art.beam(a,b,width,width,alpha*(veil?.26:.4));
+          art.tone(color,1.9);
+          art.beam(a,b,width*.22,width*.16,alpha*(veil?.58:.94));
+          if(i%6===3)art.halo(b,.6,veil?.88:.48,alpha*.28);
+        }
+        a.copy(b);
+      }
+    }
+    for(let j=0;j<24*density;j++) {
+      const phase=j*2.39996+t*(veil?1.72:1), u=(j*.427+t*(veil?.36:.86))%1;
+      const r=.66+.46*((j*.517)%1),y=veil?1-u:u,drag=veil?u*.16:0;
+      d.set(p.x+Math.cos(phase)*r-g.vx*drag,p.y+h*y*1.13,p.z+Math.sin(phase)*r-g.vz*drag);
+      const fade=alpha*Math.sin(Math.PI*u);
+      if(veil)this.leaf(d,j+3*t,.08+.056*(j%3)*.5,fade);
+      else {
+        art.tone(colors.spring,1.8);
+        a.copy(d);a.y-=.25;
+        art.beam(a,d,0,.013,fade);
+        art.glint(d,.078,fade);
+      }
+    }
+  }
+
+  /** Sample actual jumps so a change of direction bends the twin contrails. */
+  private jump(s:Soldier,time:number,alpha:number) {
+    const {art,trail,a,b}=this;
+    if(s.airborne && !s.vaulting && time-trail[this.head].time>.026) {
+      this.head=(this.head+1)%trail.length;
+      trail[this.head].p.copy(s.pos);
+      trail[this.head].time=time;
+    }
+    for(let side=-1;side<=1;side+=2) {
+      a.copy(s.pos).addScaledVector(art.right,side*.18);a.y+=.21;
+      art.tone(colors.spring,1.7);
+      for(let i=0;i<trail.length;i++) {
+        const sample=trail[(this.head-i+trail.length)%trail.length], age=time-sample.time;
+        if(age>.32 || age<0 || sample.p.distanceToSquared(a)>3)break;
+        const k=1-age/.32;
+        b.copy(sample.p).addScaledVector(art.right,side*(.18+.24*age));b.y+=.21;
+        art.beam(a,b,.066*k,.04*k,alpha*k);
+        if(i%3===0)art.halo(b,.55,.55,alpha*k*.45);
+        a.copy(b);
+      }
+    }
   }
 
   /** Only mist respects walls. Trace at the same height as healing and
    * refresh for opening doors or new cover, independently of frame rate. */
   private clipMist(m:Match,p:T.Vector3) {
-    if (m.time<this.refresh) return;
+    if(m.time<this.refresh)return;
     this.refresh=m.time+.25;
     const radius=POWER_RADIUS.mending;
-    for (let i=0;i<spans;i++) {
-      const a=TAU*i/spans,c=Math.cos(a),s=Math.sin(a);
+    for(let i=0;i<spans;i++) {
+      const angle=TAU*i/spans,c=Math.cos(angle),s=Math.sin(angle);
       const blocked=m.col.raycast(p.x,p.y+.75,p.z,c,0,s,radius,this.hit);
-      this.reach[i]=blocked ? Math.max(0,this.hit.t-.05) : radius;
+      this.reach[i]=blocked?Math.max(0,this.hit.t-.05):radius;
     }
   }
 
-  /** Trace the ground once per span. Skip sudden drops over ledges so a
-   * cast from a rooftop never draws glowing curtains down the building. */
+  /** Contour to the terrain, skipping sudden drops over ledges. */
   private wave(m:Match,id:PowerId,p:T.Vector3,r:number,t:number,alpha:number) {
-    const field=id==='mending', thorns=id==='roots' || id==='bramble';
-    const width=Math.min(r*.14,.14+r*.015);
-    const lift=field?.68:id==='echo'?.44:.3;
+    const {art}=this,field=id==='mending',thorns=id==='roots';
+    const width=Math.min(r*.22,.29+r*.024),lift=field?1.45:id==='echo'?1.12:.76;
     let x=0,y=0,z=0,dx=0,dz=0,h=0;
-    for (let i=0;i<=spans;i++) {
-      const a=TAU*i/spans, c=Math.cos(a), s=Math.sin(a);
+    for(let i=0;i<=spans;i++) {
+      const angle=TAU*i/spans, c=Math.cos(angle), s=Math.sin(angle);
       const reach=field?this.reach[i%spans]:r;
       const nx=p.x+reach*c,nz=p.z+reach*s,ny=m.groundAt(nx,nz,p.y)+.09;
-      const nh=lift*(thorns ? i%3===0 ? 1.75 : .14 : .76+.24*Math.sin(6*a+t*2));
+      const nh=lift*(thorns?i%3===0?1.75:.14:.76+.24*Math.sin(6*angle+t*2));
       const gap=field && (Math.abs(ny-.09-p.y)>1.5 || Math.abs(y-.09-p.y)>1.5 ||
         Math.abs(reach-this.reach[(i+spans-1)%spans])>1);
-      if (i && !gap && Math.abs(ny-y)<Math.max(.6,r*.09)) {
-        // A fine bright boundary reads at ground level. Feather the inner
-        // edge and fade toward the top to leave silhouettes unobscured.
-        this.vertex(x,y,z,alpha);
-        this.vertex(x-dx,y,z-dz,.08*alpha);
-        this.vertex(nx,ny,nz,alpha);
-        this.vertex(nx-width*c,ny,nz-width*s,.08*alpha);
-        const base=alpha*(thorns?.85:field?.36:.53);
-        this.vertex(x,y,z,base);
-        this.vertex(x+dx*.27,y+h,z+dz*.27,0);
-        this.vertex(nx,ny,nz,base);
-        this.vertex(nx+width*c*.27,ny+nh,nz+width*s*.27,0);
+      if(i && !gap && Math.abs(ny-y)<Math.max(.6,r*.09)) {
+        art.tone(colors[id],2.1);
+        art.vertex(x,y,z,alpha);
+        art.vertex(x-dx,y,z-dz,.08*alpha);
+        art.vertex(nx,ny,nz,alpha);
+        art.vertex(nx-width*c,ny,nz-width*s,.08*alpha);
+        art.tone(colors[id],1.23);
+        const base=alpha*(thorns?.95:field?.52:.72);
+        art.vertex(x,y,z,base);
+        art.vertex(x+dx*.27,y+h,z+dz*.27,0);
+        art.vertex(nx,ny,nz,base);
+        art.vertex(nx+width*c*.27,ny+nh,nz+width*s*.27,0);
       }
       x=nx;y=ny;z=nz;dx=width*c;dz=width*s;h=nh;
     }
   }
 
-  private stroke(x:number,y:number,z:number,w:number,h:number,alpha:number) {
-    const dx=this.right.x*w,dz=this.right.z*w;
-    this.vertex(x-dx,y-h,z-dz,alpha);
-    this.vertex(x+dx,y-h,z+dz,alpha);
-    this.vertex(x-dx,y+h,z-dz,alpha);
-    this.vertex(x+dx,y+h,z+dz,alpha);
+  private mist(m:Match,p:T.Vector3,t:number,alpha:number,density:number) {
+    const {art,a,b,d}=this;
+    this.clipMist(m,p);
+    this.wave(m,'mending',p,POWER_RADIUS.mending,t,alpha);
+    for(let i=0;i<54*density;i++) {
+      const angle=i*2.399963,phase=(t*.45+i*.347)%1;
+      const r=this.reach[Math.round(angle/TAU*spans)%spans]*(.23+.69*((i*.69)%1));
+      const x=p.x+Math.cos(angle)*r,z=p.z+Math.sin(angle)*r;
+      const floor=m.groundAt(x,z,p.y);
+      if(r<.8 || Math.abs(floor-p.y)>1.5)continue;
+      d.set(x,floor+.14+phase*2.1,z);
+      const glow=alpha*Math.sin(Math.PI*phase)*smoothstep(1,2,d.distanceTo(this.camera));
+      if(!glow)continue;
+      art.tone(colors.mending,1.2);
+      if(i%2) {
+        art.glint(d,.109,glow);
+        art.halo(d,1.9,1.55,glow*.24);
+      } else {
+        const size=.135+.04*Math.sin(i);
+        art.halo(d,1.12,1.24,glow*.55);
+        art.tone(0x96ffe6,2);
+        for(let j=0;j<2;j++) {
+          const axis=j?art.right:art.up;
+          a.copy(d).addScaledVector(axis,-size);
+          b.copy(d).addScaledVector(axis,size);
+          art.beam(a,b,.31*size,.31*size,glow);
+        }
+      }
+    }
   }
 
-  private mist(m:Match,p:T.Vector3,t:number,alpha:number,density:number) {
-    this.tint.setHex(0xaeffda).multiplyScalar(1.45);
-    for (let i=0;i<crosses*density;i++) {
-      const a=i*2.399963, phase=(t*.56+i*.347)%1;
-      const r=this.reach[Math.round(a/TAU*spans)%spans]*(.38+.53*((i*.69)%1));
-      const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;
-      const floor=m.groundAt(x,z,p.y);
-      if (r<.8 || Math.abs(floor-p.y)>1.5) continue;
-      const y=floor+.14+phase*1.22;
-      const glow=Math.sin(Math.PI*phase),size=.095*(.65+glow*.45);
-      this.stroke(x,y,z,size,.29*size,alpha*glow);
-      this.stroke(x,y,z,.29*size,size,alpha*glow);
+  /** Three curling roots coil around the legs, branching into thorns. */
+  private roots(p:T.Vector3,r:number,h:number,t:number,alpha:number) {
+    const {art,a,b,c}=this;
+    for(let j=0;j<3;j++) {
+      const phase=TAU*j/3+.13*Math.sin(t*3+j);
+      for(let i=0;i<=6;i++) {
+        const u=i/6,angle=phase+(j===1?-1:1)*u*3.54;
+        const x=Math.cos(angle),z=Math.sin(angle),w=r*(.85+.36*(i%2)+.7*(1-u)**4);
+        b.set(p.x+x*w,p.y+.02+h*u,p.z+z*w);
+        if(i) {
+          art.tone(0xbd4a08);
+          art.beam(a,b,r*(.28-.18*u),r*(.23-.21*u),alpha);
+          art.tone(colors.roots,2);
+          art.beam(a,b,r*.066,r*.034,alpha);
+          if(i%2) {
+            c.set(b.x+x*r*.47,b.y+h*.29,b.z+z*r*.47);
+            art.beam(b,c,r*.107,0,alpha);
+          }
+        }
+        a.copy(b);
+      }
+      art.tone(0xffd480,2);
+      art.glint(a,.118+.022*r,alpha);
+    }
+  }
+
+  private sonar(p:T.Vector3,r:number,h:number,t:number,alpha:number) {
+    const {art,d}=this,phase=(t*.85)%1;
+    art.tone(colors.echo,2.1);
+    d.set(p.x,p.y+h*(.1+.9*phase),p.z);
+    art.ring(d,r*1.25,.17*r,alpha*Math.sin(Math.PI*phase),.22,20);
+    d.y=p.y+h+.28+.08*Math.sin(5*t);
+    art.ring(d,Math.min(.56,r),.085,alpha,-.33,18);
+    art.tone(0xa9f6ff,2.4);
+    art.glint(d,.22,alpha);
+    art.tone(colors.echo);
+    art.halo(d,1.45,.98,.74*alpha);
+  }
+
+  private pulse(m:Match,use:PowerUse,id:'echo'|'roots',t:number,alpha:number,density:number) {
+    const {art,d}=this,echo=id==='echo',p=use.pos;
+    // One outward cast wave. Only those caught by it carry the full effect.
+    const progress=t/(echo?1.3:.99);
+    if(progress<1)this.wave(m,id,p,POWER_RADIUS[id]*(.06+.94*progress),t,alpha*smoothstep(1,.57,progress));
+    d.set(p.x,p.y+.28,p.z);
+    art.tone(colors[id],2);
+    art.ring(d,1.18,.11,alpha,.11);
+    // A small cast glyph remains at the origin, well inside the radius.
+    // Tilt the sonar arcs up beside the shoulders to clear the HUD.
+    if(echo) {
+      d.y+=.54;
+      art.ring(d,1.35,.055,alpha*.84,.35+.18*Math.sin(3*t));
+      art.ring(d,1.35,.055,alpha*.84,-.35-.18*Math.sin(3*t));
+    }
+    for(let i=0;i<9;i++) {
+      const angle=TAU*i/9+(echo?t:0),r=1.35+.08*Math.sin(3*t+i);
+      const x=Math.cos(angle),z=Math.sin(angle);
+      d.set(p.x+x*r,p.y+.82+.47*Math.sin(2*t+i),p.z+z*r);
+      if(echo)art.glint(d,.143,alpha);
+      else {
+        this.a.set(d.x,p.y+.04,d.z);
+        this.b.set(p.x+x*(r+.17),p.y+.51,p.z+z*(r+.17));
+        d.y=p.y+1.12+.2*Math.sin(2*t+i);
+        art.tone(0xe96d0b);
+        art.beam(this.a,this.b,.082,.109,alpha);
+        art.beam(this.b,d,.109,0,alpha);
+        art.tone(colors.roots,2);
+        art.beam(this.b,d,.051,0,alpha);
+        art.halo(d,.62,.92,.56*alpha);
+      }
+    }
+    if(!use.targets)return;
+    let visible=0;
+    for(const {entity:e,spawn} of use.targets) {
+      if(e.hp<=0 || ('spawnCount' in e && (e.state!=='alive' || e.spawnCount!==spawn || e.vehicle)))continue;
+      const soldier='bodyHeight' in e;
+      const r=soldier?.42:'spec' in e?e.spec.radius:e.id==='stonemaw'?2.6:2.1;
+      const h=soldier?e.bodyHeight:('spec' in e?e.spec.height:e.id==='stonemaw'?4.6:3)*1.45;
+      const front=d.subVectors(e.pos,this.camera).dot(art.forward);
+      if(front < -r)continue;
+      const fade=alpha*smoothstep(.65,1.7,d.length());
+      if(visible++<Math.ceil(10*density)) {
+        if(echo)this.sonar(e.pos,r,h,t,fade);
+        else this.roots(e.pos,r,h*(soldier?.57:.68),t,fade);
+      } else {
+        art.tone(colors[id],2);
+        d.copy(e.pos);d.y+=echo?h+.28:h*.44;
+        art.glint(d,.19,fade);
+      }
+      if(visible>=28)break;
     }
   }
 
   update(m:Match,cam:T.Camera,quality:number,reduced:boolean,film:boolean) {
-    this.mesh.visible=false;
-    if (film || m.over) return;
-    this.count=0;
-    for (const id of ids) {
+    this.art.begin(cam);
+    this.camera.copy(cam.position);
+    const density=clamp(quality,.48,1);
+    if(!film && !m.over)for(const id of ids) {
       const use=m.powers[id];
-      if (!use || !powerActive(m,id)) continue;
-      const age=m.time-use.start;
-      this.tint.setHex(colors[id]).multiplyScalar(1.45);
-      if (id==='mending') {
-        const alpha=smoothstep(0,.18,age)*smoothstep(0,.48,use.until-m.time);
-        const t=reduced?0:age;
-        this.clipMist(m,use.pos);
-        this.wave(m,id,use.pos,POWER_RADIUS.mending,t,alpha);
-        this.right.set(1,0,0).applyQuaternion(cam.quaternion).setY(0).normalize();
-        this.mist(m,use.pos,t,alpha,reduced?.4:clamp(quality,.4,1));
-      } else {
-        // A pulse affects targets at cast time only. A lingering boundary
-        // would imply that enemies entering later were affected too.
-        const radial=id==='echo' || id==='roots';
-        const progress=age/(id==='echo'?1.15:radial?.88:.64);
-        if (progress>=1 || reduced && !radial) continue;
-        const radius=radial?POWER_RADIUS[id]:1.25;
-        const r=radius*(reduced?1:.12+.88*progress);
-        const alpha=smoothstep(0,.09,progress)*smoothstep(1,.55,progress);
-        this.wave(m,id,use.pos,r,reduced?0:age,alpha);
+      if(!use || !powerActive(m,id))continue;
+      const age=m.time-use.start,t=reduced?1.4:age;
+      const alpha=(.45+.55*smoothstep(0,.13,age))*smoothstep(0,.34,use.until-m.time);
+      if(id==='mending')this.mist(m,use.pos,t,alpha,density);
+      else if(id==='echo' || id==='roots')this.pulse(m,use,id,t,alpha,density);
+      else {
+        const s=use.owner;
+        if(!s.showBody)continue;
+        this.d.copy(s.pos);this.d.y+=s.bodyHeight*.62;
+        const fade=alpha*(1-.68*s.aimWeight)*smoothstep(1,1.85,this.d.distanceTo(this.camera));
+        if(!fade)continue;
+        if(id==='bramble')this.ward(use,t,fade);
+        else {
+          this.mantle(s,id==='veil',t,fade,density);
+          if(id==='spring' && !reduced)this.jump(s,m.time,fade);
+        }
       }
     }
-    if (!this.count) return;
-    this.mesh.geometry.setDrawRange(0,this.count/4*6);
-    this.position.needsUpdate=this.color.needsUpdate=true;
-    this.mesh.visible=true;
+    this.art.finish();
   }
 }
