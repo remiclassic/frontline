@@ -54,6 +54,16 @@ At half health he casts more often, marks more survivors and calls more guards. 
 
 Equip your reward on the victory screen or switch skins in Zombie Survival or at **Customize → Tailor** in Warcamp. You can preview both skins at the Tailor before unlocking them. Each covers your own character on all eight classes. Removing it reveals your previous outfit. The powers only work in Hollow Night and are independent of the skin.
 
+**Crown powers** are on by default for Grave Sovereign owners on every Hollow Night difficulty. Turn them off before deploying to keep your usual first two abilities. Your class signature stays available either way.
+
+- **Cinderfall** (`-`) calls down four bursts of fire on a visible infected within 30 m. The fire stays where you cast it. Cooldown is 22 seconds.
+- **Hollow Crown** (`=`) interrupts nearby lesser undead and gives you a 30 HP ward for four seconds. It slows Goliaths but cannot stop their slam or the Sovereign’s magic. Cooldown is 18 seconds.
+- Start with three embers and bank up to six. Either spell costs three. Earn more from kills, damage to the boss and time in combat. Cinderfall cannot pay for itself.
+
+**Fortify a room.** Face a teal entrance and press **E** or tap **Board** to add a plank. Check the back door too. Three planks fit each opening. Your squad can pass through, but the horde has to break in. Start with six planks, gain four each break and carry up to ten. Use **E** to carry or place a red propane tank. Shoot it as the horde closes in. The blast spares your squad.
+
+**Watch the street.** Waves two through five each bring a different ambush. Skitters dash low along the flanks, Blights leave green acid pools and Goliaths slam the ground inside the orange circle. Watch for a warning before the rush. Reinforcements ease off briefly when you or your squad are in trouble.
+
 * **Survive five waves.** Watch the minimap and the warning arrow. Amber Runners rush the squad, violet Howlers speed up the pack if they finish their cry, and red Brutes can hit several survivors at once. Dodge out of reach when a Brute winds up.
 * **Rescue each other.** Every class can hold **F** near a downed ally. Your squad can get you back up too. Bleeding out, giving up or losing all standing survivors ends the run.
 * **Chain kills.** Every fifth kill in a streak refills your active magazine and stuns nearby zombies for two seconds. Leave at most four seconds between kills. Press **9** to spend match credits at the shop.

@@ -6,6 +6,9 @@ import type { SovereignFight, SovereignCast } from './sim/SovereignFight';
 import { mulberry32 } from './core/math';
 import type { nightTrials } from './core/HollowNight';
 import { NightRelics } from './render/NightRelics';
+import { NightFortView } from './render/NightForts';
+import { CrownEffects } from './render/CrownEffects';
+import { NightFieldView } from './render/NightFieldView';
 import { SovereignMagic } from './render/SovereignMagic';
 import { release } from './world/Geo';
 
@@ -103,6 +106,9 @@ function beacon(radius:number,color:number,gate=false) {
 }
 
 export class ZombieSession {
+  private readonly forts:NightFortView;
+  private readonly crown?:CrownEffects;
+  private readonly field:NightFieldView;
   private readonly root=new T.Group();
   private readonly moon=harvestMoon();
   private readonly relics=new NightRelics();
@@ -122,6 +128,35 @@ export class ZombieSession {
     this.root.add(this.ward.group,this.flare.group,this.gate.group,this.pulse,this.moon,this.relics.root);
     g.gr.scene.add(this.root);
     const n=m.zombies!;
+    this.forts=new NightFortView(g,m);
+    this.field=new NightFieldView(g,m);
+    this.root.add(this.field.root);
+    if(n.crown)this.crown=new CrownEffects(g,m);
+    m.ev.on('nightCarry',(held:boolean)=>{
+      audio.play('clack','sfx',.7,.68);
+      ui.note(held?'Propane carried · Place it in the path of a pack':'Propane placed · Shoot to ignite');
+    });
+    m.ev.on('nightFuse',({pos:p})=>audio.play('clack','sfx',1,1.5,p.x,p.y,p.z,8,45));
+    m.ev.on('nightDetonate',({pos:p,count})=>{
+      effects.explosion(p.x,p.y+.52,p.z,6.2);
+      audio.play('boom','sfx',.84,.78,p.x,p.y,p.z,20,96);
+      if(count)ui.note('Propane blast · '+count+' slain');
+    });
+    m.ev.on('nightRelief',()=>ui.note('The pack is thinning · Regroup'));
+    m.ev.on('nightAmbush',({name,hint})=>{
+      audio.survivalSignal('wave');
+      ui.toast(name,hint,'e',2.25);
+      access.caption('horde',name);
+    });
+    m.ev.on('nightHazard',({origin:s,kind})=>{
+      audio.zombieCall(s.zombie,s.pos);
+      access.caption('hazard',kind==='blight'?'Blight spits':'Goliath prepares to slam',s.pos.x,s.pos.z);
+    });
+    m.ev.on('nightHazardHit',({kind,pos:p})=>{
+      const slam=kind==='slam';
+      audio.play(slam?'thud':'glass','sfx',.75,slam?.51:.74,p.x,p.y,p.z,11,65);
+      effects.debris(p.x,p.y+.19,p.z,slam?0xf3be84:0x97eb4a,14);
+    });
     const chapters=[
       ['The last light','Step into the lantern ring to find the thief'],
       ['A voice in the fog','Silence the Howlers before they rouse the pack'],
@@ -158,7 +193,7 @@ export class ZombieSession {
       const p=s.pos;
       effects.debris(p.x,p.y+.25,p.z,0x709575,6);
       effects.accent('ring',p.x,p.y+.09,p.z,.75,0x88daaa,0,1,0);
-      if (s.zombie==='brute'||s.zombie==='runner') audio.zombieCall(s.zombie,p);
+      if (s.zombie!=='husk'&&s.zombie!=='howler') audio.zombieCall(s.zombie,p);
     });
     m.ev.on('nightLunge',(s:Soldier)=>{
       audio.zombieCall(s.zombie,s.pos);
@@ -167,7 +202,7 @@ export class ZombieSession {
     m.ev.on('nightSwipe',(s:Soldier)=>{
       const {x,y,z}=s.pos;
       const sovereign=n.phase==='boss'&&n.boss?.actor===s;
-      const heavy=s.zombie==='brute', reach=sovereign?2.1:heavy?1.45:.9;
+      const heavy=s.zombie==='brute'||s.zombie==='colossus', reach=sovereign?2.1:heavy?1.45:.9;
       const dx=-Math.sin(s.yaw),dz=-Math.cos(s.yaw);
       effects.accent('slash',x+dx*reach,y+(sovereign?1.52:1.2),z+dz*reach,sovereign?2.05:heavy?1.36:.7,heavy?0xff8864:0xb3eda0,dx,0,dz);
       if (!heavy) return;
@@ -266,6 +301,9 @@ export class ZombieSession {
 
   update() {
     const {g,m}=this,n=m.zombies!;
+    this.forts.update();
+    this.field.update();
+    this.crown?.update();
     const eye=g.gr.camera.position;
     this.moon.position.set(385,310,-1540).add(eye);
     this.moon.lookAt(eye);
@@ -286,6 +324,9 @@ export class ZombieSession {
     }
   }
   dispose() {
+    this.crown?.dispose();
+    this.forts.dispose();
+    this.field.dispose();
     this.root.removeFromParent();
     release(this.root);
     this.moon.material.map?.dispose();

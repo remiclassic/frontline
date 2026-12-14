@@ -16,6 +16,33 @@
   content:"";height:1px;width:21%;background:linear-gradient(90deg,transparent,#e9c581);
 }
 .ability-title::after {transform:rotate(180deg)}
+#abilityBar.crowned .ability-title,#abilityBar .crown-stock[hidden] {display:none}
+.crown-stock {
+  display:flex;gap:8px;align-items:center;justify-content:center;
+  margin:0 auto 3px;padding:5px 0;white-space:nowrap;
+  background:linear-gradient(90deg,transparent,#160f18eb 15% 85%,transparent);
+  color:#e1cbbb;font-size:11px;
+}
+.crown-stock b {color:#ffcd86;letter-spacing:.11em;text-transform:uppercase;font-weight:750}
+.crown-stock strong {font-weight:600}
+.crown-stock span {display:flex;gap:4px;padding-inline:1px}
+.crown-stock i {
+  width:9px;height:9px;transform:rotate(45deg);border:1px solid #ca986b;
+  background:linear-gradient(-45deg,#ffbc68 var(--fill),#291f29 var(--fill));
+}
+.crown-stock i:nth-child(3) {margin-right:6px}
+.crown-stock.charged {color:#fff5d3}
+.crown-stock.charged i:nth-child(-n+3) {background:#ffdc85;border-color:#ffebbf;box-shadow:0 0 6px #ff681bbd}
+#abilityBar.crowned .ability-row {border-color:#ebae68}
+#abilityBar.crowned .power:not(.spent) svg {filter:drop-shadow(0 0 4px color-mix(in srgb,var(--aura) 70%,transparent))}
+#touch .crown-stock {gap:6px; font-size:10px; padding:3px 0; margin-bottom:1px}
+#touch .crown-stock b {letter-spacing:.04em}
+#touch .crown-stock i {width:7px;height:7px}
+@media(max-width:700px) {
+  #touch .crown-stock {gap:4px;font-size:9px}
+  #touch .crown-stock b {display:none}
+  #touch #abilityBar.crowned .power b {white-space:normal;line-height:1}
+}
 .ability-row {
   display:flex;gap:5px;align-items:stretch;padding:5px;border-radius:11px;
   background:linear-gradient(160deg,#2c2a29ed,#080d15e8 42%,#1a1c21ef);
@@ -130,12 +157,13 @@ body:not(.touch) #hud #mechCall {bottom:155px}
 #touch #abilityBar .ability span {top:2px;right:2px;font-size:10px}
 #touch #abilityBar .ability strong {top:9px;font-size:14px}
 #touch #abilityBar .ability.live span:not(:empty) ~ strong {top:14px;font-size:12px}
+.touch:has(#touch #abilityBar.crowned) {--ability-clearance:81px}
 #touch:has(#abilityBar:not([hidden])) .t-ctx {
-  bottom:calc(var(--b) + 64px);
+  bottom:calc(var(--b) + var(--ability-clearance,64px));
   left:auto;right:calc(3.55 * var(--pad) + 2 * var(--gap) + var(--r) + 9px);
   transform:none;
 }
-.touch:has(#touch #abilityBar:not([hidden])) #hint {bottom:calc(var(--b) + 64px)}
+.touch:has(#touch #abilityBar:not([hidden])) #hint {bottom:calc(var(--b) + var(--ability-clearance,64px))}
 .touch:has(#touch #abilityBar:not([hidden])) #hud #prompt {top:33%;bottom:auto}
 .touch:has(#touch #abilityBar:not([hidden])) #hud #note {top:23%;text-align:center}
 .touch:has(#prompt:not(.hidden),#vehHud:not(.hidden),#buildMenu:not(.hidden)) #hint {display:none}

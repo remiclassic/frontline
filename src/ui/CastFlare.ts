@@ -19,6 +19,7 @@ const motifs={
   crystal:'M-4 176 19 80l8 61-15 58ZM11 207l41-53-16 68L3 252ZM0 249l22-18 9 24-10 53Z',
 };
 const styles:Record<Id,[string,keyof typeof motifs]>={
+  cinderfall:['#ff9845','crystal'], hollowCrown:['#5df7dc','rays'],
   bramble:[powerColor.bramble,'ward'], echo:[powerColor.echo,'sonar'], roots:[powerColor.roots,'roots'],
   spring:[powerColor.spring,'wind'], mending:[powerColor.mending,'mist'], veil:[powerColor.veil,'leaves'],
   leader:['#ffcf4a','rays'], rifleman:['#ff8047','heart'], medic:['#38ffc3','mist'],
@@ -43,7 +44,7 @@ export class CastFlare {
     let newest=-Infinity, effect:Slots[number]|undefined;
     for (const s of slots) {
       if (!s.readyIn) continue;
-      const use='shield' in s ? m.powers[s.id] :
+      const use='embers' in s ? m.zombies?.crown?.uses[s.id] : 'shield' in s ? m.powers[s.id] :
         m.signature?.id===s.id ? m.signature : undefined;
       if (!use || use.owner!==m.player || use.spawn!==m.player.spawnCount) continue;
       // Instant class skills still get a cast cue. Never flash on a failed
@@ -55,7 +56,7 @@ export class CastFlare {
     }
     if (!effect) return this.hide();
     const age=m.time-newest;
-    const personal=['bramble','veil','spring','rifleman','scout','thornback','frostfang','stonemaw'].includes(effect.id);
+    const personal=['bramble','hollowCrown','veil','spring','rifleman','scout','thornback','frostfang','stonemaw'].includes(effect.id);
     const linger=firstPerson && personal ? .58*Math.min(1,effect.activeFor*2) : 0;
     const cast=Math.min(1,age*8)*Math.min(1,Math.max(0,(1.45-age)*1.2));
     const opacity=Math.max(linger,cast*(firstPerson?.95:.66))*(reduced?.5:1);

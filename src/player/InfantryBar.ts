@@ -25,11 +25,19 @@ export class InfantryBar {
   }
   handle(m:Match, input:Pick<Input,'hit'>) {
     const [first, second, signature]=ABILITY_KEYS;
-    if (input.hit(first)) activatePower(m,this.equipped(m.player)[0]);
-    if (input.hit(second)) activatePower(m,this.equipped(m.player)[1]);
+    const crown=m.zombies?.crown;
+    if (crown) {
+      if(input.hit(first))crown.activate('cinderfall');
+      if(input.hit(second))crown.activate('hollowCrown');
+    } else {
+      if (input.hit(first)) activatePower(m,this.equipped(m.player)[0]);
+      if (input.hit(second)) activatePower(m,this.equipped(m.player)[1]);
+    }
     if (input.hit(signature)) activateSignature(m);
   }
   slots(m:Match) {
+    const crown=m.zombies?.crown;
+    if(crown)return [crown.state('cinderfall'),crown.state('hollowCrown'),signatureState(m)];
     const [a,b]=this.equipped(m.player);
     return [powerState(m,a),powerState(m,b),signatureState(m)];
   }

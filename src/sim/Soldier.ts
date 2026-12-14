@@ -8,7 +8,7 @@ import type { Vehicle } from './Vehicle';
 import type { Ladder } from '../world/Dynamic';
 
 export type SoldierState = 'alive' | 'down' | 'dead';
-export type ZombieKind = 'husk' | 'runner' | 'howler' | 'brute';
+export type ZombieKind = 'husk' | 'runner' | 'howler' | 'brute' | 'skitter' | 'blight' | 'colossus';
 export const LEAN_REACH = .5, LEAN_DROP = .07, PRONE_REACH = .55;
 export interface Slot { def: WeaponDef; ammo: number; reserve: number; /** index into def.modes */ mode: number; }
 
@@ -17,7 +17,11 @@ export class Soldier {
   zombie: ZombieKind | null = null;
   zombieRise = 0;
   /** Keep hit volumes and the visible body together during emergence. */
-  get bodyY() { return this.zombieRise>0 ? this.pos.y-1.65*smoothstep(0,.42,this.zombieRise) : this.pos.y; }
+  get bodyY() {
+    if(this.zombieRise<=0)return this.pos.y;
+    const depth=this.zombie==='colossus'?3.65:this.zombie==='skitter'?1.04:this.zombie==='blight'?2.13:1.65;
+    return this.pos.y-depth*smoothstep(0,.42,this.zombieRise);
+  }
   windup = 0;
   zombieStrike = 0;
   howling = 0;
@@ -184,7 +188,12 @@ export class Soldier {
   }
 
   get slot() { return this.slots[this.cur]; }
-  get eye() { return this.prone ? 0.34 : this.crouch ? 1.08 : 1.62; }
+  get eye() {
+    if(this.zombie==='skitter')return .81;
+    if(this.zombie==='blight')return 1.77;
+    if(this.zombie==='colossus')return 2.54;
+    return this.prone ? 0.34 : this.crouch ? 1.08 : 1.62;
+  }
   get classSpeed() { return CLASSES[this.cls].speed * (this.taggedFor > 0 ? 0.55 : 1); }
   /** hurt badly enough to slow down */
   get injured() { return this.state === 'alive' && (this.hp < MEDICAL.injuredHp || this.bleed > 0 && this.hp < 60); }

@@ -4,6 +4,7 @@ import { ABILITY_KEYS, type InfantryBar } from '../player/InfantryBar';
 import { characterLabel } from '../render/creatures/Species';
 import { CLASS_CHARACTER } from '../sim/CreatureMovement';
 import type { Match } from '../sim/Match';
+import { emberCost, emberLimit } from '../sim/CrownPowers';
 import { abilityIcon } from './AbilityIcons';
 import { CastFlare, effectColor } from './CastFlare';
 import './abilityBar.css';
@@ -19,6 +20,7 @@ function text(node:Element,value:string) {
 export class AbilityHUD {
   readonly root=document.createElement('div');
   private readonly title=document.createElement('div');
+  private readonly stock=document.createElement('div');
   private readonly row=document.createElement('div');
   private readonly flare:CastFlare;
   private readonly cells=ABILITY_KEYS.map(action=>{
@@ -35,7 +37,15 @@ export class AbilityHUD {
     this.root.setAttribute('role','group');
     this.title.className='ability-title';
     this.row.className='ability-row';
-    this.root.append(this.title,this.row);
+    this.stock.className='crown-stock';
+    this.stock.hidden=true;
+    this.stock.innerHTML='<b>Embers</b><span aria-hidden="true">'+
+      '<i></i>'.repeat(emberLimit)+'</span><strong></strong>';
+    this.stock.setAttribute('role','meter');
+    this.stock.setAttribute('aria-valuemin','0');
+    this.stock.setAttribute('aria-valuemax',String(emberLimit));
+    this.stock.setAttribute('aria-label','Embers · '+emberCost+' per cast');
+    this.root.append(this.title,this.stock,this.row);
     hud.append(this.root);
   }
 
@@ -47,6 +57,12 @@ export class AbilityHUD {
       ui.mapOpen || ui.scoreOpen || ui.modalOpen || ui.radialOpen;
     if (this.root.hidden!==hidden) this.root.hidden=hidden;
     if (hidden) return this.flare.hide();
+    const crown=m.zombies?.crown;
+    if(this.stock.hidden===!!crown){
+      this.stock.hidden=!crown;
+      this.root.classList.toggle('crowned',!!crown);
+    }
+    if(crown)this.embers(crown.embers);
     const hero=characterLabel(CLASS_CHARACTER[p.cls]);
     const title=hero.name+' · '+hero.role;
     if (this.title.textContent!==title) {
@@ -60,6 +76,21 @@ export class AbilityHUD {
       const action=ABILITY_KEYS[i];
       const key=input.touchMode?'':input.padActive?pad[i]:keyName(g.settings.data.binds[action]||action);
       this.draw(this.cells[i],slots[i],key,input.down(action),input.touchMode);
+    }
+  }
+
+  private embers(n:number){
+    const count=String(Math.floor(n));
+    if(this.stock.getAttribute('aria-valuenow')!==count){
+      this.stock.setAttribute('aria-valuenow',count);
+      text(this.stock.children[2],count+' / '+emberLimit+' · '+emberCost+' per cast');
+      this.stock.classList.toggle('charged',n>=emberCost);
+    }
+    const cells=this.stock.children[1].children;
+    for(let i=0;i<cells.length;i++){
+      const gem=cells[i] as HTMLElement;
+      const fill=Math.floor(100*Math.max(0,Math.min(1,n-i)))+'%';
+      if(gem.style.getPropertyValue('--fill')!==fill)gem.style.setProperty('--fill',fill);
     }
   }
 

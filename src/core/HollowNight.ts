@@ -2,6 +2,7 @@ import type { Look } from './Career';
 import type { ArtisanOutfit } from './ArtisanLook';
 import type { Match } from '../sim/Match';
 import type { NightDifficulty } from '../sim/ZombieSurvival';
+import { CrownPowers } from '../sim/CrownPowers';
 
 export const hollowKey='frontline.hollow.v1';
 export const nightTrials=[
@@ -88,9 +89,10 @@ export class HollowNight {
     return true;
   }
 
-  bind(m:Match) {
+  bind(m:Match,borrow=true) {
     const n=m.zombies;
     if(!n)return;
+    if(borrow && this.owns('graveking'))n.crown=new CrownPowers(m);
     n.powers=n.startPowers=this.powers;
     m.ev.on('nightTrial',()=>{
       if(n.completed>this.powers || !this.saved){

@@ -7,6 +7,9 @@ const voices = {
   runner: [.34, 143,  90,  770, 2040],
   howler: [.55, 166, 124,  620, 1480],
   brute:  [.91,  49,  39,  315,  735],
+  skitter:[.28, 228, 173, 1190, 2870],
+  blight: [.78, 102, -46,  770, 1360],
+  colossus:[1.31,36,  25,  247,  536],
   scream: [1.42,198, 286,  920, 1680],
 } as const;
 export type ZombieCall = keyof typeof voices;

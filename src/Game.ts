@@ -851,8 +851,10 @@ export class Game {
   private frontierOrder?:FrontierOrder;
   private zombieSession?:ZombieSession;
   private night?:NightDifficulty;
-  startZombies(difficulty:NightDifficulty) {
+  private borrowCrown=true;
+  startZombies(difficulty:NightDifficulty,borrow=true) {
     if (this.state!=='menu' && this.state!=='results' && !(this.state==='paused' && this.match?.zombies)) return;
+    this.borrowCrown=borrow;
     this.ui.setPause(false);
     this.beforeHunt??={...this.choice};
     this.choice={team:0,cls:this.choice.cls,spawn:'hq'};
@@ -1018,7 +1020,7 @@ export class Game {
     if(m.hunt&&this.huntOrder)this.huntSession=new HuntSession(this,m,this.huntOrder);
     if(m.frontier)this.frontierSession=new FrontierSession(this,m);
     if(m.zombies){
-      this.hollow.bind(m);
+      this.hollow.bind(m,this.borrowCrown);
       this.zombieSession=new ZombieSession(this,m);
     }
     this.dynProps?.sync();
@@ -1316,7 +1318,7 @@ export class Game {
   restart() {
     if (this.preset?.flagship) return this.startMarch(this.choice.cls);
     if(this.storyField){this.quit();return}
-    if(this.night)return this.startZombies(this.night);
+    if(this.night)return this.startZombies(this.night,this.borrowCrown);
     if(this.frontierOrder)return this.startFrontier(this.frontierOrder);
     if(this.huntOrder)return this.startHunt(this.huntOrder.id,this.huntSession?.report?.won?undefined:this.huntOrder.commission);
     this.ui.setSpectate(false);

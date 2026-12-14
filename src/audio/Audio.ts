@@ -54,7 +54,7 @@ export class AudioManager {
   private farT = 6;
   private hollowT = 1.6;
   private readonly snarlAt: Partial<Record<ZombieCall, number>> = {};
-  private readonly coldCalls: ZombieCall[] = ['scream', 'brute', 'howler', 'runner', 'husk'];
+  private readonly coldCalls: ZombieCall[] = ['colossus','blight','skitter','scream', 'brute', 'howler', 'runner', 'husk'];
   private windBase = 0.16;
   night = false;
 
@@ -202,7 +202,7 @@ export class AudioManager {
   zombieCall(kind: ZombieCall | null, p: {x:number, y:number, z:number}) {
     const ctx = this.ctx;
     if (!kind || ctx?.state !== 'running' || !this.settings.data.sfx) return;
-    const scream = kind === 'scream', brute = kind === 'brute';
+    const scream = kind === 'scream', brute = kind === 'brute'||kind==='colossus';
     const range = scream ? 112 : brute ? 54 : 31;
     if (Math.hypot(p.x-this.lx,p.z-this.lz) > range) return;
     // Pack attacks share a cooldown per voice. Preserve the rally warning

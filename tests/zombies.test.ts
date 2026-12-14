@@ -256,7 +256,7 @@ test.each([true,false])('five waves open a reachable gate, continuous hold requi
     expect(progress.powers).toBe(expected);
     expect(progress.unlocked).toBe(false);
   }
-  expect([...seen].sort()).toEqual(['brute','howler','husk','runner']);
+  expect([...seen].sort()).toEqual(['blight','brute','colossus','howler','husk','runner','skitter']);
   expect(n.phase).toBe('escape');
   expect(m.over).toBe(false);
   expect(n.exit.distanceTo(p.pos)).toBeGreaterThan(30);

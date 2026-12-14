@@ -7,6 +7,10 @@ import type { ModeRules, Verdict } from './Modes';
 import type { Match } from './Match';
 import { veiled } from './Powers';
 import { SovereignFight } from './SovereignFight';
+import type { CrownPowers } from './CrownPowers';
+import { NightForts } from './NightForts';
+import { NightField } from './NightField';
+import { NightDirector } from './NightDirector';
 import type { Soldier, ZombieKind } from './Soldier';
 
 export type NightDifficulty = 'story' | 'normal' | 'nightmare';
@@ -25,6 +29,9 @@ export const infected = {
   runner: {name:'Runner', hp:46,  speed:6.8,  damage:11, reach:1.65, windup:.38},
   howler: {name:'Howler', hp:108, speed:4.5,  damage:16, reach:1.65, windup:.55},
   brute:  {name:'Brute',  hp:395, speed:3.8,  damage:38, reach:2.35, windup:1},
+  skitter:{name:'Skitter',hp:34,  speed:6.65, damage:8,  reach:1.48, windup:.32},
+  blight: {name:'Blight', hp:132, speed:3.75, damage:12, reach:1.8,  windup:.68},
+  colossus:{name:'Goliath',hp:560,speed:3.1, damage:34, reach:2.7, windup:1.15},
 };
 const waveSize = [15,23,31,39,50];
 
@@ -49,6 +56,10 @@ export class ZombieSurvival {
   left=0;
   phase:'ready'|'wave'|'break'|'boss'|'escape'='ready';
   boss?:SovereignFight;
+  crown?:CrownPowers;
+  readonly forts:NightForts;
+  readonly field:NightField;
+  readonly director:NightDirector;
   bossDefeated=false;
   private lostFor=0;
   timer=5;
@@ -88,6 +99,9 @@ export class ZombieSurvival {
     this.tuning=intensity[difficulty];
     // North of the square, clear of the flagpole and the crates behind it.
     this.start=this.ground(-86,-8);
+    this.forts=new NightForts(m);
+    this.field=new NightField(m,this.start);
+    this.director=new NightDirector(m);
     this.swarm=m.teams[1-m.player.team];
     for (const s of this.swarm) {
       s.zombie='husk';
@@ -107,7 +121,7 @@ export class ZombieSurvival {
       }
       this.kills++;
       if(target===this.thief)this.completeTrial();
-      if(this.powers>=2 && (target.zombie==='howler'||target.zombie==='brute')){
+      if(this.powers>=2 && (target.zombie==='howler'||target.zombie==='brute'||target.zombie==='colossus')){
         this.stunPack(target);
         m.ev.emit('nightKnell',target);
       }
@@ -181,7 +195,7 @@ export class ZombieSurvival {
       amount-=blocked;
       this.m.ev.emit('wardHit',target);
     }
-    return amount;
+    return target.isPlayer && this.crown?this.crown.absorb(amount):amount;
   }
 
   stunned(s:Soldier) { return this.boss?.actor===s?this.boss.exposed>0:(this.rise.get(s)?.stun??0)>this.m.time; }
@@ -206,7 +220,9 @@ export class ZombieSurvival {
       }
     }
     const victim=b.target;
+    if(s.howling && (kind==='blight'||kind==='colossus'))return 0;
     if (!victim || victim.state!=='alive') {s.windup=s.howling=0;return 0;}
+    if(this.forts.intercept(s,victim,dt)){r.lastContact=m.time;return 0;}
     const p=victim.pos,d=s.pos.distanceTo(p);
     if (s.howling) {
       s.howling=Math.max(0,s.howling-dt);
@@ -224,11 +240,17 @@ export class ZombieSurvival {
         for (const ally of m.squad) {
           if (ally!==victim && kind!=='brute' || ally.state!=='alive') continue;
           const a=ally.pos;
-          if (m.reachableSupply(s,a.x,a.y,a.z,spec.reach+.42)<Infinity)
+          if (!this.forts.screens(s,ally) && m.reachableSupply(s,a.x,a.y,a.z,spec.reach+.42)<Infinity)
             m.damage(ally,Math.round(spec.damage*this.tuning.damage),s,false,false,spec.name);
         }
         m.ev.emit('nightSwipe',s);
       }
+      return 0;
+    }
+    if ((kind==='blight'||kind==='colossus') && m.time>=r.howlAt && s.cooldown<=0 &&
+       this.field.windUp(s,victim,d)){
+      r.howlAt=m.time+(kind==='blight'?9:8);
+      r.lastContact=m.time;
       return 0;
     }
     if (kind==='howler' && m.time>=r.howlAt && d<19 && this.frenzy<=0) {
@@ -243,7 +265,8 @@ export class ZombieSurvival {
       if (d<1.12 || s.windup) return 0;
     }
     if (s.zombieStrike>.18) return 0;
-    return r.speed*(lord?.enraged?1.26:this.frenzy>0?1.36:1)*(s.taggedFor>0?.45:1);
+    const burst=kind==='skitter' && d>3 && (m.time+s.id*.3)%2.4<.68?1.35:1;
+    return r.speed*burst*(lord?.enraged?1.26:this.frenzy>0?1.36:1)*(s.taggedFor>0?.45:1);
   }
 
   private beginWave() {
@@ -265,6 +288,7 @@ export class ZombieSurvival {
       const runner=i>1 && Math.random()<.09+this.wave*.048;
       this.queue.push(brute?'brute':howler?'howler':runner?'runner':'husk');
     }
+    this.director.plan(this.wave,this.queue);
     this.m.ev.emit('nightWave',this.wave);
   }
 
@@ -425,6 +449,7 @@ export class ZombieSurvival {
 
   private regroup() {
     const m=this.m;
+    this.field.reset();
     this.cleared=this.wave;
     this.frenzy=this.streak=0;
     this.lastKill=-Infinity;
@@ -492,6 +517,10 @@ export class ZombieSurvival {
   tick(dt:number) {
     const m=this.m,p=m.player;
     if (!p.spawnCount || p.state==='dead' || !m.squad.some(s=>s.state==='alive')) return;
+    this.forts.tick(dt);
+    this.crown?.tick(dt);
+    this.field.tick(dt,this.tuning.damage);
+    if(!m.squad.some(s=>s.state==='alive'))return;
     this.timer=Math.max(0,this.timer-dt);
     this.frenzy=Math.max(0,this.frenzy-dt);
     if (m.time-this.lastKill>4) this.streak=0;
@@ -522,13 +551,15 @@ export class ZombieSurvival {
       const inside=p.state==='alive' && p.pos.distanceToSquared(this.exit)<this.radius**2;
       this.progress=inside?Math.min(1,this.progress+dt/4):0;
     }
-    this.nextSpawn-=dt;
-    if (this.nextSpawn<=0 && alive<(escape?18:10+this.wave*3) && (escape || this.queue.length)) {
+    if(!escape)this.director.tick(dt,this.queue.length,alive);
+    this.nextSpawn-=dt*(escape?1:this.director.tempo);
+    if ((escape || !this.director.pause) && this.nextSpawn<=0 && alive<(escape?18:10+this.wave*3) && (escape || this.queue.length)) {
       if (!this.pack) {
         if (escape || this.queue.length!==this.left || alive)
           this.bearing+=rand(1.3,2.65)*(Math.random()<.5?-1:1);
         this.pack=escape?5:4+this.wave;
       }
+      if(!escape && this.director.flanking)this.bearing=p.yaw+(this.queue.length%2?1:-1)*1.45;
       const kind=escape?(Math.random()<.55?'runner':'husk'):this.queue[0];
       if (this.spawn(kind)) {
         alive++;

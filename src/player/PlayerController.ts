@@ -957,6 +957,23 @@ export class PlayerController {
       }
       if (on && inp.hit('KeyE')) { m.enterVehicle(s, nearV); this.ads = 0; }
     } else if(!m.colossus?.riding(s)) {
+      if(m.zombies && !this.prompt && !this.ladder && !s.dragging){
+        const {forts,field}=m.zombies;
+        const fort=forts.action(s,this.yaw);
+        if(fort && !field.carried){
+          this.prompt=fort.prompt;
+          if(fort.prompt.startsWith('[E]'))this.focus={x:fort.x,y:fort.y,z:fort.z,key:'E'};
+          if(on && inp.hit('KeyE'))forts.build(fort.site);
+          return;
+        }
+        const tank=field.nearby(this.yaw);
+        if(tank){
+          this.prompt=field.carried?'[E] Place propane':'[E] Carry propane';
+          if(!field.carried)this.focus={x:tank.pos.x,y:tank.pos.y+1.3,z:tank.pos.z,key:'E'};
+          if(on && inp.hit('KeyE') && !field.use(tank,this.yaw))m.notice('Move to clear ground');
+          return;
+        }
+      }
       // doors, and ladders from the top
       const d = m.doorNear(s.pos.x - Math.sin(this.yaw) * 0.9, s.pos.z - Math.cos(this.yaw) * 0.9, 1.5);
       if (d && Math.abs(d.y - s.pos.y) < 1.5) {

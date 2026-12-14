@@ -16,7 +16,7 @@ const relics={
   bell:{name:'Dawn bell',color:gold,height:4.35},
 };
 const seconds = (time:number) => Math.max(0, Math.ceil(time)) + ' s';
-const variants = { husk:'Husk', runner:'Runner', howler:'Howler', brute:'Brute' };
+const variants = { husk:'Husk', runner:'Runner', howler:'Howler', brute:'Brute',skitter:'Skitter',blight:'Blight',colossus:'Goliath' };
 type Point = {x:number, z:number};
 type Guide = { text:string; tone?:string; target?:Point };
 
@@ -46,7 +46,7 @@ export function hollowGuide(m:Match,revivePrompt:string): Guide {
   if(m.over) return {text:m.endReason};
   if(p.state==='down') return {text:'Wait for a rescue',tone:'danger'};
   if(z.phase==='ready') return {text:z.difficulty==='nightmare'?'Five waves · Final boss · Dawn Gate':'Clear five waves · Escape at dawn'};
-  if(z.phase==='break') return {text:z.gifts.length?'Walk to a blessing':'Supplies restored · Squad regrouped'};
+  if(z.phase==='break') return {text:(z.gifts.length?'Walk to a blessing':'Squad regrouped')+(z.forts?' · '+z.forts.planks+' planks':'')};
   if(z.phase==='escape') {
     const d=p.pos.distanceTo(z.exit);
     return d<z.radius ?
@@ -54,6 +54,8 @@ export function hollowGuide(m:Match,revivePrompt:string): Guide {
       {text:'Reach the gate · '+Math.round(d)+' m',tone:'gold',target:z.exit};
   }
   if(z.phase==='boss')return z.boss?bossGuide(z.boss,p):{text:'The Grave Sovereign rises',tone:'gold'};
+  const zone=z.field?.danger(p);
+  if(zone)return {text:zone.kind==='slam'?'Dodge the slam!':'Leave the acid!',tone:'danger'};
   let nearest:Soldier|undefined, rank=Infinity, distance=Infinity;
   for(const s of m.teams[1-p.team]){
     if(!s.zombie||s.state!=='alive')continue;
@@ -82,7 +84,7 @@ export function hollowGuide(m:Match,revivePrompt:string): Guide {
   }
   if(nearest?.zombie){
     const kind=nearest.zombie;
-    const label=nearest.howling>0 ? 'Stop the howl' : variants[kind];
+    const label=nearest.howling>0 && kind==='howler' ? 'Stop the howl' : variants[kind];
     const urgent=rank===0;
     return {text:label+' · '+(urgent?'Dodge!':Math.ceil(distance)+' m'),target:nearest.pos,
       tone:urgent?'danger':kind};
@@ -215,7 +217,8 @@ export class ZombieHUD {
     setText(this.bonus,z.flare?'Flare +40%':z.shield>0?'Ward '+Math.ceil(z.shield):'');
     this.bonus.classList.toggle('ward',z.shield>0);
     setText(this.streak,z.streak>1?z.streak+' streak':'');
-    setText(this.frenzy,z.frenzy>0?'Frenzy '+seconds(z.frenzy):'');
+    const surge=z.phase==='wave'?z.director.surge:undefined;
+    setText(this.frenzy,z.frenzy>0?'Frenzy '+seconds(z.frenzy):surge?.name??'');
     let i=0;
     for(const s of m.squad)if(!s.isPlayer){
       const bar=this.mobile.children[i++] as HTMLElement;
@@ -227,6 +230,17 @@ export class ZombieHUD {
 
   markers(m:Match,fx:(x:number,y:number,z:number,label:string,color:string,edge:boolean)=>void) {
     const z=m.zombies!;
+    const atDoor=z.forts.action(m.player,m.player.yaw);
+    const spot=!atDoor&&!z.field.carried&&z.forts.marker();
+    if(spot)fx(spot.x,spot.y,spot.z,spot.label,'#8fffd2',z.phase==='ready'||z.phase==='break');
+    if(!atDoor && !z.field.carried && (z.phase==='ready'||z.phase==='break')){
+      let best,dist=14**2;
+      for(const tank of z.field.tanks)if(tank.state==='idle'){
+        const d=m.player.pos.distanceToSquared(tank.pos);
+        if(d<dist){best=tank.pos;dist=d;}
+      }
+      if(best && dist>6)fx(best.x,best.y+1.65,best.z,'Propane','#ffbc7a',false);
+    }
     // At melee range the edge-clamped marker would cover the crown. The HUD
     // arrow still tracks the Sovereign when he slips behind the player.
     if(z.phase==='boss'&&z.boss&&m.player.dist2(z.boss.actor)>6**2){

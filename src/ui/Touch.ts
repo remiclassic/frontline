@@ -493,6 +493,7 @@ export class TouchControls {
     this.lastPrompt = prompt;
     const useButton = this.ctx.querySelector('[data-tb="ctx-E"]');
     const useLabel=pr.includes('[E] Gather')?'GATHER':pr.includes('[E] Call final')?'EVAC':
+      pr.includes('[E] Board up')||pr.includes('[E] Reinforce')?'BOARD':pr.includes('[E] Repair')?'REPAIR':pr.includes('[E] Place propane')?'PLACE':
       pr.includes('Paw tag')?'TAG':pr.includes('[E] Load')?'LOAD':pr.includes('[E] Carry')?'CARRY':
       pr.includes('[E] Open gate')?'OPEN':pr.includes('[E] Close gate')?'CLOSE':pr.includes('[E] Breach')?'BREACH':'USE';
     if (useButton && useButton.textContent!==useLabel) useButton.textContent=useLabel;

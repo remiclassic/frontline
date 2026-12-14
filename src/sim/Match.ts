@@ -52,7 +52,7 @@ export interface Objective {
   search?:[number,number];
   crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
   idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
-export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast' | 'colossus'; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
+export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast' | 'colossus' | 'propane'; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
 export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number; owner: Soldier; rest: boolean; smoke: boolean; }
 interface Missile { pos: Vector3; dir: Vector3; range: number; owner: Soldier; aircraft: Vehicle }
 const muzzle = new Vector3(), shotDir = new Vector3();
@@ -416,6 +416,7 @@ export class Match {
   disposeBattleObjects(){
     if(this.battleObjectsDisposed)return;
     this.battleObjectsDisposed=true;
+    this.zombies?.forts.dispose();
     this.hunt?.valley?.dispose();
     this.scenario?.journey?.dispose();
     for(const b of this.sandbags)this.col.remove(b.col);
@@ -726,14 +727,17 @@ export class Match {
       const s = enemies[i];
       if (s.state !== 'alive' || s.vehicle || s === shooter) continue;
       const y=s.bodyY;
-      // The Sovereign floats above the street at 1.5 times the normal
-      // scale. Match the skull and armour, leaving the eclipse intangible.
-      if(s===this.zombies?.boss?.actor){
+      // Fit the short and towering silhouettes before the infantry broad
+      // phase. The champion's eclipse and the Goliath's stone are scenery.
+      if(s.zombie && (s===this.zombies?.boss?.actor || s.zombie==='colossus' ||
+          s.zombie==='blight' || s.zombie==='skitter')){
         const x=s.pos.x,z=s.pos.z;
-        const skull=raySphere(ox,oy,oz,dx,dy,dz,x,y+2.54,z,.38);
-        const armour=Math.min(raySphere(ox,oy,oz,dx,dy,dz,x,y+1.94,z,.5),
-          raySphere(ox,oy,oz,dx,dy,dz,x,y+1.26,z,.51),
-          raySphere(ox,oy,oz,dx,dy,dz,x,y+.58,z,.45));
+        const tiny=s.zombie==='skitter',rot=s.zombie==='blight',giant=s.zombie==='colossus';
+        const skull=raySphere(ox,oy,oz,dx,dy,dz,x,y+(tiny?.81:rot?1.77:2.54),z,tiny?.21:rot?.29:giant?.43:.38);
+        const armour=tiny?Math.min(raySphere(ox,oy,oz,dx,dy,dz,x,y+.51,z,.31),raySphere(ox,oy,oz,dx,dy,dz,x,y+.23,z,.23)):
+          Math.min(raySphere(ox,oy,oz,dx,dy,dz,x,y+(rot?1.27:1.94),z,giant?.69:.5),
+            raySphere(ox,oy,oz,dx,dy,dz,x,y+(rot?.86:1.26),z,giant?.64:rot?.48:.51),
+            raySphere(ox,oy,oz,dx,dy,dz,x,y+(rot?.38:.55),z,giant?.49:rot?.35:.45));
         const hit=Math.min(skull,armour);
         if(hit<r.t){r.t=hit;r.type='soldier';r.soldier=s;r.head=skull<armour;r.vehicle=null;}
         continue;
@@ -778,6 +782,7 @@ export class Match {
     this.hunt?.trace(r,ox,oy,oz,dx,dy,dz);
     this.frontier?.wild.trace(r,ox,oy,oz,dx,dy,dz);
     this.colossus?.trace(r,team,ox,oy,oz,dx,dy,dz);
+    if(shooter?.isPlayer)this.zombies?.field.trace(r,ox,oy,oz,dx,dy,dz);
     return r;
   }
 
@@ -1242,6 +1247,7 @@ export class Match {
   private impact(s: Soldier, r: TraceResult, dmg: number, head: boolean, weapon?: string) {
     if (r.type === 'beast') (this.hunt ?? this.frontier?.wild)?.hit(s, dmg, r.part);
     else if(r.type==='colossus') this.colossus?.hit(r.part,dmg,s);
+    else if(r.type==='propane')this.zombies?.field.ignite(r.part);
     else if (r.type === 'soldier') this.hitSoldier(s, r.soldier!, dmg, head, weapon);
     else if (r.type === 'vehicle') {
       const v = r.vehicle!;
@@ -1270,7 +1276,7 @@ export class Match {
       this.shatter(ox, oy, oz, dir.x, dir.y, dir.z, ray.t);
       if (!x && !y) center = ray;
       else ends.push(new Vector3(ox, oy, oz).addScaledVector(dir, ray.t));
-      if (ray.type !== 'soldier' && ray.type !== 'beast' && ray.type !== 'vehicle' && ray.type !== 'colossus') continue;
+      if (ray.type !== 'soldier' && ray.type !== 'beast' && ray.type !== 'vehicle' && ray.type !== 'colossus' && ray.type!=='propane') continue;
       const dmg = def.dmg / scatterPattern.length * Math.min(1, def.range / Math.max(.01, ray.t));
       const same = hits.find(({ray: h}) => h.type === ray.type && h.soldier === ray.soldier && h.vehicle === ray.vehicle && h.part === ray.part);
       if (same) same.dmg += dmg;

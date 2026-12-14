@@ -49,7 +49,8 @@ function skinCard(h:HollowNight,place:Place,skin:UndeadSkin,earned=false,both=fa
   const name=royal?'Grave Sovereign':'Dawnwoken';
   const state=wearing?'Equipped':earned?'Newly unlocked':owned?'Unlocked':'Locked';
   const text=!owned?(royal?'Defeat him and escape on Nightmare.':'Escape on any difficulty.'):
-    both?'Dawnwoken also unlocked.':royal?'Burning halo & embers':'Undead armour for all classes';
+    royal&&place==='results'?(both?'Dawnwoken and Crown powers unlocked.':'Cinderfall and Hollow Crown unlocked.') :
+    royal?'Cinderfall & Hollow Crown':'Undead armour for all classes';
   return `<div class="hnReward ${royal?'hnRoyal':''} ${earned?'earned':''}" data-skin="${skin}">
     ${royal?graveMark:dawnMark}<div><span>${state} · ${royal?'Legendary':'Undead skin'}</span><strong>${name}</strong>
       <small>${text}</small></div>

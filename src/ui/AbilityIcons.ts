@@ -1,5 +1,7 @@
 // Small heraldic line drawings shared by the Armory, field kits and HUD.
 const paths: Record<string,string> = {
+  cinderfall:'M3 11 12 2l-2 6 11-5-6 10 6-2-9 10a6.4 6.4 0 0 1-9-9ZM7 13l6-3-2 4 2 1-4 3-3-2Z',
+  hollowCrown:'M2 6l6 5 4-9 4 9 6-5-3 12H5ZM6 21h12M12 9l-2 5 2 2 2-2ZM2 2v1m20-1v1',
   bramble:'M12 2q4 4 9 4 0 11-9 16Q3 17 3 6q5 0 9-4ZM12 17V8m0 7-5-5 1 3m4 0 5-5-1 3',
   echo:'M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0ZM8 7q-5 5 0 10M16 7q5 5 0 10M5 4q-8 8 0 16M19 4q8 8 0 16',
   spring:'M5 11 12 3l7 8-7-3ZM5 17l7-5 7 5m-12 4 5-3 5 3',

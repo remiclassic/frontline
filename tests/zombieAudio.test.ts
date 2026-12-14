@@ -16,7 +16,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('renders distinct mono calls with a soft attack, room for overlapping voices and no clicks', () => {
   let bytes = 0;
   const lengths = new Set<number>();
-  for (const kind of ['husk','runner','howler','brute','scream'] as const) {
+  for (const kind of ['husk','runner','howler','brute','scream','skitter','blight','colossus'] as const) {
     const buffer = zombieVoice({createBuffer},kind), data = buffer.getChannelData(0);
     bytes += data.byteLength;
     lengths.add(data.length);
@@ -29,8 +29,8 @@ it('renders distinct mono calls with a soft attack, room for overlapping voices 
     expect(rms(data.slice(0,50))).toBeLessThan(rms(data)*.28);
     expect(rms(data.slice(-200))).toBeLessThan(rms(data)*.25);
   }
-  expect(lengths.size).toBe(5);
-  expect(bytes).toBeLessThan(256*1024);
+  expect(lengths.size).toBe(8);
+  expect(bytes).toBeLessThan(396*1024);
 });
 
 it('caps simultaneous snarls, keeping a separate spatial warning for a howler scream', () => {
