@@ -30,7 +30,7 @@ import { cabinSeats, crewStation } from './VehicleInterior';
 import { MountView } from './MountView';
 import { gunnerPivot } from './SeatLayout';
 import { coachFinish, coachPaint, type CoachFinish } from '../core/ArtisanLook';
-import { dawnwokenLook } from '../core/HollowNight';
+import { undeadLook, type UndeadSkin } from '../core/HollowNight';
 import { addCoachDetails } from './CoachDyes';
 import { ActorBatch } from './ActorBatch';
 import { BuildPreview, type PreviewKind } from './BuildPreview';
@@ -602,9 +602,9 @@ export class EntityViews {
     return s.team===p.team&&(s.squad===p.squad||s.companion)?this.baseLook(cls):null;
   }
   constructor(private scene: THREE.Scene, private m: Match, private flags: FlagView[],
-    private wardrobe: Look | Map<ClassId,Look> | null = null, dawnwoken=false) {
-    if(dawnwoken && wardrobe instanceof Map)
-      for(const [cls,look] of wardrobe)this.playerLooks.set(cls,dawnwokenLook(look));
+    private wardrobe: Look | Map<ClassId,Look> | null = null, skin:UndeadSkin|null=null) {
+    if(skin && wardrobe instanceof Map)
+      for(const [cls,look] of wardrobe)this.playerLooks.set(cls,undeadLook(look,skin));
     scene.add(this.group);
     const look=this.lookFor(m.player.cls);
     if(m.scenario?.journey?.carrier)this.port=new PortView(this.group,m.scenario.journey);
@@ -1113,6 +1113,7 @@ export class EntityViews {
       if (near) {
         if (!v.rig) { v.rig = WOODLAND && CLASS_CHARACTER[s.cls] ? new CharacterRig(s, v.look) : new SoldierRig(s, v.look); v.root.add(v.rig.root); this.batch?.adopt(v.rig.root); }
         if (v.rig instanceof CharacterRig) {
+          if(v.rig.aura)v.rig.aura.reduced=this.reducedMotion;
           const radius = heroRange + (v.rig.detail ? .75 : -.75);
           v.rig.setLod(d2 < radius * radius || s.isPlayer ? 0 : 1);
         }

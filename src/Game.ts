@@ -1004,7 +1004,7 @@ export class Game {
     const hunter=loadHunter(),career=this.career.data;
     if (!this.storyField && (m.hunt || m.frontier)) equipSignatures(m,hunter);
     const outfits=new Map(CLASS_IDS.map(cls=>[cls,hunterLook(career.look,hunter,career.regalia.equipped,cls)]));
-    this.views = new EntityViews(this.gr.scene, m, this.world.flags, outfits, this.hollow.equipped);
+    this.views = new EntityViews(this.gr.scene, m, this.world.flags, outfits, this.hollow.skin);
     if(m.drop)this.skyfall=new SkyfallSession(this,m.drop);
     if(m.colossus){
       this.ironView=new ColossusView(this,m);

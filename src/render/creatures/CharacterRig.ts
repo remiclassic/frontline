@@ -18,6 +18,7 @@ import { LoadJoints } from './LoadJoints';
 import { cosmetic } from '../../core/Career';
 import { expressiveHead, gazeAxis } from './Faces';
 import { FieldCape } from './FieldCape';
+import { GraveAura } from './GraveAura';
 import { tailJoint } from './Tails';
 import { CLASSES, TEAMS } from '../../config';
 import type { FactionId } from '../../sim/Factions';
@@ -92,6 +93,7 @@ export class CharacterRig extends SoldierRig {
   private friendliness=0;
   private readonly variation=new IdleVariation();
   quiet=false;
+  readonly aura?:GraveAura;
   private readonly eyeAxis;
   /** Optional social layer. A request is in body-relative radians. */
   attention=0;
@@ -179,9 +181,14 @@ export class CharacterRig extends SoldierRig {
     });
     this.capeYoke.add(this.capeTrain);
     this.spine.add(this.capeYoke);
+    if(wardrobe?.helmet==='graveking'){
+      this.aura=new GraveAura(s.kills);
+      this.spine.add(this.aura);
+    }
   }
 
   disposeCape(){
+    this.aura?.dispose();
     this.fabric.mesh.geometry.dispose();
     for(const paw of this.paws)paw.dispose();
   }
@@ -350,6 +357,11 @@ export class CharacterRig extends SoldierRig {
     if(this.character==='stag'||this.character==='otter'||this.character==='beaver'){
       if(this.character!=='stag')this.head.position.z=this.upperBody.hinge.z;
       if(this.hips.rotation.x<0)this.head.position.z+=.022*lie;
+    }
+    if(this.aura){
+      this.aura.position.copy(this.head.position);
+      this.aura.position.y+=.145;
+      this.aura.step(t,s.kills,I.move,!down&&!riding&&!I.seated&&!s.swimming&&flat<.5,!this.offDuty,I.aim);
     }
     const er = this.kit.earRest;
     const fold=(firing?0.35:0)+(hurt?0.6:0)+(down?0.9:0)+sk*0.25+Math.max(0,50-s.morale)*0.008+I.prone*.48;

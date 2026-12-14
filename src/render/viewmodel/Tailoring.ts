@@ -3,6 +3,8 @@ import { GeoAcc } from '../../world/Geo';
 import { fin, loft, mix, ring, shade, tri, type V3, transformSince } from '../creatures/Sculpt';
 import type { CharacterId } from '../creatures/Fox';
 import { wristSeal } from '../creatures/Seal';
+import type { UndeadSkin } from '../../core/HollowNight';
+import { grave, graveBracer } from './GraveBracer';
 
 export type Side = 1|-1;
 function cut(width:number, paw:number, cuff:number, cloth:number, hide:number, metal:number, fur:number, lining:number, piping=metal){
@@ -29,9 +31,10 @@ export function stud(a:GeoAcc,x:number,y:number,z:number,r:number,c:number){
 
 // Cloth profiles run along +Z from the wrist. The displaced cross-sections
 // fold across the grain, with a bound seam sewn along the actual surface.
-export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:number,undead=false){
+export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:number,undead?:UndeadSkin,fire?:GeoAcc){
   const a=new GeoAcc(), w=wardrobe[id];
-  const {width,metal,cloth,fur,lining,piping}=undead?
+  const {width,metal,cloth,fur,lining,piping}=undead==='graveking'?
+    {...w,cloth:grave.iron,piping:grave.crimson}:undead?
     {...w,metal:0x6b8a8d,cloth:0x214354,fur:0x79938f,lining:0xd8dbbf,piping:0x73e5d5}:w;
   const heavy=width>1.08, hide=leather??(dye?mix(w.hide,dye[1],.45):w.hide);
   const hem=67+w.cuff;
@@ -53,6 +56,10 @@ export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:
   seam(0,5,shade(cloth,.52));seam(0,3.6,piping);
   if(id==='otter'||id==='beaver'||id==='rabbit')seam(s,2.2,piping);
   if(upper)return metres(a).scale(width,width,1);
+  if(undead==='graveking'){
+    graveBracer(a,fire??new GeoAcc(),hem,s);
+    return fitCuff(a,id,s);
+  }
 
   const circle=(z:number,r:number)=>ring('z',[0,0,z],r,r*.94,12);
   function band(z:number,end:number,r:number,c:number,b=2){
@@ -96,6 +103,10 @@ export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:
     band(hem+4,hem+22,56,dye?.[0]??hide,3);
     band(hem+8,hem+12,57,shade(hide,1.18),1);
   }
+  return fitCuff(a,id,s);
+}
+export function fitCuff(a:GeoAcc,id:CharacterId,s:Side){
+  const {width,cuff}=wardrobe[id],hem=67+cuff;
   // The dominant cuff is foreshortened. Pull it toward the hand and
   // distribute the remaining length over the sleeve, keeping the elbow fixed.
   if(s>0)for(let i=2;i<a.pos.length;i+=3){

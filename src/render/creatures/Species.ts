@@ -5,6 +5,7 @@ import { cosmetic, type Look } from '../../core/Career';
 import type { ArtisanOutfit } from '../../core/ArtisanLook';
 import { artisanHelm } from './ArtisanArmor';
 import { ashen, ashFur, circlet } from './Dawnwoken';
+import { charred, crown, porcelain } from './GraveSovereign';
 import { GeoAcc } from '../../world/Geo';
 import { loft, ring, plate, tri, transformSince, LOD, type V3 } from './Sculpt';
 import { cloth } from './Culture';
@@ -207,9 +208,11 @@ export function dyeUniform(g: THREE.BufferGeometry, style?: string) {
 
 function headwear(head: THREE.BufferGeometry, style?: string) {
   if (!style || style === 'standard') return head;
-  if(style==='dawnwoken')return once('head:dawnwoken',a=>{
-    sculptHead(a,BODY.id,ashFur,both,false,true);
-    circlet(a,BODY.id==='owl'?.301:BODY.id==='otter'?.258:BODY.id==='badger'?.261:.277);
+  if(style==='dawnwoken'||style==='graveking')return once('head:'+style,a=>{
+    const y=BODY.id==='owl'?.301:BODY.id==='otter'?.258:BODY.id==='badger'?.261:.277;
+    sculptHead(a,BODY.id,style==='graveking'?porcelain:ashFur,both,false,style);
+    if(style==='graveking')crown(a,y,BODY.id==='stag');
+    else circlet(a,y);
   });
   return once('hat:' + style, (a) => {
     a.pos = Array.from(head.attributes.position.array);
@@ -239,7 +242,7 @@ export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId =
   try {
     return withCharacter(id, def?.look ?? null, () => {
       const lengths = def && 'sweep' in def.tail ? tailLengths(def.tail.sweep) : [];
-      const coat=look?.helmet==='dawnwoken'?ashen:(g:THREE.BufferGeometry)=>g;
+      const coat=look?.helmet==='graveking'?charred:look?.helmet==='dawnwoken'?ashen:(g:THREE.BufferGeometry)=>g;
       const body = {
         torso:f(withPack(look?.pack??'standard',()=>foxTorso(faction,look))),
         upperArm:coat(f(foxUpperArm())),foreArm:f(foxForeArm(look?.gloves)),thigh:f(foxThigh(look?.leggings)),

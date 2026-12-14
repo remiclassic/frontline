@@ -65,6 +65,7 @@ export class ZombieSurvival {
   completed=0;
   heartSpent=false;
   skinEarned=false;
+  legendaryEarned=false;
   target?:NightTarget;
   private thief?:Soldier;
   private thiefHP=0;

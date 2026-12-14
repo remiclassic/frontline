@@ -158,10 +158,14 @@ export class ViewModel {
     this.armLook=look;
     const dye=look?cosmetic('uniform',look.uniform).colors:undefined;
     const gloves=look?cosmetic('gloves',look.gloves).colors:undefined;
+    const skin=look?.helmet==='dawnwoken'||look?.helmet==='graveking'?look.helmet:undefined;
     for(const arm of this.arms){this.root.remove(arm.group);arm.dispose();release(arm.group);}
     this.arms.length=0;
     for(const side of [-1,1] as const){
-      const arm=new Arm(side,id,this.layer.material,dye,gloves,look?.helmet==='dawnwoken');
+      const arm=new Arm(side,id,this.layer.material,dye,gloves,skin);
+      // Camp poses the hands directly, outside the battle update loop.
+      const rune=arm.rune;
+      if(rune)rune.onBeforeRender=()=>rune.pulse(performance.now()*.001,intensity(this.settings.data));
       this.arms.push(arm);this.root.add(arm.group);
     }
   }

@@ -17,7 +17,7 @@ export const SAVE_PREFIX = 'frontline.';
 const LABELS: Record<string, string> = {
   ...Object.fromEntries(CLASS_IDS.map(cls=>[ABILITY_PREFIX+cls,CLASSES[cls].name+' · Ability bar'])),
   [MECH_KEY]:'Personal mech, heraldry and cockpit keepsake',
-  [hollowKey]:'Hollow Night · Powers, escapes and the Dawnwoken skin',
+  [hollowKey]:'Hollow Night · Powers, escapes, Dawnwoken and Grave Sovereign',
   [storyKey]:'Story Mode · The Ninth Bell',
   [HUNTER_KEY]:'Beast Hunts, materials, professions, workshops and expeditions',
   [hearthKey]:'Warcamp, homes, company roll and keepsakes',

@@ -27,7 +27,7 @@ try{
     console.log(name,await page.evaluate(()=>[__game.state,__game.match?.time,__game.match?.zombies?.phase]));
   };
   const click=selector=>mobile?page.locator(selector).first().tap():page.locator(selector).first().click();
-  await page.goto(url+'play.html?webgl&nowarm&'+(mobile?'touch&zombies':'notouch')+(live?'&check='+Date.now():''));
+  await page.goto(url+'play.html?webgl&nowarm&'+(mobile?'touch&zombies':'notouch&camp')+(live?'&check='+Date.now():''));
   await page.waitForFunction(()=>window.__game?.state==='menu');
   console.log('booted');
   if(!mobile){
@@ -39,6 +39,8 @@ try{
   await page.waitForSelector('[data-act=night-play]');
   assert.equal(await page.locator('#modalBox .hnTrials li').count(),3);
   assert.equal(await page.locator('#modalBox [data-act=night-skin]').count(),0);
+  assert.equal(await page.locator('#modalBox [data-act=night-legend]').count(),0);
+  assert.match(await page.locator('#modalBox [data-skin=graveking]').innerText(),/Nightmare/);
   await snap('setup');
   await click('[data-act=night-level][data-v=nightmare]');
   await click('[data-act=night-play]');
@@ -115,25 +117,35 @@ try{
   assert.equal(await page.evaluate(()=>__game.match.winner),0);
   assert.deepEqual(await page.evaluate(()=>[__game.hollow.powers,__game.hollow.unlocked,__game.hollow.equipped]),[3,true,false]);
   await snap('victory');
-  await click('#results [data-act=night-skin]');
-  assert.equal(await page.evaluate(()=>__game.hollow.equipped),true);
+  assert.deepEqual(await page.evaluate(()=>[__game.match.zombies.legendaryEarned,__game.hollow.owns('dawnwoken')]),[true,true]);
+  await click('#results [data-act=night-legend]');
+  assert.equal(await page.evaluate(()=>__game.hollow.skin),'graveking');
   await click('#results [data-act=again]');
   await page.waitForFunction(()=>__game.state==='playing'&&!__game.match.over);
   assert.deepEqual(await page.evaluate(()=>{
     const {match:m,views}=__game;
-    return [views.actor(m.player).look.helmet,m.squad.slice(1).some(s=>views.actor(s).look?.helmet==='dawnwoken'),m.zombies.powers];
-  }),['dawnwoken',false,3]);
+    return [views.actor(m.player).look.helmet,m.squad.slice(1).some(s=>views.actor(s).look?.helmet==='graveking'),m.zombies.powers];
+  }),['graveking',false,3]);
   await snap('equipped');
+  if(!mobile){
+    await page.keyboard.press('v');
+    await page.waitForFunction(()=>__game.match.time>1);
+    await snap('bracers');
+  }
   await page.evaluate(()=>__game.quit());
   await page.waitForFunction(()=>__game.state==='menu'&&!__game.match);
   await page.reload();
   await page.waitForFunction(()=>window.__game?.state==='menu');
-  assert.equal(await page.evaluate(()=>__game.hollow.equipped),true);
+  assert.equal(await page.evaluate(()=>__game.hollow.skin),'graveking');
   await page.evaluate(()=>{__game.ui.closeModal();__game.camp.open('tailor')});
-  await page.waitForSelector('[data-camp="fit:undead"]');
+  await page.waitForSelector('[data-camp="fit:undead-graveking"]');
   await page.waitForFunction(()=>!!__game.camp.fitting.stage);
   await snap('skin');
   await click('[data-camp="fit:undead"]');
+  assert.equal(await page.evaluate(()=>__game.hollow.skin),'dawnwoken');
+  await click('[data-camp="fit:undead-graveking"]');
+  assert.equal(await page.evaluate(()=>__game.hollow.skin),'graveking');
+  await click('[data-camp="fit:undead-graveking"]');
   assert.equal(await page.evaluate(()=>__game.hollow.equipped),false);
   assert.deepEqual(errors,[]);
 } finally {await browser?.close();await server?.close()}

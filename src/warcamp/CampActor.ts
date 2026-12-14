@@ -93,11 +93,12 @@ export class CampRig extends CharacterRig {
       if(ear instanceof THREE.Mesh && kit.ears.includes(ear.geometry))
         this.capEars.push({ear,rest:ear.position.clone(),height:ear.scale.y});
     }
+    const undead=look?.helmet==='dawnwoken'||look?.helmet==='graveking';
     if(hero && this.character==='fox') {
-      if(look?.helmet!=='dawnwoken')this.head.add(new THREE.Mesh(brushFur(),sharedMat));
+      if(!undead)this.head.add(new THREE.Mesh(brushFur(),sharedMat));
       this.stance=.089;
     }
-    if(hero && this.character==='fox' && this.cloth && look?.helmet!=='dawnwoken' && (!look || look.pack==='standard')) {
+    if(hero && this.character==='fox' && this.cloth && !undead && (!look || look.pack==='standard')) {
       this.cloth.visible=false;
       this.mantle=new Mantle(this.spine,look,this.brush);
     }
@@ -106,7 +107,7 @@ export class CampRig extends CharacterRig {
     if(hero&&!preview)this.root.traverse(o=>{
       if(o instanceof THREE.Mesh && o.material===sharedMat)o.material=heroCloth;
     });
-    if(!preview && look?.helmet!=='dawnwoken')this.head.traverse(o=>{
+    if(!preview && !undead)this.head.traverse(o=>{
       if(o instanceof THREE.Mesh)o.material=face;
     });
     if(hero && !preview) {
@@ -724,6 +725,7 @@ export class CampActor {
       (friendly || (s.speed<.1 && this.action==='idle')) ? glance*.6 : 0;
     rig.friendly = friendly?1:0;
     rig.quiet=this.game.settings.data.reducedMotion||this.action!=='idle';
+    if(rig.aura)rig.aura.reduced=this.game.settings.data.reducedMotion;
     const paving=!medium&&Math.abs(x)<6&&z> -12&&z<35;
     rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium,paving});
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,

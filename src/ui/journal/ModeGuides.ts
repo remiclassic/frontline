@@ -243,8 +243,8 @@ export const modeGuides: JournalTopic[] = [
   },
   {
     id: 'mode-zombies', section: 'modes', title: 'Zombie Survival',
-    image: 'fields/mourning.jpg', tags: 'Hollow Night horde escape zombies Dawn Gate Howler Dawnwoken undead skin lantern Bell Thief',
-    intro: 'Survive five waves and escape through the Dawn Gate to unlock Dawnwoken on any difficulty. The three powers you learn carry over to future nights.',
+    image: 'fields/mourning.jpg', tags: 'Hollow Night horde escape zombies Dawn Gate Howler Dawnwoken undead skin lantern Bell Thief Grave Sovereign legendary Nightmare',
+    intro: 'Survive five waves and escape through the Dawn Gate to unlock Dawnwoken on any difficulty. Escape on Nightmare to earn the legendary Grave Sovereign as well. Your three powers carry over to future nights.',
     steps: [
       'Open Deploy → Zombie Survival. Choose Story for smaller packs and more escape time.',
       'Wave one · Step into the lantern ring. Soul Siphon heals you for 5 HP per kill.',

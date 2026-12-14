@@ -72,13 +72,27 @@ export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:stri
   const p=dye?{...CUT[id],palm:dye[0],leather:dye[1]}:CUT[id], [flare,wrist,width]=p.glove, len=FIGURE[id].fore;
   const heavy=id==='beaver'||id==='badger', wrap=id==='rabbit', light=id==='squirrel';
   const bracer=dye?.[1]??(wrap?0xf2d6ac:id==='badger'?0x8b5632:id==='beaver'?iron:id==='owl'?0x7b5635:p.leather);
-  const band=style==='dawnwoken'?0x72918f:wrap?0xaa4234:light?k.crimson:id==='beaver'?0xcf873a:id==='owl'?0xd1a361:0x94552a;
+  const band=style==='graveking'?0x9e2035:style==='dawnwoken'?0x72918f:wrap?0xaa4234:light?k.crimson:id==='beaver'?0xcf873a:id==='owl'?0xd1a361:0x94552a;
   const at=(d:number,w:number,tilt=0)=>ring('y',[0,-len*d,0],w,w*.945,8,{lift:(_,t)=>tilt*Math.cos(t)});
   const form=[at(-.012,flare*.77),at(.192,flare,-.014),at(.773,wrist)];
   if(fine()) form.splice(2,0,at(.384,flare*(heavy?.96:.86),.008));
   loft(a,form,(_,n)=>n.y>.4?shade(bracer,1.12):n.z>.4?shade(bracer,.75):bracer,{capStart:[0,flare*.45,0]});
   loft(a,[at(.62,wrist*1.25,.009),at(.79,wrist*1.18,.009)],band);
-  if(dye&&style==='dawnwoken'){
+  if(dye&&style==='graveking'){
+    // Turned gilt cuff over a serrated, glowing underlayer.
+    const point=(d:number,r:number)=>ring('y',[0,-len*d,0],r,r*.945,8,
+      {lift:(i)=>len*(i%2?.052:-.063)});
+    loft(a,[at(.128,flare*.989),at(.178,flare*1.14),point(.341,flare*1.09)],
+      (_,n)=>n.y>.2?0xffe8a3:n.z<-.4?dye[3]:0x925028);
+    const upper=point(.341,flare*1.09), lower=point(.397,flare*1.039);
+    for(let i=0;i<upper.length;i++){
+      const j=(i+1)%upper.length;
+      tri(a,upper[i],upper[j],lower[i],dye[2],2.65);
+      tri(a,lower[i],upper[j],lower[j],dye[2],2.04);
+    }
+    loft(a,[lower,at(.577,wrist*1.39)],dye[0]);
+    loft(a,[at(.726,wrist*1.276,.009),at(.775,wrist*1.238,.009)],dye[3]);
+  }else if(dye&&style==='dawnwoken'){
     for(const d of [.22,.5]){
       const radius=flare*(1-d)+wrist*d+.007;
       loft(a,[at(d,radius,.012),at(d+.053,radius-.001,.012)],dye[2]);
@@ -102,7 +116,7 @@ export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:stri
   }
   if (fine()) {
     loft(a,[at(.12,flare*.993,-.011),at(.18,flare*1.025,-.012)],heavy?burnished:band);
-    if(heavy||wrap) loft(a,[at(.37,flare*(heavy?1:.91),.007),at(.44,flare*(heavy?.945:.87),.006)],wrap?linen:p.leather);
+    if((heavy||wrap)&&style!=='graveking') loft(a,[at(.37,flare*(heavy?1:.91),.007),at(.44,flare*(heavy?.945:.87),.006)],wrap?linen:p.leather);
     clasp(a,-len*.695,-wrist*1.154,wrist*.427);
   }
   // Hero gloves stop under a rounded swivel. The separate weighted hand
@@ -163,7 +177,7 @@ export function breeches(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:stri
   }
   if(fine()) {
     const bottom=panel(1.238,0);
-    loft(a,[edge,bottom],down?linen:id==='otter'?k.crimsonD:id==='rabbit'?0xd49e67:burnished);
+    loft(a,[edge,bottom],style==='graveking'?0xe4ad57:down?linen:id==='otter'?k.crimsonD:id==='rabbit'?0xd49e67:burnished);
     loft(a,[bottom, panel(1.15,.006)],shadow);
   }
 }
@@ -210,12 +224,12 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string
     }
   }
   // Convex repoussé knee shells with a smaller return sitting over a leather backing.
-  if(high||id==='badger'){
+  if(high||id==='badger'||style==='graveking'){
     const profile = id==='fox'?[[-1,.37],[0,.96],[1,.37],[.81,-.48],[0,-.94],[-.81,-.48]]:
       id==='stag'?[[-.94,.68],[.94,.68],[.84,-.47],[0,-1.04],[-.84,-.47]]:
       [[-.94,.7],[.56,.885],[1,.365],[.89,-.69],[-.62,-.89],[-1,-.32]];
     const shield=(s:number,z:number):V3[]=>profile.map(([x,y])=>[x*s*knee,y*s*knee,knee*(z+.315*Math.abs(x))]);
-    const guard=id==='fox'?burnished:id==='stag'?k.ochreD:iron;
+    const guard=style==='graveking'?0x383249:id==='fox'?burnished:id==='stag'?k.ochreD:iron;
     loft(a,[shield(1.13,-.94),shield(.905,-1.185)],(c,n)=>c.z<-knee*1.012?guard:n.y>.1?burnished:0x60361e,
       {capEnd:[0,.01,-1.427*knee]});
     if (fine()) {
@@ -225,8 +239,8 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string
         tri(a,[0,.01,-1.496*knee],u,v,(_c,n)=>n.y>.3?shade(guard,1.16):guard);
       }
       const y=.008,z=-knee*1.5;
-      tri(a,[-.014,y,z],[0,y+.019,z],[.014,y,z],gold);
-      tri(a,[-.014,y,z],[.014,y,z],[0,y-.019,z],burnished);
+      tri(a,[-.014,y,z],[0,y+.019,z],[.014,y,z],gold,style==='graveking'?2:1);
+      tri(a,[-.014,y,z],[.014,y,z],[0,y-.019,z],style==='graveking'?0xff561b:burnished);
     }
   }
 }

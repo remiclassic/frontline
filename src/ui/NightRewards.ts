@@ -1,4 +1,4 @@
-import { type HollowNight, nightTrials } from '../core/HollowNight';
+import { type HollowNight, type UndeadSkin, nightTrials } from '../core/HollowNight';
 
 const signs={
   lantern:'M9 9 7 7a5 5 0 0 1 10 0l-2 2M3 10l9-5 9 5-3 11H6ZM4 10h16M7 22h10M12 12c-1 3-4 4-2 6s5 0 4-2Z',
@@ -26,16 +26,43 @@ export const dawnMark=`<svg class="hnMask" viewBox="0 0 88 82" aria-hidden="true
   <path fill="#8affdf" d="m44 12-3 9 3 5 3-5Z"/><path fill="#102533" d="M38 54h12l-6 7Z M43 29l4 6-4 3 2 6-5-7 5-2Z"/>
 </svg>`;
 
-export function nightReward(h:HollowNight,place:'brief'|'results'|'custom',earned=false){
-  const state=earned?'Newly unlocked':h.equipped?'Equipped':h.unlocked?'Unlocked':'Escape reward';
-  const text=h.equipped?'Worn over your gear on all classes.':h.unlocked?'Wear over your gear on all classes.':
-    'Survive five waves and escape through the Dawn Gate on any difficulty.';
-  return `<div class="hnReward ${earned?'earned':''}">
-    ${dawnMark}<div><span>${state} · Undead skin</span><strong>Dawnwoken</strong>
-      <small>${text}</small>${h.saved?'':'<small role="alert">Storage unavailable · Progress lasts for this visit.</small>'}</div>
-    ${h.unlocked?`<button data-act="night-skin" data-v="${place}" aria-pressed="${h.equipped}">${h.equipped?'Remove':'Equip skin'}</button>`:
-      place==='custom'?'<button data-act="night-open">Zombie Survival</button>':''}
+const horn=`<path fill="#ff7b2d" d="M2 41 18 37 7 19 31 31 15 4 44 36 26 70 7 65 17 47Z"/>
+  <path fill="#271725" stroke="#ffc35c" stroke-width="1.5" d="M44 30 22 19 12 4q-3 22 10 31L10 53l9-3-4 14 19-4 10 18Z"/>
+  <path fill="#9d2433" d="m44 37-17 1-11 10 13-4-8 14 19-8Z"/>
+  <path fill="#cc7737" d="M44 23 27 9l1 18L15 17l7 15 14 7 8-5Z"/>
+  <path fill="#ffdf81" d="M14 12q6 14 22 17L27 9l1 15Z"/>
+  <path fill="#f8d5a0" d="m44 37-19-5-2 15 5 9 6 2 2 9 3 2 1-9 1 10 3 2Z"/>
+  <path fill="#8d5545" d="m24 45 15 5-9 5-6-4Z"/>
+  <path fill="#1d101d" d="m23 35 20 8q-13 14-20-8Zm21 14-5 7 5-1Z"/>
+  <path fill="#ff4508" d="m26 39 14 5q-10 7-14-5Z"/><path fill="#fff796" d="m29 41 10 3-6 2Z"/>`;
+export const graveMark=`<svg class="hnMask" viewBox="0 0 88 82" aria-hidden="true">
+  <circle cx="44" cy="41" r="35" stroke="#ff993e" stroke-width="3" fill="#6c1823"/>
+  <circle cx="44" cy="41" r="39" stroke="#ffcd7a" stroke-dasharray="17 4 1 3" fill="none"/>
+  ${horn}<g transform="translate(88 0) scale(-1 1)">${horn}</g>
+  <path fill="#ffcc68" d="m44 0-11 23 11 16 11-16Z"/><path fill="#520e26" d="m44 6-7 17 7 11 7-11Z"/>
+  <path fill="#ff5417" d="M43 11q-1 7-4 11l5 9 5-9Z"/><path fill="#fff3a4" d="m44 17-3 6 3 5 3-5Z"/>
+</svg>`;
+
+type Place='brief'|'results'|'custom';
+function skinCard(h:HollowNight,place:Place,skin:UndeadSkin,earned=false,both=false) {
+  const royal=skin==='graveking', owned=h.owns(skin), wearing=h.skin===skin;
+  const name=royal?'Grave Sovereign':'Dawnwoken';
+  const state=wearing?'Equipped':earned?'Newly unlocked':owned?'Unlocked':'Locked';
+  const text=!owned?(royal?'Escape on Nightmare.':'Escape on any difficulty.'):
+    both?'Dawnwoken also unlocked.':royal?'Burning halo & embers':'Undead armour for all classes';
+  return `<div class="hnReward ${royal?'hnRoyal':''} ${earned?'earned':''}" data-skin="${skin}">
+    ${royal?graveMark:dawnMark}<div><span>${state} · ${royal?'Legendary':'Undead skin'}</span><strong>${name}</strong>
+      <small>${text}</small></div>
+    ${owned?`<button data-act="${royal?'night-legend':'night-skin'}" data-v="${place}" aria-label="${wearing?'Remove':'Equip'} ${name}" aria-pressed="${wearing}">${wearing?'Remove':'Equip'}</button>`:
+      place==='custom' && royal?'<button data-act="night-open">Zombie Survival</button>':''}
   </div>`;
+}
+
+export function nightReward(h:HollowNight,place:Place,earned=false,nightmare=false,legendaryEarned=false){
+  const reward=place==='results'?
+    (nightmare?skinCard(h,place,'graveking',legendaryEarned,earned):skinCard(h,place,'dawnwoken',earned)):
+    `<div class="hnRewards">${skinCard(h,place,'dawnwoken')}${skinCard(h,place,'graveking')}</div>`;
+  return reward+(h.saved?'':'<small role="alert" class="hnStorage">Storage unavailable · Progress lasts for this visit.</small>');
 }
 
 export function trialPath(powers:number){

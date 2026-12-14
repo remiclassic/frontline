@@ -44,7 +44,9 @@ Select **Zombie Survival** beside Quick Play at the Grand War Table or open [Hol
 | 3 | Hunt the crowned Bell Thief with your squad. At half health he sends the pack into a frenzy. | **Death Knell** stuns enemies within 12 m of a fallen Brute or Howler for two seconds. |
 | 4 | Spend six seconds inside the bell ring. You can dodge out and return without losing progress. | **Second Heart** turns one fatal hit per run into a recovery to 50 HP and a stun around you. |
 
-Equip Dawnwoken on the victory screen, in Zombie Survival or at **Customize → Tailor** in Warcamp. You can preview it at the Tailor before unlocking it. The skin covers your own character on all eight classes. Removing it reveals your previous outfit. The powers only work in Hollow Night and are independent of the skin.
+**Earn the legendary Grave Sovereign** by escaping on Nightmare. A first win on Nightmare earns both skins. Previous Nightmare escapes in your save already count. The Sovereign wears a horned crown and a burning halo that flares with each takedown. Embers trail behind you, and the bracers glow in first person. Reduced motion keeps the halo and bracers steady.
+
+Equip your reward on the victory screen or switch skins in Zombie Survival or at **Customize → Tailor** in Warcamp. You can preview both skins at the Tailor before unlocking them. Each covers your own character on all eight classes. Removing it reveals your previous outfit. The powers only work in Hollow Night and are independent of the skin.
 
 * **Survive five waves.** Watch the minimap and the warning arrow. Amber Runners rush the squad, violet Howlers speed up the pack if they finish their cry, and red Brutes can hit several survivors at once. Dodge out of reach when a Brute winds up.
 * **Rescue each other.** Every class can hold **F** near a downed ally. Your squad can get you back up too. Bleeding out, giving up or losing all standing survivors ends the run.

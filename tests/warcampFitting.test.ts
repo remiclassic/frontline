@@ -43,6 +43,67 @@ describe('Warcamp fitting room',()=>{
     fit.panel('tailor');fit.tick(.016);
     expect(review.helmet).toBe(game.career.data.look.helmet);
   });
+  it('previews the locked Nightmare reward without replacing an equipped Dawnwoken',()=>{
+    localStorage.setItem(hollowKey,JSON.stringify({powers:nightTrials.length,escapes:['normal'],equipped:true}));
+    const {game,fit}=fixture();
+    const panel=fit.panel('tailor');
+    expect(panel).toContain('Legendary · Locked');
+    expect(panel.match(/class="hnMask"/g)).toHaveLength(2);
+    expect(panel).toContain('data-camp="fit:skin-graveking"');
+    fit.tick(.016);
+    fit.act('right');
+    fit.tick(.016);
+    const angle=review.yaw;
+    fit.act('skin-graveking');
+    const preview=fit.panel('tailor');
+    fit.tick(.016);
+    expect(preview).toContain('Preview · Grave Sovereign');
+    expect(preview).toContain('Escape through the Dawn Gate in Zombie Survival on Nightmare.');
+    expect(preview).toContain('data-camp="modal:zombies"');
+    expect(preview).not.toContain('data-camp="fit:undead-graveking"');
+    expect(review.helmet).toBe('graveking');
+    expect(review.yaw).toBeCloseTo(angle);
+    fit.act('undead-graveking');
+    expect(game.hollow.skin).toBe('dawnwoken');
+    expect(new HollowNight().skin).toBe('dawnwoken');
+    fit.act('skin');
+    expect(fit.panel('tailor')).toContain('Equipped · Dawnwoken');
+    fit.tick(.016);
+    expect(review.helmet).toBe('dawnwoken');
+  });
+  it('equips, swaps and removes both skins after a Nightmare escape without changing the base outfit',()=>{
+    localStorage.setItem(hollowKey,JSON.stringify({powers:nightTrials.length,escapes:['nightmare'],equipped:false}));
+    const {game,fit}=fixture();
+    game.career.setLook('cape','brook');
+    const base={...game.career.data.look};
+    const unlocked=fit.panel('tailor');
+    expect(unlocked).toContain('Legendary · Unlocked');
+    expect(unlocked).toContain('data-camp="fit:undead-graveking"');
+    fit.act('undead-graveking');
+    expect(fit.panel('tailor')).toContain('Equipped · Grave Sovereign');
+    expect(new HollowNight().skin).toBe('graveking');
+    fit.act('undead');
+    expect(fit.panel('tailor')).toContain('Swap to Grave Sovereign');
+    expect(new HollowNight().skin).toBe('dawnwoken');
+    fit.act('undead-graveking');
+    fit.panel('barracks');
+    for(const cls of CLASS_IDS){
+      fit.act('class-'+cls);
+      fit.panel('barracks');fit.tick(.016);
+      expect(review.helmet).toBe('graveking');
+    }
+    fit.panel('armory');
+    fit.act('abilities');
+    fit.panel('armory');fit.tick(.016);
+    expect(review.helmet).toBe('graveking');
+    expect(fit.panel('shop')).toContain('Remove Grave Sovereign at the tailor to reveal your armour.');
+    expect(fit.panel('tailor')).toContain('Remove Grave Sovereign');
+    fit.act('undead-graveking');
+    fit.panel('tailor');fit.tick(.016);
+    expect(new HollowNight().skin).toBeNull();
+    expect(review.helmet).toBe(base.helmet);
+    expect(new Career().data.look).toEqual(base);
+  });
   it('layers the earned skin over every class without overwriting the outfit being edited underneath',()=>{
     localStorage.setItem(hollowKey,JSON.stringify({powers:nightTrials.length,escapes:['story'],equipped:false}));
     const {game,fit}=fixture();

@@ -241,8 +241,8 @@ export function zombieReport(m:Match,camp:boolean,elapsed:string,esc:(text:strin
     <div class="hnCrest">${hollowMark}</div>
     <div class="hnKicker">Hollow Night · ${esc(z.difficulty)}</div>
     <h1>${win?'Escaped':'Overrun'}</h1>
-    <p>${win?'The bell calls the living home. Your eyes still glow.':esc(m.endReason)}</p>
-    ${h?nightReward(h,'results',z.skinEarned&&!h.equipped):''}
+    <p>${z.legendaryEarned?'The dead kneel. Their crown is yours.':win?'The bell calls the living home. Your eyes still glow.':esc(m.endReason)}</p>
+    ${h?nightReward(h,'results',z.skinEarned,z.difficulty==='nightmare',z.legendaryEarned):''}
     ${z.powers?`<div class="hnLearned">${h?.saved?'Powers kept':'Powers this visit'} · ${nightTrials.slice(0,z.powers).map(t=>t.power).join(' · ')}</div>`:''}
     <div class="hnStats">
       ${stat(z.cleared+' / '+z.waves,'Waves cleared')}${stat(elapsed,'Time survived')}

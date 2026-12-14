@@ -10,15 +10,20 @@ export const nightTrials=[
   {wave:4, kind:'bell', goal:'Hold the bell for 6 s', power:'Second Heart', effect:'Survive one fatal hit per run with 50 HP.'},
 ] as const;
 
+export type UndeadSkin='dawnwoken'|'graveking';
+
 /** A single layer over the player's resolved outfit. The underlying wardrobe
  * and the equipment shared with the rest of the squad stay intact. */
-export function dawnwokenLook(look:Look):ArtisanOutfit {
-  const style='dawnwoken';
+export function undeadLook(look:Look,style:UndeadSkin):ArtisanOutfit {
   return {...look,helmet:style,uniform:style,shoulders:style,gloves:style,
     boots:style,cape:style,scarf:style,leggings:style,pack:'standard'};
 }
 
-type RecordData={powers:number; escapes:NightDifficulty[]; equipped:boolean};
+export function dawnwokenLook(look:Look){return undeadLook(look,'dawnwoken');}
+
+// Existing records have just the equipped flag. Nightmare ownership always
+// comes from the escape history, including victories before this skin shipped.
+type RecordData={powers:number; escapes:NightDifficulty[]; equipped:boolean; legendary?:boolean};
 type Store=Pick<Storage,'getItem'|'setItem'>;
 export function validHollow(value:unknown):value is RecordData {
   const v=value as RecordData;
@@ -26,7 +31,9 @@ export function validHollow(value:unknown):value is RecordData {
     Array.isArray(v.escapes) && v.escapes.length<=3 && new Set(v.escapes).size===v.escapes.length &&
     v.escapes.every(d=>d==='story'||d==='normal'||d==='nightmare') &&
     (!v.escapes.length || v.powers===nightTrials.length) &&
-    typeof v.equipped==='boolean' && (!v.equipped || v.escapes.length>0);
+    typeof v.equipped==='boolean' && (!v.equipped || v.escapes.length>0) &&
+    (v.legendary===undefined || v.legendary===false ||
+      (v.legendary===true && v.equipped && v.escapes.includes('nightmare')));
 }
 
 /** Save each trial immediately, including runs abandoned before the results
@@ -37,6 +44,8 @@ export class HollowNight {
   get powers(){return this.data.powers;}
   get unlocked(){return this.data.escapes.length>0;}
   get equipped(){return this.data.equipped;}
+  get skin():UndeadSkin|null{return !this.equipped?null:this.data.legendary?'graveking':'dawnwoken';}
+  owns(skin:UndeadSkin){return skin==='dawnwoken'?this.unlocked:skin==='graveking'&&this.escaped('nightmare');}
   escaped(level:NightDifficulty){return this.data.escapes.includes(level);}
 
   constructor(private store?:Store) {
@@ -59,7 +68,10 @@ export class HollowNight {
         if(validHollow(other)){
           this.data.powers=Math.max(this.powers,other.powers);
           for(const level of other.escapes)if(!this.escaped(level))this.data.escapes.push(level);
-          if(!changingOutfit && this.saved)this.data.equipped=other.equipped;
+          if(!changingOutfit && this.saved){
+            this.data.equipped=other.equipped;
+            this.data.legendary=other.legendary;
+          }
         }
       }
       const raw=JSON.stringify(this.data);
@@ -68,9 +80,10 @@ export class HollowNight {
     } catch { this.saved=false; }
   }
 
-  toggle() {
-    if(!this.unlocked)return false;
-    this.data.equipped=!this.equipped;
+  toggle(skin:UndeadSkin='dawnwoken') {
+    if(!this.owns(skin))return false;
+    this.data.equipped=this.skin!==skin;
+    this.data.legendary=this.equipped && skin==='graveking';
     this.save(true);
     return true;
   }
@@ -90,6 +103,7 @@ export class HollowNight {
         n.cleared!==n.waves || n.completed!==nightTrials.length || m.player.state!=='alive')return;
       if(!this.escaped(n.difficulty)){
         n.skinEarned=!this.unlocked;
+        n.legendaryEarned=n.difficulty==='nightmare';
         this.data.escapes.push(n.difficulty);
       }
       this.save();

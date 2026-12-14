@@ -19,11 +19,11 @@ export class NightBrief {
 
   act(g:Game,act:string,value?:string) {
     if (act==='night-open') g.ui.openModal('zombies');
-    if (act==='night-skin' && g.hollow.toggle()) {
+    if ((act==='night-skin'||act==='night-legend') && g.hollow.toggle(act==='night-legend'?'graveking':'dawnwoken')) {
       g.audio.award();
       if(value==='results' && g.match?.zombies)g.ui.zombieResults(g,g.match);
       else g.ui.openModal(value==='custom'?'custom':'zombies');
-      document.querySelector<HTMLElement>(`[data-act="night-skin"][data-v="${value}"]`)?.focus({preventScroll:true});
+      document.querySelector<HTMLElement>(`[data-act="${act}"][data-v="${value}"]`)?.focus({preventScroll:true});
     }
     if (act==='night-play') g.startZombies(this.difficulty);
     if (act==='night-level' && (value==='story'||value==='normal'||value==='nightmare')) {

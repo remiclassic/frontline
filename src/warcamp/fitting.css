@@ -48,21 +48,35 @@
 }
 /* Measure the wardrobe itself since the preview can move above it. */
 .wc-wardrobe,.wc-tailor-links{container-type:inline-size}
-.wc-dawnwoken{
-  display:flex;align-items:center;gap:.52em;flex-wrap:wrap;
-  margin-bottom:.76em;padding:.6em .72em;border-radius:.54em;border:1px solid #70b8a77d;
+.wc-undead{
+  --aura:#6bf9b961;--caption:#d0e6de;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.42em .62em;
+  margin-bottom:.5em;padding:.48em .62em;border-radius:.54em;border:1px solid #70b8a77d;
   background:radial-gradient(circle at 9% 15%,#28615370,transparent 50%),linear-gradient(130deg,#112128,#0b161c);
   color:#b5fada
 }
-.wc-dawnwoken>div{display:flex;flex:auto;align-items:center;gap:.62em}
-.wc-dawnwoken b{font:bold 1.22em var(--royal-heading)}
-.wc-dawnwoken .hnMask{width:2.7em;height:2.7em;filter:drop-shadow(0 0 .35em #6bf9b961)}
-#warcamp .wc-dawnwoken small{color:#d0e6de;margin:0;line-height:1.4}
-#warcamp .wc-dawnwoken>small{flex-basis:100%}
-#warcamp .wc-dawnwoken button{min-height:2.85em;color:var(--royal-text)}
-@container(max-width:23em){
-  .wc-dawnwoken>div{flex-basis:100%}
-  .wc-dawnwoken button{flex:1}
+.wc-undead[data-skin=graveking]{
+  --aura:#ff762699;--caption:#ffd1ab;
+  background:radial-gradient(circle at 9% 15%,#a842196b,transparent 48%),linear-gradient(130deg,#35121b,#170f19);
+  color:#ffdf8f;border-color:#d7904ca3
+}
+.wc-undead[data-preview=true]{border-color:currentColor;box-shadow:inset .22em 0 currentColor,inset 0 0 .8em var(--aura)}
+.wc-undead>div{display:flex;align-items:center;gap:.5em}
+.wc-undead b{font:bold 1.22em/1.05 var(--royal-heading)}
+.wc-undead .hnMask{flex:none;width:2.7em;height:2.7em;filter:drop-shadow(0 0 .35em var(--aura))}
+#warcamp .wc-undead small{color:var(--caption);margin:0;line-height:1.35}
+.wc-undead>small{grid-column:1/-1;text-wrap:pretty}
+#warcamp .wc-undead button{min-height:max(44px,2.85em);color:var(--royal-text)}
+@container(max-width:25em){
+  .wc-undead{padding:.38em .45em;column-gap:.32em}
+  .wc-undead>div{gap:.32em}
+  .wc-undead b{font-size:1.08em}
+  .wc-undead .hnMask{width:2.1em;height:2.1em}
+  #warcamp .wc-undead button{font-size:.94em;padding:.48em .39em}
+}
+@container(max-width:19em){
+  .wc-undead:has(button+button){grid-template-columns:1fr}
+  .wc-undead button{flex:1}
 }
 .wc-garments,.wc-styles,.wc-tailor-links{display:grid;gap:.46em}
 .wc-garments{grid-template-columns:repeat(5,minmax(0,1fr))}

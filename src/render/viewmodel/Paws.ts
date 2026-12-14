@@ -4,15 +4,18 @@ import { loft, ring, shade, tri, type V3 } from '../creatures/Sculpt';
 import type { CharacterId } from '../creatures/Fox';
 import { closed, metres, wardrobe } from './Tailoring';
 import type { Grip } from './Poses';
+import type { UndeadSkin } from '../../core/HollowNight';
+import { grave } from './GraveBracer';
 
 type Path = V3[];
 const across = new T.Vector3(0,1,0), along = new T.Vector3(0,0,1);
 
 // Parallel cross-sections perpendicular to each joint's bisecting tangent.
 // Fixed topology lets the GPU interpolate the authored finger poses.
-function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip:number, heavy:boolean, undead:boolean) {
+function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip:number, heavy:boolean, undead?:UndeadSkin) {
   const points=path.map(p=>new T.Vector3(...p));
-  const radii=[1.1,1.09,.96,.94,1,.97,1.01,.94,.67];
+  const gilded=undead==='graveking';
+  const radii=gilded?[1.1,1.04,.91,1.04,.92,1.05,.9,.95,.61]:[1.1,1.09,.96,.94,1,.97,1.01,.94,.67];
   const sections=points.map((p,i)=>{
     const t=new T.Vector3().subVectors(points[Math.min(i+1,8)],points[Math.max(i-1,0)]).normalize();
     const v=new T.Vector3().crossVectors(t,axis).normalize();
@@ -22,7 +25,8 @@ function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip
       return p.clone().addScaledVector(u,Math.cos(angle)*radius).addScaledVector(v,Math.sin(angle)*radius*1.09).toArray() as V3;
     });
   });
-  const palette=undead?[hide,0x9aafa5,0x2e7a75,0xd8d9bc,0x73ffdd,0xb9cbb5,0x619993,tip]:
+  const palette=gilded?[hide,grave.gold,grave.fire,grave.light,grave.fire,grave.gold,grave.bronze,tip]:
+    undead?[hide,0x9aafa5,0x2e7a75,0xd8d9bc,0x73ffdd,0xb9cbb5,0x619993,tip]:
     [shade(hide,1.11),hide,shade(hide,.63),heavy?shade(hide,1.13):hide,shade(hide,.66),shade(hide,1.1),shade(tip,.78),tip];
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){
     const k=(j+1)%8,p=sections[i],q=sections[i+1],c=palette[i];
@@ -40,7 +44,7 @@ function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip
   const u=new T.Vector3().crossVectors(v,t);
   const band=(f:number,scale:number)=>sections[6].map(p=>new T.Vector3(...p)
     .sub(points[6]).multiplyScalar(scale).add(points[6]).addScaledVector(t,r*f).toArray() as V3);
-  loft(a,[band(-.25,1.03),band(-.12,1.08),band(.075,1.07),band(.12,.98)],shade(hide,.78));
+  loft(a,[band(-.25,1.03),band(-.12,1.08),band(.075,1.07),band(.12,.98)],gilded?grave.iron:shade(hide,.78));
   const center=points[7].clone().lerp(points[8],.39);
   const nail=(h:number,scale:number)=>Array.from({length:8},(_,i)=>{
     const rad=(i+.5)*Math.PI/4;
@@ -48,18 +52,19 @@ function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip
       .addScaledVector(t,Math.cos(rad)*scale*r*.59).toArray() as V3;
   });
   loft(a,[nail(.68,1),nail(.99,1),nail(1.04,.86)],shade(tip,.65),{capEnd:false});
-  loft(a,[nail(1.04,.86),nail(1.07,.74)],shade(tip,1.1),{capEnd:true});
+  loft(a,[nail(1.04,.86),nail(1.07,.74)],gilded?grave.fire:shade(tip,1.1),{capEnd:true});
 }
 
 export interface Paw {
   geometry:T.BufferGeometry; wrist:T.Vector3; restWrist:T.Vector3;
   joints:T.Vector3[]; openJoints:T.Vector3[]; targets:T.Vector3[][];
 }
-export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw,undead=false):Paw {
-  const w=wardrobe[id],hide=leather??w.hide,size=w.paw, heavy=size>1.02;
+export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw,undead?:UndeadSkin):Paw {
+  const gilded=undead==='graveking';
+  const w=wardrobe[id],hide=leather??(gilded?grave.leather:w.hide),size=w.paw, heavy=size>1.02;
   const upright=grip==='wrap'||grip==='small'||grip==='cup';
   const cup=grip==='cup',small=grip==='small',brace=grip==='brace';
-  const tip=undead?0x94ffdd:id==='owl'?w.lining:id==='badger'?0xbf6d3e:id==='rabbit'?0xd19273:w.fur;
+  const tip=gilded?grave.light:undead?0x94ffdd:id==='owl'?w.lining:id==='badger'?0xbf6d3e:id==='rabbit'?0xd19273:w.fur;
   const wrist:V3=upright?[-4,-17,cup?78:73]:[26,-29,77];
   const palm=new GeoAcc(), dark=shade(hide,.64), raised=shade(hide,1.12);
   const section=(x:number,y:number,z:number,rx:number,ry:number)=>ring('z',[x,y,z],rx*size,ry*size,10);
@@ -81,12 +86,23 @@ export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw,undead
       tri(palm,p,q,top,color);
       for(let j=0;j<3;j++){
         const k=j/3+.04;
-        loft(palm,[ring('z',sub(k,1),.68,1,4),ring('z',sub(k+.17,1),.68,1,4)],shade(hide,1.32),closed);
+        loft(palm,[ring('z',sub(k,1),.68,1,4),ring('z',sub(k+.17,1),.68,1,4)],gilded?grave.bronze:shade(hide,1.32),closed);
       }
     }
   };
-  panel(1,heavy?raised:hide);
-  if(heavy||id==='fox'||id==='otter'){
+  panel(1,gilded?grave.iron:heavy?raised:hide);
+  if(gilded){
+    // Four gold ribs fan over the back of the paw into the knuckle plate.
+    // They have identical topology on vertical and horizontal grips.
+    for(const y of [-21,-7,7,21]){
+      const rib=(x:number,f:number,z:number,r:number)=>ring('z',[x*size,y*f*size+3,z],r,r,5);
+      loft(palm,[rib(32,1,upright?-5:-20,4),rib(40,.85,3,5),rib(42,.64,13,3),
+        rib(38,.48,28,4)],(_,n)=>n.x>.7?grave.light:grave.gold,closed);
+    }
+    const seal=(x:number,r:number)=>ring('x',[x*size,4,13],r*size,r*1.35,4);
+    loft(palm,[seal(37,13),seal(46,11)],grave.bronze,{capEnd:true});
+    loft(palm,[seal(46,9),seal(48,7)],grave.fire,{capEnd:[51*size,4,13]});
+  }else if(heavy||id==='fox'||id==='otter'){
     loft(palm,[ring('x',[37*size,6,7],11,16,4),ring('x',[43*size,6,7],9,14,4)],undead?tip:w.metal,{capEnd:[48*size,6,7]});
   }
   const a=new GeoAcc(), b=new GeoAcc(), releasing=new GeoAcc();

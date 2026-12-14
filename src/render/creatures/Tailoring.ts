@@ -6,6 +6,7 @@ import { cosmetic, type Look } from '../../core/Career';
 import { regaliaId, REGALIA } from '../../core/Regalia';
 import { artisanChest, artisanCollar, artisanShoulder, benchCoat } from './ArtisanArmor';
 import { ashFur, boneMantle, bonePlate, mantleMark } from './Dawnwoken';
+import { crest as crownMark, porcelain, reliquary, wing } from './GraveSovereign';
 import { fine, loft, quad, ring, shade, transformSince, tri, type V3 } from './Sculpt';
 
 /** Spine-space tailoring. Radii (waist / lower ribs / chest / shoulder) and front-to-back
@@ -243,12 +244,13 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
     if(id!=='stag') loft(a,[fold(.27,.098),fold(.61,.022)],shade(base,1.037));
   }
   const royal=regaliaId(look?.shoulders);
-  const trim=look?.shoulders==='dawnwoken'?0x86e2cd:royal?REGALIA[royal].dyes[2]:undefined;
+  const trim=look?.shoulders==='graveking'?0xe4ad57:look?.shoulders==='dawnwoken'?0x86e2cd:royal?REGALIA[royal].dyes[2]:undefined;
   const plated = !!plate||id==='fox'||id==='badger'||id==='stag'||id==='beaver';
   if (plated) for (const s of [-1,1]) {
     const heavy = id==='badger'||id==='beaver';
     const outer = id==='badger'?.399:heavy?.389:id==='rabbit'||id==='squirrel'?.321:.355;
-    if(look?.shoulders==='dawnwoken')boneMantle(a,s,outer);
+    if(look?.shoulders==='graveking')wing(a,s,outer);
+    else if(look?.shoulders==='dawnwoken')boneMantle(a,s,outer);
     else artisanShoulder(a,look?.shoulders,s,outer);
     const metal = plate??(id==='badger'?0x91713a:id==='beaver'?0x8c4221:id==='fox'?0x84302c:k.crimson);
     // Nested lames form a closed arch over the shoulder socket.
@@ -284,7 +286,7 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
       }
     }
   }
-  if(id==='owl'&&look?.uniform!=='dawnwoken'&&!regaliaId(look?.uniform)&&!benchCoat(look?.uniform)) {
+  if(id==='owl'&&look?.uniform!=='dawnwoken'&&look?.uniform!=='graveking'&&!regaliaId(look?.uniform)&&!benchCoat(look?.uniform)) {
     // Cream and chestnut flight feathers shingle outward from the front of the yoke.
     for(const s of [-1,1])for(let i=0;i<5;i+=fine()?1:2){
       const x=.04+i*.043, z=-.186+.084*(i/4)**2;
@@ -514,9 +516,10 @@ function loadout(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, style: s
 }
 
 export function tailor(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FOX, side: Culture, style: string,look?:Look|null) {
-  const p=cuts[id], undead=look?.uniform==='dawnwoken';
-  coat(a,id,k,undead?ashFur:fur,p,look?cosmetic('uniform',look.uniform).colors?.[0]:undefined);
-  if(undead)bonePlate(a,p.width[2],p.depth[2]);
+  const p=cuts[id], sovereign=look?.uniform==='graveking', undead=sovereign||look?.uniform==='dawnwoken';
+  coat(a,id,k,sovereign?porcelain:undead?ashFur:fur,p,look?cosmetic('uniform',look.uniform).colors?.[0]:undefined);
+  if(sovereign)reliquary(a,p.width[2],p.depth[2]);
+  else if(undead)bonePlate(a,p.width[2],p.depth[2]);
   else artisanChest(a,look?.uniform,p.width[2],p.depth[2]);
   shoulders(a,id,k,p,side,look);
   const belt=a.vertexCount;
@@ -533,22 +536,29 @@ export const trainRows=(id:CharacterId)=>fine()?(id==='fox'||id==='stag'||id==='
 /** The shoulder yoke overlaps the train. Each span of the train starts and
  * ends on the same cross-section as its neighbour so it can bend in the rig. */
 export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, length: number, dye?: number[], style?:string) {
-  const [half,sweep,curve]=cuts[id].cape;
+  const sovereign=style==='graveking';
+  const [width,splay,curve]=cuts[id].cape;
+  const half=sovereign?Math.max(.14,width):width, sweep=sovereign?Math.max(.106,splay):splay;
   const cloak=id==='owl', royal=id==='fox'||id==='stag', lower=panel>0;
   const base=dye?.[0]??(id==='rabbit'?oxblood:id==='badger'?0x595034:id==='beaver'?k.leather:k.crimson);
   const lining=dye?.[1]??(id==='rabbit'?0x622326:id==='badger'?0x3e3827:id==='beaver'?k.leatherD:k.crimsonD);
   const trim=dye?.[2]??(id==='owl'?0xc1a55d:royal||id==='squirrel'?k.goldD:shade(base,1.2));
-  const undead=style==='dawnwoken', cols=fine()?7:5;
-  const rows=lower?trainRows(id):fine()?2:1;
+  const undead=style==='dawnwoken', cols=sovereign?(fine()?13:9):fine()?7:5;
+  const rows=lower?trainRows(id):sovereign?4:fine()?2:1;
   const start=lower?panel-1:0, end=lower?panel:rows;
+  const mid=(cols-1)/2, split=sovereign&&lower;
   const hem = (j:number, r:number, side:number):V3=>{
-    const u=j/(cols-1)*2-1, v=r/rows, level=lower?1+v:v;
+    // Pinch three vertices to one at the fork. Below that point two
+    // separate, bound streamers follow the existing cloth simulation.
+    const fork=split&&r>0&&Math.abs(j-mid)===1;
+    const u=fork?(j-mid)*.17*(r-1)/(rows-1):j/mid-1, v=r/rows, level=lower?1+v:v;
     const edge=lower&&r===rows;
     const tuck=lower&&!r?.04:0;
     const width=half+(lower?sweep*(.42+v*.58):sweep*v*.42);
     const drift=cloak?0:lower?v*(id==='fox'?.018:royal?.106:.041):v*.03;
     const x=width*u+drift;
-    const hemline = !edge ? 0 : undead?(j%2?.13:-.041)*length+.026*u
+    const hemline = !edge ? 0 : sovereign?length*((j%2?-.072:.082)+.035*Math.abs(u))
+      : undead?(j%2?.13:-.041)*length+.026*u
       : cloak?.068*(u*u)+(j%2?-.036:0)
       : (.031*Math.sin(4*u-.9)-u*(royal?.069:.038))*Math.min(1,length*1.4);
     const y=-v*(lower?capeDrop(id,length):.4)+hemline+tuck;
@@ -566,27 +576,43 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
   };
   const out=(j:number,r:number)=>hem(j,r,1), inn=(j:number,r:number)=>hem(j,r,-1);
   if(undead&&!lower&&fine())mantleMark(a,out,cols);
+  if(sovereign&&!lower)crownMark(a,out,cols);
   // Cut the gold bands into the face. A raised decal can disappear inside
   // a twisting quad as its two triangles change inclination.
-  const artisan=undead||style==='made-rowancape'||style==='made-duskcape'||style==='made-chaincloak';
-  const c=cols-1, braid=fine()&&(royal||cloak||artisan);
+  const artisan=undead||sovereign||style==='made-rowancape'||style==='made-duskcape'||style==='made-chaincloak';
+  const c=cols-1, braid=sovereign||fine()&&(royal||cloak||artisan);
   const inset=(p:V3,q:V3,t:number):V3=>[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])];
-  const face=(j:number,r:number)=>braid&&j===c?inset(out(c,r),out(c-1,r),.17):out(j,r);
-  const field=(j:number,r:number)=>fine()&&lower&&r===rows?inset(face(j,r),face(j,r-1),.088):face(j,r);
+  const face=(j:number,r:number)=>sovereign&&j===0?inset(out(0,r),out(1,r),.17)
+    :braid&&j===c?inset(out(c,r),out(c-1,r),.17):out(j,r);
+  const field=(j:number,r:number)=>(fine()||sovereign)&&lower&&r===rows
+    ?inset(face(j,r),face(j,r-1),sovereign?.131:.088):face(j,r);
   for (let r=start;r<end;r++) for(let j=0;j<cols-1;j++) {
+    if(split&&r>0&&(j===mid-1||j===mid))continue;
     const u=(j+.5)/(cols-1)*2-1;
     const border=artisan&&(j===0||j===cols-2);
     const tone = border?shade(lining,1.08):shade(base,.972+.027*Math.cos(u*5.3+.6));
-    quad(a,field(j,r),field(j,r+1),field(j+1,r+1),field(j+1,r),tone);
+    if(split&&r===rows-1){
+      const flame=(k:number)=>inset(field(k,r),field(k,r+1),k%2?.48:.907);
+      quad(a,field(j,r),flame(j),flame(j+1),field(j+1,r),tone);
+      quad(a,flame(j),field(j,r+1),field(j+1,r+1),flame(j+1),0xcd321e);
+    }else quad(a,field(j,r),field(j,r+1),field(j+1,r+1),field(j+1,r),tone);
     quad(a,inn(j,r),inn(j+1,r),inn(j+1,r+1),inn(j,r+1),lining);
   }
   for(let r=start;r<end;r++){
     quad(a,out(0,r),inn(0,r),inn(0,r+1),out(0,r+1),lining);
     quad(a,out(c,r),out(c,r+1),inn(c,r+1),inn(c,r),trim);
     if(braid)quad(a,face(c,r),face(c,r+1),out(c,r+1),out(c,r),trim);
+    if(sovereign){
+      quad(a,out(0,r),out(0,r+1),face(0,r+1),face(0,r),trim);
+      if(split&&r>0)for(const s of [-1,1]){
+        const j=mid+s, u=s>0?r:r+1, v=s>0?r+1:r;
+        quad(a,out(j,u),inn(j,u),inn(j,v),out(j,v),trim);
+      }
+    }
   }
   if(lower && end===rows) for(let j=0;j<cols-1;j++){
+    if(split&&(j===mid-1||j===mid))continue;
     quad(a,out(j,rows),inn(j,rows),inn(j+1,rows),out(j+1,rows),lining);
-    if(fine())quad(a,field(j,rows),face(j,rows),face(j+1,rows),field(j+1,rows),trim);
+    if(fine()||sovereign)quad(a,field(j,rows),face(j,rows),face(j+1,rows),field(j+1,rows),trim);
   }
 }
