@@ -4,7 +4,7 @@ import { loft, quad, ring, shade, tri, type V3 } from '../render/creatures/Sculp
 import { type Frame } from '../world/CampDetails';
 import { MAT_WOOD } from '../world/Colliders';
 import { type GeoAcc, UNIT } from '../world/Geo';
-import { site } from './Places';
+import { BUILDING_OFFSET, site } from './Places';
 import type { Workshop } from './Settlement';
 
 const sides=[-1,1];
@@ -169,6 +169,14 @@ function stall(w:Workshop,x:number,z:number,yaw:number,tailor:boolean) {
 
 function storefront(w:Workshop,id:string,h:number,rise:number) {
   const p=site(id),f=w.frame(p.x,p.z,p.yaw),a=w.acc(p.x,p.z);
+  // The rear corners frame the two side gates. Cap the open eaves and
+  // light the street side without putting posts in the walking lane.
+  const rear=-BUILDING_OFFSET.lodge-4;
+  const gateSide=id==='barracks'||id==='hall'?1:-1;
+  f.box(0,h-.28,rear-.4,10.12,.32,1.08,timber,false);
+  f.box(0,.14,rear,9.72,.26,.36,0x9d8c74,false);
+  f.box(0,1.43,rear-.13,9.7,.155,.14,timber,false);
+  f.hang?.(gateSide*3.95,h-.28,rear-.69,h-2.94);
   for(const side of sides) {
     const u=side*1.873;
     const b=(x:number,y:number,z:number,dx:number,dy:number,dz:number,c:number|THREE.Color)=>f.box(x,y,z,dx,dy,dz,c,false);
@@ -192,7 +200,9 @@ function storefront(w:Workshop,id:string,h:number,rise:number) {
       a.prim(UNIT.ico,...point(f,x,1.182,-.74),.358,.215,.396,k<.47?0x758434:0x51692d);
       a.prim(UNIT.ico,...point(f,x,1.261,-.597),.147,.131,.161,k<.58?0xc82a2a:0xffbb42);
     }
-    for(const y of [.142,1.43,3.331])b(4.969*side,y,-5.29,.242,.155,8.133,timber);
+    for(const y of [.142,1.43,3.331])b(4.969*side,y,-BUILDING_OFFSET.lodge,.242,.155,8.133,timber);
+    for(const x of [4.8,2.4])b(side*x,0,rear-.11,.26,h,.31,timber);
+    f.beam(side*4.8,h-1.54,side*3.34,h-.21,rear-.16,.18,oak);
     for(let i=0;i<9;i++){
       b(4.94*side,-.112,-9.03+i*.928,.475,.514,.899,i%3?0x9d8c74:0xbd9d7a);
     }
@@ -206,11 +216,16 @@ function storefront(w:Workshop,id:string,h:number,rise:number) {
   }
 }
 
+// Keep the awning posts south of the walk up to the two market counters.
+export const stalls=[
+  {x:11.56,z:22.958,yaw:-.578,tailor:false},
+  {x:-10.988,z:23.398,yaw:.669,tailor:true},
+];
+
 export function shops(w:Workshop) {
   cart(w,10.28,14.21,.396);
   cart(w,-11.706,11.576,-.212);
-  stall(w,11.56,21.458,-.578,false);
-  stall(w,-10.988,21.898,.669,true);
+  for(const {x,z,yaw,tailor} of stalls)stall(w,x,z,yaw,tailor);
   storefront(w,'barracks',4.562,2.44);
   storefront(w,'tavern',4.15,3.39);
   storefront(w,'hall',5.421,4.116);

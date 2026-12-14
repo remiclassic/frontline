@@ -1,5 +1,5 @@
 import { CAMP_MAP } from './Settlement';
-import { PLACES, type Place } from './Places';
+import { BUILDING_OFFSET, PLACES, site, type Place } from './Places';
 import './campMap.css';
 
 // Ground coordinates double as SVG units. Keep the courtyard at a constant
@@ -12,6 +12,11 @@ export function mapPosition(x:number,z:number) {
 const roads=CAMP_MAP.roads.map(road=>'M'+road.map(p=>p.join(' ')).join('L')).join('');
 const stamp=(id:string,x:number,z:number,scale=1,rotation=0)=>
   `<use href="#wc-${id}" transform="translate(${x} ${z}) rotate(${rotation}) scale(${scale})"/>`;
+
+function building(id:string,scale:number,offset=BUILDING_OFFSET.lodge) {
+  const {x,z,yaw}=site(id);
+  return stamp('house',x-offset*Math.sin(yaw),z-offset*Math.cos(yaw),scale,-yaw*180/Math.PI);
+}
 
 const landscape=`<defs>
   <radialGradient id="wc-meadow">
@@ -66,24 +71,26 @@ const landscape=`<defs>
   <path d="M0 37V-22" stroke="#efd198" stroke-width="4.6"/>
   <path d="M0-21V-10" stroke="#dbc18e" stroke-width="7.8" stroke-linecap="butt"/>
   <path d="M0-21V-10" stroke="#987251" stroke-width="7.8" stroke-dasharray=".35 .48" stroke-linecap="butt"/>
-  <circle cx="-8" cy="1" r="4.6" stroke="#e5bf80" stroke-width="2"/>
+  <circle cx="-8" cy="0" r="4.6" stroke="#e5bf80" stroke-width="2"/>
   <use href="#wc-wall" stroke="#443b2d" stroke-width="2.4"/>
   <use href="#wc-wall" stroke="#d1b37e" stroke-width="1.6"/>
   <use href="#wc-wall" stroke="#836448" stroke-width="1" stroke-dasharray=".8 .7"/>
 </g>
 ${[-1,1].map(side=>`<g transform="scale(${side} 1)">
-  ${stamp('house',22,-6,1.15,90)}${stamp('house',22,10,1.26,68)}
-  ${stamp('house',17.3,20,.85,76)}
-  ${stamp('house',14,-25,.93)}${stamp('house',8,-31,1.36)}
+  ${stamp('house',8,-31,1.36)}
   ${stamp('turret',18,-33,1.28)}${stamp('turret',7,34,1.17)}
   ${stamp('fir',26,25,1.53)}${stamp('fir',22,27,1.15)}${stamp('fir',25,29,1.2)}
   ${stamp('fir',10,15)}${stamp('fir',8,16,.74)}
   ${stamp('fir',26,-23,1.3)}${stamp('fir',23,-25)}
-  ${stamp('fir',9,-6,1.24)}${stamp('fir',12,-8,.88)}
+  ${stamp('fir',11.7,-10.4,.88)}
 </g>`).join('')}
+${building('armory',1.15)}${building('hall',1.15)}${building('lodge',.87)}
+${building('barracks',1.15)}${building('tavern',1.15)}
+${building('tailor',.85,BUILDING_OFFSET.stalls)}${building('market',.85,BUILDING_OFFSET.stalls)}
+${building('infirmary',.93,BUILDING_OFFSET.tent)}${building('workshop',.93)}
 ${stamp('house',0,-29,1.94)}${stamp('turret',-7,-26)}${stamp('turret',7,-26)}
-${stamp('turret',0,-33,1.4)}${stamp('house',22,-15,1.1)}
-${stamp('house',38,13,1.63)}${stamp('house',6,2,.58)}
+${stamp('turret',0,-33,1.4)}
+${stamp('house',38,13,1.63)}${building('board',.47,BUILDING_OFFSET.board)}
 <g stroke="#493329" stroke-width=".38">
   <rect x="32.4" y="-31.1" width="14" height="11.7" rx=".66" fill="#796451"/>
   <path d="M41-30V-20M45-30V-20" stroke="#e9b755" stroke-width=".7"/>

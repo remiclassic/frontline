@@ -48,6 +48,48 @@ test('arrival, vendor positions and travel anchors have clearance and a walking 
   }
 });
 
+test('both palisade openings stay clear across the full road through the shop rows',()=>{
+  const {col}=camp();
+  // A route around the buildings or a gap wide enough for one player would
+  // still pass the reachability test. Keep six metres clear at each gate.
+  for(const side of [-1,1])for(let d=14;d<=33;d+=.25)for(let z=-2.5;z<=3.5;z+=.25){
+    const x=side*d;
+    if(col.resolveCircle({x,z},.39,4,1.76,.4))throw Error(`Blocked gate approach at ${x}, ${z}`);
+  }
+});
+
+test('shop roads end at the doors and leave the approach and centre aisle open',()=>{
+  const {col}=camp();
+  const ends=CAMP_MAP.roads.flatMap(road=>[road[0],road[road.length-1]]);
+  for(const id of ['armory','barracks','hall','tavern','tailor','market','lodge','workshop','infirmary']){
+    const p=site(id);
+    expect(ends,p.name).toContainEqual([p.x,p.z]);
+    for(let d=-4;d<=3;d+=.25){
+      const x=p.x-d*Math.sin(p.yaw), z=p.z-d*Math.cos(p.yaw);
+      expect(col.resolveCircle({x,z},.39,4,1.76,.4),p.name).toBe(false);
+    }
+  }
+});
+
+test('the marked roads can be followed directly, including the stair and bridge',()=>{
+  const {terrain,col}=camp();
+  for(const road of CAMP_MAP.roads){
+    let y=terrain.heightAt(road[0][0],road[0][1]);
+    for(let i=1;i<road.length;i++){
+      const [ax,az]=road[i-1], [bx,bz]=road[i];
+      const steps=Math.ceil(Math.hypot(bx-ax,bz-az)*5);
+      for(let j=0;j<=steps;j++){
+        const x=ax+(bx-ax)*j/steps, z=az+(bz-az)*j/steps;
+        const floor=Math.max(terrain.heightAt(x,z),col.groundTop(x,z,y));
+        if(Math.abs(floor-y)>.4 || col.resolveCircle({x,z},.39,floor,1.76,.4)){
+          throw Error(`Obstructed road at ${x}, ${z}`);
+        }
+        y=floor;
+      }
+    }
+  }
+});
+
 test('walk and sprint up the royal stair, visit the table and descend without jumping',()=>{
   const {terrain,col}=camp();
   const game={

@@ -63,19 +63,19 @@ export class Homecoming {
       // The stalls, twin lodges and lamp posts support successive arches.
       festoon(0,19,0,33,2,3.3);
       festoon(0,9.5,0,20.44,2,3.35);
-      festoon(0,-6,0,38,2,4.3);
+      festoon(0,site('hall').z,0,38,2,4.3);
     }
     // One trophy on the gold rail above the Hall for each first victory,
     // with a jewel for every personal story brought to a close.
     const gems=d.members.filter(s=>s.completed).length;
     const rail=Math.max(Math.min(7,d.wins),gems);
     if(rail){
-      const x=17.64,y=this.g.terrain.heightAt(x,-6)+3.62;
-      a.box(x,y,-6,.2,.153,6.4,0x68341e);
-      a.box(x-.101,y,-6,.036,.055,6.4,gold);
-      for(const z of [-8.6,-3.4])a.box(x+.34,y-.046,z,.76,.144,.124,0x754732);
+      const hall=site('hall'), x=hall.x+.64,y=this.g.terrain.heightAt(x,hall.z)+3.62;
+      a.box(x,y,hall.z,.2,.153,6.4,0x68341e);
+      a.box(x-.101,y,hall.z,.036,.055,6.4,gold);
+      for(const z of [hall.z-2.6,hall.z+2.6])a.box(x+.34,y-.046,z,.76,.144,.124,0x754732);
       for(let j=0;j<rail;j++){
-        const z=-6+(j-(rail-1)*.5)*.81;
+        const z=hall.z+(j-(rail-1)*.5)*.81;
         a.prim(UNIT.cyl,x,y+.22,z,.097,.36,.097,gold);
         a.prim(UNIT.cone,x,y+.44,z,.466,.42,.466,gold,Math.PI);
         a.prim(UNIT.cyl,x,y+.65,z,.482,.073,.482,cream);

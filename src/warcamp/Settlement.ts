@@ -12,12 +12,18 @@ import { type ColliderWorld, MAT_WOOD } from '../world/Colliders';
 import { CULTURE } from '../render/creatures/Culture';
 import { shade, quad, type V3 } from '../render/creatures/Sculpt';
 import { hash2 } from '../core/math';
-import { site, type Place } from './Places';
+import { BUILDING_OFFSET, site, type Place } from './Places';
 import { avenue } from './Avenue';
 import { citadel } from './Citadel';
 import { huntingLodge } from './HuntingLodge';
 import { foundry } from './Foundry';
 import { GATHER_SITES } from './GatherSites';
+
+// Dirt tracks and the survey map terminate at the same walk-up points.
+function approach(id:string) {
+  const {x,z}=site(id);
+  return [x,z];
+}
 
 /** Deliberately outside the playable map registry. Battle HQ anchors are off
  * stage so the battlefield's attendant crews don't occupy the social plaza. */
@@ -37,15 +43,23 @@ export const CAMP_MAP: MapDef = {
   objectives: [{ id:'A', name:'Footbridge', x:116, z:-40, r:7, site:'bridge' }],
   modes: [], fields: [], props: [], trenches: [], vehicles: [],
   roads: [
-    [[-45,137],[-12,97],[5,64],[0,43],[0,23],[0,0],[0,-25]],
-    [[-72,10],[-51,5],[-34,1],[0,1],[29,1],[43,-6]],
-    [[-22,8],[0,7],[22,8]], [[-22,-6],[0,-5],[22,-6]],
-    [[-15,19],[0,18],[15,19]], [[-15,-23],[-9,-13],[0,-11],[10,-13],[15,-23]],
-    [[-42,-8],[-42,2],[-32,19],[-27,41],[-49,67],[-95,83],[-131,72]],
-    [[-111,-107],[-85,-78],[-36,-58],[-23,-37],[-25,-16],[-32,1]],
-    [[31,1],[32,-13],[31.3,-31],[32,-37.4],[49,-37.4],[52,-41],[87,-40],[109,-40],[135,-40],[147,-69]],
-    [[32,-13],[39,-15],[43,-7]],
-    [[87,-40],[95,-5],[93,29],[65,45],[26,43],[1,43]],
+    [[-45,137],[-12,97],[5,64],[0,43],[0,23],[0,0],approach('command')],
+    // Keep the side gates straight through the shop rows. Skirt the hearth
+    // on its southern rim, clear of the four benches.
+    [[-72,10],[-51,5],[-34,1],[-14,1],[-12.4,4.4],[-8,5.3],[-3.6,4.4],[0,1],[31,1],approach('motor')],
+    [approach('barracks'),[-12,7.6],[0,7.4],[12,7.6],approach('tavern')],
+    [approach('armory'),[-15,-8],[0,-7],[15,-8],approach('hall')],
+    [approach('tailor'),[0,18],approach('market')],
+    // Side lanes stay outside the stone foundations of the royal stair.
+    [[-15,-8],[-15,-14],approach('infirmary')],
+    [[15,-8],[15,-14],[15,-18],approach('workshop')],
+    [[15,-18],approach('lodge')],
+    [approach('training'),[-42,3],[-41,14],[-34,22],[-34,41],[-49,67],[-95,83],[-131,72]],
+    [[-111,-107],[-85,-78],[-36,-58],[-31.5,-39],[-32,-32],[-32,-10],[-34,1]],
+    [[-28,1],[-28,-13.5],[-25,-15],[-25,-24]],
+    [[31,1],[32,-13],[31.3,-19],[31.3,-31],[32,-37.4],[49,-37.4],[52,-41],[87,-40],[109,-40],[135,-40],[147,-69]],
+    [[32,-13],approach('mechs'),approach('motor')],
+    [[87,-40],[95,-5],[93,29],[86,38],[78,38.6],[65,45],[26,43],[0,43]],
   ],
   palette: { grassA:0x798a48, grassB:0xaabd62, dirt:0xc59b6d, dirtDark:0x947052, rockHi:0xcab598 },
   paint: [
@@ -210,7 +224,7 @@ function plaza(w:Workshop,sign:Inscribe) {
     }
     for(const z of [-9.5,9.5]) lampPost(frame(0,0,0),t*10.22,z,-t);
   }
-  const p=site('board'), b=frame(p.x,p.z-2.53,0);
+  const p=site('board'), b=frame(p.x,p.z-BUILDING_OFFSET.board,p.yaw);
   for (const t of sides) b.box(t*1.48,0,0,.216,2.837,.213,timber,true,MAT_WOOD);
   b.box(0,.627,0,3.05,1.817,.149,dark,true,MAT_WOOD);
   b.prism(0,2.81,0,1.15,.45,3.947,crimson,Math.PI/2);
@@ -227,7 +241,7 @@ function plaza(w:Workshop,sign:Inscribe) {
  * the same interaction point work from inside and outside the shop. */
 function lodge(w:Workshop, p:Place, sign:Inscribe, roof:number, height:number, rise:number, half=4.8) {
   const f=w.frame(p.x,p.z,p.yaw),a=w.acc(p.x,p.z);
-  const v=-5.29;
+  const v=-BUILDING_OFFSET.lodge;
   const [cx,cz]=f.w(0,v), s=Math.abs(Math.sin(p.yaw)),c=Math.abs(Math.cos(p.yaw));
   w.paths.push([cx,cz,(half+.31)*c+4.54*s,(half+.31)*s+4.54*c]);
   const b=(x:number,y:number,z:number,width:number,h:number,d:number,c:number|THREE.Color)=>f.box(x,y,z,width,h,d,c,false);
@@ -375,7 +389,8 @@ function shops(w:Workshop,sign:Inscribe){
     bar.cyl(0,0,0,.481,1.287,oak,true,MAT_WOOD);
     for(const h of [.124,.927,1.157])bar.cyl(0,h,0,.504,.066,iron,false);
   }
-  banquet(w,frame(8.3,6.57,Math.PI/2));
+  // Outdoor supper table beside the tavern, off the cross street.
+  banquet(w,frame(23.5,18,Math.PI/2));
   const arm=lodge(w,armory,sign,slate,3.83,2.86);
   chimney(w,arm,-3.44,-6.877,6.994);
   for(const s of sides) {
@@ -437,14 +452,14 @@ function services(w:Workshop,sign:Inscribe) {
       a.prim(UNIT.cyl,...p,.446,.336,.446,stone,Math.PI/2);
     }
   }
-  world.tent(med.x,med.z-6.9,0,plaster,'medic',crimson);
+  world.tent(med.x,med.z-BUILDING_OFFSET.tent,med.yaw,plaster,'medic',crimson);
   aidSign(frame(med.x-3.74,med.z-2.48,0),acc(med.x,med.z));
   sign(frame(med.x,med.z,0),med.name,0,2.811,-2.84,2.472);
   for (const [id,c] of [['market',pine],['tailor',0x643564]] as const){
     const p=site(id), f=frame(p.x,p.z,p.yaw),a=acc(p.x,p.z);
     const box=(x:number,z:number)=>frame(...f.w(x,z),p.yaw);
-    market(box(-2.392,-3.962),a,p.yaw,c);
-    if (id==='market') market(box(2.392,-3.962),a,p.yaw,crimson);
+    market(box(-2.392,-BUILDING_OFFSET.stalls),a,p.yaw,c);
+    if (id==='market') market(box(2.392,-BUILDING_OFFSET.stalls),a,p.yaw,crimson);
     else {
       for (const t of sides) f.box(2.392+t*1.638,0,-3.96,.176,3.137,.172,dark,true);
       f.box(2.39,2.85,-3.96,3.486,.117,.18,oak,false);
@@ -459,7 +474,7 @@ function services(w:Workshop,sign:Inscribe) {
     }
     f.box(0,3.442,-2.596,5.339,.161,.278,timber,false);
     sign(f,p.name,0,3.479,-2.372,3.48);
-    w.paths.push([f.w(0,-4)[0],p.z,3.5,5.05]);
+    w.paths.push([...f.w(0,-BUILDING_OFFSET.stalls),3.5,5.05]);
   }
   for (const id of ['training','motor']) {
     const p=site(id),f=frame(p.x,p.z,p.yaw);
@@ -599,7 +614,7 @@ function gardens(w:Workshop) {
     if(s===1)tree(12.94,12.188,'bush',1.02,true);
     tree(s*12.483,-11.426,'fir',s===1?.785:.481,true);
     if(s<0) tree(-20.57,-17.684,'pine',1.057);
-    else tree(24.5,-21.7,'pine',1.057);
+    else tree(24.5,-25,'pine',1.057);
     tree(s*12.47,28.485,'pine',1.411);
     tree(s*23.9,26.337,'broad',1.303);
   }

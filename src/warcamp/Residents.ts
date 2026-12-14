@@ -42,7 +42,7 @@ export function routines(){
     stay(s<0?'flint':'june','leader',s*3.07,-18.65,Math.PI+s*.23);
     stay(s<0?'moss':'oak','rifleman',s*3.48,-9.05,Math.PI+s*.39);
   }
-  const fire=site('fire').x;
+  const fire=site('fire').x, board=site('board');
   stay('nut','scout',fire-2.69,-2.69,-2.32,'sit');
   stay('fennel','medic',fire+2.69,2.69,.81,'sit');
   stay('ash','support',fire+2.26,-.78,1.58);
@@ -57,7 +57,7 @@ export function routines(){
     {person:neighbour('porter'),cls:'crewman',crate:true,stops:[[11.6,18.45,-1.5,4],[7,17.25,1.52,1],[2.22,16.3,2.89,1],[2,7.7,2.57,4],[2.65,17.1,-1.36,1]]},
     {person:neighbour('stone'),cls:'support',stops:[[-2.6,-6.3,2.97,4],[-2.68,-18.4,.23,4],[-2.6,-6.3,2.97,3]]},
     {person:neighbour('otter'),cls:'engineer',stops:[[-12.9,-6,1.55,4,'point'],[-5,-6,3.03,2],[5.6,-5.6,-1.4,3],[10,-6,-1.73,3],[-5.4,-6,1.55,2]]},
-    {person:neighbour('owl'),cls:'marksman',stops:[[2.78,-3,-1.5,3],[2.93,1.65,-1.72,3],[5.36,3.87,0,8,'study'],[2.5,1.8,1,2]]}
+    {person:neighbour('owl'),cls:'marksman',stops:[[2.78,-3,-1.5,3],[2.93,board.z,-1.72,3],[board.x+.92,board.z-.22,0,8,'study'],[2.5,board.z,1,2]]}
   );
   // Each off-duty companion has a morning post and an evening destination.
   // Reverse along the very same collision-tested path after the dawn bell.

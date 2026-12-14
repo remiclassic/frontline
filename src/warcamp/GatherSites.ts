@@ -13,7 +13,7 @@ const west=Math.PI/2;
 export const GATHER_SITES=[
   ...pair('wood','Mill Grove','Through the west gate, south of the training grounds','Cut timber',[[-36,7,west],[-36,13,west]]),
   ...pair('ore','Copper Cut','Between the infirmary and the west wall','Mine ore',[[-25,-16,west],[-25,-23,west]]),
-  ...pair('herb','Sorrel’s Garden','West of the main avenue, near the tailor','Pick herbs',[[-6.4,14.3,west],[-6.4,18.7,west]]),
+  ...pair('herb','Sorrel’s Garden','West of the main avenue, near the tailor','Pick herbs',[[-6.4,14.3,west],[-10.9,16,0]]),
   ...pair('fish','East Bridge','Follow the north road past the motor pool','Haul fish trap',[[112.9,-40,0],[122.2,-40,Math.PI]]),
   ...pair('scrap','Breaker’s Yard','Beyond the east gate, beside the motor pool','Salvage parts',[[36.5,-6,west],[36.5,4.5,west]]),
 ];
