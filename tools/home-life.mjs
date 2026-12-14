@@ -11,7 +11,7 @@ const app=live?null:prod?await preview({root,preview:{host,port}}):await createS
 if(!live&&!prod)await app.listen();
 const base=live?'https://remiclassic.github.io/frontline/':app.resolvedUrls.local[0];
 const direct=process.argv.includes('--direct');
-const url=base+'play.html?housing'+(direct?'=201':'')+'&debug&nowarm&'+(mobile?'touch&webgl':'notouch');
+const url=base+'play.html?housing'+(direct?'=201':'')+'&debug&'+(mobile?'touch&webgl':'notouch');
 const out=resolve('node_modules/.home-life/'+(portrait?'portrait':mobile?'touch':'desktop'));
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -20,7 +20,7 @@ const errors=[];
 page.on('pageerror',e=>{console.error(e.stack);errors.push(e.message)});
 page.on('console',m=>{if(m.type()==='error'||/validationerror|shader_error|context_lost/i.test(m.text())){errors.push(m.text().slice(0,300));console.log(errors.at(-1))}});
 page.on('response',r=>{if(r.url().includes('assets/Game-'))console.log(r.status(),r.url())});
-page.setDefaultTimeout(15000);
+page.setDefaultTimeout(60000);
 const shot=async(name,ms=300)=>{
   await page.waitForTimeout(ms);
   await page.screenshot({path:out+'/'+name+'.jpg',quality:92});
