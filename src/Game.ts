@@ -271,6 +271,7 @@ export class Game {
     const skyfall=qs.has('skyfall');
     const field=qs.get('field') || (skyfall?'ravenspike':null);
     if(qs.has('story')) this.ui.openModal('story');
+    else if(qs.has('training')) this.ui.openModal('training');
     else if(this.camp&&qs.has('tavern'))this.camp.open('tavern');
     else if(this.camp&&qs.has('gym'))this.camp.open('gym');
     else if(qs.has('foundry')) this.ui.mech.open(this);
@@ -644,12 +645,22 @@ export class Game {
   }
   /** Something a drill is watching for has happened. */
   drillFlag(flag: string) {
-    const off = this.trainProg.note(flag);
-    if (off) { this.ui.toast('Drill complete', off.title, 'f'); this.audio.award(); }
-    const r = this.drill?.mark(flag);
+    const progress = this.trainProg;
+    const before = progress.count, seen = progress.seen.size;
+    // The editor records its steps even outside a training session.
+    progress.note(flag);
+    if (progress.seen.size !== seen) {
+      this.ui.trainingReward('Tools');
+      this.audio.award();
+      return;
+    }
+    const run = this.drill;
+    if (!run || run.drill.offline || !this.training) return;
+    const r = run.mark(flag);
     if (!r) return;
     if (r === 'done') {
-      this.ui.toast('Drill complete', `${this.drill!.drill.title} · ${this.trainProg.count} of ${DRILLS.length}`, 'f');
+      if (progress.count > before) this.ui.trainingReward(run.drill.group);
+      else this.ui.toast('Drill replayed', run.drill.title, 'f');
       this.audio.capture(true);
       this.drillNextT = 4.5;
     } else this.audio.award();
@@ -659,9 +670,14 @@ export class Game {
     if (!this.training || !this.match) return;
     const cur = this.drill?.drill.id ?? DRILLS[0].id;
     let nd: Drill | null = null;
-    if (auto) nd = this.trainProg.next(cur);
+    if (auto) nd = this.trainProg.next(cur, drillById(cur).group) ?? this.trainProg.next(cur);
     else { let i = DRILL_IDS.indexOf(cur); for (let k = 0; k < DRILLS.length; k++) { i = (i + dir + DRILLS.length) % DRILLS.length; if (!DRILLS[i].offline) { nd = DRILLS[i]; break; } } }
-    if (!nd) { this.drillNextT = 0; this.ui.toast('Training complete', 'Every drill is done. Free practice.', 'f'); return; }
+    if (!nd) {
+      this.drillNextT = 0;
+      this.ui.toast('Free practice', this.trainProg.count === DRILLS.length
+        ? 'Every drill is done.' : 'Finish Tools in the battlefield editor.', 'f');
+      return;
+    }
     this.beginDrill(nd);
   }
   /** The things a drill needs that no event announces: stances, distances, altitude. */
@@ -1538,6 +1554,11 @@ export class Game {
     this.terrain.setDetailScale(lodScale);
     inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready);
     this.touch?.update();
+    if (this.state === 'menu' && ui.trainingMap?.frame(raw)) {
+      this.audio.update(dt, false, 0, false, this.music.cue(this));
+      inp.endFrame();
+      return;
+    }
     if(this.state==='menu'&&ui.story.film){
       this.audio.update(dt,false,0,false,ui.story.film.score);
       ui.story.film.frame(raw);

@@ -44,6 +44,9 @@ import './woodland.css';
 import './royal.css';
 import './royalModes.css';
 import './royalMatch.css';
+import './training.css';
+import { mountTraining, showTrainingReward, trainingRecord } from './TrainingMap';
+import type { TrainingGroup } from './TrainingMedals';
 import { warIcon } from './WarTableIcons';
 import { panelHeading } from './PanelHeading';
 import { ICON, EMBLEM } from './Icons';
@@ -205,6 +208,7 @@ const TEMPLATE = `
 <div id="pause" class="screen overlay"><div class="panel box"><h2>Paused</h2>
   <div id="storyPause" hidden></div>
   <button class="btn primary" data-act="resume">${warIcon('quick')}Resume</button>
+  <button class="btn hidden" id="trainingReturn" data-act="training-return">${warIcon('map')}Return to training map</button>
   <button class="btn" data-act="field-shop">${warIcon('inventory')}Match Shop</button>
   <button class="btn" data-cmd="tactical">${warIcon('map')}<span>Tactical Pause</span></button>
   <button class="btn" data-act="photo">${warIcon('camera')}Photo Mode</button>
@@ -241,10 +245,12 @@ export class UI {
   private radX = 0; private radY = 0;
   private v3 = new THREE.Vector3();
   private modalKind = '';
+  trainingMap?: ReturnType<typeof mountTraining>;
   private rack=new ArsenalPicker();
   private rackFromHunts=false;
   get onAtlas(){return this.modalKind==='realm'}
   get storyOpen(){return this.modalKind==='story'}
+  get trainingOpen(){return this.modalKind==='training'}
   get workshopOpen(){return this.modalKind==='workshop'}
   get mechOpen(){return this.modalKind==='mech'||this.modalKind==='mechBattles'}
   private browser!: ContentBrowser;
@@ -337,6 +343,7 @@ export class UI {
   hud(on: boolean) { $('hud').classList.toggle('show', on); if (!on) { $('downed').classList.remove('show'); this.setRadial(false); this.setScoreboard(false); } }
   setLoading(f: number, text: string) { $('loadBar').style.width = `${Math.round(f * 100)}%`; setText($('loadText'), text); }
   setPause(on: boolean) {
+    $('trainingReturn').classList.toggle('hidden', !this.m?.opts.training);
     const field=this.game.storyField;
     $('storyPause').hidden=!field;
     if(on&&field)$('storyPause').textContent='The Ninth Bell · '+this.story.selected+' · '+field.objective;
@@ -629,8 +636,14 @@ export class UI {
         }
         g.career.reset(); g.settings.resetStats(); this.openModal('stats'); break;
       case 'training': this.openModal('training'); break;
-      case 'drill': this.closeModal(); g.startTraining(el.dataset.v || undefined); if (g.drill?.drill.offline) this.openModal('training'); break;
-      case 'drillReset': g.trainProg.reset(); this.openModal('training'); break;
+      case 'training-case': this.openModal('training', { medalCase: true }); break;
+      case 'training-return': {
+        const group = g.drill?.drill.group;
+        g.quit();
+        this.openModal('training', { group });
+        break;
+      }
+      case 'drill': this.closeModal(); g.startTraining(el.dataset.v || undefined); break;
       case 'freeTrain': this.closeModal(); g.drill = null; g.startMatch(true); break;
       case 'story': case 'settings': case 'howto': case 'stats': case 'class': case 'custom': case 'about': case 'ops': case 'scen': case 'browse': case 'packages': this.openModal(act); break;
       case 'saveExport': {
@@ -718,7 +731,13 @@ export class UI {
     button?.focus({preventScroll:true});
   }
 
-  openModal(kind: string) {
+  trainingReward(group: TrainingGroup) {
+    showTrainingReward(this.game.trainProg, group);
+  }
+
+  openModal(kind: string, training?: { medalCase?: boolean; group?: TrainingGroup }) {
+    this.trainingMap?.dispose();
+    this.trainingMap = undefined;
     this.mech.close();
     this.story.stopFilm();
     if (kind !== 'battle') this.fields.close();
@@ -727,6 +746,12 @@ export class UI {
     if(this.modalKind!==kind&&(kind==='pack'||kind==='kits'))this.game.audio.pack();
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
+    if (kind === 'training') {
+      if (g.state === 'menu' && g.camp && !g.camp.browsing) g.camp.open('command');
+      $('modal').classList.add('show');
+      this.trainingMap = mountTraining(box, g, characterLabel(CLASS_CHARACTER[g.choice.cls]).name, training?.medalCase, training?.group);
+      return;
+    }
     if(kind==='story'){
       // Direct links and returning battles also need somewhere to land on Close.
       if(g.state==='menu'&&g.camp&&!g.camp.browsing)g.camp.open('command');
@@ -894,14 +919,6 @@ export class UI {
           o.textContent = k === 'chaseDistance' ? v.toFixed(1)+' m' : k === 'sens' ? v.toFixed(2) : k === 'fov' || k === 'viewFov' ? v + '°' : Math.round(v * 100) + '%';
         });
       });
-    } else if (kind === 'training') {
-      const tp = g.trainProg, groups = [...new Set(DRILLS.map((d) => d.group))], nx = tp.next();
-      box.innerHTML = head('Training Facility')
-        + `<p class="prose">Choose any of the ${DRILLS.length} optional drills. You can leave at any time. ${tp.count} of ${DRILLS.length} completed.</p>`
-        + `<div class="btnrow"><button class="btn primary" data-act="drill" data-v="">${tp.count === 0 ? 'START TRAINING' : nx ? 'CONTINUE: ' + nx.title.toUpperCase() : 'ALL DRILLS COMPLETE · REPLAY'}</button><button class="btn" data-act="freeTrain">FREE PRACTICE</button></div>`
-        + groups.map((gr) => `<h3>${gr}</h3><div class="drills">${DRILLS.filter((d) => d.group === gr).map((d) => `<button class="card ${tp.done.has(d.id) ? 'ok' : ''}" data-act="drill" data-v="${d.id}"><span class="ico">${tp.done.has(d.id) ? '✓' : DRILL_IDS.indexOf(d.id) + 1}</span><span><b>${d.title}</b><i>${d.offline ? 'Done in the editor: ' + d.steps.filter((st) => tp.seen.has(st.flag)).length + ' of ' + d.steps.length + ' steps' : d.steps.length + ' steps' + (d.cls ? ' · as ' + CLASSES[d.cls].name : '') + (d.map ? ' · ' + (MAPS[d.map]?.name ?? d.map) : '')}</i></span><span class="tag">${tp.done.has(d.id) ? 'Done' : ''}</span></button>`).join('')}</div>`).join('')
-        + (g.drill?.drill.offline ? `<h3>${g.drill.drill.title}</h3><p class="prose">${g.drill.drill.brief}</p>${g.drill.drill.steps.map((st) => `<div class="sq-row"><span class="ci">${tp.seen.has(st.flag) ? '✓' : '·'}</span>${st.text}</div>`).join('')}<div class="btnrow"><button class="btn" data-act="editor">OPEN THE EDITOR</button></div>` : '')
-        + `<div class="btnrow" style="justify-content:flex-end"><button class="ghost" data-act="drillReset">RESET TRAINING PROGRESS</button></div>`;
     } else if (kind === 'about') {
       let saves:ReturnType<typeof listSaves>=[],available=true;
       try {saves=listSaves();}catch{available=false;}
@@ -1058,6 +1075,7 @@ export class UI {
       const medals = Object.keys(MEDALS).map((k) => `<div class="medal ${cd.medals[k] ? 'got' : ''}" title="${MEDALS[k].desc}"><b>${MEDALS[k].name}</b><i>${cd.medals[k] ? '× ' + cd.medals[k] : MEDALS[k].desc}</i></div>`).join('');
       const hist = cd.history.length ? `<table class="hist"><tr><th>When</th><th>Battlefield</th><th>Mode</th><th>Result</th><th>Class</th><th>K / D</th><th>Rev</th><th>Cap</th><th>Min</th><th>Score</th><th>XP</th><th>Medals</th></tr>${cd.history.map((h) => `<tr class="${h.result}"><td>${new Date(h.date).toLocaleDateString()}</td><td>${h.map ? esc(g.resolveMap(h.map)?.name ?? 'Custom') : '—'}</td><td>${esc(MODES[h.mode]?.name ?? h.mode)}</td><td>${h.result === 'win' ? 'Victory' : h.result === 'loss' ? 'Defeat' : 'Draw'}</td><td>${CLASSES[h.cls]?.name ?? ''}</td><td>${h.kills} / ${h.deaths}</td><td>${h.revives ?? '—'}</td><td>${h.captures ?? '—'}</td><td>${h.minutes}</td><td>${h.score}</td><td>+${h.xp}</td><td title="${esc(h.medals.map((k) => MEDALS[k]?.name ?? k).join(', '))}">${h.medals.length || ''}</td></tr>`).join('')}</table>` : `<p class="bdesc">No matches recorded yet.</p>`;
       const career = `<div class="rank"><div class="rk-n"><b>${rk.name}</b><i>${cd.xp.toLocaleString()} XP${rk.next ? ` · ${(rk.next - cd.xp).toLocaleString()} to ${rk.nextName}` : ' · highest rank'}</i></div><div class="bar"><i style="width:${Math.round(rk.progress * 100)}%"></i></div><small>Rank ${rk.index + 1} of ${RANKS.length}</small></div>
+        ${trainingRecord(g.trainProg)}
         <h3>Class experience</h3><div class="class-records">${CLASS_IDS.map(c=>{
           const xp=cd.classXp[c]??0, ms=masteryOf(xp);
           return `<div class="class-record">${classPortrait(c)}
@@ -1082,14 +1100,10 @@ export class UI {
       if(!g.match?.opts.training&&!g.testing)box.innerHTML+='<button class="btn" data-act="kits">Kit · '+savedKit(g.choice.cls).title+'</button>';
       fillPortraits(box);
     }
-    if(kind==='training'||kind==='howto'){
-      const training=kind==='training';
-      box.querySelector('h2')!.insertAdjacentHTML('afterend','<div class="guideFilter"><input type="search" aria-label="Search topics" placeholder="Search '+(training?'drills':'controls and topics')+'"><output aria-live="polite"></output></div>');
+    if(kind==='howto'){
+      box.querySelector('h2')!.insertAdjacentHTML('afterend','<div class="guideFilter"><input type="search" aria-label="Search topics" placeholder="Search controls and topics"><output aria-live="polite"></output></div>');
       const input=box.querySelector<HTMLInputElement>('.guideFilter input')!;
-      const entries=Array.from(box.querySelectorAll<HTMLElement>(training?'.drills button':'.keys > div,.tips li'),el=>{
-        const drill=training?DRILLS.find(d=>d.id===el.dataset.v):null;
-        return {el,content:[el.textContent,drill?.brief,drill?.group,drill?.title].join(' ').toLowerCase()};
-      });
+      const entries=Array.from(box.querySelectorAll<HTMLElement>('.keys > div,.tips li'),el=>({el,content:el.textContent?.toLowerCase() ?? ''}));
       input.oninput=()=>{
         const words=input.value.toLowerCase().trim().split(/\s+/);
         let count=0;
@@ -1097,16 +1111,20 @@ export class UI {
           el.hidden=!words.every(word=>content.includes(word));
           if(!el.hidden)count++;
         }
-        for(const section of box.querySelectorAll<HTMLElement>('.drills,.keys,.tips')){
+        for(const section of box.querySelectorAll<HTMLElement>('.keys,.tips')){
           section.hidden=!section.querySelector(':scope > :not([hidden])');
-          if(section.matches('.drills'))(section.previousElementSibling as HTMLElement).hidden=section.hidden;
         }
         box.querySelector('.guideFilter output')!.textContent=count===1?'1 result':count?count+' results':'No matches';
       };
     }
     $('modal').classList.add('show');
   }
-  closeModal() { this.mech.close(); this.story.stopFilm(); this.fields.close(); this.modalKind = ''; this.command.closeManage(); $('modal').classList.remove('show'); this.menuFoot(); }
+  closeModal() {
+    this.trainingMap?.dispose();
+    this.trainingMap = undefined;
+    this.mech.close(); this.story.stopFilm(); this.fields.close(); this.modalKind = '';
+    this.command.closeManage(); $('modal').classList.remove('show'); this.menuFoot();
+  }
   get modalOpen() { return this.modalKind !== ''; }
 
   private classCards() {

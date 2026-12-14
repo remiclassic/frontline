@@ -1,0 +1,437 @@
+/* The training grounds share the War Table's brass, slate and field-book type. */
+#ui #modalBox[data-page=training] {
+  --trim:#aa8050;
+  --gold:#ffda8c;
+  --gutter:clamp(15px,1.45vw,26px);
+  --rail:clamp(342px,29.5vw,500px);
+  --head:clamp(66px,8.7vh,94px);
+  width:min(96vw, calc(116dvh + var(--rail)), 1760px);
+  height:min(94dvh, calc((96vw - var(--rail)) * .82 + var(--head)), 1080px);
+  max-width:100%; max-height:100%; padding:0; zoom:1;
+  display:block; overflow:hidden; isolation:isolate;
+  border:1px solid #b18956; border-radius:12px;
+  background:#101821; box-shadow:0 0 0 3px #151109b3, 0 18px 64px #020509cd;
+}
+.tg-root {
+  display:grid; grid-template-rows:var(--head) minmax(0,1fr); height:100%;
+  font-size:clamp(14px,1.08vw,18px); font-weight:500; font-variant-numeric:tabular-nums;
+}
+.tg-root button {padding:0; touch-action:manipulation}
+.tg-root button:focus-visible, .tg-record:focus-visible {outline:2px solid #fff5c3; outline-offset:-3px}
+.tg-root svg {pointer-events:none;flex:none}
+.tg-root button:enabled {transition:filter .16s,border-color .16s,background-color .16s}
+.tg-root button:enabled:hover, .tg-record:hover {filter:brightness(1.18)}
+.tg-root small {font-size:.85em;color:#c5c5c1}
+
+.tg-head,.tg-heading,.tg-head button,.tg-plain,.tg-progress,.tg-launch,.tg-main,.tg-record {
+  display:flex; align-items:center;
+}
+.tg-head {
+  z-index:2; gap:clamp(10px,1.1vw,22px); padding:0 var(--gutter);
+  border-bottom:1px solid #d1a15e;
+  background:radial-gradient(ellipse at 3% 0%,#35405299,transparent 58%),linear-gradient(178deg,#1b242f,#0a1019);
+  box-shadow:inset 0 1px #fff2cc3d,inset 0 -3px #100e0b80,0 3px 12px #100c0570;
+}
+.tg-heading {gap:.75em; margin-right:auto}
+.tg-heading .emblem {width:clamp(35px,3.45vw,60px);color:var(--gold);filter:drop-shadow(0 3px 2px #0009)}
+#ui .tg-heading h2 {
+  font:bold clamp(24px,2.38vw,43px)/1 var(--royal-heading); letter-spacing:-.025em;
+  margin:0; text-shadow:0 .08em .13em #000b; color:#fff4dc;
+}
+.tg-progress {
+  flex-wrap:wrap; justify-content:space-between;gap:.38em; width:clamp(175px,17vw,335px);
+  margin:0 clamp(2px,1.6vw,32px); color:#e2dace;
+}
+.tg-progress b {color:var(--gold);font-size:1.08em}
+.tg-progress div {width:100%;height:7px; background:#070d13;box-shadow:0 1px #ffffff26,inset 0 1px 2px #000;border-radius:6px}
+.tg-progress i,.tg-fill {display:block;height:100%;background:linear-gradient(#ffeda8,#e79e38);border-radius:inherit;box-shadow:0 0 7px #edb14e66}
+.tg-root .tg-plain,.tg-head .tg-close {
+  min-height:2.85em; justify-content:center; gap:.6em;
+  padding:0 1em; background:linear-gradient(#25303c,#121c27);
+  color:var(--royal-text); font-weight:600; border:1px solid #63707a;
+  border-radius:5px; box-shadow:var(--royal-rim);
+}
+.tg-root .tg-plain:hover,.tg-head .tg-close:hover {border-color:var(--gold)}
+.tg-head .tg-link {background:linear-gradient(#493523,#251a13); color:var(--gold); border-color:#b98c55}
+.tg-link b {border-left:1px solid #dbb67a60;padding-left:.6em;color:#ffedc4}
+.tg-plain .wt-icon {width:1.35em;height:1.35em}
+.tg-head .tg-close {width:2.85em; padding:0; border-color:#856a4d}
+.tg-close .wt-icon {width:1.1em;height:1.1em}
+
+.tg-body {display:grid; grid-template-columns:minmax(0,1fr) var(--rail); min-height:0}
+.tg-map {
+  position:relative; min-width:0; min-height:0; container-type:inline-size; isolation:isolate;
+  background:radial-gradient(ellipse,#212a2410 40%,#0b121c65 95%),url('/training/grounds.webp') center/100% 100% no-repeat #30392a;
+  box-shadow:inset 0 0 35px #1312098c;
+}
+.tg-compass {position:absolute; bottom:2.3%;left:2.4%;width:9.4%;color:#ffe6ad;filter:drop-shadow(0 2px 2px #080803)}
+.tg-root .tg-pin {
+  --rim:#e4ba73;
+  position:absolute; transform:translate(-50%,-50%); outline:none; border:0;
+  display:grid; place-items:center; width:26%; height:21%;
+  font-size:clamp(14px,1.95cqw,24px); color:#fff6de;
+}
+/* The whole landmark is clickable. The little brass plate sits at its entrance. */
+.tg-pin::before {content:"";position:absolute;inset:-46% 4% 45%;border-radius:50%}
+.tg-plaque {
+  position:relative; display:flex; align-items:center; justify-content:center; gap:.65em;
+  height:2.3em; padding:0 .76em 0 1.66em; margin-left:1.24em; border-radius:5px;
+  background:linear-gradient(#273140,#121a25 52%,#0f1620);
+  border:1px solid var(--rim); box-shadow:0 0 0 2px #171413bd,inset 0 1px #fffaeb40,0 .25em .45em #0406109c;
+  text-shadow:0 2px 2px black; transition:transform .2s, box-shadow .2s;
+}
+.tg-plaque strong {font:bold 1em/1 var(--royal-heading)}
+.tg-plaque small {font-size:.81em; font-weight:600; color:var(--gold)}
+.tg-fill {position:absolute;bottom:0;left:0;height:3px;border-radius:2px}
+.tg-symbol {
+  display:grid; place-items:center; position:absolute; z-index:1;left:0;top:50%;
+  width:2.86em; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%;
+  color:#ffe19b; border:2px solid var(--rim);
+  background:radial-gradient(circle at 45% 30%,#334354,#121a25 65%,#202631);
+  box-shadow:0 0 0 2px #251a12,inset 0 0 0 2px #0e1725,inset 0 0 0 3px #d5b37a77,0 3px 6px #0007;
+}
+.tg-symbol svg {width:53%;height:53%;filter:drop-shadow(0 2px 1px #060c10c9)}
+.tg-pin .training-medal {position:absolute;right:-.9em;top:-1.32em;width:1.58em;height:auto;filter:drop-shadow(0 2px 2px #120802)}
+.tg-root .tg-pin:is(:hover,:focus-visible) {z-index:2;filter:none}
+.tg-pin:is(:hover,:focus-visible) .tg-plaque {transform:translateY(-4px) scale(1.05);border-color:white}
+.tg-pin:focus-visible .tg-plaque {outline:2px solid white;outline-offset:3px}
+.tg-pin[aria-pressed=true] {--rim:#ffdf85;z-index:1}
+.tg-pin[aria-pressed=true] .tg-plaque {
+  background:linear-gradient(#973b21,#672216 57%,#43160f);color:#fff4d5;
+  box-shadow:0 0 0 2px #653a10,inset 0 0 0 1px #ffc05a,0 0 18px 4px #ffb832a8,0 .35em .55em #170700;
+}
+.tg-pin[aria-pressed=true] .tg-symbol {background:radial-gradient(#bc542c,#731e14 64%,#311106);color:#ffe7a9;box-shadow:0 0 0 2px #5e2d0b,inset 0 0 0 2px #a66122,inset 0 0 0 3px #ffdd8d,0 0 15px #ffd967}
+.tg-pin[aria-pressed=true] .tg-plaque::after {
+  content:""; position:absolute; top:-1.28em; left:42%;
+  width:1.22em;height:.84em; clip-path:polygon(0 0,50% 23%,100% 0,50% 100%);
+  background:linear-gradient(#fff6cb,#ffac20);animation:tg-hover 2.3s ease-in-out infinite;
+}
+@keyframes tg-hover {50% {transform:translateY(-.28em)}}
+
+#tg-detail {
+  min-width:0;min-height:0; display:flex;flex-direction:column; border-left:1px solid #d1a161;
+  background:linear-gradient(162deg,#1e2b39,#101822 45%,#101721);box-shadow:-4px 0 14px #05080b45;
+}
+.tg-summary {flex:none;padding:0 var(--gutter) 1.1em;border-bottom:1px solid #bf9b685e;
+  background:radial-gradient(ellipse at 78% 34%,#9a632653,transparent 41%),linear-gradient(105deg,#25324082,#161f29)}
+.tg-hero {display:flex;align-items:center;justify-content:space-between;gap:5px;padding:1.15em 0 1.2em}
+.tg-overview {display:grid;gap:.36em}
+.tg-overview small,.tg-case-intro>span,.tg-record small,.tg-award small {
+  color:var(--royal-gold);letter-spacing:.16em;text-transform:uppercase;font-size:.78em;font-weight:600;
+}
+.tg-overview strong {font:bold 2.25em/1.1 var(--royal-heading);text-shadow:0 2px 4px #080d15}
+.tg-overview span {color:#d8d5cc}
+.tg-overview .tg-prize {display:flex;align-items:center;gap:.36em;font-size:.9em;color:#ffda92;margin-top:.35em}
+.tg-prize svg,.tg-slot span svg {width:1em;height:1em}
+.tg-goal {display:grid;justify-items:center;gap:.42em; color:#ffda92;font-size:.9em;white-space:nowrap}
+.tg-goal .training-medal {height:clamp(82px,10.7vh,126px);width:auto;filter:drop-shadow(0 4px 6px #1009039c);animation:tg-arrive .4s}
+@keyframes tg-arrive {from{transform:translateY(-6px) rotate(-5deg);opacity:.45}}
+[data-metal=bronze] {--metal:#f3a472}
+[data-metal=silver] {--metal:#d8e7f9}
+[data-metal=gold] {--metal:#ffce70}
+.tg-track {display:flex; gap:.42em}
+.tg-track>span {
+  display:flex;align-items:center;position:relative;gap:.4em; flex:1; font-size:.88em;
+  padding-bottom:.56em;color:var(--metal);
+}
+.tg-track>span::before,.tg-track>span>span {content:"";position:absolute;bottom:0;height:4px;left:0;border-radius:2px}
+.tg-track>span::before {width:100%;background:#0a1017;box-shadow:0 1px #fff2,inset 0 1px #000}
+.tg-track>span>span {background:var(--metal);box-shadow:0 0 5px color-mix(in srgb,var(--metal) 25%,transparent)}
+.tg-track i {
+  width:.85em;height:.85em;border-radius:50%;border:1px solid var(--metal);
+  background:linear-gradient(140deg,#fff,var(--metal) 43%,#442c22 95%);box-shadow:0 1px 3px #06090d;
+}
+.tg-track .earned i {background:var(--metal);color:#14181e;display:grid;place-items:center}
+.tg-track i svg {width:100%;stroke-width:4px}
+.tg-track b {margin-left:auto;margin-right:.15em;color:#f0e9da;font-weight:600}
+.tg-search {position:relative;display:flex;align-items:center;margin:.9em var(--gutter) .55em;flex:none}
+.tg-search>svg {position:absolute;left:.8em;width:1.2em;color:#c1c6cb}
+#ui #modalBox .tg-search input[type=search] {
+  width:100%;min-width:0;font-size:.98em;padding:.66em 2.6em;background:#0a101a;border-color:#495463;
+}
+#ui #modalBox .tg-search input:focus {outline:1px solid var(--gold)}
+.tg-search input::placeholder {color:#aab4bf}
+.tg-search output {position:absolute;right:2.8em;font-size:.9em;color:#ffd88d;pointer-events:none}
+#ui #modalBox .tg-search input:not(:placeholder-shown) {padding-right:6em}
+.tg-list {
+  position:relative; flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin;
+  overscroll-behavior:contain; padding:0 calc(var(--gutter) - 5px) 0 var(--gutter);margin-right:5px;
+}
+.tg-root .tg-drill {
+  text-align:left; display:flex; align-items:center; gap:.8em; width:100%; min-height:clamp(43px,5.2vh,63px);
+  padding:.45em .55em; border:1px solid transparent; border-bottom-color:#c1c9d220;
+  color:#ebeae7; font-weight:500; line-height:1.25;
+}
+.tg-drill .tg-number {
+  flex:none;display:grid; place-items:center; width:1.85em;height:1.85em; border:1px solid #8694a164;
+  border-radius:50%;color:#acb7c4;font-size:.86em; background:#11192485;
+}
+.tg-drill .tg-name {flex:1}
+.tg-drill small {display:block;font-weight:400;color:#abb6c3;font-size:.84em;white-space:nowrap}
+.tg-drill .tg-name small {margin-top:.13em}
+.tg-drill .wt-icon {width:.64em;height:.64em;opacity:.4}
+.tg-drill.done .tg-number {background:#203e32;color:#a8efb4;border-color:#88db9b78}
+.tg-number svg {width:74%}
+.tg-drill:hover {background:#35435557}
+.tg-root .tg-drill[aria-pressed=true] {
+  border:1px solid #cb9956; background:linear-gradient(105deg,#5c3f24,#2f2720); color:#ffdf9c;
+  border-radius:5px; box-shadow:inset 3px 0 #ffce78,inset 0 1px #fff1c61f;
+}
+.tg-drill[aria-pressed=true] .tg-number {color:#ffdc97;border-color:#efba6d}
+.tg-drill[aria-pressed=true] small {color:#eacda7}
+.tg-drill[aria-pressed=true] .wt-icon {opacity:1}
+.tg-list p,.tg-editor {color:#c8d0d7;line-height:1.5;padding:.9em 0}
+.tg-editor div {display:flex;align-items:center;gap:.6em;margin:.4em 0;color:var(--royal-text)}
+.tg-editor svg,.tg-editor i {flex:none;width:1em;height:1em;color:var(--squad)}
+.tg-editor i {border:1px solid #c9b99980;border-radius:50%}
+.tg-launch {flex:none;padding:1em var(--gutter);border-top:1px solid #ba965765;background:#0d141c;box-shadow:0 -3px 12px #0002}
+.tg-launch:empty {display:none}
+.tg-root .tg-main {
+  justify-content:center;gap:.7em;min-height:3.25em;padding:.5em 1em;
+  color:#281706;font-weight:bold;background:linear-gradient(#ffdf8e,#edb651 57%,#dc9839);
+  box-shadow:inset 0 0 0 1px #99601f,inset 0 2px 6px #fffabe,0 3px 9px #0009,0 0 12px #ffae371c;
+  border:1px solid #ffdf93;border-radius:6px;
+}
+.tg-launch .tg-main {width:100%; text-align:left}
+.tg-main svg {width:1.28em;height:1.28em}
+.tg-main span {text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.tg-main b {font-weight:600; border-left:1px solid #75491680;padding-left:.8em;line-height:1.12;font-size:.96em}
+.tg-root .tg-main:focus-visible {outline-color:#512d0a}
+
+/* The medal case and its companion on the Service Record. */
+.tg-case {
+  display:flex;flex-direction:column;align-items:center;overflow:auto;min-height:0;
+  gap:1.5em;padding:2.2em;background:linear-gradient(#0e1827a8,#0b1421ed 65%,#0b131e),url('/training/grounds.webp') center 42%/cover;
+}
+.tg-case-intro {margin-top:auto;text-align:center;text-shadow:0 2px 5px #000}
+.tg-case-intro strong {font:bold 2.2em/1.15 var(--royal-heading);display:block;margin:.15em 0}
+.tg-case-intro p {color:#e1ddda}
+.tg-shelf {
+  display:grid; grid-template-columns:repeat(4,1fr);gap:1em;width:min(100%,74em);
+}
+.tg-root .tg-slot {
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.38em;
+  padding:.85em .25em; border:1px solid #ab8c5a; border-radius:6px;
+  box-shadow:var(--royal-rim);background:radial-gradient(ellipse at center,#354052,#121d2cf5 75%);
+}
+.tg-slot[data-locked] {border-color:#5c6877;background:linear-gradient(145deg,#1f2a39ed,#0c1520f7)}
+.tg-slot[data-locked] .training-medal {opacity:.52;filter:grayscale(.86)}
+.tg-slot .training-medal {height:clamp(76px,12.8vh,165px);width:auto;filter:drop-shadow(0 4px 6px #0009)}
+.tg-slot strong {font:bold 1.22em var(--royal-heading)}
+.tg-slot small {color:#d2cfc6}
+.tg-slot span {display:flex;align-items:center;gap:.36em;font-size:.92em;color:var(--metal,#b2bdc8)}
+.tg-slot:hover {border-color:#ffcf71}
+.tg-slot[aria-pressed=true] {
+  border-color:var(--gold);background:radial-gradient(ellipse at center,#674624,#251c19 78%);
+  box-shadow:inset 0 0 0 3px #21180e,inset 0 0 0 4px #b8884f,0 0 19px #ffc56233;
+}
+.tg-slot[aria-pressed=true] .training-medal {animation:tg-arrive .4s}
+.tg-share {display:flex;gap:1em;flex-wrap:wrap;justify-content:center;align-items:center;margin-bottom:auto}
+.tg-share label {display:flex;gap:.7em;align-items:center}
+#ui #modalBox .tg-share input[type=text] {width:14em;padding:.7em .9em;font-size:1em;user-select:text}
+.tg-share output:empty {display:none}
+.tg-share output {color:var(--gold)}
+.tg-root .tg-erase {text-decoration:underline;text-underline-offset:.25em;color:#c7bfb7;padding:.5em}
+.tg-root .tg-erase:hover {color:#ffae87}
+.tg-record {
+  width:100%;text-align:left;gap:1em;padding:10px 16px;border:1px solid var(--royal-rule);
+  color:#ffdf92;background:linear-gradient(130deg,#362b21,#151d28);border-radius:6px;font-size:14px;
+}
+.tg-record .training-medal {height:58px;width:auto}
+.tg-record span {display:grid;gap:.28em;flex:1}
+.tg-record strong {font:bold 1.36em var(--royal-heading);color:var(--royal-text)}
+.tg-award {
+  position:fixed;z-index:55;top:16%;left:50%;transform:translateX(-50%);pointer-events:none;
+  display:flex;align-items:center;gap:1.2em;padding:.5em 2em .5em 1.5em;max-width:95vw;text-align:center;
+  font-size:clamp(13px,1.15vw,22px);font-weight:600;color:#ffe7b1;line-height:1.3;
+  background:linear-gradient(105deg,#2b2521fa,#151f2ff7 45%,#151923f7);
+  border:1px solid #ffcf79;border-radius:8px;
+  box-shadow:inset 0 0 0 3px #392a17,inset 0 0 0 4px #fbc4784f,0 .25em 1.4em #090908a3;
+  animation:tg-reveal 4.05s both;
+}
+.tg-award strong {display:block;font:bold 1.56em/1.4 var(--royal-heading);color:var(--royal-text);white-space:nowrap}
+.tg-award svg {width:4em;height:auto;margin:-1.2em 0;filter:drop-shadow(0 3px 3px #0008)}
+.tg-award .training-medal {width:6.2em}
+@keyframes tg-reveal {
+  0% {opacity:0;transform:translate(-50%,-16px) scale(.87)}
+  9%,89% {opacity:1;transform:translateX(-50%)}
+  100% {opacity:0;transform:translate(-50%,-8px)}
+}
+
+/* Keep every location visible together. Narrow portrait screens put the list below the map. */
+#ui #modalBox .tg-pin:focus-visible {outline:none;box-shadow:none}
+@container (max-width:670px) {
+  .tg-root .tg-pin {font-size:clamp(11px,2.46cqw,14px)}
+  .tg-plaque {padding:0 .58em 0 1.48em;gap:.43em;margin-left:1.04em}
+  .tg-symbol {width:2.55em;border-width:1px}
+  .tg-pin .training-medal {right:-.4em}
+}
+@container (max-width:410px) {
+  .tg-root .tg-pin {font-size:clamp(9.5px,2.95cqw,12px)}
+  .tg-plaque {height:2.5em;padding-left:1.42em;gap:.35em}
+  .tg-plaque small {font-size:.88em}
+}
+@media (max-width:1100px), (max-height:650px) {
+  #ui #modalBox[data-page=training] {--head:58px;--gutter:13px;--rail:clamp(300px,32.5vw,352px)}
+  .tg-root {font-size:13px}
+  .tg-head {gap:8px}
+  .tg-progress {margin:0 .5em;width:135px}
+  .tg-root .tg-plain {padding:0 .74em;gap:.5em}
+  .tg-hero {padding:.75em 0}
+  .tg-goal .training-medal {height:75px}
+  .tg-summary {padding-bottom:.8em}
+  .tg-overview strong {font-size:2em}
+  .tg-search {margin-block:.65em .35em}
+  .tg-launch {padding-block:.7em}
+  .tg-root .tg-drill {min-height:39px;gap:.52em}
+  .tg-case {gap:1em;padding:1.5em}
+  .tg-slot .training-medal {height:clamp(60px,12vh,106px)}
+  .tg-slot strong {font-size:1.13em}
+  .tg-shelf {gap:.75em}
+}
+@media (max-width:925px), (max-height:520px) {
+  #ui #modalBox[data-page=training] {--head:50px; --gutter:10px; --rail:clamp(273px,34vw,310px);border-radius:7px}
+  .tg-root {font-size:12.5px}
+  #ui .tg-heading h2 {font-size:20px}
+  .tg-heading {gap:.48em}
+  .tg-heading .emblem {width:29px}
+  .tg-progress {margin-inline:0;width:122px;font-size:11px}
+  .tg-root .tg-head .tg-plain {padding:0 .56em}
+  .tg-plain .wt-icon {width:1.1em;height:1.1em}
+  .tg-head .tg-link b {display:none}
+  .tg-overview {gap:2px}
+  .tg-overview .tg-prize {margin-top:1px}
+  .tg-goal .training-medal {height:58px}
+  .tg-hero {padding:.5em 0}
+  .tg-track>span {font-size:11px;gap:.28em}
+  .tg-track b {margin:0 0 0 auto}
+  .tg-search {margin-block:.45em .25em}
+  .tg-launch {padding-block:.45em}
+  .tg-root .tg-main {min-height:3em}
+  .tg-award {top:12%;font-size:12px;gap:.8em;padding:.4em 1.3em}
+  .tg-award .training-medal {width:4.6em}
+}
+@media (max-height:520px), (max-width:925px) and (orientation:landscape) {
+  #ui #modalBox[data-page=training] {
+    width:min(98vw, calc(128dvh + var(--rail)));height:min(98dvh,calc(83vw - 135px));--head:46px;
+  }
+  .tg-head {gap:6px}
+  #ui .tg-heading h2 {font-size:18px}
+  .tg-overview small {display:none}
+  .tg-overview strong {font-size:1.6em}
+  .tg-root .tg-goal {gap:2px}
+  .tg-goal .training-medal {height:42px}
+  .tg-hero {padding:.3em 0 .55em}
+  .tg-summary {padding-bottom:.45em}
+  .tg-case {gap:1em;padding:1em}
+  .tg-shelf {gap:.6em}
+  .tg-slot .training-medal {height:55px}
+  .tg-case-intro strong {font-size:1.65em}
+}
+@media (max-width:760px) {
+  .tg-progress {width:45px; justify-content:center}
+  .tg-progress span {display:none}
+  .tg-head .tg-plain .wt-icon {display:none}
+  #ui .tg-heading h2 {font-size:17px}
+  .tg-head {gap:.42em}
+  .tg-heading .emblem {width:24px}
+}
+@media (max-width:660px) and (min-height:505px), (max-width:925px) and (orientation:portrait), (max-width:545px) {
+  #ui #modalBox[data-page=training] {width:100%;height:100%;--head:84px;--rail:auto;--gutter:12px}
+  .tg-root {font-size:14px}
+  .tg-body {grid-template-columns:100%;grid-template-rows:min(73vw,39dvh) minmax(0,1fr)}
+  #tg-detail {border:0;border-top:1px solid #bc8f55}
+  .tg-head {
+    display:grid; grid-template-columns:1fr auto auto; grid-template-rows:1fr 1fr;
+    column-gap:7px; row-gap:0; padding-block:2px;
+  }
+  .tg-heading {grid-area:1/1/2/4}
+  .tg-heading .emblem {width:26px}
+  #ui .tg-heading h2 {font-size:21px}
+  .tg-head .tg-close {grid-area:1/3/2/4;justify-self:end;width:35px;height:35px;min-height:0}
+  .tg-progress {width:100%;justify-content:start;font-size:12px;column-gap:.5em;row-gap:2px}
+  .tg-progress span {display:inline-block; font-size:0}
+  .tg-progress span::before {content:"Drills";font-size:12px}
+  .tg-progress div {height:4px;width:94%}
+  .tg-root .tg-head .tg-plain {font-size:.9em;min-height:35px}
+  .tg-head .tg-plain .wt-icon {display:block}
+  .tg-case {padding:1em .65em}
+  .tg-case-intro strong {font-size:1.65em}
+  .tg-case-intro p {font-size:.91em}
+  .tg-shelf {grid-template-columns:repeat(2,minmax(0,1fr));gap:.6em}
+  .tg-root .tg-slot {padding:.67em .18em;gap:.21em;font-size:.9em}
+  .tg-slot .training-medal {height:60px}
+  .tg-share {gap:.6em}
+  .tg-share label {width:100%;justify-content:center}
+  .tg-root .tg-drill {min-height:42px}
+  .tg-root .tg-main {padding:.56em}
+  .tg-award {top:10%;max-width:98vw;width:max-content}
+  .tg-award strong {font-size:1.34em}
+}
+@media (max-width:600px) and (max-height:700px) {
+  .tg-body {grid-template-rows:min(68vw,34dvh) minmax(0,1fr)}
+  .tg-overview small {display:none}
+  .tg-hero {padding:.36em 0}
+  .tg-overview strong {font-size:1.36em}
+  .tg-overview span {font-size:.91em}
+  .tg-goal .training-medal {height:42px}
+  .tg-root {font-size:13px}
+  .tg-summary {padding-bottom:.4em}
+}
+@media (min-width:600px) and (max-width:925px) and (orientation:portrait) {
+  .tg-body {grid-template-rows:min(59vw,51dvh) minmax(0,1fr)}
+}
+@media (max-width:545px) and (max-height:550px), (max-height:350px) {
+  .tg-body {overflow-y:auto}
+  #tg-detail {min-height:280px}
+  .tg-map {min-height:190px}
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-root *,.tg-root *::after,.tg-award {animation:none !important;transition:none !important}
+}
+
+/* The game canvas sits behind the controls while the academy owns the camera. */
+.tg-map {overflow:hidden}
+.tg-map.tg-ready {touch-action:none;cursor:grab}
+.tg-map.aiming {cursor:pointer}
+.tg-map.dragging {cursor:grabbing}
+#ui .tg-map #game {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+.tg-ready::after {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse,transparent 54%,#09151f44 98%);
+  box-shadow:inset 0 0 22px #100d067a;
+}
+.tg-compass {transform:rotate(var(--bearing,0rad));transform-origin:50% 54.54%;pointer-events:none}
+.tg-map.tg-ready .tg-pin {width:max-content;height:auto;min-height:0}
+.tg-map.tg-ready .tg-pin::before,.tg-map .tg-pin[hidden] {display:none}
+.tg-over .tg-plaque {border-color:#fff;box-shadow:0 0 0 2px #34210c,0 0 13px 3px #ffe88eae}
+.tg-camera,.tg-nav {display:none}
+.tg-ready .tg-camera {display:block;--ctrl:clamp(32px,4.45cqw,46px);font-size:clamp(13px,1.74cqw,19px)}
+.tg-lens,.tg-near .tg-nav {
+  display:flex;align-items:center;position:absolute;z-index:3;
+  border-radius:6px;overflow:hidden;color:#ffebbe;
+  background:linear-gradient(#29323df5,#111924fa 68%);border:1px solid #c7a165;
+  box-shadow:0 0 0 2px #130f09a3,0 4px 10px #04061085,inset 0 1px #fff2cd45;
+}
+.tg-lens {bottom:2.6%;right:2.2%}
+.tg-nav {top:3%;left:2.2%}
+.tg-nav span {min-width:5.9em;text-align:center;font:bold 1.08em/1 var(--royal-heading);color:#fff4dc}
+.tg-camera button {
+  display:flex;align-items:center;justify-content:center;gap:.5em;color:inherit;font-weight:600;
+  height:var(--ctrl);width:var(--ctrl);border-left:1px solid #ebd09944;
+}
+.tg-camera button:first-child {width:auto;border:0;padding:0 .82em;background:#855a233d}
+.tg-camera [data-view=next] {border:0}
+.tg-camera svg {width:1.18em;height:1.18em}
+.tg-camera button:hover {background:#694421;color:white}
+.tg-camera button:disabled {color:#afa891;cursor:default;background:none;opacity:.62}
+.tg-near .tg-lens button:nth-child(2) {border:0}
+.tg-near .tg-camera [data-view=focus] {display:none}
+@container (max-width:700px) {
+  .tg-map:not(.tg-near) .tg-lens [data-view^=rotate] {display:none}
+}
+@container (max-width:460px) {
+  .tg-map:not(.tg-near) .tg-lens {display:none}
+  .tg-lens {right:2.7%}
+  .tg-nav {left:3%}
+}
