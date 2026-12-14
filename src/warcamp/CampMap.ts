@@ -86,6 +86,7 @@ ${[-1,1].map(side=>`<g transform="scale(${side} 1)">
 </g>`).join('')}
 ${building('armory',1.15)}${building('hall',1.15)}${building('lodge',.87)}
 ${building('barracks',1.15)}${building('tavern',1.15)}
+${building('gym',1,3.4)}
 ${building('tailor',.85,BUILDING_OFFSET.stalls)}${building('market',.85,BUILDING_OFFSET.stalls)}
 ${building('infirmary',.93,BUILDING_OFFSET.tent)}${building('workshop',.93)}
 ${stamp('house',0,-29,1.94)}${stamp('turret',-7,-26)}${stamp('turret',7,-26)}

@@ -12,13 +12,15 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 Run `npm run dev` and open [play.html](play.html). The **Grand War Table** opens after arrival. Choose a mode directly or use **Play** to start the featured Quick Play match. The arrows below the modes open more activities and camp services.
 
 Choose **Explore camp**, press **Esc**, or walk with **WASD** to leave the table. Turn with the mouse or arrow keys.
-Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 40 residents.
+Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 41 residents.
 Look for Lieutenant Reed by the gate to begin the optional Crown Courier errand.
 Select **Change main** or press **B** to preview the eight playable characters. Choose **Make main** to save your character, class and movement ability for camp and Quick Play.
 
 Eight simulated visitors roam the avenue and shops. Look for their blue name tags, or follow one through **Residents → Visiting players**. Press **G** or tap **Emotes** and pick a gesture. A nearby visitor can wave back or join your dance. **H** waves immediately.
 
 Use **M** for the map, **Q** for shortcuts and Photo mode, **V** to change view, **F2** to hide the HUD and **P** to deploy.
+
+Choose **Around camp** for [The Copper Acorn](play.html?tavern) and [Gilded Gains Gym](play.html?gym). Play five-card draw against Pip, Berry or a friend sharing the device, take piano requests, or settle a pie dispute with Biscuit. Across camp, Anaflow leads two eight-rep challenges. See the [tavern and gym guide](docs/warcamp/README.md#the-copper-acorn-and-gilded-gains-gym).
 
 ### Personal mechs
 

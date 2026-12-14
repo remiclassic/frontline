@@ -457,7 +457,7 @@ export class GameRenderer {
   private insetFailed=false;
   /** High preset field binoculars. Reuse the current camera for one magnified
    * sample, then present the peripheral scene at the player's normal FOV. */
-  render(peripheralFov?:number) {
+  render(peripheralFov?:number, interior?:{scene:THREE.Scene;camera:THREE.PerspectiveCamera}) {
     this.renderer.info.reset();
     const cam=this.camera,zoomed=cam.fov;
     const lens=this.inset;
@@ -482,7 +482,12 @@ export class GameRenderer {
         this.inset?.parentElement?.classList.remove('fieldGlass');
       }
     }else if(lens)lens.parentElement?.classList.remove('fieldGlass');
-    try{this.draw();}finally{
+    try{
+      // Indoor sets have their own lighting and camera. Keep outdoor
+      // weather, grading and first-person overlays on the valley pass.
+      if(interior)this.renderer.render(interior.scene,interior.camera);
+      else this.draw();
+    }finally{
       if(cam.fov!==zoomed){cam.fov=zoomed;cam.updateProjectionMatrix();}
     }
     const i = this.renderer.info.render;

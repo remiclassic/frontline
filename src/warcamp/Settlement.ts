@@ -55,6 +55,7 @@ export const CAMP_MAP: MapDef = {
     [[15,-8],[15,-14],[15,-18],approach('workshop')],
     [[15,-18],approach('lodge')],
     [approach('training'),[-42,3],[-41,14],[-34,22],[-34,41],[-49,67],[-95,83],[-131,72]],
+    [[-41.3,11],approach('gym')],
     [[-111,-107],[-85,-78],[-36,-58],[-31.5,-39],[-32,-32],[-32,-10],[-34,1]],
     [[-28,1],[-28,-13.5],[-25,-15],[-25,-24]],
     [[31,1],[32,-13],[31.3,-19],[31.3,-31],[32,-37.4],[49,-37.4],[52,-41],[87,-40],[109,-40],[135,-40],[147,-69]],
@@ -439,6 +440,17 @@ function shops(w:Workshop,sign:Inscribe){
 
 function services(w:Workshop,sign:Inscribe) {
   const {world,frame,acc}=w;
+  // The deck and its exercisers are animated together in Gym. Keep the
+  // step, mats and rear wall solid even when that view is out of range.
+  const gym=site('gym'), deck=frame(gym.x,gym.z,gym.yaw);
+  const block=(x:number,z:number,hw:number,hd:number,h:number)=>
+    w.col.addBox(...deck.w(x,z),hw,hd,gym.yaw,deck.y0,deck.y0+h,MAT_WOOD);
+  block(0,-3,4.5,3,.13);
+  block(0,-4.1,4.5,1.9,3.5);
+  block(0,-1.59,1.02,.7,2.45);
+  for(const side of sides)block(side*3.19,-1.55,1.01,.86,2.45);
+  sign(deck,gym.name,0,3.19,-5.38,3.74);
+  w.paths.push([...deck.w(0,-3),3.5,5]);
   const yard=site('workshop'), med=site('infirmary');
   const bench=lodge(w,yard,sign,0x824428,3.64,1.92,4.03);
   for(const s of sides) {

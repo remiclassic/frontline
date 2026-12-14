@@ -35,6 +35,9 @@ import './warcamp.css';
 import './warTable.css';
 import './campSections.css';
 import './shop.css';
+import { OffDuty } from './OffDuty';
+import './offDuty.css';
+import './tavernGames.css';
 import './social.css';
 import './crafting.css';
 
@@ -49,6 +52,8 @@ const shortcuts:Record<string,string> = {
 
 export class Warcamp {
   readonly walker:Walker;
+  private offDuty:OffDuty;
+  get interior(){return this.offDuty?.interior;}
   readonly practice:Practice;
   readonly motor:MotorPool;
   private foundry:FoundryView;
@@ -99,6 +104,7 @@ export class Warcamp {
       g.choice.cls=CLASS_IDS.includes(cls)?cls:'leader';
     } catch { g.choice.cls='leader'; }
     this.walker=new Walker(g);
+    this.offDuty=new OffDuty(g,this.walker);
     this.alpine=new Alpine(g);
     this.residents=new Residents(g);
     this.visitors=new Visitors(g,this.residents.positions);
@@ -155,7 +161,7 @@ export class Warcamp {
         if(!instant||e.button!==0)return;
         e.preventDefault();
       }else if(instant&&e.detail)return;
-      if(!el.dataset.camp?.startsWith('artisan:hit'))g.audio.uiClick();
+      if(!el.dataset.camp?.startsWith('artisan:hit')&&!el.dataset.camp?.startsWith('pub:note'))g.audio.uiClick();
       this.act(el.dataset.camp!);
     };
     this.root.addEventListener('click',activate);
@@ -258,6 +264,7 @@ export class Warcamp {
   get atWarTable() { return this.page==='command'&&!this.hidden; }
   get canBrowse() { return !this.walker.intro&&!this.practice.active&&!this.motor.active&&!this.river.active; }
   private close() {
+    this.offDuty.leave();
     this.leaveBench();
     this.foundry.close(this.walker);
     this.residents.frame(this.walker,false);
@@ -276,6 +283,7 @@ export class Warcamp {
     this.needsCapture=false;
   }
   private back() {
+    if(this.offDuty.goBack())return;
     if(this.page==='bench'&&this.crafting.cancel()){this.open('bench',true);return;}
     const previous=this.history.pop();
     if(!previous)return this.close();
@@ -377,7 +385,7 @@ export class Warcamp {
   private contact() {
     const w=this.walker,p=nearest(w.x,w.z);
     // Keep the central table and drill line directly usable from their marks.
-    if(p&&['command','training','mechs'].includes(p.id)&&Math.hypot(w.x-p.x,w.z-p.z)<1.1)return;
+    if(p&&['command','training','mechs','tavern'].includes(p.id)&&Math.hypot(w.x-p.x,w.z-p.z)<1.1)return;
     return this.residents.nearby(w);
   }
   private perform(name:SocialEmote|'idle') {
@@ -397,6 +405,15 @@ export class Warcamp {
     const h=this.hearth,i=Number(arg);
     this.feedback='';
     switch(id) {
+      case 'pub':case 'stakes':
+        if(action==='pub:beer'&&this.page==='tavern'){
+          this.go('tavern');
+          w.yaw+=Math.PI;
+          w.drink(true);
+          this.message('Mind the Step · Who put the ground there?');
+        }else this.offDuty.act(id,arg);
+        break;
+      case 'water':w.drink(false);this.message('Water · The ground has agreed to a truce.');break;
       case 'nav':this.navigate(arg);break;
       case 'bench':this.visitBench(arg,kit);break;
       case 'artisan':
@@ -557,6 +574,7 @@ export class Warcamp {
     });
     if(id==='command'&&!replace)this.tablePage=0;
     if(this.page!==id){
+      this.offDuty.leave();
       this.leaveBench();
       this.foundry.close(w);
       this.fitting.close();
@@ -570,6 +588,16 @@ export class Warcamp {
     g.input.exploring=false;
     this.mx=this.my=0;
     w.skip();
+    if(id==='tavern'||id==='gym'){
+      this.tableFrame=undefined;
+      w.tableView(false);
+      $('hud').hidden=true;
+      $('shade').hidden=false;
+      $('rail').hidden=true;
+      $('panel').dataset.page=id;
+      this.offDuty.enter(id,$('panel'),!!this.history.length);
+      return;
+    }
     let body='',title=p?.name??'The Warcamp';
     const b=button;
     const d=this.hearth.data;
@@ -611,7 +639,7 @@ export class Warcamp {
         b('track:'+(this.conversations.target||'gate'),'Crown courier','Talk to '+site(this.conversations.target||'gate').host,'record'));break;
       case 'infirmary':body=grid(b('drill:medic','Medic lesson'),b('drill:firstaid','First aid'),b('hunts:tonic','Apothecary','Trade spare materials for trail tonic','training'));break;
       case 'workshop':body=grid(b('drill:engineer','Engineer lesson'),b('drill:logistics','Logistics'));break;
-      case 'tavern':case 'fire':body=grid(emoteButton(),b('celebrate','Victory pose'),b('emote:sit','Sit'),b('emote:wave','Wave'),b('social','Camp residents'),b('dice','Roll against Pip'))+'<p id="wc-dice" role="status">Two dice each. High roll wins.</p>';break;
+      case 'fire':body=b('tavern','The Copper Acorn','Play cards or join the band')+grid(emoteButton(),b('celebrate','Victory pose'),b('emote:sit','Sit'),b('emote:wave','Wave'),b('social','Camp residents'),b('dice','Roll against Pip'))+'<p id="wc-dice" role="status">Two dice each. High roll wins.</p>';break;
       case 'social':{
         title='Camp residents';
         const people=this.residents.people;
@@ -626,7 +654,7 @@ export class Warcamp {
           '<p>Choose a name to follow their marker. To talk to a resident, '+use+'.</p>'+
           (this.tracking?b('track:','Clear marker'):'')+
           (!this.conversations.complete?b('track:'+site(this.conversations.target||'gate').host,'Crown courier','Speak to '+site(this.conversations.target||'gate').host,'record',true):'')+
-          '<h3>Station hosts</h3>'+grid(...people.filter(atPost).map(find))+
+          '<h3>Station hosts</h3>'+grid(...people.filter(atPost).map(find),b('gym','Anaflow','Fitness coach · Gilded Gains Gym'))+
           '<h3>Around camp</h3>'+grid(...people.filter(p=>!atPost(p)).map(find));
         break;
       }
@@ -634,7 +662,7 @@ export class Warcamp {
     }
     if(id==='hall')body=grid(b('archive','Hall of keepsakes','Stories & campaign honours','record'),b('hearth','My company','Recruit & build','campaign'),
       b('hunts:bestiary','Bestiary','Field research','howto'),b('go:lodge','Trophy gallery','Visit Huntsmaster’s Lodge','scenario'))+body;
-    if(['armory','motor','infirmary','tavern','fire','lodge','workshop'].includes(id))
+    if(['armory','motor','infirmary','fire','lodge','workshop'].includes(id))
       body=b('works:craft','Crafting','Recipes & materials','custom')+body;
     if(id==='workshop')body=b('works:build','Construction','Upgrade camp buildings','campaign')+body;
     if(id==='workshop')body=grid(b('bench:smith','Blacksmith','Work the forge'),b('bench:tailor','Tailor','Stitch clothing'))+body;
@@ -645,7 +673,7 @@ export class Warcamp {
     if(id==='hearth'||id==='barracks')body=b('bench:wardrobe','Squad wardrobe','Mix crafted pieces across all eight characters')+body;
     if(projects.includes(id as Project))body+=b('projects','Improve camp',d.crowns+' crowns · '+works[id as Project].name+' level '+d.levels[id as Project],'custom');
     if(id==='workshop'&&d.levels.workshop)body+=b('river','Fish at East Bridge','Travel to the fishing club','play');
-    if(id==='fire'||id==='tavern')body+=d.wins>d.feasts?b('feast','Join victory supper','Celebrate at the hearth','campaign',true):b('hearth','Share a meal','Choose a companion','record');
+    if(id==='fire')body+=d.wins>d.feasts?b('feast','Join victory supper','Celebrate at the hearth','campaign',true):b('hearth','Share a meal','Choose a companion','record');
     if(this.conversations.complete&&!d.courier&&id==='hall')body+=b('delivery','Claim 3 crowns','Crown Courier','record',true);
     if(id!=='command'&&id!=='emotes'){
       const stationHeader=id==='market'||id==='board'||id==='tailor'||id==='barracks';
@@ -690,6 +718,7 @@ export class Warcamp {
   key(code:string):boolean {
     const {g,walker:w}=this;
     if(code==='F3')return false;
+    if(!g.ui.modalOpen&&this.offDuty.keypress(code))return true;
     if(this.page==='bench'&&!g.ui.modalOpen&&this.crafting.key(code)){
       this.open('bench',true);
       return true;
@@ -745,6 +774,7 @@ export class Warcamp {
       else this.practice.key(code);
       return true;
     }
+    if(w.tipsy&&code==='KeyR'){this.act('water');return true;}
     const bench=code==='KeyE'?tableAt(w.x,w.z,w.yaw):undefined;
     if(bench){this.visitBench(bench);return true;}
     const resource=code==='KeyE'?gatheringAt(w.x,w.z):undefined;
@@ -850,6 +880,12 @@ export class Warcamp {
         text(this.root.querySelector<HTMLElement>('[data-camp=jump] span')!,driving?'Brake':'Jump');
       }
       const active=this.practice.active||driving||fishing;
+      const beer=$('beer');
+      beer.hidden=!w.tipsy||active;
+      if(!beer.hidden){
+        beer.classList.toggle('still',opts.reducedMotion||!opts.motionIntensity);
+        text(beer.querySelector('span')!,`Hic! · ${w.tipsy}s · Water${g.touch||inp.padActive?'':' ('+keyName(opts.binds.KeyR??'KeyR')+')'}`);
+      }
       $('activity').hidden=!active;
       $('hud').classList.toggle('busy',active);
       if(active){
@@ -876,6 +912,7 @@ export class Warcamp {
       if((this.toastTime-=dt)<=0)text($('status'),'');
     }
     this.alpine.tick(dt);
+    this.offDuty.tick(modal?0:dt);
     this.foundry.tick(dt);
     this.resources.tick(dt);
     this.tables.tick(dt);
@@ -890,6 +927,7 @@ export class Warcamp {
     this.npcMs=performance.now()-start;
   }
   dispose() {
+    this.offDuty.dispose();
     this.crafting.close();
     this.tables.dispose();
     this.foundry.close(this.walker);

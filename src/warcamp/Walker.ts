@@ -50,6 +50,14 @@ export class Walker {
   private poseView = 0;
   private facing?: number;
   private elapsed = 0;
+  private beer = 0;
+  private wobble = 0;
+  get tipsy() { return Math.ceil(this.beer); }
+  drink(beer:boolean) {
+    this.beer=beer?20:0;
+    this.wobble=0;
+    if(beer)this.game.audio.hiccup();
+  }
   private tableAspect = 0;
   private tableEdge = 0;
   private tableReach = 0;
@@ -128,6 +136,7 @@ export class Walker {
   }
   skip() { this.elapsed = INTRO_SECONDS; }
   teleport(x: number, z: number, yaw: number, surface?:number) {
+    this.drink(false);
     this.skip();
     this.posing=false;
     this.poseView=0;
@@ -177,6 +186,20 @@ export class Walker {
     dt = clamp(dt,0,.1);
     const opts = this.game.settings.data;
     const length = Math.hypot(moveX, moveForward);
+    // Swerve only on a voluntary stride, before the ordinary collision
+    // solve. A hiccup at rest can rock the actor but never displace them.
+    if(this.beer>0){
+      const previous=this.beer;
+      this.beer=Math.max(0,this.beer-dt);
+      if(Math.floor((previous+2)/5)!==Math.floor((this.beer+2)/5))this.game.audio.hiccup();
+      const t=20-this.beer;
+      const sway=Math.sin(t*3.7)*.46+Math.sin(t*2.17)*.32+Math.sin(t*5.13)**9*.4;
+      this.wobble=opts.reducedMotion?0:sway*Math.min(1,this.beer/3,t*4)*Math.min(1,opts.motionIntensity);
+      if(this.grounded&&!dodge&&!jump){
+        const angle=.47*this.wobble,c=Math.cos(angle),s=Math.sin(angle);
+        [moveX,moveForward]=[c*moveX+s*moveForward,c*moveForward-s*moveX];
+      }
+    }
     if(this.posing && (length || jump || dodge))this.perform('idle');
     if (opts.reducedMotion || length || lookX || lookY || jump || dodge) this.skip();
     this.elapsed += dt;
@@ -214,6 +237,7 @@ export class Walker {
       if(Math.abs(angleDiff(this.facing,this.yaw))<.01)this.facing=undefined;
     }
     this.actor.tick(dt,this.x,this.z,this.heading,speed,this.y,this.posing?0:this.pitch * .48,!this.grounded);
+    this.actor.root.rotation.z=-.17*this.wobble;
     if(this.actor.emoteName==='idle')this.posing=false;
     // Use the contacting boot's print so a splash or stone tap coincides
     // with the actual puddle or paver, even at the edge of a path.
@@ -313,7 +337,7 @@ export class Walker {
       pos.y += 17.6 * arrival;
       pos.z -= 1.8 * arrival;
     }
-    const roll = -.023*intensity*opts.cameraSway*gait.dodgeSide*gait.dodge;
+    const roll = -.023*intensity*opts.cameraSway*gait.dodgeSide*gait.dodge+.041*this.wobble*opts.cameraSway;
     camera.rotation.set(this.pitch - .077*arrival,this.yaw - .055*arrival,roll,'YXZ');
     const fov = lerp(opts.fov + 2*intensity*gait.dodge, 69, arrival)/this.rangeZoom;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }

@@ -60,6 +60,7 @@ export class AudioManager {
   private engType = '';
   private score?:WoodlandScore;
   private musicLevel=-1;
+  private pianoUntil=0;
   private previousSpeed=0;
   private readonly footsteps = new Footsteps(this);
   private campAmbience?: CampAmbience;
@@ -212,7 +213,7 @@ export class AudioManager {
 
   private mixMusic(t: number) {
     const d = this.settings.data;
-    const level = d.music * (d.radio > 0 && t < this.duckUntil ? .54 : 1);
+    const level = d.music * (t < this.pianoUntil ? .14 : d.radio > 0 && t < this.duckUntil ? .54 : 1);
     if (level === this.musicLevel) return;
     if (this.musicLevel < 0) this.buses.music.gain.value = level;
     else this.buses.music.gain.setTargetAtTime(level,t,this.musicLevel < level ? .29 : .045);
@@ -456,6 +457,22 @@ export class AudioManager {
     this.play('token','ui',.064,1.08+Math.random()*.12);
   }
   uiClick() { this.play('token','ui',.25,.84+Math.random()*.12); }
+  /** Short hammer attack and slightly detuned strings on the saloon upright.
+   * User-played notes follow the effects slider like the other instruments. */
+  piano(key:number, backing=false) {
+    if(!this.ctx || this.ctx.state!=='running')return;
+    const f=[261.63,293.66,329.63,349.23,392,440,493.88,523.25][key];
+    if(!f)return;
+    this.pianoUntil=this.ctx.currentTime+1.5;
+    const pan=(key-3.5)*.09, k=backing?.45:1;
+    for(const [harmonic,decay,level] of [[1,1.75,.087],[1.004,1.38,.044],[2.002,.82,.053],[3.008,.51,.023],[4.018,.32,.015],[6.05,.085,.023]]){
+      this.tone('sfx','sine',f*harmonic*1.002,f*harmonic,decay,k*level,0,pan);
+    }
+  }
+  hiccup() {
+    this.tone('sfx','triangle',157,492,.108,.074);
+    this.tone('sfx','sine',315,119,.145,.069,.088);
+  }
   /** A single strike. The director times the replies so a skip cancels the rest of the roll. */
   storyNote(cue:'call'|'roll'|'ninth'|'knock'|'chord',index=0) {
     if(cue==='knock'){this.play('clack','sfx',.3,.74);return}

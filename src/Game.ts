@@ -271,6 +271,8 @@ export class Game {
     const skyfall=qs.has('skyfall');
     const field=qs.get('field') || (skyfall?'ravenspike':null);
     if(qs.has('story')) this.ui.openModal('story');
+    else if(this.camp&&qs.has('tavern'))this.camp.open('tavern');
+    else if(this.camp&&qs.has('gym'))this.camp.open('gym');
     else if(qs.has('foundry')) this.ui.mech.open(this);
     else if(field && MECH_MAP_IDS.includes(field)) this.ui.mechBattles.open(this,field);
     else if(qs.has('mechs')) this.ui.mechBattles.open(this);
@@ -1691,7 +1693,7 @@ export class Game {
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.pc && this.state === 'playing' ? this.pc.yaw : cam.rotation.y);
     {
       const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && !!this.match?.dyn.indoor.at(p.pos.x,p.pos.z,p.pos.y);
-      this.audio.setIndoor(inside ? 1 : p?.vehicle && this.pc?.cockpit ? .55 : 0);
+      this.audio.setIndoor(inside || this.camp?.interior ? 1 : p?.vehicle && this.pc?.cockpit ? .55 : 0);
       const ride=p?.vehicle??this.camp?.motor.vehicle;
       this.audio.setEngine(m?.drop?.phase==='aboard' ? 'airship' : !ride ? '' : ride.afloat ? 'afloat' : ride.variant==='standard' ? ride.type : ride.variant);
       this.audio.setWind(m?.drop?.phase==='gliding' ? 1 : this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
@@ -1741,7 +1743,7 @@ export class Game {
       && !m.player.vehicle && !this.input.touchMode && !this.ui.mapOpen &&
       this.gr.q.post >= 2;
     this.ui.mech.tick(dt);
-    this.gr.render(glass?this.settings.data.fov:undefined);
+    this.gr.render(glass?this.settings.data.fov:undefined,this.camp?.interior);
     this.still?.export(this.canvas);
     this.cinema?.export(this.canvas);
     this.renderMs = performance.now() - r0;

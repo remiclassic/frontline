@@ -19,7 +19,7 @@ export const PLACES = [
   place('barracks','Barracks',-17,southRow,west,'Sergeant Hazel','Eight companions. Who will lead you into the field?'),
   place('tailor','Tailor',-13,19,west,'Needle','I have colours for every season.'),
   place('motor','Motor Pool',43,-7,east,'Cog','The course is yours. Bring it back in one piece.'),
-  place('tavern','The Copper Acorn',17,southRow,east,'Pip','A seat by the fire and a game of dice?'),
+  place('tavern','The Copper Acorn',17,southRow,east,'Pip','Cards on the felt, paws off the chandelier. That goes double for the pianist.'),
   place('hall','Hall of Champions',17,northRow,east,'Archivist Elm','Every medal in this hall has a story.'),
   place('market','Quartermaster',13,19,east,'Fern','Check your stores before you set out.'),
   place('board','Mission Board',6,6,0,'Duty officer','Choose a task to carry with you.'),
@@ -29,6 +29,7 @@ export const PLACES = [
   place('gate','Crown Gate',4,24,Math.PI,'Lieutenant Reed','Welcome to the Golden Crown. Let me show you around.'),
   place('lodge','Huntsmaster’s Lodge',19,-18,east,'Warden Lark','Bring back a specimen from each hunt. I’ll put the first of each kind on display.'),
   place('mechs','Mech Foundry',39,-15,0,'Master Copper','We fit the joints on the hoist, then run each frame across the brass plates.'),
+  place('gym','Gilded Gains Gym',-43,11,west,'Terry','Anaflow runs the class. I count the reps and catch the occasional sequin.'),
 ];
 export type Place = typeof PLACES[number];
 export const site = (id:string) => PLACES.find(p => p.id === id)!;

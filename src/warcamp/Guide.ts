@@ -24,7 +24,7 @@ const symbols:Record<string,string> = {
   hall:'trophy', archive:'library', projects:'siege', map:'map', tailor:'customize',
   lodge:'hunts', armory:'play', training:'training', motor:'iron', gate:'hub',
   mechs:'iron', 'modal:mech':'custom', 'modal:mechBattles':'play',
-  infirmary:'shield', workshop:'custom', fire:'hub', tavern:'hub', rangebook:'training',
+  infirmary:'shield', workshop:'custom', fire:'hub', tavern:'hub', gym:'training', rangebook:'training',
   'modal:custom':'customize', 'modal:frontier':'frontier', 'modal:howto':'campaign',
   'modal:settings':'settings', 'modal:stats':'trophy', 'modal:ops':'missions', 'hunts:bestiary':'campaign',
   'hunts:contracts':'hunts', 'hunts:forge':'shield', 'works:pack':'inventory',
@@ -55,6 +55,8 @@ export function hud(touch:boolean) {
   </svg>
   <div id="wc-visitors" aria-hidden="true" hidden></div>
   <div id="wc-hud">
+    <div id="wc-beer" hidden><button data-camp="water"><span></span></button>
+      ${Array.from({length:18},(_,i)=>`<i style="left:${(i*41)%100}%;--size:${8+i%6*7}px;animation-delay:-${(i*.71)%4.2}s"></i>`).join('')}</div>
     <div class="wc-brand">${EMBLEM}<div><div class="wc-kicker">Golden Crown</div><strong>The Warcamp</strong></div></div>
     <div class="wc-account">
       <button data-camp="barracks" class="wc-switch">Characters</button>
@@ -100,6 +102,8 @@ export function quick(g:Game) {
     button('play','Quick Play',MAPS[battle.map].name+' · '+MODES[battle.mode].name,'play',true),
     button('modal:story','Story Mode',g.ui.story.label,'campaign',true),
     button('command','War table','Modes & campaigns','campaign'),
+    button('tavern','The Copper Acorn','Tavern · Poker, piano & brawls'),
+    button('gym','Gilded Gains Gym','Work out with Anaflow'),
     button('mechs','Mech Foundry','Customize & play mech battles'),
     button('shop','Armour Shop','Spend Laurels on outfits'),
     button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),
@@ -147,6 +151,7 @@ export function nearest(x:number,z:number) {
   for (const p of PLACES) {
     // Let players browse at the specimen stands as well as on the porch.
     if(p.id==='lodge'&&x>=p.x&&x<p.x+9.2&&Math.abs(z-p.z)<3.1)return p;
+    if(p.id==='tavern'&&x>=p.x&&x<p.x+8.9&&Math.abs(z-p.z)<4)return p;
     if(p.id==='mechs'&&x>=32.5&&x<=46.4&&z>=-21&&z<=-16)return p;
     const d=distance(p,{x,z});
     if(d<range) { best=p;range=d; }

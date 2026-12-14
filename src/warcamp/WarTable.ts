@@ -48,8 +48,8 @@ const pages: { name: string, tab: string, cards: Card[] }[] = [
       ['works:gather', 'frontier', 'Gathering', 'Find resources'],
       ['social', 'missions', 'Camp Residents', 'Find someone'],
       ['hall', 'trophy', 'Hall of Champions', 'Service record'],
-      ['modal:settings', 'settings', 'Settings', 'Controls & accessibility'],
-      ['gate', 'campaign', 'Help', 'Orientation & manual'],
+      ['tavern', 'hub', 'The Copper Acorn', 'Poker, piano & brawls'],
+      ['gym', 'training', 'Gilded Gains Gym', 'Train with Anaflow'],
     ],
   },
 ];

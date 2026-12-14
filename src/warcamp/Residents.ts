@@ -73,6 +73,8 @@ export function routines(){
   shift('wisp','marksman',[15,-6,-1.3,8,'study'],[6,-6,2,8,'study']);
   shift('acorn','scout',[-14,-6,1.55,8,'wave'],[-6,-6,-2.15,8,'point']);
   shift('timber','crewman',[39,10.5,-2.5,8,'tinker'],[38,3.8,1.5,8,'wave']);
+  const gym=site('gym');
+  list.push({person:vendor('gym'),cls:'engineer',stops:[[gym.x+.14,gym.z+4.36,.37,8,'clap']]});
   return list;
 }
 

@@ -10,9 +10,23 @@ use **Visit Lodge** for fast travel, or visit Burr at the Armory and Sage at the
 
 Open [the game](../../play.html) through the Vite server. Press Enter to skip the opening camera move. Look for the fox wearing a plumed cap on the right side of the avenue. Click Lieutenant Reed, tap him on a touchscreen or face him at close range and press E or gamepad Y. Choose **Take a dispatch**. Follow the marker to Fern, take her delivery to Cog and report back to Reed. The Hall of Champions records the Crown Courier badge. This optional errand has its own local storage key.
 
-Press **T** or use **Quick access → Camp residents** to track any of the 40 residents, including people on patrol. **H** waves. Nearby residents who are standing with free hands can wave back. Each character has an authored greeting, a question, directions and a link to a relevant camp activity. Try a game of dice with Pip in the Copper Acorn. The dialogue is text based.
+Press **T** or use **Quick access → Camp residents** to track any of the 41 residents, including people on patrol. **H** waves. Nearby residents who are standing with free hands can wave back. Each character has an authored greeting, a question, directions and a link to a relevant camp activity. Try a game of dice with Pip in the Copper Acorn. The dialogue is text based.
 
 Press **M** to track a station or travel directly. **Q** opens shortcuts and Photo mode. **F2** hides or restores the HUD. **V** changes perspective and **P** opens the war table. The uppermost towers, distant forts and falls are scenic. The lower court, red stair, war table, market, stations and practice areas are accessible.
+
+## The Copper Acorn and Gilded Gains Gym
+
+Choose **Around camp** on the Grand War Table or open **Quick access** with **Q**. You can also walk to either venue and press **E** at its entrance. **Esc** leaves an activity, then returns to the previous screen.
+
+At [The Copper Acorn](../../play.html?tavern) on the east side of the courtyard, your 24 free chips last for this camp visit. Pip refills an empty stack. Games never touch your crowns, Laurels or supplies.
+
+- **Poker** deals five cards. Play against Pip or Berry, or select **2 players · local** and pass one device back and forth. Reveal your hand only on your turn. Trade up to three cards and check or bet. Leaving early forfeits your solo stake and voids a two-player hand.
+- **Blackjack** lets you hit, stand or double on your opening hand. **Pig & Whistle** is a dice race to 24. Bank your points before a one wipes out the unbanked stash.
+- **Piano** lets you play freely with the keys on screen or **1–8**. Choose **Play a request**, listen to Forte, then follow the gold key at your own pace.
+- **Bar fight** pits you against Biscuit for five points. Tap the called move or use **1–3** to punch, duck and block. The loser wears a custard pie. Reduced motion removes the timer.
+- **The bar** offers Nell’s gossip, Tess’s roasts and a beer called Mind the Step. You step outside for 20 seconds of hiccups, bubbles and wobbly walking. Tap **Water** or press **R** to clear it right away. Reduced motion keeps the camera and your stride steady.
+
+[Gilded Gains Gym](../../play.html?gym) is south of the Training Grounds through the west gate. Look for Anaflow in her pink tutu and gold shoes. Join her class and tap **Lift** or press **1** as the diamond enters the gold band. Try to match all eight lifts. **Double espresso** speeds up the set and narrows the target. Each pace keeps its own best score for this visit.
 
 ## Characters and emotes
 
@@ -65,6 +79,8 @@ The Warcamp record is included in **About & saves** backups. `node tools/hearth.
 - [The current build](final/plaza.jpg) includes the live directory, hand props, more varied gestures and custom costumes. [The approach at night](final/night.jpg) uses the same scene and clock as the daytime view.
 
 ## Checks
+
+Run `node tools/warcamp-venues.mjs` to check the tables, music, brawl, beer, exercise class and return to play. It accepts `--webgl` and `--production`.
 
 Run `node tools/warcamp.mjs social --social` to exercise the character preview, saved main, visitor tracking, keyboard and controller gestures, and Quick Play. Add `--webgl` to test the fallback renderer.
 
