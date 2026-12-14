@@ -1,4 +1,7 @@
-import { MODES, type BattleConfig } from '../config';
+import { MODES, type BattleConfig, type ClassId } from '../config';
+import { classPortrait } from '../ui/Portraits';
+import { CLASS_CHARACTER, characterLabel } from '../render/creatures/Species';
+import { emoteButton } from './EmoteWheel';
 import { warIcon as icon } from '../ui/WarTableIcons';
 import { MAPS } from '../world/maps';
 import { site } from './Places';
@@ -39,7 +42,7 @@ const pages: { name: string, tab: string, cards: Card[] }[] = [
     name: 'Around camp',
     tab: 'Around camp',
     cards: [
-      ['barracks', 'company', 'Characters', 'Choose a companion'],
+      ['barracks', 'company', 'Characters', 'Change your main'],
       ['armory', 'play', 'Armory', 'Kits & equipment'],
       ['works:craft', 'custom', 'Crafting', 'Recipes & professions'],
       ['works:gather', 'frontier', 'Gathering', 'Find resources'],
@@ -100,7 +103,7 @@ function pager(page: number) {
 }
 
 /** A page turn changes only the eight smaller cards. Both Play buttons use the same live recommendation. */
-export function warTable(battle: BattleConfig, page: number, back: boolean, laurels=0, storyLabel='Start · 0/16 chapters') {
+export function warTable(battle: BattleConfig, page: number, back: boolean, laurels=0, storyLabel='Start · 0/16 chapters', cls:ClassId='leader') {
   const station = site('command');
   const detail = `${MAPS[battle.map].name} · ${MODES[battle.mode].name} · ${battle.teamSize} v ${battle.teamSize}`;
   return `<div class="wt-layout">
@@ -127,6 +130,10 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
     <button data-camp="mechs" title="Mech Foundry · Customize & play mech battles">${icon('iron')}Mechs</button>
     <button data-camp="quick" aria-label="Quick access" title="Quick access">${icon('custom')}</button>
     <button data-camp="${back ? 'back' : 'close'}" title="${back ? 'Back' : 'Explore camp'} (Esc)">${icon(back ? 'back' : 'close')}${back ? 'Back' : 'Explore camp'}</button>
+  </div>
+  <div class="wt-character">
+    <button data-camp="barracks">${classPortrait(cls)}<span><b>${characterLabel(CLASS_CHARACTER[cls]).name}</b><small>Change main</small></span>${icon('right')}</button>
+    ${emoteButton()}
   </div>
   <button class="wt-play" data-camp="play" aria-label="Play · ${detail}" title="Quick Play · ${detail}">
     ${icon('laurel')}${icon('play')}<span>Play</span>${icon('right')}${icon('laurel')}

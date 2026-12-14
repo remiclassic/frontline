@@ -497,7 +497,7 @@
   }
   .wt-tools button:first-child { padding: 0 .6em }
   .wt-tools svg { width: 1.28em; height: 1.28em }
-  @media (max-width: 860px) {
+  @media (max-width: 975px) {
     .wt-tools { gap: .31em }
     .wt-tools button { padding-inline: .5em; gap: .4em }
     .wt-tools button[data-camp=mechs] svg { display: none }

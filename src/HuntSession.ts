@@ -6,7 +6,7 @@ import { aidTown, type Commission } from './core/Migration';
 import { regions, saveRealm } from './core/Realm';
 import { kingdom, specialty } from './core/Kingdom';
 import { MAPS } from './world/maps';
-import { consumeProvision, workshopHarvest, worksOf } from './core/Economy';
+import { armorFor, consumeProvision, workshopHarvest, worksOf } from './core/Economy';
 import { recipes } from './core/Recipes';
 import { DEFAULT_BATTLE, type BattleConfig } from './config';
 
@@ -28,7 +28,9 @@ export class HuntSession {
     const color=b.colors[0];
     const hunter=loadHunter(),w=worksOf(hunter),dose=g.storyField?undefined:consumeProvision(hunter);
     let packed=!g.storyField&&hunter.tonic,medicine=false;
-    m.provisions={armor:!g.storyField&&!!w.armor,meal:null};
+    const armor=()=>!g.storyField&&!!armorFor(hunter,m.player.cls);
+    m.provisions={armor:armor(),meal:null};
+    m.ev.on('spawn',s=>{if(s===m.player&&m.provisions)m.provisions.armor=armor();});
     if(dose&&(dose.id!=='tea'||id==='frostfang')){
       if(saveHunter(dose.next,hunter)){
         m.provisions.meal=dose.id;

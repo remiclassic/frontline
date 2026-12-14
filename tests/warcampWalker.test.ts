@@ -26,6 +26,49 @@ function fixture() {
 }
 
 describe('Warcamp locomotion', () => {
+  it('lets the camera orbit a performance and returns to the preferred view when it ends',()=>{
+    const {game,walker:w}=fixture();
+    w.poseFirst(true);
+    for(const pose of ['dance','wave'] as const){
+      const yaw=w.yaw;
+      w.perform(pose);
+      for(let i=0;i<15;i++)w.tick(.05,0,0,.14,0,false,false);
+      expect(w.actor.emoteName).toBe(pose);
+      expect(w.actor.soldier.yaw).toBeCloseTo(yaw);
+      expect(w.yaw).toBeCloseTo(yaw-2.1);
+      expect(w.actor.root.visible).toBe(true);
+      expect(game.gr.viewmodel?.root.visible).toBeFalsy();
+      if(pose==='dance')w.perform('idle');
+      for(let i=0;i<60;i++)w.tick(.05,0,0,0,0,false,false);
+      expect(w.actor.emoteName).toBe('idle');
+      expect(w.actor.soldier.yaw).toBeCloseTo(w.yaw);
+      expect(w.actor.root.visible).toBe(false);
+      expect(game.gr.viewmodel?.root.visible).toBe(true);
+    }
+    w.dispose();
+  });
+  it('stops residual running velocity for a seated pose and cancels on new movement, jump, dodge and swap',()=>{
+    const {walker:w}=fixture();
+    w.tick(.1,0,1,0,0,true,false);
+    const z=w.z;
+    w.perform('sit');
+    w.tick(.05,0,0,0,0,false,false);
+    expect(w.z).toBeCloseTo(z);
+    expect(w.actor.emoteName).toBe('sit');
+    w.tick(.05,1,0,0,0,false,false);
+    expect(w.actor.emoteName).toBe('idle');
+    for(const jump of [true,false]){
+      w.teleport(0,27,0);
+      w.perform('dance');
+      w.tick(.05,0,0,0,0,false,jump,!jump);
+      expect(w.actor.emoteName).toBe('idle');
+    }
+    w.perform('dance');
+    w.appearance('crewman');
+    expect(w.actor.emoteName).toBe('idle');
+    expect(w.actor.root.userData.species).toBe('beaver');
+    w.dispose();
+  });
   it.each(CLASS_IDS)('%s gets two impulses on three presses and can jump again after landing',cls=>{
     const {walker:w}=fixture();
     w.appearance(cls);

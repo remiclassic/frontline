@@ -18,8 +18,9 @@ import { Mantle, brushFur } from './Mantle';
 import { costume } from './Costume';
 import { paverHeight } from './AvenueGround';
 import { shade } from '../render/creatures/Sculpt';
+import { SOCIAL_EMOTES, SocialPose, type Emote } from './Emotes';
 
-export type Emote = 'idle' | 'wave' | 'cheer' | 'point' | 'sit' | 'carry' | 'study' | 'tinker' | 'bow' | 'salute' | 'talk' | 'listen';
+export type { Emote };
 
 export interface CampModel {
   species:string;
@@ -50,8 +51,8 @@ export class CampRig extends CharacterRig {
   private gesture = 0;
   private sitting = 0;
   private nod = 0;
-  private readonly seatedFeet=[0,1].map(()=>({planted:false,world:new THREE.Vector3(),normal:new THREE.Vector3(0,1,0)}));
-  private bow = 0;
+  private readonly posedFeet=[0,1].map(()=>({planted:false,world:new THREE.Vector3(),normal:new THREE.Vector3(0,1,0)}));
+  private readonly social = new SocialPose();
   private working = 0;
   private reading = false;
   private held?:THREE.Mesh;
@@ -187,34 +188,40 @@ export class CampRig extends CharacterRig {
     for (const shade of this.shadows) shade.visible=false;
     this.mantle?.animate(dt,{lean:this.spine.rotation.x,seated:1,reduced});
   }
-  /** A seated ankle is solved after the standing gait. Report the actual
-   * seat targets without overwriting the standing solver's persistent locks. */
+  /** Report the posed ankles without overwriting the gait's persistent locks. */
   get contacts():Array<{planted:boolean;world:THREE.Vector3;normal:THREE.Vector3}> {
-    if(this.sitting<=.001)return this.support;
+    if(this.sitting<=.001 && this.social.dance<=.001)return this.support;
     this.root.updateWorldMatrix(true,false);
-    for(let i=0;i<2;i++)this.seatedFeet[i].world.copy(this.foot[i]).applyMatrix4(this.root.matrixWorld);
-    return this.seatedFeet;
+    for(let i=0;i<2;i++)this.posedFeet[i].world.copy(this.foot[i]).applyMatrix4(this.root.matrixWorld);
+    return this.posedFeet;
   }
-  /** The seat lowers the hip after the standing solve. Recompute both leg
-   * segments for the lowered socket instead of rotating a boot below ground. */
-  private seatFoot(i:number,s:Soldier,bench:boolean,ground:(x:number,z:number)=>number) {
+  /** A dance step or seat changes the hip after the standing solve. Recompute
+   * both leg segments so the supporting sole stays on its patch of ground. */
+  private poseFoot(i:number,s:Soldier,bench:boolean,ground:(x:number,z:number)=>number) {
     const f=FIGURE[this.character],side=i?1:-1,height=f.thigh+f.shin;
-    const x=side*(f.hip+.029),z=-(bench?.49:.73)*height;
-    const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
-    const floor=ground(s.pos.x+c*x+sn*z,s.pos.z+c*z-sn*x)-s.pos.y;
-    const nominal=bench?-.46:0;
-    // Ignore the bench top when probing directly in front of its edge.
-    const y=Math.abs(floor-nominal)<.13?floor:nominal;
-    const foot=this.foot[i];
-    // Lift one heel ahead of the other and settle on a fixed target
-    // before the spine finishes lowering onto the seat.
-    const phase=ease(i?.34:0,i?.95:.83,this.sitting);
-    this.seatedFeet[i].planted=phase===1;
-    foot.lerp(this.target.set(x,y,z),phase);
-    foot.y+=.21*phase*(1-phase);
+    const foot=this.foot[i], contact=this.posedFeet[i], support=this.support[i];
+    seatRotation.copy(support.rotation);
+    contact.normal.copy(support.normal);
+    const lift=this.social.dance*ease(.22,1,-side*this.social.sway);
+    contact.planted=support.planted && lift<.001;
+    foot.x+=side*.055*height*lift;
+    foot.y+=.18*height*lift;
+    foot.z-=.16*height*lift;
+    if(this.sitting>.001) {
+      const x=side*(f.hip+.029),z=-(bench?.49:.73)*height;
+      const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+      const floor=ground(s.pos.x+c*x+sn*z,s.pos.z+c*z-sn*x)-s.pos.y;
+      const nominal=bench?-.46:0;
+      // Ignore the bench top when probing directly in front of its edge.
+      const y=Math.abs(floor-nominal)<.13?floor:nominal;
+      const phase=ease(i?.34:0,i?.95:.83,this.sitting);
+      contact.planted=phase===1;
+      foot.lerp(this.target.set(x,y,z),phase);
+      foot.y+=.21*phase*(1-phase);
+      seatRotation.slerp(flatSole,phase);
+    }
     const shoe=this.boot[i],upper=this.legU[i],lower=this.legL[i];
     const calf=f.shin+.032-.072;
-    seatRotation.copy(this.support[i].rotation).slerp(flatSole,phase);
     this.target.set(0,.072,0).applyQuaternion(seatRotation).add(foot)
       .sub(this.hips.position).applyQuaternion(inverseHip.copy(this.hips.quaternion).invert());
     seatPole.set(side*(.15+.19*this.sitting),.1+(bench?.12:.83)*this.sitting,-1);
@@ -225,18 +232,29 @@ export class CampRig extends CharacterRig {
     shoe.position.y-=calf;
   }
   relax(s: Soldier, t: number, dt: number, move: number, action: Emote, reduced:boolean,
-    bench:boolean, ground:(x:number,z:number)=>number) {
+    bench:boolean, ground:(x:number,z:number)=>number, age=t) {
     const f = FIGURE[this.character];
     this.gun.visible = false;
     const sitting = action === 'sit', carrying=action==='carry';
     const working=action==='study'||action==='tinker';
     if(working)this.reading=action==='study';
     this.working=damp(this.working,Number(working),10,dt);
-    this.bow=damp(this.bow,Number(action==='bow'),11,dt);
-    this.sitting = damp(this.sitting, Number(sitting), 10, dt);
+    // Allow the raised paws to come down before the hips reach the seat.
+    // Recover more quickly when the player starts moving.
+    this.sitting = damp(this.sitting, Number(sitting), sitting?5.5:10, dt);
     this.gesture = damp(this.gesture, Number(!sitting && action !== 'idle'), 16, dt);
-    this.spine.rotation.x-=.42*this.bow;
-    this.head.rotation.x-=.29*this.bow+.32*this.working;
+    const pose=this.social;
+    pose.update(this.character,action,age,dt,reduced);
+    this.spine.rotation.x+=pose.lean;
+    this.spine.rotation.y+=pose.twist;
+    this.spine.rotation.z+=pose.roll;
+    this.head.rotation.x+=pose.nod-.32*this.working;
+    this.head.rotation.z-=pose.roll*.58;
+    if(pose.dance>.001) {
+      const weight=pose.dance*(f.thigh+f.shin);
+      this.hips.position.x+=.12*weight*pose.sway;
+      this.hips.position.y-=weight*(.13-.09*pose.sway*pose.sway);
+    }
     const beat=reduced?0:Math.sin(t*5+s.id);
     this.nod=damp(this.nod,(action==='listen'?.078:action==='talk'?.04:0)*beat,15,dt);
     this.head.rotateX(this.nod);
@@ -349,8 +367,8 @@ export class CampRig extends CharacterRig {
             shoulder-span*(.41-.13*front),span*(-.19-.46*front-.54*pump)),g.dodge);
         }
       }
+      if(this.sitting>.001 || pose.dance>.001)this.poseFoot(i,s,bench,ground);
       if (this.sitting > .001) {
-        this.seatFoot(i,s,bench,ground);
         hand.lerp(this.target.set(sign * .16, bench?.045:.24, bench?-.28:-.38), this.sitting);
         if(i&&bite>0) {
           this.target.set(.048,.061,-.194).multiply(this.head.scale)
@@ -358,14 +376,8 @@ export class CampRig extends CharacterRig {
           hand.lerp(this.target,bite);
         }
       }
-      if (action === 'cheer' || (i && action === 'wave')) {
-        hand.lerp(this.target.set(sign * (.39 + .12 * Math.sin(t * 11)), .87, -.17), this.gesture);
-      } else if(i&&action==='salute'){
-        hand.lerp(this.target.set(.224,.786*f.torso,-.227),this.gesture);
-      } else if(i&&action==='bow'){
-        hand.lerp(this.target.set(-.081,.316*f.torso,-.25),this.gesture);
-      } else if (i && action === 'point') {
-        hand.lerp(this.target.set(.21, .52, -.64), this.gesture);
+      if (pose.hands===2 || (i && pose.hands===1)) {
+        hand.lerp(i?pose.right:pose.left,this.gesture);
       } else if(i&&action==='talk') {
         hand.lerp(this.target.set(f.shoulder+.094,shoulder-.123+beat*.067,-span*.69),this.gesture);
       }
@@ -509,6 +521,7 @@ export class CampActor {
   private t = 0;
   private pending = 1;
   private move = 0;
+  private started = 0;
   private until = 0;
   private action: Emote = 'idle';
   get emoteName() { return this.action; }
@@ -547,7 +560,10 @@ export class CampActor {
 
   emote(name: Emote) {
     this.action = name;
-    this.until = name === 'sit' || name === 'carry' ? Infinity : this.t + (name==='study'||name==='tinker'?4:2.25);
+    this.started = this.t;
+    const duration=SOCIAL_EMOTES.find(e=>e.id===name)?.duration ??
+      (name==='carry'?Infinity:name==='study'||name==='tinker'?4:2.25);
+    this.until = this.t + duration;
   }
 
   costume(role:string) { this.rig.costume(role); }
@@ -586,9 +602,9 @@ export class CampActor {
     const s = this.soldier, rig = this.rig, eye = this.game.gr.camera.position;
     this.t += dt;
     const d2 = (eye.x - x) ** 2 + (eye.z - z) ** 2;
+    if (this.t >= this.until || ((this.action==='sit' || this.action==='dance') && speed>.2)) this.action = 'idle';
     this.root.visible = d2 < 90 ** 2;
     if (!this.root.visible) return;
-    if (this.t >= this.until || (this.action === 'sit' && speed > .2)) this.action = 'idle';
     const land = this.game.terrain.heightAt(x, z);
     s.gait.begin(s);
     s.pos.set(x, y ?? Math.max(land, this.game.col.groundTop(x, z, land)), z);
@@ -624,7 +640,8 @@ export class CampActor {
     rig.setLod(medium ? 1 : 0);
     const step = Math.min(.08, this.pending);
     this.pending = 0;
-    const friendly = this.action==='wave'||this.action==='cheer'||this.action==='talk'||this.action==='listen';
+    const friendly = this.action==='wave'||this.action==='cheer'||this.action==='clap'||
+      this.action==='dance'||this.action==='talk'||this.action==='listen';
     const focus=this.focus??eye;
     const glance = angleDiff(yaw,Math.atan2(x-focus.x,z-focus.z));
     rig.attention = (this.focus||d2<16) && Math.abs(glance)<1.25 &&
@@ -633,7 +650,7 @@ export class CampActor {
     const paving=!medium&&Math.abs(x)<6&&z> -12&&z<35;
     rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium,paving});
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,
-      this.action==='sit' && s.pos.y-land>.35,this.ground);
+      this.action==='sit' && s.pos.y-land>.35,this.ground,this.t-this.started);
   }
 
   dispose() {

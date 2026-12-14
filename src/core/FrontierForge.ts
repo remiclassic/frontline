@@ -1,4 +1,5 @@
 import { shipments } from './Deliveries';
+import type { ClassId } from '../config';
 import { capacity, draft, equip, worksOf } from './Economy';
 import type { Hunter } from './Hunts';
 import type { Cargo } from './FrontierGoods';
@@ -77,7 +78,7 @@ export function frontierRequirement(h:Hunter,r:FrontierRecipe) {
   return '';
 }
 
-export function craftFrontier(h:Hunter,id:string):Hunter|null {
+export function craftFrontier(h:Hunter,id:string,cls?:ClassId):Hunter|null {
   const r=frontierRecipes.find(x=>x.id===id);
   if(!r||!h.frontier||frontierRequirement(h,r))return null;
   const next=draft(h),f=next.frontier!,w=next.works;
@@ -91,7 +92,7 @@ export function craftFrontier(h:Hunter,id:string):Hunter|null {
     if(r.artisan.kind==='meal')w.meals[id]=(w.meals[id]??0)+1;
     else {
       w.owned.push(id);
-      return equip(next,id);
+      return equip(next,id,cls);
     }
   }
   return next;

@@ -1,4 +1,5 @@
 import { loadHunter, saveHunter, type Hunter, type concludeHunt } from './Hunts';
+import { CLASS_IDS, type ClassId } from '../config';
 import { gearSlots, materials, professions, recipes, type Cost, type Profession, type Recipe, type Source } from './Recipes';
 export type { Source } from './Recipes';
 
@@ -9,9 +10,12 @@ export const routes = {
 };
 export type Route=keyof typeof routes;
 export type Journey={route:Route,returnAt:number,leader:number,loot:Cost};
+type CraftedOutfit={armor:string|null;gear:Record<string,string>};
 export type Works={
   xp:Cost; buildings:Cost; owned:string[]; armor:string|null; vehicle:string|null;
   gear:Record<string,string>; meals:Cost; packed:string|null;
+  /** Missing entries inherit the original guild outfit. Empty entries deliberately wear no crafted pieces. */
+  outfits?:Partial<Record<ClassId,CraftedOutfit>>;
   timers:Cost; counts:Cost; journeys:Journey[];
 };
 export const gathers:Record<Source,{name:string,profession:Profession,tool:string}>={
@@ -41,11 +45,14 @@ export function validWorks(w:Works) {
   if(!object(w)||!Array.isArray(w.owned)||!w.owned.every(id=>['tool','gear','vehicle','armor'].includes(byId(id)?.kind??''))||
      new Set(w.owned).size!==w.owned.length)return false;
   const worn=(id:string|null,kind:string)=>id===null||w.owned.includes(id)&&byId(id)?.kind===kind;
+  const outfit=(o:CraftedOutfit)=>object(o)&&worn(o.armor,'armor')&&object(o.gear)&&
+    Object.entries(o.gear).every(([slot,id])=>w.owned.includes(id)&&byId(id)?.kind==='gear'&&gearSlots[id]===slot);
   return numbers(w.xp,k=>professions.includes(k as Profession))&&numbers(w.counts,k=>Object.hasOwn(gathers,k))&&
     numbers(w.buildings,k=>byId(k)?.kind==='build')&&recipes.every(r=>r.kind!=='build'||w.buildings[r.id]<=2)&&
     numbers(w.meals,k=>byId(k)?.kind==='meal')&&(w.packed===null||w.meals[w.packed]>0)&&
-    numbers(w.timers,siteKey)&&worn(w.armor,'armor')&&worn(w.vehicle,'vehicle')&&
-    object(w.gear)&&Object.entries(w.gear).every(([k,id])=>w.owned.includes(id)&&gearSlots[id]===k)&&
+    numbers(w.timers,siteKey)&&outfit(w)&&worn(w.vehicle,'vehicle')&&
+    (w.outfits===undefined||object(w.outfits)&&Object.entries(w.outfits).every(([cls,o])=>
+      CLASS_IDS.includes(cls as ClassId)&&outfit(o)&&Object.keys(o).every(k=>k==='armor'||k==='gear')))&&
     Array.isArray(w.journeys)&&w.journeys.length<=1+w.buildings.barracks&&
     new Set(w.journeys.map(j=>j?.route)).size===w.journeys.length&&
     new Set(w.journeys.map(j=>j?.leader)).size===w.journeys.length&&
@@ -119,7 +126,7 @@ export function gather(source:Source,key:string){
 
 export function requirements(h:Hunter,r:Recipe){
   const w=worksOf(h),level=r.kind==='build'?w.buildings[r.id]:0;
-  const cost=Object.fromEntries(Object.entries(r.cost).map(([k,n])=>[k,n*(1+level)]));
+  const cost=r.supplied?{}:Object.fromEntries(Object.entries(r.cost).map(([k,n])=>[k,n*(1+level)]));
   const output={...r.output};
   for(const k in output)output[k]+=r.id==='planks'?w.buildings.mill:['ingot','copper'].includes(r.id)?w.buildings.foundry:0;
   const reason=level>=2?'Fully upgraded':w.owned.includes(r.id)?'Already crafted':
@@ -129,28 +136,60 @@ export function requirements(h:Hunter,r:Recipe){
     Object.entries(output).some(([k,n])=>(h.inventory[k]??0)+n>capacity(w))?'No room in warehouse':'';
   return {cost,reason,level,output};
 }
-export function equipped(w:Works,id:string){
-  return w.armor===id||w.vehicle===id||Object.values(w.gear).includes(id)||w.packed===id;
+const outfitFor=(w:Works,cls?:ClassId):CraftedOutfit=>cls?w.outfits?.[cls]??w:w;
+export const gearFor=(h:Hunter,cls:ClassId):Record<string,string>=>h.works?{...outfitFor(h.works,cls).gear}:{};
+export const armorFor=(h:Hunter,cls:ClassId)=>h.works?outfitFor(h.works,cls).armor:null;
+export function equipped(w:Works,id:string,cls?:ClassId){
+  const outfit=outfitFor(w,cls);
+  return outfit.armor===id||w.vehicle===id||Object.values(outfit.gear).includes(id)||w.packed===id;
 }
-function toggle(h:Hunter & {works:Works},r:Recipe){
-  const w=h.works,id=r.id,remove=equipped(w,id);
+function personal(w:Works,cls:ClassId){
+  w.outfits??={};
+  return w.outfits[cls]??={armor:w.armor,gear:{...w.gear}};
+}
+function toggle(h:Hunter & {works:Works},r:Recipe,cls?:ClassId){
+  const w=h.works,id=r.id,remove=equipped(w,id,cls);
   if(r.kind==='meal'&&w.meals[id])w.packed=remove?null:id;
   else if(!w.owned.includes(id))return false;
-  else if(r.kind==='armor'){w.armor=remove?null:id;h.equipped=null;}
   else if(r.kind==='vehicle')w.vehicle=remove?null:id;
-  else if(r.kind==='gear'){
-    if(remove)delete w.gear[gearSlots[id]];
-    else w.gear[gearSlots[id]]=id;
+  else if(r.kind==='gear'||r.kind==='armor'){
+    const outfit=cls?personal(w,cls):w;
+    if(r.kind==='armor'){
+      outfit.armor=remove?null:id;
+      if(!cls)h.equipped=null;
+    }else if(remove)delete outfit.gear[gearSlots[id]];
+    else outfit.gear[gearSlots[id]]=id;
   }else return false;
   return true;
 }
-export function equip(h:Hunter,id:string){
-  const r=byId(id),next=draft(h);
-  return r&&toggle(next,r)?next:null;
-}
-export function craft(h:Hunter,id:string){
+/** The station edits one character. A shared unlock may be worn by any number of squad members. */
+export function equipFor(h:Hunter,cls:ClassId,id:string){
   const r=byId(id);
-  if(!r)return null;
+  if(!CLASS_IDS.includes(cls)||!r||(r.kind!=='armor'&&r.kind!=='gear'))return null;
+  const next=draft(h);
+  return toggle(next,r,cls)?next:null;
+}
+export function clearOutfit(h:Hunter,cls:ClassId){
+  if(!CLASS_IDS.includes(cls))return null;
+  const next=draft(h);
+  next.works.outfits={...next.works.outfits,[cls]:{armor:null,gear:{}}};
+  return next;
+}
+export function copyOutfit(h:Hunter,cls:ClassId){
+  if(!CLASS_IDS.includes(cls))return null;
+  const next=draft(h),{armor,gear}=outfitFor(next.works,cls);
+  next.works.outfits=Object.fromEntries(CLASS_IDS.map(id=>[id,{armor,gear:{...gear}}]));
+  return next;
+}
+/** The original guild shares one outfit until the first personal fitting. */
+export function equip(h:Hunter,id:string,cls?:ClassId){
+  if(cls!==undefined&&!CLASS_IDS.includes(cls))return null;
+  const r=byId(id),next=draft(h);
+  return r&&toggle(next,r,next.works.outfits?cls:undefined)?next:null;
+}
+export function craft(h:Hunter,id:string,{autoEquip=true,bonusXp=0,cls}:{autoEquip?:boolean;bonusXp?:number;cls?:ClassId}={}){
+  const r=byId(id);
+  if(!r||!quantity(bonusXp)||cls!==undefined&&!CLASS_IDS.includes(cls))return null;
   const {reason,cost,output}=requirements(h,r);
   if(reason)return null;
   const next=draft(h),w=next.works;
@@ -158,8 +197,9 @@ export function craft(h:Hunter,id:string){
   if(r.kind==='build')w.buildings[id]++;
   else if(r.kind==='refine')credit(next,output);
   else if(r.kind==='meal')w.meals[id]=(w.meals[id]??0)+1;
-  else {w.owned.push(id);toggle(next,r);}
+  else {w.owned.push(id);if(autoEquip)toggle(next,r,w.outfits?cls:undefined);}
   earn(w,r.profession,r.xp);
+  w.xp[r.profession]+=bonusXp;
   return next;
 }
 export function expeditionMeal(id:string){return expeditionFood.includes(id);}

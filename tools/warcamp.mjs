@@ -147,11 +147,80 @@ try{
     const mean=a=>+(a.reduce((s,n)=>s+n,0)/a.length).toFixed(2);
     return {backend:g.gr.backend,gpu:g.gr.gpuName,quality:g.settings.data.quality,resolution:[g.gr.renderer.domElement.width,g.gr.renderer.domElement.height],meanMs:mean(times),p95Ms:times[Math.floor(times.length*.95)],draws:mean(calls),triangles:mean(tris),heapMB:performance.memory?.usedJSHeapSize/1048576,...g.gr.renderer.info.memory};
   });
+  if(opts.includes('--social')){
+    await page.addInitScript(()=>localStorage.setItem('frontline.settings.v1',JSON.stringify({dynRes:false})));
+  }
   await page.goto(url);await ready();console.log('booted');
   await snap('arrival');
   await key('Enter');await snap('plaza');
-  report.camp=await measure();console.log(report.camp);
-  if(opts.includes('--people')){
+  if(!opts.includes('--social')){report.camp=await measure();console.log(report.camp);}
+  if(opts.includes('--social')){
+    await page.waitForSelector('.wt-character');
+    await click('barracks');
+    await click('fit:class-engineer');
+    assert.equal(await page.evaluate(()=>__game.choice.cls),'leader');
+    await snap('character');
+    await click('fit:choose');
+    await key('Escape');
+    assert.match(await page.locator('.wt-character').innerText(),/Rivet/);
+    await snap('main');
+    await click('emotes');
+    await snap('wheel');
+    await key('4');
+    const action=()=>page.evaluate(()=>__game.camp.walker.actor.emoteName);
+    assert.equal(await action(),'dance');
+    await page.waitForSelector('#wc-visitors span:visible');
+    await page.waitForFunction(()=>__game.camp.visitors.players.some(p=>p.actor.emoteName==='dance'));
+    await snap('visitors');
+    await key('g');
+    await click('emote:idle');
+    assert.equal(await action(),'idle');
+    // A gamepad confirmation must not leak the jump input into the pose.
+    await page.evaluate(async()=>{
+      const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+      const axes=[0,0,0,0], frame=()=>new Promise(requestAnimationFrame);
+      navigator.getGamepads=()=>[{connected:true,mapping:'standard',axes,buttons}];
+      async function press(i){
+        if(i==='right')axes[0]=.9;else buttons[i].pressed=true;
+        await frame();await frame();
+        if(i==='right')axes[0]=0;else buttons[i].pressed=false;
+        await frame();await frame();
+      }
+      await press(4);await press('right');await press('right');await press(0);
+    });
+    assert.equal(await action(),'clap');
+    await key('g');await key('Escape');
+    await click('social');
+    await page.locator('#wc-panel summary').first().click();
+    await snap('directory');
+    const handles=await page.evaluate(()=>__game.camp.visitors.players.map(p=>p.name));
+    assert.equal(new Set(handles).size,8);
+    await click('track:'+handles[0]);
+    await page.waitForFunction(name=>document.getElementById('wc-way').textContent.includes(name),handles[0]);
+    await page.setViewportSize({width:844,height:390});
+    await snap('landscape');
+    await click('emotes');
+    await snap('wheel-phone');
+    await page.locator('[data-camp="emote:sit"]>span').click();
+    assert.equal(await action(),'sit');
+    await hold('w',350);
+    assert.equal(await action(),'idle');
+    await page.reload();await ready();
+    report.main=await page.evaluate(()=>__game.camp.walker.actor.root.userData.species);
+    assert.equal(report.main,'otter');
+    await page.waitForSelector('.wt-character');
+    await snap('saved');
+    await key('b');
+    await click('fit:class-medic');
+    await snap('preview-phone');
+    await click('fit:choose');
+    await key('Escape');
+    await click('play');
+    await page.waitForFunction(()=>__game.state==='playing');
+    report.deployed=await page.evaluate(()=>__game.match.player.cls);
+    assert.equal(report.deployed,'medic');
+    console.log('Social controls, visitors, saved main and deployment passed');
+  }else if(opts.includes('--people')){
     // Vary our approach around each moving or stationary actor. The public
     // keyboard prompt must select the resident from a walkable spot.
     report.people=[];

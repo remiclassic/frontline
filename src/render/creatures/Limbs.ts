@@ -68,7 +68,7 @@ export function sleeve(a: GeoAcc,id: CharacterId,k:Kit) {
 
 /** A bracer tapering into a turned cuff and a curved fist, with the knuckle
  * line set on the hand target of the two-bone solver. */
-export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[]) {
+export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string) {
   const p=dye?{...CUT[id],palm:dye[0],leather:dye[1]}:CUT[id], [flare,wrist,width]=p.glove, len=FIGURE[id].fore;
   const heavy=id==='beaver'||id==='badger', wrap=id==='rabbit', light=id==='squirrel';
   const bracer=dye?.[1]??(wrap?0xf2d6ac:id==='badger'?0x8b5632:id==='beaver'?iron:id==='owl'?0x7b5635:p.leather);
@@ -78,6 +78,23 @@ export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[]) {
   if(fine()) form.splice(2,0,at(.384,flare*(heavy?.96:.86),.008));
   loft(a,form,(_,n)=>n.y>.4?shade(bracer,1.12):n.z>.4?shade(bracer,.75):bracer,{capStart:[0,flare*.45,0]});
   loft(a,[at(.62,wrist*1.25,.009),at(.79,wrist*1.18,.009)],band);
+  if(dye&&style==='made-forgecuffs'){
+    for(const d of [.22,.44]){
+      const w=flare*(1.2-d*.46);
+      loft(a,[at(d,w),at(d+.072,w*.987)],dye[2]);
+    }
+  }else if(dye&&style==='made-reedwraps'){
+    for(const side of [-1,1]){
+      loft(a,[at(.35,flare,.042*side),at(.446,flare,.042*side)],dye[2]);
+    }
+  }else if(dye&&style==='made-basaltbracers'){
+    loft(a,[at(.187,flare*1.12),at(.516,flare*.978)],dye[0]);
+    for(let j=-1;j<=1;j++){
+      const t=j*.81,x=Math.sin(t)*flare,z=-Math.cos(t)*flare;
+      loft(a,[ring('y',[x,-len*.423,z],.018,.021,6),ring('y',[x,-len*.31,z],.023,.026,6)],
+        dye[2],{capStart:[x,-len*.489,z],capEnd:[x,-len*.237,z]});
+    }
+  }
   if (fine()) {
     loft(a,[at(.12,flare*.993,-.011),at(.18,flare*1.025,-.012)],heavy?burnished:band);
     if(heavy||wrap) loft(a,[at(.37,flare*(heavy?1:.91),.007),at(.44,flare*(heavy?.945:.87),.006)],wrap?linen:p.leather);
@@ -99,7 +116,7 @@ export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[]) {
     p.palm,{capEnd:[1.2*width,-len-.25*width,-.56*width]});
 }
 
-export function breeches(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],greaves=false) {
+export function breeches(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string) {
   const p=dye?{...CUT[id],breeches:dye[0]}:CUT[id], [hip,quad,knee]=p.thigh, len=FIGURE[id].thigh;
   const fold=(t:number,w:number,rise=0)=>ring('y',[0,-t*len,.016*Math.sin(Math.PI*t)],w,w*1.09,8,{
     lift:(_,q)=>rise*Math.sin(2*q+.62),
@@ -109,7 +126,7 @@ export function breeches(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],greaves=fal
   loft(a,leg,(_,n)=>n.y<-.28?shade(p.breeches,.69):n.z>.6?shade(p.breeches,.78):p.breeches,
     {capEnd:[0,-len-.034,0]});
   const down=id==='owl', plated=id==='stag'||id==='squirrel';
-  if(greaves)for(const t of [.61,.79]){
+  if(style==='made-greaves')for(const t of [.61,.79]){
     loft(a,[fold(t,quad*1.034),fold(t+.084,quad*1.069),fold(t+.146,quad*1.044)],
       (_,n)=>n.z<-.27?0x938b82:iron);
   }
@@ -122,7 +139,26 @@ export function breeches(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],greaves=fal
   });
   const shadow=shade(color,.76);
   const edge=panel(1.22,fine()?.014:0);
-  loft(a,[top,edge],(c,n)=>n.z>.35?shadow:Math.abs(n.x)>.7?shade(color,1.06):color);
+  if(dye&&style==='made-checktrews'){
+    const rows=fine()?6:4;
+    for(let j=0;j<rows;j++){
+      const line=(t:number)=>top.map(([x,y,z],i):V3=>[x+(edge[i][0]-x)*t,y+(edge[i][1]-y)*t,z+(edge[i][2]-z)*t]);
+      loft(a,[line(j/rows),line((j+1)/rows)],c=>{
+        const check=j%2+Number(Math.abs(c.x)<.69*r);
+        return check===2?dye[2]:check?color:dye[0];
+      });
+    }
+  }else{
+    loft(a,[top,edge],(c,n)=>n.z>.35?shadow:Math.abs(n.x)>.7?shade(color,1.06):color);
+  }
+  if(dye&&style==='made-tassets'){
+    for(const j of [0,1,2]){
+      const y=-h+.043-j*.047,z=-r*(1.36-j*.075);
+      const sheet=(w:number,v:number,d:number)=>ring('y',[0,v,d],r*w,.024,8);
+      loft(a,[sheet(.87,y,z),sheet(.81,y-.056,z-.008)],color,{capStart:true,capEnd:true});
+      loft(a,[sheet(.84,y-.046,z-.01),sheet(.82,y-.057,z-.01)],dye[2]);
+    }
+  }
   if(fine()) {
     const bottom=panel(1.238,0);
     loft(a,[edge,bottom],down?linen:id==='otter'?k.crimsonD:id==='rabbit'?0xd49e67:burnished);
@@ -130,7 +166,7 @@ export function breeches(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],greaves=fal
   }
 }
 
-export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[]) {
+export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string) {
   const p=dye?{...CUT[id],leather:dye[0]}:CUT[id], len=FIGURE[id].shin, [calf,heel]=p.boot;
   const heavy=id==='badger'||id==='beaver', talon=id==='owl', wrap=id==='rabbit';
   const high=id==='fox'||id==='stag', gaiter=id==='otter'||id==='squirrel';
@@ -143,6 +179,12 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[]) {
   loft(a,upper,(_,n)=>n.z>.48?shade(p.leather,.7):p.leather);
   const cuff=dye?.[1]??(wrap?linen:gaiter?k.leatherL:heavy?0x733e27:0x965226);
   loft(a,[shaft(rim-.031,calf*1.134,.018),shaft(rim+.089,calf*1.057,.018)],cuff);
+  if(style==='made-fleeceboots'){
+    const fur=(h:number,r:number)=>ring('y',[0,-rim*len+h,.012],r*calf,r*calf,12,
+      {lift:(i,t)=>.014*Math.cos(t)+.011*(i%2)});
+    loft(a,[fur(.035,.88),fur(.01,1.31),fur(-.054,1.25),fur(-.07,.98)],
+      (_,n)=>n.y<-.2?shade(cuff,.71):cuff);
+  }
   if(fine()){
     const y=.704;
     loft(a,[shaft(y-.046,heel*.985,.009),shaft(y+.051,heel*1.008,.009)],heavy?iron:k.leatherL);
@@ -189,7 +231,7 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[]) {
 
 /** The ankle rotates independently of the greave. Its origin projects to
  * the heel, with the entire weight-bearing surface on the local Y=0 plane. */
-export function boot(a:GeoAcc,id:CharacterId,dye?:number[],crampons=false) {
+export function boot(a:GeoAcc,id:CharacterId,dye?:number[],style?:string) {
   const p=dye?{...CUT[id],leather:dye[0]}:CUT[id], [,,toe,reach]=p.boot, heel=p.boot[1];
   const heavy=id==='badger'||id==='beaver', talon=id==='owl';
   const footprint=(y:number,r:number,front:number,arch:number)=> {
@@ -202,7 +244,7 @@ export function boot(a:GeoAcc,id:CharacterId,dye?:number[],crampons=false) {
   };
   const base=footprint(0,1,reach,0),welt=footprint(heavy?.035:.023,1.01,reach,0);
   loft(a,[base,welt],sole,{capStart:true});
-  if(crampons){
+  if(style==='made-crampons'){
     loft(a,[footprint(.019,1.075,reach*1.06,0),footprint(.04,1.054,reach*1.04,0)],iron);
     for(const s of [-1,1]){
       const root=s*toe*.43;
@@ -214,6 +256,14 @@ export function boot(a:GeoAcc,id:CharacterId,dye?:number[],crampons=false) {
   const vamp=[welt,footprint(.068,.954,reach*.944,.027),footprint(.098,.76,heel,.04)];
   if(!fine())vamp.splice(1,1);
   loft(a,vamp,(c,n)=>c.z<-reach*.62?(id==='beaver'?iron:shade(p.leather,1.086)):n.y>.57?shade(p.leather,1.045):p.leather,{capEnd:true});
+  if(dye&&style==='made-sabatons'){
+    for(const j of [0,1,2]){
+      const z=-reach*(.878-.17*j),y=.045+.018*j;
+      const plate=(v:number,w:number)=>ring('y',[0,v,z],w*toe,reach*.184,8);
+      loft(a,[plate(y-.02,.967),plate(y+.018,1.009),plate(y+.036,.845)],
+        (_,n)=>n.y>.31?dye[2]:dye[1],{capEnd:true});
+    }
+  }
   if (talon) for(const i of [-1,0,1]){
     const x=i*.046;
     loft(a,[ring('z',[x,.097,-.08],.028,.032,5),ring('z',[x*1.19,.096,-.137],.022,.022,5)],

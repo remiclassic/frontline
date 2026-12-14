@@ -4,7 +4,7 @@ import type { CharacterId, FOX, KIT } from './Fox';
 import type { Culture } from './Culture';
 import { cosmetic, type Look } from '../../core/Career';
 import { regaliaId, REGALIA } from '../../core/Regalia';
-import { artisanChest, artisanShoulder } from './ArtisanArmor';
+import { artisanChest, artisanCollar, artisanShoulder, benchCoat } from './ArtisanArmor';
 import { fine, loft, quad, ring, shade, transformSince, tri, type V3 } from './Sculpt';
 
 /** Spine-space tailoring. Radii (waist / lower ribs / chest / shoulder) and front-to-back
@@ -282,7 +282,7 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
       }
     }
   }
-  if(id==='owl'&&!regaliaId(look?.uniform)) {
+  if(id==='owl'&&!regaliaId(look?.uniform)&&!benchCoat(look?.uniform)) {
     // Cream and chestnut flight feathers shingle outward from the front of the yoke.
     for(const s of [-1,1])for(let i=0;i<5;i+=fine()?1:2){
       const x=.04+i*.043, z=-.186+.084*(i/4)**2;
@@ -295,6 +295,7 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
       }
     }
   }
+  artisanCollar(a,look?.scarf,low,p.spread,radius);
   // Enamel clasp sits directly on the gathered fabric.
   const x=id==='fox'?.107:id==='rabbit'?-.067:id==='squirrel'?.09:0;
   const z=-radius*Math.sqrt(1-(x/p.spread)**2);
@@ -516,7 +517,7 @@ export function tailor(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FO
   coat(a,id,k,fur,p,look?cosmetic('uniform',look.uniform).colors?.[0]:undefined);
   artisanChest(a,look?.uniform,p.width[2],p.depth[2]);
   shoulders(a,id,k,p,side,look);
-  if(!regaliaId(look?.uniform))equipment(a,id,k,p);
+  if(!regaliaId(look?.uniform)&&!benchCoat(look?.uniform))equipment(a,id,k,p);
   loadout(a,id,k,p,style);
 }
 
@@ -526,7 +527,7 @@ export const trainRows=(id:CharacterId)=>fine()?(id==='fox'||id==='stag'||id==='
 
 /** The shoulder yoke overlaps the train. Each span of the train starts and
  * ends on the same cross-section as its neighbour so it can bend in the rig. */
-export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, length: number, dye?: number[]) {
+export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, length: number, dye?: number[], style?:string) {
   const [half,sweep,curve]=cuts[id].cape;
   const cloak=id==='owl', royal=id==='fox'||id==='stag', lower=panel>0;
   const base=dye?.[0]??(id==='rabbit'?oxblood:id==='badger'?0x595034:id==='beaver'?k.leather:k.crimson);
@@ -560,13 +561,15 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
   const out=(j:number,r:number)=>hem(j,r,1), inn=(j:number,r:number)=>hem(j,r,-1);
   // Cut the gold bands into the face. A raised decal can disappear inside
   // a twisting quad as its two triangles change inclination.
-  const c=cols-1, braid=fine()&&(royal||cloak);
+  const artisan=style==='made-rowancape'||style==='made-duskcape'||style==='made-chaincloak';
+  const c=cols-1, braid=fine()&&(royal||cloak||artisan);
   const inset=(p:V3,q:V3,t:number):V3=>[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])];
   const face=(j:number,r:number)=>braid&&j===c?inset(out(c,r),out(c-1,r),.17):out(j,r);
   const field=(j:number,r:number)=>fine()&&lower&&r===rows?inset(face(j,r),face(j,r-1),.088):face(j,r);
   for (let r=start;r<end;r++) for(let j=0;j<cols-1;j++) {
     const u=(j+.5)/(cols-1)*2-1;
-    const tone = shade(base,.972+.027*Math.cos(u*5.3+.6));
+    const border=artisan&&(j===0||j===cols-2);
+    const tone = border?shade(lining,1.08):shade(base,.972+.027*Math.cos(u*5.3+.6));
     quad(a,field(j,r),field(j,r+1),field(j+1,r+1),field(j+1,r),tone);
     quad(a,inn(j,r),inn(j+1,r),inn(j+1,r+1),inn(j,r+1),lining);
   }

@@ -14,6 +14,8 @@ export type Recipe = {
   cost:Cost; profession:Profession; xp:number; rarity:Rarity; desc:string; output?:Cost;
   /** Minimum XP in this profession and required building tier (default 1). */
   requires?:number; building?:string; level?:number;
+  /** The craftsperson supplies the materials for this one-time lesson. */
+  supplied?:boolean;
 };
 
 export const materials:Record<string,Material> = {
@@ -84,11 +86,94 @@ export const materials:Record<string,Material> = {
   'Crystal lens':{source:'refine',rarity:'Epic',hint:'Grind a lens at the Research laboratory'},
 };
 
+// Keep the inventory slot, dye palette and recipe together for bench pieces.
+type Pattern = Recipe & {
+  kind:'gear'; profession:'Blacksmith'|'Tailor';
+  slot:'head'|'chest'|'shoulders'|'hands'|'legs'|'feet'|'back'|'accessories';
+  colors:number[];
+};
+export const benchPatterns:Pattern[] = [
+  {id:'sunbands',kind:'gear',name:'Sunwheel Guards',profession:'Blacksmith',xp:5,rarity:'Common',supplied:true,
+    slot:'shoulders',colors:[0xc37a31,0x713728,0xffdb65],cost:{Copper:1},
+    desc:'Hammer sunbursts into copper shoulder caps. The smith supplies the metal.'},
+  {id:'tinhelm',kind:'gear',name:'Riveted Helm',profession:'Blacksmith',xp:10,rarity:'Common',
+    slot:'head',colors:[0x64768b,0x273548,0xe3ae62],cost:{'Scrap metal':2},
+    desc:'Join curved panels under a raised brass ridge.'},
+  {id:'forgecuffs',kind:'gear',name:'Iron Cuffs',profession:'Blacksmith',xp:10,rarity:'Uncommon',
+    slot:'hands',colors:[0x303646,0x8494a6,0xe19e51],cost:{'Iron ore':2,Coal:1},
+    desc:'Band a pair of smoke-grey gloves with polished iron.'},
+  {id:'copperplate',kind:'gear',name:'Copper Brigandine',profession:'Blacksmith',xp:12,rarity:'Uncommon',
+    slot:'chest',colors:[0xbd6439,0x553636,0xffcf84],cost:{Copper:2,'Iron ingot':1},
+    desc:'Rivet three overlapping rows of copper to a dark backing.'},
+  {id:'tassets',kind:'gear',name:'Watchman’s Tassets',profession:'Blacksmith',xp:15,rarity:'Uncommon',building:'smith',
+    slot:'legs',colors:[0x2e3649,0x686e81,0xd3a85e],cost:{'Iron ingot':2,Leather:1},
+    desc:'Hang jointed steel thigh plates from a leather belt.'},
+  {id:'sabatons',kind:'gear',name:'Brass Sabatons',profession:'Blacksmith',xp:15,rarity:'Uncommon',building:'smith',requires:15,
+    slot:'feet',colors:[0x4d2923,0xefaf50,0xffda86],cost:{Copper:2,'Iron ingot':1,Leather:1},
+    desc:'Fit bright, overlapping metal toes to a pair of riding boots.'},
+  {id:'torc',kind:'gear',name:'River Torc',profession:'Blacksmith',xp:15,rarity:'Rare',building:'smith',requires:15,
+    slot:'accessories',colors:[0x185852,0xe3f7ef,0x7df4db],cost:{Silver:1,'Copper wire':1,Pearls:1},
+    desc:'Twist a silver collar around a freshwater pearl.'},
+  {id:'mooncrown',kind:'gear',name:'Moonstone Crown',profession:'Blacksmith',xp:20,rarity:'Epic',building:'smith',requires:40,
+    slot:'head',colors:[0xb0c8e8,0x444879,0x90ffff],cost:{Silver:2,Gold:1,'Rare crystals':1},
+    desc:'Raise five silver points around an icy blue crystal.'},
+  {id:'scaleguard',kind:'gear',name:'Tidal Guards',profession:'Blacksmith',xp:20,rarity:'Epic',building:'smith',requires:40,
+    slot:'shoulders',colors:[0x197f96,0x16365a,0x74ead8],cost:{'Ocean scales':3,'Aquatic crystals':1,'Iron ingot':2},
+    desc:'Layer sea-green scales into flared shoulder guards.'},
+  {id:'chaincloak',kind:'gear',name:'Silver Mantle',profession:'Blacksmith',xp:20,rarity:'Rare',building:'smith',requires:40,
+    slot:'back',colors:[0x587292,0x253955,0xd8f1ff],cost:{Silver:2,'Copper wire':2,Cloth:2},
+    desc:'Weave silver edging into a slate-blue mantle.'},
+  {id:'frostmail',kind:'gear',name:'Frostscale Coat',profession:'Blacksmith',xp:20,rarity:'Epic',building:'smith',level:2,requires:80,
+    slot:'chest',colors:[0x84b9d7,0x2e476f,0xe8ffff],cost:{'Winter hide':2,'Frost crystals':2,'Iron ingot':3},
+    desc:'Lay rows of pale scales over a winter hide.'},
+  {id:'basaltbracers',kind:'gear',name:'Basalt Bracers',profession:'Blacksmith',xp:20,rarity:'Legendary',building:'smith',level:2,requires:80,
+    slot:'hands',colors:[0x4d3a50,0x292536,0xffaa37],cost:{'Living stone':3,'Amber crystals':2,'Titan fragments':1},
+    desc:'Set three amber studs into each carved basalt cuff.'},
+
+  {id:'rowancape',kind:'gear',name:'Rowan Cape',profession:'Tailor',xp:5,rarity:'Common',supplied:true,
+    slot:'back',colors:[0xc63442,0x431942,0xffce63],cost:{Cloth:1},
+    desc:'Edge a scarlet cape with gold braid. The tailor supplies the cloth.'},
+  {id:'berryband',kind:'gear',name:'Mulberry Kerchief',profession:'Tailor',xp:10,rarity:'Common',
+    slot:'accessories',colors:[0x9b2860,0xffb4a2,0xe86886],cost:{Cotton:1,Berries:2},
+    desc:'Dye cotton with berries and tie the ends in a side knot.'},
+  {id:'clovercap',kind:'gear',name:'Clover Cap',profession:'Tailor',xp:10,rarity:'Common',
+    slot:'head',colors:[0x477947,0x274136,0xe6d269],cost:{Cotton:2,Wildflowers:1},
+    desc:'Pin a yellow clover to the brim of a soft green cap.'},
+  {id:'reedwraps',kind:'gear',name:'Reed Wraps',profession:'Tailor',xp:10,rarity:'Common',
+    slot:'hands',colors:[0x98703e,0x566541,0xe7d090],cost:{Flax:1,Roots:2},
+    desc:'Cross linen ribbons over olive cuffs.'},
+  {id:'mosscoat',kind:'gear',name:'Moss Doublet',profession:'Tailor',xp:12,rarity:'Uncommon',
+    slot:'chest',colors:[0x347362,0x1f383c,0xffc164],cost:{Cloth:2,Flax:1},
+    desc:'Sew a fitted green jacket with two rows of brass buttons.'},
+  {id:'checktrews',kind:'gear',name:'Heather Plaid',profession:'Tailor',xp:12,rarity:'Uncommon',building:'tailor',
+    slot:'legs',colors:[0x45344e,0x734975,0xd095b5],cost:{Cloth:2,Berries:2,Wildflowers:2},
+    desc:'Weave rose and plum checks into a pair of wool trousers.'},
+  {id:'marshhat',kind:'gear',name:'Reed Sunhat',profession:'Tailor',xp:15,rarity:'Uncommon',building:'tailor',requires:15,
+    slot:'head',colors:[0xe6b15a,0x8d522c,0x195b64],cost:{Flax:3,Roots:2,Seaweed:2},
+    desc:'Braid a wide straw brim around a teal hatband.'},
+  {id:'epaulettes',kind:'gear',name:'Gold Epaulettes',profession:'Tailor',xp:15,rarity:'Rare',building:'tailor',requires:15,
+    slot:'shoulders',colors:[0x792637,0x56203a,0xfbc660],cost:{Cloth:2,Gold:1,'Copper wire':1},
+    desc:'Loop a fringe of gold cord along velvet shoulders.'},
+  {id:'fleeceboots',kind:'gear',name:'Snowfield Boots',profession:'Tailor',xp:15,rarity:'Rare',building:'tailor',requires:40,
+    slot:'feet',colors:[0x8b5334,0xf6ebd2,0xdfbe92],cost:{Leather:2,'Winter hide':1,Flax:1},
+    desc:'Turn soft fleece out over tall chestnut boots.'},
+  {id:'frostcollar',kind:'gear',name:'Ermine Ruff',profession:'Tailor',xp:15,rarity:'Rare',building:'tailor',requires:40,
+    slot:'accessories',colors:[0xedebdf,0x465479,0xfffbef],cost:{'Winter hide':1,Cloth:2,Pearls:1},
+    desc:'Gather winter fur into a high white collar with a blue lining.'},
+  {id:'bloomcoat',kind:'gear',name:'Rose Court Coat',profession:'Tailor',xp:20,rarity:'Epic',building:'tailor',level:2,requires:80,
+    slot:'chest',colors:[0x992d43,0x471d34,0xffedbb],cost:{Cloth:4,'Enchanted plants':2,Gold:1,'Coral fragments':2},
+    desc:'Sew ivory braid across a rose-red dress coat.'},
+  {id:'duskcape',kind:'gear',name:'Nightfall Cape',profession:'Tailor',xp:20,rarity:'Legendary',building:'tailor',level:2,requires:80,
+    slot:'back',colors:[0x343573,0x271937,0xbcceff],cost:{'Storm feathers':3,'Sky crystals':2,Silver:1,Cloth:3},
+    desc:'Stitch a silver border onto a midnight-blue cape.'},
+];
+
 export const gearSlots:Record<string,string> = {
   hood:'head', goggles:'head', vest:'chest', cuirass:'chest',
   pads:'shoulders', pauldrons:'shoulders', gloves:'hands', gauntlets:'hands',
   trousers:'legs', greaves:'legs', boots:'feet', crampons:'feet',
   pack:'back', cape:'back', scarf:'accessories', charm:'accessories',
+  ...Object.fromEntries(benchPatterns.map(r=>[r.id,r.slot])),
 };
 
 export const recipes:Recipe[] = [
@@ -236,4 +321,16 @@ export const recipes:Recipe[] = [
     cost:{'Winter hide':2,Cloth:1},desc:'Accessories · A winter scarf trimmed in wolf fur.'},
   {id:'charm',kind:'gear',name:'Pearl Charm',profession:'Tailor',xp:15,rarity:'Rare',building:'tailor',requires:40,
     cost:{Pearls:2,Silver:1,Flax:1},desc:'Accessories · A freshwater pearl on a silver loop.'},
+  ...benchPatterns,
 ];
+
+/** Both tables use the ordinary crafting ledger. Keep each lesson first,
+ * then show wearable patterns before supplies and building upgrades. */
+export function benchRecipes(station:'smith'|'tailor'):Recipe[] {
+  const smith=station==='smith';
+  const profession=smith?'Blacksmith':'Tailor';
+  const priority=(r:Recipe)=>r.supplied?0:r.kind==='gear'?1:r.kind==='armor'?2:r.kind==='build'?4:3;
+  return recipes.filter(r=>r.profession===profession || r.id===station ||
+    (smith && ['goggles','copper','lens'].includes(r.id)))
+    .sort((a,b)=>priority(a)-priority(b)||(a.requires??0)-(b.requires??0)||Number(!!a.building)-Number(!!b.building));
+}

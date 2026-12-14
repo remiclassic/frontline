@@ -103,9 +103,42 @@ function royalCrest(a:GeoAcc,id:RegaliaId) {
   }
 }
 
+function benchCrest(a:GeoAcc,style:string,trim:number) {
+  const light=shade(trim,1.51), shadow=shade(trim,.68);
+  for(const side of [-1,1]){
+    const sew=embroidery(a,([x,y],depth)=>[.52+side*x,-.32+y,depth]);
+    if(style==='made-rowancape'){
+      sew([0,-.18],[.013,-.16],[0,.17],shadow);
+      for(let j=0;j<4;j++){
+        const y=-.084+.055*j,w=.26-.042*j;
+        sew([0,y],[w*.56,y+.053],[w,y+.063],light);
+        sew([0,y],[w*.59,y+.015],[w,y+.063],side>0?trim:shadow);
+      }
+      sew([0,.101],[.048,.153],[0,.204],side>0?light:trim);
+      for(const x of [.064,.155]){
+        const y=-.162+x*.29;
+        sew([x-.038,y],[x,y+.034],[x+.038,y],light);
+        sew([x-.038,y],[x,y-.034],[x+.038,y],trim);
+      }
+    }else if(style==='made-duskcape'){
+      sew([0,.21],[.061,.034],[0,0],light);
+      sew([0,0],[.061,.034],[.32,0],trim);
+      sew([0,0],[.053,-.044],[.32,0],shadow);
+      sew([0,0],[.053,-.044],[0,-.21],side>0?trim:light);
+      for(const sign of [-1,1]){
+        sew([.037,.036*sign],[.177,.12*sign],[.096,.034*sign],trim);
+      }
+    }else for(let j=0;j<3;j++){
+      const y=.034-.083*j;
+      sew([0,y-.026],[0,y+.023],[.3,y+.128],side>0?trim:light);
+      sew([0,y-.026],[.3,y+.128],[.233,y+.048],shadow);
+    }
+  }
+}
+
 /** The ribbon and the embroidery are cut on the same cloth coordinates.
  * The yoke stays pinned while the larger folds gather towards the hem. */
-function cut(palette?:number[],royal?:RegaliaId) {
+function cut(style:string,palette?:number[]) {
   const a = new GeoAcc();
   const cloth=palette?.[0]??red,inside=palette?.[1]??lining,trim=palette?.[2]??gold;
   const xs = [0,.025,.043,.097,.18,.266,.35,.42,.51,.6,.68,.76,.84,.904,.953,.975,1];
@@ -122,7 +155,9 @@ function cut(palette?:number[],royal?:RegaliaId) {
     if(j===ys.length-1)quad(a,[left,-1,0],[left,-1,-.006],[right,-1,-.006],[right,-1,0],shade(trim,.73));
   }
 
+  const royal=regaliaId(style);
   if(royal) royalCrest(a,royal);
+  else if(style==='made-rowancape'||style==='made-duskcape'||style==='made-chaincloak')benchCrest(a,style,trim);
   else for (const side of [-1,1]) {
     // Two-tone fox mask, a small crown and the two branches of laurel.
     const sew=embroidery(a,([x,y],depth)=>[.54+side*x*.432,-.22+y*.206,depth]);
@@ -295,7 +330,7 @@ export class Mantle {
   private seated=0;
   constructor(private readonly spine:T.Group,look?:Look|null,tail?:T.Object3D) {
     const cape=cosmetic('cape',look?.cape??'standard');
-    if(!patterns.has(cape.id))patterns.set(cape.id,cut(cape.colors,regaliaId(cape.id)));
+    if(!patterns.has(cape.id))patterns.set(cape.id,cut(cape.id,cape.colors));
     this.pattern=patterns.get(cape.id)!;
     this.cloak=new T.Mesh(this.pattern.geometry.clone(),sharedMat);
     if(tail)this.tailClearance=new TailClearance(tail);

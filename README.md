@@ -14,6 +14,10 @@ Run `npm run dev` and open [play.html](play.html). The **Grand War Table** opens
 Choose **Explore camp**, press **Esc**, or walk with **WASD** to leave the table. Turn with the mouse or arrow keys.
 Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 40 residents.
 Look for Lieutenant Reed by the gate to begin the optional Crown Courier errand.
+Select **Change main** or press **B** to preview the eight playable characters. Choose **Make main** to save your character, class and movement ability for camp and Quick Play.
+
+Eight simulated visitors roam the avenue and shops. Look for their blue name tags, or follow one through **Residents → Visiting players**. Press **G** or tap **Emotes** and pick a gesture. A nearby visitor can wave back or join your dance. **H** waves immediately.
+
 Use **M** for the map, **Q** for shortcuts and Photo mode, **V** to change view, **F2** to hide the HUD and **P** to deploy.
 
 ### Personal mechs
@@ -70,6 +74,8 @@ Browser storage holds your progress. Use **About & saves** to make a backup.
 Press **I** in the Warcamp or open **Kit → Arsenal** during deployment. Each class remembers its primary, sidearm and optional Beast Hunt weapon. All 98 designs are available immediately. The [Armory guide](docs/arsenal/README.md) lists every weapon, hunt gift and slot.
 
 ### The Artisans’ Guild
+
+Walk up to the **Blacksmith** by the Armory or the **Sewing Table** by the Tailor and press **E**. You can also choose either table from **Crafting**. Time four hammer blows or follow six stitches to finish a project. Both artisans supply materials for a first piece. In **Squad wardrobe**, pick any of the eight characters and mix crafted clothing, armor and accessories. Each character remembers their outfit.
 
 Open **Crafting** in the Warcamp to gather, refine and craft. A first trip to Copper Cut supplies enough stone to build the Blacksmith. Choose an ingredient on any recipe to find its source. Scouts can collect rare materials while you play, and kingdom deliveries turn your supplies into campaign stock. Traditional tactical battles keep their regular stats.
 

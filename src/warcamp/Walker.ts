@@ -3,7 +3,9 @@ import type { Game } from '../Game';
 import type { ClassId } from '../config';
 import type { Look } from '../core/Career';
 import { hunterLook } from '../core/Hunts';
-import { clamp, damp, lerp, smoothstep } from '../core/math';
+import { angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
+import { turnToward } from '../sim/Facing';
+import type { SocialEmote } from './Emotes';
 import { airResponse, clipFootMotion, integrateStride } from '../sim/FootMotion';
 import { MovementActions } from '../sim/MovementActions';
 import { CLASS_CHARACTER } from '../render/creatures/Species';
@@ -44,6 +46,9 @@ export class Walker {
   private smoothY: number;
   private arm = Infinity;
   private transition = 1;
+  private posing = false;
+  private poseView = 0;
+  private facing?: number;
   private elapsed = 0;
   private tableAspect = 0;
   private tableEdge = 0;
@@ -51,6 +56,8 @@ export class Walker {
   private hit = {t:0,nx:0,ny:0,nz:0,mat:0};
   private offset = new THREE.Vector3();
   get intro() { return this.elapsed < INTRO_SECONDS; }
+  get performing() { return this.posing; }
+  get heading() { return this.facing??this.yaw; }
 
   constructor(private game: Game) {
     this.first = game.settings.data.thirdPerson === false;
@@ -75,7 +82,9 @@ export class Walker {
     this.actor.dispose();
   }
 
-  appearance(cls: ClassId, look = hunterLook(this.game.career.data.look,undefined,this.game.career.data.regalia?.equipped)) {
+  appearance(cls: ClassId, look = hunterLook(this.game.career.data.look,undefined,this.game.career.data.regalia?.equipped,cls)) {
+    this.posing=false;
+    this.facing=undefined;
     this.actor?.dispose();
     this.clearHands();
     this.look = {...look};
@@ -83,18 +92,36 @@ export class Walker {
     this.actions.reset(this.actor.soldier.gait);
   }
   cancelActions() { this.actions.cancel(this.actor.soldier.gait); }
+  /** A voluntary gesture borrows third person. Looking around orbits the
+   * character without turning the greeting away from its recipient. */
+  perform(name:SocialEmote|'idle') {
+    this.skip();
+    if(!this.posing && name!=='idle')this.facing=this.yaw;
+    this.posing=name!=='idle';
+    if(this.posing && this.grounded) {
+      this.cancelActions();
+      this.motion.velX=this.motion.velZ=0;
+    }
+    this.actor.emote(name);
+  }
   emote(name: Emote) {
     this.skip();
+    this.posing=false;
     this.actor.emote(name);
     if (name !== 'idle') this.first = false;
   }
   toggle() {
     this.skip();
+    if(this.posing){
+      this.perform('idle');
+      this.first=false;
+    }
     this.first = !this.first;
     this.game.settings.set('thirdPerson',!this.first);
   }
   poseFirst(first: boolean) {
     this.skip();
+    if(this.posing)this.perform('idle');
     this.first = first;
     this.transition = first ? 0 : 1;
     this.arm = Infinity;
@@ -102,6 +129,9 @@ export class Walker {
   skip() { this.elapsed = INTRO_SECONDS; }
   teleport(x: number, z: number, yaw: number, surface?:number) {
     this.skip();
+    this.posing=false;
+    this.poseView=0;
+    this.facing=undefined;
     this.x = clamp(x,-145,145);
     this.z = clamp(z,-145,145);
     this.yaw = yaw;
@@ -147,6 +177,7 @@ export class Walker {
     dt = clamp(dt,0,.1);
     const opts = this.game.settings.data;
     const length = Math.hypot(moveX, moveForward);
+    if(this.posing && (length || jump || dodge))this.perform('idle');
     if (opts.reducedMotion || length || lookX || lookY || jump || dodge) this.skip();
     this.elapsed += dt;
     this.yaw -= lookX;
@@ -178,7 +209,12 @@ export class Walker {
     if (!this.grounded && this.actions.dodging) this.cancelActions();
     const distance = Math.hypot(this.x - x, this.z - z);
     const speed = distance / Math.max(dt,.0001);
-    this.actor.tick(dt,this.x,this.z,this.yaw,speed,this.y,this.pitch * .48,!this.grounded);
+    if(!this.posing && this.facing!==undefined) {
+      this.facing=turnToward(this.facing,this.yaw,dt,11,18);
+      if(Math.abs(angleDiff(this.facing,this.yaw))<.01)this.facing=undefined;
+    }
+    this.actor.tick(dt,this.x,this.z,this.heading,speed,this.y,this.posing?0:this.pitch * .48,!this.grounded);
+    if(this.actor.emoteName==='idle')this.posing=false;
     // Use the contacting boot's print so a splash or stone tap coincides
     // with the actual puddle or paver, even at the edge of a path.
     const ground = dt > 0 ? this.game.groundTrails?.track(this.actor.soldier,this.game.terrain,this.game.col,true) : undefined;
@@ -240,7 +276,8 @@ export class Walker {
     }
     // Refresh the pose even when a new outfit was fitted while movement was paused.
     if (this.visible && this.tableReach > 1.5) {
-      this.actor.tick(dt,this.x,this.z,this.yaw,0,this.y,this.pitch*.48,!this.grounded);
+      this.actor.tick(dt,this.x,this.z,this.heading,0,this.y,this.pitch*.48,!this.grounded);
+      if(this.actor.emoteName==='idle')this.posing=false;
     } else this.actor.root.visible = false;
   }
 
@@ -250,14 +287,17 @@ export class Walker {
     const gait = this.actor.soldier.gait, intensity = reduced ? 0 : opts.motionIntensity;
     this.compression = damp(this.compression,gait.landing,28,dt);
     const dip = intensity*(.094*gait.dodge + .16*this.compression*opts.landingMotion);
-    const target = this.first ? 0 : 1;
-    this.transition = reduced ? target : clamp(this.transition + (this.first ? -dt : dt) * 4, 0, 1);
+    const target = this.first && !this.posing ? 0 : 1;
+    this.transition = reduced ? target : clamp(this.transition + (target ? dt : -dt) * 4, 0, 1);
     const third = smoothstep(0,1,this.transition);
     const distance = clamp(opts.chaseDistance,2,5) * third;
-    const side = .52 * third, back = Math.cos(this.pitch) * distance - .046 * third;
+    // Keep boots above the action bar, and away from the touch stick on a phone.
+    this.poseView=reduced?Number(this.posing):damp(this.poseView,Number(this.posing),11,dt);
+    const side = (.52-(camera.aspect<1?.52:.26)*this.poseView)*third;
+    const back = Math.cos(this.pitch) * distance - .046 * third;
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     const off = this.offset.set(s * back + c * side, .38 * third - Math.sin(this.pitch)*distance, c * back - s * side);
-    const base = this.y - (this.actor.emoteName === 'sit' ? .56 : 0);
+    const base = this.y - (this.actor.emoteName === 'sit' ? .56 : 0) - .45*this.poseView*third;
     this.smoothY = reduced ? base : damp(this.smoothY,base,21,dt);
     const height=this.rangePose==='wall'?.33:this.rangePose==='prone'?1.15:0;
     this.lowerBy=reduced?height:damp(this.lowerBy,height,19,dt);

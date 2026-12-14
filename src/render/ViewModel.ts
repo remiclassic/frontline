@@ -86,8 +86,7 @@ export class ViewModel {
   private readonly flash:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly reloadSpark:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly dot:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
-  private readonly dye?:number[];
-  private readonly gloves?:number[];
+  private armLook:Look|null=null;
   private cabin?:Cabin;
   private mechCabin?:MechCockpit;
   private controls?:Controls;
@@ -99,8 +98,6 @@ export class ViewModel {
 
   constructor(private camera:THREE.Camera,_team:number,look:Look|null=null,
     private settings:{data:Preferences}={data:{reducedMotion:false,headBob:1}}){
-    this.dye=look?cosmetic('uniform',look.uniform).colors:undefined;
-    this.gloves=look?cosmetic('gloves',look.gloves).colors:undefined;
     this.finish=look?cosmetic('camo',look.camo).colors:undefined;
     this.charm=look?.charm;
     this.models=buildModels(this.layer.material,this.finish);
@@ -113,7 +110,7 @@ export class ViewModel {
     this.flash.visible=this.reloadSpark.visible=false;
     this.dot=new THREE.Mesh(new THREE.CircleGeometry(.0034,8),new THREE.MeshBasicMaterial({color:0xff2610}));
     this.mount.add(this.flash,this.reloadSpark,this.dot);
-    this.setCharacter('fox');
+    this.setCharacter('fox',look);
     this.root.visible=false;
   }
   private attach(model:Model){
@@ -150,12 +147,15 @@ export class ViewModel {
     // Preserve the object subscribed to the match event bus.
     Object.assign(this.motion,new Motion());
   }
-  setCharacter(id:CharacterId){
-    if(this.arms[0]?.id===id)return;
+  setCharacter(id:CharacterId,look=this.armLook){
+    if(this.arms[0]?.id===id&&this.armLook===look)return;
+    this.armLook=look;
+    const dye=look?cosmetic('uniform',look.uniform).colors:undefined;
+    const gloves=look?cosmetic('gloves',look.gloves).colors:undefined;
     for(const arm of this.arms){this.root.remove(arm.group);arm.dispose();release(arm.group);}
     this.arms.length=0;
     for(const side of [-1,1] as const){
-      const arm=new Arm(side,id,this.layer.material,this.dye,this.gloves);
+      const arm=new Arm(side,id,this.layer.material,dye,gloves);
       this.arms.push(arm);this.root.add(arm.group);
     }
   }

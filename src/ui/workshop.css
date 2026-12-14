@@ -38,6 +38,9 @@
 #ui .ws nav button[aria-pressed=true]{font-weight:700}
 #ui .wsBody{padding:15px 22px}
 #ui .ws .wsFilters{gap:6px;flex-wrap:wrap;margin-bottom:13px}
+#ui .wsTables{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;margin:.7em .8em 0}
+#ui .wsTables button{font-weight:650;color:#ffdf9e;background:var(--royal-tile);border:1px solid #986834;text-align:center;padding:.56em .2em}
+@media(max-width:560px){#ui .wsTables{margin-inline:0;font-size:13px}#ui .wsTables small{display:none}}
 #ui .ws .wsFilters button,#ui .ws select{border:1px solid var(--line);padding:6px 13px;background:var(--royal-tile);color:var(--royal-text);font-size:14px}
 #ui .ws select{background:var(--field);color-scheme:dark}
 #ui .wsBook{display:grid;grid-template-columns:minmax(242px,34%) minmax(0,1fr);gap:22px}

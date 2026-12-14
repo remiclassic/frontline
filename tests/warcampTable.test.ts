@@ -5,12 +5,31 @@ import { MAPS } from '../src/world/maps';
 import { site } from '../src/warcamp/Places';
 import { campRail, campSection, warTable } from '../src/warcamp/WarTable';
 import { hud } from '../src/warcamp/Guide';
+import { emoteWheel } from '../src/warcamp/EmoteWheel';
+import { SOCIAL_EMOTES } from '../src/warcamp/Emotes';
 
 const battle = fieldBattle('twinfang');
 const pages = [0,1,2].map(i => warTable(battle,i,false));
 const cards = (html:string) => [...html.matchAll(/class="wt-card" data-camp="([^"]+)"/g)].map(m => m[1]);
 
 describe('Grand War Table', () => {
+  it('offers the current main and emotes on arrival, on foot and on touch screens',()=>{
+    const table=warTable(battle,0,false,0,undefined,'engineer');
+    expect(table).toContain('Rivet');
+    expect(table).toContain('Change main');
+    for(const html of [table,hud(false),hud(true)]){
+      expect(html).toContain('data-camp="barracks"');
+      expect(html).toContain('data-camp="emotes"');
+    }
+    const wheel=emoteWheel('dance',{Digit1:'KeyU'},true,false);
+    expect(wheel).toContain('<kbd>U</kbd>Wave');
+    expect(wheel).toContain('data-camp="emote:idle">Stop');
+    expect(wheel.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect([...wheel.matchAll(/class="wc-pose" data-camp="emote:(\w+)"/g)].map(m=>m[1])).toEqual(SOCIAL_EMOTES.map(e=>e.id));
+    const touch=emoteWheel('idle',{},false,true);
+    expect(touch).not.toContain('<kbd>');
+    expect(touch).toContain('data-camp="back">Back');
+  });
   it('uses the station dialogue, the live recommendation and the existing one-step play action', () => {
     const station = site('command');
     const low = fieldBattle('blackhammer',undefined,true);

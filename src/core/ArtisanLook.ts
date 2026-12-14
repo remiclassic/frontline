@@ -1,5 +1,6 @@
 import type { Cosmetic, Look } from './Career';
 import { regaliaCosmetic } from './Regalia';
+import { benchPatterns } from './Recipes';
 
 // Cloth, shadow, trim, enamel. The first three dyes also feed the animated
 // fox mantle and both detail levels of the other woodland characters.
@@ -42,6 +43,10 @@ const pieces:Record<string,[slot:string,label:string,colors:number[]]>={
   scarf:['accessories','Wool Scarf',[0xd5eaf1,0x548bad]],
   charm:['accessories','Pearl Charm',[0xfbedd8,0x62e4e5]],
 };
+for(const {id,slot,name,colors} of benchPatterns)pieces[id]=[slot,name,colors];
+export function pieceDyes(id:string):readonly number[] {
+  return pieces[id]?.[2]??[0x956639,0x503727,0xd4a661];
+}
 const slots:Record<string,keyof ArtisanOutfit>={
   head:'helmet',chest:'uniform',shoulders:'shoulders',hands:'gloves',
   legs:'leggings',feet:'boots',back:'cape',accessories:'scarf',

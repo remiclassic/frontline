@@ -80,6 +80,33 @@ describe('Warcamp fitting room',()=>{
     expect(savedKit('engineer').id).toBe('technician');
     expect(savedKit('leader').id).toBe('standard');
   });
+  it('distinguishes the main character from every species preview and updates the main only on confirmation',()=>{
+    const {game,fit}=fixture();
+    const roster=fit.panel('barracks');
+    expect(roster).toContain('Current main');
+    expect(roster).not.toContain('data-camp="fit:choose"');
+    for(const species of ['red fox','badger','rabbit','otter','stag','owl','red squirrel','beaver']){
+      expect(roster).toContain('<small>'+species+'</small>');
+    }
+    for(const cls of CLASS_IDS.filter(id=>id!=='leader')){
+      fit.act('class-'+cls);
+      const preview=fit.panel('barracks');
+      expect(preview).toContain('data-camp="fit:class-leader" aria-pressed="false" aria-current="true"');
+      expect(preview).toContain('data-camp="fit:class-'+cls+'" aria-pressed="true"');
+      expect(preview.match(/aria-current="true"/g)).toHaveLength(1);
+      expect(preview).toMatch(/<aside class="wc-showcase">.*data-camp="fit:choose".*>Make main<\/button>/);
+    }
+    fit.close();
+    expect(game.choice.cls).toBe('leader');
+    fit.panel('barracks');
+    fit.act('class-medic');
+    fit.act('choose');
+    fit.close();
+    const reopened=fit.panel('barracks');
+    expect(reopened).toContain('data-camp="fit:class-medic" aria-pressed="true" aria-current="true"');
+    expect(reopened).toContain('Current main');
+    expect(reopened).not.toContain('data-camp="fit:choose"');
+  });
   it('permits preview of a locked colour but prevents equipping it or restoring a revoked preset',()=>{
     const {game,fit}=fixture();
     fit.panel('tailor');

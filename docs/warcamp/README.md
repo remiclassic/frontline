@@ -14,6 +14,14 @@ Press **T** or use **Quick access → Camp residents** to track any of the 40 re
 
 Press **M** to track a station or travel directly. **Q** opens shortcuts and Photo mode. **F2** hides or restores the HUD. **V** changes perspective and **P** opens the war table. The uppermost towers, distant forts and falls are scenic. The lower court, red stair, war table, market, stations and practice areas are accessible.
 
+## Characters and emotes
+
+Select **Change main** at the War Table, tap **Characters** while exploring, or press **B**. Preview a character and their movement ability, then choose **Make main**. The choice stays on this device. Switching to Rivet, for example, gives you the otter’s river slide and your saved Engineer kit. You can switch back without losing the other characters’ kits.
+
+Eight simulated visitors run between the gate, shops and plaza. Look for blue name tags or use **Residents → Visiting players** to track one. Face them and try a gesture. They can stop to wave, applaud or join your dance. Station hosts and other residents still handle conversations and errands.
+
+Open **Emotes** with **G**, the controller’s left bumper or the on-screen button. Pick a gesture by tapping, pressing its number, or moving through the wheel and confirming. The default order is **1** Wave, **2** Cheer, **3** Clap, **4** Dance, **5** Bow, **6** Salute, **7** Point and **8** Sit. Use the look controls to orbit your character. Dance and Sit continue until you move or choose **Stop** in the center. Your usual camera view returns afterward.
+
 ## Mech Foundry
 
 Select **Mechs** on the War Table, or meet Master Copper and Penny in the yard north of the Motor Pool. Switch between **Yard**, **Assembly** and **Stride trials** to see the hoist working and your personal mech on the test track. Use **Visit yard** to walk around the station.
@@ -43,6 +51,8 @@ Start with 6 crowns. A credited battle earns 3, plus 2 for a victory. Claim 3 mo
 
 Each victory earns a supper. Select it in My company or at the hearth to celebrate and raise bond with every recruit. At the Tailor, select **Victory pose** to preview and equip a gesture. The Tailor also offers tunics, headgear, packs, capes, scarves, shoulder armour, gloves, boots and heraldic clasps. Equipment finishes are at the Armory and vehicle paint is in the Motor Pool. These appearance choices have no effect on battle stats.
 
+Visit [the blacksmith or the sewing table](../WORKSHOP.md#at-the-tables) for hands-on crafting. Use **Squad wardrobe** to give each of the eight characters a different combination of crafted pieces. Run `node tools/warcamp-crafting.mjs --shots` to check a complete visit in a fresh Chrome profile. Add `--touch --webgl` to test touch controls, orientation changes and the fallback renderer.
+
 Once the fishing club opens, choose **Fish at East Bridge**. Press **E** or use **Cast**, wait for the float to dip and the bite prompt to appear, then press **E** or **Reel**. On a controller use **Y**. Select **End** to keep exploring, or press **Esc**. Reduced motion gives a longer bite window.
 
 The Warcamp record is included in **About & saves** backups. `node tools/hearth.mjs` uses the same optional local Playwright setup as the other camp checks. It tests dressing, a locked preview, screen sizes, reload, recruitment, heraldry, building and fishing. Add `--webgl` to exercise the fallback renderer.
@@ -55,6 +65,9 @@ The Warcamp record is included in **About & saves** backups. `node tools/hearth.
 - [The current build](final/plaza.jpg) includes the live directory, hand props, more varied gestures and custom costumes. [The approach at night](final/night.jpg) uses the same scene and clock as the daytime view.
 
 ## Checks
+
+Run `node tools/warcamp.mjs social --social` to exercise the character preview, saved main, visitor tracking, keyboard and controller gestures, and Quick Play. Add `--webgl` to test the fallback renderer.
+
 
 The original courtyard build and full test run passed all 702 tests in 79 files. A prior run failed the battlefield bandage transfer assertion once. The isolated repeat and full rerun passed without a change to battlefield logic.
 

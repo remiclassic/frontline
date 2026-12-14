@@ -10,8 +10,10 @@ import { site } from './Places';
 import { neighbour,vendor, type Person } from './Conversations';
 import type { Walker } from './Walker';
 import { COMPANY,type HearthData } from '../core/Hearth';
+import { hunterLook, loadHunter } from '../core/Hunts';
 import { DEFAULT_LOOK } from '../core/Career';
 
+const defaultAttire=JSON.stringify(DEFAULT_LOOK);
 type Stop=[x:number,z:number,yaw:number,wait:number,gesture?:Emote];
 type Routine={person:Person,cls:ClassId,stops:Stop[],model?:CampModel,crate?:boolean,bench?:boolean,daily?:boolean,partner?:string};
 const vendorRoles:Record<string,ClassId>={
@@ -175,7 +177,7 @@ export class Residents {
       const job=stops.find(stop=>stop[4]==='study'||stop[4]==='tinker')?.[4];
       const prop=job&&taskProp(job);
       if(prop){actor.hold(prop);this.parcels.push(prop);prop.visible=false;}
-      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,partner,prop,daily,badge:'standard',speed:0,pace:1.31+this.seed()*.63};
+      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,partner,prop,daily,attire:defaultAttire,speed:0,pace:1.31+this.seed()*.63};
     });
     this.shadows=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10),
       new THREE.MeshBasicMaterial({color:0x271616,transparent:true,opacity:.39,depthWrite:false}),this.crowd.length);
@@ -186,16 +188,22 @@ export class Residents {
     game.gr.scene.add(this.shadows,this.leaves);
   }
   get people(){return this.crowd.map(q=>q.person)}
-  syncCompany(d:HearthData){
+  get positions(): readonly {x:number;z:number}[] { return this.crowd; }
+  syncCompany(d:HearthData,hunt=loadHunter()){
+    const {look,regalia}=this.game.career.data;
     for(const [i,c] of COMPANY.entries()){
       const q=this.locate(c.name),badge=d.members[i].badge??'standard';
-      if(!q||q.badge===badge)continue;
-      q.badge=badge;
+      if(!q)continue;
+      const outfit=hunterLook({...look,badge},hunt,regalia?.equipped,c.cls);
+      const attire=JSON.stringify(outfit);
+      if(q.attire===attire)continue;
+      q.attire=attire;
       const old=q.actor;
-      q.actor=new CampActor(this.game,old.soldier.id,c.cls,{...DEFAULT_LOOK,badge});
+      q.actor=new CampActor(this.game,old.soldier.id,c.cls,outfit);
       q.actor.root.name=old.root.name;
       q.actor.costume(q.person.role);
       if(q.prop)q.actor.hold(q.prop);
+      q.actor.emote(old.emoteName);
       old.dispose();
     }
   }

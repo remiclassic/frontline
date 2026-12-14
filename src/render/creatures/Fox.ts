@@ -148,7 +148,7 @@ const variation=(s?:string)=>s&&s!=='standard'?':'+s:'';
 export function foxCapes(style='standard') {
   const panels=Array.from({length:trainRows(BODY.id)+1},(_,i)=>i);
   return panels.map(panel=>once('fox:cape' + panel+variation(style), a => {
-    drape(a, BODY.id, KIT, panel, BODY.look?.capeLen ?? 1,cosmetic('cape',style).colors);
+    drape(a, BODY.id, KIT, panel, BODY.look?.capeLen ?? 1,cosmetic('cape',style).colors,style);
     if (BODY.id === 'fox') transformSince(a, 0, mirrorX);
   }));
 }
@@ -162,11 +162,11 @@ export const CLOAK_JOINT: V3 = [0, -0.4, 0];
 // ------------------------------------------------------------------------------------------------ limbs
 
 export const foxUpperArm = () => once('fox:uarm', a => sleeve(a,BODY.id,KIT));
-export const foxForeArm = (style='standard') => once('fox:farm'+variation(style), a => gauntlet(a,BODY.id,KIT,cosmetic('gloves',style).colors));
+export const foxForeArm = (style='standard') => once('fox:farm'+variation(style), a => gauntlet(a,BODY.id,KIT,cosmetic('gloves',style).colors,style));
 export const foxThigh = (style='standard') => once('fox:thigh'+variation(style),
-  a => breeches(a,BODY.id,KIT,artisanCosmetic('leggings',style)?.colors,style==='made-greaves'));
-export const foxShin = (style='standard') => once('fox:shin'+variation(style), a => greave(a,BODY.id,KIT,cosmetic('boots',style).colors));
-export const foxBoot = (style='standard') => once('fox:shin:boot'+variation(style), a => boot(a,BODY.id,cosmetic('boots',style).colors,style==='made-crampons'));
+  a => breeches(a,BODY.id,KIT,artisanCosmetic('leggings',style)?.colors,style));
+export const foxShin = (style='standard') => once('fox:shin'+variation(style), a => greave(a,BODY.id,KIT,cosmetic('boots',style).colors,style));
+export const foxBoot = (style='standard') => once('fox:shin:boot'+variation(style), a => boot(a,BODY.id,cosmetic('boots',style).colors,style));
 // ------------------------------------------------------------------------------------------------ weapon
 
 /** Leader's carbine (§9): wooden stock, painted receiver with a brass plate, square framed sight, cooling shroud. */

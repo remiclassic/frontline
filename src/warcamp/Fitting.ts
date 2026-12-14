@@ -3,6 +3,7 @@ import type { Game } from '../Game';
 import { CLASSES, CLASS_IDS, WEAPONS, type ClassId } from '../config';
 import { COSMETICS, DEFAULT_LOOK, EXTRA_LOOK, cosmetic, masteryOf, needText, type Look } from '../core/Career';
 import { BEASTS, hunterLook, loadHunter } from '../core/Hunts';
+import { armorFor } from '../core/Economy';
 import { classKits, kitFor, savedKit, saveKit, stockKit } from '../core/Kits';
 import { arsenal, arsenalItem, families } from '../core/Arsenal';
 import { ArsenalPicker } from '../ui/ArsenalPicker';
@@ -75,12 +76,21 @@ export class Fitting {
     }).join('');
   }
   private roster() {
-    const active=this.game.choice.cls, member=hero(this.cls), xp=this.game.career.data.classXp[this.cls]??0;
-    const skill=masteryOf(xp);
-    return `<div class="wc-roster">${CLASS_IDS.map(id=>option('class-'+id,classPortrait(id)+hero(id).name,this.cls===id,hero(id).role+(id===active?' · Active':''))).join('')}</div>
-    <div class="wc-fitinfo"><b>${member.name} · ${skill.name}</b> <small>${xp.toLocaleString()} XP${skill.next?' / '+skill.next.toLocaleString()+' XP':''} · ${savedKit(this.cls).title} kit</small>
+    const cards=CLASS_IDS.map(id=>{
+      const member=hero(id), main=this.game.choice.cls===id;
+      return `<button data-camp="fit:class-${id}" aria-pressed="${this.cls===id}"${main?' aria-current="true"':''}
+        aria-label="${member.name}, ${member.species}, ${member.role}${main?', current main':''}">
+        ${classPortrait(id)}<span>${member.name}<small>${member.species}</small></span></button>`;
+    });
+    return `<div class="wc-roster" role="group" aria-label="Preview a character">${cards.join('')}</div>`;
+  }
+  private rosterDetails() {
+    const member=hero(this.cls), xp=this.game.career.data.classXp[this.cls]??0;
+    const skill=masteryOf(xp), active=this.game.choice.cls;
+    return `<div class="wc-fitinfo"><b>${member.name} · ${skill.name}</b> <small>${xp.toLocaleString()} XP${skill.next?' / '+skill.next.toLocaleString()+' XP':''} · ${savedKit(this.cls).title} kit</small>
     <p>${CLASSES[this.cls].role}</p></div>
-    ${grid(active===this.cls?button('armory','Loadouts','','battle',true):button('fit:choose','Select '+member.name,'','custom',true),button('tailor','Visit tailor','','custom'))}
+    ${this.cls!==active?'<div class="wc-kicker">Current main · '+hero(active).name+'</div>':''}
+    ${grid(button('armory','Loadouts'),button('tailor','Visit tailor'))}
     ${this.presets()}`;
   }
   private wardrobe(slot:Garment) {
@@ -163,20 +173,26 @@ export class Fitting {
       this.note='';
       this.spin=false;
     }
-    let title=hero(this.cls).name, detail=hero(this.cls).role, body='', ability='';
+    let title=hero(this.cls).name, detail=hero(this.cls).role, body='', ability='', main='';
     const exhibit:Exhibit={cls:this.cls,look};
     if(page==='shop') {
-      const preview=this.shop.preview(this.game.career);
-      Object.assign(look,hunterLook(look,undefined,preview));
+      const preview=this.shop.preview(this.game.career),hunt=loadHunter();
+      Object.assign(look,hunterLook(look,hunt,preview,this.shop.showingCurrent?this.cls:undefined));
       exhibit.collection=this.shop.id;
       const change=(dir:number)=>`<button data-camp="fit:shop-${dir<0?'prev':'next'}" aria-label="${dir<0?'Previous':'Next'} character">${warIcon(dir<0?'left':'right')}</button>`;
       title=this.shop.showingCurrent?'Equipped outfit':REGALIA[this.shop.id].name;
       detail=`<div class="shop-character">${change(-1)}<span>${hero(this.cls).name} · ${hero(this.cls).species}</span>${change(1)}</div>`;
       body=this.shop.panel(this.game.career,garmentIcons);
+      const made=hunt.works?.outfits?.[this.cls];
+      if(made&&(made.armor||Object.keys(made.gear).length))body+='<p>Individually fitted gear covers matching royal pieces. Remove it at the tailor or blacksmith to reveal them.</p>';
     }
     if(page==='barracks') {
-      Object.assign(look,hunterLook(look,undefined,this.game.career.data.regalia?.equipped));
+      Object.assign(look,hunterLook(look,undefined,this.game.career.data.regalia?.equipped,this.cls));
       detail=hero(this.cls).species+' · '+detail;
+      // Keep confirmation next to the live model, even when the roster scrolls.
+      main=this.cls===this.game.choice.cls
+        ? '<span class="wc-current-main" role="status">Current main</span>'
+        : '<button data-camp="fit:choose" class="gold" aria-describedby="wc-model-name">Make main</button>';
       const move=movementFor(this.cls);
       ability=`<div class="wc-move" aria-live="polite"><strong>${move.name}</strong> · ${move.hint}
         <small>Press Jump again in midair to double jump.</small></div>`;
@@ -186,8 +202,11 @@ export class Fitting {
       look[this.slot]=this.tint;
       if(this.slot==='celebration')exhibit.gesture=this.tint;
       detail=(this.tint===this.game.career.data.look[this.slot]?'Equipped':'Preview')+' · '+cosmetic(this.slot,this.tint).name;
-      const {equipped}=loadHunter();
-      const note=equipped?`<p>${BEASTS[equipped].set} covers parts of this outfit in camp. Remove the hunting set at the blacksmith to show your base outfit.</p>`:'';
+      const hunt=loadHunter(), worn=hunterLook(look,hunt,this.game.career.data.regalia?.equipped,this.cls)[this.slot];
+      const note=worn===look[this.slot]?'':worn.startsWith('hunt-')&&hunt.equipped
+        ? `<p>${BEASTS[hunt.equipped].set} covers this slot. Remove the hunting set at the blacksmith to show your base outfit.</p>`
+        : worn.startsWith('royal-')?'<p>Remove the matching royal piece in the Armour Shop to show this style.</p>'
+        : '<p>Remove the matching crafted piece in the squad wardrobe to show this style.</p>';
       const dressed=Object.keys(this.game.career.data.regalia?.equipped??{}).length;
       body=this.wardrobe(this.slot as Garment)+note+button('shop','Armour Shop',dressed?'Manage the armour worn over this outfit':'Preview the royal collections')+
         `<div class="wc-tailor-links">${button('barracks','Barracks')}${button('armory','Armory')}${button('hunts:forge','Blacksmith','','custom')}${button('works:craft','Crafting')}</div>`;
@@ -202,7 +221,7 @@ export class Fitting {
       body=this.armory();
     }
     if(page==='armory'&&this.sheet!=='rack'){
-      const {equipped}=loadHunter();
+      const hunt=loadHunter(),equipped=armorFor(hunt,this.cls)?null:hunt.equipped;
       const detail=equipped?BEASTS[equipped].set+' equipped':'Craft from harvested materials';
       body=button('hunts:forge','Blacksmith',detail,'custom')+body;
     }
@@ -220,11 +239,13 @@ export class Fitting {
       this.signature=signature;
       this.exhibit=exhibit;
     }
-    return `<div class="wc-fitting">${body}<div class="wc-fitnote" role="status">${this.note}</div>
-      <aside class="wc-showcase"><div><div class="wc-kicker">${detail}</div><b>${title}</b></div>
+    return `<div class="wc-fitting">${body}
+      <aside class="wc-showcase"><div class="wc-model-title"><div><div class="wc-kicker">${detail}</div><b id="wc-model-name">${title}</b></div>${main}</div>
       <div id="wc-turn" aria-label="Drag to rotate the model"></div>
       ${ability}
-      <div class="wc-fitrow">${button('fit:left','Turn left')}${page==='tailor'?option('spin',this.spin?'Pause':'Spin',this.spin):button('fit:spin',this.spin?'Pause':'Spin')}${button('fit:right','Turn right')}</div></aside></div>`;
+      <div class="wc-fitrow">${button('fit:left','Turn left')}${page==='tailor'?option('spin',this.spin?'Pause':'Spin',this.spin):button('fit:spin',this.spin?'Pause':'Spin')}${button('fit:right','Turn right')}</div></aside>
+      ${page==='barracks'?this.rosterDetails():''}
+      <div class="wc-fitnote" role="status">${this.note}</div></div>`;
   }
 
   act(arg:string) {
@@ -247,9 +268,8 @@ export class Fitting {
       if(this.stage)this.stage.yaw=this.yaw;
     } else if(action==='spin')this.spin=!this.spin;
     else if(action==='class'&&CLASS_IDS.includes(id as ClassId))this.cls=id as ClassId;
-    else if(action==='choose') {
+    else if(action==='choose'&&this.page==='barracks') {
       g.choice.cls=this.cls;
-      this.note=hero(this.cls).name+' selected';
     } else if(action==='kit') {
       const active=savedKit(this.cls);
       this.kit=id===active.id?active.id:stockKit(this.cls,kitFor(this.cls,id).baseId??id,active).id;

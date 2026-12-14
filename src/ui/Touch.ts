@@ -395,11 +395,11 @@ export class TouchControls {
   /** Called every frame: show the set of controls that fits what the player is doing. */
   update() {
     const g = this.g, m = g.match, p = m?.player, inp = g.input;
-    // The camp panels, story journal and puzzle boards support portrait.
+    // Camp menus, emotes, the story journal and puzzle boards support portrait.
     // Keep the landscape prompt for walking, other activities and battles.
     if(this.portrait){
       const camp=g.state==='menu'?g.camp:undefined;
-      const browsing=g.state==='menu'&&(g.ui.storyOpen||g.ui.mechOpen||(camp?.browsing&&!g.ui.modalOpen));
+      const browsing=g.state==='menu'&&(g.ui.storyOpen||g.ui.mechOpen||g.ui.workshopOpen||((camp?.browsing||camp?.walker.performing)&&!g.ui.modalOpen));
       this.rotate.classList.toggle('show',!browsing);
       this.rotate.classList.toggle('can-browse',!!camp?.canBrowse);
       if(g.state==='playing')return g.pause();

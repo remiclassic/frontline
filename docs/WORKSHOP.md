@@ -1,6 +1,29 @@
 # The Artisans’ Guild
 
-Choose **Crafting** in the Warcamp. All the workshops use the same inventory as Beast Hunts. Everything saves in this browser. About & Data backs up the hunter record, including buildings, cargo in transit and your current outfit.
+Choose **Crafting** in the Warcamp. All the workshops use the same inventory as Beast Hunts. Everything saves in this browser. About & Data backs up the hunter record, including buildings, cargo in transit and your squad outfits.
+
+## At the tables
+
+Look for the **Blacksmith** sign beside the Armory or the **Sewing Table** sign beside the Tailor. Face the table and use **E**, **Y** on a controller, or the touch prompt. **Quick access** and **Crafting** can take you straight there. You can use both tables before upgrading their buildings.
+
+| Artisan | First project | How to work |
+| --- | --- | --- |
+| [Burr the smith](workshop/forge.jpg) | Sunwheel Guards | Strike four times. Click **Strike** or press **Space** as the pointer crosses the gold band. **Untimed mode** lets you pick the gold section at your own pace. |
+| [Needle the tailor](workshop/pattern.jpg) | Rowan Cape | Join the six eyelets in order. Tap the numbers or use the **1–6** keys. If the thread catches, find the highlighted eyelet and continue. |
+
+Each artisan supplies the materials for their first project once. A perfect run earns 5 extra profession XP. Materials are charged on the last step. You can cancel before then and keep everything. **Ready** shows what you can make now. Selecting an ingredient takes you to its source or a refining recipe.
+
+## Dress the squad
+
+The tables offer 58 projects, including 40 individual wearables and six armor sets. Use **Try on** to preview a pattern before crafting. The arrows beside the name change the character. Drag the model to see the back. After crafting, choose **Fit to squad** or open [Squad wardrobe](workshop/cape.jpg) from Characters, My company or Crafting.
+
+Choose a character and select a piece to wear it. Select it again to remove it. One unlock can be worn by everyone. Mix the eight clothing slots with a full armor set underneath. Individual pieces cover the matching slots. **Clear outfit** removes that character’s crafted pieces. **Copy to squad** replaces the other seven outfits after confirmation. Either action keeps every unlocked piece.
+
+Older saves keep their shared guild outfit until a character gets a personal fitting. The original ledger still offers instant crafting. After the first personal fitting, equipping from the ledger changes your current main.
+
+![Rivet the otter in a Clover Cap, Moss Doublet, Sunwheel Guards and Rowan Cape](workshop/mixed.jpg)
+
+## Guild ledger
 
 ![Thornback Armor at the Blacksmith with the example inventory in a test profile](workshop/blacksmith.jpg)
 
@@ -50,4 +73,4 @@ Craft a meal or medicine, then choose **Pack**. You can pack one provision at a 
 - Traveler’s bread doubles ordinary expedition cargo. A supply pack adds one of each special item. Repair kits halve travel time, and Emberroot tonic halves travel time at Cinder Ridge.
 - Guild armor reduces incoming damage by 10% in Beast Hunts. Traditional battles keep their usual stats. There is no hunger system.
 
-The Guild has 13 professions, 58 materials and 68 recipes. Its 13 buildings each have two tiers. The second improvement costs twice as much as the first. The Guild's material-funded improvements are separate from the company’s crown-funded projects.
+The Guild has 13 professions, 58 materials and 92 recipes, including the two levels of improvements for each of its 13 buildings.

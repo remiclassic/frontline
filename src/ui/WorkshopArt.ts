@@ -1,5 +1,5 @@
-import { armorDyes } from '../core/ArtisanLook';
-import { materials, type Rarity, type Recipe } from '../core/Recipes';
+import { armorDyes, pieceDyes } from '../core/ArtisanLook';
+import { gearSlots, materials, type Rarity, type Recipe } from '../core/Recipes';
 
 export const rarity:Record<Rarity,string>={Common:'#d1c4ad',Uncommon:'#9bd39e',Rare:'#86c6ff',Epic:'#ceb0ff',Legendary:'#ffc477',Mythic:'#ff9684'};
 const anvil='<path fill="#afc6c5" d="M2 13H20V9H46L43 21H33Q29 31 41 34V40H14V34Q26 31 22 22L12 21Z"/><path fill="#60747e" d="M11 18H44L43 21H33Q29 31 41 34L19 36L26 28L22 22Z"/><path fill="#ffe4ab" d="M2 13H20V9H46L45 12H23V16H5ZM9 1L11 6L16 7L11 8L9 12L8 8L3 7L8 6Z"/>';
@@ -22,8 +22,39 @@ export function icon(id:string){
   return `<svg class="wsIcon" aria-hidden="true" viewBox="0 0 48 48">${symbols[src]??anvil}</svg>`;
 }
 const dye=(n:number)=>'#'+n.toString(16).padStart(6,'0');
+// The three layers follow the fabric, shadow and trim of the equipped model.
+const cuts:Record<string,[string,string,string]>={
+  head:['M5 25Q6 6 24 4Q43 7 43 25L38 42L29 37L33 26H15L19 37L10 42Z',
+    'M5 25L24 22V4Q42 8 43 25L38 42L29 37L33 26Z','M6 21H42V25H28L26 33H22L20 25H6ZM20 6L24 1L28 6L24 19Z'],
+  shoulders:['M3 23Q9 7 26 7Q41 7 46 25L39 38L21 43L5 34Z',
+    'M3 23L25 29L46 24L39 38L21 43L5 34Z','M3 20L25 26L45 21L46 25L25 31L4 25ZM26 11L32 17L26 24L20 17ZM6 30L22 39L39 34L38 38L21 43L6 34Z'],
+  chest:['M17 3L24 10L31 3L42 8L38 20L41 27L36 44H12L7 27L10 20L6 8Z',
+    'M24 10L31 3L42 8L38 20L41 27L36 44H24ZM8 25L24 31V42H12Z',
+    'M13 5L17 3L24 10L31 3L35 5L24 16ZM8 23L22 27L24 23L27 27L40 23L39 27L24 32L9 27ZM11 37H37V41H11Z'],
+  hands:['M14 44L12 31L4 21L6 15L14 19L15 8L20 4L35 6L41 11L39 23L33 33L34 43Z',
+    'M14 19L24 26L39 16L39 23L33 33L34 43L14 44L12 31L4 21L6 15Z',
+    'M13 30L34 29L33 33L13 35ZM14 40L34 39V43L14 44ZM18 11L37 12L36 16L18 15Z'],
+  legs:['M8 4H40L38 44H27L24 23L20 44H9Z','M24 4H40L38 44H27L24 23L20 44H14Z',
+    'M8 6H40V10H8ZM9 34H21L20 38H9ZM26 34H38V38H27Z'],
+  feet:['M15 4H39L36 27L40 38L35 43H5L4 36L20 25Z','M26 4H39L36 27L40 38L35 43H5L4 36H24Z',
+    'M15 6H39L38 12H16ZM18 23L36 19V24L19 28ZM5 39H39L35 43H5Z'],
+  back:['M16 5Q24 1 32 5L45 40L24 46L3 40Z','M24 6L32 5L45 40L24 46L27 30L21 39Z',
+    'M15 6L18 4L24 9L30 4L33 6L24 14ZM24 17L29 24L24 32L19 24ZM4 35L24 41L44 35L45 40L24 46L3 40Z'],
+  pack:['M10 12L18 5H30L38 12L43 40L24 45L5 40Z','M9 18L24 24L39 18L43 40L24 45L5 40Z',
+    'M12 10H16V39H12ZM32 10H36V39H32ZM20 21H28V28H20Z'],
+  accessories:['M4 14L10 7H37L44 14L37 26L42 41L30 45L25 29L12 27Z',
+    'M4 14L10 7H37L44 14L19 21Z','M5 16L25 22L43 16L42 20L25 26L7 21ZM29 39L41 35L42 40L30 44Z'],
+};
+function wearableIcon(id:string){
+  const paths=cuts[id]??cuts[gearSlots[id]];
+  if(!paths)return icon('hunt');
+  const colors=pieceDyes(id);
+  return `<svg class="wsIcon" aria-hidden="true" viewBox="0 0 48 48">${paths.map((path,i)=>
+    `<path fill="${dye(colors[i]??0xffcf87)}" d="${path}" ${i?'':'stroke="#ffe8bd" stroke-width="1.5" stroke-linejoin="round"'}/>`).join('')}</svg>`;
+}
 export function emblem(r:Recipe){
-  if(r.kind!=='armor')return icon(r.kind==='vehicle'?'scrap':r.kind==='gear'?'hunt':Object.keys(r.output??{})[0]??r.kind);
+  if(r.kind==='gear')return wearableIcon(r.id);
+  if(r.kind!=='armor')return icon(r.kind==='vehicle'?'scrap':Object.keys(r.output??{})[0]??r.kind);
   const [body,dark,gold,lacquer]=armorDyes[r.id as keyof typeof armorDyes].map(dye);
   const horn=r.id==='thornback'?'M14 63Q-1 51 8 18Q11 45 28 40L34 53Z':
     r.id==='stormwing'?'M32 64L1 41L15 44L3 24L19 34L6 6L35 27Z':

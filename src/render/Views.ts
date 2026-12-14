@@ -146,9 +146,10 @@ class SoldierView {
   wasHidden = true;
   /** the class this view was built for (woodland characters differ by class) */
   cls: Soldier['cls'];
-  constructor(public s: Soldier, look: Look | null = null) {
+  constructor(public s: Soldier, readonly outfit: Look | null = null) {
     const skin = s.id % SKIN.length;
-    this.look = look;
+    const badge=s.companion?.badge;
+    const look=this.look=outfit&&badge&&!outfit.badge.startsWith('made-')?{...outfit,badge}:outfit;
     this.cls = s.cls;
     // Match the species used by the close-up character rig.
     const who = WOODLAND ? CLASS_CHARACTER[s.cls] : undefined;
@@ -576,12 +577,20 @@ export class EntityViews {
   private flock: THREE.Group[]=[];
   private nextFlight=0;
 
-  constructor(private scene: THREE.Scene, private m: Match, private flags: FlagView[], look: Look | null = null) {
+  lookFor(cls:ClassId){
+    return this.wardrobe instanceof Map?this.wardrobe.get(cls)??null:this.wardrobe;
+  }
+  private squadOutfit(s:Soldier,cls:ClassId){
+    const p=this.m.player;
+    return s===p||s.team===p.team&&(s.squad===p.squad||s.companion)?this.lookFor(cls):null;
+  }
+  constructor(private scene: THREE.Scene, private m: Match, private flags: FlagView[],
+    private wardrobe: Look | Map<ClassId,Look> | null = null) {
     scene.add(this.group);
+    const look=this.lookFor(m.player.cls);
     if(m.scenario?.journey?.carrier)this.port=new PortView(this.group,m.scenario.journey);
     for (const s of m.soldiers) {
-      const outfit=look && (s === m.player || m.squad.includes(s)) ? look : null;
-      const v = new SoldierView(s, outfit&&s.companion?.badge?{...outfit,badge:s.companion.badge}:outfit);
+      const v = new SoldierView(s,this.squadOutfit(s,s.cls));
       this.soldiers.push(v);
       this.group.add(v.root);
     }
@@ -938,11 +947,12 @@ export class EntityViews {
       // Pairs jump in sequence. The rear rows still ride the deck during the first glides.
       const onDeck = flight?.riders.find(r => r.s === s)?.phase === 'aboard';
       const rider = !film ? m.colossus?.platforms.riders.get(s) : undefined;
-      if (WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
-        // a woodland soldier who changed class becomes a different character: rebuild the view
+      const outfit=this.squadOutfit(v.s,s.cls);
+      if (v.outfit!==outfit||WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
+        // Class changes, squad transfers and possession can all change the visible outfit.
         if (v.rig instanceof CharacterRig) v.rig.disposeCape();
         this.batch?.release(v.root); this.group.remove(v.root);
-        const nv = new SoldierView(s, v.look);
+        const nv = new SoldierView(s,outfit);
         nv.s=m.soldiers[i];
         this.soldiers[i] = v = nv; this.group.add(nv.root); this.batch?.adopt(nv.root);
       } else v.cls = s.cls;

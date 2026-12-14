@@ -245,6 +245,7 @@ export class UI {
   private rackFromHunts=false;
   get onAtlas(){return this.modalKind==='realm'}
   get storyOpen(){return this.modalKind==='story'}
+  get workshopOpen(){return this.modalKind==='workshop'}
   get mechOpen(){return this.modalKind==='mech'||this.modalKind==='mechBattles'}
   private browser!: ContentBrowser;
   private packages!: PackagesUI;

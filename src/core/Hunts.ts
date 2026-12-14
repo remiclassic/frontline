@@ -1,8 +1,9 @@
 import type { Cosmetic, Look } from './Career';
+import type { ClassId } from '../config';
 import { artisanLook } from './ArtisanLook';
 import { dress, type Outfit } from './Regalia';
 import { validWorks, type Works } from './Economy';
-import { materials as supplies } from './Recipes';
+import { gearSlots, materials as supplies, recipes } from './Recipes';
 import { validFrontier, type FrontierRecord } from './FrontierLedger';
 
 export const BEAST_IDS = ['thornback','frostfang','stonemaw'] as const;
@@ -128,19 +129,22 @@ export function concludeHunt(h:Hunter,id:BeastId,won:boolean,seconds:number,armo
 }
 export type HuntReport = ReturnType<typeof concludeHunt> & {saved:boolean; campaign?:string};
 export const recipe = (id:BeastId)=>BEASTS[id].materials.map((name,i)=>({name,cost:i===0?2:1}));
-export function forge(h:Hunter,id:BeastId):Hunter|null {
+export function forge(h:Hunter,id:BeastId,cls?:ClassId):Hunter|null {
   const r=h.records[id],cost=recipe(id);
   if(r.crafted||!r.wins||cost.some(c=>h.inventory[c.name]<c.cost))return null;
   const inventory={...h.inventory};
   for(const c of cost)inventory[c.name]-=c.cost;
-  return {...wearBase(h,id),inventory,records:{...h.records,[id]:{...r,crafted:true}}};
+  return {...wearBase(h,id,cls),inventory,records:{...h.records,[id]:{...r,crafted:true}}};
 }
-function wearBase(h:Hunter,id:BeastId|null):Hunter {
-  return h.works?{...h,equipped:id,works:{...h.works,armor:null}}:{...h,equipped:id};
+function wearBase(h:Hunter,id:BeastId|null,cls?:ClassId):Hunter {
+  if(!h.works)return {...h,equipped:id};
+  const works={...h.works,armor:null}, outfit=cls&&works.outfits?.[cls];
+  if(cls&&outfit?.armor)works.outfits={...works.outfits,[cls]:{...outfit,armor:null}};
+  return {...h,equipped:id,works};
 }
-export function wear(h:Hunter,id:BeastId|null):Hunter|null {
+export function wear(h:Hunter,id:BeastId|null,cls?:ClassId):Hunter|null {
   if(id&&!h.records[id].crafted)return null;
-  return wearBase(h,id);
+  return wearBase(h,id,cls);
 }
 /** The infirmary trades one surplus material for a single packed dose.
  * Always leave enough for the first set from that creature. */
@@ -155,11 +159,19 @@ export function useTonic(store?:Store) {
   const h=loadHunter(store);
   return !!h.tonic&&saveHunter({...h,tonic:false},h,store);
 }
-// Use the same tailoring paths as the player's outfit. Removing a set restores
-// every underlying career choice, including those made while wearing it.
-export function hunterLook(look:Look,h=loadHunter(),outfit?:Outfit):Look {
+/** Existing guild outfits remain beneath royal finery. An individual fitting
+ * covers just the chosen slots, without changing career unlocks or another
+ * character. Previewing a recipe never grants or equips the item. */
+export function hunterLook(look:Look,h=loadHunter(),outfit?:Outfit,cls?:ClassId,previewId?:string):Look {
   const id='hunt-'+h.equipped,w=h.works;
-  const base=h.equipped?{...look,cape:id,shoulders:id,gloves:id,scarf:id}:look;
+  const preview=previewId?recipes.find(r=>r.id===previewId&&(r.kind==='gear'||r.kind==='armor')):undefined;
+  const personal=cls?w?.outfits?.[cls]:undefined, worn=personal??w;
+  const armor=preview?.kind==='armor'?preview.id:worn?.armor??null;
+  const base=h.equipped&&!armor?{...look,cape:id,shoulders:id,gloves:id,scarf:id}:look;
+  if(personal||preview){
+    const gear=preview?.kind==='gear'?{...worn?.gear,[gearSlots[preview.id]]:preview.id}:worn?.gear??{};
+    return artisanLook(dress(base,outfit),armor,gear,w?.vehicle);
+  }
   return dress(w?artisanLook(base,w.armor,w.gear,w.vehicle):base,outfit);
 }
 export function hunterCosmetic(slot:keyof Look,id:string):Cosmetic|undefined {

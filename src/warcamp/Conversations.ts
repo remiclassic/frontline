@@ -105,6 +105,8 @@ export class Conversations {
     const next=this.offer(p),place=site(p.place);
     return `<div class="wc-kicker">${p.role}</div><blockquote>“${this.answer}”</blockquote>`+
       (next?button('reply:post',next[1],'Crown courier · '+(this.step+1)+' / '+steps.length,'scenario',true):'')+
+      (p.name!==place.host?'':place.id==='armory'?button('bench:smith','Work the forge','Craft armor, tools and fittings'):
+        place.id==='tailor'?button('bench:tailor','Use the sewing table','Stitch clothing for your squad'):'')+
       grid(button('reply:ask',p.question),button('greet','Wave goodbye'),
         button(place.id,place.name,'Open now','play',!next),
         button('track:'+place.id,'Show me the way','Follow the marker','scenario'))+

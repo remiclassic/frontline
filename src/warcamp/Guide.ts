@@ -1,6 +1,8 @@
 import { ICON, EMBLEM } from '../ui/Icons';
 import { warIcon, warIconGradient } from '../ui/WarTableIcons';
 import { campRail } from './WarTable';
+import { emoteButton } from './EmoteWheel';
+import { classPortrait } from '../ui/Portraits';
 import { PLACES, site, type Place } from './Places';
 import type { Game } from '../Game';
 import { savedKit } from '../core/Kits';
@@ -27,6 +29,7 @@ const symbols:Record<string,string> = {
   'modal:settings':'settings', 'modal:stats':'trophy', 'modal:ops':'missions', 'hunts:bestiary':'campaign',
   'hunts:contracts':'hunts', 'hunts:forge':'shield', 'works:pack':'inventory',
   'works:craft':'custom', 'works:gather':'frontier', 'works:build':'siege',
+  bench:'custom', 'bench:smith':'custom','bench:tailor':'customize','bench:wardrobe':'company',
   'track':'map', 'go':'quick', 'story':'campaign', 'recruit':'company',
   'fit:left':'left','fit:right':'right', 'exit':'back',photo:'camera',
 };
@@ -50,9 +53,16 @@ export function hud(touch:boolean) {
     ${warIconGradient('wc-gold')}
     <g class="wc-bright">${warIconGradient('wc-bright')}</g>
   </svg>
+  <div id="wc-visitors" aria-hidden="true" hidden></div>
   <div id="wc-hud">
     <div class="wc-brand">${EMBLEM}<div><div class="wc-kicker">Golden Crown</div><strong>The Warcamp</strong></div></div>
-    <div class="wc-account"><button data-camp="hearth" id="wc-home">${warIcon('company')}<span id="wc-home-name">My company</span></button><button data-camp="social" id="wc-online">Camp residents</button><button data-camp="modal:settings" aria-label="Settings">${warIcon('settings')}</button></div>
+    <div class="wc-account">
+      <button data-camp="barracks" class="wc-switch">Characters</button>
+      ${emoteButton(!touch)}
+      <button data-camp="hearth" id="wc-home">${warIcon('company')}<span id="wc-home-name">My company</span></button>
+      <button data-camp="social" id="wc-online">Residents</button>
+      <button data-camp="modal:settings" aria-label="Settings">${warIcon('settings')}</button>
+    </div>
     <button id="wc-way" data-camp="map" hidden></button>
     <div class="wc-foot">
       <button id="wc-me" data-camp="barracks"></button>
@@ -81,7 +91,8 @@ export function hud(touch:boolean) {
 }
 export function characterCard(g:Game) {
   const c=g.choice.cls;
-  return `<span class="wc-kicker">${rankOf(g.career.data.xp).name} · ${hero(c).role}</span><b>${hero(c).name}</b><small>${savedKit(c).title} kit</small>`;
+  return `${classPortrait(c)}<span title="${savedKit(c).title} kit"><span class="wc-kicker">${rankOf(g.career.data.xp).name} · ${hero(c).role}</span>
+    <b>${hero(c).name}</b><small>Change main${g.touch?'':' · <kbd id="wc-main-key">B</kbd>'}</small></span>`;
 }
 export function quick(g:Game) {
   const battle=g.recommended();
@@ -93,12 +104,16 @@ export function quick(g:Game) {
     button('shop','Armour Shop','Spend Laurels on outfits'),
     button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),
     button('lodge','Beast Hunts','Huntsmaster’s Lodge','training'),
+    button('bench:smith','Blacksmith','Forge gear & tools'),
+    button('bench:tailor','Sewing table','Stitch clothing at the tailor'),
+    button('bench:wardrobe','Squad wardrobe','Mix crafted pieces'),
     button('works:craft','Crafting','Recipes & professions','custom'),
     button('works:gather','Gathering','Find natural resources','scenario'),
     button('hearth','My company','Recruit & build · J','record'),
     button('map','Camp map','Track or travel','scenario'),
-    button('social','Camp residents','Find someone · T','catalog'),
-    button('barracks','Characters',hero(g.choice.cls).name,'custom'),
+    button('social','Camp residents','Find residents & visitors · T','catalog'),
+    button('barracks','Change main',hero(g.choice.cls).name+' · '+hero(g.choice.cls).species,'custom'),
+    emoteButton(),
     button('armory','Armory','Loadouts · '+CLASSES[g.choice.cls].name,'battle'),
     button('tailor','Tailor','Customize','custom'),
     button('market','Inventory','Quartermaster','catalog'),
@@ -159,5 +174,6 @@ export function campMap(x:number,z:number,yaw:number,focus:string) {
     <div class="wc-destination">
       <p role="status"><span>${offMap?'Off map':'You'}</span><strong>${selected.name}</strong><span>${range(selected)}</span></p>
       ${grid(button('track:'+selected.id,'Track destination','','scenario'),button('go:'+selected.id,'Fast travel','','play',true))}
+      ${selected.id==='armory'?button('bench:smith','Visit blacksmith'):selected.id==='tailor'?button('bench:tailor','Visit sewing table'):''}
     </div></div>`;
 }

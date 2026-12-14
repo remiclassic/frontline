@@ -27,7 +27,7 @@ import { leaveRideDrill, stageAircrew, stageRideDrill } from './sim/RideDrill';
 import { Input } from './core/Input';
 import { clamp, damp, distToSegment } from './core/math';
 import { factionPair } from './sim/Factions';
-import { MODE_IDS, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, DEFAULT_BATTLE, setFactions, factionKey, type BattleConfig, type ClassId, type WeaponDef, visibility, CLASSES } from './config';
+import { MODE_IDS, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, DEFAULT_BATTLE, setFactions, factionKey, type BattleConfig, type ClassId, type WeaponDef, visibility, CLASSES, CLASS_IDS } from './config';
 import { Career, type MatchSummary } from './core/Career';
 import { adjustDetail } from './render/SceneryBatch';
 import { Wildlife } from './render/Wildlife';
@@ -937,8 +937,10 @@ export class Game {
     this.applyEnv(this.training ? 'afternoon' : this.active.time, this.training ? 'clear' : this.active.weather);
     this.match = m;
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
-    const look=hunterLook(this.career.data.look,undefined,this.career.data.regalia.equipped);
-    this.views = new EntityViews(this.gr.scene, m, this.world.flags, look);
+    // Resolve one snapshot per character, shared by the body and first-person hands.
+    const hunter=loadHunter(),career=this.career.data;
+    const outfits=new Map(CLASS_IDS.map(cls=>[cls,hunterLook(career.look,hunter,career.regalia.equipped,cls)]));
+    this.views = new EntityViews(this.gr.scene, m, this.world.flags, outfits);
     if(m.drop)this.skyfall=new SkyfallSession(this,m.drop);
     if(m.colossus){
       this.ironView=new ColossusView(this,m);
@@ -995,7 +997,7 @@ export class Game {
       else this.ui.toast('Objective missed', e.event.title, 'e');
     });
     this.dialogue=this.settings.data.companions?new FieldDialogue(m):undefined;
-    this.vm = new ViewModel(this.gr.camera, this.choice.team, look, this.settings);
+    this.vm = new ViewModel(this.gr.camera, this.choice.team, this.views.lookFor(m.player.cls), this.settings);
     this.gr.viewmodel = this.vm;
     this.vm.bind(m);
     this.effects.bind(m);
@@ -1675,7 +1677,10 @@ export class Game {
       }
       viewMs = performance.now() - v0;
       this.access.update(raw, m, this.state === 'playing');
-      if (m && this.vm && this.pc) { this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox'); this.vm.update(dt, this.pc, m); }
+      if (m && this.vm && this.pc) {
+        this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox',this.views?.lookFor(m.player.cls));
+        this.vm.update(dt, this.pc, m);
+      }
       if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody || this.pc?.build.open)) this.vm.root.visible = false;
       if(!this.cinema){
         this.groundTrails.update(baseDt);

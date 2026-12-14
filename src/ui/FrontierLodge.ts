@@ -1,4 +1,5 @@
 import type { Game } from '../Game';
+import type { ClassId } from '../config';
 import { equip, equipped, worksOf, describe } from '../core/Economy';
 import { GOODS, GOODS_IDS, cargoValue, type Good } from '../core/FrontierGoods';
 import { benches, craftFrontier, frontierRecipes, frontierRequirement, type FrontierRecipe } from '../core/FrontierForge';
@@ -28,13 +29,13 @@ const bonusText=(h:Hunter)=>{
     b.harvest<1?'Harvest time −'+Math.round(100*(1-b.harvest))+'%':'',
     b.resist<1?'Creature damage −'+Math.round(100*(1-b.resist))+'%':''].filter(Boolean).join(' · ');
 };
-function entry(h:Hunter,r:FrontierRecipe,selected:boolean) {
+function entry(h:Hunter,r:FrontierRecipe,selected:boolean,cls?:ClassId) {
   const reason=frontierRequirement(h,r),w=worksOf(h);
-  const status=equipped(w,r.id)?'Equipped':!reason?'Ready':reason==='Installed'||reason==='Owned'?reason:'';
+  const status=equipped(w,r.id,cls)?'Equipped':!reason?'Ready':reason==='Installed'||reason==='Owned'?reason:'';
   return btn('select',r.id,`${badge(r)}<span>${r.name}<small>${tier(r)}</small></span><em>${status}</em>`,'wsEntry',selected);
 }
-function details(h:Hunter,f:FrontierRecord,r:FrontierRecipe) {
-  const w=worksOf(h),owned=w.owned.includes(r.id),active=equipped(w,r.id),meal=r.artisan?.kind==='meal';
+function details(h:Hunter,f:FrontierRecord,r:FrontierRecipe,cls?:ClassId) {
+  const w=worksOf(h),owned=w.owned.includes(r.id),active=equipped(w,r.id,cls),meal=r.artisan?.kind==='meal';
   const reason=frontierRequirement(h,r),installed=reason==='Installed';
   const make=r.upgrade?'Install':r.output?'Send to Warcamp':meal?'Prepare':'Craft & equip';
   const color=r.artisan?rarity[r.artisan.rarity]:'#fed184';
@@ -83,7 +84,7 @@ function bestiary(f:FrontierRecord,id:FieldId) {
     </article></div>`;
 }
 
-function warehouse(h:Hunter,f:FrontierRecord,id:Good){
+function warehouse(h:Hunter,f:FrontierRecord,id:Good,cls?:ClassId){
   const good=GOODS[id];
   return `<div class="wsBook"><div class="wsList">${GOODS_IDS.map(k=>btn('good',k,
     `${goodsIcon(k)}<span>${GOODS[k].name}<small style="color:${rarity[GOODS[k].rarity]}">${GOODS[k].rarity}</small></span>
@@ -94,12 +95,13 @@ function warehouse(h:Hunter,f:FrontierRecord,id:Good){
       <div class="wsLabel">In stock · ${f.stock[id]??0}<span>Recovered · ${f.recovered[id]??0} &nbsp; Rival · ${f.rival[id]??0}</span></div>
       <p>Only cargo brought through extraction enters the warehouse. Each army keeps its own haul.</p>
       <div class="wsLabel">Recipes</div>
-      <div class="flUses">${frontierRecipes.filter(r=>r.cost[id]).map(r=>entry(h,r,false)).join('')}</div>
+      <div class="flUses">${frontierRecipes.filter(r=>r.cost[id]).map(r=>entry(h,r,false,cls)).join('')}</div>
     </article></div>`;
 }
 
 /** Shares the Warcamp's modal, controls, workshop icons and saved wardrobe. */
 export class FrontierLodge {
+  private cls?:ClassId;
   private tab:keyof typeof tabs='craft';
   private recipe=frontierRecipes[0];
   private good:Good='supplies';
@@ -108,6 +110,7 @@ export class FrontierLodge {
   private note='';
 
   action(g:Game,a:string,v:string){
+    this.cls=g.choice.cls;
     const h=this.h;
     this.note='';
     if(a==='lodge-open'){
@@ -130,12 +133,12 @@ export class FrontierLodge {
       if(a==='lodge-trophy'&&v===this.species&&h.frontier?.studies[this.species]?.kills){
         next={...h,frontier:{...h.frontier,trophy:h.frontier.trophy===v?null:this.species}};
       }else if(v===this.recipe.id){
-        if(a==='lodge-make')next=craftFrontier(h,v);
-        if(a==='lodge-equip'&&this.recipe.artisan)next=equip(h,v);
+        if(a==='lodge-make')next=craftFrontier(h,v,this.cls);
+        if(a==='lodge-equip'&&this.recipe.artisan)next=equip(h,v,this.cls);
       }
       if(next&&saveHunter(next,h)){
         this.note=a==='lodge-trophy'?(next.frontier?.trophy?'Trophy mounted inside the Huntsmaster’s Lodge.':'Trophy stored.'):
-          a==='lodge-equip'?this.recipe.name+(equipped(worksOf(next),v)?' equipped.':' stored.'):
+          a==='lodge-equip'?this.recipe.name+(equipped(worksOf(next),v,this.cls)?' equipped.':' stored.'):
           this.recipe.output?'Warcamp received '+describe(this.recipe.output)+'.':
           this.recipe.name+(this.recipe.upgrade?' installed.':' crafted.');
         g.audio.award();
@@ -172,11 +175,11 @@ export class FrontierLodge {
         <button class="wsClose" data-act="close" aria-label="Close lodge">×</button></header>
       <nav aria-label="Expedition lodge">${Object.entries(tabs).map(([id,t])=>btn('tab',id,t,'',id===this.tab)).join('')}
         <button data-act="frontier-open">Expeditions ↗</button></nav>
-      <div class="wsBody">${this.tab==='bestiary'?bestiary(f,this.species):this.tab==='vault'?warehouse(h,f,this.good):
+      <div class="wsBody">${this.tab==='bestiary'?bestiary(f,this.species):this.tab==='vault'?warehouse(h,f,this.good,this.cls):
         `<div class="wsFilters">${Object.entries(benches).map(([id,t])=>btn('bench',id,t,'',r.bench===id)).join('')}</div>
         <div class="wsBook">
-          <div class="wsList">${frontierRecipes.filter(q=>q.bench===r.bench).map(q=>entry(h,q,q.id===r.id)).join('')}</div>
-          ${details(h,f,r)}
+          <div class="wsList">${frontierRecipes.filter(q=>q.bench===r.bench).map(q=>entry(h,q,q.id===r.id,this.cls)).join('')}</div>
+          ${details(h,f,r,this.cls)}
         </div>`}</div>
       <footer role="status">${this.note||text}</footer></section>`;
   }

@@ -1,4 +1,5 @@
 import type { Game } from '../Game';
+import type { ClassId } from '../config';
 import { BEAST_IDS, BEASTS, loadHunter, saveHunter, type Hunter } from '../core/Hunts';
 import { capacity, claim, cooldown, craft, describe, dispatch, donateOverflow, equip, equipped, expeditionMeal, extraDrops, gathers, rankOf,
   requirements, routes, saveError, skill, tiers, worksOf, affords, type Route, type Source } from '../core/Economy';
@@ -28,14 +29,14 @@ function amounts(h:Hunter,cost:Cost){
   }).join('');
 }
 const sourceName=(k:string)=>GATHER_SITES.find(p=>p.source===k)?.name;
-function entry(r:Recipe,h:Hunter,active:boolean){
+function entry(r:Recipe,h:Hunter,active:boolean,cls?:ClassId){
   const w=worksOf(h),level=w.buildings[r.id]??0;
-  const flag=equipped(w,r.id)?'Equipped':w.owned.includes(r.id)?'Owned':
+  const flag=equipped(w,r.id,cls)?'Equipped':w.owned.includes(r.id)?'Owned':
     r.kind==='build'&&level?'Level '+level:!requirements(h,r).reason?'Ready':'';
   return button('select',r.id,`${emblem(r)}<span>${r.name}<small style="color:${rarity[r.rarity]}">${r.rarity}</small></span>${flag?'<em>'+flag+'</em>':''}`,'wsEntry',false,active);
 }
-function details(r:Recipe,h:Hunter){
-  const w=worksOf(h),owned=w.owned.includes(r.id),active=equipped(w,r.id),meal=r.kind==='meal';
+function details(r:Recipe,h:Hunter,cls?:ClassId){
+  const w=worksOf(h),owned=w.owned.includes(r.id),active=equipped(w,r.id,cls),meal=r.kind==='meal';
   const {cost,level,reason,output}=requirements(h,r);
   const facility=r.building&&w.buildings[r.building]<(r.level??1);
   const tag=gearSlots[r.id]??(r.kind==='build'?'Level '+level+' / 2':meal?'In stock · '+(w.meals[r.id]??0):r.profession);
@@ -49,7 +50,7 @@ function details(r:Recipe,h:Hunter){
     <small>${r.rarity} &nbsp; ◆ &nbsp; ${tag}</small><h3>${r.name}</h3><p>${desc}</p></div></div>
     <div class="wsLabel">${done?'Workshop record':'Required materials'}<span>${r.profession} · ${gains} XP</span></div>
     ${done?`<p>${level===2?'Both improvements are complete.':active?'Equipped.':r.kind==='tool'?'Used automatically at the matching site.':'Crafted and stored in your warehouse.'} ${r.desc}</p>`:
-    `<div class="wsMats">${amounts(h,cost)}</div>`}
+    r.supplied?'<p>Materials provided for this project.</p>':`<div class="wsMats">${amounts(h,cost)}</div>`}
     <div class="wsBottom">
     ${reason&&!done?(facility?button('select',r.building!,reason+' ↗','wsLink'):`<span>${reason}</span>`):''}
     ${!owned?button('make',r.id,primary,'wsGold',!!reason):''}
@@ -57,6 +58,7 @@ function details(r:Recipe,h:Hunter){
     </div></article>`;
 }
 export class WorkshopUI {
+  private cls?:ClassId;
   private h=loadHunter();
   private tab='craft';
   private kind='armor';
@@ -85,6 +87,7 @@ export class WorkshopUI {
     else {this.tab='craft';this.kind=r.kind;}
   }
   private show(g:Game){
+    this.cls=g.choice.cls;
     this.h=loadHunter();
     this.realms=[0,1,2].map(slot=>{try{return readRealm(slot);}catch{return null;}});
     if(!this.realms[this.slot])this.slot=Math.max(0,this.realms.findIndex(Boolean));
@@ -104,6 +107,7 @@ export class WorkshopUI {
     const h=this.h,w=worksOf(h),route=v as Route;
     this.note='';
     if(a==='work-open')return g.openWorkshop(v||'craft');
+    if(a==='work-bench'&&g.camp){g.ui.closeModal();g.camp.visitBench(v);return;}
     if(a==='work-tab'){
       this.tab=v;
       if(v==='craft')this.choose(byKind(this.kind).find(r=>r.id===this.id)?.id??byKind(this.kind)[0].id);
@@ -115,12 +119,12 @@ export class WorkshopUI {
     if(a==='work-pack')this.pack=v;
     if(a==='work-make'){
       const r=recipes.find(q=>q.id===v)!;
-      const next=craft(h,v);
+      const next=craft(h,v,{cls:this.cls});
       this.commit(g,next,r.name+(r.kind==='build'?' · Level '+((w.buildings[v]??0)+1):
         r.kind==='refine'?' · '+describe(requirements(h,r).output):r.kind==='meal'?' prepared. Pack it below.':
         r.kind==='tool'?' ready to use.':' crafted and equipped.'));
     }
-    if(a==='work-equip')this.commit(g,equip(h,v),title(v)+(equipped(w,v)?' stored.':w.meals[v]?' packed.':' equipped.'));
+    if(a==='work-equip')this.commit(g,equip(h,v,this.cls),title(v)+(equipped(w,v,this.cls)?' stored.':w.meals[v]?' packed.':' equipped.'));
     if(a==='work-find'){
       const src=materials[v].source;
       if(src==='refine')this.choose(recipes.find(q=>q.output?.[v])!.id);
@@ -183,7 +187,7 @@ export class WorkshopUI {
     const builds=this.tab==='build',list=byKind(builds?'build':this.kind),r=list.find(q=>q.id===this.id)??list[0];
     return (builds?'<p>Each building has two improvements. The second costs twice the materials.</p>':
       `<div class="wsFilters">${Object.entries(types).map(([k,v])=>button('kind',k,v,'',false,k===this.kind)).join('')}</div>`)+
-      `<div class="wsBook"><div class="wsList">${list.map(q=>entry(q,this.h,q.id===r.id)).join('')}</div>${details(r,this.h)}</div>`;
+      `<div class="wsBook"><div class="wsList">${list.map(q=>entry(q,this.h,q.id===r.id,this.cls)).join('')}</div>${details(r,this.h,this.cls)}</div>`;
   }
   private sites(g:Game){
     const h=this.h,w=worksOf(h);
@@ -203,7 +207,7 @@ export class WorkshopUI {
     const h=this.h,w=worksOf(h);
     return `<div class="wsFilters">${Object.entries({materials:'Stock',all:'Material guide',owned:'Equipment & provisions'}).map(([k,v])=>button('pack',k,v,'',false,this.pack===k)).join('')}</div>
     <p>${this.pack==='owned'?'Choose an item to equip it or pack a provision.':'Select a material to find its source. Warehouse capacity is '+capacity(w)+' per stack. Beast Hunt rewards can exceed this limit.'}</p>
-    <div class="wsStock">${(this.pack==='owned'?recipes.filter(r=>w.owned.includes(r.id)||w.meals[r.id]>0).map(r=>entry(r,h,equipped(w,r.id))):
+    <div class="wsStock">${(this.pack==='owned'?recipes.filter(r=>w.owned.includes(r.id)||w.meals[r.id]>0).map(r=>entry(r,h,equipped(w,r.id,this.cls),this.cls)):
     Object.entries(materials).filter(([k])=>this.pack==='all'||h.inventory[k]).map(([k,m])=>
       button('find',k,`${icon(k)}<span>${k}<small style="color:${rarity[m.rarity]}">${m.rarity} · ${sourceName(m.source)??m.source}</small></span><b>${h.inventory[k]??0}</b>`,'wsEntry'))).join('')||
       '<p>Nothing stored here yet.</p>'+button('tab','gather','Find gathering sites →','wsGold')}</div>`;
@@ -252,6 +256,10 @@ export class WorkshopUI {
       <div class="wsStatus"><small>Vehicle</small>${title(w.vehicle)}</div>
       <button class="wsClose" data-act="close" aria-label="Close workshop">×</button></header>
       <nav aria-label="Workshop">${Object.entries(tabs).map(([k,v])=>button('tab',k,v,'',false,this.tab===k)).join('')}</nav>
+      ${g.camp&&this.tab==='craft'?`<div class="wsTables">
+        ${button('bench','smith','Blacksmith<small>Work the forge</small>')}
+        ${button('bench','tailor','Tailor<small>Stitch clothing</small>')}
+        ${button('bench','wardrobe','Squad wardrobe<small>Mix crafted pieces</small>')}</div>`:''}
       <div class="wsBody">${this.tab==='gather'?this.sites(g):this.tab==='pack'?this.inventory():this.tab==='skills'?this.skills():this.tab==='journey'?this.journeys():this.book()}</div>
       <footer role="status">${this.note||'Crafting is optional. Armor and food never change standard battle stats.'}</footer>
     </section>`;
