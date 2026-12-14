@@ -1,5 +1,4 @@
 import { CLASSES } from '../config';
-import { classPortrait } from '../ui/Portraits';
 import { warIcon } from '../ui/WarTableIcons';
 import './marchBrief.css';
 
@@ -21,7 +20,7 @@ export function marchBrief(selected:MarchRole) {
     <p>Lead your squad alongside the Iron Colossus. Capture seven sectors and hold the sanctuary before time runs out.</p>
     <div class="march-roles" role="group" aria-label="Choose your starting role">
       ${roles.map(([id,hint])=>`<button data-camp="march-role:${id}" aria-pressed="${selected===id}">
-        ${classPortrait(id)}<span>${CLASSES[id].name}<small>${hint}</small></span>
+        <span class="march-art" aria-hidden="true"></span><span>${CLASSES[id].name}<small>${hint}</small></span>
       </button>`).join('')}
     </div>
     <button class="march-play" data-camp="march-play">${warIcon('play')} Play Titan’s Reach <span>15 min</span></button>

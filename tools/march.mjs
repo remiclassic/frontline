@@ -24,19 +24,30 @@ try {
   const snap=name=>page.screenshot({path:'node_modules/.march-check/'+name+'.jpg',quality:85});
   await page.evaluate(async()=>{
     await document.fonts.ready;
-    const photo=new Image();
-    photo.src='./fields/titans-reach.jpg';
-    await photo.decode();
+    await Promise.all(['#wc-shade','.march-art'].map(selector=>{
+      const photo=new Image();
+      photo.src=getComputedStyle(document.querySelector(selector)).backgroundImage.match(/url\("([^"]+)"\)/)[1];
+      return photo.decode();
+    }));
+    await Promise.all(document.querySelector('.march-brief').getAnimations({subtree:true}).map(a=>a.finished));
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   });
+  assert.deepEqual(await page.locator('.march-art').evaluateAll(art=>art.map(el=>getComputedStyle(el).backgroundPositionX)),['0%','50%','100%']);
   await snap('brief');
-  await page.setViewportSize({width:844,height:390});
-  await snap('compact');
+  for(const [width,height] of [[844,390],[390,844],[320,568],[667,375],[768,1024],[1280,720]]){
+    await page.setViewportSize({width,height});
+    await snap(width===844?'compact':'brief-'+width);
+    const overflow=await page.locator('#wc-panel').evaluate(el=>[el.scrollHeight-el.clientHeight,el.scrollWidth-el.clientWidth]);
+    console.log('Opening overflow',width,height,overflow);
+    assert.deepEqual(overflow,[0,0]);
+  }
   await page.setViewportSize({width:1280,height:720});
   await action('all-modes').click();
   await action('march-menu').click();
-  await action('march-role:medic').click();
-  assert.equal(await action('march-role:medic').getAttribute('aria-pressed'),'true');
+  for (const role of ['rifleman','leader','medic']) {
+    await action('march-role:'+role).click();
+    assert.equal(await page.locator('.march-roles [aria-pressed=true]').getAttribute('data-camp'),'march-role:'+role);
+  }
   await action('march-play').click();
   await page.waitForFunction(()=>window.__game.state==='playing');
   const result=await page.evaluate(()=>{
