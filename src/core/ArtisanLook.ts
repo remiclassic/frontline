@@ -52,6 +52,13 @@ const slots:Record<string,keyof ArtisanOutfit>={
   legs:'leggings',feet:'boots',back:'cape',accessories:'scarf',
 };
 const prefix='made-';
+// Transient dyes for the Hollow Night skin, kept outside the craftable set list.
+const dawnwoken:Partial<Record<keyof ArtisanOutfit,number[]>>={
+  helmet:[0x24343e,0x111827,0xe3dab8], shoulders:[0x284654,0x142131,0xd8d4bb],
+  scarf:[0x22636a,0x8efadd], cape:[0x123f50,0x111827,0x75dfc9],
+  uniform:[0x254453,0x16212f,0xd8d4bb], leggings:[0x172837,0x30535d],
+  boots:[0x142131,0x507780], gloves:[0x28404b,0x172837,0x80ffde],
+};
 export function craftTheme(style?:string):ArmorTheme|undefined {
   const key=style?.startsWith(prefix) ? style.slice(prefix.length) : '';
   if(Object.hasOwn(armorDyes,key))return key as ArmorTheme;
@@ -63,6 +70,7 @@ export function coachFinish(style?:string):CoachFinish|undefined {
 
 /** Resolve transient armour styles. Career cosmetics and unlocks remain untouched. */
 export function artisanCosmetic(slot:keyof ArtisanOutfit,id:string):Cosmetic|undefined {
+  if(id==='dawnwoken'&&dawnwoken[slot])return {id,name:'Dawnwoken',colors:dawnwoken[slot]};
   if(typeof id!=='string'||!id.startsWith(prefix))return regaliaCosmetic(slot,id);
   if(slot==='vehicle'){
     const paint=coachFinish(id);

@@ -1,14 +1,18 @@
-// Local smoke test. Exercise the War Table, kit, HUD, a real wave and both
-// verdicts in a fresh browser profile, skipping quiet time between waves.
-import {createServer} from 'vite';
+// Exercise the War Table, trials, HUD and both verdicts in a fresh browser
+// profile, accelerating waves and moving the player to each marked goal.
+import {createServer, preview} from 'vite';
 import {chromium} from 'playwright-core';
 import {mkdirSync} from 'node:fs';
 import {strict as assert} from 'node:assert';
 const mobile=process.argv.includes('--touch');
-const dir='node_modules/.hollow-check/'+(mobile?'touch':'desktop');
+const live=process.argv.includes('--live'),built=process.argv.includes('--built');
+const dir='node_modules/.dawnwoken-check/'+(live?'live-':built?'built-':'')+(mobile?'touch':'desktop');
 mkdirSync(dir,{recursive:true});
-const server=await createServer({cacheDir:dir+'/vite',server:{port:5798+Number(mobile),host:'127.0.0.1',hmr:false,watch:null},logLevel:'error'});
-await server.listen();
+const address={port:5798+Number(mobile),host:'127.0.0.1'};
+const server=live?null:built?await preview({preview:address}):
+  await createServer({cacheDir:dir+'/vite',server:{...address,hmr:false,watch:null},logLevel:'error'});
+if(!built)await server?.listen();
+const url=live?'https://remiclassic.github.io/frontline/':server.resolvedUrls.local[0];
 let browser;
 try{
   browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
@@ -23,7 +27,7 @@ try{
     console.log(name,await page.evaluate(()=>[__game.state,__game.match?.time,__game.match?.zombies?.phase]));
   };
   const click=selector=>mobile?page.locator(selector).first().tap():page.locator(selector).first().click();
-  await page.goto(server.resolvedUrls.local[0]+'play.html?webgl&nowarm&'+(mobile?'touch&zombies':'notouch'));
+  await page.goto(url+'play.html?webgl&nowarm&'+(mobile?'touch&zombies':'notouch')+(live?'&check='+Date.now():''));
   await page.waitForFunction(()=>window.__game?.state==='menu');
   console.log('booted');
   if(!mobile){
@@ -33,6 +37,8 @@ try{
     await click('[data-camp="modal:zombies"]');
   }
   await page.waitForSelector('[data-act=night-play]');
+  assert.equal(await page.locator('#modalBox .hnTrials li').count(),3);
+  assert.equal(await page.locator('#modalBox [data-act=night-skin]').count(),0);
   await snap('setup');
   await click('[data-act=night-level][data-v=nightmare]');
   await click('[data-act=night-play]');
@@ -55,6 +61,7 @@ try{
     const m=__game.match, n=m.zombies;
     for(let i=0;i<1400 && n.phase!=='escape';i++){
       m.update(.05);
+      if(n.target && n.target.kind!=='thief')m.player.pos.copy(n.target.pos);
       for(const e of m.teams[1])if(e.state==='alive')m.damage(e,999,m.player);
       if(n.phase==='break')break;
     }
@@ -75,13 +82,28 @@ try{
       m.kill(m.player);m.update(.05);
     });
     await page.waitForSelector('#results.show [data-act=again]');
+    assert.deepEqual(await page.evaluate(()=>[__game.hollow.powers,__game.hollow.unlocked]),[1,false]);
     await snap('defeat');
     await click('#results [data-act=again]');
     await page.waitForFunction(()=>__game.state==='playing'&&!__game.match.over);
+    assert.equal(await page.evaluate(()=>__game.match.zombies.powers),1);
     assert.equal(await clear(),'break');
   }
   for(let i=2;i<=5;i++){
     await page.evaluate(()=>{__game.match.zombies.timer=0});
+    if(i===3||i===4){
+      await page.evaluate(()=>{
+        const m=__game.match,n=m.zombies;
+        for(let j=0;j<300&&!n.target;j++)m.update(.05);
+        if(!n.target)throw Error('Missing trial');
+        if(n.target.kind==='bell'){
+          m.player.pos.copy(n.target.pos);
+          for(let j=0;j<60;j++)m.update(.05);
+        }
+      });
+      await page.waitForSelector('#hollowHud .hnCharge:visible');
+      await snap(i===3?'thief':'bell');
+    }
     assert.equal(await clear(),i===5?'escape':'break');
   }
   await page.evaluate(()=>{const g=__game,p=g.match.player,e=g.match.zombies.exit;
@@ -91,8 +113,27 @@ try{
   await page.evaluate(()=>{const m=__game.match;for(let i=0;i<100&&!m.over;i++)m.update(.05)});
   await page.waitForSelector('#results.show [data-act=menu]');
   assert.equal(await page.evaluate(()=>__game.match.winner),0);
+  assert.deepEqual(await page.evaluate(()=>[__game.hollow.powers,__game.hollow.unlocked,__game.hollow.equipped]),[3,true,false]);
   await snap('victory');
-  await click('#results [data-act=menu]');
+  await click('#results [data-act=night-skin]');
+  assert.equal(await page.evaluate(()=>__game.hollow.equipped),true);
+  await click('#results [data-act=again]');
+  await page.waitForFunction(()=>__game.state==='playing'&&!__game.match.over);
+  assert.deepEqual(await page.evaluate(()=>{
+    const {match:m,views}=__game;
+    return [views.actor(m.player).look.helmet,m.squad.slice(1).some(s=>views.actor(s).look?.helmet==='dawnwoken'),m.zombies.powers];
+  }),['dawnwoken',false,3]);
+  await snap('equipped');
+  await page.evaluate(()=>__game.quit());
   await page.waitForFunction(()=>__game.state==='menu'&&!__game.match);
+  await page.reload();
+  await page.waitForFunction(()=>window.__game?.state==='menu');
+  assert.equal(await page.evaluate(()=>__game.hollow.equipped),true);
+  await page.evaluate(()=>{__game.ui.closeModal();__game.camp.open('tailor')});
+  await page.waitForSelector('[data-camp="fit:undead"]');
+  await page.waitForFunction(()=>!!__game.camp.fitting.stage);
+  await snap('skin');
+  await click('[data-camp="fit:undead"]');
+  assert.equal(await page.evaluate(()=>__game.hollow.equipped),false);
   assert.deepEqual(errors,[]);
-} finally {await browser?.close();await server.close()}
+} finally {await browser?.close();await server?.close()}

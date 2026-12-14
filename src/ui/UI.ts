@@ -6,7 +6,8 @@ import { HuntHUD, huntPin } from './HuntHUD';
 import { FrontierPanel } from './FrontierPanel';
 import { FrontierLodge } from './FrontierLodge';
 import { FrontierHUD, frontierPins } from './FrontierHUD';
-import { ZombieHUD, dawnGatePin, zombieBoard, zombieReport } from './ZombieHUD';
+import { ZombieHUD, dawnGatePin, nightTrialPin, zombieBoard, zombieReport } from './ZombieHUD';
+import { nightReward } from './NightRewards';
 import { OPERATIONS, THREATS } from '../sim/FrontierRules';
 import { BEASTS } from '../core/Hunts';
 import { classKits, savedKit, saveKit, kitFor, kitSlots, stockKit } from '../core/Kits';
@@ -169,7 +170,7 @@ const TEMPLATE = `
     <button class="mbtn primary" data-act="play">${warIcon('quick')}<span><b>Quick Play</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
       <button class="mtile" data-act="story">${warIcon('campaign')}<span><b>Story Mode</b><i data-story-label>Start · 0/16 chapters</i></span></button>
-      <button class="mtile" data-act="night-open">${hollowMark}<span><b>Zombie Survival</b><i>Hollow Night · Five waves</i></span></button>
+      <button class="mtile" data-act="night-open">${hollowMark}<span><b>Zombie Survival</b><i>Hollow Night · Earn an undead skin</i></span></button>
       <button class="mtile" data-act="iron-open">${warIcon('iron')}<span><b>Iron Colossus</b><i>Titan’s Reach · Two modes</i></span></button>
       <button class="mtile" data-act="mech-battles">${warIcon('iron')}<span><b>Mech Battles</b><i>Clash & Relay Control</i></span></button>
       <button class="mtile" data-act="mech-fit">${warIcon('customize')}<span><b>Mech Foundry</b><i>Frame, colours & cockpit</i></span></button>
@@ -908,6 +909,7 @@ export class UI {
       const c = g.career, L = c.data.look;
       const sw = (cols?: number[]) => (cols ? `<span style="display:inline-flex;margin-right:6px;vertical-align:-1px">${cols.map((x) => `<i style="width:9px;height:9px;background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span>` : '');
       box.innerHTML = head('Customize') + `<p class="bdesc">Everything here is cosmetic and changes nothing about how the game plays. Your uniform, headgear and pack are worn by you and shown on your squad; shoulder patches always keep the faction colour. Finishes apply from your next deployment.</p>`
+        + nightReward(g.hollow,'custom')
         + (Object.keys(COSMETICS) as (keyof typeof COSMETICS)[]).map((slot) => `<h3 style="margin-top:12px">${COSMETICS[slot].title}</h3><div class="medals">${COSMETICS[slot].items.map((it) => {
           const ok = c.unlocked(slot, it.id), on = L[slot] === it.id;
           return `<div class="medal ${ok ? 'got' : ''}" ${ok ? `data-act="look" data-k="${slot}" data-v="${it.id}" style="cursor:pointer;${on ? 'outline:2px solid var(--amber)' : ''}"` : ''}><b>${sw(it.colors)}${it.name}</b><i>${on ? 'Equipped' : ok ? 'Available' : needText(it.need)}</i></div>`;
@@ -1353,7 +1355,7 @@ export class UI {
   zombieResults(g:Game,m:Match) {
     const el=$('results');
     el.className='screen show hnReport '+(m.winner===m.player.team?'win':'lose');
-    el.innerHTML=zombieReport(m,g.returnsToCamp,fmtTime(m.time),esc);
+    el.innerHTML=zombieReport(m,g.returnsToCamp,fmtTime(m.time),esc,g.hollow);
     el.querySelector<HTMLButtonElement>('[data-act=again]')?.focus({preventScroll:true});
   }
 
@@ -1978,6 +1980,8 @@ export class UI {
     if(m.hunt)huntPin(ctx,clamp(X(m.hunt.pos.x),10,S-10),clamp(Z(m.hunt.pos.z),10,S-10),1,m.hunt.state==='fallen');
     if(m.frontier)frontierPins(ctx,m,X,Z,1,true);
     if(m.zombies?.phase==='escape')dawnGatePin(ctx,clamp(X(m.zombies.exit.x),9,S-9),clamp(Z(m.zombies.exit.z),9,S-9),1,true);
+    const trial=m.zombies?.target;
+    if(trial)nightTrialPin(ctx,trial,clamp(X(trial.pos.x),9,S-9),clamp(Z(trial.pos.z),9,S-9),1,true);
     if(m.colossus)ironPins(ctx,m,X,Z,1,true);
     ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(-this.game.pc!.yaw);
     ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 46, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); ctx.fill();

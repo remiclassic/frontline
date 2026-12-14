@@ -243,15 +243,18 @@ export const modeGuides: JournalTopic[] = [
   },
   {
     id: 'mode-zombies', section: 'modes', title: 'Zombie Survival',
-    image: 'fields/mourning.jpg', tags: 'Hollow Night horde escape zombies Dawn Gate Howler',
-    intro: 'Survive five waves in Hollow Night and escape through the Dawn Gate with your squad.',
+    image: 'fields/mourning.jpg', tags: 'Hollow Night horde escape zombies Dawn Gate Howler Dawnwoken undead skin lantern Bell Thief',
+    intro: 'Survive five waves and escape through the Dawn Gate to unlock Dawnwoken on any difficulty. The three powers you learn carry over to future nights.',
     steps: [
       'Open Deploy → Zombie Survival. Choose Story for smaller packs and more escape time.',
+      'Wave one · Step into the lantern ring. Soul Siphon heals you for 5 HP per kill.',
+      'Wave three · Defeat the crowned Bell Thief with your squad. Death Knell stuns nearby zombies when a Brute or Howler falls.',
+      'Wave four · Spend six seconds inside the bell ring. You can step out and return. Second Heart saves you from one fatal hit per run.',
       'Stay close to the squad. Hold Revive [KeyF] by a fallen ally. During breaks, look for a Ward or Flare.',
       'After wave five, follow the Dawn Gate marker. Stay inside the exit for four uninterrupted seconds before time runs out.',
     ],
-    tip: 'Leaving the exit circle resets the four-second count.',
-    related: ['mode-survival', 'hunts'],
+    tip: 'Preview your undead skin at the Tailor. Equip or remove it there or in Zombie Survival. Your usual outfit stays underneath.',
+    related: ['mode-survival', 'wardrobe'],
   },
   ...[...MODE_IDS, ...MECH_MODE_IDS].map((mode): JournalTopic => ({
     id: 'mode-' + mode, section: 'modes', title: MODES[mode].name, intro: MODES[mode].desc, ...battles[mode],

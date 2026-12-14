@@ -9,7 +9,7 @@ import { SQUAD_KINDS, WARD } from '../config';
 import { cellCentre, canTake, ironTarget, TERR_CELL } from '../sim/Modes';
 import { huntPin } from './HuntHUD';
 import { frontierPins } from './FrontierHUD';
-import { dawnGatePin } from './ZombieHUD';
+import { dawnGatePin, nightTrialPin } from './ZombieHUD';
 import { ironPins } from './IronHUD';
 
 export const COL = { friend: '#5aa9e6', enemy: '#f0604d', neutral: '#d9d8d0', squad: '#86e07f', amber: '#f2b33d' };
@@ -593,6 +593,8 @@ export class MapView {
     // spawn selection
     if(m.frontier)frontierPins(ctx,m,X,Y,u);
     if(m.zombies?.phase==='escape')dawnGatePin(ctx,X(m.zombies.exit.x),Y(m.zombies.exit.z),u);
+    const trial=m.zombies?.target;
+    if(trial)nightTrialPin(ctx,trial,X(trial.pos.x),Y(trial.pos.z),u);
     if(reach && F.objectives) {
       const scale=labelScale;
       // Measure on this canvas, since the fallback typeface and pixel ratio

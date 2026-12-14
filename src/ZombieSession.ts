@@ -3,6 +3,9 @@ import type { Game } from './Game';
 import type { Match } from './sim/Match';
 import type { Soldier } from './sim/Soldier';
 import { mulberry32 } from './core/math';
+import type { nightTrials } from './core/HollowNight';
+import { NightRelics } from './render/NightRelics';
+import { release } from './world/Geo';
 
 const cyan=0x7befff, amber=0xffb848;
 
@@ -100,6 +103,7 @@ function beacon(radius:number,color:number,gate=false) {
 export class ZombieSession {
   private readonly root=new T.Group();
   private readonly moon=harvestMoon();
+  private readonly relics=new NightRelics();
   private readonly ward=beacon(1.9,cyan);
   private readonly flare=beacon(1.9,amber);
   private readonly gate=beacon(6,0xffdb72,true);
@@ -112,9 +116,34 @@ export class ZombieSession {
     this.root.name='Hollow Night';
     this.pulse.rotation.x=Math.PI/2;
     this.pulse.visible=false;
-    this.root.add(this.ward.group,this.flare.group,this.gate.group,this.pulse,this.moon);
+    this.root.add(this.ward.group,this.flare.group,this.gate.group,this.pulse,this.moon,this.relics.root);
     g.gr.scene.add(this.root);
-    m.ev.on('nightWave',(wave:number)=>audio.survivalSignal(wave===m.zombies!.waves?'final':'wave'));
+    const n=m.zombies!;
+    const chapters=[
+      ['The last light','Step into the lantern ring to find the thief'],
+      ['A voice in the fog','Silence the Howlers before they rouse the pack'],
+      ['The stolen bell','Hunt the crowned Brute with your squad'],
+      ['Wake the bell','Stand in the ring for 6 seconds in total'],
+      ['The last toll','Clear the streets to open the Dawn Gate'],
+    ];
+    m.ev.on('nightWave',(wave:number)=>{
+      audio.survivalSignal(wave===n.waves?'final':'wave');
+      const [title,goal]=chapters[wave-1];
+      ui.toast(title,goal,'n',2.6);
+    });
+    m.ev.on('nightRage',(s:Soldier)=>{
+      audio.zombieCall('scream',s.pos);
+      ui.note('Bell Thief enraged · Frenzy for 6 seconds');
+    });
+    m.ev.on('nightTrial',(trial:typeof nightTrials[number])=>{
+      const {x,y,z}=m.player.pos;
+      audio.play('bronze','ui',.6,.8+n.completed*.15);
+      g.actionEffects.reward(x,y,z,0x80ffdb,1.6,g.settings.data.reducedMotion);
+      if(n.completed>n.startPowers)ui.toast(trial.power+' learned',trial.effect,'f');
+      else ui.toast(['Lantern lit','Bell reclaimed','Bell awakened'][n.completed-1],
+        n.completed+' of 3 trials complete','f',2);
+      if(!g.hollow.saved)ui.note('Storage unavailable · Powers last for this visit');
+    });
     m.ev.on('nightBreak',()=>audio.survivalSignal('clear'));
     m.ev.on('nightEscape',()=>{
       audio.survivalSignal('extract');
@@ -148,11 +177,23 @@ export class ZombieSession {
       effects.debris(s.pos.x,s.pos.y+1.6,s.pos.z,0xd594ff,16);
       access.caption('frenzy','Howl · the horde speeds up',s.pos.x,s.pos.z);
     });
-    m.ev.on('nightPulse',(s:Soldier)=>{
-      audio.award();
+    const pulse=(s:Soldier)=>{
       this.pulseAt=m.time;
       this.pulse.position.copy(s.pos).y+=.75;
+    };
+    m.ev.on('nightPulse',(s:Soldier)=>{
+      audio.award();
+      pulse(s);
       ui.note('Shockwave · Nearby zombies stunned');
+    });
+    m.ev.on('nightKnell',(s:Soldier)=>{
+      pulse(s);
+      audio.play('bronze','sfx',.52,1.3,s.pos.x,s.pos.y,s.pos.z,12,72);
+    });
+    m.ev.on('nightHeart',(s:Soldier)=>{
+      pulse(s);
+      audio.award();
+      ui.toast('Second Heart','Back to 50 HP · Last chance spent','f');
     });
     m.ev.on('wardHit',()=>audio.play('clack','sfx',.65,1.6));
     m.ev.on('nightGift',kind=>{
@@ -168,6 +209,7 @@ export class ZombieSession {
     this.moon.position.set(385,310,-1540).add(eye);
     this.moon.lookAt(eye);
     this.moon.material.opacity=.9*g.gr.look.night.value;
+    this.relics.update(g.terrain,m.time,g.settings.data.reducedMotion,n.target);
     this.ward.show(g,m.time,n.gifts.find(a=>a.kind==='ward')?.pos);
     this.flare.show(g,m.time,n.gifts.find(a=>a.kind==='flare')?.pos);
     this.gate.show(g,m.time,n.phase==='escape'?n.exit:undefined);
@@ -180,6 +222,7 @@ export class ZombieSession {
   }
   dispose() {
     this.root.removeFromParent();
+    release(this.root);
     this.moon.material.map?.dispose();
     const materials=new Set<T.Material>();
     this.root.traverse(o=>{

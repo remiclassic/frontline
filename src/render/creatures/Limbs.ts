@@ -72,13 +72,18 @@ export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:stri
   const p=dye?{...CUT[id],palm:dye[0],leather:dye[1]}:CUT[id], [flare,wrist,width]=p.glove, len=FIGURE[id].fore;
   const heavy=id==='beaver'||id==='badger', wrap=id==='rabbit', light=id==='squirrel';
   const bracer=dye?.[1]??(wrap?0xf2d6ac:id==='badger'?0x8b5632:id==='beaver'?iron:id==='owl'?0x7b5635:p.leather);
-  const band=wrap?0xaa4234:light?k.crimson:id==='beaver'?0xcf873a:id==='owl'?0xd1a361:0x94552a;
+  const band=style==='dawnwoken'?0x72918f:wrap?0xaa4234:light?k.crimson:id==='beaver'?0xcf873a:id==='owl'?0xd1a361:0x94552a;
   const at=(d:number,w:number,tilt=0)=>ring('y',[0,-len*d,0],w,w*.945,8,{lift:(_,t)=>tilt*Math.cos(t)});
   const form=[at(-.012,flare*.77),at(.192,flare,-.014),at(.773,wrist)];
   if(fine()) form.splice(2,0,at(.384,flare*(heavy?.96:.86),.008));
   loft(a,form,(_,n)=>n.y>.4?shade(bracer,1.12):n.z>.4?shade(bracer,.75):bracer,{capStart:[0,flare*.45,0]});
   loft(a,[at(.62,wrist*1.25,.009),at(.79,wrist*1.18,.009)],band);
-  if(dye&&style==='made-forgecuffs'){
+  if(dye&&style==='dawnwoken'){
+    for(const d of [.22,.5]){
+      const radius=flare*(1-d)+wrist*d+.007;
+      loft(a,[at(d,radius,.012),at(d+.053,radius-.001,.012)],dye[2]);
+    }
+  }else if(dye&&style==='made-forgecuffs'){
     for(const d of [.22,.44]){
       const w=flare*(1.2-d*.46);
       loft(a,[at(d,w),at(d+.072,w*.987)],dye[2]);

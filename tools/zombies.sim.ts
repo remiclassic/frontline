@@ -3,8 +3,8 @@ import {world,seed,cleanup,sane} from '../tests/harness';
 import {Match} from '../src/sim/Match';
 import {nightBattle} from '../src/sim/ZombieSurvival';
 
-// A stationary squad, with and without player assistance. Test real pursuit,
-// reloads, revives and the cost of staying on Printer Street through the rush.
+// The player walks to each marked site, otherwise holds position. Test real
+// pursuit, reloads and revives with and without player assistance.
 test('Hollow Night pressure through five waves',()=>{
   const w=world('mourning');
   for (const difficulty of ['story','normal','nightmare'] as const) for (const interval of [0,.42,.24]) {
@@ -19,6 +19,14 @@ test('Hollow Night pressure through five waves',()=>{
     const log=()=>report.push([n.wave,Math.round(m.time),n.kills,p.kills,downs].join('/'));
     m.ev.on('nightBreak',log);
     while (!m.over && n.phase!=='escape' && m.time<440) {
+      const target=n.target;
+      if(target && target.kind!=='thief' && p.state==='alive'){
+        const distance=p.pos.distanceTo(target.pos);
+        if(distance>target.radius*.75){
+          p.pos.lerp(target.pos,Math.min(1,5*.05/distance));
+          p.pos.y=w.terrain.heightAt(p.pos.x,p.pos.z);
+        }
+      }
       m.update(.05);
       if (!interval || p.state!=='alive' || m.time-last<interval || p.reloadT>0) continue;
       if (!p.slot.ammo) {p.reloadT=p.slot.def.reload;continue;}
@@ -34,6 +42,7 @@ test('Hollow Night pressure through five waves',()=>{
     console.log(difficulty,interval,n.phase,m.endReason,report.join(' '));
     expect(sane(m)).toBe('');
     expect(m.time).toBeLessThan(440);
+    if(n.phase==='escape')expect(n.completed).toBe(3);
     cleanup(w,m);
   }
 });

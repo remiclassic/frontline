@@ -1,6 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import { DEFAULT_BATTLE, type BattleConfig } from '../config';
 import { rand } from '../core/math';
+import { nightTrials } from '../core/HollowNight';
 import { MAP_HALF, WATER_Y } from '../world/Layout';
 import type { ModeRules, Verdict } from './Modes';
 import type { Match } from './Match';
@@ -9,6 +10,10 @@ import type { Soldier, ZombieKind } from './Soldier';
 
 export type NightDifficulty = 'story' | 'normal' | 'nightmare';
 type Gift = {kind:'ward'|'flare'; pos:Vector3};
+export type NightTarget = {
+  kind:typeof nightTrials[number]['kind']; pos:Vector3; radius:number; progress:number;
+};
+export const bellSeconds=6;
 const intensity = {
   story:     {count:.75, damage:.68, speed:.91, respite:16, escape:60},
   normal:    {count:1,   damage:1,   speed:1,   respite:12, escape:45},
@@ -54,6 +59,16 @@ export class ZombieSurvival {
   shield=0;
   flare=false;
   gifts:Gift[]=[];
+  // Powers carry over, but every escape requires all three trials in this run.
+  startPowers=0;
+  powers=0;
+  completed=0;
+  heartSpent=false;
+  skinEarned=false;
+  target?:NightTarget;
+  private thief?:Soldier;
+  private thiefHP=0;
+  private enraged=false;
   private lastKill=-Infinity;
   private readonly swarm:Soldier[];
   private readonly queue:ZombieKind[]=[];
@@ -78,19 +93,53 @@ export class ZombieSurvival {
     m.ev.on('kill',({target,attacker})=>{
       if (!target.zombie || !attacker || attacker.team!==m.player.team || m.over) return;
       this.kills++;
+      if(target===this.thief)this.completeTrial();
+      if(this.powers>=2 && (target.zombie==='howler'||target.zombie==='brute')){
+        this.stunPack(target);
+        m.ev.emit('nightKnell',target);
+      }
       if (attacker!==m.player) return;
+      const p=m.player;
+      if(this.powers>=1 && p.state==='alive' && p.hp<100){
+        const restored=Math.min(5,100-p.hp);
+        p.hp+=restored;
+        m.ev.emit('nightSiphon',restored);
+      }
       this.streak=m.time-this.lastKill<=4?this.streak+1:1;
       this.lastKill=m.time;
       this.best=Math.max(this.streak,this.best);
       if (this.streak%5) return;
-      const p=m.player;
       if (p.slot.def.kind==='gun') {p.slot.ammo=p.slot.def.mag;p.reloadT=0;}
-      for (const [s,r] of this.rise) if (s.state==='alive' && p.pos.distanceToSquared(s.pos)<12**2) {
-        r.stun=m.time+2;
-        s.windup=s.howling=0;
-      }
+      this.stunPack(p);
       m.ev.emit('nightPulse',p);
     });
+  }
+
+  private stunPack(source:Soldier) {
+    for(const [s,r] of this.rise)if(s.state==='alive' && source.pos.distanceToSquared(s.pos)<12**2){
+      r.stun=this.m.time+2;
+      s.windup=s.howling=0;
+    }
+  }
+
+  /** After shields and class powers have absorbed their share. */
+  saveHeart(s:Soldier) {
+    if(s!==this.m.player || this.powers<3 || this.heartSpent)return false;
+    this.heartSpent=true;
+    s.hp=50;
+    this.grace.set(s,this.m.time+2.25);
+    this.stunPack(s);
+    this.m.ev.emit('nightHeart',s);
+    return true;
+  }
+
+  private completeTrial() {
+    const trial=nightTrials[this.completed];
+    if(!trial || this.target?.kind!==trial.kind || trial.wave!==this.wave)return;
+    this.target=this.thief=undefined;
+    this.completed++;
+    this.powers=Math.max(this.powers,this.completed);
+    this.m.ev.emit('nightTrial',trial);
   }
 
   private ground(x:number,z:number) {
@@ -189,6 +238,11 @@ export class ZombieSurvival {
     this.nextSpawn=0;
     this.bearing=this.m.player.yaw;
     this.left=Math.round(waveSize[this.wave-1]*this.tuning.count);
+    const trial=nightTrials[this.completed];
+    if(trial?.wave===this.wave && trial.kind!=='thief'){
+      const lantern=trial.kind==='lantern';
+      this.target={kind:trial.kind,pos:this.relicSite(lantern?14:21),radius:lantern?2.4:4.5,progress:0};
+    }
     for (let i=0;i<this.left;i++) {
       const brute=this.wave>=3 && (i===6 || this.wave>=4 && i%18===16);
       const howler=this.wave>=2 && i%16===3;
@@ -208,6 +262,48 @@ export class ZombieSurvival {
     return q;
   }
 
+  /** Prefer the street ahead, then try other directions and shorter routes.
+   * A party boxed into a narrow alley can always finish at its own feet. */
+  private relicSite(distance:number) {
+    const m=this.m,p=m.player;
+    for(let i=0;i<28;i++){
+      const q=this.candidate(p.yaw+i*2.4,distance*(1-.024*i));
+      if(!q || q.distanceTo(p.pos)<5 || Math.abs(q.y-p.pos.y)>1.5)continue;
+      if(m.reachableSupply(p,q.x,q.y,q.z,distance+3)===Infinity)continue;
+      const path=m.nav.findPath(p.pos.x,p.pos.z,q.x,q.z);
+      if(path.length && !m.nav.lastPartial)return q;
+    }
+    return this.ground(p.pos.x,p.pos.z);
+  }
+
+  private tickTrial(dt:number) {
+    const m=this.m,p=m.player,t=this.target;
+    if(!t)return;
+    if(t.kind==='thief'){
+      const boss=this.thief!;
+      if(boss.state!=='alive'){
+        // A lost or stranded actor was culled. Return the thief to the
+        // queue instead of awarding its power or blocking the next wave.
+        this.target=this.thief=undefined;
+        this.queue.unshift('brute');
+        return;
+      }
+      t.progress=1-boss.hp/this.thiefHP;
+      if(!this.enraged && t.progress>=.5){
+        this.enraged=true;
+        this.frenzy=6;
+        m.ev.emit('nightRage',boss);
+      }
+      return;
+    }
+    const {x,y,z}=t.pos;
+    if(p.state!=='alive' || m.reachableSupply(p,x,y,z,t.radius)===Infinity)return;
+    // A dodge out of the ring pauses the toll. The final gate, in
+    // contrast, still demands one uninterrupted hold.
+    t.progress=t.kind==='lantern'?1:Math.min(1,t.progress+dt/bellSeconds);
+    if(t.progress>=1)this.completeTrial();
+  }
+
   private spawn(kind:ZombieKind) {
     const m=this.m,p=m.player.pos;
     const s=this.swarm.find(q=>q.state==='dead' && q.deadT>1.6);
@@ -224,6 +320,13 @@ export class ZombieSurvival {
       s.name=spec.name;
       if (!m.spawn(s,'hq',{x:q.x,z:q.z,yaw:Math.atan2(q.x-p.x,q.z-p.z)})) continue;
       s.hp=spec.hp;
+      if(kind==='brute' && !this.thief && nightTrials[this.completed]?.kind==='thief' && this.wave===3){
+        this.thief=s;
+        this.enraged=false;
+        s.name='Bell Thief';
+        s.hp=this.thiefHP=this.difficulty==='story'?470:this.difficulty==='normal'?640:820;
+        this.target={kind:'thief',pos:s.pos,radius:0,progress:0};
+      }
       s.zombieRise=.42;
       s.howling=s.windup=s.zombieStrike=0;
       this.rise.set(s,{lastContact:m.time,howlAt:m.time+1,stun:0,speed:spec.speed*rand(.92,1.09)*this.tuning.speed});
@@ -303,7 +406,7 @@ export class ZombieSurvival {
     if (m.time-this.lastKill>4) this.streak=0;
     if (this.phase==='ready' || this.phase==='break') {
       for (const {pos,kind} of this.gifts) {
-        if (m.reachableSupply(p,pos.x,pos.y,pos.z,1.95)===Infinity) continue;
+        if (p.state!=='alive' || m.reachableSupply(p,pos.x,pos.y,pos.z,1.95)===Infinity) continue;
         if (kind==='ward') this.shield=50;
         else this.flare=true;
         this.gifts=[];
@@ -322,6 +425,7 @@ export class ZombieSurvival {
       if (s.state==='alive') alive++;
     }
     const escape=this.phase==='escape';
+    if(!escape)this.tickTrial(dt);
     if (escape) {
       const inside=p.state==='alive' && p.pos.distanceToSquared(this.exit)<this.radius**2;
       this.progress=inside?Math.min(1,this.progress+dt/4):0;
@@ -342,7 +446,7 @@ export class ZombieSurvival {
       } else this.nextSpawn=.25;
     }
     this.left=this.queue.length+alive;
-    if (!escape && !this.left) this.regroup();
+    if (!escape && !this.left && nightTrials[this.completed]?.wave!==this.wave) this.regroup();
   }
 
   verdict():Verdict|null {
@@ -351,7 +455,7 @@ export class ZombieSurvival {
     if (!m.squad.some(s=>s.state==='alive')) return {winner:1-t,reason:'Squad overrun'};
     if (m.player.state==='dead') return {winner:1-t,reason:'You fell before dawn'};
     if (this.phase==='escape') {
-      if (this.progress>=1) return {winner:t,reason:'Escaped through the Dawn Gate'};
+      if (this.progress>=1 && m.player.state==='alive') return {winner:t,reason:'Escaped through the Dawn Gate'};
       if (this.timer<=0) return {winner:1-t,reason:'The Dawn Gate closed'};
     }
     return null;

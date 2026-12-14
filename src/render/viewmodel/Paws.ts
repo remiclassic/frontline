@@ -10,7 +10,7 @@ const across = new T.Vector3(0,1,0), along = new T.Vector3(0,0,1);
 
 // Parallel cross-sections perpendicular to each joint's bisecting tangent.
 // Fixed topology lets the GPU interpolate the authored finger poses.
-function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip:number, heavy:boolean) {
+function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip:number, heavy:boolean, undead:boolean) {
   const points=path.map(p=>new T.Vector3(...p));
   const radii=[1.1,1.09,.96,.94,1,.97,1.01,.94,.67];
   const sections=points.map((p,i)=>{
@@ -22,7 +22,8 @@ function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip
       return p.clone().addScaledVector(u,Math.cos(angle)*radius).addScaledVector(v,Math.sin(angle)*radius*1.09).toArray() as V3;
     });
   });
-  const palette=[shade(hide,1.11),hide,shade(hide,.63),heavy?shade(hide,1.13):hide,shade(hide,.66),shade(hide,1.1),shade(tip,.78),tip];
+  const palette=undead?[hide,0x9aafa5,0x2e7a75,0xd8d9bc,0x73ffdd,0xb9cbb5,0x619993,tip]:
+    [shade(hide,1.11),hide,shade(hide,.63),heavy?shade(hide,1.13):hide,shade(hide,.66),shade(hide,1.1),shade(tip,.78),tip];
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){
     const k=(j+1)%8,p=sections[i],q=sections[i+1],c=palette[i];
     tri(a,p[j],p[k],q[j],c);tri(a,p[k],q[k],q[j],c);
@@ -54,11 +55,11 @@ export interface Paw {
   geometry:T.BufferGeometry; wrist:T.Vector3; restWrist:T.Vector3;
   joints:T.Vector3[]; openJoints:T.Vector3[]; targets:T.Vector3[][];
 }
-export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw):Paw {
+export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw,undead=false):Paw {
   const w=wardrobe[id],hide=leather??w.hide,size=w.paw, heavy=size>1.02;
   const upright=grip==='wrap'||grip==='small'||grip==='cup';
   const cup=grip==='cup',small=grip==='small',brace=grip==='brace';
-  const tip=id==='owl'?w.lining:id==='badger'?0xbf6d3e:id==='rabbit'?0xd19273:w.fur;
+  const tip=undead?0x94ffdd:id==='owl'?w.lining:id==='badger'?0xbf6d3e:id==='rabbit'?0xd19273:w.fur;
   const wrist:V3=upright?[-4,-17,cup?78:73]:[26,-29,77];
   const palm=new GeoAcc(), dark=shade(hide,.64), raised=shade(hide,1.12);
   const section=(x:number,y:number,z:number,rx:number,ry:number)=>ring('z',[x,y,z],rx*size,ry*size,10);
@@ -86,7 +87,7 @@ export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw):Paw {
   };
   panel(1,heavy?raised:hide);
   if(heavy||id==='fox'||id==='otter'){
-    loft(palm,[ring('x',[37*size,6,7],11,16,4),ring('x',[43*size,6,7],9,14,4)],w.metal,{capEnd:[48*size,6,7]});
+    loft(palm,[ring('x',[37*size,6,7],11,16,4),ring('x',[43*size,6,7],9,14,4)],undead?tip:w.metal,{capEnd:[48*size,6,7]});
   }
   const a=new GeoAcc(), b=new GeoAcc(), releasing=new GeoAcc();
   const joints:T.Vector3[]=[], openJoints:T.Vector3[]=[], releaseJoints:T.Vector3[]=[];
@@ -109,8 +110,8 @@ export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw):Paw {
       joints.push(new T.Vector3(...p[i]).multiplyScalar(.001));openJoints.push(new T.Vector3(...q[i]).multiplyScalar(.001));
       releaseJoints.push(new T.Vector3(...mid[i]).multiplyScalar(.001));
     }
-    digit(a,p,axis,r*size,hide,tip,heavy);digit(b,q,axis,r*size,hide,tip,heavy);
-    digit(releasing,mid,axis,r*size,hide,tip,heavy);
+    digit(a,p,axis,r*size,hide,tip,heavy,undead);digit(b,q,axis,r*size,hide,tip,heavy,undead);
+    digit(releasing,mid,axis,r*size,hide,tip,heavy,undead);
     water.forEach((shape,loose)=>{
       // A shallow scoop for pulling, then a progressive curl from index
       // to little finger on recovery. Keep the thumb alongside the palm.
@@ -122,7 +123,7 @@ export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw):Paw {
         return [x-curl*bend,q[0][1]+(1.5-finger)*u*(3+4*loose),z+curl*curl*bend*u/132];
       });
       for(const j of [0,2,4,6,8])waterJoints[loose].push(new T.Vector3(...path[j]).multiplyScalar(.001));
-      digit(shape,path,axis,r*size,hide,tip,heavy);
+      digit(shape,path,axis,r*size,hide,tip,heavy,undead);
     });
   };
   for(let i=0;i<4;i++){

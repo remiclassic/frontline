@@ -3,6 +3,7 @@ import type { Game } from '../Game';
 import type { ClassId } from '../config';
 import type { Look } from '../core/Career';
 import { hunterLook } from '../core/Hunts';
+import { dawnwokenLook } from '../core/HollowNight';
 import { angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
 import { turnToward } from '../sim/Facing';
 import type { SocialEmote } from './Emotes';
@@ -103,7 +104,7 @@ export class Walker {
     this.facing=undefined;
     this.actor?.dispose();
     this.clearHands();
-    this.look = {...look};
+    this.look = this.game.hollow?.equipped ? dawnwokenLook(look) : {...look};
     this.actor = new CampActor(this.game, 1, cls, this.look,true);
     this.actions.reset(this.actor.soldier.gait);
   }

@@ -9,12 +9,14 @@ import { validRealm } from './Realm';
 import { VERSION } from '../version';
 import { validWardrobe } from './Regalia';
 import { MECH_KEY, validMech } from './Mechs';
+import { hollowKey, validHollow } from './HollowNight';
 
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
 const LABELS: Record<string, string> = {
   ...Object.fromEntries(CLASS_IDS.map(cls=>[ABILITY_PREFIX+cls,CLASSES[cls].name+' · Ability bar'])),
   [MECH_KEY]:'Personal mech, heraldry and cockpit keepsake',
+  [hollowKey]:'Hollow Night · Powers, escapes and the Dawnwoken skin',
   [storyKey]:'Story Mode · The Ninth Bell',
   [HUNTER_KEY]:'Beast Hunts, materials, professions, workshops and expeditions',
   [hearthKey]:'Warcamp, company roll and keepsakes',
@@ -75,6 +77,7 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
     try {
       const value=JSON.parse(v);
       if(k===MECH_KEY&&!validMech(value))throw Error('Invalid mech');
+      if(k===hollowKey&&!validHollow(value))throw Error('Invalid Hollow Night record');
       if(k==='frontline.career.v1'&&value?.regalia!==undefined&&!validWardrobe(value.regalia,value.totals??{}))throw Error('Invalid armour collection');
       if(k===bookKey&&!validBook(value))throw Error('Invalid rotation');
       if(k===storyKey&&!validStory(value))throw Error('Invalid story');

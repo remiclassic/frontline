@@ -161,7 +161,7 @@ export class ViewModel {
     for(const arm of this.arms){this.root.remove(arm.group);arm.dispose();release(arm.group);}
     this.arms.length=0;
     for(const side of [-1,1] as const){
-      const arm=new Arm(side,id,this.layer.material,dye,gloves);
+      const arm=new Arm(side,id,this.layer.material,dye,gloves,look?.helmet==='dawnwoken');
       this.arms.push(arm);this.root.add(arm.group);
     }
   }

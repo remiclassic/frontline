@@ -86,6 +86,7 @@ import { frontierBattle, type FrontierOrder } from './sim/FrontierRules';
 import { frontierBonus } from './core/FrontierSave';
 import { nightBattle, type NightDifficulty } from './sim/ZombieSurvival';
 import { ZombieSession } from './ZombieSession';
+import { HollowNight } from './core/HollowNight';
 import type { HuntTab } from './ui/HuntsUI';
 
 export type GameState = 'loading' | 'menu' | 'deploy' | 'command' | 'playing' | 'paused' | 'results' | 'editor';
@@ -169,6 +170,7 @@ export class Game {
   private useCamp = false;
   get returnsToCamp() { return this.useCamp; }
   readonly story=new StoryRun();
+  readonly hollow=new HollowNight();
   storyField?:StoryPhase;
   choice = { team: 0, cls: 'rifleman' as ClassId, spawn: 'hq' };
   career = new Career();
@@ -988,7 +990,7 @@ export class Game {
     const hunter=loadHunter(),career=this.career.data;
     if (!this.storyField && (m.hunt || m.frontier)) equipSignatures(m,hunter);
     const outfits=new Map(CLASS_IDS.map(cls=>[cls,hunterLook(career.look,hunter,career.regalia.equipped,cls)]));
-    this.views = new EntityViews(this.gr.scene, m, this.world.flags, outfits);
+    this.views = new EntityViews(this.gr.scene, m, this.world.flags, outfits, this.hollow.equipped);
     if(m.drop)this.skyfall=new SkyfallSession(this,m.drop);
     if(m.colossus){
       this.ironView=new ColossusView(this,m);
@@ -996,7 +998,10 @@ export class Game {
     }
     if(m.hunt&&this.huntOrder)this.huntSession=new HuntSession(this,m,this.huntOrder);
     if(m.frontier)this.frontierSession=new FrontierSession(this,m);
-    if(m.zombies)this.zombieSession=new ZombieSession(this,m);
+    if(m.zombies){
+      this.hollow.bind(m);
+      this.zombieSession=new ZombieSession(this,m);
+    }
     this.dynProps?.sync();
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
     m.ev.on('chart',()=>{ if (!this.ui.mapOpen) this.toggleMap(); });

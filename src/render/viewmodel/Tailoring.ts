@@ -29,8 +29,10 @@ export function stud(a:GeoAcc,x:number,y:number,z:number,r:number,c:number){
 
 // Cloth profiles run along +Z from the wrist. The displaced cross-sections
 // fold across the grain, with a bound seam sewn along the actual surface.
-export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:number){
-  const a=new GeoAcc(), w=wardrobe[id], {width,metal,cloth,fur,lining,piping}=w;
+export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:number,undead=false){
+  const a=new GeoAcc(), w=wardrobe[id];
+  const {width,metal,cloth,fur,lining,piping}=undead?
+    {...w,metal:0x6b8a8d,cloth:0x214354,fur:0x79938f,lining:0xd8dbbf,piping:0x73e5d5}:w;
   const heavy=width>1.08, hide=leather??(dye?mix(w.hide,dye[1],.45):w.hide);
   const hem=67+w.cuff;
   const profile=upper ? [[-39,58,4],[-10,70,2],[38,78,7],[136,89,3],[219,85,3],[263,96,8],[346,101,1],[391,87,2]]
@@ -60,7 +62,7 @@ export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:
   loft(a,[circle(-21,27),circle(-7,37),circle(27,39),circle(65,41),circle(80,46)],
     (p,n)=>p.z>35?fur:n.y>.4?hide:shade(hide,.75),closed);
   band(-3,32,41,shade(hide,.64),3);band(2,26,43,hide);
-  band(1,6,44,shade(hide,1.15),1);band(23,28,44,shade(hide,1.12),1);
+  band(1,6,44,undead?piping:shade(hide,1.15),1);band(23,28,44,undead?piping:shade(hide,1.12),1);
   band(30,37,41,heavy?metal:shade(hide,.66));
   a.box(0,41,14,20,4,22,shade(hide,.65));stud(a,0,45,14,6,metal);
   const wing=id==='owl', tufts=wing?11:heavy?14:9;
@@ -73,12 +75,16 @@ export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:
   }
   band(60,hem+6,52,shade(hide,.62),4);
   band(65,hem,54,metal,4);
-  band(64,72,56,shade(metal,1.17));band(hem-6,hem+2,56,shade(metal,1.12));
+  band(64,72,56,undead?piping:shade(metal,1.17));band(hem-6,hem+2,56,undead?piping:shade(metal,1.12));
   const mid=(67+hem)/2;
   if(id==='rabbit'||id==='beaver'||id==='otter')band(75,hem-8,55,id==='rabbit'?piping:hide);
   for(const k of [-1,0,1]){
     const from=a.vertexCount;
-    if(!k && (id==='rabbit'||id==='fox'||id==='otter'||id==='squirrel'||id==='beaver')){
+    if(undead){
+      const r=k?8:Math.min(16,w.cuff*.39);
+      stud(a,0,54,mid,r,0x132434);
+      stud(a,0,56,mid,r*.73,0x7affd8);
+    }else if(!k && (id==='rabbit'||id==='fox'||id==='otter'||id==='squirrel'||id==='beaver')){
       // The same raised enamel pins used on the full-length bracers.
       wristSeal(a,id,53,mid,Math.min(23,w.cuff*.47),shade(cloth,.51));
     }else stud(a,0,53,mid,k?5:heavy?13:9,shade(metal,1.13));

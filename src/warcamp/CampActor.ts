@@ -93,10 +93,10 @@ export class CampRig extends CharacterRig {
         this.capEars.push({ear,rest:ear.position.clone(),height:ear.scale.y});
     }
     if(hero && this.character==='fox') {
-      this.head.add(new THREE.Mesh(brushFur(),sharedMat));
+      if(look?.helmet!=='dawnwoken')this.head.add(new THREE.Mesh(brushFur(),sharedMat));
       this.stance=.089;
     }
-    if(hero && this.character==='fox' && this.cloth && (!look || look.pack==='standard')) {
+    if(hero && this.character==='fox' && this.cloth && look?.helmet!=='dawnwoken' && (!look || look.pack==='standard')) {
       this.cloth.visible=false;
       this.mantle=new Mantle(this.spine,look,this.brush);
     }
@@ -105,7 +105,7 @@ export class CampRig extends CharacterRig {
     if(hero&&!preview)this.root.traverse(o=>{
       if(o instanceof THREE.Mesh && o.material===sharedMat)o.material=heroCloth;
     });
-    if(!preview)this.head.traverse(o=>{
+    if(!preview && look?.helmet!=='dawnwoken')this.head.traverse(o=>{
       if(o instanceof THREE.Mesh)o.material=face;
     });
     if(hero && !preview) {

@@ -51,14 +51,24 @@
 #hollowHud .hnGuide:is([data-tone=danger],[data-tone=brute]) { color:#ff9285 }
 #hollowHud .hnGuide:is([data-tone=runner],[data-tone=gold]) { color:#ffcf76 }
 #hollowHud .hnGuide[data-tone=howler] { color:#e9bcff }
-#hollowHud .hnEffects { display:flex; justify-content:center; gap:5px; margin-top:4px }
+#hollowHud .hnCharge {
+  --ink:#ffcf76; height:4px; grid-column:2; border-radius:3px;
+  background:linear-gradient(90deg,var(--ink) var(--fill),#a2bbaf36 var(--fill));
+}
+#hollowHud .hnCharge.boss { --ink:#ff8a75 }
+#hollowHud .hnEffects { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; margin-top:4px }
 #hollowHud .hnEffects span {
   font-size:12px; padding:3px 7px; background:#071118ec; color:#ffcf76;
   border-radius:3px; border-bottom:1px solid currentColor; font-weight:700;
 }
 #hollowHud .hnEffects .ward { color:#9aeaff }
-#hollowHud .hnEffects span:nth-child(2) { color:#b7f3c7 }
-#hollowHud .hnEffects span:last-child { color:#e9bcff; background:#291937ed }
+#hollowHud .hnEffects > span:is(:nth-child(2),:nth-child(4)) { color:#b7f3c7 }
+#hollowHud .hnEffects > span:last-child { color:#e9bcff; background:#291937ed }
+#hollowHud .hnPowers { display:flex; gap:2px }
+#hollowHud .hnPowers span { padding:3px 5px; color:#a1ffdc }
+#hollowHud .hnPowers svg { display:block; width:15px; height:15px }
+#hollowHud .hnPowers .spent { opacity:.56; color:#b0b3b4 }
+#hollowHud [hidden] { display:none }
 #hollowHud .hnEffects span:empty,#hollowCrew { display:none }
 @media (max-width:960px),(max-height:600px) {
   #ui.hollow #hud #killfeed { display:none }
@@ -80,6 +90,8 @@
 .touch #hollowHud .hnEffects span { padding:2px 4px }
 .touch #hollowHud .hnMeter { margin:3px 0 }
 .touch #hollowHud .hnMeter i { height:2px }
+.touch #ui.hollow #hud #note { top:64%; width:max-content; max-width:42vw; font-size:10px; padding:4px 7px }
+.touch #ui.hollow #hud #toast { width:52vw; white-space:normal }
 .touch #hollowCrew {
   display:flex; gap:3px; top:calc(var(--t) + 48px);
   left:calc(var(--l) + var(--map) + 5px); width:clamp(68px,11vw,108px);
@@ -102,6 +114,11 @@
   border-color:#a7cfb55c; border-radius:8px; text-align:left;
 }
 #ui :is(#scoreboard,#results) .hnBoard h4 { margin:0 0 8px; color:#b7f3c7 }
+#ui .hnBoard .hnRoster { display:grid; gap:6px; margin:0 0 12px; font-size:14px }
+#ui .hnRoster > div { display:flex; gap:10px; align-items:center }
+#ui .hnRoster svg { width:24px; flex:none; color:#ffce87 }
+#ui .hnRoster small { display:block; color:#ccd7d6; font-size:13px }
+#ui .hnRoster .active :is(svg,small) { color:#abebcc }
 #ui :is(#scoreboard,#results) .hnBoard th { letter-spacing:.08em }
 #ui :is(#scoreboard,#results) .hnBoard td { padding-block:6px; font-size:14px }
 #ui #results.hnReport {
@@ -127,6 +144,9 @@
 }
 #ui #results.hnReport h1 { font-size:clamp(34px,7vh,76px); color:var(--glow); line-height:1.1 }
 #ui .hnReport p { margin-top:5px; font-size:16px; color:#fff2da; text-shadow:0 2px 4px black }
+#ui .hnReport .hnReward { margin:13px auto 8px; width:min(540px,92vw) }
+#ui .hnReport .hnLearned { font:600 13px/1.25 var(--font); color:#b7f3c7 }
+#ui #results.hnReport .hnStats { margin-block:clamp(8px,1.5vh,18px) }
 #ui .hnReport .hnStats {
   display:grid; grid-template-columns:repeat(4,1fr); margin:clamp(12px,3vh,30px) auto; width:min(540px,92vw);
   background:linear-gradient(90deg,transparent,#050e13bd 18% 82%,transparent);

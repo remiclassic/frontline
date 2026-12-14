@@ -23,7 +23,8 @@
     padding:var(--inset);
     background:linear-gradient(90deg,#07141bd9 0%,#07141b78 38%,transparent 63%),
                linear-gradient(0deg,#111f24,transparent 24%),url(/warcamp/hollow-night.svg) center 51% / cover;
-    min-height:clamp(260px,37vh,340px);
+    min-height:clamp(203px,29vh,310px);
+    padding-block:clamp(14px,2vh,30px);
     display:flex;
     align-items:flex-start;
     justify-content:center;
@@ -34,15 +35,26 @@
   .hollowMark {width:3em;height:3em}
   header h2 {
     display:block;
-    font:700 clamp(46px,6.2vw,79px)/1 var(--royal-heading);
+    font:700 clamp(42px,6vw,72px)/1 var(--royal-heading);
     text-transform:none;
     letter-spacing:-.045em;
     color:var(--bone);
-    margin:12px 0;
+    margin:5px 0 10px;
   }
   header p {max-width:min(48%,360px);font-size:1.08em;margin:0;color:#e8f4e8}
   header button {position:absolute;top:14px;right:14px;border:1px solid #a5c6bb80;border-radius:50%;background:#0a1a22c9;width:40px;height:40px;font:26px/1 var(--font);color:white;padding:0}
   .hnTactics,.hnLevels {display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:0 var(--inset)}
+  details {margin:0 var(--inset);font-size:.93em}
+  summary {cursor:pointer;color:var(--mint);padding:10px 0;font-weight:600}
+  .hnTrials {display:grid;grid-template-columns:repeat(3,1fr);list-style:none;gap:20px;margin:0;padding:17px var(--inset)}
+  .hnTrials li+li {border-left:1px solid #94bda53f;padding-left:20px}
+  .hnTrials div {display:flex;align-items:center;gap:7px;color:#f6c98c;font-weight:700;text-transform:uppercase;font-size:.74em;letter-spacing:.11em}
+  .hnTrials .learned div {color:var(--mint)}
+  .hnTrials svg {width:21px;height:21px}
+  .hnTrials b {display:block;color:var(--bone);font:700 1.22em/1.16 var(--royal-heading);margin:6px 0}
+  .hnTrials span {display:block;color:#c1d0d0;font-size:.88em}
+  .hnTrials strong {color:var(--mint)}
+  .hnReward {margin-inline:var(--inset)}
   .hnTactics {padding-block:19px 22px}
   .hnTactics > div+div {border-left:1px solid #94bda53f;padding-left:18px}
   .hnTactics b {display:block;color:var(--mint);font:700 1.21em/1.3 var(--royal-heading);margin-bottom:5px}
@@ -56,12 +68,35 @@
   small {display:block;font:.84em/1.4 var(--font);margin-top:3px;color:#b4c4c3}
   .hnLevels [aria-pressed=true] {background:#2251488a;border-color:var(--mint);box-shadow:inset 0 0 14px #8cfabe12}
   [aria-pressed=true] :is(i,b) {color:var(--mint)}
-  footer {margin-top:22px;display:flex;gap:14px;align-items:center;padding:17px var(--inset);border-top:1px solid #94bda53f;background:#08121794}
+  footer {margin-top:15px;display:flex;gap:14px;align-items:center;padding:14px var(--inset);border-top:1px solid #94bda53f;background:#08121794}
   footer .portrait-frame {height:46px;width:46px;flex:none;border:1px solid #bd975c;border-radius:50%;overflow:hidden}
   footer button {margin-left:auto;background:linear-gradient(#b9f0d0,#80cca9);border:1px solid #d9ffe3;border-radius:7px;padding:.8em 1.45em;color:#0b2823;font:750 1.1em/1.2 var(--font);text-shadow:none}
   footer button span {margin-left:1.4em}
   button:hover {filter:brightness(1.22)}
   button:focus-visible {outline:2px solid var(--bone);outline-offset:3px}
+}
+.hnReward {
+  display:flex;align-items:center;text-align:left;gap:14px;
+  background:radial-gradient(ellipse at 6% 55%,#3478623b,transparent 65%),linear-gradient(120deg,#102727,#08151c);
+  border:1px solid #88e1c061;border-radius:8px;padding:8px 16px;font:400 14px/1.35 var(--font);
+  .hnMask {width:68px;flex:none;filter:drop-shadow(0 1px 6px #63e1c04a)}
+  span {text-transform:uppercase;letter-spacing:.13em;font-size:11px;font-weight:700;color:#acf8d6}
+  strong {display:block;font:700 24px/1.1 var(--royal-heading);color:#fff0cd}
+  small {display:block;color:#c4d9d4;font-size:13px;line-height:1.3;margin-top:2px}
+  [role=alert] {color:#ffcca5}
+  button {margin-left:auto;flex:none;border:1px solid #9be9c8;border-radius:6px;background:#b9f0d0;color:#0c2825;font:700 14px/1.2 var(--font);padding:11px 15px}
+  button[aria-pressed=true] {background:#193c38;color:#ceffe4}
+  button:hover {filter:brightness(1.18)}
+}
+.hnReward.earned {border-color:#dcbe7b;box-shadow:inset 0 0 21px #caa75521}
+@media(max-width:800px),(max-height:660px) {
+  .hnBrief .hnTrials {gap:10px;padding-block:10px}
+  .hnBrief .hnTrials li+li {padding-left:10px}
+  .hnBrief .hnTrials b {font-size:1.1em;margin:4px 0}
+  .hnReward {padding:7px 10px;gap:9px}
+  .hnReward .hnMask {width:51px}
+  .hnReward strong {font-size:20px}
+  .hnReward small {font-size:12px}
 }
 @media(max-width:680px),(max-height:560px) {
   .hnBrief {
@@ -82,7 +117,15 @@
   }
 }
 @media(max-width:540px) {
+  .hnReward {flex-wrap:wrap}
+  .hnReward div {flex:1;min-width:150px}
+  .hnReward button {padding:9px;font-size:13px}
   .hnBrief {
+    .hnTrials {display:flex;flex-direction:column;gap:9px}
+    .hnTrials li {display:grid;grid-template-columns:72px 1fr;gap:0 10px}
+    .hnTrials li+li {border:0;padding:0}
+    .hnTrials div {grid-row:span 2;justify-content:center;flex-direction:column;text-align:center;gap:3px;letter-spacing:.04em}
+    .hnTrials b {margin:0 0 2px}
     header {background-position:62% center}
     header p {max-width:85%;text-shadow:0 1px 4px #000,0 0 12px black}
     .hnTactics {display:block}
@@ -93,5 +136,36 @@
     .hnLevels small {font-size:.79em}
     footer button {flex:none;padding:.8em}
     footer button span, footer .portrait-frame {display:none}
+  }
+}
+/* Keep the launch control and all three trials in view on landscape phones. */
+@media(min-width:650px) and (max-height:540px) {
+  .touch #ui #modalBox[data-page=zombies] {padding:0}
+  .hnBrief {
+    display:grid;grid-template-columns:38% 62%;grid-template-rows:auto auto auto 1fr;
+    min-height:100%;--inset:12px;
+    header {grid-column:1;grid-row:1/4;justify-content:flex-end;background-position:71% center;padding:12px}
+    header::before {content:"";position:absolute;inset:0;background:linear-gradient(transparent 8%,#07151aee 86%);z-index:-1}
+    header h2 {font-size:clamp(28px,4vw,40px)}
+    header p {max-width:100%;font-size:12px}
+    header button {top:8px;left:8px}
+    .hnTrials {grid-column:2;grid-row:1;display:block;padding-bottom:0}
+    .hnTrials li {display:grid;grid-template-columns:65px 1fr;align-items:center;gap:0 7px}
+    .hnTrials li+li {padding:5px 0 0;margin-top:5px;border:0;border-top:1px solid #9cc2b22b}
+    .hnTrials div {grid-row:span 2;gap:2px;flex-direction:column;text-align:center;letter-spacing:0}
+    .hnTrials b {margin:0 0 2px}
+    .hnTrials span {line-height:1.2}
+    details {grid-column:2;grid-row:2}
+    summary {padding-block:7px}
+    .hnLevels {grid-column:2;grid-row:3}
+    .hnLevels small {font-size:11px;line-height:1.1}
+    .hnReward {grid-column:1;grid-row:4;margin:0;border-radius:0;padding:7px;flex-wrap:wrap;gap:6px}
+    .hnReward div {flex:1;min-width:130px}
+    .hnReward span {font-size:10px;letter-spacing:.04em}
+    .hnReward .hnMask {width:43px}
+    .hnReward button {padding:6px 9px;font-size:12px}
+    footer {grid-column:2;grid-row:4;margin-top:8px}
+    footer button {padding:.7em;flex:none}
+    footer button span,footer .portrait-frame {display:none}
   }
 }

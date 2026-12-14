@@ -5,6 +5,7 @@ import type { Culture } from './Culture';
 import { cosmetic, type Look } from '../../core/Career';
 import { regaliaId, REGALIA } from '../../core/Regalia';
 import { artisanChest, artisanCollar, artisanShoulder, benchCoat } from './ArtisanArmor';
+import { ashFur, boneMantle, bonePlate, mantleMark } from './Dawnwoken';
 import { fine, loft, quad, ring, shade, transformSince, tri, type V3 } from './Sculpt';
 
 /** Spine-space tailoring. Radii (waist / lower ribs / chest / shoulder) and front-to-back
@@ -242,12 +243,13 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
     if(id!=='stag') loft(a,[fold(.27,.098),fold(.61,.022)],shade(base,1.037));
   }
   const royal=regaliaId(look?.shoulders);
-  const trim=royal?REGALIA[royal].dyes[2]:undefined;
+  const trim=look?.shoulders==='dawnwoken'?0x86e2cd:royal?REGALIA[royal].dyes[2]:undefined;
   const plated = !!plate||id==='fox'||id==='badger'||id==='stag'||id==='beaver';
   if (plated) for (const s of [-1,1]) {
     const heavy = id==='badger'||id==='beaver';
     const outer = id==='badger'?.399:heavy?.389:id==='rabbit'||id==='squirrel'?.321:.355;
-    artisanShoulder(a,look?.shoulders,s,outer);
+    if(look?.shoulders==='dawnwoken')boneMantle(a,s,outer);
+    else artisanShoulder(a,look?.shoulders,s,outer);
     const metal = plate??(id==='badger'?0x91713a:id==='beaver'?0x8c4221:id==='fox'?0x84302c:k.crimson);
     // Nested lames form a closed arch over the shoulder socket.
     const crest = (x:number, y:number, depth:number): V3[]=>[
@@ -282,7 +284,7 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
       }
     }
   }
-  if(id==='owl'&&!regaliaId(look?.uniform)&&!benchCoat(look?.uniform)) {
+  if(id==='owl'&&look?.uniform!=='dawnwoken'&&!regaliaId(look?.uniform)&&!benchCoat(look?.uniform)) {
     // Cream and chestnut flight feathers shingle outward from the front of the yoke.
     for(const s of [-1,1])for(let i=0;i<5;i+=fine()?1:2){
       const x=.04+i*.043, z=-.186+.084*(i/4)**2;
@@ -512,14 +514,15 @@ function loadout(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, style: s
 }
 
 export function tailor(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FOX, side: Culture, style: string,look?:Look|null) {
-  const p=cuts[id];
-  coat(a,id,k,fur,p,look?cosmetic('uniform',look.uniform).colors?.[0]:undefined);
-  artisanChest(a,look?.uniform,p.width[2],p.depth[2]);
+  const p=cuts[id], undead=look?.uniform==='dawnwoken';
+  coat(a,id,k,undead?ashFur:fur,p,look?cosmetic('uniform',look.uniform).colors?.[0]:undefined);
+  if(undead)bonePlate(a,p.width[2],p.depth[2]);
+  else artisanChest(a,look?.uniform,p.width[2],p.depth[2]);
   shoulders(a,id,k,p,side,look);
   const belt=a.vertexCount;
-  if(!regaliaId(look?.uniform)&&!benchCoat(look?.uniform))equipment(a,id,k,p);
+  if(!undead&&!regaliaId(look?.uniform)&&!benchCoat(look?.uniform))equipment(a,id,k,p);
   const back=a.vertexCount;
-  loadout(a,id,k,p,style);
+  if(!undead||style!=='standard')loadout(a,id,k,p,style);
   return {belt,back};
 }
 
@@ -535,7 +538,7 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
   const base=dye?.[0]??(id==='rabbit'?oxblood:id==='badger'?0x595034:id==='beaver'?k.leather:k.crimson);
   const lining=dye?.[1]??(id==='rabbit'?0x622326:id==='badger'?0x3e3827:id==='beaver'?k.leatherD:k.crimsonD);
   const trim=dye?.[2]??(id==='owl'?0xc1a55d:royal||id==='squirrel'?k.goldD:shade(base,1.2));
-  const cols=fine()?7:5;
+  const undead=style==='dawnwoken', cols=fine()?7:5;
   const rows=lower?trainRows(id):fine()?2:1;
   const start=lower?panel-1:0, end=lower?panel:rows;
   const hem = (j:number, r:number, side:number):V3=>{
@@ -545,7 +548,8 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
     const width=half+(lower?sweep*(.42+v*.58):sweep*v*.42);
     const drift=cloak?0:lower?v*(id==='fox'?.018:royal?.106:.041):v*.03;
     const x=width*u+drift;
-    const hemline = !edge ? 0 : cloak?.068*(u*u)+(j%2?-.036:0)
+    const hemline = !edge ? 0 : undead?(j%2?.13:-.041)*length+.026*u
+      : cloak?.068*(u*u)+(j%2?-.036:0)
       : (.031*Math.sin(4*u-.9)-u*(royal?.069:.038))*Math.min(1,length*1.4);
     const y=-v*(lower?capeDrop(id,length):.4)+hemline+tuck;
     // Broad pleats drift across the length and open towards the hem.
@@ -561,9 +565,10 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
     return [x,lower&&r>0?y:y-z*Math.sin(turn),z*Math.cos(turn)+side*.006+roll-tuck*.78];
   };
   const out=(j:number,r:number)=>hem(j,r,1), inn=(j:number,r:number)=>hem(j,r,-1);
+  if(undead&&!lower&&fine())mantleMark(a,out,cols);
   // Cut the gold bands into the face. A raised decal can disappear inside
   // a twisting quad as its two triangles change inclination.
-  const artisan=style==='made-rowancape'||style==='made-duskcape'||style==='made-chaincloak';
+  const artisan=undead||style==='made-rowancape'||style==='made-duskcape'||style==='made-chaincloak';
   const c=cols-1, braid=fine()&&(royal||cloak||artisan);
   const inset=(p:V3,q:V3,t:number):V3=>[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])];
   const face=(j:number,r:number)=>braid&&j===c?inset(out(c,r),out(c-1,r),.17):out(j,r);

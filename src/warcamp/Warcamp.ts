@@ -139,7 +139,7 @@ export class Warcamp {
   private refresh() {
     const {choice,career}=this.g;
     const hunt=loadHunter(), look=hunterLook(career.data.look,hunt,career.data.regalia?.equipped,choice.cls);
-    const sig=JSON.stringify([choice.cls,look]);
+    const sig=JSON.stringify([choice.cls,look,this.g.hollow.equipped]);
     if(sig!==this.avatar) {
       if(this.avatar) this.walker.appearance(choice.cls,look);
       this.avatar=sig;

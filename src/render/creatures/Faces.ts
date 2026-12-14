@@ -264,7 +264,7 @@ function skull(a: GeoAcc, id: CharacterId, F: Fur, pair: Pair) {
 
 /** Eye rims slope back into the skull. The pupil and lid share one local basis,
  * including the roll of the outer corner, so the lid covers the coloured iris. */
-function orbit(a: GeoAcc,id: CharacterId,F: Fur,pair: Pair,closed=false,start=0) {
+function orbit(a: GeoAcc,id: CharacterId,F: Fur,pair: Pair,closed=false,start=0,undead=false) {
   const [x,y,z,w,h,ry,rx,rz,iris] = faces[id].eye;
   const owl=id==='owl', soft=id==='rabbit'||id==='squirrel'||id==='otter';
   const side = soft || owl ? .71 : .53;
@@ -274,10 +274,11 @@ function orbit(a: GeoAcc,id: CharacterId,F: Fur,pair: Pair,closed=false,start=0)
   ];
   pair(a,()=>{
     const from=a.pos.length/3;
-    const disc=(p:V3[],colour:number,light?:number)=>{
+    const disc=(p:V3[],colour:number,light?:number,gain=1)=>{
       const c:V3=[(p[0][0]+p[4][0])/2,0,p[0][2]];
-      for(let i=0;i<8;i++) tri(a,c,p[(i+1)%8],p[i],i<4 || !light ? colour : light);
+      for(let i=0;i<8;i++) tri(a,c,p[(i+1)%8],p[i],i<4 || !light ? colour : light,gain);
     };
+    const socket=(i:number)=>undead?0x0a121c:i<4?F.furD:owl&&fine()?F.white:F.fur;
     const rim=lens(w,h,0);
     if(closed) {
       disc(lens(w*1.09,h*1.12,-4),owl ? F.furD : F.fur);
@@ -285,17 +286,19 @@ function orbit(a: GeoAcc,id: CharacterId,F: Fur,pair: Pair,closed=false,start=0)
       const inset=lens(w*1.44,h*1.61,19);
       for(let i=0;i<8;i++){
         const j=(i+1)%8;
-        quad(a,rim[i],rim[j],inset[j],inset[i],i<4 ? F.furD : owl ? F.white : F.fur);
+        quad(a,rim[i],rim[j],inset[j],inset[i],socket(i));
       }
       disc(rim,ink);
       const r=Math.min(w,h)*(owl ? .84 : .94);
       const offset=owl ? 0 : -.11*w;
-      disc(lens(r*(soft||owl?1.05:1.24),r,-.9,offset),shade(iris,.58),iris);
+      if(undead)disc(lens(w*.86,h*.86,-.9,offset),0x0ab9a1,0x51ffe1,2.25);
+      else disc(lens(r*(soft||owl?1.05:1.24),r,-.9,offset),shade(iris,.58),iris);
       const pupil=a.vertexCount;
-      disc(lens(r*.73,r*.85,-1.9,offset),0x130f12,0x180f10);
+      if(undead)disc(lens(r*.4,r*.87,-1.9,offset),0xcdfff4,0x78ffd3,3.9);
+      else disc(lens(r*.73,r*.85,-1.9,offset),0x130f12,0x180f10);
       const X=offset+r*.29, Y=h*.36, s=r*.23;
       quad(a,[X-s,Y,-3],[X,Y+s,-3],[X+s,Y,-3],[X,Y-s,-3],0xfff8ec);
-      tri(a,[offset-.57*r,-.41*h,-3],[offset-.26*r,-.41*h,-3],[offset-.49*r,-.6*h,-3],0xffd793);
+      tri(a,[offset-.57*r,-.41*h,-3],[offset-.26*r,-.41*h,-3],[offset-.49*r,-.6*h,-3],undead?0xdafff7:0xffd793);
       const end=a.vertexCount;
       // A folded upper lid, thickest at the temple. Shorter animals have
       // a rounded arch while the scout's and leader's sweep up and out.
@@ -325,10 +328,11 @@ function orbit(a: GeoAcc,id: CharacterId,F: Fur,pair: Pair,closed=false,start=0)
       const sample = [0,1,2,3,4,5,6,7];
       for (let k=0; k<sample.length; k++) {
         const i=sample[k], j=sample[(k+1)%sample.length];
-        quad(a,rim[i],rim[j],inset[j],inset[i],i<4 ? F.furD : F.fur);
-        tri(a,[0,0,0],rim[j],rim[i],i>=4 ? iris : ink);
+        quad(a,rim[i],rim[j],inset[j],inset[i],socket(i));
+        tri(a,[0,0,0],rim[j],rim[i],undead?0x108f83:i>=4 ? iris : ink);
       }
-      disc(lens(w*.58,h*.72,-1),ink);
+      if(undead)disc(lens(w*.71,h*.83,-1),0x6effdb,0xaeffef,3);
+      else disc(lens(w*.58,h*.72,-1),ink);
       tri(a,[0,h*.21,-2],[w*.23,h*.62,-2],[w*.42,h*.23,-2],0xfff6df);
     }
     transformSince(a,from,new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')).setPosition(x,closed ? 0 : y,z));
@@ -403,7 +407,8 @@ function antlers(a: GeoAcc,pair: Pair,mid: boolean) {
   });
 }
 
-function goggles(a:GeoAcc,beaver:boolean,pair:Pair){
+function goggles(a:GeoAcc,beaver:boolean,pair:Pair,undead=false){
+  const start=a.vertexCount;
   const y=beaver ? 262 : 239;
   // The strap follows the temples, turns down behind each ear, and closes
   // around the occiput. Both edges are rolled back into the coat.
@@ -442,6 +447,9 @@ function goggles(a:GeoAcc,beaver:boolean,pair:Pair){
       .setPosition(beaver ? 51 : 45,y,-119));
   });
   if(fine()) loft(a,[ring('x',[-33,y-5,-106],6,9,4),ring('x',[33,y-5,-106],6,9,4)],0xc89036);
+  // Tuck the spectacles into the circlet lining. Keeping the topology
+  // identical preserves the common portrait expression ranges.
+  if(undead)transformSince(a,start,new THREE.Matrix4().makeScale(.73,.68,.58).setPosition(0,75,0));
   if(beaver) pair(a,()=>{
     const tooth = (d:number,top:number,bottom:number,w:number):V3[]=>[
       [1,top,d],[w,top,d],[w-3,bottom+3,d],[2,bottom,d],
@@ -450,7 +458,7 @@ function goggles(a:GeoAcc,beaver:boolean,pair:Pair){
   });
 }
 
-function hood(a: GeoAcc,mid: boolean) {
+function hood(a: GeoAcc,mid: boolean,undead=false) {
   // Fold the opening back onto a shadowed lining. The pointed brow is
   // part of the hood's continuous rim, including its dark underside.
   const edge: V3[]=[[0,264,-156],[55,293,-134],[102,312,-119],[128,251,-124],
@@ -461,7 +469,7 @@ function hood(a: GeoAcc,mid: boolean) {
   const lining=contour.map(([x,y,z]):V3=>[.89*x,170+(y-170)*.91,z+4]);
   const waist=contour.map(([x,y]):V3=>[x*1.09,170+(y-170)*1.13,17]);
   const rear=contour.map(([x,y]):V3=>[x*.76,185+(y-170)*.91,148]);
-  const green=0x4b602e, seam=0x8d934e, inside=0x303821;
+  const green=undead?0x174656:0x4b602e, seam=undead?0x75dfc9:0x8d934e, inside=undead?0x111827:0x303821;
   if(mid){
     loft(a,[contour,rear],green,{capEnd:true}); return;
   }
@@ -469,7 +477,7 @@ function hood(a: GeoAcc,mid: boolean) {
     x*(i%2 ? 1.04 : 1.10),170+(y-170)*(i%2 ? 1.12 : 1.08),z+35,
   ]);
   loft(a,reduced ? [contour,waist,rear] : [contour,fold,waist,rear],
-    (_,n)=>n.y>.36 ? 0x6c783e : n.y<-.22 ? 0x404d29 : green,{capEnd:[0,248,191]});
+    (_,n)=>n.y>.36 ? undead?0x285967:0x6c783e : n.y<-.22 ? undead?inside:0x404d29 : green,{capEnd:[0,248,191]});
   for(let i=0;i<contour.length;i++){
     const j=(i+1)%contour.length;
     if(reduced) quad(a,contour[i],contour[j],lining[j],lining[i],seam);
@@ -483,8 +491,8 @@ function hood(a: GeoAcc,mid: boolean) {
   }
 }
 
-function plumage(a:GeoAcc,F:Fur,pair:Pair) {
-  hood(a,false);
+function plumage(a:GeoAcc,F:Fur,pair:Pair,undead=false) {
+  hood(a,false,undead);
   pair(a,()=>{
     const disc: V3[]=[[0,194,-122],[38,242,-132],[93,249,-108],[119,191,-91],
       [101,139,-107],[64,108,-113],[29,103,-109],[0,121,-120]];
@@ -504,7 +512,7 @@ function plumage(a:GeoAcc,F:Fur,pair:Pair) {
     (_,n)=>n.y>.15 ? 0xb67a35 : 0x4b3025,{capEnd:[0,118,-148]});
 }
 
-export function sculptHead(a:GeoAcc,id:CharacterId,F:Fur,pair:Pair,mid=false) {
+export function sculptHead(a:GeoAcc,id:CharacterId,F:Fur,pair:Pair,mid=false,undead=false) {
   const start=a.pos.length/3;
   if(mid){
     const {rows}=faces[id];
@@ -525,9 +533,20 @@ export function sculptHead(a:GeoAcc,id:CharacterId,F:Fur,pair:Pair,mid=false) {
     if(id==='owl')hood(a,true);
   } else {
     skull(a,id,F,pair);
-    if(id==='owl')plumage(a,F,pair);
-    if(id==='beaver'||id==='otter')goggles(a,id==='beaver',pair);
-    orbit(a,id,F,pair,false,start);
+    if(id==='owl')plumage(a,F,pair,undead);
+    if(id==='beaver'||id==='otter')goggles(a,id==='beaver',pair,undead);
+    orbit(a,id,F,pair,false,start,undead);
+    // Append the fangs after the expression ranges. Normal and undead
+    // faces can share the same moving brow and pupil indices.
+    if(undead&&id!=='owl')pair(a,()=>{
+      const {rows}=faces[id];
+      for(let i=1;i<=(fine()?2:1);i++){
+        const [z,,w,,lip]=rows[rows.length-1-i];
+        const x=w*.86,y=lip+2;
+        loft(a,[ring('y',[x,y,z],10,10,6),ring('y',[x+2,y-14,z],8,7,6)],
+          (_,n)=>n.x<-.1?F.whiteD:0xfff8dd,{capEnd:[x-1,y-(i===1?44:31),z+6]});
+      }
+    });
   }
   if(id==='stag')antlers(a,pair,mid);
   transformSince(a,start,metres);

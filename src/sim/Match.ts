@@ -1373,6 +1373,7 @@ export class Match {
       amount=absorbBramble(this,amount);
       if (amount<=0) return false;
     }
+    if(amount>=t.hp && this.zombies?.saveHeart(t))return false;
     t.hp -= amount;
     t.lastHurtT = this.time;
     // Credit the builder without disclosing their location to the HUD or AI.

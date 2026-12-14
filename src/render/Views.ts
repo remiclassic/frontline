@@ -30,6 +30,7 @@ import { cabinSeats, crewStation } from './VehicleInterior';
 import { MountView } from './MountView';
 import { gunnerPivot } from './SeatLayout';
 import { coachFinish, coachPaint, type CoachFinish } from '../core/ArtisanLook';
+import { dawnwokenLook } from '../core/HollowNight';
 import { addCoachDetails } from './CoachDyes';
 import { ActorBatch } from './ActorBatch';
 import { BuildPreview, type PreviewKind } from './BuildPreview';
@@ -588,15 +589,22 @@ export class EntityViews {
   private flock: THREE.Group[]=[];
   private nextFlight=0;
 
-  lookFor(cls:ClassId){
+  private readonly playerLooks=new Map<ClassId,Look>();
+  private baseLook(cls:ClassId){
     return this.wardrobe instanceof Map?this.wardrobe.get(cls)??null:this.wardrobe;
+  }
+  lookFor(cls:ClassId){
+    return this.playerLooks.get(cls)??this.baseLook(cls);
   }
   private squadOutfit(s:Soldier,cls:ClassId){
     const p=this.m.player;
-    return s===p||s.team===p.team&&(s.squad===p.squad||s.companion)?this.lookFor(cls):null;
+    if(s===p)return this.lookFor(cls);
+    return s.team===p.team&&(s.squad===p.squad||s.companion)?this.baseLook(cls):null;
   }
   constructor(private scene: THREE.Scene, private m: Match, private flags: FlagView[],
-    private wardrobe: Look | Map<ClassId,Look> | null = null) {
+    private wardrobe: Look | Map<ClassId,Look> | null = null, dawnwoken=false) {
+    if(dawnwoken && wardrobe instanceof Map)
+      for(const [cls,look] of wardrobe)this.playerLooks.set(cls,dawnwokenLook(look));
     scene.add(this.group);
     const look=this.lookFor(m.player.cls);
     if(m.scenario?.journey?.carrier)this.port=new PortView(this.group,m.scenario.journey);

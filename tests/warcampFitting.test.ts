@@ -1,13 +1,15 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Game} from '../src/Game';
-import {Career} from '../src/core/Career';
+import {Career, type Look} from '../src/core/Career';
+import {HollowNight, hollowKey, nightTrials} from '../src/core/HollowNight';
 import {savedKit} from '../src/core/Kits';
 import {CLASS_IDS} from '../src/config';
 import {Fitting} from '../src/warcamp/Fitting';
 
-const review=vi.hoisted(()=>({yaw:0}));
+const review=vi.hoisted(()=>({yaw:0,helmet:''}));
 vi.mock('../src/warcamp/Turntable',()=>({
   Turntable:class {
+    constructor(_game:Game,{look}:{look:Look}){review.helmet=look.helmet;}
     yaw=Math.PI;
     tick(){review.yaw=this.yaw;}
     dispose(){}
@@ -15,7 +17,7 @@ vi.mock('../src/warcamp/Turntable',()=>({
 }));
 
 function fixture() {
-  const game={choice:{cls:'leader'},career:new Career()} as Game;
+  const game={choice:{cls:'leader'},career:new Career(),hollow:new HollowNight()} as Game;
   return {game,fit:new Fitting(game)};
 }
 describe('Warcamp fitting room',()=>{
@@ -24,6 +26,47 @@ describe('Warcamp fitting room',()=>{
     vi.stubGlobal('localStorage',{getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>data.set(k,v)});
   });
   afterEach(()=>vi.unstubAllGlobals());
+  it('lets players try on the undead skin while locked and points them to the campaign',()=>{
+    const {game,fit}=fixture();
+    expect(fit.panel('tailor')).toContain('Undead skin · Locked');
+    fit.act('skin');
+    const preview=fit.panel('tailor');
+    fit.tick(.016);
+    expect(preview).toContain('Escape through the Dawn Gate in Zombie Survival on any difficulty.');
+    expect(preview).toContain('data-camp="modal:zombies"');
+    expect(preview).not.toContain('data-camp="fit:undead"');
+    expect(review.helmet).toBe('dawnwoken');
+    fit.act('undead');
+    expect(game.hollow.equipped).toBe(false);
+    expect(localStorage.getItem(hollowKey)).toBeNull();
+    fit.act('skin');
+    fit.panel('tailor');fit.tick(.016);
+    expect(review.helmet).toBe(game.career.data.look.helmet);
+  });
+  it('layers the earned skin over every class without overwriting the outfit being edited underneath',()=>{
+    localStorage.setItem(hollowKey,JSON.stringify({powers:nightTrials.length,escapes:['story'],equipped:false}));
+    const {game,fit}=fixture();
+    expect(fit.panel('tailor')).toContain('data-camp="fit:undead"');
+    fit.act('undead');
+    expect(fit.panel('tailor')).toContain('Equipped · Dawnwoken');
+    expect(new HollowNight().equipped).toBe(true);
+    fit.act('slot-cape');
+    fit.act('look-brook');
+    fit.act('apply');
+    expect(fit.panel('tailor')).toContain('Base outfit · Kingfisher');
+    fit.panel('barracks');
+    for(const cls of CLASS_IDS){
+      fit.act('class-'+cls);
+      fit.panel('barracks');fit.tick(.016);
+      expect(review.helmet).toBe('dawnwoken');
+    }
+    fit.panel('tailor');
+    fit.act('undead');
+    fit.panel('tailor');fit.tick(.016);
+    expect(review.helmet).toBe(game.career.data.look.helmet);
+    expect(new HollowNight().equipped).toBe(false);
+    expect(new Career().data.look.cape).toBe('brook');
+  });
   it('groups all ten wardrobe slots before the related station links',()=>{
     const {fit}=fixture();
     const html=fit.panel('tailor');

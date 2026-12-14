@@ -2,10 +2,18 @@ import { angleDiff, clamp, yawTo } from '../core/math';
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import { hollowMark } from './HollowMark';
+import { type HollowNight, nightTrials } from '../core/HollowNight';
+import type { NightTarget } from '../sim/ZombieSurvival';
+import { nightReward, trialMark } from './NightRewards';
 import './zombieHUD.css';
 
 const gold = '#ffcf76';
 const ice = '#9aeaff';
+const relics={
+  lantern:{name:'Last lantern',color:'#9fffe2',height:2.45},
+  thief:{name:'Bell Thief',color:'#ffad87',height:2.65},
+  bell:{name:'Dawn bell',color:gold,height:4.35},
+};
 const seconds = (time:number) => Math.max(0, Math.ceil(time)) + ' s';
 const variants = { husk:'Husk', runner:'Runner', howler:'Howler', brute:'Brute' };
 type Point = {x:number, z:number};
@@ -16,7 +24,7 @@ export function hollowGuide(m:Match,revivePrompt:string): Guide {
   const z=m.zombies!, p=m.player;
   if(m.over) return {text:m.endReason};
   if(p.state==='down') return {text:'Wait for a rescue',tone:'danger'};
-  if(z.phase==='ready') return {text:'Survive '+z.waves+' waves and escape'};
+  if(z.phase==='ready') return {text:'Clear five waves · Escape at dawn'};
   if(z.phase==='break') return {text:z.gifts.length?'Walk to a blessing':'Supplies restored · Squad regrouped'};
   if(z.phase==='escape') {
     const d=p.pos.distanceTo(z.exit);
@@ -38,6 +46,17 @@ export function hollowGuide(m:Match,revivePrompt:string): Guide {
   if(rank>1) {
     const ally=m.squad.find(s=>s.state==='down'&&!s.draggedBy&&(!s.reviver||s.reviver===p));
     if(ally)return {text:revivePrompt+' · '+Math.round(p.pos.distanceTo(ally.pos))+' m',target:ally.pos};
+    if(z.target){
+      const {pos,kind,radius,progress}=z.target;
+      const d=p.pos.distanceTo(pos);
+      if(kind==='thief')return {text:'Bell Thief · '+Math.ceil(100*(1-progress))+'% HP',target:pos,tone:'runner'};
+      if(kind==='bell' && d<=radius){
+        if(m.reachableSupply(p,pos.x,pos.y,pos.z,radius)===Infinity)
+          return {text:'Move closer to the bell',target:pos,tone:'gold'};
+        return {text:'Ring the bell · '+Math.floor(100*progress)+'%',tone:'gold'};
+      }
+      return {text:(kind==='lantern'?'Light lantern':'Reach bell')+' · '+Math.ceil(d)+' m',target:pos,tone:'gold'};
+    }
   }
   if(nearest?.zombie){
     const kind=nearest.zombie;
@@ -61,6 +80,10 @@ export class ZombieHUD {
   private direction=document.createElement('span');
   private hint=document.createElement('span');
   private meter=document.createElement('div');
+  private objective=document.createElement('div');
+  private powers=document.createElement('div');
+  private life=document.createElement('span');
+  private lifeUntil=0;
   private bonus=document.createElement('span');
   private streak=document.createElement('span');
   private frenzy=document.createElement('span');
@@ -78,9 +101,16 @@ export class ZombieHUD {
     this.instruction.append(this.direction,this.hint);
     this.meter.className='hnMeter';
     for(let i=0;i<m.zombies!.waves;i++)this.meter.append(document.createElement('i'));
-    main.append(status,this.meter,this.instruction);
+    this.objective.className='hnCharge';
+    this.powers.className='hnPowers';
+    this.powers.innerHTML=nightTrials.map(t=>`<span aria-label="${t.power}" title="${t.power} · ${t.effect}">${trialMark(t.kind)}</span>`).join('');
+    main.append(status,this.meter,this.instruction,this.objective);
     effects.className='hnEffects';
-    effects.append(this.bonus,this.streak,this.frenzy);
+    effects.append(this.powers,this.life,this.bonus,this.streak,this.frenzy);
+    m.ev.on('nightSiphon',hp=>{
+      setText(this.life,'+'+Math.ceil(hp)+' HP');
+      this.lifeUntil=m.time+1.25;
+    });
     this.root.append(main,effects);
     this.mobile.id='hollowCrew';
     for(const s of m.squad)if(!s.isPlayer)this.mobile.append(document.createElement('i'));
@@ -93,7 +123,7 @@ export class ZombieHUD {
     const phase=exit?'Dawn Gate':z.phase==='break'?'Wave '+z.wave+' clear':
       'Wave '+Math.max(1,z.wave)+' / '+z.waves;
     setText(this.wave,phase);
-    setText(this.count,z.phase==='wave'?z.left+' left':(z.phase==='break'?'Next in ':z.phase==='ready'?'Starts in ':'')+seconds(z.timer));
+    setText(this.count,z.phase==='wave'?(z.left?z.left+' left':'Trial open'):(z.phase==='break'?'Next in ':z.phase==='ready'?'Starts in ':'')+seconds(z.timer));
     this.root.classList.toggle('escaping',exit);
     this.count.classList.toggle('urgent',exit&&z.timer<=10);
     for(let i=0;i<this.meter.children.length;i++){
@@ -103,6 +133,19 @@ export class ZombieHUD {
       tick.classList.toggle('current',z.phase==='wave'&&i===z.wave-1);
     }
     setText(this.hint,guide.text);
+    const t=z.target;
+    this.objective.hidden=!t || t.kind==='lantern';
+    if(t && !this.objective.hidden){
+      this.objective.classList.toggle('boss',t.kind==='thief');
+      this.objective.style.setProperty('--fill',100*(t.kind==='thief'?1-t.progress:t.progress)+'%');
+    }
+    this.powers.hidden=!z.powers;
+    for(let i=0;i<this.powers.children.length;i++){
+      const icon=this.powers.children[i] as HTMLElement;
+      icon.hidden=i>=z.powers;
+      icon.classList.toggle('spent',i===2&&z.heartSpent);
+    }
+    if(m.time>=this.lifeUntil)setText(this.life,'');
     this.instruction.dataset.tone=guide.tone??'';
     const q=guide.target;
     this.direction.hidden=!q;
@@ -122,6 +165,13 @@ export class ZombieHUD {
 
   markers(m:Match,fx:(x:number,y:number,z:number,label:string,color:string,edge:boolean)=>void) {
     const z=m.zombies!;
+    if(z.target){
+      const {kind,pos,progress,radius}=z.target,r=relics[kind];
+      if(kind==='thief'||m.player.pos.distanceTo(pos)>radius){
+        const text=kind==='thief'?r.name+' · '+Math.ceil(100*(1-progress))+'%':r.name;
+        fx(pos.x,pos.y+r.height,pos.z,text,r.color,true);
+      }
+    }
     if(z.phase==='break')for(const {kind,pos} of z.gifts){
       const ward=kind==='ward';
       fx(pos.x,pos.y+2.1,pos.z,ward?'Ward · 50 shield':'Flare · +40% damage',ward?ice:gold,true);
@@ -134,6 +184,21 @@ export class ZombieHUD {
   }
 
   dispose() { this.root.remove(); this.mobile.remove(); }
+}
+
+export function nightTrialPin(ctx:CanvasRenderingContext2D,t:NightTarget,x:number,y:number,u=1,mini=false) {
+  const {name,color}=relics[t.kind];
+  ctx.save();
+  ctx.translate(x,y);ctx.scale(u,u);
+  ctx.strokeStyle=color;ctx.fillStyle='#0b2024';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(7,0);ctx.lineTo(0,8);ctx.lineTo(-7,0);ctx.closePath();
+  ctx.fill();ctx.stroke();
+  ctx.fillStyle=color;ctx.fillRect(-2,-2,4,4);
+  if(!mini){
+    ctx.textAlign='center';ctx.font='700 12px Segoe UI';
+    ctx.lineWidth=3;ctx.strokeStyle='#0b2024';ctx.strokeText(name,0,22);ctx.fillText(name,0,22);
+  }
+  ctx.restore();
 }
 
 /** The gate stays on the minimap rim when the player has wandered away. */
@@ -151,9 +216,13 @@ export function dawnGatePin(ctx:CanvasRenderingContext2D,x:number,y:number,u=1,m
   ctx.restore();
 }
 
-export function zombieBoard(m:Match,esc:(text:string)=>string) {
+export function zombieBoard(m:Match,esc:(text:string)=>string,showTrials=true) {
   const z=m.zombies!;
   return `<div class="panel sb hnBoard">
+    ${!showTrials?'':`<div class="hnRoster">${nightTrials.map((t,i)=>`<div class="${i<z.powers?'active':''}">
+      ${trialMark(t.kind)}<div><b>${i<z.completed?'✓ ':''}${t.goal}</b>
+        <small>${t.power} · ${i>=z.powers?'Wave '+t.wave:i===2&&z.heartSpent?'Spent':t.effect}</small></div>
+      </div>`).join('')}</div>`}
     <h4><span>Survivors</span><span>${z.kills} zombies slain</span></h4>
     <table>
       <tr><th>Squad</th><th>Condition</th><th>Kills</th><th>Revives</th></tr>
@@ -165,19 +234,21 @@ export function zombieBoard(m:Match,esc:(text:string)=>string) {
   </div>`;
 }
 
-export function zombieReport(m:Match,camp:boolean,elapsed:string,esc:(text:string)=>string) {
+export function zombieReport(m:Match,camp:boolean,elapsed:string,esc:(text:string)=>string,h?:HollowNight) {
   const z=m.zombies!, win=m.winner===m.player.team;
   const stat=(value:string|number,name:string)=>`<div><b>${value}</b><span>${name}</span></div>`;
   return `<div class="hnRecap">
     <div class="hnCrest">${hollowMark}</div>
     <div class="hnKicker">Hollow Night · ${esc(z.difficulty)}</div>
     <h1>${win?'Escaped':'Overrun'}</h1>
-    <p>${esc(m.endReason)}</p>
+    <p>${win?'The bell calls the living home. Your eyes still glow.':esc(m.endReason)}</p>
+    ${h?nightReward(h,'results',z.skinEarned&&!h.equipped):''}
+    ${z.powers?`<div class="hnLearned">${h?.saved?'Powers kept':'Powers this visit'} · ${nightTrials.slice(0,z.powers).map(t=>t.power).join(' · ')}</div>`:''}
     <div class="hnStats">
       ${stat(z.cleared+' / '+z.waves,'Waves cleared')}${stat(elapsed,'Time survived')}
       ${stat(m.player.kills,'Your kills')}${stat(z.best,'Best streak')}
     </div>
-    ${zombieBoard(m,esc)}
+    ${zombieBoard(m,esc,false)}
   </div>
   <div class="acts">
     <button class="btn" data-act="menu">${camp?'Warcamp':'Main menu'}</button>

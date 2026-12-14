@@ -3,6 +3,7 @@ import type { Game } from '../Game';
 import { CLASSES, CLASS_IDS, WEAPONS, type ClassId } from '../config';
 import { COSMETICS, DEFAULT_LOOK, EXTRA_LOOK, cosmetic, masteryOf, needText, type Look } from '../core/Career';
 import { BEASTS, hunterLook, loadHunter } from '../core/Hunts';
+import { dawnwokenLook } from '../core/HollowNight';
 import { armorFor } from '../core/Economy';
 import { classKits, kitFor, savedKit, saveKit, stockKit } from '../core/Kits';
 import { arsenal, arsenalItem, families } from '../core/Arsenal';
@@ -10,6 +11,7 @@ import { ArsenalPicker } from '../ui/ArsenalPicker';
 import { AbilityPicker } from '../ui/AbilityPicker';
 import { movementFor } from '../sim/CreatureMovement';
 import { classPortrait } from '../ui/Portraits';
+import { dawnMark } from '../ui/NightRewards';
 import { warIcon } from '../ui/WarTableIcons';
 import { button, hero, grid } from './Guide';
 import { Turntable, type Exhibit } from './Turntable';
@@ -95,6 +97,20 @@ export class Fitting {
     ${grid(button('armory','Loadouts'),button('tailor','Visit tailor'))}
     ${this.presets()}`;
   }
+  private undeadSkin() {
+    const h=this.game.hollow, preview=this.sheet==='skin';
+    const state=h.equipped?'Equipped':h.unlocked?'Unlocked':'Locked';
+    const hint=!h.unlocked?'Escape through the Dawn Gate in Zombie Survival on any difficulty.':
+      h.equipped?'This skin covers your outfit on every class. Remove it to reveal your gear.':'Wear it over your outfit on every class.';
+    return `<div class="wc-dawnwoken" role="group" aria-label="Dawnwoken undead skin">
+      <div>${dawnMark}<span><b>Dawnwoken</b><small>Undead skin · ${state}</small></span></div>
+      <button data-camp="fit:skin" aria-label="${preview?'Show base outfit':'Preview Dawnwoken'}">${preview?'Outfit':'Preview'}</button>
+      ${h.unlocked?button('fit:undead',h.equipped?'Remove':'Equip','',undefined,!h.equipped):
+        preview?button('modal:zombies','Play'):''}
+      ${preview||h.equipped?`<small role="status">${hint}</small>`:''}
+      ${h.saved===false?'<small role="status">Storage unavailable. Changes last for this session.</small>':''}
+    </div>`;
+  }
   private wardrobe(slot:Garment) {
     const career=this.game.career, active=career.data.look[slot], preview=cosmetic(slot,this.tint);
     const {title,items}=COSMETICS[slot];
@@ -112,15 +128,16 @@ export class Fitting {
     const selected=this.tint===active;
     const available=career.unlocked(slot,this.tint);
     const action=selected?'':button('fit:revert','Revert')+(available?button('fit:apply','Equip','','custom',true):'');
-    const message=selected?'Wearing '+preview.name:available?'Previewing '+preview.name:
+    const message=selected?(this.game.hollow?.equipped?'Base outfit · ':'Wearing ')+preview.name:available?'Previewing '+preview.name:
       '<strong>Preview only</strong> · '+needText(preview.need);
     return `<div class="wc-wardrobe">
+      ${this.game.hollow?this.undeadSkin():''}
       <div class="wc-garments" role="group" aria-label="Outfit">
-        ${cloth.map(id=>`<button data-camp="fit:slot-${id}" aria-pressed="${id===slot}">${garmentIcons[id]}<span>${COSMETICS[id].title}</span></button>`).join('')}
+        ${cloth.map(id=>`<button data-camp="fit:slot-${id}" aria-pressed="${id===slot&&this.sheet!=='skin'}">${garmentIcons[id]}<span>${COSMETICS[id].title}</span></button>`).join('')}
       </div>
-      <h3>${title}<small>${unlocked.length} / ${items.length} unlocked</small></h3>
+      ${this.sheet==='skin'?'':`<h3>${title}<small>${unlocked.length} / ${items.length} unlocked</small></h3>
       <div class="wc-styles" role="group" aria-label="${title} styles">${choices.join('')}</div>
-      <div class="wc-fitinfo"><span role="status">${message}</span>${action}</div>
+      <div class="wc-fitinfo"><span role="status">${message}</span>${action}</div>`}
     </div>`;
   }
   private paints(types:Paint[]) {
@@ -175,7 +192,7 @@ export class Fitting {
       this.index=0;
       this.slot=page==='armory'?'camo':'uniform';
       this.tint=look[this.slot];
-      this.sheet=page==='armory'?'rack':'kits';
+      this.sheet=page==='armory'?'rack':page==='tailor'&&this.game.hollow?.equipped?'skin':'';
       if(page==='armory')this.rack.reset(savedKit(this.cls));
       if(page==='shop')this.shop.enter(this.game.career);
       this.note='';
@@ -191,6 +208,7 @@ export class Fitting {
       title=this.shop.showingCurrent?'Equipped outfit':REGALIA[this.shop.id].name;
       detail=`<div class="shop-character">${change(-1)}<span>${hero(this.cls).name} · ${hero(this.cls).species}</span>${change(1)}</div>`;
       body=this.shop.panel(this.game.career,garmentIcons);
+      if(this.game.hollow?.equipped)body+='<p>Remove Dawnwoken at the tailor to reveal your armour.</p>';
       const made=hunt.works?.outfits?.[this.cls];
       if(made&&(made.armor||Object.keys(made.gear).length))body+='<p>Individually fitted gear covers matching royal pieces. Remove it at the tailor or blacksmith to reveal them.</p>';
     }
@@ -207,11 +225,19 @@ export class Fitting {
       body=this.roster();
     }
     if(page==='tailor') {
-      look[this.slot]=this.tint;
-      if(this.slot==='celebration')exhibit.gesture=this.tint;
-      detail=(this.tint===this.game.career.data.look[this.slot]?'Equipped':'Preview')+' · '+cosmetic(this.slot,this.tint).name;
-      const hunt=loadHunter(), worn=hunterLook(look,hunt,this.game.career.data.regalia?.equipped,this.cls)[this.slot];
-      const note=worn===look[this.slot]?'':worn.startsWith('hunt-')&&hunt.equipped
+      const skin=this.sheet==='skin';
+      if(!skin){
+        look[this.slot]=this.tint;
+        if(this.slot==='celebration')exhibit.gesture=this.tint;
+        const state=this.tint!==this.game.career.data.look[this.slot]?'Preview':this.game.hollow?.equipped?'Base outfit':'Equipped';
+        detail=state+' · '+cosmetic(this.slot,this.tint).name;
+      }
+      const hunt=loadHunter(), outfit=hunterLook(look,hunt,this.game.career.data.regalia?.equipped,this.cls), worn=outfit[this.slot];
+      if(skin){
+        Object.assign(look,dawnwokenLook(outfit));
+        detail=(this.game.hollow.equipped?'Equipped':'Preview')+' · Dawnwoken';
+      }
+      const note=skin||worn===look[this.slot]?'':worn.startsWith('hunt-')&&hunt.equipped
         ? `<p>${BEASTS[hunt.equipped].set} covers this slot. Remove the hunting set at the blacksmith to show your base outfit.</p>`
         : worn.startsWith('royal-')?'<p>Remove the matching royal piece in the Armour Shop to show this style.</p>'
         : '<p>Remove the matching crafted piece in the squad wardrobe to show this style.</p>';
@@ -242,6 +268,8 @@ export class Fitting {
       detail='Motor Pool';
       body=garage.body;
     }
+    if(this.game.hollow?.equipped&&(page==='barracks'||page==='armory'&&this.sheet==='abilities'))
+      Object.assign(look,dawnwokenLook(look));
     const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid,exhibit.gesture,exhibit.collection]);
     if(signature!==this.signature) {
       if(page==='shop'&&this.stage)this.yaw=this.stage.yaw;
@@ -262,7 +290,12 @@ export class Fitting {
   act(arg:string) {
     const [action,id]=arg.split('-'), g=this.game;
     this.note='';
-    if(action==='shop'&&this.page==='shop'){
+    if(this.page==='tailor' && g.hollow && (action==='skin'||action==='undead')){
+      if(action==='undead'&&!g.hollow.toggle())return;
+      this.yaw=this.stage?.yaw??this.yaw;
+      const preview=action==='skin'?this.sheet!=='skin':g.hollow.equipped;
+      this.sheet=preview?'skin':'';
+    } else if(action==='shop'&&this.page==='shop'){
       if(id==='prev'||id==='next') {
         this.cls=CLASS_IDS[(CLASS_IDS.indexOf(this.cls)+(id==='prev'?-1:1)+CLASS_IDS.length)%CLASS_IDS.length];
       } else this.shop.act(arg.slice(5),g.career);
@@ -309,6 +342,7 @@ export class Fitting {
       // Selecting a different garment can reuse the same figure. Reframe
       // even if the equipped look hasn't changed, especially for packs.
       if(this.page==='tailor') {
+        this.sheet='';
         this.yaw=this.slot==='pack'||this.slot==='cape'?-.22:Math.PI+.23;
         if(this.stage)this.stage.yaw=this.yaw;
       }

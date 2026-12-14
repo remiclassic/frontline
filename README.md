@@ -30,6 +30,16 @@ Choose **Around camp** for [The Copper Acorn](play.html?tavern) and [Gilded Gain
 
 Select **Zombie Survival** beside Quick Play at the Grand War Table or open [Hollow Night](play.html?zombies). Pick Story, Normal or Nightmare. You deploy on Printer Street in Mourning Bells with your current character and three AI survivors. The separate Survival mode in Custom Battle still uses opposing armies.
 
+**Earn the Dawnwoken undead skin** by completing all three trials, surviving five waves and escaping in one run on any difficulty. Each trial immediately teaches a passive power that stays with you on future Hollow Night attempts. You still need to complete each trial again to escape.
+
+| Wave | Trial | Power |
+| --- | --- | --- |
+| 1 | Walk into the last lantern’s green ring. | **Soul Siphon** restores 5 HP for each of your kills. |
+| 3 | Hunt the crowned Bell Thief with your squad. At half health he sends the pack into a frenzy. | **Death Knell** stuns enemies within 12 m of a fallen Brute or Howler for two seconds. |
+| 4 | Spend six seconds inside the bell ring. You can dodge out and return without losing progress. | **Second Heart** turns one fatal hit per run into a recovery to 50 HP and a stun around you. |
+
+Equip Dawnwoken on the victory screen, in Zombie Survival or at **Customize → Tailor** in Warcamp. You can preview it at the Tailor before unlocking it. The skin covers your own character on all eight classes. Removing it reveals your previous outfit. The powers only work in Hollow Night and are independent of the skin.
+
 * **Survive five waves.** Watch the minimap and the warning arrow. Amber Runners rush the squad, violet Howlers speed up the pack if they finish their cry, and red Brutes can hit several survivors at once. Dodge out of reach when a Brute winds up.
 * **Rescue each other.** Every class can hold **F** near a downed ally. Your squad can get you back up too. Bleeding out, giving up or losing all standing survivors ends the run.
 * **Chain kills.** Every fifth kill in a streak refills your active magazine and stuns nearby zombies for two seconds. Leave at most four seconds between kills. Press **9** to spend match credits at the shop.

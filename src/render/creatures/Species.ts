@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { cosmetic, type Look } from '../../core/Career';
 import type { ArtisanOutfit } from '../../core/ArtisanLook';
 import { artisanHelm } from './ArtisanArmor';
+import { ashen, ashFur, circlet } from './Dawnwoken';
 import { GeoAcc } from '../../world/Geo';
 import { loft, ring, plate, tri, transformSince, LOD, type V3 } from './Sculpt';
 import { cloth } from './Culture';
@@ -206,6 +207,10 @@ export function dyeUniform(g: THREE.BufferGeometry, style?: string) {
 
 function headwear(head: THREE.BufferGeometry, style?: string) {
   if (!style || style === 'standard') return head;
+  if(style==='dawnwoken')return once('head:dawnwoken',a=>{
+    sculptHead(a,BODY.id,ashFur,both,false,true);
+    circlet(a,BODY.id==='owl'?.301:BODY.id==='otter'?.258:BODY.id==='badger'?.261:.277);
+  });
   return once('hat:' + style, (a) => {
     a.pos = Array.from(head.attributes.position.array);
     a.nor = Array.from(head.attributes.normal.array);
@@ -234,9 +239,10 @@ export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId =
   try {
     return withCharacter(id, def?.look ?? null, () => {
       const lengths = def && 'sweep' in def.tail ? tailLengths(def.tail.sweep) : [];
+      const coat=look?.helmet==='dawnwoken'?ashen:(g:THREE.BufferGeometry)=>g;
       const body = {
         torso:f(withPack(look?.pack??'standard',()=>foxTorso(faction,look))),
-        upperArm:f(foxUpperArm()),foreArm:f(foxForeArm(look?.gloves)),thigh:f(foxThigh(look?.leggings)),
+        upperArm:coat(f(foxUpperArm())),foreArm:f(foxForeArm(look?.gloves)),thigh:f(foxThigh(look?.leggings)),
         shin:foxShin(look?.boots),boot:foxBoot(look?.boots),gun:leaderCarbine(),
         cape:foxCapes(look?.cape).map(f), capeDrop:capeDrop(id,def?.look.capeLen??1),
       };
@@ -246,12 +252,12 @@ export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId =
       const mount = cloak ? { capePos: CLOAK_POS, capeJoint: CLOAK_JOINT, capeRoll: 0 }
         : id === 'fox' ? { capePos: CAPE_POS, capeJoint: LEADER_JOINT, capeRoll: -.06 }
         : { capePos: sideMount, capeJoint: CAPE_JOINT, capeRoll: .06 };
-      if (!def) return { ...body, ...mount, head: headwear(foxHead(), look?.helmet), ears: [foxEar(1), foxEar(-1)], lids: foxLids(), tail: [foxTail(0), foxTail(1), foxTail(2)], earPos: EAR_POS, earRest: [0, 0, 0] as V3, earScale: [1.18, 1.01, 1.15] as V3, eyeY: EYE_Y, eyeHeight: eyePivot('fox').h * 1.3, tailLen: TAIL_LEN, tailBias: [0, 0, 0] as V3, headY: 0.521, width: 1.035, headScale: 1.31 };
+      if (!def) return { ...body, ...mount, head: headwear(foxHead(), look?.helmet), ears: [foxEar(1), foxEar(-1)].map(coat), lids: coat(foxLids()), tail: [foxTail(0), foxTail(1), foxTail(2)].map(coat), earPos: EAR_POS, earRest: [0, 0, 0] as V3, earScale: [1.18, 1.01, 1.15] as V3, eyeY: EYE_Y, eyeHeight: eyePivot('fox').h * 1.3, tailLen: TAIL_LEN, tailBias: [0, 0, 0] as V3, headY: 0.521, width: 1.035, headScale: 1.31 };
       return {
         ...body, ...mount,
-        head: headwear(buildHead(def), look?.helmet), lids: buildLids(def),
-        ears: def.ears ? [buildEar(def, 1), buildEar(def, -1)] : [],
-        tail: Array.from({length:lengths.length+1},(_,i)=>buildTail(def,i)),
+        head: headwear(buildHead(def), look?.helmet), lids: coat(buildLids(def)),
+        ears: def.ears ? [coat(buildEar(def, 1)), coat(buildEar(def, -1))] : [],
+        tail: Array.from({length:lengths.length+1},(_,i)=>coat(buildTail(def,i))),
         earPos: def.ears?.pos ?? ([0, 0, 0] as V3), earRest: def.ears?.rest ?? ([0, 0, 0] as V3), earScale: def.ears?.scale ?? ([1, 1, 1] as V3),
         eyeY: def.eye.y, eyeHeight: def.eye.h * 1.3, tailLen: lengths, tailBias: 'sweep' in def.tail ? def.tail.bias : ([0, 0, 0] as V3), headY: def.headY, width: def.width, headScale: def.headScale,
       };
