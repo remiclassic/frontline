@@ -79,8 +79,9 @@ export function windmill(f:Frame,a:GeoAcc,yaw:number) {
   f.box(0,8.411,3.16,.578,.508,.259,brass,false);
 }
 
-export function villageHouse(f:Frame,a:GeoAcc,yaw:number,w:number,d:number,h:number,rise:number,roof:number,shop:number) {
+export function villageHouse(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:number,w:number,d:number,h:number,rise:number,roof:number,shop:number,dw:number,doorH:number) {
   const z=-d/2, hw=w/2, eave=z-.483;
+  const post=dw/2+.236, lift=doorH-2.2;
   const b=(x:number,y:number,v:number,ww:number,hh:number,dd:number,c:number|THREE.Color)=>f.box(x,y,v,ww,hh,dd,c,false);
   const node=(x:number,y:number,z:number)=>local(f,x,y,z);
   const tone=shop===1?0x427565:shop===2?0xb86032:shop===3?0x8e2d29:dark;
@@ -108,7 +109,7 @@ export function villageHouse(f:Frame,a:GeoAcc,yaw:number,w:number,d:number,h:num
   }
   for (const t of signs) {
     b(t*(hw-.063),.413,z-.097,.241,h-.403,.233,dark);
-    b(t*1.007,.247,z-.104,.192,h-.214,.177,oak);
+    b(t*post,.06,z-.104,.192,h-.06,.177,oak);
     b(t*(hw+.061),h-.273,0,.14,.249,d+.16,dark);
     // Tie side posts into the upper sill, clear of the central glass opening.
     const side=t*(hw+.065);
@@ -136,39 +137,42 @@ export function villageHouse(f:Frame,a:GeoAcc,yaw:number,w:number,d:number,h:num
     }
     // A small garden trough or stacked split logs beside the threshold.
     if (t<0 || !shop) {
-      b(t*hw*.618,-.071,z-.271,1.274,.418,.56,oak);
+      f.groundedBox(t*hw*.618,-.071,z-.271,1.274,.418,.56,oak,false);
       for(let j=0;j<5;j++) {
         const u=t*hw*.618+(j-2)*.228;
         a.prim(UNIT.ico,...node(u,.35,z-.301),.422,.422+.324*hash2(shop,j,32),.49,[0x69883f,0x839543,0x4e692f][j%3]);
         if(j%2===0)a.prim(UNIT.ico,...node(u,.648,z-.396),.159,.167,.145,j===2?0xffefbb:0xd4562f);
       }
-    } else for(let i=0;i<6;i++) {
-      const u=hw*.621+(i%3-1)*.269, y=.166+Math.floor(i/3)*.265;
-      a.prim(UNIT.cyl6,...node(u,y,z-.401),.309,.721,.297,0x714933,Math.PI/2,yaw);
-      a.prim(UNIT.cyl6,...node(u,y,z-.768),.233,.021,.239,0xc28c54,Math.PI/2,yaw);
+    } else {
+      f.groundedBox(hw*.621,-.1,z-.445,.904,.17,.684,dark,false);
+      for(let i=0;i<6;i++) {
+        const u=hw*.621+(i%3-1)*.269, y=.21+Math.floor(i/3)*.265;
+        a.prim(UNIT.cyl6,...node(u,y,z-.401),.309,.721,.297,0x714933,Math.PI/2,yaw);
+        a.prim(UNIT.cyl6,...node(u,y,z-.768),.233,.021,.239,0xc28c54,Math.PI/2,yaw);
+      }
     }
   }
-  b(0,2.241,z-.095,2.18,.215,.315,dark);
+  b(0,doorH+.041,z-.095,dw+.68,.215,.315,dark);
   if(!shop) {
-    f.prism(0,2.46,z-.409,2.43,.573,1.293,roof);
+    f.prism(0,doorH+.26,z-.409,dw+.93,.573,1.293,roof);
     return;
   }
   // The trade sign and worktop are clear of the door's outward swing.
   const x=hw*.622;
-  b(x,2.73,z-.51,.113,.128,1.36,dark);
-  b(x,2.126,z-1.011,.133,.613,.834,tone);
-  b(x,2.111,z-1.011,.167,.091,.966,brass);
-  b(x,2.511,z-1.011,.18,.078,.977,brass);
-  b(x,2.267,z-1.011,.181,.142,.321,0xffd592);
+  b(x,2.73+lift,z-.51,.113,.128,1.36,dark);
+  b(x,2.126+lift,z-1.011,.133,.613,.834,tone);
+  b(x,2.111+lift,z-1.011,.167,.091,.966,brass);
+  b(x,2.511+lift,z-1.011,.18,.078,.977,brass);
+  b(x,2.267+lift,z-1.011,.181,.142,.321,0xffd592);
   for(let i=-4;i<=4;i++) {
     const u=i*.449, tint=i%2?tone:0xf5d199;
-    a.box(...node(u,2.683,z-1.004),.452,.079,2.017,tint,-.165,yaw);
-    b(u,2.361,z-1.987,.45,.21,.062,tint);
-    tri(a,node(u-.22,2.385,z-2.023),node(u+.22,2.385,z-2.023),node(u,2.224,z-2.019),tint);
+    a.box(...node(u,2.683+lift,z-1.004),.449,.079,2.017,tint,-.165,yaw);
+    b(u,2.361+lift,z-1.987,.449,.21,.062,tint);
+    tri(a,node(u-.22,2.385+lift,z-2.023),node(u+.22,2.385+lift,z-2.023),node(u,2.224+lift,z-2.019),tint);
   }
   for(const t of signs) {
-    b(t*1.994,2.143,z-.124,.136,.679,.156,oak);
-    b(t*1.994,2.488,z-1,.112,.117,2.074,oak);
+    b(t*1.994,2.143+lift,z-.124,.136,.679,.156,oak);
+    b(t*1.994,2.488+lift,z-1,.112,.117,2.074,oak);
   }
   // Bakers, cloth traders and the forge use the same interior table footprint.
   const y=.804, u=-w*.22, v=d/2-.958;

@@ -12,11 +12,34 @@ describe('changing battlefield', () => {
     expect(d.open).toBe(true);
     expect(w.col.all.length).toBe(n - 1);
     const p = m.player; m.spawn(p, 'hq');
-    p.pos.x = d.x; p.pos.z = d.z;
+    p.pos.set(d.x, d.y, d.z);
     expect(m.toggleDoor(d, null)).toBe(false);
     p.pos.x += 30;
     expect(m.toggleDoor(d, null)).toBe(true);
     expect(w.col.all.length).toBe(n);
+    cleanup(w, m);
+  });
+
+  test('a wide angled door stays open at either jamb and closes once the doorway is clear', () => {
+    const w = world('iron'); seed(2);
+    const m = match(w, {}, { training: true });
+    const d = m.dyn.doors.find(q => q.w === 2.2 && Math.abs(Math.sin(2 * q.yaw)) > 0.5)!;
+    const p = m.player; m.spawn(p, 'hq');
+    const c = Math.cos(d.yaw), s = Math.sin(d.yaw);
+    m.dyn.setDoor(m.col, d, true);
+    for (const sign of [-1, 1]) {
+      const u = sign * (d.w / 2 - 0.42), v = sign * 0.44;
+      p.pos.set(d.x + c * u + s * v, d.y, d.z - s * u + c * v);
+      const before = p.pos.clone();
+      expect(m.toggleDoor(d, null)).toBe(false);
+      expect(d.col).toBeNull();
+      expect(p.pos).toEqual(before);
+    }
+    p.pos.set(d.x + s * 0.5, d.y, d.z + c * 0.5);
+    expect(m.toggleDoor(d, null)).toBe(true);
+    m.dyn.setDoor(m.col, d, true);
+    p.pos.set(d.x, d.y + d.h + 0.1, d.z);
+    expect(m.toggleDoor(d, null)).toBe(true);
     cleanup(w, m);
   });
 

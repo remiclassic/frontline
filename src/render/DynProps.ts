@@ -219,6 +219,7 @@ export class DynProps {
     if (dyn.doors.length) {
       painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
       this.doors = new THREE.InstancedMesh(doorPanel(),painted,dyn.doors.length);
+      this.doors.name = 'Doors';
       this.doors.castShadow=this.doors.receiveShadow=true;
       this.group.add(this.doors);
     }
@@ -522,7 +523,9 @@ export class DynProps {
       this.doorSwing[d.id] = d.swing;
       const hx = d.x - Math.cos(d.yaw) * d.w / 2, hz = d.z + Math.sin(d.yaw) * d.w / 2;
       const a = d.yaw + d.swing * 1.45;
-      this.set(mesh, d.id, hx + Math.cos(a) * d.w / 2, d.y + d.h / 2, hz - Math.sin(a) * d.w / 2, d.w - 0.06, d.h - 0.04, 0.07, a, 0xffffff);
+      // Clear the finished floor (7 cm) and the projecting frame on every swing.
+      const bottom = 0.085, top = d.h - 0.03;
+      this.set(mesh, d.id, hx + Math.cos(a) * d.w / 2, d.y + (bottom + top) / 2, hz - Math.sin(a) * d.w / 2, d.w - 0.06, top - bottom, 0.07, a, 0xffffff);
       dirty = true;
     }
     if (dirty) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }

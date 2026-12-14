@@ -186,6 +186,42 @@ export class Terrain {
     }
   }
 
+  /** A vertex contributes to six triangles. Test their combined footprint
+   * against the building in both grid and local axes, including rotated corners. */
+  private footprint(x:number, z:number, w:number, d:number, yaw:number, stride:number, visit:(k:number)=>void) {
+    const c=Math.cos(yaw), s=Math.sin(yaw), step=G*stride;
+    const ex=(Math.abs(c)*w+Math.abs(s)*d)/2, ez=(Math.abs(s)*w+Math.abs(c)*d)/2;
+    const i0=Math.max(0,Math.floor((x-ex+this.half)/step));
+    const j0=Math.max(0,Math.floor((z-ez+this.half)/step));
+    const i1=Math.min((this.N-1)/stride,Math.ceil((x+ex+this.half)/step));
+    const j1=Math.min((this.N-1)/stride,Math.ceil((z+ez+this.half)/step));
+    const axis=Math.max(Math.abs(c),Math.abs(s));
+    const u=w/2+step*Math.max(axis,Math.abs(c+s)), v=d/2+step*Math.max(axis,Math.abs(c-s));
+    const diagonal=(Math.abs(c-s)*w+Math.abs(c+s)*d)/2+step;
+    for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++) {
+      const dx=i*step-this.half-x, dz=j*step-this.half-z;
+      if(Math.abs(dx*c-dz*s)<=u && Math.abs(dx*s+dz*c)<=v && Math.abs(dx+dz)<=diagonal)
+        visit((j*this.N+i)*stride);
+    }
+  }
+
+  /** Cut the high side only. Preserve the downhill terrain, so foundations
+   * and steps meet the original slope without filling valleys or waterways. */
+  gradeBuilding(x:number,z:number,w:number,d:number,yaw:number,y:number) {
+    this.footprint(x,z,w,d,yaw,1,k=>{ if(this.heights[k]>y)this.heights[k]=y; });
+  }
+
+  /** Bury a support below all terrain triangles it can touch, including
+   * those in the reduced-detail mesh used at a distance. */
+  footing(x:number,z:number,w:number,d:number,yaw:number) {
+    let bottom=this.heightAt(x,z);
+    const sample=(k:number)=>{ bottom=Math.min(bottom,this.heights[k]); };
+    this.footprint(x,z,w,d,yaw,1,sample);
+    if(this.half>400)this.footprint(x,z,w,d,yaw,2,sample);
+    if(this.half>700)this.footprint(x,z,w,d,yaw,4,sample);
+    return bottom-.15;
+  }
+
   /** Exact height of the rendered triangle surface. */
   heightAt(x: number, z: number): number {
     let fx = (x + this.half) / G, fz = (z + this.half) / G;

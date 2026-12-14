@@ -24,7 +24,7 @@ import { EventBus } from '../core/Events';
 import { clamp, rand, pick, damp } from '../core/math';
 import { infantryPace, STRUCTS, STRUCT_IDS, BUILD, WARD, type StructKind, SQUAD_NAMES, MAX_SQUADS, MAX_SQUAD_SIZE, type SquadKind, MEDICAL, SQUAD_TEMPLATES, squadAround, STAMINA, SUPPRESS, SPOT_LIFE, CLASSES, SOLDIER_NAMES, RESPAWN_TIME, DOWN_TIME, RADIO, RADIO2, DIFFICULTY, visibility, RALLY_USES, RALLY_COOLDOWN, FOB_COST, FOB_HP, FOB_MAX_SUPPLY, FOB_SPAWN_COST, FOB_MAX, type ClassId, type BattleConfig, setFactions, TEAMS } from '../config';
 import { Terrain } from '../world/Terrain';
-import { ColliderWorld, rayBox, raySphere, MAT_SAND, MAT_STONE, MAT_WOOD, type Collider, type RayHit } from '../world/Colliders';
+import { ColliderWorld, rayBox, raySphere, resolveCircleBox, MAT_SAND, MAT_STONE, MAT_WOOD, type Collider, type RayHit } from '../world/Colliders';
 import { NavGrid } from '../world/NavGrid';
 import { MAP, HQ, OBJ_DEFS, MAP_HALF, WATER_Y, type ObjectiveDef, SIDES_SWAPPED, sideSign } from '../world/Layout';
 import type { VehicleSpawn } from '../world/WorldBuilder';
@@ -1657,7 +1657,15 @@ export class Match {
   /** Open or close a door. A door will not close on somebody standing in the doorway. */
   toggleDoor(d: Door, by: Soldier | null): boolean {
     if (d.broken) return false;
-    if (d.open) for (const s of this.soldiers) if (s.state !== 'dead' && !s.vehicle && Math.hypot(s.pos.x - d.x, s.pos.z - d.z) < 0.75) return false;
+    if (d.open) {
+      // Test the full closed collider, including the ends of a wide doorway.
+      const closed = { x: d.x, z: d.z, hx: d.w / 2, hz: 0.07, c: Math.cos(d.yaw), s: Math.sin(d.yaw), y0: d.y, y1: d.y + d.h };
+      for (const s of this.soldiers) {
+        if (s.state === 'dead' || s.vehicle || s.pos.y >= closed.y1 || s.pos.y + s.bodyHeight <= closed.y0) continue;
+        _p.x = s.pos.x; _p.z = s.pos.z;
+        if (resolveCircleBox(_p, 0.4, closed)) return false;
+      }
+    }
     this.dyn.setDoor(this.col, d, !d.open);
     d.autoT = 0;
     this.ev.emit('door', { d, by });

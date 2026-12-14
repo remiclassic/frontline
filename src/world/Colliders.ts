@@ -183,7 +183,8 @@ export class ColliderWorld {
         if (dx * dx + dz * dz < c.r * c.r) best = c.y1;
       } else {
         const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
-        if (Math.abs(lx) <= c.hx && Math.abs(lz) <= c.hz) best = c.y1;
+        // A rotated shared edge can round just outside both adjoining slabs.
+        if (Math.abs(lx) <= c.hx + 1e-7 && Math.abs(lz) <= c.hz + 1e-7) best = c.y1;
       }
     }
     return best;

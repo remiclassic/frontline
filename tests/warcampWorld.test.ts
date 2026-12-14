@@ -6,10 +6,29 @@ import { Settings } from '../src/core/Settings';
 import { DEFAULT_LOOK } from '../src/core/Career';
 import { MAPS } from '../src/world/maps';
 import { CAMP_MAP } from '../src/warcamp/Settlement';
+import { buildGuilds } from '../src/warcamp/GuildWorks';
 import { PLACES, site } from '../src/warcamp/Places';
 import { Walker } from '../src/warcamp/Walker';
 
 const camp=()=>world('warcamp',CAMP_MAP);
+
+test('the Motor Pool and upgraded training arch meet their roofs without daylight gaps',()=>{
+  const {builder,terrain}=camp();
+  // Probe the actual triangles. Decorative upgrades have no colliders.
+  const wall=new THREE.Raycaster(new THREE.Vector3(38,4+5.12,16),new THREE.Vector3(0,0,1),0,3);
+  const masonry=builder.scenery.children.filter(o=>o instanceof THREE.Mesh && o.geometry.userData.ranges);
+  expect.soft(wall.intersectObjects(masonry,false).length).toBeGreaterThan(0);
+  const p=site('training');
+  for(const training of [1,2]){
+    const arch=new THREE.Mesh(buildGuilds({training},terrain).build());
+    for(const height of [4.31,4.77]){
+      const beam=new THREE.Raycaster(new THREE.Vector3(p.x+3.35,4+height,p.z),new THREE.Vector3(0,0,-1),0,2);
+      expect.soft(beam.intersectObject(arch).length,`tier ${training} at ${height}`).toBeGreaterThan(0);
+    }
+    arch.geometry.dispose();
+    arch.material.dispose();
+  }
+});
 
 test('the headquarters stays separate from battles and leaves both practice areas clear',()=>{
   const {terrain,builder,col}=camp();

@@ -327,8 +327,10 @@ function infirmary(a:GeoAcc,clinic:boolean,master:boolean,c:number){
 
 function trainingArch(a:GeoAcc,master:boolean,c:number){
   const z=-1,y=master?6.16:4.82;
-  a.box(0,4.558,z,9.58,.37,.96,dark);
-  if(master)gallery(a,0,z,4.68,y,8.68,1.18,oak);
+  // Seat the beam on the permanent lintel at 4.283 and into the roof or upper floor.
+  const bottom=4.26, galleryBase=4.68, top=(master?galleryBase:y)+.02;
+  a.box(0,(bottom+top)/2,z,9.58,top-bottom,.96,dark);
+  if(master)gallery(a,0,z,galleryBase,y,8.68,1.18,oak);
   gable(a,0,z,y,10.55,2.53,1.905,c);
   if(master){
     for(const s of sides){

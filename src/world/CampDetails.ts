@@ -196,7 +196,7 @@ function dressedInterior(f:Frame,a:GeoAcc,command:boolean,medic:boolean,cloth:nu
 
 
 /** A tied-open pavilion. All extents are local, with the entrance towards +Z. */
-export function campDetails(f:Frame,a:GeoAcc,yaw:number,role:'command'|'medic'|undefined,canvas:number,cloth:number) {
+export function campDetails(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:number,role:'command'|'medic'|undefined,canvas:number,cloth:number) {
   const command=role==='command', medic=role==='medic';
   const {trim,timber}=palette(cloth);
   const binding=medic?0x205440:role?cloth:shade(canvas,.51);
@@ -249,7 +249,7 @@ export function campDetails(f:Frame,a:GeoAcc,yaw:number,role:'command'|'medic'|u
       f.beam(sign*span,eave-.03,0,apex-.086,z,.112,timber);
       f.beam(sign*wall,eave-.66,sign*(wall-.64),eave-.027,z,.095,oak);
       f.beam(sign*span,eave,sign*(span+.441),.181,z,.027,0xe9c47a);
-      b(sign*(span+.441),-.11,z,.089,.495,.089,timber);
+      f.groundedBox(sign*(span+.441),-.11,z,.089,.495,.089,timber,false);
       b(sign*(span+.441),.261,z,.106,.08,.107,trim);
     }
     // Double seam with a bordered ribbon over the front edge.

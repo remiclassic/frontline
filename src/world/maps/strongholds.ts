@@ -48,7 +48,7 @@ function kingsfall(base: MapDef): MapDef {
         for (let j = 0; j < depth; j++) {
           props.push({ k: 'rampart', x: gx + 4.1 + j * 6, z: corner });
         }
-        props.push({ k: 'bastion', x: gx + 5.1 + depth * 6, z: corner, yaw: -side * east });
+        props.push({ k: 'bastion', x: gx + 5.1 + depth * 6, z: corner, yaw: -east });
       }
       props.push({ k: 'crates', x: x - 13, z: z + side * 11 });
     }
@@ -94,7 +94,7 @@ function ashwick(base: MapDef): MapDef {
   // Bridge construction already supplies paired towers, checkpoints and a working mill.
   // Hand-place the riverfront so the urban generator cannot build over the ford.
   const props: Prop[] = [
-    { k: 'chapel', x: -31, z: 102, yaw: east },
+    { k: 'chapel', x: -31, z: 112, yaw: east },
     { k: 'arch', x: 67, z: -121, yaw: Math.PI },
     { k: 'fountain', x: 44, z: -100 },
     { k: 'crane', x: 21, z: 91, yaw: -east },

@@ -215,7 +215,8 @@ export const EMERALD_JUNGLE: MapDef = {
     { k: 'tower', x: -100, z: 20 }, { k: 'tower', x: 110, z: 20, yaw: 0.8 }, { k: 'tower', x: 120, z: 170 },
     { k: 'wreck', x: -40, z: 30, yaw: 1.2 }, { k: 'wreck', x: 180, z: -40, yaw: 0.6 }, { k: 'wreck', x: -150, z: -40, yaw: 1.8 },
     { k: 'ruin', x: -30, z: -192, w: 6, d: 5, yaw: 0.4 }, { k: 'ruin', x: -110, z: -100, w: 5.5, d: 5, yaw: 1.4 },
-    { k: 'tent', x: 108, z: 100, yaw: 0.4 }, { k: 'tent', x: 176, z: 166, yaw: 1.9 }, { k: 'tent', x: -230, z: 10, yaw: 0.3 },
+    // Keep the tent's graded floor clear of the Research Station lookout.
+    { k: 'tent', x: 105, z: 100, yaw: 0.4 }, { k: 'tent', x: 176, z: 166, yaw: 1.9 }, { k: 'tent', x: -230, z: 10, yaw: 0.3 },
     { k: 'checkpoint', x: -231, z: 18, yaw: 1.05 }, { k: 'checkpoint', x: 237, z: -36, yaw: 0.61 },
     { k: 'sandbags', x: -20, z: 10, x2: -10, z2: 0 }, { k: 'sandbags', x: 70, z: 40, x2: 80, z2: 30 }, { k: 'sandbags', x: -60, z: -110, x2: -50, z2: -104 },
     { k: 'crates', x: 150, z: -100, s: 4 }, { k: 'barrels', x: -170, z: 30, s: 3 }, { k: 'crates', x: 20, z: 60, s: 3 },

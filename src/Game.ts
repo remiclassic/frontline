@@ -343,10 +343,11 @@ export class Game {
     this.nav.clear();
     yield [0.1, 'shaping the ground'];
     this.terrain.generate();
-    this.terrain.buildMeshes(scene);
     yield [0.3, 'building towns, cover and vegetation'];
     this.world = new WorldBuilder(scene, this.terrain, this.col, this.nav, def.terrain.seed * 7 + 1260);
     this.world.build();
+    // Houses cut uphill ground out of their interiors before the mesh is baked.
+    this.terrain.buildMeshes(scene);
     const lamps=[...this.world.pendants, ...findLamps(this.world.scenery)];
     if (id !== CAMP_MAP.id) HQ.forEach((base,team)=>{
       const x=base.x-13*sideSign(team), z=base.z+.6;

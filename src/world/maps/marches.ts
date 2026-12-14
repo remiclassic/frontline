@@ -123,7 +123,7 @@ const greywatch = (alpine: MapDef): MapDef => ({
     { k: 'wreck', x: -91, z: 37, yaw: .64 }, { k: 'wreck', x: 79, z: 61, yaw: -.64 },
     { k: 'wall', x: -45, z: 42, x2: -25, z2: 56 }, { k: 'wall', x: 59, z: 48, x2: 71, z2: 55 },
     { k: 'sandbags', x: 158, z: -3, x2: 149, z2: 6 }, { k: 'tent', x: -14, z: 64 },
-    ...rocks([-22,-9],[24,-13],[122,7],[-137,-57],[-191,-7],[-122,20],[204,61],[-42,109],[16,64]),
+    ...rocks([-22,-9],[24,-13],[122,7],[-137,-57],[-191,-7],[-116,17],[204,61],[-42,109],[16,64]),
   ],
   vegetation: { ...alpine.vegetation, forest: .565, bushes: 410, rocks: 105, grass: 3500 },
   vehicles: ['rover','rover','truck','apc','atv','medic'],

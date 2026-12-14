@@ -246,7 +246,7 @@ function fortress(base:MapDef,id:string,name:string,description:string,points:nu
       const edge=z+side*(count*6+13.2);
       if (i===3 || id==='frostwatch') {
         for(let j=0;j<5;j++) props.push({k:'rampart',x:gx+4.3+j*6,z:edge});
-        props.push({k:'bastion',x:gx+35.7,z:edge,yaw:-side*yaw});
+        props.push({k:'bastion',x:gx+35.7,z:edge,yaw:-yaw});
       }
       props.push({k:'crates',x:x-8,z:z+side*12,s:3});
     }

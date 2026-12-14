@@ -55,6 +55,7 @@ export class WorldBuilder {
   readonly districts:THREE.BufferGeometry[]=[];
   private inst: Record<string, number[]> = { grass: [] };
   private paths: PathBed[] = [];
+  private scatterFree: [number, number, number, number, number][] = []; // x, z, half extents, yaw
   /** second random stream for decoration only, so adding detail never moves gameplay objects */
   private drng: () => number;
   private group = new THREE.Group();
@@ -113,7 +114,7 @@ export class WorldBuilder {
     const w = (lx: number, lz: number): [number, number] => [x + lx * c + lz * s, z - lx * s + lz * c];
     const by = (wx: number, wz: number) => (follow ? this.h(wx, wz) : y0);
     return {
-      y0, w,
+      y0, w, yaw,
       hang: (lx:number,ly:number,lz:number,drop:number)=>{
         const [x,z]=w(lx,lz);
         this.pendants.push({x,y:y0+ly-drop,z,drop,yaw});
@@ -131,6 +132,12 @@ export class WorldBuilder {
         const [wx, wz] = w(lx, lz);
         this.box(wx, by(wx, wz) + ly, wz, sx, sy, sz, yaw + dyaw, color, collide, mat);
       },
+      // Only extend the bottom. Tops still meet their floors, walls and beams.
+      groundedBox: (lx: number, ly: number, lz: number, sx: number, sy: number, sz: number, color: number | THREE.Color, collide = true, mat = MAT_STONE, dyaw = 0) => {
+        const [wx, wz] = w(lx, lz), base = by(wx, wz) + ly;
+        const floor = Math.min(base, this.terrain.footing(wx, wz, sx, sz, yaw + dyaw));
+        this.box(wx, floor, wz, sx, sy + base - floor, sz, yaw + dyaw, color, collide, mat);
+      },
       prism: (lx: number, ly: number, lz: number, sx: number, sy: number, sz: number, color: number, dyaw = 0) => {
         const [wx, wz] = w(lx, lz);
         this.acc(wx, wz).prim(UNIT.prism, wx, by(wx, wz) + ly + sy / 2, wz, sx, sy, sz, color, 0, yaw + dyaw, 0);
@@ -144,6 +151,21 @@ export class WorldBuilder {
 
   // ---------------------------------------------------------------- structures
 
+  /** Extend the landing until the ground is within one character step.
+   * Sample ahead by a character radius, where the next riser first blocks movement. */
+  private entrySteps(f: ReturnType<WorldBuilder['frame']>, edge: number, side: number, width: number) {
+    const run = 0.52, rise = 0.34;
+    let i = 0;
+    for (; i < 24; i++) {
+      const top = 0.06 - rise * i, start = edge + run * i;
+      if (this.h(...f.w(0, side * (start + 0.42))) >= f.y0 + top - 0.4) break;
+      f.groundedBox(0, top - rise - 0.25, side * (start + run / 2), width, 0.25, run, i % 2 ? 0x79756b : 0x928779);
+    }
+    // Keep the landing and a short approach beyond the last tread clear.
+    const half = run * i / 2;
+    this.scatterFree.push([...f.w(0, side * (edge + half)), width / 2, half + 1, f.yaw]);
+  }
+
   house(x: number, z: number, w: number, d: number, yaw: number, o: HouseOpts = {}) {
     const f = this.frame(x, z, yaw);
     const h = o.h ?? 3, t = 0.35, ruin = !!o.ruin, mat = o.mat ?? MAT_STONE;
@@ -151,28 +173,20 @@ export class WorldBuilder {
     const dw = o.dw ?? 1.5, doorH = o.doorH ?? 2.2, windows = o.windows ?? true;
     const wh = () => (ruin ? h * this.r(0.4, 0.95) : h);
     const workshop=mat===MAT_METAL && dw>2.2 && !ruin;
-    let foundation=0.8;
+    // Cut only the high side, then carry the full floor and the porch down
+    // to the low side. Their top faces meet edge to edge at the threshold.
+    this.terrain.gradeBuilding(x, z, w + 0.4, d + 0.4, yaw, f.y0);
+    if (!ruin) this.terrain.gradeBuilding(...f.w(0, -d / 2 - 0.55), dw + 0.7, 0.7, yaw, f.y0);
+    f.groundedBox(0, -0.8, 0, w + 0.4, 0.86, d + 0.4, 0x77726a);
+    f.box(0, 0.02, 0, w - 0.2, 0.05, d - 0.2, 0x6f6458, false);
+    if (!ruin) f.groundedBox(0, -0.3, -d / 2 - 0.55, dw + 0.7, 0.36, 0.7, 0x8a857a);
+    this.entrySteps(f, d / 2 + (ruin ? 0.2 : 0.9), -1, dw);
     if(workshop){
-      for(const side of [-1,1])for(const u of [-w/2,0,w/2]){
-        foundation=Math.max(foundation,f.y0-this.h(...f.w(u,side*d/2))+0.35);
+      for(const side of [-1,1]){
         f.box(side*4.6,2.62,-1.48,0.245,0.43,0.37,LAMP_GLASS,false);
         f.box(side*4.6,2.5,-1.43,0.52,0.1,0.52,WOOD_D,false);
       }
-      // A downhill loading bay needs actual treads. A visual slab alone can
-      // leave arriving soldiers walking below the floor through a new opening.
-      for(const side of [-1,1]){
-        const clear=side===1?Math.min(w*0.55,3.6):dw;
-        for(let i=1;i<=12;i++){
-          const z=side*(d/2+0.2+0.52*(i-0.5)), top=0.06-i*0.37;
-          const grade=this.h(...f.w(0,z+side*0.66))-f.y0;
-          if(grade>=top)break;
-          const foot=grade-0.36;
-          f.box(0,foot,z,clear,top-foot,0.52,i%2?0x79756b:0x928779,true,MAT_STONE);
-        }
-      }
     }
-    f.box(0, -foundation, 0, w + 0.4, foundation+0.06, d + 0.4, 0x77726a, workshop);
-    f.box(0, 0.02, 0, w - 0.2, 0.05, d - 0.2, 0x6f6458, false);
     let rear;
     const rearHeight = wh();
     if (!ruin && w >= 5 && !o.gallery && (h <= 6 || mat === MAT_METAL)) {
@@ -182,6 +196,7 @@ export class WorldBuilder {
       if (h>bh) f.box(0,bh,z0,w,h-bh,t,wall,true,mat);
       const [bx,bz]=f.w(0,z0);
       rear=this.dyn.section(this.col,'house',bx,f.y0,bz,yaw,bay,bh,t,wall,mat);
+      this.entrySteps(f, d / 2 + 0.2, 1, bay);
     } else f.box(0, 0, d / 2 - t / 2, w, rearHeight, t, wall, true, mat);
     if (ruin) {
       for (let i = 0; i < 11; i++) {
@@ -239,8 +254,10 @@ export class WorldBuilder {
       }
     }
     this.nav.blockRect(x, z, w / 2, d / 2, yaw);
+    this.scatterFree.push([x, z, w / 2, d / 2, yaw]);
     this.dressHouse(f, w, d, h, t, wall, roof, { ruin, windows, dw, doorH, bay:rear?.w??0, metal: mat === MAT_METAL, rh },overhang);
-    if(home)villageHouse(f,this.acc(x,z),yaw,w,d,h,rh,roof,local>.472?Math.floor(local*19)%3+1:0);
+    if(home)villageHouse(f,this.acc(x,z),yaw,w,d,h,rh,roof,local>.472?Math.floor(local*19)%3+1:0,dw,doorH);
+    return f;
   }
 
   /** Architectural detail for a building shell: trim, frames, roof furniture, facade windows, furniture. Decoration never blocks movement except furniture against the back wall. */
@@ -292,24 +309,32 @@ export class WorldBuilder {
       // rubble spilling from the broken walls and a scorched floor
       for (let i = 0; i < 9; i++) {
         const a = this.dr(0, 6.28), rad = this.dr(0.6, 1) * Math.max(hw, hd) + this.dr(0, 1.6), s = this.dr(0.25, 0.7);
-        f.box(Math.cos(a) * rad, -0.05, Math.sin(a) * rad, s * 1.3, s * 0.6, s, tone(wall, this.dr(0.7, 1)), false, MAT_STONE, this.dr(0, 3));
+        const u = Math.cos(a) * rad, v = Math.sin(a) * rad;
+        const base = Math.abs(u) <= hw && Math.abs(v) <= hd ? 0.06 : this.h(...f.w(u,v)) - f.y0;
+        f.box(u, base - 0.05, v, s * 1.3, s * 0.6, s, tone(wall, this.dr(0.7, 1)), false, MAT_STONE, this.dr(0, 3));
       }
       f.box(this.dr(-1, 1), 0.07, this.dr(-1, 1), w * 0.55, 0.02, d * 0.5, 0x2e2a26, false);
       return;
     }
     // base course and corner posts
-    const seg = (w - o.dw) / 2;
-    for (const sx of [-1, 1]) f.box(sx * (o.dw / 2 + seg / 2), 0, -hd - 0.04, seg + 0.1, 0.42, 0.1, 0x6e6a62, false);
-    if(o.bay) for(const side of [-1,1]) f.box(side*(w+o.bay)/4,0,hd+0.04,(w-o.bay)/2,0.42,0.1,0x6e6a62,false);
-    else f.box(0, 0, hd + 0.04, w + 0.1, 0.42, 0.1, 0x6e6a62, false);
-    for (const sx of [-1, 1]) f.box(sx * (hw + 0.04), 0, 0, 0.1, 0.42, d + 0.18, 0x6e6a62, false);
+    const jamb = o.dw / 2 + 0.14, corner = hw + 0.09;
+    for (const sx of [-1, 1]) {
+      f.box(sx * (jamb + corner) / 2, 0, -hd - 0.04, corner - jamb, 0.42, 0.1, 0x6e6a62, false);
+      f.box(sx * (hw + 0.04), 0, 0, 0.1, 0.42, d - 0.02, 0x6e6a62, false);
+      if (o.bay) f.box(sx * (corner + o.bay / 2) / 2, 0, hd + 0.04, corner - o.bay / 2, 0.42, 0.1, 0x6e6a62, false);
+    }
+    if (!o.bay) f.box(0, 0, hd + 0.04, 2 * corner, 0.42, 0.1, 0x6e6a62, false);
     if (!o.metal) for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * (hw - 0.14), 0.42, sz * (hd - 0.14), 0.38, h - 0.42, 0.38, trim, false);
-    // door surround, step and lamp
-    const dz = -hd + t / 2;
-    for (const sx of [-1, 1]) f.box(sx * (o.dw / 2 + 0.07), 0, dz - 0.06, 0.14, Math.min(o.doorH, h) + 0.1, t + 0.08, frame, false);
-    if (h > o.doorH + 0.1) f.box(0, o.doorH, dz - 0.06, o.dw + 0.28, 0.14, t + 0.08, frame, false);
-    f.box(0, -0.3, -hd - 0.5, o.dw + 0.7, 0.36, 0.8, 0x8a857a, false);
-    if (h > o.doorH + 0.5) f.box(o.dw / 2 + 0.35, o.doorH - 0.15, -hd - 0.1, 0.16, 0.22, 0.16, LAMP_GLASS, false);
+    // A small lip covers the cut edges of the plaster on all three sides.
+    // The uprights end at the header instead of sharing its front face.
+    const dz = -hd + t / 2 - 0.04, lip = 0.015, head = Math.min(o.doorH, h) - lip;
+    for (const sx of [-1, 1]) f.box(sx * (jamb - (0.14 + lip) / 2), 0, dz, 0.14 + lip, head, t + 0.14, frame, false);
+    if (h > o.doorH + 0.1) f.box(0, head, dz, 2 * jamb, 0.14, t + 0.14, frame, false);
+    if (h > o.doorH + 0.5) {
+      const lamp = o.dw / 2 + 0.35;
+      f.box(lamp, o.doorH - 0.16, -hd - 0.1, 0.12, 0.24, 0.23, WOOD_D, false);
+      f.box(lamp, o.doorH - 0.15, -hd - 0.27, 0.16, 0.22, 0.16, LAMP_GLASS, false);
+    }
     // side windows: sill, lintel, mullion, shutters
     if (o.windows && h > 2.15) {
       const len = d - 2 * t, win = Math.min(1.7, len * 0.4), shut = this.dpick([0x3f5d4a, 0x6a4a3a, 0x35506b, 0x8a3a32, 0x4a4a4a]);
@@ -333,7 +358,7 @@ export class WorldBuilder {
         f.box(ox, 0.92, 0, 0.3, 0.08, win + 0.3, frame, false);
         f.box(ox, 2.1, 0, 0.26, 0.1, win + 0.3, frame, false);
         f.box(sx * (hw - t / 2), 1.0, 0, t * 0.5, 1.1, 0.07, frame, false);
-        f.box(sx * (hw - t / 2), 1.5, 0, t * 0.5, 0.07, win, frame, false);
+        f.box(sx * (hw - t / 2), 1.5, 0, t * 0.4, 0.07, win, frame, false);
         if (!o.metal) for (const sz of [-1, 1]) f.box(sx * (hw + 0.05), 1.0, sz * (win / 2 + 0.24), 0.06, 1.1, 0.44, shut, false);
       }
     }
@@ -392,9 +417,6 @@ export class WorldBuilder {
       for (const side of [-1, 1]) {
         if (side>0 && overhang) continue;
         const z = side * (hd + 0.42);
-        f.beam(-hw-0.4,h,0,h+o.rh,z,0.115,WOOD_D);
-        f.beam(hw+0.4,h,0,h+o.rh,z,0.115,WOOD_D);
-        f.box(0,h,z,0.13,o.rh,0.13,WOOD_D,false);
         f.box(0,h-0.12,z,w+0.92,0.15,0.14,WOOD,false);
       }
       if (o.windows && !o.bay) f.banner(0,h-0.21,hd+0.14,Math.min(1.55,h*0.57),0xa13224);
@@ -529,6 +551,8 @@ export class WorldBuilder {
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
       const x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t, y = this.h(x, z) - 0.08;
+      // Keep the door swing and the approach clear on randomized village plots.
+      if (this.dyn.doors.some(d => (x - d.x) ** 2 + (z - d.z) ** 2 < 2.5 ** 2)) continue;
       this.acc(x,z)
         .prim(UNIT.ico,x,y+0.28,z,sl*1.23,0.72,0.84,i&1?SANDBAG:SANDBAG_D,0.05,yaw,0.05)
         .prim(UNIT.ico,x,y+0.71,z,sl*1.16,0.636,0.72,i&1?SANDBAG_D:SANDBAG,0,yaw+0.093,0.073*(i%3-1));
@@ -554,19 +578,23 @@ export class WorldBuilder {
     });
   }
 
-  stoneWall(x1: number, z1: number, x2: number, z2: number, hgt = 1.05) {
+  stoneWall(x1: number, z1: number, x2: number, z2: number, hgt = 1.05, keepClear: readonly Prop[] = []) {
     this.lineSegs(x1, z1, x2, z2, 2.2, (x, z, y, yaw, len, i) => {
-      this.dyn.section(this.col,'wall',x,y-0.2,z,yaw,len+0.05,hgt+0.2+(hash2(i,Math.round(x),4)-0.5)*0.25,0.5,i&1?0x9a958a:0x8d887e);
+      if (keepClear.some(p => Math.hypot(x - p.x, z - p.z) < 9)) return;
+      const base = Math.min(y - 0.2, this.terrain.footing(x, z, len, 0.5, yaw));
+      const top = y + hgt + (hash2(i, Math.round(x), 4) - 0.5) * 0.25;
+      this.dyn.section(this.col, 'wall', x, base, z, yaw, len, top - base, 0.5, i & 1 ? 0x9a958a : 0x8d887e);
     });
   }
 
   barrier(x: number, z: number, yaw: number) {
-    this.dyn.section(this.col,'wall',x,this.h(x,z)-0.1,z,yaw,3,1,0.55,CONCRETE);
+    const y = this.h(x, z), base = Math.min(y - 0.1, this.terrain.footing(x, z, 3, 0.55, yaw));
+    this.dyn.section(this.col, 'wall', x, base, z, yaw, 3, y + 0.9 - base, 0.55, CONCRETE);
   }
 
   tower(x: number, z: number, yaw: number, cloth=CULTURE.nwc.primary) {
     const f = this.frame(x, z, yaw);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * 1.35, -0.3, sz * 1.35, 0.24, 6.5, 0.24, WOOD_D, true, MAT_WOOD);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.groundedBox(sx * 1.35, -0.3, sz * 1.35, 0.24, 6.5, 0.24, WOOD_D, true, MAT_WOOD);
     f.box(0, 3, -1.35, 2.7, 0.12, 0.12, WOOD, false); f.box(0, 3, 1.35, 2.7, 0.12, 0.12, WOOD, false);
     f.box(-1.35, 3, 0, 0.12, 0.12, 2.7, WOOD, false); f.box(1.35, 3, 0, 0.12, 0.12, 2.7, WOOD, false);
     f.box(0, 6, 0, 3.5, 0.25, 3.5, WOOD, true, MAT_WOOD);
@@ -585,7 +613,7 @@ export class WorldBuilder {
     }
     f.banner(0,7.1,1.8,1.65,cloth);
     for(const u of [-1,1]) {
-      f.box(u*.354,0,-1.701,.115,6.71,.149,WOOD_D,false);
+      f.groundedBox(u*.354,0,-1.701,.115,6.71,.149,WOOD_D,false);
       for(const v of [-1,1]) {
         const [tx,tz]=f.w(u*1.34,v*.03);
         this.acc(x,z).box(tx,f.y0+3,tz,.143,6.45,.14,WOOD,Math.atan2(v*2.7,5.98),yaw);
@@ -612,6 +640,14 @@ export class WorldBuilder {
     const f = this.frame(x, z, yaw);
     const command = role === 'command';
     const canvas = role === 'medic' ? 0xffefd7 : command ? 0xbf8e56 : color;
+    const halfWidth = command ? 2.51 : role ? 2.2 : 1.86;
+    if (MAP !== CAMP_MAP) {
+      // Support the floorboards and the four boards leading out of the tent on +Z.
+      this.terrain.gradeBuilding(x, z, halfWidth * 2 + 0.4, 7.6, yaw, f.y0);
+      f.groundedBox(0, -0.35, 0, halfWidth * 2 + 0.25, 0.38, 7.28, WOOD_D, true, MAT_WOOD);
+      f.groundedBox(0, -0.25, 4.24, 2.32, 0.28, 1.2, WOOD_D, true, MAT_WOOD);
+      this.entrySteps(f, 4.84, 1, 2.32);
+    }
     campDetails(f,this.acc(x,z),yaw,role,canvas,banner);
     if (MAP.vegetation.grass) for (const side of [-1,1]) for (let i=0;i<18;i++) {
       const k = hash2(i,side,71);
@@ -620,13 +656,14 @@ export class WorldBuilder {
     }
     // The central aisle is walkable. A thin roof collider spans the canvas walls.
     const ceiling=command?2.54:2.32;
-    this.col.addBox(x,z,command?2.51:role?2.2:1.86,3.5,yaw,f.y0+ceiling,f.y0+ceiling+0.13,MAT_SAND);
+    this.col.addBox(x,z,halfWidth,3.5,yaw,f.y0+ceiling,f.y0+ceiling+0.13,MAT_SAND);
     this.nav.blockRect(x, z, 2.4, 3.5, yaw);
   }
 
   container(x: number, z: number, yaw: number, color: number, stack = 0) {
     const y = this.h(x, z) + stack * 2.6;
-    this.box(x, y, z, 2.5, 2.6, 6.1, yaw, color, true, MAT_METAL);
+    const base = stack ? y : Math.min(y, this.terrain.footing(x, z, 2.5, 6.1, yaw));
+    this.box(x, base, z, 2.5, y + 2.6 - base, 6.1, yaw, color, true, MAT_METAL);
     const c = Math.cos(yaw), s = Math.sin(yaw);
     this.box(x + 3.06 * s, y + 0.15, z + 3.06 * c, 2.3, 2.3, 0.06, yaw, 0x3c4246, false);
     if (!stack) this.nav.blockRect(x, z, 1.25, 3.05, yaw);
@@ -677,10 +714,10 @@ export class WorldBuilder {
   checkpoint(x: number, z: number, yaw: number) {
     const f = this.frame(x, z, yaw, true);
     // booth
-    f.box(-5.5, 0, 0, 2.2, 2.3, 2.2, 0xc9c2ad, true);
+    f.groundedBox(-5.5, 0, 0, 2.2, 2.3, 2.2, 0xc9c2ad, true);
     f.box(-5.5, 2.3, 0, 2.8, 0.18, 2.8, 0x6b6f76, false);
     // boom gate (raised)
-    f.box(-3.9, 0, 0, 0.3, 1.2, 0.3, 0x44484c, true, MAT_METAL);
+    f.groundedBox(-3.9, 0, 0, 0.3, 1.2, 0.3, 0x44484c, true, MAT_METAL);
     const [bx, bz] = f.w(-3.9, 0);
     this.acc(bx, bz).prim(UNIT.box, bx, this.h(bx, bz) + 2.6, bz, 0.14, 3.6, 0.14, 0xd8d2c4, 0, yaw, 0.35);
     const [a1, b1] = f.w(-9, -4), [a2, b2] = f.w(-4.5, -5), [a3, b3] = f.w(4.5, 5), [a4, b4] = f.w(9, 3.5);
@@ -1021,17 +1058,17 @@ export class WorldBuilder {
   }
 
   private buildFarm(o: ObjectiveDef) {
-    this.house(o.x - 13, o.z - 19, 10, 14, 0.3, { h: 5, wall: 0x8e3b2e, roof: 0x4a4644, dw: 3.4, doorH: 3.4, windows: false, mat: MAT_WOOD, roofH: 2.6 });
+    const barn = this.house(o.x - 13, o.z - 19, 10, 14, 0.3, { h: 5, wall: 0x8e3b2e, roof: 0x4a4644, dw: 3.4, doorH: 3.4, windows: false, mat: MAT_WOOD, roofH: 2.6 });
     this.house(o.x + 14, o.z - 16, 8, 7, -0.25, { wall: 0xd9d0bd, roof: 0x9c4a38 });
     this.house(o.x - 6, o.z + 19, 5.5, 4.5, 3.0, { ruin: true, wall: 0x9b8a6e, mat: MAT_WOOD });
     const sx = o.x - 24, sz = o.z - 2, sy = this.h(sx, sz);
     const yaw=-1.04;
-    this.cyl(sx,sy-.3,sz,2.4,9.3,0xccb698,true,MAT_STONE);
+    const millBase = Math.min(sy - 0.3, this.terrain.footing(sx, sz, 4.8, 4.8, 0));
+    this.cyl(sx,millBase,sz,2.4,sy+9-millBase,0xccb698,true,MAT_STONE);
     const mill=this.frame(sx,sz,yaw);
     windmill(mill,this.acc(sx,sz),yaw);
     const [mx,mz]=mill.w(0,3.497);
     this.group.add(millWheel(mx,sy+8.614,mz,yaw,false));
-    const barn=this.frame(o.x-13,o.z-19,.3);
     for(const t of [-1,1]) {
       barn.box(t*5.086,3.477,0,.173,.187,14.159,0x694031,false);
       for(let j=-2;j<=2;j++)barn.box(t*5.077,.172,3.376*j,.163,4.91,.225,0x6e391f,false);
@@ -1101,11 +1138,13 @@ export class WorldBuilder {
     }
     // chapel with bell tower: the village landmark
     const cx = o.x - 9, cz = o.z + 9;
-    if (roadDist(cx, cz) > 7) {
+    const chapel = roadDist(cx, cz) > 7;
+    if (chapel) {
       this.house(cx, cz, 7, 11, yawTo(o.x - cx, o.z - cz), { h: 4.6, wall: 0xe2dccb, roof: 0x6b4a3c, roofH: 2.6 });
     }
     const tx = o.x + 7, tz = o.z + 7, ty = this.h(tx, tz);
-    this.box(tx, ty - 0.3, tz, 3.6, 11.3, 3.6, 0.3, 0xe2dccb, true);
+    const bellBase = Math.min(ty - 0.3, this.terrain.footing(tx, tz, 3.6, 3.6, 0.3));
+    this.box(tx, bellBase, tz, 3.6, ty + 11 - bellBase, 3.6, 0.3, 0xe2dccb, true);
     this.acc(tx, tz).prim(UNIT.cone4, tx, ty + 13.2, tz, 5.4, 4.4, 5.4, 0x6b4a3c, 0, 0.3 + Math.PI / 4, 0);
     const bell = this.frame(tx,tz,0.3);
     for (const y of [0, 7.6, 10.78]) bell.box(0,y,0,4,0.25,4,0x896a50,false);
@@ -1133,7 +1172,8 @@ export class WorldBuilder {
     this.stoneWall(o.x - 2, o.z + 13, o.x + 3, o.z + 15);
     this.crates(o.x + 6, o.z - 3, 4);
     this.crates(o.x - 6, o.z - 13, 3);
-    this.barrels(o.x - 5, o.z + 5, 3);
+    if (chapel) this.barrels(o.x - 3, o.z + 9, 3);
+    else this.barrels(o.x - 5, o.z + 5, 3);
     this.sandbags(o.x + 15, o.z + 2, o.x + 13, o.z + 9);
     this.sandbags(o.x - 16, o.z - 14, o.x - 9, o.z - 18);
     this.flagpole(o.x + 3.5, o.z - 2.5, null);
@@ -1141,7 +1181,7 @@ export class WorldBuilder {
     // Different stalls face the well; keep clear of the track and outer houses.
     for(const [u,v,col] of [[-8,8,0x427979],[.8,10,0xa14a32],[8,-8,0xc08232],[-7,-6,0x723756]]){
       const x=o.x+u,z=o.z+v, yaw=Math.atan2(-u,-v);
-      if(roadDist(x,z)<4.55 || placed.some(([hx,hz])=>Math.hypot(x-hx,z-hz)<8)) continue;
+      if((chapel && Math.hypot(x-cx,z-cz)<8) || roadDist(x,z)<4.55 || placed.some(([hx,hz])=>Math.hypot(x-hx,z-hz)<8)) continue;
       market(this.frame(x,z,yaw),this.acc(x,z),yaw,col);
       this.nav.blockRect(x,z,1.72,.609,yaw,false);
     }
@@ -1230,8 +1270,8 @@ export class WorldBuilder {
     if(MAP.terrain.river && MAP.weather.precip!=='snow') {
       const z=b.z+21, bank=riverX(z), x=bank+13.7;
       if(Math.abs(z)<MAP_HALF-8 && Math.abs(x)<MAP_HALF-9 && !this.nav.isBlocked(x,z) && this.h(x,z)>.84){
-        this.house(x,z,6.4,6.2,0,{h:3.72,wall:0xe4c494,roof:0xa5472b,roofH:2.417});
-        const f=this.frame(x,z,0), y=this.h(x,z), centre=bank+7.004;
+        const f=this.house(x,z,6.4,6.2,0,{h:3.72,wall:0xe4c494,roof:0xa5472b,roofH:2.417});
+        const y=f.y0, centre=bank+7.004;
         for(const t of [-1,1]) {
           f.box(-3.116,-y-1,t*2.951,.286,y+4.85,.274,WOOD_D,true,MAT_WOOD);
           f.box(-3.612,-.29,t*2.58,1.492,.236,.244,WOOD,false);
@@ -1246,10 +1286,10 @@ export class WorldBuilder {
 
   private buildDepot(o: ObjectiveDef) {
     const steel = 0x7c8a94, steel2 = 0x8b7f6c;
-    this.house(o.x - 24, o.z - 6, 12, 18, -Math.PI / 2, { h: 6, wall: steel, roof: 0x525a60, dw: 5, doorH: 3.8, windows: false, mat: MAT_METAL, roofH: 1.1 });
+    const station=this.house(o.x - 24, o.z - 6, 12, 18, -Math.PI / 2, { h: 6, wall: steel, roof: 0x525a60, dw: 5, doorH: 3.8, windows: false, mat: MAT_METAL, roofH: 1.1 });
     if ((MAP.id==='iron' && o.id==='A') || (MAP.id==='reactor' && o.id==='E') || (MAP.id==='capital' && o.id==='A') || (MAP.id==='frostbite' && o.id==='C')) {
       const x=o.x-24,z=o.z-6,yaw=-Math.PI/2;
-      this.group.add(...railStation(this.frame(x,z,yaw),this.acc(x,z),yaw,MAP.id));
+      this.group.add(...railStation(station,this.acc(x,z),yaw,MAP.id));
     }
     this.house(o.x + 24, o.z + 12, 12, 16, Math.PI / 2, { h: 5.5, wall: steel2, roof: 0x525a60, dw: 5, doorH: 3.8, windows: false, mat: MAT_METAL, roofH: 1.1 });
     for (const [tx, tz] of [[o.x + 14, o.z + 30], [o.x + 23, o.z + 32]]) {
@@ -1483,8 +1523,8 @@ export class WorldBuilder {
             shade(stone,0.78+0.24*(j%2)),false);
       }
     }
-    for(const side of [-1,1]) f.box(side*1.16,-0.1,-4.11,0.32,2.73,0.37,cap,false);
-    f.box(0,2.56,-4.11,2.89,0.38,0.44,cap,false);
+    for(const side of [-1,1]) f.box(side*1.2,-0.1,-4.11,0.32,2.73,0.37,cap,false);
+    f.box(0,2.59,-4.11,2.89,0.35,0.44,cap,false);
     f.box(0,2.92,-4.11,2.43,0.14,0.35,WOOD_D,false);
     f.box(0,3.06,-4.14,0.46,0.32,0.26,LAMP_GLASS,false);
     f.banner(0,8.76,-4.28,2.8,cloth);
@@ -1579,9 +1619,9 @@ export class WorldBuilder {
       case 'house': {
         const hall=p.w===17 && p.d===10 && p.s===6 && OBJ_DEFS.some(o=>o.site==='court');
         const palette=masonry(MAP.weather.precip);
-        this.house(p.x,p.z,p.w??7,p.d??6,yaw,hall?{h:6,windows:false,wall:palette.stone,roof:palette.cap,roofH:.431}:
+        const building=this.house(p.x,p.z,p.w??7,p.d??6,yaw,hall?{h:6,windows:false,wall:palette.stone,roof:palette.cap,roofH:.431}:
           p.s?{h:p.s,windows:p.s<4}:{});
-        if(hall)greatHall(this.frame(p.x,p.z,yaw),this.acc(p.x,p.z),palette);
+        if(hall)greatHall(building,this.acc(p.x,p.z),palette);
         break;
       }
       case 'ruin': this.house(p.x, p.z, p.w ?? 7, p.d ?? 6, yaw, { ruin: true }); break;
@@ -1632,7 +1672,8 @@ export class WorldBuilder {
     const f = this.frame(x, z, yaw), S = 6, H = 26, sh = H / S, c = 0x8d9496;
     for (let k = 0; k < S; k++) {
       const w = 6 * (1 - (k / S) * 0.78), y = k * sh;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * w / 2, y - 0.2, sz * w / 2, 0.24, sh + 0.25, 0.24, c, k === 0, MAT_METAL);
+      const post = k === 0 ? f.groundedBox : f.box;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) post(sx * w / 2, y - 0.2, sz * w / 2, 0.24, sh + 0.25, 0.24, c, k === 0, MAT_METAL);
       for (const s2 of [-1, 1]) { f.box(0, y + sh - 0.1, s2 * w / 2, w, 0.12, 0.12, c, false); f.box(s2 * w / 2, y + sh - 0.1, 0, 0.12, 0.12, w, c, false); }
       const [wx, wz] = f.w(0, 0), a = this.acc(wx, wz);
       a.prim(UNIT.box, wx, f.y0 + y + sh / 2, wz, Math.hypot(w, sh) * 0.98, 0.08, 0.08, c, 0, yaw, Math.atan2(sh, w) * (k & 1 ? 1 : -1));
@@ -1698,29 +1739,32 @@ export class WorldBuilder {
 
   /** Mountain chapel: whitewashed nave, a slim bell tower with a pointed roof, a small graveyard wall. */
   chapel(x: number, z: number, yaw: number) {
-    this.house(x, z, 6.5, 10, yaw, { h: 4.4, wall: 0xe6e1d4, roof: 0x5a4a40, roofH: 3, windows: true });
-    const f = this.frame(x, z, yaw);
-    f.box(0, -0.3, 6.2, 2.8, 12, 2.8, 0xe6e1d4, true, MAT_STONE);
+    const f = this.house(x, z, 6.5, 10, yaw, { h: 4.4, wall: 0xe6e1d4, roof: 0x5a4a40, roofH: 3, windows: true });
+    f.groundedBox(0, -0.3, 6.2, 2.8, 12.2, 2.8, 0xe6e1d4);
     f.box(0, 8.6, 6.2, 3, 0.3, 3, 0x9a8f80, false);
     for (const sx of [-1, 1]) f.box(sx * 1.42, 9.2, 6.2, 0.06, 1.4, 0.9, 0x2a2826, false); // belfry openings
     const [tx, tz] = f.w(0, 6.2);
     this.acc(tx, tz).prim(UNIT.cone4, tx, f.y0 + 14.2, tz, 4, 4.6, 4, 0x4a5a5c, 0, yaw + Math.PI / 4, 0);
     this.box(tx, f.y0 + 16.4, tz, 0.12, 1.6, 0.12, yaw, 0x3a3836, false); this.box(tx, f.y0 + 17, tz, 0.8, 0.12, 0.12, yaw, 0x3a3836, false);
     this.nav.blockRect(tx, tz, 1.5, 1.5, yaw);
-    const [a1, b1] = f.w(-6, -9), [a2, b2] = f.w(6, -9);
-    this.stoneWall(a1, b1, a2, b2, 0.9);
+    // The chapel stairs can reach the graveyard wall on a hillside.
+    for (const side of [-1, 1]) this.stoneWall(...f.w(side * 1.5, -9), ...f.w(side * 6, -9), 0.9);
   }
 
   /** Painted lighthouse on a rocky base, with a lit lantern room. */
   lighthouse(x: number, z: number) {
     const y0 = this.h(x, z);
+    const base = Math.min(y0 - 1, this.terrain.footing(x, z, 5.8, 5.8, 0));
     for (let i = 0; i < 5; i++) {
       const r = 2.9 - i * 0.3;
-      this.acc(x, z).prim(UNIT.cyl16, x, y0 + i * 3.8 + 1.9 - 0.5, z, r * 2, 3.8, r * 2, i & 1 ? 0xb8402e : 0xeeeae2);
+      const bottom = i === 0 ? base : y0 + i * 3.8 - 0.5;
+      const top = i === 4 ? y0 + 18.75 : y0 + (i + 1) * 3.8 - 0.5;
+      this.acc(x, z).prim(UNIT.cyl16, x, (bottom + top) / 2, z, r * 2, top - bottom, r * 2, i & 1 ? 0xb8402e : 0xeeeae2);
     }
-    this.col.addCyl(x, z, 2.8, y0 - 1, y0 + 19, MAT_STONE);
+    this.col.addCyl(x, z, 2.8, base, y0 + 19, MAT_STONE);
     this.acc(x, z).prim(UNIT.cyl16, x, y0 + 18.9, z, 5, 0.3, 5, 0x3a3e42).prim(UNIT.cyl16, x, y0 + 20.2, z, 2.8, 2.4, 2.8, LAMP_GLASS, 0, 0, 0, 0).prim(UNIT.cone, x, y0 + 22.1, z, 3.4, 1.6, 3.4, 0xb8402e);
-    this.house(x + 5.5, z, 5, 4.5, Math.PI / 2, { h: 2.8, wall: 0xeeeae2, roof: 0xa8553e });
+    // The west wall adjoins the lighthouse. Open onto the free side of the cottage.
+    this.house(x + 5.5, z, 5, 4.5, Math.PI, { h: 2.8, wall: 0xeeeae2, roof: 0xa8553e });
     this.nav.blockRect(x, z, 2.9, 2.9, 0);
     this.rockClusters.push([x - 2, z + 6]);
   }
@@ -1728,14 +1772,14 @@ export class WorldBuilder {
   /** Thatched hut on stilts with a ladder; the floor is 2.2 m up and can be stood on. */
   stiltHut(x: number, z: number, yaw: number) {
     const f = this.frame(x, z, yaw), P = 0x5e4a34, B = 0x9a8456;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * 2.4, -0.4, sz * 2.4, 0.26, 2.7, 0.26, P, true, MAT_WOOD);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.groundedBox(sx * 2.4, -0.4, sz * 2.4, 0.26, 2.7, 0.26, P, true, MAT_WOOD);
     f.box(0, 2.2, 0, 5.6, 0.2, 5.6, 0x7a6040, true, MAT_WOOD);
     for (const sz of [-1, 1]) f.box(0, 2.4, sz * 2.6, 5.2, 1.1, 0.12, B, true, MAT_WOOD);
     f.box(-2.6, 2.4, 0, 0.12, 1.1, 5.2, B, true, MAT_WOOD);
     f.box(2.6, 2.4, 1.6, 0.12, 1.1, 2, B, true, MAT_WOOD);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * 2.5, 2.4, sz * 2.5, 0.16, 2.2, 0.16, P, false);
     f.prism(0, 4.5, 0, 7, 2.6, 7, 0xa08c52);
-    f.box(3.1, 0, -1.4, 0.5, 2.3, 0.08, P, false);
+    f.groundedBox(3.1, 0, -1.4, 0.5, 2.3, 0.08, P, false);
     { const [lx, lz] = f.w(3.4, -1.4); this.dyn.ladders.push({ x: lx, z: lz, yaw: yaw - Math.PI / 2, y0: f.y0, y1: f.y0 + 2.4 }); }
     this.nav.blockRect(x, z, 2.8, 2.8, yaw, false);
   }
@@ -1743,7 +1787,7 @@ export class WorldBuilder {
   /** Bronze figure on a stepped stone plinth. */
   statue(x: number, z: number, yaw: number) {
     const f = this.frame(x, z, yaw), S = 0xb7b0a0, Bz = 0x4f6a5a;
-    f.box(0, -0.4, 0, 5, 1.0, 5, 0x9a958a, true, MAT_STONE);
+    f.groundedBox(0, -0.4, 0, 5, 1.0, 5, 0x9a958a, true, MAT_STONE);
     f.box(0, 0.6, 0, 3.4, 3.2, 3.4, S, true, MAT_STONE);
     f.box(0, 3.8, 0, 3.8, 0.3, 3.8, 0x9a958a, false);
     f.cyl(0, 4.1, 0, 0.55, 2.4, Bz, false); // greatcoat
@@ -1757,7 +1801,8 @@ export class WorldBuilder {
   /** Round stone fountain with water and a centre bowl. */
   fountain(x: number, z: number) {
     const y0 = this.h(x, z);
-    this.cyl16(x, y0 - 0.3, z, 4.2, 1.0, 0xb9b2a2, true, MAT_STONE);
+    const base = Math.min(y0 - 0.3, this.terrain.footing(x, z, 8.4, 8.4, 0));
+    this.cyl16(x, base, z, 4.2, y0 + 0.7 - base, 0xb9b2a2, true, MAT_STONE);
     this.acc(x, z).prim(UNIT.cyl16, x, y0 + 0.66, z, 7.6, 0.06, 7.6, 0x4a8a9a, 0, 0, 0, 0);
     this.cyl16(x, y0 + 0.4, z, 0.5, 1.8, 0xb9b2a2, true, MAT_STONE);
     this.acc(x, z).prim(UNIT.cyl16, x, y0 + 2.3, z, 2.6, 0.35, 2.6, 0xa9a292).prim(UNIT.ico, x, y0 + 2.75, z, 0.6, 0.6, 0.6, 0xa9a292);
@@ -1766,11 +1811,20 @@ export class WorldBuilder {
 
   /** Concrete pillbox: firing slit facing local -z, entrance at the back. */
   bunker(x: number, z: number, yaw: number) {
-    const f = this.frame(x, z, yaw, true), C = 0x8e8d86, T = 0.6;
-    f.box(-2.6, -0.3, -2.2, 2.2, 2.7, T, C); f.box(2.6, -0.3, -2.2, 2.2, 2.7, T, C); // front walls either side of the slit
-    f.box(0, -0.3, -2.2, 3.0, 1.25, T, C); f.box(0, 1.55, -2.2, 3.0, 0.85, T, C);
-    for (const sx of [-1, 1]) f.box(sx * 3.4, -0.3, 0, T, 2.7, 5, C);
-    f.box(-2.2, -0.3, 2.2, 3, 2.7, T, C); f.box(2.6, -0.3, 2.2, 2.2, 2.7, T, C);
+    // All wall tops meet the same roof, even on a trench lip. Stop the side
+    // walls at the front and back panels so the corner faces never overlap.
+    const f = this.frame(x, z, yaw), C = 0x8e8d86, T = 0.6;
+    this.terrain.gradeBuilding(x, z, 7.4, 5, yaw, f.y0);
+    f.groundedBox(0, -0.4, 0, 7.5, 0.46, 5.1, 0x77746c);
+    this.entrySteps(f, 2.55, 1, 2.2);
+    for (const sx of [-1, 1]) {
+      f.groundedBox(sx * 2.6, -0.3, -2.2, 2.2, 2.7, T, C);
+      f.groundedBox(sx * 3.4, -0.3, 0, T, 2.7, 5 - 2 * T, C);
+    }
+    f.groundedBox(0, -0.3, -2.2, 3, 1.25, T, C);
+    f.box(0, 1.55, -2.2, 3, 0.85, T, C);
+    f.groundedBox(-2.2, -0.3, 2.2, 3, 2.7, T, C);
+    f.groundedBox(2.6, -0.3, 2.2, 2.2, 2.7, T, C);
     f.box(0, 2.4, 0, 7.6, 0.6, 5.4, 0x85847d);
     f.box(0, 3.0, 0, 6.4, 0.3, 4.2, 0x6f6a5a, false); // soil and turf on the roof
     this.nav.blockRect(x, z, 3.7, 2.6, yaw);
@@ -1780,7 +1834,7 @@ export class WorldBuilder {
   arch(x: number, z: number, yaw: number) {
     const f = this.frame(x, z, yaw), S = 0xd8d0be, D = 0xbfb6a2;
     for (const sx of [-1, 1]) {
-      f.box(sx * 6.5, -0.4, 0, 5, 13.4, 6, S, true, MAT_STONE);
+      f.groundedBox(sx * 6.5, -0.4, 0, 5, 13.4, 6, S, true, MAT_STONE);
       f.box(sx * 6.5, 1, -3.05, 3.2, 6, 0.1, D, false); f.box(sx * 6.5, 1, 3.05, 3.2, 6, 0.1, D, false); // relief panels
       const [px, pz] = f.w(sx * 6.5, 0); this.nav.blockRect(px, pz, 2.5, 3, yaw);
     }
@@ -1831,12 +1885,19 @@ export class WorldBuilder {
 
   /** Timber chalet on a stone ground floor, with a deep roof and a wrap-around balcony. */
   chalet(x: number, z: number, yaw: number, w = 8, d = 7) {
-    this.house(x, z, w, d, yaw, { h: 5.4, wall: this.pick([0x7a5a3c, 0x6e4e32, 0x86643f]), roof: this.pick([0x4a4644, 0x5a4a40, 0x6a6e70]), roofH: 2.8, mat: MAT_WOOD });
-    const f = this.frame(x, z, yaw);
-    f.box(0, 0, 0, w + 0.1, 1.6, d + 0.1, 0x8f8a80, false); // stone plinth course
+    const f = this.house(x, z, w, d, yaw, { h: 5.4, wall: this.pick([0x7a5a3c, 0x6e4e32, 0x86643f]), roof: this.pick([0x4a4644, 0x5a4a40, 0x6a6e70]), roofH: 2.8, mat: MAT_WOOD });
+    // Face the walls individually so the door, windows and rear opening stay clear.
+    const bay = Math.min(3.6, w * 0.55);
+    for (const side of [-1, 1]) {
+      f.box(side * (w / 2 + 0.02), 0.42, 0, 0.08, 0.48, d, 0x8f8a80, false);
+      for (const end of [-1, 1]) {
+        const start = end < 0 ? 0.89 : bay / 2, length = w / 2 - start;
+        f.box(side * (start + length / 2), 0.42, end * (d / 2 + 0.02), length, 0.48, 0.08, 0x8f8a80, false);
+      }
+    }
     f.box(0, 2.8, -d / 2 - 0.9, w + 0.6, 0.12, 1.6, 0x6a5038, false); // balcony
     f.box(0, 2.9, -d / 2 - 1.65, w + 0.6, 0.9, 0.08, 0x5e4630, false);
-    f.box(-w / 2 - 1.2, -0.1, 0, 1.4, 1.2, d * 0.7, 0x8a6a45, true, MAT_WOOD); // woodpile
+    f.groundedBox(-w / 2 - 1.2, -0.1, 0, 1.4, 1.2, d * 0.7, 0x8a6a45, true, MAT_WOOD); // woodpile
   }
 
   // ---------------------------------------------------------------- landmark sites (0.6)
@@ -1950,13 +2011,16 @@ export class WorldBuilder {
     // assembly hall to the north of the square
     const hx = o.x, hz = o.z - 30, f = this.frame(hx, hz, Math.PI); // local -z faces the square
     this.house(hx, hz, 34, 18, Math.PI, { h: 11, wall: L, roof: 0x8a8f8c, dw: 4, doorH: 5, windows: false, roofH: 0.6 });
-    for (let i = -5; i <= 5; i++) f.box(i * 3, 0, -11, 1.1, 10, 1.1, 0xe6dfcd, true, MAT_STONE); // colonnade
+    for (let i = -5; i <= 5; i++) if (i !== 0) f.groundedBox(i * 3, 0, -11, 1.1, 10, 1.1, 0xe6dfcd, true, MAT_STONE); // colonnade
     f.box(0, 10, -11, 34, 1.2, 2.6, L, false);
     f.prism(0, 11.2, -11, 34, 2.4, 2.6, 0xc9c0ac, 0);
     f.cyl(0, 11.6, 0, 7, 4, L, false);
     this.acc(hx, hz).prim(UNIT.dome, hx, f.y0 + 15.6, hz, 14, 12, 14, G, 0, 0, 0, 0);
     this.acc(hx, hz).prim(UNIT.cyl, hx, f.y0 + 22, hz, 1.4, 2, 1.4, G).prim(UNIT.cone, hx, f.y0 + 23.6, hz, 1.2, 1.4, 1.2, 0xc9a84a);
-    for (let i = 0; i < 4; i++) f.box(0, -0.6 + i * 0.3, -13.2 - i * 0.5, 16, 0.7 - i * 0.0, 1.2, 0xcfc7b4, true, MAT_STONE); // front steps
+    // Descend toward the square. The previous outward-facing high riser
+    // blocked the entrance and left the outermost tread above the paving.
+    f.groundedBox(0, -0.2, -11.25, 16, 0.6, 2.7, 0xcfc7b4);
+    for (let i = 0; i < 3; i++) f.groundedBox(0, -0.2, -12.9 - i * 0.6, 16, 0.5 - i * 0.1, 0.6, 0xcfc7b4);
     // ministries east and west, tall and flat-roofed
     for (const s2 of [-1, 1]) this.house(o.x + s2 * 34, o.z + 2, 16, 30, s2 * Math.PI / 2, { h: 14, wall: 0xcfc6b0, roof: 0x6a6e70, dw: 2.2, doorH: 2.6, windows: false, roofH: 0.4 });
     this.fountain(o.x - 6, o.z + 6);
@@ -1980,7 +2044,9 @@ export class WorldBuilder {
     f.cyl(0, 3.2, 0, 2.6, 0.4, 0x3a3e42, false);
     this.nav.blockRect(o.x + 2, o.z - 30, 4.2, 3.2, 0);
     this.pylon(o.x + 2, o.z - 62, 0);
-    this.fence(o.x - 36, o.z - 20, o.x - 36, o.z + 14); this.fence(o.x + 30, o.z - 4, o.x + 40, o.z + 20);
+    this.fence(o.x - 36, o.z - 20, o.x - 36, o.z - 1);
+    this.fence(o.x - 36, o.z + 8, o.x - 36, o.z + 14);
+    this.fence(o.x + 30, o.z - 4, o.x + 40, o.z + 20);
     this.crates(o.x - 4, o.z - 6, 3); this.barrels(o.x + 8, o.z + 4, 2);
     this.sandbags(o.x - 10, o.z + 8, o.x - 3, o.z + 12); this.sandbags(o.x + 8, o.z - 12, o.x + 14, o.z - 7);
     this.flagpole(o.x, o.z, null);
@@ -2101,10 +2167,13 @@ export class WorldBuilder {
       if (roadDist(x, z) < 6) continue;
       this.house(x, z, this.r(6, 9), this.r(5.5, 8), a + 1.2, { ruin: true, wall, h: this.r(3, 4.6) });
     }
+    // Leave the doors, ladders and graded foundations of authored landmarks
+    // clear of the procedural perimeter, even though those props are built later.
+    const landmarks = MAP.props.filter(p => p.k === 'bastion' || p.k === 'chapel');
     if(MAP.pearlSound && o.id==='B')this.tideGate();
-    else this.stoneWall(o.x - 26, o.z - 8, o.x - 26, o.z + 10, 1.6);
-    this.stoneWall(o.x + 6, o.z + 26, o.x + 22, o.z + 22, 1.6);
-    this.stoneWall(o.x - 8, o.z - 27, o.x + 10, o.z - 25, 1.6);
+    else this.stoneWall(o.x - 26, o.z - 8, o.x - 26, o.z + 10, 1.6, landmarks);
+    this.stoneWall(o.x + 6, o.z + 26, o.x + 22, o.z + 22, 1.6, landmarks);
+    this.stoneWall(o.x - 8, o.z - 27, o.x + 10, o.z - 25, 1.6, landmarks);
     this.cyl(o.x + 3, this.h(o.x + 3, o.z + 2) - 0.2, o.z + 2, 0.7, 4.2, 0xc8bda2, true, MAT_STONE);
     this.cyl(o.x - 4, this.h(o.x - 4, o.z - 3) - 0.2, o.z - 3, 0.7, 2.6, 0xc8bda2, true, MAT_STONE);
     this.crates(o.x + 6, o.z - 6, 3);
@@ -2232,6 +2301,20 @@ export class WorldBuilder {
   private scatter() {
     const t = this.terrain, V = MAP.vegetation, vt = V.tint, rt = V.rockTint ?? [1, 1, 1];
     const R = WORLD_HALF - 14;
+    const clear = this.scatterFree.map(([x, z, hx, hz, yaw]) => {
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      return { x, z, hx, hz, c, s, ex: Math.abs(hx * c) + Math.abs(hz * s), ez: Math.abs(hx * s) + Math.abs(hz * c) };
+    });
+    const overlapsBuilding = (x: number, z: number, r: number) => {
+      for (const a of clear) {
+        const dx = x - a.x, dz = z - a.z;
+        if (Math.abs(dx) > a.ex + r || Math.abs(dz) > a.ez + r) continue;
+        const u = Math.max(0, Math.abs(dx * a.c - dz * a.s) - a.hx);
+        const v = Math.max(0, Math.abs(dx * a.s + dz * a.c) - a.hz);
+        if (u * u + v * v < r * r) return true;
+      }
+      return false;
+    };
     for (let gz = -R; gz < R; gz += 6.5) for (let gx = -R; gx < R; gx += 6.5) {
       const ix = Math.round(gx * 10), iz = Math.round(gz * 10);
       const x = gx + (hash2(ix, iz, 1) - 0.5) * 6, z = gz + (hash2(ix, iz, 2) - 0.5) * 6;
@@ -2252,6 +2335,8 @@ export class WorldBuilder {
       const warm = !pine && hash2(ix, iz, 7) < 0.14;
       const kind = pine ? V.treeA : V.treeB;
       if (kind === 'cactus' && hash2(ix, iz, 11) < 0.5) continue;
+      const trunk = (kind === 'cactus' ? 0.4 : kind === 'jungle' ? 0.55 : 0.28) * s;
+      if (!outside && overlapsBuilding(x, z, trunk)) continue;
       // Mature groves compete for light. Wind-exposed, isolated specimens
       // branch lower. Keep these proportions separate from trunk collision.
       const aspect = hash2(ix,iz,8);
@@ -2273,7 +2358,7 @@ export class WorldBuilder {
           this.addInst(cover,px,py-(cover==='litter'?0:0.034),pz,size,0.93,theta,0.98,tint,1);
         }
       }
-      if (!outside) this.col.addCyl(x, z, (kind === 'cactus' ? 0.4 : kind === 'jungle' ? 0.55 : 0.28) * s, y - 0.5, y + (kind === 'cactus' ? 2.6 : kind === 'jungle' ? 8 : 4.5) * s, MAT_WOOD);
+      if (!outside) this.col.addCyl(x, z, trunk, y - 0.5, y + (kind === 'cactus' ? 2.6 : kind === 'jungle' ? 8 : 4.5) * s, MAT_WOOD);
     }
     // rocks: authored clusters plus random singles
     const clusters = this.rockClusters;
@@ -2281,8 +2366,10 @@ export class WorldBuilder {
       if (!t.isWild(x, z) || this.nav.isBlocked(x, z) || (survey && survey.distance(x,z)<5)) return;
       const y = t.heightAt(x, z);
       const sy = this.r(0.6, 1.1);
-      const g = this.r(0.85, 1.1);
-      this.addInst('rock', x, y - s * 0.12, z, s, sy, this.r(0, 6.28), g * rt[0], g * rt[1], g * rt[2] * this.r(0.95, 1.02));
+      // Consume the same draws even when a rock would block the stairs.
+      const g = this.r(0.85, 1.1), yaw = this.r(0, 6.28), tint = this.r(0.95, 1.02);
+      if (overlapsBuilding(x, z, s * 0.42)) return;
+      this.addInst('rock', x, y - s * 0.12, z, s, sy, yaw, g * rt[0], g * rt[1], g * rt[2] * tint);
       this.col.addCyl(x, z, s * 0.42, y - 1, y + s * sy * 0.42, MAT_STONE);
       if (s > 3.2) this.nav.blockRect(x, z, s * 0.3, s * 0.3, 0, false);
     };

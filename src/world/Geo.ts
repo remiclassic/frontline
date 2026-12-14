@@ -14,6 +14,8 @@ function prismGeo() {
   const f = 0.5, k = -0.5;
   quad([A[0], A[1], f], [T[0], T[1], f], [T[0], T[1], k], [A[0], A[1], k]);
   quad([T[0], T[1], f], [B[0], B[1], f], [B[0], B[1], k], [T[0], T[1], k]);
+  // Close the underside as well, including overhanging eaves and removable roof bays.
+  quad([A[0], A[1], k], [B[0], B[1], k], [B[0], B[1], f], [A[0], A[1], f]);
   p.push(A[0], A[1], f, B[0], B[1], f, T[0], T[1], f);
   p.push(B[0], B[1], k, A[0], A[1], k, T[0], T[1], k);
   const g = new THREE.BufferGeometry();
