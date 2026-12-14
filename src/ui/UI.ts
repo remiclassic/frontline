@@ -77,7 +77,8 @@ import { campPanel, fieldKeys } from './CampPanel';
 import { layersFor, layerFits, layerPreview, layerSpawns, previewLayout, type MapLayer } from '../world/Layers';
 import { BATTLEGROUPS, bgOf, bgFor, battlegroupsFor, battlegroupSpawns, forceValue, type Battlegroup } from '../sim/Battlegroups';
 import { compState, COMP_NAME } from '../sim/Vehicle';
-import { MapView, COL, drawMark, MARK_GLYPH, drawTerritory, drawCurtains } from './MapView';
+import { MapView, COL, drawMark, MARK_GLYPH, drawTerritory, drawCurtains, drawCaches } from './MapView';
+import { fieldColor, fieldRole, isFieldWeapon } from '../sim/FieldCaches';
 import { TERR_CELL } from '../sim/Modes';
 import { OpsUI } from './OpsUI';
 import { FACTIONS, FACTION_IDS, factionPair, insigniaSvg, type FactionId } from '../sim/Factions';
@@ -138,6 +139,7 @@ const TEMPLATE = `
     <div id="vitals"><div class="row"><span class="hpn" id="hpn">100</span><span style="color:var(--dim);font-size:11px;letter-spacing:.2em">HEALTH</span><span class="cls" id="clsName"></span></div><div class="bar"><i id="hpb"></i></div><div class="bar stam" title="Stamina"><i id="stb"></i></div><div id="medline"></div></div>
   </div>
   <div id="weapon"><div id="shopBalance"></div><div class="ammo" id="ammo"></div><div class="nm" id="wname"></div><div id="slots"></div></div>
+  <div id="integrity" class="hidden"><span></span><i></i></div>
   <div id="vehHud" class="hidden"><div class="vn" id="vehName"></div><div class="bar"><i id="vehHp"></i></div><div class="vi" id="vehInfo"></div><div id="vehAction"></div></div>
   <div id="mechCall" hidden></div>
   <div id="crosshair"><i class="l"></i><i class="r"></i><i class="u"></i><i class="d"></i><i class="dot"></i></div>
@@ -875,7 +877,7 @@ export class UI {
         `<div class="pack-status" role="status">${esc(this.packNote || (g.touch ? 'Tap View while playing to switch perspectives.' : keyName(d.binds.KeyV ?? 'KeyV')+'  Camera  ·  '+keyName(d.binds.BracketRight ?? 'BracketRight')+'  Shoulder  ·  Backspace  Return'))}</div>
         ${p.vehicle?'':skills.map(skill=>'<p class="bdesc"><b>'+skill.name+' · '+skill.cooldown+'s cooldown</b>  '+skill.description+'</p>').join('')}
         <div class="pack-grid"><section><h3>Starting slot · next spawn</h3>
-        ${p.slots.map((sl,i) => button('slot', (i+1)+'  '+sl.def.name+'  ·  '+sl.ammo+'/'+sl.reserve,String(i),p.preferredSlot===i)).join('')}
+        ${p.slots.map((sl,i) => isFieldWeapon(sl.def.id)?'':button('slot', (i+1)+'  '+sl.def.name+'  ·  '+sl.ammo+'/'+sl.reserve,String(i),p.preferredSlot===i)).join('')}
         <h3>View · ${pc.thirdPerson ? 'Third person' : 'First person'}</h3>${button('camera',pc.thirdPerson ? 'Switch to first person' : 'Switch to third person')}${button('shoulder',pc.shoulder>0 ? 'Use left shoulder' : 'Use right shoulder')}</section>
         <section><h3>Supplies</h3>${supplies.map(([k,n])=>m.parcel(p,k)?button('take','Collect '+n,k):'').join('')}
         ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
@@ -1030,7 +1032,7 @@ export class UI {
         + (noFleet?'':seg('vehicles', 'Vehicles', onoff)) + (iron?'':seg('respawn', 'Respawning', onoff)) + seg('friendlyFire', 'Friendly fire', onoff) + seg('roleLimits', 'Role limits per squad', onoff)
         + (noFleet?'':seg('transport', 'HQ transport', [['standard','Lynx'],['sidecar','Sidecar'],['airship','Airship'],...(railAvailable(b.map) ? [['train','Rail'] as [string,string]] : []),['plane','Biplane'],['recovery','Recovery'],['amphibian','Amphibious']]))
         + (b.respawn?seg('waves','Reinforcements',[[0,'Individual'],[15,'15 s waves'],[30,'30 s waves']]):'')
-        + seg('hazards','Temporary fires',onoff)
+        + seg('hazards','Fire blocks routes',onoff)
         + seg('wildlife','Wildlife',onoff)
         + seg('morale','Squad morale',onoff)
         + seg('fuel', 'Ground vehicle fuel', onoff)
@@ -1519,6 +1521,17 @@ export class UI {
     const marker = $('hitmarker');
     ch.style.left = marker.style.left = focus ? (50 + 50*focus.x).toFixed(3)+'%' : '';
     ch.style.top = marker.style.top = focus ? (50 - 50*focus.y).toFixed(3)+'%' : '';
+    const integrity=$('integrity'), damage=m.destruction.focus;
+    const tracking=alive && !pc.freeLook && !pc.build.open && damage && m.time<m.destruction.focusUntil;
+    integrity.classList.toggle('hidden',!tracking);
+    if(tracking){
+      const burning=m.destruction.fires.has(damage.shell);
+      const hp=Math.ceil(100*damage.hp/damage.max);
+      integrity.classList.toggle('burning',burning);
+      const name=damage.shell.kind==='tower'?'Watchtower':'Building';
+      setText(integrity.querySelector('span')!,hp?name+(burning?' · Burning':'')+' · '+hp+'%':name+' collapsed');
+      integrity.querySelector('i')!.style.width=hp+'%';
+    }
     if (showCh) {
       const pxr = (H / 2) / Math.tan((cam.fov * Math.PI) / 360);
       const gap = mount?.kind === 'missile' ? 15 : inVeh ? 10 : Math.min(60, pc.spread * pxr + 3);
@@ -1701,6 +1714,11 @@ export class UI {
       mine.sort((a, b) => Math.hypot(a.x - p.pos.x, a.z - p.pos.z) - Math.hypot(b.x - p.pos.x, b.z - p.pos.z));
       for (const q of mine.slice(0, mobile ? 2 : 7)) fx(q.x, q.y, q.z, MARK_GLYPH[q.kind] + ' ' + q.label.toUpperCase(), q.kind === 'ping' ? COL.amber : COL.enemy);
     }
+    if(alive)for(const c of m.caches){
+      const d=Math.hypot(c.x-p.pos.x,c.z-p.pos.z);
+      if(d<3 || d>(mobile?27:44) || c.readyAt>m.time)continue;
+      fx(c.x,c.y+1.9,c.z,WEAPONS[c.id].name+' · '+fieldRole[c.id],fieldColor[c.id]);
+    }
     // what the prompt is about
     {
       const f = pc.focus, el = $('focus'), s2 = f && alive && !this.radialOpen ? proj(f.x, f.y, f.z, false) : null;
@@ -1865,7 +1883,11 @@ export class UI {
     } else if (p.state === 'alive') {
       const sl = p.slot, d = sl.def;
       const a = $('ammo');
-      if (arsenalItem(d.id)?.family==='melee') { setHTML(a,'∞<small> MELEE</small>'); setClass(a,'ammo'); }
+      if (isFieldWeapon(d.id)) {
+        setHTML(a,d.id==='emberwake'?Math.ceil(100*sl.ammo/d.mag)+'<small>% FUEL</small>':sl.ammo+'<small> PULSES</small>');
+        setClass(a,'ammo'+(sl.ammo<=d.mag*.25?' low':''));
+      }
+      else if (arsenalItem(d.id)?.family==='melee') { setHTML(a,'∞<small> MELEE</small>'); setClass(a,'ammo'); }
       else if (d.kind === 'gun') { setHTML(a, p.reloadT > 0 ? `<small style="margin:0">RELOADING</small>` : `${sl.ammo}<small>/ ${sl.reserve}</small>${d.modes.length > 1 ? `<em class="fm">${FIRE_MODE_NAMES[p.fireMode]}</em>` : ''}`); setClass(a, 'ammo' + (sl.ammo <= d.mag * 0.25 ? ' low' : '')); }
       else if (d.kind === 'grenade') { setHTML(a, `${p.grenades}<small>FRAG</small>`); setClass(a, 'ammo'); }
       else if (d.kind==='optic') { setHTML(a,pc.opticZoom+'×<small> REPORT</small>'); setClass(a,'ammo'); }
@@ -1951,6 +1973,7 @@ export class UI {
       ctx.beginPath(); ctx.arc(x, y, 8, 0, 6.283); ctx.fillStyle = 'rgba(10,14,18,0.9)'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.fillStyle = c; ctx.fillText(o.def.id, x, y + 0.5);
     }
+    drawCaches(ctx,m,X,Z,.85,true);
     const plan = this.game.pc?.build;
     const ring = (x: number, z: number, metres: number, color: string) => {
       ctx.beginPath(); ctx.arc(X(x), Z(z), metres * sc, 0, Math.PI * 2);

@@ -3,7 +3,7 @@ import { WARD } from '../config';
 import { arsenalItem } from '../core/Arsenal';
 import { UNIT } from '../world/Geo';
 import { WATER_Y, MAP } from '../world/Layout';
-import type { Section } from '../world/Dynamic';
+import type { Section, Shell } from '../world/Dynamic';
 import type { Smoker } from '../world/WorldBuilder';
 import type { Match } from '../sim/Match';
 import type { ImpactKind } from '../sim/PropPhysics';
@@ -12,6 +12,7 @@ import { CLASS_CHARACTER } from '../sim/CreatureMovement';
 import { FIGURE } from './creatures/Figure';
 import type { GameRenderer } from './Renderer';
 import { CombatShapes, type CombatShape } from './CombatShapes';
+import { BuildingFire } from './BuildingFire';
 
 const MAXP = 1500;
 const MAXD = 48;
@@ -47,6 +48,11 @@ interface Shot {
 export class Effects {
   playerMuzzle: ((out: THREE.Vector3) => boolean) | null = null;
   private playerShot: Shot | null = null;
+  private jet?: Shot;
+  private jetLife=0;
+  private fireT=0;
+  private buildingFire:BuildingFire;
+  private flames=new THREE.InstancedMesh(UNIT.ico,new THREE.MeshBasicMaterial({fog:false}),72);
   private pm: THREE.InstancedMesh;
   private tm: THREE.InstancedMesh;
   private missiles = new THREE.InstancedMesh(missileShape, new THREE.MeshBasicMaterial({ vertexColors: true }), 48);
@@ -79,6 +85,14 @@ export class Effects {
 
   constructor(scene: THREE.Scene, private gr: GameRenderer, public smokers: Smoker[], private readonly reducedMotion=()=>false) {
     this.shapes=new CombatShapes(scene);
+    this.buildingFire=new BuildingFire(scene);
+    this.flames.name='Emberwake stream';
+    this.flames.count=0;
+    this.flames.frustumCulled=false;
+    this.flames.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.flames.setColorAt(0,this.c.setHex(ember));
+    this.flames.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+    scene.add(this.flames);
     this.pm = new THREE.InstancedMesh(UNIT.ico, new THREE.MeshBasicMaterial({ color: 0xffffff }), MAXP);
     this.pm.name='World particles';
     this.pm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -105,6 +119,9 @@ export class Effects {
   }
 
   clearFilm(){
+    this.buildingFire.clear();
+    this.jet=undefined;
+    this.flames.count=0;
     this.missiles.count = 0;
     this.alive.fill(0);this.tAlive.fill(0);
     this.shapes.clear();
@@ -128,6 +145,9 @@ export class Effects {
 
   bind(m: Match) {
     this.playerShot = null;
+    this.jet=undefined;
+    this.flames.count=0;
+    m.ev.on('shell',(b:Shell)=>this.collapse(b));
     this.shapes.clear();
     this.terrainH = (x, z) => m.terrain.heightAt(x, z);
     for (let i = 0; i < MAXD; i++) this.dm.setMatrixAt(i, ZERO);
@@ -197,6 +217,12 @@ export class Effects {
       if (e.type !== 'none' && !this.far(e.ex, e.ez, 32)) this.sparks(e.ex, e.ey, e.ez, e.nx, e.ny, e.nz, 4);
     });
     m.ev.on('shot', (e: Shot) => {
+      if(e.def?.id==='emberwake'){
+        this.jet=e;
+        this.jetLife=.15;
+        if(e.type==='world' || e.type==='ground')this.sparks(e.ex,e.ey,e.ez,e.nx,e.ny,e.nz,3);
+        return;
+      }
       // The player's pose is evaluated later in this frame. Keep the simulation hit intact.
       if (e.s === m.player && !e.s.vehicle && !e.cannon) this.playerShot = e;
       else this.onShot(e,!!m.hunt?.valley && !!e.s.ai && e.s.team===m.player.team);
@@ -372,7 +398,7 @@ export class Effects {
 
   private onShot(e: Shot,cover=false) {
     const s: Soldier = e.s;
-    const item = e.def && arsenalItem(e.def.id);
+    const item = e.def?.id==='shatterbell' ? {family:'launcher',color:0x71e6ff} : e.def && arsenalItem(e.def.id);
     const magic = item && (item.family === 'hunt' || item.family === 'launcher');
     let mx = e.ox, my = e.oy, mz = e.oz;
     const isPlayerFoot = s.isPlayer && !s.vehicle;
@@ -450,6 +476,92 @@ export class Effects {
       this.sparks(x, y, z, e.nx, e.ny, e.nz, 6);
     } else if((e.type==='soldier'||e.type==='beast')&&!this.far(x,z,64)) {
       this.accent('star',x,y,z,e.type==='beast'?.65:.34,e.type==='beast'?0xbdeaff:starlight);
+    }
+  }
+
+  private collapse(b:Shell) {
+    const c=Math.cos(b.yaw),s=Math.sin(b.yaw), gone=b.stage===3;
+    if(gone){
+      // Remove bullet holes on the vanished walls, leaving nearby cover intact.
+      for(let i=0;i<MAXB;i++){
+        this.bm.getMatrixAt(i,this.m4);
+        const p=this.v.setFromMatrixPosition(this.m4),dx=p.x-b.x,dz=p.z-b.z;
+        if(p.y>b.y && p.y<b.y+b.h+.5 && Math.abs(dx*c-dz*s)<b.w/2+.5 && Math.abs(dx*s+dz*c)<b.d/2+.5)
+          this.bm.setMatrixAt(i,ZERO);
+      }
+      this.bm.instanceMatrix.needsUpdate=true;
+    }
+    if(this.far(b.x,b.z,135))return;
+    const n=this.n((gone?23:7)*(this.reducedMotion()?.45:1));
+    for(let i=0;i<n;i++){
+      const u=rnd(b.w*.54),v=rnd(b.d*.54),x=b.x+u*c+v*s,z=b.z+v*c-u*s;
+      const y=b.y+(gone?.5:Math.random()*b.h*.8);
+      this.spawn(x,y,z,rnd(1.8),Math.random()*2+.4,rnd(1.8),gone?1.45:.62,.23,gone?2.25:.7,0x9d8770,0xbca995,-.15,1.6);
+      this.spawn(x,b.y+b.h*(.35+Math.random()*.53),z,rnd(2),rnd(2),rnd(2),.85,.3,.12,i%2?b.wall:b.roof,17,.3,0,1.7);
+    }
+  }
+
+  /** Anchor the stream to the displayed hand every frame. The centre line
+   * and curling outer tongues each terminate at their own simulated hit. */
+  private drawJet(dt:number,m:Match|null) {
+    const mesh=this.flames,e=this.jet;
+    mesh.count=0;
+    if(!e || !m || e.s!==m.player || e.s.state!=='alive' || e.s.vehicle ||
+        e.s.slot.def.id!=='emberwake' || this.jetLife<=0){this.jet=undefined;return;}
+    const muzzle=this.v;
+    if(!this.playerMuzzle?.(muzzle))muzzle.set(e.ox,e.oy-.15,e.oz);
+    const mx=muzzle.x,my=muzzle.y,mz=muzzle.z;
+    const quiet=this.reducedMotion(),clock=m.time*(quiet?3:10);
+    const fade=Math.min(1,this.jetLife/.048);
+    this.jetLife-=dt;
+    const ends=e.ends!, tongues=this.gr.particleScale>.5?5:3;
+    for(let j=0;j<tongues;j++){
+      const p=ends[(j*3)%ends.length];
+      const dx=(j?p.x:e.ex)-mx,dy=(j?p.y:e.ey)-my,dz=(j?p.z:e.ez)-mz;
+      const distance=Math.hypot(dx,dy,dz);
+      if(distance<.05)continue;
+      this.q.setFromUnitVectors(Z,this.d.set(dx,dy,dz).normalize());
+      const n=j?9:22;
+      for(let i=0;i<n;i++){
+        const u=(i+.5)/n, t=j?.24+u*.76:u;
+        const wave=clock*2-t*13+j*2.4, swell=.8+.22*Math.sin(wave);
+        const r=(.072+Math.min(distance,14)*t*.052)*swell*fade;
+        const curl=r*(j?.43:.17);
+        this.v.set(mx+t*dx+curl*Math.cos(wave),my+t*dy+curl*Math.sin(wave*.8),mz+t*dz+curl*Math.sin(wave));
+        this.m4.compose(this.v,this.q,this.s.set(r,r*1.24,distance/n*(j?.94:1.65)));
+        mesh.setMatrixAt(mesh.count,this.m4);
+        const color=j ? (swell>.85?0xff7b1f:0xf04112) : (t<.28?0xfff4ad:0xffbc34);
+        mesh.setColorAt(mesh.count++,this.c.setHex(color).multiplyScalar(quiet?1.15:1.7));
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    if(!quiet){this.muzzleLight.position.set(mx,my,mz); this.muzzleLight.color.setHex(0xff8635);this.muzzleLight.intensity=8*fade;}
+  }
+
+  private burn(dt:number,m:Match|null) {
+    this.buildingFire.update(m,this.cam,this.reducedMotion());
+    this.fireT-=dt;
+    if(!m?.destruction || this.fireT>0)return;
+    this.fireT=.105;
+    const quiet=this.reducedMotion();
+    for(const f of m.destruction.fires.values()){
+      const {x,y,z,target:b}=f;
+      if(this.far(x,z,190))continue;
+      const big='solids' in b;
+      const size=(big?1.22:.57)*Math.min(1,f.life+.05);
+      const count=this.n(quiet?1:big?3:2);
+      for(let i=0;i<count;i++){
+        const u=x+rnd(size*.6),v=z+rnd(size*.6);
+        this.spawn(u,y-.15,v,.38+rnd(.4),1.5+Math.random()*1.6,rnd(.4),.65,size*.76,.12,0xffbe31,0xef3611,-.6,.75,quiet?1.12:1.85,1.5);
+        if(!quiet && i<2)this.spawn(u,y,v,rnd(1.3),3+Math.random()*2,rnd(1.3),1.1,.085,.023,0xffec85,0xf45416,-.2,.75,2);
+      }
+      const crown=big?b.y+b.h+.58:y+.55;
+      this.spawn((big?b.x:x)+rnd(.6),crown,(big?b.z:z)+rnd(.6),.84+rnd(.5),2.5,.32,big?3.4:1.25,size*.58,size*2.65,0x423936,0x85807c,-.18,.28);
+      if(big){
+        const side=Math.sin(b.id*2.4),rx=b.x+Math.cos(b.yaw)*b.w*.28*side,rz=b.z-Math.sin(b.yaw)*b.w*.28*side;
+        if(!quiet)this.spawn(rx+rnd(.53),crown,rz+rnd(.53),.43,3.7,.32,1.32,.13,.035,0xffc249,0xf54b13,-.35,.67,1.65,1.8);
+      }
     }
   }
 
@@ -556,12 +668,15 @@ export class Effects {
     }
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 320);
     this.boomLight.intensity = Math.max(0, this.boomLight.intensity - dt * 900);
+    this.drawJet(dt,m);
+    this.burn(dt,m);
 
     // ambient emitters
     this.ambT -= dt;
     if (this.ambT <= 0) {
       this.ambT = 0.22;
       for (const sm of this.smokers) {
+        if (sm.shell?.stage===3) continue;
         if (this.far(sm.x, sm.z, sm.kind === 'steam' ? 700 : 330)) continue;
         if (sm.kind === 'steam') { if (Math.random() < 0.5) this.spawn(sm.x + rnd(6), sm.y, sm.z + rnd(6), 1.2 + rnd(0.5), 2.2, 0.4, 9, 7, 22, 0xe8e8e4, 0xd6d8da, -0.08, 0.2); }
         else if (sm.kind === 'chimney') {

@@ -17,6 +17,7 @@ import { dropAltitude, MECH_DESCENT } from '../sim/MechBay';
 import { SoldierRig, type RigInput } from './SoldierRig';
 import { ZombieView } from './ZombieView';
 import { SeatMotion } from './SeatMotion';
+import type { RideMotion } from './RideMotion';
 import { CasualtyMotion } from './CasualtyMotion';
 import { FootShadows } from './FootShadows';
 import { CameraSweep, equipmentContact } from '../player/CameraSweep';
@@ -831,64 +832,67 @@ export class EntityViews {
 
   /** A seat camera replaces only the local rider. Spectators and replay still see every occupied seat. */
   cockpitRider: Soldier | null = null;
+  ride?: RideMotion;
 
   private updateVehicles(dt: number, film?:import('../core/BattleFilm').FilmPose) {
     for (let index=0;index<this.vehicles.length;index++) {
       const vv=this.vehicles[index],v = film?.fleet[index] ?? vv.v;
+      const pose=film ? v : this.ride?.pose(v) ?? v;
+      const {pos,pitch,yaw,roll,speed,steer,wheelSpin,rotor}=pose;
       if (vv.cable) {
         const c=vv.cable, end=v.tow?.pos;
         c.visible=!!end && v.alive;
         if (end) {
-          c.position.lerpVectors(v.pos,end,0.5); c.position.y+=0.8;
+          c.position.lerpVectors(pos,end,0.5); c.position.y+=0.8;
           c.lookAt(end.x,end.y+0.8,end.z);
-          c.scale.z=v.pos.distanceTo(end);
+          c.scale.z=pos.distanceTo(end);
         }
       }
-      vv.root.position.copy(v.pos);
-      vv.root.rotation.set(v.pitch, v.yaw, v.roll, 'YXZ');
+      vv.root.position.copy(pos);
+      vv.root.rotation.set(pitch, yaw, roll, 'YXZ');
       // suspension: the hull squats under acceleration, dives under braking and leans out of turns
-      const acc = dt > 0 ? (v.speed - vv.lastSpeed) / dt : 0;
-      vv.lastSpeed = v.speed;
+      const acc = dt > 0 ? (speed - vv.lastSpeed) / dt : 0;
+      vv.lastSpeed = speed;
       const sea=v.type==='boat'||v.afloat;
       const ground = v.spec.move==='ground'&&!sea, soft = v.variant==='train'?0.14:v.type === 'tank' || v.type === 'apc' ? 0.5 : v.variant==='sidecar'||v.type==='atv'?1.28:1;
       vv.sag = damp(vv.sag, v.alive && ground ? Math.max(-1, Math.min(1, acc / 14)) * 0.045 * soft : 0, 6, dt);
-      vv.lean = damp(vv.lean, v.alive && ground ? Math.max(-1, Math.min(1, v.steer * v.speed / 12)) * 0.05 * soft : 0, 5, dt);
-      vv.bob += Math.abs(v.speed) * dt * 1.3;
-      const rough = v.alive && ground ? Math.min(1, Math.abs(v.speed) / 10)*soft : 0;
+      vv.lean = damp(vv.lean, v.alive && ground ? Math.max(-1, Math.min(1, steer * speed / 12)) * 0.05 * soft : 0, 5, dt);
+      vv.bob += Math.abs(speed) * dt * 1.3;
+      const rough = v.alive && ground ? Math.min(1, Math.abs(speed) / 10)*soft : 0;
       vv.chassis.rotation.set(vv.sag + Math.sin(vv.bob * 1.7) * 0.006 * rough, 0, vv.lean + Math.sin(vv.bob) * 0.008 * rough);
       vv.chassis.position.y = Math.sin(vv.bob * 2.3) * 0.012 * rough + (v.type === 'boat' && v.alive ? Math.sin(this.t * 1.6 + v.id) * 0.05 : 0);
-      if (v.type === 'boat' && v.alive) vv.chassis.rotation.set(Math.sin(this.t * 1.1 + v.id) * 0.02 - Math.min(0.08, Math.abs(v.speed) * 0.006), 0, Math.sin(this.t * 0.9 + v.id * 2) * 0.03 - v.steer * Math.min(1, Math.abs(v.speed) / 8) * 0.12);
+      if (v.type === 'boat' && v.alive) vv.chassis.rotation.set(Math.sin(this.t * 1.1 + v.id) * 0.02 - Math.min(0.08, Math.abs(speed) * 0.006), 0, Math.sin(this.t * 0.9 + v.id * 2) * 0.03 - steer * Math.min(1, Math.abs(speed) / 8) * 0.12);
       if(v.afloat&&v.alive){
         vv.chassis.position.y+=Math.sin(this.t*1.72+v.id)*0.045;
-        vv.chassis.rotation.x+=Math.sin(this.t*1.1+v.id)*0.021+Math.min(.047,Math.abs(v.speed)*.004);
+        vv.chassis.rotation.x+=Math.sin(this.t*1.1+v.id)*0.021+Math.min(.047,Math.abs(speed)*.004);
         vv.chassis.rotation.z+=Math.sin(this.t*1.28)*.025;
       }
       if(v.variant==='airship'&&v.alive)vv.chassis.rotation.z=Math.sin(this.t*.68+v.id)*.019;
       if(v.freighter){
-        vv.root.rotation.set(0,v.yaw,0,'YXZ');
+        vv.root.rotation.set(0,yaw,0,'YXZ');
         vv.chassis.rotation.set(0,0,0);vv.chassis.position.y=0;
       }
       if(vv.treads.length){
-        vv.trackTurn+=dt*v.steer*v.speed*.22;
+        vv.trackTurn+=dt*steer*speed*.22;
         for(const t of vv.treads){
-          const run=v.wheelSpin*.5+Math.sign(t.position.x)*vv.trackTurn;
+          const run=wheelSpin*.5+Math.sign(t.position.x)*vv.trackTurn;
           t.position.z=(t.position.y>0.5?-1:1)*(((run+.225)%.45+.45)%.45-.225);
         }
       }
       if (vv.lamps) vv.lamps.visible = v.alive && (v.lights ?? LOOK.night.value > .55) && v.occupied;
       for (const door of vv.doors) door.rotation.y = Math.sign(door.position.x)*Math.sin(v.doorT*Math.PI/1.2);
       for (let i=0; i<vv.loads.length; i++) vv.loads[i].visible = v.cargo > i*v.cargoCap/vv.loads.length;
-      if (vv.propeller) vv.propeller.rotation.z=v.rotor*(v.variant==='airship'?0.35:1);
-      if (vv.rotor) { vv.rotor.rotation.y = v.rotor; vv.tail!.rotation.x = v.rotor * 1.7; }
+      if (vv.propeller) vv.propeller.rotation.z=rotor*(v.variant==='airship'?0.35:1);
+      if (vv.rotor) { vv.rotor.rotation.y = rotor; vv.tail!.rotation.x = rotor * 1.7; }
       for (let i = 0; i < vv.wheels.length; i++) {
         const w = vv.wheels[i];
         // The simulation accumulates a reference-wheel angle. Convert travel to each tyre's rolling radius.
-        const travel=v.wheelSpin*(v.variant==='train'?.61:.5);
+        const travel=wheelSpin*(v.variant==='train'?.61:.5);
         w.rotation.x = -travel/w.position.y;
-        if (w.position.z < 0 && ground && v.variant!=='train') w.rotation.y = v.steer * (0.415+Math.sign(w.position.x)*v.steer*0.044);
+        if (w.position.z < 0 && ground && v.variant!=='train') w.rotation.y = steer * (0.415+Math.sign(w.position.x)*steer*0.044);
       }
-      if (vv.turret && vv.barrel) { vv.turret.rotation.y = v.turretYaw - v.yaw; vv.barrel.rotation.x = v.turretPitch - v.pitch * Math.cos(v.turretYaw - v.yaw); }
-      for (const mount of vv.mounts) mount.sync(v, vv.chassis, film?.time ?? this.m.time);
+      if (vv.turret && vv.barrel) { vv.turret.rotation.y = v.turretYaw - yaw; vv.barrel.rotation.x = v.turretPitch - pitch * Math.cos(v.turretYaw - yaw); }
+      for (const mount of vv.mounts) mount.sync(v, vv.chassis, film?.time ?? this.m.time,pose);
       if (vv.burnt === v.alive) {
         vv.burnt = !v.alive;
         if (this.batch) for (const p of vv.parts) this.batch.tint(p, vv.burnt ? 0x3a3632 : 0xffffff);
@@ -926,6 +930,7 @@ export class EntityViews {
     for(let i=this.vehicles.length;i<fleet.length;i++){
       const v=fleet[i];
       if(!v.mech) continue;
+      const pose=film ? v : this.ride?.pose(v) ?? v;
       const active=dropping && v.id===m.mechs?.personal.id;
       const falling=active && contact<0;
       let rig=this.walkers.get(i);
@@ -942,11 +947,11 @@ export class EntityViews {
           rig.root.position.set(site.x,site.y+dropAltitude(contact),site.z);
           rig.root.rotation.y=site.yaw+.63*(1-smoothstep(-1.2,-.07,contact));
         }else{
-          rig.root.position.copy(v.pos);
-          rig.root.rotation.y=v.yaw;
+          rig.root.position.copy(pose.pos);
+          rig.root.rotation.y=pose.yaw;
         }
         const twist=active?.48*(1-smoothstep(.19,.77,contact)):0;
-        rig.update(dt,v.speed,v.turretYaw-v.yaw+twist,falling?-.035:v.turretPitch,
+        rig.update(dt,pose.speed,v.turretYaw-pose.yaw+twist,falling?-.035:v.turretPitch,
           !!v.driver && time-v.driver.lastShotT<.09,cam.position.distanceTo(rig.root.position),active?contact:undefined);
       }
       if(active){
@@ -1022,7 +1027,8 @@ export class EntityViews {
       v.root.position.copy(s.pos);
       v.root.rotation.set(0,s.yaw,0,'YXZ');
       const chassis=s.vehicle?this.vehicles.find(q=>q.v.id===s.vehicle?.id)?.chassis:undefined;
-      const boarding=!s.vehicle?.mech && v.mount.update(s,v.root,seek?.3:dt,chassis);
+      const pose=!film && s.vehicle ? this.ride?.pose(s.vehicle) : undefined;
+      const boarding=!s.vehicle?.mech && v.mount.update(s,v.root,seek?.3:dt,chassis,pose);
       const shoulder=s.draggedBy;
       const hide = (s.vehicle ? !boarding || (!film && s === this.cockpitRider) : s.isPlayer && !s.showBody)
         || !!(shoulder?.carrying && shoulder.isPlayer && !shoulder.showBody)

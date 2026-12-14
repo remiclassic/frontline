@@ -53,6 +53,10 @@ export const WEAPONS: Record<string, WeaponDef> = {
   sandbag: tool('sandbag', 'Sandbag Kit', 'sandbag', 3),
 };
 registerArsenal(WEAPONS);
+// Append after the armoury to preserve the equipment indices in actor recordings.
+// Field finds have no reserve and cannot be bought, saved to a kit or resupplied.
+WEAPONS.emberwake = { ...gun('emberwake', 'Emberwake', 10, 600, 80, 0, 0, true, .008, .004, .03, 14, 1.08, 2), modes:['auto'], suppress:0 };
+WEAPONS.shatterbell = gun('shatterbell', 'Shatterbell', 88, 72, 4, 0, 0, false, .02, .004, 1.45, 92, 1.28, 2);
 
 export interface ClassDef {
   id: ClassId;

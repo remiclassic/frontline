@@ -250,6 +250,7 @@ export class ViewModel {
       }
     }else this.pending=0;
     const id=this.cur,model=this.modelFor(id),pose=presentation(id),motion=this.motion;
+    if(model.setCharge && p.slot.def.id===id)model.setCharge(p.slot.ammo/p.slot.def.mag);
     motion.advance(dt,pc,m,this.camera,opt,id,model,this.mount,this.tuning[id]??(model.melee?undefined:this.tuning[model.base]),this.pending);
     const reach=motion.reach;
     const throwing=id==='grenade'&&motion.toss>0;
@@ -261,11 +262,11 @@ export class ViewModel {
     this.dot.position.copy(model.sight);
     this.flash.position.copy(model.muzzle);
     this.flash.position.z-=.025;
-    this.flash.visible=motion.flash>0&&model.mesh.visible&&!!model.mag;
+    this.flash.visible=id!=='emberwake'&&motion.flash>0&&model.mesh.visible&&!!model.mag;
     if(this.flash.visible) {
       const item=arsenalItem(id), arcane=item&&(item.family==='launcher'||item.family==='hunt');
       const sightClearance=1-.42*pc.ads;
-      this.flash.material.color.setHex(arcane?item.color:0xffdda3).multiplyScalar(opt.reducedMotion?.66:1);
+      this.flash.material.color.setHex(id==='shatterbell'?0x72ecff:arcane?item.color:0xffdda3).multiplyScalar(opt.reducedMotion?.66:1);
       this.flash.scale.setScalar((opt.reducedMotion?.084:.142+.052*motion.flash/.045)*sightClearance);
       this.flash.rotation.z=opt.reducedMotion?0:(Math.floor(p.lastShotT*109)%13)*.43;
     }

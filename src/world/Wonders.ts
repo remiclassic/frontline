@@ -18,6 +18,8 @@ export interface WonderSite {
   map: MapDef;
   h: (x: number, z: number) => number;
   acc: (x: number, z: number) => GeoAcc;
+  /** Ornament on a single building or strung between two supports. */
+  adorn?: (x:number,z:number,otherX?:number,otherZ?:number)=>GeoAcc;
   vista: GeoAcc;
   /** Animate the part of the skyline added since this vertex. Coordinates are in world space. */
   move?: (first:number, pose:(seconds:number, matrix:THREE.Matrix4)=>void) => void;
@@ -175,7 +177,7 @@ export function departure(w: Omit<WonderSite,'vista'>, x:number, z:number, sign:
   const tx=x+15*sign;
   const y0=w.h(tx,z-25)+9.35, y1=w.h(tx,z+25)+9.35;
   for(const s of [-1,1]) {
-    const tz=z+25*s, y=s<0?y0:y1,a=w.acc(tx,tz);
+    const tz=z+25*s, y=s<0?y0:y1,a=w.adorn?.(tx,tz)??w.acc(tx,tz);
     a.prim(UNIT.cyl,tx,y+1.15,tz,.25,2.81,.25,timber);
     for(const dy of [.49,1.91,2.52])a.prim(UNIT.cyl,tx,y+dy,tz,.37,.13,.37,gold);
     a.prim(UNIT.ico,tx,y+2.89,tz,.59,.92,.59,glass);
@@ -183,8 +185,9 @@ export function departure(w: Omit<WonderSite,'vista'>, x:number, z:number, sign:
     standard(a,tx-sign*2.41,y-1.16,tz,-sign*Math.PI/2,2.37,cloth);
   }
   const height=(s:number)=>y0+(y1-y0)*(s/50+.5)+2.36-3.22*(1-s*s/625);
+  const line=w.adorn?.(tx,z-25,tx,z+25);
   for(let j=-20;j<20;j++) {
-    const u=1.25*j,v=u+1.25, mid=z+(u+v)*.5, a=w.acc(tx,mid);
+    const u=1.25*j,v=u+1.25, mid=z+(u+v)*.5, a=line??w.acc(tx,mid);
     const low=height(u),high=height(v),delta=high-low;
     a.box(tx,(low+high)/2,mid,.051,.052,Math.hypot(1.25,delta)+.02,timber,-Math.atan2(delta,1.25));
     const flag=(color:number) => {
@@ -201,7 +204,7 @@ export function departure(w: Omit<WonderSite,'vista'>, x:number, z:number, sign:
   }
   for(const s of [-1,1]) {
     const off=s*6.25,y=height(off);
-    const a=w.acc(tx,z+off);
+    const a=line??w.acc(tx,z+off);
     a.prim(UNIT.cyl,tx,y-.4,z+off,.072,.86,.072,brass);
     standard(a,tx,y-.78,z+off,-sign*Math.PI/2,1.59,cloth);
   }

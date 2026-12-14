@@ -154,16 +154,32 @@ export class NavGrid {
   ci(x: number) { const i = Math.floor((x + this.half) / CELL); return i < 0 ? 0 : i >= this.N ? this.N - 1 : i; }
   cx(i: number) { return -this.half + (i + 0.5) * CELL; }
 
-  blockRect(x: number, z: number, hx: number, hz: number, yaw: number, draw = true) {
+  blockRect(x: number, z: number, hx: number, hz: number, yaw: number, draw = true, cells?:number[]) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const ex = Math.abs(hx * c) + Math.abs(hz * s) + 2, ez = Math.abs(hx * s) + Math.abs(hz * c) + 2;
     const pad = 1.3;
     for (let j = this.ci(z - ez); j <= this.ci(z + ez); j++) for (let i = this.ci(x - ex); i <= this.ci(x + ex); i++) {
       const dx = this.cx(i) - x, dz = this.cx(j) - z;
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
-      if (Math.abs(lx) < hx + pad && Math.abs(lz) < hz + pad) this.blocked[j * this.N + i] = 1;
+      if (Math.abs(lx) < hx + pad && Math.abs(lz) < hz + pad) {
+        const k = j * this.N + i;
+        this.blocked[k] = Math.min(255,this.blocked[k]+1);
+        cells?.push(k);
+      }
     }
     if (draw) this.footprints.push([x, z, hx, hz, yaw]);
+  }
+
+  /** A building may overlap another building, a fixed obstacle and temporary
+   * cover. Release only its own contribution to the original map mask. */
+  setFootprint(cells:number[], standing:boolean) {
+    const ground=this.stat??this.blocked;
+    for(const k of cells) {
+      ground[k]+=standing?1:-1;
+      if (!this.dyn?.[k]) this.blocked[k]=ground[k];
+    }
+    this.markMargin(cells);
+    this.version++;
   }
 
   /** Bake the vehicle grid: building footprints grown by a cell, plus every ground-level obstacle (trees, fences, sandbags). */
@@ -195,7 +211,7 @@ export class NavGrid {
   }
 
   setCost(x: number, z: number, c: number) { this.cost[this.ci(z) * this.N + this.ci(x)] = c; }
-  isBlocked(x: number, z: number) { return this.blocked[this.ci(z) * this.N + this.ci(x)] === 1; }
+  isBlocked(x: number, z: number) { return !!this.blocked[this.ci(z) * this.N + this.ci(x)]; }
 
   /** Nearest unblocked cell centre to (x, z). */
   nearestFree(x: number, z: number): [number, number] {

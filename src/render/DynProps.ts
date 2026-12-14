@@ -7,7 +7,8 @@ import { crown } from '../world/Conifer';
 import { MAP } from '../world/Layout';
 import { MAT_METAL,MAT_WOOD } from '../world/Colliders';
 import { crackedSeal, rampartFace, watchLantern } from './Ramparts';
-import { sectionHeight, type DynamicWorld, type Breakable, type Pane, type Section } from '../world/Dynamic';
+import { sectionHeight, type DynamicWorld, type Breakable, type Pane, type Section, type Shell } from '../world/Dynamic';
+import { ShellView } from './ShellView';
 
 const solid = new THREE.MeshLambertMaterial();
 import type { FilmProps } from '../core/BattleFilm';
@@ -77,6 +78,7 @@ function timberSpan(b: Section) {
 /** Draws the changeable parts of the map, including loose props and their resting poses. */
 export class DynProps {
   private group = new THREE.Group();
+  private buildings?:ShellView;
   private decks: THREE.InstancedMesh | null=null;
   private deckPose:number[]=[];
   private spans = new Map<Section,THREE.Mesh>();
@@ -108,6 +110,7 @@ export class DynProps {
 
   constructor(scene: THREE.Scene, private dyn: DynamicWorld) {
     scene.add(this.group);
+    if(dyn.shells.length) this.buildings=new ShellView(this.group,dyn.shells,solid);
     let painted: THREE.MeshLambertMaterial | undefined;
     if (dyn.bridges.length) {
       painted = new THREE.MeshLambertMaterial({vertexColors:true});
@@ -279,10 +282,10 @@ export class DynProps {
     if(b.kind==='rampart') this.rampart(b,b.y+h);
     if (b.gable && this.gables) {
       const r=b.gable,k=this.roofSlots.get(b)!;
-      if (!r.col) this.gables.setMatrixAt(k,ZERO);
+      if (b.stage===3) this.gables.setMatrixAt(k,ZERO);
       else this.set(this.gables,k,r.x+s*.1,r.y+r.h/2,r.z+c*.1,r.w+.2,r.h,r.d,b.yaw,b.stage===2?0x644835:r.color);
       const trusses=this.trusses!;
-      if(!r.col || b.material===MAT_METAL) trusses.setMatrixAt(k,ZERO);
+      if(b.stage===3 || b.material===MAT_METAL) trusses.setMatrixAt(k,ZERO);
       else trusses.setMatrixAt(k,this.m4);
       trusses.boundingSphere=null;
       trusses.instanceMatrix.needsUpdate=true;
@@ -316,6 +319,9 @@ export class DynProps {
       }
     } else if (pose>0 && (b.raised || b.stage!==3)) {
       for(let i=0;i<4;i++) this.set(mesh,base+i,b.x,b.y+(b.h+0.12+i*0.19)*pose+(1-pose)*(i+0.5)*b.h/4,b.z,b.w,0.18*pose+(1-pose)*b.h/4,b.d,b.yaw,b.color);
+    } else if (b.stage===3 && b.kind==='parapet') {
+      // The deck goes with the tower. Never leave fragments floating at its old height.
+      for(let i=0;i<4;i++) mesh.setMatrixAt(base+i,ZERO);
     } else if (b.stage===3 && b.rubbleY) {
       // Keep the centre clear, with a jagged shoulder on either side of the gap.
       for(let i=0;i<4;i++) {
@@ -351,7 +357,7 @@ export class DynProps {
   private fracture(mesh:THREE.InstancedMesh,b:Section,pose:number,c:number,s:number) {
     let start=this.fractureSlots.get(b);
     if (b.kind==='pine') return;
-    if (!b.stage || b.raised || pose>0) {
+    if (!b.stage || b.raised || pose>0 || (b.kind==='parapet' && b.stage===3)) {
       if (start!==undefined) for(let j=0;j<6;j++) mesh.setMatrixAt(start+j,ZERO);
       return;
     }
@@ -462,6 +468,37 @@ export class DynProps {
     this.lamps.instanceColor!.needsUpdate=true;
   }
 
+  shell(b:Shell) {
+    this.buildings?.draw(b,b.stage,true);
+    for(const p of b.panes) if(p.broken) this.breakPane(p);
+    if(b.stage===3) {
+      for(const part of b.sections) this.section(part);
+      for(const d of b.doors) if(this.doors) {
+        this.doors.setMatrixAt(d.id,ZERO);
+        this.doorSwing[d.id]=-2;
+        this.doors.instanceMatrix.needsUpdate=true;
+      }
+    }
+  }
+
+  replayShells(stages:Uint8Array,last?:Uint8Array) {
+    for(const b of this.dyn.shells) {
+      const stage=stages[b.id];
+      if(stage===last?.[b.id]) continue;
+      this.buildings?.draw(b,stage);
+      if(this.glass && b.stage>=2) for(const p of b.panes) {
+        if(stage>=2) this.breakPane(p);
+        else this.set(this.glass,p.id,p.x,p.y+p.h/2,p.z,p.w,p.h,.04,p.yaw,0xffffff);
+        this.glass.instanceMatrix.needsUpdate=true;
+      }
+      if(this.doors && b.stage===3) for(const d of b.doors) {
+        if(stage===3) this.doors.setMatrixAt(d.id,ZERO);
+        else this.set(this.doors,d.id,d.x,d.y+(d.h+.055)/2,d.z,d.w-.06,d.h-.115,.07,d.yaw,0xffffff);
+        this.doors.instanceMatrix.needsUpdate=true;
+      }
+    }
+  }
+
   /** Reuse the section's render slots while preserving simulation state. */
   replaySections(stages:Uint8Array,last?:Uint8Array) {
     this.dyn.sections.forEach((s,i)=>{
@@ -485,6 +522,7 @@ export class DynProps {
   }
 
   sync() {
+    this.buildings?.sync();
     this.syncLamps();
     this.dyn.bridges.forEach((d,i)=>this.drawDeck(i,d.down?1:0));
     const dyn = this.dyn;
@@ -513,6 +551,7 @@ export class DynProps {
 
   /** Doors swing on their hinge; only the ones that moved are rewritten. */
   update(dt=0) {
+    this.buildings?.update(dt);
     if (this.glass) {
       const pane = this.glass.material as THREE.MeshBasicMaterial;
       pane.color.setRGB(.4 + LOOK.night.value*1.92, .66, .82 - LOOK.night.value*.74);
@@ -554,6 +593,7 @@ export class DynProps {
   dispose() {
     this.group.removeFromParent();
     release(this.group);
+    this.buildings?.dispose();
     if (this.lamps) { (this.lamps.material as THREE.Material).dispose(); this.lamps.dispose(); }
     this.glass?.material && (this.glass.material as THREE.Material).dispose();
     this.crowns?.geometry.dispose();

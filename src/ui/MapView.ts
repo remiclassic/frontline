@@ -5,7 +5,8 @@ import { MAP, MAP_HALF, ROADS, HQ, BRIDGE, TRENCHES, survey } from '../world/Lay
 import { GRID_N, type Match, type SpawnPoint, type Mark, type Fob } from '../sim/Match';
 import type { Vehicle } from '../sim/Vehicle';
 import type { Soldier } from '../sim/Soldier';
-import { SQUAD_KINDS, WARD } from '../config';
+import { SQUAD_KINDS, WARD, WEAPONS } from '../config';
+import { fieldColor } from '../sim/FieldCaches';
 import { cellCentre, canTake, ironTarget, TERR_CELL } from '../sim/Modes';
 import { huntPin, valleyPins } from './HuntHUD';
 import { frontierPins } from './FrontierHUD';
@@ -14,6 +15,57 @@ import { ironPins } from './IronHUD';
 
 export const COL = { friend: '#5aa9e6', enemy: '#f0604d', neutral: '#d9d8d0', squad: '#86e07f', amber: '#f2b33d' };
 const BASE = 840;
+
+/** An orange flame and an ice-blue bell read at minimap size. The tactical
+ * map also names each pickup and counts down until the case reopens. */
+export function drawCaches(ctx:CanvasRenderingContext2D,m:Match,X:(x:number)=>number,Y:(z:number)=>number,u:number,mini=false) {
+  if(!m.caches?.length)return;
+  ctx.save();
+  for(const c of m.caches){
+    const wait=Math.ceil(c.readyAt-m.time);
+    const px=X(c.x),py=Y(c.z);
+    if((mini && wait>0) || px<0 || py<0 || px>ctx.canvas.width || py>ctx.canvas.height)continue;
+    const hot=c.id==='emberwake', color=wait>0?'#b6bbb8':fieldColor[c.id];
+    // At overview zoom the flag can be wider than the distance to its
+    // supply case. Point back to the precise spot without hiding the flag.
+    let x=px,y=py;
+    for(const o of m.objectives){
+      const dx=x-X(o.def.x),dy=y-Y(o.def.z),d=Math.hypot(dx,dy);
+      if(d>u*(mini?17:52) || !m.known(o,m.player.team))continue;
+      if(mini){
+        if(d>0){x+=dx*(17*u/d-1);y+=dy*(17*u/d-1);}
+      }else{
+        x=X(o.def.x)+(dx>0?1:-1)*Math.max(Math.abs(dx),26*u);
+        y=Math.min(py,Y(o.def.z)-15*u);
+      }
+      if(x===px && y===py)break;
+      ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y);
+      ctx.lineWidth=u;ctx.strokeStyle=color;ctx.stroke();
+      break;
+    }
+    ctx.save();ctx.translate(x,y);ctx.scale(u,u);
+    ctx.lineWidth=1.4;ctx.strokeStyle=color;ctx.fillStyle='#1c1916';
+    ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle=color;ctx.beginPath();
+    if(hot){
+      ctx.moveTo(0,-6);ctx.bezierCurveTo(7,1,4,5,0,5);ctx.bezierCurveTo(-5,5,-5,1,-3,-2);
+      ctx.lineTo(-2,0);ctx.closePath();
+    }else{
+      ctx.moveTo(-5,2);ctx.lineTo(-3,0);ctx.bezierCurveTo(-3,-7,3,-7,3,0);
+      ctx.lineTo(5,2);ctx.closePath();ctx.fillRect(-1,3,2,2);
+    }
+    ctx.fill();
+    if(!mini){
+      const label=WEAPONS[c.id].name+(wait>0?' · '+wait+'s':'');
+      ctx.font='700 10px Bahnschrift, sans-serif';
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.strokeStyle='#151315';ctx.lineWidth=3;
+      ctx.strokeText(label,0,-15);ctx.fillText(label,0,-15);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
 
 /** Draw the actual remaining stone on both maps. A broken panel leaves
  * a gap in the line. Gold diamonds turn into green crossing bars. */
@@ -440,6 +492,7 @@ export class MapView {
     }
     // outposts, field structures and the squad rally point
     if (F.supply) {
+      drawCaches(ctx,m,X,Y,u);
       for (const f of m.fobs) {
         if (f.team !== pt) continue;
         const x = X(f.x), y = Y(f.z);

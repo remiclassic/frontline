@@ -1,11 +1,64 @@
 import * as THREE from 'three/webgpu';
 import { GeoAcc } from '../world/Geo';
+import type { Shell } from '../world/Dynamic';
+import { lampOwners } from './LightField';
+
+interface Span { first:number; end:number; shell:Shell; peer?:Shell; }
+interface Part extends Span { geometry:THREE.BufferGeometry; }
+export const shellParts=new WeakMap<Shell,Part[]>();
+export const suspendedParts=new WeakMap<Shell,Part[]>();
 
 /** A contiguous draw prefix per level. Retain complete elements, never
  * decimate individual faces or discard light sources and silhouette beams.
  * The three levels share the same GPU allocation and the same draw call. */
 export class SceneryBatch extends GeoAcc {
   private cuts:number[]=[];
+  private spans:Span[]=[];
+  markShell(first:number,shell:Shell) {
+    this.spans.push({first,end:this.vertexCount,shell});
+  }
+
+  /** Skyline ornaments are supplied after the street layout is finished.
+   * Keep these strong silhouettes in the coarsest tier of the same batch. */
+  ornament(a:GeoAcc,shell:Shell,peer?:Shell) {
+    const first=this.vertexCount;
+    for(const key of ['pos','nor','col'] as const) for(const v of a[key]) this[key].push(v);
+    this.spans.push({first,end:this.vertexCount,shell,peer});
+  }
+
+  /** LOD sorting retains source order within each of its three bands. Track
+   * one contiguous range per band, without retaining the staging arrays. */
+  private bindShells(geometry:THREE.BufferGeometry, levels?:number[]) {
+    if (!this.spans.length) return geometry;
+    const parts:Part[]=[];
+    lampOwners.set(geometry,parts);
+    let i=0,medium=0,fine=0;
+    const offsets=(n:number)=>{
+      if(!levels) return [n];
+      while(i<this.cuts.length && this.cuts[i]<n) {
+        const count=this.cuts[i+1]-this.cuts[i];
+        if(this.cuts[i+2]===1) medium+=count;
+        else fine+=count;
+        i+=3;
+      }
+      return [n-medium-fine,levels[0]+medium,levels[1]+fine];
+    };
+    for(const span of this.spans) {
+      const starts=offsets(span.first), ends=offsets(span.end);
+      starts.forEach((first,j)=>{
+        if(ends[j]<=first) return;
+        const part={geometry,shell:span.shell,peer:span.peer,first,end:ends[j]};
+        parts.push(part);
+        const registry=span.peer?suspendedParts:shellParts;
+        for(const owner of [span.shell,span.peer]) if(owner){
+          const slices=registry.get(owner);
+          if(slices) slices.push(part);
+          else registry.set(owner,[part]);
+        }
+      });
+    }
+    return geometry;
+  }
   override prim(...args:Parameters<GeoAcc['prim']>) {
     const begin=this.vertexCount;
     super.prim(...args);
@@ -16,7 +69,7 @@ export class SceneryBatch extends GeoAcc {
   }
 
   override build() {
-    if(this.cuts.length<48)return super.build();
+    if(this.cuts.length<48)return this.bindShells(super.build());
     const n=this.vertexCount;
     const geometry = new THREE.BufferGeometry();
     const data=[this.pos,this.nor,this.col];
@@ -44,7 +97,7 @@ export class SceneryBatch extends GeoAcc {
     geometry.userData.ranges=levels;
     geometry.computeBoundingSphere();
     geometry.computeBoundingBox();
-    return geometry;
+    return this.bindShells(geometry,levels);
   }
 }
 

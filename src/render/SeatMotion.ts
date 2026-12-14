@@ -2,6 +2,7 @@ import { Euler, Quaternion, Vector3, type Group } from 'three/webgpu';
 import { clamp, smoothstep } from '../core/math';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
+import type { RidePose } from './RideMotion';
 import { gunnerPivot, seatLayout } from './SeatLayout';
 
 const orientation = new Euler(0,0,0,'YXZ');
@@ -9,11 +10,11 @@ const hull = new Quaternion(), inverse = new Quaternion();
 const origin = new Vector3(), up = new Vector3(0,1,0);
 
 /** Chassis-space seat root and yaw shared by the rider and the camera. */
-export function seatTransform(v: Vehicle, i: number, out: Vector3): number {
+export function seatTransform(v: Vehicle, i: number, out: Vector3, yaw=v.yaw): number {
   const seat = seatLayout(v,i);
   out.set(seat.x, seat.y, seat.z);
   if (!seat.swivel) return seat.yaw;
-  const pivot = gunnerPivot(v), turn = v.turretYaw - v.yaw;
+  const pivot = gunnerPivot(v), turn = v.turretYaw - yaw;
   const dx = seat.x - pivot.x, dz = seat.z - pivot.z, c = Math.cos(turn), sn = Math.sin(turn);
   out.x = pivot.x + dx*c + dz*sn;
   out.z = pivot.z - dx*sn + dz*c;
@@ -48,7 +49,7 @@ export class SeatMotion {
     this.lastRotation.copy(root.quaternion);
   }
 
-  update(s: Soldier, root: Group, dt: number, chassis?: Group) {
+  update(s: Soldier, root: Group, dt: number, chassis?: Group, ride?: RidePose) {
     const v = s.vehicle;
     const fresh = s.spawnCount!==this.spawn || dt>.25 || s.state==='dead' || s.knockdownT>0;
     const switching = !!v && v===this.vehicle && s.seat!==this.seat;
@@ -64,13 +65,14 @@ export class SeatMotion {
     if (v) {
       if (s.seat<0 || s.seat>=v.seats.length) return false;
       // Keep the freighter deck horizontal, just as VehicleView does.
-      hull.setFromEuler(orientation.set(v.freighter ? 0 : v.pitch, v.yaw, v.freighter ? 0 : v.roll,'YXZ'));
-      origin.copy(v.pos);
+      const pose = ride ?? v;
+      hull.setFromEuler(orientation.set(v.freighter ? 0 : pose.pitch, pose.yaw, v.freighter ? 0 : pose.roll,'YXZ'));
+      origin.copy(pose.pos);
       if (chassis) {
-        origin.copy(chassis.position).applyQuaternion(hull).add(v.pos);
+        origin.copy(chassis.position).applyQuaternion(hull).add(pose.pos);
         hull.multiply(chassis.quaternion);
       }
-      this.rotation.setFromAxisAngle(up, seatTransform(v,s.seat,this.target));
+      this.rotation.setFromAxisAngle(up, seatTransform(v,s.seat,this.target,pose.yaw));
     } else {
       this.target.copy(root.position);
       this.rotation.copy(root.quaternion);

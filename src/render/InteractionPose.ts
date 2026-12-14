@@ -9,6 +9,8 @@ import { clamp, damp, smoothstep } from '../core/math';
 import { GeoAcc, sharedMat } from '../world/Geo';
 import { leaderCarbine, woodlandInsert } from './creatures/Fox';
 import { buildModel, gear as buildTool } from './viewmodel/Equipment';
+import { fieldArms } from './viewmodel/FieldArms';
+import { isFieldWeapon } from '../sim/FieldCaches';
 import { metres } from './viewmodel/Tailoring';
 import { presentation, type Item, type Socket } from './viewmodel/Poses';
 import { BodyReaction } from './BodyReaction';
@@ -24,6 +26,7 @@ interface Prop {
   edge:Vector3;
 }
 const standardModels=new Map<string,Prop>();
+function heldArt(id:string){return isFieldWeapon(id)?fieldArms[id]:arsenalItem(id);}
 const woodHome=new Vector3(0,-.005,-.13), woodEdge=new Vector3(-.019,-.06,0);
 // Hawthorn's original wooden prop has its own geometry, shared by the
 // standard woodland rifle. Other designs use the studio's native sockets.
@@ -114,10 +117,11 @@ export class InteractionPose {
   }
   /** Most frames use one rigid, batched prop. Reuse the same two
    * component meshes on the frames when the parts move independently. */
-  private arm(item:ArsenalItem){
+  private arm(item:ArsenalItem | typeof fieldArms[keyof typeof fieldArms]){
     let prop=this.arms.get(item.id);
     if(!prop){
-      const {mesh,mag,magPos,magEdge}=buildModel(item.base,undefined,this.finish,item.id===item.base?undefined:item);
+      const {mesh,mag,magPos,magEdge}=item.family==='field'?buildModel(item.id):
+        buildModel(item.base,undefined,this.finish,item.id===item.base?undefined:item);
       const whole=mag?mergeGeometries([mesh.geometry,mag.geometry.clone().translate(...magPos.toArray())]):mesh.geometry;
       prop={whole,shell:mesh.geometry,insert:mag?.geometry,home:magPos,edge:magEdge};
       this.arms.set(item.id,prop);
@@ -127,7 +131,7 @@ export class InteractionPose {
   defaultModel(id:string,fallback:BufferGeometry){
     this.regular=fallback;
     this.equipped=undefined;
-    const item=arsenalItem(id);
+    const item=heldArt(id);
     return item&&id!=='rifle'?(this.equipped=this.arm(item).whole):fallback;
   }
   inspect(t:number) { this.layers.inspect(t); }
@@ -154,7 +158,7 @@ export class InteractionPose {
     this.equipped=undefined;
     const held=s.slots[this.layers.heldSlot].def;
     const selected=held.id;
-    const entry=selected&&!s.treatT?arsenalItem(selected):undefined;
+    const entry=selected&&!s.treatT?heldArt(selected):undefined;
     const arm=entry&&entry.id!=='rifle'?entry:undefined;
     if(arm){
       this.equipped=gear.geometry=this.arm(arm).whole;

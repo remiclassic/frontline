@@ -78,14 +78,12 @@ function antlerTree(w: WonderSite) {
   for(const s of sides) pendant(detail,[x+2.7*s,y+13,z],2.9,.65,amber);
 }
 
-/** Whalebone spires and votive lamps hang from the permanent watchtowers.
- * The deck and both of its rails can drop away independently beneath them. */
+/** Whalebone spires rest on the towers. Lantern chains need both supports. */
 function lanternReach(w: WonderSite) {
-  const a=w.vista;
   const towers: V3[]=[[-26,w.h(-26,-14)+9.3,-14],[27,w.h(27,15)+9.3,15]];
   const bone=0xf7daad, dark=0x29473d;
   for(const [x,y,z] of towers) {
-    const near=w.acc(x,z);
+    const ornament=w.adorn?.(x,z), a=ornament??w.vista, near=ornament??w.acc(x,z);
     turned(a,x,y,z,dark,[[-1,1.83],[.1,2.71],[1,1.6],[5,.95],[6.5,1.66],[7.6,.91],[13,.47],[16,.1]]);
     for(const h of [0,1.3,4.8,6,7.5,11.5,14.4]) drum(a,x,y+h,z,h<.5?2.8:h<8?1.62:.65,.29,brass);
     for(let i=0;i<8;i++){
@@ -99,6 +97,7 @@ function lanternReach(w: WonderSite) {
     for(let i=0;i<3;i++)drum(a,x,y+13.8+i*1.6,z,i===1?1.97:1.72,.17,brass);
     a.prim(UNIT.cone,x,y+20.18,z,2.55,3.1,2.55,brass);
   }
+  const a=w.adorn?.(-26,-14,27,15)??w.vista;
   for(const side of sides){
     const p=(t:number):V3=>[-26+53*t, towers[0][1]*(1-t)+towers[1][1]*t+9+3*side-5*sin(PI*t), -14+29*t+side*2.5*sin(PI*t)];
     for(let i=0;i<30;i++){

@@ -56,6 +56,7 @@ import { FieldDialogue } from './core/FieldDialogue';
 import { GameRenderer } from './render/Renderer';
 import { EntityViews } from './render/Views';
 import { Effects } from './render/Effects';
+import { FieldCacheView } from './render/FieldCacheView';
 import { ActionEffects } from './render/ActionEffects';
 import { GroundTrails, sampleGround } from './render/GroundTrails';
 import { Culler } from './render/Culler';
@@ -75,7 +76,7 @@ import { DynProps } from './render/DynProps';
 import { Access } from './ui/Access';
 import { TouchControls, touchWanted } from './ui/Touch';
 import type { Editor } from './editor/Editor';
-import type { Breakable, Impact, Pane, Door, Section } from './world/Dynamic';
+import type { Breakable, Impact, Pane, Door, Section, Shell } from './world/Dynamic';
 import type { ImpactKind } from './sim/PropPhysics';
 import { mulberry32 } from './core/math';
 import { CAMP_MAP } from './warcamp/Settlement';
@@ -200,6 +201,7 @@ export class Game {
   bench: Bench | null = null;
   dbg = new DebugOverlay();
   dynProps: DynProps | null = null;
+  private fieldCases?:FieldCacheView;
   access!: Access;
   /** on-screen controls on phones and tablets */
   touch: TouchControls | null = null;
@@ -976,6 +978,8 @@ export class Game {
       this.match.disposeBattleObjects();
     }
     this.views?.dispose();
+    this.fieldCases?.dispose();
+    this.fieldCases=undefined;
     this.vm?.dispose();
     this.gr.removeViewmodel();
     this.match = null; this.pc = null; this.views = null; this.vm = null;
@@ -1024,6 +1028,7 @@ export class Game {
       this.zombieSession=new ZombieSession(this,m);
     }
     this.dynProps?.sync();
+    if(m.caches.length)this.fieldCases=new FieldCacheView(this.gr.scene,m.caches);
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
     m.ev.on('chart',()=>{ if (!this.ui.mapOpen) this.toggleMap(); });
     m.ev.on('lantern',()=>this.dynProps?.syncLamps());
@@ -1048,6 +1053,20 @@ export class Game {
     m.ev.on('propMove', (b:Breakable) => this.dynProps?.moveProp(b));
     m.ev.on('propBump', (b:Breakable) => propImpact(b.kind,b,b.motion!,false));
     let breachNoteUntil=0;
+    m.ev.on('ignite',({x,y,z}:{x:number;y:number;z:number})=>{
+      this.audio.play('wood','sfx',.46,.65,x,y,z,7,50);
+      this.audio.play('wood','sfx',.21,1.36,x,y,z,7,42,.42);
+    });
+    m.ev.on('shell',(b:Shell)=>{
+      this.dynProps?.shell(b);
+      if(Math.hypot(b.x-this.gr.camera.position.x,b.z-this.gr.camera.position.z)>135)return;
+      this.audio.smash(b.x,b.y+1,b.z,false);
+      if(b.stage===3){
+        this.audio.play('thud','sfx',1.2,.42,b.x,b.y,b.z,24,150,.2);
+        this.audio.play('wood','sfx',.78,.62,b.x,b.y,b.z,16,120,.38);
+        breachNoteUntil=m.time+1.4;
+      }
+    });
     m.ev.on('section', (b: Section) => {
       this.dynProps?.section(b);
       if (b.impact && (b.kind==='crate'||b.kind==='pine')) {
@@ -1517,12 +1536,17 @@ export class Game {
     });
     m.ev.on('shot', (e: any) => {
       const s: Soldier = e.s;
+      if(e.def?.id==='emberwake'){
+        a.emberwake(e.ox,e.oy,e.oz);
+        return;
+      }
       if (e.missile) {
         a.play('whiz', 'sfx', 1.1, .48, e.ox, e.oy, e.oz, 18, 160);
         a.play('thud', 'sfx', .9, .7, e.ox, e.oy, e.oz, 18, 160);
         return;
       }
       if (e.pulseRadius) {
+        if(e.def?.id==='shatterbell')a.play('bronze','sfx',.75,.59,e.ox,e.oy,e.oz,14,115);
         a.play('whiz', 'sfx', .8, .58, e.ox, e.oy, e.oz, 12, 90);
         if (e.type !== 'none') a.play('thud', 'sfx', .9, .62, e.ex, e.ey, e.ez, 18, 90);
         return;
@@ -1733,6 +1757,7 @@ export class Game {
       const s0=performance.now();
       this.battleClock.advance(dt,h=>{
         const before=m.time;
+        pc.ride.capture(p.vehicle);
         m.update(h);
         if(before===m.time)return;
         // Contact is an edge, valid only until the next simulation tick.
@@ -1747,6 +1772,7 @@ export class Game {
           if(s.gait.contact>=0)this.audio.stepAt(s.pos.x,s.pos.y,s.pos.z,pc.surface(s,s.pos.y<-.45),s.prone||s.crouch);
         }
       });
+      pc.ride.sample(p.vehicle,this.battleClock.alpha);
       simMs=performance.now()-s0;
       if(issuing)inp.withoutControls(()=>pc.update(dt));
       else pc.update(dt);
@@ -1811,11 +1837,13 @@ export class Game {
       const v0 = performance.now();
       if (m && this.views && !this.cinema) {
         this.views.cockpitRider = this.state === 'playing' && !this.photo && this.pc?.cockpit ? m.player : null;
+        this.views.ride = this.state === 'playing' ? this.pc?.ride : undefined;
         this.views.update(dt, cam);
         const b = this.pc?.build;
         this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err);
       }
       if(!this.cinema)this.dynProps?.update(dt);
+      if(m)this.fieldCases?.update(m.time,this.settings.data.reducedMotion);
       if(m?.hunt)this.huntSession?.update(m.over?0:dt);
       if(m?.frontier)this.frontierSession?.view.update(dt);
       if(m?.zombies)this.zombieSession?.update();

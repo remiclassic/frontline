@@ -23,6 +23,7 @@ interface Sample {
   fleet: Float32Array;
   flags: Float32Array;
   structures: Uint8Array;
+  shells: Uint8Array;
   props: FilmProps;
 }
 export interface FilmMark { time:number; label:string; actor?:number; vehicle?:number; }
@@ -34,6 +35,7 @@ export interface FilmPose {
   fleet:Vehicle[];
   flags:Float32Array;
   structures:Uint8Array;
+  shells:Uint8Array;
   props:FilmProps;
 }
 
@@ -75,6 +77,9 @@ function snapshot(m:Match,hour:number,weather:Weather,last?:Sample):Sample {
   const fleet=new Float32Array(fleetSize(m));
   const flags=new Float32Array(m.objectives.length*3);
   let structures=last?.structures;
+  let shells=last?.shells;
+  if(!shells || shells.length!==m.dyn.shells.length || m.dyn.shells.some((s,i)=>shells![i]!==s.stage))
+    shells=Uint8Array.from(m.dyn.shells,s=>s.stage);
   const sections=m.dyn.sections;
   if(!structures || structures.length!==sections.length ||
     sections.some((s,i)=>structures![i]!==s.stage+(s.raised?4:0))) {
@@ -88,7 +93,7 @@ function snapshot(m:Match,hour:number,weather:Weather,last?:Sample):Sample {
     fleet[cursor++]=mount.pitch;
   }
   m.objectives.forEach((o,i)=>flags.set([o.owner,o.control,Number(!!o.crown?.broken)],i*3));
-  return {time:m.time,hour,weather,people,fleet,flags,structures,props:propSnapshot(m,last?.props),pier:!!m.scenario?.journey?.built};
+  return {time:m.time,hour,weather,people,fleet,flags,structures,shells,props:propSnapshot(m,last?.props),pier:!!m.scenario?.journey?.built};
 }
 
 // Render-only instances share immutable definitions with live entities. No seek
@@ -155,6 +160,7 @@ export class BattleFilm {
     m.ev.on('mechDrop',(v:Vehicle)=>mark(v.spec.name+' airdrop',m.player));
     m.ev.on('scenarioGoal',()=>mark('Mission goal',m.player));
     m.ev.on('section',(s:{stage:number;kind:string})=>{if(s.stage===3&&s.kind!=='pine')mark('Collapse · '+s.kind,m.player);});
+    m.ev.on('shell',s=>{if(s.stage===3)mark(s.kind==='tower'?'Watchtower down':'Building collapsed',m.player);});
     m.ev.on('control',({player}:{player:Soldier})=>mark('Taking over · '+player.name,player));
     m.ev.on('shot',(e:{ox:number;oy:number;oz:number;ex:number;ey:number;ez:number;cannon:boolean})=>
       this.append({time:m.time,kind:'flash',x:e.ox,y:e.oy,z:e.oz,ex:e.ex,ey:e.ey,ez:e.ez,wide:e.cannon}));
@@ -191,13 +197,14 @@ export class BattleFilm {
     const pose=this.pose??={
       people:actorViews(m.soldiers),
       fleet:m.vehicles.map(v=>Object.assign(proxy(v),{seats:v.seats.map(()=>null),tow:null,mounts:v.mounts.map(g=>({...g}))})),
-      time:0,flags:f[0].flags,structures:f[0].structures,props:f[0].props,pier:false,hour:0,weather:f[0].weather
+      time:0,flags:f[0].flags,structures:f[0].structures,shells:f[0].shells,props:f[0].props,pier:false,hour:0,weather:f[0].weather
     };
     time=clamp(time,this.start,this.end);
     let lo=0,hi=f.length;
     while(lo+1<hi){const mid=(lo+hi)>>1;if(f[mid].time<=time)lo=mid;else hi=mid;}
     const a=f[lo],b=f[hi]??a,span=b.time-a.time,k=span?(time-a.time)/span:0;
     pose.time=time;pose.flags=a.flags;pose.structures=a.structures;pose.pier=a.pier;
+    pose.shells=a.shells;
     pose.props=mixProps(a.props,b.props,k);
     pose.hour=(a.hour+((b.hour-a.hour+36)%24-12)*k+24)%24;pose.weather=a.weather;
     const u=a.fleet,w=b.fleet;

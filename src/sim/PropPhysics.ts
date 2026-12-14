@@ -51,6 +51,14 @@ export class PropPhysics {
           p.x=x; p.z=z;
           continue;
         }
+      } else {
+        const shell=dyn.shellByCollider.get(c);
+        if(shell){
+          const dx=x-p.x, dz=z-p.z, depth=Math.hypot(dx,dz);
+          const weight=v.mech ? mass.tank : v.type==='rover' ? variantMass[v.variant] : mass[v.type];
+          if(depth>1e-7)this.m.destruction.ram(shell,(vx*dx+vz*dz)*Math.sqrt(weight)/depth,v.driver);
+          if(shell.stage===3){p.x=x; p.z=z; continue;}
+        }
       }
       blocked=true;
     }

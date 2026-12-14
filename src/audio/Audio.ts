@@ -373,6 +373,20 @@ export class AudioManager {
   }
 
   // ---------------------------------------------------------------- game sounds
+  /** Overlapping puffs make a sustained rush with a short tail on release. */
+  emberwake(x:number,y:number,z:number) {
+    if(!this.ctx)return;
+    if(!this.buf.emberwake){
+      let rumble=0,hiss=0;
+      this.buf.emberwake=this.make(.27,(t,i,n)=>{
+        const noise=Math.random()*2-1;
+        rumble+=.029*(noise-rumble);
+        hiss+=.28*(noise-hiss);
+        return Math.min(1,i/(n*.09))*(1-i/n)*(rumble*2.2+hiss*.29+.06*Math.sin(412*t+18*t*t));
+      });
+    }
+    this.play('emberwake','sfx',.64,.88+.15*Math.random(),x,y,z,9,68);
+  }
   shot(snd: number, x: number, y: number, z: number, own: boolean, cannon = false) {
     const take = Math.random() < 0.5 ? 'b' : '';
     if (own) { this.play((cannon ? 'cannon' : 'gun' + snd) + take, 'sfx', cannon ? .79 : .52, 0.96 + Math.random() * 0.08); if (!cannon && Math.random() < 0.6) setTimeout(() => this.play('brass', 'sfx', 0.12, 0.85 + Math.random() * 0.4), 380 + Math.random() * 160); return; }

@@ -114,7 +114,7 @@ function orrery(w: WonderSite, x: number, z: number, scale: number, roof: number
     lantern(a, x + 4.1 * s, base + 16, z + 4.1 * t, .86, roof, snow);
   }
   for (const h of [15.7, 16.1]) a.box(x, base + h, z, 8.65, .31, 8.65, h < 16 ? gold : roof);
-  lantern(fine, x + 9, w.h(x + 9, z - 7) + 3.1, z - 7, .82, roof, snow);
+  lantern(w.adorn?.(x+9,z-7)??fine, x + 9, w.h(x + 9, z - 7) + 3.1, z - 7, .82, roof, snow);
 }
 
 /** Beyond the southern chart edge, a merchant fleet under full sail. The billowing cloth is drawn on both faces. */
@@ -322,8 +322,8 @@ export function highlandWonders(w: WonderSite): void {
       if (snowy) orrery(w, -30, -140, .9, 0x324777, true);
       else {
         const y = w.h(-171, -64);
-        lantern(w.vista, -171, y + 7.4, -64, 1.6, 0x91382d);
-        garland(w.acc(-175, -52), [-182, w.h(-182, -47) + 7, -47], [-171, y + 8, -64], 1.7, 16, 1, 0xb53d32);
+        lantern(w.adorn?.(-171,-64)??w.vista, -171, y + 7.4, -64, 1.6, 0x91382d);
+        garland(w.adorn?.(-171,-64)??w.acc(-175, -52), [-182, w.h(-182, -47) + 7, -47], [-171, y + 8, -64], 1.7, 16, 1, 0xb53d32);
       }
       break;
     }

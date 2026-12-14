@@ -3,6 +3,8 @@
 export class BattleClock {
   static readonly step=1/60;
   private remainder=0;
+  /** Progress between the last two fixed poses for this render frame. */
+  get alpha(){return this.remainder/BattleClock.step;}
   reset(){this.remainder=0;}
   advance(dt:number,tick:(step:number)=>void){
     if(!(dt>0))return;

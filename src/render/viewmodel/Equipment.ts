@@ -3,6 +3,8 @@ import type { ArsenalItem } from '../../core/Arsenal';
 import { GeoAcc, UNIT, sharedMat } from '../../world/Geo';
 import { loft, ring, shade, type V3 } from '../creatures/Sculpt';
 import { adorn, enamel, meleeModel, sidearm } from './ArsenalArt';
+import { fieldModel } from './FieldArms';
+import { isFieldWeapon } from '../../sim/FieldCaches';
 import { closed,metres } from './Tailoring';
 import { items,presentation,type Item } from './Poses';
 
@@ -179,6 +181,10 @@ export function buildModel(id:Item,material:T.Material=sharedMat,finish?:number[
     const melee=item?.family==='melee';
     const paint=item?enamel(item,finish):finish;
     const a=new GeoAcc(),long=!melee&&id in colours,gun=long||(!melee&&id==='pistol');
+    if(isFieldWeapon(id)) {
+      handle(a,id);
+      return fieldModel(id,a,material);
+    }
     const length=long?colours[id as Long][3]+(item?(item.variant%4)*19:0):0;
     const sightZ=long?longModel(a,id as Long,length,paint,item):0;
     if(melee)meleeModel(a,item,paint![0]);
@@ -214,4 +220,5 @@ export interface Model {
   base:Item; melee:boolean;
   mesh:T.Mesh; muzzle:T.Vector3; sight:T.Vector3; dot:boolean;
   mag:T.Mesh|null;magPos:T.Vector3;magEdge:T.Vector3;
+  setCharge?:(fraction:number)=>void;
 }

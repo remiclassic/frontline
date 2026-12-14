@@ -191,6 +191,7 @@ export class Wildlife {
     }
     this.additive.opacity=.48+night*.48;
     for(const lamp of this.lamps){
+      if(lamp.shell?.stage===3 || lamp.peer?.stage===3) continue;
       const {fire,drop,yaw=0}=lamp;
       let {x,y,z}=lamp;
       if(drop && near(x,z,130)){

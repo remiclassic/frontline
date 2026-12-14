@@ -34,6 +34,10 @@ export function siteObstacle(m: Match, x: number, z: number, yaw: number, def?: 
   const offset = def ? 0 : CAMP_GROUNDS.offset, c = Math.cos(yaw), s = Math.sin(yaw);
   if (y < WATER_Y + 0.2) return 'Move the whole footprint onto dry land';
   const box = { x: x + offset * s, z: z + offset * c, hx, hz, c, s, y0: y - 0.4, y1: y + h };
+  // Keep the approach clear even while the case is closed for restocking.
+  for (const cache of m.caches) {
+    if (touchesCircle(box, cache.x, cache.z, 1.35)) return 'Leave room around the field cache';
+  }
   const steps = def ? 1 : 2;
   for (let i = -steps; i <= steps; i++) for (let j = -steps; j <= steps; j++) {
     const u = i * hx / steps, v = j * hz / steps;

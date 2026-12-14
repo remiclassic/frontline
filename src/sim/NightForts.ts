@@ -1,6 +1,6 @@
 import type { Match } from './Match';
 import type { Soldier } from './Soldier';
-import type { Door, Section } from '../world/Dynamic';
+import type { Door, Section, Shell } from '../world/Dynamic';
 import { roomPoint, type Room } from '../world/Indoor';
 
 const boardHP=90, maxHP=3*boardHP;
@@ -51,6 +51,18 @@ export class NightForts {
       this.add(room,true,wall,wall.w,wall.h);
     }
     m.ev.on('nightBreak',()=>{this.planks=Math.min(10,this.planks+4);});
+    m.ev.on('shell',(shell:Shell)=>{
+      if(!shell.room?.demolished) return;
+      // The renderer holds this same list. Remove both entrances together
+      // so no barricades or interaction prompts survive in open rubble.
+      for(let i=this.sites.length-1;i>=0;i--){
+        const site=this.sites[i];
+        if(site.room!==shell.room) continue;
+        this.sites.splice(i,1);
+        this.active.delete(site);
+        for(const [s,target] of this.attacks) if(target===site) this.cancel(s);
+      }
+    });
   }
 
   private add(room:Room,rear:boolean,p:{x:number;y:number;z:number},width:number,height:number){
@@ -192,11 +204,12 @@ export class NightForts {
 
   dispose(){
     for(const {door,open,swing} of this.doors){
+      if(this.m.dyn.shellByPart.get(door)?.stage===3) continue;
       door.broken=false;
       this.m.dyn.setDoor(this.m.col,door,open);
       door.swing=swing;
     }
-    for(const {wall,stage} of this.yards)this.m.dyn.setStage(this.m.col,wall,stage);
+    for(const {wall,stage} of this.yards)if(this.m.dyn.shellByPart.get(wall)?.stage!==3)this.m.dyn.setStage(this.m.col,wall,stage);
     this.yards.length=this.doors.length=0;
     this.contact.clear();this.attacks.clear();this.active.clear();
   }

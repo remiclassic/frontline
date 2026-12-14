@@ -3,8 +3,8 @@ import { DEFAULT_BATTLE } from '../src/config';
 import { applyDamage, captureDamage, intact } from '../src/core/Aftermath';
 import { Match } from '../src/sim/Match';
 import type { VehicleType } from '../src/sim/Vehicle';
-import { ColliderWorld } from '../src/world/Colliders';
-import { DynamicWorld } from '../src/world/Dynamic';
+import { ColliderWorld, MAT_STONE, MAT_WOOD } from '../src/world/Colliders';
+import { DynamicWorld, type Shell } from '../src/world/Dynamic';
 import { setActiveMap } from '../src/world/Layout';
 import { MAPS } from '../src/world/maps';
 import { NavGrid } from '../src/world/NavGrid';
@@ -140,6 +140,53 @@ it('a heavy vehicle fells a marked pine in its direction of travel and stops at 
   expect(pine.yaw).toBe(.26);
   expect(stone.stage).toBe(0);
   expect(v.pos.z).toBeGreaterThan(1);
+});
+
+function buildingLane(kind:Shell['kind'],destruction=true) {
+  const laneData=lane('tank',destruction),{m,v,col,dyn}=laneData;
+  const tower=kind==='tower', material=tower?MAT_WOOD:MAT_STONE;
+  const solids=(tower?[-1.3,1.3]:[0]).map(x=>col.addBox(x,0,tower?.2:3,.2,0,4,9,material));
+  const shell:Shell={id:0,kind,x:0,y:4,z:0,yaw:0,w:6,h:5,d:.4,material,wall:0,roof:0,stage:0,
+    solids,nav:[],sections:[],panes:[],doors:[],ladders:[],ladderIndex:0};
+  dyn.addShell(shell);
+  const radius=v.spec.hx+.15;
+  const contact=(vx:number,vz:number,x=1.3)=>m.props.resolve(v,{x,z:radius+.1},radius,.6,vx,vz);
+  v.pos.set(-1.3,4,v.spec.hz*.55+radius+.21);
+  return {...laneData,shell,contact,hp:()=>m.destruction.remaining(shell)};
+}
+
+it.each(['house','tower'] as const)('a %s counts one heavy ram across contacts and clears the lane only on collapse',kind=>{
+  const {m,v,drive,shell,hp,contact}=buildingLane(kind);
+  const full=hp();
+  expect(contact(0,-2)).toBe(true); // gentle nudge
+  expect(contact(8.9,-1)).toBe(true); // fast scrape along the face
+  expect(hp()).toBe(full);
+  drive(v.spec.maxSpeed,1,1/60);
+  const damaged=hp();
+  expect(damaged).toBeLessThan(full);
+  expect(damaged).toBeGreaterThan(0);
+  expect(m.destruction.focus?.shell).toBe(shell);
+  expect(contact(0,-9)).toBe(true); // same tick, opposite support
+  expect(contact(0,-9,-1.3)).toBe(true);
+  expect(hp()).toBe(damaged);
+  for(let i=0;i<5 && shell.stage<3;i++){
+    m.time+=.7;
+    const before=hp(),blocked=contact(0,-9);
+    expect(hp()).toBeLessThan(before);
+    expect(blocked).toBe(shell.stage<3);
+  }
+  expect(shell.stage).toBe(3);
+  expect(contact(0,-9,-1.3)).toBe(false);
+});
+
+it('disabling destruction keeps the building solid and intact under a heavy ram',()=>{
+  const {v,drive,hp,contact,shell}=buildingLane('tower',false);
+  const full=hp();
+  drive(v.spec.maxSpeed,1,1/60);
+  expect(v.speed).toBeLessThan(v.spec.maxSpeed);
+  expect(contact(0,-9)).toBe(true);
+  expect(hp()).toBe(full);
+  expect(shell.stage).toBe(0);
 });
 
 it('the fastest scout crosses a thin fence at both low and high frame rates',()=>{

@@ -221,6 +221,24 @@ The [battlefield guide](docs/BATTLEFIELDS.md) covers routes, team sizes, feature
   **Save PNG** exports the view. The replay stays in memory until you leave the battle and samples older footage
   less frequently in long matches. **Watch map replay** gives the original tactical overview.
 
+### Field caches and destructible cover
+
+Open the tactical map with **M** and look for an orange flame or a blue bell.
+On **Titan’s Reach**, look around **A · Forward Encampment** and **C · Great Divide**.
+On **Green Valley**, try **E · Industrial Depot** and **B · Radio Tower**.
+Walk up to an open case and press **E** or use the interact control. A special takes one extra slot.
+Picking up another special swaps that slot and keeps your regular kit. Empty cases reopen after 90 seconds.
+
+- **Emberwake** projects a short fan of flame up to 14 m. Hold fire until the integrity meter reads **Burning**.
+  Let go to conserve fuel while the fire keeps eating into the structure. Rain shortens the burn.
+- **Shatterbell** carries four siege pulses. Use them to open a breach or finish off damaged cover from a distance.
+  Both specials have a fixed charge. When it runs out, your usual kit takes over.
+
+Watchtowers give way sooner than houses. Heavy collisions, sustained fire and blasts all contribute.
+Watch for broken windows and soot before the final collapse. Once the dust settles, you can cross the rubble.
+Reinforced metal buildings resist fire. Major landmarks and working machinery retain their own damage rules.
+Turn off **Structural damage** in a custom battle to keep the cover in place.
+
 ### Riding with your squad
 
 Try [Kestrel aircrew](https://remiclassic.github.io/frontline/play.html?aircrew) in **Training → Vehicles**.

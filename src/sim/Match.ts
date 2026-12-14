@@ -6,6 +6,8 @@ import { BeastEncounter, huntRules } from './BeastEncounter';
 import { ZombieSurvival, zombieRules, type NightDifficulty } from './ZombieSurvival';
 import { Frontier } from './Frontier';
 import { FieldShop } from './FieldShop';
+import { clearFieldSlot, isFieldWeapon, placeFieldCaches, type FieldCache } from './FieldCaches';
+import { Destruction } from './Destruction';
 import { SectorRewards } from './SectorRewards';
 import { activeSignature, inRallyRange, type SignatureUse } from './Signatures';
 import { absorbBramble, updatePowers, type PowerId, type PowerUse } from './Powers';
@@ -52,7 +54,7 @@ export interface Objective {
   search?:[number,number];
   crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
   idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
-export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast' | 'colossus' | 'propane'; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
+export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast' | 'colossus' | 'propane'; collider?:Collider; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
 export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number; owner: Soldier; rest: boolean; smoke: boolean; }
 interface Missile { pos: Vector3; dir: Vector3; range: number; owner: Soldier; aircraft: Vehicle }
 const muzzle = new Vector3(), shotDir = new Vector3();
@@ -83,6 +85,7 @@ export interface Mark { id: number; team: number; kind: 'infantry' | 'vehicle' |
 
 const _hit: RayHit = { t: 0, nx: 0, ny: 1, nz: 0, mat: 0 };
 const scatterPattern = [[0,0],[-1,0],[1,0],[0,-1],[0,1]] as const;
+const flamePattern = [[0,0],[-.055,0],[.055,0],[-.105,-.03],[.105,-.03],[0,.06],[0,-.06],[-.072,.052],[.072,.052]] as const;
 const pulseRadius = 3.8;
 const _box: Collider = { kind: 0, x: 0, z: 0, hx: 0, hz: 0, c: 1, s: 0, r: 0, y0: 0, y1: 0, mat: 2, stamp: 0, bx0: 0, bx1: 0, bz0: 0, bz1: 0 };
 const _p = { x: 0, z: 0 };
@@ -90,6 +93,8 @@ const _p = { x: 0, z: 0 };
 /** Authoritative match simulation: rules, combat resolution, entities. Emits events; never touches the scene. */
 export class Match {
   readonly shop: FieldShop;
+  readonly caches: FieldCache[];
+  readonly destruction = new Destruction(this);
   readonly rewards?: SectorRewards;
   signature?: SignatureUse;
   readonly powers: Partial<Record<PowerId, PowerUse>> = {};
@@ -356,6 +361,7 @@ export class Match {
     }
     this.ev.on('weatherChange', () => { this.vis = visibility(this.battle); });
     if (mode==='skyfall' && !hunt && !frontier && !sc) this.drop = new Skydrop(this);
+    this.caches=placeFieldCaches(this);
     // squad follows the player by default
     for (const s of this.squad) if (s.ai) s.ai.order = 'follow';
     this.order.type = 'follow';
@@ -715,7 +721,8 @@ export class Match {
   trace(team: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number, ignore: Vehicle | null, shooter?: Soldier): TraceResult {
     const r = this.trace_;
     r.t = maxDist; r.type = 'none'; r.part = -1; r.soldier = null; r.vehicle = null; r.head = false; r.mat = 0; r.nx = 0; r.ny = 1; r.nz = 0;
-    if (this.col.raycast(ox, oy, oz, dx, dy, dz, r.t, _hit)) { r.t = _hit.t; r.type = 'world'; r.mat = _hit.mat; r.nx = _hit.nx; r.ny = _hit.ny; r.nz = _hit.nz; }
+    r.collider=undefined;
+    if (this.col.raycast(ox, oy, oz, dx, dy, dz, r.t, _hit)) { r.t = _hit.t; r.type = 'world'; r.collider=_hit.collider; r.mat = _hit.mat; r.nx = _hit.nx; r.ny = _hit.ny; r.nz = _hit.nz; }
     const tt = this.terrain.raycast(ox, oy, oz, dx, dy, dz, r.t);
     if (tt < r.t) { r.t = tt; r.type = 'ground'; r.nx = 0; r.ny = 1; r.nz = 0; }
     if (dy < -1e-4 && oy > WATER_Y) {
@@ -783,6 +790,7 @@ export class Match {
     this.frontier?.wild.trace(r,ox,oy,oz,dx,dy,dz);
     this.colossus?.trace(r,team,ox,oy,oz,dx,dy,dz);
     if(shooter?.isPlayer)this.zombies?.field.trace(r,ox,oy,oz,dx,dy,dz);
+    if(r.type!=='world')r.collider=undefined;
     return r;
   }
 
@@ -1205,14 +1213,20 @@ export class Match {
   fireGun(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number) {
     const slot = s.slot, def = slot.def, item = arsenalItem(def.id);
     const melee = item?.family === 'melee';
+    if(isFieldWeapon(def.id) && (slot.ammo<=0 || s.vehicle || s.state!=='alive' || s.swimming))return;
     if (!melee) slot.ammo--;
     s.cooldown = 60 / def.rpm;
     s.lastShotT = this.time;
+    if(def.id==='emberwake'){
+      this.flameFan(s,ox,oy,oz,dx,dy,dz);
+      return;
+    }
     if (item?.family === 'shotgun') {
       this.scatter(s, ox, oy, oz, dx, dy, dz);
       return;
     }
-    let r = this.trace(s.team, ox, oy, oz, dx, dy, dz, melee ? def.range : GUN_RANGE, s.vehicle, s);
+    const siege=def.id==='shatterbell', launcher=siege || item?.family==='launcher';
+    let r = this.trace(s.team, ox, oy, oz, dx, dy, dz, melee || siege ? def.range : GUN_RANGE, s.vehicle, s);
     // Sweep to either side on a miss, stopping at the first contact. trace reuses its result.
     if (melee && r.type === 'none') {
       r = { ...r };
@@ -1236,16 +1250,62 @@ export class Match {
         if (s.stamina >= STAMINA.again) s.winded = false;
       }
     }
-    if (!melee || r.type !== 'vehicle') this.impact(s, r, dmg, !melee && r.head);
-    if (item?.family === 'launcher' && r.type !== 'none') {
+    // A pulse damages the building once through its blast, even on a direct hit.
+    if (!(melee && r.type==='vehicle') && !(launcher && r.type==='world'))
+      this.impact(s, r, dmg, !melee && r.head);
+    if (launcher && r.type !== 'none') {
       this.pulse(s, r, ex - .06 * dx, ey - .06 * dy, ez - .06 * dz, dmg * .6);
+      this.destruction.blast(ex,ey,ez,pulseRadius,siege?165:65,s,false);
+      if(siege && this.battle.destruction!==false){
+        // A siege pulse opens local breaches without the blast of a grenade.
+        for(const b of this.dyn.sections){
+          if(b.stage===3 || b.kind==='span')continue;
+          if(b.col===r.collider || Math.hypot(b.x-ex,b.y+b.h/2-ey,b.z-ez)<2.3)this.damageSection(b,1);
+        }
+        const st=this.built.find(b=>b.col===r.collider);
+        if(st && (st.team!==s.team || this.battle.friendlyFire))this.damageStructure(st,180,s);
+      }
     }
     this.ev.emit(melee ? 'swing' : 'shot', { s, def, ox, oy, oz, ex, ey, ez, type: r.type, mat: r.mat, nx: r.nx, ny: r.ny, nz: r.nz,
-      cannon: false, pulseRadius: item?.family === 'launcher' ? pulseRadius : 0 });
+      cannon: false, pulseRadius: launcher ? pulseRadius : 0 });
+  }
+
+  /** Sample a widening fan against the ordinary shot trace, so cover stops
+   * each tongue separately. Resolve the fan before removing any scenery. */
+  private flameFan(s:Soldier,ox:number,oy:number,oz:number,dx:number,dy:number,dz:number){
+    const def=s.slot.def, dir=new Vector3(), forward=new Vector3(dx,dy,dz);
+    const right=Math.abs(dy)>.999?new Vector3(1,0,0):new Vector3(-dz,0,dx).normalize();
+    const up=new Vector3().crossVectors(right,forward);
+    const rays:{ray:TraceResult;end:Vector3}[]=[];
+    for(const [x,y] of flamePattern){
+      dir.copy(forward).addScaledVector(right,x).addScaledVector(up,y).normalize();
+      const ray={...this.trace(s.team,ox,oy,oz,dir.x,dir.y,dir.z,def.range,null,s)};
+      this.shatter(ox,oy,oz,dir.x,dir.y,dir.z,ray.t);
+      rays.push({ray,end:new Vector3(ox,oy,oz).addScaledVector(dir,ray.t)});
+    }
+    const struck=new Set<object>();
+    for(const {ray:r,end:p} of rays){
+      if(r.collider){
+        const target=this.destruction.fuel(r.collider);
+        if(!target || struck.has(target))continue;
+        struck.add(target);
+        this.destruction.flame(target,p.x,p.y,p.z,s);
+      }else if(r.type==='soldier' || r.type==='vehicle' || r.type==='colossus'){
+        const target=r.soldier??r.vehicle??this.colossus;
+        if(!target)continue;
+        if(struck.has(target))continue;
+        struck.add(target);
+        this.impact(s,r,def.dmg,false);
+      }
+    }
+    const {ray:r,end:p}=rays[0];
+    this.ev.emit('shot',{s,def,ox,oy,oz,ex:p.x,ey:p.y,ez:p.z,type:r.type,mat:r.mat,nx:r.nx,ny:r.ny,nz:r.nz,
+      cannon:false,ends:rays.slice(1).map(h=>h.end)});
   }
 
   private impact(s: Soldier, r: TraceResult, dmg: number, head: boolean, weapon?: string) {
-    if (r.type === 'beast') (this.hunt ?? this.frontier?.wild)?.hit(s, dmg, r.part);
+    if (r.type==='world' && r.collider) this.destruction.shot(r.collider,dmg,s);
+    else if (r.type === 'beast') (this.hunt ?? this.frontier?.wild)?.hit(s, dmg, r.part);
     else if(r.type==='colossus') this.colossus?.hit(r.part,dmg,s);
     else if(r.type==='propane')this.zombies?.field.ignite(r.part);
     else if (r.type === 'soldier') this.hitSoldier(s, r.soldier!, dmg, head, weapon);
@@ -1276,9 +1336,9 @@ export class Match {
       this.shatter(ox, oy, oz, dir.x, dir.y, dir.z, ray.t);
       if (!x && !y) center = ray;
       else ends.push(new Vector3(ox, oy, oz).addScaledVector(dir, ray.t));
-      if (ray.type !== 'soldier' && ray.type !== 'beast' && ray.type !== 'vehicle' && ray.type !== 'colossus' && ray.type!=='propane') continue;
+      if (!ray.collider && ray.type !== 'soldier' && ray.type !== 'beast' && ray.type !== 'vehicle' && ray.type !== 'colossus' && ray.type!=='propane') continue;
       const dmg = def.dmg / scatterPattern.length * Math.min(1, def.range / Math.max(.01, ray.t));
-      const same = hits.find(({ray: h}) => h.type === ray.type && h.soldier === ray.soldier && h.vehicle === ray.vehicle && h.part === ray.part);
+      const same = hits.find(({ray: h}) => h.type === ray.type && h.collider===ray.collider && h.soldier === ray.soldier && h.vehicle === ray.vehicle && h.part === ray.part);
       if (same) same.dmg += dmg;
       else hits.push({ ray, dmg });
     }
@@ -1606,6 +1666,7 @@ export class Match {
     }
     for (const p of this.dyn.panes) if (!p.broken && Math.hypot(p.x - x, p.y - y, p.z - z) < radius * 1.6) this.breakPane(p);
     if (this.battle.destruction !== false) {
+      this.destruction.blast(x,y,z,radius,dmg,owner);
       for (const b of this.dyn.sections) {
         const distance = Math.hypot(b.x-x,b.y+b.h/2-y,b.z-z);
         if (distance < radius + b.w*0.25) this.damageSection(b, distance < radius*0.45 ? 3 : 1);
@@ -2232,8 +2293,9 @@ export class Match {
   campPlan(s: Soldier) {
     const plan = this.campAt(s, s.yaw, CAMP.reach);
     if (!s.ai || !plan.err) return plan;
-    // An AI driver dismounts once. Check both sides of the road for level ground in delivery range.
-    for (const reach of [CAMP.reach, 16]) for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+    // A blocked road can leave a builder just short of a flat site.
+    // Try both sides of the truck, keeping the camp within delivery range.
+    for (const reach of [CAMP.reach, 16, 18]) for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
       if (turn === 0 && reach === CAMP.reach) continue;
       const candidate = this.campAt(s, s.yaw + turn * Math.PI / 4, reach);
       if (!candidate.err) return candidate;
@@ -2869,6 +2931,17 @@ export class Match {
 
   /** Smoke, rally point and outpost upkeep. */
   private updateField(dt: number) {
+    this.destruction.update(dt);
+    const p=this.player, field=p.slots.at(-1)!;
+    if(isFieldWeapon(field.def.id) && field.ammo<=0 && p.cooldown<=0){
+      const held=p.slot===field;
+      clearFieldSlot(p);
+      if(held){
+        p.cooldown=.32;
+        this.ev.emit('switch');
+        this.notice(field.def.name+' empty · '+p.slot.def.name+' ready');
+      }
+    }
     for (let i=this.smokes.length-1; i>=0; i--) {
       const c=this.smokes[i];
       c.life-=dt;

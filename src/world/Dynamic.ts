@@ -1,4 +1,5 @@
-import { Indoor } from './Indoor';
+import { Indoor, type Room } from './Indoor';
+import type { NavGrid } from './NavGrid';
 import type { ReachWorks } from './ReachWorks';
 import { MAT_METAL, MAT_WOOD, type Collider, type ColliderWorld } from './Colliders';
 
@@ -28,6 +29,17 @@ export interface Breakable {
   alive:boolean; col:Collider|null; motion?:PropMotion; impact?:Impact;
 }
 
+/** Upper structure only. Footings and approach steps stay walkable after a collapse. */
+export interface Shell {
+  id:number; kind:'house'|'tower'; stage:number; material:number;
+  x:number; y:number; z:number; yaw:number; w:number; h:number; d:number;
+  wall:number; roof:number;
+  /** Tower legs may sit at different heights on a hillside. */
+  ground?:(x:number,z:number)=>number;
+  nav:number[]; solids:Collider[]; sections:Section[]; doors:Door[]; panes:Pane[];
+  ladders:Ladder[]; ladderIndex:number; room?:Room;
+}
+
 /** The parts of a battlefield that change during a match. Built with the map, reset at the start of every match. */
 export interface Section {
   /** Part of a continuous gatehouse line on a fortress battlefield. */
@@ -51,10 +63,60 @@ export function sectionHeight(b: Section) {
 }
 
 export class DynamicWorld {
+  constructor(private readonly nav?:NavGrid) {}
   reach?:ReachWorks;
   indoor=new Indoor();
   bridges: Drawbridge[]=[];
   fixtures: Fixture[]=[];
+  shells:Shell[]=[];
+  readonly shellByCollider=new WeakMap<Collider,Shell>();
+  readonly shellByPart=new WeakMap<Section|Door,Shell>();
+
+  /** Doors and breachable panels rebuild their own colliders as they move.
+   * Keep those out of the fixed list so reset never restores them twice. */
+  addShell(b:Shell) {
+    this.shells.push(b);
+    for(const c of b.solids) this.shellByCollider.set(c,b);
+    const dynamic=new Set<Collider>();
+    for(const part of [...b.sections,...b.doors]) {
+      this.shellByPart.set(part,b);
+      if(part.col) dynamic.add(part.col);
+      if('gable' in part && part.gable?.col) dynamic.add(part.gable.col);
+    }
+    b.solids=b.solids.filter(c=>!dynamic.has(c));
+  }
+
+  setShellStage(world:ColliderWorld,b:Shell,stage:number) {
+    if (stage===b.stage) return;
+    const gone=stage===3, changed=gone!==(b.stage===3);
+    b.stage=stage;
+    if(stage>=2) for(const pane of b.panes) pane.broken=true;
+    if(!changed) return;
+    for(const c of b.solids) {
+      if(gone) world.remove(c);
+      else world.restore(c);
+    }
+    if(b.room) b.room.demolished=gone;
+    for(const part of b.sections) {
+      const target=gone?3:part.initial??0;
+      if(part.stage!==target) this.setStage(world,part,target);
+    }
+    for(const d of b.doors) {
+      d.broken=gone;
+      this.setDoor(world,d,gone);
+      d.autoT=0;
+    }
+    if (gone) {
+      for(const ladder of b.ladders) {
+        const i=this.ladders.indexOf(ladder);
+        if(i>=0) this.ladders.splice(i,1);
+      }
+    } else if(b.ladders.length) {
+      this.ladders.splice(b.ladderIndex,0,...b.ladders);
+    }
+    this.nav?.setFootprint(b.nav,!gone);
+    this.navDirty=true;
+  }
 
   /** One collider per deck. Gameplay transitions at the gate event, animation follows. */
   setDeck(world:ColliderWorld, deck:Drawbridge, down:boolean) {
@@ -99,6 +161,11 @@ export class DynamicWorld {
     }
     b.col = stage === 3 ? null : world.addBox(b.x,b.z,b.w/2,b.d/2,b.yaw,b.y,b.y+sectionHeight(b),b.material??(b.kind==='crate'||b.kind==='gate'?MAT_WOOD:0));
     if (b.col && b.kind==='crate') this.props.set(b.col,b);
+    const owner=this.shellByPart.get(b);
+    if(owner && b.col) {
+      this.shellByCollider.set(b.col,owner);
+      if(r?.col) this.shellByCollider.set(r.col,owner);
+    }
   }
   doors: Door[] = [];
   panes: Pane[] = [];
@@ -107,7 +174,7 @@ export class DynamicWorld {
   /** bumped whenever something changes that vehicles need to route around */
   navDirty = false;
 
-  clear() { this.reach=undefined; this.indoor=new Indoor(); this.bridges=[]; this.fixtures=[]; this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
+  clear() { this.reach=undefined; this.indoor=new Indoor(); this.bridges=[]; this.fixtures=[]; this.shells=[]; this.sections = []; this.doors = []; this.panes = []; this.ladders = []; this.breakables = []; this.navDirty = false; }
 
   private doorCol(col: ColliderWorld, d: Door) { return col.addBox(d.x, d.z, d.w / 2, 0.07, d.yaw, d.y, d.y + d.h, MAT_WOOD); }
   private breakCol(col: ColliderWorld, b: Breakable) {
@@ -135,6 +202,8 @@ export class DynamicWorld {
     if (d.open === open) return;
     d.open = open;
     if (open) { if (d.col) col.remove(d.col); d.col = null; } else d.col = this.doorCol(col, d);
+    const owner=this.shellByPart.get(d);
+    if(owner && d.col) this.shellByCollider.set(d.col,owner);
   }
   destroy(col: ColliderWorld, b: Breakable) {
     if (!b.alive) return;
@@ -153,6 +222,7 @@ export class DynamicWorld {
     this.pedestals.clear();
     for (const wreck of this.wrecks.values()) col.remove(wreck.col);
     this.wrecks.clear();
+    for(const b of this.shells) if(b.stage) { this.setShellStage(col,b,0); changed=true; }
     for (const b of this.sections) {
       b.impact=undefined; b.fallYaw=undefined;
       b.raised=false; b.savedStage=b.reopenAt=b.moveUntil=undefined; b.nav = undefined;

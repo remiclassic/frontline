@@ -147,3 +147,19 @@ test('forts release every match-specific door, yard, mesh and light',()=>{
   expect(front.room.rear?.stage).toBe(0);
   expect(front.room.rear?.col).toBeTruthy();
 });
+
+test('a collapsed refuge cannot leave a floating barricade or invisible attack screen',()=>{
+  const f=m.zombies!.forts;
+  const site=f.sites.find(q=>!q.rear && !!q.room.door && m.dyn.shellByPart.has(q.room.door))!;
+  board(site,1);
+  const house=m.dyn.shellByPart.get(site.room.door!)!;
+  for(let i=0;i<3;i++)m.destruction.blast(house.x,house.y+1,house.z,2,205,m.player,false);
+  expect(house.stage).toBe(3);
+  expect(f.sites.some(q=>q.room===site.room)).toBe(false);
+  expect(f.action(m.player,m.player.yaw)).toBeUndefined();
+  const other=m.teams[1][0];
+  position(other,site,-1);
+  expect(f.screens(m.player,other)).toBe(false);
+  m.disposeBattleObjects();
+  expect(site.room.door?.col).toBeNull();
+});

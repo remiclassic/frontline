@@ -245,7 +245,7 @@ function bellDistrict(w: WonderSite) {
   }
   for(const p of w.map.props) {
     if(p.k!=='house' || !p.s) continue;
-    const {x,z}=p,y=w.h(x,z),a=w.acc(x,z);
+    const {x,z}=p,y=w.h(x,z),a=w.adorn?.(x,z)??w.acc(x,z);
     if(p.w===13) carillon(w,x,z);
     const d=(p.d??10)/2, e=(p.w??12)/2;
     const side=p.yaw ? 1:-1;

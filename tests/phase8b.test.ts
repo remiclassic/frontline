@@ -179,8 +179,10 @@ test.each(['oakheart','sunstone','frostwatch'])('%s safe gate cycle preserves pr
 });
 
 test.each(['oakheart','sunstone','frostwatch'])('%s medic uses the exterior ladder to reach a roof patient',id=>{
+  const w=world(id,undefined,true);
+  // Keep the rescue scenario independent of Three.js UUID allocation during map construction.
   seed(84);
-  const w=world(id,undefined,true),m=match(w,{mode:'siege',vehicles:false,events:false,teamSize:6});
+  const m=match(w,{mode:'siege',vehicles:false,events:false,teamSize:6});
   const p=m.player, medic=m.teams[p.team].find(o=>o.ai)!;
   m.spawn(p,'hq'); medic.cls='medic'; m.spawn(medic,'hq');
   const l=m.dyn.ladders.find(l=>l.y1-l.y0>8)!;

@@ -3,6 +3,7 @@ import type { Door, Section } from './Dynamic';
 interface Point { x:number; z:number }
 export interface Room extends Point {
   y:number; w:number; d:number; yaw:number;
+  demolished?:boolean;
   door?:Door; rear?:Section; gallery:boolean;
 }
 export interface Stop extends Point { level:number; narrow?:Room; passage?:Room|Section|Door; outdoor?:boolean }
@@ -30,7 +31,7 @@ export class Indoor {
     const bin=this.bins.get(this.key(x,z));
     if (!bin) return;
     for(const r of bin) {
-      if(y<r.y-1.2 || y>r.y+(r.gallery?5.4:2.1)) continue;
+      if(r.demolished || y<r.y-1.2 || y>r.y+(r.gallery?5.4:2.1)) continue;
       const c=Math.cos(r.yaw),s=Math.sin(r.yaw),dx=x-r.x,dz=z-r.z;
       if(Math.abs(dx*c-dz*s)<r.w/2-0.12 && Math.abs(dx*s+dz*c)<r.d/2-0.12) return r;
     }

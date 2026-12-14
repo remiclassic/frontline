@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Collider } from '../world/Colliders';
+import type { Shell } from '../world/Dynamic';
 
 /**
  * Ground contact and lamplight, baked once per map. R stores contact shade,
@@ -12,7 +13,8 @@ export const lightField = new THREE.DataTexture(bytes, N, N);
 lightField.magFilter = lightField.minFilter = THREE.LinearFilter;
 lightField.needsUpdate = true;
 
-export interface Lamp { x:number; y:number; z:number; fire?:boolean; drop?:number; yaw?:number }
+export interface Lamp { x:number; y:number; z:number; fire?:boolean; drop?:number; yaw?:number; shell?:Shell; peer?:Shell }
+export const lampOwners=new WeakMap<THREE.BufferGeometry,{first:number;end:number;shell:Shell;peer?:Shell}[]>();
 
 export function bakeField(half:number, solids: Collider[], lamps:Lamp[], height:(x:number,z:number)=>number) {
   bytes.fill(0);
@@ -67,7 +69,10 @@ export function findLamps(root:THREE.Group):Lamp[] {
         x+=position.getX(i); y+=position.getY(i); z+=position.getZ(i); i++;
       } while(i<color.count && color.getX(i)>1.55 && i-start<36);
       const n=i-start;
-      if(n>=6) lamps.push({x:x/n,y:y/n,z:z/n});
+      if(n>=6) {
+        const owner=lampOwners.get(mesh.geometry)?.find(q=>q.first<=start && start<q.end);
+        lamps.push({x:x/n,y:y/n,z:z/n,shell:owner?.shell,peer:owner?.peer});
+      }
     }
   }
   return lamps;

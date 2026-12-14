@@ -65,13 +65,14 @@ export function setMountAim(v: Vehicle, mount: VehicleMount, yaw: number, pitch:
 }
 
 const hull = new Euler(0, 0, 0, 'YXZ');
-export function mountPivot(v: Vehicle, mount: VehicleMount, out: Vector3, side = 0) {
+type HullPose = Pick<Vehicle, 'pos'|'yaw'|'pitch'|'roll'|'freighter'>;
+export function mountPivot(v: HullPose, mount: VehicleMount, out: Vector3, side = 0) {
   return out.set(mount.kind === 'missile' ? side * mount.x : mount.x, mount.y, mount.z)
     .applyEuler(hull.set(v.freighter ? 0 : v.pitch, v.yaw, v.freighter ? 0 : v.roll)).add(v.pos);
 }
 
 /** Shared by the projected reticle and the simulation. Twin pods converge at the aim point. */
-export function mountRay(v: Vehicle, mount: VehicleMount, origin: Vector3, dir: Vector3, side = mount.side) {
+export function mountRay(v: HullPose, mount: VehicleMount, origin: Vector3, dir: Vector3, side = mount.side) {
   const cp = Math.cos(mount.pitch);
   dir.set(-Math.sin(mount.yaw) * cp, Math.sin(mount.pitch), -Math.cos(mount.yaw) * cp);
   mountPivot(v, mount, origin);

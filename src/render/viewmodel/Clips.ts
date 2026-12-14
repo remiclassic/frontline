@@ -78,6 +78,7 @@ const standard:Style={reload:field,inspect:reveal,draw,take:.21,returnAt:.755,sw
 const swift:Style={reload:quick,inspect:showpiece,draw,take:.175,returnAt:.74,swing:.78,recoil:.82};
 const hefty:Style={reload:loaded,inspect:reveal,draw:lift,take:.235,returnAt:.765,swing:1.12,recoil:1.22};
 const ornate:Style={reload:crest,inspect:showpiece,draw:lift,take:.205,returnAt:.76,swing:1.06,recoil:1.14};
+const flowing:Style={...ornate,recoil:.10};
 const byFamily:Record<Family,Style>={
   assault:standard,battle:{...standard,draw:lift,swing:1.07,recoil:1.17},
   carbine:{...standard,take:.19,recoil:.91},smg:swift,
@@ -87,6 +88,8 @@ const byFamily:Record<Family,Style>={
   melee:{...standard,inspect:flourish},
 };
 export function styleFor(id:string){
+  if(id==='emberwake')return flowing;
+  if(id==='shatterbell')return ornate;
   const item=arsenalItem(id);
   return item?byFamily[item.family]:standard;
 }

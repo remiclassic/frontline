@@ -14,7 +14,7 @@ export interface Collider {
   bx0: number; bx1: number; bz0: number; bz1: number;
 }
 
-export interface RayHit { t: number; nx: number; ny: number; nz: number; mat: number; }
+export interface RayHit { t: number; nx: number; ny: number; nz: number; mat: number; collider?: Collider; }
 
 const CELL = 8;
 
@@ -37,6 +37,12 @@ export class ColliderWorld {
     this.all.push(c);
     this.index(c);
     this.count++; this.onChange?.(c);
+  }
+
+  /** Reuse a removed building's exact footprint and material on match reset. */
+  restore(c: Collider) {
+    c.stamp = 0;
+    this.insert(c);
   }
 
   private index(c: Collider) {
@@ -192,6 +198,7 @@ export class ColliderWorld {
 
   /** Ray vs all colliders (grid DDA). dir must be normalised. Returns true and fills hit when something is closer than maxDist. */
   raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number, hit: RayHit): boolean {
+    hit.collider = undefined;
     const st = ++this.stamp;
     let best = maxDist;
     let found = false;
@@ -210,7 +217,7 @@ export class ColliderWorld {
             if (c.stamp === st) continue;
             c.stamp = st;
             const th = c.kind === 0 ? rayBox(c, ox, oy, oz, dx, dy, dz, best, hit) : rayCyl(c, ox, oy, oz, dx, dy, dz, best, hit);
-            if (th < best) { best = th; found = true; hit.mat = c.mat; }
+            if (th < best) { best = th; found = true; hit.mat = c.mat; hit.collider = c; }
           }
         }
       } else if ((cx < 0 && stepX < 0) || (cx >= this.N && stepX > 0) || (cz < 0 && stepZ < 0) || (cz >= this.N && stepZ > 0)) break;

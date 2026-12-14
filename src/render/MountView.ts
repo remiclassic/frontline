@@ -1,6 +1,7 @@
 import { Euler, Mesh, Quaternion, Vector3, type Group } from 'three/webgpu';
 import { GeoAcc, UNIT, sharedMat } from '../world/Geo';
 import type { Vehicle } from '../sim/Vehicle';
+import type { RidePose } from './RideMotion';
 import { mountRay, type VehicleMount } from '../sim/Mounts';
 
 const iron = 0x383639, bronze = 0x996237, brass = 0xe7ad58, dark = 0x201e23;
@@ -63,19 +64,19 @@ export class MountView {
     }
   }
 
-  sync(v: Vehicle, chassis: Group, time: number) {
+  sync(v: Vehicle, chassis: Group, time: number, pose: RidePose = v) {
     const mount = v.mountAt(this.seat);
     if (!mount) return;
-    inverse.setFromEuler(angles.set(v.freighter ? 0 : v.pitch, v.yaw, v.freighter ? 0 : v.roll))
+    inverse.setFromEuler(angles.set(v.freighter ? 0 : pose.pitch, pose.yaw, v.freighter ? 0 : pose.roll))
       .multiply(chassis.quaternion).invert();
     const age = time - (v.seats[this.seat]?.lastShotT ?? -Infinity);
     const kick = mount.kind === 'gun' && age >= 0 && age < .12 ? (1-age/.12)**2 : 0;
     for (const piece of this.pieces) {
       if (mount.kind === 'missile') {
-        mountRay(v, mount, origin, direction, Math.sign(piece.position.x));
+        mountRay(pose, mount, origin, direction, Math.sign(piece.position.x));
         angles.set(Math.asin(direction.y), Math.atan2(-direction.x,-direction.z), 0);
       } else {
-        angles.set(mount.pitch, mount.yaw, 0);
+        angles.set(mount.pitch, mount.yaw + (v.seats[this.seat] ? 0 : pose.yaw-v.yaw), 0);
         piece.position.set(mount.x, mount.y, mount.z);
       }
       piece.quaternion.setFromEuler(angles).premultiply(inverse);

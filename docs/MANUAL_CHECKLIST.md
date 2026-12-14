@@ -42,6 +42,10 @@ visible browser window.
 - [ ] First-person weapon does not clip through walls or the camera in any stance.
 - [ ] Vehicles: wheels and tracks turn, suspension settles, rotor spins, boat wake shows.
 - [ ] Vehicle seat cameras (driver, gunner, passenger, cockpit) are placed correctly in every vehicle.
+- [ ] Drive a Lynx across Green Valley on a high refresh rate display. Check steady cruising, tight turns, braking and a hard stop against a wall in both views. Watch the hood and passengers as well as the horizon.
+- [ ] Look for Emberwake near Green Valley E and Shatterbell near B. Collect with Use, switch back to your usual kit and swap the special. Check the case opens again when the map countdown ends.
+- [ ] Ignite a watchtower and release fire. Check for visible flames, audible crackle and continuing damage. Finish it off, cross the rubble and start another match to check the ladder returns.
+- [ ] Breach a rear wall, then bring down the whole house. Check its trim, windows and chimney at close range and from afar. Replay the collapse and scrub backward.
 - [ ] In the Bastion, Warden and Heron, turn and fire at a nearby wall and a distant vehicle. Check the impact against the dot in both views, then switch seats and repeat. Confirm the hit marker on direct hits and the amber ring during reload.
 - [ ] Aim over low cover in chase view. When the vehicle cannot clear it, the dot and impact should both land on the cover. Hold Left Alt and fire to check that free look spends no ammo.
 - [ ] Stand still, let the sights settle and tap fire briefly on foot. Check the first impact against the dot in first person and over both shoulders. Hold fire to check recoil and spread.

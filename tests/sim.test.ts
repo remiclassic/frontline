@@ -18,9 +18,17 @@ describe.each(MAP_IDS)('battle on %s', (id) => {
     // Crews may dismount and abandoned vehicles can return to their bay
     // before the last sample. Measure actual travel throughout the match.
     let furthestFromBay = 0;
+    // The front can move back to a home flag or a wave can respawn just
+    // before the last sample. Look for a simultaneous advance by each team.
+    const furthestWave = [0, 0];
     for (let t = 0; t < 300; t += 20) {
       run(m, 20);
       expect(sane(m)).toBe('');
+      for (const side of [0, 1]) {
+        const advanced = m.teams[side].filter(s => s.ai && s.state === 'alive' &&
+          Math.hypot(s.pos.x - HQ[side].x, s.pos.z - HQ[side].z) > 90).length;
+        furthestWave[side] = Math.max(furthestWave[side], advanced);
+      }
       for (const v of m.vehicles) {
         furthestFromBay = Math.max(furthestFromBay, Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z));
       }
@@ -31,7 +39,7 @@ describe.each(MAP_IDS)('battle on %s', (id) => {
     // nobody is stranded in deep water or left standing at base
     const stuck = m.soldiers.filter((s) => s.ai && s.state === 'alive' && m.terrain.heightAt(s.pos.x, s.pos.z) < -1.3);
     expect(stuck.length).toBeLessThanOrEqual(4);
-    for (const t of [0, 1]) expect(m.teams[t].filter((s) => s.ai && (s.state !== 'dead' || s.deaths > 0) && Math.hypot(s.pos.x - HQ[t].x, s.pos.z - HQ[t].z) > 90).length).toBeGreaterThan(2);
+    for (const count of furthestWave) expect(count).toBeGreaterThan(2);
     expect(furthestFromBay, 'AI crews took vehicles out of the motor pool').toBeGreaterThan(40);
     cleanup(w, m);
   });
