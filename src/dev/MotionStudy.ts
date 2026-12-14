@@ -12,18 +12,23 @@ import type { CharacterId } from '../render/creatures/Fox';
 import { characterLabel } from '../render/creatures/Species';
 import type { Door } from '../world/Dynamic';
 import type { Emote } from '../warcamp/CampActor';
+import { SOCIAL_EMOTES } from '../warcamp/Emotes';
 
-export const TRAVEL=['idle','walk','jog','run','sprint','backpedal','strafe left','strafe right','diagonal',
+export const TRAVEL=['idle','walk','jog','run','sprint','backpedal','strafe left','strafe right','diagonal','back left','back right','forward left','cobbles',
   'circle','reverse','sprint stop','pivot','crouch','crouch walk','prone','crawl','dodge','jump','vault','window','swim','ladder','trench','stairs','slope'] as const;
 export const ACTIONS=['none','aim','fire','aim high','wall aim','reload','empty reload','inspect','switch','throw','melee','use','bandage','pickup','cover',
-  'door','revive','drag','carry','board','drive','gunner','moving deck','creature ride','hit left','hit right','blast','knockdown','incapacitated','death'] as const;
-export const CAMP=['unarmed','wave','salute','talk','listen','bow','cheer','point','sit','eat','supplies','study','tinker'] as const;
+  'door','revive','drag','carry','board','drive','gunner','moving deck','creature ride','hit left','hit right','blast','knockdown','incapacitated','death',
+  'field wave','field point','field cheer','field rally','tag','startle'] as const;
+export const CAMP=['unarmed',...SOCIAL_EMOTES.map(e=>e.id),'talk','listen','eat','supplies','study','tinker'] as const;
 export type Travel=typeof TRAVEL[number];
 export type Action=typeof ACTIONS[number]|typeof CAMP[number];
+const signals:Partial<Record<Action,Soldier['gesture']>>={
+  'field wave':'wave','field point':'point','field cheer':'cheer','field rally':'signal',tag:'tag',startle:'startle'
+};
 export type Cast=CharacterId|'rowan';
 const speed:Partial<Record<Travel,number>>={walk:1.55,jog:3.1,run:5.1,sprint:7.65,backpedal:-2.6,
   'crouch walk':2.15,crawl:1.13,circle:4.45,diagonal:3.4,swim:2.3,stairs:1.36,slope:2.1,trench:1.57,jump:3.6};
-const secured=new Set<Action>(['door','revive','cover','wall aim','board','drive','gunner','moving deck','creature ride','knockdown','incapacitated','death','sit','eat']);
+const secured=new Set<Action>(['door','revive','cover','wall aim','board','drive','gunner','moving deck','creature ride','knockdown','incapacitated','death','sit','eat','dance']);
 export const isCamp=(action:Action)=>CAMP.some(q=>q===action);
 export const isSeat=(action:Action)=>action==='board'||action==='drive'||action==='gunner';
 export const campAction=(action:Action):Emote=>action==='supplies'?'carry':action==='unarmed'?'idle':action==='eat'?'sit':action as Emote;
@@ -31,6 +36,7 @@ export const campAction=(action:Action):Emote=>action==='supplies'?'carry':actio
 /** Independent scene inputs for the production simulation and skeleton. No
  * changes to a match, saved outfits, key bindings or inventory. */
 export class MotionStudy {
+  travelScale=1;
   readonly soldier:Soldier;
   readonly patient=new Soldier(5,'Companion',0,'medic');
   readonly vehicle=new Vehicle(0,{x:0,z:0,yaw:0,team:0,type:'rover'},'sidecar');
@@ -60,6 +66,7 @@ export class MotionStudy {
   }
 
   floor(x:number,z:number) {
+    if(this.travel==='cobbles')return .038*Math.sin(2.5*z+x)+.051*Math.sin(4*x-2*z)+.019*Math.cos(7*z-3*x);
     if(this.travel==='slope')return x*.103-z*.205;
     if(this.travel==='stairs')return -.174*Math.floor((z+.28)/.56);
     if(this.travel==='trench'){
@@ -80,6 +87,11 @@ export class MotionStudy {
     this.door.swing=smoothstep(.44,.85,r)*(1-smoothstep(2.1,2.54,r));
     if(a==='door'&&r>=2.1&&r<2.1+dt)this.doorEvent=true;
     if(trigger){
+      const gesture=signals[a];
+      if(gesture){
+        s.gesture=gesture;
+        s.gestureUntil=t+(gesture==='tag'?.38:gesture==='startle'?.55:2);
+      }
       if(a==='throw')s.throwAt=t;
       if(a==='inspect')s.inspectAt=t;
       if(a==='blast'||a==='hit left'||a==='hit right'||a==='death'||a==='incapacitated'||a==='knockdown')
@@ -124,6 +136,10 @@ export class MotionStudy {
     let forward=speed[p]??0,side=p==='strafe left'?-3.3:p==='strafe right'?3.3:p==='diagonal'?3.4:0;
     if(p==='reverse')side=r<1.2?5:r<2.4?-5:0;
     if(p==='sprint stop')forward=s.sprinting?7.66:0;
+    if(p==='cobbles')forward=1.95;
+    if(p==='forward left'){forward=3.4;side=-3.4;}
+    if(p==='back left'||p==='back right'){forward=-2.45;side=p==='back left'?-2.45:2.45;}
+    forward*=this.travelScale;side*=this.travelScale;
     if(p==='dodge'&&trigger)this.actions.start(s.yaw,1,0);
     if(p==='circle')s.yaw+=dt*1.34;
     if(p==='pivot')s.yaw=Math.PI*smoothstep(.25,1.41,r)*(1-smoothstep(1.9,3.2,r));

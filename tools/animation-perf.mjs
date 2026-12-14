@@ -38,6 +38,7 @@ try{
    ['debris',32,'map=sunstone&siege&castle&stress&fires'],['warcamp',0,''],['crowd',50,'map=valley']];
  for(const api of ['gpu','webgl'])for(const [name,size,params] of scenes){
    if(process.env.ANIM_SCENE&&!process.env.ANIM_SCENE.includes(name))continue;
+   if(process.env.ANIM_SIZE&&size!==Number(process.env.ANIM_SIZE))continue;
    const camp=name==='warcamp', mark=errors.length;
    const url=camp?'play.html?debug&':'review.html?scene=play&third&size='+size+'&quality=medium&clean&'+params+'&';
    try{

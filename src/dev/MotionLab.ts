@@ -36,6 +36,7 @@ const travel=options('travel',TRAVEL,'sprint stop');
 const action=options('action',[...ACTIONS,...CAMP] as Action[],'none',s=>s==='none'?'Locomotion only':label(s));
 const hz=options('rate',['20','30','60','120'],'60',s=>s+' Hz');
 const rate=options('speed',['0.125','0.25','0.5','1','1.5','2'],'1',s=>s+'×');
+const pace=options('pace',['0.35','0.65','1','1.25','1.5'],'1',s=>s+'×');
 
 const renderer=new T.WebGPURenderer({canvas,antialias:true,forceWebGL:params.has('webgl')});
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.03,80);
@@ -67,6 +68,10 @@ function block(x:number,y:number,z:number,w:number,h:number,d:number,color=0x936
 }
 const floor=block(0,-.05,0,72,.1,72,0x334c4a,scene);
 floor.castShadow=false;
+const uneven=new T.Mesh(new T.PlaneGeometry(12,16,96,128).rotateX(-Math.PI/2),floor.material);
+uneven.receiveShadow=true;
+scene.add(uneven);
+let terrainCell=Infinity;
 const companion=new CharacterRig(new MotionStudy('rabbit','idle','none','rifle').soldier,null);
 scene.add(companion.root);
 const vehicle=new VehicleView(new MotionStudy('fox','idle','none','rifle').vehicle);
@@ -82,13 +87,14 @@ const rigName=(id:Cast)=>id==='rowan'?'Rowan':characterLabel(id).name;
 function dressSet(){
   const {travel:p,action:a}=study;
   props.clear();hinge.clear();ledge.clear();stairs.length=0;
-  floor.visible=grid.visible=p!=='stairs'&&p!=='trench';
+  uneven.visible=p==='cobbles';terrainCell=Infinity;
+  floor.visible=grid.visible=p!=='stairs'&&p!=='trench'&&!uneven.visible;
   floor.rotation.set(0,0,0);grid.rotation.set(0,0,0);
   if(p==='slope'){
     floor.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(-.103,1,.205).normalize());
     grid.quaternion.copy(floor.quaternion);
   }
-  if(!floor.visible)for(let i=0;i<57;i++)stairs.push(block(0,0,0,8,.25,1,i%2?0x486664:0x3c5653));
+  if(!floor.visible&&!uneven.visible)for(let i=0;i<57;i++)stairs.push(block(0,0,0,8,.25,1,i%2?0x486664:0x3c5653));
   if(p==='ladder'){
     for(const x of [-.31,.31])block(x,2.53,-.325,.072,5.08,.094);
     for(let i=1;i<16;i++)block(0,.34*i,-.325,.57,.053,.07,0xcfac66);
@@ -127,7 +133,8 @@ function dressSet(){
 // Open the closest first-person study for the current pair of tracks.
 // A few activities (e.g. camp conversations) only have an external view.
 const byTravel:Partial<Record<Travel,Clip>>={
-  walk:'walk',jog:'run',run:'run',sprint:'sprint','sprint stop':'sprint',backpedal:'walk',
+  walk:'walk',cobbles:'walk',jog:'run',run:'run',sprint:'sprint','sprint stop':'sprint',backpedal:'walk',
+  'back left':'walk','back right':'walk','forward left':'run',
   diagonal:'run',circle:'run',crouch:'crouch','crouch walk':'crouch',prone:'prone',crawl:'prone',
   jump:'jump',vault:'vault',window:'vault',swim:'swim',ladder:'climb',trench:'walk',stairs:'walk',slope:'walk'
 };
@@ -177,12 +184,14 @@ function configure(){
   followY=study.soldier.pos.y;
   orbit.target.set(0,1,0);
   camera.position.set(3.38*extent,1+extent*1.15,-3.99*extent);
+  if(check('close'))camera.position.set(isCamp(a)?.91:-1.12,1.35,isCamp(a)?-1.59:-.91);
   accumulator=0;last=0;monitor.reset();
   tick(1/Number(hz()));draw();
 }
 
 function tick(dt:number){
   const previous=study.soldier.cur;
+  study.travelScale=Number(pace());
   study.step(dt);
   const {soldier:s,frame:I,action:a,patient,vehicle:v,door:d}=study;
   if(previous!==s.cur)rig.interaction.layers.switchItem();
@@ -209,19 +218,38 @@ function tick(dt:number){
   if(rig instanceof CampRig)rig.relax(s,I.t,dt,I.move,campAction(a),false,sitting,I.ground);
   const cost=performance.now()-start;
   followY=damp(followY,s.pos.y,study.travel==='jump'?4:14,dt);
-  if(isSeat(a))focus.set(a==='gunner'?.46:-.46,1,0);
+  frameFocus();
+  monitor.update(s,rig,I,cost,'',!running);
+  $('clock').textContent=I.t.toFixed(2)+' s';
+}
+
+function frameFocus(){
+  const {soldier:s,frame:I,action:a}=study, sitting=a==='sit';
+  if(check('close')){
+    const {hands,spine,head}=rig.joints;
+    focus.lerpVectors(hands[0],hands[1],.5);
+    if(isCamp(a))focus.lerp(head.position,.66);
+    if(a==='wave'||a==='cheer'||a==='celebrate')focus.y+=.115;
+    spine.localToWorld(focus);
+  }else if(isSeat(a))focus.set(a==='gunner'?.46:-.46,1,0);
   else if(ride)focus.set(0,1.4,0);
   else focus.set(s.pos.x,followY+(sitting?.77:a==='eat'?.59:s.swimming?.73:1)-.41*I.lie-.38*I.prone,s.pos.z);
   delta.subVectors(focus,orbit.target);
   camera.position.add(delta);orbit.target.copy(focus);orbit.update();
   sun.position.copy(focus).add(delta.set(-3.6,5,-3.9));sun.target.position.copy(focus);
-  monitor.update(s,rig,I,cost,'',!running);
-  $('clock').textContent=I.t.toFixed(2)+' s';
 }
 
 function draw(){
   const {soldier:s,travel:p,action:a,frame:I}=study;
   const z=s.pos.z,x=s.pos.x;
+  if(uneven.visible&&Math.round(z/4)!==terrainCell){
+    terrainCell=Math.round(z/4);
+    uneven.position.z=4*terrainCell;
+    const pos=uneven.geometry.getAttribute('position');
+    for(let i=0;i<pos.count;i++)pos.setY(i,study.floor(pos.getX(i),pos.getZ(i)+uneven.position.z));
+    pos.needsUpdate=true;
+    uneven.geometry.computeVertexNormals();
+  }
   floor.position.set(x,study.floor(x,z)-(s.swimming?.66:.05)-(a==='moving deck'?.42:0),z);
   grid.position.set(Math.round(x),0,Math.round(z));
   if(ride)grid.position.z=ride.distance%1;
@@ -253,18 +281,49 @@ async function init(){
   $('mode').textContent=((renderer.backend as {isWebGPUBackend?:boolean}).isWebGPUBackend?'WebGPU':'WebGL 2')+'  ·  Drag to orbit';
   size();configure();
   new ResizeObserver(size).observe(canvas);
-  for(const el of document.querySelectorAll('select'))el.onchange=el.id==='speed'||el.id==='rate'?syncLocation:configure;
+  for(const el of document.querySelectorAll('select'))el.onchange=['speed','rate','pace'].includes(el.id)?syncLocation:configure;
+  $('close').onchange=()=>{
+    const scale=check('close')?(isCamp(study.action)?1.87:1.45):5.35;
+    camera.position.sub(orbit.target).setLength(scale).add(orbit.target);
+    frameFocus();draw();
+  };
+  const compare=$('comparison') as HTMLDialogElement;
+  const clip=compare.querySelector('video')!;
+  const reels=[
+    new URL('../../docs/animation/dec14/comparison.mp4',import.meta.url),
+    new URL('../../docs/animation/dec14/stride.mp4',import.meta.url),
+    new URL('../../docs/animation/dec14/first-person.mp4',import.meta.url),
+    new URL('../../docs/animation/dec14/performances.mp4',import.meta.url)
+  ];
+  const buttons=compare.querySelectorAll<HTMLButtonElement>('[data-reel]');
+  function openReel(index:number){
+    for(const [i,b] of buttons.entries())b.setAttribute('aria-pressed',String(i===index));
+    if(clip.src!==reels[index].href)clip.src=reels[index].href;
+    void clip.play().catch(error=>{if(error.name!=='AbortError')console.warn(error);});
+  }
+  buttons.forEach((button,index)=>{button.onclick=()=>openReel(index);});
+  let resume=false;
+  $('compare').onclick=()=>{
+    resume=running;pause(false);
+    compare.showModal();openReel(Math.max(0,reels.findIndex(url=>url.href===clip.src)));
+  };
+  $('slow').onclick=()=>{clip.playbackRate=.25;void clip.play();};
+  $('normal').onclick=()=>{clip.playbackRate=1;void clip.play();};
+  $('next').onclick=()=>{clip.pause();clip.currentTime+=1/30;};
+  $('dismiss').onclick=()=>compare.close();
+  compare.onclose=()=>{clip.pause();pause(resume);};
   $('pause').onclick=()=>pause(!running);$('step').onclick=step;$('reset').onclick=configure;
   $('clear').onclick=()=>{
     monitor.meter.reset();
     monitor.update(study.soldier,rig,{...study.frame,dt:0},0,'',true);
   };
   window.addEventListener('keydown',e=>{
-    if(e.target instanceof HTMLElement&&e.target.matches('select,button,input'))return;
+    if(compare.open||e.target instanceof HTMLElement&&e.target.matches('select,button,input'))return;
     if(e.code==='Space'){e.preventDefault();pause(!running);}
     if(e.code==='ArrowRight'){e.preventDefault();step();}
   });
   renderer.setAnimationLoop(now=>{
+    if(compare.open){last=now;return;}
     const dt=1/Number(hz());
     if(running&&last)accumulator+=Math.min(.1,(now-last)/1000)*Number(rate());
     last=now;

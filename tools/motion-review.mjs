@@ -6,11 +6,12 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {mkdirSync,writeFileSync,existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-const [pass,root='.']=process.argv.slice(2);
+const [pass,root='.',tag='motion']=process.argv.slice(2);
+if(!/^[a-z0-9-]+$/i.test(tag))throw Error('Invalid capture directory');
 if(!['before','after'].includes(pass)) throw Error('Expected before or after');
 const require=createRequire(import.meta.url);
 const {chromium}=require(require.resolve('playwright-core',{paths:[process.cwd(),process.cwd()+'/node_modules/.phase8-tools']}));
-const out=resolve('docs/animation/motion'), temp=resolve('node_modules/.motion-review');
+const out=resolve('docs/animation/'+tag), temp=resolve('node_modules/.'+tag+'-review');
 for(const dir of [out,temp])mkdirSync(dir,{recursive:true});
 const vite=await createServer({root:resolve(root),configFile:false,publicDir:resolve('public'),
   server:{host:'127.0.0.1',port:5246,hmr:false,fs:{allow:[process.cwd(),resolve(root)]}}});

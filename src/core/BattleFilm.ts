@@ -1,19 +1,11 @@
-import { CLASS_IDS, WEAPONS, type Weather } from '../config';
+import type { Weather } from '../config';
+import { ACTOR_WORDS, actorViews, captureActors, sampleActors } from './ActorSnapshot';
 import { clamp } from './math';
 import { dropAltitude, MECH_DESCENT } from '../sim/MechBay';
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
-import type { Motion } from '../sim/Gait';
-
-const gestures = ['wave','point','cheer','tag','startle'] as const;
-const states = ['alive','down','dead'] as const;
-const gaitFields = ['vx','vy','vz','speed','forward','lateral','turnRate','accelForward','accelSide','stride','stance','rate','landing','stairs','strokePhase',
-  'brake','dodge','dodgePhase','dodgeSide','dodgeForward','dive','kick','slide','airTime','relaunchLift'] as const;
-const motions:Motion[] = ['idle','turn','walk','jog','run','sprint','crouch','crawl','stairs','takeoff','air','fall','land','swim','ladder','vault','seated','down','recover','dodge','slide'];
-const items=Object.values(WEAPONS);
-const itemIds=new Map(items.map((item,i)=>[item.id,i]));
-const action=24+gaitFields.length, foot=action+16, wheel=16;
+const wheel=16;
 // Mounts vary by vehicle but the fleet layout is fixed for a match. Pack only
 // the actual yaw/pitch pairs after the fixed-size chassis records.
 function fleetSize(m: Match) {
@@ -79,7 +71,7 @@ function mixProps(a:FilmProps,b:FilmProps,k:number):FilmProps {
 }
 
 function snapshot(m:Match,hour:number,weather:Weather,last?:Sample):Sample {
-  const people=new Float32Array(foot*m.soldiers.length);
+  const people=captureActors(m.soldiers,m.vehicles);
   const fleet=new Float32Array(fleetSize(m));
   const flags=new Float32Array(m.objectives.length*3);
   let structures=last?.structures;
@@ -88,21 +80,6 @@ function snapshot(m:Match,hour:number,weather:Weather,last?:Sample):Sample {
     sections.some((s,i)=>structures![i]!==s.stage+(s.raised?4:0))) {
     structures=Uint8Array.from(sections,s=>s.stage+(s.raised?4:0));
   }
-  m.soldiers.forEach((s,i)=>{
-    const bits=+s.crouch | +s.prone<<1 | +s.sprinting<<2 | +s.airborne<<3 | +s.vaulting<<4 |
-      +s.climbing<<5 | +s.swimming<<6 | +s.carrying<<7 | +s.isPlayer<<8 | +s.gait.active<<9 | motions.indexOf(s.gait.mode)<<10;
-    const at=i*foot;
-    people.set([s.pos.x,s.pos.y,s.pos.z,s.yaw,s.pitch,s.walkPhase,s.speed,s.lean,s.reloadT,
-      s.lastShotT,s.lastHurtT,s.knockdownT,s.deadT,s.spawnCount,states.indexOf(s.state),
-      CLASS_IDS.indexOf(s.cls),s.vehicle?m.vehicles.indexOf(s.vehicle):-1,s.seat,bits,s.gestureUntil,gestures.indexOf(s.gesture)],at);
-    people[at+21]=s.dragging?m.soldiers.indexOf(s.dragging):-1;
-    people[at+22]=s.draggedBy?m.soldiers.indexOf(s.draggedBy):-1;
-    people[at+23]=s.reviver?m.soldiers.indexOf(s.reviver):-1;
-    for(let k=0;k<gaitFields.length;k++)people[at+24+k]=s.gait[gaitFields[k]];
-    people.set([s.gait.landingTime,s.gait.relaunchTime,s.gait.airLead,s.impactAt,s.impactX,s.impactZ,+s.blast,
-      s.aimWeight,s.throwAt,s.inspectAt,itemIds.get(s.slot.def.id)??0,s.slot.ammo,s.cur,
-      s.wallBrace,s.wallSide,s.proneReach],at+action);
-  });
   m.vehicles.forEach((v,i)=>fleet.set([v.pos.x,v.pos.y,v.pos.z,v.yaw,v.pitch,v.roll,v.speed,v.steer,v.wheelSpin,
     v.rotor,v.turretYaw,v.turretPitch,+v.alive,+v.afloat,v.cargo,v.hp],i*wheel));
   let cursor=wheel*m.vehicles.length;
@@ -166,7 +143,7 @@ export class BattleFilm {
   get length(){return this.frames.length;}
   constructor(private match:Match,hour=12){
     const m=match;
-    this.limit=clamp(Math.floor(25_000_000/(4*(m.soldiers.length*foot+fleetSize(m)+3*m.objectives.length)+240)),960,4800);
+    this.limit=clamp(Math.floor(25_000_000/(4*(m.soldiers.length*ACTOR_WORDS+fleetSize(m)+3*m.objectives.length)+240)),960,4800);
     const mark=(label:string,s?:Soldier,v?:Vehicle)=>{
       if(this.marks.length>=128)this.marks.shift();
       this.marks.push({time:m.time,label,actor:s?m.soldiers.indexOf(s):undefined,vehicle:v?m.vehicles.indexOf(v):undefined});
@@ -212,8 +189,7 @@ export class BattleFilm {
   sample(time:number):FilmPose {
     const m=this.match, f=this.frames;
     const pose=this.pose??={
-      people:m.soldiers.map(s=>Object.assign(proxy(s),{showBody:true,gait:Object.create(s.gait),
-        slots:s.slots.map(slot=>({...slot})),reviver:null,draggedBy:null,dragging:null})),
+      people:actorViews(m.soldiers),
       fleet:m.vehicles.map(v=>Object.assign(proxy(v),{seats:v.seats.map(()=>null),tow:null,mounts:v.mounts.map(g=>({...g}))})),
       time:0,flags:f[0].flags,structures:f[0].structures,props:f[0].props,pier:false,hour:0,weather:f[0].weather
     };
@@ -238,7 +214,7 @@ export class BattleFilm {
         mount.pitch=angle(u[cursor+1],w[cursor+1],mix);
         cursor+=2;
       }
-      v.alive=!!u[i+12];v.afloat=!!u[i+13];v.cargo=u[i+14];v.hp=u[i+15];v.seats.fill(null);
+      v.alive=!!u[i+12];v.afloat=!!u[i+13];v.cargo=u[i+14];v.hp=u[i+15];
       // A thin film may not have a sample at the instant of touchdown.
       // Follow the drop until the first grounded sample, never past a wreck.
       const drop=m.mechs?.drop;
@@ -248,46 +224,7 @@ export class BattleFilm {
         v.alive=time>=drop.impact;
       }
     });
-    const x=a.people,y=b.people;
-    pose.people.forEach((s,j)=>{
-      const i=j*foot;
-      const mix=x[i+13]===y[i+13] && x[i+16]===y[i+16]?k:0;
-      interpolate(s,x,y,i,mix);
-      s.walkPhase=x[i+5]+(y[i+5]-x[i+5])*mix;
-      s.speed=x[i+6];s.lean=x[i+7]+(y[i+7]-x[i+7])*mix;s.reloadT=x[i+8];s.lastShotT=x[i+9];s.lastHurtT=x[i+10];
-      s.knockdownT=x[i+11];s.deadT=x[i+12];s.spawnCount=x[i+13];s.state=states[x[i+14]];s.cls=CLASS_IDS[x[i+15]];
-      s.vehicle=pose.fleet[x[i+16]]??null;s.seat=x[i+17];
-      if(s.vehicle&&s.seat>=0)s.vehicle.seats[s.seat]=s;
-      const bits=x[i+18];
-      s.crouch=!!(bits&1);s.prone=!!(bits&2);s.sprinting=!!(bits&4);s.airborne=!!(bits&8);
-      s.vaulting=!!(bits&16);s.climbing=!!(bits&32);s.swimming=!!(bits&64);s.carrying=!!(bits&128);
-      s.isPlayer=!!(bits&256);s.gait.active=!!(bits&512);
-      s.gait.mode=motions[bits>>10]??'idle';
-      s.gestureUntil=x[i+19];s.gesture=gestures[x[i+20]];
-      s.dragging=pose.people[x[i+21]]??null;s.draggedBy=pose.people[x[i+22]]??null;
-      s.reviver=pose.people[x[i+23]]??null;
-      for(let q=0;q<gaitFields.length;q++){
-        const j=i+24+q;
-        s.gait[gaitFields[q]]=x[j]+(y[j]-x[j])*mix;
-      }
-      const at=i+action;
-      // Ages can be infinite or restart between samples. Never interpolate
-      // infinity or move a release event to before it actually happened.
-      const elapsed=(time-a.time);
-      s.gait.landingTime=x[at]+elapsed;
-      s.gait.relaunchTime=x[at+1]+elapsed;
-      s.gait.airLead=x[at+2]===1?1:-1;
-      s.impactAt=x[at+3];s.impactX=x[at+4];s.impactZ=x[at+5];s.blast=!!x[at+6];
-      s.aimWeight=x[at+7]+(y[at+7]-x[at+7])*mix;
-      s.throwAt=x[at+8];s.inspectAt=x[at+9];
-      s.cur=x[at+12];
-      s.wallBrace=x[at+13]+(y[at+13]-x[at+13])*mix;
-      s.wallSide=x[at+14]+(y[at+14]-x[at+14])*mix;
-      s.proneReach=x[at+15]+(y[at+15]-x[at+15])*mix;
-      const slot=s.slots[s.cur]??={...s.slots[0]};
-      slot.def=items[x[at+10]];slot.ammo=x[at+11];
-      if(s.reloadT>0)s.reloadT=Math.max(0,s.reloadT-elapsed);
-    });
+    sampleActors(pose.people,pose.fleet,a,b,time);
     return pose;
   }
 }

@@ -2833,6 +2833,12 @@ export class Match {
     const t = this.time;
     for (const s of this.soldiers) {
       if (s.ai) s.gait.begin(s);
+      // Cancel once on interruption. Returning to idle must not resurrect
+      // the tail of a signal. Tag and startle are gameplay events.
+      if(s.gestureUntil>t&&s.gesture!=='tag'&&s.gesture!=='startle'&&
+        (s.state!=='alive'||s.vehicle||s.dragging||s.climbing||s.swimming||s.airborne||s.sprinting||
+        s.reloadT>0||s.treatT>0||s.aimWeight>.2||s.gait.speed>.55||
+        t-Math.max(s.lastShotT,s.lastHurtT,s.throwAt,s.inspectAt)<.12))s.gestureUntil=0;
       if (s.cooldown > 0) s.cooldown -= dt;
       if (s.reloadT > 0) {
         s.reloadT -= dt;

@@ -120,7 +120,10 @@ export class Gait {
     // for the first stride of a walk when the player has released the keys.
     const dodging=this.dodgePhase<1, finishing=this.mode==='dodge';
     this.recovery=down?.42:Math.max(0,this.recovery-dt);
-    this.stairs=onFoot&&valid?(Math.abs(dy)>.14&&Math.abs(dy)<.47&&speed>.1?.34:Math.max(0,this.stairs-dt)):0;
+    // A low riser is still an abrupt elevation change. Comparing the rise
+    // to horizontal travel avoids mistaking continuous slopes at low Hz.
+    const step=this.landingTime!==0 && Math.abs(dy)>.075 && Math.abs(dy)<.47 && Math.abs(dy)>travel*.6;
+    this.stairs=onFoot&&valid?(step&&speed>.1?.34:Math.max(0,this.stairs-dt)):0;
     const moving=speed>.045;
     this.mode=down?'down':s.vehicle?'seated':s.climbing?'ladder':s.swimming?'swim':
       s.airborne?(s.vaulting?'vault':this.airTime<.105&&this.vy>0?'takeoff':this.vy<-.8?'fall':'air'):
@@ -145,9 +148,10 @@ export class Gait {
     const blend=smoothstep(1.8,6.8,speed);
     const directional=1-.14*Math.abs(this.lateral)-.095*Math.max(0,-this.forward);
     const scale=walkingStride[CLASS_CHARACTER[s.cls]];
-    // The lateral blend already shortens side steps and leaves both lanes
-    // clear. Avoid applying a second shortening to the same step.
-    const reach=1-(1-scale)*(1-smoothstep(1.6,5.5,speed))*(1-smoothstep(.2,.92,Math.abs(this.lateral)));
+    // A lateral step opens the outside leg and consumes extra reach. Short
+    // legs need proportionate landing distances in that direction too.
+    const side=smoothstep(.24,.94,Math.abs(this.lateral));
+    const reach=1-(1-scale)*(1-(.65-.48*side)*smoothstep(1.6,5.5,speed));
     const base=s.prone?.98:this.stairs>0?.92:s.crouch?1.13*directional:
       (1.03+.218*Math.min(7.75,speed))*directional*reach;
     // Shorten steps on tight curves so a planted leg can follow the

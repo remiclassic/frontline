@@ -521,7 +521,7 @@ export class UI {
       case 'packed': {
         const m = g.match!, p = m.player, pc = g.pc!, tag = el.dataset.pack!;
         const item = el.dataset.item as import('../sim/Match').Supply;
-        if (tag === 'wave' || tag === 'point' || tag === 'cheer') {
+        if (tag === 'wave' || tag === 'point' || tag === 'cheer' || tag === 'signal') {
           g.audio.whistle();
           p.gesture = tag; p.gestureUntil = m.time + 2;
           for (const t of m.squad) if (t !== p && t.state === 'alive' && !t.vehicle && p.dist2(t) < 225) {
@@ -829,7 +829,7 @@ export class UI {
         <h3>View · ${pc.thirdPerson ? 'Third person' : 'First person'}</h3>${button('camera',pc.thirdPerson ? 'Switch to first person' : 'Switch to third person')}${button('shoulder',pc.shoulder>0 ? 'Use left shoulder' : 'Use right shoulder')}</section>
         <section><h3>Supplies</h3>${supplies.map(([k,n])=>m.parcel(p,k)?button('take','Collect '+n,k):'').join('')}
         ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
-        <h3>Signal your squad</h3>${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}</section></div>
+        <h3>Signal your squad</h3>${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}${button('signal','Rally')}</section></div>
         ${m.squad.filter(s=>s.companion).map(s=>`<p class="prose"><b>${esc(s.name)} · ${s.ai?.trait ?? 'You'} · Bond ${s.companion!.bond}/100</b><br>${esc(s.companion!.bio)} · ${s.companion!.missions} missions · ${s.companion!.rescues} rescues · ${s.companion!.banners} captures</p>`).join('')}`;
       $('modal').classList.add('show');
       box.querySelector('button')?.focus({preventScroll:true});

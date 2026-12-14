@@ -7,8 +7,8 @@ import { Walker, type Emote } from './Walker';
 import { Residents } from './Residents';
 import { Visitors } from './Visitors';
 import { VisitorTags } from './VisitorTags';
-import { isSocialEmote, SOCIAL_EMOTES, type SocialEmote } from './Emotes';
-import { emoteButton, emoteWheel } from './EmoteWheel';
+import { isSocialEmote, type SocialEmote } from './Emotes';
+import { currentEmotes, emoteButton, emoteWheel, flipEmotes } from './EmoteWheel';
 import { Conversations,type Person } from './Conversations';
 import { COMPANY,Hearth,projects,supperBond,unlocked,works,type Project } from '../core/Hearth';
 import { BEAST_IDS, hunterLook, loadHunter } from '../core/Hunts';
@@ -185,7 +185,7 @@ export class Warcamp {
     $('panel').addEventListener('keydown',e=>{
       if(this.page==='emotes' && ['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.code)){
         e.preventDefault();
-        const options=Array.from($('panel').querySelectorAll<HTMLButtonElement>('.wc-pose'));
+        const options=Array.from(currentEmotes());
         const i=options.indexOf(e.target as HTMLButtonElement);
         const step=e.code==='ArrowRight'||e.code==='ArrowDown'?1:-1;
         options[(i+step+options.length)%options.length].focus({preventScroll:true});
@@ -593,6 +593,7 @@ export class Warcamp {
         }
         break;
       }
+      case 'emote-page':flipEmotes();break;
       case 'emote':if(arg==='idle'||isSocialEmote(arg))this.perform(arg);break;
       case 'celebrate':this.perform(g.career.data.look.celebration as SocialEmote);break;
       case 'exit':location.href='./index.html';break;
@@ -784,8 +785,11 @@ export class Warcamp {
     if(code!=='Enter')this.arriving=false;
     if(!g.ui.modalOpen && this.page==='emotes'){
       if(code==='KeyG'){this.back();return true;}
-      const pose=SOCIAL_EMOTES.find((_,i)=>code==='Digit'+(i+1));
-      if(pose&&!g.input.padActive){this.act('emote:'+pose.id);return true;}
+      if(code==='PageDown'||code==='PageUp'){flipEmotes();return true;}
+      if(/^Digit[1-8]$/.test(code)&&!g.input.padActive){
+        currentEmotes()[Number(code[5])-1]?.click();
+        return true;
+      }
     }
     if(!g.ui.modalOpen&&this.page==='command'&&(!g.input.padActive||['KeyG','KeyB','KeyH'].includes(code))) {
       // Walking and the usual camp shortcuts also work at the arrival menu.

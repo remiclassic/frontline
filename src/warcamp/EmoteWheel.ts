@@ -11,12 +11,28 @@ const poses: Record<SocialEmote,string> = {
   salute: 'M17 40 20 26 32 24 43 26 53 17 40 11 M28 39 24 55 M36 39 40 55',
   point: 'M12 38 16 26 26 24 39 25 54 22 M22 39 16 55 M30 39 37 55',
   sit: 'M15 45 23 31 38 33 47 45 M24 46 42 38 52 52 35 52 18 46 12 52 26 52',
+  laugh:'M30 25 17 31 32 37 M35 25 48 29 37 18 M28 39 21 55 M35 39 41 55',
+  celebrate:'M32 24 18 29 24 39 M32 25 43 23 43 7 M29 39 22 55 M35 39 40 55',
+  taunt:'M18 39 20 26 35 24 47 32 55 19 M28 39 19 55 M35 39 46 55',
+  shrug:'M9 22 16 29 27 24 39 24 47 29 56 22 M29 39 25 55 M35 39 39 55',
+  stretch:'M16 6 21 18 28 24 37 24 43 18 48 6 M28 39 19 55 M36 39 45 55',
+  facepalm:'M23 24 16 38 M36 25 47 27 34 14 M28 39 25 55 M35 39 39 55',
+  approval:'M15 40 20 26 35 24 45 29 53 23 M28 39 22 55 M34 39 39 55 M53 23 52 16',
+  signal:'M16 40 23 24 39 24 48 30 52 12 M28 39 21 55 M36 39 40 55',
 };
 const accents: Partial<Record<SocialEmote,string>> = {
   wave:'M44 5Q57 7 58 19M35 4Q52 0 61 10',
   cheer:'M18 5V11M14 8H22M46 5V11M42 8H50',
   clap:'M38 9 36 3 M46 11 51 5 M51 18 58 16',
   dance:'M7 11 15 5M11 15 19 9M49 36 56 29M51 41 59 34',
+  laugh:'M47 9 50 4 M51 14 57 11 M53 20 59 20',
+  celebrate:'M37 7 33 3 M50 8 54 4 M51 14 57 14',
+  taunt:'M48 14 Q50 8 58 10 M48 14 53 14 M48 14 48 9',
+  shrug:'M5 18 12 18 M52 18 59 18',
+  stretch:'M7 20 6 12 M6 12 3 16 M6 12 10 16 M57 20 58 12 M58 12 54 16 M58 12 61 16',
+  facepalm:'M14 14 Q9 10 15 5 M20 15 Q15 11 21 6',
+  approval:'M45 16 42 12 M51 9 50 5 M56 13 59 9',
+  signal:'M42 4 Q54 3 59 9 M42 4 47 8 M42 4 47 1',
 };
 export function emoteIcon(id:SocialEmote) {
   const x=id==='wave'?28:id==='point'?26:id==='clap'?22:32;
@@ -34,17 +50,32 @@ export function emoteButton(showKey=false) {
   return `<button class="wc-emotes" data-camp="emotes" aria-haspopup="dialog">${emoteIcon('wave')}Emotes${showKey?'<kbd id="wc-emote-key">G</kbd>':''}</button>`;
 }
 
+const perPage=8;
+export function currentEmotes() {
+  return document.querySelectorAll<HTMLButtonElement>('.wc-actions:not([hidden]) .wc-pose');
+}
+export function flipEmotes() {
+  const pages=document.querySelectorAll<HTMLElement>('.wc-actions');
+  for(const page of pages)page.hidden=!page.hidden;
+  const label=document.querySelector<HTMLButtonElement>('.wc-wheel-next');
+  if(label)label.textContent=pages[0].hidden?'← First':'More →';
+  currentEmotes()[0]?.focus({preventScroll:true});
+}
+
 export function emoteWheel(active:string, binds:Record<string,string>, keyboard:boolean, back:boolean) {
   const actions = SOCIAL_EMOTES.map(({id,label},i)=>{
-    const code = 'Digit'+(i+1);
+    const index=i%perPage;
+    const code = 'Digit'+(index+1);
     const key = keyboard ? '<kbd>'+keyName(binds[code]??code).replaceAll('<','&lt;')+'</kbd>' : '';
-    return `<button class="wc-pose" data-camp="emote:${id}" style="--i:${i}" aria-pressed="${active===id}">
+    return `<button class="wc-pose" data-camp="emote:${id}" style="--i:${index}" aria-pressed="${active===id}">
       <span>${emoteIcon(id)}<span>${key}${label}</span></span></button>`;
   });
   const playing=SOCIAL_EMOTES.some(e=>e.id===active);
   return `<div class="wc-wheel">
-    ${actions.join('')}
+    <div class="wc-actions">${actions.slice(0,perPage).join('')}</div>
+    <div class="wc-actions" hidden>${actions.slice(perPage).join('')}</div>
     <div class="wc-wheel-hub"><h2 id="wc-title">Emotes</h2>
+      <button class="wc-wheel-next" data-camp="emote-page" aria-keyshortcuts="PageDown PageUp">More →</button>
       <button data-camp="${playing?'emote:idle':'back'}">${playing?'Stop':back?'Back':'Close'}</button>
     </div>
   </div>`;

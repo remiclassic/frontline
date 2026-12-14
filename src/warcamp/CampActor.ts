@@ -10,6 +10,7 @@ import { angleDiff, damp, smoothstep as ease } from '../core/math';
 import { CharacterRig, type RigVariant } from '../render/creatures/CharacterRig';
 import { solveLimb } from '../render/SoldierRig';
 import { FIGURE } from '../render/creatures/Figure';
+import { speakingHead } from '../render/creatures/Faces';
 import { characterLabel, characterMid } from '../render/creatures/Species';
 import type { CharacterId } from '../render/creatures/Fox';
 import { Soldier } from '../sim/Soldier';
@@ -18,7 +19,7 @@ import { Mantle, brushFur } from './Mantle';
 import { costume } from './Costume';
 import { paverHeight } from './AvenueGround';
 import { shade } from '../render/creatures/Sculpt';
-import { SOCIAL_EMOTES, SocialPose, type Emote } from './Emotes';
+import { isSocialEmote, SOCIAL_EMOTES, SocialPose, type Emote } from './Emotes';
 
 export type { Emote };
 
@@ -53,6 +54,7 @@ export class CampRig extends CharacterRig {
   private nod = 0;
   private readonly posedFeet=[0,1].map(()=>({planted:false,world:new THREE.Vector3(),normal:new THREE.Vector3(0,1,0)}));
   private readonly social = new SocialPose();
+  private loading=0;
   private working = 0;
   private reading = false;
   private held?:THREE.Mesh;
@@ -68,11 +70,18 @@ export class CampRig extends CharacterRig {
   private yaw = 0;
   private dye?:number[];
   private level=0;
+  private readonly speaking?:THREE.BufferGeometry;
   private ornament?:THREE.Mesh;
   private capEars:{ear:THREE.Object3D,rest:THREE.Vector3,height:number}[]=[];
   constructor(s:Soldier,look:Look|null,hero:boolean,preview=false,model?:CampModel) {
-    super(s,look,'nwc',false,model?.frame,model?.kit);
+    // Residents keep a single recolourable coat and their own prop joints.
+    super(s,look,'nwc',false,model?.frame,model?.kit,false);
     this.offDuty=true;
+    if(!model){
+      this.speaking=speakingHead(this.character,this.head.geometry);
+      this.head.geometry=this.speaking;
+      this.head.updateMorphTargets();
+    }
     if(model?.species==='lion')this.motionStyle='lion';
     // Locate the existing bones by their shared cached pieces. The
     // battlefield rig keeps ownership of the animation and LOD changes.
@@ -171,6 +180,10 @@ export class CampRig extends CharacterRig {
     if(this.level===level)return;
     this.level=level;
     super.setLod(level);
+    if(this.speaking&&!level){
+      this.head.geometry=this.speaking;
+      this.head.updateMorphTargets();
+    }
     this.dress();
   }
   preview(t:number,dt:number,reduced:boolean) {
@@ -184,13 +197,14 @@ export class CampRig extends CharacterRig {
   driving(dt: number, reduced: boolean) {
     this.hasHands = false;
     this.sitting=0;
+    this.loading=0;
     for (const shade of this.contact) shade.visible=false;
     for (const shade of this.shadows) shade.visible=false;
     this.mantle?.animate(dt,{lean:this.spine.rotation.x,seated:1,reduced});
   }
   /** Report the posed ankles without overwriting the gait's persistent locks. */
   get contacts():Array<{planted:boolean;world:THREE.Vector3;normal:THREE.Vector3}> {
-    if(this.sitting<=.001 && this.social.dance<=.001)return this.support;
+    if(this.sitting<=.001 && this.social.dance<=.001 && this.loading<=.001)return this.support;
     this.root.updateWorldMatrix(true,false);
     for(let i=0;i<2;i++)this.posedFeet[i].world.copy(this.foot[i]).applyMatrix4(this.root.matrixWorld);
     return this.posedFeet;
@@ -244,12 +258,19 @@ export class CampRig extends CharacterRig {
     this.sitting = damp(this.sitting, Number(sitting), sitting?5.5:10, dt);
     this.gesture = damp(this.gesture, Number(!sitting && action !== 'idle'), 16, dt);
     const pose=this.social;
-    pose.update(this.character,action,age,dt,reduced);
+    pose.update(this.character,action,age,dt,reduced,this.motionStyle);
     this.spine.rotation.x+=pose.lean;
     this.spine.rotation.y+=pose.twist;
     this.spine.rotation.z+=pose.roll;
     this.head.rotation.x+=pose.nod-.32*this.working;
-    this.head.rotation.z-=pose.roll*.58;
+    this.head.rotation.z+=pose.tilt-pose.roll*.58;
+    this.head.rotateY(pose.gaze);
+    this.expressionBeat(pose.lids,pose.ear,pose.tail);
+    if(this.speaking&&!this.level)this.head.morphTargetInfluences![0]=pose.jaw;
+    // Lower the hips on a wind-up without moving either boot. Walking
+    // interruptions hand control of the legs back to the stride immediately.
+    this.loading=s.airborne||move>.01?0:pose.settle;
+    if(this.loading>.001)this.hips.position.y-=this.loading*(f.thigh+f.shin);
     if(pose.dance>.001) {
       const weight=pose.dance*(f.thigh+f.shin);
       this.hips.position.x+=.12*weight*pose.sway;
@@ -367,7 +388,7 @@ export class CampRig extends CharacterRig {
             shoulder-span*(.41-.13*front),span*(-.19-.46*front-.54*pump)),g.dodge);
         }
       }
-      if(this.sitting>.001 || pose.dance>.001)this.poseFoot(i,s,bench,ground);
+      if(this.sitting>.001 || pose.dance>.001 || this.loading>.001)this.poseFoot(i,s,bench,ground);
       if (this.sitting > .001) {
         hand.lerp(this.target.set(sign * .16, bench?.045:.24, bench?-.28:-.38), this.sitting);
         if(i&&bite>0) {
@@ -376,8 +397,17 @@ export class CampRig extends CharacterRig {
           hand.lerp(this.target,bite);
         }
       }
-      if (pose.hands===2 || (i && pose.hands===1)) {
-        hand.lerp(i?pose.right:pose.left,this.gesture);
+      const influence=pose.hands===2 || (i && pose.hands===1) ? this.gesture*pose.weight : 0;
+      if (influence>0) {
+        // Follow the actual brow as the head tilts into the paw. Keep clear
+        // of the eye and the long muzzle on the stag and the fox.
+        if(i&&pose.browContact>0){
+          if(action==='salute')this.target.set(.163,this.kit.eyeY+.019,-.145);
+          else this.target.set(.091,this.kit.eyeY+.023,-.158);
+          this.target.multiply(this.head.scale).applyQuaternion(this.head.quaternion).add(this.head.position);
+          pose.right.lerp(this.target,pose.browContact);
+        }
+        hand.lerp(i?pose.right:pose.left,influence);
       } else if(i&&action==='talk') {
         hand.lerp(this.target.set(f.shoulder+.094,shoulder-.123+beat*.067,-span*.69),this.gesture);
       }
@@ -390,6 +420,7 @@ export class CampRig extends CharacterRig {
       // pass through one wrist trajectory. In a firm grasp transfer control
       // to the moving socket so the gear cannot drift away from the hands.
       const last=this.lastHands[i],upper=this.armU[i];
+      upper.position.y=shoulder+span*pose.crane;
       if(this.hasHands) {
         const delta=this.target.subVectors(hand,last);
         const lock=carrying?1:ease(.42,.72,work);
@@ -404,6 +435,8 @@ export class CampRig extends CharacterRig {
       // the hips. Gradually point it outward as the arm is raised.
       this.target.set(sign*(.22*span+.24*occupied),offset.z-.24*occupied,-offset.y*(1-occupied)+.13*occupied);
       solveLimb(upper,this.armL[i],hand,f.arm,f.fore,this.target);
+      this.paws[i].solve(upper,this.armL[i],this.gun,undefined,0,dt);
+      this.paws[i].gesture(action,influence,dt);
       const pad=this.contact[i];
       if(pad) {
         const p=this.foot[i];
@@ -525,7 +558,7 @@ export class CampActor {
   private until = 0;
   private action: Emote = 'idle';
   get emoteName() { return this.action; }
-  constructor(private game: Game, id: number, cls: ClassId, look: Look | null = null, hero=false, model?:CampModel) {
+  constructor(private game: Game, id: number, cls: ClassId, look: Look | null = null, private hero=false, model?:CampModel) {
     const s = this.soldier = new Soldier(id, '', 0, cls);
     s.state = 'alive';
     const rig = this.rig = new CampRig(s,look,hero,false,model);
@@ -602,7 +635,8 @@ export class CampActor {
     const s = this.soldier, rig = this.rig, eye = this.game.gr.camera.position;
     this.t += dt;
     const d2 = (eye.x - x) ** 2 + (eye.z - z) ** 2;
-    if (this.t >= this.until || ((this.action==='sit' || this.action==='dance') && speed>.2)) this.action = 'idle';
+    const endOnMove=this.hero?isSocialEmote(this.action):this.action==='sit'||this.action==='dance';
+    if (this.t>=this.until || (endOnMove && (speed>.2 || airborne)))this.action='idle';
     this.root.visible = d2 < 90 ** 2;
     if (!this.root.visible) return;
     const land = this.game.terrain.heightAt(x, z);
@@ -641,12 +675,14 @@ export class CampActor {
     const step = Math.min(.08, this.pending);
     this.pending = 0;
     const friendly = this.action==='wave'||this.action==='cheer'||this.action==='clap'||
-      this.action==='dance'||this.action==='talk'||this.action==='listen';
+      this.action==='dance'||this.action==='talk'||this.action==='listen'||this.action==='laugh'||
+      this.action==='approval'||this.action==='celebrate';
     const focus=this.focus??eye;
     const glance = angleDiff(yaw,Math.atan2(x-focus.x,z-focus.z));
     rig.attention = (this.focus||d2<16) && Math.abs(glance)<1.25 &&
       (friendly || (s.speed<.1 && this.action==='idle')) ? glance*.6 : 0;
     rig.friendly = friendly?1:0;
+    rig.quiet=this.game.settings.data.reducedMotion||this.action!=='idle';
     const paving=!medium&&Math.abs(x)<6&&z> -12&&z<35;
     rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium,paving});
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,

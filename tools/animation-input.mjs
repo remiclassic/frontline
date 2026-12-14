@@ -185,6 +185,18 @@ try {
       crawlSpeed:crawl.speed,crawlFireHeight:crawl.shot.height,
       aimStrafe:aim.lateral,reloadStrafe:reload.lateral,reloadGrip:reload.grip,sprint:run.speed,
       look:run.yaw-rest.yaw,brake:brake.speed,switch:switched.held});
+    if(!touch){
+      await page.keyboard.press('F3');
+      const link=page.getByRole('link',{name:/F4.*Motion lab/});
+      await link.waitFor({state:'visible'});
+      const opened=page.context().waitForEvent('page');
+      await page.keyboard.press('F4');
+      const lab=await opened;
+      await lab.waitForURL('**/motion.html');
+      await lab.waitForFunction(()=>parseFloat(document.querySelector('#clock')?.textContent)>.1);
+      assert.equal(await page.evaluate(()=>window.review.game.state),'paused');
+      await lab.close();
+    }
     assert.deepEqual(errors,[]);
     await page.close();
   }

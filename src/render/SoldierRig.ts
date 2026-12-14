@@ -1,7 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
 import { FootPlacement } from './FootPlacement';
+import { ToeJoint } from './ToeJoint';
 import { InteractionPose } from './InteractionPose';
+import { UpperBody } from './UpperBody';
+import type { Paw } from './creatures/Paw';
+import { sampleFieldSignal } from '../warcamp/Emotes';
 import { seatLayout } from './SeatLayout';
 import { TEAMS, type ClassId, type TeamDef } from '../config';
 import { GeoAcc, sharedMat } from '../world/Geo';
@@ -238,6 +242,42 @@ export interface RigKit { torso: THREE.BufferGeometry; head: THREE.BufferGeometr
 const ANKLE = .072;
 const sole = new THREE.Quaternion(), toe = new THREE.Euler();
 const bankFrame = new THREE.Quaternion(), bootAngle = new THREE.Quaternion();
+const floorBoot = new THREE.Quaternion(), shinFrame=new THREE.Quaternion();
+const upward=new THREE.Vector3(),heelUp=new THREE.Vector3();
+
+/** The regular leg solve targets a sole. In a fall gravity can swing
+ * the chain past the support plane. Project the two boot pieces against
+ * that plane, then resolve the ankle, preserving the knee's bend plane
+ * and the orientation of the shoe. No additional world raycasts. */
+function floorBootPose(hips:THREE.Group,upper:THREE.Mesh,lower:THREE.Mesh,boot:THREE.Mesh,
+                       toe:ToeJoint,thigh:number,calf:number){
+  upward.set(0,1,0).applyQuaternion(_q.copy(hips.quaternion).invert());
+  shinFrame.multiplyQuaternions(upper.quaternion,lower.quaternion);
+  floorBoot.copy(shinFrame).multiply(boot.quaternion);
+  heelUp.copy(upward).applyQuaternion(_q.copy(floorBoot).invert());
+  _pole.copy(lower.position).applyQuaternion(upper.quaternion);
+  _t.set(0,-calf,0).applyQuaternion(shinFrame).add(_pole).add(upper.position);
+  const heel=_t.dot(upward)+hips.position.y-ANKLE*heelUp.y;
+  let min=heel+lowPoint(boot,heelUp);
+  if(toe.visible){
+    const hinge=heel+toe.position.dot(heelUp);
+    heelUp.applyQuaternion(_q.copy(toe.quaternion).invert());
+    min=Math.min(min,hinge+lowPoint(toe,heelUp));
+  }
+  if(min>=0)return;
+  _pole.addScaledVector(_t,-.5).addScaledVector(upper.position,.5);
+  _t.addScaledVector(upward,-min);
+  solveLimb(upper,lower,_t,thigh,calf,_pole);
+  boot.quaternion.multiplyQuaternions(upper.quaternion,lower.quaternion).invert().multiply(floorBoot);
+  boot.position.set(0,-ANKLE,0).applyQuaternion(boot.quaternion);
+  boot.position.y-=calf;
+}
+function lowPoint(mesh:THREE.Mesh,v:THREE.Vector3){
+  const geo=mesh.geometry;
+  if(!geo.boundingBox)geo.computeBoundingBox();
+  const {min,max}=geo.boundingBox!;
+  return v.x*(v.x<0?max.x:min.x)+v.y*(v.y<0?max.y:min.y)+v.z*(v.z<0?max.z:min.z);
+}
 const localUp=new THREE.Vector3();
 
 /** A two-bone joint can swivel around the line between its endpoints.
@@ -283,6 +323,8 @@ export class SoldierRig {
   protected packDepth=.2;
   protected elbowClearance = .053;
   protected spine = new THREE.Group();
+  protected readonly upperBody:UpperBody;
+  protected readonly paws:Paw[]=[];
   protected head: THREE.Mesh;
   protected gun: THREE.Mesh;
   protected armU: THREE.Mesh[] = []; protected armL: THREE.Mesh[] = [];
@@ -313,6 +355,7 @@ export class SoldierRig {
     return this.support;
   }
   readonly boot: THREE.Mesh[] = [];
+  readonly toes: ToeJoint[] = [];
   readonly interaction: InteractionPose;
   muzzleWorld(out:THREE.Vector3) {
     if (!this.root.visible || !this.gun.visible) return false;
@@ -341,9 +384,9 @@ export class SoldierRig {
   private tilt = 0;
   private crawlPitch = 0;
   private crawlRoll = 0;
+  private terrainRoll = 0;
   readonly crawlNormal = new THREE.Vector3(0,1,0);
   private collapse = 0;
-  private collapseV = 0;
   private tending = 0;
   protected liftK = 0;
   protected swimK = 0;
@@ -357,6 +400,8 @@ export class SoldierRig {
   /** Solved contacts for rendering and motion diagnostics. */
   get joints() {
     return { hips:this.hips, spine:this.spine, head:this.head, armU:this.armU, armL:this.armL,
+      chest:this.upperBody.chest, neck:this.upperBody.neck, clavicles:this.upperBody.clavicles,
+      paws:this.paws, item:this.gun,
       legU:this.legU, legL:this.legL, hands:this.hand, sprint:this.sprintK, reload:this.reloadK,
       climb:this.climbK, revive:this.reviveK, air:this.air, land:this.landBend, ready:this.ready };
   }
@@ -369,7 +414,10 @@ export class SoldierRig {
     this.head.position.set(0, 0.6, 0);
     this.gun = M(kit?.gun ?? gunGeo(s.cls));
     this.gun.rotation.order = 'YXZ';
+    this.gun.add(this.interaction.insert);
     this.spine.add(this.head, this.gun);
+    this.hips.name='Pelvis';this.spine.name='Spine';this.head.name='Head';
+    this.upperBody=new UpperBody(this.spine);
     for (let i = 0; i < 2; i++) {
       const sx = i ? 1 : -1;
       const u = M(kit?.upperArm ?? upperArmGeo(s.team, look)), l = M(kit?.foreArm ?? foreArmGeo(s.team, skin, look));
@@ -380,6 +428,7 @@ export class SoldierRig {
       const tu = M(kit?.thigh ?? thighGeo(s.team, look)), tl = M(kit?.shin ?? shinGeo(s.team, look));
       const boot = M(kit?.boot ?? bootGeo());
       tl.add(boot); this.boot.push(boot);
+      this.toes.push(new ToeJoint(boot));
       tu.position.set(sx * (figure?.hip ?? 0.1), 0, 0); tl.position.set(0, -(figure?.thigh ?? THIGH), 0);
       tu.add(tl); this.hips.add(tu);
       this.legU.push(tu); this.legL.push(tl);
@@ -401,13 +450,18 @@ export class SoldierRig {
       // The chest tips forward in prone, so local -Z is now the ground.
       // Alternate the elbows around the fixed grips, with the elbow on the
       // wall side pulled in close instead of projecting through the wall.
-      _pole.set(sx * (.7 - .54*Math.max(0,sx*wall)), -1, .35);
+      _pole.set(sx * (.7 + this.interaction.elbow - .54*Math.max(0,sx*wall)), -1, .35);
+      // Open the upper arm when rolling onto the pack so the elbow
+      // remains alongside the rib cage as the hand moves inward.
+      if(this.hips.rotation.x>0 && this.interaction.reaction.lie>0)
+        _pole.lerp(_t.set(sx*.12,-1,-.12),smoothstep(.13,.47,this.interaction.reaction.lie));
       if(pk>0)_pole.lerp(_t.set(sx, -.26-sx*pull*.51, -.67), pk);
       if(support>0) {
         const clearance=this.elbowClearance+Math.max(0,(this.figure?.shoulder??.25)-.245)*.8;
         const rise=clearance+.066*Math.max(0,-sx*pull)*(1-high)-this.hips.position.dot(this.crawlNormal);
         groundPole(this.armU[i].position,this.hand[i],a,b,sx,rise,support);
       }
+      this.interaction.reaction.elbow(this.armU[i],this.hand[i],_pole);
       solveLimb(this.armU[i], this.armL[i], this.hand[i], a,b, _pole);
     }
   }
@@ -421,7 +475,9 @@ export class SoldierRig {
     const station=gunner && s.vehicle ? s.vehicle.mountAt(s.seat) : undefined;
     const bearing=station && !down ? angleDiff(s.vehicle!.yaw+station.center,station.yaw) : 0;
     // A casualty folds over the bench during transport, then lies flat again on discharge.
-    const lie=I.lie*(1-mount), pk=I.prone*(1-lie)*(1-mount), ck=I.crouch*(1-lie)*(1-pk), mv=I.move;
+    const reaction=this.interaction.reaction;
+    const lie=reaction.posture(s,I,this.hips,this.spine,this.head,this.hand,this.foot)*(1-mount);
+    const pk=I.prone*(1-lie)*(1-mount), ck=I.crouch*(1-lie)*(1-pk), mv=I.move;
     const bike = s.vehicle?.variant === 'sidecar';
     const quad = s.vehicle?.type === 'atv' && !bike;
     const gait = s.gait;
@@ -475,7 +531,7 @@ export class SoldierRig {
     this.reviveK = damp(this.reviveK, I.reviving ? 1 : 0, 8, dt);
     this.tending = damp(this.tending, I.reviving && I.patient && !down && !seated ? 1 : 0, 8, dt);
     // weapon up while fighting, lowered when it has been quiet for a while
-    const calm = !this.offDuty && t - s.lastShotT > 5 && t - s.lastHurtT > 5 && !s.isPlayer;
+    const calm = !this.offDuty && t - s.lastShotT > 5 && t - s.lastHurtT > 5 && !s.isPlayer && !(I.aim??s.aimWeight);
     this.ready = damp(this.ready, calm ? 0 : 1, 4, dt);
     const dy = angleDiff(this.lastYaw,s.yaw); this.lastYaw = s.yaw;
     const turning = Math.min(1, Math.abs(dy) / Math.max(dt, 1e-3) / 2.5) * (1 - mv);
@@ -622,7 +678,15 @@ export class SoldierRig {
     const transfer=(wave*.95+push*.28)*(.029+weight*.15-.014*run);
     this.shift = damp(this.shift,lerp(support*balance*(.017+weight*.17),transfer,progress)+restShift,19,dt);
     const pivot=.15*(this.kneeDrive*gait.airLead-dodge*gait.dodgeSide);
-    const roll=lerp(wave*weight*strideWeight,(wave*.9-push*.29)*(.031+weight*.44),progress);
+    // Bank across the terrain as well as along it. Sample the supporting
+    // normals in pelvis space so a lifted toe never tips the entire body.
+    const a=this.support[0], b=this.support[1];
+    const left=a.planted?1:0,right=b.planted?1:0;
+    const gradeX=(a.normal.x*left+b.normal.x*right)*Math.cos(this.placement.facing)
+      -(a.normal.z*left+b.normal.z*right)*Math.sin(this.placement.facing);
+    const bankGoal=loading*clamp(-.35*gradeX/Math.max(1,left+right),-.126,.126);
+    this.terrainRoll=warp?bankGoal:damp(this.terrainRoll,bankGoal,13,dt);
+    const roll=lerp(wave*weight*strideWeight,(wave*.9-push*.29)*(.031+weight*.44),progress)+this.terrainRoll;
     this.hips.rotation.set(hx, twist + pivot + legTurn + .096*pull,
       -peek*.2 + roll - bank*.102, 'YXZ');
     if(pk>.01) {
@@ -634,13 +698,17 @@ export class SoldierRig {
     // Short legs need more bend before heel strike, otherwise the geometric
     // reach limit visibly snaps the pelvis down on the contact frame.
     const pass=wave*.974-push*.226;
-    const flex=.052+.026*(1-smoothstep(.66,.9,height))+.034*run;
+    // Sink into lateral reach before the outside boot lands. A short
+    // shin otherwise straightens and snaps the hips down at contact.
+    const short=1-smoothstep(.66,.9,height);
+    const lateralFlex=this.lateral*this.lateral*(.011+.024*short);
+    const flex=.052+.026*short+.034*run+lateralFlex;
     const rise=pass*pass*(.032+.016*run)*(.76+.24*spring);
     const compression=lerp((.046+.045*run)*strideWeight-wave*wave*bounce,flex-rise,progress);
     let hipY = height - hipDrop - compression
       - (Math.max(.243*this.landBend,.274*slide)+.131*dodge+.136*catchStep
         + this.brace*(.072+weight*.21))*strideScale - .042*this.climbK;
-    if (gait.mode==='takeoff') hipY -= .066*(1-this.air);
+    if (gait.mode==='takeoff') hipY -= .086*(1-this.air)*smoothstep(0,.047,gait.airTime);
     if (seated) this.seatHeight = bike && !s.seat ? .565 : .5;
     hipY += (this.seatHeight-hipY)*mount;
 
@@ -652,10 +720,7 @@ export class SoldierRig {
     const grade = grounded ? (cy*slope + sy*cross)*.5 : 0;
     this.bend = damp(this.bend,clamp(gait.accelForward*.006 + grade*.18,-.15,.16)*airFree,20,dt);
     this.tilt = damp(this.tilt,clamp(gait.accelSide*.005-gait.turnRate*.012*mv,-.14,.14)*airFree,16,dt);
-    const step = Math.min(.05,dt);
-    this.collapseV += ((down ? (faceDown ? .108 : -.108) : 0) - this.collapse)*step*95;
-    this.collapseV *= Math.exp(-11*step);
-    this.collapse = clamp(this.collapse + step*this.collapseV,-.14,.14);
+    this.collapse=(faceDown?.108:-.108)*lie-.16*reaction.bank;
     const lean = (.1*ck + sk*.24*(1-dodge) + run*.07 + mv*.05 + this.reviveK*.5 + aidLean + this.climbK*.1) * (1-flat);
     this.spine.rotation.set(-lean+breath-this.bend, -twist - pivot - legTurn + chestTurn + (1-this.ready)*.12*(1-flat),
       -this.tilt-progress*(.018*wave+.009*push), 'YXZ');
@@ -682,7 +747,9 @@ export class SoldierRig {
       // The hips stay on the cushion while the shoulders follow the gun.
       this.spine.rotation.y+=bearing*.32*mount;
     }
-    if (s.state === 'down') this.spine.rotation.z += Math.sin(t*2.6+s.id)*.05;
+    this.spine.rotation.z+=Math.sin(t*2.6+s.id)*.05*reaction.guard*lie;
+    this.spine.rotation.x+=reaction.twist*.169-.21*reaction.rising-.118*reaction.buckle;
+    this.spine.rotation.y+=reaction.bank*.15+(faceDown?1:-1)*.19*reaction.rising;
     const bodyPitch = hx + this.spine.rotation.x;
 
     // Solve the reachable height analytically for each hip socket. Apply
@@ -692,7 +759,14 @@ export class SoldierRig {
     hipY-=.046*brace;
     this.hips.position.x+=bank*.054;
     this.hips.position.z-=(drive-catchStep)*gait.dodgeForward*.052;
+    this.hips.position.x+=reaction.bank*.135;
+    this.hips.position.z+=reaction.twist*.116;
+    hipY-=strideScale*(.164*reaction.buckle+.145*reaction.rising);
     if(grounded)hipY-=this.interaction.reaction.recoil(s,I,this.hips);
+    // The pack or front pockets bear the torso's weight on a fall.
+    const restDepth=faceDown?this.chestDepth:this.packDepth;
+    if(!grounded)this.hips.position.y=hipY*(1-flat)+flat*.2+lie*(restDepth-.2);
+    reaction.inherit(this.hips,this.spine,this.foot,grounded);
     let limit=Infinity;
     for (let i=0;i<2;i++) {
       const q=this.support[i], ankle=this.ankles[i];
@@ -704,7 +778,7 @@ export class SoldierRig {
       // the whole torso down. Only a supporting foot sets the hard bound.
       const rise=Math.sqrt(Math.max(.001,reach*reach-x*x-z*z));
       if(q.planted) limit=Math.min(limit,ankle.y+rise-_t.y);
-      else if(q.nextHeight<s.pos.y-.14) {
+      else if(q.nextHeight<s.pos.y-(gait.stairs?.055:.14)) {
         // Anticipate a lower tread before the first frame of support. This
         // removes the large downward correction that a hard clamp would cause.
         const descend = q.nextHeight-s.pos.y + height - .055;
@@ -721,11 +795,9 @@ export class SoldierRig {
         Math.min(s.pos.y+limit, prior+rise, damp(prior,target,gait.stairs>0?15:38,dt));
       hipY=clamp(this.previousHip.y-s.pos.y,.225,height+.29);
     } else this.previousHip.y=NaN;
-    // The pack or front pockets bear the torso's weight on a fall. Keep
-    // this correction local to the rendering skeleton.
-    const restDepth=faceDown?this.chestDepth:this.packDepth;
     const clearance=clamp(this.chestDepth-.186,0,.068)-Math.max(0,.258-(shape?.shoulder??.25))*.16;
-    this.hips.position.y=hipY*(1-flat)+flat*.2+lie*(restDepth-.2)+pk*clearance+.012*wave*wave*crawl;
+    if(grounded)this.hips.position.y=hipY*(1-flat)+flat*.2+lie*(restDepth-.2);
+    this.hips.position.y+=pk*clearance+.012*wave*wave*crawl;
     _q.copy(this.hips.quaternion).invert();
     if(pk>.01)localUp.copy(this.crawlNormal).applyQuaternion(_q);
     for (let i=0;i<2;i++) {
@@ -747,7 +819,7 @@ export class SoldierRig {
       // A new plant ends the distal blend, even while the chest is still
       // recovering from a crawl or landing. Otherwise the tip rotates away.
       const bearing=grounded && this.support[i].planted;
-      if (!bearing && lie>.01) {
+      if (!grounded && lie>.01) {
         const bent = lie * (i === (s.id >> 1) % 2 ? 1 : 0);
         const width=shape?.hip??.11;
         const heel=faceDown ? width-.123 : restDepth-.134+Math.max(0,.122-width);
@@ -781,7 +853,7 @@ export class SoldierRig {
       sole.copy(this.hips.quaternion).multiply(this.legU[i].quaternion).multiply(this.legL[i].quaternion).invert();
       shoe.quaternion.copy(sole).multiply(this.support[i].rotation);
       const fold = bearing || (jump && gait.active) ? 0 :
-        Math.max(flat,grounded ? 0 : this.air,this.swimK);
+        Math.max(grounded ? pk : Math.max(flat,this.air),this.swimK);
       if(pk>.01 && !bearing) {
         // Ankle stays above the toes as each boot rolls onto its edge.
         sole.multiply(bankFrame).multiply(bootAngle.setFromEuler(_e.set(-.61+.19*draw,-sx*(.74+.28*draw),0)));
@@ -789,6 +861,10 @@ export class SoldierRig {
       } else if(fold>.001) shoe.quaternion.slerp(sole.setFromEuler(toe.set(.12+sx*this.collapse,0,sx*lie*.18)),fold);
       shoe.position.set(0,-ANKLE,0).applyQuaternion(shoe.quaternion);
       shoe.position.y -= calf;
+      // Release the heel against a flexing forefoot. The toe straightens
+      // before contact, so every vertex stays anchored in stance.
+      const digit=this.toes[i], foot=this.support[i];
+      if(digit.visible)digit.rotation.x=grounded&&!bearing ? Math.min(.33,Math.max(0,-foot.lift)*.56) : 0;
     }
     // During the transfer the floor samples are targets only. Release
     // them after IK so neither the contact renderer nor the next stride
@@ -815,6 +891,12 @@ export class SoldierRig {
     gz+=I.kick*.035*(1-pk); rx+=I.kick*.05;
     g.position.set(gx, gy, gz);
     g.rotation.set(rx, ry, rz);
+    const freeChest=(1-flat)*(1-mount)*(1-this.swimK)*(1-this.climbK)*(1-this.liftK);
+    this.interaction.begin(s,I);
+    this.upperBody.poseShoulders(s,I,shape,this.armU,this.interaction.layers,sk,freeChest,this.offDuty,warp);
+    this.upperBody.collar(this.spine.children[0] as THREE.Mesh);
+    this.upperBody.neckOffset(this.head);
+    this.upperBody.follow(g,freeChest*(1-rk)*(1-this.reviveK),sk);
     g.updateMatrix();
 
     // ---- hands
@@ -838,8 +920,10 @@ export class SoldierRig {
     }
     if (lie > 0.02) {
       // wounded: one hand to the body, the other out; dead: both loose
-      _t.set(-0.42, 0.34, faceDown ? -0.12 : restDepth-.08); _t2.set(0.1, 0.28, faceDown ? -0.105 : -0.22);
-      if (s.state === 'down') _t2.y += Math.sin(t * 2.6 + s.id) * 0.03; else _t2.set(0.44, 0.2, faceDown ? -0.14 : 0.1);
+      const guard=reaction.guard, brace=reaction.rising;
+      _t.set(-.42-.154*brace,.34+.047*brace,faceDown?-.12-.106*brace:restDepth-.08+.04*brace);
+      _t2.set(.44-.34*guard,.2+guard*(.08+Math.sin(t*2.6+s.id)*.03)+.055*reaction.care,
+        faceDown?-.14+.035*guard:.1-.32*guard);
       Lh.lerp(_t, lie); R.lerp(_t2, lie);
     }
     g.visible=!seated&&mount<.08&&!s.swimming&&this.liftK<0.45&&!s.draggedBy&&lie<.5;
@@ -859,18 +943,29 @@ export class SoldierRig {
     } else if (this.liftK>0.01){
       Lh.lerp(_t.set(-0.32,0.55,0.13),this.liftK);
       R.lerp(_t.set(0.37,0.48,0.12),this.liftK);
-    } else if (this.greeting>0.01) {
-      this.gestureTarget.copy(Lh); _t2.copy(R);
-      if (s.gesture === 'tag') Lh.set(-0.13,0.42,-0.23-0.46*Math.sin((s.gestureUntil-t)*Math.PI/0.38));
-      else if (s.gesture === 'startle') { Lh.set(-0.51,0.68,-0.1); R.set(0.51,0.68,-0.1); }
-      else if (s.gesture === 'point') Lh.set(-0.22, 0.45, -0.61);
-      else Lh.set(-0.36 + Math.sin(t * 12) * 0.14, 0.89, -0.14);
-      if (s.gesture === 'cheer') R.set(0.41,0.91,-0.1);
-      Lh.lerp(this.gestureTarget,1-this.greeting); R.lerp(_t2,1-this.greeting);
     }
     const reach=(shape?.arm??UP_ARM)+(shape?.fore??FORE+.02)-.005;
     this.interaction.apply(s,I,this.hips,this.spine,this.gun,this.hand,this.armU,reach,Math.max(rk,sk));
+    reaction.reach(this.hand);
+    // Only the free paw leaves the grip during a signal. Blend back to
+    // the *current* socket, even if the equipment changed mid-gesture.
+    if(this.greeting>.001&&!down&&!mount&&this.swimK<.01&&!s.dragging){
+      const remaining=Math.max(0,s.gestureUntil-t);
+      if(s.gesture==='tag')this.gestureTarget.set(-.13,.42,-.23-.46*Math.sin(remaining*Math.PI/.38));
+      else if(s.gesture==='startle'){
+        this.gestureTarget.set(-.51,.68,-.1);
+        R.lerp(_t2.set(.51,.68,-.1),this.greeting);
+        this.interaction.release[1]=this.greeting;
+      }else sampleFieldSignal(this.gestureTarget,shape,s.gesture,remaining);
+      Lh.lerp(this.gestureTarget,this.greeting);
+      this.interaction.release[0]=this.greeting;
+    }
     this.solveArms(pk,pull,wall,high);
+    if(!this.offDuty||mount>0)for(let i=0;i<this.paws.length;i++){
+      const paw=this.paws[i];
+      paw.solve(this.armU[i],this.armL[i],g,this.interaction.sockets[i],this.interaction.release[i],dt,warp,lie);
+      if(!i&&!mount&&this.greeting>.001)paw.gesture(s.gesture,this.greeting);
+    }
 
     // ---- head: follows the aim, glances around when calm
     const look = (1 - rd) * Math.sin(t * 0.6 + s.id * 1.7) * (seated ? .067 : .5) * (1 - flat)*(1-this.air)*(1-dodge);
@@ -896,5 +991,7 @@ export class SoldierRig {
     if(this.swimK>0.01)this.head.rotateX(0.32*this.swimK);
     if(this.greeting>0.01)this.head.rotateX(Math.sin(t*6)*0.075*this.greeting);
     this.interaction.reaction.settle(s,I,this.armU,this.armL,this.legU,this.legL,this.head);
+    if(lie>.001&&lie<.999&&!grounded&&!s.draggedBy&&!mount&&!I.medium)
+      for(let i=0;i<2;i++)floorBootPose(this.hips,this.legU[i],this.legL[i],this.boot[i],this.toes[i],thigh,calf);
   }
 }

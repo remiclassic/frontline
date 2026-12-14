@@ -83,7 +83,7 @@ export class Soldier {
   bleedT = 0;
   swimming = false;
   showBody = false;
-  gesture: 'wave' | 'point' | 'cheer' | 'tag' | 'startle' = 'wave';
+  gesture: 'wave' | 'point' | 'cheer' | 'signal' | 'tag' | 'startle' = 'wave';
   tagReady = 0;
   taggedFor = 0;
   gestureUntil = 0;

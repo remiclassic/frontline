@@ -467,8 +467,7 @@ function equipment(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern) {
   }
 }
 
-/** Mounted loads. Cape clears the outer straps, leaving the face of each pack exposed.
- * Individual gear is part of the cached torso so there are no extra draw calls. */
+/** Mounted loads. The cape clears the outer straps, leaving the face of each pack exposed. */
 function loadout(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, style: string) {
   const support = id==='stag', workshop = id==='beaver', medic = id==='rabbit';
   if(style==='standard' && (id==='fox'||id==='squirrel'||id==='owl')) return;
@@ -517,8 +516,11 @@ export function tailor(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FO
   coat(a,id,k,fur,p,look?cosmetic('uniform',look.uniform).colors?.[0]:undefined);
   artisanChest(a,look?.uniform,p.width[2],p.depth[2]);
   shoulders(a,id,k,p,side,look);
+  const belt=a.vertexCount;
   if(!regaliaId(look?.uniform)&&!benchCoat(look?.uniform))equipment(a,id,k,p);
+  const back=a.vertexCount;
   loadout(a,id,k,p,style);
+  return {belt,back};
 }
 
 export const capeDrop = (id: CharacterId, length: number) => length * (id === 'owl' ? .827 : .74);

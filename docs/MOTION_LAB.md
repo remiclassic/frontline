@@ -1,5 +1,7 @@
 # Motion lab and gameplay validation
 
+[December 14 animation pass](ANIMATION_DEC14.md) covers the current rig, lab controls, recordings and 50v50 performance measurements.
+
 December 13, 2026 · [Watch the 12-second comparison](animation/motion/comparison.mp4) · [Before](animation/motion/before.json) · [After](animation/motion/after.json)
 
 ## Warcamp walk follow-up

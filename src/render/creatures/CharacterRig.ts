@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
+import { actorFocus } from '../../core/ActorSnapshot';
 import { angleDiff, clamp, damp, smoothstep, TAU, yawTo } from '../../core/math';
 import { LOOK } from '../Look';
-import { MOTION_STYLES, type MotionStyle } from './MotionStyle';
+import { IdleVariation, MOTION_STYLES, type MotionStyle } from './MotionStyle';
 import { sharedMat } from '../../world/Geo';
 import type { Look } from '../../core/Career';
 import type { Soldier } from '../../sim/Soldier';
@@ -11,10 +12,14 @@ import type { CharacterId } from './Fox';
 import { characterKit, CLASS_CHARACTER, type CharacterKit } from './Species';
 import { hash } from './Sculpt';
 import { FIGURE } from './Figure';
+import { CUT } from './Limbs';
+import { Paw } from './Paw';
+import { LoadJoints } from './LoadJoints';
+import { cosmetic } from '../../core/Career';
 import { expressiveHead, gazeAxis } from './Faces';
 import { FieldCape } from './FieldCape';
 import { tailJoint } from './Tails';
-import { TEAMS } from '../../config';
+import { CLASSES, TEAMS } from '../../config';
 import type { FactionId } from '../../sim/Factions';
 
 const tailOrientation=new THREE.Quaternion(),tailAngles=new THREE.Euler(0,0,0,'YXZ');
@@ -68,6 +73,7 @@ export class CharacterRig extends SoldierRig {
   private trail=new Spring();
   private hem=new Spring();
   private load=new Spring();
+  private readonly loadJoints:LoadJoints;
   private readonly earTrail:[Spring,Spring]|undefined;
   private readonly fabric:FieldCape;
   private capePhase=0;
@@ -83,6 +89,8 @@ export class CharacterRig extends SoldierRig {
   private brow=1;
   private posture=0;
   private friendliness=0;
+  private readonly variation=new IdleVariation();
+  quiet=false;
   private readonly eyeAxis;
   /** Optional social layer. A request is in body-relative radians. */
   attention=0;
@@ -98,11 +106,15 @@ export class CharacterRig extends SoldierRig {
   force: { ears?: number; lids?: number; cheer?: number } = {};
 
   constructor(s: Soldier, private wardrobe: Look | null, faction: FactionId = TEAMS[s.team].faction, private uniform = false,
-    character: CharacterId = CLASS_CHARACTER[s.cls] ?? 'fox', private readonly variant?:RigVariant) {
+    character: CharacterId = CLASS_CHARACTER[s.cls] ?? 'fox', private readonly variant?:RigVariant, suspendGear=true) {
     const custom=variant?.(0);
     const kit = custom ?? characterKit(character, 0, faction, uniform, wardrobe);
     const shape = FIGURE[character];
     super(s, wardrobe, kit, shape);
+    this.primary=CLASSES[s.cls].slots[0];
+    const cut=CUT[character];
+    const leather=wardrobe && cosmetic('gloves',wardrobe.gloves).colors;
+    for(let i=0;i<2;i++)this.paws.push(new Paw(i?1:-1,this.armL[i],shape.fore,cut.glove[2],leather?.[0]??cut.palm));
     if(character==='rabbit')this.earTrail=[new Spring(),new Spring()];
     if(!kit.torso.boundingBox)kit.torso.computeBoundingBox();
     const box=kit.torso.boundingBox!;
@@ -111,6 +123,7 @@ export class CharacterRig extends SoldierRig {
     if(character==='owl')this.elbowClearance=.182;
     this.packDepth=Math.max(character==='squirrel'?.145:.183,box.max.z-.013);
     this.kit = kit;
+    this.loadJoints=new LoadJoints(this.spine.children[0] as THREE.Mesh,suspendGear);
     this.character = character;
     this.motionStyle = character;
     this.eyeAxis=custom?.eyeAxis ?? gazeAxis(character);
@@ -167,19 +180,28 @@ export class CharacterRig extends SoldierRig {
     this.spine.add(this.capeYoke);
   }
 
-  disposeCape(){ this.fabric.mesh.geometry.dispose(); }
+  disposeCape(){
+    this.fabric.mesh.geometry.dispose();
+    for(const paw of this.paws)paw.dispose();
+  }
 
   private lod = 0;
+  private readonly primary:string;
   /** Swap every part to the hero (0) or near (1) build; the skeleton and animation stay the same. */
   setLod(level: 0 | 1) {
     if (level === this.lod) return;
     this.lod = level;
     const k = this.variant?.(level) ?? characterKit(this.character, level, this.faction, this.uniform, this.wardrobe);
-    (this.spine.children[0] as THREE.Mesh).geometry = k.torso;
+    this.loadJoints.detail(level,k.torso);
     this.head.geometry = level || this.variant ? k.head : expressiveHead(this.character,k.head).skull;
     this.expression.visible=!level;
-    this.gun.geometry = k.gun; this.lids.geometry = k.lids;
-    for (let i = 0; i < 2; i++) { this.armU[i].geometry = k.upperArm; this.armL[i].geometry = k.foreArm; this.legU[i].geometry = k.thigh; this.legL[i].geometry = k.shin; this.boot[i].geometry = k.boot; }
+    this.gun.geometry = this.interaction.defaultModel(this.primary,k.gun); this.lids.geometry = k.lids;
+    for (let i = 0; i < 2; i++) {
+      this.armU[i].geometry = k.upperArm; this.armL[i].geometry = k.foreArm;
+      this.paws[i].setDetail(!level);
+      this.legU[i].geometry = k.thigh; this.legL[i].geometry = k.shin;
+      this.toes[i].setBoot(this.boot[i],k.boot,level);
+    }
     this.capeYoke.geometry = k.cape[0];
     this.capeSpans.forEach((span, i) => {
       const g = k.cape[i+1];
@@ -204,7 +226,8 @@ export class CharacterRig extends SoldierRig {
     this.cabinLean=lowRoof && this.character==='stag' ? .68 : 0;
     super.update(s, I);
     const duck=lowRoof ? this.saddleK : 0;
-    const { dt, t } = I, down = s.state !== 'alive' || s.knockdownT > 0, sk = this.sprintK, flat = Math.max(I.lie, I.prone * (1 - I.lie))*(1-this.saddleK);
+    const lie=this.interaction.reaction.lie;
+    const { dt, t } = I, down = s.state !== 'alive' || s.knockdownT > 0, sk = this.sprintK, flat = Math.max(lie, I.prone * (1 - lie))*(1-this.saddleK);
     const mv = I.move*(1-this.saddleK)*(1-this.swimK)*(1-this.climbK);
     const firing = t - s.lastShotT < 0.4, hurt = t - s.lastHurtT < 1.2;
     // breathing: the chest swells a little, faster after sprinting
@@ -230,10 +253,10 @@ export class CharacterRig extends SoldierRig {
     const cycle=Math.cos(2*s.walkPhase)*strideWeight;
     const impact=hurt?Math.max(0,1-(t-s.lastHurtT)/.19):0;
     const load=this.load.step((cycle*.37-this.landBend*.95+this.kneeDrive*.25+acceleration*.35-impact*.35)*free,dt,style.response,1,this.detail);
-    // The pack, straps, pouches and scarf are one tailored mesh. Move the
-    // fabric a few millimetres against the skeleton without extra draw calls.
-    cloth.position.y=load*(heavy?.009:.006);
-    cloth.rotation.z=swing*.028;
+    // The webbing follows the coat. Suspended loads lag its movement.
+    cloth.position.y+=load*(heavy?.009:.006);
+    cloth.rotation.z+=swing*.028;
+    if(this.detail)this.loadJoints.pose(dt,load,swing,acceleration,side,free*(1-this.climbK),heavy);
     // Ease the overlay out when the hands or weapon need a specific pose.
     const relaxed=!down&&!firing&&!hurt&&s.reloadT<=0&&!s.dragging&&!I.using&&!I.reviving&&!s.climbing;
     this.posture=damp(this.posture,relaxed?1:0,16,dt);
@@ -260,13 +283,17 @@ export class CharacterRig extends SoldierRig {
       const restWeight = down || firing || hurt || s.reloadT > 0 || s.vehicle ? 0 : (1 - mv) * (1 - flat) * (1-this.reviveK)*(1-this.air)*(1-dodge)*(1-focused);
       const greeting=clamp(Math.max(this.friendly,s.gestureUntil>t&&(s.gesture==='wave'||s.gesture==='cheer')?1:0),0,1);
       const friendly=this.friendliness=damp(this.friendliness,greeting,16,dt);
-      const glance=restWeight*(1-friendly)*Math.pow(Math.max(0,Math.sin(phase)),4)*Math.sin(phase*.48);
+      const idle=this.variation;
+      const brain=actorFocus(s);
+      idle.step(this.motionStyle,this.seed,t,dt,this.quiet||!relaxed||this.attention||brain?.seen||s.gestureUntil>t
+        ?0:restWeight*(1-friendly));
+      const glance=idle.look;
       const lead=clamp(this.attention,-.6,.6)*restWeight;
       // Eyes acquire the visible target or the next turn before the hips.
       // Check visibility in the brain to avoid tracking a hidden opponent.
-      const target=s.ai?.seen?s.ai.target:null;
+      const target=brain?.seen?brain.target:null;
       let focus=0;
-      if(s.ai&&relaxed&&!s.vehicle) {
+      if(brain&&relaxed&&!s.vehicle) {
         const x=target?target.pos.x-s.pos.x:s.gait.requestedX;
         const z=target?target.pos.z-s.pos.z:s.gait.requestedZ;
         if(x*x+z*z>.1)focus=clamp(angleDiff(s.yaw,yawTo(x,z)),-.65,.65)*(target?.85:.46)*posture;
@@ -276,8 +303,8 @@ export class CharacterRig extends SoldierRig {
       const look=clamp(glance*style.glance+lead+focus+travelLook,-.71,.71);
       this.lookAtYaw=damp(this.lookAtYaw,look,style.response*.56,dt);
       this.head.rotateY(this.lookAtYaw);
-      this.head.rotateZ(this.lookAtYaw*(owl?-.26:.17)+friendly*.045);
-      this.head.rotateX(restWeight*Math.sin(phase*1.5)*.022+friendly*Math.sin(phase*4.6)*.042);
+      this.head.rotateZ(this.lookAtYaw*(owl?-.12:.17)+friendly*.045+idle.tilt);
+      this.head.rotateX(idle.pitch+restWeight*Math.sin(phase*1.5)*.022+friendly*Math.sin(phase*4.6)*.042);
       // Lead the head with the eyes. The eye centres lie on a short arc
       // about local Y, so rotation keeps both pupils on their socket planes.
       const lookLead=look-this.lookAtYaw;
@@ -312,16 +339,16 @@ export class CharacterRig extends SoldierRig {
     const riding = !!s.vehicle;
     if (this.character === 'stag') {
       // Keep the crown forward of the frame pack. Limit sideways sweep in the sidecar.
-      this.head.position.y = this.kit.headY*shape.torso - .078*duck;
-      this.head.position.z = -0.035 - 0.045*this.saddleK;
+      this.head.position.y = this.kit.headY*shape.torso - .078*duck + this.upperBody.hinge.y;
+      this.head.position.z = -0.035 - 0.045*this.saddleK + this.upperBody.hinge.z;
       if (riding) this.head.rotation.y = THREE.MathUtils.clamp(this.head.rotation.y,-0.21,0.21);
       // The neck counter-rotates the entire prone torso. A standing-only
       // limit here would leave the face pointing into the ground.
       this.head.rotation.x = Math.min(this.head.rotation.x, 0.45 - this.saddleK*0.26+.31*duck+I.prone*2.3);
     }
     if(this.character==='stag'||this.character==='otter'||this.character==='beaver'){
-      if(this.character!=='stag')this.head.position.z=0;
-      if(this.hips.rotation.x<0)this.head.position.z+=.022*I.lie;
+      if(this.character!=='stag')this.head.position.z=this.upperBody.hinge.z;
+      if(this.hips.rotation.x<0)this.head.position.z+=.022*lie;
     }
     const er = this.kit.earRest;
     const fold=(firing?0.35:0)+(hurt?0.6:0)+(down?0.9:0)+sk*0.25+Math.max(0,50-s.morale)*0.008+I.prone*.48;
@@ -350,6 +377,11 @@ export class CharacterRig extends SoldierRig {
         cant=sx*response*.37-.032*rate*moving;
       }
       const swivel=this.detail&&!down&&!riding ? clamp(this.lookAtYaw*.28,-.16,.16) : 0;
+      if(this.detail&&!down&&!riding){
+        const perk=sx*this.variation.perk;
+        bounce+=Math.max(0,perk)-Math.max(0,-perk)*.35;
+        cant+=perk*.49;
+      }
       e.rotation.set(er[0] + bounce - 0.12 - back * 0.9 - flick * 0.4, sx * (er[1] + 0.12 + back * 0.4 + flick * 0.5)+swing*.18+swivel, sx * (er[2] - 0.2 - back * 0.25)+cant);
     }
 
@@ -382,9 +414,10 @@ export class CharacterRig extends SoldierRig {
     // the hips points the brush vertically or buries it on a face-up fall.
     // Local -X trails behind a carrier when the patient lies across the back.
     const brushRoot=this.tail[0],restZ=this.character==='squirrel'?.087:.113;
+    if(this.detail&&!down&&!riding)this.tail[this.tail.length-1].rotation.y+=this.variation.swish*free;
     const faceUp=this.hips.rotation.x>0;
     const rise=(faceUp?this.packDepth:this.chestDepth)-.17;
-    brushRoot.position.set(-.061*flat,0,restZ*(1-flat)+(faceUp?0:.037)*flat+(faceUp?rise:-rise)*I.lie);
+    brushRoot.position.set(-.061*flat,0,restZ*(1-flat)+(faceUp?0:.037)*flat+(faceUp?rise:-rise)*lie);
     if(this.saddleK>.001 && this.tail.length>1){
       // Fold long tails up beside the backrest. The paddle needs an extra
       // bend at its hinge to keep the tip clear of the rider behind it.
@@ -437,6 +470,23 @@ export class CharacterRig extends SoldierRig {
     top.rotation.x+=((faceUp?.071:-.21)-top.rotation.x)*flat;
     train.rotation.x+=((faceUp?.09:.35)-train.rotation.x)*flat;
     this.bendCape();
+  }
+
+  /** Apply an authored expression after the locomotion layer. The blink wins
+   * if it closes farther than the expression. Trail the hips with the brush. */
+  protected expressionBeat(lids:number,ear:number,tail:number) {
+    if(!this.detail)return;
+    if(lids>this.lids.scale.y && lids>.035) {
+      this.lids.position.y=this.kit.eyeY+(1-lids)*this.kit.eyeHeight;
+      this.lids.scale.y=lids;
+      this.lids.visible=true;
+    }
+    for(let i=0;i<this.ears.length;i++){
+      this.ears[i].rotation.x-=ear*(i?.87:1);
+      this.ears[i].rotation.z+=ear*(i?.36:-.36);
+    }
+    this.tail[0].rotation.y+=tail*.37;
+    this.tail[this.tail.length-1].rotation.y+=tail*.63;
   }
 
   // Shared affine spans fit both endpoints of the cloth curve, keeping the
@@ -522,6 +572,7 @@ export class CharacterRig extends SoldierRig {
       this.head.rotation.y += .026*breath;
     }
     this.solveArms();
+    for(let i=0;i<2;i++)this.paws[i].solve(this.armU[i],this.armL[i],this.gun,undefined,0,0,true);
   }
 
   /**

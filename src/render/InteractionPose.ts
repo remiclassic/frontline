@@ -1,21 +1,34 @@
 import { BufferGeometry, Euler, Group, Mesh, Quaternion, Vector3 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Soldier } from '../sim/Soldier';
+import type { Vehicle } from '../sim/Vehicle';
 import type { RigInput } from './SoldierRig';
 import { seatLayout } from './SeatLayout';
 import { arsenalItem, type ArsenalItem } from '../core/Arsenal';
-import { CLASSES } from '../config';
 import { clamp, damp, smoothstep } from '../core/math';
-import { GeoAcc } from '../world/Geo';
+import { GeoAcc, sharedMat } from '../world/Geo';
+import { leaderCarbine, woodlandInsert } from './creatures/Fox';
 import { buildModel, gear as buildTool } from './viewmodel/Equipment';
 import { metres } from './viewmodel/Tailoring';
-import { presentation, type Item } from './viewmodel/Poses';
+import { presentation, type Item, type Socket } from './viewmodel/Poses';
 import { BodyReaction } from './BodyReaction';
 import { ActionLayers } from './ActionLayers';
 import type { Door } from '../world/Dynamic';
 
 const tools=new Map<Item,BufferGeometry>();
-const standardModels=new Map<string,BufferGeometry>();
+interface Prop {
+  whole:BufferGeometry;
+  shell:BufferGeometry;
+  insert?:BufferGeometry;
+  home:Vector3;
+  edge:Vector3;
+}
+const standardModels=new Map<string,Prop>();
+const woodHome=new Vector3(0,-.005,-.13), woodEdge=new Vector3(-.019,-.06,0);
+// Hawthorn's original wooden prop has its own geometry, shared by the
+// standard woodland rifle. Other designs use the studio's native sockets.
+const woodlandRight:Socket={at:[.018,-.061,.025],angles:[-.24,0,0],grip:'wrap'};
+const woodlandLeft:Socket={at:[-.028,-.018,-.302],angles:[0,0,0],grip:'barrel'};
 function tool(id: Item) {
   let g=tools.get(id);
   if(!g){
@@ -51,51 +64,86 @@ function fit(item:Mesh, hands:Vector3[], left:boolean, shoulders:Mesh[], reach:n
   }
 }
 
+// Rider space follows the same seat yaw as SeatMotion and VehicleInterior.
+// Only occupied rigs need persistent handovers between cabin stations.
+class SeatContact {
+  vehicle:Vehicle|null=null;
+  seat=-1;
+  spawn=-1;
+  speed=0;
+  yaw=0;
+  turn=0;
+  lean=0;
+  roll=0;
+  age=1;
+  grip:'wheel'|'bar'|'upright'|'lap'='lap';
+  readonly from=[new Vector3(),new Vector3()];
+  readonly last=[new Vector3(),new Vector3()];
+}
+// The vehicle controls stay in rider space even when the chest banks.
+const rim:Socket={at:[0,0,0],angles:[-.04,0,0],grip:'wrap'};
+const handlebars:Socket[]=[-1,1].map(side=>({at:[0,0,0],angles:[-.11,0,-side*1.43],grip:'wrap'}));
+const resting:Socket[]=[-1,1].map(side=>({at:[0,0,0],angles:[-.17,side*.13,-side*1.15],grip:'carry'}));
+
 export class InteractionPose {
   readonly reaction=new BodyReaction();
   readonly layers=new ActionLayers();
+  readonly sockets:(Socket|undefined)[]=[undefined,undefined];
+  readonly release=[0,0];
+  private readonly supportSocket:Socket={at:[0,0,0],angles:[0,0,0],grip:'barrel'};
+  elbow=0;
   private regular?: BufferGeometry;
   private equipped?: BufferGeometry;
   private doorAt=-Infinity;
   private doorLeaf?:Door;
   private handle=new Vector3();
   private use=0;
-  private lastSpeed=0;
-  private rideLean=0;
-  private seatRoll=0;
-  private controls?: number;
-  private seatTurn=0;
+  private rider?:SeatContact;
   private work=0;
   private lift=0;
   private brace=0;
-  private readonly arms:Map<string,BufferGeometry>;
+  private readonly arms:Map<string,Prop>;
+  readonly insert=new Mesh(woodlandInsert(),sharedMat);
   constructor(private finish?:number[]){
     this.arms=finish?new Map():standardModels;
+    this.insert.visible=false;
+    this.insert.castShadow=true;
   }
-  /** The third-person batch has a single mesh per held item. Bake the moving
-   * piece into it once per design. Only custom finishes need a local cache. */
+  /** Most frames use one rigid, batched prop. Reuse the same two
+   * component meshes on the frames when the parts move independently. */
   private arm(item:ArsenalItem){
-    let geometry=this.arms.get(item.id);
-    if(!geometry){
-      const {mesh,mag}=buildModel(item.base,undefined,this.finish,item.id===item.base?undefined:item);
-      geometry=mag?mergeGeometries([mesh.geometry,mag.geometry.translate(...mag.position.toArray())]):mesh.geometry;
-      this.arms.set(item.id,geometry);
+    let prop=this.arms.get(item.id);
+    if(!prop){
+      const {mesh,mag,magPos,magEdge}=buildModel(item.base,undefined,this.finish,item.id===item.base?undefined:item);
+      const whole=mag?mergeGeometries([mesh.geometry,mag.geometry.clone().translate(...magPos.toArray())]):mesh.geometry;
+      prop={whole,shell:mesh.geometry,insert:mag?.geometry,home:magPos,edge:magEdge};
+      this.arms.set(item.id,prop);
     }
-    return geometry;
+    return prop;
+  }
+  defaultModel(id:string,fallback:BufferGeometry){
+    this.regular=fallback;
+    this.equipped=undefined;
+    const item=arsenalItem(id);
+    return item&&id!=='rifle'?(this.equipped=this.arm(item).whole):fallback;
   }
   inspect(t:number) { this.layers.inspect(t); }
   door(t:number, x:number, y:number, z:number, leaf?:Door) {
     this.doorAt=t; this.handle.set(x,y,z); this.doorLeaf=leaf;
   }
 
+  begin(s:Soldier,I:RigInput){
+    const blocked=!!(s.vehicle||I.seated||s.state!=='alive'||s.knockdownT>0||s.draggedBy||I.lie>.08||
+      s.climbing||s.swimming||s.gestureUntil>I.t||s.dragging||I.reviving||s.vaulting||s.treatT>0);
+    this.layers.update(s,I,blocked);
+  }
   apply(s: Soldier, I: RigInput, hips: Group, spine: Group, gear: Mesh, hands: Vector3[],
         shoulders:Mesh[], reach:number, handling:number) {
     const {dt,t}=I, [left,right]=hands;
+    this.insert.visible=false;
+    this.sockets.fill(undefined);this.release.fill(0);this.elbow=0;
     this.reaction.apply(s,I,spine);
     const ride=s.vehicle;
-    const blocked=!!(ride||I.seated||s.state!=='alive'||s.knockdownT>0||s.draggedBy||I.lie>.08||
-      s.climbing||s.swimming||s.gestureUntil>t||s.dragging||I.reviving||s.vaulting||s.treatT>0);
-    this.layers.update(s,I,blocked);
     // The host can change LOD or clothing without rebuilding the armature.
     if(gear.geometry!==this.equipped)this.regular=gear.geometry;
     if(this.regular)gear.geometry=this.regular;
@@ -103,10 +151,9 @@ export class InteractionPose {
     const held=s.slots[this.layers.heldSlot].def;
     const selected=held.id;
     const entry=selected&&!s.treatT?arsenalItem(selected):undefined;
-    // Leave the regular class pose and the crowd's shared meshes intact.
-    const arm=entry&&(entry.id!==entry.base||entry.id!==CLASSES[s.cls].slots[0])?entry:undefined;
+    const arm=entry&&entry.id!=='rifle'?entry:undefined;
     if(arm){
-      this.equipped=gear.geometry=this.arm(arm);
+      this.equipped=gear.geometry=this.arm(arm).whole;
       if(arm.family==='melee'){
         const age=t-s.lastShotT;
         const arc=age>0&&age<.39?smoothstep(0,.12,age)-smoothstep(.15,.39,age):0;
@@ -115,41 +162,87 @@ export class InteractionPose {
         gear.position.x-=arc*.19;
       }
     }
-    const seated=!!ride && s.state==='alive';
-    const speed=ride?.speed??0;
-    this.rideLean=damp(this.rideLean,seated?clamp((speed-this.lastSpeed)/Math.max(dt,.001)*.006,-.115,.09):0,10,dt);
-    this.seatRoll=damp(this.seatRoll,seated?clamp((ride?.steer??0)*speed*.009,-.105,.105):0,9,dt);
-    this.lastSpeed=speed;
-    if(!ride&&!I.seated)this.controls=undefined;
+    if(!ride&&!I.seated&&this.rider)this.rider.vehicle=null;
     if(s.state!=='alive'||s.knockdownT>0||s.draggedBy||I.lie>.08)return;
     if(ride || I.seated){
-      const seat=ride && seatLayout(ride,s.seat);
+      const r=this.rider??=new SeatContact();
       const mounted=I.seated??1;
-      const driving=s.seat===0, gunner=!!seat?.gunner;
-      const yaw=ride && seat?.swivel ? ride.turretYaw-ride.yaw : seat?.yaw??0;
-      // Acceleration and cornering act in the chassis frame, even for riders
-      // facing across the aisle or turning with a rotating seat.
-      const c=Math.cos(yaw), sn=Math.sin(yaw);
-      spine.rotation.x+=mounted*(this.rideLean*c+this.seatRoll*sn);
-      spine.rotation.z+=mounted*(this.rideLean*sn-this.seatRoll*c);
-      const goal=driving||gunner?1:0;
-      this.controls=damp(this.controls??goal,goal,20,dt);
-      if (ride) {
-        const wheel=ride.type!=='atv' && ride.type!=='heli' && ride.variant!=='sidecar' && ride.variant!=='plane';
-        this.seatTurn=driving && wheel ? (ride.steer??0)*.33 : 0;
+      // Resolve a seat change from the last displayed hand positions. A
+      // second change may interrupt either hand before the other arrives.
+      if(ride){
+        const seat=seatLayout(ride,s.seat);
+        const speed=ride.speed??0;
+        const fresh=ride!==r.vehicle||s.spawnCount!==r.spawn||dt>.25;
+        if(fresh){
+          r.age=1;
+          r.lean=r.roll=0;
+          r.speed=speed;
+        }else if(r.seat!==s.seat){
+          r.from[0].copy(r.last[0]);r.from[1].copy(r.last[1]);
+          r.age=0;
+        }
+        r.vehicle=ride;r.seat=s.seat;r.spawn=s.spawnCount;
+        const bar=ride.type==='atv'||ride.type==='heli'||ride.variant==='sidecar'||ride.variant==='plane';
+        r.grip=s.seat===0&&!ride.freighter ? bar?'bar':'wheel'
+          :seat?.gunner ? seat.swivel?'bar':'upright' : 'lap';
+        r.yaw=seat?.swivel?ride.turretYaw-ride.yaw:seat?.yaw??0;
+        r.turn=r.grip==='wheel'?(ride.steer??0)*.33:0;
+        // Entering a moving vehicle is not an acceleration event.
+        const accel=dt>0?(speed-r.speed)/dt:0;
+        const steer=(ride.steer??0)*speed;
+        r.lean=damp(r.lean,clamp(accel*.006,-.115,.09),10,dt);
+        r.roll=damp(r.roll,clamp(steer*.009,-.105,.105),9,dt);
+        if(dt>0)r.speed=speed;
       }
-      const turn=this.seatTurn;
+      // Keep the outgoing station on exit. Compose lateral and longitudinal
+      // inertia in the rider's frame before converting either hand target.
+      r.age+=dt;
+      const c=Math.cos(r.yaw),sn=Math.sin(r.yaw),lap=r.grip==='lap';
+      const pitch=r.lean*c+r.roll*sn, bank=r.lean*sn-r.roll*c;
+      const transfer=4*mounted*(1-mounted);
+      spine.rotation.x+=mounted*pitch-.14*transfer;
+      spine.rotation.z+=mounted*bank;
+      spine.rotation.y+=mounted*r.turn*.17+.083*transfer;
+      this.elbow=mounted*(lap?-.31:-.14)+transfer*.18;
+      if(!gear.visible){
+        // The stowed item's frame now carries the wrist orientations.
+        // Counter-rotate the torso so only the rim turns the gloves.
+        gear.quaternion.multiplyQuaternions(hips.quaternion,spine.quaternion).invert();
+        gear.rotateZ(r.turn);
+      }
+      const turnX=.18*Math.cos(r.turn),turnY=.18*Math.sin(r.turn);
       for(let i=0;i<2;i++) {
         const side=i?1:-1;
-        // Hands rest on the thighs or reach the two grips. Solve after the
-        // body lean so the paws stay on the rim through a turn.
-        target.set(side*.16,.595,-.29);
-        target.lerp(delta.set(side*.18*Math.cos(turn),.83+side*.18*Math.sin(turn),-.42),this.controls);
-        hands[i].lerp(local(target,hips,spine),mounted);
+        const switchK=smoothstep(i*.055,.255+i*.055,r.age);
+        const switchArc=4*switchK*(1-switchK);
+        const weight=clamp(mounted-side*transfer*.105,0,1);
+        if(lap){
+          // The loaded side braces on the thigh. The unloaded hand yields.
+          const give=Math.max(0,side*bank);
+          target.set(side*.16+.084*bank,.595+.027*give,-.29+.125*pitch+.074*give);
+        }else target.set(side*turnX,.83+side*turnY,-.42);
+        if(switchK<1){
+          target.lerp(r.from[i],1-switchK);
+          target.y+=.075*switchArc;
+          target.z+=.061*switchArc;
+        }
+        r.last[i].copy(target);
+        hands[i].lerp(local(target,hips,spine),weight);
+        hands[i].y+=transfer*(i?.065:.114);
+        hands[i].x+=side*.057*transfer;
+        if(!gear.visible){
+          this.sockets[i]=lap?resting[i]:r.grip==='bar'?handlebars[i]:rim;
+          this.release[i]=Math.max(1-weight,switchArc,lap?.6:0);
+        }
+        // Protract the shoulder only as the short arm approaches extension.
+        // Cap the correction so extreme chassis turns cannot break the rig.
+        const shoulder=shoulders[i].position;
+        const length=delta.subVectors(hands[i],shoulder).length();
+        if(length>reach)shoulder.addScaledVector(delta,Math.min(length-reach,.048)*weight/length);
       }
       return;
     }
-    if(s.climbing||s.swimming||s.gestureUntil>t)return;
+    if(s.climbing||s.swimming)return;
     // Root-space points below are converted after additive motion, so the
     // hands track their supports when the hips roll or the medic leans.
     const c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
@@ -196,6 +289,21 @@ export class InteractionPose {
     const id=s.treatT>0?'bandage':kind==='gun'?undefined:kind;
     const {look,swap,aim,wall,toss,pickup}=this.layers;
     this.use=damp(this.use,active?1:0,13,dt);
+    const grips=presentation(id??selected);
+    const compact=arm?.family==='pistol';
+    const standing=(1-I.prone)*(1-handling);
+    this.elbow=standing*clamp((grips.weight-1)*.42-(compact?.22:0),-.29,.22);
+    if(!id){
+      const short=clamp((.58-reach)/.09,0,1);
+      gear.position.y+=standing*((compact?.054:.019)-(grips.weight-1)*.09-.078*short);
+      gear.position.x+=standing*(compact?-.072:.017+.022*short);
+      gear.position.z-=standing*(compact?.128:.026);
+      // Turn the inspected side to the light, hold, then tip it back.
+      const u=this.layers.inspectPhase;
+      gear.rotation.y+=look*(.28*smoothstep(.17,.34,u)-.63*smoothstep(.45,.66,u));
+      gear.rotation.x+=look*(.24-.37*smoothstep(.26,.57,u));
+      gear.rotation.z+=look*(.19-.46*smoothstep(.5,.67,u));
+    }
     if(id){
       this.equipped=gear.geometry=tool(id);
       const lift=id==='optic'?1:0, toolWork=id==='repair'?this.use:0;
@@ -231,21 +339,53 @@ export class InteractionPose {
         }
       }
       if(kind==='grenade'&&toss>.4)gear.visible=false;
-      gear.updateMatrix();
-      if(id||arm){
-        const grips=presentation(id??arm!.id);
-        right.set(...grips.right.at).applyMatrix4(gear.matrix);
-        if(grips.left)left.set(...grips.left.at).applyMatrix4(gear.matrix);
-        else left.set(-.194,.15,-.24);
-        fit(gear,hands,!!grips.left,shoulders,reach);
-      } else {
-        right.set(0,-.03,.02).applyMatrix4(gear.matrix);
-        const support=s.cls==='medic'||s.cls==='scout'?-.207:-.275;
-        left.set(-.018,-.012,support+.084*I.prone).applyMatrix4(gear.matrix);
-        fit(gear,hands,true,shoulders,reach);
+      const r=this.sockets[1]=id||arm?grips.right:woodlandRight;
+      let l=id||arm?grips.left:woodlandLeft;
+      if(l?.grip==='barrel'){
+        // Retarget the supporting palm along the underside. Shorter arms
+        // otherwise pull the whole prop (and the other wrist) into the body.
+        target.set(-r.at[0],-.03-r.at[1],.02-r.at[2]).applyQuaternion(gear.quaternion);
+        gear.position.addScaledVector(target,I.prone);
+        const close=this.supportSocket;
+        const span=Math.max(l.at[2],-clamp(.177+(reach-.49)*.76,.177,.29));
+        close.at[0]=l.at[0];close.at[1]=l.at[1];
+        close.at[2]=span+(Math.max(l.at[2],-.19)-span)*I.prone;
+        close.angles=l.angles;l=close;
       }
+      this.sockets[0]=l;
+      gear.updateMatrix();
+      right.set(...r.at).applyMatrix4(gear.matrix);
+      if(l)left.set(...l.at).applyMatrix4(gear.matrix);
+      else left.set(-.194,.15,-.24);
+      fit(gear,hands,!!l,shoulders,reach);
     }
     this.layers.solve(hands);
+    this.release[0]=Math.max(this.layers.reload,pickup);
+    this.release[1]=toss;
+    if(!I.medium&&!id&&s.reloadT>0&&this.layers.reload>.001&&held.reload>0&&entry){
+      const prop=arm?this.arm(arm):undefined;
+      if(!arm||prop?.insert){
+        // The exchange starts and finishes on the moving item, with the
+        // middle of the curve authored in spine space, near the pouch.
+        const u=clamp(1-s.reloadT/held.reload,0,1),empty=!s.slot.ammo;
+        const start=empty?.1:.12,end=empty?.64:.74;
+        const hold=smoothstep(0,start,u)*(1-smoothstep(end,empty?.77:.87,u));
+        const swing=smoothstep(start,start+.154,u)*(1-smoothstep(end-.17,end,u));
+        const edge=prop?.edge??woodEdge,home=prop?.home??woodHome;
+        const part=this.insert;
+        this.equipped=gear.geometry=prop?.shell??leaderCarbine(true);
+        part.geometry=prop?.insert??woodlandInsert();part.visible=true;
+        target.addVectors(home,edge).applyQuaternion(gear.quaternion).add(gear.position);
+        left.lerp(target,hold*(1-swing));
+        // Keep the prop on the *reachable* edge, even on the shortest rig.
+        delta.subVectors(left,shoulders[0].position).clampLength(0,reach);
+        left.addVectors(shoulders[0].position,delta);
+        part.rotation.set(-.23*swing,.32*swing,-.39*swing);
+        part.position.copy(home);
+        if(swing>0)part.position.copy(left).sub(gear.position).applyQuaternion(inverse.copy(gear.quaternion).invert())
+          .sub(delta.copy(edge).applyQuaternion(part.quaternion));
+      }
+    }
     if(s.airborne)return;
     const touch=(t-this.doorAt)/.39;
     if(touch>=0&&touch<1&&!s.reloadT&&!toss){
@@ -257,7 +397,9 @@ export class InteractionPose {
       }
       const dx=this.handle.x-s.pos.x,dz=this.handle.z-s.pos.z;
       target.set(dx*c-dz*sn,this.handle.y-s.pos.y,dx*sn+dz*c);
-      left.lerp(local(target,hips,spine),Math.sin(touch*Math.PI));
+      const contact=Math.sin(touch*Math.PI);
+      left.lerp(local(target,hips,spine),contact);
+      this.release[0]=Math.max(this.release[0],contact);
     }
   }
 }

@@ -50,8 +50,11 @@ function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip
   loft(a,[nail(1.04,.86),nail(1.07,.74)],shade(tip,1.1),{capEnd:true});
 }
 
-export interface Paw { geometry:T.BufferGeometry; wrist:T.Vector3; joints:T.Vector3[]; openJoints:T.Vector3[] }
-export function paw(id: CharacterId, grip:Grip,leather?:number):Paw {
+export interface Paw {
+  geometry:T.BufferGeometry; wrist:T.Vector3; restWrist:T.Vector3;
+  joints:T.Vector3[]; openJoints:T.Vector3[]; targets:T.Vector3[][];
+}
+export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw):Paw {
   const w=wardrobe[id],hide=leather??w.hide,size=w.paw, heavy=size>1.02;
   const upright=grip==='wrap'||grip==='small'||grip==='cup';
   const cup=grip==='cup',small=grip==='small',brace=grip==='brace';
@@ -85,12 +88,24 @@ export function paw(id: CharacterId, grip:Grip,leather?:number):Paw {
   if(heavy||id==='fox'||id==='otter'){
     loft(palm,[ring('x',[37*size,6,7],11,16,4),ring('x',[43*size,6,7],9,14,4)],w.metal,{capEnd:[48*size,6,7]});
   }
-  const a=new GeoAcc(), b=new GeoAcc(), joints:T.Vector3[]=[], openJoints:T.Vector3[]=[];
+  const a=new GeoAcc(), b=new GeoAcc(), releasing=new GeoAcc();
+  const joints:T.Vector3[]=[], openJoints:T.Vector3[]=[], releaseJoints:T.Vector3[]=[];
   const trace=(p:Path,q:Path,axis:T.Vector3,r:number)=>{
+    // The index leads a release. The ring and little fingers close first
+    // on return. Keep a bent intermediate knuckle around the outside of
+    // the load instead of taking a straight chord through the palm.
+    const amount=[.74,.6,.44,.28,.65][joints.length/5];
+    const mid:Path=p.map(([x,y,z],i)=>{
+      const [u,v,w]=q[i], k=amount*(.77+.23*i/8);
+      const bow=11*Math.sin(Math.PI*Math.max(0,i-1)/7);
+      return [x+(u-x)*k,y+(v-y)*k-(upright?0:bow),z+(w-z)*k-(upright?bow:0)];
+    });
     for(const i of [0,2,4,6,8]){
       joints.push(new T.Vector3(...p[i]).multiplyScalar(.001));openJoints.push(new T.Vector3(...q[i]).multiplyScalar(.001));
+      releaseJoints.push(new T.Vector3(...mid[i]).multiplyScalar(.001));
     }
     digit(a,p,axis,r*size,hide,tip,heavy);digit(b,q,axis,r*size,hide,tip,heavy);
+    digit(releasing,mid,axis,r*size,hide,tip,heavy);
   };
   for(let i=0;i<4;i++){
     const short=i===3?7:i===2?2:0;
@@ -120,16 +135,27 @@ export function paw(id: CharacterId, grip:Grip,leather?:number):Paw {
     trace([[19,3,29],[19,15,22],[17,h*.62,13],[16,h*.72,8],[14,h*.9,0],[13,h,-12],[11,h+2,-24],[10,h+4,-33],[9,h+4,-40]],
       [[19,3,29],[19,15,22],[18,26,10],[17,29,4],[17,34,-9],[16,39,-22],[15,41,-34],[14,41,-44],[13,40,-51]],across,13.8);
   }
-  if(a.vertexCount!==b.vertexCount)throw Error('Incompatible paw targets');
+  if(a.vertexCount!==b.vertexCount||a.vertexCount!==releasing.vertexCount)throw Error('Incompatible paw targets');
   const from=palm.vertexCount*3;
   palm.pos.push(...a.pos);palm.nor.push(...a.nor);palm.col.push(...a.col);
   const geometry=metres(palm);
-  for(const [attr,values] of [['position',b.pos],['normal',b.nor]] as const){
-    const data=new Float32Array(geometry.getAttribute(attr).array);
-    data.set(values,from);
-    if(attr==='position')for(let j=from;j<data.length;j++)data[j]*=.001;
-    geometry.morphAttributes[attr]=[new T.BufferAttribute(data,3)];
+  const targets=[openJoints,releaseJoints];
+  if(reach)targets.push(reach.joints,reach.openJoints);
+  for(const attr of ['position','normal'] as const){
+    const attributes=[b,releasing].map(target=>{
+      const data=new Float32Array(geometry.getAttribute(attr).array);
+      data.set(attr==='position'?target.pos:target.nor,from);
+      if(attr==='position')for(let j=from;j<data.length;j++)data[j]*=.001;
+      return new T.BufferAttribute(data,3);
+    });
+    if(reach){
+      const closed=reach.geometry.getAttribute(attr) as T.BufferAttribute;
+      if(closed.count!==attributes[0].count)throw Error('Incompatible palm topology');
+      attributes.push(closed,reach.geometry.morphAttributes[attr]![0] as T.BufferAttribute);
+    }
+    geometry.morphAttributes[attr]=attributes;
   }
   // Reflection belongs to the mesh transform so winding and morphs stay paired.
-  return {geometry,wrist:new T.Vector3(...wrist).multiplyScalar(.001),joints,openJoints};
+  const restWrist=new T.Vector3(...wrist).multiplyScalar(.001);
+  return {geometry,wrist:restWrist.clone(),restWrist,joints,openJoints,targets};
 }

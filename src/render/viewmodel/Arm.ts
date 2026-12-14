@@ -13,6 +13,8 @@ export interface ArmSupport {
   lead:number;
   /** Signed contact strength on the left (-) or right (+) shoulder. */
   wallSide:number;
+  transfer?:number;
+  contactRotation?:T.Quaternion;
 }
 export class Arm {
   readonly group=new T.Group();
@@ -41,8 +43,20 @@ export class Arm {
   }
   private getPose(grip:Grip){
     let data=this.cache.get(grip);
-    if(!data)this.cache.set(grip,data=paw(this.id,grip,this.gloves?.[0]));
+    if(!data){
+      const reach=grip==='wrap'?undefined:this.getPose('wrap');
+      this.cache.set(grip,data=paw(this.id,grip,this.gloves?.[0],reach));
+    }
     return data;
+  }
+  /** Studio probes use the same blend as the GPU. */
+  joint(index:number,out:T.Vector3){
+    const {joints,targets}=this.pose, weights=this.hand.morphTargetInfluences!;
+    let base=1;
+    for(let i=0;i<weights.length;i++)base-=weights[i];
+    out.copy(joints[index]).multiplyScalar(base);
+    for(let i=0;i<weights.length;i++)out.addScaledVector(targets[i][index],weights[i]);
+    return out;
   }
   dispose(){
     for(const p of this.cache.values())p.geometry.dispose();
@@ -50,16 +64,34 @@ export class Arm {
   }
   solve(mount:T.Group,socket:Socket,offset:T.Vector3,open:number,reach:number,destination:T.Vector3,palmPitch=.27,support?:ArmSupport){
     const s=this.side, {hand,forearm,upper,elbow,wrist,shoulder,axis,pole}=this;
-    // The carrying paw's fingers unfold across the load. Once the palm
-    // releases, switch to the forward-reaching finger and wrist geometry.
-    const pose=this.getPose(reach>.16?'wrap':socket.grip);
+    const pose=this.getPose(socket.grip);
     if(this.pose!==pose){
       this.pose=pose;
       hand.geometry=pose.geometry;hand.updateMorphTargets();
     }
-    hand.morphTargetInfluences![0]=open;
+    // Blend the wrist AND digits through a task change. Dropping in a
+    // different palm mesh partway through used to jump the cuff by 3 cm.
+    const weights=hand.morphTargetInfluences!;
+    const extend=weights.length>2?T.MathUtils.smoothstep(reach,.04,.84):0;
+    open=T.MathUtils.clamp(open,0,1);
+    weights[0]=open*open*(1-extend);
+    weights[1]=2*open*(1-open)*(1-extend);
+    pose.wrist.copy(pose.restWrist);
+    if(weights.length>2){
+      weights[2]=extend*(1-open);
+      weights[3]=extend*open;
+      if(extend)pose.wrist.lerp(this.getPose('wrap').restWrist,extend);
+    }
     hand.position.set(...socket.at).add(offset).applyMatrix4(mount.matrix).lerp(destination,reach);
-    hand.quaternion.setFromEuler(this.angles.set(...socket.angles)).premultiply(mount.quaternion);
+    hand.quaternion.setFromEuler(this.angles.set(...socket.angles));
+    const transfer=s<0?support?.transfer??0:0;
+    if(transfer&&support?.contactRotation){
+      hand.quaternion.slerp(support.contactRotation,transfer);
+      // Turn the wrist before closing, then match the contact exactly.
+      const turn=4*transfer*(1-transfer);
+      hand.quaternion.multiply(this.rotation.setFromEuler(this.angles.set(.22*turn,-.18*turn,-.25*turn,'YXZ')));
+    }
+    hand.quaternion.premultiply(mount.quaternion);
     if(reach>0){
       // Lay the open palms flat, fingertips leading the stroke.
       this.rotation.setFromEuler(this.angles.set(palmPitch,-s*.17,s*1.49,'YXZ'));
@@ -74,8 +106,8 @@ export class Arm {
     // at a time. On a wall only the shoulder by the surface folds in.
     const low=support?.prone??0, lead=-s*(support?.lead??0);
     const tucked=Math.max(0,s*(support?.wallSide??0));
-    shoulder.set(s*(.27+.035*bulk-.073*tucked),-.29+.103*low+.016*lead,
-      -.064-.041*low-.075*lead+.038*tucked);
+    shoulder.set(s*(.27+.035*bulk-.073*tucked),-.29+.103*low+.016*lead-.032*transfer,
+      -.064-.041*low-.075*lead+.038*tucked+.057*transfer);
     axis.subVectors(shoulder,wrist);
     const distance=Math.max(.001,axis.length());
     axis.divideScalar(distance);

@@ -109,7 +109,7 @@ export class ActorBatch {
     o.traverse((c) => {
       const m = c as THREE.Mesh;
       // Per-actor cloth updates its own vertex buffer after adoption.
-      if (!m.isMesh || m.userData.dynamicCloth || m.material !== sharedMat || this.proxies.has(m) || !m.geometry.getAttribute('position')) return;
+      if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || m.userData.dynamicCloth || m.material !== sharedMat || this.proxies.has(m) || !m.geometry.getAttribute('position')) return;
       const pool = this.pools[m.receiveShadow ? 1 : 0];
       const p: Proxy = { mesh: m, batch: pool.mesh, id: pool.instance(m.geometry), vis: false, tint: 0xffffff, geo: m.geometry };
       pool.mesh.setVisibleAt(p.id, false);

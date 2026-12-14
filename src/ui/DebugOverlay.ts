@@ -10,17 +10,24 @@ export class DebugOverlay {
   on = false;
   private cv: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
+  private readonly lab=document.createElement('a');
 
   constructor() {
     this.cv = document.createElement('canvas');
     this.cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40;display:none';
     document.body.appendChild(this.cv);
     this.ctx = this.cv.getContext('2d')!;
+    this.lab.href='./motion.html';
+    this.lab.target='_blank';this.lab.rel='noopener';
+    this.lab.textContent='F4   ·   Motion lab  ↗';
+    this.lab.style.cssText='display:none;position:fixed;left:8px;top:182px;z-index:550;background:#102421;color:#ffda94;border:1px solid #90815a;border-radius:4px;padding:7px 11px;font:600 13px Segoe UI,sans-serif;text-decoration:none';
+    document.body.appendChild(this.lab);
   }
 
   toggle(force?: boolean) {
     this.on = force ?? !this.on;
     this.cv.style.display = this.on ? '' : 'none';
+    this.lab.style.display=this.on?'':'none';
   }
 
   private w = 0; private h = 0;

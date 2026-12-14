@@ -24,6 +24,7 @@ export class Preview {
   distance=2;
   readonly match={player:this.player,ev:new EventBus(),trace:()=>({t:this.distance})} as unknown as Match;
   clip:Clip='idle';
+  private swapTo='rifle';
   duration=3;
   time=0;
   constructor(){this.player.state='alive';this.model.bind(this.match);}
@@ -35,6 +36,7 @@ export class Preview {
     this.camera.rotation.set(0,0,0,'YXZ');
     this.clip=clip;
     const def=WEAPONS[clip==='repair'?'repair':clip==='throw'?'grenade':item==='bandage'?'rifle':item];
+    this.swapTo=def.id;
     p.slots[0].def=def;
     p.slots[0].ammo=clip==='reload-empty'?0:Math.max(1,def.mag-1);
     this.duration=(clip.startsWith('reload')&&def.reload)|| (clip==='inspect'?2.8:clip==='switch'||clip==='quick-throw'?1:3);
@@ -43,12 +45,13 @@ export class Preview {
       this.duration=1;
       p.impact(.42,clip==='impact-left'?-1:clip==='impact-right'?1:0,clip==='blast'?-1:0,55,clip==='blast');
     }
-    this.pc.treatProg=item==='bandage'||clip==='treatment'?.5:0;
+    this.pc.treatProg=(item==='bandage'&&clip!=='switch')||clip==='treatment'?.5:0;
     this.seek(0);
   }
   seek(phase:number){
     this.time=0;
     this.player.lastShotT=-99;
+    if(this.clip==='switch')this.player.slot.def=WEAPONS[this.swapTo==='pistol'?'rifle':'pistol'];
     this.model.resetPresentation(this.pc.treatProg?'bandage':this.player.slot.def.id);
     this.tick(0);
     const target=this.duration*phase;
@@ -84,7 +87,11 @@ export class Preview {
       this.camera.rotation.set(pc.pitch,0,this.options.data.reducedMotion?0:-pc.lean*.15,'YXZ');
     }
     p.reloadT=c.startsWith('reload')?(1-k)*p.slot.def.reload:0;
-    pc.switchT=c==='switch'?Math.max(0,.32-t):0;
+    // Show the full outgoing and incoming silhouettes in the studio. The
+    // authoritative slot changes before the presentation finishes lowering.
+    const exchanging=c==='switch'&&t>=.2;
+    if(exchanging)p.slot.def=WEAPONS[this.swapTo];
+    pc.switchT=exchanging?Math.max(0,.52-t):0;
     p.vehicle=(c==='enter'&&k>.4)||(c==='exit'&&k<.4)?this.vehicle:null;
     pc.cockpit=!!p.vehicle;
     if(c==='inspect')model.motion.inspect=Math.max(0,2.8-t+dt);

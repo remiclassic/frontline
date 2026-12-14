@@ -40,6 +40,8 @@ const titles:Partial<Record<Clip,string>>={
 };
 const clip=choice('Animation',clips,params.get('clip')||'idle',k=>titles[k as Clip]??k[0].toUpperCase()+k.slice(1));
 const lighting=choice('Light',['Afternoon','Dusk','Moonlight','Flat'],'Afternoon');
+const speed=choice('Playback',['0.1','0.25','0.5','1','1.5','2'],params.get('speed')||'1',k=>k+'×');
+speed.onchange=()=>{};
 const orbit=check('Orbit view'),skeleton=check('Joints'),sockets=check('Hand contacts'),bounds=check('Equipment bounds'),xray=check('See through equipment'),calm=check('Reduced motion');
 const probe=check('Finger crossings in red');
 // The equipment lens stays fixed. Move the reference surface through its
@@ -98,7 +100,7 @@ function helpers(){
     const grip=arm.pose;
     for(let j=0;j<grip.joints.length;j++){
       if(j%5===0)u.copy(arm.wrist);
-      vertex(u);v.copy(grip.joints[j]).lerp(grip.openJoints[j],arm.hand.morphTargetInfluences![0]).applyMatrix4(arm.hand.matrixWorld);
+      vertex(u);arm.joint(j,v).applyMatrix4(arm.hand.matrixWorld);
       if(probe.checked&&mesh.visible&&vm.mount.visible&&j%5!==0)crossing(u,v,mesh);
       vertex(v);u.copy(v);
     }
@@ -149,6 +151,11 @@ window.onkeydown=e=>{
   if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;
   if(e.code==='KeyH')toggle();
   if(e.code==='Space'){e.preventDefault();pause(!paused);}
+  if(e.code==='ArrowRight'||e.code==='ArrowLeft'){
+    e.preventDefault();pause(true);
+    const delta=e.code==='ArrowRight'?1/60:-1/60;
+    demo.seek(T.MathUtils.clamp((demo.time+delta)/demo.duration,0,1));
+  }
 };
 function resize(){
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(innerWidth,innerHeight,false);
@@ -175,7 +182,7 @@ function animate(){
   const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
   demo.options.data.reducedMotion=calm.checked;
   if(!paused&&demo.time>=demo.duration)demo.seek(0);
-  demo.tick(paused?0:dt);
+  demo.tick(paused?0:Math.min(demo.duration-demo.time,dt*Number(speed.value)));
   time.value=String(demo.time/demo.duration);$('phase').textContent=demo.time.toFixed(2)+'s';
   const pct=(x:number)=>Math.round(x*100)+'%';
   const text=clip.value.startsWith('reload')&&!vm.models[vm.cur]?.mag

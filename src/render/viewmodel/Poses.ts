@@ -1,5 +1,5 @@
 import type { V3 } from '../creatures/Sculpt';
-import { arsenal, arsenalItem } from '../../core/Arsenal';
+import { arsenal, type ArsenalItem, type Family } from '../../core/Arsenal';
 
 // Model units are metres. Contacts sit on the outside face of a handle or
 // the lower outside edge of a load. Both hands use the same mirrored convention.
@@ -45,12 +45,47 @@ export const POSES = {
 export type Item = keyof typeof POSES;
 export const items = Object.keys(POSES) as Item[];
 export const equipmentIds=[...items,...arsenal.filter(a=>a.id!==a.base).map(a=>a.id)];
-const melee:Presentation={at:[.172,-.12,-.455],angles:[-.74,-.68,.46],scale:.95,weight:.83,
-  right:hand('wrap',.017,-.072,0)};
+// Family art may share a base mesh. Keep the silhouette, support line and
+// follow-through distinct. The offsets are local to the original design.
+type Stance = [weight:number, x:number, y:number, z:number, roll:number, support:number];
+const stances:Record<Exclude<Family,'melee'>,Stance>={
+  assault:  [1,       0,     0,    0,    0,    0],
+  battle:   [1.13, .007, -.009,-.019,-.037,-.028],
+  carbine:  [1,       0,     0,    0,    0,    0],
+  smg:      [ .96,-.003,  .002, .009, .026, .006],
+  marksman: [1,       0,     0,    0,    0,    0],
+  sniper:   [1.13, .006, -.005,-.025, .031,-.024],
+  light:    [1,       0,     0,    0,    0,    0],
+  heavy:    [1.16, .013, -.009,-.016,-.056,-.031],
+  shotgun:  [1.18, .009, -.008,-.021, .041, .024],
+  launcher: [1.24, .012, -.013,-.017,-.075,-.012],
+  pistol:   [1,       0,     0,    0,    0,    0],
+  hunt:     [1.08, .006, -.007,-.017,-.029, .008],
+};
+function variant(item:ArsenalItem):Presentation {
+  const {id,base,family}=item;
+  const original:Presentation=POSES[base];
+  if(id===base)return original;
+  if(family==='melee'){
+    const large=id==='rowan'||id==='acorn'||id==='timber';
+    const short=id==='briar'||id==='dirk'||id==='hatchet';
+    return {at:large?[.19,-.16,-.536]:short?[.148,-.111,-.393]:[.172,-.12,-.455],
+      angles:large?[-.88,-.48,.34]:short?[-.58,-.82,.61]:[-.74,-.68,.46],
+      scale:.95,weight:large?1.23:short?.61:.83,right:hand('wrap',.017,-.072,0)};
+  }
+  const [w,x,y,z,roll,shift]=stances[family];
+  const {at,angles,left}=original;
+  const handed=left&&left.grip==='barrel';
+  const lead=shift+((item.variant%3)-1)*.006;
+  return {
+    ...original, weight:original.weight*w,
+    at:[at[0]+x,at[1]+y,at[2]+z], angles:[angles[0],angles[1],angles[2]+roll],
+    left:handed?{...left,at:[left.at[0],left.at[1],left.at[2]+lead]}:left,
+  };
+}
+const equipped=new Map(arsenal.map(item=>[item.id,variant(item)]));
 export function presentation(id:string):Presentation {
-  if(Object.hasOwn(POSES,id))return POSES[id as Item];
-  const item=arsenalItem(id);
-  return item?.family==='melee'?melee:POSES[item?.base??'rifle'];
+  return equipped.get(id)??(Object.hasOwn(POSES,id)?POSES[id as Item]:POSES.rifle);
 }
 export const OPEN_HAND = hand('wrap',0,0,0);
 export const DEFAULT_FOV = 54;

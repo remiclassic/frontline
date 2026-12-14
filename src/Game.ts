@@ -65,6 +65,7 @@ import { Bench, SUITE_MAPS, SUITE_SIZES, saveSuite, type BenchResult, type Bench
 import { VERSION } from './version';
 import { assess, probe, type Compat } from './core/Compat';
 import { DebugOverlay } from './ui/DebugOverlay';
+import { BattleClock } from './sim/BattleClock';
 import { DynProps } from './render/DynProps';
 import { Access } from './ui/Access';
 import { TouchControls, touchWanted } from './ui/Touch';
@@ -197,6 +198,7 @@ export class Game {
   benchResult: BenchResult | null = null;
   private training = false;
   private last = 0;
+  private readonly battleClock=new BattleClock();
   private orbit = 0.6;
   private deathT = 0;
   private endT = 0;
@@ -955,6 +957,7 @@ export class Game {
     if (this.settings.data.companions && !this.testing && !this.training && !this.simRng) assignCompany(m);
     this.applyEnv(this.training ? 'afternoon' : this.active.time, this.training ? 'clear' : this.active.weather);
     this.match = m;
+    this.battleClock.reset();
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
     // Resolve one snapshot per character, shared by the body and first-person hands.
     const hunter=loadHunter(),career=this.career.data;
@@ -1393,6 +1396,11 @@ export class Game {
       this.ui.toast('Window controls', 'Mouse or arrow keys to look · Esc pauses', 'f');
     };
     inp.onKey = (code) => {
+      if(this.dbg.on&&code==='F4'){
+        if(this.state==='playing')this.pause();
+        window.open('./motion.html','_blank','noopener');
+        return;
+      }
       if(this.ui.story.film){this.ui.story.film.key(code);return}
       if(this.still){if(code==='Escape')this.closePhoto();return;}
       if(this.cinema){this.cinema.key(code);return;}
@@ -1608,7 +1616,7 @@ export class Game {
     } else if (this.state === 'command' && m) {
       const s0 = performance.now();
       if (dt > 0) {
-        m.update(dt);
+        this.battleClock.advance(dt,h=>m.update(h));
         if (m.control.tactical && m.player.state !== 'dead') inp.withoutControls(() => this.pc?.update(dt));
       }
       simMs = performance.now() - s0;
@@ -1619,7 +1627,8 @@ export class Game {
       const s0 = performance.now(), sys = Math.random;
       if (this.bench && this.simRng) Math.random = this.simRng;
       // Keep the initial wake-up playable even after a long visit to the kit screen.
-      if(!m.colossus || m.player.spawnCount || m.time || this.spectate || this.bench)m.update(dt);
+      if(!m.colossus || m.player.spawnCount || m.time || this.spectate || this.bench)
+        this.battleClock.advance(dt,h=>m.update(h));
       Math.random = sys;
       simMs = performance.now() - s0;
       const pts = m.spawnPoints(m.player.team,true);
@@ -1643,7 +1652,22 @@ export class Game {
       const wantScore = inp.down('Tab') || !!this.touch?.scoreVisible;
       if (wantScore !== ui.scoreOpen) ui.setScoreboard(wantScore);
       const s0=performance.now();
-      m.update(dt);
+      this.battleClock.advance(dt,h=>{
+        const before=m.time;
+        m.update(h);
+        if(before===m.time)return;
+        // Contact is an edge, valid only until the next simulation tick.
+        // A slow frame can include several ticks and a fast frame none.
+        for(const s of m.soldiers){
+          if(!s.ai||s.dist2(p)>=22*22)continue;
+          if(s.team===p.team&&s.dist2(p)<18*18)this.groundTrails.track(s,this.terrain,this.col);
+          if(s.swimming&&s.gait.stroke>=0){
+            this.effects.stroke(s.pos.x,s.pos.z,s.yaw,s.gait.stroke);
+            this.audio.stepAt(s.pos.x,s.pos.y,s.pos.z,'water',true);
+          }
+          if(s.gait.contact>=0)this.audio.stepAt(s.pos.x,s.pos.y,s.pos.z,pc.surface(s,s.pos.y<-.45),s.prone||s.crouch);
+        }
+      });
       simMs=performance.now()-s0;
       if(issuing)inp.withoutControls(()=>pc.update(dt));
       else pc.update(dt);
@@ -1659,16 +1683,9 @@ export class Game {
       }
       this.groundTrails.track(p,this.terrain,this.col);
       this.actionEffects.track(p,this.settings.data.reducedMotion);
-      // The same touchdown that drives the pose, even on the cheap distant model.
-      for (const s of m.soldiers) {
-        if(s.ai && s.team===p.team && s.dist2(p)<18*18)this.groundTrails.track(s,this.terrain,this.col);
-        if(s.swimming && s.gait.stroke>=0 && s.dist2(p)<22*22) {
-          this.effects.stroke(s.pos.x,s.pos.z,s.yaw,s.gait.stroke);
-          if(s===p)this.audio.step(false,true);
-          else this.audio.stepAt(s.pos.x,s.pos.y,s.pos.z,'water',true);
-        }
-        if (!s.ai || s.gait.contact < 0 || s.dist2(p) >= 22 * 22) continue;
-        this.audio.stepAt(s.pos.x,s.pos.y,s.pos.z,pc.surface(s,s.pos.y<-.45),s.prone||s.crouch);
+      if(p.swimming&&p.gait.stroke>=0){
+        this.effects.stroke(p.pos.x,p.pos.z,p.yaw,p.gait.stroke);
+        this.audio.step(false,true);
       }
       if (this.deathT > 0) {
         this.deathT -= dt;

@@ -40,6 +40,7 @@ export class ActionLayers {
   aim=0;
   wall=0;
   look=0;
+  inspectPhase=0;
   swap=0;
   toss=0;
   reload=0;
@@ -90,6 +91,7 @@ export class ActionLayers {
     const start=Math.max(s.inspectAt,this.inspectAt);
     if(active||aim>.12||s.lastShotT>start||s.gait.mode==='dodge')this.cancelled=start;
     const check=(t-start)/2.8;
+    this.inspectPhase=clamp(check,0,1);
     const inspect=start>this.cancelled?smoothstep(0,.17,check)*(1-smoothstep(.76,1,check)):0;
     this.look=damp(this.look,inspect,18,dt);
     if(reloading){

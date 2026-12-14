@@ -62,10 +62,11 @@ export function adorn(a:GeoAcc,item:ArsenalItem,wide:number,end:number,front:num
   a.prim(UNIT.cyl6,0,46,end-28,18,3,18,tint);
   for(const s of [-1,1]){
     // Split chevrons and the maker's inset lozenge.
-    const x=s*(wide/2+1);
-    a.box(x,-17,-163,5,28,135,dark);
-    a.box(x+s*3,-17,-163,3,20,127,tint);
-    for(let j=0;j<1+v%4;j++)a.box(x+s*5,-17,-212+j*15,3,24,6,gold,-.43);
+    // End the enamel before the palm on the shortest silhouettes.
+    const x=s*(wide/2+1),length=item.base==='pdw'?64:135;
+    a.box(x,-17,-95-length*.5,5,28,length,dark);
+    a.box(x+s*3,-17,-95-length*.5,3,20,length-8,tint);
+    for(let j=0;j<1+v%4;j++)a.box(x+s*5,-17,-80-length+j*length*.11,3,24,6,gold,-.43);
     badge(a,x+s*5,-16,-117,14,color);
     a.box(s*24,1,end-36,3,62,12,color,-.16);
     if(v%3===1)a.box(s*25,1,end-49,3,62,5,gold,-.16);
@@ -95,8 +96,8 @@ export function adorn(a:GeoAcc,item:ArsenalItem,wide:number,end:number,front:num
       // Trophy silhouettes: wings, teeth, or layered petals of crystal.
       const n=wings?5:fangs?2:4;
       for(let j=0;j<n;j++){
-        const z=-front+20+j*17;
-        const tip:V3=wings?[s*(117-j*15),53-j*9,z+95-j*11]:
+        const z=-front-39+j*13;
+        const tip:V3=wings?[s*(117-j*15),53-j*9,z+70-j*11]:
           fangs?[s*(45+j*11),-74+j*61,z-98+j*19]:[s*(56+j*8),63-j*28,z+39];
         fin(a,[s*20,23,z-17],[s*22,-21,z+8],tip,17,j%2?color:pale);
       }

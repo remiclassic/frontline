@@ -774,6 +774,7 @@ export class EntityViews {
     this.walkers.clear();
     this.wards.clear();
     this.batch?.dispose(); this.batch = null;
+    for(const v of this.soldiers)if(v.rig instanceof CharacterRig)v.rig.disposeCape();
     this.soles.dispose();
     this.scene.remove(this.group);
     release(this.group);
@@ -1082,7 +1083,8 @@ export class EntityViews {
         I.medium=v.rig instanceof CharacterRig && !v.rig.detail;
         I.patient=this.reviving.get(s);
         I.using=s.isPlayer && this.playerUsing;
-        I.aim=s.isPlayer?s.aimWeight:0;
+        I.aim=s.isPlayer||film?s.aimWeight:
+          !down&&!s.sprinting&&!s.reloadT&&s.ai?.seen&&s.ai.target?1:0;
         I.obstruction=0;
         if(!down&&!s.vehicle&&!s.climbing&&!s.swimming&&s.slot.def.kind==='gun'&&(s.isPlayer||d2<10*10)){
           const c=Math.cos(s.yaw),sn=Math.sin(s.yaw),cp=Math.cos(s.pitch);

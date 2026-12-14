@@ -259,13 +259,12 @@ export class ViewModel {
       this.flash.scale.setScalar((opt.reducedMotion?.084:.142+.052*motion.flash/.045)*sightClearance);
       this.flash.rotation.z=opt.reducedMotion?0:(Math.floor(p.lastShotT*109)%13)*.43;
     }
-    const reload=p.reloadT>0&&p.slot.def.reload>0?1-p.reloadT/p.slot.def.reload:0;
-    this.reloadSpark.visible=!!model.mag&&model.mesh.visible&&p.slot.def.id===id&&reload>.733&&reload<.804;
+    this.reloadSpark.visible=!!model.mag&&model.mesh.visible&&p.slot.def.id===id&&motion.seatPulse>.001;
     if(this.reloadSpark.visible&&model.mag) {
-      this.reloadSpark.position.copy(model.mag.position).add(model.magEdge);
+      this.reloadSpark.position.copy(motion.magPoint);
       this.reloadSpark.position.x-=.014;
       this.reloadSpark.rotation.z=.32;
-      this.reloadSpark.scale.setScalar((opt.reducedMotion?.029:.055)*Math.sin(Math.PI*(reload-.733)/.071));
+      this.reloadSpark.scale.setScalar((opt.reducedMotion?.029:.055)*motion.seatPulse);
     }
 
     for(let i=0;i<2;i++){
@@ -280,9 +279,12 @@ export class ViewModel {
       if(!i&&!pose.left)offset.set(-.39,-.21,0);
       if(!i&&motion.magHand>0&&model.mag){
         const k=motion.magHand,arc=Math.sin(Math.PI*k);
-        offset.copy(model.mag.position).add(model.magEdge).sub(this.spare.set(...socket.at)).multiplyScalar(k);
-        offset.x-=arc*.109;offset.y-=arc*.046;
-        open=arc*.64;
+        offset.copy(motion.magPoint).sub(this.spare.set(...socket.at)).multiplyScalar(k);
+        // Clear the underside before sweeping across. The broad case rests
+        // on an open palm, narrower pieces close into the curled fingers.
+        offset.x-=arc*arc*.091;offset.y-=arc*.121;
+        const flat=model.magEdge.x<-.04?.95:.13;
+        open=THREE.MathUtils.lerp(flat*k,1,THREE.MathUtils.smoothstep(arc,0,.65));
       }
       let weight=THREE.MathUtils.smoothstep(reach,.24,.94), pitch=.27,task='';
       if(i && motion.toss>0 && !throwing && !weight){

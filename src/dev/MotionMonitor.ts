@@ -2,8 +2,6 @@ import { Vector3, type Camera, type Object3D } from 'three/webgpu';
 import type { Soldier } from '../sim/Soldier';
 import type { RigInput, SoldierRig } from '../render/SoldierRig';
 import type { Game } from '../Game';
-import { FIGURE } from '../render/creatures/Figure';
-import { CLASS_CHARACTER } from '../render/creatures/Species';
 
 /** Diagnostic sampling reads transforms after the IK solve. A stored anchor
  * alone cannot reveal slip if the leg has run out of reach. */
@@ -12,6 +10,11 @@ export class ContactMeter {
   private readonly loaded=[false,false];
   readonly slip=[0,0];
   readonly toes=[new Vector3(),new Vector3()];
+  readonly wrists=[new Vector3(),new Vector3()];
+  readonly grips=[new Vector3(),new Vector3()];
+  readonly error=[0,0];
+  readonly held=[false,false];
+  gripPeak=0;
   private readonly relative=new Vector3();
   private platform?:Vector3;
   pairs=0;
@@ -21,13 +24,26 @@ export class ContactMeter {
   reset(){
     this.loaded.fill(false);this.slip.fill(0);
     this.peak=this.pairs=this.unsupported=this.worst=0;
+    this.gripPeak=0;
+    this.held.fill(false);
   }
   sample(rig:SoldierRig,s:Soldier,dt:number,frame?:RigInput){
     if(dt<=0)return;
     rig.root.updateWorldMatrix(true,true);
     if(this.platform!==frame?.platform){this.loaded.fill(false);this.platform=frame?.platform;}
     const contacts=rig.contacts;
+    const j=rig.joints;
     for(let i=0;i<2;i++){
+      const paw=j.paws[i];
+      const socket=rig.interaction.sockets[i];
+      if(paw)this.wrists[i].setFromMatrixPosition(paw.mesh.matrixWorld);
+      else this.wrists[i].set(0,-.29,0).applyMatrix4(j.armL[i].matrixWorld);
+      this.held[i]=!!(j.item.visible&&socket);
+      if(this.held[i]&&socket){
+        this.grips[i].set(...socket.at).applyMatrix4(j.item.matrixWorld);
+        this.error[i]=1000*this.wrists[i].distanceTo(this.grips[i]);
+        if(rig.interaction.release[i]<.001)this.gripPeak=Math.max(this.gripPeak,this.error[i]);
+      }
       const toe=this.toes[i].set(0,0,-.05).applyMatrix4(rig.boot[i].matrixWorld);
       const contact=this.relative.copy(toe);
       if(frame?.platform){
@@ -104,8 +120,11 @@ export class MotionMonitor {
         q.planted?'    '+xyz(q.world):'    —');
     });
     lines.push('Peak '+this.meter.peak.toFixed(3)+' mm  ·  '+this.meter.pairs+' pairs',
-      'Low-speed gap '+Math.round(this.meter.worst*1000)+' ms','','WRIST TARGETS   /   XYZ m',
-      ...j.hands.map((v,i)=>(i?'R   ':'L   ')+xyz(v.clone().applyMatrix4(j.spine.matrixWorld))),
+      'Low-speed gap '+Math.round(this.meter.worst*1000)+' ms','','WRISTS   /   XYZ m',
+      ...this.meter.wrists.map((v,i)=>(i?'R   ':'L   ')+xyz(v)),
+      'Socket error   /   L  ·  R',
+      this.meter.error.map((v,i)=>!this.meter.held[i]?'—':rig.interaction.release[i]>.001?'released':f(v)+' mm').join('  ·  '),
+      'Peak held '+f(this.meter.gripPeak)+' mm',
       '',this.cost.toFixed(3)+' ms  ·  '+(extra?'actor views':'rig update'));
     this.readout.textContent=lines.filter((_,i)=>i!==1||extra).join('\n');
   }
@@ -134,15 +153,28 @@ export class MotionMonitor {
       ctx.strokeStyle='#092622a8';ctx.lineWidth=4;ctx.stroke();
       ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
     };
-    const hip=point(j.hips),neck=point(j.head),chest=hip.clone().lerp(neck,.76);
+    const hip=point(j.hips),neck=point(j.neck),chest=point(j.chest);
     const bone='#fff2cc',cyan='#6be7f7',mint='#67ffc2',gold='#ffbd68';
-    if(this.showBones){line(hip,neck,bone);dot(hip,bone);dot(neck,bone);}
-    const fore=FIGURE[CLASS_CHARACTER[s.cls]??'fox'].fore,contacts=rig.contacts;
+    if(this.showBones){
+      line(hip,chest,bone);line(chest,neck,bone);line(neck,point(j.head),bone);
+      dot(hip,bone);dot(chest,bone);dot(neck,bone);
+    }
+    const contacts=rig.contacts;
     for(let i=0;i<2;i++){
       if(this.showBones){
         for(const chain of [[hip,point(j.legU[i]),point(j.legL[i]),point(rig.boot[i])],
-          [chest,point(j.armU[i]),point(j.armL[i]),new Vector3(0,-fore,0).applyMatrix4(j.armL[i].matrixWorld)]]){
+          [chest,point(j.clavicles[i]),point(j.armU[i]),point(j.armL[i]),this.meter.wrists[i]]]){
           for(let n=1;n<chain.length;n++){line(chain[n-1],chain[n],bone);dot(chain[n],bone,3);}
+        }
+        const toe=rig.toes[i];
+        if(toe.visible){
+          line(point(rig.boot[i]),point(toe),bone);dot(point(toe),bone,2);
+          line(point(toe),new Vector3(0,0,-.07).applyMatrix4(toe.matrixWorld),bone);
+        }
+        const paw=j.paws[i];
+        if(paw?.mesh.visible)for(const digit of paw.fingers){
+          line(this.meter.wrists[i],point(digit),bone);
+          line(point(digit),point(digit.children[0]),bone);
         }
       }
       if(this.showTargets){
@@ -151,7 +183,13 @@ export class MotionMonitor {
           if(q.planted)line(q.world,q.world.clone().addScaledVector(q.normal,.2),mint);
           dot(q.world,q.planted?mint:gold,5);
         }
+        if(this.meter.held[i]){
+          const grip=this.meter.grips[i];
+          line(grip,this.meter.wrists[i],'#ffa2da');
+          dot(grip,'#ffa2da',8);
+        }
         dot(j.hands[i].clone().applyMatrix4(j.spine.matrixWorld),cyan,5);
+        dot(this.meter.wrists[i],bone,2);
       }
     }
     if(this.showTargets&&s.gait.speed>.045){

@@ -15,6 +15,10 @@ type Spot = ReturnType<typeof spot>;
 const clearance=.62;
 // Same vertical speed and gravity as the walker's ordinary jump.
 const liftAt=(t:number)=>t*(5.5-8.5*t);
+const responses:Partial<Record<SocialEmote,SocialEmote>>={
+  clap:'bow',cheer:'clap',point:'salute',celebrate:'cheer',signal:'approval',
+  laugh:'laugh',taunt:'shrug',shrug:'facepalm',facepalm:'shrug',approval:'bow',
+};
 
 // Shopfronts and places to linger off the centre of each road. Keep traffic
 // around the arrival gate even when the rest of the group heads into town.
@@ -93,8 +97,7 @@ export class Visitors {
       if(p.name===preferred)break;
     }
     if(best) {
-      const reply=emote==='clap'?'bow':emote==='cheer'?'clap':emote==='point'?'salute':emote;
-      this.pause(best,reply,w);
+      this.pause(best,responses[emote]??emote,w);
     }
   }
 

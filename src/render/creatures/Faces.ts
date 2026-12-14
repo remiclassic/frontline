@@ -128,11 +128,45 @@ export function expressiveHead(id:CharacterId,head:THREE.BufferGeometry){
 }
 const ink = 0x201417;
 
+// Record the actual sculpt landmarks. Every triangle incident on one of
+// these points has the same weight, including the mirrored cheek.
+const jawWeights=new Map<CharacterId,Map<number,number>>();
+const jawKey=(x:number,y:number,z:number)=>
+  Math.round(Math.abs(x)*10)+4096*(Math.round(y*10)+4096*Math.round(z*10));
+const speechHeads=new WeakMap<THREE.BufferGeometry,THREE.BufferGeometry>();
+/** Camp close-ups can move the lower lip without adding a draw or changing
+ * the batched battlefield mesh. Only the displacement field is new. */
+export function speakingHead(id:CharacterId,skull:THREE.BufferGeometry) {
+  const shared=speechHeads.get(skull);
+  if(shared)return shared;
+  const weights=jawWeights.get(id)!;
+  const head=new THREE.BufferGeometry(),p=skull.attributes.position;
+  for(const [name,attr] of Object.entries(skull.attributes))head.setAttribute(name,attr);
+  const shift=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++) {
+    const k=weights.get(jawKey(p.getX(i)*1000,p.getY(i)*1000,p.getZ(i)*1000));
+    if(!k)continue;
+    shift[i*3+1]=-.031*k;
+    shift[i*3+2]=.006*k;
+  }
+  head.morphTargetsRelative=true;
+  head.morphAttributes.position=[new THREE.BufferAttribute(shift,3)];
+  head.morphAttributes.position[0].name='Jaw';
+  head.computeBoundingSphere();
+  speechHeads.set(skull,head);
+  return head;
+}
+
 function skull(a: GeoAcc, id: CharacterId, F: Fur, pair: Pair) {
   const { rows, nose: [nw,nh,pad], neck } = faces[id];
   const owl = id === 'owl', stag = id === 'stag', badger = id === 'badger';
   const end = rows.length - 1, [z,,,y] = rows[end];
   const long = id === 'fox' || stag;
+  const jaw=fine()?new Map<number,number>():undefined;
+  if(jaw){
+    jawWeights.set(id,jaw);
+    if(owl)jaw.set(jawKey(0,118,-148),.39);
+  }
   const stripes = [badger ? F.white : F.furL, F.fur, badger ? F.furD : F.fur, F.white, F.white, F.whiteD, F.whiteD];
   pair(a, () => {
     let prev: V3[] = [];
@@ -143,6 +177,12 @@ function skull(a: GeoAcc, id: CharacterId, F: Fur, pair: Pair) {
         [0,c,d], [w*(badger ? .37 : .45),c-(c-m)*.12,d], [w*.83,m+(c-m)*.55,d],
         [w,m,d], [w*(front ? .91 : .94),s,d], [w*(front ? .91 : .94),s-crease,d], [w*.61,b+(s-b)*.24,d], [0,b,d],
       ];
+      if(jaw&&crease){
+        const hinge=[1,.66,.28,.04][end-i];
+        jaw.set(jawKey(...section[5]),hinge*.74);
+        jaw.set(jawKey(...section[6]),hinge*.9);
+        jaw.set(jawKey(...section[7]),hinge);
+      }
       // Keep the top of Bramble's blaze continuous to the pad, and spread
       // the upper lip into a velvety cushion beneath the shorter noses.
       if (front && (!long || i > end - 2)) section[2][1] += 4;
@@ -166,6 +206,13 @@ function skull(a: GeoAcc, id: CharacterId, F: Fur, pair: Pair) {
             tri(a,pad,A,B,F.white);
             if (!l) tri(a,mid,A,pad,F.white);
             if (r===4) tri(a,mid,pad,B,F.white);
+          } else if(jaw&&!owl){
+            // Distinct upper/lower lip centres keep the mouth lined when
+            // the jaw opens. The upper muzzle, whiskers and teeth stay put.
+            const lower:V3=[0,s+4,d-6];
+            jaw.set(jawKey(...lower),1);
+            if(l===4)quad(a,mid,A,B,lower,ink);
+            else tri(a,lower,A,B,F.white);
           } else tri(a,mid,A,B,l===4 ? ink : F.white);
         }
       }

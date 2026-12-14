@@ -141,7 +141,12 @@ export const TAIL_LEN = tailLengths('fox');
 export function foxTorso(faction: FactionId = 'nwc', look?:Look|null) {
   const style=look?[look.scarf,look.shoulders,look.badge,look.uniform].map(s=>s??'standard'):[];
   const suffix=style.some(s=>s!=='standard')?':'+style.join('.'):'';
-  return once('fox:torso:' + faction+suffix, a => tailor(a, BODY.id, KIT, FOX, CULTURE[faction], packStyle,look));
+  let seams:ReturnType<typeof tailor>|undefined;
+  const g=once('fox:torso:' + faction+suffix, a => {
+    seams=tailor(a, BODY.id, KIT, FOX, CULTURE[faction], packStyle,look);
+  });
+  if(seams&&fine())g.userData.seams=seams;
+  return g;
 }
 
 const variation=(s?:string)=>s&&s!=='standard'?':'+s:'';
@@ -176,8 +181,11 @@ export const foxBoot = (style='standard') => once('fox:shin:boot'+variation(styl
  * origin, barrel along -Z; the fore-end (left paw) and the muzzle sit where the 0.6 carbine's did, so posing,
  * muzzle flashes and IK targets are unchanged.
  */
-export function leaderCarbine() {
-  return once('kit:rifle:leader', (a) => {
+export function woodlandInsert(){
+  return once('kit:rifle:leader:insert',a=>a.box(0,-.03,0,.03,.06,.07,KIT.steelD,-.12,0,0));
+}
+export function leaderCarbine(separate=false) {
+  return once(separate?'kit:rifle:leader:open':'kit:rifle:leader', (a) => {
     const wood: Paint = (_c, nn) => (nn.y > 0.45 ? KIT.woodL : nn.y < -0.45 ? shade(KIT.wood, 0.82) : KIT.wood);
     // butt stock: deep at the heel, narrowing to the wrist, with a dark butt plate
     loft(a, [ring('z', [0, 0.005, 0.03], 0.021, 0.03, 6), ring('z', [0, -0.012, 0.15], 0.023, 0.05, 6), ring('z', [0, -0.028, 0.33], 0.026, 0.07, 6)], (c, nn) => (c.z > 0.325 ? KIT.steelD : wood(c, nn)), { capStart: true, capEnd: true });
@@ -190,7 +198,7 @@ export function leaderCarbine() {
     if (fine()) a.box(0, 0.086, -0.1, 0.03, 0.008, 0.2, KIT.steelD);
     a.box(0.034, 0.07, -0.02, 0.04, 0.012, 0.012, KIT.steelD, 0, 0, -0.35);
     if (fine()) a.box(0.058, 0.058, -0.02, 0.018, 0.018, 0.018, KIT.steel);
-    a.box(0, -0.035, -0.13, 0.03, 0.06, 0.07, KIT.steelD, -0.12, 0, 0);
+    if(!separate)a.box(0, -0.035, -0.13, 0.03, 0.06, 0.07, KIT.steelD, -0.12, 0, 0);
     if (fine()) a.box(0, -0.008, 0.0, 0.006, 0.03, 0.05, KIT.steelD);
     // barrel, standing proud of the wood for its last 18 cm, with a front sight
     loft(a, [ring('z', [0, 0.065, -0.2], 0.012, 0.012, 6), ring('z', [0, 0.065, -0.76], 0.011, 0.011, 6)], KIT.steel, { capEnd: true });

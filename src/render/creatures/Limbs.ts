@@ -100,20 +100,17 @@ export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:stri
     if(heavy||wrap) loft(a,[at(.37,flare*(heavy?1:.91),.007),at(.44,flare*(heavy?.945:.87),.006)],wrap?linen:p.leather);
     clasp(a,-len*.695,-wrist*1.154,wrist*.427);
   }
+  // Hero gloves stop under a rounded swivel. The separate weighted hand
+  // rotates about its own contact there. Keep a rigid fist for crowds.
+  if(fine()){
+    loft(a,[at(.758,wrist*.99),at(.888,wrist*.96),at(.975,wrist*.68)],
+      p.palm,{capEnd:[0,-len*1.015,0]});
+    return;
+  }
   const fist=(u:number,w:number,z:number)=>ring('y',[0,-len+u*width,z*width],w*width,w*width*.817,8);
   const fistColor=(n:number)=>n>.5?shade(p.palm,1.095):p.palm;
-  loft(a,[fist(1.43,.8,0),fist(.41,1.095,.012),fist(fine()?-.37:-.87,.94,-.143)],
+  loft(a,[fist(1.43,.8,0),fist(.41,1.095,.012),fist(-.87,.94,-.143)],
     (_,n)=>fistColor(n.y),{capEnd:[0,-len-.97*width,-.52*width]});
-  if(!fine()) return;
-  for(const i of [-1,0,1]) {
-    const x=i*width*.595, end=-len-width*(i===0?1.2:1.04);
-    const finger=(y:number,z:number,w:number)=>ring('y',[x,y,z*width],w*width,w*width*1.23,5);
-    loft(a,[finger(-len+.067*width,-.524,.346),finger(end+.31*width,-.414,.302)],
-      (_,n)=>n.z<-.74?shade(p.palm,1.065):shade(p.palm,.83),{capEnd:[x,end,-.12*width]});
-  }
-  loft(a,[ring('x',[.67*width,-len+.69*width,-.26*width],.43*width,.39*width,5),
-    ring('x',[1.08*width,-len+.23*width,-.53*width],.29*width,.3*width,5)],
-    p.palm,{capEnd:[1.2*width,-len-.25*width,-.56*width]});
 }
 
 export function breeches(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string) {
