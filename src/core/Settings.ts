@@ -8,6 +8,7 @@ export interface SettingsData {
   invertY: boolean;
   master: number;
   sfx: number;
+  footsteps: number;
   ambient: number;
   music: number;
   viewSway: number;
@@ -73,7 +74,7 @@ export interface StatsData {
 
 const DEFAULTS: SettingsData = {
   sens: 1, fov: 78, invertY: false,
-  master: 0.8, sfx: 1, ambient: 0.7, music: 0.38, viewSway: 1, viewFov: 54, ui: 0.7, radio: 0.8,
+  master: 0.8, sfx: 1, footsteps: .67, ambient: 0.7, music: 0.38, viewSway: 1, viewFov: 54, ui: 0.7, radio: 0.8,
   quality: 'high', autoQuality: true, lod: 'preset', renderScale: 1, dynRes: true, dynTarget: 60, dynWeather: true, dayCycle: true, showFps: false, shake: 1,
   motionIntensity: 1, cameraSway: 1, landingMotion: 1, followSmoothing: 0.55, thirdPerson: true,
   fxPost: true, fxBloom: true, fxAO: true, fxDetail: true, fxClouds: true, fxWater: true,

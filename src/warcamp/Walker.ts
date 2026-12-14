@@ -184,7 +184,7 @@ export class Walker {
     const ground = dt > 0 ? this.game.groundTrails?.track(this.actor.soldier,this.game.terrain,this.game.col,true) : undefined;
     if(dt>0) this.game.actionEffects?.track(this.actor.soldier,opts.reducedMotion);
     if (this.grounded && (gait.contact>=0 || (catchStep && speed>.5))) {
-      const surface = ground === 'stone' ? 'concrete' : ground === 'dirt' ? 'gravel' :
+      const surface = ground === 'stone' ? 'concrete' :
         ground ?? (this.y > this.game.terrain.heightAt(this.x,this.z) + .04 ? 'wood' : 'grass');
       this.game.audio.step(sprint || catchStep, this.y < WATER_Y || ground === 'wet', surface);
     }

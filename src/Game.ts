@@ -969,7 +969,6 @@ export class Game {
     m.ev.on('propBreak', (b: Breakable) => { this.dynProps?.breakProp(b); this.effects.debris(b.x, b.y + 0.6, b.z, b.kind === 'fence' ? 0x8a6b45 : b.color, 7); this.audio.smash(b.x, b.y, b.z, b.kind === 'barrel'); });
     m.ev.on('paneBreak', (p: Pane) => { this.dynProps?.breakPane(p); this.effects.debris(p.x, p.y + p.h / 2, p.z, 0xcfe8f2, 9, 0.07); this.audio.glass(p.x, p.y, p.z); });
     m.ev.on('door', (e: { d: Door }) => this.audio.door(e.d.x, e.d.y + 1, e.d.z));
-    m.ev.on('vault', () => this.audio.land());
     this.access.bind(m);
     m.ev.on('battleEvent', (e: { event: { title: string; desc: string; reward: number }; state: string }) => {
       if (e.state === 'start') this.ui.toast('Optional objective', e.event.title, 'n');
@@ -1419,13 +1418,13 @@ export class Game {
     });
     m.ev.on('mechDrop',v=>{
       this.ui.toast(v.spec.name+' deployed',v.spec.role,'f');
-      a.land();a.hitch(true);
+      a.mechStep();a.hitch(true);
       this.effects.debris(v.pos.x,v.pos.y+.3,v.pos.z,0xb58d5a,15);
     });
     m.ev.on('mechPulse',v=>{ if(v.driver?.isPlayer)a.hitch(true); });
     m.ev.on('mechStep',v=>{
       if(v.driver?.isPlayer)a.mechStep();
-      else if(m.player.dist2(v)<35*35)a.stepAt(v.pos.x,v.pos.y,v.pos.z,'metal',false);
+      else if(m.player.dist2(v)<35*35)a.play('clack','sfx',.35,.54,v.pos.x,v.pos.y,v.pos.z,6,35);
     });
     m.ev.on('mechImpact',()=>a.hurt());
     m.ev.on('inspect', () => a.inspect());
@@ -1434,7 +1433,7 @@ export class Game {
     m.ev.on('switch', () => a.switchWeapon());
     if (this.training) this.bindDrills(m);
     m.ev.on('throw', () => a.switchWeapon());
-    m.ev.on('place', () => {a.land();a.build();});
+    m.ev.on('place', () => a.build());
     m.ev.on('exitVehicle',(e:{s:Soldier})=>{if(e.s.isPlayer)a.pack()});
     m.ev.on('courier', (f:{team:number})=>{if(f.team===m.player.team) a.resupply();});
     m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean }) => { if (e.attacker.isPlayer) a.hit(e.killed, e.head); });
@@ -1443,7 +1442,7 @@ export class Game {
     m.ev.on('radio', (e: { text: string; name?: string; team?: number }) => a.radio(e.text.length, (e.name ?? '').length, e.team ?? 0));
     m.ev.on('resupply', () => a.resupply());
     m.ev.on('revive', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by?.isPlayer) a.revive(); });
-    m.ev.on('enterVehicle', (e: { s: Soldier }) => { if(e.s.isPlayer){a.land();a.pack();} });
+    m.ev.on('enterVehicle', (e: { s: Soldier }) => { if(e.s.isPlayer)a.pack(); });
     m.ev.on('smoke', (e: { x: number; y: number; z: number }) => a.smoke(e.x, e.y, e.z));
     m.ev.on('fobAdd', (e: { team: number }) => { if (e.team === m.player.team) a.build(); });
     m.ev.on('rallyAdd', () => a.build());

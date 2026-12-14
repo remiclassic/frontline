@@ -1,12 +1,13 @@
 import { WoodlandScore, type Cue } from './WoodlandScore';
 import { buildBattleEffects } from './BattleEffects';
+import { buildFoley } from './Foley';
 import { Footsteps } from './Footsteps';
 import { CampAmbience } from './CampAmbience';
 import { TEAMS } from '../config';
 import { Settings } from '../core/Settings';
 import { clamp } from '../core/math';
 
-type Bus = 'sfx' | 'amb' | 'ui' | 'radio' | 'music';
+type Bus = 'sfx' | 'steps' | 'amb' | 'ui' | 'radio' | 'music';
 
 /** Background sound of a battlefield. The first four are from before 0.6. */
 export type Ambience = 'birds' | 'wind' | 'surf' | 'industrial' | 'alpine' | 'reactor' | 'harbour' | 'jungle' | 'city';
@@ -42,6 +43,9 @@ export class AudioManager {
   private ambT = 3;
   private rumbleT = 12;
   private lastShot = 0;
+  private hoverAt = 0;
+  private hitAt = 0;
+  private buildAt = 0;
   // reverb: one send into two procedural impulse responses, crossfaded by where the listener stands
   private revOut: GainNode | null = null;
   private revIn: GainNode | null = null;
@@ -80,8 +84,23 @@ export class AudioManager {
     this.master = ctx.createGain();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.2;
-    this.master.connect(comp); comp.connect(ctx.destination);
-    for (const b of ['sfx', 'amb', 'ui', 'radio', 'music'] as Bus[]) { this.buses[b] = ctx.createGain(); if (b !== 'amb') this.buses[b].connect(this.master); }
+    // A cluster of close impacts can get through the compressor's attack.
+    // Keep normal levels linear and round only the last few dB of peaks.
+    const ceiling = ctx.createWaveShaper();
+    ceiling.curve = Float32Array.from({length: 4097}, (_, i) => {
+      const x = i / 2048 - 1;
+      return Math.abs(x) <= .7 ? x : Math.sign(x) * (.7 + .24 * Math.tanh((Math.abs(x) - .7) / .24));
+    });
+    this.master.connect(comp); comp.connect(ceiling); ceiling.connect(ctx.destination);
+    for (const b of ['sfx', 'steps', 'amb', 'ui', 'radio', 'music'] as Bus[]) this.buses[b] = ctx.createGain();
+    for (const b of ['music', 'ui', 'radio'] as const) this.buses[b].connect(this.master);
+    // Keep steps under the existing effects control. Trim subsonic rumble
+    // and soften the top of the dry sound and both room returns together.
+    this.buses.steps.connect(this.buses.sfx);
+    const rumble = ctx.createBiquadFilter(), edge = ctx.createBiquadFilter();
+    rumble.type = 'highpass'; rumble.frequency.value = 30; rumble.Q.value = -1;
+    edge.type = 'highshelf'; edge.frequency.value = 3000; edge.gain.value = -2.5;
+    this.buses.sfx.connect(rumble); rumble.connect(edge); edge.connect(this.master);
     // ambience passes through a filter that muffles it indoors
     this.ambFilter = ctx.createBiquadFilter(); this.ambFilter.type = 'lowpass';
     this.ambFilter.frequency.value = Math.min(20000,ctx.sampleRate/2);
@@ -100,11 +119,11 @@ export class AudioManager {
       }
       return b;
     };
-    const mkRev = (buf: AudioBuffer) => { const c = ctx.createConvolver(); c.buffer = buf; const g = ctx.createGain(); g.gain.value = 0; this.buses.sfx.connect(c); c.connect(g); g.connect(this.master); return g; };
+    const mkRev = (buf: AudioBuffer) => { const c = ctx.createConvolver(); c.buffer = buf; const g = ctx.createGain(); g.gain.value = 0; edge.connect(c); c.connect(g); g.connect(this.master); return g; };
     try {
       this.revOut = mkRev(impulse(2.4, 2.6, 0.93, 0.09)); // open ground: a late, dark, long echo
       this.revIn = mkRev(impulse(0.7, 7.5, 0.6, 0.006)); // room: immediate, bright, short
-      this.revOut.gain.value = 0.2;
+      this.revOut.gain.value = .14;
     } catch { /* convolution unavailable: dry mix only */ }
     this.campAmbience = new CampAmbience(ctx, this.buses.amb);
     this.applyVolumes();
@@ -125,7 +144,7 @@ export class AudioManager {
     // rain bed (silent until the weather calls for it)
     const rain = ctx.createBufferSource();
     rain.buffer = this.buf.noise; rain.loop = true; rain.playbackRate.value = 1.3;
-    const rf = ctx.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 3200; rf.Q.value = 0.5;
+    const rf = ctx.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 1550; rf.Q.value = .7;
     this.rainGain = ctx.createGain(); this.rainGain.gain.value = 0;
     rain.connect(rf); rf.connect(this.rainGain); this.rainGain.connect(this.buses.amb);
     rain.start();
@@ -133,7 +152,7 @@ export class AudioManager {
     this.engGain = ctx.createGain(); this.engGain.gain.value = 0;
     this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.frequency.value = 320;
     for (const mult of [1, 1.51, 0.5]) {
-      const o = ctx.createOscillator(); o.type = mult === 0.5 ? 'square' : 'sawtooth'; o.frequency.value = 50 * mult;
+      const o = ctx.createOscillator(); o.type = mult === 1 ? 'sawtooth' : 'triangle'; o.frequency.value = 50 * mult;
       (o as any)._m = mult;
       o.connect(this.engFilter); o.start(); this.engOsc.push(o);
     }
@@ -142,8 +161,8 @@ export class AudioManager {
     {
       const src = ctx.createBufferSource(); src.buffer = this.buf.noise; src.loop = true;
       const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520;
-      const am = ctx.createGain(); am.gain.value = 0;
-      this.chopLfo = ctx.createOscillator(); this.chopLfo.type = 'sawtooth'; this.chopLfo.frequency.value = 11;
+      const am = ctx.createGain(); am.gain.value = .38;
+      this.chopLfo = ctx.createOscillator(); this.chopLfo.type = 'sine'; this.chopLfo.frequency.value = 11;
       const depth = ctx.createGain(); depth.gain.value = 0.5;
       this.chopLfo.connect(depth); depth.connect(am.gain);
       this.chopGain = ctx.createGain(); this.chopGain.gain.value = 0;
@@ -170,11 +189,22 @@ export class AudioManager {
   applyVolumes() {
     if (!this.ctx) return;
     const d = this.settings.data;
-    this.master.gain.value = d.master;
-    this.buses.sfx.gain.value = d.sfx;
-    this.buses.amb.gain.value = d.ambient;
-    this.buses.ui.gain.value = d.ui;
-    this.buses.radio.gain.value = d.radio;
+    const t = this.ctx.currentTime;
+    const set = (node: GainNode, level: number) => {
+      const param = node.gain;
+      if (this.musicLevel < 0) { param.value = level; return; }
+      // An idle bus can sleep until the next contact. Give the ramp a
+      // definite end so that first contact already uses the new volume.
+      param.cancelScheduledValues(t);
+      param.setValueAtTime(param.value, t);
+      param.linearRampToValueAtTime(level, t + .018);
+    };
+    set(this.master, d.master);
+    set(this.buses.sfx, d.sfx);
+    set(this.buses.steps, d.footsteps);
+    set(this.buses.amb, d.ambient);
+    set(this.buses.ui, d.ui);
+    set(this.buses.radio, d.radio);
     if (d.music > 0) this.score ??= new WoodlandScore(this.ctx, this.buses.music);
     this.mixMusic(this.ctx.currentTime);
   }
@@ -214,7 +244,7 @@ export class AudioManager {
         return Math.sin(Math.PI*u)*pulse*(.31*Math.sin(phase)+.18*Math.sin(2.1*phase)+noise*.66);
       });
     }
-    this.play(key,'sfx',swarm?.88:.53,fall?.45:heavy?.58:1,p.x,p.y+1,p.z,swarm?24:8,swarm?135:58);
+    this.play(key,'sfx',swarm?.57:.38,fall?.45:heavy?.58:1,p.x,p.y+1,p.z,swarm?24:8,swarm?135:58);
   }
 
   /** Synthesize a spatial warning call once per species on first encounter. */
@@ -234,50 +264,19 @@ export class AudioManager {
         return rise*(.42*tone+rasp*(breath+.22*Math.sin(phase*.51)))*(.84+.16*Math.sin(t*(rock?24:73)));
       });
     }
-    this.play(key,'sfx',.9,fallen?.62:1,p.x,p.y+2,p.z,16,180);
+    this.play(key,'sfx',.63,fallen?.62:1,p.x,p.y+2,p.z,16,180);
   }
 
   private buildBuffers() {
     this.buf.noise = this.make(2.5, () => Math.random() * 2 - 1);
     Object.assign(this.buf, buildBattleEffects(this.ctx!));
     this.footsteps.build(this.ctx!, this.buf);
-    // metal on metal: magazine release, magazine seated, bolt
-    this.buf.magOut = this.make(0.12, (t) => (Math.random() * 2 - 1) * Math.exp(-t * 70) * 0.5 + Math.sin(t * 6.283 * 1400) * Math.exp(-t * 60) * 0.35 + Math.sin(t * 6.283 * 320) * Math.exp(-t * 40) * 0.3);
-    this.buf.magIn = this.make(0.16, (t) => { const t2 = t - 0.05; return Math.sin(t * 6.283 * 240) * Math.exp(-t * 45) * 0.6 + (t2 > 0 ? (Math.random() * 2 - 1) * Math.exp(-t2 * 80) * 0.7 + Math.sin(t2 * 6.283 * 1900) * Math.exp(-t2 * 90) * 0.3 : 0); });
-    this.buf.bolt = this.make(0.2, (t) => { const t2 = t - 0.09; return (Math.random() * 2 - 1) * Math.exp(-t * 60) * 0.5 + Math.sin(t * 6.283 * 700) * Math.exp(-t * 50) * 0.3 + (t2 > 0 ? (Math.random() * 2 - 1) * Math.exp(-t2 * 75) * 0.85 + Math.sin(t2 * 6.283 * 1100) * Math.exp(-t2 * 80) * 0.4 : 0); });
-    { let lp = 0; this.buf.cloth = this.make(0.25, (t, i, n) => { const x = Math.random() * 2 - 1; lp += (x - lp) * 0.2; return lp * Math.sin((i / n) * Math.PI) * 0.9; }); }
-    // casing on the ground
-    this.buf.brass = this.make(0.18, (t) => { const k = Math.exp(-t * 30); return (Math.sin(t * 6.283 * 4200) + Math.sin(t * 6.283 * 5900) * 0.6) * k * 0.3 * (0.6 + 0.4 * Math.sin(t * 90)); });
-    // The interface is a wooden campaign table. Small gestures move a counter,
-    // larger changes get a struck bronze signal with a short, inharmonic ring.
-    this.buf.token = this.make(.16, t => {
-      const knock = .47*Math.sin(6.283*338*t) + .32*Math.sin(6.283*801*t) + .15*Math.sin(6.283*1213*t);
-      const grit = (Math.random()-.5)*Math.exp(-t*135);
-      return Math.min(1,t*1200)*(knock*Math.exp(-t*46)+grit);
-    });
-    this.buf.bronze = this.make(1.65, t => {
-      const phase = 6.283*293.66*t;
-      const body = .44*Math.sin(phase) + .21*Math.sin(phase*2.006) + .11*Math.sin(phase*.5);
-      const ring = .19*Math.sin(phase*2.72) + .11*Math.sin(phase*4.17) + .06*Math.sin(phase*6.3);
-      return Math.min(1,t*450)*(body*Math.exp(-t*4)+ring*Math.exp(-t*10)+(Math.random()-.5)*Math.exp(-t*100));
-    });
-    // A bowed hinge with a descending resonance and a final wooden stop.
-    this.buf.hinge=this.make(.76,(t,i,n)=>{
-      const f=6.283*(186*t-42*t*t+.07*Math.sin(28*t));
-      return Math.sin(Math.PI*i/n)**2*(Math.sin(f)+.35*Math.sin(2.03*f))*(.32+.11*Math.sin(86*t));
-    });
-    this.buf.click = this.make(0.05, (t) => (Math.random() * 2 - 1) * Math.exp(-t * 160) * 0.8 + Math.sin(t * 6.283 * 2300) * Math.exp(-t * 120) * 0.5);
-    this.buf.clack = this.make(0.14, (t) => {
-      const a = (Math.random() * 2 - 1) * Math.exp(-t * 90) * 0.7 + Math.sin(t * 6.283 * 900) * Math.exp(-t * 70) * 0.5;
-      const t2 = t - 0.07;
-      return a + (t2 > 0 ? (Math.random() * 2 - 1) * Math.exp(-t2 * 110) * 0.8 : 0);
-    });
-    this.buf.thud = this.make(0.2, (t) => Math.sin(6.283 * (90 * t - 120 * t * t)) * Math.exp(-t * 22) * 1.4 + (Math.random() * 2 - 1) * Math.exp(-t * 70) * 0.3);
+    Object.assign(this.buf, buildFoley(this.ctx!));
   }
 
   colossusStep(x:number,y:number,z:number){
     if(!this.ctx)return;
-    this.play('thud','sfx',1.3,.38,x,y,z,40,225);
+    this.play('thud','sfx',.95,.42,x,y,z,40,225);
     this.play('clack','sfx',.45,.34+Math.random()*.06,x,y+4,z,30,160);
     this.play('hinge','sfx',.21,.58,x,y+10,z,28,155);
   }
@@ -300,7 +299,7 @@ export class AudioManager {
           +.12*Math.sin(phase*3.03)+.42*breath)*(alarm?.62+.38*Math.sin(19*t):1);
       });
     }
-    this.play(key,'sfx',long?1.25:alarm?.92:.5,long?.86:1,x,y+14,z,55,370);
+    this.play(key,'sfx',long?.82:alarm?.65:.4,long?.86:1,x,y+14,z,55,370);
   }
 
   setListener(x: number, y: number, z: number, yaw: number) { this.lx = x; this.ly = y; this.lz = z; this.lyaw = yaw; }
@@ -309,6 +308,7 @@ export class AudioManager {
   play(name: string, bus: Bus, vol = 1, rate = 1, x?: number, y?: number, z?: number, ref = 18, maxD = 320, delay = 0) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !this.buf[name]) return;
+    if (bus === 'steps' && this.settings.data.footsteps === 0) return;
     let pan = 0, cutoff = 20000;
     if (x !== undefined) {
       const dx = x - this.lx, dy = (y ?? this.ly) - this.ly, dz = (z ?? this.lz) - this.lz;
@@ -326,7 +326,7 @@ export class AudioManager {
     src.playbackRate.value = rate;
     const g = ctx.createGain(); g.gain.value = vol;
     let node: AudioNode = src;
-    if (cutoff < 16000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(260, cutoff); node.connect(f); node = f; }
+    if (cutoff < 16000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = -3; f.frequency.value = Math.max(260, cutoff); node.connect(f); node = f; }
     node.connect(g);
     if (pan !== 0 && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(this.buses[bus]); }
     else g.connect(this.buses[bus]);
@@ -349,28 +349,32 @@ export class AudioManager {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     o.connect(g);
     if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(this.buses[bus]); } else g.connect(this.buses[bus]);
+    g.gain.linearRampToValueAtTime(0, t + dur + .015);
     o.start(t); o.stop(t + dur + 0.02);
   }
 
   // ---------------------------------------------------------------- game sounds
   shot(snd: number, x: number, y: number, z: number, own: boolean, cannon = false) {
     const take = Math.random() < 0.5 ? 'b' : '';
-    if (own) { this.play((cannon ? 'cannon' : 'gun' + snd) + take, 'sfx', cannon ? 0.95 : 0.6, 0.96 + Math.random() * 0.08); if (!cannon && Math.random() < 0.6) setTimeout(() => this.play('brass', 'sfx', 0.12, 0.85 + Math.random() * 0.4), 380 + Math.random() * 160); return; }
+    if (own) { this.play((cannon ? 'cannon' : 'gun' + snd) + take, 'sfx', cannon ? .79 : .52, 0.96 + Math.random() * 0.08); if (!cannon && Math.random() < 0.6) setTimeout(() => this.play('brass', 'sfx', 0.12, 0.85 + Math.random() * 0.4), 380 + Math.random() * 160); return; }
     const now = performance.now();
     if (now - this.lastShot < 12) return;
     this.lastShot = now;
     const d = Math.hypot(x - this.lx, z - this.lz);
     if (!cannon && d > 170) { this.play('gunFar' + take, 'sfx', 1.3, 0.8 + Math.random() * 0.35, x, y, z, 60, 520); return; }
-    this.play((cannon ? 'cannon' : 'gun' + snd) + take, 'sfx', cannon ? 1.6 : 0.95, 0.92 + Math.random() * 0.16, x, y, z, cannon ? 40 : 20, 430);
+    this.play((cannon ? 'cannon' : 'gun' + snd) + take, 'sfx', cannon ? 1.08 : .71, 0.92 + Math.random() * 0.16, x, y, z, cannon ? 40 : 20, 430);
   }
-  explosion(x: number, y: number, z: number, big: boolean) { this.play(Math.random() < .5 ? 'boom' : 'boomb', 'sfx', big ? 2 : 1.6, big ? 0.8 : 0.95 + Math.random() * 0.15, x, y, z, 55, 650); }
-  whiz(x: number, y: number, z: number) { this.play('whiz', 'sfx', 0.5, 0.8 + Math.random() * 0.6, x, y, z, 4, 30); }
-  /** Footsteps change with the ground: soft on grass and snow, sharp on concrete, hollow on wood. */
+  explosion(x: number, y: number, z: number, big: boolean) { this.play(Math.random() < .5 ? 'boom' : 'boomb', 'sfx', big ? 1.3 : 1.06, big ? 0.8 : 0.95 + Math.random() * 0.15, x, y, z, 55, 650); }
+  whiz(x: number, y: number, z: number) { this.play('whiz', 'sfx', .39, 0.8 + Math.random() * 0.6, x, y, z, 4, 30); }
+  /** Both camp and battle use the same alternating boot recordings. */
   step(sprint: boolean, wet: boolean, surface = 'grass', quiet = false) {
     this.footsteps.step(sprint, wet, surface, quiet);
   }
-  glass(x: number, y: number, z: number) { for (let i = 0; i < 4; i++) setTimeout(() => this.play('click', 'sfx', 0.7, 2.2 + Math.random() * 1.6, x, y, z, 6, 70), i * 35); }
-  smash(x: number, y: number, z: number, metal: boolean) { this.play('thud', 'sfx', 0.9, metal ? 1.5 : 0.8, x, y, z, 8, 90); this.play('clack', 'sfx', 0.6, metal ? 0.5 : 0.7 + Math.random() * 0.3, x, y, z, 8, 90); }
+  glass(x: number, y: number, z: number) { this.play('glass', 'sfx', .58, .9 + Math.random() * .17, x, y, z, 6, 70); }
+  smash(x: number, y: number, z: number, metal: boolean) {
+    this.play(metal ? 'barrel' : 'wood', 'sfx', .72, .86 + Math.random() * .22, x, y, z, 8, 90);
+    this.play('thud', 'sfx', .45, .8, x, y, z, 8, 90, .045);
+  }
   door(x: number, y: number, z: number) { this.play('hinge','sfx',.22,1.4+Math.random()*.2,x,y,z,4,31);this.play('clack', 'sfx', 0.5, 0.55 + Math.random() * 0.1, x, y, z, 4, 40); }
   stepAt(x: number, y: number, z: number, surface='grass', quiet=false) {
     this.footsteps.stepAt(x, y, z, surface, quiet);
@@ -379,7 +383,7 @@ export class AudioManager {
   mechStep() {
     this.play('thud','sfx',.48,.58);
     this.play('clack','sfx',.23,.67);
-    this.tone('sfx','sine',83,35,.19,.19);
+    this.tone('sfx','sine',83,42,.19,.126);
     this.tone('sfx','triangle',132,225,.12,.023,.09);
   }
   hitch(attached:boolean){
@@ -400,8 +404,13 @@ export class AudioManager {
   dry() { this.play('click', 'sfx', 0.5, 0.8); }
   switchWeapon() { this.play('cloth', 'sfx', 0.25, 1.3); this.play('clack', 'sfx', 0.3, 1.4); }
   hit(kill: boolean, head: boolean) {
-    this.play('click','ui',.43,head ? 1.7 : 1.18);
-    if (kill) this.play('token','ui',.47,head ? 1.27 : .94);
+    // Multiple contacts in one frame should sound like one hit.
+    if (!this.ctx) return;
+    if (this.ctx.currentTime >= this.hitAt) {
+      this.hitAt = this.ctx.currentTime + .055;
+      this.play('click','ui',.36,head ? 1.4 : 1.12);
+    }
+    if (kill) this.play('token','ui',.4,head ? 1.22 : .94);
   }
   hurt() { this.play('thud', 'sfx', 0.7, 0.75); }
   capture(gain: boolean) {
@@ -420,13 +429,17 @@ export class AudioManager {
     this.tone('sfx','sine',1024,936,0.17,0.05,0.16);
   }
   horn() {
-    for (const f of [294,370]) this.tone('sfx','triangle',f,f*0.98,0.36,0.18);
+    for (const f of [294,370]) this.tone('sfx','triangle',f,f*0.98,0.36,0.115);
   }
   realmTurn(result:number,final:boolean){
     this.signal(result > 0 ? [1,1.5] : [1,.75],final ? .22 : .14);
   }
   kingdom(){ this.signal([.75,1],.16); }
-  uiHover() { this.play('token','ui',.067,1.2+Math.random()*.15); }
+  uiHover() {
+    if (!this.ctx || this.ctx.currentTime < this.hoverAt) return;
+    this.hoverAt = this.ctx.currentTime + .09;
+    this.play('token','ui',.064,1.08+Math.random()*.12);
+  }
   uiClick() { this.play('token','ui',.25,.84+Math.random()*.12); }
   /** A single strike. The director times the replies so a skip cancels the rest of the roll. */
   storyNote(cue:'call'|'roll'|'ninth'|'knock'|'chord',index=0) {
@@ -459,12 +472,13 @@ export class AudioManager {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t0 = ctx.currentTime + 0.05;
+    if (t0 < this.duckUntil - .12) return;
     const syll = clamp(Math.round(len / 4.5), 3, 14), sd = 0.115;
     const dur = syll * sd + 0.1;
     this.duckUntil = Math.max(this.duckUntil, t0 + dur + .12);
-    const out = ctx.createGain(); out.gain.value = 0.5;
+    const out = ctx.createGain(); out.gain.value = .42;
     const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = R.band; band.Q.value = R.q;
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 310; hp.Q.value = -3;
     band.connect(hp); hp.connect(out); out.connect(this.buses.radio);
     const car = ctx.createOscillator(); car.type = 'sawtooth';
     const pitch = [108, 132, 96, 150][voice % 4] * R.pitch * (0.96 + Math.random() * 0.08);
@@ -487,18 +501,23 @@ export class AudioManager {
     car.start(t0); car.stop(t0 + dur);
     // carrier hiss for the length of the transmission, squelch click at each end
     const hiss = ctx.createBufferSource(); hiss.buffer = this.buf.noise; hiss.loop = true;
-    const hg = ctx.createGain(); hg.gain.setValueAtTime(0.05, t0); hg.gain.setValueAtTime(0.05, t0 + dur); hg.gain.linearRampToValueAtTime(0, t0 + dur + 0.05);
+    const hg = ctx.createGain(); hg.gain.setValueAtTime(0, t0); hg.gain.linearRampToValueAtTime(.032, t0 + .015); hg.gain.setValueAtTime(.032, t0 + dur); hg.gain.linearRampToValueAtTime(0, t0 + dur + 0.05);
     hiss.connect(hg); hg.connect(band);
     hiss.start(t0); hiss.stop(t0 + dur + 0.06);
-    this.play('click', 'radio', 0.45, 0.6);
-    setTimeout(() => this.play('whiz', 'radio', 0.3, 0.5), (dur + 0.05) * 1000);
+    this.play('click', 'radio', .31, .72);
+    setTimeout(() => this.play('whiz', 'radio', .19, .46), (dur + 0.05) * 1000);
   }
 
   setRain(on: boolean) { this.rainOn = on; }
   /** background layer of the current map */
   ambience: Ambience = 'birds';
   smoke(x: number, y: number, z: number) { this.play('whiz', 'sfx', 0.7, 0.35, x, y, z, 10, 120); }
-  build() { this.play('clack','ui',.36,.68); this.play('token','ui',.4,.59); }
+  build() {
+    if (!this.ctx || this.ctx.currentTime < this.buildAt) return;
+    this.buildAt = this.ctx.currentTime + .1;
+    this.play('clack','ui',.32,.68);
+    this.play('token','ui',.35,.59);
+  }
   deny() { this.play('token','ui',.38,.49); }
   award() { this.signal([1.5],.135); }
 
@@ -524,7 +543,7 @@ export class AudioManager {
     }
     if (this.engGain && this.engFilter) {
       const e = ENGINE[this.engType] ?? ENGINE.rover, sp = Math.abs(speed);
-      this.engGain.gain.setTargetAtTime(engineOn ? e[4] : 0, t, 0.12);
+      this.engGain.gain.setTargetAtTime(engineOn ? e[4] * .74 : 0, t, 0.12);
       const delta=sp-this.previousSpeed;
       this.previousSpeed=engineOn?sp:0;
       if(engineOn&&t>this.engineAt&&Math.abs(delta)>1.35){
@@ -544,12 +563,12 @@ export class AudioManager {
     // reverb and outside-world muffling follow the listener in and out of buildings
     this.indoorK += (this.indoorWant - this.indoorK) * Math.min(1, dt * 5);
     if (this.revOut && this.revIn) {
-      this.revOut.gain.setTargetAtTime(0.2 * (1 - this.indoorK), t, 0.1);
-      this.revIn.gain.setTargetAtTime(0.34 * this.indoorK, t, 0.1);
+      this.revOut.gain.setTargetAtTime(.14 * (1 - this.indoorK), t, 0.1);
+      this.revIn.gain.setTargetAtTime(.23 * this.indoorK, t, 0.1);
     }
     if (this.ambFilter) this.ambFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate/2,20000 - this.indoorK * 18800), t, 0.15);
     if (this.windGain) this.windGain.gain.setTargetAtTime(this.windBase * (camp ? .67 : this.ambience === 'wind' ? 1.5 : this.ambience === 'alpine' ? 1.25 : this.ambience === 'jungle' || this.ambience === 'city' ? 0.6 : 1), t, 1.5);
-    if (this.rainGain) this.rainGain.gain.setTargetAtTime(this.rainOn && (inMatch || camp) ? 0.16 : snowy && inMatch ? .035 : 0, t, 0.6);
+    if (this.rainGain) this.rainGain.gain.setTargetAtTime(this.rainOn && (inMatch || camp) ? .114 : snowy && inMatch ? .024 : 0, t, 0.6);
     this.ambT -= dt;
     if (this.ambT <= 0 && this.rainOn) this.ambT = 6;
     if (!camp && !birds && calm && this.ambT <= 0) {
@@ -559,7 +578,7 @@ export class AudioManager {
       if (this.night && (a === 'surf' || a === 'harbour' || a === 'alpine')) {
         // night: crickets in pulses and the odd owl
         this.ambT = 1.5 + Math.random() * 3;
-        for (let i = 0; i < 6; i++) this.tone('amb', 'sine', 4300 + Math.random() * 200, 4300, 0.035, 0.012, i * 0.06, pan);
+        for (let i = 0; i < 6; i++) this.tone('amb', 'sine', 4300 + Math.random() * 200, 4300, 0.048, .006, i * .083, pan);
         if (Math.random() < 0.12) { this.tone('amb', 'sine', 420, 380, 0.35, 0.03, 0.5, pan); this.tone('amb', 'sine', 400, 340, 0.5, 0.03, 1.0, pan); }
       } else if (a === 'wind') {
         this.ambT = 2 + Math.random() * 4;
@@ -585,20 +604,20 @@ export class AudioManager {
         this.tone('amb', 'sawtooth', 100, 100, 1.6, 0.008, 0, pan); this.tone('amb', 'sine', 50, 50, 1.8, 0.02, 0, pan);
         if (Math.random() < 0.35) this.play('whiz', 'amb', 0.1, 0.12);
         if (Math.random() < 0.1) for (let i = 0; i < 3; i++) this.tone('amb', 'square', 740, 740, 0.35, 0.006, i * 0.7, pan);
-        if (Math.random() < 0.3) for (let i = 0; i < 4; i++) this.play('click', 'amb', 0.05, 0.9 + Math.random() * 0.4, undefined);
+        if (Math.random() < 0.3) for (let i = 0; i < 4; i++) this.play('click', 'amb', .045, .78 + Math.random() * .32, undefined, undefined, undefined, 18, 320, i * .14);
       } else if (a === 'harbour') {
         // a warm coast: lapping water, gulls over the harbour, rigging clinking on masts, cicadas in the olive groves, a far horn
         this.ambT = 3 + Math.random() * 4;
         this.play('whiz', 'amb', 0.09 + Math.random() * 0.05, 0.24);
         const r = Math.random();
         if (r < 0.35) { this.tone('amb', 'sine', 1500, 1100, 0.3, 0.018, 0.2, pan); this.tone('amb', 'sine', 1650, 1200, 0.28, 0.016, 0.55, pan); }
-        else if (r < 0.6) for (let i = 0; i < 14; i++) this.tone('amb', 'square', 5200, 5200, 0.03, 0.004, i * 0.05, pan);
+        else if (r < 0.6) for (let i = 0; i < 14; i++) this.tone('amb', 'sine', 3750 + Math.random() * 90, 3700, .048, .003, i * .065, pan);
         else if (r < 0.8) for (let i = 0; i < 3; i++) this.tone('amb', 'triangle', 2400 + Math.random() * 300, 2400, 0.08, 0.01, i * 0.5, pan);
         else if (r < 0.86) this.tone('amb', 'sawtooth', 110, 108, 2.2, 0.012, 0, pan);
       } else if (a === 'jungle') {
         // dense rainforest: a constant insect drone, whooping birds, tree frogs, drips from the canopy, a distant howl
         this.ambT = 1.5 + Math.random() * 3;
-        for (let i = 0; i < 8; i++) this.tone('amb', 'sine', 3900 + Math.random() * 300, 3900, 0.06, 0.008, i * 0.07, pan);
+        for (let i = 0; i < 8; i++) this.tone('amb', 'sine', 3480 + Math.random() * 250, 3410, 0.06, .005, i * 0.07, pan);
         const r = Math.random();
         if (r < 0.3) { const f = 700 + Math.random() * 400; this.tone('amb', 'sine', f, f * 1.9, 0.25, 0.02, 0.2, pan); this.tone('amb', 'sine', f * 1.9, f, 0.3, 0.018, 0.5, pan); }
         else if (r < 0.55) for (let i = 0; i < 5; i++) this.tone('amb', 'triangle', 1800, 1300, 0.05, 0.012, i * 0.11, pan);

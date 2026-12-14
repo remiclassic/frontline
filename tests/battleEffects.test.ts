@@ -19,11 +19,23 @@ it('keeps the battle bank small, audible, free of clipping and silent at the cut
     bytes += samples.byteLength;
     expect(buffer.numberOfChannels).toBe(1);
     expect(Math.abs(samples[0]) + Math.abs(samples[samples.length - 1])).toBe(0);
-    expect(samples.every(x => Math.abs(x) < 1)).toBe(true);
+    expect(samples.every(x => Math.abs(x) < .8)).toBe(true);
     expect(rms(samples)).toBeGreaterThan(.05);
-    expect(rms(samples)).toBeLessThan(.23);
+    expect(rms(samples)).toBeLessThan(.16);
   }
   expect(bytes).toBeLessThan(2 * 1024 * 1024);
+});
+
+it('keeps the attack rounded and limits treble relative to the body', () => {
+  for (const [key, buffer] of Object.entries(bank)) {
+    const samples = buffer.getChannelData(0);
+    const attack = samples.subarray(0, Math.round(.003 * buffer.sampleRate));
+    expect(rms(attack), key).toBeLessThan(.4);
+    // First differences weight high frequencies. Test their relative energy
+    // so a piercing transient cannot pass just by turning down the volume.
+    const changes = samples.map((x, i) => i ? x - samples[i - 1] : 0);
+    expect(rms(changes) / rms(samples), key).toBeLessThan(key === 'whiz' ? .8 : .6);
+  }
 });
 
 it('has distinct alternate takes at consistent levels with decaying tails', () => {

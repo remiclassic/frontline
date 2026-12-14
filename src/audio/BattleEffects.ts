@@ -31,9 +31,13 @@ export function buildBattleEffects(ctx: Pick<BaseAudioContext, 'createBuffer'>) 
   }
 
   function finish(data: Float32Array, level = 1) {
-    // Round the strongest transients, and release to zero at both cut points.
+    // The brief edge carries direction. Darken the tail as it recedes and
+    // smooth the high harmonics left by saturation, including on loud hits.
+    let body = 0;
     for (let i = 0; i < data.length; i++) {
-      data[i] = .96 * Math.tanh(data[i] * level) * Math.min(1, i / 12, (data.length - 1 - i) / 480);
+      const brightness = .64 - .26 * Math.min(1, i / (rate * .16));
+      body += (Math.tanh(data[i] * level) - body) * brightness;
+      data[i] = .78 * body * Math.min(1, i / 48, (data.length - 1 - i) / 480);
     }
   }
 
@@ -44,13 +48,18 @@ export function buildBattleEffects(ctx: Pick<BaseAudioContext, 'createBuffer'>) 
     const body = pitch * (.94 + random() * .12);
     const decay = seconds * (.118 + random() * .022);
     const snap = edge * (.9 + random() * .2);
-    burst(data, 0, snap, .0004, .006, .84);
-    burst(data, .001, snap * .28, .001, decay * .49, .58);
+    burst(data, 0, snap * .78, .0013, .007, .68);
+    burst(data, .001, snap * .24, .002, decay * .49, .54);
     burst(data, .003, body * 2.2, .004, decay, weight);
     burst(data, .018, body * 1.4, .025, decay * 1.5, weight * .33);
+    // A short pitch drop as the resonant body settles. Vary its depth
+    // independently of the body pitch on each take.
+    const bend = body * (.09 + random() * .14);
     for (let i = 0; i < rate * .09; i++) {
       const t = i / rate;
-      data[i] += .72 * Math.sin(TAU * body * t) * Math.exp(-t * 55);
+      const fall = Math.exp(-t * 55);
+      const phase = TAU * (body * t + bend * (1 - fall) / 55);
+      data[i] += .66 * Math.sin(phase) * fall;
     }
     for (let i = 0; i < 4; i++) {
       const start = (.04 + .07 * i + .034 * random()) * seconds;
@@ -58,7 +67,7 @@ export function buildBattleEffects(ctx: Pick<BaseAudioContext, 'createBuffer'>) 
     }
     if (pitch > 150) {
       // A short, bright double hit for the lighter sounds.
-      burst(data, .012 + .008 * random(), 3200, .0006, .008, .43);
+      burst(data, .012 + .008 * random(), 2650, .0014, .009, .37);
     } else {
       // Longer, separated reflections for the heavy ones.
       burst(data, seconds * (.23 + .05 * random()), snap * .24, .002, decay * .43, .14);
@@ -76,14 +85,14 @@ export function buildBattleEffects(ctx: Pick<BaseAudioContext, 'createBuffer'>) 
 
     // Rolling low end, a second swell, then small, irregular debris sounds.
     const data = create('boom' + take, 2.6);
-    burst(data, 0, 5100, .0008, .023, .93);
-    burst(data, .002, 680, .003, .135, .73);
+    burst(data, 0, 3650, .002, .024, .68);
+    burst(data, .002, 625, .004, .135, .67);
     burst(data, .004, 135, .01, .27, .89);
     burst(data, .06, 82, .12, .52, .45);
     burst(data, .17 + random() * .11, 205, .04, .19, .26);
     for (let i = 0; i < 24; i++) {
       const start = .09 + random() ** 2 * 1.15;
-      burst(data, start, 670 + random() * 3900, .001, .008 + .026 * random(), .15 * Math.exp(-start * 1.8));
+      burst(data, start, 670 + random() * 2800, .002, .008 + .026 * random(), .13 * Math.exp(-start * 1.8));
     }
     finish(data);
   }
@@ -91,9 +100,9 @@ export function buildBattleEffects(ctx: Pick<BaseAudioContext, 'createBuffer'>) 
   // Also played at low rates for wind, smoke and radio squelch. Keep this
   // rush unpitched, moving from a bright leading edge to a softer wake.
   const air = create('whiz', .19);
-  burst(air, 0, 7500, .068, .063, .26);
-  burst(air, .04, 3700, .03, .045, .21);
-  burst(air, .057, 1700, .025, .037, .18);
-  finish(air, 1.4);
+  burst(air, 0, 4750, .068, .063, .24);
+  burst(air, .04, 2750, .03, .045, .21);
+  burst(air, .057, 1350, .025, .037, .20);
+  finish(air, 1.6);
   return bank;
 }

@@ -1,50 +1,64 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { Footsteps } from '../src/audio/Footsteps';
+import { Settings } from '../src/core/Settings';
 
-it('bakes distinct, bounded, click-free footfalls for the shared mixer', () => {
-  const play = vi.fn();
-  const steps = new Footsteps({ play });
+afterEach(() => vi.unstubAllGlobals());
+
+const grounds = ['grass', 'dirt', 'gravel', 'concrete', 'wood', 'sand', 'snow', 'mud', 'water', 'landing'];
+const rate = 44100;
+function createBuffer(channels: number, length: number, sampleRate: number) {
+  const data = new Float32Array(length);
+  return {getChannelData: () => data, sampleRate, numberOfChannels: channels} as AudioBuffer;
+}
+async function setup(duration = 21.6) {
+  const play = vi.fn(), steps = new Footsteps({play});
   const buffers: Record<string, AudioBuffer> = {};
-  steps.build({
-    createBuffer(channels, length, sampleRate) {
-      expect(channels).toBe(1);
-      const data = new Float32Array(length);
-      return { getChannelData: () => data, sampleRate } as AudioBuffer;
-    }
-  }, buffers);
-  const peaks = new Set<number>();
-  let bytes = 0;
-  for (const buffer of Object.values(buffers)) {
-    const samples = buffer.getChannelData(0);
-    bytes += samples.byteLength;
-    expect(samples[0]).toBe(0);
-    expect(samples.at(-1)).toBeCloseTo(0, 8);
-    const peak = Math.max(...samples.map(Math.abs));
-    expect(peak).toBeGreaterThan(.1);
-    expect(peak).toBeLessThan(1);
-    peaks.add(peak);
-  }
-  expect(bytes).toBeLessThan(1024 * 1024);
-  expect(peaks.size).toBe(Object.keys(buffers).length);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response()));
+  const bank = createBuffer(1, Math.round(duration * rate), rate);
+  // Each slot has a known level so a shifted take or swapped foot is visible.
+  for (let i=0;i<60;i++) bank.getChannelData(0).fill((i+1)/64, Math.round(i*.36*rate), Math.round((i+1)*.36*rate));
+  steps.build({createBuffer, decodeAudioData: async () => bank}, buffers);
+  await steps.ready;
+  return {buffers, play, steps};
+}
 
-  for (const ground of ['grass', 'wood', 'snow', 'sand', 'concrete', 'gravel', 'water']) {
-    steps.step(false, false, ground);
-    steps.stepAt(1, 2, 3, ground);
-    steps.step(false, false, ground);
-    const [first, nearby, next] = play.mock.calls.slice(-3);
-    expect(first[0]).not.toEqual(next[0]);
-    expect(nearby.slice(4, 7)).toEqual([1, 2, 3]);
-    for (const [key, bus] of [first, nearby, next]) {
-      expect(buffers[key]).toBeDefined();
-      expect(key).toContain(ground);
-      expect(bus).toBe('sfx');
+it('splits a resampled bank into bounded, click-free mono contacts', async () => {
+  const {buffers} = await setup();
+  expect(Object.keys(buffers)).toHaveLength(60);
+  for (const [i, name] of grounds.entries()) for (let j=0;j<6;j++) {
+    const buffer = buffers['boot-' + name + j], data = buffer.getChannelData(0);
+    expect(buffer.numberOfChannels).toEqual(1);
+    expect(buffer.sampleRate).toBe(rate);
+    expect(data[0]).toBe(0);
+    expect(data.at(-1)).toBe(0);
+    expect(data[400]).toBe((i*6+j+1)/64);
+    expect(data.at(-400)).toBe(data[400]);
+  }
+});
+
+it('alternates feet without repeating a take even with other characters nearby', async () => {
+  const {buffers, play, steps} = await setup();
+  for (const ground of grounds.slice(0,-1)) {
+    const recent: string[] = [];
+    for (let i=0;i<16;i++) {
+      steps.step(false, false, ground);
+      steps.stepAt(1, 2, 3, ground);
+      const [own, nearby] = play.mock.calls.slice(-2);
+      expect(nearby.slice(4, 7)).toEqual([1, 2, 3]);
+      for (const [key, bus] of [own, nearby]) {
+        expect(buffers[key]).toBeDefined();
+        expect(key).toContain(ground);
+        expect(bus).toBe('steps');
+      }
+      expect(Number(own[0].at(-1)) % 2).toBe(i%2);
+      expect(recent.slice(-2)).not.toContain(own[0]);
+      recent.push(own[0]);
     }
   }
 });
 
-it('plays one voice per contact and scales it with gait, wet ground and landing', () => {
-  const play = vi.fn();
-  const steps = new Footsteps({ play });
+it('plays one voice per contact with a quieter walk, sprint and landing', async () => {
+  const {play, steps} = await setup();
   steps.step(false, false, 'wood', true);
   steps.step(false, false, 'wood');
   steps.step(true, true, 'wood');
@@ -55,4 +69,30 @@ it('plays one voice per contact and scales it with gait, wet ground and landing'
   expect(walk[2]).toBeLessThan(sprint[2]);
   expect(sprint[0]).toContain('water');
   expect(landing[0]).toContain('landing');
+  expect(landing[2]).toBeLessThan(.31);
+  expect(walk[2] * new Settings().data.footsteps).toBeLessThan(.12);
+});
+
+it('uses the local foley when the network or decoder is unavailable', async () => {
+  const {buffers, play, steps} = await setup(2);
+  expect(await steps.ready).toBe(false);
+  expect(buffers).toEqual({});
+  steps.step(false,false,'wood');
+  steps.land();
+  expect(play.mock.calls.map(c => c[0])).toEqual(['wood','thud']);
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  steps.build({createBuffer, decodeAudioData: vi.fn()}, buffers);
+  expect(await steps.ready).toBe(false);
+  steps.step(false,false,'unknown');
+  expect(play.mock.lastCall![0]).toBe('hay');
+});
+
+it('adds the new slider to old profiles without overriding saved levels or a muted walk', () => {
+  const getItem = vi.fn().mockReturnValue(JSON.stringify({sfx: .27}));
+  vi.stubGlobal('localStorage', {getItem});
+  const {data} = new Settings();
+  expect(data.footsteps).toBe(.67);
+  expect(data.sfx).toBe(.27);
+  getItem.mockReturnValue(JSON.stringify({footsteps: 0}));
+  expect(new Settings().data.footsteps).toBe(0);
 });

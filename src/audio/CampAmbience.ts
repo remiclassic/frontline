@@ -38,9 +38,9 @@ function texture(ctx:AudioContext, kind:Bed) {
     mid += (high - mid) * (fire ? .095 : .32);
     low += (mid - low) * .034;
     if (fire) {
-      if (random() < .0016) snap += .06 + .67 * random() ** 5;
+      if (random() < .0016) snap += .05 + .44 * random() ** 5;
       snap *= .986;
-      data[i] = (.96 * (mid - low) + .034 * high + snap * (.62 * high + .38 * n)) * swell;
+      data[i] = (.96 * (mid - low) + .034 * high + snap * (.74 * high + .26 * mid)) * swell;
     } else data[i] = (.58 * (mid - low) + .055 * high) * swell;
   }
   if (!fire) {
@@ -65,7 +65,7 @@ function texture(ctx:AudioContext, kind:Bed) {
 function wildlife(ctx:AudioContext, night:boolean) {
   const dove = !night && random() < .52;
   const buffer = ctx.createBuffer(1, rate * (night ? 3 : 2), rate), data = buffer.getChannelData(0);
-  const pitch = (night ? 4020 : dove ? 390 : 1840) * (1 + .13 * noise());
+  const pitch = (night ? 3320 : dove ? 390 : 1750) * (1 + .13 * noise());
   const count = night ? 5 : dove ? 3 : 2 + Math.floor(3 * random());
   let start = 0;
   for (let k = 0; k < count; k++) {
@@ -150,7 +150,7 @@ export class CampAmbience {
     if (t >= this.nextCall) {
       this.nextCall = t + (night ? 4 + random() * 5 : 7 + random() * 11);
       this.call = play(this.ctx, this.out, wildlife(this.ctx, night), false);
-      this.call.set((night ? .008 : .014) * (1 + .25 * noise()), noise() * .85);
+      this.call.set((night ? .006 : .012) * (1 + .25 * noise()), noise() * .85);
     }
   }
 }
