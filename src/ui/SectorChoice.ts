@@ -1,6 +1,7 @@
 import type { Game } from '../Game';
 import type { Match } from '../sim/Match';
 import { paths, type Path, type SectorRewards } from '../sim/SectorRewards';
+import heroes from './sectorHeroes.webp';
 import './sectorChoice.css';
 
 const insignia: Record<Path, string> = {
@@ -19,7 +20,12 @@ export class SectorChoice {
   constructor(private game: Game, private m: Match, private rewards: SectorRewards) {
     const panel = this.panel;
     panel.id = 'sectorChoice';
+    // Warm the shared portrait strip during deployment, before the first reward.
+    const art = new Image();
+    art.src = heroes;
+    panel.style.setProperty('--heroes', `url("${art.src}")`);
     panel.setAttribute('aria-labelledby', 'sectorTitle');
+    panel.setAttribute('aria-describedby', 'sectorDuration');
     panel.oncancel = e => { e.preventDefault(); this.finish(); };
     panel.onkeydown = e => {
       e.stopPropagation();
@@ -39,23 +45,29 @@ export class SectorChoice {
         g.ui.modalOpen || g.ui.mapOpen || g.ui.radialOpen || g.ui.scoreOpen || this.panel.open) return;
     this.delay -= dt;
     if (this.delay > 0) return;
-    const details: Record<Path, string> = {
-      Vanguard: `Heal 30 HP now. Take ${r.protection + 7}% less damage.`,
-      Commander: `Recruit one ally if space allows. Squadmates within 18 m heal ${r.squadHealing + 2} HP/s.`,
-      Scout: `Refill stamina now. Stamina and abilities recover ${r.recovery + 25}% faster.`,
+    const details: Record<Path, [string, string, string]> = {
+      Vanguard: [`${r.protection + 7}%`, 'less damage taken', 'Heal 30 HP now'],
+      Commander: [`${r.squadHealing + 2} HP/s`, 'for allies in your squad within 18 m', 'Recruit an ally if space allows'],
+      Scout: [`${r.recovery + 25}%`, 'faster stamina and ability recovery', 'Refill stamina now'],
     };
     g.pause(false);
     this.panel.innerHTML = `<header></header><h2 id="sectorTitle">Choose an upgrade</h2>
-      <p>Upgrades stack and last until the battle ends.</p>
-      <div>${paths.map((path, i) => `<button type="button">
-        <svg aria-hidden="true" viewBox="0 0 32 32"><path d="${insignia[path]}"/></svg>
-        <small>${path} · Rank ${r.ranks[path] + 1}</small>
-        <span>${details[path]}</span>
-        ${g.touch || g.input.padActive ? '' : '<kbd>' + (i + 1) + '</kbd>'}
-      </button>`).join('')}</div>
-      <footer></footer><button type="button" class="later">Remind me in 15s</button>`;
+      <p id="sectorDuration">Upgrades stack and last until the battle ends.</p>
+      <div class="paths">${paths.map((path, i) => {
+        const [stat, effect, bonus] = details[path];
+        return `<button class="path" type="button" data-path="${path}">
+          <span class="hero" aria-hidden="true"></span>
+          <span class="crest" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="${insignia[path]}"/></svg></span>
+          <span class="path-name">${path}</span>
+          <span class="rank">Rank ${r.ranks[path] + 1}</span>
+          <span class="effect"><strong>${stat}</strong> ${effect}</span>
+          <span class="bonus">${bonus}</span>
+          ${g.touch || g.input.padActive ? '' : '<kbd aria-hidden="true">' + (i + 1) + '</kbd>'}
+        </button>`;
+      }).join('')}</div>
+      <footer><span></span><button type="button" class="later">Remind me in 15s</button></footer>`;
     this.panel.querySelector('header')!.textContent = secured.def.name + ' secured';
-    this.panel.querySelector('footer')!.textContent = 'Next · ' + m.mode.status(m, 0);
+    this.panel.querySelector('footer span')!.textContent = m.mode.status(m, 0);
     this.buttons = [...this.panel.querySelectorAll('button')];
     this.buttons.forEach((button, i) => button.onclick = () => this.finish(paths[i]));
     this.panel.showModal();

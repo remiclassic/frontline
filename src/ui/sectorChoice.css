@@ -1,49 +1,151 @@
 #sectorChoice {
-  width:min(770px,94vw); max-height:94dvh; padding:clamp(14px,3vw,32px);
-  margin:auto; text-align:center; overflow:auto; box-sizing:border-box;
-  border:1px solid #b69a62; border-radius:12px; color:#fff2d8;
-  background:radial-gradient(ellipse at top,#273a42,#101920 78%);
-  box-shadow:inset 0 0 0 4px #121a1e,inset 0 0 0 5px #f7d48035,0 22px 80px #0009;
-  font:15px/1.4 'Segoe UI',sans-serif;
+  --gold:#ffda8e;
+  --art:clamp(150px,min(22vw,32dvh),300px);
+  width:min(1000px,96vw,141dvh);max-height:100dvh;box-sizing:border-box;
+  margin:auto;padding:18px 24px;text-align:center;overflow:auto;
+  border:0;background:transparent;color:#fff6de;
+  font:clamp(14px,1.18vw,17px)/1.35 "Segoe UI",sans-serif;
+  scrollbar-width:thin;
 }
-#sectorChoice::backdrop {background:#030b10af}
-#sectorChoice header, #sectorChoice small {
-  font:bold 12px/1.4 'Segoe UI',sans-serif; color:#f5cd89; letter-spacing:.1em; text-transform:uppercase;
+#sectorChoice::backdrop {
+  background:radial-gradient(ellipse at 50% 40%,#15273ac9,#030915eb 84%);
+  backdrop-filter:blur(5px);
 }
-#sectorChoice h2 {margin:6px 0;font:normal clamp(25px,4vw,36px)/1.1 Georgia,serif}
-#sectorChoice p {margin:0;color:#d2d9d5}
-#sectorChoice div {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}
-#sectorChoice button {
-  position:relative; display:flex; flex-direction:column; align-items:center; gap:10px;
-  border:1px solid #d3c09b66; border-radius:7px; padding:20px 12px;
-  color:inherit; font:inherit; cursor:pointer; text-transform:none; letter-spacing:normal;
-  background:linear-gradient(#38455070,#132028);
+#sectorChoice header {
+  display:flex;justify-content:center;align-items:center;gap:1em;
+  font:bold .82em/1.4 "Segoe UI",sans-serif;letter-spacing:.18em;
+  color:var(--gold);text-transform:uppercase;
 }
-#sectorChoice button:is(:hover,:focus) {
-  outline:2px solid #ffd990; outline-offset:2px; background:linear-gradient(#4f4633,#2a2821);
+#sectorChoice header::before,#sectorChoice header::after {
+  content:"";width:min(10vw,120px);height:8px;
+  background:linear-gradient(90deg,transparent,#e3bb6e) left center/100% 1px no-repeat,
+    linear-gradient(45deg,transparent 25%,#ffda8e 25% 75%,transparent 75%) right center/8px 8px no-repeat;
+  clip-path:polygon(0 40%,calc(100% - 8px) 40%,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,calc(100% - 8px) 60%,0 60%);
 }
-#sectorChoice svg {
-  width:42px; height:42px; stroke:#ffc67c; fill:none; stroke-width:1.7;
-  stroke-linejoin:round;stroke-linecap:round;
+#sectorChoice header::after {transform:scaleX(-1)}
+#sectorChoice h2 {
+  font:700 clamp(32px,min(4.25vw,7dvh),60px)/1.1 var(--royal-heading);
+  margin:.1em 0;text-shadow:0 3px 10px #0009;letter-spacing:-.03em;
 }
-#sectorChoice button:nth-child(2) svg {stroke:#a7d8ff}
-#sectorChoice button:nth-child(3) svg {stroke:#a5ebc8}
-#sectorChoice kbd {
-  position:absolute; top:8px; right:8px; border:1px solid #d3c09b66;
-  padding:0 5px; border-radius:4px; font:13px/1.5 'Segoe UI',sans-serif;
+#sectorChoice p {margin:0;color:#d3dce6}
+#sectorChoice .paths {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(14px,1.7vw,24px);margin:clamp(18px,3.7dvh,38px) 0 1.2em;
 }
-#sectorChoice footer {color:#f5cd89}
-#sectorChoice .later {margin:10px auto 0; font-size:13px; padding:7px 14px; border:0; background:none}
-@media(max-width:660px) {
-  #sectorChoice div {grid-template-columns:1fr;gap:8px;margin:14px 0}
-  #sectorChoice button {display:grid;grid-template-columns:36px 1fr;text-align:left;gap:3px 10px;padding:12px}
-  #sectorChoice svg {grid-row:span 2;width:32px;height:32px}
-  #sectorChoice .later {display:block}
+#sectorChoice .path {
+  --accent:#ffbb73;--base:#311f1b;--pos:0%;
+  position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;
+  border:1px solid color-mix(in srgb,var(--accent) 66%,#28212b);
+  border-radius:14px;overflow:hidden;padding:0 0 1.2em;
+  background:linear-gradient(var(--base) 50%,#0b1019);
+  box-shadow:0 12px 25px #0007;color:inherit;font:inherit;text-align:center;
 }
-@media(max-height:500px) {
-  #sectorChoice {font-size:13px;padding:10px}
-  #sectorChoice div {margin:10px 0;gap:8px}
-  #sectorChoice button {padding:8px;gap:4px}
-  #sectorChoice svg {width:25px;height:25px}
-  #sectorChoice .later {margin-top:0}
+#sectorChoice [data-path=Commander] {--accent:#91caff;--base:#122947;--pos:50%}
+#sectorChoice [data-path=Scout] {--accent:#84ecc1;--base:#0e322d;--pos:100%}
+#sectorChoice .hero {
+  height:var(--art);width:100%;
+  background:linear-gradient(transparent 62%,var(--base)),var(--heroes) var(--pos) 8%/300% auto no-repeat;
+}
+#sectorChoice .path::after {
+  content:"";position:absolute;inset:4px;pointer-events:none;
+  border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);border-radius:10px;
+}
+#sectorChoice .crest {
+  display:grid;place-items:center;position:relative;
+  width:3em;height:3em;margin:-1.8em 0 .28em;
+  background:var(--base);border-radius:50%;color:var(--accent);
+  border:1px solid currentColor;box-shadow:0 2px 10px #0009,inset 0 0 0 3px #ffffff12;
+}
+#sectorChoice .crest::before,#sectorChoice .crest::after {
+  content:"";position:absolute;right:100%;height:1px;width:clamp(48px,7vw,88px);
+  background:linear-gradient(90deg,transparent,currentColor);
+}
+#sectorChoice .crest::after {left:100%;transform:scaleX(-1)}
+#sectorChoice svg {width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#sectorChoice .path-name {font:bold clamp(22px,2.3vw,34px)/1.2 var(--royal-heading);letter-spacing:-.02em}
+#sectorChoice .rank,#sectorChoice kbd {
+  position:absolute;top:12px;border:1px solid #ffedc285;
+  background:#08111de0;color:#fff4d4;border-radius:5px;
+  font:bold 12px/24px "Segoe UI",sans-serif;text-transform:uppercase;
+}
+#sectorChoice .rank {left:12px;letter-spacing:.09em;padding:0 9px}
+#sectorChoice kbd {right:12px;width:26px;padding:0}
+#sectorChoice .effect {padding:.6em 1em .9em;max-width:18em;text-wrap:balance;color:#f5f6fb}
+#sectorChoice strong {font-size:1.12em;color:var(--accent);white-space:nowrap}
+#sectorChoice .bonus {
+  margin-top:auto;padding:.75em .3em 0;width:86%;border-top:1px solid #ffffff2b;
+  color:var(--accent);font-size:.91em;font-weight:600;
+}
+#sectorChoice .path:is(:focus-visible,:hover) {
+  outline:2px solid var(--gold);outline-offset:3px;border-color:#fff0ba;
+  box-shadow:0 0 28px #ffca5244,0 18px 32px #0009;transform:translateY(-4px);
+}
+#sectorChoice:has(.path:hover) .path:focus-visible:not(:hover) {outline:none;transform:none;box-shadow:0 12px 25px #0007}
+#sectorChoice .path:active {transform:scale(.985)}
+#sectorChoice footer {display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;color:#edf2fa}
+#sectorChoice footer span::before {content:"Next  ›";margin-right:.75em;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);font-size:.85em;font-weight:700}
+#sectorChoice .later {padding:.6em 1em;background:#18222dd9;border:1px solid #ffffff50;border-radius:7px;font-size:.92em;flex:none}
+#sectorChoice .later:is(:hover,:focus-visible) {background:#364452;outline:2px solid var(--gold)}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.calm) #sectorChoice .path {transition:transform .16s,box-shadow .16s}
+  body:not(.calm) #sectorChoice[open] .path {animation:reward-arrive .28s ease-out backwards}
+  #sectorChoice[open] .path:nth-child(2) {animation-delay:45ms}
+  #sectorChoice[open] .path:nth-child(3) {animation-delay:90ms}
+}
+@keyframes reward-arrive {from {opacity:0;translate:0 14px}}
+@media(max-height:590px) and (min-width:540px) {
+  #sectorChoice {width:min(96vw,860px);--art:30dvh;font-size:13px;padding:10px 14px}
+  #sectorChoice .paths {margin:14px 0 10px}
+  #sectorChoice h2 {font-size:26px}
+  #sectorChoice .path {padding-bottom:.65em}
+  #sectorChoice .path-name {font-size:22px}
+  #sectorChoice .effect {padding:.25em .6em;line-height:1.18}
+  #sectorChoice .bonus {padding-top:.38em}
+  #sectorChoice .crest {font-size:10px;margin-top:-1.6em}
+  #sectorChoice .rank,#sectorChoice kbd {top:6px;font-size:10px;line-height:19px}
+  #sectorChoice .hero {background-position:center,var(--pos) 29%}
+}
+@media(max-width:539px),(max-width:660px) and (min-height:591px) {
+  #sectorChoice {width:100%;padding:16px; font-size:14px}
+  #sectorChoice .paths {grid-template-columns:1fr;gap:12px;margin:20px 0 14px}
+  #sectorChoice .path {
+    display:grid;grid-template-columns:32% 1fr;grid-template-rows:auto auto 1fr;
+    text-align:left;align-content:center;padding:0 0 10px;min-height:124px;
+  }
+  #sectorChoice .hero {
+    position:absolute;inset:0 auto 0 0;width:32%;height:100%;overflow:hidden;
+    background:none;
+  }
+  #sectorChoice .hero::before {
+    content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);
+    height:100%;aspect-ratio:1;min-width:100%;
+    background:var(--heroes) var(--pos) 20%/300% auto no-repeat;
+  }
+  #sectorChoice .path-name,#sectorChoice .effect,#sectorChoice .bonus {grid-column:2;padding:0 10px}
+  #sectorChoice .path-name {margin-top:10px;font-size:22px}
+  #sectorChoice .effect {margin:4px 0;max-width:none}
+  #sectorChoice .bonus {width:100%;border:0;margin-top:0}
+  #sectorChoice .rank {bottom:8px;top:auto;left:8px;font-size:10px;line-height:20px}
+  #sectorChoice .crest,#sectorChoice kbd {display:none}
+  #sectorChoice footer {flex-wrap:wrap;font-size:13px}
+  #sectorChoice .later {margin-left:auto}
+}
+@media(max-width:539px) and (max-height:690px), (max-width:360px) {
+  #sectorChoice {padding:8px 12px;font-size:12px}
+  #sectorChoice h2 {font-size:25px}
+  #sectorChoice .path {min-height:100px;padding-bottom:6px}
+  #sectorChoice .path-name {font-size:19px;margin-top:6px}
+  #sectorChoice .paths {margin:14px 0 8px}
+  #sectorChoice .bonus {font-size:11px}
+  #sectorChoice footer {gap:3px;font-size:12px}
+}
+@media(min-width:540px) and (max-width:660px), (min-width:540px) and (max-height:360px) {
+  #sectorChoice {padding:6px 12px;font-size:12px;--art:min(25dvh,130px)}
+  #sectorChoice .paths {gap:10px;margin:12px 0 6px}
+  #sectorChoice .path-name {font-size:18px}
+  #sectorChoice h2 {font-size:22px}
+  #sectorChoice .rank {left:6px;padding:0 4px}
+  #sectorChoice kbd {right:6px;width:20px}
+  #sectorChoice .crest {display:none}
+  #sectorChoice .bonus {padding-top:.3em}
 }

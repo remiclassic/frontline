@@ -52,7 +52,19 @@ try {
     m.player.pos.set(a.def.x,m.terrain.heightAt(a.def.x,a.def.z),a.def.z);
   });
   await page.locator('#sectorChoice[open]').waitFor();
+  await page.evaluate(async()=>{
+    const art=new Image();
+    art.src=getComputedStyle(document.querySelector('#sectorChoice')).getPropertyValue('--heroes').split('"')[1];
+    await art.decode();
+    await Promise.all(document.querySelector('#sectorChoice').getAnimations({subtree:true}).map(a=>a.finished));
+  });
   await snap('reward');
+  for(const [width,height] of [[844,390],[390,844],[1280,720]]){
+    await page.setViewportSize({width,height});
+    const overflow=await page.locator('#sectorChoice').evaluate(el=>[el.scrollHeight-el.clientHeight,el.scrollWidth-el.clientWidth]);
+    console.log('Upgrade overflow',width,height,overflow);
+    if(width!==1280)await snap('reward-'+width);
+  }
   await page.keyboard.press('2');
   await page.waitForFunction(()=>window.__game.match.rewards.ranks.Commander===1);
   // Skip the intervening sectors to exercise the last stand and replay flow.
