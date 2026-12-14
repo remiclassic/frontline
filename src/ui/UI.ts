@@ -6,6 +6,7 @@ import { HuntHUD, huntPin } from './HuntHUD';
 import { FrontierPanel } from './FrontierPanel';
 import { FrontierLodge } from './FrontierLodge';
 import { FrontierHUD, frontierPins } from './FrontierHUD';
+import { ZombieHUD, dawnGatePin, zombieBoard, zombieReport } from './ZombieHUD';
 import { OPERATIONS, THREATS } from '../sim/FrontierRules';
 import { BEASTS } from '../core/Hunts';
 import { classKits, savedKit, saveKit, kitFor, kitSlots, stockKit } from '../core/Kits';
@@ -19,6 +20,8 @@ import { WalkingTrail, drawTrail, nextLandmark } from './Trail';
 import { MatchShop } from './MatchShop';
 import { skyfallPreset, dropSizes, checkLayout, fieldModes, fitsMode, railAvailable, selectField, suggestedSettings } from '../core/Battlefields';
 import { IronBrief, ironSizes } from './IronBrief';
+import { NightBrief } from './NightBrief';
+import { hollowMark } from './HollowMark';
 import { ironTarget } from '../sim/Modes';
 import { colossusMode } from '../config';
 import { ironPins } from './IronHUD';
@@ -163,6 +166,7 @@ const TEMPLATE = `
     <button class="mbtn primary" data-act="play">${warIcon('quick')}<span><b>Quick Play</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
       <button class="mtile" data-act="story">${warIcon('campaign')}<span><b>Story Mode</b><i data-story-label>Start · 0/16 chapters</i></span></button>
+      <button class="mtile" data-act="night-open">${hollowMark}<span><b>Zombie Survival</b><i>Hollow Night · Five waves</i></span></button>
       <button class="mtile" data-act="iron-open">${warIcon('iron')}<span><b>Iron Colossus</b><i>Titan’s Reach · Two modes</i></span></button>
       <button class="mtile" data-act="mech-battles">${warIcon('iron')}<span><b>Mech Battles</b><i>Clash & Relay Control</i></span></button>
       <button class="mtile" data-act="mech-fit">${warIcon('customize')}<span><b>Mech Foundry</b><i>Frame, colours & cockpit</i></span></button>
@@ -485,6 +489,7 @@ export class UI {
 
   private fields = new BattlefieldPicker();
   readonly iron=new IronBrief();
+  private readonly night=new NightBrief();
   readonly mech=new MechFitting();
   readonly mechBattles=new MechBattles();
   private highlights=new Highlights();
@@ -493,12 +498,14 @@ export class UI {
   readonly frontiers=new FrontierPanel();
   readonly lodge=new FrontierLodge();
   private frontierHUD?:FrontierHUD;
+  private zombieHUD?:ZombieHUD;
   readonly workshop=new WorkshopUI();
   private huntHUD?:HuntHUD;
   private packNote = '';
   private action(act: string, el: HTMLElement) {
     const g = this.game;
     if(act.startsWith('iron-'))return this.iron.act(g,act,el.dataset.v??'');
+    if(act.startsWith('night-'))return this.night.act(g,act,el.dataset.v);
     if(act==='mech-fit')return this.mech.open(g);
     if(act==='mech-battles')return this.mechBattles.open(g);
     if(act.startsWith('realm'))return this.realm.action(g,act,el.dataset.v??'');
@@ -767,6 +774,12 @@ export class UI {
       $('modal').classList.add('show');
       if(kind==='mech')this.mech.render(g,box);
       else this.mechBattles.render(g,box);
+      return;
+    }
+    if(kind==='zombies'){
+      if(g.state==='menu'&&g.camp&&!g.camp.browsing)g.camp.open('command');
+      this.night.render(g,box);
+      $('modal').classList.add('show');
       return;
     }
     if(kind==='iron'){
@@ -1150,6 +1163,9 @@ export class UI {
     this.huntHUD=undefined;
     this.frontierHUD?.dispose();
     this.frontierHUD=undefined;
+    this.zombieHUD?.dispose();
+    this.zombieHUD=undefined;
+    this.root.classList.remove('hollow');
     this.root.classList.remove('wild');
     this.root.classList.remove('hunting');
     this.command.watch.close();
@@ -1167,6 +1183,11 @@ export class UI {
     if(m.hunt)this.huntHUD=new HuntHUD();
     this.root.classList.toggle('wild',!!m.frontier);
     if(m.frontier)this.frontierHUD=new FrontierHUD();
+    this.root.classList.toggle('hollow',!!m.zombies);
+    if(m.zombies)this.zombieHUD=new ZombieHUD(m);
+    const give=$('downed').querySelector('small')!;
+    const key=this.game.touch?'GIVE UP':this.game.input.padActive?'A':keyName(this.game.settings.data.binds.Space??'Space').toUpperCase();
+    give.innerHTML='HOLD <kbd>'+esc(key)+'</kbd> TO '+(m.zombies?'END THE RUN':this.game.touch?'REDEPLOY':'GIVE UP AND REDEPLOY');
     this.m = m;
     const pt = m.player.team;
     // the interface takes on the player's faction colour for its headers
@@ -1182,7 +1203,7 @@ export class UI {
     this.solMarks.clear();
     for (const s of m.teams[pt]) { const el = document.createElement('div'); el.className = 'mk s'; el.textContent = s.name; mk.appendChild(el); this.solMarks.set(s, el); }
     for (const btn of document.querySelectorAll<HTMLElement>('[data-cmd="tactical"]')) {
-      btn.classList.toggle('hidden', !!m.mechs?.arena || m.opts.training || btn.id === 'depPlan');
+      btn.classList.toggle('hidden', !!m.mechs?.arena || !!m.zombies || m.opts.training || btn.id === 'depPlan');
       const label = btn.querySelector('span') ?? btn;
       label.textContent = 'Tactical Pause' + (m.battle.switching === 'off' ? '' : ' · Switch');
     }
@@ -1201,6 +1222,7 @@ export class UI {
     $('depMode').previousElementSibling!.textContent=m.opts.training ? 'DEPLOYMENT' : MAP.name.toUpperCase();
     $('depMode').textContent = m.opts.training ? 'TRAINING GROUND · NO TICKETS' : `${MODES[bc.mode].name.toUpperCase()} · ${bc.teamSize} V ${bc.teamSize} · ${DIFFICULTY[bc.difficulty].name.toUpperCase()} · ${bc.time.toUpperCase()}, ${weatherName(MAP,bc.weather).toUpperCase()}`;
     if(m.hunt)$('depMode').textContent='BEAST HUNT · '+BEASTS[m.hunt.id].name.toUpperCase();
+    if(m.zombies)$('depMode').textContent='HOLLOW NIGHT · ZOMBIE SURVIVAL';
     if(m.colossus){
       $('depMode').textContent=MODES[bc.mode].name.toUpperCase()+' · '+bc.teamSize+' V '+bc.teamSize+' · '+(m.colossus.unit(m.player.team)?'ESCORT':'DEFEND');
     }
@@ -1210,6 +1232,7 @@ export class UI {
 
     m.ev.on('kill', (e: { attacker: Soldier | null; target: Soldier; weapon: string; head: boolean }) => {
       const a = e.attacker, t = e.target;
+      if(t.zombie==='husk'&&!a?.isPlayer)return;
       const me = (a && a.isPlayer) || t.isPlayer;
       const el = document.createElement('div');
       el.className = 'kf' + (me ? ' me' : '');
@@ -1218,7 +1241,7 @@ export class UI {
       kf.appendChild(el);
       while (kf.children.length > 6) kf.firstChild!.remove();
       setTimeout(() => el.remove(), 6500);
-      if (a && a.isPlayer && t.team !== pt) this.scorePop(e.head ? '+125 HEADSHOT' : '+100 ENEMY DOWN');
+      if (a && a.isPlayer && t.team !== pt) this.scorePop(e.head ? '+125 HEADSHOT' : t.zombie?'+100 '+t.zombie.toUpperCase():'+100 ENEMY DOWN');
     });
     m.ev.on('radio', (e: { name: string; text: string }) => {
       const el = document.createElement('div');
@@ -1380,6 +1403,13 @@ export class UI {
 
   // ---------------------------------------------------------------- results
 
+  zombieResults(g:Game,m:Match) {
+    const el=$('results');
+    el.className='screen show hnReport '+(m.winner===m.player.team?'win':'lose');
+    el.innerHTML=zombieReport(m,g.returnsToCamp,fmtTime(m.time),esc);
+    el.querySelector<HTMLButtonElement>('[data-act=again]')?.focus({preventScroll:true});
+  }
+
   showResults(m: Match, earned: ReturnType<Career['record']> | null = null) {
     const p = m.playerSummary(), pt = p.team, el = $('results');
     const win = m.winner === pt, draw = m.winner < 0;
@@ -1411,6 +1441,7 @@ export class UI {
   }
 
   private drawScoreboard(el: HTMLElement, m: Match, limit: number) {
+    if(m.zombies)return setHTML(el,zombieBoard(m,esc));
     const pt = m.player.team;
     const table = (team: number) => {
       const rows = [...m.teams[team]].sort((a, b) => b.score - a.score).slice(0, limit);
@@ -1425,7 +1456,7 @@ export class UI {
   frame(dt: number) {
     const g = this.game, m = this.m;
     if(m&&g.state==='results'&&this.modalKind==='highlights')this.highlights.draw($('modalBox'),g.mapBase,dt);
-    if(m&&g.match===m&&!m.hunt&&!m.frontier&&!m.opts.training&&!g.bench&&!g.testing&&(g.state==='playing'||g.state==='command'||g.state==='deploy'))this.highlights.record(m);
+    if(m&&g.match===m&&!m.hunt&&!m.frontier&&!m.zombies&&!m.opts.training&&!g.bench&&!g.testing&&(g.state==='playing'||g.state==='command'||g.state==='deploy'))this.highlights.record(m);
     if (!m) return;
     this.slow -= dt;
     const slow = this.slow <= 0;
@@ -1589,7 +1620,7 @@ export class UI {
     } else if (has) {
       const camp = pc.build.open || pc.prompt.includes('[B]') || pc.prompt.includes('[U]');
       const prompt = g.touch ? touchWords(pc.prompt).replace('[DRAG] Release','[RELEASE]') :
-        camp ? fieldKeys(pc.prompt, g) : pc.prompt;
+        camp || m.zombies ? fieldKeys(pc.prompt, g) : pc.prompt;
       setText($('promptT'), prompt);
       const progress=pc.breachProgress || pc.treatProg || pc.reviveTarget?.reviveProg || 0;
       $('promptB').style.width = progress*100+'%';
@@ -1645,12 +1676,22 @@ export class UI {
     }
     // rally point and outposts
     let fi = 0;
+    let lastPin:number[]|undefined;
     const fx = (x: number, y: number, z: number, label: string, col: string, edge = false) => {
       const el = this.fxMarks[fi++];
       if (!el) return;
       const s = proj(x, y, z, edge);
       el.style.display = s ? '' : 'none';
       if (!s) return;
+      if(m.zombies&&edge){
+        // Blessings can both be behind the player, pinned to the same edge.
+        const pad=mobile?Math.min(.32*W,Math.max(120,.25*W)):94;
+        s[0]=clamp(s[0],pad,W-pad);
+        s[1]=clamp(s[1],H*.33,H*.63);
+        if(lastPin && Math.abs(lastPin[0]-s[0])<2*pad && Math.abs(lastPin[1]-s[1])<24)
+          s[1]=lastPin[1]+(lastPin[1]>H/2?-26:26);
+        lastPin=s;
+      }
       el.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`;
       el.style.color = col;
       setText(el, mobile ? label : label + ' ' + Math.round(Math.hypot(x - p.pos.x, z - p.pos.z)) + 'm');
@@ -1678,6 +1719,7 @@ export class UI {
       }
     }
     this.frontierHUD?.markers(m,fx);
+    this.zombieHUD?.markers(m,fx);
     for(const u of m.colossus?.units??[]){
       if(u.team!==p.team||m.colossus!.riding(p))continue;
       const loc=u.trip?.from??u.ladder;
@@ -1695,7 +1737,11 @@ export class UI {
     {
       const f = pc.focus, el = $('focus'), s2 = f && alive && !this.radialOpen ? proj(f.x, f.y, f.z, false) : null;
       el.classList.toggle('hidden', !s2);
-      if (s2 && f) { el.style.transform = `translate(${s2[0]}px,${s2[1]}px) translate(-50%,-50%)`; setText($('focusK'), f.key === 'E' ? fieldKeys('[E]', g).slice(1, -1) : f.key); }
+      if (s2 && f) {
+        el.style.transform = `translate(${s2[0]}px,${s2[1]}px) translate(-50%,-50%)`;
+        const remap=f.key==='E'||m.zombies&&f.key==='F';
+        setText($('focusK'),remap?fieldKeys('['+f.key+']',g).slice(1,-1):f.key);
+      }
     }
     for (; fi < this.fxMarks.length; fi++) this.fxMarks[fi].style.display = 'none';
     const ord = m.order;
@@ -1735,6 +1781,7 @@ export class UI {
     const g = this.game, p = m.player, pt = p.team, pc = g.pc!;
     this.huntHUD?.draw(m,pc.yaw);
     this.frontierHUD?.draw(m,pc.yaw,this.mapOpen);
+    this.zombieHUD?.draw(m,pc.yaw,g.touch?'Hold Revive':'Hold '+(g.input.padActive?'RB':keyName(g.settings.data.binds.KeyF??'KeyF'))+' to revive');
     const tr = m.opts.training;
     setText($('tkF'), tr || m.unlimited[pt] ? '∞' : String(Math.ceil(m.tickets[pt]))); setText($('tkE'), tr || m.unlimited[1 - pt] ? '∞' : String(Math.ceil(m.tickets[1 - pt])));
     this.modeLine(m);
@@ -1852,14 +1899,16 @@ export class UI {
     }
     // squad
     const ordName: Record<string, string> = { none: 'Free', follow: 'Follow', attack: 'Attack', defend: 'Defend', hold: 'Hold', regroup: 'Regroup' };
-    if (!g.touch || this.mapOpen) setHTML($('squad'), `<div class="hd">SQUAD ${m.squadName(p.team, p.squad).toUpperCase()} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
+    const squadTitle=m.zombies?'SURVIVORS':`SQUAD ${m.squadName(p.team, p.squad).toUpperCase()} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}`;
+    if (!g.touch || this.mapOpen) setHTML($('squad'), `<div class="hd">${squadTitle}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
       const d = Math.round(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z));
-      const st = s.state === 'alive' ? (s.ai ? AI_STATE_NAMES[s.ai.state] : 'In field')+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
+      const st = m.zombies ? (s.state==='alive' ? Math.ceil(s.hp)+' HP' : s.state==='down' ? 'Down · '+Math.ceil(s.downT)+' s' : 'Lost') :
+        s.state === 'alive' ? (s.ai ? AI_STATE_NAMES[s.ai.state] : 'In field')+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
       return `<div class="sm ${s.state === 'down' ? 'down' : s.state === 'dead' ? 'dead' : ''}">${classPortrait(s.cls)}<span class="n">${esc(s.name)}<small>${st}</small></span><span class="d">${s.state === 'dead' ? '—' : d + 'm'}</span><div class="hp"><i style="width:${s.state === 'alive' ? s.hp : 0}%"></i></div></div>`;
     }).join(''), fillPortraits);
     // incapacitated message
     if (p.state === 'down') {
-      const canSwitch = m.teams[pt].some(s => !m.control.reason(s));
+      const canSwitch = !m.zombies && m.teams[pt].some(s => !m.control.reason(s));
       $('downSwitch').classList.toggle('hidden', !canSwitch);
       if (canSwitch) {
         const key = g.settings.data.binds.Backquote;
@@ -1867,9 +1916,11 @@ export class UI {
         setText($('downSwitch'), (g.touch ? 'PAUSE' : '['+shortcut+']') + ' · SWITCH TO A LIVING ALLY');
       }
       let best: Soldier | null = null, bd = 1e9;
-      for (const s of m.teams[pt]) if (s.cls === 'medic' && s.state === 'alive' && !s.isPlayer) { const d = s.dist2(p); if (d < bd) { bd = d; best = s; } }
+      for (const s of m.teams[pt]) if ((m.zombies || s.cls === 'medic') && s.state === 'alive' && !s.isPlayer) { const d = s.dist2(p); if (d < bd) { bd = d; best = s; } }
       const responder=m.tasks.owner(p);
-      setText($('downMsg'), p.aid ? p.aid.toUpperCase()+' · '+Math.floor(p.reviveProg*100)+'%' : p.vehicle?.spec.heal ? 'ABOARD MEDICAL TRANSPORT' : p.draggedBy ? 'ASSISTED BY ' + p.draggedBy.name : p.reviver ? `${p.reviver.name.toUpperCase()} IS REVIVING YOU` : responder ? responder.name.toUpperCase()+' ON THE WAY · '+Math.round(responder.pos.distanceTo(p.pos))+' m' : best ? `NEAREST MEDIC: ${best.name.toUpperCase()} · ${Math.round(Math.sqrt(bd))}M` : 'NO MEDIC AVAILABLE');
+      const help=m.zombies ? (best?best.name.toUpperCase()+' · '+Math.round(Math.sqrt(bd))+' M · '+Math.ceil(p.downT)+' S LEFT':'SQUAD DOWN') :
+        best ? `NEAREST MEDIC: ${best.name.toUpperCase()} · ${Math.round(Math.sqrt(bd))}M` : 'NO MEDIC AVAILABLE';
+      setText($('downMsg'), p.aid ? p.aid.toUpperCase()+' · '+Math.floor(p.reviveProg*100)+'%' : p.vehicle?.spec.heal ? 'ABOARD MEDICAL TRANSPORT' : p.draggedBy ? 'ASSISTED BY ' + p.draggedBy.name : p.reviver ? `${p.reviver.name.toUpperCase()} IS REVIVING YOU` : responder ? responder.name.toUpperCase()+' ON THE WAY · '+Math.round(responder.pos.distanceTo(p.pos))+' m' : help);
     }
     // fps
     const fps = $('fps');
@@ -1877,7 +1928,7 @@ export class UI {
     if (g.settings.data.showFps) setText(fps, `${g.gr.fps.toFixed(0)} FPS  ${g.gr.frameMs.toFixed(1)} ms\n${g.gr.backend} · ${g.settings.data.quality} · ${Math.round(g.gr.dynScale * g.settings.data.renderScale * 100)}% · ${g.gr.renderSize().join('×')}`);
     if (this.scoreOpen) this.drawScoreboard($('scoreboard'), m, 99);
     if (p.state==='alive') this.trail.update(m,p.pos);
-    if (this.mapOpen) setText($('mapOrder'), 'Current order: ' + ordName[m.order.type] + (m.order.obj >= 0 && m.order.type !== 'follow' ? ' · ' + m.objectives[m.order.obj].def.name : ''));
+    if (this.mapOpen) setText($('mapOrder'), m.zombies ? m.mode.status(m,pt) : 'Current order: ' + ordName[m.order.type] + (m.order.obj >= 0 && m.order.type !== 'follow' ? ' · ' + m.objectives[m.order.obj].def.name : ''));
     if (!g.touch || (!this.mapOpen && !this.scoreOpen)) this.drawMinimap(m);
     if (tr) {
       const run = this.game.drill;
@@ -1899,7 +1950,7 @@ export class UI {
   private drawMinimap(m: Match) {
     const cv = $<HTMLCanvasElement>('minimap'), ctx = cv.getContext('2d')!, S = cv.width;
     const p = m.player, base = this.game.mapBase;
-    const range = MAP.skyfall ? 51 : p.vehicle ? 170 : 115;
+    const range = m.zombies ? 42 : MAP.skyfall ? 51 : p.vehicle ? 170 : 115;
     const k = base.width / (MAP_HALF * 2), sc = S / (range * 2);
     ctx.fillStyle = '#0e1214'; ctx.fillRect(0, 0, S, S);
     ctx.drawImage(base, (p.pos.x - range + MAP_HALF) * k, (p.pos.z - range + MAP_HALF) * k, range * 2 * k, range * 2 * k, 0, 0, S, S);
@@ -1951,7 +2002,7 @@ export class UI {
     }
     ctx.font = '700 11px Bahnschrift, "Segoe UI", sans-serif';
     const hq = HQ[pt];
-    if (Math.abs(hq.x - p.pos.x) < range && Math.abs(hq.z - p.pos.z) < range) { ctx.fillStyle = COL.friend; ctx.fillText('HQ', X(hq.x), Z(hq.z)); }
+    if (!m.zombies && Math.abs(hq.x - p.pos.x) < range && Math.abs(hq.z - p.pos.z) < range) { ctx.fillStyle = COL.friend; ctx.fillText('HQ', X(hq.x), Z(hq.z)); }
     for (const v of m.vehicles) {
       if (!v.alive || v.team !== pt || v === p.vehicle) continue;
       ctx.save(); ctx.translate(X(v.pos.x), Z(v.pos.z)); ctx.rotate(-v.yaw);
@@ -1962,7 +2013,7 @@ export class UI {
       const x = X(s.pos.x), y = Z(s.pos.z);
       if (x < 0 || y < 0 || x > S || y > S) continue;
       if (s.team !== pt) {
-        if (s.state !== 'alive' || (t - s.spottedT > 3 && t - s.lastShotT > 1.5)) continue;
+        if (s.state !== 'alive' || (t - s.spottedT > 3 && t - s.lastShotT > 1.5 && !(s.zombie&&p.dist2(s)<18*18))) continue;
         ctx.fillStyle = COL.enemy; ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.fill();
       } else {
         ctx.fillStyle = s.squad === p.squad ? COL.squad : COL.friend;
@@ -1978,6 +2029,7 @@ export class UI {
     }
     if(m.hunt)huntPin(ctx,clamp(X(m.hunt.pos.x),10,S-10),clamp(Z(m.hunt.pos.z),10,S-10),1,m.hunt.state==='fallen');
     if(m.frontier)frontierPins(ctx,m,X,Z,1,true);
+    if(m.zombies?.phase==='escape')dawnGatePin(ctx,clamp(X(m.zombies.exit.x),9,S-9),clamp(Z(m.zombies.exit.z),9,S-9),1,true);
     if(m.colossus)ironPins(ctx,m,X,Z,1,true);
     ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(-this.game.pc!.yaw);
     ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 46, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); ctx.fill();

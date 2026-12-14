@@ -24,6 +24,16 @@ First person leaves the view clear. From either perspective, hold **right mouse*
 
 Choose **Around camp** for [The Copper Acorn](play.html?tavern) and [Gilded Gains Gym](play.html?gym). Play five-card draw against Pip, Berry or a friend sharing the device, take piano requests, or settle a pie dispute with Biscuit. Across camp, Anaflow leads two eight-rep challenges. See the [tavern and gym guide](docs/warcamp/README.md#the-copper-acorn-and-gilded-gains-gym).
 
+### Hollow Night · Zombie Survival
+
+Select **Zombie Survival** beside Quick Play at the Grand War Table or open [Hollow Night](play.html?zombies). Pick Story, Normal or Nightmare. You deploy on Printer Street in Mourning Bells with your current character and three AI survivors. The separate Survival mode in Custom Battle still uses opposing armies.
+
+* **Survive five waves.** Watch the minimap and the warning arrow. Amber Runners rush the squad, violet Howlers speed up the pack if they finish their cry, and red Brutes can hit several survivors at once. Dodge out of reach when a Brute winds up.
+* **Rescue each other.** Every class can hold **F** near a downed ally. Your squad can get you back up too. Bleeding out, giving up or losing all standing survivors ends the run.
+* **Chain kills.** Every fifth kill in a streak refills your active magazine and stuns nearby zombies for two seconds. Leave at most four seconds between kills. Press **9** to spend match credits at the shop.
+* **Choose a blessing.** Between waves, the squad recovers and restocks. Walk into the blue Ward for 50 shield or the amber Flare for 40% more damage. The next break replaces your blessing.
+* **Get out.** After wave five the horde keeps coming. Follow the gold marker to the Dawn Gate and stay inside the ring for four uninterrupted seconds before it closes.
+
 ### Personal mechs
 
 Select **Mechs** at the War Table or head north of the Motor Pool. At the [Mech Foundry](docs/warcamp/mechs/yard.jpg), watch the hoist fit your chassis, then send it down the stride track. **Customize my mech** saves your frame, paint, house crest and [cockpit keepsake](docs/warcamp/mechs/cockpit.jpg) on this device.

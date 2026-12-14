@@ -61,7 +61,7 @@ export class Access {
     rs.setProperty('--hud-scale',String(d.hudScale));
     if (hud) for (const el of Array.from(hud.children) as HTMLElement[]) {
       if (el.id === 'markers' || el.id === 'hitmarker' || el.id === 'crosshair' || el.id === 'dmg' || el.id === 'vignette') continue;
-      const z = touch && (el.classList.contains('hud-top') || ['minimap','weapon','vitals','capture','prompt','vehHud','scope','supp','buildMenu','train','hint'].includes(el.id)) ? 1 : zoom;
+      const z = touch && (el.classList.contains('hud-top') || ['minimap','weapon','vitals','capture','prompt','vehHud','scope','supp','buildMenu','train','hint','hollowHud','hollowCrew'].includes(el.id)) ? 1 : zoom;
       el.style.zoom = z === 1 ? '' : String(z);
     }
     this.g.input.setBinds(d.binds);
@@ -126,7 +126,7 @@ export class Access {
   update(dt: number, m: Match | null, playing: boolean) {
     for (let i = this.caps.length - 1; i >= 0; i--) { const c = this.caps[i]; c.t -= dt; if (c.t <= 0) { c.el.remove(); this.caps.splice(i, 1); } }
     if (this.hintLife > 0) { this.hintLife -= dt; if (this.hintLife <= 0 || !playing) { this.hintLife = 0; this.hintEl.style.opacity = '0'; } }
-    if (!m || !playing || !this.g.settings.data.hints || m.frontier&&(m.time<6||m.frontier.evac)) return;
+    if (!m || !playing || !this.g.settings.data.hints || m.zombies || m.frontier&&(m.time<6||m.frontier.evac)) return;
     this.hintT -= dt;
     if (this.hintT > 0) return;
     this.hintT = 0.6;

@@ -1,0 +1,150 @@
+/* Hollow Night replaces battlefield tickets and the order strip. */
+#ui.hollow :is(.hud-top,#compass,#cmdBtn,#specBtn,#pause [data-act=class],[data-cmd=squads],#radial),
+#ui.hollow #mapOverlay .map-side > p:first-of-type,
+#ui.hollow ~ #touch :is(.t-orders,.t-m-cmd,.t-m-rally,.t-m-build,.t-m-down) { display:none!important }
+#ui.hollow #hud .mk.fx {
+  background:#07151bec; padding:4px 7px; border-bottom:1px solid currentColor;
+  border-radius:3px; letter-spacing:.04em; text-shadow:0 1px 2px #000;
+}
+#ui.hollow #hud #minimap { border-color:#a2e2b6 }
+#ui.hollow #hud #squad .hd { color:#bcffd3; font-weight:700; letter-spacing:.18em }
+#ui.hollow #hud #squad .sm { background:linear-gradient(110deg,#112325ee,#071011cf) }
+#ui.hollow #hud #squad .sm.down small { color:#ffd7b7 }
+#ui.hollow #hud #killfeed > :nth-last-child(n+4) { display:none }
+#ui.hollow #hud #toast i {
+  letter-spacing:.08em; color:#fff3d8; font-weight:600; background:#0a141bc9;
+  display:inline-block; padding:3px 8px; border-radius:3px;
+}
+#ui.hollow #hud #toast i:empty { display:none }
+#hollowHud {
+  --glow:#b7f3c7;
+  left:50%; top:12px; transform:translateX(-50%); width:min(344px,45vw);
+  font-variant-numeric:tabular-nums; text-shadow:0 1px 2px #000a;
+}
+#hollowHud.escaping { --glow:#ffcf76 }
+#hollowHud .hnPanel {
+  display:grid; grid-template-columns:48px minmax(0,1fr); align-items:center; gap:5px 12px;
+  border:1px solid #a5d6bc91; border-radius:6px 6px 15px 15px;
+  box-shadow:inset 0 1px #eaffcf29, inset 0 -2px #091016, 0 4px 12px #0005;
+  background:radial-gradient(circle at 8% 40%,#2f58485e,transparent 42%),linear-gradient(140deg,#0e2325f7,#071118ef);
+  padding:8px 17px 9px 12px;
+}
+#hollowHud .hollowMark { grid-row:span 3; width:100%; color:var(--glow); filter:drop-shadow(0 2px 2px #0008) }
+#hollowHud .hnStatus { display:flex; justify-content:space-between; align-items:baseline; gap:4px }
+#hollowHud .hnStatus b { font:700 20px/1.08 var(--royal-heading); color:var(--royal-text) }
+#hollowHud .hnStatus strong { font-size:16px; color:var(--glow) }
+#hollowHud .hnStatus .urgent { color:#ff9389 }
+#hollowHud .hnMeter { display:flex; gap:4px; transform:skewX(-18deg) }
+#hollowHud .hnMeter i,#hollowCrew i {
+  height:4px; flex:1;
+  background:linear-gradient(90deg,var(--glow) var(--fill),#a2bbaf36 var(--fill));
+}
+#hollowHud .hnMeter i.current { background:#ffcf76; box-shadow:0 0 6px #f8b46270 }
+#hollowHud .hnGuide {
+  display:flex; align-items:center; gap:6px; font-size:13px;
+  font-weight:600; color:#d9ebdf; line-height:1.2; min-height:1.2em;
+}
+#hollowHud .hnArrow {
+  background:currentColor; width:13px; height:14px; flex-shrink:0;
+  clip-path:polygon(50% 0%,98% 100%,50% 73%,2% 100%);
+}
+#hollowHud .hnGuide:is([data-tone=danger],[data-tone=brute]) { color:#ff9285 }
+#hollowHud .hnGuide:is([data-tone=runner],[data-tone=gold]) { color:#ffcf76 }
+#hollowHud .hnGuide[data-tone=howler] { color:#e9bcff }
+#hollowHud .hnEffects { display:flex; justify-content:center; gap:5px; margin-top:4px }
+#hollowHud .hnEffects span {
+  font-size:12px; padding:3px 7px; background:#071118ec; color:#ffcf76;
+  border-radius:3px; border-bottom:1px solid currentColor; font-weight:700;
+}
+#hollowHud .hnEffects .ward { color:#9aeaff }
+#hollowHud .hnEffects span:nth-child(2) { color:#b7f3c7 }
+#hollowHud .hnEffects span:last-child { color:#e9bcff; background:#291937ed }
+#hollowHud .hnEffects span:empty,#hollowCrew { display:none }
+@media (max-width:960px),(max-height:600px) {
+  #ui.hollow #hud #killfeed { display:none }
+  #ui.hollow #hud #toast { top:max(95px,23%) }
+  #ui.hollow #hud #toast b { font-size:18px }
+  #hollowHud { top:6px; width:min(305px,54vw) }
+  #hollowHud .hnPanel { grid-template-columns:36px minmax(0,1fr); padding:5px 10px; gap:3px 8px }
+  #hollowHud .hnStatus b { font-size:16px }
+  #hollowHud .hnStatus strong { font-size:14px }
+  #hollowHud .hnGuide { font-size:12px }
+}
+.touch #hollowHud {
+  top:var(--t); width:min(330px,calc(100vw - var(--map) - 11vw - 220px - var(--l) - var(--r)));
+}
+.touch #hollowHud .hnPanel { display:block; padding:4px 8px; border-radius:6px }
+.touch #hollowHud .hollowMark { display:none }
+.touch #hollowHud .hnStatus b,.touch #hollowHud .hnStatus strong { font-size:13px }
+.touch #hollowHud .hnGuide,.touch #hollowHud .hnEffects span { font-size:11px }
+.touch #hollowHud .hnEffects span { padding:2px 4px }
+.touch #hollowHud .hnMeter { margin:3px 0 }
+.touch #hollowHud .hnMeter i { height:2px }
+.touch #hollowCrew {
+  display:flex; gap:3px; top:calc(var(--t) + 48px);
+  left:calc(var(--l) + var(--map) + 5px); width:clamp(68px,11vw,108px);
+}
+.touch #hollowCrew i {
+  --glow:#b7f3c7; height:8px; border:1px solid #0a1a19; border-radius:2px;
+  color:#ffaea3; text-align:center; font:700 14px/12px var(--font);
+}
+.touch #hollowCrew :is(.dead,.down) { height:14px; background:#481719 }
+@media (max-width:710px) {
+  .touch #hollowHud { left:calc(var(--l) + var(--map) + 84px); transform:none; width:calc(100vw - var(--map) - var(--l) - var(--r) - 288px) }
+  .touch #hollowHud .hnStatus b,.touch #hollowHud .hnStatus strong { font-size:11px }
+  .touch #hollowHud .hnEffects { gap:2px; flex-wrap:wrap }
+}
+
+/* One four-person roster serves both Tab and the end of the run. */
+#ui.hollow #scoreboard.show { display:flex; align-items:center; justify-content:center }
+#ui :is(#scoreboard,#results) .hnBoard {
+  width:min(540px,92vw); color:#fff3dd; background:linear-gradient(125deg,#122628f5,#0a1319fa);
+  border-color:#a7cfb55c; border-radius:8px; text-align:left;
+}
+#ui :is(#scoreboard,#results) .hnBoard h4 { margin:0 0 8px; color:#b7f3c7 }
+#ui :is(#scoreboard,#results) .hnBoard th { letter-spacing:.08em }
+#ui :is(#scoreboard,#results) .hnBoard td { padding-block:6px; font-size:14px }
+#ui #results.hnReport {
+  --glow:#b7f3c7;
+  padding:clamp(10px,4vh,55px) 0; gap:clamp(10px,2.8vh,28px); justify-content:center;
+  background:linear-gradient(180deg,#02141677,#06171dbd 44%,#041016f7 94%),
+    radial-gradient(ellipse at center,#0c2225e9 15%,#071a1e7a 75%),url(/fields/mourning.jpg) center/cover;
+}
+#ui #results.hnReport.lose { --glow:#ff9880 }
+#ui .hnReport .hnRecap {
+  min-height:0; overflow-y:auto; width:min(580px,96vw); flex:0 1 auto;
+  text-align:center; scrollbar-width:thin; overscroll-behavior:contain;
+}
+#ui .hnReport .hnCrest { display:flex; align-items:center; justify-content:center; gap:18px; color:var(--glow) }
+#ui .hnReport .hnCrest::before,#ui .hnReport .hnCrest::after {
+  content:''; height:1px; width:22%; background:linear-gradient(90deg,transparent,currentColor)
+}
+#ui .hnReport .hnCrest::after { transform:scaleX(-1) }
+#ui .hnReport .hollowMark { width:clamp(48px,10vh,96px); filter:drop-shadow(0 3px 3px #0009) }
+#ui .hnReport .hnKicker {
+  margin:14px 0 4px; letter-spacing:.18em; font-size:13px; font-weight:700;
+  color:var(--royal-gold); text-transform:uppercase;
+}
+#ui #results.hnReport h1 { font-size:clamp(34px,7vh,76px); color:var(--glow); line-height:1.1 }
+#ui .hnReport p { margin-top:5px; font-size:16px; color:#fff2da; text-shadow:0 2px 4px black }
+#ui .hnReport .hnStats {
+  display:grid; grid-template-columns:repeat(4,1fr); margin:clamp(12px,3vh,30px) auto; width:min(540px,92vw);
+  background:linear-gradient(90deg,transparent,#050e13bd 18% 82%,transparent);
+  padding-block:10px; border-block:1px solid #f8cc794f;
+}
+#ui .hnReport .hnStats > div+div { border-left:1px solid #e6c89a55 }
+#ui .hnReport .hnStats b { display:block; font-size:clamp(18px,3.5vh,32px); color:#fff1d6 }
+#ui .hnReport .hnStats span { font-size:12px; color:#b2dcc7 }
+#ui #results.hnReport .hnBoard { margin:auto }
+#ui #results.hnReport .acts { flex:none; margin:0; justify-content:center }
+#ui #results.hnReport .btn { min-width:min(39vw,174px); font-size:15px; letter-spacing:.02em; padding:11px }
+@media (max-height:560px),(max-width:550px) {
+  #ui .hnReport .hnCrest { display:none }
+  #ui .hnReport .hnKicker { margin-top:0; font-size:11px }
+  #ui .hnReport .hnStats { padding-block:5px; margin-block:8px }
+  #ui .hnReport .hnStats span { font-size:11px }
+  #ui :is(#scoreboard,#results) .hnBoard { padding:7px }
+  #ui :is(#scoreboard,#results) .hnBoard h4 { font-size:12px; margin:0 0 4px }
+  #ui :is(#scoreboard,#results) .hnBoard td { font-size:12px; padding:3px }
+  #ui :is(#scoreboard,#results) .hnBoard th { letter-spacing:0; padding:2px }
+}

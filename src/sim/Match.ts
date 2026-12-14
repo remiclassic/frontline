@@ -3,6 +3,7 @@ import { CAMP, siteObstacle } from './BuildSites';
 import { arsenalItem } from '../core/Arsenal';
 import type { BeastId } from '../core/Hunts';
 import { BeastEncounter, huntRules } from './BeastEncounter';
+import { ZombieSurvival, zombieRules, type NightDifficulty } from './ZombieSurvival';
 import { Frontier } from './Frontier';
 import { FieldShop } from './FieldShop';
 import { Skydrop } from './Skydrop';
@@ -43,7 +44,7 @@ import { DynamicWorld, type Breakable, type Door, type Impact, type Pane, type S
 import { BattleEvents } from './Events';
 import { scaleFor, scaleVehicles, type ScalePlan } from './Scale';
 
-export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; mech?: MechLoadout; hunt?: BeastId; frontier?:FrontierOrder; bonus?:Upgrades; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
+export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; mech?: MechLoadout; hunt?: BeastId; frontier?:FrontierOrder; zombies?:NightDifficulty; bonus?:Upgrades; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
 export interface Objective {
   search?:[number,number];
   crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
@@ -125,6 +126,7 @@ export class Match {
   scenario: ScenarioRunner | null = null;
   readonly hunt: BeastEncounter | null = null;
   readonly frontier: Frontier | null = null;
+  readonly zombies: ZombieSurvival | null = null;
   /** Set only by the player's local Beast Hunt session. */
   provisions?: {armor:boolean;meal:string|null};
   /** route seed (Random Advance and Secure) */
@@ -211,20 +213,21 @@ export class Match {
     if (layer?.tickets) { this.ticketsStart = Math.max(10, Math.round(this.ticketsStart * layer.tickets)); }
     this.tickets = opts.training ? [this.ticketsStart, this.ticketsStart] : [Math.round(this.ticketsStart * bgs[0].tickets), Math.round(this.ticketsStart * bgs[1].tickets)];
     const hunt = opts.training || opts.scenario ? undefined : opts.hunt;
-    const per = opts.training || hunt ? 4 : bc.squadSize && bc.squadSize >= 2 ? Math.min(MAX_SQUAD_SIZE, bc.squadSize) : plan.squadSize;
+    const night = opts.training || opts.scenario || hunt || opts.frontier ? undefined : opts.zombies;
+    const per = opts.training || hunt || night ? 4 : bc.squadSize && bc.squadSize >= 2 ? Math.min(MAX_SQUAD_SIZE, bc.squadSize) : plan.squadSize;
     const sc = opts.training ? null : opts.scenario ?? null;
     if (sc) { this.tickets = [...sc.tickets]; this.ticketsStart = Math.max(...sc.tickets); }
     for (let team = 0; team < 2; team++) {
       // a scenario lists every squad and role; otherwise squads are cut from the battlegroup templates
       const plan2 = sc && sc.squads[team].length ? sc.squads[team].flatMap((q, k) => q.roles.map((r) => ({ sq: k, cls: r }))) : null;
-      const size = hunt ? (team === opts.playerTeam ? per : 0) : opts.training && team !== opts.playerTeam ? 8 : opts.training ? 4 : plan2 ? plan2.length : bc.teamSize;
+      const size = night && team === opts.playerTeam ? per : hunt ? (team === opts.playerTeam ? per : 0) : opts.training && team !== opts.playerTeam ? 8 : opts.training ? 4 : plan2 ? plan2.length : bc.teamSize;
       for (let i = 0; i < size; i++) {
         const sq = plan2 ? plan2[i].sq : Math.floor(i / per);
         let cls = plan2 ? plan2[i].cls : opts.training ? (['rifleman', 'medic', 'support', 'engineer'] as ClassId[])[i % per] : (bgs[team].templates[sq % 3] ?? SQUAD_TEMPLATES[sq % 3])[i % per] ?? 'rifleman';
         const isPlayer = team === opts.playerTeam && i === 0;
         if (team === opts.playerTeam && sq === 0 && plan2) { if (i === 0) cls = opts.playerClass; }
         else if (team === opts.playerTeam && sq === 0) {
-          const mates: ClassId[] = opts.training || hunt ? (opts.playerClass === 'medic' ? ['rifleman', 'support', 'engineer'] : opts.playerClass === 'support' ? ['medic', 'rifleman', 'engineer'] : ['medic', 'support', opts.playerClass === 'rifleman' ? 'engineer' : 'rifleman']) : squadAround(opts.playerClass, bgs[team].templates[0], per);
+          const mates: ClassId[] = opts.training || hunt || night ? (opts.playerClass === 'medic' ? ['rifleman', 'support', 'engineer'] : opts.playerClass === 'support' ? ['medic', 'rifleman', 'engineer'] : ['medic', 'support', opts.playerClass === 'rifleman' ? 'engineer' : 'rifleman']) : squadAround(opts.playerClass, bgs[team].templates[0], per);
           cls = isPlayer ? opts.playerClass : mates[i - 1] ?? 'rifleman';
         }
         const s = new Soldier(this.nextId++, isPlayer ? 'You' : names[ni++ % names.length], team, cls);
@@ -252,7 +255,7 @@ export class Match {
     const mode = opts.training ? 'conquest' : bc.mode;
     const frontier = hunt || opts.training || sc ? undefined : opts.frontier;
     this.shop = new FieldShop(this.player, !!hunt || !!frontier, this.ev);
-    this.mode = hunt ? huntRules : frontier ? frontierRules : RULES[mode] ?? RULES.conquest;
+    this.mode = night ? zombieRules : hunt ? huntRules : frontier ? frontierRules : RULES[mode] ?? RULES.conquest;
     let objList = this.mode.objectives(this);
     if (layer?.objectives && !opts.training && !colossusMode(mode) && !mechMode(mode)) {
       const keep = objList.filter((o) => layer.objectives!.includes(o.defIdx));
@@ -326,7 +329,9 @@ export class Match {
       this.mechs=new MechBay(this,mechMode(mode),()=>this.nextId++);
     }
     this.ai = new AISystem(this);
-    if (hunt) {
+    if (night) {
+      this.zombies = new ZombieSurvival(this, night);
+    } else if (hunt) {
       this.hunt = new BeastEncounter(this, hunt);
       this.unlimited[opts.playerTeam] = true;
     } else if (!opts.training) {
@@ -415,6 +420,10 @@ export class Match {
   }
 
   spawnPoints(team: number, preview=false): SpawnPoint[] {
+    if (this.zombies) {
+      const {x,z}=this.zombies.start;
+      return [{key:'hq',kind:'hq',x,z,ok:true,obj:-1,name:'Printer Street',note:'Hollow Night'}];
+    }
     if (this.drop) {
       const {x,z}=this.drop.base(team);
       return [{ key:'hq',kind:'hq',x,z,ok:true,obj:-1,
@@ -524,7 +533,7 @@ export class Match {
   deployPlayer(key: string) {
     const p = this.player;
     if (this.drop || this.mechs?.arena) return this.spawn(p,'hq');
-    if (this.hunt) {
+    if (this.hunt || this.zombies) {
       if (!this.spawn(p, 'hq')) return false;
       for (const s of this.squad) if (s.ai && !s.spawnCount) this.spawn(s, 'hq');
       return true;
@@ -575,7 +584,8 @@ export class Match {
     return this.spawn(p,key);
   }
 
-  spawn(s: Soldier, key: string) {
+  spawn(s: Soldier, key: string, point?: {x:number;z:number;yaw:number}) {
+    if (this.zombies) return this.spawnAt(s,key,point ?? this.zombies.opening(s));
     if(this.mechs?.arena){
       const home=HQ[s.team],slot=this.teams[s.team].indexOf(s);
       const yaw=Math.atan2(home.x,home.z);
@@ -698,7 +708,8 @@ export class Match {
     for (let i = 0; i < enemies.length; i++) {
       const s = enemies[i];
       if (s.state !== 'alive' || s.vehicle || s === shooter) continue;
-      const vx = s.pos.x - ox, vy = s.pos.y + 0.9 - oy, vz = s.pos.z - oz;
+      const y=s.bodyY;
+      const vx = s.pos.x - ox, vy = y + 0.9 - oy, vz = s.pos.z - oz;
       const proj = vx * dx + vy * dy + vz * dz;
       if (proj < -1 || proj > r.t + 1) continue;
       if (vx * vx + vy * vy + vz * vz - proj * proj > 2.2) continue;
@@ -716,11 +727,11 @@ export class Match {
       // The head follows the sight around cover. The chest follows partway
       // while hips and feet remain at the movement column.
       const cr = s.crouch, lx = s.leanX, lz = s.leanZ, drop = s.leanDrop;
-      let th = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x + lx, s.pos.y + (cr ? 1.12 : 1.66) - drop, s.pos.z + lz, 0.2);
+      let th = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x + lx, y + (cr ? 1.12 : 1.66) - drop, s.pos.z + lz, 0.2);
       let head = th < 1e29;
-      let tb = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x + lx*.6, s.pos.y + (cr ? 0.78 : 1.22) - drop*.6, s.pos.z + lz*.6, 0.36);
-      tb = Math.min(tb, raySphere(ox, oy, oz, dx, dy, dz, s.pos.x, s.pos.y + (cr ? 0.4 : 0.78), s.pos.z, 0.34));
-      if (!cr) tb = Math.min(tb, raySphere(ox, oy, oz, dx, dy, dz, s.pos.x, s.pos.y + 0.32, s.pos.z, 0.3));
+      let tb = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x + lx*.6, y + (cr ? 0.78 : 1.22) - drop*.6, s.pos.z + lz*.6, 0.36);
+      tb = Math.min(tb, raySphere(ox, oy, oz, dx, dy, dz, s.pos.x, y + (cr ? 0.4 : 0.78), s.pos.z, 0.34));
+      if (!cr) tb = Math.min(tb, raySphere(ox, oy, oz, dx, dy, dz, s.pos.x, y + 0.32, s.pos.z, 0.3));
       if (tb < th) { th = tb; head = false; }
       if (th < r.t) { r.t = th; r.type = 'soldier'; r.soldier = s; r.head = head; r.vehicle = null; }
     }
@@ -811,6 +822,7 @@ export class Match {
   }
   /** The player leaves the field for the command post: no death, no ticket, and the squad goes back under the commander. */
   withdraw(p: Soldier): string {
+    if (this.zombies) return 'Stay with your survivors';
     if (this.hunt) return 'Stay with your hunting party';
     if (this.frontier) return 'Use the tactical map to give orders while in the field';
     if (p.state === 'down') return 'You cannot take command while incapacitated';
@@ -958,7 +970,7 @@ export class Match {
   // ------------------------------------------------------------------ suppression, stamina, spotting
 
   suppressSoldier(s: Soldier, amount: number) {
-    if (amount <= 0 || s.state !== 'alive' || s.vehicle) return;
+    if (amount <= 0 || s.state !== 'alive' || s.vehicle || s.zombie) return;
     const before = s.suppress;
     s.suppress = Math.min(1, s.suppress + amount);
     s.suppressT = this.time;
@@ -1340,6 +1352,10 @@ export class Match {
   /** Apply damage. Returns true when the target went down or died. */
   damage(t: Soldier, amount: number, attacker: Soldier | null, head = false, explosive = false, weapon = '', source?: Structure): boolean {
     if (t.state !== 'alive') return false;
+    if (this.zombies) {
+      amount = this.zombies.damage(t,attacker,amount,head);
+      if (amount <= 0) return false;
+    }
     if(this.hunt&&this.provisions&&t.team===this.player.team){
       const {armor,meal}=this.provisions;
       if(t===this.player&&armor)amount*=.9;
@@ -1355,18 +1371,18 @@ export class Match {
     if(origin||explosive)t.impact(this.time,origin?.x??t.pos.x,origin?.z??t.pos.z,amount,explosive);
     this.ev.emit('hurt', { target: t, amount, attacker });
     if (t.hp > 0) {
-      if (amount >= MEDICAL.bleedMin && !this.opts.training && !t.vehicle && Math.random() < MEDICAL.bleedChance) this.startBleed(t);
+      if (amount >= MEDICAL.bleedMin && !this.opts.training && !this.zombies && !t.vehicle && Math.random() < MEDICAL.bleedChance) this.startBleed(t);
       return false;
     }
     t.hp = 0;
     if (attacker && attacker !== t && attacker.team !== t.team) {
       attacker.kills++;
       attacker.score += head ? 125 : 100;
-      if (attacker.ai && Math.random() < 0.25) this.radio(attacker.team, attacker, RADIO.kill);
+      if (attacker.ai && !this.zombies && Math.random() < 0.25) this.radio(attacker.team, attacker, RADIO.kill);
       if (attacker.ai && attacker.team === this.player.team && attacker.squad === this.player.squad && this.order.type !== 'none' && this.player.state === 'alive') this.lead(10, '');
     } else if (attacker && attacker !== t && attacker.team === t.team) attacker.score -= 100;
     this.ev.emit('kill', { attacker, target: t, weapon, head });
-    const instant = explosive || this.opts.training || (head && Math.random() < 0.55) || !!t.vehicle;
+    const instant = this.zombies ? !!t.zombie : explosive || this.opts.training || (head && Math.random() < 0.55) || !!t.vehicle;
     if (instant) this.kill(t);
     else {
       this.dropCasualty(t);
@@ -1397,7 +1413,7 @@ export class Match {
     const wave=this.battle.waves;
     const wait=wave===15 || wave===30 ? Math.ceil((this.time+4)/wave)*wave-this.time :
       (this.battle.mode==='skirmish'||this.drop)?3:RESPAWN_TIME + (t.isPlayer ? 0 : rand(0,5));
-    t.respawnT=this.mechs?.arena?4:this.opts.training?4:!this.battle.respawn?Infinity:wait;
+    t.respawnT=this.zombies?Infinity:this.mechs?.arena?4:this.opts.training?4:!this.battle.respawn?Infinity:wait;
     this.ev.emit('dead', { target: t });
   }
 
@@ -1875,6 +1891,7 @@ export class Match {
 
   /** Squad leader places a rally point: a temporary spawn for the squad. Returns '' or the reason it failed. */
   placeRally(s: Soldier): string {
+    if (this.zombies) return 'Regroup after the wave';
     if (this.hunt) return 'Hunting parties regroup at the trailhead';
     if (this.rallyCd > 0) return `Rally point ready in ${Math.ceil(this.rallyCd)}s`;
     if (!this.battle.respawn && !this.opts.training) return 'No respawns in this battle';
@@ -2852,6 +2869,10 @@ export class Match {
         }
       }
       if (s.state === 'alive') {
+        if (s.zombie) {
+          s.zombieRise=Math.max(0,s.zombieRise-dt);
+          continue;
+        }
         this.updateCondition(s, dt);
         if (s.hp < 100 && t - s.lastHurtT > 7 && !s.bleed) s.hp = Math.min(100, s.hp + 6 * dt);
         if (s.dragging && s.dragging.state !== 'down') this.dropCasualty(s);
@@ -2921,7 +2942,7 @@ export class Match {
     if (this.auraT <= 0) {
       this.auraT = 1;
       for (const s of this.soldiers) {
-        if (!s.ai || s.state !== 'alive' || s.vehicle) continue;
+        if (!s.ai || s.zombie || s.state !== 'alive' || s.vehicle) continue;
         if (this.battle.morale) {
           const together=this.teams[s.team].some(q=>q!==s && q.squad===s.squad && q.state==='alive' && q.dist2(s)<400);
           const losing=this.tickets[s.team]<this.tickets[1-s.team]*0.5;
@@ -2951,7 +2972,7 @@ export class Match {
       }
       for (const point of this.stations) {
         for(const s of this.soldiers) {
-          if (s.state!=='alive' || s.vehicle || (s.pos.x-point.x)**2+(s.pos.z-point.z)**2>25) continue;
+          if (s.zombie || s.state!=='alive' || s.vehicle || (s.pos.x-point.x)**2+(s.pos.z-point.z)**2>25) continue;
           if (point.k==='depotcrate') this.resupply(s);
           else {
             s.hp=Math.min(100,s.hp+9);

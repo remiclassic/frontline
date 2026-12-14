@@ -1,0 +1,190 @@
+import * as T from 'three/webgpu';
+import type { Game } from './Game';
+import type { Match } from './sim/Match';
+import type { Soldier } from './sim/Soldier';
+import { mulberry32 } from './core/math';
+
+const cyan=0x7befff, amber=0xffb848;
+
+/** A single translucent sky plane. The silhouette stays behind the rooftops
+ * and the glow fades with the last stars when the gate opens. */
+function harvestMoon() {
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=768;
+  const c=canvas.getContext('2d')!, random=mulberry32(114);
+  c.translate(384,384);
+  const halo=c.createRadialGradient(0,0,110,0,0,384);
+  halo.addColorStop(0,'#c0ffe1ad');halo.addColorStop(.23,'#8ce7d646');halo.addColorStop(1,'#90eaff00');
+  c.fillStyle=halo;c.fillRect(-384,-384,768,768);
+  c.save();
+  c.beginPath();c.arc(0,0,120,0,Math.PI*2);c.clip();
+  const disc=c.createLinearGradient(0,-120,0,120);
+  disc.addColorStop(0,'#ffffe4');disc.addColorStop(1,'#91c6c7');
+  c.fillStyle=disc;c.fillRect(-120,-120,240,240);
+  for(let i=0;i<75;i++) {
+    const a=random()*Math.PI*2,d=124*Math.sqrt(random());
+    c.beginPath();c.arc(d*Math.cos(a),d*Math.sin(a),2+random()**3*21,0,Math.PI*2);
+    c.fillStyle=i%3?'#62898922':'#fffadd44';c.fill();
+  }
+  c.restore();
+  for(let i=0;i<19;i++) {
+    const x=random()*280-140,y=random()*185-68;
+    c.beginPath();c.moveTo(x-120,y+6);c.lineTo(x+122,y-7);c.lineTo(x+30,y+random()*9);
+    c.fillStyle='#18284125';c.fill();
+  }
+  for(let i=0;i<9;i++) {
+    c.save();
+    c.translate(-180+i*34,65-i*10+random()*50);
+    c.rotate(random()-.54);
+    const s=.52+random()*.73;c.scale(s,s);
+    c.fillStyle='#102337';
+    c.fill(new Path2D('M-14 -5 Q-7 -6 0 1 Q7 -8 16 -5 Q6 -3 1 5 Q-3 0 -14 -5Z'));
+    c.restore();
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  return new T.Mesh(new T.PlaneGeometry(810,810),
+    new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,fog:false,toneMapped:false}));
+}
+
+/** The ring follows street level, including on pitched roads. All geometry
+ * and materials here are local to a run and are reused after each clear. */
+function beacon(radius:number,color:number,gate=false) {
+  const group=new T.Group();
+  const light=new T.MeshBasicMaterial({color,fog:false,toneMapped:false,side:T.DoubleSide});
+  const ring=new T.Mesh(new T.RingGeometry(radius-.095,radius,80),light);
+  ring.rotation.x=-Math.PI/2;
+  group.add(ring);
+  const beam=new T.Mesh(new T.CylinderGeometry(gate?.32:.08,gate?1.7:.5,gate?36:2.2,12,1,true),
+    new T.MeshBasicMaterial({color,transparent:true,opacity:.18,blending:T.AdditiveBlending,depthWrite:false}));
+  beam.position.y=gate?18:1.1;
+  group.add(beam);
+  const crest=new T.Group();
+  const shard=new T.Mesh(new T.OctahedronGeometry(gate?.42:.2),light);
+  shard.scale.y=1.7;
+  crest.add(shard);
+  const halo=new T.Mesh(new T.TorusGeometry(gate?.88:.4,.025,5,30),light);
+  crest.add(halo);
+  group.add(crest);
+  if (gate) {
+    const arc=new T.Mesh(new T.TorusGeometry(3,.12,6,48,Math.PI),
+      new T.MeshStandardMaterial({color:0xd59941,emissive:0xa35410}));
+    group.add(arc);
+    for (const x of [-3,3]) {
+      const tower=new T.Mesh(new T.OctahedronGeometry(.34),light);
+      tower.position.set(x,1,0);tower.scale.y=4;
+      group.add(tower);
+    }
+  }
+  group.visible=false;
+  return {group,show(g:Game,time:number,pos?:T.Vector3) {
+    group.visible=!!pos;
+    if (!pos) return;
+    if (!group.position.equals(pos)) {
+      group.position.copy(pos);
+      const a=ring.geometry.attributes.position;
+      for (let i=0;i<a.count;i++) {
+        const y=g.terrain.heightAt(pos.x+a.getX(i),pos.z-a.getY(i));
+        a.setZ(i,y-pos.y+.12);
+      }
+      a.needsUpdate=true;
+    }
+    const phase=g.settings.data.reducedMotion?0:time;
+    crest.position.y=(gate?3.5:1.25)+Math.sin(phase*3)*.09;
+    crest.quaternion.copy(g.gr.camera.quaternion);
+    shard.rotation.y=phase*2;
+    beam.material.opacity=.19+.04*Math.sin(phase*4);
+  }};
+}
+
+export class ZombieSession {
+  private readonly root=new T.Group();
+  private readonly moon=harvestMoon();
+  private readonly ward=beacon(1.9,cyan);
+  private readonly flare=beacon(1.9,amber);
+  private readonly gate=beacon(6,0xffdb72,true);
+  private readonly pulse=new T.Mesh(new T.TorusGeometry(1,.028,5,60),
+    new T.MeshBasicMaterial({color:0xbfffea,transparent:true,depthWrite:false}));
+  private pulseAt=-99;
+
+  constructor(private g:Game,private m:Match) {
+    const {audio,ui,access,effects}=g;
+    this.root.name='Hollow Night';
+    this.pulse.rotation.x=Math.PI/2;
+    this.pulse.visible=false;
+    this.root.add(this.ward.group,this.flare.group,this.gate.group,this.pulse,this.moon);
+    g.gr.scene.add(this.root);
+    m.ev.on('nightWave',(wave:number)=>audio.survivalSignal(wave===m.zombies!.waves?'final':'wave'));
+    m.ev.on('nightBreak',()=>audio.survivalSignal('clear'));
+    m.ev.on('nightEscape',()=>{
+      audio.survivalSignal('extract');
+      ui.toast('The Dawn Gate is open','Stay in the gold ring for 4 seconds','f');
+    });
+    m.ev.on('nightRise',(s:Soldier)=>{
+      const p=s.pos;
+      effects.debris(p.x,p.y+.25,p.z,0x709575,6);
+      effects.accent('ring',p.x,p.y+.09,p.z,.75,0x88daaa,0,1,0);
+      if (s.zombie==='brute'||s.zombie==='runner') audio.zombieCall(s.zombie,p);
+    });
+    m.ev.on('nightLunge',(s:Soldier)=>{
+      audio.zombieCall(s.zombie,s.pos);
+      if (s.ai?.target===m.player) access.caption('claws',s.name+' lunges',s.pos.x,s.pos.z);
+    });
+    m.ev.on('nightSwipe',(s:Soldier)=>{
+      const {x,y,z}=s.pos;
+      const heavy=s.zombie==='brute', reach=heavy?1.45:.9;
+      const dx=-Math.sin(s.yaw),dz=-Math.cos(s.yaw);
+      effects.accent('slash',x+dx*reach,y+1.2,z+dz*reach,heavy?1.36:.7,heavy?0xff8864:0xb3eda0,dx,0,dz);
+      if (!heavy) return;
+      audio.play('thud','sfx',1,.62,x,y,z,12,75);
+      effects.debris(x+dx*1.3,y+.25,z+dz*1.3,0xdc8056,14);
+    });
+    m.ev.on('nightWarning',(s:Soldier)=>{
+      audio.zombieCall('howler',s.pos);
+      access.caption('howler','Howler drawing breath',s.pos.x,s.pos.z);
+    });
+    m.ev.on('nightHowl',(s:Soldier)=>{
+      audio.zombieCall('scream',s.pos);
+      effects.debris(s.pos.x,s.pos.y+1.6,s.pos.z,0xd594ff,16);
+      access.caption('frenzy','Howl · the horde speeds up',s.pos.x,s.pos.z);
+    });
+    m.ev.on('nightPulse',(s:Soldier)=>{
+      audio.award();
+      this.pulseAt=m.time;
+      this.pulse.position.copy(s.pos).y+=.75;
+      ui.note('Shockwave · Nearby zombies stunned');
+    });
+    m.ev.on('wardHit',()=>audio.play('clack','sfx',.65,1.6));
+    m.ev.on('nightGift',kind=>{
+      const {x,y,z}=m.player.pos;
+      g.actionEffects.reward(x,y,z,kind==='ward'?cyan:amber,1.2,g.settings.data.reducedMotion);
+      audio.award();
+    });
+  }
+
+  update() {
+    const {g,m}=this,n=m.zombies!;
+    const eye=g.gr.camera.position;
+    this.moon.position.set(385,310,-1540).add(eye);
+    this.moon.lookAt(eye);
+    this.moon.material.opacity=.9*g.gr.look.night.value;
+    this.ward.show(g,m.time,n.gifts.find(a=>a.kind==='ward')?.pos);
+    this.flare.show(g,m.time,n.gifts.find(a=>a.kind==='flare')?.pos);
+    this.gate.show(g,m.time,n.phase==='escape'?n.exit:undefined);
+    const t=(m.time-this.pulseAt)/.52;
+    this.pulse.visible=t<1 && !g.settings.data.reducedMotion;
+    if (this.pulse.visible) {
+      this.pulse.scale.setScalar(.45+11.55*t);
+      this.pulse.material.opacity=1-t;
+    }
+  }
+  dispose() {
+    this.root.removeFromParent();
+    this.moon.material.map?.dispose();
+    const materials=new Set<T.Material>();
+    this.root.traverse(o=>{
+      if (o instanceof T.Mesh) {o.geometry.dispose();materials.add(o.material);}
+    });
+    for(const mat of materials)mat.dispose();
+  }
+}

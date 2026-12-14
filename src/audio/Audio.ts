@@ -1,4 +1,6 @@
 import { WoodlandScore, type Cue } from './WoodlandScore';
+import { movement } from './Arrangements';
+import { zombieVoice, type ZombieCall } from './ZombieCalls';
 import { buildBattleEffects } from './BattleEffects';
 import { buildFoley } from './Foley';
 import { Footsteps } from './Footsteps';
@@ -70,6 +72,9 @@ export class AudioManager {
   private engineAt=0;
   private duckUntil=0;
   private farT = 6;
+  private hollowT = 1.6;
+  private readonly snarlAt: Partial<Record<ZombieCall, number>> = {};
+  private readonly coldCalls: ZombieCall[] = ['scream', 'brute', 'howler', 'runner', 'husk'];
   private windBase = 0.16;
   night = false;
 
@@ -231,6 +236,41 @@ export class AudioManager {
   frontierCall(kind:'signal'|'final'|'tick'){
     if (kind === 'tick') this.play('token','ui',.27,1.33);
     else this.signal(kind === 'final' ? [.75, .75, 1] : [1, 1.5], .22);
+  }
+
+  private voiceKey(kind: ZombieCall) {
+    const key = 'zombie-' + kind;
+    this.buf[key] ??= zombieVoice(this.ctx!, kind);
+    return key;
+  }
+
+  zombieCall(kind: ZombieCall | null, p: {x:number, y:number, z:number}) {
+    const ctx = this.ctx;
+    if (!kind || ctx?.state !== 'running' || !this.settings.data.sfx) return;
+    const scream = kind === 'scream', brute = kind === 'brute';
+    const range = scream ? 112 : brute ? 54 : 31;
+    if (Math.hypot(p.x-this.lx,p.z-this.lz) > range) return;
+    // Pack attacks share a cooldown per voice. Preserve the rally warning
+    // even when the same howler was just heard at close range.
+    if (ctx.currentTime < (this.snarlAt[kind] ?? 0)) return;
+    this.snarlAt[kind] = ctx.currentTime + (scream ? .65 : brute ? .28 : .13);
+    this.play(this.voiceKey(kind), 'sfx', scream ? .86 : brute ? .71 : .51,
+      .91 + Math.random()*.18, p.x, p.y+1.4, p.z, scream ? 28 : 8, range);
+  }
+
+  survivalSignal(cue: 'wave' | 'final' | 'clear' | 'extract') {
+    if (this.ctx?.state !== 'running') return;
+    if (cue === 'clear' || cue === 'extract') {
+      this.signal(cue === 'clear' ? [1,1.19,1.5] : [.75,1,1.5,2], .27);
+      return;
+    }
+    // A deep bell, answered by a distant rasp. A second toll marks the finale.
+    this.play('bronze','ui',.43,.5);
+    this.play(this.voiceKey('husk'),'amb',.29,.38,undefined,undefined,undefined,18,320,.18);
+    if (cue === 'final') {
+      this.play('bronze','ui',.44,.375,undefined,undefined,undefined,18,320,.4);
+      this.play(this.voiceKey('brute'),'amb',.36,.57,undefined,undefined,undefined,18,320,.48);
+    }
   }
 
   chitter(p:{x:number,y:number,z:number},swarm:boolean,heavy:boolean,fall:boolean){
@@ -584,7 +624,8 @@ export class AudioManager {
     this.score?.update(this.settings.data.music > 0 ? cue : 'quiet');
     this.mixMusic(t);
     const camp = cue === 'camp' || cue === 'night';
-    const calm = cue !== 'quiet' && cue !== 'active' && cue !== 'crisis';
+    const hollow = movement(cue) === 'hollow';
+    const calm = !hollow && cue !== 'quiet' && cue !== 'active' && cue !== 'crisis';
     const birds = this.ambience === 'birds';
     this.campAmbience?.update(camp, this.lx, this.lz, this.lyaw, this.night, this.rainOn, camp || (birds && calm));
     if(castle&&inMatch&&t>this.bellAt){
@@ -694,6 +735,19 @@ export class AudioManager {
         if (Math.random() < 0.12) { this.tone('amb', 'sine', 620, 880, 1.2, 0.012, 0, pan); this.tone('amb', 'sine', 880, 620, 1.2, 0.012, 1.2, pan); } // far siren
         if (Math.random() < 0.15) this.play('clack', 'amb', 0.12, 0.4); // loose sheet metal
       }
+    }
+    if (hollow && inMatch) {
+      // Prepare one take per frame during the opening countdown. Keep the
+      // wind and rain, replacing the regular battle sounds on the horizon.
+      if (this.coldCalls.length) this.voiceKey(this.coldCalls.pop()!);
+      this.hollowT -= dt;
+      if (this.hollowT <= 0) {
+        this.hollowT = 6 + Math.random()*7;
+        const angle = Math.random()*Math.PI*2;
+        this.play(this.voiceKey(Math.random() < .5 ? 'howler' : 'brute'), 'amb', .27, .38 + Math.random()*.17,
+          this.lx + Math.cos(angle)*45, this.ly, this.lz + Math.sin(angle)*45, 37, 130);
+      }
+      return;
     }
     // the rest of the front: bursts of small-arms fire somewhere over the horizon
     if (inMatch) {

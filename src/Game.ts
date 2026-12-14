@@ -81,6 +81,8 @@ import { HuntSession, huntingGround, type HuntOrder } from './HuntSession';
 import { FrontierSession } from './FrontierSession';
 import { frontierBattle, type FrontierOrder } from './sim/FrontierRules';
 import { frontierBonus } from './core/FrontierSave';
+import { nightBattle, type NightDifficulty } from './sim/ZombieSurvival';
+import { ZombieSession } from './ZombieSession';
 import type { HuntTab } from './ui/HuntsUI';
 
 export type GameState = 'loading' | 'menu' | 'deploy' | 'command' | 'playing' | 'paused' | 'results' | 'editor';
@@ -273,6 +275,7 @@ export class Game {
     const skyfall=qs.has('skyfall');
     const field=qs.get('field') || (skyfall?'ravenspike':null);
     if(qs.has('story')) this.ui.openModal('story');
+    else if(qs.has('zombies')) this.ui.openModal('zombies');
     else if(qs.has('training')) this.ui.openModal('training');
     else if(this.camp&&qs.has('tavern'))this.camp.open('tavern');
     else if(this.camp&&qs.has('gym'))this.camp.open('gym');
@@ -385,7 +388,7 @@ export class Game {
   private skyVisibility = 1;
   private advanceSun(dt:number) {
     const m=this.match;
-    if(m?.frontier?.order.mode==='night')return;
+    if(m?.frontier?.order.mode==='night'||m?.zombies)return;
     if(!m || m.over || this.training || this.bench || m.scenario || !this.settings.data.dayCycle) return;
     this.hour=(this.hour+dt*24/(dayMinutes*60))%24;
     this.gr.setEnvironment(this.wxTime,this.wx,MAP.lighting,MAP.weather.precip,true,this.hour);
@@ -395,7 +398,7 @@ export class Game {
   /** Let the weather drift to a neighbouring state the map allows; sky, fog, rain and AI sight follow smoothly. */
   private driftWeather(dt: number) {
     const m = this.match;
-    if (!m || m.over || this.training || this.bench || m.scenario || !this.settings.data.dynWeather) return;
+    if (!m || m.over || this.training || this.bench || m.scenario || m.zombies || !this.settings.data.dynWeather) return;
     if ((this.wxT -= dt) > 0) return;
     this.wxT = 150 + Math.random() * 120;
     const next: Record<string, BattleConfig['weather'][]> = { clear: ['overcast'], overcast: ['clear', 'rain', 'clear'], rain: ['overcast'], fog: ['overcast'] };
@@ -822,6 +825,16 @@ export class Game {
   private beforeHunt?:Game['choice'];
   private frontierSession?:FrontierSession;
   private frontierOrder?:FrontierOrder;
+  private zombieSession?:ZombieSession;
+  private night?:NightDifficulty;
+  startZombies(difficulty:NightDifficulty) {
+    if (this.state!=='menu' && this.state!=='results' && !(this.state==='paused' && this.match?.zombies)) return;
+    this.ui.setPause(false);
+    this.beforeHunt??={...this.choice};
+    this.choice={team:0,cls:this.choice.cls,spawn:'hq'};
+    this.autoDeploy=true;
+    this.startMatch(false,false,nightBattle(),null,null,null,undefined,undefined,difficulty);
+  }
   startFrontier(order:FrontierOrder,cls=this.choice.cls){
     if(this.state!=='menu'&&this.state!=='results')return;
     this.ui.closeModal();
@@ -855,8 +868,9 @@ export class Game {
     this.autoDeploy=!!(phase.hunt||phase.frontier);
     this.startMatch(false,false,phase.battle,phase.scenario??null,null,null,phase.hunt,phase.frontier);
   }
-  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null,hunt?:HuntOrder,frontier?:FrontierOrder) {
+  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null,hunt?:HuntOrder,frontier?:FrontierOrder,night?:NightDifficulty) {
     this.leaveCamp();
+    this.night=night;
     this.frontierOrder=frontier;
     this.huntOrder=hunt;
     this.rotation=rotation;
@@ -885,7 +899,7 @@ export class Game {
         this.active.layer = l.id; swap = !!l.swap;
         // Custom Battle applies a named layer when the player picks it.
         // Keep any weather or time changes made after that selection.
-        if ((!custom || this.battle.layer==='random') && !expedition && !hunt && !frontier && !this.storyField) {
+        if ((!custom || this.battle.layer==='random') && !expedition && !hunt && !frontier && !night && !this.storyField) {
           if (l.time) this.active.time = l.time;
           if (l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
         }
@@ -903,7 +917,7 @@ export class Game {
         if(this.training && this.pendingDrill){const d=this.pendingDrill;this.pendingDrill='';this.beginDrill(drillById(d));}
         if(this.match?.mechs?.arena)this.ui.toast(MODES[this.active.mode].name,this.active.mode==='mechclash'?'Destroy '+MECH_WRECKS+' rival mechs':'Hold two relays to drain enemy power','f');
         else if(frontier)this.ui.toast('Wild Frontiers','Collect gold diamonds · Return to a green pad','f');
-        else if(!hunt&&!this.training&&!this.input.windowed&&(this.state as string)==='playing')this.ui.toast('Quick Play','Follow the objective markers. Esc pauses.','f');
+        else if(!hunt&&!night&&!this.training&&!this.input.windowed&&(this.state as string)==='playing')this.ui.toast('Quick Play','Follow the objective markers. Esc pauses.','f');
       }
     };
     // switching battlefield takes a moment: show the loading screen for one frame first
@@ -912,6 +926,8 @@ export class Game {
   }
 
   private disposeMatch() {
+    this.zombieSession?.dispose();
+    this.zombieSession=undefined;
     this.ironView?.dispose();
     this.ironView=undefined;
     this.ironHud?.dispose();
@@ -943,7 +959,7 @@ export class Game {
     this.disposeMatch();
     const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario, hunt:this.huntOrder?.id,
       mech:this.testing || this.simRng || this.expedition ? undefined : this.mech,
-      frontier:this.frontierOrder,bonus:this.frontierOrder&&!this.storyField?frontierBonus():undefined }, this.world.vehicleSpawns, this.world.dyn);
+      frontier:this.frontierOrder,zombies:this.night,bonus:this.frontierOrder&&!this.storyField?frontierBonus():undefined }, this.world.vehicleSpawns, this.world.dyn);
     if(this.expedition){
       const e=this.expedition;
       applyReinforcements(m,e);
@@ -970,6 +986,7 @@ export class Game {
     }
     if(m.hunt&&this.huntOrder)this.huntSession=new HuntSession(this,m,this.huntOrder);
     if(m.frontier)this.frontierSession=new FrontierSession(this,m);
+    if(m.zombies)this.zombieSession=new ZombieSession(this,m);
     this.dynProps?.sync();
     if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
     m.ev.on('chart',()=>{ if (!this.ui.mapOpen) this.toggleMap(); });
@@ -1042,7 +1059,7 @@ export class Game {
       ? this.views?.actor(m.player)?.rig?.muzzleWorld(o) ?? false
       : this.vm?.muzzleWorld(o) ?? false;
     this.ui.bindMatch(m);
-    if(!m.colossus&&!m.hunt&&!m.frontier&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
+    if(!m.colossus&&!m.hunt&&!m.frontier&&!m.zombies&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
     this.bindAudio(m);
     this.deathT = 0; this.endT = 0;
     m.ev.on('dead', (e: { target: Soldier }) => { if (e.target.isPlayer) {
@@ -1052,8 +1069,9 @@ export class Game {
     m.ev.on('matchEnd', () => {
       if(this.storyField&&m===this.match)this.story.settle(m);
       const won=m.winner===m.player.team;
-      this.endT=m.hunt||m.frontier?1.5:3;
-      if(m.hunt)this.ui.toast('Beast Hunt', won?'Harvest secured':'Time expired',won?'f':'e');
+      this.endT=m.hunt||m.frontier||m.zombies?1.5:3;
+      if(m.zombies)this.ui.toast(won?'Dawn breaks':'Hollow Night',m.endReason,won?'f':'e');
+      else if(m.hunt)this.ui.toast('Beast Hunt', won?'Harvest secured':'Time expired',won?'f':'e');
       else if(m.frontier)this.ui.toast(m.endReason,'Extracted value · '+m.frontier.scores[m.player.team],m.frontier.extracted?'f':'e');
       else this.ui.toast('Match over', won?'Victory':m.winner<0?'Draw':'Defeat',won?'f':'e');
       this.audio.matchEnd(won);
@@ -1061,7 +1079,7 @@ export class Game {
   }
 
   get teamLocked() {
-    return !!(this.storyField || this.huntOrder || this.frontierOrder || this.expedition || this.operation || this.match?.player.spawnCount ||
+    return !!(this.storyField || this.huntOrder || this.frontierOrder || this.night || this.expedition || this.operation || this.match?.player.spawnCount ||
       this.match?.scenario?.journey || this.scenario && loyalty.includes(this.scenario));
   }
   setTeam(t: number) {
@@ -1237,6 +1255,7 @@ export class Game {
     if(this.beforeHunt)this.choice=this.beforeHunt;
     this.beforeHunt=this.huntOrder=undefined;
     this.frontierOrder=undefined;
+    this.night=undefined;
     this.rotation=null;
     this.expedition=null;
     this.scenario=null;
@@ -1262,6 +1281,7 @@ export class Game {
   }
   restart() {
     if(this.storyField){this.quit();return}
+    if(this.night)return this.startZombies(this.night);
     if(this.frontierOrder)return this.startFrontier(this.frontierOrder);
     if(this.huntOrder)return this.startHunt(this.huntOrder.id,this.huntSession?.report?.won?undefined:this.huntOrder.commission);
     this.ui.setSpectate(false);
@@ -1291,7 +1311,7 @@ export class Game {
   enterCommand(tactical = false) {
     const m = this.match;
     if(m?.mechs?.arena)return;
-    if (!m || m.drop?.active || m.hunt || m.over || m.opts.training || this.bench || this.ui.modalOpen || this.still ||
+    if (!m || m.drop?.active || m.hunt || m.zombies || m.over || m.opts.training || this.bench || this.ui.modalOpen || this.still ||
         (this.state !== 'deploy' && this.state !== 'playing' && !(tactical && this.state === 'paused'))) return;
     if (tactical) {
       if (!m.player.spawnCount) return;
@@ -1524,6 +1544,11 @@ export class Game {
       this.wxTime='night';
       this.shiftWeather(this.wx);
     });
+    m.ev.on('nightEscape',()=>{
+      this.hour=5.8;
+      this.wxTime='morning';
+      this.shiftWeather('clear');
+    });
     m.ev.on('bleed', (s: Soldier) => { if (s.isPlayer) { a.deny(); this.ui.note(s.bandages > 0 ? 'You are bleeding: hold K to bandage' : 'You are bleeding and out of bandages: ask for a medic'); } });
     m.ev.on('bandaged', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by.isPlayer) { a.switchWeapon(); this.ui.note(e.target.isPlayer ? (e.by.isPlayer ? 'Wound dressed' : `${e.by.name} dressed your wound`) : `You dressed ${e.target.name}'s wound`); } });
     m.ev.on('bleedStop', (s: Soldier) => { if (s.isPlayer) this.ui.note('The bleeding has stopped'); });
@@ -1644,7 +1669,7 @@ export class Game {
       // overlays driven by held keys
       const canUi = inp.active && p.state === 'alive';
       const issuing=this.ironHud?.input()??false;
-      const wantRadial = canUi && !issuing && inp.down('KeyQ') && !p.vehicle;
+      const wantRadial = canUi && !m.zombies && !issuing && inp.down('KeyQ') && !p.vehicle;
       if (wantRadial && !ui.radialOpen) ui.setRadial(true);
       else if (!wantRadial && ui.radialOpen) this.radialPick(ui.setRadial(false));
       if (ui.radialOpen) ui.radialMove(inp.mouseDX, inp.mouseDY);
@@ -1738,6 +1763,7 @@ export class Game {
       if(!this.cinema)this.dynProps?.update(dt);
       if(m?.hunt)this.huntSession?.view.update(m.over?0:dt);
       if(m?.frontier)this.frontierSession?.view.update(dt);
+      if(m?.zombies)this.zombieSession?.update();
       if(m?.colossus){
         this.ironView?.update(m.over?0:dt);
         this.ironHud?.update(dt);
@@ -1826,14 +1852,15 @@ export class Game {
     if(this.settled.has(m))return;
     this.settled.add(m);
     if(this.storyField){this.quit();return}
-    if(m.frontier&&this.frontierSession){
+    if(m.zombies || m.frontier&&this.frontierSession){
       this.state='results';
       this.input.unlock();
       this.ui.setMap(false);
       this.ui.hud(false);
       this.ui.clickHint(false);
       this.ui.screen('none');
-      this.ui.frontiers.results(this,m,this.frontierSession.saved,this.frontierSession.campaign);
+      if (m.zombies) this.ui.zombieResults(this,m);
+      else this.ui.frontiers.results(this,m,this.frontierSession!.saved,this.frontierSession!.campaign);
       return;
     }
     if(m.hunt&&this.huntSession?.report){

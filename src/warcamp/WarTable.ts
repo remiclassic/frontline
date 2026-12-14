@@ -6,6 +6,7 @@ import { warIcon as icon } from '../ui/WarTableIcons';
 import { MAPS } from '../world/maps';
 import { site } from './Places';
 import { coin } from './Shop';
+import { hollowMark } from '../ui/HollowMark';
 
 type Card = [action: string, symbol: string, label: string, detail: string];
 
@@ -113,9 +114,14 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
       <p><strong>${station.host}</strong>  -  ${station.line}</p>
     </div>
     <div class="wt-board">
-      <button class="wt-quick" data-camp="play">${icon('quick')}
-        <span><b>Quick Play</b><small>${detail}</small></span>
-      </button>
+      <div class="wt-feature">
+        <button class="wt-quick" data-camp="play">${icon('quick')}
+          <span><b>Quick Play</b><small>${detail}</small></span>
+        </button>
+        <button class="wt-night" data-camp="modal:zombies">${hollowMark}
+          <span><b>Zombie Survival</b><small>Hollow Night</small></span>
+        </button>
+      </div>
       <div class="wt-grid" role="group" aria-label="${pages[page].name}">
         ${pages[page].cards.map(card).join('')}
       </div>

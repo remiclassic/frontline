@@ -691,7 +691,7 @@ export class PlayerController {
       const wasBuilding = this.build.open;
       this.build.close();
       if (wasBuilding) return;
-    } else if (this.build.open || inp.hit('KeyB')) {
+    } else if (!m.zombies && (this.build.open || inp.hit('KeyB'))) {
       this.aimOn = this.scoped = false;
       this.ads = this.treatProg = this.dismT = 0;
       this.dismantling = null;
@@ -917,8 +917,9 @@ export class PlayerController {
       downMate=null;
     }
     if (downMate) {
-      this.focus = { x: downMate.pos.x, y: downMate.pos.y + 0.9, z: downMate.pos.z, key: s.cls === 'medic' ? 'F' : '' };
-      if (s.cls === 'medic') {
+      const canRevive=s.cls==='medic'||!!m.zombies;
+      this.focus = { x: downMate.pos.x, y: downMate.pos.y + 0.9, z: downMate.pos.z, key: canRevive ? 'F' : '' };
+      if (canRevive) {
         if (!this.prompt) this.prompt = 'Hold [F] Revive ' + downMate.name + ' · [J] drag';
         this.reviveTarget = downMate;
         if (inp.active && inp.down('KeyF')) {

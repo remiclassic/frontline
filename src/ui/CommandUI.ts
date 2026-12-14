@@ -275,6 +275,10 @@ export class CommandUI {
     const m = this.m;
     if (!m || m.player.state !== 'alive') return;
     const items: MenuItem[] = [], g = this.game, ref = m.gridRef(h.x, h.z);
+    if(m.zombies) {
+      this.markItems(h,items);
+      return this.openMenu(items,e,ref);
+    }
     const two = new Set(m.squad.map((s) => s.fireteam)).size > 1;
     if (h.obj >= 0) {
       const o = m.objectives[h.obj], kind = o.owner === m.player.team ? 'defend' : 'attack';

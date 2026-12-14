@@ -13,6 +13,7 @@ import { MechView } from './MechView';
 import { MechDropView } from './MechDropView';
 import { dropAltitude, MECH_DESCENT } from '../sim/MechBay';
 import { SoldierRig, type RigInput } from './SoldierRig';
+import { ZombieView } from './ZombieView';
 import { SeatMotion } from './SeatMotion';
 import { CasualtyMotion } from './CasualtyMotion';
 import { FootShadows } from './FootShadows';
@@ -569,6 +570,7 @@ export class EntityViews {
   private airdrop?:MechDropView;
   private port?:PortView;
   private soldiers: SoldierView[] = [];
+  private undead: ZombieView[] = [];
   private crowns=new Map<number,THREE.Mesh>();
   private vehicles: VehicleView[] = [];
   private walkers = new Map<number,MechView>();
@@ -595,6 +597,12 @@ export class EntityViews {
     const look=this.lookFor(m.player.cls);
     if(m.scenario?.journey?.carrier)this.port=new PortView(this.group,m.scenario.journey);
     for (const s of m.soldiers) {
+      if(s.zombie){
+        const v=new ZombieView(s);
+        this.undead.push(v);
+        this.group.add(v.root);
+        continue;
+      }
       const v = new SoldierView(s,this.squadOutfit(s,s.cls));
       this.soldiers.push(v);
       this.group.add(v.root);
@@ -761,7 +769,7 @@ export class EntityViews {
     }
     this.soles=new FootShadows(this.soldiers.length);
     scene.add(this.soles.mesh);
-    if (EntityViews.batching) { this.batch = new ActorBatch(scene, this.group, this.soldiers.length); this.batch.adopt(this.group); }
+    if (EntityViews.batching) { this.batch = new ActorBatch(scene, this.group, m.soldiers.length); this.batch.adopt(this.group); }
   }
   /** merged drawing of all actors; ?nobatch turns it off for comparison */
   static batching = typeof location === 'undefined' || !/[?&]nobatch\b/.test(location.search);
@@ -774,6 +782,7 @@ export class EntityViews {
     this.walkers.clear();
     this.wards.clear();
     this.batch?.dispose(); this.batch = null;
+    for(const v of this.undead)v.dispose();
     for(const v of this.soldiers)if(v.rig instanceof CharacterRig)v.rig.disposeCape();
     this.soles.dispose();
     this.scene.remove(this.group);
@@ -966,6 +975,14 @@ export class EntityViews {
     this.lens.setFromProjectionMatrix(this.clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem);
     const counts=this.animationCounts;
     counts.skipped=counts.solved=counts.distant=0;
+    for(const v of this.undead){
+      this.bounds.center.copy(v.s.pos).y+=.92;
+      if(!this.lens.intersectsSphere(this.bounds)){
+        v.root.visible=false;
+        continue;
+      }
+      v.update(dt,time,m.zombies?.frenzy??0,m.zombies?.stunned(v.s));
+    }
     const flight = !film && m.drop?.active ? m.drop : undefined;
     for (let i = 0; i < this.soldiers.length; i++) {
       let v = this.soldiers[i];
@@ -979,7 +996,7 @@ export class EntityViews {
         if (v.rig instanceof CharacterRig) v.rig.disposeCape();
         this.batch?.release(v.root); this.group.remove(v.root);
         const nv = new SoldierView(s,outfit);
-        nv.s=m.soldiers[i];
+        nv.s=v.s;
         this.soldiers[i] = v = nv; this.group.add(nv.root); this.batch?.adopt(nv.root);
       } else v.cls = s.cls;
       const bike = s.vehicle?.variant === 'sidecar' ? s.vehicle : null;

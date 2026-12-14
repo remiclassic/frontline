@@ -9,6 +9,7 @@ import { SQUAD_KINDS, WARD } from '../config';
 import { cellCentre, canTake, ironTarget, TERR_CELL } from '../sim/Modes';
 import { huntPin } from './HuntHUD';
 import { frontierPins } from './FrontierHUD';
+import { dawnGatePin } from './ZombieHUD';
 import { ironPins } from './IronHUD';
 
 export const COL = { friend: '#5aa9e6', enemy: '#f0604d', neutral: '#d9d8d0', squad: '#86e07f', amber: '#f2b33d' };
@@ -349,7 +350,7 @@ export class MapView {
     }
     if (m.territory) drawTerritory(ctx, m, pt, X, Y, k * TERR_CELL, true, u);
     // HQs
-    for (let i = 0; i < 2; i++) {
+    if(!m.zombies)for (let i = 0; i < 2; i++) {
       const x = X(HQ[i].x), y = Y(HQ[i].z);
       if (!seen(x, y)) continue;
       ctx.fillStyle = 'rgba(10,14,18,0.8)'; ctx.strokeStyle = tcol(i); ctx.lineWidth = 2 * u;
@@ -551,7 +552,7 @@ export class MapView {
       const x = X(s.pos.x), y = Y(s.pos.z);
       if (!seen(x, y)) continue;
       if (s.team !== pt) {
-        if (t - s.spottedT > 4 || s.state !== 'alive') continue;
+        if (s.state !== 'alive' || (t - s.spottedT > 4 && !(s.zombie&&m.player.dist2(s)<18*18))) continue;
         ctx.fillStyle = COL.enemy;
         ctx.beginPath(); ctx.moveTo(x, y - 4 * u); ctx.lineTo(x + 4 * u, y); ctx.lineTo(x, y + 4 * u); ctx.lineTo(x - 4 * u, y); ctx.fill();
         continue;
@@ -591,6 +592,7 @@ export class MapView {
     }
     // spawn selection
     if(m.frontier)frontierPins(ctx,m,X,Y,u);
+    if(m.zombies?.phase==='escape')dawnGatePin(ctx,X(m.zombies.exit.x),Y(m.zombies.exit.z),u);
     if(reach && F.objectives) {
       const scale=labelScale;
       // Measure on this canvas, since the fallback typeface and pixel ratio

@@ -1,0 +1,356 @@
+import { Vector3 } from 'three/webgpu';
+import { DEFAULT_BATTLE, type BattleConfig } from '../config';
+import { rand } from '../core/math';
+import { MAP_HALF, WATER_Y } from '../world/Layout';
+import type { ModeRules, Verdict } from './Modes';
+import type { Match } from './Match';
+import type { Soldier, ZombieKind } from './Soldier';
+
+export type NightDifficulty = 'story' | 'normal' | 'nightmare';
+type Gift = {kind:'ward'|'flare'; pos:Vector3};
+const intensity = {
+  story:     {count:.75, damage:.68, speed:.91, respite:16, escape:60},
+  normal:    {count:1,   damage:1,   speed:1,   respite:12, escape:45},
+  nightmare: {count:1.3, damage:1.2, speed:1.1, respite:9,  escape:35},
+};
+export const infected = {
+  husk:   {name:'Husk',   hp:58,  speed:3.45, damage:14, reach:1.6,  windup:.55},
+  runner: {name:'Runner', hp:46,  speed:6.8,  damage:11, reach:1.65, windup:.38},
+  howler: {name:'Howler', hp:108, speed:4.5,  damage:16, reach:1.65, windup:.55},
+  brute:  {name:'Brute',  hp:395, speed:3.8,  damage:38, reach:2.35, windup:1},
+};
+const waveSize = [15,23,31,39,50];
+
+// Use the free battlefield layout, with neither capture points nor conventional reinforcements.
+export function nightBattle():BattleConfig {
+  return {...DEFAULT_BATTLE, map:'mourning', mode:'tdm', teamSize:28, squadSize:4, layer:'standard',
+    time:'night', weather:'fog', pace:'arcade', vehicles:false, events:false, wildlife:false, switching:'off'};
+}
+export const zombieRules:ModeRules = {
+  objectives:()=>[], canCapture:()=>false, spawnCost:()=>0,
+  tick:(m,dt)=>m.zombies!.tick(dt),
+  verdict:m=>m.zombies!.verdict(),
+  status:m=>m.zombies!.phase==='escape'?'Reach the Dawn Gate':'Hollow Night · Wave '+Math.max(1,m.zombies!.wave),
+};
+
+/** A fixed actor pool keeps the render and hit-test costs bounded throughout a run.
+ * Each rise has its own telegraphs, pursuit clock and recovery state. */
+export class ZombieSurvival {
+  readonly waves = waveSize.length;
+  wave=0;
+  cleared=0;
+  left=0;
+  phase:'ready'|'wave'|'break'|'escape'='ready';
+  timer=5;
+  readonly start:Vector3;
+  readonly exit=new Vector3();
+  readonly radius=6;
+  progress=0;
+  kills=0;
+  streak=0;
+  best=0;
+  frenzy=0;
+  shield=0;
+  flare=false;
+  gifts:Gift[]=[];
+  private lastKill=-Infinity;
+  private readonly swarm:Soldier[];
+  private readonly queue:ZombieKind[]=[];
+  private nextSpawn=0;
+  private bearing=0;
+  private pack=0;
+  private readonly rise=new Map<Soldier,{lastContact:number; howlAt:number; stun:number; speed:number}>();
+  private readonly grace=new Map<Soldier,number>();
+  private readonly tuning;
+
+  constructor(private m:Match, readonly difficulty:NightDifficulty) {
+    this.tuning=intensity[difficulty];
+    // North of the square, clear of the flagpole and the crates behind it.
+    this.start=this.ground(-86,-8);
+    this.swarm=m.teams[1-m.player.team];
+    for (const s of this.swarm) {
+      s.zombie='husk';
+      s.cls='rifleman';
+      s.respawnT=Infinity;
+    }
+    m.ev.on('revive',({target})=>this.grace.set(target,m.time+2.25));
+    m.ev.on('kill',({target,attacker})=>{
+      if (!target.zombie || !attacker || attacker.team!==m.player.team || m.over) return;
+      this.kills++;
+      if (attacker!==m.player) return;
+      this.streak=m.time-this.lastKill<=4?this.streak+1:1;
+      this.lastKill=m.time;
+      this.best=Math.max(this.streak,this.best);
+      if (this.streak%5) return;
+      const p=m.player;
+      if (p.slot.def.kind==='gun') {p.slot.ammo=p.slot.def.mag;p.reloadT=0;}
+      for (const [s,r] of this.rise) if (s.state==='alive' && p.pos.distanceToSquared(s.pos)<12**2) {
+        r.stun=m.time+2;
+        s.windup=s.howling=0;
+      }
+      m.ev.emit('nightPulse',p);
+    });
+  }
+
+  private ground(x:number,z:number) {
+    const [a,b]=this.m.nav.nearestFree(x,z);
+    return new Vector3(a,this.m.terrain.heightAt(a,b),b);
+  }
+
+  opening(s:Soldier) {
+    const i=this.m.squad.indexOf(s);
+    const p=s.isPlayer?this.start:this.m.player.pos;
+    const {x,z}=this.ground(p.x+(i===1?-2.8:i===2?2.8:0),p.z+(i===3?5:i?2:0));
+    return {x,z,yaw:0};
+  }
+
+  damage(target:Soldier,attacker:Soldier|null,amount:number,head:boolean) {
+    if (this.m.over) return 0;
+    if (target.zombie) {
+      if (!attacker?.isPlayer) return amount*(this.difficulty==='story'?.72:this.difficulty==='normal'?.51:.43);
+      return amount*(head?1.55:1)*(this.flare?1.4:1);
+    }
+    if ((this.grace.get(target)??0)>this.m.time) return 0;
+    if (target.isPlayer && this.shield>0) {
+      const blocked=Math.min(this.shield,amount);
+      this.shield-=blocked;
+      amount-=blocked;
+      this.m.ev.emit('wardHit',target);
+    }
+    return amount;
+  }
+
+  stunned(s:Soldier) { return (this.rise.get(s)?.stun??0)>this.m.time; }
+
+  /** Called by the infantry controller, which owns pathfinding and collision.
+   * Commit to a single victim during a swipe. Recheck range and walls on contact. */
+  pursue(s:Soldier,dt:number) {
+    const m=this.m,b=s.ai!,r=this.rise.get(s)!,kind=s.zombie!,spec=infected[kind];
+    s.zombieStrike=Math.max(0,s.zombieStrike-dt);
+    s.taggedFor=Math.max(0,s.taggedFor-dt);
+    if (s.zombieRise>0 || m.time<r.stun) return 0;
+    if (!s.windup && !s.howling) {
+      let closest=Infinity;
+      b.target=null;
+      for (const ally of m.squad) if (ally.state==='alive') {
+        const d=s.pos.distanceToSquared(ally.pos)*(ally.isPlayer? .84:1);
+        if (d<closest) {closest=d;b.target=ally;}
+      }
+    }
+    const victim=b.target;
+    if (!victim || victim.state!=='alive') {s.windup=s.howling=0;return 0;}
+    const p=victim.pos,d=s.pos.distanceTo(p);
+    if (s.howling) {
+      s.howling=Math.max(0,s.howling-dt);
+      if (!s.howling) {
+        this.frenzy=6;
+        m.ev.emit('nightHowl',s);
+      }
+      return 0;
+    }
+    if (s.windup) {
+      s.windup=Math.max(0,s.windup-dt);
+      if (!s.windup) {
+        s.zombieStrike=.38;
+        s.cooldown=kind==='brute'?1.55:.87;
+        for (const ally of m.squad) {
+          if (ally!==victim && kind!=='brute' || ally.state!=='alive') continue;
+          const a=ally.pos;
+          if (m.reachableSupply(s,a.x,a.y,a.z,spec.reach+.42)<Infinity)
+            m.damage(ally,Math.round(spec.damage*this.tuning.damage),s,false,false,spec.name);
+        }
+        m.ev.emit('nightSwipe',s);
+      }
+      return 0;
+    }
+    if (kind==='howler' && m.time>=r.howlAt && d<19 && this.frenzy<=0) {
+      s.howling=1.8;
+      r.howlAt=m.time+12;
+      m.ev.emit('nightWarning',s);
+      return 0;
+    }
+    if (d<spec.reach && m.canReachPatient(s,victim)) {
+      r.lastContact=m.time;
+      if (s.cooldown<=0) {s.windup=spec.windup;m.ev.emit('nightLunge',s);}
+      if (d<1.12 || s.windup) return 0;
+    }
+    if (s.zombieStrike>.18) return 0;
+    return r.speed*(this.frenzy>0?1.36:1)*(s.taggedFor>0?.45:1);
+  }
+
+  private beginWave() {
+    this.phase='wave';
+    this.gifts=[];
+    this.wave++;
+    this.pack=0;
+    this.nextSpawn=0;
+    this.bearing=this.m.player.yaw;
+    this.left=Math.round(waveSize[this.wave-1]*this.tuning.count);
+    for (let i=0;i<this.left;i++) {
+      const brute=this.wave>=3 && (i===6 || this.wave>=4 && i%18===16);
+      const howler=this.wave>=2 && i%16===3;
+      const runner=i>1 && Math.random()<.09+this.wave*.048;
+      this.queue.push(brute?'brute':howler?'howler':runner?'runner':'husk');
+    }
+    this.m.ev.emit('nightWave',this.wave);
+  }
+
+  /** Look for dry, unoccupied ground on the same street network. Test a few
+   * different approaches if a canal, building or boundary cuts the pack off. */
+  private candidate(angle:number,distance:number) {
+    const m=this.m,p=m.player.pos;
+    const q=this.ground(p.x-Math.sin(angle)*distance,p.z-Math.cos(angle)*distance);
+    if (Math.max(Math.abs(q.x),Math.abs(q.z))>MAP_HALF-5 || q.y<WATER_Y || m.nav.isBlocked(q.x,q.z) ||
+        m.col.resolveCircle(q,.54,q.y,1.8,0)) return;
+    return q;
+  }
+
+  private spawn(kind:ZombieKind) {
+    const m=this.m,p=m.player.pos;
+    const s=this.swarm.find(q=>q.state==='dead' && q.deadT>1.6);
+    if (!s) return false;
+    for (let i=0;i<16;i++) {
+      const angle=this.bearing+rand(-.32,.32)+(i<5?0:i*2.4);
+      const q=this.candidate(angle,rand(22,34));
+      if (!q || m.squad.some(a=>a.state!=='dead' && a.pos.distanceToSquared(q)<16**2) ||
+          this.swarm.some(a=>a.state==='alive' && a.pos.distanceToSquared(q)<1.3**2)) continue;
+      const path=m.nav.findPath(q.x,q.z,p.x,p.z);
+      if (!path.length || m.nav.lastPartial) continue;
+      const spec=infected[kind];
+      s.zombie=kind;
+      s.name=spec.name;
+      if (!m.spawn(s,'hq',{x:q.x,z:q.z,yaw:Math.atan2(q.x-p.x,q.z-p.z)})) continue;
+      s.hp=spec.hp;
+      s.zombieRise=.42;
+      s.howling=s.windup=s.zombieStrike=0;
+      this.rise.set(s,{lastContact:m.time,howlAt:m.time+1,stun:0,speed:spec.speed*rand(.92,1.09)*this.tuning.speed});
+      const b=s.ai!;
+      b.path=path;b.pi=0;b.destX=p.x;b.destZ=p.z;
+      m.ev.emit('nightRise',s);
+      return true;
+    }
+    return false;
+  }
+
+  private regroup() {
+    const m=this.m;
+    this.cleared=this.wave;
+    this.frenzy=this.streak=0;
+    this.lastKill=-Infinity;
+    for (const s of m.squad) {
+      if (s.state==='down') m.revive(s,s);
+      if (s.state==='dead' && !s.isPlayer) m.spawn(s,'hq');
+      s.hp=100;
+      s.stamina=1;
+      m.resupply(s);
+      for (const slot of s.slots) if (slot.def.kind==='gun') {
+        slot.reserve=slot.def.reserve;
+        slot.ammo=slot.def.mag;
+      }
+      s.reloadT=0;
+    }
+    if (this.wave===this.waves) {
+      this.phase='escape';
+      this.timer=this.tuning.escape;
+      this.nextSpawn=1;
+      this.pack=0;
+      this.chooseExit();
+      m.ev.emit('nightEscape');
+      return;
+    }
+    this.phase='break';
+    this.timer=this.tuning.respite;
+    this.flare=false;
+    this.shield=0;
+    for (const kind of ['ward','flare'] as const) {
+      for (let i=0;i<22;i++) {
+        const angle=m.player.yaw+(kind==='ward'?1:-1)*(.49+i*.22);
+        const q=this.candidate(angle,5+i*.14);
+        if (!q || q.distanceTo(m.player.pos)<3 || this.gifts.some(g=>g.pos.distanceTo(q)<4) ||
+            m.reachableSupply(m.player,q.x,q.y,q.z,10)===Infinity) continue;
+        this.gifts.push({kind,pos:q});
+        break;
+      }
+    }
+    m.ev.emit('nightBreak');
+  }
+
+  private chooseExit() {
+    const m=this.m,p=m.player.pos;
+    this.exit.copy(this.start);
+    for (let i=0;i<32;i++) {
+      const q=this.candidate(m.player.yaw+i*2.4,72-i);
+      if (!q || m.nav.vehicleBlocked(q.x,q.z)) continue;
+      const path=m.nav.findPath(p.x,p.z,q.x,q.z);
+      if (!path.length || m.nav.lastPartial) continue;
+      let x=p.x,z=p.z,len=0;
+      for (let k=0;k<path.length;k+=2) {
+        len+=Math.hypot(path[k]-x,path[k+1]-z);
+        x=path[k];z=path[k+1];
+      }
+      if (len<108) {this.exit.copy(q);return;}
+    }
+  }
+
+  tick(dt:number) {
+    const m=this.m,p=m.player;
+    if (!p.spawnCount || p.state==='dead' || !m.squad.some(s=>s.state==='alive')) return;
+    this.timer=Math.max(0,this.timer-dt);
+    this.frenzy=Math.max(0,this.frenzy-dt);
+    if (m.time-this.lastKill>4) this.streak=0;
+    if (this.phase==='ready' || this.phase==='break') {
+      for (const {pos,kind} of this.gifts) {
+        if (m.reachableSupply(p,pos.x,pos.y,pos.z,1.95)===Infinity) continue;
+        if (kind==='ward') this.shield=50;
+        else this.flare=true;
+        this.gifts=[];
+        m.ev.emit('nightGift',kind);
+        break;
+      }
+      if (this.timer>0) return;
+      this.beginWave();
+    }
+    let alive=0;
+    for (const [s,r] of this.rise) {
+      // Cull stragglers that lost the party or got stranded behind geometry.
+      // No kill credit and no forced teleport into the player's view.
+      if (s.state==='alive' && (s.dist2(p)>90**2 ||
+          m.time-r.lastContact>30 && m.time-s.lastHurtT>7)) m.kill(s);
+      if (s.state==='alive') alive++;
+    }
+    const escape=this.phase==='escape';
+    if (escape) {
+      const inside=p.state==='alive' && p.pos.distanceToSquared(this.exit)<this.radius**2;
+      this.progress=inside?Math.min(1,this.progress+dt/4):0;
+    }
+    this.nextSpawn-=dt;
+    if (this.nextSpawn<=0 && alive<(escape?18:10+this.wave*3) && (escape || this.queue.length)) {
+      if (!this.pack) {
+        if (escape || this.queue.length!==this.left || alive)
+          this.bearing+=rand(1.3,2.65)*(Math.random()<.5?-1:1);
+        this.pack=escape?5:4+this.wave;
+      }
+      const kind=escape?(Math.random()<.55?'runner':'husk'):this.queue[0];
+      if (this.spawn(kind)) {
+        alive++;
+        if (!escape) this.queue.shift();
+        const overwhelmed=m.squad.filter(s=>s.state==='alive').length<3;
+        this.nextSpawn=--this.pack ? .22 : (escape?1.6:rand(2.1,3.6))+(overwhelmed?2:0);
+      } else this.nextSpawn=.25;
+    }
+    this.left=this.queue.length+alive;
+    if (!escape && !this.left) this.regroup();
+  }
+
+  verdict():Verdict|null {
+    const m=this.m,t=m.player.team;
+    if (!m.player.spawnCount) return null;
+    if (!m.squad.some(s=>s.state==='alive')) return {winner:1-t,reason:'Squad overrun'};
+    if (m.player.state==='dead') return {winner:1-t,reason:'You fell before dawn'};
+    if (this.phase==='escape') {
+      if (this.progress>=1) return {winner:t,reason:'Escaped through the Dawn Gate'};
+      if (this.timer<=0) return {winner:1-t,reason:'The Dawn Gate closed'};
+    }
+    return null;
+  }
+}

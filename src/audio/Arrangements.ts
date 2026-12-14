@@ -1,6 +1,7 @@
 import type instruments from './orchestra.json';
 
 export type Cue = 'menu' | 'camp' | 'night' | 'atlas' | 'deploy' |
+  'hollow' | 'horde' | 'frenzy' |
   'field' | 'tension' | 'active' | 'crisis' | 'win' | 'loss' | 'draw' | 'quiet';
 export type Voice = keyof typeof instruments;
 export type Note = {voice: Voice, midi: number, beats: number, level: number};
@@ -10,10 +11,12 @@ type Play = (voice: Voice, midi: number, beats: number, level: number) => void;
 // conductor and harmony, so a change in pressure never restarts the phrase.
 export const bpm: Record<Cue, number> = {
   menu: 82, camp: 70, night: 58, atlas: 76, deploy: 102,
+  hollow: 136, horde: 136, frenzy: 136,
   field: 122, tension: 122, active: 122, crisis: 122,
   win: 88, loss: 66, draw: 74, quiet: 60,
 };
 export function movement(cue: Cue) {
+  if (cue === 'horde' || cue === 'frenzy') return 'hollow';
   return cue === 'tension' || cue === 'active' || cue === 'crisis' ? 'field' : cue;
 }
 
@@ -180,6 +183,38 @@ function battlefield(play: Play, bar: number, step: number, cue: Cue, take: numb
   if (peak || b >= 8) line((v,n,d,l) => play(v,n+12,d,l),'violin',song.melody,b,step,.121);
 }
 
+// Hollow Night. The low D persists under a falling semitone. Between waves
+// only strings and the distant pluck remain. The next wave rejoins in time.
+const vigil: Progression = ['Dm','Eb','Dm','A5','Bb','Gm','Eb','A'];
+const warning: Phrase = [[0,69,5, 6,70,2], [0,69,6], [3,65,4], [0,64,6], [],
+  [0,62,3, 3,63,4], [0,62,4, 6,60,2], [0,61,7]];
+function hollowNight(play: Play, bar: number, step: number, cue: Cue, take: number) {
+  const b = bar % 8, answer = (Math.floor(bar/8) + take) % 2;
+  const [root, mid, top] = chords[vigil[b]];
+  const rest = cue === 'hollow', rush = cue === 'frenzy';
+  if (!step) {
+    play('bass', b < 3 ? 38 : root, 8.4, rest ? .11 : .18);
+    play('cello', mid, 7.6, rest ? .085 : .13);
+    if (!b && !rest) play('gong', 48, 10, .12);
+  }
+  if (rest) {
+    if (b % 2 === 0 && step === 3) play('harp', top+12, 7, .1);
+    if (b === 6 && !step) play('violin', 75, 10, .045);
+    return;
+  }
+  const accent = step === 0 || step === (answer ? 2 : 3) || step === (answer ? 5 : 6);
+  if (accent || rush) {
+    play('spiccato', accent ? root+12 : step % 2 ? mid : top, 1.38, accent ? .195 : .105);
+    if (accent) play('frame', step ? 41 : 36, 2.6, .22);
+  }
+  if (!step || step === 1 || (rush && step === 4))
+    play('drum', step === 1 ? 39 : 33, 3.5, step === 1 ? .21 : .4);
+  if (rush && (step === 2 || step >= 6)) play('tenor', 45, 1.7, .2);
+  if (rush && !step) play('brass', root+7, 4, .125);
+  if (rush || answer) line(play, 'violin', warning, b, step, rush ? .113 : .07);
+  else if (!step && b % 2) play('viola', top, 7.5, .088);
+}
+
 const endings: Record<'win'|'loss'|'draw', {changes: Progression, melody: Phrase}> = {
   win: {changes:['Bb','C','D5','D'], melody:[[0,53,3, 3,58,4], [0,60,3, 3,55,2, 5,60,3], [0,62,7], [0,62,8]]},
   loss: {changes:['Dm','Bb','Gm','Dm'], melody:[[0,57,6], [0,53,5, 5,52,3], [0,50,5, 5,46,3], [0,45,7]]},
@@ -206,6 +241,7 @@ export function scoreStep(cue: Cue, index: number, take = 0): Note[] {
       break;
     }
     case 'camp': case 'night': camp(play,bar,step,cue === 'night',take); break;
+    case 'hollow': case 'horde': case 'frenzy': hollowNight(play,bar,step,cue,take); break;
     case 'menu': case 'atlas': case 'deploy': planning(play,bar,step,cue,take); break;
     default: battlefield(play,bar,step,cue,take);
   }

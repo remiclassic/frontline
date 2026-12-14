@@ -52,6 +52,12 @@ export class MusicDirector {
       this.tensionUntil = this.actionUntil = this.peakUntil = 0;
       return 'deploy';
     }
+    if (m.zombies) {
+      const z = m.zombies;
+      if (z.phase === 'escape') return 'frenzy';
+      if (z.phase !== 'wave') return 'hollow';
+      return z.frenzy > 0 || p.state === 'down' || (z.wave === z.waves && z.left <= 12) ? 'frenzy' : 'horde';
+    }
     if (state === 'command') return m.objectives.some(o => o.contested) ? 'active' : 'tension';
     if (p.state !== 'alive' || m.opts.training) return 'field';
 

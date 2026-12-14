@@ -1,17 +1,26 @@
 import { Vector3 } from 'three/webgpu';
 import { kitFor, kitSlots } from '../core/Kits';
 import { Gait } from './Gait';
+import { smoothstep } from '../core/math';
 import { CLASSES, WEAPONS, type ClassId, type WeaponDef, MEDICAL } from '../config';
 import type { AIBrain } from './AI';
 import type { Vehicle } from './Vehicle';
 import type { Ladder } from '../world/Dynamic';
 
 export type SoldierState = 'alive' | 'down' | 'dead';
+export type ZombieKind = 'husk' | 'runner' | 'howler' | 'brute';
 export const LEAN_REACH = .5, LEAN_DROP = .07, PRONE_REACH = .55;
 export interface Slot { def: WeaponDef; ammo: number; reserve: number; /** index into def.modes */ mode: number; }
 
 /** Pure simulation state for one combatant (player or AI). No rendering concerns. */
 export class Soldier {
+  zombie: ZombieKind | null = null;
+  zombieRise = 0;
+  /** Keep hit volumes and the visible body together during emergence. */
+  get bodyY() { return this.zombieRise>0 ? this.pos.y-1.65*smoothstep(0,.42,this.zombieRise) : this.pos.y; }
+  windup = 0;
+  zombieStrike = 0;
+  howling = 0;
   isPlayer = false;
   squad = 0;
   pos = new Vector3();

@@ -1256,6 +1256,30 @@ export class AISystem {
   private think(s: Soldier, b: AIBrain) {
     const m = this.m, t = m.time;
     if (b.passive) { b.state = AIState.Idle; return; }
+    if (s.zombie) { b.state=AIState.Move;return; }
+    if (m.zombies) {
+      // One rescuer at a time. The others keep covering the party, even when
+      // there's a clear shot down a side street or the leader is down.
+      if (this.rescue(s,b)) return;
+      if (!m.tasks.jobs.size) for (const mate of m.squad) {
+        if (mate.state!=='down' || mate.draggedBy || mate.reviver || !m.tasks.available(s,mate,t)) continue;
+        if (!mate.isPlayer && s.dist2(mate)>24**2) continue;
+        if (m.tasks.reserve(s,mate,'rescue',100,t)) {
+          b.target=null;b.seen=false;b.dragDone=true;b.reviveTarget=mate;b.state=AIState.Revive;
+          return;
+        }
+      }
+      let best:Soldier|null=null,distance=26**2;
+      for (const foe of m.enemiesOf(s.team)) {
+        const d=s.dist2(foe);
+        if (foe.state==='alive' && !foe.zombieRise && d<distance && this.los(s,foe)) { best=foe;distance=d; }
+      }
+      if (best!==b.target) b.reactT=t+rand(.13,.32);
+      b.target=best;b.seen=!!best;
+      b.state=AIState.Follow;
+      b.nadeT=Infinity;
+      return;
+    }
 
     // --- perception
     const foes = m.enemiesOf(s.team);
@@ -1606,9 +1630,10 @@ export class AISystem {
     b.wait=null;
     let speed = 0, crouch = false, face = false, fyaw = s.yaw, fpitch = 0, fire = false;
     b.mx = b.mz = 0;
+    if (s.zombie) speed=m.zombies!.pursue(s,dt);
     const tg = b.target;
     if (b.lad && this.ladder(s, b, dt)) return;
-    if (tg && b.seen && !b.lad && s.dist2(tg)<3.1) m.tag(s,tg);
+    if (!m.zombies && tg && b.seen && !b.lad && s.dist2(tg)<3.1) m.tag(s,tg);
     const perched = !!b.lad && b.ladPhase === 2 && !b.roofPatient;
     if (!b.lad && !tg && t > b.ladT && (b.state === AIState.Defend || b.state === AIState.Capture)) this.seekLadder(s, b);
 
@@ -1622,6 +1647,20 @@ export class AISystem {
         break;
 
       case AIState.Move: {
+        if (s.zombie) {
+          if (!tg) break;
+          if (speed>0) {
+            // A running survivor can change direction between A* searches.
+            if (s.dist2(tg)<7**2 && !b.journey && this.los(s,tg)) {
+              const d=Math.sqrt(s.dist2(tg))||1;
+              b.mx=(tg.pos.x-s.pos.x)/d;b.mz=(tg.pos.z-s.pos.z)/d;
+            } else this.steer(s,b,tg.pos.x,tg.pos.z,.45,tg.pos.y);
+          }
+          if (!speed || s.dist2(tg)<3**2) {
+            face=true;fyaw=yawTo(tg.pos.x-s.pos.x,tg.pos.z-s.pos.z);
+          }
+          break;
+        }
         const service=m.tasks.jobs.get(s);
         if(service?.duty==='engineering'){
           const v=service.target as Vehicle,near=m.canBoard(s,v);
@@ -1765,6 +1804,7 @@ export class AISystem {
             if (s.cls === 'support') m.dropAmmoBox(s, s.pos.x + rand(-0.8, 0.8), s.pos.z + rand(-0.8, 0.8));
           }
         }
+        if (m.zombies && tg?.state==='alive') {face=true;fire=true;}
         break;
       }
 
@@ -1900,7 +1940,7 @@ export class AISystem {
     if (s.suppress > 0.6 && speed > 0 && b.state !== AIState.Retreat) { crouch = true; }
     if (s.winded && speed > 5.2) speed = 5.2;
     // hurt soldiers move slower; a soldier dressing a wound kneels to do it
-    if (s.injured && speed > 4.4) speed = 4.4;
+    if (!s.zombie && s.injured && speed > 4.4) speed = 4.4;
     if (s.treatT > 0.01 && s.bleed > 0 && s.bandages > 0 && !(tg && b.seen)) { crouch = true; speed = Math.min(speed, 1.5); }
     if(b.journey && !b.journey.stops[b.journey.index]?.outdoor) speed=Math.min(speed,3.8);
     const sp = speed * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (crouch ? 0.55 : 1);
@@ -1947,7 +1987,7 @@ export class AISystem {
 
     // --- facing + fire
     if (m.frontier?.wild.assist(s,dt)) { s.sprinting=false;return; }
-    if (tg && face && b.seen && (b.state === AIState.Attack || b.state === AIState.SeekCover || b.state === AIState.Retreat)) {
+    if (tg && face && b.seen && (b.state === AIState.Attack || b.state === AIState.SeekCover || b.state === AIState.Retreat || m.zombies && b.state===AIState.Follow)) {
       const ty = tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + (tg.prone ? 0.25 : tg.crouch ? 0.75 : 1.15) - tg.leanDrop*.6;
       const dx = tg.pos.x + tg.leanX*.6 - s.pos.x, dz = tg.pos.z + tg.leanZ*.6 - s.pos.z, dy = ty - (s.pos.y + s.eye);
       const d = Math.hypot(dx, dz) || 1;

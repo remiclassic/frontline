@@ -1,0 +1,97 @@
+#modal:has([data-page=zombies]) {background:#030d12c7}
+#modalBox[data-page=zombies] {
+  --mint:#a2e6c5;
+  --bone:#fff5df;
+  display:block;
+  color:var(--bone);
+  padding:0;
+  width:min(910px,95vw);
+  max-height:94dvh;
+  overflow-y:auto;
+  background:linear-gradient(120deg,#15282b,#111820 75%);
+  border:1px solid #799787;
+  border-radius:14px;
+  box-shadow:0 20px 70px #000a;
+}
+.hnBrief {
+  --inset:clamp(18px,3vw,36px);
+  text-align:left;
+  font:400 clamp(14px,1.15vw,16px)/1.42 var(--font);
+  header {
+    position:relative;
+    isolation:isolate;
+    padding:var(--inset);
+    background:linear-gradient(90deg,#07141bd9 0%,#07141b78 38%,transparent 63%),
+               linear-gradient(0deg,#111f24,transparent 24%),url(/warcamp/hollow-night.svg) center 51% / cover;
+    min-height:clamp(260px,37vh,340px);
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    flex-direction:column;
+    text-shadow:0 2px 8px #020708;
+  }
+  .hnKicker {display:flex;align-items:center;gap:10px;font-size:.76em;letter-spacing:.24em;font-weight:750;text-transform:uppercase;color:var(--mint)}
+  .hollowMark {width:3em;height:3em}
+  header h2 {
+    display:block;
+    font:700 clamp(46px,6.2vw,79px)/1 var(--royal-heading);
+    text-transform:none;
+    letter-spacing:-.045em;
+    color:var(--bone);
+    margin:12px 0;
+  }
+  header p {max-width:min(48%,360px);font-size:1.08em;margin:0;color:#e8f4e8}
+  header button {position:absolute;top:14px;right:14px;border:1px solid #a5c6bb80;border-radius:50%;background:#0a1a22c9;width:40px;height:40px;font:26px/1 var(--font);color:white;padding:0}
+  .hnTactics,.hnLevels {display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:0 var(--inset)}
+  .hnTactics {padding-block:19px 22px}
+  .hnTactics > div+div {border-left:1px solid #94bda53f;padding-left:18px}
+  .hnTactics b {display:block;color:var(--mint);font:700 1.21em/1.3 var(--royal-heading);margin-bottom:5px}
+  .hnTactics span {display:block;font-size:.89em;color:#e2e4de}
+  .hnLevels button {
+    text-align:left;display:block;border:1px solid #79978770;border-radius:7px;
+    background:#07121980;padding:.84em 1em;color:var(--bone);font:inherit;
+  }
+  .hnLevels b {font-weight:700;font-size:1.04em}
+  .hnLevels i {float:right;letter-spacing:.18em;font-size:.72em;color:#98b5ae;font-style:normal;line-height:2}
+  small {display:block;font:.84em/1.4 var(--font);margin-top:3px;color:#b4c4c3}
+  .hnLevels [aria-pressed=true] {background:#2251488a;border-color:var(--mint);box-shadow:inset 0 0 14px #8cfabe12}
+  [aria-pressed=true] :is(i,b) {color:var(--mint)}
+  footer {margin-top:22px;display:flex;gap:14px;align-items:center;padding:17px var(--inset);border-top:1px solid #94bda53f;background:#08121794}
+  footer .portrait-frame {height:46px;width:46px;flex:none;border:1px solid #bd975c;border-radius:50%;overflow:hidden}
+  footer button {margin-left:auto;background:linear-gradient(#b9f0d0,#80cca9);border:1px solid #d9ffe3;border-radius:7px;padding:.8em 1.45em;color:#0b2823;font:750 1.1em/1.2 var(--font);text-shadow:none}
+  footer button span {margin-left:1.4em}
+  button:hover {filter:brightness(1.22)}
+  button:focus-visible {outline:2px solid var(--bone);outline-offset:3px}
+}
+@media(max-width:680px),(max-height:560px) {
+  .hnBrief {
+    --inset:16px;
+    font-size:13px;
+    header {min-height:0;padding:14px var(--inset)}
+    header h2 {font-size:38px;margin:5px 0}
+    header p {max-width:56%;font-size:1em}
+    .hollowMark {width:2.2em;height:2.2em}
+    .hnTactics,.hnLevels {gap:7px}
+    .hnTactics {padding-block:10px}
+    .hnTactics > div+div {padding-left:8px}
+    .hnLevels button {padding:.5em}
+    .hnLevels i {display:none}
+    footer {padding-block:9px;margin-top:10px;gap:9px}
+    footer button {padding:.8em 1.2em}
+    footer .portrait-frame {width:34px;height:34px}
+  }
+}
+@media(max-width:540px) {
+  .hnBrief {
+    header {background-position:62% center}
+    header p {max-width:85%;text-shadow:0 1px 4px #000,0 0 12px black}
+    .hnTactics {display:block}
+    .hnTactics > div+div {padding:6px 0 0;border:0}
+    .hnTactics :is(span,b) {display:inline;font-size:1em}
+    .hnTactics b {margin-right:6px}
+    .hnLevels button {text-align:center}
+    .hnLevels small {font-size:.79em}
+    footer button {flex:none;padding:.8em}
+    footer button span, footer .portrait-frame {display:none}
+  }
+}
