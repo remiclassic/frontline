@@ -7,6 +7,7 @@ import { armorFor } from '../core/Economy';
 import { classKits, kitFor, savedKit, saveKit, stockKit } from '../core/Kits';
 import { arsenal, arsenalItem, families } from '../core/Arsenal';
 import { ArsenalPicker } from '../ui/ArsenalPicker';
+import { AbilityPicker } from '../ui/AbilityPicker';
 import { movementFor } from '../sim/CreatureMovement';
 import { classPortrait } from '../ui/Portraits';
 import { warIcon } from '../ui/WarTableIcons';
@@ -48,6 +49,7 @@ export class Fitting {
   private tint='';
   private sheet='kits';
   private rack=new ArsenalPicker();
+  private abilities=new AbilityPicker();
   private shop=new Shop();
   private finishPreview='';
   private note='';
@@ -136,8 +138,14 @@ export class Fitting {
   }
   private armory() {
     const selected=kitFor(this.cls,this.kit), equipped=savedKit(this.cls);
-    const tabs=`<div class="wc-fitrow">${option('rack','Arsenal · '+arsenal.length,this.sheet==='rack')}${option('kits',hero(this.cls).name+' · Kits',this.sheet==='kits')}${option('finish','Finishes',this.sheet==='finish')}</div>`;
+    const tabs=`<div class="wc-fitrow wc-armory-tabs">
+      ${option('rack','Arsenal<span class="ap-extra"> · '+arsenal.length+'</span>',this.sheet==='rack')}
+      ${option('kits','<span class="ap-extra">'+hero(this.cls).name+' · </span>Kits',this.sheet==='kits')}
+      ${option('abilities','Abilities',this.sheet==='abilities')}
+      ${option('finish','Finishes',this.sheet==='finish')}
+    </div>`;
     if(this.sheet==='rack')return tabs+this.rack.render(equipped,true);
+    if(this.sheet==='abilities')return tabs+this.abilities.render(this.cls,true,this.game.settings?.data.binds);
     if(this.sheet==='finish')return tabs+this.paints(arsenalItem(this.finishPreview)?.family==='melee'?['camo']:finishes);
     const choices=classKits(this.cls).map(k=>stockKit(this.cls,k.id,equipped));
     if(!choices.some(k=>k.id===equipped.id))choices.unshift(equipped);
@@ -211,7 +219,10 @@ export class Fitting {
       body=this.wardrobe(this.slot as Garment)+note+button('shop','Armour Shop',dressed?'Manage the armour worn over this outfit':'Preview the royal collections')+
         `<div class="wc-tailor-links">${button('barracks','Barracks')}${button('armory','Armory')}${button('hunts:forge','Blacksmith','','custom')}${button('works:craft','Crafting')}</div>`;
     }
-    if(page==='armory') {
+    if(page==='armory'&&this.sheet==='abilities'){
+      Object.assign(look,hunterLook(look,undefined,this.game.career.data.regalia?.equipped,this.cls));
+      body=this.armory();
+    }else if(page==='armory') {
       const kit=kitFor(this.cls,this.kit);
       exhibit.item=this.sheet==='rack'?this.rack.selected.id:this.sheet==='finish'?this.finishPreview:kit.slots[this.index];
       if (this.sheet==='finish') look[this.slot]=this.tint;
@@ -220,7 +231,7 @@ export class Fitting {
         this.sheet==='finish'?cosmetic(this.slot,this.tint).name:kit.title;
       body=this.armory();
     }
-    if(page==='armory'&&this.sheet!=='rack'){
+    if(page==='armory'&&this.sheet!=='rack'&&this.sheet!=='abilities'){
       const hunt=loadHunter(),equipped=armorFor(hunt,this.cls)?null:hunt.equipped;
       const detail=equipped?BEASTS[equipped].set+' equipped':'Craft from harvested materials';
       body=button('hunts:forge','Blacksmith',detail,'custom')+body;
@@ -255,6 +266,9 @@ export class Fitting {
       if(id==='prev'||id==='next') {
         this.cls=CLASS_IDS[(CLASS_IDS.indexOf(this.cls)+(id==='prev'?-1:1)+CLASS_IDS.length)%CLASS_IDS.length];
       } else this.shop.act(arg.slice(5),g.career);
+    } else if(action==='abilities'&&this.page==='armory'){
+      this.sheet='abilities';
+      this.abilities.act(arg.slice('abilities-'.length),this.cls);
     } else if(action==='rack'){
       const active=savedKit(this.cls);
       if(id)this.rack.act(arg.slice(5),this.cls,active);

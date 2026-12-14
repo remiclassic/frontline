@@ -11,6 +11,7 @@ import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import { MechView } from './MechView';
 import { MechDropView } from './MechDropView';
+import { PowerView } from './PowerView';
 import { dropAltitude, MECH_DESCENT } from '../sim/MechBay';
 import { SoldierRig, type RigInput } from './SoldierRig';
 import { ZombieView } from './ZombieView';
@@ -568,6 +569,7 @@ export class EntityViews {
   particleScale = 1;
   reducedMotion = false;
   private airdrop?:MechDropView;
+  private powers?:PowerView;
   private port?:PortView;
   private soldiers: SoldierView[] = [];
   private undead: ZombieView[] = [];
@@ -778,6 +780,7 @@ export class EntityViews {
   dispose() {
     this.ghost?.dispose();
     this.airdrop?.dispose();
+    this.powers?.dispose();
     for(const mech of this.walkers.values())mech.dispose();
     this.walkers.clear();
     this.wards.clear();
@@ -885,6 +888,8 @@ export class EntityViews {
 
   update(dt: number, cam: THREE.Camera, film?:import('../core/BattleFilm').FilmPose, seek=false) {
     const m = this.m;
+    if (!this.powers && !film && PowerView.inUse(m)) this.powers=new PowerView(this.scene);
+    this.powers?.update(m,cam,this.particleScale,this.reducedMotion,!!film);
     for (const [st, mesh] of this.frames) mesh.scale.y = 0.2 + 0.8 * st.progress;
     this.t = film?.time ?? this.t+dt;
     for (const [st, ward] of this.wards) {

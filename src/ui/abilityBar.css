@@ -1,0 +1,124 @@
+/* Brass rim, blue-black enamel and a brighter rim for the class seal. */
+#abilityBar {
+  position:absolute;left:50%;bottom:16px;transform:translateX(-50%);
+  width:max-content;max-width:44%;pointer-events:none;
+  color:#fff0d9;font:600 12px/1 var(--font);text-align:center;
+  font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000;
+}
+#abilityBar[hidden], #abilityBar .ability[hidden] {display:none}
+.ability-title {
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  width:88%;margin:0 auto 4px;padding:4px 0;
+  background:linear-gradient(90deg,transparent,#080e18ba 22%,#080e18ba 78%,transparent);
+  color:#ffe5ab;font-size:11px;text-transform:uppercase;letter-spacing:.17em;
+}
+.ability-title::before,.ability-title::after {
+  content:"";height:1px;width:21%;background:linear-gradient(90deg,transparent,#e9c581);
+}
+.ability-title::after {transform:rotate(180deg)}
+.ability-row {
+  display:flex;gap:5px;align-items:stretch;padding:5px;border-radius:11px;
+  background:linear-gradient(160deg,#2c2a29ed,#080d15e8 42%,#1a1c21ef);
+  border:1px solid #c49e62;box-shadow:0 0 0 2px #090e16bd,0 4px 9px #0006,inset 0 1px #fee3ab38;
+}
+.ability {
+  --ink:#ffe1a2;--rim:#c4a7787a;--wash:#5c68774a;
+  position:relative;isolation:isolate;width:98px;min-width:0;height:70px;
+  border:1px solid var(--rim);border-radius:6px;
+  background:radial-gradient(ellipse at 50% 25%,var(--wash),transparent 80%),linear-gradient(#232933,#0e141f);
+  box-shadow:inset 0 1px #fff1ce24,0 2px 3px #08090a;
+}
+.ability.signature {
+  --ink:#ffdc79;--rim:#ffc965;--wash:#cd872e85;
+  background-color:#51341b;box-shadow:inset 0 0 0 2px #452c20,inset 0 0 0 3px #f2af4a47,0 0 8px #e9ad4738;
+}
+.ability.power {--ink:#abf5e1;--rim:#78c9bdad;--wash:#37887e75}
+.ability[data-icon="spring"],.ability[data-icon="echo"] {--ink:#aadaff;--rim:#75b7dd;--wash:#235a8a95}
+.ability[data-icon="roots"],.ability[data-icon="veil"] {--ink:#d7f59b;--rim:#a1c774;--wash:#53773389}
+.ability[data-icon="bramble"] {--ink:#d8bfff;--rim:#b095ec;--wash:#7458a4a3}
+.ability i {display:block;position:absolute;top:16px;left:50%;transform:translateX(-50%);color:var(--ink)}
+.ability svg {display:block;width:30px;height:30px;filter:drop-shadow(0 2px 1px #04050588)}
+.ability b {
+  position:absolute;bottom:6px;left:1px;right:1px;
+  font:600 12px/1.05 var(--font);letter-spacing:0;white-space:nowrap;
+}
+.ability b {color:var(--ink)}
+#abilityBar kbd {
+  position:absolute;top:3px;left:3px;max-width:calc(100% - 6px);min-width:17px;
+  border:1px solid #d5c69c60;border-bottom-width:2px;border-radius:4px;
+  margin:0;background:#060d16bd;padding:0 3px;font:700 11px/14px var(--font);
+  letter-spacing:0;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff7e5;
+}
+.ability span {position:absolute;top:5px;right:6px;color:var(--ink);font-size:12px}
+#abilityBar .ability.live,#abilityBar .ability.pressed {
+  --rim:var(--squad);--ink:#eeffe9;--wash:#4b925f;
+  box-shadow:inset 0 0 0 1px var(--rim),0 0 6px #71e79452;
+}
+#abilityBar .ability.pressed {--rim:var(--amber)}
+#abilityBar .ability.spent {--wash:#090e1777;--rim:#747c81;--ink:#aeb7c4;color:#bdc4ce}
+#abilityBar .ability.spent i {opacity:.52}
+.ability.timed i {opacity:.16}
+#abilityBar .ability.live strong {color:#deffbd}
+.ability strong {position:absolute;top:25px;left:0;right:0;color:white;font-size:17px}
+.ability em {position:absolute;left:0;bottom:0;height:3px;background:var(--amber);border-radius:5px}
+#abilityBar .ability.live em {background:var(--squad)}
+/* Keep the centre clear of the existing equipment and crew readouts. */
+#hud #weapon {anchor-name:--gear}
+body:not(.touch) #hud #weapon {max-width:calc(50% - 182px);min-width:min(25%,230px)}
+body:not(.touch) #hud #slots {flex-wrap:wrap}
+body:not(.touch) #hud #mechCall {bottom:155px}
+@supports (bottom:anchor(top)) {
+  body:not(.touch) #hud #mechCall {position-anchor:--gear;bottom:calc(anchor(top) + 7px)}
+  body.touch #hud #mechCall {position-anchor:--gear;top:calc(anchor(bottom) + 5px)}
+}
+#hud.lean #abilityBar .ability-title {display:none}
+#hud:has(.fieldGlass) #abilityBar {display:none}
+@media(max-width:1120px),(max-height:620px) {
+  #abilityBar {bottom:10px}
+  .ability-title {font-size:10px}
+  .ability {height:62px}
+  .ability b {font-size:10px;white-space:normal;bottom:4px}
+  .ability strong {top:23px;font-size:14px}
+  .ability svg {width:24px;height:24px}
+}
+@media(max-width:960px) {
+  body:not(.touch) #hud #fieldStatus {max-width:24%}
+  body:not(.touch) #hud :is(#squad,#vitals) {max-width:100%;width:auto}
+  body:not(.touch) #hud #fieldStatus {grid-template-columns:minmax(0,1fr)}
+  #abilityBar .ability-title {letter-spacing:.06em}
+  #abilityBar .ability-row {gap:2px;padding:3px}
+  #abilityBar .ability b {font-size:10px}
+}
+/* Touch owns the centre of the lower edge. Leave the primary thumb pads clear. */
+#touch #abilityBar {
+  --side:calc(3.55 * var(--pad) + 2 * var(--gap) + var(--r) + 4px);
+  bottom:var(--b);max-width:calc(100% - var(--side) * 2);
+  pointer-events:auto;touch-action:none;
+}
+#touch #abilityBar :is(kbd,.ability-title),#touch:has(.t-more.show) #abilityBar,
+#touch:not(.m-foot) #abilityBar {display:none}
+#touch #abilityBar .ability-row {padding:3px;gap:3px}
+#touch #abilityBar .ability {height:51px;width:79px}
+#touch #abilityBar .ability > * {pointer-events:none}
+#touch #abilityBar .ability i {top:4px}
+#touch #abilityBar .ability svg {width:25px;height:25px}
+#touch #abilityBar .ability b {font-size:10px;bottom:5px;white-space:normal}
+#touch #abilityBar .ability span {top:2px;right:2px;font-size:10px}
+#touch #abilityBar .ability strong {top:9px;font-size:14px}
+#touch:has(#abilityBar:not([hidden])) .t-ctx {bottom:calc(var(--b) + 64px)}
+.touch:has(#touch #abilityBar:not([hidden])) #hud #prompt,
+.touch:has(#touch #abilityBar:not([hidden])) #hint {bottom:calc(var(--b) + 64px)}
+.touch:has(#touch #abilityBar:not([hidden])):has(.t-ctx:not(:empty)) #hud #prompt {bottom:calc(var(--b) + 110px)}
+.touch:has(#touch #abilityBar:not([hidden])):has(.t-ctx:not(:empty)) #hud #note {top:32%;text-align:center}
+.touch:has(#prompt:not(.hidden),#vehHud:not(.hidden),#buildMenu:not(.hidden)) #hint {display:none}
+@media(max-width:820px), (max-aspect-ratio: 2/1) {
+  #touch #abilityBar {max-width:calc(100% - var(--side) - var(--l) - 2.9 * var(--stick-r) - 8px);
+    left:calc((100% - var(--side) + var(--l) + 2.9 * var(--stick-r)) / 2)}
+  #touch.m-foot .t-orders {left:var(--l);bottom:var(--b)}
+  #touch #abilityBar .ability b {font-size:10px;bottom:5px}
+  #touch #abilityBar .ability svg {width:23px;height:23px}
+  #touch #abilityBar .ability-row {gap:2px}
+}
+@media(max-width:610px) {
+  #touch #abilityBar .ability b {font-size:9px}
+}

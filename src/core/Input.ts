@@ -50,6 +50,8 @@ export class Input {
   private stickFlicked = false;
   private padView = false;
   private padLean = [false, false];
+  /** A solo tap opens the map. View + A/B activates a power instead. */
+  private viewButton: 'up'|'map'|'pending'|'used' = 'up';
   private tap?: { x: number; y: number; pad: boolean; at: number };
   /** Keep the direction even when the player lets go before the next frame. */
   dodgeDir?: { x: number; y: number };
@@ -247,8 +249,37 @@ export class Input {
         else if (!this.padHeld.has(PAD[button]) && !this.padHeld.has(VEHICLE_PAD[button]) &&
           !inVehicle && !this.exploring && this.active && aim) this.padLean[side] = true;
       }
+      const view=gp.buttons[8]?.pressed;
+      if (!view) {
+        if (this.viewButton==='pending' && this.active && !inVehicle) held.add('KeyM');
+        this.viewButton='up';
+      } else if (this.viewButton==='up') {
+        this.viewButton=!inVehicle && this.active && !this.exploring ? 'pending':'map';
+      }
+      const shortcuts=view && this.viewButton!=='map';
+      if (shortcuts && gp.buttons[13]?.pressed) {
+        this.viewButton='used';
+        held.add('Backspace');
+      }
       gp.buttons.forEach((b, i) => {
         if (!b.pressed || !PAD[i]) return;
+        if (shortcuts && (i===8 || i===13)) return;
+        // Latch until release so letting go of View first won't jump or crouch.
+        if (i===0 || i===1) {
+          const key=i===0?'Minus':'Equal';
+          if (this.padHeld.has(key) || shortcuts && !this.padHeld.has(PAD[i])) {
+            this.viewButton=view?'used':'up';
+            held.add(key);
+            return;
+          }
+        }
+        // Choose the signature on the rising edge. Releasing LT first must
+        // never open Orders, or change an in-progress order into a signature.
+        if (i === 12 && (this.padHeld.has('Slash') ||
+            aim && this.active && !inVehicle && !this.exploring && !this.padHeld.has('KeyQ'))) {
+          held.add('Slash');
+          return;
+        }
         if (this.padLean[i-14]) {
           if (!inVehicle && !this.exploring) held.add(i===14?'KeyZ':'KeyX');
           return;
@@ -266,8 +297,11 @@ export class Input {
       }
       if (gp.buttons[9]?.pressed && !this.padHeld.has('Escape')) this.onKey('Escape');
       if (gp.buttons[9]?.pressed) held.add('Escape');
-      if (held.size || fire || aim || rx || ry) this.padActive = true;
-    } else this.padLean.fill(false);
+      if (view || held.size || fire || aim || rx || ry) this.padActive = true;
+    } else {
+      this.padLean.fill(false);
+      this.viewButton='up';
+    }
     // Click the right stick while holding the left one to change view.
     // Latch until release so lifting the left stick first won't toggle prone.
     if (!held.has('KeyH')) this.padView = false;

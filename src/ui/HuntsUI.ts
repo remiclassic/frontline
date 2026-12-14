@@ -5,7 +5,8 @@ import { BEASTS, BEAST_IDS, loadHunter, saveHunter, available, forge, wear, rese
   type BeastId, type Hunter, type HuntReport } from '../core/Hunts';
 import type { Commission } from '../core/Migration';
 import { kitSlots, savedKit } from '../core/Kits';
-import { WEAPONS } from '../config';
+import { WEAPONS, type ClassId } from '../config';
+import { signatureFor } from '../sim/Signatures';
 import { readRealm, regions } from '../core/Realm';
 import { MAPS } from '../world/maps';
 import './hunts.css';
@@ -45,10 +46,10 @@ function rank(h:Hunter) {
   return `<div class="huntRank"><small>Hunter Mastery</small><div>${name} <span>${h.xp}${next?' / '+next:''} XP</span></div>
     <div class="huntLine"><i style="width:${next?100*(h.xp-min)/(next-min):100}%"></i></div></div>`;
 }
-function contract(id:BeastId,h:Hunter,weapon:string,armored:boolean,c?:Commission){
+function contract(id:BeastId,h:Hunter,weapon:string,armored:boolean,cls:ClassId,c?:Commission){
   const b=BEASTS[id],unlocked=available(h,id);
   const packed=h.works?.packed;
-  const bonus=[armored?'Guild armor':null,
+  const bonus=[armored?'Guild armor':h.equipped?signatureFor(cls,h.equipped).name:null,
     packed&&!expeditionMeal(packed)&&(packed!=='tea'||id==='frostfang')?recipes.find(r=>r.id===packed)?.name:null,
     h.tonic?'Trail tonic':null].filter(Boolean);
   return `<div><small>${c?.id===id?'Commission from '+MAPS[regions[c.town]].name+' · ':''}${b.kind} · ${b.habitat}</small>
@@ -60,11 +61,12 @@ function contract(id:BeastId,h:Hunter,weapon:string,armored:boolean,c?:Commissio
     <button data-act="hunt-start" class="huntLead" ${unlocked?'':'disabled'}>${unlocked?'Accept hunt &nbsp; →':'Requires '+b.mastery+' mastery XP'}</button>
     <p class="huntFine">${unlocked?(bonus.length?bonus.join(' · ')+'. ':'Break plates for extra drops. ')+'Approach the fallen beast to harvest.':'Complete earlier hunts to earn Hunter Mastery.'}</p></div>`;
 }
-function smith(id:BeastId,h:Hunter,armored:boolean){
+function smith(id:BeastId,h:Hunter,armored:boolean,cls:ClassId){
   const b=BEASTS[id],owned=h.records[id].crafted,active=!armored&&h.equipped===id;
+  const skill=signatureFor(cls,id);
   return `<div class="huntPreview">${regalia(id)}<div><small>${b.name} collection</small><strong>${b.set}</strong>
-    <p>Cape, scarf, pauldrons and gloves. Wear the set in camp and in the field.</p>
-    <p class="huntFine">Cosmetic only · Your regular outfit is kept.</p></div></div>
+    <p><b>${skill.name}</b> · ${skill.description}</p>
+    <p class="huntFine">Wear this set to replace your signature in Beast Hunts and Wild Frontiers. ${skill.cooldown}s cooldown.</p></div></div>
     <div><small>${owned?'Warehouse · On hand':'Warehouse · Held / required'}</small>
     <div class="huntItems">${recipe(id).map(({name,cost})=>item(name,owned?h.inventory[name]:h.inventory[name]+' / '+cost)).join('')}</div>
     <button class="huntLead" data-act="hunt-make" ${owned||forge(h,id)?'':'disabled'}>${active?'Remove set':owned?'Wear set':'Forge & wear'}</button>
@@ -169,7 +171,7 @@ export class HuntsUI {
         ${!c?'<button data-act="work-open" data-v="armor">Crafting ↗</button>':''}
         ${g.camp&&!c?'<button class="huntVisit" data-act="hunt-lodge">Visit Lodge ↗</button>':''}</nav>
       <div class="huntCards">${cards}</div>
-      <section aria-live="polite">${tab==='bestiary'?bestiary(id,h):tab==='tonic'?infirmary(id,h):tab==='forge'?smith(id,h,armored):contract(id,h,WEAPONS[kitSlots(savedKit(g.choice.cls),true)[0]].name,armored,c)}</section>
+      <section aria-live="polite">${tab==='bestiary'?bestiary(id,h):tab==='tonic'?infirmary(id,h):tab==='forge'?smith(id,h,armored,g.choice.cls):contract(id,h,WEAPONS[kitSlots(savedKit(g.choice.cls),true)[0]].name,armored,g.choice.cls,c)}</section>
       <div class="huntNotice" role="status">${this.note}</div></div>`;
   }
   results(g:Game,r:HuntReport){

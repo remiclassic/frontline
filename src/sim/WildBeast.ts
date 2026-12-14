@@ -2,7 +2,7 @@ import { Vector3 } from 'three/webgpu';
 import { angleDiff, clamp, yawTo } from '../core/math';
 import { MAT_STONE, MAT_WOOD, raySphere, type Collider, type RayHit } from '../world/Colliders';
 import { MAP_HALF, WATER_Y } from '../world/Layout';
-import { moves, type BeastAttack, type BeastState } from './BeastEncounter';
+import { beastStrike, moves, type BeastAttack, type BeastState } from './BeastEncounter';
 import type { Match, TraceResult } from './Match';
 import type { Soldier } from './Soldier';
 import type { WildDirector } from './WildDirector';
@@ -95,6 +95,7 @@ export class WildBeast {
   hp = 0;
   yaw = 0;
   speed = 0;
+  snaredUntil = 0;
   progress = 0;
   prey:Soldier|null = null;
   raiding = false;
@@ -132,6 +133,7 @@ export class WildBeast {
   }
   reset(uid:number, x:number,y:number,z:number, yaw:number) {
     this.uid=uid;
+    this.snaredUntil=0;
     this.hp=this.maxHp;
     this.armor.fill(this.spec.plate ? 1 : 0);
     this.phase=1;
@@ -363,7 +365,7 @@ export class WildBeast {
     if(this.stuck>0) aim+=(this.uid%2?1:-1)*(this.id==='tidebreaker'?1.86:1.22);
     const turn=this.spec.turn*dt;
     this.yaw+=clamp(angleDiff(this.yaw,aim),-turn,turn);
-    const want=pace*Math.max(0,Math.cos(angleDiff(this.yaw,aim)));
+    const want=pace*(this.snaredUntil>m.time ? .55 : 1)*Math.max(0,Math.cos(angleDiff(this.yaw,aim)));
     this.speed+=clamp(want-this.speed,-20*dt,(this.heavy?8:25)*dt);
     this.stuck=Math.max(0,this.stuck-dt);
     if(!this.travel(m,dt*this.speed)) {
@@ -474,10 +476,7 @@ export class WildBeast {
            d.safe(s.pos)||!this.touches(m,s.pos)) continue;
         this.struck.add(s.id);
         s.hurtX=this.pos.x; s.hurtZ=this.pos.z; s.lastAttacker=null;
-        const resist=s.isPlayer?(m.frontier?.bonus.resist??1):1;
-        m.damage(s,spec.damage*resist,null,false,false,this.name);
-        if(move==='frost') s.taggedFor=2.8;
-        if(s.isPlayer && this.heavy && (move==='charge'||move==='slam')) s.knockdownT=.42;
+        beastStrike(m,s,move,spec.damage,this.name,this.heavy);
       }
       if(this.id!=='razorbug') for(const v of m.vehicles) {
         if(!v.alive || this.struck.has(v.id) || d.safe(v.pos)) continue;

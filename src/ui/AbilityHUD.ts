@@ -1,0 +1,91 @@
+import type { Game } from '../Game';
+import { keyName } from '../core/Bindings';
+import { ABILITY_KEYS, type InfantryBar } from '../player/InfantryBar';
+import { characterLabel } from '../render/creatures/Species';
+import { CLASS_CHARACTER } from '../sim/CreatureMovement';
+import type { Match } from '../sim/Match';
+import { abilityIcon } from './AbilityIcons';
+import './abilityBar.css';
+
+const pad=['View + A','View + B','LT + ↑'];
+type Skill=ReturnType<InfantryBar['slots']>[number];
+
+function text(node:Element,value:string) {
+  if (node.textContent!==value) node.textContent=value;
+}
+
+/** Keep touch targets mounted across countdown ticks. */
+export class AbilityHUD {
+  readonly root=document.createElement('div');
+  private readonly title=document.createElement('div');
+  private readonly row=document.createElement('div');
+  private readonly cells=ABILITY_KEYS.map(action=>{
+    const el=document.createElement('div');
+    el.dataset.ability=action;
+    el.innerHTML='<kbd></kbd><span></span><i></i><strong></strong><b></b><em></em>';
+    this.row.append(el);
+    return el;
+  });
+  constructor(hud:HTMLElement) {
+    this.root.id='abilityBar';
+    this.root.hidden=true;
+    this.root.setAttribute('role','group');
+    this.title.className='ability-title';
+    this.row.className='ability-row';
+    this.root.append(this.title,this.row);
+    hud.append(this.root);
+  }
+
+  update(g:Game, m:Match) {
+    const p=m.player, pc=g.pc!, input=g.input, ui=g.ui;
+    const hidden=g.state!=='playing' || m.over || p.state!=='alive' || !!p.vehicle || p.swimming ||
+      !!m.drop?.active || !!m.colossus?.platforms.locked(p) || pc.build.open || !!pc.ladder ||
+      pc.lookFrozen || pc.watchingDrop || p.knockdownT>0 ||
+      ui.mapOpen || ui.scoreOpen || ui.modalOpen || ui.radialOpen;
+    if (this.root.hidden!==hidden) this.root.hidden=hidden;
+    if (hidden) return;
+    const hero=characterLabel(CLASS_CHARACTER[p.cls]);
+    const title=hero.name+' · '+hero.role;
+    if (this.title.textContent!==title) {
+      this.title.textContent=title;
+      this.root.setAttribute('aria-label',title+' abilities');
+    }
+    const slots=pc.abilities.slots(m);
+    for (let i=0;i<slots.length;i++) {
+      const action=ABILITY_KEYS[i];
+      const key=input.touchMode?'':input.padActive?pad[i]:keyName(g.settings.data.binds[action]||action);
+      this.draw(this.cells[i],slots[i],key,input.down(action),input.touchMode);
+    }
+  }
+
+  private draw(el:HTMLElement,s:Skill,key:string,pressed:boolean,touch:boolean) {
+    const [cap,badge,icon,clock,label,meter]=el.children;
+    if (el.dataset.icon!==s.id) {
+      el.dataset.icon=s.id;
+      icon.innerHTML=abilityIcon(s.id);
+      el.setAttribute('role',touch?'button':'img');
+    }
+    const active=s.activeFor>0, time=active?s.activeFor:s.readyIn, duration=active?s.duration:s.cooldown;
+    const remaining=time>0?(time<1?Math.max(.1,Math.ceil(time*10)/10):Math.ceil(time))+'s':'';
+    const note='shield' in s && s.shield>0 ? String(Math.ceil(s.shield)) : '';
+    const status=remaining?(active?'Active ':'Ready in ')+remaining:s.blocked || 'Ready';
+    const info=(key?key+' · ':'')+s.name+' · '+status+(note?' · '+note+' shield':'')+' · '+s.description;
+    if (el.title!==info) {
+      el.title=info;
+      el.setAttribute('aria-label',info);
+    }
+    const disabled=!!s.blocked || s.readyIn>0;
+    if (el.ariaDisabled!==String(disabled)) el.ariaDisabled=String(disabled);
+    const classes='ability '+(el.dataset.ability==='Slash'?'signature':'power')+
+      (active?' live':disabled?' spent':'')+(pressed?' pressed':'')+(time>0?' timed':'');
+    if (el.className!==classes) el.className=classes;
+    text(cap,key);
+    text(badge,note);
+    text(clock,remaining);
+    text(label,s.name);
+    const width=duration && time>0?Math.round(100*(active?time/duration:1-time/duration)):0;
+    const style=(meter as HTMLElement).style;
+    const progress=Math.max(0,Math.min(100,width))+'%';
+    if (style.width!==progress) style.width=progress;
+  }
+}

@@ -3,7 +3,8 @@ import {storyKey,validStory} from './StorySave';
 import { HUNTER_KEY, validHunter } from './Hunts';
 import {hearthKey,validHearth} from './Hearth';
 import {kitFor} from './Kits';
-import {CLASS_IDS,type ClassId} from '../config';
+import {ABILITY_PREFIX, validAbilities} from './AbilityLoadout';
+import {CLASSES,CLASS_IDS,type ClassId} from '../config';
 import { validRealm } from './Realm';
 import { VERSION } from '../version';
 import { validWardrobe } from './Regalia';
@@ -12,6 +13,7 @@ import { MECH_KEY, validMech } from './Mechs';
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
 const LABELS: Record<string, string> = {
+  ...Object.fromEntries(CLASS_IDS.map(cls=>[ABILITY_PREFIX+cls,CLASSES[cls].name+' · Ability bar'])),
   [MECH_KEY]:'Personal mech, heraldry and cockpit keepsake',
   [storyKey]:'Story Mode · The Ninth Bell',
   [HUNTER_KEY]:'Beast Hunts, materials, professions, workshops and expeditions',
@@ -78,6 +80,7 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
       if(k===HUNTER_KEY&&!validHunter(value))throw Error('Invalid hunter record');
       if(k===hearthKey&&!validHearth(value))throw Error('Invalid Warcamp');
       if(k==='frontline.replay.seconds'&&![30,90,180].includes(value))throw Error('Invalid duration');
+      if(k.startsWith(ABILITY_PREFIX)&&!validAbilities(k.slice(ABILITY_PREFIX.length) as ClassId,value))throw Error('Invalid ability bar');
       if(k.startsWith('frontline.kit.v1.')){
         const cls=k.slice('frontline.kit.v1.'.length) as ClassId;
         if(!CLASS_IDS.includes(cls)||kitFor(cls,value).id!==value)throw Error('Invalid kit');

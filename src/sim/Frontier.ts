@@ -5,6 +5,7 @@ import { MAP } from '../world/Layout';
 import type { Match } from './Match';
 import { seeded, type Verdict } from './Modes';
 import type { Soldier } from './Soldier';
+import { activeSignature } from './Signatures';
 import type { Vehicle, VehicleType } from './Vehicle';
 import { WildDirector, type WildBeast, type WildId } from './WildDirector';
 import { FrontierField, distance2, type FrontierExit, type FrontierSite } from './FrontierField';
@@ -106,7 +107,7 @@ export class Frontier extends FrontierField {
   capacity(c:Carrier){
     if('spec' in c)return (c.variant==='airship'?2500:c.variant==='train'?5000:capacities[c.type])+
       (c.team===this.m.player.team?this.bonus.vehicle:0);
-    return (c.cls==='support'?40:20)+(c.isPlayer?this.bonus.pack:0);
+    return (c.cls==='support'?40:20)+(c.isPlayer?this.bonus.pack:0)+(activeSignature(this.m,c)==='stonemaw'?10:0);
   }
   load(s:Soldier){
     return this.value(this.cargo(s))+(s.vehicle&&s.vehicle.driver===s?this.value(this.cargo(s.vehicle)):0);
@@ -186,7 +187,9 @@ export class Frontier extends FrontierField {
   private cancelGather(){this.gathering=null;this.gather=0;}
   private quantity(c:Carrier,q:FrontierSite){
     const space=this.capacity(c)-cargoMass(this.cargo(c));
-    return Math.min(q.count,Math.floor(space/GOODS[q.good].kg));
+    // A temporary bonus can expire mid-haul. Keep collected cargo, but
+    // require an unload before picking up anything beyond the current limit.
+    return Math.max(0,Math.min(q.count,Math.floor(space/GOODS[q.good].kg)));
   }
   private collect(c:Carrier,q:FrontierSite){
     const n=Math.min(this.quantity(c,q),c===this.m.player?Infinity:'spec' in c?2:1);

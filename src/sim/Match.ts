@@ -6,6 +6,8 @@ import { BeastEncounter, huntRules } from './BeastEncounter';
 import { ZombieSurvival, zombieRules, type NightDifficulty } from './ZombieSurvival';
 import { Frontier } from './Frontier';
 import { FieldShop } from './FieldShop';
+import { activeSignature, inRallyRange, type SignatureUse } from './Signatures';
+import { absorbBramble, updatePowers, type PowerId, type PowerUse } from './Powers';
 import { Skydrop } from './Skydrop';
 import { Colossus } from './Colossus';
 import { colossusMode, mechMode } from '../config';
@@ -87,6 +89,9 @@ const _p = { x: 0, z: 0 };
 /** Authoritative match simulation: rules, combat resolution, entities. Emits events; never touches the scene. */
 export class Match {
   readonly shop: FieldShop;
+  signature?: SignatureUse;
+  readonly powers: Partial<Record<PowerId, PowerUse>> = {};
+  signatureGear: Partial<Record<ClassId, BeastId>> = {};
   readonly drop?: Skydrop;
   readonly colossus?: Colossus;
   readonly mechs?: MechBay;
@@ -972,6 +977,7 @@ export class Match {
   suppressSoldier(s: Soldier, amount: number) {
     if (amount <= 0 || s.state !== 'alive' || s.vehicle || s.zombie) return;
     const before = s.suppress;
+    if (activeSignature(this,this.player)==='leader' && inRallyRange(this.player,s)) amount*=.5;
     s.suppress = Math.min(1, s.suppress + amount);
     s.suppressT = this.time;
     if (s.isPlayer && before < 0.25 && s.suppress >= 0.25) this.ev.emit('suppressed', s);
@@ -1362,6 +1368,11 @@ export class Match {
       if(t===this.player&&meal==='elixir'||t!==this.player&&meal==='feast')amount*=.8;
     }
     if(this.colossus) amount*=this.colossus.protect(t);
+    if(activeSignature(this,t)==='rifleman') amount*=.85;
+    if (t===this.player && this.powers.bramble) {
+      amount=absorbBramble(this,amount);
+      if (amount<=0) return false;
+    }
     t.hp -= amount;
     t.lastHurtT = this.time;
     // Credit the builder without disclosing their location to the HUD or AI.
@@ -2845,6 +2856,7 @@ export class Match {
     if (this.over || dt <= 0 || this.shopping) return;
     if (this.drop?.active) { this.drop.update(dt); return; }
     this.shop.tick(dt);
+    updatePowers(this,dt);
     this.time += dt;
     this.player.knockdownT = Math.max(0, this.player.knockdownT - dt);
     const t = this.time;

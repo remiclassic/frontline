@@ -4,6 +4,7 @@ import { rand } from '../core/math';
 import { MAP_HALF, WATER_Y } from '../world/Layout';
 import type { ModeRules, Verdict } from './Modes';
 import type { Match } from './Match';
+import { veiled } from './Powers';
 import type { Soldier, ZombieKind } from './Soldier';
 
 export type NightDifficulty = 'story' | 'normal' | 'nightmare';
@@ -133,7 +134,9 @@ export class ZombieSurvival {
       let closest=Infinity;
       b.target=null;
       for (const ally of m.squad) if (ally.state==='alive') {
-        const d=s.pos.distanceToSquared(ally.pos)*(ally.isPlayer? .84:1);
+        const distance=s.pos.distanceToSquared(ally.pos);
+        if (veiled(m,ally,distance)) continue;
+        const d=distance*(ally.isPlayer? .84:1);
         if (d<closest) {closest=d;b.target=ally;}
       }
     }

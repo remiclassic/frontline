@@ -12,6 +12,8 @@ import { BEASTS } from '../core/Hunts';
 import { classKits, savedKit, saveKit, kitFor, kitSlots, stockKit } from '../core/Kits';
 import { arsenal, arsenalItem } from '../core/Arsenal';
 import { ArsenalPicker } from './ArsenalPicker';
+import { AbilityPicker } from './AbilityPicker';
+import { AbilityHUD } from './AbilityHUD';
 import { Highlights } from './Highlights';
 import { playlists } from './Playlists';
 import { tourIndex, trenchIndex, skyfallIndex, skyfallFields } from '../core/Rotation';
@@ -251,6 +253,8 @@ export class UI {
   private modalKind = '';
   trainingMap?: ReturnType<typeof mountTraining>;
   private rack=new ArsenalPicker();
+  private abilityPicker=new AbilityPicker();
+  private abilityHUD:AbilityHUD;
   private rackFromHunts=false;
   get onAtlas(){return this.modalKind==='realm'}
   get storyOpen(){return this.modalKind==='story'}
@@ -273,6 +277,7 @@ export class UI {
   readonly shop:MatchShop;
   constructor(private game: Game) {
     this.root.innerHTML = TEMPLATE;
+    this.abilityHUD=new AbilityHUD($('hud'));
     this.shop=new MatchShop(game);
     if (game.returnsToCamp) {
       this.root.querySelector('[data-act="dep-menu"]')!.textContent = 'WARCAMP';
@@ -681,6 +686,11 @@ export class UI {
       case 'menu': g.quit(); break;
       case 'team': g.setTeam(Number(el.dataset.v)); break;
       case 'kits': this.openModal('kits'); break;
+      case 'abilities':
+        this.abilityPicker.act(el.dataset.v??'',g.choice.cls);
+        g.pc?.abilities.invalidate();
+        this.openModal('abilities');
+        break;
       case 'arsenal':
         this.rackFromHunts=this.modalKind==='hunts';
         this.rack.reset(savedKit(g.choice.cls),this.rackFromHunts||!!(g.match?.hunt||g.match?.frontier));
@@ -815,12 +825,20 @@ export class UI {
       box.querySelector<HTMLButtonElement>('.rack-items [aria-pressed=true]')?.focus({preventScroll:true});
       return;
     }
+    if (kind==='abilities') {
+      box.innerHTML=head(CLASSES[g.choice.cls].name+' · Abilities')+
+        '<div class="rack-open"><button class="ghost" data-act="kits">‹ Field kits</button></div>'+
+        this.abilityPicker.render(g.choice.cls,false,d.binds);
+      $('modal').classList.add('show');
+      box.querySelector<HTMLButtonElement>('.ap-pins [aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
     if(kind==='kits'){
       const cls=g.choice.cls,active=savedKit(cls);
       const choices=classKits(cls).map(k=>stockKit(cls,k.id,active));
       const slots=kitSlots(active,!!(g.match?.hunt||g.match?.frontier));
       box.innerHTML=head(CLASSES[cls].name+' · Field kits')+
-        `<div class="rack-open"><span><b>${active.title}</b><br>${slots.slice(0,2).map(id=>WEAPONS[id].name).join(' · ')}</span><button class="btn" data-act="arsenal">Arsenal · ${arsenal.length}</button></div>`+
+        `<div class="rack-open"><span><b>${active.title}</b><br>${slots.slice(0,2).map(id=>WEAPONS[id].name).join(' · ')}</span><button class="btn" data-act="abilities">Abilities</button><button class="btn" data-act="arsenal">Arsenal · ${arsenal.length}</button></div>`+
         classMovement(cls)+
         '<p id="kitStatus" role="status">Choosing a kit restores its field weapons. Your hunt selection stays saved.</p>'+
         '<div class="kitGrid">'+choices.map(k=>
@@ -836,11 +854,13 @@ export class UI {
     }
     if (kind === 'pack') {
       const m = g.match!, p = m.player, pc = g.pc!;
+      const skills=pc.abilities.slots(m);
       const button = (key:string, title:string, item = '', on = false) =>
         `<button class="ghost ${on ? 'selected' : ''}" data-act="packed" data-pack="${key}" data-item="${item}">${esc(title)}</button>`;
       const supplies = [['bandage','Bandages'],['smoke','Smoke'],['reserve','Reserve · 10 per pack']] as const;
       box.innerHTML = head('Field Pack') +
         `<div class="pack-status" role="status">${esc(this.packNote || (g.touch ? 'Tap View while playing to switch perspectives.' : keyName(d.binds.KeyV ?? 'KeyV')+'  Camera  ·  '+keyName(d.binds.BracketRight ?? 'BracketRight')+'  Shoulder  ·  Backspace  Return'))}</div>
+        ${p.vehicle?'':skills.map(skill=>'<p class="bdesc"><b>'+skill.name+' · '+skill.cooldown+'s cooldown</b>  '+skill.description+'</p>').join('')}
         <div class="pack-grid"><section><h3>Starting slot · next spawn</h3>
         ${p.slots.map((sl,i) => button('slot', (i+1)+'  '+sl.def.name+'  ·  '+sl.ammo+'/'+sl.reserve,String(i),p.preferredSlot===i)).join('')}
         <h3>View · ${pc.thirdPerson ? 'Third person' : 'First person'}</h3>${button('camera',pc.thirdPerson ? 'Switch to first person' : 'Switch to third person')}${button('shoulder',pc.shoulder>0 ? 'Use left shoulder' : 'Use right shoulder')}</section>
@@ -981,6 +1001,8 @@ export class UI {
         ['Vehicle controls on a gamepad', 'RB changes seats. Aim with the right stick and fire with RT. Use A to climb or brake, LB to descend, B to change camera and Y to exit.'],
         ['Parking and pushing','Stop before pressing 0 to park and switch the engine off. Press again to start. Passengers can ask a free AI driver for a short stop on land. On foot, use 0 beside the front or back of a friendly empty light vehicle to push it. Touch controls offer Push nearby and Park or Request stop under •••.'],
         ['Field kits','In camp, press I for the Armory. Before deploying, open Kit → Arsenal. Each class remembers a primary, a sidearm and an optional Beast Hunt weapon. Specialty kits carry a tool in place of a sidearm. Guided training uses recommended kits.'],
+        ['Ability bar', (g.touch?'Tap a power at the bottom of the screen.':'Use '+K('Minus')+' and '+K('Equal')+' for your powers and '+K('Slash')+' for your signature. On a controller, use View + A, View + B and LT + D-pad Up.')+
+          ' Choose two powers per class at Armory → Abilities or Kit → Abilities. The gold slot holds your signature. Green time shows an active effect. Grey time shows the recharge. Open the Field pack for details.'],
         ['Forward camps (OP)', 'Choose a battle with supply trucks. Any class can move the team spawn closer to an objective. Drive at least 90 m from HQ and stay 80 m from friendly camps. Stop, exit and face open ground within 25 m of a truck carrying 150 supplies. ' +
           (g.touch ? 'Tap Build, then Place when the outline is solid.' : 'Press ' + K('KeyB') + ' to preview, left click to place or right click to cancel.')],
         ['Camp defenses', 'Open Build within 60 m of an OP. Face away from the tent. ' +
@@ -1534,6 +1556,7 @@ export class UI {
     const W = window.innerWidth, H = window.innerHeight;
     const mobile = !!g.touch;
     const alive = p.state === 'alive';
+    this.abilityHUD.update(g,m);
     // compass
     if (!mobile) {
       const heading = ((-pc.yaw * 180 / Math.PI) % 360 + 360) % 360;

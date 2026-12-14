@@ -6,9 +6,24 @@ import { MAP_HALF, WATER_Y } from '../world/Layout';
 import type { Match, TraceResult } from './Match';
 import type { ModeRules } from './Modes';
 import type { Soldier } from './Soldier';
+import { activeSignature } from './Signatures';
+import { veiled } from './Powers';
 
 export type BeastState = 'roam' | 'rest' | 'feed' | 'pursue' | 'windup' | 'attack' | 'recover' | 'stagger' | 'retreat' | 'fallen';
 export type BeastAttack = 'charge' | 'sweep' | 'pounce' | 'frost' | 'slam' | 'quake';
+
+/** Beast Hunts and Wild Frontiers share the same defensive effects. Keep
+ * them here so damage from other combatants never benefits from a set. */
+export function beastStrike(m:Match, s:Soldier, move:BeastAttack, damage:number, name:string, heavy:boolean) {
+  const active=activeSignature(m,s);
+  const warm=move==='frost' && s===m.player && m.hunt && m.provisions?.meal==='tea';
+  const shield=move==='frost' && active==='frostfang';
+  const resist=s.isPlayer ? m.frontier?.bonus.resist??1 : 1;
+  const armor=active==='thornback' ? .65 : shield ? .25 : 1;
+  m.damage(s,damage*resist*armor*(warm ? .5 : 1),null,false,false,name);
+  if (move==='frost' && !warm && !shield) s.taggedFor=2.8;
+  if (s.isPlayer && heavy && (move==='slam' || move==='charge') && active!=='stonemaw') s.knockdownT=.42;
+}
 
 /** Hunts use the ordinary offline match clock, squad, medical care and result event. */
 export const huntRules: ModeRules = {
@@ -66,6 +81,7 @@ export class BeastEncounter {
   attack: BeastAttack = 'charge';
   yaw = 0;
   speed = 0;
+  snaredUntil = 0;
   progress = 0;
   engaged = false;
   harvested = false;
@@ -280,7 +296,7 @@ export class BeastEncounter {
     const aim=yawTo((this.path[0]??dest.x)-p.x,(this.path[1]??dest.z)-p.z);
     const step=this.species.turn*dt;
     this.yaw+=clamp(angleDiff(this.yaw,aim),-step,step);
-    this.speed=pace*Math.max(0,Math.cos(angleDiff(this.yaw,aim)));
+    this.speed=pace*(this.snaredUntil>this.m.time ? .55 : 1)*Math.max(0,Math.cos(angleDiff(this.yaw,aim)));
     if (!this.travel(this.speed*dt)) this.speed=0;
   }
 
@@ -367,10 +383,7 @@ export class BeastEncounter {
       if (dist>1 && this.m.col.raycast(this.pos.x,this.pos.y+2,this.pos.z,dx/dist,dy/dist,dz/dist,dist-.4,hit)) continue;
       this.struck.add(s);
       s.hurtX=this.pos.x; s.hurtZ=this.pos.z;
-      const warm=move==='frost'&&s===this.m.player&&this.m.provisions?.meal==='tea';
-      this.m.damage(s,warm?spec.damage*.5:spec.damage,null,false,false,BEASTS[this.id].name);
-      if (move==='frost'&&!warm) s.taggedFor=2.8;
-      if (s.isPlayer && (move==='slam' || move==='charge')) s.knockdownT=.42;
+      beastStrike(this.m,s,move,spec.damage,BEASTS[this.id].name,true);
     }
     if (k<1) return;
     if (move==='charge' && this.phase>1 && this.m.player.dist2(this)<moves.sweep.radius**2) {
@@ -397,12 +410,12 @@ export class BeastEncounter {
     }
     let prey: Soldier | undefined;
     for (const s of this.m.soldiers) {
-      if (s.state!=='alive') continue;
+      if (s.state!=='alive' || veiled(this.m,s,s.dist2(this))) continue;
       if (!prey || s.isPlayer || !prey.isPlayer && s.dist2(this)<prey.dist2(this)) prey=s;
       if (s.ai && this.engaged && this.m.time-this.lastHit<5 && this.support<this.maxHp*.28) this.assist(s);
       if (!this.hp) return;
     }
-    if (this.peaceful && player.state==='alive' && player.dist2(this)<19**2) {
+    if (this.peaceful && player.state==='alive' && player.dist2(this)<19**2 && !veiled(this.m,player,player.dist2(this))) {
       this.engaged=true;
       this.enter('pursue');
     }

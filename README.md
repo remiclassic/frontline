@@ -34,6 +34,23 @@ Select **Zombie Survival** beside Quick Play at the Grand War Table or open [Hol
 * **Choose a blessing.** Between waves, the squad recovers and restocks. Walk into the blue Ward for 50 shield or the amber Flare for 40% more damage. The next break replaces your blessing.
 * **Get out.** After wave five the horde keeps coming. Follow the gold marker to the Dawn Gate and stay inside the ring for four uninterrupted seconds before it closes.
 
+### Field abilities
+
+Open **Armory → Abilities** in Warcamp or **Kit → Abilities** before deploying. Select a slot and choose a power. Each class remembers its own pair. Choosing the power in the other slot swaps them. **Reset** restores that class’s defaults.
+
+| Power | Effect | Cooldown |
+| --- | --- | --- |
+| Bramble ward | Absorb up to 24 damage for 7 seconds. | 35 s |
+| Echo pulse | Reveal enemy infantry and beasts within 36 m for 6 seconds. | 29 s |
+| Spring step | Boost ground jump speed by 25% for 8 seconds. | 22 s |
+| Mending mist | Heal yourself and nearby allies for 4 health per second inside a 6 m field for 8 seconds. | 38 s |
+| Root snare | Slow enemy infantry and walking beasts within 14 m for 4 seconds. | 26 s |
+| Moss veil | Hide from distant AI for 6 seconds. Getting within 12 m exposes you and attacking breaks the effect. | 32 s |
+
+On foot, **−** and **=** use the two selected powers. **/** activates the gold class signature. On a controller use **View + A**, **View + B** and **LT + D-pad Up**. On touch, tap the three icons at the bottom. Green timers show active effects and grey timers show the remaining cooldown. If a pulse or healing field has no target, it stays ready.
+
+Each class has a signature. Hawthorn rallies the squad, Bramble gains Adrenaline, Clover treats nearby allies, Rivet fortifies structures, Oak resupplies allies, Wisp surveys contacts, Acorn sprints faster and Timber helps damaged vehicles or downed allies. In Beast Hunts and Wild Frontiers, wearing a crafted hunting set replaces the gold signature with Thornhide, Frost shield or Titan might. Class armor takes precedence over a hunting set.
+
 ### Personal mechs
 
 Select **Mechs** at the War Table or head north of the Motor Pool. At the [Mech Foundry](docs/warcamp/mechs/yard.jpg), watch the hoist fit your chassis, then send it down the stride track. **Customize my mech** saves your frame, paint, house crest and [cockpit keepsake](docs/warcamp/mechs/cockpit.jpg) on this device.

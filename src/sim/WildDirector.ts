@@ -2,6 +2,7 @@ import { angleDiff, clamp, dampAngle, mulberry32, yawTo } from '../core/math';
 import { HQ, MAP_HALF, WATER_Y } from '../world/Layout';
 import type { RayHit } from '../world/Colliders';
 import type { Match, TraceResult } from './Match';
+import { veiled } from './Powers';
 import type { Soldier } from './Soldier';
 import type { Vehicle } from './Vehicle';
 import { WildBeast, type WildId } from './WildBeast';
@@ -314,7 +315,7 @@ export class WildDirector {
       // everybody off the objective.
       const loud=m.time-s.lastShotT<1.6 || s.vehicle && Math.abs(s.vehicle.speed)>4;
       const sense=b.raiding?10:b.spec.sense+(loud?16:0)+(alert?22:0);
-      if(dist>=sense*sense || dist>=nearest || this.safe(s.pos)) continue;
+      if(dist>=sense*sense || dist>=nearest || this.safe(s.pos) || veiled(m,s,dist)) continue;
       nearest=dist;
       prey=s;
     }

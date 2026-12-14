@@ -4,6 +4,9 @@ import { FieldConstruction } from './FieldConstruction';
 import { CameraSweep, lensRadius } from './CameraSweep';
 import { CombatStance } from './CombatStance';
 import { mechEye, dropAltitude } from '../sim/MechBay';
+import { activeSignature } from '../sim/Signatures';
+import { powerActive } from '../sim/Powers';
+import { InfantryBar } from './InfantryBar';
 import { MECH_FRAMES } from '../core/Mechs';
 import { CAMP } from '../sim/BuildSites';
 import type { Structure } from '../sim/Match';
@@ -40,6 +43,7 @@ export class PlayerController {
   pitch = 0;
   velX = 0; velZ = 0; velY = 0;
   stepX = 0; stepZ = 0;
+  readonly abilities = new InfantryBar();
   private readonly actions = new MovementActions();
   onGround = true;
   ads = 0;
@@ -505,7 +509,8 @@ export class PlayerController {
     const wantLean = mobile && this.onGround && !dodging && !s.prone && !this.build.open ? leanKey : 0;
     const paceLimit = s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1;
     const speed = (wantLean ? Math.min(paceLimit,lerp(3,1.85,s.wallBrace)) : paceLimit)
-      * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
+      * m.pace.speed * s.classSpeed * (s.sprinting && activeSignature(m,s)==='scout' ? 1.2 : 1)
+      * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     const pace = this.actions.pace(speed,r,f) * (s.swimming && hero === 'otter' ? 1.4 : 1);
     planFootMotion(m, s, this, (fx*f+rx*r)*pace, (fz*f+rz*r)*pace, dt, hero === 'squirrel');
@@ -513,7 +518,9 @@ export class PlayerController {
     if (jump) {
       if (s.prone) { this.proneToggle = false; }
       else {
-        this.velY = s.winded ? 4.6 : this.actions.jumpSpeed; this.onGround = false; this.crouchToggle = false;
+        const lift = jump !== 'air' && powerActive(m,'spring') ? 1.25 : 1;
+        this.velY = s.winded ? 4.6 : this.actions.jumpSpeed * lift;
+        this.onGround = false; this.crouchToggle = false;
         m.exert(s, STAMINA.jump);
         // a low wall, fence, sandbag or window sill straight ahead: go over it instead of bumping into it
         const h = jump === 'air' || s.airborne ? 0 : this.vaultHeight(s, fx, fz);
@@ -698,6 +705,8 @@ export class PlayerController {
       this.prompt = this.build.update(m, inp);
       return;
     }
+
+    if (on) this.abilities.handle(m,inp);
 
     // --- equipment
     if (on) {

@@ -76,6 +76,7 @@ import { mulberry32 } from './core/math';
 import { CAMP_MAP } from './warcamp/Settlement';
 import { Warcamp } from './warcamp/Warcamp';
 import { available, hunterLook, loadHunter, type BeastId } from './core/Hunts';
+import { equipSignatures } from './sim/Signatures';
 import { type Commission } from './core/Migration';
 import { HuntSession, huntingGround, type HuntOrder } from './HuntSession';
 import { FrontierSession } from './FrontierSession';
@@ -977,6 +978,7 @@ export class Game {
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
     // Resolve one snapshot per character, shared by the body and first-person hands.
     const hunter=loadHunter(),career=this.career.data;
+    if (!this.storyField && (m.hunt || m.frontier)) equipSignatures(m,hunter);
     const outfits=new Map(CLASS_IDS.map(cls=>[cls,hunterLook(career.look,hunter,career.regalia.equipped,cls)]));
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, outfits);
     if(m.drop)this.skyfall=new SkyfallSession(this,m.drop);

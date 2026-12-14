@@ -7,6 +7,8 @@ import { compState, COMP_NAME, type Vehicle } from '../sim/Vehicle';
 import type { CmdOrder } from '../sim/Commander';
 import { POST_SPEEDS } from '../sim/FieldCommand';
 import './fieldCommand.css';
+import { abilityIcon } from './AbilityIcons';
+import './dispatch.css';
 import { panelHeading } from './PanelHeading';
 import { BUILD, FOB_HP, FOB_MAX_SUPPLY, CLASSES, TEAMS, SQUAD_KINDS, MAX_SQUADS, MODES, type SquadKind } from '../config';
 import { AI_STATE_NAMES } from '../sim/AI';
@@ -18,6 +20,47 @@ function setHTML(el: HTMLElement, v: string) { if ((el as any)._h !== v) { (el a
 const fmt = (s: number) => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 const STATE_NAME: Record<CmdOrder['state'], string> = { sent: 'Sent', acknowledged: 'Acknowledged', complete: 'Complete', expired: 'Expired', cancelled: 'Cancelled', failed: 'Failed' };
+
+/** Readiness is a preview only. Commander checks the target and spends favour on press. */
+function dispatchPanel(m: Match) {
+  const team=m.player.team, cmd=m.commanders[team], soldiers=m.teams[team];
+  const favour=Math.floor(cmd.favour), remaining=Math.max(0,Math.ceil(cmd.readyAt-m.time));
+  const down=soldiers.filter(s=>s.state==='down').length;
+  const helping=soldiers.filter(s=>s.ai && m.tasks.jobs.has(s)).length;
+  const button=(kind:Parameters<typeof cmd.requestSupport>[0], icon:string, name:string,
+      cost:number, reason:string, ready:string, id?:number, stock='')=>{
+    const blocked=m.over?'Match ended':remaining?'Recharging · '+remaining+'s':
+      favour<cost?'Need '+(cost-favour)+' more favour':reason;
+    return `<button data-cmd="${kind}" ${id===undefined?'':'data-v="'+id+'"'} ${blocked?'disabled':''}>
+      ${abilityIcon(icon)}<strong>${esc(name)}</strong><b aria-label="${cost} favour">${cost}</b>
+      <small>${esc(blocked || ready)}${stock?' · '+esc(stock):''}</small></button>`;
+  };
+  // Muster accelerates the whole team, including a fallen player. Soldiers
+  // already due within two seconds and permanent losses are unaffected.
+  const eligible=soldiers.filter(s=>s.state==='dead' && s.spawnCount>0 && Number.isFinite(s.respawnT) && s.respawnT>2).length;
+  const muster=!m.battle.respawn?'Respawns off':m.tickets[team]<=0?'No tickets left':!eligible?'No waiting reserves':'';
+  const camps=m.fobs.filter(f=>f.team===team && f.hp>0);
+  const couriers=camps.map(f=>{
+    const reason=cmd.deliveryPending(f.x,f.z)?'Truck assigned':f.supplies>=FOB_MAX_SUPPLY && f.ammo>=BUILD.fobAmmo?'Stock full':'';
+    const stock=Math.floor(f.supplies)+' build · '+Math.floor(f.ammo)+' stock';
+    return button('courier','supply','Courier · '+m.gridRef(f.x,f.z),40,reason,'Resupply in 8s',f.id,stock);
+  }).join('');
+  return `<section class="dispatch" aria-label="Commander support">
+    <h3>Woodland dispatch</h3>
+    <div class="dispatch-budget"><strong>${favour} / 100 favour</strong>
+      <span>${m.over?'Match ended':remaining?'Cooldown · '+remaining+'s':'Ready'}</span></div>
+    <div class="dispatch-meter"><i style="width:${favour}%"></i></div>
+    <div class="dispatch-stats">${cmd.relayCount} ${cmd.relayCount===1?'relay':'relays'} · ${down} down · ${helping} helping</div>
+    <div class="dispatch-grid">
+      ${button('muster','rally','Muster',30,muster,eligible+(eligible===1?' reserve':' reserves')+' in 2s')}
+      ${button('medical','medkit','Ambulance',25,cmd.supportStatus('medical'),'Send medical crew')}
+      ${button('recovery','seat','Tow',25,cmd.supportStatus('recovery'),'Recover a vehicle')}
+      ${button('engineering','repair','Engineer',25,cmd.supportStatus('engineering'),'Repair a vehicle')}
+      ${couriers || button('courier','supply','Courier',40,'Needs a friendly outpost','')}
+    </div>
+    ${cmd.parcel?'<div class="row">Courier arrives in '+Math.max(0,Math.ceil(cmd.parcel.due-m.time))+' s</div>':''}
+  </section>`;
+}
 
 /** The bar of switches, the legend and the zoom buttons that go with every big map. `id` keeps the two copies apart. */
 export function mapToolsHTML(id: string) {
@@ -398,23 +441,18 @@ export class CommandUI {
     const ev = m.points().map((p) => `<div class="row"><b class="amber">◇</b><span>${esc(p.label)}</span><i>${m.gridRef(p.x, p.z)}</i><button class="chip" data-cmd="show" data-x="${p.x}" data-z="${p.z}">Show</button></div>`).join('') || '<p class="dim">Nothing special is happening.</p>';
     const reports = m.marks.filter((q) => q.team === t && q.kind !== 'order').slice(-5).reverse().map((q) => `<div class="row"><b class="${q.kind === 'ping' || q.kind === 'note' ? 'amber' : 'enemy'}">${MARK_GLYPH[q.kind]}</b><span>${esc(q.label)}</span><i>${m.gridRef(q.x, q.z)} · ${esc(q.by)} · ${Math.max(0, Math.round(q.life - (m.time - q.t0)))} s left</i></div>`).join('') || '<p class="dim">No reports.</p>';
     const hist = cmd.history.slice(0, 12).map((o) => `<div class="row hist ${o.state}"><span><b>${esc(o.unit)}</b> ${esc(o.text)}</span><i>${fmt(o.t0)} · ${STATE_NAME[o.state]}${o.note ? ' · ' + esc(o.note) : ''}</i></div>`).join('') || '<p class="dim">You have not given any orders. Until you do, the planner runs the battle.</p>';
-    const remaining=Math.max(0,Math.ceil(cmd.readyAt-m.time));
-    const support=`<h3>Woodland dispatch</h3><div class="row"><b>${Math.floor(cmd.favour)} favour</b><i>${cmd.relayCount} relays · ${remaining?remaining+' s':'Ready'}</i></div>
-      <div class="row"><span>${m.teams[t].filter(q=>q.state==='down').length} down · ${m.teams[t].filter(q=>q.ai && m.tasks.jobs.has(q)).length} helping</span>
-      ${m.battle.respawn?'<button class="chip" data-cmd="muster" '+(remaining||cmd.favour<30||!waiting.length?'disabled':'')+'>Muster · 30</button>':''}</div>
-      ${(['medical','recovery','engineering'] as const).map(k=>{
-        const reason=cmd.supportStatus(k);
-        return '<div class="row"><button class="chip" data-cmd="'+k+'" '+(reason?'disabled':'')+'>'+({medical:'Ambulance',recovery:'Tow',engineering:'Engineer'})[k]+'</button><i>'+(reason||'Dispatch · 25')+'</i></div>';
-      }).join('')}
+    const support=`${dispatchPanel(m)}
       ${[...m.tasks.jobs].filter(([s])=>s.team===t).slice(0,5).map(([s,j])=>'<div class="row"><span>'+esc(s.name)+'</span><i>'+esc(j.duty)+'</i></div>').join('')}
-      ${this.watch.controls()}
-      ${cmd.parcel?'<div class="row">Courier arrives in '+Math.max(0,Math.ceil(cmd.parcel.due-m.time))+' s</div>':''}
-      ${m.fobs.filter(f=>f.team===t).map(f=>{
-        const label=cmd.deliveryPending(f.x,f.z)?'Truck assigned':f.supplies>=FOB_MAX_SUPPLY&&f.ammo>=BUILD.fobAmmo?'Stock full':'';
-        return '<div class="row"><span>'+m.gridRef(f.x,f.z)+' · '+Math.floor(f.supplies)+' build · '+Math.floor(f.ammo)+' stock</span><button class="chip" data-cmd="courier" data-v="'+f.id+'" '+(label||remaining||cmd.favour<40?'disabled':'')+'>'+(label||'Courier · 40')+'</button></div>';
-      }).join('')}`;
+      ${this.watch.controls()}`;
     const active = cmd.unitOrders.map(o => `<div class="row"><span>${esc(o.unit)} · ${esc(o.text)}</span><i>${esc(o.note || STATE_NAME[o.state])}</i><button class="chip" data-cmd="cancel" data-v="${o.id}">Cancel</button></div>`).join('');
-    setHTML($('cmdRight'), `${support}${active}<h3>Objectives</h3>${objs}<h3>Vehicles</h3>${vehs}<h3>Forward camps and supply</h3>${fobs}<h3>Reinforcements</h3>${rein}<h3>Events</h3>${ev}<h3>Reports</h3>${reports}<h3>Order history</h3>${hist}`);
+    // A changing clock or vehicle position redraws this whole column. Keep
+    // keyboard focus on the same dispatch, including the chosen courier site.
+    const right=$('cmdRight'), focused=right.querySelector<HTMLButtonElement>('.dispatch-grid button:focus');
+    setHTML(right, `${support}${active}<h3>Objectives</h3>${objs}<h3>Vehicles</h3>${vehs}<h3>Forward camps and supply</h3>${fobs}<h3>Reinforcements</h3>${rein}<h3>Events</h3>${ev}<h3>Reports</h3>${reports}<h3>Order history</h3>${hist}`);
+    if (focused && !focused.isConnected) {
+      const buttons=right.querySelectorAll<HTMLButtonElement>('.dispatch-grid button:enabled');
+      [...buttons].find(b=>b.dataset.cmd===focused.dataset.cmd && b.dataset.v===focused.dataset.v)?.focus({preventScroll:true});
+    }
     if (this.manage && this.game.ui.modalOpen) this.renderManage(true);
   }
 

@@ -106,6 +106,19 @@ function loadSettings(): SettingsData {
     d.binds = {...old, KeyV:old.BracketLeft ?? 'BracketLeft', Period:old.KeyV ?? 'KeyV'};
     delete d.binds.BracketLeft;
   }
+  // Older saves may use a new ability key. Follow the swap chain to find
+  // the physical key left free without moving the player's existing binds.
+  for (const action of ['Minus','Equal','Slash']) {
+    if (!d.binds || d.binds[action] || !Object.values(d.binds).includes(action)) continue;
+    const assigned=Object.entries(d.binds);
+    let free=action;
+    for (let i=0;i<assigned.length;i++) {
+      const previous=assigned.find(([,key])=>key===free);
+      if (!previous) break;
+      free=previous[0];
+    }
+    d.binds={...d.binds,[action]:free};
+  }
   if (typeof d.thirdPerson !== 'boolean') d.thirdPerson = true;
   if (!QUALITIES.includes(d.quality)) d.quality = DEFAULTS.quality;
   return d;

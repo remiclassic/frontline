@@ -9,6 +9,7 @@ import { HQ, MAP_HALF, WATER_Y, sideSign } from '../world/Layout';
 import type { Ladder, Section } from '../world/Dynamic';
 import type { Collider, RayHit } from '../world/Colliders';
 import type { Match } from './Match';
+import { veiled } from './Powers';
 import { ironTarget } from './Modes';
 import type { Soldier } from './Soldier';
 import type { Vehicle, VehicleAI } from './Vehicle';
@@ -1014,7 +1015,7 @@ export class AISystem {
   private operateTurret(s: Soldier, v: Vehicle, a: VehicleAim, dt: number) {
     const m = this.m, t = m.time, b = s.ai!;
     const tg = a.target;
-    if (tg && tg.state === 'alive') {
+    if (tg && tg.state === 'alive' && !veiled(m,tg,s.dist2(tg))) {
       const ty = tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + 1.0;
       const dx = tg.pos.x - v.pos.x, dz = tg.pos.z - v.pos.z, d = Math.hypot(dx, dz) || 1;
       const wantYaw = yawTo(dx, dz), wantPitch = clamp(Math.atan2(ty - (v.pos.y + 2.45) - (v.spec.gun === 2 ? 0.9 : 0), d), -0.14, 0.5);
@@ -1141,6 +1142,7 @@ export class AISystem {
     const m = this.m;
     const x = e.pos.x + e.leanX, z = e.pos.z + e.leanZ;
     let dx = x - ox, dy = ty - oy, dz = z - oz;
+    if (veiled(m,e,dx*dx+dz*dz)) return false;
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d < 1) return true;
     dx /= d; dy /= d; dz /= d;
@@ -1292,7 +1294,7 @@ export class AISystem {
       if (e.state !== 'alive') continue;
       const dx = e.pos.x - s.pos.x, dz = e.pos.z - s.pos.z;
       let dd = dx * dx + dz * dz;
-      if (dd > sight * sight) continue;
+      if (dd > sight * sight || veiled(m,e,dd)) continue;
       const d = Math.sqrt(dd);
       // scouts keep low and are noticed later, unless they give themselves away by firing
       if (e.cls === 'scout' && d > sight * 0.62 && t - e.lastShotT > 3 && !e.vehicle) continue;
@@ -1409,7 +1411,11 @@ export class AISystem {
     // no objectives (team deathmatch): hunt the nearest enemy
     if (!m.objectives.length) {
       let near: Soldier | null = null, nd = 1e12;
-      for (const e of foes) { if (e.state !== 'alive') continue; const d = s.dist2(e); if (d < nd) { nd = d; near = e; } }
+      for (const e of foes) {
+        if (e.state !== 'alive') continue;
+        const d=s.dist2(e);
+        if (d<nd && !veiled(m,e,d)) { nd=d; near=e; }
+      }
       const f = m.mode.focus?.(m, s.team, s);
       if (f) { [b.gx, b.gz] = m.nav.nearestFree(f.x + ((s.id * 37) % 22) - 11, f.z + ((s.id * 53) % 22) - 11); if (Math.hypot(b.gx - s.pos.x, b.gz - s.pos.z) < 5) { b.state = AIState.Idle; return; } }
       else if (near) { b.gx = near.pos.x; b.gz = near.pos.z; } else { b.gx = HQ[1 - s.team].x * 0.4; b.gz = 0; }
@@ -1631,6 +1637,8 @@ export class AISystem {
     let speed = 0, crouch = false, face = false, fyaw = s.yaw, fpitch = 0, fire = false;
     b.mx = b.mz = 0;
     if (s.zombie) speed=m.zombies!.pursue(s,dt);
+    // The player can slip out of close range between perception updates.
+    if (b.seen && b.target===m.player && veiled(m,m.player,s.dist2(m.player))) b.seen=false;
     const tg = b.target;
     if (b.lad && this.ladder(s, b, dt)) return;
     if (!m.zombies && tg && b.seen && !b.lad && s.dist2(tg)<3.1) m.tag(s,tg);

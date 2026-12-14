@@ -1,0 +1,89 @@
+/* The same controls fit the Armory column and the wider field-kit dialog. */
+#ui #modalBox[data-page=abilities]{width:min(660px,96vw)}
+#ui #modalBox[data-page=kits] .rack-open{flex-wrap:wrap}
+#ui #modalBox[data-page=kits] .rack-open>span{flex:auto}
+#warcamp #wc-panel:has(.ability-picker){padding:0 var(--pad) var(--pad)}
+#warcamp #wc-panel:has(.ability-picker) :is(.wc-speech,[data-camp="works:craft"]){display:none}
+#warcamp .wc-fitting .wc-armory-tabs button{padding:.7em .24em}
+@media(max-width:980px){
+  #warcamp .wc-fitting .wc-armory-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #warcamp .wc-armory-tabs button{font-size:.91em}
+  #warcamp .wc-armory-tabs .ap-extra{display:none}
+}
+@media(max-width:625px) and (orientation:landscape){
+  #warcamp .wc-fitting .wc-armory-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.ability-picker{
+  --ap-gold:#ffda90;--ap-cool:#a8ddd4;
+  container-type:inline-size;color:#f4ebda;font:500 14px/1.35 var(--font);text-align:left;
+}
+.ability-picker .ap-head{display:flex;justify-content:space-between;align-items:center;margin:.65em 0}
+.ability-picker .ap-head strong{font:700 1.2em/1.15 var(--royal-heading);color:var(--ap-gold)}
+.ability-picker :is(.ap-pins,.ap-options){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+:is(#ui,#warcamp) .ability-picker button{
+  display:flex;min-width:0;align-items:center;justify-content:center;gap:.45em;cursor:pointer;
+  font:600 .92em/1.15 var(--font);text-align:center;color:inherit;letter-spacing:normal;
+  padding:.6em .5em;border-radius:6px;border:1px solid #615950;
+  background:var(--royal-tile);box-shadow:var(--royal-rim);
+}
+:is(#ui,#warcamp) .ability-picker button svg,.ability-picker .ap-fixed svg{
+  width:1.45em;height:1.45em;color:var(--ap-gold);flex:none;
+}
+:is(#ui,#warcamp) .ability-picker button:is(:hover,:focus-visible){border-color:var(--ap-gold);filter:brightness(1.2)}
+:is(#ui,#warcamp) .ability-picker button:focus-visible{outline:2px solid #fff3cc;outline-offset:2px}
+:is(#ui,#warcamp) .ability-picker .ap-head button{padding:.45em 1em;color:var(--ap-gold)}
+:is(#ui,#warcamp) .ability-picker .ap-pins button{
+  justify-content:flex-start;gap:.68em;padding:.6em .75em;text-align:left;
+  background:radial-gradient(ellipse at 50% 50%,#293542,#141920);
+}
+:is(#ui,#warcamp) .ability-picker .ap-pins svg{width:2em;height:2em}
+:is(#ui,#warcamp) .ability-picker .ap-pins small{
+  display:block;color:#e0c18c;margin:0 0 .2em;font:600 11px/1.1 var(--font);letter-spacing:.09em;text-transform:uppercase;
+}
+:is(#ui,#warcamp) .ability-picker button[aria-pressed=true]{
+  border-color:#ffcd75;color:#ffe5ac;box-shadow:inset 0 0 0 1px #ffcb6a55;
+  background:radial-gradient(ellipse at 50% 5%,#614522,#332315);
+}
+.ability-picker kbd{
+  font:600 12px/1.28 var(--font);min-width:1.5em;max-width:90%;padding:0 .27em;
+  color:#ffe6b9;text-align:center;background:#0a0e14;border-radius:4px;border:1px solid #aa936d8c;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.ability-picker .ap-pins kbd{flex:none;margin-left:auto;max-width:28%}
+.ability-picker .ap-fixed b{color:var(--ap-gold)}
+.ability-picker [role=status]{color:#e5d9c7;font-size:.93em;margin:.6em 0}
+.ability-picker .ap-options{margin-bottom:.8em}
+:is(#ui,#warcamp) .ability-picker .ap-options button{
+  justify-content:flex-start;align-items:stretch;flex-direction:column;gap:.28em;
+  text-align:left;padding:.65em .7em;line-height:1.24;
+}
+.ability-picker .ap-title{display:flex;align-items:center;color:var(--ap-gold);gap:.45em;font-size:1.07em}
+.ability-picker .ap-time{display:block;color:var(--ap-cool);font:500 12px/1.25 var(--font);font-variant-numeric:tabular-nums}
+.ability-picker .ap-detail{font-weight:400;color:#f4ebda}
+.ability-picker .ap-options b{
+  margin-left:auto;min-width:1.28em;padding:.08em 0;border-radius:3px;text-shadow:none;
+  background:#dbb46f;color:#211706;font-size:.9em;text-align:center;
+}
+.ability-picker .ap-fixed{
+  display:flex;align-items:center;gap:.8em;padding:.74em .3em;
+  border-top:1px solid #997e4e8a;color:#ddd5c7;font-size:.96em;
+}
+.ability-picker .ap-fixed svg{width:2em;height:2em}
+.ability-picker .ap-fixed kbd{flex:none;margin-left:auto;max-width:24%}
+.ability-picker .ap-fixed .ap-time{margin:.2em 0}
+.ability-picker .ap-help{padding-top:.65em;border-top:1px solid #997e4e8a;font-size:.91em;color:#d7c9b7}
+.touch .ability-picker :is(kbd,.ap-help span){display:none}
+@container(min-width:510px){
+  .ability-picker .ap-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container(max-width:405px){
+  :is(#ui,#warcamp) .ability-picker :is(.ap-options,.ap-pins) button{font-size:12px;padding:.62em .5em}
+  .ability-picker :is(.ap-pins,.ap-options){gap:5px}
+  .ability-picker [role=status]{min-height:2.65em}
+  .ability-picker .ap-title{gap:.3em}
+}
+@container(max-width:310px){
+  .ability-picker .ap-options{grid-template-columns:1fr}
+  :is(#ui,#warcamp) .ability-picker .ap-pins button{flex-wrap:wrap;gap:.35em}
+  :is(#ui,#warcamp) .ability-picker .ap-pins svg{display:none}
+}

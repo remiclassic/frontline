@@ -193,6 +193,8 @@ export class TouchControls {
     };
     for (const b of B) make(b, this.root);
     for (const b of MORE) make(b, this.more);
+    // Keep the three power targets in the layer that owns the touch pads.
+    this.root.append(document.getElementById('abilityBar')!);
     document.body.appendChild(this.root);
 
     this.rotate = document.createElement('div');
@@ -315,9 +317,12 @@ export class TouchControls {
     e.preventDefault();
     const inp = this.g.input;
     for (const t of Array.from(e.changedTouches)) {
-      const el = (t.target as HTMLElement).closest('[data-tb]') as HTMLElement | null;
+      const el = (t.target as HTMLElement).closest('[data-tb],[data-ability]') as HTMLElement | null;
       if (el) {
-        const b = all.get(el.dataset.tb!) ?? this.ctxBtn(el.dataset.tb!);
+        const action=el.dataset.ability;
+        if (action && el.ariaDisabled==='true') continue;
+        const b:Btn=action ? {id:'ability',label:el.title,key:action} :
+          all.get(el.dataset.tb!) ?? this.ctxBtn(el.dataset.tb!);
         el.classList.add('on');
         this.fingers.set(t.identifier, { kind: 'btn', x: t.clientX, y: t.clientY, ox: t.clientX, oy: t.clientY, btn: b, el });
         if (b.id.startsWith('ctx-')) this.heldContext += b.id.slice(4);
