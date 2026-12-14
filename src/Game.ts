@@ -1322,6 +1322,7 @@ export class Game {
       this.ui.toast('Window controls', 'Mouse or arrow keys to look · Esc pauses', 'f');
     };
     inp.onKey = (code) => {
+      if(this.ui.story.film){this.ui.story.film.key(code);return}
       if(this.still){if(code==='Escape')this.closePhoto();return;}
       if(this.cinema){this.cinema.key(code);return;}
       if(this.visit){this.visit.key(code);return;}
@@ -1480,6 +1481,12 @@ export class Game {
     this.terrain.setDetailScale(lodScale);
     inp.pollPad(raw, !!m?.player.vehicle);
     this.touch?.update();
+    if(this.state==='menu'&&ui.story.film){
+      this.audio.update(dt,false,0,false,ui.story.film.score);
+      ui.story.film.frame(raw);
+      inp.endFrame();
+      return;
+    }
     let engine = false, vspeed = 0;
 
     if (this.cinema) this.cinema.update(raw);

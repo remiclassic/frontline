@@ -5,6 +5,8 @@ import { storyPhases } from '../core/StoryChapters';
 import { chapterIds, current, finished, freshStory, isOpen, progressLabel, reportIds, reportUnlocks, blankStep } from '../core/StorySave';
 import { MAPS } from '../world/maps';
 import { mountStoryPuzzle } from './StoryPuzzle';
+import { BellFilm } from './BellFilm';
+import { afterStep, availableScenes, sceneNames, type Moment } from '../core/BellScript';
 import './story.css';
 
 const acts=['A voice off the map','Forty-three doors','The marshal’s hand','The price of dry ground'];
@@ -19,6 +21,36 @@ export class StoryPanel {
   private board=false;
   private reset=false;
   private previous='';
+  private beforeBattle=0;
+  film?:BellFilm;
+  stopFilm(){
+    this.film?.dispose();
+    this.film=undefined;
+  }
+  private scene(id:string,beat:Moment,start=false){
+    const run=this.run;
+    const label=start?(run.stage==='battle'?'Deploy →':'Investigate →'):'Return →';
+    this.film=new BellFilm(this.g,this.box,chapter(id),beat,label,complete=>{
+      this.stopFilm();
+      if(complete&&start&&id===this.selected&&run.introduced(id)){
+        if(this.begin())return;
+      }
+      this.draw();
+    });
+  }
+  private begin(){
+    if(this.run.stage==='puzzle')this.board=true;
+    if(this.run.stage!=='battle')return false;
+    this.beforeBattle=this.run.progress.battles;
+    this.returning=true;this.previous=this.selected;this.run.result='';
+    this.g.startStoryBattle();return true;
+  }
+  private transition(){
+    const p=this.run.data.progress[this.selected];
+    if(!p){this.draw();return}
+    this.updateLabels();
+    this.scene(this.selected,afterStep(this.selected,p));
+  }
   private get run(){return this.g.story}
   constructor(private g:Game){}
   get label(){return progressLabel(this.run.live)}
@@ -34,9 +66,11 @@ export class StoryPanel {
       this.tab=this.selected.startsWith('D')?'reports':'chapters';
       this.previous='';
     }
+    const cleared=this.returning&&(run.data.progress[this.selected]?.battles??0)>this.beforeBattle;
     this.returning=false;
     this.reset=false;this.board=false;
     if(!isOpen(run.live,this.selected))this.selected=current(run.live);
+    if(cleared){this.transition();return}
     this.draw();
   }
   private draw(){
@@ -62,10 +96,13 @@ export class StoryPanel {
       const phases=storyPhases(id,d.choices,d.difficulty),phase=phases[p.battles];
       const badge=phase?.hunt?'Beast Hunt':phase?.frontier?'Wild Frontiers':phase?MODES[phase.battle.mode].name:'';
       const begun=!!d.progress[id];
+      const fresh=!p.introduced&&!p.battles&&!p.solved&&!p.losses;
+      const summary=fresh&&id==='01'?'Your first Bell Day as captain. Eight towns wait for the morning roll. Clover has saved you a place beside the marshal.':
+        fresh&&id==='08'?'At Switchback Station, the bell keeper is setting places for supper. You finally get to meet the voice on the line.':c.intro;
       const subtitle=step==='done'?'Chapter complete':step==='choice'?'A decision for the company':step==='bell'?'Homecoming':
         step==='puzzle'?'Investigation':badge+(phases.length>1?' · '+(p.battles+1)+' / '+phases.length:'');
       html+=`<div class="nb-banner" style="--nb-image:url('${photos}')"><div>${info}<h2>${c.title}</h2>
-        <p>${step==='done'?c.outro:c.intro}</p></div></div><div class="nb-content">`;
+        <p>${step==='done'?c.outro:summary}</p></div></div><div class="nb-content">`;
       if(run.result&&this.previous===id)html+=`<div class="nb-result" role="status">${run.result}</div>`;
       html+=`<div class="nb-kicker">${subtitle}${p.solved?' &nbsp; · &nbsp; Puzzle solved':''}${p.battles?' &nbsp; · &nbsp; '+p.battles+' field stage'+(p.battles===1?'':'s')+' cleared':''}</div>`;
       if(step==='done'){
@@ -80,10 +117,12 @@ export class StoryPanel {
         html+='<p>Hang Fen’s carved leaf with the other forty-two. Nell hands you the rope. The table is waiting.</p>'+button('bell','Ring the ninth bell',true);
       }else{
         const text=step==='puzzle'?c.objective:phase.objective;
-        const action=step==='puzzle'?'Solve puzzle':p.losses?'Retry battle':!begun&&id==='01'?'Start story':begun?'Continue battle':'Deploy';
+        const action=fresh?(id==='01'?'Start story':report?'Start detour':'Start chapter'):step==='puzzle'?'Solve puzzle':p.losses?'Retry battle':begun?'Continue battle':'Deploy';
         html+=`<p>${escapeText(text)}</p><div class="nb-actions">${run.save.blocked?'':button('begin',action+' →',true)}
           <div class="nb-difficulty" role="group" aria-label="Difficulty">${DIFFICULTY_IDS.map(k=>`<button class="nb-button" data-nb="difficulty:${k}" aria-pressed="${d.difficulty===k}">${DIFFICULTY[k].name}</button>`).join('')}</div></div>`;
       }
+      html+='<div class="nb-reels">'+button('intro','▶ Watch introduction')+
+        availableScenes(id,p).filter(k=>id!=='01'||k!=='open').map(k=>button('film:'+k,'▶ '+sceneNames[k])).join('')+'</div>';
       html+=`<div class="nb-save">${run.replay?'Practice · Story progress unchanged':run.save.warning?'Check save status above.':'Autosaves on this device after each puzzle, field stage and choice. An unfinished battle restarts.'}</div>
         <div class="nb-tabs">${(['chapters','reports','journal'] as const).map((t,i)=>`<button class="nb-button" aria-pressed="${t===this.tab}" data-nb="${t}">${['Chapters','Detours','Journal'][i]}</button>`).join('')}</div>`;
       if(this.tab==='journal'){
@@ -124,7 +163,8 @@ export class StoryPanel {
       host.dataset.crew=d.choices.train??'';
       mountStoryPuzzle(host,id,(help,basin)=>{
         if(!host.isConnected||run.id!==id||!this.g.ui.modalOpen)return;
-        run.solve(help,basin);this.board=false;this.draw();
+        this.board=false;
+        if(run.solve(help,basin))this.transition();else this.draw();
       });
     }
   }
@@ -134,16 +174,22 @@ export class StoryPanel {
     let keepScroll=false;
     switch(cmd){
       case 'leave':this.g.ui.closeModal();return;
+      case 'intro':this.scene('01','open');return;
+      case 'film':{
+        const available=availableScenes(this.selected,run.data.progress[this.selected]??blankStep());
+        const scene=available.find(k=>k===v);
+        if(scene)this.scene(this.selected,scene);
+        return;
+      }
       case 'begin':
         if((run.id!==this.selected||!run.data.progress[this.selected])&&!run.start(this.selected))break;
-        if(run.stage==='puzzle'){this.board=true;break}
-        if(run.stage==='battle'){
-          this.returning=true;this.previous=this.selected;run.result='';
-          this.g.startStoryBattle();return;
+        if(!run.progress.introduced&&!run.progress.battles&&!run.progress.solved&&!run.progress.losses){
+          this.scene(this.selected,'open',true);return;
         }
+        if(this.begin())return;
         break;
-      case 'choose':run.choose(v);break;
-      case 'bell':if(run.ring())this.g.audio.matchEnd(true);break;
+      case 'choose':if(run.choose(v)){this.transition();return}break;
+      case 'bell':if(run.ring()){this.transition();return}break;
       case 'back':this.board=false;break;
       case 'next':case 'select':{
         const target=cmd==='next'?current(run.live):v;

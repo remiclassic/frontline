@@ -706,6 +706,7 @@ export class UI {
   }
 
   openModal(kind: string) {
+    this.story.stopFilm();
     if (kind !== 'battle') this.fields.close();
     if (kind !== this.modalKind) { $('modalBox').scrollTop = 0; this.packNote = ''; }
     $('modalBox').dataset.page = kind;
@@ -1080,7 +1081,7 @@ export class UI {
     }
     $('modal').classList.add('show');
   }
-  closeModal() { this.fields.close(); this.modalKind = ''; this.command.closeManage(); $('modal').classList.remove('show'); this.menuFoot(); }
+  closeModal() { this.story.stopFilm(); this.fields.close(); this.modalKind = ''; this.command.closeManage(); $('modal').classList.remove('show'); this.menuFoot(); }
   get modalOpen() { return this.modalKind !== ''; }
 
   private classCards() {

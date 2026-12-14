@@ -66,6 +66,10 @@ export class StoryRun {
     }
     return this.change(d=>{d.selected=id;d.progress[id]??=blankStep()});
   }
+  introduced(id:string){
+    if(this.id!==id||!this.data.progress[id]||this.playing)return false;
+    return this.change(d=>d.progress[id].introduced=true);
+  }
   beginBattle(){
     if(this.playing||this.stage!=='battle')return;
     const {run,revision}=this.data;

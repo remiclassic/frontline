@@ -7,7 +7,7 @@ export const numberOf = (n:number)=>String(n).padStart(2,'0');
 export const chapterIds = Array.from({length:16},(_,i)=>numberOf(i+1));
 export const reportIds = Array.from({length:12},(_,i)=>'D'+numberOf(i+1));
 const ids = [...chapterIds,...reportIds];
-export type Checkpoint = { solved:boolean; assisted:boolean; battles:number; done:boolean; losses:number };
+export type Checkpoint = { solved:boolean; assisted:boolean; battles:number; done:boolean; losses:number; introduced?:boolean };
 export type StoryData = {
   version:1; run:string; revision:number; difficulty:Difficulty; choices:StoryChoices;
   selected:string; progress:Record<string,Checkpoint>;
@@ -39,6 +39,7 @@ export function validStory(value:unknown):value is StoryData {
   for(const [id,p] of Object.entries(d.progress)){
     const phases=id==='08'||id==='D02'?2:1;
     if(!ids.includes(id)||!p||typeof p.solved!=='boolean'||typeof p.assisted!=='boolean'||typeof p.done!=='boolean'||
+      (p.introduced!==undefined&&typeof p.introduced!=='boolean')||
       !count(p.battles,phases)||!count(p.losses)||(p.assisted&&!p.solved))return false;
     const first=storyChapters.find(c=>c.id===id)!.puzzleFirst;
     if(first?!p.solved&&p.battles>0:p.solved&&p.battles<phases)return false;

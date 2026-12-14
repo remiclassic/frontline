@@ -449,6 +449,19 @@ export class AudioManager {
   }
   uiHover() { this.tone('ui', 'sine', 1500, 1500, 0.035, 0.035); }
   uiClick() { this.tone('ui', 'square', 620, 420, 0.07, 0.07); this.play('click', 'ui', 0.3, 1.2); }
+  /** A single strike. The director times the replies so a skip cancels the rest of the roll. */
+  storyNote(cue:'call'|'roll'|'ninth'|'knock'|'chord',index=0) {
+    if(cue==='knock'){this.play('clack','sfx',.3,.74);return}
+    if(cue==='chord'){
+      for(const f of [220,329.63,440,587.33])this.tone('music','triangle',f,f,2.6,.04);
+      return;
+    }
+    const short=cue==='roll';
+    const note=short?[440,392,329.63,293.66,329.63,392,440,293.66][index]:cue==='call'?220:587.33;
+    for(const [multiple,gain,decay] of [[1,.14,1],[2.01,.054,.68],[3.06,.03,.34],[4.21,.017,.23]]){
+      this.tone('sfx','sine',note*multiple,note*multiple*.997,(short?.8:3.6)*decay,gain*(short?.62:1),0,short?index*.1-.35:.08);
+    }
+  }
   deploy() { this.tone('ui', 'sawtooth', 110, 220, 0.5, 0.1); this.tone('ui', 'triangle', 440, 880, 0.4, 0.1, 0.1); }
   resupply() { this.play('clack', 'sfx', 0.5, 1.3); this.tone('ui', 'sine', 900, 1200, 0.12, 0.08); }
   revive() { [660, 880, 1100].forEach((f, i) => this.tone('ui', 'sine', f, f, 0.25, 0.12, i * 0.08)); }

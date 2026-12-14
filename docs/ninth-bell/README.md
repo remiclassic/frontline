@@ -16,7 +16,7 @@ The Northwind Coalition already has a motto. *Hold the line. Bring everyone home
 
 ## The shape of one run
 
-[Play Story Mode](https://remiclassic.github.io/frontline/play.html?story) or choose **Story Mode** at the Grand War Table. The playable campaign uses field battles, narrative briefings, puzzle boards and four decisions across all 16 chapters and 12 detours. The design below also describes planned scenes and mechanics. In this release, scenes such as the walk through Graft and the homecoming use illustrated text and choices. Checkpoints save completed stages. Unfinished battles restart.
+[Play Story Mode](https://remiclassic.github.io/frontline/play.html?story) or choose **Story Mode** at the Grand War Table. Choose **Watch introduction** for the Bell Day prologue or **Start story** to play. Ninety animated scenes connect the field battles, puzzle boards and four decisions across 16 chapters and 12 detours. Reply to characters, replay unlocked scenes and switch between automatic and manual dialogue. On supported devices, **Read aloud** uses installed English voices. The design below also describes planned features such as a free walk through Graft. Checkpoints save completed stages. Unfinished battles restart.
 
 | Act | Chapters | Target | What the player learns |
 | --- | --- | ---: | --- |

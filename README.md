@@ -173,6 +173,10 @@ On a controller, D-pad down toggles Build, left and right cycle plans, **X** rot
 
 [Story Mode · The Ninth Bell](https://remiclassic.github.io/frontline/play.html?story) follows a missing village through 16 chapters and 12 optional detours. Open **Story Mode** at the bottom of the Grand War Table, in Quick access or from the classic menu. Win field objectives, work through the puzzle boards and decide which ground the river takes.
 
+Choose **Start story** to join Clover and Marshal Rowan for the Bell Day roll. **Watch introduction** plays the opening on its own from any chapter. The campaign includes 90 in-engine scenes. Short replies shape conversations, while the four campaign decisions change later scenes and the ending. Use the scene buttons on a chapter page to revisit moments you’ve reached.
+
+**Auto** advances the dialogue until your next reply or the end of the scene. Use the arrow keys to move between lines, **1** or **2** to answer and **Esc** to return to the briefing. **Skip scene** continues to the next activity. Where available, **Read aloud** uses English voices installed on your device.
+
 The menu shows your current chapter and completed chapters. Completed field stages, puzzles and choices save in this browser. Leaving during a battle restarts that stage. Use **About & saves** to transfer progress, **Journal** to review decisions and **Replay chapter** to practise without changing your story. Detours open after chapters 4, 8, 12 and 14.
 
 [Design book and puzzle studies](docs/ninth-bell/README.md) contain spoilers and describe additional planned scenes.
