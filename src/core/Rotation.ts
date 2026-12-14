@@ -1,7 +1,7 @@
 import { MODE_IDS, type BattleConfig,type GameMode } from '../config';
 import { FACTION_IDS } from '../sim/Factions';
 import { signatureOf } from '../sim/Battlegroups';
-import { MAP_IDS, MAPS } from '../world/maps';
+import { BATTLE_MAP_IDS, MAP_IDS, MAPS, SKYFALL_MAP_IDS } from '../world/maps';
 import { castles, fieldBattle, fieldModes, fitsMode, railAvailable, signatureFields } from './Battlefields';
 import { trenchFields } from '../world/MarchTerrain';
 
@@ -10,6 +10,7 @@ export const lists=['Shuffle','Infantry','Vehicles','Castles','Expeditions','My 
 export const tourIndex=6;
 export const trenchIndex=7;
 export const skyfallIndex=8;
+export const skyfallFields=['ravenspike',...SKYFALL_MAP_IDS,'blackhammer','mourning','ashwick','briarwood','emberfall'];
 export type Rotation={list:number;round:number;start:number;ramp:boolean;signature:boolean;queue?:Round[]};
 const featured = (map:string):Round => ({map,mode:fieldModes(MAPS[map])[0]});
 const playlist = (modes:GameMode[]) => [...signatureFields,...MAP_IDS.filter(id=>!signatureFields.includes(id))]
@@ -25,14 +26,14 @@ const tours: Record<number,Round[]> = {
   4: playlist(['caches','crowns','raas']),
   [tourIndex]: signatureFields.map(featured),
   [trenchIndex]: trenchFields.map(featured),
-  [skyfallIndex]: ['ravenspike','blackhammer','mourning','ashwick','briarwood','emberfall'].map(map=>({map,mode:'skyfall'})),
+  [skyfallIndex]: skyfallFields.map(map=>({map,mode:'skyfall'})),
 };
 
 export function rotate(b:BattleConfig,r:Rotation,low=false):BattleConfig{
   const i=r.start+r.round;
   const entry=r.queue?.[r.round%r.queue.length];
   const custom=!!entry||r.list===5;
-  const pool=tours[r.list]??MAP_IDS.filter(id=>fitsMode(MAPS[id],b.mode)).map(map=>({map,mode:b.mode}));
+  const pool=tours[r.list]??BATTLE_MAP_IDS.filter(id=>fitsMode(MAPS[id],b.mode)).map(map=>({map,mode:b.mode}));
   const {map,mode}=entry??pool[i%pool.length];
   const setup=custom && mode!=='skyfall' && map!=='titans-reach' ? {...b,map,mode,layer:'standard'} : fieldBattle(map,mode,low);
   const left=FACTION_IDS[i%FACTION_IDS.length],right=FACTION_IDS[(i+1)%FACTION_IDS.length];
@@ -48,12 +49,12 @@ export type Round={map:string;mode:GameMode};
 export type Book={maps:string[];modes:GameMode[];queue:Round[];ramp:boolean;signature:boolean;next?:Rotation};
 export const bookKey='frontline.rotation.v1';
 export function legalRound(r:Round){
-  return !!r&&MAP_IDS.includes(r.map)&&MODE_IDS.includes(r.mode)&&fitsMode(MAPS[r.map],r.mode)&&r.mode!=='sandbox';
+  return !!r&&BATTLE_MAP_IDS.includes(r.map)&&MODE_IDS.includes(r.mode)&&fitsMode(MAPS[r.map],r.mode)&&r.mode!=='sandbox';
 }
 export function validBook(b:Book){
   const validQueue=(q:Round[])=>Array.isArray(q)&&q.length<=24&&q.every(legalRound);
   const r=b?.next;
-  return !!b&&Array.isArray(b.maps)&&b.maps.length<=MAP_IDS.length&&b.maps.every(id=>MAP_IDS.includes(id))&&
+  return !!b&&Array.isArray(b.maps)&&b.maps.length<=BATTLE_MAP_IDS.length&&b.maps.every(id=>BATTLE_MAP_IDS.includes(id))&&
     Array.isArray(b.modes)&&b.modes.length<=MODE_IDS.length&&b.modes.every(id=>MODE_IDS.includes(id))&&
     validQueue(b.queue)&&typeof b.ramp==='boolean'&&typeof b.signature==='boolean'&&
     (r===undefined||!!r&&Number.isInteger(r.list)&&r.list>=0&&r.list<lists.length&&

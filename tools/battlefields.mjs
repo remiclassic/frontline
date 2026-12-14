@@ -35,7 +35,8 @@ try {
   const base=site ? site.replace(/\/?$/, '/') : server.resolvedUrls.local[0];
   if (trench) {
     await page.goto(base);
-    assert.equal(await page.locator('.shots a[href*="field="]').count(),27);
+    assert.equal(await page.locator('.shots a[href*="field="]').count(),31);
+    assert.equal(await page.locator('.shots a[href*="skyfall&field="]').count(),3);
     await page.locator('.shots a[href*="field=ravenspike"]').click();
     await page.waitForFunction(()=>window.__game?.camp&&__game.bootMs>0&&__game.ui.modalOpen);
     assert.deepEqual(await page.evaluate(()=>[__game.battle.map,__game.battle.mode,__game.battle.vehicles]),['ravenspike','frontlines',false]);
@@ -65,9 +66,9 @@ try {
   await page.waitForFunction(()=>window.__game?.camp&&__game.state==='menu'&&__game.bootMs>0);
   if(!await page.locator('#wc-panel[data-page=command]').isVisible())await click('[data-camp=command]');
   await click('[data-camp="modal:battle"]');
-  assert.equal(await page.locator('.maps .mapcard').count(),27);
+  assert.equal(await page.locator('.maps .mapcard').count(),31);
   await click('[data-act=map-filter][data-v=new]');
-  assert.equal(await page.locator('.maps .mapcard').count(),14);
+  assert.equal(await page.locator('.maps .mapcard').count(),17);
   await click('[data-k=map][data-v=ironwood]');
   await click('[data-act=map-setup]');
   await shot('ironwood');

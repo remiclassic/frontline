@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 const require = createRequire(import.meta.url);
 const { chromium } = require(require.resolve('playwright-core', { paths: [process.cwd(), process.cwd() + '/node_modules/.phase8-tools'] }));
 const settings = {
+  sunspire:'hour=15.7&weather=clear&lens=67', bellgarden:'hour=8.8&weather=clear&lens=65', rimeworks:'hour=9.4&weather=clear&lens=67',
   ravenspike:'hour=18.44&weather=clear', briarwood:'hour=7.6&weather=clear', greywatch:'hour=16.9&weather=clear', mourning:'hour=18.25&weather=overcast',
   valley:'hour=17.7', dust:'hour=16.9', frost:'hour=7.9', coast:'hour=17.9',
   iron:'hour=17.7', alpine:'hour=8.4', reactor:'hour=17.2', medcoast:'hour=9.1',

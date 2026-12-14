@@ -165,6 +165,10 @@ export function heightFn(x: number, z: number) {
     // a harbour is only levelled on its landward side: the quay drops straight into the sea towards +z
     if (d2 < outer * outer) h = lerp(h, s.h, smoothstep(outer, s.r * 0.75, Math.sqrt(d2)) * (s.kind === 'harbour' ? smoothstep(29, 17, dz) : 1));
   }
+  // Below Sunspire's sea wall the paved quay drops straight into the bay.
+  // Keep the rolling coastline on either side of the harbour.
+  if (MAP.id==='sunspire' && z>37.5)
+    h=lerp(h,-4.5,smoothstep(37.5,40,z)*smoothstep(114,88,Math.abs(x)));
   // Keep the pedestrian square, range and proving ground on a common
   // foundation. The east apron meets the timber deck at the river.
   if (MAP.id==='warcamp') {

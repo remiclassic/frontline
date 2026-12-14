@@ -1,13 +1,14 @@
-import {lists,readBook,writeBook,legalRound,type Round,type Rotation} from '../core/Rotation';
+import {lists,readBook,writeBook,legalRound,skyfallFields,type Round,type Rotation} from '../core/Rotation';
 import {MODE_IDS,MODES,type GameMode} from '../config';
-import {MAP_IDS,MAPS} from '../world/maps';
-import {castles,signatureFields} from '../core/Battlefields';
+import {BATTLE_MAP_IDS,MAPS,SKYFALL_MAP_IDS} from '../world/maps';
+import {signatureFields} from '../core/Battlefields';
 import './playlists.css';
 import {replayKey,replaySeconds} from './Highlights';
 
 export function playlists(box:HTMLElement,start:(r:Rotation)=>void){
   const book=readBook();
-  let map=book.maps[0]??MAP_IDS[0],mode=book.modes[0]??'conquest';
+  let map=book.maps[0]??BATTLE_MAP_IDS[0],mode=book.modes[0]??'conquest';
+  const newDrops=new Intl.ListFormat('en').format(SKYFALL_MAP_IDS.map(id=>MAPS[id].name));
   const wrap=document.createElement('section');
   box.append(wrap);
   wrap.className='rotationBook';
@@ -18,18 +19,23 @@ export function playlists(box:HTMLElement,start:(r:Rotation)=>void){
     return [...ids].sort((a,b)=>Number(stars.includes(b))-Number(stars.includes(a))).map(id=>
       '<option value="'+id+'" '+(id===selected?'selected':'')+'>'+(stars.includes(id)?'★ ':'')+name(id)+'</option>').join('');
   }
+  function modeOptions(){
+    const modes=MODE_IDS.filter(mode=>legalRound({map,mode}));
+    if(!modes.includes(mode))mode=book.modes.find(id=>modes.includes(id))??modes[0];
+    return options(modes,id=>MODES[id as GameMode].name,book.modes,mode);
+  }
   function draw(){
     wrap.innerHTML=`<div class="opgrid">${lists.map((name,i)=>'<button class="btn" data-act="rotate" data-v="'+i+'">'+name+'</button>').join('')}</div>
-    <p><b>Skyfall</b> · Board the airship for a 4v4 drop on six fields, starting at Ravenspike. Buy gear before boarding or during play.</p>
+    <p><b>Skyfall</b> · Drop into 4v4 matches across ${skyfallFields.length} fields. Start at Ravenspike, then fly to ${newDrops}. Buy gear before boarding or during play.</p>
     <p>Trenchline takes you from Ravenspike’s ruined chapel through Briarwood Cut and Greywatch Heights to Mourning Bells. Field tour starts in Ironwood Valley and visits all ${signatureFields.length} new fields.</p>
     <div class="rotationLine"><label><input id="rotateRamp" type="checkbox" ${book.ramp?'checked':''}> Increase difficulty every two rounds</label>
     <label><input id="rotateGroups" type="checkbox" ${book.signature?'checked':''}> Signature battlegroups</label></div>
     ${book.next?'<button class="btn" data-play="resume">Resume '+(book.next.queue?'queue':lists[book.next.list])+' · Round '+(book.next.round+1)+'</button>':''}
     <label>Map replay · last <select id="historyLength" aria-label="Map replay duration">${[30,90,180].map(n=>`<option value="${n}" ${n===replaySeconds()?'selected':''}>${n} seconds</option>`).join('')}</select></label>
     <h3>My queue · ${book.queue.length}/24</h3>
-    <div class="rotationLine"><select aria-label="Map">${options(MAP_IDS,id=>MAPS[id].name,book.maps,map)}</select>
+    <div class="rotationLine"><select aria-label="Map">${options(BATTLE_MAP_IDS,id=>MAPS[id].name,book.maps,map)}</select>
     <button class="btn" data-play="map" aria-label="Favourite map" aria-pressed="${book.maps.includes(map)}">★</button>
-    <select aria-label="Mode">${options(MODE_IDS.filter(id=>id!=='sandbox'),id=>MODES[id as GameMode].name,book.modes,mode)}</select>
+    <select aria-label="Mode">${modeOptions()}</select>
     <button class="btn" data-play="mode" aria-label="Favourite mode" aria-pressed="${book.modes.includes(mode)}">★</button>
     <button class="btn" data-play="add">Add</button>
     <button class="btn primary" data-play="start" ${book.queue.length?'':'disabled'}>Play queue</button></div>
@@ -47,6 +53,7 @@ export function playlists(box:HTMLElement,start:(r:Rotation)=>void){
     }
     const [a,b]=wrap.querySelectorAll('.rotationLine select') as NodeListOf<HTMLSelectElement>;
     map=a.value;mode=b.value as GameMode;
+    if(el===a)b.innerHTML=modeOptions();
     book.ramp=wrap.querySelector<HTMLInputElement>('#rotateRamp')!.checked;
     book.signature=wrap.querySelector<HTMLInputElement>('#rotateGroups')!.checked;
     wrap.querySelector('[data-play=map]')!.setAttribute('aria-pressed',String(book.maps.includes(map)));
@@ -60,7 +67,7 @@ export function playlists(box:HTMLElement,start:(r:Rotation)=>void){
     if(act==='resume'&&book.next)return start(book.next);
     if(act==='start'&&book.queue.length)return start({list:5,round:0,start:0,ramp:book.ramp,signature:book.signature,queue:book.queue.slice()});
     if(act==='add'){
-      if(!legalRound({map,mode}))return note('Castle Siege needs a fortress. Choose '+castles.map(id=>MAPS[id].name).join(', ')+'.');
+      if(!legalRound({map,mode}))return note('Choose a mode available on '+MAPS[map].name+'.');
       if(book.queue.length>=24)return note('Remove a round before adding another.');
       book.queue.push({map,mode});
     }

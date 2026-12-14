@@ -1,7 +1,7 @@
 import { Terrain } from '../world/Terrain';
 import { drawTrail } from './Trail';
 import { NavGrid } from '../world/NavGrid';
-import { MAP_HALF, ROADS, HQ, BRIDGE, TRENCHES, survey } from '../world/Layout';
+import { MAP, MAP_HALF, ROADS, HQ, BRIDGE, TRENCHES, survey } from '../world/Layout';
 import { GRID_N, type Match, type SpawnPoint, type Mark, type Fob } from '../sim/Match';
 import type { Vehicle } from '../sim/Vehicle';
 import type { Soldier } from '../sim/Soldier';
@@ -247,7 +247,7 @@ export class MapView {
     canvas.addEventListener('mouseleave', () => { this.hover = ''; });
   }
 
-  resetView() { this.zoom = 1; this.cx = 0; this.cz = 0; }
+  resetView() { this.zoom = MAP?.skyfall ? 2.4 : 1; this.cx = 0; this.cz = 0; }
   private clampView() { const lim = MAP_HALF - MAP_HALF / this.zoom; this.cx = Math.max(-lim, Math.min(lim, this.cx)); this.cz = Math.max(-lim, Math.min(lim, this.cz)); }
   /** Zoom by a factor, keeping the point under the cursor (or the centre) where it is. */
   zoomAt(f: number, e?: MouseEvent) {
@@ -334,6 +334,19 @@ export class MapView {
       }
     }
 
+    if (F.objectives && MAP.skyfall && Z>=2) {
+      ctx.save();
+      font(12);
+      ctx.lineJoin='round';
+      ctx.lineWidth=3.6*u;
+      ctx.strokeStyle='#19232de0';
+      ctx.fillStyle='#fff0cc';
+      for(const [name,x,z] of MAP.skyfall.callouts){
+        ctx.strokeText(name,X(x),Y(z));
+        ctx.fillText(name,X(x),Y(z));
+      }
+      ctx.restore();
+    }
     if (m.territory) drawTerritory(ctx, m, pt, X, Y, k * TERR_CELL, true, u);
     // HQs
     for (let i = 0; i < 2; i++) {

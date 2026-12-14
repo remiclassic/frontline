@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BATTLE, MODE_IDS, TEAM_SIZES, MINUTE_OPTS, TICKET_OPTS } from '../src/config';
 import { fieldBattle, fieldModes, fitsMode, signatureFields, selectField, checkLayout } from '../src/core/Battlefields';
-import { legalRound, rotate, tourIndex, skyfallIndex } from '../src/core/Rotation';
-import { MAPS, MAP_IDS } from '../src/world/maps';
+import { legalRound, rotate, tourIndex, skyfallFields, skyfallIndex, validBook } from '../src/core/Rotation';
+import { BATTLE_MAP_IDS, MAPS, MAP_IDS, SKYFALL_MAP_IDS } from '../src/world/maps';
 import { normalizeMap } from '../src/world/MapStore';
 import { pickLayer, layerFits, previewLayout } from '../src/world/Layers';
 import { cleanup, match, run, sane, seed, world } from './harness';
 
 describe('battlefield recommendations', () => {
   it('offers every mode, and each setup is possible in Custom Battle', () => {
-    expect(new Set(MAP_IDS.flatMap(id=>fieldModes(MAPS[id])))).toEqual(new Set(MODE_IDS));
-    for (const id of MAP_IDS) {
+    expect(new Set(BATTLE_MAP_IDS.flatMap(id=>fieldModes(MAPS[id])))).toEqual(new Set(MODE_IDS));
+    for (const id of BATTLE_MAP_IDS) {
       const map=MAPS[id];
       expect(new Set(map.modes).size,id).toBe(map.modes.length);
       for (const mode of fieldModes(map)) {
@@ -100,15 +100,29 @@ describe('battlefield recommendations', () => {
     }
   });
 
-  it('rotates six Skyfall drops with short matches and one squad per side',()=>{
-    const fields=new Set<string>();
-    for(let round=0;round<6;round++){
+  it('rotates every Skyfall drop with short matches and one squad per side',()=>{
+    expect(skyfallFields).toEqual(['ravenspike','sunspire','bellgarden','rimeworks','blackhammer','mourning','ashwick','briarwood','emberfall']);
+    for(let round=0;round<=skyfallFields.length;round++){
       const b=rotate(DEFAULT_BATTLE,{list:skyfallIndex,round,start:0,signature:false,ramp:false});
-      expect(b).toMatchObject({mode:'skyfall',teamSize:4,squadSize:4,minutes:5,vehicles:false,events:false,respawn:true});
+      expect(b).toMatchObject({map:skyfallFields[round%skyfallFields.length],mode:'skyfall',teamSize:4,squadSize:4,minutes:5,vehicles:false,events:false,respawn:true});
       expect(legalRound(b)).toBe(true);
-      fields.add(b.map);
     }
-    expect(fields.size).toBe(6);
+  });
+
+  it.each(SKYFALL_MAP_IDS)('%s selects the drop preset and supports saved Skyfall queues',map=>{
+    const def=MAPS[map];
+    expect(fieldModes(def)).toEqual(['skyfall']);
+    const preset={map,mode:'skyfall',teamSize:4,squadSize:4,minutes:5,vehicles:false,events:false,
+      weather:def.weather.default,time:def.weather.time};
+    expect(fieldBattle(map)).toMatchObject(preset);
+    const custom={...DEFAULT_BATTLE,difficulty:'veteran' as const};
+    selectField(custom,map,def);
+    expect(custom).toMatchObject({...preset,difficulty:'veteran'});
+    const queue=[{map,mode:'skyfall' as const}];
+    const next={list:5,round:0,start:0,signature:false,ramp:false,queue};
+    expect(validBook({maps:[map],modes:['skyfall'],queue,signature:false,ramp:false,next})).toBe(true);
+    expect(rotate(DEFAULT_BATTLE,next)).toMatchObject(preset);
+    expect(legalRound({map,mode:'conquest'})).toBe(false);
   });
 
   it('keeps a visible objective when the convoy escort brings no trucks',()=>{

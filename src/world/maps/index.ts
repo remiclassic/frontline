@@ -8,6 +8,8 @@ import { ravenspike } from './ravenspike';
 import { marches } from './marches';
 import { TITANS_REACH } from './titansReach';
 import { MECH_ARENAS } from './mechArenas';
+import { SKYFALL_ARENAS, SKYFALL_MAP_IDS } from './skyfall';
+export { SKYFALL_MAP_IDS };
 
 import { ALPINE_DIVIDE, REACTOR_ZONE, MEDITERRANEAN_COAST, EMERALD_JUNGLE, CAPITAL_DISTRICT } from './frontiers';
 
@@ -279,9 +281,10 @@ const originals = {
 };
 const additions = [...highlandMaps(originals), ...strongholdMaps(originals), ...wildlandMaps(originals),
   ravenspike(GREEN_VALLEY), ...marches(originals), TITANS_REACH];
-// The two rosters share lookup and world loading. A regular campaign round
-// cannot spawn in an arena and an arena never borrows a campaign mission.
+// Campaigns and the editor use the general fields. Custom Battle and queues
+// also offer the purpose-built infantry arenas. Mechs have a separate picker.
 const fields = { ...originals, ...Object.fromEntries(additions.map(m => [m.id, m])) };
 export const MAP_IDS = Object.keys(fields);
+export const BATTLE_MAP_IDS = [...MAP_IDS, ...SKYFALL_MAP_IDS];
 export const MECH_MAP_IDS = Object.keys(MECH_ARENAS);
-export const MAPS: Record<string, MapDef> = { ...fields, ...MECH_ARENAS };
+export const MAPS: Record<string, MapDef> = { ...fields, ...SKYFALL_ARENAS, ...MECH_ARENAS };

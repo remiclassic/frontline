@@ -53,12 +53,12 @@ export function skyfallPreset() {
 /** A hand-picked battle, independent of the player's saved custom setup. */
 export function fieldBattle(map: string, want?: GameMode, low = false): BattleConfig {
   const m = MAPS[map], modes = fieldModes(m);
-  if (want === 'skyfall' && m.modes.includes(want)) {
+  const mode = want && modes.includes(want) ? want : modes[0];
+  if (mode === 'skyfall' || (want === 'skyfall' && m.modes.includes(want))) {
     const evening = map==='ravenspike';
     return {...DEFAULT_BATTLE, ...skyfallPreset(), map,
       weather:evening ? 'clear' : m.weather.default, time:evening ? 'sunset' : m.weather.time};
   }
-  const mode = want && modes.includes(want) ? want : modes[0];
   if (mechMode(mode)) return {
     ...DEFAULT_BATTLE, map, mode, layer:'standard', teamSize:low ? 4 : 6, squadSize:3,
     minutes:10, tickets:mode==='mechclash'?MECH_WRECKS:MECH_POWER,
@@ -103,6 +103,7 @@ export function suggestedSettings(map: string, mode: GameMode, low: boolean) {
 
 /** Keep user choices where possible. A named layout belongs to its own field. */
 export function selectField(b: BattleConfig, id: string, m: MapDef) {
+  if (m.skyfall && b.mode !== 'skyfall') Object.assign(b,skyfallPreset());
   if (id === 'titans-reach' && b.map !== id) {
     Object.assign(b,{map:id},suggestedSettings(id,'breakthrough',b.teamSize<=12));
     return;

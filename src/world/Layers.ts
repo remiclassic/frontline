@@ -77,8 +77,8 @@ export function standardLayers(m: MapDef): MapLayer[] {
 /** Standard layers plus the map's own, with the map's own winning where an id is used twice. */
 export function layersFor(m: MapDef): MapLayer[] {
   const out = standardLayers(m);
-  // Changing the order, removing sites or swapping HQs would strand the escort.
-  if (m.id === 'titans-reach' || m.modes.some(mechMode)) return out.slice(0, 1);
+  // Preserve fixed arena layouts and the escort route on Titan's Reach.
+  if (m.id === 'titans-reach' || m.modes.some(mechMode) || m.skyfall) return out.slice(0, 1);
   for (const l of m.layers ?? []) { const i = out.findIndex((q) => q.id === l.id); if (i >= 0) out[i] = l; else out.push(l); }
   return out;
 }

@@ -2,7 +2,8 @@ import { MODES, type BattleConfig } from '../config';
 import { suggestedSettings, fieldModes, signatureFields } from '../core/Battlefields';
 import { mapSize } from '../world/Layout';
 import type { MapDef } from '../world/MapDef';
-import { MAP_IDS, MAPS } from '../world/maps';
+import { BATTLE_MAP_IDS, MAPS, SKYFALL_MAP_IDS } from '../world/maps';
+import { skyfallFields } from '../core/Rotation';
 import { trenchFields } from '../world/MarchTerrain';
 import { mapPreview } from './MapPreview';
 import { OPERATIONS, type FrontierMode } from '../sim/FrontierRules';
@@ -18,27 +19,27 @@ const escape = (s: string) => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').rep
 
 /** Keep the browser to one row even with a large local map collection. */
 export class BattlefieldPicker {
-  filter = 'all';
+  filter = '';
   private previews?: IntersectionObserver;
 
   close() {
     this.previews?.disconnect();
-    this.filter = 'all';
+    this.filter = '';
   }
 
   render(b: BattleConfig, selected: MapDef, customs: Record<string, MapDef>, low: boolean) {
     const own = Object.keys(customs).map(n=>'custom:'+n);
     const sets: Record<string,string[]> = {
-      all: [...MAP_IDS, ...own], new: signatureFields, trench:trenchFields,
-      mode: MAP_IDS.filter(id=>fieldModes(MAPS[id]).includes(b.mode)), mine: own,
+      all: [...BATTLE_MAP_IDS, ...own], skyfall:skyfallFields, new: [...SKYFALL_MAP_IDS,...signatureFields], trench:trenchFields,
+      mode: BATTLE_MAP_IDS.filter(id=>fieldModes(MAPS[id]).includes(b.mode)), mine: own,
     };
-    if (!sets[this.filter]?.length) this.filter = 'all';
-    const tabs = { all:'All', new:'New', trench:'Trenchline', mode:`Best for ${MODES[b.mode].name}`, mine:'My maps' };
+    if (!sets[this.filter]?.length) this.filter = b.mode==='skyfall' && skyfallFields.includes(b.map) ? 'skyfall' : 'all';
+    const tabs = { all:'All', skyfall:'Skyfall', new:'New', trench:'Trenchline', mode:`Best for ${MODES[b.mode].name}`, mine:'My maps' };
     const maps = sets[this.filter].map(id=>{
       const d = MAPS[id] ?? customs[id.slice(7)];
       return `<button class="mapcard ${b.map===id?'on':''}" data-act="bset" data-k="map" data-v="${escape(id)}"
         aria-pressed="${b.map===id}" title="${escape(d.biome)}"><img alt="" width="132" height="132">
-        <b>${escape(d.name)}</b><i>${mapSize(d)} m · ${escape(d.biome)}</i></button>`;
+        <b>${escape(d.name)}</b><i>${SKYFALL_MAP_IDS.includes(id)?'Skyfall':mapSize(d)+' m'} · ${escape(d.biome)}</i></button>`;
     });
     const battle = MAPS[b.map] && suggestedSettings(b.map, b.mode, low);
     const layer = selected.layers?.find(l=>l.id===(battle?.layer??'signature'));
@@ -59,7 +60,7 @@ export class BattlefieldPicker {
       </div>
       <div class="maps" aria-label="Battlefields">${maps.join('')}</div>
       <div class="fieldBrief">
-        ${MAP_IDS.includes(b.map) ? `<img class="fieldPhoto" src="./fields/${featuredDrop?'skyfall':b.map}.jpg" alt="View of ${escape(selected.name)}">` : ''}
+        ${BATTLE_MAP_IDS.includes(b.map) ? `<img class="fieldPhoto" src="./fields/${featuredDrop?'skyfall':b.map}.jpg" alt="View of ${escape(selected.name)}">` : ''}
         <div><b>${escape(selected.name)}</b>${layer ? `<small>${escape(layer.name)}</small>` : ''}
         <p>${featuredDrop?'Jump from the airship with your squad and glide to the chapel. Visit the shop before you board or during play.':escape(selected.description)}</p>
         ${battle ? `<div class="fieldFit">${ready?'Selected':'Suggested'} · ${settings}</div>` : ''}</div>
@@ -79,7 +80,10 @@ export class BattlefieldPicker {
     this.previews = new IntersectionObserver((entries, observer) => {
       for (const e of entries) if (e.isIntersecting && e.target.isConnected) {
         const img = e.target as HTMLImageElement, id = img.parentElement!.dataset.v!;
-        img.src = mapPreview(MAPS[id] ?? customs[id.slice(7)], id);
+        if (this.filter==='skyfall' || SKYFALL_MAP_IDS.includes(id)) {
+          img.style.objectFit='cover';
+          img.src='./fields/'+(id==='ravenspike'?'skyfall':id)+'.jpg';
+        } else img.src = mapPreview(MAPS[id] ?? customs[id.slice(7)], id);
         observer.unobserve(img);
       }
     }, { root:strip, rootMargin:'0px 132px' });

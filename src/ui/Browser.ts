@@ -2,7 +2,7 @@ import type { Game } from '../Game';
 import { panelHeading } from './PanelHeading';
 import { DEFAULT_BATTLE, MODES, MODE_IDS, type GameMode } from '../config';
 import { fieldBattle, fieldModes, selectField } from '../core/Battlefields';
-import { MAPS, MAP_IDS } from '../world/maps';
+import { MAPS, BATTLE_MAP_IDS, SKYFALL_MAP_IDS } from '../world/maps';
 import { loadCustomMaps } from '../world/MapStore';
 import { mapSize } from '../world/Layout';
 import { FACTIONS, factionPair, insigniaSvg } from '../sim/Factions';
@@ -30,7 +30,7 @@ export class ContentBrowser {
   private items(): LibItem[] {
     const customs = loadCustomMaps();
     return libraryItems({
-      maps: Object.fromEntries(MAP_IDS.map((id) => [id, { ...MAPS[id], size: mapSize(MAPS[id]) }])),
+      maps: Object.fromEntries(BATTLE_MAP_IDS.map((id) => [id, { ...MAPS[id], size: mapSize(MAPS[id]) }])),
       custom: Object.fromEntries(Object.entries(customs).map(([n, d]) => [n, { ...d, size: mapSize(d) }])),
       examples: EXAMPLE_SCENARIOS, mine: loadScenarios(), campaigns: CAMPAIGNS,
       mapName: (id) => this.game.resolveMap(id)?.name ?? id,
@@ -39,7 +39,7 @@ export class ContentBrowser {
 
   render() {
     const box = document.getElementById('modalBox')!, q = this.q;
-    const maps: [string, string][] = [['', 'Any battlefield'], ...MAP_IDS.map((id) => [id, MAPS[id].name] as [string, string]), ...Object.keys(loadCustomMaps()).map((n) => ['custom:' + n, n] as [string, string])];
+    const maps: [string, string][] = [['', 'Any battlefield'], ...BATTLE_MAP_IDS.map((id) => [id, MAPS[id].name] as [string, string]), ...Object.keys(loadCustomMaps()).map((n) => ['custom:' + n, n] as [string, string])];
     const sel = (k: keyof LibQuery, opts: [string | number, string][]) => `<select data-lq="${k}">${opts.map(([v, t]) => `<option value="${esc(String(v))}" ${String(q[k]) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
     box.innerHTML = panelHeading('browse','Browse')
       + `<div class="lbtop"><button class="btn primary" data-lb="quick" title="A recommended battle, straight away">QUICK PLAY</button><button class="btn" data-lb="random" title="Play something picked at random from what the filters show">RANDOM PICK</button><button class="btn" data-act="packages" title="Share battlefields and scenarios as one file, or import a package">PACKAGES</button>`
@@ -64,7 +64,7 @@ export class ContentBrowser {
     const g = this.game, md = g.resolveMap(it.map);
     let img = '';
     if (it.kind === 'scenario' || it.kind === 'mine') { const s = (it.kind === 'scenario' ? EXAMPLE_SCENARIOS : loadScenarios())[it.index]; if (s) img = this.scImg(s); }
-    else if (md) img = `<img class="scprev" alt="" src="${mapPreview(md, it.map)}">`;
+    else if (md) img = `<img class="scprev" alt="" src="${SKYFALL_MAP_IDS.includes(it.map)?'./fields/'+it.map+'.jpg':mapPreview(md, it.map)}">`;
     const stars = it.rating ? `<span class="stars" title="Difficulty ${it.rating} of 5">${'●'.repeat(it.rating)}${'○'.repeat(5 - it.rating)}</span>` : '';
     const f = it.factions ? factionPair(it.factions) : null;
     const sides = f ? `${insigniaSvg(FACTIONS[f[0]], 12)}${FACTIONS[f[0]].short} v ${insigniaSvg(FACTIONS[f[1]], 12)}${FACTIONS[f[1]].short} · ` : '';

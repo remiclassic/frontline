@@ -30,6 +30,10 @@ import { CAMP_MAP, buildSettlement } from '../warcamp/Settlement';
 import { departure, fieldWonders, waystone, craterPools } from './Wonders';
 import { MAPS, MECH_MAP_IDS } from './maps';
 import { buildArena } from './MechWorks';
+import { buildSunspire } from './Sunspire';
+import { buildBellgarden } from './Bellgarden';
+import { buildRimeworks } from './Rimeworks';
+import type { SKYFALL_ARENAS } from './maps/skyfall';
 import { survey } from './Layout';
 import { trenchWorks } from './TrenchWorks';
 import { ReachWorks } from './ReachWorks';
@@ -43,6 +47,9 @@ const WOOD = 0x7a5c3c, WOOD_D = 0x5e4630, CONCRETE = 0x9a9a96, SANDBAG = 0xb5a57
 
 // HDR glass shares the static world batch. See the emission mask in Look.surface.
 const LAMP_GLASS = new THREE.Color(2.8,1.52,0.39);
+const dropBuilders: Record<keyof typeof SKYFALL_ARENAS, typeof buildSunspire> = {
+  sunspire:buildSunspire, bellgarden:buildBellgarden, rimeworks:buildRimeworks,
+};
 
 interface HouseOpts { gallery?: boolean; h?: number; wall?: number; roof?: number; ruin?: boolean; dw?: number; doorH?: number; windows?: boolean; mat?: number; roofH?: number; }
 
@@ -2543,19 +2550,26 @@ export class WorldBuilder {
       }
     }
     if (BRIDGE.on) for (let x = BRIDGE.x - BRIDGE.half; x <= BRIDGE.x + BRIDGE.half; x += 2) this.nav.setCost(x, BRIDGE.z, 0.7);
+    const dropArena=MAPS[MAP.id]===MAP && Object.hasOwn(dropBuilders,MAP.id)
+      ? dropBuilders[MAP.id as keyof typeof dropBuilders] : undefined;
     if (MAP===CAMP_MAP) {
       buildSettlement({
         world:this, col:this.col, frame:this.frame.bind(this), acc:this.acc.bind(this),
         plant:this.addInst.bind(this), paths:this.paths,
       });
-    } else if (MECH_MAP_IDS.includes(MAP.id) && MAPS[MAP.id]===MAP) {
+    } else if (dropArena || (MECH_MAP_IDS.includes(MAP.id) && MAPS[MAP.id]===MAP)) {
       const site={
         map:MAP, h:this.h.bind(this), acc:this.acc.bind(this),
         smoke:(x:number,y:number,z:number,kind:Smoker['kind'])=>this.smokers.push({x,y,z,kind}),
       };
-      buildArena(site,this.col,this.nav);
-      for(const o of OBJ_DEFS)this.flagpole(o.x+9,o.z+9,null);
-      this.animateLandmarks=fieldWonders(this.group,site);
+      if (dropArena) {
+        dropArena(site,this.col,this.nav,this.dyn);
+        for (const o of OBJ_DEFS) this.flagpole(o.x,o.z,null);
+      } else {
+        buildArena(site,this.col,this.nav);
+        for(const o of OBJ_DEFS)this.flagpole(o.x+9,o.z+9,null);
+        this.animateLandmarks=fieldWonders(this.group,site);
+      }
     } else {
       this.buildHQ(0);
       this.buildHQ(1);
@@ -2590,7 +2604,7 @@ export class WorldBuilder {
       this.dyn.setDeck(this.col,deck,!deck.gate || deck.gate.stage===3);
     }
     this.scatter();
-    this.clutter();
+    if (!dropArena) this.clutter();
     this.verges();
     if (MAP.terrain.river || MAP.terrain.ponds || MAP.terrain.coast) {
       shoreDetails(this.terrain,(x,z)=>this.acc(x,z),(x,y,z,s,yaw)=>

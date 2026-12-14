@@ -14,7 +14,7 @@ const pages: { name: string, tab: string, cards: Card[] }[] = [
     name: 'Featured battles',
     tab: 'Featured',
     cards: [
-      ['mode:skyfall', 'skyfall', 'Skyfall', '4 v 4 airship drop'],
+      ['mode:skyfall', 'skyfall', 'Skyfall', '4 v 4 · Choose a drop'],
       ['modal:iron', 'iron', 'Iron Colossus', 'Escort or defend'],
       ['modal:frontier', 'frontier', 'Wild Frontiers', 'Resource Wars'],
       ['hunts:contracts', 'hunts', 'Beast Hunts', 'PvE · Hunting contracts'],

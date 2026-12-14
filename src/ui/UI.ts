@@ -13,7 +13,7 @@ import { arsenal, arsenalItem } from '../core/Arsenal';
 import { ArsenalPicker } from './ArsenalPicker';
 import { Highlights } from './Highlights';
 import { playlists } from './Playlists';
-import { tourIndex, trenchIndex } from '../core/Rotation';
+import { tourIndex, trenchIndex, skyfallIndex, skyfallFields } from '../core/Rotation';
 import { BattlefieldPicker } from './BattlefieldPicker';
 import { WalkingTrail, drawTrail, nextLandmark } from './Trail';
 import { MatchShop } from './MatchShop';
@@ -547,7 +547,7 @@ export class UI {
         const ramp=($('rotateRamp') as HTMLInputElement).checked,signature=($('rotateGroups') as HTMLInputElement).checked;
         this.closeModal();
         const list = Number(el.dataset.v);
-        g.playRotation({list,round:0,start:list===tourIndex || list===trenchIndex ? 0 : Math.floor(Math.random()*100000),ramp,signature});break;
+        g.playRotation({list,round:0,start:[tourIndex,trenchIndex,skyfallIndex].includes(list) ? 0 : Math.floor(Math.random()*100000),ramp,signature});break;
       }
       case 'nextRound':if(g.rotation)g.playRotation({...g.rotation,round:g.rotation.round+1});break;
       case 'battle': this.openModal('battle'); break;
@@ -581,12 +581,16 @@ export class UI {
         const b=g.battle, k=el.dataset.k as keyof BattleConfig, raw=el.dataset.v!;
         if (k==='map') {
           const chosen=g.resolveMap(raw);
+          if (this.fields.filter==='skyfall' && b.mode!=='skyfall' && skyfallFields.includes(raw)) Object.assign(b,skyfallPreset());
           if (chosen) selectField(b, raw, chosen);
         } else {
           const cur=b[k];
           const toggle=typeof cur==='boolean'||['destruction','fuel','morale','hazards','wildlife'].includes(k);
           Object.assign(b,{[k]:typeof cur==='number'?Number(raw):toggle?raw==='1':raw});
-          if (k==='mode' && raw==='skyfall') Object.assign(b,skyfallPreset());
+          if (k==='mode' && raw==='skyfall') {
+            Object.assign(b,skyfallPreset());
+            if (skyfallFields.includes(b.map)) this.fields.filter='skyfall';
+          } else if (k==='mode' && this.fields.filter==='skyfall') this.fields.filter='all';
           if (k==='mode' && colossusMode(raw) && b.map!=='titans-reach') {
             Object.assign(b,{map:'titans-reach'},suggestedSettings('titans-reach',b.mode,g.settings.data.quality==='low'));
             this.fields.filter='all';
@@ -604,7 +608,7 @@ export class UI {
         g.saveBattle(); this.openModal('battle');
         break;
       }
-      case 'breset': g.battle = { ...DEFAULT_BATTLE }; g.saveBattle(); this.openModal('battle'); break;
+      case 'breset': g.battle = { ...DEFAULT_BATTLE }; this.fields.filter='all'; g.saveBattle(); this.openModal('battle'); break;
       case 'bstart': this.closeModal(); g.startMatch(false, true); break;
       case 'blayer': { const md = g.resolveMap(g.battle.map); g.battle.layer = el.dataset.v === 'standard' ? '' : el.dataset.v!; const l = md && layersFor(md).find((q) => q.id === el.dataset.v); if (l?.battlegroups) g.battle.battlegroups = [...l.battlegroups]; if (l?.time) g.battle.time = l.time; if (l?.weather && md!.weather.allowed.includes(l.weather)) g.battle.weather = l.weather; g.saveBattle(); this.openModal('battle'); break; }
       case 'bfac': {
@@ -1895,7 +1899,7 @@ export class UI {
   private drawMinimap(m: Match) {
     const cv = $<HTMLCanvasElement>('minimap'), ctx = cv.getContext('2d')!, S = cv.width;
     const p = m.player, base = this.game.mapBase;
-    const range = p.vehicle ? 170 : 115;
+    const range = MAP.skyfall ? 51 : p.vehicle ? 170 : 115;
     const k = base.width / (MAP_HALF * 2), sc = S / (range * 2);
     ctx.fillStyle = '#0e1214'; ctx.fillRect(0, 0, S, S);
     ctx.drawImage(base, (p.pos.x - range + MAP_HALF) * k, (p.pos.z - range + MAP_HALF) * k, range * 2 * k, range * 2 * k, 0, 0, S, S);

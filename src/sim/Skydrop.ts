@@ -1,6 +1,6 @@
 import { Vector3 } from 'three/webgpu';
 import { clamp, damp, dampAngle, lerp, smoothstep, yawTo } from '../core/math';
-import { HQ, MAP_HALF, sideSign, WATER_Y } from '../world/Layout';
+import { HQ, MAP, MAP_HALF, sideSign, WATER_Y } from '../world/Layout';
 import type { Collider } from '../world/Colliders';
 import type { Match } from './Match';
 import type { Soldier } from './Soldier';
@@ -75,9 +75,12 @@ export class Skydrop {
         const s=squad[slot], row=Math.floor(slot/2), side=slot%2 ? 1 : -1;
         // The forward pairs fan out on the same side of the cabin they left.
         const seat = new Vector3(side*1.08,0,Math.min(3.5,Math.ceil(squad.length/2)*.7)-1.4*row);
-        const spread = side*(5 + 8*(row%3));
+        const spread = 5 + 8*(row%3);
         const behind = depth + (row>=3 ? 10 : 0) - (row%3===1 ? 4 : 0);
-        const target = this.clearSpot(team,x-dir*behind,z+dir*spread);
+        // Split the second pair between the side entrances so a four-rider
+        // squad can contest all three lanes without crossing the middle first.
+        const wing = row===1 && MAP.skyfall ? (dir*side<0 ? MAP.skyfall.north : MAP.skyfall.south) : undefined;
+        const target = this.clearSpot(team,x-dir*(wing?.[0]??behind),z+dir*side*(wing?.[1]??spread));
         this.riders.push({
           s, team, slot, seat, phase:'aboard', landed:false, progress:0, canopy:0, bank:0, heading:this.yaw(team),
           target, start:target.clone(), aim:target.clone(), origin:new Vector3(), depart:Infinity,

@@ -9,6 +9,9 @@ import { startHour } from '../render/Daylight';
 
 export type Pose=[number,number,number,number,number];
 export const VISTAS:Record<string,[string,Pose]>={
+  sunspire:['sunspire',[-7.8,5.7,18.2,-.32,.041]],
+  bellgarden:['bellgarden',[9.5,7,11.7,.46,.096]],
+  rimeworks:['rimeworks',[-17,6.8,13,-.94,.09]],
   ravenspike:['ravenspike',[-54,13,32,-1.04,.021]],
   trenchline:['ravenspike',[0,135,148,0,-.827]],
   gallery:['ravenspike',[-48,1.59,4.9,0,-.045]],

@@ -40,6 +40,13 @@ export interface TerrainParams {
 }
 
 export interface MapDef {
+  /** The second pair lands by the two outer paths. Distances are measured
+   * from the flag, with the same approach depth from either team. */
+  skyfall?: {
+    north: [depth:number, offset:number];
+    south: [depth:number, offset:number];
+    callouts: [name:string, x:number, z:number][];
+  };
   /** The temporary Tidewatch layout has a tidal passage under its western headland. */
   pearlSound?: boolean;
   /** Seasonal terrain, including frozen inland water in winter. */

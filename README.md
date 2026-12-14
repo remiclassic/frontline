@@ -123,7 +123,13 @@ These two modes omit the 3D battle replay because the recorder cannot reconstruc
 
 ![Skyfall over Ravenspike](public/fields/skyfall.jpg)
 
-In camp, **Deploy → Skyfall** starts the featured drop. **Custom battle → Skyfall** supports 4, 6, 8 or 12 per side. **Playlists → Skyfall** visits Ravenspike, Blackhammer, Mourning Bells, Ashwick, Briarwood and Emberfall. The game is single-player with AI teammates and opponents.
+In camp, choose **Deploy → Skyfall** to pick a landing zone. **Custom Battle → Skyfall** supports 4, 6, 8 or 12 per side. **Playlists → Skyfall** starts at Ravenspike, visits the three arenas below, then continues through Blackhammer, Mourning Bells, Ashwick, Briarwood and Emberfall. The game is single-player with AI teammates and opponents.
+
+| Arena | Ways into the objective |
+| --- | --- |
+| [Sunspire](public/fields/sunspire.jpg) | Open a tollhouse door for a shortcut into Meridian Square, pass under the clock or take the long quay. |
+| [Bellgarden](public/fields/bellgarden.jpg) | Follow the lanterns, cross the bell court or enter through the moon gate by the flowering tree. |
+| [Rimeworks](public/fields/rimeworks.jpg) | Climb the catwalk above the hoist, pass underneath it or turn through the freight stacks. |
 
 In any match, open **Shop** at deployment, press **9** during play, use **Pause → Match shop**, or tap **••• → Shop**. Shopping pauses the match. Start with 300 credits, then earn more from time alive, score, assists and teamwork. Select a primary and choose **Buy & equip**. The three upgrade tiers cost 120, 220 and 320 credits. Purchased items and upgrades stay with you through respawns and soldier switches. The next match starts fresh. Career and campaign currencies stay separate.
 

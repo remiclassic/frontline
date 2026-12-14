@@ -1,11 +1,89 @@
 import { expect, test } from 'vitest';
+import { Mesh, Raycaster, Vector3 } from 'three/webgpu';
+import { worldMat } from '../src/render/Look';
 import { fieldBattle } from '../src/core/Battlefields';
 import { AIBrain } from '../src/sim/AI';
 import { MAP_HALF } from '../src/world/Layout';
-import { MAP_IDS } from '../src/world/maps';
+import { BATTLE_MAP_IDS, SKYFALL_MAP_IDS } from '../src/world/maps';
+import type { RayHit } from '../src/world/Colliders';
 import { cleanup, match, run, sane, seed, world } from './harness';
 
-test.each(MAP_IDS)('Skyfall clears roofs, water and terrain with twelve per side on %s', id=>{
+test.each([
+  ['rimeworks',54.32,33.71,11],     // snow roof
+  ['rimeworks',8.24,-13.72,3.6],    // deck plate
+  ['rimeworks',25.15,-13.74,.3],    // first tread
+  ['bellgarden',22.41,.38,3.48],    // bronze wall cap
+  ['sunspire',26.03,16.29,8.81],    // tiled eave
+] as const)('%s keeps the top finish clear of its backing at (%s, %s)',(id,x,z,h)=>{
+  const {builder,terrain}=world(id);
+  const meshes=builder.scenery.children.filter(m=>m instanceof Mesh && m.material===worldMat);
+  const ray=new Raycaster(new Vector3(x,100,z),new Vector3(0,-1,0));
+  const hits=ray.intersectObjects(meshes,false);
+  expect(hits.length).toBeGreaterThan(1);
+  expect(hits[0].point.y-terrain.heightAt(0,0)).toBeCloseTo(h,1);
+  // A one-centimetre gap can resolve to one depth value from the airship.
+  expect(hits[1].distance-hits[0].distance).toBeGreaterThan(.06);
+});
+
+test.each(SKYFALL_MAP_IDS)('%s splits a four-player drop across covered approaches',id=>{
+  const w=world(id);
+  seed(41);
+  const m=match(w,fieldBattle(id));
+  try {
+    const riders=m.drop!.riders;
+    expect(riders).toHaveLength(8);
+    for(const team of [0,1]) {
+      const points=riders.filter(r=>r.team===team).map(r=>r.target);
+      expect(points.filter(p=>Math.abs(p.z)<8)).toHaveLength(2);
+      expect(points.some(p=>p.z<=-14)).toBe(true);
+      expect(points.some(p=>p.z>=14)).toBe(true);
+      for(const p of points){
+        expect(w.nav.isBlocked(p.x,p.z)).toBe(false);
+        expect(w.nav.walkingRoute(p.x,p.z,0,0).length).toBeGreaterThan(0);
+      }
+    }
+    // At standing eye level no default touchdown spot sees a rival's.
+    const hit:RayHit={t:0,nx:0,ny:0,nz:0,mat:0};
+    for(const west of riders.filter(r=>!r.team))for(const east of riders.filter(r=>r.team)){
+      const p=west.target, v=east.target.clone().sub(p), d=v.length();
+      v.normalize();
+      expect(w.col.raycast(p.x,p.y+1.56,p.z,v.x,v.y,v.z,d,hit),west.slot+' to '+east.slot).toBe(true);
+    }
+    expect(w.builder.flags).toHaveLength(1);
+    expect(m.vehicles).toHaveLength(0);
+  } finally {cleanup(w,m);}
+});
+
+test('Sunspire toll doors open a walkable passage and close across it',()=>{
+  const {builder,col,terrain}=world('sunspire');
+  expect(builder.dyn.doors).toHaveLength(2);
+  for(const door of builder.dyn.doors){
+    const {open,x,z}=door, y=terrain.heightAt(x,z);
+    try {
+      builder.dyn.setDoor(col,door,false);
+      expect(col.resolveCircle({x,z},.4,y,1.8,.4)).toBeTruthy();
+      builder.dyn.setDoor(col,door,true);
+      for(let dx=-6;dx<=6;dx+=.2)expect(col.resolveCircle({x:x+dx,z},.4,y,1.8,.4)).toBeFalsy();
+    } finally {builder.dyn.setDoor(col,door,open);}
+  }
+});
+
+test('Rimeworks catwalk can be crossed above and below the deck',()=>{
+  const {col,terrain}=world('rimeworks');
+  const y=terrain.heightAt(0,0);
+  for(const side of [-1,1]){
+    let feet=y;
+    for(let i=0;i<=270;i++){
+      const x=side*(27-i/10), z=-14;
+      expect(col.resolveCircle({x,z},.4,feet,1.8,.45)).toBeFalsy();
+      feet=Math.max(y,col.groundTop(x,z,feet));
+    }
+    expect(feet).toBeCloseTo(y+3.6);
+    for(let z=-17;z<=-11;z+=.1)expect(col.resolveCircle({x:side*10,z},.4,y,1.8,.45)).toBeFalsy();
+  }
+});
+
+test.each(BATTLE_MAP_IDS)('Skyfall clears roofs, water and terrain with twelve per side on %s', id=>{
   const w=world(id);
   seed(321);
   const m=match(w,{mode:'skyfall',teamSize:12,vehicles:false,events:false});
@@ -95,7 +173,7 @@ test.each([0,1])('Skyfall team %i can board, jump early, bank and return on foot
   } finally {cleanup(w,m);}
 });
 
-test.each(['valley','ravenspike','blackhammer'])('Skyfall bot squads deploy and contest the objective on %s', id=>{
+test.each(['valley','ravenspike','blackhammer',...SKYFALL_MAP_IDS])('Skyfall bot squads deploy and contest the objective on %s', id=>{
   const w=world(id);
   seed(88);
   const m=match(w,fieldBattle(id,'skyfall'));
