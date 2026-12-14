@@ -343,6 +343,13 @@ try{
   await hold('w',640);
   assert(await page.evaluate(()=>__game.camp.walker.z<26));
   await key('v');await page.waitForFunction(()=>__game.camp.walker.first);await snap('first');
+  assert(await page.evaluate(()=>!__game.gr.viewmodel?.root.visible));
+  await key('f');await page.waitForSelector('#wc-glass:visible');
+  await snap('binoculars');
+  assert.equal(await page.locator('#wc-power').textContent(),'4×');
+  await key('r');await page.waitForFunction(()=>document.getElementById('wc-power').textContent==='6×');
+  await key('f');await page.waitForFunction(()=>__game.gr.camera.fov===__game.settings.data.fov&&!__game.gr.viewmodel?.root.visible);
+  assert(await page.evaluate(()=>__game.camp.walker.first));
   await key('v');await key('m');await snap('map');
   await click('pin:command');await click('go:command');await snap('table');
   await key('e');await snap('orders');

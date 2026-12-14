@@ -20,6 +20,8 @@ Eight simulated visitors roam the avenue and shops. Look for their blue name tag
 
 Use **M** for the map, **Q** for shortcuts and Photo mode, **V** to change view, **F2** to hide the HUD and **P** to deploy.
 
+First person leaves the view clear. From either perspective, hold **right mouse** or **LT** for binoculars, or toggle them with **F** or **RB**. Scroll or press **R** or **X** on a controller to switch between **2×**, **4×** and **6×**. On touchscreens, tap the binoculars icon, then **Zoom** or **Lower**.
+
 Choose **Around camp** for [The Copper Acorn](play.html?tavern) and [Gilded Gains Gym](play.html?gym). Play five-card draw against Pip, Berry or a friend sharing the device, take piano requests, or settle a pie dispute with Biscuit. Across camp, Anaflow leads two eight-rep challenges. See the [tavern and gym guide](docs/warcamp/README.md#the-copper-acorn-and-gilded-gains-gym).
 
 ### Personal mechs

@@ -27,7 +27,11 @@
   #warcamp #wc-me { gap:.5em; min-width:0; padding-inline:.65em }
   #warcamp #wc-me .portrait-frame { display:none }
 }
-@media(min-width:961px) and (max-width:1210px) {
+@media(min-width:961px) and (max-width:1150px) {
+  #warcamp #wc-way { top:calc(var(--gap) + 4.5em) }
+  #warcamp #wc-way:not([hidden])~#wc-status { top:calc(var(--gap) + 8.5em) }
+}
+@media(min-width:1151px) and (max-width:1550px) {
   #warcamp #wc-way { left:42%; max-width:24vw }
 }
 @media(max-width:940px),(max-height:530px) {
@@ -37,13 +41,15 @@
   .wc-account { gap:.36em }
   .wc-foot { justify-content:center }
 }
-@media(max-width:720px) {
-  #wc-online::before,#wc-home svg,.wc-account kbd { display:none }
+@media(max-width:865px) {
+  #wc-online::before,#wc-home svg { display:none }
+}
+@media(max-width:670px) {
+  #warcamp .wc-account kbd,#warcamp .wc-account .wc-emotes svg { display:none }
 }
 @media(max-width:460px) {
   #warcamp .wc-account { right:var(--gap); flex-wrap:wrap; gap:.32em }
   #warcamp .wc-account button { padding-inline:.48em; font-size:.88em; gap:.25em }
-  #warcamp .wc-account .wc-emotes svg { display:none }
   #warcamp #wc-home { display:none }
 }
 

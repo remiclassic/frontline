@@ -63,6 +63,13 @@ export function hud(touch:boolean) {
       ${emoteButton(!touch)}
       <button data-camp="hearth" id="wc-home">${warIcon('company')}<span id="wc-home-name">My company</span></button>
       <button data-camp="social" id="wc-online">Residents</button>
+      <button data-camp="binoculars" aria-label="Raise binoculars" title="Raise binoculars${touch?'':' · Right mouse'}">
+        <svg viewBox="0 0 32 24" aria-hidden="true" fill="url(#wc-gold)">
+          <path d="M2 13 6 4Q7 2 10 2H13V5H19V2H22Q25 2 26 4L30 13 19 14V10H13V14Z"/>
+          <g fill="#141b24" stroke="currentColor" stroke-width="2.6"><circle cx="8" cy="15.5" r="6"/><circle cx="24" cy="15.5" r="6"/></g>
+          <path d="M5 16Q5 12 9 12M21 16Q21 12 25 12" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        </svg>${touch?'':'<kbd id="wc-binocular-key">F</kbd>'}
+      </button>
       <button data-camp="modal:settings" aria-label="Settings">${warIcon('settings')}</button>
     </div>
     <button id="wc-way" data-camp="map" hidden></button>
@@ -85,6 +92,13 @@ export function hud(touch:boolean) {
     <div id="wc-tips"></div><div id="wc-status" role="status"></div>
     ${touch?`<div id="wc-stick" aria-label="Movement stick"><i></i></div><div class="wc-touch">${button('view','View')}${button('action','Use')}${button('dodge','Dodge')}${button('jump','Jump')}</div>`:''}
     <div id="wc-activity" hidden></div>
+    <div id="wc-glass" hidden>
+      <div class="wc-glass-controls">
+        <strong id="wc-power" aria-live="polite"></strong>
+        <button data-camp="zoom">Zoom${touch?'':'<kbd id="wc-zoom-key">R</kbd>'}</button>
+        <button data-camp="binoculars" aria-label="Lower binoculars">Lower${touch?'':'<kbd id="wc-lower-key">F</kbd>'}</button>
+      </div>
+    </div>
   </div>
   <div id="wc-shade" hidden data-camp="back" role="dialog" aria-modal="true" aria-labelledby="wc-title">
     ${campRail()}

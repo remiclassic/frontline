@@ -25,6 +25,103 @@ function fixture() {
   return {game, walker:new Walker(game)};
 }
 
+describe('Warcamp binoculars',()=>{
+  function advance(w:Walker,frames=8) {
+    for(let i=0;i<frames;i++)w.tick(.05,0,0,0,0,false,false);
+  }
+
+  it.each([true,false])('borrows the eye camera and restores the preferred view (first = %s)',first=>{
+    const {game,walker:w}=fixture(), cam=game.gr.camera;
+    if(first)w.toggle();
+    else w.skip();
+    advance(w);
+    const fov=cam.fov, scale=cam.projectionMatrix.elements[5];
+    expect(w.item).toBe('');
+    expect(w.actor.root.visible).toBe(!first);
+    expect(game.gr.viewmodel?.root.visible).toBeFalsy();
+
+    w.toggleBinoculars();
+    advance(w,3);
+    if(first){
+      expect(game.gr.viewmodel?.root.visible).toBe(true);
+      expect(game.gr.viewmodel?.cur).toBe('optic');
+    }
+    advance(w,5);
+    expect(w.binoculars).toBe('toggle');
+    expect(w.looking).toBe(true);
+    expect(game.settings.data.thirdPerson).toBe(!first);
+    expect(w.actor.root.visible).toBe(false);
+    expect(game.gr.viewmodel?.root.visible).toBeFalsy();
+    expect(cam.projectionMatrix.elements[5]/scale).toBeCloseTo(4);
+    const {yaw,pitch}=w;
+    w.tick(.05,0,0,.4,.2,false,false);
+    expect(w.yaw).toBeCloseTo(yaw-.1);
+    expect(w.pitch).toBeCloseTo(pitch-.05);
+
+    w.toggleBinoculars();
+    advance(w);
+    expect(w.looking).toBe(false);
+    expect(w.first).toBe(first);
+    expect(w.actor.root.visible).toBe(!first);
+    expect(game.gr.viewmodel?.root.visible).toBeFalsy();
+    expect(cam.fov).toBe(fov);
+    w.dispose();
+  });
+
+  it('skips the raise animation with reduced motion and clamps wheel zoom while the button cycles',()=>{
+    const {game,walker:w}=fixture(), cam=game.gr.camera;
+    game.settings.data.reducedMotion=true;
+    game.settings.data.fov=95;
+    w.poseFirst(true);
+    advance(w,1);
+    const scale=cam.projectionMatrix.elements[5];
+    w.toggleBinoculars(true);
+    advance(w,1);
+    expect(w.binoculars).toBe('held');
+    expect(w.looking).toBe(true);
+    expect(game.gr.viewmodel?.root.visible).toBeFalsy();
+    for(const [wheel,zoom] of [[0,6],[-1,6],[0,2],[1,2],[-1,4],[1,2],[0,4]]){
+      w.changeZoom(wheel);
+      advance(w,1);
+      expect(w.opticZoom).toBe(zoom);
+      expect(cam.projectionMatrix.elements[5]/scale).toBeCloseTo(zoom);
+    }
+    w.dispose();
+  });
+
+  it('clears both the hands and zoom before a menu suspends camera updates',()=>{
+    const {game,walker:w}=fixture();
+    w.poseFirst(true);
+    for(const frames of [3,8]){
+      w.toggleBinoculars();
+      advance(w,frames);
+      w.stowBinoculars();
+      expect(game.gr.viewmodel?.root.visible).toBeFalsy();
+      expect(game.gr.camera.fov).toBe(game.settings.data.fov);
+      expect(w.looking).toBe(false);
+    }
+    w.dispose();
+  });
+
+  it.each(['view','emote','travel','table'])('puts the binoculars away on %s',action=>{
+    const {game,walker:w}=fixture();
+    w.poseFirst(true);
+    w.toggleBinoculars();
+    advance(w);
+    expect(w.looking).toBe(true);
+    if(action==='view')w.toggle();
+    if(action==='emote')w.perform('wave');
+    if(action==='travel')w.teleport(0,12,1);
+    if(action==='table'){w.tableView(true);w.tableView(false);}
+    advance(w);
+    expect(w.binoculars).toBe('');
+    expect(w.looking).toBe(false);
+    expect(game.gr.camera.fov).toBe(game.settings.data.fov);
+    expect(game.gr.viewmodel?.root.visible).toBeFalsy();
+    w.dispose();
+  });
+});
+
 describe('Warcamp locomotion', () => {
   it('lets the camera orbit a performance and returns to the preferred view when it ends',()=>{
     const {game,walker:w}=fixture();
@@ -43,7 +140,7 @@ describe('Warcamp locomotion', () => {
       expect(w.actor.emoteName).toBe('idle');
       expect(w.actor.soldier.yaw).toBeCloseTo(w.yaw);
       expect(w.actor.root.visible).toBe(false);
-      expect(game.gr.viewmodel?.root.visible).toBe(true);
+      expect(game.gr.viewmodel?.root.visible).toBeFalsy();
     }
     w.dispose();
   });
@@ -229,7 +326,7 @@ describe('Warcamp locomotion', () => {
     expect(feet.y).toBeCloseTo(-.72,1);
     expect(ear.project(cam).y-feet.y).toBeCloseTo(.8,1);
     expect(w.actor.root.visible).toBe(true);
-    expect(game.gr.viewmodel?.root.visible).toBe(false);
+    expect(game.gr.viewmodel?.root.visible).toBeFalsy();
     cam.aspect=4/3;
     w.tableView(true);
     expect(boot.project(cam).x).toBeGreaterThan(.4);
@@ -238,7 +335,7 @@ describe('Warcamp locomotion', () => {
     expect(cam.position.equals(pos)).toBe(true);
     expect(cam.quaternion.equals(rot)).toBe(true);
     expect(cam.fov).toBe(fov);
-    expect(game.gr.viewmodel?.root.visible).toBe(true);
+    expect(game.gr.viewmodel?.root.visible).toBeFalsy();
     expect(w.actor.root.visible).toBe(false);
     w.dispose();
   });
@@ -396,16 +493,25 @@ describe('Warcamp locomotion', () => {
     expect(w.z).toBeLessThan(20);
     w.dispose();
   });
-  it('keeps poses finite, swaps species in both lenses and frees the independent layer', () => {
+  it('keeps poses finite, swaps species on practice gear and frees the independent layer', () => {
     const {game,walker:w}=fixture();
     game.settings.data.reducedMotion = true;
-    w.toggle();
+    w.poseFirst(true);
+    w.item='rifle';
+    w.rangeZoom=2;
     w.tick(.016,0,0,0,0,false,false);
     expect(w.actor.root.visible).toBe(false);
+    expect(game.gr.viewmodel?.root.visible).toBe(true);
+    expect(game.gr.viewmodel?.cur).toBe(w.item);
+    expect(game.gr.camera.fov).toBe(game.settings.data.fov/2);
     expect(game.gr.viewmodel?.arms[0].id).toBe('fox');
     w.appearance('medic');
     w.tick(.016,0,0,0,0,false,false);
     expect(game.gr.viewmodel?.arms[0].id).toBe('rabbit');
+    w.item='';
+    w.rangeZoom=1;
+    w.tick(.016,0,0,0,0,false,false);
+    expect(game.gr.viewmodel?.root.visible).toBeFalsy();
     const other = new CampActor(game,4,'crewman');
     for (const name of ['wave','point','cheer','sit'] as const) {
       w.emote(name);

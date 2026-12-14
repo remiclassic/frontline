@@ -61,6 +61,36 @@
 #wc-activity,#wc-status:not(:empty),#wc-tips:not(:empty){padding:.55em 1.2em;background:#0e131de6;border:1px solid var(--edge);border-radius:.48em;box-shadow:var(--royal-rim)}
 #wc-activity button{margin-left:.5em}
 #wc-hud.busy>:is(.wc-foot,.wc-account,.wc-brand,#wc-use,#wc-way,#wc-tips){display:none!important}
+/* The two soft lens edges share a single, live camera view. */
+#wc-hud.binoculars{background:none}
+#wc-hud.binoculars>:not(#wc-glass,#wc-stick){display:none!important}
+#wc-glass,#wc-glass::before{position:absolute;inset:0}
+#wc-glass::before{
+  content:"";background:#06080b;
+  --radius:min(44vh,31vw);--spread:min(22.5vh,15.5vw);
+  --edge-fade:transparent 73%,#0001 85%,#0004 94%,#000a 98%,#000 100%;
+  mask:radial-gradient(circle var(--radius) at calc(50% - var(--spread)) center,var(--edge-fade)),
+       radial-gradient(circle var(--radius) at calc(50% + var(--spread)) center,var(--edge-fade));
+  mask-composite:intersect;
+}
+.wc-glass-controls{
+  position:absolute;left:50%;bottom:max(1.2vh,env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;gap:.55em;white-space:nowrap;
+}
+#wc-power{color:var(--gold);font:bold 1.42em var(--royal-heading);padding-right:.6em;border-right:1px solid var(--edge)}
+#warcamp .wc-glass-controls button{padding:.58em .9em;background:#111820ed;border-color:var(--edge);justify-content:center}
+#wc-hud.binoculars #wc-stick{z-index:1;bottom:7%}
+@media(max-height:650px) and (min-aspect-ratio:5/3){
+  .wc-glass-controls{left:auto;right:max(3vw,env(safe-area-inset-right));bottom:7%;transform:none;display:grid}
+  #wc-power{text-align:center;border:0;padding:0}
+}
+@media(orientation:portrait){
+  #wc-glass::before{--radius:39vw;--spread:9vw}
+  #wc-hud.binoculars #wc-stick{bottom:18%}
+}
+@media(pointer:coarse){
+  #warcamp :is([data-camp=binoculars],[data-camp=zoom]){min-width:44px;min-height:44px;justify-content:center}
+}
 #wc-shade{position:absolute;inset:0;pointer-events:auto;background:linear-gradient(105deg,#090d16c9,#0d101a42);display:flex;align-items:center;padding:var(--gap)}
 #wc-panel{
   --pad:1.35em;

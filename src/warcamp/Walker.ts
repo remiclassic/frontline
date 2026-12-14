@@ -30,7 +30,13 @@ export class Walker {
   first = false;
   visible = true;
   actor!: CampActor;
-  item = 'optic';
+  item = '';
+  binoculars: 'held'|'toggle'|'' = '';
+  opticZoom = 4;
+  private lift = 0;
+  get usingBinoculars() { return !!this.binoculars || this.lift > 0; }
+  get looking() { return this.lift >= .82; }
+  private get magnification() { return lerp(1,this.opticZoom,smoothstep(.68,1,this.lift)); }
   rangePose: 'standing'|'wall'|'prone'='standing';
   rangeZoom=1;
   rangeSwing=0;
@@ -85,12 +91,14 @@ export class Walker {
     this.hands = undefined;
   }
   dispose() {
+    this.stowBinoculars();
     this.tableView(false);
     this.clearHands();
     this.actor.dispose();
   }
 
   appearance(cls: ClassId, look = hunterLook(this.game.career.data.look,undefined,this.game.career.data.regalia?.equipped,cls)) {
+    this.stowBinoculars();
     this.posing=false;
     this.facing=undefined;
     this.actor?.dispose();
@@ -103,6 +111,7 @@ export class Walker {
   /** A voluntary gesture borrows third person. Looking around orbits the
    * character without turning the greeting away from its recipient. */
   perform(name:SocialEmote|'idle') {
+    this.stowBinoculars();
     this.skip();
     if(!this.posing && name!=='idle')this.facing=this.yaw;
     this.posing=name!=='idle';
@@ -113,12 +122,14 @@ export class Walker {
     this.actor.emote(name);
   }
   emote(name: Emote) {
+    this.stowBinoculars();
     this.skip();
     this.posing=false;
     this.actor.emote(name);
     if (name !== 'idle') this.first = false;
   }
   toggle() {
+    this.stowBinoculars();
     this.skip();
     if(this.posing){
       this.perform('idle');
@@ -128,14 +139,35 @@ export class Walker {
     this.game.settings.set('thirdPerson',!this.first);
   }
   poseFirst(first: boolean) {
+    this.stowBinoculars();
     this.skip();
     if(this.posing)this.perform('idle');
     this.first = first;
     this.transition = first ? 0 : 1;
     this.arm = Infinity;
   }
+  /** Borrow the eye camera without changing the player's saved perspective. */
+  toggleBinoculars(hold = false) {
+    this.skip();
+    if (this.posing) this.perform('idle');
+    this.binoculars = this.binoculars ? '' : hold ? 'held' : 'toggle';
+  }
+  changeZoom(wheel = 0) {
+    this.opticZoom = wheel ? clamp(this.opticZoom - 2*Math.sign(wheel),2,6)
+      : this.opticZoom === 6 ? 2 : this.opticZoom + 2;
+  }
+  /** Menus can suspend the walker's tick halfway through a lift. */
+  stowBinoculars() {
+    if (!this.usingBinoculars) return;
+    this.binoculars = '';
+    this.lift = 0;
+    this.transition = this.first ? 0 : 1;
+    this.arm = Infinity;
+    this.camera(0,0);
+  }
   skip() { this.elapsed = INTRO_SECONDS; }
   teleport(x: number, z: number, yaw: number, surface?:number) {
+    this.stowBinoculars();
     this.drink(false);
     this.skip();
     this.posing=false;
@@ -203,8 +235,9 @@ export class Walker {
     if(this.posing && (length || jump || dodge))this.perform('idle');
     if (opts.reducedMotion || length || lookX || lookY || jump || dodge) this.skip();
     this.elapsed += dt;
-    this.yaw -= lookX;
-    this.pitch = clamp(this.pitch + (opts.invertY ? lookY : -lookY), -1.35, 1.25);
+    const magnification = this.magnification;
+    this.yaw -= lookX / magnification;
+    this.pitch = clamp(this.pitch + (opts.invertY ? lookY : -lookY) / magnification, -1.35, 1.25);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const q = this.motion, gait = this.actor.soldier.gait;
     const hero = CLASS_CHARACTER[this.actor.soldier.cls];
@@ -280,6 +313,7 @@ export class Walker {
       return;
     }
 
+    this.stowBinoculars();
     const {aspect} = camera;
     if (this.tableAspect !== aspect || this.tableEdge !== edge) {
       this.tableAspect = aspect;
@@ -311,7 +345,8 @@ export class Walker {
     const gait = this.actor.soldier.gait, intensity = reduced ? 0 : opts.motionIntensity;
     this.compression = damp(this.compression,gait.landing,28,dt);
     const dip = intensity*(.094*gait.dodge + .16*this.compression*opts.landingMotion);
-    const target = this.first && !this.posing ? 0 : 1;
+    this.lift = reduced ? Number(!!this.binoculars) : clamp(this.lift + dt*(this.binoculars ? 3.5 : -5),0,1);
+    const target = (this.first || this.binoculars) && !this.posing ? 0 : 1;
     this.transition = reduced ? target : clamp(this.transition + (target ? dt : -dt) * 4, 0, 1);
     const third = smoothstep(0,1,this.transition);
     const distance = clamp(opts.chaseDistance,2,5) * third;
@@ -339,15 +374,18 @@ export class Walker {
     }
     const roll = -.023*intensity*opts.cameraSway*gait.dodgeSide*gait.dodge+.041*this.wobble*opts.cameraSway;
     camera.rotation.set(this.pitch - .077*arrival,this.yaw - .055*arrival,roll,'YXZ');
-    const fov = lerp(opts.fov + 2*intensity*gait.dodge, 69, arrival)/this.rangeZoom;
+    const baseFov = lerp(opts.fov + 2*intensity*gait.dodge, 69, arrival)/this.rangeZoom;
+    // Scale the projected scene by the indicated factor at any user FOV.
+    const zoom = this.magnification;
+    const fov = zoom === 1 ? baseFov : Math.atan(Math.tan(baseFov*Math.PI/360)/zoom)*360/Math.PI;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     this.actor.root.visible = this.visible && (this.intro || this.arm > .94);
     if (this.hands) this.hands.root.visible = false;
-    if (this.visible && !this.intro && third < .28) this.hold(speed,third,dt);
+    if (this.visible && !this.intro && third < .28 && !this.looking && (this.lift || this.item))
+      this.hold(speed,third,dt);
   }
 
-  /** Use the same independent depth layer, species paws and equipment as
-   * the field. Carry lowered field glasses when walking through the plaza. */
+  /** Show the paws only during the lift or when practice supplies an item. */
   private hold(speed: number, third: number, dt: number) {
     const {gr,settings} = this.game;
     if (!this.hands) {
@@ -358,18 +396,26 @@ export class Walker {
     vm.layer.resize(gr.camera.aspect,opts.viewFov);
     vm.root.visible = true;
     vm.models[vm.cur].mesh.visible = false;
-    vm.cur = this.item;
+    vm.cur = this.lift ? 'optic' : this.item;
     vm.modelFor(vm.cur).mesh.visible = true;
     // The battle-only visual effects start hidden on this independent rig.
     for (const child of vm.mount.children) if (child !== vm.models[vm.cur].mesh) child.visible = false;
-    const pose = presentation(vm.cur), lower = vm.cur === 'optic' ? .093 : .035;
+    const pose = presentation(vm.cur);
     const phase = this.actor.soldier.walkPhase;
     const gait = this.actor.soldier.gait;
     this.sway = damp(this.sway,this.grounded ? Math.min(speed/4.6,1)*(1-gait.dodge) : 0,17,dt);
     const sway = opts.reducedMotion ? 0 : this.sway * opts.motionIntensity * opts.headBob * opts.viewSway;
-    vm.mount.position.set(pose.at[0]+.019*sway*Math.sin(phase),pose.at[1]-lower-third-.011*sway*Math.cos(2*phase),pose.at[2]);
+    vm.mount.position.set(pose.at[0]+.019*sway*Math.sin(phase),pose.at[1]-.035-third-.011*sway*Math.cos(2*phase),pose.at[2]);
     vm.mount.rotation.set(...pose.angles);
     vm.motion.travel(dt,vm.mount,gait,opts,pose.weight);
+    if (this.lift) {
+      const up = smoothstep(0,.84,this.lift);
+      vm.mount.position.y -= .21;
+      vm.mount.position.multiplyScalar(1-up);
+      vm.mount.position.z -= .09*up;
+      const r = vm.mount.rotation;
+      r.set(r.x*(1-up),r.y*(1-up),r.z*(1-up));
+    }
     if(this.rangePose==='wall')vm.mount.position.y+=.038;
     if(this.rangePose==='prone')vm.mount.position.x-=.032;
     this.rangeSwing=Math.max(0,this.rangeSwing-dt);

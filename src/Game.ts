@@ -1529,7 +1529,7 @@ export class Game {
     const camp=this.state==='menu'&&this.input.exploring?this.camp:undefined;
     const player=this.state==='playing'?this.match?.player:camp?.walker.actor.soldier;
     if(!player || player.state!=='alive' || this.cinema || this.visit || this.photo ||
-      ui.modalOpen || ui.mapOpen || ui.scoreOpen || ui.radialOpen || pc?.scoped || camp?.practice.aiming) {
+      ui.modalOpen || ui.mapOpen || ui.scoreOpen || ui.radialOpen || pc?.scoped || camp?.practice.aiming || camp?.walker.looking) {
       this.speedEffects.update(dt);
       return;
     }

@@ -170,6 +170,10 @@ export class Warcamp {
     };
     this.root.addEventListener('click',activate);
     window.addEventListener('resize',()=>this.frameTable(),{signal});
+    window.addEventListener('blur',()=>this.walker.stowBinoculars(),{signal});
+    document.addEventListener('pointerlockchange',()=>{
+      if(!document.pointerLockElement)this.walker.stowBinoculars();
+    },{signal});
     $('rail').addEventListener('keydown',e=>{
       const buttons=Array.from($('rail').querySelectorAll('button'));
       const i=buttons.indexOf(e.target as HTMLButtonElement);
@@ -193,7 +197,7 @@ export class Warcamp {
       arrows[e.key==='ArrowLeft'?0:1].click();
     },{signal});
     this.root.addEventListener('mousedown',e=>{
-      if(this.practice.aiming)e.stopPropagation();
+      if(this.practice.aiming||e.button===2)e.stopPropagation();
     },{signal});
     this.root.addEventListener('change',e=>{
       const el=e.target;
@@ -229,9 +233,13 @@ export class Warcamp {
       this.arriving=false;
       if(this.hidden&&g.touch){this.hidden=false;return}
       this.walker.skip();
-      if(!input.active&&!this.hidden&&!this.practice.active&&!this.motor.active&&!this.river.active){
-        const person=this.residents.nearby(this.walker,e);
-        if(person){this.talk(person);return}
+      if(!input.active&&this.canBrowse){
+        // The first right press can precede pointer lock and its mousedown.
+        if(e.pointerType==='mouse'&&e.button===2)input.setButton(2,true);
+        if(e.button===0&&!this.hidden&&!this.walker.usingBinoculars){
+          const person=this.residents.nearby(this.walker,e);
+          if(person){this.talk(person);return}
+        }
       }
       if(e.pointerType==='mouse') {
         if(!input.active)input.lock();
@@ -239,6 +247,10 @@ export class Warcamp {
       }
       canvas.setPointerCapture(e.pointerId);
     },{signal});
+    canvas.addEventListener('wheel',e=>{
+      // Keyboard and HUD users can inspect the view before mouse capture.
+      if(!input.active&&this.walker.binoculars&&e.deltaY)this.walker.changeZoom(e.deltaY);
+    },{signal,passive:true});
     canvas.addEventListener('pointermove',e=>{
       if(e.pointerType!=='mouse' && canvas.hasPointerCapture(e.pointerId)) {
         this.dx+=e.movementX*g.settings.data.touchSens*1.7;
@@ -523,6 +535,8 @@ export class Warcamp {
         this.close();w.emote('wave');break;
       case 'close':this.close();break;
       case 'view':w.toggle();break;
+      case 'binoculars':this.key('KeyF');break;
+      case 'zoom':this.key('KeyR');break;
       case 'jump':this.jump=true;break;
       case 'dodge':g.input.queueDodge(this.mx,this.my);break;
       case 'action': if(this.practice.aiming)g.input.btnPressed[0]=true;else this.key('KeyE');break;
@@ -598,6 +612,7 @@ export class Warcamp {
   }
   open(id:string,replace=false) {
     const g=this.g,w=this.walker,p=site(id);
+    w.stowBinoculars();
     const arrival=this.arriving&&id==='command';
     this.arriving=false;
     this.practice.touchHeld=false;
@@ -694,7 +709,13 @@ export class Warcamp {
           '<h3>Around camp</h3>'+grid(...people.filter(p=>!atPost(p)).map(find));
         break;
       }
-      case 'gate':body='<p>Move with WASD, hold Shift to run. Click the scene to look around or use the arrow keys. V changes perspective. Press E to talk or use a station, T to find someone, M for the map and Q for shortcuts.</p><p>Press B to change your main. Open emotes with G or wave with H. Visitors with name tags can respond.</p>'+grid(b('barracks','Characters'),emoteButton(),b('track:barracks','Find the barracks'),b('social','Camp residents'),b('modal:howto','Field manual'),b('modal:settings','Settings'),b('map','Camp map'));break;
+      case 'gate':{
+        const label=(code:string)=>keyName(g.settings.data.binds[code]??code);
+        const glasses=g.touch?'Tap the binoculars to look through them. Tap Zoom to change magnification and Lower to put them away.':
+          g.input.padActive?'Use LT or toggle with RB for binoculars. Press X to zoom.':
+          `Use the right mouse button or toggle binoculars with ${label('KeyF')}. Scroll or press ${label('KeyR')} to zoom.`;
+        body='<p>Move with WASD, hold Shift to run. Click the scene to look around or use the arrow keys. V changes perspective. Press E to talk or use a station, T to find someone, M for the map and Q for shortcuts.</p><p>'+glasses+'</p><p>Press B to change your main. Open emotes with G or wave with H. Visitors with name tags can respond.</p>'+grid(b('barracks','Characters'),emoteButton(),b('track:barracks','Find the barracks'),b('social','Camp residents'),b('modal:howto','Field manual'),b('modal:settings','Settings'),b('map','Camp map'));break;
+      }
     }
     if(id==='hall')body=grid(b('archive','Hall of keepsakes','Stories & campaign honours','record'),b('hearth','My company','Recruit & build','campaign'),
       b('hunts:bestiary','Bestiary','Field research','howto'),b('go:lodge','Trophy gallery','Visit Huntsmaster’s Lodge','scenario'))+body;
@@ -811,6 +832,8 @@ export class Warcamp {
       else this.practice.key(code);
       return true;
     }
+    if(code==='KeyF'||(code==='Escape'&&w.binoculars)){w.toggleBinoculars();return true;}
+    if(code==='KeyR'&&w.binoculars){w.changeZoom();return true;}
     if(w.tipsy&&code==='KeyR'){this.act('water');return true;}
     const bench=code==='KeyE'?tableAt(w.x,w.z,w.yaw):undefined;
     if(bench){this.visitBench(bench);return true;}
@@ -844,6 +867,7 @@ export class Warcamp {
     if(!g.touch){
       text($('main-key'),inp.padActive?'↓':label('KeyB'));
       text($('emote-key'),inp.padActive?'LB':label('KeyG'));
+      text($('binocular-key'),inp.padActive?'RB':label('KeyF'));
     }
     if(bench||node||near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${bench?benchName[bench]+' · Craft':node?this.resources.label(node):person?'Talk to '+person.name:near!.name}`);
     const station=site(this.tracking);
@@ -872,6 +896,7 @@ export class Warcamp {
     const g=this.g,inp=g.input,w=this.walker,opts=g.settings.data;
     this.elapsed+=dt;
     const modal=g.ui.modalOpen;
+    if(modal)w.stowBinoculars();
     this.root.hidden=modal||this.hidden;
     if(this.wasModal&&!modal){
       this.hearth.reload();this.refresh();
@@ -905,6 +930,15 @@ export class Warcamp {
       if(aim&&inp.wheel)this.practice.key(inp.wheel>0?'Digit2':'Digit1');
       const driving=this.motor.active;
       const fishing=this.river.active;
+      const active=this.practice.active||driving||fishing;
+      if(!active){
+        if(inp.btnPressed[2]){
+          this.arriving=false;
+          w.toggleBinoculars(!opts.toggleAim);
+        }
+        if(w.binoculars==='held'&&!inp.buttons[2])w.toggleBinoculars();
+        if(w.binoculars&&inp.wheel)w.changeZoom(inp.wheel);
+      }
       if(fishing)w.tick(dt,0,0,0,0,false,false);
       else if (!driving) w.tick(dt,aim?0:x,aim?0:z,lx/w.rangeZoom,ly/w.rangeZoom,sprint,
         !aim&&(this.jump||inp.hit('Space')), !aim&&inp.hit('Backslash'), inp.dodgeDir);
@@ -916,7 +950,6 @@ export class Warcamp {
         text(this.root.querySelector<HTMLElement>('[data-camp=action] span')!,aim?this.practice.melee?'Swing':'Fire':'Use');
         text(this.root.querySelector<HTMLElement>('[data-camp=jump] span')!,driving?'Brake':'Jump');
       }
-      const active=this.practice.active||driving||fishing;
       const beer=$('beer');
       beer.hidden=!w.tipsy||active;
       if(!beer.hidden){
@@ -938,12 +971,21 @@ export class Warcamp {
         text(bar.firstElementChild as HTMLElement,info);
       } else {
         if($('activity').firstElementChild)$('activity').replaceChildren();
-        this.navigation();
+        if(w.looking){
+          text($('power'),w.opticZoom+'×');
+          if(!g.touch){
+            text($('zoom-key'),inp.padActive?'X':keyName(opts.binds.KeyR??'KeyR'));
+            text($('lower-key'),inp.padActive?'RB':keyName(opts.binds.KeyF??'KeyF'));
+          }
+        }else this.navigation();
       }
       // Let the first fly-in finish. Never interrupt a player who has already started exploring.
       if(x||z||lx||ly||inp.active)this.arriving=false;
       if(this.arriving&&!w.intro)this.open('command');
     }
+    $('hud').classList.toggle('binoculars',w.usingBinoculars);
+    const glass=$('glass');
+    if(glass.hidden===w.looking)glass.hidden=!w.looking;
     if(this.toastTime>0){
       if($('status').textContent===orbitHint && w.actor.emoteName!=='sit' && w.actor.emoteName!=='dance')this.toastTime=0;
       if((this.toastTime-=dt)<=0)text($('status'),'');
@@ -961,7 +1003,7 @@ export class Warcamp {
     this.visitors.tick(dt,w);
     this.residents.frame(w,this.page==='talk');
     const table=this.page==='command';
-    this.tags.tick(w,this.tracking,!this.root.hidden&&this.canBrowse&&(inp.exploring||table),table?this.tableEdge:0);
+    this.tags.tick(w,this.tracking,!this.root.hidden&&!w.usingBinoculars&&this.canBrowse&&(inp.exploring||table),table?this.tableEdge:0);
     this.npcMs=performance.now()-start;
   }
   dispose() {
