@@ -1671,7 +1671,10 @@ export class UI {
       fx(guide.pos.x, guide.pos.y + 3.4, guide.pos.z, 'SUPPLY TRUCK', COL.amber, true);
     for (const f of m.fobs) if (f.team === p.team && f !== pc.build.site)
       fx(f.x, f.y + 4.6, f.z, `OP · ${Math.floor(f.supplies)} SUPPLIES`, COL.friend);
-    for (const q of m.points()) fx(q.x, q.y, q.z, q.label.toUpperCase(), COL.amber);
+    for (const q of m.points()) {
+      if (m.hunt?.valley && q.label==='Supplies') continue; // ValleyHUD also guides off-screen.
+      fx(q.x, q.y, q.z, q.label.toUpperCase(), COL.amber);
+    }
     if (p.team===0 && m.curtains.lines.length && m.battle.destruction!==false) {
       const goal=m.battle.mode==='siege'?m.objectives.find(o=>o.owner!==0 && m.mode.canCapture(m,o,0)):
         m.scenario?.sc.id==='bell-01' && m.scenario.goals[0].done?m.objectives[1]:undefined;

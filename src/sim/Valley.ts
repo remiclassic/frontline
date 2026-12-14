@@ -1,7 +1,7 @@
 import { activeSignature } from './Signatures';
 import { veiled } from './Powers';
 import { Vector3 } from 'three/webgpu';
-import { mulberry32, yawTo } from '../core/math';
+import { dampAngle, mulberry32, yawTo } from '../core/math';
 import { MAT_STONE, MAT_WOOD, raySphere, type Collider } from '../world/Colliders';
 import type { Match, TraceResult } from './Match';
 import type { Soldier } from './Soldier';
@@ -11,16 +11,18 @@ type Tree={pos:Vector3,size:number,yaw:number,fall:number,hit:boolean,col:Collid
 export const ROCK_REACH=5.35, BOG_RADIUS=13;
 export const herdMoves={
   leader:{reach:7,radius:1.9,tell:1.05,span:.48},
-  mini:{reach:3.5,radius:1.12,tell:.7,span:.32},
+  mini:{reach:4.7,radius:1.12,tell:.6,span:.36},
 } as const;
 export type Animal={
   id:number,maxHp:number,hurtAt:number,diedAt:number,target?:Soldier,
   phase:'graze'|'chase'|'windup'|'lunge'|'recover'|'flee'|'fallen'|'emerge',progress:number,
   pos:Vector3,hp:number,leader:boolean,cave:boolean,pack?:Animal,home?:Animal,
   yaw:number,speed:number,ready:number,alert:boolean,goal:Vector3,path:number[],route:number,
-  stuck:number,inside:boolean
+  stuck:number,inside:boolean,patch:Vector3,routed:boolean,turn:number
 };
 const dist=(a:Vector3,b:Vector3)=>Math.hypot(a.x-b.x,a.z-b.z);
+const bodyRadius=(a:Animal)=>a.cave?2.45:a.leader?1.45:.78;
+const turns=[0,.55,-.55,1,-1,1.54,-1.54,1.95,-1.95];
 const surface={t:0,nx:0,ny:0,nz:0,mat:0};
 export class Valley {
   readonly trees=new Map<Collider,Tree>();
@@ -31,6 +33,7 @@ export class Valley {
   readonly leaders:Animal[]=[];
   readonly caves:Animal[]=[];
   private readonly nearby:Collider[]=[];
+  private readonly neighbours:Animal[]=[];
   private readonly solids:Collider[]=[];
   private readonly rng=mulberry32(71231);
   private readonly mud=new WeakMap<Soldier,number>();
@@ -83,8 +86,22 @@ export class Valley {
       const c=col.addCyl(p.x,p.z,.35*size,p.y-.6,p.y+10*size,MAT_WOOD);
       this.trees.set(c,{pos:p,size,yaw:this.rng()*6.28,fall:-1,hit:false,col:c});
     }
+    // Farm rails are too narrow for the map's original path grid. Route the
+    // party and packs around them until the corresponding segment breaks.
+    const rails=new Map<number,number[]>();
+    for(const b of m.dyn.breakables)if(b.alive&&b.kind==='fence'){
+      rails.set(b.id,nav.addDynamic(b.x,b.z,b.len/2,.08,b.yaw));
+    }
+    m.ev.on('propBreak',b=>{
+      nav.removeDynamic(rails.get(b.id));
+      rails.delete(b.id);
+    });
     // Cull overlaps after scattering so each animal can leave its grazing spot.
-    for(const a of this.herd)if(!a.cave)a.pos=this.free(a.pos.x,a.pos.z,a.leader?1.1:.55);
+    for(const a of this.herd)if(!a.cave){
+      a.pos=this.free(a.pos.x,a.pos.z,a.leader?1.1:.55);
+      a.patch.copy(a.pos);a.goal.copy(a.pos);
+      if(!a.leader)a.ready=1+(a.id*1.73)%5;
+    }
   }
   dispose(){
     for(const c of [...this.trees.keys(),...this.solids].reverse())this.m.col.remove(c);
@@ -98,10 +115,10 @@ export class Valley {
     return this.point(x,z);
   }
   private spawn(pos:Vector3,leader=false,cave=false,id=this.herd.length){
-    const maxHp=cave?160:leader?320:42;
+    const maxHp=cave?160:leader?460:42;
     const a:Animal={pos,leader,cave,id,maxHp,hp:maxHp,goal:pos.clone(),yaw:cave?0:id*2.4,speed:0,
       hurtAt:-Infinity,diedAt:-Infinity,phase:'graze',progress:0,
-      ready:0,alert:false,path:[],route:0,inside:false,stuck:0};
+      ready:0,alert:false,path:[],route:0,inside:false,stuck:0,patch:pos.clone(),routed:false,turn:id%2?1:-1};
     this.herd[id]=a;
     return a;
   }
@@ -149,6 +166,12 @@ export class Valley {
       let rad=a.cave?2.45:a.leader?1.55:.74;
       let cx=p.x,cy=p.y+rad,cz=p.z;
       let t=raySphere(x,y,z,dx,dy,dz,cx,cy,cz,rad);
+      // Both glowing arches project beyond the rock's central volume.
+      if(a.cave)for(const side of [-1,1]){
+        const mouthZ=p.z+side*2.82;
+        const mouth=raySphere(x,y,z,dx,dy,dz,p.x,p.y+1.42,mouthZ,1.45);
+        if(mouth<t){cy=p.y+1.42;cz=mouthZ;rad=1.45;t=mouth;}
+      }
       // Broadside heads (especially the leader's) extend beyond the body.
       // Cull off-axis animals before testing the second, animated volume.
       if(!a.cave&&Math.abs((p.x-x)*dz-(p.z-z)*dx)<3.5){
@@ -221,6 +244,12 @@ export class Valley {
       a.diedAt=this.m.time;
       a.alert=false;
       a.target=undefined;
+      if(a.cave){
+        // Drop on the side the hunter approached, where a refill is visible.
+        const p=this.m.player,dir=p.pos.clone().sub(a.pos).setY(0).normalize();
+        if(!dir.lengthSq())dir.z=1;
+        this.m.dropAmmoBox(p,a.pos.x+dir.x*5,a.pos.z+dir.z*5,this.m.duration);
+      }
       if(a.leader){
         this.m.shop.rewardPackLeader();
         this.m.notice('Pack leader down · +75 credits');
@@ -232,7 +261,8 @@ export class Valley {
       }
       this.m.ev.emit('herdDown',a);
     }else{
-      if(!a.cave){
+      if(!a.cave&&(!a.routed||s?.isPlayer)){
+        a.routed=false;
         a.alert=true;
         if(a.phase==='flee')this.begin(a,'graze');
       }
@@ -248,6 +278,9 @@ export class Valley {
 
   private scatter(a:Animal,from:Vector3){
     this.begin(a,'flee');
+    // The boss call must not undo a player's progress clearing a den or
+    // pack. A surviving leader scattered by a charge may still regroup.
+    a.routed=!a.leader;
     a.alert=false;
     a.target=undefined;
     a.route=0;
@@ -272,9 +305,18 @@ export class Valley {
     cave.progress=Math.min(1,cave.progress+dt/1.5);
     if(cave.progress<1)return;
     const old=this.herd.find(a=>a.home===cave&&!a.hp&&time-a.diedAt>=5);
-    const b=this.spawn(this.free(cave.pos.x,cave.pos.z+3.5,.6),false,false,old?.id);
+    const side=this.m.player.pos.z<cave.pos.z?-1:1;
+    let door:Vector3|undefined;
+    for(const direction of [side,-side]){
+      const p=this.point(cave.pos.x,cave.pos.z+direction*3.7);
+      if(this.m.col.resolveCircle(p,.6,p.y,2)||this.herd.some(a=>a.hp&&dist(a.pos,p)<bodyRadius(a)+.8)||
+         this.m.soldiers.some(s=>s.state==='alive'&&s.dist2({pos:p})<1.5**2))continue;
+      door=p;break;
+    }
+    if(!door)return;
+    const b=this.spawn(door,false,false,old?.id);
     b.home=cave;
-    b.yaw=Math.PI;
+    b.yaw=door.z>cave.pos.z?Math.PI:0;
     this.begin(b,'emerge');
     this.m.ev.emit('herdEmerge',b);
     this.begin(cave,'graze');
@@ -304,6 +346,27 @@ export class Valley {
     return this.m.time<a.stuck;
   }
 
+  // Occupancy is shared by idle walkers, pursuit and committed lunges.
+  // Reject only steps that make overlap worse, so a crowd can separate.
+  private gather(a:Animal,step:number){
+    this.neighbours.length=0;
+    const r=bodyRadius(a)+step+3;
+    for(const b of this.herd){
+      if(b===a||!b.hp)continue;
+      const x=b.pos.x-a.pos.x,z=b.pos.z-a.pos.z;
+      if(x*x+z*z<r*r)this.neighbours.push(b);
+    }
+  }
+  private blocked(a:Animal,q:Vector3){
+    if(this.m.col.resolveCircle(q,a.leader?.95:.48,q.y,2,.55))return true;
+    for(const b of this.neighbours){
+      const gap=bodyRadius(a)+bodyRadius(b);
+      const x=q.x-b.pos.x,z=q.z-b.pos.z;
+      if(x*x+z*z<gap*gap&&x*x+z*z<(a.pos.x-b.pos.x)**2+(a.pos.z-b.pos.z)**2)return true;
+    }
+    return false;
+  }
+
   /** The tell fixes the line. A sidestep, tree or bog can prevent contact.
    * Resolve in short steps so the same attack works at low frame rates. */
   private attack(a:Animal,dt:number){
@@ -320,19 +383,27 @@ export class Valley {
     }
     a.speed=move.reach/move.span;
     let left=Math.min(1-a.progress,dt/move.span)*move.reach;
+    this.gather(a,left);
     while(left>0){
       const d=Math.min(left,.4);
       const q=this.point(a.pos.x-Math.sin(a.yaw)*d,a.pos.z-Math.cos(a.yaw)*d);
-      if(this.m.col.resolveCircle(q,a.leader?.95:.42,q.y,2,.55))break;
+      if(this.blocked(a,q))break;
       a.pos.copy(q);
       a.progress=Math.min(1,a.progress+d/move.reach);
       if(this.caught(a))return;
       for(const s of this.m.soldiers){
         if(s.state!=='alive'||s.dist2(a)>move.radius**2||Math.abs(a.pos.y-s.pos.y)>move.radius||!this.visible(a.pos,s.pos))continue;
-        s.hurtX=a.pos.x;s.hurtZ=a.pos.z;
-        if(s.isPlayer)this.m.ev.emit('herdStrike',a);
+        // The sides and back of a passing boar cannot bite a dodging hunter.
+        if((s.pos.x-a.pos.x)*Math.sin(a.yaw)+(s.pos.z-a.pos.z)*Math.cos(a.yaw)>.4)continue;
         const armor=activeSignature(this.m,s)==='thornback'?.65:1;
+        const before=s.hp;
         this.m.damage(s,(a.leader?18:7)*armor,null,false,false,a.leader?'Pack leader':'Mini Thornback');
+        if(s.hp<before){
+          s.hurtX=a.pos.x;s.hurtZ=a.pos.z;
+          s.impact(this.m.time,a.pos.x,a.pos.z,before-s.hp);
+          this.m.ev.emit('herdImpact',{animal:a,target:s});
+          if(s.isPlayer)this.m.ev.emit('herdStrike',a);
+        }
         this.begin(a,'recover');
         return;
       }
@@ -349,7 +420,10 @@ export class Valley {
     if(a.phase==='flee'){
       a.progress=Math.min(1,a.progress+dt/5);
       if(a.progress<1)this.walk(a,a.goal,dt);
-      else this.begin(a,'graze');
+      else{
+        this.begin(a,'graze');
+        a.patch.copy(a.pos);a.goal.copy(a.pos);a.ready=time+2;
+      }
       return;
     }
     if(!this.boss.hp)return;
@@ -362,11 +436,13 @@ export class Valley {
       this.attack(a,dt);
       return;
     }
+    if(a.routed){this.graze(a,dt);return;}
     const prey=this.prey(a);
     if(!prey)return;
     const d=dist(a.pos,prey.pos);
     const responding=this.called&&(a.leader||a.pack?.hp||a.home?.hp);
-    if(d<(a.leader?24:17)||a.pack?.hp&&a.pack.alert||responding||this.called&&d<30)a.alert=true;
+    const notice=a.leader?29:a.pack?.hp?25:17;
+    if(d<notice||a.pack?.hp&&a.pack.alert||responding||this.called&&d<30)a.alert=true;
     // Stop a stray from tailing the entire expedition after losing contact.
     if(!responding&&d>(a.home?.hp?90:45)&&time-a.hurtAt>7&&!a.pack?.alert)a.alert=false;
     if(a.alert){
@@ -385,22 +461,49 @@ export class Valley {
         return;
       }
       this.walk(a,prey.pos,dt);
-    }else{
-      a.phase='graze';
-      a.target=undefined;
-      if(!a.leader&&!a.pack?.hp)return;
-      if(a.leader&&(dist(a.goal,a.pos)<4||time>=a.ready)){
+    }else this.graze(a,dt);
+  }
+
+  private graze(a:Animal,dt:number){
+    const time=this.m.time;
+    if(a.target){
+      a.target=undefined;a.route=0;
+      a.patch.copy(a.pos);a.goal.copy(a.pos);
+    }
+    a.phase='graze';
+    if(a.leader){
+      if(dist(a.goal,a.pos)<4||time>=a.ready){
         a.goal=this.free(a.pos.x*.76+this.rng()*110-55,a.pos.z*.76+this.rng()*110-55);
-        a.ready=time+23;
+        a.ready=time+23;a.route=0;
       }
-      const goal=a.leader?a.goal:a.pack!.pos;
-      if(a.leader||dist(a.pos,goal)>7)this.walk(a,goal,dt);
+      this.walk(a,a.goal,dt);
+    }else if(a.pack?.hp){
+      // Six distinct positions prevent the whole pack walking to the
+      // leader's exact footprint or waiting at the same fence post.
+      const angle=(a.id-a.pack.id)*Math.PI/3;
+      const radius=5+.6*(a.id%3);
+      a.goal.copy(a.pack.pos);
+      a.goal.x+=Math.sin(angle)*radius;
+      a.goal.z+=Math.cos(angle)*radius;
+      if(dist(a.pos,a.goal)>1.8)this.walk(a,a.goal,dt);
+    }else if(this.m.player.dist2(a)<115**2){
+      // Root for a few seconds between short walks around the same patch.
+      if(time>=a.ready){
+        const angle=this.rng()*Math.PI*2;
+        a.goal.copy(a.patch);
+        a.goal.x+=3.5*Math.sin(angle);a.goal.z+=3.5*Math.cos(angle);
+        if(this.wet(a.goal)||this.m.nav.isBlocked(a.goal.x,a.goal.z))a.goal.copy(a.pos);
+        a.ready=time+7+this.rng()*4;a.route=0;
+      }
+      if(dist(a.pos,a.goal)>.45)this.walk(a,a.goal,dt);
     }
   }
 
   private walk(a:Animal,target:Vector3,dt:number){
     const {m}=this,d=dist(a.pos,target);
-    if(m.time>=a.route){
+    if(!d)return;
+    const direct=d<9&&this.visible(a.pos,target);
+    if(!direct&&m.time>=a.route){
       // Split the responding packs on approach, then converge inside the last clearing.
       let x=target.x,z=target.z;
       const pack=a.leader?a:a.pack;
@@ -412,25 +515,33 @@ export class Valley {
       a.route=m.time+1+this.rng();
     }
     while(a.path.length&&Math.hypot(a.path[0]-a.pos.x,a.path[1]-a.pos.z)<2.7)a.path.splice(0,2);
-    const direct=a.alert&&d<9&&this.visible(a.pos,target);
-    let aim=yawTo((direct?target.x:a.path[0]??target.x)-a.pos.x,(direct?target.z:a.path[1]??target.z)-a.pos.z);
-    if(a.alert&&d<40){
-      let dx=-Math.sin(aim),dz=-Math.cos(aim);
-      for(const other of this.herd){
-        if(other===a||!other.hp||other.cave)continue;
-        const x=a.pos.x-other.pos.x,z=a.pos.z-other.pos.z;
-        const gap=(a.leader?1.2:.6)+(other.leader?1.2:.6);
-        if(x*x+z*z>=gap*gap)continue;
-        const length=Math.max(.01,Math.hypot(x,z)),push=(gap-length)/length;
-        dx+=x*push;dz+=z*push;
-      }
-      aim=yawTo(dx,dz);
+    const heading=yawTo((direct?target.x:a.path[0]??target.x)-a.pos.x,(direct?target.z:a.path[1]??target.z)-a.pos.z);
+    const pursuit=a.leader?9.2:a.pack?.hp?8.65:7.9;
+    const pace=(a.phase==='flee'?5:a.alert?pursuit:a.leader?2:a.pack?.hp?3.5:1.35)*(a.inside?.25:1);
+    const step=Math.min(d,pace*dt);
+    this.gather(a,step);
+    let dx=-Math.sin(heading),dz=-Math.cos(heading);
+    if(a.alert&&a.pack?.hp&&d>5&&d<22){
+      // Two outriders on either side leave a lane for the crowned leader.
+      const flank=(a.id%3-1)*.47*Math.min(1,(d-5)/4,(22-d)/4);
+      dx+=Math.cos(heading)*flank;dz-=Math.sin(heading)*flank;
     }
-    const pace=(a.phase==='flee'?5:a.alert?(a.leader?8:7):a.leader?2:3.5)*(a.inside?.25:1);
-    for(const turn of [0,1,-1,1.55,-1.55]){
-      const q=this.point(a.pos.x-Math.sin(aim+turn)*pace*dt,a.pos.z-Math.cos(aim+turn)*pace*dt);
-      if(m.col.resolveCircle(q,a.leader?.95:.42,q.y,2,.55))continue;
-      a.pos.copy(q);a.yaw=aim+turn;a.speed=pace;break;
+    for(const b of this.neighbours){
+      const x=a.pos.x-b.pos.x,z=a.pos.z-b.pos.z;
+      const gap=bodyRadius(a)+bodyRadius(b)+.55;
+      if(x*x+z*z>=gap*gap)continue;
+      const length=Math.max(.01,Math.hypot(x,z)),push=(gap-length)/length;
+      dx+=x*push;dz+=z*push;
+    }
+    // Keep the chosen side while skirting a trunk instead of changing
+    // direction at every contact. Wider turns let a trapped animal back out.
+    const aim=yawTo(dx,dz);
+    for(const turn of turns){
+      const yaw=aim+turn*a.turn;
+      const q=this.point(a.pos.x-Math.sin(yaw)*step,a.pos.z-Math.cos(yaw)*step);
+      if(this.blocked(a,q))continue;
+      if(turn<0)a.turn*=-1;
+      a.pos.copy(q);a.yaw=dampAngle(a.yaw,yaw,14,dt);a.speed=pace;break;
     }
   }
   update(dt:number){

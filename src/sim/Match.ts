@@ -397,8 +397,9 @@ export class Match {
   points(): { x: number; y: number; z: number; label: string; kind: 'event' | 'convoy' }[] {
     const out: { x: number; y: number; z: number; label: string; kind: 'event' | 'convoy' }[] = [];
     if (this.hunt && this.hunt.hp && !this.player.slots[0].reserve) {
-      const { x,y,z } = this.hunt.camp;
-      out.push({ x,y:y+2,z,label:'Trailhead supplies',kind:'event' });
+      const { x,y,z } = this.hunt.supply;
+      const label=this.hunt.valley?'Supplies':'Trailhead supplies';
+      out.push({ x,y:y+2,z,label,kind:'event' });
     }
     const point=this.scenario?.marker();
     if(point)out.push({...point,kind:'event'});
@@ -898,7 +899,12 @@ export class Match {
   kitHeal(by: Soldier, t: Soldier, amount: number): number {
     if (t.state !== 'alive') return 0;
     const can = Math.min(amount, 100 - t.hp, by.medSupply / MEDICAL.healCost);
-    if (t.bleed && by.medSupply > 0) { t.bleed = 0; this.ev.emit('bandaged', { target: t, by }); }
+    if (t.bleed && by.medSupply > 0) {
+      // The medic can finish before a squadmate's own dressing does.
+      t.bleed = 0;
+      t.treatT = 0;
+      this.ev.emit('bandaged', { target: t, by });
+    }
     if (can <= 0) return 0;
     t.hp += can; by.medSupply = Math.max(0, by.medSupply - can * MEDICAL.healCost);
     return can;

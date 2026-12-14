@@ -48,6 +48,12 @@ export class ThornbackSignals {
       sound.play('cloth','sfx',.48,.46,q.x,q.y,q.z,11,50);
       fx.debris(q.x,q.y+.18,q.z,0xaa8551,8);
     });
+    m.ev.on('herdImpact',({animal,target})=>{
+      const q=target.pos;
+      if(!near(q,38))return;
+      sound.play('thud','sfx',animal.leader?.9:.58,animal.leader?.68:1.04,q.x,q.y+.8,q.z,10,40);
+      fx.debris(q.x,q.y+.22,q.z,0xb48856,animal.leader?9:5);
+    });
     m.ev.on('herdHit',(a:Animal)=>{
       if(!near(a.pos,40)||m.time<nextHurt)return;
       nextHurt=m.time+.32;
@@ -58,10 +64,6 @@ export class ThornbackSignals {
       const q=a.pos;
       if(a.cave){
         this.report.caves++;
-        // Leave supplies just outside the collapsed arch, on the hunter's side.
-        const dir=m.player.pos.clone().sub(q).setY(0).normalize();
-        if(!dir.lengthSq())dir.z=1;
-        m.dropAmmoBox(m.player,q.x+dir.x*5,q.z+dir.z*5,m.duration);
         m.notice('Cave sealed · Supplies at the entrance');
         fx.debris(q.x,q.y+2,q.z,0x807b6c,22,.27);
         sound.smash(q.x,q.y,q.z,false);

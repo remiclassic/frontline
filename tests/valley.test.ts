@@ -43,7 +43,7 @@ test('Big Valley search, herd, terrain traps and damage windows',()=>{
       const r=a.cave?2.45:1.55;
       const ray=m.trace(p.team,a.pos.x,a.pos.y+r,a.pos.z+r+.2,0,0,-1,6,null);
       expect(ray.part).toBe(-2-v.herd.indexOf(a));
-      b.hit(p,400,ray.part);
+      b.hit(p,a.maxHp,ray.part);
       expect(a.hp).toBe(0);
     };
     shoot(lead);shoot(cave);

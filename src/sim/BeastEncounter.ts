@@ -73,6 +73,17 @@ export class BeastEncounter {
   readonly guide?:ThornbackGuide;
   readonly guard?:ValleyGuard;
   get remaining(){return Math.max(0,(1-this.progress)*this.duration);}
+  /** A sealed den can be much closer than the original trailhead. */
+  get supply(){
+    const p=this.m.player;
+    let best=Infinity,nearest:Match['ammoBoxes'][number]|undefined;
+    if(this.valley)for(const box of this.m.ammoBoxes){
+      if(box.parcel||box.team!==p.team||box.life<=0)continue;
+      const d=(p.pos.x-box.x)**2+(p.pos.z-box.z)**2;
+      if(d<best){best=d;nearest=box;}
+    }
+    return nearest??this.camp;
+  }
   get liningUp(){return this.state==='pursue'&&this.setup>0;}
   /** In Big Valley each three points of hunter damage fund one more point
    * of squad damage. The hunter always has to land the finishing blow. */
@@ -501,8 +512,10 @@ export class BeastEncounter {
     const player=this.m.player;
     if (player.state==='alive') {
       const low=player.slots[0].reserve===0;
-      if (low && !this.lowSupply)
-        this.m.notice('Restock at the trailhead · '+this.m.gridRef(this.camp.x,this.camp.z));
+      if (low && !this.lowSupply){
+        const q=this.supply;
+        this.m.notice((this.valley?'Follow the green supply marker':'Restock at the trailhead')+' · '+this.m.gridRef(q.x,q.z));
+      }
       this.lowSupply=low;
     }
     let prey: Soldier | undefined;

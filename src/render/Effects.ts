@@ -199,7 +199,7 @@ export class Effects {
     m.ev.on('shot', (e: Shot) => {
       // The player's pose is evaluated later in this frame. Keep the simulation hit intact.
       if (e.s === m.player && !e.s.vehicle && !e.cannon) this.playerShot = e;
-      else this.onShot(e);
+      else this.onShot(e,!!m.hunt?.valley && !!e.s.ai && e.s.team===m.player.team);
     });
     m.ev.on('explosion', (e: { x: number; y: number; z: number; r: number; big: boolean }) => this.explosion(e.x, e.y, e.z, e.r));
     m.ev.on('mechDrop',v=>{
@@ -356,18 +356,21 @@ export class Effects {
     for (let i = 0; i < this.n(count); i++) this.spawn(x, y, z, nx * 3 + rnd(4), ny * 3 + rnd(4) + 1.5, nz * 3 + rnd(4), 0.18 + Math.random() * 0.25, 0.07, 0.02, 0xfff1a8, 0xff8a2a, 9, 1, 3);
   }
 
-  private tracer(ox: number, oy: number, oz: number, ex: number, ey: number, ez: number, width: number,color=starlight) {
+  private tracer(ox: number, oy: number, oz: number, ex: number, ey: number, ez: number, width: number,color=starlight,cover=false) {
     const dx = ex - ox, dy = ey - oy, dz = ez - oz, dist = Math.hypot(dx, dy, dz);
-    if (dist < 3) return;
+    if (dist < (cover ? .6 : 3)) return;
     const i = this.ti; this.ti = (this.ti + 1) % MAXT;
     const o = i * 10, t = this.tr;
     t[o] = ox; t[o + 1] = oy; t[o + 2] = oz; t[o + 3] = dx / dist; t[o + 4] = dy / dist; t[o + 5] = dz / dist; t[o + 6] = dist; t[o + 7] = 0; t[o + 8] = width;
+    // A close companion shot used to travel out of the scene before its
+    // first rendered frame. Give the short streak a readable lifetime.
+    t[o + 9] = cover ? Math.min(420,(dist+6.5)/.105) : 420;
     this.tm.setColorAt(i,this.c.setHex(color).multiplyScalar(this.reducedMotion()?1.05:1.7));
     this.tm.instanceColor!.needsUpdate=true;
     this.tAlive[i] = 1;
   }
 
-  private onShot(e: Shot) {
+  private onShot(e: Shot,cover=false) {
     const s: Soldier = e.s;
     const item = e.def && arsenalItem(e.def.id);
     const magic = item && (item.family === 'hunt' || item.family === 'launcher');
@@ -395,7 +398,7 @@ export class Effects {
       my = s.pos.y + s.eye - (s.prone?.025:.22) + Math.sin(s.pitch)*.9;
       mz = s.pos.z + fz*forward - Math.sin(s.yaw)*.1;
     }
-    if (!e.missile) this.tracer(mx, my, mz, e.ex, e.ey, e.ez, e.cannon ? 0.15 : magic ? .074 : e.mounted ? .06 : .039,magic?item.color:starlight);
+    if (!e.missile) this.tracer(mx, my, mz, e.ex, e.ey, e.ez, e.cannon ? 0.15 : magic ? .074 : e.mounted ? .06 : cover ? .053 : .039,cover?0xffce69:magic?item.color:starlight,cover);
     if (e.ends) for (const p of e.ends) this.tracer(mx, my, mz, p.x, p.y, p.z, .017);
     this.muzzle(mx,my,mz,e.ex,e.ey,e.ez,e.cannon?1.8:magic?.68:.50,magic?item.color:ember,isPlayerFoot&&!s.showBody);
     const near = !this.far(mx, mz, 220);
@@ -650,7 +653,7 @@ export class Effects {
     for (let i = 0; i < MAXT; i++) {
       if (!this.tAlive[i]) continue;
       const o = i * 10;
-      tr[o + 7] += 420 * dt;
+      tr[o + 7] += tr[o + 9] * dt;
       const head = Math.min(tr[o + 6], tr[o + 7]), tail = Math.max(0, tr[o + 7] - 6.5);
       if (tail >= tr[o + 6]) { this.tAlive[i] = 0; this.tm.setMatrixAt(i, ZERO); continue; }
       const mid = (head + tail) / 2;

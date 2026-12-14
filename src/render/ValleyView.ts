@@ -52,12 +52,14 @@ function den(){
 function denFire(){
   const g=new GeoAcc();
   for(const z of [-1,1]){
+    // The rear of a den must read as an entrance on the return journey too.
+    g.prim(ico1,0,1.04,z*3.07,3.08,3.72,.55,0x140c10);
     for(const s of [-1,1]){
-      g.prim(ico,.42*s,1.37,z*3.26,.54,.17,.14,0xffd669,0,0,s*.32);
-      g.prim(ico,.66+.24*s,.75,z*3.2,.29,.12,.15,0xff6e23,0,0,s*.12);
+      g.prim(ico,.42*s,1.37,z*3.4,.54,.17,.14,0xffd669,0,0,s*.32);
+      g.prim(ico,.66+.24*s,.75,z*3.4,.29,.12,.15,0xff6e23,0,0,s*.12);
       for(let i=0;i<4;i++){
         const a=.44*i;
-        g.prim(ico,s*1.39*Math.cos(a),1.38+1.54*Math.sin(a),z*(2.97-.2*i),
+        g.prim(ico,s*1.39*Math.cos(a),1.38+1.54*Math.sin(a),z*3.18,
           .23,.73,.35,0xff831d,0,0,s*a);
       }
     }
@@ -149,7 +151,18 @@ export class ValleyView {
   private placeTree(t:Pine){
     const [mesh,i]=this.slots.get(t)!,o=this.tmp;
     o.position.copy(t.pos);o.scale.setScalar(t.size);
-    o.rotation.set(-(Math.max(0,t.fall)**2)*1.57,t.yaw,0,'YXZ');
+    let pitch=-(Math.max(0,t.fall)**2)*Math.PI*.5;
+    // Keep the sweeping crown for the impact, then let branches fold
+    // flat against the slope. Upright foliage used to engulf the camera.
+    if(t.fall>.79){
+      const k=smoothstep(.79,1,t.fall),reach=8*t.size;
+      const y=this.m.terrain.heightAt(t.pos.x-Math.sin(t.yaw)*reach,t.pos.z-Math.cos(t.yaw)*reach);
+      pitch+=Math.atan2(y-t.pos.y,reach)*k;
+      o.scale.z*=1-.88*k;
+      o.scale.x*=1-.24*k;
+      o.position.y+=.15*k;
+    }
+    o.rotation.set(pitch,t.yaw,0,'YXZ');
     o.updateMatrix();mesh.setMatrixAt(i,o.matrix);mesh.instanceMatrix.needsUpdate=true;
     if(t.fall===1)this.slots.delete(t);
   }

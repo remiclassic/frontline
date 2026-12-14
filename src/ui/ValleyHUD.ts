@@ -6,7 +6,7 @@ import type { Vector3 } from 'three/webgpu';
 type Project=(x:number,y:number,z:number,edge:boolean)=>number[]|null;
 const hit={t:0,nx:0,ny:0,nz:0,mat:0};
 
-function orient(yaw:number,p:Vector3,q:Vector3){
+function orient(yaw:number,p:Vector3,q:Pick<Vector3,'x'|'z'>){
   const d=angleDiff(yaw,yawTo(q.x-p.x,q.z-p.z));
   return Math.abs(d)<.43?'':Math.abs(d)>2.75?'↓ ':d>0?'← ':'→ ';
 }
@@ -21,6 +21,7 @@ export class ValleyHUD {
   private target=document.createElement('span');
   private cue=document.createElement('span');
   private places:number[][]=[];
+  private cover?:{animal:Animal;name:string;until:number};
 
   constructor(private m:Match){
     this.layer.className='valleyMarks';
@@ -35,6 +36,11 @@ export class ValleyHUD {
     });
     m.ev.on('beastBlock',()=>this.blocked=m.time);
     m.ev.on('beastMiss',()=>this.missed=m.time);
+    m.ev.on('hit',e=>{
+      if(!e.killed||e.attacker.isPlayer||e.beast!==m.hunt||!(e.part<-1))return;
+      const animal=m.hunt!.valley!.herd[-2-e.part];
+      if(animal&&!animal.cave)this.cover={animal,name:e.attacker.name,until:m.time+1.45};
+    });
   }
   dispose(){this.layer.remove();}
 
@@ -67,7 +73,8 @@ export class ValleyHUD {
       const i=guide.plate;
       const goal=i<0?'Shoot the body':h.armor[i]?'Break the marked plate':'Hit the exposed weak spot';
       objectives.textContent=(v.trapped?'Trapped in mud':'Stunned')+' · '+goal;
-      const action=m.player.knockdownT>0?'Stand up, then fire':bossDir?'Turn toward Thornback':'Fire now!';
+      const action=m.player.knockdownT>0?'Stand up, then fire':bossDir?'Turn toward Thornback':
+        m.player.reloadT>0?'Reloading':!m.player.slot.ammo&&!m.player.slot.reserve?'Switch weapon':'Fire now!';
       set('open',bossDir+action+'  '+h.remaining.toFixed(1)+' s',1-h.progress);
       return;
     }
@@ -132,6 +139,11 @@ export class ValleyHUD {
       m.time-this.trampleTime<1.5?'HERD TRAMPLED  ×'+this.tramples:
       h.state==='recover'&&m.time-this.missed<1.3?'LURE HIM TO A BOULDER':'';
     this.cue.textContent=feedback;
+    const incoming=v.herd.find(a=>a.hp&&a.target===m.player&&(a.phase==='windup'||a.phase==='lunge'));
+    if(incoming){
+      const q=incoming.pos;
+      pin(q,incoming.leader?4.25:1.95,'threat',orient(yaw,p,q)+'DODGE',incoming.hp/incoming.maxHp,true);
+    }
     if(guide.showSpot){
       const d=Math.round(guide.spot.distanceTo(p));
       pin(guide.spot,.35,'lure',orient(yaw,p,guide.spot)+'LURE  '+d+' m',undefined,true);
@@ -139,16 +151,25 @@ export class ValleyHUD {
     const candidates:Animal[]=[];
     let objective:Animal|undefined,nearest=Infinity;
     for(const a of v.herd){
-      if(!a.hp||a.phase==='flee')continue;
+      if(!a.hp||a.phase==='flee'||a.routed||a===incoming)continue;
       const d=a.pos.distanceToSquared(p);
       if((a.leader||a.cave)&&d<nearest&&!h.engaged){
         nearest=d;objective=a;
       }
       if(a.leader||a.cave?d<42**2:d<22**2&&(a.alert||d<13**2||m.time-a.hurtAt<2))candidates.push(a);
     }
-    if(objective&&nearest>=42**2){
+    if(objective){
       const type=objective.cave?'CAVE':'LEADER';
-      pin(objective.pos,4.7,'objective',orient(yaw,p,objective.pos)+type+'  '+Math.round(Math.sqrt(nearest))+' m',undefined,true);
+      const q=objective.pos,xy=project(q.x,q.y+4.7,q.z,false);
+      if(nearest>=42**2||!xy||xy[0]<0||xy[0]>w||xy[1]<0||xy[1]>height){
+        pin(q,4.7,'objective',orient(yaw,p,q)+type+'  '+Math.round(Math.sqrt(nearest))+' m',undefined,true);
+      }
+    }
+    const slot=m.player.slots[0];
+    const box=h.supply,d=Math.hypot(box.x-p.x,box.z-p.z);
+    if(slot.reserve<slot.def.reserve&&(d<28||!slot.reserve)){
+      const label=d<4.5?'RESTOCKING':orient(yaw,p,box)+'SUPPLIES  '+Math.round(d)+' m';
+      pin(box,1.5,'supply',label,undefined,!slot.reserve||d>=4.5);
     }
     const priority=(a:Animal)=>a.pos.distanceToSquared(p)-(a.phase==='windup'?3000:m.time-a.hurtAt<1.2?2000:a.leader||a.cave?1200:0);
     candidates.sort((a,b)=>priority(a)-priority(b));
@@ -161,12 +182,9 @@ export class ValleyHUD {
       const label=a.cave?(warn?'HERD INCOMING':'SEAL CAVE'):a.leader?'PACK LEADER':warn?'!':a.stuck>m.time?'STUCK':'';
       pin(q,a.cave?5:a.leader?4.25:1.86,warn?'threat':a.leader||a.cave?'objective':'mini',label,a.hp/a.maxHp);
     }
-    for(const box of m.ammoBoxes){
-      const d=Math.hypot(box.x-p.x,box.z-p.z);
-      if(d<24&&d>4.5&&(m.player.slots[0].reserve<m.player.slots[0].def.reserve||v.caves.some(a=>!a.hp&&Math.hypot(a.pos.x-box.x,a.pos.z-box.z)<5.5))){
-        pin(box,1.5,'supply','SUPPLIES');
-        break;
-      }
+    if(this.cover&&m.time<this.cover.until){
+      const {animal,name}=this.cover;
+      pin(animal.pos,1.65+(.5*(1.45-this.cover.until+m.time)),'cover',name+(animal.leader?' · Leader down':' · Boar down'));
     }
     for(let i=this.places.length;i<this.tags.length;i++)this.tags[i].el.hidden=true;
   }

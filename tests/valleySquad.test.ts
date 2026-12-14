@@ -1,6 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { DEFAULT_BATTLE } from '../src/config';
 import { Match } from '../src/sim/Match';
+import { moves } from '../src/sim/BeastEncounter';
+import { laneDistance } from '../src/sim/ThornbackGuide';
 import { BIG_VALLEY } from '../src/world/BigValley';
 import { run, seed, world } from './harness';
 
@@ -50,6 +52,8 @@ test('followers keep up in the forest while defending the moving player',()=>{
   pigs.forEach((a,i)=>{
     a.hp=a.maxHp;
     a.pos.copy(spot(26+3*i,-4+i*4));
+    a.patch.copy(a.pos);
+    a.goal.copy(a.pos);
   });
   m.player.yaw=-Math.PI/2;
   for(let i=0;i<300;i++){
@@ -77,6 +81,17 @@ test('squad respects cover and ignores caves and unprovoked animals',()=>{
   finally{m.col.remove(wall);}
   m.time+=.3;
   expect(guard.assist(s,.2)).toBe(true);
+  m.startBleed(s);
+  s.treatT=.4;
+  expect(guard.assist(s,.2)).toBe(false);
+  m.kitHeal(allies[1],s,14);
+  expect(s.treatT).toBe(0);
+  expect(guard.assist(s,.2)).toBe(true);
+  s.ai!.assist=m.player;
+  expect(guard.assist(s,.2)).toBe(false);
+  s.ai!.assistDone=true;
+  expect(guard.assist(s,.2)).toBe(true);
+  s.ai!.assist=null;
   s.ai!.reviveTarget=m.player;
   expect(guard.assist(s,.2)).toBe(false);
   const cave=v.caves[0],leader=v.leaders[0];
@@ -84,9 +99,10 @@ test('squad respects cover and ignores caves and unprovoked animals',()=>{
   boss.hit(s,10000,-2-cave.id);
   boss.blast(s,cave.pos.x,cave.pos.y,cave.pos.z,6,10000);
   expect(cave.hp).toBe(cave.maxHp);
-  boss.hit(s,10000,-2-leader.id);
-  expect(leader.hp).toBe(leader.maxHp*.25);
-  boss.hit(m.player,1,-2-leader.id);
+  // The party can finish a hostile leader without a player tag.
+  boss.hit(s,leader.maxHp*3.6,-2-leader.id);
+  expect(leader.hp).toBeGreaterThan(0);
+  expect(leader.hp).toBeLessThan(leader.maxHp*.25);
   boss.hit(s,10000,-2-leader.id);
   expect(leader.hp).toBe(0);
 });
@@ -143,8 +159,8 @@ test('a player can engage a roaming Thornback in mud without losing the opening'
   expect(boss.deflecting).toBe(true);
 });
 
-test('Thornback tracks during setup, then locks and skirts a wall after a failed rush',()=>{
-  const {m,boss,spot}=launch();
+test('Thornback tracks during setup, allies evade the locked rush, and the boss skirts a wall after missing',()=>{
+  const {m,boss,spot,allies}=launch();
   boss.pos.copy(spot(7,0));
   run(m,.5);
   m.player.pos.copy(spot(-5,2));
@@ -155,6 +171,8 @@ test('Thornback tracks during setup, then locks and skirts a wall after a failed
   run(m,1);
   expect(boss.yaw).toBe(yaw);
   expect(boss.remaining).toBeGreaterThan(0);
+  const clear=allies.filter(s=>laneDistance(s.pos,boss.pos,yaw,moves.charge.length)>moves.charge.radius);
+  expect(clear.length).toBeGreaterThanOrEqual(2);
   let misses=0;
   m.ev.on('beastMiss',()=>misses++);
   const center=spot(1,0);

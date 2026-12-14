@@ -92,10 +92,12 @@ describe('medics and casualties', () => {
   test('a medical kit is limited: healing and reviving use it up, and it restocks from supplies', () => {
     const { w, m, medic, mate } = setup();
     mate.hp = 20; m.startBleed(mate);
+    mate.treatT = .4;
     expect(medic.medSupply).toBe(MEDICAL.supply);
     const given = m.kitHeal(medic, mate, 50);
     expect(given).toBe(50); expect(mate.hp).toBe(70);
     expect(mate.bleed).toBe(0); // a kit closes the wound too
+    expect(mate.treatT).toBe(0);
     expect(medic.medSupply).toBeCloseTo(MEDICAL.supply - 50 * MEDICAL.healCost, 5);
     // an empty kit heals nothing
     medic.medSupply = 0; mate.hp = 20;

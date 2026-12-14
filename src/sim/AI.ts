@@ -1570,7 +1570,11 @@ export class AISystem {
     if (d < arrive) { b.mx = b.mz = 0; return true; }
     // something was built or torn down since this route was planned: plan again if the rest of the route now runs into it
     if (b.navV !== m.nav.version) { b.navV = m.nav.version; if (b.partial || b.pi < b.path.length && this.routeBlocked(s, b)) { m.nav.invalidations++; b.destX = 1e9; b.repathT = 0; } }
-    if ((Math.abs(tx - b.destX) > 3 || Math.abs(tz - b.destZ) > 3 || b.pi >= b.path.length) && t >= b.repathT) {
+    // The hunt has only three followers. Refresh a moving formation before
+    // the last waypoint goes stale several metres behind the hunter.
+    const escort=b.state===AIState.Follow&&m.hunt?.guard;
+    const drift=escort?(d<7?.15:1):3;
+    if ((Math.abs(tx - b.destX) > drift || Math.abs(tz - b.destZ) > drift || b.pi >= b.path.length) && t >= b.repathT) {
       if (d < 7 && !b.partial) { b.partial=false; b.path.length = 0; b.path.push(tx, tz); b.pi = 0; b.destX = tx; b.destZ = tz; }
       else if (this.budget > 0) {
         this.budget--;
@@ -1578,7 +1582,7 @@ export class AISystem {
         b.partial = m.nav.lastPartial;
         if(b.partial)this.navigation.partialSearches++;
         b.pi = 0; b.destX = tx; b.destZ = tz;
-        b.repathT = t + rand(1.2, 2.2);
+        b.repathT = t + (escort ? .32 : rand(1.2, 2.2));
       }
     }
     let wx = tx, wz = tz;
@@ -1797,7 +1801,13 @@ export class AISystem {
         let tx = lead.pos.x, tz = lead.pos.z;
         let stopDistance = b.assist ? 2.6 : 2.4;
         const inside=m.dyn.indoor.at(tx,tz,lead.pos.y);
-        if (!b.assist && !inside) {
+        const guard=!inside&&!b.journey?m.hunt?.guard:undefined;
+        const dodge=guard?.evade(s);
+        if(dodge!==undefined){speed=dodge;face=true;break;}
+        if (guard && !b.assist) {
+          const post=guard.formation(m.squad.indexOf(s));
+          tx=post.x;tz=post.z;stopDistance=1.3;
+        } else if (!b.assist && !inside) {
           const idx = m.squad.indexOf(s);
           const opening = b.opening;
           // Extend the opening pair into staggered rows as volunteers join.
@@ -1816,7 +1826,7 @@ export class AISystem {
         const d = Math.hypot(tx - s.pos.x, tz - s.pos.z);
         if (d > stopDistance || b.journey || (inside && Math.abs(s.pos.y-lead.pos.y)>1.5)) {
           this.steer(s, b, tx, tz, 1.2,lead.pos.y);
-          speed = d > 11 ? 7.2 : d > 5 ? 5 : 3;
+          speed = guard&&!b.assist ? guard.pace(s,d) : d > 11 ? 7.2 : d > 5 ? 5 : 3;
         } else {
           crouch = lead.crouch;
           face = true; fyaw = lead.yaw + (m.squad.indexOf(s) - 2) * 0.5;
@@ -1926,12 +1936,14 @@ export class AISystem {
         const moved = Math.hypot(s.pos.x - b.sx, s.pos.z - b.sz);
         if (moved < 0.7) {
           b.stuck++; b.destX = 1e9; b.repathT = 0; b.sideT = t + 0.7; b.sideDir = Math.random() < 0.5 ? -1 : 1;
-          if(b.stuck===2 && (b.state===AIState.Revive || b.state===AIState.Move && !m.tasks.jobs.has(s)) && !b.partial && !b.journey && t>=this.nextLocal){
+          const escort=b.state===AIState.Follow&&m.hunt?.guard;
+          const detour=escort?b.stuck===1:b.stuck===2 && (b.state===AIState.Revive || b.state===AIState.Move && !m.tasks.jobs.has(s));
+          if(detour && !b.partial && !b.journey && t>=this.nextLocal){
             this.nextLocal=t+0.1;
-            const target=b.state===AIState.Revive?b.reviveTarget?.pos:undefined;
+            const target=escort?(b.assist??m.player).pos:b.state===AIState.Revive?b.reviveTarget?.pos:undefined;
             const path=localPassage(m.col,s.pos,target?.x??b.path[b.pi]??b.gx,target?.z??b.path[b.pi+1]??b.gz);
             if(path){
-              b.diversion={path,index:0,until:t+5,revision:m.nav.version,goal:b.goal};
+              b.diversion={path,index:0,until:t+(escort?1.8:5),revision:m.nav.version,goal:b.goal,escape:escort?AIState.Follow:undefined};
               b.sideT=0;this.navigation.localDetours++;
             }
           }
@@ -1959,7 +1971,10 @@ export class AISystem {
     const wet = s.pos.y < -0.45;
     // pinned down: keep low and stop rushing; out of breath: no sprint until recovered
     if (s.suppress > 0.6 && speed > 0 && b.state !== AIState.Retreat) { crouch = true; }
-    if (s.winded && speed > 5.2) speed = 5.2;
+    if (s.winded && speed > 5.2) {
+      const behind=m.hunt?.guard&&b.state===AIState.Follow&&s.dist2(m.player)>8**2;
+      speed=behind?Math.min(speed,7.7/s.classSpeed):5.2;
+    }
     // hurt soldiers move slower; a soldier dressing a wound kneels to do it
     if (!s.zombie && s.injured && speed > 4.4) speed = 4.4;
     if (s.treatT > 0.01 && s.bleed > 0 && s.bandages > 0 && !(tg && b.seen)) { crouch = true; speed = Math.min(speed, 1.5); }

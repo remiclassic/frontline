@@ -8,11 +8,16 @@ import { world } from './harness';
 let match:Match;
 afterEach(()=>match?.disposeBattleObjects());
 
-function setup(){
+function launch(){
   const w=world(BIG_VALLEY.id,BIG_VALLEY);
   const m=match=new Match(w.terrain,w.col,w.nav,{hunt:'thornback',training:false,playerTeam:0,playerClass:'rifleman',
     battle:{...DEFAULT_BATTLE,mode:'tdm',map:'valley',teamSize:4}},[],w.builder.dyn);
   m.deployPlayer('hq');
+  return m;
+}
+
+function setup(){
+  const m=launch();
   const v=m.hunt!.valley!,p=m.player,mini=v.herd.find(a=>!a.cave&&!a.leader&&!a.pack)!;
   // Isolate the animals' decisions. Squad firing and movement are exercised separately.
   const allies=m.soldiers.filter(s=>s.ai);
@@ -23,8 +28,34 @@ function setup(){
   return {m,v,p,allies,mini,tick};
 }
 
+test('all three patrols keep their spacing through the first minute in the actual valley',()=>{
+  const m=launch(),v=m.hunt!.valley!;
+  const groups=v.leaders.map(lead=>[lead,...v.herd.filter(a=>a.pack===lead)]);
+  const starts=groups[0].map(a=>a.pos.clone());
+  const grazers=v.herd.filter(a=>!a.leader&&!a.pack&&!a.cave&&m.player.dist2(a)<85**2);
+  let closest=Infinity,walking=0,rooting=0;
+  for(let frame=0;frame<1200;frame++){
+    m.update(.05);
+    for(const pack of groups)for(const a of pack)for(const b of pack)if(a.id<b.id){
+      closest=Math.min(closest,Math.hypot(a.pos.x-b.pos.x,a.pos.z-b.pos.z));
+    }
+    for(const a of grazers)if(a.phase==='graze'){
+      if(a.speed)walking++;
+      else rooting++;
+    }
+  }
+  // The first patrol used to pile up against the field fence after 28 m.
+  const travel=groups[0].map((a,i)=>a.pos.distanceTo(starts[i]));
+  expect(closest).toBeGreaterThan(1.5);
+  expect(walking).toBeGreaterThan(0);
+  expect(rooting).toBeGreaterThan(walking);
+  expect(Math.min(...travel)).toBeGreaterThan(40);
+});
+
 test('a committed lunge can be sidestepped, and a second hunter can draw the next one',()=>{
-  const {p,mini,allies,tick}=setup();
+  const {m,p,mini,allies,tick}=setup();
+  const impacts:Animal[]=[];
+  m.ev.on('herdImpact',({animal})=>impacts.push(animal));
   mini.pos.copy(p.pos).z+=3;
   tick(1);
   expect(mini.phase).toBe('windup');
@@ -45,6 +76,9 @@ test('a committed lunge can be sidestepped, and a second hunter can draw the nex
   expect(mini.phase).toBe('windup');
   tick(22);
   expect(mate.hp).toBe(93);
+  expect(impacts).toEqual([mini]);
+  expect(mate.impactAt).toBeGreaterThan(0);
+  expect(mate.impactZ).toBeLessThan(0);
   expect(mini.phase).toBe('recover');
   expect(p.hp).toBe(100);
 });
@@ -89,11 +123,23 @@ test('killing a leader cancels the pack attack, preserves an untargetable death 
   expect(leader.progress).toBeCloseTo(.25);
   expect(pack.every(a=>a.phase==='flee'&&!a.alert)).toBe(true);
   expect(p.hp).toBe(100);
+  m.hunt!.hit(p,1,-1);
+  tick(100);
+  expect(pack.every(a=>a.phase==='graze'&&!a.alert)).toBe(true);
+  v.hit(p,1,-2-pack[0].id);
+  tick(1);
+  expect(pack[0].alert).toBe(true);
+  expect(pack.slice(1).every(a=>!a.alert)).toBe(true);
 });
 
 test('a den warns before emergence, sealing it interrupts the next wave, and the herd scatters after boss defeat',()=>{
   const {m,v,p,mini,tick}=setup();
   const cave=v.caves[0];
+  for(const side of [-1,1]){
+    const q=cave.pos;
+    const mouth=m.trace(p.team,q.x,q.y+1.37,q.z+side*5,0,0,-side,2,null);
+    expect(mouth.part).toBe(-2-cave.id);
+  }
   p.pos.copy(cave.pos).z+=8;
   cave.ready=0;
   tick(1);
@@ -109,6 +155,9 @@ test('a den warns before emergence, sealing it interrupts the next wave, and the
   tick(1);
   expect(cave.phase).toBe('windup');
   v.hit(p,200,-2-cave.id);
+  const refill=m.hunt!.supply;
+  expect(Math.hypot(refill.x-p.pos.x,refill.z-p.pos.z)).toBeCloseTo(3);
+  expect(m.ammoBoxes).toContain(refill);
   tick(36);
   expect(child.phase).toBe('flee');
   expect(v.herd.filter(a=>a.home===cave)).toHaveLength(1);

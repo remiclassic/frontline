@@ -185,6 +185,8 @@
 .valleyTag.lure {color:#93f6ff}
 .valleyTag.lure span {border:1px solid currentColor}
 .valleyTag.supply {color:#a2f4b8}
+.valleyTag.cover {color:#ffe4a0}
+.valleyTag.cover:after {display:none}
 .valleyTag.threat span:not(:empty){color:#fff4ce;background:#a63318}
 .valleyFeedback{left:50%;top:57%;transform:translateX(-50%);color:#ffda76}
 @media (max-width:800px),(max-height:520px){
