@@ -23,6 +23,33 @@ const memory=()=>{
 };
 afterEach(()=>vi.unstubAllGlobals());
 
+test('completed camp projects pay the displayed crowns and bond once, including after a reload',()=>{
+  const store=memory(),h=new Hearth(store);
+  h.change(d=>{d.crowns=51;return true;});
+  for(const id of ['market','fire','barracks','workshop'] as const){
+    expect(h.build(id)).toBe(true);
+    expect(h.build(id)).toBe(true);
+    expect(h.build(id)).toBe(false);
+  }
+  expect(h.data.crowns).toBe(0);
+  expect(capacity(h.data)).toBe(5);
+  h.recruit(0);
+  h.chat(0);
+  expect(h.data.members[0].bond).toBe(5);
+  expect(h.catchFish()).toBe(true);
+  expect(h.data.crowns).toBe(2);
+  const m=match(world('valley'),{teamSize:12,roleLimits:true},{team:1,cls:'leader'});
+  m.winner=1;
+  expect(settleCompany(m,store)).toBe(true);
+  const saved=new Hearth(store);
+  expect(saved.data.crowns).toBe(10);
+  expect(saved.data.journal[0].crowns).toBe(8);
+  expect(saved.celebrate()).toBe(true);
+  expect(saved.celebrate()).toBe(false);
+  expect(new Hearth(store).data.members[0].bond).toBe(11);
+  expect(saved.data.members[1].bond).toBe(0);
+});
+
 test('recruitment, rotation, construction, delivery and conversations are persistent, finite and idempotent',()=>{
   const store=memory(),h=new Hearth(store);
   expect(h.recruit(0)).toBe(true);

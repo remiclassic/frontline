@@ -36,7 +36,34 @@ export const freshWorks=():Works=>({
 });
 export const worksOf=(h:Hunter)=>h.works??freshWorks();
 export const loadWorks=()=>worksOf(loadHunter());
-export const capacity=(w:Works)=>50+w.buildings.warehouse*25;
+// Totals at levels 0, 1 and 2. The second improvement costs twice as much
+// as the first. Its extra benefits apply to future jobs, including old saves.
+const xpPercent=[0,20,50] as const;
+const extraUnits=[0,1,3] as const;
+const gatherSeconds=[30,25,15] as const;
+const stackLimit=[50,75,100] as const;
+export const medicineHealing=[30,35,45] as const;
+export const capacity=(w:Works)=>stackLimit[w.buildings.warehouse];
+export const huntTrainingBonus=(xp:number,level:number)=>Math.ceil(xp*xpPercent[level]/100);
+
+/** The full benefit of a single building, before other buildings or gear. */
+export function buildingBenefit(id:string,level:number):string{
+  if(level!==1&&level!==2)return '';
+  const profession=professions.find(p=>craftHalls[p]===id);
+  if(profession)return `+${xpPercent[level]}% ${profession} XP`;
+  switch(id){
+    case 'training':return `+${xpPercent[level]}% XP in all professions`;
+    case 'mill':return `+${extraUnits[level]} ${level===1?'plank':'planks'} per batch`;
+    case 'foundry':return `+${extraUnits[level]} per iron ingot or copper wire batch`;
+    case 'warehouse':return `Store ${stackLimit[level]} of each material`;
+    case 'barracks':return `${level+1} expeditions at once`;
+    case 'clinic':return `Herbal medicine restores ${medicineHealing[level]} HP`;
+    case 'lab':return `+${extraUnits[level]} of each special expedition material`;
+    case 'hall':return `+${extraUnits[level]} of the main drop per successful hunt`;
+    case 'keep':return `Gathering sites refill in ${gatherSeconds[level]}s`;
+    default:return '';
+  }
+}
 const quantity=(n:number)=>Number.isSafeInteger(n)&&n>=0;
 const object=(v:unknown)=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const numbers=(obj:Cost,key:(s:string)=>boolean)=>object(obj)&&Object.entries(obj).every(([k,n])=>key(k)&&quantity(n));
@@ -64,7 +91,8 @@ export const tiers=[0,15,40,80,150] as const;
 export const rankOf=(value:number)=>tiers.filter(t=>t<=value).length;
 function earn(w:Works,p:Profession,xp:number){
   const hall=craftHalls[p];
-  w.xp[p]=(w.xp[p]??0)+Math.ceil(xp*(1+.2*(w.buildings.training+(hall?w.buildings[hall]:0))));
+  const bonus=xpPercent[w.buildings.training]+(hall?xpPercent[w.buildings[hall]]:0);
+  w.xp[p]=(w.xp[p]??0)+xp+Math.ceil(xp*bonus/100);
 }
 export const affords=(h:Hunter,cost:Cost)=>Object.entries(cost).every(([k,n])=>(h.inventory[k]??0)>=n);
 export function debit(h:Hunter,cost:Cost){
@@ -112,7 +140,7 @@ export function collect(h:Hunter,source:Source,key:string,now=Date.now()){
   credit(next,loot);
   w.counts[source]=step+1;
   earn(w,meta.profession,15);
-  if(key!=='wreck')w.timers[key]=now+(30-5*w.buildings.keep)*1000;
+  if(key!=='wreck')w.timers[key]=now+gatherSeconds[w.buildings.keep]*1000;
   return {next,loot};
 }
 export function gather(source:Source,key:string){
@@ -128,7 +156,8 @@ export function requirements(h:Hunter,r:Recipe){
   const w=worksOf(h),level=r.kind==='build'?w.buildings[r.id]:0;
   const cost=r.supplied?{}:Object.fromEntries(Object.entries(r.cost).map(([k,n])=>[k,n*(1+level)]));
   const output={...r.output};
-  for(const k in output)output[k]+=r.id==='planks'?w.buildings.mill:['ingot','copper'].includes(r.id)?w.buildings.foundry:0;
+  const facility=r.id==='planks'?'mill':['ingot','copper'].includes(r.id)?'foundry':null;
+  if(facility)for(const k in output)output[k]+=extraUnits[w.buildings[facility]];
   const reason=level>=2?'Fully upgraded':w.owned.includes(r.id)?'Already crafted':
     r.building&&w.buildings[r.building]<(r.level??1)?byId(r.building)?.name+' level '+(r.level??1)+' needed':
     skill(h,r.profession)<(r.requires??0)?r.profession+' · '+r.requires+' XP needed':
@@ -219,7 +248,7 @@ export function dispatch(h:Hunter,route:Route,leader:number,now=Date.now()){
   }else food=null;
   const duration=120*(w.vehicle ? .8 : 1)*(food==='repair'||food==='tonic' ? .5 : 1);
   const loot:Cost={[r.cargo]:food==='bread'?12:6};
-  r.parts.forEach((part,i)=>loot[part]=(i===0?3:2)+w.buildings.lab+Number(food==='supply'));
+  r.parts.forEach((part,i)=>loot[part]=(i===0?3:2)+extraUnits[w.buildings.lab]+Number(food==='supply'));
   if(w.owned.includes('hammer'))loot['Scrap metal']=(loot['Scrap metal']??0)+1;
   if(w.vehicle){const k=vehicleCargo[w.vehicle];loot[k]=(loot[k]??0)+2;}
   w.journeys.push({route,leader,returnAt:now+duration*1000,loot});
@@ -258,13 +287,13 @@ export const extraDrops:Record<keyof Hunter['records'],Cost>={
 export function workshopHarvest(reward:ReturnType<typeof concludeHunt>){
   if(!reward.won)return reward;
   const next=draft(reward.next),w=next.works;
-  const training=Math.ceil(reward.xp*.2*w.buildings.training);
+  const training=huntTrainingBonus(reward.xp,w.buildings.training);
   next.xp+=training;
   const loot:Cost={...reward.loot};
   const extra:Cost={...extraDrops[reward.id]};
   if(w.owned.includes('kit'))for(const k in loot)extra[k]=(extra[k]??0)+1;
   const first=Object.keys(loot)[0];
-  if(w.buildings.hall)extra[first]=(extra[first]??0)+w.buildings.hall;
+  if(w.buildings.hall)extra[first]=(extra[first]??0)+extraUnits[w.buildings.hall];
   credit(next,extra);
   for(const k in extra)loot[k]=(loot[k]??0)+extra[k];
   return {...reward,next,loot,xp:reward.xp+training};

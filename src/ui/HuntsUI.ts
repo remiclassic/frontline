@@ -1,5 +1,5 @@
 import type { Game } from '../Game';
-import { armorFor, extraDrops, expeditionMeal } from '../core/Economy';
+import { armorFor, extraDrops, expeditionMeal, huntTrainingBonus } from '../core/Economy';
 import { recipes } from '../core/Recipes';
 import { BEASTS, BEAST_IDS, loadHunter, saveHunter, available, forge, wear, research, recipe, mastery, surplus, brew,
   type BeastId, type Hunter, type HuntReport } from '../core/Hunts';
@@ -55,7 +55,7 @@ function contract(id:BeastId,h:Hunter,weapon:string,armored:boolean,c?:Commissio
     <strong>${MAPS[b.map].name} <span>${b.minutes} min · Squad of 4</span></strong>
     <p>${b.story}</p><p class="huntAdvice">${b.hint}</p>
     <button data-act="arsenal" class="huntWeapon">Hunt weapon · ${weapon} ↗</button></div>
-    <div><small>Harvest · +${b.award+Math.ceil(b.award*.2*(h.works?.buildings.training??0))} XP</small>
+    <div><small>Harvest · +${b.award+huntTrainingBonus(b.award,h.works?.buildings.training??0)} XP</small>
     <div class="huntItems">${[...b.materials,...Object.keys(extraDrops[id])].map(m=>item(m)).join('')}</div>
     <button data-act="hunt-start" class="huntLead" ${unlocked?'':'disabled'}>${unlocked?'Accept hunt &nbsp; →':'Requires '+b.mastery+' mastery XP'}</button>
     <p class="huntFine">${unlocked?(bonus.length?bonus.join(' · ')+'. ':'Break plates for extra drops. ')+'Approach the fallen beast to harvest.':'Complete earlier hunts to earn Hunter Mastery.'}</p></div>`;

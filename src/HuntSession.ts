@@ -6,7 +6,7 @@ import { aidTown, type Commission } from './core/Migration';
 import { regions, saveRealm } from './core/Realm';
 import { kingdom, specialty } from './core/Kingdom';
 import { MAPS } from './world/maps';
-import { armorFor, consumeProvision, workshopHarvest, worksOf } from './core/Economy';
+import { armorFor, consumeProvision, medicineHealing, workshopHarvest, worksOf } from './core/Economy';
 import { recipes } from './core/Recipes';
 import { DEFAULT_BATTLE, type BattleConfig } from './config';
 
@@ -42,7 +42,7 @@ export class HuntSession {
       if(target!==m.player||target.hp<=0||target.hp>50||m.over)return;
       if(medicine){
         medicine=false;
-        const heal=30+5*w.buildings.clinic;
+        const heal=medicineHealing[w.buildings.clinic];
         target.hp+=heal;
         g.audio.resupply();
         g.ui.note('Herbal medicine · +'+heal+' health');

@@ -54,13 +54,17 @@ Share a story or meal between outings for 2 bond. Completing a battle together g
 
 ## Buildings and activities
 
-Start with 6 crowns. A credited battle earns 3, plus 2 for a victory. Claim 3 more once after finishing Crown Courier. Training and editor tests give no crowns. **My company → Improve camp** shows each project’s next cost and benefit.
+Start with 6 crowns. A credited battle earns 3, plus 2 for a victory. Claim 3 more once after finishing Crown Courier. Training and editor tests give no crowns. **My company → Improve camp** shows each project’s next cost and benefit. Choose **Preview** to compare the original building with both upgrades. **Back** restores your view and leaves your crowns untouched.
+
+The company builds watchtowers at the Barracks, striped pavilions at the Quartermaster, a crowned lantern over the Hearth and harbour lights at the Engineers’ Yard. The [13 Guild buildings](../WORKSHOP.md#building-upgrades) use materials and can grow on the same sites. At the Quartermaster, for example, you can add a working windmill and a warehouse hoist behind the pavilions.
+
+![The Grand Keep above the Crown Gate and the combined Quartermaster, Lumber mill and Warehouse at each level](building-upgrades.jpg)
 
 | Building | First improvement | Second improvement |
 | --- | --- | --- |
 | Barracks | Three on duty | Five on duty |
-| Quartermaster | One extra crown per battle | Two extra crowns per battle |
-| Hearth Plaza | Stories earn 4 bond | Victory suppers earn 5 bond |
+| Quartermaster | One extra crown per battle | Three extra crowns per battle |
+| Hearth Plaza | Stories earn 4 bond | Stories earn 5 bond and victory suppers earn 6 bond |
 | Engineers’ Yard | East Bridge fishing club | Longer bite window and two crowns per catch |
 
 Each victory earns a supper. Select it in My company or at the hearth to celebrate and raise bond with every recruit. At the Tailor, select **Victory pose** to preview and equip a gesture. The Tailor also offers tunics, headgear, packs, capes, scarves, shoulder armour, gloves, boots and heraldic clasps. Equipment finishes are at the Armory and vehicle paint is in the Motor Pool. These appearance choices have no effect on battle stats.

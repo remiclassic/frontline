@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  capacity, claim, collect, consumeProvision, cooldown, craft, dispatch, donateOverflow, draft, equip, equipped,
-  gather, rankOf, requirements, skill, validWorks, workshopHarvest,
+  buildingBenefit, capacity, claim, collect, consumeProvision, cooldown, craft, dispatch, donateOverflow, draft, equip, equipped,
+  gather, medicineHealing, rankOf, requirements, skill, validWorks, workshopHarvest,
 } from '../src/core/Economy';
 import { deliver } from '../src/core/Deliveries';
 import { HUNTER_KEY, concludeHunt, forge, loadHunter, newHunter, saveHunter, validHunter, wear } from '../src/core/Hunts';
@@ -66,9 +66,55 @@ describe('Gathering and professions',()=>{
     const {next,loot}=collect(tool,'wood','wood1',1)!;
     expect(loot).toMatchObject({Timber:7,Hardwood:3,Ironwood:1});
     expect(next.works.xp.Lumberjack).toBe(18);
-    expect(cooldown('wood1',1,next.works)).toBe(20);
+    expect(cooldown('wood1',1,next.works)).toBe(15);
     expect(next.works.owned).toEqual(['axe']);
     expect(craft(next,'axe')).toBeNull();
+  });
+});
+
+describe('Guild building benefits',()=>{
+  it('gives every improvement a distinct total for each level',()=>{
+    for(const {id} of recipes.filter(r=>r.kind==='build')){
+      expect(buildingBenefit(id,0)).toBe('');
+      expect(buildingBenefit(id,1),id).toMatch(/\d/);
+      expect(buildingBenefit(id,2),id).toMatch(/\d/);
+      expect(buildingBenefit(id,2),id).not.toBe(buildingBenefit(id,1));
+    }
+  });
+
+  it.each([
+    ['smith','ingot'],['tailor','cloth'],['workshop','copper'],['alchemist','oil'],
+  ])('adds %s XP to training before rounding and leaves perfect-work XP flat',(id,job)=>{
+    const r=recipe(job),h=stocked(r.cost);
+    for(const [level,percent] of [[1,20],[2,50]]){
+      h.works.buildings[id]=level;
+      expect(buildingBenefit(id,level)).toBe('+'+percent+'% '+r.profession+' XP');
+      const solo=craft(h,job)!;
+      expect(skill(solo,r.profession)).toBe(Math.ceil(r.xp*(100+percent)/100));
+    }
+    h.works.buildings.training=2;
+    const combined=craft(h,job,{bonusXp:5})!;
+    expect(skill(combined,r.profession)).toBe(r.xp*2+5);
+  });
+
+  it.each([[1,1,25,18,120,35],[2,3,15,23,150,45]])('pays level %i bonuses on new work',(level,units,seconds,craftXp,huntXp,hp)=>{
+    const h=stocked({Timber:4,Stone:3,Coal:2,'Iron ore':2,Copper:2});
+    for(const id of Object.keys(h.works.buildings))h.works.buildings[id]=level;
+    const wood=collect(h,'wood','wood1',0)!.next;
+    expect(skill(wood,'Lumberjack')).toBe(craftXp);
+    expect(cooldown('wood1',0,wood.works)).toBe(seconds);
+    expect(buildingBenefit('keep',level)).toContain(seconds+'s');
+    expect(craft(h,'planks')!.inventory.Planks).toBe(3+units);
+    expect(craft(h,'ingot')!.inventory['Iron ingot']).toBe(4+units);
+    expect(craft(h,'copper')!.inventory['Copper wire']).toBe(4+units);
+    expect(dispatch(h,'emberdrake',1,0)!.works.journeys[0].loot).toEqual({
+      Coal:6,'Ember scales':3+units,'Volcanic crystals':2+units,'Fire-resistant hide':2+units,
+    });
+    const hunt=workshopHarvest(concludeHunt(h,'thornback',true,90,[1,1,1]));
+    expect(hunt.loot.Thornhide).toBe(2+units);
+    expect(hunt.xp).toBe(huntXp);
+    expect(medicineHealing[level]).toBe(hp);
+    expect(buildingBenefit('clinic',level)).toContain(hp+' HP');
   });
 });
 
@@ -81,12 +127,12 @@ describe('Manufacturing and equipment',()=>{
     const upgraded=craft(mill,'mill')!;
     expect(craft(upgraded,'mill')).toBeNull();
     const boards=craft(upgraded,'planks')!;
-    expect(boards.inventory.Planks).toBe(20);
+    expect(boards.inventory.Planks).toBe(21);
     const first=craft(boards,'warehouse')!;
     expect(capacity(first.works)).toBe(75);
     const second=craft(first,'warehouse')!;
     expect(capacity(second.works)).toBe(100);
-    expect(second.inventory.Planks).toBe(5);
+    expect(second.inventory.Planks).toBe(6);
     second.inventory.Planks=98;
     expect(craft(second,'planks')).toBeNull();
   });
@@ -134,7 +180,7 @@ describe('Manufacturing and equipment',()=>{
     expect(lost.loot).toEqual({});
     expect(lost.next.inventory).toEqual(h.inventory);
     const won=workshopHarvest(concludeHunt(h,'thornback',true,90,[1,1,1]));
-    expect(won.loot).toMatchObject({Thornhide:5,Tusks:2,Ironwood:2});
+    expect(won.loot).toMatchObject({Thornhide:6,Tusks:2,Ironwood:2});
     expect(won.loot['Forest resin']).toBeGreaterThan(0);
     expect(won.next.inventory).toMatchObject(won.loot);
     expect(skill(won.next,'Hunter')).toBe(120);
@@ -183,7 +229,7 @@ describe('Expeditions and storage',()=>{
     const sent=dispatch(equip(craft(h,'tonic')!,'tonic')!,'emberdrake',1,0)!;
     expect(sent.works.journeys[0].returnAt).toBe(60000);
     const first=claim(sent,'emberdrake',60000)!;
-    expect(first.loot).toMatchObject({Coal:2,'Ember scales':5});
+    expect(first.loot).toMatchObject({Coal:2,'Ember scales':6});
     expect(first.next.works.journeys[0].loot).toEqual({Coal:4});
     expect(claim(first.next,'emberdrake',70000)).toBeNull();
     first.next.inventory.Coal-=4;

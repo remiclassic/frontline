@@ -21,7 +21,7 @@ export const hero = (cls:ClassId) => characterLabel(CLASS_CHARACTER[cls]!);
 const symbols:Record<string,string> = {
   command:'play', play:'quick', quick:'custom', board:'missions', market:'inventory', shop:'shop',
   hearth:'company', barracks:'company', social:'company', companion:'shield',
-  hall:'trophy', archive:'library', projects:'siege', map:'map', tailor:'customize',
+  hall:'trophy', archive:'library', projects:'siege', build:'siege', map:'map', tailor:'customize',
   lodge:'hunts', armory:'play', training:'training', motor:'iron', gate:'hub',
   mechs:'iron', 'modal:mech':'custom', 'modal:mechBattles':'play',
   infirmary:'shield', workshop:'custom', fire:'hub', tavern:'hub', gym:'training', rangebook:'training',

@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { Scene } from 'three/webgpu';
+import { Mesh, Scene } from 'three/webgpu';
 import { DEFAULT_LOOK, cosmetic } from '../src/core/Career';
 import { artisanLook, armorDyes, coachPaint } from '../src/core/ArtisanLook';
 import { gearSlots, recipes } from '../src/core/Recipes';
@@ -55,15 +55,52 @@ describe('Warcamp workshop models',()=>{
     works.dispose();
     expect(scene.children).toHaveLength(0);
   });
-  it('adds a shop emblem at tier I and a larger landmark at tier II',()=>{
+  it('raises a distinct skyline at each tier, leaving the original settlement clear at level zero',()=>{
     const shops=recipes.filter(r=>r.kind==='build');
     expect(shops).toHaveLength(13);
+    expect(buildGuilds({},terrain).vertexCount).toBe(0);
     for(const shop of shops){
       const a=buildGuilds({[shop.id]:1},terrain);
       const b=buildGuilds({[shop.id]:2},terrain);
       expect(a.vertexCount,shop.id).toBeGreaterThan(0);
       expect(b.vertexCount,shop.id).toBeGreaterThan(a.vertexCount);
       expect(b.pos.every(Number.isFinite)).toBe(true);
+      const first=a.build(),second=b.build();
+      expect(second.boundingBox!.max.y-first.boundingBox!.max.y,shop.id).toBeGreaterThan(.9);
+      first.dispose();second.dispose();
     }
+  });
+  it('removes only the upgraded chimneys when comparing tiers or leaving the camp',()=>{
+    const scene=new Scene(),base={x:123,y:9,z:3,kind:'chimney' as const},smokers=[base];
+    const view=new WorksView(scene,terrain,smokers);
+    view.refresh({vehicle:null,buildings:{smith:2,foundry:2}});
+    expect(smokers).toHaveLength(4);
+    view.refresh({vehicle:null,buildings:{smith:1}});
+    expect(smokers).toHaveLength(2);
+    expect(smokers[1].y).toBeCloseTo(12.51);
+    view.dispose();
+    expect(smokers).toEqual([base]);
+  });
+  it('animates only completed machinery and releases it when leaving a preview',()=>{
+    const scene=new Scene(),view=new WorksView(scene,terrain);
+    const group=scene.getObjectByName('Guild improvements')!;
+    const set=(level:number)=>view.refresh({vehicle:null,buildings:{lab:level,mill:level,workshop:level}});
+    set(1);
+    expect(group.children).toHaveLength(1);
+    set(2);
+    expect(group.children).toHaveLength(4);
+    const rotors=group.children.filter(m=>m.userData.spinSpeed) as Mesh[];
+    expect(rotors).toHaveLength(3);
+    let disposed=0;
+    const angles=rotors.map(m=>m.rotation.z);
+    for(const m of rotors)m.geometry.addEventListener('dispose',()=>disposed++);
+    view.tick(1);
+    set(2);
+    expect(disposed).toBe(0);
+    rotors.forEach((m,i)=>expect(m.rotation.z).not.toBe(angles[i]));
+    set(0);
+    expect(disposed).toBe(3);
+    expect(group.children).toHaveLength(0);
+    view.dispose();
   });
 });

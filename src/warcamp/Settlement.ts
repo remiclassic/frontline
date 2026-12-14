@@ -12,7 +12,7 @@ import { type ColliderWorld, MAT_WOOD } from '../world/Colliders';
 import { CULTURE } from '../render/creatures/Culture';
 import { shade, quad, type V3 } from '../render/creatures/Sculpt';
 import { hash2 } from '../core/math';
-import { BUILDING_OFFSET, site, type Place } from './Places';
+import { BUILDING_OFFSET, CROWN_GATE, site, type Place } from './Places';
 import { avenue } from './Avenue';
 import { citadel } from './Citadel';
 import { huntingLodge } from './HuntingLodge';
@@ -535,8 +535,8 @@ function rampart(w:Workshop,x:number,z:number,yaw:number,len:number){
 function gatehouse(w:Workshop,sign:Inscribe) {
   // Recess the gate behind the wall at z=32. Leave the full five-metre
   // camera boom and the descending arrival shot clear of the eaves.
-  const gateZ=35.45;
-  const f=w.frame(0,gateZ,Math.PI);
+  const {x,z:gateZ,yaw}=CROWN_GATE;
+  const f=w.frame(x,gateZ,yaw);
   for (const t of sides) {
     const x=6.87*t;
     rampart(w,t*20.664,32,0,23);

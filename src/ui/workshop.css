@@ -56,6 +56,11 @@
 #ui .ws .wsHero{background:radial-gradient(ellipse at 12% 50%,color-mix(in srgb,var(--gem) 17%,transparent),transparent 62%),var(--royal-tile);border:1px solid var(--line);padding:10px 14px;position:relative;gap:20px;min-height:120px;border-radius:9px}
 #ui .ws .wsHero small{color:var(--gem)}
 #ui .ws .wsHero p{margin:7px 0 0;font-size:14px}
+#ui .wsBenefits>div{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;font-size:14px;color:var(--soft);padding:8px 12px;border-left:3px solid #a68a5a45}
+#ui .wsBenefits>div.wsNext{color:#ffe1a4;border-color:#dcac5c;background:#d8a65110}
+#ui .wsBenefits>div.wsActive{color:#b2e6bc;border-color:#88bc8f;background:#81c28512}
+#ui .wsBenefits small{color:inherit;font-weight:650}
+#ui .ws .wsPreview{margin-right:auto}
 #ui .wsMedal{width:108px;height:108px;position:relative;flex:none;border:1px solid color-mix(in srgb,var(--gem) 38%,transparent);border-radius:50%;background:repeating-conic-gradient(#e5c5760b 0deg 9deg,transparent 9deg 18deg),radial-gradient(closest-side,#090d12,#10172188);display:grid;place-items:center}
 #ui .wsMedal:before{content:"";position:absolute;inset:5px;border:1px dashed #edd8a149;border-radius:50%}
 #ui .wsMedal .wsIcon{width:87%;height:87%;filter:drop-shadow(0 3px 4px #0204048c)}

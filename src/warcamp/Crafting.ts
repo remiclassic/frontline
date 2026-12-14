@@ -3,7 +3,7 @@ import { CLASS_IDS, type ClassId } from '../config';
 import { COMPANY } from '../core/Hearth';
 import { hunterLook, loadHunter, saveHunter, type Hunter } from '../core/Hunts';
 import { gearSlots, materials, recipes, benchRecipes, type Recipe } from '../core/Recipes';
-import { clearOutfit, copyOutfit, craft, describe, equipped, equipFor, requirements, saveError, skill, worksOf } from '../core/Economy';
+import { buildingBenefit, clearOutfit, copyOutfit, craft, describe, equipped, equipFor, requirements, saveError, skill, worksOf } from '../core/Economy';
 import { classPortrait } from '../ui/Portraits';
 import { warIcon } from '../ui/WarTableIcons';
 import { hero } from './Guide';
@@ -68,7 +68,11 @@ export class Crafting {
     this.stage=undefined;
     this.signature='';
   }
-  close(){this.unmount();this.reset();}
+  close(keepProject=false){
+    this.unmount();
+    if(keepProject)this.tables.display();
+    else this.reset();
+  }
   cancel(){
     if(!this.nested)return false;
     this.reset();
@@ -108,12 +112,12 @@ export class Crafting {
     if(this.save(next,'')){
       const xp=skill(this.h,r.profession)-old;
       const level=worksOf(this.h).buildings[r.id];
-      const reward=output||(wearable(r)?'Added to the squad wardrobe':r.kind==='build'?'Level '+level:
+      const reward=output||(wearable(r)?'Added to the squad wardrobe':r.kind==='build'?'Level '+level+' · '+buildingBenefit(r.id,level):
         r.kind==='tool'?'Ready to use':'Stored in the warehouse');
-      this.result=`<h3>${job.bonus?'Perfect work':'Project complete'}</h3>${project(r)}
+      this.result=`<h3>${job.bonus?'Perfect work':'Project complete'}</h3>${project(r,level)}
         <p role="status">${reward}</p><div class="cb-report">+${xp} ${r.profession} XP <span>${job.bonus?'Includes +5 bonus':job.marks+' / '+job.count+' perfect'}</span></div>
         <div class="cb-row"><button data-camp="artisan:cancel">More recipes</button>
-
+        ${r.kind==='build'?'<button data-camp="preview:'+r.id+'" class="gold">Preview in camp</button>':''}
         ${wearable(r)?'<button data-camp="artisan:dress" class="gold">Fit to squad</button>':''}</div>`;
       this.g.audio.kingdom();
     }

@@ -10,7 +10,7 @@ import { VisitorTags } from './VisitorTags';
 import { isSocialEmote, SOCIAL_EMOTES, type SocialEmote } from './Emotes';
 import { emoteButton, emoteWheel } from './EmoteWheel';
 import { Conversations,type Person } from './Conversations';
-import { COMPANY,Hearth,projects,unlocked,works,type Project } from '../core/Hearth';
+import { COMPANY,Hearth,projects,supperBond,unlocked,works,type Project } from '../core/Hearth';
 import { BEAST_IDS, hunterLook, loadHunter } from '../core/Hunts';
 import { loyalty } from '../core/Loyalty';
 import { classPortrait, fillPortraits } from '../ui/Portraits';
@@ -27,6 +27,7 @@ import { Crafting } from './Crafting';
 import { benchName } from './Handcraft';
 import { gatheringAt, gatherSite } from './GatherSites';
 import { WorksView } from './WorksView';
+import { BuildingPreview } from './BuildingPreview';
 import { site } from './Places';
 import { hud, campHeader, characterCard, hero, quick, lodgePanel, button, grid, nearest, campMap, marker } from './Guide';
 import { campSection, warTable } from './WarTable';
@@ -73,6 +74,8 @@ export class Warcamp {
   private tables:CraftTables;
   private crafting:Crafting;
   private works:WorksView;
+  private buildings:BuildingPreview;
+  private ledgerPreview=false;
   private member=0;
   private feedback='';
   npcMs=0;
@@ -113,8 +116,9 @@ export class Warcamp {
     this.resources=new Gathering(g);
     this.tables=new CraftTables(g);
     this.crafting=new Crafting(g,this.tables);
-    this.works=new WorksView(g.gr.scene,g.terrain);
+    this.works=new WorksView(g.gr.scene,g.terrain,g.effects.smokers);
     this.works.refresh();
+    this.buildings=new BuildingPreview(g,this.works,this.homecoming);
     this.practice=new Practice(g,this.walker);
     this.motor=new MotorPool(g,this.walker);
     this.foundry=new FoundryView(g);
@@ -255,6 +259,7 @@ export class Warcamp {
     stick.onlostpointercapture=()=>{this.mx=this.my=0;stick.firstElementChild!.removeAttribute('style')};
   }
   private frameTable() {
+    if(this.page==='buildview')return this.buildings.frame();
     if(this.page==='mechs'&&!this.root.hidden)return this.foundry.frame($('panel'),this.walker);
     if(!this.tableFrame||this.root.hidden)return;
     this.tableEdge=this.tableFrame.getBoundingClientRect().right;
@@ -264,6 +269,7 @@ export class Warcamp {
   get atWarTable() { return this.page==='command'&&!this.hidden; }
   get canBrowse() { return !this.walker.intro&&!this.practice.active&&!this.motor.active&&!this.river.active; }
   private close() {
+    this.leavePreview();
     this.offDuty.leave();
     this.leaveBench();
     this.foundry.close(this.walker);
@@ -283,6 +289,11 @@ export class Warcamp {
     this.needsCapture=false;
   }
   private back() {
+    const ledger=this.page==='buildview'&&this.ledgerPreview;
+    this.previousPage();
+    if(ledger)this.g.ui.workshop.returnFromPreview(this.g);
+  }
+  private previousPage() {
     if(this.offDuty.goBack())return;
     if(this.page==='bench'&&this.crafting.cancel()){this.open('bench',true);return;}
     const previous=this.history.pop();
@@ -346,9 +357,9 @@ export class Warcamp {
     this.crafting.visit(id,member??(this.page==='bench'?this.crafting.character:undefined));
     this.open('bench');
   }
-  private leaveBench(){
+  private leaveBench(keepProject=false){
     if(this.page!=='bench')return;
-    this.crafting.close();
+    this.crafting.close(keepProject);
     this.g.gr.camera.clearViewOffset();
     this.walker.visible=true;
     this.walker.tick(0,0,0,0,0,false,false);
@@ -376,6 +387,22 @@ export class Warcamp {
     this.works.refresh();
     this.motor.restorePaint();
     this.refresh();
+  }
+  previewBuilding(id:string,source:'guild'|'company'|'bench'){
+    if(!this.buildings.begin(id,source==='company'))return;
+    this.ledgerPreview=source==='guild';
+    if(this.ledgerPreview){
+      this.g.ui.closeModal();
+      this.wasModal=false;
+      this.root.hidden=false; // Measure the preview controls in this frame.
+    }
+    this.open('buildview');
+  }
+  private leavePreview(){
+    if(this.page!=='buildview')return;
+    this.buildings.close();
+    this.walker.visible=true;
+    this.walker.tick(0,0,0,0,0,false,false);
   }
   private talk(person:Person) {
     if(this.tracking===person.name)this.tracking='';
@@ -436,7 +463,7 @@ export class Warcamp {
           id==='story'?h.chat(i):id==='outfit'?h.outfit(i,kit):id==='badge'?h.heraldry(i,kit):id==='recruit'?h.recruit(i):h.duty(i,id);
         if(changed){
           if(id==='build'||id==='recruit')g.audio.kingdom();
-          this.feedback=id==='build'?works[p].name+' improved':id==='delivery'?'Crown Courier · 3 crowns received':
+          this.feedback=id==='build'?works[p].name+' · Level '+h.data.levels[p]+' · '+works[p].gains[h.data.levels[p]-1]:id==='delivery'?'Crown Courier · 3 crowns received':
             id==='story'?'Bond strengthened · '+h.data.members[i].bond+'/100':id==='outfit'?'Personal kit saved':
             id==='badge'?'Personal clasp saved':id==='recruit'?COMPANY[i].name+' joined your company':'Company roll updated';
           this.refresh();
@@ -454,7 +481,7 @@ export class Warcamp {
         if(h.celebrate()){
           this.go('fire');
           w.emote(g.career.data.look.celebration as Emote);this.residents.celebrate();this.homecoming.salute();g.audio.kingdom();
-          this.message('Victory supper · +'+(h.data.levels.fire>=2?5:2)+' bond for all recruits');
+          this.message('Victory supper · +'+supperBond(h.data)+' bond for all recruits');
         }else this.open(this.page,true);
         break;
       case 'river':if(h.data.levels.workshop){this.close();w.cancelActions();this.river.start();}break;
@@ -477,6 +504,13 @@ export class Warcamp {
         else if(arg==='contracts'||arg==='forge'||arg==='bestiary'||arg==='tonic')g.openHunts(arg);
         break;
       case 'back':this.back();break;
+      case 'preview':this.previewBuilding(arg,this.page==='bench'?'bench':'company');break;
+      case 'showtier':
+        if(this.page!=='buildview')break;
+        this.buildings.choose(i);
+        this.open('buildview',true);
+        $('panel').querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({preventScroll:true});
+        break;
       case 'reply':
         this.conversations.respond(arg);
         if(arg==='post'){
@@ -574,8 +608,9 @@ export class Warcamp {
     });
     if(id==='command'&&!replace)this.tablePage=0;
     if(this.page!==id){
+      this.leavePreview();
       this.offDuty.leave();
-      this.leaveBench();
+      this.leaveBench(id==='buildview'&&!this.ledgerPreview);
       this.foundry.close(w);
       this.fitting.close();
       this.motor.restorePaint();
@@ -606,6 +641,7 @@ export class Warcamp {
       case 'hearth':title='My Company';body=household(d,g.settings.data.companions);break;
       case 'companion':title=COMPANY[this.member].name;body=b('bench:wardrobe:'+COMPANY[this.member].cls,'Dress '+title,'Squad wardrobe','custom')+profile(d,this.member,g.settings.data.companions);break;
       case 'projects':title='Camp improvements';body=projectsPage(d,this.conversations.complete);break;
+      case 'buildview':body=this.buildings.panel();break;
       case 'archive':title='Hall of keepsakes';body=archive(d,g,this.conversations.complete);break;
       case 'quick':title='Quick access';body=quick(g);break;
       case 'talk':{
@@ -675,7 +711,7 @@ export class Warcamp {
     if(id==='workshop'&&d.levels.workshop)body+=b('river','Fish at East Bridge','Travel to the fishing club','play');
     if(id==='fire')body+=d.wins>d.feasts?b('feast','Join victory supper','Celebrate at the hearth','campaign',true):b('hearth','Share a meal','Choose a companion','record');
     if(this.conversations.complete&&!d.courier&&id==='hall')body+=b('delivery','Claim 3 crowns','Crown Courier','record',true);
-    if(id!=='command'&&id!=='emotes'){
+    if(id!=='command'&&id!=='emotes'&&id!=='buildview'){
       const stationHeader=id==='market'||id==='board'||id==='tailor'||id==='barracks';
       if(p&&!stationHeader)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;
       if(this.hearth.warning||this.feedback)body='<p class="wc-fitinfo" role="status">'+(this.hearth.warning||this.feedback)+'</p>'+body;
@@ -702,10 +738,11 @@ export class Warcamp {
     if(this.tableFrame)this.frameTable();
     else w.tableView(false);
     if(id==='mechs')this.foundry.frame(panel,w);
-    if(id==='bench'&&w.visible){
+    if((id==='bench'||id==='buildview')&&w.visible){
       w.visible=false;
       w.tick(0,0,0,0,0,false,false);
     }
+    if(id==='buildview')this.buildings.frame();
     // Pressing Enter to skip arrival should never also start a match.
     if(arrival&&!g.input.padActive){
       panel.tabIndex=-1;
@@ -918,6 +955,7 @@ export class Warcamp {
     this.tables.tick(dt);
     if(this.page==='bench'&&!modal)this.crafting.tick(dt);
     this.homecoming.tick(dt);
+    if(!opts.reducedMotion)this.works.tick(dt);
     const start=performance.now();
     this.residents.tick(dt,w);
     this.visitors.tick(dt,w);
@@ -927,6 +965,7 @@ export class Warcamp {
     this.npcMs=performance.now()-start;
   }
   dispose() {
+    this.buildings.close();
     this.offDuty.dispose();
     this.crafting.close();
     this.tables.dispose();

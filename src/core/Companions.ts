@@ -1,6 +1,6 @@
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
-import { COMPANY, Hearth, unlocked, type Member } from './Hearth';
+import { COMPANY, Hearth, marketBonus, unlocked, type Member } from './Hearth';
 import { loyalty } from './Loyalty';
 
 type Store=Pick<Storage,'getItem'|'setItem'>;
@@ -51,7 +51,7 @@ export function settleCompany(m:Match,store?:Store){
   const gained:string[]=[];
   const saved=camp.change(d=>{
     const party=Array.from(roster.keys()).filter(i=>d.members[i].recruited&&roster.get(i)!.spawnCount>0);
-    let crowns=3+(win?2:0)+d.levels.market;
+    let crowns=3+(win?2:0)+marketBonus(d);
     d.battles++;
     if(win)d.wins++;
     for(const i of party){

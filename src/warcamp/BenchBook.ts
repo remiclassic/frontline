@@ -1,5 +1,5 @@
 import { type Hunter } from '../core/Hunts';
-import { describe, requirements, skill, worksOf } from '../core/Economy';
+import { buildingBenefit, describe, requirements, skill, worksOf } from '../core/Economy';
 import { gearSlots, materials, type Recipe } from '../core/Recipes';
 import { emblem, icon, rarity } from '../ui/WorkshopArt';
 import type { Handcraft, Trade } from './Handcraft';
@@ -11,12 +11,12 @@ export function filtered(list:Recipe[],h:Hunter,filter:string){
   return list.filter(r=>filter==='Wearables'?wearable(r):filter==='Supplies'?!wearable(r):
     filter==='Ready'?!requirements(h,r).reason:true);
 }
-export function card(r:Recipe,action:string,active:boolean,info:string){
+export function card(r:Recipe,action:string,active:boolean,info:string,level=0){
   return `<button class="cb-card" data-camp="artisan:${action}:${r.id}" aria-pressed="${active}" style="--gem:${rarity[r.rarity]}">
-    ${emblem(r)}<span>${r.name}<small>${category(r)}${info}</small></span></button>`;
+    ${emblem(r,level)}<span>${r.name}<small>${category(r)}${info}</small></span></button>`;
 }
-export function project(r:Recipe){
-  return `<div class="cb-project" style="--gem:${rarity[r.rarity]}"><div>${emblem(r)}</div>
+export function project(r:Recipe,level=0){
+  return `<div class="cb-project" style="--gem:${rarity[r.rarity]}"><div>${emblem(r,level)}</div>
     <div><small>${r.rarity} &nbsp; ◆ &nbsp; ${category(r)}</small><b>${r.name}</b></div></div>`;
 }
 export function book(station:Trade,h:Hunter,list:Recipe[],filter:string,r:Recipe,preview:boolean){
@@ -25,7 +25,7 @@ export function book(station:Trade,h:Hunter,list:Recipe[],filter:string,r:Recipe
   const heading=`<div class="cb-filter">${tabs}</div>`;
   if(!selected.length)return heading+'<p>Gather supplies to start a new project.</p><div class="cb-row"><button data-camp="artisan:filter:All">All recipes</button><button data-camp="works:gather">Find materials</button></div>';
   const choices=selected.map(q=>card(q,'pick',q===r,w.owned.includes(q.id)?' · Owned':
-    requirements(h,q).reason?'':' <em>· Ready</em>')).join('');
+    requirements(h,q).reason?'':' <em>· Ready</em>',w.buildings[q.id])).join('');
   const {cost,reason,output,level}=requirements(h,r);
   const stock=Object.entries(cost).map(([key,n])=>{
     const count=h.inventory[key]??0;
@@ -45,11 +45,11 @@ export function book(station:Trade,h:Hunter,list:Recipe[],filter:string,r:Recipe
   }
   const needs=owned||level===2?'':r.supplied?
     '<div class="cb-free">✦ &nbsp; Materials provided for this project</div>':`<div class="cb-stock">${stock}</div>`;
-  return `${project(r)}
+  return `${project(r,level)}
     <div class="cb-caption">${r.profession} · ${skill(h,r.profession)} XP<span>${describe(output)||(r.kind==='build'?'Level '+level+' / 2':'')}</span></div>
-    <p>${r.desc}</p>${needs}
+    <p>${r.desc}${r.kind==='build'?[1,2].map(i=>`<br>Level ${i} · ${buildingBenefit(r.id,i)}${level===i?' (active)':''}`).join(''):''}</p>${needs}
     ${reason?`<div class="cb-reason">${reason}</div>`:''}
-    <div class="cb-row">${wearable(r)?`<button data-camp="artisan:preview" aria-pressed="${preview}">${preview?'View table':'Try on'}</button>`:''}${action}</div>
+    <div class="cb-row">${r.kind==='build'?`<button data-camp="preview:${r.id}">Preview in camp</button>`:''}${wearable(r)?`<button data-camp="artisan:preview" aria-pressed="${preview}">${preview?'View table':'Try on'}</button>`:''}${action}</div>
     <h3>Recipes · ${selected.length}</h3>${heading}
     <div class="cb-list" aria-label="Recipes">${choices}</div>
     <div class="cb-row cb-foot"><button data-camp="works:craft">Guild ledger</button><button data-camp="works:gather">Gather materials</button></div>`;

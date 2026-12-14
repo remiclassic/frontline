@@ -52,7 +52,101 @@ function wearableIcon(id:string){
   return `<svg class="wsIcon" aria-hidden="true" viewBox="0 0 48 48">${paths.map((path,i)=>
     `<path fill="${dye(colors[i]??0xffcf87)}" d="${path}" ${i?'':'stroke="#ffe8bd" stroke-width="1.5" stroke-linejoin="round"'}/>`).join('')}</svg>`;
 }
-export function emblem(r:Recipe){
+// Keep the skyline and trade symbol readable at list size. The windows
+// light up on construction, then a gilded foundation frames the final tier.
+function buildingIcon(id:string,level:number){
+  const master=level>=2;
+  const trim=master?'#ffda74':level?'#e9ac55':'#b88b62';
+  const pane=level?'#ffea9f':'#493737',ivory='#ffe4ac',night='#362530';
+  const path=(fill:string,d:string)=>`<path fill="${fill}" d="${d}"/>`;
+  const disc=(fill:string,x:number,y:number,r:number)=>`<circle fill="${fill}" cx="${x}" cy="${y}" r="${r}"/>`;
+  const gable=(paint:string)=>path(paint,'M2 24L24 7L46 24Z')+path('#ffffff44','M2 24L24 7V24Z')+
+    path(trim,'M2 24L24 6L46 24V27L24 11L2 27Z');
+  const front=path(level?'#d8a16a':'#ad845e','M8 23H40V43H8Z')+
+    path('#815043','M24 23H40V43H24Z')+path(night,'M8 24H40V28H8ZM19 43V35Q24 28 29 35V43Z')+
+    path(pane,'M11 31H16V38H11ZM32 31H37V38H32Z');
+  let art=front;
+  switch(id){
+    case 'smith':
+      art+=path('#b7573c','M10 25L12 7H21L22 25ZM28 25L29 13H37L39 25Z')+
+        path(trim,'M9 5H23V10H9ZM27 11H39V15H27Z')+
+        path('#8d3332','M4 21H44V28H4Z')+path('#ff9341','M4 21H44V24H4Z')+
+        path(night,'M10 42V26H38V42Z')+path(ivory,'M11 29H22V26H36L34 32H28Q26 36 32 37V40H17V37Q23 36 21 33H16Z');
+      break;
+    case 'tailor':
+      art+=path('#88479a','M24 5Q19 15 2 22V26Q7 32 13 26Q19 32 24 26Q29 32 35 26Q41 32 46 26V22Q29 15 24 5')+
+        path(ivory,'M24 6Q20 17 12 22V26Q18 32 23 26ZM24 6L25 26Q30 32 36 26V22Q28 17 24 6')+
+        path(trim,'M2 21H46V24H2ZM24 1L27 6L24 10L21 6Z')+
+        path('#643469','M8 29Q18 34 8 43ZM40 29Q30 34 40 43Z');
+      break;
+    case 'workshop':
+      art+=gable('#386c9b')+disc(night,24,25,14)+
+        '<g transform="translate(9 10) scale(.625)">'+symbols.scrap+'</g>'+disc(pane,24,25,3);
+      break;
+    case 'alchemist':
+      art+=path('#8162a3','M5 30L10 22H38L43 30Z')+
+        path('#8de9e5','M18 6H30V14Q46 28 31 34H17Q2 28 18 14Z')+
+        path('#2672ad','M13 23Q20 25 26 22L35 21Q41 31 30 33H18Q10 31 13 23')+
+        path('#dffff8','M20 10H23V16L15 24L15 20Z')+
+        path(trim,'M16 4H32V9H16ZM11 30H37V34H11Z');
+      break;
+    case 'mill':
+      art+=path('#668951','M5 24L24 4L43 24Z')+path('#96b361','M5 24L24 4V24Z')+
+        path(trim,'M5 23H43V26H5Z')+
+        [0,90,180,270].map(t=>`<g transform="rotate(${t+28} 24 22)">`+
+          path(night,'M22 2H26V23H22Z')+path(ivory,'M16 2H23V20L16 15Z')+'</g>').join('')+
+        disc('#9f5b35',24,22,5)+disc(trim,24,22,3);
+      break;
+    case 'foundry':
+      art+=path('#d66b3d','M14 7H34L39 26H9Z')+path('#ffab55','M14 7H19L17 26H10Z')+
+        path('#544250','M11 5H37V11H11ZM6 21H42V28H6ZM15 43V35Q24 21 33 35V43Z')+
+        path(trim,'M11 5H37V8H11ZM6 21H42V24H6Z')+
+        path('#ff7331','M17 42Q15 38 24 29Q35 40 30 42Z')+path('#fff6ae','M21 42L24 35L28 42Z');
+      break;
+    case 'warehouse':
+      art+=gable('#328476')+path(trim,'M22 14H26V28H22Z')+disc(ivory,24,16,3)+
+        path('#7a412d','M13 24H35V43H13Z')+path('#f5bd6d','M15 26H33V41H15Z')+
+        path('#b36a3e','M17 28H31V39H17Z')+path('#ffda8d','M17 28H20L31 37V39H28L17 30Z');
+      break;
+    case 'barracks':
+      art+=path('#466798','M8 25L24 7L40 25Z')+path(trim,'M22 19V2H25V19Z')+
+        path('#71afe4','M25 2L40 5L25 10Z')+path('#dbc8a3','M5 17H12V22H17V17H22V22H26V17H31V22H36V17H43V28H5Z')+
+        path('#3a5888','M17 27H31V36L24 41L17 36Z')+path(trim,'M19 30L24 33L29 30V33L24 36L19 33Z');
+      break;
+    case 'clinic':
+      art+=path('#4aa398','M5 24C5 0 43 0 43 24Z')+path('#78d6b8','M5 24Q6 7 24 6Q13 13 14 24Z')+
+        path(trim,'M4 22H44V26H4Z')+disc(ivory,24,24,12)+path('#bd423b','M21 15H27V21H33V27H27V33H21V27H15V21H21Z');
+      break;
+    case 'training':
+      art=path('#ac6945','M7 23H14V43H7ZM34 23H41V43H34Z')+
+        path(trim,'M4 23H44V28H4ZM6 36H15V40H6ZM33 36H42V40H33Z')+gable('#b95139')+
+        disc(night,24,23,13)+disc(ivory,24,23,11)+disc('#a43434',24,23,8)+disc(ivory,24,23,5)+disc('#b13328',24,23,2.5);
+      break;
+    case 'lab':
+      art+=path('#478e9c','M5 29Q24 5 43 29Z')+path(trim,'M5 28H43V31H5Z')+
+        [-38,38].map(t=>`<ellipse cx="24" cy="17" rx="18" ry="7" fill="none" stroke="${trim}" stroke-width="3" transform="rotate(${t} 24 17)"/>`).join('')+
+        disc('#30afca',24,17,7)+disc('#b6fffd',22,15,4)+disc(ivory,38,7,3);
+      break;
+    case 'hall':
+      art+=path('#933d69','M4 19H44L40 27H8Z')+path(trim,'M5 8H43Q40 23 24 21Q8 23 5 8M10 11Q13 18 24 18Q35 18 38 11Z')+
+        path('#f3ae40','M13 5H35Q34 20 26 21V25L33 28V30H15V28L22 25V21Q14 20 13 5')+
+        path('#ffe9a4','M12 5H36V9H12ZM16 10H21L23 19Q18 17 16 10');
+      break;
+    case 'keep':
+      art+=path('#d7bd95','M3 19H13V42H3ZM35 19H45V42H35Z')+
+        path('#c34c48','M1 20L8 7L15 20ZM33 20L40 7L47 20ZM14 18H34V27H14Z')+
+        path(trim,'M1 20H15V23H1ZM33 20H47V23H33ZM13 7L20 12L24 2L28 12L35 7L32 21H16Z')+
+        path(night,'M6 27H10V34H6ZM38 27H42V34H38Z')+path('#ac323f','M24 12L27 16L24 20L21 16Z');
+      break;
+    default:return icon('build');
+  }
+  const base=path(trim,'M4 41H44V45H4Z')+path('#633a31','M6 44H42V46H6Z');
+  const gilding=master?path('#fff4bb','M5 0L6.5 4L10 6L6.5 7.5L5 12L3.5 7.5L0 6L3.5 4ZM44 0L45 3L48 4L45 5L44 9L43 5L40 4L43 3Z')+
+    path('#ffe89b','M1 39L12 43H36L47 39L44 46H4Z')+path('#d28a38','M24 39L30 43L24 48L18 43Z')+disc('#fff7c1',24,43,2):'';
+  return `<svg class="wsIcon" aria-hidden="true" viewBox="0 0 48 48"><g${level?'':' transform="translate(3 4) scale(.875)"'}>${art}${base}${gilding}</g></svg>`;
+}
+export function emblem(r:Recipe,level=0){
+  if(r.kind==='build')return buildingIcon(r.id,level);
   if(r.kind==='gear')return wearableIcon(r.id);
   if(r.kind!=='armor')return icon(r.kind==='vehicle'?'scrap':Object.keys(r.output??{})[0]??r.kind);
   const [body,dark,gold,lacquer]=armorDyes[r.id as keyof typeof armorDyes].map(dye);

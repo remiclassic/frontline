@@ -45,11 +45,15 @@ export const COMPANY = [
 
 export const hearthKey='frontline.warcamp.hearth.v1';
 type Store = Pick<Storage,'getItem'|'setItem'>;
+const battleBonus=[0,1,3],storyGains=[2,4,5],supperGains=[2,2,6];
+export const marketBonus=(d:HearthData)=>battleBonus[d.levels.market];
+export const storyBond=(d:HearthData)=>storyGains[d.levels.fire];
+export const supperBond=(d:HearthData)=>supperGains[d.levels.fire];
 export const works = {
-  barracks: { name:'Barracks', costs:[4,8], gains:['Room for three companions on the roll','Room for five companions on the roll'] },
-  market: { name:'Quartermaster', costs:[5,9], gains:['One extra crown after each battle','Two extra crowns after each battle'] },
-  fire: { name:'Hearth Plaza', costs:[4,8], gains:['Shared stories give 4 bond instead of 2','A shared supper at each homecoming gives 3 extra bond'] },
-  workshop: { name:'Engineers’ Yard', costs:[5,8], gains:['Open the fishing club at the east footbridge','A wider window to reel in fish and twice the catch reward'] }
+  barracks: { name:'Barracks', costs:[4,8], gains:['Up to 3 companions on duty','Up to 5 companions on duty'] },
+  market: { name:'Quartermaster', costs:[5,9], gains:[`+${battleBonus[1]} crown per battle`,`+${battleBonus[2]} crowns per battle`] },
+  fire: { name:'Hearth Plaza', costs:[4,8], gains:[`+${storyGains[1]} bond per shared story`,`+${storyGains[2]} bond per story and +${supperGains[2]} per victory supper`] },
+  workshop: { name:'Engineers’ Yard', costs:[5,8], gains:['Open East Bridge fishing · 1 crown per catch','Longer bite window · 2 crowns per catch'] }
 };
 export type Project = keyof typeof works;
 export const projects = Object.keys(works) as Project[];
@@ -171,7 +175,7 @@ export class Hearth {
     const s=d.members[i];
     if(!s?.recruited||s.lastChat===d.battles)return false;
     s.lastChat=d.battles;s.chats++;
-    s.bond=Math.min(100,s.bond+(d.levels.fire?4:2));
+    s.bond=Math.min(100,s.bond+storyBond(d));
     return true;
   })}
   outfit(i:number,kit:string){return this.change(d=>{
@@ -198,7 +202,7 @@ export class Hearth {
   celebrate(){return this.change(d=>{
     if(d.feasts===d.wins)return false;
     d.feasts++;
-    for(const s of d.members)if(s.recruited)s.bond=Math.min(100,s.bond+(d.levels.fire>=2?5:2));
+    for(const s of d.members)if(s.recruited)s.bond=Math.min(100,s.bond+supperBond(d));
     return true;
   })}
   catchFish(){return this.change(d=>{

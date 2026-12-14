@@ -47,9 +47,30 @@ The [equipped set](workshop/equipped.jpg) has a green mantle, small tusks and a 
 | East Bridge | Fisherman | Fish traps and ocean materials along the river |
 | Breaker’s Yard | Salvager | Scrap, gears and equipment by the motor pool |
 
-Each [gathering site](workshop/gather.jpg) has two gathering points. They recover independently after 30 seconds. Each Grand Keep improvement shortens the wait by five seconds. In battle, approach a destroyed ground vehicle to salvage it once. Training wrecks give no materials.
+Each [gathering site](workshop/gather.jpg) has two gathering points. They recover independently after 30 seconds. The Grand Keep cuts that wait to 25 seconds at level 1 and 15 seconds at level 2. In battle, approach a destroyed ground vehicle to salvage it once. Training wrecks give no materials.
 
 Every gathering trip earns profession XP. Rare finds begin at 15 XP and epic finds at 40 XP. A crafted tool increases the amount you bring home. Warehouse upgrades increase stack limits from 50 to 75 and then 100. Monster harvests can exceed this limit so a full store never costs you a hunt reward.
+
+## Building upgrades
+
+Choose **Crafting → Buildings** and select **Preview in camp** to compare the original site with both upgrades. At the Engineers’ Yard, for example, the Workshop adds a working gear and the Research laboratory adds a rotating model of the heavens. **Back** returns to the selected building without spending materials. Construct or upgrade it there to keep the change.
+
+The second level costs twice as much as the first. The table gives the total effect of each level. The [company’s crown-funded projects](warcamp/README.md#buildings-and-activities) have their own upgrades.
+
+| Building | Level 1 | Level 2 |
+| --- | --- | --- |
+| Blacksmith, Tailor, Workshop or Alchemist | +20% XP in the matching profession | +50% XP in the matching profession |
+| Training grounds | +20% XP in all professions | +50% XP in all professions |
+| Lumber mill | +1 plank per batch | +3 planks per batch |
+| Foundry | +1 iron ingot or copper wire per batch | +3 iron ingots or copper wire per batch |
+| Warehouse | 75 per material | 100 per material |
+| Barracks | 2 expeditions at once | 3 expeditions at once |
+| Medical center | Herbal medicine restores 35 HP | Herbal medicine restores 45 HP |
+| Research laboratory | +1 of each special expedition material | +3 of each special expedition material |
+| Trophy hall | +1 primary material per successful hunt | +3 primary materials per successful hunt |
+| Grand Keep | Gathering points recover in 25 seconds | Gathering points recover in 15 seconds |
+
+The Workshop boosts Engineer XP. Training grounds and profession bonuses add together. For example, a level 2 Blacksmith and level 2 Training grounds turn 15 XP for smelting iron into 30 XP. Perfect work adds its own 5 XP afterward. Upgrading a building leaves existing gathering timers and expeditions in progress unchanged.
 
 ## Expeditions and kingdoms
 
@@ -61,7 +82,7 @@ Choose a scout and spend the supplies listed on the [Expeditions tab](workshop/e
 | Cinder Ridge | Emberdrake | Ember scales, Volcanic crystals and Fire-resistant hide |
 | Cloudbreak | Stormwing | Storm feathers, Sky crystals and Ancient talons |
 
-These are timed scouting trips. Thornback, Frostfang and Stonemaw remain the three playable Beast Hunts. Equip an expedition vehicle finish to shorten the trip by 20% and gain two extra supplies of its specialty. Each Research laboratory tier adds one of each special material.
+These are timed scouting trips. Thornback, Frostfang and Stonemaw remain the three playable Beast Hunts. Equip an expedition vehicle finish to shorten the trip by 20% and gain two extra supplies of its specialty.
 
 Choose a Grand Campaign slot under **Kingdom deliveries** to exchange personal materials for local stock. Each shipment grants one unit of food, timber, herbs or iron. It costs no turn. Full stores and completed campaigns cannot receive deliveries.
 

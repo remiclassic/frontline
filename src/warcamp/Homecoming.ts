@@ -6,6 +6,7 @@ import { showSpecimens } from './HuntingLodge';
 import { frontierTrophy } from './FrontierTrophy';
 import type { FieldId } from '../core/FrontierLedger';
 import { site } from './Places';
+import { companyWork, festoon } from './CompanyWorks';
 import type { Game } from '../Game';
 
 /** Build the party colours in a single draw. The ribbons are suspended
@@ -29,41 +30,22 @@ export class Homecoming {
       showSpecimens(a,floor,specimens);
       if(trophy)frontierTrophy(a,floor,trophy);
     }
-    const gold=0xffbd4c,cream=0xffefbb,ruby=0xab2925,blue=0x37887c;
-    const lamp=new THREE.Color(2.65,1.44,.44);
-    const festoon=(x:number,z:number,yaw:number,span:number,tier:number,height:number,braces=false)=>{
-      const c=Math.cos(yaw),s=Math.sin(yaw),y=this.g.terrain.heightAt(x,z)+height;
-      const count=Math.round(span*1.65);
-      if(braces)for(const side of [-1,1]){
-        // Tie the ends back to the lintel, outside the shop's signboard.
-        const u=x+side*span*c/2,v=z-side*span*s/2;
-        a.box(u-1.2*s,y,v-1.2*c,.075,.086,2.52,0x724029,0,yaw);
-        a.prim(UNIT.ico,u,y,v,.16,.205,.16,gold);
-      }
-      for(let j=0;j<count;j++){
-        const t=(j+.5)/count-.5;
-        const h=y+2.4*t*t-.6;
-        const u=x+c*span*t,v=z-s*span*t;
-        a.box(u,h,v,span/count+.05,.04,.047,0x6a4026,0,yaw,Math.atan(4.8*t/span));
-        const cloth=j%2?gold:tier>1?blue:ruby;
-        a.box(u,h-.18,v,.356,.38,.044,cloth,0,yaw);
-        a.box(u,h-.37,v,.25,.25,.039,cloth,0,yaw,Math.PI/4);
-        if(tier>1||j%3===0){
-          a.prim(UNIT.ico,u,h-.204,v,.155,.215,.102,tier>1?lamp:cream,0,yaw);
-        }
-      }
-    };
-    for(const id of projects){
-      if(!d.levels[id])continue;
-      const {x,z,yaw}=site(id);
-      if(id==='fire')festoon(-10.22,0,Math.PI/2,19,d.levels[id],3.34);
-      else festoon(x,z,yaw,6,d.levels[id],id==='market'?3.48:3.97,true);
-    }
+    const gold=0xffbd4c,cream=0xffefbb;
+    const lamp=new THREE.Color(2.65,1.44,.44),terrain=this.g.terrain;
+    for(const id of projects)companyWork(a,id,d.levels[id],terrain);
     if(d.wins>d.feasts){
-      // The stalls, twin lodges and lamp posts support successive arches.
-      festoon(0,19,0,33,2,3.3);
-      festoon(0,9.5,0,20.44,2,3.35);
-      festoon(0,site('hall').z,0,38,2,4.3);
+      // Fasten each victory garland to the market lintels, existing lamp
+      // posts or lodge gables, beyond the ends of the street signs.
+      const arch=(z:number,span:number,h:number)=>festoon(a,0,terrain.heightAt(0,z)+h,z,0,span,2);
+      const market=site('market'),postX=market.x+2.596,postZ=market.z+2.199;
+      for(const s of [-1,1]){
+        const floor=terrain.heightAt(postX*s,postZ);
+        a.box(postX*s,floor+4.02,postZ,.094,.52,.095,0x724029);
+        a.prim(UNIT.ico,postX*s,floor+4.31,postZ,.18,.254,.18,gold);
+      }
+      arch(postZ,postX*2,4.221);
+      arch(9.5,20.44,3.35);
+      arch(site('hall').z,35.4,4.3);
     }
     // One trophy on the gold rail above the Hall for each first victory,
     // with a jewel for every personal story brought to a close.
@@ -85,6 +67,8 @@ export class Homecoming {
     }
     if(a.pos.length){
       this.mesh=new THREE.Mesh(a.build(),sharedMat);
+      this.mesh.name='Company projects and honours';
+      this.mesh.castShadow=this.mesh.receiveShadow=true;
       this.g.gr.scene.add(this.mesh);
     }
   }

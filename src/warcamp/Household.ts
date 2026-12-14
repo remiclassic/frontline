@@ -1,6 +1,6 @@
 import { type Game } from '../Game';
 import { ACHIEVEMENTS, MEDALS } from '../core/Career';
-import { COMPANY, capacity, grade, pins, canWear, projects, unlocked, works, type HearthData } from '../core/Hearth';
+import { COMPANY, capacity, grade, pins, canWear, projects, storyBond, supperBond, unlocked, works, type HearthData } from '../core/Hearth';
 import { classKits } from '../core/Kits';
 import { loyalty } from '../core/Loyalty';
 import { goalText } from '../sim/Scenario';
@@ -12,7 +12,7 @@ const names=(indices:number[])=>indices.map(i=>COMPANY[i].name).join(' · ');
 const money=(n:number)=>n+' crown'+(n===1?'':'s');
 const number=(label:string,n:number|string)=>`<span><b>${n}</b><small>${label}</small></span>`;
 const stats=(d:HearthData)=>`<div class="wc-ledger">${number('Crowns',d.crowns)}${number('On duty',d.active.length+' / '+capacity(d))}${number('Outings',d.battles)}${number('Wins',d.wins)}</div>`;
-const feast=(d:HearthData)=>d.wins>d.feasts?b('feast','Victory supper · '+(d.wins-d.feasts)+' waiting','Celebrate at the hearth · +'+(d.levels.fire>=2?5:2)+' bond for all recruits','campaign',true):'';
+const feast=(d:HearthData)=>d.wins>d.feasts?b('feast','Victory supper · '+(d.wins-d.feasts)+' waiting','Celebrate at the hearth · +'+supperBond(d)+' bond for all recruits','campaign',true):'';
 const settings=()=>b('modal:settings','Enable your squad in Settings','Warcamp squad & recurring companions','settings');
 
 export function household(d:HearthData,enabled:boolean){
@@ -54,7 +54,7 @@ export function profile(d:HearthData,i:number,enabled:boolean){
   return face+`<div class="wc-ledger">${number(grade(s),s.bond+'/100')}${number('Outings',s.missions)}${number('Rescues',s.rescues)}${number('Captures',s.banners)}</div>`+
     grid(join,priority)+
     `<blockquote>“${story}”</blockquote>`+
-    (s.lastChat!==d.battles?b('story:'+i,s.chats?'Share a meal':c.question,'+'+(d.levels.fire?4:2)+' bond · once per outing','catalog',true):
+    (s.lastChat!==d.battles?b('story:'+i,s.chats?'Share a meal':c.question,'+'+storyBond(d)+' bond · once per outing','catalog',true):
       '<small>Come back after the next outing to share another meal.</small>')+
     `<p>${c.relation}<small>${linked}</small></p>`+
     `<h3>${s.completed?'◆ ':''}${mission.name}</h3>`+
@@ -77,9 +77,11 @@ export function projectsPage(d:HearthData,post:boolean){
     (!d.courier?(post?b('delivery','Collect 3 crowns','Crown Courier completed','record',true):b('hall','Earn 3 crowns','Complete Crown Courier','scenario')):'')+
     projects.map(id=>{
       const w=works[id],level=d.levels[id],price=w.costs[level];
-      const next=price?(price<=d.crowns?b('build:'+id,'Build · '+money(price),w.gains[level],'custom',true):
+      const next=price?(price<=d.crowns?b('build:'+id,(level?'Upgrade':'Build')+' · '+money(price),w.gains[level],'custom',true):
         `<p>${w.gains[level]}<small>${money(price)} · Need ${price-d.crowns} more</small></p>`):'';
-      return `<section class="wc-works"><strong>${w.name}</strong> · ${level===2?'Complete':'Level '+level}${level?'<small>'+w.gains[level-1]+'</small>':''}${next}</section>`;
+      return `<section class="wc-works"><div class="wc-project"><span><strong>${w.name}</strong> · Level ${level} / 2</span>
+        <button data-camp="preview:${id}" aria-label="Preview ${w.name} in camp">Preview</button></div>
+        ${level?'<small>'+w.gains[level-1]+'</small>':''}${next}</section>`;
     }).join('')+(d.levels.workshop?b('river','Fish at East Bridge','Travel to the fishing club','scenario'):'');
 }
 

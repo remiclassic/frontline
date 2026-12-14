@@ -8,6 +8,8 @@ const northRow = -8, southRow = 9;
 // Distance from a walk-up point to the centre of its building, along -Z
 // in the local frame. The survey uses the same offsets as the scenery.
 export const BUILDING_OFFSET = {lodge:5.29, stalls:3.962, board:2.53, tent:6.9};
+// The attendant stands inside the courtyard, well away from the gate itself.
+export const CROWN_GATE = {x:0,z:35.45,yaw:Math.PI};
 
 function place(id:string, name:string, x:number, z:number, yaw:number, host:string, line:string) {
   return {id,name,x,z,yaw,host,line};

@@ -190,6 +190,8 @@ body:has(#warcamp) #game{touch-action:none}
 #wc-panel summary{cursor:pointer}
 #wc-panel summary:hover{color:var(--gold)}
 #wc-panel .wc-works button{display:flex;margin-top:.6em;width:100%}
+#wc-panel .wc-project{display:flex;align-items:center;gap:.5em;justify-content:space-between}
+#warcamp #wc-panel .wc-project button{width:auto;margin:0;padding:.55em .8em;color:#ffdc91;font-size:.88em}
 #wc-panel .wc-works p{margin-bottom:0}
 @media(max-width:960px){
   #warcamp #wc-way{top:18%}
