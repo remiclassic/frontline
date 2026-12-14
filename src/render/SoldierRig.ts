@@ -627,7 +627,9 @@ export class SoldierRig {
     // so lateral travel never forces a change of aim.
     const twist = onFloor ? clamp(angleDiff(s.yaw,this.placement.facing),-1.16,1.16)*(1-proneLeg) :
       jump && gait.active ? this.launchTwist*(1-launchBlend) : 0;
-    const wave = Math.sin(s.walkPhase), push = Math.cos(s.walkPhase);
+    const ascent=this.placement.ascent;
+    const phase=ascent.active?ascent.phase:s.walkPhase+ascent.phaseOffset*2*Math.PI;
+    const wave = Math.sin(phase), push = Math.cos(phase);
     const crawl=pk*mv, pull=push*crawl;
     const peek=s.lean*(1-flat)*(1-mount);
     const brace=s.wallBrace*(1-flat)*(1-mount), wall=brace*s.wallSide;
@@ -647,7 +649,7 @@ export class SoldierRig {
     const run = smoothstep(1.9,5.8,gait.speed);
     // Slow walkers already transfer most of their weight before the upper
     // body reaches a running swing. Keep this envelope independent of mv.
-    const walking=grounded&&!warp&&!gait.stairs&&gait.rate>0;
+    const walking=grounded&&!warp&&!gait.stairs&&!ascent.active&&gait.rate>0;
     const load=walking ? smoothstep(.08,1.24,gait.speed)*(1-kneel) : 0;
     this.stepWeight=warp?0:damp(this.stepWeight,load,load>this.stepWeight?12:19,dt);
     this.travelForward=damp(this.travelForward,walking?gait.forward:0,16,dt);
@@ -704,7 +706,7 @@ export class SoldierRig {
     const lateralFlex=this.lateral*this.lateral*(.011+.024*short);
     const flex=.052+.026*short+.034*run+lateralFlex;
     const rise=pass*pass*(.032+.016*run)*(.76+.24*spring);
-    const compression=lerp((.046+.045*run)*strideWeight-wave*wave*bounce,flex-rise,progress);
+    const compression=ascent.active?.057:lerp((.046+.045*run)*strideWeight-wave*wave*bounce,flex-rise,progress);
     let hipY = height - hipDrop - compression
       - (Math.max(.243*this.landBend,.274*slide)+.131*dodge+.136*catchStep
         + this.brace*(.072+weight*.21))*strideScale - .042*this.climbK;
@@ -778,7 +780,7 @@ export class SoldierRig {
       // the whole torso down. Only a supporting foot sets the hard bound.
       const rise=Math.sqrt(Math.max(.001,reach*reach-x*x-z*z));
       if(q.planted) limit=Math.min(limit,ankle.y+rise-_t.y);
-      else if(q.nextHeight<s.pos.y-(gait.stairs?.055:.14)) {
+      else if(!ascent.active && q.nextHeight<s.pos.y-(gait.stairs?.055:.14)) {
         // Anticipate a lower tread before the first frame of support. This
         // removes the large downward correction that a hard clamp would cause.
         const descend = q.nextHeight-s.pos.y + height - .055;
@@ -786,14 +788,20 @@ export class SoldierRig {
       }
     }
     if (grounded) {
-      const target = s.pos.y + Math.min(limit,hipY);
+      const target = Math.min(s.pos.y+limit,(ascent.active?ascent.floor:s.pos.y)+hipY);
       const prior = this.previousHip.y;
       // Work in world height so a controller's step up does not teleport
       // the pelvis. Reachability takes priority on a step down.
       const rise = gait.stairs>0 ? (1.85 + .8*gait.speed)*dt : Infinity;
-      this.previousHip.y = warp || !Number.isFinite(prior) || Math.abs(prior-target)>.56 ? target :
-        Math.min(s.pos.y+limit, prior+rise, damp(prior,target,gait.stairs>0?15:38,dt));
-      hipY=clamp(this.previousHip.y-s.pos.y,.225,height+.29);
+      if (warp || !Number.isFinite(prior)) this.previousHip.y=target;
+      else if (ascent.active) {
+        const travel=(1.85+gait.speed)*dt;
+        this.previousHip.y=Math.min(s.pos.y+limit,clamp(target,prior-travel,prior+travel));
+      } else {
+        this.previousHip.y=!gait.stairs && Math.abs(prior-target)>.56 ? target :
+          Math.min(s.pos.y+limit, prior+rise, damp(prior,target,gait.stairs>0?15:38,dt));
+      }
+      hipY=clamp(this.previousHip.y-s.pos.y,ascent.active?.13:.225,height+.29);
     } else this.previousHip.y=NaN;
     const clearance=clamp(this.chestDepth-.186,0,.068)-Math.max(0,.258-(shape?.shoulder??.25))*.16;
     if(grounded)this.hips.position.y=hipY*(1-flat)+flat*.2+lie*(restDepth-.2);

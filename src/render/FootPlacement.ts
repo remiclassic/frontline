@@ -3,6 +3,7 @@ import { angleDiff, clamp, dampAngle, smoothstep, TAU } from '../core/math';
 import type { Soldier } from '../sim/Soldier';
 import type { RigInput } from './SoldierRig';
 import { FootArc } from './FootArc';
+import { StairAscent } from './StairAscent';
 
 const up = new Vector3(0, 1, 0);
 const right = new Vector3(1, 0, 0);
@@ -11,7 +12,7 @@ const rotation = new Quaternion();
 
 /** A support stays anchored to the ground or the moving surface underfoot.
  * Its world target is converted back through the actor and pelvis each frame. */
-class Support {
+export class Support {
   planted = false;
   readonly world = new Vector3();
   readonly normal = up.clone();
@@ -260,6 +261,7 @@ function carryPoint(point:Vector3, origin:Vector3, dest:Vector3, c:number, sn:nu
  * render input, no allocations per probe or solver iteration. */
 export class FootPlacement {
   readonly support = [new Support(), new Support()];
+  readonly ascent = new StairAscent();
   facing = 0;
   private valid = false;
   private time = -Infinity;
@@ -312,6 +314,8 @@ export class FootPlacement {
   }
 
   reset() {
+    this.ascent.active=false;
+    this.ascent.phaseOffset=0;
     this.valid = false;
     this.dodgeLead = 0;
     this.lastSpeed = 0;
@@ -412,6 +416,7 @@ export class FootPlacement {
     // Gait suppresses stride events on the last burst frame. Continue the
     // catch for that frame instead of starting an idle step during a sprint.
     if(g.mode==='dodge' || g.mode==='slide') {
+      this.ascent.active=false;
       this.transfer=0;
       this.catchStep=-1;
     }
@@ -490,6 +495,20 @@ export class FootPlacement {
     const maxStep = reset || g.stairs>0 || preview ? Infinity : Math.max(6.3,1.32*g.speed)*dt;
     this.lastDirX = fx;
     this.lastDirZ = fz;
+    if(reset || !moving || redirect)this.ascent.phaseOffset=0;
+    else {
+      const ease=.17*g.rate*dt;
+      this.ascent.phaseOffset-=clamp(this.ascent.phaseOffset,-ease,ease);
+    }
+    this.ascent.active=moving && !input.platform && !input.onDeck && !redirect &&
+      g.forward>.72 && kneel<.2 && this.ascent.update(s,input,this.support,width,fx,fz,reset);
+    if(this.ascent.active) {
+      for(let i=0;i<2;i++)this.support[i].local(s,feet[i],c,sn);
+      this.moving=true;
+      this.catchStep=-1;
+      this.transfer=0;
+      return;
+    }
     if (!locomotion && !reset && this.moving) {
       // Select support before visiting either leg. Otherwise the first
       // foot can lift for a corrective step while the other is in flight.
@@ -580,7 +599,8 @@ export class FootPlacement {
       } else {
         const prior=feet[i];
         const px=s.pos.x+c*prior.x+sn*prior.z,pz=s.pos.z-sn*prior.x+c*prior.z;
-        const phase = (s.walkPhase / TAU + (i ? 0 : .5)) % 1;
+        const beat=s.walkPhase/TAU+(i?0:.5)+this.ascent.phaseOffset;
+        const phase=beat-Math.floor(beat);
         const landed = phase < foot.previousPhase;
         const contact = (holdSingle && foot.planted) || (phase < duration && (preview || reset || foot.planted || landed));
         // At touchdown the ankle leads the root by half the support
@@ -624,9 +644,11 @@ export class FootPlacement {
         // Give that stance room to finish before asking for another step,
         // especially while the root turns into a lateral stair descent.
         const inside=foot.treadShift>0||g.stairs>0?.028:.066;
-        const trailing = dx*fx + dz*fz < -.485 || dx*dx + dz*dz > radius*radius ||
+        const ahead=dx*fx+dz*fz;
+        const reach=g.stairs && ahead>0 ? Math.max(radius,.45) : radius;
+        const trailing = ahead < -.485 || dx*dx + dz*dz > reach*reach ||
           side*(dx*cs-dz*ss)+span<inside ||
-          (y-foot.world.y>.3 && dx*dx+dz*dz > .33*.33);
+          (ahead<0 && y-foot.world.y>.3 && dx*dx+dz*dz > .33*.33);
         if (!contact || trailing) {
           if (foot.planted || redirect || (!this.moving && !reset && !preview)) {
             foot.release();
@@ -665,7 +687,7 @@ export class FootPlacement {
     if((walking || !locomotion) && !left.planted && !right.planted) {
       if(this.catchStep<0) {
         const advance=(right.world.x-left.world.x)*fx+(right.world.z-left.world.z)*fz;
-        this.catchStep=advance*.5>right.world.y-left.world.y?1:0;
+        this.catchStep=(g.stairs ? advance>0 : advance*.5>right.world.y-left.world.y)?1:0;
       }
       const foot=this.support[this.catchStep], height=foot.world.y;
       // A long frame must still show a release between separate locks.
