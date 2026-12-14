@@ -22,7 +22,7 @@ function memory(){
 function finish(campaign:HollowNight,difficulty:NightDifficulty='story'){
   const ev=new EventBus();
   const n={difficulty,phase:'escape',waves:5,cleared:5,progress:1,completed:0,
-    skinEarned:false,legendaryEarned:false,powers:0,startPowers:0};
+    skinEarned:false,legendaryEarned:false,bossDefeated:difficulty==='nightmare',powers:0,startPowers:0};
   const m={ev,zombies:n,over:true,winner:0,player:{team:0,state:'alive'}};
   campaign.bind(m as unknown as Match);
   for(let i=1;i<=3;i++){
@@ -86,6 +86,9 @@ test('Nightmare alone awards Grave Sovereign, only on a full living escape',()=>
   }
   h.toggle();
   const run=finish(h,'nightmare');
+  run.n.bossDefeated=false;run.end();
+  expect(h.owns('graveking')).toBe(false);
+  run.n.bossDefeated=true;
   run.m.player.state='down';run.end();
   run.m.player.state='alive';run.n.progress=.999;run.end();
   run.n.progress=1;run.n.completed=2;run.end();

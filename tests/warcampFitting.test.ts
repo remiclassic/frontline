@@ -58,7 +58,7 @@ describe('Warcamp fitting room',()=>{
     const preview=fit.panel('tailor');
     fit.tick(.016);
     expect(preview).toContain('Preview · Grave Sovereign');
-    expect(preview).toContain('Escape through the Dawn Gate in Zombie Survival on Nightmare.');
+    expect(preview).toContain('Defeat Grave Sovereign on Nightmare and escape through the Dawn Gate.');
     expect(preview).toContain('data-camp="modal:zombies"');
     expect(preview).not.toContain('data-camp="fit:undead-graveking"');
     expect(review.helmet).toBe('graveking');

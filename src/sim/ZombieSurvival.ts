@@ -6,6 +6,7 @@ import { MAP_HALF, WATER_Y } from '../world/Layout';
 import type { ModeRules, Verdict } from './Modes';
 import type { Match } from './Match';
 import { veiled } from './Powers';
+import { SovereignFight } from './SovereignFight';
 import type { Soldier, ZombieKind } from './Soldier';
 
 export type NightDifficulty = 'story' | 'normal' | 'nightmare';
@@ -36,7 +37,7 @@ export const zombieRules:ModeRules = {
   objectives:()=>[], canCapture:()=>false, spawnCost:()=>0,
   tick:(m,dt)=>m.zombies!.tick(dt),
   verdict:m=>m.zombies!.verdict(),
-  status:m=>m.zombies!.phase==='escape'?'Reach the Dawn Gate':'Hollow Night · Wave '+Math.max(1,m.zombies!.wave),
+  status:m=>m.zombies!.phase==='escape'?'Reach the Dawn Gate':m.zombies!.phase==='boss'?'Defeat Grave Sovereign':'Hollow Night · Wave '+Math.max(1,m.zombies!.wave),
 };
 
 /** A fixed actor pool keeps the render and hit-test costs bounded throughout a run.
@@ -46,7 +47,10 @@ export class ZombieSurvival {
   wave=0;
   cleared=0;
   left=0;
-  phase:'ready'|'wave'|'break'|'escape'='ready';
+  phase:'ready'|'wave'|'break'|'boss'|'escape'='ready';
+  boss?:SovereignFight;
+  bossDefeated=false;
+  private lostFor=0;
   timer=5;
   readonly start:Vector3;
   readonly exit=new Vector3();
@@ -91,8 +95,16 @@ export class ZombieSurvival {
       s.respawnT=Infinity;
     }
     m.ev.on('revive',({target})=>this.grace.set(target,m.time+2.25));
+    m.ev.on('hurt',({target,amount})=>{
+      if(this.phase==='boss' && this.boss?.actor===target)this.boss?.hurt(amount);
+    });
     m.ev.on('kill',({target,attacker})=>{
       if (!target.zombie || !attacker || attacker.team!==m.player.team || m.over) return;
+      if(this.phase==='boss' && this.boss && this.boss.actor===target && target.hp<=0 &&
+         this.boss.engaged && !this.bossDefeated){
+        this.bossDefeated=true;
+        this.boss.end();
+      }
       this.kills++;
       if(target===this.thief)this.completeTrial();
       if(this.powers>=2 && (target.zombie==='howler'||target.zombie==='brute')){
@@ -117,7 +129,7 @@ export class ZombieSurvival {
   }
 
   private stunPack(source:Soldier) {
-    for(const [s,r] of this.rise)if(s.state==='alive' && source.pos.distanceToSquared(s.pos)<12**2){
+    for(const [s,r] of this.rise)if(s!==this.boss?.actor && s.state==='alive' && source.pos.distanceToSquared(s.pos)<12**2){
       r.stun=this.m.time+2;
       s.windup=s.howling=0;
     }
@@ -158,8 +170,9 @@ export class ZombieSurvival {
   damage(target:Soldier,attacker:Soldier|null,amount:number,head:boolean) {
     if (this.m.over) return 0;
     if (target.zombie) {
-      if (!attacker?.isPlayer) return amount*(this.difficulty==='story'?.72:this.difficulty==='normal'?.51:.43);
-      return amount*(head?1.55:1)*(this.flare?1.4:1);
+      const scaled=attacker?.isPlayer?amount*(head?1.55:1)*(this.flare?1.4:1):
+        amount*(this.difficulty==='story'?.72:this.difficulty==='normal'?.51:.43);
+      return this.boss?.actor===target?this.boss.damage(attacker,scaled):scaled;
     }
     if ((this.grace.get(target)??0)>this.m.time) return 0;
     if (target.isPlayer && this.shield>0) {
@@ -171,7 +184,7 @@ export class ZombieSurvival {
     return amount;
   }
 
-  stunned(s:Soldier) { return (this.rise.get(s)?.stun??0)>this.m.time; }
+  stunned(s:Soldier) { return this.boss?.actor===s?this.boss.exposed>0:(this.rise.get(s)?.stun??0)>this.m.time; }
 
   /** Called by the infantry controller, which owns pathfinding and collision.
    * Commit to a single victim during a swipe. Recheck range and walls on contact. */
@@ -180,6 +193,8 @@ export class ZombieSurvival {
     s.zombieStrike=Math.max(0,s.zombieStrike-dt);
     s.taggedFor=Math.max(0,s.taggedFor-dt);
     if (s.zombieRise>0 || m.time<r.stun) return 0;
+    const lord=this.boss?.actor===s?this.boss:undefined;
+    if(lord?.channeling){b.target=m.player;return 0;}
     if (!s.windup && !s.howling) {
       let closest=Infinity;
       b.target=null;
@@ -228,7 +243,7 @@ export class ZombieSurvival {
       if (d<1.12 || s.windup) return 0;
     }
     if (s.zombieStrike>.18) return 0;
-    return r.speed*(this.frenzy>0?1.36:1)*(s.taggedFor>0?.45:1);
+    return r.speed*(lord?.enraged?1.26:this.frenzy>0?1.36:1)*(s.taggedFor>0?.45:1);
   }
 
   private beginWave() {
@@ -305,9 +320,25 @@ export class ZombieSurvival {
     if(t.progress>=1)this.completeTrial();
   }
 
+  private freeSlot(){
+    return this.swarm.find(q=>q!==this.boss?.actor && q.state==='dead' && q.deadT>1.6);
+  }
+
+  private raise(s:Soldier,kind:ZombieKind,q:Vector3,name=infected[kind].name){
+    const m=this.m,p=m.player.pos,spec=infected[kind];
+    s.zombie=kind;
+    s.name=name;
+    if(!m.spawn(s,'hq',{x:q.x,z:q.z,yaw:Math.atan2(q.x-p.x,q.z-p.z)}))return false;
+    s.hp=spec.hp;
+    s.zombieRise=.42;
+    s.howling=s.windup=s.zombieStrike=0;
+    this.rise.set(s,{lastContact:m.time,howlAt:m.time+1,stun:0,speed:spec.speed*rand(.92,1.09)*this.tuning.speed});
+    return true;
+  }
+
   private spawn(kind:ZombieKind) {
     const m=this.m,p=m.player.pos;
-    const s=this.swarm.find(q=>q.state==='dead' && q.deadT>1.6);
+    const s=this.freeSlot();
     if (!s) return false;
     for (let i=0;i<16;i++) {
       const angle=this.bearing+rand(-.32,.32)+(i<5?0:i*2.4);
@@ -316,11 +347,7 @@ export class ZombieSurvival {
           this.swarm.some(a=>a.state==='alive' && a.pos.distanceToSquared(q)<1.3**2)) continue;
       const path=m.nav.findPath(q.x,q.z,p.x,p.z);
       if (!path.length || m.nav.lastPartial) continue;
-      const spec=infected[kind];
-      s.zombie=kind;
-      s.name=spec.name;
-      if (!m.spawn(s,'hq',{x:q.x,z:q.z,yaw:Math.atan2(q.x-p.x,q.z-p.z)})) continue;
-      s.hp=spec.hp;
+      if(!this.raise(s,kind,q))continue;
       if(kind==='brute' && !this.thief && nightTrials[this.completed]?.kind==='thief' && this.wave===3){
         this.thief=s;
         this.enraged=false;
@@ -328,15 +355,72 @@ export class ZombieSurvival {
         s.hp=this.thiefHP=this.difficulty==='story'?470:this.difficulty==='normal'?640:820;
         this.target={kind:'thief',pos:s.pos,radius:0,progress:0};
       }
-      s.zombieRise=.42;
-      s.howling=s.windup=s.zombieStrike=0;
-      this.rise.set(s,{lastContact:m.time,howlAt:m.time+1,stun:0,speed:spec.speed*rand(.92,1.09)*this.tuning.speed});
       const b=s.ai!;
       b.path=path;b.pi=0;b.destX=p.x;b.destZ=p.z;
       m.ev.emit('nightRise',s);
       return true;
     }
     return false;
+  }
+
+  private portalSites(count:number){
+    const sites:Vector3[]=[],m=this.m,p=m.player.pos;
+    const capacity=6-this.swarm.filter(s=>s.state==='alive' && s!==this.boss?.actor).length;
+    for(let i=0;i<24 && sites.length<Math.min(count,capacity);i++){
+      const q=this.candidate(m.player.yaw+1.1+i*2.4,10+i%5);
+      if(!q || q.distanceToSquared(p)<6**2 || sites.some(a=>a.distanceToSquared(q)<4**2))continue;
+      const path=m.nav.findPath(q.x,q.z,p.x,p.z);
+      if(path.length && !m.nav.lastPartial)sites.push(q);
+    }
+    return sites;
+  }
+
+  private summon(sites:Vector3[]){
+    sites.forEach((q,i)=>{
+      const s=this.freeSlot();
+      if(s && this.raise(s,i%2?'husk':'runner',q))this.m.ev.emit('nightRise',s);
+    });
+  }
+
+  private raiseSovereign(){
+    // Reserve a single actor until the end, even while its crown falls
+    // and the ordinary swarm starts to rise at the gate.
+    const m=this.m,s=this.boss?.actor??this.freeSlot()??this.swarm.find(a=>a.state==='dead');
+    if(!s)return;
+    const site=this.relicSite(17);
+    if(!this.raise(s,'brute',site,'Grave Sovereign'))return;
+    if(this.boss)this.boss.resurface();
+    else this.boss=new SovereignFight(m,s,n=>this.portalSites(n),sites=>this.summon(sites));
+    this.lostFor=0;
+    this.left=1;
+    m.ev.emit('sovereignRise',this.boss);
+  }
+
+  private runBoss(dt:number,alive:number){
+    const m=this.m,boss=this.boss;
+    if(this.bossDefeated){
+      // The summoned guards fall with their master. No free kills or siphons.
+      for(const s of this.swarm)if(s.state==='alive')m.kill(s);
+      this.left=0;
+      this.regroup();
+      return;
+    }
+    if(!boss || boss.actor.state!=='alive'){
+      this.raiseSovereign();
+      return;
+    }
+    const s=boss.actor;
+    const far=s.dist2(m.player)>48**2;
+    if(far || (s.dist2(m.player)>9**2 && m.time-s.lastHurtT>7 &&
+       m.reachableSupply(m.player,s.pos.x,s.pos.y,s.pos.z,50)===Infinity))this.lostFor+=dt;
+    else this.lostFor=0;
+    if(this.lostFor>(far?4:8)){
+      m.kill(s);
+      this.raiseSovereign();
+      return;
+    }
+    this.left=alive;
+    boss.tick(dt);
   }
 
   private regroup() {
@@ -357,6 +441,12 @@ export class ZombieSurvival {
       s.reloadT=0;
     }
     if (this.wave===this.waves) {
+      if(this.difficulty==='nightmare' && !this.bossDefeated){
+        this.phase='boss';
+        this.timer=0;
+        this.raiseSovereign();
+        return;
+      }
       this.phase='escape';
       this.timer=this.tuning.escape;
       this.nextSpawn=1;
@@ -421,10 +511,11 @@ export class ZombieSurvival {
     for (const [s,r] of this.rise) {
       // Cull stragglers that lost the party or got stranded behind geometry.
       // No kill credit and no forced teleport into the player's view.
-      if (s.state==='alive' && (s.dist2(p)>90**2 ||
+      if (s!==this.boss?.actor && s.state==='alive' && (s.dist2(p)>90**2 ||
           m.time-r.lastContact>30 && m.time-s.lastHurtT>7)) m.kill(s);
       if (s.state==='alive') alive++;
     }
+    if(this.phase==='boss'){this.runBoss(dt,alive);return;}
     const escape=this.phase==='escape';
     if(!escape)this.tickTrial(dt);
     if (escape) {
@@ -456,7 +547,8 @@ export class ZombieSurvival {
     if (!m.squad.some(s=>s.state==='alive')) return {winner:1-t,reason:'Squad overrun'};
     if (m.player.state==='dead') return {winner:1-t,reason:'You fell before dawn'};
     if (this.phase==='escape') {
-      if (this.progress>=1 && m.player.state==='alive') return {winner:t,reason:'Escaped through the Dawn Gate'};
+      if (this.progress>=1 && m.player.state==='alive' && (this.difficulty!=='nightmare'||this.bossDefeated))
+        return {winner:t,reason:'Escaped through the Dawn Gate'};
       if (this.timer<=0) return {winner:1-t,reason:'The Dawn Gate closed'};
     }
     return null;

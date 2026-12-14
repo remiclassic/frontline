@@ -11,7 +11,7 @@ import './nightBrief.css';
 const levels={
   story:['Story','Smaller packs · More time'],
   normal:['Normal','Full horde · 45 s to escape'],
-  nightmare:['Nightmare','Faster packs · Short breaks'],
+  nightmare:['Nightmare','Faster packs · Final boss'],
 };
 
 export class NightBrief {
@@ -28,6 +28,8 @@ export class NightBrief {
     if (act==='night-play') g.startZombies(this.difficulty);
     if (act==='night-level' && (value==='story'||value==='normal'||value==='nightmare')) {
       this.difficulty=value;
+      const brief=document.querySelector<HTMLElement>('.hnBrief');
+      if(brief)brief.dataset.nightmare=String(value==='nightmare');
       for(const el of document.querySelectorAll<HTMLElement>('[data-act=night-level]'))
         el.setAttribute('aria-pressed',String(el.dataset.v===value));
     }
@@ -36,11 +38,12 @@ export class NightBrief {
   render(g:Game,box:HTMLElement) {
     const {cls}=g.choice;
     const revive=g.touch?'Revive':g.input.padActive?'RB':keyName(g.settings.data.binds.KeyF??'KeyF');
-    box.innerHTML=`<article class="hnBrief">
+    box.innerHTML=`<article class="hnBrief" data-nightmare="${this.difficulty==='nightmare'}">
       <header>
         <div class="hnKicker">${hollowMark} Zombie Survival</div>
         <h2>Hollow Night</h2>
-        <p>A Brute stole the bell that calls the dawn. Take it back with three AI allies. Your powers carry over to future nights.</p>
+        <p class="hnStory">A Brute stole the bell that calls the dawn. Take it back with three AI allies. Your powers carry over to future nights.</p>
+        <p class="hnFinale">After wave 5, the <b>Grave Sovereign</b> rises. Defeat him to open the Dawn Gate. Escape to claim his legendary skin.</p>
         <button data-act="close" aria-label="Close">×</button>
       </header>
       ${trialPath(g.hollow.powers)}
@@ -49,6 +52,10 @@ export class NightBrief {
         <div><b>Stick together</b><span>Hold <kbd>${revive}</kbd> near a fallen ally. Your squad can rescue you too.</span></div>
         <div><b>Break the howl</b><span>Stop violet Howlers before their cry speeds up the horde.</span></div>
         <div><b>Chain five kills</b><span>Keep kills within 4 seconds to stun nearby zombies and refill your magazine.</span></div>
+      </div><div class="hnTactics hnFinale">
+        <div><b>Cinderfall</b><span>Move out of the blazing circles before they erupt.</span></div>
+        <div><b>Hollow Crown</b><span>Run into the safe center or past the outer rim of the red ring.</span></div>
+        <div><b>Grave Call</b><span>Interrupt his summons to reload your squad and deal 50% more damage for 3 seconds.</span></div>
       </div></details>
       <div class="hnLevels" role="group" aria-label="Survival difficulty">
         ${Object.entries(levels).map(([id,[title,desc]],i)=>`<button data-act="night-level" data-v="${id}" aria-pressed="${id===this.difficulty}">

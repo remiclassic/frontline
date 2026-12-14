@@ -999,7 +999,8 @@ export class EntityViews {
         v.root.visible=false;
         continue;
       }
-      v.update(dt,time,m.zombies?.frenzy??0,m.zombies?.stunned(v.s));
+      const added=v.update(dt,time,m.zombies?.frenzy??0,m.zombies?.stunned(v.s),m.zombies?.boss,this.reducedMotion);
+      if(added)this.batch?.adopt(added);
     }
     const flight = !film && m.drop?.active ? m.drop : undefined;
     for (let i = 0; i < this.soldiers.length; i++) {

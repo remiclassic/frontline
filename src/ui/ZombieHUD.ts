@@ -4,7 +4,8 @@ import type { Soldier } from '../sim/Soldier';
 import { hollowMark } from './HollowMark';
 import { type HollowNight, nightTrials } from '../core/HollowNight';
 import type { NightTarget } from '../sim/ZombieSurvival';
-import { nightReward, trialMark } from './NightRewards';
+import { sovereignDanger, type SovereignFight } from '../sim/SovereignFight';
+import { graveMark, nightReward, trialMark } from './NightRewards';
 import './zombieHUD.css';
 
 const gold = '#ffcf76';
@@ -19,12 +20,32 @@ const variants = { husk:'Husk', runner:'Runner', howler:'Howler', brute:'Brute' 
 type Point = {x:number, z:number};
 type Guide = { text:string; tone?:string; target?:Point };
 
+const spells={cinder:'Cinderfall',crown:'Hollow Crown',summon:'Grave Call'};
+function bossGuide(b:SovereignFight,p:Soldier):Guide {
+  const {actor,cast}=b, target=actor.pos;
+  if(cast?.kind==='summon')return {text:'Deal '+Math.ceil(cast.breakHP)+' to interrupt',tone:'howler',target};
+  if(cast?.kind==='cinder')return sovereignDanger(cast,p.pos)?
+    {text:'Dodge out of the fire!',tone:'danger'}:{text:'Clear of the flames',tone:'safe',target};
+  if(cast?.kind==='crown'){
+    if(!sovereignDanger(cast,p.pos))return {text:'Safe · Hold here',tone:'safe',target};
+    const center=cast.sites[0], dx=p.pos.x-center.x,dz=p.pos.z-center.z;
+    const d=Math.hypot(dx,dz);
+    // Point toward the nearer safe edge of the annulus, even facing away.
+    if(d-cast.inner<cast.radius-d)return {text:'Run to the center!',tone:'danger',target:center};
+    return {text:'Run past the rim!',tone:'danger',target:{x:p.pos.x+dx,z:p.pos.z+dz}};
+  }
+  if(b.exposed>0)return {text:'Strike now · +50% damage',tone:'safe',target};
+  if(actor.windup>0&&p.dist2(actor)<4**2)return {text:'Dodge the swipe!',tone:'danger',target};
+  const action=b.engaged?'Defeat him to open the gate':'Land a hit on the Sovereign';
+  return {text:action+' · '+Math.round(p.pos.distanceTo(target))+' m',tone:'gold',target};
+}
+
 /** One instruction at a time. Keep the exit visible even when surrounded. */
 export function hollowGuide(m:Match,revivePrompt:string): Guide {
   const z=m.zombies!, p=m.player;
   if(m.over) return {text:m.endReason};
   if(p.state==='down') return {text:'Wait for a rescue',tone:'danger'};
-  if(z.phase==='ready') return {text:'Clear five waves · Escape at dawn'};
+  if(z.phase==='ready') return {text:z.difficulty==='nightmare'?'Five waves · Final boss · Dawn Gate':'Clear five waves · Escape at dawn'};
   if(z.phase==='break') return {text:z.gifts.length?'Walk to a blessing':'Supplies restored · Squad regrouped'};
   if(z.phase==='escape') {
     const d=p.pos.distanceTo(z.exit);
@@ -32,6 +53,7 @@ export function hollowGuide(m:Match,revivePrompt:string): Guide {
       {text:'Stay inside · '+Math.floor(z.progress*100)+'%',tone:'gold'} :
       {text:'Reach the gate · '+Math.round(d)+' m',tone:'gold',target:z.exit};
   }
+  if(z.phase==='boss')return z.boss?bossGuide(z.boss,p):{text:'The Grave Sovereign rises',tone:'gold'};
   let nearest:Soldier|undefined, rank=Infinity, distance=Infinity;
   for(const s of m.teams[1-p.team]){
     if(!s.zombie||s.state!=='alive')continue;
@@ -74,12 +96,17 @@ function setText(el:HTMLElement, value:string) {
 
 export class ZombieHUD {
   private root=document.createElement('div');
+  private panel=document.createElement('div');
   private wave=document.createElement('b');
   private count=document.createElement('strong');
   private instruction=document.createElement('div');
   private direction=document.createElement('span');
   private hint=document.createElement('span');
   private meter=document.createElement('div');
+  private vitality=document.createElement('div');
+  private rage=document.createElement('span');
+  private spell=document.createElement('span');
+  private clock=document.createElement('span');
   private objective=document.createElement('div');
   private powers=document.createElement('div');
   private life=document.createElement('span');
@@ -91,20 +118,28 @@ export class ZombieHUD {
 
   constructor(m:Match) {
     this.root.id='hollowHud';
-    const main=document.createElement('div'),status=document.createElement('div'),effects=document.createElement('div');
+    const main=this.panel,status=document.createElement('div'),effects=document.createElement('div');
     main.className='hnPanel';
-    main.innerHTML=hollowMark;
+    main.innerHTML=hollowMark+graveMark;
     status.className='hnStatus';
-    status.append(this.wave,this.count);
+    this.rage.className='hnRage';
+    this.rage.textContent='Enraged';
+    status.append(this.wave,this.rage,this.count);
     this.instruction.className='hnGuide';
     this.direction.className='hnArrow';
-    this.instruction.append(this.direction,this.hint);
+    this.spell.className='hnSpell';
+    this.clock.className='hnClock';
+    this.instruction.append(this.spell,this.direction,this.hint,this.clock);
     this.meter.className='hnMeter';
     for(let i=0;i<m.zombies!.waves;i++)this.meter.append(document.createElement('i'));
+    this.vitality.className='hnVital';
+    this.vitality.setAttribute('role','meter');
+    this.vitality.setAttribute('aria-label','Grave Sovereign health');
+    this.vitality.setAttribute('aria-valuemin','0');
     this.objective.className='hnCharge';
     this.powers.className='hnPowers';
     this.powers.innerHTML=nightTrials.map(t=>`<span aria-label="${t.power}" title="${t.power} · ${t.effect}">${trialMark(t.kind)}</span>`).join('');
-    main.append(status,this.meter,this.instruction,this.objective);
+    main.append(status,this.meter,this.vitality,this.instruction,this.objective);
     effects.className='hnEffects';
     effects.append(this.powers,this.life,this.bonus,this.streak,this.frenzy);
     m.ev.on('nightSiphon',hp=>{
@@ -117,13 +152,40 @@ export class ZombieHUD {
     document.getElementById('hud')!.append(this.root,this.mobile);
   }
 
+  private bossBar(b?:SovereignFight){
+    if(!b&&!this.panel.classList.contains('hnBoss'))return;
+    this.root.classList.toggle('finale',!!b);
+    this.panel.classList.toggle('hnBoss',!!b);
+    this.rage.hidden=!b?.enraged;
+    const cast=b?.cast, exposed=b?.exposed??0;
+    const state=cast?.kind??(exposed>0?'exposed':'');
+    if(this.panel.dataset.cast!==state)this.panel.dataset.cast=state;
+    setText(this.spell,cast?spells[cast.kind]:exposed>0?'Exposed':'');
+    const time=cast?.remaining??exposed;
+    setText(this.clock,time>0?(Math.ceil(time*10)/10).toFixed(1)+' s':'');
+    if(!b)return;
+    const hp=Math.max(0,Math.ceil(b.actor.hp)), max=b.maxHp;
+    setText(this.wave,'Grave Sovereign');
+    setText(this.count,Math.ceil(100*hp/max)+'%');
+    if(this.vitality.getAttribute('aria-valuenow')!==String(hp)){
+      this.vitality.setAttribute('aria-valuemax',String(max));
+      this.vitality.setAttribute('aria-valuenow',String(hp));
+      this.vitality.style.setProperty('--fill',100*clamp(hp/max,0,1)+'%');
+    }
+    if(time>0)this.panel.style.setProperty('--time',100*clamp(time/(cast?.duration??3),0,1)+'%');
+  }
+
   draw(m:Match,yaw:number,revivePrompt:string) {
     const z=m.zombies!,p=m.player,guide=hollowGuide(m,revivePrompt);
-    const exit=z.phase==='escape';
-    const phase=exit?'Dawn Gate':z.phase==='break'?'Wave '+z.wave+' clear':
-      'Wave '+Math.max(1,z.wave)+' / '+z.waves;
-    setText(this.wave,phase);
-    setText(this.count,z.phase==='wave'?(z.left?z.left+' left':'Trial open'):(z.phase==='break'?'Next in ':z.phase==='ready'?'Starts in ':'')+seconds(z.timer));
+    const exit=z.phase==='escape', boss=z.phase==='boss'?z.boss:undefined;
+    this.bossBar(boss);
+    if(!boss){
+      const phase=exit?'Dawn Gate':z.phase==='boss'?'Final boss':z.phase==='break'?'Wave '+z.wave+' clear':
+        'Wave '+Math.max(1,z.wave)+' / '+z.waves;
+      setText(this.wave,phase);
+      setText(this.count,z.phase==='boss'?'Nightmare':z.phase==='wave'?(z.left?z.left+' left':'Trial open'):
+        (z.phase==='break'?'Next in ':z.phase==='ready'?'Starts in ':'')+seconds(z.timer));
+    }
     this.root.classList.toggle('escaping',exit);
     this.count.classList.toggle('urgent',exit&&z.timer<=10);
     for(let i=0;i<this.meter.children.length;i++){
@@ -165,6 +227,12 @@ export class ZombieHUD {
 
   markers(m:Match,fx:(x:number,y:number,z:number,label:string,color:string,edge:boolean)=>void) {
     const z=m.zombies!;
+    // At melee range the edge-clamped marker would cover the crown. The HUD
+    // arrow still tracks the Sovereign when he slips behind the player.
+    if(z.phase==='boss'&&z.boss&&m.player.dist2(z.boss.actor)>6**2){
+      const {actor,exposed}=z.boss;
+      fx(actor.pos.x,actor.pos.y+3.85,actor.pos.z,exposed>0?'Exposed':'Sovereign',exposed>0?'#9fffe2':'#ffb673',true);
+    }
     if(z.target){
       const {kind,pos,progress,radius}=z.target,r=relics[kind];
       if(kind==='thief'||m.player.pos.distanceTo(pos)>radius){
@@ -236,12 +304,16 @@ export function zombieBoard(m:Match,esc:(text:string)=>string,showTrials=true) {
 
 export function zombieReport(m:Match,camp:boolean,elapsed:string,esc:(text:string)=>string,h?:HollowNight) {
   const z=m.zombies!, win=m.winner===m.player.team;
+  const verdict=z.bossDefeated?
+    (win?'You defeated the Grave Sovereign. His crown is yours.':'The Grave Sovereign fell. '+esc(m.endReason)):
+    z.phase==='boss'&&z.boss?'The Grave Sovereign still reigns · '+Math.ceil(100*z.boss.actor.hp/z.boss.maxHp)+'% HP':
+    win?'The bell calls the living home. Your eyes still glow.':esc(m.endReason);
   const stat=(value:string|number,name:string)=>`<div><b>${value}</b><span>${name}</span></div>`;
   return `<div class="hnRecap">
     <div class="hnCrest">${hollowMark}</div>
     <div class="hnKicker">Hollow Night · ${esc(z.difficulty)}</div>
     <h1>${win?'Escaped':'Overrun'}</h1>
-    <p>${z.legendaryEarned?'The dead kneel. Their crown is yours.':win?'The bell calls the living home. Your eyes still glow.':esc(m.endReason)}</p>
+    <p>${verdict}</p>
     ${h?nightReward(h,'results',z.skinEarned,z.difficulty==='nightmare',z.legendaryEarned):''}
     ${z.powers?`<div class="hnLearned">${h?.saved?'Powers kept':'Powers this visit'} · ${nightTrials.slice(0,z.powers).map(t=>t.power).join(' · ')}</div>`:''}
     <div class="hnStats">

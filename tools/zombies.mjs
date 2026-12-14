@@ -6,7 +6,7 @@ import {mkdirSync} from 'node:fs';
 import {strict as assert} from 'node:assert';
 const mobile=process.argv.includes('--touch');
 const live=process.argv.includes('--live'),built=process.argv.includes('--built');
-const dir='node_modules/.dawnwoken-check/'+(live?'live-':built?'built-':'')+(mobile?'touch':'desktop');
+const dir='node_modules/.sovereign-check/'+(live?'live-':built?'built-':'')+(mobile?'touch':'desktop');
 mkdirSync(dir,{recursive:true});
 const address={port:5798+Number(mobile),host:'127.0.0.1'};
 const server=live?null:built?await preview({preview:address}):
@@ -63,6 +63,7 @@ try{
     const m=__game.match, n=m.zombies;
     for(let i=0;i<1400 && n.phase!=='escape';i++){
       m.update(.05);
+      if(n.phase==='boss')break;
       if(n.target && n.target.kind!=='thief')m.player.pos.copy(n.target.pos);
       for(const e of m.teams[1])if(e.state==='alive')m.damage(e,999,m.player);
       if(n.phase==='break')break;
@@ -106,8 +107,26 @@ try{
       await page.waitForSelector('#hollowHud .hnCharge:visible');
       await snap(i===3?'thief':'bell');
     }
-    assert.equal(await clear(),i===5?'escape':'break');
+    assert.equal(await clear(),i===5?'boss':'break');
   }
+  await page.waitForSelector('#hollowHud .hnBoss:visible');
+  assert.deepEqual(await page.evaluate(()=>[__game.match.zombies.boss.actor.name,__game.hollow.owns('graveking')]),['Grave Sovereign',false]);
+  for(const kind of ['cinder','crown','summon']){
+    await page.evaluate(kind=>{
+      const g=__game,m=g.match,b=m.zombies.boss,p=m.player;
+      for(let i=0;i<180&&b.cast?.kind!==kind&&!m.over;i++)m.update(.05);
+      if(b.cast?.kind!==kind)throw Error('Missing '+kind);
+      if(kind==='crown' && !b.enraged)m.damage(b.actor,b.actor.hp-b.maxHp*.47,p);
+      g.pc.yaw=p.yaw=Math.atan2(p.pos.x-b.actor.pos.x,p.pos.z-b.actor.pos.z);
+    },kind);
+    await page.waitForSelector('#hollowHud .hnBoss[data-cast='+kind+']');
+    await snap(kind);
+  }
+  await page.evaluate(()=>{const m=__game.match;m.damage(m.zombies.boss.actor,400,m.player)});
+  await page.waitForSelector('#hollowHud .hnBoss[data-cast=exposed]');
+  await snap('exposed');
+  await page.evaluate(()=>{const m=__game.match;m.damage(m.zombies.boss.actor,9000,m.player);m.update(.05)});
+  assert.deepEqual(await page.evaluate(()=>[__game.match.zombies.phase,__game.match.zombies.bossDefeated,__game.hollow.unlocked]),['escape',true,false]);
   await page.evaluate(()=>{const g=__game,p=g.match.player,e=g.match.zombies.exit;
     p.pos.copy(e);p.pos.z+=4;g.pc.yaw=p.yaw=0;});
   await page.waitForFunction(()=>__game.match.zombies.progress>.02);

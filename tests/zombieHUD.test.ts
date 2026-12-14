@@ -2,6 +2,8 @@ import { test, expect } from 'vitest';
 import { Vector3 } from 'three/webgpu';
 import type { Match } from '../src/sim/Match';
 import { Soldier } from '../src/sim/Soldier';
+import { SovereignFight, type SovereignCast } from '../src/sim/SovereignFight';
+import { HollowNight } from '../src/core/HollowNight';
 import { hollowGuide, zombieReport } from '../src/ui/ZombieHUD';
 
 function encounter(){
@@ -61,4 +63,75 @@ test('the debrief displays the party only, completed waves, retry and the correc
   expect(html).toContain('data-act="again"');
   expect(html).toContain('Warcamp');
   expect(zombieReport(match,false,'2:13',s=>s)).toContain('Main menu');
+});
+
+function finale(){
+  const run=encounter(), {match,z,brute}=run;
+  Object.assign(z,{phase:'boss',wave:5,cleared:5,difficulty:'nightmare'});
+  const boss=z.boss=new SovereignFight(match,brute,()=>[],()=>{});
+  const cast:SovereignCast={kind:'cinder',duration:2,remaining:1.25,sites:[new Vector3(0,0,-3)],
+    inner:0,radius:4,breakHP:0,breakMax:0};
+  boss.cast=cast;
+  return {...run,boss,cast,p:match.player};
+}
+
+test('Cinderfall warns about any overlapping site and clears on another floor',()=>{
+  const {p,cast,guide}=finale();
+  expect(guide().tone).toBe('danger');
+  p.pos.z=1;
+  expect(guide().tone).toBe('safe');
+  cast.sites.push(new Vector3(0,0,2));
+  expect(guide().tone).toBe('danger');
+  p.pos.y=4;
+  expect(guide().tone).toBe('safe');
+});
+
+test('Hollow Crown points at the nearer exit from the blast and reports both safe zones',()=>{
+  const {p,cast,guide}=finale();
+  cast.kind='crown';
+  cast.inner=4.5;
+  cast.radius=13;
+  const center=cast.sites[0];
+  p.pos.z=center.z+4;
+  expect(guide().tone).toBe('safe');
+  p.pos.z=center.z+4.5;
+  expect(guide().tone).toBe('danger');
+  expect(guide().target).toBe(center);
+  p.pos.z=center.z+12;
+  expect(guide().target!.z).toBeGreaterThan(p.pos.z);
+  p.pos.z=center.z+13;
+  expect(guide().tone).toBe('safe');
+});
+
+test('Grave Call tracks interrupt damage, then vulnerability and the gate',()=>{
+  const {guide,z,boss,cast}=finale();
+  cast.kind='summon';
+  cast.breakHP=175.7;
+  expect(guide().text).toContain('176');
+  expect(guide().target).toBe(boss.actor.pos);
+  boss.cast=undefined;
+  boss.exposed=2;
+  expect(guide().text).toContain('+50%');
+  z.phase='escape';
+  expect(guide().target).toBe(z.exit);
+  z.phase='boss';
+  z.boss=undefined;
+  expect(guide().text).toContain('Sovereign');
+});
+
+test('Nightmare results distinguish a lost fight, failed escape and earned crown',()=>{
+  const {match,z,boss}=finale();
+  const h=new HollowNight({getItem:()=>null,setItem:()=>{}});
+  const report=()=>zombieReport(match,true,'4:05',s=>s,h);
+  boss.actor.hp=boss.maxHp*.18;
+  match.winner=1;
+  expect(report()).toContain('18% HP');
+  expect(report()).toContain('Defeat him and escape on Nightmare');
+  z.bossDefeated=true;
+  z.phase='escape';
+  match.endReason='The Dawn Gate closed';
+  expect(report()).toContain('The Grave Sovereign fell. The Dawn Gate closed');
+  expect(report()).not.toContain('data-act="night-legend"');
+  match.winner=match.player.team;
+  expect(report()).toContain('You defeated the Grave Sovereign');
 });

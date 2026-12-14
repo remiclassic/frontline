@@ -719,6 +719,18 @@ export class Match {
       const s = enemies[i];
       if (s.state !== 'alive' || s.vehicle || s === shooter) continue;
       const y=s.bodyY;
+      // The Sovereign floats above the street at 1.5 times the normal
+      // scale. Match the skull and armour, leaving the eclipse intangible.
+      if(s===this.zombies?.boss?.actor){
+        const x=s.pos.x,z=s.pos.z;
+        const skull=raySphere(ox,oy,oz,dx,dy,dz,x,y+2.54,z,.38);
+        const armour=Math.min(raySphere(ox,oy,oz,dx,dy,dz,x,y+1.94,z,.5),
+          raySphere(ox,oy,oz,dx,dy,dz,x,y+1.26,z,.51),
+          raySphere(ox,oy,oz,dx,dy,dz,x,y+.58,z,.45));
+        const hit=Math.min(skull,armour);
+        if(hit<r.t){r.t=hit;r.type='soldier';r.soldier=s;r.head=skull<armour;r.vehicle=null;}
+        continue;
+      }
       const vx = s.pos.x - ox, vy = y + 0.9 - oy, vz = s.pos.z - oz;
       const proj = vx * dx + vy * dy + vz * dz;
       if (proj < -1 || proj > r.t + 1) continue;

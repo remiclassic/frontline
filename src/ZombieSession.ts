@@ -2,9 +2,11 @@ import * as T from 'three/webgpu';
 import type { Game } from './Game';
 import type { Match } from './sim/Match';
 import type { Soldier } from './sim/Soldier';
+import type { SovereignFight, SovereignCast } from './sim/SovereignFight';
 import { mulberry32 } from './core/math';
 import type { nightTrials } from './core/HollowNight';
 import { NightRelics } from './render/NightRelics';
+import { SovereignMagic } from './render/SovereignMagic';
 import { release } from './world/Geo';
 
 const cyan=0x7befff, amber=0xffb848;
@@ -110,6 +112,7 @@ export class ZombieSession {
   private readonly pulse=new T.Mesh(new T.TorusGeometry(1,.028,5,60),
     new T.MeshBasicMaterial({color:0xbfffea,transparent:true,depthWrite:false}));
   private pulseAt=-99;
+  private magic?:SovereignMagic;
 
   constructor(private g:Game,private m:Match) {
     const {audio,ui,access,effects}=g;
@@ -124,7 +127,7 @@ export class ZombieSession {
       ['A voice in the fog','Silence the Howlers before they rouse the pack'],
       ['The stolen bell','Hunt the crowned Brute with your squad'],
       ['Wake the bell','Stand in the ring for 6 seconds in total'],
-      ['The last toll','Clear the streets to open the Dawn Gate'],
+      ['The last toll',n.difficulty==='nightmare'?'Clear the streets to face the Grave Sovereign':'Clear the streets to open the Dawn Gate'],
     ];
     m.ev.on('nightWave',(wave:number)=>{
       audio.survivalSignal(wave===n.waves?'final':'wave');
@@ -145,9 +148,11 @@ export class ZombieSession {
       if(!g.hollow.saved)ui.note('Storage unavailable · Powers last for this visit');
     });
     m.ev.on('nightBreak',()=>audio.survivalSignal('clear'));
+    if(n.difficulty==='nightmare')this.bindSovereign();
     m.ev.on('nightEscape',()=>{
       audio.survivalSignal('extract');
-      ui.toast('The Dawn Gate is open','Stay in the gold ring for 4 seconds','f');
+      if(n.difficulty==='nightmare')ui.toast('The Sovereign has fallen','Escape through the Dawn Gate · Hold for 4 seconds','f');
+      else ui.toast('The Dawn Gate is open','Stay in the gold ring for 4 seconds','f');
     });
     m.ev.on('nightRise',(s:Soldier)=>{
       const p=s.pos;
@@ -161,9 +166,10 @@ export class ZombieSession {
     });
     m.ev.on('nightSwipe',(s:Soldier)=>{
       const {x,y,z}=s.pos;
-      const heavy=s.zombie==='brute', reach=heavy?1.45:.9;
+      const sovereign=n.phase==='boss'&&n.boss?.actor===s;
+      const heavy=s.zombie==='brute', reach=sovereign?2.1:heavy?1.45:.9;
       const dx=-Math.sin(s.yaw),dz=-Math.cos(s.yaw);
-      effects.accent('slash',x+dx*reach,y+1.2,z+dz*reach,heavy?1.36:.7,heavy?0xff8864:0xb3eda0,dx,0,dz);
+      effects.accent('slash',x+dx*reach,y+(sovereign?1.52:1.2),z+dz*reach,sovereign?2.05:heavy?1.36:.7,heavy?0xff8864:0xb3eda0,dx,0,dz);
       if (!heavy) return;
       audio.play('thud','sfx',1,.62,x,y,z,12,75);
       effects.debris(x+dx*1.3,y+.25,z+dz*1.3,0xdc8056,14);
@@ -203,12 +209,71 @@ export class ZombieSession {
     });
   }
 
+  private bindSovereign(){
+    const {g,m}=this,{audio,access,ui}=g;
+    const flare=(boss:SovereignFight,color:number,size:number)=>{
+      const {x,y,z}=boss.actor.pos;
+      g.actionEffects.reward(x,y+.75,z,color,size,g.settings.data.reducedMotion);
+    };
+    m.ev.on('sovereignRise',(b:SovereignFight)=>{
+      if(!this.magic){
+        this.magic=new SovereignMagic();
+        this.root.add(this.magic.root);
+      }
+      const p=b.actor.pos;
+      audio.play('bronze','sfx',.73,.35,p.x,p.y,p.z,42,120);
+      audio.zombieCall('scream',p);
+      access.caption('sovereign','A crown rises from the ground',p.x,p.z);
+      flare(b,0xff8832,2.7);
+      ui.toast('Grave Sovereign','Defeat him to open the Dawn Gate','e',1.75);
+    });
+    m.ev.on('sovereignCast',(c:SovereignCast)=>{
+      const {x,y,z}=m.zombies!.boss!.actor.pos;
+      // The spells use different intervals of the same bell as the trials.
+      const [a,b]=c.kind==='cinder'?[1.5,1]:c.kind==='crown'?[.5,.5]:[.67,1.33];
+      audio.play('bronze','sfx',.72,a,x,y,z,43,130);
+      audio.play('bronze','sfx',.6,b,x,y,z,43,130,.25);
+      access.caption('spell',c.kind==='cinder'?'Cinderfall · Leave the fire':
+        c.kind==='crown'?'Hollow Crown · Leave the red ring':'Grave Call · Interrupt the summons',x,z);
+    });
+    m.ev.on('sovereignImpact',(c:SovereignCast)=>{
+      this.magic?.impact(c,m.time);
+      const site=c.sites[0];
+      if(!site)return;
+      const {x,y,z}=site;
+      if(c.kind==='summon')audio.zombieCall('howler',site);
+      else audio.play('boom','sfx',.79,c.kind==='crown'?.68:1.24,x,y,z,28,120);
+    });
+    m.ev.on('sovereignBreak',(b:SovereignFight)=>{
+      const {x,y,z}=b.actor.pos;
+      audio.play('glass','sfx',.9,.69,x,y+1.7,z,36,104);
+      audio.play('bronze','ui',.46,1.5);
+      flare(b,0x87ffe0,1.85);
+      ui.note('Grave Call broken · Squad reloaded');
+    });
+    m.ev.on('sovereignRage',(b:SovereignFight)=>{
+      audio.zombieCall('scream',b.actor.pos);
+      flare(b,0xff284d,2.4);
+      ui.note('The Sovereign rages · Faster spells');
+    });
+    m.ev.on('sovereignFall',(b:SovereignFight)=>{
+      const {x,y,z}=b.actor.pos;
+      audio.play('thud','sfx',1,.45,x,y,z,34,112);
+      audio.play('glass','sfx',.8,.53,x,y+2,z,34,112);
+      flare(b,0xffda72,2.8);
+    });
+  }
+
   update() {
     const {g,m}=this,n=m.zombies!;
     const eye=g.gr.camera.position;
     this.moon.position.set(385,310,-1540).add(eye);
     this.moon.lookAt(eye);
     this.moon.material.opacity=.9*g.gr.look.night.value;
+    if(this.magic){
+      this.moon.material.color.setHex(n.phase==='boss'?(n.boss?.enraged?0xff6040:0xffae72):0xffffff);
+      this.magic.update(g.terrain,m.time,g.settings.data.reducedMotion,n.phase==='boss'?n.boss?.cast:undefined);
+    }
     this.relics.update(g.terrain,m.time,g.settings.data.reducedMotion,n.target);
     this.ward.show(g,m.time,n.gifts.find(a=>a.kind==='ward')?.pos);
     this.flare.show(g,m.time,n.gifts.find(a=>a.kind==='flare')?.pos);

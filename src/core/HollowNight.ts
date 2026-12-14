@@ -100,6 +100,7 @@ export class HollowNight {
     });
     m.ev.on('matchEnd',()=>{
       if(!m.over || m.winner!==m.player.team || n.phase!=='escape' || n.progress<1 ||
+        (n.difficulty==='nightmare' && !n.bossDefeated) ||
         n.cleared!==n.waves || n.completed!==nightTrials.length || m.player.state!=='alive')return;
       if(!this.escaped(n.difficulty)){
         n.skinEarned=!this.unlocked;

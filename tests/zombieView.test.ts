@@ -3,6 +3,8 @@ import { Box3, Group, Mesh, Scene, Vector3 } from 'three/webgpu';
 import { ActorBatch } from '../src/render/ActorBatch';
 import { ZombieView } from '../src/render/ZombieView';
 import { Soldier, type ZombieKind } from '../src/sim/Soldier';
+import type { SovereignFight, SovereignCast } from '../src/sim/SovereignFight';
+import { GraveAura } from '../src/render/creatures/GraveAura';
 
 function actor(kind:ZombieKind) {
   const s=new Soldier(7,'Hollow',1,'rifleman');
@@ -72,4 +74,62 @@ test('a pooled horde slot changes species in the same batch and signals howls vi
     expect(part('Skull').geometry).toBe(skull);
     expect(batch.shown).toBe(slots);
   } finally {batch.dispose();view.dispose();}
+});
+
+test('the Sovereign mounts once, telegraphs spells, then collapses and releases his effects',()=>{
+  const {s,view,point,part}=actor('brute');
+  const root=new Group(),scene=new Scene();
+  root.add(view.root);
+  scene.add(root);
+  const batch=new ActorBatch(scene,root);
+  const boss={actor:s,enraged:false,exposed:0} as SovereignFight;
+  try{
+    batch.adopt(root);
+    const original=batch.count;
+    const model=view.update(.016,0,0,false,boss)!;
+    expect(model.name).toBe('Grave Sovereign');
+    batch.adopt(model);
+    batch.sync();
+    expect(batch.shown).toBe(batch.count-original);
+    expect(batch.shown).toBeGreaterThan(10);
+    const eye=part('Sovereign skull').localToWorld(new Vector3(.079,.191,-.088));
+    expect(eye.y).toBeCloseTo(2.62,1);
+    const heart=part('Sovereign mantle').localToWorld(new Vector3(0,.316,-.24));
+    expect(heart.y).toBeCloseTo(1.95,1);
+    const aura=model.getObjectByName('Grave Sovereign · eclipse') as GraveAura;
+    const resting=point('Left wrist');
+    const cast=(kind:SovereignCast['kind'])=>{
+      boss.cast={kind,duration:2,remaining:.5} as SovereignCast;
+      expect(view.update(.45,.5,0,false,boss)).toBeUndefined();
+      return point('Left wrist');
+    };
+    const high=cast('cinder'),wide=cast('crown'),pull=cast('summon');
+    expect(high.y).toBeGreaterThan(resting.y+1);
+    expect(Math.abs(wide.x)).toBeGreaterThan(Math.abs(high.x)+.2);
+    expect(pull.distanceTo(wide)).toBeGreaterThan(.3);
+    boss.enraged=true;
+    view.update(.1,.6,0,false,boss,true);
+    expect(aura.motes.visible).toBe(false);
+    expect(aura.children.filter(c=>c.visible)).toHaveLength(2);
+    boss.cast=undefined;boss.exposed=2;
+    view.update(.3,.9,0,false,boss);
+    expect(part('Sovereign skull').rotation.x).toBeLessThan(-.3);
+    s.state='dead';s.deadT=.95;
+    view.update(.016,1.85,0,false,boss);
+    expect(point('Sovereign skull').y).toBeLessThan(.55);
+    expect(aura.visible).toBe(false);
+    s.deadT=4;
+    view.update(.016,5,0,false,boss);
+    batch.sync();
+    expect(batch.shown).toBe(0);
+    s.state='alive';s.spawnCount++;s.zombie='runner';
+    view.update(.016,6,0);
+    batch.sync();
+    expect(model.visible).toBe(false);
+    expect(batch.shown).toBe(original);
+    let released=false;
+    aura.halo.material.addEventListener('dispose',()=>{released=true;});
+    view.dispose();
+    expect(released).toBe(true);
+  }finally{batch.dispose();}
 });

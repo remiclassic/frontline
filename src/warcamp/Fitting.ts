@@ -106,7 +106,8 @@ export class Fitting {
     const name=skinNames[skin], legendary=skin==='graveking', suffix=legendary?'-graveking':'';
     const state=equipped?'Equipped':owned?'Unlocked':'Locked';
     const action=equipped?'Remove':h.equipped?'Swap':'Equip';
-    const hint=!owned?`Escape through the Dawn Gate in Zombie Survival on ${legendary?'Nightmare':'any difficulty'}.`:
+    const hint=!owned?(legendary?'Defeat Grave Sovereign on Nightmare and escape through the Dawn Gate.':
+      'Escape through the Dawn Gate in Zombie Survival on any difficulty.'):
       legendary?'A burning halo and drifting embers surround every class. Your outfit stays underneath.':
       'Wear this skin over your outfit on every class. Remove it to reveal your gear.';
     return `<div class="wc-undead" data-skin="${skin}" data-preview="${preview}" role="group" aria-label="${name} undead skin">

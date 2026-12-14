@@ -56,6 +56,44 @@
   background:linear-gradient(90deg,var(--ink) var(--fill),#a2bbaf36 var(--fill));
 }
 #hollowHud .hnCharge.boss { --ink:#ff8a75 }
+/* The royal crest and segmented life bar replace the wave meter until the gate opens. */
+#hollowHud .hnPanel:not(.hnBoss) :is(.hnMask,.hnVital,.hnRage),
+#hollowHud .hnBoss :is(.hollowMark,.hnMeter),
+#hollowHud :is(.hnClock,.hnSpell):empty { display:none }
+#hollowHud.finale { width:min(452px,54vw); --glow:#ffcf87 }
+#hollowHud .hnBoss {
+  --spell:#ffb973;
+  position:relative; grid-template-columns:62px minmax(0,1fr); padding:9px 17px 11px 11px; gap:6px 13px;
+  background:radial-gradient(ellipse at 5% 30%,#a83e2254,transparent 57%),linear-gradient(120deg,#310f1cf7,#100f1afa);
+  border-color:#d8a466; box-shadow:inset 0 1px #ffe7af42,inset 0 -3px #120b15,0 4px 13px #0008;
+}
+#hollowHud .hnBoss .hnMask { width:100%; grid-row:span 3; filter:drop-shadow(0 0 5px #ff5f2869) }
+#hollowHud .hnBoss .hnStatus { gap:9px; color:#ffe6ad }
+#hollowHud .hnBoss .hnStatus b { color:inherit; margin-right:auto }
+#hollowHud .hnRage {
+  color:#ffad8c; background:#831d2e80; border:1px solid #ec624970; border-radius:3px;
+  padding:1px 4px; letter-spacing:.1em; text-transform:uppercase; font-size:10px; font-weight:800;
+}
+#hollowHud .hnVital {
+  height:10px; border-radius:2px; position:relative; border:1px solid #d89e6f7d;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#210817ae calc(10% - 1px) 10%),
+    linear-gradient(180deg,#ffebb655,transparent 40%,#46112c44),
+    linear-gradient(90deg,#bc263b,#ff7652) left / var(--fill) 100% no-repeat,#110a14;
+}
+#hollowHud .hnVital::after {
+  content:''; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) rotate(45deg);
+  width:7px; height:7px; border:1px solid #ffdf9e; background:#732039;
+}
+#hollowHud .hnBoss[data-cast=summon] { --spell:#e2b1ff }
+#hollowHud .hnBoss[data-cast=exposed] { --spell:#96ffd8 }
+#hollowHud .hnBoss[data-cast=crown] { --spell:#ff9887 }
+#hollowHud .hnBoss:not([data-cast=""])::after {
+  content:''; position:absolute; bottom:1px; inset-inline:12px; height:3px; border-radius:1px;
+  background:linear-gradient(90deg,var(--spell) var(--time),transparent var(--time));
+}
+#hollowHud .hnBoss .hnGuide[data-tone=safe] { color:#96ffd8 }
+#hollowHud .hnSpell { color:var(--spell); font-weight:800; border-right:1px solid #fff4db52; padding-right:7px }
+#hollowHud .hnClock { margin-left:auto; color:#fff4d9; font-weight:800; white-space:nowrap }
 #hollowHud .hnEffects { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; margin-top:4px }
 #hollowHud .hnEffects span {
   font-size:12px; padding:3px 7px; background:#071118ec; color:#ffcf76;
@@ -79,6 +117,8 @@
   #hollowHud .hnStatus b { font-size:16px }
   #hollowHud .hnStatus strong { font-size:14px }
   #hollowHud .hnGuide { font-size:12px }
+  #hollowHud.finale { width:min(384px,59vw) }
+  #hollowHud .hnBoss { grid-template-columns:42px minmax(0,1fr); padding-bottom:8px }
 }
 .touch #hollowHud {
   top:var(--t); width:min(330px,calc(100vw - var(--map) - 11vw - 220px - var(--l) - var(--r)));
@@ -90,8 +130,21 @@
 .touch #hollowHud .hnEffects span { padding:2px 4px }
 .touch #hollowHud .hnMeter { margin:3px 0 }
 .touch #hollowHud .hnMeter i { height:2px }
+.touch #hollowHud .hnBoss { padding-bottom:7px }
+.touch #hollowHud .hnBoss .hnMask { display:none }
+.touch #hollowHud .hnBoss .hnVital { margin:4px 0; height:7px }
+.touch #hollowHud .hnVital::after { width:5px; height:5px }
+.touch #hollowHud .hnRage { font-size:9px; padding:0 3px }
+.touch #hollowHud .hnBoss .hnStatus { gap:4px }
+.touch #hollowHud .hnBoss .hnGuide { gap:4px }
+.touch #hollowHud .hnSpell { padding-right:4px }
+.touch #hollowHud .hnBoss .hnArrow { width:10px; height:11px }
 .touch #ui.hollow #hud #note { top:64%; width:max-content; max-width:42vw; font-size:10px; padding:4px 7px }
 .touch #ui.hollow #hud #toast { width:52vw; white-space:normal }
+/* Keep the close-range tag and rescue prompts beside the boss on phones. */
+.touch #ui.hollow #hud:has(#hollowHud.finale) #prompt {
+  left:24%; top:30%; max-width:22vw; font-size:11px; line-height:1.18;
+}
 .touch #hollowCrew {
   display:flex; gap:3px; top:calc(var(--t) + 48px);
   left:calc(var(--l) + var(--map) + 5px); width:clamp(68px,11vw,108px);
@@ -105,6 +158,12 @@
   .touch #hollowHud { left:calc(var(--l) + var(--map) + 84px); transform:none; width:calc(100vw - var(--map) - var(--l) - var(--r) - 288px) }
   .touch #hollowHud .hnStatus b,.touch #hollowHud .hnStatus strong { font-size:11px }
   .touch #hollowHud .hnEffects { gap:2px; flex-wrap:wrap }
+}
+@media (max-width:620px) {
+  .touch #hollowHud .hnBoss { padding-inline:4px }
+  .touch #hollowHud .hnBoss .hnRage { letter-spacing:0; font-size:8px; padding-inline:2px }
+  .touch #hollowHud .hnBoss .hnGuide { font-size:10px; gap:2px }
+  .touch #hollowHud .hnBoss .hnSpell { white-space:nowrap; padding-right:2px }
 }
 
 /* One four-person roster serves both Tab and the end of the run. */

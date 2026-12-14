@@ -44,7 +44,13 @@ Select **Zombie Survival** beside Quick Play at the Grand War Table or open [Hol
 | 3 | Hunt the crowned Bell Thief with your squad. At half health he sends the pack into a frenzy. | **Death Knell** stuns enemies within 12 m of a fallen Brute or Howler for two seconds. |
 | 4 | Spend six seconds inside the bell ring. You can dodge out and return without losing progress. | **Second Heart** turns one fatal hit per run into a recovery to 50 HP and a stun around you. |
 
-**Earn the legendary Grave Sovereign** by escaping on Nightmare. A first win on Nightmare earns both skins. Previous Nightmare escapes in your save already count. The Sovereign wears a horned crown and a burning halo that flares with each takedown. Embers trail behind you, and the bracers glow in first person. Reduced motion keeps the halo and bracers steady.
+**Earn the legendary Grave Sovereign** by defeating him after wave five on Nightmare, then escaping through the Dawn Gate. Hit him yourself and your squad can help finish the fight. A first win on Nightmare earns both skins. Previous Nightmare escapes in your save already count.
+
+- **Cinderfall** marks the ground beneath the squad. Leave the orange circles before they erupt.
+- **Hollow Crown** burns a wide ring. Rush inside the mint circle or retreat past the outer edge.
+- **Grave Call** raises guards through violet portals. Damage the Sovereign during the chant to interrupt it, reload your squad and deal 50% extra damage for three seconds.
+
+At half health he casts more often, marks more survivors and calls more guards. His skin includes a horned crown, a burning halo that flares on takedowns, drifting embers and glowing bracers. Reduced motion keeps the halo and bracers steady.
 
 Equip your reward on the victory screen or switch skins in Zombie Survival or at **Customize → Tailor** in Warcamp. You can preview both skins at the Tailor before unlocking them. Each covers your own character on all eight classes. Removing it reveals your previous outfit. The powers only work in Hollow Night and are independent of the skin.
 

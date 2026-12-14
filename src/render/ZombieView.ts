@@ -1,9 +1,11 @@
 import * as T from 'three/webgpu';
 import { clamp, damp, lerp, smoothstep, TAU } from '../core/math';
 import type { Soldier, ZombieKind } from '../sim/Soldier';
+import type { SovereignFight } from '../sim/SovereignFight';
 import { infected } from '../sim/ZombieSurvival';
 import { sharedMat } from '../world/Geo';
 import { hollowForm } from './creatures/Hollow';
+import { SovereignView } from './SovereignView';
 
 function joint(parent:T.Object3D,name:string,geometry:T.BufferGeometry) {
   const part=new T.Mesh(geometry,sharedMat);
@@ -28,6 +30,7 @@ export class ZombieView {
   private stride=0;
   private phase=0;
   private daze=0;
+  private sovereign?:SovereignView;
 
   constructor(readonly s:Soldier) {
     const model=hollowForm(this.kind=s.zombie!);
@@ -78,10 +81,27 @@ export class ZombieView {
     }
   }
 
-  update(dt:number,time:number,frenzy:number,stunned=false) {
+  /** Return a newly mounted figure once so the actor batch can adopt it. */
+  update(dt:number,time:number,frenzy:number,stunned=false,boss?:SovereignFight,reduced=false) {
     const s=this.s, dead=s.state!=='alive';
     this.root.visible=!!s.zombie && s.spawnCount>0 && (!dead||s.deadT<3.2);
     if(!this.root.visible)return;
+    if(boss?.actor===s){
+      const added=!this.sovereign;
+      if(!this.sovereign){
+        this.sovereign=new SovereignView();
+        this.root.add(this.sovereign);
+      }
+      this.hips.visible=false;
+      this.sovereign.visible=true;
+      this.root.position.copy(s.pos);
+      this.root.position.y=s.bodyY;
+      this.root.rotation.y=s.yaw;
+      this.sovereign.pose(s,dt,time,boss,reduced);
+      return added?this.sovereign:undefined;
+    }
+    this.hips.visible=true;
+    if(this.sovereign)this.sovereign.visible=false;
     if(this.kind!==s.zombie)this.fit(s.zombie!);
     const brute=this.kind==='brute', run=this.kind==='runner';
     this.root.position.copy(s.pos);
@@ -150,5 +170,8 @@ export class ZombieView {
     }
   }
 
-  dispose(){this.eyes.material.dispose();}
+  dispose(){
+    this.eyes.material.dispose();
+    this.sovereign?.dispose();
+  }
 }
