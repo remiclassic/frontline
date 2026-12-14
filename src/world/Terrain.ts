@@ -41,9 +41,14 @@ class StreamingChunk extends THREE.LOD {
     this.detail.matrixAutoUpdate=false;
     this.detail.visible=false;
     this.addLevel(this.detail,0);
-    this.addLevel(coarse,distance);
+    // Allow a short return journey before swapping back to the near mesh.
+    // Camera bob near a threshold otherwise changes the whole tile every step.
+    this.addLevel(coarse,distance,.05);
   }
   override update(camera:THREE.PerspectiveCamera|THREE.OrthographicCamera) {
+    // The sun's orthographic shadow pass also traverses every LOD. Its
+    // 200 m offset can evict meshes still queued for the player's frame.
+    if (camera instanceof THREE.OrthographicCamera) return;
     super.update(camera);
     if (this.detail.visible && !this.loaded) {
       this.detail.geometry.dispose();
@@ -317,18 +322,21 @@ export class Terrain {
     {
       const i0 = ci * CHUNK_CELLS, j0 = cj * CHUNK_CELLS;
       const i1 = Math.min(cells, i0 + CHUNK_CELLS), j1 = Math.min(cells, j0 + CHUNK_CELLS);
-      // half detail: every other vertex, plus a 4 m skirt round the edge so the seam with a full-detail neighbour never opens
-      const skirt = st > 1 ? ((i1 - i0) / st + (j1 - j0) / st) * 2 * 2 : 0;
-      const tris = ((i1 - i0) * (j1 - j0) * 2) / (st * st) + skirt;
+      // Keep every perimeter sample even on the 10 m grid. A wall below the
+      // coarse edge leaves a hole wherever the finer side rises above it.
+      const edgeSegments = 2 * (i1 - i0 + j1 - j0) / st;
+      const tris = ((i1 - i0) * (j1 - j0) * 2) / (st * st) + edgeSegments * (st - 1);
       const pos = new Float32Array(tris * 9), nor = new Float32Array(tris * 9), colr = new Float32Array(tris * 9);
       const tracks = new Int8Array(tris * 12);
       let p = 0;
+      // Near tiles are assembled mid-frame as the camera moves. Reuse these
+      // scratch arrays instead of allocating four arrays per triangle.
+      const ids = [0,0,0], vx = [0,0,0], vy = [0,0,0], vz = [0,0,0];
       const tri = (ia: number, ib: number, ic: number, seed: number) => {
-        const ids = [ia, ib, ic];
-        const vx: number[] = [], vy: number[] = [], vz: number[] = [];
+        ids[0]=ia; ids[1]=ib; ids[2]=ic;
         for (let q = 0; q < 3; q++) {
           const id = ids[q];
-          vx.push(-this.half + (id % this.N) * G); vz.push(-this.half + Math.floor(id / this.N) * G); vy.push(h[id]);
+          vx[q]=-this.half + (id % this.N) * G; vz[q]=-this.half + Math.floor(id / this.N) * G; vy[q]=h[id];
         }
         a.set(vx[1] - vx[0], vy[1] - vy[0], vz[1] - vz[0]);
         b.set(vx[2] - vx[0], vy[2] - vy[0], vz[2] - vz[0]);
@@ -350,22 +358,24 @@ export class Terrain {
         }
       };
       const N = this.N, dj = N * st;
+      // Split only the outer triangle of each edge cell. Where two edges
+      // meet, join the two runs of perimeter samples one pair at a time.
+      const border = (k:number, sign:number, alongZ:boolean, alongX:boolean, seed:number) => {
+        const z=sign*N, x=sign;
+        for (let d=1; d<=st; d++) {
+          if (alongZ && alongX) {
+            tri(k+(d-1)*z,k+d*z,k+d*x,seed);
+            if (d>1) tri(k+(d-1)*z,k+d*x,k+(d-1)*x,seed);
+          } else if (alongZ) tri(k+(d-1)*z,k+d*z,k+st*x,seed);
+          else tri(k+(d-1)*x,k+st*z,k+d*x,seed);
+        }
+      };
       for (let j = j0; j < j1; j += st) for (let i = i0; i < i1; i += st) {
         const k = j * N + i;
-        tri(k, k + dj, k + st, 1);
-        tri(k + st, k + dj, k + dj + st, 2);
-      }
-      if (st > 1) {
-        // The coarsest mountain mesh needs a deeper skirt at mixed LOD seams.
-        const depth=this.half>700 ? 20 : 4;
-        const wall = (ka: number, kb: number) => {
-          const ax = -this.half + (ka % N) * G, az = -this.half + Math.floor(ka / N) * G, bx = -this.half + (kb % N) * G, bz = -this.half + Math.floor(kb / N) * G;
-          const ay = h[ka], by = h[kb];
-          const quad = [[ax, ay, az, ka], [bx, by, bz, kb], [ax, ay - depth, az, ka], [bx, by, bz, kb], [bx, by - depth, bz, kb], [ax, ay - depth, az, ka]];
-          for (const [x, y, z, id] of quad) { pos[p] = x; pos[p + 1] = y; pos[p + 2] = z; nor[p] = 0; nor[p + 1] = 1; nor[p + 2] = 0; colr[p] = c[id * 3]; colr[p + 1] = c[id * 3 + 1]; colr[p + 2] = c[id * 3 + 2]; p += 3; }
-        };
-        for (let i = i0; i < i1; i += st) { wall(j0 * N + i, j0 * N + i + st); wall(j1 * N + i + st, j1 * N + i); }
-        for (let j = j0; j < j1; j += st) { wall((j + st) * N + i0, j * N + i0); wall(j * N + i1, (j + st) * N + i1); }
+        if (st>1 && (i===i0 || j===j0)) border(k,1,i===i0,j===j0,1);
+        else tri(k, k + dj, k + st, 1);
+        if (st>1 && (i+st===i1 || j+st===j1)) border(k+dj+st,-1,i+st===i1,j+st===j1,2);
+        else tri(k + st, k + dj, k + dj + st, 2);
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));

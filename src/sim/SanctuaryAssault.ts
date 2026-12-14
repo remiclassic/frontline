@@ -25,6 +25,7 @@ export class SanctuaryAssault {
   }
 
   get complete() { return this.elapsed >= this.hold; }
+  get holdProgress() { return Math.min(1,this.elapsed/this.hold); }
 
   capture(o: Objective) {
     const m = this.m;
@@ -79,7 +80,10 @@ export class SanctuaryAssault {
 
   status(o: Objective) {
     if (this.holding) return (this.inside(o) ? 'Hold G' : 'Enter G') + ' · ' + Math.ceil(this.hold-this.elapsed) + 's left';
-    if (o.idx === 0) return this.inside(o) ? 'Hold A · Wake the Colossus' : 'Enter the ring at A';
+    if (o.idx === 0) {
+      if (!this.inside(o)) return 'Enter the ring at A';
+      return this.m.colossus!.units[0].active ? 'Hold A · Secure the encampment' : 'Hold A · Wake the Colossus';
+    }
     if (this.m.colossus!.ready(0, o.idx)) {
       const left = this.wardCountdown;
       if (left)

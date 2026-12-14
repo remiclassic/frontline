@@ -94,7 +94,9 @@ export class ColossusPlatforms {
     if(r.surface==='palm') {
       this.clampPalm(r);
     } else {
-      const side=Math.abs(r.z+6)<1.35?5.8:6.3;
+      // Bevel the walkable edge around each forward console. A hard switch
+      // would shove the rider (and chase camera) half a metre in one tick.
+      const side=5.8+.5*smoothstep(1.15,2.25,Math.abs(r.z+6));
       r.x=clamp(r.x,-side,side);
       r.z=clamp(r.z,-15.2,15.2);
     }
@@ -205,7 +207,10 @@ export class ColossusPlatforms {
   disembark(s:Soldier,point:Vector3) {
     const r=this.riders.get(s);
     if(!r) return false;
-    const ground=r.surface==='ladder' ? landing(this.m,point.x,point.z,s,4,point.y) :
+    // Step straight off the bottom rung if the rider's own footing is safe.
+    // The ladder centre is 60 cm inside the rider, behind the brass rails.
+    const ground=r.surface==='ladder' ? landing(this.m,s.pos.x,s.pos.z,s,0,point.y) ??
+      landing(this.m,point.x,point.z,s,4,point.y) :
       landing(this.m,s.pos.x,s.pos.z,s,6,point.y) ?? landing(this.m,point.x,point.z,s,32,point.y);
     if(!ground) return false;
     // A player jumping during release keeps their vertical motion. The

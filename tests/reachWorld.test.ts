@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { LOD, Mesh, PerspectiveCamera, Scene } from 'three/webgpu';
+import { DirectionalLight, LOD, Mesh, PerspectiveCamera, Scene } from 'three/webgpu';
 import { layersFor, previewLayout } from '../src/world/Layers';
 import { pathLength, world } from './harness';
 
@@ -59,6 +59,15 @@ test('the extending plates support infantry, rubble changes routes and reset res
   works.progress('bridge',.2);
   expect(col.groundTop(-222,0,32)).toBeCloseTo(32.2);
   expect(col.groundTop(-205,0,32)).toBeLessThan(0);
+  // Neither the rail nor the lip of a moving plate should be a ghost.
+  works.progress('bridge',.505);
+  for (const side of [-1,1]) {
+    expect(col.groundTop(-205+side*14.9,0,32)).toBeCloseTo(32.2);
+    for (const z of [-6.7,6.7]) {
+      expect(col.resolveCircle({x:-205+side*17,z},.44,32.2,1.76)).toBe(true);
+      expect(col.resolveCircle({x:-205+side*10,z},.44,32.2,1.76)).toBe(false);
+    }
+  }
   for(const [key,x,z,y] of [['bridge',-205,0,32],['city',0,24,32],['gate',380,0,59]] as const) {
     expect(nav.isBlocked(x,z)).toBe(true);
     if(key!=='bridge')expect(col.resolveCircle({x,z},.44,y,1.76)).toBe(true);
@@ -89,12 +98,14 @@ test('the extending plates support infantry, rubble changes routes and reset res
     expect(works.isOpen('city')).toBe(false);
     expect(works.isOpen('gate')).toBe(false);
     expect(col.groundTop(-205,0,32)).toBeLessThan(0);
+    expect(col.resolveCircle({x:-222,z:6.7},.44,32.2,1.76)).toBe(false);
   }
 });
 
-test('the 2 km map streams near terrain, evicts distant detail and can restore it',()=>{
+test('the 2 km map streams near terrain, evicts distant detail and can restore it',({onTestFinished})=>{
   const {terrain}=world('titans-reach'), scene=new Scene(), eye=new PerspectiveCamera();
   terrain.buildMeshes(scene);
+  onTestFinished(()=>{ terrain.dispose(scene); terrain.setDetailScale(1); });
   const tile=terrain.meshes.find(t=>t.position.length()<150) as LOD;
   const fine=tile.levels[0].object as Mesh;
   expect(fine.geometry.getAttribute('position')).toBeUndefined();
@@ -102,10 +113,60 @@ test('the 2 km map streams near terrain, evicts distant detail and can restore i
   eye.updateMatrixWorld(true);tile.update(eye);
   const n=fine.geometry.getAttribute('position').count;
   expect(n).toBeGreaterThan(5000);
+  // The sun is 200 m from the player. Its depth pass traverses the same
+  // LODs and must not release the buffer queued for the main pass.
+  const shadow=new DirectionalLight().shadow.camera, nearGeometry=fine.geometry;
+  eye.position.x+=210;eye.updateMatrixWorld(true);tile.update(eye);
+  shadow.position.copy(eye.position);shadow.position.x+=200;
+  shadow.updateMatrixWorld(true);tile.update(shadow);
+  expect(fine.visible).toBe(true);
+  expect(fine.geometry).toBe(nearGeometry);
+  // A small camera bob at the transition must not toggle the entire tile.
+  const boundary=tile.position.x+tile.levels[1].distance;
+  eye.position.x=boundary+1;eye.updateMatrixWorld(true);tile.update(eye);
+  expect(fine.visible).toBe(false);
+  eye.position.x=boundary-1;eye.updateMatrixWorld(true);tile.update(eye);
+  expect(fine.visible).toBe(false);
+  eye.position.x=boundary-20;eye.updateMatrixWorld(true);tile.update(eye);
+  expect(fine.visible).toBe(true);
   eye.position.x+=650;eye.updateMatrixWorld(true);tile.update(eye);
+  expect(fine.geometry.getAttribute('position')).toBeUndefined();
+  shadow.position.copy(tile.position);shadow.updateMatrixWorld(true);tile.update(shadow);
   expect(fine.geometry.getAttribute('position')).toBeUndefined();
   terrain.setDetailScale(Infinity);
   tile.update(eye);
   expect(fine.geometry.getAttribute('position').count).toBe(n);
-  terrain.dispose(scene);
+});
+
+test('all detail levels meet at the exact cliff edge above the Divide',({onTestFinished})=>{
+  const {terrain}=world('titans-reach'), scene=new Scene(), eye=new PerspectiveCamera();
+  terrain.buildMeshes(scene);
+  onTestFinished(()=>terrain.dispose(scene));
+  // The waterfall and the saddle span the 2.5, 5 and 10 m terrain grids.
+  // At (-167.5, -100) the old coarse edge missed the rock face by 6 m.
+  const tiles=terrain.meshes.filter(t=>t.position.x===-150 && t.position.z>=-250 && t.position.z<0) as LOD[];
+  expect(tiles).toHaveLength(3);
+  for (const tile of tiles) {
+    eye.position.copy(tile.position); eye.updateMatrixWorld(true); tile.update(eye);
+    for (const {object} of tile.levels) {
+      const pos=(object as Mesh).geometry.getAttribute('position');
+      const border=new Set<string>();
+      let area=0, minArea=Infinity;
+      for(let i=0;i<pos.count;i+=3) {
+        const dx=(n:number)=>pos.getX(i+n)-pos.getX(i), dz=(n:number)=>pos.getZ(i+n)-pos.getZ(i);
+        const face=(dz(1)*dx(2)-dx(1)*dz(2))/2;
+        minArea=Math.min(minArea,face);
+        area+=face;
+        for(let j=i;j<i+3;j++) {
+          const x=pos.getX(j), z=pos.getZ(j);
+          if (Math.abs(x-tile.position.x)!==50 && Math.abs(z-tile.position.z)!==50) continue;
+          expect(pos.getY(j)).toBe(terrain.heightAt(x,z));
+          border.add(`${x},${z}`);
+        }
+      }
+      expect(minArea).toBeGreaterThan(0);
+      expect(area).toBe(100*100);
+      expect(border.size).toBe(400/terrain.step);
+    }
+  }
 });

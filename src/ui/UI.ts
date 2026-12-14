@@ -1589,20 +1589,29 @@ export class UI {
       else if (sx < -50 || sx > W + 50 || sy < -50 || sy > H + 50) return null;
       return [sx, sy];
     };
+    const nextIron=m.colossus ? ironTarget(m,p.team) : -1;
+    const assault=m.colossus?.assault;
     for (let i = 0; i < this.objMarks.length; i++) {
       const o = m.objectives[i], el = this.objMarks[i];
-      if (!m.known(o, p.team) || m.colossus && i!==ironTarget(m,p.team)) { el.style.display = 'none'; continue; } else if (el.style.display === 'none') el.style.display = '';
+      if (!m.known(o, p.team) || m.colossus && i!==nextIron) { el.style.display = 'none'; continue; } else if (el.style.display === 'none') el.style.display = '';
       const s = proj(o.def.x, m.terrain.heightAt(o.def.x, o.def.z) + 11, o.def.z, true)!;
       const d = Math.hypot(o.def.x - p.pos.x, o.def.z - p.pos.z);
-      if (mobile && (d < o.def.r || (Math.abs(s[0]-W/2)<34 && Math.abs(s[1]-H/2)<31))) {
+      if (assault && d < o.def.r || mobile && (d < o.def.r || (Math.abs(s[0]-W/2)<34 && Math.abs(s[1]-H/2)<31))) {
         el.style.opacity = '0';
         continue;
       }
       const col = o.owner < 0 ? COL.neutral : o.owner === p.team ? COL.friend : COL.enemy;
-      el.style.transform = `translate(${s[0] - 14}px,${s[1] - 14}px)`;
-      el.style.color = col;
+      // Keep the active diamond clear of the reticle. The distance is to
+      // the playable boundary, so it reaches zero on the step into the ring.
+      if(assault && !mobile) {
+        const clearance=Math.max(0,1-Math.abs(s[0]-W/2)/86);
+        const lift=Math.max(0,1-Math.abs(s[1]-H/2)/120);
+        s[1]-=clearance*lift*72;
+      }
+      el.style.transform = assault ? `translate(${s[0]}px,${s[1]-14}px) translateX(-50%)` : `translate(${s[0] - 14}px,${s[1] - 14}px)`;
+      el.style.color = assault && o.owner!==p.team ? '#ffda83' : col;
       el.style.opacity = d < o.def.r ? '0.25' : '0.9';
-      setText(el.children[1] as HTMLElement, Math.round(d) + 'm');
+      setText(el.children[1] as HTMLElement, assault ? Math.max(1,Math.ceil(d-o.def.r))+' m' : Math.round(d) + 'm');
       if (m.scenario) { const tg = m.scenario.tag(o.def.id, p.team); setText(el.children[2] as HTMLElement, tg); setClass(el.children[2] as HTMLElement, 'tg' + (tg ? ' on' : '') + (tg === 'DEFEND' ? ' def' : '')); }
     }
     for (const [s, el] of this.solMarks) {
@@ -1672,7 +1681,7 @@ export class UI {
     this.frontierHUD?.markers(m,fx);
     this.zombieHUD?.markers(m,fx);
     for(const u of m.colossus?.units??[]){
-      if(u.team!==p.team||m.colossus!.riding(p))continue;
+      if(u.team!==p.team||m.colossus!.riding(p)||assault&&!u.active)continue;
       const loc=u.trip?.from??u.ladder;
       if(Math.hypot(loc.x-p.pos.x,loc.z-p.pos.z)<70)
         fx(loc.x,loc.y+2,loc.z,loc===u.ladder?'LADDER':'PICKUP',COL.amber);
@@ -1745,16 +1754,18 @@ export class UI {
     setText($('timer'), tr ? 'TRAINING' : Number.isFinite(m.duration) ? fmtTime(m.duration - m.time) : fmtTime(m.time));
     let zone = -1;
     const escortTarget=m.colossus ? ironTarget(m,pt) : -1;
+    const assault=m.colossus?.assault;
     for (let i = 0; i < m.objectives.length; i++) {
       const o = m.objectives[i], el = this.objChips[i];
       const known = m.known(o, pt);
-      if (el.firstChild && el.firstChild.nodeType === 3) el.firstChild.textContent = known ? o.def.id : '?';
+      const letter=known ? o.def.id : '?';
+      if (el.firstChild?.nodeType === 3 && el.firstChild.textContent!==letter) el.firstChild.textContent = letter;
       setClass(el, 'obj' + (!known ? ' u' : o.owner === pt ? ' f' : o.owner >= 0 ? ' e' : '') + (o.contested && known ? ' c' : '') + (i===escortTarget?' ironActive':''));
       const bar = el.children[0] as HTMLElement;
       const mine = pt === 0 ? -o.control : o.control;
       bar.style.width = (known?Math.abs(o.control):o.search?.[pt]??0) * 100 + '%';
       bar.style.background = mine > 0 ? COL.friend : COL.enemy;
-      if (known && p.state === 'alive' && Math.hypot(p.pos.x - o.def.x, p.pos.z - o.def.z) < o.def.r) zone = i;
+      if ((!assault || i===escortTarget) && known && p.state === 'alive' && Math.hypot(p.pos.x - o.def.x, p.pos.z - o.def.z) < o.def.r) zone = i;
     }
     const cap = $('capture');
     cap.classList.toggle('hidden', zone < 0);
@@ -1764,15 +1775,18 @@ export class UI {
       const label = o.contested ? 'CONTESTED' : o.owner === pt && mine >= 0.999 ? 'SECURED' : o.n[pt] > o.n[1 - pt] ? (o.owner === 1 - pt || mine < 0 ? 'NEUTRALISING' : 'CAPTURING') : o.n[pt] < o.n[1 - pt] ? 'LOSING' : 'HOLDING';
       const gated=m.colossus && o.owner!==pt && !m.mode.canCapture(m,o,pt);
       const status=gated ? zone===escortTarget?'AWAITING ESCORT':'SECTOR LOCKED' : label;
-      const assault=m.colossus?.assault;
+      const waking=assault && zone===0 && !m.colossus!.units[0].active;
       // The capture bar temporarily replaces the objective line, including on touch.
-      setText($('capLabel'), assault && (assault.holding || zone===escortTarget && !gated && assault.wardCountdown)
+      setText($('capLabel'), waking ? 'HOLD A · WAKING THE COLOSSUS' : assault && (assault.holding || zone===escortTarget && !gated && assault.wardCountdown)
         ? m.mode.status(m,pt).toUpperCase()
         : o.crown?.broken?'BEACON SHATTERED':`${status} · ${o.def.id} ${o.def.name.toUpperCase()}`);
       const f = $('capF'), e = $('capE');
-      f.style.background = COL.friend; e.style.background = COL.enemy;
-      f.style.left = '50%'; f.style.width = Math.max(0, mine) * 50 + '%';
-      e.style.right = '50%'; e.style.width = Math.max(0, -mine) * 50 + '%';
+      const timed=waking ? m.colossus!.units[0].progress : assault?.holding ? assault.holdProgress : null;
+      cap.classList.toggle('timed',timed!==null);
+      f.style.background = timed!==null ? '#ffd27c' : COL.friend; e.style.background = COL.enemy;
+      f.style.left = timed!==null ? '0' : '50%';
+      f.style.width = (timed!==null ? timed*100 : Math.max(0,mine)*50) + '%';
+      e.style.right = '50%'; e.style.width = (timed!==null ? 0 : Math.max(0,-mine)*50) + '%';
     }
     // vitals
     setText($('hpn'), String(Math.ceil(p.hp)));

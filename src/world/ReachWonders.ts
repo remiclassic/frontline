@@ -37,7 +37,7 @@ export function reachSkyline(w:WonderSite) {
   const a=w.vista;
   for(const side of [-1,1]) {
     // Cradle high enough to read over the heads of the camp's infantry.
-    const z=side<0?-43:31;
+    const z=side<0?-53:31;
     for(const x of [-620,-590]) {
       for(const d of [-1,1]) a.box(x+3.4*d,49,z,1.3,36,1.7,iron)
         .box(x+3.4*d,38,z,2.2,11,2.6,granite);
@@ -116,13 +116,14 @@ export function reachFortifications(w:Omit<WonderSite,'vista'>, col:ColliderWorl
       heraldry(a,x-r-1.25,y+h*.55,z*s,r*.61,x<0?blue:red);
     }
     // Supports outside the dormant beast's footprint, and an avenue of lamps.
-    const z=s<0?-43:31;
+    const z=s<0?-53:31;
     for(const x of [-620,-590]) {
       for (const d of [-1,1]) col.addBox(x+3.4*d,z,1.1,1.3,0,31,66,MAT_STONE);
       nav.blockRect(x,z,4.5,1.3,0);
       heraldry(w.acc(x,z),x-4.84,50,z,3.6,blue);
     }
     for (const x of [-631,-618,-602,-584,-565,-543]) {
+      if(s<0 && x<=-565)continue; // Keep the repair bay's footpath clear.
       const v=s*8.6, a=w.acc(x,v), y=w.h(x,v);
       a.box(x,y+1.82,v,.22,3.7,.22,iron).box(x,y+3.57,v,.34,.17,.34,brass)
         .box(x,y+3.91,v,.36,.59,.36,gold).prim(UNIT.cone4,x,y+4.36,v,.82,.37,.82,iron,0,.785);

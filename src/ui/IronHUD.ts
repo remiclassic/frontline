@@ -47,6 +47,7 @@ export class IronHUD {
     const team=m.player.team;
     this.commands=ring.filter(k=>k==='sabotage'?!!sim.unit(1-team):!!sim.unit(team));
     this.status.id='ironStatus';
+    if(sim.assault)this.status.className='assault';
     this.status.innerHTML=`<div>${ironSeal}<span><small></small><strong></strong></span><b></b></div>
       <div class="ironParts">${PARTS.map(k=>`<i title="${PART_NAMES[k]}"></i>`).join('')}</div>
       <p></p><small></small><div class="ironProgress"><i></i></div>`;
@@ -96,10 +97,11 @@ export class IronHUD {
     text(this.status.querySelector('small')!, (foe?'Enemy Colossus':'Iron Colossus')+' · '+thing);
     text(this.status.querySelector('strong')!,state);
     text(this.status.querySelector('b')!,'ϟ '+Math.ceil(u.power));
-    text(this.status.querySelector('p')!,sim.assault?.holding && target ? sim.assault.status(target) : foe?'Disrupt power within 34 m':damaged||
+    text(this.status.querySelector('p')!,sim.assault && !u.active ? 'Hold A to wake the Colossus' :
+      sim.assault?.holding ? 'Defend the sanctuary' : foe?'Disrupt power within 34 m':damaged||
       (onDeck?'Forward towers · Ward pulse':u.trip?.phase==='board'&&!sim.riding(p)?'Board the lowered palm':target && !sim.ready(p.team,target.idx)?sectorOrders[target.idx]:
       target?'Secure '+target.def.name:'Advance complete'));
-    text(this.status.querySelector(':scope > small')!,hint);
+    text(this.status.querySelector(':scope > small')!,sim.assault&&!u.active?'':hint);
     (this.status.querySelector('.ironProgress i') as HTMLElement).style.width=(100*u.progress)+'%';
     if(!this.open)return;
     for(const [i,button] of this.buttons.entries()){

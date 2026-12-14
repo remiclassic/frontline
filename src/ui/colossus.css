@@ -114,6 +114,46 @@
 .ironCursor {position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:50%;background:white;box-shadow:0 0 3px #000;pointer-events:none}
 .touch .ironCursor {display:none}
 #hud .obj.ironActive {outline:1px solid #ffd897;outline-offset:2px}
+/* Guided assault. One gold target on the route and in the world. */
+#hud:has(#ironStatus.assault) .obj:not(.ironActive):not(.f) {opacity:.62;border-width:1px}
+#hud:has(#ironStatus.assault) .obj.ironActive {
+  color:#fff4c9;background:linear-gradient(#80552b,#412e21);border-color:#ffcf75;
+  outline:1px solid #ffdd9075;box-shadow:0 0 15px #ffb14447;animation:none
+}
+#hud:has(#ironStatus.assault) .mk.o .b {
+  background:linear-gradient(135deg,#2a3743,#0b151f);border-radius:4px;
+  box-shadow:0 0 0 2px #0d151cbe,0 3px 12px #0008
+}
+#hud:has(#ironStatus.assault) .mk.o .d {
+  background:#0a1724d9;color:#fff3d1;border-radius:3px;padding:2px 6px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:bold
+}
+#hud:has(#ironStatus.assault) #capture.timed .mid {display:none}
+#hud:has(#ironStatus.assault) #capture.timed .bar i {transition:width .12s linear}
+#hud:has(#ironStatus.assault) #modeLine, #hud:has(#ironStatus.assault) #capture {
+  background:linear-gradient(90deg,transparent,#0b1926e8 13%,#0b1926e8 87%,transparent);
+  font-variant-numeric:tabular-nums;color:#ffdf9c!important
+}
+@media(min-width:861px) and (min-height:540px) {
+  #hud:has(#ironStatus.assault) #modeLine, #hud:has(#ironStatus.assault) #capture {
+    padding:5px 42px 6px;width:max-content;max-width:52vw;font-weight:700!important;
+    font-size:12px!important;letter-spacing:.1em!important;white-space:normal!important
+  }
+  #hud:has(#ironStatus.assault) #modeLine {top:101px!important}
+  #hud:has(#ironStatus.assault) #capture {top:115px}
+  #hud:has(#ironStatus.assault) #toast {top:max(158px,22%)}
+  #hud:has(#ironStatus.assault) #toast b {font-size:22px;letter-spacing:.08em}
+  #hud:has(#ironStatus.assault) #toast i {letter-spacing:.12em}
+  #ironStatus.assault {
+    background:linear-gradient(115deg,#0d1823f5,#192634e6);
+    border:1px solid #cfac706e;border-left:3px solid #ebbc72;border-radius:4px 10px 10px 4px;
+    box-shadow:0 5px 18px #0a101c44,inset 0 1px #fff1;
+    overflow:hidden;font-variant-numeric:tabular-nums
+  }
+  #ironStatus.assault p {color:#f2ecde;margin-bottom:2px}
+  #ironStatus.assault>small:not(:empty) {margin-top:6px}
+  #ironStatus.assault .ironProgress i {transition:width .12s linear}
+}
 .touch #ui #modalBox[data-page=iron] {height:auto;padding:0}
 #modalBox[data-page=iron] .ironRoute h3 {font-size:clamp(17px,2.3vw,26px);margin:3px 0 0}
 @media (max-height:520px) {

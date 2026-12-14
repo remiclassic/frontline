@@ -4,6 +4,7 @@ import { StoryRun, chapter } from './core/StoryRun';
 import type { StoryPhase } from './core/StoryChapters';
 import { SkyfallSession } from './SkyfallSession';
 import { ColossusView } from './render/ColossusView';
+import { ReachBoundary } from './render/ReachBoundary';
 import { IronHUD } from './ui/IronHUD';
 import { SectorChoice } from './ui/SectorChoice';
 import { fieldBattle, fieldModes, flagshipBattle, suggestedSettings } from './core/Battlefields';
@@ -153,6 +154,7 @@ export class Game {
   pc: PlayerController | null = null;
   private skyfall?: SkyfallSession;
   private ironView?: ColossusView;
+  private reachBoundary?: ReachBoundary;
   private ironHud?: IronHUD;
   private sectorChoice?: SectorChoice;
   views: EntityViews | null = null;
@@ -939,8 +941,7 @@ export class Game {
         if(this.training && this.pendingDrill){const d=this.pendingDrill;this.pendingDrill='';this.beginDrill(drillById(d));}
         if(this.match?.mechs?.arena)this.ui.toast(MODES[this.active.mode].name,this.active.mode==='mechclash'?'Destroy '+MECH_WRECKS+' rival mechs':'Hold two relays to drain enemy power','f');
         else if(frontier)this.ui.toast('Wild Frontiers','Collect gold diamonds · Return to a green pad','f');
-        else if(this.active.flagship)this.ui.toast('Wake the Colossus','Stay in the ring until A turns blue','f');
-        else if(!hunt&&!night&&!this.training&&!this.input.windowed&&(this.state as string)==='playing')this.ui.toast('Quick Play','Follow the objective markers. Esc pauses.','f');
+        else if(!this.active.flagship&&!hunt&&!night&&!this.training&&!this.input.windowed&&(this.state as string)==='playing')this.ui.toast('Quick Play','Follow the objective markers. Esc pauses.','f');
       }
     };
     // switching battlefield takes a moment: show the loading screen for one frame first
@@ -953,6 +954,8 @@ export class Game {
     this.zombieSession=undefined;
     this.ironView?.dispose();
     this.ironView=undefined;
+    this.reachBoundary?.dispose();
+    this.reachBoundary=undefined;
     this.ironHud?.dispose();
     this.sectorChoice?.dispose();
     this.sectorChoice = undefined;
@@ -1008,6 +1011,7 @@ export class Game {
     if(m.drop)this.skyfall=new SkyfallSession(this,m.drop);
     if(m.colossus){
       this.ironView=new ColossusView(this,m);
+      if(m.colossus.assault)this.reachBoundary=new ReachBoundary(this.gr.scene,m);
       this.ironHud=new IronHUD(this,m);
       if (m.rewards && !this.bench) this.sectorChoice = new SectorChoice(this, m, m.rewards);
     }
@@ -1810,6 +1814,7 @@ export class Game {
       if(m?.zombies)this.zombieSession?.update();
       if(m?.colossus){
         this.ironView?.update(m.over?0:dt);
+        this.reachBoundary?.update(cam.position,this.settings.data.reducedMotion);
         this.ironHud?.update(dt);
       }
       viewMs = performance.now() - v0;

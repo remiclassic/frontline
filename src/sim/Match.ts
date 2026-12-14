@@ -458,7 +458,8 @@ export class Match {
         // Keep the initial formation clear of the two machines' footpaths.
         if(this.colossus.symmetric && target.id==='D') z+=team?-22:22;
         const escort=this.colossus.unit(team);
-        if(escort && !this.colossus.symmetric && Math.abs(escort.pos.x-target.x)<90){
+        if(escort && !this.colossus.symmetric && (Math.abs(escort.pos.x-target.x)<90 ||
+            this.colossus.assault && this.colossus.ready(team,idx))){
           // The escort sets up an intermediate aid post once it has reached
           // the approach. Leave room for the entire formation on the near bank.
           x=target.id==='C'?-260:target.id==='E'?166:target.x-88;
@@ -564,8 +565,12 @@ export class Match {
       !this.col.resolveCircle({x,z},.55,y,1.9,0) &&
       !this.soldiers.some(q => q.spawnCount && (q.pos.x-x)**2+(q.pos.z-z)**2 < 1.65**2);
 
-    // Search the departure lane, keeping parked vehicles out of the view.
-    for (const depth of [10,13,7,16,4]) for (const side of [0,-3,3,-6,6,-9,9]) {
+    // At the repair camp the Colossus straddles the left lane. Put the
+    // squad on the open side of the road, clear of its heels and the lamps.
+    const apron = !!this.colossus?.assault && p.team === 0;
+    const depths = apron ? [3,6,1,10,13] : [10,13,7,16,4];
+    const lanes = apron ? [6,5,7,4,9,3,0] : [0,-3,3,-6,6,-9,9];
+    for (const depth of depths) for (const side of lanes) {
       const x = hq.x + side*c - depth*sn, z = hq.z - side*sn - depth*c;
       const y = this.terrain.heightAt(x,z);
       if (!clear(x,z,y)) continue;
@@ -658,9 +663,10 @@ export class Match {
     if(this.colossus){
       const target=this.objectives[ironTarget(this,s.team)]?.def;
       const unit=this.colossus.unit(s.team);
-      const look=s.isPlayer && unit && !s.spawnCount ? unit.pos : target;
+      const firstLook=s.isPlayer && unit && !s.spawnCount;
+      const look=firstLook && !this.colossus.assault ? unit.pos : target;
       if(look) s.yaw=Math.atan2(s.pos.x-look.x,s.pos.z-look.z);
-      if(s.isPlayer && unit && !s.spawnCount)s.pitch=.25;
+      if(firstLook)s.pitch=this.colossus.assault ? .065 : .25;
     }
     s.hp = 100;
     s.state = 'alive';

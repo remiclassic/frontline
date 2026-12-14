@@ -81,3 +81,33 @@ test('movement input cannot pull the character off the armor ladder or through t
   expect(platforms.riders.get(p)?.surface).toBe('deck');
   expect(p.pos.y).toBeCloseTo(u.deck.y,5);
 });
+
+test('rail movement eases around the control station without jerking the rider sideways',()=>{
+  const {p,platforms,u}=scene();
+  platforms.attach(p,u,'deck');
+  p.pos.x+=6.3;
+  p.pos.z-=3;
+  for(let i=0;i<60;i++){
+    const x=p.pos.x;
+    p.pos.z-=.05;
+    platforms.constrain(p);
+    expect(Math.abs(p.pos.x-x)).toBeLessThan(.04);
+  }
+  expect(p.pos.x-u.deck.x).toBeCloseTo(5.8);
+});
+
+test('the final downward ladder step stays on the rider side of the rungs and refuses a sheer drop',()=>{
+  const {p,platforms,u}=scene();
+  u.pos.set(-607.4,32,0);
+  u.deck.copy(u.pos).y+=42;
+  u.ladder.set(-619.4,32,2);
+  for(const cliff of [false,true]){
+    if(cliff)u.ladder.y+=30;
+    platforms.attach(p,u,'deck');
+    platforms.attach(p,u,'ladder');
+    for(let i=0;i<301;i++)platforms.update(1/60);
+    expect(platforms.locked(p)).toBe(cliff);
+    expect(p.pos.y).toBeCloseTo(u.ladder.y);
+    expect(p.pos.x).toBeCloseTo(u.ladder.x-.6);
+  }
+});

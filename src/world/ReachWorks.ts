@@ -19,7 +19,7 @@ export class ReachWorks {
   private bodies: Collider[] = [];
   private blockers = new Map<ReachWork, {body?:Collider, cells:number[]}>();
   private leaves: THREE.Mesh[] = [];
-  private partialDeck: Collider[] = [];
+  private deckBodies: Collider[] = [];
   private extension = 0;
   private fragments: {
     mesh: THREE.Mesh, home: THREE.Vector3, key: 'city'|'gate',
@@ -136,22 +136,25 @@ export class ReachWorks {
   }
 
   isOpen(key:ReachWork) {return this.opened.has(key);}
+  private supportDeck(x:number,halfLength:number) {
+    this.deckBodies.push(this.col.addBox(x,0,halfLength,7,0,31.1,32.2,MAT_METAL));
+    for(const s of [-1,1])
+      this.deckBodies.push(this.col.addBox(x,s*6.84,halfLength,.15,0,32.15,33.46,MAT_METAL));
+  }
   progress(key:ReachWork,fraction:number) {
     if(this.isOpen(key))return;
     const p=clamp(fraction,0,1);
     if(key==='bridge') {
-      // Concurrent requests share the same irreversible extension. Keep
-      // the support under the rendered edge, without per-tick grid rebakes.
+      // Both banks extend together. Match the plates and rails all the way
+      // to the moving lip, then join the halves to remove the centre seam.
       const length=Math.max(this.extension,p*30);
-      for(const leaf of this.leaves) {leaf.visible=length>0;leaf.scale.x=Math.max(.001,length/30);}
-      if(length-this.extension>=.25 || length>=30) {
-        this.extension=length;
-        for (const c of this.partialDeck)this.col.remove(c);
-        this.partialDeck.length=0;
-        for (const side of [-1,1]) {
-          this.partialDeck.push(this.col.addBox(-205+side*(30-length/2),0,length/2,7,0,31.1,32.2,MAT_METAL));
-        }
-      }
+      if(length===this.extension)return;
+      this.extension=length;
+      for(const leaf of this.leaves) {leaf.visible=true; leaf.scale.x=length/30;}
+      for(const c of this.deckBodies)this.col.remove(c);
+      this.deckBodies.length=0;
+      if(length===30)this.supportDeck(-205,30);
+      else for(const side of [-1,1])this.supportDeck(-205+side*(30-length/2),length/2);
     } else for(const f of this.fragments) if(f.key===key) {
       const side=Math.sign(f.tilt);
       f.mesh.position.copy(f.home);
@@ -169,12 +172,7 @@ export class ReachWorks {
     this.nav.removeDynamic(b.cells);
     if(b.body)this.col.remove(b.body);
     this.blockers.delete(key);
-    if(key==='bridge'){
-      for(const c of this.partialDeck)this.col.remove(c);
-      this.partialDeck.length=0;
-      this.bodies.push(this.col.addBox(-205,0,30,7,0,31.1,32.2,MAT_METAL));
-      for(const s of [-1,1])this.bodies.push(this.col.addBox(-205,s*6.84,30,.15,0,32.15,33.46,MAT_METAL));
-    } else {
+    if(key!=='bridge') {
       // The same side piles that remain visible provide real cover.
       const x=key==='gate'?388:8, y=key==='gate'?59:32, z=key==='gate'?0:24;
       for(const s of [-1,1]) {
@@ -210,8 +208,9 @@ export class ReachWorks {
     this.opened.clear();
     this.falls.clear();
     this.extension=0;
-    for(const c of this.partialDeck)this.col.remove(c);
-    this.partialDeck.length=0;
+    for(const leaf of this.leaves)leaf.visible=false;
+    for(const c of this.deckBodies)this.col.remove(c);
+    this.deckBodies.length=0;
     for(const c of this.bodies)this.col.remove(c);
     this.bodies.length=0;
     for(const cells of this.rubble)this.nav.removeDynamic(cells);

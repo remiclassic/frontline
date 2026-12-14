@@ -38,6 +38,7 @@ import { survey } from './Layout';
 import { trenchWorks } from './TrenchWorks';
 import { ReachWorks } from './ReachWorks';
 import { reachFortifications } from './ReachWonders';
+import { reachRoad } from './ReachRoad';
 
 export interface VehicleSpawn { team: number; type: VehicleKind; x: number; z: number; yaw: number; }
 export interface Smoker { x: number; y: number; z: number; kind: 'stack' | 'wreck' | 'steam' | 'chimney'; }
@@ -2593,7 +2594,10 @@ export class WorldBuilder {
           trenchWorks({...site,vista:new GeoAcc()},this.col,this.nav);
           craterPools(site,survey);
         }
-        if (MAP.id==='titans-reach') reachFortifications(site,this.col,this.nav,this.dyn);
+        if (MAP.id==='titans-reach') {
+          reachFortifications(site,this.col,this.nav,this.dyn);
+          reachRoad(site,this.nav);
+        }
         this.animateLandmarks=fieldWonders(this.group,site);
       }
     }

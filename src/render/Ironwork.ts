@@ -227,15 +227,20 @@ export function deck(a:Forge){
       for(const y of [.53,1.06])a.box(x,y,z,.1,.1,2.06,y>1?brass:blue);
     }
     for(let z=-14;z<=14;z+=4){
-      a.box(s*5.92,-.031,z,.19,.061,3.8,edge);
-      a.box(s*6.65,-.01,z,.28,.15,2.8,coal);
+      a.box(s*5.92,-.012,z,.19,.061,3.8,edge);
+      a.box(s*6.65,-.048,z,.28,.15,2.8,coal);
     }
     a.box(0,.6,16*s,14,.81,.16,blue);
     a.box(0,1.05,16*s,14,.16,.16,brass);
   }
   if(!a.near)return;
-  for(let z=-15.5;z<16;z++)a.box(0,-.084,z,13.9,.168,.955,z%2>1?blue:0x505965);
-  for(let i=0;i<3;i++)for(const s of sides)a.box(.55*s,.002,-13+i*1.1,1.53,.02,.25,brass,0,s*.56);
+  for(let z=-15.5;z<16;z++)a.box(0,-.084,z,13.9,.168,.955,(z+16)%2>1?blue:0x505965);
+  // Inlaid arrows mark the two boarding points. Separate the trim from
+  // the tread surface so the gold doesn't flicker from the far railing.
+  for(let i=0;i<3;i++)for(const s of sides){
+    a.box(.55*s,.008,-13+i*1.1,1.53,.024,.25,brass,0,s*.56);
+    a.box(-8.2-i*1.18,.006,2+.52*s,.18,.022,1.24,brass,0,-s*.56);
+  }
 }
 export function beacon(a:Forge){
   for(const s of sides)a.box(6.63*s,1.56,-6,.42,.06,1.24,fire,0,0,s*.43);
@@ -314,17 +319,18 @@ export function foot(a:Forge){
 /** The palm's upper surface is the physics datum. Finger tips curl outside
  * its 6.5 m carrying area, leaving a broad, flat place to stand. */
 export function palm(a:Forge){
-  a.prim(UNIT.cyl16,0,-1.36,0,13.48,2.68,13.48,iron);
+  a.prim(UNIT.cyl16,0,-1.41,0,13.48,2.68,13.48,iron);
   a.cast(0,-2.75,2,10,3.9,9,blue);
-  a.hinge(-2.47,5,5.68,7.43);
+  a.hinge(-2.47,5,4.82,7.43);
   for(const s of sides){
-    a.cast(6.55*s,-1.22,-.21,2.51,3.06,7.6,plate,0,.16*s);
-    if(a.near)a.cast(6.96*s,-1.21,1.45,2.32,2.91,2.3,brass);
+    // The folded armor must clear the gangway as the hand docks.
+    a.cast(6.55*s,-1.63,-.21,2.51,3.06,7.6,plate,0,.16*s);
+    if(a.near)a.cast(6.96*s,-1.58,1.45,2.32,2.91,2.3,brass);
   }
   if(!a.near)return;
-  a.prim(UNIT.cyl16,0,-.06,0,12.66,.09,12.66,blue);
-  a.prim(UNIT.cyl16,0,-.044,0,10.66,.07,10.66,brass);
-  a.prim(UNIT.cyl16,0,-.028,0,10.13,.05,10.13,iron);
+  a.prim(UNIT.cyl16,0,-.096,0,12.66,.09,12.66,blue);
+  a.prim(UNIT.cyl16,0,-.069,0,10.66,.07,10.66,brass);
+  a.prim(UNIT.cyl16,0,-.042,0,10.13,.05,10.13,iron);
   for(let i=0;i<12;i++){
     const t=TAU*i/12,x=Math.sin(t),z=Math.cos(t);
     a.box(x*5.9,-.09,z*5.9,1.64,.18,.34,plate,0,t);

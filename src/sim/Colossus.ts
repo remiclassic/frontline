@@ -129,6 +129,7 @@ export class Colossus {
   assault?: SanctuaryAssault;
   readonly units:IronColossus[]=[];
   readonly platforms:ColossusPlatforms;
+  private supportedSector=-1;
   private service=new WeakMap<Soldier,number>();
   private activity=new WeakMap<Soldier,number>();
   private surveyed=new WeakMap<Soldier,Set<string>>();
@@ -137,7 +138,10 @@ export class Colossus {
     for(let team=0;team<(symmetric?2:1);team++) {
       const index=symmetric?(team?4:2):0;
       const def=m.objectives[m.chain[index]]?.def;
-      const sign=team?-1:1, x=(def?.x??0)-sign*(symmetric?-10:40), z=(def?.z??0)-sign*15;
+      // The resting feet stand 14 m either side of the hull. Leave the
+      // camp road clear all the way from the squad's spawn into A.
+      const sign=team?-1:1, x=(def?.x??0)-sign*(symmetric?-10:40);
+      const z=(def?.z??0)-sign*(symmetric?15:23);
       const u=new IronColossus(team,x,m.terrain.heightAt(x,z),z);
       this.units.push(u);
       u.target=this.front(u);
@@ -176,7 +180,7 @@ export class Colossus {
     if(key==='D' && !this.open(u,'city')) return false;
     if(key==='E' && !team && !u.lifted) return false;
     if(key==='F' && !this.open(u,'gate') && !team) return false;
-    return dist(u.pos,o.def)<85 || (!!this.assault?.post && idx===u.target);
+    return dist(u.pos,o.def)<85 || (idx===u.target && (this.supportedSector===idx || !!this.assault?.post));
   }
   private needs(u:IronColossus,w:Work) {
     if(this.open(u,w)) return false;
@@ -235,6 +239,7 @@ export class Colossus {
       return enemy.nextSabotage>m.time?'Power relay cooling':'';
     }
     if(!u) return 'Defending the Reach';
+    if(!u.active && this.assault && cmd==='advance') return this.assault.status(m.objectives[0]);
     if(!u.active && cmd!=='advance' && cmd!=='repair') return 'Waiting for activation';
     if(cmd==='repair') return this.damaged(u)||u.power<90||u.hp[this.worst(u)]<100?'':'Systems healthy';
     if(cmd==='cover') return disabled(u,'shield')?'Defenses disabled':u.power<16?'Low power':u.shieldUntil>m.time?'Cover active':'';
@@ -310,7 +315,7 @@ export class Colossus {
       return this.available(s,'cover')?'Activate deck defenses':'';
     }
     if(!this.inReach(s,u)) return '';
-    if(!u.active) return 'Prime Colossus core';
+    if(!u.active) return this.assault ? '' : 'Prime Colossus core';
     if(!disabled(u,'deck') && u.ladder.distanceTo(s.pos)<4) return 'Climb armor ladder';
     if((this.service.get(s)??0)>this.m.time) return '';
     if((s.cls==='engineer'||s.cls==='crewman') && u.hp[this.worst(u)]<100) return 'Restore '+PART_NAMES[this.worst(u)];
@@ -463,7 +468,7 @@ export class Colossus {
     else {
       // Park behind the flag on the escort's flank. Reserve the actual
       // objective disk for infantry and the opposite flank for the rival.
-      const x=goal.x-u.sign*28, z=goal.z-u.sign*15;
+      const x=goal.x-u.sign*28, z=goal.z-u.sign*(!this.symmetric && goal.id==='A'?23:15);
       u.destination.set(x,this.ground(u,x,z),z);
     }
   }
@@ -865,8 +870,12 @@ export class Colossus {
     const resting=!u.active?1-u.progress:u.state==='Requesting repairs'||u.state==='Recovering'?1:0;
     u.kneel=damp(u.kneel,resting,2.4,dt);
     u.deck.copy(u.pos);u.deck.y+=42-8*u.kneel;
+    const lastY=u.ladder.y;
     localPoint(u,u.ladder,-12,0,2);
-    u.ladder.y=m.terrain.heightAt(u.ladder.x,u.ladder.z);
+    // The access ladder travels with the chassis over the Divide. It cannot
+    // extend to the riverbed or snap a climber up the citadel's cliff.
+    const bottom=Math.max(u.pos.y-1,m.terrain.heightAt(u.ladder.x,u.ladder.z));
+    u.ladder.y=lastY+clamp(bottom-lastY,-10*dt,10*dt);
     for(const hand of [0,1] as const) {
       if(u.trip?.hand===hand && u.trip.phase!=='approach' || u.operation && hand===(disabled(u,'right')?0:1)) continue;
       const side=hand?1:-1,cycle=Math.sin(m.time*(u.speed>.2?1.35:.72)+hand*Math.PI);
@@ -882,7 +891,7 @@ export class Colossus {
     m.dyn.reach?.update(dt);
     for(const u of this.units) {
       const target=this.front(u);
-      if(target!==u.target) { u.target=target;u.waiting=0;u.order=undefined; }
+      if(target!==u.target) { u.target=target;u.waiting=0;u.order=undefined;this.supportedSector=-1; }
       if(u.order && m.time>=u.order.until) u.order=undefined;
       if(m.time>=u.nextScan) this.scan(u);
       const low=this.recover(u,dt);
@@ -900,6 +909,9 @@ export class Colossus {
         u.state=u.escorts?'Recovering':'Requesting repairs';u.speed=0;
       } else if(u.operation) this.operate(u,dt);
       else this.seek(u,dt);
+      // The guided assault has one irreversible front. Once support arrives,
+      // an automatic rescue or return crossing must not re-lock that sector.
+      if(this.assault && this.ready(u.team,target)) this.supportedSector=target;
       this.animate(u,dt);
     }
     this.platforms.update(dt);

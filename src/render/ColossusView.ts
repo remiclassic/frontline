@@ -1,13 +1,19 @@
 import * as T from 'three/webgpu';
+import { interleavedGradientNoise, positionView, screenCoordinate, smoothstep as fade } from 'three/tsl';
 import type { Game } from '../Game';
 import type { Match } from '../sim/Match';
-import type { IronColossus } from '../sim/Colossus';
+import { REACH_ROUTE, type IronColossus } from '../sim/Colossus';
 import { angleDiff, clamp, damp, smoothstep, TAU } from '../core/math';
 import { release, sharedMat, UNIT } from '../world/Geo';
 import { WATER_Y } from '../world/Layout';
 import * as W from './Ironwork';
 
 const V=T.Vector3;
+// A single foot is wider than the entire chase camera boom. Fade only
+// near-camera armour with a stable screen-space pattern so a passing step
+// can't seal the screen. Keep the deck, ladder and walkable palms solid.
+const legMaterial=sharedMat.clone();
+legMaterial.maskNode=interleavedGradientNoise(screenCoordinate).lessThan(fade(4.5,8.5,positionView.length()));
 const up=new V(0,1,0),down=new V(0,-1,0),across=new V(1,0,0);
 const axis=new V(),bend=new V(),knee=new V(),start=new V(),end=new V(),tmp=new V();
 const dirX=new V(),dirZ=new V(),q=new T.Quaternion(),matrix=new T.Matrix4(),scale=new V();
@@ -17,6 +23,7 @@ type Pair={upper:T.Mesh;lower:T.Mesh;side:number};
 type Leg=Pair & {
   front:boolean; phase:number; foot:T.Mesh;
   anchor:T.Vector3; from:T.Vector3; landing:T.Vector3; swing:number;
+  fromRotation:T.Quaternion; landingRotation:T.Quaternion;
 };
 type Arm=Pair & {palm:T.Mesh;fingers:T.Mesh; hand:0|1};
 
@@ -88,14 +95,15 @@ export class IronRig {
   private light=new T.MeshBasicMaterial({vertexColors:true});
   private pistons:T.InstancedMesh;
   private time=0;
-  private sinceUpdate=0;
   private cycle=0;
   private walking=0;
   private kick=0;
+  private compression=0;
   private pressure=0;
   private lastState='';
   private smoke=0;
   private velocity=new V();
+  private sampleTime=0;
   private fresh=true;
 
   constructor(private game:Game,private u:RigPose){
@@ -146,8 +154,10 @@ export class IronRig {
         const upper=mesh(this.root,'Thigh',a=>W.link(a,true,false));
         const lower=mesh(this.root,'Shin',a=>W.link(a,false,false));
         const foot=mesh(this.root,'Foot',W.foot);
+        foot.material=lower.material=legMaterial;
         this.legs.push({upper,lower,foot,side,front,phase:(side<0?.5:0)+(front?.25:0),
-          anchor:new V(),from:new V(),landing:new V(),swing:1});
+          anchor:new V(),from:new V(),landing:new V(),swing:1,
+          fromRotation:new T.Quaternion(),landingRotation:new T.Quaternion()});
       }
       const palm=mesh(this.root,'Palm',W.palm);
       const fingers=mesh(palm,'Fingers',W.fingers);
@@ -192,32 +202,40 @@ export class IronRig {
       this.lastState=u.state;
     }
     if(!root.visible){this.fresh=true;return;}
-    this.sinceUpdate+=dt;
+    // Switch mesh detail, but keep the silhouette and rider anchors in sync
+    // with the simulation on every frame, including long views over the pass.
     const close=dist<(this.close?235:200);
-    if(!close&&!this.fresh&&!changed&&this.sinceUpdate<1/12)return;
     if(close!==this.close){
       this.close=close;
       for(const {mesh,geos} of this.changes)mesh.geometry=geos[close?0:1];
       for(const m of this.nearOnly)m.visible=close;
       this.shades.visible=this.pistons.visible=close;
     }
-    dt=this.sinceUpdate;
-    this.sinceUpdate=0;
     const t=this.time+=dt;
-    this.velocity.subVectors(u.pos,root.position).setY(0);
-    const travel=this.velocity.length(),turn=Math.abs(angleDiff(root.rotation.y,u.yaw));
+    const travel=tmp.subVectors(u.pos,root.position).setY(0).length();
+    const turn=Math.abs(angleDiff(root.rotation.y,u.yaw));
     // A spectate jump or a fast-forward can consume more than one half
     // stride between renders. Re-seed all contacts instead of leaping.
     this.fresh ||= travel>9.5 || dt>.75;
-    if(this.fresh||dt<=0)this.velocity.set(0,0,0);
-    else this.velocity.multiplyScalar(1/dt).clampLength(0,15);
+    // The world ticks at 60 Hz. At 120+ Hz alternate draws may see no
+    // simulation step. Do not brake or double the lead of a foot on those draws.
+    const now=game.match?.time??t;
+    const elapsed=now-this.sampleTime;
+    if(this.fresh||elapsed<0){
+      this.velocity.set(0,0,0);
+      this.walking=this.kick=this.compression=0;
+    }else if(elapsed>0){
+      this.velocity.copy(tmp).multiplyScalar(1/elapsed).clampLength(0,15);
+      this.walking=damp(this.walking,clamp((travel+14*turn)/(elapsed*3),0,1),4,elapsed);
+    }
+    this.sampleTime=now;
     const advance=this.fresh?0:travel+14*turn;
-    this.walking=damp(this.walking,clamp(advance/Math.max(dt*3,.01),0,1),4,dt);
     this.cycle=(this.cycle+Math.min(.2,advance/19))%1;
     const gait=this.walking,phase=this.cycle*TAU,roll=Math.sin(phase)*gait;
     const breath=awake?Math.sin(t*.98):0;
     const strike=u.state==='Breaching'||u.state==='Clearing road';
     this.pressure=damp(this.pressure,strike?1:0,3,dt);
+    this.compression=damp(this.compression,this.kick,20,dt);
     this.kick=damp(this.kick,0,6,dt);
     root.position.copy(u.pos);
     root.rotation.y=u.yaw;
@@ -229,24 +247,24 @@ export class IronRig {
     this.ramp.scale.x=Math.max(.005,u.ramp)*1.25;
     this.light.color.setScalar(awake?1.9+breath*.28+this.pressure: .15);
     this.lamps.visible=u.hp.shield>=20 && awake;
-    const shield=this.lamps.visible&&u.shieldUntil>(game.match?.time??this.time);
+    const shield=this.lamps.visible&&u.shieldUntil>now;
     if(shield&&close&&!this.shield.visible&&!changed)game.audio.colossusVoice(u.pos.x,u.deck.y,u.pos.z,'Protecting');
     this.shield.visible=close&&shield;
-    const wave=smoothstep(0,.8,(game.match?.time??this.time)-u.pulseAt);
-    const radius=wave===1?1:(.14+1.12*wave);
-    this.shield.scale.set(radius,wave===1?1:2,radius);
+    const wave=smoothstep(0,.8,now-u.pulseAt);
+    const radius=.14+.86*wave+.18*Math.sin(Math.PI*wave);
+    this.shield.scale.set(radius,2-wave,radius);
     this.lantern.color.setScalar(shield?4.5+.76*Math.sin(5*t):1.34);
     this.lights.material.opacity=shield?.24:.114;
-    this.shield.material.opacity=.21+.04*breath+.46*(1-wave);
+    this.shield.material.opacity=(.21+.04*breath+.46*(1-wave))*smoothstep(0,.45,u.shieldUntil-now);
     this.eyes.visible=u.hp.sensor>=20;
     this.furnace.visible=u.hp.core>=20;
     // Pitch follows the distribution of grounded feet, with a damped saddle.
     let slope=0;
     if(!this.fresh)for(const l of this.legs)slope+=l.anchor.y*(l.front?1:-1);
     this.hull.position.set(.44*roll,this.deck.position.y-9+breath*.16+
-      .36*Math.sin(phase*2-.5)*gait-.4*this.kick,-this.pressure*.9);
-    this.hull.rotation.set(damp(this.hull.rotation.x,clamp(slope/110,-.072,.072),3,dt)
-      -.002*this.pressure,.019*roll,.026*roll);
+      .36*Math.sin(phase*2-.5)*gait-.4*this.compression,-this.pressure*.9);
+    const pitchTarget=clamp(slope/110,-.072,.072)-.04*this.pressure;
+    this.hull.rotation.set(damp(this.hull.rotation.x,pitchTarget,3,dt),.019*roll,.026*roll);
     this.hull.updateMatrix();
     relative(u,tmp,u.look);
     tmp.sub(start.copy(this.skull.position).applyMatrix4(this.hull.matrix));
@@ -269,8 +287,18 @@ export class IronRig {
     this.fresh=false;
   }
 
-  /** For a narrow crossing, bring the feet in towards their own centreline
-   * until they find the deployed deck. Prefer a solid bank to a sheer drop. */
+  /** During a rescue the hand tracks the road, so even the middle of the
+   * chassis can be over open water. Approach the two lanes of the real
+   * bridge from the bank and only use them once the plates are in place. */
+  private laneZ(x:number,z:number,side:number){
+    const b=REACH_ROUTE.bridge,d=Math.abs(x-b.x);
+    if(d>=46||Math.abs(z-b.z)>56)return z;
+    const lane=b.z+side*(this.u.team?-4.4:4.4);
+    const deck=this.game.col.groundTop(clamp(x,b.x-29,b.x+29),lane,b.y);
+    return Math.abs(deck-b.y)<.1?lane+(z-lane)*smoothstep(26,46,d):z;
+  }
+
+  /** Prefer a solid bank to a sheer drop. */
   private support(p:T.Vector3){
     const {u,game}=this;
     const dx=u.pos.x-p.x,dz=u.pos.z-p.z;
@@ -287,41 +315,56 @@ export class IronRig {
     }
   }
 
+  /** Sample the sole normal once at touchdown. Cache the whole footprint in
+   * world space so it can't pivot in place as the body turns above it. */
+  private footprint(p:T.Vector3,rotation:T.Quaternion){
+    this.support(p);
+    const {terrain}=this.game, x=p.x,z=p.z;
+    const flat=p.y>terrain.heightAt(x,z)+.01;
+    const nx=flat?0:clamp((terrain.heightAt(x-2,z)-terrain.heightAt(x+2,z))*.25,-.27,.27);
+    const nz=flat?0:clamp((terrain.heightAt(x,z-2)-terrain.heightAt(x,z+2))*.25,-.27,.27);
+    rotation.setFromUnitVectors(up,axis.set(nx,1,nz).normalize()).multiply(this.root.quaternion);
+  }
+
   private stride(l:Leg,dt:number){
-    const {u,game}=this;
+    const {u}=this;
     const c=Math.cos(u.yaw),s=Math.sin(u.yaw),lane=l.side*14,z=l.front?-17:17;
     const x=u.pos.x+c*lane+s*z,zz=u.pos.z-s*lane+c*z;
-    const offset=Math.hypot(x-l.anchor.x,zz-l.anchor.z);
+    const targetZ=this.laneZ(x,zz,l.side);
+    const offset=Math.hypot(x-l.anchor.x,targetZ-l.anchor.z);
     const p=(this.cycle+l.phase)%1;
     // World-space foot locks. Stagger the four swing windows, but let a
     // sharp turn or a sudden halt override the nominal stride length.
     if(this.fresh){
-      l.anchor.set(x,0,zz);
-      this.support(l.anchor);
+      l.anchor.set(x,0,targetZ);
+      this.footprint(l.anchor,l.landingRotation);
+      l.fromRotation.copy(l.landingRotation);
       l.swing=1;
     }else if(l.swing===1&&(offset>13||(offset>3&&p<.25)||(offset>5&&this.walking<.14))&&
       !this.legs.some(other=>other.swing<1&&(other.front===l.front||other.side===l.side))){
       l.from.copy(l.anchor);
       l.landing.set(x,0,zz).addScaledVector(this.velocity,.84);
-      this.support(l.landing);
+      l.landing.z=this.laneZ(l.landing.x,l.landing.z,l.side);
+      l.fromRotation.copy(l.landingRotation);
+      this.footprint(l.landing,l.landingRotation);
       if(l.from.distanceToSquared(l.landing)>2)l.swing=0;
+      else l.landingRotation.copy(l.fromRotation);
     }
     if(l.swing<1){
       l.swing=Math.min(1,l.swing+dt*(1.7+this.velocity.length()*.039));
       l.anchor.lerpVectors(l.from,l.landing,smoothstep(0,1,l.swing));
       if(l.swing===1&&this.close)this.impact(l.anchor);
     }
-    const lift=4*l.swing*(1-l.swing);
+    const lift=(4*l.swing*(1-l.swing))**2;
     const paw=relative(u,l.foot.position,l.anchor);
     paw.y+=4.6*lift;
-    const ax=l.anchor.x,az=l.anchor.z,terrain=game.terrain;
-    const nx=clamp((terrain.heightAt(ax-2,az)-terrain.heightAt(ax+2,az))*.25,-.27,.27);
-    const nz=clamp((terrain.heightAt(ax,az-2)-terrain.heightAt(ax,az+2))*.25,-.27,.27);
-    l.foot.quaternion.setFromUnitVectors(up,axis.set(nx*c-nz*s,1,nx*s+nz*c).normalize());
-    if(this.close&&lift<.75){
+    l.foot.quaternion.slerpQuaternions(l.fromRotation,l.landingRotation,smoothstep(0,1,l.swing))
+      .premultiply(q.copy(this.root.quaternion).invert());
+    if(this.close&&lift<.95){
       tmp.copy(paw);tmp.y+=.09-4.6*lift;
+      const weight=1-smoothstep(0,.95,lift);
       this.shades.setMatrixAt(this.shades.count++,matrix.compose(tmp,l.foot.quaternion,
-        scale.set(8.9-6*lift,1,11-8*lift)));
+        scale.set(8.9*weight,1,11*weight)));
     }
     l.foot.rotateX(.23*lift);
     end.set(0,3.79,.2).applyQuaternion(l.foot.quaternion).add(paw);
@@ -336,7 +379,7 @@ export class IronRig {
     const carrying=u.trip?.hand===a.hand;
     a.fingers.rotation.x=damp(a.fingers.rotation.x,carrying?-.19:.04+.45*this.pressure,5,dt);
     start.set(a.side*13.8,.4,-18.7).applyMatrix4(this.hull.matrix);
-    end.copy(palm); end.z+=carrying?7.2:5; end.y-=2.47;
+    end.copy(palm); end.z+=5; end.y-=2.47;
     bend.set(a.side*.85,carrying?-.67:-.31,.72);
     this.solve(a,20.4,true);
   }

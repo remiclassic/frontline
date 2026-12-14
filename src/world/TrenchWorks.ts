@@ -162,7 +162,7 @@ function revet(f: Frame, col: ColliderWorld, side: number, begin: number, end: n
 
 /** Open at both ends. The roof and crossbeams stop at the same underside
  * that the player can touch, with headroom measured on the actual terrain. */
-function gallery(f: Frame, col: ColliderWorld, start: number, end: number, seed: number) {
+function gallery(f: Frame, col: ColliderWorld, start: number, end: number, seed: number, road: boolean) {
   const {point, floor, yaw, a} = f;
   let ground = -Infinity;
   for (let i=0;i<=32;i++) for (let j=-4;j<=4;j++)
@@ -175,6 +175,22 @@ function gallery(f: Frame, col: ColliderWorld, start: number, end: number, seed:
     col.addBox(x,z,width*.5,depth*.5,yaw,h,h+height,mat);
   };
   block(0,y+.22,mid,4.83,.41,length+.46,ashlar[0],MAT_STONE);
+  if (road) {
+    // The two north–south galleries at Shattered Trenches carry the convoy
+    // road on their roofs. Bridge the sunken shoulders as well as the walls.
+    const deck=y+.63, tread=1.2, count=5;
+    for (const side of [-1,1]) {
+      const roadY=floor(side*(2.415+count*tread),mid);
+      for (let i=0;i<count;i++) {
+        const u=side*(2.415+(i+.5)*tread);
+        const top=deck+(roadY-deck)*(i+1)/(count+1);
+        const bed=Math.min(roadY,floor(u-side*tread/2,mid))-.25;
+        block(u,bed,mid,tread,top-bed,length-.6,ashlar[i],MAT_STONE);
+        for (const edge of [-1,1])
+          a.box(...point(u,top+.012,mid+edge*(length/2-.65)),tread-.035,.025,.28,bronze,0,yaw);
+      }
+    }
+  }
   const boards = Math.round(length/.55);
   for(let i=0; i<boards; i++){
     // The stone deck hides the tops and ends of these ceiling planks.
@@ -240,8 +256,10 @@ export function trenchWorks(w: WonderSite, col: ColliderWorld, nav: NavGrid): vo
         || (mx===0 && Math.abs(mz)===100 && z===z1))) ||
         (id==='titans-reach' && x===x1 && mz===0 && length>=24);
       const span = covered ? Math.min(8,length/2-4) : 0;
-      if (span>0) gallery(f,col,-span,span,seed);
-      const margin=main ? 1.52 : 2;
+      if (span>0) gallery(f,col,-span,span,seed,id==='titans-reach');
+      // Keep a full infantry lane between the perpendicular banks at B.
+      // A two-metre inset leaves their braces touching at the corners.
+      const margin=main ? 1.52 : id==='titans-reach' ? 3.6 : 2;
       const run=(begin:number, end:number) => {
         if(end-begin<2) return;
         // Follow the steep alpine and woodland grades with shorter stepped bays.
@@ -266,6 +284,9 @@ export function trenchWorks(w: WonderSite, col: ColliderWorld, nav: NavGrid): vo
       };
       const edge=length/2-margin;
       if(span>0) {
+        // Leave the short banks at the mouths open so infantry below the
+        // road can climb out on either side instead of hitting a blind wall.
+        if(id==='titans-reach') continue;
         run(-edge,-span-.47);
         run(span+.47,edge);
       } else run(-edge,edge);
