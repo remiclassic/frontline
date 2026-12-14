@@ -169,7 +169,7 @@ export class MechBay {
         next.x+=dx*push;next.z+=dz*push;
       }
     }
-    m.col.resolveCircle(next,r,p.y,v.spec.height,.55);
+    m.props.resolve(v,next,r,.55,b.vx,b.vz);
     const x=clamp(next.x,4-MAP_HALF,MAP_HALF-4),z=clamp(next.z,4-MAP_HALF,MAP_HALF-4);
     const y=m.groundAt(x,z,p.y+.65);
     const travel=Math.hypot(x-p.x,z-p.z);

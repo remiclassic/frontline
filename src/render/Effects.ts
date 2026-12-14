@@ -5,6 +5,7 @@ import { UNIT } from '../world/Geo';
 import { WATER_Y, MAP } from '../world/Layout';
 import type { Smoker } from '../world/WorldBuilder';
 import type { Match } from '../sim/Match';
+import type { ImpactKind } from '../sim/PropPhysics';
 import type { Soldier } from '../sim/Soldier';
 import type { GameRenderer } from './Renderer';
 import { CombatShapes, type CombatShape } from './CombatShapes';
@@ -12,7 +13,7 @@ import { CombatShapes, type CombatShape } from './CombatShapes';
 const MAXP = 1500;
 const MAXD = 48;
 const MAXT = 80;
-const STRIDE = 21;
+const STRIDE = 22;
 const MAXB = 96;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const AXIS = new THREE.Vector3(0.6, 0.7, 0.38).normalize();
@@ -252,7 +253,7 @@ export class Effects {
     }
   }
 
-  spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, c1: number, c2: number, grav: number, drag: number, glow = 0) {
+  spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, c1: number, c2: number, grav: number, drag: number, glow = 0, stretch = 1) {
     const i = this.pi; this.pi = (this.pi + 1) % MAXP;
     const o = i * STRIDE, p = this.p;
     p[o] = x; p[o + 1] = y; p[o + 2] = z; p[o + 3] = vx; p[o + 4] = vy; p[o + 5] = vz;
@@ -260,6 +261,7 @@ export class Effects {
     this.c.set(c1); p[o + 10] = this.c.r; p[o + 11] = this.c.g; p[o + 12] = this.c.b;
     this.c.set(c2); p[o + 13] = this.c.r; p[o + 14] = this.c.g; p[o + 15] = this.c.b;
     p[o + 16] = grav; p[o + 17] = drag; p[o + 18] = Math.random() * 6; p[o + 19] = (Math.random() - 0.5) * 5; p[o + 20] = glow;
+    p[o + 21] = stretch;
     this.alive[i] = 1;
   }
 
@@ -269,6 +271,44 @@ export class Effects {
   debris(x: number, y: number, z: number, color: number, count: number, size = 0.13) {
     if (this.far(x, z, 160)) return;
     for (let i = 0; i < this.n(count); i++) this.spawn(x + rnd(0.6), y + rnd(0.4), z + rnd(0.6), rnd(3.5), 1 + Math.random() * 3, rnd(3.5), 0.9 + Math.random() * 0.5, size, size * 0.7, color, color, 9, 1.2);
+  }
+
+  /** Light straw hangs in the air while the heavier splinters drop quickly. */
+  propImpact(kind: ImpactKind, x: number, y: number, z: number, vx: number, vz: number, broken: boolean) {
+    if (this.far(x, z, 90)) return;
+    const hay = kind === 'hay', metal = kind === 'barrel', quiet = this.reducedMotion();
+    const speed = Math.hypot(vx, vz), carry = Math.min(.48, 7 / Math.max(1, speed)) * (quiet ? .55 : 1);
+    const scatter = (broken ? 1 : .45) * (quiet ? .5 : 1);
+    const count = this.n((!broken ? 4 : hay ? 36 : 12) * (quiet ? .4 : 1));
+    // The bumper catches up to slow debris almost immediately. Fan loose straw
+    // out to either side, with a few heavier tufts carried along the bonnet.
+    const fan = broken && hay ? scatter / Math.max(9,speed) : 0;
+    for (let i = 0; i < count; i++) {
+      const drift = carry * (.55 + Math.random() * (fan ? 1.15 : .65));
+      const side = (i%2 ? -fan : fan);
+      const spread = side * (5.5 + Math.random()*4);
+      const dx = vx * drift - vz * spread + rnd(3.2 * scatter);
+      const dz = vz * drift + vx * spread + rnd(3.2 * scatter);
+      if (!broken && (metal || i === 0)) {
+        this.spawn(x + rnd(.3), y + .12, z + rnd(.3), dx, .65, dz, .42, .11, .27, this.dirt, this.dirt2, .55, 3);
+        continue;
+      }
+      let size: number, color: number, stretch: number;
+      if (hay) {
+        const tuft = i % 4 === 0;
+        size = tuft ? .18 : .04;
+        color = tuft ? 0xd4a64f : 0xffe395;
+        stretch = tuft ? 1.6 : 6;
+      } else {
+        size = metal ? .095 : .07;
+        color = metal ? 0x786e63 : i % 2 ? 0xb78048 : 0x845737;
+        stretch = metal ? 1.5 : 4;
+      }
+      this.spawn(x + rnd(.45) - vz*side*.38, y + .66 + rnd(.35), z + rnd(.45) + vx*side*.38,
+        dx, (.9 + Math.random() * (fan ? 6.5 : 4.3)) * scatter, dz,
+        (hay ? 1.05 : .58) + Math.random() * .28, size, size * .62, color, color,
+        hay ? 4 : 10, hay ? 2 : .75, 0, stretch);
+    }
   }
 
   sparks(x: number, y: number, z: number, nx: number, ny: number, nz: number, count: number) {
@@ -534,7 +574,7 @@ export class Effects {
       const t = 1 - p[o + 6] / p[o + 7];
       const sc = (p[o + 8] + (p[o + 9] - p[o + 8]) * t) * (t > 0.7 ? (1 - t) / 0.3 : 1);
       this.q.setFromAxisAngle(AXIS, p[o + 18] + p[o + 19] * t);
-      this.m4.compose(this.v.set(p[o], p[o + 1], p[o + 2]), this.q, this.s.set(sc, sc, sc));
+      this.m4.compose(this.v.set(p[o], p[o + 1], p[o + 2]), this.q, this.s.set(sc, sc * p[o + 21], sc));
       this.pm.setMatrixAt(i, this.m4);
       // glowing particles ignore the day/night dimming and exceed white so they bloom
       const gl = p[o + 20] > 0 ? (p[o + 20] * (1 - t * 0.7)) / amb : 1;

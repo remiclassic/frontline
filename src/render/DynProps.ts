@@ -2,15 +2,47 @@ import * as THREE from 'three/webgpu';
 import { LOOK, worldMat } from './Look';
 import { drawbridgeDeck, doorPanel, rearTruss } from '../world/GateJoinery';
 import { UNIT, release, GeoAcc } from '../world/Geo';
+import { quad, type V3 } from './creatures/Sculpt';
 import { crown } from '../world/Conifer';
 import { MAP } from '../world/Layout';
 import { MAT_METAL,MAT_WOOD } from '../world/Colliders';
 
 const solid = new THREE.MeshLambertMaterial();
 import type { DynamicWorld, Breakable, Pane, Section } from '../world/Dynamic';
+import type { FilmProps } from '../core/BattleFilm';
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const WOOD_D = 0x5a4632;
+const UP = new THREE.Vector3(0,1,0);
+
+/** Centred on the roll axis. Instance colour supplies the straw tone and
+ * only the length along X varies between bales. */
+function hayBale() {
+  const a=new GeoAcc().prim(UNIT.cyl16,0,0,0,1.4,1,1.4,0xffffff,0,0,Math.PI/2,.08);
+  for (const side of [-1,1]) {
+    a.prim(UNIT.cyl16,side*.286,0,0,1.427,.034,1.427,0x96755c,0,0,Math.PI/2);
+    a.box(side*.286,.705,0,.057,.04,.068,0xb09972);
+    // Coiled cut ends make the rotation readable even when seen end-on.
+    const spiral=(i:number,dr:number):V3=>{
+      const r=.05+i*.017+dr, t=i*.46;
+      return [side*.504,r*Math.cos(t),side*r*Math.sin(t)];
+    };
+    for (let i=0;i<34;i++) quad(a,spiral(i,0),spiral(i,.028),spiral(i+1,.028),spiral(i+1,0),0xc49a6c);
+  }
+  const light=new THREE.Color(1.42,1.38,1.54);
+  for (let i=0;i<16;i++) {
+    const t=(i+.5)*Math.PI/8;
+    a.box(.41*Math.sin(i*2.37+.2),.687*Math.cos(t),.687*Math.sin(t),.033,.017,.14+i%3*.05,i%3?light:0xcca476,t);
+  }
+  return a.build();
+}
+
+/** Keep both hoops and the off-centre bung rigidly attached during a tumble. */
+function barrel() {
+  const a=new GeoAcc().prim(UNIT.cyl16,0,0,0,.76,1.15,.76,0xffffff);
+  for (const side of [-1,1]) a.prim(UNIT.cyl16,0,side*.345,0,.802,.075,.802,0x838080);
+  return a.prim(UNIT.cyl,.23,.58,0,.12,.032,.12,0x716968).build();
+}
 
 /** One relief per movable wall section, scaled by the intact bay. */
 function rampartFace(){
@@ -66,7 +98,7 @@ function timberSpan(b: Section) {
   return mesh;
 }
 
-/** Draws the changeable parts of the map: doors that swing, glass that breaks, fences and barrels that can be flattened. */
+/** Draws the changeable parts of the map, including loose props and their resting poses. */
 export class DynProps {
   private group = new THREE.Group();
   private decks: THREE.InstancedMesh | null=null;
@@ -87,7 +119,8 @@ export class DynProps {
   private falling = new Map<Section,number>();
   private masonry: THREE.InstancedMesh | null = null;
   private boxes: THREE.InstancedMesh | null = null;
-  private cyls: THREE.InstancedMesh | null = null;
+  private loose: Partial<Record<'hay' | 'barrel', THREE.InstancedMesh>> = {};
+  private spin = new THREE.Quaternion();
   private glass: THREE.InstancedMesh | null = null;
   private doors: THREE.InstancedMesh | null = null;
   private slot = new Map<number, number>();
@@ -164,13 +197,21 @@ export class DynProps {
       this.masonry.castShadow=this.masonry.receiveShadow=true;
       this.group.add(this.masonry);
     }
-    const fences = dyn.breakables.filter((b) => b.kind === 'fence'), barrels = dyn.breakables.filter((b) => b.kind === 'barrel');
+    const fences = dyn.breakables.filter((b) => b.kind === 'fence');
     if (fences.length) {
       this.boxes = new THREE.InstancedMesh(UNIT.box, solid, fences.length * 3);
+      this.boxes.name='Fences';
       this.boxes.castShadow = true; this.boxes.receiveShadow = true;
       this.group.add(this.boxes);
     }
-    if (barrels.length) { this.cyls = new THREE.InstancedMesh(UNIT.cyl, solid, barrels.length*3); this.cyls.castShadow = true; this.group.add(this.cyls); }
+    for (const kind of ['hay','barrel'] as const) {
+      const count=dyn.breakables.filter(b=>b.kind===kind).length;
+      if (!count) continue;
+      const mesh=this.loose[kind]=new THREE.InstancedMesh(kind==='hay'?hayBale():barrel(),worldMat,count);
+      mesh.name=kind==='hay'?'Hay bales':'Barrels';
+      mesh.castShadow=mesh.receiveShadow=true;
+      this.group.add(mesh);
+    }
     if (dyn.panes.length) {
       this.glass = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0xa9d4e4, transparent: true, opacity: 0.32, depthWrite: false }), dyn.panes.length);
       this.group.add(this.glass);
@@ -195,8 +236,9 @@ export class DynProps {
   private pine(b:Section, progress:number) {
     const mesh=this.masonry!, leaves=this.crowns!, slot=this.pineSlots.get(b)!;
     const angle=progress*progress*Math.PI/2;
-    const dx=Math.cos(b.yaw)*Math.sin(angle), dz=-Math.sin(b.yaw)*Math.sin(angle);
-    this.q.setFromEuler(this.e.set(0,b.yaw,-angle,'YXZ'));
+    const yaw=b.stage===3 ? b.fallYaw??b.yaw : b.yaw;
+    const dx=Math.cos(yaw)*Math.sin(angle), dz=-Math.sin(yaw)*Math.sin(angle);
+    this.q.setFromEuler(this.e.set(0,yaw,-angle,'YXZ'));
     const length=b.h*(0.74-0.29*progress), width=b.w*(1-0.52*progress);
     this.p.set(b.x+dx*length/2,b.y+0.28+Math.cos(angle)*length/2,b.z+dz*length/2);
     this.m4.compose(this.p,this.q,this.s.set(width,length,width));
@@ -336,14 +378,45 @@ export class DynProps {
     mesh.boundingSphere=null;
   }
 
-  private barrel(b:Breakable,i:number) {
-    const mesh=this.cyls!;
-    if (!b.alive) {
-      for(let j=0;j<3;j++) mesh.setMatrixAt(i*3+j,ZERO);
+  /** The simulation owns the pose. Only rewrite the individual moved slot. */
+  moveProp(b:Breakable) {
+    this.drawProp(b,b.alive,b,b.motion?.spin,b.motion?.tip);
+  }
+
+  breakProp(b:Breakable) { this.drawProp(b,false,b); }
+
+  private drawProp(b:Breakable,alive:boolean,p:Pick<Breakable,'x'|'y'|'z'|'yaw'>,spin=0,tip=0) {
+    const i=this.slot.get(b.id);
+    if (i===undefined) return;
+    if (b.kind==='fence') {
+      const mesh=this.boxes!;
+      if (alive) {
+        this.set(mesh,i*3,b.x,b.y+.575,b.z,.13,1.15,.13,b.yaw,WOOD_D);
+        this.set(mesh,i*3+1,b.x,b.y+.5,b.z,b.len,.1,.06,b.yaw,b.color);
+        this.set(mesh,i*3+2,b.x,b.y+.95,b.z,b.len,.1,.06,b.yaw,b.color);
+        mesh.instanceColor!.needsUpdate=true;
+      } else for (let k=0;k<3;k++) mesh.setMatrixAt(i*3+k,ZERO);
+      mesh.boundingSphere=null;
+      mesh.instanceMatrix.needsUpdate=true;
       return;
     }
-    this.set(mesh,i*3,b.x,b.y+0.575,b.z,0.76,1.15,0.76,0,b.color);
-    for(let j=0;j<2;j++) this.set(mesh,i*3+j+1,b.x,b.y+0.23+j*0.69,b.z,0.802,0.075,0.802,0,0x433b32);
+    const mesh=this.loose[b.kind]!;
+    if (alive) {
+      if (b.kind==='hay') {
+        this.q.setFromEuler(this.e.set(spin,p.yaw,0,'YXZ'));
+        this.m4.compose(this.p.set(p.x,p.y+.7,p.z),this.q,this.s.set(b.len,1,1));
+      } else {
+        const c=Math.cos(tip), s=Math.sin(tip);
+        // The support point shifts from the bottom rim to the hoops.
+        const h=Math.max(.575*c+.38*s,.3825*c+.401*s);
+        this.q.setFromEuler(this.e.set(tip,p.yaw,0,'YXZ')).multiply(this.spin.setFromAxisAngle(UP,spin));
+        this.m4.compose(this.p.set(p.x,p.y+h,p.z),this.q,this.s.setScalar(1));
+      }
+    }
+    mesh.setMatrixAt(i,alive?this.m4:ZERO);
+    mesh.boundingBox=null;
+    mesh.boundingSphere=null;
+    mesh.instanceMatrix.needsUpdate=true;
   }
 
   /** Redraw everything from the current state (start of a match). */
@@ -382,11 +455,19 @@ export class DynProps {
     });
   }
 
+  replayProps(frame:FilmProps,last?:FilmProps) {
+    for (const b of this.dyn.breakables) {
+      const p=frame.moved.get(b.id);
+      if (last && last.broken[b.id]===frame.broken[b.id] && last.moved.get(b.id)===p) continue;
+      this.drawProp(b,!frame.broken[b.id],p??b.motion?.origin??b,p?.spin,p?.tip);
+    }
+  }
+
   sync() {
     this.syncLamps();
     this.dyn.bridges.forEach((d,i)=>this.drawDeck(i,d.down?1:0));
     const dyn = this.dyn;
-    let fi = 0, bi = 0;
+    const next={hay:0,barrel:0,fence:0};
     this.slot.clear();
     this.fractureSlots.clear();
     if (this.masonry) this.masonry.count=dyn.sections.length*4;
@@ -396,32 +477,17 @@ export class DynProps {
       else this.section(b);
     }
     for (const b of dyn.breakables) {
-      if (b.kind === 'fence' && this.boxes) {
-        this.slot.set(b.id, fi);
-        if (b.alive) {
-          this.set(this.boxes, fi * 3, b.x, b.y + 0.575, b.z, 0.13, 1.15, 0.13, b.yaw, WOOD_D);
-          this.set(this.boxes, fi * 3 + 1, b.x, b.y + 0.5, b.z, b.len, 0.1, 0.06, b.yaw, b.color);
-          this.set(this.boxes, fi * 3 + 2, b.x, b.y + 0.95, b.z, b.len, 0.1, 0.06, b.yaw, b.color);
-        } else for (let k = 0; k < 3; k++) this.boxes.setMatrixAt(fi * 3 + k, ZERO);
-        fi++;
-      } else if (b.kind === 'barrel' && this.cyls) {
-        this.slot.set(b.id, bi);
-        this.barrel(b,bi);
-        bi++;
-      }
+      const i=next[b.kind]++;
+      this.slot.set(b.id,i);
+      if (b.kind!=='fence') this.loose[b.kind]!.setColorAt(i,this.c.set(b.color));
+      this.moveProp(b);
     }
     if (this.glass) dyn.panes.forEach((p, i) => { if (p.broken) this.glass!.setMatrixAt(i, ZERO); else this.set(this.glass!, i, p.x, p.y + p.h / 2, p.z, p.w, p.h, 0.04, p.yaw, 0xffffff); });
     this.doorSwing.fill(-1);
-    for (const m of [this.boxes, this.cyls, this.glass]) if (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const m of [this.boxes, ...Object.values(this.loose), this.glass]) if (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     this.update();
   }
 
-  breakProp(b: Breakable) {
-    const i = this.slot.get(b.id);
-    if (i === undefined) return;
-    if (b.kind === 'fence' && this.boxes) { for (let k = 0; k < 3; k++) this.boxes.setMatrixAt(i * 3 + k, ZERO); this.boxes.instanceMatrix.needsUpdate = true; }
-    else if (b.kind==='barrel' && this.cyls) { this.barrel(b,i); this.cyls.instanceMatrix.needsUpdate = true; }
-  }
   breakPane(p: Pane) { if (this.glass) { this.glass.setMatrixAt(p.id, ZERO); this.glass.instanceMatrix.needsUpdate = true; } }
 
   /** Doors swing on their hinge; only the ones that moved are rewritten. */
@@ -479,6 +545,7 @@ export class DynProps {
     this.ramparts?.dispose();
     this.straps?.dispose();
     this.gables?.dispose();
-    for (const m of [this.boxes, this.cyls, this.glass, this.doors, this.masonry, this.crowns, this.decks]) m?.dispose();
+    for (const m of Object.values(this.loose)) { m.geometry.dispose(); m.dispose(); }
+    for (const m of [this.boxes, this.glass, this.doors, this.masonry, this.crowns, this.decks]) m?.dispose();
   }
 }

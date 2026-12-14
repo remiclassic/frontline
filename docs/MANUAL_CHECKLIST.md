@@ -135,6 +135,9 @@ they look, sound and feel with a real mouse, keyboard and screen.
 - [ ] Spawn shelter appears as a deploy point; medical station heals; repair station repairs vehicles.
 
 ### Vehicles
+- [ ] On Green Valley, nudge a hay bale with the Mule, brake and watch it roll to a stop. Hit a second bale at speed and drive through the straw without snagging.
+- [ ] Reverse into a barrel. Check that it tips, stops at a wall and leaves its old location clear. Rewind the 3D replay and check that the barrel returns to its starting position.
+- [ ] Drive parallel to a fence, then through it. Only the contacted panels should break. Repeat with Structural damage off and check that they stay intact.
 - [ ] Damage a vehicle until mobility and equipment show damaged/out of action on the HUD; it slows / cannot fire.
 - [ ] A crewman's field fix and the base repair bring components back; L lets passengers out.
 

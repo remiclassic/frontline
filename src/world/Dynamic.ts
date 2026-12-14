@@ -1,6 +1,6 @@
 import { Indoor } from './Indoor';
 import type { ReachWorks } from './ReachWorks';
-import { MAT_WOOD, type Collider, type ColliderWorld } from './Colliders';
+import { MAT_METAL, MAT_WOOD, type Collider, type ColliderWorld } from './Colliders';
 
 export interface Drawbridge {
   x:number; y:number; z:number; yaw:number;
@@ -17,7 +17,16 @@ export interface Door { broken?: boolean; id: number; x: number; y: number; z: n
 export interface Pane { id: number; x: number; y: number; z: number; yaw: number; w: number; h: number; broken: boolean; }
 /** yaw is the direction the climber faces. */
 export interface Ladder { x: number; z: number; yaw: number; y0: number; y1: number; roof?:{x:number;z:number;yaw:number}; }
-export interface Breakable { id: number; kind: 'fence' | 'barrel'; x: number; y: number; z: number; yaw: number; len: number; color: number; alive: boolean; col: Collider | null; }
+export interface Impact { vx:number; vz:number; }
+export interface PropMotion extends Impact {
+  origin: { x:number; y:number; z:number; yaw:number };
+  spin:number; tip:number;
+}
+export interface Breakable {
+  id:number; kind:'fence'|'barrel'|'hay';
+  x:number; y:number; z:number; yaw:number; len:number; color:number;
+  alive:boolean; col:Collider|null; motion?:PropMotion; impact?:Impact;
+}
 
 /** The parts of a battlefield that change during a match. Built with the map, reset at the start of every match. */
 export interface Section {
@@ -25,6 +34,7 @@ export interface Section {
   gable?: {x:number;y:number;z:number;w:number;h:number;d:number;color:number;col:Collider|null};
   id: number; kind: 'wall' | 'house' | 'crate' | 'gate' | 'rampart' | 'span' | 'pine' | 'parapet';
   material?:number;
+  impact?:Impact; fallYaw?:number;
   x:number; y:number; z:number; yaw:number; w:number; h:number; d:number; color:number;
   rails?: Collider[];
   initial?:number; raised?:boolean; savedStage?:number; reopenAt?:number; moveUntil?:number; stage:number; col:Collider|null; nav?:number[];
@@ -48,6 +58,8 @@ export class DynamicWorld {
   readonly pedestals=new Set<Collider>();
   readonly wrecks=new Map<number,{col:Collider;nav:number[]}>();
   sections: Section[] = [];
+  /** Only loose props, crates and fellable trees participate in vehicle impacts. */
+  readonly props = new WeakMap<Collider, Breakable | Section>();
   section(col: ColliderWorld, kind: Section['kind'], x:number, y:number, z:number, yaw:number, w:number,h:number,d:number,color:number,material?:number) {
     const part: Section = {id:this.sections.length,kind,x,y,z,yaw,w,h,d,color,material,stage:0,col:null};
     this.sections.push(part);
@@ -72,9 +84,11 @@ export class DynamicWorld {
     b.stage = stage;
     if (b.kind==='pine') {
       b.col=stage===3 ? null : world.addCyl(b.x,b.z,b.w/2,b.y,b.y+b.h,MAT_WOOD);
+      if (b.col) this.props.set(b.col,b);
       return;
     }
     b.col = stage === 3 ? null : world.addBox(b.x,b.z,b.w/2,b.d/2,b.yaw,b.y,b.y+b.h*(b.kind==='span'?1:stage===2?0.42:stage===1?0.85:1),b.material??(b.kind==='crate'||b.kind==='gate'?MAT_WOOD:0));
+    if (b.col && b.kind==='crate') this.props.set(b.col,b);
   }
   doors: Door[] = [];
   panes: Pane[] = [];
@@ -87,7 +101,11 @@ export class DynamicWorld {
 
   private doorCol(col: ColliderWorld, d: Door) { return col.addBox(d.x, d.z, d.w / 2, 0.07, d.yaw, d.y, d.y + d.h, MAT_WOOD); }
   private breakCol(col: ColliderWorld, b: Breakable) {
-    return b.kind === 'fence' ? col.addBox(b.x, b.z, b.len / 2, 0.08, b.yaw, b.y, b.y + 1.05, MAT_WOOD) : col.addCyl(b.x, b.z, 0.38, b.y, b.y + 1.15, 2);
+    const c = b.kind === 'fence' ? col.addBox(b.x, b.z, b.len / 2, 0.08, b.yaw, b.y, b.y + 1.05, MAT_WOOD)
+      : b.kind === 'hay' ? col.addCyl(b.x,b.z,Math.max(.7,b.len/2),b.y-.2,b.y+1.4,MAT_WOOD)
+      : col.addCyl(b.x,b.z,.38,b.y,b.y+1.15,MAT_METAL);
+    this.props.set(c,b);
+    return c;
   }
 
   addDoor(col: ColliderWorld, x: number, y: number, z: number, yaw: number, w: number, h: number, open: boolean) {
@@ -100,6 +118,7 @@ export class DynamicWorld {
     const b: Breakable = { id: this.breakables.length, kind, x, y, z, yaw, len, color, alive: true, col: null };
     b.col = this.breakCol(col, b);
     this.breakables.push(b);
+    return b;
   }
 
   setDoor(col: ColliderWorld, d: Door, open: boolean) {
@@ -125,12 +144,18 @@ export class DynamicWorld {
     for (const wreck of this.wrecks.values()) col.remove(wreck.col);
     this.wrecks.clear();
     for (const b of this.sections) {
+      b.impact=undefined; b.fallYaw=undefined;
       b.raised=false; b.savedStage=b.reopenAt=b.moveUntil=undefined; b.nav = undefined;
       if (b.stage!==(b.initial??0)) { this.setStage(col,b,b.initial??0); changed=true; }
     }
     for (const d of this.doors) d.broken=false;
     for (const p of this.panes) p.broken = false;
-    for (const b of this.breakables) if (!b.alive) { b.alive = true; b.col = this.breakCol(col, b); changed = true; }
+    for (const b of this.breakables) if (!b.alive || b.motion) {
+      if (b.col) col.remove(b.col);
+      if (b.motion) Object.assign(b,b.motion.origin);
+      b.motion=undefined; b.impact=undefined;
+      b.alive = true; b.col = this.breakCol(col, b); changed = true;
+    }
     for (const d of this.doors) { const open = ((d.id * 7) % 10) < 4; this.setDoor(col, d, open); d.swing = open ? 1 : 0; d.autoT = 0; }
     this.navDirty = false;
     return changed;

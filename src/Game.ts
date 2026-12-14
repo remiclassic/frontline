@@ -69,7 +69,8 @@ import { DynProps } from './render/DynProps';
 import { Access } from './ui/Access';
 import { TouchControls, touchWanted } from './ui/Touch';
 import type { Editor } from './editor/Editor';
-import type { Breakable, Pane, Door } from './world/Dynamic';
+import type { Breakable, Impact, Pane, Door } from './world/Dynamic';
+import type { ImpactKind } from './sim/PropPhysics';
 import { mulberry32 } from './core/math';
 import { CAMP_MAP } from './warcamp/Settlement';
 import { Warcamp } from './warcamp/Warcamp';
@@ -957,8 +958,19 @@ export class Game {
       this.dynProps?.section(b);
       this.audio.gate(b.x,b.y,b.z);
     });
+    const propImpact=(kind:ImpactKind, {x,y,z}:{x:number;y:number;z:number}, {vx,vz}:Impact, broken:boolean)=>{
+      if (Math.hypot(x-this.gr.camera.position.x,z-this.gr.camera.position.z)>90) return;
+      this.effects.propImpact(kind,x,y,z,vx,vz,broken);
+      this.audio.propImpact(kind,x,y,z,Math.hypot(vx,vz),broken);
+    };
+    m.ev.on('propMove', (b:Breakable) => this.dynProps?.moveProp(b));
+    m.ev.on('propBump', (b:Breakable) => propImpact(b.kind,b,b.motion!,false));
     m.ev.on('section', (b: import('./world/Dynamic').Section) => {
       this.dynProps?.section(b);
+      if (b.impact && (b.kind==='crate'||b.kind==='pine')) {
+        propImpact(b.kind,b,b.impact,true);
+        return;
+      }
       const dist=Math.hypot(b.x-this.gr.camera.position.x,b.z-this.gr.camera.position.z);
       if (dist<80) {
         this.effects.debris(b.x,b.y+b.h/2,b.z,b.color,this.input.touchMode ? 3 : 7);
@@ -966,7 +978,14 @@ export class Game {
       }
       if (dist<10) this.ui.note(['','Structure damaged','Partial collapse','Section cleared'][b.stage]);
     });
-    m.ev.on('propBreak', (b: Breakable) => { this.dynProps?.breakProp(b); this.effects.debris(b.x, b.y + 0.6, b.z, b.kind === 'fence' ? 0x8a6b45 : b.color, 7); this.audio.smash(b.x, b.y, b.z, b.kind === 'barrel'); });
+    m.ev.on('propBreak', (b: Breakable) => {
+      this.dynProps?.breakProp(b);
+      if (b.impact || b.kind==='hay') propImpact(b.kind,b,b.impact??{vx:0,vz:0},true);
+      else {
+        this.effects.debris(b.x,b.y+.6,b.z,b.kind==='fence'?0x8a6b45:b.color,7);
+        this.audio.smash(b.x,b.y,b.z,b.kind==='barrel');
+      }
+    });
     m.ev.on('paneBreak', (p: Pane) => { this.dynProps?.breakPane(p); this.effects.debris(p.x, p.y + p.h / 2, p.z, 0xcfe8f2, 9, 0.07); this.audio.glass(p.x, p.y, p.z); });
     m.ev.on('door', (e: { d: Door }) => this.audio.door(e.d.x, e.d.y + 1, e.d.z));
     this.access.bind(m);

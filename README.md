@@ -136,6 +136,11 @@ Try [Kestrel aircrew](https://remiclassic.github.io/frontline/play.html?aircrew)
 Start in a hover, launch a missile, take each door gun and return to the pilot seat.
 For ground practice, **Ride with your squad** starts you in the parked Mule.
 
+On Green Valley, try nudging a hay bale near Farmstead, then drive into another at speed.
+A gentle push rolls the bale away. A harder hit scatters straw. Barrels can tip and coast downhill.
+Heavier vehicles can break fences and wooden crates at lower speeds, especially on a direct hit.
+Stone walls and mature trees still block the way. Turning **Structural damage** off keeps map props fixed.
+
 | Action | Keyboard and mouse | Controller | Touch |
 | --- | --- | --- | --- |
 | Change crew position | X | RB | Tap the next role |

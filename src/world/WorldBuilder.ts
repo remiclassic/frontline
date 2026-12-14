@@ -648,6 +648,10 @@ export class WorldBuilder {
     }
   }
 
+  private hayBale(x:number, z:number, scale:number, yaw:number) {
+    this.dyn.addBreakable(this.col,'hay',x,this.h(x,z),z,yaw,1.35*scale,0xc9b25c);
+  }
+
   wreck(x: number, z: number, yaw: number) {
     const y = this.h(x, z);
     this.box(x, y - 0.1, z, 2.1, 1.1, 4.4, yaw, 0x4b3a34, true, MAT_METAL);
@@ -1045,8 +1049,7 @@ export class WorldBuilder {
     for (let i = 0; i < 9; i++) {
       const hx = o.x + this.r(-30, 30), hz = o.z + this.r(-30, 30);
       if (roadDist(hx, hz) < 5 || this.nav.isBlocked(hx, hz)) continue;
-      this.addInst('hay', hx, this.h(hx, hz), hz, this.r(0.9, 1.1), 1, this.r(0, 6), 1, 1, 1);
-      this.col.addCyl(hx, hz, 0.75, this.h(hx, hz) - 0.2, this.h(hx, hz) + 1.35, MAT_WOOD);
+      this.hayBale(hx,hz,this.r(0.9, 1.1),this.r(0, 6));
     }
     this.crates(o.x + 6, o.z - 6, 3);
     this.sandbags(o.x + 28, o.z - 8, o.x + 30, o.z + 2);
@@ -2190,8 +2193,7 @@ export class WorldBuilder {
     }
     if (MAP.vegetation.hay) for (const f of FIELDS) for (let i = 0; i < 3; i++) {
       const hx = this.r(f[0] + 4, f[1] - 4), hz = this.r(f[2] + 4, f[3] - 4);
-      this.addInst('hay', hx, this.h(hx, hz), hz, this.r(0.9, 1.15), 1, this.r(0, 6), 1, 1, 1);
-      this.col.addCyl(hx, hz, 0.75, this.h(hx, hz) - 0.2, this.h(hx, hz) + 1.35, MAT_WOOD);
+      this.hayBale(hx,hz,this.r(0.9, 1.15),this.r(0, 6));
     }
   }
 
@@ -2318,7 +2320,6 @@ export class WorldBuilder {
   private groundProps(): Record<string, THREE.BufferGeometry> {
     const rock = new GeoAcc();
     woodRock(rock, 0, 0, 0.36, 5);
-    const hay = new GeoAcc().prim(UNIT.cyl, 0, 0.7, 0, 1.4, 1.35, 1.4, 0xc9b25c, 0, 0, Math.PI / 2, 0.1);
     const pebble = new GeoAcc().prim(UNIT.ico, 0, 0.1, 0, 1, 0.6, 0.8, 0x8d877c, 0.3, 0.4).prim(UNIT.ico, 0.7, 0.05, 0.3, 0.6, 0.4, 0.5, 0x857f74, 0, 1.2);
     const reed = new GeoAcc();
     for (let i = 0; i < 6; i++) { const a = i * 1.05, rr = 0.1 + (i % 3) * 0.09; reed.prim(UNIT.cone4, Math.cos(a) * rr, 0.6 + (i % 2) * 0.2, Math.sin(a) * rr, 0.07, 1.2 + (i % 2) * 0.4, 0.07, i % 2 ? 0x7f9a4a : 0x6c8a42, (i - 2.5) * 0.05, 0, (i % 3 - 1) * 0.08); }
@@ -2330,7 +2331,7 @@ export class WorldBuilder {
     limb(log,[-0.71,0.21,0],[-0.41,0.71,0.21],0.087,0.045,0x54402e,5,0xd2b37e);
     limb(log,[0.54,0.18,0],[0.76,0.47,-0.44],0.094,0.011,0x60442b,5);
     for (let i=0;i<4;i++) log.prim(UNIT.ico,i*0.24-0.24,0.352,0.07,0.38,0.17,0.25,0x657436,0.27,1.7*i);
-    return { rock:rock.build(), hay:hay.build(), stump:stump.build(), log:log.build(), reed:reed.build(), pebble:pebble.build() };
+    return { rock:rock.build(), stump:stump.build(), log:log.build(), reed:reed.build(), pebble:pebble.build() };
   }
 
   private buildInstances() {
@@ -2341,7 +2342,7 @@ export class WorldBuilder {
     for (const [type,data] of Object.entries(this.inst)) {
       const stream=type==='grass' && MAP.vegetation.grass>0 ? meadow(this.terrain,this.nav,this.paths) : undefined;
       if (!data.length && !stream) continue;
-      const hard=['rock','pebble','hay','stump','log','cactus','mushroom','litter'].includes(type);
+      const hard=['rock','pebble','stump','log','cactus','mushroom','litter'].includes(type);
       const material=hard ? worldMat : foliageMat;
       if(floors.has(type)){
         const persistent=type==='bush'||type==='log'||type==='stump';

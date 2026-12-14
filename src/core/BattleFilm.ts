@@ -20,6 +20,8 @@ function fleetSize(m: Match) {
 }
 export type FilmCue = {time:number;kind:'flash';x:number;y:number;z:number;ex:number;ey:number;ez:number;wide:boolean}
   | {time:number;kind:'burst'|'smoke';x:number;y:number;z:number;radius:number};
+type PropPose = {x:number;y:number;z:number;yaw:number;spin:number;tip:number};
+export type FilmProps = {broken:Uint8Array;moved:ReadonlyMap<number,PropPose>};
 interface Sample {
   hour:number;weather:Weather;
   pier:boolean;
@@ -28,6 +30,7 @@ interface Sample {
   fleet: Float32Array;
   flags: Float32Array;
   structures: Uint8Array;
+  props: FilmProps;
 }
 export interface FilmMark { time:number; label:string; actor?:number; vehicle?:number; }
 export interface FilmPose {
@@ -38,6 +41,40 @@ export interface FilmPose {
   fleet:Vehicle[];
   flags:Float32Array;
   structures:Uint8Array;
+  props:FilmProps;
+}
+
+/** Share the damage mask and stationary poses across samples. A rolling barrel
+ * only needs its own new pose, even after hundreds of fence panels break. */
+function propSnapshot(m:Match,last?:FilmProps):FilmProps {
+  const parts=m.dyn.breakables;
+  let broken=last?.broken??new Uint8Array(parts.length);
+  let moved:Map<number,PropPose>|undefined;
+  for(const {id,alive,motion,x,y,z,yaw} of parts) {
+    if(broken[id]!==+!alive) {
+      if(broken===last?.broken)broken=broken.slice();
+      broken[id]=+!alive;
+    }
+    if(!alive||!motion)continue;
+    const p=last?.moved.get(id), {spin,tip}=motion;
+    if(p&&p.x===x&&p.y===y&&p.z===z&&p.yaw===yaw&&p.spin===spin&&p.tip===tip)continue;
+    (moved??=new Map(last?.moved)).set(id,{x,y,z,yaw,spin,tip});
+  }
+  return !moved&&last?.broken===broken?last:{broken,moved:moved??last?.moved??new Map()};
+}
+
+function mixProps(a:FilmProps,b:FilmProps,k:number):FilmProps {
+  if(!k||a.moved===b.moved)return a;
+  let moved:Map<number,PropPose>|undefined;
+  for(const [id,p] of a.moved) {
+    const q=b.moved.get(id);
+    if(!q||q===p)continue;
+    (moved??=new Map(a.moved)).set(id,{
+      x:p.x+(q.x-p.x)*k,y:p.y+(q.y-p.y)*k,z:p.z+(q.z-p.z)*k,
+      yaw:angle(p.yaw,q.yaw,k),spin:p.spin+(q.spin-p.spin)*k,tip:p.tip+(q.tip-p.tip)*k
+    });
+  }
+  return moved?{broken:a.broken,moved}:a;
 }
 
 function snapshot(m:Match,hour:number,weather:Weather,last?:Sample):Sample {
@@ -72,7 +109,7 @@ function snapshot(m:Match,hour:number,weather:Weather,last?:Sample):Sample {
     fleet[cursor++]=mount.pitch;
   }
   m.objectives.forEach((o,i)=>flags.set([o.owner,o.control,Number(!!o.crown?.broken)],i*3));
-  return {time:m.time,hour,weather,people,fleet,flags,structures,pier:!!m.scenario?.journey?.built};
+  return {time:m.time,hour,weather,people,fleet,flags,structures,props:propSnapshot(m,last?.props),pier:!!m.scenario?.journey?.built};
 }
 
 // Render-only instances share immutable definitions with live entities. No seek
@@ -175,13 +212,14 @@ export class BattleFilm {
       people:m.soldiers.map(s=>Object.assign(proxy(s),{showBody:true,gait:Object.create(s.gait),
         slots:s.slots.map(slot=>({...slot})),reviver:null,draggedBy:null,dragging:null})),
       fleet:m.vehicles.map(v=>Object.assign(proxy(v),{seats:v.seats.map(()=>null),tow:null,mounts:v.mounts.map(g=>({...g}))})),
-      time:0,flags:f[0].flags,structures:f[0].structures,pier:false,hour:0,weather:f[0].weather
+      time:0,flags:f[0].flags,structures:f[0].structures,props:f[0].props,pier:false,hour:0,weather:f[0].weather
     };
     time=clamp(time,this.start,this.end);
     let lo=0,hi=f.length;
     while(lo+1<hi){const mid=(lo+hi)>>1;if(f[mid].time<=time)lo=mid;else hi=mid;}
     const a=f[lo],b=f[hi]??a,span=b.time-a.time,k=span?(time-a.time)/span:0;
     pose.time=time;pose.flags=a.flags;pose.structures=a.structures;pose.pier=a.pier;
+    pose.props=mixProps(a.props,b.props,k);
     pose.hour=(a.hour+((b.hour-a.hour+36)%24-12)*k+24)%24;pose.weather=a.weather;
     const u=a.fleet,w=b.fleet;
     let cursor=wheel*pose.fleet.length;

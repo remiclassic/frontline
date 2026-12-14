@@ -15,7 +15,16 @@ describe.each(MAP_IDS)('battle on %s', (id) => {
     const w = world(id);
     seed(1000 + id.length);
     const m = match(w);
-    for (let t = 0; t < 300; t += 20) { run(m, 20); expect(sane(m)).toBe(''); }
+    // Crews may dismount and abandoned vehicles can return to their bay
+    // before the last sample. Measure actual travel throughout the match.
+    let furthestFromBay = 0;
+    for (let t = 0; t < 300; t += 20) {
+      run(m, 20);
+      expect(sane(m)).toBe('');
+      for (const v of m.vehicles) {
+        furthestFromBay = Math.max(furthestFromBay, Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z));
+      }
+    }
     expect(kills(m)).toBeGreaterThan(8);
     expect(m.tickets[0]).toBeLessThan(250);
     expect(m.tickets[1]).toBeLessThan(250);
@@ -23,8 +32,7 @@ describe.each(MAP_IDS)('battle on %s', (id) => {
     const stuck = m.soldiers.filter((s) => s.ai && s.state === 'alive' && m.terrain.heightAt(s.pos.x, s.pos.z) < -1.3);
     expect(stuck.length).toBeLessThanOrEqual(4);
     for (const t of [0, 1]) expect(m.teams[t].filter((s) => s.ai && (s.state !== 'dead' || s.deaths > 0) && Math.hypot(s.pos.x - HQ[t].x, s.pos.z - HQ[t].z) > 90).length).toBeGreaterThan(2);
-    // AI crews took vehicles out of the motor pool
-    expect(m.vehicles.filter((v) => !v.alive || Math.hypot(v.pos.x - v.home.x, v.pos.z - v.home.z) > 40 || v.respawnT > 0).length + m.vehicles.filter((v) => v.occupied).length).toBeGreaterThan(0);
+    expect(furthestFromBay, 'AI crews took vehicles out of the motor pool').toBeGreaterThan(40);
     cleanup(w, m);
   });
 });

@@ -35,13 +35,17 @@ export class ColliderWorld {
 
   private insert(c: Collider) {
     this.all.push(c);
+    this.index(c);
+    this.count++; this.onChange?.(c);
+  }
+
+  private index(c: Collider) {
     const x0 = Math.max(0, Math.floor((c.bx0 + this.half) / CELL)), x1 = Math.min(this.N - 1, Math.floor((c.bx1 + this.half) / CELL));
     const z0 = Math.max(0, Math.floor((c.bz0 + this.half) / CELL)), z1 = Math.min(this.N - 1, Math.floor((c.bz1 + this.half) / CELL));
     for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
       const k = iz * this.N + ix;
       (this.cells[k] ??= []).push(c);
     }
-    this.count++; this.onChange?.(c);
   }
 
   addBox(x: number, z: number, hx: number, hz: number, yaw: number, y0: number, y1: number, mat = MAT_STONE): Collider {
@@ -69,6 +73,11 @@ export class ColliderWorld {
   remove(c: Collider) {
     const ai = this.all.lastIndexOf(c);
     if (ai >= 0) this.all.splice(ai, 1);
+    this.unindex(c);
+    this.count--; this.onChange?.(c);
+  }
+
+  private unindex(c: Collider) {
     const x0 = Math.max(0, Math.floor((c.bx0 + this.half) / CELL)), x1 = Math.min(this.N - 1, Math.floor((c.bx1 + this.half) / CELL));
     const z0 = Math.max(0, Math.floor((c.bz0 + this.half) / CELL)), z1 = Math.min(this.N - 1, Math.floor((c.bz1 + this.half) / CELL));
     for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
@@ -77,7 +86,17 @@ export class ColliderWorld {
       const i = l.indexOf(c);
       if (i >= 0) l.splice(i, 1);
     }
-    this.count--; this.onChange?.(c);
+  }
+
+  /** Keep the same collider and its slot in all while a loose prop rolls.
+   * Navigation needs both the vacated cells and the new footprint. */
+  moveCylinder(c: Collider, x:number, z:number, r:number, y0:number, y1:number) {
+    this.onChange?.(c);
+    this.unindex(c);
+    c.x=x; c.z=z; c.hx=c.hz=c.r=r; c.y0=y0; c.y1=y1;
+    c.bx0=x-r; c.bx1=x+r; c.bz0=z-r; c.bz1=z+r;
+    this.index(c);
+    this.onChange?.(c);
   }
 
   /** Collect colliders whose bounds are within r of (x, z). */
@@ -100,7 +119,7 @@ export class ColliderWorld {
   }
 
   /** Push a circle out of obstacles overlapping the vertical span [feetY + step, feetY + height]. Mutates p. */
-  resolveCircle(p: { x: number; z: number }, radius: number, feetY: number, height: number, step = 0.45): boolean {
+  resolveCircle(p: { x: number; z: number }, radius: number, feetY: number, height: number, step = 0.45, ignore?: Collider): boolean {
     let moved = false;
     const x0 = Math.max(0, Math.floor((p.x - radius + this.half) / CELL)), x1 = Math.min(this.N - 1, Math.floor((p.x + radius + this.half) / CELL));
     const z0 = Math.max(0, Math.floor((p.z - radius + this.half) / CELL)), z1 = Math.min(this.N - 1, Math.floor((p.z + radius + this.half) / CELL));
@@ -109,18 +128,8 @@ export class ColliderWorld {
       if (!l) continue;
       for (let i = 0; i < l.length; i++) {
         const c = l[i];
-        if (c.y1 <= feetY + step || c.y0 >= feetY + height) continue;
-        if (c.kind === 1) {
-          const dx = p.x - c.x, dz = p.z - c.z;
-          const rr = radius + c.r;
-          const d2 = dx * dx + dz * dz;
-          if (d2 < rr * rr) {
-            const d = Math.sqrt(d2);
-            p.x = c.x + (d ? dx / d : 1) * rr;
-            p.z = c.z + (d ? dz / d : 0) * rr;
-            moved = true;
-          }
-        } else if (resolveCircleBox(p, radius, c)) moved = true;
+        if (c === ignore || c.y1 <= feetY + step || c.y0 >= feetY + height) continue;
+        if (resolveCircleCollider(p,radius,c)) moved = true;
       }
     }
     return moved;
@@ -209,6 +218,18 @@ export class ColliderWorld {
     if (found) hit.t = best;
     return found;
   }
+}
+
+/** Project out of one obstacle. The displacement gives the contact normal and depth. */
+export function resolveCircleCollider(p:{x:number;z:number}, radius:number, c:Collider) {
+  if (c.kind === 0) return resolveCircleBox(p,radius,c);
+  const dx=p.x-c.x, dz=p.z-c.z, rr=radius+c.r;
+  const d2=dx*dx+dz*dz;
+  if (d2 >= rr*rr) return false;
+  const d=Math.sqrt(d2);
+  p.x=c.x+(d ? dx/d : 1)*rr;
+  p.z=c.z+(d ? dz/d : 0)*rr;
+  return true;
 }
 
 // Grid obstacles and live vehicles share the same rounded corner and side contacts.

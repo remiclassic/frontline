@@ -42,7 +42,7 @@ export function captureDamage(m:Match,previous:Damage):Damage {
   }
   for(const d of m.dyn.doors)record('door',d,d.broken?3:0);
   for(const p of m.dyn.panes)record('pane',p,p.broken?3:0);
-  for(const b of m.dyn.breakables)record('prop',b,b.alive?0:3);
+  for(const b of m.dyn.breakables)record('prop',b.motion?.origin??b,b.alive?0:3);
   // Only abandoned ground vehicles still present at the whistle. Keep base
   // exits, spawn bays, water and the capture markers free on the next visit.
   for(const v of m.vehicles) {
@@ -75,7 +75,7 @@ export function applyDamage(d:Damage,dyn:DynamicWorld,col:ColliderWorld,nav:NavG
     dyn.setDoor(col,door,true);door.broken=true;door.swing=1;
   }
   for(const p of dyn.panes)if(parts.has(key('pane',p)))p.broken=true;
-  for(const b of dyn.breakables)if(parts.has(key('prop',b)))dyn.destroy(col,b);
+  for(const b of dyn.breakables)if(parts.has(key('prop',b.motion?.origin??b)))dyn.destroy(col,b);
   col.stabilizeContacts();
   nav.bakeVehicleGrid(col.all,(x,z)=>terrain.heightAt(x,z));
   dyn.navDirty=false;

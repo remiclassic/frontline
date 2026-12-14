@@ -32,11 +32,12 @@ import { Gait } from './Gait';
 import { Vehicle, COMP, compState, type VehicleType } from './Vehicle';
 import { mountRay, setMountAim } from './Mounts';
 import { moveAgainstPlayer } from './VehicleContact';
+import { PropPhysics } from './PropPhysics';
 import { maritime, hasJourney, port, pier, buoy } from './Journey';
 import { AIBrain, AISystem, type OrderType } from './AI';
 import { Commander } from './Commander';
 import { RULES, standardVerdict, type ModeRules, type ConvoyState, type SurvivalState, type TerritoryState } from './Modes';
-import { DynamicWorld, type Door, type Pane, type Section } from '../world/Dynamic';
+import { DynamicWorld, type Breakable, type Door, type Impact, type Pane, type Section } from '../world/Dynamic';
 import { BattleEvents } from './Events';
 import { scaleFor, scaleVehicles, type ScalePlan } from './Scale';
 
@@ -146,6 +147,7 @@ export class Match {
   /** the player is running the battle from the command post, not from the field */
   commanding = false;
   vehicles: Vehicle[] = [];
+  readonly props = new PropPhysics(this);
   objectives: Objective[] = [];
   grenades: Grenade[] = [];
   missiles: Missile[] = [];
@@ -1626,8 +1628,9 @@ export class Match {
     this.ev.emit('gateRaised',b);
     this.notice('Opening gate · lowering bridge');
   }
-  damageSection(b:Section, levels=1) {
+  damageSection(b:Section, levels=1, impact?:Impact) {
     if (this.battle.destruction === false || b.stage===3 || !Number.isFinite(levels) || levels<1) return;
+    b.impact=impact;
     this.dyn.setStage(this.col,b,Math.min(3,b.stage+Math.floor(levels)));
     if (b.stage===3) b.reopenAt=undefined;
     if (b.stage===3 && b.nav) { this.nav.removeDynamic(b.nav); b.nav=undefined; }
@@ -1635,7 +1638,7 @@ export class Match {
     if (b.kind==='span' && b.stage===3) {
       b.nav=this.nav.addDynamic(b.x,b.z,b.w/2,b.d/2+1,0);
       this.notice('Bridge closed · crossing marked on map');
-    } else if (this.battle.hazards && b.stage===3 && b.kind!=='gate' && this.smokes.length<8 &&
+    } else if (!impact && this.battle.hazards && b.stage===3 && b.kind!=='gate' && this.smokes.length<8 &&
         !this.smokes.some(c=>c.closure && Math.hypot(c.x-b.x,c.z-b.z)<9)) {
       const closure=this.nav.addDynamic(b.x,b.z,3,3,0);
       this.smokes.push({id:this.nextId++,x:b.x,y:b.y+1.2,z:b.z,r:3.4,life:this.battle.weather==='rain'?5:12,closure});
@@ -1643,8 +1646,9 @@ export class Match {
     }
     this.ev.emit('section',b);
   }
-  breakProp(b: import('../world/Dynamic').Breakable) {
+  breakProp(b:Breakable, impact?:Impact) {
     if (this.battle.destruction===false || !b.alive) return;
+    b.impact=impact;
     this.dyn.destroy(this.col, b);
     this.ev.emit('propBreak', b);
   }
@@ -1685,18 +1689,7 @@ export class Match {
         else if (!near && d.open && d.autoT && this.time > d.autoT) { if (this.toggleDoor(d, null)) d.autoT = 0; else d.autoT = this.time + 2; }
       }
     }
-    // vehicles flatten fences and knock barrels aside
-    for (const v of this.vehicles) {
-      if (this.battle.destruction===false || !v.alive || Math.abs(v.speed) < 3) continue;
-      const reach = v.spec.hz + 1.2;
-      for (const b of dyn.breakables) {
-        if (!b.alive) continue;
-        const ex = b.x - v.pos.x, ez = b.z - v.pos.z;
-        if (ex * ex + ez * ez > (reach + b.len) ** 2 || Math.abs(b.y - v.pos.y) > 2.5) continue;
-        const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-        if (Math.abs(ex * fx + ez * fz) < v.spec.hz + 0.9 && Math.abs(ex * fz - ez * fx) < v.spec.hx + 0.4 + b.len * 0.5) { this.breakProp(b); v.speed *= b.kind === 'fence' ? 0.93 : 0.85; }
-      }
-    }
+    this.props.update(dt);
     // routes are re-planned shortly after the battlefield changes
     this.navMs=0;
     if (this.nav.pending) {
@@ -2502,6 +2495,12 @@ export class Match {
       const x=v.home.x+fx*v.railDistance,z=v.home.z+fz*v.railDistance;
       const height=(d:number)=>this.terrain.heightAt(x+fx*d,z+fz*d);
       v.pos.set(x,height(0)+0.09,z);
+      if (v.speed && this.battle.destruction!==false) {
+        // Only the leading end clears loose props. The track fixes the train's path.
+        const lead=Math.sign(v.speed)*(sp.hz-sp.hx);
+        _p.x=x+fx*lead; _p.z=z+fz*lead;
+        this.props.resolve(v,_p,sp.hx,.6,fx*v.speed,fz*v.speed);
+      }
       v.pitch=Math.atan2(height(3)-height(-3),6);
       v.wheelSpin+=v.speed*dt/0.61;
       if (!v.delivered && v.railDistance===v.railLength && v.driver) {
@@ -2525,15 +2524,21 @@ export class Match {
     v.yaw += v.steer * sp.turn * (v.mob <= COMP.damaged ? 0.75 : 1) * grip * dt * (1 - 0.35 * Math.abs(v.speed) / sp.maxSpeed);
     if (Math.abs(v.speed) > 0.02) {
       const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-      let nx = v.pos.x + fx * v.speed * dt, nz = v.pos.z + fz * v.speed * dt;
-      // two collision circles: front and rear
+      let nx=v.pos.x, nz=v.pos.z;
+      // Visit the leading circle first in either gear. Even at top speed a
+      // small vehicle must meet a thin rail before passing its centre line.
+      const radius=sp.hx+.15, lead=Math.sign(v.speed)*sp.hz*.55;
+      const steps=Math.max(1,Math.ceil(Math.abs(v.speed)*dt/radius));
       let pushed = 0;
-      for (const o of [0.55, -0.55]) {
-        _p.x = nx + fx * sp.hz * o; _p.z = nz + fz * sp.hz * o;
-        const bx = _p.x, bz = _p.z;
-        if (this.col.resolveCircle(_p, sp.hx + 0.15, v.pos.y, sp.height, 0.6)) {
-          nx += _p.x - bx; nz += _p.z - bz;
-          pushed += Math.hypot(_p.x - bx, _p.z - bz);
+      for (let i=0;i<steps;i++) {
+        nx+=fx*v.speed*dt/steps; nz+=fz*v.speed*dt/steps;
+        for (const o of [lead,-lead]) {
+          _p.x=nx+fx*o; _p.z=nz+fz*o;
+          const bx = _p.x, bz = _p.z;
+          if (this.props.resolve(v,_p,radius,.6,fx*v.speed,fz*v.speed)) {
+            nx += _p.x - bx; nz += _p.z - bz;
+            pushed += Math.hypot(_p.x - bx, _p.z - bz);
+          }
         }
       }
       if (pushed > 0.02) v.speed *= Math.max(0, 1 - pushed * 6);
@@ -2606,7 +2611,7 @@ export class Match {
       const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
       _p.x = v.pos.x + fx * v.speed * dt; _p.z = v.pos.z + fz * v.speed * dt;
       const bx = _p.x, bz = _p.z;
-      if (this.col.resolveCircle(_p, sp.hx + 0.8, v.pos.y, sp.height, 0.3)) {
+      if (this.props.resolve(v,_p,sp.hx+.8,.3,fx*v.speed,fz*v.speed)) {
         // flying into a building or a tree hurts
         const hit = Math.hypot(_p.x - bx, _p.z - bz);
         if (Math.abs(v.speed) > 9 && hit > 0.03) this.damageVehicle(v, Math.abs(v.speed) * 9, null);

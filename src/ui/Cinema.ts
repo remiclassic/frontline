@@ -20,6 +20,7 @@ export class Cinema {
   private x=0; private y=0;
   private held=new Map<number,string>();
   private last?:Uint8Array;
+  private lastProps?:FilmPose['props'];
   private seek=true;
   private find=<T extends HTMLElement=HTMLButtonElement>(selector:string)=>this.root.querySelector<T>(selector)!;
   private get mode(){return this.find<HTMLSelectElement>('.cineMode').value;}
@@ -175,6 +176,10 @@ export class Cinema {
     if(this.last!==pose.structures){
       this.g.dynProps?.replaySections(pose.structures,this.last);
       this.last=pose.structures;
+    }
+    if(this.lastProps!==pose.props){
+      this.g.dynProps?.replayProps(pose.props,this.lastProps);
+      this.lastProps=pose.props;
     }
     this.g.views?.update(Math.min(step,.05),this.cam,pose,this.seek);
     this.seek=false;

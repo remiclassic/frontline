@@ -6,6 +6,7 @@ import { CampAmbience } from './CampAmbience';
 import { TEAMS } from '../config';
 import { Settings } from '../core/Settings';
 import { clamp } from '../core/math';
+import type { ImpactKind } from '../sim/PropPhysics';
 
 type Bus = 'sfx' | 'steps' | 'amb' | 'ui' | 'radio' | 'music';
 
@@ -374,6 +375,20 @@ export class AudioManager {
   smash(x: number, y: number, z: number, metal: boolean) {
     this.play(metal ? 'barrel' : 'wood', 'sfx', .72, .86 + Math.random() * .22, x, y, z, 8, 90);
     this.play('thud', 'sfx', .45, .8, x, y, z, 8, 90, .045);
+  }
+  propImpact(kind: ImpactKind, x: number, y: number, z: number, speed: number, broken: boolean) {
+    const gain = clamp(Math.abs(speed) / 12, .22, 1) * (broken ? 1 : .68);
+    const pitch = .93 + Math.random() * .14;
+    if (kind === 'hay') {
+      this.play('hay', 'sfx', .76 * gain, (broken ? .81 : 1) * pitch, x, y + .5, z, 8, 42);
+    } else if (kind === 'barrel') {
+      this.play('barrel', 'sfx', .84 * gain, pitch, x, y + .5, z, 8, 78);
+      this.play('clack', 'sfx', .53 * gain, .67 * pitch, x, y, z, 8, 64, broken ? .06 : .3);
+    } else {
+      this.play('thud', 'sfx', .86 * gain, kind === 'pine' ? .6 : .86, x, y + .4, z, 8, 86);
+      this.play('clack', 'sfx', .74 * gain, .86 * pitch, x, y + .7, z, 8, 75);
+      if (broken) this.play('wood', 'sfx', .55 * gain, .83 * pitch, x, y, z, 8, 65, .09);
+    }
   }
   door(x: number, y: number, z: number) { this.play('hinge','sfx',.22,1.4+Math.random()*.2,x,y,z,4,31);this.play('clack', 'sfx', 0.5, 0.55 + Math.random() * 0.1, x, y, z, 4, 40); }
   stepAt(x: number, y: number, z: number, surface='grass', quiet=false) {
