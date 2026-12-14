@@ -4,7 +4,7 @@ const symbols:Record<string,string>={
   ops:'campaign', scen:'missions', battle:'custom', browse:'map', packages:'inventory', realm:'siege',
   kits:'inventory', pack:'inventory', lists:'library', about:'home', class:'company',
   stats:'trophy', highlights:'trophy', custom:'customize', settings:'settings',
-  keys:'custom', training:'training', howto:'campaign', squads:'company',
+  keys:'custom', training:'training', journal:'campaign', squads:'company',
 };
 
 /** Accept trusted markup or an already escaped title, including player-created names. */

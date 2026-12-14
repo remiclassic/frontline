@@ -1435,6 +1435,14 @@ export class Game {
       if(this.still){if(code==='Escape')this.closePhoto();return;}
       if(this.cinema){this.cinema.key(code);return;}
       if(this.visit){this.visit.key(code);return;}
+      if (this.ui.journal) { this.ui.journal.key(code); return; }
+      if (code === 'F1' && !this.ui.modalOpen && !this.ui.shop.open && !this.bench && !this.spectate &&
+          (this.state === 'playing' || this.state === 'paused' || this.state === 'deploy' ||
+           (this.state === 'menu' && (!this.camp || this.camp.browsing || this.camp.canBrowse)))) {
+        if (this.state === 'playing') this.pause();
+        this.ui.openModal('journal');
+        return;
+      }
       if (this.camp && this.state === 'menu' && this.camp.key(code)) return;
       if (this.ui.shop.key(code)) return;
       if (this.ui.packInput(code)) return;

@@ -409,7 +409,7 @@ export class TouchControls {
     // Keep the landscape prompt for walking, other activities and battles.
     if(this.portrait){
       const camp=g.state==='menu'?g.camp:undefined;
-      const browsing=g.state==='menu'&&(g.ui.trainingOpen||g.ui.storyOpen||g.ui.mechOpen||g.ui.workshopOpen||((camp?.browsing||camp?.walker.performing)&&!g.ui.modalOpen));
+      const browsing=!!g.ui.journal || g.state==='menu'&&(g.ui.trainingOpen||g.ui.storyOpen||g.ui.mechOpen||g.ui.workshopOpen||((camp?.browsing||camp?.walker.performing)&&!g.ui.modalOpen));
       this.rotate.classList.toggle('show',!browsing);
       this.rotate.classList.toggle('can-browse',!!camp?.canBrowse);
       if(g.state==='playing')return g.pause();

@@ -722,7 +722,7 @@ export class Warcamp {
         const glasses=g.touch?'Tap the binoculars to look through them. Tap Zoom to change magnification and Lower to put them away.':
           g.input.padActive?'Use LT or toggle with RB for binoculars. Press X to zoom.':
           `Use the right mouse button or toggle binoculars with ${label('KeyF')}. Scroll or press ${label('KeyR')} to zoom.`;
-        body='<p>Move with WASD, hold Shift to run. Click the scene to look around or use the arrow keys. V changes perspective. Press E to talk or use a station, T to find someone, M for the map and Q for shortcuts.</p><p>'+glasses+'</p><p>Press B to change your main. Open emotes with G or wave with H. Visitors with name tags can respond.</p>'+grid(b('barracks','Characters'),emoteButton(),b('track:barracks','Find the barracks'),b('social','Camp residents'),b('modal:howto','Field manual'),b('modal:settings','Settings'),b('map','Camp map'));break;
+        body='<p>Move with WASD, hold Shift to run. Click the scene to look around or use the arrow keys. V changes perspective. Press E to talk or use a station, T to find someone, M for the map and Q for shortcuts.</p><p>'+glasses+'</p><p>Press B to change your main. Open emotes with G or wave with H. Visitors with name tags can respond.</p>'+grid(b('barracks','Characters'),emoteButton(),b('track:barracks','Find the barracks'),b('social','Camp residents'),b('modal:journal','Field Journal'),b('modal:settings','Settings'),b('map','Camp map'));break;
       }
     }
     if(id==='hall')body=grid(b('archive','Hall of keepsakes','Stories & campaign honours','record'),b('hearth','My company','Recruit & build','campaign'),

@@ -798,9 +798,7 @@ ul.pkbad { color: #e0574a; }
 #modalBox[data-page=highlights] output {white-space:nowrap;font-variant-numeric:tabular-nums}
 #modalBox[data-page=highlights] small {display:block;text-align:center}
 @media(max-height:390px){#modalBox[data-page=highlights] canvas {max-width:43vh}}
-.guideFilter {display:flex;align-items:center;gap:10px;margin:10px 0}
-.guideFilter input {flex:1;min-width:0;min-height:42px;font-size:16px}
-#modalBox:is([data-page=howto],[data-page=training]) [hidden] {display:none!important}
+#modalBox[data-page=training] [hidden] {display:none!important}
 
 @media (orientation:landscape) and (min-width:560px) and (max-height:480px) {
   #modalBox[data-page=realm] .realmGrid {grid-template-columns:minmax(0,1.55fr) minmax(205px,1fr);gap:10px}

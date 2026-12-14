@@ -25,7 +25,7 @@ const symbols:Record<string,string> = {
   lodge:'hunts', armory:'play', training:'training', motor:'iron', gate:'hub',
   mechs:'iron', 'modal:mech':'custom', 'modal:mechBattles':'play',
   infirmary:'shield', workshop:'custom', fire:'hub', tavern:'hub', gym:'training', rangebook:'training',
-  'modal:custom':'customize', 'modal:frontier':'frontier', 'modal:howto':'campaign',
+  'modal:custom':'customize', 'modal:frontier':'frontier', 'modal:journal':'campaign',
   'modal:settings':'settings', 'modal:stats':'trophy', 'modal:ops':'missions', 'hunts:bestiary':'campaign',
   'hunts:contracts':'hunts', 'hunts:forge':'shield', 'works:pack':'inventory',
   'works:craft':'custom', 'works:gather':'frontier', 'works:build':'siege',
@@ -70,6 +70,7 @@ export function hud(touch:boolean) {
           <path d="M5 16Q5 12 9 12M21 16Q21 12 25 12" fill="none" stroke="currentColor" stroke-width="1.4"/>
         </svg>${touch?'':'<kbd id="wc-binocular-key">F</kbd>'}
       </button>
+      <button data-camp="modal:journal" aria-label="Field Journal" title="Field Journal · How to play">${warIcon('campaign')}<span>Journal</span></button>
       <button data-camp="modal:settings" aria-label="Settings">${warIcon('settings')}</button>
     </div>
     <button id="wc-way" data-camp="map" hidden></button>
@@ -116,6 +117,7 @@ export function quick(g:Game) {
     button('play','Quick Play',MAPS[battle.map].name+' · '+MODES[battle.mode].name,'play',true),
     button('modal:story','Story Mode',g.ui.story.label,'campaign',true),
     button('command','War table','Modes & campaigns','campaign'),
+    button('modal:journal','Field Journal','How to play, controls & tips','howto'),
     button('tavern','The Copper Acorn','Tavern · Poker, piano & brawls'),
     button('gym','Gilded Gains Gym','Work out with Anaflow'),
     button('mechs','Mech Foundry','Customize & play mech battles'),
@@ -140,7 +142,7 @@ export function quick(g:Game) {
     button('hall','Progression','Service record','record'),
     button('board','Challenges','Mission board','scenario'),
     button('modal:settings','Settings','Accessibility & controls','settings'),
-    button('gate','Help','Orientation & manual','howto'),
+    button('gate','Orientation','Getting around camp','howto'),
     button('modal:about','About & saves','Import or export','about'),
     button('photo','Photo mode','Light, weather & HUD','settings'),
     button('exit','Exit to title','Leave camp','play'));

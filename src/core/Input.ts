@@ -86,6 +86,7 @@ export class Input {
       if(!this.active && !this.capture && (!this.exploring || target?.closest?.('button,input,select') || e.code==='Tab') && (e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow')))return;
       if (e.code === 'Tab' || e.code === 'F3' || e.code === 'Space' || e.code.startsWith('Arrow') || ((e.ctrlKey || e.altKey || e.code === 'AltLeft') && this.active)) e.preventDefault();
       if (target?.tagName === 'INPUT' && !cameraKey) return;
+      if (e.code === 'F1') e.preventDefault();
       if(cameraKey)e.preventDefault();
       if (e.repeat) return;
       if (this.capture) { const c = this.capture; this.capture = null; e.preventDefault(); c(e.code); return; }

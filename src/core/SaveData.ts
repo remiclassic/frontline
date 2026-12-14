@@ -30,6 +30,7 @@ const LABELS: Record<string, string> = {
   'frontline.maps.v1': 'Battlefields made in the editor',
   'frontline.hints.v1': 'Which tips have been shown',
   'frontline.training.v1': 'Training progress',
+  'frontline.journal.v1': 'Field Journal bookmarks',
   'frontline.editor.draft': 'Unsaved editor draft',
   'frontline.bench.v1': 'Benchmark results',
   'frontline.operations': 'Operation progress',

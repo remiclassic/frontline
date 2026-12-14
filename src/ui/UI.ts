@@ -40,7 +40,7 @@ import { ACTIONS, keyName, rebind } from '../core/Bindings';
 import { MechFitting } from './MechFitting';
 import { MechBattles } from './MechBattles';
 import { MECH_COST, MECH_FRAMES } from '../core/Mechs';
-import { MECH_MODE_IDS } from '../config';
+import { mountJournal } from './journal/Journal';
 import { checkCompat } from '../core/Compat';
 import * as THREE from 'three/webgpu';
 import './style.css';
@@ -50,6 +50,7 @@ import './royal.css';
 import './royalModes.css';
 import './royalMatch.css';
 import './training.css';
+import './journal/journal.css';
 import { mountTraining, showTrainingReward, trainingRecord } from './TrainingMap';
 import type { TrainingGroup } from './TrainingMedals';
 import { warIcon } from './WarTableIcons';
@@ -70,7 +71,7 @@ import { MAP_HALF, HQ, MAP } from '../world/Layout';
 import { AI_STATE_NAMES } from '../sim/AI';
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
-import { BUILD, FOB_SPAWN_COST, WARD } from '../config';
+import { BUILD, WARD } from '../config';
 import { campPanel, fieldKeys } from './CampPanel';
 import { layersFor, layerFits, layerPreview, layerSpawns, previewLayout, type MapLayer } from '../world/Layers';
 import { BATTLEGROUPS, bgOf, bgFor, battlegroupsFor, battlegroupSpawns, forceValue, type Battlegroup } from '../sim/Battlegroups';
@@ -184,7 +185,7 @@ const TEMPLATE = `
       <button class="mtile" data-act="custom">${warIcon('customize')}<span><b>Customize</b><i>Uniforms and finishes</i></span></button>
       <button class="mtile" data-act="stats">${warIcon('trophy')}<span><b>Service Record</b><i>Rank, medals, challenges</i></span></button>
       <button class="mtile" data-act="settings">${warIcon('settings')}<span><b>Settings</b><i>Controls, audio, graphics</i></span></button>
-      <button class="mtile" data-act="howto">${warIcon('library')}<span><b>Field Manual</b><i>Controls and how to play</i></span></button>
+      <button class="mtile" data-act="journal">${warIcon('campaign')}<span><b>Field Journal</b><i>How to play, controls & tips</i></span></button>
       <button class="mtile" data-act="about">${warIcon('shield')}<span><b>About &amp; Data</b><i>Credits, privacy, saves</i></span></button>
     </div>
   </nav>
@@ -192,7 +193,9 @@ const TEMPLATE = `
   <div class="menu-foot" id="menuFoot"></div>
 </div></div>
 <div id="deploy" class="screen">
-  <header class="dep-head"><div><h2>DEPLOYMENT</h2><div class="mode" id="depMode">CAPTURE AND HOLD</div></div><div class="dep-score" id="depScore"></div><button class="ghost" data-act="dep-menu">MENU</button></header>
+  <header class="dep-head"><div><h2>DEPLOYMENT</h2><div class="mode" id="depMode">CAPTURE AND HOLD</div></div><div class="dep-score" id="depScore"></div>
+    <button class="ghost" data-act="journal" title="Field Journal" aria-label="Field Journal">${warIcon('campaign')}<span>Journal</span></button>
+    <button class="ghost" data-act="dep-menu">MENU</button></header>
   <div class="dep-body">
     <aside class="panel dep-left"><div id="deployView" role="group" aria-label="Camera view">
       <button data-act="perspective" data-v="first">First person</button><button data-act="perspective" data-v="third">Third person</button>
@@ -220,7 +223,7 @@ const TEMPLATE = `
   <button class="btn" data-act="photo">${warIcon('camera')}Photo Mode</button>
   <button class="btn" data-act="class">${warIcon('company')}Change Class</button>
   <button class="btn" data-act="settings">${warIcon('settings')}Settings</button>
-  <button class="btn" data-act="howto">${warIcon('campaign')}How to Play</button>
+  <button class="btn" data-act="journal">${warIcon('campaign')}Field Journal</button>
   <button class="btn" data-act="quit">${warIcon('back')}<span>Quit to Menu</span></button>
 </div></div>
 <div id="results" class="screen"></div>
@@ -251,6 +254,7 @@ export class UI {
   private radX = 0; private radY = 0;
   private v3 = new THREE.Vector3();
   private modalKind = '';
+  journal?: ReturnType<typeof mountJournal>;
   trainingMap?: ReturnType<typeof mountTraining>;
   private rack=new ArsenalPicker();
   private abilityPicker=new AbilityPicker();
@@ -661,7 +665,7 @@ export class UI {
       }
       case 'drill': this.closeModal(); g.startTraining(el.dataset.v || undefined); break;
       case 'freeTrain': this.closeModal(); g.drill = null; g.startMatch(true); break;
-      case 'story': case 'settings': case 'howto': case 'stats': case 'class': case 'custom': case 'about': case 'ops': case 'scen': case 'browse': case 'packages': this.openModal(act); break;
+      case 'story': case 'settings': case 'journal': case 'stats': case 'class': case 'custom': case 'about': case 'ops': case 'scen': case 'browse': case 'packages': this.openModal(act); break;
       case 'saveExport': {
         const blob = new Blob([exportSaves()], { type: 'application/json' }), a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = `frontline-save-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -757,6 +761,8 @@ export class UI {
   }
 
   openModal(kind: string, training?: { medalCase?: boolean; group?: TrainingGroup }) {
+    this.journal?.dispose();
+    this.journal = undefined;
     this.trainingMap?.dispose();
     this.trainingMap = undefined;
     this.mech.close();
@@ -767,6 +773,12 @@ export class UI {
     if(this.modalKind!==kind&&(kind==='pack'||kind==='kits'))this.game.audio.pack();
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
+    if (kind === 'journal') {
+      if (g.state === 'menu' && g.camp) g.input.unlock();
+      $('modal').classList.add('show');
+      this.journal = mountJournal(box, g);
+      return;
+    }
     if (kind === 'training') {
       if (g.state === 'menu' && g.camp && !g.camp.browsing) g.camp.open('command');
       $('modal').classList.add('show');
@@ -972,78 +984,6 @@ export class UI {
         + `<h3>Credits</h3><p class="prose">Frontline features original models, animation, effects and music. The adaptive score uses VS Chamber Orchestra Community Edition (CC0), recorded by Sam Gossner and Simon Dalzell and edited by Elan Hickler. Factions, names, weapons and vehicles are fictional.<br>Built with <b>Three.js</b> (MIT licence) on WebGPU, with a WebGL 2 fallback, plus TypeScript and Vite.</p>`
         + `<h3>If something goes wrong</h3><p class="prose">A black screen or very low frame rate usually means the browser is rendering without the graphics card: check that hardware acceleration is on, update the graphics driver, or lower the quality preset under Settings. Settings also lists what this browser supports.</p>`;
       this.saveMsg = '';
-    } else if (kind === 'howto') {
-      const K = (id: string) => keyName(d.binds[id] ?? id);
-      const keys: [string, string][] = g.touch ? [
-        ['Move', 'Drag left stick'], ['Sprint', 'Push all the way'], ['Look', 'Swipe right side'], ['First / third person', 'Tap View'],
-        ['Crouch', 'Tap Crouch'], ['Prone · crawl', 'Tap Prone'], ['Lean left / right', 'Hold Lean L / R'],
-        ['Aim down sights', 'Tap Aim'], ['Fire while looking', 'Drag Fire'], ['Reload', 'Tap Reload'],
-        ['Jump · vault', 'Tap Jump'], ['Double jump', 'Tap Jump in midair'], ['Dodge', 'Tap Dodge'],
-        ['Change crew position', 'Tap the next role'], ['Vehicle gun / missile', 'Drag Fire'],
-        ['Squad orders', 'Hold Orders and slide'], ['Map', 'Tap mini-map'], ['More actions', 'Tap •••'],
-        ['Forward camp', 'Build → Place'], ['Defenses', 'Build → tap a structure'], ['Interact', 'Tap prompt button'], ['Field pack', '••• → Pack'], ['Pause', 'Tap Ⅱ'],
-      ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', K('Backspace')], ['First / third person', K('KeyV')], ['Swap shoulder', K('BracketRight')], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone · crawl', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
-        ['Double jump', K('Space')+' in midair'], ['Dodge', K('Backslash')],
-        ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('Period')], ['Forward camp / defenses', K('KeyB')], ['Select structure', 'Number or wheel'], ['Rotate / place', K('KeyR') + ' · Left mouse'], ['Unload in build menu', K('KeyF')], ['Dismantle on foot', 'Hold ' + K('KeyU')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
-      const guide=[
-        ['Crawling', (g.touch ? 'Tap Prone' : 'Press ' + K('KeyH')) + ' to lie down. Move to crawl while aiming and firing. Repeat to stand. On a controller, click R3.'],
-        ['Wall brace', 'Stand or crouch beside a wall and hold ' + (g.touch ? 'Lean L or Lean R above the stick. Drag Fire to aim and shoot.' : K('KeyZ') + ' or ' + K('KeyX') + '. Look up to aim high and fire as usual.') + ' On a controller, hold LT and D-pad left or right. Release to straighten up.'],
-        ['Double jump','Press Jump once more in midair to gain height. The extra jump returns when you land.'],
-        ['Dodging',g.touch?'Hold the stick in a direction and tap Dodge. Release the stick before tapping to hop back.':'Double-tap a movement key or flick the left stick twice in the same direction. Press the Dodge key while standing still to hop back.'],
-        ...CLASS_IDS.map(cls=>{
-          const actor=characterLabel(CLASS_CHARACTER[cls]), move=movementFor(cls);
-          return [`${actor.name} the ${actor.species} · ${move.name}`,move.hint];
-        }),
-        ['Vehicle seats', (g.touch ? 'Tap the next role to change places. Tap Camera to see the view from your seat. Drag Fire to aim and shoot.' :
-          'Press ' + K('KeyX') + ' to switch roles and ' + K('KeyC') + ' to change camera. Move the mouse to aim and left-click to fire.') +
-          ' Squadmates on Follow can board and operate their own guns. Stop before leaving the wheel unless a crewmate can take over. Drivers can use the Warden, Bastion and Heron turrets when the gunner seat is empty.'],
-        ['Aircrew', 'Kestrel and Swift pilots launch missiles. A rear gunner covers the Swift. The Kestrel and Cloudberry each have two side gunners. When flying solo, level off above 3.5 m to switch roles. The Swift keeps gliding. Cycle back to Pilot to steer and land.'],
-        ['Vehicle controls on a gamepad', 'RB changes seats. Aim with the right stick and fire with RT. Use A to climb or brake, LB to descend, B to change camera and Y to exit.'],
-        ['Parking and pushing','Stop before pressing 0 to park and switch the engine off. Press again to start. Passengers can ask a free AI driver for a short stop on land. On foot, use 0 beside the front or back of a friendly empty light vehicle to push it. Touch controls offer Push nearby and Park or Request stop under •••.'],
-        ['Field kits','In camp, press I for the Armory. Before deploying, open Kit → Arsenal. Each class remembers a primary, a sidearm and an optional Beast Hunt weapon. Specialty kits carry a tool in place of a sidearm. Guided training uses recommended kits.'],
-        ['Ability bar', (g.touch?'Tap a power at the bottom of the screen.':'Use '+K('Minus')+' and '+K('Equal')+' for your powers and '+K('Slash')+' for your signature. On a controller, use View + A, View + B and LT + D-pad Up.')+
-          ' Choose two powers per class at Armory → Abilities or Kit → Abilities. The gold slot holds your signature. Green time shows an active effect. Grey time shows the recharge. Open the Field pack for details.'],
-        ['Forward camps (OP)', 'Choose a battle with supply trucks. Any class can move the team spawn closer to an objective. Drive at least 90 m from HQ and stay 80 m from friendly camps. Stop, exit and face open ground within 25 m of a truck carrying 150 supplies. ' +
-          (g.touch ? 'Tap Build, then Place when the outline is solid.' : 'Press ' + K('KeyB') + ' to preview, left click to place or right click to cancel.')],
-        ['Camp defenses', 'Open Build within 60 m of an OP. Face away from the tent. ' +
-          (g.touch ? 'Tap a structure, then Rotate or Place.' : 'Use numbers or the wheel, ' + K('KeyR') + ' to rotate and left click to place.') +
-          ' Start with a sandbag wall for cover. Stay within 7 m to build faster. Engineers also repair nearby structures. Close Build and hold ' + (g.touch ? 'Take Down' : K('KeyU')) + ' near a structure for a partial refund.'],
-        ['Ward turret', 'Slot 8 costs 65 supplies. When complete it automatically guards against visible enemies on foot within ' + WARD.range + ' m. Each pulse uses 1 ammo from the camp or its crates. Keep the turret at half health or better. Lookout towers report enemies.'],
-        ['Restocking the camp', 'Restock within 8 m of the tent. Each deployment uses ' + FOB_SPAWN_COST + ' construction supplies. Park a loaded truck within 30 m of the OP and ' +
-          (g.touch ? 'tap Unload in Build or ••• → Unload as driver.' : 'press ' + K('KeyF') + ' in Build or ' + K('KeyB') + ' as driver.') + ' Trucks refill at HQ. Practise in Training → Forward camps & defenses.'],
-        ['Building with a controller', 'D-pad down opens or closes Build. Left and right cycle the plans. X rotates, RT places, LT goes back and RB unloads in the menu. Close Build and hold RB by a structure to remove it.'],
-        ['Grand Campaign','Open Campaigns and choose a slot. Take the three castles. A rival advance forces a defense. Auto resolution spends stores without awarding personal experience.'],
-        ['Commander support','Use Command from deployment. Couriers supply an outpost after a delay. Muster shortens the wait for reinforcements. Connected lookout towers earn favour faster.'],
-        ['Spawn waves','When waves are enabled, check the deployment timer. A blocked outpost needs supplies or a clear area. Headquarters remains available.'],
-        ['Scout and squad leader','Use the field optic and cycle 2×, 4× and 6× with Zoom or R. Hidden Supplies rewards Scout searches.'],
-        ['Castle gates and bridges','Face a gate or wall and hold Use to break through. Split gold seals mark weak sections. Green bars on the map mark open passages. In practice, the brass winches control the bridge.'],
-        ['Medical help and recovery','Check the map for assistance requests. Try Haven evacuation, Bison recovery and the Field pack drill to practise transport and sharing.'],
-        ['Camera and accessibility',(g.touch?'Tap View':`Press ${K('KeyV')}`)+' to switch first and third person while playing. On a controller, hold the left stick down and click the right stick. Choose a shoulder in the field pack. Settings adjusts camera distance and smoothing.'],
-        ['Match rotation and replay','Custom Battle → Playlists rotates maps. Results includes a 3D film of the whole battle and a recent map replay. Watch before your next match.'],
-        ['Personal mech', 'Choose a frame, paint, crest and cockpit toy at the Warcamp Mech Foundry. Earn '+MECH_COST+' score in a standard battle with vehicles, then face open ground to call one airdrop. Stay on foot near the beacon to board after landing. '+(g.touch?'Tap Call mech. Use the ability and Camera buttons.':'Press '+K('Enter')+' to call, '+K('KeyF')+' for the frame ability and '+K('KeyC')+' to change camera. On a controller, use LT + Y to call, RB for the ability and B to change camera.')],
-        ...[...MODE_IDS,...MECH_MODE_IDS].map(id=>[MODES[id].name,MODES[id].desc]),
-        ...DRILLS.filter(d=>d.group==='Vehicles').map(d=>[d.title,d.brief])
-      ];
-      box.innerHTML = head('Field Manual') + `<div class="keys">${keys.map(([a, b]) => `<div><span>${a}</span><kbd>${b}</kbd></div>`).join('')}</div>
-        ${g.touch ? '<ul class="tips"><li>Keep your left thumb on the stick and use the open space on the right to look around.</li><li>Follow the goal below the timer. Tap the map to see your squad and choose an objective.</li><li>Try Training from the main menu to practice at your own pace.</li></ul>' : `<ul class="tips"><li><b>Capture and Hold:</b> stand inside an objective to capture it. Hold more objectives than the enemy to drain their tickets.</li>
-        <li>Every respawn costs your team a ticket. A team at zero tickets loses; when the timer ends the higher count wins.</li>
-        <li>When your health reaches zero you are incapacitated. A friendly medic can revive you, saving the ticket.</li>
-        <li>Hold <kbd>Q</kbd> and move the mouse to give your squad orders, or click an objective on the tactical map.</li>
-        <li>Medics heal with the medical kit (hold fire; right mouse to heal yourself). Engineers repair vehicles and place sandbags. Support drops ammo boxes.</li>
-        <li>Vehicles wait at each headquarters. Return to your HQ to replenish guns and missiles.</li>
-        <li><b>Rally point:</b> with a squadmate within 20 m and no enemies close, press <kbd>V</kbd> to drop a squad spawn. It lasts eight deployments and is lost if the enemy reaches it.</li>
-        <li>Smoke (<kbd>T</kbd>) blocks AI line of sight for about twenty seconds. Use it to cross open ground or cover a revive.</li>
-        <li><b>Iron Colossus</b> · Hold Comma and move the mouse. Release to send an order. On touch, tap Colossus and choose a symbol. Use E at the palm, ladder or deck. Engineers repair with their kit. Defenders can disrupt power up close.</li>
-        <li><b>Skyfall</b> · Start on the airship, press Jump to leave and steer with your movement controls. Both squads drop together. Hold the central objective to win.</li>
-        <li><b>Match shop</b> · Press <kbd>${K('Digit9')}</kbd> or use the pause menu to buy and upgrade your primary. Keep it until the end of the match.</li>
-        <li><b>Tactical pause</b> · Press <kbd>${K('Backquote')}</kbd> or use the pause menu. Your soldier stays in the field. Pick a squad, switch to a living ally with Play or queue destinations. Soldiers move when you resume. Field orders replace the current route.</li>
-        <li>Leading pays: squad captures, squad kills under orders, rally deployments, supply runs and revives all earn career experience.</li>
-        <li><b>Movement:</b> go prone for the steadiest aim and the smallest target; lean around corners; jump at a fence, low wall or window sill to vault it. Walk into a ladder to climb. Doors open with the use key, glass breaks when shot, and fences and barrels can be smashed or driven through.</li>
-        <li><b>Vehicles:</b> rovers and ATVs are fast, the APC and tank carry cannons, the medical transport heals and revives soldiers around it, the helicopter climbs with Space and descends with Ctrl, and the patrol boat only sails on water.</li>
-        <li><b>Modes:</b> each mode has its own rules — the line under the timer always says what your team has to do next. Amber diamonds are optional objectives worth extra score.</li>
-        <li><b>Controllers</b> work too: left stick moves, right stick looks, triggers aim and fire. Keys can be changed in Settings → Change key bindings.</li>
-        <li>Crouch with <kbd>C</kbd> if you prefer: <kbd>Ctrl</kbd>+<kbd>W</kbd> is a browser shortcut that the game can only intercept with a confirmation prompt.</li></ul>`}`;
-      box.insertAdjacentHTML('beforeend','<ul class="tips">'+guide.map(([title,body])=>'<li><b>'+esc(title)+'</b> · '+esc(body)+'</li>').join('')+'</ul>');
     } else if (kind === 'battle') {
       const b = g.battle;
       const seg = <K extends keyof BattleConfig>(k: K, label: string, opts: [string | number, string][]) =>
@@ -1139,26 +1079,11 @@ export class UI {
       if(!g.match?.opts.training&&!g.testing)box.innerHTML+='<button class="btn" data-act="kits">Kit · '+savedKit(g.choice.cls).title+'</button>';
       fillPortraits(box);
     }
-    if(kind==='howto'){
-      box.querySelector('h2')!.insertAdjacentHTML('afterend','<div class="guideFilter"><input type="search" aria-label="Search topics" placeholder="Search controls and topics"><output aria-live="polite"></output></div>');
-      const input=box.querySelector<HTMLInputElement>('.guideFilter input')!;
-      const entries=Array.from(box.querySelectorAll<HTMLElement>('.keys > div,.tips li'),el=>({el,content:el.textContent?.toLowerCase() ?? ''}));
-      input.oninput=()=>{
-        const words=input.value.toLowerCase().trim().split(/\s+/);
-        let count=0;
-        for(const {el,content} of entries){
-          el.hidden=!words.every(word=>content.includes(word));
-          if(!el.hidden)count++;
-        }
-        for(const section of box.querySelectorAll<HTMLElement>('.keys,.tips')){
-          section.hidden=!section.querySelector(':scope > :not([hidden])');
-        }
-        box.querySelector('.guideFilter output')!.textContent=count===1?'1 result':count?count+' results':'No matches';
-      };
-    }
     $('modal').classList.add('show');
   }
   closeModal() {
+    this.journal?.dispose();
+    this.journal = undefined;
     this.trainingMap?.dispose();
     this.trainingMap = undefined;
     this.mech.close(); this.story.stopFilm(); this.fields.close(); this.modalKind = '';
@@ -1352,7 +1277,7 @@ export class UI {
   busyNote(text: string) { this.note(text); this.noteT = 1e6; $('note').style.top = '12%'; $('hud').classList.add('show'); }
   showBench(r: import('../core/Bench').BenchResult) {
     this.noteT = 0; $('note').style.opacity = '0'; $('note').style.top = '';
-    this.openModal('howto');
+    this.openModal('benchmark');
     const row = (k: string, v: string | number) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`;
     $('modalBox').innerHTML = `${panelHeading('stats','Benchmark Result')}<table class="hist bench">`
       + row('Scenario', `${esc(r.map)} · ${r.teamSize} v ${r.teamSize} · ${r.frames} frames · seeded`)
@@ -1372,7 +1297,7 @@ export class UI {
   /** Results of the whole suite, next to the previous run on this renderer when there is one. */
   showSuite(su: import('../core/Bench').BenchSuite) {
     this.noteT = 0; $('note').style.opacity = '0'; $('note').style.top = '';
-    this.openModal('howto');
+    this.openModal('benchmark');
     const base = loadSuites()[su.backend]?.previous;
     const d = (v: number | null | undefined, goodUp: boolean) => (v === null || v === undefined ? '' : ` <small style="color:${Math.abs(v) < 3 ? 'var(--dim)' : (v > 0) === goodUp ? '#86e07f' : 'var(--amber)'}">${v > 0 ? '+' : ''}${v}%</small>`);
     const valid = su.runs.every((r) => r.visible);

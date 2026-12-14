@@ -11,6 +11,8 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 
 Run `npm run dev` and open [play.html](play.html). The **Grand War Table** opens after arrival. Choose a mode directly or use **Play** to start the featured Quick Play match. The arrows below the modes open more activities and camp services.
 
+Open the **Field Journal** with **F1** or choose **Journal** at the War Table, in camp or during deployment. It’s also available from the classic menu and pause screen. Search all chapters, bookmark a topic with the ribbon, or launch a guided drill from a tutorial before a match. During a battle, **F1** pauses play and opens advice for your mode and class. **Reduced motion** keeps video demonstrations paused until you choose to play them.
+
 Choose **Explore camp**, press **Esc**, or walk with **WASD** to leave the table. Turn with the mouse or arrow keys.
 Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 41 residents.
 Look for Lieutenant Reed by the gate to begin the optional Crown Courier errand.

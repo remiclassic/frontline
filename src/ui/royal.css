@@ -151,7 +151,7 @@
 
 
 /* Lists, records, and the battle setup library */
-#modalBox:is([data-page=stats],[data-page=ops],[data-page=scen],[data-page=training],[data-page=howto]) {width:min(940px,94vw)}
+#modalBox:is([data-page=stats],[data-page=ops],[data-page=scen],[data-page=training],[data-page=benchmark]) {width:min(940px,94vw)}
 #modalBox:is([data-page=about],[data-page=keys],[data-page=settings],[data-page=custom]) {width:min(740px,94vw)}
 #modalBox:has(> .book-heading) > * {flex-shrink:0}
 #modalBox :is(.opcard,.lbcard,.scitem,.opmis,.stat,.medal,.sidecol,.lcard,.bgcard,.kitGrid button,.pkitem) {
@@ -234,7 +234,6 @@
 #modalBox .keys {gap:6px 24px; font-size:14px}
 #modalBox .keys>div {gap:6px;align-items:center;border-bottom:1px solid #ffedcd20}
 #ui kbd {border:1px solid #b2915b8a; border-radius:5px; padding:3px 7px; color:var(--royal-gold); background:var(--royal-tile); box-shadow:var(--royal-rim)}
-#ui #modalBox .guideFilter input {font-size:15px;padding-inline:12px}
 #modalBox .about-id b {font-family:var(--royal-heading);letter-spacing:.07em}
 #modalBox .about-id .emblem {width:56px;height:56px}
 #editor .ed-p {background:var(--royal-panel);border-color:var(--royal-rule);scrollbar-color:#a6804b #11161c}
