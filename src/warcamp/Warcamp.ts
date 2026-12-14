@@ -221,6 +221,7 @@ export class Warcamp {
     this.walker.tableView(true,0,this.tableFrame.getBoundingClientRect().right/innerWidth);
   }
   get browsing() { return !!this.page&&!this.hidden; }
+  get atWarTable() { return this.page==='command'&&!this.hidden; }
   get canBrowse() { return !this.walker.intro&&!this.practice.active&&!this.motor.active&&!this.river.active; }
   private close() {
     this.residents.frame(this.walker,false);

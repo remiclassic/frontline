@@ -54,6 +54,7 @@ import { GroundTrails } from './render/GroundTrails';
 import { Culler } from './render/Culler';
 import { ViewModel } from './render/ViewModel';
 import { AudioManager } from './audio/Audio';
+import { MusicDirector } from './audio/MusicDirector';
 import { UI } from './ui/UI';
 import { SpeedEffects } from './ui/SpeedEffects';
 import { buildMapBase, buildElevation } from './ui/MapView';
@@ -114,6 +115,7 @@ export class Game {
   input: Input;
   gr: GameRenderer;
   audio: AudioManager;
+  private readonly music = new MusicDirector();
   ui!: UI;
   terrain = new Terrain();
   col = new ColliderWorld();
@@ -1364,6 +1366,7 @@ export class Game {
   }
 
   private bindAudio(m: Match) {
+    this.music.bind(m);
     const a = this.audio, cam = this.gr.camera.position;
     m.ev.on('swing', (e: { type:string; ox:number; oy:number; oz:number; ex:number; ey:number; ez:number }) => {
       a.play('cloth', 'sfx', .48, 1.35, e.ox, e.oy, e.oz, 5, 18);
@@ -1637,11 +1640,9 @@ export class Game {
       this.audio.setWind(m?.drop?.phase==='gliding' ? 1 : this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
       this.audio.night = this.gr.look.night.value>.55;
     }
-    const cue = this.ui.onAtlas ? 'atlas' : this.state==='menu'?'menu':this.state==='deploy'?'deploy':
-      this.state==='results'&&m ? (m.winner<0?'field':m.winner===m.player.team?'win':'loss'):
-      this.state==='playing'&&m ? (m.player.suppress>.14 || engine || m.frontier?.evac?'active':'field'):
-      this.state==='command'?'active':'quiet';
-    this.audio.update(dt,engine,vspeed,this.state==='playing'||this.state==='deploy',cue,m?.battle.mode==='siege',this.gr.snowing);
+    const cue = this.music.cue(this);
+    const inBattle = !m?.over && (this.state==='playing'||this.state==='deploy'||this.state==='command');
+    this.audio.update(dt,engine,vspeed,inBattle,cue,m?.battle.mode==='siege',this.gr.snowing);
     if (this.world.blink) this.world.blink.visible = Math.sin(now * 0.004) > 0.2;
     if(this.state!=='paused' && !this.settings.data.reducedMotion) this.world.animateLandmarks?.(dt);
     this.world.water.position.y = Math.sin(now * 0.0007) * 0.04;

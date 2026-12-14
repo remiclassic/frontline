@@ -186,7 +186,7 @@ export class GroundTrails {
     }
     if(g.contact>=0&&g.speed>.16) {
       const effort=lerp(.16,1,smoothstep(2,7.7,g.speed))*(s.crouch?.58:1);
-      this.atFoot(s,g.contact,terrain,col,camp,effort,true,false);
+      return this.atFoot(s,g.contact,terrain,col,camp,effort,true,false);
     }
   }
 
@@ -219,6 +219,7 @@ export class GroundTrails {
     if(Math.abs(ground.y-pos.y)>.36)return;
     if(stamp&&style[ground.kind].life>0)this.stamp(x,ground,z,facing-side*.086,lerp(.86,1.12,smoothstep(.086,.14,f.hip)),terrain);
     this.kick(x,ground.y,z,-fx*.79+cs*side*.38,-fz*.79-sn*side*.38,ground.kind,effort,heavy);
+    return ground.kind;
   }
 
   private stamp(x:number,ground:Probe,z:number,heading:number,size:number,terrain:Terrain) {

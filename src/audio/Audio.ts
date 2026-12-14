@@ -1,11 +1,13 @@
 import { WoodlandScore, type Cue } from './WoodlandScore';
+import { buildBattleEffects } from './BattleEffects';
+import { Footsteps } from './Footsteps';
+import { CampAmbience } from './CampAmbience';
 import { TEAMS } from '../config';
 import { Settings } from '../core/Settings';
 import { clamp } from '../core/math';
 
 type Bus = 'sfx' | 'amb' | 'ui' | 'radio' | 'music';
 
-/** Fully procedural Web Audio soundscape: synthesised buffers, distance attenuation, stereo pan, per-bus volume. */
 /** Background sound of a battlefield. The first four are from before 0.6. */
 export type Ambience = 'birds' | 'wind' | 'surf' | 'industrial' | 'alpine' | 'reactor' | 'harbour' | 'jungle' | 'city';
 export const AMBIENCES: Ambience[] = ['birds', 'wind', 'surf', 'industrial', 'alpine', 'reactor', 'harbour', 'jungle', 'city'];
@@ -54,11 +56,11 @@ export class AudioManager {
   private score?:WoodlandScore;
   private musicLevel=-1;
   private previousSpeed=0;
-  private stepSide=1;
+  private readonly footsteps = new Footsteps(this);
+  private campAmbience?: CampAmbience;
   private railAt=0;
   private bellAt=0;
   private engineAt=0;
-  private actionUntil=0;
   private duckUntil=0;
   private farT = 6;
   private windBase = 0.16;
@@ -81,7 +83,8 @@ export class AudioManager {
     this.master.connect(comp); comp.connect(ctx.destination);
     for (const b of ['sfx', 'amb', 'ui', 'radio', 'music'] as Bus[]) { this.buses[b] = ctx.createGain(); if (b !== 'amb') this.buses[b].connect(this.master); }
     // ambience passes through a filter that muffles it indoors
-    this.ambFilter = ctx.createBiquadFilter(); this.ambFilter.type = 'lowpass'; this.ambFilter.frequency.value = 20000;
+    this.ambFilter = ctx.createBiquadFilter(); this.ambFilter.type = 'lowpass';
+    this.ambFilter.frequency.value = Math.min(20000,ctx.sampleRate/2);
     this.buses.amb.connect(this.ambFilter); this.ambFilter.connect(this.master);
     const impulse = (len: number, decay: number, dark: number, pre: number) => {
       const sr = ctx.sampleRate, N = Math.floor(len * sr), b = ctx.createBuffer(2, N, sr);
@@ -103,7 +106,7 @@ export class AudioManager {
       this.revIn = mkRev(impulse(0.7, 7.5, 0.6, 0.006)); // room: immediate, bright, short
       this.revOut.gain.value = 0.2;
     } catch { /* convolution unavailable: dry mix only */ }
-    this.score=new WoodlandScore(ctx,this.buses.music);
+    this.campAmbience = new CampAmbience(ctx, this.buses.amb);
     this.applyVolumes();
     this.buildBuffers();
     // wind bed
@@ -172,7 +175,17 @@ export class AudioManager {
     this.buses.amb.gain.value = d.ambient;
     this.buses.ui.gain.value = d.ui;
     this.buses.radio.gain.value = d.radio;
-    this.buses.music.gain.setTargetAtTime(d.music??.38,this.ctx.currentTime,.07);
+    if (d.music > 0) this.score ??= new WoodlandScore(this.ctx, this.buses.music);
+    this.mixMusic(this.ctx.currentTime);
+  }
+
+  private mixMusic(t: number) {
+    const d = this.settings.data;
+    const level = d.music * (d.radio > 0 && t < this.duckUntil ? .54 : 1);
+    if (level === this.musicLevel) return;
+    if (this.musicLevel < 0) this.buses.music.gain.value = level;
+    else this.buses.music.gain.setTargetAtTime(level,t,this.musicLevel < level ? .29 : .045);
+    this.musicLevel = level;
   }
 
   private make(len: number, fn: (t: number, i: number, n: number) => number) {
@@ -183,10 +196,8 @@ export class AudioManager {
   }
 
   frontierCall(kind:'signal'|'final'|'tick'){
-    if(kind==='tick'){this.tone('ui','sine',720,530,.11,.09);return;}
-    const final=kind==='final';
-    (final?[196,293,392,293]:[392,494,587]).forEach((hz,i)=>
-      this.tone('ui','triangle',hz*.96,hz,final?.55:.26,.13,i*(final?.27:.11)));
+    if (kind === 'tick') this.play('token','ui',.27,1.33);
+    else this.signal(kind === 'final' ? [.75, .75, 1] : [1, 1.5], .22);
   }
 
   chitter(p:{x:number,y:number,z:number},swarm:boolean,heavy:boolean,fall:boolean){
@@ -227,29 +238,9 @@ export class AudioManager {
   }
 
   private buildBuffers() {
-    const sr = this.ctx!.sampleRate;
     this.buf.noise = this.make(2.5, () => Math.random() * 2 - 1);
-    const shot = (len: number, k1: number, k2: number, lpc: number, f0: number, body: number) => {
-      let lp = 0, ph = 0;
-      return this.make(len, (t) => {
-        const n = Math.random() * 2 - 1;
-        lp += (n - lp) * lpc;
-        ph += (f0 * Math.exp(-t * 22) + 38) / sr;
-        return n * Math.exp(-t * k1) * 0.75 + lp * Math.exp(-t * k2) * body * 2.4 + Math.sin(ph * 6.283) * Math.exp(-t * 26) * 0.9;
-      });
-    };
-    this.buf.gun0 = shot(0.5, 62, 13, 0.24, 150, 0.9);
-    this.buf.gun1 = shot(0.4, 85, 19, 0.3, 190, 0.7);
-    this.buf.gun2 = shot(0.55, 50, 10.5, 0.17, 115, 1.05);
-    this.buf.gun3 = shot(0.32, 95, 24, 0.34, 210, 0.6);
-    this.buf.cannon = shot(0.95, 28, 5.5, 0.07, 75, 1.3);
-    // a second take of every weapon so bursts never sound stamped out
-    this.buf.gun0b = shot(0.5, 58, 12, 0.22, 140, 0.95);
-    this.buf.gun1b = shot(0.4, 90, 20, 0.32, 200, 0.65);
-    this.buf.gun2b = shot(0.55, 47, 10, 0.16, 108, 1.1);
-    this.buf.gun3b = shot(0.32, 100, 25, 0.36, 225, 0.55);
-    // far-off fire: only the low thump and a soft crack survive the distance
-    { let lp = 0; this.buf.gunFar = this.make(0.5, (t) => { const n = Math.random() * 2 - 1; lp += (n - lp) * 0.05; return lp * Math.exp(-t * 9) * 3 + Math.sin(6.283 * 70 * t) * Math.exp(-t * 16) * 0.5; }); }
+    Object.assign(this.buf, buildBattleEffects(this.ctx!));
+    this.footsteps.build(this.ctx!, this.buf);
     // metal on metal: magazine release, magazine seated, bolt
     this.buf.magOut = this.make(0.12, (t) => (Math.random() * 2 - 1) * Math.exp(-t * 70) * 0.5 + Math.sin(t * 6.283 * 1400) * Math.exp(-t * 60) * 0.35 + Math.sin(t * 6.283 * 320) * Math.exp(-t * 40) * 0.3);
     this.buf.magIn = this.make(0.16, (t) => { const t2 = t - 0.05; return Math.sin(t * 6.283 * 240) * Math.exp(-t * 45) * 0.6 + (t2 > 0 ? (Math.random() * 2 - 1) * Math.exp(-t2 * 80) * 0.7 + Math.sin(t2 * 6.283 * 1900) * Math.exp(-t2 * 90) * 0.3 : 0); });
@@ -257,18 +248,19 @@ export class AudioManager {
     { let lp = 0; this.buf.cloth = this.make(0.25, (t, i, n) => { const x = Math.random() * 2 - 1; lp += (x - lp) * 0.2; return lp * Math.sin((i / n) * Math.PI) * 0.9; }); }
     // casing on the ground
     this.buf.brass = this.make(0.18, (t) => { const k = Math.exp(-t * 30); return (Math.sin(t * 6.283 * 4200) + Math.sin(t * 6.283 * 5900) * 0.6) * k * 0.3 * (0.6 + 0.4 * Math.sin(t * 90)); });
-    {
-      let lp = 0, lp2 = 0, ph = 0;
-      this.buf.boom = this.make(2.6, (t) => {
-        const n = Math.random() * 2 - 1;
-        lp += (n - lp) * (0.02 + 0.2 * Math.exp(-t * 9));
-        lp2 += (n - lp2) * 0.006;
-        ph += (34 + 60 * Math.exp(-t * 9)) / sr;
-        return lp * Math.exp(-t * 2.4) * 3.2 + lp2 * Math.exp(-t * 1.1) * 5 + Math.sin(ph * 6.283) * Math.exp(-t * 5) * 1.2 + n * Math.exp(-t * 40) * 0.8;
-      });
-    }
-    { let lp = 0; this.buf.step = this.make(0.11, (t) => { const n = Math.random() * 2 - 1; lp += (n - lp) * 0.12; return lp * Math.exp(-t * 55) * 3; }); }
-    { let lp = 0; this.buf.splash = this.make(0.22, (t) => { const n = Math.random() * 2 - 1; lp += (n - lp) * 0.5; return lp * Math.exp(-t * 18) * Math.min(1, t * 60) * 0.9; }); }
+    // The interface is a wooden campaign table. Small gestures move a counter,
+    // larger changes get a struck bronze signal with a short, inharmonic ring.
+    this.buf.token = this.make(.16, t => {
+      const knock = .47*Math.sin(6.283*338*t) + .32*Math.sin(6.283*801*t) + .15*Math.sin(6.283*1213*t);
+      const grit = (Math.random()-.5)*Math.exp(-t*135);
+      return Math.min(1,t*1200)*(knock*Math.exp(-t*46)+grit);
+    });
+    this.buf.bronze = this.make(1.65, t => {
+      const phase = 6.283*293.66*t;
+      const body = .44*Math.sin(phase) + .21*Math.sin(phase*2.006) + .11*Math.sin(phase*.5);
+      const ring = .19*Math.sin(phase*2.72) + .11*Math.sin(phase*4.17) + .06*Math.sin(phase*6.3);
+      return Math.min(1,t*450)*(body*Math.exp(-t*4)+ring*Math.exp(-t*10)+(Math.random()-.5)*Math.exp(-t*100));
+    });
     // A bowed hinge with a descending resonance and a final wooden stop.
     this.buf.hinge=this.make(.76,(t,i,n)=>{
       const f=6.283*(186*t-42*t*t+.07*Math.sin(28*t));
@@ -281,7 +273,6 @@ export class AudioManager {
       return a + (t2 > 0 ? (Math.random() * 2 - 1) * Math.exp(-t2 * 110) * 0.8 : 0);
     });
     this.buf.thud = this.make(0.2, (t) => Math.sin(6.283 * (90 * t - 120 * t * t)) * Math.exp(-t * 22) * 1.4 + (Math.random() * 2 - 1) * Math.exp(-t * 70) * 0.3);
-    { let lp = 0; this.buf.whiz = this.make(0.16, (t, i, n) => { const x = Math.random() * 2 - 1; lp += (x - lp) * 0.6; return (x - lp) * Math.sin((i / n) * Math.PI) * 0.5; }); }
   }
 
   colossusStep(x:number,y:number,z:number){
@@ -315,7 +306,7 @@ export class AudioManager {
   setListener(x: number, y: number, z: number, yaw: number) { this.lx = x; this.ly = y; this.lz = z; this.lyaw = yaw; }
 
   /** Play a buffer, optionally positioned in the world. */
-  play(name: string, bus: Bus, vol = 1, rate = 1, x?: number, y?: number, z?: number, ref = 18, maxD = 320) {
+  play(name: string, bus: Bus, vol = 1, rate = 1, x?: number, y?: number, z?: number, ref = 18, maxD = 320, delay = 0) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !this.buf[name]) return;
     let pan = 0, cutoff = 20000;
@@ -329,7 +320,7 @@ export class AudioManager {
       pan = clamp(((dx * Math.cos(this.lyaw) - dz * Math.sin(this.lyaw)) / hd) * Math.min(1, d / 4) * 0.85, -1, 1);
       cutoff = 18000 / (1 + d / 26);
     }
-    if (this.voices > 40) return;
+    if (this.voices > (x === undefined ? 44 : 36)) return;
     const src = ctx.createBufferSource();
     src.buffer = this.buf[name];
     src.playbackRate.value = rate;
@@ -341,7 +332,11 @@ export class AudioManager {
     else g.connect(this.buses[bus]);
     this.voices++;
     src.onended = () => { this.voices--; };
-    src.start();
+    src.start(ctx.currentTime + delay);
+  }
+
+  private signal(rates: number[], gain: number) {
+    rates.forEach((rate,i) => this.play('bronze','ui',gain,rate,undefined,undefined,undefined,18,320,i*.19));
   }
 
   private tone(bus: Bus, type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0, pan = 0) {
@@ -360,47 +355,32 @@ export class AudioManager {
   // ---------------------------------------------------------------- game sounds
   shot(snd: number, x: number, y: number, z: number, own: boolean, cannon = false) {
     const take = Math.random() < 0.5 ? 'b' : '';
-    if (own) { this.play(cannon ? 'cannon' : 'gun' + snd + take, 'sfx', cannon ? 0.95 : 0.6, 0.96 + Math.random() * 0.08); if (!cannon && Math.random() < 0.6) setTimeout(() => this.play('brass', 'sfx', 0.12, 0.85 + Math.random() * 0.4), 380 + Math.random() * 160); return; }
+    if (own) { this.play((cannon ? 'cannon' : 'gun' + snd) + take, 'sfx', cannon ? 0.95 : 0.6, 0.96 + Math.random() * 0.08); if (!cannon && Math.random() < 0.6) setTimeout(() => this.play('brass', 'sfx', 0.12, 0.85 + Math.random() * 0.4), 380 + Math.random() * 160); return; }
     const now = performance.now();
     if (now - this.lastShot < 12) return;
     this.lastShot = now;
     const d = Math.hypot(x - this.lx, z - this.lz);
-    if (!cannon && d > 170) { this.play('gunFar', 'sfx', 1.3, 0.8 + Math.random() * 0.35, x, y, z, 60, 520); return; }
-    this.play(cannon ? 'cannon' : 'gun' + snd + take, 'sfx', cannon ? 1.6 : 0.95, 0.92 + Math.random() * 0.16, x, y, z, cannon ? 40 : 20, 430);
+    if (!cannon && d > 170) { this.play('gunFar' + take, 'sfx', 1.3, 0.8 + Math.random() * 0.35, x, y, z, 60, 520); return; }
+    this.play((cannon ? 'cannon' : 'gun' + snd) + take, 'sfx', cannon ? 1.6 : 0.95, 0.92 + Math.random() * 0.16, x, y, z, cannon ? 40 : 20, 430);
   }
-  explosion(x: number, y: number, z: number, big: boolean) { this.play('boom', 'sfx', big ? 2 : 1.6, big ? 0.8 : 0.95 + Math.random() * 0.15, x, y, z, 55, 650); }
+  explosion(x: number, y: number, z: number, big: boolean) { this.play(Math.random() < .5 ? 'boom' : 'boomb', 'sfx', big ? 2 : 1.6, big ? 0.8 : 0.95 + Math.random() * 0.15, x, y, z, 55, 650); }
   whiz(x: number, y: number, z: number) { this.play('whiz', 'sfx', 0.5, 0.8 + Math.random() * 0.6, x, y, z, 4, 30); }
   /** Footsteps change with the ground: soft on grass and snow, sharp on concrete, hollow on wood. */
   step(sprint: boolean, wet: boolean, surface = 'grass', quiet = false) {
-    this.stepSide*=-1;
-    const pace=sprint?1.24:1;
-    this.play('cloth','sfx',(quiet?.024:.075)*pace,pace+this.stepSide*.08+Math.random()*.08);
-    if(sprint&&this.stepSide===1)this.play('clack','sfx',.038,.69+Math.random()*.09);
-    if (wet || surface === 'water') { this.play('splash', 'sfx', 0.3, 0.85 + Math.random() * 0.3); return; }
-    const k = (sprint ? 1.5 : 1) * (quiet ? 0.45 : 1), r = Math.random() * 0.2;
-    switch (surface) {
-      case 'sand': this.play('step', 'sfx', 0.2 * k, 0.62 + r); break;
-      case 'snow': this.play('step', 'sfx', 0.3 * k, 0.5 + r * 0.6); this.play('click', 'sfx', 0.05 * k, 0.45 + r); break;
-      case 'gravel': this.play('step', 'sfx', 0.3 * k, 1.2 + r); this.play('click', 'sfx', 0.06 * k, 0.7 + r * 2); break;
-      case 'concrete': this.play('thud', 'sfx', 0.13 * k, 1.9 + r); this.play('click', 'sfx', 0.09 * k, 0.6 + r); break;
-      case 'wood': this.play('thud', 'sfx', 0.22 * k, 1.35 + r); break;
-      default: this.play('step', 'sfx', 0.28 * k, 0.85 + r * 1.5);
-    }
+    this.footsteps.step(sprint, wet, surface, quiet);
   }
   glass(x: number, y: number, z: number) { for (let i = 0; i < 4; i++) setTimeout(() => this.play('click', 'sfx', 0.7, 2.2 + Math.random() * 1.6, x, y, z, 6, 70), i * 35); }
   smash(x: number, y: number, z: number, metal: boolean) { this.play('thud', 'sfx', 0.9, metal ? 1.5 : 0.8, x, y, z, 8, 90); this.play('clack', 'sfx', 0.6, metal ? 0.5 : 0.7 + Math.random() * 0.3, x, y, z, 8, 90); }
   door(x: number, y: number, z: number) { this.play('hinge','sfx',.22,1.4+Math.random()*.2,x,y,z,4,31);this.play('clack', 'sfx', 0.5, 0.55 + Math.random() * 0.1, x, y, z, 4, 40); }
   stepAt(x: number, y: number, z: number, surface='grass', quiet=false) {
-    const hard=surface==='wood'||surface==='concrete';
-    const pitch=hard?1.42:surface==='snow'?.54:surface==='sand'?.7:surface==='gravel'?1.19:.9;
-    this.play(hard?'thud':surface==='water'?'splash':'step','sfx',quiet?.11:.28,pitch+Math.random()*.14,x,y,z,3,28);
+    this.footsteps.stepAt(x, y, z, surface, quiet);
   }
-  land() { this.play('thud','sfx',.43,.78+Math.random()*.15); this.play('cloth','sfx',.16,.65); }
+  land() { this.footsteps.land(); }
   hitch(attached:boolean){
     this.play('clack','sfx',.48,attached?.61:.87);
-    this.tone('ui','triangle',attached?240:410,attached?410:240,.125,.064,.055);
+    this.play('token','ui',.24,attached ? .77 : 1.12);
   }
-  pack() { this.play('cloth','ui',.28,.8+Math.random()*.14);this.tone('ui','sine',480,390,.067,.032,.06); }
+  pack() { this.play('cloth','ui',.28,.8+Math.random()*.14);this.play('token','ui',.18,.72); }
   /** Magazine out, magazine in, bolt: timed to the weapon's own reload time. */
   reload(seconds = 2.2) {
     const ms = seconds * 1000;
@@ -414,13 +394,12 @@ export class AudioManager {
   dry() { this.play('click', 'sfx', 0.5, 0.8); }
   switchWeapon() { this.play('cloth', 'sfx', 0.25, 1.3); this.play('clack', 'sfx', 0.3, 1.4); }
   hit(kill: boolean, head: boolean) {
-    this.play('click', 'ui', 0.55, head ? 1.9 : 1.4);
-    if (kill) { this.tone('ui', 'triangle', 880, 1320, 0.16, 0.16, 0.03); }
+    this.play('click','ui',.43,head ? 1.7 : 1.18);
+    if (kill) this.play('token','ui',.47,head ? 1.27 : .94);
   }
   hurt() { this.play('thud', 'sfx', 0.7, 0.75); }
   capture(gain: boolean) {
-    const notes = gain ? [523, 659, 784, 1047] : [659, 523, 392, 330];
-    notes.forEach((f, i) => this.tone('ui', 'triangle', f, f, 0.34, 0.14, i * 0.11));
+    this.signal(gain ? [1,1.5] : [1,.75],.21);
   }
   gate(x:number,y:number,z:number) {
     this.play('hinge','sfx',.41,.51+Math.random()*.07,x,y+1,z,7,68);
@@ -438,17 +417,11 @@ export class AudioManager {
     for (const f of [294,370]) this.tone('sfx','triangle',f,f*0.98,0.36,0.18);
   }
   realmTurn(result:number,final:boolean){
-    const notes=result>0?[294,370,440,587]:[392,330,294,220];
-    notes.slice(0,final?4:2).forEach((f,i)=>this.tone('ui','triangle',f,f,final?0.5:0.24,0.063,i*0.14));
+    this.signal(result > 0 ? [1,1.5] : [1,.75],final ? .22 : .14);
   }
-  kingdom(){
-    [293.66,440,392,587.33].forEach((f,i)=>{
-      this.tone('ui','triangle',f,f,0.48,0.067,i*0.16);
-      this.tone('ui','sine',f/2,f/2,0.67,0.044,i*0.16);
-    });
-  }
-  uiHover() { this.tone('ui', 'sine', 1500, 1500, 0.035, 0.035); }
-  uiClick() { this.tone('ui', 'square', 620, 420, 0.07, 0.07); this.play('click', 'ui', 0.3, 1.2); }
+  kingdom(){ this.signal([.75,1],.16); }
+  uiHover() { this.play('token','ui',.067,1.2+Math.random()*.15); }
+  uiClick() { this.play('token','ui',.25,.84+Math.random()*.12); }
   /** A single strike. The director times the replies so a skip cancels the rest of the roll. */
   storyNote(cue:'call'|'roll'|'ninth'|'knock'|'chord',index=0) {
     if(cue==='knock'){this.play('clack','sfx',.3,.74);return}
@@ -462,16 +435,13 @@ export class AudioManager {
       this.tone('sfx','sine',note*multiple,note*multiple*.997,(short?.8:3.6)*decay,gain*(short?.62:1),0,short?index*.1-.35:.08);
     }
   }
-  deploy() { this.tone('ui', 'sawtooth', 110, 220, 0.5, 0.1); this.tone('ui', 'triangle', 440, 880, 0.4, 0.1, 0.1); }
-  resupply() { this.play('clack', 'sfx', 0.5, 1.3); this.tone('ui', 'sine', 900, 1200, 0.12, 0.08); }
-  revive() { [660, 880, 1100].forEach((f, i) => this.tone('ui', 'sine', f, f, 0.25, 0.12, i * 0.08)); }
+  deploy() { this.play('cloth','ui',.33,.59); this.play('thud','ui',.5,.65); }
+  resupply() { this.play('clack','sfx',.43,.91); this.play('cloth','sfx',.22,.9); }
+  revive() { this.signal([.75,1],.15); }
   matchEnd(win: boolean) {
-    const notes = win ? [392, 523, 659, 784, 1047] : [392, 349, 311, 262, 196];
-    notes.forEach((f, i) => this.tone('ui', 'triangle', f, f, 0.7, 0.16, i * 0.18));
-    // a held chord underneath: major for a win, minor and falling for a loss
-    const chord = win ? [196, 247, 294, 392] : [196, 233, 294];
-    chord.forEach((f) => this.tone('ui', 'sine', f, win ? f : f * 0.94, 2.6, 0.07, 0.9));
-    this.tone('ui', 'sawtooth', win ? 98 : 73, win ? 98 : 65, 2.4, 0.04, 0.9);
+    // The full cadence belongs to the music bus. Keep a distinct result
+    // signal for players with the score turned down.
+    this.signal(win ? [1,1.5] : [.75,.5],.16);
   }
   /**
    * Radio voice: no words, but it sounds spoken. A buzzy carrier is shaped by two moving formant filters,
@@ -483,9 +453,9 @@ export class AudioManager {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t0 = ctx.currentTime + 0.05;
-    this.duckUntil=t0+2;
     const syll = clamp(Math.round(len / 4.5), 3, 14), sd = 0.115;
     const dur = syll * sd + 0.1;
+    this.duckUntil = Math.max(this.duckUntil, t0 + dur + .12);
     const out = ctx.createGain(); out.gain.value = 0.5;
     const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = R.band; band.Q.value = R.q;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420;
@@ -522,20 +492,21 @@ export class AudioManager {
   /** background layer of the current map */
   ambience: Ambience = 'birds';
   smoke(x: number, y: number, z: number) { this.play('whiz', 'sfx', 0.7, 0.35, x, y, z, 10, 120); }
-  build() { this.tone('ui', 'square', 180, 260, 0.09, 0.05); this.tone('ui', 'square', 260, 390, 0.12, 0.05, 0.1); }
-  deny() { this.tone('ui', 'square', 190, 140, 0.12, 0.05); }
-  award() { this.tone('ui', 'sine', 660, 990, 0.12, 0.05); this.tone('ui', 'sine', 990, 1320, 0.16, 0.045, 0.1); }
+  build() { this.play('clack','ui',.36,.68); this.play('token','ui',.4,.59); }
+  deny() { this.play('token','ui',.38,.49); }
+  award() { this.signal([1.5],.135); }
 
   /** Continuous layers: engine pitch, ambient birds and far-off rumble. */
   update(dt:number, engineOn:boolean, speed:number, inMatch:boolean, cue:Cue='quiet', castle=false, snowy=false) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
-    if(cue==='active')this.actionUntil=t+3;
-    else if(cue!=='field')this.actionUntil=0;
-    this.score?.update(this.settings.data.music>0?(cue==='field'&&t<this.actionUntil?'active':cue):'quiet');
-    const music=this.settings.data.music*(t<this.duckUntil?.36:1);
-    if(this.musicLevel!==music){this.musicLevel=music;this.buses.music.gain.setTargetAtTime(music,t,.17)}
+    this.score?.update(this.settings.data.music > 0 ? cue : 'quiet');
+    this.mixMusic(t);
+    const camp = cue === 'camp' || cue === 'night';
+    const calm = cue !== 'quiet' && cue !== 'active' && cue !== 'crisis';
+    const birds = this.ambience === 'birds';
+    this.campAmbience?.update(camp, this.lx, this.lz, this.lyaw, this.night, this.rainOn, camp || (birds && calm));
     if(castle&&inMatch&&t>this.bellAt){
       this.bellAt=t+26+Math.random()*19;
       for(const f of [293.66,590,883,1252])this.tone('amb','sine',f,f*.996,2.8,.013,0,.47);
@@ -570,27 +541,20 @@ export class AudioManager {
       this.revOut.gain.setTargetAtTime(0.2 * (1 - this.indoorK), t, 0.1);
       this.revIn.gain.setTargetAtTime(0.34 * this.indoorK, t, 0.1);
     }
-    if (this.ambFilter) this.ambFilter.frequency.setTargetAtTime(20000 - this.indoorK * 18800, t, 0.15);
-    if (this.windGain) this.windGain.gain.setTargetAtTime(this.windBase * (this.ambience === 'wind' ? 1.5 : this.ambience === 'alpine' ? 1.25 : this.ambience === 'jungle' || this.ambience === 'city' ? 0.6 : 1), t, 1.5);
-    if (this.rainGain) this.rainGain.gain.setTargetAtTime(this.rainOn && inMatch ? 0.2 : snowy && inMatch ? .035 : 0, t, 0.6);
+    if (this.ambFilter) this.ambFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate/2,20000 - this.indoorK * 18800), t, 0.15);
+    if (this.windGain) this.windGain.gain.setTargetAtTime(this.windBase * (camp ? .67 : this.ambience === 'wind' ? 1.5 : this.ambience === 'alpine' ? 1.25 : this.ambience === 'jungle' || this.ambience === 'city' ? 0.6 : 1), t, 1.5);
+    if (this.rainGain) this.rainGain.gain.setTargetAtTime(this.rainOn && (inMatch || camp) ? 0.16 : snowy && inMatch ? .035 : 0, t, 0.6);
     this.ambT -= dt;
     if (this.ambT <= 0 && this.rainOn) this.ambT = 6;
-    if (this.ambT <= 0) {
+    if (!camp && !birds && calm && this.ambT <= 0) {
       this.ambT = 3 + Math.random() * 8;
-      const pan = Math.random() * 1.6 - 0.8, base = 2200 + Math.random() * 1800, n = 2 + ((Math.random() * 3) | 0);
+      const pan = Math.random() * 1.6 - 0.8;
       const a = this.ambience;
-      const chirp = (f: number, n2: number, gap: number, up: number, vol = 0.022, d0 = 0) => { for (let i = 0; i < n2; i++) this.tone('amb', 'sine', f, f * up, 0.07, vol, d0 + i * gap, pan); };
-      if (this.night && (a === 'birds' || a === 'surf' || a === 'harbour' || a === 'alpine')) {
+      if (this.night && (a === 'surf' || a === 'harbour' || a === 'alpine')) {
         // night: crickets in pulses and the odd owl
         this.ambT = 1.5 + Math.random() * 3;
         for (let i = 0; i < 6; i++) this.tone('amb', 'sine', 4300 + Math.random() * 200, 4300, 0.035, 0.012, i * 0.06, pan);
         if (Math.random() < 0.12) { this.tone('amb', 'sine', 420, 380, 0.35, 0.03, 0.5, pan); this.tone('amb', 'sine', 400, 340, 0.5, 0.03, 1.0, pan); }
-      } else if (a === 'birds') {
-        const r = Math.random();
-        if (r < 0.55) chirp(base, n, 0.12, 1.15 + Math.random() * 0.3);
-        else if (r < 0.75) { chirp(base * 0.8, 3, 0.09, 0.8); chirp(base * 1.1, 2, 0.09, 1.3, 0.022, 0.4); }
-        else if (r < 0.9) for (let i = 0; i < 3; i++) this.tone('amb', 'sawtooth', 620, 480, 0.16, 0.012, i * 0.28, pan); // crow
-        else for (let i = 0; i < 9; i++) this.play('click', 'amb', 0.07, 1.6, undefined); // woodpecker
       } else if (a === 'wind') {
         this.ambT = 2 + Math.random() * 4;
         this.play('whiz', 'amb', 0.16 + Math.random() * 0.1, 0.22 + Math.random() * 0.12);
@@ -658,7 +622,7 @@ export class AudioManager {
         this.farT = 4 + Math.random() * 11;
         const ang = Math.random() * 6.28, d = 330 + Math.random() * 160, shots = 2 + ((Math.random() * 6) | 0), gap = 70 + Math.random() * 70;
         const fx = this.lx + Math.cos(ang) * d, fz = this.lz + Math.sin(ang) * d, fy = this.ly;
-        for (let i = 0; i < shots; i++) setTimeout(() => this.play('gunFar', 'amb', 1.1, 0.75 + Math.random() * 0.3, fx, fy, fz, 60, 560), i * gap);
+        for (let i = 0; i < shots; i++) setTimeout(() => this.play(i % 2 ? 'gunFar' : 'gunFarb', 'amb', .78, 0.75 + Math.random() * 0.3, fx, fy, fz, 60, 560), i * gap);
       }
     }
     if (inMatch) {

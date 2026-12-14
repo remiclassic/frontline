@@ -5,6 +5,8 @@
 A single-player tactical battlefield game that runs in the browser. Three.js on WebGPU with a WebGL 2
 fallback, TypeScript and Vite. The offline build includes portraits rendered from the game's 3D assets.
 
+[Hear the warcamp and battle mix](docs/audio/Warcamp-to-Battle.mp3) · [Adaptive music, sound effects and recording credits](docs/AUDIO.md)
+
 ## The Golden Crown Warcamp
 
 Run `npm run dev` and open [play.html](play.html). The **Grand War Table** opens after arrival. Choose a mode directly or use **Play** to start the featured Quick Play match. The arrows below the modes open more activities and camp services.
@@ -311,7 +313,7 @@ battlefields in the browser's local storage only.
 - `src/core` — settings, saves, career, training, campaigns, example scenarios, the content library and packages.
 - `src/editor` — the battlefield editor.
 - `src/ui` — menus and HUD, design tokens in `tokens.css`.
-- `src/audio` — synthesised sound.
+- `src/audio` — adaptive orchestral music, spatial ambience and synthesised effects.
 - `src/dev` — the in-browser self-test.
 - `tests` — headless tests (vitest).
 - `tools` — the balance and mission simulation runners.

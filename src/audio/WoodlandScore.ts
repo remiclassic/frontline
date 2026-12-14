@@ -1,75 +1,166 @@
-/** Original six-eight theme. A single audio-clock cursor keeps scene changes
- * on a beat, and expired notes are skipped after foreground interruptions. */
-export type Cue='menu'|'atlas'|'deploy'|'field'|'active'|'win'|'loss'|'quiet';
-type Voice='reed'|'strings'|'horn'|'drum';
-export type Note={voice:Voice;midi:number;beats:number;level:number};
-const phrase=[74,0,76,78,0,81,83,0,81,78,0,0,76,0,74,71,0,69,74,0,0,0,0,0,
-  78,0,81,86,0,85,81,0,78,76,0,0,74,0,71,69,0,73,74,0,0,0,0,0];
-const bass=[50,47,43,50,54,52,45,50];
+import { mulberry32 } from '../core/math';
+import { bpm, movement, scoreStep, type Cue, type Note, type Voice } from './Arrangements';
+import bank from './orchestra.json';
+import recording from './orchestra.mp3?url';
 
-export function scoreStep(cue:Cue,index:number):Note[]{
-  const notes:Note[]=[];
-  if(cue==='quiet')return notes;
-  const i=index%48,bar=Math.floor(i/6),beat=i%6;
-  const end=cue==='loss'||cue==='win';
-  if(end&&index>=24)return notes;
-  if(cue==='field'&&index%96>=48)return notes;
-  const root=cue==='loss'?[47,43,45,47][bar]:bass[bar];
-  const add=(voice:Voice,midi:number,beats:number,level:number)=>notes.push({voice,midi,beats,level});
-  if(beat===0){
-    add('strings',root,6.65,.088);
-    add('strings',root+7,5.85,.041);
+export { scoreStep, type Cue, type Note } from './Arrangements';
+
+// Seat sections across the stage. All players share a short stereo hall.
+const seats: Record<Voice, number> = {
+  bass:.15, cello:.32, viola:-.21, violin:-.46, spiccato:.24, horn:-.27, brass:.34,
+  harp:-.36, clarinet:.14, flute:-.09, drum:0, frame:-.37, tenor:.42, snare:-.19,
+  gong:.16, cymbal:.35, swell:-.33,
+};
+const sustained = new Set<Voice>(['bass','cello','viola','violin','brass','horn','flute','clarinet']);
+
+function hall(ctx: BaseAudioContext, stage: AudioNode, out: AudioNode) {
+  if (!ctx.createConvolver) return;
+  const rate = ctx.sampleRate, ir = ctx.createBuffer(2, Math.ceil(2.6*rate), rate);
+  const random = mulberry32(481);
+  for (let c = 0; c < 2; c++) {
+    const channel = ir.getChannelData(c);
+    let low = 0;
+    for (let i = Math.round(rate*.032); i < channel.length; i++) {
+      const t = i/rate;
+      low += (random()*2 - 1 - low) * (.09 + .55*Math.exp(-t*3));
+      channel[i] = low * Math.exp(-2.25*t);
+    }
   }
-  if(cue==='active'||cue==='deploy'){
-    if(beat%3===0)add('drum',beat===0?38:45,.81,.084);
-    if(beat===0||beat===4)add('horn',root+12,beat===0?2.7:1.45,.053);
-  }
-  if(cue==='atlas'||cue==='menu'){
-    if(beat===3||beat===5)add('strings',root+(beat===3?12:19),1.1,.046);
-  }
-  const lead=cue==='loss'?[71,0,0,69,0,0,67,0,0,66,0,0,64,0,0,61,0,0,59][i]:phrase[i];
-  if(lead&&cue!=='active'&&(cue!=='field'||beat%3===0))
-    add(cue==='win'||cue==='deploy'?'horn':'reed',lead-(cue==='atlas'?12:0),i%24===18?4.6:beat%3===0?1.95:.92,cue==='field'?.033:.077);
-  return notes;
+  const reverb = ctx.createConvolver(), wet = ctx.createGain();
+  reverb.buffer = ir;
+  wet.gain.value = .91;
+  stage.connect(reverb); reverb.connect(wet); wet.connect(out);
 }
 
+/** A single transport for the adaptive score. Buffer sources use the audio
+ * clock even when rendering stalls. No timers or unbounded note queue. */
 export class WoodlandScore {
-  private waves:Record<Voice,PeriodicWave>;
-  private next=0;
-  private step=0;
-  private cue:Cue='quiet';
-  private mix:GainNode;
-  constructor(private ctx:AudioContext,out:GainNode){
-    const wave=(a:number[])=>ctx.createPeriodicWave(new Float32Array(a.length),new Float32Array(a));
-    this.waves={reed:wave([0,1,.13,.22,.035,.045]),strings:wave([0,1,.42,.24,.18,.12,.08,.03]),
-      horn:wave([0,1,.68,.29,.095,.06]),drum:wave([0,1,.2,.08])};
-    this.mix=ctx.createGain();this.mix.connect(out);
+  readonly ready: Promise<boolean>;
+  private loading = true;
+  private samples?: AudioBuffer;
+  private cue: Cue = 'quiet';
+  private part: Cue = 'quiet';
+  private next = 0;
+  private step = 0;
+  private take = 0;
+  private visits = new Map<Cue, number>();
+  private roundRobin: Partial<Record<Voice, number>> = {};
+  private readonly stage: GainNode;
+  private readonly output: GainNode;
+  private section?: GainNode;
+  private random;
+
+  constructor(private ctx: BaseAudioContext, out: AudioNode, seed = Math.random()*2**32) {
+    this.random = mulberry32(seed);
+    this.stage = ctx.createGain();
+    this.stage.gain.value = 1.76;
+    this.output = ctx.createGain();
+    this.output.gain.value = 0;
+    this.stage.connect(this.output);
+    this.output.connect(out);
+    hall(ctx,this.stage,this.output);
+    this.ready = this.load();
   }
-  update(cue:Cue){
-    const now=this.ctx.currentTime;
-    if(cue!==this.cue){
-      this.cue=cue;this.step=0;this.next=now+.12;
-      this.mix.gain.setTargetAtTime(cue==='quiet'?0:cue==='active'?.55:1,now,.15);
-    }
-    if(cue==='quiet')return;
-    if(this.next<now)this.next=now+.02;
-    const period=cue==='active'?.218:cue==='loss'?.365:cue==='field'?.34:.28;
-    while(this.next<now+.105){
-      for(const note of scoreStep(cue,this.step))this.play(note,this.next,period);
-      this.next+=period;this.step++;
+
+  private async load() {
+    try {
+      const response = await fetch(recording);
+      if (!response.ok) throw Error(String(response.status));
+      this.samples = await this.ctx.decodeAudioData(await response.arrayBuffer());
+      return true;
+    } catch (e) {
+      console.warn('Orchestra unavailable, using the backup voices.',e);
+      return false;
+    } finally {
+      this.loading = false;
     }
   }
-  private play(note:Note,t:number,beat:number){
-    const ctx=this.ctx,o=ctx.createOscillator(),env=ctx.createGain(),f=440*2**((note.midi-69)/12);
-    const dur=beat*note.beats,attack=note.voice==='drum'?.004:note.voice==='strings'?Math.min(.21,dur*.23):.046;
-    o.setPeriodicWave(this.waves[note.voice]);
-    o.frequency.setValueAtTime(f,t);
-    if(note.voice==='drum')o.frequency.exponentialRampToValueAtTime(f*.45,t+dur);
-    else o.detune.linearRampToValueAtTime(note.voice==='strings'?-4:3,t+dur);
-    env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(note.level,t+attack);
-    env.gain.exponentialRampToValueAtTime(note.level*.62,t+dur*.78);
-    env.gain.exponentialRampToValueAtTime(.0001,t+dur+.12);
-    o.connect(env);env.connect(this.mix);o.start(t);o.stop(t+dur+.14);
-    o.onended=()=>{o.disconnect();env.disconnect()};
+
+  update(cue: Cue) {
+    if (this.loading) return;
+    const now = this.ctx.currentTime, part = movement(cue);
+    const period = 30 / bpm[cue];
+    if (cue !== this.cue) {
+      const resume = this.cue === 'quiet';
+      this.cue = cue;
+      if (resume || cue === 'quiet') this.output.gain.setTargetAtTime(cue === 'quiet' ? 0 : 1,now,.038);
+      if (part !== this.part || resume) {
+        this.section?.gain.setTargetAtTime(0,now,cue === 'quiet' ? .03 : .19);
+        if (cue === 'quiet') return;
+        if (part !== this.part) {
+          this.part = part;
+          this.step = 0;
+          this.take = this.visits.get(part) ?? Math.floor(this.random()*3);
+          this.visits.set(part,this.take+1);
+        }
+        this.section = this.ctx.createGain();
+        this.section.connect(this.stage);
+        this.next = now + .035;
+      }
+    }
+    if (cue === 'quiet') return;
+    if (this.next < now) {
+      const skipped = Math.ceil((now-this.next)/period);
+      this.next += skipped * period;
+      this.step += skipped;
+    }
+    while (this.next < now + .32) {
+      for (const note of scoreStep(cue,this.step,this.take)) this.play(note,this.next,period);
+      this.next += period;
+      this.step++;
+    }
+  }
+
+  private play({voice,midi,beats,level}: Note, time: number, period: number) {
+    const ctx = this.ctx, legato = sustained.has(voice);
+    const t = time + this.random() * (legato ? .026 : .012);
+    const g = ctx.createGain(), pan = ctx.createStereoPanner?.();
+    const detune = (this.random()-.5) * (legato ? .07 : .14);
+    const length = beats * period;
+    let src: AudioScheduledSourceNode, limit = length+1;
+    if (this.samples) {
+      const {offset, pitches, takes, length: span} = bank[voice];
+      let key = 0;
+      for (let i = 1; i < pitches.length; i++)
+        if (Math.abs(pitches[i]-midi) < Math.abs(pitches[key]-midi)) key = i;
+      const index = this.roundRobin[voice] ?? 0;
+      this.roundRobin[voice] = (index+1)%takes;
+      const sample = ctx.createBufferSource();
+      sample.buffer = this.samples;
+      const speed = 2 ** ((midi - pitches[key] + detune)/12);
+      sample.playbackRate.value = speed;
+      limit = (span-.045)/speed;
+      sample.start(t,offset + span*(key*takes+index),span-.045);
+      src = sample;
+    } else {
+      // Preserve rhythm and harmony if the browser cannot decode the bank.
+      const osc = ctx.createOscillator();
+      osc.type = legato ? 'triangle' : 'sine';
+      const f = 440 * 2 ** ((midi+detune-69)/12);
+      osc.frequency.setValueAtTime(f,t);
+      if (!legato && voice !== 'harp') osc.frequency.exponentialRampToValueAtTime(f*.52,t+.12);
+      level *= legato ? .24 : .33;
+      if (!legato) limit = voice === 'harp' ? .6 : .19;
+      osc.start(t);
+      src = osc;
+    }
+    const attack = legato ? Math.min(.15,length*.18) : .002;
+    const end = Math.min(limit,length+(legato ? .48 : .13));
+    const peak = level * (.92 + .13*this.random());
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(peak,t+attack);
+    if (legato) {
+      g.gain.linearRampToValueAtTime(peak*1.11,t+end*.56);
+      g.gain.linearRampToValueAtTime(peak*.79,t+end*.81);
+      g.gain.linearRampToValueAtTime(peak*.15,t+end*.96);
+    } else if (this.samples) g.gain.setValueAtTime(peak,t+end*.72);
+    g.gain.exponentialRampToValueAtTime(.00001,t+end);
+    src.connect(g);
+    if (pan) {
+      pan.pan.value = seats[voice] + (this.random()-.5)*.13;
+      g.connect(pan); pan.connect(this.section!);
+    } else g.connect(this.section!);
+    src.stop(t+end);
+    src.onended = () => { src.disconnect(); g.disconnect(); pan?.disconnect(); };
   }
 }

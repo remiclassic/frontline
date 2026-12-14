@@ -13,6 +13,7 @@ try{
    const rate=24000,len=8*rate;
    const ctx=new OfflineAudioContext(1,len*cues.length,rate);
    const score=new WoodlandScore(ctx,ctx.destination);
+   if (!await score.ready) throw Error('Could not decode the orchestra');
    score.update(cues[0]);
    for(let i=1;i<160*cues.length;i++)ctx.suspend(i/20).then(()=>{
      score.update(cues[Math.floor(i/160)]);
