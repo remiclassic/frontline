@@ -75,7 +75,7 @@ export class Walker {
     this.actor.dispose();
   }
 
-  appearance(cls: ClassId, look = hunterLook(this.game.career.data.look)) {
+  appearance(cls: ClassId, look = hunterLook(this.game.career.data.look,undefined,this.game.career.data.regalia?.equipped)) {
     this.actor?.dispose();
     this.clearHands();
     this.look = {...look};
@@ -229,8 +229,10 @@ export class Walker {
       pos.addScaledVector(off,this.tableReach);
       camera.rotation.set(-.33,this.yaw,0,'YXZ');
       camera.fov = 63;
-      // Clear both the table's actual right edge and the Play button below.
-      const shift = clamp(Math.max(.6/aspect - .24,edge + .17/aspect - .5),.08,.30);
+      // Wide panels such as the map can reach the old 80% framing point.
+      // Leave room for the avatar's silhouette at the right of the screen.
+      const limit=Math.max(.30,.5-.22/aspect);
+      const shift = clamp(Math.max(.6/aspect - .24,edge + .17/aspect - .5),.08,limit);
       const lift = clamp((shift - .105)*.8,0,.12);
       camera.setViewOffset(aspect,1,-shift*aspect,lift,aspect,1);
       if (this.hands) this.hands.root.visible = false;

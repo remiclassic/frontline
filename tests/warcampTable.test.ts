@@ -3,7 +3,8 @@ import { fieldBattle } from '../src/core/Battlefields';
 import { MODES } from '../src/config';
 import { MAPS } from '../src/world/maps';
 import { site } from '../src/warcamp/Places';
-import { warTable } from '../src/warcamp/WarTable';
+import { campRail, campSection, warTable } from '../src/warcamp/WarTable';
+import { hud } from '../src/warcamp/Guide';
 
 const battle = fieldBattle('twinfang');
 const pages = [0,1,2].map(i => warTable(battle,i,false));
@@ -27,9 +28,33 @@ describe('Grand War Table', () => {
     for(const page of pages) {
       expect(page).toContain('class="wt-campaign" data-camp="modal:realm"');
       expect(page).toContain('Explore camp');
-      for(const action of ['board','hearth','market','tailor','map','quick'])expect(page).toContain(`data-camp="${action}"`);
+      expect(page).toContain('data-camp="quick"');
+      expect(page).toContain('data-camp="close"');
+      expect(page).not.toContain('class="wt-rail"');
     }
     expect(warTable(battle,0,true)).toContain('Back (Esc)');
+  });
+
+  it('keeps a single set of seven destinations outside the replaceable panel', () => {
+    const links = [...campRail().matchAll(/data-camp="nav:([^"]+)"[^>]*>.*?<\/svg>([^<]+)<\/button>/gs)];
+    expect(links.map(m => [m[1], m[2]])).toEqual([
+      ['hub','Hub'], ['board','Missions'], ['play','Play'], ['hearth','Company'],
+      ['market','Inventory'], ['tailor','Customize'], ['map','Map'],
+    ]);
+    for (const touch of [false,true]) {
+      const html = hud(touch);
+      expect(html.match(/id="wc-rail"/g)).toHaveLength(1);
+      expect(html).toMatch(/id="wc-shade"[^>]+role="dialog"[^>]*>\s*<nav .*?<\/nav>\s*<section id="wc-panel"/s);
+    }
+  });
+
+  it('selects one destination for each carousel page, camp section and its detail screens', () => {
+    expect([0,1,2].map(i => campSection('command',i))).toEqual(['hub','play','hub']);
+    for (const id of ['board','hearth','market','tailor','map']) expect(campSection(id,1)).toBe(id);
+    for (const id of ['companion','projects','archive']) expect(campSection(id,0)).toBe('hearth');
+    for (const id of ['armory','barracks']) expect(campSection(id,0)).toBe('tailor');
+    expect(campSection('talk',0)).toBeUndefined();
+    expect(campSection('rangebook',0)).toBeUndefined();
   });
 
   it('wraps the three page controls and preserves the remaining war table routes', () => {
@@ -37,6 +62,8 @@ describe('Grand War Table', () => {
     expect(new Set(all).size).toBe(24);
     for(const action of ['modal:browse','modal:ops','modal:scen','modal:training','editor','social','modal:lists'])expect(all).toContain(action);
     pages.forEach((page,i) => {
+      for(const tab of ['Featured','Play options','Around camp'])expect(page).toContain('>'+tab+'</button>');
+      expect(page).toMatch(new RegExp(`class="wt-tab" data-camp="table:${i}"[^>]*aria-current="page"`));
       expect(page).toContain(`data-camp="table:${(i+2)%3}" aria-label="Previous page"`);
       expect(page).toContain(`data-camp="table:${(i+1)%3}" aria-label="Next page"`);
     });

@@ -908,7 +908,7 @@ export class Game {
     this.applyEnv(this.training ? 'afternoon' : this.active.time, this.training ? 'clear' : this.active.weather);
     this.match = m;
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
-    const look=hunterLook(this.career.data.look);
+    const look=hunterLook(this.career.data.look,undefined,this.career.data.regalia.equipped);
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, look);
     if(m.drop)this.skyfall=new SkyfallSession(this,m.drop);
     if(m.colossus){

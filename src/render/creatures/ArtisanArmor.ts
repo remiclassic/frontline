@@ -1,6 +1,12 @@
 import { armorDyes, artisanCosmetic, craftTheme, type ArmorTheme } from '../../core/ArtisanLook';
+import { regaliaId } from '../../core/Regalia';
+import * as dawn from './regalia/Dawn';
+import * as eclipse from './regalia/Eclipse';
+import * as wildwood from './regalia/Wildwood';
 import { GeoAcc, UNIT } from '../../world/Geo';
 import { fin, fine, loft, ring, shade, type V3 } from './Sculpt';
+
+const royal={dawn,eclipse,wildwood};
 
 // A small repeated crest binds each helm to its pair of pauldrons. Built in
 // bone space so ears, cape and arms keep their own animation and pivots.
@@ -47,6 +53,8 @@ function crest(a:GeoAcc,theme:ArmorTheme,s:number,x:number,y:number,z:number,k:n
 }
 
 export function artisanHelm(a:GeoAcc,y:number,style:string) {
+  const id=regaliaId(style);
+  if(id){royal[id].helm(a,y);return true;}
   const palette=artisanCosmetic('helmet',style)?.colors;
   if(!palette)return false;
   const [cloth,shadow,trim]=palette;
@@ -77,6 +85,8 @@ export function artisanHelm(a:GeoAcc,y:number,style:string) {
 }
 
 export function artisanShoulder(a:GeoAcc,style:string|undefined,side:number,width:number) {
+  const id=regaliaId(style);
+  if(id)return royal[id].shoulder(a,side,width);
   const theme=style==='made-pauldrons'?'thornback':craftTheme(style);
   if(theme)crest(a,theme,side,width-.066,.568,0,1.03);
   if(style==='made-pads')for(let i=0;i<3;i++){
@@ -85,6 +95,8 @@ export function artisanShoulder(a:GeoAcc,style:string|undefined,side:number,widt
 }
 
 export function artisanChest(a:GeoAcc,style:string|undefined,span:number,depth:number) {
+  const id=regaliaId(style);
+  if(id)return royal[id].chest(a,span,depth);
   if(!style?.startsWith('made-'))return;
   const colors=artisanCosmetic('uniform',style)?.colors;
   if(!colors)return;

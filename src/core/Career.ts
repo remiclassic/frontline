@@ -1,6 +1,7 @@
 import type { ClassId, GameMode } from '../config';
 import { hunterCosmetic } from './Hunts';
 import { artisanCosmetic } from './ArtisanLook';
+import { balance, earnings, emptyWardrobe, fullSet, parts, REGALIA, restoreWardrobe, sets, type Outfit, type RegaliaId, type Wardrobe } from './Regalia';
 
 export interface MatchRecord { date: number; mode: GameMode; result: 'win' | 'loss' | 'draw'; score: number; kills: number; deaths: number; xp: number; minutes: number; cls: ClassId; medals: string[]; map?: string; revives?: number; captures?: number; events?: number; built?: number; supplies?: number; }
 export interface Look {
@@ -15,6 +16,7 @@ export interface CareerData {
   /** achievement id → date earned */
   achievements: Record<string, number>;
   look: Look;
+  regalia: Wardrobe;
   daily: DailyState;
 }
 export interface MatchSummary { mode: GameMode; result: 'win' | 'loss' | 'draw'; cls: ClassId; score: number; kills: number; deaths: number; revives: number; captures: number; logistics: number; built: number; leadership: number; topOfTeam: boolean; seconds: number; map?: string; events?: number; faction?:string; campaign?:boolean; }
@@ -211,7 +213,7 @@ export function needText(n?: Need) {
 }
 
 const KEY = 'frontline.career.v1';
-const fresh = (): CareerData => ({ xp: 0, classXp: {}, medals: {}, history: [], totals: {}, achievements: {}, look: { ...DEFAULT_LOOK }, daily: { day: '', prog: [0, 0, 0], done: [false, false, false] } });
+const fresh = (): CareerData => ({ xp: 0, classXp: {}, medals: {}, history: [], totals: {}, achievements: {}, look: { ...DEFAULT_LOOK }, regalia:emptyWardrobe(), daily: { day: '', prog: [0, 0, 0], done: [false, false, false] } });
 
 export function rankOf(xp: number) {
   let i = 0;
@@ -224,9 +226,10 @@ export function rankOf(xp: number) {
 export class Career {
   data: CareerData;
 
-  constructor(store?:Pick<Storage,"getItem">) {
+  private snapshot:string|null=null;
+  constructor(private store?:Pick<Storage,"getItem"> & Partial<Pick<Storage,"setItem">>) {
     let d = fresh();
-    try { const raw = (store??localStorage).getItem(KEY); if (raw) { const o = JSON.parse(raw); d = { ...d, ...o, look: { ...DEFAULT_LOOK, ...(o.look ?? {}) } }; } } catch { /* storage unavailable */ }
+    try { const raw = this.snapshot = (store??localStorage).getItem(KEY); if (raw) { const o = JSON.parse(raw); d = { ...d, ...o, look: { ...DEFAULT_LOOK, ...(o.look ?? {}) } }; } } catch { /* storage unavailable */ }
     if(!Number.isFinite(d.xp)||d.xp<0)d.xp=0;
     for(const key of ['totals','achievements','classXp','medals'] as const){
       const field=d[key];
@@ -240,12 +243,46 @@ export class Career {
       &&typeof h.mode==='string'&&typeof h.cls==='string'&&(h.map===undefined||typeof h.map==='string')
       &&[h.score,h.xp,h.date,h.kills,h.deaths,h.minutes,h.captures??0,h.revives??0].every(Number.isFinite)
       &&Array.isArray(h.medals)&&h.medals.every(k=>typeof k==='string')).slice(0,30):[];
+    d.regalia=restoreWardrobe(d.regalia,d.totals);
     this.data = d;
     // anything saved by an older version, or no longer unlocked, falls back to the default
     for (const k of Object.keys(DEFAULT_LOOK) as (keyof Look)[]) if (!this.unlocked(k, d.look[k])) d.look[k] = DEFAULT_LOOK[k];
   }
 
-  private save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* ignore */ } }
+  private save(data=this.data) {
+    try {
+      const store=this.store??localStorage;
+      if(!store.setItem||store.getItem(KEY)!==this.snapshot)return false;
+      const raw=JSON.stringify(data);
+      store.setItem(KEY,raw);
+      this.snapshot=raw;
+      return true;
+    } catch { return false; }
+  }
+  get laurels() { return balance(this.data.totals,this.data.regalia); }
+
+  private saveWardrobe(regalia:Wardrobe) {
+    // Commit the unlock and its cost in one storage write before changing the model.
+    if(!this.save({...this.data,regalia}))return false;
+    this.data.regalia=regalia;
+    return true;
+  }
+  buySet(id:RegaliaId) {
+    const {owned}=this.data.regalia;
+    if(!sets.includes(id)||owned.includes(id)||this.laurels<REGALIA[id].price)return false;
+    return this.saveWardrobe({owned:[...owned,id],equipped:fullSet(id)});
+  }
+  wear(outfit:Outfit) {
+    const {owned}=this.data.regalia;
+    const equipped:Outfit={};
+    for(const part of parts) {
+      const id=outfit[part];
+      if(id===undefined)continue;
+      if(!owned.includes(id))return false;
+      equipped[part]=id;
+    }
+    return this.saveWardrobe({owned,equipped});
+  }
   reset() { this.data = fresh(); this.save(); }
 
   unlocked(slot: keyof Look, id: string) {
@@ -269,6 +306,7 @@ export class Career {
 
   /** Record a finished match. Teamwork counts through score; returns what was earned. */
   record(s: MatchSummary, now = Date.now()) {
+    const priorEarnings=earnings(this.data.totals);
     const before = rankOf(this.data.xp);
     const medals = Object.keys(MEDALS).filter((k) => MEDALS[k].test(s));
     const bonus = (s.result === 'win' ? 500 : s.result === 'draw' ? 300 : 200) + medals.length * 150;
@@ -302,6 +340,6 @@ export class Career {
     for (const k of Object.keys(ACHIEVEMENTS)) if (!this.data.achievements[k] && ACHIEVEMENTS[k].test(t, this.data)) { this.data.achievements[k] = now; achievements.push(k); }
     this.save();
     const after = rankOf(this.data.xp);
-    return { xp, bonus, medals, promoted: after.index > before.index, rank: after, achievements, dailyDone };
+    return { xp, bonus, laurels:earnings(t)-priorEarnings, medals, promoted: after.index > before.index, rank: after, achievements, dailyDone };
   }
 }

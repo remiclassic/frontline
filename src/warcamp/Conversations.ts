@@ -78,6 +78,10 @@ export class Conversations {
   }
   get target(){return this.step>0&&this.step<steps.length?steps[this.step][0]:''}
   get complete(){return this.step===steps.length}
+  get dispatch(){
+    const next=steps[this.step];
+    return next?{place:site(next[0]),objective:next[1],number:this.step+1,total:steps.length}:undefined;
+  }
   private offer(p:Person){
     const next=steps[this.step];
     return next&&p.place===next[0]&&p.name===site(next[0]).host?next:undefined;

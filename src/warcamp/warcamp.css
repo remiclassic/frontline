@@ -111,13 +111,7 @@
 .wc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65em;margin:.65em 0}
 #wc-panel>.wc-grid>button{font-size:1.07em;min-height:3.6em}
 #wc-panel>.wc-grid button svg{width:1.96em;height:1.96em}
-#wc-panel:is([data-page=market],[data-page=hall])>.wc-grid button{min-height:5.3em}
-#wc-panel[data-page=board]>button{font-size:1.12em;min-height:4.25em}
-#wc-panel[data-page=board]>button svg{width:2em;height:2em}
-#warcamp #wc-panel[data-page=board]>[data-camp=hearth]{
-  border-color:#b4894c;
-  background:linear-gradient(90deg,#18191f 26%,#10141de8 45%,#0d151c1a 96%),url(/warcamp/valley.webp) right 43% / 65% auto no-repeat;
-}
+#wc-panel[data-page=hall]>.wc-grid button{min-height:5.3em}
 #wc-panel[data-page=quick] {width:min(100%,60em)}
 #wc-panel[data-page=quick] .wc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 #warcamp #wc-panel[data-page=quick] [data-camp=play]{

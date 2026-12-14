@@ -2,12 +2,13 @@ import * as T from 'three/webgpu';
 import type { Game } from '../Game';
 import type { ClassId } from '../config';
 import type { Look } from '../core/Career';
+import type { RegaliaId } from '../core/Regalia';
 import { CampRig, type Emote } from './CampActor';
 import { ViewModel } from '../render/ViewModel';
 import { Soldier } from '../sim/Soldier';
 import { GeoAcc, release, sharedMat, UNIT } from '../world/Geo';
 
-export type Exhibit = { cls: ClassId, look: Look, item?: string, vehicle?: T.Object3D, gesture?:string };
+export type Exhibit = { cls: ClassId, look: Look, item?: string, vehicle?: T.Object3D, gesture?:string, collection?:RegaliaId };
 
 /** A separate lens in the game's foreground pass. No player camera changes,
  * additional WebGL context or GPU-to-CPU frame copies. */
@@ -31,7 +32,9 @@ export class Turntable {
   yaw = 0;
   spinning = false;
 
+  private collection?:RegaliaId;
   constructor(private game: Game, spec: Exhibit) {
+    this.collection=spec.collection;
     const {gr} = game;
     const vm = this.view = new ViewModel(gr.camera,0,spec.look,game.settings);
     vm.root.visible = true;
@@ -142,13 +145,26 @@ export class Turntable {
     ctx.scale(1024/w,1024/h);
     const radius = Math.min(r.width,r.height)*.45;
     const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(w*.52,radius*1.7));
-    g.addColorStop(0,'#565969');
-    g.addColorStop(.48,'#262d39');
+    const tint=this.collection&&{dawn:['#976942','#39262a'],wildwood:['#347865','#172e31'],eclipse:['#625197','#24203c']}[this.collection];
+    g.addColorStop(0,tint?.[0]??'#565969');
+    g.addColorStop(.48,tint?.[1]??'#262d39');
     g.addColorStop(1,'#0e1119');
     ctx.fillStyle=g;
     ctx.fillRect(0,0,w,h);
     ctx.translate(x,y);
-    ctx.strokeStyle='#f1ca7737';
+    ctx.strokeStyle=this.collection?'#f1ca7757':'#f1ca7737';
+    if(this.collection) {
+      // A quiet constellation of diamond flecks around the illuminated dais.
+      for(let i=1;i<=92;i++){
+        const a=i*2.4,d=radius*(.64+(i*37%71)/86),s=i%5===0?3:1.25;
+        ctx.save();
+        ctx.translate(Math.sin(a)*d,Math.cos(a)*d);
+        ctx.scale(1,1.6);ctx.rotate(Math.PI/4);
+        ctx.fillStyle=i%5===0?'#fff2ba9c':'#ffeabc55';
+        ctx.fillRect(-s/2,-s/2,s,s);
+        ctx.restore();
+      }
+    }
     for (const factor of [1,1.043]) {
       ctx.beginPath();
       ctx.arc(0,0,radius*factor,0,Math.PI*2);

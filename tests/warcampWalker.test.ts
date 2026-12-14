@@ -218,6 +218,17 @@ describe('Warcamp locomotion', () => {
     expect((hero.x+1)*422).toBeGreaterThan(470+48);
     w.dispose();
   });
+  it('keeps the avatar between a wide station directory and the edge of the screen',()=>{
+    const {game,walker:w}=fixture(), cam=game.gr.camera;
+    cam.aspect=1366/768;
+    w.skip();
+    w.tableView(true,0,1089/1366);
+    cam.updateMatrixWorld(true);
+    const x=(new THREE.Vector3(w.x,w.y+1,w.z).project(cam).x+1)*683;
+    expect(x).toBeGreaterThan(1089+80);
+    expect(x).toBeLessThan(1366-145);
+    w.dispose();
+  });
   it('shows the active character on arrival and after outfit changes without moving them',()=>{
     const {walker:w}=fixture();
     w.skip();

@@ -5,6 +5,7 @@ import { loft, quad, shade, tri, type V3 } from '../render/creatures/Sculpt';
 import { tailSections } from '../render/creatures/Tails';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { cosmetic, type Look } from '../core/Career';
+import { REGALIA, regaliaId, type RegaliaId } from '../core/Regalia';
 
 const gold=0xeeb34b, gleam=0xffdb78, brass=0xb96a24, lining=0x660e1b;
 const red=0xac1925;
@@ -12,22 +13,99 @@ const necklineY=.512, necklineZ=.176;
 const clothSections=6;
 
 function stitchTriangle(a:GeoAcc, p:V3, q:V3, r:V3, dye:number) {
-  const span=Math.max(Math.hypot(p[0]-q[0],p[1]-q[1]),Math.hypot(q[0]-r[0],q[1]-r[1]),Math.hypot(r[0]-p[0],r[1]-p[1]));
-  if(span<=.061) {
+  const lengthSq=(u:V3,v:V3)=>(u[0]-v[0])**2+(u[1]-v[1])**2;
+  const pq=lengthSq(p,q),qr=lengthSq(q,r),rp=lengthSq(r,p);
+  const span=Math.max(pq,qr,rp);
+  if(span<=.061**2) {
     tri(a,p,q,r,dye);
     return;
   }
-  const mid=(u:V3,v:V3):V3=>[(u[0]+v[0])*.5,(u[1]+v[1])*.5,u[2]];
-  const pq=mid(p,q), qr=mid(q,r), rp=mid(r,p);
-  stitchTriangle(a,p,pq,rp,dye);
-  stitchTriangle(a,pq,q,qr,dye);
-  stitchTriangle(a,rp,qr,r,dye);
-  stitchTriangle(a,pq,qr,rp,dye);
+  // Bisect only the longest edge. Thin feathers and antlers need very few
+  // extra knots when the cloth bends along their length.
+  if(span===qr)[p,q,r]=[q,r,p];
+  else if(span===rp)[p,q,r]=[r,p,q];
+  const mid:V3=[(p[0]+q[0])*.5,(p[1]+q[1])*.5,p[2]];
+  stitchTriangle(a,p,mid,r,dye);
+  stitchTriangle(a,mid,q,r,dye);
+}
+
+type Point=[number,number];
+
+function embroidery(a:GeoAcc,point:(p:Point,depth:number)=>V3) {
+  return (p:Point,q:Point,r:Point,dye:number,depth=.007)=>{
+    const u=point(p,depth),v=point(q,depth),w=point(r,depth);
+    if ((v[0]-u[0])*(w[1]-u[1])>(w[0]-u[0])*(v[1]-u[1])) stitchTriangle(a,u,v,w,dye);
+    else stitchTriangle(a,u,w,v,dye);
+  };
+}
+
+// Work in the shop shields' 100-unit frame, reflecting the left half at x=50.
+// The emblems are stitched into the cloth mesh so even the gem follows a fold.
+function royalCrest(a:GeoAcc,id:RegaliaId) {
+  const [,,trim,gem]=REGALIA[id].dyes;
+  const light=shade(trim,1.52);
+  const dark=id==='dawn'?0xab4a1b:id==='eclipse'?0x8f9bd7:0xb77227;
+  for (const side of [-1,1]) {
+    const sew=embroidery(a,([x,y],depth)=>[.53+side*(50-x)*.0088,-.108-y*.004,depth]);
+    const facet=(p:Point,q:Point,r:Point,s:Point,face:number=trim,edge:number=dark)=>{
+      sew(p,q,r,face);
+      sew(p,r,s,edge);
+    };
+    const stone=(y:number)=>{
+      const top:Point=[50,y-14],base:Point=[50,y+14],corner:Point=[41,y];
+      const centre:Point=[50,y];
+      sew(top,[39,y],base,light,.009);
+      sew(top,corner,centre,side<0?shade(gem,1.6):gem,.011);
+      sew(centre,corner,base,side<0?gem:shade(gem,.53),.011);
+    };
+    if(id==='wildwood') {
+      // Forked antler beams with a pair of leaves at the base.
+      facet([38,58],[24,49],[44,53],[49,71],trim,light);
+      facet([24,49],[15,31],[17,17],[22,32],dark,light);
+      facet([24,49],[22,32],[31,38],[31,46]);
+      sew([24,49],[31,46],[44,53],light);
+      sew([31,38],[36,43],[31,46],dark);
+      facet([31,38],[28,22],[34,9],[35,28],light,trim);
+      facet([31,38],[35,28],[40,37],[36,43]);
+      facet([40,37],[43,19],[43,39],[36,43],light,trim);
+      facet([43,72],[24,70],[16,52],[36,56],trim,light);
+      facet([47,77],[31,84],[20,70],[35,72],dark,trim);
+      sew([50,14],[44,32],[50,41],side<0?light:trim);
+      stone(56);
+    } else if(id==='dawn') {
+      // Sweep the feathers inwards, using bronze thread against ivory cloth.
+      facet([41,57],[31,44],[6,29],[13,45]);
+      facet([42,61],[31,53],[10,48],[18,59]);
+      facet([44,65],[32,60],[18,63],[28,71]);
+      facet([49,68],[39,67],[29,76],[38,79]);
+      facet([34,45],[25,26],[40,37],[46,37]);
+      sew([39,18],[40,37],[48,35],dark);
+      sew([50,4],[44,29],[50,35],side<0?trim:dark);
+      sew([50,69],[43,79],[50,90],side<0?trim:dark);
+      const rim=(i:number):Point=>[50-17*Math.sin(i*Math.PI/8),51-17*Math.cos(i*Math.PI/8)];
+      for(let i=0;i<8;i++) sew([50,51],rim(i),rim(i+1),i<4?trim:dark,.008);
+      stone(51);
+    } else {
+      const outer:Point[]=[[50,80],[35,76],[24,67],[18,55],[16,43],[18,31],[23,21],[31,14]];
+      const inner:Point[]=[[50,69],[39,65],[31,58],[26,50],[24,40],[24,32],[27,22],[31,14]];
+      for(let i=1;i<outer.length;i++) {
+        facet(outer[i-1],outer[i],inner[i],inner[i-1],i<3?trim:light,i<4?dark:trim);
+      }
+      facet([36,81],[19,72],[14,69],[23,70],dark,trim);
+      facet([23,70],[11,62],[8,54],[15,55],trim,light);
+      sew([15,55],[8,54],[6,35],trim);
+      sew([50,37],[45,31],[50,7],light);
+      facet([50,37],[45,31],[28,37],[45,43],light,trim);
+      sew([50,37],[45,43],[50,61],dark);
+      sew([50,78],[44,85],[50,93],side<0?light:trim,.009);
+      stone(37);
+    }
+  }
 }
 
 /** The ribbon and the embroidery are cut on the same cloth coordinates.
  * The yoke stays pinned while the larger folds gather towards the hem. */
-function cut(palette?:number[]) {
+function cut(palette?:number[],royal?:RegaliaId) {
   const a = new GeoAcc();
   const cloth=palette?.[0]??red,inside=palette?.[1]??lining,trim=palette?.[2]??gold;
   const xs = [0,.025,.043,.097,.18,.266,.35,.42,.51,.6,.68,.76,.84,.904,.953,.975,1];
@@ -44,15 +122,10 @@ function cut(palette?:number[]) {
     if(j===ys.length-1)quad(a,[left,-1,0],[left,-1,-.006],[right,-1,-.006],[right,-1,0],shade(trim,.73));
   }
 
-  // Two-tone fox mask, a small crown and the two branches of laurel.
-  type Point=[number,number];
-  for (const side of [-1,1]) {
-    const sew=(p:Point,q:Point,r:Point,dye:number,depth=.007)=>{
-      const stitch=([x,y]:Point):V3=>[.54+side*x*.432,-.22+y*.206,depth];
-      const u=stitch(p),v=stitch(q),w=stitch(r);
-      if ((v[0]-u[0])*(w[1]-u[1])>(w[0]-u[0])*(v[1]-u[1])) stitchTriangle(a,u,v,w,dye);
-      else stitchTriangle(a,u,w,v,dye);
-    };
+  if(royal) royalCrest(a,royal);
+  else for (const side of [-1,1]) {
+    // Two-tone fox mask, a small crown and the two branches of laurel.
+    const sew=embroidery(a,([x,y],depth)=>[.54+side*x*.432,-.22+y*.206,depth]);
     sew([0,-.53],[0,.21],[.46,.2],side>0?gold:gleam);
     sew([.23,.115],[.59,.45],[.45,.14],gold);
     sew([.045,.035],[.3,.08],[.14,-.075],lining,.01);
@@ -222,7 +295,7 @@ export class Mantle {
   private seated=0;
   constructor(private readonly spine:T.Group,look?:Look|null,tail?:T.Object3D) {
     const cape=cosmetic('cape',look?.cape??'standard');
-    if(!patterns.has(cape.id))patterns.set(cape.id,cut(cape.colors));
+    if(!patterns.has(cape.id))patterns.set(cape.id,cut(cape.colors,regaliaId(cape.id)));
     this.pattern=patterns.get(cape.id)!;
     this.cloak=new T.Mesh(this.pattern.geometry.clone(),sharedMat);
     if(tail)this.tailClearance=new TailClearance(tail);

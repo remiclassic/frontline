@@ -17,22 +17,24 @@ const settings=()=>b('modal:settings','Enable your squad in Settings','Warcamp s
 
 export function household(d:HearthData,enabled:boolean){
   const last=d.journal[0];
+  const recruited=d.members.filter(s=>s.recruited).length;
   const card=(i:number)=>{
     const s=d.members[i],c=COMPANY[i],priority=d.active.indexOf(i);
     const where=priority>=0?'On duty '+(priority+1):s.recruited?'Resting':'Recruit';
     const status=s.completed?'◆ Keepsake':unlocked(s)?'✦ Mission':s.recruited?grade(s)+' · '+s.bond:c.trait;
-    return `<button data-camp="member:${i}" class="wc-friend${priority>=0?' wc-duty':''}">${classPortrait(c.cls)}<span>${c.name}<small>${where} · ${status}</small></span></button>`;
+    return `<button data-camp="member:${i}" class="wc-friend${priority>=0?' wc-duty':''}">${classPortrait(c.cls)}<span>${c.name}<small>${where} · ${status}</small>${s.recruited?`<span class="wc-bond" aria-label="Bond ${s.bond} of 100"><i style="width:${s.bond}%"></i></span>`:''}</span></button>`;
   };
   const rest=COMPANY.map((_,i)=>i).filter(i=>!d.active.includes(i));
   return stats(d)+
     (!enabled?settings():'')+
-    (last?`<p>Last outing · ${last.win?'Victory':'Returned'} · +${money(last.crowns)}${last.party.length?' with '+names(last.party):''}</p>`:
-      '<p>Choose a portrait to recruit a companion. Take them into battle, then share a story to unlock their mission.</p>')+
     feast(d)+
+    `<h3>Companions <small>${recruited} / ${COMPANY.length} recruited</small></h3>`+
+    grid(...[...d.active,...rest].map(card),b('command','Deploy','Choose your battle','play',true))+
+    (last?`<p>Last outing · ${last.win?'Victory':'Returned'} · +${money(last.crowns)}${last.party.length?' with '+names(last.party):''}</p>`:
+      '<p>Choose a portrait to recruit for free. Share stories after battle to unlock companion missions.</p>')+
     grid(b('projects','Improve camp',money(d.crowns)+' in store','custom'),b('archive','Hall of keepsakes','History & honours','record'))+
     (d.levels.workshop?b('river','Fish at East Bridge',d.catches+' landed · travel now','scenario'):'')+
-    '<h3>Company roll</h3>'+grid(...[...d.active,...rest].map(card),b('command','Deploy','Choose your battle','play',true))+
-    '<small>Companions fill available squad seats in order. Fixed scenarios keep their assigned roles. Your personal roll replaces the automatic campaign roster after the first recruitment.</small>';
+    '<small>After your first recruit, companions on duty take open squad slots in order. Fixed scenarios keep their assigned roles.</small>';
 }
 
 export function profile(d:HearthData,i:number,enabled:boolean){

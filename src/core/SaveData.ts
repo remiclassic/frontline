@@ -5,6 +5,7 @@ import {kitFor} from './Kits';
 import {CLASS_IDS,type ClassId} from '../config';
 import { validRealm } from './Realm';
 import { VERSION } from '../version';
+import { validWardrobe } from './Regalia';
 
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
@@ -19,7 +20,7 @@ const LABELS: Record<string, string> = {
   'frontline.settings.v1': 'Settings and key bindings',
   'frontline.stats.v1': 'Match statistics',
   'frontline.battle.v1': 'Custom battle setup',
-  'frontline.career.v1': 'Service record, unlocks and finishes',
+  'frontline.career.v1': 'Service record, Laurels, armour and finishes',
   'frontline.maps.v1': 'Battlefields made in the editor',
   'frontline.hints.v1': 'Which tips have been shown',
   'frontline.training.v1': 'Training progress',
@@ -66,6 +67,7 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
     if (typeof v !== 'string') return { ok: false, count: 0, error: `Entry "${k}" is damaged.` };
     try {
       const value=JSON.parse(v);
+      if(k==='frontline.career.v1'&&value?.regalia!==undefined&&!validWardrobe(value.regalia,value.totals??{}))throw Error('Invalid armour collection');
       if(k===bookKey&&!validBook(value))throw Error('Invalid rotation');
       if(k===HUNTER_KEY&&!validHunter(value))throw Error('Invalid hunter record');
       if(k===hearthKey&&!validHearth(value))throw Error('Invalid Warcamp');

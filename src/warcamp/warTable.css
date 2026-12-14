@@ -5,12 +5,168 @@
   padding: 0;
 }
 
-#warcamp #wc-panel[data-page=command] {
+/* One geometry for the sidebar and the space reserved beside it. The panel
+   scrolls independently, including in the fitting room and on the map. */
+#warcamp #wc-shade {
+  --table-size: max(12px,min(1.975vh,1.23vw));
+  --table-height: calc(47.3 * var(--table-size));
+  --table-top: calc((100vh - var(--table-height)) / 2);
+  --table-footer: calc(8.1 * var(--table-size));
+  --rail-width: calc(6.6 * var(--table-size));
+  --rail-gap: var(--table-size);
+  --panel-left: calc(env(safe-area-inset-left) + var(--rail-width) + var(--rail-gap));
+  --panel-width: calc(37.85 * var(--table-size));
+
+  @media (max-height: 585px), (max-width: 975px) {
+    --table-size: clamp(10px,min(2.65vh,1.36vw),12px);
+    --table-height: min(96vh,calc(47 * var(--table-size)));
+    --table-footer: calc(5.4 * var(--table-size));
+  }
+  @media (max-width: 745px), (max-height: 360px) {
+    --rail-width: calc(6.15 * var(--table-size));
+    --rail-gap: calc(.52 * var(--table-size));
+    --panel-width: calc(33.33 * var(--table-size));
+    --table-footer: calc(4.53 * var(--table-size));
+  }
+}
+
+#warcamp #wc-shade:has(> #wc-rail:not([hidden])):not(:has([data-page=command])) {
+  align-items: flex-start;
+  padding: var(--table-top) max(var(--gap),env(safe-area-inset-right)) var(--table-top) var(--panel-left);
+
+  #wc-panel { min-width: 0; max-width: 100% }
+  #wc-panel:not([data-page=map],[data-page=quick]) { width: var(--panel-width) }
+  #wc-panel:has(.wc-fitting) { width: min(46vw,var(--panel-width)) }
+  .wc-showcase { left: calc(var(--panel-left) + min(46vw,var(--panel-width)) + var(--gap)) }
+  @media (max-width: 640px) and (orientation: landscape) {
+    .wc-showcase .wc-fitrow { justify-content: center }
+    .wc-showcase .wc-fitrow button { padding-inline: .25em }
+  }
+}
+
+#warcamp :is(#wc-rail,#wc-panel[data-page=command]) {
   --cream: #fff4dc;
   --metal: linear-gradient(120deg, #fff0a1, #9b5f25 28%, #efab4d 55%, #9c632c 82%, #ffe498);
   --cut: polygon(.65em 0,calc(100% - .65em) 0,100% .65em,100% calc(100% - .65em),
                  calc(100% - .65em) 100%,.65em 100%,0 calc(100% - .65em),0 .65em);
   --edge: max(1px,.09em);
+  font-size: var(--table-size);
+  color: var(--cream);
+  text-shadow: 0 .08em .15em #080507;
+}
+
+#warcamp #wc-rail {
+  position: absolute;
+  z-index: 1;
+  top: var(--table-top);
+  left: env(safe-area-inset-left);
+  width: var(--rail-width);
+  height: calc(var(--table-height) - var(--table-footer));
+  display: grid;
+  grid-template-rows: repeat(7,minmax(0,1fr));
+  margin: 0;
+  gap: 0;
+  background: var(--metal);
+  clip-path: var(--cut);
+  padding: var(--edge);
+  --wt-icon-top: #fff0cb;
+  --wt-icon-mid: #eacb97;
+  --wt-icon-bottom: #dca658;
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: var(--edge);
+    clip-path: var(--cut);
+    background: linear-gradient(100deg,#141820,#0d1017 54%,#151820);
+  }
+  button {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    gap: .38em;
+    font-size: 1.04em;
+    font-weight: 500;
+    line-height: 1.15;
+    text-shadow: inherit;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border-radius: .48em;
+    touch-action: manipulation;
+    transition: filter .14s;
+  }
+  button svg { width: 2.13em; height: 2.13em; filter: drop-shadow(0 .08em .06em #080408b0) }
+  button + button::before {
+    content: "";
+    position: absolute;
+    inset: 0 12% auto;
+    height: 1px;
+    background: linear-gradient(90deg,transparent,#dabc8136,transparent);
+  }
+  button:is(:hover,:focus-visible) { background: #b2743630; filter: brightness(1.2) }
+  button:focus-visible { outline: .14em solid #fff4cf; outline-offset: -.22em }
+  button:active { filter: brightness(.9) }
+  button[aria-current] {
+    --wt-icon-mid: #ffdc80;
+    --wt-icon-bottom: #e6a83e;
+    background: linear-gradient(#15110e,#3f2b16 65%,#87501c);
+    box-shadow: 0 .09em .45em #ffaf41, inset 0 -.11em .09em #ffdd75, inset 0 -.42em .58em -.25em #ffb543;
+    color: #fff6df;
+  }
+  button[aria-current]::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - .42em);
+    right: 0;
+    width: .46em;
+    height: .84em;
+    clip-path: polygon(100% 0,100% 100%,0 50%);
+    background: #ffedaf;
+  }
+  @media (max-height: 585px), (max-width: 975px) {
+    button { gap: .17em }
+    button svg { width: 1.88em; height: 1.88em }
+  }
+  @media (max-width: 745px), (max-height: 360px) {
+    button { font-size: .96em }
+  }
+}
+
+/* A horizontal dock leaves room for all seven labels in portrait. */
+@media (max-aspect-ratio: 11/10), (max-width: 560px) {
+  #warcamp #wc-shade {
+    --table-size: clamp(10px,min(2.68vw,1.74vh),16px);
+    --dock-height: calc(5.5 * var(--table-size));
+    --dock-bottom: max(5px,env(safe-area-inset-bottom));
+    --dock-space: calc(var(--dock-height) + var(--dock-bottom) + 6px);
+  }
+  #warcamp #wc-rail {
+    top: auto;
+    bottom: var(--dock-bottom);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(100%,39em);
+    height: var(--dock-height);
+    grid-template: 1fr / repeat(7,minmax(0,1fr));
+    button { font-size: min(.98em,2.64vw); gap: .38em }
+    button + button::before { inset: 12% auto; left: 0; width: 1px; height: auto; background: #dabc8126 }
+    button[aria-current]::after { top: 0; right: calc(50% - .42em); width: .84em; height: .46em; clip-path: polygon(0 0,100% 0,50% 100%) }
+  }
+  #warcamp #wc-shade:has(> #wc-rail:not([hidden])):not(:has([data-page=command])) {
+    padding: max(8px,env(safe-area-inset-top)) 8px var(--dock-space);
+    align-items: flex-end;
+    justify-content: center;
+
+    #wc-panel:not([data-page=map],[data-page=quick]) { width: min(100%,calc(39 * var(--table-size))) }
+    #wc-panel:has(.wc-fitting) { width: 100%; max-height: 56% }
+    .wc-showcase { left: var(--gap); top: 1.5vh; bottom: calc(57vh + .43 * var(--dock-space)) }
+  }
+  #warcamp #wc-shade:has([data-page=command]) { padding-bottom: var(--dock-space) }
+}
+
+#warcamp #wc-panel[data-page=command] {
   width: 100%;
   height: 100%;
   max-height: none;
@@ -22,11 +178,8 @@
   pointer-events: none;
   display: flex;
   align-items: center;
-  font-size: max(12px,min(1.975vh,1.23vw));
-  color: var(--cream);
   background: linear-gradient(90deg,#080c11fa 0,#0a0d14e8 21em,#100e12ad 34em,transparent 49em),
               linear-gradient(0deg,#0b090f80,transparent 35%),linear-gradient(115deg,#271e330e,#903c1112);
-  text-shadow: 0 .08em .15em #080507;
   overflow: hidden;
 
   button {
@@ -60,55 +213,19 @@
 
   .wt-layout {
     display: grid;
-    grid-template-columns: 6.6em 1em 37.85em;
+    grid-template-columns: var(--rail-width) var(--rail-gap) var(--panel-width);
     grid-template-rows: 8.25em 31.35em 1.7em 6em;
-    width: 45.45em;
+    width: max-content;
+    height: var(--table-height);
     margin-left: env(safe-area-inset-left);
     pointer-events: auto;
   }
 
-  /* A narrow rim around a dark, chamfered rail. */
-  .wt-rail {
-    grid-column: 1;
-    grid-row: 1 / 3;
-    display: grid;
-    grid-template-rows: 1.1fr repeat(6,1fr);
-    gap: 0;
-    position: relative;
-    margin: 0 0 .4em;
-    background: var(--metal);
-    clip-path: var(--cut);
-    padding: var(--edge) var(--edge) .85em;
-    isolation: isolate;
-    --wt-icon-top: #fff0cb;
-    --wt-icon-mid: #eacb97;
-    --wt-icon-bottom: #dca658;
-  }
-  .wt-rail::before, .wt-board::before, .wt-campaign::before {
+  .wt-board::before, .wt-campaign::before {
     content: "";
     position: absolute;
     z-index: -1;
     inset: var(--edge);
-    clip-path: var(--cut);
-    background: linear-gradient(100deg,#141820,#0d1017 54%,#151820);
-  }
-  .wt-rail button {
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: .38em;
-    font-size: 1.04em;
-    border-radius: .48em;
-    outline-offset: -.18em;
-  }
-  .wt-rail button svg { width: 2.13em; height: 2.13em }
-  .wt-rail button:is(:hover,:focus-visible) { background: #b2743630 }
-  .wt-rail button[aria-current] {
-    --wt-icon-mid: #ffdc80;
-    --wt-icon-bottom: #e6a83e;
-    background: linear-gradient(#15110e,#3f2b16 65%,#87501c);
-    box-shadow: 0 .09em .45em #ffaf41, inset 0 -.11em .09em #ffdd75, inset 0 -.42em .58em -.25em #ffb543;
-    color: #fff6df;
   }
 
   .wt-intro {
@@ -188,6 +305,7 @@
     clip-path: var(--cut);
   }
   .wt-board::before {
+    clip-path: var(--cut);
     background: linear-gradient(142deg,#181616,#0c0f15 25%,#0b0e12 75%,#1a1f25);
     box-shadow: inset 0 0 1.5em #030303;
   }
@@ -236,7 +354,8 @@
   }
 
   .wt-pager, .wt-pager div { display: flex; align-items: center; justify-content: center }
-  .wt-pager { justify-content: space-between; padding: .62em 5em 0 4.9em }
+  .wt-pager { gap: .8em; padding: .6em .2em 0 }
+  .wt-pager div { flex: 1; border-bottom: 1px solid #deb67740 }
   .wt-pager button { justify-content: center }
   .wt-arrow {
     width: 3em;
@@ -250,18 +369,29 @@
     --wt-icon-bottom: #f5cb8d;
   }
   .wt-arrow svg { width: 1.23em; height: 1.23em }
-  .wt-dot { width: 1.78em; height: 2.2em; border-radius: .75em }
-  .wt-dot::before {
-    content: "";
-    width: .9em;
-    height: .9em;
-    border-radius: 50%;
-    background: linear-gradient(#4b4c4f,#686868);
-    box-shadow: 0 .04em .14em #070606;
+  .wt-tab {
+    height: 2.3em;
+    flex: 1;
+    color: #d0c6b5;
+    font-size: 1.04em;
+    white-space: nowrap;
+    border-radius: .28em .28em 0 0;
   }
-  .wt-dot[aria-current]::before {
-    background: linear-gradient(#fff1b1,#ffd366 45%,#e18a28);
-    box-shadow: inset 0 0 .12em #fffacb,0 0 .28em #ffbe473d;
+  .wt-tab:is(:hover,:focus-visible) { color: var(--cream); background: #e8ae5020 }
+  .wt-tab[aria-current] {
+    color: #ffda86;
+    background: linear-gradient(transparent,#e7942e25);
+    box-shadow: 0 .1em #ffc966;
+  }
+  .wt-tab[aria-current]::after {
+    content: "";
+    position: absolute;
+    bottom: -.26em;
+    width: .48em;
+    height: .48em;
+    transform: rotate(45deg);
+    background: #ffdb85;
+    box-shadow: 0 0 .4em #ffa733;
   }
 
   .wt-campaign {
@@ -382,14 +512,9 @@
 
   /* Compress the gaps first, leaving room to tap all four rows in landscape. */
   @media (max-height: 585px), (max-width: 975px) {
-    font-size: clamp(10px,min(2.65vh,1.36vw),12px);
     .wt-layout {
-      height: min(96%,47em);
       grid-template-rows: 6.25em minmax(0,1fr) .7em 4.7em;
     }
-    .wt-rail { padding-bottom: .25em; margin-bottom: 0 }
-    .wt-rail button { gap: .17em }
-    .wt-rail button svg { width: 1.88em; height: 1.88em }
     .wt-rowan { height: 6.55em; top: -.38em; left: .16em; width: 6.8em }
     .wt-intro { padding: .05em 0 0 7.32em }
     .wt-intro h2 { font-size: 2em }
@@ -401,9 +526,9 @@
     .wt-card svg { width: 2.43em; height: 2.43em }
     .wt-card small { font-size: 1.07em }
     button small { margin-top: .12em }
-    .wt-pager { padding: 0 4em }
+    .wt-pager { padding: 0; gap: .45em }
     .wt-arrow { width: 3.8em; height: 2.68em }
-    .wt-dot { height: 3em; width: 2.9em }
+    .wt-tab { height: 2.6em }
     .wt-tools button { height: 3.3em; font-size: 1.13em }
     .wt-campaign { --view: 37%; padding-left: 16em }
     .wt-campaign::after { width: 4.9em }
@@ -411,8 +536,7 @@
     .wt-campaign small { font-size: 1.14em }
   }
   @media (max-width: 745px), (max-height: 360px) {
-    .wt-layout { width: 40em; grid-template-columns: 6.15em .52em 1fr; grid-template-rows: 5.32em 1fr .48em 4.05em }
-    .wt-rail button { font-size: .96em }
+    .wt-layout { grid-template-rows: 5.32em 1fr .48em 4.05em }
     .wt-intro { padding-left: 5.9em }
     .wt-intro h2 { font-size: 1.8em }
     .wt-intro p { margin-top: .2em; font-size: 1.04em; line-height: 1.12 }
@@ -431,13 +555,11 @@
 
   /* Narrow desktop windows can also be taller than they are wide. */
   @media (max-aspect-ratio: 11/10), (max-width: 560px) {
-    --foot: max(1em,env(safe-area-inset-bottom));
-    font-size: clamp(10px,min(2.68vw,1.74vh),16px);
     flex-direction: column;
     justify-content: safe end;
     pointer-events: auto;
     overflow-y: auto;
-    padding: 5em 0 var(--foot);
+    padding: 5em 0 0;
     background: linear-gradient(0deg,#0b0e14f5 0,#0b0f19dc 40em,transparent 57em);
     .wt-layout {
       margin: 0;
@@ -445,28 +567,36 @@
       width: min(100%,39em);
       height: auto;
       grid-template-columns: 1fr;
-      grid-template-rows: 7em 5.5em 30em 5.5em;
+      grid-template-rows: 7em 30em 5.5em;
     }
     .wt-intro { grid-column: 1; grid-row: 1; padding: .2em 0 0 7em }
     .wt-rowan { left: .1em; height: 7.2em; width: 6.8em }
     .wt-intro h2 { font-size: 1.94em }
     .wt-intro p { font-size: 1.11em; line-height: 1.25; margin: .34em 0 0 0 }
-    .wt-intro::after { width: 9em }
-    .wt-rail { grid-row: 2; grid-template: 1fr / repeat(7,1fr); margin: 0; padding: .12em }
-    .wt-rail button { font-size: .93em; gap: .38em }
-    .wt-board { grid-column: 1; grid-row: 3; grid-template-rows: 5.2em 1fr 4em; padding: .66em .85em .12em }
+    .wt-intro::after { width: 9em; right: .65em }
+    .wt-board { grid-column: 1; grid-row: 2; grid-template-rows: 5.2em 1fr 4em; padding: .66em .85em .12em }
     .wt-card { gap: .72em; padding-left: .6em }
     .wt-card svg { width: 2.05em; height: 2.05em }
     .wt-card b { font-size: 1.27em }
     .wt-card small { font-size: 1.02em }
     .wt-quick { padding-left: .85em; gap: .78em }
     .wt-quick small { font-size: 1.05em }
-    .wt-pager { padding: .25em 3em }
-    .wt-dot { height: 3.1em; width: 3em }
-    .wt-campaign { --view: 31%; grid-column: 1; margin: .2em .7em; padding: 0 .62em 0 32% }
+    .wt-pager { padding: .1em 0; gap: .4em }
+    .wt-tab { height: 2.7em }
+    @media (max-width: 360px) {
+      .wt-arrow { width: 3.15em }
+      .wt-tab { font-size: 1em }
+    }
+    .wt-campaign { --view: 31%; grid-column: 1; grid-row: 3; margin: .2em .7em; padding: 0 .62em 0 32% }
     .wt-campaign::after { display: none }
     .wt-campaign b { font-size: 1.5em }
     .wt-campaign small { font-size: 1.08em }
     .wt-play { position: relative; font-size: .83em; right: auto; bottom: auto; margin-top: .5em; flex: none }
+    @media (max-height: 610px) {
+      .wt-layout { grid-template-rows: 6.6em 26.5em 5em }
+      .wt-board { grid-template-rows: 4.6em 1fr 3.25em }
+      .wt-rowan { height: 6.6em }
+      .wt-play { font-size: .76em }
+    }
   }
 }

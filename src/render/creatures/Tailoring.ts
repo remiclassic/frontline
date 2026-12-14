@@ -3,6 +3,7 @@ import type { GeoAcc } from '../../world/Geo';
 import type { CharacterId, FOX, KIT } from './Fox';
 import type { Culture } from './Culture';
 import { cosmetic, type Look } from '../../core/Career';
+import { regaliaId, REGALIA } from '../../core/Regalia';
 import { artisanChest, artisanShoulder } from './ArtisanArmor';
 import { fine, loft, quad, ring, shade, transformSince, tri, type V3 } from './Sculpt';
 
@@ -240,6 +241,8 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
     loft(a,[fold(.05,.015),fold(.27,.098)],shade(base,.65));
     if(id!=='stag') loft(a,[fold(.27,.098),fold(.61,.022)],shade(base,1.037));
   }
+  const royal=regaliaId(look?.shoulders);
+  const trim=royal?REGALIA[royal].dyes[2]:undefined;
   const plated = !!plate||id==='fox'||id==='badger'||id==='stag'||id==='beaver';
   if (plated) for (const s of [-1,1]) {
     const heavy = id==='badger'||id==='beaver';
@@ -257,8 +260,8 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
     if (fine()) lames.splice(2,0,crest(outer-.049,heavy?.588:.566,.143),crest(outer-.044,heavy?.56:.54,.14));
     loft(a,lames,(c,n)=>n.y<-.4?hide:Math.abs(c.x)>outer-.043?shade(metal,.79):n.y>.64?shade(metal,1.16):metal,{capEnd:true});
     if(fine()){
-      loft(a,[crest(outer-.009,heavy?.537:.528,heavy?.134:.124),crest(outer+.001,heavy?.52:.511,heavy?.13:.116)],id==='beaver'?welt:burnish);
-      loft(a,[crest(outer-.056,heavy?.596:.574,.147),crest(outer-.042,heavy?.576:.554,.147)],enamel||id==='badger'?burnish:welt);
+      loft(a,[crest(outer-.009,heavy?.537:.528,heavy?.134:.124),crest(outer+.001,heavy?.52:.511,heavy?.13:.116)],trim??(id==='beaver'?welt:burnish));
+      loft(a,[crest(outer-.056,heavy?.596:.574,.147),crest(outer-.042,heavy?.576:.554,.147)],trim??(enamel||id==='badger'?burnish:welt));
       for(const x of [.204,outer-.069]) tack(a,s*x,.483,-.143,.01);
       if (heavy) at(a,[s*(outer+.003),.446,-.018],
         ()=>pin(a,.045,id==='beaver'?'star':'oak',id==='beaver'?hide:k.crimsonD),-s*Math.PI*.5);
@@ -279,7 +282,7 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
       }
     }
   }
-  if(id==='owl') {
+  if(id==='owl'&&!regaliaId(look?.uniform)) {
     // Cream and chestnut flight feathers shingle outward from the front of the yoke.
     for(const s of [-1,1])for(let i=0;i<5;i+=fine()?1:2){
       const x=.04+i*.043, z=-.186+.084*(i/4)**2;
@@ -513,7 +516,7 @@ export function tailor(a: GeoAcc, id: CharacterId, k: typeof KIT, fur: typeof FO
   coat(a,id,k,fur,p,look?cosmetic('uniform',look.uniform).colors?.[0]:undefined);
   artisanChest(a,look?.uniform,p.width[2],p.depth[2]);
   shoulders(a,id,k,p,side,look);
-  equipment(a,id,k,p);
+  if(!regaliaId(look?.uniform))equipment(a,id,k,p);
   loadout(a,id,k,p,style);
 }
 

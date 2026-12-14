@@ -8,17 +8,32 @@ import { arsenal, arsenalItem, families } from '../core/Arsenal';
 import { ArsenalPicker } from '../ui/ArsenalPicker';
 import { movementFor } from '../sim/CreatureMovement';
 import { classPortrait } from '../ui/Portraits';
+import { warIcon } from '../ui/WarTableIcons';
 import { button, hero, grid } from './Guide';
 import { Turntable, type Exhibit } from './Turntable';
+import { Shop } from './Shop';
+import { REGALIA } from '../core/Regalia';
 import './fitting.css';
 
-type Facility = 'armory' | 'barracks' | 'tailor' | 'motor';
+type Facility = 'armory' | 'barracks' | 'tailor' | 'motor' | 'shop';
 type Paint = Exclude<keyof Look,'vehicle'>;
 type Garage = { model:Object3D, title:string, body:string };
 type Preset = { cls:ClassId, kit:string, look:Look };
 const presetKey = 'frontline.warcamp.preset.v1.';
 const slots = Object.keys(DEFAULT_LOOK) as (keyof Look)[];
-const cloth: Paint[] = ['uniform','helmet','pack','cape','scarf','shoulders','gloves','boots','badge','celebration'];
+const cloth = ['uniform','helmet','pack','cape','scarf','shoulders','gloves','boots','badge','celebration'] as const;
+type Garment = typeof cloth[number];
+const silhouette=(d:string)=>`<svg aria-hidden="true" class="wt-icon" viewBox="0 0 64 64"><path fill="url(#wc-gold)" d="${d}"/></svg>`;
+const garmentIcons:Record<Garment,string>={
+  uniform:warIcon('customize','wc-gold'), pack:warIcon('inventory','wc-gold'),
+  badge:warIcon('shield','wc-gold'), celebration:warIcon('trophy','wc-gold'),
+  helmet:silhouette('M6 28C6 15 17 6 32 6S58 15 58 28L56 50 42 58V40L51 34V28L35 32V52H29V32L13 28V34L22 40V58L8 50Z'),
+  cape:silhouette('M20 5Q32 18 44 5L52 14Q51 35 61 54L44 59 39 40 40 60H23L25 36 19 58 3 54Q11 37 12 14Z'),
+  scarf:silhouette('M8 12Q32 20 56 10L58 23Q32 35 6 24Z M9 29Q31 38 55 26L52 36Q31 45 11 38Z M28 44L44 42 40 61 24 57Z M46 41L54 38 60 51 46 55Z'),
+  shoulders:silhouette('M3 27Q3 9 20 8L31 14 22 29 5 34Z M6 38L21 33 25 45 10 54Z M61 27Q61 9 44 8L33 14 42 29 59 34Z M58 38L43 33 39 45 54 54Z'),
+  gloves:silhouette('M17 45L4 26Q1 17 10 20L18 28 14 10Q15 3 21 7L27 23 25 6Q27 0 32 5L35 22 37 7Q42 3 44 9L43 24 48 14Q54 10 55 17L50 37 46 44Z M16 49H47L50 60H13Z'),
+  boots:silhouette('M10 5H42V15H10Z M14 19H39L38 32 46 40Q58 41 57 52H9L10 37Z M9 55H57V60H31L25 57V60H9Z'),
+};
 const finishes: Paint[] = ['camo','charm'];
 const option = (action:string,name:string,selected:boolean,detail='') =>
   `<button data-camp="fit:${action}" class="${selected?'sel':''}" aria-pressed="${selected}"><span>${name}${detail?'<small>'+detail+'</small>':''}</span></button>`;
@@ -32,6 +47,7 @@ export class Fitting {
   private tint='';
   private sheet='kits';
   private rack=new ArsenalPicker();
+  private shop=new Shop();
   private finishPreview='';
   private note='';
   private stage?:Turntable;
@@ -67,6 +83,34 @@ export class Fitting {
     ${grid(active===this.cls?button('armory','Loadouts','','battle',true):button('fit:choose','Select '+member.name,'','custom',true),button('tailor','Visit tailor','','custom'))}
     ${this.presets()}`;
   }
+  private wardrobe(slot:Garment) {
+    const career=this.game.career, active=career.data.look[slot], preview=cosmetic(slot,this.tint);
+    const {title,items}=COSMETICS[slot];
+    const unlocked=items.filter(item=>career.unlocked(slot,item.id));
+    const choices=items.map(item=>{
+      const equipped=item.id===active;
+      const state=equipped?'Equipped':unlocked.includes(item)?'Unlocked':'Locked';
+      const tones=item.colors?.map(color=>'#'+color.toString(16).padStart(6,'0'));
+      const fabric=tones?.length ? tones.map((color,i)=>
+        `${color} ${i*100/tones.length}% ${(i+1)*100/tones.length}%`).join(',') : '';
+      const mark=fabric?`<span class="wc-fabric" aria-hidden="true" style="background:linear-gradient(125deg,${fabric})"></span>`:garmentIcons[slot];
+      return `<button data-camp="fit:look-${item.id}" aria-pressed="${item.id===this.tint}"${equipped?' class="wc-equipped"':''}>
+        ${mark}<span>${item.name}<small>${state}</small></span></button>`;
+    });
+    const selected=this.tint===active;
+    const available=career.unlocked(slot,this.tint);
+    const action=selected?'':button('fit:revert','Revert')+(available?button('fit:apply','Equip','','custom',true):'');
+    const message=selected?'Wearing '+preview.name:available?'Previewing '+preview.name:
+      '<strong>Preview only</strong> · '+needText(preview.need);
+    return `<div class="wc-wardrobe">
+      <div class="wc-garments" role="group" aria-label="Outfit">
+        ${cloth.map(id=>`<button data-camp="fit:slot-${id}" aria-pressed="${id===slot}">${garmentIcons[id]}<span>${COSMETICS[id].title}</span></button>`).join('')}
+      </div>
+      <h3>${title}<small>${unlocked.length} / ${items.length} unlocked</small></h3>
+      <div class="wc-styles" role="group" aria-label="${title} styles">${choices.join('')}</div>
+      <div class="wc-fitinfo"><span role="status">${message}</span>${action}</div>
+    </div>`;
+  }
   private paints(types:Paint[]) {
     const career=this.game.career, active=career.data.look[this.slot], c=cosmetic(this.slot,this.tint);
     const unlocked = career.unlocked(this.slot,c.id);
@@ -77,7 +121,7 @@ export class Fitting {
       const swatch = color?`<i style="background:#${color.toString(16).padStart(6,'0')}"></i>`:'';
       return option('look-'+item.id,swatch+item.name,this.tint===item.id,item.id===active?'Equipped':available?'Unlocked':'Locked');
     });
-    return `<div class="${types===cloth?'wc-garments':'wc-fitrow'}">${categories}</div>${grid(...choices)}
+    return `<div class="wc-fitrow">${categories}</div>${grid(...choices)}
       <div class="wc-fitinfo">${active===c.id?'Wearing '+c.name:unlocked?button('fit:apply','Equip '+c.name,'','custom',true):'<strong>Preview only</strong> · '+needText(c.need)}</div>`;
   }
   private armory() {
@@ -115,13 +159,23 @@ export class Fitting {
       this.tint=look[this.slot];
       this.sheet=page==='armory'?'rack':'kits';
       if(page==='armory')this.rack.reset(savedKit(this.cls));
+      if(page==='shop')this.shop.enter(this.game.career);
       this.note='';
       this.spin=false;
     }
     let title=hero(this.cls).name, detail=hero(this.cls).role, body='', ability='';
     const exhibit:Exhibit={cls:this.cls,look};
+    if(page==='shop') {
+      const preview=this.shop.preview(this.game.career);
+      Object.assign(look,hunterLook(look,undefined,preview));
+      exhibit.collection=this.shop.id;
+      const change=(dir:number)=>`<button data-camp="fit:shop-${dir<0?'prev':'next'}" aria-label="${dir<0?'Previous':'Next'} character">${warIcon(dir<0?'left':'right')}</button>`;
+      title=this.shop.showingCurrent?'Equipped outfit':REGALIA[this.shop.id].name;
+      detail=`<div class="shop-character">${change(-1)}<span>${hero(this.cls).name} · ${hero(this.cls).species}</span>${change(1)}</div>`;
+      body=this.shop.panel(this.game.career,garmentIcons);
+    }
     if(page==='barracks') {
-      Object.assign(look,hunterLook(look));
+      Object.assign(look,hunterLook(look,undefined,this.game.career.data.regalia?.equipped));
       detail=hero(this.cls).species+' · '+detail;
       const move=movementFor(this.cls);
       ability=`<div class="wc-move" aria-live="polite"><strong>${move.name}</strong> · ${move.hint}
@@ -131,8 +185,12 @@ export class Fitting {
     if(page==='tailor') {
       look[this.slot]=this.tint;
       if(this.slot==='celebration')exhibit.gesture=this.tint;
-      detail=cosmetic(this.slot,this.tint).name;
-      body=this.paints(cloth)+grid(button('barracks','Barracks'),button('armory','Armory'));
+      detail=(this.tint===this.game.career.data.look[this.slot]?'Equipped':'Preview')+' · '+cosmetic(this.slot,this.tint).name;
+      const {equipped}=loadHunter();
+      const note=equipped?`<p>${BEASTS[equipped].set} covers parts of this outfit in camp. Remove the hunting set at the blacksmith to show your base outfit.</p>`:'';
+      const dressed=Object.keys(this.game.career.data.regalia?.equipped??{}).length;
+      body=this.wardrobe(this.slot as Garment)+note+button('shop','Armour Shop',dressed?'Manage the armour worn over this outfit':'Preview the royal collections')+
+        `<div class="wc-tailor-links">${button('barracks','Barracks')}${button('armory','Armory')}${button('hunts:forge','Blacksmith','','custom')}${button('works:craft','Crafting')}</div>`;
     }
     if(page==='armory') {
       const kit=kitFor(this.cls,this.kit);
@@ -143,11 +201,10 @@ export class Fitting {
         this.sheet==='finish'?cosmetic(this.slot,this.tint).name:kit.title;
       body=this.armory();
     }
-    if(page==='tailor'||page==='armory'&&this.sheet!=='rack'){
+    if(page==='armory'&&this.sheet!=='rack'){
       const {equipped}=loadHunter();
       const detail=equipped?BEASTS[equipped].set+' equipped':'Craft from harvested materials';
-      const note=equipped&&page==='tailor'?'<p>The tailor previews your base outfit. Remove the hunting set at the blacksmith to show its cape, scarf, gloves and shoulders in camp.</p>':'';
-      body=button('hunts:forge','Blacksmith',detail,'custom')+note+body;
+      body=button('hunts:forge','Blacksmith',detail,'custom')+body;
     }
     if(page==='motor' && garage) {
       exhibit.vehicle=garage.model;
@@ -155,8 +212,9 @@ export class Fitting {
       detail='Motor Pool';
       body=garage.body;
     }
-    const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid,exhibit.gesture]);
+    const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid,exhibit.gesture,exhibit.collection]);
     if(signature!==this.signature) {
+      if(page==='shop'&&this.stage)this.yaw=this.stage.yaw;
       this.stage?.dispose();
       this.stage=undefined;
       this.signature=signature;
@@ -166,13 +224,17 @@ export class Fitting {
       <aside class="wc-showcase"><div><div class="wc-kicker">${detail}</div><b>${title}</b></div>
       <div id="wc-turn" aria-label="Drag to rotate the model"></div>
       ${ability}
-      <div class="wc-fitrow">${button('fit:left','Turn left')}${button('fit:spin',this.spin?'Pause':'Spin')}${button('fit:right','Turn right')}</div></aside></div>`;
+      <div class="wc-fitrow">${button('fit:left','Turn left')}${page==='tailor'?option('spin',this.spin?'Pause':'Spin',this.spin):button('fit:spin',this.spin?'Pause':'Spin')}${button('fit:right','Turn right')}</div></aside></div>`;
   }
 
   act(arg:string) {
     const [action,id]=arg.split('-'), g=this.game;
     this.note='';
-    if(action==='rack'){
+    if(action==='shop'&&this.page==='shop'){
+      if(id==='prev'||id==='next') {
+        this.cls=CLASS_IDS[(CLASS_IDS.indexOf(this.cls)+(id==='prev'?-1:1)+CLASS_IDS.length)%CLASS_IDS.length];
+      } else this.shop.act(arg.slice(5),g.career);
+    } else if(action==='rack'){
       const active=savedKit(this.cls);
       if(id)this.rack.act(arg.slice(5),this.cls,active);
       else this.rack.reset(active);
@@ -207,7 +269,7 @@ export class Fitting {
       this.sheet='finish';
       this.index=0;
     } else if(action==='equip')this.note=saveKit(this.cls,this.kit)?'Kit saved':'Storage unavailable. Kit unchanged.';
-    else if(action==='slot'&&(this.page==='tailor'?cloth:finishes).includes(id as Paint)) {
+    else if(action==='slot'&&(this.page==='tailor'?cloth:finishes).some(slot=>slot===id)) {
       this.slot=id as Paint;
       this.tint=g.career.data.look[this.slot];
       // Selecting a different garment can reuse the same figure. Reframe
@@ -216,10 +278,10 @@ export class Fitting {
         this.yaw=this.slot==='pack'||this.slot==='cape'?-.22:Math.PI+.23;
         if(this.stage)this.stage.yaw=this.yaw;
       }
-    } else if(action==='look') {
+    } else if(action==='look'||action==='revert') {
       // Preserve a hand-picked angle when comparing adjacent finishes.
       this.yaw=this.stage?.yaw??this.yaw;
-      this.tint=cosmetic(this.slot,id).id;
+      this.tint=action==='revert'?g.career.data.look[this.slot]:cosmetic(this.slot,id).id;
     }
     else if(action==='apply')this.note=g.career.setLook(this.slot,this.tint)?'Equipped':'Still locked';
     else if(action==='save'&&(id==='1'||id==='2')) {

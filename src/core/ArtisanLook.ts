@@ -1,4 +1,5 @@
 import type { Cosmetic, Look } from './Career';
+import { regaliaCosmetic } from './Regalia';
 
 // Cloth, shadow, trim, enamel. The first three dyes also feed the animated
 // fox mantle and both detail levels of the other woodland characters.
@@ -55,9 +56,9 @@ export function coachFinish(style?:string):CoachFinish|undefined {
   if(Object.hasOwn(coachPaint,key))return key as CoachFinish;
 }
 
-/** Resolve only crafted styles. Career cosmetics and unlocks remain untouched. */
+/** Resolve transient armour styles. Career cosmetics and unlocks remain untouched. */
 export function artisanCosmetic(slot:keyof ArtisanOutfit,id:string):Cosmetic|undefined {
-  if(typeof id!=='string'||!id.startsWith(prefix))return;
+  if(typeof id!=='string'||!id.startsWith(prefix))return regaliaCosmetic(slot,id);
   if(slot==='vehicle'){
     const paint=coachFinish(id);
     if(paint)return {id,name:paint,colors:[...coachPaint[paint]]};

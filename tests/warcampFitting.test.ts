@@ -24,6 +24,46 @@ describe('Warcamp fitting room',()=>{
     vi.stubGlobal('localStorage',{getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>data.set(k,v)});
   });
   afterEach(()=>vi.unstubAllGlobals());
+  it('groups all ten wardrobe slots before the related station links',()=>{
+    const {fit}=fixture();
+    const html=fit.panel('tailor');
+    const slots=[...html.matchAll(/data-camp="fit:slot-([a-z]+)" aria-pressed="(true|false)"><svg/g)];
+    expect(slots.map(match=>match[1])).toEqual([
+      'uniform','helmet','pack','cape','scarf','shoulders','gloves','boots','badge','celebration'
+    ]);
+    expect(slots.filter(match=>match[2]==='true').map(match=>match[1])).toEqual(['uniform']);
+    for(const action of ['barracks','armory','hunts:forge','works:craft']){
+      expect(html.indexOf('data-camp="'+action+'"')).toBeGreaterThan(html.indexOf('fit:look-night'));
+    }
+  });
+  it('reverts a preview to the equipped style without changing the model angle or saving a new choice',()=>{
+    const {game,fit}=fixture();
+    fit.panel('tailor');
+    fit.act('slot-cape');
+    fit.act('look-brook');
+    const preview=fit.panel('tailor');
+    expect(preview).toContain('2 / 4 unlocked');
+    expect(preview).toContain('Previewing Kingfisher');
+    expect(preview).toContain('fit:apply');
+    expect(preview).toContain('fit:revert');
+    expect(game.career.data.look.cape).toBe('standard');
+    fit.act('apply');
+    fit.act('look-court');
+    const locked=fit.panel('tailor');
+    expect(locked).toContain('Preview only');
+    expect(locked).not.toContain('fit:apply');
+    fit.tick(.016);
+    fit.act('right');
+    fit.tick(.016);
+    const angle=review.yaw;
+    fit.act('revert');
+    const equipped=fit.panel('tailor');
+    fit.tick(.016);
+    expect(review.yaw).toBeCloseTo(angle);
+    expect(equipped).toContain('Wearing Kingfisher');
+    expect(equipped).not.toContain('fit:revert');
+    expect(new Career().data.look.cape).toBe('brook');
+  });
   it('keeps previews separate from character selection and applies a selected kit to the matching class',()=>{
     const {game,fit}=fixture();
     const roster=fit.panel('barracks');

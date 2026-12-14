@@ -1,0 +1,120 @@
+/* The pin and its directory entry share a number and a selection treatment. */
+#warcamp #wc-panel[data-page=map] {
+  .wc-paper {
+    background: #354c3a;
+    border-color: #c89b62;
+    box-shadow: 0 .22em .5em #080607b0;
+  }
+  .wc-paper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 .15em #2d2015bf, inset 0 0 0 .24em #ffce7880, inset 0 0 1.7em #0311148f;
+  }
+  .wc-paper button, .wc-index b {
+    background: linear-gradient(#353332,#141b22 80%);
+    color: #ffedc9;
+    border: 1px solid #d9b57a;
+    font-variant-numeric: tabular-nums;
+    border-radius: 50%;
+    font-weight: 650;
+    text-shadow: 0 1px 1px #100b05;
+    box-shadow: 0 .1em .23em #160f0ad9, inset 0 .05em .1em #fce8ca38;
+  }
+  .wc-paper button {
+    width: clamp(14px,5.42cqi,32px);
+    height: clamp(14px,5.42cqi,32px);
+    font-size: clamp(9px,2.68cqi,16px);
+    transition: scale .14s, filter .14s;
+  }
+  /* Leave room for the nearby lodge. */
+  .wc-paper [data-camp="pin:workshop"] { translate: -.57em -.46em }
+  .wc-paper button:is(:focus-visible,:hover) { z-index: 1; scale: 1.11; transform-origin: top left }
+  .wc-paper button.sel, .wc-index .sel b {
+    color: #39200e;
+    background: linear-gradient(#fff3bf,#ffbf55 70%,#f1a33f);
+    text-shadow: 0 1px 1px #fff4bb80;
+    border-color: #fff2c8;
+  }
+  .wc-paper button.sel {
+    box-shadow: 0 0 0 .14em #653a1b,0 0 0 .22em #ffdb85,0 0 .67em .21em #ffd56c8c;
+  }
+  .wc-paper i {
+    width: clamp(12px,4cqi,24px);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    filter: drop-shadow(0 .08em .09em #00202c);
+  }
+  .wc-paper i::before, .wc-paper i::after, .wc-destination p span:first-child::before {
+    content: "";
+    display: inline-block;
+    background: white;
+    clip-path: polygon(50% 0,96% 98%,50% 79%,4% 98%);
+  }
+  .wc-paper i::before, .wc-paper i::after { position: absolute; inset: 0 }
+  .wc-paper i::after { inset: 21% 19% 16%; background: #15a7c4 }
+  .wc-paper i.at-station {
+    width: clamp(20px,7.5cqi,44px);
+    border: 2px solid #71e6ff;
+    border-radius: 50%;
+  }
+  .wc-paper i.at-station::before { inset: -49% 22% 92% }
+  .wc-paper i.at-station::after { inset: -36% 33% 101% }
+  .wc-index button {
+    gap: .6em;
+    padding: .24em .54em;
+    line-height: 1.17;
+  }
+  .wc-index b {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.63em;
+    height: 1.63em;
+    padding: 0;
+    font-size: .9em;
+  }
+  .wc-index button span { overflow-wrap: normal }
+  .wc-index button small {
+    margin: 0 0 0 auto;
+    color: #d8c6a5;
+    font-size: .85em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .wc-destination p {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: .46em;
+    margin: .75em 0;
+    color: #f7e8cc;
+  }
+  .wc-destination strong { font: bold 1.32em/1.15 var(--royal-heading) }
+  .wc-destination p span:first-child { display: flex; align-items: center; gap: .36em; justify-self: start }
+  .wc-destination p span:first-child::before { width: .86em; height: 1em; background: #57d6e6 }
+  .wc-destination p span:last-child { justify-self: end; font-variant-numeric: tabular-nums; white-space: nowrap }
+  .wc-destination .wc-grid { margin-bottom: 0 }
+  @media(max-width:1050px),(max-height:530px) {
+    .wc-index button small { display: none }
+    .wc-index button { gap: .35em; padding-inline: .34em }
+    .wc-destination strong { font-size: 1.14em }
+    .wc-destination p { margin: .48em 0 }
+  }
+  @media(max-width:560px) and (orientation:portrait) {
+    .wc-sources { margin-bottom: .55em }
+    .wc-sources button { width: 100%; justify-content: center }
+    .wc-sources button small { display: none }
+  }
+  @media(max-width:370px),(max-width:700px) and (orientation:landscape) {
+    .wc-destination p { font-size: .93em }
+    .wc-destination strong { font-size: 1.07em }
+    .wc-index button { padding-inline: .21em }
+  }
+  @media(prefers-reduced-motion: reduce) {
+    .wc-paper button { transition: none }
+    .wc-paper button:is(:focus-visible,:hover) { scale: 1 }
+  }
+}

@@ -103,6 +103,20 @@ async function profileMatrix() {
         await tap('greet');
         assert(await page.locator('#wc-hud').isVisible());
         report.touchTalk=true;
+        await page.setViewportSize({width:390,height:844});
+        await page.locator('#rotate .rotate-camp').tap();
+        await tap('nav:tailor');
+        await tap('fit:look-woodland');
+        await tap('fit:revert');
+        await tap('nav:map');
+        await page.locator('.wc-index [data-camp="pin:gate"]').tap();
+        assert.equal(await page.locator('#wc-panel [data-camp="pin:gate"][aria-pressed=true]').count(),2);
+        await tap('nav:hub');
+        await tap('close');
+        await page.waitForSelector('#rotate.show');
+        await page.setViewportSize(viewport);
+        await page.waitForSelector('#rotate.show',{state:'hidden'});
+        report.portraitCamp=true;
       }
     } finally {
       await page.close();
@@ -263,6 +277,15 @@ try{
   await click('pin:command');await click('go:command');await snap('table');
   await key('e');await snap('orders');
   assert.equal(await page.locator('#wc-title').textContent(),'Grand War Table');
+  const rail=page.locator('#wc-rail');
+  const positions=()=>rail.locator('button').evaluateAll(buttons=>buttons.map(b=>b.getBoundingClientRect().toJSON()));
+  const initial=await positions();
+  assert.equal(initial.length,7);
+  for(const section of ['hub','board','play','hearth','market','tailor','map','hub']){
+    await click('nav:'+section);
+    assert.equal(await rail.locator('[aria-current="page"]').getAttribute('data-camp'),'nav:'+section);
+    assert.deepEqual(await positions(),initial);
+  }
   await key('Escape');await key('q');await snap('quick');
   await click('armory');await snap('armory');
   await key('Escape');await key('Escape');await key('m');

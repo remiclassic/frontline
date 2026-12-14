@@ -4,6 +4,26 @@ The War Table overlays the live Warcamp. The portrait, scenery inside the button
 
 The [arrival view](arrival.jpg) and [phone landscape view](landscape.jpg) show the default location. The [plaza view](plaza.jpg) shows the same menu reopened near the Mission Board at sunset.
 
+The [current War Table](navigation.jpg) has seven fixed destinations and named page controls. Compare the selected Missions button on the [desktop sidebar](missions.jpg) and the [bottom bar in portrait](missions-phone.jpg). The [Company roster](company.jpg), [Inventory](inventory.jpg), [outfit preview](customize.jpg) and [headquarters map](stations.jpg) keep the same navigation order. The map uses camp road and station coordinates to draw the terrain, route and markers in SVG.
+
+The [portrait outfit preview](customize-phone.jpg) shows a locked swatch and its unlock requirement. Touch users can browse camp panels upright. Exploration, full-screen activities and battles use landscape.
+
+## Mission and inventory illustrations
+
+The built-in imagegen tool created the artwork below. The game loads WebP copies and renders the objective, inventory totals and buttons separately.
+
+### [Crown Courier](../../../public/warcamp/dispatch.webp)
+
+```text
+Create one original extra-wide landscape banner illustration, aspect ratio 2.5:1, full bleed. Artwork only, for a polished woodland fantasy adventure game. Strong readable silhouettes, chunky carved forms, hand-painted stylized game illustration with clear planes and warm honey-gold rim lighting, rich walnut and deep midnight blue shadows. Slightly elevated close-up, dramatic depth and a hint of floating golden dust. Keep the main subjects centered vertically on the RIGHT HALF, occupying x=48% to 92%, y=17% to 83%. Keep the left 40% very dark navy with minimal detail and natural shadow. Important details must remain readable in a shallow panoramic crop. No text, lettering, UI, typography, border, characters, watermark, hands, or weapons. On the right of a dark wooden dispatch desk in a lamplit alpine camp, a single large folded ivory parchment letter at a jaunty angle tied with red twine, sealed in glossy crimson wax bearing the simple embossed triangular face of a fox. A brass seal stamp tipped on its side lies to the lower right. One elegant golden oak leaf and the edge of a navy velvet cloak behind the letter complete the composition. The hero object is the light parchment and large red seal against dark wood. A warm glow from off-screen, fine gold and red accents.
+```
+
+### [Warehouse](../../../public/warcamp/supplies.webp)
+
+```text
+Create one original extra-wide landscape banner illustration, aspect ratio 2.5:1, full bleed. Artwork only, for a polished woodland fantasy adventure game. Strong readable silhouettes, chunky carved forms, hand-painted stylized game illustration with clear planes and warm honey-gold rim lighting, rich walnut and deep midnight blue shadows. Slightly elevated close-up, dramatic depth and a hint of floating golden dust. Keep the main subjects centered vertically on the RIGHT HALF, occupying x=48% to 92%, y=17% to 83%. Keep the left 40% very dark navy with minimal detail and natural shadow. Important details must remain readable in a shallow panoramic crop. No text, lettering, UI, typography, border, characters, watermark, hands, or weapons. In a cozy quartermaster's storehouse, one open medium-sized dark oak travel chest with burnished brass corner fittings and a gold clasp sits at the right of the frame, seen from a three-quarter angle. Inside are vivid folded teal wool, a rolled red blanket bound with leather, a tied bundle of medicinal leaves and a small stoppered amber tonic bottle. A single drawstring coin purse and a few scattered gold coins rest beside it on the right. Emphasize the stylish tactile travel supplies silhouetted in warm afternoon sunlight against the softly shaded backdrop of a timber stall.
+```
+
 ## Marshal Rowan in the camp
 
 The [close-up](rowan.jpg), [full figure](rowan-full.jpg) and [conversation](rowan-talk.jpg) show the lion rendered in the game. His [3D model](../../../src/warcamp/Rowan.ts) uses the tall Support skeleton for movement. The [head and mane](../../../src/warcamp/RowanHead.ts), [uniform](../../../src/warcamp/RowanUniform.ts), tail and distant silhouette belong to the Grand War Table host alone.

@@ -1,5 +1,6 @@
 import { ICON, EMBLEM } from '../ui/Icons';
 import { warIcon, warIconGradient } from '../ui/WarTableIcons';
+import { campRail } from './WarTable';
 import { PLACES, site, type Place } from './Places';
 import type { Game } from '../Game';
 import { savedKit } from '../core/Kits';
@@ -9,19 +10,20 @@ import { MAPS } from '../world/maps';
 import { rankOf } from '../core/Career';
 import { BEAST_IDS, BEASTS, mastery, type Hunter } from '../core/Hunts';
 import { GATHER_SITES } from './GatherSites';
+import { mapPosition, survey } from './CampMap';
 
 export const hero = (cls:ClassId) => characterLabel(CLASS_CHARACTER[cls]!);
 
 // Keep destinations recognizable from the War Table, the shortcuts and
 // dialogue. Actions without a destination keep their original symbol.
 const symbols:Record<string,string> = {
-  command:'play', play:'quick', quick:'custom', board:'missions', market:'inventory',
+  command:'play', play:'quick', quick:'custom', board:'missions', market:'inventory', shop:'shop',
   hearth:'company', barracks:'company', social:'company', companion:'shield',
   hall:'trophy', archive:'library', projects:'siege', map:'map', tailor:'customize',
   lodge:'hunts', armory:'play', training:'training', motor:'iron', gate:'hub',
   infirmary:'shield', workshop:'custom', fire:'hub', tavern:'hub', rangebook:'training',
   'modal:custom':'customize', 'modal:frontier':'frontier', 'modal:howto':'campaign',
-  'modal:settings':'settings', 'modal:stats':'trophy', 'hunts:bestiary':'campaign',
+  'modal:settings':'settings', 'modal:stats':'trophy', 'modal:ops':'missions', 'hunts:bestiary':'campaign',
   'hunts:contracts':'hunts', 'hunts:forge':'shield', 'works:pack':'inventory',
   'works:craft':'custom', 'works:gather':'frontier', 'works:build':'siege',
   'track':'map', 'go':'quick', 'story':'campaign', 'recruit':'company',
@@ -71,7 +73,10 @@ export function hud(touch:boolean) {
     ${touch?`<div id="wc-stick" aria-label="Movement stick"><i></i></div><div class="wc-touch">${button('view','View')}${button('action','Use')}${button('dodge','Dodge')}${button('jump','Jump')}</div>`:''}
     <div id="wc-activity" hidden></div>
   </div>
-  <div id="wc-shade" hidden data-camp="back"><section id="wc-panel" role="dialog" aria-modal="true" aria-labelledby="wc-title"></section></div>`;
+  <div id="wc-shade" hidden data-camp="back" role="dialog" aria-modal="true" aria-labelledby="wc-title">
+    ${campRail()}
+    <section id="wc-panel"></section>
+  </div>`;
 }
 export function characterCard(g:Game) {
   const c=g.choice.cls;
@@ -82,6 +87,7 @@ export function quick(g:Game) {
   return grid(
     button('play','Quick Play',MAPS[battle.map].name+' · '+MODES[battle.mode].name,'play',true),
     button('command','War table','Modes & campaigns','campaign'),
+    button('shop','Armour Shop','Spend Laurels on outfits'),
     button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),
     button('lodge','Beast Hunts','Huntsmaster’s Lodge','training'),
     button('works:craft','Crafting','Recipes & professions','custom'),
@@ -134,39 +140,20 @@ export function marker(x:number,z:number,yaw:number,p:{x:number,z:number}) {
 }
 export function campMap(x:number,z:number,yaw:number,focus:string) {
   const selected = site(focus) ?? site('command');
-  // North-up survey, expanded to include hikers outside the courtyard.
-  const scale = Math.max(1,(Math.abs(x)+3)/55,(Math.abs(z)+3)/37);
-  const pin=(a:number,b:number)=>`left:${50+a*100/(110*scale)}%;top:${50+b*100/(74*scale)}%`;
+  const {terrain,player,offMap} = survey(x,z,yaw,selected);
+  const range = (p:Place) => Math.round(distance({x,z},p))+' m';
+  const state = (p:Place) => `data-camp="pin:${p.id}" class="${p===selected?'sel':''}" aria-pressed="${p===selected}"`;
   return `<div class="wc-sources">${button('works:gather','Gathering sites','Track or travel','scenario')}
     <span>${GATHER_SITES.filter(p=>p.key.endsWith('1')).map(p=>p.name).join(' · ')}</span></div>
-    <div class="wc-chart"><div class="wc-paper">
-    <svg aria-hidden="true" viewBox="-55 -37 110 74" style="width:${100/scale}%">
-    <defs>
-      <pattern id="wc-canopy" width="5" height="6" patternUnits="userSpaceOnUse">
-        <path d="M1 0l-1 2h.45L0 3h2l-.45-1H2zM3.5 3l-1 2h.45L2.5 6h2l-.45-1h.45z" fill="#88a494" opacity=".33"/>
-      </pattern>
-      <pattern id="wc-ruling" width="5" height="5" patternUnits="userSpaceOnUse">
-        <path d="M0 5V0H5" stroke="#dcc481" stroke-width=".11" opacity=".45" fill="none"/>
-      </pattern>
-    </defs>
-    <rect x="-55" y="-37" width="110" height="74" fill="url(#wc-canopy)"/>
-    <g stroke="#c59959" stroke-width=".45" fill="#233038">
-      <path d="M-28 -30H-17V-36H17V-30H28V-3H32V5H28V29H-28V5H-32V-3H-28Z"/>
-      <path d="M-51 -34H-33V-5H-51ZM36 -33H53V22H36Z" stroke-dasharray="1"/>
-      <circle cx="-8" cy="2" r="5"/>
-    </g>
-    <rect x="-55" y="-37" width="110" height="74" fill="url(#wc-ruling)"/>
-    <path d="M0 37V-27M-50 1H29L44-8M-43 1V-25M-19 9H18M-21-6H20M-17 19H17M-14-20L0-9L14-20" fill="none" stroke="#937858" stroke-width="1.65"/>
-    <path d="M-10-35H10V-27H-10ZM-25-12H-19V-2H-25ZM-25 5H-19V13H-25ZM19-12H25V-2H19ZM19 5H25V13H19ZM18-18H26V-12H18Z" stroke="#dfbd7a" stroke-width=".3" fill="#895237"/>
-    <path d="M-4-19H4V-9H-4Z" fill="#aa4235" stroke="#e9bb70" stroke-width=".4"/>
-    </svg>
-    <b>N ↑</b>
-    ${PLACES.map((p,i)=>`<button data-camp="pin:${p.id}" aria-label="${p.name}" title="${p.name}" class="${p===selected?'sel':''}" style="${pin(p.x,p.z)}">${i+1}</button>`).join('')}
-    <i style="${pin(x,z)};transform:translate(-50%,-50%) rotate(${-yaw}rad)">▲</i>
+    <div class="wc-chart"><div class="wc-paper" role="group" aria-label="Warcamp stations">
+    ${terrain}
+    ${PLACES.map((p,i)=>`<button ${state(p)} aria-label="${p.name}" title="${p.name} · ${range(p)}" style="${mapPosition(p.x,p.z)}">${i+1}</button>`).join('')}
+    ${player}
     </div>
-    <div class="wc-index">${PLACES.map((p,i)=>`<button class="${p===selected?'sel':''}" aria-pressed="${p===selected}" data-camp="pin:${p.id}"><b>${i+1}</b>${p.name}</button>`).join('')}</div>
+    <div class="wc-index" role="group" aria-label="Station directory">${PLACES.map((p,i)=>
+      `<button ${state(p)}><b>${i+1}</b><span>${p.name}</span><small>${range(p)}</small></button>`).join('')}</div>
     <div class="wc-destination">
-      <p>▲ You · <strong>${selected.name}</strong> · ${Math.round(distance({x,z},selected))} m</p>
+      <p role="status"><span>${offMap?'Off map':'You'}</span><strong>${selected.name}</strong><span>${range(selected)}</span></p>
       ${grid(button('track:'+selected.id,'Track destination','','scenario'),button('go:'+selected.id,'Fast travel','','play',true))}
     </div></div>`;
 }

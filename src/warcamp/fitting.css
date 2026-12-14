@@ -12,8 +12,52 @@
 #warcamp .wc-roster button{padding:.6em .3em}
 #warcamp .wc-roster .portrait-frame{--face-size:3.25em;margin:0 auto .58em}
 #warcamp .wc-roster .sel .portrait-frame{border-color:#ffda7f;box-shadow:0 0 .45em #ffbf56a3}
-.wc-garments{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:.38em}
-#warcamp .wc-garments button{padding:.67em .32em;text-align:center}
+/* Measure the wardrobe itself since the preview can move above it. */
+.wc-wardrobe,.wc-tailor-links{container-type:inline-size}
+.wc-garments,.wc-styles,.wc-tailor-links{display:grid;gap:.46em}
+.wc-garments{grid-template-columns:repeat(5,minmax(0,1fr))}
+.wc-styles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wc-tailor-links{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:.9em;padding-top:.85em;border-top:1px solid var(--edge)}
+#warcamp .wc-garments button{
+  padding:.55em .18em;gap:.36em;flex-direction:column;text-align:center;
+  font-size:.94em;line-height:1.1;min-height:3.6em
+}
+#warcamp .wc-garments button svg{width:1.9em;height:1.9em}
+#warcamp .wc-garments button[aria-pressed=true]{
+  background:linear-gradient(#473320,#674119);box-shadow:inset 0 -.15em .18em #f7b84c63,0 .1em .4em #0008
+}
+#warcamp .wc-wardrobe h3{margin:.76em 0 .46em}
+#warcamp .wc-wardrobe h3 small{order:1;margin:0;color:#d5c8b6;font:500 .66em var(--font)}
+#warcamp .wc-styles button{justify-content:flex-start;gap:.85em;padding:.63em 1em;min-height:3.75em}
+#warcamp .wc-styles button svg,#warcamp .wc-fabric{flex:none;width:1.85em;height:1.85em}
+#warcamp .wc-fabric{
+  border:1px solid #d1b78a;border-radius:.38em;
+  box-shadow:inset 0 0 0 2px #0003,inset 0 .35em .5em #fff1,0 .16em .28em #070409
+}
+#warcamp .wc-styles small{color:#c4bdaf}
+#warcamp .wc-styles .wc-equipped small{color:#ffdb8a}
+#warcamp .wc-styles .wc-equipped small::before{content:"";display:inline-block;width:.7em;height:.4em;margin:0 .5em .21em .06em;border:solid currentColor;border-width:0 0 .15em .15em;transform:rotate(-45deg)}
+.wc-wardrobe .wc-fitinfo{display:flex;align-items:center;gap:.55em;min-height:3.72em;margin-top:.72em;padding:.46em .7em}
+.wc-wardrobe .wc-fitinfo span[role=status]{flex:1}
+#warcamp .wc-wardrobe .wc-fitinfo button{gap:.3em}
+#warcamp .wc-wardrobe .wc-fitinfo button svg{width:1.25em;height:1.25em}
+#warcamp .wc-tailor-links button{gap:.38em;padding:.76em .25em;font-size:.96em}
+#warcamp .wc-tailor-links button svg{width:1.35em;height:1.35em}
+@container (max-width: 30em){
+  #warcamp .wc-garments{gap:.32em}
+  #warcamp .wc-wardrobe .wc-garments button{font-size:.9em;padding:.5em .12em}
+  #warcamp .wc-styles button{gap:.64em;padding:.52em .6em}
+  #warcamp .wc-tailor-links button{flex-direction:column}
+  #warcamp .wc-wardrobe .wc-fitinfo button svg{display:none}
+}
+@container (max-width: 26em){
+  #warcamp .wc-garments{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #warcamp .wc-wardrobe .wc-garments button{flex-direction:row;justify-content:flex-start;padding:.48em .56em;gap:.55em;min-height:2.95em;font-size:1em}
+  #warcamp .wc-garments button svg{width:1.48em;height:1.48em}
+  #warcamp .wc-tailor-links button{font-size:.86em}
+  #warcamp .wc-wardrobe .wc-fitinfo{flex-wrap:wrap}
+  #warcamp .wc-wardrobe .wc-fitinfo span[role=status]{flex-basis:100%}
+}
 #warcamp .wc-roster button,#warcamp .wc-fitrow button{text-align:center}
 #warcamp .wc-fitting .wc-kicker{margin-top:1.25em}
 .wc-fitinfo{padding:.78em 1em;background:#070b137a;border:1px solid #373a41;border-left:2px solid var(--royal-gold);border-radius:.4em;line-height:1.4}
@@ -29,12 +73,22 @@
 #warcamp .wc-showcase .wc-fitrow button{flex:0 0 auto;min-width:5.4em;gap:.34em}
 .wc-showcase [data-camp="fit:right"]{flex-direction:row-reverse}
 #warcamp .wc-showcase .wc-fitrow button svg{width:.97em;height:.97em}
+#wc-panel[data-page=tailor] .wc-showcase .wc-fitrow{
+  background:#0d1018da;border:1px solid #b38d50;border-radius:.75em;
+  padding:.2em;gap:.22em;box-shadow:0 .2em .55em #0705079c
+}
+#warcamp #wc-panel[data-page=tailor] .wc-showcase .wc-fitrow button{
+  min-width:4.6em;min-height:2.8em;border-color:transparent;box-shadow:none
+}
+#warcamp #wc-panel[data-page=tailor] .wc-showcase .wc-fitrow button:is(:hover,:focus-visible,[aria-pressed=true]){border-color:#efc981}
 #wc-turn{cursor:grab;touch-action:none;user-select:none}
 #wc-turn:active{cursor:grabbing}
 @media(max-width:980px){
   .wc-roster{grid-template-columns:repeat(2,minmax(0,1fr))}
   #warcamp .wc-roster .portrait-frame{--face-size:2.66em}
   #warcamp .wc-fitting button{padding:.5em}
+  #warcamp .wc-tailor-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #warcamp .wc-tailor-links button{flex-direction:row;font-size:1em}
 }
 @media(max-width:625px) and (orientation:portrait){
   #warcamp #wc-shade:has(.wc-fitting){align-items:flex-end}

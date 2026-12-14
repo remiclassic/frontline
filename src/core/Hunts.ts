@@ -1,5 +1,6 @@
 import type { Cosmetic, Look } from './Career';
 import { artisanLook } from './ArtisanLook';
+import { dress, type Outfit } from './Regalia';
 import { validWorks, type Works } from './Economy';
 import { materials as supplies } from './Recipes';
 import { validFrontier, type FrontierRecord } from './FrontierLedger';
@@ -156,10 +157,10 @@ export function useTonic(store?:Store) {
 }
 // Use the same tailoring paths as the player's outfit. Removing a set restores
 // every underlying career choice, including those made while wearing it.
-export function hunterLook(look:Look,h=loadHunter()):Look {
+export function hunterLook(look:Look,h=loadHunter(),outfit?:Outfit):Look {
   const id='hunt-'+h.equipped,w=h.works;
   const base=h.equipped?{...look,cape:id,shoulders:id,gloves:id,scarf:id}:look;
-  return w?artisanLook(base,w.armor,w.gear,w.vehicle):base;
+  return dress(w?artisanLook(base,w.armor,w.gear,w.vehicle):base,outfit);
 }
 export function hunterCosmetic(slot:keyof Look,id:string):Cosmetic|undefined {
   if(typeof id!=='string'||!id.startsWith('hunt-'))return;

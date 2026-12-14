@@ -46,6 +46,7 @@ import { VERSION, VERSION_NAME } from '../version';
 import { DRILLS, DRILL_IDS } from '../core/Training';
 import { listSaves, exportSaves, importSaves, clearSaves } from '../core/SaveData';
 import { FIRE_MODE_NAMES, CLASSES, CLASS_IDS, TEAMS, WEAPONS, SQUAD_NAMES, MODES, MODE_IDS, DIFFICULTY, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, MINUTE_OPTS, TICKET_OPTS, DEFAULT_BATTLE, type BattleConfig, type ClassId , PRESETS, PRESET_IDS, presetOf, applyPreset, type PresetId } from '../config';
+import { LAURELS } from '../core/Regalia';
 import { MEDALS, RANKS, rankOf, masteryOf, ACHIEVEMENTS, COSMETICS, DAILY_XP, needText, type Career } from '../core/Career';
 import { MAPS, MAP_IDS } from '../world/maps';
 import { loadCustomMaps } from '../world/MapStore';
@@ -594,7 +595,13 @@ export class UI {
         else void document.documentElement.requestFullscreen?.().catch(()=>this.note('Fullscreen unavailable'));
         break;
       }
-      case 'resetCareer': g.career.reset(); g.settings.resetStats(); this.openModal('stats'); break;
+      case 'resetCareer':
+        if (!el.dataset.sure && (g.career.laurels || g.career.data.regalia.owned.length)) {
+          el.dataset.sure='1';
+          el.textContent='Click again to erase career, Laurels and armour';
+          break;
+        }
+        g.career.reset(); g.settings.resetStats(); this.openModal('stats'); break;
       case 'training': this.openModal('training'); break;
       case 'drill': this.closeModal(); g.startTraining(el.dataset.v || undefined); if (g.drill?.drill.offline) this.openModal('training'); break;
       case 'drillReset': g.trainProg.reset(); this.openModal('training'); break;
@@ -1013,7 +1020,7 @@ export class UI {
             <div class="bar"><i style="width:${Math.round(ms.progress*100)}%"></i></div>
           </div>`;
         }).join('')}</div>
-        <h3>Daily challenges <small style="color:var(--dim);font-weight:400;letter-spacing:0">optional · +${DAILY_XP} XP each · new ones every day</small></h3><div class="medals" style="grid-template-columns:repeat(3,1fr)">${g.career.dailies().map((q) => `<div class="medal ${q.done ? 'got' : ''}" style="opacity:1"><b>${q.text}</b><i>${q.done ? 'Complete' : `${Math.floor(q.prog).toLocaleString()} / ${q.goal.toLocaleString()}`}</i></div>`).join('')}</div>
+        <h3>Daily challenges <small style="color:var(--dim);font-weight:400;letter-spacing:0">+${DAILY_XP} XP and +${LAURELS.dailies} Laurels each · refreshes daily</small></h3><div class="medals" style="grid-template-columns:repeat(3,1fr)">${g.career.dailies().map((q) => `<div class="medal ${q.done ? 'got' : ''}" style="opacity:1"><b>${q.text}</b><i>${q.done ? 'Complete' : `${Math.floor(q.prog).toLocaleString()} / ${q.goal.toLocaleString()}`}</i></div>`).join('')}</div>
         <h3>Medals</h3><div class="medals">${medals}</div>
         <h3>Achievements <small style="color:var(--dim);font-weight:400;letter-spacing:0">${Object.keys(cd.achievements).length} of ${Object.keys(ACHIEVEMENTS).length}</small></h3><div class="medals">${Object.keys(ACHIEVEMENTS).map((k) => `<div class="medal ${cd.achievements[k] ? 'got' : ''}"><b>${ACHIEVEMENTS[k].name}</b><i>${cd.achievements[k] ? 'Earned ' + new Date(cd.achievements[k]).toLocaleDateString() : ACHIEVEMENTS[k].desc}</i></div>`).join('')}</div>
         <h3>Faction reputation</h3><div class="statgrid c4">${FACTION_IDS.map(id=>st(cd.totals['rep_'+id]??0,factionName(id))).join('')}</div>
@@ -1315,7 +1322,7 @@ export class UI {
     let xpHtml = '';
     if (earned) {
       const rk = earned.rank;
-      xpHtml = `<div class="xp">${earned.promoted ? `<div class="promo">PROMOTED TO ${rk.name.toUpperCase()}</div>` : ''}<div class="xp-row"><b>+${earned.xp.toLocaleString()} XP</b><span>${rk.name}${rk.nextName ? ' → ' + rk.nextName : ''}</span></div><div class="bar"><i style="width:${Math.round(rk.progress * 100)}%"></i></div>${earned.medals.length ? `<div class="medals">${earned.medals.map((k) => `<div class="medal got"><b>${MEDALS[k].name}</b><i>${MEDALS[k].desc}</i></div>`).join('')}</div>` : ''}${earned.achievements.length || earned.dailyDone.length ? `<div class="medals">${earned.achievements.map((k) => `<div class="medal got"><b>ACHIEVEMENT · ${ACHIEVEMENTS[k].name}</b><i>${ACHIEVEMENTS[k].desc}</i></div>`).join('')}${earned.dailyDone.map((t) => `<div class="medal got"><b>DAILY CHALLENGE</b><i>${t} · +${DAILY_XP} XP</i></div>`).join('')}</div>` : ''}</div>`;
+      xpHtml = `<div class="xp">${earned.promoted ? `<div class="promo">PROMOTED TO ${rk.name.toUpperCase()}</div>` : ''}<div class="xp-row"><b>+${earned.xp.toLocaleString()} XP</b><b>+${earned.laurels.toLocaleString()} Laurels</b><span>${rk.name}${rk.nextName ? ' → ' + rk.nextName : ''}</span></div><div class="bar"><i style="width:${Math.round(rk.progress * 100)}%"></i></div>${earned.medals.length ? `<div class="medals">${earned.medals.map((k) => `<div class="medal got"><b>${MEDALS[k].name}</b><i>${MEDALS[k].desc}</i></div>`).join('')}</div>` : ''}${earned.achievements.length || earned.dailyDone.length ? `<div class="medals">${earned.achievements.map((k) => `<div class="medal got"><b>ACHIEVEMENT · ${ACHIEVEMENTS[k].name}</b><i>${ACHIEVEMENTS[k].desc}</i></div>`).join('')}${earned.dailyDone.map((t) => `<div class="medal got"><b>DAILY CHALLENGE</b><i>${t} · +${DAILY_XP} XP · +${LAURELS.dailies} Laurels</i></div>`).join('')}</div>` : ''}</div>`;
     }
     el.innerHTML = `<h1>${warIcon('laurel')}${draw ? 'Draw' : win ? 'Victory' : 'Defeat'}${warIcon('laurel')}</h1><div class="sub">${reason.toUpperCase()} · ${TEAMS[pt].short} ${Math.ceil(m.tickets[pt])} — ${Math.ceil(m.tickets[1 - pt])} ${TEAMS[1 - pt].short} · ${fmtTime(m.time)}</div>
       <div class="statgrid c8">${st(Math.round(p.score), 'Score')}${st(p.kills, 'Kills')}${st(p.deaths, 'Deaths')}${st(kd, 'K / D')}${st(p.revives, 'Revives')}${st(p.captures, 'Captures')}${st(Math.round(p.leadership), 'Leadership')}${st(Math.round(p.logistics), 'Supplies')}</div>${xpHtml}

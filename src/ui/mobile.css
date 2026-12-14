@@ -150,6 +150,8 @@ body.touch {
 .t-ctx .ctx { min-width:62px; padding:0 10px; height:42px; color:var(--amber); background:#241c10db; border-color:var(--amber) }
 #touch:has(.t-more.show) > .t-btn:not(.top), #touch:has(.t-more.show) .t-ctx { visibility:hidden }
 #rotate button { display:block; margin:22px auto 0 }
+#rotate:not(.can-browse) .rotate-camp { display:none }
+#rotate button.rotate-camp { margin-top:12px; background:var(--royal-tile); border:1px solid var(--royal-rule); color:var(--royal-text) }
 
 /* Menus and deployment keep full-size controls while the lists scroll independently. */
 .touch #ui > :is(#menu,#deploy,#pause) { zoom:1; padding:var(--t) var(--r) var(--b) var(--l) }

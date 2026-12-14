@@ -226,14 +226,21 @@ export class TouchControls {
       if (!e.isTrusted) return;
       const target = e.target as Element;
       if (target.closest('[data-act="fullscreen"]')) return;
-      if (target.closest('.t-full, #rotate button') || (this.autoFull && !this.portrait)) {
+      if (target.closest('.t-full, #rotate .primary') || (this.autoFull && !this.portrait)) {
         this.autoFull = false;
         void this.fullscreen();
       }
     };
     window.addEventListener('click',enter,true);
     this.root.addEventListener('touchend',enter,{passive:true});
-    this.rotate.querySelector('div')!.insertAdjacentHTML('beforeend','<button class="btn primary">Play fullscreen</button>');
+    this.rotate.querySelector('div')!.insertAdjacentHTML('beforeend',
+      '<button class="btn primary">Play fullscreen</button><button class="btn rotate-camp">Browse Warcamp</button>');
+    this.rotate.querySelector('.rotate-camp')!.addEventListener('click',()=>{
+      const g=this.g;
+      if(g.state!=='menu'||!g.camp?.canBrowse)return;
+      if(g.ui.modalOpen)g.ui.closeModal();
+      if(!g.camp.browsing)g.camp.open('command');
+    });
     const orient = () => this.orient();
     document.addEventListener('fullscreenchange',orient);
     document.addEventListener('webkitfullscreenchange',orient);
@@ -385,6 +392,14 @@ export class TouchControls {
   /** Called every frame: show the set of controls that fits what the player is doing. */
   update() {
     const g = this.g, m = g.match, p = m?.player, inp = g.input;
+    // The camp panels have a portrait layout. Keep the landscape prompt
+    // for walking, full-screen activities and matches started from the menu.
+    if(this.portrait){
+      const camp=g.state==='menu'?g.camp:undefined;
+      this.rotate.classList.toggle('show',!camp?.browsing||g.ui.modalOpen);
+      this.rotate.classList.toggle('can-browse',!!camp?.canBrowse);
+      if(g.state==='playing')return g.pause();
+    }
     let mode = '';
     if (g.state === 'playing' && m && p) {
       if (g.ui.scoreOpen) mode = 'score';
