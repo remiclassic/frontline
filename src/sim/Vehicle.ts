@@ -44,7 +44,21 @@ const transports: Record<Transport,VehicleSpec> = {
   sidecar: { ...VEHICLE_SPECS.atv, name:'Pipit Motorcycle', role:'Two-seat motorcycle with sidecar', hx:1, hz:1.45, hp:190, seats:2, maxSpeed:28, cam:[5.2,2.1] },
 };
 
-export interface VehicleAI { navVersion?: number; wait: number; goal: number; dx: number; dz: number; path: number[]; pi: number; repathT: number; stuckT: number; sx: number; sz: number; backT: number; backDir: number; fails: number; scanT: number; target: Soldier | null; aimT: number; burst: number; pauseT: number; holdT: number; /** supply-truck errand */ job?: 'fob' | 'supply'; tx?: number; tz?: number; /** helicopter on its way home for another load */ ret?: boolean; waits?: number; /** driving to a repair station (x, z) to be mended */ fix?: { x: number; z: number } | null; }
+export interface VehicleAI {
+  navVersion?: number;
+  wait: number; goal: number; dx: number; dz: number;
+  path: number[]; pi: number; repathT: number;
+  /** A short path through a local obstruction uses tighter turns than the road grid. */
+  detour?: boolean;
+  stuckT: number; sx: number; sz: number; backT: number; backDir: number; fails: number;
+  scanT: number; target: Soldier | null; aimT: number; burst: number; pauseT: number; holdT: number;
+  /** supply-truck errand */
+  job?: 'fob' | 'supply'; tx?: number; tz?: number;
+  /** helicopter on its way home for another load */
+  ret?: boolean; waits?: number;
+  /** driving to a repair station (x, z) to be mended */
+  fix?: { x: number; z: number } | null;
+}
 
 export interface SquadPickup { squad: number; deadline: number; departAt?: number; }
 
@@ -77,6 +91,8 @@ export class Vehicle {
   hornT = 0;
   speed = 0;
   steer = 0;
+  /** Time the player has held the throttle against an obstruction. */
+  blockedT = 0;
   throttle = 0;
   steerIn = 0;
   hp: number;
@@ -152,7 +168,7 @@ export class Vehicle {
       gun.ammo = gun.capacity;
       gun.side = 1;
     }
-    this.pitch = this.roll = this.speed = this.steer = this.turretPitch = 0;
+    this.pitch = this.roll = this.speed = this.steer = this.blockedT = this.turretPitch = 0;
     this.lift = this.alt = 0;
     this.hp = this.spec.hp * (this.convoy ? 3 : 1);
     this.ammo = this.spec.ammo;

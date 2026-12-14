@@ -145,7 +145,7 @@ export class Commander {
       const a=ride.ai;
       // Reset route decisions, not the driver's physical displacement sample.
       // A new assignment does not free a van already wedged in traffic.
-      a.path=choice.path??[];a.pi=a.fails=a.backT=0;
+      a.path=choice.path??[];a.detour=false;a.pi=a.fails=a.backT=0;
       a.repathT=choice.path?t+3:0;
       a.dx=choice.path?target.pos.x:1e9;a.dz=target.pos.z;
       a.navVersion=m.nav.vehicleVersion;

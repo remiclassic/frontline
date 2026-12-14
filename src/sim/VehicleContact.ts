@@ -23,6 +23,13 @@ function nearby(v: Vehicle, x: number, z: number, margin: number) {
   return v.alive && Math.abs(v.pos.x - x) < reach && Math.abs(v.pos.z - z) < reach;
 }
 
+/** Test a driving lane against a live hull without pushing either vehicle. */
+export function blocksLane(v: Vehicle, x: number, y: number, z: number, r: number, height: number) {
+  if (!nearby(v, x, z, r) || y >= v.pos.y + v.spec.height || y + height <= v.pos.y) return false;
+  candidate.x = x; candidate.z = z;
+  return resolveCircleBox(candidate, r, hull(v));
+}
+
 export function vehicleClearance(vehicles: Vehicle[], x: number, y: number, z: number,
                                  dx: number, dy: number, dz: number, reach: number) {
   for (const v of vehicles) {

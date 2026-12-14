@@ -2514,11 +2514,18 @@ export class Match {
   private leaveControls(s:Soldier,v:Vehicle) {
     v.braking=false;
     v.parked=false;
+    v.blockedT=0;
     v.stopUntil=0;
     v.tow=null;
     const task=this.tasks.jobs.get(s);
     if(task && !(task.duty==='fob' && task.stage==='assist'))
       this.tasks.release(s,this.time,'cancel',v.alive?'driver left controls':'vehicle destroyed');
+  }
+
+  clearTowLine(v: Vehicle, q: Vehicle) {
+    const d = q.pos.distanceTo(v.pos);
+    return d >= .1 && !this.col.raycast(v.pos.x, v.pos.y + .8, v.pos.z,
+      (q.pos.x-v.pos.x)/d, (q.pos.y-v.pos.y)/d, (q.pos.z-v.pos.z)/d, d, _hit);
   }
 
   toggleTow(v: Vehicle, preferred?:Vehicle) {
@@ -2530,8 +2537,7 @@ export class Match {
       const owner=this.tasks.owner(q);
       if (owner && owner!==v.driver) continue;
       const d=q.pos.distanceTo(v.pos);
-      if (d>=best || d<0.1 || this.col.raycast(v.pos.x,v.pos.y+0.8,v.pos.z,
-        (q.pos.x-v.pos.x)/d,(q.pos.y-v.pos.y)/d,(q.pos.z-v.pos.z)/d,d,_hit)) continue;
+      if (d>=best || !this.clearTowLine(v,q)) continue;
       best=d; v.tow=q;
     }
     return v.tow ? 'Attached · park to repair' : 'No empty friendly ground vehicle within 13 m';
@@ -2664,7 +2670,13 @@ export class Match {
     else v.speed = damp(v.speed, 0, v.driver ? 0.9 : 3.5, dt);
     v.speed = clamp(v.speed, -max * 0.4, max);
     v.steer = damp(v.steer, v.steerIn, 6, dt);
-    const grip = clamp(Math.abs(v.speed) / 4, 0, 1) * (v.speed < 0 ? -1 : 1);
+    // A pinned vehicle loses most of its steering with its speed. Restore
+    // leverage gradually, only in the direction the driver is still steering.
+    const pushing = v.driver === this.player && !boat && !v.afloat && !v.braking &&
+      v.throttle * v.speed > 0 && Math.abs(v.speed) > .02;
+    if (!pushing) v.blockedT = 0;
+    const assist = v.steerIn * v.steer > 0 ? clamp((v.blockedT - .35) * 2, 0, 1) : 0;
+    const grip = clamp(Math.abs(v.speed) / 4, assist, 1) * (v.speed < 0 ? -1 : 1);
     v.yaw += v.steer * sp.turn * (v.mob <= COMP.damaged ? 0.75 : 1) * grip * dt * (1 - 0.35 * Math.abs(v.speed) / sp.maxSpeed);
     if (Math.abs(v.speed) > 0.02) {
       const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
@@ -2672,7 +2684,8 @@ export class Match {
       // Visit the leading circle first in either gear. Even at top speed a
       // small vehicle must meet a thin rail before passing its centre line.
       const radius=sp.hx+.15, lead=Math.sign(v.speed)*sp.hz*.55;
-      const steps=Math.max(1,Math.ceil(Math.abs(v.speed)*dt/radius));
+      const travel=Math.abs(v.speed)*dt;
+      const steps=Math.max(1,Math.ceil(travel/radius));
       let pushed = 0;
       for (let i=0;i<steps;i++) {
         nx+=fx*v.speed*dt/steps; nz+=fz*v.speed*dt/steps;
@@ -2688,8 +2701,15 @@ export class Match {
       if (pushed > 0.02) v.speed *= Math.max(0, 1 - pushed * 6);
       // boats stay in the water: the shore stops them
       if (boat) { const dir = v.speed > 0 ? 1 : -1; if (this.terrain.heightAt(nx + fx * sp.hz * 0.8 * dir, nz + fz * sp.hz * 0.8 * dir) > WATER_Y - 0.35) { nx = v.pos.x; nz = v.pos.z; v.speed *= 0.6; } }
-      v.pos.x = clamp(nx, -MAP_HALF + 4, MAP_HALF - 4);
-      v.pos.z = clamp(nz, -MAP_HALF + 4, MAP_HALF - 4);
+      const x = clamp(nx, -MAP_HALF + 4, MAP_HALF - 4), z = clamp(nz, -MAP_HALF + 4, MAP_HALF - 4);
+      if (pushing) {
+        // Ignore glancing scrapes and slow driving that still covers the requested distance.
+        const contact = pushed > 1e-6 || x !== nx || z !== nz;
+        const blocked = contact && Math.hypot(x - v.pos.x, z - v.pos.z) < Math.min(1.1 * dt, .85 * travel);
+        v.blockedT = blocked ? v.blockedT + dt : 0;
+      }
+      v.pos.x = x;
+      v.pos.z = z;
       v.wheelSpin += v.speed * dt * 2;
       // AI casualties only. The player uses the swept hull contact below.
       if (Math.abs(v.speed) > 5) {

@@ -14,6 +14,8 @@ import { ironTarget } from './Modes';
 import { Companions } from './Companions';
 import type { Soldier } from './Soldier';
 import type { Vehicle, VehicleAI } from './Vehicle';
+import { blocksLane } from './VehicleContact';
+import { canBackUp, vehicleDetour } from './VehicleRecovery';
 import { mountPivot, setMountAim, type VehicleMount } from './Mounts';
 import { clipFootMotion, planFootMotion, traverseLadder } from './FootMotion';
 
@@ -572,7 +574,30 @@ export class AISystem {
 
   private driveTo(v: Vehicle, a: VehicleAI, tx: number, tz: number, dt: number): boolean {
     const m = this.m, t = m.time;
-    if (t < a.backT) { v.throttle = -1; v.steerIn = a.backDir; return true; }
+    if (v.parked || t < v.stopUntil) {
+      v.throttle = v.steerIn = a.stuckT = a.backT = 0;
+      return true;
+    }
+    if (a.backT) {
+      const retreat = Math.hypot(v.pos.x - a.sx, v.pos.z - a.sz);
+      if (t < a.backT && retreat < 4 + a.fails && canBackUp(m, v)) {
+        v.throttle = -1;
+        // If neither axle can move, pivot under low power to work the
+        // chassis off the obstruction before attempting the next leg.
+        if (t > a.backT - 1.45 && retreat < .9) {
+          v.steerIn = 0;
+          v.yaw -= a.backDir * v.spec.turn * .9 * dt;
+        } else v.steerIn = a.fails === 1 ? 0 : a.backDir * .55;
+        return true;
+      }
+      // Stop before choosing a way out. Reversing alone isn't route progress.
+      if (v.speed < -.25) { v.throttle = 1; v.steerIn = 0; return true; }
+      a.backT = a.stuckT = a.pi = a.repathT = 0;
+      a.path = vehicleDetour(m, v, tx, tz);
+      a.detour = a.path.length > 0;
+      a.dx = tx; a.dz = tz;
+      a.navVersion = m.nav.vehicleVersion;
+    }
     if (a.navVersion !== m.nav.vehicleVersion) {
       const previous=a.navVersion??-1;
       a.navVersion = m.nav.vehicleVersion;
@@ -588,24 +613,15 @@ export class AISystem {
     if ((Math.abs(tx - a.dx) > 6 || Math.abs(tz - a.dz) > 6 || a.pi >= a.path.length) && t >= a.repathT) {
       a.path = m.nav.findPath(v.pos.x, v.pos.z, tx, tz, true);
       a.pi = 0; a.dx = tx; a.dz = tz; a.repathT = t + 3;
-      // The wide grid omits moving traffic. After backing off, try a clear
-      // lateral approach instead of driving straight back into the obstruction.
-      if(a.fails>0 && v.driver && m.tasks.jobs.has(v.driver)){
-        const dx=tx-v.pos.x,dz=tz-v.pos.z,d=Math.hypot(dx,dz);
-        if(d>18)for(const sign of [a.backDir,-a.backDir]){
-          const ox=(dx*0.45-dz*sign)/d,oz=(dz*0.45+dx*sign)/d;
-          const x=v.pos.x+ox*12,z=v.pos.z+oz*12;
-          if(m.nav.vehicleBlocked(x,z)||m.col.raycast(v.pos.x,v.pos.y+0.85,v.pos.z,ox,0,oz,12,_hit))continue;
-          const path=m.nav.findPath(x,z,tx,tz,true);
-          if(path.length&&!m.nav.lastPartial){a.path=[x,z,...path];break;}
-        }
-      }
+      a.detour = false;
     }
     let wx = tx, wz = tz;
     while (a.pi < a.path.length) {
       wx = a.path[a.pi]; wz = a.path[a.pi + 1];
-      if (Math.hypot(wx - v.pos.x, wz - v.pos.z) >= 7 || a.pi >= a.path.length - 2)break;
+      const distance = Math.hypot(wx - v.pos.x, wz - v.pos.z);
+      if (a.detour ? distance > 1.2 : distance >= 7 || a.pi >= a.path.length - 2) break;
       a.pi+=2;
+      if (a.detour) continue;
       // Count cleared road bends during detours, once per index for the
       // entire trip. Neither replanning nor waiting extends the hard deadline.
       const task=v.driver&&m.tasks.jobs.get(v.driver);
@@ -618,6 +634,10 @@ export class AISystem {
     const diff = angleDiff(v.yaw, yawTo(wx - v.pos.x, wz - v.pos.z));
     v.steerIn = clamp(diff * 2.2, -1, 1);
     let maxS = v.spec.maxSpeed * (1 - 0.65 * Math.min(1, Math.abs(diff) / 1.2));
+    if (a.detour) {
+      const remaining = Math.hypot(wx - v.pos.x, wz - v.pos.z) - 1;
+      maxS = Math.min(maxS, 7, Math.sqrt(Math.max(1, 3 * v.spec.accel * remaining)));
+    }
     // The boarding check uses a radius around the van. A projected distance
     // along its nose oscillates during turns and misses off-axis pickups.
     // Use the same 2.4 × acceleration as the ground brake in Match, reserving
@@ -638,7 +658,16 @@ export class AISystem {
         const side = ox * fz - oz * fx; // + means the obstacle is to our left
         const gap = v.spec.hx + Math.max(o.spec.hx, o.spec.hz) + 0.8;
         if (Math.abs(side) > gap) continue;
-        v.steerIn = clamp(v.steerIn + (side >= 0 ? -1 : 1) * (1.2 - Math.abs(side) / gap), -1, 1);
+        const lead = v.spec.hz * .55 + .5 + Math.max(0, v.speed) ** 2 / (4 * v.spec.accel);
+        if (blocksLane(o, v.pos.x + fx * lead, v.pos.y, v.pos.z + fz * lead, v.spec.hx + .15, v.spec.height)) {
+          maxS = 0;
+        }
+        if (a.detour) continue;
+        // Both drivers keep right on a head-on approach. Tiny changes in
+        // heading shouldn't send them swerving back across each other.
+        const oncoming = o.driver && Math.cos(o.yaw - v.yaw) < -.7;
+        const turn = side >= (oncoming ? -.6 * gap : 0) ? -1 : 1;
+        v.steerIn = clamp(v.steerIn + turn * (1.2 - Math.abs(side) / gap), -1, 1);
         maxS = Math.min(maxS, ahead < 5 + o.spec.hz ? 1.5 : v.spec.maxSpeed * 0.4);
       }
       const mates = m.teams[v.team < 0 ? 0 : v.team];
@@ -651,18 +680,25 @@ export class AISystem {
         maxS = Math.min(maxS, 0.5); // wait for the man to clear the road
       }
     }
-    v.throttle = v.speed < maxS ? 1 : v.speed > maxS + 3 ? -1 : 0;
+    v.throttle = v.speed < maxS ? 1 : v.speed > maxS + (a.detour || !maxS ? .4 : 3) ? -1 : 0;
     // facing well away from the route: stop and pivot on the spot instead of swinging wide into scenery
-    if (Math.abs(diff) > 0.75) {
+    if (Math.abs(diff) > (a.detour ? .18 : .75)) {
       v.throttle = v.speed > 1 ? -1 : 0;
       v.steerIn = 0;
-      if (Math.abs(v.speed) < 2.5) { v.yaw += Math.sign(diff) * Math.min(Math.abs(diff), v.spec.turn * 0.9 * dt); a.stuckT = 0; a.sx = v.pos.x; a.sz = v.pos.z; }
+      if (Math.abs(v.speed) < 2.5) v.yaw += Math.sign(diff) * Math.min(Math.abs(diff), v.spec.turn * 0.9 * dt);
+      return true;
     }
-    // progress check: little ground covered in the last few seconds means we are wedged
+    // Count driving time across short pivots. Wheel speed can stay positive
+    // indefinitely while both axles are being pushed back by scenery.
+    if (!a.stuckT) { a.sx = v.pos.x; a.sz = v.pos.z; }
     a.stuckT += dt;
     if (a.stuckT > 2.5) {
-      if (Math.hypot(v.pos.x - a.sx, v.pos.z - a.sz) < 3.5) { a.fails++; a.backT = t + 1.8; a.backDir = diff > 0 ? -1 : 1; a.repathT = 0; a.dx = 1e9; }
-      else if (a.fails > 0 && Math.hypot(v.pos.x - a.sx, v.pos.z - a.sz) > 12) a.fails--;
+      const distance = Math.hypot(v.pos.x - a.sx, v.pos.z - a.sz);
+      if (distance < 3.5 * v.mobF * (v.fuel ? 1 : .2)) {
+        a.fails++;
+        a.backT = t + 2;
+        a.backDir = a.fails === 1 ? (diff > 0 ? -1 : 1) : -a.backDir;
+      } else if (distance > 12 && a.fails > 0) a.fails--;
       a.stuckT = 0; a.sx = v.pos.x; a.sz = v.pos.z;
     }
     return a.fails < 5;
@@ -708,7 +744,8 @@ export class AISystem {
       }
     }
     if(v.tow&&job.destination!==home) {job.best=Infinity;a.path=[];a.repathT=0;a.dx=1e9;}
-    const travel=v.tow ? Math.hypot(v.pos.x-home.x,v.pos.z-home.z)>(home===base?75:9) : v.pos.distanceTo(q.pos)>10;
+    const travel=v.tow ? Math.hypot(v.pos.x-home.x,v.pos.z-home.z)>(home===base?75:9) :
+      v.pos.distanceTo(q.pos)>10 || !m.clearTowLine(v,q);
     const dest=v.tow?home:q.pos;
     if (!m.tasks.advance(job,v.tow?(travel?'return':'assist'):'approach',dest,t)) return finish('failed');
     v.braking=!travel;
