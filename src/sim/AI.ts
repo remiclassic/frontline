@@ -2007,7 +2007,7 @@ export class AISystem {
     if (s.prone) s.crouch = false;
 
     // --- facing + fire
-    if (m.frontier?.wild.assist(s,dt)) { s.sprinting=false;return; }
+    if (m.hunt?.guard?.assist(s,dt) || m.frontier?.wild.assist(s,dt)) { s.sprinting=false;return; }
     if (tg && face && b.seen && (b.state === AIState.Attack || b.state === AIState.SeekCover || b.state === AIState.Retreat || m.zombies && b.state===AIState.Follow)) {
       const ty = tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + (tg.prone ? 0.25 : tg.crouch ? 0.75 : 1.15) - tg.leanDrop*.6;
       const dx = tg.pos.x + tg.leanX*.6 - s.pos.x, dz = tg.pos.z + tg.leanZ*.6 - s.pos.z, dy = ty - (s.pos.y + s.eye);

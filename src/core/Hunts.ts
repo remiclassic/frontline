@@ -10,12 +10,12 @@ export const BEAST_IDS = ['thornback','frostfang','stonemaw'] as const;
 export type BeastId = typeof BEAST_IDS[number];
 export const BEASTS = {
   thornback: {
-    name:'Razorback', kind:'Ironwood boar', map:'valley', habitat:'Woodland', tier:'II', minutes:12, mastery:0, award:100,
+    name:'Thornback', kind:'Ironwood boar', map:'valley', habitat:'Woodland', tier:'II', minutes:12, mastery:0, award:100,
     parts:['Ironbark crown','Left plate','Right plate'],
     materials:['Thornhide','Tusks','Ironwood'], set:'Briar guard', colors:[0x668442,0x452c28,0xffbf5c],
-    story:'Follow fallen pines through Big Valley. Hunt the pack leaders and shoot cave mouths shut first or the herd will swarm you.',
+    story:'Follow the fallen pines. Drop pack leaders to scatter their packs and shoot cave mouths to stop reinforcements.',
     note:'Old stories say a thorn grows for every winter the boar survives. Moss takes root between the plates, hiding the herd while it rests.',
-    hint:'Golden hide deflects damage. Dodge beside a boulder to stun him or lure him into a swamp. Watch for falling trees.',
+    hint:'Gold hide blocks shots. Stand between Thornback and a blue crystal boulder. Step out of the orange lane, then fire when he crashes.',
     trophy:'Twin tusks',
   },
   frostfang: {
@@ -129,7 +129,7 @@ export function concludeHunt(h:Hunter,id:BeastId,won:boolean,seconds:number,armo
   const next:Hunter={...h,xp:h.xp+xp,records:{...h.records,[id]:record},inventory};
   return {next,loot,xp,elapsed,breaks,id,won};
 }
-export type HuntReport = ReturnType<typeof concludeHunt> & {saved:boolean; campaign?:string};
+export type HuntReport = ReturnType<typeof concludeHunt> & {saved:boolean; campaign?:string; valley?:{boars:number;leaders:number;caves:number;stuns:number;allyHits:number}};
 export const recipe = (id:BeastId)=>BEASTS[id].materials.map((name,i)=>({name,cost:i===0?2:1}));
 export function forge(h:Hunter,id:BeastId,cls?:ClassId):Hunter|null {
   const r=h.records[id],cost=recipe(id);

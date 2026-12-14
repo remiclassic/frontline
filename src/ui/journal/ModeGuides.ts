@@ -335,10 +335,10 @@ export const modeGuides: JournalTopic[] = [
   },
   {
     id: 'hunts', section: 'campaign', title: 'Beast Hunts',
-    image: 'fields/frost.jpg', tags: 'lodge mastery unlock contract harvest Razorback Frostfang Stonemaw trophy research tonic',
+    image: 'fields/frost.jpg', tags: 'lodge mastery unlock contract harvest Thornback Frostfang Stonemaw trophy research tonic',
     intro: 'Complete a contract with a squad of four and bring the harvest back to the lodge.',
     steps: [
-      'Open Beast Hunts → Contracts. Start with Razorback, read the field advice and choose Accept hunt.',
+      'Open Beast Hunts → Contracts. Start with Thornback, read the field advice and choose Accept hunt.',
       'When the beast falls, approach it and press Use [KeyE] to secure the harvest before time expires.',
       'Review your research in Bestiary. Visit the Blacksmith to forge a set or the Apothecary to trade spare material for a trail tonic.',
     ],

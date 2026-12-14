@@ -4,10 +4,11 @@ import { BIG_VALLEY } from '../src/world/BigValley';
 import { Match } from '../src/sim/Match';
 import { DEFAULT_BATTLE } from '../src/config';
 import { ValleyView } from '../src/render/ValleyView';
-import { run,world,sane } from './harness';
+import { run,seed,world,sane } from './harness';
 
 test('Big Valley search, herd, terrain traps and damage windows',()=>{
   const w=world(BIG_VALLEY.id,BIG_VALLEY,true);
+  seed(3731);
   const permanent=new Set(w.col.all);
   const m=new Match(w.terrain,w.col,w.nav,{hunt:'thornback',training:false,playerTeam:0,playerClass:'rifleman',
     battle:{...DEFAULT_BATTLE,mode:'tdm',map:'valley',teamSize:4}},[],w.builder.dyn);
@@ -69,11 +70,14 @@ test('Big Valley search, herd, terrain traps and damage windows',()=>{
     charge(v.bogs[0],16);
     expect(v.trapped).toBe(true);
     const before=v.leaders.map(a=>a.pos.distanceTo(p.pos));
-    run(m,30,.05);
+    // Check immediately after leaving the mud. A later rush can
+    // legitimately land another stun before the packs reach camp.
+    run(m,b.remaining+.1,.05);
+    expect(b.deflecting).toBe(true);
+    run(m,26,.05);
     for(const i of [1,2])expect(v.leaders[i].pos.distanceTo(p.pos)).toBeLessThan(before[i]-75);
     expect(v.herd.some(a=>a.home&&a.home!==cave)).toBe(true);
     expect(v.herd.some(a=>a.home===cave)).toBe(false);
-    expect(b.deflecting).toBe(true);
     charge(v.rocks[0],8);
     b.hit(p,b.maxHp,-1);
     expect(b.state).toBe('fallen');

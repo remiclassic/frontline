@@ -1597,7 +1597,12 @@ export class Game {
       this.wxTime='morning';
       this.shiftWeather('clear');
     });
-    m.ev.on('bleed', (s: Soldier) => { if (s.isPlayer) { a.deny(); this.ui.note(s.bandages > 0 ? 'You are bleeding: hold K to bandage' : 'You are bleeding and out of bandages: ask for a medic'); } });
+    m.ev.on('bleed', (s: Soldier) => {
+      if (!s.isPlayer) return;
+      a.deny();
+      // The contextual prompt already shows the bound control. Keep hunt alerts clear for the charge.
+      if (!m.hunt?.valley) this.ui.note(s.bandages > 0 ? 'You are bleeding: hold K to bandage' : 'You are bleeding and out of bandages: ask for a medic');
+    });
     m.ev.on('bandaged', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by.isPlayer) { a.switchWeapon(); this.ui.note(e.target.isPlayer ? (e.by.isPlayer ? 'Wound dressed' : `${e.by.name} dressed your wound`) : `You dressed ${e.target.name}'s wound`); } });
     m.ev.on('bleedStop', (s: Soldier) => { if (s.isPlayer) this.ui.note('The bleeding has stopped'); });
     m.ev.on('stabilised', (e: { target: Soldier; by: Soldier }) => { if (e.by.isPlayer) { a.switchWeapon(); this.ui.note(`${e.target.name} is stable for now: get a medic to them`); } else if (e.target.isPlayer) this.ui.note(`${e.by.name} gave you first aid`); });

@@ -36,10 +36,9 @@ try{
     await page.goto(server.resolvedUrls.local[0]+'play.html?nowarm'+(touch?'&touch':'&notouch')+(gl?'&webgl':''));
     await ready();
     const valley=process.argv.includes('--valley');
-    if(valley)await page.evaluate(()=>__game.openHunts());
-    else if(touch)await click('[data-camp="hunts:contracts"]');
+    await click('[data-camp="all-modes"]');
+    if(valley||touch)await click('[data-camp="hunts:contracts"]');
     else {
-      await page.keyboard.press('p');
       await click('[data-camp="modal:realm"]');
       await page.fill('#realmSeed','321');
       await act('realm-new','nwc');
@@ -48,6 +47,7 @@ try{
     }
     await page.waitForFunction(()=>Array.from(document.querySelectorAll('.huntArt image')).length===3);
     await page.waitForTimeout(450);
+    assert.equal((await page.locator('[data-act="hunt-pick"][data-v="thornback"] .huntCaption b').innerText()).trim(),'Thornback');
     await snap('contracts');
     await act('hunt-pick','frostfang');
     assert.ok(await page.locator('[data-act="hunt-start"]').isDisabled());
@@ -57,6 +57,37 @@ try{
       await act('hunt-start');
       await page.waitForFunction(id=>__game.state==='playing'&&__game.match.hunt.id===id&&__game.match.time>.35,id);
       await snap(id);
+      if(valley){
+        // Draw a small encounter into the clear trailhead. Let the squad
+        // respond before the player fires or discovers the boss.
+        await page.evaluate(()=>{
+          const g=__game,m=g.match,p=m.player,v=m.hunt.valley;
+          for(const [a,x,z] of [[v.leaders[0],7,-2],[v.herd.find(a=>!a.leader&&!a.cave&&!a.pack),6,2]]){
+            a.pos.copy(p.pos);a.pos.x+=x;a.pos.z+=z;
+            a.pos.y=m.terrain.heightAt(a.pos.x,a.pos.z);
+          }
+          for(let i=0;i<10;i++)m.update(.04);
+        });
+        await page.waitForFunction(()=>__game.match.squad.some(s=>s.ai&&s.lastShotT>0));
+        await snap('herd');
+        await page.evaluate(()=>{
+          const m=__game.match,h=m.hunt,a=h.valley.leaders[0];
+          h.hit(m.player,500,-2-a.id);
+          for(let i=0;i<18;i++)m.update(.04);
+        });
+        await snap('fallen-leader');
+        await page.evaluate(()=>{
+          const g=__game,m=g.match,h=m.hunt;
+          const rock=h.valley.rocks[0];
+          h.pos.copy(rock);h.pos.z+=29;
+          m.player.pos.copy(rock);m.player.pos.z+=9;m.player.pos.x+=11;
+          for(const p of [m.player.pos,h.pos])p.y=m.terrain.heightAt(p.x,p.z);
+          g.pc.yaw=m.player.yaw=Math.PI-.9;
+          h.hit(m.player,1,-1);
+          m.update(.05);
+        });
+        await snap('lure');
+      }
       if(id==='frostfang'){
         assert.equal((await data()).tonic,true);
         assert.equal(await page.evaluate(()=>{
@@ -95,8 +126,22 @@ try{
         const g=__game,m=g.match,h=m.hunt;
         if(h.valley){
           for(let i=0;i<90&&h.state!=='stagger';i++)m.update(.03);
-          if(h.deflecting)throw Error('Razorback missed the boulder');
+          if(h.deflecting)throw Error('Thornback missed the boulder');
         }
+      });
+      if(valley){
+        await page.waitForSelector('#huntHud .valleyStep.open');
+        await page.evaluate(()=>{
+          const g=__game,m=g.match,h=m.hunt;
+          for(let i=0;i<15;i++)m.update(.04);
+          const p=m.player.pos,dx=h.pos.x-p.x,dz=h.pos.z-p.z;
+          g.pc.yaw=m.player.yaw=Math.atan2(-dx,-dz);
+          g.pc.pitch=Math.atan2(h.pos.y+2.7-p.y-m.player.eye,Math.hypot(dx,dz));
+        });
+        await snap('stun');
+      }
+      await page.evaluate(()=>{
+        const g=__game,m=g.match,h=m.hunt;
         h.hit(m.player,430,0);
         h.hit(m.player,h.maxHp,-1);
         for(let i=0;i<38;i++)m.update(.04);
@@ -113,7 +158,7 @@ try{
       assert.equal((await data()).records[id].wins,1);
       if(valley){
         assert.deepEqual(errors,[]);
-        console.log('Razorback Valley browser check passed');
+        console.log('Thornback Valley browser check passed');
         break;
       }
       if(!touch&&id==='thornback'){

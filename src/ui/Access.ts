@@ -96,6 +96,21 @@ export class Access {
 
   bind(m: Match) {
     const p = m.player;
+    if(m.hunt?.valley){
+      m.ev.on('pineFall',q=>{
+        if(q.distanceToSquared(p.pos)<100**2)this.caption('pine','Tree falling',q.x,q.z);
+      });
+      m.ev.on('herdWindup',a=>{
+        const q=a.pos;
+        if(q.distanceToSquared(p.pos)<55**2)
+          this.caption('snort',a.cave?'Boars in the cave':a.leader?'Pack leader snorts':'Boar snorts',q.x,q.z,.8);
+      });
+      m.ev.on('beastState',b=>{
+        if(!b.engaged)return;
+        if(b.state==='windup')this.caption('rush','Thornback charging',b.pos.x,b.pos.z);
+        if(b.state==='stagger')this.caption('crash','Thornback stunned',b.pos.x,b.pos.z);
+      });
+    }
     m.ev.on('explosion', (e: { x: number; z: number; big: boolean }) => { if (Math.hypot(e.x - p.pos.x, e.z - p.pos.z) < 140) this.caption('boom', e.big ? 'Large explosion' : 'Explosion', e.x, e.z, 0.8); });
     m.ev.on('shot', (e: { s: Soldier; ox: number; oz: number; cannon: boolean }) => {
       if (e.s.team === p.team) return;
@@ -125,6 +140,8 @@ export class Access {
 
   update(dt: number, m: Match | null, playing: boolean) {
     for (let i = this.caps.length - 1; i >= 0; i--) { const c = this.caps[i]; c.t -= dt; if (c.t <= 0) { c.el.remove(); this.caps.splice(i, 1); } }
+    const hunting=!!m?.hunt?.valley&&(m.time<10||m.hunt.engaged||m.hunt.valley.herd.some(a=>a.hp&&a.alert&&a.pos.distanceToSquared(m.player.pos)<25**2));
+    if(hunting){this.hintLife=0;this.hintEl.style.opacity='0';return;}
     if (this.hintLife > 0) { this.hintLife -= dt; if (this.hintLife <= 0 || !playing) { this.hintLife = 0; this.hintEl.style.opacity = '0'; } }
     if (!m || !playing || !this.g.settings.data.hints || m.zombies || m.frontier&&(m.time<6||m.frontier.evac)) return;
     // Leave the opening objective and sector reward unobstructed.

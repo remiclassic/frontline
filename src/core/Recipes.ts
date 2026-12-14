@@ -21,7 +21,7 @@ export type Recipe = {
 export const materials:Record<string,Material> = {
   Timber:          {source:'wood',rarity:'Common',hint:'Mill Grove, through the west gate'},
   Hardwood:        {source:'wood',rarity:'Uncommon',hint:'Mill Grove, through the west gate'},
-  Ironwood:        {source:'wood',rarity:'Rare',hint:'Mill Grove or a Razorback hunt'},
+  Ironwood:        {source:'wood',rarity:'Rare',hint:'Mill Grove or a Thornback hunt'},
 
   Stone:           {source:'ore',rarity:'Common',hint:'Copper Cut, west of the infirmary'},
   Coal:            {source:'ore',rarity:'Common',hint:'Copper Cut, west of the infirmary'},
@@ -54,10 +54,10 @@ export const materials:Record<string,Material> = {
   Gears:                  {source:'scrap',rarity:'Uncommon',hint:'Breaker’s Yard, beyond the east gate'},
   'Vehicle parts':        {source:'scrap',rarity:'Rare',hint:'Breaker’s Yard, beyond the east gate'},
 
-  Thornhide:        {source:'hunt',rarity:'Rare',hint:'Hunt Razorback in Big Valley'},
-  Tusks:            {source:'hunt',rarity:'Rare',hint:'Giant tusks from Razorback in Big Valley'},
-  'Living bark':    {source:'hunt',rarity:'Rare',hint:'Hunt Razorback in Big Valley'},
-  'Forest resin':   {source:'hunt',rarity:'Rare',hint:'Hunt Razorback in Big Valley'},
+  Thornhide:        {source:'hunt',rarity:'Rare',hint:'Hunt Thornback in Big Valley'},
+  Tusks:            {source:'hunt',rarity:'Rare',hint:'Giant tusks from Thornback in Big Valley'},
+  'Living bark':    {source:'hunt',rarity:'Rare',hint:'Hunt Thornback in Big Valley'},
+  'Forest resin':   {source:'hunt',rarity:'Rare',hint:'Hunt Thornback in Big Valley'},
   'Winter hide':    {source:'hunt',rarity:'Rare',hint:'Hunt Frostfang in the northern mountains'},
   Fangs:            {source:'hunt',rarity:'Epic',hint:'Ice fangs from Frostfang in the northern mountains'},
   'Frost crystals': {source:'hunt',rarity:'Epic',hint:'Hunt Frostfang in the northern mountains'},

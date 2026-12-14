@@ -95,7 +95,7 @@ export const early:BellScript={
       ['Bramble','I kept the ledger in the dry loft.','wide'],
       ['Captain','Where’s the loft?'],
       ['Bramble','Mostly in the pond.','quiet'],
-      ['Lark','Razorback did that yesterday. He’s still in the grove. I’ve got three volunteers.'],
+      ['Lark','Thornback did that yesterday. He’s still in the grove. I’ve got three volunteers.'],
       ['Captain','Make it four.'],
     ],
     bridge:[

@@ -54,7 +54,11 @@ function contract(id:BeastId,h:Hunter,weapon:string,armored:boolean,cls:ClassId,
     h.tonic?'Trail tonic':null].filter(Boolean);
   return `<div><small>${c?.id===id?'Commission from '+MAPS[regions[c.town]].name+' · ':''}${b.kind} · ${b.habitat}</small>
     <strong>${id==='thornback'?'Big Valley':MAPS[b.map].name} <span>${b.minutes} min · Squad of 4</span></strong>
-    <p>${b.story}</p><p class="huntAdvice">${b.hint}</p>
+    <p>${b.story}</p>${id==='thornback'?`<ol class="thornbackSteps">
+      <li>Stand on the blue ring by a crystal boulder.</li>
+      <li>When the orange lane appears, dodge sideways.</li>
+      <li>Fire at the plates while Thornback is stunned.</li>
+    </ol>`:`<p class="huntAdvice">${b.hint}</p>`}
     <button data-act="arsenal" class="huntWeapon">Hunt weapon · ${weapon} ↗</button></div>
     <div><small>Harvest · +${b.award+huntTrainingBonus(b.award,h.works?.buildings.training??0)} XP</small>
     <div class="huntItems">${[...b.materials,...Object.keys(extraDrops[id])].map(m=>item(m)).join('')}</div>
@@ -175,6 +179,7 @@ export class HuntsUI {
       <div class="huntNotice" role="status">${this.note}</div></div>`;
   }
   results(g:Game,r:HuntReport){
+    const tally=(n:number,label:string)=>n+' '+label+(n===1?'':'s');
     const b=BEASTS[r.id], el=document.getElementById('results')!;
     this.id=r.id;
     const unlocked=BEAST_IDS.filter(k=>BEASTS[k].mastery>r.next.xp-r.xp&&available(r.next,k));
@@ -186,6 +191,7 @@ export class HuntsUI {
         <small>${r.breaks} / 3 plates broken · ${r.saved?'+'+r.xp+' XP':'Unsaved'}</small>
         <strong>${r.won?b.trophy:'Time expired'}</strong>
         ${r.won?`<div class="huntItems">${Object.entries(r.loot).map(([name,n])=>item(name,'+'+n)).join('')}</div>`:`<p>${b.hint}</p>`}
+        ${r.valley?`<p class="huntFine">Party tally · ${tally(r.valley.boars,'boar')} · ${r.valley.leaders}/3 leaders · ${r.valley.caves}/5 caves sealed<br>${tally(r.valley.stuns,'stun')} · ${tally(r.valley.allyHits,'companion hit')}</p>`:''}
         ${!r.saved?'<p role="alert">Hunter record unsaved. Check browser storage.</p>':unlocked.map(k=>'<p>'+BEASTS[k].name+' contract unlocked</p>').join('')}
         ${r.campaign?'<p>'+r.campaign+'</p>':''}
       </div></section>

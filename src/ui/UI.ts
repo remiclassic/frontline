@@ -1129,7 +1129,7 @@ export class UI {
     this.trail.clear();
     this.highlights.clear();
     this.root.classList.toggle('hunting',!!m.hunt);
-    if(m.hunt)this.huntHUD=new HuntHUD();
+    if(m.hunt)this.huntHUD=new HuntHUD(m);
     this.root.classList.toggle('wild',!!m.frontier);
     if(m.frontier)this.frontierHUD=new FrontierHUD();
     this.root.classList.toggle('hollow',!!m.zombies);
@@ -1206,6 +1206,10 @@ export class UI {
       this.hitT = e.killed ? 0.4 : 0.16;
       $('hitmarker').style.color = e.killed ? COL.enemy : e.head ? COL.amber : '#fff';
       this.train.hit = true;
+    });
+    if(m.hunt?.valley)m.ev.on('herdStrike',a=>{
+      const d=this.dmgEls.reduce((a,b)=>a.t<b.t?a:b);
+      d.t=1.25;d.x=a.pos.x;d.z=a.pos.z;
     });
     m.ev.on('hurt', (e: { target: Soldier; attacker: Soldier | null; amount: number }) => {
       if (!e.target.isPlayer) return;
@@ -1678,6 +1682,7 @@ export class UI {
           fx(weak.x,weak.y+weak.h+.6,weak.z,'CRACKED WALL',COL.amber);
       }
     }
+    this.huntHUD?.valley?.markers(proj,W,H,pc.yaw);
     this.frontierHUD?.markers(m,fx);
     this.zombieHUD?.markers(m,fx);
     for(const u of m.colossus?.units??[]){
@@ -1872,7 +1877,7 @@ export class UI {
     if (!g.touch || this.mapOpen) setHTML($('squad'), `<div class="hd">${squadTitle}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
       const d = Math.round(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z));
       const st = m.zombies ? (s.state==='alive' ? Math.ceil(s.hp)+' HP' : s.state==='down' ? 'Down · '+Math.ceil(s.downT)+' s' : 'Lost') :
-        s.state === 'alive' ? (s.ai ? AI_STATE_NAMES[s.ai.state] : 'In field')+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
+        s.state === 'alive' ? (m.hunt?.valley && m.time-s.lastShotT<.85 ? 'Covering fire' : s.ai ? AI_STATE_NAMES[s.ai.state] : 'In field')+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
       return `<div class="sm ${s.state === 'down' ? 'down' : s.state === 'dead' ? 'dead' : ''}">${classPortrait(s.cls)}<span class="n">${esc(s.name)}<small>${st}</small></span><span class="d">${s.state === 'dead' ? '—' : d + 'm'}</span><div class="hp"><i style="width:${s.state === 'alive' ? s.hp : 0}%"></i></div></div>`;
     }).join(''), fillPortraits);
     // incapacitated message

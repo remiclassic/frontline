@@ -245,6 +245,26 @@ export class AudioManager {
     this.play(key,'sfx',swarm?.57:.38,fall?.45:heavy?.58:1,p.x,p.y+1,p.z,swarm?24:8,swarm?135:58);
   }
 
+  /** Short, breathy double snort before a lunge and a descending call on a fall. */
+  boar(p:{x:number;y:number;z:number},leader:boolean,action:'attack'|'hurt'|'fall'){
+    if(!this.ctx)return;
+    const key='boar-'+action,attack=action==='attack',fall=action==='fall';
+    if(!this.buf[key]){
+      const sr=this.ctx.sampleRate;
+      let phase=0,noise=0;
+      this.buf[key]=this.make(attack?.47:fall?.52:.16,(t,i,n)=>{
+        const u=i/n;
+        const envelope=attack?Math.abs(Math.sin(2*Math.PI*u))**1.5:Math.sin(Math.PI*u**.67);
+        const hz=attack?134+55*envelope:fall?240-165*u:235+85*envelope;
+        noise+=.29*(Math.random()*2-1-noise);
+        phase+=2*Math.PI*(hz+24*noise+5*Math.sin(47*t))/sr;
+        const snort=.39*Math.sin(phase)+.28*Math.sin(2*phase)+.18*Math.sin(4*phase);
+        return envelope*(snort+.84*noise)*(.76+.24*Math.sin(116*t));
+      });
+    }
+    this.play(key,'sfx',leader?.61:attack?.45:.31,leader?.72:1.15,p.x,p.y+1,p.z,10,54);
+  }
+
   /** Synthesize a spatial warning call once per species on first encounter. */
   beast(id:import('../core/Hunts').BeastId,p:{x:number;y:number;z:number},fallen:boolean) {
     if(!this.ctx)return;

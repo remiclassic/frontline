@@ -4,17 +4,19 @@ Select **Beast Hunts** in the [Warcamp](../warcamp/README.md) or walk to the Hun
 
 In Big Valley, follow the grid hint and listen for cracking pines. A falling trunk can knock you down. Crowns on the map mark three pack leaders worth 75 field credits each. Shoot the five cave mouths marked with arches to stop new arrivals. You can skip these targets, but the first clash calls in surviving packs from the flanks.
 
-Pale squares mark boulders. Put one behind you and sidestep when Razorback lowers his head. A collision gives you six seconds to attack. The green pools trap him for four seconds, but they also catch hunters and smaller boars.
+Blue diamonds mark crystal boulders. While Thornback tracks you, stand in the blue ring. Once the orange lane appears, his aim is locked. Move sideways out of it. A charge can also trample his own herd. A collision gives you six seconds to attack. The green pools trap him for four seconds, but they also catch hunters and smaller boars. Fire at the marked plate while the green timer runs. Exposed spots take extra damage.
+
+Your companions fire on attacking boars and join in when Thornback is vulnerable. Watch for **Covering fire** in the squad list. You must help take down leaders, seal caves yourself and land the final hit on Thornback. Broken caves leave supplies that replenish ammo and bandages. Smaller boars snort and mark their rush with arrows. Sidestep and hit them while they recover.
 
 ## Bring back a harvest
 
 The [contract board](contracts.jpg) shows your next unlock and the materials each beast drops. You keep your current Warcamp class. Hunts start in third person. Press the left bracket key to change perspective or the right bracket key to switch shoulders.
 
-Choose a portrait and **Accept hunt**. In Big Valley, your party starts west of the forest. The paw marker appears on both maps once Razorback engages. The other hunts start within sight of the beast. The top bar shows the phase and remaining time. Each creature rests, feeds or roams until you draw its attention.
+Choose a portrait and **Accept hunt**. In Big Valley, your party starts west of the forest. The paw marker appears on both maps once Thornback engages. The other hunts start within sight of the beast. The top bar shows the phase and remaining time. Each creature rests, feeds or roams until you draw its attention.
 
 | Hunt | Hunting ground | Mastery required | Time | Field notes |
 | --- | --- | ---: | ---: | --- |
-| Razorback | Big Valley | 0 XP | 12 min | Dodge beside a boulder or lure him into a swamp. His golden hide deflects damage until he is stunned or bogged down. |
+| Thornback | Big Valley | 0 XP | 12 min | Dodge beside a boulder or lure him into a swamp. His golden hide deflects damage until he is stunned or bogged down. |
 | Frostfang | Frostline | 100 XP | 10 min | Leave the landing circle and avoid the frost cone, which slows the party. |
 | Stonemaw | Alpine Divide | 250 XP | 8 min | Clear the slam zone. Jump the expanding shock wave and watch for a second wave in phase three. |
 

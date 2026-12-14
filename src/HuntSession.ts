@@ -1,3 +1,4 @@
+import { ThornbackSignals } from './render/ThornbackSignals';
 import { ValleyView } from './render/ValleyView';
 import type { Game } from './Game';
 import type { Match } from './sim/Match';
@@ -23,22 +24,16 @@ export function huntingGround(id:BeastId):BattleConfig {
 export class HuntSession {
   readonly view:BeastView;
   readonly valley?:ValleyView;
-  update(dt:number){this.view.update(dt);this.valley?.update();}
-  dispose(){this.view.dispose();this.valley?.dispose();}
+  readonly signals?:ThornbackSignals;
+  update(dt:number){this.view.update(dt);this.valley?.update();this.signals?.update();}
+  dispose(){this.view.dispose();this.valley?.dispose();this.signals?.dispose();}
   report?:HuntReport;
   constructor(g:Game, m:Match, order:HuntOrder) {
     const beast=m.hunt!,id=beast.id,b=BEASTS[id],pos=beast.pos;
     this.view=new BeastView(g.gr.scene,g.terrain,beast);
     if(beast.valley){
       this.valley=new ValleyView(g.gr.scene,m);
-      m.ev.on('pineFall',p=>{
-        if(p.distanceToSquared(m.player.pos)<100**2)g.audio.smash(p.x,p.y+1,p.z,false);
-      });
-      m.ev.on('herdDown',({pos:p,cave})=>{
-        g.effects.debris(p.x,p.y+1,p.z,cave?0x807b6c:0x98613b,cave?18:6);
-        if(cave)g.audio.smash(p.x,p.y,p.z,false);
-      });
-      m.ev.on('herdCall',()=>g.audio.beast(id,pos,false));
+      this.signals=new ThornbackSignals(g,m);
     }
     const color=b.colors[0];
     const hunter=loadHunter(),w=worksOf(hunter),dose=g.storyField?undefined:consumeProvision(hunter);
@@ -93,7 +88,7 @@ export class HuntSession {
       if(this.report||g.storyField)return;
       const h=loadHunter(), won=m.winner===m.player.team;
       const reward=workshopHarvest(concludeHunt(h,id,won,m.time,beast.armor));
-      this.report={...reward,saved:saveHunter(reward.next,h)};
+      this.report={...reward,valley:this.signals?.report,saved:saveHunter(reward.next,h)};
       const c=order.commission;
       if(won&&c&&c.id===id){
         const next=aidTown(c),good=specialty[c.town];
