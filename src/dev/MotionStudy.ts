@@ -15,7 +15,7 @@ import type { Emote } from '../warcamp/CampActor';
 
 export const TRAVEL=['idle','walk','jog','run','sprint','backpedal','strafe left','strafe right','diagonal',
   'circle','reverse','sprint stop','pivot','crouch','crouch walk','prone','crawl','dodge','jump','vault','window','swim','ladder','trench','stairs','slope'] as const;
-export const ACTIONS=['none','aim','fire','reload','empty reload','inspect','switch','throw','melee','use','bandage','pickup','cover',
+export const ACTIONS=['none','aim','fire','aim high','wall aim','reload','empty reload','inspect','switch','throw','melee','use','bandage','pickup','cover',
   'door','revive','drag','carry','board','drive','gunner','moving deck','creature ride','hit left','hit right','blast','knockdown','incapacitated','death'] as const;
 export const CAMP=['unarmed','wave','salute','talk','listen','bow','cheer','point','sit','eat','supplies','study','tinker'] as const;
 export type Travel=typeof TRAVEL[number];
@@ -23,7 +23,7 @@ export type Action=typeof ACTIONS[number]|typeof CAMP[number];
 export type Cast=CharacterId|'rowan';
 const speed:Partial<Record<Travel,number>>={walk:1.55,jog:3.1,run:5.1,sprint:7.65,backpedal:-2.6,
   'crouch walk':2.15,crawl:1.13,circle:4.45,diagonal:3.4,swim:2.3,stairs:1.36,slope:2.1,trench:1.57,jump:3.6};
-const secured=new Set<Action>(['door','revive','cover','board','drive','gunner','moving deck','creature ride','knockdown','incapacitated','death','sit','eat']);
+const secured=new Set<Action>(['door','revive','cover','wall aim','board','drive','gunner','moving deck','creature ride','knockdown','incapacitated','death','sit','eat']);
 export const isCamp=(action:Action)=>CAMP.some(q=>q===action);
 export const isSeat=(action:Action)=>action==='board'||action==='drive'||action==='gunner';
 export const campAction=(action:Action):Emote=>action==='supplies'?'carry':action==='unarmed'?'idle':action==='eat'?'sit':action as Emote;
@@ -91,11 +91,19 @@ export class MotionStudy {
     s.reloadT=(a==='reload'||a==='empty reload')&&r>.44?Math.max(0,duration+.44-r):0;
     s.treatT=a==='bandage'?1:0;
     if(a==='switch')s.cur=r>.44&&r<2.04&&s.slots.length>1?1:0;
-    s.aimWeight=I.aim=damp(s.aimWeight,Number(a==='aim'||a==='fire'),16,dt);
+    const high=a==='wall aim'||a==='aim high';
+    const lift=high?smoothstep(.55,1.57,r)*(1-smoothstep(2.32,3.12,r)):0;
+    const firing=a==='fire'||high&&r>1.3&&r<2.5;
+    s.pitch=1.28*lift;
+    s.aimWeight=I.aim=damp(s.aimWeight,Number(a==='aim'||a==='fire'||high&&r>.48&&r<2.68),16,dt);
     I.obstruction=a==='cover'?this.door.swing:0;
-    s.lean=a==='cover'?I.obstruction*.7:0;
-    if((a==='fire'||a==='melee')&&t-s.lastShotT>(a==='fire'?.42:1.15))s.lastShotT=t;
-    I.kick=a==='fire'?Math.max(0,1-(t-s.lastShotT)*14):0;
+    s.wallBrace=a==='wall aim'?smoothstep(.15,.57,r)*(1-smoothstep(2.76,3.34,r)):a==='cover'?I.obstruction:0;
+    s.wallSide=a==='wall aim'?-1:0;
+    // On a side wall the head sweep limits the lean into the surface.
+    // The corner example has an open shoulder and can extend fully.
+    s.lean=s.wallBrace*(a==='wall aim'?-.21:1);
+    if((firing||a==='melee')&&t-s.lastShotT>(firing?.42:1.15))s.lastShotT=t;
+    I.kick=firing?Math.max(0,1-(t-s.lastShotT)*14):0;
     I.reviving=a==='revive';I.patient=I.reviving?this.patient:undefined;
     s.dragging=a==='drag'||a==='carry'?this.patient:null;
     s.carrying=a==='carry'&&r>.5&&r<2.72;I.using=a==='use';

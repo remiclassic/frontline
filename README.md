@@ -130,6 +130,10 @@ In camp, choose **Deploy → Playlists → Trenchline** for four matches from th
 For one match, choose **Custom battle → New**, pick a map and select **Use setup**.
 The [battlefield guide](docs/BATTLEFIELDS.md) covers routes, team sizes, featured modes and Wild Frontiers expeditions.
 
+- Press **H** to lie down, then use **WASD** to crawl. Aim, fire and reload as usual. Press **H** again to stand.
+- Stand or crouch beside a wall and hold **Z** to lean left or **X** to lean right. Your character braces automatically near the wall. Look up to aim high, then fire. Release the lean key to straighten up.
+- On a controller, click **R3** to toggle prone. Hold **LT** with **D-pad left or right** to lean.
+- On touch, tap **Prone** and move the stick to crawl. Hold **Lean L** or **Lean R** above the stick to lean. Tap **Aim** to toggle the sights and drag **Fire** to turn while shooting.
 - Press **P** in the field for tactical pause. The backtick key also opens it and can be rebound.
   Choose a squad, use **Queue** for successive destinations or **Ride** for a pickup.
   Choose pause, ¼×, ½× or normal speed. **Resume** takes you back to your soldier.

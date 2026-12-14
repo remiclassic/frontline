@@ -7,6 +7,13 @@ import type { Grip, Socket } from './Poses';
 // A tucked elbow can sit directly below the shoulder. A tilted reference
 // keeps the upper sleeve from spinning around its seam at that crossing.
 const up=new T.Vector3(0,1,0), upperUp=new T.Vector3(0,1,-.65);
+export interface ArmSupport {
+  prone:number;
+  /** Positive as the left elbow reaches forward. */
+  lead:number;
+  /** Signed contact strength on the left (-) or right (+) shoulder. */
+  wallSide:number;
+}
 export class Arm {
   readonly group=new T.Group();
   readonly hand:T.Mesh;
@@ -41,7 +48,7 @@ export class Arm {
     for(const p of this.cache.values())p.geometry.dispose();
     this.forearm.geometry.dispose();this.upper.geometry.dispose();
   }
-  solve(mount:T.Group,socket:Socket,offset:T.Vector3,open:number,reach:number,destination:T.Vector3,palmPitch=.27){
+  solve(mount:T.Group,socket:Socket,offset:T.Vector3,open:number,reach:number,destination:T.Vector3,palmPitch=.27,support?:ArmSupport){
     const s=this.side, {hand,forearm,upper,elbow,wrist,shoulder,axis,pole}=this;
     // The carrying paw's fingers unfold across the load. Once the palm
     // releases, switch to the forward-reaching finger and wrist geometry.
@@ -63,7 +70,12 @@ export class Arm {
     // Two-bone solve in camera space. Keep the pole on the outside of
     // the torso and centre the overlapping sleeve caps at the solved elbow.
     const bulk=wardrobe[this.id].width;
-    shoulder.set(s*(.27+.035*bulk),-.29,-.064);
+    // Splay the elbows along the ground and roll one shoulder forward
+    // at a time. On a wall only the shoulder by the surface folds in.
+    const low=support?.prone??0, lead=-s*(support?.lead??0);
+    const tucked=Math.max(0,s*(support?.wallSide??0));
+    shoulder.set(s*(.27+.035*bulk-.073*tucked),-.29+.103*low+.016*lead,
+      -.064-.041*low-.075*lead+.038*tucked);
     axis.subVectors(shoulder,wrist);
     const distance=Math.max(.001,axis.length());
     axis.divideScalar(distance);
@@ -75,7 +87,7 @@ export class Arm {
     shoulder.addScaledVector(axis,-carry);
     const half=(distance-carry)*.5;
     const bend=Math.sqrt(Math.max(.0025,length*length-half*half));
-    pole.set(s*(s<0?1.2:.58),-1,.04);
+    pole.set(s*((s<0?1.2:.58)+.47*low)*(1-.58*tucked),-1+.69*low+.12*lead,.04);
     pole.addScaledVector(axis,-pole.dot(axis)).normalize();
     elbow.copy(wrist).addScaledVector(axis,half).addScaledVector(pole,bend);
     // A wide load turning across the chest can fold the supporting paw

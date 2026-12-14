@@ -34,6 +34,7 @@ function check(title:string){
 const character=choice('Character',Object.values(CLASS_CHARACTER),params.get('character')||'badger',k=>characterLabel(k as CharacterId).name);
 const item=choice('Equipment',equipmentIds,params.get('item')||'rifle',k=>WEAPONS[k]?.name??'Dressing');
 const titles:Partial<Record<Clip,string>>={
+  'crawl-fire':'Crawl and fire','wall-aim':'Wall lean and fire',
   reload:'Tactical reload','reload-moving':'Walking reload','reload-empty':'Empty reload',
   'quick-throw':'Quick throw','strafe-aim':'Aimed strafe','impact-left':'Impact from left','impact-right':'Impact from right'
 };
@@ -41,6 +42,19 @@ const clip=choice('Animation',clips,params.get('clip')||'idle',k=>titles[k as Cl
 const lighting=choice('Light',['Afternoon','Dusk','Moonlight','Flat'],'Afternoon');
 const orbit=check('Orbit view'),skeleton=check('Joints'),sockets=check('Hand contacts'),bounds=check('Equipment bounds'),xray=check('See through equipment'),calm=check('Reduced motion');
 const probe=check('Finger crossings in red');
+// The equipment lens stays fixed. Move the reference surface through its
+// inverse view so the crawl distance and upward look are visible here.
+const reference=new T.Group(), surface=new T.GridHelper(12,24,0x729481,0x587671);
+reference.add(surface);scene.add(reference);
+function drawReference(){
+  const wall=demo.clip==='wall-aim';
+  reference.visible=!orbit.checked&&(wall||demo.clip==='crawl-fire');
+  if(!reference.visible)return;
+  reference.quaternion.copy(demo.camera.quaternion).invert();
+  surface.rotation.z=wall?Math.PI/2:0;
+  if(wall)surface.position.set(.5-demo.player.leanX,-demo.player.eye+demo.player.leanDrop,0);
+  else surface.position.set(0,-demo.player.eye,demo.time*demo.player.speed%.5);
+}
 const ray=new T.Raycaster(),hits:T.Intersection[]=[];
 const markers=new T.InstancedMesh(new T.OctahedronGeometry(.0055),new T.MeshBasicMaterial({
   color:0xff3030,transparent:true,depthTest:false
@@ -147,7 +161,7 @@ function draw(){
   layer.key.color.setHex([0xffdea7,0xff9862,0x97bcff,0xffffff][l]);
   layer.key.intensity=[3.7,2.5,1.6,.45][l];layer.rim.intensity=[2,2.7,.6,.12][l];
   layer.sky.intensity=[1.6,1.25,.86,2.8][l];
-  helpers();
+  drawReference();helpers();
   renderer.render(scene,orbit.checked?orbitCam:camera);
 }
 $('shot').onclick=()=>{
@@ -166,6 +180,10 @@ function animate(){
   const pct=(x:number)=>Math.round(x*100)+'%';
   const text=clip.value.startsWith('reload')&&!vm.models[vm.cur]?.mag
     ? 'Select equipment with a reload animation.'
+    : (demo.clip==='wall-aim'||demo.clip==='crawl-fire')&&!vm.models[vm.cur]?.mag
+    ? 'Select a firearm to preview firing.'
+    : demo.clip==='wall-aim'
+    ? 'Aim '+pct(demo.pc.ads)+' · Brace '+pct(demo.player.wallBrace)+' · Pitch '+Math.round(T.MathUtils.radToDeg(demo.pc.pitch))+'°'
     : 'Aim '+pct(demo.pc.ads)+' · Grip transfer '+pct(vm.motion.magHand)+' · Cover '+pct(vm.motion.obstruction);
   if(metrics.textContent!==text)metrics.textContent=text;
   draw();

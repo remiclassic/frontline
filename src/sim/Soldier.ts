@@ -7,6 +7,7 @@ import type { Vehicle } from './Vehicle';
 import type { Ladder } from '../world/Dynamic';
 
 export type SoldierState = 'alive' | 'down' | 'dead';
+export const LEAN_REACH = .5, LEAN_DROP = .07, PRONE_REACH = .55;
 export interface Slot { def: WeaponDef; ammo: number; reserve: number; /** index into def.modes */ mode: number; }
 
 /** Pure simulation state for one combatant (player or AI). No rendering concerns. */
@@ -34,6 +35,20 @@ export class Soldier {
   prone = false;
   /** -1 leaning left .. 1 leaning right */
   lean = 0;
+  /** Shoulder contact with cover, and the wall direction along local right. */
+  wallBrace = 0;
+  wallSide = 0;
+  /** Forward reach of the prone head, shortened by nearby obstacles. */
+  proneReach = PRONE_REACH;
+
+  clearLean() {
+    this.lean = this.wallBrace = this.wallSide = 0;
+    this.proneReach = PRONE_REACH;
+  }
+
+  get leanX() { return this.lean ? Math.cos(this.yaw) * this.lean * LEAN_REACH : 0; }
+  get leanZ() { return this.lean ? -Math.sin(this.yaw) * this.lean * LEAN_REACH : 0; }
+  get leanDrop() { return Math.abs(this.lean) * LEAN_DROP; }
   climbing = false;
   ladder?: Ladder;
   vaultPoint?: { x: number; y: number; z: number };

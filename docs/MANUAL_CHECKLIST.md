@@ -24,6 +24,8 @@ visible browser window.
 - [ ] Clicking Deploy captures the mouse; Esc releases it and pauses.
 - [ ] Mouse look is smooth at low, default and high sensitivity; ADS sensitivity feels right.
 - [ ] Sprint, crouch, prone, lean, jump and vault respond immediately and never get stuck.
+- [ ] In both camera views, press H and crawl forward, back and sideways while aiming, firing and reloading. Press H again to stand. Try R3 on a controller.
+- [ ] Stand or crouch near a wall and hold Z or X. Check both sides, aim steeply upwards and fire. Release or move away and check that the brace clears. Repeat with LT and D-pad left or right.
 - [ ] Weapon sway, recoil and recovery feel controllable on every weapon class.
 - [ ] Reload, weapon switch and inspect animations line up with their sounds.
 - [ ] Gamepad: sticks, triggers and menu navigation work after pressing any button.
@@ -212,6 +214,7 @@ they look, sound and feel. Nothing below has been checked by a person.
 - [ ] Android: the first tap goes fullscreen and locks landscape. iPhone: Add to Home Screen opens full screen.
 - [ ] Stick, look, FIRE (drag while firing), AIM, JUMP, RELOAD, CROUCH, PRONE, GRENADE, SWAP, USE, REVIVE · FIX,
       ORDERS (hold and slide), MAP, SCORE, pause and the ••• drawer all respond with two thumbs at once.
+- [ ] Tap PRONE and drag FIRE while pushing the stick all the way forward. Check that you keep crawling. Stand up and hold LEAN L or LEAN R while dragging FIRE upwards. Switch seats in a vehicle and check the lean controls disappear.
 - [ ] Bleeding shows a BANDAGE button beside the prompt; holding it bandages.
 - [ ] Drive a vehicle and fly the helicopter (UP / DOWN) by touch.
 - [ ] A 12 v 12 battle for 10 minutes: frame rate, heat and battery are acceptable.

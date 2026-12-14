@@ -18,6 +18,9 @@ const icons: Record<string,string> = {
   jump: '<path d="M5 11l7-7 7 7m-7-6v12M5 20h14"/>',
   dodge: '<path d="M3 8h4M1 12h8M3 16h4m3-10 6 6-6 6m6-12 6 6-6 6"/>',
   crouch: '<circle cx="14" cy="5" r="2"/><path d="M11 9l-5 6 8 1 3 5M11 9l4 4h5M7 15l-3 6"/>',
+  prone: '<circle cx="16" cy="9" r="2"/><path d="m2 15 6-2 5-1 3 4h6m-9-4 9 1"/>',
+  'lean-left': '<circle cx="7" cy="5" r="2"/><path d="m8 9 5 6v6m-8-6 3-6 7 1M19 4v17"/>',
+  'lean-right': '<circle cx="17" cy="5" r="2"/><path d="m16 9-5 6v6m8-6-3-6-7 1M5 4v17"/>',
   orders: '<path d="M5 21V4l7-2 7 3v10l-7-3-7 2"/>',
   morebtn: '<path stroke-width="3.5" d="M5 12h.1m6.9 0h.1m6.9 0h.1"/>',
   pause: '<path stroke-width="3.5" d="M8 5v14m8-14v14"/>',
@@ -49,7 +52,6 @@ const WORDS: [RegExp, string][] = [
   [/Aim with the mouse and fire the deck gun with the left button\. Press E near a shore to step off\./, 'Drag to aim and hold FIRE for the deck gun. EXIT near a shore to step off.'],
   [/W climbs, S goes down, Space lets go\./, 'The stick climbs and goes down, JUMP lets go.'],
   [/Press E to open or close a door\./, 'Tap USE to open or close a door.'], [/press B outside/, 'tap BUILD (under •••) outside'],
-  [/Press C to crouch or H to go prone and make yourself a smaller target\. Hold Z or X to lean around a corner without stepping out\./, 'Tap CROUCH or PRONE to make yourself a smaller target.'],
   [/hold F to/, 'hold REVIVE · FIX to'], [/Hold Q to give your squad an order\. Open the map with M and click an objective to send them there\./, 'Hold ORDERS and slide to give your squad an order. Open MAP and tap an objective to send them there.'],
 ];
 export function touchWords(s: string) { for (const [a, b] of WORDS) s = s.replace(a, b); return s; }
@@ -57,8 +59,8 @@ export function touchWords(s: string) { for (const [a, b] of WORDS) s = s.replac
 // Keep drill steps in sync with the touch labels, including actions in More.
 const drillLabels: Record<string,string> = {
   move:'Drag the left stick', sprint:'Push the stick fully forward', crouch:'Tap Crouch',
-  prone:'Open ••• and tap Prone', jump:'Tap Jump', lean:'Stand up and hold Lean in •••',
-  ads:'Hold Aim', fire:'Tap Fire', reload:'Tap Reload', switch:'Tap Swap beside the ammo count',
+  prone:'Tap Prone, then move the stick to crawl', jump:'Tap Jump', lean:'Stand or crouch and hold Lean L or Lean R',
+  ads:'Tap Aim', fire:'Tap Fire', reload:'Tap Reload', switch:'Tap Swap beside the ammo count',
   inspect:'Tap Inspect in •••', grenade:'Tap Frag', smoke:'Tap Smoke in •••',
   fireMode:'Tap Fire Mode in •••', freeLook:'Hold Free Look in ••• and drag', wheel:'Tap Swap',
   order:'Hold Orders and slide', map:'Tap the mini-map', mapOrder:'Tap an objective on the map',
@@ -137,6 +139,9 @@ export class TouchControls {
       { id: 'dodge', label: 'DODGE', key: 'Backslash' },
       { id: 'reload', label: 'RELOAD', key: 'KeyR' },
       { id: 'crouch', label: 'CROUCH', key: 'KeyC' },
+      { id: 'prone', label: 'PRONE', key: 'KeyH' },
+      { id: 'lean-left', label: 'LEAN L', key: 'KeyZ' },
+      { id: 'lean-right', label: 'LEAN R', key: 'KeyX' },
       { id: 'nade', label: 'FRAG', key: 'KeyG' },
       { id: 'swap', label: 'SWAP', act: () => { this.g.input.wheel += 1; } },
       { id: 'use', label: 'USE', key: 'KeyE' },
@@ -152,7 +157,7 @@ export class TouchControls {
       { id: 'closemap', label: 'CLOSE MAP', key: 'KeyM', cls: 'top wide' },
     ];
     const MORE: Btn[] = [
-      { id: 'm-score', label: 'SCORE', act: () => { this.scoreVisible = true; } }, { id: 'm-prone', label: 'PRONE', key: 'KeyH' },
+      { id: 'm-score', label: 'SCORE', act: () => { this.scoreVisible = true; } },
       { id: 'm-use', label: 'USE', key: 'KeyE' }, { id: 'm-act', label: 'REVIVE · FIX', key: 'KeyF' },
       { id: 'm-bandage', label: 'BANDAGE (HOLD)', key: 'KeyK' }, { id: 'm-smoke', label: 'SMOKE', key: 'KeyT' },
       { id: 'm-build', label: 'BUILD', key: 'KeyB' }, { id: 'm-rally', label: 'RALLY POINT', key: 'Period' },
@@ -164,7 +169,7 @@ export class TouchControls {
       { id: 'm-pack', label:'PACK', key:'Backspace' }, { id:'m-shop', label:'SHOP', key:'Digit9' },
       { id: 'm-cmd', label: 'COMMAND POST', key: 'KeyO' },
       { id:'m-prev', label:'PREV DRILL', key:'PageUp' }, { id:'m-next', label:'NEXT DRILL', key:'PageDown' },
-      { id:'m-travel', label:'DRILL AREA', key:'Home' }, { id:'m-lean', label:'LEAN', key:'KeyZ' },
+      { id:'m-travel', label:'DRILL AREA', key:'Home' },
       { id:'m-inspect', label:'INSPECT', key:'KeyI' }, { id:'m-look', label:'FREE LOOK', key:'AltLeft', drag:true },
     ];
     this.root = document.createElement('div');
@@ -432,6 +437,9 @@ export class TouchControls {
       const view = this.btns.get('view')!;
       const target = g.pc?.thirdPerson ? 'View · Switch to first person' : 'View · Switch to third person';
       if (view.getAttribute('aria-label') !== target) view.setAttribute('aria-label',target);
+      const prone = this.btns.get('prone')!;
+      if (prone.ariaPressed !== String(p!.prone)) prone.ariaPressed = String(p!.prone);
+      this.root.classList.toggle('braced', p!.wallBrace > .5);
     }
     const reload=this.btns.get('reload')!, zoom=mode==='foot' && p?.slot.def.kind==='optic';
     const melee=mode==='foot' && p && arsenalItem(p.slot.def.id)?.family==='melee';

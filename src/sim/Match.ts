@@ -638,7 +638,7 @@ export class Match {
     s.hp = 100;
     s.state = 'alive';
     s.knockdownT = 0; s.lastKnockdown = -Infinity;
-    s.crouch = false; s.prone = false; s.lean = 0; s.climbing = false;
+    s.crouch = false; s.prone = false; s.clearLean(); s.climbing = false;
     s.vehicle = null; s.seat = -1;
     s.reviveProg = 0; s.reviver = null; s.aid=''; s.treatmentAt=-1; this.tasks.release(s,this.time);
     s.dragging = null; s.carrying = false; s.draggedBy = null;
@@ -698,7 +698,7 @@ export class Match {
       if (s.prone) {
         // lying down: a low, long target
         const hx = -Math.sin(s.yaw), hz = -Math.cos(s.yaw);
-        let tp = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x + hx * 0.55, s.pos.y + 0.3, s.pos.z + hz * 0.55, 0.19);
+        let tp = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x + hx * s.proneReach, s.pos.y + 0.3, s.pos.z + hz * s.proneReach, 0.19);
         const hd = tp < 1e29;
         const tb2 = Math.min(raySphere(ox, oy, oz, dx, dy, dz, s.pos.x, s.pos.y + 0.24, s.pos.z, 0.28), raySphere(ox, oy, oz, dx, dy, dz, s.pos.x - hx * 0.6, s.pos.y + 0.2, s.pos.z - hz * 0.6, 0.26));
         let head2 = hd;
@@ -706,10 +706,12 @@ export class Match {
         if (tp < r.t) { r.t = tp; r.type = 'soldier'; r.soldier = s; r.head = head2; r.vehicle = null; }
         continue;
       }
-      const cr = s.crouch;
-      let th = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x, s.pos.y + (cr ? 1.12 : 1.66), s.pos.z, 0.2);
+      // The head follows the sight around cover. The chest follows partway
+      // while hips and feet remain at the movement column.
+      const cr = s.crouch, lx = s.leanX, lz = s.leanZ, drop = s.leanDrop;
+      let th = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x + lx, s.pos.y + (cr ? 1.12 : 1.66) - drop, s.pos.z + lz, 0.2);
       let head = th < 1e29;
-      let tb = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x, s.pos.y + (cr ? 0.78 : 1.22), s.pos.z, 0.36);
+      let tb = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x + lx*.6, s.pos.y + (cr ? 0.78 : 1.22) - drop*.6, s.pos.z + lz*.6, 0.36);
       tb = Math.min(tb, raySphere(ox, oy, oz, dx, dy, dz, s.pos.x, s.pos.y + (cr ? 0.4 : 0.78), s.pos.z, 0.34));
       if (!cr) tb = Math.min(tb, raySphere(ox, oy, oz, dx, dy, dz, s.pos.x, s.pos.y + 0.32, s.pos.z, 0.3));
       if (tb < th) { th = tb; head = false; }
@@ -2283,7 +2285,8 @@ export class Match {
     v.seats[seat] = s;
     v.team = s.team;
     s.vehicle = v; s.seat = seat;
-    s.crouch = false;
+    s.crouch = s.prone = false;
+    s.clearLean();
     if (seat === 0 && s.ai && (v.gunner?.isPlayer || v.mounts.some(g => v.seats[g.seat]?.isPlayer))) this.takeWheel(s, v);
     this.ev.emit('enterVehicle', { s, v });
     return true;

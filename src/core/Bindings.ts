@@ -8,7 +8,7 @@ export const ACTIONS: [string, string][] = [
   ['KeyW', 'Move forward'], ['KeyS', 'Move back'], ['KeyA', 'Move left'], ['KeyD', 'Move right'],
   ['Backslash', 'Dodge · or double-tap a move key'],
   ['Space', 'Jump · vault · climb (helicopter)'], ['ShiftLeft', 'Sprint'], ['KeyC', 'Crouch · vehicle camera'], ['ControlLeft', 'Crouch (hold) · descend'],
-  ['KeyH', 'Prone'], ['KeyZ', 'Lean left'], ['KeyX', 'Lean right · switch seat'],
+  ['KeyH', 'Prone · toggle'], ['KeyZ', 'Lean left (hold)'], ['KeyX', 'Lean right (hold) · switch seat'],
   ['KeyR', 'Reload'], ['KeyN', 'Fire mode'], ['KeyO', 'Command post'], ['KeyK', 'Bandage (hold)'], ['KeyJ', 'Drag a casualty'], ['KeyY', 'Spot · mark (also middle mouse)'], ['AltLeft', 'Free look (hold)'], ['KeyI', 'Inspect weapon'], ['KeyE', 'Use · doors · enter / exit'], ['KeyF', 'Revive · heal · repair · mech ability'],
   ['KeyG', 'Frag grenade'], ['KeyT', 'Smoke grenade'], ['Period', 'Place rally point'], ['KeyB', 'Forward camp · build menu · unload as driver'], ['KeyU', 'Take down a structure (hold)'], ['KeyL', 'Passengers out (driver)'],
   ['KeyQ', 'Squad orders (hold)'], ['KeyM', 'Tactical map'], ['Tab', 'Scoreboard'], ['Backspace', 'Field pack'], ['KeyV', 'First / third person'], ['BracketRight','Swap shoulder'],

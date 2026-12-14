@@ -173,7 +173,13 @@ export class Access {
     else if (m.dyn.ladders.some((l) => Math.hypot(l.x - p.pos.x, l.z - p.pos.z) < 3 && p.pos.y < l.y0 + 1)) this.hint('ladder0', 'LADDERS', 'Walk into a ladder to climb it. Watchtowers give a long view over the battlefield.');
     else if (m.doorNear(p.pos.x, p.pos.z, 2.5)) this.hint('door', 'DOORS AND WINDOWS', 'Press E to open or close a door. Glass breaks when shot. Jump at a window sill or a low wall to vault it.');
     else if (m.events?.active) this.hint('event', 'OPTIONAL OBJECTIVES', 'The amber diamond marks an optional task. Completing it earns extra score and a few tickets for your team. Ignoring it costs nothing.');
-    else if (p.lastHurtT > m.time - 1.5 && p.hp < 60) this.hint('cover', 'UNDER FIRE', 'Press C to crouch or H to go prone and make yourself a smaller target. Hold Z or X to lean around a corner without stepping out.');
+    else if (p.lastHurtT > m.time - 1.5 && p.hp < 60) {
+      const key = (id: string) => keyName(this.g.settings.data.binds[id] ?? id);
+      this.hint('cover', 'UNDER FIRE', this.g.touch ?
+        'Tap Prone to crawl. Stand or crouch near a wall and hold Lean L or Lean R to brace. Drag Fire to aim and shoot.' :
+        this.g.input.padActive ? 'Click R3 to go prone and crawl. Stand or crouch near a wall and hold LT with D-pad left or right to brace.' :
+        `Press ${key('KeyH')} to go prone and crawl. Stand or crouch near a wall and hold ${key('KeyZ')} or ${key('KeyX')} to brace. You can fire in either stance.`);
+    }
     else if (m.squad.some((s) => s.state === 'down') && p.cls === 'medic') this.hint('revive', 'REVIVE', 'A squad mate is down. Stand over them and hold F to bring them back.');
     else if (m.frontier&&m.time>20)this.hint('frontier','MISSION BOARD','Open the map to check contracts. Bring cargo to a friendly ring to secure it.');
     else if (m.time > 20) this.hint('orders', 'SQUAD ORDERS', 'Hold Q to give your squad an order. Open the map with M and click an objective to send them there.');

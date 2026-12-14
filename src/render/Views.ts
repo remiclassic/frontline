@@ -1013,7 +1013,7 @@ export class EntityViews {
       v.kick = film ? Math.max(0,1-(film.time-s.lastShotT)*14) : Math.max(0, v.kick - dt * 14);
       if(seek){
         v.lie=down?1:0;v.proneK=s.prone&&!down?1:0;v.crouchK=(bike||s.crouch)&&!down?1:0;
-        v.moveK=down?0:Math.min(1,s.speed/4);
+        v.moveK=down?0:Math.min(1,s.speed/(s.prone?1.2:3.4));
       }
       const ck = v.crouchK, lie = v.lie;
       // Let the torso settle along a bank. Sample along both body axes
@@ -1061,7 +1061,10 @@ export class EntityViews {
         I.obstruction=0;
         if(!down&&!s.vehicle&&!s.climbing&&!s.swimming&&s.slot.def.kind==='gun'&&(s.isPlayer||d2<10*10)){
           const c=Math.cos(s.yaw),sn=Math.sin(s.yaw),cp=Math.cos(s.pitch);
-          I.obstruction=equipmentContact(this.sweep,m,s.pos.x+c*.12,s.pos.y+s.eye-.21,s.pos.z-sn*.12,
+          const reach=s.prone?s.proneReach:0;
+          const x=s.pos.x+s.leanX+c*.12-sn*reach, z=s.pos.z+s.leanZ-sn*.12-c*reach;
+          const y=s.pos.y+s.eye-s.leanDrop-(s.prone?.025:.21);
+          I.obstruction=equipmentContact(this.sweep,m,x,y,z,
             -sn*cp,Math.sin(s.pitch),-c*cp,s.slot.def.id==='pistol'?.63:.93);
         }
         I.seated=v.mount.seated;
@@ -1087,7 +1090,10 @@ export class EntityViews {
         v.poseElapsed=0;
         v.rig.update(s, I);
         counts.solved++;
-        if (!s.vehicle) this.soles.add(v.rig,d2);
+        if (!s.vehicle) {
+          if (pk>.09) this.soles.crawl(v.rig,s,I,d2);
+          else this.soles.add(v.rig,d2);
+        }
         continue;
       }
       // Sample slowly changing amplitudes at distance. Evaluate phase at
@@ -1100,10 +1106,11 @@ export class EntityViews {
         v.side=weight*s.gait.lateral;
       }
       const phase=-Math.cos(s.walkPhase),sw=v.swing*phase;
-      v.legL.rotation.x=damp(v.legL.rotation.x,s.vehicle?1.22:sw+ck*1.05-lie*.15,32,poseDt);
-      v.legR.rotation.x=damp(v.legR.rotation.x,s.vehicle?1.22:-sw-ck*.55+lie*.15,32,poseDt);
-      v.legL.rotation.z=damp(v.legL.rotation.z,v.side*phase,32,poseDt);
-      v.legR.rotation.z=-v.legL.rotation.z;
+      const stride=sw*(1-pk), crawl=.28*pk;
+      v.legL.rotation.x=damp(v.legL.rotation.x,s.vehicle?1.22:stride+ck*1.05-lie*.15,32,poseDt);
+      v.legR.rotation.x=damp(v.legR.rotation.x,s.vehicle?1.22:-stride-ck*.55+lie*.15,32,poseDt);
+      v.legL.rotation.z=damp(v.legL.rotation.z,v.side*phase*(1-pk)-crawl*(1+sw),32,poseDt);
+      v.legR.rotation.z=damp(v.legR.rotation.z,-v.side*phase*(1-pk)+crawl*(1-sw),32,poseDt);
       v.torso.rotation.x = -(0.14 * ck + (s.sprinting ? 0.24 : 0) + Math.abs(sw) * 0.04) * (1 - lie);
       v.torso.position.y = v.pelvisY + Math.abs(phase) * 0.03 * v.moveK;
       const sprint = s.sprinting && !down ? 1 : 0;

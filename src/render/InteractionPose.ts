@@ -1,4 +1,4 @@
-import { BufferGeometry, Group, Mesh, Quaternion, Vector3 } from 'three/webgpu';
+import { BufferGeometry, Euler, Group, Mesh, Quaternion, Vector3 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Soldier } from '../sim/Soldier';
 import type { RigInput } from './SoldierRig';
@@ -7,8 +7,6 @@ import { arsenalItem, type ArsenalItem } from '../core/Arsenal';
 import { CLASSES } from '../config';
 import { clamp, damp, smoothstep } from '../core/math';
 import { GeoAcc } from '../world/Geo';
-import { FIGURE } from './creatures/Figure';
-import { CLASS_CHARACTER } from './creatures/Species';
 import { buildModel, gear as buildTool } from './viewmodel/Equipment';
 import { metres } from './viewmodel/Tailoring';
 import { presentation, type Item } from './viewmodel/Poses';
@@ -29,6 +27,7 @@ function tool(id: Item) {
 }
 
 const target=new Vector3(), delta=new Vector3(), inverse=new Quaternion();
+const sight=new Quaternion(), sightAngles=new Euler(0,0,0,'YXZ');
 function local(v:Vector3, hips:Group, spine:Group) {
   return v.sub(hips.position).applyQuaternion(inverse.copy(hips.quaternion).invert())
     .sub(spine.position).applyQuaternion(inverse.copy(spine.quaternion).invert());
@@ -36,14 +35,11 @@ function local(v:Vector3, hips:Group, spine:Group) {
 
 /** The held object owns both sockets. If either exceeds reach, translate
  * the entire object and its sockets together, preserving the grip span. */
-function fit(s:Soldier, item:Mesh, hands:Vector3[], left:boolean) {
-  const f=FIGURE[CLASS_CHARACTER[s.cls]??'fox'];
-  const reach=f.arm+f.fore-.005;
+function fit(item:Mesh, hands:Vector3[], left:boolean, shoulders:Mesh[], reach:number) {
   for(let pass=0;pass<3;pass++) {
     let done=true;
     for(let i=left?0:1;i<2;i++){
-      target.set(i?f.shoulder:-f.shoulder,.47*f.torso,0);
-      const length=delta.subVectors(hands[i],target).length();
+      const length=delta.subVectors(hands[i],shoulders[i].position).length();
       if(length<=reach+.00001)continue;
       delta.multiplyScalar(reach/length-1);
       item.position.add(delta);
@@ -92,7 +88,8 @@ export class InteractionPose {
     this.doorAt=t; this.handle.set(x,y,z); this.doorLeaf=leaf;
   }
 
-  apply(s: Soldier, I: RigInput, hips: Group, spine: Group, gear: Mesh, hands: Vector3[]) {
+  apply(s: Soldier, I: RigInput, hips: Group, spine: Group, gear: Mesh, hands: Vector3[],
+        shoulders:Mesh[], reach:number, handling:number) {
     const {dt,t}=I, [left,right]=hands;
     this.reaction.apply(s,I,spine);
     const ride=s.vehicle;
@@ -218,6 +215,21 @@ export class InteractionPose {
       gear.rotation.z+=look*.38-lower*.34;
       spine.rotation.x-=raise*.053+pickup*.24;
       spine.rotation.y+=toss*.195;
+      if(!id && arm?.family!=='melee') {
+        // Resolve aim in actor space after torso banking, chest twist and
+        // ground alignment. Reproject the grips from this final orientation.
+        const up=smoothstep(.18,1.05,Math.abs(s.pitch));
+        const lock=Math.max(aim,I.prone,Math.abs(s.lean),s.wallBrace,up)
+          *(1-Math.max(look,swap,toss,pickup,handling));
+        if(lock>.001) {
+          const tuck=wall*(1-aim)*(1-I.kick);
+          inverse.multiplyQuaternions(hips.quaternion,spine.quaternion).invert();
+          sight.setFromEuler(sightAngles.set(s.pitch+.05*I.kick+tuck*.72*(1-up),.28*tuck,
+            -.115*s.lean-.12*tuck-.06*I.prone));
+          gear.quaternion.slerp(inverse.multiply(sight),lock);
+          gear.position.z+=.034*s.wallBrace*(1-I.prone)+.026*aim*I.prone;
+        }
+      }
       if(kind==='grenade'&&toss>.4)gear.visible=false;
       gear.updateMatrix();
       if(id||arm){
@@ -225,12 +237,12 @@ export class InteractionPose {
         right.set(...grips.right.at).applyMatrix4(gear.matrix);
         if(grips.left)left.set(...grips.left.at).applyMatrix4(gear.matrix);
         else left.set(-.194,.15,-.24);
-        fit(s,gear,hands,!!grips.left);
+        fit(gear,hands,!!grips.left,shoulders,reach);
       } else {
         right.set(0,-.03,.02).applyMatrix4(gear.matrix);
         const support=s.cls==='medic'||s.cls==='scout'?-.207:-.275;
-        left.set(-.018,-.012,support).applyMatrix4(gear.matrix);
-        fit(s,gear,hands,true);
+        left.set(-.018,-.012,support+.084*I.prone).applyMatrix4(gear.matrix);
+        fit(gear,hands,true,shoulders,reach);
       }
     }
     this.layers.solve(hands);

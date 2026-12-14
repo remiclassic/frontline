@@ -12,7 +12,7 @@ const gaitFields = ['vx','vy','vz','speed','forward','lateral','turnRate','accel
 const motions:Motion[] = ['idle','turn','walk','jog','run','sprint','crouch','crawl','stairs','takeoff','air','fall','land','swim','ladder','vault','seated','down','recover','dodge','slide'];
 const items=Object.values(WEAPONS);
 const itemIds=new Map(items.map((item,i)=>[item.id,i]));
-const action=24+gaitFields.length, foot=action+13, wheel=16;
+const action=24+gaitFields.length, foot=action+16, wheel=16;
 // Mounts vary by vehicle but the fleet layout is fixed for a match. Pack only
 // the actual yaw/pitch pairs after the fixed-size chassis records.
 function fleetSize(m: Match) {
@@ -99,7 +99,8 @@ function snapshot(m:Match,hour:number,weather:Weather,last?:Sample):Sample {
     people[at+23]=s.reviver?m.soldiers.indexOf(s.reviver):-1;
     for(let k=0;k<gaitFields.length;k++)people[at+24+k]=s.gait[gaitFields[k]];
     people.set([s.gait.landingTime,s.gait.relaunchTime,s.gait.airLead,s.impactAt,s.impactX,s.impactZ,+s.blast,
-      s.aimWeight,s.throwAt,s.inspectAt,itemIds.get(s.slot.def.id)??0,s.slot.ammo,s.cur],at+action);
+      s.aimWeight,s.throwAt,s.inspectAt,itemIds.get(s.slot.def.id)??0,s.slot.ammo,s.cur,
+      s.wallBrace,s.wallSide,s.proneReach],at+action);
   });
   m.vehicles.forEach((v,i)=>fleet.set([v.pos.x,v.pos.y,v.pos.z,v.yaw,v.pitch,v.roll,v.speed,v.steer,v.wheelSpin,
     v.rotor,v.turretYaw,v.turretPitch,+v.alive,+v.afloat,v.cargo,v.hp],i*wheel));
@@ -243,7 +244,7 @@ export class BattleFilm {
       const mix=x[i+13]===y[i+13] && x[i+16]===y[i+16]?k:0;
       interpolate(s,x,y,i,mix);
       s.walkPhase=x[i+5]+(y[i+5]-x[i+5])*mix;
-      s.speed=x[i+6];s.lean=x[i+7];s.reloadT=x[i+8];s.lastShotT=x[i+9];s.lastHurtT=x[i+10];
+      s.speed=x[i+6];s.lean=x[i+7]+(y[i+7]-x[i+7])*mix;s.reloadT=x[i+8];s.lastShotT=x[i+9];s.lastHurtT=x[i+10];
       s.knockdownT=x[i+11];s.deadT=x[i+12];s.spawnCount=x[i+13];s.state=states[x[i+14]];s.cls=CLASS_IDS[x[i+15]];
       s.vehicle=pose.fleet[x[i+16]]??null;s.seat=x[i+17];
       if(s.vehicle&&s.seat>=0)s.vehicle.seats[s.seat]=s;
@@ -270,6 +271,9 @@ export class BattleFilm {
       s.aimWeight=x[at+7]+(y[at+7]-x[at+7])*mix;
       s.throwAt=x[at+8];s.inspectAt=x[at+9];
       s.cur=x[at+12];
+      s.wallBrace=x[at+13]+(y[at+13]-x[at+13])*mix;
+      s.wallSide=x[at+14]+(y[at+14]-x[at+14])*mix;
+      s.proneReach=x[at+15]+(y[at+15]-x[at+15])*mix;
       const slot=s.slots[s.cur]??={...s.slots[0]};
       slot.def=items[x[at+10]];slot.ammo=x[at+11];
       if(s.reloadT>0)s.reloadT=Math.max(0,s.reloadT-elapsed);

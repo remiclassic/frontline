@@ -333,13 +333,26 @@ export class Effects {
     let mx = e.ox, my = e.oy, mz = e.oz;
     const isPlayerFoot = s.isPlayer && !s.vehicle;
     if (isPlayerFoot && this.playerMuzzle?.(this.v)) {
+      // If the model overlaps close cover, keep the flash on the near
+      // side of the actual hit. Never change the simulation's shot ray.
+      if (s.showBody) {
+        const reach=Math.hypot(this.v.x-e.ox,this.v.y-e.oy,this.v.z-e.oz);
+        const hit=Math.hypot(e.ex-e.ox,e.ey-e.oy,e.ez-e.oz);
+        if (reach > hit && hit > .001) {
+          this.v.set(e.ex-e.ox,e.ey-e.oy,e.ez-e.oz).multiplyScalar(Math.max(0,1-.06/hit));
+          this.v.x+=e.ox; this.v.y+=e.oy; this.v.z+=e.oz;
+        }
+      }
       mx = this.v.x; my = this.v.y; mz = this.v.z;
       const rx = Math.cos(s.yaw), rz = -Math.sin(s.yaw);
       if (magic) this.spawn(mx, my, mz, 0, .28, 0, .14, .12, .025, 0xfff8cd, item.color, 0, 0, 2);
       else this.spawn(mx + Math.sin(s.yaw) * 0.45 + rx * 0.06, my - 0.02, mz + Math.cos(s.yaw) * 0.45 + rz * 0.06, rx * (2 + Math.random()), 1.6 + Math.random(), rz * (2 + Math.random()), 0.7, 0.035, 0.03, 0xd9b45a, 0xa8853a, 12, 0.4);
     } else if (!isPlayerFoot && !e.cannon && !e.mounted) {
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
-      mx = s.pos.x + fx * 0.95 + Math.cos(s.yaw) * 0.1; my = s.pos.y + s.eye - 0.22 + Math.sin(s.pitch) * 0.9; mz = s.pos.z + fz * 0.95 - Math.sin(s.yaw) * 0.1;
+      const forward = (s.prone ? s.proneReach : 0) + Math.cos(s.pitch)*.95;
+      mx = s.pos.x + fx*forward + Math.cos(s.yaw)*.1;
+      my = s.pos.y + s.eye - (s.prone?.025:.22) + Math.sin(s.pitch)*.9;
+      mz = s.pos.z + fz*forward - Math.sin(s.yaw)*.1;
     }
     if (!e.missile) this.tracer(mx, my, mz, e.ex, e.ey, e.ez, e.cannon ? 0.15 : magic ? .074 : e.mounted ? .06 : .039,magic?item.color:starlight);
     if (e.ends) for (const p of e.ends) this.tracer(mx, my, mz, p.x, p.y, p.z, .017);

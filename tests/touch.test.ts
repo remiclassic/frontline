@@ -13,6 +13,11 @@ describe('touch controls', () => {
     expect(touchDrill('view', 'Change camera')).toBe('Tap View to switch to third person');
     expect(touchDrill('drive', 'Drive 100 metres')).toBe('Drive 100 metres');
   });
+  it('teaches crawling and both lean controls on the main pad', () => {
+    expect(touchDrill('prone', '')).toMatch(/^Tap Prone.*stick.*crawl/);
+    expect(touchDrill('lean', '')).toMatch(/hold Lean L or Lean R/);
+    expect(touchDrill('ads', '')).toBe('Tap Aim');
+  });
   it('prompts and tips name the on-screen buttons instead of keys', () => {
     expect(touchWords('[E] Enter Warden Armoured Vehicle · driver')).toBe('[USE] Enter Warden Armoured Vehicle · driver');
     expect(touchWords('Hold [F] Revive Tanaka · [J] drag')).toBe('Hold [REVIVE · FIX] Revive Tanaka · [DRAG] drag');

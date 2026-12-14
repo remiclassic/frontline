@@ -23,11 +23,14 @@ To reproduce the comparison, run `node tools/warcamp-walk.mjs before path/to/sta
 
 ## Try the movement
 
+[Watch the combat stances in a Valley test match](animation/combat-stances.mp4). The clip shows crawling fire from the side and in first person, then a standing wall brace, upward aim and a crouched peek. In a battle, press **H** to toggle prone and use **WASD** to crawl. Stand or crouch near a wall and hold **Z** or **X** to lean and brace. Aim, fire and reload normally in either stance.
+
 Run `npm run dev` and use the server address Vite prints. These links assume port 5173.
 
 * [Motion lab](http://localhost:5173/motion.html) opens on a sprint stop. Orbit by dragging, zoom with the wheel, pause with Space and advance one simulation step with Right Arrow. Switch on **Skeleton**. Turn on **Reduced detail** to check the cheaper pose. A URL saves the selected scenario, rate and playback speed.
 * [Walk and reload](http://localhost:5173/motion.html?travel=walk&action=reload&speed=0.25) shows the feet continuing under an upper-body action. Compare a different performer without changing the movement style, or use **Character default** for each species' own motion. Some actions hold the root in place or select compatible equipment.
-* [First-person studio](http://localhost:5173/viewmodel.html?clip=reload-moving) has 30 clips, a scrubber, orbit view, hand contacts, joint and finger checks, and a reduced-motion toggle. The lab's **First person** link picks the nearest supported clip.
+* [Crawl and fire](http://localhost:5173/motion.html?travel=crawl&action=fire), [brace against a wall](http://localhost:5173/motion.html?travel=idle&action=wall+aim) and [aim high from prone](http://localhost:5173/motion.html?travel=prone&action=aim+high) show the contact points and grip changes. Try **Step** to follow a single shot.
+* [First-person studio](http://localhost:5173/viewmodel.html?clip=reload-moving) has a scrubber, orbit view, hand contacts, joint and finger checks, and a reduced-motion toggle. Use the lab’s **First person** link or open [crawling fire](http://localhost:5173/viewmodel.html?clip=crawl-fire) and [wall lean](http://localhost:5173/viewmodel.html?clip=wall-aim) directly.
 * [Live Valley match](http://localhost:5173/review.html?scene=play&map=valley&third&rig&size=6&nowarm&clean) overlays pose measurements on the player. Append `&webgl` to force WebGL 2. Remove `&rig` for normal playback. The normal [game](http://localhost:5173/play.html) does not collect these measurements.
 
 ![Hawthorn walking with skeleton, hand targets, foot support and motion measurements](animation/motion/lab.png)

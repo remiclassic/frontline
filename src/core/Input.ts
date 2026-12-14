@@ -49,6 +49,7 @@ export class Input {
   private padBtn = [false, false];
   private stickFlicked = false;
   private padView = false;
+  private padLean = [false, false];
   private tap?: { x: number; y: number; pad: boolean; at: number };
   /** Keep the direction even when the player lets go before the next frame. */
   dodgeDir?: { x: number; y: number };
@@ -237,15 +238,27 @@ export class Input {
         this.movementTap(Math.abs(lx) > .35 ? Math.sign(lx) : 0, Math.abs(ly) > .35 ? -Math.sign(ly) : 0, true);
       }
       if (this.active || this.exploring) { this.mouseDX += rx * Math.abs(rx) * 1500 * this.padSens * dt; this.mouseDY += ry * Math.abs(ry) * 1100 * this.padSens * dt; }
+      fire = (gp.buttons[7]?.value ?? 0) > 0.3; aim = (gp.buttons[6]?.value ?? 0) > 0.3;
+      // Choose the D-pad action on press, so releasing aim first cannot
+      // switch equipment. Do not repurpose the camp or crew shortcuts.
+      for (let side = 0; side < 2; side++) {
+        const button = 14 + side;
+        if (!gp.buttons[button]?.pressed) this.padLean[side] = false;
+        else if (!this.padHeld.has(PAD[button]) && !this.padHeld.has(VEHICLE_PAD[button]) &&
+          !inVehicle && !this.exploring && this.active && aim) this.padLean[side] = true;
+      }
       gp.buttons.forEach((b, i) => {
         if (!b.pressed || !PAD[i]) return;
+        if (this.padLean[i-14]) {
+          if (!inVehicle && !this.exploring) held.add(i===14?'KeyZ':'KeyX');
+          return;
+        }
         // Retain the action until release. Holding descend while exiting must
         // never turn into a fresh grenade press.
         const vehicleKey = VEHICLE_PAD[i];
         const useVehicleKey = vehicleKey && (this.padHeld.has(vehicleKey) || (inVehicle && !this.padHeld.has(PAD[i])));
         held.add(useVehicleKey ? vehicleKey : PAD[i]);
       });
-      fire = (gp.buttons[7]?.value ?? 0) > 0.3; aim = (gp.buttons[6]?.value ?? 0) > 0.3;
       // Keep Y latched to Call until released, including the first frame
       // in the cockpit, where Y would otherwise eject the pilot immediately.
       if(held.has('KeyE') && (this.padHeld.has('Enter') || canCallMech && aim && !this.padHeld.has('KeyE'))){
@@ -254,7 +267,7 @@ export class Input {
       if (gp.buttons[9]?.pressed && !this.padHeld.has('Escape')) this.onKey('Escape');
       if (gp.buttons[9]?.pressed) held.add('Escape');
       if (held.size || fire || aim || rx || ry) this.padActive = true;
-    }
+    } else this.padLean.fill(false);
     // Click the right stick while holding the left one to change view.
     // Latch until release so lifting the left stick first won't toggle prone.
     if (!held.has('KeyH')) this.padView = false;

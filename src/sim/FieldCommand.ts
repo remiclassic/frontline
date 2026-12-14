@@ -98,7 +98,8 @@ export class FieldCommand {
       if (q.dragging) m.dropCasualty(q);
       for (const patient of m.teams[q.team]) if (patient.reviver === q) patient.reviver = null;
       m.tasks.release(q, m.time, 'cancel', 'control changed');
-      q.burstLeft = q.lean = 0;
+      q.burstLeft = 0;
+      q.clearLean();
       q.showBody = q.sprinting = false;
     }
     if (s.vehicle?.driver === s) {

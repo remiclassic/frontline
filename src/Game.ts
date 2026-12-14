@@ -1003,7 +1003,9 @@ export class Game {
     this.gr.viewmodel = this.vm;
     this.vm.bind(m);
     this.effects.bind(m);
-    this.effects.playerMuzzle = (o) => (this.vm ? this.vm.muzzleWorld(o) : false);
+    this.effects.playerMuzzle = (o) => m.player.showBody
+      ? this.views?.actor(m.player)?.rig?.muzzleWorld(o) ?? false
+      : this.vm?.muzzleWorld(o) ?? false;
     this.ui.bindMatch(m);
     if(!m.colossus&&!m.hunt&&!m.frontier&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
     this.bindAudio(m);

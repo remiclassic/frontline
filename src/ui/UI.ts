@@ -922,14 +922,18 @@ export class UI {
       const K = (id: string) => keyName(d.binds[id] ?? id);
       const keys: [string, string][] = g.touch ? [
         ['Move', 'Drag left stick'], ['Sprint', 'Push all the way'], ['Look', 'Swipe right side'], ['First / third person', 'Tap View'],
+        ['Crouch', 'Tap Crouch'], ['Prone · crawl', 'Tap Prone'], ['Lean left / right', 'Hold Lean L / R'],
+        ['Aim down sights', 'Tap Aim'], ['Fire while looking', 'Drag Fire'], ['Reload', 'Tap Reload'],
         ['Jump · vault', 'Tap Jump'], ['Double jump', 'Tap Jump in midair'], ['Dodge', 'Tap Dodge'],
         ['Change crew position', 'Tap the next role'], ['Vehicle gun / missile', 'Drag Fire'],
         ['Squad orders', 'Hold Orders and slide'], ['Map', 'Tap mini-map'], ['More actions', 'Tap •••'],
         ['Forward camp', 'Build → Place'], ['Defenses', 'Build → tap a structure'], ['Interact', 'Tap prompt button'], ['Field pack', '••• → Pack'], ['Pause', 'Tap Ⅱ'],
-      ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', K('Backspace')], ['First / third person', K('KeyV')], ['Swap shoulder', K('BracketRight')], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
+      ] : [['Move', `${K('KeyW')} ${K('KeyA')} ${K('KeyS')} ${K('KeyD')}`], ['Field pack', K('Backspace')], ['First / third person', K('KeyV')], ['Swap shoulder', K('BracketRight')], ['Look', 'Mouse'], ['Fire', 'Left mouse'], ['Aim down sights', 'Right mouse'], ['Reload', K('KeyR')], ['Sprint', K('ShiftLeft')], ['Crouch', `${K('KeyC')} / ${K('ControlLeft')}`], ['Prone · crawl', K('KeyH')], ['Lean left / right', `Hold ${K('KeyZ')} / ${K('KeyX')}`], ['Jump · vault', K('Space')],
         ['Double jump', K('Space')+' in midair'], ['Dodge', K('Backslash')],
         ['Use · doors · vehicles', K('KeyE')], ['Switch seat', K('KeyX')], ['Horn · lights', K('KeyH')+' · '+K('KeyI')], ['Revive · heal · repair', 'Hold ' + K('KeyF')], ['Frag grenade', K('KeyG')], ['Smoke grenade', K('KeyT')], ['Place rally point', K('Period')], ['Forward camp / defenses', K('KeyB')], ['Select structure', 'Number or wheel'], ['Rotate / place', K('KeyR') + ' · Left mouse'], ['Unload in build menu', K('KeyF')], ['Dismantle on foot', 'Hold ' + K('KeyU')], ['Squad commands', 'Hold ' + K('KeyQ')], ['Tactical map', K('KeyM')], ['Scoreboard', K('Tab')], ['Equipment', '1 – 5'], ['AI debug overlay', 'F3'], ['Pause', 'Esc']];
       const guide=[
+        ['Crawling', (g.touch ? 'Tap Prone' : 'Press ' + K('KeyH')) + ' to lie down. Move to crawl while aiming and firing. Repeat to stand. On a controller, click R3.'],
+        ['Wall brace', 'Stand or crouch beside a wall and hold ' + (g.touch ? 'Lean L or Lean R above the stick. Drag Fire to aim and shoot.' : K('KeyZ') + ' or ' + K('KeyX') + '. Look up to aim high and fire as usual.') + ' On a controller, hold LT and D-pad left or right. Release to straighten up.'],
         ['Double jump','Press Jump once more in midair to gain height. The extra jump returns when you land.'],
         ['Dodging',g.touch?'Hold the stick in a direction and tap Dodge. Release the stick before tapping to hop back.':'Double-tap a movement key or flick the left stick twice in the same direction. Press the Dodge key while standing still to hop back.'],
         ...CLASS_IDS.map(cls=>{
@@ -1740,7 +1744,8 @@ export class UI {
     $('stb').style.width = Math.round(p.stamina * 100) + '%';
     setClass($('vitals'), (p.hp < 35 ? 'low' : '') + (p.winded ? ' winded' : '') + (p.bleed ? ' bleeding' : ''));
     setHTML($('medline'), (p.bleed ? `<b class="bl">◈ BLEEDING</b>` : p.injured ? `<b class="bl">HURT</b>` : '') + `<span>✚ ${p.bandages} bandage${p.bandages === 1 ? '' : 's'}</span>` + (p.cls === 'medic' ? `<span class="${p.medSupply < 20 ? 'lowkit' : ''}">Kit ${Math.round(p.medSupply)}%</span>` : ''));
-    setText($('clsName'), CLASSES[p.cls].icon + ' ' + CLASSES[p.cls].name + (p.crouch ? ' · crouched' : ''));
+    const stance = p.vehicle || p.state !== 'alive' ? '' : p.prone ? 'prone' : p.wallBrace > .5 ? 'braced' : p.crouch ? 'crouched' : '';
+    setText($('clsName'), CLASSES[p.cls].icon + ' ' + CLASSES[p.cls].name + (stance ? ' · ' + stance : ''));
     // weapon
     const inVeh = !!p.vehicle;
     $('weapon').classList.toggle('hidden', inVeh || p.state !== 'alive');

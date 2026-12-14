@@ -2,6 +2,7 @@ import { FOB_COST } from '../config';
 import { seatTransform } from '../render/SeatMotion';
 import { FieldConstruction } from './FieldConstruction';
 import { CameraSweep, lensRadius } from './CameraSweep';
+import { CombatStance } from './CombatStance';
 import { mechEye } from '../sim/MechBay';
 import { MECH_FRAMES } from '../core/Mechs';
 import { CAMP } from '../sim/BuildSites';
@@ -82,6 +83,7 @@ export class PlayerController {
   private shoulderOffset=1;
   private boom=0;
   private readonly sweep=new CameraSweep();
+  private readonly stance=new CombatStance();
   private closeQuarters=false;
   private interactionView=0;
   private vehicleBoom=-1;
@@ -227,7 +229,8 @@ export class PlayerController {
     this.dismantling = null;
     this.treatProg=this.dismT=0;
     s.prone=s.crouch=s.sprinting=s.climbing=s.swimming=s.airborne=s.vaulting=false;
-    s.lean=0;
+    this.stance.reset();
+    s.clearLean();
   }
 
   private eyePosition=new THREE.Vector3();
@@ -327,6 +330,9 @@ export class PlayerController {
       else this.giveUp = Math.max(0, this.giveUp - dt * 2);
     }
     if (!onFoot) {
+      this.lean = 0;
+      this.stance.reset();
+      s.clearLean();
       this.build.close();
       this.actions.cancel(s.gait);
       s.gait.requestedX = s.gait.requestedZ = 0;
@@ -380,6 +386,9 @@ export class PlayerController {
         this.onGround=true;
         s.climbing=rider.surface==='ladder';
         s.airborne=s.vaulting=s.sprinting=s.crouch=s.prone=false;
+        this.lean=0;
+        this.stance.reset();
+        s.clearLean();
         s.speed=s.gait.requestedX=s.gait.requestedZ=0;
         s.yaw=s.climbing?dampAngle(s.yaw,rider.unit.yaw-Math.PI/2,14,dt):this.yaw;
         s.pitch=this.pitch;
@@ -401,8 +410,12 @@ export class PlayerController {
     const ctrl = inp.active && (inp.down('ControlLeft') || inp.down('ControlRight'));
     const st = this.settings.data;
     if (st.toggleSprint) { if (inp.active && inp.hit('ShiftLeft')) this.sprintOn = !this.sprintOn; if (f <= 0.5) this.sprintOn = false; }
-    if (s.winded) this.sprintOn = false;
-    let wantSprint = inp.active && (st.toggleSprint ? this.sprintOn : inp.down('ShiftLeft')) && f > 0.5 && this.onGround && !s.swimming && !s.winded && !s.dragging && this.treatProg <= 0;
+    // A full touch-stick deflection requests sprint automatically. Only
+    // an explicit new sprint press should stand a crawling player up.
+    const keepLow = this.proneToggle && (inp.touchMode || !inp.hit('ShiftLeft') || inp.hit('KeyH'));
+    if (s.winded || keepLow) this.sprintOn = false;
+    const leanKey = on ? Number(inp.down('KeyX')) - Number(inp.down('KeyZ')) : 0;
+    let wantSprint = inp.active && !keepLow && !leanKey && (st.toggleSprint ? this.sprintOn : inp.down('ShiftLeft')) && f > 0.5 && this.onGround && !s.swimming && !s.winded && !s.dragging && this.treatProg <= 0;
     if (wantSprint) { this.crouchToggle = false; this.proneToggle = false; }
     const previousHeight = s.bodyHeight;
     s.prone = this.proneToggle && this.onGround && !s.dragging;
@@ -440,11 +453,10 @@ export class PlayerController {
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
     this.scoped = this.ads > 0.82 && (def.kind==='optic' || def.zoom >= 3) && s.state === 'alive';
     const wet = s.pos.y < -0.45;
-    // Resolve the lean against the new position after integrating the step.
-    const wantLean = on && !dodging && !s.swimming && !s.sprinting && !s.prone ? (inp.down('KeyX') ? 1 : 0) - (inp.down('KeyZ') ? 1 : 0) : 0;
-    this.lean = damp(this.lean, wantLean, 11, dt);
-    s.lean = this.lean;
-    const speed = (s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1) * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
+    const wantLean = mobile && this.onGround && !dodging && !s.prone && !this.build.open ? leanKey : 0;
+    const paceLimit = s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1;
+    const speed = (wantLean ? Math.min(paceLimit,lerp(3,1.85,s.wallBrace)) : paceLimit)
+      * m.pace.speed * s.classSpeed * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     const pace = this.actions.pace(speed,r,f) * (s.swimming && hero === 'otter' ? 1.4 : 1);
     planFootMotion(m, s, this, (fx*f+rx*r)*pace, (fz*f+rz*r)*pace, dt, hero === 'squirrel');
@@ -481,12 +493,6 @@ export class PlayerController {
     clipFootMotion(this, s.pos.x-oldX, s.pos.z-oldZ);
     if (s.swimming || (dodging && !this.onGround)) this.actions.cancel(s.gait);
     const y = s.pos.y;
-    if (Math.abs(this.lean) > 1e-4) {
-      const side = Math.sign(this.lean);
-      const free = this.sweep.distance(m, s.pos.x, y + this.eyeH, s.pos.z,
-        Math.cos(this.yaw) * side, 0, -Math.sin(this.yaw) * side, .5, Math.max(.3,lensRadius(this.camera)));
-      s.lean = this.lean = side * Math.min(Math.abs(this.lean), 2*free);
-    } else s.lean = this.lean = 0;
     // Drive gait and footsteps from resolved distance. A wall should stop both.
     const hs=Math.hypot(s.pos.x-oldX,s.pos.z-oldZ)/Math.max(dt,0.0001);
     s.speed=hs;
@@ -497,6 +503,9 @@ export class PlayerController {
       this.stepOffset=damp(this.stepOffset,0,16,dt);
     }
     s.yaw = this.yaw;
+    const supported = this.onGround && !s.swimming && !s.prone;
+    this.lean = supported ? damp(this.lean,wantLean,11,dt) : 0;
+    this.stance.brace(m,s,supported && !!wantLean,dt);
     s.gait.step(s,dt,s.pos.x-oldX,s.pos.z-oldZ,s.pos.y-oldY);
     this.bob=s.walkPhase;
     if (s.gait.contact >= 0 || (catchStep && hs > .5 && s.gait.mode === 'dodge'))
@@ -601,6 +610,8 @@ export class PlayerController {
     }
     s.airborne=s.vaulting=false;this.vaultT=0;s.vaultPoint=undefined;
     this.ads=this.lean=s.lean=this.freeYaw=this.freePitch=0;
+    this.stance.reset();
+    s.clearLean();
     this.aimOn=this.sprintOn=this.scoped=this.freeLook=this.crouchToggle=this.proneToggle=false;
     this.build.close();
     s.climbing = true; s.prone = false; s.crouch = false; s.sprinting = false;
@@ -654,7 +665,9 @@ export class PlayerController {
     const tired = clamp((0.4 - s.stamina) / 0.4, 0, 1);
     const unsteady = (1 + tired * 0.4 * s.handling.sway) * (1 + s.suppress * SUPPRESS.spread * s.handling.sway);
     let toolHint = '';
-    this.spread = d.kind === 'gun' ? lerp(d.hip, d.ads, this.ads) * (hs > 1 ? 1.5 : 1) * (s.prone ? 0.55 : s.crouch ? 0.75 : 1) * (s.climbing ? 2.5 : 1) * (1 + Math.abs(this.lean) * 0.15) * (this.onGround ? 1 : 2.4) * unsteady + this.bloom : 0.012;
+    const brace = s.wallBrace * (1-smoothstep(.25,2,hs));
+    const stance = s.prone ? .55 : (s.crouch ? .75 : 1) * lerp(1 + Math.abs(this.lean)*.15, .8, brace);
+    this.spread = d.kind === 'gun' ? lerp(d.hip, d.ads, this.ads) * (hs > 1 ? 1.5 : 1) * stance * (s.climbing ? 2.5 : 1) * (this.onGround ? 1 : 2.4) * unsteady + this.bloom : 0.012;
     if (arsenalItem(d.id)?.family === 'melee') {
       this.spread = 0;
       if ((lmb || click) && ready) {
@@ -688,7 +701,7 @@ export class PlayerController {
           const dir = this.fwd.set(rr * Math.cos(a), rr * Math.sin(a), -1).normalize().applyQuaternion(this.camera.quaternion);
           const c = this.camera.position;
           m.fireGun(s, c.x, c.y, c.z, dir.x, dir.y, dir.z);
-          const k = 1 - 0.4 * this.ads;
+          const k = (1 - 0.4 * this.ads) * (s.prone ? .78 : 1 - .2*brace);
           this.recoilP += d.recoil * 0.0115 * k;
           this.pitch = clamp(this.pitch + d.recoil * 0.0035 * k, -1.5, 1.5);
           this.recoilY += (Math.random() - 0.5) * d.recoil * 0.009 * k;
@@ -1319,8 +1332,8 @@ export class PlayerController {
       this.compression=damp(this.compression,grounded?Math.min(.16,this.landDip):0,28,dt);
       const dip=intensity*(this.compression*(settings.landingMotion??1) + .094*evade);
       this.bank=damp(this.bank,grounded?clamp(-s.gait.accelSide*.00074+s.gait.turnRate*.0014,-.018,.018):0,11,dt);
-      const lo = this.lean * 0.5;
-      cam.position.set(s.pos.x + Math.cos(this.yaw) * lo, s.pos.y + this.eyeH + this.stepOffset - dip - Math.abs(this.lean) * 0.07 - Math.cos(this.bob * 2) * bobAmp, s.pos.z - Math.sin(this.yaw) * lo);
+      const y = s.pos.y + this.eyeH + this.stepOffset - dip - Math.cos(this.bob * 2) * bobAmp;
+      this.lean = this.stance.placeEye(m,s,cam,this.sweep,y,this.lean,dt);
       const roll = down || fall ? (sway ? damp(cam.rotation.z, sway*(down?.5:.36*fall),down?5:12,dt) : 0)
         : Math.sin(this.bob)*bobAmp*.19+sway*(this.bank*(1-this.ads)-this.lean*.15-.023*evade*s.gait.dodgeSide);
       cam.rotation.set(this.pitch + this.recoilP + jx, this.yaw + this.recoilY + jy, roll);
@@ -1340,9 +1353,18 @@ export class PlayerController {
       this.interactionView=damp(this.interactionView,working?1:0,12,dt);
       const activity=follow*this.interactionView*(1-this.ads);
       const dist=lerp(clamp(Number(settings.chaseDistance)||3.1,2,5)+.32*follow*this.sprintView,1.72,this.ads)+.38*activity;
-      this.shoulderOffset=follow?damp(this.shoulderOffset,this.shoulder,7/follow,dt):this.shoulder;
-      const side=this.shoulderOffset*(lerp(.65,.54,this.ads)-.32*activity);
+      // Look out over the exposed shoulder while peeking. A blocked lean
+      // against a side wall instead keeps the camera on the open side.
+      const peek = Math.abs(s.wallSide) > .55 ? -Math.sign(s.wallSide) : Math.sign(s.lean) || this.shoulder;
+      const shoulder = lerp(this.shoulder,peek,s.wallBrace);
+      this.shoulderOffset=follow && this.boom>0 ? damp(this.shoulderOffset,shoulder,7/follow,dt) : shoulder;
       const yaw=this.yaw+this.freeYaw,pitch=clamp(this.pitch+this.freePitch,-1.5,1.5);
+      // A vertical orbit would end underneath the pack. Keep the lens
+      // above the boots and farther outboard as the sight turns skyward.
+      // At ground level the usual sweep can still pull in to eye view.
+      const low=1-smoothstep(.34,1.08,this.eyeH);
+      const high=smoothstep(.32,1.26,pitch)*(1-low);
+      const side=this.shoulderOffset*(lerp(.65,.54,this.ads)-.32*activity+.18*high+.12*low);
       // Restrict the lag to a short translation, before sweeping the boom.
       // The camera always pulls inward immediately if an obstacle appears.
       const trail=this.trail;
@@ -1351,9 +1373,13 @@ export class PlayerController {
         trail.z=damp(trail.z,-s.gait.vz*.047*follow,10/follow,dt);
         trail.clampLength(0,.32);
       }else trail.setScalar(0);
-      const x=dist*Math.sin(yaw)*Math.cos(pitch)+side*Math.cos(yaw)+trail.x;
-      const z=dist*Math.cos(yaw)*Math.cos(pitch)-side*Math.sin(yaw)+trail.z;
-      const y=lerp(.53,.21,this.ads)+.16*activity-dist*Math.sin(pitch), len=Math.hypot(x,y,z), p=cam.position;
+      const orbit=lerp(dist,lerp(1.65,1.3,this.ads),high);
+      const back=orbit*Math.cos(pitch)+high*lerp(.34,.28,this.ads);
+      const x=back*Math.sin(yaw)+side*Math.cos(yaw)+trail.x;
+      const z=back*Math.cos(yaw)-side*Math.sin(yaw)+trail.z;
+      const lift=lerp(.53,.21,this.ads)+.16*activity+.1*low-dist*Math.sin(pitch);
+      const y=lerp(lift,Math.max(lift,-this.eyeH*.65),high);
+      const len=Math.hypot(x,y,z), p=cam.position;
       const free=this.safeBoom(p.x,p.y,p.z,x,y,z);
       // The return needs a little extra space. Tiny movements at a door
       // edge should not alternate the body and foreground every frame.

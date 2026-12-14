@@ -336,7 +336,7 @@ export class ViewModel {
         }
       }
       palm.update(dt,task,this.destination,pitch,open,weight);
-      arm.solve(this.mount,socket,offset,palm.open,palm.weight,this.destination,palm.pitch);
+      arm.solve(this.mount,socket,offset,palm.open,palm.weight,this.destination,palm.pitch,motion.support);
     }
   }
 

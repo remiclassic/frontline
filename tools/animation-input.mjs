@@ -16,7 +16,7 @@ try {
   for(const touch of [true,false]){
     const page=await browser.newPage({viewport:touch?{width:844,height:390}:{width:960,height:540},
       hasTouch:touch,isMobile:touch});
-    page.setDefaultTimeout(90000);
+    page.setDefaultTimeout(180000);
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack);});
     page.on('console',m=>{
@@ -35,6 +35,9 @@ try {
       const g=window.review.game, m=g.match;
       m.player.pos.set(-115,m.terrain.heightAt(-115,-75),-75);
       g.pc.yaw=g.pc.pitch=0;
+      m.ev.on('shot',e=>{
+        if(e.s===m.player)window.review.lastShot={height:e.oy-e.s.pos.y,rise:e.ey-e.oy};
+      });
     });
     const sample=n=>page.evaluate(count=>{
       const g=window.review.game,p=g.match.player,pc=g.pc;
@@ -44,6 +47,7 @@ try {
       }
       return {backend:g.gr.backend,mode:p.gait.mode,speed:p.gait.speed,lateral:p.gait.lateral,third:p.showBody,yaw:pc.yaw,
         first:g.vm.root.visible,ground:pc.onGround,crouch:p.crouch,ads:pc.ads,
+        prone:p.prone,lean:p.lean,brace:p.wallBrace,pitch:p.pitch,ammo:p.slot.ammo,shot:window.review.lastShot,
         slot:p.slot.def.id,held:g.vm.cur,aligned:g.vm.aimDotVisible,grip:g.vm.motion.magHand};
     },n);
     const tap=id=>page.locator('#touch [data-tb="'+id+'"]').tap();
@@ -82,6 +86,66 @@ try {
     else await page.mouse.down({button:'right'});
     const aim=await strafe(1,10);
     assert.ok(aim.ads>.9&&aim.aligned&&aim.lateral>.95);
+    // Keep the sights up. Use the actual touch targets so the second finger
+    // has to reach Fire while the first controls movement or holds a lean.
+    const buttonPoint=async(name,id)=>{
+      const box=await page.locator('#touch [data-tb="'+name+'"]').boundingBox();
+      assert.ok(box,'Missing touch control: '+name);
+      return {id,x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
+    };
+    const fire=touch?await buttonPoint('fire',2):null;
+    const low=await press('prone','KeyH',10);
+    assert.ok(low.prone&&low.ads>.9,JSON.stringify(low));
+    const forward={...stick,y:stick.y-90};
+    if(touch){
+      assert.equal(await page.locator('#touch .t-prone').getAttribute('aria-pressed'),'true');
+      await send('touchStart',stick);
+      await send('touchMove',forward);
+    }else await page.keyboard.down('KeyW');
+    await sample(6);
+    if(touch)await send('touchStart',forward,fire);
+    else await page.mouse.down();
+    const crawl=await sample(6);
+    if(touch)await send('touchEnd');
+    else {await page.mouse.up();await page.keyboard.up('KeyW');}
+    assert.ok(crawl.prone&&crawl.mode==='crawl'&&crawl.speed>.5&&crawl.ads>.9,JSON.stringify(crawl));
+    assert.ok(crawl.ammo<low.ammo&&crawl.shot?.height<.6,JSON.stringify(crawl));
+    assert.equal((await press('prone','KeyH',10)).prone,false);
+
+    // Put a wall against the supporting shoulder. Test each side with an
+    // upward drag, including the direction of the shot and release of contact.
+    for(const side of [-1,1]){
+      if(!touch){await page.mouse.move(480,510);await sample(1);}
+      const wall=await page.evaluateHandle(dir=>{
+        const g=window.review.game,m=g.match,p=m.player.pos;
+        g.pc.yaw=g.pc.pitch=0;
+        return m.col.addBox(p.x-dir*.55,p.z,.05,2,0,p.y-1,p.y+4);
+      },side);
+      const key=side<0?'KeyZ':'KeyX';
+      const lean=touch?await buttonPoint(side<0?'lean-left':'lean-right',1):null;
+      if(touch)await send('touchStart',lean);
+      else await page.keyboard.down(key);
+      const ready=await sample(9);
+      assert.ok(ready.lean*side>.9&&ready.brace>.9,JSON.stringify(ready));
+      if(touch){
+        assert.ok(await page.locator('#touch.braced').isVisible());
+        await send('touchStart',lean,fire);
+        await send('touchMove',lean,{...fire,y:32});
+      }else{
+        await page.mouse.move(480,18);
+        await page.mouse.down();
+      }
+      const high=await sample(6);
+      assert.ok(high.lean*side>.9&&high.brace>.9&&high.pitch>.5,JSON.stringify(high));
+      assert.ok(high.ammo<ready.ammo&&high.shot?.rise>0,JSON.stringify(high));
+      if(touch)await send('touchEnd');
+      else {await page.mouse.up();await page.keyboard.up(key);}
+      const free=await sample(10);
+      assert.ok(Math.abs(free.lean)<.05&&free.brace<.05,JSON.stringify(free));
+      await page.evaluate(w=>window.review.game.match.col.remove(w),wall);
+      await wall.dispose();
+    }
+    await page.evaluate(()=>{const pc=window.review.game.pc;pc.pitch=pc.yaw=0;});
     if(touch)await tap('aim');
     else await page.mouse.up({button:'right'});
     const rest=await sample(9);
@@ -118,6 +182,7 @@ try {
     assert.notEqual(switched.held,start.slot);
     assert.equal(switched.slot,switched.held);
     console.log({touch,backend:start.backend,flight:flight.mode,aligned:aim.aligned,
+      crawlSpeed:crawl.speed,crawlFireHeight:crawl.shot.height,
       aimStrafe:aim.lateral,reloadStrafe:reload.lateral,reloadGrip:reload.grip,sprint:run.speed,
       look:run.yaw-rest.yaw,brake:brake.speed,switch:switched.held});
     assert.deepEqual(errors,[]);

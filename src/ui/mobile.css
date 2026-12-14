@@ -81,7 +81,7 @@ body.touch {
 .touch #hud:has(#buildMenu:not(.hidden)) #toast b { font-size:12px }
 .touch #hud:has(#buildMenu:not(.hidden):not(.placing)) #prompt { display:none }
 #touch.building.m-foot :is(.t-aim,.t-fire,.t-reload) { background:#232b25ec; border-color:#ffda9e; color:#ffda9e }
-#touch.building.m-foot :is(.t-dodge,.t-jump,.t-nade,.t-swap,.t-orders,.t-crouch),
+#touch.building.m-foot :is(.t-dodge,.t-jump,.t-nade,.t-swap,.t-orders,.t-crouch,.t-prone,.t-lean-left,.t-lean-right),
 #touch.building.m-foot:not(.placing) :is(.t-fire,.t-reload), #touch.building.m-foot.camp-plan .t-reload { display:none }
 #touch.building.m-foot:not(.placing) .t-aim { bottom:var(--b); right:50%; transform:translateX(50%); border-radius:8px; height:38px; width:90px }
 @media (max-height:410px), (max-width:725px) {
@@ -112,7 +112,7 @@ body.touch {
 .t-btn span { pointer-events:none }
 #touch:is(.m-foot,.m-air,.m-vehicle,.m-downed) :is(.t-pause,.t-morebtn,.t-map,.t-full,.t-jump),
 #touch:is(.m-foot,.m-air,.m-vehicle) :is(.t-fire,.t-crouch),
-#touch.m-foot :is(.t-aim,.t-orders,.t-reload,.t-swap,.t-nade,.t-dodge,.t-view),
+#touch.m-foot :is(.t-aim,.t-orders,.t-reload,.t-swap,.t-nade,.t-dodge,.t-view,.t-prone,.t-lean-left,.t-lean-right),
 #touch:is(.m-air,.m-vehicle) .t-use, #touch.m-air .t-down, #touch.m-map .t-closemap { display:flex }
 .t-btn:is(.top,.t-view) { top:var(--t); border-radius:10px; width:44px; height:42px; background:var(--glass); border-color:#fff1c840 }
 .t-btn.top span, .mobile-full #touch .t-full, .mobile-full .mobile-expand { display:none!important }
@@ -134,6 +134,14 @@ body.touch {
 .t-dodge { bottom:calc(var(--b) + 2.23*var(--step)); right:calc(var(--r) + 1.55*var(--pad) + var(--gap)) }
 .t-reload, .t-use { bottom:calc(var(--b) + 1.23*var(--step)); right:calc(var(--r) + 1.55*var(--pad) + var(--gap)) }
 .t-nade, .t-seat { bottom:calc(var(--b) + var(--step)); right:calc(var(--r) + 1.55*var(--pad) + var(--gap) + var(--step)) }
+.t-prone { bottom:calc(var(--b) + 2*var(--step)); right:calc(var(--r) + 1.55*var(--pad) + var(--gap) + var(--step)) }
+#touch .t-prone[aria-pressed=true]:not(.on) { border-color:var(--amber); color:var(--amber); background:var(--glass) }
+#touch.m-foot:has(.t-prone[aria-pressed=true]) :is(.t-lean-left,.t-lean-right,.t-dodge) { display:none }
+/* Lean with the left thumb while the right thumb drags Fire. */
+.t-lean-left, .t-lean-right { bottom:calc(var(--b) + 2.55*var(--stick-r) + var(--gap)) }
+.t-lean-left { left:calc(var(--l) + 1.75*var(--stick-r) - var(--pad) - .5*var(--gap)) }
+.t-lean-right { left:calc(var(--l) + 1.75*var(--stick-r) + .5*var(--gap)) }
+#touch.braced :is(.t-lean-left,.t-lean-right).on { outline:2px solid var(--amber); outline-offset:2px }
 .t-orders { bottom:var(--b); left:calc(var(--l) + 3.1*var(--stick-r)) }
 .t-btn.on, #touch .t-btn.on { background:rgba(255,193,85,.88); border-color:#ffde93; color:#281609; text-shadow:none }
 .t-stick { position:absolute; width:calc(2*var(--stick-r)); aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; border:1.5px solid #fff3ce94; background:#19181444; pointer-events:none; display:grid; place-items:center }
@@ -345,7 +353,7 @@ body.touch {
 .touch #train { line-height:1.2; max-width:28vw; width:fit-content; font-size:12px; border-radius:6px; background:var(--glass) }
 .touch #train div { color:var(--amber) }
 .touch #train div::before { display:none }
-#touch:not(.training) :is(.t-m-prev,.t-m-next,.t-m-travel,.t-m-lean,.t-m-inspect,.t-m-look) { display:none }
+#touch:not(.training) :is(.t-m-prev,.t-m-next,.t-m-travel,.t-m-inspect,.t-m-look) { display:none }
 #touch.training .t-more { width:min(82vw,730px); grid-template-columns:repeat(5,1fr) }
 #touch.training .t-more .t-btn { height:clamp(34px,14dvh,50px) }
 
@@ -375,6 +383,7 @@ body.touch {
 #touch:is(.m-air,.m-vehicle) .t-seat { display:flex; border-color:var(--amber); background:var(--glass); color:var(--amber) }
 #touch:is(.m-air,.m-vehicle).passenger :is(.t-jump,.t-stick,.t-m-out),
 #touch.transport .t-fire,
+#touch.m-foot :is(.t-m-seat,.t-m-out),
 #touch:not(.m-vehicle,.m-air) .t-m-horn,
 #touch:not(.m-vehicle) .t-m-light {display:none!important}
 .touch:has(#vehHud:not(.hidden)) #hint {
@@ -382,7 +391,7 @@ body.touch {
 }
 #touch:is(.m-air,.m-vehicle):not(.delivery) .t-m-build,
 #touch:not(.recovery) .t-m-tow,
-#touch:is(.m-air,.m-vehicle) .t-more :is(.t-m-prone,.t-m-bandage,.t-m-act,.t-m-use,.t-m-drag,.t-m-smoke,.t-m-rally,.t-m-mode,.t-m-inspect,.t-m-down,.t-m-lean) {display:none}
+#touch:is(.m-air,.m-vehicle) .t-more :is(.t-m-bandage,.t-m-act,.t-m-use,.t-m-drag,.t-m-smoke,.t-m-rally,.t-m-mode,.t-m-inspect,.t-m-down) {display:none}
 
 /* Equal rows keep the added game modes and HQ vehicles within short landscape panels. */
 .touch #modalBox[data-page="battle"] .srow:has([data-k="transport"],[data-k="mode"]) {

@@ -1109,17 +1109,18 @@ export class AISystem {
   }
 
   private los(s: Soldier, e: Soldier): boolean {
-    const ty = e.vehicle ? e.pos.y + 1.5 : e.pos.y + (e.prone ? 0.3 : e.crouch ? 0.9 : 1.4);
+    const ty = e.vehicle ? e.pos.y + 1.5 : e.pos.y + (e.prone ? 0.3 : e.crouch ? 0.9 : 1.4) - e.leanDrop;
     return this.visible(s.pos.x, s.pos.y + s.eye, s.pos.z, e, ty);
   }
 
   private visible(ox: number, oy: number, oz: number, e: Soldier, ty: number) {
     const m = this.m;
-    let dx = e.pos.x - ox, dy = ty - oy, dz = e.pos.z - oz;
+    const x = e.pos.x + e.leanX, z = e.pos.z + e.leanZ;
+    let dx = x - ox, dy = ty - oy, dz = z - oz;
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d < 1) return true;
     dx /= d; dy /= d; dz /= d;
-    if (m.smokes.length && m.smoked(ox, oy, oz, e.pos.x, ty, e.pos.z)) return false;
+    if (m.smokes.length && m.smoked(ox, oy, oz, x, ty, z)) return false;
     if (m.col.raycast(ox, oy, oz, dx, dy, dz, d - 0.6, _hit)) return false;
     return m.terrain.raycast(ox, oy, oz, dx, dy, dz, d - 0.6, 2.5) >= d - 0.7;
   }
@@ -1849,8 +1850,8 @@ export class AISystem {
     // --- facing + fire
     if (m.frontier?.wild.assist(s,dt)) { s.sprinting=false;return; }
     if (tg && face && b.seen && (b.state === AIState.Attack || b.state === AIState.SeekCover || b.state === AIState.Retreat)) {
-      const ty = tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + (tg.prone ? 0.25 : tg.crouch ? 0.75 : 1.15);
-      const dx = tg.pos.x - s.pos.x, dz = tg.pos.z - s.pos.z, dy = ty - (s.pos.y + s.eye);
+      const ty = tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + (tg.prone ? 0.25 : tg.crouch ? 0.75 : 1.15) - tg.leanDrop*.6;
+      const dx = tg.pos.x + tg.leanX*.6 - s.pos.x, dz = tg.pos.z + tg.leanZ*.6 - s.pos.z, dy = ty - (s.pos.y + s.eye);
       const d = Math.hypot(dx, dz) || 1;
       fyaw = yawTo(dx, dz); fpitch = Math.atan2(dy, d);
       s.yaw = turnToward(s.yaw,fyaw,dt,10,10);

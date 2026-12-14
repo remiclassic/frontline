@@ -109,6 +109,7 @@ function dressSet(){
     block(0,2.2,d.z,1.32,.09,.15,0x5a402c);
   }
   if(a==='cover')block(-.23,.62,-.52,1.23,1.24,.15,0x617360);
+  if(a==='wall aim')block(-.60,1.06,.39,.18,2.12,1.82,0x617360);
   if(a==='moving deck')block(0,-.11,0,3,.2,2.5,0x92633e,ledge);
   if(a==='moving deck')props.add(ledge);
   if(a==='sit'){
@@ -136,6 +137,8 @@ const byAction:Partial<Record<Action,Clip>>={
   'hit left':'impact-left','hit right':'impact-right',blast:'blast'
 };
 function firstPersonStudy(a:Action,p:Travel):Clip{
+  if(a==='wall aim')return 'wall-aim';
+  if(a==='fire'||a==='aim high')return p==='crawl'||p==='prone'?'crawl-fire':'fire';
   if(a==='aim'&&p.startsWith('strafe'))return 'strafe-aim';
   if(a==='reload'&&(p==='walk'||p==='jog'||p==='run'))return 'reload-moving';
   if(a==='use'&&item()==='repair')return 'repair';

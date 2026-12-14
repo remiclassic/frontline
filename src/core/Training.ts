@@ -26,7 +26,7 @@ export interface Drill {
 export const DRILLS: Drill[] = [
   { id: 'movement', group: 'Basics', title: 'Movement', area: 'hq',
     brief: 'Getting around on foot. Sprinting is fast but loud and lowers your weapon; crouching and going prone steady your aim and make you harder to see.',
-    steps: [{ flag: 'move', text: 'Walk with W A S D' }, { flag: 'sprint', text: 'Sprint: hold Left Shift while moving forward' }, { flag: 'crouch', text: 'Crouch with C' }, { flag: 'prone', text: 'Go prone with H' }, { flag: 'jump', text: 'Jump with Space' }, { flag: 'lean', text: 'Lean round a corner with Z or X' }] },
+    steps: [{ flag: 'move', text: 'Walk with W A S D' }, { flag: 'sprint', text: 'Sprint: hold Left Shift while moving forward' }, { flag: 'crouch', text: 'Crouch with C' }, { flag: 'prone', text: 'Press H to go prone. Move to crawl and fire as usual.' }, { flag: 'jump', text: 'Jump with Space' }, { flag: 'lean', text: 'Hold Z or X to lean. Stay near a wall to brace and look up to aim high.' }] },
   { id: 'weapons', group: 'Basics', title: 'Weapons', area: 'range',
     brief: 'Targets stand on the range in front of your base. Short bursts are far more accurate than holding the trigger, and aiming down the sights tightens your fire.',
     steps: [{ flag: 'ads', text: 'Aim down the sights: hold right mouse' }, { flag: 'fire', text: 'Fire with left mouse' }, { flag: 'hit', text: 'Hit a range target' }, { flag: 'reload', text: 'Reload with R' }, { flag: 'switch', text: 'Draw your sidearm with 2, then your rifle with 1' }, { flag: 'inspect', text: 'Inspect your weapon with I' }] },

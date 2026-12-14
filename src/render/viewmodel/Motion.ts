@@ -6,6 +6,7 @@ import type { Gait } from '../../sim/Gait';
 import type { Match } from '../../sim/Match';
 import type { Door } from '../../world/Dynamic';
 import { response } from '../BodyReaction';
+import type { ArmSupport } from './Arm';
 import { presentation, type Adjustment } from './Poses';
 import type { Model } from './Equipment';
 
@@ -21,7 +22,9 @@ export class Motion {
   action:'swim'|'climb'|'vault'|'drag'|'carry'='swim';
   vault=0; door=0; slash=0;
   doorTarget?:Door;
+  readonly support:ArmSupport={prone:0,lead:0,wallSide:0};
   private sprint=0; private crouch=0; private prone=0; private air=0;
+  private crawlForward=0;
   private use=0; private wall=0; private strafe=0; private gait=0;
   private push=0; private bank=0; private impact=0;
   private rise=0; private shoulder=0;
@@ -81,7 +84,8 @@ export class Motion {
     this.emptyReload=false;
     this.air=this.rise=this.shoulder=this.impact=this.wall=this.tilt=this.turn=0;
     this.strafe=this.bank=this.push=this.lookX=this.lookY=0;
-    this.gait=this.sprint=this.use=this.crouch=this.prone=0;
+    this.gait=this.sprint=this.use=this.crouch=this.prone=this.crawlForward=0;
+    this.support.prone=this.support.lead=this.support.wallSide=0;
     this.brace.setScalar(0);
   }
 
@@ -164,6 +168,7 @@ export class Motion {
     this.wall=damp(this.wall,obstacle,obstacle>this.wall?25:9,dt);
     this.gait=damp(this.gait,stride,10/w,dt);
     this.strafe=damp(this.strafe,clamp(gait.lateral*speed/5,-1,1),10/w,dt);
+    this.crawlForward=damp(this.crawlForward,p.prone?(gait.active?gait.forward:1):0,13,dt);
     this.push=damp(this.push,clamp(gait.accelForward/24,-1,1),14/w,dt);
     this.bank=damp(this.bank,clamp(gait.accelSide/24,-1,1),13/w,dt);
     this.lookX=damp(this.lookX,pc.swayX,17/w,dt);
@@ -188,8 +193,8 @@ export class Motion {
 
     const near=this.wall*free*(1-this.use);
     const run=this.sprint*free*(1-.65*near), breath=sway*free*(1-.65*this.gait)*(1-.35*this.crouch-.5*this.prone);
-    const bob=free*this.gait*amount*options.headBob;
-    const drift=free*sway;
+    const bob=free*this.gait*amount*options.headBob*(1-this.prone);
+    const drift=free*sway*(1-.54*this.prone-.35*p.wallBrace);
     const t=this.time/Math.sqrt(w);
     let x=(pose.at[0]+(tune?.offset[0]??0))*free;
     let y=lerp(pose.at[1]+(tune?.offset[1]??0),-model.sight.y*scale,ads);
@@ -214,10 +219,39 @@ export class Motion {
     ry+=this.lookX*.46*drift;
     rx+=this.lookY*.36*drift;
     rz-=(this.lookX*.45+this.strafe*.07)*drift+pc.lean*.095*free;
-    x-=.042*run+.017*near;y-=.059*run+.051*near+(.009*this.crouch+.016*this.prone)*free;
-    ry+=.39*run+.32*near;rx-=.28*run+.36*near;
-    rz+=.14*run+(.07*this.prone-.024*this.crouch)*free;
-    z+=(model.melee?0:this.kick/(w+.25))+.077*near;
+    // Use the same distance clock as the body. Each elbow takes a turn
+    // pulling the chest ahead, sideways or back while the hands stay on
+    // their sockets. In aim only the shoulders keep moving.
+    const phaseAngle=gait.active?p.walkPhase:pc.bob;
+    const low=this.prone*(1-this.reach);
+    const crawl=low*ease(this.gait,0,.24)*sway;
+    const lead=Math.cos(phaseAngle)*crawl*this.crawlForward;
+    const shift=Math.sin(phaseAngle)*crawl;
+    const pull=Math.sin(2*phaseAngle-.45*w);
+    const lateral=low*clamp(this.strafe/.24,-1,1)*sway;
+    this.support.prone=low;
+    this.support.lead=lead;
+    this.support.wallSide=p.wallBrace*p.wallSide;
+    const settle=4*low*(1-low)*sway;
+    const loose=free*(1-this.use)*(1-this.tilt)*(1-this.wall*.7);
+    x+=(.018*shift-.021*lateral*pull-.018*low)*loose;
+    y-=(.024*settle+.007*crawl*Math.cos(2*phaseAngle)-.004*low)*loose;
+    z+=(.043*settle+.027*low+.026*pull*crawl*this.crawlForward)*loose;
+    rx-=(.073*settle+.012*pull*crawl)*loose;
+    ry+=(.017*lead-.021*low)*loose;
+    rz+=(.13*settle+.094*low+.048*shift)*loose;
+
+    // When braced or looking up past an edge, tuck the load towards the
+    // chest instead of pitching it into the floor as the sweep clears.
+    const tuck=model.mag?Math.max(low,p.wallBrace,ease(this.direction.y,.2,.8)):0;
+    const lowerAtWall=near*(1-tuck);
+    const brace=p.wallBrace*free;
+    x-=.042*run+.017*lowerAtWall+brace*(.017+.024*p.wallSide);
+    y-=.059*run+.051*lowerAtWall+.009*this.crouch*free-.009*brace;
+    ry+=.39*run+.32*lowerAtWall-.019*brace;
+    rx-=.28*run+.36*lowerAtWall;
+    rz+=.14*run-.024*this.crouch*free+.067*p.wallSide*brace;
+    z+=(model.melee?0:this.kick/(w+.25))+.077*near+.044*near*tuck+.034*brace;
     // In aim the camera already supplies pitch recoil. Keep only the slide back.
     if(!model.melee)rx+=this.kick*(.26+.79*amount)*free;
     else if(this.slash>0){

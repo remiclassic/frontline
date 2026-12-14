@@ -107,6 +107,8 @@ export class CharacterRig extends SoldierRig {
     if(!kit.torso.boundingBox)kit.torso.computeBoundingBox();
     const box=kit.torso.boundingBox!;
     this.chestDepth=Math.max(.23,-box.min.z+.002);
+    // The owl's primary feathers extend below the folded elbow.
+    if(character==='owl')this.elbowClearance=.182;
     this.packDepth=Math.max(character==='squirrel'?.145:.183,box.max.z-.013);
     this.kit = kit;
     this.character = character;
@@ -235,7 +237,8 @@ export class CharacterRig extends SoldierRig {
     // Ease the overlay out when the hands or weapon need a specific pose.
     const relaxed=!down&&!firing&&!hurt&&s.reloadT<=0&&!s.dragging&&!I.using&&!I.reviving&&!s.climbing;
     this.posture=damp(this.posture,relaxed?1:0,16,dt);
-    const posture=this.posture*free*(1-this.climbK)*(1-this.reviveK)*(1-this.air)*(1-dodge);
+    const focused=Math.max(Math.abs(s.lean),s.wallBrace,this.interaction.layers.aim,smoothstep(.18,1.05,Math.abs(s.pitch)));
+    const posture=this.posture*free*(1-this.climbK)*(1-this.reviveK)*(1-this.air)*(1-dodge)*(1-focused);
     if (posture>.001) {
       const weight = mv*posture;
       const settle=Math.sin(t*shape.breath*.42+this.seed*2.13)*(1-mv)*posture;
@@ -254,7 +257,7 @@ export class CharacterRig extends SoldierRig {
       // move faster. The parent rig restores the base orientation every frame.
       if(owl)this.tail[0].scale.x=1+.12*mv+.045*Math.cos(4*t+this.seed)+load*.062+.48*this.glide;
       const phase = t * shape.breath * 0.72 + this.seed * 2.17;
-      const restWeight = down || firing || hurt || s.reloadT > 0 || s.vehicle ? 0 : (1 - mv) * (1 - flat) * (1-this.reviveK)*(1-this.air)*(1-dodge);
+      const restWeight = down || firing || hurt || s.reloadT > 0 || s.vehicle ? 0 : (1 - mv) * (1 - flat) * (1-this.reviveK)*(1-this.air)*(1-dodge)*(1-focused);
       const greeting=clamp(Math.max(this.friendly,s.gestureUntil>t&&(s.gesture==='wave'||s.gesture==='cheer')?1:0),0,1);
       const friendly=this.friendliness=damp(this.friendliness,greeting,16,dt);
       const glance=restWeight*(1-friendly)*Math.pow(Math.max(0,Math.sin(phase)),4)*Math.sin(phase*.48);
@@ -312,14 +315,16 @@ export class CharacterRig extends SoldierRig {
       this.head.position.y = this.kit.headY*shape.torso - .078*duck;
       this.head.position.z = -0.035 - 0.045*this.saddleK;
       if (riding) this.head.rotation.y = THREE.MathUtils.clamp(this.head.rotation.y,-0.21,0.21);
-      this.head.rotation.x = Math.min(this.head.rotation.x, 0.45 - this.saddleK*0.26+.31*duck);
+      // The neck counter-rotates the entire prone torso. A standing-only
+      // limit here would leave the face pointing into the ground.
+      this.head.rotation.x = Math.min(this.head.rotation.x, 0.45 - this.saddleK*0.26+.31*duck+I.prone*2.3);
     }
     if(this.character==='stag'||this.character==='otter'||this.character==='beaver'){
       if(this.character!=='stag')this.head.position.z=0;
       if(this.hips.rotation.x<0)this.head.position.z+=.022*I.lie;
     }
     const er = this.kit.earRest;
-    const fold=(firing?0.35:0)+(hurt?0.6:0)+(down?0.9:0)+sk*0.25+Math.max(0,50-s.morale)*0.008;
+    const fold=(firing?0.35:0)+(hurt?0.6:0)+(down?0.9:0)+sk*0.25+Math.max(0,50-s.morale)*0.008+I.prone*.48;
     this.earFold=damp(this.earFold,Math.min(1,fold+dodge*.42)+this.air*(quick?0.38:0.17)-this.landBend*0.18,quick?17:11,dt);
     for (let i = 0; i < this.ears.length; i++) {
       const sx = i ? -1 : 1, e = this.ears[i];
@@ -429,8 +434,8 @@ export class CharacterRig extends SoldierRig {
     top.scale.set(folded?0.63:1-0.32*this.saddleK,folded?0.58:1,1);
     top.rotation.set(-.62 - .24*this.saddleK + trail + comp + Math.sin(phase)*.009*unlocked, swing*.16, this.kit.capeRoll+swing*.2);
     train.rotation.set(.6 - trail*.2 + Math.sin(phase-.8)*flutter*.054*unlocked, swing*.22, swing*.21+brush);
-    top.rotation.x+=((faceUp?.071:-.21)-top.rotation.x)*I.lie;
-    train.rotation.x+=((faceUp?.09:.35)-train.rotation.x)*I.lie;
+    top.rotation.x+=((faceUp?.071:-.21)-top.rotation.x)*flat;
+    train.rotation.x+=((faceUp?.09:.35)-train.rotation.x)*flat;
     this.bendCape();
   }
 
