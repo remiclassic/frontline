@@ -24,7 +24,7 @@ try {
   const snap=name=>page.screenshot({path:'node_modules/.march-check/'+name+'.jpg',quality:85});
   await page.evaluate(async()=>{
     await document.fonts.ready;
-    await Promise.all(['#wc-shade','.march-art'].map(selector=>{
+    await Promise.all(['.march-landscape','.march-art'].map(selector=>{
       const photo=new Image();
       photo.src=getComputedStyle(document.querySelector(selector)).backgroundImage.match(/url\("([^"]+)"\)/)[1];
       return photo.decode();
@@ -34,18 +34,36 @@ try {
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   });
   assert.deepEqual(await page.locator('.march-art').evaluateAll(art=>art.map(el=>getComputedStyle(el).backgroundPositionX)),['0%','50%','100%']);
-  const loop=page.locator('.march-scene video');
-  await page.waitForFunction(()=>document.querySelector('.march-scene video.ready')?.currentTime>0.9);
-  assert.equal(await loop.evaluate(v=>v.loop && v.muted && !v.paused),true);
+  const landscape=page.locator('.march-landscape');
+  assert.equal(await page.locator('.march-scene video').count(),0);
   await snap('brief');
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.waitForFunction(()=>document.querySelector('.march-scene video').paused);
-  assert.equal(await page.locator('.march-sparks').isVisible(),false);
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.march-landscape')).transform==='none');
   await snap('reduced');
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.waitForFunction(()=>!document.querySelector('.march-scene video').paused);
+  await page.waitForFunction(()=>document.querySelector('.march-landscape').getAnimations().length>0);
+  await page.evaluate(()=>Promise.all(document.querySelector('.march-brief').getAnimations({subtree:true})
+    .filter(a=>Number.isFinite(a.effect.getTiming().iterations)).map(a=>a.finished)));
   for(const [width,height] of [[844,390],[390,844],[320,568],[667,375],[768,1024],[1280,720]]){
     await page.setViewportSize({width,height});
+    const checks=await landscape.evaluate(el=>{
+      const a=el.getAnimations()[0], duration=a.effect.getTiming().duration;
+      a.pause();
+      const positions=[];
+      for(let i=0;i<=40;i++){
+        a.currentTime=duration*i/40;
+        const rect=el.getBoundingClientRect();
+        if(rect.left>0 || rect.top>0 || rect.bottom<innerHeight || rect.right<innerWidth)
+          throw Error('Exposed backdrop edge');
+        const menu=document.querySelector('.march-brief').getBoundingClientRect();
+        positions.push([rect.x,rect.y,rect.width,menu.x,menu.y]);
+      }
+      a.play();
+      return positions;
+    });
+    assert.deepEqual(checks.at(-1),checks[0]);
+    assert.notEqual(checks[10][2],checks[0][2]);
+    assert.ok(checks.every(row=>row[3]===checks[0][3] && row[4]===checks[0][4]));
     await snap(width===844?'compact':'brief-'+width);
     const overflow=await page.locator('#wc-panel').evaluate(el=>[el.scrollHeight-el.clientHeight,el.scrollWidth-el.clientWidth]);
     console.log('Opening overflow',width,height,overflow);
@@ -53,7 +71,7 @@ try {
   }
   await page.setViewportSize({width:1280,height:720});
   await action('all-modes').click();
-  assert.equal(await loop.count(),0);
+  assert.equal(await landscape.count(),0);
   await action('march-menu').click();
   for (const role of ['rifleman','leader','medic']) {
     await action('march-role:'+role).click();
