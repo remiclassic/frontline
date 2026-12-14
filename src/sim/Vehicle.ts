@@ -3,6 +3,7 @@ import { Vector3 } from 'three/webgpu';
 import type { Soldier } from './Soldier';
 import type { VehicleSpawn } from '../world/WorldBuilder';
 import { vehicleMounts, type VehicleMount } from './Mounts';
+import type { MechLoadout } from '../core/Mechs';
 
 /** Component thresholds: above `damaged` it works normally, below `disabled` it barely works or not at all. */
 export const COMP = { damaged: 0.6, disabled: 0.25 };
@@ -48,6 +49,9 @@ export interface VehicleAI { navVersion?: number; wait: number; goal: number; dx
 export interface SquadPickup { squad: number; deadline: number; departAt?: number; }
 
 export class Vehicle {
+  mech?: MechLoadout;
+  abilityUntil = 0;
+  abilityReady = 0;
   freighter=false;
   deckBase?:number;
   promenade=false;
@@ -124,6 +128,7 @@ export class Vehicle {
   }
 
   reset() {
+    this.abilityUntil = this.abilityReady = 0;
     this.walker=null;
     this.pickup = undefined;
     this.lights = null;
@@ -170,6 +175,7 @@ export class Vehicle {
   mountAt(seat: number) { return this.mounts.find(m => m.seat === seat); }
   /** Cycle through crew jobs first, even with a full set of AI riders. */
   nextSeat(from: number) {
+    if (this.mech) return from;
     if (this.spec.gun) return from === 1 ? 0 : 1;
     if (this.mounts.length) {
       const index = this.mounts.findIndex(m => m.seat === from);
@@ -195,6 +201,7 @@ export class Vehicle {
     return Math.abs(this.speed) > 1.5 ? 'Stop before changing seats' : '';
   }
   seatRole(i: number) {
+    if (this.mech) return 'Pilot';
     if (i === 1 && this.spec.gun) return 'Gunner';
     if (i !== 0) return this.mountAt(i)?.label ?? 'Passenger';
     const role = this.spec.move === 'air' ? 'Pilot' : this.spec.move === 'water' ? 'Helmsman' : 'Driver';

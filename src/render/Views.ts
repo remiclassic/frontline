@@ -9,6 +9,7 @@ import type { Match, Sandbag, AmmoBox, Rally, Fob, Structure } from '../sim/Matc
 import { WARD, type StructKind } from '../config';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
+import { MechView } from './MechView';
 import { SoldierRig, type RigInput } from './SoldierRig';
 import { SeatMotion } from './SeatMotion';
 import { CasualtyMotion } from './CasualtyMotion';
@@ -564,6 +565,7 @@ export class EntityViews {
   private soldiers: SoldierView[] = [];
   private crowns=new Map<number,THREE.Mesh>();
   private vehicles: VehicleView[] = [];
+  private walkers = new Map<number,MechView>();
   private bags = new Map<number, THREE.Mesh>();
   private boxes = new Map<number, THREE.Mesh>();
   private extra = new Map<number, THREE.Mesh>();
@@ -600,6 +602,8 @@ export class EntityViews {
       this.group.add(mesh); this.crowns.set(o.idx,mesh);
     }
     for (const veh of m.vehicles) {
+      // All walkers occupy the tail of the fleet, including in battle films.
+      if(veh.mech)continue;
       const allied=veh.home.team===m.player.team;
       const finish=allied ? coachFinish(look?.vehicle) : undefined;
       const v = new VehicleView(veh,finish);
@@ -751,6 +755,8 @@ export class EntityViews {
 
   dispose() {
     this.ghost?.dispose();
+    for(const mech of this.walkers.values())mech.dispose();
+    this.walkers.clear();
     this.wards.clear();
     this.batch?.dispose(); this.batch = null;
     this.soles.dispose();
@@ -867,6 +873,28 @@ export class EntityViews {
     this.port?.update(this.t,film?.pier);
     // Solve suspension before attaching the occupants, including on replay seeks.
     this.updateVehicles(dt, film);
+    // The walking rigs manage their own distance geometry and stay outside
+    // the actor batch. Don't build a held-in-reserve model until it's needed.
+    const fleet=film?.fleet??m.vehicles;
+    for(let i=this.vehicles.length;i<fleet.length;i++){
+      const v=fleet[i];
+      if(!v.mech) continue;
+      let rig=this.walkers.get(i);
+      if(!v.alive || !film && v.driver && v.driver===this.cockpitRider){
+        if(rig)rig.root.visible=false;
+        continue;
+      }
+      if(!rig){
+        rig=new MechView(v.mech);
+        this.walkers.set(i,rig);
+        this.scene.add(rig.root);
+      }
+      rig.root.visible=true;
+      rig.root.position.copy(v.pos);
+      rig.root.rotation.y=v.yaw;
+      rig.update(dt,v.speed,v.turretYaw-v.yaw,v.turretPitch,
+        !!v.driver && (film?.time??m.time)-v.driver.lastShotT<.09,cam.position.distanceTo(v.pos));
+    }
     const cx = cam.position.x, cz = cam.position.z;
     // Decorative birds never join the collision or decision systems.
     if (this.flock.length && this.t>=this.nextFlight) {
@@ -922,7 +950,7 @@ export class EntityViews {
       v.root.position.copy(s.pos);
       v.root.rotation.set(0,s.yaw,0,'YXZ');
       const chassis=s.vehicle?this.vehicles.find(q=>q.v.id===s.vehicle?.id)?.chassis:undefined;
-      const boarding=v.mount.update(s,v.root,seek?.3:dt,chassis);
+      const boarding=!s.vehicle?.mech && v.mount.update(s,v.root,seek?.3:dt,chassis);
       const shoulder=s.draggedBy;
       const hide = (s.vehicle ? !boarding || (!film && s === this.cockpitRider) : s.isPlayer && !s.showBody)
         || !!(shoulder?.carrying && shoulder.isPlayer && !shoulder.showBody)

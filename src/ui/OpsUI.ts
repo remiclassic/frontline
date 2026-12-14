@@ -123,7 +123,7 @@ export class OpsUI {
 
   // ------------------------------------------------------------ scenario library and editor
   private maps() {
-    const out: { id: string; name: string }[] = Object.entries(MAPS).map(([id, d]) => ({ id, name: d.name }));
+    const out: { id: string; name: string }[] = MAP_IDS.map(id => ({ id, name: MAPS[id].name }));
     for (const [id, d] of Object.entries(loadCustomMaps())) out.push({ id: 'custom:' + id, name: d.name + ' (yours)' });
     return out;
   }

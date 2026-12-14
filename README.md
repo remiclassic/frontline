@@ -12,9 +12,24 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 Run `npm run dev` and open [play.html](play.html). The **Grand War Table** opens after arrival. Choose a mode directly or use **Play** to start the featured Quick Play match. The arrows below the modes open more activities and camp services.
 
 Choose **Explore camp**, press **Esc**, or walk with **WASD** to leave the table. Turn with the mouse or arrow keys.
-Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 38 residents.
+Click a nearby resident or face them and press **E** to talk. **T** tracks any of the 40 residents.
 Look for Lieutenant Reed by the gate to begin the optional Crown Courier errand.
 Use **M** for the map, **Q** for shortcuts and Photo mode, **V** to change view, **F2** to hide the HUD and **P** to deploy.
+
+### Personal mechs
+
+Select **Mechs** at the War Table or head north of the Motor Pool. At the [Mech Foundry](docs/warcamp/mechs/yard.jpg), watch the hoist fit your chassis, then send it down the stride track. **Customize my mech** saves your frame, paint, house crest and [cockpit keepsake](docs/warcamp/mechs/cockpit.jpg) on this device.
+
+In standard battles with vehicles enabled, earn **250 personal score** and press **Enter** on foot on clear ground. You get one call per match. **WASD** moves and strafes, mouse aims, left click fires and **F** activates your frame ability. **C** toggles the cockpit and chase view. **E** leaves or reboards your mech in mixed battles. On a controller, use **LT + Y** to call, **RB** for the ability and **B** to switch cameras. On touch, tap **Call mech** when it appears.
+
+| Frame | Hull | Speed | Ability |
+| --- | ---: | ---: | --- |
+| Scout | 950 | 15 m/s | Recon pulse marks enemies within 95 m. |
+| Assault | 1,450 | 11 m/s | Overdrive speeds up movement and firing for 5 seconds. |
+| Siege | 2,100 | 7.5 m/s | Bulwark halves damage for 6 seconds. |
+| Support | 1,250 | 10 m/s | Repair field restores 60 hull per second to you and allies within 22 m for 6 seconds. |
+
+[Mech Battles](docs/warcamp/mechs/battles.jpg) put everyone in a mech from the start. Choose **The Brassworks** or **Starfrost Pass**, then 4v4, 6v6 or 8v8 with AI pilots. Win **Mech Clash** by wrecking 20 rival mechs. In **Relay Control**, holding two relays drains enemy power and taking all three doubles the drain. A wreck brings you back in your chosen frame after four seconds.
 
 ### First and third person
 

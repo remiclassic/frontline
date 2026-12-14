@@ -163,6 +163,8 @@ export function costume(role:string,id:CharacterId):Garment|undefined {
     case 'Innkeeper':apron(a,0xe7cca0,wine,'spoon');break;
     case 'Camp cook':apron(a,0xffefcb,0x6a9b81,'spoon');break;
     case 'Smith':apron(a,0x894526,0x43282a,'studs');break;
+    case 'Mechwright':apron(a,0x524032,0xcb7432,'studs');break;
+    case 'Hoist operator':onHead=true;beret(a,0x365964,gold);break;
     case 'Herbalist':pouch(a,0x9c512d,'herbs');break;
     case 'Royal courier':case 'Dispatch clerk':pouch(a,wine,'orders');break;
     case 'Map reader':case 'Roster keeper':pouch(a,0x456279,'orders');break;

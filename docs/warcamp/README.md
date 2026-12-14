@@ -10,9 +10,17 @@ use **Visit Lodge** for fast travel, or visit Burr at the Armory and Sage at the
 
 Open [the game](../../play.html) through the Vite server. Press Enter to skip the opening camera move. Look for the fox wearing a plumed cap on the right side of the avenue. Click Lieutenant Reed, tap him on a touchscreen or face him at close range and press E or gamepad Y. Choose **Take a dispatch**. Follow the marker to Fern, take her delivery to Cog and report back to Reed. The Hall of Champions records the Crown Courier badge. This optional errand has its own local storage key.
 
-Press **T** or use **Quick access → Camp residents** to track any of the 38 residents, including people on patrol. **H** waves. Nearby residents who are standing with free hands can wave back. Each character has an authored greeting, a question, directions and a link to a relevant camp activity. Try a game of dice with Pip in the Copper Acorn. The dialogue is text based.
+Press **T** or use **Quick access → Camp residents** to track any of the 40 residents, including people on patrol. **H** waves. Nearby residents who are standing with free hands can wave back. Each character has an authored greeting, a question, directions and a link to a relevant camp activity. Try a game of dice with Pip in the Copper Acorn. The dialogue is text based.
 
 Press **M** to track a station or travel directly. **Q** opens shortcuts and Photo mode. **F2** hides or restores the HUD. **V** changes perspective and **P** opens the war table. The uppermost towers, distant forts and falls are scenic. The lower court, red stair, war table, market, stations and practice areas are accessible.
+
+## Mech Foundry
+
+Select **Mechs** on the War Table, or meet Master Copper and Penny in the yard north of the Motor Pool. Switch between **Yard**, **Assembly** and **Stride trials** to see the hoist working and your personal mech on the test track. Use **Visit yard** to walk around the station.
+
+Open [Customize my mech](../../play.html?foundry) and drag to turn the frame. Pick a house crest and paint, then hang a fox plush, an acorn, lucky dice or an owl in the cockpit. **Test stride** sets the gauges and keepsake in motion. Changes save automatically and travel with your backup.
+
+[Mech Battles](../../play.html?mechs) starts the whole company in walkers. For mixed battles, see the [call-in and controls guide](../../README.md#personal-mechs).
 
 ## My company
 

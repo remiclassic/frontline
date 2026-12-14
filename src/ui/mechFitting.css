@@ -1,0 +1,66 @@
+#modal:has([data-page=mech]),#modalBox[data-page=mech]{
+  background:none!important;backdrop-filter:none!important;border:0!important;box-shadow:none!important;
+  margin:0;padding:0;max-height:none;max-width:none;width:100%;height:100%;overflow:hidden
+}
+#modalBox[data-page=mech]:before,#modalBox[data-page=mech]:after{display:none}
+.mfPage{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(385px,36%,565px);color:var(--royal-text);--edge:#d6b77a59;font:500 clamp(13px,1.02vw,17px)/1.35 var(--font);letter-spacing:0;text-transform:none}
+.mfLens{min-width:0;position:relative;display:grid;grid-template-rows:auto 1fr auto;min-height:0;background:radial-gradient(ellipse at center,transparent 35%,#04091066 80%,#030711ad)}
+.mfPage.inside .mfLens{background:none}
+.mfStage{touch-action:none;cursor:grab}
+.mfStage:active{cursor:grabbing}
+.mfViews,.mfTools{padding:1.1em;display:flex;align-items:center;justify-content:center;gap:.5em;color:#d6cebf}
+.inside .mfTools,.inside .mfViews{background:#101722}
+.inside .mfTools span{display:none}
+.mfBench{min-height:0;display:flex;flex-direction:column;background:linear-gradient(140deg,#29333d,#161e29 48%,#111721);box-shadow:-8px 0 38px #0007;border-left:1px solid var(--edge)}
+.mfBench header,.mfBench footer{display:flex;align-items:center;justify-content:space-between;gap:1em;padding:1.18em 1.7em}
+.mfBench header{border-bottom:1px solid var(--edge);background:linear-gradient(120deg,#47242b,#221c26)}
+.mfBench header button{font:normal 2em/1 var(--font);padding:.15em}
+#modalBox .mfBench h2{display:block;margin:.15em 0 0;font:700 2.45em/1 var(--royal-heading);letter-spacing:-.025em;color:var(--royal-text);text-transform:none}
+.mfBench small,#modalBox .mfBench h3{display:block;font:bold .8em/1.2 var(--font);letter-spacing:.16em;text-transform:uppercase;color:var(--royal-gold);margin:0 0 .65em}
+.mfBench footer{border-top:1px solid var(--edge);background:#0f151d;color:#d9cbad}
+.mfScroll{overflow:auto;min-height:0;flex:1;padding:0 1.7em;overscroll-behavior:contain}
+#modalBox .mfBench h3{margin-top:1.38em}
+.mfChoices{display:flex;gap:.41em}
+.mfChoices button,.mfViews button,.mfTools button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45em;min-width:0;font:bold .93em/1.2 var(--font);border:1px solid var(--edge);border-radius:5px;background:linear-gradient(#343e4b,#1c2530);color:#f4dfbd;padding:.75em .15em}
+.mfChoices button:hover,.mfViews button:hover,.mfTools button:hover{border-color:var(--royal-gold)}
+.mfTools button,.mfViews button{flex:none;padding:.72em 1.25em}
+.mfPage button[aria-pressed=true]{color:#fff3d5;border-color:#f2be63;background:linear-gradient(#795335,#4d3223);box-shadow:inset 0 0 0 2px #362418,0 2px 8px #0506045c}
+.mfChoices svg{width:1.95em;height:1.95em;stroke:#f5c678;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.5;fill:none}
+.mfChoices i{display:block;width:72%;height:1.75em;border:1px solid #e8cf9e77;border-radius:3px;background:linear-gradient(160deg,#ffffff30,transparent 43%,#05030724 44%),var(--paint)}
+.mf-paint button,.mf-charm button{font-size:.83em}
+.mfSpec{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:.65em;background:#0e141e82;border-left:2px solid #a7753a;padding:.72em 1em}
+.mfSpec strong{font:700 1.45em/1.2 var(--royal-heading)}
+.mfSpec span,.mfSpec b{color:var(--royal-gold)}
+.mfSpec span{font-size:.92em}
+#modalBox .mfBench p{font:normal .95em/1.42 var(--font);color:#c3cbd1;letter-spacing:0;text-transform:none;margin:1.2em 0}
+#modalBox .mfSpec p{grid-column:1/-1;margin:.42em 0 0}
+#hud #mechCall{position:absolute;right:var(--safe);bottom:131px;border-radius:5px;border:1px solid #a0875e;padding:7px 12px;color:#fde1a7;font-weight:bold;background:#121926ed;letter-spacing:.05em;font-size:13px}
+#hud #mechCall.ready{color:#ffdf9d;border-color:#f6c465;background:#58391aed}
+#hud.piloting :is(#vitals,#squad){display:none}
+body:not(.touch) #hud.piloting #vehHud{left:auto;right:var(--safe);transform:none;min-width:0;max-width:42vw;width:auto;text-align:right}
+.touch #hud #mechCall{bottom:auto;top:calc(var(--t) + 156px);right:var(--r);font-size:10px;padding:4px 7px}
+#touch.mech :is(.t-jump,.t-m-seat,.t-m-out),#touch.arena :is(.t-use,.t-m-shop){display:none!important}
+#touch.mech .t-seat{font-size:10px;line-height:1.1;overflow-wrap:anywhere}
+@media(max-height:690px){
+  .mfBench header,.mfBench footer{padding:.62em 1.2em}
+  .mfScroll{padding:0 1.25em}
+  #modalBox .mfBench h3{margin-top:.95em}
+  .mfChoices button{padding:.52em .12em}
+  .mfViews,.mfTools{padding:.5em}
+}
+@media(max-width:850px) and (orientation:landscape){
+  .mfPage{grid-template-columns:1fr max(45vw,327px);font-size:12px}
+  #modalBox .mfBench h2{font-size:1.55em}
+  .mfBench small{display:none}
+  .mfViews button,.mfTools button{padding:.5em .95em}
+}
+@media(orientation:portrait){
+  .mfPage{grid-template-columns:100%;grid-template-rows:43% 57%;font-size:13px}
+  #modalBox .mfBench h2{font-size:1.6em}
+  .mfBench header,.mfBench footer{padding:.65em 1em}
+  .mfBench small,.mfTools span{display:none}
+  .mfViews,.mfTools{padding:.38em}
+  .mfViews button,.mfTools button{padding:.55em 1em}
+  .mfScroll{padding:0 .9em}
+  .mfBench footer{padding-bottom:max(.65em,env(safe-area-inset-bottom))}
+}

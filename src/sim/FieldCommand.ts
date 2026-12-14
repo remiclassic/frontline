@@ -46,6 +46,7 @@ export class FieldCommand {
   }
   reason(s: Soldier) {
     const m = this.m, old = m.player;
+    if(old.vehicle?.mech) return 'Leave your mech before switching soldiers';
     if (m.over || m.opts.training || m.battle.switching === 'off') return 'Switching disabled';
     if (!old.spawnCount) return 'Deploy first';
     if (s.team !== old.team || !m.teams[old.team].includes(s)) return 'Choose a friendly soldier';

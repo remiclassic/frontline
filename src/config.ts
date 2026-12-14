@@ -172,7 +172,14 @@ export const RADIO = {
 
 // ---------------------------------------------------------------- battle configuration
 
-export type GameMode = 'breakthrough' | 'duel' | 'skyfall' | 'skirmish' | 'caches' | 'crowns' | 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'siege' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
+// Mech-only arenas have their own roster and deployment screen. Keep them out
+// of the regular battlefield editor, infantry playlists and scenario rotation.
+export const MECH_MODE_IDS = ['mechclash','mechcontrol'] as const;
+export type MechMode = typeof MECH_MODE_IDS[number];
+export const mechMode = (mode:string): mode is MechMode => mode === 'mechclash' || mode === 'mechcontrol';
+export const MECH_WRECKS = 20;
+export const MECH_POWER = 120;
+export type GameMode = MechMode | 'breakthrough' | 'duel' | 'skyfall' | 'skirmish' | 'caches' | 'crowns' | 'conquest' | 'koth' | 'tdm' | 'aas' | 'raas' | 'territory' | 'invasion' | 'siege' | 'frontlines' | 'convoy' | 'survival' | 'sandbox';
 export const colossusMode = (mode:string) => mode === 'breakthrough' || mode === 'duel';
 export type Difficulty = 'casual' | 'normal' | 'veteran';
 export type Weather = 'clear' | 'overcast' | 'fog' | 'rain';
@@ -246,6 +253,8 @@ export function presetOf(b: Partial<BattleConfig>): PresetId | 'custom' {
 export function applyPreset(b: BattleConfig, id: PresetId) { Object.assign(b, PRESETS[id].set); return b; }
 
 export const MODES: Record<GameMode, { name: string; desc: string }> = {
+  mechclash: {name:'Mech Clash',desc:`Destroy ${MECH_WRECKS} rival mechs to win. Both teams return in fresh machines after each wreck.`},
+  mechcontrol: {name:'Relay Control',desc:'Capture two relays to drain enemy power. Hold all three for double drain. Losing a mech costs no power.'},
   breakthrough: {name:'Colossus Breakthrough',desc:'Escort the Iron Colossus through seven sectors. Ride its palm across the Divide and breach the Iron Gate. Defenders can sabotage its systems and hold out until time runs out.'},
   duel: {name:'Clash of Colossi',desc:'Each army has a Colossus. Fight for the Broken City, then push into the next connected sector. Hold more sectors to drain enemy tickets.'},
   skyfall: {name:'Skyfall',desc:'Board with your squad, jump and glide to a single objective. Hold it to drain enemy tickets. Reinforcements return on foot nearby.'},

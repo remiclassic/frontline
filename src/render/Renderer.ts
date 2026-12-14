@@ -32,6 +32,7 @@ const RAIN_N = 700;
 /** Owns the Three.js WebGPU renderer (WebGL 2 fallback), scene, lighting, sky and performance scaling. */
 const clampN = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export class GameRenderer {
+  previewLayer?: import('./viewmodel/Layer').Layer;
   viewmodel?: import('./ViewModel').ViewModel;
   private overlay = new THREE.RenderTarget(1,1,{samples:4,type:THREE.HalfFloatType,
     resolveDepthBuffer:false,storeMultisampledColorBuffer:false,storeMultisampledDepthBuffer:false});
@@ -512,8 +513,8 @@ export class GameRenderer {
   }
   private draw() {
     if (this.pipeDirty) { this.pipeDirty = false; this.buildPipeline(); }
-    const layer=this.viewmodel?.root.visible?this.viewmodel.layer:null;
-    if(layer)layer.light(this.sun,this.hemi);
+    const layer=this.previewLayer??(this.viewmodel?.root.visible?this.viewmodel.layer:null);
+    if(layer && !this.previewLayer)layer.light(this.sun,this.hemi);
     if (this.pipeline) {
       try {
         if(layer||!this.overlayEmpty){

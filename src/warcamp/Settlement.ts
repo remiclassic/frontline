@@ -16,6 +16,7 @@ import { site, type Place } from './Places';
 import { avenue } from './Avenue';
 import { citadel } from './Citadel';
 import { huntingLodge } from './HuntingLodge';
+import { foundry } from './Foundry';
 import { GATHER_SITES } from './GatherSites';
 
 /** Deliberately outside the playable map registry. Battle HQ anchors are off
@@ -42,7 +43,8 @@ export const CAMP_MAP: MapDef = {
     [[-15,19],[0,18],[15,19]], [[-15,-23],[-9,-13],[0,-11],[10,-13],[15,-23]],
     [[-42,-8],[-42,2],[-32,19],[-27,41],[-49,67],[-95,83],[-131,72]],
     [[-111,-107],[-85,-78],[-36,-58],[-23,-37],[-25,-16],[-32,1]],
-    [[31,1],[35,-19],[52,-41],[87,-40],[109,-40],[135,-40],[147,-69]],
+    [[31,1],[32,-13],[31.3,-31],[32,-37.4],[49,-37.4],[52,-41],[87,-40],[109,-40],[135,-40],[147,-69]],
+    [[32,-13],[39,-15],[43,-7]],
     [[87,-40],[95,-5],[93,29],[65,45],[26,43],[1,43]],
   ],
   palette: { grassA:0x798a48, grassB:0xaabd62, dirt:0xc59b6d, dirtDark:0x947052, rockHi:0xcab598 },
@@ -621,6 +623,7 @@ export function buildSettlement(w: Workshop) {
   plaza(w,inscribe);
   shops(w,inscribe);
   services(w,inscribe);
+  foundry(w,inscribe);
   gatehouse(w,inscribe);
   footbridge(w);
   gardens(w);

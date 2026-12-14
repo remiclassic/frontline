@@ -32,6 +32,10 @@ import { loadSuites, compareRun } from '../core/Bench';
 import { scaleFor, sizeAdvice } from '../sim/Scale';
 import { PALETTES } from './Access';
 import { ACTIONS, keyName, rebind } from '../core/Bindings';
+import { MechFitting } from './MechFitting';
+import { MechBattles } from './MechBattles';
+import { MECH_COST, MECH_FRAMES } from '../core/Mechs';
+import { MECH_MODE_IDS } from '../config';
 import { checkCompat } from '../core/Compat';
 import * as THREE from 'three/webgpu';
 import './style.css';
@@ -125,6 +129,7 @@ const TEMPLATE = `
   </div>
   <div id="weapon"><div id="shopBalance"></div><div class="ammo" id="ammo"></div><div class="nm" id="wname"></div><div id="slots"></div></div>
   <div id="vehHud" class="hidden"><div class="vn" id="vehName"></div><div class="bar"><i id="vehHp"></i></div><div class="vi" id="vehInfo"></div><div id="vehAction"></div></div>
+  <div id="mechCall" hidden></div>
   <div id="crosshair"><i class="l"></i><i class="r"></i><i class="u"></i><i class="d"></i><i class="dot"></i></div>
   <div id="hitmarker"></div>
   <div id="dmg"></div>
@@ -156,6 +161,8 @@ const TEMPLATE = `
     <div class="mgrid">
       <button class="mtile" data-act="story">${warIcon('campaign')}<span><b>Story Mode</b><i data-story-label>Start · 0/16 chapters</i></span></button>
       <button class="mtile" data-act="iron-open">${warIcon('iron')}<span><b>Iron Colossus</b><i>Titan’s Reach · Two modes</i></span></button>
+      <button class="mtile" data-act="mech-battles">${warIcon('iron')}<span><b>Mech Battles</b><i>Clash & Relay Control</i></span></button>
+      <button class="mtile" data-act="mech-fit">${warIcon('customize')}<span><b>Mech Foundry</b><i>Frame, colours & cockpit</i></span></button>
       <button class="mtile" data-act="frontier-open">${warIcon('frontier')}<span><b>Wild Frontiers</b><i>Resource Wars · Extract cargo</i></span></button>
       <button class="mtile" data-act="browse">${warIcon('map')}<span><b>Browse</b><i>Search and favourites</i></span></button>
       <button class="mtile" data-act="battle">${warIcon('custom')}<span><b>Custom Battle</b><i>Playlists, maps & rules</i></span></button>
@@ -238,6 +245,7 @@ export class UI {
   private rackFromHunts=false;
   get onAtlas(){return this.modalKind==='realm'}
   get storyOpen(){return this.modalKind==='story'}
+  get mechOpen(){return this.modalKind==='mech'||this.modalKind==='mechBattles'}
   private browser!: ContentBrowser;
   private packages!: PackagesUI;
   readonly ops: OpsUI;
@@ -469,6 +477,8 @@ export class UI {
 
   private fields = new BattlefieldPicker();
   readonly iron=new IronBrief();
+  readonly mech=new MechFitting();
+  readonly mechBattles=new MechBattles();
   private highlights=new Highlights();
   private realm=new RealmUI();
   readonly hunts=new HuntsUI();
@@ -481,6 +491,8 @@ export class UI {
   private action(act: string, el: HTMLElement) {
     const g = this.game;
     if(act.startsWith('iron-'))return this.iron.act(g,act,el.dataset.v??'');
+    if(act==='mech-fit')return this.mech.open(g);
+    if(act==='mech-battles')return this.mechBattles.open(g);
     if(act.startsWith('realm'))return this.realm.action(g,act,el.dataset.v??'');
     if(act.startsWith('hunt-'))return this.hunts.action(g,act,el.dataset.v??'');
     if(act.startsWith('frontier-'))return this.frontiers.action(g,act,el.dataset.v??'');
@@ -706,6 +718,7 @@ export class UI {
   }
 
   openModal(kind: string) {
+    this.mech.close();
     this.story.stopFilm();
     if (kind !== 'battle') this.fields.close();
     if (kind !== this.modalKind) { $('modalBox').scrollTop = 0; this.packNote = ''; }
@@ -718,6 +731,12 @@ export class UI {
       if(g.state==='menu'&&g.camp&&!g.camp.browsing)g.camp.open('command');
       $('modal').classList.add('show');
       this.story.open(box);
+      return;
+    }
+    if(kind==='mechBattles' || kind==='mech'){
+      $('modal').classList.add('show');
+      if(kind==='mech')this.mech.render(g,box);
+      else this.mechBattles.render(g,box);
       return;
     }
     if(kind==='iron'){
@@ -940,7 +959,8 @@ export class UI {
         ['Medical help and recovery','Check the map for assistance requests. Try Haven evacuation, Bison recovery and the Field pack drill to practise transport and sharing.'],
         ['Camera and accessibility',(g.touch?'Tap View':`Press ${K('KeyV')}`)+' to switch first and third person while playing. On a controller, hold the left stick down and click the right stick. Choose a shoulder in the field pack. Settings adjusts camera distance and smoothing.'],
         ['Match rotation and replay','Custom Battle → Playlists rotates maps. Results includes a 3D film of the whole battle and a recent map replay. Watch before your next match.'],
-        ...MODE_IDS.map(id=>[MODES[id].name,MODES[id].desc]),
+        ['Personal mech', 'Choose a frame, paint, crest and cockpit toy at the Warcamp Mech Foundry. Earn '+MECH_COST+' score in a standard battle with vehicles, then call once on clear ground. '+(g.touch?'Tap Call mech. Use the ability and Camera buttons.':'Press '+K('Enter')+' to call, '+K('KeyF')+' for the frame ability and '+K('KeyC')+' to change camera. On a controller, use LT + Y to call, RB for the ability and B to change camera.')],
+        ...[...MODE_IDS,...MECH_MODE_IDS].map(id=>[MODES[id].name,MODES[id].desc]),
         ...DRILLS.filter(d=>d.group==='Vehicles').map(d=>[d.title,d.brief])
       ];
       box.innerHTML = head('Field Manual') + `<div class="keys">${keys.map(([a, b]) => `<div><span>${a}</span><kbd>${b}</kbd></div>`).join('')}</div>
@@ -1081,7 +1101,7 @@ export class UI {
     }
     $('modal').classList.add('show');
   }
-  closeModal() { this.story.stopFilm(); this.fields.close(); this.modalKind = ''; this.command.closeManage(); $('modal').classList.remove('show'); this.menuFoot(); }
+  closeModal() { this.mech.close(); this.story.stopFilm(); this.fields.close(); this.modalKind = ''; this.command.closeManage(); $('modal').classList.remove('show'); this.menuFoot(); }
   get modalOpen() { return this.modalKind !== ''; }
 
   private classCards() {
@@ -1135,7 +1155,7 @@ export class UI {
     this.solMarks.clear();
     for (const s of m.teams[pt]) { const el = document.createElement('div'); el.className = 'mk s'; el.textContent = s.name; mk.appendChild(el); this.solMarks.set(s, el); }
     for (const btn of document.querySelectorAll<HTMLElement>('[data-cmd="tactical"]')) {
-      btn.classList.toggle('hidden', m.opts.training || btn.id === 'depPlan');
+      btn.classList.toggle('hidden', !!m.mechs?.arena || m.opts.training || btn.id === 'depPlan');
       const label = btn.querySelector('span') ?? btn;
       label.textContent = 'Tactical Pause' + (m.battle.switching === 'off' ? '' : ' · Switch');
     }
@@ -1479,7 +1499,7 @@ export class UI {
     ch.classList.toggle('missile', mount?.kind === 'missile');
     ch.classList.toggle('offline', !!mount && (p.vehicle!.gunOut || !mount.ammo));
     ch.classList.toggle('cycling', mount?.kind === 'missile' && mount.cooldown > 0);
-    const focus = showCh && (mount || (!inVeh && p.showBody)) ? pc.projectFocus(this.v3) : null;
+    const focus = showCh && (mount || p.vehicle?.mech || (!inVeh && p.showBody)) ? pc.projectFocus(this.v3) : null;
     const marker = $('hitmarker');
     ch.style.left = marker.style.left = focus ? (50 + 50*focus.x).toFixed(3)+'%' : '';
     ch.style.top = marker.style.top = focus ? (50 - 50*focus.y).toFixed(3)+'%' : '';
@@ -1573,11 +1593,11 @@ export class UI {
       if (m.scenario) { const tg = m.scenario.tag(o.def.id, p.team); setText(el.children[2] as HTMLElement, tg); setClass(el.children[2] as HTMLElement, 'tg' + (tg ? ' on' : '') + (tg === 'DEFEND' ? ' def' : '')); }
     }
     for (const [s, el] of this.solMarks) {
-      let show = !s.isPlayer && s.state !== 'dead' && !s.vehicle && s.spawnCount > 0 && !inVeh;
+      let show = !s.isPlayer && s.state !== 'dead' && s.spawnCount > 0 && (!s.vehicle && !inVeh || !!s.vehicle?.mech);
       let pos: number[] | null = null;
       const d = Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z);
       const sq = s.squad === p.squad;
-      if (show && (d < 60 || sq || s.state === 'down')) pos = proj(s.pos.x, s.pos.y + (s.state === 'down' ? 0.9 : 2.05), s.pos.z, false);
+      if (show && (d < 60 || sq || s.state === 'down' || s.vehicle?.mech)) pos = proj(s.pos.x, s.pos.y + (s.vehicle?.mech ? s.vehicle.spec.height+.9 : s.state === 'down' ? 0.9 : 2.05), s.pos.z, false);
       show = !!pos && !(mobile && Math.abs(pos[0]-W/2)<32 && Math.abs(pos[1]-H/2)<24);
       if (el.style.display !== (show ? '' : 'none')) el.style.display = show ? '' : 'none';
       if (!show) continue;
@@ -1585,6 +1605,11 @@ export class UI {
       el.style.color = sq ? COL.squad : COL.friend;
       el.style.transform = `translate(${pos![0]}px,${pos![1]}px) translate(-50%,-100%)`;
       el.style.opacity = d > 40 && !sq ? '0.55' : '1';
+      if(s.vehicle?.mech){
+        const hull=Math.ceil(100*s.vehicle.hp/s.vehicle.spec.hp);
+        setText(el,!mobile && d<50?s.name+' · '+hull+'%':'');
+        continue;
+      }
       setText(el, mobile && s.state !== 'down' && !s.bleed && (!sq || d > 20) ? '' : d < 30 || sq || s.state === 'down' ? s.name + (s.state === 'down' ? (s.draggedBy ? ' · being moved' : m.time < s.stabT ? ' · stable' : '') : s.bleed && d < 40 ? ' · bleeding' : '') : s.bleed && d < 40 ? 'bleeding' : '');
     }
     // rally point and outposts
@@ -1600,6 +1625,11 @@ export class UI {
       setText(el, mobile ? label : label + ' ' + Math.round(Math.hypot(x - p.pos.x, z - p.pos.z)) + 'm');
     };
     if (m.rally && m.rally.team === p.team) fx(m.rally.x, m.rally.y + 2.2, m.rally.z, 'RALLY', COL.squad);
+    const own=m.mechs?.personal;
+    if(own?.alive && !own.driver)fx(own.pos.x,own.pos.y+own.spec.height+1,own.pos.z,'YOUR MECH',COL.amber,true);
+    const target=pc.aimedVehicle;
+    if(p.vehicle?.mech && target?.alive && target.team!==p.team)
+      fx(target.pos.x,target.pos.y+target.spec.height+.6,target.pos.z,target.spec.name+' · '+Math.ceil(100*target.hp/target.spec.hp)+'%',COL.enemy);
     const guide = pc.build.truck;
     if (guide?.alive && guide.team === p.team && pc.build.guideUntil > m.time)
       fx(guide.pos.x, guide.pos.y + 3.4, guide.pos.z, 'SUPPLY TRUCK', COL.amber, true);
@@ -1712,7 +1742,24 @@ export class UI {
     const inVeh = !!p.vehicle;
     $('weapon').classList.toggle('hidden', inVeh || p.state !== 'alive');
     $('vehHud').classList.toggle('hidden', !inVeh);
-    if (inVeh) {
+    const bay=m.mechs, call=$('mechCall');
+    call.hidden=!bay || bay.arena || inVeh || p.state!=='alive' || bay.called && !bay.personal.alive;
+    if(bay && !call.hidden){
+      const key=keyName(g.settings.data.binds.Enter??'Enter');
+      const button=g.input.touchMode?'Ready':g.input.padActive?'LT + Y':'['+key+'] Call';
+      call.classList.toggle('ready',bay.ready);
+      setText(call,bay.called ? bay.personal.spec.name+' · '+Math.round(p.pos.distanceTo(bay.personal.pos))+' m' :
+        bay.ready ? button+' · '+bay.personal.spec.name : 'Mech · '+bay.score+' / '+MECH_COST);
+    }
+    $('hud').classList.toggle('piloting',!!p.vehicle?.mech);
+    if(p.vehicle?.mech){
+      const v=p.vehicle, f=MECH_FRAMES[p.vehicle.mech.frame];
+      const status=v.abilityUntil>m.time?'Active '+Math.ceil(v.abilityUntil-m.time)+'s':v.abilityReady>m.time?Math.ceil(v.abilityReady-m.time)+'s':'Ready';
+      setText($('vehName'),v.spec.name+' · '+Math.ceil(v.hp)+' hull');
+      $('vehHp').style.width=(100*v.hp/v.spec.hp)+'%';
+      const stock=v.ammo?v.ammo+' / '+v.spec.ammo:'Reloading '+v.cooldown.toFixed(1)+'s';
+      setText($('vehInfo'),stock+' · '+f.ability+' · '+status);
+    } else if (inVeh) {
       const v = p.vehicle!;
       const rideLesson = g.drill?.drill.id === 'riders';
       const driverTip = g.input.touchMode && !rideLesson && v.type === 'truck' && p.seat === 0 ? pc.campAction.replace('[B]', '•••') : '';

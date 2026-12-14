@@ -7,6 +7,7 @@ import { wildWonders } from './WildWonders';
 import { marchWonders } from './MarchWonders';
 import { ravenChapel } from './RavenChapel';
 import { reachSkyline } from './ReachWonders';
+import { arenaSkyline } from './MechWorks';
 import { worldMat } from '../render/Look';
 import { hash2 } from '../core/math';
 import { tri, quad, type V3 } from '../render/creatures/Sculpt';
@@ -69,6 +70,7 @@ export function fieldWonders(group: THREE.Group, site: Omit<WonderSite,'vista'>)
   marchWonders(scene);
   if (site.map.id==='ravenspike') ravenChapel(scene);
   if (site.map.id==='titans-reach') reachSkyline(scene);
+  if (site.map.id==='starfrost'||site.map.id==='brassworks') arenaSkyline(scene);
   if (!vista.vertexCount) return;
   const mesh = new THREE.Mesh(vista.build(), worldMat);
   mesh.name = 'Skyline · ' + site.map.name;

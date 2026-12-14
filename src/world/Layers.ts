@@ -1,4 +1,4 @@
-import { MODE_IDS, type GameMode, type TimeOfDay, type Weather } from '../config';
+import { mechMode, MODE_IDS, type GameMode, type TimeOfDay, type Weather } from '../config';
 import type { MapDef } from './MapDef';
 import { mapSize } from './Layout';
 import type { Scenario } from '../sim/Scenario';
@@ -78,7 +78,7 @@ export function standardLayers(m: MapDef): MapLayer[] {
 export function layersFor(m: MapDef): MapLayer[] {
   const out = standardLayers(m);
   // Changing the order, removing sites or swapping HQs would strand the escort.
-  if (m.id === 'titans-reach') return out.slice(0, 1);
+  if (m.id === 'titans-reach' || m.modes.some(mechMode)) return out.slice(0, 1);
   for (const l of m.layers ?? []) { const i = out.findIndex((q) => q.id === l.id); if (i >= 0) out[i] = l; else out.push(l); }
   return out;
 }
@@ -133,7 +133,7 @@ export function cleanLayer(raw: unknown, objectiveCount: number): MapLayer | nul
 
 /** Only show the flags visible before deployment. Keep random routes and hidden caches secret. */
 export function previewLayout(m: MapDef, l: MapLayer, mode: GameMode, playerTeam: number): MapLayer {
-  if (['tdm', 'convoy', 'territory', 'caches', 'raas'].includes(mode))
+  if (['mechclash', 'tdm', 'convoy', 'territory', 'caches', 'raas'].includes(mode))
     return { ...l, objectives: [], owners: [], order: undefined };
   if (['koth', 'skirmish', 'survival', 'skyfall'].includes(mode)) {
     const side = l.swap ? 1 - playerTeam : playerTeam;

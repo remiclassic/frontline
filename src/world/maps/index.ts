@@ -6,6 +6,7 @@ import { wildlandMaps } from './wildlands';
 import { ravenspike } from './ravenspike';
 import { marches } from './marches';
 import { TITANS_REACH } from './titansReach';
+import { MECH_ARENAS } from './mechArenas';
 
 import { ALPINE_DIVIDE, REACTOR_ZONE, MEDITERRANEAN_COAST, EMERALD_JUNGLE, CAPITAL_DISTRICT } from './frontiers';
 
@@ -277,5 +278,9 @@ const originals = {
 };
 const additions = [...highlandMaps(originals), ...strongholdMaps(originals), ...wildlandMaps(originals),
   ravenspike(GREEN_VALLEY), ...marches(originals), TITANS_REACH];
-export const MAPS: Record<string, MapDef> = { ...originals, ...Object.fromEntries(additions.map(m => [m.id, m])) };
-export const MAP_IDS = Object.keys(MAPS);
+// The two rosters share lookup and world loading. A regular campaign round
+// cannot spawn in an arena and an arena never borrows a campaign mission.
+const fields = { ...originals, ...Object.fromEntries(additions.map(m => [m.id, m])) };
+export const MAP_IDS = Object.keys(fields);
+export const MECH_MAP_IDS = Object.keys(MECH_ARENAS);
+export const MAPS: Record<string, MapDef> = { ...fields, ...MECH_ARENAS };

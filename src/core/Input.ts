@@ -212,7 +212,7 @@ export class Input {
   setButton(i: number, down: boolean) { if (down && !this.buttons[i]) this.btnPressed[i] = true; this.buttons[i] = down; }
 
   /** Read the first connected controller: sticks move and look, buttons press the same actions as the keyboard. */
-  pollPad(dt: number, inVehicle = false) {
+  pollPad(dt: number, inVehicle = false, canCallMech = false) {
     // Allow continuous turns even with the mouse at the edge of the window.
     if (this.windowed) {
       this.mouseDX += (Number(this.down('ArrowRight')) - Number(this.down('ArrowLeft'))) * 1050 * dt;
@@ -246,6 +246,11 @@ export class Input {
         held.add(useVehicleKey ? vehicleKey : PAD[i]);
       });
       fire = (gp.buttons[7]?.value ?? 0) > 0.3; aim = (gp.buttons[6]?.value ?? 0) > 0.3;
+      // Keep Y latched to Call until released, including the first frame
+      // in the cockpit, where Y would otherwise eject the pilot immediately.
+      if(held.has('KeyE') && (this.padHeld.has('Enter') || canCallMech && aim && !this.padHeld.has('KeyE'))){
+        held.delete('KeyE');held.add('Enter');
+      }
       if (gp.buttons[9]?.pressed && !this.padHeld.has('Escape')) this.onKey('Escape');
       if (gp.buttons[9]?.pressed) held.add('Escape');
       if (held.size || fire || aim || rx || ry) this.padActive = true;

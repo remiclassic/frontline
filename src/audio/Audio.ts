@@ -376,6 +376,12 @@ export class AudioManager {
     this.footsteps.stepAt(x, y, z, surface, quiet);
   }
   land() { this.footsteps.land(); }
+  mechStep() {
+    this.play('thud','sfx',.48,.58);
+    this.play('clack','sfx',.23,.67);
+    this.tone('sfx','sine',83,35,.19,.19);
+    this.tone('sfx','triangle',132,225,.12,.023,.09);
+  }
   hitch(attached:boolean){
     this.play('clack','sfx',.48,attached?.61:.87);
     this.play('token','ui',.24,attached ? .77 : 1.12);

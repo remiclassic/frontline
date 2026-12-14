@@ -74,7 +74,7 @@ export class MatchShop {
 
   show() {
     const g=this.game, m=g.match;
-    if (!m || m.over || g.ui.modalOpen || g.ui.mapOpen || g.spectate || this.open ||
+    if (!m || m.mechs?.arena || m.over || g.ui.modalOpen || g.ui.mapOpen || g.spectate || this.open ||
         !['deploy','playing','paused'].includes(g.state) || g.state!=='deploy' && m.player.state!=='alive') return;
     this.match=m;
     this.resume=g.state==='playing';

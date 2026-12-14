@@ -6,8 +6,8 @@ import { MAP_HALF, heightFn, MAP_SIZES, mapSize } from '../world/Layout';
 import { validateMap, placementIssue, FOOT, type Validation } from '../world/Validate';
 import { mapPreview, clearPreview } from '../ui/MapPreview';
 import { blankMap, normalizeMap, loadCustomMaps, saveCustomMap, deleteCustomMap, resizeMap } from '../world/MapStore';
-import { MAPS } from '../world/maps';
-import { MODES, TEAMS, type GameMode } from '../config';
+import { MAP_IDS, MAPS } from '../world/maps';
+import { MODES, MODE_IDS, TEAMS, type GameMode } from '../config';
 import { standardLayers, layersFor, layerPreview, cleanLayer, type MapLayer } from '../world/Layers';
 import { BATTLEGROUP_IDS, bgLabel } from '../sim/Battlegroups';
 import { EditorDoc, LINE, BOX, clampXZ, type Kind, type Sel, type Item, type BrushMode } from './EditorData';
@@ -575,7 +575,7 @@ export class Editor {
         { label: 'Time of day', type: 'select', opts: ['morning', 'afternoon', 'sunset', 'night'], get: () => W.time, set: (v) => { W.time = v; } }, { label: 'Weather', type: 'select', opts: ['clear', 'overcast', 'fog', 'rain'], get: () => W.default, set: (v) => { W.default = v; } },
         { label: 'Precipitation', type: 'select', opts: ['rain', 'snow', 'dust'], get: () => W.precip, set: (v) => { W.precip = v; } }, { label: 'Ambience', type: 'select', opts: AMBIENCES, get: () => d.audio.ambience, set: (v) => { d.audio.ambience = v; } }] },
       { title: 'Vehicles parked at each headquarters', f: ['rover', 'apc', 'truck', 'tank', 'atv', 'medic', 'heli', 'boat'].map(count) },
-      { title: 'Game modes', f: Object.keys(MODES).map((m) => ({ label: this.modeName(m), type: 'check' as const, get: () => d.modes.includes(m), set: (v: any) => { d.modes = v ? [...d.modes.filter((x) => x !== m), m] : d.modes.filter((x) => x !== m); if (!d.modes.length) d.modes = ['conquest']; if (!d.modes.includes(this.playMode)) this.playMode = d.modes[0]; } })) },
+      { title: 'Game modes', f: MODE_IDS.map((m) => ({ label: this.modeName(m), type: 'check' as const, get: () => d.modes.includes(m), set: (v: any) => { d.modes = v ? [...d.modes.filter((x) => x !== m), m] : d.modes.filter((x) => x !== m); if (!d.modes.length) d.modes = ['conquest']; if (!d.modes.includes(this.playMode)) this.playMode = d.modes[0]; } })) },
     ];
   }
   private renderRight() {
@@ -792,7 +792,7 @@ export class Editor {
       // small rendered picture of each battlefield, drawn from its definition
       const thumb = (def: MapDef | undefined, key: string) => { try { clearPreview(key); const nd = def ? normalizeMap(JSON.parse(JSON.stringify(def))) : null; return nd ? mapPreview(nd, key, 118) : ''; } catch { return ''; } };
       m.innerHTML = `<div class="ed-row"><b style="font-size:15px;letter-spacing:.14em">OPEN / NEW</b><span class="ed-grow"></span><button data-ed="mclose">Close</button></div><h4>Start fresh</h4><button data-ed="new">New blank battlefield</button>
-        <h4>Start from a built-in battlefield</h4><div class="ed-row" style="flex-wrap:wrap">${Object.values(MAPS).map((x) => `<button class="ed-thumb" style="width:118px" data-ed="tmpl" data-v="${x.id}"><img alt="" src="${mapPreview(x, x.id, 132)}">${esc(x.name)}</button>`).join('')}</div>
+        <h4>Start from a built-in battlefield</h4><div class="ed-row" style="flex-wrap:wrap">${MAP_IDS.map(id=>MAPS[id]).map((x) => `<button class="ed-thumb" style="width:118px" data-ed="tmpl" data-v="${x.id}"><img alt="" src="${mapPreview(x, x.id, 132)}">${esc(x.name)}</button>`).join('')}</div>
         <h4>Saved in this browser</h4>${customs.length ? `<div class="ed-thumbs">${customs.map((c) => `<div class="ed-thumb ed-p" style="position:static"><img alt="" src="${thumb(saved[c], 'ed:' + c)}"><b>${esc(c)}</b><span><button data-ed="loadc" data-v="${esc(c)}">Open</button><button data-ed="delc" data-v="${esc(c)}">Delete</button></span></div>`).join('')}</div>` : '<div style="color:var(--dim)">Nothing saved yet.</div>'}
         <p style="color:var(--dim)">Opening another battlefield can be undone with Ctrl+Z.</p>`;
     } else if (kind === 'layers') {

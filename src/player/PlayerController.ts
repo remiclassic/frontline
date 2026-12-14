@@ -2,6 +2,8 @@ import { FOB_COST } from '../config';
 import { seatTransform } from '../render/SeatMotion';
 import { FieldConstruction } from './FieldConstruction';
 import { CameraSweep, lensRadius } from './CameraSweep';
+import { mechEye } from '../sim/MechBay';
+import { MECH_FRAMES } from '../core/Mechs';
 import { CAMP } from '../sim/BuildSites';
 import type { Structure } from '../sim/Match';
 import * as THREE from 'three/webgpu';
@@ -139,6 +141,11 @@ export class PlayerController {
       if (!s.isPlayer) return;
       this.resetTraversal(s);
       this.yaw = s.yaw; this.pitch = m.colossus?s.pitch:0;
+      // An arena jumps straight from the setup button into the cockpit.
+      if(m.mechs?.arena && s.spawnCount===1){
+        this.input.endFrame();
+        this.input.buttons.fill(false);
+      }
       if(m.hunt){
         const b=m.hunt, p=b.pos;
         const range=Math.hypot(p.x-s.pos.x,p.z-s.pos.z);
@@ -162,6 +169,7 @@ export class PlayerController {
     });
     m.ev.on('enterVehicle', ({s,v}: {s: Soldier; v: Vehicle}) => {
       if (!s.isPlayer) return;
+      if(v.mech) this.cockpit=this.mechCockpit;
       this.faceStation(s, v, this.viewedVehicle !== v);
       this.resetTraversal(s);
       this.sprintView=this.compression=this.bobWeight=this.bank=this.seatPitch=this.seatRoll=0;
@@ -181,8 +189,10 @@ export class PlayerController {
       this.shake = Math.max(this.shake, clamp(1.4 - d / (e.r * 3.2), 0, 1));
     });
     m.ev.on('hurt', (e: { target: Soldier; amount: number }) => { if (e.target.isPlayer) this.shake = Math.max(this.shake, clamp(e.amount / 60, 0.15, 0.6)); });
+    m.ev.on('mechImpact',({v,amount})=>{this.shake=Math.max(this.shake,clamp(amount/v.spec.hp*2,.08,.55));});
   }
 
+  private mechCockpit=true;
   /** Enter on the current aim, including when taking over an AI crew member. */
   private faceStation(s: Soldier, v: Vehicle, boarding = false) {
     this.prevVYaw = v.yaw;
@@ -193,7 +203,7 @@ export class PlayerController {
     // particular the outpost exercise relies on facing across the truck.
     if (boarding && !mount && !v.spec.gun && !v.freighter && !v.promenade) return;
     this.yaw = mount?.yaw ?? (v.operator === s ? v.turretYaw : v.yaw);
-    this.pitch = mount?.pitch ?? (v.operator === s ? v.turretPitch - .1 : v.freighter || v.promenade ? -.13 : 0);
+    this.pitch = mount?.pitch ?? (v.operator === s ? v.turretPitch - (v.mech?0:.1) : v.freighter || v.promenade ? -.13 : 0);
   }
 
   /** Cancel latched on-foot state before a spawn, seat change or incapacitation. */
@@ -212,11 +222,20 @@ export class PlayerController {
   }
 
   private eyePosition=new THREE.Vector3();
+  aimedVehicle:Vehicle|null=null;
   private shotThisFrame = false;
   /** Project the point the character is looking at into the offset camera.
    * At close range the centre of the screen can be on the far side of a door. */
   projectFocus(out: THREE.Vector3) {
     const p = this.m.player, v = p.vehicle, mount = v?.mountAt(p.seat);
+    if(v?.mech){
+      const cp=Math.cos(v.turretPitch);
+      const dir=this.fwd.set(-Math.sin(v.turretYaw)*cp,Math.sin(v.turretPitch),-Math.cos(v.turretYaw)*cp);
+      out.copy(v.pos);out.y+=mechEye(v);
+      const hit=this.m.trace(p.team,out.x,out.y,out.z,dir.x,dir.y,dir.z,420,v);
+      this.aimedVehicle=hit.vehicle;
+      return out.addScaledVector(dir,hit.t).project(this.camera);
+    }
     if (v && mount) {
       // Project from the actual firing point, including the next alternating
       // missile pod. Both seat and chase views retain the same point of aim.
@@ -272,6 +291,7 @@ export class PlayerController {
     this.focus = null;
     this.reviveTarget = null;
     this.using = false;
+    if(inp.active && !this.lookFrozen && !this.build.open && inp.hit('Enter') && !s.vehicle)this.m.mechs?.call();
     const onFoot = s.state === 'alive' && !s.vehicle && s.knockdownT <= 0;
     if (s.state === 'alive') {
       this.giveUp = 0;
@@ -970,6 +990,19 @@ export class PlayerController {
   private updateVehicle(s: Soldier, v: Vehicle, dt: number) {
     const m = this.m, inp = this.input, on = inp.active && !this.lookFrozen;
     this.ads = 0;
+    if(v.mech){
+      this.pitch=clamp(this.pitch,-1.18,.76);
+      v.turretYaw=this.yaw; v.turretPitch=this.pitch;
+      v.throttle=on?clamp(+inp.down('KeyW')-+inp.down('KeyS')+inp.moveY,-1,1):0;
+      v.steerIn=on?clamp(+inp.down('KeyA')-+inp.down('KeyD')-inp.moveX,-1,1):0;
+      if(on && !this.freeLook && (inp.buttons[0] || inp.btnPressed[0]) && m.fireCannon(v,s))
+        this.shake=Math.max(this.shake,v.mech.frame==='siege'?.62:.17);
+      if(on && (inp.hit('KeyF') || inp.hit('KeyX')))m.mechs?.activate(v);
+      const arena=m.mechs?.arena;
+      if(on && inp.hit('KeyE') && !arena){m.exitVehicle(s);return;}
+      this.prompt='[LMB] Fire · [F] '+MECH_FRAMES[v.mech.frame].ability+' · [C] Camera'+(arena?'':' · [E] Exit');
+      return;
+    }
     const mount = v.mountAt(s.seat);
     if (!mount) this.pitch = clamp(this.pitch, -0.9, 0.5);
     if (v.operator !== s) this.yaw += angleDiff(this.prevVYaw, v.yaw);
@@ -1127,7 +1160,7 @@ export class PlayerController {
       const v = s.vehicle;
       const mount = v.mountAt(s.seat);
       // Frame a parked crew more closely, then widen back out as the vehicle accelerates.
-      const close = v.type === 'truck' || v.type === 'medic' || v.type === 'apc' || v.type === 'tank'
+      const close = !v.mech && (v.type === 'truck' || v.type === 'medic' || v.type === 'apc' || v.type === 'tank')
         ? 1 - smoothstep(0, 8, Math.abs(v.speed)) : 0;
       const dist = v.spec.cam[0] * (1 - .32 * close);
       // Keep heads clear of the reticle when the crew is framed up close.
@@ -1135,9 +1168,18 @@ export class PlayerController {
         : v.operator === s ? v.spec.cam[1] + .35 * close : v.spec.cam[1] * (1 - .35 * close);
       const cp = Math.cos(this.pitch);
       const fx = -Math.sin(this.yaw) * cp, fy = Math.sin(this.pitch), fz = -Math.cos(this.yaw) * cp;
-      if (this.input.active && this.input.hit('KeyC')) this.cockpit = !this.cockpit;
+      if (this.input.active && this.input.hit('KeyC')) {
+        this.cockpit = !this.cockpit;
+        if(v.mech)this.mechCockpit=this.cockpit;
+      }
       if (this.cockpit) this.vehicleBoom=-1;
-      if (this.cockpit && mount && (mount.kind === 'missile' || v.variant === 'plane')) {
+      if(this.cockpit && v.mech){
+        cam.position.copy(v.pos);cam.position.y+=mechEye(v);
+        const step=sway*Math.min(1,Math.abs(v.speed)/7);
+        cam.position.y+=step*.05*Math.sin(v.wheelSpin*2);
+        cam.rotation.set(this.pitch+jx,this.yaw+jy,step*.009*Math.cos(v.wheelSpin));
+        this.camLag.copy(v.pos);
+      } else if (this.cockpit && mount && (mount.kind === 'missile' || v.variant === 'plane')) {
         // Use the aircraft's nose or tail camera. At steep angles the nose,
         // lower wing and tailplane would otherwise obscure the point of aim.
         const rear = mount.kind === 'gun';

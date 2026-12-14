@@ -39,7 +39,10 @@ import { ColliderWorld } from './world/Colliders';
 import { NavGrid } from './world/NavGrid';
 import { WorldBuilder } from './world/WorldBuilder';
 import { OBJ_DEFS, HQ, MAP, BRIDGE, riverX, setActiveMap } from './world/Layout';
-import { MAPS } from './world/maps';
+import { MAPS, MECH_MAP_IDS } from './world/maps';
+import { loadMech } from './core/Mechs';
+import { keyName } from './core/Bindings';
+import { MODES, MECH_WRECKS } from './config';
 import type { MapDef } from './world/MapDef';
 import { loadCustomMaps } from './world/MapStore';
 import { Match } from './sim/Match';
@@ -91,7 +94,7 @@ function loadBattle(): BattleConfig {
       if(!DIFFICULTY_IDS.includes(b.difficulty))b.difficulty=DEFAULT_BATTLE.difficulty;
       if(!TIME_IDS.includes(b.time))b.time=DEFAULT_BATTLE.time;
       if(!WEATHER_IDS.includes(b.weather))b.weather=DEFAULT_BATTLE.weather;
-      if(typeof b.map!=='string')b.map=DEFAULT_BATTLE.map;
+      if(typeof b.map!=='string'||MECH_MAP_IDS.includes(b.map))b.map=DEFAULT_BATTLE.map;
       if(![0,15,30].includes(b.waves??0))b.waves=0;
       if(!['team','squad','off'].includes(b.switching ?? '')) b.switching = 'team';
       if(!Number.isFinite(b.tickets)||b.tickets<=0)b.tickets=DEFAULT_BATTLE.tickets;
@@ -111,6 +114,7 @@ const nextFrame = () => new Promise<void>((r) => { requestAnimationFrame(() => r
 
 /** Composition root: owns every system and the top-level state machine + frame loop. */
 export class Game {
+  mech = loadMech();
   settings = new Settings();
   input: Input;
   gr: GameRenderer;
@@ -266,6 +270,9 @@ export class Game {
     const skyfall=qs.has('skyfall');
     const field=qs.get('field') || (skyfall?'ravenspike':null);
     if(qs.has('story')) this.ui.openModal('story');
+    else if(qs.has('foundry')) this.ui.mech.open(this);
+    else if(field && MECH_MAP_IDS.includes(field)) this.ui.mechBattles.open(this,field);
+    else if(qs.has('mechs')) this.ui.mechBattles.open(this);
     else if(qs.has('colossus')) this.ui.iron.open(this,qs.get('colossus')==='duel');
     else if (this.useCamp && field && Object.hasOwn(MAPS, field)) {
       Object.assign(this.battle,{map:field},suggestedSettings(field,skyfall?'skyfall':fieldModes(MAPS[field])[0],this.settings.data.quality==='low'));
@@ -868,11 +875,12 @@ export class Game {
       this.state = 'deploy';
       this.ui.screen('deploy');
       this.ui.hud(false);
-      if (this.autoDeploy) {
+      if (this.autoDeploy || this.match?.mechs?.arena) {
         this.autoDeploy=false;
         this.deploy();
         if(this.training && this.pendingDrill){const d=this.pendingDrill;this.pendingDrill='';this.beginDrill(drillById(d));}
-        if(frontier)this.ui.toast('Wild Frontiers','Collect gold diamonds · Return to a green pad','f');
+        if(this.match?.mechs?.arena)this.ui.toast(MODES[this.active.mode].name,this.active.mode==='mechclash'?'Destroy '+MECH_WRECKS+' rival mechs':'Hold two relays to drain enemy power','f');
+        else if(frontier)this.ui.toast('Wild Frontiers','Collect gold diamonds · Return to a green pad','f');
         else if(!hunt&&!this.training&&!this.input.windowed&&(this.state as string)==='playing')this.ui.toast('Quick Play','Follow the objective markers. Esc pauses.','f');
       }
     };
@@ -912,6 +920,7 @@ export class Game {
   private createMatch() {
     this.disposeMatch();
     const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario, hunt:this.huntOrder?.id,
+      mech:this.testing || this.simRng || this.expedition ? undefined : this.mech,
       frontier:this.frontierOrder,bonus:this.frontierOrder&&!this.storyField?frontierBonus():undefined }, this.world.vehicleSpawns, this.world.dyn);
     if(this.expedition){
       const e=this.expedition;
@@ -977,7 +986,10 @@ export class Game {
     if(!m.colossus&&!m.hunt&&!m.frontier&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
     this.bindAudio(m);
     this.deathT = 0; this.endT = 0;
-    m.ev.on('dead', (e: { target: Soldier }) => { if (e.target.isPlayer) this.deathT = 1.6; });
+    m.ev.on('dead', (e: { target: Soldier }) => { if (e.target.isPlayer) {
+      this.deathT = m.mechs?.arena ? 4 : 1.6;
+      if(m.mechs?.arena)this.ui.toast('Mech lost','Fresh frame in 4 seconds','e');
+    } });
     m.ev.on('matchEnd', () => {
       if(this.storyField&&m===this.match)this.story.settle(m);
       const won=m.winner===m.player.team;
@@ -1219,6 +1231,7 @@ export class Game {
    * command post withdraws it and returns to deployment afterwards. */
   enterCommand(tactical = false) {
     const m = this.match;
+    if(m?.mechs?.arena)return;
     if (!m || m.drop?.active || m.hunt || m.over || m.opts.training || this.bench || this.ui.modalOpen || this.still ||
         (this.state !== 'deploy' && this.state !== 'playing' && !(tactical && this.state === 'paused'))) return;
     if (tactical) {
@@ -1399,6 +1412,22 @@ export class Game {
     m.ev.on('hitch',(attached:boolean)=>a.hitch(attached));
     m.ev.on('reload', (d: { reload?: number }) => a.reload(d?.reload ?? 2.2));
     m.ev.on('horn', () => a.horn());
+    m.ev.on('mechReady',v=>{
+      const key=keyName(this.settings.data.binds.Enter??'Enter');
+      this.ui.toast(v.spec.name+' ready',this.touch?'Tap Call mech on foot':'Press '+(this.input.padActive?'LT + Y':key)+' on foot to deploy','f');
+      a.resupply();
+    });
+    m.ev.on('mechDrop',v=>{
+      this.ui.toast(v.spec.name+' deployed',v.spec.role,'f');
+      a.land();a.hitch(true);
+      this.effects.debris(v.pos.x,v.pos.y+.3,v.pos.z,0xb58d5a,15);
+    });
+    m.ev.on('mechPulse',v=>{ if(v.driver?.isPlayer)a.hitch(true); });
+    m.ev.on('mechStep',v=>{
+      if(v.driver?.isPlayer)a.mechStep();
+      else if(m.player.dist2(v)<35*35)a.stepAt(v.pos.x,v.pos.y,v.pos.z,'metal',false);
+    });
+    m.ev.on('mechImpact',()=>a.hurt());
     m.ev.on('inspect', () => a.inspect());
     m.ev.on('vault', () => a.vault());
     m.ev.on('dry', () => a.dry());
@@ -1482,7 +1511,7 @@ export class Game {
     const lodScale = this.gr.lodScale;
     if (this.views) this.views.lodScale = lodScale;
     this.terrain.setDetailScale(lodScale);
-    inp.pollPad(raw, !!m?.player.vehicle);
+    inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready);
     this.touch?.update();
     if(this.state==='menu'&&ui.story.film){
       this.audio.update(dt,false,0,false,ui.story.film.score);
@@ -1553,8 +1582,10 @@ export class Game {
       if (p.vehicle && p.state === 'alive') {
         const vehicle=p.vehicle;
         engine = !vehicle.parked; vspeed = vehicle.speed + (vehicle.throttle !== 0 ? 2 : 0);
-        this.groundTrails.vehicle(vehicle,this.terrain,this.col);
-        this.actionEffects.ride(vehicle,vehicle.pos.y,this.settings.data.reducedMotion);
+        if(!vehicle.mech){
+          this.groundTrails.vehicle(vehicle,this.terrain,this.col);
+          this.actionEffects.ride(vehicle,vehicle.pos.y,this.settings.data.reducedMotion);
+        }
       }
       this.groundTrails.track(p,this.terrain,this.col);
       this.actionEffects.track(p,this.settings.data.reducedMotion);
@@ -1571,7 +1602,10 @@ export class Game {
       }
       if (this.deathT > 0) {
         this.deathT -= dt;
-        if (this.deathT <= 0 && !m.over) {
+        if (this.deathT <= 0 && !m.over && m.mechs?.arena) {
+          if(p.respawnT>0 || !m.deployPlayer('hq'))this.deathT=.1;
+          else this.audio.deploy();
+        } else if (this.deathT <= 0 && !m.over) {
           this.state = 'deploy';
           if (ui.mapOpen) ui.setMap(false);
           ui.hud(false); ui.clickHint(false);
@@ -1683,6 +1717,7 @@ export class Game {
     const glass=this.state==='playing' && this.pc?.scoped && m?.player.slot.def.kind==='optic'
       && !m.player.vehicle && !this.input.touchMode && !this.ui.mapOpen &&
       this.gr.q.post >= 2;
+    this.ui.mech.tick(dt);
     this.gr.render(glass?this.settings.data.fov:undefined);
     this.still?.export(this.canvas);
     this.cinema?.export(this.canvas);

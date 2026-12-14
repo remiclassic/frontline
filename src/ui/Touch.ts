@@ -1,6 +1,7 @@
 import type { Game } from '../Game';
 import { arsenalItem } from '../core/Arsenal';
 import type { Vehicle } from '../sim/Vehicle';
+import type { MechFrame } from '../core/Mechs';
 
 /**
  * Phone and tablet controls, landscape only.
@@ -33,7 +34,7 @@ function buttonContent(id:string, label:string) {
 export function stickRadius(height:number) { return Math.max(36,Math.min(56,height*0.135)); }
 
 /** keys named in prompts that have no button of their own on the main pad: they get one beside the prompt */
-const CTX: Record<string, [string, string]> = { '0':['Digit0','PUSH'], E: ['KeyE','USE'], F: ['KeyF','REVIVE · FIX'], K: ['KeyK', 'BANDAGE'], J: ['KeyJ', 'DRAG'], B: ['KeyB', 'BUILD'], L: ['KeyL', 'PASSENGERS OUT'], X: ['KeyX', 'SWITCH SEAT'], U: ['KeyU', 'TAKE DOWN'] };
+const CTX: Record<string, [string, string]> = { '@':['Enter','CALL MECH'], '0':['Digit0','PUSH'], E: ['KeyE','USE'], F: ['KeyF','REVIVE · FIX'], K: ['KeyK', 'BANDAGE'], J: ['KeyJ', 'DRAG'], B: ['KeyB', 'BUILD'], L: ['KeyL', 'PASSENGERS OUT'], X: ['KeyX', 'SWITCH SEAT'], U: ['KeyU', 'TAKE DOWN'] };
 /** key names in prompts and tips → the touch button that does the same */
 const WORDS: [RegExp, string][] = [
   [/\[0\] Push/g,'[PUSH]'], [/\[0\] /g,'••• '],
@@ -82,6 +83,8 @@ const drillLabels: Record<string,string> = {
 export function touchDrill(flag:string, text:string) {
   return drillLabels[flag] ?? text.replace('left mouse','Fire').replace('right mouse','Aim');
 }
+
+const mechAction:Record<MechFrame,string> = {scout:'RECON',assault:'BOOST',siege:'GUARD',support:'REPAIR'};
 
 /** The small circular button names the next position, including both doors. */
 export function seatAction(v: Vehicle, seat: number) {
@@ -396,7 +399,7 @@ export class TouchControls {
     // Keep the landscape prompt for walking, other activities and battles.
     if(this.portrait){
       const camp=g.state==='menu'?g.camp:undefined;
-      const browsing=g.state==='menu'&&(g.ui.storyOpen||(camp?.browsing&&!g.ui.modalOpen));
+      const browsing=g.state==='menu'&&(g.ui.storyOpen||g.ui.mechOpen||(camp?.browsing&&!g.ui.modalOpen));
       this.rotate.classList.toggle('show',!browsing);
       this.rotate.classList.toggle('can-browse',!!camp?.canBrowse);
       if(g.state==='playing')return g.pause();
@@ -451,7 +454,7 @@ export class TouchControls {
     const park=this.btns.get('m-park')!;
     const command=p?.seat===0?(rig?.parked?'START ENGINE':'PARK'):'REQUEST STOP';
     if(park.textContent!==command){park.textContent=command;park.setAttribute('aria-label',command);}
-    const canPark=!!rig&&(p?.seat===0||!!rig.driver?.ai&&rig.spec.move==='ground'&&!rig.railLength&&!rig.afloat);
+    const canPark=!!rig&&!rig.mech&&(p?.seat===0||!!rig.driver?.ai&&rig.spec.move==='ground'&&!rig.railLength&&!rig.afloat);
     park.style.display=canPark?'':'none';
     const cargo=rig?.type==='truck' && !rig.convoy && p?.seat===0;
     this.root.classList.toggle('delivery',cargo);
@@ -465,11 +468,14 @@ export class TouchControls {
     if (action && action.textContent!==title) { action.textContent=title; action.setAttribute('aria-label',title); }
     this.root.classList.toggle('transport', !!rig && rig.operator !== p && !rig.mountAt(p!.seat));
     this.root.classList.toggle('passenger', !!rig && rig.driver !== p);
-    actionLabel('seat', rig && p && g.drill?.drill.id !== 'riders' ? seatAction(rig, p.seat) : 'SEAT');
+    this.root.classList.toggle('mech',!!rig?.mech);
+    this.root.classList.toggle('arena',!!m?.mechs?.arena);
+    actionLabel('seat', rig?.mech?mechAction[rig.mech.frame]:rig && p && g.drill?.drill.id !== 'riders' ? seatAction(rig, p.seat) : 'SEAT');
     // buttons for the drawer actions the current prompt mentions
     const pr = mode === 'foot' || mode === 'downed' ? g.pc?.prompt ?? '' : '';
     // a button stays while a finger holds it (the prompt changes once the action starts: "Dressing the wound")
-    const prompt = pr + '|' + this.heldContext + '|' + mode;
+    const call = mode==='foot' && m?.mechs?.ready && !building ? '@':'';
+    const prompt = pr + '|' + this.heldContext + '|' + mode+call;
     if (this.lastPrompt === prompt) return;
     this.lastPrompt = prompt;
     const useButton = this.ctx.querySelector('[data-tb="ctx-E"]');
@@ -482,7 +488,7 @@ export class TouchControls {
     if (aidButton && aidButton.textContent!==aidLabel) aidButton.textContent=aidLabel;
     const dragButton = this.ctx.querySelector('[data-tb="ctx-J"]');
     if (dragButton) dragButton.textContent = p?.dragging ? 'RELEASE' : 'DRAG';
-    const keys = [...new Set([...this.heldContext, ...[...pr.matchAll(/\[([A-Z0])\]/g)]
+    const keys = [...new Set([...call,...this.heldContext, ...[...pr.matchAll(/\[([A-Z0])\]/g)]
       .map(x=>x[1]).filter(k=>CTX[k] && (k !== 'E' || mode === 'foot'))])].sort().join('');
     if (!this.heldContext && keys !== this.ctxKeys) {
       this.ctxKeys = keys;

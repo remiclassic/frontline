@@ -28,7 +28,8 @@ import { villageHouse, market, windmill, millWheel, railStation } from './Settle
 import { bastionDrum, belfry, masonry, greatHall } from './Keep';
 import { CAMP_MAP, buildSettlement } from '../warcamp/Settlement';
 import { departure, fieldWonders, waystone, craterPools } from './Wonders';
-import { MAPS } from './maps';
+import { MAPS, MECH_MAP_IDS } from './maps';
+import { buildArena } from './MechWorks';
 import { survey } from './Layout';
 import { trenchWorks } from './TrenchWorks';
 import { ReachWorks } from './ReachWorks';
@@ -2443,6 +2444,14 @@ export class WorldBuilder {
         world:this, col:this.col, frame:this.frame.bind(this), acc:this.acc.bind(this),
         plant:this.addInst.bind(this), paths:this.paths,
       });
+    } else if (MECH_MAP_IDS.includes(MAP.id) && MAPS[MAP.id]===MAP) {
+      const site={
+        map:MAP, h:this.h.bind(this), acc:this.acc.bind(this),
+        smoke:(x:number,y:number,z:number,kind:Smoker['kind'])=>this.smokers.push({x,y,z,kind}),
+      };
+      buildArena(site,this.col,this.nav);
+      for(const o of OBJ_DEFS)this.flagpole(o.x+9,o.z+9,null);
+      this.animateLandmarks=fieldWonders(this.group,site);
     } else {
       this.buildHQ(0);
       this.buildHQ(1);

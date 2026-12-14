@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import { world, match, run, seed, sane, cleanup } from './harness';
 import { front } from '../src/sim/Modes';
-import { MODE_IDS, MODES } from '../src/config';
+import { MECH_MODE_IDS, MODE_IDS, MODES } from '../src/config';
 import { MAP_IDS } from '../src/world/maps';
 
 const stand = (m: ReturnType<typeof match>, team: number, o: { def: { x: number; z: number } }, n = 4) => {
@@ -15,9 +15,10 @@ const hold = (m: ReturnType<typeof match>, team: number, idx: number, seconds: n
 
 describe('game modes', () => {
   test('every mode has a name, a description and rules', () => {
-    expect(MODE_IDS.length).toBe(18);
-    expect(new Set(MODE_IDS)).toEqual(new Set(Object.keys(MODES)));
-    for (const id of MODE_IDS) { expect(MODES[id].name.length).toBeGreaterThan(3); expect(MODES[id].desc.length).toBeGreaterThan(20); }
+    const modes=[...MODE_IDS,...MECH_MODE_IDS];
+    expect(modes.length).toBe(20);
+    expect(new Set(modes)).toEqual(new Set(Object.keys(MODES)));
+    for (const id of modes) { expect(MODES[id].name.length).toBeGreaterThan(3); expect(MODES[id].desc.length).toBeGreaterThan(20); }
   });
 
   test.each(MODE_IDS)('%s runs for five minutes with AI on both sides and stays sane', (mode) => {

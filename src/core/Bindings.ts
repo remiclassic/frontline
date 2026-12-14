@@ -1,5 +1,6 @@
 /** Every rebindable action. The id is the default key code, which is also what the game code asks the input layer about. */
 export const ACTIONS: [string, string][] = [
+  ['Enter', 'Call personal mech'],
   ['Comma', 'Iron Colossus commands (hold)'],
   ['Digit9', 'Match shop · buy and upgrade'],
   ['Backquote', 'Tactical pause · switch soldier'],
@@ -8,7 +9,7 @@ export const ACTIONS: [string, string][] = [
   ['Backslash', 'Dodge · or double-tap a move key'],
   ['Space', 'Jump · vault · climb (helicopter)'], ['ShiftLeft', 'Sprint'], ['KeyC', 'Crouch · vehicle camera'], ['ControlLeft', 'Crouch (hold) · descend'],
   ['KeyH', 'Prone'], ['KeyZ', 'Lean left'], ['KeyX', 'Lean right · switch seat'],
-  ['KeyR', 'Reload'], ['KeyN', 'Fire mode'], ['KeyO', 'Command post'], ['KeyK', 'Bandage (hold)'], ['KeyJ', 'Drag a casualty'], ['KeyY', 'Spot · mark (also middle mouse)'], ['AltLeft', 'Free look (hold)'], ['KeyI', 'Inspect weapon'], ['KeyE', 'Use · doors · enter / exit'], ['KeyF', 'Revive · heal · repair'],
+  ['KeyR', 'Reload'], ['KeyN', 'Fire mode'], ['KeyO', 'Command post'], ['KeyK', 'Bandage (hold)'], ['KeyJ', 'Drag a casualty'], ['KeyY', 'Spot · mark (also middle mouse)'], ['AltLeft', 'Free look (hold)'], ['KeyI', 'Inspect weapon'], ['KeyE', 'Use · doors · enter / exit'], ['KeyF', 'Revive · heal · repair · mech ability'],
   ['KeyG', 'Frag grenade'], ['KeyT', 'Smoke grenade'], ['Period', 'Place rally point'], ['KeyB', 'Forward camp · build menu · unload as driver'], ['KeyU', 'Take down a structure (hold)'], ['KeyL', 'Passengers out (driver)'],
   ['KeyQ', 'Squad orders (hold)'], ['KeyM', 'Tactical map'], ['Tab', 'Scoreboard'], ['Backspace', 'Field pack'], ['KeyV', 'First / third person'], ['BracketRight','Swap shoulder'],
   ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'],

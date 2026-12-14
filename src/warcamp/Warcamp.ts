@@ -16,6 +16,7 @@ import { RiverClub } from './RiverClub';
 import { Practice } from './Practice';
 import { Fitting } from './Fitting';
 import { MotorPool } from './MotorPool';
+import { FoundryView } from './FoundryView';
 import { Gathering } from './Gathering';
 import { gatheringAt, gatherSite } from './GatherSites';
 import { WorksView } from './WorksView';
@@ -39,6 +40,7 @@ export class Warcamp {
   readonly walker:Walker;
   readonly practice:Practice;
   readonly motor:MotorPool;
+  private foundry:FoundryView;
   private fitting:Fitting;
   readonly alpine:Alpine;
   private hidden=false;
@@ -90,6 +92,7 @@ export class Warcamp {
     this.works.refresh();
     this.practice=new Practice(g,this.walker);
     this.motor=new MotorPool(g,this.walker);
+    this.foundry=new FoundryView(g);
     this.fitting=new Fitting(g);
     this.root.id='warcamp';
     this.root.innerHTML=hud(!!g.touch);
@@ -217,6 +220,7 @@ export class Warcamp {
     stick.onlostpointercapture=()=>{this.mx=this.my=0;stick.firstElementChild!.removeAttribute('style')};
   }
   private frameTable() {
+    if(this.page==='mechs'&&!this.root.hidden)return this.foundry.frame($('panel'),this.walker);
     if(!this.tableFrame||this.root.hidden)return;
     this.walker.tableView(true,0,this.tableFrame.getBoundingClientRect().right/innerWidth);
   }
@@ -224,6 +228,7 @@ export class Warcamp {
   get atWarTable() { return this.page==='command'&&!this.hidden; }
   get canBrowse() { return !this.walker.intro&&!this.practice.active&&!this.motor.active&&!this.river.active; }
   private close() {
+    this.foundry.close(this.walker);
     this.residents.frame(this.walker,false);
     this.tableFrame=undefined;
     this.walker.tableView(false);
@@ -282,6 +287,7 @@ export class Warcamp {
   private go(id:string) {
     const p=site(id);
     this.walker.teleport(p.x,p.z,p.yaw);
+    if(id==='mechs')this.walker.pitch=this.walker.first?.235:.182;
     this.tracking='';
     this.close();
   }
@@ -321,7 +327,7 @@ export class Warcamp {
   private contact() {
     const w=this.walker,p=nearest(w.x,w.z);
     // Keep the central table and drill line directly usable from their marks.
-    if(p&&['command','training'].includes(p.id)&&Math.hypot(w.x-p.x,w.z-p.z)<1.1)return;
+    if(p&&['command','training','mechs'].includes(p.id)&&Math.hypot(w.x-p.x,w.z-p.z)<1.1)return;
     return this.residents.nearby(w);
   }
   private act(action:string) {
@@ -370,9 +376,13 @@ export class Warcamp {
         break;
       case 'river':if(h.data.levels.workshop){this.close();w.cancelActions();this.river.start();}break;
       case 'fish':this.river.act();break;
+      case 'lens':this.foundry.choose(i,$('panel'),w);break;
       case 'modal':
         this.modalSource=action;
-        if(arg==='iron')g.ui.iron.open(g);else g.ui.openModal(arg);
+        if(arg==='iron')g.ui.iron.open(g);
+        else if(arg==='mech')g.ui.mech.open(g);
+        else if(arg==='mechBattles')g.ui.mechBattles.open(g);
+        else g.ui.openModal(arg);
         break;
       case 'works':case 'hunts':
         this.modalSource=action;
@@ -480,6 +490,7 @@ export class Warcamp {
     });
     if(id==='command'&&!replace)this.tablePage=0;
     if(this.page!==id){
+      this.foundry.close(w);
       this.fitting.close();
       this.motor.restorePaint();
       this.residents.frame(w,false);
@@ -522,6 +533,7 @@ export class Warcamp {
       case 'training':body=this.practice.panel()+grid(b('modal:training','All guided drills'),b('armory','Change loadout'));break;
       case 'market':title='Inventory';body=inventory(loadHunter(),g.career.laurels);break;
       case 'motor':body=this.fitting.panel(id,this.motor.panel());break;
+      case 'mechs':body=this.foundry.panel();break;
       case 'board':body=missionBoard(this.conversations.dispatch,d.courier,g.career.dailies());break;
       case 'hall':body=b('modal:stats','Challenges & service record')+
         (this.conversations.complete?'<h3>◆ Crown Courier</h3><p>You helped Reed get the supply cart back on the road.</p>':
@@ -577,10 +589,11 @@ export class Warcamp {
     // Keep the avatar beside the menu when browsing from the table. A
     // fitting-room preview or a standalone station has its own camera.
     const fromTable=section&&this.history.some(entry=>entry.page==='command');
-    this.tableFrame=panel.querySelector<HTMLElement>('.wt-layout')??
+    this.tableFrame=id==='mechs'?undefined:panel.querySelector<HTMLElement>('.wt-layout')??
       (fromTable&&!panel.querySelector('.wc-fitting')?panel:undefined);
     if(this.tableFrame)this.frameTable();
     else w.tableView(false);
+    if(id==='mechs')this.foundry.frame(panel,w);
     // Pressing Enter to skip arrival should never also start a match.
     if(arrival&&!g.input.padActive){
       panel.tabIndex=-1;
@@ -696,7 +709,7 @@ export class Warcamp {
     if(this.wasModal&&!modal){
       this.hearth.reload();this.refresh();
       this.frameTable();
-      if(['board','market','hearth','companion','archive','projects','lodge','tailor','armory','barracks','motor'].includes(this.page)){
+      if(['board','market','hearth','companion','archive','projects','lodge','tailor','armory','barracks','motor','mechs'].includes(this.page)){
         const top=$('panel').scrollTop;
         this.open(this.page,true);
         $('panel').scrollTop=top;
@@ -760,6 +773,7 @@ export class Warcamp {
     }
     if(this.toastTime>0 && (this.toastTime-=dt)<=0)text($('status'),'');
     this.alpine.tick(dt);
+    this.foundry.tick(dt);
     this.resources.tick(dt);
     this.homecoming.tick(dt);
     const start=performance.now();
@@ -768,6 +782,8 @@ export class Warcamp {
     this.npcMs=performance.now()-start;
   }
   dispose() {
+    this.foundry.close(this.walker);
+    this.foundry.dispose();
     this.residents.frame(this.walker,false);
     this.g.input.exploring=false;
     this.g.input.unlock();

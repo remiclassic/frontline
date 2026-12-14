@@ -1,5 +1,5 @@
 import { HQ, OBJ_DEFS, MAP, MAP_HALF } from '../world/Layout';
-import type { GameMode } from '../config';
+import { MECH_POWER, MECH_WRECKS, type GameMode } from '../config';
 import { rand } from '../core/math';
 import type { Match, Objective } from './Match';
 import type { Soldier } from './Soldier';
@@ -186,6 +186,50 @@ export const cellsHeld = (m: Match, team: number) => { let n = 0; const o = m.te
 export interface SurvivalState { footlessSince?:number; wave: number; waves: number; pending: Set<Soldier>; breakT: number; left: number; }
 
 export const RULES: Record<GameMode, ModeRules> = {
+  mechclash: {
+    ...base,
+    objectives:()=>[],
+    setup(m) {
+      m.ticketsStart = MECH_WRECKS;
+      m.tickets.fill(MECH_WRECKS);
+      // Score the wreck immediately, even if the last pilot never respawns.
+      m.ev.on('vehicleDestroyed',(v:Vehicle)=>{
+        if (v.mech && !m.over) m.tickets[v.team]=Math.max(0,m.tickets[v.team]-1);
+      });
+    },
+    spawnCost:()=>0,
+    tick:()=>{},
+    focus:()=>OBJ_DEFS[MAP.koth],
+    verdict(m) {
+      const result=standardVerdict(m);
+      if (result && m.tickets.includes(0)) result.reason='Mech reserve exhausted';
+      return result;
+    },
+    status:(m,t)=>`Enemy wrecks · ${MECH_WRECKS-m.tickets[1-t]} / ${MECH_WRECKS}`,
+    summary:m=>`Mechs destroyed · ${MECH_WRECKS-m.tickets[1]} – ${MECH_WRECKS-m.tickets[0]}`,
+  },
+  mechcontrol: {
+    ...base,
+    objectives:()=>all(()=>-1),
+    setup(m) {
+      m.ticketsStart = MECH_POWER;
+      m.tickets.fill(MECH_POWER);
+    },
+    spawnCost:()=>0,
+    tick(m,dt) {
+      for (const side of [0,1]) {
+        const relays=held(m,side);
+        if (relays>=2) m.tickets[1-side]=Math.max(0,m.tickets[1-side]-dt*(relays-1));
+      }
+    },
+    verdict(m) {
+      const result=standardVerdict(m);
+      if (result && m.tickets.includes(0)) result.reason='Relay power depleted';
+      return result;
+    },
+    status:(m,t)=>`Relays · ${held(m,t)} / 3 · ${held(m,t)===3?'Double drain':held(m,t)===2?'Draining enemy power':'Hold two to drain power'}`,
+    summary:m=>`Relay power · ${Math.ceil(m.tickets[0])} – ${Math.ceil(m.tickets[1])}`,
+  },
   breakthrough:ironRules(false),
   duel:ironRules(true),
   skyfall: {

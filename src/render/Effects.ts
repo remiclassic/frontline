@@ -487,6 +487,7 @@ export class Effects {
         }
       }
       if (fleet) for (const v of fleet) {
+        if(v.mech && !v.alive)continue;
         if (this.far(v.pos.x, v.pos.z, 200)) continue;
         if (!v.alive || v.hp < v.spec.hp * 0.35) this.spawn(v.pos.x + rnd(0.6), v.pos.y + 1.6, v.pos.z + rnd(0.6), rnd(0.4) + 0.8, 2.2, rnd(0.4), 2.6, 0.6, 2.8, 0x2b2927, 0x6c6965, -0.2, 0.4);
         if (!v.alive && Math.random() < 0.5) this.spawn(v.pos.x + rnd(0.9), v.pos.y + 1.2, v.pos.z + rnd(0.9), 0, 1.5, 0, 0.5, 0.7, 0.2, 0xffb040, 0xd8401c, -1, 0, 2.4);

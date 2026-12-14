@@ -1,7 +1,7 @@
-import { colossusMode, DEFAULT_BATTLE, MODE_IDS, type BattleConfig, type GameMode } from '../config';
+import { colossusMode, DEFAULT_BATTLE, mechMode, MECH_MODE_IDS, MECH_POWER, MECH_WRECKS, MODE_IDS, type BattleConfig, type GameMode } from '../config';
 import { pickLayer } from '../world/Layers';
 import type { MapDef } from '../world/MapDef';
-import { MAP_IDS, MAPS } from '../world/maps';
+import { MAP_IDS, MAPS, MECH_MAP_IDS } from '../world/maps';
 
 // The first mode is the featured match. The rest are good fits for the same terrain.
 // On the new fields the layer itself names the modes its routes were designed for.
@@ -22,6 +22,7 @@ const classics: Record<string, GameMode[]> = {
 };
 
 export function fieldModes(m: MapDef): GameMode[] {
+  if (MECH_MAP_IDS.includes(m.id)) return [...MECH_MODE_IDS];
   const signature = m.layers?.find(l => l.id === 'signature');
   const modes = signature?.modes ? [...new Set([...signature.modes,...m.layers!.flatMap(l=>l.modes??[])])] :
     classics[m.id] ?? MODE_IDS.filter(id => m.modes.includes(id));
@@ -30,6 +31,7 @@ export function fieldModes(m: MapDef): GameMode[] {
 }
 
 export function fitsMode(m: MapDef, mode: GameMode) {
+  if (mechMode(mode)) return MECH_MAP_IDS.includes(m.id) && m.modes.includes(mode);
   if (colossusMode(mode)) return m.id === 'titans-reach' && m.modes.includes(mode);
   return m.modes.includes(mode) && (mode !== 'siege' || m.props.some(p => p.k === 'gatehouse'));
 }
@@ -57,6 +59,12 @@ export function fieldBattle(map: string, want?: GameMode, low = false): BattleCo
       weather:evening ? 'clear' : m.weather.default, time:evening ? 'sunset' : m.weather.time};
   }
   const mode = want && modes.includes(want) ? want : modes[0];
+  if (mechMode(mode)) return {
+    ...DEFAULT_BATTLE, map, mode, layer:'standard', teamSize:low ? 4 : 6, squadSize:3,
+    minutes:10, tickets:mode==='mechclash'?MECH_WRECKS:MECH_POWER,
+    vehicles:false, vehicleTickets:false, events:false, wildlife:false, switching:'off',
+    time:m.weather.time, weather:m.weather.default,
+  };
   if (colossusMode(mode)) return {
     ...DEFAULT_BATTLE, map, mode, layer:'standard', teamSize:low ? 12 : 20,
     minutes:mode==='duel' ? 15 : 30, tickets:400, vehicles:false, events:false,

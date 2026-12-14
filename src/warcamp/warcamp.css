@@ -80,7 +80,7 @@
   text-shadow:0 .12em .23em #070505;
 }
 #wc-panel:is([data-page=hall],[data-page=archive],[data-page=board],[data-page=talk]) header{--scene:url(/warcamp/ledger.webp)}
-#wc-panel:is([data-page=training],[data-page=motor],[data-page=armory]) header{--scene:url(/warcamp/march.webp)}
+#wc-panel:is([data-page=training],[data-page=motor],[data-page=mechs],[data-page=armory]) header{--scene:url(/warcamp/march.webp)}
 #wc-panel:is([data-page=quick],[data-page=map]) header{--scene:url(/warcamp/scroll.webp)}
 .wc-seal{
   display:grid;place-items:center;flex:none;width:4em;height:4em;color:var(--gold);

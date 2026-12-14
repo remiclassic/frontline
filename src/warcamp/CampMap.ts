@@ -84,6 +84,14 @@ ${[-1,1].map(side=>`<g transform="scale(${side} 1)">
 ${stamp('house',0,-29,1.94)}${stamp('turret',-7,-26)}${stamp('turret',7,-26)}
 ${stamp('turret',0,-33,1.4)}${stamp('house',22,-15,1.1)}
 ${stamp('house',38,13,1.63)}${stamp('house',6,2,.58)}
+<g stroke="#493329" stroke-width=".38">
+  <rect x="32.4" y="-31.1" width="14" height="11.7" rx=".66" fill="#796451"/>
+  <path d="M41-30V-20M45-30V-20" stroke="#e9b755" stroke-width=".7"/>
+  <path d="M43-29V-20" stroke="#edc785" stroke-dasharray="1 .73"/>
+  <path d="M33-29H39.5V-21H33Z" fill="#844030"/>
+  <path d="M33-29L36-27V-22L33-21Z" fill="#d87340" stroke-width=".18"/>
+  <path d="M33-26H39.5M33-24H39.5" stroke="#ffd483" stroke-width=".45"/>
+</g>
 <rect x="-55" y="-37" width="110" height="74" fill="url(#wc-light)"/>
 <g transform="translate(-46 25)">
   <circle r="5.2" fill="#142430" stroke="#edc381" stroke-width=".36"/>

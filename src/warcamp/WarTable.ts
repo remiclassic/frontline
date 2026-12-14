@@ -81,7 +81,7 @@ export function campSection(page: string, tablePage: number) {
     case 'shop': return 'market';
     case 'social': return 'hearth';
     case 'hall': return 'board';
-    case 'training': case 'motor': case 'lodge': return 'play';
+    case 'training': case 'motor': case 'lodge': case 'mechs': return 'play';
     case 'gate': case 'quick': case 'photo': return 'hub';
     default: return sections.find(([id]) => id === page)?.[0];
   }
@@ -124,6 +124,7 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
   </div>
   <div class="wt-tools">
     <button data-camp="shop" title="Armour Shop · ${laurels.toLocaleString()} Laurels">${icon('shop')}Shop<span>${coin}${laurels.toLocaleString()}</span></button>
+    <button data-camp="mechs" title="Mech Foundry · Customize & play mech battles">${icon('iron')}Mechs</button>
     <button data-camp="quick" aria-label="Quick access" title="Quick access">${icon('custom')}</button>
     <button data-camp="${back ? 'back' : 'close'}" title="${back ? 'Back' : 'Explore camp'} (Esc)">${icon(back ? 'back' : 'close')}${back ? 'Back' : 'Explore camp'}</button>
   </div>

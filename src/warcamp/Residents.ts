@@ -17,7 +17,7 @@ type Routine={person:Person,cls:ClassId,stops:Stop[],model?:CampModel,crate?:boo
 const vendorRoles:Record<string,ClassId>={
   command:'support',armory:'rifleman',training:'leader',barracks:'crewman',
   tailor:'scout',motor:'engineer',tavern:'rifleman',hall:'marksman',market:'crewman',
-  board:'scout',infirmary:'medic',workshop:'engineer',gate:'leader',lodge:'marksman'
+  board:'scout',infirmary:'medic',workshop:'engineer',gate:'leader',lodge:'marksman',mechs:'engineer'
 };
 
 export function routines(){
@@ -30,7 +30,7 @@ export function routines(){
     else if(id==='gate')post(3.1,23.5,2.55,8,'wave');
     else if(id==='training')post(x-2.25,z-.2,-2.36,8,'point');
     else post(x-s*1.65+c*1.45,z-c*1.65-s*1.45,yaw+Math.PI+.32,8,
-      id==='market'||id==='tavern'?'wave':id==='motor'||id==='workshop'?'tinker':
+      id==='market'||id==='tavern'?'wave':id==='motor'||id==='workshop'||id==='mechs'?'tinker':
         id==='hall'||id==='barracks'||id==='infirmary'||id==='lodge'?'study':'idle');
   }
   function stay(id:Parameters<typeof neighbour>[0],cls:ClassId,x:number,z:number,yaw:number,gesture:Emote='idle',partner?:Parameters<typeof neighbour>[0]){
@@ -49,6 +49,7 @@ export function routines(){
   stay('iris','engineer',-8.8,7.8,-1.25,'point','berry');
   stay('berry','rifleman',-7.38,7.55,1.86,'wave','iris');
   stay('reed','crewman',36.06,10.52,-1.46,'tinker');
+  stay('copper','crewman',33.95,-19.68,-.41,'study');
   stay('yew','marksman',-45,-10,0,'cheer');
   list.push(
     {person:neighbour('fern'),cls:'medic',stops:[[-3.31,15,1.51,3,'wave'],[-3.3,6,1.15,5],[-2.4,-5,1.32,5,'point'],[-2.4,6,1.5,2]]},

@@ -156,7 +156,8 @@ try{
     // keyboard prompt must select the resident from a walkable spot.
     report.people=[];
     const cast=await page.evaluate(()=>__game.camp.residents.people);
-    assert.equal(cast.length,38);
+    assert.equal(cast.length,40);
+    assert.equal(cast.filter(p=>p.place==='mechs').length,2);
     for(const {name,place,reply} of cast) {
       const reached=await page.evaluate(async name=>{
         const {camp:c}=__game,q=c.residents.locate(name);

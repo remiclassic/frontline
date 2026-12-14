@@ -7,6 +7,7 @@ import type { PlayerController } from '../player/PlayerController';
 import type { CharacterId } from './creatures/Fox';
 import { Cabin } from './Cabin';
 import { Layer } from './viewmodel/Layer';
+import { MechCockpit } from './MechCockpit';
 import { Motion, intensity, type Preferences } from './viewmodel/Motion';
 import { Controls } from './viewmodel/Controls';
 import { Arm } from './viewmodel/Arm';
@@ -88,6 +89,7 @@ export class ViewModel {
   private readonly dye?:number[];
   private readonly gloves?:number[];
   private cabin?:Cabin;
+  private mechCabin?:MechCockpit;
   private controls?:Controls;
   private enter=0;
   private pending=0;
@@ -158,6 +160,7 @@ export class ViewModel {
     }
   }
   dispose(){
+    this.mechCabin?.dispose();
     this.root.removeFromParent();
     for(const arm of this.arms)arm.dispose();
     this.mount.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
@@ -183,6 +186,7 @@ export class ViewModel {
     const p=m.player,opt=this.settings.data,vm=this.layer.camera;
     this.layer.resize((this.camera as THREE.PerspectiveCamera).aspect,opt.viewFov);
     const cockpit=!!(pc.cockpit&&p.vehicle&&p.state==='alive');
+    if(this.mechCabin)this.mechCabin.root.visible=false;
     this.root.visible=cockpit||(!p.showBody&&!p.vehicle&&!pc.scoped&&p.state==='alive'&&p.knockdownT<=0);
     if(p.vehicle)this.motion.switching=.28;
     if(!this.root.visible||cockpit){
@@ -192,9 +196,21 @@ export class ViewModel {
       if(!this.root.visible){this.enter=0;return;}
     }
     this.mount.visible=!cockpit;
-    if(this.cabin)this.cabin.visible=cockpit;
-    if(this.controls)this.controls.visible=cockpit;
+    if(this.cabin)this.cabin.visible=cockpit && !p.vehicle?.mech;
+    if(this.controls)this.controls.visible=cockpit && !p.vehicle?.mech;
     const amount=intensity(opt);
+    for(const arm of this.arms)arm.group.visible=!(cockpit && p.vehicle?.mech);
+    if(cockpit && p.vehicle?.mech){
+      const v=p.vehicle;
+      if(!this.mechCabin){
+        this.mechCabin=new MechCockpit(p.vehicle.mech);
+        this.root.add(this.mechCabin.root);
+      }
+      this.mechCabin.root.visible=true;
+      this.mechCabin.update(dt,v.speed,pc.swayX*14,v.hp/v.spec.hp,
+        m.time-p.lastShotT<.08,vm.aspect,vm.fov,amount);
+      return;
+    }
     if(cockpit){
       if(!this.cabin){
         this.cabin=new Cabin();

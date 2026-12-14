@@ -7,7 +7,9 @@ import { Frontier } from './Frontier';
 import { FieldShop } from './FieldShop';
 import { Skydrop } from './Skydrop';
 import { Colossus } from './Colossus';
-import { colossusMode } from '../config';
+import { colossusMode, mechMode } from '../config';
+import { MECH_FRAMES, type MechLoadout } from '../core/Mechs';
+import { MechBay, mechEye } from './MechBay';
 import { ironTarget } from './Modes';
 import { frontierRules, type FrontierOrder } from './FrontierRules';
 import type { Upgrades } from '../core/FrontierLedger';
@@ -38,7 +40,7 @@ import { DynamicWorld, type Door, type Pane, type Section } from '../world/Dynam
 import { BattleEvents } from './Events';
 import { scaleFor, scaleVehicles, type ScalePlan } from './Scale';
 
-export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; hunt?: BeastId; frontier?:FrontierOrder; bonus?:Upgrades; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
+export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; mech?: MechLoadout; hunt?: BeastId; frontier?:FrontierOrder; bonus?:Upgrades; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
 export interface Objective {
   search?:[number,number];
   crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
@@ -83,6 +85,7 @@ export class Match {
   readonly shop: FieldShop;
   readonly drop?: Skydrop;
   readonly colossus?: Colossus;
+  readonly mechs?: MechBay;
   shopping = false;
   ev = new EventBus();
   /** squad layout, budgets and rules for this battle's size */
@@ -168,6 +171,11 @@ export class Match {
     // Bake once at setup, after all closed routes have registered their cells.
     if(changed||hadDynamic||nav.pending)nav.bakeVehicleGrid(col.all,(x,z)=>terrain.heightAt(x,z));
     const bc = this.battle = opts.battle;
+    if(mechMode(bc.mode)){
+      if(opts.training || opts.hunt || opts.frontier || opts.scenario || !MAP.modes.includes(bc.mode)) bc.mode='conquest';
+      else Object.assign(bc,{teamSize:clamp(Math.round(bc.teamSize),2,8),layer:'standard',respawn:true,
+        vehicles:false,events:false,vehicleTickets:false,switching:'off',roleLimits:false});
+    }
     if (colossusMode(bc.mode) && !opts.training) {
       if(MAP.id !== 'titans-reach' || opts.frontier || opts.hunt) bc.mode='conquest';
       else {
@@ -241,7 +249,7 @@ export class Match {
     this.shop = new FieldShop(this.player, !!hunt || !!frontier, this.ev);
     this.mode = hunt ? huntRules : frontier ? frontierRules : RULES[mode] ?? RULES.conquest;
     let objList = this.mode.objectives(this);
-    if (layer?.objectives && !opts.training && !colossusMode(mode)) {
+    if (layer?.objectives && !opts.training && !colossusMode(mode) && !mechMode(mode)) {
       const keep = objList.filter((o) => layer.objectives!.includes(o.defIdx));
       if (keep.length) objList = keep;
       // starting owners are given by side (west, east); with the sides swapped the east side is team 0
@@ -308,6 +316,10 @@ export class Match {
       }
     }
     if (!bc.respawn && !opts.training) this.ticketsStart = bc.teamSize;
+    if (!opts.training && !hunt && !frontier && !sc && (mechMode(mode) ||
+        opts.mech && bc.vehicles && layer?.vehicles!=='none' && mode!=='skyfall' && mode!=='skirmish')) {
+      this.mechs=new MechBay(this,mechMode(mode),()=>this.nextId++);
+    }
     this.ai = new AISystem(this);
     if (hunt) {
       this.hunt = new BeastEncounter(this, hunt);
@@ -502,7 +514,7 @@ export class Match {
   /** Pick an unobstructed first HQ view before emitting any spawn events. */
   deployPlayer(key: string) {
     const p = this.player;
-    if (this.drop) return this.spawn(p,'hq');
+    if (this.drop || this.mechs?.arena) return this.spawn(p,'hq');
     if (this.hunt) {
       if (!this.spawn(p, 'hq')) return false;
       for (const s of this.squad) if (s.ai && !s.spawnCount) this.spawn(s, 'hq');
@@ -555,6 +567,13 @@ export class Match {
   }
 
   spawn(s: Soldier, key: string) {
+    if(this.mechs?.arena){
+      const home=HQ[s.team],slot=this.teams[s.team].indexOf(s);
+      const yaw=Math.atan2(home.x,home.z);
+      const point=this.mechs.landing(s,home.x-Math.sin(yaw)*(9-8*Math.floor(slot/3)),home.z+[0,-8,8][slot%3],yaw);
+      if(!point){s.respawnT=.5;return false;}
+      return this.spawnAt(s,'hq',point);
+    }
     if (this.drop && !this.drop.active) {
       const {x,z} = this.drop.spawn(s);
       return this.spawnAt(s,'hq',{x,z,yaw:this.drop.yaw(s.team)});
@@ -648,6 +667,7 @@ export class Match {
     this.scenario?.deploy(s,pt.key);
     if (s.ai) s.ai.onSpawn(this.time);
     this.ev.emit('spawn', s);
+    if(this.mechs?.arena) this.mechs.deploy(s,{x:s.pos.x,z:s.pos.z,yaw:s.yaw});
     return true;
   }
 
@@ -694,7 +714,7 @@ export class Match {
     }
     for (let i = 0; i < this.vehicles.length; i++) {
       const v = this.vehicles[i];
-      if (v === ignore) continue;
+      if (v === ignore || (v.mech && !v.alive)) continue;
       const vx = v.pos.x - ox, vz = v.pos.z - oz;
       const proj = vx * dx + vz * dz;
       if (proj < -5 || proj > r.t + 5) continue;
@@ -1112,7 +1132,7 @@ export class Match {
       if (age > mk.life || gone) { this.marks.splice(i, 1); this.ev.emit('markRemove', mk); continue; }
       // a mark follows its contact only while somebody on the team can still see it (recently spotted); otherwise it stays where it was last seen
       if (mk.soldier && this.time - mk.soldier.spottedT < 2.5) { mk.x = mk.soldier.pos.x; mk.y = mk.soldier.pos.y + 2.1; mk.z = mk.soldier.pos.z; }
-      if (mk.vehicle && age < 6) { mk.x = mk.vehicle.pos.x; mk.y = mk.vehicle.pos.y + 2.6; mk.z = mk.vehicle.pos.z; }
+      if (mk.vehicle && age < 6) { mk.x = mk.vehicle.pos.x; mk.y = mk.vehicle.pos.y + (mk.vehicle.mech ? mk.vehicle.spec.height+1 : 2.6); mk.z = mk.vehicle.pos.z; }
     }
   }
 
@@ -1275,24 +1295,38 @@ export class Match {
   fireCannon(v: Vehicle, shooter: Soldier) {
     if (v.operator !== shooter || shooter.vehicle !== v || shooter.state !== 'alive') return false;
     if (v.cooldown > 0 || v.ammo <= 0 || !v.alive || v.gunOut) return false;
-    const big = v.spec.gun === 2;
-    const len = big ? 4.9 : v.type === 'boat' ? 1.6 : 2.9, mh = big ? 1.95 : v.type === 'boat' ? 1.3 : 2.45, wname = big ? 'Tank Cannon' : 'Autocannon';
-    v.cooldown = (big ? 3.3 : 0.38) * (v.seats.some((q) => q && q.cls === 'crewman') ? 0.8 : 1) * (v.eqp <= COMP.damaged ? 1.6 : 1);
+    const frame=v.mech && MECH_FRAMES[v.mech.frame];
+    const big = v.spec.gun === 2 || v.mech?.frame==='siege';
+    const len = frame ? 0 : big ? 4.9 : v.type === 'boat' ? 1.6 : 2.9;
+    const mh = frame ? mechEye(v) : big ? 1.95 : v.type === 'boat' ? 1.3 : 2.45, wname = frame ? v.spec.name : big ? 'Tank Cannon' : 'Autocannon';
+    v.cooldown = frame ? (v.ammo===1?2.4:frame.cycle*(v.abilityUntil>this.time && v.mech?.frame==='assault'?.67:1)) :
+      (big ? 3.3 : 0.38) * (v.seats.some((q) => q && q.cls === 'crewman') ? 0.8 : 1) * (v.eqp <= COMP.damaged ? 1.6 : 1);
     v.ammo--;
     const cp = Math.cos(v.turretPitch);
     const dx = -Math.sin(v.turretYaw) * cp, dy = Math.sin(v.turretPitch), dz = -Math.cos(v.turretYaw) * cp;
-    const ox = v.pos.x + dx * len, oy = v.pos.y + mh + dy * len, oz = v.pos.z + dz * len;
+    let ox = v.pos.x + dx * len, oy = v.pos.y + mh + dy * len, oz = v.pos.z + dz * len;
     this.ffShooter = shooter;
-    const r = this.trace(shooter.team, ox, oy, oz, dx, dy, dz, 420, v);
+    const r = {...this.trace(shooter.team, ox, oy, oz, dx, dy, dz, 420, v)};
     this.ffShooter = null;
     const ex = ox + dx * r.t, ey = oy + dy * r.t, ez = oz + dz * r.t;
     shooter.lastShotT = this.time;
+    // Converge the animated arm on the same hit point as the pilot's sight.
+    // Keep the flash and exhaust out of the first-person camera.
+    if(frame){
+      const forward=Math.min(2.2,r.t*.6), arm=v.spec.hx*.85;
+      ox+=dx*forward+Math.cos(v.turretYaw)*arm;
+      oz+=dz*forward-Math.sin(v.turretYaw)*arm;
+      oy+=dy*forward-v.spec.height*.3;
+    }
     this.ev.emit('shot', { s: shooter, def: null, ox, oy, oz, ex, ey, ez, type: r.type, mat: r.mat, nx: r.nx, ny: r.ny, nz: r.nz, cannon: true, big });
     this.suppressAlong(shooter, ox, oy, oz, dx, dy, dz, r.t, big ? 0.5 : 0.25, r.soldier);
     if (r.type !== 'none') {
-      if (r.type === 'soldier') this.damage(r.soldier!, big ? 400 : 160, shooter, false, true, wname);
-      if (r.type === 'vehicle' && r.vehicle!.team !== shooter.team) this.damageVehicle(r.vehicle!, big ? 950 : 190, shooter);
-      this.explode(ex - dx * 0.2, ey - dy * 0.2 + 0.1, ez - dz * 0.2, big ? 7.5 : 4.6, big ? 230 : 90, shooter, wname, false);
+      if (r.type === 'soldier') this.damage(r.soldier!, frame?.power ?? (big ? 400 : 160), shooter, false, true, wname);
+      if (r.type === 'vehicle' && r.vehicle!.team !== shooter.team) {
+        this.damageVehicle(r.vehicle!, frame?.power ?? (big ? 950 : 190), shooter);
+        if(frame)this.ev.emit('hit',{attacker:shooter,vehicle:r.vehicle,head:false,killed:!r.vehicle!.alive});
+      }
+      if(!frame || big)this.explode(ex - dx * 0.2, ey - dy * 0.2 + 0.1, ez - dz * 0.2, frame ? 4.2 : big ? 7.5 : 4.6, frame ? 65 : big ? 230 : 90, shooter, wname, false);
     }
     return true;
   }
@@ -1357,7 +1391,7 @@ export class Match {
     const wave=this.battle.waves;
     const wait=wave===15 || wave===30 ? Math.ceil((this.time+4)/wave)*wave-this.time :
       (this.battle.mode==='skirmish'||this.drop)?3:RESPAWN_TIME + (t.isPlayer ? 0 : rand(0,5));
-    t.respawnT=this.opts.training?4:!this.battle.respawn?Infinity:wait;
+    t.respawnT=this.mechs?.arena?4:this.opts.training?4:!this.battle.respawn?Infinity:wait;
     this.ev.emit('dead', { target: t });
   }
 
@@ -1433,10 +1467,12 @@ export class Match {
 
   damageVehicle(v: Vehicle, amount: number, attacker: Soldier | null) {
     if (!v.alive) return;
+    if(v.mech?.frame==='siege' && v.abilityUntil>this.time)amount*=.5;
+    if(v.mech && v.driver?.isPlayer && amount>0)this.ev.emit('mechImpact',{v,amount,attacker});
     v.hp -= amount;
     // a solid hit can also damage what makes the vehicle move or what it carries
     const f = amount / v.spec.hp;
-    if (f > 0.03 && v.hp > 0 && !v.convoy) {
+    if (f > 0.03 && v.hp > 0 && !v.convoy && !v.mech) {
       const mob = Math.random() < 0.5, was = compState(mob ? v.mob : v.eqp), loss = f * 1.7 * (0.5 + Math.random());
       if (mob) v.mob = Math.max(0, v.mob - loss); else v.eqp = Math.max(0, v.eqp - loss);
       const now = compState(mob ? v.mob : v.eqp);
@@ -1460,7 +1496,7 @@ export class Match {
     for (const rig of this.vehicles) if (rig.tow===v) rig.tow=null;
     const assigned=this.tasks.owner(v);
     if (assigned) this.tasks.release(assigned,this.time,'cancel','vehicle destroyed');
-    if (v.spec.move==='ground' && !v.afloat) {
+    if (v.spec.move==='ground' && !v.afloat && !v.mech) {
       const {x,y,z}=v.pos, {hx,hz,height}=v.spec;
       this.dyn.wrecks.set(v.id,{
         col:this.col.addBox(x,z,hx,hz,v.yaw,y-0.2,y+height*0.8,MAT_STONE),
@@ -2224,6 +2260,7 @@ export class Match {
   // ------------------------------------------------------------------ vehicles
 
   canBoard(s:Soldier,v:Vehicle) {
+    if(v.mech && (!s.isPlayer || this.mechs?.arena))return false;
     if(v.walker)return v.walker===s&&v.alive;
     if(v.freighter&&s.isPlayer&&s.knockdownT<=0&&v.alive&&v.team===s.team&&v.freeSeat()>=0) {
       const dx=s.pos.x-v.pos.x,dz=s.pos.z-v.pos.z,c=Math.cos(v.yaw),sn=Math.sin(v.yaw);
@@ -2241,6 +2278,7 @@ export class Match {
   }
 
   enterVehicle(s: Soldier, v: Vehicle): boolean {
+    if(v.mech && !this.mechs?.arena && !s.isPlayer)return false;
     if(v.walker&&s!==v.walker)return false;
     if (!v.alive || s.vehicle || s.dragging || s.state !== 'alive' || s.knockdownT > 0 || v.convoy) return false;
     if (s.ai && this.time < v.noBoardT) return false;
@@ -2265,7 +2303,7 @@ export class Match {
 
   exitVehicle(s: Soldier, dying = false, walkDeck=false) {
     const v = s.vehicle;
-    if (!v) return;
+    if (!v || v.mech && !dying && this.mechs?.arena) return;
     const seat=s.seat;
     if (s===v.driver) this.leaveControls(s,v);
     v.seats[s.seat] = null;
@@ -2331,7 +2369,7 @@ export class Match {
   }
 
   recoverable(v:Vehicle,q:Vehicle) {
-    return v!==q && v.alive && v.variant==='recovery' && !q.railLength && q.alive && !q.occupied &&
+    return v!==q && v.alive && v.variant==='recovery' && !q.railLength && !q.mech && q.alive && !q.occupied &&
       !q.convoy && q.team===v.team && q.spec.move==='ground' && !q.tow &&
       !this.vehicles.some(t=>t!==v && t.tow===q);
   }
@@ -2421,6 +2459,7 @@ export class Match {
   }
 
   private updateVehicle(v: Vehicle, dt: number) {
+    if(v.mech){this.mechs!.walk(v,dt);return;}
     if (!v.alive) {
       v.respawnT -= dt;
       if (v.spec.move === 'air') { const g = Math.max(this.groundAt(v.pos.x, v.pos.z, v.pos.y + 0.6), WATER_Y - 0.5); if (v.pos.y > g) { v.pos.y = Math.max(g, v.pos.y - 22 * dt); v.roll += dt * 0.8; } }
@@ -2796,8 +2835,11 @@ export class Match {
     }
     const a0 = performance.now();
     this.colossus?.update(dt);
-    for (const c of this.commanders) c.update(dt);
-    this.ai.update(dt);
+    this.mechs?.update(dt);
+    if(!this.mechs?.arena){
+      for (const c of this.commanders) c.update(dt);
+      this.ai.update(dt);
+    }
     this.aiMs = performance.now() - a0;
     this.updateObjectives(dt);
     if (!this.opts.training) {
