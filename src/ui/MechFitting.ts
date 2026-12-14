@@ -65,7 +65,7 @@ export class MechFitting {
           <h3>Armour paint</h3>${options('paint',names)}
           <h3>House crest</h3>${options('crest',MECH_CRESTS)}
           <h3>Cockpit keepsake</h3>${options('charm',MECH_CHARMS)}
-          <p>Earn ${MECH_COST} score in a standard battle with vehicles. <span class="mfKey"></span> on foot to deploy once. Mech Battles start in the cockpit.</p>
+          <p>Earn ${MECH_COST} score in a standard battle with vehicles. <span class="mfKey"></span> on foot to call one airdrop. Stay near the beacon to board. Mech Battles start in the cockpit.</p>
         </div>
         <footer><span role="status">Equipped</span><button data-act="mech-battles" class="btn primary">Mech Battles &nbsp; ›</button></footer>
       </section>`;

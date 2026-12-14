@@ -53,6 +53,42 @@ test('hoist attachment points follow the carriage and split shoulders in world s
   rig.dispose();
 });
 
+test('dropping frames extend their feet before impact and absorb the landing above planted soles',()=>{
+  for(const frame of Object.keys(MECH_FRAMES) as MechFrame[]){
+    const rig=new MechView({...DEFAULT_MECH,frame});
+    const pose=(age:number)=>rig.update(0,0,0,0,false,12,age);
+    const feet=rig.root.getObjectsByProperty('name','Foot'), rest=feet.map(point);
+    const shadows=rig.root.getObjectByName('Mech foot contact')!;
+    const hull=rig.root.getObjectByName('Carriage')!, height=point(hull).y;
+    const jet=()=>rig.jetAnchor(1,new T.Vector3());
+    const idle=jet();
+    const planted=(age:number)=>{
+      pose(age);
+      expect(shadows.visible).toBe(true);
+      feet.forEach((f,i)=>expect(point(f).distanceTo(rest[i])).toBeLessThan(.001));
+    };
+    rig.update(.1,8,0,0,false); // Seek backwards from a walk
+    pose(-1);
+    expect(feet.every(f=>point(f).y>.3)).toBe(true);
+    expect(shadows.visible).toBe(false);
+    pose(-.05);
+    expect(shadows.visible).toBe(false);
+    planted(0);
+    planted(.14);
+    expect(height-point(hull).y).toBeGreaterThan(.68);
+    expect(idle.y-jet().y).toBeGreaterThan(.44);
+    planted(.2);
+    expect(hull.rotation.x).toBeLessThan(-.2);
+    planted(.6);
+    expect(point(hull).y).toBeGreaterThan(height);
+    planted(.8);
+    const settled=jet();
+    pose(1);
+    expect(jet().distanceTo(settled)).toBeLessThan(.001);
+    rig.dispose();
+  }
+});
+
 test('planted feet stay still during forward and reverse travel',()=>{
   const rig=new MechView(DEFAULT_MECH);
   const feet=rig.root.getObjectsByProperty('name','Foot');

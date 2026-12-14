@@ -981,7 +981,7 @@ export class UI {
         ['Medical help and recovery','Check the map for assistance requests. Try Haven evacuation, Bison recovery and the Field pack drill to practise transport and sharing.'],
         ['Camera and accessibility',(g.touch?'Tap View':`Press ${K('KeyV')}`)+' to switch first and third person while playing. On a controller, hold the left stick down and click the right stick. Choose a shoulder in the field pack. Settings adjusts camera distance and smoothing.'],
         ['Match rotation and replay','Custom Battle → Playlists rotates maps. Results includes a 3D film of the whole battle and a recent map replay. Watch before your next match.'],
-        ['Personal mech', 'Choose a frame, paint, crest and cockpit toy at the Warcamp Mech Foundry. Earn '+MECH_COST+' score in a standard battle with vehicles, then call once on clear ground. '+(g.touch?'Tap Call mech. Use the ability and Camera buttons.':'Press '+K('Enter')+' to call, '+K('KeyF')+' for the frame ability and '+K('KeyC')+' to change camera. On a controller, use LT + Y to call, RB for the ability and B to change camera.')],
+        ['Personal mech', 'Choose a frame, paint, crest and cockpit toy at the Warcamp Mech Foundry. Earn '+MECH_COST+' score in a standard battle with vehicles, then face open ground to call one airdrop. Stay on foot near the beacon to board after landing. '+(g.touch?'Tap Call mech. Use the ability and Camera buttons.':'Press '+K('Enter')+' to call, '+K('KeyF')+' for the frame ability and '+K('KeyC')+' to change camera. On a controller, use LT + Y to call, RB for the ability and B to change camera.')],
         ...[...MODE_IDS,...MECH_MODE_IDS].map(id=>[MODES[id].name,MODES[id].desc]),
         ...DRILLS.filter(d=>d.group==='Vehicles').map(d=>[d.title,d.brief])
       ];
@@ -1283,13 +1283,13 @@ export class UI {
       + (theirs.length ? `<h5>Enemy intentions</h5><ul class="en">${theirs.map(li).join('')}</ul>` : '');
   }
 
-  toast(title: string, sub: string, cls: string) {
+  toast(title: string, sub: string, cls: string, duration=3.2) {
     const t = $('toast');
     t.className = cls;
     (t.children[0] as HTMLElement).textContent = title.toUpperCase();
     (t.children[1] as HTMLElement).textContent = sub.toUpperCase();
     t.style.opacity = '1';
-    this.toastT = 3.2;
+    this.toastT = duration;
   }
   note(text: string) {
     if (this.command?.open) { this.command.note(text); return; }
@@ -1518,7 +1518,8 @@ export class UI {
     const inVeh = !!p.vehicle;
     const mount = p.vehicle?.mountAt(p.seat);
     const primary = p.vehicle?.operator === p;
-    const showCh = alive && !pc.freeLook && !pc.build.open && (inVeh ? primary || !!mount : !pc.scoped && !this.game.vm?.aimDotVisible);
+    $('markers').classList.toggle('hidden',pc.watchingDrop);
+    const showCh = alive && !pc.watchingDrop && !pc.freeLook && !pc.build.open && (inVeh ? primary || !!mount : !pc.scoped && !this.game.vm?.aimDotVisible);
     ch.style.opacity = showCh ? (!inVeh && p.sprinting ? '0.35' : '1') : '0';
     ch.classList.toggle('missile', mount?.kind === 'missile');
     const cycling = primary && p.vehicle!.cooldown > 0 && (!p.vehicle!.mech || !p.vehicle!.ammo || p.vehicle!.mech.frame === 'siege');
@@ -1651,7 +1652,7 @@ export class UI {
     };
     if (m.rally && m.rally.team === p.team) fx(m.rally.x, m.rally.y + 2.2, m.rally.z, 'RALLY', COL.squad);
     const own=m.mechs?.personal;
-    if(own?.alive && !own.driver)fx(own.pos.x,own.pos.y+own.spec.height+1,own.pos.z,'YOUR MECH',COL.amber,true);
+    if(own?.alive && !own.driver && !m.mechs?.arriving)fx(own.pos.x,own.pos.y+own.spec.height+1,own.pos.z,'YOUR MECH',COL.amber,true);
     const target=pc.aimedVehicle;
     if(p.vehicle?.mech && target?.alive && target.team!==p.team)
       fx(target.pos.x,target.pos.y+target.spec.height+.6,target.pos.z,target.spec.name+' · '+Math.ceil(100*target.hp/target.spec.hp)+'%',COL.enemy);
@@ -1768,13 +1769,14 @@ export class UI {
     const inVeh = !!p.vehicle;
     $('weapon').classList.toggle('hidden', inVeh || p.state !== 'alive');
     $('vehHud').classList.toggle('hidden', !inVeh);
-    const bay=m.mechs, call=$('mechCall');
-    call.hidden=!bay || bay.arena || inVeh || p.state!=='alive' || bay.called && !bay.personal.alive;
+    const bay=m.mechs, drop=bay?.arriving, call=$('mechCall');
+    call.hidden=!bay || bay.arena || inVeh || p.state!=='alive' || bay.called && !drop && !bay.personal.alive;
     if(bay && !call.hidden){
       const key=keyName(g.settings.data.binds.Enter??'Enter');
       const button=g.input.touchMode?'Ready':g.input.padActive?'LT + Y':'['+key+'] Call';
       call.classList.toggle('ready',bay.ready);
-      setText(call,bay.called ? bay.personal.spec.name+' · '+Math.round(p.pos.distanceTo(bay.personal.pos))+' m' :
+      setText(call,drop ? (drop.impact>m.time?'Mech inbound · '+(drop.impact-m.time).toFixed(1)+' s':'Mech landed') :
+        bay.called ? bay.personal.spec.name+' · '+Math.round(p.pos.distanceTo(bay.personal.pos))+' m' :
         bay.ready ? button+' · '+bay.personal.spec.name : 'Mech · '+bay.score+' / '+MECH_COST);
     }
     $('hud').classList.toggle('piloting',!!p.vehicle?.mech);

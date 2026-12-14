@@ -7,6 +7,29 @@ import { Vehicle } from './Vehicle';
 
 export const mechEye = (v: Vehicle) => v.spec.height * .87;
 
+export const MECH_DESCENT=2.6, MECH_BRAKE=.75, MECH_SETTLE=.9;
+export interface MechDrop {
+  x:number; y:number; z:number; yaw:number;
+  impact:number;
+  caller:Soldier; spawn:number;
+  phase:'inbound'|'braking'|'landed'|'online';
+}
+
+/** Seconds relative to ground contact. The two arcs meet at 31 m/s.
+ * The jets arrest the fall but leave a final 7 m/s for the suspension. */
+export function dropAltitude(t:number) {
+  if(t>=0)return 0;
+  const s=clamp(-t,0,MECH_DESCENT);
+  if(s<=MECH_BRAKE)return s*(7+8*(s/MECH_BRAKE)**2);
+  const coast=s-MECH_BRAKE;
+  return 15*MECH_BRAKE+coast*(31-4*coast);
+}
+
+function onFoot(p:Soldier) {
+  return p.state==='alive' && !p.vehicle && !p.airborne && !p.swimming &&
+    !p.vaulting && !p.climbing && p.knockdownT<=0 && !p.dragging;
+}
+
 interface Stride {
   vx:number; vz:number;
   target:Vehicle|null; scan:number; aimAt:number;
@@ -24,7 +47,10 @@ export class MechBay {
   readonly personal: Vehicle;
   private readonly hangar = new Map<Soldier, Vehicle>();
   private readonly motion = new Map<Vehicle, Stride>();
-  called = false;
+  /** Retain the original site and time for battle film seeks after boarding. */
+  drop?:MechDrop;
+  get called() { return !!this.drop; }
+  get arriving() { return this.drop && this.drop.phase!=='online' ? this.drop : undefined; }
   private announced = false;
   get score() { return Math.max(0,Math.floor(this.m.playerSummary().score)); }
   get ready() { return !this.arena && !this.called && (this.announced || this.score >= MECH_COST); }
@@ -48,51 +74,91 @@ export class MechBay {
     this.personal = this.hangar.get(m.player)!;
   }
 
-  /** Search in front of the pilot first. Never spend a call on a roof, behind
-   * a wall, inside another hull or in deep water. */
+  private clear(v:Vehicle,x:number,y:number,z:number) {
+    const m=this.m,r=v.spec.hx+.15;
+    const height=v.spec.height+(this.arena?.4:dropAltitude(-MECH_DESCENT));
+    return !m.nav.isBlocked(x,z) && !m.col.resolveCircle({x,z},r,y,height,.35) &&
+      !m.vehicles.some(o=>o.alive && Math.hypot(x-o.pos.x,z-o.pos.z)<r+Math.hypot(o.spec.hx,o.spec.hz));
+  }
+
+  /** Arena starts spread around the pad. On foot, search a fan in sight of
+   * the caller, with room to watch the approach and a clear sky overhead. */
   landing(s:Soldier,x:number,z:number,yaw:number) {
     const m=this.m, v=this.arena ? this.hangar.get(s)! : this.personal;
-    const radius=v.spec.hx+.15;
-    for(let i=0;i<(this.arena?97:33);i++){
-      const a=yaw+i*2.399963, r=i===0?0:3.6+Math.floor((i-1)/8)*1.6;
+    for(let i=0;i<(this.arena?97:36);i++){
+      const side=Math.floor(i/4);
+      const a=yaw+(this.arena?i*2.399963:Math.ceil(side/2)*(side%2?1:-1)*.22);
+      const r=this.arena?(i===0?0:3.6+Math.floor((i-1)/8)*1.6):[8.2,10,6.4,4.6][i%4];
       const px=x-Math.sin(a)*r,pz=z-Math.cos(a)*r;
-      if(Math.max(Math.abs(px),Math.abs(pz))>MAP_HALF-4 || m.nav.isBlocked(px,pz)) continue;
+      if(Math.max(Math.abs(px),Math.abs(pz))>MAP_HALF-4) continue;
       const y=m.terrain.heightAt(px,pz);
-      if(y<WATER_Y-.25 || (!this.arena && (Math.abs(y-s.pos.y)>1.45 ||
-        r>0 && m.col.raycast(x,s.pos.y+1.3,z,(px-x)/r,0,(pz-z)/r,r,{t:r,nx:0,ny:0,nz:0,mat:0})))) continue;
-      if(m.col.resolveCircle({x:px,z:pz},radius,y,v.spec.height+.4,.35)) continue;
-      if(m.vehicles.some(o=>o.alive && Math.hypot(px-o.pos.x,pz-o.pos.z)<radius+Math.hypot(o.spec.hx,o.spec.hz))) continue;
-      if(!this.arena && m.soldiers.some(o=>o!==s && !o.vehicle && o.state!=='dead' && Math.hypot(px-o.pos.x,pz-o.pos.z)<radius+.45)) continue;
+      if(y<WATER_Y-.25 || !this.clear(v,px,y,pz))continue;
+      if(!this.arena && (m.reachableSupply(s,px,y,pz,11)===Infinity ||
+        m.soldiers.some(o=>!o.vehicle && o.state!=='dead' && Math.hypot(px-o.pos.x,pz-o.pos.z)<v.spec.hx+.6)))continue;
       return {x:px,z:pz,yaw};
     }
   }
 
-  deploy(s:Soldier, point:{x:number;z:number;yaw:number}) {
-    const m=this.m,v=this.arena?this.hangar.get(s)!:this.personal;
+  private place(v:Vehicle, point:{x:number;z:number;yaw:number}) {
     v.reset();
-    v.pos.set(point.x,m.terrain.heightAt(point.x,point.z),point.z);
+    v.pos.set(point.x,this.m.terrain.heightAt(point.x,point.z),point.z);
     v.turretYaw=v.yaw=point.yaw;
     v.turretPitch=-.035;
     this.motion.set(v,{vx:0,vz:0,target:null,scan:0,aimAt:0,path:[],next:0,routeAt:0});
+  }
+
+  deploy(s:Soldier, point:{x:number;z:number;yaw:number}) {
+    const m=this.m,v=this.arena?this.hangar.get(s)!:this.personal;
+    this.place(v,point);
     if(!m.enterVehicle(s,v)) { v.alive=false; return false; }
     s.pos.copy(v.pos);
     m.ev.emit('vehicleRespawn',v);
     return true;
   }
 
-  call() {
+  call(yaw=this.m.player.yaw) {
     const m=this.m,p=m.player;
     if(this.arena || m.over) return false;
+    if(this.arriving){m.notice('Mech drop in progress');return false;}
     if(this.called){ m.notice(this.personal.alive?'Your mech is already in the field':'Mech lost · one call per battle'); return false; }
     if(!this.ready){ m.notice('Mech call · '+this.score+' / '+MECH_COST+' score'); return false; }
-    if(p.state!=='alive' || p.vehicle || p.airborne || p.swimming || p.vaulting || p.climbing || p.knockdownT>0 || p.dragging){
+    if(!onFoot(p)){
       m.notice('Call your mech on foot from firm ground'); return false;
     }
-    const point=this.landing(p,p.pos.x,p.pos.z,p.yaw);
-    if(!point || !this.deploy(p,point)){ m.notice('Find clear ground for your mech'); return false; }
-    this.called=true;
-    m.ev.emit('mechDrop',this.personal);
+    const point=this.landing(p,p.pos.x,p.pos.z,yaw);
+    if(!point){ m.notice('Face clear ground to call your mech'); return false; }
+    this.drop={...point,y:m.terrain.heightAt(point.x,point.z),impact:m.time+MECH_DESCENT,
+      caller:p,spawn:p.spawnCount,phase:'inbound'};
+    m.ev.emit('mechInbound',this.drop);
     return true;
+  }
+
+  private approach(d:MechDrop) {
+    const m=this.m,v=this.personal,t=m.time-d.impact;
+    if(d.phase==='inbound' && t>=-MECH_BRAKE){
+      d.phase='braking';
+      m.ev.emit('mechBrake',d);
+    }
+    if(d.phase==='braking' && t>=0){
+      // A vehicle or a new structure may have crossed into the drop zone.
+      if(!this.clear(v,d.x,d.y,d.z)){
+        this.drop=undefined;
+        m.notice('Landing blocked · call your mech again');
+        return;
+      }
+      this.place(v,d);
+      d.phase='landed';
+      m.ev.emit('vehicleRespawn',v);
+      m.ev.emit('mechDrop',v);
+    }
+    if(d.phase==='landed' && t>=MECH_SETTLE){
+      d.phase='online';
+      if(!v.alive)return;
+      const p=m.player;
+      if(p===d.caller && p.spawnCount===d.spawn && onFoot(p) &&
+        m.reachableSupply(p,v.pos.x,v.pos.y,v.pos.z,12)<Infinity && m.enterVehicle(p,v))p.pos.copy(v.pos);
+      m.ev.emit('mechOnline',v);
+    }
   }
 
   activate(v:Vehicle) {
@@ -121,6 +187,7 @@ export class MechBay {
 
   update(dt:number) {
     if(!this.arena){
+      if(this.arriving)this.approach(this.arriving);
       if(!this.announced && this.ready){
         this.announced=true;
         this.m.ev.emit('mechReady',this.personal);

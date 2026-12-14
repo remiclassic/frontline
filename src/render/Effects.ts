@@ -199,6 +199,12 @@ export class Effects {
       else this.onShot(e);
     });
     m.ev.on('explosion', (e: { x: number; y: number; z: number; r: number; big: boolean }) => this.explosion(e.x, e.y, e.z, e.r));
+    m.ev.on('mechDrop',v=>{
+      if(this.reducedMotion())return;
+      this.boomLight.position.copy(v.pos);
+      this.boomLight.position.y+=1.4;
+      this.boomLight.intensity=185;
+    });
     m.ev.on('hurt', (e: { target: Soldier }) => {
       const t = e.target;
       if (t.isPlayer || this.far(t.pos.x, t.pos.z, 120)) return;

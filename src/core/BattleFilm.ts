@@ -1,5 +1,6 @@
 import { CLASS_IDS, WEAPONS, type Weather } from '../config';
 import { clamp } from './math';
+import { dropAltitude, MECH_DESCENT } from '../sim/MechBay';
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
@@ -174,6 +175,7 @@ export class BattleFilm {
     m.ev.on('revive',({target,by}:{target:Soldier;by?:Soldier})=>{if(target.isPlayer||by?.isPlayer||target.companion)mark('Rescue · '+target.name,target);});
     m.ev.on('kill',({attacker,target}:{attacker?:Soldier;target:Soldier})=>{if(attacker?.isPlayer||target.isPlayer)mark(target.name+' down',target);});
     m.ev.on('vehicleDestroyed',(v:Vehicle)=>mark(v.spec.name+' lost',undefined,v));
+    m.ev.on('mechDrop',(v:Vehicle)=>mark(v.spec.name+' airdrop',m.player));
     m.ev.on('scenarioGoal',()=>mark('Mission goal',m.player));
     m.ev.on('section',(s:{stage:number;kind:string})=>{if(s.stage===3&&s.kind!=='pine')mark('Collapse · '+s.kind,m.player);});
     m.ev.on('control',({player}:{player:Soldier})=>mark('Taking over · '+player.name,player));
@@ -237,6 +239,14 @@ export class BattleFilm {
         cursor+=2;
       }
       v.alive=!!u[i+12];v.afloat=!!u[i+13];v.cargo=u[i+14];v.hp=u[i+15];v.seats.fill(null);
+      // A thin film may not have a sample at the instant of touchdown.
+      // Follow the drop until the first grounded sample, never past a wreck.
+      const drop=m.mechs?.drop;
+      if(drop && v.id===m.mechs?.personal.id && !v.alive && v.hp>0 && time>=drop.impact-MECH_DESCENT){
+        v.pos.set(drop.x,drop.y+dropAltitude(time-drop.impact),drop.z);
+        v.yaw=v.turretYaw=drop.yaw;
+        v.alive=time>=drop.impact;
+      }
     });
     const x=a.people,y=b.people;
     pose.people.forEach((s,j)=>{

@@ -3,7 +3,7 @@ import { seatTransform } from '../render/SeatMotion';
 import { FieldConstruction } from './FieldConstruction';
 import { CameraSweep, lensRadius } from './CameraSweep';
 import { CombatStance } from './CombatStance';
-import { mechEye } from '../sim/MechBay';
+import { mechEye, dropAltitude } from '../sim/MechBay';
 import { MECH_FRAMES } from '../core/Mechs';
 import { CAMP } from '../sim/BuildSites';
 import type { Structure } from '../sim/Match';
@@ -193,6 +193,20 @@ export class PlayerController {
     });
     m.ev.on('hurt', (e: { target: Soldier; amount: number }) => { if (e.target.isPlayer) this.shake = Math.max(this.shake, clamp(e.amount / 60, 0.15, 0.6)); });
     m.ev.on('mechImpact',({v,amount})=>{this.shake=Math.max(this.shake,clamp(amount/v.spec.hp*2,.08,.55));});
+    m.ev.on('mechInbound',()=>{
+      // LT is part of the controller call chord. A fresh press after
+      // releasing it still takes the pilot straight back to aiming.
+      const modifier=input.padActive && input.buttons[2];
+      if(modifier){this.ads=0;this.aimOn=this.scoped=false;}
+      if(!settings.data.reducedMotion && settings.data.motionIntensity)
+        this.watchDrop={pitch:this.pitch,yaw:this.yaw,modifier};
+    });
+    m.ev.on('mechDrop',v=>{
+      const force=1-smoothstep(9,36,camera.position.distanceTo(v.pos));
+      this.shake=Math.max(this.shake,.98*force);
+      if(!m.player.vehicle)this.landDip=Math.max(this.landDip,.24*force);
+    });
+    m.ev.on('mechOnline',v=>{if(v.driver?.isPlayer)this.autoBoardAt=m.time;});
     m.ev.on('shot', ({ s, cannon, mounted, missile, ex, ey, ez }) => {
       if (s === m.player && (cannon || mounted) && !missile) {
         this.crewImpact.set(ex, ey, ez);
@@ -202,6 +216,35 @@ export class PlayerController {
   }
 
   private mechCockpit=true;
+  private autoBoardAt=-Infinity;
+  private watchDrop?:{pitch:number;yaw:number;modifier:boolean};
+  get watchingDrop(){return !!this.watchDrop && !!this.m.mechs?.arriving;}
+
+  /** Let an idle pilot follow the incoming frame. Look, aim or action input
+   * takes over immediately at the current angle, with no snap back. */
+  private followDrop(s:Soldier) {
+    const d=this.m.mechs?.arriving, start=this.watchDrop, inp=this.input, settings=this.settings.data;
+    if(!start)return;
+    if(!inp.buttons[2])start.modifier=false;
+    if(!d || s!==d.caller || s.spawnCount!==d.spawn || s.state!=='alive' || s.vehicle ||
+      s.climbing || s.vaulting || s.airborne || s.knockdownT>0 || this.lookFrozen || this.freeLook || this.ads>.01 ||
+      inp.moveX || inp.moveY || inp.down('KeyW') || inp.down('KeyS') || inp.down('KeyA') || inp.down('KeyD') ||
+      inp.mouseDX || inp.mouseDY || inp.buttons[0] || (inp.buttons[2] && !start.modifier) || this.build.open ||
+      settings.reducedMotion || !settings.motionIntensity){
+      this.watchDrop=undefined;
+      return;
+    }
+    const t=this.m.time-d.impact,dx=d.x-s.pos.x,dz=d.z-s.pos.z;
+    const distance=Math.hypot(dx,dz), turn=angleDiff(start.yaw,yawTo(dx,dz));
+    if(distance<3 || Math.abs(turn)>1.1){this.watchDrop=undefined;return;}
+    const weight=smoothstep(-2.4,-1.65,t)*settings.motionIntensity;
+    const lift=.9*smoothstep(-1.99,-1.07,t);
+    const target=Math.atan2(d.y+dropAltitude(t)+2.35-s.pos.y-s.eye,distance);
+    this.pitch=lerp(start.pitch,Math.min(.07+lift,target),weight);
+    // Keep the frame clear of the pilot's silhouette over either shoulder.
+    const side=this.thirdPerson?this.shoulder*.26:0;
+    this.yaw=start.yaw+(turn+side)*weight;
+  }
   /** Enter on the current aim, including when taking over an AI crew member. */
   private faceStation(s: Soldier, v: Vehicle, boarding = false) {
     this.prevVYaw = v.yaw;
@@ -312,7 +355,8 @@ export class PlayerController {
     this.focus = null;
     this.reviveTarget = null;
     this.using = false;
-    if(inp.active && !this.lookFrozen && !this.build.open && inp.hit('Enter') && !s.vehicle)this.m.mechs?.call();
+    if(this.watchDrop)this.followDrop(s);
+    if(inp.active && !this.lookFrozen && !this.build.open && inp.hit('Enter') && !s.vehicle)this.m.mechs?.call(this.yaw);
     const onFoot = s.state === 'alive' && !s.vehicle && s.knockdownT <= 0;
     if (s.state === 'alive') {
       this.giveUp = 0;
@@ -447,8 +491,8 @@ export class PlayerController {
     const dodging = this.actions.dodging;
     if (st.toggleAim || inp.touchMode) { if (on && inp.btnPressed[2]) this.aimOn = !this.aimOn; if (wantSprint || s.reloadT > 0) this.aimOn = false; }
     const melee = arsenalItem(def.id)?.family === 'melee';
-    if (melee || this.build.open) this.aimOn = false;
-    const aiming = on && !this.build.open && !dodging && !melee && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
+    if (melee || this.build.open || this.watchDrop?.modifier) this.aimOn = false;
+    const aiming = on && !this.build.open && !this.watchDrop?.modifier && !dodging && !melee && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
     s.sprinting = wantSprint && !s.crouch;
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
     this.scoped = this.ads > 0.82 && (def.kind==='optic' || def.zoom >= 3) && s.state === 'alive';
@@ -1084,7 +1128,7 @@ export class PlayerController {
         this.shake=Math.max(this.shake,v.mech.frame==='siege'?.62:.17);
       if(on && (inp.hit('KeyF') || inp.hit('KeyX')))m.mechs?.activate(v);
       const arena=m.mechs?.arena;
-      if(on && inp.hit('KeyE') && !arena){m.exitVehicle(s);return;}
+      if(on && inp.hit('KeyE') && !arena && this.autoBoardAt!==m.time){m.exitVehicle(s);return;}
       this.prompt='[LMB] Fire · [F] '+MECH_FRAMES[v.mech.frame].ability+' · [C] Camera'+(arena?'':' · [E] Exit');
       return;
     }
@@ -1338,6 +1382,11 @@ export class PlayerController {
         : Math.sin(this.bob)*bobAmp*.19+sway*(this.bank*(1-this.ads)-this.lean*.15-.023*evade*s.gait.dodgeSide);
       cam.rotation.set(this.pitch + this.recoilP + jx, this.yaw + this.recoilY + jy, roll);
       if (!down) fov = lerp(fov, fov / this.zoomFor(s), this.ads) + intensity*(this.sprintView*3 + evade*2);
+      if(this.watchingDrop){
+        const t=m.time-m.mechs!.arriving!.impact;
+        const focus=smoothstep(-2.26,-1.24,t)*(1-smoothstep(-.04,.49,t));
+        fov-=intensity*focus*Math.min(15,Math.max(0,fov-61));
+      }
     }
     this.eyePosition.copy(cam.position);
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = damp(cam.fov, fov, 12, dt); cam.updateProjectionMatrix(); }

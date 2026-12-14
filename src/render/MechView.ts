@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import { MECH_COLORS, type MechLoadout } from '../core/Mechs';
-import { clamp, damp, lerp, TAU } from '../core/math';
+import { clamp, damp, lerp, smoothstep, TAU } from '../core/math';
 import { release, sharedMat } from '../world/Geo';
 import { FootShadows } from './FootShadows';
 import { MechForge, brass, coal, sides, steel } from './MechForge';
@@ -24,6 +24,7 @@ function segment(mesh:T.Mesh,y:number,z:number,dy:number,dz:number){
  * lamps and pennant traverse together. Twins of the same livery share molds. */
 export class MechView {
   readonly root=new T.Group();
+  get widthScale(){return dimensions[this.loadout.frame][0];}
   private model:Model;
   private key:string;
   private carriage:T.Mesh;
@@ -106,12 +107,16 @@ export class MechView {
   shoulderAnchor(side:-1|1,out:T.Vector3){
     return this.limbs[side===-1?0:1].shoulder.localToWorld(out.set(0,hookHeight(this.loadout.frame),0));
   }
+  /** Underside of the twin bronze cylinders on the rear of the carriage. */
+  jetAnchor(side:-1|1,out:T.Vector3){
+    return this.carriage.localToWorld(out.set(.726*side,.23,1.089));
+  }
   private placeCarriage(){
     this.carriage.position.y=this.belt.position.y+.26+1.35*this.open;
     for(const limb of this.limbs)limb.shoulder.position.set(limb.s*(1.28+1.3*this.open),1.15,0);
   }
 
-  update(dt:number,speed:number,aimYaw:number,aimPitch:number,firing:boolean,distance=0){
+  update(dt:number,speed:number,aimYaw:number,aimPitch:number,firing:boolean,distance=0,touchdown=1){
     const far=distance>(this.far?62:72);
     if(far!==this.far){
       this.far=far;
@@ -121,6 +126,8 @@ export class MechView {
     this.time+=dt;
     const scale=dimensions[this.loadout.frame][2];
     const velocity=speed/scale;
+    // A backwards seek can revisit the drop after the rig has been walking.
+    if(touchdown<.8)this.gait=this.swing=this.recoil=0;
     this.swing=damp(this.swing,Math.min(1,Math.abs(velocity)/3.5),14,dt);
     const stride=.93;
     // At a walk both soles briefly touch. At a run the contact phase shortens
@@ -130,40 +137,55 @@ export class MechView {
     this.gait=(this.gait+velocity*stance*dt/(2*stride*Math.max(.15,this.swing)))%1;
     this.recoil=firing&&this.fresh?1:damp(this.recoil,0,15,dt);
     this.fresh=!firing;
+    // Seconds from contact, also sampled directly when scrubbing a battle film.
+    // Extend both feet before impact. The suspension brakes the chassis first,
+    // then the heavy carriage pitches forward as the legs start pushing back.
+    let tuck=0,brace=0,stroke=0,bow=0,rebound=0,flutter=0;
+    if(touchdown<.8){
+      tuck=1-smoothstep(-.74,-.09,touchdown);
+      brace=1-smoothstep(.24,.74,touchdown);
+      stroke=(1-(1-clamp(touchdown/.14,0,1))**2)*(1-smoothstep(.17,.6,touchdown));
+      bow=smoothstep(.015,.2,touchdown)*(1-smoothstep(.22,.68,touchdown));
+      rebound=smoothstep(.46,.6,touchdown)*(1-smoothstep(.6,.8,touchdown));
+      flutter=Math.sin(24*touchdown)*(touchdown<0?.15:1-smoothstep(0,.8,touchdown));
+    }
     const phase=this.gait*TAU,bounce=this.swing*(.057*Math.cos(phase*2)-.056);
-    this.belt.position.y=2.29+bounce;
+    this.belt.position.y=2.29+bounce-.23*tuck-.8*stroke+.066*rebound;
     this.belt.rotation.y=.072*Math.sin(phase)*this.swing;
     this.placeCarriage();
-    this.carriage.rotation.set(.011*Math.sin(this.time*1.82)+.023*this.recoil,aimYaw,
-      .033*Math.sin(phase)*this.swing,'YXZ');
-    this.pennant.rotation.set(.074*Math.sin(this.time*4.4),Math.PI+.314+.157*Math.sin(this.time*3.8),
-      .045*Math.sin(this.time*3.15));
+    this.carriage.rotation.set(.011*Math.sin(this.time*1.82)+.023*this.recoil-.14*tuck-.23*bow+.036*rebound,
+      aimYaw,.033*Math.sin(phase)*this.swing+.06*tuck,'YXZ');
+    this.pennant.rotation.set(.074*Math.sin(this.time*4.4),Math.PI+.314+.157*Math.sin(this.time*3.8)+.38*tuck+.36*flutter,
+      .045*Math.sin(this.time*3.15)+.077*flutter);
     this.glow.color.setScalar(1.15+.073*Math.sin(this.time*7));
     this.shadows.mesh.count=0;
     for(const {s,hip,shin,foot,hand,shoulder} of this.limbs){
       const t=(this.gait+1+(s===1?0:.5))%1;
       const v=Math.max(0,(t-stance)/(1-stance));
       const travel=t<stance?2*t/stance-1:1-2*v*v*(3-2*v);
-      const z=lerp(.118*s,travel*stride,this.swing);
-      const lift=.413*Math.sin(Math.PI*v)**2*this.swing;
+      const z=lerp(.118*s,travel*stride,this.swing)+s*.28*tuck;
+      const lift=.413*Math.sin(Math.PI*v)**2*this.swing+(.51+.15*s)*tuck;
       foot.position.set(foot.position.x,lift,z);
       foot.rotation.y=-.093*s;
-      foot.rotation.x=.159*Math.sin(v*TAU)*this.swing;
-      if(distance<44){
+      foot.rotation.x=.159*Math.sin(v*TAU)*this.swing-.36*tuck;
+      if(distance<44 && touchdown>=0){
         const size=(1-lift*.72)*Math.min(1,(44-distance)/10);
         this.footprint.makeScale(.88*size,1,1.155*size).setPosition(foot.position.x,.016,z-.114);
         this.shadows.mesh.setMatrixAt(this.shadows.mesh.count++,this.footprint);
       }
-      const top=this.belt.position.y,dy=.34+lift-top,d=Math.hypot(dy,z);
+      const top=this.belt.position.y,ankleZ=tuck?z+.34*Math.sin(foot.rotation.x):z;
+      const dy=(tuck?.34*Math.cos(foot.rotation.x):.34)+lift-top,d=Math.hypot(dy,ankleZ);
       const offset=Math.sqrt(Math.max(0,1.115**2-d*d*.25))/d;
       const bend=this.loadout.frame==='scout'?-1:1;
-      const ky=top+dy*.5-z*offset*bend,kz=z*.5+dy*offset*bend;
+      const ky=top+dy*.5-ankleZ*offset*bend,kz=ankleZ*.5+dy*offset*bend;
       segment(hip,top,0,ky-top,kz);
-      segment(shin,ky,kz,top+dy-ky,z-kz);
+      segment(shin,ky,kz,top+dy-ky,ankleZ-kz);
       const aimed=s>0||this.loadout.frame==='scout';
-      shoulder.rotation.x=(aimed?.053:.225)*Math.sin(phase)*s*this.swing;
+      shoulder.rotation.x=(aimed?.053:.225)*Math.sin(phase)*s*this.swing-.43*tuck+.31*bow;
+      shoulder.rotation.z=s*(.21*brace+.17*bow);
       hand.position.set(0,-.745,.091+(aimed?.146*this.recoil:0));
-      hand.rotation.x=aimed?clamp(aimPitch,-1.2,1.2)-shoulder.rotation.x+.069*this.recoil:.082;
+      hand.rotation.x=aimed?lerp(clamp(aimPitch,-1.2,1.2),-.34-.23*tuck,brace)-shoulder.rotation.x+.069*this.recoil
+        :.082+.32*brace;
     }
     this.shadows.finish();
   }

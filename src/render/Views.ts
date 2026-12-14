@@ -10,6 +10,8 @@ import { WARD, type StructKind } from '../config';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import { MechView } from './MechView';
+import { MechDropView } from './MechDropView';
+import { dropAltitude, MECH_DESCENT } from '../sim/MechBay';
 import { SoldierRig, type RigInput } from './SoldierRig';
 import { SeatMotion } from './SeatMotion';
 import { CasualtyMotion } from './CasualtyMotion';
@@ -562,6 +564,9 @@ export class EntityViews {
   /** Read by the developer overlay only. */
   actor(s:Soldier){return this.soldiers.find(v=>v.s===s);}
   lodScale = 1;
+  particleScale = 1;
+  reducedMotion = false;
+  private airdrop?:MechDropView;
   private port?:PortView;
   private soldiers: SoldierView[] = [];
   private crowns=new Map<number,THREE.Mesh>();
@@ -764,6 +769,7 @@ export class EntityViews {
 
   dispose() {
     this.ghost?.dispose();
+    this.airdrop?.dispose();
     for(const mech of this.walkers.values())mech.dispose();
     this.walkers.clear();
     this.wards.clear();
@@ -885,24 +891,43 @@ export class EntityViews {
     // The walking rigs manage their own distance geometry and stay outside
     // the actor batch. Don't build a held-in-reserve model until it's needed.
     const fleet=film?.fleet??m.vehicles;
+    const time=film?.time??m.time,site=m.mechs?.drop;
+    const contact=site?time-site.impact:Infinity;
+    const dropping=site && time>=site.impact-MECH_DESCENT && contact<2.1;
+    if(this.airdrop)this.airdrop.root.visible=false;
     for(let i=this.vehicles.length;i<fleet.length;i++){
       const v=fleet[i];
       if(!v.mech) continue;
+      const active=dropping && v.id===m.mechs?.personal.id;
+      const falling=active && contact<0;
       let rig=this.walkers.get(i);
-      if(!v.alive || !film && v.driver && v.driver===this.cockpitRider){
+      if(!falling && (!v.alive || !film && v.driver && v.driver===this.cockpitRider)){
         if(rig)rig.root.visible=false;
-        continue;
+      }else{
+        if(!rig){
+          rig=new MechView(v.mech);
+          this.walkers.set(i,rig);
+          this.scene.add(rig.root);
+        }
+        rig.root.visible=true;
+        if(falling){
+          rig.root.position.set(site.x,site.y+dropAltitude(contact),site.z);
+          rig.root.rotation.y=site.yaw+.63*(1-smoothstep(-1.2,-.07,contact));
+        }else{
+          rig.root.position.copy(v.pos);
+          rig.root.rotation.y=v.yaw;
+        }
+        const twist=active?.48*(1-smoothstep(.19,.77,contact)):0;
+        rig.update(dt,v.speed,v.turretYaw-v.yaw+twist,falling?-.035:v.turretPitch,
+          !!v.driver && time-v.driver.lastShotT<.09,cam.position.distanceTo(rig.root.position),active?contact:undefined);
       }
-      if(!rig){
-        rig=new MechView(v.mech);
-        this.walkers.set(i,rig);
-        this.scene.add(rig.root);
+      if(active){
+        if(!this.airdrop){
+          this.airdrop=new MechDropView(m.terrain);
+          this.scene.add(this.airdrop.root);
+        }
+        this.airdrop.update(site,contact,rig?.root.visible?rig:undefined,cam,this.particleScale,this.reducedMotion);
       }
-      rig.root.visible=true;
-      rig.root.position.copy(v.pos);
-      rig.root.rotation.y=v.yaw;
-      rig.update(dt,v.speed,v.turretYaw-v.yaw,v.turretPitch,
-        !!v.driver && (film?.time??m.time)-v.driver.lastShotT<.09,cam.position.distanceTo(v.pos));
     }
     const cx = cam.position.x, cz = cam.position.z;
     // Decorative birds never join the collision or decision systems.

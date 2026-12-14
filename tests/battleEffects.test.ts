@@ -47,3 +47,15 @@ it('has distinct alternate takes at consistent levels with decaying tails', () =
   }
   expect(bank.whiz).toBeDefined();
 });
+
+it('swells into mech touchdown and leaves space for the suspension to settle', () => {
+  const brake = bank.mechBrake.getChannelData(0), land = bank.mechLand.getChannelData(0);
+  const tenth = bank.mechBrake.sampleRate / 10;
+  expect(bank.mechInbound).toBeDefined();
+  expect(brake.length).toBe(.75 * bank.mechBrake.sampleRate);
+  expect(rms(brake.subarray(-tenth))).toBeGreaterThan(3 * rms(brake.subarray(0, tenth)));
+  const contact = rms(land.subarray(0, tenth));
+  expect(contact).toBeGreaterThan(1.5 * rms(brake.subarray(-tenth)));
+  expect(rms(land.subarray(3 * tenth, 4 * tenth))).toBeGreaterThan(contact * .25);
+  expect(rms(land.subarray(-tenth))).toBeLessThan(contact * .05);
+});

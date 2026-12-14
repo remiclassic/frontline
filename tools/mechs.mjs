@@ -76,6 +76,13 @@ try{
   await page.waitForSelector('#mechCall.ready');
   await snap('call');
   await input('Enter');
+  await page.waitForFunction(()=>__game.match.mechs.arriving);
+  assert.equal(await page.evaluate(()=>!!__game.match.player.vehicle),false);
+  await snap('beacon');
+  await page.waitForFunction(()=>__game.match.mechs.arriving?.phase==='braking');
+  await snap('braking');
+  await page.waitForFunction(()=>__game.match.mechs.arriving?.phase==='landed');
+  await snap('impact');
   await page.waitForFunction(()=>__game.match.player.vehicle?.mech);
   await snap('mixed');
   assert.match(await page.locator('#toast').innerText(),/SIEGE MECH DEPLOYED/);

@@ -104,5 +104,54 @@ export function buildBattleEffects(ctx: Pick<BaseAudioContext, 'createBuffer'>) 
   burst(air, .04, 2750, .03, .045, .21);
   burst(air, .057, 1350, .025, .037, .20);
   finish(air, 1.6);
+
+  // Render each beat separately. The simulation cues the brakes and contact
+  // so pausing between the signal and the landing cannot fire the impact.
+  function ring(data: Float32Array, start: number, hz: number, decay: number, level: number, bend = 0) {
+    const begin = Math.round(start * rate);
+    for (let i = begin; i < data.length; i++) {
+      const t = (i - begin) / rate;
+      const phase = TAU * (hz * t + bend * (1 - Math.exp(-t * 24)) / 24);
+      data[i] += Math.sin(phase) * level * Math.min(1, t * 250) * Math.exp(-t / decay);
+    }
+  }
+  // A two-note brass beacon with a hard mechanical attack.
+  const beacon = create('mechInbound', .84);
+  for (const [start, pitch] of [[0, 293.66], [.18, 440]]) {
+    burst(beacon, start, 1540, .002, .025, .38);
+    ring(beacon, start, pitch, .14, .32, -16);
+    ring(beacon, start, pitch * 2.015, .092, .2);
+    ring(beacon, start, pitch * 3.47, .072, .13);
+  }
+  finish(beacon);
+
+  // A falling turbine whistle disappears into two widening jets of air.
+  const brake = create('mechBrake', .75);
+  for (let i = 0; i < brake.length; i++) {
+    const u = i / brake.length;
+    const phase = TAU * .75 * (560 * u - 222 * u * u);
+    brake[i] = Math.sin(Math.PI * u) * (.15 * Math.sin(phase) + .07 * Math.sin(phase * 1.515));
+  }
+  burst(brake, 0, 1560, .43, .58, .39);
+  burst(brake, .28, 490, .32, .49, .49);
+  burst(brake, .49, 158, .13, .21, .52);
+  finish(brake);
+
+  // Ground strike, chassis compression, then the two suspension locks
+  // engaging a fraction apart as the low rumble rolls away.
+  const land = create('mechLand', 1.64);
+  burst(land, 0, 2530, .002, .028, .75);
+  burst(land, .003, 276, .007, .13, .69);
+  burst(land, .016, 105, .036, .37, .47);
+  ring(land, .005, 49, .22, .83, 78);
+  ring(land, .008, 119, .16, .38, 39);
+  ring(land, .011, 361, .19, .21);
+  burst(land, .074, 1580, .116, .15, .35);
+  for (const start of [.31, .395]) {
+    burst(land, start, 1850, .002, .023, .49);
+    ring(land, start, 166, .088, .33, 18);
+    ring(land, start, 486, .12, .18);
+  }
+  finish(land);
   return bank;
 }

@@ -2258,7 +2258,7 @@ export class Match {
   // ------------------------------------------------------------------ vehicles
 
   canBoard(s:Soldier,v:Vehicle) {
-    if(v.mech && (!s.isPlayer || this.mechs?.arena))return false;
+    if(v.mech && (!s.isPlayer || this.mechs?.arena || this.mechs?.arriving))return false;
     if(v.walker)return v.walker===s&&v.alive;
     if(v.freighter&&s.isPlayer&&s.knockdownT<=0&&v.alive&&v.team===s.team&&v.freeSeat()>=0) {
       const dx=s.pos.x-v.pos.x,dz=s.pos.z-v.pos.z,c=Math.cos(v.yaw),sn=Math.sin(v.yaw);
@@ -2276,7 +2276,7 @@ export class Match {
   }
 
   enterVehicle(s: Soldier, v: Vehicle): boolean {
-    if(v.mech && !this.mechs?.arena && !s.isPlayer)return false;
+    if(v.mech && !this.mechs?.arena && (!s.isPlayer || this.mechs?.arriving))return false;
     if(v.walker&&s!==v.walker)return false;
     if (!v.alive || s.vehicle || s.dragging || s.state !== 'alive' || s.knockdownT > 0 || v.convoy) return false;
     if (s.ai && this.time < v.noBoardT) return false;

@@ -396,6 +396,15 @@ export class AudioManager {
     this.footsteps.stepAt(x, y, z, surface, quiet);
   }
   land() { this.footsteps.land(); }
+  mechInbound(p: {x:number,y:number,z:number}) {
+    this.play('mechInbound','sfx',.81,1,p.x,p.y+1,p.z,24,115);
+  }
+  mechBrake(p: {x:number,y:number,z:number}) {
+    this.play('mechBrake','sfx',1.02,1,p.x,p.y+7,p.z,36,160);
+  }
+  mechLand(p: {x:number,y:number,z:number}) {
+    this.play('mechLand','sfx',1.27,1,p.x,p.y+.6,p.z,45,220);
+  }
   mechStep() {
     this.play('thud','sfx',.48,.58);
     this.play('clack','sfx',.23,.67);

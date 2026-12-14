@@ -1458,10 +1458,15 @@ export class Game {
       this.ui.toast(v.spec.name+' ready',this.touch?'Tap Call mech on foot':'Press '+(this.input.padActive?'LT + Y':key)+' on foot to deploy','f');
       a.resupply();
     });
-    m.ev.on('mechDrop',v=>{
-      this.ui.toast(v.spec.name+' deployed',v.spec.role,'f');
-      a.mechStep();a.hitch(true);
-      this.effects.debris(v.pos.x,v.pos.y+.3,v.pos.z,0xb58d5a,15);
+    m.ev.on('mechInbound',site=>{
+      this.ui.toast('Mech inbound','Stay nearby to board','f',1.05);
+      a.mechInbound(site);
+    });
+    m.ev.on('mechBrake',site=>a.mechBrake(site));
+    m.ev.on('mechDrop',v=>a.mechLand(v.pos));
+    m.ev.on('mechOnline',v=>{
+      this.ui.toast(v.spec.name+' deployed',v.driver?v.spec.role:'Approach your mech to board','f');
+      if(v.driver)a.hitch(true);
     });
     m.ev.on('mechPulse',v=>{ if(v.driver?.isPlayer)a.hitch(true); });
     m.ev.on('mechStep',v=>{
@@ -1550,7 +1555,11 @@ export class Game {
     const dt = this.state === 'command' && this.match ? this.match.control.step(baseDt) : baseDt;
     const m = this.match, inp = this.input, ui = this.ui;
     const lodScale = this.gr.lodScale;
-    if (this.views) this.views.lodScale = lodScale;
+    if (this.views) {
+      this.views.lodScale = lodScale;
+      this.views.particleScale = this.gr.particleScale;
+      this.views.reducedMotion = this.settings.data.reducedMotion;
+    }
     this.terrain.setDetailScale(lodScale);
     inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready);
     this.touch?.update();

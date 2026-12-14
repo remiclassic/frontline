@@ -26,7 +26,9 @@ Choose **Around camp** for [The Copper Acorn](play.html?tavern) and [Gilded Gain
 
 Select **Mechs** at the War Table or head north of the Motor Pool. At the [Mech Foundry](docs/warcamp/mechs/yard.jpg), watch the hoist fit your chassis, then send it down the stride track. **Customize my mech** saves your frame, paint, house crest and [cockpit keepsake](docs/warcamp/mechs/cockpit.jpg) on this device.
 
-In standard battles with vehicles enabled, earn **250 personal score** and press **Enter** on foot on clear ground. You get one call per match. **WASD** moves and strafes, mouse aims, left click fires and **F** activates your frame ability. **C** toggles the cockpit and chase view. **E** leaves or reboards your mech in mixed battles. On a controller, use **LT + Y** to call, **RB** for the ability and **B** to switch cameras. On touch, tap **Call mech** when it appears.
+In standard battles with vehicles enabled, earn **250 personal score**, face open ground on foot and press **Enter**. A gold beacon marks [your mech’s landing zone](docs/warcamp/mechs/airdrop.mp4). Stay on foot within 12 metres and in clear view to board automatically once it settles. If you move away, return to the **Your Mech** marker and press **E** to board. You get one successful drop per match.
+
+**WASD** moves and strafes, mouse aims, left click fires and **F** activates your frame ability. **C** toggles the cockpit and chase view. **E** leaves or reboards your mech in mixed battles. On a controller, use **LT + Y** to call, **RB** for the ability and **B** to switch cameras. On touch, tap **Call mech** when it appears.
 
 | Frame | Hull | Speed | Ability |
 | --- | ---: | ---: | --- |
