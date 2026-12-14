@@ -5,35 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Motion lab · Frontline</title>
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <script type="module" crossorigin src="./assets/motion-CX2mwDFf.js"></script>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <script type="module" crossorigin src="./assets/motion-DVXJ3Qoa.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/config-CmCY07eK.js">
   <link rel="modulepreload" crossorigin href="./assets/Layout-D4OlB0Ba.js">
-  <link rel="modulepreload" crossorigin href="./assets/three-DOwQqcUn.js">
-  <link rel="modulepreload" crossorigin href="./assets/Look-CLrS8yM5.js">
-  <link rel="modulepreload" crossorigin href="./assets/Sculpt-DatS5SIp.js">
+  <link rel="modulepreload" crossorigin href="./assets/three-DkfivZz1.js">
+  <link rel="modulepreload" crossorigin href="./assets/Look-Dns3Eilj.js">
+  <link rel="modulepreload" crossorigin href="./assets/Sculpt-C99xCXVv.js">
   <link rel="modulepreload" crossorigin href="./assets/Colliders-D8gvFmLH.js">
-  <link rel="modulepreload" crossorigin href="./assets/Kits-CBBjkJLZ.js">
+  <link rel="modulepreload" crossorigin href="./assets/Mechs-DkeRpVw4.js">
   <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-P3Pd_6ND.js">
-  <link rel="modulepreload" crossorigin href="./assets/Species-D3hBeSEw.js">
-  <link rel="modulepreload" crossorigin href="./assets/CreatureMovement-Bo9emhWC.js">
-  <link rel="modulepreload" crossorigin href="./assets/Coachwork-C5o1Vp4m.js">
-  <link rel="modulepreload" crossorigin href="./assets/CampDetails-B1PFSAkT.js">
+  <link rel="modulepreload" crossorigin href="./assets/Species-B0c6O4_f.js">
+  <link rel="modulepreload" crossorigin href="./assets/Coachwork-CyXPSNZj.js">
+  <link rel="modulepreload" crossorigin href="./assets/CampDetails-DL4a4wIj.js">
   <link rel="modulepreload" crossorigin href="./assets/Journey-CuR8mt9k.js">
-  <link rel="modulepreload" crossorigin href="./assets/Views-BwlTLY-b.js">
+  <link rel="modulepreload" crossorigin href="./assets/Views-hhrmbW6G.js">
   <link rel="modulepreload" crossorigin href="./assets/maps-DxjSPDPV.js">
-  <link rel="modulepreload" crossorigin href="./assets/Hearth-B3vhzv3B.js">
-  <link rel="modulepreload" crossorigin href="./assets/Keep-BfjUfr8t.js">
+  <link rel="modulepreload" crossorigin href="./assets/Hearth-CKhvz62F.js">
+  <link rel="modulepreload" crossorigin href="./assets/Keep-C1FXpwlg.js">
   <link rel="modulepreload" crossorigin href="./assets/Places-BDfsZcgQ.js">
-  <link rel="modulepreload" crossorigin href="./assets/Residents-BQo75Jtx.js">
-  <link rel="modulepreload" crossorigin href="./assets/MotionMonitor-K-MJ8joh.js">
+  <link rel="modulepreload" crossorigin href="./assets/Residents-BEc2lfqm.js">
+  <link rel="modulepreload" crossorigin href="./assets/MotionMonitor-6e_kwDtg.js">
   <link rel="stylesheet" crossorigin href="./assets/Residents-CJX9cskb.css">
-  <link rel="stylesheet" crossorigin href="./assets/motion-DhQEQo9b.css">
+  <link rel="stylesheet" crossorigin href="./assets/motion-DjaG7kr8.css">
 </head>
 <body>
   <header>
     <a href="./showcase.html">FRONTLINE</a><span>Motion lab</span>
-    <nav><a id="first" href="./viewmodel.html">First person ↗</a>
+    <nav><button id="compare">Before / after</button><a id="first" href="./viewmodel.html">First person ↗</a>
     <a href="./review.html?scene=play&amp;map=valley&amp;third&amp;rig&amp;size=6&amp;nowarm&amp;clean">Live match ↗</a></nav>
   </header>
   <aside id="controls">
@@ -47,21 +46,29 @@
     <div id="context"></div>
     <label>Simulation rate<select id="rate"></select></label>
     <label>Playback speed<select id="speed"></select></label>
+    <label>Travel speed<select id="pace"></select></label>
     <h2>Overlays</h2>
     <label class="check"><input id="bones" type="checkbox"> Skeleton</label>
     <label class="check"><input id="contacts" type="checkbox" checked> Contacts and IK targets</label>
     <label class="check"><input id="detail" type="checkbox"> Reduced detail</label>
+    <label class="check"><input id="close" type="checkbox"> Frame hands</label>
   </aside>
   <main>
     <canvas id="scene"></canvas><canvas id="overlay" aria-hidden="true"></canvas>
     <div id="title"><strong id="name"></strong><span id="mode">Starting renderer…</span></div>
     <footer>
-      <div id="legend"><span>● Support</span><span>● Wrist</span><span>● Swing &amp; travel</span></div>
+      <div id="legend"><span>● Support</span><span>● Wrist</span><span>◎ Grip</span><span>● Swing &amp; travel</span></div>
       <section><button id="pause">Pause</button><button id="step">Step</button><button id="reset">Restart</button>
       <output id="clock">0.00 s</output></section>
       <small>Drag to orbit · Scroll to zoom · Space to pause · Right arrow to step</small>
     </footer>
   </main>
-  <aside id="metrics"><h2>Rig telemetry</h2><pre id="readout"></pre><button id="clear">Clear measurements</button></aside>
+  <aside id="metrics"><h2>Rig telemetry</h2><pre id="readout"></pre><button id="clear">Clear measurements</button></aside>
+  <dialog id="comparison" aria-labelledby="caption">
+    <section><strong id="caption">Motion review</strong><button id="dismiss">Close</button></section>
+    <section class="reels"><button data-reel>Valley match</button><button data-reel>Footwork</button><button data-reel>First person</button><button data-reel>Performances</button></section>
+    <video controls playsinline muted preload="none" aria-label="Animation review"></video>
+    <section><button id="slow">¼ speed</button><button id="normal">Normal speed</button><button id="next">Next frame</button></section>
+  </dialog>
 </body>
 </html>
