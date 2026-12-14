@@ -58,6 +58,9 @@ export class Turntable {
     let object: T.Object3D;
     if (spec.vehicle) {
       object = spec.vehicle.clone();
+      // The ground course hides display-only vehicles. Show the preview
+      // before measuring it, without changing the course or hidden parts.
+      object.visible = true;
       object.position.set(0,0,0);
       object.rotation.set(0,0,0);
       this.yaw = Math.PI - .86;

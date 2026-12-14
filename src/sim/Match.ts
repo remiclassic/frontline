@@ -285,6 +285,13 @@ export class Match {
       truck.pos.y=this.homeY(truck);
       this.vehicles.push(truck);
     }
+    // The airlift uses a clear apron south of the western camp. Keep the ordinary
+    // Greywatch vehicle pool and all other missions on this field unchanged.
+    if (sc?.openingRide==='heli' && MAP.id==='greywatch' && !this.vehicles.some(v=>v.team===0&&v.type==='heli')) {
+      const heli=new Vehicle(this.nextId++,{team:0,type:'heli',x:HQ[0].x+20,z:HQ[0].z+46,yaw:-Math.PI/2});
+      heli.pos.y=this.homeY(heli);
+      this.vehicles.push(heli);
+    }
     if (sc && hasJourney(sc)) {
       const add=(type:VehicleType,x:number,z:number,variant:Vehicle['variant']='standard')=>{
         const v=new Vehicle(this.nextId++,{type,team:0,x,z,yaw:-Math.PI/2},variant);
@@ -363,7 +370,7 @@ export class Match {
       const { x,y,z } = this.hunt.camp;
       out.push({ x,y:y+2,z,label:'Trailhead supplies',kind:'event' });
     }
-    const point=this.scenario?.journey?.marker();
+    const point=this.scenario?.marker();
     if(point)out.push({...point,kind:'event'});
     const e = this.events?.active;
     if (e) out.push({ x: e.x, y: this.terrain.heightAt(e.x, e.z) + 3.5, z: e.z, label: e.title, kind: 'event' });
@@ -552,6 +559,11 @@ export class Match {
       const {x,z} = this.drop.spawn(s);
       return this.spawnAt(s,'hq',{x,z,yaw:this.drop.yaw(s.team)});
     }
+    const opening = s.ai && !s.spawnCount && this.scenario?.sc.squads[s.team][s.squad]?.opening;
+    if (opening) {
+      const slot = this.squadMembers(s.team,s.squad).indexOf(s);
+      return this.spawnAt(s,'hq',{...opening,z:opening.z+2*slot});
+    }
     return this.spawnAt(s,key,this.hunt?.opening(s));
   }
 
@@ -633,7 +645,7 @@ export class Match {
       // A visible fallback if the supply specialist is separated or down.
       this.dropAmmoBox(s,s.pos.x-2.5*Math.cos(s.yaw),s.pos.z+2.5*Math.sin(s.yaw),this.duration);
     }
-    this.scenario?.journey?.deploy(s,pt.key);
+    this.scenario?.deploy(s,pt.key);
     if (s.ai) s.ai.onSpawn(this.time);
     this.ev.emit('spawn', s);
     return true;
@@ -2683,8 +2695,8 @@ export class Match {
       const r2 = o.def.r * o.def.r;
       for (const s of this.soldiers) {
         if (s.state !== 'alive' || s.ai?.passive) continue;
-        if(this.scenario?.journey && ((s.vehicle?.alt??0)>3.5 ||
-            s.isPlayer && this.scenario.journey.ride?.walker===s))continue;
+        if((this.scenario?.journey || this.scenario?.sc.openingRide) && ((s.vehicle?.alt??0)>3.5 ||
+            s.isPlayer && this.scenario.journey?.ride?.walker===s))continue;
         const dx = s.pos.x - o.def.x, dz = s.pos.z - o.def.z;
         if (dx * dx + dz * dz < r2) o.n[s.team]++;
       }

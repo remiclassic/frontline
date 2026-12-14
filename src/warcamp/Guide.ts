@@ -86,6 +86,7 @@ export function quick(g:Game) {
   const battle=g.recommended();
   return grid(
     button('play','Quick Play',MAPS[battle.map].name+' · '+MODES[battle.mode].name,'play',true),
+    button('modal:story','Story Mode',g.ui.story.label,'campaign',true),
     button('command','War table','Modes & campaigns','campaign'),
     button('shop','Armour Shop','Spend Laurels on outfits'),
     button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),

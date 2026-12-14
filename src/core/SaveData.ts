@@ -1,4 +1,5 @@
 import {validBook,bookKey} from './Rotation';
+import {storyKey,validStory} from './StorySave';
 import { HUNTER_KEY, validHunter } from './Hunts';
 import {hearthKey,validHearth} from './Hearth';
 import {kitFor} from './Kits';
@@ -10,6 +11,7 @@ import { validWardrobe } from './Regalia';
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
 const LABELS: Record<string, string> = {
+  [storyKey]:'Story Mode · The Ninth Bell',
   [HUNTER_KEY]:'Beast Hunts, materials, professions, workshops and expeditions',
   [hearthKey]:'Warcamp, company roll and keepsakes',
   'frontline.rotation.v1':'Favourite maps, modes and match queue',
@@ -69,6 +71,7 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
       const value=JSON.parse(v);
       if(k==='frontline.career.v1'&&value?.regalia!==undefined&&!validWardrobe(value.regalia,value.totals??{}))throw Error('Invalid armour collection');
       if(k===bookKey&&!validBook(value))throw Error('Invalid rotation');
+      if(k===storyKey&&!validStory(value))throw Error('Invalid story');
       if(k===HUNTER_KEY&&!validHunter(value))throw Error('Invalid hunter record');
       if(k===hearthKey&&!validHearth(value))throw Error('Invalid Warcamp');
       if(k==='frontline.replay.seconds'&&![30,90,180].includes(value))throw Error('Invalid duration');

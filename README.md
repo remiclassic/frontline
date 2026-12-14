@@ -171,6 +171,12 @@ On a controller, D-pad down toggles Build, left and right cycle plans, **X** rot
 
 ### Campaigns
 
+[Story Mode · The Ninth Bell](https://remiclassic.github.io/frontline/play.html?story) follows a missing village through 16 chapters and 12 optional detours. Open **Story Mode** at the bottom of the Grand War Table, in Quick access or from the classic menu. Win field objectives, work through the puzzle boards and decide which ground the river takes.
+
+The menu shows your current chapter and completed chapters. Completed field stages, puzzles and choices save in this browser. Leaving during a battle restarts that stage. Use **About & saves** to transfer progress, **Journal** to review decisions and **Replay chapter** to practise without changing your story. Detours open after chapters 4, 8, 12 and 14.
+
+[Design book and puzzle studies](docs/ninth-bell/README.md) contain spoilers and describe additional planned scenes.
+
 - **Legendary Operations → Tidewatch · The Pearl Sound** starts aboard a floating headquarters.
   Walk forward to the ferry and press **E**. Sail east with **W** and hold **Space** at the gold buoy for five seconds.
   Press **E** to step out, move right onto the pier and follow the tunnel to Pearl Fort.

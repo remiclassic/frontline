@@ -56,6 +56,13 @@ const gallery = (): Plugin => ({
       }
     }
     emit('docs/warcamp/index.html');
+    // Keep the design book separate from the playable campaign. Its offline
+    // copy refers to public/ in the checkout, served from the site root here.
+    for (const file of ['book.css','reader.js']) emit('docs/ninth-bell/'+file);
+    const storyBook='docs/ninth-bell/index.html';
+    this.emitFile({type:'asset',fileName:storyBook,source:readFileSync(resolve(import.meta.dirname,storyBook),'utf8')
+      .replaceAll('../../public/fields/','../../fields/')
+      .replaceAll('href="../../src/','href="https://github.com/remiclassic/frontline/blob/main/src/')});
     const camp = readFileSync(resolve(import.meta.dirname, 'docs/warcamp/index.html'), 'utf8');
     const photos = new Set([...camp.matchAll(/(?:href|src)="([\w/-]+\.jpg)"/g)].map(m => m[1]));
     for (const photo of photos) emit('docs/warcamp/' + photo);

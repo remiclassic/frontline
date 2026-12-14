@@ -13,11 +13,20 @@ import { Journey, hasJourney, journeyTransport } from './Journey';
  * and the conditions for winning. They are checked field by field when loaded or imported and never contain code:
  * anything that is not one of the known fields with an allowed value is dropped.
  */
-export interface ScenarioSquad { name?: string; kind: SquadKind; roles: ClassId[]; /** held back until this reinforcement wave (index into waves) */ wave?: number; }
+export interface ScenarioSquad {
+  name?: string; kind: SquadKind; roles: ClassId[];
+  /** Held back until this reinforcement wave (index into waves). */
+  wave?: number;
+  /** First appearance of an authored patrol. Never imported. */
+  opening?: { x:number; z:number; yaw:number };
+}
 export type GoalKind = 'capture' | 'hold' | 'destroy' | 'eliminate' | 'survive';
 type ServiceGoal = 'rescue' | 'transport' | 'recover' | 'journey';
+// Only authored missions can supply the corresponding vehicle, landing or route.
+// These goals and the staging fields below are deliberately outside the import format.
+type FieldGoal = 'checkin' | 'outpost' | 'rail' | 'afloat' | 'survey';
 export interface ScenarioGoal {
-  team: 0 | 1; kind: GoalKind | ServiceGoal; /** objective letter for capture and hold */ obj?: string; seconds?: number; count?: number; text?: string;
+  team: 0 | 1; kind: GoalKind | ServiceGoal | FieldGoal; /** objective letter for capture and hold */ obj?: string; seconds?: number; count?: number; text?: string;
   /** an optional goal earns a bonus but is not needed to win */ optional?: boolean;
 }
 export type EventKind = 'message' | 'weather' | 'tickets' | 'supplies';
@@ -51,6 +60,9 @@ export interface Scenario {
   rating?: number;
   /** who holds an objective at the start, by letter: 0 or 1 for a side, -1 for nobody. Others start as the mode sets them. */
   owners?: Record<string, -1 | 0 | 1>;
+  /** Built-in staging, scoped to this match. */
+  openingRide?: 'truck' | 'boat' | 'heli' | 'plane' | 'airship' | 'train' | 'amphibian';
+  strandedMedic?: { x:number; z:number };
 }
 
 const VEH: VehicleType[] = ['rover', 'apc', 'truck', 'atv', 'medic', 'tank', 'heli', 'boat'];
@@ -155,7 +167,10 @@ export function validateScenario(raw: unknown): { sc: Scenario | null; errors: s
 /** Check a scenario against the battlefield it names: objective letters must exist there. */
 export function checkAgainstMap(sc: Scenario, objectiveIds: string[]): string[] {
   const out: string[] = [];
-  for (const g of sc.goals) if ((g.kind==='capture'||g.kind==='hold') && g.obj && !objectiveIds.includes(g.obj)) out.push(`Goal "${GOAL_NAMES[g.kind]}" names objective ${g.obj}, which this battlefield does not have.`);
+  for (const g of sc.goals) if ((g.kind==='capture'||g.kind==='hold'||g.kind==='checkin'||g.kind==='survey') && g.obj && !objectiveIds.includes(g.obj)) {
+    const name=g.kind==='capture'||g.kind==='hold'?GOAL_NAMES[g.kind]:goalText(g);
+    out.push(`Goal "${name}" names objective ${g.obj}, which this battlefield does not have.`);
+  }
   for (const k of Object.keys(sc.owners ?? {})) if (!objectiveIds.includes(k)) out.push(`Starting owner given for objective ${k}, which this battlefield does not have.`);
   return out;
 }
@@ -173,6 +188,11 @@ export function goalText(g: ScenarioGoal) {
   if(g.kind==='transport')return 'Carry passengers for '+g.count+' m';
   if(g.kind==='recover')return 'Return the disabled truck to service';
   if(g.kind==='journey')return 'Complete the marked route';
+  if(g.kind==='outpost')return 'Build a forward camp';
+  if(g.kind==='afloat')return 'Travel by water for '+(g.seconds??3)+' s';
+  if(g.kind==='rail')return 'Deliver the train';
+  if(g.kind==='survey')return 'Survey '+g.obj;
+  if(g.kind==='checkin')return 'Report to friendly '+g.obj+(g.seconds?' for '+g.seconds+' s':'');
   return g.kind === 'capture' ? `Capture ${g.obj}` : g.kind === 'hold' ? `Hold ${g.obj} for ${Math.round(g.seconds! / 60 * 10) / 10} min` : g.kind === 'destroy' ? `Destroy ${g.count} enemy vehicles` : g.kind === 'eliminate' ? `Defeat ${g.count} enemy soldiers` : `Hold out for ${Math.round(g.seconds! / 60 * 10) / 10} min`;
 }
 
@@ -181,6 +201,7 @@ export interface GoalState { done: boolean; progress: number; }
 /** Runs a scenario inside a match: goals, timed events, reinforcement waves and victory. */
 export class ScenarioRunner {
   journey?:Journey;
+  private ride?:Vehicle;
   goals: GoalState[];
   private next = 0;
   private wavesDone = new Set<number>();
@@ -195,6 +216,10 @@ export class ScenarioRunner {
   constructor(private m: Match, public sc: Scenario) {
     this.goals = sc.goals.map(() => ({ done: false, progress: 0 }));
     if(hasJourney(sc))this.journey=new Journey(m,sc.id);
+    if(sc.openingRide){
+      this.ride=m.vehicles.find(v=>v.team===sc.playerTeam && (v.type===sc.openingRide || v.variant===sc.openingRide));
+      if(this.ride)this.ride.reserved=true;
+    }
     m.ev.on('kill', (e: { attacker: Soldier | null; target: Soldier }) => { if (e.attacker && e.target && e.attacker.team !== e.target.team) this.kills[e.attacker.team]++; });
     m.ev.on('vehicleDestroyed', (v: Vehicle) => { this.wrecks[1 - v.team]++; });
     if(sc.goals.some(g=>g.kind==='rescue'))m.ev.on('revive',({target}:{target:Soldier})=>this.rescues[target.team]++);
@@ -203,12 +228,16 @@ export class ScenarioRunner {
     }
     for(const goal of sc.goals)if(goal.kind==='recover'){
       const team=goal.team;
-      const truck=m.vehicles.find(v=>v.team===team && v.type==='truck' && !v.convoy);
+      const truck=m.vehicles.find(v=>v.team===team && v.type===(sc.strandedMedic?'medic':'truck') && !v.convoy);
       if(!truck)continue;
       this.recoveries.set(team,truck);
       const stranded=()=>{
         // The road east of Green Valley's Farmstead lies outside passive HQ service.
         if(sc.map==='valley' && sc.id==='lantern-service')truck.pos.set(-124,m.terrain.heightAt(-124,-41),-41);
+        if(sc.strandedMedic){
+          const {x,z}=sc.strandedMedic;
+          truck.pos.set(x,m.terrain.heightAt(x,z),z);
+        }
         truck.mob=0;
         truck.hp=truck.spec.hp*0.35;
         truck.requested=true;
@@ -220,6 +249,36 @@ export class ScenarioRunner {
 
   /** Squads waiting for a wave stay out of the battle. */
   held(s: Soldier) { const q = this.sc.squads[s.team][s.squad]; return !!q && q.wave !== undefined && !this.wavesDone.has(q.wave); }
+
+  deploy(s:Soldier,key:string) {
+    this.journey?.deploy(s,key);
+    const v=this.ride;
+    if(v?.alive && !v.occupied && s.isPlayer && key==='hq' && s.spawnCount===1 && this.m.enterVehicle(s,v)){
+      s.pos.copy(v.pos);
+      s.yaw=v.yaw;
+    }
+  }
+
+  marker() {
+    if(this.journey)return this.journey.marker();
+    const m=this.m, team=this.sc.playerTeam;
+    const van=this.sc.strandedMedic && this.recoveries.get(team);
+    if(van)return {x:van.pos.x,z:van.pos.z,y:van.pos.y+4,label:van.alive?'Restore the Haven':'Replacement incoming'};
+    const v=this.ride;
+    if(!v)return;
+    const g=this.sc.goals.find((q,i)=>!this.goals[i].done && q.team===team && !q.optional);
+    if(!g)return;
+    if(!m.player.vehicle && ['rail','afloat','outpost'].includes(g.kind))
+      return {x:v.pos.x,z:v.pos.z,y:v.pos.y+4,label:v.alive?v.spec.name:'Await replacement'};
+    if(g.kind==='rail')return {
+      x:v.home.x-Math.sin(v.home.yaw)*v.railLength,z:v.home.z-Math.cos(v.home.yaw)*v.railLength,
+      y:v.pos.y+4,label:'Switchback siding'
+    };
+    if(g.kind==='survey'){
+      const o=m.objectives.find(q=>q.def.id===g.obj)?.def;
+      if(o)return {x:o.x,z:o.z,y:m.terrain.heightAt(o.x,o.z)+15,label:'Survey '+o.name};
+    }
+  }
 
   tick(dt: number) {
     const m = this.m, sc = this.sc, t = m.time;
@@ -247,6 +306,9 @@ export class ScenarioRunner {
       // Deliver the freight or send the signal before the garrison's watch
       // begins. Optional assignments may still be completed en route.
       if(this.journey&&!this.journey.reached&&!g.optional&&(g.kind==='hold'||g.kind==='capture'))return;
+      // Reports close a leg of the route. Don't count a visit made before
+      // the preceding work (delivery, repairs, reconnaissance) is complete.
+      if(g.kind==='checkin' && sc.goals.some((q,j)=>j<i && q.team===g.team && !q.optional && !this.goals[j].done))return;
       if (g.kind === 'capture') { const o = m.objectives.find((q) => q.def.id === g.obj); st.progress = o && o.owner === g.team ? 1 : 0; }
       else if (g.kind === 'hold') { const o = m.objectives.find((q) => q.def.id === g.obj); st.progress = o && o.owner === g.team ? st.progress + dt / g.seconds! : 0; }
       else if (g.kind === 'destroy') st.progress = this.wrecks[g.team] / g.count!;
@@ -255,6 +317,29 @@ export class ScenarioRunner {
       else if(g.kind==='rescue')st.progress=this.rescues[g.team]/g.count!;
       else if(g.kind==='transport')st.progress=this.travelled[g.team]/g.count!;
       else if(g.kind==='journey')st.progress=this.journey?.tick(dt)??0;
+      else if(g.kind==='outpost')st.progress=Number(m.fobs.some(f=>f.team===g.team));
+      else if(g.kind==='rail'){
+        const v=this.ride;
+        if(v?.railLength)st.progress=v.delivered?1:Math.min(.99,v.railDistance/v.railLength);
+      }
+      else if(g.kind==='afloat'){
+        const v=m.player.vehicle;
+        if(v?.alive && (v.type==='boat'||v.afloat) && Math.abs(v.speed)>1)st.progress+=dt/(g.seconds??3);
+      }
+      else if(g.kind==='survey'||g.kind==='checkin'){
+        // A squad can secure a flag in advance. Only the human operator can
+        // report from it, even after taking control of another soldier.
+        const p=m.player,o=m.objectives.find(q=>q.def.id===g.obj);
+        if(!o||p.state!=='alive'||p.team!==g.team)return;
+        const dist=Math.hypot(p.pos.x-o.def.x,p.pos.z-o.def.z);
+        if(g.kind==='survey'){
+          const air=p.vehicle?.spec.move==='air' && p.vehicle.alt>=12;
+          if(air ? dist<=45 : !p.vehicle && dist<=o.def.r)st.progress=1;
+        }else if(o.owner===g.team && dist<=o.def.r && (p.vehicle?.alt??0)<3.5){
+          if(g.seconds)st.progress+=dt/g.seconds;
+          else st.progress=1;
+        }
+      }
       else if(g.kind==='recover'){
         const q=this.recoveries.get(g.team);
         if(q?.alive && q.team===g.team){
@@ -293,7 +378,7 @@ export class ScenarioRunner {
     for (let i = 0; i < this.sc.goals.length; i++) {
       const g = this.sc.goals[i];
       if (g.obj !== obj || this.goals[i].done) continue;
-      if (g.team === team) return (g.kind === 'hold' ? 'HOLD' : 'TAKE') + (g.optional ? '?' : '');
+      if (g.team === team) return (g.kind==='survey'?'SURVEY':g.kind==='checkin'?'REACH':g.kind === 'hold' ? 'HOLD' : 'TAKE') + (g.optional ? '?' : '');
       if (!g.optional) return 'DEFEND';
     }
     return '';

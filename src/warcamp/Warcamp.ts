@@ -57,6 +57,7 @@ export class Warcamp {
   private elapsed=0;
   private sprint=false;
   private jump=false;
+  private brakeHeld=false;
   private pin='command';
   private tracking='';
   private avatar='';
@@ -161,6 +162,14 @@ export class Warcamp {
     },{signal});
     if(g.touch){
       this.root.addEventListener('pointerdown',activate);
+      // On the course, keep braking until the finger lifts or the touch is cancelled.
+      const brake=this.root.querySelector<HTMLElement>('[data-camp=jump]')!;
+      brake.addEventListener('pointerdown',e=>{
+        if(!this.motor.active||e.button!==0)return;
+        brake.setPointerCapture(e.pointerId);
+        this.brakeHeld=true;
+      },{signal});
+      brake.addEventListener('lostpointercapture',()=>{this.brakeHeld=false;},{signal});
       const trigger=this.root.querySelector<HTMLElement>('[data-camp=action]')!;
       trigger.addEventListener('pointerdown',e=>{
         if(!this.practice.aiming)return;
@@ -503,7 +512,7 @@ export class Warcamp {
         body='<p>Choose a light or weather preset to hold the scene. Hide the HUD to explore. F2 or a tap restores it.</p>'+
           grid(b('time:5.7','Dawn'),b('time:8','Morning'),b('time:12','Midday'),b('time:17.65','Golden hour'),b('time:18.85','Sunset'),b('time:19.65','Twilight'),b('time:23','Night'),b('time:auto','Resume cycle'),b('sky:rain','Rain'),b('sky:fog','Valley fog'),b('sky:clear','Clear skies'),b('clean','Hide HUD','F2','play',true));break;
       case 'map':title='Headquarters map';body=campMap(w.x,w.z,w.yaw,this.pin);break;
-      case 'command':body=warTable(g.recommended(),this.tablePage,!!this.history.length,g.career.laurels);break;
+      case 'command':body=warTable(g.recommended(),this.tablePage,!!this.history.length,g.career.laurels,g.ui.story.label);break;
       case 'lodge':body=lodgePanel(loadHunter(),nearest(w.x,w.z)?.id==='lodge');break;
       case 'shop':title='Armour Shop';body=this.fitting.panel(id);break;
       case 'tailor':title='Customize';body=this.fitting.panel(id);break;
@@ -718,10 +727,14 @@ export class Warcamp {
       if(fishing)w.tick(dt,0,0,0,0,false,false);
       else if (!driving) w.tick(dt,aim?0:x,aim?0:z,lx/w.rangeZoom,ly/w.rangeZoom,sprint,
         !aim&&(this.jump||inp.hit('Space')), !aim&&inp.hit('Backslash'), inp.dodgeDir);
-      const ride=driving?this.motor.tick(dt,x,z,this.jump||inp.down('Space')):'';
+      const ride=driving?this.motor.tick(dt,x,z,this.brakeHeld||this.jump||inp.down('Space')):'';
       this.jump=false;
       this.dx=this.dy=0;
-      if(g.touch)text(this.root.querySelector<HTMLElement>('[data-camp=action] span')!,aim?this.practice.melee?'Swing':'Fire':'Use');
+      if(g.touch){
+        if(!driving)this.brakeHeld=false;
+        text(this.root.querySelector<HTMLElement>('[data-camp=action] span')!,aim?this.practice.melee?'Swing':'Fire':'Use');
+        text(this.root.querySelector<HTMLElement>('[data-camp=jump] span')!,driving?'Brake':'Jump');
+      }
       const active=this.practice.active||driving||fishing;
       $('activity').hidden=!active;
       $('hud').classList.toggle('busy',active);

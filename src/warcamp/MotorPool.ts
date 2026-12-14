@@ -4,6 +4,7 @@ import { TEAMS } from '../config';
 import { cosmetic, COSMETICS, needText } from '../core/Career';
 import { hunterLook } from '../core/Hunts';
 import { clamp,damp } from '../core/math';
+import { drillById } from '../core/Training';
 import { Vehicle, VEHICLE_SPECS, type Transport, type VehicleType } from '../sim/Vehicle';
 import { VehicleView } from '../render/Views';
 import { GeoAcc, UNIT, release, sharedMat, recolor } from '../world/Geo';
@@ -137,11 +138,12 @@ export class MotorPool {
     const drivable=v.spec.move==='ground'&&v.variant!=='train';
     const saved=this.g.career.data.look.vehicle===this.paint;
     const can=this.g.career.unlocked('vehicle',this.paint);
-    const lesson=v.spec.move==='water'?'boat':v.spec.move==='air'?'helicopter':'driving';
+    const lesson=drillById(v.variant!=='standard'?'ride-'+v.variant:
+      v.spec.move==='water'?'boat':v.spec.move==='air'?'helicopter':'driving');
     const body=grid(button('car:'+prev,'‹ Previous'),button('car:'+next,'Next ›'))+
       `<p>${this.index+1} / ${vehicles.length} · ${v.spec.seats} seats · ${Math.round(v.spec.maxSpeed*3.6)} km/h</p>`+
       (drivable?button('drive','Start course',this.best?'Best '+this.best.toFixed(2)+' s':'Seven gates & parking','play',true):'<p>Display only on the ground course.</p>')+
-      button('drill:'+lesson,lesson==='boat'?'Boat lesson':lesson==='helicopter'?'Helicopter lesson':'Driving lesson')+
+      button('drill:'+lesson.id,lesson.title+' lesson')+
       '<h3>Paint · '+c.name+'</h3>'+grid(...COSMETICS.vehicle.items.map(item=>button('paint:'+item.id,item.name,
         this.g.career.data.look.vehicle===item.id?'Equipped':this.g.career.unlocked('vehicle',item.id)?'Available':'Preview · '+needText(item.need))))+
       (can&&!saved?button('paintSave','Apply paint','','custom',true):'');

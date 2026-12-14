@@ -392,11 +392,12 @@ export class TouchControls {
   /** Called every frame: show the set of controls that fits what the player is doing. */
   update() {
     const g = this.g, m = g.match, p = m?.player, inp = g.input;
-    // The camp panels have a portrait layout. Keep the landscape prompt
-    // for walking, full-screen activities and matches started from the menu.
+    // The camp panels, story journal and puzzle boards support portrait.
+    // Keep the landscape prompt for walking, other activities and battles.
     if(this.portrait){
       const camp=g.state==='menu'?g.camp:undefined;
-      this.rotate.classList.toggle('show',!camp?.browsing||g.ui.modalOpen);
+      const browsing=g.state==='menu'&&(g.ui.storyOpen||(camp?.browsing&&!g.ui.modalOpen));
+      this.rotate.classList.toggle('show',!browsing);
       this.rotate.classList.toggle('can-browse',!!camp?.canBrowse);
       if(g.state==='playing')return g.pause();
     }

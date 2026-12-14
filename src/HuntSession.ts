@@ -26,9 +26,9 @@ export class HuntSession {
     const beast=m.hunt!,id=beast.id,b=BEASTS[id],pos=beast.pos;
     this.view=new BeastView(g.gr.scene,g.terrain,beast);
     const color=b.colors[0];
-    const hunter=loadHunter(),w=worksOf(hunter),dose=consumeProvision(hunter);
-    let packed=hunter.tonic,medicine=false;
-    m.provisions={armor:!!w.armor,meal:null};
+    const hunter=loadHunter(),w=worksOf(hunter),dose=g.storyField?undefined:consumeProvision(hunter);
+    let packed=!g.storyField&&hunter.tonic,medicine=false;
+    m.provisions={armor:!g.storyField&&!!w.armor,meal:null};
     if(dose&&(dose.id!=='tea'||id==='frostfang')){
       if(saveHunter(dose.next,hunter)){
         m.provisions.meal=dose.id;
@@ -73,7 +73,7 @@ export class HuntSession {
         g.effects.accent('ring',pos.x,pos.y+.095,pos.z,2.2,id==='frostfang'?0xcdeaff:0xe5ba7d,0,1,0);
     });
     m.ev.on('matchEnd',()=>{
-      if(this.report)return;
+      if(this.report||g.storyField)return;
       const h=loadHunter(), won=m.winner===m.player.team;
       const reward=workshopHarvest(concludeHunt(h,id,won,m.time,beast.armor));
       this.report={...reward,saved:saveHunter(reward.next,h)};

@@ -1,4 +1,6 @@
 import { rotate,saveRound, type Rotation } from './core/Rotation';
+import { StoryRun, chapter } from './core/StoryRun';
+import type { StoryPhase } from './core/StoryChapters';
 import { SkyfallSession } from './SkyfallSession';
 import { ColossusView } from './render/ColossusView';
 import { IronHUD } from './ui/IronHUD';
@@ -148,6 +150,8 @@ export class Game {
   }
   private useCamp = false;
   get returnsToCamp() { return this.useCamp; }
+  readonly story=new StoryRun();
+  storyField?:StoryPhase;
   choice = { team: 0, cls: 'rifleman' as ClassId, spawn: 'hq' };
   career = new Career();
   /** training facility: saved completion, the drill in progress and its bookkeeping */
@@ -259,7 +263,8 @@ export class Game {
     // Open shared fields in setup. A link alone should never overwrite saved custom settings.
     const skyfall=qs.has('skyfall');
     const field=qs.get('field') || (skyfall?'ravenspike':null);
-    if(qs.has('colossus')) this.ui.iron.open(this,qs.get('colossus')==='duel');
+    if(qs.has('story')) this.ui.openModal('story');
+    else if(qs.has('colossus')) this.ui.iron.open(this,qs.get('colossus')==='duel');
     else if (this.useCamp && field && Object.hasOwn(MAPS, field)) {
       Object.assign(this.battle,{map:field},suggestedSettings(field,skyfall?'skyfall':fieldModes(MAPS[field])[0],this.settings.data.quality==='low'));
       this.ui.openModal('battle');
@@ -807,6 +812,18 @@ export class Game {
     this.startMatch(false,false,huntingGround(id),null,null,null,{id,commission});
   }
   realmSaved=false;
+  startStoryBattle(){
+    if(this.state!=='menu'||this.storyField)return;
+    const phase=this.story.beginBattle();
+    if(!phase)return;
+    this.storyField=phase;
+    this.ui.closeModal();
+    this.beforeHunt={...this.choice};
+    this.choice={team:0,cls:this.choice.cls,spawn:'hq'};
+    this.operation=null;
+    this.autoDeploy=!!(phase.hunt||phase.frontier);
+    this.startMatch(false,false,phase.battle,phase.scenario??null,null,null,phase.hunt,phase.frontier);
+  }
   startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null,hunt?:HuntOrder,frontier?:FrontierOrder) {
     this.leaveCamp();
     this.frontierOrder=frontier;
@@ -837,7 +854,7 @@ export class Game {
         this.active.layer = l.id; swap = !!l.swap;
         // Custom Battle applies a named layer when the player picks it.
         // Keep any weather or time changes made after that selection.
-        if ((!custom || this.battle.layer==='random') && !expedition && !hunt && !frontier) {
+        if ((!custom || this.battle.layer==='random') && !expedition && !hunt && !frontier && !this.storyField) {
           if (l.time) this.active.time = l.time;
           if (l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
         }
@@ -893,7 +910,7 @@ export class Game {
   private createMatch() {
     this.disposeMatch();
     const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario, hunt:this.huntOrder?.id,
-      frontier:this.frontierOrder,bonus:this.frontierOrder?frontierBonus():undefined }, this.world.vehicleSpawns, this.world.dyn);
+      frontier:this.frontierOrder,bonus:this.frontierOrder&&!this.storyField?frontierBonus():undefined }, this.world.vehicleSpawns, this.world.dyn);
     if(this.expedition){
       const e=this.expedition;
       applyReinforcements(m,e);
@@ -960,6 +977,7 @@ export class Game {
     this.deathT = 0; this.endT = 0;
     m.ev.on('dead', (e: { target: Soldier }) => { if (e.target.isPlayer) this.deathT = 1.6; });
     m.ev.on('matchEnd', () => {
+      if(this.storyField&&m===this.match)this.story.settle(m);
       const won=m.winner===m.player.team;
       this.endT=m.hunt||m.frontier?1.5:3;
       if(m.hunt)this.ui.toast('Beast Hunt', won?'Harvest secured':'Time expired',won?'f':'e');
@@ -970,7 +988,7 @@ export class Game {
   }
 
   get teamLocked() {
-    return !!(this.huntOrder || this.frontierOrder || this.expedition || this.operation || this.match?.player.spawnCount ||
+    return !!(this.storyField || this.huntOrder || this.frontierOrder || this.expedition || this.operation || this.match?.player.spawnCount ||
       this.match?.scenario?.journey || this.scenario && loyalty.includes(this.scenario));
   }
   setTeam(t: number) {
@@ -999,6 +1017,7 @@ export class Game {
     this.ui.hud(true);
     if (m.drop?.launch()) this.skyfall?.board();
     this.audio.deploy();
+    if(this.storyField&&p.spawnCount===1)this.ui.toast(chapter(this.ui.story.selected).title,this.storyField.objective,'f');
     // A shared drill link opens without a gesture. Wait for a click before capturing the mouse.
     if (this.pendingDrill === 'aircrew' && !this.input.touchMode && !navigator.userActivation?.hasBeenActive) this.hintT = .1;
     else this.lock();
@@ -1139,6 +1158,8 @@ export class Game {
   }
 
   quit() {
+    const wasStory=!!this.storyField;
+    if(wasStory)this.story.cancel();
     this.closePhoto();
     if(this.beforeHunt)this.choice=this.beforeHunt;
     this.beforeHunt=this.huntOrder=undefined;
@@ -1157,14 +1178,17 @@ export class Game {
     this.ui.setSpectate(false);
     this.applyEnv(MAP.weather.time, MAP.weather.default);
     this.disposeMatch();
+    this.storyField=undefined;
     this.input.unlock();
     this.ui.setPause(false);
     this.ui.setMap(false);
     this.ui.hud(false);
     this.ui.clickHint(false);
     this.returnHome();
+    if(wasStory)this.ui.openModal('story');
   }
   restart() {
+    if(this.storyField){this.quit();return}
     if(this.frontierOrder)return this.startFrontier(this.frontierOrder);
     if(this.huntOrder)return this.startHunt(this.huntOrder.id,this.huntSession?.report?.won?undefined:this.huntOrder.commission);
     this.ui.setSpectate(false);
@@ -1668,6 +1692,7 @@ export class Game {
   private finishMatch(m: Match) {
     if(this.settled.has(m))return;
     this.settled.add(m);
+    if(this.storyField){this.quit();return}
     if(m.frontier&&this.frontierSession){
       this.state='results';
       this.input.unlock();

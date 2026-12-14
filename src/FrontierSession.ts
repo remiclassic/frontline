@@ -24,6 +24,7 @@ export class FrontierSession {
         'Relief cargo secured · Extract to resupply the settlement':'Relief · '+(reliefTarget-f.personal)+' more value needed');
     });
     match.ev.on('matchEnd',()=>{
+      if(game.storyField)return;
       this.save(true);
       this.campaign??=settleRelief(f.order,f.personal,f.extracted);
     });
@@ -57,7 +58,7 @@ export class FrontierSession {
     });
   }
   save(final:boolean){
-    if(this.sealed)return;
+    if(this.sealed||this.game.storyField)return;
     const f=this.match.frontier!;
     if(!this.match.player.spawnCount&&!f.scores.some(Boolean))return;
     const ok=settleFrontier({id:this.id,team:this.match.player.team,banks:f.banks,xp:f.xp,

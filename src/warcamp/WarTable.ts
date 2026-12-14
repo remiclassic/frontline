@@ -17,7 +17,7 @@ const pages: { name: string, tab: string, cards: Card[] }[] = [
       ['hunts:contracts', 'hunts', 'Beast Hunts', 'PvE · Hunting contracts'],
       ['mode:siege', 'siege', 'Castle Siege', 'Kingsfall Citadel'],
       ['mode:conquest', 'conquest', 'Conquest', 'Ironwood Valley'],
-      ['modal:realm', 'campaign', 'Campaign', 'Territories & objectives'],
+      ['modal:realm', 'campaign', 'Grand Campaign', 'Territories & castles'],
       ['modal:battle', 'custom', 'Custom Battle', 'All modes, maps & rules'],
     ],
   },
@@ -100,7 +100,7 @@ function pager(page: number) {
 }
 
 /** A page turn changes only the eight smaller cards. Both Play buttons use the same live recommendation. */
-export function warTable(battle: BattleConfig, page: number, back: boolean, laurels=0) {
+export function warTable(battle: BattleConfig, page: number, back: boolean, laurels=0, storyLabel='Start · 0/16 chapters') {
   const station = site('command');
   const detail = `${MAPS[battle.map].name} · ${MODES[battle.mode].name} · ${battle.teamSize} v ${battle.teamSize}`;
   return `<div class="wt-layout">
@@ -118,8 +118,8 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
       </div>
       ${pager(page)}
     </div>
-    <button class="wt-campaign" data-camp="modal:realm">
-      <span><b>Grand Campaign</b><small>Nine territories · Three castles</small></span>${icon('right')}
+    <button class="wt-campaign" data-camp="modal:story">
+      <span><b>Story Mode</b><small data-story-label>${storyLabel}</small></span>${icon('right')}
     </button>
   </div>
   <div class="wt-tools">

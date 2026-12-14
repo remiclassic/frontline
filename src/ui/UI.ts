@@ -1,4 +1,5 @@
 import { campfire } from '../core/Companions';
+import { StoryPanel } from './StoryPanel';
 import { HuntsUI } from './HuntsUI';
 import { WorkshopUI, forgeSeal } from './WorkshopUI';
 import { HuntHUD, huntPin } from './HuntHUD';
@@ -153,6 +154,7 @@ const TEMPLATE = `
   <nav>
     <button class="mbtn primary" data-act="play">${warIcon('quick')}<span><b>Quick Play</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
+      <button class="mtile" data-act="story">${warIcon('campaign')}<span><b>Story Mode</b><i data-story-label>Start · 0/16 chapters</i></span></button>
       <button class="mtile" data-act="iron-open">${warIcon('iron')}<span><b>Iron Colossus</b><i>Titan’s Reach · Two modes</i></span></button>
       <button class="mtile" data-act="frontier-open">${warIcon('frontier')}<span><b>Wild Frontiers</b><i>Resource Wars · Extract cargo</i></span></button>
       <button class="mtile" data-act="browse">${warIcon('map')}<span><b>Browse</b><i>Search and favourites</i></span></button>
@@ -194,6 +196,7 @@ const TEMPLATE = `
     <div class="lg"><i style="background:#fff"></i>You</div><div class="lg"><i style="background:${COL.squad}"></i>Your squad</div><div class="lg"><i style="background:${COL.friend}"></i>Friendly forces</div><div class="lg"><i style="background:${COL.enemy}"></i>Spotted hostiles</div>
     <p>Click an objective to send your squad there. Friendly objectives are defended, others attacked. Right-click anywhere for more: hold a position, order one fireteam, mark a place or leave a note.</p><p>Mouse wheel zooms, dragging moves the map.</p><p id="mapOrder"></p><p><kbd>M</kbd> or <kbd>ESC</kbd> to close</p></aside></div>
 <div id="pause" class="screen overlay"><div class="panel box"><h2>Paused</h2>
+  <div id="storyPause" hidden></div>
   <button class="btn primary" data-act="resume">${warIcon('quick')}Resume</button>
   <button class="btn" data-act="field-shop">${warIcon('inventory')}Match Shop</button>
   <button class="btn" data-cmd="tactical">${warIcon('map')}<span>Tactical Pause</span></button>
@@ -234,9 +237,11 @@ export class UI {
   private rack=new ArsenalPicker();
   private rackFromHunts=false;
   get onAtlas(){return this.modalKind==='realm'}
+  get storyOpen(){return this.modalKind==='story'}
   private browser!: ContentBrowser;
   private packages!: PackagesUI;
   readonly ops: OpsUI;
+  readonly story: StoryPanel;
   private saveMsg = '';
   private train: Record<string, boolean> = {};
   private fxMarks: HTMLElement[] = [];
@@ -271,6 +276,7 @@ export class UI {
     this.bigMap.onPick = (kind, _key, idx) => { if (kind === 'obj') { game.orderObjective(idx); game.audio.uiClick(); } };
     this.command = new CommandUI(game, this.root);
     this.ops = new OpsUI(game, this.root);
+    this.story = new StoryPanel(game);
     this.browser = new ContentBrowser(game, this.root, (s) => this.ops.scImg(s), (id) => this.ops.openOp(id));
     this.packages = new PackagesUI(game, this.root);
     this.command.attachTactical(this.bigMap);
@@ -321,7 +327,13 @@ export class UI {
   }
   hud(on: boolean) { $('hud').classList.toggle('show', on); if (!on) { $('downed').classList.remove('show'); this.setRadial(false); this.setScoreboard(false); } }
   setLoading(f: number, text: string) { $('loadBar').style.width = `${Math.round(f * 100)}%`; setText($('loadText'), text); }
-  setPause(on: boolean) { $('pause').classList.toggle('show', on); if (!on) this.closeModal(); }
+  setPause(on: boolean) {
+    const field=this.game.storyField;
+    $('storyPause').hidden=!field;
+    if(on&&field)$('storyPause').textContent='The Ninth Bell · '+this.story.selected+' · '+field.objective;
+    $('pause').classList.toggle('show', on);
+    if (!on) this.closeModal();
+  }
   clickHint(on: boolean) { $('clickhint').classList.toggle('show', on); }
   setMap(on: boolean) { this.mapOpen = on; $('mapOverlay').classList.toggle('show', on); this.mapT = 0; }
   setScoreboard(on: boolean) { this.scoreOpen = on; $('scoreboard').classList.toggle('show', on); if (on && this.m) this.drawScoreboard($('scoreboard'), this.m, 99); }
@@ -428,6 +440,7 @@ export class UI {
     el.classList.toggle('bad', c.level === 'unsupported');
   }
   private menuFoot() {
+    this.story.updateLabels();
     const st = this.game.settings.stats;
     $('menuFoot').innerHTML = `Renderer <b>${this.game.gr.backend}</b> · Quality <b>${this.game.settings.data.quality}</b><br>Rank <b>${rankOf(this.game.career.data.xp).name}</b> · Matches <b>${st.matches}</b> · Wins <b>${st.wins}</b> · Kills <b>${st.kills}</b><br>Version <b>${VERSION}</b> · ${VERSION_NAME} · single-player vs AI`;
     const r = this.game.recommended(), rm = this.game.resolveMap(r.map);
@@ -606,7 +619,7 @@ export class UI {
       case 'drill': this.closeModal(); g.startTraining(el.dataset.v || undefined); if (g.drill?.drill.offline) this.openModal('training'); break;
       case 'drillReset': g.trainProg.reset(); this.openModal('training'); break;
       case 'freeTrain': this.closeModal(); g.drill = null; g.startMatch(true); break;
-      case 'settings': case 'howto': case 'stats': case 'class': case 'custom': case 'about': case 'ops': case 'scen': case 'browse': case 'packages': this.openModal(act); break;
+      case 'story': case 'settings': case 'howto': case 'stats': case 'class': case 'custom': case 'about': case 'ops': case 'scen': case 'browse': case 'packages': this.openModal(act); break;
       case 'saveExport': {
         const blob = new Blob([exportSaves()], { type: 'application/json' }), a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = `frontline-save-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -699,6 +712,13 @@ export class UI {
     if(this.modalKind!==kind&&(kind==='pack'||kind==='kits'))this.game.audio.pack();
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
+    if(kind==='story'){
+      // Direct links and returning battles also need somewhere to land on Close.
+      if(g.state==='menu'&&g.camp&&!g.camp.browsing)g.camp.open('command');
+      $('modal').classList.add('show');
+      this.story.open(box);
+      return;
+    }
     if(kind==='iron'){
       this.iron.render(g,box);
       $('modal').classList.add('show');

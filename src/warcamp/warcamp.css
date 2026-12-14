@@ -143,6 +143,8 @@
 .wc-touch{right:4%;display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
 #warcamp .wc-touch button{min-height:44px;padding:.56em .7em;justify-content:center}
 #wc-hud:has(#wc-activity:not([hidden],[data-mode=race])) .wc-touch [data-camp=dodge]{display:none}
+#wc-hud:has(#wc-activity[data-mode=drive]:not([hidden])) .wc-touch button:not([data-camp=jump]){display:none}
+#wc-hud:has(#wc-activity[data-mode=drive]:not([hidden])) .wc-touch [data-camp=jump]{grid-column:1/-1;min-width:7em;min-height:4.5em}
 body:has(#warcamp) #game{touch-action:none}
 @media(max-width:830px),(max-height:530px){
   #warcamp{font-size:12px;--gap:12px}

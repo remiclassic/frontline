@@ -22,11 +22,13 @@ describe('Grand War Table', () => {
     }
   });
 
-  it('exposes featured modes directly and keeps the campaign banner available on every page', () => {
+  it('keeps Grand Campaign featured and persistent story progress available on every page', () => {
+    expect(pages[0]).toContain('Grand Campaign');
+    expect(warTable(battle,0,false,0,'Continue ch. 06 · 5/16')).toContain('Continue ch. 06 · 5/16');
     expect(cards(pages[0])).toEqual(['mode:skyfall','modal:iron','modal:frontier','hunts:contracts',
       'mode:siege','mode:conquest','modal:realm','modal:battle']);
     for(const page of pages) {
-      expect(page).toContain('class="wt-campaign" data-camp="modal:realm"');
+      expect(page).toContain('class="wt-campaign" data-camp="modal:story"');
       expect(page).toContain('Explore camp');
       expect(page).toContain('data-camp="quick"');
       expect(page).toContain('data-camp="close"');
