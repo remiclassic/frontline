@@ -1,0 +1,116 @@
+/* Golden Fox Inn */
+#warcamp #wc-panel:is([data-page=decorate],[data-page=homes],[data-page=apartment],[data-page=stores]){
+  --plaster:#fff1ce;
+  --brass:#ffda86;
+  --rule:#e9bf754d;
+  background:radial-gradient(ellipse at 5% 0,#45563e70,transparent 65%),linear-gradient(130deg,#182b24fc,#101c19fa);
+  box-shadow:0 .7em 3em #0f100d88,inset 0 0 0 3px #10100c4d;
+  color:var(--plaster);
+  header {background:linear-gradient(115deg,#4d211b 0%,#76291f 47%,#381e19 95%);border-bottom:2px solid #ca924a}
+  h3{margin:0;font-size:1.43em}
+  h3:after{display:none}
+  .wc-kicker {font-size:.74em;letter-spacing:.17em}
+  button {min-height:44px;justify-content:center}
+  button:not(.gold) {background:linear-gradient(#304237,#202c26);border-color:#ad935c77;color:#fff2d9}
+  button:not(.gold):hover:enabled {border-color:var(--brass)}
+  .hf-row{display:flex;gap:.42em;margin:.48em 0}
+  .hf-row button{flex:auto;padding:.6em .64em}
+  .hf-note {background:#65452580;padding:.59em .72em;margin:.46em 0;color:#ffdd9b;border-left:2px solid var(--gold)}
+  .hf-near {display:flex;align-items:center;gap:1em;padding:.8em;border-bottom:1px solid var(--rule)}
+  .hf-near svg {width:8em;height:8em;flex:none}
+}
+#warcamp #wc-panel[data-page=homes]{
+  width:min(66em,100%);
+  .hf-intro{display:flex;align-items:center;gap:.8em;margin:0 0 1em}
+  .hf-intro>div{margin-right:auto}
+  .hf-directory{display:grid;gap:.85em;grid-template-columns:repeat(2,minmax(0,1fr))}
+  article{border-radius:.61em;display:flex;align-items:flex-start;gap:1em;padding:1.12em .95em;border:1px solid var(--rule);background:linear-gradient(130deg,#45503465,#191f1c66)}
+  article.hf-offer{border-color:var(--gold);background:linear-gradient(130deg,#693020,#271b16)}
+  article>div+div{flex:1}
+  .hf-number{font:bold 1.35em var(--royal-heading);padding:.95em .35em 1.3em;min-width:2.39em;text-align:center;background:linear-gradient(#8f3025,#531711);color:#ffda8e;clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%);border-top:3px solid #dca85e}
+  article small{font-size:.95em;line-height:1.42;margin:.55em 0}
+  article p{font-size:.9em;color:#f1ce8d;margin:.56em 0}
+  article button{font-size:.95em}
+  article div>button:only-child{width:100%}
+}
+#warcamp #wc-shade:has([data-page=decorate]){
+  background:linear-gradient(90deg,#0d1712ad,transparent 52%);
+  padding:clamp(6px,1.6vh,22px);
+  touch-action:none;
+}
+#warcamp #wc-panel[data-page=decorate] {
+  width:min(26em,36vw);
+  height:100%;
+  --pad:1em;
+  padding:var(--pad);
+  overflow:auto;
+  display:flex;
+  flex-direction:column;
+  touch-action:pan-y;
+  scroll-padding-block:1em;
+  &>*{flex:none}
+  h2{font-size:1.85em}
+  .hf-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:.25em;gap:.45em}
+  .hf-top button{border-color:#e4b66f}
+  .hf-camera{padding-bottom:.63em;border-bottom:1px solid var(--rule);margin:.9em 0 .1em}
+  .hf-camera button{font-size:1.34em;padding:.15em;min-width:2em}
+  .hf-camera [data-camp="decor:camera"]{font-size:.92em}
+  .hf-tabs button{font-size:.94em}
+  .hf-filters{margin-bottom:.6em;display:grid;gap:.45em;grid-template-columns:1fr 1fr}
+  .hf-filters div{position:relative;display:flex;align-items:center;min-width:0}
+  .hf-filters input,.hf-filters select{border:1px solid var(--rule);background:#101e19;color:#ffedce;padding:.45em .56em;border-radius:.35em;min-width:0;width:100%;min-height:2.65em;font-size:.94em}
+  .hf-filters input:focus{outline:1px solid #f3ca77}
+  .hf-symbol{position:absolute;left:.45em;pointer-events:none;width:1.34em;color:var(--brass)}
+  #hf-cat{padding-left:2.1em}
+  .hf-list{
+    flex:1 0 10em;display:grid;gap:.44em;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+    overflow:auto;scrollbar-width:thin;scrollbar-color:#a58250 #101812;padding-right:.26em
+  }
+  .hf-card{
+    border-radius:.35em;background:radial-gradient(ellipse at 55% 38%,#80734a66,transparent 72%),linear-gradient(#29332c,#18221e);
+    flex-direction:column;text-align:center;gap:.32em;font-size:.92em;padding:.55em .4em .74em
+  }
+  .hf-card svg{width:100%;height:clamp(4em,11vh,8.5em);filter:drop-shadow(1px 4px 4px #140f0b99)}
+  .hf-card small{color:#ffce82}
+  .hf-history{margin:.62em 0 0}
+  .hf-detail{overflow:auto;flex:1 0 9em;padding:.35em}
+  .hf-detail>svg{width:100%;height:clamp(5em,21vh,14em);background:radial-gradient(ellipse,#ab8b4c4d,transparent 68%)}
+  .hf-detail h3,.hf-detail small{margin-top:.3em}
+  .hf-detail button{width:100%;margin:.24em 0}
+  .hf-cost{margin:.72em 0;display:grid;gap:.37em;color:#c8ecc2}
+  .hf-adjust{margin-top:1em}
+  .hf-adjust>b{font:bold 1.6em var(--royal-heading);color:var(--brass)}
+  .hf-adjust small{font-size:.95em}
+  .hf-dyes{display:grid;grid-template-columns:repeat(6,1fr);gap:.36em;margin:1em 0}
+  .hf-dyes button{padding:0;position:relative}
+  .hf-dyes button::before{content:"";width:1.62em;height:1.62em;border-radius:50%;background:var(--dye);border:1px solid #fff4;box-shadow:inset 0 -.24em .3em #0004}
+  .hf-dyes button[aria-pressed=true]{outline:2px solid var(--brass);outline-offset:-2px}
+  .hf-arrows button{font-size:1.26em;padding:.3em .5em}
+  #hf-valid{padding:.8em 0;color:#b5e7be;font-size:.94em}
+  .low,#hf-valid.low{color:#ffae92}
+  .hf-finishes{display:grid;gap:.45em;grid-template-columns:repeat(2,1fr);margin:1em 0}
+}
+@media(max-height:560px),(max-width:830px){
+  #warcamp #wc-panel[data-page=decorate]{
+    width:clamp(263px,37vw,350px);font-size:13px;--pad:.63em;
+    .wc-kicker{display:none}
+    h2{font-size:1.49em}
+    button{min-height:38px}
+    .hf-camera{margin:.33em 0 0;padding-bottom:.35em}
+    .hf-row{gap:.3em;margin:.32em 0}
+    .hf-adjust{margin-top:.2em}
+    .hf-adjust>b{font-size:1.25em}
+    .hf-dyes{margin:.25em 0}
+    #hf-valid{padding:.22em 0}
+    .hf-list{flex-basis:13em}
+  }
+  #warcamp #wc-panel[data-page=homes] article{font-size:.95em;padding:.75em;gap:.65em}
+}
+@media(max-width:720px){
+  #warcamp #wc-panel[data-page=homes] .hf-directory{grid-template-columns:1fr}
+  #warcamp #wc-panel[data-page=homes] .hf-intro{flex-wrap:wrap}
+}
+@media(max-aspect-ratio:1/1){
+  #warcamp #wc-shade:has([data-page=decorate]){align-items:flex-end}
+  #warcamp #wc-panel[data-page=decorate]{height:49%;width:100%}
+}

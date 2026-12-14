@@ -56,6 +56,8 @@ export const CAMP_MAP: MapDef = {
     [[15,-18],approach('lodge')],
     [approach('training'),[-42,3],[-41,14],[-34,22],[-34,41],[-49,67],[-95,83],[-131,72]],
     [[-41.3,11],approach('gym')],
+    // Foxglove Walk branches off the west lane beyond the gym.
+    [[-34,22],[-39,26],[-47,33],[-61,33],[-61,28]],
     [[-111,-107],[-85,-78],[-36,-58],[-31.5,-39],[-32,-32],[-32,-10],[-34,1]],
     [[-28,1],[-28,-13.5],[-25,-15],[-25,-24]],
     [[31,1],[32,-13],[31.3,-19],[31.3,-31],[32,-37.4],[49,-37.4],[52,-41],[87,-40],[109,-40],[135,-40],[147,-69]],
@@ -632,6 +634,8 @@ function gardens(w:Workshop) {
   }
   for(const x of [-55,-64,-73,-83,36,44,52,64,74,83]) {
     for (const t of sides) {
+      // Keep the courtyard, main sign and balcony sight lines open.
+      if(t===1 && x<=-55 && x>=-73)continue;
       const z=t*(35.628+hash2(x,t,72)*.938);
       tree(x,z,'fir',1.042+hash2(x,t,3)*.804);
     }
@@ -662,6 +666,7 @@ export function buildSettlement(w: Workshop) {
     paths.push([p.cx,p.cz,1.33,1.33]);
   }
   paths.push([0,0,9,10],[0,-21,9,6],[65,0,19,32],[-42,-20,10,16]);
+  paths.push([-62,23,13,11.5]);
   world.radioTower(82,43);
   finish();
 }

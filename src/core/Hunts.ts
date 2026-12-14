@@ -43,6 +43,8 @@ type Survey = {
   attempts:number; wins:number; best:number; broken:number; crafted:boolean;
 };
 export type Hunter = {
+  /** Lifetime furniture outputs. A recipe debit and its product share a checked write. */
+  furnishings?:Record<string,number>;
   version:1; xp:number; inventory:Record<string,number>; equipped:BeastId|null;
   tonic?:boolean;
   /** Optional on existing saves. The lodge and workshop share one inventory and save write. */

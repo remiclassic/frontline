@@ -132,6 +132,7 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
     </button>
   </div>
   <div class="wt-tools">
+    <button data-camp="homes" title="The Golden Fox Inn & Residences">${icon('hub')}Housing</button>
     <button data-camp="shop" title="Armour Shop · ${laurels.toLocaleString()} Laurels">${icon('shop')}Shop<span>${coin}${laurels.toLocaleString()}</span></button>
     <button data-camp="mechs" title="Mech Foundry · Customize & play mech battles">${icon('iron')}Mechs</button>
     <button data-camp="modal:journal" aria-label="Field Journal" title="Field Journal · How to play">${icon('campaign')}<span>Journal</span></button>

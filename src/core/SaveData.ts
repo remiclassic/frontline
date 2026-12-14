@@ -6,6 +6,7 @@ import {kitFor} from './Kits';
 import {ABILITY_PREFIX, validAbilities} from './AbilityLoadout';
 import {CLASSES,CLASS_IDS,type ClassId} from '../config';
 import { validRealm } from './Realm';
+import {validHome,validCounts} from '../warcamp/housing/HomePlan';
 import { VERSION } from '../version';
 import { validWardrobe } from './Regalia';
 import { MECH_KEY, validMech } from './Mechs';
@@ -19,7 +20,7 @@ const LABELS: Record<string, string> = {
   [hollowKey]:'Hollow Night · Powers, escapes and the Dawnwoken skin',
   [storyKey]:'Story Mode · The Ninth Bell',
   [HUNTER_KEY]:'Beast Hunts, materials, professions, workshops and expeditions',
-  [hearthKey]:'Warcamp, company roll and keepsakes',
+  [hearthKey]:'Warcamp, homes, company roll and keepsakes',
   'frontline.rotation.v1':'Favourite maps, modes and match queue',
   'frontline.replay.seconds':'Map replay duration',
   'frontline.realm.1.0':'Grand Campaign · slot 1',
@@ -81,8 +82,8 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
       if(k==='frontline.career.v1'&&value?.regalia!==undefined&&!validWardrobe(value.regalia,value.totals??{}))throw Error('Invalid armour collection');
       if(k===bookKey&&!validBook(value))throw Error('Invalid rotation');
       if(k===storyKey&&!validStory(value))throw Error('Invalid story');
-      if(k===HUNTER_KEY&&!validHunter(value))throw Error('Invalid hunter record');
-      if(k===hearthKey&&!validHearth(value))throw Error('Invalid Warcamp');
+      if(k===HUNTER_KEY&&(!validHunter(value)||value.furnishings!==undefined&&!validCounts(value.furnishings)))throw Error('Invalid hunter record');
+      if(k===hearthKey&&(!validHearth(value)||value.housing!==undefined&&!validHome(value.housing)))throw Error('Invalid Warcamp');
       if(k==='frontline.replay.seconds'&&![30,90,180].includes(value))throw Error('Invalid duration');
       if(k.startsWith(ABILITY_PREFIX)&&!validAbilities(k.slice(ABILITY_PREFIX.length) as ClassId,value))throw Error('Invalid ability bar');
       if(k.startsWith('frontline.kit.v1.')){

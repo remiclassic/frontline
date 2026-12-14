@@ -30,6 +30,7 @@ import { gatheringAt, gatherSite } from './GatherSites';
 import { WorksView } from './WorksView';
 import { BuildingPreview } from './BuildingPreview';
 import { site } from './Places';
+import { Residence,frontGate } from './housing/Residence';
 import { hud, campHeader, characterCard, hero, quick, lodgePanel, button, grid, nearest, campMap, marker } from './Guide';
 import { campSection, warTable } from './WarTable';
 import { inventory, missionBoard } from './CampSections';
@@ -56,6 +57,7 @@ export class Warcamp {
   readonly walker:Walker;
   private offDuty:OffDuty;
   get interior(){return this.offDuty?.interior;}
+  readonly residence:Residence;
   readonly practice:Practice;
   readonly motor:MotorPool;
   private foundry:FoundryView;
@@ -124,6 +126,7 @@ export class Warcamp {
     this.motor=new MotorPool(g,this.walker);
     this.foundry=new FoundryView(g);
     this.fitting=new Fitting(g);
+    this.residence=new Residence(g,this.walker,this.hearth);
     this.root.id='warcamp';
     this.root.innerHTML=hud(!!g.touch);
     document.getElementById('ui')!.before(this.root);
@@ -158,7 +161,7 @@ export class Warcamp {
     const signal=this.listeners.signal;
     const activate=(e:MouseEvent)=>{
       const el=(e.target as HTMLElement).closest<HTMLElement>('[data-camp]');
-      if(!el || el===$('shade') && el!==e.target)return;
+      if(!el || el===$('shade') && (el!==e.target||this.page==='decorate'))return;
       // Movement starts on finger-down. Keep keyboard and assistive clicks
       // working without repeating the action when a held finger lifts.
       const instant=el.dataset.camp==='jump'||el.dataset.camp==='dodge';
@@ -282,6 +285,7 @@ export class Warcamp {
   get atWarTable() { return this.page==='command'&&!this.hidden; }
   get canBrowse() { return !this.walker.intro&&!this.practice.active&&!this.motor.active&&!this.river.active; }
   private close() {
+    this.residence.editor.leave();
     this.leavePreview();
     this.offDuty.leave();
     this.leaveBench();
@@ -358,6 +362,13 @@ export class Warcamp {
   visitLodge(){
     this.modalSource='';
     this.go('lodge');
+  }
+  visitInn(){
+    this.arriving=false;
+    this.tracking='';
+    this.close();
+    this.residence.visit();
+    this.message('Golden Fox Inn · Dining downstairs · Your home is 201');
   }
   visitBench(id:string,member?:string){
     if(id!=='smith'&&id!=='tailor'&&id!=='wardrobe')return;
@@ -445,6 +456,24 @@ export class Warcamp {
     const h=this.hearth,i=Number(arg);
     this.feedback='';
     switch(id) {
+      case 'fox':
+        if(this.page==='fox'){
+          if(this.residence.social.act(action.slice(4)))this.close();
+          else this.open('fox',true);
+        }
+        break;
+      case 'home': {
+        const page=this.residence.act(arg,kit);
+        if(page==='walk'||page==='track'){
+          this.tracking=page==='track'?'mews':'';
+          this.close();
+          if(page==='track')this.message('Through the west gate, then south past the gym');
+        }else this.open(page,page===this.page);
+        break;
+      }
+      case 'decor':
+        if(this.page==='decorate'&&this.residence.editor.act(arg,kit))this.back();
+        break;
       case 'pub':case 'stakes':
         if(action==='pub:beer'&&this.page==='tavern'){
           this.go('tavern');
@@ -631,6 +660,7 @@ export class Warcamp {
     });
     if(id==='command'&&!replace)this.tablePage=0;
     if(this.page!==id){
+      this.residence.editor.leave();
       this.leavePreview();
       this.offDuty.leave();
       this.leaveBench(id==='buildview'&&!this.ledgerPreview);
@@ -646,6 +676,24 @@ export class Warcamp {
     g.input.exploring=false;
     this.mx=this.my=0;
     w.skip();
+    if(['homes','apartment','fox','decorate','stores'].includes(id)){
+      this.tableFrame=undefined;
+      w.tableView(false);
+      $('hud').hidden=true;
+      $('shade').hidden=false;
+      $('rail').hidden=true;
+      const panel=$('panel');
+      panel.dataset.page=id;
+      panel.replaceChildren();
+      if(id==='decorate')this.residence.mount(panel);
+      else{
+        panel.innerHTML=this.residence.panel(id,!!this.history.length);
+        panel.querySelector('button')?.focus({preventScroll:true});
+        fillPortraits(panel);
+      }
+      panel.scrollTop=0;
+      return;
+    }
     if(id==='tavern'||id==='gym'){
       this.tableFrame=undefined;
       w.tableView(false);
@@ -784,6 +832,7 @@ export class Warcamp {
   key(code:string):boolean {
     const {g,walker:w}=this;
     if(code==='F3')return false;
+    if(this.page==='decorate'&&!g.ui.modalOpen&&this.residence.editor.key(code))return true;
     if(!g.ui.modalOpen&&this.offDuty.keypress(code))return true;
     if(this.page==='bench'&&!g.ui.modalOpen&&this.crafting.key(code)){
       this.open('bench',true);
@@ -846,6 +895,13 @@ export class Warcamp {
     if(code==='KeyF'||(code==='Escape'&&w.binoculars)){w.toggleBinoculars();return true;}
     if(code==='KeyR'&&w.binoculars){w.changeZoom();return true;}
     if(w.tipsy&&code==='KeyR'){this.act('water');return true;}
+    if(code==='KeyE'){
+      const at=this.residence.interact();
+      if(at){
+        if(at!=='walk')this.open(at);
+        return true;
+      }
+    }
     const bench=code==='KeyE'?tableAt(w.x,w.z,w.yaw):undefined;
     if(bench){this.visitBench(bench);return true;}
     const resource=code==='KeyE'?gatheringAt(w.x,w.z):undefined;
@@ -873,15 +929,16 @@ export class Warcamp {
     const near=nearest(w.x,w.z), use=$('use'), way=$('way');
     const bench=tableAt(w.x,w.z,w.yaw),node=gatheringAt(w.x,w.z),person=node||bench?undefined:this.contact();
     use.classList.toggle('wc-collect',!!node||!!bench);
-    use.hidden=(!node&&!near&&!person&&!bench)||w.intro||w.performing;
+    const home=this.residence.contact();
+    use.hidden=(!home&&!node&&!near&&!person&&!bench)||w.intro||w.performing&&!home;
     const label=(code:string)=>keyName(g.settings.data.binds[code]??code);
     if(!g.touch){
       text($('main-key'),inp.padActive?'↓':label('KeyB'));
       text($('emote-key'),inp.padActive?'LB':label('KeyG'));
       text($('binocular-key'),inp.padActive?'RB':label('KeyF'));
     }
-    if(bench||node||near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${bench?benchName[bench]+' · Craft':node?this.resources.label(node):person?'Talk to '+person.name:near!.name}`);
-    const station=site(this.tracking);
+    if(home||bench||node||near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${home?.title??(bench?benchName[bench]+' · Craft':node?this.resources.label(node):person?'Talk to '+person.name:near!.name)}`);
+    const station=this.tracking==='mews'?frontGate:site(this.tracking);
     const source=gatherSite(this.tracking);
     const p=station??source??this.residents.locate(this.tracking)??this.visitors.players.find(v=>v.name===this.tracking);
     way.hidden=!p;
@@ -892,7 +949,7 @@ export class Warcamp {
       if(!way.firstElementChild)way.innerHTML='<i>↑</i><span></span>';
       (way.firstElementChild as HTMLElement).style.transform=`rotate(${angle}rad)`;
       text(way.lastElementChild as HTMLElement,`${name} · ${metres} m`);
-      if(station&&near===station||source&&node===source)this.tracking='';
+      if(station&&near===station||source&&node===source||station===frontGate&&metres<4)this.tracking='';
     }
     const tips=$('tips');
     if(w.intro) {
@@ -1002,6 +1059,7 @@ export class Warcamp {
       if((this.toastTime-=dt)<=0)text($('status'),'');
     }
     this.alpine.tick(dt);
+    this.residence.tick(modal?0:dt);
     this.offDuty.tick(modal?0:dt);
     this.foundry.tick(dt);
     this.resources.tick(dt);
@@ -1018,6 +1076,7 @@ export class Warcamp {
     this.npcMs=performance.now()-start;
   }
   dispose() {
+    this.residence.dispose();
     this.buildings.close();
     this.offDuty.dispose();
     this.crafting.close();

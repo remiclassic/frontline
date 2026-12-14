@@ -1,0 +1,62 @@
+import { test, expect } from 'vitest';
+import { Hearth, firstCamp, hearthKey } from '../src/core/Hearth';
+import { HUNTER_KEY, newHunter } from '../src/core/Hunts';
+import type { CareerData } from '../src/core/Career';
+import { HomeStore } from '../src/warcamp/housing/HomeStore';
+import { ROOMS } from '../src/warcamp/housing/InnPlan';
+import { furniture } from '../src/warcamp/housing/FurnitureCatalog';
+import { firstHome, furnished, checkRoom, validHome, piece, snap } from '../src/warcamp/housing/HomePlan';
+const init=()=>{
+  const kv=new Map<string,string>(),store={getItem:(k:string)=>kv.get(k)??null,setItem:(k:string,v:string)=>{kv.set(k,v)}};
+  const open=()=>new HomeStore(new Hearth(store),{} as CareerData,store);
+  return {store,open,kv};
+};
+test('all four starter arrangements clear walls, doors, windows and the central walkway',()=>{
+  for(const r of ROOMS)expect(checkRoom(r,furnished(r)),String(r.id)).toBe('');
+  expect(validHome(firstHome())).toBe(true);
+});
+test('legacy saves, simultaneous purchases, corrupted records and insufficient funds',()=>{
+  const {open,store}=init();
+  store.setItem(hearthKey,JSON.stringify(firstCamp()));
+  const a=open(),b=open();
+  expect(a.home.rooms[201]).toBeTruthy();
+  expect(a.buy(ROOMS[1])).toBe('');
+  expect(a.buy(ROOMS[1])).toMatch(/crowns|already/);
+  expect(b.acquire(furniture('plant'))).toMatch(/tab/);
+  expect(open().hearth.data.crowns).toBe(1);
+  expect(open().buy(ROOMS[3])).toMatch(/crowns/);
+  const corrupt=JSON.stringify({...firstCamp(),housing:{version:2}});
+  store.setItem(hearthKey,corrupt);
+  expect(open().buy(ROOMS[1])).toMatch(/repair/);
+  expect(store.getItem(hearthKey)).toBe(corrupt);
+});
+test('placement, stacking, return to storage, no duplicates after reload',()=>{
+  const {open}=init(),a=open(),r=ROOMS[0],s=structuredClone(a.home.rooms[201]);
+  s.items.push(piece('shelf',r.x,1));
+  expect(a.arrange(r,s)).toMatch(/door/);
+  s.items.pop();
+  s.items.push(piece('chair',r.x-2,-5));
+  expect(a.arrange(r,s)).toMatch(/Overlaps/);
+  s.items.pop();
+  s.items.push(snap(r,s.items,piece('study',r.x+3,-1),true));
+  expect(a.arrange(r,s)).toBe('');
+  expect(open().stock().study).toBe(0);
+  s.items.push(piece('study',r.x,0));
+  expect(a.arrange(r,s)).toMatch(/spare/);
+  s.items.splice(-2,2);
+  expect(a.arrange(r,s)).toBe('');
+  expect(open().stock().study).toBe(1);
+  s.items=s.items.filter(p=>p.id!=='table');
+  expect(a.arrange(r,s)).toMatch(/desk/);
+});
+test('recipes debit existing stock in the same write as their output',()=>{
+  const {open,store}=init(),a=open(),chair=furniture('chair');
+  expect(a.acquire(chair,true)).toMatch(/missing/);
+  const hunter=newHunter();
+  hunter.inventory.Timber=2;
+  store.setItem(HUNTER_KEY,JSON.stringify(hunter));
+  expect(a.acquire(chair,true)).toBe('');
+  expect(open().stock().chair).toBe(3);
+  expect(open().hunter.inventory.Timber).toBe(0);
+  expect(open().acquire(chair,true)).toMatch(/missing/);
+});

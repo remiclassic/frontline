@@ -288,6 +288,7 @@ export class Game {
     else if(qs.has('zombies')) this.ui.openModal('zombies');
     else if(qs.has('training')) this.ui.openModal('training');
     else if(this.camp&&qs.has('tavern'))this.camp.open('tavern');
+    else if(this.camp&&qs.has('housing'))this.camp.visitInn();
     else if(this.camp&&qs.has('gym'))this.camp.open('gym');
     else if(qs.has('foundry')) this.ui.mech.open(this);
     else if(field && MECH_MAP_IDS.includes(field)) this.ui.mechBattles.open(this,field);
@@ -1810,7 +1811,7 @@ export class Game {
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.pc && this.state === 'playing' ? this.pc.yaw : cam.rotation.y);
     {
       const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && !!this.match?.dyn.indoor.at(p.pos.x,p.pos.z,p.pos.y);
-      this.audio.setIndoor(inside || this.camp?.interior ? 1 : p?.vehicle && this.pc?.cockpit ? .55 : 0);
+      this.audio.setIndoor(inside || this.camp?.interior || this.camp?.residence.view.inside ? 1 : p?.vehicle && this.pc?.cockpit ? .55 : 0);
       this.audio.setWind(m?.drop?.phase==='gliding' ? 1 : this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
       this.audio.night = this.gr.look.night.value>.55;
     }

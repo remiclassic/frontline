@@ -72,6 +72,7 @@ export function canWear(s:Member,id:string){
   return id==='standard'||id==='star'||(id==='oak'&&s.bond>=10)||(id==='clover'&&s.completed);
 }
 export interface HearthData {
+  housing?:import('../warcamp/housing/HomePlan').Housing;
   crowns:number; battles:number; wins:number; feasts:number; catches:number; courier:boolean;
   levels:Record<Project,number>; active:number[]; members:Member[]; journal:JournalEntry[];
 }

@@ -19,6 +19,7 @@ export const hero = (cls:ClassId) => characterLabel(CLASS_CHARACTER[cls]!);
 // Keep destinations recognizable from the War Table, the shortcuts and
 // dialogue. Actions without a destination keep their original symbol.
 const symbols:Record<string,string> = {
+  homes:'hub',
   command:'play', play:'quick', quick:'custom', board:'missions', market:'inventory', shop:'shop',
   hearth:'company', barracks:'company', social:'company', companion:'shield',
   hall:'trophy', archive:'library', projects:'siege', build:'siege', map:'map', tailor:'customize',
@@ -118,6 +119,7 @@ export function quick(g:Game) {
     button('modal:story','Story Mode',g.ui.story.label,'campaign',true),
     button('command','War table','Modes & campaigns','campaign'),
     button('modal:journal','Field Journal','How to play, controls & tips','howto'),
+    button('homes','The Golden Fox','Player homes & dining'),
     button('tavern','The Copper Acorn','Tavern · Poker, piano & brawls'),
     button('gym','Gilded Gains Gym','Work out with Anaflow'),
     button('mechs','Mech Foundry','Customize & play mech battles'),
@@ -184,6 +186,7 @@ export function campMap(x:number,z:number,yaw:number,focus:string) {
   const range = (p:Place) => Math.round(distance({x,z},p))+' m';
   const state = (p:Place) => `data-camp="pin:${p.id}" class="${p===selected?'sel':''}" aria-pressed="${p===selected}"`;
   return `<div class="wc-sources">${button('works:gather','Gathering sites','Track or travel','scenario')}
+    ${button('homes','Golden Fox Inn','Homes & dining')}
     <span>${GATHER_SITES.filter(p=>p.key.endsWith('1')).map(p=>p.name).join(' · ')}</span></div>
     <div class="wc-chart"><div class="wc-paper" role="group" aria-label="Warcamp stations">
     ${terrain}

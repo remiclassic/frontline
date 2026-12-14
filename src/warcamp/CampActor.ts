@@ -59,6 +59,7 @@ export class CampRig extends CharacterRig {
   private reading = false;
   private held?:THREE.Mesh;
   private snacking = false;
+  private serving?:{item:THREE.Mesh;start:number};
   private target = new THREE.Vector3();
   private readonly lastHands = [new THREE.Vector3(),new THREE.Vector3()];
   private hasHands = false;
@@ -120,15 +121,22 @@ export class CampRig extends CharacterRig {
   }
   /** Props are authored around the midpoint of the grip. Both palms and
    * the shared item inherit the same spine transform through a turn. */
-  hold(item:THREE.Mesh, snack=false) {
+  hold(item:THREE.Mesh, snack=false, start?:number) {
     if(snack) {
       this.snacking=true;
+      this.serving=start===undefined?undefined:{item,start};
       item.position.y=-FIGURE[this.character].fore-.042;
       this.armL[1].add(item);
     } else {
       this.held=item;
       this.spine.add(item);
     }
+  }
+  finishSnack(item:THREE.Mesh) {
+    if(item.parent!==this.armL[1])return;
+    item.removeFromParent();
+    this.snacking=false;
+    this.serving=undefined;
   }
   costume(role:string) {
     if(this.ornament) {
@@ -284,7 +292,7 @@ export class CampRig extends CharacterRig {
     const beat=reduced?0:Math.sin(t*5+s.id);
     this.nod=damp(this.nod,(action==='listen'?.078:action==='talk'?.04:0)*beat,15,dt);
     this.head.rotateX(this.nod);
-    const snack=(t+s.id*1.73)%8;
+    const snack=this.serving?Math.max(0,t-this.serving.start)%4:(t+s.id*1.73)%8;
     const bite=this.snacking&&!reduced ? ease(.4,1.18,snack)*(1-ease(1.67,2.5,snack))*this.sitting : 0;
     this.head.rotation.x-=bite*(.14+.022*Math.sin(14*t));
     this.hips.position.y *= 1 - (bench?.85:.76) * this.sitting;
@@ -395,7 +403,11 @@ export class CampRig extends CharacterRig {
       }
       if(this.sitting>.001 || pose.dance>.001 || this.loading>.001)this.poseFoot(i,s,bench,ground);
       if (this.sitting > .001) {
-        hand.lerp(this.target.set(sign * .16, bench?.045:.24, bench?-.28:-.38), this.sitting);
+        if(this.serving){
+          // A dining chair has a table at elbow height. Rest the paw
+          // just above the runner, with the cup clear of the plate.
+          hand.lerp(this.target.set(sign*.19,i?.416:.345,-span*.68),this.sitting);
+        }else hand.lerp(this.target.set(sign * .16, bench?.045:.24, bench?-.28:-.38), this.sitting);
         if(i&&bite>0) {
           this.target.set(.048,.061,-.194).multiply(this.head.scale)
             .applyQuaternion(this.head.quaternion).add(this.head.position);
@@ -453,7 +465,15 @@ export class CampRig extends CharacterRig {
         else if(page)paw.place(gripFrame,holding,.98,.51,1.15,.16);
         else paw.place(gripFrame,holding,.79,1.31,1.04,.06);
       }
-      paw.settle(holding>0,dt,!this.hasHands);
+      if(i&&this.serving){
+        // Cancel the two arm rotations so a cup stays upright between
+        // sips. Tilt it toward the muzzle only at the top of the lift.
+        const cup=this.serving.item;
+        cup.quaternion.multiplyQuaternions(upper.quaternion,this.armL[i].quaternion).invert();
+        cup.rotateX(.15+.49*bite);
+        paw.grasp(this.sitting);
+      }
+      paw.settle(holding>0||!!(i&&this.serving),dt,!this.hasHands);
       const pad=this.contact[i];
       if(pad) {
         const p=this.foot[i];
@@ -619,6 +639,9 @@ export class CampActor {
 
   costume(role:string) { this.rig.costume(role); }
   hold(item:THREE.Mesh,snack=false) { this.rig.hold(item,snack); }
+  /** Start a fresh serving at the beginning of the reach, independent of the idle clock. */
+  serve(item:THREE.Mesh,delay=0) { this.rig.hold(item,true,this.t+delay); }
+  finishSnack(item:THREE.Mesh) { this.rig.finishSnack(item); }
 
   /** The course borrows the player's actual avatar and its usual driving pose. */
   drive(dt: number, v: Vehicle, origin: THREE.Vector3) {
