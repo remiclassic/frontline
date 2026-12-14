@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { GeoAcc, UNIT } from '../../world/Geo';
 import { MAT_WOOD, type Collider, type ColliderWorld } from '../../world/Colliders';
 import { BACK_Z, BALCONY_Z, DOOR_WIDTH, DOOR_Z, FLOOR, INN, WINDOW_WIDTH, type InnRoom } from './InnPlan';
-import { InnArt, both, cedar, beam, brass, oak, gold, walnut, iron, flowerBox, rail, planks } from './InnArt';
+import { InnArt, both, cedar, beam, brass, oak, gold, walnut, iron, flowerBox, rail, planks, pi } from './InnArt';
 
 const top=FLOOR-.21;
 const jamb=DOOR_WIDTH/2;
@@ -60,7 +60,7 @@ export class SuiteShell {
     face.box(door,y+(top+doorH)/2,DOOR_Z,DOOR_WIDTH,top-doorH,.32,0xffffff);
     b.block(door,y+doorH,DOOR_Z,DOOR_WIDTH,top-doorH,.32);
     face.box(door,y+doorH+.084,DOOR_Z,2.32,.169,.372,beam);
-    face.box(x,y+top-.12,DOOR_Z,width,.235,.376,beam);
+    face.box(x,y+top-.121,DOOR_Z,width,.25,.376,beam);
     b.sign(face,door,y+2.871,DOOR_Z+.203,.916,.38,[String(id)]);
     b.lamp(face,door+1.34,y+2.147,DOOR_Z+.397,.74);
     face.box(door+1.34,y+2.459,DOOR_Z+.28,.077,.075,.454,iron);
@@ -93,15 +93,30 @@ export class SuiteShell {
       if(!passage){
         segment(u-half,u+half,0,.82);
         back.box(u,y+.815,BACK_Z,2.04,.107,.405,oak);
+        back.box(u,y+.744,BACK_Z,1.934,.039,.39,brass);
         back.box(u,y+1.842,BACK_Z,1.833,.053,.124,brass);
         back.box(u,y+1.723,BACK_Z,.071,1.82,.134,cedar);
+        // The diamond transom sits in the reveal, behind removable curtains.
+        back.box(u,y+2.211,BACK_Z,1.831,.047,.103,oak);
+        for(let j=-2;j<=2;j++)for(const s of both){
+          back.box(u+j*.343,y+2.408,BACK_Z,.025,.504,.026,brass,0,0,s*.702);
+        }
       }
-      for(const s of both)back.box(u+s*half,y+1.31,BACK_Z,.114,2.62,.369,beam);
+      for(const s of both){
+        const post=u+s*half;
+        back.box(post,y+1.31,BACK_Z,.124,2.62,.369,beam);
+        for(const h of [.368,2.504])back.box(post,y+h,BACK_Z,.159,.072,.388,brass);
+        back.box(post,y+1.641,BACK_Z+.185,.041,1.55,.014,oak);
+        back.box(u+s*.764,y+2.815,BACK_Z,.112,.426,.377,cedar,0,0,s*.763);
+      }
       back.box(u,y+2.66,BACK_Z,2.071,.154,.366,beam);
+      back.box(u,y+2.766,BACK_Z,2.173,.066,.391,oak);
+      back.box(u,y+2.708,BACK_Z+.183,.205,.205,.025,brass,0,0,pi/4);
+      back.box(u,y+2.708,BACK_Z+.192,.115,.115,.015,walnut,0,0,pi/4);
       prev=u+half;
     }
     segment(prev,right,0,top);
-    back.box(x,y+top-.12,BACK_Z,width,.232,.386,beam);
+    back.box(x,y+top-.12,BACK_Z,width,.254,.386,beam);
     if(balcony){
       const half=width/2-jamb;
       for(const s of both)b.block(x+s*(half/2+jamb),y,BACK_Z,half,top,.32);
@@ -110,11 +125,21 @@ export class SuiteShell {
       planks(floor,x,y,BALCONY_Z,width-.02,2.6);
       b.block(x,y-.3,BALCONY_Z,width,.3,2.6);
       rail(floor,x,y,-9.54,width-.165);
-      b.block(x,y,-9.54,width,1.08,.151);
+      // Full-height guard planes extend to the canopy. This stops double
+      // jumps from adjacent homes as well as drops from the garden roof.
+      b.block(x,y,-9.54,width,3.09,.151);
       for(const s of both){
         const u=x+s*(width/2-.078);
         rail(floor,u,y,-8.266,2.521,true);
-        b.block(u,y,-8.266,.154,1.08,2.54);
+        b.block(u,y,-8.266,.154,3.11,2.54);
+        for(const v of [u,x+s*1.304]){
+          floor.box(v,y+1.571,-9.517,.142,3.148,.149,beam);
+          for(const h of [1.115,2.781])floor.box(v,y+h,-9.517,.173,.07,.179,brass);
+        }
+        // Slatted end screens give privacy without obscuring the vista.
+        for(let j=1;j<7;j++){
+          floor.box(u,y+1.994,-9.499+j*.354,.106,2.046,.141,cedar,0,.531);
+        }
         flowerBox(floor,x+s*2.88,y+.617,-9.8,1.891);
       }
     }else b.block(x,y,BACK_Z,width,top,.32);
@@ -125,7 +150,19 @@ export class SuiteShell {
       a.box(u,y+top/2,z,.16,top,depth-.32,0xffffff);
       a.box(u,y+.14,z,.21,.284,depth-.318,cedar);
       a.box(u,y+.296,z,.227,.048,depth-.319,oak);
-      a.box(u,y+top-.12,z,.214,.231,depth-.318,beam);
+      const inside=u-s*.101;
+      for(let j=0;j<14;j++){
+        const v=z+(j-6.5)*.594;
+        a.box(inside,y+.485,v,.022,.347,.572,j%2?oak:cedar);
+      }
+      a.box(inside,y+.688,z,.037,.075,depth-.321,beam);
+      a.box(inside,y+.743,z,.028,.036,depth-.321,brass);
+      for(const offset of [-2.822,0,2.822]){
+        a.box(inside,y+1.918,z+offset,.036,2.317,.133,beam);
+        for(const h of [.846,2.946])a.box(inside,y+h,z+offset,.038,.07,.166,brass);
+      }
+      a.box(u,y+top-.117,z,.214,.26,depth-.328,beam);
+      a.box(inside,y+3.084,z,.031,.098,depth-.321,oak);
       for(const t of both)a.box(u,y+top/2,z+t*(depth/2-.263),.232,top,.207,beam);
       b.block(u,y,z,.16,top,depth-.32);
       section(a,s<0?'west wall':'east wall');

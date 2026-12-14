@@ -2,6 +2,23 @@
 
 Version 0.4.0-alpha.
 
+## Golden Fox Inn
+
+Production Chrome samples on an RTX 4070 Laptop GPU. Medium quality, dynamic resolution disabled, evening service. Each sample waits 750 ms at the location and records 100 animation callbacks. Frame times cover the 99 intervals between callbacks. Draw calls and triangles are averages for the entire view. The WebGL 2 run uses an emulated touch viewport on the same computer.
+
+| Renderer and viewport | Location | Mean ms | p95 ms | Calls | Triangles | JS heap MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| WebGPU 1366 × 768 | Restaurant | 15.70 | 24.8 | 654 | 921,763 | 195 |
+| WebGPU 1366 × 768 | Apartment 201 | 10.73 | 12.6 | 324 | 884,347 | 217 |
+| WebGL 2 844 × 390 | Restaurant | 11.74 | 16.7 | 714 | 924,954 | 231 |
+| WebGL 2 844 × 390 | Apartment 201 | 10.69 | 16.8 | 371 | 884,030 | 216 |
+
+The dining room has the highest cost in these samples. Actors appear in small groups on approach. Room furnishings share one geometry batch per apartment plus a contact shadow, with a temporary mesh for the piece being positioned. Distant views omit the dining room and use simpler upper floors. The editor hides surrounding rooms.
+
+In a separate WebGPU run, 240 warm-up frames and five visits preceded 100 additional visits with a chair preview and cancellation each time. At 25-visit intervals the renderer reported 484, 484, 485, 485 and 485 geometries including the baseline. Textures stayed at 19 and scene colliders at 2,240. Sampled JS heap ranged from 193 to 228 MiB. The counts cover a short repeatability test. They cannot predict battery use or sustained performance on a phone.
+
+See [housing validation](HOUSING_VALIDATION.md) for reproduction commands, evidence and limits.
+
 ## How to measure
 
 The game has a seeded benchmark: an AI-only battle watched through the spectator camera, stepped at a

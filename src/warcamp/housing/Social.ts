@@ -6,7 +6,7 @@ import { recipes } from '../../core/Recipes';
 import { classPortrait } from '../../ui/Portraits';
 import { button, campHeader, grid } from '../Guide';
 import type { Walker } from '../Walker';
-import { FARE, atHome, bondFor, order, recollect, shiftAt, story, unavailable, type Dish } from './SocialMenu';
+import { FARE, KITCHEN, TEA, atHome, bondFor, order, recollect, shiftAt, story, unavailable, type Dish } from './SocialMenu';
 import { SocialRoom, dining, distance, type HomeVisit } from './SocialRoom';
 import { finishNames } from './HomePlan';
 import './Social.css';
@@ -174,13 +174,14 @@ export class Social {
         r.respond();
         this.page='talk';
         if(verb==='talk'){
-          const gain=storyBond(h.data),{changed,gift}=story(h,guest,!!home);
+          const gain=Math.min(storyBond(h.data),100-h.data.members[guest].bond),{changed,gift}=story(h,guest,!!home);
           this.note=changed?`Story shared · +${gain} bond${gift?' · Your guest brought a crown to celebrate the victory.':''}`:'';
           this.line=h.data.members[guest].completed?COMPANY[guest].ending:COMPANY[guest].story;
         }else if(verb==='memory')this.line=recollect(h.data,guest);
         else{
-          const suite=home&&h.data.housing?.rooms[Number(home.room)];
-          const paint=suite&&!home?.trophy?'I like the '+finishNames[suite.wall].toLowerCase()+' walls. ':'';
+          const suite=home&&h.data.housing?.rooms?.[Number(home.room)];
+          const color=suite&&Number.isInteger(suite.wall)&&finishNames[suite.wall];
+          const paint=color&&!home?.trophy?'I like the '+color.toLowerCase()+' walls. ':'';
           this.line=paint+this.welcome(guest);
         }
         break;
@@ -190,7 +191,8 @@ export class Social {
 
   private dish(d:Dish) {
     const guest=this.room.guest,reason=unavailable(this.h.data,d,this.g.gr.hour,guest);
-    const bond=guest!==undefined?' · +'+bondFor(d)+' bond':'';
+    const gain=guest===undefined?0:Math.min(bondFor(d),100-this.h.data.members[guest].bond);
+    const bond=gain?' · +'+gain+' bond':'';
     const status=reason||(d.service?'Today’s special'+bond:d.together?'For two'+bond:bond.slice(3));
     return `<button data-camp="fox:buy:${d.id}" ${reason?'disabled':''}>
       <i>${art(d.kind)}</i><span>${d.name}<small>${d.note}</small>${status?`<em>${status}</em>`:''}</span>
@@ -213,7 +215,7 @@ export class Social {
       return tabs+`<p>Cook · ${skill(h,'Cook')} XP · Bring ingredients from camp. Pack one recipe at a time.</p>
         <div class="fox-list">${row.join('')}</div>`+button('works:gather','Find ingredients');
     }
-    const list=FARE.filter((_,i)=>sweets?i>=8:i<8).sort((a,b)=>
+    const list=(sweets?TEA:KITCHEN).slice().sort((a,b)=>
       Number(!!a.service&&a.service!==now)-Number(!!b.service&&b.service!==now));
     return tabs+`<p class="fox-order">Choose a dish to pay and ${this.room.seated?'eat at your table':'take the nearest seat'}. ${this.room.guest===undefined?'Invite a friend to earn bond.':'The kitchen serves you both.'}</p>
       <div class="fox-list">${list.map(d=>this.dish(d)).join('')}</div>`;

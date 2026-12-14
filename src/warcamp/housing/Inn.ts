@@ -5,7 +5,7 @@ import { InnArt, beam, glass, linen } from './InnArt';
 import { FLOOR, INN, ROOMS } from './InnPlan';
 import { SuiteShell } from './InnRooms';
 import { structure, rooftop } from './InnStructure';
-import { courtyard, restaurant } from './InnDining';
+import { contactShade, courtyard, restaurant } from './InnDining';
 
 /** A single collidable landmark in the ordinary camp scene. No separate
  * background map, renderer or transition is needed at the front door. */
@@ -36,6 +36,7 @@ export class Inn {
     b.mesh(shell,'timber arcade',this.common);
     this.interior=b.mesh(details,'stairs and landings',this.common);
     this.dining=b.mesh(tables,'kitchen and tables',this.common);
+    this.dining.add(contactShade());
     b.lettering(this.common);
     const far=new GeoAcc();
     far.box(1,2*FLOOR,-2.5,18,2*FLOOR,9,linen);

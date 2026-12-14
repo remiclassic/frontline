@@ -2,7 +2,7 @@ import { DYES, FURNITURE, furniture, type Furniture } from './FurnitureCatalog';
 import { ROOMS, BALCONY_DEPTH, BALCONY_Z, DOOR_Z, WINDOW_WIDTH, type InnRoom } from './InnPlan';
 
 export const leases=[
-  {name:'Recruit’s Quarters',cost:0,limit:16,desc:'A quiet corner above the kitchen. Comes with oak furniture and your first box of keepsakes.'},
+  {name:'Recruit’s Quarters',cost:0,limit:20,desc:'A quiet corner above the kitchen. Comes with oak furniture and your first box of keepsakes.'},
   {name:'Orchard Apartment',cost:5,limit:24,desc:'Wide windows, a reading corner and room for a dinner party.'},
   {name:'Officer’s Residence',cost:10,limit:32,desc:'A writing desk, a private balcony and room to display your campaign colours.'},
   {name:'Crown Suite',cost:18,limit:40,desc:'A garden balcony, a double bed and a gallery for expedition treasures.'},
@@ -30,10 +30,18 @@ export function furnished(r:InnRoom):Suite {
     piece(i===2?'desk':'table',right-1.18,-5.27,0,i),piece('chair',right-1.18,-4.13,2,i),
     piece('lamp',right-.57,-6.29),piece('plant',left+.56,1.12),
     piece('banner',left+furniture('banner').d/2,-1.62,1,i),
-    piece('candle',right-1.28,-5.27),
+    piece('candle',right-1.28,-5.27),piece('books',right-.71,-5.14),
+    piece('shelf',right-.38,-1.46,3,i),
+    piece('clock',right-.105,-2.97,3),
+    piece('curtains',r.windows[0],-6.705,0,i),
+    piece('curtains',r.windows.at(-1)!,-6.705,0,i),
   ];
-  if(i>0) items.push(piece('shelf',right-1,1.35,2),piece('sofa',left+1.04,-1.36,1,i));
-  if(r.balcony)items.push(piece('plant',right-.61,BALCONY_Z),piece('bench',left+1.6,BALCONY_Z,2));
+  if(i>0) items.push(piece('wardrobe',right-1.1,1.35,2),piece('sofa',left+1.04,-1.36,1,i),
+    piece('stand',r.x+1.55,-3.72,0,i),piece('map',right-.06,.24,3));
+  if(i===1)items.push(piece('fireplace',r.x,-6.38),piece('painting',r.x,-6.735));
+  if(i===2)items.push(piece('forge',left+2.03,1.13,2),piece('shield',left+.095,-4.72,1));
+  if(i===3)items.push(piece('teapot',right-1.65,-5.27),piece('globe',right-.38,-1.46,3));
+  if(r.balcony)items.push(piece(i===3?'tree':'plant',right-.74,BALCONY_Z),piece('bench',left+1.6,BALCONY_Z,2));
   return {level:0,wall:i,floor:i,items};
 }
 export function grantRoom(home:Housing,r:InnRoom){
@@ -66,7 +74,7 @@ export function support(items:Piece[],p:Piece){
 }
 export function elevation(items:Piece[],p:Piece){
   const f=furniture(p.id);
-  if(f.surface==='wall')return Math.min(1.65-f.h/2,3.08-f.h);
+  if(f.surface==='wall')return Math.min((f.id==='painting'?2.12:1.65)-f.h/2,3.08-f.h);
   if(f.surface==='table'){
     const base=support(items,p);
     return base?furniture(base.id).top!+.017:0;
@@ -104,7 +112,7 @@ function obstruction(r:InnRoom,items:Piece[],p:Piece,f:Furniture){
   if(f.surface==='table'&&!support(items,p))return 'Choose a clear table, desk or shelf.';
   if(f.surface!=='rug'&&Math.abs(p.x-r.door)<w/2+1.06&&
      (p.z+d/2>DOOR_Z-2.45||r.balcony&&p.z-d/2< -5.65))return 'Leave space to enter and use the doors.';
-  if(f.surface==='floor'&&Math.abs(p.x-r.x)<w/2+.55)return 'Keep the central walkway clear.';
+  if(f.surface==='floor'&&(r.balcony||p.z+d/2> -5.7)&&Math.abs(p.x-r.x)<w/2+.55)return 'Keep the central walkway clear.';
   const bottom=elevation(items,p);
   for(const q of items){
     if(q===p)continue;

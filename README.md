@@ -1,5 +1,7 @@
 # FRONTLINE
 
+[Visit the Golden Fox Inn](https://remiclassic.github.io/frontline/play.html?housing) · [Player housing guide](docs/PLAYER_HOUSING.md) · [Gameplay tour](docs/warcamp/housing/golden-fox.mp4)
+
 [Play Woodland Realms](https://remiclassic.github.io/frontline/play.html) · [Trailers](https://remiclassic.github.io/frontline/#trailers) · [Warcamp](https://remiclassic.github.io/frontline/docs/warcamp/) · [Landscape studio](https://remiclassic.github.io/frontline/review.html?scene=camp)
 
 A single-player tactical battlefield game that runs in the browser. Three.js on WebGPU with a WebGL 2

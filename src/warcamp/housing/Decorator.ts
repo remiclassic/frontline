@@ -1,8 +1,8 @@
 import type { Game } from '../../Game';
 import { affords } from '../../core/Economy';
 import { DYES,FURNITURE,furniture,furnitureCategoryIcon,furnitureIcon,furnitureLock,type Furniture } from './Furniture';
-import { checkRoom,finishNames,footprint,lease,capacity,piece,snap,stock,support, type Suite,type Piece } from './HomePlan';
-import { type InnRoom } from './InnPlan';
+import { checkRoom,finishNames,footprint,lease,capacity,piece,snap,support, type Suite,type Piece } from './HomePlan';
+import { ROOMS, type InnRoom } from './InnPlan';
 import type { HomeStore } from './HomeStore';
 import type { HomeView } from './HomeView';
 
@@ -151,7 +151,9 @@ export class Decorator {
       <div class="hf-row hf-camera">${button('ccw','↶')}${this.preview?'':button('camera',['Overview','First person','Third person'][this.view.mode])}${button('cw','↷')}
       ${button('out','−',false,!!this.view.mode)}${button('in','+',false,!!this.view.mode)}</div>
       ${this.note||this.store.warning?`<div class="hf-note" role="status">${this.store.warning||this.note}</div>`:''}
-      ${this.preview?'':sel?this.controls(sel):
+      ${this.preview?`<h3>Floor 2</h3><div class="hf-row">${ROOMS.slice(0,2).map(q=>button('tour:'+q.id,String(q.id),r===q)).join('')}</div>
+        <h3>Floor 3</h3><div class="hf-row">${ROOMS.slice(2).map(q=>button('tour:'+q.id,String(q.id),r===q)).join('')}</div>
+        <p>${s?'Owned · Level '+(s.level+1):lease(r.id).cost+' crowns'} · ${capacity(r.id,s?.level??0)} spaces</p>`:sel?this.controls(sel):
         `<div class="hf-row hf-tabs">${button('catalog','Browse',this.section==='catalog')}${button('room','Placed',this.section==='room')}${button('finishes','Finishes',this.section==='finishes')}</div>
         ${this.library()}<div class="hf-row hf-history">${button('undo','Undo',false,!this.past.length)}${button('redo','Redo',false,!this.future.length)}</div>`}`;
     if(!this.preview&&!sel&&!this.f&&this.section==='catalog'){
@@ -246,7 +248,11 @@ export class Decorator {
     if(k==='done')return true;
     if(k==='ccw'||k==='cw'){this.view.turn(k==='cw'?.35:-.35);return false;}
     if(k==='out'||k==='in'){this.zoom(k==='in'?1:-1);return false;}
-    if(this.preview)return false;
+    if(this.preview){
+      const room=ROOMS.find(r=>String(r.id)===arg);
+      if(k==='tour'&&room){this.r=room;this.view.enter(room);this.render();}
+      return false;
+    }
     if(k==='camera')this.view.switchMode();
     if(['catalog','room','finishes'].includes(k)){this.f=undefined;this.section=k;}
     if(k==='item')this.f=furniture(arg);

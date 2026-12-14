@@ -38,7 +38,7 @@ test('placement, stacking, return to storage, no duplicates after reload',()=>{
   s.items.push(piece('chair',r.x-2,-5));
   expect(a.arrange(r,s)).toMatch(/Overlaps/);
   s.items.pop();
-  s.items.push(snap(r,s.items,piece('study',r.x+3,-1),true));
+  s.items.push(snap(r,s.items,piece('study',r.x+3,0),true));
   expect(a.arrange(r,s)).toBe('');
   expect(open().stock().study).toBe(0);
   s.items.push(piece('study',r.x,0));

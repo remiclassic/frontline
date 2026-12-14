@@ -7,7 +7,7 @@ export type Dish={
   id:string; name:string; note:string; kind:Kind; price:number;
   service?:Shift; together?:boolean;
 };
-export const FARE:readonly Dish[]=[
+export const KITCHEN:readonly Dish[]=[
   {id:'stew',kind:'bowl',price:1,name:'Goldleaf stew',note:'Chestnuts, pearl onions and a swirl of cream.'},
   {id:'pie',kind:'pie',price:1,name:'Barkcap pie',note:'Wild mushrooms beneath a flaky acorn crust.'},
   {id:'roots',kind:'bowl',price:1,name:'Cinder carrots',note:'Slow-roasted roots with spruce salt and sage.'},
@@ -16,13 +16,16 @@ export const FARE:readonly Dish[]=[
   {id:'buns',kind:'bread',price:2,service:'Afternoon',name:'Windmill twists',note:'Sweet braided rolls dusted with cinnamon.'},
   {id:'supper',kind:'pie',price:2,service:'Evening',name:'Orchard supper',note:'Golden apple turnover with smoked cheese.'},
   {id:'watch',kind:'bowl',price:2,service:'Night',name:'Last lantern broth',note:'Peppery leek broth for the owl watch.'},
-  {id:'tea',kind:'tea',price:1,name:'Frostberry tea',note:'A steaming cup of berries and mountain mint.'},
-  {id:'cider',kind:'cider',price:1,name:'Bramble’s cider',note:'Pressed windfalls and clove, served hot.'},
-  {id:'cake',kind:'honey',price:1,name:'Honeycomb cakes',note:'Toasted hazelnuts under a golden glaze.'},
-  {id:'tart',kind:'pie',price:1,name:'Hedgerow tart',note:'Blackberry curd and a crisp lattice of oats.'},
   {id:'duet',kind:'bread',price:2,together:true,name:'Two travellers',note:'A pair of cheese scones and plum chutney.'},
   {id:'feast',kind:'bowl',price:3,together:true,name:'Foragers’ feast',note:'Split a pot of saffron rice, squash and morels.'}
 ];
+export const TEA:readonly Dish[]=[
+  {id:'tea',kind:'tea',price:1,name:'Frostberry tea',note:'A steaming cup of berries and mountain mint.'},
+  {id:'cider',kind:'cider',price:1,name:'Bramble’s cider',note:'Pressed windfalls and clove, served hot.'},
+  {id:'cake',kind:'honey',price:1,name:'Honeycomb cakes',note:'Toasted hazelnuts under a golden glaze.'},
+  {id:'tart',kind:'pie',price:1,name:'Hedgerow tart',note:'Blackberry curd and a crisp lattice of oats.'}
+];
+export const FARE:readonly Dish[]=[...KITCHEN,...TEA];
 export const bondFor=(dish:Dish)=>dish.price+(dish.together?1:0);
 
 export function unavailable(d:HearthData,dish:Dish,hour:number,guest?:number) {

@@ -170,7 +170,14 @@ export class Warcamp {
         e.preventDefault();
       }else if(instant&&e.detail)return;
       if(!el.dataset.camp?.startsWith('artisan:hit')&&!el.dataset.camp?.startsWith('pub:note'))g.audio.uiClick();
-      this.act(el.dataset.camp!);
+      const action=el.dataset.camp!;
+      // A second tab may be checking the same purse, item or recipe. Keep
+      // the read, validation and synchronous write inside one browser lock.
+      if(/^(home:(buy|upgrade|use)|fox:(buy|cook|pack|guest|talk)|decor:(buy|craft|confirm|remove|wall|floor|undo|redo))($|:)/.test(action)&&navigator.locks){
+        void navigator.locks.request('frontline.warcamp.housing',()=>{
+          if(el.isConnected&&el.dataset.camp===action)this.act(action);
+        });
+      }else this.act(action);
     };
     this.root.addEventListener('click',activate);
     window.addEventListener('resize',()=>this.frameTable(),{signal});
@@ -938,7 +945,7 @@ export class Warcamp {
       text($('binocular-key'),inp.padActive?'RB':label('KeyF'));
     }
     if(home||bench||node||near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${home?.title??(bench?benchName[bench]+' · Craft':node?this.resources.label(node):person?'Talk to '+person.name:near!.name)}`);
-    const station=this.tracking==='mews'?frontGate:site(this.tracking);
+    const station=this.tracking==='mews'?this.residence.waypoint():site(this.tracking);
     const source=gatherSite(this.tracking);
     const p=station??source??this.residents.locate(this.tracking)??this.visitors.players.find(v=>v.name===this.tracking);
     way.hidden=!p;

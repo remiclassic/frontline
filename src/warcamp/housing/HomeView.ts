@@ -4,6 +4,7 @@ import { GeoAcc,release } from '../../world/Geo';
 import { MAT_WOOD, type Collider } from '../../world/Colliders';
 import type { Walker } from '../Walker';
 import { Inn } from './Inn';
+import { contactShade } from './InnDining';
 import { ROOMS, INN, type InnRoom } from './InnPlan';
 import { furniture, furnitureMesh, stampFurniture } from './Furniture';
 import { elevation, footprint, floors, furnished, walls, type Housing, type Piece, type Suite } from './HomePlan';
@@ -28,7 +29,7 @@ export class HomeView {
   mode=0;
   constructor(private g:Game,private w:Walker){
     this.inn=new Inn(g);
-    this.group.position.copy(INN as T.Vector3);
+    this.group.position.set(INN.x,INN.y,INN.z);
     this.mark.visible=false;
     this.group.add(this.mark);
     g.gr.scene.add(this.group);
@@ -37,6 +38,7 @@ export class HomeView {
     b.mesh.removeFromParent();
     release(b.mesh);
     b.mesh.geometry.dispose();
+    for(const shade of b.mesh.children)if(shade instanceof T.Mesh){shade.geometry.dispose();shade.material.dispose();}
     for(const c of b.blockers)this.g.col.remove(c);
   }
   sync(h:Housing,omit=-1,force=false){
@@ -51,22 +53,27 @@ export class HomeView {
       if(old)this.release(old);
       this.inn.finish(r.id,walls[s.wall],floors[s.floor]);
       const a=new GeoAcc(),ends:number[]=[],blockers:Collider[]=[];
+      const footprints=[];
       for(const [index,p] of s.items.entries()){
         const f=furniture(p.id),y=r.y+elevation(s.items,p);
         if(index!==skip){
           stampFurniture(a,p.id,p.x,y,p.z,yaw(p),p.dye,p.on);
           if(f.surface==='floor'){
-            const b=footprint(p);
-            a.box(p.x,r.y+.006,p.z,b.w+.05,.008,b.d+.05,0x563220);
+            footprints.push({x:p.x,z:p.z,...footprint(p)});
           }
         }
         ends.push(a.vertexCount);
         if(f.surface==='floor'||f.surface==='wall'&&f.d>.18){
-          const h=f.action==='sit'?.46:Math.max(.43,f.h);
+          const h=f.action==='sit'?.46:f.action==='rest'?.67:Math.max(.43,f.h);
           blockers.push(this.g.col.addBox(INN.x+p.x,INN.z+p.z,f.w/2,f.d/2,yaw(p),INN.y+y-.016,INN.y+y+h-.017,MAT_WOOD));
         }
       }
       const mesh=this.inn.art.mesh(a,'Furnishings '+r.id,this.group);
+      if(footprints.length){
+        const shade=contactShade(footprints);
+        shade.position.y=r.y;
+        mesh.add(shade);
+      }
       this.batches.set(r.id,{mesh,ends,signature,blockers});
     }
   }
@@ -121,19 +128,21 @@ export class HomeView {
     const panel=document.getElementById('wc-panel');
     const edge=panel?.getBoundingClientRect().right??0;
     const aspect=innerWidth/innerHeight;
-    const shift=Math.min(.55,edge/innerWidth);
+    const stacked=innerHeight>=innerWidth;
+    const shift=stacked?0:Math.min(.55,edge/innerWidth);
+    const height=stacked?.49:1;
     if(this.mode){
       this.w.visible=true;
       this.w.tick(0,0,0,0,0,false,false);
-      cam.setViewOffset(innerWidth,innerHeight,-innerWidth*shift/2,0,innerWidth,innerHeight);
+      cam.setViewOffset(innerWidth,innerHeight,-innerWidth*shift/2,innerHeight*(1-height)/2,innerWidth,innerHeight);
     }else{
       this.w.actor.root.visible=false;
       const target=new T.Vector3(INN.x+r.x,INN.y+r.y+.74,INN.z+r.z-(r.balcony?.8:0));
-      const reach=Math.max(r.balcony?12.85:11.3,(r.w+3)/Math.max(.35,aspect*(1-shift)))/this.zoom;
+      const reach=Math.max((r.balcony?13.55:12.1)/height,(r.w+3)/Math.max(.35,aspect*(1-shift)))/this.zoom;
       cam.position.set(Math.sin(this.angle)*.515,.85,Math.cos(this.angle)*.515).multiplyScalar(reach).add(target);
       cam.lookAt(target);
       cam.fov=55;
-      cam.setViewOffset(innerWidth,innerHeight,-innerWidth*shift/2,-innerHeight*.023,innerWidth,innerHeight);
+      cam.setViewOffset(innerWidth,innerHeight,-innerWidth*shift/2,innerHeight*((1-height)/2-.01),innerWidth,innerHeight);
     }
     cam.updateMatrixWorld();
   }
@@ -173,6 +182,7 @@ export class HomeView {
     g.material.emissive.setHex(error?0x9c1712:0x79551a);
     this.mark.visible=true;
     this.mark.material.color.setHex(error?0xff4531:0x5fffbd);
+    this.mark.material.opacity=error?.37:.19;
     const wall=f.surface==='wall';
     this.mark.scale.set(f.w+.13,wall?f.h+.13:.016,wall?f.d+.05:f.d+.13);
     this.mark.position.set(p.x,level+(wall?f.h/2:.027),p.z);

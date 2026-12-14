@@ -168,5 +168,3 @@ export function furniture(id:string):Furniture{
 export function furnitureLock(item:Furniture,h:Hunter,c:CareerData):string{
   return item.award&&!item.award.earned(h,c)?item.award.goal:'';
 }
-
-

@@ -3,7 +3,7 @@ import type {Hearth} from '../../core/Hearth';
 import type {Walker} from '../Walker';
 import {button,campHeader,grid} from '../Guide';
 import {INN,ROOMS,DIRECTORIES,MERCHANT,FLOOR,DOOR_Z,type InnRoom} from './InnPlan';
-import {FURNITURE,furniture,furnitureIcon,furnitureLock} from './Furniture';
+import {FURNITURE,furniture,furnitureIcon,furnitureLock,warmFurniture} from './Furniture';
 import {lease,capacity,plan,finishNames,footprint,type Piece} from './HomePlan';
 import {HomeStore} from './HomeStore';
 import {HomeView} from './HomeView';
@@ -25,7 +25,7 @@ export class Residence {
   private preview=false;
   private section='catalog';
   private offer?:InnRoom;
-  private guide=false;
+  private guide=0;
   constructor(private g:Game,private w:Walker,h:Hearth){
     this.store=new HomeStore(h,g.career.data);
     this.view=new HomeView(g,w);
@@ -33,6 +33,16 @@ export class Residence {
     this.social=new Social(g,w,h);
   }
   get local(){return {x:this.w.x-INN.x,y:this.w.y-INN.y,z:this.w.z-INN.z};}
+  waypoint(){
+    const route=[{x:-30,z:1,name:'West gate'},{x:-41,z:14,name:'Gym lane'},{x:-35,z:23,name:'Foxglove Walk'},frontGate];
+    const {x,z}=this.w;
+    if(x<-30)this.guide=Math.max(this.guide,1);
+    if(x<-33&&z>14)this.guide=Math.max(this.guide,2);
+    if(x<-45&&z>13)this.guide=3;
+    const p=route[this.guide];
+    if(this.guide<3&&Math.hypot(x-p.x,z-p.z)<3.4)this.guide++;
+    return route[this.guide];
+  }
   get here(){
     const {x,y,z}=this.local;
     return ROOMS.find(r=>Math.abs(y-r.y)<2.5&&Math.abs(x-r.x)<r.w/2+.08&&z<DOOR_Z-.18&&z>(r.balcony?-9.58:-7));
@@ -100,16 +110,16 @@ export class Residence {
   private seat(x:number,z:number,y:number,yaw:number){
     this.w.teleport(INN.x+x,INN.z+z,yaw,INN.y+y);
     this.w.perform('sit');
-    this.w.pitch=-.24;this.w.yaw+=.65;
+    this.w.pitch=-.24;this.w.yaw+=2.65;
     this.w.tick(0,0,0,0,0,false,false);
   }
   visit(r?:InnRoom){
-    this.guide=false;
+    this.guide=0;
     this.view.openDoor(r?.id??0);
     if(r)this.w.teleport(INN.x+r.door,INN.z+1,0,INN.y+r.y);
     else{
-      this.w.teleport(frontGate.x,frontGate.z+4,0);
-      this.w.pitch=.155;
+      this.w.teleport(frontGate.x,frontGate.z+7,0);
+      this.w.pitch=this.w.first?.24:.275;
     }
     this.w.tick(0,0,0,0,0,false,false);
   }
@@ -127,7 +137,12 @@ export class Residence {
     switch(f.action){
       case 'rest':case 'sit':
         this.w.drink(false);
-        this.seat(p.x,p.z,this.room.y+(f.action==='rest'?.56:.46),angle(p));
+        if(f.action==='rest'){
+          const turn=p.turn*Math.PI/2;
+          const side=(p.x-this.room.x)*Math.cos(turn)-(p.z-this.room.z)*Math.sin(turn)<0?1:-1;
+          const across=side*(f.w/2-.16);
+          this.seat(p.x+Math.cos(turn)*across,p.z-Math.sin(turn)*across,this.room.y+.67,turn-side*Math.PI/2);
+        }else this.seat(p.x,p.z,this.room.y+.46,angle(p));
         return 'walk';
       case 'storage':return 'stores';
       case 'wardrobe':return 'tailor';
@@ -149,7 +164,7 @@ export class Residence {
     const h=this.store.home;
     switch(action){
       case 'outside':this.visit();return 'walk';
-      case 'track':this.guide=true;return 'track';
+      case 'track':this.guide=0;return 'track';
       case 'buy':
         if(!r||this.offer!==r)break;
         this.note=this.store.buy(r);
@@ -198,7 +213,8 @@ export class Residence {
     const names={sit:'Sit down',rest:'Rest on bed',light:p?.on?'Switch off':'Light',curtains:p?.on?'Draw curtains':'Open curtains',
       map:'View camp map',storage:'Open storage',desk:'View service record',craft:'Use workbench',wardrobe:'Change outfit',inspect:'Inspect',read:'Read'};
     const awards=FURNITURE.filter(f=>f.award);
-    const count=awards.filter(f=>!furnitureLock(f,this.store.hunter,this.g.career.data)).length;
+    const hunter=this.store.hunter;
+    const count=awards.filter(f=>!furnitureLock(f,hunter,this.g.career.data)).length;
     return (f?`<div class="hf-near">${furnitureIcon(f,p.dye)}<div><h3>${f.name}</h3><p>${f.story}</p>${button('home:use',names[f.action],'','play',true)}</div></div>`:'')+
       `<p>Level ${s.level+1} · ${finishNames[s.wall]} · ${s.items.length} / ${capacity(id,s.level)} pieces · ${count} / ${awards.length} awards</p>`+
       grid(button('home:edit:'+id,'Decorate','Furniture & finishes','custom',true),button('home:invite','Invite company','A visit at home','record'),
@@ -220,6 +236,7 @@ export class Residence {
       (note?`<div class="hf-note" role="status">${note}</div>`:'')+body;
   }
   tick(dt:number){
+    if(Math.abs(this.w.x-INN.x)<23&&Math.abs(this.w.z-INN.z)<22)warmFurniture();
     this.view.tick(dt,this.store.home,this.editor.omit);
     this.social.tick(dt,this.editor.active);
   }

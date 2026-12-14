@@ -63,6 +63,7 @@
   .hf-symbol{position:absolute;left:.45em;pointer-events:none;width:1.34em;color:var(--brass)}
   #hf-cat{padding-left:2.1em}
   .hf-list{
+    grid-auto-rows:clamp(9.4em,19vh,13.7em);
     flex:1 0 10em;display:grid;gap:.44em;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
     overflow:auto;scrollbar-width:thin;scrollbar-color:#a58250 #101812;padding-right:.26em
   }
@@ -70,7 +71,7 @@
     border-radius:.35em;background:radial-gradient(ellipse at 55% 38%,#80734a66,transparent 72%),linear-gradient(#29332c,#18221e);
     flex-direction:column;text-align:center;gap:.32em;font-size:.92em;padding:.55em .4em .74em
   }
-  .hf-card svg{width:100%;height:clamp(4em,11vh,8.5em);filter:drop-shadow(1px 4px 4px #140f0b99)}
+  .hf-card svg{width:100%;height:clamp(4em,11vh,8.5em);min-height:0;flex:1;pointer-events:none;filter:drop-shadow(1px 4px 4px #140f0b99)}
   .hf-card small{color:#ffce82}
   .hf-history{margin:.62em 0 0}
   .hf-detail{overflow:auto;flex:1 0 9em;padding:.35em}
@@ -92,6 +93,11 @@
 }
 @media(max-height:560px),(max-width:830px){
   #warcamp #wc-panel[data-page=decorate]{
+    &:has(.hf-detail) :is(.hf-tabs,.hf-camera,.hf-history){display:none}
+    .hf-detail>svg{width:32%;height:6em;float:right}
+    .hf-detail h3{font-size:1.27em}
+    .hf-detail p{font-size:.95em}
+    .hf-detail button{clear:both}
     width:clamp(263px,37vw,350px);font-size:13px;--pad:.63em;
     .wc-kicker{display:none}
     h2{font-size:1.49em}
@@ -105,6 +111,10 @@
     .hf-list{flex-basis:13em}
   }
   #warcamp #wc-panel[data-page=homes] article{font-size:.95em;padding:.75em;gap:.65em}
+}
+@media(max-width:1150px){
+  #warcamp .wt-tools button[data-camp=homes] svg{display:none}
+  #warcamp .wt-tools button[data-camp="modal:journal"] span{display:none}
 }
 @media(max-width:720px){
   #warcamp #wc-panel[data-page=homes] .hf-directory{grid-template-columns:1fr}

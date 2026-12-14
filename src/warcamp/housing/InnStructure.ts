@@ -234,7 +234,23 @@ function ridge(a:GeoAcc,x:number,y:number,z:number,w:number,h:number,d:number,ac
 
 export function rooftop(b:InnArt,a:GeoAcc){
   const y=roof;
-  for(const [x,z,w,d] of [[2,-2.5,16,9],[-7,-2.5,2,9],[-10,-4.5,4,5]]){
+  // The rear loggia roof belongs to the shell and is hidden along with
+  // the attic when rotating the apartment cutaway.
+  a.box(1,y-.413,-8.385,18.326,.218,2.992,beam);
+  b.block(1,y-.528,-8.385,18.319,.286,2.991);
+  a.box(1,y-.601,-9.519,18.355,.241,.218,cedar);
+  for(let j=0;j<19;j++){
+    const x=1+(j-9)*.981;
+    a.box(x,y-.205,-8.389,.963,.22,3.155,slate,-.085);
+    a.box(x,y-.374,-9.933,.98,.151,.134,oak);
+  }
+  for(const x of [-7.916,-4.81,-2.206,1,4.206,6.81,9.916]){
+    for(const s of both){
+      if((x< -7&&s<0)||(x>9&&s>0))continue;
+      a.box(x+s*.319,y-.931,-9.522,.105,.916,.102,cedar,0,0,-s*pi/4);
+    }
+  }
+  for(const [x,z,w,d] of [[2,-.5,16,13],[-7,-2.5,2,9],[-10,-4.5,4,5]]){
     a.box(x,y-.113,z,w,.219,d,beam);
     b.block(x,y-.21,z,w,.21,d);
   }

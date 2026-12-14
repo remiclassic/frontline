@@ -10,6 +10,10 @@ export const ivory=0xffdfa3, linen=0xf4d89f, red=0xb42731, wine=0x771d29, green=
 export const slate=0x344e68, stone=0xb3977c, glass=new THREE.Color(3.1,1.76,.38);
 export const both=[-1,1], pi=Math.PI;
 type Sign={x:number;y:number;z:number;w:number;h:number;lines:string[];yaw:number};
+// A four metre pool can reach only the light's own cell and the surrounding
+// 26 cells. The grid stays local to this landmark, including the two signs.
+const cell=(x:number,y:number,z:number)=>Math.floor(x/4)+32*Math.floor(z/4)+1024*Math.floor(y/4);
+const none:V3[]=[];
 
 /** A separate vertex channel carries baked lamplight and can brighten at
  * dusk without switching materials, affecting the entire camp or adding
@@ -19,6 +23,8 @@ export class InnArt {
   readonly dusk=uniform(0);
   readonly rests:Collider[]=[];
   readonly lights:V3[]=[];
+  private cells=new Map<number,V3[]>();
+  private indexed=0;
   private signs:Sign[]=[];
   constructor(private col:ColliderWorld){
     const paint=vertexColor().rgb;
@@ -33,12 +39,26 @@ export class InnArt {
     return c;
   }
   mesh(a:GeoAcc,name:string,parent:THREE.Object3D){
+    // Index newly added sconces once. Dragging a piece of furniture then
+    // needs only its local set of lights, independent of the district size.
+    while(this.indexed<this.lights.length){
+      const l=this.lights[this.indexed++],c=cell(...l);
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
+        const key=c+i+32*j+1024*k;
+        let set=this.cells.get(key);
+        if(!set)this.cells.set(key,set=[]);
+        set.push(l);
+      }
+    }
     const g=a.build(),m=new THREE.Mesh(g,this.material);
     const pool=new Float32Array(a.vertexCount);
+    let key=Infinity,lights=none;
     for(let i=0;i<pool.length;i++){
       const x=a.pos[i*3],y=a.pos[i*3+1],z=a.pos[i*3+2];
+      const id=cell(x,y,z);
+      if(key!==id){key=id;lights=this.cells.get(id)??none;}
       let p=0;
-      for(const l of this.lights){
+      for(const l of lights){
         const dy=y-l[1];if(Math.abs(dy)>3.1)continue;
         const d=(x-l[0])**2+dy*dy+(z-l[2])**2;
         if(d<16)p=Math.max(p,1.85/(1+.45*d)-.22);

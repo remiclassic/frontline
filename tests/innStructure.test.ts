@@ -118,6 +118,22 @@ test('four pocket doors, two private balconies and their floor colliders line up
   }
 });
 
+test('the rooftop and neighbouring balcony cannot bypass a closed third-floor door',()=>{
+  for(const r of ROOMS.filter(r=>r.balcony)){
+    const z=INN.z+BALCONY_Z,y=INN.y+r.y;
+    for(let u=-r.w/2;u<=r.w/2;u+=.4){
+      const x=INN.x+r.x+u;
+      const top=g.col.groundTop(x,z,INN.y+3*FLOOR);
+      expect(top).toBeGreaterThan(y+3.1);
+      expect(g.col.resolveCircle({x,z:INN.z-9.51},.34,y+1.36,1.76,.4)).toBe(true);
+    }
+    for(const s of [-1,1]){
+      const x=INN.x+r.x+s*(r.w/2+.12);
+      for(let h=0;h<2.54;h+=.2)expect(g.col.resolveCircle({x,z},.34,y+h,1.76,.4)).toBe(true);
+    }
+  }
+});
+
 test('decorating removes the roof and near wall, then restores the physical architecture',()=>{
   const eye=g.gr.camera.position,r=ROOMS[0];
   eye.set(INN.x+r.x,INN.y+15,INN.z+7);
@@ -136,4 +152,18 @@ test('decorating removes the roof and near wall, then restores the physical arch
   inn.cutaway();tick();
   expect(visible('timber arcade')).toBe(true);
   expect(visible('201 window wall')).toBe(true);
+});
+
+test('the camp plaza omits the restaurant and room interiors, with finite lighting on all visible batches',()=>{
+  let visible=0;
+  inn.tick(.1,61,0,-22,.4);
+  inn.root.traverseVisible(o=>{
+    if(!(o instanceof THREE.Mesh))return;
+    visible++;
+    expect(o.name).not.toMatch(/stairs and landings|kitchen and tables|hall wall/);
+    const pool=o.geometry.getAttribute('pool');
+    if(pool)expect(pool.array.every(Number.isFinite)).toBe(true);
+  });
+  expect(visible).toBeLessThanOrEqual(3);
+  expect(inn.art.dusk.value).toBeCloseTo(.4);
 });

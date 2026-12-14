@@ -81,12 +81,23 @@ function disposeProp(prop?:THREE.Mesh){
 
 // The same path is walked down in reverse. The height is queried from
 // the step colliders on each stride, including the intermediate landing.
-export const DELIVERY=[
-  spot(0,10.9,-.24),spot(0,4.9),spot(-11,4.9),spot(-11,4),
-  spot(-11,0,FLOOR/2),spot(-11,-1,FLOOR/2),spot(-9,-1,FLOOR/2),
-  spot(-9,0,FLOOR/2),spot(-9,4,FLOOR),spot(-9,4.9,FLOOR),
-  spot(-4.25,4.9,FLOOR),spot(-4.25,3.55,FLOOR)
+function flight(y:number){
+  const half=y+FLOOR/2;
+  return [spot(-11,4.9,y),spot(-11,4,y),spot(-11,0,half),spot(-11,-1,half),
+    spot(-9,-1,half),spot(-9,0,half),spot(-9,4,y+FLOOR),spot(-9,4.9,y+FLOOR)];
+}
+const first=[spot(0,10.9,-.24),spot(0,4.9),...flight(0)];
+const second=[...first,...flight(FLOOR)];
+const roof=3*FLOOR;
+export const DELIVERIES=[
+  [...first,spot(-4.25,4.9,FLOOR),spot(-4.25,3.55,FLOOR)],
+  [...second,spot(-3.5,4.9,2*FLOOR),spot(-3.5,3.55,2*FLOOR)],
+  [...second,...flight(2*FLOOR),spot(-7.45,4.9,roof),spot(-7.45,-4.2,roof),spot(-8.8,-4.2,roof)]
 ];
+const deliveryAt=(hour:number)=>{
+  const shift=shiftAt(hour);
+  return DELIVERIES[shift==='Afternoon'?2:shift==='Evening'?0:1];
+};
 type Role='host'|'cook'|'merchant'|'courier'|'diner'|'steward';
 type Local=Anchor & {
   cls:ClassId; role:Role; costume:string; actor?:CampActor; prop?:THREE.Mesh;
@@ -105,7 +116,7 @@ function residents() {
     local('host','support',spot(0,-5.6),Math.PI,'Innkeeper'),
     local('cook','rifleman',spot(-3,-5.6),Math.PI+.1,'Camp cook'),
     local('merchant','engineer',spot(MERCHANT.x,MERCHANT.z),half,'Tailor'),
-    local('courier','crewman',DELIVERY[0],0,'Royal courier',1),
+    local('courier','crewman',first[0],0,'Royal courier',1),
     local('steward','medic',tableService[0],Math.PI,'Camp cook',1),
     ...diners
   ];
@@ -114,6 +125,7 @@ function residents() {
 export class SocialRoom {
   private crowd=residents();
   private seed=mulberry32(736);
+  private route:Point[];
   private ambience=1.3;
   private visitTime=0;
   private visit?:{actor:CampActor; prop?:THREE.Mesh; at:Anchor; seated:boolean; index:number; home?:HomeVisit; place?:Chair};
@@ -123,7 +135,9 @@ export class SocialRoom {
   get nearGuest(){return this.visit?.home&&distance(this.w,this.visit.at)<1.8;}
   get place(){return this.visit?.place??nearestChair(this.w);}
 
-  constructor(private g:Game,private w:Walker,private h:Hearth){}
+  constructor(private g:Game,private w:Walker,private h:Hearth){
+    this.route=deliveryAt(g.gr.hour);
+  }
 
   guestAt(i:number,home?:HomeVisit,seat=nearestChair(this.w)){
     this.dismiss();
@@ -207,7 +221,7 @@ export class SocialRoom {
 
   private walk(r:Local,dt:number){
     const porter=r.role==='courier';
-    const route=porter?DELIVERY:tableService;
+    const route=porter?this.route:tableService;
     const p=route[r.waypoint],actor=r.actor!;
     if((r.wait-=dt)>0)return;
     if(actor.emoteName!=='carry')actor.emote('carry');
@@ -218,6 +232,11 @@ export class SocialRoom {
       if(r.waypoint===0||r.waypoint===route.length-1){
         r.step*=-1;r.wait=4+this.seed()*13;
         actor.emote('idle');
+        if(!r.waypoint){
+          // Never switch paths on the stairs if the player changes time.
+          this.route=deliveryAt(this.g.gr.hour);
+          if(shiftAt(this.g.gr.hour)==='Night')r.wait+=26;
+        }
       }
       r.waypoint+=r.step;
     }else{
@@ -256,13 +275,19 @@ export class SocialRoom {
     for(const [i,r] of this.crowd.entries()){
       const dist=distance(eye,r);
       const tuckedAway=r.role==='diner'&&i>=5+diners||r.role==='steward'&&(low||shift==='Night');
-      if(cutaway||tuckedAway||dist>(low?17:27)||(!ground&&r.role!=='courier')||this.w.y>=INN.y+FLOOR*1.9){
+      if(cutaway||tuckedAway||dist>(low?17:27)||(!ground&&r.role!=='courier')){
         if(r.actor)r.actor.root.visible=false;
         continue;
       }
       if(!r.actor&&created++>=2)continue;
       const actor=r.actor??this.spawn(r,i);
       r.pending+=dt;
+      if(r.role==='courier'&&Math.abs(r.y-this.w.y)>FLOOR*1.55){
+        // The porter keeps climbing off-screen, without a full rig solve.
+        actor.root.visible=false;
+        if(r.pending>=.14){this.walk(r,Math.min(.22,r.pending));r.pending=0;}
+        continue;
+      }
       if(actor.root.visible&&r.pending<(dist>15?.13:dist>8||low?.055:0))continue;
       const step=Math.min(.15,r.pending);
       r.pending=0;

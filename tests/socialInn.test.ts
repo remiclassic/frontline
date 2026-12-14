@@ -1,5 +1,6 @@
 import { expect,test,vi } from 'vitest';
 import * as THREE from 'three/webgpu';
+import { CLASS_IDS } from '../src/config';
 import { Career } from '../src/core/Career';
 import { COMPANY, Hearth, validHearth } from '../src/core/Hearth';
 import { HUNTER_KEY, loadHunter, newHunter } from '../src/core/Hunts';
@@ -8,12 +9,12 @@ import type { Game } from '../src/Game';
 import { Walker } from '../src/warcamp/Walker';
 import { Social } from '../src/warcamp/housing/Social';
 import { FARE, order, shiftAt, story } from '../src/warcamp/housing/SocialMenu';
-import { DELIVERY, dining,nearestChair } from '../src/warcamp/housing/SocialRoom';
+import { DELIVERIES, dining,nearestChair } from '../src/warcamp/housing/SocialRoom';
 import { FLOOR, INN, TABLES } from '../src/warcamp/housing/InnPlan';
 import { ColliderWorld } from '../src/world/Colliders';
 import { GeoAcc } from '../src/world/Geo';
 import { InnArt } from '../src/warcamp/housing/InnArt';
-import { structure } from '../src/warcamp/housing/InnStructure';
+import { rooftop, structure } from '../src/warcamp/housing/InnStructure';
 import { restaurant } from '../src/warcamp/housing/InnDining';
 
 function memory(){
@@ -127,11 +128,38 @@ test('inn cooking and packing use the existing workshop inventory and leave crow
   }finally{vi.unstubAllGlobals();}
 });
 
-test('a porter can walk from the street up both stair flights and back to the street',()=>{
+test('all eight species raise a drink from the table and release it on movement',()=>{
+  const {h,w,social,scene}=setup();
+  h.change(d=>{d.crowns=CLASS_IDS.length;return true;});
+  for(const cls of CLASS_IDS){
+    w.appearance(cls);
+    w.teleport(INN.x,INN.z,0,INN.y);
+    social.open();social.act('sweets');
+    expect(social.act('buy:tea')).toBe(true);
+    const cup=w.actor.root.getObjectByName('Golden Fox · tea')!;
+    const point=new THREE.Vector3();
+    const step=(ticks:number)=>{
+      for(let i=0;i<ticks;i++)w.tick(.05,0,0,0,0,false,false);
+      return cup.getWorldPosition(point).y-INN.y;
+    };
+    const sip=step(29),rest=step(31);
+    expect(sip,cls).toBeGreaterThan(rest+.09);
+    expect(rest,cls).toBeGreaterThan(.78);
+    w.tick(.1,1,0,0,0,false,false);
+    social.tick(.1);
+    expect(cup.parent).toBeNull();
+  }
+  social.dispose();
+  w.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+test('a porter can visit every landing and the roof and return to the street',()=>{
   const col=new ColliderWorld(),art=new InnArt(col);
   structure(art,new GeoAcc(),new GeoAcc());
   restaurant(art,new GeoAcc());
-  const route=[...DELIVERY,...DELIVERY.slice(0,-1).reverse()];
+  rooftop(art,new GeoAcc());
+  const route=DELIVERIES.flatMap(path=>[...path,...path.slice(0,-1).reverse()]);
   let y=4;
   for(let i=1;i<route.length;i++){
     const a=route[i-1],b=route[i],dx=b.x-a.x,dz=b.z-a.z;
@@ -145,6 +173,34 @@ test('a porter can walk from the street up both stair flights and back to the st
     expect(Math.abs(y-b.y)).toBeLessThan(.2);
   }
   art.material.dispose();
+});
+
+test('the afternoon delivery reaches the roof even if the player waits upstairs and night falls',()=>{
+  const {h,w,g,scene,social:old}=setup();
+  old.dispose();
+  const art=new InnArt(g.col);
+  structure(art,new GeoAcc(),new GeoAcc());
+  rooftop(art,new GeoAcc());
+  g.gr.hour=13;
+  const social=new Social(g,w,h);
+  const roof=INN.y+3*FLOOR;
+  w.teleport(INN.x-9,INN.z-5,0,roof);
+  g.gr.camera.position.set(INN.x-7,roof+1.6,INN.z+1);
+  let arrived=false,returned=false;
+  for(let tick=0;tick<1000;tick++){
+    if(tick===180)g.gr.hour=23;
+    social.tick(.1);
+    const porter=scene.getObjectByName('Golden Fox · courier');
+    if(!porter?.visible)continue;
+    const {x,y,z}=porter.position;
+    if(g.col.resolveCircle({x,z},.34,y,1.76,.4))throw Error(`Porter clipped at ${x}, ${y}, ${z}`);
+    if(y>roof-.1&&z<INN.z-4)arrived=true;
+    if(arrived&&y<roof-2){returned=true;break;}
+  }
+  expect(arrived&&returned).toBe(true);
+  social.dispose();
+  art.material.dispose();
+  w.dispose();
 });
 
 test('the waiter, companions and visitors share the normal rig and do not leave props behind',()=>{
