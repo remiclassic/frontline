@@ -42,6 +42,8 @@ In standard battles with vehicles enabled, earn **250 personal score** and press
 Choose your view on the deployment screen or change it while playing. Frontline starts in third person and remembers your choice on this device. Press **V** or **[** on the keyboard, tap **View** on touch screens, or hold **L3** and click **R3** on a controller. On foot, **]** swaps shoulders. The Field Pack also offers both controls. The default keyboard shortcut for a rally point is now the period key.
 
 The camera moves closer for ordinary aiming. Magnified views and very tight spaces temporarily hide your character. Your preferred view returns automatically.
+
+For a precise first shot, stand still and let the sights settle. Moving, firing a burst, exhaustion and suppression add spread. Scatter weapons keep their pellet pattern.
 On a controller, press **Y** to interact. On touchscreens, tap a resident or use the on-screen controls.
 
 ### Graphics
@@ -162,6 +164,8 @@ Switching into an occupied position trades places with the AI. With no replaceme
 or release climb and descend above 3.5 m in flight. The helicopter and airship hold altitude while you use the
 guns solo. The biplane continues gliding. Land before exiting. Each position has its own ammunition and
 rearms near friendly HQ.
+
+In the Bastion, Warden and Heron, put the dot on your target in either camera view. If nearby cover is in the way, the dot moves to where the shot will stop. A dashed amber ring shows the reload delay. The vehicle panel shows the remaining time. Hold **Left Alt** to look around without firing.
 
 | Vehicle | Crew positions |
 | --- | --- |

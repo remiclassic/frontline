@@ -7,7 +7,7 @@ import { MECH_FRAMES } from '../core/Mechs';
 import { CAMP } from '../sim/BuildSites';
 import type { Structure } from '../sim/Match';
 import * as THREE from 'three/webgpu';
-import { clamp, damp, lerp, dampAngle, angleDiff, smoothstep } from '../core/math';
+import { clamp, damp, lerp, dampAngle, angleDiff, smoothstep, yawTo } from '../core/math';
 import { Input } from '../core/Input';
 import { keyName } from '../core/Bindings';
 import { gather } from '../core/Economy';
@@ -21,6 +21,7 @@ import { parkOrRequest, pushVehicle, lightGroundVehicle } from '../sim/VehicleAc
 import type { Match } from '../sim/Match';
 import type { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
+import { CANNON_RANGE, GUN_RANGE, cannonOrigin, cannonRay } from '../sim/Aim';
 import { mountPivot, mountRay, setMountAim } from '../sim/Mounts';
 import { moveOnFoot } from '../sim/VehicleContact';
 import { clipFootMotion, planFootMotion, traverseLadder } from '../sim/FootMotion';
@@ -190,6 +191,12 @@ export class PlayerController {
     });
     m.ev.on('hurt', (e: { target: Soldier; amount: number }) => { if (e.target.isPlayer) this.shake = Math.max(this.shake, clamp(e.amount / 60, 0.15, 0.6)); });
     m.ev.on('mechImpact',({v,amount})=>{this.shake=Math.max(this.shake,clamp(amount/v.spec.hp*2,.08,.55));});
+    m.ev.on('shot', ({ s, cannon, mounted, missile, ex, ey, ez }) => {
+      if (s === m.player && (cannon || mounted) && !missile) {
+        this.crewImpact.set(ex, ey, ez);
+        this.firedFromSeat = true;
+      }
+    });
   }
 
   private mechCockpit=true;
@@ -199,11 +206,13 @@ export class PlayerController {
     this.viewedVehicle = v;
     this.viewedSeat = -1;
     const mount = v.mountAt(s.seat);
+    // Swapping between the two solo seats keeps the same view of the target.
+    if (this.turretView === v && v.operator === s) return;
     // Entering a transport from the ground keeps the approach view. In
     // particular the outpost exercise relies on facing across the truck.
     if (boarding && !mount && !v.spec.gun && !v.freighter && !v.promenade) return;
     this.yaw = mount?.yaw ?? (v.operator === s ? v.turretYaw : v.yaw);
-    this.pitch = mount?.pitch ?? (v.operator === s ? v.turretPitch - (v.mech?0:.1) : v.freighter || v.promenade ? -.13 : 0);
+    this.pitch = mount?.pitch ?? (v.operator === s ? v.turretPitch : v.freighter || v.promenade ? -.13 : 0);
   }
 
   /** Cancel latched on-foot state before a spawn, seat change or incapacitation. */
@@ -222,31 +231,38 @@ export class PlayerController {
   }
 
   private eyePosition=new THREE.Vector3();
+  private readonly crewImpact = new THREE.Vector3();
+  private firedFromSeat = false;
   aimedVehicle:Vehicle|null=null;
-  private shotThisFrame = false;
+  private eyeReady = false;
+  private prepareEye(s: Soldier, dt: number) {
+    if (!this.eyeReady) this.updateCamera(s, dt);
+    this.eyeReady = true;
+  }
   /** Project the point the character is looking at into the offset camera.
    * At close range the centre of the screen can be on the far side of a door. */
   projectFocus(out: THREE.Vector3) {
     const p = this.m.player, v = p.vehicle, mount = v?.mountAt(p.seat);
-    if(v?.mech){
-      const cp=Math.cos(v.turretPitch);
-      const dir=this.fwd.set(-Math.sin(v.turretYaw)*cp,Math.sin(v.turretPitch),-Math.cos(v.turretYaw)*cp);
-      out.copy(v.pos);out.y+=mechEye(v);
-      const hit=this.m.trace(p.team,out.x,out.y,out.z,dir.x,dir.y,dir.z,420,v);
-      this.aimedVehicle=hit.vehicle;
-      return out.addScaledVector(dir,hit.t).project(this.camera);
+    // A lethal hit can remove the target before the HUD runs this frame.
+    if (v && this.firedFromSeat) return out.copy(this.crewImpact).project(this.camera);
+    if (v?.operator === p) {
+      const dir = this.fwd;
+      const len = cannonRay(v, out, dir);
+      const hit = this.m.trace(p.team, out.x, out.y, out.z, dir.x, dir.y, dir.z, CANNON_RANGE + len, v, p);
+      this.aimedVehicle = hit.vehicle;
+      return out.addScaledVector(dir, hit.t).project(this.camera);
     }
     if (v && mount) {
       // Project from the actual firing point, including the next alternating
       // missile pod. Both seat and chase views retain the same point of aim.
       const dir = this.fwd;
       mountRay(v, mount, out, dir);
-      const depth = this.m.trace(p.team, out.x, out.y, out.z, dir.x, dir.y, dir.z, mount.range, v).t;
+      const depth = this.m.trace(p.team, out.x, out.y, out.z, dir.x, dir.y, dir.z, mount.range, v, p).t;
       return out.addScaledVector(dir, depth).project(this.camera);
     }
     const eye=this.eyePosition;
     this.camera.getWorldDirection(out);
-    const depth=this.m.trace(this.m.player.team,eye.x,eye.y,eye.z,out.x,out.y,out.z,350,null).t;
+    const depth=this.m.trace(p.team,eye.x,eye.y,eye.z,out.x,out.y,out.z,GUN_RANGE,null,p).t;
     return out.multiplyScalar(depth).add(eye).project(this.camera);
   }
 
@@ -257,7 +273,9 @@ export class PlayerController {
 
   update(dt: number) {
     const s = this.m.player, inp = this.input;
-    this.shotThisFrame = false;
+    this.eyeReady = false;
+    this.firedFromSeat = false;
+    this.aimedVehicle = null;
     if (s.showBody && !s.vehicle) this.camera.position.copy(this.eyePosition);
     if (inp.active && !this.lookFrozen && s.state === 'alive' && !s.vehicle) {
       if (inp.hit('KeyV')) this.setPerspective(!this.thirdPerson);
@@ -320,7 +338,11 @@ export class PlayerController {
     this.bloom = damp(this.bloom, 0, 7, dt);
     this.shake = Math.max(0, this.shake - dt * 2.2);
     this.landDip = damp(this.landDip, 0, 9, dt);
-    if (!this.shotThisFrame || s.vehicle || s.state !== 'alive') this.updateCamera(s, dt);
+    if (!this.eyeReady || s.vehicle || s.state !== 'alive') this.updateCamera(s, dt);
+    const v = s.vehicle;
+    if (v?.operator === s && !v.mech && s.state === 'alive') {
+      if (!this.freeLook) this.aimTurret(s, v);
+    } else this.turretView = null;
     this.presentPerspective(s,dt);
     if (!this.prompt && !s.vehicle && s.state === 'alive') {
       const b = this.m.parcel(s);
@@ -636,8 +658,7 @@ export class PlayerController {
     if (arsenalItem(d.id)?.family === 'melee') {
       this.spread = 0;
       if ((lmb || click) && ready) {
-        this.shotThisFrame = true;
-        this.updateCamera(s, dt);
+        this.prepareEye(s, dt);
         const dir = this.camera.getWorldDirection(this.fwd), c = this.camera.position;
         m.fireGun(s, c.x, c.y, c.z, dir.x, dir.y, dir.z);
         m.ev.emit('playerFire', d);
@@ -652,14 +673,18 @@ export class PlayerController {
       }
       if (mode === 'burst' && click && s.burstLeft <= 0 && ready) s.burstLeft = Math.min(3, sl.ammo || 1);
       if (mode === 'burst' && (s.reloadT > 0 || this.switchT > 0 || s.sprinting)) s.burstLeft = 0;
-      const pull = mode === 'auto' ? lmb : mode === 'semi' ? click : s.burstLeft > 0;
+      const pull = mode === 'auto' ? lmb || click : mode === 'semi' ? click : s.burstLeft > 0;
       if (pull && ready) {
         if (mode === 'burst') s.burstLeft--;
         if (sl.ammo > 0) {
           // Render the exact view used for this shot. Apply the new recoil to the next frame.
-          this.shotThisFrame = true;
-          this.updateCamera(s, dt);
-          const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * this.spread;
+          this.prepareEye(s, dt);
+          // Reward a deliberate first shot once the sights and previous burst
+          // have settled. Moving, firing continuously and suppression still
+          // use the weapon's spread. Scatter volleys retain their own pattern.
+          const steady = this.ads >= .97 && this.onGround && hs < .25 && !s.climbing &&
+            !tired && !s.suppress && this.bloom < .00025;
+          const a = Math.random() * Math.PI * 2, rr = steady ? 0 : Math.sqrt(Math.random()) * this.spread;
           const dir = this.fwd.set(rr * Math.cos(a), rr * Math.sin(a), -1).normalize().applyQuaternion(this.camera.quaternion);
           const c = this.camera.position;
           m.fireGun(s, c.x, c.y, c.z, dir.x, dir.y, dir.z);
@@ -683,10 +708,15 @@ export class PlayerController {
         m.ev.emit('switch');
       }
       this.rangeM = 0;
-      if (this.ads > 0.5) { const c = this.camera; c.getWorldDirection(this.fwd); const r = m.trace(s.team, c.position.x, c.position.y, c.position.z, this.fwd.x, this.fwd.y, this.fwd.z, 900, null); if (r.type !== 'none') this.rangeM = r.t; }
+      if (this.ads > 0.5) {
+        this.prepareEye(s, dt);
+        const c = this.camera.position, d = this.camera.getWorldDirection(this.fwd);
+        const r = m.trace(s.team, c.x, c.y, c.z, d.x, d.y, d.z, 900, null, s);
+        if (r.type !== 'none') this.rangeM = r.t;
+      }
       toolHint = this.ads > 0.5 ? `[LMB] Report what you see${this.rangeM ? ' · ' + Math.round(this.rangeM) + ' m' : ''}` : '[RMB] Look through the optic · [LMB] Report what you see';
       toolHint+=' · '+(inp.touchMode?'Zoom':'[R] Zoom')+' '+this.opticZoom+'×';
-      if (click && this.switchT <= 0) this.spot(s);
+      if (click && this.switchT <= 0) this.spot(s, dt);
     } else if (d.kind === 'medkit') {
       toolHint = s.hp < 100 ? '[LMB] Treat a teammate in front of you · [RMB] Treat yourself' : '[LMB] Treat a teammate in front of you';
       if ((lmb || (on && inp.buttons[2])) && this.switchT <= 0) {
@@ -744,12 +774,12 @@ export class PlayerController {
         if (!m.nav.isBlocked(px, pz)) { sl.ammo--; m.placeSandbag(s, px, pz, this.yaw); m.ev.emit('place'); }
       }
     } else if (d.kind === 'grenade') {
-      if (click && this.switchT <= 0) this.throwGrenade(s);
+      if (click && this.switchT <= 0) this.throwGrenade(s, dt);
     }
-    if (on && inp.hit('KeyG')) this.throwGrenade(s);
-    if (on && inp.hit('KeyT')) this.throwGrenade(s, true);
+    if (on && inp.hit('KeyG')) this.throwGrenade(s, dt);
+    if (on && inp.hit('KeyT')) this.throwGrenade(s, dt, true);
     if (on && inp.hit('Period')) { const err = m.placeRally(s); if (err) m.notice(err); }
-    if (on && inp.hit('KeyY')) this.spot(s);
+    if (on && inp.hit('KeyY')) this.spot(s, dt);
     // --- contextual interactions
     if(m.hunt?.canHarvest()){
       const p=m.hunt.pos;
@@ -968,15 +998,17 @@ export class PlayerController {
   }
 
   /** Report what is under the crosshair to the team. */
-  private spot(s: Soldier) {
+  private spot(s: Soldier, dt: number) {
+    this.prepareEye(s, dt);
     const cam = this.camera;
     cam.getWorldDirection(this.fwd);
     const mk = this.m.spot(s, cam.position.x, cam.position.y, cam.position.z, this.fwd.x, this.fwd.y, this.fwd.z, 1 + (this.zoomFor(s) - 1) * this.ads);
     this.m.ev.emit('spotted', mk);
   }
 
-  private throwGrenade(s: Soldier, smoke = false) {
+  private throwGrenade(s: Soldier, dt: number, smoke = false) {
     if ((smoke ? s.smokes : s.grenades) <= 0 || s.sprinting) return;
+    this.prepareEye(s, dt);
     if (smoke) s.smokes--;
     else { s.grenades--; for (const sl of s.slots) if (sl.def.kind === 'grenade') sl.ammo = s.grenades; }
     this.camera.getWorldDirection(this.fwd);
@@ -985,6 +1017,46 @@ export class PlayerController {
     this.m.throwGrenade(s, c.x + dx * 0.5, c.y - 0.1, c.z + dz * 0.5, dx / n, dy / n, dz / n, 20, smoke);
     this.m.ev.emit('throw');
     this.switchT = Math.max(this.switchT, 0.35);
+  }
+
+  private readonly turretPivot = new THREE.Vector3();
+  private readonly turretTarget = new THREE.Vector3();
+  private turretView: Vehicle | null = null;
+
+  /** Keep a stationary target under the dot when changing camera height. */
+  private faceTurretTarget(eye: THREE.Vector3, lift = 0) {
+    const d = this.fwd.subVectors(this.turretTarget, eye);
+    this.yaw = yawTo(d.x, d.z);
+    this.pitch = clamp(Math.atan2(d.y - lift, Math.hypot(d.x, d.z)), -.9, .5);
+  }
+
+  /** Resolve after the seat/chase camera has moved. Pick the point under the
+   * lens, then let the simulation check the path from the vehicle to it. */
+  private aimTurret(s: Soldier, v: Vehicle) {
+    const inp = this.input, m = this.m, eye = this.camera.position;
+    const pivot = this.turretPivot, dir = this.fwd;
+    const len = cannonOrigin(v, pivot);
+    this.camera.getWorldDirection(dir);
+    const reach = CANNON_RANGE + len + eye.distanceTo(pivot);
+    const depth = m.trace(s.team, eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, reach, v, s).t;
+    const target = this.turretTarget.copy(eye).addScaledVector(dir, depth);
+    const dx = target.x - pivot.x, dy = target.y - pivot.y, dz = target.z - pivot.z;
+    // A chase camera can see objects between itself and the back of the
+    // vehicle. Never turn around to shoot one of those.
+    if (dx * dir.x + dz * dir.z > .1) {
+      this.turretView = v;
+      v.turretYaw = yawTo(dx, dz);
+      v.turretPitch = Math.atan2(dy, Math.hypot(dx, dz));
+    } else {
+      this.turretView = null;
+      v.turretYaw = this.yaw;
+      v.turretPitch = this.pitch;
+    }
+    if (!inp.active || this.lookFrozen || inp.hit('KeyX') || inp.hit('KeyE')) return;
+    if (inp.buttons[0] || inp.btnPressed[0]) {
+      if (m.fireCannon(v, s)) this.shake = Math.max(this.shake, v.spec.gun === 2 ? .9 : .35);
+      else if (inp.btnPressed[0] && (v.ammo <= 0 || v.gunOut)) m.ev.emit('dry');
+    }
   }
 
   private updateVehicle(s: Soldier, v: Vehicle, dt: number) {
@@ -1011,18 +1083,9 @@ export class PlayerController {
       setMountAim(v, mount, this.yaw, this.pitch);
       this.yaw = mount.yaw;
       this.pitch = mount.pitch;
-      if (on && !inp.hit('KeyX') && (inp.buttons[0] || inp.btnPressed[0])) {
+      if (on && !this.freeLook && !inp.hit('KeyX') && !inp.hit('KeyE') && (inp.buttons[0] || inp.btnPressed[0])) {
         if (m.fireMount(v, s)) this.shake = Math.max(this.shake, mount.kind === 'missile' ? .58 : .21);
         else if (inp.btnPressed[0] && (mount.ammo <= 0 || v.gunOut)) m.ev.emit('dry');
-      }
-    } else if (v.operator === s) {
-      const tr = v.spec.gun === 2 ? 1.3 : 2.2;
-      const dy = clamp(angleDiff(v.turretYaw, this.yaw), -tr * dt, tr * dt);
-      v.turretYaw += dy;
-      v.turretPitch = clamp(dampAngle(v.turretPitch, this.pitch + 0.1, 8, dt), -0.14, 0.5);
-      if (on && (inp.buttons[0] || inp.btnPressed[0])) {
-        if (m.fireCannon(v, s)) this.shake = Math.max(this.shake, v.spec.gun === 2 ? 0.9 : 0.35);
-        else if (inp.btnPressed[0] && v.ammo <= 0) m.ev.emit('dry');
       }
     }
     if (s.seat === 0) {
@@ -1166,12 +1229,17 @@ export class PlayerController {
       // Keep heads clear of the reticle when the crew is framed up close.
       const up = mount ? Math.max(v.spec.cam[1], mount.y + 1.32) + (v.type === 'heli' || v.variant === 'plane' ? 3.5 * Math.abs(Math.sin(this.pitch)) : 0)
         : v.operator === s ? v.spec.cam[1] + .35 * close : v.spec.cam[1] * (1 - .35 * close);
-      const cp = Math.cos(this.pitch);
-      const fx = -Math.sin(this.yaw) * cp, fy = Math.sin(this.pitch), fz = -Math.cos(this.yaw) * cp;
-      if (this.input.active && this.input.hit('KeyC')) {
+      const toggle = this.input.active && this.input.hit('KeyC');
+      const keepTarget = toggle && this.turretView === v && v.operator === s &&
+        !this.freeLook && !this.input.mouseDX && !this.input.mouseDY;
+      if (toggle) {
         this.cockpit = !this.cockpit;
         if(v.mech)this.mechCockpit=this.cockpit;
+        // Chase offset is along the sight line, so aim from its raised pivot.
+        if (keepTarget && !this.cockpit) this.faceTurretTarget(v.pos, up);
       }
+      const cp = Math.cos(this.pitch);
+      const fx = -Math.sin(this.yaw) * cp, fy = Math.sin(this.pitch), fz = -Math.cos(this.yaw) * cp;
       if (this.cockpit) this.vehicleBoom=-1;
       if(this.cockpit && v.mech){
         cam.position.copy(v.pos);cam.position.y+=mechEye(v);
@@ -1196,18 +1264,22 @@ export class PlayerController {
         this.camLag.copy(v.pos);
       } else if (this.cockpit) {
         // Look out from this seat, including side-facing benches and the rotating crew station.
-        const localYaw = seatTransform(v, s.seat, cam.position);
+        // Give the solo driver the same clear view over the rotating station
+        // as the gunner, including when looking back over the hull.
+        const operating = v.operator === s;
+        const localYaw = seatTransform(v, operating ? 1 : s.seat, cam.position);
         if ((this.viewedVehicle !== v || this.viewedSeat !== s.seat) && v.operator !== s) {
           this.yaw = v.yaw + localYaw;
           this.pitch = -.08;
         }
         this.viewedVehicle = v;
         this.viewedSeat = s.seat;
-        cam.position.y += v.gunner === s ? 1.29 : 1.12;
+        cam.position.y += operating ? 1.29 : 1.12;
         cam.position.x -= Math.sin(localYaw)*.11;
         cam.position.z -= Math.cos(localYaw)*.11;
         cam.position.applyEuler(this.seatBasis.set(v.pitch, v.yaw, v.roll, 'YXZ')).add(v.pos);
-        this.seatPitch=damp(this.seatPitch,clamp(v.pitch*.48,-.19,.19),11,dt);
+        if (keepTarget) this.faceTurretTarget(cam.position);
+        this.seatPitch=operating ? 0 : damp(this.seatPitch,clamp(v.pitch*.48,-.19,.19),11,dt);
         this.seatRoll=damp(this.seatRoll,clamp(v.roll*.52,-.15,.15),9,dt);
         cam.rotation.set(this.pitch + jx + sway*this.seatPitch, this.yaw + jy, sway*this.seatRoll);
         this.camLag.copy(v.pos);

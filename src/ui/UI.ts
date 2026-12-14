@@ -1495,12 +1495,14 @@ export class UI {
     const ch = $('crosshair');
     const inVeh = !!p.vehicle;
     const mount = p.vehicle?.mountAt(p.seat);
-    const showCh = alive && !pc.build.open && (inVeh ? p.vehicle!.operator === p || (!!mount && !pc.freeLook) : !pc.scoped && !this.game.vm?.aimDotVisible);
+    const primary = p.vehicle?.operator === p;
+    const showCh = alive && !pc.freeLook && !pc.build.open && (inVeh ? primary || !!mount : !pc.scoped && !this.game.vm?.aimDotVisible);
     ch.style.opacity = showCh ? (!inVeh && p.sprinting ? '0.35' : '1') : '0';
     ch.classList.toggle('missile', mount?.kind === 'missile');
-    ch.classList.toggle('offline', !!mount && (p.vehicle!.gunOut || !mount.ammo));
-    ch.classList.toggle('cycling', mount?.kind === 'missile' && mount.cooldown > 0);
-    const focus = showCh && (mount || p.vehicle?.mech || (!inVeh && p.showBody)) ? pc.projectFocus(this.v3) : null;
+    const cycling = primary && p.vehicle!.cooldown > 0 && (!p.vehicle!.mech || !p.vehicle!.ammo || p.vehicle!.mech.frame === 'siege');
+    ch.classList.toggle('offline', !!p.vehicle && (p.vehicle.gunOut || (primary && !p.vehicle.mech && !p.vehicle.ammo) || (!!mount && !mount.ammo)));
+    ch.classList.toggle('cycling', cycling || (mount?.kind === 'missile' && mount.cooldown > 0));
+    const focus = showCh && (inVeh || p.showBody) ? pc.projectFocus(this.v3) : null;
     const marker = $('hitmarker');
     ch.style.left = marker.style.left = focus ? (50 + 50*focus.x).toFixed(3)+'%' : '';
     ch.style.top = marker.style.top = focus ? (50 - 50*focus.y).toFixed(3)+'%' : '';
@@ -1771,7 +1773,11 @@ export class UI {
       const speed = Math.round(Math.abs(v.speed) * 3.6) + ' km/h';
       const status = [speed];
       if (v.spec.move === 'air') status.push('Alt ' + Math.round(v.alt) + ' m');
-      if (v.spec.gun) status.push((v.spec.gun === 2 ? 'Shells ' : 'Cannon ') + v.ammo + '/' + v.spec.ammo);
+      if (v.spec.gun) {
+        const wait = v.ammo && v.cooldown > 0 ? ' · ' + v.cooldown.toFixed(1) + ' s' : '';
+        const stock = v.ammo ? v.ammo + '/' + v.spec.ammo + wait : 'Rearm at HQ';
+        status.push((v.spec.gun === 2 ? 'Shells ' : 'Cannon ') + stock);
+      }
       if (mount) {
         const wait = mount.kind === 'missile' && mount.ammo > 0 && mount.cooldown > 0 ? ' · ' + mount.cooldown.toFixed(1) + ' s' : '';
         const stock = mount.ammo ? mount.ammo + '/' + mount.capacity + wait : 'Rearm at HQ';

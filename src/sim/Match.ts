@@ -9,7 +9,8 @@ import { Skydrop } from './Skydrop';
 import { Colossus } from './Colossus';
 import { colossusMode, mechMode } from '../config';
 import { MECH_FRAMES, type MechLoadout } from '../core/Mechs';
-import { MechBay, mechEye } from './MechBay';
+import { MechBay } from './MechBay';
+import { CANNON_RANGE, GUN_RANGE, cannonRay } from './Aim';
 import { ironTarget } from './Modes';
 import { frontierRules, type FrontierOrder } from './FrontierRules';
 import type { Upgrades } from '../core/FrontierLedger';
@@ -107,7 +108,6 @@ export class Match {
   bgs: Battlegroup[] = [];
   layer: MapLayer | null = null;
   built: Structure[] = [];
-  private ffShooter: Soldier | null = null;
   over = false;
   commanders: Commander[] = [];
   /** the rules of the game mode being played */
@@ -675,8 +675,9 @@ export class Match {
 
   // ------------------------------------------------------------------ combat
 
-  /** Hitscan against world, terrain, water, enemy soldiers and vehicles. dir must be normalised. */
-  trace(team: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number, ignore: Vehicle | null): TraceResult {
+  /** Use a normalised direction. Pass the shooter for shots and their previews
+   * so both respect friendly fire. Other queries only test opposing soldiers. */
+  trace(team: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number, ignore: Vehicle | null, shooter?: Soldier): TraceResult {
     const r = this.trace_;
     r.t = maxDist; r.type = 'none'; r.part = -1; r.soldier = null; r.vehicle = null; r.head = false; r.mat = 0; r.nx = 0; r.ny = 1; r.nz = 0;
     if (this.col.raycast(ox, oy, oz, dx, dy, dz, r.t, _hit)) { r.t = _hit.t; r.type = 'world'; r.mat = _hit.mat; r.nx = _hit.nx; r.ny = _hit.ny; r.nz = _hit.nz; }
@@ -686,10 +687,10 @@ export class Match {
       const tw = (WATER_Y - oy) / dy;
       if (tw < r.t && this.terrain.heightAt(ox + dx * tw, oz + dz * tw) < WATER_Y) { r.t = tw; r.type = 'water'; r.nx = 0; r.ny = 1; r.nz = 0; }
     }
-    const enemies = this.battle.friendlyFire && this.ffShooter ? this.soldiers : this.teams[1 - team];
+    const enemies = this.battle.friendlyFire && shooter ? this.soldiers : this.teams[1 - team];
     for (let i = 0; i < enemies.length; i++) {
       const s = enemies[i];
-      if (s.state !== 'alive' || s.vehicle || s === this.ffShooter) continue;
+      if (s.state !== 'alive' || s.vehicle || s === shooter) continue;
       const vx = s.pos.x - ox, vy = s.pos.y + 0.9 - oy, vz = s.pos.z - oz;
       const proj = vx * dx + vy * dy + vz * dz;
       if (proj < -1 || proj > r.t + 1) continue;
@@ -1149,18 +1150,16 @@ export class Match {
       this.scatter(s, ox, oy, oz, dx, dy, dz);
       return;
     }
-    this.ffShooter = s;
-    let r = this.trace(s.team, ox, oy, oz, dx, dy, dz, melee ? def.range : 450, s.vehicle);
+    let r = this.trace(s.team, ox, oy, oz, dx, dy, dz, melee ? def.range : GUN_RANGE, s.vehicle, s);
     // Sweep to either side on a miss, stopping at the first contact. trace reuses its result.
     if (melee && r.type === 'none') {
       r = { ...r };
       for (const side of [-.27, .27]) {
         const x = dx * Math.cos(side) - dz * Math.sin(side), z = dz * Math.cos(side) + dx * Math.sin(side);
-        const edge = this.trace(s.team, ox, oy, oz, x, dy, z, def.range, s.vehicle);
+        const edge = this.trace(s.team, ox, oy, oz, x, dy, z, def.range, s.vehicle, s);
         if (edge.type === 'soldier' || edge.type === 'beast') { r = edge; dx = x; dz = z; break; }
       }
     }
-    this.ffShooter = null;
     this.shatter(ox, oy, oz, dx, dy, dz, r.t);
     if (!melee) this.suppressAlong(s, ox, oy, oz, dx, dy, dz, r.t, def.suppress, r.soldier);
     const ex = ox + dx * r.t, ey = oy + dy * r.t, ez = oz + dz * r.t;
@@ -1210,13 +1209,11 @@ export class Match {
     let center!: TraceResult;
     for (const [x, y] of scatterPattern) {
       dir.copy(forward).addScaledVector(right, x * .042).addScaledVector(up, y * .042).normalize();
-      this.ffShooter = s;
-      const ray = { ...this.trace(s.team, ox, oy, oz, dir.x, dir.y, dir.z, 450, s.vehicle) };
-      this.ffShooter = null;
+      const ray = { ...this.trace(s.team, ox, oy, oz, dir.x, dir.y, dir.z, GUN_RANGE, s.vehicle, s) };
       this.shatter(ox, oy, oz, dir.x, dir.y, dir.z, ray.t);
       if (!x && !y) center = ray;
       else ends.push(new Vector3(ox, oy, oz).addScaledVector(dir, ray.t));
-      if (ray.type !== 'soldier' && ray.type !== 'beast' && ray.type !== 'vehicle') continue;
+      if (ray.type !== 'soldier' && ray.type !== 'beast' && ray.type !== 'vehicle' && ray.type !== 'colossus') continue;
       const dmg = def.dmg / scatterPattern.length * Math.min(1, def.range / Math.max(.01, ray.t));
       const same = hits.find(({ray: h}) => h.type === ray.type && h.soldier === ray.soldier && h.vehicle === ray.vehicle && h.part === ray.part);
       if (same) same.dmg += dmg;
@@ -1261,9 +1258,7 @@ export class Match {
       this.ev.emit('shot', { s: shooter, def: null, mounted: true, missile: true, cannon: true,
         ox, oy, oz, ex: ox + dx * 6, ey: oy + dy * 6, ez: oz + dz * 6, type: 'none' });
     } else {
-      this.ffShooter = shooter;
-      const r = this.trace(shooter.team, ox, oy, oz, dx, dy, dz, gun.range, v);
-      this.ffShooter = null;
+      const r = this.trace(shooter.team, ox, oy, oz, dx, dy, dz, gun.range, v, shooter);
       this.ev.emit('shot', { s: shooter, def: null, mounted: true, cannon: false,
         ox, oy, oz, ex: ox + dx * r.t, ey: oy + dy * r.t, ez: oz + dz * r.t,
         type: r.type, mat: r.mat, nx: r.nx, ny: r.ny, nz: r.nz });
@@ -1277,9 +1272,7 @@ export class Match {
   private updateMissiles(dt: number) {
     for (let i = this.missiles.length - 1; i >= 0; i--) {
       const missile = this.missiles[i], { pos, dir, owner, aircraft } = missile;
-      this.ffShooter = owner;
-      const r = this.trace(owner.team, pos.x, pos.y, pos.z, dir.x, dir.y, dir.z, Math.min(125 * dt, missile.range), aircraft);
-      this.ffShooter = null;
+      const r = this.trace(owner.team, pos.x, pos.y, pos.z, dir.x, dir.y, dir.z, Math.min(125 * dt, missile.range), aircraft, owner);
       pos.addScaledVector(dir, r.t);
       missile.range -= r.t;
       if (r.type === 'none' && missile.range > 0) continue;
@@ -1299,18 +1292,16 @@ export class Match {
     if (v.cooldown > 0 || v.ammo <= 0 || !v.alive || v.gunOut) return false;
     const frame=v.mech && MECH_FRAMES[v.mech.frame];
     const big = v.spec.gun === 2 || v.mech?.frame==='siege';
-    const len = frame ? 0 : big ? 4.9 : v.type === 'boat' ? 1.6 : 2.9;
-    const mh = frame ? mechEye(v) : big ? 1.95 : v.type === 'boat' ? 1.3 : 2.45, wname = frame ? v.spec.name : big ? 'Tank Cannon' : 'Autocannon';
+    const wname = frame ? v.spec.name : big ? 'Tank Cannon' : 'Autocannon';
     v.cooldown = frame ? (v.ammo===1?2.4:frame.cycle*(v.abilityUntil>this.time && v.mech?.frame==='assault'?.67:1)) :
       (big ? 3.3 : 0.38) * (v.seats.some((q) => q && q.cls === 'crewman') ? 0.8 : 1) * (v.eqp <= COMP.damaged ? 1.6 : 1);
     v.ammo--;
-    const cp = Math.cos(v.turretPitch);
-    const dx = -Math.sin(v.turretYaw) * cp, dy = Math.sin(v.turretPitch), dz = -Math.cos(v.turretYaw) * cp;
-    let ox = v.pos.x + dx * len, oy = v.pos.y + mh + dy * len, oz = v.pos.z + dz * len;
-    this.ffShooter = shooter;
-    const r = {...this.trace(shooter.team, ox, oy, oz, dx, dy, dz, 420, v)};
-    this.ffShooter = null;
-    const ex = ox + dx * r.t, ey = oy + dy * r.t, ez = oz + dz * r.t;
+    const len = cannonRay(v, muzzle, shotDir);
+    const { x, y, z } = muzzle, { x: dx, y: dy, z: dz } = shotDir;
+    const r = {...this.trace(shooter.team, x, y, z, dx, dy, dz, CANNON_RANGE + len, v, shooter)};
+    const ex = x + dx * r.t, ey = y + dy * r.t, ez = z + dz * r.t;
+    const flash = Math.min(len, r.t * .95);
+    let ox = x + dx * flash, oy = y + dy * flash, oz = z + dz * flash;
     shooter.lastShotT = this.time;
     // Converge the animated arm on the same hit point as the pilot's sight.
     // Keep the flash and exhaust out of the first-person camera.
@@ -1321,14 +1312,18 @@ export class Match {
       oy+=dy*forward-v.spec.height*.3;
     }
     this.ev.emit('shot', { s: shooter, def: null, ox, oy, oz, ex, ey, ez, type: r.type, mat: r.mat, nx: r.nx, ny: r.ny, nz: r.nz, cannon: true, big });
-    this.suppressAlong(shooter, ox, oy, oz, dx, dy, dz, r.t, big ? 0.5 : 0.25, r.soldier);
+    this.suppressAlong(shooter, x, y, z, dx, dy, dz, r.t, big ? 0.5 : 0.25, r.soldier);
     if (r.type !== 'none') {
-      if (r.type === 'soldier') this.damage(r.soldier!, frame?.power ?? (big ? 400 : 160), shooter, false, true, wname);
-      if (r.type === 'vehicle' && r.vehicle!.team !== shooter.team) {
-        this.damageVehicle(r.vehicle!, frame?.power ?? (big ? 950 : 190), shooter);
-        if(frame)this.ev.emit('hit',{attacker:shooter,vehicle:r.vehicle,head:false,killed:!r.vehicle!.alive});
-      }
+      const target = r.soldier, vehicle = r.vehicle;
+      const hp = target?.hp ?? vehicle?.hp ?? 0;
+      if (target) this.damage(target, frame?.power ?? (big ? 400 : 160), shooter, false, true, wname);
+      if (vehicle?.alive && vehicle.team !== shooter.team) this.damageVehicle(vehicle, frame?.power ?? (big ? 950 : 190), shooter);
       if(!frame || big)this.explode(ex - dx * 0.2, ey - dy * 0.2 + 0.1, ez - dz * 0.2, frame ? 4.2 : big ? 7.5 : 4.6, frame ? 65 : big ? 230 : 90, shooter, wname, false);
+      else if (r.type === 'colossus') this.colossus?.hit(r.part, frame.power, shooter);
+      // The blast can finish the direct target. Confirm it last so splash
+      // damage on a bystander doesn't replace the player's hit marker.
+      if (target && target.hp < hp) this.ev.emit('hit', { attacker: shooter, target, head: false, killed: target.state !== 'alive' });
+      if (vehicle && vehicle.hp < hp) this.ev.emit('hit', { attacker: shooter, vehicle, head: false, killed: !vehicle.alive });
     }
     return true;
   }

@@ -169,7 +169,8 @@ body:not(.touch) #vehHud { width: min(640px, 46vw); }
 #crosshair .l, #crosshair .r { width: 8px; height: 2px; top: -1px; }
 #crosshair .u, #crosshair .d { width: 2px; height: 8px; left: -1px; }
 #crosshair .dot { width: 2px; height: 2px; left: -1px; top: -1px; }
-#crosshair.missile::before { content: ''; position: absolute; inset: -14px; border: 1.5px solid white; border-radius: 50%; box-shadow: 0 0 2px #000, inset 0 0 2px #000; }
+#crosshair.missile::before, #crosshair.cycling::before { content: ''; position: absolute; inset: -14px; border: 1.5px solid white; border-radius: 50%; box-shadow: 0 0 2px #000, inset 0 0 2px #000; }
+#crosshair.cycling:not(.missile)::before { inset: -22px; }
 #crosshair.cycling::before { border-color: var(--amber); border-style: dashed; }
 #crosshair.offline i { background: var(--enemy); }
 #crosshair.offline::before { border-color: var(--enemy); }

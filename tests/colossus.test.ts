@@ -1,6 +1,10 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {cleanup, match, run, sane, seed, world} from './harness';
-import type {Match} from '../src/sim/Match';
+import {WEAPONS} from '../src/config';
+import {fieldBattle} from '../src/core/Battlefields';
+import {DEFAULT_MECH} from '../src/core/Mechs';
+import {Match} from '../src/sim/Match';
+import {mechEye} from '../src/sim/MechBay';
 import {PARTS} from '../src/sim/Colossus';
 
 function field(mode:'breakthrough'|'duel'='breakthrough') {
@@ -232,6 +236,41 @@ test('damage is localized, enemy disruption has a cooldown, and recovery cannot 
     expect(u.hp.left).toBeGreaterThan(19);
     expect(u.kneel).toBeLessThan(.2);
   } finally {done();}
+});
+
+test('a scatter volley hitting the same enemy palm applies its combined damage once',()=>{
+  const {m,c,p,done}=field('duel');
+  try {
+    const enemy=c.units[1], palm=enemy.palms[0], def=WEAPONS.downpour;
+    p.slots[p.cur]={def,ammo:def.mag,reserve:def.reserve,mode:0};
+    const hit=vi.spyOn(c,'hit');
+    m.fireGun(p,palm.x,palm.y+10,palm.z,0,-1,0);
+    expect(hit).toHaveBeenCalledTimes(1);
+    expect(hit.mock.calls[0][1]).toBeCloseTo(def.dmg);
+    expect(enemy.hp.left).toBeLessThan(100);
+    expect(enemy.hp.right).toBe(100);
+  } finally {done();}
+});
+
+test.each(['scout','assault','support','siege'] as const)('%s mech damages the Colossus once in a custom battle',frame=>{
+  seed(897);
+  const w=world('titans-reach');
+  const battle={...fieldBattle(w.def.id,'breakthrough',true),vehicles:true};
+  const m=new Match(w.terrain,w.col,w.nav,{battle,training:false,playerTeam:1,playerClass:'engineer',
+    mech:{...DEFAULT_MECH,frame}},w.builder.vehicleSpawns,w.builder.dyn);
+  try {
+    const c=m.colossus!, enemy=c.units[0], palm=enemy.palms[0], p=m.player;
+    m.spawn(p,'hq');
+    expect(m.mechs!.deploy(p,{x:palm.x,z:palm.z+12,yaw:0})).toBe(true);
+    const v=p.vehicle!;
+    v.pos.y=palm.y-mechEye(v);
+    v.turretPitch=0;
+    const hit=vi.spyOn(c,'hit'), blast=vi.spyOn(c,'blast');
+    expect(m.fireCannon(v,p)).toBe(true);
+    expect(enemy.hp.left).toBeLessThan(100);
+    expect(hit).toHaveBeenCalledTimes(frame==='siege'?0:1);
+    expect(blast).toHaveBeenCalledTimes(frame==='siege'?1:0);
+  } finally {cleanup(w,m);}
 });
 
 test('carriage motion never becomes a running stride or accumulated jump height',()=>{
