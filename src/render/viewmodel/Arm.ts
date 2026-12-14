@@ -3,6 +3,7 @@ import { paw, type Paw } from './Paws';
 import { sleeve, wardrobe, type Side } from './Tailoring';
 import type { CharacterId } from '../creatures/Fox';
 import type { Grip, Socket } from './Poses';
+import type { SwimHand } from './SwimHand';
 
 // A tucked elbow can sit directly below the shoulder. A tilted reference
 // keeps the upper sleeve from spinning around its seam at that crossing.
@@ -62,7 +63,7 @@ export class Arm {
     for(const p of this.cache.values())p.geometry.dispose();
     this.forearm.geometry.dispose();this.upper.geometry.dispose();
   }
-  solve(mount:T.Group,socket:Socket,offset:T.Vector3,open:number,reach:number,destination:T.Vector3,palmPitch=.27,support?:ArmSupport){
+  solve(mount:T.Group,socket:Socket,offset:T.Vector3,open:number,reach:number,destination:T.Vector3,palmPitch=.27,support?:ArmSupport,swim?:SwimHand){
     const s=this.side, {hand,forearm,upper,elbow,wrist,shoulder,axis,pole}=this;
     const pose=this.getPose(socket.grip);
     if(this.pose!==pose){
@@ -72,15 +73,19 @@ export class Arm {
     // Blend the wrist AND digits through a task change. Dropping in a
     // different palm mesh partway through used to jump the cuff by 3 cm.
     const weights=hand.morphTargetInfluences!;
-    const extend=weights.length>2?T.MathUtils.smoothstep(reach,.04,.84):0;
+    const water=(swim?.weight??0)*T.MathUtils.smoothstep(reach,.04,.94);
+    const firstWater=weights.length-2;
+    const extend=firstWater>2?T.MathUtils.smoothstep(reach,.04,.84):0;
     open=T.MathUtils.clamp(open,0,1);
-    weights[0]=open*open*(1-extend);
-    weights[1]=2*open*(1-open)*(1-extend);
+    weights[0]=open*open*(1-extend)*(1-water);
+    weights[1]=2*open*(1-open)*(1-extend)*(1-water);
+    weights[firstWater+1]=water*(swim?.relax??0);
+    weights[firstWater]=water-weights[firstWater+1];
     pose.wrist.copy(pose.restWrist);
-    if(weights.length>2){
-      weights[2]=extend*(1-open);
-      weights[3]=extend*open;
-      if(extend)pose.wrist.lerp(this.getPose('wrap').restWrist,extend);
+    if(firstWater>2){
+      weights[2]=extend*(1-open)*(1-water);
+      weights[3]=extend*open*(1-water);
+      if(extend||water)pose.wrist.lerp(this.getPose('wrap').restWrist,extend+(1-extend)*water);
     }
     hand.position.set(...socket.at).add(offset).applyMatrix4(mount.matrix).lerp(destination,reach);
     hand.quaternion.setFromEuler(this.angles.set(...socket.angles));
@@ -93,11 +98,12 @@ export class Arm {
     }
     hand.quaternion.premultiply(mount.quaternion);
     if(reach>0){
-      // Lay the open palms flat, fingertips leading the stroke.
-      this.rotation.setFromEuler(this.angles.set(palmPitch,-s*.17,s*1.49,'YXZ'));
+      const yaw=swim?T.MathUtils.lerp(-.17,swim.yaw,swim.weight):-.17;
+      const roll=swim?T.MathUtils.lerp(1.49,swim.roll,swim.weight):1.49;
+      this.rotation.setFromEuler(this.angles.set(palmPitch,s*yaw,s*roll,'YXZ'));
       hand.quaternion.slerp(this.rotation,reach);
     }
-    hand.scale.set(s,1,1).multiplyScalar(mount.scale.x);
+    hand.scale.set(s,1,1).multiplyScalar(T.MathUtils.lerp(mount.scale.x,1,water));
     wrist.copy(pose.wrist).multiply(hand.scale).applyQuaternion(hand.quaternion).add(hand.position);
     // Two-bone solve in camera space. Keep the pole on the outside of
     // the torso and centre the overlapping sleeve caps at the solved elbow.
@@ -111,7 +117,9 @@ export class Arm {
     axis.subVectors(shoulder,wrist);
     const distance=Math.max(.001,axis.length());
     axis.divideScalar(distance);
-    const length=(s<0?.505:.376)*(.88+bulk*.12);
+    // The two working reaches differ in a held pose. In the water, use
+    // a symmetric pair of sleeves and lift the elbow before the wrist.
+    const length=T.MathUtils.lerp(s<0?.505:.376,.385,water)*(.88+bulk*.12);
     // Let the off-camera shoulder follow a long reach. This eases into
     // extension without stretching the forearm or snapping the elbow straight.
     const extra=Math.max(0,distance-1.88*length);
@@ -120,6 +128,10 @@ export class Arm {
     const half=(distance-carry)*.5;
     const bend=Math.sqrt(Math.max(.0025,length*length-half*half));
     pole.set(s*((s<0?1.2:.58)+.47*low)*(1-.58*tucked),-1+.69*low+.12*lead,.04);
+    if(water && swim) {
+      const lift=swim.elbowLift;
+      pole.lerp(this.target.set(s*1.16,-.87+1.76*lift,.18+.3*lift),water);
+    }
     pole.addScaledVector(axis,-pole.dot(axis)).normalize();
     elbow.copy(wrist).addScaledVector(axis,half).addScaledVector(pole,bend);
     // A wide load turning across the chest can fold the supporting paw

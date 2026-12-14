@@ -9,7 +9,7 @@ type Path = V3[];
 const across = new T.Vector3(0,1,0), along = new T.Vector3(0,0,1);
 
 // Parallel cross-sections perpendicular to each joint's bisecting tangent.
-// Fixed topology lets the GPU interpolate the two authored finger poses.
+// Fixed topology lets the GPU interpolate the authored finger poses.
 function digit(a: GeoAcc, path: Path, axis:T.Vector3, r:number, hide:number, tip:number, heavy:boolean) {
   const points=path.map(p=>new T.Vector3(...p));
   const radii=[1.1,1.09,.96,.94,1,.97,1.01,.94,.67];
@@ -90,11 +90,16 @@ export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw):Paw {
   }
   const a=new GeoAcc(), b=new GeoAcc(), releasing=new GeoAcc();
   const joints:T.Vector3[]=[], openJoints:T.Vector3[]=[], releaseJoints:T.Vector3[]=[];
+  // All sockets share each hand's two water shapes. Both meet the same
+  // cuff, even when the item used a perpendicular supporting palm.
+  const water=reach?[]:[new GeoAcc(),new GeoAcc()];
+  const waterJoints=water.map(()=>[] as T.Vector3[]);
   const trace=(p:Path,q:Path,axis:T.Vector3,r:number)=>{
     // The index leads a release. The ring and little fingers close first
     // on return. Keep a bent intermediate knuckle around the outside of
     // the load instead of taking a straight chord through the palm.
-    const amount=[.74,.6,.44,.28,.65][joints.length/5];
+    const finger=joints.length/5;
+    const amount=[.74,.6,.44,.28,.65][finger];
     const mid:Path=p.map(([x,y,z],i)=>{
       const [u,v,w]=q[i], k=amount*(.77+.23*i/8);
       const bow=11*Math.sin(Math.PI*Math.max(0,i-1)/7);
@@ -106,6 +111,19 @@ export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw):Paw {
     }
     digit(a,p,axis,r*size,hide,tip,heavy);digit(b,q,axis,r*size,hide,tip,heavy);
     digit(releasing,mid,axis,r*size,hide,tip,heavy);
+    water.forEach((shape,loose)=>{
+      // A shallow scoop for pulling, then a progressive curl from index
+      // to little finger on recovery. Keep the thumb alongside the palm.
+      const path:Path=q.map(([x,y,z],j)=>{
+        if(j<2)return [x,y,z];
+        const u=(j-1)/7,bend=u*u;
+        if(finger===4)return [x-(7+9*loose)*u,y-(12+4*loose)*bend,z-(15-5*loose)*bend];
+        const curl=9+finger*2+loose*(14+3.5*finger);
+        return [x-curl*bend,q[0][1]+(1.5-finger)*u*(3+4*loose),z+curl*curl*bend*u/132];
+      });
+      for(const j of [0,2,4,6,8])waterJoints[loose].push(new T.Vector3(...path[j]).multiplyScalar(.001));
+      digit(shape,path,axis,r*size,hide,tip,heavy);
+    });
   };
   for(let i=0;i<4;i++){
     const short=i===3?7:i===2?2:0;
@@ -140,9 +158,10 @@ export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw):Paw {
   palm.pos.push(...a.pos);palm.nor.push(...a.nor);palm.col.push(...a.col);
   const geometry=metres(palm);
   const targets=[openJoints,releaseJoints];
-  if(reach)targets.push(reach.joints,reach.openJoints);
+  if(reach)targets.push(reach.joints,reach.openJoints,...reach.targets.slice(-2));
+  else targets.push(...waterJoints);
   for(const attr of ['position','normal'] as const){
-    const attributes=[b,releasing].map(target=>{
+    const attributes=[b,releasing,...water].map(target=>{
       const data=new Float32Array(geometry.getAttribute(attr).array);
       data.set(attr==='position'?target.pos:target.nor,from);
       if(attr==='position')for(let j=from;j<data.length;j++)data[j]*=.001;
@@ -151,7 +170,8 @@ export function paw(id: CharacterId, grip:Grip,leather?:number,reach?:Paw):Paw {
     if(reach){
       const closed=reach.geometry.getAttribute(attr) as T.BufferAttribute;
       if(closed.count!==attributes[0].count)throw Error('Incompatible palm topology');
-      attributes.push(closed,reach.geometry.morphAttributes[attr]![0] as T.BufferAttribute);
+      const shapes=reach.geometry.morphAttributes[attr] as T.BufferAttribute[];
+      attributes.push(closed,shapes[0],...shapes.slice(-2));
     }
     geometry.morphAttributes[attr]=attributes;
   }

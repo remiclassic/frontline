@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
 import { FootPlacement } from './FootPlacement';
+import { SwimStroke } from './SwimStroke';
+import { swimHead, swimLeg, swimTorso } from './SwimBody';
 import { ToeJoint } from './ToeJoint';
 import { InteractionPose } from './InteractionPose';
 import { UpperBody } from './UpperBody';
@@ -302,7 +304,7 @@ function groundPole(start:THREE.Vector3,end:THREE.Vector3,a:number,b:number,side
 
 /** Alternate opposite paws and boots. Indexing from the ladder base keeps
  * the same rung during pauses and when reversing the climb. */
-function rung(s: Soldier, i: number, hand: boolean, height: number, out: THREE.Vector3) {
+function rung(s: Soldier, i: number, hand: boolean, height: number, out: THREE.Vector3, grip?:number[]) {
   const L=s.ladder, pitch=.34;
   const distance=s.pos.y-(L?.y0 ?? 0);
   const level=distance/pitch + (hand ? 1-i : i);
@@ -312,8 +314,11 @@ function rung(s: Soldier, i: number, hand: boolean, height: number, out: THREE.V
   const y=Math.min((row+2*t)*pitch, L ? L.y1-L.y0 : Infinity);
   const depth=L ? (L.x-s.pos.x)*Math.sin(s.yaw)+(L.z-s.pos.z)*Math.cos(s.yaw) : 0;
   const pull=4*t*(1-t);
-  return out.set(side*(hand?.204:.125), y-distance+(hand?0:.044),
-    clamp(depth,-.22,.04) - (hand?.15:.014) + pull*(hand?.09:.12));
+  if(grip)grip[i]=1-smoothstep(.02,.72,pull);
+  // Leave room above the rung for the heel of the hand. The fingers
+  // close over the far edge only once the palm has reached the bar.
+  return out.set(side*(hand?.204:.125), y-distance+(hand?.036:.044),
+    clamp(depth,-.22,.04) - (hand?.113:.014) + pull*(hand?.09:.12));
 }
 
 export class SoldierRig {
@@ -325,6 +330,9 @@ export class SoldierRig {
   protected spine = new THREE.Group();
   protected readonly upperBody:UpperBody;
   protected readonly paws:Paw[]=[];
+  private readonly strokeArms=new SwimStroke();
+  private readonly entryHands=[new THREE.Vector3(),new THREE.Vector3()];
+  private readonly rungGrip=[0,0];
   protected head: THREE.Mesh;
   protected gun: THREE.Mesh;
   protected armU: THREE.Mesh[] = []; protected armL: THREE.Mesh[] = [];
@@ -393,6 +401,8 @@ export class SoldierRig {
   protected saddleK = 0;
   protected cabinLean = 0;
   private swimPhase = 0;
+  private swimDriveK = 0;
+  private swimBlend = 0;
   private greeting = 0;
   private gestureTarget = new THREE.Vector3();
   protected foot = [new THREE.Vector3(), new THREE.Vector3()];
@@ -462,6 +472,7 @@ export class SoldierRig {
         groundPole(this.armU[i].position,this.hand[i],a,b,sx,rise,support);
       }
       this.interaction.reaction.elbow(this.armU[i],this.hand[i],_pole);
+      if(this.strokeArms.weight)_pole.lerp(this.strokeArms.pole[i],this.strokeArms.weight);
       solveLimb(this.armU[i], this.armL[i], this.hand[i], a,b, _pole);
     }
   }
@@ -482,9 +493,21 @@ export class SoldierRig {
     const quad = s.vehicle?.type === 'atv' && !bike;
     const gait = s.gait;
     this.liftK=damp(this.liftK,s.dragging&&s.carrying&&!down?1:0,12,dt);
-    this.swimK=damp(this.swimK,s.swimming&&!down&&!s.vehicle?1:0,11,dt);
+    const swimming=s.swimming&&!down&&!s.vehicle;
+    this.swimBlend=clamp(this.swimBlend+(swimming?dt:-dt)/.32,0,1);
+    this.swimK=smoothstep(0,1,this.swimBlend);
     this.saddleK=mount===1 ? 1 : damp(this.saddleK,mount,20,dt);
-    this.swimPhase=s.gait.active?s.gait.strokePhase:this.swimPhase+dt*(2.2+mv*2.6);
+    const pace=gait.active ? gait.speed : mv*3.4;
+    // Keep sculling when drifting sideways or backing away, and retain a
+    // fraction of the crawl on a diagonal without changing the facing.
+    const forwardSwim=gait.active ? Math.max(0,gait.forward) : 1;
+    if(swimming)this.swimDriveK=damp(this.swimDriveK,smoothstep(.14,1.85,pace)*forwardSwim,5,dt);
+    else if(!this.swimK)this.swimDriveK=0;
+    // Coast the outgoing stroke while the feet reach for the bank.
+    this.swimPhase=swimming&&gait.active ? gait.strokePhase : this.swimPhase+dt*(2.2+this.swimDriveK*2.6);
+    const swimDrive=smoothstep(0,1,this.swimDriveK);
+    const swimWeight=this.swimK*(1-Math.max(lie,mount,pk));
+    const swimBeat=this.swimPhase+s.id;
     const greet=s.gestureUntil>t&&!down&&!s.vehicle&&!s.swimming&&!s.climbing&&!s.dragging;
     this.greeting=damp(this.greeting,greet?1:0,s.gesture==='tag'?35:15,dt);
     const flying=s.airborne&&!down&&!s.swimming&&!s.climbing&&!s.vehicle;
@@ -546,7 +569,7 @@ export class SoldierRig {
     const calf = shin + .032 - ANKLE;
     const kneel = ck + this.reviveK * (1-ck);
     const onFloor = !flying && !seated && mount<.01 && !down && !s.swimming && !s.climbing &&
-      lie < .09 && this.swimK < .06 && this.climbK < .06;
+      lie < .09 && this.climbK < .06;
     const grounded=onFloor && pk<.09;
     const proneLeg=smoothstep(.09,.86,pk);
     const warp = !Number.isFinite(len) || len > Math.max(.62,dt*13);
@@ -568,6 +591,9 @@ export class SoldierRig {
       this.placement.reset();
       for (let i=0; i<2; i++) {
         const f=this.foot[i], side=i ? 1 : -1;
+        // Blend from the outgoing stride instead of snapping both heels
+        // to a parallel standing pose on the first frame in water.
+        if(swimming && !warp)continue;
         if(jump && gait.active) {
           const lead=side===gait.airLead;
           const tuck=this.kneeDrive;
@@ -844,7 +870,6 @@ export class SoldierRig {
         _t2.set(sx*width,height,back+this.hips.position.z).applyQuaternion(bankFrame);
         _t.lerp(_t2.sub(this.hips.position).applyQuaternion(_q),proneLeg);
       }
-      if(!bearing && this.swimK>.001)_t.lerp(_t2.set(sx*.165,-.48+sx*Math.sin(this.swimPhase*2)*.115,.54),this.swimK);
       _pole.set(sx*(quad || (bike&&!s.seat) ? .69 : .15+.24*dodge+.09*this.kneeDrive),.1,-1);
       // With the knee facing the ground, open the hip to the side so
       // the lower leg can bend without pushing the knee into the floor.
@@ -860,13 +885,13 @@ export class SoldierRig {
       // Fold back toward the greave for a kick, crawl or fall.
       sole.copy(this.hips.quaternion).multiply(this.legU[i].quaternion).multiply(this.legL[i].quaternion).invert();
       shoe.quaternion.copy(sole).multiply(this.support[i].rotation);
-      const fold = bearing || (jump && gait.active) ? 0 :
-        Math.max(grounded ? pk : Math.max(flat,this.air),this.swimK);
+      const fold = bearing || (jump && gait.active) ? 0 : grounded ? pk : Math.max(flat,this.air);
       if(pk>.01 && !bearing) {
         // Ankle stays above the toes as each boot rolls onto its edge.
         sole.multiply(bankFrame).multiply(bootAngle.setFromEuler(_e.set(-.61+.19*draw,-sx*(.74+.28*draw),0)));
         shoe.quaternion.slerp(sole,proneLeg);
       } else if(fold>.001) shoe.quaternion.slerp(sole.setFromEuler(toe.set(.12+sx*this.collapse,0,sx*lie*.18)),fold);
+      if(swimWeight>0)swimLeg(this.legU[i],this.legL[i],shoe,sx,swimBeat,swimDrive,swimWeight);
       shoe.position.set(0,-ANKLE,0).applyQuaternion(shoe.quaternion);
       shoe.position.y -= calf;
       // Release the heel against a flexing forefoot. The toe straightens
@@ -877,7 +902,8 @@ export class SoldierRig {
     // During the transfer the floor samples are targets only. Release
     // them after IK so neither the contact renderer nor the next stride
     // treats a boot still rolling onto its side as a planted sole.
-    if(onFloor && !grounded && proneLeg<1)this.placement.reset();
+    if(onFloor && ((!grounded && proneLeg<1) || swimWeight>0))this.placement.reset();
+    if(swimWeight>0)swimTorso(this.hips,this.spine,shape?.torso??1,swimBeat,swimDrive,swimWeight);
 
     // ---- weapon (spine space)
     const g = this.gun, rd = this.ready, rk = this.reloadK, cl = Math.max(this.climbK, this.reviveK);
@@ -909,6 +935,12 @@ export class SoldierRig {
 
     // ---- hands
     const R = this.hand[1], Lh = this.hand[0];
+    // Land sockets disappear on the first wet tick. Start the stroke at
+    // the last displayed wrists instead of the pose of the hidden item.
+    if(swimming&&!this.strokeArms.weight&&!warp){
+      this.entryHands[0].copy(Lh);
+      this.entryHands[1].copy(R);
+    }
     R.set(0, -0.03, 0.02).applyMatrix4(g.matrix);
     Lh.set(0, 0.0, s.cls === 'medic' || s.cls === 'scout' ? -0.24 : -0.34).applyMatrix4(g.matrix);
     if (cl > 0.01) {
@@ -916,7 +948,7 @@ export class SoldierRig {
       for (let i = 0; i < 2; i++) {
         const sx = i ? 1 : -1;
         if (up) {
-          rung(s,i,true,height,_t).sub(this.hips.position).applyQuaternion(_q)
+          rung(s,i,true,height,_t,this.rungGrip).sub(this.hips.position).applyQuaternion(_q)
             .applyQuaternion(sole.copy(this.spine.quaternion).invert());
         }
         else {
@@ -934,26 +966,24 @@ export class SoldierRig {
         faceDown?-.14+.035*guard:.1-.32*guard);
       Lh.lerp(_t, lie); R.lerp(_t2, lie);
     }
-    g.visible=!seated&&mount<.08&&!s.swimming&&this.liftK<0.45&&!s.draggedBy&&lie<.5;
+    g.visible=!seated&&mount<.08&&!s.swimming&&this.swimK<.09&&this.liftK<0.45&&!s.draggedBy&&lie<.5;
     if(seated && down){
       for(let i=0;i<2;i++) this.hand[i].lerp(_t.set(i?.16:-.16,.04,-.25),mount);
-    } else if (!seated && this.swimK>0.01) {
-      const stroke=this.swimPhase+s.id;
-      if(!grounded){
-        this.hips.rotation.x -= 0.43*this.swimK;
-        this.hips.position.y += (0.09 + Math.sin(stroke * 2) * 0.035)*this.swimK;
-      }
-      this.spine.rotation.z+=Math.sin(stroke)*0.12*this.swimK;
-      for (let i = 0; i < 2; i++) {
-        const a = stroke + i * Math.PI;
-        this.hand[i].lerp(_t.set((i ? 1 : -1) * (0.35-0.1*Math.cos(a)), 0.35 + Math.sin(a) * 0.28, -0.25 - Math.cos(a) * 0.32),this.swimK);
-      }
     } else if (this.liftK>0.01){
       Lh.lerp(_t.set(-0.32,0.55,0.13),this.liftK);
       R.lerp(_t.set(0.37,0.48,0.12),this.liftK);
     }
     const reach=(shape?.arm??UP_ARM)+(shape?.fore??FORE+.02)-.005;
     this.interaction.apply(s,I,this.hips,this.spine,this.gun,this.hand,this.armU,reach,Math.max(rk,sk));
+    // Apply the fading stroke after resolving dry-land contacts. This
+    // allows the hands to finish their return while leaving the water.
+    this.strokeArms.weight=!seated&&!down ? swimWeight : 0;
+    if(swimming&&swimWeight<1){
+      if(warp){this.entryHands[0].copy(Lh);this.entryHands[1].copy(R);}
+      Lh.copy(this.entryHands[0]);R.copy(this.entryHands[1]);
+    }
+    if(this.strokeArms.weight)this.strokeArms.reach(this.hips,this.spine,this.armU,this.hand,
+      reach,swimBeat,swimDrive);
     reaction.reach(this.hand);
     // Only the free paw leaves the grip during a signal. Blend back to
     // the *current* socket, even if the equipment changed mid-gesture.
@@ -969,10 +999,22 @@ export class SoldierRig {
       this.interaction.release[0]=this.greeting;
     }
     this.solveArms(pk,pull,wall,high);
-    if(!this.offDuty||mount>0)for(let i=0;i<this.paws.length;i++){
+    if(!this.offDuty||mount>0||this.strokeArms.weight)for(let i=0;i<this.paws.length;i++){
       const paw=this.paws[i];
       paw.solve(this.armU[i],this.armL[i],g,this.interaction.sockets[i],this.interaction.release[i],dt,warp,lie);
+      const climbing=this.climbK>.01&&this.climbK>=this.reviveK&&!mount&&!down;
+      const press=this.interaction.press[i], grasp=this.interaction.grasp[i];
+      if(climbing||press){
+        // Keep both palms level in actor space as the shoulders turn.
+        const grip=climbing?this.rungGrip[i]:0;
+        _q.multiplyQuaternions(this.hips.quaternion,this.spine.quaternion).invert()
+          .multiply(sole.setFromEuler(_e.set(climbing?.21-.15*grip:-.08,0,(i?1:-1)*Math.PI/2)));
+        paw.place(_q,climbing?this.climbK:press,.06+.52*grip,.105+1.25*grip,
+          .36+.62*grip,(climbing?.39:.76)*(1-grip));
+      }else if(grasp)paw.grasp(grasp);
+      if(this.strokeArms.weight)this.strokeArms.orient(i,this.armU[i],this.armL[i],paw);
       if(!i&&!mount&&this.greeting>.001)paw.gesture(s.gesture,this.greeting);
+      paw.settle(this.strokeArms.weight>0||climbing||press>0||grasp>0,dt,warp);
     }
 
     // ---- head: follows the aim, glances around when calm
@@ -996,7 +1038,7 @@ export class SoldierRig {
     if(grounded)this.head.rotateZ((this.tilt-roll)*.45);
     if(bank)this.head.rotateZ(bank*.235);
     if(faceDown&&lie>0)this.head.rotateY(lie*((s.id&2)?-.98:.98));
-    if(this.swimK>0.01)this.head.rotateX(0.32*this.swimK);
+    if(swimWeight>0)swimHead(this.head,this.hips,this.spine,swimBeat,swimDrive,swimWeight,s.pitch);
     if(this.greeting>0.01)this.head.rotateX(Math.sin(t*6)*0.075*this.greeting);
     this.interaction.reaction.settle(s,I,this.armU,this.armL,this.legU,this.legL,this.head);
     if(lie>.001&&lie<.999&&!grounded&&!s.draggedBy&&!mount&&!I.medium)

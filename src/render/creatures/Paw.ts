@@ -67,6 +67,8 @@ export class Paw {
   readonly fingers:Bone[]=[];
   private readonly resting=new Quaternion();
   private readonly current=new Quaternion();
+  private readonly lastWrist=new Quaternion();
+  private settling=false;
   private readonly arm=new Quaternion();
   private readonly curl=new Float32Array(5);
   private readonly heldPose=new Quaternion();
@@ -104,7 +106,7 @@ export class Paw {
   }
   setDetail(active:boolean){
     this.mesh.visible=active;
-    if(!active)this.initialized=false;
+    if(!active)this.initialized=this.settling=false;
   }
   private flex(p:ArrayLike<number>,extension=p[2],thumb=p[3],spread=0){
     for(let i=0;i<5;i++){
@@ -123,6 +125,7 @@ export class Paw {
    * A released hand follows the actual forearm, including on an IK limit. */
   solve(upper:Mesh,lower:Mesh,item:Mesh,socket:Socket|undefined,release:number,dt:number,force=false,lying=0){
     if(!this.mesh.visible)return;
+    if(!this.settling)this.lastWrist.copy(this.current);
     const arm=this.arm.multiplyQuaternions(upper.quaternion,lower.quaternion);
     direction.set(0,-1,0).applyQuaternion(arm);
     this.resting.setFromUnitVectors(forward,direction);
@@ -140,6 +143,32 @@ export class Paw {
     this.mesh.quaternion.copy(arm).invert().multiply(this.current);
     for(let j=0;j<5;j++)this.curl[j]+=(shape[j]+(forms.rest[j]-shape[j])*release-this.curl[j])*k;
     this.flex(this.curl);
+  }
+  /** Overlay an oriented contact in spine space without moving the
+   * wrist seam or feeding the result back into the underlying pose. */
+  place(frame:Quaternion,weight:number,curl:number,tip:number,thumb:number,spread:number) {
+    if(!this.mesh.visible || !this.initialized || !weight)return;
+    this.mesh.quaternion.slerp(q.copy(this.arm).invert().multiply(frame),weight);
+    gestureForm[0]=this.curl[0]+(curl-this.curl[0])*weight;
+    gestureForm[1]=this.curl[1]+(tip-this.curl[1])*weight;
+    gestureForm[2]=this.curl[2]*(1-weight);
+    gestureForm[3]=this.curl[3]+(thumb-this.curl[3])*weight;
+    this.flex(gestureForm,gestureForm[2],gestureForm[3],spread*weight);
+  }
+  /** Take a moving handle without twisting the forearm to an unrelated axis. */
+  grasp(weight:number){
+    this.place(this.resting,weight,.71,1.22,1.04,.04);
+  }
+  /** Keep a continuous signed wrist path through a contact change. The
+   * closest quaternion arc can switch sides during the release itself.
+   * Work in the chest frame so elbow rotation cannot drag the glove. */
+  settle(contact:boolean,dt:number,reset:boolean) {
+    if(!this.mesh.visible || !this.initialized || (!contact&&!this.settling))return;
+    q.multiplyQuaternions(this.arm,this.mesh.quaternion);
+    if(reset)this.lastWrist.copy(q);
+    else this.lastWrist.rotateTowards(q,dt*17);
+    this.settling=contact || this.lastWrist.angleTo(q)>.0001;
+    this.mesh.quaternion.copy(this.arm).invert().multiply(this.lastWrist);
   }
   gesture(name:string,weight:number,dt?:number){
     if(!this.mesh.visible||!this.initialized){

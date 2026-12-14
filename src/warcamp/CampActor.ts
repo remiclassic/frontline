@@ -249,6 +249,11 @@ export class CampRig extends CharacterRig {
     bench:boolean, ground:(x:number,z:number)=>number, age=t) {
     const f = FIGURE[this.character];
     this.gun.visible = false;
+    if(s.swimming||this.swimK>0){
+      if(this.held)this.held.visible=false;
+      this.hasHands=false;
+      return;
+    }
     const sitting = action === 'sit', carrying=action==='carry';
     const working=action==='study'||action==='tinker';
     if(working)this.reading=action==='study';
@@ -435,8 +440,20 @@ export class CampRig extends CharacterRig {
       // the hips. Gradually point it outward as the arm is raised.
       this.target.set(sign*(.22*span+.24*occupied),offset.z-.24*occupied,-offset.y*(1-occupied)+.13*occupied);
       solveLimb(upper,this.armL[i],hand,f.arm,f.fore,this.target);
-      this.paws[i].solve(upper,this.armL[i],this.gun,undefined,0,dt);
-      this.paws[i].gesture(action,influence,dt);
+      const paw=this.paws[i];
+      paw.solve(upper,this.armL[i],this.gun,undefined,0,dt);
+      paw.gesture(action,influence,dt);
+      const holding=carrying?1:ease(.015,.47,work);
+      if(holding){
+        // The crate needs flat palms, the tilted sheet a thumb pinch,
+        // and the cog a stronger wrap which turns with the teeth.
+        const page=!carrying&&this.reading;
+        gripFrame.setFromEuler(gripTurn.set(page?-.59:0,0,roll));
+        if(carrying)paw.place(gripFrame,1,.095,.12,.48,.54);
+        else if(page)paw.place(gripFrame,holding,.98,.51,1.15,.16);
+        else paw.place(gripFrame,holding,.79,1.31,1.04,.06);
+      }
+      paw.settle(holding>0,dt,!this.hasHands);
       const pad=this.contact[i];
       if(pad) {
         const p=this.foot[i];
@@ -458,6 +475,7 @@ export class CampRig extends CharacterRig {
 
 const seatRotation=new THREE.Quaternion(), flatSole=new THREE.Quaternion();
 const inverseHip=new THREE.Quaternion(),seatPole=new THREE.Vector3();
+const gripFrame=new THREE.Quaternion(),gripTurn=new THREE.Euler(0,0,0,'ZXY');
 
 const dyes=new WeakMap<THREE.BufferGeometry,Map<number,THREE.BufferGeometry>>();
 function tint(source:THREE.BufferGeometry,from:number,to:number) {

@@ -90,6 +90,9 @@ export class InteractionPose {
   readonly layers=new ActionLayers();
   readonly sockets:(Socket|undefined)[]=[undefined,undefined];
   readonly release=[0,0];
+  // Contact strength follows the same envelope as the solved wrist.
+  readonly press=[0,0];
+  readonly grasp=[0,0];
   private readonly supportSocket:Socket={at:[0,0,0],angles:[0,0,0],grip:'barrel'};
   elbow=0;
   private regular?: BufferGeometry;
@@ -142,6 +145,7 @@ export class InteractionPose {
     const {dt,t}=I, [left,right]=hands;
     this.insert.visible=false;
     this.sockets.fill(undefined);this.release.fill(0);this.elbow=0;
+    this.press.fill(0);this.grasp.fill(0);
     this.reaction.apply(s,I,spine);
     const ride=s.vehicle;
     // The host can change LOD or clothing without rebuilding the armature.
@@ -271,6 +275,8 @@ export class InteractionPose {
           target.x+=side*4*lift*(1-lift)*.084;
         }
         hands[i].lerp(local(target,hips,spine),this.work);
+        if(aid)this.press[i]=this.work;
+        else this.grasp[i]=this.work;
       }
       return;
     }
@@ -279,6 +285,7 @@ export class InteractionPose {
       const z=dx*sn+dz*c;
       const k=this.brace*smoothstep(-.85,-.45,z)*(1-smoothstep(.05,.37,z));
       left.lerp(local(target.set(dx*c-dz*sn-.17,point.y-s.pos.y+.053,z),hips,spine),k);
+      this.press[0]=k;
       return;
     }
     // Keep the same shoulder reach and hand targets through an ordinary
@@ -399,6 +406,7 @@ export class InteractionPose {
       target.set(dx*c-dz*sn,this.handle.y-s.pos.y,dx*sn+dz*c);
       const contact=Math.sin(touch*Math.PI);
       left.lerp(local(target,hips,spine),contact);
+      this.grasp[0]=contact;
       this.release[0]=Math.max(this.release[0],contact);
     }
   }

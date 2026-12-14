@@ -20,6 +20,8 @@ export const intensity=(p:Preferences)=>p.reducedMotion?0:clamp(p.motionIntensit
 export class Motion {
   time=0; kick=0; flash=0; inspect=0; release=0; switching=0;
   reach=0; stroke=0; rung=0; magHand=0; toss=0;
+  private swimDriveK=0;
+  get swimDrive(){return ease(this.swimDriveK,0,1);}
   readonly magPoint=new T.Vector3();
   seatPulse=0;
   action:'swim'|'climb'|'vault'|'drag'|'carry'='swim';
@@ -85,7 +87,7 @@ export class Motion {
    * returning to first person cannot replay an old toss, hit or landing. */
   hidden(dt:number){
     this.timers(dt);
-    this.flash=this.reach=this.door=this.inspect=this.magHand=0;
+    this.flash=this.reach=this.swimDriveK=this.door=this.inspect=this.magHand=0;
     this.reloading='';
     this.emptyReload=false;
     this.air=this.rise=this.shoulder=this.impact=this.wall=this.tilt=this.inspectFade=0;
@@ -198,7 +200,11 @@ export class Motion {
     this.tilt=ease(this.inspectFade,0,1)*ease(this.inspectPhase,0,.2)*(1-ease(this.inspectPhase,.77,1));
     this.reach=damp(this.reach,reaching?1:0,reaching?13:18,dt);
     if(this.reach<.001)this.reach=0;
-    if(p.swimming)this.stroke=gait.active?gait.strokePhase+p.id:this.stroke+dt*(1.8+Math.min(1,speed/3)*3.2);
+    if(p.swimming){
+      this.stroke=gait.active?gait.strokePhase+p.id:this.stroke+dt*(1.8+Math.min(1,speed/3)*3.2);
+      const forward=gait.active?Math.max(0,gait.forward):1;
+      this.swimDriveK=damp(this.swimDriveK,ease(speed,.14,1.85)*forward,5,dt);
+    }else if(!this.reach)this.swimDriveK=0;
     if(p.climbing)this.rung=(p.pos.y-(pc.ladder?.y0??0))/.34;
     if(p.vaulting)this.vault=clamp(1-(pc.vaultT??.35)/.65,0,1);
 

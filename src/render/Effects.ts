@@ -8,6 +8,8 @@ import type { Smoker } from '../world/WorldBuilder';
 import type { Match } from '../sim/Match';
 import type { ImpactKind } from '../sim/PropPhysics';
 import type { Soldier } from '../sim/Soldier';
+import { CLASS_CHARACTER } from '../sim/CreatureMovement';
+import { FIGURE } from './creatures/Figure';
 import type { GameRenderer } from './Renderer';
 import { CombatShapes, type CombatShape } from './CombatShapes';
 
@@ -505,9 +507,16 @@ export class Effects {
     }
   }
 
-  stroke(x:number,z:number,yaw:number,hand:number) {
+  stroke(actor:Soldier,hand:number) {
+    const {pos:{x,z},yaw,gait}=actor;
     const side=hand?1:-1, c=Math.cos(yaw), s=Math.sin(yaw);
-    const px=x+side*.32*c-.46*s, pz=z-side*.32*s-.46*c;
+    // Splash events run before rendering, including on simulation ticks
+    // with no draw. Reconstruct the entry point from this swimmer's reach.
+    const f=FIGURE[CLASS_CHARACTER[actor.cls]], span=f.arm+f.fore;
+    const drive=THREE.MathUtils.smoothstep(gait.speed,.14,1.85)*Math.max(0,gait.forward);
+    const lane=side*(f.shoulder+span*(.29-.235*drive));
+    const reach=.61*span+drive*(.44*f.torso+.36*span);
+    const px=x+lane*c-reach*s, pz=z-lane*s-reach*c;
     if(hand===0&&!this.far(px,pz,16))this.accent('ring',px,WATER_Y+.052,pz,.44,0x90dfe5,0,1,0);
     for(let i=0;i<this.n(3);i++)
       this.spawn(px,WATER_Y+.04,pz,side*.47*c+rnd(.32),1.05+i*.27,-side*.47*s+rnd(.32),

@@ -1662,7 +1662,7 @@ export class Game {
           if(!s.ai||s.dist2(p)>=22*22)continue;
           if(s.team===p.team&&s.dist2(p)<18*18)this.groundTrails.track(s,this.terrain,this.col);
           if(s.swimming&&s.gait.stroke>=0){
-            this.effects.stroke(s.pos.x,s.pos.z,s.yaw,s.gait.stroke);
+            this.effects.stroke(s,s.gait.stroke);
             this.audio.stepAt(s.pos.x,s.pos.y,s.pos.z,'water',true);
           }
           if(s.gait.contact>=0)this.audio.stepAt(s.pos.x,s.pos.y,s.pos.z,pc.surface(s,s.pos.y<-.45),s.prone||s.crouch);
@@ -1684,7 +1684,7 @@ export class Game {
       this.groundTrails.track(p,this.terrain,this.col);
       this.actionEffects.track(p,this.settings.data.reducedMotion);
       if(p.swimming&&p.gait.stroke>=0){
-        this.effects.stroke(p.pos.x,p.pos.z,p.yaw,p.gait.stroke);
+        this.effects.stroke(p,p.gait.stroke);
         this.audio.step(false,true);
       }
       if (this.deathT > 0) {

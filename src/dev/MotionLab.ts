@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WEAPONS } from '../config';
 import { arsenalItem } from '../core/Arsenal';
-import { damp } from '../core/math';
+import { damp, smoothstep } from '../core/math';
 import { VehicleView } from '../render/Views';
 import { CharacterRig } from '../render/creatures/CharacterRig';
 import { characterLabel } from '../render/creatures/Species';
@@ -15,6 +15,7 @@ import { campProp } from '../warcamp/Residents';
 import { MotionMonitor } from './MotionMonitor';
 import { MotionStudy, ACTIONS, TRAVEL, CAMP, isSeat, isCamp, campAction, type Cast, type Travel, type Action } from './MotionStudy';
 import { CreatureRide } from './CreatureRide';
+import { SwimSurface } from './SwimSurface';
 import type { Clip } from './ViewmodelPreview';
 
 const $=(id:string)=>document.getElementById(id)!;
@@ -36,7 +37,8 @@ const travel=options('travel',TRAVEL,'sprint stop');
 const action=options('action',[...ACTIONS,...CAMP] as Action[],'none',s=>s==='none'?'Locomotion only':label(s));
 const hz=options('rate',['20','30','60','120'],'60',s=>s+' Hz');
 const rate=options('speed',['0.125','0.25','0.5','1','1.5','2'],'1',s=>s+'×');
-const pace=options('pace',['0.35','0.65','1','1.25','1.5'],'1',s=>s+'×');
+const pace=options('pace',['0','0.35','0.65','1','1.25','1.5'],'1',s=>s==='0'?'0× · Tread water':s+'×');
+const speedSelect=$('pace') as HTMLSelectElement;
 
 const renderer=new T.WebGPURenderer({canvas,antialias:true,forceWebGL:params.has('webgl')});
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.03,80);
@@ -80,6 +82,7 @@ const ledge=new T.Group(),hinge=new T.Group();
 const stairs:T.Mesh[]=[];
 const focus=new T.Vector3(),delta=new T.Vector3();
 let study:MotionStudy,rig:CharacterRig,ride:CreatureRide|undefined;
+let water:SwimSurface|undefined;
 let held:T.Mesh|undefined;
 let running=true,last=0,accumulator=0,followY=0;
 const rigName=(id:Cast)=>id==='rowan'?'Rowan':characterLabel(id).name;
@@ -87,8 +90,17 @@ const rigName=(id:Cast)=>id==='rowan'?'Rowan':characterLabel(id).name;
 function dressSet(){
   const {travel:p,action:a}=study;
   props.clear();hinge.clear();ledge.clear();stairs.length=0;
+  const swimming=p==='swim';
+  speedSelect.options[0].hidden=speedSelect.options[0].disabled=!swimming;
+  if(!swimming && pace()==='0')speedSelect.value='1';
+  if(swimming){
+    water??=new SwimSurface();
+    water.reset();
+    props.add(water);
+  }
   uneven.visible=p==='cobbles';terrainCell=Infinity;
   floor.visible=grid.visible=p!=='stairs'&&p!=='trench'&&!uneven.visible;
+  if(swimming)grid.visible=false;
   floor.rotation.set(0,0,0);grid.rotation.set(0,0,0);
   if(p==='slope'){
     floor.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(-.103,1,.205).normalize());
@@ -184,7 +196,9 @@ function configure(){
   followY=study.soldier.pos.y;
   orbit.target.set(0,1,0);
   camera.position.set(3.38*extent,1+extent*1.15,-3.99*extent);
-  if(check('close'))camera.position.set(isCamp(a)?.91:-1.12,1.35,isCamp(a)?-1.59:-.91);
+  if(study.travel==='swim'){
+    camera.position.set(1,.38,-.36).setLength(swimDistance()).add(orbit.target);
+  }else if(check('close'))camera.position.set(isCamp(a)?.91:-1.12,1.35,isCamp(a)?-1.59:-.91);
   accumulator=0;last=0;monitor.reset();
   tick(1/Number(hz()));draw();
 }
@@ -217,15 +231,24 @@ function tick(dt:number){
   rig.update(s,I);
   if(rig instanceof CampRig)rig.relax(s,I.t,dt,I.move,campAction(a),false,sitting,I.ground);
   const cost=performance.now()-start;
+  if(s.swimming)water?.tick(s,rig,I.t);
   followY=damp(followY,s.pos.y,study.travel==='jump'?4:14,dt);
   frameFocus();
   monitor.update(s,rig,I,cost,'',!running);
   $('clock').textContent=I.t.toFixed(2)+' s';
 }
 
+function swimDistance(){
+  return (check('close')?2.78:4.66)/Math.min(1,camera.aspect);
+}
+
 function frameFocus(){
   const {soldier:s,frame:I,action:a}=study, sitting=a==='sit';
-  if(check('close')){
+  if(s.swimming){
+    // A stable waterline keeps the camera from swinging between wrists.
+    const drive=smoothstep(0,1.9,s.speed);
+    focus.set(s.pos.x,followY+(check('close')?1.11:.82+.16*drive),s.pos.z-(check('close')?.46:.06));
+  }else if(check('close')){
     const {hands,spine,head}=rig.joints;
     focus.lerpVectors(hands[0],hands[1],.5);
     if(isCamp(a))focus.lerp(head.position,.66);
@@ -283,7 +306,7 @@ async function init(){
   new ResizeObserver(size).observe(canvas);
   for(const el of document.querySelectorAll('select'))el.onchange=['speed','rate','pace'].includes(el.id)?syncLocation:configure;
   $('close').onchange=()=>{
-    const scale=check('close')?(isCamp(study.action)?1.87:1.45):5.35;
+    const scale=study.travel==='swim'?swimDistance():check('close')?(isCamp(study.action)?1.87:1.45):5.35;
     camera.position.sub(orbit.target).setLength(scale).add(orbit.target);
     frameFocus();draw();
   };

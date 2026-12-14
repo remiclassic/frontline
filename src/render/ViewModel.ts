@@ -11,6 +11,7 @@ import { MechCockpit } from './MechCockpit';
 import { Motion, intensity, type Preferences } from './viewmodel/Motion';
 import { Controls } from './viewmodel/Controls';
 import { Arm } from './viewmodel/Arm';
+import { SwimHand } from './viewmodel/SwimHand';
 import { buildModel, buildModels, type Model } from './viewmodel/Equipment';
 import { presentation, readTuning, items, OPEN_HAND } from './viewmodel/Poses';
 import { flashStar } from './CombatShapes';
@@ -28,11 +29,13 @@ class PalmTransition {
   private startPitch=0;
   private startOpen=0;
   private startWeight=0;
+  private startSwim=0;
+  readonly swim=new SwimHand();
   pitch=0;
   open=0;
   weight=0;
 
-  reset(){this.task='';this.weight=0;this.elapsed=.13;}
+  reset(){this.task='';this.weight=this.swim.weight=0;this.elapsed=.13;}
 
   update(dt:number,task:string,target:THREE.Vector3,pitch:number,open:number,weight:number){
     if(this.task!==task){
@@ -41,8 +44,10 @@ class PalmTransition {
       this.startPitch=this.pitch;
       this.startOpen=this.open;
       this.startWeight=this.weight;
+      this.startSwim=this.swim.weight;
       this.task=task;
     }
+    this.swim.weight=task==='swim'?1:0;
     if(this.elapsed<.13){
       this.elapsed+=dt;
       const k=THREE.MathUtils.smoothstep(this.elapsed,0,.13);
@@ -51,6 +56,7 @@ class PalmTransition {
       pitch=THREE.MathUtils.lerp(this.startPitch,pitch,k);
       open=THREE.MathUtils.lerp(this.startOpen,open,k);
       weight=THREE.MathUtils.lerp(this.startWeight,weight,k);
+      this.swim.weight=THREE.MathUtils.lerp(this.startSwim,this.swim.weight,k);
     }
     this.pitch=pitch;
     this.open=open;
@@ -331,14 +337,11 @@ export class ViewModel {
           target.set(side*(carry?.274:.19),carry?-.155:-.22,carry?-.394:-.57);
           open*=.25;
         }else{
-          const phase=motion.stroke+i*Math.PI;
-          const lift=Math.sin(phase)*amount,push=Math.cos(phase)*amount;
-          pitch=.08+.31*lift;
-          target.set(side*(.216-.064*push),-.141+lift*.084,-.604-.118*push);
+          pitch=palm.swim.pose(target,side,motion.stroke+i*Math.PI,motion.swimDrive,amount);
         }
       }
       palm.update(dt,task,this.destination,pitch,open,weight);
-      arm.solve(this.mount,socket,offset,palm.open,palm.weight,this.destination,palm.pitch,motion.support);
+      arm.solve(this.mount,socket,offset,palm.open,palm.weight,this.destination,palm.pitch,motion.support,palm.swim);
     }
   }
 

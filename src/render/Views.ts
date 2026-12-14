@@ -1022,7 +1022,9 @@ export class EntityViews {
       const packed=15.5+(s.id%7)*.42;
       const range=(m.scale.rigRange-(priority?0:this.density)*Math.max(0,m.scale.rigRange-packed))*this.lodScale
         +(v.rig?.root.visible?1.1:0);
-      const near = d2 < range*range || !!s.vehicle && d2 < 22*22 || d2<12*12;
+      // The distant standing mesh has no separate arms or swim pose.
+      // Keep a visible swimmer on the articulated, reduced-detail rig.
+      const near = d2 < range*range || !!s.vehicle && d2 < 22*22 || d2<12*12 || (s.swimming&&!far);
       if (v.rig) v.rig.root.visible = near;
       v.body.visible = !near;
       const knocked = s.state === 'alive' && s.knockdownT > 0;

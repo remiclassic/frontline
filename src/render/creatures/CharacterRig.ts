@@ -23,6 +23,7 @@ import { CLASSES, TEAMS } from '../../config';
 import type { FactionId } from '../../sim/Factions';
 
 const tailOrientation=new THREE.Quaternion(),tailAngles=new THREE.Euler(0,0,0,'YXZ');
+const swimFrame=new THREE.Quaternion(),swimAngles=new THREE.Euler(0,0,0,'YZX');
 
 /** A named character can share a skeleton without sharing its species' sculpt.
  * The detailed face has a separate animated expression. The simpler one is baked. */
@@ -280,7 +281,7 @@ export class CharacterRig extends SoldierRig {
       // move faster. The parent rig restores the base orientation every frame.
       if(owl)this.tail[0].scale.x=1+.12*mv+.045*Math.cos(4*t+this.seed)+load*.062+.48*this.glide;
       const phase = t * shape.breath * 0.72 + this.seed * 2.17;
-      const restWeight = down || firing || hurt || s.reloadT > 0 || s.vehicle ? 0 : (1 - mv) * (1 - flat) * (1-this.reviveK)*(1-this.air)*(1-dodge)*(1-focused);
+      const restWeight = down || firing || hurt || s.reloadT > 0 || s.vehicle ? 0 : (1 - mv) * (1 - flat) * (1-this.reviveK)*(1-this.air)*(1-dodge)*(1-focused)*(1-this.swimK);
       const greeting=clamp(Math.max(this.friendly,s.gestureUntil>t&&(s.gesture==='wave'||s.gesture==='cheer')?1:0),0,1);
       const friendly=this.friendliness=damp(this.friendliness,greeting,16,dt);
       const idle=this.variation;
@@ -344,7 +345,7 @@ export class CharacterRig extends SoldierRig {
       if (riding) this.head.rotation.y = THREE.MathUtils.clamp(this.head.rotation.y,-0.21,0.21);
       // The neck counter-rotates the entire prone torso. A standing-only
       // limit here would leave the face pointing into the ground.
-      this.head.rotation.x = Math.min(this.head.rotation.x, 0.45 - this.saddleK*0.26+.31*duck+I.prone*2.3);
+      this.head.rotation.x = Math.min(this.head.rotation.x, 0.45 - this.saddleK*0.26+.31*duck+Math.max(I.prone,this.swimK)*2.3);
     }
     if(this.character==='stag'||this.character==='otter'||this.character==='beaver'){
       if(this.character!=='stag')this.head.position.z=this.upperBody.hinge.z;
@@ -438,6 +439,22 @@ export class CharacterRig extends SoldierRig {
         joint.set(joint.x*(1-flat),joint.y*(1-flat),0);
       }
     }
+    const afloat=this.swimK*(1-flat)*(1-this.saddleK);
+    const glide=smoothstep(.23,1.29,-this.hips.rotation.x);
+    const stroke=s.gait.strokePhase+this.seed;
+    if(afloat>.001&&this.tail.length>1){
+      // Keep the authored brush in the wake as the hips pitch and roll.
+      // Turn the squirrel's curl onto its side and ease the two paddle
+      // sections in opposite directions to follow the water surface.
+      const curl=this.character==='squirrel', paddle=this.character==='beaver';
+      const trim=curl?.98:paddle?-.75:this.character==='otter'?-.83:-.82;
+      const pitch=trim+.38*(1-glide)+.043*Math.sin(2*stroke-.68);
+      const yaw=(this.character==='fox'?.26:curl?-.17:0)+rudder*.57;
+      tailOrientation.setFromEuler(swimAngles.set(pitch,yaw,curl?1.19:0));
+      swimFrame.copy(this.hips.quaternion).invert().multiply(tailOrientation);
+      brushRoot.quaternion.slerp(swimFrame,afloat);
+      this.tail[1].rotation.x+=afloat*(paddle?.72:this.character==='otter'?.31:0);
+    }
 
     // The shoulder follows the body while the train keeps moving through a stop or turn.
     const lean = this.spine.rotation.x + this.hips.rotation.x;
@@ -469,6 +486,13 @@ export class CharacterRig extends SoldierRig {
     train.rotation.set(.6 - trail*.2 + Math.sin(phase-.8)*flutter*.054*unlocked, swing*.22, swing*.21+brush);
     top.rotation.x+=((faceUp?.071:-.21)-top.rotation.x)*flat;
     train.rotation.x+=((faceUp?.09:.35)-train.rotation.x)*flat;
+    if(afloat>.001){
+      // Under tow the cloth trails along the back. Let the hem respond
+      // just after the shoulders rather than hanging straight below them.
+      top.rotation.x+=afloat*(-.68+.25*glide+.027*Math.sin(stroke*2)-top.rotation.x);
+      train.rotation.x+=afloat*(.42-.195*glide+.049*Math.sin(stroke*2-.82)-train.rotation.x);
+      train.rotation.z-=afloat*.075*Math.sin(stroke-.56);
+    }
     this.bendCape();
   }
 
