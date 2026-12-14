@@ -32,7 +32,7 @@ try{
     localStorage.setItem('frontline.warcamp.arrival.v1','1');
     localStorage.setItem('frontline.settings.v1',JSON.stringify({quality:'medium',dynRes:false}));
   });
-  await page.goto(server.resolvedUrls.local[0]+'play.html?notouch'+(gl?'&webgl':''),{timeout:90000});
+  await page.goto(server.resolvedUrls.local[0]+'play.html?camp&notouch'+(gl?'&webgl':''),{timeout:90000});
   await page.waitForFunction(()=>window.__game?.camp&&__game.state==='menu'&&__game.bootMs>0,null,{timeout:90000});
   console.log(await page.evaluate(()=>__game.gr.backend));
   await click('table:2');

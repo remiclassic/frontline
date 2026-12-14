@@ -40,7 +40,7 @@ try{
     await click('#wc-craft');
   };
   try{
-    await page.goto(server.resolvedUrls.local[0]+'play.html?nowarm'+(touch?'&touch&webgl':'&notouch'));
+    await page.goto(server.resolvedUrls.local[0]+'play.html?camp&nowarm'+(touch?'&touch&webgl':'&notouch'));
     await ready();
     await page.keyboard.press('p');
     await click('#wc-panel [data-camp=close]');

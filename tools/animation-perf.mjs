@@ -40,7 +40,7 @@ try{
    if(process.env.ANIM_SCENE&&!process.env.ANIM_SCENE.includes(name))continue;
    if(process.env.ANIM_SIZE&&size!==Number(process.env.ANIM_SIZE))continue;
    const camp=name==='warcamp', mark=errors.length;
-   const url=camp?'play.html?debug&':'review.html?scene=play&third&size='+size+'&quality=medium&clean&'+params+'&';
+   const url=camp?'play.html?camp&debug&':'review.html?scene=play&third&size='+size+'&quality=medium&clean&'+params+'&';
    try{
      await page.goto(new URL(url+(warm?'':'nowarm&')+'gpu'+(api==='webgl'?'&webgl':''),base).href,{timeout:90000});
      await page.waitForFunction(camp=>!!(camp?window.__game?.camp:window.review?.game?.match),camp,{timeout:55000});

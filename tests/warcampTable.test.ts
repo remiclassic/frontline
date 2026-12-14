@@ -7,12 +7,22 @@ import { campRail, campSection, warTable } from '../src/warcamp/WarTable';
 import { hud } from '../src/warcamp/Guide';
 import { emoteWheel } from '../src/warcamp/EmoteWheel';
 import { SOCIAL_EMOTES } from '../src/warcamp/Emotes';
+import { marchBrief, marchRole } from '../src/warcamp/MarchBrief';
 
 const battle = fieldBattle('twinfang');
 const pages = [0,1,2].map(i => warTable(battle,i,false));
 const cards = (html:string) => [...html.matchAll(/class="wt-card" data-camp="([^"]+)"/g)].map(m => m[1]);
 
 describe('Grand War Table', () => {
+  it('offers one featured assault with three starting roles and a way back to the full table',()=>{
+    expect(marchRole('engineer')).toBe('leader');
+    const html=marchBrief(marchRole('medic'));
+    expect(html.match(/data-camp="march-role:/g)).toHaveLength(3);
+    expect(html).toContain('data-camp="march-role:medic" aria-pressed="true"');
+    expect(html.match(/data-camp="march-play"/g)).toHaveLength(1);
+    expect(html).toContain('data-camp="all-modes"');
+    expect(html).toContain('data-camp="close"');
+  });
   it('offers the current main and emotes on arrival, on foot and on touch screens',()=>{
     const table=warTable(battle,0,false,0,undefined,'engineer');
     expect(table).toContain('Rivet');
@@ -37,7 +47,8 @@ describe('Grand War Table', () => {
       const page = warTable(match,0,false);
       for(const label of [station.name,station.host,station.line])expect(page).toContain(label);
       expect(page).toContain(`${MAPS[match.map].name} · ${MODES[match.mode].name} · ${match.teamSize} v ${match.teamSize}`);
-      expect(page.match(/data-camp="play"/g)).toHaveLength(2);
+      expect(page.match(/data-camp="play"/g)).toHaveLength(1);
+      expect(page).toContain('data-camp="march-menu"');
     }
   });
 

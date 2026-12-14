@@ -1,0 +1,49 @@
+#sectorChoice {
+  width:min(770px,94vw); max-height:94dvh; padding:clamp(14px,3vw,32px);
+  margin:auto; text-align:center; overflow:auto; box-sizing:border-box;
+  border:1px solid #b69a62; border-radius:12px; color:#fff2d8;
+  background:radial-gradient(ellipse at top,#273a42,#101920 78%);
+  box-shadow:inset 0 0 0 4px #121a1e,inset 0 0 0 5px #f7d48035,0 22px 80px #0009;
+  font:15px/1.4 'Segoe UI',sans-serif;
+}
+#sectorChoice::backdrop {background:#030b10af}
+#sectorChoice header, #sectorChoice small {
+  font:bold 12px/1.4 'Segoe UI',sans-serif; color:#f5cd89; letter-spacing:.1em; text-transform:uppercase;
+}
+#sectorChoice h2 {margin:6px 0;font:normal clamp(25px,4vw,36px)/1.1 Georgia,serif}
+#sectorChoice p {margin:0;color:#d2d9d5}
+#sectorChoice div {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}
+#sectorChoice button {
+  position:relative; display:flex; flex-direction:column; align-items:center; gap:10px;
+  border:1px solid #d3c09b66; border-radius:7px; padding:20px 12px;
+  color:inherit; font:inherit; cursor:pointer; text-transform:none; letter-spacing:normal;
+  background:linear-gradient(#38455070,#132028);
+}
+#sectorChoice button:is(:hover,:focus) {
+  outline:2px solid #ffd990; outline-offset:2px; background:linear-gradient(#4f4633,#2a2821);
+}
+#sectorChoice svg {
+  width:42px; height:42px; stroke:#ffc67c; fill:none; stroke-width:1.7;
+  stroke-linejoin:round;stroke-linecap:round;
+}
+#sectorChoice button:nth-child(2) svg {stroke:#a7d8ff}
+#sectorChoice button:nth-child(3) svg {stroke:#a5ebc8}
+#sectorChoice kbd {
+  position:absolute; top:8px; right:8px; border:1px solid #d3c09b66;
+  padding:0 5px; border-radius:4px; font:13px/1.5 'Segoe UI',sans-serif;
+}
+#sectorChoice footer {color:#f5cd89}
+#sectorChoice .later {margin:10px auto 0; font-size:13px; padding:7px 14px; border:0; background:none}
+@media(max-width:660px) {
+  #sectorChoice div {grid-template-columns:1fr;gap:8px;margin:14px 0}
+  #sectorChoice button {display:grid;grid-template-columns:36px 1fr;text-align:left;gap:3px 10px;padding:12px}
+  #sectorChoice svg {grid-row:span 2;width:32px;height:32px}
+  #sectorChoice .later {display:block}
+}
+@media(max-height:500px) {
+  #sectorChoice {font-size:13px;padding:10px}
+  #sectorChoice div {margin:10px 0;gap:8px}
+  #sectorChoice button {padding:8px;gap:4px}
+  #sectorChoice svg {width:25px;height:25px}
+  #sectorChoice .later {margin-top:0}
+}

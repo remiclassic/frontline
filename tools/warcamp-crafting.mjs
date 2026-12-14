@@ -35,7 +35,7 @@ try{
     localStorage.setItem('frontline.warcamp.arrival.v1','1');
   },touch);
   const ready=()=>page.waitForFunction(()=>window.__game?.camp&&__game.bootMs>0,null,{timeout:90000});
-  await page.goto(server.resolvedUrls.local[0]+'play.html?gpu'+(opts.includes('--webgl')?'&webgl':'')+(touch?'&touch':'&notouch'));
+  await page.goto(server.resolvedUrls.local[0]+'play.html?camp&gpu'+(opts.includes('--webgl')?'&webgl':'')+(touch?'&touch':'&notouch'));
   await ready();
   await page.evaluate(()=>{__game.camp.close();__game.camp.walker.skip();__game.camp.arriving=false});
   await press('works:craft');

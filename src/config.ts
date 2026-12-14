@@ -186,6 +186,8 @@ export type Weather = 'clear' | 'overcast' | 'fog' | 'rain';
 export type TimeOfDay = 'morning' | 'afternoon' | 'sunset' | 'night';
 
 export interface BattleConfig {
+  /** Guided 15-minute assault on Titan’s Reach. */
+  flagship?: boolean;
   /** id of a built-in map, or 'custom:<name>' for an editor map */
   map: string;
   mode: GameMode;

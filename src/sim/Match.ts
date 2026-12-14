@@ -6,6 +6,7 @@ import { BeastEncounter, huntRules } from './BeastEncounter';
 import { ZombieSurvival, zombieRules, type NightDifficulty } from './ZombieSurvival';
 import { Frontier } from './Frontier';
 import { FieldShop } from './FieldShop';
+import { SectorRewards } from './SectorRewards';
 import { activeSignature, inRallyRange, type SignatureUse } from './Signatures';
 import { absorbBramble, updatePowers, type PowerId, type PowerUse } from './Powers';
 import { Skydrop } from './Skydrop';
@@ -89,6 +90,7 @@ const _p = { x: 0, z: 0 };
 /** Authoritative match simulation: rules, combat resolution, entities. Emits events; never touches the scene. */
 export class Match {
   readonly shop: FieldShop;
+  readonly rewards?: SectorRewards;
   signature?: SignatureUse;
   readonly powers: Partial<Record<PowerId, PowerUse>> = {};
   signatureGear: Partial<Record<ClassId, BeastId>> = {};
@@ -347,6 +349,7 @@ export class Match {
     }
     if (opts.training) { this.duration = Infinity; }
     else this.mode.setup?.(this);
+    if (this.colossus?.assault) this.rewards = new SectorRewards(this);
     if (sc) {
       this.scenario = new ScenarioRunner(this, sc);
       for (const s of this.soldiers) if (this.scenario.held(s)) s.respawnT = Infinity;
@@ -460,6 +463,7 @@ export class Match {
           x=target.id==='C'?-260:target.id==='E'?166:target.x-88;
           z=target.z;
         }
+        if (!team && this.colossus.assault?.post) ({x,z}=this.colossus.assault.post);
         [x,z]=this.nav.nearestFree(x,z);
         Object.assign(out[0],{name:defending?'Reserve line':'Escort camp',note:'Reinforce sector '+target.id,x,z});
       } else out[0].note='Rally beneath the Colossus';
@@ -1067,7 +1071,8 @@ export class Match {
       if (s.stamina <= 0) s.winded = true;
     } else if (t - s.staminaT > STAMINA.delay) {
       const rest = (s.vehicle ? 1.5 : s.speed < 0.5 ? (s.prone || s.crouch ? 1.5 : 1.25) : 1) * (s.bleed ? 0.5 : 1);
-      const recovery=s.isPlayer&&this.hunt&&this.provisions?.meal==='energy' ? 1.5 : 1;
+      const recovery = s === this.player && this.rewards && s.team === 0 ? 1 + this.rewards.recovery / 100
+        : s.isPlayer && this.hunt && this.provisions?.meal === 'energy' ? 1.5 : 1;
       s.stamina = Math.min(1, s.stamina + dt * rest * this.pace.recovery * recovery / STAMINA.recover);
       if (s.winded && s.stamina >= STAMINA.again) s.winded = false;
     }
@@ -1368,6 +1373,7 @@ export class Match {
       if(t===this.player&&meal==='elixir'||t!==this.player&&meal==='feast')amount*=.8;
     }
     if(this.colossus) amount*=this.colossus.protect(t);
+    if (this.rewards && t === this.player && t.team === 0) amount *= 1 - this.rewards.protection / 100;
     if(activeSignature(this,t)==='rifleman') amount*=.85;
     if (t===this.player && this.powers.bramble) {
       amount=absorbBramble(this,amount);
@@ -2857,6 +2863,7 @@ export class Match {
     if (this.over || dt <= 0 || this.shopping) return;
     if (this.drop?.active) { this.drop.update(dt); return; }
     this.shop.tick(dt);
+    this.rewards?.tick(dt);
     updatePowers(this,dt);
     this.time += dt;
     this.player.knockdownT = Math.max(0, this.player.knockdownT - dt);

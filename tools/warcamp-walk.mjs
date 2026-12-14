@@ -49,7 +49,7 @@ try{
     let seed=771;
     Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   });
-  await page.goto(server.resolvedUrls.local[0]+'play.html?debug&webgl&nowarm');
+  await page.goto(server.resolvedUrls.local[0]+'play.html?camp&debug&webgl&nowarm');
   await page.waitForFunction(()=>!!window.__game?.bootMs,null,{timeout:75000});
   const rows=[];
   for(const patrol of [true,false]){

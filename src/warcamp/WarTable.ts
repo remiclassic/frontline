@@ -103,7 +103,7 @@ function pager(page: number) {
   </div>`;
 }
 
-/** A page turn changes only the eight smaller cards. Both Play buttons use the same live recommendation. */
+/** Quick Play keeps its rotation. The main action returns to the featured battle. */
 export function warTable(battle: BattleConfig, page: number, back: boolean, laurels=0, storyLabel='Start · 0/16 chapters', cls:ClassId='leader') {
   const station = site('command');
   const detail = `${MAPS[battle.map].name} · ${MODES[battle.mode].name} · ${battle.teamSize} v ${battle.teamSize}`;
@@ -143,7 +143,7 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
     <button data-camp="barracks">${classPortrait(cls)}<span><b>${characterLabel(CLASS_CHARACTER[cls]).name}</b><small>Change main</small></span>${icon('right')}</button>
     ${emoteButton()}
   </div>
-  <button class="wt-play" data-camp="play" aria-label="Play · ${detail}" title="Quick Play · ${detail}">
+  <button class="wt-play" data-camp="march-menu" aria-label="Play Titan’s Reach" title="Titan’s Reach · Breakthrough">
     ${icon('laurel')}${icon('play')}<span>Play</span>${icon('right')}${icon('laurel')}
   </button>`;
 }

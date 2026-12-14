@@ -1,0 +1,51 @@
+#warcamp #wc-shade:has([data-page=march]) {
+  padding:0;
+  background:#111924 url(/fields/titans-reach.jpg) center/cover no-repeat;
+}
+#warcamp #wc-panel[data-page=march] {
+  width:100%;height:100%;border:0;border-radius:0;box-shadow:none;
+  display:flex;align-items:safe center;
+  padding:clamp(20px,6vw,120px);
+  background:linear-gradient(90deg,#080f17fa,#0b1624e6 29%,#101a2799 52%,transparent 85%),
+             linear-gradient(0deg,#080f1799,transparent 60%);
+  scroll-padding:1em;
+}
+#warcamp .march-brief {
+  width:min(100%,39em);color:#fff5dc;text-shadow:0 2px 6px #050b12;
+  .march-kicker {display:flex;align-items:center;gap:.85em;text-transform:uppercase;color:#f6cf88;
+    font-size:.83em;letter-spacing:.16em;font-weight:bold}
+  .march-kicker svg {width:2.5em;height:2.5em}
+  #wc-title {font:700 min(11vw,4.6em)/1 var(--royal-heading);margin:.22em 0}
+  p {font-size:1.18em;max-width:29em;line-height:1.5;color:#f3ebdc}
+  .march-roles {display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin:2.2em 0 .85em}
+  .march-roles button {padding:1em .5em;gap:.5em;background:#101b28db;border-color:#a9b3bd70}
+  .march-roles button[aria-pressed=true] {background:#42341feb;border-color:#ffcf77;box-shadow:inset 0 -3px #efba60}
+  .ci {width:2.8em;height:2.8em;flex:none}
+  small {font-size:.8em}
+  button.march-play {width:100%;justify-content:center;background:linear-gradient(#ffe3a0,#e6ab4d);
+    border:1px solid #ffda85;color:#211809;text-shadow:none;font-weight:800;font-size:1.28em;padding:.88em 1.25em}
+  .march-play svg {color:inherit;width:1.15em;height:1.15em}
+  .march-play span {margin-left:auto;font-size:.73em}
+  .march-links {display:flex;justify-content:space-between;gap:.4em;margin-top:.72em}
+  .march-links button {background:#0a1421aa;border-color:transparent;box-shadow:none;justify-content:center;flex:1;padding:.8em .2em}
+  button:enabled:is(:focus-visible,:hover) {border-color:#ffe5a1;filter:brightness(1.2)}
+}
+@media(max-width:640px),(max-height:520px) {
+  #warcamp #wc-panel[data-page=march] {padding:16px;background:#08111ccc}
+  #warcamp .march-brief {
+    margin:auto;font-size:13px;
+    .march-roles {margin:1em 0}
+    .march-roles button {flex-direction:column;text-align:center;padding:.6em .16em}
+    .march-links button {font-size:.9em}
+    .march-kicker {letter-spacing:.08em}
+  }
+}
+@media(max-height:460px) {
+  #warcamp .march-brief {
+    .march-kicker,.ci {display:none}
+    #wc-title {font-size:32px}
+    p {font-size:1em;margin:.5em 0;max-width:none}
+    .march-roles {margin:.6em 0}
+    .march-play {padding:.6em}
+  }
+}

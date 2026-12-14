@@ -1,0 +1,34 @@
+import { CLASSES } from '../config';
+import { classPortrait } from '../ui/Portraits';
+import { warIcon } from '../ui/WarTableIcons';
+import './marchBrief.css';
+
+const roles = [
+  ['leader', 'Steady your squad'],
+  ['rifleman', 'Lead the push'],
+  ['medic', 'Revive allies'],
+] as const;
+type MarchRole = typeof roles[number][0];
+
+export function marchRole(cls:string): MarchRole {
+  return roles.find(([id])=>id===cls)?.[0] ?? 'leader';
+}
+
+export function marchBrief(selected:MarchRole) {
+  return `<div class="march-brief">
+    <div class="march-kicker">${warIcon('iron')} Woodland Realms &nbsp; / &nbsp; Breakthrough</div>
+    <h2 id="wc-title">Titan’s Reach</h2>
+    <p>Lead your squad alongside the Iron Colossus. Capture seven sectors and hold the sanctuary before time runs out.</p>
+    <div class="march-roles" role="group" aria-label="Choose your starting role">
+      ${roles.map(([id,hint])=>`<button data-camp="march-role:${id}" aria-pressed="${selected===id}">
+        ${classPortrait(id)}<span>${CLASSES[id].name}<small>${hint}</small></span>
+      </button>`).join('')}
+    </div>
+    <button class="march-play" data-camp="march-play">${warIcon('play')} Play Titan’s Reach <span>15 min</span></button>
+    <div class="march-links">
+      <button data-camp="all-modes">Other modes</button>
+      <button data-camp="close">Explore camp</button>
+      <button data-camp="modal:settings">Settings</button>
+    </div>
+  </div>`;
+}

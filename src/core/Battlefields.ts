@@ -90,6 +90,15 @@ export function fieldBattle(map: string, want?: GameMode, low = false): BattleCo
   };
 }
 
+/** A self-contained assault. Keep custom Breakthrough's 30-minute rules intact. */
+export function flagshipBattle(low = false): BattleConfig {
+  return {
+    ...fieldBattle('titans-reach', 'breakthrough', low),
+    flagship: true, minutes: 15, squadSize: 3, teamSize: low ? 12 : 18,
+    pace: 'arcade', weather: 'clear', time: 'afternoon', wildlife: false, switching: 'off',
+  };
+}
+
 /** The picker changes the field rules but leaves the player's factions, difficulty and controls alone. */
 export function suggestedSettings(map: string, mode: GameMode, low: boolean) {
   const b = fieldBattle(map, mode, low);

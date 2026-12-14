@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {chromium}=require(require.resolve('playwright-core',{paths:[process.cwd(),process.cwd()+'/node_modules/.phase8-tools']}));
 const target=new URL(process.argv[2] || 'http://localhost:5173/play.html');
+target.searchParams.set('camp','');
 const out='node_modules/.portrait-check/';
 mkdirSync(out,{recursive:true});
 const faces={leader:'fox',rifleman:'badger',medic:'rabbit',engineer:'otter',support:'stag',marksman:'owl',scout:'squirrel',crewman:'beaver'};

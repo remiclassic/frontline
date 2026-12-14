@@ -4,6 +4,7 @@ import { rand } from '../core/math';
 import type { Match, Objective } from './Match';
 import type { Soldier } from './Soldier';
 import type { Vehicle } from './Vehicle';
+import { SanctuaryAssault } from './SanctuaryAssault';
 
 export interface Verdict { winner: number; reason: string; }
 export interface ModeRules {
@@ -58,6 +59,7 @@ export function front(m: Match, team: number): number {
 
 /** Defenders assemble at the trenches while the west company starts the core. */
 export function ironTarget(m: Match, team: number) {
+  if (m.colossus?.assault?.holding) return m.chain[m.chain.length - 1];
   const defending = team === 1 && m.battle.mode === 'breakthrough';
   const idx = front(m, defending ? 0 : team);
   return defending && idx === 0 ? 1 : idx;
@@ -70,9 +72,12 @@ function ironRules(duel:boolean):ModeRules {
       m.chain=m.objectives.map(o=>o.idx);
       const initial=m.tickets[0];
       if(!duel) m.unlimited[1]=true;
+      if (!duel && m.battle.flagship && !m.opts.scenario && m.player.team === 0 && m.colossus)
+        m.colossus.assault = new SanctuaryAssault(m);
       // Relay the new sector now, even if the commander is between planning ticks.
-      m.ev.on('capture',({team}:{team:number})=>{
+      m.ev.on('capture',({team,obj}:{team:number;obj:Objective})=>{
         if(team<0)return;
+        if (team === 0) m.colossus?.assault?.capture(obj);
         if(!duel && team===0 && !m.opts.scenario)
           m.tickets[0]=Math.min(initial,m.tickets[0]+m.battle.teamSize);
         for(const cmd of m.commanders){
@@ -86,12 +91,23 @@ function ironRules(duel:boolean):ModeRules {
       });
     },
     canCapture(m,o,t) {
+      if (o.idx === 0 && m.colossus?.assault && !m.colossus.assault.inside(o)) return false;
       if(!duel && t===1) return o.idx!==0 && o.idx===front(m,0);
       return o.idx===front(m,t) && !!m.colossus?.ready(t,o.idx);
     },
-    tick(m,dt) { if(duel) majorityDrain(m,dt,0.55); },
+    tick(m,dt) {
+      if(duel) majorityDrain(m,dt,0.55);
+      m.colossus?.assault?.tick(m.objectives[ironTarget(m,0)], dt);
+    },
     spawnCost:(_,team)=>duel||team===0?1:0,
     verdict(m){
+      const assault = m.colossus?.assault;
+      if (assault) {
+        if (assault.complete) return {winner:0,reason:'Counterattack repelled · Titan Sanctuary secured'};
+        if (m.time >= m.duration || m.tickets[0] <= 0)
+          return {winner:1, reason:m.tickets[0] <= 0 ? 'No reserves left' : 'Time expired · The sanctuary held'};
+        return null;
+      }
       if(front(m,0)<0)return {winner:0,reason:'Titan Sanctuary secured'};
       if(!duel)return m.time>=m.duration || m.tickets[0]<=0 ? {winner:1,reason:'The line held'} : null;
       if(front(m,1)<0)return {winner:1,reason:'Forward Encampment secured'};
@@ -102,6 +118,7 @@ function ironRules(duel:boolean):ModeRules {
     status(m,t){
       const o=m.objectives[ironTarget(m,t)];
       if(!o)return 'All sectors secured';
+      if (m.colossus?.assault) return m.colossus.assault.status(o);
       const order=!duel&&t===1?'Defend':m.mode.canCapture(m,o,t)?'Secure':'Escort';
       return order+' '+o.def.id+' · '+o.def.name;
     },

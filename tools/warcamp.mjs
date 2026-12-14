@@ -33,7 +33,7 @@ async function profileMatrix() {
       await page.addInitScript(quality=>{
         localStorage.setItem('frontline.settings.v1',JSON.stringify({quality,dynRes:false}));
       },quality);
-      const url=server.resolvedUrls.local[0]+'play.html?gpu'+(gl?'&webgl':'')+(mobile?'&touch':'&notouch');
+      const url=server.resolvedUrls.local[0]+'play.html?camp&gpu'+(gl?'&webgl':'')+(mobile?'&touch':'&notouch');
       await page.goto(url,{timeout:90000});
       await page.waitForFunction(()=>window.__game?.camp&&__game.state==='menu'&&__game.bootMs>0,null,{timeout:90000});
       const metrics=await page.evaluate(async()=>{
@@ -131,7 +131,7 @@ try{
   page.setDefaultTimeout(90000);
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   page.on('console',m=>{if(m.type()==='error'||/validationerror|shader_error|context_lost|post-processing failed/i.test(m.text())){errors.push(m.text().slice(0,500));console.log(errors.at(-1))}});
-  const url=server.resolvedUrls.local[0]+'play.html?'+(gl?'webgl':'');
+  const url=server.resolvedUrls.local[0]+'play.html?camp&'+(gl?'webgl':'');
   const snap=async name=>{await page.waitForTimeout(300);await page.screenshot({path:out+name+'.jpg',quality:90})};
   const click=async id=>page.locator('button[data-camp="'+id+'"]:visible').first().click({timeout:12000});
   const key=k=>page.keyboard.press(k);

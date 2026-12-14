@@ -11,7 +11,11 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 
 ## The Golden Crown Warcamp
 
-Run `npm run dev` and open [play.html](play.html). The **Grand War Table** opens after arrival. Choose a mode directly or use **Play** to start the featured Quick Play match. The arrows below the modes open more activities and camp services.
+Run `npm run dev` and open [play.html](play.html). **Play Titan’s Reach** starts a 15-minute Breakthrough assault as Squad Leader, Rifleman or Medic. Enter the ring at A to wake the Colossus. Follow the squad across the pass, then hold the sanctuary at G for 25 seconds. Leaving the ring pauses your hold.
+
+Each capture from A through F offers an upgrade for the rest of the match. Vanguard reduces damage, Commander recruits and heals nearby allies, and Scout speeds stamina and ability recovery. Volunteers also join at B and D. Hold Q for squad orders or use the map. **Play Again** starts a fresh run.
+
+Choose **Other modes** or open [the Grand War Table](play.html?camp) for rotating Quick Play, custom battles and camp services. **Play** at the table returns to the Titan’s Reach briefing.
 
 Open the **Field Journal** with **F1** or choose **Journal** at the War Table, in camp or during deployment. It’s also available from the classic menu and pause screen. Search all chapters, bookmark a topic with the ribbon, or launch a guided drill from a tutorial before a match. During a battle, **F1** pauses play and opens advice for your mode and class. **Reduced motion** keeps video demonstrations paused until you choose to play them.
 

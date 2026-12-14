@@ -1373,6 +1373,7 @@ export class UI {
     }
     el.innerHTML = `<h1>${warIcon('laurel')}${draw ? 'Draw' : win ? 'Victory' : 'Defeat'}${warIcon('laurel')}</h1><div class="sub">${reason.toUpperCase()} · ${TEAMS[pt].short} ${Math.ceil(m.tickets[pt])} — ${Math.ceil(m.tickets[1 - pt])} ${TEAMS[1 - pt].short} · ${fmtTime(m.time)}</div>
       <div class="statgrid c8">${st(Math.round(p.score), 'Score')}${st(p.kills, 'Kills')}${st(p.deaths, 'Deaths')}${st(kd, 'K / D')}${st(p.revives, 'Revives')}${st(p.captures, 'Captures')}${st(Math.round(p.leadership), 'Leadership')}${st(Math.round(p.logistics), 'Supplies')}</div>${xpHtml}
+      ${m.rewards ? `<div class="xp">Squad of ${m.squad.length} · Vanguard ${m.rewards.ranks.Vanguard} · Commander ${m.rewards.ranks.Commander} · Scout ${m.rewards.ranks.Scout}</div>` : ''}
       ${campfire(m)?'<div class="xp">'+esc(campfire(m))+'</div>':''}
       <div class="replayActions">
         ${this.game.film?.length?'<button class="btn" data-act="cinema">WATCH 3D REPLAY</button>':''}
@@ -1763,7 +1764,11 @@ export class UI {
       const label = o.contested ? 'CONTESTED' : o.owner === pt && mine >= 0.999 ? 'SECURED' : o.n[pt] > o.n[1 - pt] ? (o.owner === 1 - pt || mine < 0 ? 'NEUTRALISING' : 'CAPTURING') : o.n[pt] < o.n[1 - pt] ? 'LOSING' : 'HOLDING';
       const gated=m.colossus && o.owner!==pt && !m.mode.canCapture(m,o,pt);
       const status=gated ? zone===escortTarget?'AWAITING ESCORT':'SECTOR LOCKED' : label;
-      setText($('capLabel'), o.crown?.broken?'BEACON SHATTERED':`${status} · ${o.def.id} ${o.def.name.toUpperCase()}`);
+      const assault=m.colossus?.assault;
+      // The capture bar temporarily replaces the objective line, including on touch.
+      setText($('capLabel'), assault && (assault.holding || zone===escortTarget && !gated && assault.wardCountdown)
+        ? m.mode.status(m,pt).toUpperCase()
+        : o.crown?.broken?'BEACON SHATTERED':`${status} · ${o.def.id} ${o.def.name.toUpperCase()}`);
       const f = $('capF'), e = $('capE');
       f.style.background = COL.friend; e.style.background = COL.enemy;
       f.style.left = '50%'; f.style.width = Math.max(0, mine) * 50 + '%';
@@ -1849,7 +1854,7 @@ export class UI {
     }
     // squad
     const ordName: Record<string, string> = { none: 'Free', follow: 'Follow', attack: 'Attack', defend: 'Defend', hold: 'Hold', regroup: 'Regroup' };
-    const squadTitle=m.zombies?'SURVIVORS':`SQUAD ${m.squadName(p.team, p.squad).toUpperCase()} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}`;
+    const squadTitle=m.zombies?'SURVIVORS':`SQUAD ${m.squadName(p.team, p.squad).toUpperCase()}${m.rewards?' · '+m.squad.length:''} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}`;
     if (!g.touch || this.mapOpen) setHTML($('squad'), `<div class="hd">${squadTitle}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
       const d = Math.round(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z));
       const st = m.zombies ? (s.state==='alive' ? Math.ceil(s.hp)+' HP' : s.state==='down' ? 'Down · '+Math.ceil(s.downT)+' s' : 'Lost') :

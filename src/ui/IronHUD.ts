@@ -96,7 +96,7 @@ export class IronHUD {
     text(this.status.querySelector('small')!, (foe?'Enemy Colossus':'Iron Colossus')+' · '+thing);
     text(this.status.querySelector('strong')!,state);
     text(this.status.querySelector('b')!,'ϟ '+Math.ceil(u.power));
-    text(this.status.querySelector('p')!,foe?'Disrupt power within 34 m':damaged||
+    text(this.status.querySelector('p')!,sim.assault?.holding && target ? sim.assault.status(target) : foe?'Disrupt power within 34 m':damaged||
       (onDeck?'Forward towers · Ward pulse':u.trip?.phase==='board'&&!sim.riding(p)?'Board the lowered palm':target && !sim.ready(p.team,target.idx)?sectorOrders[target.idx]:
       target?'Secure '+target.def.name:'Advance complete'));
     text(this.status.querySelector(':scope > small')!,hint);

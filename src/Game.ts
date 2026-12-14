@@ -4,7 +4,8 @@ import type { StoryPhase } from './core/StoryChapters';
 import { SkyfallSession } from './SkyfallSession';
 import { ColossusView } from './render/ColossusView';
 import { IronHUD } from './ui/IronHUD';
-import { fieldBattle, fieldModes, suggestedSettings } from './core/Battlefields';
+import { SectorChoice } from './ui/SectorChoice';
+import { fieldBattle, fieldModes, flagshipBattle, suggestedSettings } from './core/Battlefields';
 import { PhotoMode } from './ui/PhotoMode';
 import { BattleFilm } from './core/BattleFilm';
 import { maritime, pearlSound } from './sim/Journey';
@@ -152,6 +153,7 @@ export class Game {
   private skyfall?: SkyfallSession;
   private ironView?: ColossusView;
   private ironHud?: IronHUD;
+  private sectorChoice?: SectorChoice;
   views: EntityViews | null = null;
   /** last frame's CPU time by part, in milliseconds (profiling) */
   simMs = 0; uiMs = 0; renderMs = 0; frameMs = 0;
@@ -299,6 +301,7 @@ export class Game {
       this.ui.openModal('battle');
     } else if(this.useCamp && qs.has('tour')) this.ui.openModal('lists');
     else if (this.useCamp && qs.has('aircrew')) this.startTraining('aircrew');
+    else if (this.camp && !qs.has('camp')) this.camp.open('march');
     if (qs.has('profile')) void import('./dev/Profiler').then((m) => m.runProfile(this, Number(qs.get('size')) || 12)).then((r) => { (window as any).__profile = r; });
     else if (qs.has('selftest')) void import('./dev/SelfTest').then((m) => m.runSelfTest(this)).then((r) => { (window as any).__selftest = r; });
     else if (qs.has('benchsuite')) this.startSuite(Number(qs.get('frames')) || 900);
@@ -816,6 +819,11 @@ export class Game {
   }
   /** Recommended battle, no questions: straight past the deployment screen into the field as the current class. */
   quickPlay() { this.autoDeploy = true; this.startMatch(false, false, this.recommended()); }
+  startMarch(cls: ClassId) {
+    this.choice = { team: 0, cls, spawn: 'hq' };
+    this.autoDeploy = true;
+    this.startMatch(false, false, flagshipBattle(this.settings.data.quality === 'low' || !!this.touch));
+  }
 
   /** the scenario being played (also kept for restarts), and the operation mission it belongs to */
   scenario: Scenario | null = null;
@@ -929,6 +937,7 @@ export class Game {
         if(this.training && this.pendingDrill){const d=this.pendingDrill;this.pendingDrill='';this.beginDrill(drillById(d));}
         if(this.match?.mechs?.arena)this.ui.toast(MODES[this.active.mode].name,this.active.mode==='mechclash'?'Destroy '+MECH_WRECKS+' rival mechs':'Hold two relays to drain enemy power','f');
         else if(frontier)this.ui.toast('Wild Frontiers','Collect gold diamonds · Return to a green pad','f');
+        else if(this.active.flagship)this.ui.toast('Wake the Colossus','Stay in the ring until A turns blue','f');
         else if(!hunt&&!night&&!this.training&&!this.input.windowed&&(this.state as string)==='playing')this.ui.toast('Quick Play','Follow the objective markers. Esc pauses.','f');
       }
     };
@@ -943,6 +952,8 @@ export class Game {
     this.ironView?.dispose();
     this.ironView=undefined;
     this.ironHud?.dispose();
+    this.sectorChoice?.dispose();
+    this.sectorChoice = undefined;
     this.ironHud=undefined;
     this.skyfall?.dispose();
     this.skyfall=undefined;
@@ -996,6 +1007,7 @@ export class Game {
     if(m.colossus){
       this.ironView=new ColossusView(this,m);
       this.ironHud=new IronHUD(this,m);
+      if (m.rewards && !this.bench) this.sectorChoice = new SectorChoice(this, m, m.rewards);
     }
     if(m.hunt&&this.huntOrder)this.huntSession=new HuntSession(this,m,this.huntOrder);
     if(m.frontier)this.frontierSession=new FrontierSession(this,m);
@@ -1135,7 +1147,7 @@ export class Game {
     this.hintT = 0.5;
   }
 
-  pause() {
+  pause(showMenu = true) {
     if (this.state !== 'playing') return;
     this.state = 'paused';
     this.ironHud?.update(0);
@@ -1143,7 +1155,7 @@ export class Game {
     this.ui.setRadial(false);
     this.ui.setScoreboard(false);
     this.ui.clickHint(false);
-    this.ui.setPause(true);
+    if (showMenu) this.ui.setPause(true);
     this.touch?.update();
     this.input.unlock();
   }
@@ -1296,6 +1308,7 @@ export class Game {
     if(wasStory)this.ui.openModal('story');
   }
   restart() {
+    if (this.preset?.flagship) return this.startMarch(this.choice.cls);
     if(this.storyField){this.quit();return}
     if(this.night)return this.startZombies(this.night);
     if(this.frontierOrder)return this.startFrontier(this.frontierOrder);
@@ -1432,6 +1445,7 @@ export class Game {
       this.ui.toast('Window controls', 'Mouse or arrow keys to look · Esc pauses', 'f');
     };
     inp.onKey = (code) => {
+      if (this.sectorChoice?.key(code)) return;
       if(this.dbg.on&&code==='F4'){
         if(this.state==='playing')this.pause();
         window.open('./motion.html','_blank','noopener');
@@ -1758,6 +1772,7 @@ export class Game {
         if (this.endT <= 0) this.finishMatch(m);
       }
       if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0 && !inp.active && !ui.mapOpen && this.state === 'playing') ui.clickHint(true); }
+      if (this.state === 'playing' && !this.ironHud?.open && !pc.build?.open) this.sectorChoice?.update(dt);
     }
     if (this.state === 'deploy' && m && this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.finishMatch(m); }
 

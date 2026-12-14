@@ -127,12 +127,14 @@ export class Access {
     for (let i = this.caps.length - 1; i >= 0; i--) { const c = this.caps[i]; c.t -= dt; if (c.t <= 0) { c.el.remove(); this.caps.splice(i, 1); } }
     if (this.hintLife > 0) { this.hintLife -= dt; if (this.hintLife <= 0 || !playing) { this.hintLife = 0; this.hintEl.style.opacity = '0'; } }
     if (!m || !playing || !this.g.settings.data.hints || m.zombies || m.frontier&&(m.time<6||m.frontier.evac)) return;
+    // Leave the opening objective and sector reward unobstructed.
+    if (m.rewards && (m.objectives[0].owner !== 0 || m.rewards.pending || m.time < 15)) return;
     this.hintT -= dt;
     if (this.hintT > 0) return;
     this.hintT = 0.6;
     const p = m.player, pc = this.g.pc;
     if (p.state !== 'alive' || !pc) return;
-    if (!p.vehicle && !m.opts.training && !this.seen.has('perspective')) {
+    if (!p.vehicle && !m.opts.training && !m.rewards && !this.seen.has('perspective')) {
       const d = this.g.settings.data;
       const key = keyName(d.binds.KeyV ?? 'KeyV');
       const tip = this.g.touch ? 'Tap View' : this.g.input.padActive ? 'Hold L3 and click R3' :

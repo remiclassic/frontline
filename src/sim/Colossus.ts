@@ -5,6 +5,7 @@ import { raySphere } from '../world/Colliders';
 import { award, ColossusPlatforms, landing, localPoint } from './ColossusPlatforms';
 import type { Match, TraceResult } from './Match';
 import type { Soldier } from './Soldier';
+import type { SanctuaryAssault } from './SanctuaryAssault';
 
 export const COLOSSUS_COMMANDS=[
   {id:'follow',label:'Follow squad'}, {id:'advance',label:'Advance'},
@@ -125,6 +126,7 @@ export class IronColossus {
 /** One independent support controller per side. The world owns terrain changes
  * so a successful operation is shared by both sides and retained until reset. */
 export class Colossus {
+  assault?: SanctuaryAssault;
   readonly units:IronColossus[]=[];
   readonly platforms:ColossusPlatforms;
   private service=new WeakMap<Soldier,number>();
@@ -174,7 +176,7 @@ export class Colossus {
     if(key==='D' && !this.open(u,'city')) return false;
     if(key==='E' && !team && !u.lifted) return false;
     if(key==='F' && !this.open(u,'gate') && !team) return false;
-    return dist(u.pos,o.def)<85;
+    return dist(u.pos,o.def)<85 || (!!this.assault?.post && idx===u.target);
   }
   private needs(u:IronColossus,w:Work) {
     if(this.open(u,w)) return false;
@@ -558,13 +560,14 @@ export class Colossus {
   private recover(u:IronColossus,dt:number) {
     const m=this.m;
     const low=disabled(u,'core') || disabled(u,'drive') || u.power<3;
-    u.power=Math.min(100,u.power+dt*(u.power<12?2.5:u.speed>2?.06:.39));
+    const recharge = this.assault ? 1.6 : u.speed>2 ? .06 : .39;
+    u.power=Math.min(100,u.power+dt*(u.power<12?2.5:recharge));
     for(const p of PARTS) {
       const was=disabled(u,p);
       // Emergency bypass reaches partial functionality without a specialist.
       // Only the crew can finish a repair in contested ground.
       if(was || u.hp[p]<42 || !u.threats && u.hp[p]<68) {
-        const rate=was?2.7:u.repairUntil>m.time?2.1:.43;
+        const rate=was?(this.assault?5:2.7):u.repairUntil>m.time?2.1:.43;
         u.hp[p]=Math.min(100,u.hp[p]+rate*dt);
         if(was && !disabled(u,p)) u.repairLock=m.time+6;
       }
@@ -884,7 +887,7 @@ export class Colossus {
       if(m.time>=u.nextScan) this.scan(u);
       const low=this.recover(u,dt);
       if(!u.active) {
-        if(u.escorts || m.time>7 || u.state==='Activating') {
+        if(this.assault ? this.assault.inside(m.objectives[0]) : u.escorts || m.time>7 || u.state==='Activating') {
           u.state='Activating';
           u.progress+=dt*(u.escorts>=3?.25:.18);
           if(u.progress>=1) {

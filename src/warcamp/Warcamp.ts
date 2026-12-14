@@ -34,6 +34,7 @@ import { Residence,frontGate } from './housing/Residence';
 import { hud, campHeader, characterCard, hero, quick, lodgePanel, button, grid, nearest, campMap, marker } from './Guide';
 import { campSection, warTable } from './WarTable';
 import { inventory, missionBoard } from './CampSections';
+import { marchBrief, marchRole } from './MarchBrief';
 import './warcamp.css';
 import './warTable.css';
 import './campSections.css';
@@ -91,6 +92,7 @@ export class Warcamp {
   private avatar='';
   private page='';
   private tablePage=0;
+  private marchClass: ReturnType<typeof marchRole> | undefined;
   private tableFrame?:HTMLElement;
   private tableEdge=0;
   private arriving=true;
@@ -590,6 +592,14 @@ export class Warcamp {
         break;
       }
       case 'play':g.quickPlay();break;
+      case 'march-role':
+        this.marchClass=marchRole(arg);
+        for(const role of $('panel').querySelectorAll<HTMLButtonElement>('[data-camp^="march-role:"]'))
+          role.setAttribute('aria-pressed',String(role.dataset.camp===action));
+        break;
+      case 'march-play':g.startMarch(this.marchClass??marchRole(g.choice.cls));break;
+      case 'march-menu':this.open('march',true);break;
+      case 'all-modes':this.tablePage=0;this.open('command',true);break;
       case 'mode':
         if (arg==='skyfall') {
           this.modalSource=action;
@@ -736,6 +746,7 @@ export class Warcamp {
           grid(b('time:5.7','Dawn'),b('time:8','Morning'),b('time:12','Midday'),b('time:17.65','Golden hour'),b('time:18.85','Sunset'),b('time:19.65','Twilight'),b('time:23','Night'),b('time:auto','Resume cycle'),b('sky:rain','Rain'),b('sky:fog','Valley fog'),b('sky:clear','Clear skies'),b('clean','Hide HUD','F2','play',true));break;
       case 'map':title='Headquarters map';body=campMap(w.x,w.z,w.yaw,this.pin);break;
       case 'command':body=warTable(g.recommended(),this.tablePage,!!this.history.length,g.career.laurels,g.ui.story.label,g.choice.cls);break;
+      case 'march':body=marchBrief(this.marchClass??marchRole(g.choice.cls));break;
       case 'emotes':body=emoteWheel(w.actor.emoteName,g.settings.data.binds,!g.touch&&!g.input.padActive,!!this.history.length);break;
       case 'lodge':body=lodgePanel(loadHunter(),nearest(w.x,w.z)?.id==='lodge');break;
       case 'shop':title='Armour Shop';body=this.fitting.panel(id);break;
@@ -795,7 +806,7 @@ export class Warcamp {
     if(id==='workshop'&&d.levels.workshop)body+=b('river','Fish at East Bridge','Travel to the fishing club','play');
     if(id==='fire')body+=d.wins>d.feasts?b('feast','Join victory supper','Celebrate at the hearth','campaign',true):b('hearth','Share a meal','Choose a companion','record');
     if(this.conversations.complete&&!d.courier&&id==='hall')body+=b('delivery','Claim 3 crowns','Crown Courier','record',true);
-    if(id!=='command'&&id!=='emotes'&&id!=='buildview'){
+    if(id!=='command'&&id!=='march'&&id!=='emotes'&&id!=='buildview'){
       const stationHeader=id==='market'||id==='board'||id==='tailor'||id==='barracks';
       if(p&&!stationHeader)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;
       if(this.hearth.warning||this.feedback)body='<p class="wc-fitinfo" role="status">'+(this.hearth.warning||this.feedback)+'</p>'+body;
@@ -831,7 +842,7 @@ export class Warcamp {
     if(arrival&&!g.input.padActive){
       panel.tabIndex=-1;
       panel.focus({preventScroll:true});
-    } else panel.querySelector<HTMLButtonElement>(id==='command'?'.wt-quick':'button')?.focus({preventScroll:true});
+    } else panel.querySelector<HTMLButtonElement>(id==='command'?'.wt-quick':id==='march'?'.march-play':'button')?.focus({preventScroll:true});
     fillPortraits(panel);
     panel.scrollTop=0;
     if(id==='bench')this.crafting.mount(panel);

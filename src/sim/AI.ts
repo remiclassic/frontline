@@ -11,6 +11,7 @@ import type { Collider, RayHit } from '../world/Colliders';
 import type { Match } from './Match';
 import { veiled } from './Powers';
 import { ironTarget } from './Modes';
+import { Companions } from './Companions';
 import type { Soldier } from './Soldier';
 import type { Vehicle, VehicleAI } from './Vehicle';
 import { mountPivot, setMountAim, type VehicleMount } from './Mounts';
@@ -93,6 +94,8 @@ const mountTargetY = (e: Soldier) => e.pos.y + (e.vehicle ? Math.min(1.4, e.vehi
 
 /** Lightweight soldier AI: staggered "think" (perception + state choice), per-frame "act" (steer, aim, fire). */
 export class AISystem {
+  private readonly companions?: Companions;
+  recruitCompanion() { return this.companions?.recruit() ?? false; }
   private budget = 0;
   private nextDispatch=0;
   /** Follow up an explicit request even if no fresh recruit is spawning at HQ. */
@@ -129,6 +132,8 @@ export class AISystem {
   navFails = 0;
 
   constructor(private m: Match) {
+    if (m.battle.flagship && m.battle.mode === 'breakthrough' && m.player.team === 0 &&
+        !m.opts.scenario && !m.opts.training) this.companions = new Companions(m);
     const assignment=m.opts.scenario?.goals.find(g=>g.kind==='breach');
     if (assignment) this.breachObjective=m.objectives.find(o=>o.def.id===assignment.obj)?.idx;
     // training dummies stand on a firing range in front of the player's HQ
@@ -144,6 +149,7 @@ export class AISystem {
 
   update(dt: number) {
     const m = this.m;
+    this.companions?.update();
     this.budget = 3;
     this.dispatch();
     const p = m.player;
@@ -1367,7 +1373,11 @@ export class AISystem {
     // called over by the player
     const helping = b.assist && t < b.assistT && b.assist.state !== 'dead';
     if (!helping) b.assist = null;
-    const regroup = b.order === 'regroup' && m.player.state !== 'dead';
+    // A distant volunteer should close the gap instead of staying behind
+    // to chase every contact. Nearby threats and medical work still win.
+    const catchUp = this.companions && b.order === 'follow' && s.team === m.player.team &&
+      s.squad === m.player.squad && s.dist2(m.player) > 28 ** 2;
+    const regroup = (b.order === 'regroup' || catchUp) && m.player.state !== 'dead';
     if(m.frontier && b.order==='none' && !helping &&
         (!b.seen || !b.target || s.dist2(b.target)>(m.frontier.load(s)?16:48)**2)) {
       const target=m.frontier.destination(s);
@@ -1790,8 +1800,11 @@ export class AISystem {
         if (!b.assist && !inside) {
           const idx = m.squad.indexOf(s);
           const opening = b.opening;
-          const lx = idx === 1 ? -2.6 : idx === 2 ? 2.6 : 0.4;
-          const lz = idx === 3 ? 5.2 : 3;
+          // Extend the opening pair into staggered rows as volunteers join.
+          const row = this.companions && idx > 2 ? Math.floor((idx - 1) / 2) : 0;
+          const lx = row ? (idx % 2 ? -1 : 1) * (row % 2 ? 4 : 2.6)
+            : idx === 1 ? -2.6 : idx === 2 ? 2.6 : 0.4;
+          const lz = row ? 3 + row * 3 : idx === 3 ? 5.2 : 3;
           const c = Math.cos(lead.yaw), sn = Math.sin(lead.yaw);
           if (opening && t < opening.until && b.order === 'follow') {
             tx += opening.dx; tz += opening.dz;
