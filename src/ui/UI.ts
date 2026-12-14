@@ -70,7 +70,7 @@ import { campPanel, fieldKeys } from './CampPanel';
 import { layersFor, layerFits, layerPreview, layerSpawns, previewLayout, type MapLayer } from '../world/Layers';
 import { BATTLEGROUPS, bgOf, bgFor, battlegroupsFor, battlegroupSpawns, forceValue, type Battlegroup } from '../sim/Battlegroups';
 import { compState, COMP_NAME } from '../sim/Vehicle';
-import { MapView, COL, drawMark, MARK_GLYPH, drawTerritory } from './MapView';
+import { MapView, COL, drawMark, MARK_GLYPH, drawTerritory, drawCurtains } from './MapView';
 import { TERR_CELL } from '../sim/Modes';
 import { OpsUI } from './OpsUI';
 import { FACTIONS, FACTION_IDS, factionPair, insigniaSvg, type FactionId } from '../sim/Factions';
@@ -977,7 +977,7 @@ export class UI {
         ['Commander support','Use Command from deployment. Couriers supply an outpost after a delay. Muster shortens the wait for reinforcements. Connected lookout towers earn favour faster.'],
         ['Spawn waves','When waves are enabled, check the deployment timer. A blocked outpost needs supplies or a clear area. Headquarters remains available.'],
         ['Scout and squad leader','Use the field optic and cycle 2×, 4× and 6× with Zoom or R. Hidden Supplies rewards Scout searches.'],
-        ['Castle gates and bridges','Follow the active marker. Use the winch prompt at the gate and watch the map for route changes. Only marked structural sections can break.'],
+        ['Castle gates and bridges','Face a gate or wall and hold Use to break through. Split gold seals mark weak sections. Green bars on the map mark open passages. In practice, the brass winches control the bridge.'],
         ['Medical help and recovery','Check the map for assistance requests. Try Haven evacuation, Bison recovery and the Field pack drill to practise transport and sharing.'],
         ['Camera and accessibility',(g.touch?'Tap View':`Press ${K('KeyV')}`)+' to switch first and third person while playing. On a controller, hold the left stick down and click the right stick. Choose a shoulder in the field pack. Settings adjusts camera distance and smoothing.'],
         ['Match rotation and replay','Custom Battle → Playlists rotates maps. Results includes a 3D film of the whole battle and a recent map replay. Watch before your next match.'],
@@ -1587,7 +1587,8 @@ export class UI {
       const prompt = g.touch ? touchWords(pc.prompt).replace('[DRAG] Release','[RELEASE]') :
         camp ? fieldKeys(pc.prompt, g) : pc.prompt;
       setText($('promptT'), prompt);
-      $('promptB').style.width = pc.treatProg > 0 ? pc.treatProg * 100 + '%' : pc.reviveTarget ? pc.reviveTarget.reviveProg * 100 + '%' : '0';
+      const progress=pc.breachProgress || pc.treatProg || pc.reviveTarget?.reviveProg || 0;
+      $('promptB').style.width = progress*100+'%';
     }
     // world markers
     const proj = (x: number, y: number, z: number, edge: boolean) => {
@@ -1662,6 +1663,16 @@ export class UI {
     for (const f of m.fobs) if (f.team === p.team && f !== pc.build.site)
       fx(f.x, f.y + 4.6, f.z, `OP · ${Math.floor(f.supplies)} SUPPLIES`, COL.friend);
     for (const q of m.points()) fx(q.x, q.y, q.z, q.label.toUpperCase(), COL.amber);
+    if (p.team===0 && m.curtains.lines.length && m.battle.destruction!==false) {
+      const goal=m.battle.mode==='siege'?m.objectives.find(o=>o.owner!==0 && m.mode.canCapture(m,o,0)):
+        m.scenario?.sc.id==='bell-01' && m.scenario.goals[0].done?m.objectives[1]:undefined;
+      if (goal) {
+        const gate=m.curtains.blocking(HQ[0].x,goal.def.x);
+        const weak=gate && m.curtains.lines.find(line=>line.gate===gate)?.walls.find(b=>b.initial===2);
+        if (weak && Math.hypot(weak.x-p.pos.x,weak.z-p.pos.z)>7)
+          fx(weak.x,weak.y+weak.h+.6,weak.z,'CRACKED WALL',COL.amber);
+      }
+    }
     this.frontierHUD?.markers(m,fx);
     for(const u of m.colossus?.units??[]){
       if(u.team!==p.team||m.colossus!.riding(p))continue;
@@ -1711,7 +1722,7 @@ export class UI {
     }
     const e = m.events?.active;
     // the standard modes already say everything through the objective chips and ticket bars
-    const a = m.scenario ? m.scenario.goalLines(m.player.team).join(' · ') || m.mode.status(m, m.player.team) : m.opts.training || m.battle.mode === 'conquest' || m.battle.mode === 'tdm' || m.battle.mode === 'koth' ? '' : m.mode.status(m, m.player.team);
+    const a = m.scenario ? m.scenario.hudGoals(m.player.team).join(' · ') || m.mode.status(m, m.player.team) : m.opts.training || m.battle.mode === 'conquest' || m.battle.mode === 'tdm' || m.battle.mode === 'koth' ? '' : m.mode.status(m, m.player.team);
     const b = e ? `<span style="color:${COL.amber}">◆ ${e.desc} · ${Math.max(0, Math.ceil(e.time))} s${e.progress > 0 && e.progress < 1 ? ' · ' + Math.round(e.progress * 100) + '%' : ''}</span>` : '';
     setHTML(el, a + (a && b ? '<br>' : '') + b);
   }
@@ -1892,6 +1903,7 @@ export class UI {
     const pt = p.team, t = m.time;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11px Bahnschrift, "Segoe UI", sans-serif';
     if (m.territory) drawTerritory(ctx, m, pt, (x) => X(x), (z) => Z(z), sc * TERR_CELL, false);
+    drawCurtains(ctx,m,X,Z,sc,.85,true);
     if (this.trail.target) drawTrail(ctx,this.trail.path,X,Z,.8);
     const reach=m.colossus && m.battle.map==='titans-reach';
     const nextSector = reach ? ironTarget(m,pt) : -1;

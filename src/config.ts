@@ -267,7 +267,7 @@ export const MODES: Record<GameMode, { name: string; desc: string }> = {
   raas: { name: 'Random Advance and Secure', desc: 'A route through the objectives drawn from a seed. Each side only learns where the next objective is once it reaches the front. The same seed always gives the same route.' },
   territory: { name: 'Territory Control', desc: 'The map is split into 100 m regions. Take regions that border land you already hold; ground cut off from your headquarters is lost. Hold most of the map to win.' },
   aas: { name: 'Advance and Secure', desc: 'Objectives must be taken in order. Each side attacks the next point in its chain and defends the one behind it.' },
-  siege: { name: 'Castle Siege', desc: 'Take each banner in order to open the gates and claim the keep. Defenders hold until time or attacker tickets run out.' },
+  siege: { name: 'Castle Siege', desc: 'Take the banners in order. Force the gates or breach the cracked stone at split gold seals. Defenders win if time or attacker tickets run out.' },
   invasion: { name: 'Invasion', desc: 'Take each sector in turn with limited reinforcements. Defenders win when time or attacker tickets run out.' },
   frontlines: { name: 'Frontlines', desc: 'A tug of war along one line of objectives. Only the points on the front can change hands; break through to the far end to win.' },
   convoy: { name: 'Convoy', desc: 'Escort a supply truck across the map or stop its delivery. The truck moves when its escorts are nearby and unopposed.' },

@@ -27,6 +27,7 @@ import { Terrain } from '../world/Terrain';
 import { ColliderWorld, rayBox, raySphere, resolveCircleBox, MAT_SAND, MAT_STONE, MAT_WOOD, type Collider, type RayHit } from '../world/Colliders';
 import { NavGrid } from '../world/NavGrid';
 import { MAP, HQ, OBJ_DEFS, MAP_HALF, WATER_Y, type ObjectiveDef, SIDES_SWAPPED, sideSign } from '../world/Layout';
+import { Curtains } from './Curtains';
 import type { VehicleSpawn } from '../world/WorldBuilder';
 import { Soldier } from './Soldier';
 import { Gait } from './Gait';
@@ -148,6 +149,7 @@ export class Match {
   commanding = false;
   vehicles: Vehicle[] = [];
   readonly props = new PropPhysics(this);
+  readonly curtains:Curtains;
   objectives: Objective[] = [];
   grenades: Grenade[] = [];
   missiles: Missile[] = [];
@@ -167,6 +169,7 @@ export class Match {
     col.onChange = c => nav.markObstacle(c);
     const hadDynamic=nav.clearDynamic();
     const changed=dyn.reset(col);
+    this.curtains=new Curtains(dyn);
     col.stabilizeContacts();
     for (const b of dyn.sections) if (b.stage<3 && (b.kind==='gate' || b.kind==='rampart'))
       b.nav=nav.addDynamic(b.x,b.z,b.w/2,b.d/2,b.yaw);
@@ -420,6 +423,10 @@ export class Match {
     }
     if (this.hunt) return [{ key: 'hq', kind: 'hq', name: 'Hunting party', note: 'Regroup at the trailhead', x: this.hunt.camp.x, z: this.hunt.camp.z, ok: true, obj: -1 }];
     const out: SpawnPoint[] = [{ key: 'hq', kind: 'hq', name: 'Headquarters', note: 'Always available · vehicles', x: HQ[team].x, z: HQ[team].z, ok: true, obj: -1 }];
+    if (this.survival && this.curtains.lines.length && team===this.opts.playerTeam) {
+      const {x,z,name}=this.objectives[0].def;
+      Object.assign(out[0],{x:x-sideSign(team)*9,z,name:name+' guard',note:'Inside the defences'});
+    }
     if(this.colossus){
       // Move the protected reinforcement line up behind the active sector. Never
       // spawn attackers across the chasm, on a blockaded street or past the gate.
@@ -522,7 +529,7 @@ export class Match {
       for (const s of this.squad) if (s.ai && !s.spawnCount) this.spawn(s, 'hq');
       return true;
     }
-    if (key !== 'hq' || p.spawnCount || this.opts.training || this.scenario ||
+    if (key !== 'hq' || p.spawnCount || this.opts.training || this.scenario || (this.survival && this.curtains.lines.length) ||
         this.commanding || this.time > 1.5 || this.tickets[p.team] <= 0) return this.spawn(p,key);
     const mates = this.squad.filter(s => s.ai?.order === 'follow' && !s.spawnCount);
     if (!mates.length) return this.spawn(p,key);
@@ -1587,7 +1594,10 @@ export class Match {
     }
   }
 
-  gateLocked(b:Section) { return this.mode===RULES.siege && b.savedStage===undefined; }
+  gateLocked(b:Section) {
+    return b.savedStage===undefined && (this.mode===RULES.siege ||
+      (b.curtain && this.scenario?.sc.id==='bell-01' && this.battle.destruction!==false));
+  }
 
   operateGate(s:Soldier) {
     const b=this.gateNear(s);
@@ -1623,7 +1633,7 @@ export class Match {
     this.nav.removeDynamic(b.nav); b.nav=undefined;
     this.dyn.navDirty=true;
     this.ev.emit('gateRaised',b);
-    this.notice('Opening gate · lowering bridge');
+    this.notice('Opening gate · lowering bridge',true);
   }
   damageSection(b:Section, levels=1, impact?:Impact) {
     if (this.battle.destruction === false || b.stage===3 || !Number.isFinite(levels) || levels<1) return;
@@ -1635,7 +1645,7 @@ export class Match {
     if (b.kind==='span' && b.stage===3) {
       b.nav=this.nav.addDynamic(b.x,b.z,b.w/2,b.d/2+1,0);
       this.notice('Bridge closed · crossing marked on map');
-    } else if (!impact && this.battle.hazards && b.stage===3 && b.kind!=='gate' && this.smokes.length<8 &&
+    } else if (!impact && !b.curtain && this.battle.hazards && b.stage===3 && b.kind!=='gate' && this.smokes.length<8 &&
         !this.smokes.some(c=>c.closure && Math.hypot(c.x-b.x,c.z-b.z)<9)) {
       const closure=this.nav.addDynamic(b.x,b.z,3,3,0);
       this.smokes.push({id:this.nextId++,x:b.x,y:b.y+1.2,z:b.z,r:3.4,life:this.battle.weather==='rain'?5:12,closure});
@@ -2755,6 +2765,9 @@ export class Match {
       let diff = clamp((o.n[1] - o.n[0]) / this.scale.capDivisor, -3, 3);
       // some modes lock objectives: a team can always restore its own, but may only take the ones in play for it
       if (diff !== 0) { const tm = diff > 0 ? 1 : 0; if (o.owner !== tm && !this.mode.canCapture(this, o, tm)) diff = 0; }
+      // Scouts can still climb the towers, but the column needs a ground
+      // route before it can claim the next courtyard.
+      if (diff<0 && this.mode===RULES.siege && this.curtains.blocking(HQ[0].x,o.def.x)) diff=0;
       if (o.search && diff && !this.known(o,diff>0?0:1)) diff=0;
       if (o.crown?.broken) continue;
       if (diff !== 0) o.control = clamp(o.control + diff * 0.085 * dt, -1, 1);

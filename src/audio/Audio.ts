@@ -7,6 +7,7 @@ import { TEAMS } from '../config';
 import { Settings } from '../core/Settings';
 import { clamp } from '../core/math';
 import type { ImpactKind } from '../sim/PropPhysics';
+import type { Section } from '../world/Dynamic';
 
 type Bus = 'sfx' | 'steps' | 'amb' | 'ui' | 'radio' | 'music';
 
@@ -447,6 +448,19 @@ export class AudioManager {
     if (this.ctx && this.ctx.state==='running') {
       // Keep distant gate sounds spatial, like the door and impact cues.
       this.play('clack','sfx',0.55,0.38,x,y+1,z,6,55);
+    }
+  }
+  fortressOpening({ x, y, z, kind, raised }: Section) {
+    if (kind==='gate') {
+      if (!raised) this.play('wood','sfx',.92,.65,x,y+2,z,18,110);
+      // The bell carries back to the captured banner. Time the landing to the deck animation.
+      this.play('bronze','sfx',.74,.5,x,y+8,z,62,190,.12);
+      this.play('thud','sfx',.89,.54,x,y,z,22,108,.75);
+    } else {
+      // A sharp crack, then heavier stones landing in succession.
+      this.play('clack','sfx',.83,.48,x,y+3,z,19,105);
+      this.play('thud','sfx',.91,.5,x,y,z,24,117,.34);
+      this.play('clack','sfx',.55,.61,x,y,z,14,80,.58);
     }
   }
   whistle() {

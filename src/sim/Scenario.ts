@@ -24,7 +24,7 @@ export type GoalKind = 'capture' | 'hold' | 'destroy' | 'eliminate' | 'survive';
 type ServiceGoal = 'rescue' | 'transport' | 'recover' | 'journey';
 // Only authored missions can supply the corresponding vehicle, landing or route.
 // These goals and the staging fields below are deliberately outside the import format.
-type FieldGoal = 'checkin' | 'outpost' | 'rail' | 'afloat' | 'survey';
+type FieldGoal = 'checkin' | 'outpost' | 'rail' | 'afloat' | 'survey' | 'breach';
 export interface ScenarioGoal {
   team: 0 | 1; kind: GoalKind | ServiceGoal | FieldGoal; /** objective letter for capture and hold */ obj?: string; seconds?: number; count?: number; text?: string;
   /** an optional goal earns a bonus but is not needed to win */ optional?: boolean;
@@ -167,7 +167,7 @@ export function validateScenario(raw: unknown): { sc: Scenario | null; errors: s
 /** Check a scenario against the battlefield it names: objective letters must exist there. */
 export function checkAgainstMap(sc: Scenario, objectiveIds: string[]): string[] {
   const out: string[] = [];
-  for (const g of sc.goals) if ((g.kind==='capture'||g.kind==='hold'||g.kind==='checkin'||g.kind==='survey') && g.obj && !objectiveIds.includes(g.obj)) {
+  for (const g of sc.goals) if ((g.kind==='capture'||g.kind==='hold'||g.kind==='checkin'||g.kind==='survey'||g.kind==='breach') && g.obj && !objectiveIds.includes(g.obj)) {
     const name=g.kind==='capture'||g.kind==='hold'?GOAL_NAMES[g.kind]:goalText(g);
     out.push(`Goal "${name}" names objective ${g.obj}, which this battlefield does not have.`);
   }
@@ -192,6 +192,7 @@ export function goalText(g: ScenarioGoal) {
   if(g.kind==='afloat')return 'Travel by water for '+(g.seconds??3)+' s';
   if(g.kind==='rail')return 'Deliver the train';
   if(g.kind==='survey')return 'Survey '+g.obj;
+  if(g.kind==='breach')return 'Break through to '+g.obj;
   if(g.kind==='checkin')return 'Report to friendly '+g.obj+(g.seconds?' for '+g.seconds+' s':'');
   return g.kind === 'capture' ? `Capture ${g.obj}` : g.kind === 'hold' ? `Hold ${g.obj} for ${Math.round(g.seconds! / 60 * 10) / 10} min` : g.kind === 'destroy' ? `Destroy ${g.count} enemy vehicles` : g.kind === 'eliminate' ? `Defeat ${g.count} enemy soldiers` : `Hold out for ${Math.round(g.seconds! / 60 * 10) / 10} min`;
 }
@@ -308,7 +309,7 @@ export class ScenarioRunner {
       if(this.journey&&!this.journey.reached&&!g.optional&&(g.kind==='hold'||g.kind==='capture'))return;
       // Reports close a leg of the route. Don't count a visit made before
       // the preceding work (delivery, repairs, reconnaissance) is complete.
-      if(g.kind==='checkin' && sc.goals.some((q,j)=>j<i && q.team===g.team && !q.optional && !this.goals[j].done))return;
+      if((g.kind==='checkin'||g.kind==='breach') && sc.goals.some((q,j)=>j<i && q.team===g.team && !q.optional && !this.goals[j].done))return;
       if (g.kind === 'capture') { const o = m.objectives.find((q) => q.def.id === g.obj); st.progress = o && o.owner === g.team ? 1 : 0; }
       else if (g.kind === 'hold') { const o = m.objectives.find((q) => q.def.id === g.obj); st.progress = o && o.owner === g.team ? st.progress + dt / g.seconds! : 0; }
       else if (g.kind === 'destroy') st.progress = this.wrecks[g.team] / g.count!;
@@ -326,13 +327,15 @@ export class ScenarioRunner {
         const v=m.player.vehicle;
         if(v?.alive && (v.type==='boat'||v.afloat) && Math.abs(v.speed)>1)st.progress+=dt/(g.seconds??3);
       }
-      else if(g.kind==='survey'||g.kind==='checkin'){
+      else if(g.kind==='survey'||g.kind==='checkin'||g.kind==='breach'){
         // A squad can secure a flag in advance. Only the human operator can
         // report from it, even after taking control of another soldier.
         const p=m.player,o=m.objectives.find(q=>q.def.id===g.obj);
         if(!o||p.state!=='alive'||p.team!==g.team)return;
         const dist=Math.hypot(p.pos.x-o.def.x,p.pos.z-o.def.z);
-        if(g.kind==='survey'){
+        if(g.kind==='breach'){
+          if(!p.vehicle && dist<=o.def.r && !m.curtains.blocking(m.objectives[0].def.x,o.def.x))st.progress=1;
+        }else if(g.kind==='survey'){
           const air=p.vehicle?.spec.move==='air' && p.vehicle.alt>=12;
           if(air ? dist<=45 : !p.vehicle && dist<=o.def.r)st.progress=1;
         }else if(o.owner===g.team && dist<=o.def.r && (p.vehicle?.alt??0)<3.5){
@@ -366,7 +369,18 @@ export class ScenarioRunner {
   }
 
   goalText(g: ScenarioGoal) { return goalText(g); }
-  /** One line per goal of a side, for the HUD and briefings. */
+  /** Keep the whole checklist on the tactical map. On Bell Day the
+   * field prompt follows the player from the village to the opening. */
+  hudGoals(team:number) {
+    const lines=this.goalLines(team);
+    if (this.sc.id!=='bell-01' || team!==0) return lines;
+    if (!this.goals[0].done) return [lines[0],lines[2]];
+    const [village,court]=this.m.objectives;
+    const closed=this.m.curtains.blocking(village.def.x,court.def.x);
+    const action=closed?'○ Breach the gate or cracked wall':'○ Enter Castle Grounds B on foot';
+    return [this.goals[1].done?lines[1]:action,lines[2]];
+  }
+
   /** How many of a side's goals are done: [required done, required], [optional done, optional]. */
   tally(team: number): [[number, number], [number, number]] {
     const all = this.sc.goals.map((g, i) => ({ g, st: this.goals[i] })).filter((q) => q.g.team === team);
@@ -378,7 +392,7 @@ export class ScenarioRunner {
     for (let i = 0; i < this.sc.goals.length; i++) {
       const g = this.sc.goals[i];
       if (g.obj !== obj || this.goals[i].done) continue;
-      if (g.team === team) return (g.kind==='survey'?'SURVEY':g.kind==='checkin'?'REACH':g.kind === 'hold' ? 'HOLD' : 'TAKE') + (g.optional ? '?' : '');
+      if (g.team === team) return (g.kind==='survey'?'SURVEY':g.kind==='checkin'||g.kind==='breach'?'REACH':g.kind === 'hold' ? 'HOLD' : 'TAKE') + (g.optional ? '?' : '');
       if (!g.optional) return 'DEFEND';
     }
     return '';

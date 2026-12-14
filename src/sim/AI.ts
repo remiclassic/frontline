@@ -6,7 +6,7 @@ import { clamp, rand, gauss, damp, angleDiff, yawTo } from '../core/math';
 import { turnToward } from './Facing';
 import { RADIO, RADIO2 } from '../config';
 import { HQ, MAP_HALF, WATER_Y, sideSign } from '../world/Layout';
-import type { Ladder } from '../world/Dynamic';
+import type { Ladder, Section } from '../world/Dynamic';
 import type { Collider, RayHit } from '../world/Colliders';
 import type { Match } from './Match';
 import { ironTarget } from './Modes';
@@ -120,12 +120,16 @@ export class AISystem {
     }
   }
   private passage=new Map<object,{owner:Soldier;until:number;index:number;progress:number;expires:number}>();
+  private gateWork=new WeakMap<Section,{since:number;last:number}>();
+  private readonly breachObjective?:number;
   readonly navigation={partialSearches:0, closureSeconds:0, queueSeconds:0, longestWait:0, regrouped:0, localDetours:0};
   private nextLocal=0;
   /** Times a soldier exhausted ordinary steering and requested a local escape. */
   navFails = 0;
 
   constructor(private m: Match) {
+    const assignment=m.opts.scenario?.goals.find(g=>g.kind==='breach');
+    if (assignment) this.breachObjective=m.objectives.find(o=>o.def.id===assignment.obj)?.idx;
     // training dummies stand on a firing range in front of the player's HQ
     const pt = m.opts.playerTeam, sg = sideSign(pt);
     let i = 0;
@@ -223,6 +227,18 @@ export class AISystem {
     this.assignGoal(s, b, HQ[s.team].x, HQ[s.team].z);
     const mine = s.team === m.player.team && s.squad === m.player.squad && !m.commanding;
     const pts = m.spawnPoints(s.team).filter((q) => q.ok && (q.kind !== 'rally' || mine));
+    // A sealed curtain also stops the garrison. Start with a light advance
+    // patrol and keep reserves in each court, behind their own gate.
+    if (!s.spawnCount && !m.scenario && m.curtains.lines.length &&
+        m.battle.mode==='siege' && s.team===1 && !mine && m.chain.length>1) {
+      const slot=m.teams[1].indexOf(s);
+      const rank=slot%8===0 ? 0 : 1+(slot-1)%(m.chain.length-1);
+      const post=pts.find(q=>q.obj===m.chain[rank]);
+      if (post) {
+        if (m.spawn(s,post.key)) s.yaw=yawTo(HQ[0].x-s.pos.x,HQ[0].z-s.pos.z);
+        return;
+      }
+    }
     let best = pts[0], bd = 1e9;
     const followPlayer = (b.order === 'follow' || b.order === 'regroup') && m.player.state !== 'dead';
     const tx = followPlayer ? m.player.pos.x : b.gx, tz = followPlayer ? m.player.pos.z : b.gz;
@@ -490,13 +506,21 @@ export class AISystem {
         if (traverseLadder(s,L,2.4,dt)) {
           s.ladder=undefined; s.speed=0;
           s.climbing = false; b.ladPhase = 2; b.ladUntil = t + rand(50, 100);
+          // Cover searches use ground positions. Treat a rooftop casualty
+          // here instead of dragging both soldiers off the parapet.
+          if (b.roofPatient) b.dragDone=true;
           const hq = HQ[1 - s.team];
           b.lookYaw = yawTo(hq.x - s.pos.x, hq.z - s.pos.z);
         }
         return true;
       case 2:
         if (b.roofPatient && s.pos.y>=L.y1-1) return false;
-        if (busy || t > b.ladUntil || s.pos.y < L.y1 - 1) {
+        // A completed rooftop rescue can leave the medic in a temporary
+        // combat state. Honour a ground-level follow order at the landing
+        // instead of freezing there until the next tactical state change.
+        const rejoin=(b.order==='follow'||b.order==='regroup')&&s.team===m.player.team&&
+          m.player.state==='alive'&&m.player.pos.y<L.y1-1;
+        if (rejoin || busy || t > b.ladUntil || s.pos.y < L.y1 - 1) {
           if (s.pos.y < L.y1 - 1) { b.lad = null; b.ladT = t + 30; return false; } // knocked or walked off
           b.ladUntil=Math.min(b.ladUntil,t);
           const dx=L.x+fx*1.15-s.pos.x,dz=L.z+fz*1.15-s.pos.z,dist=Math.hypot(dx,dz);
@@ -1338,7 +1362,20 @@ export class AISystem {
     if (b.target && t - b.lastSeenT < 4 && !regroup && b.order !== 'hold') { b.state = AIState.Attack; return; }
     // squad orders
     const pAlive = m.player.state !== 'dead';
-    if ((b.order === 'follow' || b.order === 'regroup') && pAlive) { b.state = AIState.Follow; return; }
+    // Bell Patrol guides the player to the first wall, leaves the opening
+    // to them, then helps take the courtyard through whichever gap they made.
+    if (b.order==='follow' && pAlive && s.team===m.player.team && this.breachObjective!==undefined &&
+        m.scenario?.goals[0].done) {
+      const gate=m.curtains.blocking(s.pos.x,m.objectives[this.breachObjective].def.x);
+      if (gate) {
+        const approach=Math.abs(m.player.pos.x-gate.x)<18 ? m.player.pos.z : gate.z;
+        b.gx=gate.x-sideSign(s.team)*13;
+        b.gz=approach+((s.id%3)-1)*4;
+        b.state=Math.hypot(b.gx-s.pos.x,b.gz-s.pos.z)>2 ? AIState.Move : AIState.Idle;
+        return;
+      }
+      if (b.goal!==this.breachObjective) this.setGoal(b,this.breachObjective);
+    } else if ((b.order === 'follow' || b.order === 'regroup') && pAlive) { b.state = AIState.Follow; return; }
     if (b.order === 'hold' || b.order === 'defend') {
       b.state = Math.hypot(b.ox - s.pos.x, b.oz - s.pos.z) > (b.order === 'hold' ? 3 : 10) ? AIState.Move : AIState.Defend;
       if (b.state === AIState.Move) { b.gx = b.ox; b.gz = b.oz; }
@@ -1368,6 +1405,13 @@ export class AISystem {
       if(target>=0 && target!==b.goal && m.commanders[s.team]?.auto)this.setGoal(b,target);
     }
     if (b.goal < 0 || !m.objectives[b.goal]) this.assignGoal(s, b);
+    // Hold the nearest accessible court while the commander calls for
+    // reinforcements on the other side of a sealed gate.
+    if (m.battle.mode==='siege' && s.team===1 && b.order==='none' && !m.commanders[1]?.orders[s.squad] &&
+        m.curtains.blocking(s.pos.x,b.gx)) {
+      const post=m.chain.find(i=>m.objectives[i].owner===1 && !m.curtains.blocking(s.pos.x,m.objectives[i].def.x));
+      if (post!==undefined) this.setGoal(b,post);
+    }
     const o = m.objectives[b.goal];
     const d = Math.hypot(o.def.x - s.pos.x, o.def.z - s.pos.z);
     if (d > o.def.r * 0.8) { b.state = AIState.Move; return; }
@@ -1378,6 +1422,37 @@ export class AISystem {
   }
 
   // ------------------------------------------------------------------ act
+
+  /** The player leads the first story breach. Siege reserves never
+   * dismantle their own defences, even under a direct move order. */
+  private canBreach(s: Soldier, gate: Section) {
+    const m=this.m;
+    if (this.breachObjective!==undefined) return false;
+    if (m.battle.mode!=='siege') return true;
+    if (s.team!==0) return false;
+    const direction=sideSign(0);
+    const next=m.chain.findIndex(i=>(m.objectives[i].def.x-gate.x)*direction>0);
+    return next>0 && m.objectives[m.chain[next-1]].owner===0;
+  }
+
+  /** One crew works a gate at a time. More soldiers can cover the approach
+   * or take over, but cannot all deliver a hit on the same frame. */
+  private workGate(s:Soldier, gate: Section) {
+    const m=this.m,t=m.time, work=this.gateWork.get(gate);
+    if (!work || t-work.last>0.3) {
+      this.gateWork.set(gate,{since:t,last:t});
+      return;
+    }
+    work.last=t;
+    if (t-work.since<2.25) return;
+    this.gateWork.delete(gate);
+    if (m.battle.destruction===false) m.raiseGate(gate);
+    else m.damageSection(gate);
+    if (s.gestureUntil<=t && gate.stage<3) {
+      s.gesture='point';
+      s.gestureUntil=t+1.8;
+    }
+  }
 
   /** Does the rest of a soldier's route cross a cell that is now closed? */
   private routeBlocked(s: Soldier, b: AIBrain) {
@@ -1565,7 +1640,24 @@ export class AISystem {
           }
           break;
         }
-        if (!this.steer(s, b, b.gx, b.gz, 1.5)) speed = 6.4;
+        // A breach anywhere along the wall returns the entire squad to
+        // ordinary pathfinding. While sealed, rally on the road.
+        const gate=!m.opts.training && m.curtains.blocking(s.pos.x,b.gx);
+        if (gate && this.canBreach(s,gate)) {
+          const dx=gate.x-s.pos.x,dz=gate.z-s.pos.z;
+          if (m.curtains.near(s.pos.x,s.pos.y,s.pos.z)===gate) {
+            face=crouch=true;
+            fyaw=yawTo(dx,dz);
+            b.destX=1e9; b.repathT=0;
+            this.workGate(s,gate);
+          } else if (!b.journey && !b.diversion && Math.abs(dx)<10 && Math.abs(dz)<3.3) {
+            // The gate and the last steps up to it can share one blocked
+            // nav cell. Walk the final metres between the bridge posts.
+            const lateral=dz+(s.id%5-2), distance=Math.hypot(dx,lateral);
+            b.mx=dx/distance; b.mz=lateral/distance;
+            speed=4.8;
+          } else if (!this.steer(s,b,gate.x-Math.sign(dx)*8,gate.z,0.6)) speed=6.4;
+        } else if (!this.steer(s, b, b.gx, gate ? gate.z : b.gz, 1.5)) speed = 6.4;
         // squad cohesion: whoever runs ahead of the squad leader eases off so the group arrives together
         const ld = m.commanders[s.team]?.leaders[s.squad];
         if (!m.frontier && speed > 3 && ld && ld !== s && ld.state === 'alive' && !ld.vehicle && ld.ai && ld.ai.goal === b.goal && b.trait !== 'lone') {
@@ -1732,7 +1824,13 @@ export class AISystem {
           crouch = true; face = true; fyaw = yawTo(rt.pos.x - s.pos.x, rt.pos.z - s.pos.z);
           rt.reviver = s; rt.treatmentAt=t;
           rt.reviveProg += dt / 2.4;
-          if (rt.reviveProg >= 1) { m.revive(rt, s); b.reviveTarget = null; b.thinkT = 0; }
+          if (rt.reviveProg >= 1) {
+            m.revive(rt, s);
+            // A rescue climb ends with the treatment. Don't keep the medic
+            // on sentry duty when the patient heads back to the squad.
+            if (b.roofPatient===rt) b.ladUntil=t;
+            b.reviveTarget = null; b.thinkT = 0;
+          }
         }
         break;
       }

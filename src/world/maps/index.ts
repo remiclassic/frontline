@@ -1,6 +1,7 @@
 import type { MapDef } from '../MapDef';
 import { MODE_IDS } from '../../config';
 import { strongholdMaps } from './strongholds';
+import { curtain } from './curtain';
 import { highlandMaps } from './highlands';
 import { wildlandMaps } from './wildlands';
 import { ravenspike } from './ravenspike';
@@ -236,18 +237,18 @@ function fortress(base:MapDef,id:string,name:string,description:string,points:nu
     id:'ABCD'[i], name:['Outer Village','Castle Grounds','Courtyard','High Keep'][i],
     x,z,r:19,site:i===0?'village' as const:'court' as const,raise:i*1.35
   }));
+  const road=[[-262,0],points[0]], flanks:number[][][]=[];
   for(let i=1;i<points.length;i++) {
     const [x,z]=points[i], gx=x-23;
-    props.push({k:'gatehouse',x:gx,z,yaw},{k:'drawbridge',x:gx-5,z,yaw});
+    const flank=(i===2?1:-1)*(id==='frostwatch'?-1:1);
+    const bay=id==='sunstone'?3:id==='frostwatch'?2:1;
+    const weak=curtain(props,gx,z,flank,(base.size??600)/2,bay);
+    // Give the switchbacks a straight final approach over each bridge.
+    road.push([gx-19,z],[x,z]);
+    const [prevX,prevZ]=points[i-1];
+    const fork=[(gx-19)*.7+prevX*.3,z*.7+prevZ*.3];
+    flanks.push([fork,[gx-20,weak],[gx+7,weak],[x,z+flank*7]]);
     for (const side of [-1,1]) {
-      props.push({k:'bastion',x:gx,z:z+side*9.2,yaw});
-      const count=id==='sunstone'?3:id==='frostwatch'?1:2;
-      for(let j=0;j<count;j++) props.push({k:'rampart',x:gx,z:z+side*(16.2+j*6),yaw});
-      const edge=z+side*(count*6+13.2);
-      if (i===3 || id==='frostwatch') {
-        for(let j=0;j<5;j++) props.push({k:'rampart',x:gx+4.3+j*6,z:edge});
-        props.push({k:'bastion',x:gx+35.7,z:edge,yaw:-yaw});
-      }
       props.push({k:'crates',x:x-8,z:z+side*12,s:3});
     }
     props.push({k:'depotcrate',x:x+4,z:z+8},{k:'aidpost',x:x+3,z:z-13,yaw:Math.PI},{k:'house',x:x+(i===3?4:9),z:z+(i===3?15:12),w:10,d:7});
@@ -262,14 +263,14 @@ function fortress(base:MapDef,id:string,name:string,description:string,points:nu
     terrain:{...base.terrain,river:undefined,ponds:undefined,seed:base.terrain.seed+123,
       siteMin:8,siteMax:9,hills:[{x:30,z:-175,h:25,r:66},{x:164,z:156,h:32,r:79}]},
     objectives, koth:2, props,trenches:[],fields:[],
-    roads:[[[-262,0],...points,[262,0]],points.map(([x,z])=>[x,z+49])],
+    roads:[[...road,[262,0]],...flanks],
     vegetation:{...base.vegetation,forest:base.vegetation.forest-0.065},
     groves:points.slice(1).map(([x,z])=>({x,z,r:50,clear:true})),
     vehicles:[...GREEN_VALLEY.vehicles],modes:['siege',...ALL_MODES]};
 }
-export const oakheart=fortress(GREEN_VALLEY,'oakheart','Oakheart Keep','A wooded ascent past village orchards, watchtowers and a double curtain wall.',[[-160,-24],[-58,0],[46,21],[151,0]]);
-export const frostwatch=fortress(FROSTLINE,'frostwatch','Frostwatch Citadel','A switchback mountain road climbs through narrow snowbound courts.',[[-162,50],[-57,-30],[46,39],[152,-21]]);
-export const sunstone=fortress(DUST_BASIN,'sunstone','Sunstone Fortress','Wide sandstone walls and teal standards guard the fountain courts.',[[-168,-58],[-57,-52],[39,-16],[135,46]]);
+export const oakheart=fortress(GREEN_VALLEY,'oakheart','Oakheart Keep','Three walls cross the wooded valley. Force each bridge or follow the orchard tracks to cracked stone.',[[-160,-24],[-58,0],[46,21],[151,0]]);
+export const frostwatch=fortress(FROSTLINE,'frostwatch','Frostwatch Citadel','A switchback climbs through three snowbound courts. Look for split gold seals between the watchtowers.',[[-162,50],[-57,-30],[46,39],[152,-21]]);
+export const sunstone=fortress(DUST_BASIN,'sunstone','Sunstone Fortress','Wide sandstone walls guard the fountain courts. Break the gates or take the longer track to the weakest stone.',[[-168,-58],[-57,-52],[39,-16],[135,46]]);
 
 const originals = {
   valley: GREEN_VALLEY, dust: DUST_BASIN, frost: FROSTLINE, iron: IRON_DISTRICT, coast: BROKEN_COAST,

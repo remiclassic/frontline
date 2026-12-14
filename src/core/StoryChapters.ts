@@ -40,7 +40,7 @@ function chapter(id: string, title: string, map: string, puzzleFirst: boolean,
 export const storyChapters: StoryChapter[] = [
   chapter('01', 'The extra leaf', 'oakheart', false,
     'It’s Bell Day. You pull the rope for the morning roll. Eight brass tabs rise. A ninth knock tips Clover’s inkwell just as a Karst patrol rides in after the mail.',
-    'Secure Outer Village and identify the leaf no household claimed.',
+    'Secure Outer Village, break through to Castle Grounds and identify the unclaimed leaf.',
     'On the back, two words in printer’s ink. “Still here.” The signature reads Fen. Marshal Rowan presses his seal into your paw. A tiny chip catches your sleeve. “Start at Printer Street.”'),
   chapter('02', 'Read it in the rain', 'mourning', true,
     'Rain has washed the addresses off a stack of proofs. The clerk took a rubbing across the canal before the cordon closed. His printing plate still shows the way.',
@@ -197,8 +197,9 @@ export function storyPhases(id:string, choices:StoryChoices, difficulty:Difficul
   };
 
   switch(id) {
-    case '01': return [mission('Take Outer Village A. Spend 25 seconds there under your banner. Switch to the Medic to help a fallen patrol member.',[
+    case '01': return [mission('Hold Outer Village A for 25 seconds. Follow the track to the split gold seal or force the gate. Face it and hold Use to break through, then enter Castle Grounds B.',[
       reach('A','Stay at friendly Outer Village A for 25 s',25),
+      {kind:'breach',team:0,obj:'B',text:'Break through to Castle Grounds B'},
       {kind:'rescue',team:0,count:1,optional:true,text:'Revive one teammate'},
     ],{
       teamSize:6,minutes:8,time:'morning',vehicles:[],owners:{A:-1,B:1,C:1,D:1},
@@ -269,7 +270,7 @@ export function storyPhases(id:string, choices:StoryChoices, difficulty:Difficul
       events:[radio(6,'Wisp · Climb above the rooftops. A pass within 45 metres of the market flag will do.'),
         radio(60,'Wisp · The old chapel is the next stop after the market. You can change soldiers on the tactical map.')],
     })];
-    case '12': return [native('siege','Take Pilgrim Market, Orchard Gate, Chapel Court and Crown Hall in order. Each banner opens a gate. Reach the hall before time or tickets run out.',
+    case '12': return [native('siege','Take Pilgrim Market, Orchard Gate, Chapel Court and Crown Hall in order. Hold Use at a gate to force the bridge or break the cracked stone under a split gold seal.',
       {layer:'signature',teamSize:16,minutes:28,tickets:360+reserve,battlegroups:['mechanized','logistics'],weather:'rain',time:'morning'})];
     case '13': return [mission((council?'Nell’s couriers secured the crossing. ':'A Karst patrol stood down after reading the order. ')+
       'Restore the marked Haven and report to Assembly Square D under your banner.',[
@@ -314,7 +315,7 @@ export function storyPhases(id:string, choices:StoryChoices, difficulty:Difficul
     })];
     case 'D09': return [native('survival','Defend Courtyard C against all four waves. Keep the flag and at least one reinforcement.',
       {minutes:8,tickets:75,teamSize:12,vehicles:false})];
-    case 'D10': return [native('siege','Take the four banners from Outer Village to High Keep. Each capture opens the next gate.',
+    case 'D10': return [native('siege','Take four banners from Outer Village to High Keep. Hold Use at a gate or wall to break through. Follow the side tracks to the split gold seals for a faster breach.',
       {teamSize:16,minutes:18,tickets:300+reserve,time:'sunset'})];
     case 'D11': return [native('raas','Follow the revealed chain from Caravan Fort. Attack the next flag and defend the previous one. Win on tickets.',
       {teamSize:12,seed:4311,minutes:12,tickets:165})];

@@ -3,6 +3,7 @@ import { WARD } from '../config';
 import { arsenalItem } from '../core/Arsenal';
 import { UNIT } from '../world/Geo';
 import { WATER_Y, MAP } from '../world/Layout';
+import type { Section } from '../world/Dynamic';
 import type { Smoker } from '../world/WorldBuilder';
 import type { Match } from '../sim/Match';
 import type { ImpactKind } from '../sim/PropPhysics';
@@ -277,6 +278,38 @@ export class Effects {
   debris(x: number, y: number, z: number, color: number, count: number, size = 0.13) {
     if (this.far(x, z, 160)) return;
     for (let i = 0; i < this.n(count); i++) this.spawn(x + rnd(0.6), y + rnd(0.4), z + rnd(0.6), rnd(3.5), 1 + Math.random() * 3, rnd(3.5), 0.9 + Math.random() * 0.5, size, size * 0.7, color, color, 9, 1.2);
+  }
+
+  /** Keep the path readable. Falling debris parts down the middle and dust hugs the edges. */
+  fortressOpening({ x, y, z, yaw, w, h, d, kind, raised, color }: Section) {
+    if (this.far(x,z,145)) return;
+    const c=Math.cos(yaw), s=Math.sin(yaw), gate=kind==='gate', quiet=this.reducedMotion();
+    if (!raised) {
+      const count=this.n(quiet ? 6 : gate ? 27 : 22);
+      for (let i=0;i<count;i++) {
+        const side=i%2 ? -1 : 1, u=side*Math.random()*w*.45;
+        const vx=side*(1.2+Math.random()*2), vz=rnd(quiet ? .8 : 3.4);
+        const size=gate ? .10+rnd(.04) : .36+rnd(.19);
+        const tint=i%3 ? color : gate ? 0xc28a52 : 0x756a61;
+        this.spawn(x+c*u,y+h*(.55+rnd(.32)),z-s*u,
+          c*vx+s*vz,rnd(1.6),-s*vx+c*vz,.95+Math.random()*.25,
+          size,size*.75,tint,tint,11,.35,0,gate ? 5 : 1.35);
+      }
+    }
+    for (const side of [-1,1]) {
+      const u=side*(raised ? w/2+.5 : w*.43), px=x+c*u, pz=z-s*u;
+      for (let i=0;i<this.n(quiet ? 1 : 5);i++) {
+        const face=i%2 ? -1 : 1, v=face*(d/2+.2), speed=face*(1.6+Math.random()*2.5);
+        this.spawn(px+s*v,y+.58,pz+c*v,s*speed,.8+rnd(.45),c*speed,
+          .75+Math.random()*.3,.28,quiet ? .48 : 1.2,this.dirt2,this.dirt,.4,1.7);
+      }
+      // Two brass winches throw gold sparks as the gate slides up.
+      if (raised && !quiet) for (let i=0;i<this.n(6);i++) {
+        const v=i%2 ? -1.7 : 1.7;
+        this.spawn(px+s*v,y+1.65,pz+c*v,rnd(1.4),4+rnd(2),rnd(1.4),.85,
+          .09,.035,starlight,ember,10,.4,1.7);
+      }
+    }
   }
 
   /** Light straw hangs in the air while the heavier splinters drop quickly. */

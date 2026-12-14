@@ -217,6 +217,8 @@ On a controller, D-pad down toggles Build, left and right cycle plans, **X** rot
 
 Choose **Start story** to join Clover and Marshal Rowan for the Bell Day roll. **Watch introduction** plays the opening on its own from any chapter. The campaign includes 90 in-engine scenes. Short replies shape conversations, while the four campaign decisions change later scenes and the ending. Use the scene buttons on a chapter page to revisit moments you’ve reached.
 
+In Chapter 1, hold **Outer Village A** for 25 seconds. Stand close to the gate or a wall, face it and hold **Use** (**E** by default). Break the gate to lower the drawbridge, or follow the track to a split gold seal for the quickest breach. Enter **Castle Grounds B** on foot.
+
 **Auto** advances the dialogue until your next reply or the end of the scene. Use the arrow keys to move between lines, **1** or **2** to answer and **Esc** to return to the briefing. **Skip scene** continues to the next activity. Where available, **Read aloud** uses English voices installed on your device.
 
 The menu shows your current chapter and completed chapters. Completed field stages, puzzles and choices save in this browser. Leaving during a battle restarts that stage. Use **About & saves** to transfer progress, **Journal** to review decisions and **Replay chapter** to practise without changing your story. Detours open after chapters 4, 8, 12 and 14.

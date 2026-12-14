@@ -195,7 +195,7 @@ export const MORE_EXAMPLES: Scenario[] = [
     ['frostwatch','Pass of Pines','Climb the switchbacks and secure the snowy courtyard.'],
     ['sunstone','Amber Bells','Cross the fountain squares and reach the sandstone keep.'],
   ].map(([map,title,brief],i)=>ex('aurora','ironwood',P,{
-    id:map+'march',map,title,brief,desc:brief,briefing:brief+' Capture each banner to raise the next gate. The defenders win if time expires.',
+    id:map+'march',map,title,brief,desc:brief,briefing:brief+' Take the banners in order. Stand close and hold Use to force a gate or break a wall. Split gold seals mark the weakest stone. The defenders win if time expires.',
     mode:'siege',minutes:18,rating:i+2,bg:['combined','combined'],tickets:[300,300],plan:'attack',
     goals:[cap(P,'A','Take the village'),cap(P,'B','Take the grounds'),cap(P,'C','Take the courtyard'),cap(P,'D','Take the keep')],
     events:[say(3,'The first banner lies in the outer village.',P)],
@@ -238,8 +238,8 @@ export const MORE_EXAMPLES: Scenario[] = [
   }),
   ex('nwc','karst',P,{
     id:'crownprocession', map:'kingsfall', title:'The Bell Ringers', brief:'Raise the banners up to Crown Hall.',
-    desc:'The market opens the first gate. Three courtyards stand between your column and Crown Hall.',
-    briefing:'Capture each banner in turn to raise the next gate. The orchard path leads around the walls. The chapel stands above the road to Crown Hall.',
+    desc:'Three walls divide the climb from Pilgrim Market to Crown Hall.',
+    briefing:'Take the banners in order. Hold Use at a gate to drop the bridge, or follow the orchard track and break through the cracked wall at the split gold seal.',
     mode:'siege', layer:'signature', time:'morning', weather:'overcast', size:16, minutes:20, rating:4, plan:'attack',
     bg:['mechanized','logistics'], tickets:[310,310],
     goals:[cap(P,'A','Clear Pilgrim Market'),cap(P,'B','Take Orchard Gate'),cap(P,'C','Raise the chapel banner'),cap(P,'D','Enter Crown Hall')],

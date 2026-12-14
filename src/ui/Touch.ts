@@ -42,7 +42,7 @@ const CTX: Record<string, [string, string]> = { '@':['Enter','CALL MECH'], '0':[
 const WORDS: [RegExp, string][] = [
   [/\[0\] Push/g,'[PUSH]'], [/\[0\] /g,'••• '],
   [/\[E\] Carry/g,'[CARRY]'], [/\[E\] Load/g,'[LOAD]'], [/\[J\] Release/g,'[RELEASE]'],
-  [/\[E\] Open gate/g,'[OPEN] Gate'], [/\[E\] Close gate/g,'[CLOSE] Gate'],
+  [/\[E\] Open gate/g,'[OPEN] Gate'], [/\[E\] Close gate/g,'[CLOSE] Gate'], [/\[E\] Breach/g,'[BREACH]'],
   [/hold \[F\] first aid · \[J\] drag to a medic/g,'hold [AID] or tap [DRAG]'],
   [/\[Space\] (Vault|Climb ledge)/g,'[JUMP] $1'], [/\[E\]/g, '[USE]'], [/\[F\]/g, '[REVIVE · FIX]'], [/\[Q\]/g, '[ORDERS]'], [/\[K\]/g, '[BANDAGE]'], [/\[J\]/g, '[DRAG]'], [/\[B\]/g, '[BUILD]'],
   [/\[L\]/g, '[PASSENGERS OUT]'], [/\[X\]/g, '[SWITCH SEAT]'], [/\[U\]/g, '[TAKE DOWN]'], [/\[Space\]/g, '[UP]'], [/\[Ctrl\]/g, '[DOWN]'],
@@ -489,7 +489,7 @@ export class TouchControls {
     const useButton = this.ctx.querySelector('[data-tb="ctx-E"]');
     const useLabel=pr.includes('[E] Gather')?'GATHER':pr.includes('[E] Call final')?'EVAC':
       pr.includes('Paw tag')?'TAG':pr.includes('[E] Load')?'LOAD':pr.includes('[E] Carry')?'CARRY':
-      pr.includes('[E] Open gate')?'OPEN':pr.includes('[E] Close gate')?'CLOSE':'USE';
+      pr.includes('[E] Open gate')?'OPEN':pr.includes('[E] Close gate')?'CLOSE':pr.includes('[E] Breach')?'BREACH':'USE';
     if (useButton && useButton.textContent!==useLabel) useButton.textContent=useLabel;
     const aidButton=this.ctx.querySelector('[data-tb="ctx-F"]');
     const aidLabel=pr.includes('first aid')?'AID':pr.includes('[F] Revive')?'REVIVE':CTX.F[1];

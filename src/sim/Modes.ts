@@ -420,7 +420,11 @@ export const RULES: Record<GameMode, ModeRules> = {
       m.ev.on('capture',({team}: {team:number})=>{
         if (team!==0) return;
         const gate=gates[held(m,0)-1];
-        if (gate && gate.stage<3) m.raiseGate(gate);
+        if (gate && gate.stage<3) {
+          if (!gate.curtain || m.battle.destruction===false) m.raiseGate(gate);
+          else if (m.curtains.blocking(gate.x-1,gate.x+1))
+            m.radio(0,null,['Force the gate or break the wall at the split gold seal.'],{},true);
+        }
         const next=front(m,0);
         if (next<0) return;
         for (const cmd of m.commanders) for (let i=0;i<cmd.plan.length;i++) {
@@ -436,7 +440,9 @@ export const RULES: Record<GameMode, ModeRules> = {
       : m.tickets[0]<=0 || m.time>=m.duration ? {winner:1,reason:'The keep held'} : null,
     status: (m,t)=>{
       const o=m.objectives[front(m,0)];
-      return o ? (t===0?'Take ':'Defend ')+o.def.name+' · '+held(m,0)+'/'+m.objectives.length : 'Keep secured';
+      if (!o) return 'Keep secured';
+      const siege=t===0 && m.battle.destruction!==false && m.curtains.blocking(HQ[0].x,o.def.x);
+      return (siege?'Breach gate or cracked wall · ':t===0?'Take ':'Defend ')+o.def.name+' · '+held(m,0)+'/'+m.objectives.length;
     },
     summary: m=>'Banners taken '+held(m,0)+' / '+m.objectives.length,
   },

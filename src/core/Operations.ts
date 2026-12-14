@@ -108,7 +108,7 @@ const lantern:Operation={
         {team:0,kind:'recover',text:'Restore the truck east of A to 85% hull and 75% mobility'},
         {team:0,kind:'capture',obj:'C',optional:true}
       ],{time:'sunset'})},
-    {title:'Lights over Oakheart',brief:'Raise each banner in order to open the three gates. The last banner is inside the keep.',win:-1,loss:-1,
+    {title:'Lights over Oakheart',brief:'Take the banners in order up to High Keep. Hold Use at a gate to lower the bridge or breach the wall at a split gold seal.',win:-1,loss:-1,
       scenario:serviceMission('lantern-keep','Lights over Oakheart',[
         {team:0,kind:'capture',obj:'D',text:'Reach and secure the High Keep'},
         {team:0,kind:'rescue',count:4,optional:true}

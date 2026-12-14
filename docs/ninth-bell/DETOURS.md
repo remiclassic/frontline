@@ -112,7 +112,7 @@ Four little music stands appear beside the river steps in the epilogue.
 
 **Sunstone Fortress · Castle Siege · 18 min**
 
-The potters have offered their kilns to bake roof tiles for the river villages. Carry the company’s banners from Outer Village through Castle Grounds and Courtyard. Each capture opens the next gate. Take High Keep to let the potters return.
+The potters have offered their kilns to bake roof tiles for the river villages. Carry the company’s banners from Outer Village through Castle Grounds and Courtyard. Hold **Use** at each gate to lower its bridge or breach the sandstone at a split gold seal. Take High Keep to let the potters return.
 
 At a fountain, measure exactly four cups for a test batch using unmarked five- and three-cup jugs. Fill, empty or pour until a jug fills or empties. **Fill five, pour into three, empty three, transfer the remaining two into three, refill five, top off three.** Four remain in the larger jug. A history strip permits undo and shows both levels after each move.
 

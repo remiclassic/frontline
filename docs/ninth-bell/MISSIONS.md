@@ -14,11 +14,11 @@ Each chapter lists the intended experience on Normal. The pressure rating runs f
 
 **Opening.** Start in control. Carry a bench from Outer Village A to the Bell Day stalls. Hang one family leaf with Clover, then pull the roll rope. Eight tabs rise on a wooden receiver. A ninth knock tips the inkwell. Bryn rides in with the undelivered mail. The first shots scatter the empty stalls after everyone has reached shelter.
 
-**Fight.** Cross two short orchard lanes with a four-person patrol. One group of three Karst riflemen occupies the carts. When the player crosses the cider press a second group enters from the gate. A marked patrol member goes down behind a stone wall. Switch to the rabbit Medic or call the field team, then personally escort the rescued patrol member back to the stall. The second route lets anyone finish. No civilian health bars.
+**Fight.** Hold Outer Village A for 25 seconds. The Karst patrol pushes past the carts as reinforcements arrive from the gate. Walk up to the gate or a section of wall, face it and hold **Use**. Forcing the gate lowers the bridge. The cracked stone beneath a split gold seal gives way fastest. Enter Castle Grounds B on foot.
 
 **Puzzle 01 · The unclaimed carving.** Match three mail tags to matching household leaves by the cut on the edge and the brand in the middle. The tags are round/apple, square/apple and round/wheel. The leaves include all three plus fork/wheel. Same brand alone is insufficient. The press rejects a wrong edge with a raised outline. Turn over **fork/wheel** to find a printer’s mark and the words *Still here. — Fen*. The leaf becomes the journal tab.
 
-**Exit.** The patrol carried an order to impound all unregistered mail before the roll. Rowan points to Printer Street. *“Find who sent it.”* He stamps a dated travel pass in front of you. His seal has a chip in its rim. Retry from the emptied stalls. **Feat** — return with the patrol member before reinforcements arrive at the square.
+**Exit.** The patrol carried an order to impound all unregistered mail before the roll. Rowan points to Printer Street. *“Find who sent it.”* He stamps a dated travel pass in front of you. His seal has a chip in its rim. Retry from the emptied stalls. **Feat** — revive one teammate.
 
 ### 02 · Read it in the rain
 
@@ -150,7 +150,7 @@ Use a story layout ordered A → B → C → D. In the ordinary three-flag layou
 
 **Kingsfall Citadel · 39 min · Pressure 5/5 · Castle Siege, full company**
 
-**Fight.** Start at Pilgrim Market A in rain. At Orchard Gate B choose a packed avenue or the longer garden. Order a reserve to the aid post, then take the path behind the chapel or follow the bridge to Chapel Court C. Give the player a resupply interval. The last Karst guard gives up the outer stairs to contest Crown Hall D from both wings. Secure D with the remaining tickets. Keep real banner order and gate logic. A checkpoint at each captured court preserves the open gates. A staged relief detachment prevents a nearly empty checkpoint from trapping the player.
+**Fight.** Start at Pilgrim Market A in rain. Take the banners in order at Orchard Gate B, Chapel Court C and Crown Hall D. At each wall, hold **Use** up close to force the gate and lower the bridge or break through a rampart. The orchard and chapel tracks lead to cracked stone marked with split gold seals. Order a reserve to the aid post and resupply before the final push. The last Karst guard gives up the outer stairs to contest Crown Hall from both wings. Secure D with the remaining tickets. A checkpoint at each captured court preserves the open gates and breaches. A staged relief detachment prevents a nearly empty checkpoint from trapping the player.
 
 **Puzzle 12 · Which copy came last?** At the secured hall, lift the royal standard against a window. Three overlays survive. The **household list** lies under the stitched border. A reversed name in wet household ink transferred to the back of the **survey**. It was pierced by that same stitching before the **vacancy seal** covered both holes. The seal has the chipped rim from chapter 01. Layer **list → stitched survey → seal**, rotate the last piece to match the chip and identify Rowan from his seal, Senn’s intact crest and an unsealed clerk’s stamp. Misalignment exposes the thread still underneath. A witness has signed beside Rowan’s name. The order was sealed after the families moved in. Two three-mark outlet ratings sit under the folded edge.
 

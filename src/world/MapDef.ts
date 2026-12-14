@@ -12,7 +12,7 @@ export type PropKind = 'aidpost' | 'depotcrate' | 'bastion' | 'rampart' | 'gateh
 export interface ObjectiveDef { id: string; name: string; x: number; z: number; r: number; site?: SiteKind; /** extra height added to the flattened site (hilltops) */ raise?: number; }
 export interface Site { x: number; z: number; r: number; h: number; kind: string; }
 /** A placed asset. Lines (wall, fence, sandbags) use x2/z2; boxes use w/d; s is a free scale / count. */
-export interface Prop { damage?: number; k: PropKind; x: number; z: number; yaw?: number; x2?: number; z2?: number; w?: number; d?: number; s?: number; }
+export interface Prop { curtain?: boolean; damage?: number; k: PropKind; x: number; z: number; yaw?: number; x2?: number; z2?: number; w?: number; d?: number; s?: number; }
 
 export type PaletteKey = 'grassA' | 'grassB' | 'dry' | 'forest' | 'dirt' | 'dirtDark' | 'rock' | 'rockHi' | 'sand' | 'wet' | 'fieldA' | 'fieldB' | 'fieldC' | 'hq' | 'village' | 'depot' | 'farm' | 'trench' | 'peak';
 

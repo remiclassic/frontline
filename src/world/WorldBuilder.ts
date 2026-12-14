@@ -1390,7 +1390,19 @@ export class WorldBuilder {
     const palette=masonry(MAP.weather.precip);
     const {stone,cap,cloth}=palette;
     if (p.k==='rampart') {
-      this.dyn.section(this.col,'rampart',x,f.y0-0.45,z,yaw,6.03,5.65,2.2,stone);
+      // Step the masonry over the hills. Sink each bay below its lowest
+      // corner and keep the parapet high enough on the uphill approach.
+      let base=f.y0-.45, top=f.y0+5.2;
+      if (p.curtain) {
+        for (const u of [-3,-1,1,3]) for (const v of [-1.5,1.5]) {
+          const ground=this.h(...f.w(u,v));
+          base=Math.min(base,ground-.55);
+          top=Math.max(top,ground+4.9);
+        }
+      }
+      const bay=this.dyn.section(this.col,'rampart',x,base,z,yaw,6.03,top-base,2.2,stone);
+      bay.curtain=p.curtain;
+      if (bay.curtain) bay.rubbleY=[this.h(...f.w(-2.2,0)),this.h(...f.w(2.2,0))];
       return;
     }
     if (p.k==='drawbridge') {
@@ -1407,7 +1419,8 @@ export class WorldBuilder {
       return;
     }
     if(p.k==='gatehouse') {
-      this.dyn.section(this.col,'gate',x,f.y0-0.42,z,yaw,8.1,5.23,0.55,WOOD);
+      this.dyn.section(this.col,'gate',x,f.y0-0.42,z,yaw,8.1,5.23,0.55,WOOD).curtain=p.curtain;
+      if (p.curtain) this.scatterFree.push([x,0,5,MAP_HALF,0]);
       for(const side of [-1,1]) {
         f.box(side*4.59,-0.65,0,1.24,5.7,2.35,stone);
         this.nav.blockRect(...f.w(side*4.59,0),0.62,1.18,yaw);
@@ -2185,10 +2198,13 @@ export class WorldBuilder {
     switch (o.site) {
       case 'court': {
         // A clear entry lane, with stands of local trees framing the approach.
+        const seal=MAP.props.find(p=>p.curtain && p.damage===2 && Math.abs(p.x-o.x+23)<2);
         for(const side of [-1,1]) {
           for(let i=0;i<9;i++) {
             const x=o.x-32-hash2(i,side,13)*14;
             const z=o.z+side*(13.05+i*3.6);
+            // Keep the split seal visible above the side path on the approach.
+            if (seal && Math.sign(seal.z-o.z)===side && Math.abs(z-o.z)<Math.abs(seal.z-o.z)+3 && i!==0) continue;
             const size=1.02+hash2(i,side,77)*0.52;
             const kind=i%3===0?MAP.vegetation.treeB:MAP.vegetation.treeA;
             const y=this.h(x,z);

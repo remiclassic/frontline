@@ -35,12 +35,18 @@ Select a map name for an in-game photo. Width is the full map extent. On the sma
 | [Shattered Coast](../public/fields/shattered.jpg) | 800 m | Invasion · 20v20 | Follow the waterfront from Netmakers Row through Gull Quay to Salt Stores, or take the inland road past Broken Fort. The two lights mark the inlets. | Leviathan Expedition |
 | [Twinfang Canyon](../public/fields/twinfang.jpg) | 600 m | Frontlines · 16v16 | Fang Bridge connects the keeps. The northern shallows offer a second crossing between the two outposts. | Hold the Kingdom |
 | [Frostbite Pass](../public/fields/frostbite.jpg) | 800 m | Convoy · 12v12 | The supply truck is the objective. Drive a train along the siding for a separate delivery bonus. The frozen lake opens a southern route. | Crystal Rush |
-| [Kingsfall Citadel](../public/fields/kingsfall.jpg) | 600 m | Castle Siege · 16v16 | Follow the banners from Pilgrim Market to Crown Hall. Three gatehouses divide the climb, with paths through the orchard and behind the chapel. | Siege of the Beasts |
+| [Kingsfall Citadel](../public/fields/kingsfall.jpg) | 600 m | Castle Siege · 16v16 | Take the banners from Pilgrim Market to Crown Hall in order. Force the gates or follow the orchard and chapel tracks to the split gold seals. | Siege of the Beasts |
 | [Ashwick City](../public/fields/ashwick.jpg) | 400 m | Team Deathmatch · 8v8 | The courtyards lead to Mill Bridge. Look south of the mill for a shallow crossing if the bridge falls. | Ancient Relic Hunt |
 | [Blackhammer Works](../public/fields/blackhammer.jpg) | 400 m | Skirmish · 6v6 | Five minutes, one loading yard. The yellow crane marks the north lane. A service trench passes the storage tanks. | Kingdom Salvage |
 | [The Hollowlands](../public/fields/hollowlands.jpg) | 800 m | Hidden Supplies · 20v20 | Look for three caches. Follow the high trail to Antler Shrine or take the low road through the pools at Sunken Court. | Resource Wars |
 | [Dreadmarsh](../public/fields/dreadmarsh.jpg) | 600 m | Advance and Secure · 16v16 | Lanterns mark the causeway through the fog. The bell tower marks the northern ford. Boats can cross the estuary to the south. | Leviathan Expedition |
 | [Emberfall](../public/fields/emberfall.jpg) | 600 m | King of the Hill · 12v12 | The arches mark Ashen Temple. The quarry road circles the crater. In Conquest, Fumarole and Broken Kiln also count. | Crystal Rush |
+
+## Breaking through fortress walls
+
+At Oakheart Keep, Frostwatch Citadel, Sunstone Fortress and Kingsfall Citadel, three walls span the field. On foot, stand close, face a gate or wall and hold **Use** (**E** by default). Forcing a gate lowers the drawbridge. Any rampart can break, but cracked panels bearing a split gold seal give way fastest.
+
+In **Castle Siege**, take each banner in order. If you turn **Structural damage** off, each capture opens the next gate automatically.
 
 ## Try another objective
 

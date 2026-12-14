@@ -7,13 +7,46 @@ import type { Vehicle } from '../sim/Vehicle';
 import type { Soldier } from '../sim/Soldier';
 import { SQUAD_KINDS, WARD } from '../config';
 import { cellCentre, canTake, ironTarget, TERR_CELL } from '../sim/Modes';
+import { huntPin } from './HuntHUD';
+import { frontierPins } from './FrontierHUD';
+import { ironPins } from './IronHUD';
 
 export const COL = { friend: '#5aa9e6', enemy: '#f0604d', neutral: '#d9d8d0', squad: '#86e07f', amber: '#f2b33d' };
 const BASE = 840;
 
-import { huntPin } from './HuntHUD';
-import { frontierPins } from './FrontierHUD';
-import { ironPins } from './IronHUD';
+/** Draw the actual remaining stone on both maps. A broken panel leaves
+ * a gap in the line. Gold diamonds turn into green crossing bars. */
+export function drawCurtains(ctx:CanvasRenderingContext2D,m:Match,X:(x:number)=>number,Z:(z:number)=>number,k:number,u=1,mini=false) {
+  if(!m.curtains.lines.length)return;
+  ctx.save();
+  for (const {gate,walls} of m.curtains.lines) {
+    const x=X(gate.x), w=Math.max(2.2*k,2*u);
+    if (x < -w-8 || x>ctx.canvas.width+w+8) continue;
+    ctx.fillStyle='#24212ae0';
+    for (const b of walls) if(b.stage!==3) ctx.fillRect(x-w/2,Z(b.z-b.w/2),w,b.w*k+.4);
+    const crossing=(z:number)=>{
+      ctx.fillStyle='#162a20';
+      ctx.fillRect(x-6*u,z-2.5*u,12*u,5*u);
+      ctx.fillStyle='#92f1b5';
+      ctx.fillRect(x-5*u,z-u,10*u,2*u);
+    };
+    for (const b of walls) {
+      const y=Z(b.z);
+      if (b.stage===3) crossing(y);
+      if (b.stage!==2 || m.battle.destruction===false) continue;
+      const r=5*u;
+      ctx.fillStyle='#ffcc56';ctx.strokeStyle='#462519';ctx.lineWidth=1.6*u;
+      ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);
+      ctx.closePath();ctx.fill();ctx.stroke();
+    }
+    if(gate.stage===3) crossing(Z(gate.z));
+    else if (mini) {
+      ctx.fillStyle='#321b0e';ctx.fillRect(x-4*u,Z(gate.z)-4*u,8*u,8*u);
+      ctx.fillStyle='#ffbc5a';ctx.fillRect(x-2*u,Z(gate.z)-3*u,4*u,6*u);
+    }
+  }
+  ctx.restore();
+}
 
 /** Pre-render the static tactical map: terrain, roads, structures and grid. */
 export function buildMapBase(terrain: Terrain, nav: NavGrid): HTMLCanvasElement {
@@ -146,6 +179,7 @@ export const MAP_FILTERS: MapFilters = { units: true, vehicles: true, objectives
 export const FILTER_NAMES: [keyof MapFilters, string][] = [['units', 'Soldiers'], ['vehicles', 'Vehicles'], ['objectives', 'Objectives'], ['supply', 'Supply'], ['marks', 'Reports'], ['orders', 'Orders'], ['grid', 'Grid'], ['elevation', 'Elevation']];
 /** The legend: every symbol the map uses, with the shape described in words so that colour is never the only cue. */
 export const LEGEND: [string, string, string][] = [
+  ['◆', 'amber', 'Cracked wall · green bar marks an open passage'],
   ['●', 'friend', 'Friendly soldier (green: your squad)'], ['✚', 'friend', 'Friendly soldier down'], ['▮', 'friend', 'Friendly vehicle (pale: empty)'],
   ['◆', 'enemy', 'Enemy soldier, seen or reported'], ['■', 'enemy', 'Enemy vehicle, reported'], ['⌂', 'enemy', 'Enemy outpost, reported'],
   ['▼', 'amber', 'Marked position'], ['✎', 'amber', 'Note you placed'], ['◇', 'amber', 'Event or convoy'],
@@ -317,9 +351,10 @@ export class MapView {
         ctx.fillStyle='#fff'; font(9); ctx.fillText('CLOSED',x,y+23*u);
       }
     }
+    drawCurtains(ctx,m,X,Y,k,u);
     // Local breach markers stay off the overview and refresh with each section.
     if(F.objectives && Z>=2)for(const part of m.dyn.sections){
-      if(part.stage!==3 || (part.kind!=='house'&&part.kind!=='rampart'))continue;
+      if(part.curtain || part.stage!==3 || (part.kind!=='house'&&part.kind!=='rampart'))continue;
       const x=X(part.x),y=Y(part.z);
       if(!seen(x,y))continue;
       ctx.save();

@@ -30,6 +30,10 @@ export interface Breakable {
 
 /** The parts of a battlefield that change during a match. Built with the map, reset at the start of every match. */
 export interface Section {
+  /** Part of a continuous gatehouse line on a fortress battlefield. */
+  curtain?: boolean;
+  /** Terrain under the left and right rubble piles, above the buried footing. */
+  rubbleY?: [number,number];
   /** The last roof bay rests on this wall. Keep it out of the ground navigation grid. */
   gable?: {x:number;y:number;z:number;w:number;h:number;d:number;color:number;col:Collider|null};
   id: number; kind: 'wall' | 'house' | 'crate' | 'gate' | 'rampart' | 'span' | 'pine' | 'parapet';
@@ -38,6 +42,12 @@ export interface Section {
   x:number; y:number; z:number; yaw:number; w:number; h:number; d:number; color:number;
   rails?: Collider[];
   initial?:number; raised?:boolean; savedStage?:number; reopenAt?:number; moveUntil?:number; stage:number; col:Collider|null; nav?:number[];
+}
+
+export function sectionHeight(b: Section) {
+  if (b.kind==='span') return b.h;
+  if (b.curtain && b.kind==='rampart') return b.h*(b.stage===2 ? .8 : b.stage===1 ? .92 : 1);
+  return b.h*(b.stage===2 ? .42 : b.stage===1 ? .85 : 1);
 }
 
 export class DynamicWorld {
@@ -87,7 +97,7 @@ export class DynamicWorld {
       if (b.col) this.props.set(b.col,b);
       return;
     }
-    b.col = stage === 3 ? null : world.addBox(b.x,b.z,b.w/2,b.d/2,b.yaw,b.y,b.y+b.h*(b.kind==='span'?1:stage===2?0.42:stage===1?0.85:1),b.material??(b.kind==='crate'||b.kind==='gate'?MAT_WOOD:0));
+    b.col = stage === 3 ? null : world.addBox(b.x,b.z,b.w/2,b.d/2,b.yaw,b.y,b.y+sectionHeight(b),b.material??(b.kind==='crate'||b.kind==='gate'?MAT_WOOD:0));
     if (b.col && b.kind==='crate') this.props.set(b.col,b);
   }
   doors: Door[] = [];

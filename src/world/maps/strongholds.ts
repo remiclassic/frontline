@@ -1,9 +1,9 @@
 import type { MapDef, Prop } from '../MapDef';
+import { curtain } from './curtain';
 
 const east = Math.PI / 2;
 
-/** Siege opens the gates in order of distance from the western camp. Each
- * gate sits between the preceding flag and the courtyard it protects. */
+/** Each gate sits between the preceding flag and the courtyard it protects. */
 function kingsfall(base: MapDef): MapDef {
   const props: Prop[] = [
     { k: 'arch', x: -104, z: 10, yaw: east },
@@ -24,38 +24,23 @@ function kingsfall(base: MapDef): MapDef {
     { k: 'statue', x: 161, z: -2, yaw: east },
     { k: 'statue', x: 161, z: 18, yaw: east },
   ];
-  // The short wing alternates sides. A damaged wall marks the other way in.
+  // Alternate the cracked bays between the orchard and chapel approaches.
+  const tracks:number[][][]=[];
   for (const [x, z, flank] of [[-38, 8, 1], [58, -42, -1], [153, 8, 1]]) {
     const gx = x - 24;
+    const weak=curtain(props,gx,z,-flank,300,x===58?3:1);
+    tracks.push([[gx-32,z],[gx-18,weak],[gx+8,weak],[x,z-flank*7]]);
     props.push(
-      { k: 'gatehouse', x: gx, z, yaw: east },
-      { k: 'drawbridge', x: gx - 5, z, yaw: east },
       { k: 'depotcrate', x: x - 6, z: z + 8 * flank },
       { k: 'aidpost', x: x + 5, z: z - 14 * flank, yaw: flank > 0 ? Math.PI : 0 },
     );
     for (const side of [-1, 1]) {
-      props.push({ k: 'bastion', x: gx, z: z + side * 9.2, yaw: east });
-      const count = side === flank ? 2 : 4;
-      for (let i = 0; i < count; i++) {
-        const wall: Prop = { k: 'rampart', x: gx, z: z + side * (16.2 + i * 6), yaw: east };
-        if (side !== flank && i === 1) wall.damage = 2;
-        props.push(wall);
-      }
-      const corner = z + side * (13.2 + count * 6);
-      // The last courtyard has two return walls. Earlier ones open onto the side roads.
-      if (x === 153 || side !== flank) {
-        const depth = x === 153 ? 6 : 3;
-        for (let j = 0; j < depth; j++) {
-          props.push({ k: 'rampart', x: gx + 4.1 + j * 6, z: corner });
-        }
-        props.push({ k: 'bastion', x: gx + 5.1 + depth * 6, z: corner, yaw: -east });
-      }
       props.push({ k: 'crates', x: x - 13, z: z + side * 11 });
     }
   }
   return {
     ...base, id: 'kingsfall', name: 'Kingsfall Citadel', size: 600, biome: 'Orchard fortress',
-    description: 'Three gatehouses climb from the market to Crown Hall. The orchard track and a sunken path behind the chapel bypass the walls.',
+    description: 'Three fortified terraces rise from the market to Crown Hall. Break a gate or open a flank through cracked stone under the watchtowers.',
     terrain: {
       seed: 3607, base: 6, amp: 5, freq: 0.005, detail: 0.55, border: 58, siteMin: 8, siteMax: 8,
       hills: [{ x: -70, z: -155, h: 21, r: 56 }, { x: 95, z: 143, h: 26, r: 60 }, { x: 169, z: -134, h: 18, r: 52 }],
@@ -70,8 +55,9 @@ function kingsfall(base: MapDef): MapDef {
     koth: 1,
     roads: [
       [[-246, 36], [-150, 36], [-94, 8], [-38, 8], [0, -42], [58, -42], [94, 8], [153, 8]],
-      [[-206, 36], [-176, -42], [-116, -74], [-36, -84], [4, -84], [58, -94], [132, -95], [206, -68], [246, -18]],
-      [[-150, 36], [-113, 89], [-80, 54], [-38, 54], [5, 64], [65, 40], [128, 64], [201, 65], [246, -18]],
+      [[-206, 36], [-176, -42], [-116, -74], [-36, -84], [4, -84], [34, -82], [58, -94], [132, -95], [206, -68], [246, -18]],
+      [[-150, 36], [-113, 89], [-80, 48], [-38, 48], [5, 64], [65, 40], [129, 48], [201, 65], [246, -18]],
+      ...tracks,
       [[-38, -84], [-38, 8], [-21, 54]], [[58, -94], [82, -80], [94, 8], [65, 40]],
       [[153, 8], [153, -12], [197, -18], [246, -18]],
     ],
@@ -83,7 +69,7 @@ function kingsfall(base: MapDef): MapDef {
     weather: { ...base.weather, default: 'overcast', time: 'morning' },
     layers: [{
       id: 'signature', name: 'Three Bells', modes: ['siege', 'invasion', 'crowns'],
-      desc: 'Follow the bells uphill at first light. Look for cracked stone beside the gatehouses or circle through the orchards.',
+      desc: 'Follow the bells uphill at first light. Force the drawbridges or break the split gold seals along the orchard and chapel walls.',
       objectives: [0, 1, 2, 3], order: [0, 1, 2, 3], owners: [1, 1, 1, 1],
       time: 'morning', weather: 'overcast', vehicles: 'standard', battlegroups: ['mechanized', 'logistics'], tickets: 1.2, events: false,
     }],

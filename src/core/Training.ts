@@ -121,7 +121,7 @@ export const DRILLS: Drill[] = [
     brief:'Walk straight onto the ladder and keep moving forward to climb. At the top, use the ladder again and move backward to descend.',
     steps:[{flag:'summit',text:'Hold W to reach the tower roof'},{flag:'backDown',text:'Press E by the ladder, then hold S to descend'}] },
   { id:'banners',group:'Squad',title:'Opening the gate',area:'none',map:'oakheart',
-    brief:'In Castle Siege each captured banner opens the next gate. In practice, stand beside either brass winch to open the gate. Wait for the bridge to lower and cross.',
+    brief:'Practise opening the gate with either brass winch, then cross the bridge. In Castle Siege, hold Use up close to force a gate or breach a wall.',
     steps:[{flag:'openGate',text:'Press E beside a brass gate winch'},{flag:'crossGate',text:'Pass through to the courtyard'}] },
   ...([
     ['sidecar','Pipit sidecar','Drive with the stick or W and S. The sidecar rider controls the gun.'],

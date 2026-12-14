@@ -69,7 +69,7 @@ import { DynProps } from './render/DynProps';
 import { Access } from './ui/Access';
 import { TouchControls, touchWanted } from './ui/Touch';
 import type { Editor } from './editor/Editor';
-import type { Breakable, Impact, Pane, Door } from './world/Dynamic';
+import type { Breakable, Impact, Pane, Door, Section } from './world/Dynamic';
 import type { ImpactKind } from './sim/PropPhysics';
 import { mulberry32 } from './core/math';
 import { CAMP_MAP } from './warcamp/Settlement';
@@ -975,9 +975,14 @@ export class Game {
       this.effects.debris(b.x,b.y+1.5,b.z,0xeab756,this.input.touchMode?4:10);
       this.audio.smash(b.x,b.y,b.z,false);
     });
-    m.ev.on('gateRaised', (b: import('./world/Dynamic').Section) => {
+    const opening=(b:Section)=>{
+      this.effects.fortressOpening(b);
+      this.audio.fortressOpening(b);
+    };
+    m.ev.on('gateRaised', (b: Section) => {
       this.dynProps?.section(b);
       this.audio.gate(b.x,b.y,b.z);
+      if (b.curtain && b.raised) opening(b);
     });
     const propImpact=(kind:ImpactKind, {x,y,z}:{x:number;y:number;z:number}, {vx,vz}:Impact, broken:boolean)=>{
       if (Math.hypot(x-this.gr.camera.position.x,z-this.gr.camera.position.z)>90) return;
@@ -986,18 +991,28 @@ export class Game {
     };
     m.ev.on('propMove', (b:Breakable) => this.dynProps?.moveProp(b));
     m.ev.on('propBump', (b:Breakable) => propImpact(b.kind,b,b.motion!,false));
-    m.ev.on('section', (b: import('./world/Dynamic').Section) => {
+    let breachNoteUntil=0;
+    m.ev.on('section', (b: Section) => {
       this.dynProps?.section(b);
       if (b.impact && (b.kind==='crate'||b.kind==='pine')) {
         propImpact(b.kind,b,b.impact,true);
         return;
       }
       const dist=Math.hypot(b.x-this.gr.camera.position.x,b.z-this.gr.camera.position.z);
+      if (b.curtain && b.stage===3) {
+        opening(b);
+        // A single blast can hit several panels. Keep the opening visible over lesser damage.
+        if (b.kind==='gate' || (dist<90 && m.time>=breachNoteUntil)) {
+          this.ui.note(b.kind==='gate' ? 'Gate broken · bridge down' : 'Wall breached · passage open');
+          breachNoteUntil=m.time+1.5;
+        }
+        return;
+      }
       if (dist<80) {
         this.effects.debris(b.x,b.y+b.h/2,b.z,b.color,this.input.touchMode ? 3 : 7);
         this.audio.smash(b.x,b.y,b.z,false);
       }
-      if (dist<10) this.ui.note(['','Structure damaged','Partial collapse','Section cleared'][b.stage]);
+      if (dist<10 && m.time>=breachNoteUntil) this.ui.note(['','Structure damaged','Partial collapse','Section cleared'][b.stage]);
     });
     m.ev.on('propBreak', (b: Breakable) => {
       this.dynProps?.breakProp(b);

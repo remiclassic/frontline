@@ -16,7 +16,7 @@ import { arsenalItem } from '../core/Arsenal';
 import { Settings } from '../core/Settings';
 import { HQ, MAP, roadDist, survey } from '../world/Layout';
 import { STAMINA, SUPPRESS, MEDICAL } from '../config';
-import type { Ladder } from '../world/Dynamic';
+import type { Ladder, Section } from '../world/Dynamic';
 import type { RayHit } from '../world/Colliders';
 import { parkOrRequest, pushVehicle, lightGroundVehicle } from '../sim/VehicleActions';
 import type { Match } from '../sim/Match';
@@ -65,6 +65,9 @@ export class PlayerController {
   readonly build = new FieldConstruction();
   private dismantling: Structure | null = null;
   private dismT = 0;
+  private breaching?:Section;
+  private breachTime=0;
+  breachProgress=0;
   prompt = '';
   campAction = '';
   reviveTarget: Soldier | null = null;
@@ -352,6 +355,8 @@ export class PlayerController {
       this.swayY = damp(this.swayY, clamp(inp.mouseDY * rate * (this.settings.data.invertY ? -1 : 1), -.06, .06), 12, dt);
     } else { this.swayX = damp(this.swayX, 0, 12, dt); this.swayY = damp(this.swayY, 0, 12, dt); }
     this.prompt = this.campAction = '';
+    if (!this.breachProgress) this.breaching=undefined;
+    this.breachProgress=0;
     this.focus = null;
     this.reviveTarget = null;
     this.using = false;
@@ -976,11 +981,32 @@ export class PlayerController {
         break;
       }
     }
-    if (!this.prompt && !this.ladder) {
+    if (!this.prompt && !this.ladder && !s.vehicle && !s.dragging) {
       const gate=m.gateNear(s);
-      if (gate) {
-        this.prompt=m.gateLocked(gate)?'Gate locked · secure the previous banner':
-          m.time<(gate.moveUntil??0)?'Bridge moving':gate.raised?'[E] Close gate · step clear':'[E] Open gate and lower bridge';
+      // Keep operational winches usable on either side. In Siege the
+      // locked leaf itself can be forced, including from the raised deck.
+      const part=m.battle.destruction!==false && m.curtains.near(s.pos.x,s.pos.y,s.pos.z);
+      if (part && (!gate || m.gateLocked(gate)) && (part.x-s.pos.x)*fx>0) {
+        const key=inp.touchMode?'E':inp.padActive?'Y':keyName(this.settings.data.binds.KeyE||'KeyE');
+        const name=part.kind==='gate'?'gate':part.stage===2?'cracked wall':'wall';
+        const seconds=part.kind==='gate' ? .85 : part.stage===2 ? .72 : 1.45;
+        this.focus={x:part.x,y:s.pos.y+1.55,z:part.z,key};
+        this.using=on && inp.down('KeyE');
+        if (!this.using || this.breaching!==part) this.breachTime=0;
+        this.breaching=this.using?part:undefined;
+        if (this.using) this.breachTime+=dt;
+        if (this.breachTime>=seconds) {
+          this.breachTime=0;
+          m.damageSection(part);
+        }
+        const start=part.initial??0;
+        if (this.using) this.breachProgress=(part.stage-start+this.breachTime/seconds)/(3-start);
+        const hits=3-part.stage;
+        this.prompt=hits?'Hold ['+key+'] Breach '+name+' · '+hits+(hits===1?' hit':' hits'):'Passage open';
+      } else if (gate) {
+        if (m.gateLocked(gate)) this.prompt=gate.curtain && m.battle.destruction!==false?
+          'Face the gate to force it':'Gate locked · secure the previous banner';
+        else this.prompt=m.time<(gate.moveUntil??0)?'Bridge moving':gate.raised?'[E] Close gate · step clear':'[E] Open gate and lower bridge';
         if (on && inp.hit('KeyE')) m.operateGate(s);
       }
     }
