@@ -16,6 +16,7 @@ import { metres } from './viewmodel/Tailoring';
 import { presentation, type Item, type Socket } from './viewmodel/Poses';
 import { BodyReaction } from './BodyReaction';
 import { ActionLayers } from './ActionLayers';
+import { swapPose, type Mounts } from './WeaponSwap';
 import type { Door } from '../world/Dynamic';
 
 const tools=new Map<Item,BufferGeometry>();
@@ -93,6 +94,9 @@ const resting:Socket[]=[-1,1].map(side=>({at:[0,0,0],angles:[-.17,side*.13,-side
 export class InteractionPose {
   readonly reaction=new BodyReaction();
   readonly layers=new ActionLayers();
+  mounts?:Mounts;
+  readonly elbowLift=[0,0];
+  readonly transferGrip:Socket={at:[0,0,0],angles:[0,0,0],grip:'wrap'};
   readonly sockets:(Socket|undefined)[]=[undefined,undefined];
   readonly release=[0,0];
   // Contact strength follows the same envelope as the solved wrist.
@@ -165,6 +169,7 @@ export class InteractionPose {
     const {dt,t}=I, [left,right]=hands;
     this.insert.visible=false;
     this.sockets.fill(undefined);this.release.fill(0);this.elbow=0;
+    this.elbowLift.fill(0);
     this.press.fill(0);this.grasp.fill(0);
     this.reaction.apply(s,I,spine);
     const ride=s.vehicle;
@@ -341,7 +346,7 @@ export class InteractionPose {
       // Pose the attachment first. Reproject both grips even during
       // reloads so the working paw alone can release its socket.
       const raise=aim*(1-I.prone);
-      const lower=Math.max(wall,swap,toss,pickup*.65);
+      const lower=Math.max(wall,this.mounts?0:swap,toss,pickup*.65);
       gear.position.x-=.059*raise+.07*toss;
       gear.position.y+=look*.156+.102*raise-lower*.148;
       gear.position.z+=lower*.078+look*.034+.029*raise;
@@ -393,6 +398,10 @@ export class InteractionPose {
       if(l)left.set(...l.at).applyMatrix4(gear.matrix);
       else left.set(-.194,.15,-.24);
       fit(gear,hands,!!l,shoulders,reach);
+    }
+    if(this.mounts&&this.layers.fromSlot>=0&&gear.visible){
+      swapPose(this,this.mounts,s,spine,gear,hands,shoulders,reach,woodlandRight);
+      return;
     }
     this.layers.solve(hands);
     this.release[0]=Math.max(this.layers.reload,pickup);

@@ -727,7 +727,7 @@ export class EntityViews {
     m.ev.on('ammoRemove', (b: AmmoBox) => { const x = this.boxes.get(b.id); if (x) { this.batch?.release(x); this.group.remove(x); release(x); this.boxes.delete(b.id); } });
     m.ev.on('shot', (e: { s: Soldier }) => { const v = this.soldiers.find((q) => q.s === e.s); if (v) v.kick = 1; });
     m.ev.on('inspect',()=>{m.player.inspectAt=m.time;});
-    m.ev.on('switch',()=>this.actor(m.player)?.fieldRig?.interaction.layers.switchItem());
+    m.ev.on('switch',()=>this.actor(m.player)?.fieldRig?.interaction.layers.switchItem(m.time));
     m.ev.on('resupply',(s:Soldier)=>this.actor(s)?.fieldRig?.interaction.layers.retrieve(m.time));
     m.ev.on('door',({d,by}:{d:Door;by:Soldier|null})=>{
       if(by)this.actor(by)?.fieldRig?.interaction.door(m.time,d.x,by.pos.y+1.03,d.z,d);
@@ -1189,6 +1189,7 @@ export class EntityViews {
         }
         const I = this.rigIn;
         I.medium=v.rig instanceof CharacterRig && !v.rig.detail;
+        I.playback=!!film;
         I.poise=this.reducedMotion?0:1;
         I.patient=this.reviving.get(s);
         I.using=s.isPlayer && this.playerUsing;

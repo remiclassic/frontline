@@ -137,6 +137,7 @@ export class CharacterRig extends SoldierRig {
     // The owl's primary feathers extend below the folded elbow.
     if(character==='owl')this.elbowClearance=.182;
     this.packDepth=Math.max(character==='squirrel'?.145:.183,box.max.z-.013);
+    this.interaction.mounts={character,depth:this.packDepth,rifle:kit.gun};
     this.kit = kit;
     this.loadJoints=new LoadJoints(this.spine.children[0] as THREE.Mesh,suspendGear);
     this.character = character;
@@ -213,8 +214,8 @@ export class CharacterRig extends SoldierRig {
 
   hideLoadout(){this.carried?.hide();}
 
-  /** Run after the hand solve. During a swap the animation still holds the
-   * outgoing slot until the hand reaches the bottom of its arc. */
+  /** The hand solve owns each moving prop. Between stow and draw both
+   * weapons are on their mounts and the hands are free. */
   fieldLoadout(s:Soldier,enabled:boolean,batch?:ActorBatch){
     // Replace the generic slung pose once both hands leave the prop.
     const slung=Math.max(this.climbK,this.reviveK,s.gait.scramble)>.55;
@@ -322,7 +323,10 @@ export class CharacterRig extends SoldierRig {
     // Ease the overlay out when the hands or weapon need a specific pose.
     const relaxed=!down&&!firing&&!hurt&&s.reloadT<=0&&!s.dragging&&!I.using&&!I.reviving&&!s.climbing;
     this.posture=damp(this.posture,relaxed?1:0,16,dt);
-    const focused=Math.max(Math.abs(s.lean),s.wallBrace,this.interaction.layers.aim,smoothstep(.18,1.05,Math.abs(s.pitch)));
+    // Fully settle the chest during belt contact. The hips and spine are
+    // separate joints, and the hand has already solved against the hips.
+    const {aim,swap}=this.interaction.layers;
+    const focused=Math.max(Math.abs(s.lean),s.wallBrace,aim,smoothstep(.03,.88,swap),smoothstep(.18,1.05,Math.abs(s.pitch)));
     const posture=this.posture*free*(1-this.climbK)*(1-this.reviveK)*(1-this.air)*(1-dodge)*(1-focused);
     if (posture>.001) {
       const weight = mv*posture;

@@ -227,6 +227,8 @@ export interface RigInput {
   /** Walkable surface under the sole on the actor's current floor. */
   ground: (x: number, z: number, referenceY?: number) => number;
   medium?: boolean;
+  /** Consecutive replay frames carry slot indices instead of switch events. */
+  playback?: boolean;
   /** Plan one arc over low stones. An optional footprint query catches
    * raised edges missed by the point probes. */
   paving?: boolean | ((x:number,z:number,yaw:number)=>number|undefined);
@@ -484,6 +486,7 @@ export class SoldierRig {
       if(this.hips.rotation.x>0 && this.interaction.reaction.lie>0)
         _pole.lerp(_t.set(sx*.12,-1,-.12),smoothstep(.13,.47,this.interaction.reaction.lie));
       if(pk>0)_pole.lerp(_t.set(sx, -.26-sx*pull*.51, -.67), pk);
+      if(this.interaction.elbowLift[i])_pole.lerp(_t.set(sx*1.38,.32,-.23),this.interaction.elbowLift[i]);
       if(support>0) {
         const clearance=this.elbowClearance+Math.max(0,(this.figure?.shoulder??.25)-.245)*.8;
         const rise=clearance+.066*Math.max(0,-sx*pull)*(1-high)-this.hips.position.dot(this.crawlNormal);
@@ -1022,6 +1025,7 @@ export class SoldierRig {
     gy-=I.kick*.035*pk;
     gz+=I.kick*.035*(1-pk); rx+=I.kick*.05;
     g.position.set(gx, gy, gz);
+    g.scale.setScalar(1);
     g.rotation.set(rx, ry, rz);
     if(!this.offDuty&&poise.rest>.001){
       // Rest the arms diagonally against the chest. Both paws will be

@@ -25,6 +25,8 @@ const retrieve:Key[]=[
   [.76,-.13,.25,-.255,1],[1,0,0,0,0]
 ];
 
+export const STOW_END=.39, DRAW_START=.51;
+
 /** Endpoints fade into the live socket instead of sweeping through zero. */
 function sample(keys:Key[],u:number,target:Vector3) {
   if(u<=0||u>=1)return 0;
@@ -50,8 +52,12 @@ export class ActionLayers {
   private pickupAt=-Infinity;
   private swapAt=-Infinity;
   private slot=-1;
-  private previous=-1;
-  private holster=false;
+  private requested=false;
+  private requestedAt?:number;
+  private slotId='';
+  private previousId='';
+  fromSlot=-1;
+  swapPhase=1;
   heldSlot=0;
   private spawn=-1;
   private time=-Infinity;
@@ -60,26 +66,48 @@ export class ActionLayers {
 
   inspect(t:number){this.inspectAt=t;}
   retrieve(t:number){this.pickupAt=t;}
-  switchItem(){this.holster=true;}
+  switchItem(t?:number){this.requested=true;this.requestedAt=t;}
   update(s:Soldier,I:RigInput,blocked:boolean){
     const {dt,t}=I;
-    if(t<this.time||s.spawnCount!==this.spawn){
+    const fresh=t<this.time||s.spawnCount!==this.spawn;
+    if(fresh){
       this.slot=this.heldSlot=s.cur;
-      this.previous=-1;this.holster=false;
-      this.swapAt=this.cancelled=-Infinity;
+      this.cancelled=-Infinity;
       this.look=this.aim=this.wall=this.reload=this.toss=this.pickup=0;
       this.spawn=s.spawnCount;
     }
-    this.time=t;
-    if(this.slot!==s.cur){
-      this.previous=this.holster?this.heldSlot:-1;
-      this.holster=false;
-      // An interrupt starts at the hand's current height on the lowering arc.
-      this.slot=s.cur;this.swapAt=t-Math.asin(this.swap)*(.32*s.handling.swap)/Math.PI;
+    const duration=.32*s.handling.swap;
+    const changed=this.slot!==s.cur;
+    const cancel=fresh||blocked||I.using||s.reloadT>0||t-s.throwAt<.42||s.gait.wallRun>0||
+      t-this.time>.25||dt>.25||(!changed&&this.slotId!==s.slot.def.id)||
+      (this.fromSlot>=0&&s.slots[this.fromSlot]?.def.id!==this.previousId);
+    if(cancel||(changed&&!this.requested&&!I.playback)){
+      this.fromSlot=-1;
+    }else if(changed){
+      // Interrupt the leg actually on screen. An unfinished draw retraces
+      // its path, and going back to the original slot reverses the stow.
+      let phase:number;
+      if(this.fromSlot>=0 && this.swapPhase<DRAW_START){
+        phase=this.swapPhase;
+      }else{
+        this.fromSlot=this.slot;
+        this.previousId=this.slotId;
+        phase=STOW_END*(1-this.swapPhase)/(1-DRAW_START);
+      }
+      if(s.cur===this.fromSlot)phase=1-(1-DRAW_START)*Math.min(1,phase/STOW_END);
+      this.swapAt=(this.requestedAt??t)-phase*duration;
     }
-    const age=(t-this.swapAt)/(.32*s.handling.swap);
-    this.heldSlot=!blocked&&age<.43&&s.slots[this.previous]?this.previous:s.cur;
-    this.swap=blocked||age<0||age>1?0:Math.sin(age*Math.PI);
+    // Zoom and construction also emit switch. Consume a same-slot event now.
+    this.requested=false;
+    this.requestedAt=undefined;
+    this.time=t;
+    this.slot=s.cur;
+    this.slotId=s.slot.def.id;
+    if(this.fromSlot>=0&&s.slots[this.fromSlot]?.def.id!==this.previousId)this.fromSlot=-1;
+    const age=this.swapPhase=this.fromSlot<0?1:clamp((t-this.swapAt)/duration,0,1);
+    if(age>=1)this.fromSlot=-1;
+    this.heldSlot=this.fromSlot>=0&&age<STOW_END?this.fromSlot:s.cur;
+    this.swap=this.fromSlot<0?0:Math.sin(age*Math.PI);
     const throwWeight=blocked?0:sample(cast,(t-s.throwAt)/.42,this.right);
     this.toss=throwWeight;
     const reloading=!blocked&&s.reloadT>0&&s.slot.def.reload>0;
