@@ -98,15 +98,29 @@ it('never rewards neutralization, an uncredited arrival, a contested point or a 
   expect([a.celebration,b.celebration]).toEqual(['','']);
 });
 
-it('respects a player performance and releases an earned pose during a change of control',()=>{
+it('clears the player pose when control resets without a previous player',()=>{
+  const {m,p,a}=setup();
+  expect(startCelebration(p,m.time,'wave')).toBe(true);
+  expect(startCelebration(a,m.time,'cheer')).toBe(true);
+  m.ev.emit('control',{player:p});
+  expect(p.celebration).toBe('');
+  expect(p.celebrationUntil).toBe(0);
+  expect(a.celebration).toBe('cheer');
+});
+
+it('respects a player performance and releases both poses during a change of control',()=>{
   const {m,p,a,b,advance,capture}=setup();
   expect(startCelebration(p,m.time,'wave')).toBe(true);
   capture();advance(2.5);
   expect([a.celebration,b.celebration]).toEqual(['','']);
   capture();advance(.5);
   expect(a.celebration).toBeTruthy();
+  expect(startCelebration(p,m.time,'wave')).toBe(true);
   expect(m.control.take(a)).toBe('');
+  expect(p.celebration).toBe('');
+  expect(p.celebrationUntil).toBe(0);
   expect(a.celebration).toBe('');
+  expect(a.celebrationUntil).toBe(0);
   expect(startCelebration(a,m.time,'cheer')).toBe(true);
   advance(.1);
   expect(a.celebration).toBe('cheer');
