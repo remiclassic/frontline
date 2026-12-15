@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { DEFAULT_LOOK } from '../core/Career';
 import { undeadLook } from '../core/HollowNight';
-import { damp, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, damp, lerp, smoothstep, TAU } from '../core/math';
 import type { Soldier } from '../sim/Soldier';
 import type { SovereignFight } from '../sim/SovereignFight';
 import { GeoAcc, sharedMat, UNIT } from '../world/Geo';
@@ -12,6 +12,10 @@ import { CUT } from './creatures/Limbs';
 import { Paw } from './creatures/Paw';
 import { characterKit } from './creatures/Species';
 import { tailJoint } from './creatures/Tails';
+import { EarMotion } from './creatures/EarMotion';
+import { TailClearance } from './creatures/TailClearance';
+import type { SoundCues } from '../audio/SoundCues';
+import { TailMotion } from './creatures/TailMotion';
 
 const shape=FIGURE.fox;
 const flame={cinder:0xff851c,crown:0xff2949,summon:0xac5aff};
@@ -78,6 +82,10 @@ export class SovereignView extends T.Group {
   private readonly outer=this.aura.halo.clone();
   private readonly spark=focus();
   private readonly tail:T.Mesh[]=[];
+  private readonly ears:T.Mesh[]=[];
+  private readonly listening=new EarMotion(0);
+  private readonly tailMotion:TailMotion;
+  private readonly clearance:TailClearance;
   private readonly yoke=piece(this.body,this.kit.cape[0],'Royal train');
   private readonly cloth=new FieldCape(this.kit.cape,this.kit.capeDrop);
   private readonly limbs=[-1,1].map(side=>{
@@ -112,7 +120,7 @@ export class SovereignView extends T.Group {
       const ear=piece(this.head,g,'Sovereign ear'),side=i?-1:1;
       ear.position.set(kit.earPos[0]*side,kit.earPos[1],kit.earPos[2]);
       ear.scale.set(...kit.earScale);
-      ear.rotation.set(-.39,side*.28,-side*.56);
+      this.ears.push(ear);
     });
     kit.tail.forEach((g,i)=>{
       const brush=piece(i?this.tail[i-1]:this.hips,g,'Sovereign brush');
@@ -120,6 +128,8 @@ export class SovereignView extends T.Group {
       else brush.position.z=.113;
       this.tail.push(brush);
     });
+    this.tailMotion=new TailMotion(this.tail,'fox',0);
+    this.clearance=new TailClearance(this.tail[0]);
     this.yoke.position.set(...kit.capePos);
     this.cloth.mesh.position.set(...kit.capeJoint);
     this.yoke.add(this.cloth.mesh);
@@ -132,7 +142,7 @@ export class SovereignView extends T.Group {
     this.body.add(this.aura);
   }
 
-  pose(s:Soldier,dt:number,time:number,boss:SovereignFight,reduced:boolean){
+  pose(s:Soldier,dt:number,time:number,boss:SovereignFight,reduced:boolean,sounds?:SoundCues){
     const dead=s.state!=='alive', cast=dead?undefined:boss.cast;
     const t=reduced?0:time,breath=Math.sin(2.1*t);
     const move=dead?0:Math.min(1,s.speed/4);
@@ -152,14 +162,22 @@ export class SovereignView extends T.Group {
     this.body.rotation.set(-.12*move-.18*bow+.067*hurt-.18*swing+.08*prep,
       .32*(prep-swing),.024*breath,'YXZ');
     this.head.rotation.set(-.096+.07*move-.31*bow+.17*lift,-.14*(prep-swing),.055*breath);
-    this.tail[0].rotation.set(-.26*move,.96+.19*breath,0,'YXZ');
-    this.tail[1].rotation.y=.27*Math.sin(t*2.1-.74);
-    this.tail[2].rotation.y=.22*Math.sin(t*2.1-1.45);
+    const free=reduced?0:1-fall;
+    this.listening.step(s,this.head,time,dt,sounds,.18,1-move,s.gait.turnRate,!dead&&!reduced);
+    for(let i=0;i<this.ears.length;i++){
+      const ear=this.ears[i],side=i?-1:1;
+      ear.rotation.set(-.39,side*.28,-side*.56,'YXZ');
+      this.listening.apply(ear,i,.75);
+    }
+    this.tailMotion.drive.set(clamp(-.09*s.gait.turnRate,-.5,.5)+.23*(swing-prep),-.18*lift+.1*bow,move);
+    const brush=this.tailMotion.step(time,dt,'fox',free,0);
+    this.tail[0].rotation.set(-.26*move+brush.y*free,.96+.75*brush.x*free,0,'YXZ');
+    this.tailMotion.bend(free,0);
     this.yoke.rotation.set(-.65-.19*move+.46*fall,0,-.06);
     this.cloth.mesh.rotation.x=.6-.31*lift-.42*fall;
     this.cloth.target.set(.2*breath,.32*lift,.53*move+.23);
     this.cloth.step(dt,1);
-    this.cloth.pose(t*5,reduced?0:.4+.42*move+.58*lift,1-fall);
+    this.cloth.pose(t*5,reduced?0:.4+.42*move+.58*lift,1-fall,this.clearance);
 
     // Cinderfall reaches skyward, Hollow Crown opens wide, and Grave Call
     // pulls both fists up from the ground. The ward breaks into a deep bow.

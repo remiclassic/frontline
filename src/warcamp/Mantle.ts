@@ -2,7 +2,7 @@ import { ClothFollow } from '../render/ClothFollow';
 import * as T from 'three/webgpu';
 import { GeoAcc, sharedMat, UNIT } from '../world/Geo';
 import { loft, quad, shade, tri, type V3 } from '../render/creatures/Sculpt';
-import { tailSections } from '../render/creatures/Tails';
+import { TailClearance } from '../render/creatures/TailClearance';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { cosmetic, type Look } from '../core/Career';
 import { REGALIA, regaliaId, type RegaliaId } from '../core/Regalia';
@@ -267,49 +267,6 @@ interface MantlePose {
   lateral?:number;
 }
 
-const brushSections=[0,1,2].map(part=>tailSections('fox',part));
-
-/** In the cloak's space, sweep the tail's authored cross-sections as capsules.
- * The fabric rides over their rear surface as the brush crosses the hem. */
-class TailClearance {
-  private readonly toSpine=new T.Matrix4();
-  private readonly points=brushSections.map(sections=>sections.map(()=>new T.Vector3()));
-
-  constructor(private readonly tail:T.Object3D) {}
-
-  update(spine:T.Object3D) {
-    spine.updateWorldMatrix(true,false);
-    this.toSpine.copy(spine.matrixWorld).invert();
-    this.tail.updateWorldMatrix(true,true);
-    let joint=this.tail;
-    for(let part=0;part<brushSections.length;part++) {
-      for(const [i,[y,z]] of brushSections[part].entries()) {
-        this.points[part][i].set(0,y,z).applyMatrix4(joint.matrixWorld).applyMatrix4(this.toSpine);
-      }
-      joint=joint.children[0];
-    }
-  }
-
-  lift(point:T.Vector3) {
-    let push=0;
-    for(let part=0;part<this.points.length;part++) {
-      const section=this.points[part], profile=brushSections[part];
-      for(let i=1;i<section.length;i++) {
-        const a=section[i-1], b=section[i], dx=b.x-a.x, dy=b.y-a.y;
-        const span=dx*dx+dy*dy;
-        const t=span>1e-6 ? clamp(((point.x-a.x)*dx+(point.y-a.y)*dy)/span,0,1) : Number(b.z>a.z);
-        const x=point.x-a.x-dx*t, y=point.y-a.y-dy*t, distanceSq=x*x+y*y;
-        const radius=lerp(profile[i-1][2],profile[i][2],t), reach=radius+.095;
-        if(distanceSq>=reach*reach)continue;
-        const depth=lerp(a.z,b.z,t)+radius*(1-.67*distanceSq/(reach*reach))+.025;
-        const falloff=1-smoothstep(radius*.93,reach,Math.sqrt(distanceSq));
-        push=Math.max(push,(depth-point.z)*falloff);
-      }
-    }
-    return push;
-  }
-}
-
 export class Mantle {
   private readonly pattern:ReturnType<typeof cut>;
   readonly cloak:T.Mesh<T.BufferGeometry,typeof sharedMat>;
@@ -428,13 +385,9 @@ export class Mantle {
     out.y+=edge*(.035+.022*loose)-width*twist*.53+fold*.51+.043*ripple;
     out.z+=width*Math.sin(twist)-edge*(.024+.036*loose)+fold+.028*ripple;
     if(this.tailClearance&&v>.24) {
-      const clearance=smoothstep(.24,.48,v), push=this.tailClearance.lift(out)*clearance;
-      if(push>0) {
-        // Gather the lower fabric up as it rides over the brush, then check
-        // the new position so the gold hem curls with the rest of the cloth.
-        out.y+=push*.49*smoothstep(.38,.93,v);
-        out.z+=Math.max(push,this.tailClearance.lift(out)*clearance);
-      }
+      const push=this.tailClearance.lift(out.x,out.y,out.z)*smoothstep(.24,.48,v);
+      out.y+=push*this.tailClearance.up;
+      out.z+=push*this.tailClearance.back;
     }
     return out;
   }

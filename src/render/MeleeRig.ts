@@ -172,8 +172,8 @@ export class MeleeRig extends CharacterRig {
     this.root.rotation.y=s.yaw;
     const lie=down?smoothstep(0,.63,at.progress):0;
     const crouch=clamp(pose.load*.56+this.response.knees.value,0,.91);
-    this.update(s,{dt,t,medium,ground:floor,move:this.moving,crouch,prone:0,lie,
-      reviving:false,kick:0});
+    this.update(s,{dt,t,medium,ground:floor,move:this.moving,crouch,prone:0,lie,poise:reduced?0:undefined,
+      reviving:false,kick:0},true);
     // Move the whole solved figure only while both soles are free. The
     // shadow stays on the sand and the eye follows just part of the hop.
     const height=(.153+.079*Math.max(0,-g.dodgeForward))*(reduced?.28:1);
@@ -185,6 +185,7 @@ export class MeleeRig extends CharacterRig {
     this.shadow.scale.set(.646+.115*lie-.32*hop,1,.512+.725*lie-.25*hop);
     if(down)this.fall(f,dt);
     else this.hold(f,dt,preview);
+    this.bendCape();
     this.ribbon.step(f,this.root,this.weapon,t,reduced||down||reset||f.bashing,this.first);
   }
 

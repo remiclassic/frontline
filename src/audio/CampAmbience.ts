@@ -150,7 +150,9 @@ export class CampAmbience {
     if (t >= this.nextCall) {
       this.nextCall = t + (night ? 4 + random() * 5 : 7 + random() * 11);
       this.call = play(this.ctx, this.out, wildlife(this.ctx, night), false);
-      this.call.set((night ? .006 : .012) * (1 + .25 * noise()), noise() * .85);
+      const level=(night ? .006 : .012) * (1 + .25 * noise()), pan=noise() * .85;
+      this.call.set(level,pan);
+      return pan;
     }
   }
 }

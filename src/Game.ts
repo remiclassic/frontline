@@ -1049,6 +1049,7 @@ export class Game {
     if (!this.storyField && (m.hunt || m.frontier)) equipSignatures(m,hunter);
     const outfits=new Map(CLASS_IDS.map(cls=>[cls,hunterLook(career.look,hunter,career.regalia.equipped,cls)]));
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, outfits, this.hollow.skin);
+    this.views.sounds=this.audio.cues;
     if(m.drop)this.skyfall=new SkyfallSession(this,m.drop);
     if(m.colossus){
       this.ironView=new ColossusView(this,m);
@@ -1597,7 +1598,7 @@ export class Game {
         return;
       }
       const snd = e.def ? (e.def as WeaponDef).snd : 0;
-      if (s.isPlayer) { a.shot(snd, 0, 0, 0, true, e.cannon); return; }
+      if (s.isPlayer) { a.shot(snd, s.pos.x, s.pos.y, s.pos.z, true, e.cannon); return; }
       a.shot(snd, e.ox, e.oy, e.oz, false, e.cannon);
       if (s.team !== m.player.team && m.player.state === 'alive') {
         const d = distToSegment(cam.x, cam.z, e.ox, e.oz, e.ex, e.ez);
@@ -1606,11 +1607,11 @@ export class Game {
     });
     m.ev.on('explosion', (e: { x: number; y: number; z: number; big: boolean }) => a.explosion(e.x, e.y, e.z, e.big));
     m.ev.on('step', (e: { sprint: boolean; wet: boolean; surface?: string; quiet?: boolean }) => {
-      a.step(e.sprint,e.wet,e.surface,e.quiet);
+      a.step(e.sprint,e.wet,e.surface,e.quiet,m.player.pos);
       if(e.surface==='wall'||e.surface==='wallKick')
         this.actionEffects?.wallContact(m.player,e.surface==='wallKick',this.settings.data.reducedMotion);
     });
-    m.ev.on('land', (e?:{heavy?:boolean}) => a.land(e?.heavy));
+    m.ev.on('land', (e?:{heavy?:boolean}) => a.land(e?.heavy,m.player.pos));
     m.ev.on('jump',()=>a.play('cloth','sfx',.21,.82));
     m.ev.on('hitch',(attached:boolean)=>a.hitch(attached));
     m.ev.on('reload', (d: { reload?: number }) => a.reload(d?.reload ?? 2.2));
@@ -1848,7 +1849,7 @@ export class Game {
       this.actionEffects.track(p,this.settings.data.reducedMotion);
       if(p.swimming&&p.gait.stroke>=0){
         this.effects.stroke(p,p.gait.stroke);
-        this.audio.step(false,true);
+        this.audio.step(false,true,undefined,false,p.pos);
       }
       if (this.deathT > 0) {
         this.deathT -= dt;

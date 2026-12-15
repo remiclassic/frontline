@@ -3,11 +3,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, smoothstep } from '../../core/math';
 import { sharedMat } from '../../world/Geo';
 import { ClothFollow } from '../ClothFollow';
+import type { TailClearance } from './TailClearance';
 
 interface Pattern {
   geometry:T.BufferGeometry;
   rest:T.BufferAttribute;
   source:Uint32Array;
+  links:number[];
 }
 const patterns=new WeakMap<T.BufferGeometry,Pattern>();
 const normal=new T.Vector3(),inverse=new T.Quaternion();
@@ -24,7 +26,16 @@ function cutPattern(panels:T.BufferGeometry[]):Pattern {
     if(j===undefined)first.set(key,i);
     source[i]=j??i;
   }
-  return {geometry,rest,source};
+  // Walk the edges in both directions to carry tension away from contact.
+  // Use the original length so the narrow piping follows the same fold.
+  const links:number[]=[],a=new T.Vector3(),b=new T.Vector3();
+  for(let i=0;i<rest.count;i++){
+    const j=source[i],k=source[i%3===2?i-2:i+1];
+    a.fromBufferAttribute(rest,j);
+    b.fromBufferAttribute(rest,k);
+    links.push(j,k,.82*a.distanceTo(b));
+  }
+  return {geometry,rest,source,links};
 }
 
 /** Flat cloth triangles each have one normal. Normalize once for all three
@@ -56,6 +67,8 @@ export class FieldCape {
   readonly target=new T.Vector3();
   readonly mesh=new T.Mesh(new T.BufferGeometry(),sharedMat);
   private pattern?:Pattern;
+  private lift?:Float32Array;
+  private release=0;
   private readonly knots=Array.from({length:4},()=>new T.Vector3());
   private support=Infinity;
   private readonly up=new T.Vector3();
@@ -82,6 +95,7 @@ export class FieldCape {
   }
 
   step(dt:number,weight:number){
+    this.release=dt>0&&dt<.25?Math.exp(-dt*16):0;
     this.upper.step(this.target,dt,13*weight,.78);
     this.middle.step(this.target,dt,8.4*weight,.65);
     this.hem.step(this.target,dt,5.5*weight,.56);
@@ -102,8 +116,11 @@ export class FieldCape {
     return this.pattern=pattern;
   }
 
-  pose(phase:number,air:number,free:number){
-    const {rest,source}=this.pattern??this.prepare(), g=this.mesh.geometry;
+  pose(phase:number,air:number,free:number,tail?:TailClearance){
+    tail?.update(this.mesh);
+    const {rest,source,links}=this.pattern??this.prepare(), g=this.mesh.geometry;
+    const lift=tail?(this.lift??=new Float32Array(rest.count)):undefined;
+    if(!tail)this.lift?.fill(0);
     const pos=g.getAttribute('position'), drop=this.drop;
     const upper=this.upper.value, middle=this.middle.value, hem=this.hem.value;
     // Integrate fixed-length sections. The last section can still be rising
@@ -119,10 +136,7 @@ export class FieldCape {
     const size=Math.min(1,drop/.55);
     for(let i=0;i<rest.count;i++){
       const j=source[i];
-      if(j!==i){
-        pos.setXYZ(i,pos.getX(j),pos.getY(j),pos.getZ(j));
-        continue;
-      }
+      if(j!==i)continue;
       const x=rest.getX(i),y=rest.getY(i),z=rest.getZ(i);
       const v=clamp(-y/drop,0,1), index=Math.min(2,Math.floor(v*3));
       const a=this.knots[index], b=this.knots[index+1], t=v*3-index;
@@ -134,6 +148,34 @@ export class FieldCape {
       pos.setXYZ(i,a.x+(b.x-a.x)*t+x*Math.cos(twist)+.019*ripple,
         a.y+(b.y-a.y)*t+y+v*drop-.52*cross+.035*ripple,
         a.z+(b.z-a.z)*t+z+cross+.035*ripple);
+      if(tail&&lift){
+        if(!v){lift[i]=0;continue;}
+        // Contact is immediate. Once the brush leaves, let the cloth settle.
+        const push=tail.lift(pos.getX(i),pos.getY(i),pos.getZ(i));
+        lift[i]=Math.max(push,lift[i]*this.release);
+      }
+    }
+    if(lift){
+      for(let pass=0;pass<2;pass++){
+        const step=pass?-3:3;
+        for(let k=step>0?0:links.length-3;k>=0&&k<links.length;k+=step){
+          const a=links[k], b=links[k+1], slack=links[k+2];
+          lift[a]=Math.max(lift[a],lift[b]-slack);
+          lift[b]=Math.max(lift[b],lift[a]-slack);
+        }
+      }
+    }
+    for(let i=0;i<rest.count;i++){
+      const j=source[i];
+      if(j!==i){
+        pos.setXYZ(i,pos.getX(j),pos.getY(j),pos.getZ(j));
+        continue;
+      }
+      if(tail&&lift&&lift[i]>0){
+        const push=lift[i]*smoothstep(0,.28,-rest.getY(i)/drop);
+        pos.setY(i,pos.getY(i)+push*tail.up);
+        pos.setZ(i,pos.getZ(i)+push*tail.back);
+      }
       if(this.support<Infinity){
         normal.fromBufferAttribute(pos,i);
         const gap=this.support+normal.dot(this.up);

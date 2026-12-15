@@ -9,7 +9,7 @@ import type { Soldier } from '../../sim/Soldier';
 import { SoldierRig, type RigInput } from '../SoldierRig';
 import { roofed } from '../SeatLayout';
 import type { CharacterId } from './Fox';
-import { characterKit, CLASS_CHARACTER, type CharacterKit } from './Species';
+import { characterKit, CHARACTERS, CLASS_CHARACTER, type CharacterKit } from './Species';
 import { hash } from './Sculpt';
 import { FIGURE } from './Figure';
 import { CUT } from './Limbs';
@@ -20,6 +20,10 @@ import { expressiveHead, gazeAxis } from './Faces';
 import { FieldCape } from './FieldCape';
 import { GraveAura } from './GraveAura';
 import { tailJoint } from './Tails';
+import { TailMotion } from './TailMotion';
+import { TailClearance, type TailProfile } from './TailClearance';
+import { EarMotion } from './EarMotion';
+import type { SoundCues } from '../../audio/SoundCues';
 import { CLASSES, TEAMS } from '../../config';
 import type { FactionId } from '../../sim/Factions';
 
@@ -32,6 +36,8 @@ const browTarget=new THREE.Vector3();
 export type RigVariant = (level:0|1) => CharacterKit & {
   expression:THREE.BufferGeometry;
   eyeAxis:ReturnType<typeof gazeAxis>;
+  tailJoints?:THREE.Vector3[];
+  tailProfile?:TailProfile;
 };
 
 /** Closed-form underdamped joint response. Preserve momentum on changes of
@@ -72,7 +78,8 @@ export class CharacterRig extends SoldierRig {
   private readonly capeTrain = new THREE.Group();
   private readonly capeSpans: THREE.Mesh[];
   private blinkT = 0; private blinkIn = 2;
-  private earT = [0, 0]; private earIn = [3, 5];
+  private readonly listening?:EarMotion;
+  sounds?:SoundCues;
   private trail=new Spring();
   private hem=new Spring();
   private load=new Spring();
@@ -82,10 +89,10 @@ export class CharacterRig extends SoldierRig {
   private capePhase=0;
   private capeFlutter=0;
   private capeFreedom=0;
-  private tailK = 0;
+  private readonly tailMotion:TailMotion;
+  private readonly clearance?:TailClearance;
+  private pinned=false;
   private earFold = 0;
-  private follow = 0;
-  private tipFollow = 0;
   private yaw0 = 0;
   private lookAtYaw=0;
   private gaze=0;
@@ -135,7 +142,7 @@ export class CharacterRig extends SoldierRig {
     this.seed = s.id;
     this.yaw0=s.yaw;
     this.blinkIn = 1 + hash(s.id + 1) * 3;
-    this.earIn = [1 + hash(s.id + 5) * 4, 2 + hash(s.id + 9) * 5];
+    if(kit.ears.length)this.listening=new EarMotion(s.id);
     this.head.position.y = kit.headY * shape.torso;
     this.head.scale.setScalar(kit.headScale);
     this.stance = shape.stance;
@@ -162,10 +169,17 @@ export class CharacterRig extends SoldierRig {
     for (let i = 0; i < kit.tail.length; i++) {
       const t = M(kit.tail[i]);
       if (i === 0) t.position.set(0, 0.0, character==='squirrel'?.087:.113);
+      else if(custom?.tailJoints)t.position.copy(custom.tailJoints[i-1]);
       else if (character==='fox'||character==='otter'||character==='squirrel'||character==='beaver') {
         t.position.set(...tailJoint(character,i-1));
       }
       parent.add(t); this.tail.push(t); parent = t;
+    }
+    this.tailMotion=new TailMotion(this.tail,character,this.seed);
+    if(character==='fox'||custom?.tailProfile)this.clearance=new TailClearance(this.tail[0],custom?.tailProfile);
+    if(character==='owl'){
+      const feathers=CHARACTERS.owl.tail;
+      if('profile' in feathers)this.clearance=new TailClearance(this.tail[0],[feathers.profile.map(([z,r])=>[0,0,z,r])]);
     }
     this.capeYoke = M(kit.cape[0]);
     this.capeYoke.position.set(...kit.capePos);
@@ -225,7 +239,7 @@ export class CharacterRig extends SoldierRig {
     if (level) this.lids.visible = false;
   }
 
-  update(s: Soldier, I: RigInput) {
+  update(s: Soldier, I: RigInput, deferCape=false) {
     // The owl reaches a lower terminal speed than a normal fall. Open the
     // legs and fan the tail on that slower arc so both soles are ready.
     if(this.character==='owl') {
@@ -375,16 +389,11 @@ export class CharacterRig extends SoldierRig {
     const fold=(firing?0.35:0)+(hurt?0.6:0)+(down?0.9:0)+sk*0.25+Math.max(0,50-s.morale)*0.008+prone*.48+roll*.96+s.gait.chainJump*.3
       +wall*.26+pushOff*.48+pullUp*.35;
     this.earFold=damp(this.earFold,Math.min(1,fold+dodge*.42)+this.air*(quick?0.38:0.17)-this.landBend*0.18,quick?17:11,dt);
+    const alert=!!this.detail&&!down&&!riding&&this.force.ears===undefined&&(I.poise??1)>0;
+    this.listening?.step(s,this.head,t,dt,this.sounds,style.ear,posture*(1-.75*mv),rate,alert);
     for (let i = 0; i < this.ears.length; i++) {
       const sx = i ? -1 : 1, e = this.ears[i];
       const back = this.force.ears ?? Math.max(this.earFold+.16*Math.max(0,sx*wallBank),duck*(this.character==='rabbit'?.9:.45));
-      let flick = 0;
-      if (this.detail > 0) {
-        this.earIn[i] -= dt;
-        if (this.earIn[i] <= 0) { this.earT[i] = 0.25; this.earIn[i] = 3 + hash(this.seed * 3 + i + Math.floor(t)) * 5; }
-        this.earT[i] = Math.max(0, this.earT[i] - dt);
-        flick = Math.sin((this.earT[i] / 0.25) * Math.PI) * 0.5;
-      }
       // Delayed ear rebound on the long-eared scouts, reduced in a seat.
       let bounce=this.detail&&!down&&!riding ? load*style.ear : 0;
       let cant=0;
@@ -404,54 +413,64 @@ export class CharacterRig extends SoldierRig {
         bounce+=Math.max(0,perk)-Math.max(0,-perk)*.35;
         cant+=perk*.49;
       }
-      e.rotation.set(er[0] + bounce - 0.12 - back * 0.9 - flick * 0.4, sx * (er[1] + 0.12 + back * 0.4 + flick * 0.5)+swing*.18+swivel, sx * (er[2] - 0.2 - back * 0.25)+cant);
+      e.rotation.set(er[0]+bounce-.12-back*.9,sx*(er[1]+.12+back*.4)+swing*.18+swivel,sx*(er[2]-.2-back*.25)+cant);
+      if(alert)this.listening?.apply(e,i,1-smoothstep(.25,.93,back));
     }
 
-    // ---- tail: hangs back and down, lifts with speed, sways, counter-swings with the stride
-    this.tailK = damp(this.tailK, down ? 0 : Math.min(1, mv + sk * 0.5), 3, dt);
-    const tempo = style.sweep;
-    const sway = Math.sin(t * tempo + this.seed) * (0.18 - this.tailK * 0.08), stride = Math.sin(s.walkPhase) * 0.32 * strideWeight;
-    const base = (down?1.35:0.95+Math.max(0,50-s.morale)*0.005-this.tailK*0.55+flat*0.45)*(1-this.saddleK)+0.12*this.saddleK;
-    const tb = this.kit.tailBias;
-    const lag=style.response*.45;
-    const rudder=Math.sin(t*4.1+this.seed)*this.swimK*(this.character==='otter'?.31:.15);
-    this.follow=damp(this.follow,sway-stride*.68-swing*.68+rudder-dodge*s.gait.dodgeSide*.39,lag,dt);
-    this.tipFollow=damp(this.tipFollow,this.follow,lag,dt);
+    // ---- tail: counterbalance the stride and let the pelvis turn under
+    // the brush. Follow the change in speed all the way out to the tip.
+    const tail=this.tailMotion, brushRoot=this.tail[0];
+    const curl=this.character==='squirrel', paddle=this.character==='beaver';
+    const loose=down?0:free*(1-this.climbK)*(1-this.liftK)*(1-Math.max(wall,pushOff,pullUp));
+    const stride=Math.sin(s.walkPhase)*Math.max(strideWeight,.73*this.stepWeight*(1-this.air)*(1-dodge));
+    const balance=-rate*.099-this.lateral*mv*.26-side*.24-dodge*s.gait.dodgeSide*.44;
+    const hip=clamp(this.hips.rotation.y,-1.2,1.2);
+    const rest=(I.poise??1)*(1-.84*mv)*(1-this.air)*(1-dodge)*loose;
+    tail.drive.set(
+      clamp(balance-stride*(paddle?.2:.32),-.73,.73)+hip*.37,
+      .115*load-.095*acceleration-.13*this.landBend+.064*cycle,
+      down?0:Math.min(1,mv+sk*.5)
+    );
+    const base=tail.step(t,dt,this.motionStyle,rest,this.detail?this.variation.swish*rest:0);
+    const pace=clamp(base.z,0,1);
+    const sway=(base.x-.83*hip)*loose;
+    const bob=clamp(base.y,-.28,.17)*loose;
     if (this.tail.length === 1) {
-      this.tail[0].rotation.set(base + tb[0]-this.air*.36+this.landing*.23,sway*.6-stride,0);
+      const tuck=down?1.35:.95+Math.max(0,50-s.morale)*.005-pace*.55+flat*.45;
+      const pitch=tuck*(1-this.saddleK)+.12*this.saddleK+this.kit.tailBias[0]-this.air*.36+this.landing*.23;
+      brushRoot.rotation.set(pitch+bob*(quick?1.65:1),sway*(owl?.5:.8),0);
     } else {
-      const curl=this.character==='squirrel', fox=this.character==='fox', paddle=this.character==='beaver';
-      const tuck=Math.max(this.saddleK,this.liftK,flat,this.swimK);
-      const fan=(curl?tb[0]*.54:fox?.82:paddle?-1.29:-1.19)*(1-tuck)*(1-mv*.76);
-      const lift=Math.max(tuck, I.crouch*.76, this.reviveK*.65, s.gait.slide*1.19);
-      // Authored rest curves carry the bulk of the bend. Yaw the plane of
-      // the sweep before lifting the root, keeping Timber's paddle off the floor.
-      const pitch=curl ? .16*this.tailK+.22*this.saddleK : -.51*lift-.24*this.tailK-.16*this.air - this.saddleK*.39;
+      // Keep the brush out to the side while the cape is shortened for a carry.
+      const tuck=Math.max(this.saddleK,this.character==='fox'?0:this.liftK,flat,this.swimK);
+      const fan=(curl?this.kit.tailBias[0]*.54:this.character==='fox'?1.06:paddle?-1.21:
+        this.character==='otter'?-1.08:this.kit.tailBias[1])*(1-tuck);
+      const lift=Math.max(tuck,I.crouch*.76,this.reviveK*.65,s.gait.slide*1.19,dodge*.24);
+      const pitch=curl ? .21*pace+.22*this.saddleK : -.09-.51*lift-.24*pace-.16*this.air-this.saddleK*.39;
       const paddleStroke=paddle?s.gait.kick:0;
-      this.tail[0].rotation.set(pitch+load*(curl?.13:.09)-.47*paddleStroke,fan+sway*.42-stride*.66-this.lateral*mv*.28+rudder,0,'YXZ');
-      this.tail[1].rotation.set(this.follow*.18+.24*paddleStroke,this.follow*.49,0);
-      this.tail[2]?.rotation.set(Math.sin(t*tempo+this.seed)*.047,this.tipFollow*.55,0);
+      const yaw=clamp(fan*(1-pace*.81)+sway*(paddle?.67:.86),-1.48,1.48);
+      brushRoot.rotation.set(pitch+bob-.47*paddleStroke,yaw,curl?-.25*sway:0,'YXZ');
+      tail.bend(loose,fan);
+      if(paddleStroke)this.tail[1].rotation.x+=.24*paddleStroke;
     }
     // Roll the authored sweep onto its side beside the legs. Simply pitching
     // the hips points the brush vertically or buries it on a face-up fall.
     // Local -X trails behind a carrier when the patient lies across the back.
-    const brushRoot=this.tail[0],restZ=this.character==='squirrel'?.087:.113;
-    if(this.detail&&!down&&!riding)this.tail[this.tail.length-1].rotation.y+=this.variation.swish*free;
+    const restZ=curl?.087:.113;
     const faceUp=this.hips.rotation.x>0;
+    // A face-up fall pins the cape between the pack and the ground.
+    this.pinned=faceUp&&lie>.5;
     const rise=(faceUp?this.packDepth:this.chestDepth)-.17;
     brushRoot.position.set(-.061*flat,0,restZ*(1-flat)+(faceUp?0:.037)*flat+(faceUp?rise:-rise)*lie);
     if(this.saddleK>.001 && this.tail.length>1){
       // Fold long tails up beside the backrest. The paddle needs an extra
       // bend at its hinge to keep the tip clear of the rider behind it.
-      const paddle=this.character==='beaver', curl=this.character==='squirrel';
       const pitch=curl?-.68:paddle?-2.7:this.character==='otter'?-2.46:-2.33;
       brushRoot.position.z+=this.saddleK*(curl?.074:.095);
-      tailOrientation.setFromEuler(tailAngles.set(pitch,sway*.21,.14+(curl?.34:.22)*duck));
+      tailOrientation.setFromEuler(tailAngles.set(pitch,0,.14+(curl?.34:.22)*duck));
       brushRoot.quaternion.slerp(tailOrientation,this.saddleK);
       if(paddle)this.tail[1].rotation.x+=this.saddleK*1.34;
     }
     if(flat>.001){
-      const curl=this.character==='squirrel';
       const sweep=curl?.89:this.tail.length===1?1.15:.02;
       tailOrientation.setFromEuler(tailAngles.set(sweep,-Math.PI/2-(faceUp?.063:.024),0));
       brushRoot.quaternion.slerp(tailOrientation,flat);
@@ -464,7 +483,7 @@ export class CharacterRig extends SoldierRig {
     if(roll&&this.tail.length>1) {
       // The brush trails outside the shoulder arc, rather than passing
       // underneath the body. Restore its usual sway on the catching step.
-      const pitch=this.character==='squirrel'?.12:-1.18;
+      const pitch=curl?.12:-1.18;
       tailOrientation.setFromEuler(tailAngles.set(pitch,-.73*s.gait.travelSide,0));
       swimFrame.copy(this.hips.quaternion).invert().multiply(tailOrientation);
       brushRoot.quaternion.slerp(swimFrame,roll);
@@ -472,7 +491,6 @@ export class CharacterRig extends SoldierRig {
     if((wall||pushOff||pullUp)&&this.tail.length>1){
       // Whip the brush wide of the wall. Acorn keeps the high curl and
       // twists it outboard while Timber fans the paddle on the push.
-      const curl=this.character==='squirrel',paddle=this.character==='beaver';
       const yaw=-.43*wallBank+.12*wallBeat+.27*pushOff*s.gait.wallSide;
       const pitch=(curl?.39:-.76)-pullUp*.19-(paddle?.49:.18)*pushOff;
       tailOrientation.setFromEuler(tailAngles.set(pitch,yaw,curl?.34*wallBank:0));
@@ -480,19 +498,21 @@ export class CharacterRig extends SoldierRig {
       brushRoot.quaternion.slerp(swimFrame,Math.max(wall,pushOff,pullUp));
     }
     const glide=smoothstep(.23,1.29,-this.hips.rotation.x);
-    const stroke=s.gait.strokePhase+this.seed;
+    const stroke=(s.gait.active?s.gait.strokePhase:t*4.1)+this.seed;
     if(afloat>.001&&this.tail.length>1){
       // Keep the authored brush in the wake as the hips pitch and roll.
       // Turn the squirrel's curl onto its side and ease the two paddle
       // sections in opposite directions to follow the water surface.
-      const curl=this.character==='squirrel', paddle=this.character==='beaver';
       const trim=curl?.98:paddle?-.75:this.character==='otter'?-.83:-.82;
       const pitch=trim+.38*(1-glide)+.043*Math.sin(2*stroke-.68);
-      const yaw=(this.character==='fox'?.26:curl?-.17:0)+rudder*.57;
+      const rudder=this.character==='otter'?.31:.15;
+      const yaw=(this.character==='fox'?.26:curl?-.17:0)+rudder*.57*Math.sin(stroke);
       tailOrientation.setFromEuler(swimAngles.set(pitch,yaw,curl?1.19:0));
       swimFrame.copy(this.hips.quaternion).invert().multiply(tailOrientation);
       brushRoot.quaternion.slerp(swimFrame,afloat);
       this.tail[1].rotation.x+=afloat*(paddle?.72:this.character==='otter'?.31:0);
+      this.tail[1].rotation.y+=afloat*rudder*.54*Math.sin(stroke-.62);
+      if(this.tail[2])this.tail[2].rotation.y+=afloat*rudder*.66*Math.sin(stroke-1.32);
     }
 
     // The shoulder follows the body while the train keeps moving through a stop or turn.
@@ -522,6 +542,9 @@ export class CharacterRig extends SoldierRig {
     train.scale.y = folded?0.18:(1-0.59*this.saddleK-0.31*this.liftK-.52*roll) * Math.min(1.14,(shape.thigh+shape.shin)/0.84);
     top.scale.set(folded?0.63:1-0.32*this.saddleK,folded?0.58:1,1);
     top.rotation.set(-.62 - .24*this.saddleK + trail + comp + Math.sin(phase)*.009*unlocked, swing*.16, this.kit.capeRoll+swing*.2);
+    // The brush folds upright against the seat back. Let the yoke swing
+    // out from its clasp, clearing the base as well as the free hem.
+    if(this.tail.length>1)top.rotation.z+=Math.sign(top.position.x)*.42*this.saddleK;
     train.rotation.set(.6 - trail*.2 + Math.sin(phase-.8)*flutter*.054*unlocked - .21*pushOff, swing*.22, swing*.21+brush-.4*wallBank);
     top.rotation.x+=((faceUp?.071:-.21)-top.rotation.x)*flat;
     train.rotation.x+=((faceUp?.09:.35)-train.rotation.x)*flat;
@@ -542,7 +565,14 @@ export class CharacterRig extends SoldierRig {
       train.rotation.z-=afloat*.075*Math.sin(stroke-.56);
     }
     if(!this.lod&&(roll||s.gait.slide))this.fabric.floor(this.hips,this.spine,top,train);
-    this.bendCape();
+    if(curl&&!riding){
+      // The upright curl passes beside the shoulder seam. Let the clasp
+      // swing the short cape out and share the remaining turn with the tail.
+      const lead=brushRoot.rotation.y-this.spine.rotation.y;
+      brushRoot.rotation.y-=.64*Math.max(0,lead)*unlocked;
+      top.rotation.z+=clamp(.27+.4*lead,0,.53)*(1-flat)*(1-.3*afloat);
+    }
+    if(!deferCape)this.bendCape();
   }
 
   /** Apply an authored expression after the locomotion layer. The blink wins
@@ -558,17 +588,24 @@ export class CharacterRig extends SoldierRig {
       this.ears[i].rotation.x-=ear*(i?.87:1);
       this.ears[i].rotation.z+=ear*(i?.36:-.36);
     }
-    this.tail[0].rotation.y+=tail*.37;
-    this.tail[this.tail.length-1].rotation.y+=tail*.63;
+    // Route any excess from a large emote to the socket, keeping the
+    // fur closed at the last hinge even at the peak of an idle flick.
+    const tip=this.tail[this.tail.length-1].rotation;
+    const bend=this.tail.length===1?0:clamp(tail*.63,-.32-tip.y,.32-tip.y);
+    this.tail[0].rotation.y+=tail-bend;
+    tip.y+=bend;
   }
 
   // Shared affine spans fit both endpoints of the cloth curve, keeping the
   // trim and lining joined as the bend travels through their seam.
-  private bendCape() {
+  protected bendCape() {
+    if(!this.capeYoke.visible)return;
+    const tail=this.pinned?undefined:this.clearance;
     if(!this.lod){
-      this.fabric.pose(this.capePhase+this.seed,this.capeFlutter,this.capeFreedom);
+      this.fabric.pose(this.capePhase+this.seed,this.capeFlutter,this.capeFreedom,tail);
       return;
     }
+    tail?.update(this.capeTrain);
     const spans = this.capeSpans.length;
     const drop = this.kit.capeDrop, scale = drop*this.capeFreedom;
     const phase = this.capePhase + this.seed, flutter = this.capeFlutter;
@@ -577,8 +614,13 @@ export class CharacterRig extends SoldierRig {
       const v=(i+1)/spans, bend=scale*v*v, wave=phase-3.9*v;
       const follow=i===0?this.fabric.middle.value:this.fabric.hem.value;
       const nextX=bend*(follow.x*.39+flutter*.058*Math.sin(wave+1.2));
-      const nextZ=bend*(follow.z*.26+follow.y*.12+flutter*.088*Math.sin(wave));
-      const nextY=Math.max(0,nextZ)*.21;
+      let nextZ=bend*(follow.z*.26+follow.y*.12+flutter*.088*Math.sin(wave));
+      let nextY=Math.max(0,nextZ)*.21;
+      if(tail){
+        const lift=tail.lift(nextX,nextY-drop*v,nextZ-.158,.30);
+        nextY+=lift*tail.up;
+        nextZ+=lift*tail.back;
+      }
       const dx=(x-nextX)*spans/drop, dy=(y-nextY)*spans/drop, dz=(z-nextZ)*spans/drop;
       const start=-drop*i/spans;
       const span=this.capeSpans[i];
@@ -695,6 +737,7 @@ export class CharacterRig extends SoldierRig {
       if(i&&id==='fox')this.paws[i].gesture('salute',brow);
       else if(show)this.paws[i].grasp(i||id==='badger'?curl:.32*curl);
     }
+    this.bendCape();
   }
 
   /**
@@ -713,5 +756,6 @@ export class CharacterRig extends SoldierRig {
     this.head.rotation.x = -0.16; this.head.rotation.y = 0.18 + Math.sin(t * 0.7) * 0.08;
     this.tail[0].rotation.x -= this.character==='squirrel' ? .07 : .26;
     this.tail[0].rotation.y += Math.sin(t * 3) * 0.25;
+    this.bendCape();
   }
 }

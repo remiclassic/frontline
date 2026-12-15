@@ -1,4 +1,5 @@
 import type { AudioManager } from './Audio';
+import type { Position } from './LandscapeAudio';
 import recording from './steps.mp3?url';
 
 // Same order as tools/footsteps.py. Even and odd takes are opposite feet.
@@ -59,13 +60,13 @@ export class Footsteps {
     return 'boot-' + grounds[index] + next;
   }
 
-  step(sprint: boolean, wet: boolean, surface = 'grass', quiet = false) {
+  step(sprint: boolean, wet: boolean, surface = 'grass', quiet = false, origin?: Position) {
     // Short, light taps during the run. A lower, heavier push-off lets
     // the player hear exactly when the wall released their momentum.
     if(!wet && (surface==='wall'||surface==='wallKick')){
       const kick=surface==='wallKick';
       this.audio.play(this.take(kick?'landing':'concrete'),'steps',kick?.265:.166,
-        (kick?1.08:1.24)+Math.random()*.07);
+        (kick?1.08:1.24)+Math.random()*.07, origin);
       return;
     }
     // Put less weight on the return step. A fast gait can otherwise
@@ -73,14 +74,14 @@ export class Footsteps {
     const weight = this.local[0] % 2 ? .78 : 1;
     const gain = (quiet ? .069 : sprint ? .218 : .16) * weight * (.89 + Math.random() * .22);
     const pitch = (quiet ? .9 : sprint ? 1.025 : .955) + Math.random() * .075;
-    this.audio.play(this.take(wet ? 'water' : surface), 'steps', gain, pitch);
+    this.audio.play(this.take(wet ? 'water' : surface), 'steps', gain, pitch, origin);
   }
 
   stepAt(x: number, y: number, z: number, surface = 'grass', quiet = false) {
     this.audio.play(this.take(surface, this.nearby), 'steps', quiet ? .072 : .165, .92 + Math.random() * .14, x, y, z, 3, 28);
   }
 
-  land(heavy=false) {
-    this.audio.play(this.take('landing'), 'steps', heavy?.395:.29, (heavy?.63:.89)+Math.random()*.1);
+  land(heavy=false, origin?: Position) {
+    this.audio.play(this.take('landing'), 'steps', heavy?.395:.29, (heavy?.63:.89)+Math.random()*.1, origin);
   }
 }

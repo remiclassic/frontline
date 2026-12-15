@@ -5,6 +5,7 @@ import { buildBattleEffects } from './BattleEffects';
 import { buildFoley } from './Foley';
 import { Footsteps } from './Footsteps';
 import { CampAmbience } from './CampAmbience';
+import { SoundCues } from './SoundCues';
 import { acousticMap, LandscapeAudio, type LandscapeFrame, type Position, type SkyEvent } from './LandscapeAudio';
 import type { Group } from 'three/webgpu';
 import type { VegLod } from '../render/VegLod';
@@ -27,6 +28,7 @@ export const AMBIENCES: Ambience[] = ['birds', 'wind', 'surf', 'industrial', 'al
 
 export class AudioManager {
   ctx: AudioContext | null = null;
+  readonly cues = new SoundCues(() => this.ctx?.currentTime ?? 0);
   private buses = {} as Record<Bus, GainNode>;
   private master!: GainNode;
   private buf: Record<string, AudioBuffer> = {};
@@ -162,6 +164,7 @@ export class AudioManager {
     this.vehicles = new VehicleAudio(ctx, this.buses.sfx, this.buf);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        this.cues.clear();
         this.stopVehicles();
         this.landscapeAudio?.stop();
       }
@@ -174,6 +177,7 @@ export class AudioManager {
   setWind(k: number) { this.windBase = 0.1 + k * 0.22; }
 
   setLandscape(map:MapDef, scenery:Group, islands:readonly Position[]=[], veg?:VegLod) {
+    this.cues.clear();
     this.landscapeAudio?.stop();
     this.landscapeAudio=undefined;
     this.landscapeFrame.active=false;
@@ -385,11 +389,13 @@ export class AudioManager {
 
   setListener(x: number, y: number, z: number, yaw: number) { this.lx = x; this.ly = y; this.lz = z; this.lyaw = yaw; }
 
-  /** Play a buffer, optionally positioned in the world. */
-  play(name: string, bus: Bus, vol = 1, rate = 1, x?: number, y?: number, z?: number, ref = 18, maxD = 320, delay = 0) {
+  /** Numeric coordinates spatialize playback. An origin object identifies a
+   * local sound to nearby characters while keeping it centred for the player. */
+  play(name: string, bus: Bus, vol = 1, rate = 1, origin?: number | Position, y?: number, z?: number, ref = 18, maxD = 320, delay = 0) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !this.buf[name]) return;
     if (bus === 'steps' && this.settings.data.footsteps === 0) return;
+    const x = typeof origin === 'number' ? origin : undefined, sourceLevel = vol;
     let pan = 0, cutoff = 20000;
     if (x !== undefined) {
       const dx = x - this.lx, dy = (y ?? this.ly) - this.ly, dz = (z ?? this.lz) - this.lz;
@@ -414,6 +420,16 @@ export class AudioManager {
     this.voices++;
     src.onended = () => { this.voices--; };
     src.start(ctx.currentTime + delay);
+
+    // Use the same voice budget and distance gates as the actual sound.
+    // Each character hears the original level attenuated at its own ears.
+    if (origin === undefined || vol < .01 || (bus !== 'sfx' && bus !== 'steps' && bus !== 'amb')) return;
+    const settings = this.settings.data;
+    if (!settings.master || !(bus === 'amb' ? settings.ambient : settings.sfx)) return;
+    const strength = Math.min(1, sourceLevel * (bus === 'steps' ? 2.6 : 1.25));
+    const range = Math.min(maxD, bus === 'steps' ? 4 + 11 * strength : 7 + 29 * strength);
+    if (typeof origin === 'object') this.cues.emit(origin.x, origin.y, origin.z, strength, range, delay);
+    else if (y !== undefined && z !== undefined) this.cues.emit(origin, y, z, strength, range, delay);
   }
 
   private signal(rates: number[], gain: number) {
@@ -451,7 +467,11 @@ export class AudioManager {
   }
   shot(snd: number, x: number, y: number, z: number, own: boolean, cannon = false) {
     const take = Math.random() < 0.5 ? 'b' : '';
-    if (own) { this.play((cannon ? 'cannon' : 'gun' + snd) + take, 'sfx', cannon ? .79 : .52, 0.96 + Math.random() * 0.08); if (!cannon && Math.random() < 0.6) setTimeout(() => this.play('brass', 'sfx', 0.12, 0.85 + Math.random() * 0.4), 380 + Math.random() * 160); return; }
+    if (own) {
+      this.play((cannon ? 'cannon' : 'gun' + snd) + take, 'sfx', cannon ? .79 : .52, 0.96 + Math.random() * 0.08, {x,y,z});
+      if (!cannon && Math.random() < 0.6) setTimeout(() => this.play('brass', 'sfx', 0.12, 0.85 + Math.random() * 0.4), 380 + Math.random() * 160);
+      return;
+    }
     const now = performance.now();
     if (now - this.lastShot < 12) return;
     this.lastShot = now;
@@ -462,8 +482,8 @@ export class AudioManager {
   explosion(x: number, y: number, z: number, big: boolean) { this.play(Math.random() < .5 ? 'boom' : 'boomb', 'sfx', big ? 1.3 : 1.06, big ? 0.8 : 0.95 + Math.random() * 0.15, x, y, z, 55, 650); }
   whiz(x: number, y: number, z: number) { this.play('whiz', 'sfx', .39, 0.8 + Math.random() * 0.6, x, y, z, 4, 30); }
   /** Both camp and battle use the same alternating boot recordings. */
-  step(sprint: boolean, wet: boolean, surface = 'grass', quiet = false) {
-    this.footsteps.step(sprint, wet, surface, quiet);
+  step(sprint: boolean, wet: boolean, surface = 'grass', quiet = false, origin?: Position) {
+    this.footsteps.step(sprint, wet, surface, quiet, origin);
   }
   glass(x: number, y: number, z: number) { this.play('glass', 'sfx', .58, .9 + Math.random() * .17, x, y, z, 6, 70); }
   smash(x: number, y: number, z: number, metal: boolean) {
@@ -488,7 +508,7 @@ export class AudioManager {
   stepAt(x: number, y: number, z: number, surface='grass', quiet=false) {
     this.footsteps.stepAt(x, y, z, surface, quiet);
   }
-  land(heavy=false) { this.footsteps.land(heavy); }
+  land(heavy=false, origin?: Position) { this.footsteps.land(heavy, origin); }
   mechInbound(p: {x:number,y:number,z:number}) {
     this.play('mechInbound','sfx',.81,1,p.x,p.y+1,p.z,24,115);
   }
@@ -692,7 +712,13 @@ export class AudioManager {
     } else this.landscapeAudio?.stop();
     frame.active=false;
     const birds = this.ambience === 'birds';
-    this.campAmbience?.update(camp, this.lx, this.lz, this.lyaw, this.night, this.rainOn, camp || (birds && calm));
+    const call=this.campAmbience?.update(camp, this.lx, this.lz, this.lyaw, this.night, this.rainOn, camp || (birds && calm));
+    if(call!==undefined && this.settings.data.master && this.settings.data.ambient){
+      // Bird calls only have stereo pan. Place one source on that bearing
+      // at onset so all nearby listeners orient to the same spot.
+      const bearing=this.lyaw-Math.asin(call/.85);
+      this.cues.emit(this.lx-9*Math.sin(bearing),this.ly+3,this.lz-9*Math.cos(bearing),this.night?.42:.72,24);
+    }
     if(castle&&inMatch&&t>this.bellAt){
       this.bellAt=t+26+Math.random()*19;
       for(const f of [293.66,590,883,1252])this.tone('amb','sine',f,f*.996,2.8,.013,0,.47);

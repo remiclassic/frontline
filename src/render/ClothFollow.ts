@@ -6,6 +6,11 @@ export class ClothFollow {
   private readonly velocity=new T.Vector3();
   private readonly offset=new T.Vector3();
 
+  reset(target:T.Vector3) {
+    this.value.copy(target);
+    this.velocity.set(0,0,0);
+  }
+
   step(target:T.Vector3, dt:number, frequency:number, resistance:number) {
     const damping=resistance*frequency, wave=Math.sqrt(1-resistance*resistance)*frequency;
     const falloff=Math.exp(-damping*dt), cosine=Math.cos(wave*dt), sine=Math.sin(wave*dt)/wave;

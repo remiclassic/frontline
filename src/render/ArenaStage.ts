@@ -396,6 +396,7 @@ export class ArenaStage {
       const hero=f===match.player;
       rig.root.visible=preview?hero:!match.practice||f.id%5===0;
       if(!rig.root.visible)continue;
+      rig.sounds=clear?undefined:this.game.audio?.cues;
       rig.firstPerson(!preview&&!seated&&hero&&this.first);
       if(preview)rig.preview(f,dt,this.t,reduced);
       else{
@@ -405,7 +406,7 @@ export class ArenaStage {
           const speed=Math.hypot(f.vx,f.vz);
           if(!reduced&&speed>2.6&&distance<11)
             this.steps.kick(f.x,f.z,-f.vx/speed,-f.vz/speed,f.evadeCounter?9:3);
-          if(hero)this.game.audio.step(false,false,'sand');
+          if(hero)this.game.audio.step(false,false,'sand',false,rig.root.position);
           else if(distance<10)this.game.audio.stepAt(f.x,0,f.z,'sand',distance>5);
         }
       }

@@ -208,7 +208,7 @@ export class Walker {
     if (rise > 0 && game.col.ceiling(this.x,this.z,.34,y+1.75,y+1.75+rise) < y+1.75+rise) this.velY = 0;
     else this.y += rise;
     if (this.y <= floor || (this.grounded && this.y - floor < .45)) {
-      if (this.velY < -4) game.audio.land();
+      if (this.velY < -4) game.audio.land(false,this);
       this.grounded = true;
       this.y = floor;
       this.velY = 0;
@@ -282,7 +282,7 @@ export class Walker {
     if (this.grounded && (gait.contact>=0 || (catchStep && speed>.5))) {
       const surface = ground === 'stone' ? 'concrete' :
         ground ?? (this.y > this.game.terrain.heightAt(this.x,this.z) + .04 ? 'wood' : 'grass');
-      this.game.audio.step(sprint || catchStep, this.y < WATER_Y || ground === 'wet', surface);
+      this.game.audio.step(sprint || catchStep, this.y < WATER_Y || ground === 'wet', surface,false,this);
     }
     this.camera(dt, speed);
   }

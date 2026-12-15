@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { LOOK } from './Look';
+import type { SoundCues } from '../audio/SoundCues';
 import { damp, smoothstep } from '../core/math';
 import { TEAMS, type ClassId, type TeamDef } from '../config';
 import { GeoAcc, UNIT, sharedMat, recolor, release } from '../world/Geo';
@@ -564,6 +565,7 @@ export class VehicleView {
 
 /** Mirrors simulation entities into scene objects with procedural animation. */
 export class EntityViews {
+  sounds?:SoundCues;
   private readonly lens=new THREE.Frustum();
   private readonly clip=new THREE.Matrix4();
   private readonly bounds=new THREE.Sphere(new THREE.Vector3(),3.4);
@@ -1007,7 +1009,7 @@ export class EntityViews {
         v.root.visible=false;
         continue;
       }
-      const added=v.update(dt,time,m.zombies?.frenzy??0,m.zombies?.stunned(v.s),m.zombies?.boss,this.reducedMotion);
+      const added=v.update(dt,time,m.zombies?.frenzy??0,m.zombies?.stunned(v.s),m.zombies?.boss,this.reducedMotion,film?undefined:this.sounds);
       if(added)this.batch?.adopt(added);
     }
     const flight = !film && m.drop?.active ? m.drop : undefined;
@@ -1126,6 +1128,7 @@ export class EntityViews {
       if (near) {
         if (!v.rig) { v.rig = WOODLAND && CLASS_CHARACTER[s.cls] ? new CharacterRig(s, v.look) : new SoldierRig(s, v.look); v.root.add(v.rig.root); this.batch?.adopt(v.rig.root); }
         if (v.rig instanceof CharacterRig) {
+          v.rig.sounds=film||this.reducedMotion?undefined:this.sounds;
           if(v.rig.aura)v.rig.aura.reduced=this.reducedMotion;
           const radius = heroRange + (v.rig.detail ? .75 : -.75);
           v.rig.setLod(d2 < radius * radius || s.isPlayer ? 0 : 1);

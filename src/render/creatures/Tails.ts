@@ -61,8 +61,10 @@ export function sweepTail(a:GeoAcc,id:LongTail,part:number,p:typeof FOX) {
     const before=path[Math.max(0,i-1)], after=path[Math.min(i+1,path.length-1)];
     const angle=Math.atan2(after[1]-before[1],after[0]-before[0]);
     const row:V3[]=[];
-    // A slight overlap at the pivots closes the outside of a moving bend.
-    const end=i===first&&part>0?-.018:i===last&&last<path.length-1?.017:0;
+    // Each side covers half the bend. The thicker brush and curl need
+    // more overlap than the otter to stay closed through a 0.4 rad turn.
+    const overlap=Math.max(.018,Math.max(w,h)*.22);
+    const end=i===first&&part>0?-overlap:i===last&&last<path.length-1?overlap:0;
     for(let j=0;j<n;j++){
       const t=j*2*Math.PI/n;
       const u=w*Math.sin(t), v=h*Math.cos(t);

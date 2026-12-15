@@ -330,6 +330,8 @@ export class CampRig extends CharacterRig {
     if(s.swimming||this.swimK>0){
       if(this.held)this.held.visible=false;
       this.hasHands=false;
+      if(this.mantle)this.mantle.animate(dt,{move,lean:this.spine.rotation.x,reduced});
+      else this.bendCape();
       return;
     }
     const sleeping=this.activity==='sleep';
@@ -391,6 +393,7 @@ export class CampRig extends CharacterRig {
     } else if(this.cloth) {
       this.cloth.rotation.z += wind;
       this.cloth.scale.y *= 1-.42*this.sitting;
+      this.bendCape();
     }
     if(bench && !this.contact.length)this.addFootprints();
     const sun=LOOK.sunDir.value;
@@ -853,10 +856,11 @@ export class CampActor {
       (friendly || (s.speed<.1 && this.action==='idle')) ? glance*.6 : 0;
     rig.friendly = friendly?1:0;
     rig.quiet=this.game.settings.data.reducedMotion||this.action!=='idle';
+    rig.sounds=rig.freeStanding?this.game.audio?.cues:undefined;
     if(rig.aura)rig.aura.reduced=this.game.settings.data.reducedMotion;
     const paving=Math.abs(x)<6&&z> -12&&z<35?rig.pavingHeight:undefined;
     rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,
-      medium,paving,poise:Number(rig.freeStanding)});
+      medium,paving,poise:Number(rig.freeStanding)},true);
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,
       this.action==='sit' && s.pos.y-land>.35,this.ground,this.t-this.started,glance);
   }

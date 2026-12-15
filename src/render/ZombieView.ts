@@ -6,6 +6,7 @@ import { infected } from '../sim/ZombieSurvival';
 import { sharedMat } from '../world/Geo';
 import { hollowForm } from './creatures/Hollow';
 import { SovereignView } from './SovereignView';
+import type { SoundCues } from '../audio/SoundCues';
 import { ActorRoot } from './ActorRoot';
 
 function joint(parent:T.Object3D,name:string,geometry:T.BufferGeometry) {
@@ -88,7 +89,7 @@ export class ZombieView {
   }
 
   /** Return a newly mounted figure once so the actor batch can adopt it. */
-  update(dt:number,time:number,frenzy:number,stunned=false,boss?:SovereignFight,reduced=false) {
+  update(dt:number,time:number,frenzy:number,stunned=false,boss?:SovereignFight,reduced=false,sounds?:SoundCues) {
     const s=this.s, dead=s.state!=='alive';
     this.root.visible=!!s.zombie && s.spawnCount>0 && (!dead||s.deadT<3.2);
     if(!this.root.visible)return;
@@ -103,7 +104,7 @@ export class ZombieView {
       this.root.position.copy(s.pos);
       this.root.position.y=s.bodyY;
       this.root.rotation.y=s.yaw;
-      this.sovereign.pose(s,dt,time,boss,reduced);
+      this.sovereign.pose(s,dt,time,boss,reduced,sounds);
       return added?this.sovereign:undefined;
     }
     this.hips.visible=true;
