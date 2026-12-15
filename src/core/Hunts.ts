@@ -3,6 +3,7 @@ import { CLASS_IDS, type ClassId } from '../config';
 import { emptyFit, stitchLook, stitchStyle, tryStitch, validStitches, type StitchWardrobe } from './Stitches';
 import { artisanLook } from './ArtisanLook';
 import { dress, type Outfit } from './Regalia';
+import { isWakeScarf } from './Quay';
 import { validWorks, type Works } from './Economy';
 import { gearSlots, materials as supplies, recipes } from './Recipes';
 import { validFrontier, type FrontierRecord } from './FrontierLedger';
@@ -185,8 +186,14 @@ export function hunterLook(look:Look,h=loadHunter(),outfit?:Outfit,cls?:ClassId,
   const armor=preview?.kind==='armor'?preview.id:worn?.armor??null;
   const base=h.equipped&&!armor?{...look,cape:id,shoulders:id,gloves:id,scarf:id}:look;
   const gear=preview?.kind==='gear'?{...worn?.gear,[gearSlots[preview.id]]:preview.id}:worn?.gear??{};
-  const resolved=personal||preview ? artisanLook(dress(base,outfit),armor,gear,w?.vehicle)
+  const dressed=personal||preview ? artisanLook(dress(base,outfit),armor,gear,w?.vehicle)
     : dress(w?artisanLook(base,w.armor,w.gear,w.vehicle):base,outfit);
+  // Quay keepsakes can be worn over a set. Respect individually fitted
+  // pieces, gallery and recipe previews. Full skins are applied afterwards.
+  const scarf=isWakeScarf(look.scarf)&&(!gear.accessories||gear.accessories==='charm');
+  const cape=(look.cape==='tidekeeper'||look.cape==='dawnfire')&&!gear.back;
+  const resolved=cls&&!preview&&(scarf||cape)
+    ? {...dressed,scarf:scarf?look.scarf:dressed.scarf,cape:cape?look.cape:dressed.cape} : dressed;
   const design=stitchStyle(previewId);
   const fit=cls?h.stitches?.fits[cls]:undefined;
   if(design)return stitchLook(resolved,tryStitch(design,fit??emptyFit()),h.stitches?.owned??[]);

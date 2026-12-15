@@ -180,7 +180,9 @@ describe('Warcamp fitting room',()=>{
     fit.act('slot-cape');
     fit.act('look-brook');
     const preview=fit.panel('tailor');
-    expect(preview).toContain('2 / 4 unlocked');
+    expect(preview).toContain('2 / 6 unlocked');
+    expect(preview).toContain('Tidekeeper');
+    expect(preview).toContain('Dawnfire');
     expect(preview).toContain('Previewing Kingfisher');
     expect(preview).toContain('fit:apply');
     expect(preview).toContain('fit:revert');

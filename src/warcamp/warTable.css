@@ -465,11 +465,24 @@
     grid-column: 1 / 4;
     margin: 0 .4em 0 1.72em;
     display: grid;
-    grid-template-columns: minmax(0,1.27fr) minmax(0,.85fr) minmax(0,1fr);
+    grid-template-columns: minmax(0,1.27fr) minmax(0,1fr) minmax(0,.85fr) minmax(0,1fr);
     gap: .65em;
     button { min-width:0; gap:.35em }
-    .wt-campaign { padding-left:24%; font-size:.9em }
-    .wt-arena { font-size:.88em }
+    .wt-campaign {
+      --view:24%;padding-left:25%;padding-right:.25em;font-size:.9em;
+      &::after {width:4.3em;left:-1em}
+      b {font-size:1.43em}
+      small {font-size:1em}
+    }
+    .wt-campaign svg,.wt-arena svg {display:none}
+    .wt-arena {font-size:.85em;padding-inline:.4em}
+    .wt-quay {
+      justify-content:center;color:#fff5de;border:.13em solid #f1c57d;border-radius:.7em;
+      background:linear-gradient(#4b2f3280,#1c1626f5),url(/fields/shattered.jpg) center / cover;
+      text-shadow:0 1px 4px #201121;
+      b {font:bold 1.48em/1.1 Georgia,serif}
+      small {color:#ffda94;font-size:1.03em;white-space:normal}
+    }
     .wt-frost {
       justify-content:center;
       background:linear-gradient(#06152766,#071a2fce),url(/warcamp/frostfall.svg) 65% 48% / cover;
@@ -480,7 +493,7 @@
       &:is(:hover,:focus-visible){border-color:#e9feff;box-shadow:inset 0 0 1.3em #67d8ff88}
     }
     @media(max-width:900px), (max-height:540px) {
-      .wt-arena svg,.wt-campaign svg,.wt-campaign::after {display:none}
+      .wt-campaign::after {display:none}
       .wt-campaign {padding-left:.6em;justify-content:center}
       button small {white-space:normal}
     }

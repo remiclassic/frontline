@@ -3,6 +3,8 @@ import type { GeoAcc } from '../../world/Geo';
 import type { CharacterId, FOX, KIT } from './Fox';
 import type { Culture } from './Culture';
 import { cosmetic, type Look } from '../../core/Career';
+import { isWakeScarf } from '../../core/Quay';
+import { bankCrest } from './BankCapes';
 import { regaliaId, REGALIA } from '../../core/Regalia';
 import { stitchStyle } from '../../core/Stitches';
 import { crest as stitchCrest, hemOffset, hemThread } from './stitches/Cloak';
@@ -221,13 +223,16 @@ function shoulders(a: GeoAcc, id: CharacterId, k: typeof KIT, p: Pattern, side: 
     shape: (i,t) => 1 + (i%2?.024:0) + .035*Math.sin(t*3),
   });
   const bottom = wrap(low,p.spread,radius,p.drop,-.02);
-  const rows = [bottom,wrap(low+.042,p.spread*.82,radius*.92,p.drop*.55,.015),
-    wrap(high-.022,.138,.125,.024,.008)];
+  const middle=wrap(low+.042,p.spread*.82,radius*.92,p.drop*.55,.015);
+  const rows = [bottom,middle,wrap(high-.022,.138,.125,.024,.008)];
   if(fine()) rows.unshift(wrap(low-.009,p.spread*.968,radius-.004,p.drop,-.02));
   loft(a,rows,(c,n)=>n.y<-.3?shade(base,.76):n.y>.79?shade(base,1.09):base);
-  if (fine()) {
+  // The Wake scarf's hem records the race result at both detail levels.
+  const wake=look&&isWakeScarf(look.scarf);
+  if (fine()||wake) {
+    const width = wake ? .34 : .216;
     const trim = bottom.map(([x,y,z]):V3=>[x*1.006,y+.003,z*1.012]);
-    const line = rows[2].map(([x,y,z],i):V3=>[x*.216+trim[i][0]*.784,y*.216+trim[i][1]*.784,z*.216+trim[i][2]*.784]);
+    const line = middle.map(([x,y,z],i):V3=>[x*width+trim[i][0]*(1-width),y*width+trim[i][1]*(1-width),z*width+trim[i][2]*(1-width)]);
     loft(a,[trim,line],edge);
   }
   // Flaring inner lip with an overlapping bias fold across the throat.
@@ -541,13 +546,14 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
   const sovereign=style==='graveking';
   const stitch=stitchStyle(style);
   const [width,splay,curve]=cuts[id].cape;
-  const half=sovereign||stitch?Math.max(.14,width):width, sweep=sovereign||stitch?Math.max(.106,splay):splay;
+  const bank=style==='tidekeeper'||style==='dawnfire',bound=bank||sovereign||!!stitch;
+  const half=bound?Math.max(.14,width):width, sweep=bound?Math.max(.106,splay):splay;
   const cloak=id==='owl', royal=id==='fox'||id==='stag', lower=panel>0;
   const base=dye?.[0]??(id==='rabbit'?oxblood:id==='badger'?0x595034:id==='beaver'?k.leather:k.crimson);
   const lining=dye?.[1]??(id==='rabbit'?0x622326:id==='badger'?0x3e3827:id==='beaver'?k.leatherD:k.crimsonD);
   const trim=dye?.[2]??(id==='owl'?0xc1a55d:royal||id==='squirrel'?k.goldD:shade(base,1.2));
-  const undead=style==='dawnwoken', cols=stitch?.id==='11'?19:sovereign||stitch?(fine()?13:9):fine()?7:5;
-  const rows=lower?trainRows(id):sovereign||stitch?4:fine()?2:1;
+  const undead=style==='dawnwoken', cols=stitch?.id==='11'?19:bound?(fine()?13:9):fine()?7:5;
+  const rows=lower?trainRows(id):bound?4:fine()?2:1;
   const start=lower?panel-1:0, end=lower?panel:rows;
   const mid=(cols-1)/2, split=(sovereign||stitch?.style[3]==='fork')&&lower;
   const hem = (j:number, r:number, side:number):V3=>{
@@ -561,6 +567,7 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
     const drift=cloak?0:lower?v*(id==='fox'?.018:royal?.106:.041):v*.03;
     const x=width*u+drift;
     const hemline = !edge ? 0 : stitch?hemOffset(stitch,u,j,length):sovereign?length*((j%2?-.072:.082)+.035*Math.abs(u))
+      : bank?length*(style==='dawnfire'?.13*Math.abs(u):.07*Math.cos(2*Math.PI*u))
       : undead?(j%2?.13:-.041)*length+.026*u
       : cloak?.068*(u*u)+(j%2?-.036:0)
       : (.031*Math.sin(4*u-.9)-u*(royal?.069:.038))*Math.min(1,length*1.4);
@@ -580,16 +587,17 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
   const out=(j:number,r:number)=>hem(j,r,1), inn=(j:number,r:number)=>hem(j,r,-1);
   if(undead&&!lower&&fine())mantleMark(a,out,cols);
   if(sovereign&&!lower)crownMark(a,out,cols);
+  if(bank&&!lower)bankCrest(a,style==='dawnfire',out,cols,rows);
   if(stitch&&!lower)stitchCrest(a,stitch,style!,out,cols,rows,id==='fox');
   // Cut the gold bands into the face. A raised decal can disappear inside
   // a twisting quad as its two triangles change inclination.
-  const artisan=undead||sovereign||!!stitch||style==='made-rowancape'||style==='made-duskcape'||style==='made-chaincloak';
-  const c=cols-1, braid=sovereign||!!stitch||fine()&&(royal||cloak||artisan);
+  const artisan=undead||bound||style==='made-rowancape'||style==='made-duskcape'||style==='made-chaincloak';
+  const c=cols-1, braid=bound||fine()&&(royal||cloak||artisan);
   const inset=(p:V3,q:V3,t:number):V3=>[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])];
-  const face=(j:number,r:number)=>(sovereign||stitch)&&j===0?inset(out(0,r),out(1,r),.17)
+  const face=(j:number,r:number)=>bound&&j===0?inset(out(0,r),out(1,r),.17)
     :braid&&j===c?inset(out(c,r),out(c-1,r),.17):out(j,r);
-  const field=(j:number,r:number)=>(fine()||sovereign||stitch)&&lower&&r===rows
-    ?inset(face(j,r),face(j,r-1),stitch?.225:sovereign?.131:.088):face(j,r);
+  const field=(j:number,r:number)=>(fine()||bound)&&lower&&r===rows
+    ?inset(face(j,r),face(j,r-1),stitch?.225:bank?.19:sovereign?.131:.088):face(j,r);
   for (let r=start;r<end;r++) for(let j=0;j<cols-1;j++) {
     if(split&&r>0&&(j===mid-1||j===mid))continue;
     const u=(j+.5)/(cols-1)*2-1;
@@ -625,7 +633,7 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
     quad(a,out(0,r),inn(0,r),inn(0,r+1),out(0,r+1),lining);
     quad(a,out(c,r),out(c,r+1),inn(c,r+1),inn(c,r),trim);
     if(braid)quad(a,face(c,r),face(c,r+1),out(c,r+1),out(c,r),trim);
-    if(sovereign||stitch){
+    if(bound){
       quad(a,out(0,r),out(0,r+1),face(0,r+1),face(0,r),trim);
       if(split&&r>0)for(const s of [-1,1]){
         const j=mid+s, u=s>0?r:r+1, v=s>0?r+1:r;
@@ -636,6 +644,6 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
   if(lower && end===rows) for(let j=0;j<cols-1;j++){
     if(split&&(j===mid-1||j===mid))continue;
     quad(a,out(j,rows),inn(j,rows),inn(j+1,rows),out(j+1,rows),lining);
-    if(fine()||sovereign||stitch)quad(a,field(j,rows),face(j,rows),face(j+1,rows),field(j+1,rows),stitch?hemThread(stitch,j,c):trim);
+    if(fine()||bound)quad(a,field(j,rows),face(j,rows),face(j+1,rows),field(j+1,rows),stitch?hemThread(stitch,j,c):trim);
   }
 }

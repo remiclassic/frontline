@@ -1,4 +1,5 @@
 import type { CareerData } from '../../core/Career';
+import type { QuayData } from '../../core/Quay';
 import type { Hunter } from '../../core/Hunts';
 import type { Cost, Rarity } from '../../core/Recipes';
 export const DYES = [
@@ -16,7 +17,7 @@ export type Furniture = {
   action:'sit'|'rest'|'storage'|'wardrobe'|'read'|'map'|'light'|'curtains'|'desk'|'craft'|'inspect';
   /** Height of a clear support surface for table items. */
   top?:number; story:string;
-  award?:{goal:string; earned:(h:Hunter,c:CareerData)=>boolean};
+  award?:{goal:string; earned:(h:Hunter,c:CareerData,q?:QuayData)=>boolean};
 };
 function piece(id:string,name:string,category:Furniture['category'],surface:Furniture['surface'],
   w:number,d:number,h:number,action:Furniture['action'],rarity:Rarity,price:number,cost:Cost,
@@ -41,6 +42,9 @@ export const FURNITURE:Furniture[]=[
     'Each diamond marks a harvest festival. The last one is still half sewn.'),
   piece('chest','Brassbound trunk','Storage','floor',1.1,.65,.67,'storage','Common',2,{Timber:2,'Scrap metal':1},
     'Inside the lid someone carved the first outline of the Warcamp.'),
+  {...piece('pilotlamp','Brass pilot lamp','Lighting','table',.34,.34,.60,'light','Legendary',0,{},
+    'The lamp from the first night crossing. Two names are scratched into its brass foot. Mara and Penn.'),
+    award:{goal:'Finish The Unlit Bank at Gull Quay.',earned:(_h,_c,q)=>q?.bank?.stage==='complete'}},
   piece('lamp','Wayside lantern','Lighting','floor',.46,.46,1.62,'light','Common',2,{Copper:1,Timber:1},
     'A watchman’s lamp with shutters of hammered copper.'),
   piece('banner','Golden Fox standard','Military','wall',.9,.12,1.42,'inspect','Common',2,{Cloth:1,Cotton:1},
@@ -167,6 +171,6 @@ export function furniture(id:string):Furniture{
   if(!item)throw new RangeError('Unknown furniture '+id);
   return item;
 }
-export function furnitureLock(item:Furniture,h:Hunter,c:CareerData):string{
-  return item.award&&!item.award.earned(h,c)?item.award.goal:'';
+export function furnitureLock(item:Furniture,h:Hunter,c:CareerData,q?:QuayData):string{
+  return item.award&&!item.award.earned(h,c,q)?item.award.goal:'';
 }

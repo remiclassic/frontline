@@ -221,7 +221,7 @@ export class Residence {
       map:'View camp map',storage:'Open storage',desk:'View service record',craft:'Use workbench',wardrobe:'Change outfit',inspect:'Inspect',read:'Read'};
     const awards=FURNITURE.filter(f=>f.award);
     const hunter=this.store.hunter;
-    const count=awards.filter(f=>!furnitureLock(f,hunter,this.g.career.data)).length;
+    const count=awards.filter(f=>!furnitureLock(f,hunter,this.g.career.data,this.store.hearth.quay)).length;
     const rack=f?.id==='rack';
     const story=rack?rackLabel(rackDisplay(readProfile())):f?.story;
     const action=rack?button('locker:inventory:weapon','Change display','Equip a weapon','play',true):

@@ -45,6 +45,7 @@ export class Walker {
   rangeFinish?: import('../render/LootAppearance').FieldFinish;
   private lowerBy=0;
   private look!: Look;
+  get outfit() { return {...this.look}; }
   private hands?: ViewModel;
   private readonly motion = { velX:0, velZ:0, stepX:0, stepZ:0 };
   private readonly actions = new MovementActions();

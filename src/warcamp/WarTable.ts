@@ -104,7 +104,7 @@ function pager(page: number) {
 }
 
 /** Quick Play keeps its rotation. The main action returns to the featured battle. */
-export function warTable(battle: BattleConfig, page: number, back: boolean, laurels=0, storyLabel='Start · 0/16 chapters', cls:ClassId='leader') {
+export function warTable(battle: BattleConfig, page: number, back: boolean, laurels=0, storyLabel='Start · 0/16 chapters', cls:ClassId='leader', questLabel='Last Boat at Six') {
   const station = site('command');
   const detail = `${MAPS[battle.map].name} · ${MODES[battle.mode].name} · ${battle.teamSize} v ${battle.teamSize}`;
   return `<div class="wt-layout">
@@ -131,6 +131,7 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
       <button class="wt-campaign" data-camp="modal:story">
         <span><b>Story Mode</b><small data-story-label>${storyLabel}</small></span>${icon('right')}
       </button>
+      <button class="wt-quay" data-camp="quay"><span><b>Quests</b><small>${questLabel}</small></span></button>
       <button class="wt-frost" data-camp="modal:frostfall">
         <span><b>Frostfall</b><small>City extraction</small></span>
       </button>

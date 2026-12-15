@@ -56,9 +56,19 @@ export function firstHome():Housing{
   grantRoom(home,ROOMS[0]);
   return home;
 }
+/** Called on the same Hearth draft as the signed crew list. Leave a damaged
+ * room untouched. The collection also accepts a claim after a save repair. */
+export function grantPilotLamp(d:{housing?:Housing}){
+  if(d.housing&&!validHome(d.housing))return;
+  const home=d.housing??=firstHome();
+  if(home.owned.pilotlamp)return;
+  home.owned.pilotlamp=1;
+  home.recent=['pilotlamp',...home.recent.filter(k=>k!=='pilotlamp')].slice(0,12);
+}
+
 export function stock(home:Housing,crafted:Record<string,number>={},except?:number){
   const counts={...home.owned};
-  for(const [key,n] of Object.entries(crafted))counts[key]=(counts[key]??0)+n;
+  for(const [key,n] of Object.entries(crafted))if(key!=='pilotlamp')counts[key]=(counts[key]??0)+n;
   for(const [id,room] of Object.entries(home.rooms))if(+id!==except){
     for(const p of room.items)counts[p.id]=(counts[p.id]??0)-1;
   }

@@ -132,7 +132,7 @@ export class CampRig extends CharacterRig {
       if(!undead)this.head.add(new THREE.Mesh(brushFur(),sharedMat));
       this.stance=.089;
     }
-    if(hero && this.character==='fox' && this.cloth && !undead && (!look || look.pack==='standard'&&!stitchStyle(look.cape))) {
+    if(hero && this.character==='fox' && this.cloth && !undead && (!look || look.pack==='standard'&&!stitchStyle(look.cape)&&look.cape!=='tidekeeper'&&look.cape!=='dawnfire')) {
       this.cloth.visible=false;
       this.mantle=new Mantle(this.spine,look,this.brush);
     }

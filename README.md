@@ -11,6 +11,32 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 
 [Hear the warcamp and battle mix](docs/audio/Warcamp-to-Battle.mp3) · [Adaptive music, sound effects and recording credits](docs/AUDIO.md)
 
+## Last Boat at Six
+
+Choose **Quests** on the opening screen or at the Grand War Table, or open [Gull Quay](play.html?quay). Pick your character and outfit in camp before meeting Iona. The three scenes remember who you were that evening.
+
+Race through three gates using **W** for throttle, **A / D** to steer and **Space** to brake. **R** recovers a missed gate. For steering help, press **H** and hold **W**. Touch players can use the buttons on screen. The race clock stops before the rescue.
+
+- **Go alongside** and slow down inside the ring for three seconds, then carry the passengers to shore.
+- **Light the beacon** and dock at the pier. Climb with **W**, then use **A / D** to hold the beam on each buoy.
+
+Choose **Post notice & claim** for **2 crowns** and the **Wake scarf**. Use **Wear now** or find it in the Tailor. A full costume may cover the scarf. Visit East Bridge to see your signed notice. Beat Iona’s 20 seconds without steering help in the race or a later **Time trial** for a gold hem. **Try other rescue** and **Memories** leave your story and rewards intact.
+
+## The Unlit Bank
+
+[Open Chapter II](https://remiclassic.github.io/frontline/play.html?bank) or choose **Quests** after posting the notice in Chapter I. The old rescue determines your assignment, dialogue and cape.
+
+| Your rescue | Your job tonight | Keepsake |
+| --- | --- | --- |
+| Go alongside | Pilot the launch through Millrace and the Narrows. Brake inside each ring with **Space** and hold **E** to call Iona. Wait for the gates, then tie up at the pier. | Tidekeeper cape |
+| Light the beacon | Lead two keepers up Signal Bluff. Hold **E** beside each lantern. Aim the lens with **A / D** and hold **E** while the lock shines green. | Dawnfire cape |
+
+Walk over to Mara and Penn on the pier. Hear both stories and pin both names. Choose **Accept keepsakes** for your cape and the **brass pilot lamp**. **Place lamp in 201** lights it on a free surface in your apartment at the Golden Fox Inn. If the room is full, find it later under **Decorate → Lighting**. Outfits with their own back pieces can cover your cape.
+
+Use **Guide** and hold **W** or **▲** for help. You can replay either role after finishing. Practice keeps your original route, signatures and rewards intact.
+
+**Moving from the local preview** · In the original game, export a backup under **Quick access → About & saves**. Before starting Chapter I on the new site, open [The Unlit Bank](play.html?bank) and select **Bring Chapter I from a backup**. Only the signed notice, the race record, the earned scarf and two crowns transfer. The rest of the destination camp stays intact.
+
 ## The Golden Crown Warcamp
 
 Run `npm run dev` and open [play.html](play.html). **Play Titan’s Reach** starts a 15-minute Breakthrough assault as Squad Leader, Rifleman or Medic. Wake the Colossus at A or cable aboard from the first turret. Bring its wheel to the dam before the valley floods. The lowered hand still takes passengers to the deck.

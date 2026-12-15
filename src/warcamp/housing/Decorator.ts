@@ -102,7 +102,7 @@ export class Decorator {
     if(this.category==='Recent')items.sort((a,b)=>recent.indexOf(a.id)-recent.indexOf(b.id));
     const available=this.store.stock(undefined,h);
     area.innerHTML=items.map(f=>{
-      const count=available[f.id]??0,lock=furnitureLock(f,h,c);
+      const count=available[f.id]??0,lock=furnitureLock(f,h,c,this.store.hearth.quay);
       if(this.status===statuses[1]&&!count||this.status===statuses[2]&&(lock||f.award||!affords(h,f.cost))||
         this.status===statuses[3]&&!lock||this.status===statuses[4]&&!f.award)return '';
       return this.card(f,count,lock?'Locked':f.award?home.owned[f.id]?'Displayed':'Claim':f.price+' crowns','item:'+f.id);
@@ -111,7 +111,7 @@ export class Decorator {
     this.panel.querySelector('.hf-symbol')!.innerHTML=furnitureCategoryIcon(this.category);
   }
   private detail(f:Furniture){
-    const h=this.hunter,n=this.store.stock(undefined,h)[f.id]??0,lock=furnitureLock(f,h,this.g.career.data);
+    const h=this.hunter,n=this.store.stock(undefined,h)[f.id]??0,lock=furnitureLock(f,h,this.g.career.data,this.store.hearth.quay);
     const costs=Object.entries(f.cost).map(([id,cost])=>`<span class="${(h.inventory[id]??0)>=cost?'':'low'}">${id} · ${h.inventory[id]??0}/${cost}</span>`).join('');
     return `<div class="hf-detail">${furnitureIcon(f)}<small>${f.rarity} · ${f.surface} · ${n} stored</small><h3>${f.name}</h3><p>${f.story}</p>
       ${n?button('place','Place in room',true):''}

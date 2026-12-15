@@ -2,6 +2,7 @@ import type { ClassId, GameMode } from '../config';
 import { CLASS_CHARACTER, type CharacterId } from '../sim/CreatureMovement';
 import { signature, signaturesFor, type SignatureId } from './Celebrations';
 import { hunterCosmetic } from './Hunts';
+import { Hearth } from './Hearth';
 import { artisanCosmetic } from './ArtisanLook';
 import { stitchById } from './Stitches';
 import { balance, earnings, emptyWardrobe, fullSet, parts, REGALIA, restoreWardrobe, sets, validWardrobe, type Outfit, type RegaliaId, type Wardrobe } from './Regalia';
@@ -117,7 +118,7 @@ export function dailyFor(day: string): number[] {
 }
 
 /** Cosmetics. Purely visual: nothing here changes how the game plays. `need` says how each one is unlocked. */
-export type Need = { rank?: number; ach?: string; mastery?: [string, number] };
+export type Need = { rank?: number; ach?: string; mastery?: [string, number]; quay?:'notice'|'gold'|'alongside'|'beacon' };
 export type Cosmetic = { id: string; name: string; need?: Need; colors?: number[] };
 export const COSMETICS: Record<keyof Look, { title: string; items: Cosmetic[] }> = {
   uniform: { title: 'Tunic', items: [
@@ -132,13 +133,17 @@ export const COSMETICS: Record<keyof Look, { title: string; items: Cosmetic[] }>
     {id:'standard',name:'Class cape'},
     {id:'brook',name:'Kingfisher',colors:[0x226988,0x18324a,0xd5ded5]},
     {id:'winter',name:'Snowbell',need:{ach:'veteran'},colors:[0xddd4b3,0x886445,0xd6aa42]},
-    {id:'court',name:'Royal procession',need:{ach:'standard'},colors:[0x674092,0x37264d,0xf4c050]}
+    {id:'court',name:'Royal procession',need:{ach:'standard'},colors:[0x674092,0x37264d,0xf4c050]},
+    {id:'tidekeeper',name:'Tidekeeper',need:{quay:'alongside'},colors:[0x066775,0x0e243f,0xcfefef]},
+    {id:'dawnfire',name:'Dawnfire',need:{quay:'beacon'},colors:[0x70204e,0x291636,0xffbf42]}
   ]},
   scarf: { title:'Scarf', items:[
     {id:'standard',name:'Class scarf'},
     {id:'sage',name:'Sage wool',colors:[0x577748,0xd6c78d]},
     {id:'indigo',name:'Twilight silk',need:{ach:'first'},colors:[0x3b407f,0xb994c7]},
-    {id:'rose',name:'Rose ribbon',need:{mastery:['medic',1]},colors:[0xbc3a46,0xffedbf]}
+    {id:'rose',name:'Rose ribbon',need:{mastery:['medic',1]},colors:[0xbc3a46,0xffedbf]},
+    {id:'wake',name:'Wake scarf',need:{quay:'notice'},colors:[0x1269bd,0xb4ecff]},
+    {id:'wakegold',name:'Wake scarf · Gold hem',need:{quay:'gold'},colors:[0x1269bd,0xffc541]}
   ]},
   shoulders: { title:'Shoulders', items:[
     {id:'standard',name:'Class shoulders'},
@@ -221,6 +226,10 @@ export function celebrationName(id:string) {
 }
 export function needText(n?: Need) {
   if (!n) return '';
+  if (n.quay==='alongside') return 'Go alongside in Last Boat at Six and finish The Unlit Bank as Pilot.';
+  if (n.quay==='beacon') return 'Light the beacon in Last Boat at Six and finish The Unlit Bank as Signal leader.';
+  if (n.quay==='notice') return 'Sign the night crossing notice in Last Boat at Six.';
+  if (n.quay==='gold') return 'Finish Last Boat at Six and beat Iona without race assist in the quest or time trial.';
   if (n.rank !== undefined) return `Reach ${RANKS[n.rank][0]}`;
   if (n.ach) return `Achievement: ${ACHIEVEMENTS[n.ach].name}`;
   if (n.mastery) return `${n.mastery[0][0].toUpperCase() + n.mastery[0].slice(1)} mastery: ${MASTERY[n.mastery[1]][0]}`;
@@ -239,11 +248,18 @@ export function rankOf(xp: number) {
   return { index: i, name: RANKS[i][0], floor: RANKS[i][1], next: next ? next[1] : null, nextName: next ? next[0] : null, progress: next ? (xp - RANKS[i][1]) / (next[1] - RANKS[i][1]) : 1 };
 }
 
-function cosmeticUnlocked(data: CareerData, slot: keyof Look, id: string) {
+function cosmeticUnlocked(data: CareerData, slot: keyof Look, id: string, store?:Pick<Storage,'getItem'>) {
   const c = COSMETICS[slot].items.find((x) => x.id === id);
   if (!c) return false;
   const n = c.need;
   if (!n) return true;
+  if (n.quay) {
+    // Only the posted notices grant the keepsakes. Practice cannot unlock the other route.
+    const q=new Hearth(store).quay;
+    if(q.stage!=='complete')return false;
+    if(n.quay==='notice'||n.quay==='gold')return n.quay==='notice'||q.gold;
+    return q.bank?.stage==='complete'&&q.route===n.quay;
+  }
   if (n.rank !== undefined && rankOf(data.xp).index < n.rank) return false;
   if (n.ach && !(Number.isFinite(data.achievements?.[n.ach]) && data.achievements[n.ach] > 0)) return false;
   if (n.mastery && masteryOf(data.classXp[n.mastery[0]] ?? 0).level < n.mastery[1]) return false;
@@ -394,7 +410,7 @@ export class Career {
   }
 
   unlocked(slot: keyof Look, id: string) {
-    return cosmeticUnlocked(this.data,slot,id);
+    return cosmeticUnlocked(this.data,slot,id,this.store);
   }
   setLook(slot: keyof Look, id: string) {
     if (!this.unlocked(slot, id)) return false;

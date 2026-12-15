@@ -103,6 +103,7 @@
   }
 }
 @keyframes march-in {from {opacity:0;translate:0 10px}}
+#warcamp .march-links [data-camp="quay"] {color:#ffda8e;border-color:#dca85488;background:#422c17cc}
 @keyframes march-glint {
   0%,68% {transform:translateX(-160%) skewX(-24deg)}
   94%,100% {transform:translateX(650%) skewX(-24deg)}

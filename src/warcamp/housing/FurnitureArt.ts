@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
 import { GeoAcc, UNIT } from '../../world/Geo';
+import { pilotLamp } from '../../render/PilotLamp';
 import { fin, loft, mix, plate, shade, transformSince, type V3 } from '../../render/creatures/Sculpt';
 import type { Furniture } from './FurnitureCatalog';
 import { drawRack, type RackDisplay } from './WeaponRack';
@@ -16,6 +17,7 @@ export function drawFurniture(a:GeoAcc,item:Furniture,dye:number,on:boolean,x=0,
   const start=a.vertexCount;
   const m=new Maker(a,item,dye,on);
   if(item.id==='rack')drawRack(a,dye,rack);
+  else if(item.id==='pilotlamp')pilotLamp(a,on,dye);
   else m.build();
   const bounds=new T.Box3(),v=new T.Vector3();
   for(let i=start*3;i<a.pos.length;i+=3)bounds.expandByPoint(v.fromArray(a.pos,i));

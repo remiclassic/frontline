@@ -64,7 +64,12 @@ const shortcuts:Record<string,string> = {
   KeyG:'emotes',
 };
 
+import { QuaySession } from '../QuaySession';
+import { BankSession } from '../BankSession';
+import { QuayPost } from './QuayPost';
 export class Warcamp {
+  quay?:QuaySession|BankSession;
+  private readonly post:QuayPost;
   readonly walker:Walker;
   readonly residence:Residence;
   readonly practice:Practice;
@@ -128,6 +133,7 @@ export class Warcamp {
       const cls=JSON.parse(localStorage.getItem(roleKey)??'null');
       g.choice.cls=CLASS_IDS.includes(cls)?cls:'leader';
     } catch { g.choice.cls='leader'; }
+    this.post=new QuayPost(g.gr.scene);
     this.walker=new Walker(g);
     this.offDuty=new OffDuty(g,this.walker);
     this.alpine=new Alpine(g);
@@ -177,6 +183,7 @@ export class Warcamp {
     }
     $('me').innerHTML=characterCard(this.g);
     fillPortraits($('me'));
+    this.post.sync(this.hearth.quay);
     const d=this.hearth.data;
     text($('home-name'),d.wins>d.feasts?'Victory supper':'My company');
     $('home').classList.toggle('gold',d.wins>d.feasts);
@@ -806,6 +813,28 @@ export class Warcamp {
     g.input.exploring=false;
     this.mx=this.my=0;
     w.skip();
+    if(id==='quay'||id==='bank'||id==='quay-first'){
+      this.tableFrame=undefined;
+      w.tableView(false);
+      this.root.hidden=true;
+      const leave=(visit:boolean,chapter?:1|2)=>{
+        this.quay?.dispose();
+        this.quay=undefined;
+        this.root.hidden=false;
+        this.refresh();
+        if(chapter){this.open(chapter===2?'bank':'quay-first',true);return}
+        if(visit){
+          this.needsCapture=false;
+          this.close();
+          w.teleport(118,-39,0,2.15);
+          this.message('East Bridge · Night crossing notice');
+        }else if(this.history.length)this.previousPage();
+        else this.open('command',true);
+      };
+      this.quay=id==='bank'||id==='quay'&&this.hearth.quay.stage==='complete'?
+        new BankSession(g,this.hearth,w.outfit,leave):new QuaySession(g,this.hearth,w.outfit,leave);
+      return;
+    }
     if(id==='arena'){
       this.tableFrame=undefined;
       w.tableView(false);
@@ -850,6 +879,8 @@ export class Warcamp {
     }
     let body='',title=p?.name??'The Warcamp';
     const b=button;
+    const q=this.hearth.quay;
+    const quest=q.stage==='intro'?'Last Boat at Six':q.stage==='complete'?'The Unlit Bank':'Continue quest';
     const d=this.hearth.data;
     switch(id) {
       case 'bench':title=this.crafting.title;body=this.crafting.render();break;
@@ -872,7 +903,7 @@ export class Warcamp {
         body='<p>Choose a light or weather preset to hold the scene. Hide the HUD to explore. F2 or a tap restores it.</p>'+
           grid(b('time:5.7','Dawn'),b('time:8','Morning'),b('time:12','Midday'),b('time:17.65','Golden hour'),b('time:18.85','Sunset'),b('time:19.65','Twilight'),b('time:23','Night'),b('time:auto','Resume cycle'),b('sky:rain','Rain'),b('sky:fog','Valley fog'),b('sky:clear','Clear skies'),b('clean','Hide HUD','F2','play',true));break;
       case 'map':title='Headquarters map';body=campMap(w.x,w.z,w.yaw,this.pin);break;
-      case 'command':body=warTable(g.recommended(),this.tablePage,!!this.history.length,g.career.laurels,g.ui.story.label,g.choice.cls);break;
+      case 'command':body=warTable(g.recommended(),this.tablePage,!!this.history.length,g.career.laurels,g.ui.story.label,g.choice.cls,quest);break;
       case 'march':body=marchBrief(this.marchClass??marchRole(g.choice.cls));break;
       case 'emotes':
         body=emoteWheel(w.actor.emoteName,this.victoryMove(),g.settings.data.binds,
@@ -959,6 +990,12 @@ export class Warcamp {
       body=(id==='hall'?grid(b('locker:records:rep','Faction headquarters','Reputation & merchant access','campaign'),records):
         grid(b('locker:records:operation','Weekly operation','Three battles · Earn a signature item','campaign',true),
           b('locker:records:legendary','Legendary mission','View objectives & rewards','scenario'))+records)+body;
+    }
+    if(id==='board'||id==='quick'||id==='workshop'||id==='talk'&&['Rivet','Ash'].includes(title)){
+      if(q.stage==='complete')body=b('bank','The Unlit Bank',q.bank?.stage==='complete'?'Memories · Night crew':
+        (q.route==='alongside'?'Pilot · Tidekeeper':'Signal leader · Dawnfire')+' cape + brass lamp','campaign',true)+body;
+      body=b('quay-first','Last Boat at Six',q.stage==='intro'?'Story quest · Race Iona · Wake scarf + 2 crowns':
+        q.stage==='complete'?'Completed · Memories & time trial':'Continue · Gull Quay','campaign',true)+body;
     }
     if(id==='shop')body+=b('locker:vendor','Quartermaster','Faction offers','custom');
     if(id==='barracks'||id==='tailor'||id==='fire')
@@ -1085,6 +1122,7 @@ export class Warcamp {
     if(code==='KeyR'&&w.binoculars){w.changeZoom();return true;}
     if(w.tipsy&&code==='KeyR'){this.act('water');return true;}
     if(code==='KeyE'){
+      if(this.post.near(w)){this.open('quay');return true;}
       const at=this.residence.interact();
       if(at){
         if(at!=='walk')this.open(at);
@@ -1127,6 +1165,10 @@ export class Warcamp {
       text($('binocular-key'),inp.padActive?'RB':label('KeyF'));
     }
     if(home||bench||node||near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${home?.title??(bench?benchName[bench]+' · Craft':node?this.resources.label(node):person?'Talk to '+person.name:near!.name)}`);
+    if(this.post.near(w)){
+      use.hidden=false;
+      text(use,(g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   ')+'Gull Quay · Crew notice');
+    }
     const station=this.tracking==='mews'?this.residence.waypoint():site(this.tracking);
     const source=gatherSite(this.tracking);
     const p=station??source??this.residents.locate(this.tracking)??this.visitors.players.find(v=>v.name===this.tracking);
@@ -1269,6 +1311,8 @@ export class Warcamp {
     this.npcMs=performance.now()-start;
   }
   dispose() {
+    this.quay?.dispose();
+    this.post.dispose();
     this.arena?.dispose();
     this.residence.dispose();
     this.buildings.close();

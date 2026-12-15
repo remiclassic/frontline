@@ -3,7 +3,8 @@ import { debit } from '../../core/Economy';
 import type { Hearth, HearthData } from '../../core/Hearth';
 import {dayFor,recordHomeAction,type Outcome,type VisitAction} from './HomeDays';
 import { loadHunter, saveHunter } from '../../core/Hunts';
-import { furnitureLock, type Furniture } from './FurnitureCatalog';
+import { furniture, furnitureLock, type Furniture } from './FurnitureCatalog';
+import { capacity, footprint, piece, plan } from './HomePlan';
 import { firstHome, grantRoom, lease, stock, checkRoom, validCounts, validHome, type Housing, type Suite } from './HomePlan';
 import type { InnRoom } from './InnPlan';
 
@@ -69,7 +70,7 @@ export class HomeStore {
     return this.edit(0,h=>{h.rooms[r.id]=structuredClone(room);return '';});
   }
   acquire(f:Furniture,craft=false){
-    const hunter=this.hunter,lock=furnitureLock(f,hunter,this.career);
+    const hunter=this.hunter,lock=furnitureLock(f,hunter,this.career,this.hearth.quay);
     if(lock)return lock;
     if(craft){
       if(f.award||!Object.keys(f.cost).length)return 'No recipe available.';
@@ -87,4 +88,35 @@ export class HomeStore {
       return '';
     });
   }
+}
+
+/** The optional reward action uses normal Decorate limits and collision
+ * checks. A lamp already placed in another apartment stays exactly there. */
+export function placePilotLamp(hearth:Hearth,career:CareerData,storage?:Store):string{
+  if(hearth.quay.bank?.stage!=='complete')return 'Finish The Unlit Bank first.';
+  const store=new HomeStore(hearth,career,storage),home=store.home;
+  for(const [id,room] of Object.entries(home.rooms)){
+    if(room.items.some(p=>p.id==='pilotlamp'))return 'Your lamp is already in apartment '+id+'.';
+  }
+  if(!home.owned.pilotlamp)return store.warning||'Claim your lamp in Decorate under Lighting.';
+  const r=plan(201),room=home.rooms[201];
+  if(room.items.length>=capacity(201,room.level))return 'Apartment 201 is full. Your lamp is in storage.';
+  const lamp=furniture('pilotlamp'),available=store.stock(201);
+  // Try the centre, edges and corners of every usable support. Prioritise
+  // eye-level surfaces so the keepsake is easy to switch on when entering.
+  const tops=room.items.filter(p=>furniture(p.id).top).sort((a,b)=>
+    Math.abs(furniture(a.id).top!-1)-Math.abs(furniture(b.id).top!-1));
+  for(const base of tops){
+    const {w,d}=footprint(base);
+    if(w<lamp.w||d<lamp.d)continue;
+    const offsets=[0,-1,1,-.5,.5];
+    for(const z of offsets)for(const x of offsets){
+      const p=piece(lamp.id,base.x+x*(w-lamp.w)/2,base.z+z*(d-lamp.d)/2,base.turn,3);
+      const next={...room,items:[...room.items,p]};
+      if(checkRoom(r,next,available))continue;
+      const error=store.arrange(r,next);
+      return error||'Lamp lit in apartment 201 · '+furniture(base.id).name;
+    }
+  }
+  return 'Your lamp is in storage. Clear a tabletop in apartment 201 to display it.';
 }

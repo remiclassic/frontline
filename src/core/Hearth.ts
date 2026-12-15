@@ -1,5 +1,7 @@
 import { kitFor } from './Kits';
 import { notifyStitchFeat } from './StitchFeats';
+import { freshQuay, nextBank, nextQuay, QUAY_CROWNS, validQuay, type BankEvent, type QuayData, type QuayEvent } from './Quay';
+import { grantPilotLamp } from '../warcamp/housing/HomePlan';
 import type { ClassId } from '../config';
 
 /** The order is the persistent roster index. Do not reorder existing members. */
@@ -52,7 +54,7 @@ export const courierSteps=[
   ['motor','Deliver the brass hub','Perfect fit. Tell Lieutenant Reed the supply cart can roll out at dawn.'],
   ['gate','Report back to Reed','The patrol can leave on time. You’ve earned the Crown Courier badge.'],
 ];
-type Store = Pick<Storage,'getItem'|'setItem'>;
+type Store = Pick<Storage,'getItem'> & Partial<Pick<Storage,'setItem'>>;
 const battleBonus=[0,1,3],storyGains=[2,4,5],supperGains=[2,2,6];
 export const marketBonus=(d:HearthData)=>battleBonus[d.levels.market];
 export const storyBond=(d:HearthData)=>storyGains[d.levels.fire];
@@ -81,6 +83,7 @@ export function canWear(s:Member,id:string){
 }
 export interface HearthData {
   housing?:import('../warcamp/housing/HomePlan').Housing;
+  quay?:QuayData;
   crowns:number; battles:number; wins:number; feasts:number; catches:number; courier:boolean;
   levels:Record<Project,number>; active:number[]; members:Member[]; journal:JournalEntry[];
 }
@@ -99,6 +102,7 @@ export function validHearth(value:unknown):value is HearthData {
   const d=value as HearthData;
   if(!d || !amount(d.crowns)||!amount(d.battles)||!amount(d.wins,d.battles)||!amount(d.feasts,d.wins)
     || !amount(d.catches)||typeof d.courier!=='boolean'||!d.levels||!projects.every(p=>amount(d.levels[p],2)))return false;
+  if(d.quay!==undefined&&!validQuay(d.quay))return false;
   if(!Array.isArray(d.members)||d.members.length!==COMPANY.length||!d.members.every((s,i)=>s
     &&typeof s.recruited==='boolean'&&amount(s.bond,100)&&amount(s.missions,d.battles)&&amount(s.wins,s.missions)
     &&amount(s.rescues)&&amount(s.banners)&&kitFor(COMPANY[i].cls,s.kit).id===s.kit
@@ -149,6 +153,7 @@ export class Hearth {
         this.warning='The Warcamp changed in another tab. Check your roll and try again.';
         return false;
       }
+      if(!store.setItem)throw Error('Read-only storage');
       store.setItem(hearthKey,raw);
       if(store.getItem(hearthKey)!==raw)throw Error();
       this.raw=raw;
@@ -162,6 +167,37 @@ export class Hearth {
     this.data=d;
     return true;
   }
+  get quay(){return this.data.quay??freshQuay()}
+  /** Bring just a signed chapter across browser origins. The existing camp,
+   * other modes and their inventories are never replaced by the backup. */
+  importQuay(q:QuayData){
+    if(!validQuay(q)||q.stage!=='complete')return false;
+    return this.change(d=>{
+      if(d.quay&&d.quay.stage!=='intro')return false;
+      const {cls,look,route,time,assisted,best,won,gold}=q;
+      d.quay={version:1,stage:'complete',cls,look:{...look!},route,time,assisted,best,won,gold};
+      d.crowns+=QUAY_CROWNS;
+      return true;
+    });
+  }
+  advanceBank(event:BankEvent){return this.change(d=>{
+    if(!d.quay)return false;
+    const bank=nextBank(d.quay,event);
+    if(!bank)return false;
+    d.quay.bank=bank;
+    // The receipt, cape entitlement and housing stock share one checked write.
+    if(event.type==='sign')grantPilotLamp(d);
+    return true;
+  })}
+  advanceQuay(event:QuayEvent){return this.change(d=>{
+    const next=nextQuay(d.quay??freshQuay(),event);
+    if(!next)return false;
+    // Signing is the sole transition into complete. Keep the receipt, scarf
+    // eligibility and treasury together, even when persistence is unavailable.
+    if(event.type==='sign')d.crowns+=QUAY_CROWNS;
+    d.quay=next;
+    return true;
+  })}
   recruit(i:number){return this.change(d=>{
     if(!slot(i)||d.members[i].recruited)return false;
     d.members[i].recruited=true;

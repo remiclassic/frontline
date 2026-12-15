@@ -332,6 +332,8 @@ export class Game {
     else if(qs.has('zombies')) this.ui.openModal('zombies');
     else if(qs.has('parkour')) this.startTraining('parkour');
     else if(qs.has('training')) this.ui.openModal('training');
+    else if(this.camp&&qs.has('bank'))this.camp.open('bank');
+    else if(this.camp&&qs.has('quay'))this.camp.open('quay-first');
     else if(this.camp&&qs.has('arena'))this.camp.open('arena');
     else if(this.camp&&qs.has('tavern'))this.camp.open('tavern');
     else if(this.camp&&qs.has('housing'))this.camp.visitInn();
@@ -1611,6 +1613,7 @@ export class Game {
       this.ui.toast('Window controls', 'Mouse or arrow keys to look · Esc pauses', 'f');
     };
     inp.onKey = (code) => {
+      if(this.state==='menu'&&this.camp?.quay){this.camp.quay.key(code);return;}
       if(this.locker.active)return;
       if(this.honors.stage){this.honors.key(code);return;}
       if(this.ui.emoteInput(code))return;
@@ -1855,6 +1858,13 @@ export class Game {
     }
     this.terrain.setDetailScale(lodScale);
     inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready, !!this.pc?.canDive);
+    if(this.state==='menu'&&this.camp?.quay){
+      const quest=this.camp.quay;
+      this.audio.update(dt,undefined,false,quest.score);
+      quest.frame(raw);
+      inp.endFrame();
+      return;
+    }
     if(this.honors.stage){
       this.touch?.update();
       this.access.update(raw,m,false);
