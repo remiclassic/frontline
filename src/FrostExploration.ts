@@ -4,6 +4,9 @@ import type {FrostfallSession} from './FrostfallSession';
 import type {FrostfallView} from './render/FrostfallView';
 import type {FrostPoint} from './sim/FrostRoute';
 import {frostNeighbours,type FrostEvent} from './sim/FrostCity';
+import {frostContacts} from './sim/FrostCrowd';
+import {callFor,effectSite} from './sim/FrostEvents';
+import {FrostEventView} from './render/FrostEventView';
 import {moveFrostParty,rideRail} from './sim/FrostRail';
 import {frostPower,frostRailStops,frostResearch,frostVaultLift,frostGarage,frostGarageLift} from './world/Frostfall';
 import {frostFixtures,frostMerchants,frostVenues,FrostfallVenueSession} from './world/FrostfallVenues';
@@ -18,12 +21,13 @@ const neighbourTalk=[
   'There’s a freight lift in Aurora. Go below the loading floor and turn west.',
   'I used to live over the bakery. The apartment above Orchard House still has a view.',
 ];
-export type BookPage='pack'|'radio'|'yard'|'home'|'cases'|'crews';
+export type BookPage='pack'|'radio'|'yard'|'home'|'cases'|'crews'|'people';
 /** Ties contextual prompts to the normal play/pause lifecycle. The city
  * and its timed calls continue to use the match clock, never wall time. */
 export class FrostExploration{
   readonly events:FrostEvent[]=[];
   private venue?:FrostfallVenueSession;
+  private eventView?:FrostEventView;
   private light?:PointLight;
   private version='';
   private melody=0;
@@ -32,6 +36,7 @@ export class FrostExploration{
   request?:BookPage;
   constructor(private f:FrostfallSession,private g:Game,private m:Match,private view:FrostfallView){
     if(g.world){
+      this.eventView=new FrostEventView(view.root);
       const venue=this.venue=new FrostfallVenueSession(m,g.world);
       venue.onSound=kind=>{
         if(kind==='piano')g.audio.piano([0,2,4,7,6,4,1,0][this.melody++%8]);
@@ -53,7 +58,10 @@ export class FrostExploration{
   get vendor(){return frostMerchants.find(q=>closeTo(this.m.player.pos,q,2.7));}
   get tracks():FrostPoint[]{
     const a=this.director.active,home=homePoint(this.town.home),camp=homePoint(this.field?.camp);
-    return [...frostMerchants,...trails,...(a?[a]:[]),...(home?[home]:[]),...(camp?[{...camp,id:'camp',name:'Safe room'}]:[]),
+    const aid=this.director.effects.filter(q=>!q.lost&&['salvage','pumps','clinic'].includes(q.kind))
+      .map(q=>({...effectSite(q),id:'aid-'+q.kind,name:effectSite(q).site}));
+    return [...frostMerchants,...frostContacts,...trails,...aid,...(a?[a]:[]),...(a?.alternative?[a.alternative]:[]),
+      ...(home?[home]:[]),...(camp?[{...camp,id:'camp',name:'Safe room'}]:[]),
       ...(this.town.cases>=cases.length-1?[frostResearch]:[])];
   }
   private sync(){
@@ -114,14 +122,25 @@ export class FrostExploration{
     const {m,f,g}=this,p=m.player.pos,c=this.town;
     const event=this.director.interact(pressed);
     if(event){
+      if(event.advanced){
+        const next=event.advanced;
+        // Keep following the same signal across legs and checkpoint the
+        // handoff before a suspension, including a timed hold in progress.
+        f.waypoint=next.id;
+        f.save();
+        g.audio.pack();
+        g.ui.toast(next.name,next.detail+(next.alternative?' · Choose a route in Radio.':''),'f',5);
+      }
       const a=event.resolved;
       if(a){
-        if(f.waypoint===a.id)f.waypoint='';
+        if(f.waypoint===a.id||f.waypoint===a.id+'-alt')f.waypoint='';
         this.events.push(a);
+        if(a.kind==='kitchen'||a.kind==='pumps')f.exposure=0;
         f.save();
         this.sync();
         g.audio.frontierCall('signal');
-        const news=a.kind==='distress'&&c.residents<residents.length?residents[c.residents]+' moved to Lantern Yard':a.name+' · Answered';
+        const news=a.kind==='distress'&&c.residents<residents.length?residents[c.residents]+' moved to Lantern Yard':
+          callFor(a.kind)?.outcome??a.name+' · Answered';
         g.ui.toast(news,f.error||'+20 credits · +'+(a.kind==='distress'&&c.yard.includes('hall')?4:2)+' supplies','f',4);
       }
       return event.prompt;
@@ -205,6 +224,10 @@ export class FrostExploration{
   update(dt:number){
     this.sync();
     this.venue?.update(dt);
+    const city=this.director,w=this.f.waypoint;
+    if(city.warm)this.f.exposure=Math.max(0,this.f.exposure-5*dt);
+    if(w.startsWith('ev-')&&w!==city.active?.id&&w!==city.active?.alternative?.id||
+      w.startsWith('aid-')&&!city.effects.some(q=>!q.lost&&w==='aid-'+q.kind))this.f.waypoint='';
     const b=atLot(this.m.player.pos),id=b?.id??'';
     if(b&&id!==this.previousBuilding&&this.m.time>=this.nextHint&&this.g.world){
       this.nextHint=this.m.time+7;
@@ -214,6 +237,7 @@ export class FrostExploration{
   }
   draw(){
     const c=this.town,m=this.m;
+    this.eventView?.draw(this.director,!this.g.settings.data.reducedMotion);
     this.view.rail?.draw(c.rail,m.time,!this.g.settings.data.reducedMotion);
     if(this.light){
       this.light.position.copy(m.player.pos);this.light.position.y+=1.55;
@@ -222,6 +246,7 @@ export class FrostExploration{
     }
   }
   dispose(){
+    this.eventView?.dispose();
     this.light?.removeFromParent();
     this.light?.dispose();
     this.venue?.dispose();

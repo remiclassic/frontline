@@ -14,6 +14,14 @@ Three districts share an untimed, offline expedition. Walking through a district
 
 **Controls.** Use **E** for nearby interactions, **M** for the chart and **L** for your lantern. Touch players can use the contextual button, **Map** and the lantern control on the **Trip** or **Radio** page. The default controller buttons for the chart and interactions are **View** and **Y**. Use the ordinary movement, vault and climb controls on fire escapes and through broken panes.
 
+## The Winter Post
+
+Start with Pippa at the west side of Lantern Yard, or choose any of the nine senders in **Map → People**. Follow the envelope and talk to the resident. Accept a letter to mark the recipient on your compass. You can switch back to your contract and return to the delivery from the directory. Letters occupy no pack space and stay in your locker between expeditions. Read delivered letters and replies from the same page.
+
+A delivery earns one supply. The ninth gives four supplies and three reputation. Each letter pays once. Fifty travelers follow daily routes among the 129 added residents. These civilians make room for passersby and have no blocking collision. The fixed contacts remain at work during shift changes.
+
+![Walking through Glass Market](frostfall/after/promenade.jpg)
+
 ## Choosing a route
 
 | District | Where to start | Places to investigate |
@@ -30,6 +38,17 @@ Three districts share an untimed, offline expedition. Walking through a district
 - **Electric train.** At Platform Seven, spend two supplies on the station breaker west of the tracks. Stand by a boarding sign and use **E**. The train transfers you and nearby available companions instantly, with departure animation at the station. You can walk the entire metro route without restoring service.
 
 ## What can change in the city
+
+After a broadcast, the next local call favors your current district and avoids recently played jobs. Select **Map → Radio** for the timer, route and temporary services. Only one call runs at once. A local job that expires after you start it costs two standing. Completed services last two minutes.
+
+| District | Call | What to do |
+| --- | --- | --- |
+| Outer Barricades | The last hot pot | Take soup to Finch or the Yard and keep warm. |
+| Outer Barricades | Finch on reserve | Stay by the generator while it charges, then connect the field clinic. |
+| Hollow Streets | Candles for Bellflower | Light three lanterns for quieter footsteps. |
+| Hollow Streets | Thaw the mains | Restore the valves to open two warming spots. |
+| Frozen Mile | One crate, two claims | Choose the Archivists or the Railway Union to earn a courier pass. |
+| Frozen Mile | The stranded hauler | Reopen the mobile supply depot. |
 
 **Radio calls.** A stranded courier, a ghost train, blackouts, auroras, a market takeover, fire, blizzards, freezing rain and river fog rotate during expeditions. Completed calls award 20 credits, supplies and faction standing. Distress calls can bring residents to the Yard. Ignoring a call can let another crew take control. A fire can close East Convoy and ice can halt Last Bell. Restore the route, wait for the event to end or use another exit.
 
@@ -89,29 +108,27 @@ Trips run offline in a single browser profile. The city's clock stops when the t
 
 ## Validation · 15 December 2026
 
-The release checkout passed TypeScript and Vite. Vite warned that the minified game module exceeds its 2,500 kB chunk guideline. The game module is about 1 MB gzipped. The first release candidate passed all 3,047 tests in 347 files. After the final visibility and weather changes, all **108 tests in nine Frostfall suites** passed. The latter include tests for sightlines through each of the five ramps, returning above ground, and reuse of vertex buffers at every quality setting.
+The release checkout passed TypeScript and Vite. Vite reported a large game bundle (about 1.05 MB gzipped). The release run passed all **163 tests in 13 suites**, including Frostfall and the shared round results. The 30-minute headless simulation recorded 382 respawns and zero navigation failures. The crowd tests check the 129 residents against the city's collision geometry at 25 cm intervals. The original 53 expedition actors still use normal simulation slots.
 
-The 30-minute simulation advanced 36,000 ticks at 20 Hz with the solo player idle at Lantern Yard. It recorded 371 respawns, 258 Ashborn–Hollow kills, 11 rival crew kills and zero reported navigation failures. This is a headless simulation, separate from rendering. Route coverage includes all three districts, both directions of bridges and skywalks, all five western crossings, 110 underground trips, freight lifts and station transfers.
-
-Browser checks used fresh Chrome profiles. The WebGPU smoke test walked across North Gate in both directions, searched both Hollow Streets contract sites, saved and resumed with both items, extracted and returned to Warcamp. WebGL 2 tests covered trading, settlement improvements, claiming and furnishing an apartment, the breaker and train, a timed rescue, reloading and talking to the returning resident. These interactions also worked on an emulated 844 × 390 touch viewport. The western route verified both story endings, both freight lifts and **Window shopping** through extraction. Scripts use movement input at North Gate and position the player directly between individual interaction sites. Physical phones, controllers and extended sessions on lower-end hardware remain unverified.
+The WebGPU browser run exchanged nine letters and answered all six local calls. It saved and reloaded an undelivered letter. A second run on an emulated 844 × 390 WebGL 2 touch viewport collected, reloaded and delivered the first letter. The scripts move between addresses and advance the radio schedule to trigger specific jobs. They use normal prompts, touch or keyboard interactions, map, locker and save controls. Physical phones and prolonged low-end hardware performance remain unverified.
 
 ### Rendering measurements
 
-The [camera survey](../tools/hollow.mjs) compares the previous three-district build with this release on a GeForce RTX 4070 Laptop GPU in headless Chrome. Both use WebGL 2, High quality, a 1366 × 768 viewport and the same paused cameras. Each view has 10 warm-up frames and 60 timed frames after camera placement. The table counts submitted calls and triangles, including geometry hidden by other objects.
+[Fixed-camera survey](../tools/hollow.mjs) in headless Chrome at High quality, WebGL 2, 1366 × 768 on an RTX 4070 Laptop GPU. The previous figures come from the first three-district graphics release. Each paused view uses 10 warm-up frames followed by 60 timed frames. The camera updates the crowd before rendering each new angle.
 
-| Camera | Previous draws | Current draws | Previous triangles | Current triangles |
-| --- | ---: | ---: | ---: | ---: |
-| North approach | 161 | 164 | 665,730 | 550,462 |
-| Lantern Yard | 246 | 253 | 893,740 | 660,665 |
-| Finch Infirmary | 228 | 236 | 938,902 | 701,109 |
-| Glass Market | 129 | 133 | 569,872 | 496,215 |
-| Platform Seven | 190 | 185 | 778,884 | 444,092 |
-| Frozen Mile | 188 | 197 | 810,200 | 565,422 |
-| Argent Garage | 182 | 165 | 805,306 | 344,906 |
+| Camera | Previous draws | Current draws | Previous triangles | Current triangles | Median interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| North approach | 164 | 186 | 550,462 | 581,228 | 5.2 ms |
+| Lantern Yard | 253 | 274 | 660,665 | 700,386 | 4.3 ms |
+| Finch Infirmary | 236 | 258 | 701,109 | 743,973 | 4.5 ms |
+| Glass Market | 133 | 146 | 496,215 | 558,737 | 4.2 ms |
+| Platform Seven | 185 | 197 | 444,092 | 466,669 | 4.2 ms |
+| Frozen Mile | 197 | 215 | 565,422 | 586,679 | 4.2 ms |
+| Argent Garage | 165 | 173 | 344,906 | 354,566 | 4.2 ms |
 
-The total triangle count fell **31.1%** and the total draw count rose by nine. The median animation frame interval stayed at 4.2 ms in every view. The 95th percentile reached 6.1 ms in Lantern Yard, up from 4.3 ms there. Timing includes browser scheduling. These short runs do not establish a sustained FPS gain. Five more tours of all 28 views ended with 347 geometries and 38 textures each time. These counts describe renderer resources only.
+Across these views the additional population, vehicles, lanterns and scenery cost 6.1% more triangles and 8.7% more draw calls. The previous median was 4.2 ms in each view. The highest new 95th percentile was 7.6 ms at North Gate. Browser scheduling affects these short measurements and active gameplay adds simulation and animation work. Five tours of 32 cameras each ended at 371 renderer geometries and 41 textures. These counts do not measure total process memory.
 
-[Block visibility](../src/world/FrostBlocks.ts) uses the nearest point on a block to select a shared geometry range. Underground, the camera tests street geometry against the five ramp openings. Room furniture can remain in memory after it leaves view. The rail fittings are grouped by station, connecting passages and garage. Painted surfaces use shared atlases, and steam from the market kettles, vents and Yard fires uses one instanced draw when surface detail is enabled.
+[Street rendering](../src/render/FrostCrowd.ts) instances common body parts and batches faces, trim and parcels. Farther residents use simplified shapes. The city reuses the ground lighting atlas for shade and warm reflections, and one instanced draw handles the new flue smoke and blowing snow. [Block visibility](../src/world/FrostBlocks.ts) preserves sightlines through the five ramps and skips covered street geometry underground.
 
 ### Reproduce locally
 
@@ -130,4 +147,7 @@ node tools/hollow.mjs --life --touch
 node tools/hollow.mjs --life --stories
 node tools/hollow.mjs --life --art --repeat
 node tools/hollow.mjs --life --art --profile
+node tools/hollow.mjs --art --postcards
+node tools/hollow.mjs --people --gpu
+node tools/hollow.mjs --people --touch
 ```

@@ -1,6 +1,7 @@
 import type { Match } from './Match';
 import type { Soldier } from './Soldier';
 import type { frostWeather } from './FrostRoute';
+import {callAt,callFor,chooseCall,effectSite,type District,type EventEffect,type EventStop,type LocalKind} from './FrostEvents';
 
 /** Territory indices form part of the expedition save. Append new districts. */
 export const frostFactions=[
@@ -31,13 +32,16 @@ export const frostNeighbours=[
   {name:'Wren',x:-5,y:8,z:112},{name:'Clem',x:5,y:8,z:112},
   {name:'Morgan',x:-4,y:8,z:120},{name:'Fern',x:4,y:8,z:120},
 ];
-export type FrostEventKind='distress'|'blackout'|'fire'|'train'|'turf'|'aurora'|'blizzard'|'fog'|'rain';
+export type FrostEventKind='distress'|'blackout'|'fire'|'train'|'turf'|'aurora'|'blizzard'|'fog'|'rain'|LocalKind;
 type EventSite=Position & {kind:FrostEventKind;name:string;detail:string;action:string;
   faction:FrostFaction;opponent:FrostFaction;duration:number};
-export type FrostEvent=EventSite & {id:string;until:number};
+export type FrostEvent=EventSite & {id:string;until:number;phase?:number;district?:District;
+  site?:string;wait?:number;readyAt?:number;alternative?:EventStop&{id:string;name:string}};
 export interface FrostCitySave {
   clock:number;serial:number;next:number;politics:FrostPolitics;
-  active?:{kind:FrostEventKind;remaining:number;mile?:boolean};
+  active?:{kind:FrostEventKind;remaining:number;mile?:boolean;phase?:number;waitLeft?:number};
+  broadcast?:number;recent?:LocalKind[];
+  effects?:Array<Omit<EventEffect,'until'>&{remaining:number}>;
 }
 const mileRescue:EventSite={kind:'distress',name:'The last shopkeeper',x:-244,y:8,z:0,duration:124,
   faction:'archive',opponent:'ashborn',action:'Evacuate the injured shopkeeper',
@@ -85,6 +89,9 @@ export class FrostCity{
   revision=0;
   home?:Position & {r:number;name:string};
   private serial=0;
+  private broadcast=0;
+  private recent:LocalKind[]=[];
+  readonly effects:EventEffect[]=[];
   private elapsed=0;
   private next=32;
   private power=false;
@@ -99,7 +106,26 @@ export class FrostCity{
     if(saved){
       this.elapsed=remaining(saved.clock,1e9);
       this.serial=Math.floor(remaining(saved.serial,1e9));
+      // Older saves used serial as the original nine-call cursor.
+      this.broadcast=Math.floor(remaining(saved.broadcast??this.serial,1e9));
+      if(Array.isArray(saved.recent))this.recent=saved.recent.slice(-4).filter(k=>!!callFor(k));
+      if(Array.isArray(saved.effects))for(const item of saved.effects.slice(-6)){
+        const def=callFor(item?.kind);
+        if(!def||this.effects.some(q=>q.kind===def.kind))continue;
+        const until=remaining(item.remaining,item.lost?45.001:120.001);
+        if(until)this.effects.push({kind:def.kind,until,lost:item.lost===true,alternate:item.alternate===true&&!!def.other});
+      }
       this.next=remaining(saved.next,150)||20;
+      const local=callFor(saved.active?.kind);
+      if(local&&this.serial){
+        const phase=saved.active?.phase??0;
+        const until=remaining(saved.active?.remaining,local.duration+.001);
+        if(until&&Number.isInteger(phase)&&phase>=0&&phase<local.stops.length){
+          const a=this.active=callAt(local,phase,this.id,until);
+          const left=saved.active?.waitLeft;
+          if(a.wait&&typeof left==='number'&&Number.isFinite(left)&&left>=0&&left<=a.wait+.001)a.readyAt=left;
+        }
+      }
       const def=saved.active?.kind==='distress'&&saved.active.mile===true?mileRescue:
         frostEvents.find(e=>e.kind===saved.active?.kind);
       if(def && this.serial && (this.dynamic||!weather(def.kind))){
@@ -112,7 +138,17 @@ export class FrostCity{
   }
   get clock(){return this.elapsed+this.m.time;}
   camp?:Position & {r:number;name:string};
+  helped(kind:LocalKind){
+    return this.effects.some(e=>e.kind===kind&&!e.lost&&e.until>this.m.time);
+  }
+  /** Soup travels with the player. Steam is local to the two repaired
+   * outlets and cannot warm a player downstairs in the tram tunnel. */
+  get warm(){
+    return this.helped('kitchen')||this.helped('pumps')&&callFor('pumps')!.stops.some(q=>
+      Math.abs(this.m.player.pos.y-q.y)<2&&d2(q,this.m.player.pos)<11**2);
+  }
   get hearing(){
+    if(this.helped('vigil'))return .42;
     if(this.active?.kind==='blackout')return 1.6;
     if(this.active?.kind==='blizzard')return .5;
     return this.politics.standings.hollow<=-12?1.35:1;
@@ -130,7 +166,8 @@ export class FrostCity{
   sparedBy(s:Soldier){
     if(s.team===this.m.player.team||s.lastAttacker===this.m.player&&this.m.time-s.lastHurtT<18)return false;
     const faction=s.zombie?'hollow':'ashborn';
-    return this.politics.standings[faction]>=12 && s.dist2(this.m.player)>(s.zombie?10:6)**2;
+    return (this.politics.standings[faction]>=12||!s.zombie&&this.helped('dispatch')) &&
+      s.dist2(this.m.player)>(s.zombie?10:6)**2;
   }
   /** Orders guide free patrols. A visible threat takes priority in AISystem. */
   assignment(s:Soldier){
@@ -141,6 +178,7 @@ export class FrostCity{
       if(a.kind==='distress' && (s.zombie||ally) && d<65**2)return a;
       if(a.kind==='train' && s.zombie && s.pos.y<6 && d<48**2)return a;
       if(a.kind==='fire' && d<12**2 && !s.zombie)return {x:a.x,z:a.z+18};
+      if(a.district&&a.phase&&ally&&d<45**2&&!s.zombie)return a;
     }
     if(ally){
       const west=s.id%2?-1:1;
@@ -156,9 +194,13 @@ export class FrostCity{
   private get id(){return 'ev-'+this.run+'-'+this.serial;}
   snapshot():FrostCitySave{
     const a=this.active;
-    return {clock:this.clock,serial:this.serial,next:Math.max(0,this.next-this.m.time),
+    return {clock:this.clock,serial:this.serial,broadcast:this.broadcast,recent:[...this.recent],
+      next:Math.max(0,this.next-this.m.time),
       politics:frostPolitics(this.politics),
-      active:a&&{kind:a.kind,remaining:Math.max(0,a.until-this.m.time),mile:a.x===mileRescue.x||undefined}};
+      effects:this.effects.map(({kind,alternate,lost,until})=>({kind,alternate,lost,remaining:Math.max(0,until-this.m.time)})),
+      active:a&&{kind:a.kind,remaining:Math.max(0,a.until-this.m.time),phase:a.phase,
+        waitLeft:a.readyAt===undefined?undefined:Math.max(0,a.readyAt-this.m.time),
+        mile:a.kind==='distress'&&a.x===mileRescue.x||undefined}};
   }
   adjust(faction:FrostFaction,delta:number){
     if(!isFaction(faction)||!Number.isFinite(delta))return;
@@ -198,18 +240,45 @@ export class FrostCity{
       default:return base;
     }
   }
-  interact(pressed:boolean):{prompt:string;resolved?:FrostEvent}|undefined{
+  private effect(kind:LocalKind,lost:boolean,alternate=false){
+    const i=this.effects.findIndex(q=>q.kind===kind);
+    if(i>=0)this.effects.splice(i,1);
+    this.effects.push({kind,alternate,lost,until:this.m.time+(lost?45:120)});
+  }
+  interact(pressed:boolean):{prompt:string;resolved?:FrostEvent;advanced?:FrostEvent}|undefined{
     const a=this.active,m=this.m,p=m.player;
-    if(!a||m.over||p.state!=='alive'||a.until<=m.time||Math.abs(p.pos.y-a.y)>1.4||
-      d2(a,p.pos)>3.35**2||m.reachableSupply(p,a.x,a.y,a.z,3.35)===Infinity)return;
-    const prompt='[E] '+a.action;
+    if(!a||m.over||p.state!=='alive'||a.until<=m.time)return;
+    const local=callFor(a.kind),phase=a.phase??0;
+    const other=!!a.alternative&&d2(a.alternative,p.pos)<d2(a,p.pos);
+    const target=local&&other?callAt(local,phase,a.id,a.until,true):a;
+    if(Math.abs(p.pos.y-target.y)>1.4)return;
+    const distance=d2(target,p.pos);
+    if(distance>(a.wait?6:3.35)**2)return;
+    if(a.wait&&(a.readyAt===undefined||m.time<a.readyAt)){
+      const sec=a.readyAt===undefined?a.wait:Math.ceil(a.readyAt-m.time);
+      return {prompt:'Stay within 6 m · '+sec+'s · '+a.site};
+    }
+    if(distance>3.35**2)return {prompt:'Ready · Move closer to '+a.site};
+    if(!Number.isFinite(m.reachableSupply(p,target.x,target.y,target.z,3.35)))return;
+    const prompt='[E] '+target.action;
     if(!pressed)return {prompt};
-    this.adjust(a.faction,6);
-    this.adjust(a.opponent,-2);
+    if(local&&phase<local.stops.length-1){
+      const next=this.active=callAt(local,phase+1,a.id,a.until);
+      if(next.wait)next.readyAt=m.time+next.wait;
+      this.revision++;
+      return {prompt,advanced:next};
+    }
+    if(local){
+      this.effect(local.kind,false,other);
+      if(local.kind==='clinic')p.hp=Math.min(100,p.hp+35);
+      if(local.kind==='salvage')m.resupply(p);
+    }
+    this.adjust(target.faction,6);
+    this.adjust(target.opponent,-2);
     if(a.kind==='turf')this.politics.owners[1]=a.faction;
     if(a.kind==='distress'){p.hp=Math.min(100,p.hp+20);m.resupply(p);}
     this.end();
-    return {prompt,resolved:a};
+    return {prompt,resolved:target};
   }
   private end(){
     this.active=undefined;
@@ -217,12 +286,23 @@ export class FrostCity{
     this.next=this.m.time+28+(this.run+this.serial*7)%13;
   }
   private begin(){
-    // Coprime stride covers all nine kinds before the rotation repeats.
+    // The first call still uses the original nine-way rotation. Interleave
+    // nearby projects with broadcasts, never stacking calls or timers.
+    if(this.serial%2){
+      const q=chooseCall(this.m.player.pos,this.recent,this.run,this.serial);
+      this.recent=[...this.recent.slice(-3),q.kind];
+      this.serial++;
+      this.active=callAt(q,0,this.id,this.m.time+q.duration);
+      this.revision++;
+      this.m.notice(q.district+' · '+q.name+' · '+this.active.detail);
+      return;
+    }
     for(let i=0;i<frostEvents.length;i++){
-      const def=frostEvents[(Math.max(0,this.run-1)*5+this.serial++)%frostEvents.length];
-      const round=Math.floor((this.serial-1)/frostEvents.length);
+      const def=frostEvents[(Math.max(0,this.run-1)*5+this.broadcast++)%frostEvents.length];
+      const round=Math.floor((this.broadcast-1)/frostEvents.length);
       const e=def.kind==='distress'&&(round+Math.max(0,this.run-1))%2?mileRescue:def;
       if(!this.dynamic&&weather(e.kind)||this.power&&e.kind==='blackout')continue;
+      this.serial++;
       this.active={...e,until:this.m.time+e.duration,id:this.id};
       this.revision++;
       if(e.kind==='distress'&&this.courier){
@@ -236,16 +316,31 @@ export class FrostCity{
   }
   tick(){
     const m=this.m,p=m.player,t=m.time,a=this.active;
+    for(let i=this.effects.length-1;i>=0;i--)if(this.effects[i].until<=t){
+      this.effects.splice(i,1);this.revision++;
+    }
     if(a?.kind==='distress' && this.courier?.state==='dead'){
       this.end();
-      m.notice('Couriers lost contact on Finch Street');
+      m.notice(a.x===mileRescue.x?'Lost contact with the shopkeeper':'Couriers lost contact on Finch Street');
       return;
     }
     if(a&&a.until<=t){
       if(a.kind==='turf')this.politics.owners[1]=a.opponent;
+      const local=callFor(a.kind);
+      if(local&&a.phase){
+        this.adjust(a.faction,-2);
+        this.effect(local.kind,true);
+      }
       this.end();
-      m.notice(a.kind==='turf'?'Ashborn hold the market':a.name+' · Signal ended');
+      m.notice(a.kind==='turf'?'Ashborn hold the market':a.name+
+        (local&&a.phase?' · Job unfinished · −2 standing':' · Signal ended'));
     }else if(!a&&t>=this.next)this.begin();
+    else if(a?.wait){
+      const nearby=p.state==='alive'&&Math.abs(a.y-p.pos.y)<1.4&&d2(a,p.pos)<=6**2;
+      if(!nearby)a.readyAt=undefined;
+      else if(a.readyAt===undefined)a.readyAt=t+a.wait;
+      else if(a.readyAt>0&&t>=a.readyAt){a.readyAt=0;m.notice('Ready · '+a.action,true);}
+    }
     if(p.state!=='alive')return;
     if(a?.kind==='fire' && a.until>t && t>=this.dangerAt && Math.abs(a.y-p.pos.y)<2 &&
       d2({x:a.x+4,z:a.z},p.pos)<2.5**2){
@@ -255,6 +350,13 @@ export class FrostCity{
     }
     if(t>=this.aidAt){
       this.aidAt=t+8;
+      for(const event of this.effects){
+        if(event.lost||event.kind!=='clinic'&&event.kind!=='salvage')continue;
+        const q=effectSite(event);
+        if(Math.abs(q.y-p.pos.y)>1.6||d2(q,p.pos)>9**2)continue;
+        if(event.kind==='clinic')p.hp=Math.min(100,p.hp+10);
+        else m.resupply(p);
+      }
       const owner=this.territory(p.pos);
       if(owner && this.politics.standings[owner]>=12){
         if(owner==='white'||owner==='free')p.hp=Math.min(100,p.hp+5);

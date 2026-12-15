@@ -6,11 +6,13 @@ import {
   keepsake,life,loadKg,names,pace,price,projects,residents,type CityAction,
 } from '../core/FrostLife';
 import {frostFactions,frostPolitics} from '../sim/FrostCity';
+import {callFor,effectSite} from '../sim/FrostEvents';
 import {frostBuildings} from '../world/Frostfall';
 import {frostVenues} from '../world/FrostfallAddresses';
 import {escapeText as esc} from './LockerCommon';
+import {peopleBook} from './FrostPeople';
 
-const pages:Record<BookPage,string>={pack:'Trip',radio:'Radio',yard:'Yard',home:'Home',cases:'Clues',crews:'Factions'};
+const pages:Record<BookPage,string>={pack:'Trip',radio:'Radio',yard:'Yard',home:'Home',cases:'Clues',crews:'Factions',people:'People'};
 const mark=(id:string,label='Track')=>`<button data-act="frost-track" data-v="${id}">${label} ↗</button>`;
 const action=(key:string,label:string)=>`<button data-act="frost-do" data-v="${key}">${label}</button>`;
 const title=(name:string,text:string,extra='')=>`<div class="ffStory"><b>${name}</b><p>${text}</p>${extra}</div>`;
@@ -28,11 +30,13 @@ export function readCityAction(value:string):CityAction|undefined{
 export function cityBook(g:Game,l:Frostfall,page:BookPage,chart:boolean,confirm:string,standard:string){
   const session=chart?g.frost:undefined,city=session?.city,p=session?.position,c=life(l.state);
   const active=city?.director.active,field=l.run?.field,lot=p&&atLot(p);
+  const local=callFor(active?.kind);
   const track=(id:string,label='Track')=>chart?mark(id,label):'';
   const use=(key:string,label:string)=>chart?action(key,label):'';
   const nav=`<nav class="ffPages" aria-label="Expedition log">${(Object.keys(pages) as BookPage[]).map(id=>
     `<button data-act="frost-page" data-v="${id}" aria-pressed="${page===id}">${pages[id]}${id==='radio'&&active?' •':''}</button>`).join('')}</nav>`;
   function content(){
+    if(page==='people')return peopleBook(g,l,chart);
     if(page==='pack'){
       const pack=l.run;
       const burden=pack?Math.round(100*(1-pace(pack,c))):0;
@@ -44,8 +48,21 @@ export function cityBook(g:Game,l:Frostfall,page:BookPage,chart:boolean,confirm:
     if(page==='radio'){
       const timer=active?Math.max(0,Math.ceil(active.until-g.match!.time)):0;
       const meal=Math.ceil((field?.meal??0)-(session?.stats.time??l.run?.checkpoint?.time??0));
-      return (active?title('◉ '+active.name,active.detail+' '+timer+' seconds left in the field. '+active.action+' for '+crew(active.faction).name+'.',track(active.id,'Follow signal')):
+      const help=city?.director.effects.filter(q=>!q.lost)??[];
+      const outcome=help.length?heading('Community support','This trip')+help.map(q=>{
+        const site=effectSite(q);
+        return row(callFor(q.kind)!.outcome,Math.max(0,Math.ceil(q.until-g.match!.time))+'s remaining',
+          ['salvage','pumps','clinic'].includes(q.kind)?track('aid-'+q.kind,site.site):'');
+      }).join(''):'';
+      return (active&&local?
+        heading(active.district!,timer+'s left')+
+        title('◉ '+active.name,active.detail)+
+        row(active.site!,active.action+' · '+crew(active.faction).name,track(active.id,'Follow signal'))+
+        (active.alternative?row(active.alternative.name,active.alternative.action,track(active.alternative.id,'Choose route')):'')+
+        row('20 credits · 2 supplies',local.outcome+'. Finish for +6 standing. An unfinished job costs 2 standing only after you start it.'):
+        active?title('◉ '+active.name,active.detail+' '+timer+' seconds left in the field. '+active.action+' for '+crew(active.faction).name+'.',track(active.id,'Follow signal')):
         title('Listening on channel nine',chart?'Calls arrive as you explore. Answer a call to earn supplies and help a faction.':'Enter the city to receive live calls. Time stops when the map is open.'))+
+        outcome+
         heading('Service status',c.rail?'Electric service':'On foot')+
         (c.rail?row('Platform Seven','Ride north to Hollow Station.',track('rail0'))+row('Hollow Station','Ride south to Platform Seven.',track('rail1')):
           row('Station breaker','Spend 2 supplies below Lantern Yard to restore both stations.',track('rail-power')))+

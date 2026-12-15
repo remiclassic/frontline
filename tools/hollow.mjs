@@ -6,7 +6,7 @@ import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const has=k=>process.argv.includes('--'+k);
 const before=has('before'),touch=has('touch'),gpu=has('gpu'),art=has('art')||before;
-const dir='node_modules/.frostfall/'+(before?'before':art?'after':has('life')?'life'+(touch?'-touch':gpu?'-gpu':''):gpu?'hollow-gpu':touch?'hollow-touch':'hollow');
+const dir='node_modules/.frostfall/'+(before?'before':art?'after':has('people')?'people'+(touch?'-touch':gpu?'-gpu':''):has('life')?'life'+(touch?'-touch':gpu?'-gpu':''):gpu?'hollow-gpu':touch?'hollow-touch':'hollow');
 mkdirSync(dir,{recursive:true});
 const server=await preview({preview:{host:'127.0.0.1',port:5764+Number(gpu)+Number(touch)*2},build:{outDir:process.env.FROSTFALL_DIST||'dist'}});
 let browser;
@@ -35,7 +35,31 @@ try{
     await page.waitForFunction(()=>__game.state==='playing'&&__game.match?.time>.26);
     console.log('World ms',await page.evaluate(()=>__game.loadMs));
   };
-  if(art){
+  if(art&&has('postcards')){
+    await deploy();
+    // Keep the comparison cameras independent of player movement. For
+    // the portrait views move the actual player first and let the party
+    // and camera settle in a live match before taking the photograph.
+    await page.evaluate(()=>{document.getElementById('ui').style.visibility='hidden'});
+    for(const [name,x,z,ex,ey,ez,tx,ty,tz] of [
+        ['promenade',49.12,-114,49.94,9.84,-111.3,49.8,10.5,-125],
+        ['outskirts',-.8,-61,0,9.95,-58,0,11.7,-75],
+        ['argent',-244.85,60,-243.7,9.8,63,-244,11.25,49],
+      ]){
+        await page.evaluate(async([x,z,ex,ey,ez,tx,ty,tz])=>{
+          const g=__game,c=g.gr.camera;
+          g.match.player.pos.set(x,8,z);g.pc.yaw=0;g.pc.pitch=-.045;
+          const start=g.match.time;
+          while(g.match.time<start+.55&&!g.match.over)await new Promise(r=>requestAnimationFrame(r));
+          g.pause();c.position.set(ex,ey,ez);c.lookAt(tx,ty,tz);
+          c.fov=62;c.updateProjectionMatrix();c.updateMatrixWorld();
+          g.frost.view.atmosphere.draw(false);
+          for(let i=0;i<5;i++){g.gr.render();await new Promise(r=>requestAnimationFrame(r))}
+        },[x,z,ex,ey,ez,tx,ty,tz]);
+        await snap(name);
+        await page.evaluate(()=>__game.resume());
+    }
+  }else if(art){
     await deploy();
     await page.evaluate(()=>{
       const g=__game;
@@ -60,7 +84,9 @@ try{
         ['service',-9,4.7,-36,-31,5,-36],['lab',-25,4.65,-75,-36,4.9,-75],
         ['platform',8.9,4.55,23,12.8,4.8,13],['undercroft',-10,4.6,-157,-14,4.5,-171],
         ['gallery',8,4.7,-85,8,5,-127],['tower',-206,10,103,-223,26,47],
-        ['west',-244,10,64,-240,17,-26],['garage',-265,4.7,52,-261,4.6,14]
+        ['west',-244,10,64,-240,17,-26],['garage',-265,4.7,52,-261,4.6,14],
+        ['stalls',49.7,9.6,-110,50,10,-128],['porter',-200,9.65,78,-204,10.5,60],
+        ['stove',-1,9.7,114,-8,10,108],['vigil',-53,9.7,-151,-77,12,-150]
       ]:[]];
     const benchmark=new Set(['approach','yard','finch','market','platform','west','garage']);
     for(const [name,x,y,z,tx,ty,tz] of views){
@@ -68,6 +94,7 @@ try{
       const metrics=await page.evaluate(async v=>{
         const g=__game,c=g.gr.camera;
         c.position.set(...v.slice(0,3));c.lookAt(...v.slice(3));c.updateMatrixWorld();
+        g.frost.view.atmosphere?.draw(false);
         // The simulation is paused and the normal weather pass doesn't run.
         // Follow the survey camera when hiding local snow below a street.
         g.gr.weatherField.mesh.visible=c.position.y>=6 && !g.match.dyn.indoor.at(c.position.x,c.position.z,c.position.y);
@@ -104,6 +131,7 @@ try{
         for(let lap=0;lap<5;lap++){
           for(const [,x,y,z,tx,ty,tz] of views){
             c.position.set(x,y,z);c.lookAt(tx,ty,tz);c.updateMatrixWorld();
+            __game.frost.view.atmosphere?.draw(false);
             gr.render();
             await new Promise(r=>requestAnimationFrame(r));
           }
@@ -113,6 +141,9 @@ try{
       },views);
       console.log('Repeated loops [geometries,textures]',JSON.stringify(counts));
     }
+  }else if(has('people')){
+    const {postRun}=await import('./frostpost.mjs');
+    await postRun({page,touch,click,snap,deploy,url});
   }else if(has('life')){
     const {playCity}=await import('./frostlife.mjs');
     await playCity({page,touch,click,snap,deploy,url});

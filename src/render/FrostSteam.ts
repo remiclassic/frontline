@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
 import { LOOK } from './Look';
+import { frostFlues as stacks } from '../world/FrostFlues';
 
 // Shared soft-edged density field. All the wisps use the same quad and
 // source texture, rotated in the camera plane as they rise and disperse.
@@ -33,15 +34,21 @@ const vents=[
   [-11,3.26,-183,2.8,2.2,0x96abb5],[-263,3.18,24,2.7,2.1,0xbecedd],
 ];
 const count=8;
+const gusts=[
+  [0,92],[49,59],[-54,20],[36,0],[0,-35],[86,-49],[0,-105],[51,-161],
+  [102,-190],[-97,-175],[-49,-107],[-90,-225],[101,-234],[-200,24],
+  [-244,18],[-245,-76],[-202,-53],[-188,100],[-135,48],[-147,-51],
+];
 
 /** One transparent draw for the visible heat sources. The clock stops
  * with the expedition and a static pose respects reduced motion. */
 export class FrostSteam extends T.LOD{
   private readonly material=new T.MeshBasicMaterial({map:vapour(),transparent:true,opacity:.245,depthWrite:false});
-  private readonly mist=new T.InstancedMesh(new T.PlaneGeometry(),this.material,vents.length*count);
+  private readonly mist=new T.InstancedMesh(new T.PlaneGeometry(),this.material,(vents.length+stacks.length)*count+gusts.length*2);
   private readonly pose=new T.Object3D();
   private readonly tone=new T.Color();
   clock=0;
+  storm=false;
   constructor(){
     super();
     this.mist.frustumCulled=false;
@@ -69,6 +76,39 @@ export class FrostSteam extends T.LOD{
         p.updateMatrix();
         m.setMatrixAt(n,p.matrix);
         m.setColorAt(n++,this.tone);
+      }
+    }
+    if(LOOK.detail.value>.5&&eye.y>7.35){
+      // Wind drives the chimney plumes and snow streamers in the same direction.
+      const wind=this.storm?2:1;
+      this.tone.setHex(0x484451).multiplyScalar(1-LOOK.night.value*.8);
+      for(const b of stacks){
+        const d=(b.x-eye.x)**2+(b.z-eye.z)**2;
+        if(d>210**2)continue;
+        const w=Math.min(1,(210**2-d)/12000);
+        for(let j=0;j<count;j++){
+          const t=(this.clock*.083+j/count+Math.abs(b.z)*.081)%1;
+          const drift=t*t*15*wind;
+          p.position.set(b.x+drift,b.y+12*t,b.z-t*2+Math.sin(t*8+b.x)*.43);
+          p.quaternion.copy(camera.quaternion);
+          p.rotateZ(j*2.4+t*1.7);
+          const s=(2.35+9.3*t)*Math.min(1,7*t,4.5*(1-t))*w;
+          p.scale.set(s,s*1.25,1);
+          p.updateMatrix();m.setMatrixAt(n,p.matrix);m.setColorAt(n++,this.tone);
+        }
+      }
+      this.tone.setHex(0xd0def3).multiplyScalar(1-LOOK.night.value*.85);
+      for(const [x,z] of gusts){
+        const d=(x-eye.x)**2+(z-eye.z)**2;
+        if(d>122**2)continue;
+        for(let j=0;j<2;j++){
+          const t=(this.clock*.123*wind+Math.abs(z)*.417+j*.49)%1;
+          const swell=Math.sin(t*Math.PI)*Math.min(1,d/160,(122**2-d)/5000);
+          p.position.set(x+(t-.5)*17,8.4+.67*t,z+j*1.2-t*1.5);
+          p.quaternion.copy(camera.quaternion);
+          p.scale.set(19*swell,wind*(1.87+1.3*j)*swell,1);
+          p.updateMatrix();m.setMatrixAt(n,p.matrix);m.setColorAt(n++,this.tone);
+        }
       }
     }
     m.count=n;m.visible=n>0;

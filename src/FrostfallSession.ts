@@ -9,6 +9,8 @@ import { FROST_CAPACITY, type Frostfall, type FrostItem, type FrostPos } from '.
 import { districtName, flatDistance, frostCourier, FrostEscape, frostTarget, frostWeather, levelName, points, underCover, viaRamp } from './sim/FrostRoute';
 import { keyName } from './core/Bindings';
 import { FrostExploration } from './FrostExploration';
+import {nearbyContact} from './sim/FrostCrowd';
+import {letters} from './core/FrostPost';
 import { insulation,loadKg,mass,comfortable } from './core/FrostLife';
 
 export const packValue=(bag:FrostItem[])=>bag.reduce((n,i)=>n+i.value,0);
@@ -80,6 +82,23 @@ export class FrostfallSession {
   get sheltered(){return underCover(this.m.player.pos);}
   get position(){return this.m.player.pos;}
   light(){this.g.ui.note(this.city.act({kind:'lamp'}).message);}
+  get contact(){
+    const m=this.m,p=m.player;
+    if(m.over||p.state!=='alive'||this.escape.index>=0)return;
+    const c=nearbyContact(p.pos);
+    return c&&m.reachableSupply(p,c.x,c.y,c.z,2.5)<Infinity?c:undefined;
+  }
+  exchange(id:string,action:'collect'|'deliver'){
+    if(this.contact?.id!==id)return {ok:false,message:'Speak to this resident in person.'};
+    const result=this.ledger.post(id,action);
+    if(result.ok){
+      if(action==='collect')this.waypoint=letters[id].to;
+      else if(this.waypoint===id)this.waypoint='';
+      this.g.audio.pack();
+      this.save();
+    }
+    return result;
+  }
   get target(){
     const options=points(this.ledger.state);
     const extra=this.waypoint&&this.city.tracks.find(q=>q.id===this.waypoint);
@@ -139,7 +158,27 @@ export class FrostfallSession {
       return '[E] '+['Call convoy','Call airlift','Leave quietly','Ring Last Bell'][i]+' · Hold '+exit.route.delay+'s';
     }
     const site=frostSites.find(s=>!run.opened.includes(s.id)&&near(s));
-    if(!site)return this.city.use(pressed,near);
+    if(!site){
+      const c=this.contact;
+      if(!c)return this.city.use(pressed,near);
+      const sender=l.state.post?.carrying;
+      const delivering=sender&&letters[sender].to===c.id;
+      // Timed calls and fixtures retain priority at a shared threshold.
+      // Step up to the resident to speak, or explicitly track them.
+      const event=this.city.director.active;
+      if(event&&near(event)||(!delivering&&this.waypoint!==c.id&&flatDistance(p,c)>1.2)){
+        const prompt=this.city.use(pressed,near);
+        if(prompt)return prompt;
+      }
+      if(pressed)queueMicrotask(()=>{
+        if(g.state!=='playing'||g.frost!==this||this.contact?.id!==c.id)return;
+        this.city.request='people';
+        g.audio.murmurs(c.x,c.y+1,c.z);
+        g.pause();
+        g.ui.openModal('frostChart');
+      });
+      return '[E] '+(delivering?'Deliver letter to ':'Talk to ')+c.name+' · '+c.role;
+    }
     if(this.preview?.id!==run.id+'-'+site.id)this.preview=l.preview(site.id);
     if(!this.preview)return '';
     const item=this.preview;
@@ -221,7 +260,7 @@ export class FrostfallSession {
     this.beasts.update(dt);
     if(m.over||!r){this.hud.hidden=true;return;}
     this.city.draw();
-    if(m.time-this.displayedAt<.065)return;
+    if(m.time-this.displayedAt<.032)return;
     this.displayedAt=m.time;
     const target=this.target;
     this.view.draw(l.state,e,m.time,!g.settings.data.reducedMotion,this.grounded,target);
@@ -235,15 +274,19 @@ export class FrostfallSession {
     this.label.textContent=e.index>=0?frostExits[e.index].name+' · Stay inside · '+Math.ceil(e.remaining)+'s':
       target.name+' · '+(ramp?'via '+ramp.name:levelName(target))+' · '+Math.round(flatDistance(p,guide))+' m';
     const mapKey=g.touch?'Map':(g.input.padActive?'View':keyName(g.settings.data.binds.KeyM??'KeyM'))+' map';
+    const call=this.city.director.active;
+    const timeLeft=call?Math.max(0,Math.ceil(call.until-m.time)):0;
     this.status.textContent=this.error?'Save failed · '+this.error:
       (safe?safe.name+' · Protected':this.weather+' '+Math.floor(this.exposure)+'% cold')+'   /   Pack '+r.bag.length+'/'+FROST_CAPACITY+
       ' · '+(loadKg(r)>comfortable(this.city.town)?'Heavy ':'' )+loadKg(r)+' kg'+(r.field?.lamp?' · Lit':'')+'   /   '+mapKey+
-      (this.city.director.active?' · Signal':'');
+      (call?'\n◉ '+call.name+' · '+timeLeft+'s':l.state.post?.carrying?' · ✉':'');
   }
   pins(ctx:CanvasRenderingContext2D,X:(x:number)=>number,Z:(z:number)=>number,size:number){
     const {ledger:l}=this,target=this.target;
     ctx.save();
-    for(const point of points(l.state)){
+    const pins=points(l.state);
+    if(!pins.some(q=>q.id===target.id))pins.push(target);
+    for(const point of pins){
       const id=point.id,goal=id===target.id,exit=id.startsWith('exit'),lost=id==='death',home=id==='yard';
       if(!goal&&!exit&&!lost&&!home&&l.run?.opened.includes(id))continue;
       const clamp=(n:number)=>goal?Math.max(6,Math.min(n,size-6)):n;

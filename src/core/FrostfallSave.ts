@@ -4,6 +4,7 @@ import type { Item } from '../loot/Types';
 import type { FrostSnapshot } from '../sim/Frostfall';
 import { frostEntries, frostSites } from '../world/Frostfall';
 import {validField,validLife,type FieldLife,type FrostLife} from './FrostLife';
+import {validPost,type FrostPost} from './FrostPost';
 
 export const FROST_CAPACITY=8, FROST_INSURANCE=30, FROST_RECOVERY_MS=30*60*1000;
 export const FROST_MISSIONS=[
@@ -84,6 +85,7 @@ export interface FrostReport extends FrostStats {
   value:number;xp:number;credits:number;rep:number;
 }
 export interface FrostState {
+  post?:FrostPost;
   city?:FrostLife;
   version:1;revision:number;runs:number;rep:number;records:string[];
   death?:FrostPos&{expires:number;items:FrostItem[]};
@@ -111,6 +113,7 @@ const validFind=(i:FrostItem,runs:number)=>{
  * revision, backup and import checks. Reports are history, never claim tickets. */
 export function validFrostState(s:FrostState){
   try{
+    if(s.post!==undefined&&!validPost(s.post))return false;
     if(s.city!==undefined&&!validLife(s.city)||s.active?.field!==undefined&&!validField(s.active.field))return false;
     if(s.version!==1||![s.runs,s.revision,s.rep].every(count)||!Array.isArray(s.records)||
       new Set(s.records).size!==s.records.length||!s.records.every(n=>notes.has(n)))return false;

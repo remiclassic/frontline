@@ -13,6 +13,7 @@ import { frostTransit } from './FrostfallTransit';
 import { frostArchitecture } from './FrostfallArchitecture';
 import { hollowStreets } from './HollowStreets';
 import { frostSettlement } from './FrostfallSettlement';
+import { frostScene } from './FrostScene';
 import { buildVenue } from './FrostfallInteriors';
 
 const signs=[-1,1];
@@ -247,4 +248,5 @@ export function buildFrostfall(world:WorldBuilder,col:ColliderWorld,nav:NavGrid,
   frostArchitecture(city);
   frostSettlement(city);
   hollowStreets(city);
+  frostScene(city);
 }

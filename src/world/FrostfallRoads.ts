@@ -1,4 +1,6 @@
-import {BufferGeometry,CanvasTexture,Float32BufferAttribute,Mesh,MeshStandardMaterial,SRGBColorSpace} from 'three/webgpu';
+import {BufferGeometry,CanvasTexture,Float32BufferAttribute,Mesh,MeshStandardNodeMaterial,SRGBColorSpace} from 'three/webgpu';
+import {cameraPosition,float,mix,normalize,positionWorld,smoothstep,texture,uv as surfaceUV,vec3,vec4} from 'three/tsl';
+import {lightField} from '../render/LightField';
 import {mulberry32} from '../core/math';
 import {LOOK} from '../render/Look';
 import type {FrostWorks} from './FrostfallWorks';
@@ -201,8 +203,27 @@ export function winterRoads({world}:FrostWorks){
   const map=new CanvasTexture(c);
   map.colorSpace=SRGBColorSpace;map.anisotropy=4;
   const relief=new CanvasTexture(rough);
-  const mat=new MeshStandardMaterial({map,roughnessMap:relief,roughness:.96,metalness:.13,
+  const mat=new MeshStandardNodeMaterial({map,roughnessMap:relief,roughness:.96,metalness:.13,
     ...(detail?{bumpMap:relief,bumpScale:.032}:{}),transparent:true,depthWrite:false,opacity:.96});
+  // Contact shade from the same collision and lamp atlas as the terrain.
+  // Keep puddles dark when seen from overhead. Near grazing angles they
+  // pick up the sky and a broken warm reflection of the lamps ahead.
+  const paint=texture(map,surfaceUV()),field=texture(lightField,positionWorld.xz.div(LOOK.worldSpan).add(.5));
+  mat.colorNode=vec4(paint.rgb.mul(field.r.mul(-.61).add(1)),paint.a);
+  const warm=vec3(1,.46,.16).mul(LOOK.night.mul(.55).add(.54));
+  const beam=field.g.mul(smoothstep(14,27,field.b.mul(127.5).sub(8)).oneMinus());
+  const pool=warm.mul(beam).mul(paint.rgb.add(.095));
+  if(detail){
+    const eye=normalize(cameraPosition.sub(positionWorld));
+    const salt=texture(relief,surfaceUV()).g;
+    const wet=smoothstep(.17,.64,salt).oneMinus();
+    const angle=smoothstep(.015,.76,eye.y).oneMinus();
+    const footprint=positionWorld.xz.sub(eye.xz.mul(float(3).div(eye.y.max(.16))).mul(salt.mul(.48).add(.84)));
+    const mirror=texture(lightField,footprint.div(LOOK.worldSpan).add(.5));
+    const sky=mix(LOOK.mid,LOOK.hor,angle).mul(.36);
+    const bounce=mirror.g.mul(mirror.g).mul(1.42);
+    mat.emissiveNode=pool.add(sky.add(warm.mul(bounce)).mul(wet).mul(angle).mul(LOOK.detail));
+  }else mat.emissiveNode=pool;
   geo.addEventListener('dispose',()=>{map.dispose();relief.dispose();mat.dispose();});
   const layer=new Mesh(geo,mat);
   layer.receiveShadow=true;layer.name='Frostfall · thawed wheel paths';

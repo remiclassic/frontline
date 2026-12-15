@@ -5,6 +5,9 @@ import { underCover } from '../sim/FrostRoute';
 import { atLot } from '../core/FrostLife';
 import { GeoAcc, UNIT, sharedMat } from '../world/Geo';
 import { FrostSteam } from './FrostSteam';
+import { FrostCrowd } from './FrostCrowd';
+import { crowdPose,frostCitizens } from '../sim/FrostCrowd';
+import { FrostPostView } from './FrostPostView';
 
 const lamp=new T.Color(3.2,1.34,.24),glow=new T.Color(.31,2.25,2.05);
 const iron=0x233441,copper=0xb78048,ivory=0xe9d2a7;
@@ -117,6 +120,8 @@ export class FrostAtmosphere{
     new T.MeshBasicMaterial({color:0x34313c,transparent:true,opacity:.34,depthWrite:false}),10);
   private readonly flock=birds();
   private readonly steam=new FrostSteam();
+  private readonly crowd:FrostCrowd;
+  private readonly post=new FrostPostView();
   private readonly sleet=new T.InstancedMesh(new T.BoxGeometry(1,1,1),
     new T.MeshBasicMaterial({color:0xe8f7ff,transparent:true,opacity:.48,depthWrite:false}),180);
   private readonly obj=new T.Object3D();
@@ -124,6 +129,8 @@ export class FrostAtmosphere{
     new T.MeshBasicMaterial({color:0x050d20,transparent:true,opacity:.37,depthWrite:false,
       depthTest:false,side:T.BackSide,fog:false}));
   private nextSound=3;
+  private nextVoice=1.4;
+  private speaker=0;
   private barBeat=-1;
   private nextStep=0;
   private steps=0;
@@ -131,7 +138,8 @@ export class FrostAtmosphere{
   private called='';
   constructor(private g:Game,private m:Match,root:T.Group){
     this.dark.renderOrder=1200;
-    root.add(this.steam);
+    root.add(this.steam,this.post);
+    this.crowd=new FrostCrowd(root,m,g.gr.camera);
     this.smoke.frustumCulled=this.sleet.frustumCulled=false;
     for(const mesh of [this.radio,this.bed,this.train,this.sky,this.flames,this.smoke,this.flock,this.dark,this.sleet]){
       mesh.visible=false;
@@ -159,6 +167,22 @@ export class FrostAtmosphere{
       this.steps--;this.nextStep=t+.42;
       a.stepAt(p.x+this.steps-2,p.y+4,p.z-2,'wood',true);
     }
+    // Sample only when the next voice is due. Keep the source at the
+    // actual speaker, on the same storey, with gaps for radio calls.
+    if(t>=this.nextVoice){
+      this.nextVoice=t+2.7;
+      for(let i=0;i<frostCitizens.length;i++){
+        const idx=(this.speaker+i)%frostCitizens.length,who=frostCitizens[idx];
+        if(Math.abs(p.y-who.y)>1.4||Math.abs(who.z-p.z)>66||Math.abs(who.x-p.x)>66)continue;
+        const q=crowdPose(who,city.clock,e,p);
+        if(Math.hypot(q.x-p.x,q.z-p.z)>12)continue;
+        this.nextVoice=t+4.5+3.5*who.phase;
+        this.speaker=(idx+1)%frostCitizens.length;
+        if(q.pace>.6)a.stepAt(q.x,who.y,q.z,'stone',true);
+        else if(!q.huddle)a.murmurs(q.x,who.y+1.4,q.z);
+        break;
+      }
+    }
     if(t<this.nextSound)return;
     this.nextSound=t+5+(this.phase*7)%6;
     const i=this.phase++;
@@ -170,7 +194,7 @@ export class FrostAtmosphere{
       a.play('whiz','amb',.34,.28,e.x,e.y,e.z,11,49);
     }else if(inside||m.frostfall!.safe(p)){
       switch(i%4){
-        case 0:a.murmurs(p.x+3,p.y+1,p.z-6);break;
+        case 0:a.play('clack','amb',.13,.74,p.x+3,p.y+1,p.z-6,5,27);break;
         case 1:a.play('hinge','amb',.29,.49,p.x-6,p.y+4,p.z+4,11,44);break;
         case 2:if(p.y>6&&inside)this.steps=4;else a.murmurs(p.x-4,p.y+1,p.z+2);break;
         default:a.play('whiz','amb',.13,.22,p.x+5,p.y+2,p.z-1,10,36);
@@ -183,6 +207,9 @@ export class FrostAtmosphere{
   draw(motion:boolean){
     const m=this.m,city=m.frostfall!.city,p=m.player.pos,t=motion?city.clock:0;
     this.steam.clock=t;
+    this.steam.storm=city.active?.kind==='blizzard';
+    this.crowd.draw(motion);
+    this.post.draw(this.g.gr.camera,this.g.frost?.ledger.state.post,t);
     const e=city.active,k=e?.kind,indoor=underCover(p),camp=city.camp;
     this.sound(indoor);
     this.bed.visible=!!camp;
@@ -194,7 +221,7 @@ export class FrostAtmosphere{
     }
     this.dark.visible=k==='blackout'&&!m.frostfall!.safe(p)&&!this.g.frost?.city.town.grid.includes(atLot(p)?.id??'');
     if(this.dark.visible)this.dark.position.copy(this.g.gr.camera.position);
-    this.radio.visible=!!e;
+    this.radio.visible=!!e&&!e.district;
     if(e){
       this.radio.position.set(e.x+(k==='distress'?1:0),e.y+.025,e.z);
       this.radio.rotation.y=e.x<0?Math.PI/2:-Math.PI/2;
@@ -251,6 +278,8 @@ export class FrostAtmosphere{
     }
   }
   dispose(){
+    this.post.dispose();
+    this.crowd.dispose();
     this.steam.dispose();
     for(const mesh of [this.dark,this.train,this.sky,this.smoke,this.sleet])mesh.material.dispose();
     this.smoke.dispose();this.flock.dispose();this.sleet.dispose();

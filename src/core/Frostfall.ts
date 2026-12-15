@@ -1,4 +1,5 @@
 import type { ClassId } from '../config';
+import {postExchange} from './FrostPost';
 import { generateItem } from '../loot/Catalog';
 import { acquire, credit, levelOf, seedFor } from '../loot/Economy';
 import { commit, readLocker } from '../loot/Store';
@@ -143,6 +144,14 @@ export class Frostfall {
   }
   cityAction(action:CityAction,contact:CityContact){
     return this.during((_,s,p)=>changeLife(s,p,action,contact));
+  }
+  post(person:string,action:'collect'|'deliver'){
+    return this.during((_,s)=>{
+      const result=postExchange(s.post??={delivered:[]},person,action);
+      if(result.supplies)(s.city??=newLife()).supplies+=result.supplies;
+      s.rep+=result.rep;
+      return result.message;
+    });
   }
   checkpoint(pos:FrostPos,progress:FrostStats,hp:number,exposure=0,resume?:FrostCheckpoint['resume'],waypoint?:string,city?:CityProgress){
     return this.during((r,s,p)=>{

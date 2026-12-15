@@ -71,7 +71,7 @@
   .ffOrders {display:flex;flex-direction:column;gap:.75em}
   .ffOrders>* {flex-shrink:0}
   .ffOrders .ffPages {
-    display:flex;gap:1px;position:sticky;top:calc(-1 * var(--space));z-index:2;
+    display:flex;flex-wrap:wrap;gap:1px;position:sticky;top:calc(-1 * var(--space));z-index:2;
     background:#0b1e2d;box-shadow:0 0 0 5px #0b1e2d;border-bottom:1px solid #739aba66;
     button {flex:1 1 auto;padding:.68em .15em;font-size:.88em;white-space:nowrap;color:#bcd8e8;border:0;background:none;border-radius:0}
     button:hover {color:white;background:#23506a}
@@ -79,6 +79,20 @@
     button[data-v=radio]:not([aria-pressed=true]) {color:#9af4d0}
   }
   .ffChapter {display:flex;flex-direction:column;gap:.68em}
+  .ffChapter .ffSend {background:#ffda98;color:#142535;border-color:#ffeba9;padding:.75em;font-weight:700}
+  .ffChapter .ffSend:hover {background:#fff1bc}
+  .ffEnvelope {
+    padding:.97em 1.12em;color:#2c3339;position:relative;
+    background:repeating-linear-gradient(132deg,#9a3b32 0 9px,#eee1c5 9px 15px,#344b61 15px 24px,#eee1c5 24px 30px) top / 100% 4px no-repeat,
+      linear-gradient(111deg,#fff2d3,#e6d2ae);
+    border-radius:2px;box-shadow:0 3px 10px #05101c5e;
+    small {display:block;font:bold .76em/1.4 ui-monospace,monospace;color:#754138;letter-spacing:.05em}
+    b {display:block;margin-top:.36em;font:600 1.2em/1.22 Georgia,serif;color:#30252a}
+    p {margin:.42em 0 .1em;font:1.07em/1.4 Georgia,serif;color:#342f30}
+  }
+  .ffEnvelope .ffPostmark {float:right;display:grid;place-content:center;font-size:1.4em;
+    width:1.95em;height:1.95em;color:#843931bd;transform:rotate(-12deg);border:3px double currentColor;border-radius:50%}
+  details .ffEnvelope {margin-top:.8em}
   .ffStory {padding:.8em 1em;background:linear-gradient(100deg,#1c4254,#143140);border-left:3px solid #efb56d;border-radius:2px}
   .ffStory b {font:600 1.24em/1.3 Georgia,serif;color:#ffe2ad}
   .ffStory p {margin:.32em 0}

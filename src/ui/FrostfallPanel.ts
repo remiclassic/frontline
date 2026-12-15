@@ -14,6 +14,7 @@ import {mass} from '../core/FrostLife';
 import {frostFactions} from '../sim/FrostCity';
 import type {BookPage} from '../FrostExploration';
 import {frostVenues} from '../world/FrostfallAddresses';
+import {frostContacts} from '../sim/FrostCrowd';
 
 const mission=(id:string)=>FROST_MISSIONS.find(m=>m.id===id)??FROST_MISSIONS[0];
 const total=(items:FrostItem[])=>items.reduce((n,i)=>n+i.value,0);
@@ -83,6 +84,7 @@ export class FrostfallPanel {
     const grounded=g.settings.data.dynWeather&&frostWeather(c?.time??0,s.runs).name==='Whiteout';
     this.selected=chart?g.frost!.target.id:c?frostTarget(points(s),c,c.waypoint,this.ledger.target(),grounded).id:
       this.ledger.target()??mission(this.objective).sites[0];
+    if(this.page==='people'&&g.frost?.contact)this.selected=g.frost.contact.id;
     this.showTarget();
     this.render(g,chart?'frost-return':'frost-play');
   }
@@ -124,6 +126,18 @@ export class FrostfallPanel {
       case 'frost-page':
         if(isBookPage(v))this.page=v;
         break;
+      case 'frost-post':{
+        if(!this.chart||this.page!=='people')return;
+        const [verb,id]=v.split('/');
+        if(!id||(verb!=='deliver'&&verb!=='collect'))return;
+        const res=g.frost!.exchange(id,verb);
+        this.message=res.message;
+        if(res.ok){
+          this.selected=g.frost!.target.id;
+          this.showTarget();
+        }
+        break;
+      }
       case 'frost-track':
         if(this.chart){
           this.selected=g.frost!.waypoint=v;
@@ -227,6 +241,7 @@ export class FrostfallPanel {
     const active=this.chart?g.frost?.city.director.active:undefined;
     if(extra)all.push(extra);
     if(active&&active.id!==this.selected)all.push(active);
+    if(active?.alternative&&active.alternative.id!==this.selected)all.push(active.alternative);
     const selected=all.find(p=>p.id===this.selected)??all[0];
     const pos=this.chart?g.match!.player.pos:run?.checkpoint??frostEntries.find(e=>e.name===run?.entry)??frostEntries[this.entry];
     const top=north?-282:-131,west=this.west,left=west?-327:-173;
@@ -241,7 +256,7 @@ export class FrostfallPanel {
       const goal=mission(this.objective).sites.includes(id)&&!searched;
       const type=death?'lost':exit?'exit':yard||id==='hs-refuge'&&!goal?'protected':ramp?'ramp':goal?'goal':searched?'empty':'cache';
       const symbol=exit?'➜':yard?'✚':death?'!':ramp?(rail?'↑':'↓'):goal?'◆':searched?'✓':site?symbols[site.kind]:
-        id==='rail-power'?'ϟ':id==='under-camp'?'✚':id==='rail0'||id==='rail1'?'⇆':id===active?.id?'!':id==='apartment'?'⌂':'◆';
+        id==='rail-power'?'ϟ':id==='under-camp'?'✚':id==='rail0'||id==='rail1'?'⇆':id===active?.id||id===active?.alternative?.id?'!':id==='apartment'?'⌂':frostContacts.some(c=>c.id===id)?'✉':'◆';
       // The Flood Control and Service Line targets would overlap at phone sizes.
       const label=id==='substation'?{...p,x:-43}:id==='rail-power'||id==='under-camp'?{...p,x:-56}:
         id==='rail0'||id==='rail1'?{...p,x:60,z:p.z-10}:p;
@@ -296,7 +311,8 @@ export class FrostfallPanel {
     const detail=e>=0?(g.frost?.city.director.closed(e)??frostRoutes[e].delay+'s · '+frostRoutes[e].detail):
       selected.id==='death'?this.recovery():captions[selected.id]??(run?.opened.includes(selected.id)?'Already searched':
       site?['','Low risk','Contested','High risk'][site.tier]+' · '+levelName(selected)+' · '+(frostVenues[site.id]?.role??site.kind):
-      selected.id===active?.id?active.detail:levelName(selected)+' · Follow the compass');
+      selected.id===active?.id?active.detail:selected.id===active?.alternative?.id?active.alternative.action:
+        frostContacts.find(c=>c.id===selected.id)?.role??levelName(selected)+' · Follow the compass');
     return `<section class="ffMap"><div class="ffRow ffDistrict">
       <nav>${toggle('district','Outer Barricades','south',!north&&!west)}${toggle('district','Hollow Streets','north',north)}${toggle('district','Frozen Mile','west',west)}</nav>
       ${toggle('layer',rail?'↑ Streets':'↓ Transit',rail?'street':'rail',rail)}</div>

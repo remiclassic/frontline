@@ -15,6 +15,7 @@ import { VEHICLE_SPECS } from '../sim/Vehicle';
 import { rock as woodRock } from '../render/creatures/Woodland';
 import { SceneryBatch } from '../render/SceneryBatch';
 import { FrostBlocks } from './FrostBlocks';
+import { flues } from './FrostFlues';
 import { VegLod, type VegLevels } from '../render/VegLod';
 import { mountainRanges } from './Ranges';
 import { headwaters, shoreDetails, shoreMap } from './Watershed';
@@ -2667,6 +2668,7 @@ export class WorldBuilder {
     if (MAP===FROSTFALL) {
       this.group.add(blocks!);
       buildFrostfall(this,this.col,this.nav,this.acc.bind(this),this.addInst.bind(this));
+      flues(this.acc.bind(this));
     } else if (MAP===CAMP_MAP) {
       buildSettlement({
         world:this, col:this.col, frame:this.frame.bind(this), acc:this.acc.bind(this),
