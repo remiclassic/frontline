@@ -10,20 +10,24 @@ import { LOCKER_KEY, BACKUP_KEY, decodeProfile } from '../loot/Store';
 import {validHome,validCounts} from '../warcamp/housing/HomePlan';
 import { VERSION } from '../version';
 import { validWardrobe } from './Regalia';
-import { validCelebrations } from './Career';
+import { validCelebrations, validStitchPurchases } from './Career';
+import { stitchFeatsKey, validStitchFeats } from './StitchFeats';
+import { stitchById } from './Stitches';
+import { reconcileStitches } from './StitchWardrobe';
 import { MECH_KEY, validMech } from './Mechs';
 import { hollowKey, validHollow } from './HollowNight';
 
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
 const LABELS: Record<string, string> = {
+  [stitchFeatsKey]:'Armour collection · Challenges and discoveries',
   [LOCKER_KEY]:'Field locker, gear, workshop and specializations',
   [BACKUP_KEY]:'Field locker · recovery copy',
   ...Object.fromEntries(CLASS_IDS.map(cls=>[ABILITY_PREFIX+cls,CLASSES[cls].name+' · Ability bar'])),
   [MECH_KEY]:'Personal mech, heraldry and cockpit keepsake',
   [hollowKey]:'Hollow Night · Powers, escapes, Dawnwoken and Grave Sovereign',
   [storyKey]:'Story Mode · The Ninth Bell',
-  [HUNTER_KEY]:'Beast Hunts, materials, professions, workshops and expeditions',
+  [HUNTER_KEY]:'Beast Hunts, armour fittings, materials, professions and expeditions',
   [hearthKey]:'Warcamp, homes, company roll and keepsakes',
   'frontline.rotation.v1':'Favourite maps, modes and match queue',
   'frontline.replay.seconds':'Map replay duration',
@@ -62,6 +66,15 @@ export function listSaves(store: Store = localStorage) {
 export function exportSaves(store: Store = localStorage, now = new Date()) {
   const data: Record<string, string> = {};
   for (const k of keys(store)) data[k] = store.getItem(k) ?? '';
+  // A crash between a payment (or Career reset) and mirroring its new
+  // balance to the hunter must still produce a self-consistent backup.
+  if(data[HUNTER_KEY])try{
+    const h=JSON.parse(data[HUNTER_KEY]),career=JSON.parse(data['frontline.career.v1']??'{}');
+    if(h?.stitches&&validHunter(h)&&validStitchPurchases(career)){
+      const updated=reconcileStitches(h,{},career.stitchPurchases??[]);
+      if(updated!==h)data[HUNTER_KEY]=JSON.stringify(updated);
+    }
+  }catch{ /* Keep unreadable records intact. Import validates them. */ }
   // Mirror recovery on read. A damaged copy must not make an otherwise
   // usable backup unimportable. Keep the original bytes in the export only.
   if(LOCKER_KEY in data||BACKUP_KEY in data){
@@ -100,11 +113,18 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
       if((k===LOCKER_KEY||k===BACKUP_KEY)&&!decodeProfile(v))throw Error('Invalid field locker');
       if(k===MECH_KEY&&!validMech(value))throw Error('Invalid mech');
       if(k===hollowKey&&!validHollow(value))throw Error('Invalid Hollow Night record');
+      if(k===stitchFeatsKey&&!validStitchFeats(value))throw Error('Invalid armour challenges');
+      if(k==='frontline.career.v1'&&!validStitchPurchases(value))throw Error('Invalid armour payments');
       if(k==='frontline.career.v1'&&value?.regalia!==undefined&&!validWardrobe(value.regalia,value.totals??{}))throw Error('Invalid armour collection');
       if(k==='frontline.career.v1'&&value?.celebrations!==undefined&&!validCelebrations(value))throw Error('Invalid celebrations');
       if(k===bookKey&&!validBook(value))throw Error('Invalid rotation');
       if(k===storyKey&&!validStory(value))throw Error('Invalid story');
       if(k===HUNTER_KEY&&(!validHunter(value)||value.furnishings!==undefined&&!validCounts(value.furnishings)))throw Error('Invalid hunter record');
+      if(k===HUNTER_KEY&&value.stitches){
+        const paid=JSON.parse((d.data as Record<string,string>)['frontline.career.v1']??'{}').stitchPurchases??[];
+        if(value.stitches.owned.some((id:string)=>stitchById(id)?.route==='Laurels'&&!paid.includes(id)))
+          throw Error('Missing Laurel purchase');
+      }
       if(k===hearthKey&&(!validHearth(value)||value.housing!==undefined&&!validHome(value.housing)))throw Error('Invalid Warcamp');
       if(k==='frontline.replay.seconds'&&![30,90,180].includes(value))throw Error('Invalid duration');
       if(k.startsWith(ABILITY_PREFIX)&&!validAbilities(k.slice(ABILITY_PREFIX.length) as ClassId,value))throw Error('Invalid ability bar');

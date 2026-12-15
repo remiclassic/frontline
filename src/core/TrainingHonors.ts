@@ -1,4 +1,5 @@
-import { DRILLS, type Drill, type TrainingProgress } from './Training';
+import { DRILLS, type Drill, TrainingProgress } from './Training';
+import { bankStitchMilestones } from './StitchFeats';
 
 type Group = Drill['group'];
 export type Metal = 'bronze' | 'silver' | 'gold';
@@ -47,4 +48,21 @@ export function trainingHonors(progress: TrainingProgress) {
   const title = featured && tier === 'gold' ? trainingTitles[featured]
     : featured ? metalName[tier!] + ' · ' + featured : 'Recruit';
   return { sections, complete, featured, tier, title, count: medals.length };
+}
+
+/** An old Pathfinder still counts for the Crown, but never implies a timed lap. */
+export function trainingStitches(progress: TrainingProgress) {
+  const {sections}=trainingHonors(progress);
+  const medical=sections.find(s=>s.group==='Medical')!;
+  return {
+    '04':{have:Number(sections.some(s=>s.group==='Basics'&&s.tier)),need:1},
+    '30':{have:Number(progress.parkourBest.length>0),need:1},
+    '34':{have:sections.filter(s=>s.tier==='gold').length,need:sections.length},
+    'S03':{have:medical.earned,need:medical.goal},
+  };
+}
+
+/** Read the saved drills before the player erases their medal case. */
+export function bankTrainingStitches(store?:Pick<Storage,'getItem'|'setItem'>){
+  return bankStitchMilestones(trainingStitches(new TrainingProgress(store)),store);
 }

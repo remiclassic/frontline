@@ -1,6 +1,9 @@
 import { campfire } from '../core/Companions';
 import { StoryPanel } from './StoryPanel';
 import { HuntsUI } from './HuntsUI';
+import { stitchById } from '../core/Stitches';
+import { syncStitches } from '../core/StitchWardrobe';
+import { stitchRequirements } from '../core/StitchCraft';
 import { WorkshopUI, forgeSeal } from './WorkshopUI';
 import { HuntHUD, huntPin, valleyPins, mountainPins } from './HuntHUD';
 import { FrontierPanel } from './FrontierPanel';
@@ -573,6 +576,10 @@ export class UI {
         this.updatePerspective();
         break;
       case 'field-shop': this.shop.show(); break;
+      case 'stitch-open':
+        if(g.state==='results')g.quit();
+        g.camp?.visitStitches(el.dataset.v);
+        break;
       case 'locker':
         if(g.state==='results'&&g.frost)g.locker.open('records',undefined,false,{selected:'frostfall'});
         else g.locker.open(g.state==='results'?'records':'inventory');
@@ -705,12 +712,17 @@ export class UI {
         break;
       }
       case 'resetCareer':
-        if (!el.dataset.sure && (g.career.laurels || g.career.data.regalia.owned.length || g.career.data.celebrations.owned.length)) {
+        if (!el.dataset.sure && (g.career.laurels || g.career.data.regalia.owned.length || g.career.data.celebrations.owned.length || g.career.data.stitchPurchases?.length)) {
           el.dataset.sure='1';
-          el.textContent='Click again to erase career, Laurels, armour and celebrations';
+          el.textContent='Click again to erase career, Laurels, purchased armour and celebrations';
           break;
         }
-        g.career.reset(); g.settings.resetStats(); this.openModal('stats'); break;
+        if(!syncStitches().saved||!g.career.reset()){
+          this.note('Could not reset the saved career. Check storage or reload.'); break;
+        }
+        g.settings.resetStats(); this.openModal('stats');
+        if(!syncStitches().saved)this.note('Career reset. Reload to finish updating armour fittings.');
+        break;
       case 'training': this.openModal('training'); break;
       case 'training-case': this.openModal('training', { medalCase: true }); break;
       case 'training-return': {
@@ -723,6 +735,7 @@ export class UI {
       case 'freeTrain': this.closeModal(); g.drill = null; g.startMatch(true); break;
       case 'story': case 'settings': case 'journal': case 'stats': case 'class': case 'custom': case 'about': case 'ops': case 'scen': case 'browse': case 'packages': this.openModal(act); break;
       case 'saveExport': {
+        syncStitches();
         const blob = new Blob([exportSaves()], { type: 'application/json' }), a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = `frontline-save-${new Date().toISOString().slice(0, 10)}.json`; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -1470,6 +1483,24 @@ export class UI {
     el.querySelector<HTMLButtonElement>('[data-act=again]')?.focus({preventScroll:true});
   }
 
+  armourReport(){
+    const {career}=this.game;
+    const {w,h,progress,granted}=syncStitches();
+    const s=stitchById(granted[0]??w.pin??'');
+    if(!s)return;
+    const host=$('results').querySelector('.replayActions,.hnStats,.wfPlan>div,.huntBook section>div:last-child,.ffSummary');
+    if(!host)return;
+    const button=document.createElement('button'),p=progress[s.id];
+    const hint=s.route==='Craft'?stitchRequirements(h,s.id)||'Ready to craft':
+      s.route==='Laurels'?Math.min(career.laurels,s.cost.Laurels)+' / '+s.cost.Laurels+' Laurels':
+      p?p.have+' / '+p.need:'';
+    button.className='ghost loot-result';
+    button.dataset.act='stitch-open';button.dataset.v=s.id;
+    button.textContent=granted.length?'Armour unlocked · '+s.name+(granted.length>1?' +'+(granted.length-1):'')+' · Try on':
+      'Pinned · '+s.name+' · '+hint;
+    if(host.matches('.hnStats'))host.after(button);
+    else host.append(button);
+  }
   lootReport(){
     const v=this.game.lootView,summary=v?.field.summary;
     if(!summary)return '';

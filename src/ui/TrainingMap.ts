@@ -2,7 +2,7 @@ import type { Game } from '../Game';
 import { CLASSES } from '../config';
 import { DRILLS, type Drill, type TrainingProgress } from '../core/Training';
 import { parkourTime } from '../core/Parkour';
-import { metalName, trainingHonors, trainingSection, trainingTitles, type TrainingSection } from '../core/TrainingHonors';
+import { bankTrainingStitches, metalName, trainingHonors, trainingSection, trainingTitles, type TrainingSection } from '../core/TrainingHonors';
 import { MAPS } from '../world/maps';
 import { trainingGlyph, trainingMedal, type TrainingGroup } from './TrainingMedals';
 import { downloadTrainingCard } from './TrainingCard';
@@ -326,6 +326,10 @@ export function mountTraining(box: HTMLElement, game: Game, player: string, show
         <button class="tg-erase" data-tg="confirm">Erase training</button>`;
       find('.tg-share [data-tg=case]').focus();
     } else if (tg === 'confirm') {
+      if(!bankTrainingStitches()){
+        find('.tg-share strong').textContent='Could not keep your armour rewards. Check storage before erasing training.';
+        return;
+      }
       progress.reset();
       honors = trainingHonors(progress);
       first = honors.sections[0];

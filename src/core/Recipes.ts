@@ -1,3 +1,6 @@
+import { stitchById } from './Stitches';
+import type { BeastId } from './Hunts';
+
 /** Display names double as inventory keys. Keep the original eight hunt keys
  * intact so a lodge harvest and a Warcamp recipe refer to the same stack. */
 export type Rarity = 'Common'|'Uncommon'|'Rare'|'Epic'|'Legendary'|'Mythic';
@@ -10,12 +13,16 @@ export type Profession = typeof professions[number];
 export type Cost = Record<string,number>;
 type Material = {rarity:Rarity,source:Source|'hunt'|'refine'|'journey',hint:string};
 export type Recipe = {
-  id:string; name:string; kind:'refine'|'tool'|'armor'|'vehicle'|'meal'|'build'|'gear';
+  id:string; name:string; kind:'refine'|'tool'|'armor'|'vehicle'|'meal'|'build'|'gear'|'stitch';
   cost:Cost; profession:Profession; xp:number; rarity:Rarity; desc:string; output?:Cost;
   /** Minimum XP in this profession and required building tier (default 1). */
   requires?:number; building?:string; level?:number;
   /** The craftsperson supplies the materials for this one-time lesson. */
   supplied?:boolean;
+  lessonReward?:string;
+  /** Collection patterns never grant the hunt protection of Guild armour. */
+  stitchId?:string;
+  lodge?:BeastId;
 };
 
 export const materials:Record<string,Material> = {
@@ -45,7 +52,7 @@ export const materials:Record<string,Material> = {
   Salt:                 {source:'fish',rarity:'Uncommon',hint:'East Bridge fish traps, past the motor pool'},
   Pearls:               {source:'fish',rarity:'Rare',hint:'East Bridge fish traps, past the motor pool'},
   'Coral fragments':    {source:'fish',rarity:'Rare',hint:'East Bridge fish traps, past the motor pool'},
-  'Rare ocean crystals':{source:'fish',rarity:'Epic',hint:'East Bridge fish traps, past the motor pool'},
+  'Rare ocean crystals':{source:'fish',rarity:'Epic',hint:'East Bridge fish traps · 40 Fisherman XP'},
 
   'Scrap metal':          {source:'scrap',rarity:'Common',hint:'Breaker’s Yard, beyond the east gate'},
   'Damaged equipment':    {source:'scrap',rarity:'Common',hint:'Breaker’s Yard, beyond the east gate'},
@@ -83,7 +90,7 @@ export const materials:Record<string,Material> = {
   Leather:       {source:'refine',rarity:'Uncommon',hint:'Recover Leather from Damaged equipment'},
   Cloth:         {source:'refine',rarity:'Common',hint:'Weave Cloth from Cotton'},
   Gearbox:       {source:'refine',rarity:'Uncommon',hint:'Assemble a Gearbox at the Workshop'},
-  'Crystal lens':{source:'refine',rarity:'Epic',hint:'Grind a lens at the Research laboratory'},
+  'Crystal lens':{source:'refine',rarity:'Epic',hint:'Research laboratory · 40 Architect XP to build, 40 Engineer XP to grind lenses'},
 };
 
 // Keep the inventory slot, dye palette and recipe together for bench pieces.
@@ -93,7 +100,7 @@ type Pattern = Recipe & {
   colors:number[];
 };
 export const benchPatterns:Pattern[] = [
-  {id:'sunbands',kind:'gear',name:'Sunwheel Guards',profession:'Blacksmith',xp:5,rarity:'Common',supplied:true,
+  {id:'sunbands',kind:'gear',name:'Sunwheel Guards',profession:'Blacksmith',xp:5,rarity:'Common',supplied:true,lessonReward:'S02',
     slot:'shoulders',colors:[0xc37a31,0x713728,0xffdb65],cost:{Copper:1},
     desc:'Hammer sunbursts into copper shoulder caps. The smith supplies the metal.'},
   {id:'tinhelm',kind:'gear',name:'Riveted Helm',profession:'Blacksmith',xp:10,rarity:'Common',
@@ -130,7 +137,7 @@ export const benchPatterns:Pattern[] = [
     slot:'hands',colors:[0x4d3a50,0x292536,0xffaa37],cost:{'Living stone':3,'Amber crystals':2,'Titan fragments':1},
     desc:'Set three amber studs into each carved basalt cuff.'},
 
-  {id:'rowancape',kind:'gear',name:'Rowan Cape',profession:'Tailor',xp:5,rarity:'Common',supplied:true,
+  {id:'rowancape',kind:'gear',name:'Rowan Cape',profession:'Tailor',xp:5,rarity:'Common',supplied:true,lessonReward:'S01',
     slot:'back',colors:[0xc63442,0x431942,0xffce63],cost:{Cloth:1},
     desc:'Edge a scarlet cape with gold braid. The tailor supplies the cloth.'},
   {id:'berryband',kind:'gear',name:'Mulberry Kerchief',profession:'Tailor',xp:10,rarity:'Common',
@@ -176,7 +183,22 @@ export const gearSlots:Record<string,string> = {
   ...Object.fromEntries(benchPatterns.map(r=>[r.id,r.slot])),
 };
 
+function pattern(id:string,profession:'Blacksmith'|'Tailor',level:0|1|2=0,requires=0,lodge?:BeastId):Recipe {
+  const s=stitchById(id)!;
+  const rarity:Rarity=s.tier===1?'Common':s.tier===2?'Uncommon':s.tier===3?'Rare':'Epic';
+  return {id:'stitch-'+id,stitchId:id,name:s.name,kind:'stitch',profession,rarity,cost:s.cost,
+    xp:s.tier<=2?10:20,building:level?(profession==='Tailor'?'tailor':'smith'):undefined,
+    level,requires,lodge,desc:s.goal+' Unlock all four cosmetic pieces for the squad.'};
+}
+
 export const recipes:Recipe[] = [
+  pattern('01','Tailor'),pattern('02','Blacksmith'),
+  pattern('06','Blacksmith',1,15,'thornback'),pattern('07','Tailor',1,40,'frostfang'),
+  pattern('08','Blacksmith',2,80,'stonemaw'),pattern('15','Tailor',1,15),
+  pattern('16','Blacksmith',1,40),pattern('17','Tailor',1,40),
+  pattern('18','Blacksmith',1,40),pattern('19','Tailor',2,80),
+  pattern('26','Blacksmith',2,150),pattern('28','Blacksmith',2,80),
+
   // First batches use hand tools. A mill or foundry improves later yields.
   {id:'planks',kind:'refine',name:'Planks',profession:'Carpenter',xp:10,rarity:'Common',
     cost:{Timber:4},output:{Planks:3},desc:'Saw construction boards for the Warcamp.'},
@@ -193,7 +215,7 @@ export const recipes:Recipe[] = [
   {id:'gearbox',kind:'refine',name:'Gearbox',profession:'Engineer',xp:15,rarity:'Uncommon',building:'workshop',
     cost:{Gears:2,'Mechanical components':1,'Scrap metal':3},output:{Gearbox:2},desc:'Fit salvaged gears into two sealed housings.'},
   {id:'lens',kind:'refine',name:'Crystal lens',profession:'Engineer',xp:20,rarity:'Epic',building:'lab',requires:40,
-    cost:{'Rare crystals':1,Silver:1,'Fish oil':1},output:{'Crystal lens':2},desc:'Grind and silver a pair of precision lenses.'},
+    cost:{'Rare crystals':1,Silver:1,'Fish oil':1},output:{'Crystal lens':2},desc:'Grind and silver two lenses. Build the Research laboratory at 40 Architect XP. The recipe opens at 40 Engineer XP.'},
 
   {id:'axe',kind:'tool',name:'Forester’s axe',profession:'Blacksmith',xp:15,rarity:'Common',
     cost:{Timber:2,Stone:3},desc:'Mill Grove yields +2 common and +1 uncommon materials.'},
@@ -329,7 +351,7 @@ export const recipes:Recipe[] = [
 export function benchRecipes(station:'smith'|'tailor'):Recipe[] {
   const smith=station==='smith';
   const profession=smith?'Blacksmith':'Tailor';
-  const priority=(r:Recipe)=>r.supplied?0:r.kind==='gear'?1:r.kind==='armor'?2:r.kind==='build'?4:3;
+  const priority=(r:Recipe)=>r.supplied?0:r.kind==='gear'||r.kind==='stitch'?1:r.kind==='armor'?2:r.kind==='build'?4:3;
   return recipes.filter(r=>r.profession===profession || r.id===station ||
     (smith && ['goggles','copper','lens'].includes(r.id)))
     .sort((a,b)=>priority(a)-priority(b)||(a.requires??0)-(b.requires??0)||Number(!!a.building)-Number(!!b.building));

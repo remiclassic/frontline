@@ -177,7 +177,7 @@ class SoldierView {
     this.cls = s.cls;
     // Match the species used by the close-up character rig.
     const who = WOODLAND ? CLASS_CHARACTER[s.cls] : undefined;
-    const fox = who ? characterMid(who, TEAMS[s.team].faction) : null;
+    const fox = who ? characterMid(who, TEAMS[s.team].faction, look) : null;
     this.torso = new THREE.Mesh(fox?.torso ?? torsoGeo(s.team, s.cls, skin, look), sharedMat);
     this.legL = new THREE.Mesh(fox?.leg ?? legGeo(s.team, look), sharedMat);
     this.legR = new THREE.Mesh(fox?.leg ?? legGeo(s.team, look), sharedMat);

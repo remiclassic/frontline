@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import { keyName } from '../core/Bindings';
+import { recordStitchRequest } from '../core/StitchFeats';
 import { button, campHeader } from './Guide';
 import { Gym } from './Gym';
 import { site } from './Places';
@@ -235,7 +236,10 @@ export class OffDuty {
       const key=a.strike(Number(arg.slice(4)));
       if(key!==undefined)this.g.audio.piano(key);
       this.hint=a.misses>previous?'Try again!':'';
-      if(!done&&a.complete)this.g.audio.kingdom();
+      if(!done&&a.complete){
+        this.g.audio.kingdom();
+        if(!recordStitchRequest(a.tune.id))this.g.ui.note('Piano request not saved. Check storage and retry.');
+      }
     }else if(arg==='fight'){
       b.begin();
       this.display();

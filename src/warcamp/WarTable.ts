@@ -81,7 +81,7 @@ export function campSection(page: string, tablePage: number) {
   switch (page) {
     case 'command': return tablePage === 1 ? 'play' : 'hub';
     case 'companion': case 'projects': case 'archive': return 'hearth';
-    case 'barracks': case 'armory': return 'tailor';
+    case 'barracks': case 'armory': case 'stitches': case 'rumour': return 'tailor';
     case 'shop': return 'market';
     case 'social': return 'hearth';
     case 'hall': return 'board';

@@ -1,5 +1,6 @@
 import type { Cosmetic, Look } from './Career';
-import type { ClassId } from '../config';
+import { CLASS_IDS, type ClassId } from '../config';
+import { emptyFit, stitchLook, stitchStyle, tryStitch, validStitches, type StitchWardrobe } from './Stitches';
 import { artisanLook } from './ArtisanLook';
 import { dress, type Outfit } from './Regalia';
 import { validWorks, type Works } from './Economy';
@@ -49,6 +50,8 @@ type Survey = {
   attempts:number; wins:number; best:number; broken:number; crafted:boolean;
 };
 export type Hunter = {
+  /** Wardrobe ownership and ingredient payments share this checked write. */
+  stitches?:StitchWardrobe;
   /** Lifetime furniture outputs. A recipe debit and its product share a checked write. */
   furnishings?:Record<string,number>;
   version:1; xp:number; inventory:Record<string,number>; equipped:BeastId|null;
@@ -69,6 +72,7 @@ export function newHunter():Hunter {
 const count = (n:number)=>Number.isSafeInteger(n)&&n>=0;
 export function validHunter(h:Hunter) {
   return h?.version===1 && count(h.xp) && (h.tonic===undefined||typeof h.tonic==='boolean') &&
+    (h.stitches===undefined||validStitches(h.stitches,CLASS_IDS)) &&
     materials.every(name=>count(h.inventory?.[name])) && !Array.isArray(h.inventory) &&
     Object.entries(h.inventory).every(([k,n])=>Object.hasOwn(supplies,k)&&count(n)) &&
     (h.works===undefined||validWorks(h.works)&&!(h.works.armor&&h.equipped)) &&
@@ -180,11 +184,13 @@ export function hunterLook(look:Look,h=loadHunter(),outfit?:Outfit,cls?:ClassId,
   const personal=cls?w?.outfits?.[cls]:undefined, worn=personal??w;
   const armor=preview?.kind==='armor'?preview.id:worn?.armor??null;
   const base=h.equipped&&!armor?{...look,cape:id,shoulders:id,gloves:id,scarf:id}:look;
-  if(personal||preview){
-    const gear=preview?.kind==='gear'?{...worn?.gear,[gearSlots[preview.id]]:preview.id}:worn?.gear??{};
-    return artisanLook(dress(base,outfit),armor,gear,w?.vehicle);
-  }
-  return dress(w?artisanLook(base,w.armor,w.gear,w.vehicle):base,outfit);
+  const gear=preview?.kind==='gear'?{...worn?.gear,[gearSlots[preview.id]]:preview.id}:worn?.gear??{};
+  const resolved=personal||preview ? artisanLook(dress(base,outfit),armor,gear,w?.vehicle)
+    : dress(w?artisanLook(base,w.armor,w.gear,w.vehicle):base,outfit);
+  const design=stitchStyle(previewId);
+  const fit=cls?h.stitches?.fits[cls]:undefined;
+  if(design)return stitchLook(resolved,tryStitch(design,fit??emptyFit()),h.stitches?.owned??[]);
+  return fit&&!preview?stitchLook(resolved,fit,h.stitches!.owned):resolved;
 }
 export function hunterCosmetic(slot:keyof Look,id:string):Cosmetic|undefined {
   if(typeof id!=='string'||!id.startsWith('hunt-'))return;

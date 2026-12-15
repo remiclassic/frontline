@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gearSlots, materials, professions, recipes, type Source } from '../src/core/Recipes';
-import { BEAST_IDS, concludeHunt, newHunter, validHunter } from '../src/core/Hunts';
+import { BEAST_IDS, concludeHunt, forge, newHunter, validHunter } from '../src/core/Hunts';
 import { claim, collect, craft, dispatch, gathers, routes, workshopHarvest, type Route } from '../src/core/Economy';
 import { armorDyes, coachPaint } from '../src/core/ArtisanLook';
 
@@ -56,10 +56,12 @@ describe('Warcamp catalog',()=>{
 
   it('reaches every recipe and both building levels without granting XP or refined goods',()=>{
     let h=newHunter();
+    // The three advanced hunting patterns preserve the first Lodge fitting.
+    for(const id of BEAST_IDS)h=forge(workshopHarvest(concludeHunt(h,id,true,120,[1,1,1])).next,id)!;
     const pending=new Set(recipes.map(r=>r.id));
     // Replace only the renewable inputs each round. Repeat cooking and
     // refining so all unlocks still depend on earning their profession XP.
-    for(let round=0;round<30&&pending.size;round++){
+    for(let round=0;round<45&&pending.size;round++){
       for(const name of raw)h.inventory[name]=50;
       for(const r of recipes){
         if(!pending.has(r.id)&&r.kind!=='refine'&&r.kind!=='meal')continue;

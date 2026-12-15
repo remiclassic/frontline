@@ -2,7 +2,7 @@ import type { Game } from '../Game';
 import type { LockerPage } from '../ui/Locker';
 import type { FieldId } from '../core/FrontierLedger';
 import { readProfile } from '../loot/Store';
-import { CLASS_IDS, type Weather } from '../config';
+import { CLASS_IDS, type ClassId, type Weather } from '../config';
 import { fieldBattle, suggestedSettings } from '../core/Battlefields';
 import { skyfallFields } from '../core/Rotation';
 import { Alpine } from './Alpine';
@@ -18,7 +18,9 @@ import { isSocialEmote, type SocialEmote } from './Emotes';
 import { currentEmotes, emoteButton, emoteWheel, flipEmotes } from './EmoteWheel';
 import { Conversations,type Person } from './Conversations';
 import { COMPANY,Hearth,projects,supperBond,unlocked,works,type Project } from '../core/Hearth';
-import { BEAST_IDS, hunterLook, loadHunter } from '../core/Hunts';
+import { BEAST_IDS, hunterLook, loadHunter, saveHunter } from '../core/Hunts';
+import { stitchById, stitchesOf } from '../core/Stitches';
+import { rumours, syncStitches, visitRumour } from '../core/StitchWardrobe';
 import { loyalty } from '../core/Loyalty';
 import { classPortrait, fillPortraits } from '../ui/Portraits';
 import { archive,household,profile,projectsPage } from './Household';
@@ -92,6 +94,8 @@ export class Warcamp {
   private ledgerPreview=false;
   private member=0;
   private feedback='';
+  private threadClass?:ClassId;
+  private rumour='';
   npcMs=0;
   private elapsed=0;
   private sprint=false;
@@ -106,7 +110,7 @@ export class Warcamp {
   private tableFrame?:HTMLElement;
   private tableEdge=0;
   private arriving=true;
-  private history:{page:string,tablePage:number,scroll:number,focus?:string}[]=[];
+  private history:{page:string,tablePage:number,scroll:number,focus?:string,armour?:{id:string;cls:ClassId}}[]=[];
   private wasModal=false;
   private modalSource='';
   private mx=0;
@@ -117,6 +121,7 @@ export class Warcamp {
   private toastTime=0;
   constructor(private g:Game) {
     g.choice.team=0;
+    const collection=syncStitches();
     try {
       const cls=JSON.parse(localStorage.getItem(roleKey)??'null');
       g.choice.cls=CLASS_IDS.includes(cls)?cls:'leader';
@@ -153,7 +158,8 @@ export class Warcamp {
     this.tracking=this.conversations.target;
     this.setupControls();
     this.tick(0);
-    if(this.hearth.data.wins>this.hearth.data.feasts)this.message('Victory supper waiting · My company');
+    if(collection.granted.length)this.message('Armour unlocked · '+stitchById(collection.granted[0])!.name+(collection.granted.length>1?' +'+(collection.granted.length-1):''));
+    else if(this.hearth.data.wins>this.hearth.data.feasts)this.message('Victory supper waiting · My company');
     else if(this.hearth.warning)this.message(this.hearth.warning);
   }
 
@@ -343,6 +349,10 @@ export class Warcamp {
     const previous=this.history.pop();
     if(!previous)return this.close();
     this.tablePage=previous.tablePage;
+    if(previous.armour){
+      this.threadClass=previous.armour.cls;
+      this.fitting.stitches.request(previous.armour.id);
+    }
     this.open(previous.page,true);
     const panel=$('panel');
     panel.scrollTop=previous.scroll;
@@ -375,7 +385,7 @@ export class Warcamp {
     this.open(page,table||this.page!=='command');
     $('rail').querySelector<HTMLButtonElement>('[aria-current]')?.focus({preventScroll:true});
   }
-  private message(value:string) {
+  message(value:string) {
     this.toastTime=3.2;
     text($('status'),value);
   }
@@ -389,6 +399,29 @@ export class Warcamp {
   visitLodge(){
     this.modalSource='';
     this.go('lodge');
+  }
+  visitStitches(id?:string,cls?:ClassId) {
+    this.modalSource='';
+    if(this.page==='rumour'&&id&&this.history.at(-1)?.armour?.id===id){
+      this.previousPage();
+      return;
+    }
+    this.threadClass=cls&&CLASS_IDS.includes(cls)?cls:
+      ['barracks','shop','tailor','stitches'].includes(this.page)?this.fitting.previewClass:this.g.choice.cls;
+    if(this.page==='stitches')this.fitting.close();
+    this.fitting.stitches.request(id);
+    this.open('stitches');
+  }
+  private rumourPanel() {
+    const id=this.rumour,r=rumours[id],s=stitchById(id)!;
+    const {w,progress}=syncStitches();
+    const complete=w.owned.includes(id),known=w.clues.includes(id),ready=w.evidence.includes(id);
+    return `<h3>${s.name}</h3><p class="wc-speech">${complete?r.finish:r.start}</p>`+
+      (complete?`<p>Added to your Armour collection.</p>`:
+        !known?button('threadclue','Accept rumour','Keep this clue in your collection','campaign',true):
+        `<p>${s.goal}</p>`+(ready?button('threadclue','Collect '+s.name,'Complete rumour','custom',true):
+          `<p>${progress[id]?.detail??'Follow the clue and return here.'}</p>`))+
+      button('stitches:'+id,'Armour collection','Preview '+s.name);
   }
   visitInn(){
     this.arriving=false;
@@ -541,6 +574,24 @@ export class Warcamp {
         break;
       case 'water':w.drink(false);this.message('Water · The ground has agreed to a truce.');break;
       case 'nav':this.navigate(arg);break;
+      case 'stitches':this.visitStitches(arg,kit as ClassId);break;
+      case 'rumour':{
+        if(!Object.hasOwn(rumours,arg))break;
+        const r=rumours[arg],p=site(r.page==='smith'?'armory':r.page);
+        this.rumour=arg;
+        w.teleport(p.x,p.z,p.yaw);
+        this.open('rumour');
+        break;
+      }
+      case 'threadclue':{
+        if(this.page!=='rumour')break;
+        const {h}=syncStitches();
+        const next=visitRumour(h,this.rumour,rumours[this.rumour].page);
+        if(!next||!saveHunter(next,h))this.feedback='Could not save the rumour. Please retry.';
+        else g.audio.kingdom();
+        this.open('rumour',true);
+        break;
+      }
       case 'bench':this.visitBench(arg,kit);break;
       case 'artisan':
         if(this.page==='bench'&&this.crafting.act(arg,kit,$('panel')))this.open('bench',true);
@@ -689,6 +740,11 @@ export class Warcamp {
         next?.focus({preventScroll:true});
         panel.scrollTop=top;
         if(this.page==='shop'&&arg==='shop-buy')panel.querySelector('.shop-checkout')?.scrollIntoView({block:'nearest'});
+        if(this.page==='stitches'){
+          const target=panel.querySelector<HTMLElement>('.st-confirm,.st-alert');
+          target?.scrollIntoView({block:'nearest'});
+          if(!next)panel.querySelector<HTMLElement>('.st-card[aria-pressed=true]')?.focus({preventScroll:true});
+        }
         if(this.page==='celebrations'&&(arg.startsWith('move-')||arg==='unlock'||arg==='wear'))
           panel.querySelector('.wc-move-action')?.scrollIntoView({block:'nearest'});
         // A short screen can show the swatches while hiding Equip and Revert.
@@ -725,6 +781,7 @@ export class Warcamp {
     if(!this.page)this.needsCapture=g.input.locked||g.input.windowed;
     if(!replace && this.page && this.page!==id)this.history.push({
       page:this.page, tablePage:this.tablePage, scroll:$('panel').scrollTop,
+      armour:this.page==='stitches'?{id:this.fitting.stitches.selectedId,cls:this.fitting.previewClass}:undefined,
       focus:document.activeElement instanceof HTMLElement?document.activeElement.dataset.camp:undefined,
     });
     if(id==='command'&&!replace)this.tablePage=0;
@@ -820,6 +877,8 @@ export class Warcamp {
         break;
       case 'lodge':body=lodgePanel(loadHunter(),nearest(w.x,w.z)?.id==='lodge');break;
       case 'shop':title='Armour Shop';body=this.fitting.panel(id);break;
+      case 'stitches':title='Armour collection';body=this.fitting.panel(id,undefined,this.threadClass);break;
+      case 'rumour':title=rumours[this.rumour].name;body=this.rumourPanel();break;
       case 'celebrations':title='Celebrations';body=this.fitting.panel(id,undefined,fittingClass);break;
       case 'tailor':title='Customize';body=this.fitting.panel(id);break;
       case 'armory':body=this.fitting.panel(id);break;
@@ -901,11 +960,18 @@ export class Warcamp {
     if(id==='shop')body+=b('locker:vendor','Quartermaster','Faction offers','custom');
     if(id==='barracks'||id==='tailor'||id==='fire')
       body=b('celebrations','Celebrations','Preview & equip signature VIP moves')+body;
+    if(['tailor','market','lodge','barracks','shop','board'].includes(id)){
+      const pinned=stitchById(stitchesOf(loadHunter()).pin??'');
+      const link=b('stitches','Armour collection',pinned?'Pinned · '+pinned.name:'40 sets · 12 single pieces · Mix & match');
+      body=id==='shop'?body+link:link+body;
+    }
+    const clue=({lodge:'S09',armory:'S10',fire:'S11',board:'S12'} as Record<string,string>)[id];
+    if(clue)body+=b('rumour:'+clue,rumours[clue].name+' · Rumour',stitchById(clue)!.name);
     if(id!=='command'&&id!=='march'&&id!=='emotes'&&id!=='buildview'){
       const stationHeader=id==='market'||id==='board'||id==='tailor'||id==='barracks';
       if(p&&!stationHeader)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;
       if(this.hearth.warning||this.feedback)body='<p class="wc-fitinfo" role="status">'+(this.hearth.warning||this.feedback)+'</p>'+body;
-      const kicker=id==='bench'?this.crafting.kicker:id==='shop'?'Royal Outfitters':stationHeader?p.host+(id==='board'?'':' · '+p.name):
+      const kicker=id==='bench'?this.crafting.kicker:id==='shop'?'Royal Outfitters':id==='stitches'?'The Forty Stitches':id==='rumour'?'Armour rumour':stationHeader?p.host+(id==='board'?'':' · '+p.name):
         p?'Golden Crown · '+(id==='fire'?'Gathering place':'Station'):'The Warcamp';
       body=campHeader(id,title,kicker,!!this.history.length||id==='bench'&&this.crafting.nested)+body;
     }
@@ -1089,7 +1155,8 @@ export class Warcamp {
     if(this.wasModal&&!modal){
       this.hearth.reload();this.refresh();
       this.frameTable();
-      if(['board','market','hearth','companion','archive','projects','lodge','tailor','armory','barracks','motor','mechs','bench'].includes(this.page)){
+      if(this.page==='stitches')this.fitting.stitches.reload();
+      if(['board','market','hearth','companion','archive','projects','lodge','tailor','armory','barracks','motor','mechs','bench','stitches','rumour'].includes(this.page)){
         const top=$('panel').scrollTop;
         this.open(this.page,true);
         $('panel').scrollTop=top;

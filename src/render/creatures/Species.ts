@@ -10,6 +10,8 @@ import { GeoAcc } from '../../world/Geo';
 import { loft, ring, plate, tri, transformSince, LOD, type V3 } from './Sculpt';
 import { cloth } from './Culture';
 import { capeDrop } from './Tailoring';
+import { trainLength } from './stitches/Cloak';
+import { stitchStyle } from '../../core/Stitches';
 import type { FactionId } from '../../sim/Factions';
 import type { ClassId } from '../../config';
 import {
@@ -64,14 +66,31 @@ function buildTail(def: CharacterDef, seg: number) {
   });
 }
 
+// Caps lift the roots more than open bands. Keep the ears in the same
+// sockets when the distance model replaces the articulated character.
+function earPosition(id:CharacterId,rest:V3,cut?:string):V3{
+  const p:V3=[...rest];
+  if(!cut||id==='owl'||id==='rabbit')return p;
+  if(id==='fox'||id==='squirrel'||id==='stag'){
+    const high=cut==='plume'||cut==='cap'||cut==='hood'||cut==='halo';
+    p[0]+=.023;
+    p[1]+=high?.058:cut==='band'||cut==='crown'?.006:.024;
+  }else{
+    p[0]=.151;
+    p[1]=id==='otter'?.254:.273;
+  }
+  return p;
+}
+
 /** low-detail head for the mid-range model: every other section, six sides, ears as two triangles */
 function lowHead(def: CharacterDef) {
-  return (a: GeoAcc) => {
+  return (a: GeoAcc, cut?:string) => {
     const from = a.pos.length / 3;
     sculptHead(a,def.id,FOX,both,true);
     const E = def.ears;
     if (E) for (const sx of [1, -1]) {
-      const m = mat4(E.pos[0] * sx, E.pos[1], E.pos[2], E.rest[0], E.rest[1] * sx, E.rest[2] * sx), sc = E.scale ?? [1, 1, 1];
+      const [x,y,z]=earPosition(def.id,E.pos,cut);
+      const m = mat4(x*sx,y,z, E.rest[0], E.rest[1] * sx, E.rest[2] * sx), sc = E.scale ?? [1, 1, 1];
       const p = (x: number, y: number): V3 => { const v = new THREE.Vector3(x * sx * sc[0], y * sc[1], 0).applyMatrix4(m); return [v.x, v.y, v.z]; };
       tri(a, p(-E.w, 0), p(E.w, 0), p(0, E.h * 1.2), FOX.fur);
       tri(a, p(-E.w, 0), p(0, E.h * 1.2), p(E.w, 0), E.inner);
@@ -219,7 +238,7 @@ function headwear(head: THREE.BufferGeometry, style?: string) {
     a.nor = Array.from(head.attributes.normal.array);
     a.col = Array.from(head.attributes.color.array);
     const y = BODY.id === 'owl' ? 0.313 : BODY.id === 'otter' ? 0.248 : 0.26;
-    if (artisanHelm(a,y,style)) return;
+    if (artisanHelm(a,y,style,BODY.id)) return;
     const beret = style === 'beret', wide = style === 'boonie';
     const rim = wide ? 0.192 : 0.136;
     loft(a, [ring('y',[0,y,0],rim,rim,10), ring('y',[0,y+0.012,0],0.129,0.126,10),
@@ -247,21 +266,22 @@ export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId =
         torso:f(withPack(look?.pack??'standard',()=>foxTorso(faction,look))),
         upperArm:coat(f(foxUpperArm())),foreArm:f(foxForeArm(look?.gloves)),thigh:f(foxThigh(look?.leggings)),
         shin:foxShin(look?.boots),boot:foxBoot(look?.boots),gun:leaderCarbine(),
-        cape:foxCapes(look?.cape).map(f), capeDrop:capeDrop(id,def?.look.capeLen??1),
+        cape:foxCapes(look?.cape).map(f), capeDrop:capeDrop(id,trainLength(def?.look.capeLen??1,look?.cape)),
       };
       const cloak = !!def?.look.cloak;
+      const earPos=earPosition(id,def?def.ears?.pos??[0,0,0]:EAR_POS,stitchStyle(look?.helmet)?.style[0]);
       // Heavier loads leave the broad drape over the outside shoulder.
       const sideMount: V3 = [id === 'stag' || id === 'beaver' || id === 'badger' ? .233 : .176, .529, .098];
       const mount = cloak ? { capePos: CLOAK_POS, capeJoint: CLOAK_JOINT, capeRoll: 0 }
         : id === 'fox' ? { capePos: CAPE_POS, capeJoint: LEADER_JOINT, capeRoll: -.06 }
         : { capePos: sideMount, capeJoint: CAPE_JOINT, capeRoll: .06 };
-      if (!def) return { ...body, ...mount, head: headwear(foxHead(), look?.helmet), ears: [foxEar(1), foxEar(-1)].map(coat), lids: coat(foxLids()), tail: [foxTail(0), foxTail(1), foxTail(2)].map(coat), earPos: EAR_POS, earRest: [0, 0, 0] as V3, earScale: [1.18, 1.01, 1.15] as V3, eyeY: EYE_Y, eyeHeight: eyePivot('fox').h * 1.3, tailLen: TAIL_LEN, tailBias: [0, 0, 0] as V3, headY: 0.521, width: 1.035, headScale: 1.31 };
+      if (!def) return { ...body, ...mount, head: headwear(foxHead(), look?.helmet), ears: [foxEar(1), foxEar(-1)].map(coat), lids: coat(foxLids()), tail: [foxTail(0), foxTail(1), foxTail(2)].map(coat), earPos, earRest: [0, 0, 0] as V3, earScale: [1.18, 1.01, 1.15] as V3, eyeY: EYE_Y, eyeHeight: eyePivot('fox').h * 1.3, tailLen: TAIL_LEN, tailBias: [0, 0, 0] as V3, headY: 0.521, width: 1.035, headScale: 1.31 };
       return {
         ...body, ...mount,
         head: headwear(buildHead(def), look?.helmet), lids: coat(buildLids(def)),
         ears: def.ears ? [coat(buildEar(def, 1)), coat(buildEar(def, -1))] : [],
         tail: Array.from({length:lengths.length+1},(_,i)=>coat(buildTail(def,i))),
-        earPos: def.ears?.pos ?? ([0, 0, 0] as V3), earRest: def.ears?.rest ?? ([0, 0, 0] as V3), earScale: def.ears?.scale ?? ([1, 1, 1] as V3),
+        earPos, earRest: def.ears?.rest ?? ([0, 0, 0] as V3), earScale: def.ears?.scale ?? ([1, 1, 1] as V3),
         eyeY: def.eye.y, eyeHeight: def.eye.h * 1.3, tailLen: lengths, tailBias: 'sweep' in def.tail ? def.tail.bias : ([0, 0, 0] as V3), headY: def.headY, width: def.width, headScale: def.headScale,
       };
     });
@@ -270,7 +290,7 @@ export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId =
 export type CharacterKit = ReturnType<typeof characterKit>;
 
 /** The mid-range swing-limb model for a character (see foxMid). */
-export function characterMid(id: CharacterId, faction: FactionId = 'nwc') {
+export function characterMid(id: CharacterId, faction: FactionId = 'nwc', look?:ArtisanOutfit|null) {
   const def = id === 'fox' ? null : CHARACTERS[id];
-  return withCharacter(id, def?.look ?? null, () => foxMid(faction,def?.headY));
+  return withCharacter(id, def?.look ?? null, () => foxMid(faction,def?.headY,look,def?.headScale));
 }

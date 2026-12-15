@@ -3,7 +3,8 @@ import { CLASS_CHARACTER, type CharacterId } from '../sim/CreatureMovement';
 import { signature, signaturesFor, type SignatureId } from './Celebrations';
 import { hunterCosmetic } from './Hunts';
 import { artisanCosmetic } from './ArtisanLook';
-import { balance, earnings, emptyWardrobe, fullSet, parts, REGALIA, restoreWardrobe, sets, type Outfit, type RegaliaId, type Wardrobe } from './Regalia';
+import { stitchById } from './Stitches';
+import { balance, earnings, emptyWardrobe, fullSet, parts, REGALIA, restoreWardrobe, sets, validWardrobe, type Outfit, type RegaliaId, type Wardrobe } from './Regalia';
 
 export interface MatchRecord { date: number; mode: GameMode; result: 'win' | 'loss' | 'draw'; score: number; kills: number; deaths: number; xp: number; minutes: number; cls: ClassId; medals: string[]; map?: string; revives?: number; captures?: number; events?: number; built?: number; supplies?: number; }
 export interface Look {
@@ -26,6 +27,8 @@ export interface CareerData {
   look: Look;
   regalia: Wardrobe;
   celebrations: CelebrationCollection;
+  /** Purchases only. Free awards and crafted looks live in the hunter collection. */
+  stitchPurchases?: string[];
   daily: DailyState;
 }
 export interface MatchSummary { mode: GameMode; result: 'win' | 'loss' | 'draw'; cls: ClassId; score: number; kills: number; deaths: number; revives: number; captures: number; logistics: number; built: number; leadership: number; topOfTeam: boolean; seconds: number; map?: string; events?: number; faction?:string; campaign?:boolean; }
@@ -281,6 +284,36 @@ export function validCelebrations(data: CareerData) {
     Object.keys(clean.equipped).length === Object.keys(raw.equipped).length;
 }
 
+function stitchPrice(id:string) {
+  const pattern=typeof id==='string'&&stitchById(id);
+  return pattern&&pattern.route==='Laurels'?pattern.cost.Laurels:0;
+}
+function remainingAfterCelebrations(data:CareerData) {
+  return balance(data.totals??{},data.regalia??emptyWardrobe()) -
+    (data.celebrations?.owned??[]).reduce((sum,id)=>sum+signature(id)!.cost,0);
+}
+/** Honour both older purchase lists before repairing a damaged local collection. */
+function restoreStitchPurchases(data:CareerData) {
+  const owned:string[]=[];
+  let left=remainingAfterCelebrations(data);
+  if(Array.isArray(data.stitchPurchases))for(const id of data.stitchPurchases){
+    const price=stitchPrice(id);
+    if(!price||price>left||owned.includes(id))continue;
+    owned.push(id);
+    left-=price;
+  }
+  return owned;
+}
+/** Backups must be affordable as a whole, including the existing wardrobe and poses. */
+export function validStitchPurchases(data:CareerData) {
+  if(!data||typeof data!=='object'||Array.isArray(data))return false;
+  const raw=data.stitchPurchases;
+  return raw===undefined||Array.isArray(raw)&&
+    (data.regalia===undefined||validWardrobe(data.regalia,data.totals??{}))&&
+    (data.celebrations===undefined||validCelebrations(data))&&
+    restoreStitchPurchases(data).length===raw.length;
+}
+
 /** Persistent single-player career: experience, ranks, medals and recent matches. Stored locally. */
 export class Career {
   data: CareerData;
@@ -304,6 +337,7 @@ export class Career {
       &&Array.isArray(h.medals)&&h.medals.every(k=>typeof k==='string')).slice(0,30):[];
     d.regalia=restoreWardrobe(d.regalia,d.totals);
     d.celebrations=restoreCelebrations(d);
+    if(d.stitchPurchases!==undefined)d.stitchPurchases=restoreStitchPurchases(d);
     this.data = d;
     // anything saved by an older version, or no longer unlocked, falls back to the default
     for (const k of Object.keys(DEFAULT_LOOK) as (keyof Look)[]) if (!this.unlocked(k, d.look[k])) d.look[k] = DEFAULT_LOOK[k];
@@ -321,14 +355,20 @@ export class Career {
     } catch { return false; }
   }
   get laurels() {
-    return balance(this.data.totals,this.data.regalia) - this.data.celebrations.owned.reduce((sum,id) => sum + signature(id)!.cost, 0);
+    return remainingAfterCelebrations(this.data) -
+      (this.data.stitchPurchases??[]).reduce((sum,id)=>sum+stitchPrice(id),0);
   }
 
-  private saveWardrobe(change: {regalia: Wardrobe} | {celebrations: CelebrationCollection}) {
+  private saveWardrobe(change: {regalia: Wardrobe} | {celebrations: CelebrationCollection} | {stitchPurchases:string[]}) {
     // Commit the unlock and its cost in one storage write before changing the model.
     if(!this.save({...this.data,...change}))return false;
     Object.assign(this.data,change);
     return true;
+  }
+  buyStitch(id:string) {
+    const owned=this.data.stitchPurchases??[], price=stitchPrice(id);
+    if(!price||owned.includes(id)||this.laurels<price)return false;
+    return this.saveWardrobe({stitchPurchases:[...owned,id]});
   }
   buySet(id:RegaliaId) {
     const {owned}=this.data.regalia;
@@ -346,7 +386,12 @@ export class Career {
     }
     return this.saveWardrobe({regalia:{owned,equipped}});
   }
-  reset() { this.data = fresh(); this.save(); }
+  reset() {
+    const data=fresh();
+    if(!this.save(data))return false;
+    this.data=data;
+    return true;
+  }
 
   unlocked(slot: keyof Look, id: string) {
     return cosmeticUnlocked(this.data,slot,id);

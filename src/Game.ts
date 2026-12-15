@@ -35,6 +35,9 @@ import { clamp, damp, distToSegment } from './core/math';
 import { factionPair } from './sim/Factions';
 import { MODE_IDS, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, DEFAULT_BATTLE, setFactions, factionKey, type BattleConfig, type ClassId, type WeaponDef, visibility, CLASSES, CLASS_IDS } from './config';
 import { Career, type MatchSummary } from './core/Career';
+import { STITCH_FEAT_EVENT } from './core/StitchFeats';
+import { syncStitches } from './core/StitchWardrobe';
+import { stitchById } from './core/Stitches';
 import { adjustDetail } from './render/SceneryBatch';
 import { Wildlife } from './render/Wildlife';
 import { bakeField, findLamps } from './render/LightField';
@@ -294,6 +297,16 @@ export class Game {
     this.ui.setLoading(0.95, 'Compiling shaders');
     if (this.useCamp) this.camp = new Warcamp(this);
     else this.setMenuCamera(0);
+    // Wait until the reporting mode has finished its own save. Battles
+    // settle on the results screen, after the hunter and career are final.
+    if(this.useCamp)window.addEventListener(STITCH_FEAT_EVENT,()=>queueMicrotask(()=>{
+      if(this.testing||!(this.camp||this.training||this.storyField))return;
+      const {granted}=syncStitches();
+      if(!granted.length)return;
+      const message='Armour unlocked · '+stitchById(granted[0])!.name+(granted.length>1?' +'+(granted.length-1):'');
+      if(this.camp)this.camp.message(message);
+      else this.ui.note(message);
+    }));
     // pre-compiling is an optimisation only: never let it hold the game on the loading screen (it can stall under WebGL 2)
     // It also relies on animation-frame callbacks to finish, and a tab opened in the background gets none: shaders
     // started that way would stay half-built until the tab is shown. In that case skip it and compile on first draw.
@@ -313,6 +326,7 @@ export class Game {
     const field=qs.get('field') || (skyfall?'ravenspike':null);
     if(import.meta.env.DEV&&qs.has('lootLab'))void import('./dev/LootLab').then(mod=>mod.installLootLab());
     if(qs.has('locker')) this.locker.open();
+    else if(this.camp&&qs.has('armour'))this.camp.visitStitches(qs.get('armour')||undefined);
     else if(qs.has('frostfall')) this.ui.openModal('frostfall');
     else if(qs.has('story')) this.ui.openModal('story');
     else if(qs.has('zombies')) this.ui.openModal('zombies');
@@ -2165,6 +2179,7 @@ export class Game {
       else if(m.frontier&&this.frontierSession)this.ui.frontiers.results(this,m,this.frontierSession.saved,this.frontierSession.campaign);
       else if(m.hunt&&this.huntSession?.report)this.ui.hunts.results(this,this.huntSession.report);
       else this.battleReport(m);
+      if(this.useCamp&&!this.testing)this.ui.armourReport();
     }
     this.honors.battle(m);
   }

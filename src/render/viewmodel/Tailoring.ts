@@ -4,6 +4,8 @@ import { fin, loft, mix, ring, shade, tri, type V3, transformSince } from '../cr
 import type { CharacterId } from '../creatures/Fox';
 import { wristSeal } from '../creatures/Seal';
 import type { UndeadSkin } from '../../core/HollowNight';
+import type { Stitch } from '../../core/Stitches';
+import { inlay } from '../creatures/stitches/Inlay';
 import { grave, graveBracer } from './GraveBracer';
 
 export type Side = 1|-1;
@@ -31,11 +33,12 @@ export function stud(a:GeoAcc,x:number,y:number,z:number,r:number,c:number){
 
 // Cloth profiles run along +Z from the wrist. The displaced cross-sections
 // fold across the grain, with a bound seam sewn along the actual surface.
-export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:number,undead?:UndeadSkin,fire?:GeoAcc){
+export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:number,undead?:UndeadSkin,fire?:GeoAcc,stitch?:Stitch){
   const a=new GeoAcc(), w=wardrobe[id];
   const {width,metal,cloth,fur,lining,piping}=undead==='graveking'?
     {...w,cloth:grave.iron,piping:grave.crimson}:undead?
-    {...w,metal:0x6b8a8d,cloth:0x214354,fur:0x79938f,lining:0xd8dbbf,piping:0x73e5d5}:w;
+    {...w,metal:0x6b8a8d,cloth:0x214354,fur:0x79938f,lining:0xd8dbbf,piping:0x73e5d5}:
+    stitch?{...w,cloth:stitch.colors[0],metal:stitch.colors[2],piping:stitch.colors[2]}:w;
   const heavy=width>1.08, hide=leather??(dye?mix(w.hide,dye[1],.45):w.hide);
   const hem=67+w.cuff;
   const profile=upper ? [[-39,58,4],[-10,70,2],[38,78,7],[136,89,3],[219,85,3],[263,96,8],[346,101,1],[391,87,2]]
@@ -84,6 +87,32 @@ export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:
   band(65,hem,54,metal,4);
   band(64,72,56,undead?piping:shade(metal,1.17));band(hem-6,hem+2,56,undead?piping:shade(metal,1.12));
   const mid=(67+hem)/2;
+  if(stitch&&!undead){
+    const [,night,trim,gem]=stitch.colors;
+    band(72,hem-4,55,night,1);
+    const count=stitch.id==='34'?7:stitch.style[2]==='braid'?3:2;
+    for(let j=0;j<count;j++){
+      const z=hem+12+j*(count===7?6:11);
+      band(z,z+(count===7?3:5),55+j*2,trim,.9);
+    }
+    // These are raised in the same vertex-colour mesh as the leather.
+    // An inward-facing second seal stays visible when the wrist turns.
+    for(const t of [0,s*1.35]){
+      const from=a.vertexCount;
+      const r=Math.min(25,w.cuff*.476);
+      const edge=(y:number,k:number)=>ring('y',[0,y,mid],r*k,r*k,14);
+      loft(a,[edge(48,.94),edge(56,1),edge(58,.842)],trim);
+      loft(a,[edge(58,.851),edge(59,.838)],night,{capEnd:true});
+      inlay(a,stitch,(u,v,h)=>[u*r*.85,59+r*h,mid+v*r*.85],true);
+      if(stitch.id==='S03'){
+        // A pair of silver hands turns the concentric rings into a watch.
+        a.box(0,62,mid-r*.26,1.5,1,r*.57,gem);
+        a.box(r*.17,62,mid+r*.125,r*.462,1,1.7,gem,0,-.59);
+      }
+      transformSince(a,from,new T.Matrix4().makeRotationZ(t));
+    }
+    return fitCuff(a,id,s);
+  }
   if(id==='rabbit'||id==='beaver'||id==='otter')band(75,hem-8,55,id==='rabbit'?piping:hide);
   for(const k of [-1,0,1]){
     const from=a.vertexCount;

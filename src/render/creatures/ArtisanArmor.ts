@@ -1,5 +1,10 @@
 import { armorDyes, artisanCosmetic, craftTheme, type ArmorTheme } from '../../core/ArtisanLook';
 import { regaliaId } from '../../core/Regalia';
+import { stitchStyle } from '../../core/Stitches';
+import { helm as stitchHelm } from './stitches/Helm';
+import { shoulders as stitchShoulders } from './stitches/Shoulders';
+import { chest as stitchChest } from './stitches/Plate';
+import type { CharacterId } from './Fox';
 import * as dawn from './regalia/Dawn';
 import * as eclipse from './regalia/Eclipse';
 import * as wildwood from './regalia/Wildwood';
@@ -52,7 +57,9 @@ function crest(a:GeoAcc,theme:ArmorTheme,s:number,x:number,y:number,z:number,k:n
   }
 }
 
-export function artisanHelm(a:GeoAcc,y:number,style:string) {
+export function artisanHelm(a:GeoAcc,y:number,style:string,character:CharacterId='fox') {
+  const stitch=stitchStyle(style);
+  if(stitch?.style[0]){stitchHelm(a,stitch,character,y);return true;}
   const id=regaliaId(style);
   if(id){royal[id].helm(a,y);return true;}
   const palette=artisanCosmetic('helmet',style)?.colors;
@@ -123,6 +130,8 @@ export function artisanHelm(a:GeoAcc,y:number,style:string) {
 }
 
 export function artisanShoulder(a:GeoAcc,style:string|undefined,side:number,width:number) {
+  const stitch=stitchStyle(style);
+  if(stitch?.style[1])return stitchShoulders(a,stitch,side,width);
   const id=regaliaId(style);
   if(id)return royal[id].shoulder(a,side,width);
   const colors=artisanCosmetic('shoulders',style??'')?.colors;
@@ -161,10 +170,12 @@ export function artisanShoulder(a:GeoAcc,style:string|undefined,side:number,widt
 }
 
 export function benchCoat(style?:string) {
-  return style==='made-bloomcoat'||style==='made-mosscoat'||style==='made-copperplate'||style==='made-frostmail';
+  return !!stitchStyle(style)?.style[2]||style==='made-bloomcoat'||style==='made-mosscoat'||style==='made-copperplate'||style==='made-frostmail';
 }
 
 export function artisanChest(a:GeoAcc,style:string|undefined,span:number,depth:number) {
+  const stitch=stitchStyle(style);
+  if(stitch?.style[2])return stitchChest(a,stitch,span,depth);
   const id=regaliaId(style);
   if(id)return royal[id].chest(a,span,depth);
   if(!style?.startsWith('made-'))return;

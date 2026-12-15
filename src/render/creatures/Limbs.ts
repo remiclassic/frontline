@@ -2,6 +2,8 @@ import type { GeoAcc } from '../../world/Geo';
 import { FIGURE } from './Figure';
 import type { CharacterId, KIT } from './Fox';
 import { fine, loft, ring, tri, quad, shade, type V3 } from './Sculpt';
+import { stitchStyle } from '../../core/Stitches';
+import { seal, vane } from './stitches/Inlay';
 
 /**
  * Pattern pieces. The first three values of each section are widths at
@@ -69,16 +71,35 @@ export function sleeve(a: GeoAcc,id: CharacterId,k:Kit) {
 /** A bracer tapering into a turned cuff and a curved fist, with the knuckle
  * line set on the hand target of the two-bone solver. */
 export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string) {
+  const stitch=stitchStyle(style);
   const p=dye?{...CUT[id],palm:dye[0],leather:dye[1]}:CUT[id], [flare,wrist,width]=p.glove, len=FIGURE[id].fore;
   const heavy=id==='beaver'||id==='badger', wrap=id==='rabbit', light=id==='squirrel';
   const bracer=dye?.[1]??(wrap?0xf2d6ac:id==='badger'?0x8b5632:id==='beaver'?iron:id==='owl'?0x7b5635:p.leather);
-  const band=style==='graveking'?0x9e2035:style==='dawnwoken'?0x72918f:wrap?0xaa4234:light?k.crimson:id==='beaver'?0xcf873a:id==='owl'?0xd1a361:0x94552a;
+  const band=stitch?stitch.colors[2]:style==='graveking'?0x9e2035:style==='dawnwoken'?0x72918f:wrap?0xaa4234:light?k.crimson:id==='beaver'?0xcf873a:id==='owl'?0xd1a361:0x94552a;
   const at=(d:number,w:number,tilt=0)=>ring('y',[0,-len*d,0],w,w*.945,8,{lift:(_,t)=>tilt*Math.cos(t)});
   const form=[at(-.012,flare*.77),at(.192,flare,-.014),at(.773,wrist)];
   if(fine()) form.splice(2,0,at(.384,flare*(heavy?.96:.86),.008));
   loft(a,form,(_,n)=>n.y>.4?shade(bracer,1.12):n.z>.4?shade(bracer,.75):bracer,{capStart:[0,flare*.45,0]});
   loft(a,[at(.62,wrist*1.25,.009),at(.79,wrist*1.18,.009)],band);
-  if(dye&&style==='graveking'){
+  if(stitch){
+    const [cloth,night,trim,gem]=stitch.colors;
+    const n=stitch.id,cut=stitch.style[2];
+    const scallop=n==='01'||n==='10'||n==='27';
+    const lip=(d:number,w:number)=>ring('y',[0,-len*d,0],w,w*.97,12,
+      {lift:(j,t)=>scallop?(j%2?-.007:.019):n==='04'?.046*Math.abs(Math.sin(t)):.009*Math.cos(t)});
+    loft(a,[lip(.154,flare*1.09),lip(.215,flare*1.111)],trim);
+    loft(a,[lip(.215,flare*1.111),lip(.596,wrist*1.36)],cut==='harness'?night:cloth);
+    const count=n==='34'?7:cut==='braid'?3:cut==='plate'||cut==='scale'||n==='31'?2:1;
+    for(let j=0;j<count;j++){
+      const t=j/count,h=.268+.33*t,w=(1-t)*flare*1.13+t*wrist*1.42;
+      loft(a,[lip(h,w),lip(h+.134/count,w*.976)],n==='07'?gem:trim);
+    }
+    if(scallop)for(const side of [-1,1]){
+      vane(a,[side*flare*.41,-len*.583,-wrist],[side*flare*.89,-len*.19,-flare*.725],
+        [.013,0,.007],[0,0,-.016],trim,true);
+    }
+    if(fine()&&n!=='34')seal(a,stitch,0,-len*.426,-flare*1.03,Math.min(.038,flare*.486));
+  }else if(dye&&style==='graveking'){
     // Turned gilt cuff over a serrated, glowing underlayer.
     const point=(d:number,r:number)=>ring('y',[0,-len*d,0],r,r*.945,8,
       {lift:(i)=>len*(i%2?.052:-.063)});
@@ -114,7 +135,7 @@ export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:stri
         dye[2],{capStart:[x,-len*.489,z],capEnd:[x,-len*.237,z]});
     }
   }
-  if (fine()) {
+  if (fine()&&!stitch) {
     loft(a,[at(.12,flare*.993,-.011),at(.18,flare*1.025,-.012)],heavy?burnished:band);
     if((heavy||wrap)&&style!=='graveking') loft(a,[at(.37,flare*(heavy?1:.91),.007),at(.44,flare*(heavy?.945:.87),.006)],wrap?linen:p.leather);
     clasp(a,-len*.695,-wrist*1.154,wrist*.427);
@@ -133,6 +154,7 @@ export function gauntlet(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:stri
 }
 
 export function breeches(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string) {
+  const stitch=stitchStyle(style);
   const p=dye?{...CUT[id],breeches:dye[0]}:CUT[id], [hip,quad,knee]=p.thigh, len=FIGURE[id].thigh;
   const fold=(t:number,w:number,rise=0)=>ring('y',[0,-t*len,.016*Math.sin(Math.PI*t)],w,w*1.09,8,{
     lift:(_,q)=>rise*Math.sin(2*q+.62),
@@ -177,12 +199,25 @@ export function breeches(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:stri
   }
   if(fine()) {
     const bottom=panel(1.238,0);
-    loft(a,[edge,bottom],style==='graveking'?0xe4ad57:down?linen:id==='otter'?k.crimsonD:id==='rabbit'?0xd49e67:burnished);
+    loft(a,[edge,bottom],stitch?stitch.colors[2]:style==='graveking'?0xe4ad57:down?linen:id==='otter'?k.crimsonD:id==='rabbit'?0xd49e67:burnished);
     loft(a,[bottom, panel(1.15,.006)],shadow);
+    if(stitch){
+      const [cloth,night,trim,gem]=stitch.colors;
+      const count=stitch.style[2]==='scale'?3:stitch.style[2]==='braid'?2:1;
+      for(let i=0;i<count;i++){
+        const x=(i-(count-1)/2)*r*.424;
+        const z=-r*(1.41-Math.abs(x/r)*.33);
+        vane(a,[x,-h+.087,z+.012],[x,-h-.036,z-.009],[r*.29,0,0],[0,0,-.014],trim,true);
+        vane(a,[x,-h+.077,z+.005],[x,-h-.021,z-.018],[r*.205,0,0],[0,0,-.013],i%2?night:cloth,true);
+        if(stitch.tier>=4)clasp(a,-h+.007,z-.026,r*.131);
+      }
+      if(stitch.id==='06'||stitch.id==='29')loft(a,[fold(.54,quad*1.039),fold(.589,quad*1.053)],gem);
+    }
   }
 }
 
 export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string) {
+  const stitch=stitchStyle(style);
   const p=dye?{...CUT[id],leather:dye[0]}:CUT[id], len=FIGURE[id].shin, [calf,heel]=p.boot;
   const heavy=id==='badger'||id==='beaver', talon=id==='owl', wrap=id==='rabbit';
   const high=id==='fox'||id==='stag', gaiter=id==='otter'||id==='squirrel';
@@ -197,7 +232,10 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string
   loft(a,upper,(_,n)=>n.z>.48?shade(p.leather,.7):p.leather);
   const cuff=dye?.[1]??(wrap?linen:gaiter?k.leatherL:heavy?0x733e27:0x965226);
   loft(a,[shaft(rim-.031,calf*1.134,.018),shaft(rim+.089,calf*1.057,.018)],cuff);
-  if(style==='made-fleeceboots'){
+  if(stitch){
+    loft(a,[shaft(rim-.055,calf*1.145,.018),shaft(rim-.002,calf*1.146,.018)],stitch.colors[2]);
+    if(fine())loft(a,[shaft(rim+.071,calf*1.081,.018),shaft(rim+.109,calf*1.072,.018)],stitch.colors[2]);
+  }else if(style==='made-fleeceboots'){
     const fur=(h:number,r:number)=>ring('y',[0,-rim*len+h,.012],r*calf,r*calf,12,
       {lift:(i,t)=>.014*Math.cos(t)+.011*(i%2)});
     loft(a,[fur(.035,.88),fur(.01,1.31),fur(-.054,1.25),fur(-.07,.98)],
@@ -226,12 +264,12 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string
     }
   }
   // Convex repoussé knee shells with a smaller return sitting over a leather backing.
-  if(high||id==='badger'||style==='graveking'){
+  if(stitch||high||id==='badger'||style==='graveking'){
     const profile = id==='fox'?[[-1,.37],[0,.96],[1,.37],[.81,-.48],[0,-.94],[-.81,-.48]]:
       id==='stag'?[[-.94,.68],[.94,.68],[.84,-.47],[0,-1.04],[-.84,-.47]]:
       [[-.94,.7],[.56,.885],[1,.365],[.89,-.69],[-.62,-.89],[-1,-.32]];
     const shield=(s:number,z:number):V3[]=>profile.map(([x,y])=>[x*s*knee,y*s*knee,knee*(z+.315*Math.abs(x))]);
-    const guard=style==='graveking'?0x383249:id==='fox'?burnished:id==='stag'?k.ochreD:iron;
+    const guard=stitch?stitch.colors[0]:style==='graveking'?0x383249:id==='fox'?burnished:id==='stag'?k.ochreD:iron;
     loft(a,[shield(1.13,-.94),shield(.905,-1.185)],(c,n)=>c.z<-knee*1.012?guard:n.y>.1?burnished:0x60361e,
       {capEnd:[0,.01,-1.427*knee]});
     if (fine()) {
@@ -241,8 +279,8 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string
         tri(a,[0,.01,-1.496*knee],u,v,(_c,n)=>n.y>.3?shade(guard,1.16):guard);
       }
       const y=.008,z=-knee*1.5;
-      tri(a,[-.014,y,z],[0,y+.019,z],[.014,y,z],gold,style==='graveking'?2:1);
-      tri(a,[-.014,y,z],[.014,y,z],[0,y-.019,z],style==='graveking'?0xff561b:burnished);
+      tri(a,[-.014,y,z],[0,y+.019,z],[.014,y,z],stitch?stitch.colors[2]:gold,style==='graveking'?2:1);
+      tri(a,[-.014,y,z],[.014,y,z],[0,y-.019,z],stitch?stitch.colors[3]:style==='graveking'?0xff561b:burnished);
     }
   }
 }
@@ -250,6 +288,7 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string
 /** The ankle rotates independently of the greave. Its origin projects to
  * the heel, with the entire weight-bearing surface on the local Y=0 plane. */
 export function boot(a:GeoAcc,id:CharacterId,dye?:number[],style?:string) {
+  const stitch=stitchStyle(style);
   const p=dye?{...CUT[id],leather:dye[0]}:CUT[id], [,,toe,reach]=p.boot, heel=p.boot[1];
   const heavy=id==='badger'||id==='beaver', talon=id==='owl';
   const footprint=(y:number,r:number,front:number,arch:number)=> {
@@ -262,6 +301,10 @@ export function boot(a:GeoAcc,id:CharacterId,dye?:number[],style?:string) {
   };
   const base=footprint(0,1,reach,0),welt=footprint(heavy?.035:.023,1.01,reach,0);
   loft(a,[base,welt],sole,{capStart:true});
+  if(stitch){
+    const h=heavy?.035:.023;
+    loft(a,[footprint(h,1.025,reach*1.012,0),footprint(h+.012,1,reach,.002)],stitch.colors[2]);
+  }
   if(style==='made-crampons'){
     loft(a,[footprint(.019,1.075,reach*1.06,0),footprint(.04,1.054,reach*1.04,0)],iron);
     for(const s of [-1,1]){

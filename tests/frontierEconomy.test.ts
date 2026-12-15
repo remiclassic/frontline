@@ -114,7 +114,7 @@ describe('Wild Frontiers · expedition lodge',()=>{
     let h=loadHunter(s);
     expect(frontierBonus(h)).toEqual({pack:0,vehicle:0,harvest:1,resist:1});
     expect(craftFrontier(h,'harness')).toBeNull();
-    expect(new Set(frontierRecipes.map(r=>r.id)).size).toBe(30);
+    expect(new Set(frontierRecipes.map(r=>r.id)).size).toBe(32);
     for(const k of GOODS_IDS){
       expect(GOODS[k].value).toBeGreaterThan(0);
       expect(frontierRecipes.some(r=>r.cost[k])).toBe(true);
@@ -126,7 +126,7 @@ describe('Wild Frontiers · expedition lodge',()=>{
       expect(h).toEqual(before);
       expect(validHunter(next),r.id).toBe(true);
       expect(cargoValue(next.frontier!.stock)).toBe(cargoValue(h.frontier!.stock)-cargoValue(r.cost));
-      if(r.upgrade||r.artisan&&r.artisan.kind!=='meal')expect(craftFrontier(next,r.id)).toBeNull();
+      if(r.upgrade||r.stitchId||r.artisan&&r.artisan.kind!=='meal')expect(craftFrontier(next,r.id)).toBeNull();
       if(r.upgrade)expect(hunterLook(DEFAULT_LOOK,next)).toBe(DEFAULT_LOOK);
       h=next;
     }

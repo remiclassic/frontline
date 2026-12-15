@@ -1,4 +1,5 @@
-import { loadHunter, saveHunter, type Hunter, type concludeHunt } from './Hunts';
+import { BEASTS, loadHunter, saveHunter, type Hunter, type concludeHunt } from './Hunts';
+import { grantStitch } from './Stitches';
 import { CLASS_IDS, type ClassId } from '../config';
 import { gearSlots, materials, professions, recipes, type Cost, type Profession, type Recipe, type Source } from './Recipes';
 export type { Source } from './Recipes';
@@ -152,13 +153,15 @@ export function gather(source:Source,key:string){
   return describe(result.loot);
 }
 
+export const ownsRecipe=(h:Hunter,r:Recipe)=>r.stitchId?!!h.stitches?.owned.includes(r.stitchId):!!h.works?.owned.includes(r.id);
 export function requirements(h:Hunter,r:Recipe){
   const w=worksOf(h),level=r.kind==='build'?w.buildings[r.id]:0;
   const cost=r.supplied?{}:Object.fromEntries(Object.entries(r.cost).map(([k,n])=>[k,n*(1+level)]));
   const output={...r.output};
   const facility=r.id==='planks'?'mill':['ingot','copper'].includes(r.id)?'foundry':null;
   if(facility)for(const k in output)output[k]+=extraUnits[w.buildings[facility]];
-  const reason=level>=2?'Fully upgraded':w.owned.includes(r.id)?'Already crafted':
+  const reason=level>=2?'Fully upgraded':ownsRecipe(h,r)?'Already crafted':
+    r.lodge&&!h.records[r.lodge].crafted?'Forge '+BEASTS[r.lodge].set+' at the Lodge first':
     r.building&&w.buildings[r.building]<(r.level??1)?byId(r.building)?.name+' level '+(r.level??1)+' needed':
     skill(h,r.profession)<(r.requires??0)?r.profession+' · '+r.requires+' XP needed':
     !affords(h,cost)?'Gather missing materials':
@@ -218,7 +221,7 @@ export function equip(h:Hunter,id:string,cls?:ClassId){
 }
 export function craft(h:Hunter,id:string,{autoEquip=true,bonusXp=0,cls}:{autoEquip?:boolean;bonusXp?:number;cls?:ClassId}={}){
   const r=byId(id);
-  if(!r||!quantity(bonusXp)||cls!==undefined&&!CLASS_IDS.includes(cls))return null;
+  if(!r||!quantity(bonusXp)||r.stitchId&&bonusXp!==0&&bonusXp!==5||cls!==undefined&&!CLASS_IDS.includes(cls))return null;
   const {reason,cost,output}=requirements(h,r);
   if(reason)return null;
   const next=draft(h),w=next.works;
@@ -226,7 +229,9 @@ export function craft(h:Hunter,id:string,{autoEquip=true,bonusXp=0,cls}:{autoEqu
   if(r.kind==='build')w.buildings[id]++;
   else if(r.kind==='refine')credit(next,output);
   else if(r.kind==='meal')w.meals[id]=(w.meals[id]??0)+1;
-  else {w.owned.push(id);if(autoEquip)toggle(next,r,w.outfits?cls:undefined);}
+  else if(!r.stitchId){w.owned.push(id);if(autoEquip)toggle(next,r,w.outfits?cls:undefined);}
+  const reward=r.stitchId??r.lessonReward;
+  if(reward)next.stitches=grantStitch(next,reward).stitches;
   earn(w,r.profession,r.xp);
   w.xp[r.profession]+=bonusXp;
   return next;

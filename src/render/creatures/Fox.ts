@@ -7,6 +7,9 @@ import * as THREE from 'three/webgpu';
 import { GeoAcc } from '../../world/Geo';
 import { loft, ring, fin, plate, tri, quad, transformSince, shade, LOD, fine, type V3, type Paint } from './Sculpt';
 import { tailor, drape, trainRows } from './Tailoring';
+import { trainLength } from './stitches/Cloak';
+import { distantCloak, distantHelm, distantPad } from './stitches/Distance';
+import { stitchStyle } from '../../core/Stitches';
 import { cloth, CULTURE } from './Culture';
 import type { FactionId } from '../../sim/Factions';
 import type { CharacterId } from '../../sim/CreatureMovement';
@@ -49,7 +52,7 @@ export interface Look7 {
   /** a full two-shoulder cloak instead of the one-shoulder cape */
   cloak: boolean;
   /** low-detail head and tail for the mid-range model, built around the neck pivot / tail root */
-  lowHead?: (a: GeoAcc) => void;
+  lowHead?: (a: GeoAcc, cut?:string) => void;
   lowTail?: (a: GeoAcc) => void;
   /** length of the lower cape panel as a share of Hawthorn's ankle-length one (a short cape is a shoulder cape) */
   capeLen?: number;
@@ -153,7 +156,7 @@ const variation=(s?:string)=>s&&s!=='standard'?':'+s:'';
 export function foxCapes(style='standard') {
   const panels=Array.from({length:trainRows(BODY.id)+1},(_,i)=>i);
   return panels.map(panel=>once('fox:cape' + panel+variation(style), a => {
-    drape(a, BODY.id, KIT, panel, BODY.look?.capeLen ?? 1,cosmetic('cape',style).colors,style);
+    drape(a, BODY.id, KIT, panel, trainLength(BODY.look?.capeLen ?? 1,style),cosmetic('cape',style).colors,style);
     if (BODY.id === 'fox') transformSince(a, 0, mirrorX);
   }));
 }
@@ -269,24 +272,32 @@ export function foxKit(level: 0 | 1, faction: FactionId = 'nwc', uniform = false
  * Four rigid parts beyond the IK range. The low-detail neck, sleeve and
  * boot still meet at the same joints when the animation switches models.
  */
-export function foxMid(faction: FactionId = 'nwc', headY = .521) {
+export function foxMid(faction: FactionId = 'nwc', headY = .521, look?:Look|null, headScale=1.32) {
   const id=BODY.id, shape=FIGURE[id], cut=CUT[id];
   const {shoulder,thigh,shin}=shape, chest=.47*shape.torso;
   const neck=shape.torso*headY;
-  const torso = once('fox:mid:torso', (a) => {
+  const helm=stitchStyle(look?.helmet),pads=stitchStyle(look?.shoulders);
+  const uniform=stitchStyle(look?.uniform),cloak=stitchStyle(look?.cape);
+  // Each batch depends only on its visible pieces. Collector progress
+  // changes the near embroidery without adding another distant variant.
+  const suit=uniform?.id,plateDye=uniform?.colors;
+  const bodyStyle=helm||plateDye||cloak?':'+[helm?.id,suit,cloak?.id].join('.'):'';
+  const torso = once('fox:mid:torso'+bodyStyle, (a) => {
     const waist=shape.hip*1.76;
-    const trim=id==='rabbit'?0x963537:id==='stag'?KIT.crimsonL:KIT.crimsonD;
-    const jacket=id==='owl'?FOX.whiteD:id==='stag'?KIT.leather:KIT.crimson;
+    const trim=cloak?.colors[0]??plateDye?.[1]??(id==='rabbit'?0x963537:id==='stag'?KIT.crimsonL:KIT.crimsonD);
+    const jacket=plateDye?.[0]??(id==='owl'?FOX.whiteD:id==='stag'?KIT.leather:KIT.crimson);
     loft(a, [ring('y',[0,-.008,0],waist*1.22,.146,6),
-      ring('y',[0,.103,0],waist,.133,6),
+      ...(helm?[]:[ring('y',[0,.103,0],waist,.133,6)]),
       ring('y',[0,chest,-.012],shoulder*1.22,shoulder*.716,6),
       ring('y',[0,neck+.142,0],.092,.093,6)],
-      c=>c.y<.1?KIT.leatherD:c.y>chest?trim:jacket,
+      c=>c.y<.1?(plateDye?.[1]??KIT.leatherD):c.y>chest?trim:jacket,
       {capStart:true});
-    quad(a,[-.05,.013,-.144],[-.05,.09,-.134],[.05,.09,-.134],[.05,.013,-.144],KIT.gold);
+    if(plateDye)quad(a,[-.042,.035,-.15],[-.064,chest,-shoulder*.73],[.064,chest,-shoulder*.73],[.042,.035,-.15],plateDye[2]);
+    else quad(a,[-.05,.013,-.144],[-.05,.09,-.134],[.05,.09,-.134],[.05,.013,-.144],KIT.gold);
     const h0 = a.pos.length / 3;
-    if (BODY.look?.lowHead) BODY.look.lowHead(a); else foxLowHead(a);
+    if (BODY.look?.lowHead) BODY.look.lowHead(a,helm?.style[0]); else foxLowHead(a,!!helm);
     transformSince(a, h0, mat4(0,neck,0,0,0,0,id==='fox'?1.32:1));
+    if(helm)distantHelm(a,helm,id,neck,headScale);
     const t0 = a.pos.length / 3;
     if (BODY.look?.lowTail) BODY.look.lowTail(a);
     else loft(a, [ring('z',[0,0,0],.085,.091,5),ring('z',[0,-.184,.32],.13,.177,5),
@@ -294,30 +305,33 @@ export function foxMid(faction: FactionId = 'nwc', headY = .521) {
     transformSince(a, t0, mat4(0, -.01, .115, 0, id==='fox'?.83:id==='squirrel'?-.96:id==='beaver'||id==='otter'?-1.26:0));
     // a short cape ends higher: everything below the shoulder line is pulled up in proportion
     const capeStart = a.pos.length / 3;
-    const ck = 0.35 + 0.65 * (BODY.look?.capeLen ?? 1), cy = (p: V3[]): V3[] => p.map(([x, y, z]) => [x, chest + .057 - (.62-y)*ck, z-.068]);
-    if (BODY.look?.cloak) plate(a, cy([[-0.26, 0.62, 0.2], [0.26, 0.62, 0.2], [0.36, -0.36, 0.3], [0, -0.42, 0.34], [-0.36, -0.36, 0.3]]), [0, 0, 1], 0.02, KIT.crimson, KIT.crimsonD);
+    const ck = 0.35 + 0.65 * trainLength(BODY.look?.capeLen ?? 1,look?.cape), cy = (p: V3[]): V3[] => p.map(([x, y, z]) => [x, chest + .057 - (.62-y)*ck, z-.068]);
+    if(helm||cloak)distantCloak(a,cloak,!!BODY.look?.cloak,chest+.057,ck,KIT.crimson,KIT.crimsonD);
+    else if (BODY.look?.cloak) plate(a, cy([[-0.26, 0.62, 0.2], [0.26, 0.62, 0.2], [0.36, -0.36, 0.3], [0, -0.42, 0.34], [-0.36, -0.36, 0.3]]), [0, 0, 1], 0.02, KIT.crimson, KIT.crimsonD);
     else plate(a, cy([[0.0, 0.62, 0.2], [0.3, 0.6, 0.2], [0.46, -0.36, 0.3], [0.2, -0.3, 0.32], [-0.02, -0.06, 0.3]]), [0, 0, 1], 0.02, KIT.crimson, KIT.crimsonD);
     if (id === 'fox') transformSince(a, capeStart, mirrorX);
   });
-  const leg = once('fox:mid:leg', (a) => {
+  const leg = once('fox:mid:leg'+variation(suit), (a) => {
     const [calf,heel,toe,reach]=cut.boot;
     const total=thigh+shin;
     const legRing=(d:number,r:number,z:number)=>ring('y',[0,-d,z],r*1.35,r*1.51,4,{rot:Math.PI/4});
     const sole:V3[]=[[toe,-total,-reach],[heel,-total,heel],[-heel,-total,heel],[-toe,-total,-reach]];
     loft(a,[legRing(-.033,cut.thigh[0],0),legRing(thigh,calf,-.038),legRing(total-.105,heel,0),sole],
-      c=>c.y > -thigh?cut.breeches:c.y > .105-total?cut.leather:id==='owl'?KIT.gold:KIT.bootL);
+      c=>plateDye?plateDye[c.y > -thigh?1:c.y > .105-total?0:2]:
+        c.y > -thigh?cut.breeches:c.y > .105-total?cut.leather:id==='owl'?KIT.gold:KIT.bootL);
     quad(a,sole[0],sole[1],sole[2],sole[3],KIT.bootD);
   });
-  const arms = once('fox:mid:arms', (a) => {
+  const arms = once('fox:mid:arms'+(pads||suit?':'+[pads?.id,suit].join('.'):''), (a) => {
+    const {span,reach,rise}=distantPad(pads?.style[1]);
     for(const side of [1,-1]){
       const elbow=side>0?-.083:-.16;
-      const cap=ring('y',[side*shoulder,.018,0],cut.sleeve[0]*1.22,cut.sleeve[0]*1.21,4);
-      const crown:V3=[side*(shoulder-.049),.078,0];
-      for(let i=0;i<4;i++)tri(a,cap[(i+1)%4],cap[i],crown,id==='badger'?KIT.gold:KIT.crimsonL);
+      const cap=ring('y',[side*shoulder,.018,0],cut.sleeve[0]*span,cut.sleeve[0]*1.21,4);
+      const crown:V3=[side*(shoulder+reach),rise,0];
+      for(let i=0;i<4;i++)tri(a,cap[(i+1)%4],cap[i],crown,pads?.colors[2]??(id==='badger'?KIT.gold:KIT.crimsonL));
       loft(a,[cap,
         ring('y',[side*(shoulder+.016),-shape.arm*.79,elbow],cut.glove[0],cut.glove[0],4),
         ring('z',[side>0?.135:-.018,-.144,side>0?-.375:-.55],cut.glove[2],cut.glove[2],4)],
-        c=>c.z<-.18?cut.palm:KIT.crimson,{capEnd:true});
+        c=>c.z<-.18?(plateDye?.[1]??cut.palm):(pads?.colors[0]??plateDye?.[0]??KIT.crimson),{capEnd:true});
     }
     a.box(0.1, -0.1, -0.45, 0.06, 0.1, 0.6, KIT.steel).box(0.1, -0.1, -0.08, 0.05, 0.1, 0.22, KIT.wood).box(0.1, -0.07, -0.88, 0.03, 0.03, 0.3, KIT.steelD);
   });
@@ -326,11 +340,12 @@ export function foxMid(faction: FactionId = 'nwc', headY = .521) {
 }
 
 /** The fox's head for the mid-range model, around the neck pivot. */
-function foxLowHead(a: GeoAcc) {
+function foxLowHead(a: GeoAcc, raised=false) {
   sculptHead(a,'fox',FOX,both,true);
   for (const sx of [1, -1]) {
-    tri(a, [sx * 0.03, 0.24, 0.03], [sx * 0.12, 0.22, 0.04], [sx * 0.08, 0.4, 0.05], FOX.fur);
-    tri(a, [sx * 0.03, 0.24, 0.03], [sx * 0.08, 0.4, 0.05], [sx * 0.12, 0.22, 0.04], FOX.dark);
+    const ear:V3=raised?[sx*.119,.442,.05]:[sx*.08,.4,.05];
+    tri(a, [sx * 0.03, 0.24, 0.03], [sx * 0.12, 0.22, 0.04], ear, FOX.fur);
+    tri(a, [sx * 0.03, 0.24, 0.03], ear, [sx * 0.12, 0.22, 0.04], FOX.dark);
   }
 }
 export type FoxKit = ReturnType<typeof foxKit>;

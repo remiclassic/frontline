@@ -1,10 +1,11 @@
 import type { Game } from '../Game';
 import type { ClassId } from '../config';
 import { BEAST_IDS, BEASTS, loadHunter, saveHunter, type Hunter } from '../core/Hunts';
-import { buildingBenefit, capacity, claim, cooldown, craft, describe, dispatch, donateOverflow, equip, equipped, expeditionMeal, extraDrops, gathers, rankOf,
+import { buildingBenefit, capacity, claim, cooldown, craft, describe, dispatch, donateOverflow, equip, equipped, expeditionMeal, extraDrops, gathers, ownsRecipe, rankOf,
   requirements, routes, saveError, skill, tiers, worksOf, affords, type Route, type Source } from '../core/Economy';
 import { COMPANY } from '../core/Hearth';
 import { materials, professions, recipes, gearSlots, type Recipe, type Cost } from '../core/Recipes';
+import { stitchById } from '../core/Stitches';
 import { goods, kingdom } from '../core/Kingdom';
 import { readRealm, fate, type Realm } from '../core/Realm';
 import { deliver, shipments } from '../core/Deliveries';
@@ -14,7 +15,7 @@ import './workshop.css';
 export { forgeSeal };
 
 const tabs={craft:'Crafting',gather:'Gather',pack:'Warehouse',build:'Buildings',skills:'Professions',journey:'Expeditions'};
-const types={armor:'Armor',refine:'Refining',tool:'Tools',meal:'Food & medicine',gear:'Clothing',vehicle:'Vehicles'};
+const types={armor:'Armor',stitch:'Armour skins',refine:'Refining',tool:'Tools',meal:'Food & medicine',gear:'Clothing',vehicle:'Vehicles'};
 const sources=Object.keys(gathers) as Source[];
 const title=(id:string|null)=>recipes.find(r=>r.id===id)?.name??'None';
 const button=(a:string,v:string,content:string,css='',disabled=false,selected?:boolean)=>
@@ -31,12 +32,12 @@ function amounts(h:Hunter,cost:Cost){
 const sourceName=(k:string)=>GATHER_SITES.find(p=>p.source===k)?.name;
 function entry(r:Recipe,h:Hunter,active:boolean,cls?:ClassId){
   const w=worksOf(h),level=w.buildings[r.id]??0;
-  const flag=equipped(w,r.id,cls)?'Equipped':w.owned.includes(r.id)?'Owned':
+  const flag=equipped(w,r.id,cls)?'Equipped':ownsRecipe(h,r)?'Owned':
     r.kind==='build'&&level?'Level '+level:!requirements(h,r).reason?'Ready':'';
   return button('select',r.id,`${emblem(r,level)}<span>${r.name}<small style="color:${rarity[r.rarity]}">${r.rarity}</small></span>${flag?'<em>'+flag+'</em>':''}`,'wsEntry',false,active);
 }
 function details(r:Recipe,h:Hunter,inCamp:boolean,cls?:ClassId){
-  const w=worksOf(h),owned=w.owned.includes(r.id),active=equipped(w,r.id,cls),meal=r.kind==='meal';
+  const w=worksOf(h),owned=ownsRecipe(h,r),active=equipped(w,r.id,cls),meal=r.kind==='meal';
   const {cost,level,reason,output}=requirements(h,r);
   const facility=r.building&&w.buildings[r.building]<(r.level??1);
   const tag=gearSlots[r.id]??(r.kind==='build'?'Level '+level+' / 2':meal?'In stock · '+(w.meals[r.id]??0):r.profession);
@@ -47,20 +48,23 @@ function details(r:Recipe,h:Hunter,inCamp:boolean,cls?:ClassId){
     `<div class="${i===level?'wsActive':i===level+1?'wsNext':''}"><b>Level ${i}</b><span>${buildingBenefit(r.id,i)}</span><small>${i===level?'Active':i===level+1?'Next':''}</small></div>`
   ).join('')}</div>`:'';
   const gains=skill(h,r.profession);
-  const primary=level===2?'Fully upgraded':r.kind==='build'?level?'Upgrade to level 2':'Construct':
+  const primary=r.stitchId?'Craft full skin':level===2?'Fully upgraded':r.kind==='build'?level?'Upgrade to level 2':'Construct':
     r.kind==='refine'?'Refine materials':meal?'Make one':'Craft equipment';
   return `<article class="wsDetail" style="--gem:${rarity[r.rarity]}">
     <div class="wsHero"><div class="wsMedal">${emblem(r,level)}</div><div>
     <small>${r.rarity} &nbsp; ◆ &nbsp; ${tag}</small><h3>${r.name}</h3><p>${desc}</p></div></div>
     ${benefits}
     <div class="wsLabel">${level===2?'Construction complete':owned?'Workshop record':'Required materials'}<span>${r.profession} · ${gains} XP</span></div>
-    ${level===2?'':owned?`<p>${active?'Equipped.':r.kind==='tool'?'Used automatically at the matching site.':'Crafted and stored in your warehouse.'} ${r.desc}</p>`:
+    ${level===2?'':owned&&r.stitchId?'<p>Fit these four pieces in Warcamp → Armour collection.</p>':owned?`<p>${active?'Equipped.':r.kind==='tool'?'Used automatically at the matching site.':'Crafted and stored in your warehouse.'} ${r.desc}</p>`:
     r.supplied?'<p>Materials provided for this project.</p>':`<div class="wsMats">${amounts(h,cost)}</div>`}
     <div class="wsBottom">
     ${building&&inCamp?button('preview',r.id,'Preview in camp','wsLink wsPreview'):''}
-    ${reason&&!done?(facility?button('select',r.building!,reason+' ↗','wsLink'):`<span>${reason}</span>`):''}
+    ${reason&&!done?(r.lodge&&!h.records[r.lodge].crafted?button('lodge',r.lodge,reason+' ↗','wsLink'):
+      facility?button('select',r.building!,reason+' ↗','wsLink'):`<span>${reason}</span>`):''}
+    ${r.stitchId&&inCamp?button('stitches',r.stitchId,owned?'Armour collection ↗':'Try on ↗',owned?'wsGold':'wsLink'):''}
+    ${owned&&r.lessonReward&&inCamp?button('stitches',r.lessonReward,stitchById(r.lessonReward)!.name+' ↗','wsLink'):''}
     ${!owned?button('make',r.id,primary,'wsGold',!!reason):''}
-    ${(owned&&r.kind!=='tool')||meal&&w.meals[r.id]?button('equip',r.id,active?meal?'Unpack':'Unequip':meal?'Pack for '+(expeditionMeal(r.id)?'expedition':'hunt'):'Equip',owned?'wsGold':'wsLink'):''}
+    ${(owned&&!r.stitchId&&r.kind!=='tool')||meal&&w.meals[r.id]?button('equip',r.id,active?meal?'Unpack':'Unequip':meal?'Pack for '+(expeditionMeal(r.id)?'expedition':'hunt'):'Equip',owned?'wsGold':'wsLink'):''}
     </div></article>`;
 }
 export class WorkshopUI {
@@ -119,6 +123,8 @@ export class WorkshopUI {
     if(a==='work-open')return g.openWorkshop(v||'craft');
     if(a==='work-preview'&&g.camp){g.camp.previewBuilding(v,'guild');return;}
     if(a==='work-bench'&&g.camp){g.ui.closeModal();g.camp.visitBench(v);return;}
+    if(a==='work-stitches'&&g.camp){g.ui.closeModal();g.camp.visitStitches(v,this.cls);return;}
+    if(a==='work-lodge')return g.openHunts('forge',undefined,BEAST_IDS.find(id=>id===v));
     if(a==='work-tab'){
       this.tab=v;
       if(v==='craft')this.choose(byKind(this.kind).find(r=>r.id===this.id)?.id??byKind(this.kind)[0].id);
@@ -132,7 +138,7 @@ export class WorkshopUI {
       const r=recipes.find(q=>q.id===v)!;
       const next=craft(h,v,{cls:this.cls});
       const level=next?.works.buildings[v];
-      this.commit(g,next,r.name+(r.kind==='build'&&level?' · Level '+level+' · '+buildingBenefit(v,level):
+      this.commit(g,next,r.name+(r.stitchId?' added to the Armour collection.':r.lessonReward?' crafted. '+stitchById(r.lessonReward)!.name+' unlocked in the Armour collection.':r.kind==='build'&&level?' · Level '+level+' · '+buildingBenefit(v,level):
         r.kind==='refine'?' · '+describe(requirements(h,r).output):r.kind==='meal'?' prepared. Pack it below.':
         r.kind==='tool'?' ready to use.':' crafted and equipped.'));
     }

@@ -1,6 +1,7 @@
 import type { Cosmetic, Look } from './Career';
 import { regaliaCosmetic } from './Regalia';
 import { benchPatterns } from './Recipes';
+import { stitchStyle } from './Stitches';
 
 // Cloth, shadow, trim, enamel. The first three dyes also feed the animated
 // fox mantle and both detail levels of the other woodland characters.
@@ -76,6 +77,16 @@ export function coachFinish(style?:string):CoachFinish|undefined {
 
 /** Resolve transient armour styles. Career cosmetics and unlocks remain untouched. */
 export function artisanCosmetic(slot:keyof ArtisanOutfit,id:string):Cosmetic|undefined {
+  const design=stitchStyle(id);
+  if(design){
+    const group=slot==='helmet'?0:slot==='shoulders'?1:slot==='uniform'||slot==='gloves'||slot==='leggings'||slot==='boots'?2:
+      slot==='cape'||slot==='scarf'?3:-1;
+    if(group<0||!design.style[group])return;
+    const [cloth,shadow,trim,gem]=design.colors;
+    const colors=slot==='scarf'?[design.id==='21'?gem:design.id==='07'?0xb14c33:shadow,trim,gem]:
+      slot==='leggings'||slot==='gloves'||slot==='boots'?[shadow,cloth,trim,gem]:[...design.colors];
+    return {id,name:design.parts[group]||design.name,colors};
+  }
   if(id==='dawnwoken'&&dawnwoken[slot])return {id,name:'Dawnwoken',colors:dawnwoken[slot]};
   if(id==='graveking'&&graveking[slot])return {id,name:'Grave Sovereign',colors:graveking[slot]};
   if(typeof id!=='string'||!id.startsWith(prefix))return regaliaCosmetic(slot,id);

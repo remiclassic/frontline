@@ -8,7 +8,8 @@ import { frontierBonus } from '../core/FrontierSave';
 import { loadHunter, mastery, saveHunter, type Hunter } from '../core/Hunts';
 import { MAPS } from '../world/maps';
 import { crest, fieldGuide } from './FrontierCrests';
-import { emblem, forgeSeal, icon, rarity } from './WorkshopArt';
+import { frontierResearch as research } from '../core/FrontierGuide';
+import { emblem, forgeSeal, icon, rarity, stitchEmblem } from './WorkshopArt';
 import './workshop.css';
 import './frontierLodge.css';
 
@@ -20,9 +21,9 @@ const goodsIcon=(id:Good)=>icon(({
   chitin:'hunt',shell:'hunt',hide:'hunt',claw:'hunt',tusk:'hunt',silk:'refine',resin:'meal',
 } as Partial<Record<Good,string>>)[id]??'journey');
 const goodName=(id:Good)=>`<span>${GOODS[id].name}<small>${GOODS[id].source}</small></span>`;
-const badge=(r:FrontierRecipe)=>r.artisan?emblem(r.artisan):r.output?icon(Object.keys(r.output)[0]):
+const badge=(r:FrontierRecipe)=>r.stitchId?stitchEmblem(r.stitchId):r.artisan?emblem(r.artisan):r.output?icon(Object.keys(r.output)[0]):
   icon(r.upgrade==='vehicle'?'scrap':r.upgrade==='resist'?'hunt':r.upgrade==='pack'?'build':'tool');
-const tier=(r:FrontierRecipe)=>r.tier?'Tier '+(r.tier===1?'I':'II'):r.artisan?.profession??'Warcamp';
+const tier=(r:FrontierRecipe)=>r.stitchId?r.mastery+' Hunter XP':r.tier?'Tier '+(r.tier===1?'I':'II'):r.artisan?.profession??'Warcamp';
 const bonusText=(h:Hunter)=>{
   const b=frontierBonus(h);
   return [b.pack?'Pack +'+b.pack+' kg':'',b.vehicle?'Vehicle +'+b.vehicle+' kg':'',
@@ -34,18 +35,18 @@ function entry(h:Hunter,r:FrontierRecipe,selected:boolean,cls?:ClassId) {
   const status=equipped(w,r.id,cls)?'Equipped':!reason?'Ready':reason==='Installed'||reason==='Owned'?reason:'';
   return btn('select',r.id,`${badge(r)}<span>${r.name}<small>${tier(r)}</small></span><em>${status}</em>`,'wsEntry',selected);
 }
-function details(h:Hunter,f:FrontierRecord,r:FrontierRecipe,cls?:ClassId) {
-  const w=worksOf(h),owned=w.owned.includes(r.id),active=equipped(w,r.id,cls),meal=r.artisan?.kind==='meal';
-  const reason=frontierRequirement(h,r),installed=reason==='Installed';
-  const make=r.upgrade?'Install':r.output?'Send to Warcamp':meal?'Prepare':'Craft & equip';
+function details(h:Hunter,f:FrontierRecord,r:FrontierRecipe,inCamp:boolean,cls?:ClassId) {
+  const w=worksOf(h),active=equipped(w,r.id,cls),meal=r.artisan?.kind==='meal';
+  const reason=frontierRequirement(h,r),installed=reason==='Installed',owned=reason==='Owned';
+  const make=r.stitchId?'Commission full skin':r.upgrade?'Install':r.output?'Send to Warcamp':meal?'Prepare':'Craft & equip';
   const color=r.artisan?rarity[r.artisan.rarity]:'#fed184';
   return `<article class="wsDetail" style="--gem:${color}">
     <div class="wsHero"><div class="wsMedal">${badge(r)}</div><div>
       <small>${r.artisan?.rarity??benches[r.bench]} · ${tier(r)}</small><h3>${r.name}</h3><p>${r.desc}</p>
       ${r.output?'<p>'+describe(r.output)+'</p>':''}</div></div>
-    <div class="wsLabel">${installed?'Installed · Wild Frontiers only':owned?'In your wardrobe':'Extracted materials'}
+    <div class="wsLabel">${installed?'Installed · Wild Frontiers only':owned?'In your wardrobe':r.stitchId?'Banked Frontier stock':'Extracted materials'}
       <span>${meal?'Prepared × '+(w.meals[r.id]??0):owned||installed?'':'Held / needed'}</span></div>
-    ${owned||installed?'<p>'+(installed?'This bonus applies automatically on your next expedition.':active?'Equipped in the field and at the Warcamp.':'Ready to equip.')+'</p>':
+    ${owned||installed?'<p>'+(r.stitchId?'Fit these four pieces in Warcamp → Armour collection.':installed?'This bonus applies automatically on your next expedition.':active?'Equipped in the field and at the Warcamp.':'Ready to equip.')+'</p>':
       '<div>'+Object.entries(r.cost).map(([key,n])=>{
         const id=key as Good,have=f.stock[id]??0;
         return btn('good',id,`${goodsIcon(id)}${goodName(id)}<b class="${have>=n?'met':'short'}">${have} / ${n}</b><i>›</i>`,'wsMat');
@@ -53,15 +54,10 @@ function details(h:Hunter,f:FrontierRecord,r:FrontierRecipe,cls?:ClassId) {
     <div class="wsBottom">
       ${reason&&!owned&&!installed?'<span>'+reason+'</span>':''}
       ${r.output?'<button class="wsLink" data-act="work-open" data-v="'+(r.bench==='convoy'?'journey">Deliveries':'pack">Warcamp')+' ↗</button>':''}
+      ${r.stitchId&&inCamp?btn('stitches',r.stitchId,owned?'Armour collection ↗':'Try on ↗',owned?'wsGold':'wsLink'):''}
       ${!owned&&!installed?btn('make',r.id,make,'wsGold',undefined,!!reason):''}
-      ${owned||(meal&&w.meals[r.id])?btn('equip',r.id,active?meal?'Unpack':'Unequip':meal?'Pack':'Equip',owned?'wsGold':'wsLink'):''}
+      ${(owned&&!r.stitchId)||(meal&&w.meals[r.id])?btn('equip',r.id,active?meal?'Unpack':'Unequip':meal?'Pack':'Equip',owned?'wsGold':'wsLink'):''}
     </div></article>`;
-}
-function research(f:FrontierRecord,id:FieldId){
-  const s=f.studies[id];
-  if(!s)return 0;
-  const drops=fieldGuide[id].drops;
-  return 25+(s.kills?35:0)+Math.round(40*drops.filter(k=>f.recovered[k]).length/drops.length);
 }
 function bestiary(f:FrontierRecord,id:FieldId) {
   const animal=fieldGuide[id],s=f.studies[id],pinned=f.trophy===id;
@@ -102,6 +98,7 @@ function warehouse(h:Hunter,f:FrontierRecord,id:Good,cls?:ClassId){
 /** Shares the Warcamp's modal, controls, workshop icons and saved wardrobe. */
 export class FrontierLodge {
   private cls?:ClassId;
+  private inCamp=false;
   private tab:keyof typeof tabs='craft';
   private recipe=frontierRecipes[0];
   private good:Good='supplies';
@@ -111,6 +108,8 @@ export class FrontierLodge {
 
   action(g:Game,a:string,v:string){
     this.cls=g.choice.cls;
+    this.inCamp=!!g.camp;
+    if(a==='lodge-stitches'&&g.camp){g.ui.closeModal();g.camp.visitStitches(v,this.cls);return;}
     const h=this.h;
     this.note='';
     if(a==='lodge-open'){
@@ -140,6 +139,7 @@ export class FrontierLodge {
         this.note=a==='lodge-trophy'?(next.frontier?.trophy?'Trophy mounted inside the Huntsmaster’s Lodge.':'Trophy stored.'):
           a==='lodge-equip'?this.recipe.name+(equipped(worksOf(next),v,this.cls)?' equipped.':' stored.'):
           this.recipe.output?'Warcamp received '+describe(this.recipe.output)+'.':
+          this.recipe.stitchId?this.recipe.name+' added to the Armour collection.':
           this.recipe.name+(this.recipe.upgrade?' installed.':' crafted.');
         g.audio.award();
         g.camp?.refreshWorks();
@@ -179,7 +179,7 @@ export class FrontierLodge {
         `<div class="wsFilters">${Object.entries(benches).map(([id,t])=>btn('bench',id,t,'',r.bench===id)).join('')}</div>
         <div class="wsBook">
           <div class="wsList">${frontierRecipes.filter(q=>q.bench===r.bench).map(q=>entry(h,q,q.id===r.id,this.cls)).join('')}</div>
-          ${details(h,f,r,this.cls)}
+          ${details(h,f,r,this.inCamp,this.cls)}
         </div>`}</div>
       <footer role="status">${this.note||text}</footer></section>`;
   }

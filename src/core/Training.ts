@@ -1,5 +1,6 @@
 import type { ClassId } from '../config';
 import { PARKOUR_STEPS, validSplits } from './Parkour';
+import { notifyStitchFeat } from './StitchFeats';
 
 /**
  * The training facility: a set of short, optional drills. Each drill is a handful of things to do, in any order;
@@ -172,21 +173,32 @@ export class TrainingProgress {
       if (o?.featured === 'Crown' || DRILLS.some(d => d.group === o?.featured)) this.featured = o.featured;
     } catch { /* start fresh */ }
   }
-  private save() {
+  private save(milestone=false) {
     try {
-      this.store?.setItem(KEY,JSON.stringify({
+      if(!this.store)return;
+      const raw=JSON.stringify({
         done:[...this.done], seen:[...this.seen], featured:this.featured,
         parkourBest:this.parkourBest, legacyPathfinder:this.legacyPathfinder,
-      }));
+      });
+      this.store.setItem(KEY,raw);
+      if(milestone&&this.store.getItem(KEY)===raw)notifyStitchFeat(this.store);
     } catch { /* storage unavailable */ }
   }
   recordParkour(splits:readonly number[]) {
     if (!validSplits(splits) || splits.at(-1)! >= (this.parkourBest.at(-1) ?? Infinity)) return;
+    const first=!this.parkourBest.length;
     this.parkourBest=splits.slice();
-    this.save();
+    this.save(first);
   }
   feature(medal: TrainingProgress['featured']) { this.featured = medal; this.save(); }
-  complete(id: string) { if (this.done.has(id) || !DRILL_IDS.includes(id)) return false; this.done.add(id); this.save(); return true; }
+  complete(id: string) {
+    if (this.done.has(id) || !DRILL_IDS.includes(id)) return false;
+    this.done.add(id);
+    const group=drillById(id).group,section=DRILLS.filter(d=>d.group===group);
+    const done=section.filter(d=>this.done.has(d.id)).length;
+    this.save((group==='Basics'&&done===1)||done===section.length);
+    return true;
+  }
   /** A step of an offline drill happened. Returns the drill it completed, if any. */
   note(flag: string): Drill | null {
     if (this.seen.has(flag)) return null;

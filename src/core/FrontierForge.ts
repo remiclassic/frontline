@@ -2,18 +2,20 @@ import { shipments } from './Deliveries';
 import type { ClassId } from '../config';
 import { capacity, draft, equip, worksOf } from './Economy';
 import type { Hunter } from './Hunts';
-import type { Cargo } from './FrontierGoods';
+import { GOODS, GOODS_IDS, type Cargo } from './FrontierGoods';
+import { grantStitch, stitchById } from './Stitches';
 import type { Upgrades } from './FrontierLedger';
 import { recipes, type Cost, type Recipe } from './Recipes';
 
 export const benches={
-  field:'Field kit',forge:'Armor',tailor:'Tailor',coach:'Vehicles',
+  field:'Field kit',forge:'Armor',skins:'Armour skins',tailor:'Tailor',coach:'Vehicles',
   medicine:'Provisions',refine:'Workshop',convoy:'Kingdom',
 };
 export type Bench=keyof typeof benches;
 export type FrontierRecipe={
   id:string; bench:Bench; name:string; desc:string; cost:Cargo;
   mastery?:number; artisan?:Recipe; output?:Cost;
+  stitchId?:string;
   upgrade?:keyof Upgrades; tier?:number;
 };
 
@@ -25,6 +27,17 @@ function field(id:string,name:string,cost:Cargo,upgrade:keyof Upgrades,tier:numb
 function guild(bench:Bench,id:string,cost:Cargo,mastery=0):FrontierRecipe{
   const artisan=recipes.find(r=>r.id===id)!;
   return {bench,id,cost,mastery,artisan,name:artisan.name,desc:artisan.desc};
+}
+/** Convert the collection's display names to Frontier cargo keys, never Guild materials. */
+function pattern(id:string,mastery:number):FrontierRecipe{
+  const s=stitchById(id)!,cost:Cargo={};
+  for(const [name,n] of Object.entries(s.cost)){
+    const good=GOODS_IDS.find(key=>GOODS[key].name===name);
+    if(!good)throw Error('Unknown Frontier material '+name);
+    cost[good]=n;
+  }
+  return {id:'stitch-'+id,stitchId:id,bench:'skins',name:s.name,cost,mastery,
+    desc:s.goal+' Unlock all four cosmetic pieces for the squad.'};
 }
 function stock(id:string,name:string,cost:Cargo,output:Cost,bench:Bench='refine'):FrontierRecipe{
   const desc=bench==='convoy'?'Enough to send one unit of '+id+' to a kingdom. Choose a campaign slot in Deliveries.':
@@ -43,6 +56,7 @@ export const frontierRecipes:FrontierRecipe[]=[
   guild('forge','thornback',{hide:4,bark:3,tusk:2,iron:4},100),
   guild('forge','frostfang',{crystal:5,hide:5,silk:3,pearl:2},250),
   guild('forge','stonemaw',{heart:1,fragment:4,amber:5,shell:3},450),
+  pattern('20',100),pattern('29',450),
   guild('tailor','hood',{silk:2,herbs:1}),
   guild('tailor','pauldrons',{tusk:2,hide:1},100),
   guild('tailor','charm',{pearl:2,ore:2,silk:1},100),
@@ -66,6 +80,7 @@ export const frontierRecipes:FrontierRecipe[]=[
 
 export function frontierRequirement(h:Hunter,r:FrontierRecipe) {
   const f=h.frontier,w=worksOf(h);
+  if(r.stitchId&&h.stitches?.owned.includes(r.stitchId))return 'Owned';
   if(r.upgrade){
     const current=f?.upgrades[r.upgrade]??0;
     if(current>=r.tier!)return 'Installed';
@@ -87,6 +102,7 @@ export function craftFrontier(h:Hunter,id:string,cls?:ClassId):Hunter|null {
     f.stock[k]=f.stock[k]!-n;
   }
   if(r.upgrade)f.upgrades[r.upgrade]++;
+  if(r.stitchId)return grantStitch(next,r.stitchId);
   if(r.output)for(const [k,n] of Object.entries(r.output))next.inventory[k]=(next.inventory[k]??0)+n;
   if(r.artisan){
     if(r.artisan.kind==='meal')w.meals[id]=(w.meals[id]??0)+1;

@@ -1,4 +1,5 @@
 import { kitFor } from './Kits';
+import { notifyStitchFeat } from './StitchFeats';
 import type { ClassId } from '../config';
 
 /** The order is the persistent roster index. Do not reorder existing members. */
@@ -44,6 +45,13 @@ export const COMPANY = [
 }[];
 
 export const hearthKey='frontline.warcamp.hearth.v1';
+export const courierKey='frontline.warcamp.post.v1';
+export const courierSteps=[
+  ['gate','Take a dispatch','Fern needs the order for a new cartwheel. Can you take it to her at the quartermaster’s stall?'],
+  ['market','Give Fern the order','Reed’s seal! Here, take this brass hub to Cog in the motor pool.'],
+  ['motor','Deliver the brass hub','Perfect fit. Tell Lieutenant Reed the supply cart can roll out at dawn.'],
+  ['gate','Report back to Reed','The patrol can leave on time. You’ve earned the Crown Courier badge.'],
+];
 type Store = Pick<Storage,'getItem'|'setItem'>;
 const battleBonus=[0,1,3],storyGains=[2,4,5],supperGains=[2,2,6];
 export const marketBonus=(d:HearthData)=>battleBonus[d.levels.market];
@@ -146,6 +154,7 @@ export class Hearth {
       this.raw=raw;
       if(!this.store)temporary=undefined;
       this.warning='';
+      if(d.catches===5&&this.data.catches<5)notifyStitchFeat(store);
     }catch{
       if(!this.store)temporary={raw:this.raw,data:d};
       this.warning='Changes last until reload. Storage is full or unavailable.';

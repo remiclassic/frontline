@@ -1,9 +1,9 @@
 import { clamp } from '../core/math';
 
 export const tunes=[
-  {name:'The Stolen Sausage',keys:[0,2,4,4,5,4,2,0]},
-  {name:'A Waltz for Two Left Feet',keys:[3,5,7,6,4,2,1,3,2,0]},
-  {name:'Last Call for the Chandelier',keys:[4,2,3,4,5,7,7,6,4,1,2,0]},
+  {id:'sausage' as const,name:'The Stolen Sausage',keys:[0,2,4,4,5,4,2,0]},
+  {id:'waltz' as const,name:'A Waltz for Two Left Feet',keys:[3,5,7,6,4,2,1,3,2,0]},
+  {id:'chandelier' as const,name:'Last Call for the Chandelier',keys:[4,2,3,4,5,7,7,6,4,1,2,0]},
 ];
 
 /** Hear a request, then play it at any speed. Free play uses the same octave. */

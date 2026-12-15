@@ -7,6 +7,7 @@ import { LOOK } from '../render/Look';
 import type { Game } from '../Game';
 import type { ClassId } from '../config';
 import { cosmetic, type Look } from '../core/Career';
+import { stitchStyle } from '../core/Stitches';
 import { signature } from '../core/Celebrations';
 import { CelebrationFlourish } from './CelebrationFlourish';
 import { angleDiff, damp, smoothstep as ease } from '../core/math';
@@ -25,6 +26,7 @@ import { Mantle, brushFur } from './Mantle';
 import { costume } from './Costume';
 import { paverHeight, solePaverHeight } from './AvenueGround';
 import { shade } from '../render/creatures/Sculpt';
+import { distantPad } from '../render/creatures/stitches/Distance';
 import { isSocialEmote, SOCIAL_EMOTES, SocialPose, type Emote } from './Emotes';
 
 export type { Emote };
@@ -130,7 +132,7 @@ export class CampRig extends CharacterRig {
       if(!undead)this.head.add(new THREE.Mesh(brushFur(),sharedMat));
       this.stance=.089;
     }
-    if(hero && this.character==='fox' && this.cloth && !undead && (!look || look.pack==='standard')) {
+    if(hero && this.character==='fox' && this.cloth && !undead && (!look || look.pack==='standard'&&!stitchStyle(look.cape))) {
       this.cloth.visible=false;
       this.mantle=new Mantle(this.spine,look,this.brush);
     }
@@ -696,17 +698,21 @@ const footprint = new THREE.BufferGeometry();
 }
 
 // The battlefield silhouette carries a weapon, so make resting sleeves here.
-const sleeves = new Map<CharacterId, THREE.BufferGeometry>();
-function walkingSleeve(id: CharacterId) {
-  const cached = sleeves.get(id);
+const sleeves = new Map<string, THREE.BufferGeometry>();
+function walkingSleeve(id: CharacterId,look: Look|null) {
+  const pad=stitchStyle(look?.shoulders),plate=stitchStyle(look?.uniform);
+  const key=[id,pad?.id,plate?.id].join('.');
+  const cached = sleeves.get(key);
   if (cached) return cached;
   const a = new GeoAcc(), f = FIGURE[id], member = characterLabel(id);
   const sig = 'look' in member ? member.look.sig : member.sig;
-  a.prim(UNIT.cyl6,0,-f.arm/2,0,.158,f.arm+.08,.168,sig[0]);
-  a.prim(UNIT.cyl6,0,-f.arm-f.fore*.42,-.067,.14,f.fore,.153,sig[2],.47);
-  a.prim(UNIT.ico,0,-f.arm-f.fore*.79,-.128,.156,.15,.156,0x4a271f);
+  const {span,rise}=distantPad(pad?.style[1]);
+  const lift=rise-.078;
+  a.prim(UNIT.cyl6,0,(-f.arm+lift)/2,0,.158*span/1.22,f.arm+.08+lift,.168,pad?.colors[0]??plate?.colors[0]??sig[0]);
+  a.prim(UNIT.cyl6,0,-f.arm-f.fore*.42,-.067,.14,f.fore,.153,plate?.colors[1]??sig[2],.47);
+  a.prim(UNIT.ico,0,-f.arm-f.fore*.79,-.128,.156,.15,.156,plate?.colors[2]??0x4a271f);
   const geo = a.build();
-  sleeves.set(id,geo);
+  sleeves.set(key,geo);
   return geo;
 }
 
@@ -740,14 +746,14 @@ export class CampActor {
     game.gr.scene.add(this.root);
     // Keep a visible counter-swing even when the joint solve is culled.
     const custom=model?.distant();
-    const { torso, leg } = custom ?? characterMid(rig.character), f = FIGURE[rig.character];
+    const { torso, leg } = custom ?? characterMid(rig.character,'nwc',look), f = FIGURE[rig.character];
     const body = this.farBody = new THREE.Mesh(torso, sharedMat);
     if(custom){
       const arms=new THREE.Mesh(custom.sleeves,sharedMat);
       arms.position.y=.47*f.torso;
       body.add(arms);
     }else for(const side of [-1,1]){
-      const arm=new THREE.Mesh(walkingSleeve(rig.character),sharedMat);
+      const arm=new THREE.Mesh(walkingSleeve(rig.character,look),sharedMat);
       arm.position.set(side*f.shoulder,.47*f.torso,0);
       arm.rotation.z=side*.1;
       body.add(arm);

@@ -63,6 +63,7 @@ const gallery = (): Plugin => ({
       }
     }
     emit('docs/warcamp/index.html');
+    emit('docs/armour-skins/index.html');
     for(const shot of ['street','forge','pattern','mixed','cape'])emit('docs/workshop/'+shot+'.jpg');
     // Keep the design book separate from the playable campaign. Its offline
     // copy refers to public/ in the checkout, served from the site root here.

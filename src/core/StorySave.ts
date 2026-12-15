@@ -1,5 +1,6 @@
 import { DIFFICULTY_IDS, type Difficulty } from '../config';
 import { storyChapters, type StoryChoices } from './StoryChapters';
+import { bankStitchMilestones, notifyStitchFeat } from './StitchFeats';
 
 export const storyKey = 'frontline.story.v1';
 export const reportUnlocks = [4,8,12,14];
@@ -18,6 +19,20 @@ export function freshStory():StoryData {
 }
 export const blankStep=():Checkpoint=>({solved:false,assisted:false,battles:0,done:false,losses:0});
 export const finished=(d:StoryData)=>chapterIds.filter(id=>d.progress[id]?.done).length;
+/** Read one live run at a time. No practice copy or earlier run contributes
+ * missing reports to a later one. The last chapter includes the bell action. */
+export function storyStitches(d?:StoryData){
+  const chapters=d?finished(d):0;
+  const detours=reportIds.filter(id=>d?.progress[id]?.done);
+  const early=reportIds.slice(0,6).filter(id=>detours.includes(id)).length;
+  return {
+    '09':{have:Math.min(chapters,4),need:4},
+    '35':{have:chapters,need:16},
+    '36':{have:chapters+detours.length,need:28,detail:chapters+'/16 chapters · '+detours.length+'/12 detours'},
+    'S06':{have:Math.min(1,detours.length),need:1},
+    'S12':{have:Math.min(chapters,8)+early,need:14,detail:Math.min(chapters,8)+'/8 chapters · '+early+'/6 early detours'},
+  };
+}
 export const current=(d:StoryData)=>chapterIds[finished(d)]??'16';
 export function isOpen(d:StoryData,id:string) {
   const index=reportIds.indexOf(id);
@@ -87,12 +102,21 @@ export class StorySave {
         this.warning='Story changed in another tab. Loaded the latest checkpoint.';
         return false;
       }
+      const prior=this.damaged||this.original===null?undefined:JSON.parse(this.original) as StoryData;
+      const before=storyStitches(prior);
+      if(replace&&!bankStitchMilestones(before,storage)){
+        this.warning='Could not keep your armour rewards. Check storage before starting a new story.';
+        return false;
+      }
       if(this.damaged&&this.original!==null)storage.setItem('frontline.recovery.story.'+Date.now(),JSON.stringify({raw:this.original}));
       const raw=JSON.stringify(next);
       storage.setItem(storyKey,raw);
       if(storage.getItem(storyKey)!==raw)throw Error();
       this.original=raw;
       this.dirty=false;this.damaged=false;this.warning='';
+      const after=storyStitches(next);
+      if((Object.keys(after) as (keyof typeof after)[]).some(id=>
+        after[id].have===after[id].need&&before[id].have<before[id].need))notifyStitchFeat(storage);
     } catch {
       this.dirty=true;
       this.warning='Unable to save on this device. Progress lasts for this visit.';

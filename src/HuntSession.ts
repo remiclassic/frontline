@@ -12,6 +12,7 @@ import { kingdom, specialty } from './core/Kingdom';
 import { MAPS } from './world/maps';
 import { armorFor, consumeProvision, medicineHealing, workshopHarvest, worksOf } from './core/Economy';
 import { recipes } from './core/Recipes';
+import { recordStitchHunt } from './core/StitchFeats';
 import { DEFAULT_BATTLE, type BattleConfig } from './config';
 
 export type HuntOrder = {id:BeastId; commission?:Commission};
@@ -120,6 +121,7 @@ export class HuntSession {
       const h=loadHunter(), won=m.winner===m.player.team;
       const reward=workshopHarvest(concludeHunt(h,id,won,m.time,beast.armor));
       this.report={...reward,valley:this.signals?.report,mountain:beast.mountain?.report,saved:saveHunter(reward.next,h)};
+      if(!recordStitchHunt(this.report))g.ui.note('Hunt saved, but armour challenge progress could not be saved. Check storage.');
       const c=order.commission;
       if(won&&c&&c.id===id){
         const next=aidTown(c),good=specialty[c.town];

@@ -18,10 +18,11 @@ import { warIcon } from '../ui/WarTableIcons';
 import { button, hero, grid } from './Guide';
 import { Turntable, type Exhibit } from './Turntable';
 import { Shop } from './Shop';
+import { StitchRoom } from './StitchRoom';
 import { REGALIA } from '../core/Regalia';
 import './fitting.css';
 
-type Facility = 'armory' | 'barracks' | 'tailor' | 'motor' | 'shop' | 'celebrations';
+type Facility = 'armory' | 'barracks' | 'tailor' | 'motor' | 'shop' | 'celebrations' | 'stitches';
 type Paint = Exclude<keyof Look,'vehicle'>;
 type Garage = { model:Object3D, title:string, body:string };
 type Preset = { cls:ClassId, kit:string, look:Look };
@@ -63,7 +64,8 @@ export class Fitting {
   private signature='';
   private yaw?:number;
   private spin=false;
-  constructor(private game:Game) {}
+  readonly stitches: StitchRoom;
+  constructor(private game:Game) {this.stitches=new StitchRoom(game);}
   get previewClass() { return this.cls; }
 
   private preset(n:number):Preset|undefined {
@@ -215,12 +217,19 @@ export class Fitting {
       this.sheet=page==='armory'?'rack':page==='tailor'?equippedSkin??'':'';
       if(page==='armory')this.rack.reset(savedKit(this.cls));
       if(page==='shop')this.shop.enter(this.game.career);
+      if(page==='stitches')this.stitches.enter(this.cls);
       if(page==='celebrations')this.tint=this.game.career.celebrationFor(CLASS_CHARACTER[this.cls]);
       this.note='';
       this.spin=false;
     }
     let title=hero(this.cls).name, detail=hero(this.cls).role, body='', ability='', main='';
     const exhibit:Exhibit={cls:this.cls,look};
+    if(page==='stitches'){
+      const room=this.stitches.panel(this.cls);
+      ({title,body,detail}=room);
+      Object.assign(look,room.look);
+      exhibit.dyes=room.colors;
+    }
     if(page==='celebrations') {
       const career=this.game.career;
       Object.assign(look,hunterLook(look,undefined,career.data.regalia?.equipped,this.cls));
@@ -236,6 +245,8 @@ export class Fitting {
       title=this.shop.showingCurrent?'Equipped outfit':REGALIA[this.shop.id].name;
       detail=`<div class="shop-character">${change(-1)}<span>${hero(this.cls).name} · ${hero(this.cls).species}</span>${change(1)}</div>`;
       body=this.shop.panel(this.game.career,garmentIcons);
+      body+=grid(button('stitches:05','Marigold Hussar','300 Laurels'),button('stitches:27','Velvet Swan','900 Laurels'));
+      if(hunt.stitches?.fits[this.cls]?.some(Boolean))body+='<p>Your Armour collection covers some of these pieces. Clear those groups to reveal royal armour.</p>';
       if(equippedSkin)body+=`<p>Remove ${skinNames[equippedSkin]} at the tailor to reveal your armour.</p>`;
       const made=hunt.works?.outfits?.[this.cls];
       if(made&&(made.armor||Object.keys(made.gear).length))body+='<p>Individually fitted gear covers matching royal pieces. Remove it at the tailor or blacksmith to reveal them.</p>';
@@ -267,6 +278,7 @@ export class Fitting {
       }
       const note=skin||worn===look[this.slot]?'':worn.startsWith('hunt-')&&hunt.equipped
         ? `<p>${BEASTS[hunt.equipped].set} covers this slot. Remove the hunting set at the blacksmith to show your base outfit.</p>`
+        : worn.startsWith('stitch-')?'<p>Remove the matching piece in the Armour collection to show this style.</p>'
         : worn.startsWith('royal-')?'<p>Remove the matching royal piece in the Armour Shop to show this style.</p>'
         : '<p>Remove the matching crafted piece in the squad wardrobe to show this style.</p>';
       const dressed=Object.keys(this.game.career.data.regalia?.equipped??{}).length;
@@ -300,7 +312,7 @@ export class Fitting {
       Object.assign(look,undeadLook(look,equippedSkin));
     const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid,!!exhibit.gesture,exhibit.collection]);
     if(signature!==this.signature) {
-      if(page==='shop'&&this.stage)this.yaw=this.stage.yaw;
+      if((page==='shop'||page==='stitches')&&this.stage)this.yaw=this.stage.yaw;
       this.stage?.dispose();
       this.stage=undefined;
       this.signature=signature;
@@ -345,6 +357,12 @@ export class Fitting {
       if(action==='undead'&&!g.hollow.toggle(skin))return;
       this.yaw=this.stage?.yaw??this.yaw;
       this.sheet=action==='undead'?g.hollow.skin??'':this.previewSkin===skin?'':skin;
+    } else if(action==='thread'&&this.page==='stitches'){
+      if(id==='back'||id==='forward'){
+        const n=CLASS_IDS.length;
+        this.cls=CLASS_IDS[(CLASS_IDS.indexOf(this.cls)+(id==='back'?-1:1)+n)%n];
+        this.stitches.changeCharacter();
+      }else this.stitches.act(arg.slice(7),this.cls);
     } else if(action==='shop'&&this.page==='shop'){
       if(id==='prev'||id==='next') {
         this.cls=CLASS_IDS[(CLASS_IDS.indexOf(this.cls)+(id==='prev'?-1:1)+CLASS_IDS.length)%CLASS_IDS.length];

@@ -1,5 +1,6 @@
 import { armorDyes, pieceDyes } from '../core/ArtisanLook';
 import { gearSlots, materials, type Rarity, type Recipe } from '../core/Recipes';
+import { stitchById, stitchMarks } from '../core/Stitches';
 
 export const rarity:Record<Rarity,string>={Common:'#d1c4ad',Uncommon:'#9bd39e',Rare:'#86c6ff',Epic:'#ceb0ff',Legendary:'#ffc477',Mythic:'#ff9684'};
 const anvil='<path fill="#afc6c5" d="M2 13H20V9H46L43 21H33Q29 31 41 34V40H14V34Q26 31 22 22L12 21Z"/><path fill="#60747e" d="M11 18H44L43 21H33Q29 31 41 34L19 36L26 28L22 22Z"/><path fill="#ffe4ab" d="M2 13H20V9H46L45 12H23V16H5ZM9 1L11 6L16 7L11 8L9 12L8 8L3 7L8 6Z"/>';
@@ -145,7 +146,22 @@ function buildingIcon(id:string,level:number){
     path('#ffe89b','M1 39L12 43H36L47 39L44 46H4Z')+path('#d28a38','M24 39L30 43L24 48L18 43Z')+disc('#fff7c1',24,43,2):'';
   return `<svg class="wsIcon" aria-hidden="true" viewBox="0 0 48 48"><g${level?'':' transform="translate(3 4) scale(.875)"'}>${art}${base}${gilding}</g></svg>`;
 }
+/** Miniature pennants carry the same stitched crest as the finished cloak. */
+export function stitchEmblem(id:string){
+  const pattern=stitchById(id)!;
+  const [cloth,shadow,trim,enamel]=pattern.colors.map(dye);
+  const mark=stitchMarks[pattern.style[4]];
+  return `<svg class="wsIcon" aria-hidden="true" viewBox="0 0 48 48">
+    <path fill="${shadow}" stroke="${trim}" stroke-width="1.8" d="M6 6H42V35L24 45L6 35Z"/>
+    <path fill="${cloth}" d="M9 8H39V33L24 41L9 33Z"/>
+    <path fill="none" stroke="${trim}" stroke-dasharray="2 2" d="M11 8V32L24 39L37 32V8"/>
+    <path fill="${trim}" d="M3 3H45L47 5L45 7H3L1 5Z"/>
+    <circle cx="24" cy="22" r="12" fill="${shadow}"/>
+    <path transform="translate(24 22)" fill="${enamel}" stroke="${trim}" stroke-width="1.1" stroke-linejoin="round" d="${mark}"/>
+  </svg>`;
+}
 export function emblem(r:Recipe,level=0){
+  if(r.stitchId)return stitchEmblem(r.stitchId);
   if(r.kind==='build')return buildingIcon(r.id,level);
   if(r.kind==='gear')return wearableIcon(r.id);
   if(r.kind!=='armor')return icon(r.kind==='vehicle'?'scrap':Object.keys(r.output??{})[0]??r.kind);

@@ -1,6 +1,7 @@
 import { button,grid } from './Guide';
 import { site } from './Places';
-import { COMPANY } from '../core/Hearth';
+import { COMPANY, courierKey as errandKey, courierSteps as steps } from '../core/Hearth';
+import { notifyStitchFeat } from '../core/StitchFeats';
 
 export type Person={name:string,role:string,line:string,question:string,reply:string,place:string};
 const shops:Record<string,[string,string,string]>={
@@ -56,13 +57,6 @@ export function neighbour(id:keyof typeof neighbours):Person {
   return {name,role,line,question,reply,place};
 }
 
-const errandKey='frontline.warcamp.post.v1';
-const steps=[
-  ['gate','Take a dispatch','Fern needs the order for a new cartwheel. Can you take it to her at the quartermaster’s stall?'],
-  ['market','Give Fern the order','Reed’s seal! Here, take this brass hub to Cog in the motor pool.'],
-  ['motor','Deliver the brass hub','Perfect fit. Tell Lieutenant Reed the supply cart can roll out at dawn.'],
-  ['gate','Report back to Reed','The patrol can leave on time. You’ve earned the Crown Courier badge.'],
-];
 export class Conversations {
   step=0;
   private answer='';
@@ -97,7 +91,12 @@ export class Conversations {
     if(action==='post'&&next){
       this.answer=next[2];
       this.step++;
-      try{localStorage.setItem(errandKey,JSON.stringify(this.step))}catch{this.answer+=' Progress lasts for this visit.'}
+      try{
+        const raw=JSON.stringify(this.step);
+        localStorage.setItem(errandKey,raw);
+        if(localStorage.getItem(errandKey)!==raw)throw Error('Save interrupted');
+        if(this.complete)notifyStitchFeat(localStorage);
+      }catch{this.answer+=' Progress lasts for this visit.'}
     }
   }
   panel(){

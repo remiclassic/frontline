@@ -10,7 +10,7 @@ import { ViewModel } from '../render/ViewModel';
 import { Soldier } from '../sim/Soldier';
 import { GeoAcc, release, sharedMat, UNIT } from '../world/Geo';
 
-export type Exhibit = { cls: ClassId, look: Look, item?: string, vehicle?: T.Object3D, gesture?:string, collection?:RegaliaId };
+export type Exhibit = { cls: ClassId, look: Look, item?: string, vehicle?: T.Object3D, gesture?:string, collection?:RegaliaId, dyes?:number[] };
 
 /** A separate lens in the game's foreground pass. No player camera changes,
  * additional WebGL context or GPU-to-CPU frame copies. */
@@ -37,8 +37,10 @@ export class Turntable {
   spinning = false;
 
   private collection?:RegaliaId;
+  private dyes?:number[];
   constructor(private game: Game, spec: Exhibit) {
     this.collection=spec.collection;
+    this.dyes=spec.dyes;
     const {gr} = game;
     const vm = this.view = new ViewModel(gr.camera,0,spec.look,game.settings);
     vm.root.visible = true;
@@ -169,7 +171,8 @@ export class Turntable {
     ctx.scale(1024/w,1024/h);
     const radius = Math.min(r.width,r.height)*.45;
     const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(w*.52,radius*1.7));
-    const tint=this.gesture?['#936239','#30213b']:this.collection&&{dawn:['#976942','#39262a'],wildwood:['#347865','#172e31'],eclipse:['#625197','#24203c']}[this.collection];
+    const tint=this.dyes?this.dyes.slice(0,2).map(n=>'#'+new T.Color(n).multiplyScalar(.52).getHexString()):
+      this.gesture?['#936239','#30213b']:this.collection&&{dawn:['#976942','#39262a'],wildwood:['#347865','#172e31'],eclipse:['#625197','#24203c']}[this.collection];
     g.addColorStop(0,tint?.[0]??'#565969');
     g.addColorStop(.48,tint?.[1]??'#262d39');
     g.addColorStop(1,'#0e1119');
@@ -177,7 +180,7 @@ export class Turntable {
     ctx.fillRect(0,0,w,h);
     ctx.translate(x,y);
     ctx.strokeStyle=this.collection||this.gesture?'#f1ca7757':'#f1ca7737';
-    if(this.collection||this.gesture) {
+    if(this.collection||this.gesture||this.dyes) {
       // A quiet constellation of diamond flecks around the illuminated dais.
       for(let i=1;i<=92;i++){
         const a=i*2.4,d=radius*(.64+(i*37%71)/86),s=i%5===0?3:1.25;

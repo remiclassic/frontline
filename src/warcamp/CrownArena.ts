@@ -1,6 +1,7 @@
 import type { Game } from '../Game';
 import { MeleeControls } from '../player/MeleeControls';
 import { smoothstep } from '../core/math';
+import { recordStitchArena } from '../core/StitchFeats';
 import { ArenaStage } from '../render/ArenaStage';
 import { Lists } from '../sim/Lists';
 import { ARENA_COMBOS, type MeleeWeapon, type MeleeEvent, type Shield } from '../sim/Melee';
@@ -301,6 +302,7 @@ export class CrownArena {
       if(phase!==m.phase){
         if(m.phase==='ready'){c.reset(0);this.seatDelay=this.hold=this.opening=0;}
         if(m.phase==='over'){
+          if(!recordStitchArena(m))g.ui.note('Arena result not saved. Check storage and retry.');
           this.menu('result',results(m,this.parries),p?'fight':'watch');
           g.honors.arena(m,this.stage,this.root);
         }

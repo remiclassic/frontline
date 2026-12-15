@@ -1,5 +1,7 @@
 # FRONTLINE
 
+[Open the armour collection](https://remiclassic.github.io/frontline/play.html?armour) · [Armour guide](docs/armour-skins/PLAY.md) · [Browse all 172 pieces](https://remiclassic.github.io/frontline/docs/armour-skins/)
+
 [Visit the Golden Fox Inn](https://remiclassic.github.io/frontline/play.html?housing) · [Player housing guide](docs/PLAYER_HOUSING.md) · [Gameplay tour](docs/warcamp/housing/golden-fox.mp4)
 
 [Play Woodland Realms](https://remiclassic.github.io/frontline/play.html) · [Trailers](https://remiclassic.github.io/frontline/#trailers) · [Warcamp](https://remiclassic.github.io/frontline/docs/warcamp/) · [Landscape studio](https://remiclassic.github.io/frontline/review.html?scene=camp)

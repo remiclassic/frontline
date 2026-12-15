@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { cosmetic, type Look } from '../core/Career';
+import { stitchStyle } from '../core/Stitches';
 import { arsenalItem } from '../core/Arsenal';
 import { GeoAcc, UNIT, release } from '../world/Geo';
 import type { Match } from '../sim/Match';
@@ -174,7 +175,7 @@ export class ViewModel {
     for(const arm of this.arms){this.root.remove(arm.group);arm.dispose();release(arm.group);}
     this.arms.length=0;
     for(const side of [-1,1] as const){
-      const arm=new Arm(side,id,this.layer.material,dye,gloves,skin);
+      const arm=new Arm(side,id,this.layer.material,dye,gloves,skin,stitchStyle(look?.gloves));
       // Camp poses the hands directly, outside the battle update loop.
       const rune=arm.rune;
       if(rune)rune.onBeforeRender=()=>rune.pulse(performance.now()*.001,intensity(this.settings.data));

@@ -4,6 +4,7 @@ import { fitCuff, sleeve, wardrobe, type Side } from './Tailoring';
 import { GraveRune } from './GraveBracer';
 import { GeoAcc } from '../../world/Geo';
 import type { UndeadSkin } from '../../core/HollowNight';
+import type { Stitch } from '../../core/Stitches';
 import type { CharacterId } from '../creatures/Fox';
 import type { Grip, Socket } from './Poses';
 import type { SwimHand } from './SwimHand';
@@ -39,17 +40,17 @@ export class Arm {
   private rotation=new T.Quaternion();
   private angles=new T.Euler();
   pose:Paw;
-  constructor(readonly side:Side,readonly id:CharacterId,material:T.Material,dye?:number[],private gloves?:number[],private undead?:UndeadSkin){
+  constructor(readonly side:Side,readonly id:CharacterId,material:T.Material,dye?:number[],private gloves?:number[],private undead?:UndeadSkin,stitch?:Stitch){
     this.pose=this.getPose(side===1?'wrap':'barrel');
     this.hand=new T.Mesh(this.pose.geometry,material);
     this.hand.scale.x=side;
     const fire=undead==='graveking'?new GeoAcc():undefined;
-    this.forearm=new T.Mesh(sleeve(id,side,false,dye,gloves?.[1],undead,fire),material);
+    this.forearm=new T.Mesh(sleeve(id,side,false,dye,gloves?.[1],undead,fire,stitch),material);
     if(fire){
       this.rune=new GraveRune(fitCuff(fire,id,side));
       this.forearm.add(this.rune);
     }
-    this.upper=new T.Mesh(sleeve(id,side,true,undefined,undefined,undead),material);
+    this.upper=new T.Mesh(sleeve(id,side,true,undefined,undefined,undead,undefined,stitch),material);
     this.group.add(this.hand,this.forearm,this.upper);
     for(const child of this.group.children)child.frustumCulled=false;
   }

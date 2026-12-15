@@ -3,13 +3,14 @@ import { CLASS_IDS, type ClassId } from '../config';
 import { COMPANY } from '../core/Hearth';
 import { hunterLook, loadHunter, saveHunter, type Hunter } from '../core/Hunts';
 import { gearSlots, materials, recipes, benchRecipes, type Recipe } from '../core/Recipes';
+import { stitchById } from '../core/Stitches';
 import { buildingBenefit, clearOutfit, copyOutfit, craft, describe, equipped, equipFor, requirements, saveError, skill, worksOf } from '../core/Economy';
 import { classPortrait } from '../ui/Portraits';
 import { warIcon } from '../ui/WarTableIcons';
 import { hero } from './Guide';
 import { Turntable } from './Turntable';
 import { Handcraft, benchName, type Trade } from './Handcraft';
-import { book, card, filtered, project, wearable, workSurface } from './BenchBook';
+import { book, card, collectionLink, filtered, project, wearable, workSurface } from './BenchBook';
 import type { CraftTables } from './CraftTables';
 
 type Destination=keyof typeof benchName;
@@ -112,13 +113,14 @@ export class Crafting {
     if(this.save(next,'')){
       const xp=skill(this.h,r.profession)-old;
       const level=worksOf(this.h).buildings[r.id];
-      const reward=output||(wearable(r)?'Added to the squad wardrobe':r.kind==='build'?'Level '+level+' · '+buildingBenefit(r.id,level):
+      const reward=output||(r.stitchId?'Four pieces added to the Armour collection.':wearable(r)?'Added to the squad wardrobe':r.kind==='build'?'Level '+level+' · '+buildingBenefit(r.id,level):
         r.kind==='tool'?'Ready to use':'Stored in the warehouse');
       this.result=`<h3>${job.bonus?'Perfect work':'Project complete'}</h3>${project(r,level)}
-        <p role="status">${reward}</p><div class="cb-report">+${xp} ${r.profession} XP <span>${job.bonus?'Includes +5 bonus':job.marks+' / '+job.count+' perfect'}</span></div>
+        <p role="status">${reward}${r.lessonReward?' · '+stitchById(r.lessonReward)!.name+' unlocked':''}</p><div class="cb-report">+${xp} ${r.profession} XP <span>${job.bonus?'Includes +5 bonus':job.marks+' / '+job.count+' perfect'}</span></div>
         <div class="cb-row"><button data-camp="artisan:cancel">More recipes</button>
         ${r.kind==='build'?'<button data-camp="preview:'+r.id+'" class="gold">Preview in camp</button>':''}
-        ${wearable(r)?'<button data-camp="artisan:dress" class="gold">Fit to squad</button>':''}</div>`;
+        ${r.stitchId?collectionLink(r.stitchId,this.cls):wearable(r)?'<button data-camp="artisan:dress" class="gold">Fit to squad</button>':''}</div>
+        ${r.lessonReward?'<div class="cb-row">'+collectionLink(r.lessonReward,this.cls)+'</div>':''}`;
       this.g.audio.kingdom();
     }
   }
@@ -229,6 +231,8 @@ export class Crafting {
     return `<div class="cb-members" role="group" aria-label="Choose a character">${members}</div>
       <h3>${person.name} · ${person.species}</h3>
       <p>Craft once for everyone. Choose a piece to wear or remove it on ${person.name}.</p>
+      ${this.h.stitches?.fits[this.cls]?.some(Boolean)?'<p>Armour skins cover some pieces. Clear those slots in the Armour collection to reveal them.</p>':''}
+      <div class="cb-row">${collectionLink('',this.cls)}</div>
       ${picker}${items?`<div class="cb-list" aria-label="Crafted wearables">${items}</div>`:collection.length?
         '<div class="cb-free">No crafted pieces worn.</div>':
         '<div class="cb-free">Start at the forge or tailor. Both have a project with materials provided.</div>'}
@@ -256,7 +260,7 @@ export class Crafting {
     if(!this.showModel)this.unmount();
     const content=this.wardrobe?this.outfits():this.result||(this.job?
       workSurface(this.job,this.project,!this.g.touch&&!this.g.input.padActive):
-      book(this.station,this.h,this.list,this.filter,this.project,this.preview));
+      book(this.station,this.h,this.list,this.filter,this.project,this.preview,this.cls));
     return tabs+`<div class="cb-body">${this.note?`<div class="cb-note" role="status">${this.note}</div>`:''}${content}</div>`+
       (this.showModel?this.lens():'');
   }
