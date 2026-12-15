@@ -1,3 +1,4 @@
+import { moduleElement } from '../loot/Finish';
 import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
 import { WEAPONS } from '../config';
@@ -270,7 +271,7 @@ export class Practice {
         this.activeDef=weaponStats(item,stats);
         this.weakpoint=stats.weakpoint;
         const mods=(p.mods[item.id]??[]).map(k=>p.items.find(i=>i.id===k)!.baseId);
-        this.walker.rangeFinish={item,mods};
+        this.walker.rangeFinish={item,mods,moduleElement:moduleElement(p,item)};
       }
     }
     this.rounds=this.activeDef.mag;

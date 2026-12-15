@@ -7,7 +7,7 @@ import { FIGURE } from './creatures/Figure';
 import { finish } from './creatures/Finish';
 import { KIT, type CharacterId } from './creatures/Fox';
 import { breeches, CUT, gauntlet } from './creatures/Limbs';
-import { fine, LOD, loft, quad, ring, transformSince, tri, type Paint, type V3 } from './creatures/Sculpt';
+import { fin, fine, LOD, loft, quad, ring, transformSince, tri, type Paint, type V3 } from './creatures/Sculpt';
 import { characterKit } from './creatures/Species';
 import { drape, trainRows } from './creatures/Tailoring';
 
@@ -57,6 +57,15 @@ function facets(a:GeoAcc,rows:V3[][],tones:number[]){
   }
 }
 
+/** A raised strip of two-tone champlevé. The dark edge sinks into the
+ * surface, the brighter border catches the light on the return swing. */
+function enamel(a:GeoAcc,rows:number[][],d:Dye,pearl=false){
+  facets(a,rows.map(([x,y,z,w])=>{
+    const at=(u:number,v:number):V3=>[x+u*w,y,z+v*w];
+    return [at(-1,-.32),at(-.82,.05),at(-.63,.08),at(0,.22),at(.63,.08),at(.82,.05),at(1,-.32)];
+  }),[brass,pearl?ivory:gold,d.body,d.light,pearl?edge:rim,brass]);
+}
+
 // A stepped gold bezel around a faceted stone. Both faces can appear in
 // first person during a reverse swing. The bright centre survives shade.
 function jewel(a:GeoAcc,x:number,y:number,z:number,w:number,h:number,d:Dye){
@@ -90,6 +99,20 @@ function sword(a:GeoAcc,curved:boolean,h:number,d:Dye){
       at(.105,.21),at(.2,.34),at(.72,.21),at(1,0)];
   });
   facets(a,section,[ivory,edge,steel,d.shadow,d.light,0x94acd7,ivory]);
+  if(curved){
+    // Pearl-edged ribbon following the changing sweep of the facets.
+    enamel(a,profile.slice(0,-1).map(([t,w],i)=>
+      [sabreCurve*t**3+.21*w,.11+t*(h-.11),w*.35,i===0||i===profile.length-2?0:w*.195]),d,true);
+  }else{
+    // A tall arched window and two shorter lancets echo the tournament hall.
+    enamel(a,[[0,.194,.029,0],[0,.271,.029,.021],[0,.42,.025,.017],
+      [0,.469,.024,.012],[0,.547,.024,0]],d);
+    for(const s of [-1,1]){
+      enamel(a,[[s*.022,.2,.029,0],[s*.036,.251,.025,.012],
+        [s*.032,.354,.022,.009],[s*.024,.421,.023,0]],d);
+      a.prim(UNIT.ico,0,.394,s*.03,.014,.037,.008,ivory);
+    }
+  }
 
   // The long guard sweeps into a pair of gilded wings. The shorter
   // curved blade has one continuous loop on the outside of the glove.
@@ -110,6 +133,19 @@ function sword(a:GeoAcc,curved:boolean,h:number,d:Dye){
     loft(a,[arc(-.126,.142,.021),arc(-.15,.055,.018),arc(-.147,-.018,.025),
       arc(-.096,-.092,.021,1),arc(-.012,-.105,.019,1.5)],(_,n)=>n.x<-.4?rim:n.z>.25?gold:brass);
     jewel(a,-.147,-.008,.016,.028,.045,d);
+    for(const s of [-1,1]){
+      fin(a,[-.148,.024,s*.023],[-.134,.049,s*.023],[-.125,.127,s*.018],.012,d.light);
+      for(const [x,y] of [[-.13,-.042],[-.099,-.079],[-.06,-.099]])
+        a.prim(UNIT.ico,x,y,s*.022,.018,.018,.01,ivory);
+    }
+  }else{
+    for(const s of [-1,1])for(const face of [-1,1]){
+      for(let i=0;i<3;i++){
+        const x=(.058+i*.048)*s, y=.107+i*.007;
+        fin(a,[x,y-.014,.021*face],[x,y+.013,.021*face],
+          [x+s*.059,y+.023,.019*face],.015,i%2?d.light:d.body);
+      }
+    }
   }
   loft(a,[ring('y',[0,.079,0],.046,.038,8),ring('y',[0,.132,0],.09,.058,8),
     ring('y',[0,.193,0],.054,.031,8)],(_,n)=>n.y>.3?gold:brass,closed);
@@ -130,7 +166,7 @@ function crescent(a:GeoAcc,d:Dye){
     const at=(u:number,z:number):V3=>[l+(r-l)*u,y,z*relief];
     return [at(0,0),at(.185,.021),at(.35,.031),at(.407,.03),at(.47,.019),
       at(.72,.021),at(.805,.032),at(.95,.028),at(1,0)];
-  }),[ivory,edge,gold,steel,dyes[0].shadow,d.body,edge,brass]);
+  }),[ivory,edge,gold,steel,d.shadow,d.body,edge,brass]);
 
   const cheek=(x:number,y:number,w:number,z:number)=>ring('x',[x,y,0],z,w,8);
   loft(a,[cheek(-.224,.788,.04,.038),cheek(-.097,.817,.085,.05),
@@ -142,6 +178,15 @@ function crescent(a:GeoAcc,d:Dye){
   for(const s of [-1,1]){
     a.prim(UNIT.ico,-.171,.801,s*.044,.12,.026,.018,rim,0,0,.21);
     a.prim(UNIT.ico,-.171,.801,s*.046,.031,.076,.018,gold,0,0,.21);
+    // Mirrored wing feathers fan out from the star in the enamel field.
+    for(const up of [-1,1]){
+      for(let j=0;j<3;j++){
+        const x=-.172-j*.032, y=.795+up*(.029+j*.02), z=s*(.047-.006*j);
+        const tip:V3=[-.195-j*.028,.791+up*(.159-j*.014),s*.032];
+        fin(a,[x+.023,y,z],[x-.014,y-up*.018,z],tip,.014,j===1?d.light:gold);
+        fin(a,[x+.012,y,z+s*.004],[x-.006,y,z+s*.004],tip,.019,j===1?ivory:d.body);
+      }
+    }
   }
 }
 
@@ -164,6 +209,20 @@ function hammer(a:GeoAcc,d:Dye){
       (_,n)=>Math.abs(n.x)>.9?steel:ivory,{capEnd:true});
   }
   jewel(a,0,y,.108,.102,.126,d);
+  // Chased sun rays in a squared reliquary, linked to the team's shield.
+  for(const s of [-1,1]){
+    for(let j=0;j<12;j++){
+      const t=j*Math.PI/6,c=Math.cos(t),u=Math.sin(t);
+      const length=j%2?.113:.133;
+      fin(a,[.061*c-.018*u,y+.077*u+.014*c,s*.121],
+        [.061*c+.018*u,y+.077*u-.014*c,s*.121],
+        [length*c,y+length*.89*u,s*.116],.017,j%2?brass:rim);
+    }
+    for(const x of [-.198,.198])for(const u of [-1,1]){
+      a.prim(UNIT.ico,x,y+.064*u,s*.124,.038,.054,.019,brass);
+      a.prim(UNIT.ico,x,y+.064*u,s*.133,.024,.034,.012,d.jewel);
+    }
+  }
 }
 
 export function meleeArt(id:MeleeWeapon,team:0|1){

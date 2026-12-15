@@ -187,11 +187,39 @@ export const foxBoot = (style='standard') => once('fox:shin:boot'+variation(styl
 export function woodlandInsert(){
   return once('kit:rifle:leader:insert',a=>a.box(0,-.03,0,.03,.06,.07,KIT.steelD,-.12,0,0));
 }
+
+/** A shallow fox seal on both cheeks. The raised setting, leather and mask
+ * remain one shared batch in both poses. Omit the small eyes at distance. */
+function sentinelSeal(a:GeoAcc){
+  const rim=0xf0bc5d, oxblood=0x712532, bright=0xffe1aa;
+  for(const s of [-1,1]){
+    const at=(x:number,y:number,z:number):V3=>[s*x,.039+y,-.136+z];
+    const bezel=(x:number,r:number)=>ring('x',at(x,0,0),r,r,8,{rot:Math.PI/8});
+    loft(a,[bezel(.018,.039),bezel(.026,.036),bezel(.027,.031)],
+      (_p,n)=>Math.abs(n.x)>.7?rim:0xae7138,{capEnd:at(.028,0,0)});
+    for(const k of [-1,1]){
+      const p=(u:number,v:number,x=.03)=>at(x,v,u*k);
+      const face=(u:V3,v:V3,w:V3,c:number)=>s*k>0?tri(a,w,v,u,c):tri(a,u,v,w,c);
+      // Split the enamel field along the centre under the mask.
+      face(p(0,-.029,.0285),p(.028,-.01,.0285),p(.028,.01,.0285),oxblood);
+      face(p(0,-.029,.0285),p(.028,.01,.0285),p(0,.029,.0285),oxblood);
+      face(p(0,-.015),p(.021,.001),p(.017,.022),rim);
+      face(p(0,-.015),p(.017,.022),p(0,.011),0xcb7f38);
+      face(p(0,-.02,.031),p(.019,-.002,.031),p(.004,-.004,.031),bright);
+      if(fine())face(p(.003,-.004,.032),p(.008,-.005,.032),p(.014,.003,.032),0x242331);
+    }
+  }
+}
+
 export function leaderCarbine(separate=false) {
   return once(separate?'kit:rifle:leader:open':'kit:rifle:leader', (a) => {
-    const wood: Paint = (_c, nn) => (nn.y > 0.45 ? KIT.woodL : nn.y < -0.45 ? shade(KIT.wood, 0.82) : KIT.wood);
-    // butt stock: deep at the heel, narrowing to the wrist, with a dark butt plate
-    loft(a, [ring('z', [0, 0.005, 0.03], 0.021, 0.03, 6), ring('z', [0, -0.012, 0.15], 0.023, 0.05, 6), ring('z', [0, -0.028, 0.33], 0.026, 0.07, 6)], (c, nn) => (c.z > 0.325 ? KIT.steelD : wood(c, nn)), { capStart: true, capEnd: true });
+    const wood: Paint = (_c,n)=>n.y>.45?0xb46d43:n.y<-.45?0x512b26:0x8e4931;
+    // Walnut arch, a bright gilt welt and a folded heel of red leather.
+    const heel=(z:number,y:number,r:number,w:number)=>ring('z',[0,y,z],w,r,6);
+    loft(a,[heel(.03,.005,.03,.021),heel(.125,.01,.035,.023),heel(.188,.009,.044,.024),
+      heel(.28,-.019,.065,.026),heel(.293,-.021,.068,.027),heel(.33,-.028,.07,.026)],
+      (c,n)=>c.z>.325?KIT.steelD:c.z>.293?0x712532:c.z>.28?0xf0bc5d:wood(c,n),{capStart:true,capEnd:true});
+    sentinelSeal(a);
     // pistol grip in the same wood, a little darker
     a.box(0, -0.06, 0.03, 0.034, 0.1, 0.05, shade(KIT.wood, 0.86), 0.32, 0, 0);
     // stock body under the receiver and the long fore-end, tapering towards the muzzle

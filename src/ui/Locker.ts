@@ -1,3 +1,4 @@
+import { moduleElement } from '../loot/Finish';
 import { BAG_CAP, STASH_CAP, levelOf, space } from '../loot/Economy';
 import { commit, LOCKER_KEY, readLocker, transact, withLockerLock } from '../loot/Store';
 import type { Action, Profile } from '../loot/Types';
@@ -181,7 +182,7 @@ export class Locker {
     void import('../render/LockerStand').then(({LockerStand})=>{
       if(!host.isConnected)return;
       this.stand??=new LockerStand();
-      return this.stand.show(host,item,mods);
+      return this.stand.show(host,item,mods,moduleElement(this.p,item));
     }).catch(()=>{
       if(host.isConnected){
         host.querySelector('.lk-turn')?.remove();

@@ -7,6 +7,7 @@ import { seatLayout } from './SeatLayout';
 import { arsenalItem, type ArsenalItem } from '../core/Arsenal';
 import { clamp, damp, smoothstep } from '../core/math';
 import { GeoAcc, sharedMat } from '../world/Geo';
+import { LOD } from './creatures/Sculpt';
 import { leaderCarbine, woodlandInsert } from './creatures/Fox';
 import { buildModel, gear as buildTool } from './viewmodel/Equipment';
 import { fieldArms } from './viewmodel/FieldArms';
@@ -120,8 +121,14 @@ export class InteractionPose {
   private arm(item:ArsenalItem | typeof fieldArms[keyof typeof fieldArms]){
     let prop=this.arms.get(item.id);
     if(!prop){
-      const {mesh,mag,magPos,magEdge}=item.family==='field'?buildModel(item.id):
-        buildModel(item.base,undefined,this.finish,item.id===item.base?undefined:item);
+      const level=LOD.level;
+      let model;
+      try{
+        // Keep the profile and major enamel panels on nearby actors.
+        LOD.level=1;
+        model=item.family==='field'?buildModel(item.id):buildModel(item.base,undefined,this.finish,item);
+      }finally{LOD.level=level;}
+      const {mesh,mag,magPos,magEdge}=model;
       const whole=mag?mergeGeometries([mesh.geometry,mag.geometry.clone().translate(...magPos.toArray())]):mesh.geometry;
       prop={whole,shell:mesh.geometry,insert:mag?.geometry,home:magPos,edge:magEdge};
       this.arms.set(item.id,prop);

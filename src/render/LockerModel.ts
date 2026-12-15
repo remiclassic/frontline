@@ -11,12 +11,12 @@ const color=(css:string)=>parseInt(css.slice(1),16);
 
 /** Build the inspection piece on demand. The field and range share the
  * weapon model, finish and socket geometry. Other gear uses tabletop scale. */
-export function lockerModel(i:Item,mods:string[],material:T.Material){
+export function lockerModel(i:Item,mods:string[],material:T.Material,moduleElement?:import('../loot/Definitions').Element){
   const brand=color(MAKERS[i.maker].color), jewel=color(RARITIES[i.rarity].color);
   if(i.kind==='weapon'){
     const w=arsenalItem(i.baseId)!;
-    const model=buildModel(w.base,material,undefined,w.id===w.base?undefined:w);
-    fitOrnaments(model,{item:i,mods});
+    const model=buildModel(w.base,material,undefined,w);
+    fitOrnaments(model,{item:i,mods,moduleElement});
     if(model.melee)model.mesh.rotation.z=Math.PI*.46;
     else model.mesh.rotation.y=-Math.PI*.5;
     return model.mesh;

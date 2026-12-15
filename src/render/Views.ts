@@ -27,13 +27,14 @@ import { distantWalk } from './DistantGait';
 import { CameraSweep, equipmentContact } from '../player/CameraSweep';
 import type { Door } from '../world/Dynamic';
 import { CharacterRig } from './creatures/CharacterRig';
+import { fin, loft, ring } from './creatures/Sculpt';
 import { characterMid, CLASS_CHARACTER } from './creatures/Species';
 import { idleLoad } from './creatures/MotionStyle';
 import { FIGURE } from './creatures/Figure';
 import { WOODLAND } from './creatures/Culture';
 import { carriageWheel, coachwork, fittings, shell } from './Coachwork';
 import { cabinSeats, crewStation } from './VehicleInterior';
-import { MountView } from './MountView';
+import { coachFigurehead, MountView } from './MountView';
 import { gunnerPivot } from './SeatLayout';
 import { coachFinish, coachPaint, type CoachFinish } from '../core/ArtisanLook';
 import { lootLook } from './LootAppearance';
@@ -58,6 +59,22 @@ const cached = (key: string, make: () => THREE.BufferGeometry) => {
   if (!g) geoCache.set(key, (g = make()));
   return g;
 };
+
+/** The handheld enamel pinecone reduced to a single shared flight mesh. */
+function flyingCone(){
+  const a=new GeoAcc();
+  loft(a,[[-.1,.033],[-.063,.067],[.007,.074],[.068,.048],[.082,.026]]
+    .map(([y,r])=>ring('y',[0,y,0],r,r,8)),0x344536,{capStart:true,capEnd:true});
+  for(let i=0;i<3;i++)for(let j=0;j<8;j++){
+    const t=(j+.5*i)*Math.PI/4,x=Math.sin(t),z=Math.cos(t),y=.062-i*.043;
+    const r=i===0?.058:.076;
+    fin(a,[x*r-.029*z,y,z*r+.029*x],[x*r+.029*z,y,z*r-.029*x],
+      [x*(r+.005),y-.054,z*(r+.005)],.019,i===0?0xc08b44:j%2?0x496950:0x3b5446);
+  }
+  a.prim(UNIT.cyl,0,.065,0,.121,.014,.121,0xf4bc5e);
+  a.prim(UNIT.ico,0,.105,0,.071,.091,.059,0x966431);
+  return a.build();
+}
 
 /** Team colours with the player's chosen uniform applied. Shoulder patches keep the faction colour so sides stay readable. */
 function dress(team: number, look?: Look | null) {
@@ -400,7 +417,7 @@ export class VehicleView {
       this.body = body(a);
       this.turret = new THREE.Group();
       const tm = crew(this.turret,1.5);
-      this.barrel = new THREE.Mesh(new GeoAcc().prim(UNIT.cyl, 0, 0, -2.3, 0.22, 4.6, 0.22, dark, Math.PI / 2, 0, 0, 0).prim(UNIT.cyl, 0, 0, -4.5, 0.34, 0.5, 0.34, 0x1b1c1d, Math.PI / 2, 0, 0, 0).prim(UNIT.cyl, 0, 0, -1.6, 0.32, 0.8, 0.32, 0x3a3d36, Math.PI / 2, 0, 0, 0).build(), sharedMat);
+      this.barrel = new THREE.Mesh(coachFigurehead('stag',T.vehicle,T.accent),sharedMat);
       this.barrel.position.set(0, 0.45, -1.5);
       this.turret.add(tm, this.barrel);
       this.root.add(this.turret);
@@ -454,7 +471,7 @@ export class VehicleView {
       this.body = body(a);
       this.turret = new THREE.Group();
       const tm = crew(this.turret,.85);
-      this.barrel = new THREE.Mesh(new GeoAcc().prim(UNIT.cyl, 0, 0, -0.8, 0.1, 1.6, 0.1, dark, Math.PI / 2, 0, 0, 0).build(), sharedMat);
+      this.barrel = new THREE.Mesh(coachFigurehead('gull',T.vehicle,T.accent),sharedMat);
       this.barrel.position.set(0, 0.45, -0.3);
       this.turret.add(tm, this.barrel);
       this.root.add(this.turret);
@@ -512,7 +529,7 @@ export class VehicleView {
       for (const z of [-2.1, 0, 2.1]) for (const x of [-1.42, 1.42]) this.addWheel(wg, x, 0.57, z);
       this.turret = new THREE.Group();
       const tm = crew(this.turret,1.85);
-      this.barrel = new THREE.Mesh(new GeoAcc().prim(UNIT.cyl, 0, 0, -1.4, 0.15, 2.7, 0.15, dark, Math.PI / 2, 0, 0, 0).prim(UNIT.cyl, 0, 0, -2.7, 0.24, 0.4, 0.24, 0x1b1c1d, Math.PI / 2, 0, 0, 0).build(), sharedMat);
+      this.barrel = new THREE.Mesh(coachFigurehead('fox',T.vehicle,T.accent),sharedMat);
       this.barrel.position.set(0, 0.3, -0.95);
       this.turret.add(tm, this.barrel);
       this.root.add(this.turret);
@@ -783,7 +800,7 @@ export class EntityViews {
     m.ev.on('rallyRemove', drop);
     m.ev.on('fobRemove', drop);
     m.ev.on('structRemove', drop);
-    const ng = cached('nade', () => new GeoAcc().prim(UNIT.ico, 0, 0, 0, 0.16, 0.2, 0.16, 0x3d4a32).box(0, 0.12, 0, 0.05, 0.06, 0.05, 0x8d9296).build());
+    const ng = cached('nade',flyingCone);
     for (let i = 0; i < 10; i++) { const n = new THREE.Mesh(ng, sharedMat); n.visible = false; this.group.add(n); this.nades.push(n); }
     if(m.battle.wildlife) {
       const shape=cached('rook-wing',()=>new GeoAcc()

@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import { equipmentMaterial } from './viewmodel/Surfaces';
 import { lockerModel, disposeLockerModel } from './LockerModel';
 import type { Item } from '../loot/Types';
 
@@ -12,6 +13,7 @@ export class LockerStand {
   private scene=new T.Scene();
   private group=new T.Group();
   private mesh?:T.Mesh;
+  private craft=equipmentMaterial();
   private material=new T.MeshStandardMaterial({vertexColors:true,roughness:.63,metalness:.13});
   private zoom=1;
   private yaw=.36;
@@ -64,11 +66,11 @@ export class LockerStand {
     if(this.mesh)disposeLockerModel(this.mesh);
     this.mesh=undefined;
   }
-  async show(host:HTMLElement,item:Item,mods:string[]){
+  async show(host:HTMLElement,item:Item,mods:string[],element?:import('../loot/Definitions').Element){
     this.hide();
     await this.ready;
     if(this.disposed||!host.isConnected)return;
-    const mesh=this.mesh=lockerModel(item,mods,this.material);
+    const mesh=this.mesh=lockerModel(item,mods,item.kind==='weapon'?this.craft:this.material,element);
     const box=new T.Box3().setFromObject(mesh,true), size=box.getSize(new T.Vector3());
     const scale=1/Math.max(size.x,size.y,size.z);
     mesh.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-scale);
@@ -93,7 +95,7 @@ export class LockerStand {
   }
   dispose(){
     this.disposed=true;this.hide();cancelAnimationFrame(this.frame);
-    this.material.dispose();
+    this.craft.dispose();this.material.dispose();
     void this.ready.then(()=>this.renderer.dispose(),()=>{});
   }
 }

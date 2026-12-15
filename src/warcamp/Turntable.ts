@@ -35,6 +35,8 @@ export class Turntable {
   private pitch = 0;
   yaw = 0;
   spinning = false;
+  private shimmer?: (phase:number)=>void;
+  private displayTime=0;
 
   private collection?:RegaliaId;
   private dyes?:number[];
@@ -74,6 +76,8 @@ export class Turntable {
     } else if (spec.item) {
       const model=vm.modelFor(spec.item);
       object = model.mesh.clone();
+      // The clone shares geometry with this turntable's private viewmodel.
+      this.shimmer=model.pulse;
       if(model.melee)object.rotation.x=-Math.PI/2;
       object.visible = true;
       this.yaw = Math.PI/2 - .16;
@@ -224,6 +228,11 @@ export class Turntable {
     this.frame(r);
     if (this.spinning) this.yaw += dt*.61;
     const reduced=this.game.settings.data.reducedMotion;
+    if(this.shimmer){
+      this.displayTime=(this.displayTime+dt)%4.6;
+      const calm=reduced||this.game.settings.data.quality==='low';
+      this.shimmer(calm||this.displayTime>1.25?-1:this.displayTime/1.25);
+    }
     if(this.gesture&&reduced) {
       if(!this.still)for(let i=0;i<6;i++)this.pose(.08);
       this.still=true;

@@ -1,8 +1,10 @@
 import * as T from 'three/webgpu';
-import type { ArsenalItem } from '../../core/Arsenal';
+import { arsenalItem, type ArsenalItem } from '../../core/Arsenal';
 import { GeoAcc, UNIT, sharedMat } from '../../world/Geo';
 import { loft, ring, shade, type V3 } from '../creatures/Sculpt';
-import { adorn, enamel, meleeModel, sidearm } from './ArsenalArt';
+import { adorn, enamel, carvedStock } from './ArsenalArt';
+import { meleeModel, sidearm } from './Handcraft';
+import { markSurface, surfaceGeometry, glimmer } from './Surfaces';
 import { fieldModel } from './FieldArms';
 import { isFieldWeapon } from '../../sim/FieldCaches';
 import { closed,metres } from './Tailoring';
@@ -19,6 +21,7 @@ const colours={
 };
 type Long=keyof typeof colours;
 function bevel(a:GeoAcc,x:number,y:number,z:number,width:number,height:number,depth:number,c:number,b=4){
+  if(Math.min(width,height,depth)<=7){a.box(x,y,z,width,height,depth,c);return;}
   const cut=Math.min(b,width*.28,height*.28,depth*.27);
   const profile=(l:number,inset:number):V3[]=>{
     const w=width/2-inset,h=height/2-inset,k=cut*.88;
@@ -29,7 +32,8 @@ function bevel(a:GeoAcc,x:number,y:number,z:number,width:number,height:number,de
     (_,n)=>Math.abs(n.z)>.25&&Math.abs(n.z)<.99?shade(c,1.095):n.y<-.4?shade(c,.74):n.y>.5?shade(c,1.045):c,closed);
 }
 function barrel(a:GeoAcc,x:number,y:number,start:number,end:number,r:number,c:number){
-  const section=(z:number,k:number)=>ring('z',[x,y,z],r*k,r*k,12);
+  if(end-start<=12){a.prim(UNIT.cyl,x,y,(start+end)/2,2*r,end-start,2*r,c,Math.PI/2);return;}
+  const section=(z:number,k:number)=>ring('z',[x,y,z],r*k,r*k,10);
   const b=Math.min(2,(end-start)*.3);
   loft(a,[section(start,.88),section(start+b,1),section(end-b,1),section(end,.88)],(_,n)=>Math.abs(n.z)>.2&&Math.abs(n.z)<.95?shade(c,1.12):c,closed);
 }
@@ -37,6 +41,7 @@ function pin(a:GeoAcc,x:number,y:number,z:number,r=3,c=brass){
   a.prim(UNIT.cyl,x,y,z,r*2,3,r*2,c,0,0,Math.PI/2);
 }
 function handle(a:GeoAcc,id:Item){
+  const start=a.pos.length;
   const {at:[x,cy,cz],angles:[tilt]}=presentation(id).right;
   const y=cy*1000,z=cz*1000;
   a.box(0,y,z,x*2000,111,44,0x522e22,tilt);
@@ -45,6 +50,7 @@ function handle(a:GeoAcc,id:Item){
     a.box(s*x*1000,y,z,3,96,36,oak,tilt);
     pin(a,s*(x*1000+2),y-39,z+6);
   }
+  markSurface(a,start,'hide');
 }
 function longModel(a:GeoAcc,id:Long,length:number,finish?:number[],item?:ArsenalItem){
   const [paint,body,front,,back,join]=colours[id], tint=finish?.[0]??paint;
@@ -53,8 +59,7 @@ function longModel(a:GeoAcc,id:Long,length:number,finish?:number[],item?:Arsenal
   const wide=id==='lmg'?65:55;
   bevel(a,0,0,(70-join)/2,wide,84,join+70,finish?.[1]??body,8);
   const end=back*(item&&item.variant%2 ? .74 : .84);
-  bevel(a,0,3,(end+65)/2,47,72,end-65,tint,8);
-  bevel(a,0,-2,end,51,84,19,black,5);
+  if(item)carvedStock(a,item,end,tint);
   bevel(a,0,38,(64-join)/2,wide+1,15,join+65,iron);
   for(const s of [-1,1]){
     const x=s*wide/2;
@@ -62,7 +67,7 @@ function longModel(a:GeoAcc,id:Long,length:number,finish?:number[],item?:Arsenal
     bevel(a,x+s*1.4,16,-34,3,4,56,edge,1);
     pin(a,x,-25,47,6,edge);pin(a,x+s,-25,47,3,iron);
     pin(a,x,-24,-74,3);
-    a.box(s*24,10,116,2,4,65,shade(tint,1.11));
+
   }
   handle(a,id);
   const drop=id==='lmg'?18:12;
@@ -71,7 +76,9 @@ function longModel(a:GeoAcc,id:Long,length:number,finish?:number[],item?:Arsenal
   barrel(a,0,11,-length-10,-length+32,15,black);
   barrel(a,0,11,-front-23,-front+5,17,black);
   bevel(a,0,3,-(front+join)/2,w-4,h-4,front-join+5,tint,7);
+  const fore=a.pos.length;
   bevel(a,0,-10,-(front+join)/2,w,h-19,front-join-5,id==='pdw'?edge:oak,6);
+  markSurface(a,fore,'timber');
   for(const side of [-1,1]){
     const x=w*.5*side;
     for(let z=join+20;z<front-10;z+=26){
@@ -162,6 +169,12 @@ export function gear(a:GeoAcc,id:Item,finish?:number[]){
       bevel(a,0,66,-140,106,13,24,oak);
       for(let i=-1;i<=1;i++)a.box(i*18,-27,-73,11,31,4,brass,0,0,-.27);break;
     case 'grenade':
+      // A cone of pressed enamel, with the camp's gilt seed seal.
+      for(let i=0;i<3;i++)for(let j=0;j<8;j++){
+        const t=(j+i*.5)*Math.PI/4, r=i===0?32:36;
+        a.prim(UNIT.ico,Math.cos(t)*r,i*17-23,-100+Math.sin(t)*r,10,28,24,
+          i===2?0xb07e39:j%2?0x496950:0x3b5446,.1,-t);
+      }
       loft(a,[-51,-43,-24,16,36,41].map((y,i)=>ring('y',[0,y,-100],[20,31,37,37,29,19][i],[20,31,37,37,29,19][i],12)),0x505736,closed);
       for(const y of [-23,11,29])a.prim(UNIT.cyl,0,y,-100,y===29?69:77,5,y===29?69:77,y===29?brass:0x303522);
       bevel(a,0,48,-99,32,23,29,iron);bevel(a,9,60,-92,48,9,18,edge);break;
@@ -178,21 +191,26 @@ export function gear(a:GeoAcc,id:Item,finish?:number[]){
 }
 
 export function buildModel(id:Item,material:T.Material=sharedMat,finish?:number[],item?:ArsenalItem):Model{
+    item??=arsenalItem(id);
     const melee=item?.family==='melee';
     const paint=item?enamel(item,finish):finish;
     const a=new GeoAcc(),long=!melee&&id in colours,gun=long||(!melee&&id==='pistol');
+    const finishMesh=(g:T.BufferGeometry,raw:GeoAcc)=>material.userData.craft?surfaceGeometry(g,raw):g;
     if(isFieldWeapon(id)) {
       handle(a,id);
-      return fieldModel(id,a,material);
+      const field=fieldModel(id,a,material);
+      finishMesh(field.mesh.geometry,a);
+      if(field.mag&&material.userData.craft)surfaceGeometry(field.mag.geometry);
+      return field;
     }
     const length=long?colours[id as Long][3]+(item?(item.variant%4)*19:0):0;
     const sightZ=long?longModel(a,id as Long,length,paint,item):0;
-    if(melee)meleeModel(a,item,paint![0]);
+    if(melee&&item)meleeModel(a,item,paint![0]);
     else if(!long){
       gear(a,id,paint);
       if(item)sidearm(a,item,paint![0]);
     }
-    const mesh=new T.Mesh(metres(a),material);
+    const mesh=new T.Mesh(finishMesh(metres(a),a),material);
     mesh.name=item?.id??id;mesh.frustumCulled=false;
     const muzzle=new T.Vector3(0,long?.011:.03,long?-(length+10)*.001:-.19);
     const sight=new T.Vector3(0,id==='pistol'?.057:id==='dmr'?.088:id==='optic'?0:.083,sightZ*.001);
@@ -207,9 +225,12 @@ export function buildModel(id:Item,material:T.Material=sharedMat,finish?:number[
       for(let k=-1;k<=1;k++)bevel(b,0,-height*.49,k*depth*.23,width+3,height*.72,5,box?0x646846:iron,1);
       bevel(b,0,-height,0,width+5,10,depth+5,iron,2);
       if(item&&!pistol)bevel(b,0,-height+14,0,width+5,6,depth+4,item.variant%2?brass:item.color,2);
-      mag=new T.Mesh(metres(b),material);mag.position.copy(magPos);mesh.add(mag);
+      mag=new T.Mesh(finishMesh(metres(b),b),material);mag.position.copy(magPos);mesh.add(mag);
     }
-    return {base:id,melee,mesh,muzzle,sight,dot:long&&id!=='dmr',mag,magPos,magEdge:new T.Vector3(-width*.0005,-height*.001-.006,0)};
+    const glow=item?.family==='hunt'?(['split','heart','wings'] as const)[item.variant%3]:
+      item?.family==='launcher'?'star':item?.id==='winterblade'?'ice':undefined;
+    const pulse=glow&&material.userData.craft?glimmer(mesh.geometry,glow):undefined;
+    return {base:id,melee,mesh,muzzle,sight,pulse,dot:long&&id!=='dmr',mag,magPos,magEdge:new T.Vector3(-width*.0005,-height*.001-.006,0)};
 }
 export function buildModels(material:T.Material=sharedMat,finish?:number[]){
   const models={} as Record<Item,Model>;
@@ -220,5 +241,6 @@ export interface Model {
   base:Item; melee:boolean;
   mesh:T.Mesh; muzzle:T.Vector3; sight:T.Vector3; dot:boolean;
   mag:T.Mesh|null;magPos:T.Vector3;magEdge:T.Vector3;
+  pulse?:(phase:number)=>void;
   setCharge?:(fraction:number)=>void;
 }

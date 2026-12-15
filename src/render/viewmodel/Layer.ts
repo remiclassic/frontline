@@ -1,11 +1,13 @@
 import * as T from 'three/webgpu';
 import { mix, float, smoothstep, vertexColor } from 'three/tsl';
+import { equipmentMaterial } from './Surfaces';
 import { DEFAULT_FOV } from './Poses';
 
 /** Independent lens and depth buffer. All shading stays in linear space. */
 export class Layer {
   readonly scene=new T.Scene();
   readonly camera=new T.PerspectiveCamera(DEFAULT_FOV,1,.015,5);
+  readonly equipment=equipmentMaterial();
   readonly material=new T.MeshStandardNodeMaterial({vertexColors:true,roughness:.72,metalness:.065});
   readonly key=new T.DirectionalLight(0xffddac,3.3);
   readonly sky=new T.HemisphereLight(0xd5e4ff,0xa67262,1.6);

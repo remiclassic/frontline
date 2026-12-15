@@ -1,5 +1,6 @@
 import { MECH_COLORS, type MechLoadout } from '../core/Mechs';
 import { UNIT } from '../world/Geo';
+import { fin, type V3 } from './creatures/Sculpt';
 import { MechForge, brass, bronze, coal, crest, edge, gold, half, inlay, ivory, nickel, sides, steel } from './MechForge';
 
 type Frame=MechLoadout['frame'];
@@ -195,6 +196,47 @@ export function shoulder(a:MechForge,l:MechLoadout,side:number,near:boolean){
   for(let k=-1;k<=1;k++)a.box(k*.086,.21,-.626,.026,.154,.014,nickel,0,0,-.198);
 }
 
+/** Each frame has its own heraldic silhouette. Keep the outer sweep at
+ * distance and fold the extra inlay into the near casting only. */
+function armHeraldry(a:MechForge,l:MechLoadout,near:boolean){
+  const paint=MECH_COLORS[l.paint], trim=inlay(l);
+  for(const sign of sides){
+    if(l.frame==='support'){
+      // A bloom of protective leaves around the luminous jade centre.
+      for(const h of sides){
+        const tip:V3=[sign*.204,h*.264,-1.532];
+        fin(a,[sign*.265,0,-.954],[sign*.069,h*.278,-1.067],tip,.113,paint);
+        if(near)fin(a,[sign*.259,h*.091,-1.045],[sign*.181,h*.247,-1.113],tip,.122,brass);
+      }
+      if(near)a.prim(UNIT.ico,sign*.294,0,-1.14,.078,.122,.332,0x70ffd0);
+    }else if(l.frame==='siege'){
+      // Broad sloping shoulders like the paws of the stone lions at the gate.
+      for(const h of sides){
+        const tip:V3=[sign*.443,h*.262,-.892];
+        fin(a,[sign*.335,h*.027,-1.134],[sign*.149,h*.096,-1.758],tip,.16,paint);
+        if(near)fin(a,[sign*.384,h*.089,-1.156],[sign*.186,h*.124,-1.677],tip,.101,gold);
+      }
+    }else{
+      const swift=l.frame==='scout',x=swift?.124:.26;
+      const tip:V3=[sign*(swift?.291:.318),swift?.218:.307,-.877];
+      fin(a,[sign*x,.089,-1.734],[sign*x,-.132,-1.051],tip,.124,paint);
+      if(near){
+        fin(a,[sign*(x+.043),.062,-1.627],[sign*(x+.062),.013,-1.207],tip,.101,gold);
+        fin(a,[sign*x,-.038,-1.486],[sign*x,-.14,-1.372],
+          [sign*(x+.093),-.164,-.935],.079,swift?trim:bronze);
+      }
+    }
+    if(!near)continue;
+    // Faceted brooch under the three dark vents. The rim retains contrast
+    // on ivory and black custom paint alike.
+    a.prim(UNIT.cyl6,sign*.368,-.132,-.481,.29,.033,.29,coal,0,0,half)
+      .prim(UNIT.cyl6,sign*.387,-.132,-.481,.237,.021,.237,brass,0,0,half)
+      .prim(UNIT.ico,sign*.401,-.132,-.481,.052,.197,.16,paint)
+      .prim(UNIT.ico,sign*.425,-.132,-.481,.034,.111,.087,trim);
+    for(const z of [-.65,-.314])a.prim(UNIT.ico,sign*.363,-.132,z,.034,.065,.063,nickel);
+  }
+}
+
 /** One arm ends in a gauntlet or a field clamp, the other is a frame-specific
  * tool. The whole forearm pivots at the elbow. */
 export function forearm(a:MechForge,l:MechLoadout,side:number,near:boolean){
@@ -251,6 +293,7 @@ export function forearm(a:MechForge,l:MechLoadout,side:number,near:boolean){
     a.disc(0,0,-2.047,.306,.383,edge);
     a.disc(0,0,-2.24,.235,.026,coal);
   }
+  armHeraldry(a,l,near);
   if(!near)return;
   for(let k=0;k<3;k++)a.box(.363*side,.125,-.613+.122*k,.021,.169,.069,coal,.143);
   for(const x of [-.264,.264])a.rivet(x,.248,-.825,.063);

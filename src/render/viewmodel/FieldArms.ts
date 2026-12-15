@@ -1,8 +1,9 @@
 import * as T from 'three/webgpu';
 import type { FieldWeapon } from '../../sim/FieldCaches';
 import { GeoAcc, UNIT } from '../../world/Geo';
-import { fin, loft, ring, shade } from '../creatures/Sculpt';
+import { fin, loft, ring, shade, type V3 } from '../creatures/Sculpt';
 import { closed, metres } from './Tailoring';
+import { markSurface } from './Surfaces';
 import type { Model } from './Equipment';
 
 /** The field finds have their own silhouettes and grips, outside the kit catalogue. */
@@ -27,6 +28,7 @@ function band(a:GeoAcc,z:number,r:number,depth:number,color:number|T.Color){
  * an exposed ember. Keep the profile low along the very centre of the head. */
 function dragon(a:GeoAcc) {
   const {body,dark}=fieldArms.emberwake;
+  const ceramic=a.pos.length;
   turn(a,[[-543,33],[-578,52],[-659,46],[-682,59],[-719,60],[-822,43]],dark);
   for(let j=0;j<5;j++){
     const z=-570-j*22;
@@ -42,6 +44,19 @@ function dragon(a:GeoAcc) {
     fin(a,[s*68,47,-695],[s*70,62,-715],[s*62,34,-790],14,gold);
     fin(a,[s*37,-5,-736],[s*43,8,-764],[s*53,-61,-805],26,0xffdf94);
     a.prim(UNIT.ico,s*61,32,-665,20,31,41,coal);
+    // A glazed crest folds back over the temple. The dark incision and
+    // irregular gold line run across the raised part of each ceramic scale.
+    for(let i=0;i<3;i++){
+      const x=s*(64+i*4),y=53-i*18,z=-697+i*3;
+      const tip:V3=[s*(110-i*5),100-i*28,z+79-i*6];
+      fin(a,[x,y+6,z],[x,y-29,z-22],tip,24,0xe78a39);
+      fin(a,[x+s*9,y+3,z+3],[x+s*10,y-23,z-16],tip,17,i===1?0xc34825:body);
+      fin(a,[x+s*17,y-5,z+10],[x+s*17,y-9,z+9],
+        [tip[0]-s*5,tip[1]-10,tip[2]-12],4,0xffca66);
+    }
+    // The pupil is a deep slit within a brighter iris.
+    a.prim(UNIT.ico,s*75,34,-731,6,20,8,black,.26);
+    a.prim(UNIT.ico,s*78,40,-734,4,6,5,0xfff7c2);
     for(let j=0;j<3;j++) {
       const z=-682-j*32;
       fin(a,[s*12,70-j*5,z],[s*46,47-j*5,z-7],[s*44,82-j*6,z+47],16,j===0?gold:body);
@@ -51,32 +66,78 @@ function dragon(a:GeoAcc) {
   band(a,-829,50,14,gold);
   band(a,-837,39,7,black);
   band(a,-842,31,6,coal);
+  markSurface(a,ceramic,'enamel');
 }
 
 /** A bell of deep blue enamel with silver flutes and a suspended crystal. */
 function bell(a:GeoAcc) {
   const {body,dark}=fieldArms.shatterbell;
-  turn(a,[[-436,30],[-478,52],[-492,59],[-540,48],[-604,62],[-670,94]],body);
+  const ceramic=a.pos.length;
+  turn(a,[[-436,30],[-478,52],[-492,59],[-540,48],[-574,54],[-602,43]],body);
+  markSurface(a,ceramic,'enamel');
+  const flutes=a.pos.length;
   band(a,-469,52,19,dark);
   band(a,-485,64,16,ice);
   band(a,-504,58,12,frost);
   for(let j=0;j<8;j++){
     const t=(j+.5)*Math.PI/4, x=Math.cos(t),y=Math.sin(t);
-    fin(a,[x*64,11+y*64,-600],[x*60,11+y*60,-665],[x*105,11+y*105,-668],21,ice);
+    // Open windows between flutes reveal the crystal and its darker back.
+    const rib=(z:number,r:number,w:number,h:number):V3[]=>[
+      [x*r-y*w,11+y*r+x*w,z],[x*(r+h),11+y*(r+h),z],
+      [x*r+y*w,11+y*r-x*w,z],[x*(r-h),11+y*(r-h),z],
+    ];
+    loft(a,[rib(-557,46,17,10),rib(-591,56,22,11),rib(-626,69,13,7),
+      rib(-660,89,15,10),rib(-672,94,20,9)],(_,n)=>
+      n.x*x+n.y*y<0?dark:n.x*y-n.y*x>.1?0x7d9ccc:ice,closed);
     fin(a,[x*56,11+y*56,-566],[x*61,11+y*61,-605],[x*91,11+y*91,-527],20,ice);
-    a.prim(UNIT.ico,x*67,11+y*67,-612,23,23,62,frost);
+    a.prim(UNIT.ico,x*67,11+y*67,-598,16,16,43,frost);
   }
-  band(a,-658,98,14,dark);
-  band(a,-669,102,14,ice);
-  band(a,-677,89,5,dark);
-  band(a,-681,70,6,frost);
-  a.prim(UNIT.ico,0,11,-683,106,106,62,0x86e9ff);
+  band(a,-603,44,6,dark);
+  const lip=(z:number,r:number)=>ring('z',[0,11,z],r,r,16);
+  loft(a,[lip(-655,90),lip(-667,102),lip(-675,99),lip(-681,91),lip(-675,85),
+    lip(-655,84),lip(-655,90)],(p,n)=>n.z<-.4?ice:p.z<-663?0x6487c6:dark);
+  markSurface(a,flutes,'metal');
+  const crystal=a.pos.length;
+  loft(a,[[-618,1],[-643,27],[-669,47],[-686,42],[-714,.5]]
+    .map(([z,r])=>ring('z',[0,11,z],r,r,6,{rot:Math.PI/6})),
+    (_,n)=>n.y>.4?0xdbfaff:n.x>.32?0x46c2ef:n.y<-.44?0x4459cf:0x869dfa,closed);
+  markSurface(a,crystal,'crystal');
+}
+
+/** The gilt cracks and the light caught in the bell respond to the same
+ * steps as the dial. Store only this short run of luminous vertex colours. */
+function chargeInlay(a:GeoAcc,fire:boolean){
+  const first=a.vertexCount;
+  for(const s of [-1,1]){
+    if(fire){
+      const seam=[[61,19,-766],[66,7,-746],[65,11,-724],[68,-3,-707],[76,5,-680]];
+      for(let i=1;i<seam.length;i++){
+        const [x,y,z]=seam[i-1],[u,v,w]=seam[i];
+        fin(a,[s*x,y-3,z],[s*x,y+3,z],[s*u,v,w],5,0xff8733);
+      }
+      a.prim(UNIT.ico,s*67,10,-724,8,11,10,coal);
+    }else{
+      a.prim(UNIT.ico,s*26,11,-671,36,27,48,frost);
+      for(let i=0;i<4;i++){
+        const t=(i+.5)*Math.PI/4;
+        a.prim(UNIT.ico,s*100*Math.sin(t),11+100*Math.cos(t),-670,13,13,17,frost);
+      }
+    }
+    // Echo the same colours beside the dial, visible from first person.
+    a.prim(UNIT.ico,s*13,52,fire?185:134,14,10,48,fire?coal:frost);
+  }
+  const lit=a.col.slice(first*3);
+  return (attr:T.BufferAttribute|T.InterleavedBufferAttribute,level:number)=>{
+    const k=.19+.81*level;
+    for(let i=0;i<lit.length;i+=3)attr.setXYZ(first+i/3,k*lit[i],k*lit[i+1],k*lit[i+2]);
+  };
 }
 
 /** The enamel gauge fills clockwise. The four large marks each stand for
  * one pulse. Only a step change repaints the first-person geometry. */
 function chargeDial(a:GeoAcc,id:FieldWeapon,z:number) {
   const fire=id==='emberwake', {body,dark,trim}=fieldArms[id], core=fire?coal:frost;
+  const illuminate=chargeInlay(a,fire);
   band(a,z+4,46,5,trim);
   band(a,z+8,41,4,black);
   band(a,z+12,24,6,trim);
@@ -103,6 +164,7 @@ function chargeDial(a:GeoAcc,id:FieldWeapon,z:number) {
     const next=Math.ceil(T.MathUtils.clamp(fraction,0,1)*steps);
     if(next===last)return;
     const attr=geometry.getAttribute('color'), color=next>last?core:off;
+    illuminate(attr,next/steps);
     for(let i=from+span*Math.min(next,last);i<from+span*Math.max(next,last);i++)
       attr.setXYZ(i,color.r,color.g,color.b);
     attr.needsUpdate=true;
@@ -141,8 +203,10 @@ export function fieldModel(id:FieldWeapon,a:GeoAcc,material:T.Material):Model {
   a.box(0,159,-124,38,9,23,trim);
   a.box(0,45,(tail+63)/2,16,18,tail-63,body);
   a.prim(UNIT.ico,0,55,tail-62,32,15,48,core);
+  const wrap=a.pos.length;
   a.box(0,0,(join+end)/2,fire?60:54,fire?76:70,join-end,0x67372a);
   for(let z=join-16;z>end;z-=28)a.box(0,4,z,fire?61:55,fire?72:66,16,dark);
+  markSurface(a,wrap,'hide');
   for(const s of [-1,1]){
     a.box(s*(fire?30:27),24,(join+end)/2,4,5,join-end,trim);
     a.box(s*(fire?30:27),14,(join+end)/2,3,8,join-end,body);

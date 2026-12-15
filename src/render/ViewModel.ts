@@ -100,6 +100,8 @@ export class ViewModel {
   private controls?:Controls;
   private enter=0;
   private pending=0;
+  private glowUntil=-1;
+  private glowId='';
   private readonly finish?:number[];
   private readonly charm?:string;
   cur='rifle';
@@ -108,7 +110,7 @@ export class ViewModel {
     private settings:{data:Preferences}={data:{reducedMotion:false,headBob:1}}){
     this.finish=look?cosmetic('camo',look.camo).colors:undefined;
     this.charm=look?.charm;
-    this.models=buildModels(this.layer.material,this.finish);
+    this.models=buildModels(this.layer.equipment,this.finish);
     this.layer.scene.add(this.root);this.root.add(this.mount);
     for(const id of items)this.attach(this.models[id]);
     const ink=flashStar();
@@ -134,14 +136,23 @@ export class ViewModel {
     if(Object.hasOwn(this.models,id))return this.models[id];
     const item=arsenalItem(id);
     if(!item)throw new Error('No equipment model for '+id);
-    const model=buildModel(item.base,this.layer.material,this.finish,item);
+    const model=buildModel(item.base,this.layer.equipment,this.finish,item);
     this.attach(model);
     return this.models[id]=model;
   }
   bind(m:Match){
     this.motion.bind(m);
+    const pulse=(id:string)=>{
+      this.glowId=id;
+      this.glowUntil=m.time+.58;
+    };
+    m.ev.on('huntGift',pulse);
+    m.ev.on('shot',e=>{
+      if(e.s===m.player&&e.def&&arsenalItem(e.def.id)?.family==='launcher')pulse(e.def.id);
+    });
+    m.ev.on('swing',e=>{if(e.s===m.player&&e.def?.id==='winterblade')pulse('winterblade');});
     if (m.loot) for (const item of [m.loot.gear.primary,m.loot.gear.secondary]) {
-      if (item) fitOrnaments(this.modelFor(item.baseId),{item,mods:m.loot.mods[item.id]});
+      if (item) fitOrnaments(this.modelFor(item.baseId),{item,mods:m.loot.mods[item.id],moduleElement:m.loot.inlays?.[item.id]});
     }
     m.ev.on('control',({player})=>this.resetPresentation(player.slot.def.id));
     m.ev.on('spawn',s=>{if(s===m.player)this.resetPresentation(s.slot.def.id);});
@@ -157,6 +168,8 @@ export class ViewModel {
   /** A new owner or studio seek starts a fresh presentation. Ordinary
    * slot changes still play the outgoing item's entire holster phase. */
   resetPresentation(id:string){
+    this.models[this.cur].pulse?.(-1);
+    this.glowUntil=-1;
     this.models[this.cur].mesh.visible=false;
     this.modelFor(id);
     this.cur=id;
@@ -189,7 +202,7 @@ export class ViewModel {
     this.mount.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
     this.cabin?.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
     this.controls?.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
-    this.layer.material.dispose();this.flash.material.dispose();this.reloadSpark.material.dispose();this.dot.material.dispose();
+    this.layer.equipment.dispose();this.layer.material.dispose();this.flash.material.dispose();this.reloadSpark.material.dispose();this.dot.material.dispose();
     release(this.root);
   }
 
@@ -257,12 +270,18 @@ export class ViewModel {
       const treatment=wanted==='bandage'||this.cur==='bandage';
       if(pc.switchT>0||treatment)this.pending+=dt;
       if(this.pending>=.095||(!treatment&&pc.switchT<=.185)){
+        this.models[this.cur].pulse?.(-1);
         this.models[this.cur].mesh.visible=false;
         if(treatment)this.motion.switching=.184;
         this.cur=wanted;this.pending=0;
       }
     }else this.pending=0;
     const id=this.cur,model=this.modelFor(id),pose=presentation(id),motion=this.motion;
+    if(model.pulse){
+      const active=this.glowId===id&&m.time<this.glowUntil;
+      const still=!intensity(opt)||('quality' in opt&&opt.quality==='low');
+      model.pulse(still||!active?-1:1-(this.glowUntil-m.time)/.58);
+    }
     if(model.setCharge && p.slot.def.id===id)model.setCharge(p.slot.ammo/p.slot.def.mag);
     motion.advance(dt,pc,m,this.camera,opt,id,model,this.mount,this.tuning[id]??(model.melee?undefined:this.tuning[model.base]),this.pending);
     const reach=motion.reach;

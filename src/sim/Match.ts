@@ -1309,12 +1309,15 @@ export class Match {
     if (r.t > def.range) dmg *= Math.max(0.45, 1 - (r.t - def.range) / 180);
     if (r.type === 'beast' && item?.family === 'hunt' && !this.over) {
       const gift = item.variant % 3;
+      const oldDmg=dmg,oldHp=s.hp,oldStamina=s.stamina;
       if (gift === 0 && (this.hunt ? this.hunt.armor[r.part] > 0 : (this.frontier??this.frostfall)?.wild.plated(r.part))) dmg *= 1.3;
       if (gift === 1) s.hp = Math.min(100, s.hp + 3);
       if (gift === 2) {
         s.stamina = Math.min(1, s.stamina + .12);
         if (s.stamina >= STAMINA.again) s.winded = false;
       }
+      if(s===this.player&&(oldDmg!==dmg||s.hp!==oldHp||s.stamina!==oldStamina))
+        this.ev.emit('huntGift',item.id);
     }
     // A pulse damages the building once through its blast, even on a direct hit.
     if (!(melee && r.type==='vehicle') && !(launcher && r.type==='world'))

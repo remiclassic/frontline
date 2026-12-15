@@ -115,6 +115,17 @@ export function flier(a:Forge,roc:boolean,friendly=false){
       disc(a,3.055,-.347,-1.73,.72,2.76,navy);
       disc(a,3.055,-.347,-3.11,.75,.28,brass);
       disc(a,3.055,-.347,-2.31,.76,.16,gold);
+      // Three gilt-edged vanes carry the Kite's blue flight feathers onto
+      // each ward lantern. The seam of light lives in the shared lamp batch.
+      for(let i=0;i<3;i++){
+        const t=i*TAU/3, dx=Math.sin(t),dy=-Math.cos(t);
+        const point=(r:number,w:number,z:number):V3=>
+          [3.055+dx*r-dy*w,-.347+dy*r+dx*w,z];
+        const tip=point(.703,0,-1.132);
+        fin(a,point(.366,-.266,-2.989),point(.366,.266,-2.989),tip,.238,brass);
+        fin(a,point(.45,-.217,-2.941),point(.45,.217,-2.941),tip,.16,cobalt);
+        rib(a,point(.496,0,-2.93),tip,.067,ivory);
+      }
       disc(a,4.68,.36,1.32,2.11,.36,navy);
       disc(a,4.68,.36,1.54,1.97,.17,gold);
       disc(a,4.68,.36,1.7,1.67,.26,ink);
@@ -179,6 +190,11 @@ export function kiteLamps(a:Forge){
     disc(a,s*4.68,.36,1.84,1.43,.14,jade);
     disc(a,s*4.68,.36,1.94,.87,.11,light);
     disc(a,s*3.055,-.347,-3.256,.48,.09,jade);
+    for(let i=0;i<3;i++){
+      const t=i*TAU/3;
+      a.prim(UNIT.ico,s*(3.055+.53*Math.sin(t)),-.347-.53*Math.cos(t),-2.87,
+        .121,.137,.31,jade);
+    }
     a.prim(UNIT.ico1,s*7.97,1.54,1.06,.32,.34,.64,s<0?light:jade);
     for(let i=-1;i<=1;i++)a.box(1.34*s,.28,-.75+i*.47,.21,.56,.16,jade);
     a.box(s*.88,.95,.58,.098,.084,2.31,jade,.21,s*.18);
@@ -225,6 +241,11 @@ export function corona(a:Forge){
   for(let j=0;j<12;j++){
     const t=j*TAU/12;
     a.box(Math.sin(t)*1.29,Math.cos(t)*1.29,0,.34,j%3?.13:.49,.18,j%3?ember:flame,0,0,-t);
+    if(j%3===0)for(const d of signs){
+      const x=Math.sin(t),y=Math.cos(t);
+      fin(a,[x*1.57,y*1.57,0],[x*1.41+y*.084*d,y*1.41-x*.084*d,0],
+        [x*1.71+y*.33*d,y*1.71-x*.33*d,0],.098,ivory);
+    }
   }
   a.prim(UNIT.ico1,0,0,0,1.68,1.68,1.68,ember).prim(UNIT.ico,0,0,-.46,1.42,1.42,1.64,flame);
 }
@@ -338,6 +359,17 @@ export function cradle(a:Forge){
     const upper:V3=[s*1.26,.04,-.86],lower:V3=[s*1.06,-.47,-1.09];
     fin(a,lower,[s*1.26,-.56,-.15],upper,.087,blue);
     rib(a,lower,upper,.078,brass);
+    // A swept, three-tiered wing frames each lantern. Mirror on the outer
+    // faces only, keeping the existing central view and the dials open.
+    for(let i=0;i<3;i++){
+      const tip:V3=[s*(1.53-.051*i),.16-.27*i,-.66+.116*i];
+      const root:V3=[s*1.012,-.41-.086*i,-1.927+.083*i];
+      fin(a,root,[s*1.137,-.17-.229*i,-1.34],tip,.134,brass);
+      fin(a,root,[s*1.141,-.24-.21*i,-1.296],tip,.142,i===1?navy:cobalt);
+      rib(a,root,tip,.038,i===1?gold:ivory);
+    }
+    disc(a,s*1.198,-.324,-.766,.236,.11,brass);
+    disc(a,s*1.198,-.324,-.704,.188,.03,navy);
   }
   // Hollow cable hawse and a graduated winch gauge.
   disc(a,0,-.52,-1.17,.331,.83,iron);
@@ -356,6 +388,7 @@ export function diodes(a:Forge){
     disc(a,x,-.45,-1.225,.508,.076,light);
     for(const d of signs)a.box(x+d*.156,-.248,-.922,.038,.039,.48,jade);
     a.box(s*1.15,-.262,-.976,.061,.29,.055,jade,.37,0,-s*.3);
+    a.prim(UNIT.ico,s*1.198,-.324,-.678,.126,.16,.077,jade);
   }
   for(let i=-4;i<5;i++)a.box(.053*i,-.42,-.706,.038,.076,.025,i>2?light:jade,-.31);
   disc(a,0,-.52,-1.38,.341,.33,jade);

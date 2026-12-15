@@ -1,4 +1,5 @@
 import { CLASSES, type Handling, type WeaponDef } from '../config';
+import { moduleElement } from './Finish';
 import { arsenalItem } from '../core/Arsenal';
 import type { BeastEncounter } from '../sim/BeastEncounter';
 import type { Match } from '../sim/Match';
@@ -24,6 +25,7 @@ const chance = (percent:number) => percent>0 && Math.random()*100<percent;
 export class LootEffects {
   readonly gear:Partial<Record<Slot, Item>> = {};
   readonly mods:Record<string,string[]> = {};
+  readonly inlays:Record<string,ReturnType<typeof moduleElement>>={};
   readonly base:Stats;
   readonly powers = {} as Record<PowerId,Stats>;
   readonly modules:Partial<Record<PowerId, Item>>={};
@@ -48,7 +50,10 @@ export class LootEffects {
       if (item.kind==='weapon' && arsenalItem(item.baseId)?.slot==='hunt' && !m.hunt && !m.frontier && !m.frostfall) continue;
       this.gear[key as Slot]={...item};
       if (!competitive && item.kind==='skill') this.modules[item.baseId as PowerId]=item;
-      if (item.kind==='weapon') this.mods[item.id]=(profile.mods[item.id]??[]).map(id=>items.get(id)!.baseId);
+      if (item.kind==='weapon') {
+        this.mods[item.id]=(profile.mods[item.id]??[]).map(id=>items.get(id)!.baseId);
+        this.inlays[item.id]=moduleElement(profile,item);
+      }
       if (!competitive && item.named) this.signatures.add(item.named);
     }
     this.base=buildStats(profile,{competitive,weapon:null});
