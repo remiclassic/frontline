@@ -11,7 +11,9 @@ export function arsenalArt(item:ArsenalItem):string{
   const accent='#'+item.color.toString(16).padStart(6,'0');
   const personalized=item.color!==arsenal[cell].color;
   return `<svg class="arsenal-art" viewBox="${x} ${y} 288 112" overflow="hidden" aria-hidden="true">
-    <image href="${profiles}" width="2880" height="1120"/>
+    <svg x="${x}" y="${y}" width="288" height="112" overflow="hidden" style="width:288px;height:112px">
+      <image href="${profiles}" x="${-x}" y="${-y}" width="2880" height="1120"/>
+    </svg>
     ${personalized?`<path fill="${accent}" stroke="#221d17" stroke-width="2" d="M${x+268} ${y+81}l10 11-10 11-10-11Z"/>`:''}
   </svg>`;
 }
