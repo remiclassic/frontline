@@ -334,6 +334,7 @@ export class Game {
     else if(qs.has('training')) this.ui.openModal('training');
     else if(this.camp&&qs.has('bank'))this.camp.open('bank');
     else if(this.camp&&qs.has('quay'))this.camp.open('quay-first');
+    else if(this.camp&&qs.has('armory'))this.camp.open('armory');
     else if(this.camp&&qs.has('arena'))this.camp.open('arena');
     else if(this.camp&&qs.has('tavern'))this.camp.open('tavern');
     else if(this.camp&&qs.has('housing'))this.camp.visitInn();

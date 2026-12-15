@@ -29,7 +29,7 @@ try{
     localStorage.setItem('frontline.settings.v1',JSON.stringify({quality:'low',dynRes:false}));
     localStorage.setItem('frontline.warcamp.arrival.v1','1');
   });
-  await page.goto(server.resolvedUrls.local[0]+'play.html?nowarm&webgl&'+(touch?'touch':'notouch'));
+  await page.goto(server.resolvedUrls.local[0]+'play.html?camp&nowarm&webgl&'+(touch?'touch':'notouch'));
   await page.waitForFunction(()=>window.__game?.camp&&__game.state==='menu'&&__game.bootMs>0);
   if(touch){await click('[data-camp=quick]');await click('[data-camp=armory]');}else await page.keyboard.press('i');
   await page.waitForSelector('.arsenal');
