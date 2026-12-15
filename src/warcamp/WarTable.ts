@@ -131,6 +131,9 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
       <button class="wt-campaign" data-camp="modal:story">
         <span><b>Story Mode</b><small data-story-label>${storyLabel}</small></span>${icon('right')}
       </button>
+      <button class="wt-frost" data-camp="modal:frostfall">
+        <span><b>Frostfall</b><small>City extraction</small></span>
+      </button>
       <button class="wt-arena" data-camp="arena">${icon('play')}
         <span><b>Sword Arena</b><small>5 v 5 · Fight or watch</small></span>
       </button>

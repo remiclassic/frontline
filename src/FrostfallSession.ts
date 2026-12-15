@@ -1,0 +1,250 @@
+import type { Game } from './Game';
+import type { Match } from './sim/Match';
+import type { Soldier } from './sim/Soldier';
+import type { WildBeast, WildCue } from './sim/WildDirector';
+import { WildView } from './render/WildView';
+import { FrostfallView } from './render/FrostfallView';
+import { frostSites, frostExits } from './world/Frostfall';
+import { FROST_CAPACITY, type Frostfall, type FrostItem, type FrostPos } from './core/Frostfall';
+import { districtName, flatDistance, frostCourier, FrostEscape, frostTarget, frostWeather, levelName, points, underCover, viaRamp } from './sim/FrostRoute';
+import { keyName } from './core/Bindings';
+
+export const packValue=(bag:FrostItem[])=>bag.reduce((n,i)=>n+i.value,0);
+const hit=(p:FrostPos,q:FrostPos)=>Math.abs(p.y-q.y)<1.5&&flatDistance(p,q)<3.4;
+
+export class FrostfallSession {
+  private view:FrostfallView;
+  private beasts:WildView;
+  private readonly hud=document.createElement('div');
+  private readonly arrow=document.createElement('i');
+  private readonly label=document.createElement('b');
+  private readonly status=document.createElement('span');
+  private readonly prior;
+  private readonly base;
+  private distance=0;
+  private nextSave=15;
+  private nextTheft=25;
+  private displayedAt=-1;
+  private weather='';
+  private district='';
+  private preview?:FrostItem;
+  private readonly pagehide=()=>this.save();
+  private readonly escape=new FrostEscape();
+  private delivered=false;
+  exposure=0;
+  waypoint='';
+  error='';
+  constructor(private g:Game,private m:Match,readonly ledger:Frostfall){
+    this.base=ledger.run!.checkpoint;
+    this.waypoint=this.base?.waypoint??'';
+    const elapsed=this.base?.time??0;
+    this.nextTheft=elapsed<25?25-elapsed:20-(elapsed-25)%20;
+    this.exposure=this.base?.exposure??0;
+    this.prior=m.player.pos.clone();
+    this.view=new FrostfallView(g.gr.scene);
+    this.beasts=new WildView(g,m);
+    this.hud.id='ffHud';
+    this.hud.append(this.arrow,this.label,this.status);
+    document.getElementById('hud')!.appendChild(this.hud);
+    g.pc!.frostUse=pressed=>this.interact(pressed);
+    window.addEventListener('pagehide',this.pagehide);
+    m.ev.on('matchEnd',()=>this.finish());
+    m.ev.on('frostHarvest',({id})=>{
+      if(!m.over&&m.player.state==='alive')this.feedback(this.ledger.harvest(id));
+    });
+    m.ev.on('nightLunge',(s:Soldier)=>{
+      g.audio.zombieCall(s.zombie,s.pos);
+      if(s.ai?.target===m.player)g.access.caption('claws',s.name+' lunges',s.pos.x,s.pos.z);
+    });
+    m.ev.on('frostCue',({cue,beast:b}:{cue:WildCue;beast:WildBeast})=>{
+      const p=b.pos;
+      if(p.distanceTo(m.player.pos)>130)return;
+      if(cue==='strike'||cue==='break')g.audio.play('thud','sfx',.8,.7,p.x,p.y,p.z,14,95);
+      else if(b.id==='frostfang')g.audio.beast(b.id,p,cue==='fall');
+      else g.audio.chitter(p,cue==='swarm',b.heavy,cue==='fall');
+      if(cue!=='strike')g.access.caption('wildCall',b.name+(cue==='fall'?' fell':' calls'),p.x,p.z);
+    });
+  }
+  get stats(){
+    return {time:(this.base?.time??0)+this.m.time,distance:(this.base?.distance??0)+this.distance,
+      kills:(this.base?.kills??0)+this.m.player.kills};
+  }
+  get climate(){
+    return frostWeather(this.g.settings.data.dynWeather?this.stats.time:60,this.ledger.state.runs);
+  }
+  get grounded(){return this.climate.name==='Whiteout';}
+  get sheltered(){return underCover(this.m.player.pos);}
+  get target(){
+    return frostTarget(points(this.ledger.state),this.m.player.pos,this.waypoint,this.ledger.target(),this.grounded);
+  }
+  arrive(){
+    const p=this.m.player;
+    if(this.base)p.hp=Math.min(100,this.base.hp);
+    this.prior.copy(p.pos);
+    this.weather=this.climate.name;
+    this.g.shiftWeather(this.climate.sky);
+    this.district=districtName(p.pos);
+    this.g.ui.toast(this.base?'Expedition resumed':this.ledger.run!.entry,this.ledger.objective(),'f',3);
+  }
+  private feedback(result:{ok:boolean;message:string}){
+    if(result.ok){
+      this.g.audio.pack();
+      this.save();
+    }
+    this.g.ui.note(result.message);
+    this.displayedAt=-1;
+  }
+  private interact(pressed:boolean){
+    const {ledger:l,m,g}=this,p=m.player.pos,run=l.run;
+    if(m.over||!run||this.escape.index>=0||m.player.state!=='alive')return '';
+    const near=(q:FrostPos)=>hit(p,q)&&m.reachableSupply(m.player,q.x,q.y,q.z,3.4)<Infinity;
+    const death=l.state.death;
+    const i=this.escape.nearby(p);
+    if(death&&near(death)&&(run.bag.length<FROST_CAPACITY||i<0)){
+      if(pressed){
+        this.feedback(l.recover());
+        if(!l.state.death&&this.waypoint==='death')this.waypoint='';
+      }
+      return '[E] Recover lost pack · '+death.items.length+' left';
+    }
+    if(near(frostCourier)){
+      if(run.secured.length)return 'Courier dispatched · '+run.secured[0].name;
+      if(!run.bag.length)return 'Yard courier · Bring back one find to secure it';
+      const best=run.bag.reduce((a,b)=>a.value>=b.value?a:b);
+      if(pressed)this.feedback(l.deposit());
+      return '[E] Secure '+best.name+' · One delivery per trip';
+    }
+    if(i>=0){
+      const exit=frostExits[i];
+      if(i===1&&this.grounded)return 'Whiteout · Airlift grounded';
+      if(pressed&&this.escape.call(p,this.grounded)){
+        if(i!==2){
+          m.frostfall!.alert(exit.x,exit.z);
+          g.audio.frontierCall('signal');
+        }else g.audio.play('clack','sfx',.75,.8);
+        g.ui.toast(exit.name,i===2?'Stay inside the ring':'Hold the ring · Hostiles alerted','f',2);
+      }
+      return '[E] '+['Call convoy · Hold 10s','Call airlift · Hold 16s','Leave quietly · Hold 4s','Ring Last Bell · Hold 8s'][i];
+    }
+    const site=frostSites.find(s=>!run.opened.includes(s.id)&&near(s));
+    if(!site)return '';
+    if(this.preview?.id!==run.id+'-'+site.id)this.preview=l.preview(site.id);
+    if(!this.preview)return '';
+    const item=this.preview;
+    if(pressed){
+      const result=l.loot(site.id);
+      if(result.ok){
+        if(this.waypoint===site.id)this.waypoint='';
+        if(item.note)g.ui.toast(site.name,item.note,'f',5);
+        g.actionEffects.reward(site.x,site.y,site.z,item.rarity>=3?0xfdb45c:0x87eafa,1.1,g.settings.data.reducedMotion);
+      }
+      this.feedback(result);
+    }
+    return '[E] Search · '+item.name+' · '+item.value;
+  }
+  step(dt:number){
+    const {m,g,ledger:l,escape:e}=this,p=m.player;
+    if(m.over||!l.run)return;
+    this.distance+=p.pos.distanceTo(this.prior);
+    this.prior.copy(p.pos);
+    // The district boundary is an ordinary street. Debounce short steps
+    // across its centre line without unloading either side of the crossing.
+    if(Math.abs(p.pos.z+100)>3&&this.district!==districtName(p.pos)){
+      this.district=districtName(p.pos);
+      g.ui.toast(this.district,p.pos.z< -100?'Rival crews ahead · Shelter at Bellflower House':'Lantern Yard lies to the south','f',3);
+    }
+    const climate=this.climate;
+    if(this.weather!==climate.name){
+      this.weather=climate.name;
+      g.shiftWeather(climate.sky);
+      if(this.grounded||climate.name==='Storm warning'){
+        g.audio.frontierCall('signal');
+        g.ui.toast(this.weather,this.grounded?'Airfield closed · Find shelter indoors':'Whiteout in 20s · Use the convoy or the tracks','e');
+      }else g.ui.note(this.weather+' · All exits open');
+    }
+    const safe=m.frostfall!.safe(p.pos);
+    const cold=safe?-10:this.sheltered?-4:climate.cold+g.gr.look.night.value*.35;
+    // Hollow hearing stays constant, but their night vision improves after dark.
+    m.battle.time=g.gr.look.night.value>.55?'night':'morning';
+    const wasCold=this.exposure>=75;
+    this.exposure=Math.max(0,Math.min(100,this.exposure+dt*cold));
+    if(this.exposure>=75){
+      if(!wasCold)g.ui.note('Freezing · Warm up inside a building');
+      p.stamina=Math.min(p.stamina,.48);
+      if(this.exposure>=100&&p.hp>25)p.hp=Math.max(25,p.hp-2*dt);
+    }
+    const remaining=Math.ceil(e.remaining);
+    const outcome=e.step(p.pos,dt,p.state==='alive');
+    if(outcome==='extracted')m.frostfall!.extract();
+    else if(outcome==='cancelled')g.ui.note('Extraction cancelled · Stay inside the ring');
+    else if(e.index>=0&&remaining<=4&&Math.ceil(e.remaining)<remaining)g.audio.frontierCall('tick');
+    if(m.time>=this.nextTheft){
+      const d=l.state.death;
+      if(d&&m.frostfall!.scavenger(d)&&l.scavenge().ok)g.ui.note('An Ashborn patrol raided your lost pack');
+      this.nextTheft=m.time+20;
+    }
+    if(m.time>=this.nextSave)this.save();
+  }
+  save(){
+    const {m,ledger}=this,p=m.player;
+    if(m.over||p.state!=='alive'||!ledger.run||!p.spawnCount)return;
+    const result=ledger.checkpoint(p.pos,this.stats,p.hp,this.exposure,m.frostfall!.snapshot(),this.waypoint||undefined);
+    this.error=result.ok?'':result.message;
+    if(this.error)this.g.ui.note('Checkpoint failed · '+this.error);
+    this.nextSave=m.time+15;
+  }
+  finish(){
+    if(!this.m.over||this.delivered)return;
+    const {m,ledger}=this,p=m.player.pos;
+    const y=Math.max(m.terrain.heightAt(p.x,p.z),m.col.groundTop(p.x,p.z,p.y));
+    const result=ledger.finish(m.winner===m.player.team?'extracted':'dead',{x:p.x,y,z:p.z},this.stats);
+    this.delivered=result.ok;
+    this.error=result.ok?'':result.message;
+  }
+  draw(dt:number){
+    const {m,g,ledger:l,escape:e}=this,p=m.player.pos,r=l.run;
+    this.beasts.update(dt);
+    if(m.over||!r){this.hud.hidden=true;return;}
+    if(m.time-this.displayedAt<.065)return;
+    this.displayedAt=m.time;
+    const target=this.target;
+    this.view.draw(l.state,e,m.time,!g.settings.data.reducedMotion,this.grounded,target);
+    const ramp=viaRamp(p,target);
+    const guide=ramp??target;
+    const bearing=Math.atan2(guide.x-p.x,p.z-guide.z)+(g.pc?.yaw??0);
+    this.arrow.style.transform='rotate('+bearing+'rad)';
+    const safe=m.frostfall!.shelter(p);
+    this.hud.classList.toggle('warning',this.exposure>=75||this.grounded);
+    this.hud.classList.toggle('protected',!!safe);
+    this.label.textContent=e.index>=0?frostExits[e.index].name+' · Stay inside · '+Math.ceil(e.remaining)+'s':
+      target.name+' · '+(ramp?'via '+ramp.name:levelName(target))+' · '+Math.round(flatDistance(p,guide))+' m';
+    const mapKey=g.touch?'Map':(g.input.padActive?'View':keyName(g.settings.data.binds.KeyM??'KeyM'))+' map';
+    this.status.textContent=this.error?'Save failed · '+this.error:
+      (safe?safe.name+' · Protected':this.weather+' '+Math.floor(this.exposure)+'% cold')+'   /   Pack '+r.bag.length+'/'+FROST_CAPACITY+
+      ' · '+packValue(r.bag)+'   /   '+r.secured.length+' safe   /   '+mapKey;
+  }
+  pins(ctx:CanvasRenderingContext2D,X:(x:number)=>number,Z:(z:number)=>number,size:number){
+    const {ledger:l}=this,target=this.target;
+    ctx.save();
+    for(const point of points(l.state)){
+      const id=point.id,goal=id===target.id,exit=id.startsWith('exit'),lost=id==='death',home=id==='yard';
+      if(!goal&&!exit&&!lost&&!home&&l.run?.opened.includes(id))continue;
+      const clamp=(n:number)=>goal?Math.max(6,Math.min(n,size-6)):n;
+      const x=clamp(X(point.x)),z=clamp(Z(point.z));
+      ctx.fillStyle=goal?'#ffd06d':lost?'#ff8673':exit||home?'#69ffcc':'#80dbff';
+      ctx.strokeStyle='#0b1928';
+      ctx.lineWidth=1.4;
+      ctx.beginPath();
+      if(exit||lost||goal||home)ctx.arc(x,z,goal?5:4,0,2*Math.PI);
+      else ctx.rect(x-2,z-2,4,4);
+      ctx.fill();ctx.stroke();
+    }
+    ctx.restore();
+  }
+  dispose(){
+    window.removeEventListener('pagehide',this.pagehide);
+    this.hud.remove();
+    this.view.dispose();
+    this.beasts.dispose();
+  }
+}

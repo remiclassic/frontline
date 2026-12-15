@@ -154,7 +154,7 @@ export class Access {
   update(dt: number, m: Match | null, playing: boolean) {
     for (let i = this.caps.length - 1; i >= 0; i--) { const c = this.caps[i]; c.t -= dt; if (c.t <= 0) { c.el.remove(); this.caps.splice(i, 1); } }
     const hunting=!!m?.hunt?.valley&&(m.time<10||m.hunt.engaged||m.hunt.valley.herd.some(a=>a.hp&&a.alert&&a.pos.distanceToSquared(m.player.pos)<25**2));
-    if(hunting){this.hintLife=0;this.hintEl.style.opacity='0';return;}
+    if(hunting||m?.frostfall){this.hintLife=0;this.hintEl.style.opacity='0';return;}
     if (this.hintLife > 0) { this.hintLife -= dt; if (this.hintLife <= 0 || !playing) { this.hintLife = 0; this.hintEl.style.opacity = '0'; } }
     if (!m || !playing || !this.g.settings.data.hints || m.zombies || m.frontier&&(m.time<6||m.frontier.evac)) return;
     // Leave the opening objective and sector reward unobstructed.

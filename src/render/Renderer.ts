@@ -212,6 +212,7 @@ export class GameRenderer {
     this.weatherField.setTerrain(terrain);
     this.isles.setMap(this.scene, map);
     this.horizon.setMap(this.scene,map,this.isles);
+    this.horizon.mesh.visible=map.id!=='frostfall';
     this.phenomena.setMap(this.scene,map,terrain,this.isles,veg);
   }
 
@@ -262,14 +263,14 @@ export class GameRenderer {
       [LOOK.stars, 'value', clear ? night : 0], [LOOK.night,'value',night],
       [LOOK.wind, 'value', weather === 'rain' ? 2.1 : weather === 'overcast' ? 1.4 : weather === 'fog' ? .5 : 1],
       [LOOK.wet, 'value', wet ? 1 : 0], [LOOK.ice,'value',precip==='snow' ? .67 : 0],
-      [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' ? 1 : look.snow ?? .55) : 0],
+      [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' && this.landscape?.id!=='frostfall' ? 1 : look.snow ?? .55) : 0],
       [LOOK.fogHeight, 'value', weather === 'fog' ? .22 : weather === 'rain' ? .47 : .98],
       [LOOK.sat, 'value', (clear ? 1.08 : .96)-night*.14], [LOOK.contrast, 'value',1.045-night*.07],
       [this.renderer as unknown as { value: number }, 'toneMappingExposure', T.exp * look.exposure]];
     if (this.envSnap || !ease) { this.easeEnv(1); this.previousFlash=0; this.envSnap = false; }
     this.ambientK = (1-night*.6) * (weather === 'clear' ? 1 : 0.85);
     if(!this.raining) this.weatherSeconds=0;
-    this.raining = weather === 'rain' || (weather === 'fog' && precip === 'dust');
+    this.raining = weather === 'rain' || (weather === 'fog' && (precip === 'dust'||this.landscape?.id==='frostfall'));
     // A shower can take a few seconds to fade out. Keep its regional particle type.
     this.snowing = (this.raining || (ease && this.rainK>.03)) && precip === 'snow';
     this.dusty = (this.raining || (ease && this.rainK>.03)) && precip === 'dust';

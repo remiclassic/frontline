@@ -85,6 +85,7 @@ export class PlayerController {
   private slidingRescue?:Soldier;
   giveUp = 0;
   using = false;
+  frostUse?:(pressed:boolean)=>string;
   lookFrozen = false;
   opticZoom=4;
   private touchSight?: { slot: Slot; far: boolean; zoom: number };
@@ -939,7 +940,7 @@ export class PlayerController {
       const wasBuilding = this.build.open;
       this.build.close();
       if (wasBuilding) return;
-    } else if (!m.zombies && (this.build.open || inp.hit('KeyB'))) {
+    } else if (!m.zombies && !m.frostfall && (this.build.open || inp.hit('KeyB'))) {
       this.aimOn = this.scoped = false;
       this.ads = this.treatProg = this.dismT = 0;
       this.dismantling = null;
@@ -1126,6 +1127,11 @@ export class PlayerController {
       this.prompt='['+key+'] '+m.colossus.interaction(s);
       if(on && inp.hit('KeyE'))m.colossus.interact(s);
       return;
+    }
+    if(this.frostUse&&!s.dragging&&!this.ladder&&!this.treatProg&&!inp.down('KeyK')&&
+        !(downMate&&(inp.down('KeyF')||inp.hit('KeyJ')))){
+      const prompt=this.frostUse(on&&inp.hit('KeyE'));
+      if(prompt){this.prompt=prompt;return;}
     }
     // Face a parked vehicle to reboard it even when its cargo is on a pad.
     // Turning away leaves Use available for a nearby cache or evac call.

@@ -209,7 +209,7 @@ export class WildBeast {
     }
   }
   hurt(d:WildDirector, s:Soldier, damage:number, piece:number) {
-    if(!this.hp || !(damage>0) || d.m.over) return;
+    if(!this.hp || !(damage>0) || d.m.over || d.m.frostfall?.safe(s.pos)) return;
     const plated=piece<3 && this.armor[piece]>0;
     const exposed=piece<3 && !plated;
     const power=damage*(s.isPlayer?1:this.heavy?.42:.66);

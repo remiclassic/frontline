@@ -78,6 +78,8 @@ export class FloatingIsles {
   }
 
   setMap(scene:THREE.Scene,map:MapDef) {
+    // Frostfall has its own city skyline above the street haze.
+    this.earth.visible=this.falls.visible=map.id!=='frostfall';
     const {earth,falls,core,centers,satellites}=buildIsles(map);
     this.centers=centers;
     this.satellites=satellites;
@@ -91,7 +93,7 @@ export class FloatingIsles {
   }
 
   update(dt:number,eye:THREE.Vector3,detail:boolean,reducedMotion:boolean) {
-    if(!this.core)return;
+    if(!this.core||!this.earth.visible)return;
     if(!reducedMotion)this.clock.value+=dt;
     this.earth.position.copy(eye).multiplyScalar(1-this.parallax);
     this.falls.position.copy(this.earth.position);

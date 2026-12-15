@@ -465,8 +465,25 @@
     grid-column: 1 / 4;
     margin: 0 .4em 0 1.72em;
     display: grid;
-    grid-template-columns: 1.22fr 1fr;
+    grid-template-columns: minmax(0,1.27fr) minmax(0,.85fr) minmax(0,1fr);
     gap: .65em;
+    button { min-width:0; gap:.35em }
+    .wt-campaign { padding-left:24%; font-size:.9em }
+    .wt-arena { font-size:.88em }
+    .wt-frost {
+      justify-content:center;
+      background:linear-gradient(#06152766,#071a2fce),url(/warcamp/frostfall.svg) 65% 48% / cover;
+      color:#edfbff; text-shadow:0 .1em .3em #071628;
+      border:.13em solid #9adce3; border-radius:.7em; box-shadow:var(--royal-rim);
+      b {font:bold 1.48em/1.06 Georgia,serif}
+      small {font-size:1.03em;color:#a6f5ff}
+      &:is(:hover,:focus-visible){border-color:#e9feff;box-shadow:inset 0 0 1.3em #67d8ff88}
+    }
+    @media(max-width:900px), (max-height:540px) {
+      .wt-arena svg,.wt-campaign svg,.wt-campaign::after {display:none}
+      .wt-campaign {padding-left:.6em;justify-content:center}
+      button small {white-space:normal}
+    }
   }
   .wt-arena {
     border: .13em solid #d7aa65;

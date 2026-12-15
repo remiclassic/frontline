@@ -6,6 +6,7 @@ import { HuntHUD, huntPin, valleyPins, mountainPins } from './HuntHUD';
 import { FrontierPanel } from './FrontierPanel';
 import { FrontierLodge } from './FrontierLodge';
 import { FrontierHUD, frontierPins } from './FrontierHUD';
+import { FrostfallPanel } from './FrostfallPanel';
 import { ZombieHUD, dawnGatePin, nightTrialPin, zombieBoard, zombieReport } from './ZombieHUD';
 import { nightReward } from './NightRewards';
 import { OPERATIONS, THREATS } from '../sim/FrontierRules';
@@ -176,6 +177,7 @@ const TEMPLATE = `
     <div class="mgrid">
       <button class="mtile" data-act="story">${warIcon('campaign')}<span><b>Story Mode</b><i data-story-label>Start · 0/16 chapters</i></span></button>
       <button class="mtile" data-act="night-open">${hollowMark}<span><b>Zombie Survival</b><i>Hollow Night · Earn an undead skin</i></span></button>
+      <button class="mtile" data-act="frost-open">${warIcon('map')}<span><b>Frostfall</b><i>City extraction · Offline PvE</i></span></button>
       <button class="mtile" data-act="iron-open">${warIcon('iron')}<span><b>Iron Colossus</b><i>Titan’s Reach · Two modes</i></span></button>
       <button class="mtile" data-act="mech-battles">${warIcon('iron')}<span><b>Mech Battles</b><i>Clash & Relay Control</i></span></button>
       <button class="mtile" data-act="mech-fit">${warIcon('customize')}<span><b>Mech Foundry</b><i>Frame, colours & cockpit</i></span></button>
@@ -223,6 +225,7 @@ const TEMPLATE = `
 <div id="pause" class="screen overlay"><div class="panel box"><h2>Paused</h2>
   <div id="storyPause" hidden></div>
   <button class="btn primary" data-act="resume">${warIcon('quick')}Resume</button>
+  <button class="btn" id="ffPause" data-act="frost-chart">${warIcon('map')}District map &amp; backpack</button>
   <button class="btn hidden" id="trainingReturn" data-act="training-return">${warIcon('map')}Return to training map</button>
   <button class="btn" data-act="field-shop">${warIcon('inventory')}Match Shop</button>
   <button class="btn" data-cmd="tactical">${warIcon('map')}<span>Tactical Pause</span></button>
@@ -365,6 +368,11 @@ export class UI {
   hud(on: boolean) { $('hud').classList.toggle('show', on); if (!on) { $('downed').classList.remove('show'); this.setRadial(false); this.setScoreboard(false); } }
   setLoading(f: number, text: string) { $('loadBar').style.width = `${Math.round(f * 100)}%`; setText($('loadText'), text); }
   setPause(on: boolean) {
+    if(on&&this.game.frost){
+      const quit=$('pause').querySelector<HTMLButtonElement>('[data-act=quit]')!;
+      delete quit.dataset.unsaved;
+      quit.querySelector('span')!.textContent='Save expedition & leave';
+    }
     $('trainingReturn').classList.toggle('hidden', !this.m?.opts.training);
     const field=this.game.storyField;
     $('storyPause').hidden=!field;
@@ -517,11 +525,17 @@ export class UI {
   readonly lodge=new FrontierLodge();
   private frontierHUD?:FrontierHUD;
   private zombieHUD?:ZombieHUD;
+  private frostPanel=new FrostfallPanel();
+  frostKey(code:string){
+    return this.frostPanel.key(this.game,code,this.modalKind);
+  }
+  frostResults(){this.frostPanel.results(this.game,$('results'));}
   readonly workshop=new WorkshopUI();
   private huntHUD?:HuntHUD;
   private packNote = '';
   private action(act: string, el: HTMLElement) {
     const g = this.game;
+    if(act.startsWith('frost-'))return this.frostPanel.act(g,act,el);
     if(act.startsWith('iron-'))return this.iron.act(g,act,el.dataset.v??'');
     if(act.startsWith('night-'))return this.night.act(g,act,el.dataset.v);
     if(act==='mech-fit')return this.mech.open(g);
@@ -691,7 +705,16 @@ export class UI {
       case 'editor': this.closeModal(); void g.openEditor(); break;
       case 'look': if (g.career.setLook(el.dataset.k as never, el.dataset.v!)) this.openModal('custom'); break;
       case 'close': this.closeModal(); break;
-      case 'dep-menu': case 'quit': g.quit(); break;
+      case 'dep-menu': case 'quit':
+        if(g.frost&&g.state==='paused'&&g.frost.error&&!el.dataset.unsaved){
+          g.frost.save();
+          if(g.frost.error){
+            el.dataset.unsaved='true';
+            el.querySelector('span')!.textContent='Save failed · Leave without saving?';
+            break;
+          }
+        }
+        g.quit(); break;
       case 'brief-x': $('depBrief').classList.add('hidden'); break;
       case 'photo': g.openPhoto();break;
       case 'resume': g.resume(); break;
@@ -782,6 +805,12 @@ export class UI {
     if(this.modalKind!==kind&&(kind==='pack'||kind==='kits'))this.game.audio.pack();
     this.modalKind = kind;
     const g = this.game, d = g.settings.data, box = $('modalBox');
+    if(kind==='frostfall'||kind==='frostChart'){
+      if(kind==='frostfall'&&g.camp&&!g.camp.browsing)g.camp.open('command');
+      $('modal').classList.add('show');
+      this.frostPanel.open(g,box,kind==='frostChart');
+      return;
+    }
     if (kind === 'journal') {
       if (g.state === 'menu' && g.camp) g.input.unlock();
       $('modal').classList.add('show');
@@ -1126,6 +1155,7 @@ export class UI {
     this.zombieHUD?.dispose();
     this.zombieHUD=undefined;
     this.root.classList.remove('hollow');
+    this.root.classList.remove('frostfall');
     this.root.classList.remove('wild');
     this.root.classList.remove('hunting');
     this.command.watch.close();
@@ -1144,10 +1174,12 @@ export class UI {
     this.root.classList.toggle('wild',!!m.frontier);
     if(m.frontier)this.frontierHUD=new FrontierHUD();
     this.root.classList.toggle('hollow',!!m.zombies);
+    this.root.classList.toggle('frostfall',!!m.frostfall);
+    this.root.querySelector('#pause [data-act="quit"] span')!.textContent=m.frostfall?'Save expedition & leave':this.game.returnsToCamp?'Return to Warcamp':'Quit to Menu';
     if(m.zombies)this.zombieHUD=new ZombieHUD(m);
     const give=$('downed').querySelector('small')!;
     const key=this.game.touch?'GIVE UP':this.game.input.padActive?'A':keyName(this.game.settings.data.binds.Space??'Space').toUpperCase();
-    give.innerHTML='HOLD <kbd>'+esc(key)+'</kbd> TO '+(m.zombies?'END THE RUN':this.game.touch?'REDEPLOY':'GIVE UP AND REDEPLOY');
+    give.innerHTML='HOLD <kbd>'+esc(key)+'</kbd> TO '+(m.zombies||m.frostfall?'END THE RUN':this.game.touch?'REDEPLOY':'GIVE UP AND REDEPLOY');
     this.m = m;
     const pt = m.player.team;
     // the interface takes on the player's faction colour for its headers
@@ -1163,7 +1195,7 @@ export class UI {
     this.solMarks.clear();
     for (const s of m.teams[pt]) { const el = document.createElement('div'); el.className = 'mk s'; el.textContent = s.name; mk.appendChild(el); this.solMarks.set(s, new HudMarker(el)); }
     for (const btn of document.querySelectorAll<HTMLElement>('[data-cmd="tactical"]')) {
-      btn.classList.toggle('hidden', !!m.mechs?.arena || !!m.zombies || m.opts.training || btn.id === 'depPlan');
+      btn.classList.toggle('hidden', !!m.mechs?.arena || !!m.zombies || !!m.frostfall || m.opts.training || btn.id === 'depPlan');
       const label = btn.querySelector('span') ?? btn;
       label.textContent = 'Tactical Pause' + (m.battle.switching === 'off' ? '' : ' · Switch');
     }
@@ -1428,7 +1460,7 @@ export class UI {
   frame(dt: number) {
     const g = this.game, m = this.m;
     if(m&&g.state==='results'&&this.modalKind==='highlights')this.highlights.draw($('modalBox'),g.mapBase,dt);
-    if(m&&g.match===m&&!m.hunt&&!m.frontier&&!m.zombies&&!m.opts.training&&!g.bench&&!g.testing&&(g.state==='playing'||g.state==='command'||g.state==='deploy'))this.highlights.record(m);
+    if(m&&g.match===m&&!m.hunt&&!m.frontier&&!m.zombies&&!m.frostfall&&!m.opts.training&&!g.bench&&!g.testing&&(g.state==='playing'||g.state==='command'||g.state==='deploy'))this.highlights.record(m);
     if (!m) return;
     this.slow -= dt;
     const slow = this.slow <= 0;
@@ -1606,7 +1638,7 @@ export class UI {
     } else if (has) {
       const camp = pc.build.open || pc.prompt.includes('[B]') || pc.prompt.includes('[U]');
       const prompt = g.touch ? touchWords(pc.prompt).replace('[DRAG] Release','[RELEASE]') :
-        camp || m.zombies ? fieldKeys(pc.prompt, g) : pc.prompt;
+        camp || m.zombies || m.frostfall ? fieldKeys(pc.prompt, g) : pc.prompt;
       setText($('promptT'), prompt);
       const progress=pc.breachProgress || pc.treatProg || pc.reviveTarget?.reviveProg || 0;
       $('promptB').style.width = progress*100+'%';
@@ -1939,7 +1971,7 @@ export class UI {
     if (!g.touch || this.mapOpen) this.squadHUD.update(m, squadTitle);
     // incapacitated message
     if (p.state === 'down') {
-      const canSwitch = !m.zombies && m.teams[pt].some(s => !m.control.reason(s));
+      const canSwitch = !m.zombies && !m.frostfall && m.teams[pt].some(s => !m.control.reason(s));
       $('downSwitch').classList.toggle('hidden', !canSwitch);
       if (canSwitch) {
         const key = g.settings.data.binds.Backquote;
@@ -2035,7 +2067,7 @@ export class UI {
     }
     ctx.font = '700 11px Bahnschrift, "Segoe UI", sans-serif';
     const hq = HQ[pt];
-    if (!m.zombies && Math.abs(hq.x - p.pos.x) < range && Math.abs(hq.z - p.pos.z) < range) { ctx.fillStyle = COL.friend; ctx.fillText('HQ', X(hq.x), Z(hq.z)); }
+    if (!m.zombies && !m.frostfall && Math.abs(hq.x - p.pos.x) < range && Math.abs(hq.z - p.pos.z) < range) { ctx.fillStyle = COL.friend; ctx.fillText('HQ', X(hq.x), Z(hq.z)); }
     for (const v of m.vehicles) {
       if (!v.alive || v.team !== pt || v === p.vehicle) continue;
       ctx.save(); ctx.translate(X(v.pos.x), Z(v.pos.z)); ctx.rotate(-v.yaw);
@@ -2064,6 +2096,7 @@ export class UI {
     if(m.hunt?.mountain)mountainPins(ctx,m,X,Z,S,sc);
     if(m.hunt&&(!m.hunt.guard||m.hunt.engaged||!m.hunt.hp))huntPin(ctx,clamp(X(m.hunt.pos.x),10,S-10),clamp(Z(m.hunt.pos.z),10,S-10),1,m.hunt.state==='fallen');
     if(m.frontier)frontierPins(ctx,m,X,Z,1,true);
+    if(m.frostfall)this.game.frost?.pins(ctx,X,Z,S);
     if(m.zombies?.phase==='escape')dawnGatePin(ctx,clamp(X(m.zombies.exit.x),9,S-9),clamp(Z(m.zombies.exit.z),9,S-9),1,true);
     const trial=m.zombies?.target;
     if(trial)nightTrialPin(ctx,trial,clamp(X(trial.pos.x),9,S-9),clamp(Z(trial.pos.z),9,S-9),1,true);

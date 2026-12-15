@@ -217,6 +217,7 @@ export const fieldGuides: JournalTopic[] = [
     steps: [
       'Hold [KeyQ], move the mouse towards an order and release. On touch, hold Orders and slide. On a controller, hold D-pad up.',
       'Choose Follow me to travel together. Hold position keeps the squad in place. Use Need medic or Need ammo to ask for help.',
+      'When you respawn, followers keep working in the field. Run back to them to rejoin, or use Regroup or Follow me to call them over. Squadmates on map orders keep their assignments.',
       'Press [KeyM] or tap the mini-map. Select a friendly objective to defend it, or another objective to send your squad there.',
     ],
     tip: 'Sending an order in the field replaces the squad’s current route. Use Tactical Pause to add several destinations.',

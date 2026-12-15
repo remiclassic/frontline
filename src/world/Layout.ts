@@ -2,6 +2,7 @@ import { fbm, vnoise, smoothstep, lerp, clamp, polyDist } from '../core/math';
 import type { MapDef, ObjectiveDef, Site } from './MapDef';
 import { TrenchSurvey, surveyedTrenches } from './MarchTerrain';
 import { reachGround } from './maps/titansReach';
+import { FROSTFALL, frostGrade } from './Frostfall';
 export type { ObjectiveDef, Site } from './MapDef';
 
 /**
@@ -181,6 +182,7 @@ export function heightFn(x: number, z: number) {
     h+=3.75*stair*plateau;
   }
   if (MAP.id === 'titans-reach') h = reachGround(x, z, h);
+  if (MAP === FROSTFALL) h = frostGrade(x,z);
   // trenches
   if (survey) h = survey.ground(x,z,h);
   else if (TRENCHES.length && Math.abs(x) < MAP_HALF && Math.abs(z) < MAP_HALF) {

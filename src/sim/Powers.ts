@@ -93,7 +93,7 @@ function pulse(m:Match, id:'echo'|'roots', automatic:boolean) {
     else m.addMark(p.team,'infantry',x,y+2,z,p.name,'Echo',duration,foe);
     targets.push({entity:foe,spawn:foe.spawnCount});
   }
-  const beasts=m.hunt?[m.hunt]:m.frontier?.wild.beasts??[];
+  const beasts=m.hunt?[m.hunt]:(m.frontier??m.frostfall)?.wild.beasts??[];
   for (const beast of beasts) {
     if (beast.hp<=0 || p.pos.distanceToSquared(beast.pos)>radius2) continue;
     if (automatic && (beast.state==='rest' || beast.state==='feed' || id==='roots' && beast.snaredUntil>m.time)) continue;

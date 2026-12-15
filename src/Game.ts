@@ -92,6 +92,10 @@ import { frontierBattle, type FrontierOrder } from './sim/FrontierRules';
 import { frontierBonus } from './core/FrontierSave';
 import { nightBattle, type NightDifficulty } from './sim/ZombieSurvival';
 import { ZombieSession } from './ZombieSession';
+import { FROSTFALL, frostEntries } from './world/Frostfall';
+import { frostBattle } from './sim/Frostfall';
+import type { Frostfall } from './core/Frostfall';
+import { FrostfallSession } from './FrostfallSession';
 import { HollowNight } from './core/HollowNight';
 import type { HuntTab } from './ui/HuntsUI';
 
@@ -294,7 +298,8 @@ export class Game {
     // Open shared fields in setup. A link alone should never overwrite saved custom settings.
     const skyfall=qs.has('skyfall');
     const field=qs.get('field') || (skyfall?'ravenspike':null);
-    if(qs.has('story')) this.ui.openModal('story');
+    if(qs.has('frostfall')) this.ui.openModal('frostfall');
+    else if(qs.has('story')) this.ui.openModal('story');
     else if(qs.has('zombies')) this.ui.openModal('zombies');
     else if(qs.has('parkour')) this.startTraining('parkour');
     else if(qs.has('training')) this.ui.openModal('training');
@@ -326,6 +331,7 @@ export class Game {
 
   /** Built-in map by id, or a saved editor map as 'custom:<name>'. */
   resolveMap(id: string): MapDef | null {
+    if (id === FROSTFALL.id && this.frostOrder) return FROSTFALL;
     if (id === BIG_VALLEY.id) return BIG_VALLEY;
     if (id === EMBER_PASS.id) return EMBER_PASS;
     if (id === SHATTERPEAKS.id) return SHATTERPEAKS;
@@ -402,7 +408,7 @@ export class Game {
     this.mapBase = buildMapBase(this.terrain, this.nav);
     this.effects.smokers = this.world.smokers;
     this.audio.ambience = def.audio.ambience;
-    this.audio.setLandscape(def,this.world.scenery,this.gr.isles.centers,this.world.veg);
+    this.audio.setLandscape(def,this.world.scenery,def===FROSTFALL?[]:this.gr.isles.centers,this.world.veg);
     this.mapId = id;
     this.loadMs = performance.now() - t0;
     this.ui?.mapChanged();
@@ -429,7 +435,7 @@ export class Game {
   /** Let the weather drift to a neighbouring state the map allows; sky, fog, rain and AI sight follow smoothly. */
   private driftWeather(dt: number) {
     const m = this.match;
-    if (!m || m.over || this.training || this.bench || m.scenario || m.zombies || !this.settings.data.dynWeather) return;
+    if (!m || m.over || this.training || this.bench || m.scenario || m.zombies || m.frostfall || !this.settings.data.dynWeather) return;
     if ((this.wxT -= dt) > 0) return;
     this.wxT = 150 + Math.random() * 120;
     const next: Record<string, BattleConfig['weather'][]> = { clear: ['overcast'], overcast: ['clear', 'rain', 'clear'], rain: ['overcast'], fog: ['overcast'] };
@@ -884,6 +890,17 @@ export class Game {
   private frontierSession?:FrontierSession;
   private frontierOrder?:FrontierOrder;
   private zombieSession?:ZombieSession;
+  frost?:FrostfallSession;
+  private frostOrder?:Frostfall;
+  startFrostfall(order:Frostfall) {
+    if(this.state!=='menu'||!order.run)return;
+    this.ui.closeModal();
+    this.beforeHunt={...this.choice};
+    this.choice={team:0,cls:order.run.cls??this.choice.cls,spawn:'hq'};
+    this.frostOrder=order;
+    this.autoDeploy=true;
+    this.startMatch(false,false,frostBattle());
+  }
   private night?:NightDifficulty;
   private borrowCrown=true;
   startZombies(difficulty:NightDifficulty,borrow=true) {
@@ -977,6 +994,7 @@ export class Game {
         this.deploy();
         if(this.training && this.pendingDrill){const d=this.pendingDrill;this.pendingDrill='';this.beginDrill(drillById(d));}
         if(this.match?.mechs?.arena)this.ui.toast(MODES[this.active.mode].name,this.active.mode==='mechclash'?'Destroy '+MECH_WRECKS+' rival mechs':'Hold two relays to drain enemy power','f');
+        else if(this.frost)this.frost.arrive();
         else if(frontier)this.ui.toast('Wild Frontiers','Collect gold diamonds · Return to a green pad','f');
         else if(!this.active.flagship&&!hunt&&!night&&!this.training&&!this.input.windowed&&(this.state as string)==='playing')this.ui.toast('Quick Play','Follow the objective markers. Esc pauses.','f');
       }
@@ -987,6 +1005,8 @@ export class Game {
   }
 
   private disposeMatch() {
+    this.frost?.dispose();
+    this.frost=undefined;
     this.parkour?.dispose();
     this.parkour=null;
     this.zombieSession?.dispose();
@@ -1026,7 +1046,9 @@ export class Game {
 
   private createMatch() {
     this.disposeMatch();
+    const run=this.frostOrder?.run;
     const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario, hunt:this.huntOrder?.id,
+      frostfall:run?{entry:run.checkpoint??frostEntries.find(e=>e.name===run.entry)??frostEntries[0],squad:run.squad,resume:run.checkpoint?.resume}:undefined,
       mech:this.testing || this.simRng || this.expedition ? undefined : this.mech,
       frontier:this.frontierOrder,zombies:this.night,bonus:this.frontierOrder&&!this.storyField?frontierBonus():undefined }, this.world.vehicleSpawns, this.world.dyn);
     if(this.expedition){
@@ -1039,14 +1061,15 @@ export class Game {
       m.battle.morale=true;
       companions(m,this.operation.op,this.operation.mission);
     }
-    if (this.settings.data.companions && !this.testing && !this.training && !this.simRng) assignCompany(m);
+    if (this.settings.data.companions && !this.testing && !this.training && !this.simRng && !m.frostfall) assignCompany(m);
     this.applyEnv(this.training ? 'afternoon' : this.active.time, this.training ? 'clear' : this.active.weather);
+    if(run?.checkpoint&&this.settings.data.dayCycle)this.hour=(this.hour+run.checkpoint.time*24/(dayMinutes*60))%24;
     this.match = m;
     this.battleClock.reset();
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
     // Resolve one snapshot per character, shared by the body and first-person hands.
     const hunter=loadHunter(),career=this.career.data;
-    if (!this.storyField && (m.hunt || m.frontier)) equipSignatures(m,hunter);
+    if (!this.storyField && (m.hunt || m.frontier || m.frostfall)) equipSignatures(m,hunter);
     const outfits=new Map(CLASS_IDS.map(cls=>[cls,hunterLook(career.look,hunter,career.regalia.equipped,cls)]));
     this.views = new EntityViews(this.gr.scene, m, this.world.flags, outfits, this.hollow.skin);
     this.views.sounds=this.audio.cues;
@@ -1059,6 +1082,7 @@ export class Game {
     }
     if(m.hunt&&this.huntOrder)this.huntSession=new HuntSession(this,m,this.huntOrder);
     if(m.frontier)this.frontierSession=new FrontierSession(this,m);
+    if(m.frostfall&&this.frostOrder)this.frost=new FrostfallSession(this,m,this.frostOrder);
     if(m.zombies){
       this.hollow.bind(m,this.borrowCrown);
       this.zombieSession=new ZombieSession(this,m);
@@ -1150,7 +1174,7 @@ export class Game {
       ? this.views?.actor(m.player)?.rig?.muzzleWorld(o) ?? false
       : this.vm?.muzzleWorld(o) ?? false;
     this.ui.bindMatch(m);
-    if(!m.colossus&&!m.hunt&&!m.frontier&&!m.zombies&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
+    if(!m.colossus&&!m.hunt&&!m.frontier&&!m.zombies&&!m.frostfall&&!this.training&&!this.testing&&!this.simRng)this.film=new BattleFilm(m,this.hour);
     this.bindAudio(m);
     this.deathT = 0; this.endT = 0;
     m.ev.on('dead', (e: { target: Soldier }) => { if (e.target.isPlayer) {
@@ -1160,14 +1184,15 @@ export class Game {
     m.ev.on('matchEnd', () => {
       if(this.storyField&&m===this.match)this.story.settle(m);
       const won=m.winner===m.player.team;
-      this.endT=m.hunt||m.frontier||m.zombies?1.5:3;
+      this.endT=m.hunt||m.frontier||m.zombies||m.frostfall?1.5:3;
       if(m.colossus?.assault?.revealing && this.state==='deploy'){
         this.setSpectate(false);
         this.state='playing';
         this.ui.screen('none');
         this.ui.hud(true);
       }
-      if(m.zombies)this.ui.toast(won?'Dawn breaks':'Hollow Night',m.endReason,won?'f':'e');
+      if(m.frostfall)this.ui.toast(won?'Extracted':'Expedition lost',m.endReason,won?'f':'e');
+      else if(m.zombies)this.ui.toast(won?'Dawn breaks':'Hollow Night',m.endReason,won?'f':'e');
       else if(m.hunt)this.ui.toast('Beast Hunt', won?'Harvest secured':'Time expired',won?'f':'e');
       else if(m.frontier)this.ui.toast(m.endReason,'Extracted value · '+m.frontier.scores[m.player.team],m.frontier.extracted?'f':'e');
       else if(m.colossus?.assault)this.ui.toast(won?'Valley saved':'Assault failed',m.endReason,won?'f':'e');
@@ -1177,7 +1202,7 @@ export class Game {
   }
 
   get teamLocked() {
-    return !!(this.storyField || this.huntOrder || this.frontierOrder || this.night || this.expedition || this.operation || this.match?.player.spawnCount ||
+    return !!(this.frostOrder || this.storyField || this.huntOrder || this.frontierOrder || this.night || this.expedition || this.operation || this.match?.player.spawnCount ||
       this.match?.scenario?.journey || this.scenario && loyalty.includes(this.scenario));
   }
   setTeam(t: number) {
@@ -1219,6 +1244,7 @@ export class Game {
 
   pause(showMenu = true) {
     if (this.state !== 'playing') return;
+    this.frost?.save();
     this.state = 'paused';
     this.ironHud?.update(0);
     if (this.ui.mapOpen) this.ui.setMap(false);
@@ -1347,6 +1373,8 @@ export class Game {
   }
 
   quit() {
+    this.frost?.save();
+    this.frostOrder=undefined;
     const wasStory=!!this.storyField;
     if(wasStory)this.story.cancel();
     this.closePhoto();
@@ -1378,6 +1406,7 @@ export class Game {
     if(wasStory)this.ui.openModal('story');
   }
   restart() {
+    if(this.frostOrder){this.quit();this.ui.openModal('frostfall');return;}
     if(this.parkour) return this.startTraining('parkour');
     if (this.preset?.flagship) return this.startMarch(this.choice.cls);
     if(this.storyField){this.quit();return}
@@ -1411,7 +1440,7 @@ export class Game {
   enterCommand(tactical = false) {
     const m = this.match;
     if(m?.mechs?.arena)return;
-    if (!m || m.drop?.active || m.hunt || m.zombies || m.over || m.opts.training || this.bench || this.ui.modalOpen || this.still ||
+    if (!m || m.drop?.active || m.hunt || m.zombies || m.frostfall || m.over || m.opts.training || this.bench || this.ui.modalOpen || this.still ||
         (this.state !== 'deploy' && this.state !== 'playing' && !(tactical && this.state === 'paused'))) return;
     if (tactical) {
       if (!m.player.spawnCount) return;
@@ -1470,6 +1499,7 @@ export class Game {
 
   private toggleMap() {
     if (this.state !== 'playing' || this.match?.drop?.active) return;
+    if(this.frost&&!this.match?.over){this.pause();this.ui.openModal('frostChart');return;}
     if (this.ui.mapOpen) { this.ui.setMap(false); this.lock(); }
     else { this.ui.setRadial(false); this.ui.setMap(true); this.input.unlock(); this.ui.clickHint(false); }
   }
@@ -1517,6 +1547,7 @@ export class Game {
       this.ui.toast('Window controls', 'Mouse or arrow keys to look · Esc pauses', 'f');
     };
     inp.onKey = (code) => {
+      if(this.ui.frostKey(code))return;
       if(this.state==='menu'&&this.camp?.arena){this.camp.arena.key(code);return;}
       if (this.sectorChoice?.key(code)) return;
       if(this.dbg.on&&code==='F4'){
@@ -1811,7 +1842,7 @@ export class Game {
       else if (!wantRadial && ui.radialOpen) this.radialPick(ui.setRadial(false));
       if (ui.radialOpen) ui.radialMove(inp.mouseDX, inp.mouseDY);
       pc.lookFrozen = ui.radialOpen || ui.mapOpen || issuing;
-      const wantScore = inp.down('Tab') || !!this.touch?.scoreVisible;
+      const wantScore = !m.frostfall && (inp.down('Tab') || !!this.touch?.scoreVisible);
       if (wantScore !== ui.scoreOpen) ui.setScoreboard(wantScore);
       const s0=performance.now();
       this.battleClock.advance(dt,h=>{
@@ -1819,6 +1850,7 @@ export class Game {
         pc.ride.capture(p.vehicle);
         m.update(h);
         if(before===m.time)return;
+        this.frost?.step(h);
         // Contact is an edge, valid only until the next simulation tick.
         // A slow frame can include several ticks and a fast frame none.
         for(const s of m.soldiers){
@@ -1926,6 +1958,7 @@ export class Game {
       if(m)this.fieldCases?.update(m.time,this.settings.data.reducedMotion);
       if(m?.hunt)this.huntSession?.update(m.over?0:dt);
       if(m?.frontier)this.frontierSession?.view.update(dt);
+      if(m?.frostfall)this.frost?.draw(dt);
       if(m?.zombies)this.zombieSession?.update();
       if(m?.colossus){
         this.ironView?.update(m.over && m.colossus.assault?.chains.phase!=='lost'?0:dt);
@@ -1951,13 +1984,13 @@ export class Game {
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.pc && this.state === 'playing' ? this.pc.yaw : cam.rotation.y);
     {
       const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && !!this.match?.dyn.indoor.at(p.pos.x,p.pos.z,p.pos.y);
-      const indoors = inside || this.camp?.interior || this.camp?.residence.view.inside;
+      const indoors = (this.frost?this.frost.sheltered:inside) || this.camp?.interior || this.camp?.residence.view.inside;
       const cockpit = p?.vehicle && this.pc?.cockpit;
       if (this.state !== 'paused' || this.still) {
         this.gr.weatherField.sheltered = !!(indoors || cockpit) && !(this.still || this.cinema || this.photo || this.fixedCam);
       }
       this.audio.setIndoor(indoors ? 1 : cockpit ? .55 : 0);
-      this.audio.setWind(m?.drop?.phase==='gliding' ? 1 : this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
+      this.audio.setWind(m?.drop?.phase==='gliding' || this.frost?.grounded ? 1 : this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
       this.audio.night = this.gr.look.night.value>.55;
       const landscapeDt=this.state==='paused'?0:dt;
       const feet=this.camp?.walker ?? (this.state==='playing'&&!p?.vehicle?p?.pos:undefined);
@@ -1965,7 +1998,7 @@ export class Game {
       else this.gr.look.walker.value.set(0,-999,0);
       const lookingAtWorld=!!this.fixedCam || (!ui.modalOpen && !ui.mapOpen &&
         (this.state==='playing' || (this.state==='menu' && !!this.camp && !this.camp.browsing)));
-      this.gr.phenomena.update(landscapeDt,cam,this.gr.fx.detail&&!this.settings.data.reducedMotion,
+      this.gr.phenomena.update(landscapeDt,cam,!m?.frostfall&&this.gr.fx.detail&&!this.settings.data.reducedMotion,
         skyRays,this.gr.weatherField.sheltered || !lookingAtWorld,this.gr.isles);
       this.audio.landscape(landscapeDt,this.gr.look.crossing.value,this.gr.look.gust.value,
         this.wildlife?.skyRayPosition,this.gr.phenomena.kind);
@@ -2038,14 +2071,15 @@ export class Game {
     if(this.settled.has(m))return;
     this.settled.add(m);
     if(this.storyField){this.quit();return}
-    if(m.zombies || m.frontier&&this.frontierSession){
+    if(m.zombies || m.frontier&&this.frontierSession || m.frostfall&&this.frost){
       this.state='results';
       this.input.unlock();
       this.ui.setMap(false);
       this.ui.hud(false);
       this.ui.clickHint(false);
       this.ui.screen('none');
-      if (m.zombies) this.ui.zombieResults(this,m);
+      if (m.frostfall) this.ui.frostResults();
+      else if (m.zombies) this.ui.zombieResults(this,m);
       else this.ui.frontiers.results(this,m,this.frontierSession!.saved,this.frontierSession!.campaign);
       return;
     }

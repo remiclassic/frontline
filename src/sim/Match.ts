@@ -5,6 +5,7 @@ import type { BeastId } from '../core/Hunts';
 import { BeastEncounter, huntRules } from './BeastEncounter';
 import { ZombieSurvival, zombieRules, type NightDifficulty } from './ZombieSurvival';
 import { Frontier } from './Frontier';
+import { Frostfall, frostRoster, frostRules, type FrostOrder } from './Frostfall';
 import { FieldShop } from './FieldShop';
 import { clearFieldSlot, isFieldWeapon, placeFieldCaches, type FieldCache } from './FieldCaches';
 import { Destruction } from './Destruction';
@@ -49,7 +50,7 @@ import { DynamicWorld, type Breakable, type Door, type Impact, type Pane, type S
 import { BattleEvents } from './Events';
 import { scaleFor, scaleVehicles, type ScalePlan } from './Scale';
 
-export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; mech?: MechLoadout; hunt?: BeastId; frontier?:FrontierOrder; zombies?:NightDifficulty; bonus?:Upgrades; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
+export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; mech?: MechLoadout; hunt?: BeastId; frontier?:FrontierOrder; frostfall?:FrostOrder; zombies?:NightDifficulty; bonus?:Upgrades; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
 export interface Objective {
   search?:[number,number];
   crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
@@ -138,6 +139,7 @@ export class Match {
   scenario: ScenarioRunner | null = null;
   readonly hunt: BeastEncounter | null = null;
   readonly frontier: Frontier | null = null;
+  readonly frostfall: Frostfall | null = null;
   readonly zombies: ZombieSurvival | null = null;
   /** Set only by the player's local Beast Hunt session. */
   provisions?: {armor:boolean;meal:string|null};
@@ -226,12 +228,14 @@ export class Match {
     this.tickets = opts.training ? [this.ticketsStart, this.ticketsStart] : [Math.round(this.ticketsStart * bgs[0].tickets), Math.round(this.ticketsStart * bgs[1].tickets)];
     const hunt = opts.training || opts.scenario ? undefined : opts.hunt;
     const night = opts.training || opts.scenario || hunt || opts.frontier ? undefined : opts.zombies;
+    const frost = !opts.training && !opts.scenario && !hunt && !night && !opts.frontier && MAP.id==='frostfall' ? opts.frostfall : undefined;
     const per = opts.training || hunt || night ? 4 : bc.squadSize && bc.squadSize >= 2 ? Math.min(MAX_SQUAD_SIZE, bc.squadSize) : plan.squadSize;
     const sc = opts.training ? null : opts.scenario ?? null;
     if (sc) { this.tickets = [...sc.tickets]; this.ticketsStart = Math.max(...sc.tickets); }
     for (let team = 0; team < 2; team++) {
       // a scenario lists every squad and role; otherwise squads are cut from the battlegroup templates
-      const plan2 = sc && sc.squads[team].length ? sc.squads[team].flatMap((q, k) => q.roles.map((r) => ({ sq: k, cls: r }))) : null;
+      const plan2 = frost ? frostRoster(frost,team===opts.playerTeam,opts.playerClass)
+        : sc && sc.squads[team].length ? sc.squads[team].flatMap((q, k) => q.roles.map((r) => ({ sq: k, cls: r }))) : null;
       const size = night && team === opts.playerTeam ? per : hunt ? (team === opts.playerTeam ? per : 0) : opts.training && team !== opts.playerTeam ? 8 : opts.training ? 4 : plan2 ? plan2.length : bc.teamSize;
       for (let i = 0; i < size; i++) {
         const sq = plan2 ? plan2[i].sq : Math.floor(i / per);
@@ -267,7 +271,7 @@ export class Match {
     const mode = opts.training ? 'conquest' : bc.mode;
     const frontier = hunt || opts.training || sc ? undefined : opts.frontier;
     this.shop = new FieldShop(this.player, !!hunt || !!frontier, this.ev);
-    this.mode = night ? zombieRules : hunt ? huntRules : frontier ? frontierRules : RULES[mode] ?? RULES.conquest;
+    this.mode = frost ? frostRules : night ? zombieRules : hunt ? huntRules : frontier ? frontierRules : RULES[mode] ?? RULES.conquest;
     let objList = this.mode.objectives(this);
     if (layer?.objectives && !opts.training && !colossusMode(mode) && !mechMode(mode)) {
       const keep = objList.filter((o) => layer.objectives!.includes(o.defIdx));
@@ -336,12 +340,16 @@ export class Match {
       }
     }
     if (!bc.respawn && !opts.training) this.ticketsStart = bc.teamSize;
-    if (!opts.training && !hunt && !frontier && !sc && (mechMode(mode) ||
+    if (!opts.training && !hunt && !frontier && !frost && !sc && (mechMode(mode) ||
         opts.mech && bc.vehicles && layer?.vehicles!=='none' && mode!=='skyfall' && mode!=='skirmish')) {
       this.mechs=new MechBay(this,mechMode(mode),()=>this.nextId++);
     }
     this.ai = new AISystem(this);
-    if (night) {
+    if (frost) {
+      this.frostfall=new Frostfall(this,frost);
+      // Do not hand out an extra squad supply pulse on every reconnect.
+      if(frost.resume)this.auraT=1;
+    } else if (night) {
       this.zombies = new ZombieSurvival(this, night);
     } else if (hunt) {
       this.hunt = new BeastEncounter(this, hunt);
@@ -437,6 +445,10 @@ export class Match {
   }
 
   spawnPoints(team: number, preview=false): SpawnPoint[] {
+    if (this.frostfall) {
+      const {x,z}=this.frostfall.order.entry;
+      return [{key:'hq',kind:'hq',x,z,ok:true,obj:-1,name:this.frostfall.entryName,note:'Frostfall'}];
+    }
     if (this.zombies) {
       const {x,z}=this.zombies.start;
       return [{key:'hq',kind:'hq',x,z,ok:true,obj:-1,name:'Printer Street',note:'Hollow Night'}];
@@ -553,7 +565,7 @@ export class Match {
   deployPlayer(key: string) {
     const p = this.player;
     if (this.drop || this.mechs?.arena) return this.spawn(p,'hq');
-    if (this.hunt || this.zombies) {
+    if (this.hunt || this.zombies || this.frostfall) {
       if (!this.spawn(p, 'hq')) return false;
       for (const s of this.squad) if (s.ai && !s.spawnCount) this.spawn(s, 'hq');
       return true;
@@ -609,6 +621,11 @@ export class Match {
   }
 
   spawn(s: Soldier, key: string, point?: {x:number;z:number;yaw:number}) {
+    if(this.frostfall) {
+      if(s.isPlayer && s.spawnCount)return false;
+      const at=this.frostfall.opening(s);
+      return !!at && this.spawnAt(s,'hq',at);
+    }
     if (this.zombies) return this.spawnAt(s,key,point ?? this.zombies.opening(s));
     if(this.mechs?.arena){
       const home=HQ[s.team],slot=this.teams[s.team].indexOf(s);
@@ -629,7 +646,7 @@ export class Match {
     return this.spawnAt(s,key,this.hunt?.opening(s));
   }
 
-  private spawnAt(s: Soldier, key: string, opening?: { x:number; z:number; yaw:number }) {
+  private spawnAt(s: Soldier, key: string, opening?: { x:number; y?:number; z:number; yaw:number }) {
     const pts = this.spawnPoints(s.team);
     let pt = pts.find((p) => p.key === key && p.ok) ?? pts[0];
     let x = opening?.x ?? pt.x, z = opening?.z ?? pt.z;
@@ -641,12 +658,19 @@ export class Match {
       if (!this.nav.isBlocked(x, z)) break;
     }
     _p.x = x; _p.z = z;
-    const y = this.terrain.heightAt(x, z);
+    // A saved room may be over a blocked street cell. Validate the actual
+    // standing volume and support at the saved floor before trying street level.
+    const resumeY=opening?.y;
+    const floor=this.frostfall && resumeY!==undefined && Number.isFinite(resumeY)
+      ?this.groundAt(x,z,resumeY):undefined;
+    const restored=floor!==undefined && Math.abs(floor-resumeY!)<.7 &&
+      !this.col.resolveCircle({x,z},.4,floor,1.75);
+    const y = restored ? floor : this.terrain.heightAt(x, z);
     this.col.resolveCircle(_p, 0.45, y, 1.7);
     // Parked vehicles aren't part of the static nav grid. Walk outward without consuming extra RNG.
     const clear=()=>Math.abs(_p.x)<MAP_HALF-1 && Math.abs(_p.z)<MAP_HALF-1 &&
       !this.nav.isBlocked(_p.x,_p.z) && !this.vehicleAtSpawn(_p.x,this.terrain.heightAt(_p.x,_p.z),_p.z);
-    if(!clear()){
+    if(!restored && !clear()){
       const search=(ox:number,oz:number,count:number)=>{
         for(let i=0;i<count;i++){
           const a=i*2.399963,r=1.5+Math.floor(i/8)*1.5;
@@ -666,7 +690,7 @@ export class Match {
         }
       }
     }
-    s.pos.set(_p.x, this.terrain.heightAt(_p.x, _p.z), _p.z);
+    s.pos.set(_p.x, restored ? floor : this.terrain.heightAt(_p.x, _p.z), _p.z);
     s.yaw = opening?.yaw ?? (Math.atan2(-(0 - s.pos.x), -(0 - s.pos.z)) + rand(-0.3, 0.3));
     s.pitch = 0;
     if(this.colossus){
@@ -685,7 +709,7 @@ export class Match {
     s.reviveProg = 0; s.reviver = null; s.aid=''; s.treatmentAt=-1; this.tasks.release(s,this.time);
     s.dragging = null; s.carrying = false; s.draggedBy = null;
     s.lastHurtT = -99;
-    s.equip(!!this.hunt || !!this.frontier);
+    s.equip(!!this.hunt || !!this.frontier || !!this.frostfall);
     s.swimming = s.showBody = s.airborne = s.vaulting = false;
     s.gestureUntil = s.tagReady = s.taggedFor = s.speed = s.walkPhase = 0;
     s.gait = new Gait();
@@ -704,12 +728,14 @@ export class Match {
       if (f) f.supplies = Math.max(0, f.supplies - FOB_SPAWN_COST);
     }
     s.spawnCount++;
+    if (s === this.player) this.control.deployed();
     if (this.hunt && s.isPlayer && s.spawnCount === 1) {
       // A visible fallback if the supply specialist is separated or down.
       this.dropAmmoBox(s,s.pos.x-2.5*Math.cos(s.yaw),s.pos.z+2.5*Math.sin(s.yaw),this.duration);
     }
     this.scenario?.deploy(s,pt.key);
     if (s.ai) s.ai.onSpawn(this.time);
+    this.frostfall?.onSpawn(s);
     this.ev.emit('spawn', s);
     if(this.mechs?.arena) this.mechs.deploy(s,{x:s.pos.x,z:s.pos.z,yaw:s.yaw});
     return true;
@@ -730,7 +756,8 @@ export class Match {
       const tw = (WATER_Y - oy) / dy;
       if (tw < r.t && this.terrain.heightAt(ox + dx * tw, oz + dz * tw) < WATER_Y) { r.t = tw; r.type = 'water'; r.nx = 0; r.ny = 1; r.nz = 0; }
     }
-    const enemies = this.battle.friendlyFire && shooter ? this.soldiers : this.teams[1 - team];
+    const enemies = this.frostfall && shooter ? this.frostfall.foes(shooter)
+      : this.battle.friendlyFire && shooter ? this.soldiers : this.teams[1 - team];
     for (let i = 0; i < enemies.length; i++) {
       const s = enemies[i];
       if (s.state !== 'alive' || s.vehicle || s === shooter) continue;
@@ -788,7 +815,7 @@ export class Match {
       if (tv < r.t) { r.t = tv; r.type = 'vehicle'; r.vehicle = v; r.soldier = null; r.mat = 2; r.nx = _hit.nx; r.ny = _hit.ny; r.nz = _hit.nz; }
     }
     this.hunt?.trace(r,ox,oy,oz,dx,dy,dz);
-    this.frontier?.wild.trace(r,ox,oy,oz,dx,dy,dz);
+    (this.frontier??this.frostfall)?.wild.trace(r,ox,oy,oz,dx,dy,dz);
     this.colossus?.trace(r,team,ox,oy,oz,dx,dy,dz);
     // Only the player can break a glowing lock. Both the preview and the
     // actual hit use the same nearest visible surface, including scenery.
@@ -846,6 +873,7 @@ export class Match {
   setFireteam(s: Soldier, ft: number) { s.fireteam = ft ? 1 : 0; s.fireteamSet = true; this.ev.emit('squads', null); }
   /** Move a soldier (the player included) to another squad of their team. Returns '' or the reason it cannot be done. */
   moveSoldier(s: Soldier, to: number): string {
+    if (this.frostfall) return 'The expedition roster is fixed';
     const info = this.squads[s.team][to];
     if (!info) return 'No such squad';
     if (s.squad === to) return '';
@@ -877,6 +905,7 @@ export class Match {
   }
   /** The player leaves the field for the command post: no death, no ticket, and the squad goes back under the commander. */
   withdraw(p: Soldier): string {
+    if (this.frostfall) return 'Reach an extraction point to leave Frostfall';
     if (this.zombies) return 'Stay with your survivors';
     if (this.hunt) return 'Stay with your hunting party';
     if (this.frontier) return 'Use the tactical map to give orders while in the field';
@@ -1082,6 +1111,7 @@ export class Match {
 
   /** A paw tap briefly slows a rival. No health loss, stacking or forced camera motion. */
   canTag(s: Soldier, o: Soldier) {
+    if(this.frostfall && (this.frostfall.safe(s.pos)||this.frostfall.safe(o.pos)))return false;
     if (s.team===o.team || s.vehicle || o.vehicle || s.dragging || s.swimming ||
         s.state!=='alive' || o.state!=='alive' || o.taggedFor>0 || s.taggedFor>0) return false;
     const x=o.pos.x-s.pos.x, z=o.pos.z-s.pos.z, y=o.pos.y-s.pos.y;
@@ -1224,6 +1254,7 @@ export class Match {
 
   /** Resolve a single attack. Each swing or volley incurs one cooldown. */
   fireGun(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number) {
+    if(this.frostfall?.quiet(s))return;
     const slot = s.slot, def = slot.def, item = arsenalItem(def.id);
     const melee = item?.family === 'melee';
     if(isFieldWeapon(def.id) && (slot.ammo<=0 || s.vehicle || s.state!=='alive' || s.swimming))return;
@@ -1256,7 +1287,7 @@ export class Match {
     if (r.t > def.range) dmg *= Math.max(0.45, 1 - (r.t - def.range) / 180);
     if (r.type === 'beast' && item?.family === 'hunt' && !this.over) {
       const gift = item.variant % 3;
-      if (gift === 0 && (this.hunt ? this.hunt.armor[r.part] > 0 : this.frontier?.wild.plated(r.part))) dmg *= 1.3;
+      if (gift === 0 && (this.hunt ? this.hunt.armor[r.part] > 0 : (this.frontier??this.frostfall)?.wild.plated(r.part))) dmg *= 1.3;
       if (gift === 1) s.hp = Math.min(100, s.hp + 3);
       if (gift === 2) {
         s.stamina = Math.min(1, s.stamina + .12);
@@ -1318,7 +1349,7 @@ export class Match {
 
   private impact(s: Soldier, r: TraceResult, dmg: number, head: boolean, weapon?: string) {
     if (r.type==='world' && r.collider) this.destruction.shot(r.collider,dmg,s);
-    else if (r.type === 'beast') (this.hunt ?? this.frontier?.wild)?.hit(s, dmg, r.part);
+    else if (r.type === 'beast') (this.hunt ?? this.frontier?.wild ?? this.frostfall?.wild)?.hit(s, dmg, r.part);
     else if(r.type==='colossus') this.colossus?.hit(r.part,dmg,s);
     else if(r.type==='chain' && s.isPlayer && (r.part===0 || r.part===1))
       this.colossus?.assault?.chains.release(r.part,'hit');
@@ -1366,7 +1397,7 @@ export class Match {
   /** A pulse ripples to nearby characters once. It never stacks with the direct hit. */
   private pulse(s: Soldier, direct: TraceResult, x: number, y: number, z: number, dmg: number) {
     if (direct.type !== 'beast') this.hunt?.blast(s, x, y, z, pulseRadius, dmg);
-    this.frontier?.wild.blast(s,x,y,z,pulseRadius,dmg,direct.type==='beast'?direct.part:undefined);
+    (this.frontier??this.frostfall)?.wild.blast(s,x,y,z,pulseRadius,dmg,direct.type==='beast'?direct.part:undefined);
     for (const target of this.soldiers) {
       if (target === s || target === direct.soldier || target.state !== 'alive' || target.vehicle ||
           (s.team === target.team && !this.battle.friendlyFire)) continue;
@@ -1470,6 +1501,7 @@ export class Match {
   damage(t: Soldier, amount: number, attacker: Soldier | null, head = false, explosive = false, weapon = '', source?: Structure): boolean {
     if (t.state !== 'alive') return false;
     if(this.colossus?.assault?.complete)return false;
+    if(this.frostfall && (this.frostfall.safe(t.pos) || attacker && this.frostfall.safe(attacker.pos)))return false;
     if (this.zombies) {
       amount = this.zombies.damage(t,attacker,amount,head);
       if (amount <= 0) return false;
@@ -1500,15 +1532,15 @@ export class Match {
       return false;
     }
     t.hp = 0;
-    if (attacker && attacker !== t && attacker.team !== t.team) {
+    if (attacker && attacker !== t && (attacker.team !== t.team || this.frostfall?.foes(attacker).includes(t))) {
       attacker.kills++;
       attacker.score += head ? 125 : 100;
-      if (attacker.ai && !this.zombies && Math.random() < 0.25) this.radio(attacker.team, attacker, RADIO.kill);
+      if (attacker.ai && !this.zombies && !this.frostfall && Math.random() < 0.25) this.radio(attacker.team, attacker, RADIO.kill);
       if (attacker.ai && attacker.team === this.player.team && attacker.squad === this.player.squad && this.order.type !== 'none' && this.player.state === 'alive') this.lead(10, '');
     } else if (attacker && attacker !== t && attacker.team === t.team) attacker.score -= 100;
     this.ev.emit('kill', { attacker, target: t, weapon, head });
     const instant = this.zombies ? !!t.zombie : explosive || this.opts.training || (head && Math.random() < 0.55) || !!t.vehicle;
-    if (instant) this.kill(t);
+    if (instant || this.frostfall) this.kill(t);
     else {
       this.dropCasualty(t);
       t.bleed = 0; t.treatT = 0; t.stabT = -99;
@@ -1538,7 +1570,8 @@ export class Match {
     const wave=this.battle.waves;
     const wait=wave===15 || wave===30 ? Math.ceil((this.time+4)/wave)*wave-this.time :
       (this.battle.mode==='skirmish'||this.drop)?3:RESPAWN_TIME + (t.isPlayer ? 0 : rand(0,5));
-    t.respawnT=this.zombies?Infinity:this.mechs?.arena?4:this.opts.training?4:!this.battle.respawn?Infinity:wait;
+    t.respawnT=this.frostfall?this.frostfall.delay(t):this.zombies?Infinity:this.mechs?.arena?4:this.opts.training?4:!this.battle.respawn?Infinity:wait;
+    if (t === this.player && Number.isFinite(t.respawnT) && !this.mechs?.arena) this.control.playerLost();
     this.ev.emit('dead', { target: t });
   }
 
@@ -1656,7 +1689,7 @@ export class Match {
   }
 
   explode(x: number, y: number, z: number, radius: number, dmg: number, owner: Soldier | null, weapon: string, selfDamage = true) {
-    if (owner) (this.hunt ?? this.frontier?.wild)?.blast(owner,x,y,z,radius,dmg);
+    if (owner) (this.hunt ?? this.frontier?.wild ?? this.frostfall?.wild)?.blast(owner,x,y,z,radius,dmg);
     this.colossus?.blast(x,y,z,dmg,owner,radius);
     this.ev.emit('explosion', { x, y, z, r: radius, big: radius > 6 });
     for (const s of this.soldiers) {
@@ -1858,6 +1891,7 @@ export class Match {
   }
 
   throwGrenade(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, speed: number, smoke = false) {
+    if(this.frostfall?.quiet(s))return;
     s.throwAt=this.time;
     this.grenades.push({ id: this.nextId++, pos: new Vector3(ox, oy, oz), vel: new Vector3(dx * speed, dy * speed, dz * speed), fuse: smoke ? 1.8 : 2.7, owner: s, rest: false, smoke });
     this.ev.emit('grenade', { s });
@@ -2017,6 +2051,7 @@ export class Match {
 
   /** Squad leader places a rally point: a temporary spawn for the squad. Returns '' or the reason it failed. */
   placeRally(s: Soldier): string {
+    if (this.frostfall) return 'Frostfall · One life per expedition';
     if (this.zombies) return 'Regroup after the wave';
     if (this.hunt) return 'Hunting parties regroup at the trailhead';
     if (this.rallyCd > 0) return `Rally point ready in ${Math.ceil(this.rallyCd)}s`;
@@ -2853,12 +2888,15 @@ export class Match {
     const p = this.player;
     const standing = this.commanders[p.team]?.orders[p.squad];
     if (standing && fireteam < 0 && !fromCommand) this.commanders[p.team].cancel(standing);
-    if (fireteam < 0) this.order = { type, x, z, obj };
+    const order = { type, x, z, obj };
+    if (fireteam < 0) {
+      this.order = order;
+      if (type === 'follow' || type === 'regroup') this.control.recalled();
+    }
     const mates = this.squad.filter((s) => s.ai && s.state !== 'dead' && (fireteam < 0 || s.fireteam === fireteam));
     for (const s of this.squad) {
       if (!s.ai || (fireteam >= 0 && s.fireteam !== fireteam)) continue;
-      s.ai.order = type; s.ai.ox = x; s.ai.oz = z; s.ai.oObj = obj;
-      s.ai.goal = -1; s.ai.holdT = 0; s.ai.wanderT = 0;
+      s.ai.setOrder(order);
     }
     const sp = mates.length ? pick(mates) : null;
     const bank = type === 'follow' ? RADIO.ackFollow : type === 'attack' ? RADIO.ackAttack : type === 'defend' ? RADIO.ackDefend : type === 'hold' ? RADIO.ackHold : RADIO.ackRegroup;

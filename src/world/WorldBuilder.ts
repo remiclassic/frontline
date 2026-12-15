@@ -33,6 +33,8 @@ import { buildArena } from './MechWorks';
 import { buildSunspire } from './Sunspire';
 import { buildBellgarden } from './Bellgarden';
 import { buildRimeworks } from './Rimeworks';
+import { FROSTFALL } from './Frostfall';
+import { buildFrostfall } from './FrostfallWorks';
 import type { SKYFALL_ARENAS } from './maps/skyfall';
 import { survey } from './Layout';
 import { trenchWorks } from './TrenchWorks';
@@ -2659,7 +2661,9 @@ export class WorldBuilder {
     if (BRIDGE.on) for (let x = BRIDGE.x - BRIDGE.half; x <= BRIDGE.x + BRIDGE.half; x += 2) this.nav.setCost(x, BRIDGE.z, 0.7);
     const dropArena=MAPS[MAP.id]===MAP && Object.hasOwn(dropBuilders,MAP.id)
       ? dropBuilders[MAP.id as keyof typeof dropBuilders] : undefined;
-    if (MAP===CAMP_MAP) {
+    if (MAP===FROSTFALL) {
+      buildFrostfall(this,this.col,this.nav,this.acc.bind(this),this.addInst.bind(this));
+    } else if (MAP===CAMP_MAP) {
       buildSettlement({
         world:this, col:this.col, frame:this.frame.bind(this), acc:this.acc.bind(this),
         plant:this.addInst.bind(this), paths:this.paths,
@@ -2727,9 +2731,13 @@ export class WorldBuilder {
       deck.gate=gates.find(g=>Math.hypot(g.x-x,g.z-z)<1.8 && Math.abs(Math.cos(g.yaw-deck.yaw))>0.95);
       this.dyn.setDeck(this.col,deck,!deck.gate || deck.gate.stage===3);
     }
-    this.scatter();
-    if (!dropArena) this.clutter();
-    this.verges();
+    // Frostfall places its own street trees and rubble. Rural scatter would
+    // also seed the buried transit line and the building interiors.
+    if (MAP!==FROSTFALL) {
+      this.scatter();
+      if (!dropArena) this.clutter();
+      this.verges();
+    }
     if (MAP.terrain.river || MAP.terrain.ponds || MAP.terrain.coast) {
       shoreDetails(this.terrain,(x,z)=>this.acc(x,z),(x,y,z,s,yaw)=>
         this.addInst('reed',x,y,z,s,1,yaw,.88,.94,.73));

@@ -6,6 +6,7 @@ import {kitFor} from './Kits';
 import {ABILITY_PREFIX, validAbilities} from './AbilityLoadout';
 import {CLASSES,CLASS_IDS,type ClassId} from '../config';
 import { validRealm } from './Realm';
+import { LOCKER_KEY, BACKUP_KEY, decodeProfile } from '../loot/Store';
 import {validHome,validCounts} from '../warcamp/housing/HomePlan';
 import { VERSION } from '../version';
 import { validWardrobe } from './Regalia';
@@ -15,6 +16,8 @@ import { hollowKey, validHollow } from './HollowNight';
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
 const LABELS: Record<string, string> = {
+  [LOCKER_KEY]:'Field locker, gear, workshop and specializations',
+  [BACKUP_KEY]:'Field locker · recovery copy',
   ...Object.fromEntries(CLASS_IDS.map(cls=>[ABILITY_PREFIX+cls,CLASSES[cls].name+' · Ability bar'])),
   [MECH_KEY]:'Personal mech, heraldry and cockpit keepsake',
   [hollowKey]:'Hollow Night · Powers, escapes, Dawnwoken and Grave Sovereign',
@@ -58,6 +61,22 @@ export function listSaves(store: Store = localStorage) {
 export function exportSaves(store: Store = localStorage, now = new Date()) {
   const data: Record<string, string> = {};
   for (const k of keys(store)) data[k] = store.getItem(k) ?? '';
+  // Mirror recovery on read. A damaged copy must not make an otherwise
+  // usable backup unimportable. Keep the original bytes in the export only.
+  if(LOCKER_KEY in data||BACKUP_KEY in data){
+    const good=decodeProfile(data[LOCKER_KEY]??null)?LOCKER_KEY:
+      decodeProfile(data[BACKUP_KEY]??null)?BACKUP_KEY:undefined;
+    if(good){
+      const other=good===BACKUP_KEY?LOCKER_KEY:BACKUP_KEY;
+      if(other in data&&!decodeProfile(data[other])){
+        let n=0;
+        const prefix='frontline.recovery.raw.'+now.getTime()+'.';
+        while(Object.hasOwn(data,prefix+n))n++;
+        data[prefix+n]=JSON.stringify({key:other,raw:data[other]});
+        data[other]=data[good];
+      }else if(!(LOCKER_KEY in data))data[LOCKER_KEY]=data[good];
+    }
+  }
   return JSON.stringify({ app: 'frontline', version: VERSION, exported: now.toISOString(), data }, null, 1);
 }
 
@@ -77,6 +96,7 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
     if (typeof v !== 'string') return { ok: false, count: 0, error: `Entry "${k}" is damaged.` };
     try {
       const value=JSON.parse(v);
+      if((k===LOCKER_KEY||k===BACKUP_KEY)&&!decodeProfile(v))throw Error('Invalid field locker');
       if(k===MECH_KEY&&!validMech(value))throw Error('Invalid mech');
       if(k===hollowKey&&!validHollow(value))throw Error('Invalid Hollow Night record');
       if(k==='frontline.career.v1'&&value?.regalia!==undefined&&!validWardrobe(value.regalia,value.totals??{}))throw Error('Invalid armour collection');

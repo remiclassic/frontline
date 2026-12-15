@@ -37,7 +37,7 @@ export function signatureFor(cls:ClassId, beast?:BeastId|null) {
 export function equipSignatures(m:Match, hunter:Hunter) {
   const id=hunter.equipped;
   m.signatureGear={};
-  if (!id || !hunter.records[id].crafted || !(m.hunt || m.frontier)) return;
+  if (!id || !hunter.records[id].crafted || !(m.hunt || m.frontier || m.frostfall)) return;
   for (const cls of CLASS_IDS) if (!armorFor(hunter,cls)) m.signatureGear[cls]=id;
 }
 
@@ -102,7 +102,7 @@ function survey(m:Match, duration:number) {
     if (s.state==='alive' && !s.vehicle && !s.zombieRise) mark(s.pos,s.eye,s);
     if (n===4) return n;
   }
-  if (m.frontier) for (const b of m.frontier.wild.beasts) {
+  for (const b of (m.frontier??m.frostfall)?.wild.beasts??[]) {
     if (b.hp>0) mark(b.pos,b.spec.height);
     if (n===4) break;
   }

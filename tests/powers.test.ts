@@ -197,11 +197,14 @@ test('a Wild Frontiers beast loses a veiled target and a recycled body loses its
 test('Hollow Night creatures can switch to a visible target while the player is veiled',()=>{
   const m=deploy('night'),p=m.player;
   run(m,5.6);
+  // Keep the player closest even when the travelling formation has scouts ahead.
+  const mates=m.squad.filter(s=>s!==p && s.state==='alive');
+  mates.forEach((s,i)=>{s.pos.copy(p.pos).x+=3*(i+1);});
   const z=m.teams[1].find(s=>s.state==='alive')!;
   z.pos.copy(p.pos);z.pos.z-=17;
   m.zombies!.pursue(z,.05);
   expect(z.ai!.target).toBe(p);
   activatePower(m,'veil');
   m.zombies!.pursue(z,.05);
-  expect(z.ai!.target).not.toBe(p);
+  expect(z.ai!.target).toBe(mates[0]);
 });

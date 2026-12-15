@@ -1,0 +1,272 @@
+import { Color } from 'three/webgpu';
+import { mulberry32 } from '../core/math';
+import { loft, quad, type V3 } from '../render/creatures/Sculpt';
+import { UNIT, type GeoAcc } from './Geo';
+import { frostBuildings } from './Frostfall';
+import type { FrostWorks } from './FrostfallWorks';
+import { frostSurfaces } from './FrostfallSurfaces';
+
+type Lot=typeof frostBuildings[number];
+const iron=0x323644,slate=0x485266,brass=0xbb8751,bronze=0x785141,ash=0xa2988c;
+const chalk=0xd9c7aa,snow=0xe3e9f1,wood=0x664337,cream=0xf6d7a3,wine=0x8c3433;
+const both=[-1,1];
+const ochre=new Color(2.4,1.05,.29),ember=new Color(2.23,.42,.09);
+
+/** Stamped brass lanterns use the same HDR paint and baked illumination
+ * field as the Warcamp fire pits. The top ring sits on its support. */
+export function frostLantern(a:GeoAcc,x:number,y:number,z:number,size:number){
+  const h=size;
+  a.prim(UNIT.cyl6,x,y-.18*h,z,.065*h,.38*h,.065*h,iron);
+  a.prim(UNIT.cone,x,y-.38*h,z,.79*h,.32*h,.79*h,bronze);
+  a.prim(UNIT.cyl6,x,y-.89*h,z,.53*h,.75*h,.53*h,ochre);
+  for(const v of [.55,1.19,1.32])a.prim(UNIT.cyl6,x,y-v*h,z,.68*h,.098*h,.68*h,iron);
+  for(const s of both)a.box(x+s*.254*h,y-.87*h,z,.048*h,.72*h,.08*h,brass);
+}
+
+// A scalloped piece of canvas is taut between end posts, with a loose
+// painted valance. Fold lines break the silhouette near each roof.
+function awning(a:GeoAcc,x:number,y:number,z:number,w:number,d:number,tint:number){
+  const edges=10,rand=mulberry32(Math.floor(x*137+z));
+  const point=(i:number,j:number):V3=>{
+    const t=i/edges,k=j/3;
+    return [x+(t-.5)*w,y-k*.99-.28*Math.sin(k*Math.PI)-.36*Math.sin(t*Math.PI)+.047*Math.cos(Math.PI*i),z+k*d];
+  };
+  const edge=(i:number):V3=>{
+    const [u,h,v]=point(i,3);
+    return [u,h-.28-rand()*.2,v-Math.sign(d)*.06];
+  };
+  const panel=(p:V3,q:V3,r:V3,s:V3,c:number)=>{
+    quad(a,p,q,r,s,c);
+    quad(a,s,r,q,p,c);
+  };
+  for(let i=0;i<edges;i++){
+    const stripe=i===0||i===9?0xd0ad7a:tint;
+    for(let j=0;j<3;j++){
+      panel(point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1),stripe);
+    }
+    const p=edge(i),q=edge(i+1);
+    panel(point(i,3),point(i+1,3),q,p,stripe);
+    if(rand()<.68){
+      const [u,h,v]=point(i,0);
+      a.prim(UNIT.ico,u,h+.02,v+d*.07,w*.24,.29,.48,snow);
+    }
+  }
+  for(const j of both){
+    const u=x+j*(w*.5-.096);
+    a.box(u,y-.64,z+.5*d,.1,.11,Math.hypot(1,d)+.06,bronze,Math.atan(1/d));
+    frostLantern(a,u,y-1.08,z+d*.96,.53);
+  }
+}
+
+function marketHall(city:FrostWorks){
+  const a=city.acc(0,114);
+  for(const s of both){
+    const x=13.5*s,tint=s<0?wine:0x477067;
+    // Upper storeys on the old tram shelters. Timber trusses support
+    // the market gallery above the path to the south whistle towers.
+    a.box(x,15.66,118.7,8.32,4.93,9.4,wood);
+    a.prim(UNIT.prism,x,19.12,118.7,9.16,2.5,10.57,tint);
+    for(const j of both){
+      a.box(x+2.23*j,19.17,118.7,5.41,.32,10.8,snow,0,0,-j*.51);
+      a.box(x+4.11*j,15.72,113.97,.38,5.35,.42,bronze);
+    }
+    a.box(x,18.31,113.88,9,.21,.66,iron);
+    a.box(x+s*3,19.92,121,1,3.52,1.23,slate);
+    a.box(x+s*3,21.6,121,1.23,.24,1.48,bronze);
+    a.box(x+s*3,21.78,121,1.35,.22,1.54,snow);
+    city.world.smokers.push({x:x+s*3,y:21.91,z:121,kind:'chimney'});
+    for(let i=-2;i<=2;i++){
+      const z=118.7+i*1.82;
+      const u=s*9.31;
+      a.box(u,15.98,z,.21,2.48,1.54,iron);
+      a.box(u-.14*s,15.98,z,.087,2.22,1.29,i%2?ochre:0x99613a);
+      a.box(u-.21*s,15.98,z,.085,2.29,.09,bronze);
+      a.box(u-.22*s,16.34,z,.09,.12,1.54,bronze);
+      a.box(x+1.52*i,15.91,113.96,1.31,2.22,.23,iron);
+      a.box(x+1.52*i,15.91,113.82,1.08,1.99,.09,(s+i)%2?ochre:0x975d40);
+      a.box(x+1.52*i,16.3,113.74,1.18,.14,.1,bronze);
+      a.box(x+1.52*i,15.91,113.74,.08,2.14,.1,bronze);
+    }
+    a.box(x,14.1,113.04,8.76,.29,2.31,iron);
+    a.box(x,15.13,112.03,8.67,.15,.13,brass);
+    for(let j=-6;j<=6;j++)a.box(x+j*.7,14.65,112.03,.095,1.06,.097,bronze);
+    for(const j of both){
+      a.box(x+j*3.84,12.1,113.35,.33,4.25,.35,wood);
+      a.box(x+j*3.84,13.3,112.61,.23,2.11,.23,bronze,.77);
+    }
+    awning(a,x,13.88,112.87,9.01,-4.87,s<0?wine:0xb77939);
+    // Two open kitchens. Stacks of enamel cups, a stockpot over coals,
+    // the stove flue and grocery baskets fill the warm space in the rear.
+    const z=121.28;
+    a.prim(UNIT.cyl,x,8.62,z,1.48,1.19,1.48,slate);
+    a.prim(UNIT.cyl,x,9.24,z,1.39,.15,1.39,ember);
+    a.prim(UNIT.cyl16,x,9.72,z,1.52,.93,1.52,bronze);
+    a.prim(UNIT.cyl16,x,10.18,z,1.61,.14,1.61,iron);
+    a.prim(UNIT.cyl16,x,10.24,z,1.48,.04,1.48,s<0?wine:0xd68f35);
+    for(const j of both)a.box(x+j*.84,10,z,.32,.09,.42,iron);
+    a.prim(UNIT.cyl,x,10.7,z+.84,.38,4.03,.38,iron);
+    for(let i=0;i<4;i++){
+      const q=x+(i-1.5)*1.66;
+      a.box(q,9.52,113.4,1.41,.54,1.13,i%2?bronze:wood);
+      for(const side of both){
+        a.box(q,9.84,113.4+side*.52,1.4,.11,.09,brass);
+        for(let j=-1;j<=1;j++){
+          const u=q+j*.43,v=113.4+side*.23;
+          if(s<0)a.prim(UNIT.ico,u,9.87,v,.47,.43,.38,i%2?0xda8437:0xcb4e25);
+          else{
+            a.prim(UNIT.cyl6,u,9.99,v,.28,.47,.28,i%2?cream:0x469888);
+            a.prim(UNIT.cyl6,u,10.24,v,.23,.09,.23,iron);
+          }
+        }
+      }
+    }
+    // Stall-front pennant and the courier's lanterns are legible from
+    // the arrival camera. Their supports stay beside the original posts.
+    a.box(s*8.82,14.05,105.56,5.44,.16,.19,brass);
+    a.box(s*8.2,13.31,105.56,3.49,.15,.16,bronze,0,0,s*.43);
+    frostLantern(a,s*5.87,12.56,106.18,1.14);
+    frostLantern(a,s*8.36,11.71,115.04,.72);
+    a.box(s*6.72,12.57,105.97,1.97,.12,.94,wood);
+    for(const j of both){
+      const pole=s*(13.5+j*4.31);
+      a.box(pole,10.48,108.1,.15,4.96,.17,wood);
+    }
+  }
+  // Snow on the projecting lip is discontinuous above the rope lamps.
+  a.box(0,14.29,121,19.56,.4,2.63,wood);
+  for(const s of both){
+    const z=121+s*1.19;
+    a.box(0,13.88,z,19.54,.52,.23,iron);
+    a.box(0,15.64,z,19.27,.14,.15,bronze);
+    for(let i=-10;i<=10;i++)a.box(i*.93,15,z,.11,1.25,.12,iron);
+    for(let i=-3;i<=3;i++)a.box(i*2.68,15.73,z,2.46,.13,.2,snow);
+    a.box(7.48*s,12.84,z,5.79,.39,.37,wood,0,0,s*.46);
+  }
+}
+
+/** Ribs with a splayed base, clipped corners and a recessed shaft. The
+ * vertical joints turn into copper bands where they meet the parapet. */
+function pier(a:GeoAcc,x:number,y:number,z:number,h:number,width:number,paint:number,crown:number,s:number){
+  const course=(v:number,w:number):V3[]=>[
+    [x-width*w,y+v,z-.34*s],[x+width*w,y+v,z-.34*s],
+    [x+width*w,y+v,z+.34*s],[x+width*w*.73,y+v,z+.56*s],
+    [x-width*w*.73,y+v,z+.56*s],[x-width*w,y+v,z+.34*s],
+  ];
+  loft(a,[course(0,1),course(1.07,1),course(1.31,.72),course(h-.6,.72),
+    course(h-.24,.95),course(h,.95)],paint,{capEnd:true});
+  a.box(x,y+h-.14,z,width*2.06,.21,1.22,crown);
+  a.box(x,y+h+.025,z,width*2.16,.12,1.26,snow);
+}
+
+// Curved segmental arches and concentric chamfered bands are modelled
+// around the transom rather than cutting into the open window beneath.
+function arch(a:GeoAcc,x:number,y:number,z:number,side:number,w:number,h:number,paint:number){
+  const arc=(i:number,off:number,d:number):V3=>{
+    const t=Math.PI*i/8;
+    return [x+(w+off)*Math.cos(t),y+(h+off)*Math.sin(t),z+d*side];
+  };
+  for(let j=0;j<8;j++){
+    const i=j,k=i+1;
+    const face=(p:V3,q:V3,r:V3,s:V3,c:number)=>side>0?quad(a,p,q,r,s,c):quad(a,s,r,q,p,c);
+    face(arc(i,.19,.3),arc(k,.19,.3),arc(k,0,.3),arc(i,0,.3),j===3||j===4?brass:paint);
+    face(arc(i,0,.3),arc(k,0,.3),arc(k,0,-.05),arc(i,0,-.05),bronze);
+    face(arc(i,.19,-.05),arc(k,.19,-.05),arc(k,.19,.3),arc(i,.19,.3),snow);
+  }
+}
+
+function silhouette(a:GeoAcc,b:Lot) {
+  const {x,z,w,d,levels,kind}=b,W=w/2,D=d/2,h=4*levels;
+  const terrace=kind==='home',workshop=kind==='depot',clinic=kind==='clinic';
+  const gilded=kind==='lab'||kind==='relay'||b.id==='hs-hotel';
+  const color=terrace?0x946450:workshop?0x624c41:clinic?0x99968b:gilded?0x647281:ash;
+  const rnd=mulberry32(x*37+z*529);
+  // Offset pilaster heights give each block its own rising crown. No
+  // ornament spans the centre on a roof or covers a skywalk landing.
+  const relief=gilded?3.9:terrace?1.9:clinic?1.3:.72;
+  for(const s of both){
+    const front=z+D*s;
+    for(const j of both){
+      const base=x+j*(W-.72);
+      const peak=h+relief+.6*rnd();
+      pier(a,base,8,front-(j>0?.31*s:0),peak,.72,color,gilded?brass:slate,s);
+      const sign=j>0?5.55:1.1;
+      if(peak>sign+.7)a.box(base,8+(peak+sign-.5)/2,front+.6*s,.15,peak-sign-.5,.11,brass);
+      if(W>=10.5) {
+        const px=x+j*7.74;
+        const head=h+(gilded?relief*1.7:.49);
+        pier(a,px,8,front,head,.53,color,gilded?brass:slate,s);
+        a.box(px,8+head*.5,front+s*.58,.14,head-.9,.18,gilded?brass:bronze);
+      }
+      if(terrace||clinic||b.id==='arcade')arch(a,x+5*j,8+h-1.06,front,s,2.32,.58,chalk);
+      if(gilded){
+        for(const k of both){
+          const blade=relief*(k===-1?.65:1.03);
+          a.box(base+j*.44*k,8+h+blade/2,front,.34,blade,.58,iron);
+          a.box(base+j*.44*k,8+h+blade,front,.31,.27,.56,brass);
+        }
+      }
+    }
+    // A recessed portal with a cast-metal entrance grille.
+    for(const j of both){
+      const px=x+j*2.4;
+      a.box(px,9.48,front+s*.16,.48,2.97,.51,bronze);
+      a.box(px,9.82,front+s*.44,.14,2.28,.07,brass);
+      a.box(px,8.34,front+s*.2,.63,.64,.72,slate);
+    }
+    a.box(x,11.12,front+s*1.84,5.8,.31,.18,iron);
+    a.box(x,11.27,front+s*1.86,5.95,.11,.23,brass);
+    a.box(x,11.37,front+s*1.87,5.99,.14,.25,snow);
+    if((clinic||kind==='shop'||b.id==='hs-hotel')&&s>0)
+      awning(a,x-5,11.95,front+.03,5.22,2.47,clinic?wine:b.id==='bakery'?0xb17a3e:0x48624d);
+    // Projecting flutes hide the seams between broken window bays.
+    for(let i=-2;i<=1;i++){
+      const zz=z+(i+.5)*(d-2)/5,u=x+s*(W+.17);
+      a.box(u,8+h/2,zz,.49,h,.41,color);
+      if(gilded||terrace)a.box(u+.25*s,8+h/2,zz,.15,h+.82,.16,gilded?brass:ash);
+    }
+    a.box(x,8+h-.09,front+.33*s,w+.8,.34,.54,slate);
+    a.box(x,8+h+.09,front+.36*s,w+.86,.11,.62,snow);
+  }
+}
+
+// These are traversable balconies, not railings suspended over the road.
+// Stay outside the original ±2.2 metre doorway and below rooftop routes.
+function balconies({world,acc}:FrostWorks,b:Lot) {
+  if(b.kind!=='home'&&b.id!=='hs-refuge')return;
+  const a=acc(b.x,b.z);
+  for(const s of both)for(let n=1;n<b.levels-1;n++){
+    const siege=b.id==='hs-ash';
+    if(b.levels>4&&n%3===0&&!siege)continue;
+    const side=n%2?-s:s;
+    const x=b.x+5*side,y=8+4*n,z=b.z+s*b.d/2,rail=z+s*1.69;
+    world.box(x,y-.22,z+s*.82,4.89,.22,1.98,0,slate,true);
+    world.box(x,y+.91,rail,4.91,.12,.12,0,iron,true);
+    a.box(x,y+1.075,rail,4.92,.094,.18,snow);
+    for(const j of both){
+      a.box(x+j*2.39,y+.96,z+s*.86,.13,.125,1.65,bronze);
+      a.box(x+j*2.31,y-.58,z+s*.73,.15,.17,1.56,bronze,-s*.49);
+    }
+    for(let j=-4;j<=4;j++)a.box(x+j*.59,y+.49,rail,.071,.93,.078,j%2?iron:bronze);
+    if(siege){
+      for(let k=0;k<5;k++){
+        const columns=k%2?wine:bronze;
+        a.box(x+(k-2)*.89,y+.68,rail+s*.097,.86,k===2?.94:1.61,.14,columns,0,0,k%2?.07:-.09);
+      }
+      a.box(x,y+.79,rail+s*.22,4.21,.19,.122,ash,0,0,s*.18);
+    }else{
+      const u=x+side*1.14;
+      a.box(u,y+.85,rail+s*.113,1.31,.59,.32,wood);
+      a.box(u,y+1.17,rail+s*.113,1.36,.14,.44,snow);
+      for(let j=0;j<6;j++)a.prim(UNIT.cone4,u-.48+j*.205,y+1.32,rail+s*.113,.31,.43+.24*Math.cos(j),.37,0x5b7359,0,0,.15*j-.5);
+    }
+  }
+}
+
+export function frostArchitecture(city:FrostWorks){
+  for(const b of frostBuildings){
+    silhouette(city.acc(b.x,b.z),b);
+    balconies(city,b);
+  }
+  marketHall(city);
+  frostSurfaces(city);
+}

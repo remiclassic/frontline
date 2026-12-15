@@ -17,6 +17,8 @@ export class FieldCommand {
   private totals = empty();
   private baseline = empty();
   private brains = new WeakMap<Soldier, AIBrain>();
+  /** Remember who was in the field, including which life, until we meet again. */
+  private separated?: { x: number; z: number; survivors: Map<Soldier, number> };
   constructor(private m: Match) {}
 
   step(seconds: number) {
@@ -59,21 +61,72 @@ export class FieldCommand {
     return '';
   }
 
+  /** Follow and requests for help belong to one life. Orders on the map survive it. */
+  playerLost() {
+    const m = this.m, p = m.player;
+    const survivors = new Map<Soldier, number>();
+    this.separated = { x: p.pos.x, z: p.pos.z, survivors };
+    const free: SquadOrder = { type: 'none', x: 0, z: 0, obj: -1 };
+    if (m.order.type === 'follow' || m.order.type === 'regroup') m.order = free;
+    for (const s of m.teams[p.team]) {
+      const b = s.ai;
+      if (!b) continue;
+      if (b.assist === p) {
+        b.assist = null;
+        b.thinkT = b.repathT = 0;
+        b.destX = 1e9;
+      }
+      if (s.squad !== p.squad) continue;
+      if (s.state !== 'dead') survivors.set(s, s.spawnCount);
+      if (b.order === 'follow' || b.order === 'regroup') b.setOrder(free);
+    }
+  }
+
+  deployed() {
+    if (!this.separated) return;
+    const p = this.m.player;
+    this.separated.x = p.pos.x;
+    this.separated.z = p.pos.z;
+    for (const s of this.separated.survivors.keys()) {
+      if (s.dist2(p) < 12 ** 2) this.separated.survivors.delete(s);
+    }
+  }
+
+  recalled() { this.separated = undefined; }
+
+  checkReunion() {
+    if (!this.separated) return;
+    const m = this.m, p = m.player, { x, z, survivors } = this.separated;
+    // Sharing a spawn with a reinforcement shouldn't recall the whole squad.
+    if (m.commanding || p.state !== 'alive' || p.vehicle ||
+        (p.pos.x - x) ** 2 + (p.pos.z - z) ** 2 < 8 ** 2) return;
+    for (const s of m.squad) {
+      if (s.ai?.order !== 'none' || s.state !== 'alive' || s.vehicle || s.ai.assist ||
+          s.dist2(p) > 12 ** 2 || Math.abs(s.pos.y - p.pos.y) > 3) continue;
+      // Once the original group is gone, meeting a replacement counts too.
+      if (survivors.get(s) !== s.spawnCount && m.squad.some(q => q.ai?.order === 'none' &&
+          q.state === 'alive' && !q.vehicle && survivors.get(q) === q.spawnCount)) continue;
+      this.reunite();
+      break;
+    }
+  }
+
+  private reunite() {
+    const m = this.m;
+    this.recalled();
+    const follow: SquadOrder = { type: 'follow', x: 0, z: 0, obj: -1 };
+    if (m.order.type === 'none') m.order = follow;
+    for (const s of m.squad) if (s.ai?.order === 'none') s.ai.setOrder(follow);
+  }
+
   /** Reconnect the squad to an existing route, or restore ordinary follow/planner AI. */
   syncSquad(squad: number, own: boolean) {
     const m = this.m, t = m.player.team, route = m.commanders[t].orders[squad];
     const order: SquadOrder = route ?
       { type: route.kind === 'move' ? 'hold' : route.kind === 'attack' ? 'attack' : 'defend', x: route.x, z: route.z, obj: route.obj } :
-      { type: own ? 'follow' : 'none', x: 0, z: 0, obj: -1 };
+      { type: own && !this.separated ? 'follow' : 'none', x: 0, z: 0, obj: -1 };
     if (own) m.order = order;
-    for (const s of m.squadMembers(t, squad)) {
-      const b = s.ai;
-      if (!b) continue;
-      b.order = order.type;
-      b.ox = order.x; b.oz = order.z; b.oObj = order.obj;
-      b.goal = -1; b.holdT = b.wanderT = b.thinkT = b.repathT = 0;
-      b.opening = undefined;
-    }
+    for (const s of m.squadMembers(t, squad)) s.ai?.setOrder(order);
   }
 
   take(s: Soldier): string {
@@ -125,6 +178,8 @@ export class FieldCommand {
     s.ai = null;
     m.player = s;
     m.refreshSquads();
+    if (s.squad !== old.squad) this.recalled();
+    else if (this.separated) this.reunite();
     if (m.commanding) m.setCommanding(false, true);
     if (s.squad !== old.squad) {
       this.syncSquad(old.squad, false);

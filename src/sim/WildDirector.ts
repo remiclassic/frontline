@@ -36,7 +36,7 @@ export class WildDirector {
   private readonly pool:WildBeast[]=[];
   private readonly scans=new WeakMap<Soldier|Vehicle,{next:number,uid:number}>();
   private readonly wheels=new WeakMap<Vehicle,Point>();
-  private serial=0;
+  protected serial=0;
   private stage=-1;
   private nextWave=0;
   private nextAlert=0;
@@ -57,8 +57,10 @@ export class WildDirector {
   constructor(readonly m:Match,readonly opts:WildOptions) {
     this.random=mulberry32((m.battle.seed||Math.floor(Math.random()*2**32))^0x71b5363);
     this.difficulty=clamp(Math.round(opts.difficulty),0,6);
-    this.limit=clamp(opts.population??(28+7*this.difficulty),16,500);
+    this.limit=opts.mode==='frostfall'?8:clamp(opts.population??(28+7*this.difficulty),16,500);
     this.dens=opts.dens.length?opts.dens:[{x:0,z:0}];
+    // The city restores its own, much smaller population from the expedition.
+    if(opts.mode==='frostfall')return;
     const count=opts.population?this.limit-5:Math.floor(this.limit*.36);
     for(let i=0;i<this.dens.length && i<count;i++) {
       const den=this.dens[i];
@@ -87,7 +89,11 @@ export class WildDirector {
     return Number(!this.titanSeen)+Number(!this.queenSeen)+
       Number(!this.beasts.some(b=>b.id==='stormwing'))+Number(!this.beasts.some(b=>b.id==='frostfang'));
   }
-  private spawn(id:WildId,center:Point,opening=false) {
+  protected place(b:WildBeast) {
+    this.beasts.push(b);
+    this.index.set(b.uid,b);
+  }
+  protected spawn(id:WildId,center:Point,opening=false) {
     if(this.beasts.length>=this.limit) return;
     if(id==='burrower' && this.beasts.filter(q=>q.id===id).length>=8) return;
     if(id==='spitter' && this.beasts.filter(q=>q.id===id).length>=2) return;
@@ -111,8 +117,7 @@ export class WildDirector {
       if(slot>=0) this.pool.splice(slot,1);
       b.reset(++this.serial,x,y,z,a);
       if(!opening) b.lure(center.x,center.z,m.time+14);
-      this.beasts.push(b);
-      this.index.set(b.uid,b);
+      this.place(b);
       return b;
     }
   }
@@ -173,7 +178,7 @@ export class WildDirector {
       }
     }
   }
-  private direct() {
+  protected direct() {
     const {m,opts}=this, t=m.time;
     if(this.hatchAt) {
       const source=opts.mode==='infestation'?this.activeNest():this.hatchAt;
@@ -270,7 +275,7 @@ export class WildDirector {
   private cell(p:Point) {
     return Math.floor((p.x+MAP_HALF)/cellSize)+1+(Math.floor((p.z+MAP_HALF)/cellSize)+1)*this.side;
   }
-  private rebuildGrid() {
+  protected rebuildGrid() {
     this.first.fill(-1);
     for(let i=0;i<this.beasts.length;i++) {
       const b=this.beasts[i];

@@ -1,5 +1,5 @@
 import { Vector3 } from 'three/webgpu';
-import type { Journey } from '../world/Indoor';
+import { roomLevel, type Journey } from '../world/Indoor';
 import { localPassage } from '../world/LocalPassage';
 import { SQUAD_NAMES, SUPPRESS, SPOT_LIFE, CLASSES, MEDICAL, BUILD, FOB_MAX_SUPPLY, STAMINA } from '../config';
 import { clamp, rand, gauss, damp, angleDiff, yawTo } from '../core/math';
@@ -8,10 +8,11 @@ import { RADIO, RADIO2 } from '../config';
 import { HQ, MAP_HALF, WATER_Y, sideSign } from '../world/Layout';
 import type { Ladder, Section } from '../world/Dynamic';
 import type { Collider, RayHit } from '../world/Colliders';
-import type { Match } from './Match';
+import type { Match, SquadOrder } from './Match';
 import { veiled } from './Powers';
 import { ironTarget } from './Modes';
 import { Companions } from './Companions';
+import { SquadFormation } from './SquadFormation';
 import type { Soldier } from './Soldier';
 import type { Vehicle, VehicleAI } from './Vehicle';
 import { blocksLane } from './VehicleContact';
@@ -27,7 +28,7 @@ type VehicleAim = Pick<VehicleAI, 'scanT' | 'target' | 'aimT' | 'burst' | 'pause
 // Ground units rank infantry in the horizontal plane. A pilot overhead is
 // inside an armoured Kite, not a pedestrian standing in their capture ring.
 function concealed(m:Match,target:Soldier,distanceSquared:number){
-  return target===m.player && (m.colossus?.assault?.turrets.flight.active || veiled(m,target,distanceSquared));
+  return target===m.player && !!m.colossus?.assault?.turrets.flight.active || veiled(m,target,distanceSquared);
 }
 
 export class AIBrain {
@@ -74,6 +75,18 @@ export class AIBrain {
   smokeT = 0;
 
   opening?: { dx:number; dz:number; until:number };
+  setOrder(order: SquadOrder) {
+    this.order = order.type;
+    this.ox = order.x; this.oz = order.z; this.oObj = order.obj;
+    this.goal = -1;
+    this.opening = undefined;
+    this.holdT = this.wanderT = this.thinkT = this.repathT = 0;
+    this.destX = 1e9;
+    this.path.length = 0;
+    this.partial = false;
+    this.diversion = undefined;
+  }
+
   onSpawn(t: number) {
     this.opening = undefined;
     this.mount = undefined;
@@ -106,6 +119,7 @@ const PATIENT_LOAD_RANGE = 4.3;
 /** Lightweight soldier AI: staggered "think" (perception + state choice), per-frame "act" (steer, aim, fire). */
 export class AISystem {
   private readonly companions?: Companions;
+  private readonly formation = new SquadFormation();
   recruitCompanion() { return this.companions?.recruit() ?? false; }
   private budget = 0;
   private nextDispatch=0;
@@ -160,7 +174,9 @@ export class AISystem {
 
   update(dt: number) {
     const m = this.m;
+    m.control.checkReunion();
     this.companions?.update();
+    this.formation.update(m, dt);
     this.budget = 3;
     this.dispatch();
     const p = m.player;
@@ -213,7 +229,9 @@ export class AISystem {
         continue;
       }
       b.mount = undefined;
-      b.thinkT -= dt;
+      const step=m.frostfall?.aiStep(s,dt)??dt;
+      if(!step)continue;
+      b.thinkT -= step;
       if (b.thinkT <= 0) {
         // A nearby follower can fill a vacant station even when enemies are
         // visible. Respect requests to dismount and ongoing field work.
@@ -228,13 +246,14 @@ export class AISystem {
         b.thinkT = (d2 > 300 * 300 ? 0.8 * sc.thinkFar : d2 > 160 * 160 ? 0.5 * sc.thinkFar : d2 > 70 * 70 ? 0.22 * sc.thinkNear : 0.22) + Math.random() * 0.1;
         this.think(s, b);
       }
-      if(b.vault)this.advanceVault(s,b,dt);
-      else this.act(s, b, dt);
+      if(b.vault)this.advanceVault(s,b,step);
+      else this.act(s, b, step);
     }
   }
 
   private respawn(s: Soldier, b: AIBrain) {
     const m = this.m;
+    if(m.frostfall){m.spawn(s,'hq');return;}
     if (b.passive) {
       s.spawnCount = 0;
       if(!m.spawn(s, 'hq'))return;
@@ -265,8 +284,9 @@ export class AISystem {
       const d = Math.hypot(q.x - tx, q.z - tz) + (q.obj >= 0 ? rand(0, 40) : rand(0, 25));
       if (d < bd) { bd = d; best = q; }
     }
-    // everyone rolls out from base at the start; later, a long walk is a reason to go back for a vehicle
-    const ride = !(mine && b.order !== 'none' && b.order !== 'attack');
+    // Keep the player's free squad available for recall. A crew taking a
+    // vehicle out on its own would be committed to the driver's objective.
+    const ride = !mine || b.order === 'attack';
     // a scenario that hands a side its positions at the start (defences): squads sent to guard a held point begin there
     const plan = m.scenario?.sc.owners && s.spawnCount === 0 && !mine ? m.commanders[s.team]?.plan[s.squad] : undefined;
     const post = plan && plan.stance === 'defend' ? pts.find((q) => q.kind === 'obj' && q.obj === plan.obj) : undefined;
@@ -1326,7 +1346,10 @@ export class AISystem {
   private think(s: Soldier, b: AIBrain) {
     const m = this.m, t = m.time;
     if (b.passive) { b.state = AIState.Idle; return; }
-    if (s.zombie) { b.state=AIState.Move;return; }
+    if (s.zombie) {
+      if(m.frostfall)m.frostfall.sense(s,q=>this.los(s,q));
+      b.state=AIState.Move;return;
+    }
     if (m.zombies) {
       // One rescuer at a time. The others keep covering the party, even when
       // there's a clear shot down a side street or the leader is down.
@@ -1352,14 +1375,14 @@ export class AISystem {
     }
 
     // --- perception
-    const foes = m.enemiesOf(s.team);
+    const foes = m.frostfall?.foes(s)??m.enemiesOf(s.team);
     const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
     let c0: Soldier | null = null, c1: Soldier | null = null, c2: Soldier | null = null, d0 = 1e9, d1 = 1e9, d2 = 1e9;
-    const sight = 150 * m.vis;
+    const sight = (m.frostfall?58:150) * m.vis;
     // on the training ground the range targets are the player's to shoot
     for (let i = m.opts.training ? foes.length : 0; i < foes.length; i++) {
       const e = foes[i];
-      if (e.state !== 'alive') continue;
+      if (e.state !== 'alive' || m.frostfall?.safe(e.pos)) continue;
       const dx = e.pos.x - s.pos.x, dz = e.pos.z - s.pos.z;
       let dd = dx * dx + dz * dz;
       if (dd > sight * sight || concealed(m,e,dd)) continue;
@@ -1446,9 +1469,9 @@ export class AISystem {
         return;
       }
     }
-    // A distant volunteer should close the gap instead of staying behind
+    // A distant follower should close the gap instead of staying behind
     // to chase every contact. Nearby threats and medical work still win.
-    const catchUp = this.companions && b.order === 'follow' && s.team === m.player.team &&
+    const catchUp = b.order === 'follow' && s.team === m.player.team &&
       s.squad === m.player.squad && s.dist2(m.player) > 28 ** 2;
     const regroup = (b.order === 'regroup' || catchUp) && m.player.state !== 'dead';
     if(m.frontier && b.order==='none' && !helping &&
@@ -1491,6 +1514,11 @@ export class AISystem {
       return;
     }
     if (b.order === 'attack' && b.oObj >= 0 && b.goal !== b.oObj) this.setGoal(b, b.oObj);
+    const post=m.frostfall?.destination(s);
+    if(post){
+      b.gx=post.x;b.gz=post.z;b.state=AIState.Move;
+      return;
+    }
     // no objectives (team deathmatch): hunt the nearest enemy
     if (!m.objectives.length) {
       let near: Soldier | null = null, nd = 1e12;
@@ -1598,21 +1626,23 @@ export class AISystem {
     }
     // A point on a different level must not count as arrival merely because x/z match.
     const goal=ty===undefined?undefined:rooms.at(tx,tz,ty);
-    const upper=!!goal?.gallery && ty!>goal.y+2.25;
+    const floor=roomLevel(goal,ty),upper=floor>0;
     if (b.journey && (b.journey.expires<t || b.journey.target!==goal || b.journey.upper!==upper ||
+        (goal?.flights && b.journey.stops.at(-1)?.level!==floor) ||
         b.journey.entryOpen!==(goal?.rear?.stage===3) ||
         b.journey.exitOpen!==(b.journey.origin?.rear?.stage===3))) b.journey=undefined;
     if (!b.journey && (goal || rooms.at(s.pos.x,s.pos.z,s.pos.y))) {
-      b.journey=rooms.route(s.pos,{x:tx,z:tz},ty??-1e5,t);
+      b.journey=rooms.route(s.pos,{x:tx,z:tz},ty,t);
       if (b.journey) { b.path.length=0; b.partial=false; b.repathT=0; }
     }
     const route=b.journey;
     if (route) {
       while(route.index<route.stops.length) {
         const q=route.stops[route.index], dx=q.x-s.pos.x, dz=q.z-s.pos.z, d=Math.hypot(dx,dz);
-        // Allow a foot-width around a stair landing. A trailing teammate may be
-        // on the same step and the exact centre can be occupied.
-        if (d<(q.outdoor?0.68:q.passage===q.narrow && b.state===AIState.Revive?0.41:0.24)) { route.index++; continue; }
+        // At a broad through-building entrance two followers can leave abreast.
+        // Stairs and gated doors still require the precise crossing point.
+        const openDoorway=q.narrow?.flights&&!q.passage;
+        if (d<(q.outdoor?0.68:openDoorway?0.95:q.passage===q.narrow && b.state===AIState.Revive?0.41:0.24)) { route.index++; continue; }
         if (q.outdoor && d>3) { tx=q.x; tz=q.z; arrive=0.5; break; }
         if (q.narrow) {
           // Independent leases for the front door, rear breach and staircase.
@@ -1643,9 +1673,9 @@ export class AISystem {
     if (d < arrive) { b.mx = b.mz = 0; return true; }
     // something was built or torn down since this route was planned: plan again if the rest of the route now runs into it
     if (b.navV !== m.nav.version) { b.navV = m.nav.version; if (b.partial || b.pi < b.path.length && this.routeBlocked(s, b)) { m.nav.invalidations++; b.destX = 1e9; b.repathT = 0; } }
-    // The hunt has only three followers. Refresh a moving formation before
-    // the last waypoint goes stale several metres behind the hunter.
-    const escort=b.state===AIState.Follow&&m.hunt?.guard;
+    // Refresh nearby moving posts before a stale waypoint strands the front
+    // pair behind the player. Long routes still share the normal path budget.
+    const escort=b.state===AIState.Follow && (m.hunt?.guard || m.frostfall || !b.assist && d<24);
     const drift=escort?(d<7?.15:1):3;
     if ((Math.abs(tx - b.destX) > drift || Math.abs(tz - b.destZ) > drift || b.pi >= b.path.length) && t >= b.repathT) {
       if (d < 7 && !b.partial) { b.partial=false; b.path.length = 0; b.path.push(tx, tz); b.pi = 0; b.destX = tx; b.destZ = tz; }
@@ -1723,12 +1753,12 @@ export class AISystem {
     b.wait=null;
     let speed = 0, crouch = false, face = false, fyaw = s.yaw, fpitch = 0, fire = false;
     b.mx = b.mz = 0;
-    if (s.zombie) speed=m.zombies!.pursue(s,dt);
+    if (s.zombie) speed=(m.zombies??m.frostfall)!.pursue(s,dt);
     // The player can slip out of close range between perception updates.
     if (b.seen && b.target===m.player && concealed(m,m.player,s.dist2(m.player))) b.seen=false;
     const tg = b.target;
     if (b.lad && this.ladder(s, b, dt)) return;
-    if (!m.zombies && tg && b.seen && !b.lad && s.dist2(tg)<3.1) m.tag(s,tg);
+    if (!m.zombies && !s.zombie && tg && b.seen && !b.lad && s.dist2(tg)<3.1) m.tag(s,tg);
     const perched = !!b.lad && b.ladPhase === 2 && !b.roofPatient;
     if (!b.lad && !tg && t > b.ladT && (b.state === AIState.Defend || b.state === AIState.Capture)) this.seekLadder(s, b);
 
@@ -1743,7 +1773,10 @@ export class AISystem {
 
       case AIState.Move: {
         if (s.zombie) {
-          if (!tg) break;
+          if (!tg) {
+            if(m.frostfall && this.steer(s,b,b.gx,b.gz,1.5))speed=0;
+            break;
+          }
           if (speed>0) {
             // A running survivor can change direction between A* searches.
             if (s.dist2(tg)<7**2 && !b.journey && this.los(s,tg)) {
@@ -1880,29 +1913,26 @@ export class AISystem {
         if (guard && !b.assist) {
           const post=guard.formation(m.squad.indexOf(s));
           tx=post.x;tz=post.z;stopDistance=1.3;
-        } else if (!b.assist && !inside) {
-          const idx = m.squad.indexOf(s);
+        } else if (!b.assist && !inside && !b.journey) {
           const opening = b.opening;
-          // Extend the opening pair into staggered rows as volunteers join.
-          const row = this.companions && idx > 2 ? Math.floor((idx - 1) / 2) : 0;
-          const lx = row ? (idx % 2 ? -1 : 1) * (row % 2 ? 4 : 2.6)
-            : idx === 1 ? -2.6 : idx === 2 ? 2.6 : 0.4;
-          const lz = row ? 3 + row * 3 : idx === 3 ? 5.2 : 3;
-          const c = Math.cos(lead.yaw), sn = Math.sin(lead.yaw);
           if (opening && t < opening.until && b.order === 'follow') {
             tx += opening.dx; tz += opening.dz;
             stopDistance = 1.25;
           } else {
-            tx += lx * c + lz * sn; tz += -lx * sn + lz * c;
+            const post = this.formation.post(m, s);
+            if (post) { tx = post.x; tz = post.z; stopDistance = .75; }
           }
         }
         const d = Math.hypot(tx - s.pos.x, tz - s.pos.z);
-        if (d > stopDistance || b.journey || (inside && Math.abs(s.pos.y-lead.pos.y)>1.5)) {
-          this.steer(s, b, tx, tz, 1.2,lead.pos.y);
-          speed = guard&&!b.assist ? guard.pace(s,d) : d > 11 ? 7.2 : d > 5 ? 5 : 3;
+        if (d > stopDistance || b.journey || ((inside || m.frostfall) && Math.abs(s.pos.y-lead.pos.y)>1.5)) {
+          this.steer(s, b, tx, tz, Math.min(stopDistance, 1.2), lead.pos.y);
+          speed = guard && !b.assist ? guard.pace(s,d)
+            : !b.assist && !inside && !b.journey ? this.formation.pace(m, s, d)
+            : d > 11 ? 7.2 : d > 5 ? 5 : 3;
         } else {
           crouch = lead.crouch;
-          face = true; fyaw = lead.yaw + (m.squad.indexOf(s) - 2) * 0.5;
+          face = true;
+          fyaw = b.assist || guard || inside ? lead.yaw + (m.squad.indexOf(s) - 2) * 0.5 : this.formation.lookout(s);
           if (b.assist && !b.assistDone) {
             b.assistDone = true; b.assistT = t + 8;
             if (s.cls === 'support') m.dropAmmoBox(s, s.pos.x + rand(-0.8, 0.8), s.pos.z + rand(-0.8, 0.8));
@@ -2009,7 +2039,7 @@ export class AISystem {
         const moved = Math.hypot(s.pos.x - b.sx, s.pos.z - b.sz);
         if (moved < 0.7) {
           b.stuck++; b.destX = 1e9; b.repathT = 0; b.sideT = t + 0.7; b.sideDir = Math.random() < 0.5 ? -1 : 1;
-          const escort=b.state===AIState.Follow&&m.hunt?.guard;
+          const escort=b.state===AIState.Follow;
           const detour=escort?b.stuck===1:b.stuck===2 && (b.state===AIState.Revive || b.state===AIState.Move && !m.tasks.jobs.has(s));
           if(detour && !b.partial && !b.journey && t>=this.nextLocal){
             this.nextLocal=t+0.1;
@@ -2045,7 +2075,7 @@ export class AISystem {
     // pinned down: keep low and stop rushing; out of breath: no sprint until recovered
     if (s.suppress > 0.6 && speed > 0 && b.state !== AIState.Retreat) { crouch = true; }
     if (s.winded && speed > 5.2) {
-      const behind=m.hunt?.guard&&b.state===AIState.Follow&&s.dist2(m.player)>8**2;
+      const behind=(m.hunt?.guard||m.frostfall)&&b.state===AIState.Follow&&s.dist2(m.player)>8**2;
       speed=behind?Math.min(speed,7.7/s.classSpeed):5.2;
     }
     // hurt soldiers move slower; a soldier dressing a wound kneels to do it
@@ -2095,7 +2125,7 @@ export class AISystem {
     if (s.prone) s.crouch = false;
 
     // --- facing + fire
-    if (m.hunt?.guard?.assist(s,dt) || m.frontier?.wild.assist(s,dt)) { s.sprinting=false;return; }
+    if (m.hunt?.guard?.assist(s,dt) || !s.zombie && (m.frontier??m.frostfall)?.wild.assist(s,dt)) { s.sprinting=false;return; }
     if (tg && face && b.seen && (b.state === AIState.Attack || b.state === AIState.SeekCover || b.state === AIState.Retreat || m.zombies && b.state===AIState.Follow)) {
       const ty = tg.zombie?tg.bodyY+tg.eye*.73:tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + (tg.prone ? 0.25 : tg.crouch ? 0.75 : 1.15) - (tg.leanDrop+tg.tuck)*.6;
       const dx = tg.pos.x + tg.leanX*.6 - s.pos.x, dz = tg.pos.z + tg.leanZ*.6 - s.pos.z, dy = ty - (s.pos.y + s.eye);

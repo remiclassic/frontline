@@ -118,9 +118,9 @@ it('sculls when moving backward or sideways, blending into the crawl on a diagon
   rig.disposeCape();
 });
 
-it('trails the tail and cape in the wake without lifting the brush above the swimmer',()=>{
+it.each([30,60,120])('trails the tail and cape in the wake without lifting the brush above the swimmer at %i Hz',hz=>{
   for(const id of ['fox','squirrel','beaver','otter'] as const){
-    const {rig,advance}=swimmer(characterLabel(id).cls,60);
+    const {rig,advance}=swimmer(characterLabel(id).cls,hz);
     const kit=characterKit(id,0),last=kit.tail.length-1;
     const base=rig.root.getObjectByProperty('geometry',kit.tail[0])!;
     const tip=rig.root.getObjectByProperty('geometry',kit.tail[last])!;
@@ -129,9 +129,9 @@ it('trails the tail and cape in the wake without lifting the brush above the swi
     const [y,z]=tailSections(id,last).at(-1)!;
     const edge=new Vector3(),root=new Vector3();
     let pitch=0,drop=0,length=Infinity,reach=Infinity;
-    for(let n=0;n<175;n++){
+    for(let n=0;n<175*hz/60;n++){
       advance(2.3);
-      if(n<75)continue;
+      if(n<75*hz/60)continue;
       edge.set(0,y,z).applyMatrix4(tip.matrixWorld).sub(base.getWorldPosition(root));
       length=Math.min(length,edge.z);
       pitch=Math.max(pitch,Math.abs(edge.y));
