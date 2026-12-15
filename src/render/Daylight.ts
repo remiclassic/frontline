@@ -31,30 +31,39 @@ export const DAY:Key[]=[
   {...night,hour:24}
 ];
 
-export function daylight(hour:number) {
+/** Sample the light's position independently of the slower sky and weather updates. */
+export function solarArc(hour:number, valley=false) {
   const h=((hour%24)+24)%24;
   const i=DAY.findIndex(k=>k.hour>h);
   const a=DAY[i-1],b=DAY[i], t=(h-a.hour)/(b.hour-a.hour);
+  const x=MathUtils.lerp(a.dir[0],b.dir[0],t);
+  const y=MathUtils.lerp(a.dir[1],b.dir[1],t);
+  const z=MathUtils.lerp(a.dir[2],b.dir[2],t);
+  // The camp avenue points towards the western pass. Rotate the solar arc.
+  const golden=valley ? MathUtils.smoothstep(h,14,17.4)*(1-MathUtils.smoothstep(h,18.3,19.8)) : 0;
+  const dir=valley ? [
+    MathUtils.lerp(-z,-.855,golden),
+    MathUtils.lerp(y,.348+(17.65-h)*.088,golden),
+    MathUtils.lerp(x,-1,golden),
+  ] : [x,y,z];
+  return {h,a,b,t,dir,golden};
+}
+
+export function skyLight({h,a,b,t,dir,golden}:ReturnType<typeof solarArc>) {
   const blend=(left:number,right:number)=>MathUtils.lerp(left,right,t);
   const color=(left:number,right:number)=>new Color(left).lerp(new Color(right),t).getHex();
-  return {
-    hour:h, dir:a.dir.map((n,j)=>blend(n,b.dir[j])),
+  const d = {
+    hour:h, dir,
     sun:color(a.sun,b.sun), sky:color(a.sky,b.sky), ground:color(a.ground,b.ground),
     hor:color(a.hor,b.hor), mid:color(a.mid,b.mid), zen:color(a.zen,b.zen), cloud:color(a.cloud,b.cloud),
     sunI:blend(a.sunI,b.sunI), hemiI:blend(a.hemiI,b.hemiI), exp:blend(a.exp,b.exp),
     fog:blend(a.fog,b.fog), night:blend(a.night,b.night)
   };
-}
+  if (!golden) return d;
 
-/** The camp avenue points towards the western pass. Rotate the solar arc,
- * and retain a cooler, sky-lit fill on the shaded limestone at sundown. */
-export function valleyLight(hour:number) {
-  const d=daylight(hour), t=d.hour;
-  const golden=MathUtils.smoothstep(t,14,17.4)*(1-MathUtils.smoothstep(t,18.3,19.8));
-  const [x,y,z]=d.dir;
+  // Retain a cooler, sky-lit fill on the valley's shaded limestone at sundown.
   const mix=(a:number,b:number)=>MathUtils.lerp(a,b,golden);
   const tone=(a:number,b:number)=>new Color(a).lerp(new Color(b),golden).getHex();
-  d.dir=[mix(-z,-.855),mix(y,.348+(17.65-t)*.088),mix(x,-1)];
   d.sun=tone(d.sun,0xffc78d);
   d.sunI=mix(d.sunI,4.72);
   d.sky=tone(d.sky,0xc1d5ff);
@@ -66,6 +75,14 @@ export function valleyLight(hour:number) {
   d.cloud=tone(d.cloud,0xffbd91);
   d.exp=mix(d.exp,1.03);
   return d;
+}
+
+export function daylight(hour:number) {
+  return skyLight(solarArc(hour));
+}
+
+export function valleyLight(hour:number) {
+  return skyLight(solarArc(hour,true));
 }
 
 /** Precipitation intensifies in bands. Thunderheads only form in liquid rain. */

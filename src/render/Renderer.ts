@@ -9,7 +9,7 @@ import { pass, vec3, vec4, texture } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { LOOK, makeSky, makeFog, grade } from './Look';
-import { daylight, shower, startHour, valleyLight } from './Daylight';
+import { shower, skyLight, solarArc, startHour } from './Daylight';
 import { cloudBanks } from './Clouds';
 import { WOODLAND } from './creatures/Culture';
 
@@ -83,6 +83,8 @@ export class GameRenderer {
   private slowT = 0;
   private fastT = 0;
   private sunDir = new THREE.Vector3(-0.55, 0.62, 0.56).normalize();
+  private readonly shadowRight = new THREE.Vector3();
+  private readonly shadowUp = new THREE.Vector3();
   private fogNearMul = 1;
   private fogFarMul = 1;
   private rain!: THREE.InstancedMesh;
@@ -204,10 +206,14 @@ export class GameRenderer {
   setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number; snow?: number; valley?:boolean } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false, hour = startHour[time]) {
     this.hour = hour;
     this.inValley=!!look.valley;
+    // The colour cache advances only every 0.75 s. Long shadows need the exact clock.
+    const arc = solarArc(hour, this.inValley);
+    this.sunDir.fromArray(arc.dir).normalize();
+    LOOK.sunDir.value.copy(this.sunDir);
     const key = [time,Math.round(hour*120),weather,look.sun,look.sky,look.fog,look.exposure,precip,look.snow,this.inValley].join('/');
     if (key === this.envKey) return;
     this.envKey = key;
-    const T = this.inValley?valleyLight(hour):daylight(hour), night = T.night;
+    const T = skyLight(arc), night = T.night;
     const wet = weather === 'rain' && precip === 'rain';
     const hor = new THREE.Color(T.hor), mid = new THREE.Color(T.mid), zen = new THREE.Color(T.zen), cloud = new THREE.Color(T.cloud);
     let sunI = T.sunI, hemiI = T.hemiI;
@@ -221,7 +227,6 @@ export class GameRenderer {
       else if (weather === 'rain') { this.fogNearMul = 0.4; this.fogFarMul *= 0.55; }
       else this.fogFarMul *= 0.85;
     }
-    this.sunDir.set(T.dir[0], T.dir[1], T.dir[2]).normalize();
     const sunCol = new THREE.Color(T.sun).multiply(new THREE.Color(look.sun));
     // woodland look (docs/ART_DIRECTION.md §12): warmer sun, so the cool sky fill reads as blue-violet shade
     if (WOODLAND) sunCol.multiply(new THREE.Color(1.07, .975, .90).lerp(new THREE.Color(1,1,1),night));
@@ -246,7 +251,6 @@ export class GameRenderer {
       [LOOK.fogHeight, 'value', weather === 'fog' ? .22 : weather === 'rain' ? .47 : .98],
       [LOOK.sat, 'value', (clear ? 1.08 : .96)-night*.14], [LOOK.contrast, 'value',1.045-night*.07],
       [this.renderer as unknown as { value: number }, 'toneMappingExposure', T.exp * look.exposure]];
-    LOOK.sunDir.value.copy(this.sunDir);
     if (this.envSnap || !ease) { this.easeEnv(1); this.previousFlash=0; this.envSnap = false; }
     this.ambientK = (1-night*.6) * (weather === 'clear' ? 1 : 0.85);
     if(!this.raining) this.weatherSeconds=0;
@@ -406,6 +410,23 @@ export class GameRenderer {
   /** The size the 3D view is actually drawn at, in pixels. */
   renderSize(): [number, number] { const v = this.renderer.getDrawingBufferSize(new THREE.Vector2()); return [v.x, v.y]; }
 
+  /** Move in whole shadow texels along the light camera's axes. This keeps
+   * stationary edges on the same sample grid while the player walks or bobs. */
+  private updateShadowFocus(eye: THREE.Vector3) {
+    const { shadow, target, position } = this.sun;
+    const cam = shadow.camera;
+    const right = this.shadowRight.crossVectors(cam.up, this.sunDir).normalize();
+    const up = this.shadowUp.crossVectors(this.sunDir, right);
+    const focus = target.position.set(eye.x, eye.y - 2, eye.z);
+    const dx = (cam.right - cam.left) / shadow.mapSize.x;
+    const dy = (cam.top - cam.bottom) / shadow.mapSize.y;
+    const x = focus.dot(right), y = focus.dot(up);
+    focus.addScaledVector(right, Math.round(x / dx) * dx - x);
+    focus.addScaledVector(up, Math.round(y / dy) * dy - y);
+    position.copy(focus).addScaledVector(this.sunDir, 200);
+    shadow.needsUpdate = true;
+  }
+
   /** Per-frame bookkeeping: FPS stats, dynamic resolution, sky + shadow follow. */
   update(dt: number, rawDt: number, adapt = true) {
     this.frames++; this.acc += rawDt;
@@ -463,19 +484,15 @@ export class GameRenderer {
       this.rain.instanceMatrix.needsUpdate = true;
     }
     if (this.sun.castShadow) {
-      // The shadow map is redrawn every `shadowEvery` frames (1 on ultra, 2 otherwise, 3 when the frame rate is low).
-      // Its camera only moves on those frames, so shadows never slide against the ground in between.
+      // Keep Warcamp's long shadows in step with the nearby characters.
+      // Battles retain their adaptive redraw budget. Only move the light on a redraw.
       const base = this.q.post >= 3 ? 1 : 2;
-      this.shadowEvery = this.forceShadowEvery || (this.settings.data.quality === 'max' ? 1 : base + (this.fps > 0 && this.fps < 42 ? 1 : 0));
+      const everyFrame = this.inValley || this.settings.data.quality === 'max';
+      this.shadowEvery = this.forceShadowEvery || (everyFrame ? 1 : base + (this.fps > 0 && this.fps < 42 ? 1 : 0));
       this.sun.shadow.autoUpdate = false;
       if (++this.shadowTick >= this.shadowEvery) {
         this.shadowTick = 0;
-        // snap the shadow focus to reduce shimmer while moving
-        const snap = 4;
-        const fx = Math.round(cp.x / snap) * snap, fz = Math.round(cp.z / snap) * snap;
-        this.sun.target.position.set(fx, cp.y - 2, fz);
-        this.sun.position.set(fx, cp.y - 2, fz).addScaledVector(this.sunDir, 200);
-        this.sun.shadow.needsUpdate = true;
+        this.updateShadowFocus(cp);
       }
     } else {
       this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 200);
