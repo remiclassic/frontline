@@ -31,15 +31,22 @@ function create(cls:ClassId,hz=60) {
 
 it('retargets distinct thumbs-up, wave, salute and point shapes to each build',()=>{
   for(const cls of CLASS_IDS) {
-    const {rig,play}=create(cls);
+    const {rig,play,step}=create(cls);
     const {paws,spine}=rig.joints;
     const right=paws[1];
     const tip=(i:number)=>spine.worldToLocal(right.fingers[i].children[0].localToWorld(new Vector3(0,0,-.036)));
     const wrist=()=>spine.worldToLocal(right.mesh.getWorldPosition(new Vector3()));
     play('approval',.86);
     expect(tip(4).y-tip(0).y,cls).toBeGreaterThan(.035);
-    play('wave',.86);
-    expect(tip(1).y-wrist().y,cls).toBeGreaterThan(.08);
+    for(let frame=1;frame<=105;frame++){
+      step('wave',frame/60);
+      if(frame<36)continue;
+      const local=spine.matrixWorld.clone().invert().multiply(right.mesh.matrixWorld);
+      const palm=new Vector3(-1,0,0).transformDirection(local);
+      expect(palm.z,cls).toBeLessThan(-.9);
+      expect(tip(4).x,cls).toBeLessThan(wrist().x-.03);
+      expect(tip(1).y-wrist().y,cls).toBeGreaterThan(.08);
+    }
     play('point',.86);
     expect(tip(1).z-tip(0).z,cls).toBeGreaterThan(.055);
     play('salute',.86);

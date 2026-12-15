@@ -184,7 +184,9 @@ export class Paw {
     // Local -Z follows the fingers. Rotate around that axis to turn the
     // palms up, bring fingertips together or lay them flat at the brow.
     switch(name) {
-      case 'wave':case 'signal':case 'startle':turn.set(1.44,-s*.17,-s*1.45,'YXZ');break;
+      // Turn the thumb edge (+Y) toward the head and the palm forward.
+      case 'wave':turn.set(1.44,-s*.17,s*(Math.PI-1.45),'YXZ');break;
+      case 'signal':case 'startle':turn.set(1.44,-s*.17,-s*1.45,'YXZ');break;
       case 'approval':turn.set(.03,s*.48,-s*.08,'YXZ');break;
       case 'point':turn.set(.03,0,0,'YXZ');break;
       case 'taunt':turn.set(.59,s*.07,-s*1.4,'YXZ');break;
