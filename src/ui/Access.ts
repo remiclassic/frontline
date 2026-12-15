@@ -42,7 +42,7 @@ export class Access {
     try { seen = JSON.parse(localStorage.getItem(HINT_KEY) || '[]'); } catch { /* none */ }
     this.seen = new Set(seen);
     // A live camera switch must leave held movement keys and taps intact.
-    g.settings.onChange(k => { if (k !== 'thirdPerson') this.apply(); });
+    g.settings.onChange(k => { if (k !== 'thirdPerson' && k !== 'touchAutoAbilities') this.apply(); });
     this.apply();
   }
 
@@ -61,7 +61,7 @@ export class Access {
     rs.setProperty('--hud-scale',String(d.hudScale));
     if (hud) for (const el of Array.from(hud.children) as HTMLElement[]) {
       if (el.id === 'markers' || el.id === 'hitmarker' || el.id === 'crosshair' || el.id === 'dmg' || el.id === 'vignette') continue;
-      const z = touch && (el.classList.contains('hud-top') || ['minimap','weapon','vitals','capture','prompt','vehHud','scope','supp','buildMenu','train','hint','hollowHud','hollowCrew'].includes(el.id)) ? 1 : zoom;
+      const z = touch && (el.classList.contains('hud-top') || ['minimap','weapon','vitals','capture','prompt','vehHud','scope','supp','buildMenu','train','hint','note','hollowHud','hollowCrew'].includes(el.id)) ? 1 : zoom;
       el.style.zoom = z === 1 ? '' : String(z);
     }
     this.g.input.setBinds(d.binds);
@@ -164,7 +164,9 @@ export class Access {
     this.hintT = 0.6;
     const p = m.player, pc = this.g.pc;
     if (p.state !== 'alive' || !pc) return;
-    if (!p.vehicle && !m.opts.training && !m.rewards && !this.seen.has('perspective')) {
+    if (this.g.touch && !p.vehicle && !m.opts.training && p.slot.def.kind==='gun' && !this.seen.has('touchAim')) {
+      this.hint('touchAim','LOOK & FIRE','Drag Fire or double-tap and hold on the right. Tap Aim to reveal zoom.');
+    } else if (!p.vehicle && !m.opts.training && !m.rewards && !this.seen.has('perspective')) {
       const d = this.g.settings.data;
       const key = keyName(d.binds.KeyV ?? 'KeyV');
       const tip = this.g.touch ? 'Tap View' : this.g.input.padActive ? 'Hold L3 and click R3' :
@@ -208,7 +210,7 @@ export class Access {
     else if (p.lastHurtT > m.time - 1.5 && p.hp < 60) {
       const key = (id: string) => keyName(this.g.settings.data.binds[id] ?? id);
       this.hint('cover', 'UNDER FIRE', this.g.touch ?
-        'Tap Prone to crawl. Stand or crouch near a wall and hold Lean L or Lean R to brace. Drag Fire to aim and shoot.' :
+        'Tap Aim or Crouch to see more controls. Tap Prone to crawl, or hold Lean L or Lean R beside a wall. Drag Fire to aim and shoot.' :
         this.g.input.padActive ? 'Click R3 to go prone and crawl. Stand or crouch near a wall and hold LT with D-pad left or right to brace.' :
         `Press ${key('KeyH')} to go prone and crawl. Stand or crouch near a wall and hold ${key('KeyZ')} or ${key('KeyX')} to brace. You can fire in either stance.`);
     }

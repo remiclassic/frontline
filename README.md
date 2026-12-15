@@ -78,7 +78,7 @@ Equip your reward on the victory screen or switch skins in Zombie Survival or at
 
 Each card previews the power in motion. In a match, try **Bramble Ward** in third person to see the violet shield rotate around you. In first person, violet facets appear at the edges of the screen to keep the centre clear. **Reduced motion** keeps the previews still and calms the field effects.
 
-![Bramble Ward, Mending Mist and Adrenaline active together on a phone layout](docs/abilities/field-effects.jpg)
+![Mobile controls and automatic abilities beside the minimap](docs/abilities/mobile-hud.jpg)
 
 Open **Armory → Abilities** in Warcamp or **Kit → Abilities** before deploying. Select a slot and choose a power. Each class remembers its own pair. Choosing the power in the other slot swaps them. **Reset** restores that class’s defaults.
 
@@ -91,7 +91,9 @@ Open **Armory → Abilities** in Warcamp or **Kit → Abilities** before deployi
 | Root snare | Slow enemy infantry and walking beasts within 14 m for 4 seconds. | 26 s |
 | Moss veil | Hide from distant AI for 6 seconds. Getting within 12 m exposes you and attacking breaks the effect. | 32 s |
 
-On foot, **−** and **=** use the two selected powers. **/** activates the gold class signature. On a controller use **View + A**, **View + B** and **LT + D-pad Up**. On touch, tap the three icons at the bottom. Green timers show active effects and grey timers show the remaining cooldown. If a pulse or healing field has no target, it stays ready.
+On foot, **−** and **=** use the two selected powers. **/** activates the gold class signature. On a controller use **View + A**, **View + B** and **LT + D-pad Up**. Green timers show active effects and grey timers show the remaining cooldown. If a pulse or healing field has no target, it stays ready.
+
+**Auto abilities** is on by default on touchscreens. The loadout cards show what triggers each power and signature. Bramble ward protects you after a hit. Spring step boosts your first ground jump. Mending mist waits until you slow down and someone within reach has 70 HP or less. Tap any ready icon beside the minimap to activate it early. For manual control, turn off **Auto abilities** in **•••** or **Settings → Controls**. When Crown powers are equipped in Hollow Night, all three icons stay manual so you choose when to spend embers.
 
 Each class has a signature. Hawthorn rallies the squad, Bramble gains Adrenaline, Clover treats nearby allies, Rivet fortifies structures, Oak resupplies allies, Wisp surveys contacts, Acorn sprints faster and Timber helps damaged vehicles or downed allies. In Beast Hunts and Wild Frontiers, wearing a crafted hunting set replaces the gold signature with Thornhide, Frost shield or Titan might. Class armor takes precedence over a hunting set.
 
@@ -214,7 +216,10 @@ The [battlefield guide](docs/BATTLEFIELDS.md) covers routes, team sizes, feature
 - Press **H** to lie down, then use **WASD** to crawl. Aim, fire and reload as usual. Press **H** again to stand.
 - Stand or crouch beside a wall and hold **Z** to lean left or **X** to lean right. Your character braces automatically near the wall. Look up to aim high, then fire. Release the lean key to straighten up.
 - On a controller, click **R3** to toggle prone. Hold **LT** with **D-pad left or right** to lean.
-- On touch, tap **Prone** and move the stick to crawl. Hold **Lean L** or **Lean R** above the stick to lean. Tap **Aim** to toggle the sights and drag **Fire** to turn while shooting.
+- On touch, tap **Aim** or **Crouch** to reveal **Prone** and the two **Lean** buttons above the stick. Tap **Prone** to crawl or hold a **Lean** button to peek. Enable **Settings → Controls → Always show Lean and Prone** to keep them within reach. Training shows both by default.
+- **Dive** appears when you can dive during a sprint or slide. In vehicles, **Exit** sits above the left stick, away from **Fire**.
+- Drag **Fire** to turn while shooting, or double-tap open space on the right and hold the second tap to fire as you drag. Pushing the stick fully forward lets you keep aiming or shooting.
+- Tap **Aim**, then the magnifier directly above it for **3×** or [**6×** on an already scoped gun](docs/abilities/mobile-scope.jpg). Tap **Wide** to return to normal aim or **Aim** again to exit. The Field Optic still cycles through its own zoom levels.
 - Press **P** in the field for tactical pause. The backtick key also opens it and can be rebound.
   Choose a squad, use **Queue** for successive destinations or **Ride** for a pickup.
   Choose pause, ¼×, ½× or normal speed. **Resume** takes you back to your soldier.

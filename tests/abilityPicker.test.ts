@@ -2,6 +2,8 @@ import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import type {Game} from '../src/Game';
 import {Career} from '../src/core/Career';
 import {defaultAbilities,savedAbilities} from '../src/core/AbilityLoadout';
+import {HUNTER_KEY,newHunter} from '../src/core/Hunts';
+import {autoTrigger} from '../src/player/AutoAbilities';
 import {POWERS} from '../src/sim/Powers';
 import {signatureFor} from '../src/sim/Signatures';
 import {AbilityPicker} from '../src/ui/AbilityPicker';
@@ -29,12 +31,37 @@ describe('Warcamp and deployment ability picker',()=>{
     const picker=new AbilityPicker();
     const html=picker.render(cls,false,{Minus:'KeyH',Equal:'KeyJ',Slash:'KeyL'});
     for(const key of ['H','J','L'])expect(html).toContain('<kbd>'+key+'</kbd>');
+    expect(html).not.toContain('ap-trigger');
     expect(html).toContain('data-act="abilities" data-v="echo"');
     picker.act('slot-0',cls);
     picker.act('echo',cls);
     expect(savedAbilities(cls)).toEqual(['echo','mending']);
     picker.act('reset',cls);
     expect(savedAbilities(cls)).toEqual(defaultAbilities(cls));
+  });
+  it('explains automatic use beside each power, class signature and equipped hunt signature on touch',()=>{
+    const hunter=newHunter();
+    hunter.equipped='frostfang';
+    Object.assign(hunter.records.frostfang,{crafted:true,wins:1,attempts:1,best:120});
+    localStorage.setItem(HUNTER_KEY,JSON.stringify(hunter));
+    const picker=new AbilityPicker();
+    for(const camp of [true,false]){
+      const html=picker.render('scout',camp,{},true);
+      expect(html).toContain('Auto abilities on');
+      expect(html).toContain('tap a ready icon');
+      expect(html).not.toContain('<kbd>');
+      const triggers=[...html.matchAll(/class="ap-trigger"><strong>Auto<\/strong> ([^<]+)/g)];
+      expect(triggers.map(item=>item[1])).toEqual([...Object.keys(POWERS),'scout','frostfang'].map(autoTrigger));
+    }
+  });
+  it('keeps the conditions available as a preview when touch players opt out',()=>{
+    const picker=new AbilityPicker();
+    picker.act('echo','rifleman');
+    const html=picker.render('rifleman',false,{},false);
+    expect(html).toContain('Auto abilities off');
+    expect(html).toContain('Echo pulse equipped in slot 1.');
+    expect(html).toContain('Auto off</strong> '+autoTrigger('echo'));
+    expect(html).not.toContain('On a controller');
   });
   it('shows six powers with effects and cooldowns, plus a separate fixed signature',()=>{
     const picker=new AbilityPicker(),cls='scout';

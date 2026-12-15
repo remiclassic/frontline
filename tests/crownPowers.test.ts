@@ -42,6 +42,19 @@ function owner(){
   return {...game,crown,advance};
 }
 
+test('touch automation never spends borrowed embers or triggers the Crown bar',()=>{
+  const {m,p,bar,crown,raise}=owner();
+  raise('runner');
+  p.suppress=.9;
+  p.lastHurtT=m.time;
+  bar.handle(m,{hit:()=>false},true);
+  expect(crown.embers).toBe(emberCost);
+  expect(m.powers).toEqual({});
+  expect(m.signature).toBeUndefined();
+  bar.handle(m,{hit:k=>k==='Equal'},true);
+  expect(crown.embers).toBe(0);
+});
+
 test.each([['nightmare',true,true],['nightmare',false,false],['normal',true,false]] as const)(
   '%s escape and taking the powers (%s) yields the chosen loadout', (level,borrow,active)=>{
     const {m,n,bar}=start();

@@ -50,6 +50,10 @@ export interface SettingsData {
   padSens: number;
   /** look speed for dragging a finger on a touch screen */
   touchSens: number;
+  /** Use equipped powers when their conditions are met on touch screens. */
+  touchAutoAbilities: boolean;
+  /** Pin the extra stance buttons outside aiming and crouching. */
+  touchPinStances: boolean;
   /** custom key bindings: action id → physical key code */
   binds: Record<string, string>;
   /** strength of the screen effect when rounds pass close (0 = none; the effect on aim is the same either way) */
@@ -78,7 +82,7 @@ const DEFAULTS: SettingsData = {
   quality: 'high', autoQuality: true, lod: 'preset', renderScale: 1, dynRes: true, dynTarget: 60, dynWeather: true, dayCycle: true, showFps: false, shake: 1,
   motionIntensity: 1, cameraSway: 1, landingMotion: 1, followSmoothing: 0.55, thirdPerson: true,
   fxPost: true, fxBloom: true, fxAO: true, fxDetail: true, fxClouds: true, fxWater: true,
-  chaseDistance: 3.1, headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, companions: true, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, touchSens: 1, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
+  chaseDistance: 3.1, headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, companions: true, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, touchSens: 1, touchAutoAbilities: true, touchPinStances: false, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
 };
 const STAT_DEFAULTS: StatsData = { matches: 0, wins: 0, losses: 0, kills: 0, deaths: 0, revives: 0, captures: 0, bestScore: 0, playSeconds: 0 };
 
@@ -120,6 +124,8 @@ function loadSettings(): SettingsData {
     d.binds={...d.binds,[action]:free};
   }
   if (typeof d.thirdPerson !== 'boolean') d.thirdPerson = true;
+  if (typeof d.touchAutoAbilities !== 'boolean') d.touchAutoAbilities = true;
+  if (typeof d.touchPinStances !== 'boolean') d.touchPinStances = false;
   if (!QUALITIES.includes(d.quality)) d.quality = DEFAULTS.quality;
   return d;
 }

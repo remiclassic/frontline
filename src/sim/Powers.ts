@@ -82,11 +82,12 @@ export function updatePowers(m:Match, dt:number) {
 }
 
 /** A single wave on cast. New arrivals must never inherit a slow or a mark. */
-function pulse(m:Match, id:'echo'|'roots') {
+function pulse(m:Match, id:'echo'|'roots', automatic:boolean) {
   const p=m.player, radius2=POWER_RADIUS[id]**2, duration=POWERS[id].duration;
   const targets:PowerTarget[]=[];
   for (const foe of m.teams[1-p.team]) {
     if (foe.state!=='alive' || foe.vehicle || p.pos.distanceToSquared(foe.pos)>radius2) continue;
+    if (automatic && (foe.zombieRise>0 || id==='roots' && foe.taggedFor>0)) continue;
     const {x,y,z}=foe.pos;
     if (id==='roots') foe.taggedFor=Math.max(foe.taggedFor,duration);
     else m.addMark(p.team,'infantry',x,y+2,z,p.name,'Echo',duration,foe);
@@ -95,6 +96,7 @@ function pulse(m:Match, id:'echo'|'roots') {
   const beasts=m.hunt?[m.hunt]:m.frontier?.wild.beasts??[];
   for (const beast of beasts) {
     if (beast.hp<=0 || p.pos.distanceToSquared(beast.pos)>radius2) continue;
+    if (automatic && (beast.state==='rest' || beast.state==='feed' || id==='roots' && beast.snaredUntil>m.time)) continue;
     const {x,y,z}=beast.pos;
     if (id==='roots') {
       if (beast.id==='stormwing' || beast.id==='tidebreaker') continue;
@@ -105,19 +107,19 @@ function pulse(m:Match, id:'echo'|'roots') {
   return targets;
 }
 
-export function activatePower(m:Match, id:PowerId):boolean {
+export function activatePower(m:Match, id:PowerId, automatic=false):boolean {
   const p=m.player, state=powerState(m,id);
-  function deny(reason:string) { m.notice(reason); return false; }
+  function deny(reason:string) { if (!automatic) m.notice(reason); return false; }
   if (state.blocked) return deny(state.blocked);
   if (state.readyIn>0) return deny(state.name+' · Ready in '+Math.ceil(state.readyIn)+'s');
   let message=state.duration+'s';
   let targets:PowerTarget[]|undefined;
   if (id==='mending') {
-    if (!m.teams[p.team].some(s=>inMist(m,s,p.pos))) return deny('No wounded allies within 6 m');
+    if (!m.teams[p.team].some(s=>(!automatic || s.hp<=70) && inMist(m,s,p.pos))) return deny('No wounded allies within 6 m');
     message='Stay inside for healing';
   }
   if (id==='echo' || id==='roots') {
-    targets=pulse(m,id);
+    targets=pulse(m,id,automatic);
     const n=targets.length;
     if (!n) return deny('No targets within '+POWER_RADIUS[id]+' m');
     message=n+(id==='echo'?' revealed':' slowed');

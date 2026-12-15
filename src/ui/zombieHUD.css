@@ -120,8 +120,9 @@
   #hollowHud.finale { width:min(384px,59vw) }
   #hollowHud .hnBoss { grid-template-columns:42px minmax(0,1fr); padding-bottom:8px }
 }
-.touch #hollowHud {
-  top:var(--t); width:min(330px,calc(100vw - var(--map) - 11vw - 220px - var(--l) - var(--r)));
+.touch #ui.hollow #hollowHud {
+  top:var(--t);left:var(--hud-start);right:var(--hud-end);margin-inline:auto;transform:none;
+  width:auto;max-width:330px;
 }
 .touch #hollowHud .hnPanel { display:block; padding:4px 8px; border-radius:6px }
 .touch #hollowHud .hollowMark { display:none }
@@ -139,7 +140,7 @@
 .touch #hollowHud .hnBoss .hnGuide { gap:4px }
 .touch #hollowHud .hnSpell { padding-right:4px }
 .touch #hollowHud .hnBoss .hnArrow { width:10px; height:11px }
-.touch #ui.hollow #hud #note { top:64%; width:max-content; max-width:42vw; font-size:10px; padding:4px 7px }
+.touch #ui.hollow #hud #note { top:23%; width:max-content; max-width:42vw; font-size:10px; padding:4px 7px }
 .touch #ui.hollow #hud #toast { width:52vw; white-space:normal }
 /* Keep the close-range tag and rescue prompts beside the boss on phones. */
 .touch #ui.hollow #hud:has(#hollowHud.finale) #prompt {
@@ -155,7 +156,6 @@
 }
 .touch #hollowCrew :is(.dead,.down) { height:14px; background:#481719 }
 @media (max-width:710px) {
-  .touch #hollowHud { left:calc(var(--l) + var(--map) + 84px); transform:none; width:calc(100vw - var(--map) - var(--l) - var(--r) - 288px) }
   .touch #hollowHud .hnStatus b,.touch #hollowHud .hnStatus strong { font-size:11px }
   .touch #hollowHud .hnEffects { gap:2px; flex-wrap:wrap }
 }

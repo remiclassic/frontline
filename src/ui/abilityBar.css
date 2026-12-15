@@ -140,41 +140,59 @@ body:not(.touch) #hud #mechCall {bottom:155px}
   #abilityBar .ability-row {gap:2px;padding:3px}
   #abilityBar .ability b {font-size:10px}
 }
-/* Touch owns the centre of the lower edge. Leave the primary thumb pads clear. */
+/* Align the three touch targets with the health readout. The group stays
+   in the top corner even when prompts, gear or the camera change. */
+.ability-mode { display:none }
 #touch #abilityBar {
-  --side:calc(3.55 * var(--pad) + 2 * var(--gap) + var(--r) + 4px);
-  bottom:var(--b);max-width:calc(100% - var(--side) * 2);
-  pointer-events:auto;touch-action:none;
+  top:calc(var(--t) + var(--health-h) + 4px);bottom:auto;
+  left:calc(var(--l) + var(--map) + 5px);transform:none;
+  max-width:none;width:var(--powers-w);pointer-events:none;
 }
-#touch #abilityBar :is(kbd,.ability-title),#touch:has(.t-more.show) #abilityBar,
+#touch #abilityBar :is(kbd,.ability-title,.ability b),#touch:has(.t-more.show) #abilityBar,
 #touch:not(.m-foot) #abilityBar {display:none}
-#touch #abilityBar .ability-row {padding:3px;gap:3px}
-#touch #abilityBar .ability {height:51px;width:79px}
+#touch #abilityBar .ability-row {
+  align-items:center;gap:2px;padding:0;border:0;box-shadow:none;
+  border-radius:9px;background:linear-gradient(150deg,#222a37e8,#080e19d9);
+}
+#touch #abilityBar .ability {
+  flex:1;height:var(--power-size);width:auto;pointer-events:auto;touch-action:none;
+  border-radius:9px;border-color:transparent;
+  background:radial-gradient(ellipse at 50% 72%,var(--wash),transparent 76%);
+  box-shadow:none;
+}
 #touch #abilityBar .ability > * {pointer-events:none}
-#touch #abilityBar .ability i {top:4px}
-#touch #abilityBar .ability svg {width:25px;height:25px}
-#touch #abilityBar .ability b {font-size:10px;bottom:5px;white-space:normal}
-#touch #abilityBar .ability span {top:2px;right:2px;font-size:10px}
-#touch #abilityBar .ability strong {top:9px;font-size:14px}
-#touch #abilityBar .ability.live span:not(:empty) ~ strong {top:14px;font-size:12px}
-.touch:has(#touch #abilityBar.crowned) {--ability-clearance:81px}
-#touch:has(#abilityBar:not([hidden])) .t-ctx {
-  bottom:calc(var(--b) + var(--ability-clearance,64px));
-  left:auto;right:calc(3.55 * var(--pad) + 2 * var(--gap) + var(--r) + 9px);
-  transform:none;
+#touch #abilityBar .ability i {top:50%;left:50%;transform:translate(-50%,-50%)}
+#touch #abilityBar .ability svg {width:24px;height:24px}
+#touch #abilityBar .ability:not(.spent)::after {
+  content:"";position:absolute;bottom:3px;left:33%;right:33%;height:2px;border-radius:2px;
+  background:var(--aura);box-shadow:0 0 5px var(--aura);
 }
-.touch:has(#touch #abilityBar:not([hidden])) #hint {bottom:calc(var(--b) + var(--ability-clearance,64px))}
-.touch:has(#touch #abilityBar:not([hidden])) #hud #prompt {top:33%;bottom:auto}
-.touch:has(#touch #abilityBar:not([hidden])) #hud #note {top:23%;text-align:center}
+#touch #abilityBar .ability.timed::after {display:none}
+#touch #abilityBar .ability.timed i {top:30%;opacity:.76}
+#touch #abilityBar .ability.timed svg {width:17px;height:17px}
+#touch #abilityBar .ability.live {border-color:var(--rim);background-color:var(--wash)}
+#touch #abilityBar .ability.live i {opacity:1}
+#touch #abilityBar .ability.live:has(span:not(:empty)) i {left:27%}
+#touch #abilityBar .ability span {top:7px;right:3px;font-size:10px}
+#touch #abilityBar .ability strong {top:auto;bottom:5px;left:0;font-size:13px}
+#touch #abilityBar .ability.live strong {color:#d6ffb3}
+#touch #abilityBar .ability em {height:2px}
+#touch .ability-mode {
+  display:grid;place-items:center;align-content:center;gap:4px;
+  width:36px;height:70%;color:#e9d3ad;border-left:1px solid #f0e4c439;
+  font:700 9px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;
+}
+#touch .automatic .ability-mode {color:#bbf5cd}
+#touch .ability-mode::before {content:"";width:6px;height:6px;border:1px solid currentColor;border-radius:50%}
+#touch .automatic .ability-mode::before {background:currentColor;box-shadow:0 0 6px #a0fb9aab}
+#touch #abilityBar.crowned .crown-stock {
+  position:absolute;top:calc(100% + 2px);width:max-content;padding:4px 6px;border-radius:5px;background:#16101beb;
+}
+#touch .crown-stock b {display:none}
+@media(max-width:740px) {
+  #touch .ability-mode {position:absolute;bottom:calc(100% + 7px);right:3px;height:calc(var(--health-h) - 6px)}
+}
+/* The crew meter and field supplies already occupy the space by the map. */
+.touch #ui.hollow #hollowCrew {top:calc(var(--t) + var(--map) + 4px);left:var(--l);width:var(--map)}
+.touch #ui.wild #hud #wfHud {top:calc(var(--t) + var(--map) + 5px);left:var(--l)}
 .touch:has(#prompt:not(.hidden),#vehHud:not(.hidden),#buildMenu:not(.hidden)) #hint {display:none}
-@media(max-width:820px), (max-aspect-ratio: 2/1) {
-  #touch #abilityBar {max-width:calc(100% - var(--side) - var(--l) - 2.9 * var(--stick-r) - 8px);
-    left:calc((100% - var(--side) + var(--l) + 2.9 * var(--stick-r)) / 2)}
-  #touch.m-foot .t-orders {left:var(--l);bottom:var(--b)}
-  #touch #abilityBar .ability b {font-size:10px;bottom:5px}
-  #touch #abilityBar .ability svg {width:23px;height:23px}
-  #touch #abilityBar .ability-row {gap:2px}
-}
-@media(max-width:610px) {
-  #touch #abilityBar .ability b {font-size:9px}
-}

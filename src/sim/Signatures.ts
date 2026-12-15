@@ -1,4 +1,4 @@
-import { CLASS_IDS, type ClassId } from '../config';
+import { CLASS_IDS, MEDICAL, type ClassId } from '../config';
 import { armorFor } from '../core/Economy';
 import type { BeastId, Hunter } from '../core/Hunts';
 import type { Match } from './Match';
@@ -109,10 +109,11 @@ function survey(m:Match, duration:number) {
   return n;
 }
 
-export function activateSignature(m:Match):void {
+export function activateSignature(m:Match, automatic=false):boolean {
   const p=m.player, skill=signatureState(m);
-  if (skill.blocked) return m.notice(skill.blocked);
-  if (skill.readyIn>0) return m.notice(skill.name+' · Ready in '+Math.ceil(skill.readyIn)+'s');
+  function deny(reason:string) { if (!automatic) m.notice(reason); return false; }
+  if (skill.blocked) return deny(skill.blocked);
+  if (skill.readyIn>0) return deny(skill.name+' · Ready in '+Math.ceil(skill.readyIn)+'s');
   const targets:SignatureUse['targets']=[];
   let result=skill.duration+'s';
   switch (skill.id) {
@@ -132,16 +133,19 @@ export function activateSignature(m:Match):void {
       const healing=skill.id==='medic';
       let count=0;
       for (const mate of m.teams[p.team]) {
+        // Skip healthy allies before a line-of-sight test on each auto check.
+        if (healing && !mate.bleed && (mate.hp>=100 || automatic && mate.hp>60)) continue;
         if (mate.state!=='alive' || mate.vehicle || !m.canReachPatient(p,mate)) continue;
         if (healing) {
           if (p.medSupply<=0) break;
-          if (mate.hp>=100 && !mate.bleed) continue;
+          // Automatic care leaves one revive in the kit.
+          if (automatic && p.medSupply<MEDICAL.reviveCost + Math.min(24,100-mate.hp)*MEDICAL.healCost) continue;
           m.kitHeal(p,mate,24);
         } else if (!m.resupply(mate)) continue;
         if (mate!==p) targets.push(mate.pos.clone());
         count++;
       }
-      if (!count) return m.notice(healing?'No wounds within 4.5 m':'Nearby packs are full');
+      if (!count) return deny(healing?'No wounds within 4.5 m':'Nearby packs are full');
       result=count+(healing?' treated':' restocked');
       break;
     }
@@ -154,7 +158,7 @@ export function activateSignature(m:Match):void {
         result=st.label;
       } else {
         const bag=p.slots.find(sl=>sl.def.kind==='sandbag' && sl.ammo<sl.def.mag);
-        if (!bag) return m.notice('Face an unfinished or damaged structure, or spend a sandbag');
+        if (!bag) return deny('Face an unfinished or damaged structure, or spend a sandbag');
         bag.ammo++;
         result='+1 sandbag';
       }
@@ -172,8 +176,9 @@ export function activateSignature(m:Match):void {
         targets.push(nearest.pos.clone().setY(nearest.pos.y+nearest.spec.height*.7));
         m.ev.emit('repairSpark',{x:nearest.pos.x,y:nearest.pos.y+1,z:nearest.pos.z});
       } else {
+        if (automatic && p.bandages<=1) return false;
         const mate=m.teams[p.team].find(s=>s.state==='down' && !s.vehicle && s.stabT<=0 && m.canReachPatient(p,s));
-        if (!mate || !m.stabilise(p,mate)) return m.notice('Stand by a damaged vehicle or bring a bandage to a downed ally');
+        if (!mate || !m.stabilise(p,mate)) return deny('Stand by a damaged vehicle or bring a bandage to a downed ally');
         targets.push(mate.pos.clone());
         result=mate.name+' stabilised';
       }
@@ -181,7 +186,7 @@ export function activateSignature(m:Match):void {
     }
     case 'marksman': {
       const n=survey(m,skill.duration);
-      if (!n) return m.notice('No visible contacts ahead within 110 m');
+      if (!n) return deny('No visible contacts ahead within 110 m');
       result=n+' marked';
       break;
     }
@@ -197,4 +202,5 @@ export function activateSignature(m:Match):void {
   m.signature={ id:skill.id,owner:p,spawn:p.spawnCount,start:m.time,pos:p.pos.clone(),yaw:p.yaw,targets,
     until:m.time+skill.duration,readyAt:m.time+skill.cooldown };
   m.notice(skill.name+' · '+result,true);
+  return true;
 }

@@ -172,7 +172,8 @@ export class Fitting {
       ${option('finish','Finishes',this.sheet==='finish')}
     </div>`;
     if(this.sheet==='rack')return tabs+this.rack.render(equipped,true);
-    if(this.sheet==='abilities')return tabs+this.abilities.render(this.cls,true,this.game.settings?.data.binds);
+    if(this.sheet==='abilities')return tabs+this.abilities.render(this.cls,true,this.game.settings?.data.binds,
+      this.game.touch ? this.game.settings.data.touchAutoAbilities : undefined);
     if(this.sheet==='finish')return tabs+this.paints(arsenalItem(this.finishPreview)?.family==='melee'?['camo']:finishes);
     const choices=classKits(this.cls).map(k=>stockKit(this.cls,k.id,equipped));
     if(!choices.some(k=>k.id===equipped.id))choices.unshift(equipped);

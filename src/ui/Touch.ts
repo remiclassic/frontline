@@ -6,7 +6,7 @@ import type { MechFrame } from '../core/Mechs';
 /**
  * Phone and tablet controls, landscape only.
  * Left side: a stick that appears where the thumb lands (push to the edge to sprint).
- * Right side: drag anywhere to look; FIRE, AIM and ORDERS can be dragged to look (or pick an order) while held.
+ * Right side: drag to look, double-tap and drag to fire, or drag FIRE / AIM.
  * Every button is the key or mouse button it stands for, so the game code does not know the difference.
  */
 interface Btn { id: string; label: string; key?: string; mouse?: number; drag?: boolean; cls?: string; act?: () => void }
@@ -14,6 +14,9 @@ interface Btn { id: string; label: string; key?: string; mouse?: number; drag?: 
 const icons: Record<string,string> = {
   fire: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>',
   aim: '<path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5"/><circle cx="12" cy="12" r="4"/>',
+  zoom: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>',
+  wide: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/>',
+  nade: '<path d="m7 8 4-4 8 8-4 4a6 6 0 0 1-8-8ZM13 6l3-3 5 5m-9 8-5-5m10-1L9 18"/>',
   reload: '<path d="M5 9a8 8 0 1 1 0 7M4 4v6h6"/>',
   jump: '<path d="M5 11l7-7 7 7m-7-6v12M5 20h14"/>',
   dodge: '<path d="M3 8h4M1 12h8M3 16h4m3-10 6 6-6 6m6-12 6 6-6 6"/>',
@@ -27,6 +30,10 @@ const icons: Record<string,string> = {
   full: '<path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/>',
   view: '<path d="M3 6.5h4L9 3h6l2 3.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
   swap: '<path d="M3 8h17l-4-4m5 12H4l4 4"/>',
+  exit: '<path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5"/>',
+  up: '<path d="m4 16 8-8 8 8M4 9l8-7 8 7"/>',
+  down: '<path d="m4 8 8 8 8-8M4 15l8 7 8-7"/>',
+  brake: '<circle cx="12" cy="12" r="8"/><path d="M12 8v5m0 3h.01M3 4q-5 8 0 16M21 4q5 8 0 16"/>',
 };
 function buttonContent(id:string, label:string) {
   const icon = icons[id];
@@ -35,6 +42,14 @@ function buttonContent(id:string, label:string) {
 }
 
 export function stickRadius(height:number) { return Math.max(36,Math.min(56,height*0.135)); }
+
+/** CSS pixels per millisecond, independent of touch sampling rate. Slow
+ * corrections stay precise. A fast 200px swipe can turn about 90 degrees. */
+export function lookGain(distance:number, ms:number, aiming:boolean) {
+  const speed=distance/Math.max(4,ms);
+  const t=Math.max(0,Math.min(1,(speed-.22)/1.35));
+  return 1.7 + (aiming ? .7 : 2.2)*t*t*(3-2*t);
+}
 
 /** keys named in prompts that have no button of their own on the main pad: they get one beside the prompt */
 const CTX: Record<string, [string, string]> = { '@':['Enter','CALL MECH'], '0':['Digit0','PUSH'], E: ['KeyE','USE'], F: ['KeyF','REVIVE · FIX'], K: ['KeyK', 'BANDAGE'], J: ['KeyJ', 'DRAG'], B: ['KeyB', 'BUILD'], L: ['KeyL', 'PASSENGERS OUT'], X: ['KeyX', 'SWITCH SEAT'], U: ['KeyU', 'TAKE DOWN'] };
@@ -67,8 +82,8 @@ const drillLabels: Record<string,string> = {
   rally:'Tap Rally Point in •••', revive:'Hold Revive · Fix', bandage:'Hold Bandage in •••',
   bandageMate:'Face your teammate and hold Bandage', stabilise:'Hold Revive · Fix beside your teammate',
   view:'Tap View to switch to third person', signal:'Use Pack to send a wave, point or cheer',
-  dragStart:'Tap Drag', drag:'Move 8 m and tap Drag again', optic:'Select the optic and hold Aim',
-  spot:'Tap Spot in •••', ping:'Tap Spot in •••', scope:'Hold Aim', enter:'Tap Use',
+  dragStart:'Tap Drag', drag:'Move 8 m and tap Drag again', optic:'Select the optic and tap Aim',
+  spot:'Tap Spot in •••', ping:'Tap Spot in •••', scope:'Tap Aim', enter:'Tap Use',
   enterTruck:'Tap Use beside the truck, then Exit', fob:'Exit, then tap Build and Place on open ground',
   supply:'Tap Unload in Build', campWall:'Tap Sandbag wall. Step sideways and tap Place.',
   campWard:'Tap Ward turret, then Place. Stay close until it finishes.',
@@ -117,7 +132,8 @@ export class TouchControls {
   private knob: HTMLElement;
   private more: HTMLElement;
   /** finger id → what it is doing */
-  private fingers = new Map<number, { kind: 'stick' | 'look' | 'btn'; x: number; y: number; ox: number; oy: number; btn?: Btn; el?: HTMLElement }>();
+  private fingers = new Map<number, { kind: 'stick' | 'look' | 'btn'; x: number; y: number; ox: number; oy: number; at:number; tapStart?:number; btn?: Btn; el?: HTMLElement }>();
+  private lastTap?: {x:number;y:number;at:number};
   private btns = new Map<string, HTMLElement>();
   private shown = '';
   private ctx: HTMLElement;
@@ -135,14 +151,15 @@ export class TouchControls {
     const B: Btn[] = [
       { id: 'fire', label: 'FIRE', mouse: 0, drag: true, cls: 'big' },
       { id: 'aim', label: 'AIM', mouse: 2, drag: true },
+      { id: 'zoom', label: 'ZOOM', act: () => this.g.pc?.cycleTouchZoom(), drag: true },
       { id: 'jump', label: 'JUMP', key: 'Space' },
       { id: 'dodge', label: 'DODGE', key: 'Backslash' },
       { id: 'reload', label: 'RELOAD', key: 'KeyR' },
       { id: 'crouch', label: 'CROUCH', key: 'KeyC' },
       { id: 'prone', label: 'PRONE', key: 'KeyH' },
+      { id: 'nade', label: 'FRAG', key: 'KeyG' },
       { id: 'lean-left', label: 'LEAN L', key: 'KeyZ' },
       { id: 'lean-right', label: 'LEAN R', key: 'KeyX' },
-      { id: 'nade', label: 'FRAG', key: 'KeyG' },
       { id: 'swap', label: 'SWAP', act: () => { this.g.input.wheel += 1; } },
       { id: 'use', label: 'USE', key: 'KeyE' },
       { id: 'seat', label: 'SEAT', key: 'KeyX' },
@@ -158,6 +175,10 @@ export class TouchControls {
       { id: 'closemap', label: 'CLOSE MAP', key: 'KeyM', cls: 'top wide' },
     ];
     const MORE: Btn[] = [
+      { id: 'm-auto', label: 'AUTO ABILITIES', act: () => {
+        const s=this.g.settings;
+        s.set('touchAutoAbilities',!s.data.touchAutoAbilities);
+      } },
       { id: 'm-score', label: 'SCORE', act: () => { this.scoreVisible = true; } },
       { id: 'm-use', label: 'USE', key: 'KeyE' }, { id: 'm-act', label: 'REVIVE · FIX', key: 'KeyF' },
       { id: 'm-bandage', label: 'BANDAGE (HOLD)', key: 'KeyK' }, { id: 'm-smoke', label: 'SMOKE', key: 'KeyT' },
@@ -318,43 +339,59 @@ export class TouchControls {
     e.preventDefault();
     const inp = this.g.input;
     for (const t of Array.from(e.changedTouches)) {
-      const el = (t.target as HTMLElement).closest('[data-tb],[data-ability]') as HTMLElement | null;
+      let el = (t.target as HTMLElement).closest('[data-tb],[data-ability]') as HTMLElement | null;
+      // Only a deliberate pair of taps on open ground counts. Swipes and
+      // taps on controls must never prime a shot or activate a tool.
+      const p=this.g.match?.player;
+      const canTap=!el && this.shown==='foot' && p?.slot.def.kind==='gun' &&
+        arsenalItem(p.slot.def.id)?.family!=='melee' && !this.g.pc?.build.open &&
+        !this.g.ui.radialOpen && !this.more.classList.contains('show') &&
+        !inp.buttons[0] && t.clientX>=innerWidth*.35;
+      const last=this.lastTap;
+      this.lastTap=undefined;
+      if (canTap && last && e.timeStamp-last.at<280 && Math.hypot(t.clientX-last.x,t.clientY-last.y)<30) {
+        el=this.btns.get('fire')!;
+      }
       if (el) {
         const action=el.dataset.ability;
         if (action && el.ariaDisabled==='true') continue;
         const b:Btn=action ? {id:'ability',label:el.title,key:action} :
           all.get(el.dataset.tb!) ?? this.ctxBtn(el.dataset.tb!);
+        if (b.mouse!==undefined && inp.buttons[b.mouse]) continue;
         el.classList.add('on');
-        this.fingers.set(t.identifier, { kind: 'btn', x: t.clientX, y: t.clientY, ox: t.clientX, oy: t.clientY, btn: b, el });
+        this.fingers.set(t.identifier, { kind: 'btn', x: t.clientX, y: t.clientY, ox: t.clientX, oy: t.clientY, at:e.timeStamp, btn: b, el });
         if (b.id.startsWith('ctx-')) this.heldContext += b.id.slice(4);
         if (b.act) b.act();
         else if (b.mouse !== undefined) inp.setButton(b.mouse, true);
         else if (b.key) inp.press(b.key);
-        if (b.id.startsWith('m-') && b.key !== 'KeyK' && b.key !== 'KeyU') this.more.classList.remove('show');
+        if (b.id.startsWith('m-') && b.key !== 'KeyK' && b.key !== 'KeyU' && b.id!=='m-auto') this.more.classList.remove('show');
         continue;
       }
       if (this.more.classList.contains('show')) { this.more.classList.remove('show'); continue; }
       // weapon slots and construction-menu rows on the HUD can be tapped
       const hudItem = document.elementsFromPoint(t.clientX, t.clientY).map((n) => (n as HTMLElement).closest?.('#hud [data-k]') as HTMLElement | null).find((n) => n);
       if (hudItem) { const k = hudItem.dataset.k!; inp.press(k); setTimeout(() => inp.release(k), 80); continue; }
-      if (t.clientX < innerWidth * 0.42 && !this.root.classList.contains('passenger')) {
+      const foot=this.shown==='foot';
+      if (t.clientX < innerWidth * (foot ? .35 : .42) && !this.root.classList.contains('passenger')) {
         if ([...this.fingers.values()].some((f) => f.kind === 'stick')) continue;
-        this.fingers.set(t.identifier, { kind: 'stick', x: t.clientX, y: t.clientY, ox: t.clientX, oy: t.clientY });
-        this.stick.style.left = t.clientX + 'px'; this.stick.style.top = t.clientY + 'px';
+        this.fingers.set(t.identifier, { kind: 'stick', x: t.clientX, y: t.clientY, ox: t.clientX, oy: t.clientY, at:e.timeStamp });
+        this.stick.style.left = (foot?Math.min(t.clientX,innerWidth*.32-this.radius):t.clientX) + 'px';
+        this.stick.style.top = t.clientY + 'px';
         this.stick.classList.add('on');
         this.knob.style.transform = '';
-      } else this.fingers.set(t.identifier, { kind: 'look', x: t.clientX, y: t.clientY, ox: t.clientX, oy: t.clientY });
+      } else this.fingers.set(t.identifier, { kind: 'look', x: t.clientX, y: t.clientY, ox: t.clientX, oy: t.clientY, at:e.timeStamp, tapStart:canTap?e.timeStamp:undefined });
     }
   }
 
   private move(e: TouchEvent) {
     e.preventDefault();
-    const inp = this.g.input, k = 1.9 * (this.g.settings.data.touchSens ?? 1);
+    const inp = this.g.input, sens = this.g.settings.data.touchSens ?? 1;
     for (const t of Array.from(e.changedTouches)) {
       const f = this.fingers.get(t.identifier);
       if (!f) continue;
       const dx = t.clientX - f.x, dy = t.clientY - f.y;
-      f.x = t.clientX; f.y = t.clientY;
+      const ms=e.timeStamp-f.at;
+      f.x = t.clientX; f.y = t.clientY; f.at=e.timeStamp;
       if (f.kind === 'stick') {
         let sx = f.x - f.ox, sy = f.y - f.oy;
         const l = Math.hypot(sx, sy);
@@ -365,7 +402,12 @@ export class TouchControls {
         // push the stick right to the edge (mostly forward) to sprint
         const sprint = l > this.radius * 1.15 && -sy > Math.abs(sx);
         if (sprint) inp.press('ShiftLeft'); else inp.release('ShiftLeft');
-      } else if (f.kind === 'look' || f.btn?.drag) inp.addLook(dx * k, dy * k);
+      } else if (f.kind === 'look' || f.btn?.drag) {
+        if (Math.hypot(f.x-f.ox,f.y-f.oy)>9) f.tapStart=undefined;
+        const gain=this.shown==='foot' && !this.g.ui.radialOpen && f.btn?.id!=='orders'
+          ? lookGain(Math.hypot(dx,dy),ms,!!this.g.pc?.aimOn || f.btn?.id==='aim') : 1.9;
+        inp.addLook(dx * sens * gain, dy * sens * gain);
+      }
     }
   }
 
@@ -376,6 +418,8 @@ export class TouchControls {
       const f = this.fingers.get(t.identifier);
       if (!f) continue;
       this.fingers.delete(t.identifier);
+      if (e.type==='touchend' && f.tapStart!==undefined && e.timeStamp-f.tapStart<190 &&
+          Math.hypot(t.clientX-f.ox,t.clientY-f.oy)<=9) this.lastTap={x:t.clientX,y:t.clientY,at:e.timeStamp};
       if (f.kind === 'stick') { inp.moveX = inp.moveY = 0; inp.release('ShiftLeft'); this.stick.classList.remove('on'); }
       else if (f.kind === 'btn' && f.btn) {
         if (f.btn.id.startsWith('ctx-')) this.heldContext = this.heldContext.replace(f.btn.id.slice(4),'');
@@ -397,6 +441,7 @@ export class TouchControls {
       else if (f.btn?.key) inp.release(f.btn.key);
     }
     this.heldContext = '';
+    this.lastTap=undefined;
     this.fingers.clear();
     inp.moveX = inp.moveY = 0; inp.release('ShiftLeft');
     this.stick.classList.remove('on');
@@ -430,14 +475,18 @@ export class TouchControls {
       this.releaseAll();
       this.shown = mode;
       this.root.className = mode ? 'show m-' + mode + (m?.opts.training ? ' training' : '') : '';
-      const label = (id:string,text:string) => {
+      const label = (id:string,text:string,icon=id) => {
         const el = this.btns.get(id)!;
-        el.innerHTML = buttonContent(mode === 'foot' ? id : '',text);
+        el.innerHTML = buttonContent(icon,text);
         el.setAttribute('aria-label',text);
       };
-      label('use','EXIT');
-      label('jump',mode === 'air' ? 'UP' : mode === 'vehicle' ? 'BRAKE' : mode === 'downed' ? 'HOLD TO GIVE UP' : 'JUMP');
-      label('crouch',p?.vehicle ? 'CAMERA' : 'CROUCH');
+      label('use','EXIT','exit');
+      if(mode==='downed')label('jump','HOLD TO GIVE UP','');
+      else if(mode==='air')label('jump','UP','up');
+      else if(mode==='vehicle')label('jump','BRAKE','brake');
+      else label('jump','JUMP');
+      label('crouch',p?.vehicle ? 'CAMERA' : 'CROUCH',p?.vehicle ? 'view':'crouch');
+      this.btns.get('crouch')!.removeAttribute('aria-pressed');
     }
     if (mode === 'foot') {
       const view = this.btns.get('view')!;
@@ -464,7 +513,36 @@ export class TouchControls {
     actionLabel('fire', building ? 'PLACE' : 'FIRE');
     actionLabel('aim', building ? b.kind ? 'BACK' : 'CLOSE' : 'AIM');
     actionLabel('reload', building ? 'ROTATE' : zoom ? 'ZOOM' : 'RELOAD');
+    const next=mode==='foot' && !building && !melee ? g.pc?.touchZoom : 0;
+    this.root.classList.toggle('can-zoom',!!next);
+    if(next) {
+      const button=this.btns.get('zoom')!;
+      const target='Zoom to '+next+'×';
+      if (button.getAttribute('aria-label')!==target) {
+        button.setAttribute('aria-label',target);
+        const wide=next<g.pc!.touchMagnification;
+        button.innerHTML=buttonContent(wide?'wide':'zoom',wide?'WIDE':next+'×');
+      }
+    }
+    const aiming=!!g.pc?.aimOn && !building;
+    const aim=this.btns.get('aim')!;
+    if(aim.ariaPressed!==String(aiming))aim.ariaPressed=String(aiming);
+    const auto=this.btns.get('m-auto')!, enabled=g.settings.data.touchAutoAbilities;
+    const hideAuto=mode!=='foot' || !!m?.zombies?.crown;
+    if(auto.hidden!==hideAuto)auto.hidden=hideAuto;
+    if(auto.ariaPressed!==String(enabled)) {
+      auto.ariaPressed=String(enabled);
+      actionLabel('m-auto','AUTO ABILITIES · '+(enabled?'ON':'OFF'));
+    }
     if (mode === 'foot' && !building) {
+      // Keep the same thumb targets through a stance change. A held lean must
+      // still be releasable if Aim is toggled with the other thumb.
+      const crouch=this.btns.get('crouch')!;
+      if(crouch.ariaPressed!==String(p!.crouch))crouch.ariaPressed=String(p!.crouch);
+      const showStances=!!(g.settings.data.touchPinStances || m?.opts.training || aiming || p!.crouch);
+      const leaning=inp.down('KeyZ') || inp.down('KeyX');
+      this.root.classList.toggle('show-lean',!p!.prone && (showStances || leaning));
+      this.root.classList.toggle('show-prone',showStances || p!.prone || !!g.pc?.canDive);
       actionLabel('crouch', g.pc?.canSlide ? 'SLIDE' : 'CROUCH');
       actionLabel('prone', g.pc?.canDive ? 'DIVE' : 'PRONE');
       actionLabel('dodge', p?.gait?.onWall ? 'KICK' : g.pc?.canRoll ? 'ROLL' : 'DODGE');

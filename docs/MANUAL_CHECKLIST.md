@@ -218,7 +218,11 @@ they look, sound and feel. Nothing below has been checked by a person.
 - [ ] Android: the first tap goes fullscreen and locks landscape. iPhone: Add to Home Screen opens full screen.
 - [ ] Stick, look, FIRE (drag while firing), AIM, JUMP, RELOAD, CROUCH, PRONE, GRENADE, SWAP, USE, REVIVE · FIX,
       ORDERS (hold and slide), MAP, SCORE, pause and the ••• drawer all respond with two thumbs at once.
-- [ ] Tap PRONE and drag FIRE while pushing the stick all the way forward. Check that you keep crawling. Stand up and hold LEAN L or LEAN R while dragging FIRE upwards. Switch seats in a vehicle and check the lean controls disappear.
+- [ ] In landscape, check the character stays visible between the pads on both shoulders. Verify the minimap, health, three ability icons and team scores on a short phone and a tablet.
+- [ ] Slot Spring step and Mending mist. Check the first jump gets a boost, and mist waits until you slow beside an injured ally. Turn off Auto abilities in •••, reload the game and confirm the icons wait for a tap. Turn it back on in Settings.
+- [ ] Keep the stick fully forward, tap Aim, zoom to 3× and drag Fire. Try 6× with a scoped gun. Check Wide, switching equipment and respawning. Try slow adjustments, fast turns and a double-tap with a held second drag. Releasing the gesture or rotating the phone should stop firing.
+- [ ] Tap Aim or Crouch to reveal Prone and Lean. Tap Prone and drag Fire while pushing the stick forward. Stand and hold Lean L or Lean R while dragging Fire upwards. Enable Always show Lean and Prone in Controls, reload, then check the buttons remain visible while standing. Turn it off and check the training controls.
+- [ ] Board a vehicle. Verify Exit sits above the stick, seat and camera stay separate from Fire, and the action drawer stays at the right. Return to infantry and confirm the Fire position is unchanged.
 - [ ] Bleeding shows a BANDAGE button beside the prompt; holding it bandages.
 - [ ] Drive a vehicle and fly the helicopter (UP / DOWN) by touch.
 - [ ] A 12 v 12 battle for 10 minutes: frame rate, heat and battery are acceptable.

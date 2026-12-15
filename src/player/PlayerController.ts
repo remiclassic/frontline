@@ -26,7 +26,7 @@ import type { Ladder, Section } from '../world/Dynamic';
 import type { RayHit } from '../world/Colliders';
 import { parkOrRequest, pushVehicle, lightGroundVehicle } from '../sim/VehicleActions';
 import type { Match } from '../sim/Match';
-import type { Soldier } from '../sim/Soldier';
+import type { Slot, Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import { CANNON_RANGE, GUN_RANGE, cannonOrigin, cannonRay } from '../sim/Aim';
 import { mountPivot, mountRay, setMountAim } from '../sim/Mounts';
@@ -38,6 +38,7 @@ import { CLASS_CHARACTER } from '../sim/CreatureMovement';
 const _lh: RayHit = { t: 0, nx: 0, ny: 0, nz: 0, mat: 0 };
 export type Surface = 'grass' | 'sand' | 'snow' | 'gravel' | 'concrete' | 'wood' | 'water';
 const BASE_SENS = 0.0021;
+const farZoom = (slot: Slot) => slot.def.zoom >= 3 ? 6 : 3;
 
 /** Translates input into the player's soldier state and drives the camera. */
 export class PlayerController {
@@ -85,7 +86,30 @@ export class PlayerController {
   using = false;
   lookFrozen = false;
   opticZoom=4;
-  private zoomFor(s:Soldier) { return s.slot.def.kind==='optic'?this.opticZoom:s.slot.def.zoom; }
+  private touchSight?: { slot: Slot; far: boolean; zoom: number };
+  private baseZoom(s:Soldier) { return s.slot.def.kind==='optic'?this.opticZoom:s.slot.def.zoom; }
+  private zoomFor(s:Soldier) {
+    return this.touchSight?.slot===s.slot ? this.touchSight.zoom : this.baseZoom(s);
+  }
+  private interruptTouchAim() {
+    if (!this.input.touchMode) return;
+    this.touchSight=undefined;
+    this.aimOn=this.scoped=false;
+    this.ads=0;
+  }
+  /** The button shows the next step. Zero hides it outside a touch aiming session. */
+  get touchZoom() {
+    const sight=this.touchSight;
+    if (!sight || !this.input.active || this.lookFrozen || this.m.player.reloadT>0) return 0;
+    return sight.far ? sight.slot.def.zoom : farZoom(sight.slot);
+  }
+  get touchMagnification() {
+    const sight=this.touchSight;
+    return sight?.far ? farZoom(sight.slot) : this.baseZoom(this.m.player);
+  }
+  cycleTouchZoom() {
+    if (this.touchSight && this.touchZoom) this.touchSight.far=!this.touchSight.far;
+  }
   crouchToggle = false;
   proneToggle = false;
   sprintOn = false;
@@ -280,6 +304,7 @@ export class PlayerController {
 
   /** Cancel latched on-foot state before a spawn, seat change or incapacitation. */
   private resetTraversal(s:Soldier){
+    this.touchSight=undefined;
     this.slidingRescue=undefined;
     this.actions.reset(s.gait);
     this.traversalView.reset();
@@ -413,6 +438,7 @@ export class PlayerController {
       else this.giveUp = Math.max(0, this.giveUp - dt * 2);
     }
     if (!onFoot) {
+      this.interruptTouchAim();
       this.lean = 0;
       this.stance.reset();
       s.clearLean();
@@ -423,6 +449,10 @@ export class PlayerController {
       s.gait.requestedX = s.gait.requestedZ = 0;
       s.gait.step(s, dt, 0, 0, 0);
       this.bob = s.walkPhase;
+    }
+    if (this.touchSight && (!this.aimOn || this.touchSight.slot!==s.slot)) {
+      this.touchSight=undefined;
+      this.scoped=false;
     }
     this.recoilP = damp(this.recoilP, 0, 8, dt);
     this.recoilY = damp(this.recoilY, 0, 8, dt);
@@ -479,6 +509,7 @@ export class PlayerController {
       // During a transfer only the moving support owns the position. Normal
       // terrain climbing would clear the ladder pose and add a second motion.
       if(m.colossus!.platforms.locked(s)){
+        this.interruptTouchAim();
         this.actions.cancel(s.gait);
         this.holdLow=false;
         this.stepX=this.stepZ=this.velX=this.velY=this.velZ=this.stepOffset=this.landDip=0;
@@ -569,7 +600,11 @@ export class PlayerController {
     const keepLow = !!travel.kind || this.holdLow || this.proneToggle && (inp.touchMode || !inp.hit('ShiftLeft') || inp.hit('KeyH'));
     if (s.winded || keepLow) this.sprintOn = false;
     const leanKey = on ? Number(inp.down('KeyX')) - Number(inp.down('KeyZ')) : 0;
-    let wantSprint = inp.active && !keepLow && !leanKey && (st.toggleSprint ? this.sprintOn : inp.down('ShiftLeft')) && f > 0.5 && this.onGround && !s.swimming && !s.winded && !s.dragging && this.treatProg <= 0;
+    // Pushing the stick through its outer ring is automatic. Give an explicit
+    // Aim or Fire priority, even for a tap released between frames.
+    const touchCombat = inp.touchMode && on && (def.kind==='gun' || def.kind==='optic') &&
+      (this.aimOn || inp.btnPressed[2] || inp.buttons[0] || inp.btnPressed[0] || s.burstLeft>0);
+    let wantSprint = inp.active && !touchCombat && !keepLow && !leanKey && (st.toggleSprint ? this.sprintOn : inp.down('ShiftLeft')) && f > 0.5 && this.onGround && !s.swimming && !s.winded && !s.dragging && this.treatProg <= 0;
     if (wantSprint) { this.crouchToggle = false; this.proneToggle = false; }
     s.prone = this.proneToggle && this.onGround && !s.dragging;
     s.crouch = !s.swimming && (ctrl || this.crouchToggle || !!travel.kind || this.holdLow) && !wantSprint && !s.prone;
@@ -606,11 +641,19 @@ export class PlayerController {
     const dodging = this.actions.dodging;
     if (st.toggleAim || inp.touchMode) { if (on && inp.btnPressed[2]) this.aimOn = !this.aimOn; if (wantSprint || s.reloadT > 0) this.aimOn = false; }
     const melee = arsenalItem(def.id)?.family === 'melee';
-    if (melee || this.build.open || this.watchDrop?.modifier) this.aimOn = false;
+    if (melee || this.build.open || this.watchDrop?.modifier || (inp.touchMode && def.kind!=='gun' && def.kind!=='optic')) this.aimOn = false;
     const aiming = on && !this.build.open && !this.watchDrop?.modifier && !dodging && !travel.kind && !wall.scrambling && !melee && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
     s.sprinting = wantSprint && !s.crouch;
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
-    this.scoped = this.ads > 0.82 && (def.kind==='optic' || def.zoom >= 3) && s.state === 'alive';
+    if (inp.touchMode && aiming && def.kind==='gun') {
+      // The lens and drag sensitivity follow the same easing.
+      // Keep the selected step local to this item and this use of Aim.
+      if (this.touchSight?.slot!==s.slot) this.touchSight={slot:s.slot,far:false,zoom:def.zoom};
+      const sight=this.touchSight;
+      sight.zoom=damp(sight.zoom,sight.far ? farZoom(sight.slot) : def.zoom,16,dt);
+    } else this.touchSight=undefined;
+    const magnified=this.touchSight && this.touchSight.zoom>(def.zoom+farZoom(s.slot))*.5;
+    this.scoped = this.ads > 0.82 && (def.kind==='optic' || def.zoom >= 3 || !!magnified) && s.state === 'alive';
     const wet = s.pos.y < -0.45;
     const wantLean = mobile && this.onGround && !dodging && !travel.kind && !s.prone && !this.build.open ? leanKey : 0;
     const paceLimit = s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1;
@@ -627,13 +670,17 @@ export class PlayerController {
     if (jump) {
       if (s.prone) { this.proneToggle = false; }
       else {
-        const lift = jump !== 'air' && powerActive(m,'spring') ? 1.25 : 1;
-        this.velY = s.winded ? 4.6 : (bound?6.05:this.actions.jumpSpeed) * lift;
-        this.onGround = false; this.crouchToggle = this.holdLow = false;
+        const winded=s.winded;
         m.exert(s, STAMINA.jump);
         // a low wall, fence, sandbag or window sill straight ahead: go over it instead of bumping into it
         const h = jump === 'air' || s.airborne || (travel.carrying && f<.35) ? 0 : this.vaultHeight(s, fx, fz);
-        if (h > 0 && (h<=1.6 || !s.winded)) {
+        const vault = h > 0 && (h<=1.6 || !s.winded);
+        if (inp.touchMode && st.touchAutoAbilities && !this.build.open && jump!=='air' && !vault && !winded)
+          this.abilities.groundJump(m);
+        const lift = jump !== 'air' && powerActive(m,'spring') ? 1.25 : 1;
+        this.velY = winded ? 4.6 : (bound?6.05:this.actions.jumpSpeed) * lift;
+        this.onGround = false; this.crouchToggle = this.holdLow = false;
+        if (vault) {
           this.vaultX=fx; this.vaultZ=fz;
           s.vaultPoint = { x: oldX+fx*this.vaultDepth, y: oldY+h, z: oldZ+fz*this.vaultDepth };
           this.velY = Math.sqrt(34 * (h + (bound?.38:.22)));
@@ -827,7 +874,7 @@ export class PlayerController {
       return;
     }
 
-    if (on) this.abilities.handle(m,inp);
+    if (on) this.abilities.handle(m,inp,inp.touchMode && this.settings.data.touchAutoAbilities);
 
     // --- equipment
     if (on) {
@@ -1259,7 +1306,8 @@ export class PlayerController {
     this.prepareEye(s, dt);
     const cam = this.camera;
     cam.getWorldDirection(this.fwd);
-    const mk = this.m.spot(s, cam.position.x, cam.position.y, cam.position.z, this.fwd.x, this.fwd.y, this.fwd.z, 1 + (this.zoomFor(s) - 1) * this.ads);
+    // Keep report range and duration tied to the original equipment.
+    const mk = this.m.spot(s, cam.position.x, cam.position.y, cam.position.z, this.fwd.x, this.fwd.y, this.fwd.z, 1 + (this.baseZoom(s) - 1) * this.ads);
     this.m.ev.emit('spotted', mk);
   }
 
@@ -1617,7 +1665,14 @@ export class PlayerController {
       this.interactionView=damp(this.interactionView,working?1:0,12,dt);
       const activity=follow*this.interactionView*(1-this.ads);
       const travel=Math.max(g.roll,g.combatDive,g.slide,g.chainJump,g.wallRun,g.wallKick);
-      const dist=lerp(clamp(Number(settings.chaseDistance)||3.1,2,5)+.32*follow*Math.max(this.sprintView,travel),1.72,this.ads)+.38*activity;
+      let aimDistance=1.72;
+      if (this.input.touchMode && this.ads>0) {
+        // Allow for the shoulder offset and the outside of the pack in
+        // the clear middle 36% of the touch layout. Scope views use the eye.
+        const halfFov=settings.fov*Math.PI/(360*Math.min(1.8,s.slot.def.zoom));
+        aimDistance=clamp((.54+.55)/(.36*cam.aspect*Math.tan(halfFov)),1.72,4.6);
+      }
+      const dist=lerp(clamp(Number(settings.chaseDistance)||3.1,2,5)+.32*follow*Math.max(this.sprintView,travel),aimDistance,this.ads)+.38*activity;
       // Look out over the exposed shoulder while peeking. A blocked lean
       // against a side wall instead keeps the camera on the open side.
       const peek = Math.abs(s.wallSide) > .55 ? -Math.sign(s.wallSide) : Math.sign(s.lean) || this.shoulder;
@@ -1664,7 +1719,7 @@ export class PlayerController {
       // edge should not alternate the body and foreground every frame.
       this.closeQuarters=free < (this.closeQuarters ? 1.06 : .8);
       if(this.closeQuarters){this.boom=0;return;}
-      const start=Math.max(this.boom,.88);
+      const start=this.input.touchMode && !this.boom ? len : Math.max(this.boom,.88);
       this.boom=!follow || free<start ? free : damp(start,free,9/follow,dt);
       if (this.boom>.8) {
         const scale=this.boom/len;

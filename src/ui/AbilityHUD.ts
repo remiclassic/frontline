@@ -1,6 +1,7 @@
 import type { Game } from '../Game';
 import { keyName } from '../core/Bindings';
 import { ABILITY_KEYS, type InfantryBar } from '../player/InfantryBar';
+import { autoTrigger } from '../player/AutoAbilities';
 import { characterLabel } from '../render/creatures/Species';
 import { CLASS_CHARACTER } from '../sim/CreatureMovement';
 import type { Match } from '../sim/Match';
@@ -22,6 +23,7 @@ export class AbilityHUD {
   private readonly title=document.createElement('div');
   private readonly stock=document.createElement('div');
   private readonly row=document.createElement('div');
+  private readonly mode=document.createElement('div');
   private readonly flare:CastFlare;
   private readonly cells=ABILITY_KEYS.map(action=>{
     const el=document.createElement('div');
@@ -37,6 +39,8 @@ export class AbilityHUD {
     this.root.setAttribute('role','group');
     this.title.className='ability-title';
     this.row.className='ability-row';
+    this.mode.className='ability-mode';
+    this.row.append(this.mode);
     this.stock.className='crown-stock';
     this.stock.hidden=true;
     this.stock.innerHTML='<b>Embers</b><span aria-hidden="true">'+
@@ -70,12 +74,17 @@ export class AbilityHUD {
       this.root.setAttribute('aria-label',title+' abilities');
     }
     const slots=pc.abilities.slots(m);
+    const auto=input.touchMode && !crown && g.settings.data.touchAutoAbilities;
+    if (input.touchMode) {
+      text(this.mode,auto?'Auto':'Tap');
+      this.root.classList.toggle('automatic',auto);
+    }
     if (pc.scoped) this.flare.hide();
     else this.flare.update(m,slots,!pc.thirdPerson,g.settings.data.reducedMotion);
     for (let i=0;i<slots.length;i++) {
       const action=ABILITY_KEYS[i];
       const key=input.touchMode?'':input.padActive?pad[i]:keyName(g.settings.data.binds[action]||action);
-      this.draw(this.cells[i],slots[i],key,input.down(action),input.touchMode);
+      this.draw(this.cells[i],slots[i],key,input.down(action),input.touchMode,auto);
     }
   }
 
@@ -94,7 +103,7 @@ export class AbilityHUD {
     }
   }
 
-  private draw(el:HTMLElement,s:Skill,key:string,pressed:boolean,touch:boolean) {
+  private draw(el:HTMLElement,s:Skill,key:string,pressed:boolean,touch:boolean,auto:boolean) {
     const [cap,badge,icon,clock,label,meter]=el.children;
     if (el.dataset.icon!==s.id) {
       el.dataset.icon=s.id;
@@ -106,7 +115,9 @@ export class AbilityHUD {
     const remaining=time>0?(time<1?Math.max(.1,Math.ceil(time*10)/10):Math.ceil(time))+'s':'';
     const note='shield' in s && s.shield>0 ? String(Math.ceil(s.shield)) : '';
     const status=remaining?(active?'Active ':'Ready in ')+remaining:s.blocked || 'Ready';
-    const info=(key?key+' · ':'')+s.name+' · '+status+(note?' · '+note+' shield':'')+' · '+s.description;
+    const trigger=auto ? autoTrigger(s.id) : '';
+    const info=(key?key+' · ':'')+s.name+' · '+status+(note?' · '+note+' shield':'')+' · '+s.description+
+      (trigger?' · Auto · '+trigger:'');
     if (el.title!==info) {
       el.title=info;
       el.setAttribute('aria-label',info);

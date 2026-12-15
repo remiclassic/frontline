@@ -50,7 +50,7 @@ export const fieldGuides: JournalTopic[] = [
       'At walking speed, use [KeyC] to crouch or hold [ControlLeft]. Press [KeyH] to lie down, move to crawl and press it again to stand.',
       'Stand or crouch beside a wall. Hold [KeyZ] or [KeyX] to lean left or right. Release to straighten up.',
     ],
-    tip: 'Tap Prone or click the right stick to crawl. To lean, hold Lean L or Lean R on touch, or hold LT and press D-pad left or right.',
+    tip: 'Tap Aim or Crouch, then tap Prone to crawl or hold Lean L or Lean R to lean. On a controller, click the right stick to crawl or hold LT and press D-pad left or right to lean.',
     tags: 'stamina running tired winded prone crouching wall brace cover', image: 'fields/briarwood.jpg',
     related: ['combat-movement', 'jumping', 'traversal', 'pack'],
   },

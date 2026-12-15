@@ -849,7 +849,7 @@ export class UI {
     if (kind==='abilities') {
       box.innerHTML=head(CLASSES[g.choice.cls].name+' · Abilities')+
         '<div class="rack-open"><button class="ghost" data-act="kits">‹ Field kits</button></div>'+
-        this.abilityPicker.render(g.choice.cls,false,d.binds);
+        this.abilityPicker.render(g.choice.cls,false,d.binds,g.touch ? d.touchAutoAbilities : undefined);
       $('modal').classList.add('show');
       box.querySelector<HTMLButtonElement>('.ap-pins [aria-pressed=true]')?.focus({preventScroll:true});
       return;
@@ -941,7 +941,10 @@ export class UI {
         `<div class="srow"><label>${label}</label><div class="seg">${choices.map(v =>
           `<button data-act="${act}" data-v="${v}" aria-pressed="${v === current}" class="${v === current ? 'on' : ''}">${v}</button>`).join('')}</div></div>`;
       const tog = (k: keyof SettingsData, label: string) => `<div class="srow"><label for="opt-${k}">${label}</label><div class="seg"><button id="opt-${k}" data-act="tog" data-v="${k}" aria-pressed="${!!d[k]}" class="${d[k] ? 'on' : ''}">${d[k] ? 'On' : 'Off'}</button></div></div>`;
-      box.innerHTML = head('Settings') + `<h3>Controls</h3>` + (g.touch ? sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2)) : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2))) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + sl('viewFov', 'First-person equipment FOV', 46, 70, 1, v => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
+      const touchControls = sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2))
+        + tog('touchPinStances', 'Always show Lean and Prone <small>When off, tap Aim or Crouch to reveal them</small>')
+        + tog('touchAutoAbilities', 'Auto abilities <small>Tap any ready icon to use it early</small>');
+      box.innerHTML = head('Settings') + `<h3>Controls</h3>` + (g.touch ? touchControls : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2))) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + sl('viewFov', 'First-person equipment FOV', 46, 70, 1, v => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
         + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + (g.touch ? sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)) : '') + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
         + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('footsteps', 'Footsteps', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('music', 'Music', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
         + `<h3 style="margin-top:14px">Graphics</h3><p class="bdesc">${esc(g.compat.summary)}<br>Recommended <b>${g.compat.quality.toUpperCase()}</b> · Active <b>${d.quality.toUpperCase()}</b></p>`
@@ -1575,11 +1578,13 @@ export class UI {
     }
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = '0'; }
     if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) $('note').style.opacity = '0'; }
+    if (mobile) $('hud').classList.toggle('messages',this.noteT>0 || this.toastT>0);
     // telescopic sight
     {
       const sc = $('scope'), on = alive && pc.scoped && !p.vehicle;
       sc.classList.toggle('hidden', !on);
-      if (on) setText($('scopeR'), p.slot.def.kind === 'optic' ? pc.opticZoom+'×'+(pc.rangeM?' · '+Math.round(pc.rangeM)+' m':'') : '');
+      if (on) setText($('scopeR'), p.slot.def.kind === 'optic' ? pc.opticZoom+'×'+(pc.rangeM?' · '+Math.round(pc.rangeM)+' m':'') :
+        mobile ? pc.touchMagnification+'×' : '');
       $('crosshair').style.visibility = on ? 'hidden' : '';
     }
     // construction menu
@@ -1607,6 +1612,21 @@ export class UI {
       $('promptB').style.width = progress*100+'%';
     }
     // world markers
+    // Keep floating labels off the player on either shoulder. Project the
+    // head once, using the camera's actual zoom and distance from the body.
+    let bodyX=0, bodyTop=H, bodyRadius=0;
+    if (mobile && p.showBody && !inVeh) {
+      const head=this.v3.copy(p.pos);
+      head.y+=p.bodyHeight+.25;
+      const scale=H*.5/(Math.tan(cam.fov*Math.PI/360)*Math.max(.8,head.distanceTo(cam.position)));
+      head.project(cam);
+      bodyX=(1+head.x)*W*.5;
+      bodyTop=(1-head.y)*H*.5;
+      bodyRadius=scale*(p.prone ? .85 : .58);
+    }
+    const obscures=(xy:number[],halfWidth:number,below=0)=>mobile && (
+      Math.abs(xy[0]-W/2)<halfWidth+18 && Math.abs(xy[1]-H/2)<26 ||
+      bodyRadius>0 && xy[1]+below>=bodyTop && Math.abs(xy[0]-bodyX)<bodyRadius+halfWidth);
     const proj = (x: number, y: number, z: number, edge: boolean) => {
       const v = this.v3.set(x, y, z).project(cam);
       let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
@@ -1626,7 +1646,7 @@ export class UI {
       if (rescuing || !m.known(o, p.team) || m.colossus && i!==nextIron) { mark.show(false); continue; }
       const s = proj(o.def.x, m.terrain.heightAt(o.def.x, o.def.z) + 11, o.def.z, true)!;
       const d = Math.hypot(o.def.x - p.pos.x, o.def.z - p.pos.z);
-      if (assault && d < o.def.r || mobile && (d < o.def.r || (Math.abs(s[0]-W/2)<34 && Math.abs(s[1]-H/2)<31))) {
+      if (assault && d < o.def.r || mobile && (d < o.def.r || obscures(s,18,32))) {
         mark.show(false);
         continue;
       }
@@ -1651,7 +1671,7 @@ export class UI {
       const sq = s.squad === p.squad, d2 = s.dist2(p);
       if (d2 >= 60 * 60 && !sq && s.state !== 'down' && !s.vehicle?.mech) { mark.show(false); continue; }
       const pos = proj(s.pos.x, s.pos.y + (s.vehicle?.mech ? s.vehicle.spec.height+.9 : s.state === 'down' ? 0.9 : 2.05), s.pos.z, false);
-      if (!pos || mobile && Math.abs(pos[0]-W/2)<32 && Math.abs(pos[1]-H/2)<24) { mark.show(false); continue; }
+      if (!pos || obscures(pos,sq || s.state==='down' || s.bleed ? 50 : 14)) { mark.show(false); continue; }
       const d = Math.sqrt(d2), el = mark.el;
       setClass(el, 'mk s' + (s.state === 'down' ? ' down' : s.bleed ? ' hurt' : ''));
       mark.place(pos[0], pos[1], ' translate(-50%,-100%)', sq ? COL.squad : COL.friend, d > 40 && !sq ? '0.55' : '1');
@@ -1666,6 +1686,9 @@ export class UI {
     let fi = 0;
     let lastPin:number[]|undefined;
     const fx = (x: number, y: number, z: number, label: string, col: string, edge = false) => {
+      // A distant waypoint clamped to an edge can land inside the lens.
+      // Keep actual contact reports, which use the projected position.
+      if (mobile && pc.scoped && edge) return;
       const mark = this.fxMarks[fi++];
       if (!mark) return;
       const s = proj(x, y, z, edge);
@@ -1679,6 +1702,7 @@ export class UI {
           s[1]=lastPin[1]+(lastPin[1]>H/2?-26:26);
         lastPin=s;
       }
+      if (obscures(s,4*label.length)) {mark.show(false);return;}
       mark.place(s[0], s[1], ' translate(-50%,-100%)', col);
       setText(mark.el, mobile ? label : label + ' ' + Math.round(Math.hypot(x - p.pos.x, z - p.pos.z)) + 'm');
     };
@@ -1745,7 +1769,7 @@ export class UI {
     const ord = m.order;
     const showOrd = alive && (ord.type === 'defend' || ord.type === 'hold');
     const orderPos = showOrd && proj(ord.x, m.terrain.heightAt(ord.x, ord.z) + 1.2, ord.z, false);
-    if (orderPos) {
+    if (orderPos && !obscures(orderPos,28,18)) {
       this.ordMark.place(orderPos[0], orderPos[1], ' translate(-50%,-50%)', '');
       setText(this.ordMark.el, ord.type.toUpperCase());
     } else this.ordMark.show(false);
