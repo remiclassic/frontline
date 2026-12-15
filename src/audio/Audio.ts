@@ -5,6 +5,10 @@ import { buildBattleEffects } from './BattleEffects';
 import { buildFoley } from './Foley';
 import { Footsteps } from './Footsteps';
 import { CampAmbience } from './CampAmbience';
+import { acousticMap, LandscapeAudio, type LandscapeFrame, type Position, type SkyEvent } from './LandscapeAudio';
+import type { Group } from 'three/webgpu';
+import type { VegLod } from '../render/VegLod';
+import type { MapDef } from '../world/MapDef';
 import { VehicleAudio } from './VehicleAudio';
 import { buildVehicleFoley } from './VehicleFoley';
 import type { VehicleScene } from './VehicleMotion';
@@ -49,6 +53,9 @@ export class AudioManager {
   private pianoUntil=0;
   private readonly footsteps = new Footsteps(this);
   private campAmbience?: CampAmbience;
+  private landscapeMap?: ReturnType<typeof acousticMap>;
+  private landscapeAudio?: LandscapeAudio;
+  private readonly landscapeFrame: LandscapeFrame = {active:false, migration:0, gust:0, event:null};
   private bellAt=0;
   private duckUntil=0;
   private farT = 6;
@@ -154,7 +161,10 @@ export class AudioManager {
     rain.start();
     this.vehicles = new VehicleAudio(ctx, this.buses.sfx, this.buf);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.stopVehicles();
+      if (document.hidden) {
+        this.stopVehicles();
+        this.landscapeAudio?.stop();
+      }
     });
   }
 
@@ -162,6 +172,24 @@ export class AudioManager {
   setIndoor(k: number) { this.indoorWant = k; }
   /** Wind strength for the current weather (0 calm … 1 storm). */
   setWind(k: number) { this.windBase = 0.1 + k * 0.22; }
+
+  setLandscape(map:MapDef, scenery:Group, islands:readonly Position[]=[], veg?:VegLod) {
+    this.landscapeAudio?.stop();
+    this.landscapeAudio=undefined;
+    this.landscapeFrame.active=false;
+    this.landscapeMap=acousticMap(map,scenery,islands,veg);
+  }
+
+  /** Supply the visible sky state just before update. Pauses and frames
+   * without a landscape (e.g. a film) retire all positional ambience. */
+  landscape(dt:number, migration=0, gust=(this.windBase-.1)/.22, rays?:Position, event:SkyEvent=null) {
+    const f=this.landscapeFrame;
+    f.active=dt>0;
+    f.migration=migration;
+    f.gust=gust;
+    f.rays=rays;
+    f.event=event;
+  }
 
   applyVolumes() {
     if (!this.ctx) return;
@@ -180,6 +208,7 @@ export class AudioManager {
     set(this.buses.sfx, d.sfx);
     set(this.buses.steps, d.footsteps);
     set(this.buses.amb, d.ambient);
+    if (!d.master || !d.ambient) this.landscapeAudio?.stop();
     set(this.buses.ui, d.ui);
     set(this.buses.radio, d.radio);
     if (d.music > 0) this.score ??= new WoodlandScore(this.ctx, this.buses.music);
@@ -656,6 +685,12 @@ export class AudioManager {
     const camp = cue === 'camp' || cue === 'night';
     const hollow = movement(cue) === 'hollow';
     const calm = !hollow && cue !== 'quiet' && cue !== 'active' && cue !== 'crisis';
+    const frame=this.landscapeFrame;
+    if (frame.active && this.landscapeMap && !document.hidden && this.settings.data.master && this.settings.data.ambient) {
+      this.landscapeAudio ??= new LandscapeAudio(ctx,this.buses.amb,this.buf.noise,this.landscapeMap);
+      this.landscapeAudio.update(this.lx,this.ly,this.lz,this.lyaw,this.night,this.rainOn,calm,frame);
+    } else this.landscapeAudio?.stop();
+    frame.active=false;
     const birds = this.ambience === 'birds';
     this.campAmbience?.update(camp, this.lx, this.lz, this.lyaw, this.night, this.rainOn, camp || (birds && calm));
     if(castle&&inMatch&&t>this.bellAt){

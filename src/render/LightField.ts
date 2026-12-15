@@ -4,7 +4,7 @@ import type { Shell } from '../world/Dynamic';
 
 /**
  * Ground contact and lamplight, baked once per map. R stores contact shade,
- * G lamp irradiance, B the nearest lamp's elevation, A its flicker strength.
+ * G irradiance, B the nearest source elevation, A flicker (zero for plants).
  * Fixed storage lets the shared materials survive editor and map changes.
  */
 const N = 1024;
@@ -16,7 +16,7 @@ lightField.needsUpdate = true;
 export interface Lamp { x:number; y:number; z:number; fire?:boolean; drop?:number; yaw?:number; shell?:Shell; peer?:Shell }
 export const lampOwners=new WeakMap<THREE.BufferGeometry,{first:number;end:number;shell:Shell;peer?:Shell}[]>();
 
-export function bakeField(half:number, solids: Collider[], lamps:Lamp[], height:(x:number,z:number)=>number) {
+export function bakeField(half:number, solids: Collider[], lamps:Lamp[], height:(x:number,z:number)=>number, plants:number[] = []) {
   bytes.fill(0);
   const px = 2*half/N;
   const index = (v:number) => Math.max(0, Math.min(N-1, Math.floor((v+half)/px)));
@@ -35,6 +35,20 @@ export function bakeField(half:number, solids: Collider[], lamps:Lamp[], height:
       bytes[k]=Math.max(bytes[k], (1-d/r)**2*230);
     }
   }
+  // A small pool of reflected colour under lantern fungi and hanging seeds.
+  // Reuse the lamp atlas. Lamps always take precedence where the pools meet.
+  for(let n=0;n<plants.length;n+=3){
+    const x=plants[n],z=plants[n+1],r=plants[n+2],y=height(x,z);
+    const x1=index(x+r),z1=index(z+r),x0=index(x-r);
+    for(let j=index(z-r);j<=z1;j++) for(let i=x0;i<=x1;i++){
+      const u=(i+.5)*px-half-x,v=(j+.5)*px-half-z,d=(u*u+v*v)/(r*r);
+      if(d>=1)continue;
+      const k=(i+j*N)*4, e=158*(1-d)**2;
+      if(e<=bytes[k+1])continue;
+      bytes[k+1]=e;
+      bytes[k+2]=Math.max(0,Math.min(255,(y+8.3)*2));
+    }
+  }
   for (const {x,y,z,fire} of lamps) {
     const r=fire?5.6:4.5;
     const x1=index(x+r), z1=index(z+r), x0=index(x-r);
@@ -44,7 +58,7 @@ export function bakeField(half:number, solids: Collider[], lamps:Lamp[], height:
       if (v>=1) continue;
       const k=(i+j*N)*4;
       const e=255*(1-v)**2/(1+6*v);
-      if(e<=bytes[k+1]) continue;
+      if(e<=bytes[k+1] && bytes[k+3]!==0) continue;
       bytes[k+1]=e;
       bytes[k+2]=Math.max(0,Math.min(255,(y+8)*2));
       bytes[k+3]=fire?255:32;

@@ -20,6 +20,16 @@ describe('vegetation levels of detail', () => {
   const near = build((a) => pine(a, 0, 0, 6.8, 3, true)), mid = build((a) => pineLow(a, 6.8, 3, 1)), far = build((a) => pineLow(a, 6.8, 3, 2));
   const trees: VegLevels = { geos: [near, mid, far], shadow: [true, true, false], grass: false };
 
+  it('keeps larger crowns detailed in both mixed and single-level sectors', () => {
+    const {v,meshes}=field(2,35,{...trees,rangeScale:1.65});
+    v.update(0,new THREE.Vector3(-50,0,0),true);
+    expect(meshes.map(m=>m.count)).toEqual([1,1,0]);
+    v.update(0,new THREE.Vector3(-148,0,0),true);
+    expect(meshes.map(m=>m.count)).toEqual([0,2,0]);
+    v.update(0,new THREE.Vector3(-220,0,0),true);
+    expect(meshes.map(m=>m.count)).toEqual([0,0,2]);
+  });
+
   it('keeps empty levels out of render passes without hiding the sector from future updates', () => {
     const { v, meshes } = field(3, 1, trees);
     const frustum = new THREE.Frustum();

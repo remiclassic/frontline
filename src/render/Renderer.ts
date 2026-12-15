@@ -1,15 +1,21 @@
 import * as THREE from 'three/webgpu';
-import type { VegRanges } from './VegLod';
+import type { VegLod, VegRanges } from './VegLod';
+import { AncientHorizon } from './AncientHorizon';
+import { Phenomena } from './Phenomena';
 import { Settings, type Quality } from '../core/Settings';
 import { AutoQuality, detailScale } from './Graphics';
-import { GeoAcc, UNIT } from '../world/Geo';
-import { mulberry32 } from '../core/math';
+import type { MapDef } from '../world/MapDef';
+import type { Terrain } from '../world/Terrain';
 import type { TimeOfDay, Weather } from '../config';
 import { pass, vec3, vec4, texture } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { LOOK, makeSky, makeFog, grade } from './Look';
 import { shower, skyLight, solarArc, startHour } from './Daylight';
+import { atmosphere, region, type Precip, type Region } from './Atmosphere';
+import { WeatherField } from './WeatherField';
+import { FloatingIsles } from './FloatingIsles';
+import { NorthernLights } from './NorthernLights';
 import { cloudBanks } from './Clouds';
 import { WOODLAND } from './creatures/Culture';
 
@@ -26,8 +32,6 @@ export const QUALITY: Record<Quality, QualityDef> = {
 
 const HORIZON = 0xc9d8dc;
 
-
-const RAIN_N = 700;
 
 /** Owns the Three.js WebGPU renderer (WebGL 2 fallback), scene, lighting, sky and performance scaling. */
 const clampN = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -87,10 +91,14 @@ export class GameRenderer {
   private readonly shadowUp = new THREE.Vector3();
   private fogNearMul = 1;
   private fogFarMul = 1;
-  private rain!: THREE.InstancedMesh;
+  readonly weatherField = new WeatherField();
+  readonly isles = new FloatingIsles();
+  readonly phenomena = new Phenomena();
+  private readonly horizon = new AncientHorizon();
+  private readonly aurora = new NorthernLights();
+  private landscape?: MapDef;
+  private area: Region = 'meadow';
   private fogT = { near: 120, far: 520 };
-  private rainOff = new Float32Array(RAIN_N * 3);
-  private m4 = new THREE.Matrix4();
   raining = false;
   /** 0 … 1 precipitation strength, eased so showers build and clear */
   private rainK = 0;
@@ -174,15 +182,10 @@ export class GameRenderer {
     scene.add(this.fill.target);
     this.sky = makeSky();
     this.clouds=cloudBanks();
-    scene.add(this.sky,this.clouds);
+    scene.add(this.sky,this.clouds,this.aurora.mesh);
     scene.fogNode = makeFog();
 
-    this.rain = new THREE.InstancedMesh(UNIT.box, new THREE.MeshBasicMaterial({ color: 0xc4d2da, transparent: true, opacity: 0.42, fog: false, depthWrite: false }), RAIN_N);
-    this.rain.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.rain.frustumCulled = false;
-    this.rain.visible = false;
-    for (let i = 0; i < RAIN_N; i++) { this.rainOff[i * 3] = (Math.random() - 0.5) * 44; this.rainOff[i * 3 + 1] = Math.random() * 26; this.rainOff[i * 3 + 2] = (Math.random() - 0.5) * 44; }
-    scene.add(this.rain);
+    scene.add(this.weatherField.mesh, this.weatherField.shafts);
 
     this.applyQuality();
     this.resize();
@@ -202,8 +205,18 @@ export class GameRenderer {
   get q() { return QUALITY[this.settings.data.quality]; }
   get lodScale() { return detailScale(this.settings.data.quality, this.settings.data.lod); }
 
+  setLandscape(map: MapDef, terrain: Terrain, veg?: VegLod) {
+    this.landscape = map;
+    this.envKey = '';
+    LOOK.fogBase.value = map.terrain.base + map.terrain.amp * .35;
+    this.weatherField.setTerrain(terrain);
+    this.isles.setMap(this.scene, map);
+    this.horizon.setMap(this.scene,map,this.isles);
+    this.phenomena.setMap(this.scene,map,terrain,this.isles,veg);
+  }
+
   /** Relight the scene for a time of day and weather. */
-  setEnvironment(time: TimeOfDay, weather: Weather, look: { sun: number; sky: number; fog: number; exposure: number; snow?: number; valley?:boolean } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: 'rain' | 'snow' | 'dust' = 'rain', ease = false, hour = startHour[time]) {
+  setEnvironment(time: TimeOfDay, weather: Weather, look: MapDef['lighting'] & { valley?:boolean } = { sun: 0xffffff, sky: 0xffffff, fog: 1, exposure: 1 }, precip: Precip = 'rain', ease = false, hour = startHour[time]) {
     this.hour = hour;
     this.inValley=!!look.valley;
     // The colour cache advances only every 0.75 s. Long shadows need the exact clock.
@@ -211,18 +224,18 @@ export class GameRenderer {
     this.sunDir.fromArray(arc.dir).normalize();
     LOOK.sunDir.value.copy(this.sunDir);
     const key = [time,Math.round(hour*120),weather,look.sun,look.sky,look.fog,look.exposure,precip,look.snow,this.inValley].join('/');
-    if (key === this.envKey) return;
+    if (key === this.envKey && (ease || !this.easing)) return;
     this.envKey = key;
     const T = skyLight(arc), night = T.night;
     const wet = weather === 'rain' && precip === 'rain';
-    const hor = new THREE.Color(T.hor), mid = new THREE.Color(T.mid), zen = new THREE.Color(T.zen), cloud = new THREE.Color(T.cloud);
+    this.area = region(this.landscape, precip);
+    const air = atmosphere(this.area, T, weather, look.sky);
+    const { hor, mid, zen, cloud } = air;
     let sunI = T.sunI, hemiI = T.hemiI;
     this.fogNearMul = this.inValley?.22:1; this.fogFarMul = T.fog;
     if (weather !== 'clear') {
-      const grey = new THREE.Color(weather === 'rain' ? (precip==='dust'?0xcd9f70:0x7a899b) : weather === 'fog' ? 0xc0c7c8 : 0x9fabbb).lerp(new THREE.Color(0x1a2028),night);
-      hor.lerp(grey, 0.75); mid.lerp(grey, 0.72); zen.lerp(grey.clone().multiplyScalar(0.67), 0.75);
-      cloud.lerp(grey.clone().multiplyScalar(0.8), 0.7);
-      sunI *= weather === 'overcast' ? 0.5 : 0.36; hemiI *= weather === 'rain' ? 1.0 : 1.12;
+      sunI *= weather === 'overcast' ? .61 : .39;
+      hemiI *= weather === 'rain' ? 1.0 : 1.12;
       if (weather === 'fog') { this.fogNearMul = 0.08; this.fogFarMul *= 0.27; }
       else if (weather === 'rain') { this.fogNearMul = 0.4; this.fogFarMul *= 0.55; }
       else this.fogFarMul *= 0.85;
@@ -230,17 +243,19 @@ export class GameRenderer {
     const sunCol = new THREE.Color(T.sun).multiply(new THREE.Color(look.sun));
     // woodland look (docs/ART_DIRECTION.md §12): warmer sun, so the cool sky fill reads as blue-violet shade
     if (WOODLAND) sunCol.multiply(new THREE.Color(1.07, .975, .90).lerp(new THREE.Color(1,1,1),night));
-    hor.multiply(new THREE.Color(look.sky)); mid.multiply(new THREE.Color(look.sky));
+    if (precip === 'snow') sunCol.lerp(new THREE.Color(0xb5f1ff), (weather === 'rain' ? .68 : .23) * (1-night));
     this.fogFarMul *= look.fog;
     const clear = weather === 'clear';
     const E = this.env;
-    E.c = [[this.sun.color, sunCol], [this.hemi.color, new THREE.Color(T.sky).multiply(new THREE.Color(look.sky))], [this.hemi.groundColor, new THREE.Color(T.ground).lerp(new THREE.Color(T.sky), 0.25)],
-      [LOOK.hor.value, hor], [LOOK.mid.value, mid], [LOOK.zen.value, zen], [LOOK.fogCol.value, hor.clone()], [this.scene.background as THREE.Color, hor.clone()],
+    E.c = [[this.sun.color, sunCol], [this.hemi.color, air.fill], [this.hemi.groundColor, air.ground],
+      [LOOK.hor.value, hor], [LOOK.mid.value, mid], [LOOK.zen.value, zen], [LOOK.fogCol.value, air.fog], [this.scene.background as THREE.Color, hor],
+      [this.weatherField.fleck, air.fleck],
       [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloud.clone().multiplyScalar(this.inValley?.26:.53).lerp(mid, .53)],
       [LOOK.sunCol.value, sunCol.clone().multiplyScalar(1-night*.46)],
-      [this.fill.color, new THREE.Color(T.sky).lerp(new THREE.Color(0x998ccd), .32).lerp(new THREE.Color(0x7487cf),night)],
+      [this.fill.color, air.fill.clone().lerp(new THREE.Color(0x998ccd), .28).lerp(new THREE.Color(0x7487cf),night)],
       [LOOK.tint.value, new THREE.Color(0xfffbf6).lerp(new THREE.Color(0xdaeaff),night)]];
-    E.n = [[this.sun, 'intensity', sunI], [this.hemi, 'intensity', hemiI * (clear ? 1.32 : 1.73)],
+    E.n = [[this.sun, 'intensity', sunI], [this.hemi, 'intensity', hemiI * (clear ? 1.29 : 1.68)],
+      [this.weatherField.density, 'value', air.mist], [LOOK.aerial, 'value', air.depth],
       [this.fill, 'intensity', (.68-night*.35)*(clear ? 1 : .72)],
       [LOOK.cover, 'value', clear ? .38 : weather === 'overcast' ? .86 : 1],
       [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? .25 : 0],
@@ -254,11 +269,10 @@ export class GameRenderer {
     if (this.envSnap || !ease) { this.easeEnv(1); this.previousFlash=0; this.envSnap = false; }
     this.ambientK = (1-night*.6) * (weather === 'clear' ? 1 : 0.85);
     if(!this.raining) this.weatherSeconds=0;
-    this.raining = weather === 'rain';
+    this.raining = weather === 'rain' || (weather === 'fog' && precip === 'dust');
     // A shower can take a few seconds to fade out. Keep its regional particle type.
     this.snowing = (this.raining || (ease && this.rainK>.03)) && precip === 'snow';
     this.dusty = (this.raining || (ease && this.rainK>.03)) && precip === 'dust';
-    (this.rain.material as THREE.MeshBasicMaterial).color.set(this.snowing ? 0xffffff : this.dusty ? 0xd9c08a : 0xc4d2da);
     if (!ease) this.rainK = this.raining ? 1 : 0;
     this.easing = ease;
     this.updateFog();
@@ -445,44 +459,32 @@ export class GameRenderer {
     }
     const cp = this.camera.position;
     this.sky.position.copy(cp);
+    this.isles.update(dt, cp, LOOK.detail.value > 0, this.settings.data.reducedMotion);
+    this.horizon.update(this.isles.offset,LOOK.detail.value>0);
     this.clouds.visible=this.fx.clouds&&!this.inValley;
     this.clouds.position.copy(cp);
     this.clouds.rotation.y=(this.cloudAngle+=dt*.0024*LOOK.wind.value);
     this.hemi.intensity-=this.previousFlash;
     this.easeEnv(1 - Math.exp(-rawDt * (this.easing ? 0.3 : 1.4)));
+    this.aurora.update(dt,cp,this.area,LOOK.cloudsOn.value>0,this.settings.data.reducedMotion);
     const fg = this.scene.fog as THREE.Fog;
     if (this.easing) {
       const k = 1 - Math.exp(-rawDt * 0.5);
       fg.near += (this.fogT.near - fg.near) * k; fg.far += (this.fogT.far - fg.far) * k;
     }
     this.rainK += ((this.raining ? 1 : 0) - this.rainK) * (this.easing ? 1 - Math.exp(-rawDt * 0.35) : 1);
-    this.rain.visible = this.rainK > 0.03;
-    if (!this.rain.visible && !this.raining) this.snowing=this.dusty=false;
-    if (this.rain.visible) this.weatherSeconds+=dt;
+    if (this.rainK > .03) this.weatherSeconds+=dt;
+    else if (!this.raining) this.snowing=this.dusty=false;
     const wx=shower(this.weatherSeconds,!this.snowing&&!this.dusty);
     const strength=this.rainfall ?? wx.strength;
     LOOK.storm.value=this.rainK*(this.rainfall===null ? wx.storm : strength);
-    this.previousFlash=LOOK.lightning.value=this.settings.data.reducedMotion ? 0 : wx.flash*this.rainK*.58;
+    this.previousFlash=LOOK.lightning.value=this.settings.data.reducedMotion ? 0 : wx.flash*this.rainK*.58+this.phenomena.light;
     this.hemi.intensity+=this.previousFlash;
-    (this.rain.material as THREE.MeshBasicMaterial).opacity = (this.snowing ? .88 : .48) * this.rainK;
-    this.rain.count = Math.floor(RAIN_N * this.particleScale * (.2+.8*strength));
+    this.weatherField.update(dt, cp, this.area, this.rainK, strength, this.particleScale,
+      LOOK.detail.value > 0, this.settings.data.reducedMotion);
     LOOK.fogNear.value = fg.near; LOOK.fogFar.value = fg.far;
     this.fill.position.set(cp.x - this.sunDir.x * 100, cp.y + 60, cp.z - this.sunDir.z * 100);
     this.fill.target.position.copy(cp);
-    if (this.rain.visible) {
-      const o = this.rainOff, snow = this.snowing, dust = this.dusty, fall = (snow ? 4.5 : dust ? 1.5 : 30) * dt;
-      for (let i = 0; i < this.rain.count; i++) {
-        const k = i * 3;
-        o[k + 1] -= fall;
-        if (dust) { o[k] += (16 + (i % 7)) * dt; if (o[k] > 22) o[k] -= 44; }
-        if (o[k + 1] < -3) { o[k + 1] += 26; o[k] = (Math.random() - 0.5) * 44; o[k + 2] = (Math.random() - 0.5) * 44; }
-        if (dust) this.m4.makeScale(0.5, 0.03, 0.03);
-        else this.m4.makeScale(snow ? 0.035 : 0.018, snow ? 0.035 : 0.75, snow ? 0.035 : 0.018);
-        this.m4.setPosition(cp.x + o[k] + (snow ? Math.sin(o[k + 1] * 0.9 + i) * 0.6 : 0), cp.y + o[k + 1] - 6 + (dust ? Math.sin(o[k] * 0.4 + i) * 0.5 : 0), cp.z + o[k + 2]);
-        this.rain.setMatrixAt(i, this.m4);
-      }
-      this.rain.instanceMatrix.needsUpdate = true;
-    }
     if (this.sun.castShadow) {
       // Keep Warcamp's long shadows in step with the nearby characters.
       // Battles retain their adaptive redraw budget. Only move the light on a redraw.

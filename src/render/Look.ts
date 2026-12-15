@@ -2,9 +2,9 @@ import * as THREE from 'three/webgpu';
 import { lightField } from './LightField';
 import { roadSurface } from '../world/Roads';
 import {
-  Fn, uniform, vec2, vec3, vec4, float, mix, smoothstep, dot, max, pow, exp, normalize, clamp, length, abs, sin,
+  Fn, uniform, renderGroup, vec2, vec3, vec4, float, mix, smoothstep, dot, max, pow, normalize, clamp, length, abs, sin,
   positionGeometry, positionLocal, positionWorld, normalWorld, cameraPosition, cameraViewMatrix, vertexColor, texture, time, screenUV,
-  mx_noise_float, mx_fractal_noise_float, fog, luminance, attribute, min,
+  mx_noise_float, fog, luminance, attribute, min, varying,
 } from 'three/tsl';
 
 /**
@@ -22,6 +22,16 @@ export const LOOK = {
   /** wind strength on vegetation (weather) and its quality switch */
   wind: uniform(1),
   windOn: uniform(1),
+  breeze: uniform(0),
+  gust: uniform(0),
+  walker: uniform(new THREE.Vector3(0,-999,0)),
+  // World-space centre, wave radius, strength.
+  bloomWave: uniform(new THREE.Vector4(0,0,0,0)),
+  bloomTint: uniform(new THREE.Color(0x67ffdb)),
+  crossing: uniform(0),
+  flight: uniform(new THREE.Vector4(0,0,0,0)),
+  // Projected centre of the leading ray and travel direction.
+  rayShadow: uniform(new THREE.Vector4(0,0,1,0)),
   /** 0 dry … 1 soaked: darker, glossier ground */
   wet: uniform(0),
   /** 0 … 1: snow settling on upward faces */
@@ -40,9 +50,11 @@ export const LOOK = {
   /** 0 = plain gradient sky (low quality) */
   cloudsOn: uniform(1),
   stars: uniform(0),
+  polarLight: uniform(new THREE.Color(0)),
   fogCol: uniform(new THREE.Color(0xc9d8dc)),
   fogNear: uniform(120),
   fogFar: uniform(520),
+  aerial: uniform(.12),
   /** how strongly fog pools in low ground (0 = uniform distance fog) */
   fogHeight: uniform(1),
   fogBase: uniform(0),
@@ -55,6 +67,9 @@ export const LOOK = {
   tint: uniform(new THREE.Color(0xffffff)),
   vignette: uniform(0.22),
 };
+// Scene-wide values change once per render. Keep them out of the per-object
+// buffer so WebGL instanced props get the same fog as the terrain.
+for (const value of Object.values(LOOK)) value.setGroup(renderGroup);
 
 // ---------------------------------------------------------------------------- shared noise texture
 
@@ -87,7 +102,10 @@ function makeNoiseTexture() {
     const plane = u+v < 1
       ? (1-u-v)*at(ix,iy) + u*at(ix+1,iy) + v*at(ix,iy+1)
       : (u+v-1)*at(ix+1,iy+1) + (1-u)*at(ix,iy+1) + (1-v)*at(ix+1,iy);
-    data[o + 2] = Math.round(plane*255); data[o + 3] = 255;
+    data[o + 2] = Math.round(plane*255);
+    // The spare channel holds sparse stellar magnitudes. Linear filtering
+    // and mipmaps keep the smallest stars stable when the view turns.
+    data[o + 3] = rnd() < .0022 ? 25 + Math.floor(230 * rnd() ** 3) : 0;
   }
   const t = new THREE.DataTexture(data, NOISE_N, NOISE_N);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -112,25 +130,37 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
   // BatchedMesh applies each part's world matrix to positionLocal before shading.
   // Sample the original geometry so paint follows the chassis and rotating parts.
   const p = kind === 'actor' ? positionGeometry : kind === 'terrain' ? positionLocal.mul(0.6) : positionLocal;
-  // the terrain is by far the largest surface on screen, so its grain comes from the shared noise texture (two fetches)
-  const tgrain = kind === 'terrain' ? nz(p.xz.mul(0.55)).mul(0.085).add(nz(p.xz.mul(2.6).add(17.0), 1).mul(0.05)) : null;
-  let col: any = base.mul(float(1).add((tgrain ?? grain(p)).mul(LOOK.detail).mul(kind === 'terrain' ? 1.6 : 1)));
+  // Use the terrain's two noise reads for all scenery instead of two 3D
+  // noise functions per fragment. Tilt the projection on walls and trunks.
+  const q = kind === 'terrain' ? p.xz : p.xz.add(vec2(.73, -.67).mul(p.y));
+  const paint = kind === 'actor' ? grain(p)
+    : nz(q.mul(.55)).mul(.085).add(nz(q.mul(2.6).add(17), 1).mul(.05));
+  let col: any = base.mul(float(1).add(paint.mul(LOOK.detail).mul(kind === 'terrain' ? 1.6 : 1)));
   if (kind === 'terrain') {
     // large-scale colour drift so wide open ground never reads as one flat sheet
     // both waves are far longer than the 2.5 m between terrain vertices, so they are worked out per vertex, not per pixel
     const drift = (mx_noise_float(positionLocal.xz.mul(0.018)).mul(0.1).add(mx_noise_float(positionLocal.xz.mul(0.11).add(40.0)).mul(0.06)) as any).toVarying('vDrift').mul(LOOK.detail);
     // Reuse the grain samples for broken patches of sun-dried turf and packed soil.
-    const flecks = smoothstep(0.026, 0.045, tgrain!.add(drift.mul(0.3))).mul(LOOK.detail);
+    const flecks = smoothstep(0.026, 0.045, paint.add(drift.mul(0.3))).mul(LOOK.detail);
     col = col.mul(float(1).add(drift)).mul(vec3(1,1,1).add(vec3(0.13,0.065,-0.055).mul(flecks)));
   }
-  if (kind === 'terrain') col = roadSurface(col, LOOK.detail, tgrain!, texture(NOISE_TEX, positionWorld.xz.mul(.33)));
+  if (kind === 'terrain') col = roadSurface(col, LOOK.detail, paint, texture(NOISE_TEX, positionWorld.xz.mul(.33)));
   // Broad moving light pools across the valley. Use world coordinates only
   // on fixed scenery so the colour of a moving actor stays attached to it.
   if (kind !== 'actor') {
-    const field = nz(positionWorld.xz.mul(0.031).add(vec2(time.mul(0.015),time.mul(0.006))));
-    const shadow = smoothstep(-0.24,0.56,field).mul(LOOK.sunVis).mul(LOOK.cloudsOn);
-    col = col.mul(vec3(1).sub(vec3(0.37,0.27,0.12).mul(shadow)));
+    const field = nz(positionWorld.xz.mul(.024).sub(vec2(.054,.022).mul(LOOK.breeze)));
+    const shadow = smoothstep(-.26,.51,field).mul(LOOK.sunVis).mul(LOOK.cloudsOn).mul(LOOK.night.oneMinus());
+    col = col.mul(vec3(1).sub(vec3(.5,.33,.095).mul(shadow)));
+    // A broad umbra with swept-back wing tips. No shadow-map expansion.
+    const d = positionWorld.xz.sub(LOOK.rayShadow.xy);
+    const forward = dot(d,LOOK.rayShadow.zw);
+    const wing = d.x.mul(LOOK.rayShadow.w).sub(d.y.mul(LOOK.rayShadow.z)).abs().mul(.017);
+    const tail = forward.add(wing.mul(wing).mul(19)).mul(.04);
+    const shade = smoothstep(.26,1.3,tail.mul(tail).add(wing.mul(wing))).oneMinus();
+    col = col.mul(varying(shade.mul(LOOK.crossing).mul(LOOK.sunVis).mul(-.51).add(1)));
   }
+  const waveDist = length(positionWorld.xz.sub(LOOK.bloomWave.xy)).sub(LOOK.bloomWave.z).abs();
+  const wave = varying(smoothstep(1,14,waveDist).oneMinus().mul(LOOK.bloomWave.w));
   if (kind === 'terrain' || kind === 'world') {
     const field: any = texture(lightField,positionWorld.xz.div(LOOK.worldSpan).add(.5));
     if(kind === 'terrain') col = col.mul(float(1).sub(field.r.mul(.56)));
@@ -138,25 +168,48 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
     const flicker = sin(time.mul(13).add(positionWorld.x.mul(.5))).mul(.105)
       .add(sin(time.mul(7)).mul(.13)).mul(field.a).add(1);
     const pool = field.g.mul(flicker).div(dy.mul(dy).mul(.33).add(1));
-    const lamplight = vec3(1,.36,.061).mul(pool).mul(LOOK.night.mul(2.3).add(.56))
-      .mul(col.add(.056));
+    const plant = smoothstep(.0,.083,field.a).oneMinus();
+    const cool = vec3(.065,.66,1).mul(LOOK.night).mul(LOOK.detail).mul(.85);
+    const warm = vec3(1,.36,.061).mul(LOOK.night.mul(2.3).add(.56));
+    const lamplight = mix(warm,cool,plant).mul(pool).mul(col.add(.056));
+    const radiance = LOOK.bloomTint.mul(wave);
+    // A sun-facing bevel at grazing angles on the faceted rock silhouettes.
+    const view = normalize(cameraPosition.sub(positionWorld));
+    const edge = smoothstep(.04,.49,dot(normalWorld,view).abs()).oneMinus();
+    const gold = varying(edge.mul(dot(normalWorld,LOOK.sunDir).max(0)).mul(LOOK.sunVis)
+      .mul(LOOK.detail).mul(LOOK.night.oneMinus()).mul(.15));
     m.emissiveNode = kind === 'world'
       ? lamplight.add(vec3(3.55,1.32,.18).mul(smoothstep(1.55,2.16,base.r)).mul(flicker))
-      : lamplight;
+        .add(vec3(1,.58,.21).mul(LOOK.sunCol).mul(gold))
+        .add(radiance.mul(smoothstep(.48,1.42,max(base.g,base.b))))
+      : lamplight.add(radiance.mul(.14));
   }
   if (kind === 'foliage') {
     // sway grows with height above the plant's own base, so trunks stay planted
     const hgt: any = attribute('position', 'vec3').y;
     const ph: any = positionLocal.x.mul(0.21).add(positionLocal.z.mul(0.17));
-    const sway = sin(time.mul(1.7).add(ph)).mul(0.6).add(sin(time.mul(0.63).add(ph.mul(0.37))).mul(0.4));
+    const sweep = sin(ph.mul(.66).sub(LOOK.breeze.mul(1.37)));
+    const gust = smoothstep(.14,.95,sweep).mul(LOOK.gust);
+    const sway = sin(LOOK.breeze.mul(1.7).add(ph)).mul(.5).add(sweep.mul(.4)).add(gust.mul(.88));
     const bend = smoothstep(.1,.65,hgt).mul(.035).add(smoothstep(1.35,10,hgt).mul(.25));
-    const amp = bend.mul(LOOK.wind).mul(LOOK.windOn);
+    const blade = smoothstep(.025,.39,hgt).mul(smoothstep(.68,1.85,hgt).oneMinus());
+    const amp = bend.add(blade.mul(gust).mul(.097)).mul(LOOK.wind).mul(LOOK.windOn);
+    // Push leaves away from the character's feet. The camera can be well
+    // behind the actor in third person, so use the actual walker position.
+    const away = positionLocal.sub(LOOK.walker);
+    const touch = smoothstep(.04,1.87,dot(away,away)).oneMinus().mul(blade).mul(LOOK.windOn);
     // Light transmitted through leaves, concentrated on the sun-facing edges.
     const rim = max(dot(normalize(positionWorld.sub(cameraPosition)), LOOK.sunDir), 0);
+    // Only the tips of pendulous flowers and the fig's seed lanterns
+    // are painted with HDR blue. Compute their evening glow per vertex.
+    const bloom = varying(smoothstep(1.3,2.24,base.b).mul(LOOK.night).mul(.79));
     m.emissiveNode = base.mul(LOOK.sunCol).mul(pow(rim,4)).mul(LOOK.sunVis)
       .mul(smoothstep(.18,3,hgt)).mul(.42)
-      .add(base.mul(vec3(.13,.17,.2)).mul(LOOK.night.mul(-.79).add(1)));
-    m.positionNode = positionLocal.add(vec3(sway.mul(amp), 0, sway.mul(amp).mul(0.55)));
+      .add(base.mul(vec3(.13,.17,.2)).mul(LOOK.night.mul(-.79).add(1)))
+      .add(base.mul(bloom))
+      .add(LOOK.bloomTint.mul(wave).mul(smoothstep(.1,.94,max(base.b,base.r)).mul(1.65).add(.085)));
+    const press = vec3(away.x.mul(.69),hgt.mul(-.48),away.z.mul(.69)).mul(touch);
+    m.positionNode = positionLocal.add(vec3(sway.mul(amp), 0, sway.mul(amp).mul(.55))).add(press);
   }
   // Paint and dark leather take a broader highlight than cloth and soil.
   let rough: any = kind === 'actor' ? mix(float(0.56),float(0.87),smoothstep(0.03,0.34,luminance(base))) : float(0.92);
@@ -198,17 +251,28 @@ export const foliageMat = surface('foliage');
 /** Sky colour for a view direction: gradient, sun, halo, drifting cloud deck, stars. */
 const skyColor = Fn(([dir]: [any]) => {
   const y = dir.y;
-  const grad = mix(mix(LOOK.hor, LOOK.mid, smoothstep(0.0, 0.36, y)), LOOK.zen, smoothstep(0.18, 0.85, y));
+  const grad = mix(mix(LOOK.hor, LOOK.mid, smoothstep(0.0, .32, y)), LOOK.zen, smoothstep(.13, .76, y));
   const sd = max(dot(dir, LOOK.sunDir), 0);
   // atmospheric scattering, cheaply: a wide warm glow and a tight halo around the sun
-  const glow = pow(sd, 6).mul(0.25).add(pow(sd, 46).mul(0.8)).add(pow(sd,280).mul(1.64))
-    .mul(LOOK.sunVis).mul(LOOK.night.mul(-.85).add(1));
+  const glow = pow(sd, 6).mul(.34).add(pow(sd, 46).mul(.76)).add(pow(sd,280).mul(1.07))
+    .mul(LOOK.sunVis).mul(LOOK.night.mul(-.82).add(1));
   let col: any = grad.add(LOOK.sunCol.mul(glow));
-  const disc = smoothstep(0.99924, 0.99938, sd).mul(LOOK.sunVis);
-  col = mix(col, LOOK.sunCol.mul(3.4).add(.7), disc);
-  // stars
-  const st = pow(max(nz(dir.xz.div(max(y, 0).add(0.35)).mul(148)), 0), 21).mul(LOOK.stars).mul(smoothstep(0.05, 0.33, y)).mul(1.7);
+  const lunar = smoothstep(.62,.96,LOOK.night);
+  const disc = smoothstep(0.99924, 0.99938, sd).mul(LOOK.sunVis).mul(lunar.oneMinus());
+  col = mix(col, LOOK.sunCol.mul(5.6).add(1.8), disc);
+  // Stereographic projection keeps pinpoints round down to the horizon.
+  const stars = texture(NOISE_TEX, dir.xz.div(max(y, 0).add(1)).mul(3.4));
+  const st = stars.a.mul(LOOK.stars).mul(smoothstep(.06, .34, y)).mul(1.85);
   col = col.add(st);
+  // The moon follows the actual light direction. Cut a tilted crescent
+  // out of the disk, leaving cool reflected light on the shadowed face.
+  const arc = dir.x.mul(LOOK.sunDir.z).sub(dir.z.mul(LOOK.sunDir.x)).mul(.053)
+    .add(y.sub(LOOK.sunDir.y).mul(.021));
+  const edge = smoothstep(.9961,.99632,sd);
+  const litFace = smoothstep(.997,.99746,sd.add(arc)).oneMinus();
+  const moon = mix(vec3(.049,.069,.17),vec3(2.15,3.12,3.63),litFace)
+    .mul(stars.r.mul(.44).add(.82));
+  col = mix(col,moon,edge.mul(lunar).mul(LOOK.sunVis));
   // cloud deck projected on a flat layer overhead
   const uv = dir.xz.div(max(y, 0.0).add(0.12)).mul(1.28).add(vec2(time.mul(0.006), time.mul(0.0025)));
   // three octaves from the shared noise texture, each drifting at its own pace so the deck slowly changes shape
@@ -218,15 +282,15 @@ const skyColor = Fn(([dir]: [any]) => {
   const detail = facets(uv.mul(7.4).add(vec2(time.mul(0.003), 3.7)));
   const n = big.mul(0.36).add(small.mul(0.125)).add(detail.mul(0.046)).add(0.5);
   const thr = mix(float(0.825), float(0.26), LOOK.cover);
-  const dens = smoothstep(thr, thr.add(0.012), n).mul(smoothstep(-0.02, 0.16, y)).mul(LOOK.cloudsOn);
-  const lit = mix(LOOK.cloudShade, LOOK.cloudCol, smoothstep(thr.add(0.04), thr.add(0.064), n.add(small.mul(0.1)).add(detail.mul(0.05)))).add(LOOK.sunCol.mul(pow(sd, 10).mul(0.25)).mul(LOOK.sunVis));
+  const dens = smoothstep(thr.sub(.045), thr.add(.098), n).mul(smoothstep(-0.02, 0.16, y)).mul(LOOK.cloudsOn);
+  const lit = mix(LOOK.cloudShade, LOOK.cloudCol, smoothstep(thr, thr.add(.17), n.add(small.mul(.1)).add(detail.mul(.05)))).add(LOOK.sunCol.mul(pow(sd, 10).mul(.25)).mul(LOOK.sunVis));
   // Bright upper facets and cool bases use the already sampled deck.
   const crest = smoothstep(0.02,0.13,n.sub(thr).add(small.mul(0.05))).mul(LOOK.sunVis);
   const cloudLight = mix(lit.mul(vec3(0.76,0.84,1.0)),lit.mul(vec3(1.18,1.08,0.96)),crest);
   // A broken high veil above the sculpted, lower cumulus banks.
-  const veil = LOOK.cover.mul(.9).sub(.18).clamp(.16,.95);
-  col = mix(col, cloudLight.mul(LOOK.storm.mul(-.38).add(1)), dens.mul(veil).mul(sd.pow(64).oneMinus()));
-  col = col.add(LOOK.lightning.mul(.52));
+  const veil = LOOK.cover.mul(.74).sub(.14).clamp(.16,.75);
+  col = mix(col, cloudLight.mul(LOOK.storm.mul(-.38).add(1)), dens.mul(veil).mul(sd.pow(64).mul(LOOK.sunVis).oneMinus()));
+  col = col.add(LOOK.lightning.mul(vec3(.37,.45,.79)));
   // horizon haze
   col = mix(col, LOOK.hor, float(1).sub(smoothstep(-0.02,0.14,y)).mul(0.9));
   return col;
@@ -244,34 +308,37 @@ export function makeSky() {
 
 // ---------------------------------------------------------------------------- fog
 
-/** Distance fog that pools in low ground and warms towards the sun. */
+/** Layer the foothills before the horizon, while keeping the foreground
+ * clear. Use the map's relief for the inversion and preserve the far range
+ * used by culling. No depth pass, extra texture reads or ray marching. */
 export function makeFog() {
   const toFrag = positionWorld.sub(cameraPosition);
   const dist = length(toFrag);
-  const range = smoothstep(LOOK.fogNear.mul(.5), LOOK.fogFar.mul(1.28), dist);
-  const h = max(positionWorld.y.sub(LOOK.fogBase),0);
-  const thin = exp(h.mul(-.013)).mul(.49).add(.29);
-  const aerial = smoothstep(4,LOOK.fogFar.mul(.7),dist).mul(.145);
+  const start = min(LOOK.fogNear.mul(.28), LOOK.fogFar.mul(.45));
+  const range = smoothstep(start, LOOK.fogFar.mul(1.08), dist);
+  const h = positionWorld.y.sub(LOOK.fogBase);
+  const low = smoothstep(-6, 18, h).oneMinus();
+  const peaks = smoothstep(6, 88, h).mul(LOOK.fogHeight);
+  const depth = smoothstep(10, max(58, LOOK.fogFar.mul(.29)), dist);
+  const haze = depth.mul(LOOK.aerial.add(low.mul(.08)));
+  const factor = mix(haze, float(.94), range).mul(peaks.mul(-.61).add(1));
   const ray = normalize(toFrag);
   const sd = max(dot(ray, LOOK.sunDir), 0);
-  const low = float(1).sub(smoothstep(6,42,h));
-  const mist = smoothstep(80,310,dist).mul(low).mul(.06);
-  const factor = clamp(range.add(aerial.mul(float(1).sub(range))).mul(mix(float(1), thin, LOOK.fogHeight)).add(mist),0,1);
-  // Warm aerial perspective towards the sun, cool slate on the opposite ridge.
-  const blue = mix(LOOK.mid,LOOK.hor,low.mul(.15).add(.1));
-  const base = mix(LOOK.fogCol, blue, LOOK.fogHeight.mul(.85));
-  const shaft = pow(sd,18).mul(.26).add(pow(sd,160).mul(.6)).mul(LOOK.sunVis)
-    .mul(LOOK.night.mul(-.87).add(1));
-  // Angular streaks appear below a low sun, only through a thickness of air.
-  const delta=ray.sub(LOOK.sunDir);
-  const across=delta.x.mul(LOOK.sunDir.z).sub(delta.z.mul(LOOK.sunDir.x));
-  const fan=across.div(delta.y.abs().add(.1));
-  const gaps=sin(fan.mul(24)).add(sin(fan.mul(41))).mul(.38);
-  const bloom=pow(sd,12).mul(.25).add(pow(sd,120).mul(.5));
-  const shafts=bloom.mul(gaps.mul(.28).add(.72)).mul(LOOK.sunVis)
-    .mul(LOOK.night.oneMinus()).mul(LOOK.cloudsOn).mul(smoothstep(5,120,dist));
-  const col = base.add(LOOK.sunCol.mul(shaft)).add(LOOK.lightning.mul(.1));
-  return fog(mix(col,vec3(1.85,1.67,1.26).mul(LOOK.sunCol),shafts), factor.add(shafts.mul(.56)).clamp(0,1));
+  // Reuse the forward-scattering lobe for the light shafts. The strongest
+  // light is below the sun, where the long shadows cross the mist.
+  const lobe = sd.mul(sd).mul(sd).mul(sd);
+  const halo = lobe.mul(lobe);
+  const glare = halo.mul(halo);
+  const sun = LOOK.sunVis.mul(LOOK.night.mul(-.86).add(1));
+  const glow = halo.mul(.43).add(glare.mul(glare).mul(.69)).mul(sun);
+  const across = ray.x.mul(LOOK.sunDir.z).sub(ray.z.mul(LOOK.sunDir.x));
+  const below = LOOK.sunDir.y.sub(ray.y);
+  const fan = across.div(max(below, 0).add(.18));
+  const gaps = sin(fan.mul(21)).add(sin(fan.mul(35))).mul(.22).add(.54);
+  const shafts = glare.mul(sun).mul(gaps).mul(LOOK.cloudsOn).mul(smoothstep(0, .22, below)).mul(smoothstep(6, 105, dist));
+  const base = mix(LOOK.fogCol, LOOK.mid, peaks.mul(.68));
+  const col = base.add(LOOK.sunCol.mul(glow)).add(LOOK.lightning.mul(.14));
+  return fog(mix(col, vec3(1.9,1.67,1.26).mul(LOOK.sunCol), shafts), factor.add(shafts.mul(.33)).clamp(0,1));
 }
 
 // ---------------------------------------------------------------------------- water
@@ -321,7 +388,19 @@ export function makeWater(shore: THREE.Texture | null, worldHalf: number) {
   const cracks = nz(p.mul(.46)).abs();
   col = mix(col, vec3(.46,.72,.89).add(cracks.mul(.15)).add(smoothstep(.0,.04,cracks).oneMinus().mul(.22)), ice);
   m.colorNode = col;
-  m.emissiveNode = sky.mul(fres.mul(.36).add(.055)).add(LOOK.sunCol.mul(glint).mul(.6));
+  // Luminous plankton follow breaking waves and wet sand. The foam,
+  // currents and wave crests already carry all the detail needed here.
+  const shine = max(foam.mul(.57),ripple.mul(w1.mul(.27).add(.32))).add(smoothstep(.21,.84,w2).mul(.14));
+  const glow = shine.mul(LOOK.night).mul(smoothstep(.1,.5,ice).oneMinus()).mul(LOOK.waterAnim);
+  // Reuse the wave normals to break the polar light into vertical streaks.
+  const bands = sin(bounce.x.mul(13).add(bounce.z.mul(7))).mul(.48).add(.52);
+  const sheen = bands.mul(bands).mul(smoothstep(.1,.42,bounce.y)).mul(fres.mul(.33).add(.11));
+  const ring = smoothstep(0,12,length(p.sub(LOOK.bloomWave.xy)).sub(LOOK.bloomWave.z).abs()).oneMinus();
+  m.emissiveNode = sky.mul(fres.mul(.36).add(.055)).add(LOOK.sunCol.mul(glint).mul(.6))
+    .add(LOOK.polarLight.mul(sheen))
+    .add(LOOK.bloomTint.mul(LOOK.bloomWave.w).mul(ring).mul(w2.mul(.16).add(.31)))
+    .add(LOOK.lightning.mul(fres).mul(.58))
+    .add(vec3(.014,1.17,1.56).mul(glow));
   m.opacityNode = clamp(mix(LOOK.waterAlpha.mul(0.55), float(0.97), max(fres, smoothstep(0.0, 0.5, depth).mul(LOOK.waterAlpha))).add(foam.mul(0.4)), 0, 1);
   m.roughnessNode = float(0.21).add(foam.mul(0.52)).add(ice.mul(.22));
   return m;

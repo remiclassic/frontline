@@ -87,6 +87,12 @@ test('ambient actors advance on their own clock, respect the wildlife switch, an
   expect(instances.every(m=>m.count===0)).toBe(true);
   expect(carrier.position.z).not.toBe(z);
   expect(wheel.rotation.z).toBeCloseTo(.1);
+  expect(life.skyRayPosition).toBeUndefined();
+  life.update(.05,camera,true,1,false,12,false,true);
+  expect(life.skyRayPosition).toBeDefined();
+  expect(instances.every(m=>m.count===0)).toBe(true);
+  life.update(.05,camera,true,1,false,12,true,true);
+  expect(life.skyRayPosition).toBeUndefined();
   life.dispose();
   expect(scene.children).toHaveLength(0);
 });

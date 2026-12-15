@@ -207,6 +207,7 @@ async function landscape() {
   select('time',TIME_IDS,time); select('weather',WEATHER_IDS,weather);
   select('quality',[...QUALITIES],quality);
   if(game.fixedCam)studio(game,canvas,panel,params,time,weather);
+  if(params.has('wonder'))gr.phenomena.request(params.get('wonder')!,Number(params.get('phase')));
   const stats = document.createElement('div'); panel.append(stats);
   const report = () => {
     const {width,height} = canvas;

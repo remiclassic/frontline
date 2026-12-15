@@ -20,6 +20,8 @@ export interface VegLevels {
   grass: boolean;
   /** Offset the switch distances per tree so a grove never changes as a unit. */
   stagger?: boolean;
+  /** Large crowns occupy more screen space at the same distance. */
+  rangeScale?: number;
 }
 interface Group {
   levels: VegLevels; n: number;
@@ -108,7 +110,8 @@ export class VegLod {
       Math.hypot(g.xz[i * 2] - cx, g.xz[i * 2 + 1] - cz, g.mats[i*16+13]+4-this.last.y) * (0.93+g.keep[i]*0.14) :
       Math.hypot(g.xz[i * 2] - cx, g.xz[i * 2 + 1] - cz);
     if (g.levels.grass) return d < this.r.grassNear ? 0 : g.keep[i] < this.r.grassKeep ? 1 : -1;
-    return d < this.r.near ? 0 : d < this.r.mid ? 1 : 2;
+    const scale=g.levels.rangeScale??1;
+    return d < this.r.near*scale ? 0 : d < this.r.mid*scale ? 1 : 2;
   }
 
   /** Re-sort instances between levels. Cheap when the camera has not moved: only sectors that came back into view. */
@@ -129,7 +132,8 @@ export class VegLod {
       // the whole sector at one level? (its nearest and farthest points fall in the same band)
       const dc = g.levels.stagger ? this.last.distanceTo(g.sphere.center) : Math.hypot(g.sphere.center.x - cx, g.sphere.center.z - cz);
       const lo = Math.max(0, dc - g.sphere.radius)*(g.levels.stagger?0.93:1), hi = (dc + g.sphere.radius)*(g.levels.stagger?1.07:1);
-      const band = (d: number) => (g.levels.grass ? (d < this.r.grassNear ? 0 : 1) : d < this.r.near ? 0 : d < this.r.mid ? 1 : 2);
+      const scale=g.levels.rangeScale??1;
+      const band = (d: number) => (g.levels.grass ? (d < this.r.grassNear ? 0 : 1) : d < this.r.near*scale ? 0 : d < this.r.mid*scale ? 1 : 2);
       const uni = !g.levels.grass && band(lo) === band(hi) ? band(lo) : -1;
       if (uni >= 0 && g.uniform === uni) continue;
       g.uniform = uni;

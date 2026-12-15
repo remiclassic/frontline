@@ -28,7 +28,7 @@ export const EMBER_PASS:MapDef={
     {k:'rocks',x:-130,z:-9},{k:'rocks',x:31,z:-79},{k:'arch',x:51,z:-36,yaw:1.12},
     {k:'chalet',x:-34,z:-89,yaw:-.9},{k:'ruin',x:130,z:54}],
   vegetation:{...ice.vegetation,forest:.53,lone:.036,rocks:55},
-  lighting:{...ice.lighting,snow:.91,sky:0xa4c5e3,fog:0xb7cde0},
+  lighting:{...ice.lighting,snow:.91,sky:0xa4c5e3},
 };
 export const SHATTERPEAKS:MapDef={
   ...rock,id:'shatterpeaks',name:'The Shatterpeaks',size:600,

@@ -18,8 +18,8 @@ import { VegLod, type VegLevels } from '../render/VegLod';
 import { mountainRanges } from './Ranges';
 import { headwaters, shoreDetails, shoreMap } from './Watershed';
 import { CoverField } from '../render/CoverField';
-import { autumnWoods, speciesAt, treeModel, type Species } from './Forest';
-import { floorModel, meadow, onPath, type PathBed } from './ForestFloor';
+import { autumnWoods, landmarkTrees, speciesAt, treeModel, type Species } from './Forest';
+import { floorModel, flowerMeadow, meadow, onPath, type PathBed } from './ForestFloor';
 import { limb } from './Botany';
 import { shade, tri, type V3 } from '../render/creatures/Sculpt';
 import { campDetails, standard, lantern, lookout, stockade, hearth, stores, aidSign, type Frame } from './CampDetails';
@@ -62,7 +62,9 @@ export class WorldBuilder {
   private buckets = new Map<number, SceneryBatch>();
   private shellBatch?:SceneryBatch;
   readonly districts:THREE.BufferGeometry[]=[];
-  private inst: Record<string, number[]> = { grass: [] };
+  private inst: Record<string, number[]> = { grass: [], flower: [] };
+  /** Packed X,Z,radius. Only needed until the ground lighting is baked. */
+  readonly glowSites:number[]=[];
   private paths: PathBed[] = [];
   private scatterFree: [number, number, number, number, number][] = []; // x, z, half extents, yaw
   /** second random stream for decoration only, so adding detail never moves gameplay objects */
@@ -554,6 +556,7 @@ export class WorldBuilder {
     }
     // stumps and fallen logs at the edge of woodland
     const woody = V.treeA !== 'palm' && V.treeA !== 'cactus' || V.treeB === 'broad' || V.treeB === 'dead';
+    let camps=0;
     for (let i = 0, n = 0; i < 4000 && n < (woody ? 110 : 0); i++) {
       const x = this.dr(-MAP_HALF + 10, MAP_HALF - 10), z = this.dr(-MAP_HALF + 10, MAP_HALF - 10), m = forestMask(x, z);
       if (m < V.forest - 0.035 || m > V.forest + 0.03 || !ok(x, z)) continue;
@@ -561,7 +564,21 @@ export class WorldBuilder {
       if (y < 1) continue;
       const g = this.dr(0.85, 1.1) * (snowy ? 1.1 : 1);
       if (n % 3) this.addInst('stump', x, y - 0.05, z, this.dr(0.8, 1.4), this.dr(0.7, 1.3), this.dr(0, 6), g, g, g);
-      else this.addInst('log', x, y + 0.05, z, this.dr(0.8, 1.3), 1, this.dr(0, 6), g, g, g);
+      else {
+        const size=this.dr(.8,1.3), yaw=this.dr(0,6);
+        this.addInst('log',x,y+.05,z,size,1,yaw,g,g,g);
+        // A fallen log makes a natural bench. Leave campsites in the lee of
+        // a few of them, away from trails, steep banks and built-up areas.
+        if(camps<5){
+          const cx=x+Math.sin(yaw)*1.5,cz=z+Math.cos(yaw)*1.5,cy=this.h(cx,cz);
+          if(cy>1 && ok(cx,cz) && !onPath(this.paths,cx,cz) &&
+             Math.abs(cy-y)<.2 && Math.abs(cy-this.h(cx+1.5,cz))<.13 &&
+             Math.abs(cy-this.h(cx-1.5,cz))<.13 && Math.abs(cy-this.h(cx,cz+1.5))<.13 &&
+             Math.abs(cy-this.h(cx,cz-1.5))<.13){
+            this.wayfarerCamp(cx,cz,yaw,camps++);
+          }
+        }
+      }
       n++;
     }
     // pebbles and small stones everywhere; snow mounds on the winter map
@@ -2352,6 +2369,8 @@ export class WorldBuilder {
     if ((type === 'grass' || type === 'flower') &&
         (onPath(this.paths,x,z) || Math.abs(this.h(x+1,z)-this.h(x-1,z)) > 1.45 || Math.abs(this.h(x,z+1)-this.h(x,z-1)) > 1.45)) return;
     if (type==='pine'||type==='broad'||type==='fir') type=speciesAt(MAP,type,x,z,y);
+    if(type==='mushroom')this.glowSites.push(x,z,1.38*s);
+    if(type==='elderFig'||type==='wisteria')this.glowSites.push(x,z,4.6*s);
     (this.inst[type]??=[]).push(x, y, z, s, sy, ry, r, g, b);
   }
 
@@ -2377,6 +2396,28 @@ export class WorldBuilder {
     }
   }
 
+  /** Cold ashes, a bedroll and a traveler's cairn, all in the local scenery batch. */
+  private wayfarerCamp(x:number,z:number,yaw:number,index:number){
+    const a=this.acc(x,z), y=this.h(x,z), c=Math.cos(yaw), s=Math.sin(yaw);
+    a.prim(UNIT.cyl, x,y-.013,z,1.01,.075,1.01,0x302934);
+    for(let j=0;j<10;j++){
+      const angle=yaw+j*.6283, px=x+.55*Math.sin(angle), pz=z+.55*Math.cos(angle);
+      a.prim(UNIT.ico,px,this.h(px,pz)+.052,pz,.33,.23,.29,j%3?0x776558:0xb1a294,.1,angle,.2);
+    }
+    for(let j=0;j<3;j++)a.box(x,y+.06+j*.044,z,.72,.106,.11,0x1a1721,0,yaw+j*1.87);
+    const hue=[0xa35539,0x388586,0x73814e][index%3];
+    const bx=x+c*1.38,bz=z-s*1.38,by=this.h(bx,bz);
+    a.box(bx,by+.02,bz,.75,.14,1.76,hue,0,yaw);
+    a.prim(UNIT.cyl6,bx+.74*s,by+.19,bz+.74*c,.32,.82,.32,0xb8976e,0,yaw,1.57);
+    for(const i of [-1,1])a.box(bx+i*.23*c,by+.102,bz-i*.23*s,.048,.016,1.7,0xf2bb62,0,yaw);
+    const px=x-c*1.31,pz=z+s*1.31,py=this.h(px,pz);
+    for(let i=0;i<4;i++){
+      const w=.6-.087*i;
+      a.prim(UNIT.ico,px,py+.053+i*.142,pz,w,.238,w*.81,i%2?0x938675:0x615962,0,i);
+    }
+    a.prim(UNIT.ico,px,py+.72,pz,.145,.33,.145,0x67cfde,0,yaw,.25);
+  }
+
   private scatter() {
     const t = this.terrain, V = MAP.vegetation, vt = V.tint, rt = V.rockTint ?? [1, 1, 1];
     const R = WORLD_HALF - 14;
@@ -2394,6 +2435,7 @@ export class WorldBuilder {
       }
       return false;
     };
+    const landmark = landmarkTrees(MAP,overlapsBuilding);
     for (let gz = -R; gz < R; gz += 6.5) for (let gx = -R; gx < R; gx += 6.5) {
       const ix = Math.round(gx * 10), iz = Math.round(gz * 10);
       const x = gx + (hash2(ix, iz, 1) - 0.5) * 6, z = gz + (hash2(ix, iz, 2) - 0.5) * 6;
@@ -2422,9 +2464,11 @@ export class WorldBuilder {
       const aspect = hash2(ix,iz,8);
       const conifer = kind==='pine' || kind==='snowpine' || kind==='fir';
       const sy = (conifer?0.79:0.84)+aspect*0.31+Math.max(-0.08,Math.min(0.15,m-V.forest));
-      this.addInst(kind, x, y - 0.12, z, s, sy, hash2(ix, iz, 10) * 6.28,
-        warm ? 1.5 * tint : tint, warm ? 1.0 * tint : tint, warm ? 0.55 * tint : tint);
-      if (!outside && (conifer || kind==='broad'||kind==='jungle'||kind==='olive')) {
+      const specimen = outside ? undefined : landmark(kind,x,z,y);
+      const amber = warm && !specimen;
+      this.addInst(specimen ?? kind, x, y - 0.12, z, s, sy, hash2(ix, iz, 10) * 6.28,
+        amber ? 1.5 * tint : tint, tint, amber ? 0.55 * tint : tint);
+      if (!outside && (conifer || kind==='broad'||kind==='jungle'||kind==='olive'||MAP.id==='dreadmarsh' && kind==='cypress')) {
         const autumn=MAP.season?MAP.season==='Autumn':autumnWoods(MAP.id), rainy=kind==='jungle', snow=kind==='snowpine';
         const edge=m<V.forest+0.05;
         const n=snow?1:rainy?7:3+Math.floor(hash2(ix,iz,101)*3);
@@ -2507,9 +2551,11 @@ export class WorldBuilder {
     const sectors=Math.ceil(WORLD_HALF*2/205), width=WORLD_HALF*2/sectors;
     const floors=new Set(['grass','bush','pebble','flower','fern','sapling','litter','mushroom','reed','log','stump']);
     for (const [type,data] of Object.entries(this.inst)) {
-      const stream=type==='grass' && MAP.vegetation.grass>0 ? meadow(this.terrain,this.nav,this.paths) : undefined;
+      const stream=MAP.vegetation.grass<=0 ? undefined :
+        type==='grass' ? meadow(this.terrain,this.nav,this.paths) :
+        type==='flower' && MAP.weather.precip!=='snow' ? flowerMeadow(this.terrain,this.nav,this.paths) : undefined;
       if (!data.length && !stream) continue;
-      const hard=['rock','pebble','stump','log','cactus','mushroom','litter'].includes(type);
+      const hard=['rock','pebble','stump','log','cactus','litter'].includes(type);
       const material=hard ? worldMat : foliageMat;
       if(floors.has(type)){
         const persistent=type==='bush'||type==='log'||type==='stump';
@@ -2529,9 +2575,12 @@ export class WorldBuilder {
       // A sector picks a local growth habit, preserving a common skyline at
       // each level while allowing two branch patterns within one species.
       const groups=new Map<number,number[]>();
+      // The sparse landmark trees share a batch across the map, so a
+      // distant tree doesn't cost a separate draw for each sector.
+      const sparse=type==='wisteria' || type==='elderFig';
       const cell=(x:number)=>Math.min(sectors-1,Math.floor((x+WORLD_HALF)/width));
       for(let i=0;i<data.length;i+=9) {
-        const key=cell(data[i])*sectors+cell(data[i+2]);
+        const key=sparse?0:cell(data[i])*sectors+cell(data[i+2]);
         let a=groups.get(key);
         if(!a) groups.set(key,a=[]);
         a.push(i);
@@ -2543,7 +2592,8 @@ export class WorldBuilder {
           const seed=(MAP.terrain.seed&0xfffe)+variant;
           const levels=variants[variant]??={
             geos:([0,1,2] as const).map(l=>treeModel(type as Species,l,autumn,seed)),
-            shadow:[true,true,false], grass:false, stagger:true
+            shadow:[true,true,false], grass:false, stagger:true,
+            rangeScale:type==='elderFig'?1.65:type==='wisteria'?1.22:1
           };
           const mats=new Float32Array(idx.length*16), cols=new Float32Array(idx.length*3);
           for(let j=0;j<idx.length;j++) {

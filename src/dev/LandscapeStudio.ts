@@ -6,6 +6,7 @@ import { MAPS } from '../world/maps';
 import { loadCustomMaps } from '../world/MapStore';
 import { CULTURE } from '../render/creatures/Culture';
 import { startHour } from '../render/Daylight';
+import { wonderNames } from '../render/Phenomena';
 
 export type Pose=[number,number,number,number,number];
 export const VISTAS:Record<string,[string,Pose]>={
@@ -95,6 +96,16 @@ export function studio(game:Game,canvas:HTMLCanvasElement,panel:HTMLElement,para
   });
   select('Home faction',Object.entries(CULTURE).map(([id,c])=>[id,c.name]),params.get('faction')??'nwc',key=>{
     bookmark();params.set('faction',key);navigate();
+  });
+  select('Preview world event',[['','Natural events'],...Object.entries(wonderNames)],params.get('wonder')??'',key=>{
+    params.delete('phase');
+    if(key){
+      params.set('wonder',key);
+      g.phenomena.request(key,.14);
+    }else{
+      params.delete('wonder');
+      g.phenomena.resume();
+    }
   });
   const controls=document.createElement('section');
   panel.append(controls);

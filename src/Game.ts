@@ -388,8 +388,10 @@ export class Game {
       lamps.push({x,y:this.terrain.heightAt(x,z)+.63,z,fire:true});
     });
     this.gr.look.worldSpan.value=2*WORLD_HALF;
-    bakeField(WORLD_HALF,this.col.all,lamps,(x,z)=>this.terrain.heightAt(x,z));
-    this.wildlife=new Wildlife(scene,this.world.scenery,this.terrain,lamps);
+    this.gr.setLandscape(def, this.terrain,this.world.veg);
+    bakeField(WORLD_HALF,this.col.all,lamps,(x,z)=>this.terrain.heightAt(x,z),this.world.glowSites);
+    this.world.glowSites.length=0;
+    this.wildlife=new Wildlife(scene,this.world.scenery,this.terrain,lamps,this.world.veg);
     this.dynProps?.dispose();
     this.dynProps = new DynProps(scene, this.world.dyn);
     yield [0.7, 'working out routes for vehicles'];
@@ -400,6 +402,7 @@ export class Game {
     this.mapBase = buildMapBase(this.terrain, this.nav);
     this.effects.smokers = this.world.smokers;
     this.audio.ambience = def.audio.ambience;
+    this.audio.setLandscape(def,this.world.scenery,this.gr.isles.centers,this.world.veg);
     this.mapId = id;
     this.loadMs = performance.now() - t0;
     this.ui?.mapChanged();
@@ -437,7 +440,7 @@ export class Game {
   shiftWeather(w: BattleConfig['weather']) {
     this.wx = w;
     this.gr.setEnvironment(this.wxTime, w, MAP.lighting, MAP.weather.precip, true,this.hour);
-    this.audio.setRain(this.gr.raining && !this.gr.snowing);
+    this.audio.setRain(this.gr.raining && !this.gr.snowing && !this.gr.dusty);
     this.skyVisibility=visibility({time:'afternoon',weather:w});
     if (this.match) this.match.vis = this.skyVisibility*(1-.45*this.gr.look.night.value);
   }
@@ -446,7 +449,7 @@ export class Game {
     this.skyVisibility=visibility({time:'afternoon',weather});
     this.wx = weather; this.wxTime = time; this.wxT = 150 + Math.random() * 120;
     this.gr.setEnvironment(time, weather, MAP.lighting, MAP.weather.precip);
-    this.audio.setRain(this.gr.raining && !this.gr.snowing);
+    this.audio.setRain(this.gr.raining && !this.gr.snowing && !this.gr.dusty);
   }
 
   /** what this device can do; filled in once the renderer is up */
@@ -1941,12 +1944,30 @@ export class Game {
       }
     }
     if(this.state==='playing'&&this.settings.data.companions)this.dialogue?.update(this.gr.snowing||this.mapId.startsWith('frost'));
+    // March disables ground wildlife for the assault. The distant shoal
+    // belongs to the landscape and has no interaction with the simulation.
+    const wildlife=m?.battle.wildlife!==false, skyRays=wildlife || !!m?.battle.flagship;
     this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.pc && this.state === 'playing' ? this.pc.yaw : cam.rotation.y);
     {
       const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && !!this.match?.dyn.indoor.at(p.pos.x,p.pos.z,p.pos.y);
-      this.audio.setIndoor(inside || this.camp?.interior || this.camp?.residence.view.inside ? 1 : p?.vehicle && this.pc?.cockpit ? .55 : 0);
+      const indoors = inside || this.camp?.interior || this.camp?.residence.view.inside;
+      const cockpit = p?.vehicle && this.pc?.cockpit;
+      if (this.state !== 'paused' || this.still) {
+        this.gr.weatherField.sheltered = !!(indoors || cockpit) && !(this.still || this.cinema || this.photo || this.fixedCam);
+      }
+      this.audio.setIndoor(indoors ? 1 : cockpit ? .55 : 0);
       this.audio.setWind(m?.drop?.phase==='gliding' ? 1 : this.wx === 'rain' ? 1 : this.wx === 'overcast' ? 0.55 : this.wx === 'fog' ? 0.1 : 0.3);
       this.audio.night = this.gr.look.night.value>.55;
+      const landscapeDt=this.state==='paused'?0:dt;
+      const feet=this.camp?.walker ?? (this.state==='playing'&&!p?.vehicle?p?.pos:undefined);
+      if(feet&&!this.settings.data.reducedMotion)this.gr.look.walker.value.set(feet.x,feet.y,feet.z);
+      else this.gr.look.walker.value.set(0,-999,0);
+      const lookingAtWorld=!!this.fixedCam || (!ui.modalOpen && !ui.mapOpen &&
+        (this.state==='playing' || (this.state==='menu' && !!this.camp && !this.camp.browsing)));
+      this.gr.phenomena.update(landscapeDt,cam,this.gr.fx.detail&&!this.settings.data.reducedMotion,
+        skyRays,this.gr.weatherField.sheltered || !lookingAtWorld,this.gr.isles);
+      this.audio.landscape(landscapeDt,this.gr.look.crossing.value,this.gr.look.gust.value,
+        this.wildlife?.skyRayPosition,this.gr.phenomena.kind);
     }
     const cue = this.music.cue(this);
     const inBattle = !m?.over && (this.state==='playing'||this.state==='deploy'||this.state==='command');
@@ -1961,7 +1982,8 @@ export class Game {
     this.world.water.position.y = Math.sin(now * 0.0007) * 0.04;
     this.still?.update(dt);
     if(this.state!=='paused'||this.still) {
-      this.wildlife?.update(this.state==='paused'?0:dt,cam,this.gr.fx.detail,this.gr.particleScale,m?.battle.wildlife!==false,this.gr.hour);
+      this.wildlife?.update(this.state==='paused'?0:dt,cam,this.gr.fx.detail,this.gr.particleScale,
+        wildlife,this.gr.hour,this.settings.data.reducedMotion,skyRays);
     }
     if(this.state!=='paused'){
       this.advanceSun(dt);

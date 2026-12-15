@@ -1,16 +1,20 @@
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../core/math';
 import { MAP, MAP_HALF, HQ, sideSign, roadDist, siteDist, forestMask } from '../world/Layout';
+import { autumnWoods, leafSource } from '../world/Forest';
 import type { Terrain } from '../world/Terrain';
 import { GeoAcc, UNIT, sharedMat, release } from '../world/Geo';
 import { tri } from './creatures/Sculpt';
 import { CampLife } from './CampLife';
+import { SkyRays } from './SkyRays';
 import { LOOK, worldMat } from './Look';
 import { coaster, pendant } from './Wayfarers';
 import type { Lamp } from './LightField';
+import type { VegLod } from './VegLod';
 
 const matrix=new THREE.Matrix4(), scale=new THREE.Vector3(), position=new THREE.Vector3();
 const q=new THREE.Quaternion(),euler=new THREE.Euler(), tint=new THREE.Color();
+const LAMP_HALOS=128, FIREFLY_HALOS=24;
 function instance(mesh:THREE.InstancedMesh,x:number,y:number,z:number,sx:number,sy:number,sz:number,yaw=0,roll=0,color?:number) {
   q.setFromEuler(euler.set(0,yaw,roll,'YXZ'));
   matrix.compose(position.set(x,y,z),q,scale.set(sx,sy,sz));
@@ -30,6 +34,9 @@ function glowMask() {
 }
 
 interface Habitat { x:number; y:number; z:number; seed:number; kind:'fish'|'hare'|'butterfly' }
+interface Canopy { x:number; y:number; z:number; height:number; radius:number; light:number; dark:number }
+const LEAF_RANGE=24;
+const leafCell=(ix:number,iz:number)=>ix*65536+iz;
 
 /** Lightweight visual routines use a separate seeded stream and their own
  * clock. Pool sizes are independent of the size of the active battlefield. */
@@ -37,7 +44,12 @@ export class Wildlife {
   private root = new THREE.Group();
   private emitters:THREE.InstancedMesh[]=[];
   private field:Habitat[]=[];
+  private flowering:{x:number; y:number; z:number; scale:number; fig:boolean}[]=[];
+  private canopies=new Map<number,Canopy[]>();
+  private autumn=MAP.season?MAP.season==='Autumn':autumnWoods(MAP.id);
   private camp:CampLife;
+  private readonly rays=new SkyRays(MAP);
+  get skyRayPosition(){ return this.rays.mesh.visible?this.rays.mesh.position:undefined; }
   private sails:THREE.Object3D[];
   private hands:THREE.Object3D[];
   private wings:THREE.InstancedMesh;
@@ -57,9 +69,10 @@ export class Wildlife {
   private wingMat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
   private fireMat=new THREE.MeshBasicMaterial({vertexColors:true});
   private flock:{x:number;z:number;y:number;r:number}[]=[];
-  constructor(scene:THREE.Scene,world:THREE.Group,private terrain:Terrain,private lamps:Lamp[]) {
+  constructor(scene:THREE.Scene,world:THREE.Group,private terrain:Terrain,private lamps:Lamp[],veg?:VegLod) {
     const random=mulberry32(MAP.terrain.seed^0x36a4);
     this.root.name='Camp life and wildlife';
+    this.root.add(this.rays.mesh);
     scene.add(this.root);
     this.camp=new CampLife(this.root,terrain);
     this.sails=world.children.filter(m=>Number.isFinite(m.userData.spinSpeed));
@@ -79,9 +92,28 @@ export class Wildlife {
     tri(wing,[0,0,.21],[.43,.072,-.08],[.32,.04,.112],0xffffff);
     this.wings=pool(wing.build(),MAP.id==='warcamp'?126:112,this.wingMat);
     this.flutter=pool(UNIT.ico,128,this.wingMat);
+    // Read the permanent planting positions once. The visible instance
+    // lists are reshuffled when the player moves between detail levels.
+    for(const group of veg?.groups??[]){
+      const type=group.meshes[0].userData.veg;
+      const flowering=type==='wisteria'||type==='elderFig';
+      const source=MAP.season!=='Winter' && MAP.weather.precip==='rain' && leafSource(type,this.autumn);
+      if(!flowering && !source)continue;
+      const m=group.mats;
+      for(let j=0;j<m.length;j+=16){
+        const x=m[j+12],y=m[j+13],z=m[j+14],scale=m[j+5];
+        if(flowering) this.flowering.push({x,y,z,scale,fig:type==='elderFig'});
+        else if(source && group.keep[j/16]<(this.autumn?.71:.36)){
+          const key=leafCell(Math.floor(x/LEAF_RANGE),Math.floor(z/LEAF_RANGE));
+          let bin=this.canopies.get(key);
+          if(!bin)this.canopies.set(key,bin=[]);
+          bin.push({x,y,z,height:source.height*scale,radius:source.radius*scale,light:source.light,dark:source.dark});
+        }
+      }
+    }
     const fires=lamps.filter(l=>l.fire).length;
     this.motes=pool(UNIT.ico,Math.max(112,72+18*fires),this.sparks);
-    this.glow=pool(new THREE.PlaneGeometry(1,1),128,this.additive);
+    this.glow=pool(new THREE.PlaneGeometry(1,1),LAMP_HALOS+FIREFLY_HALOS,this.additive);
     const hare=new GeoAcc();
     hare.prim(UNIT.ico1,0,.154,.04,.238,.25,.405,0x8e623f)
       .prim(UNIT.ico,0,.26,-.142,.193,.185,.2,0xb8875a)
@@ -127,10 +159,11 @@ export class Wildlife {
     });
   }
 
-  update(dt:number, camera:THREE.Camera, detail:boolean, density:number, animals=true, hour=12) {
+  update(dt:number, camera:THREE.Camera, detail:boolean, density:number, animals=true, hour=12, reducedMotion=false, skyRays=animals) {
     const t=this.t+=dt, eye=camera.position, night=LOOK.night.value, wind=LOOK.wind.value;
     const near=(x:number,z:number,d:number)=>(eye.x-x)**2+(eye.z-z)**2<d*d;
     this.camp.update(t,eye,detail);
+    this.rays.update(dt,eye,skyRays && detail && !reducedMotion);
     for(const sail of this.sails)sail.rotation.z+=sail.userData.spinSpeed*dt*wind;
     for(const hand of this.hands)hand.rotation.z=hour*Math.PI*2/hand.userData.clockPeriod;
     for(const m of this.emitters)m.count=0;
@@ -172,23 +205,50 @@ export class Wildlife {
         const hop=Math.max(0,Math.sin(u*1.04)-.52);
         const z=h.z+Math.cos(u*1.04)*1.4;
         instance(this.animals,h.x,this.terrain.heightAt(h.x,z)+hop*Math.abs(Math.sin(u*8))*.46,z,1,1,1,Math.sin(u*1.04)>0?.2:3.2);
-      }else if(h.kind==='butterfly' && this.flutter.count<120*density && MAP.season==='Autumn') {
-        for(let i=0;i<5;i++){
-          const a=(u*.17+i*.197)%1,phase=u*2.1+i*29;
-          const x=h.x+Math.sin(phase)*.7+a*wind*3,z=h.z+Math.cos(phase*.54)*.77;
-          const y=this.terrain.heightAt(x,z)+.04+(1-a)*5;
-          instance(this.flutter,x,y,z,.15,.024,.097,phase,.66*Math.sin(phase),i%2?0xf0a23f:0xaa4830);
-        }
       }else if(h.kind==='butterfly' && this.flutter.count<120*density && wind<1.9 && MAP.season!=='Winter') {
         const x=h.x+Math.sin(.84*u),z=h.z+Math.cos(.78*u),y=h.y+.8+.26*Math.sin(2.8*u);
         if(night<.6){
+          if(MAP.season==='Autumn')continue;
           for(const s of [-1,1])instance(this.flutter,x+.035*s,y,z,.087,.018,.081,0,s*(.64+Math.sin(23*u)*.91),h.seed>8?0xe69b32:0xf9dfb2);
         }else if(this.motes.count<72){
-          const size=.028+.018*Math.sin(u*2.7);
-          instance(this.motes,x,y,z,size,size,size);
+          // Small colonies answer one another in waves. Leave space for
+          // every campfire spark and lamp, even in the busiest settlements.
+          const cluster=reducedMotion?1:Math.ceil(4*density);
+          const fade=Math.min(1,(night-.6)*5,Math.max(0,(36-Math.hypot(x-eye.x,z-eye.z))*.14));
+          for(let i=0;i<cluster && this.motes.count<72;i++){
+            const a=u*.79+i*2.4;
+            const pulse=reducedMotion?.5:.5+.5*Math.sin(u*2.1-i*.73);
+            const size=(.014+.037*pulse*pulse)*fade;
+            const px=x+Math.sin(a)*i*.51, py=y+.33*Math.sin(a*1.6), pz=z+Math.cos(a*.71)*i*.47;
+            instance(this.motes,px,py,pz,size,size,size);
+            if(this.glow.count<FIREFLY_HALOS && size>.018){
+              matrix.compose(position.set(px,py,pz),camera.quaternion,scale.setScalar(size*13));
+              this.glow.setMatrixAt(this.glow.count++,matrix);
+            }
+          }
         }
       }
     }
+    // Falling petals under wisteria, rising pinpoints beneath the figs.
+    // Share the existing butterfly pool, after the animals have their slots.
+    if(detail && !reducedMotion)for(const tree of this.flowering){
+      if(!near(tree.x,tree.z,32))continue;
+      const {x,y,z,fig}=tree, seed=x*.47+z*.62;
+      const fade=Math.min(1,(32-Math.hypot(x-eye.x,z-eye.z))*.14);
+      const tint=fig?0x6affe2:night>.56?0xc28bea:0xffc4f7;
+      for(let i=0;i<24*density && this.flutter.count<120;i++){
+        const a=seed+i*2.4, phase=t*(.83+.19*(i%4))+a;
+        const cycle=t*(.091+.004*(i%6))+a*.57, k=cycle-Math.floor(cycle);
+        const r=(fig?5.3:3.6)*(.54+.18*(i%4));
+        const px=x+Math.cos(a)*r+Math.sin(phase)*.49+k*wind*1.7;
+        const py=y+.42+(fig?k*10:(1-k)*7.1)*tree.scale;
+        const pz=z+Math.sin(a)*r+Math.cos(phase*.7)*.56;
+        const w=fade*(fig?.076:.134)*Math.min(1,k*7,(1-k)*7);
+        instance(this.flutter,px,py,pz,w,w*(fig?.81:.24),w*.71,phase,phase*1.7,tint);
+      }
+    }
+    if(detail && !reducedMotion && this.canopies.size && night<.94)this.fallLeaves(eye,density,wind*(1+.65*LOOK.gust.value),night);
+    const haloLimit=this.glow.count+LAMP_HALOS;
     this.additive.opacity=.48+night*.48;
     for(const lamp of this.lamps){
       if(lamp.shell?.stage===3 || lamp.peer?.stage===3) continue;
@@ -213,7 +273,7 @@ export class Wildlife {
           instance(this.motes,x+.16*Math.sin(j)+a*a*.44,y+a*1.9,z+.25*Math.cos(j+a*4),s,s*2.7,s);
         }
       }
-      if(this.glow.count>=128)continue;
+      if(this.glow.count>=haloLimit)continue;
       const diameter=(fire?3.65:1.88)*(1+.061*Math.sin(7*t+x));
       const offset=Math.min(.26,eye.distanceTo(position.set(x,y,z))*.12);
       position.sub(eye).normalize().multiplyScalar(-offset).add(_source.set(x,y,z));
@@ -225,6 +285,34 @@ export class Wildlife {
       if(m.visible){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
     }
   }
+
+  // Only the nine cells around the player can contribute. Fade at both
+  // ends of each leaf's tumble, so a gust can carry it away from its tree.
+  private fallLeaves(eye:THREE.Vector3,density:number,wind:number,night:number) {
+    const ix=Math.floor(eye.x/LEAF_RANGE),iz=Math.floor(eye.z/LEAF_RANGE);
+    const limit=Math.min(120,this.flutter.count+Math.ceil((this.autumn?64:32)*density));
+    const count=Math.ceil((this.autumn?5:2)*density);
+    for(let x=ix-1;x<=ix+1;x++)for(let z=iz-1;z<=iz+1;z++){
+      const bin=this.canopies.get(leafCell(x,z));
+      if(!bin)continue;
+      for(const tree of bin){
+        const d2=(tree.x-eye.x)**2+(tree.z-eye.z)**2+(tree.y+.5*tree.height-eye.y)**2;
+        if(d2>=LEAF_RANGE**2)continue;
+        const fade=Math.min(1,(LEAF_RANGE-Math.sqrt(d2))*.2,(.94-night)*1.5);
+        for(let i=0;i<count;i++){
+          if(this.flutter.count>=limit)return;
+          const a=tree.x*.61+tree.z*.17+i*2.4;
+          const cycle=this.t*(.106+.013*(i%3))+a*.49, k=cycle-Math.floor(cycle);
+          const phase=this.t*(1.86+.24*i)+a;
+          const px=tree.x+Math.cos(a)*tree.radius+Math.sin(phase)*.61+k*wind*2.34;
+          const pz=tree.z+Math.sin(a)*tree.radius+Math.cos(phase*.64)*.77;
+          const py=tree.y+.24+(1-k)*tree.height+.13*Math.sin(phase*2);
+          const w=.155*fade*Math.min(1,k*8,(1-k)*6);
+          instance(this.flutter,px,py,pz,w,w*.13,w*.59,phase,.91*Math.sin(phase*1.2),i%2?tree.light:tree.dark);
+        }
+      }
+    }
+  }
   dispose(){
     this.root.removeFromParent();
     release(this.root);
@@ -234,6 +322,7 @@ export class Wildlife {
     }
     for(const o of [this.fireMat,this.wingMat,this.mask,this.sparks,this.additive])o.dispose();
     this.camp.dispose();
+    this.rays.dispose();
   }
 }
 const _source=new THREE.Vector3();

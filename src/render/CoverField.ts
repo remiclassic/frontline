@@ -35,7 +35,9 @@ export class CoverField {
       for(let j=0;j<STRIDE;j++) bin.push(data[i+j]);
     }
     for(const [k,bin] of bins) this.cells.set(k,pack(bin));
-    const capacity=sample ? 8192 : Math.min(4096, data.length/STRIDE);
+    // Flower patches are sown on a coarser grid than grass and only in
+    // openings. Keep both levels bounded even in a continuous meadow.
+    const capacity=sample ? (name==='flower'?2048:8192) : Math.min(4096, data.length/STRIDE);
     for(const geometry of geos) {
       const m=new VegetationMesh(geometry,mat,capacity);
       m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3);

@@ -2,13 +2,37 @@ import { hash2, TAU, vnoise } from '../core/math';
 import { tri, type V3 } from '../render/creatures/Sculpt';
 import { limb, polar, roots } from './Botany';
 import { evergreen } from './Conifer';
+import { elderFig } from './ElderFig';
+import { wisteria } from './Wisteria';
 import { GeoAcc } from './Geo';
 import type { MapDef, TreeKind } from './MapDef';
 
 type Hardwood='broad'|'maple'|'oak'|'birch'|'olive'|'jungle'|'cypress';
-export type Species=TreeKind|'cedar'|'birch'|'maple'|'oak';
+export type Species=TreeKind|'cedar'|'birch'|'maple'|'oak'|'elderFig'|'wisteria';
 export type Level=0|1|2;
 export const autumnWoods=(id:string)=>id==='oakheart'||id==='reactor';
+
+/** Promote a few existing wild trees, never a planted hedge or an avenue.
+ * Selection uses position hashes and local spacing, independent of gameplay RNG.
+ * Rows of a shared species keep the same spacing when sectors change LOD. */
+export function landmarkTrees(map:MapDef, overlaps:(x:number,z:number,r:number)=>boolean) {
+  const wet=map.id==='hollowlands' || map.id==='dreadmarsh';
+  const orchard=['valley','ironwood','kingsfall','warcamp','oakheart','briarwood','coast'].includes(map.id);
+  const chosen:{x:number; z:number; radius:number}[]=[];
+  return (tree:TreeKind,x:number,z:number,y:number) => {
+    if(map.season==='Winter' || map.weather.precip!=='rain') return;
+    const jungle=tree==='jungle';
+    if(!jungle && (!(wet || orchard) || tree!=='broad' && tree!=='cypress')) return;
+    const value=hash2(Math.floor(x*10),Math.floor(z*10),map.terrain.seed+632);
+    const chance=jungle?.028:wet?.155:y<4?.12:.048;
+    if(value>=chance || overlaps(x,z,8)) return;
+    const giant=jungle || wet && value<.039 || map.id==='ironwood' && value<.013;
+    const radius=giant?29:12;
+    for(const p of chosen) if((p.x-x)**2+(p.z-z)**2 < (p.radius+radius)**2)return;
+    chosen.push({x,z,radius});
+    return giant?'elderFig':'wisteria';
+  };
+}
 
 /** Neighbouring trees favour the same species. Damp margins favour birch.
  * Keep the trunk and collision centre in the authored tree's original place. */
@@ -35,6 +59,14 @@ const wood:Record<Hardwood,Profile>={
   jungle: { height:12, spread:5.13,depth:2.12,forks:8,wood:0x5a4b31,colors:[0x1e4027,0x296037,0x497e37,0x839f37] },
   cypress:{ height:8.6,spread:1.05,depth:3.53,forks:4,wood:0x51412c,colors:[0x233928,0x2d5134,0x456235,0x61763b] },
 };
+
+/** Origin and colour of shed leaves, shared with the canopy model. */
+export function leafSource(type:Species,autumn:boolean) {
+  const p=wood[type as Hardwood];
+  if(!p)return;
+  const colors=autumn && p.autumn ? p.autumn : p.colors;
+  return {height:p.height-1.28*p.depth, radius:p.spread*.71, light:colors[3], dark:colors[2]};
+}
 
 /** A canopy lobe has a shaded keel, ragged lower rim, and a broken sloping
  * sunlit plane above. Off-axis peaks and tear-outs break up the perimeter. */
@@ -76,6 +108,30 @@ export function lobe(g:GeoAcc, centre:V3, radius:number, h:number, c:number[], s
         tri(g,left,outer,anchor,c[2],tone);
       }
     }
+  }
+}
+
+/** Moss forms hanging veils only on high branches. Each pair of ribbons
+ * twists along the drop and ends at a different height. */
+function hangingMoss(g:GeoAcc,start:V3,angle:number,drop:number,seed:number){
+  const [x,y,z]=start;
+  for(let i=0;i<2;i++){
+    const a=angle+1.24, len=Math.min(drop*(.61+.39*hash2(i,seed,85)),y-2.48);
+    if(len<1.2)continue;
+    const p=polar(a,.39*i,y,x,z);
+    const q=polar(a,.39*i+.41,y,x,z);
+    const mid=polar(angle+.39,.44,y-.59*len,p[0],p[2]);
+    const fold=polar(a+.78,.216,mid[1]-.19,mid[0],mid[2]);
+    const end=polar(angle+.57,.31,y-len,p[0],p[2]);
+    tri(g,p,q,mid,0x50773f);
+    tri(g,q,p,mid,0x315942);
+    tri(g,mid,q,fold,0x74913e);
+    tri(g,q,mid,fold,0x437544);
+    tri(g,mid,fold,end,0x95b24b);
+    tri(g,fold,mid,end,0x578d45);
+    const sprig=polar(a-1.61,.38,mid[1]-.6,mid[0],mid[2]);
+    tri(g,mid,sprig,fold,0x82ac45);
+    tri(g,sprig,mid,fold,0x547744);
   }
 }
 
@@ -124,11 +180,8 @@ function hardwood(g:GeoAcc, species:Hardwood, lod:Level, autumn:boolean, seed:nu
       limb(g,fork,elbow,thickness*0.71,thickness*0.43,bark,4);
       limb(g,elbow,centre,thickness*0.44,thickness*0.16,bark,4);
       if(i%2) limb(g,elbow,polar(a-0.51,extent,centre[1]),thickness*0.29,0.036,bark,3);
-      if(rainforest) {
-        const v=polar(a,extent*1.24,centre[1]-3.6);
-        limb(g,centre,v,0.04,0.03,0x4c6333,3);
-        limb(g,v,polar(a,extent*1.42,centre[1]-4.4),0.03,0.01,0x546231,3);
-      }
+      if(rainforest||old&&i%2===0) hangingMoss(g,centre,a,rainforest?5.3:3.7,seed+i);
+      if(thin && i>1) hangingMoss(g,polar(a,.56,h-1.14*w),a,3.1,seed+i);
     }
     lobe(g,centre,r*(0.49+hash2(seed,i,36)*0.14),w*(0.62+hash2(seed,i,12)*0.25),colors,seed+i,lod,0.86+0.19*i/count);
   }
@@ -195,6 +248,8 @@ function palm(g:GeoAcc, lod:Level, seed:number) {
 export function treeModel(species:Species, lod:Level, autumn=false, seed=0) {
   const g=new GeoAcc();
   switch(species) {
+    case 'elderFig': elderFig(g,lod,seed,autumn); break;
+    case 'wisteria': wisteria(g,lod,seed,autumn); break;
     case 'pine': case 'snowpine': case 'fir': case 'cedar': evergreen(g,species,lod,seed); break;
     case 'dead': snag(g,lod,seed); break;
     case 'palm': palm(g,lod,seed); break;

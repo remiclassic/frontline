@@ -5,6 +5,7 @@ import { limb, polar } from './Botany';
 import { autumnWoods, lobe } from './Forest';
 import { GeoAcc } from './Geo';
 import { MAP, MAP_HALF, WATER_Y, fieldAt, forestMask, roadDist, trenchDist } from './Layout';
+import type { MapDef } from './MapDef';
 import type { NavGrid } from './NavGrid';
 import type { Terrain } from './Terrain';
 
@@ -18,7 +19,7 @@ export function onPath(paths:PathBed[],x:number,z:number) {
  * sheltered shoulders, leaving ruts, cultivated land and interiors clear. */
 export function meadow(terrain:Terrain, nav:NavGrid, paths:PathBed[]):CellSampler {
   const {seed}=MAP.terrain, {tint,grass,forest}=MAP.vegetation;
-  const autumn=autumnWoods(MAP.id), density=Math.min(1.1,grass/5300);
+  const autumn=MAP.season?MAP.season==='Autumn':autumnWoods(MAP.id), density=Math.min(1.1,grass/5300);
   return (x0,z0,size,records)=>{
     if (!grass) return;
     for(let u=x0;u<x0+size;u+=2) for(let v=z0;v<z0+size;v+=2) {
@@ -48,13 +49,53 @@ export function meadow(terrain:Terrain, nav:NavGrid, paths:PathBed[]):CellSample
   };
 }
 
+// Linear multipliers on ivory petals. Cohesive swathes of one colour,
+// broken up by a smaller population of complementary blooms.
+function flowersOf(map:MapDef) {
+  if(map.weather.precip==='dust') return [[2.1,.55,.16],[2.3,1.4,.22],[1.72,.39,.5]];
+  if(map.id==='dreadmarsh'||map.id==='hollowlands') return [[.36,1.27,2.8],[1.48,.33,2.65],[1.82,.8,2.12]];
+  if(map.vegetation.treeA==='jungle'||map.vegetation.treeB==='jungle') return [[2.2,.32,.21],[2.14,.92,.23],[2.27,.49,1.08]];
+  if(map.terrain.coast) return [[.49,.67,2.44],[1.91,1.85,1.99],[2.25,.48,.74]];
+  if(map.season==='Autumn'||!map.season&&autumnWoods(map.id)) return [[2.29,1.1,.23],[2.35,.33,.3],[1.88,1.65,.94]];
+  return [[2.18,.32,.87],[2.15,1.44,.28],[1.95,1.81,2.1],[.8,.53,2.49]];
+}
+
+/** Flowering strips curl across open hills. The coarse grid and sparse
+ * clusters are streamed through the existing flower instances. */
+export function flowerMeadow(terrain:Terrain, nav:NavGrid, paths:PathBed[]):CellSampler {
+  const {seed}=MAP.terrain, {grass,forest}=MAP.vegetation;
+  const palette=flowersOf(MAP);
+  const density=MAP.weather.precip==='snow'||MAP.season==='Winter'?0:Math.min(1,grass/4600);
+  return (x0,z0,size,records)=>{
+    if(!density)return;
+    for(let u=x0;u<x0+size;u+=4)for(let v=z0;v<z0+size;v+=4){
+      const x=u+hash2(u,v,seed+11)*4, z=v+hash2(u,v,seed+12)*4;
+      if(Math.max(Math.abs(x),Math.abs(z))>MAP_HALF || hash2(u,v,seed+21)>density)continue;
+      const ribbon=vnoise(x*.051+z*.034,z*.122-x*.067,seed+703);
+      if(ribbon<.49||forestMask(x,z)>forest+.018||roadDist(x,z)<5.5||trenchDist(x,z)<4.8)continue;
+      const tone=Math.floor(vnoise(x*.026,z*.029,seed+434)*palette.length*.999);
+      const n=1+Math.floor((ribbon-.49)*12.5);
+      for(let i=0;i<n;i++){
+        const a=hash2(u,v,i+54)*TAU, r=hash2(u,v,i+73)*2.1;
+        const px=x+r*Math.cos(a), pz=z+r*Math.sin(a)*.79, y=terrain.heightAt(px,pz);
+        if(y<WATER_Y+.57||y>42||fieldAt(px,pz)>=0||nav.isBlocked(px,pz)||onPath(paths,px,pz)||
+          Math.abs(terrain.heightAt(px+.5,pz)-terrain.heightAt(px-.5,pz))>.39||
+          Math.abs(terrain.heightAt(px,pz+.5)-terrain.heightAt(px,pz-.5))>.39)continue;
+        const c=palette[(tone+(hash2(u,v,i+86)<.18?1:0))%palette.length];
+        records.push(px,y-.023,pz,.91+hash2(u,v,i+17)*.44,.91+ribbon*.28,a,c[0],c[1],c[2]);
+      }
+    }
+  };
+}
+
 function grass(g:GeoAcc,thin:boolean) {
   // A mix of short fans and long blades. Paint upward from deep olive to
   // luminous straw tips, independent of the side receiving sunlight.
-  const n=thin?6:15;
+  // Wider blades leave room in the triangle budget for flower heads.
+  const n=thin?5:13;
   for(let i=0;i<n;i++) {
     const a=i*2.4, x=0.23*Math.sin(a*1.61), z=0.18*Math.cos(a*1.6);
-    const h=0.14+0.23*hash2(i,17), w=(thin?0.084:0.043)+0.02*hash2(i,22);
+    const h=0.14+0.23*hash2(i,17), w=(thin?0.097:0.051)+0.02*hash2(i,22);
     const p=polar(a+1.57,w,-0.04,x,z), q=polar(a-1.57,w,-0.04,x,z);
     const tip=polar(a,0.1+hash2(i,11)*0.16,h,x,z);
     const c=i%3===0?0xa8a644:i%3===1?0x798737:0x899337;
@@ -65,33 +106,47 @@ function grass(g:GeoAcc,thin:boolean) {
 }
 
 function bracken(g:GeoAcc,thin:boolean){
-  for(let j=0;j<(thin?4:8);j++){
-    const a=j*2.4, height=0.38+hash2(j,10)*0.21;
-    const spine=(t:number)=>polar(a,0.61*t,height*(2.9*t-2.2*t*t)-0.06);
+  const giant=MAP?.vegetation.treeA==='jungle'||MAP?.vegetation.treeB==='jungle';
+  const swamp=MAP?.id==='dreadmarsh'||MAP?.id==='hollowlands';
+  const reach=giant?1.48:swamp?1.07:.81;
+  const palette=giant?[0x2a7552,0x78b83d]:swamp?[0x286161,0x61ae6d]:[0x487033,0x8da83c];
+  for(let j=0;j<(thin?5:7);j++){
+    const a=j*2.4, len=reach*(.67+hash2(j,15)*.43);
+    const height=reach*(.56+hash2(j,10)*.26);
+    const spine=(t:number)=>polar(a+.25*t,len*t,height*(3.15*t-(j%2?2.4:2.86)*t*t)-.04);
     for(const side of [-1,1]) {
       const n=thin?1:5;
       for(let i=0;i<n;i++) {
         const t=i/n;
-        const mid=spine(t+0.51/n);
-        const tip=polar(a+side,thin?0.137:(1.5-t)*0.088,mid[1]-0.024,mid[0],mid[2]);
+        const mid=spine(t+.45/n);
+        const tip=polar(a+side*1.08,len*(thin?.29:.31-.19*t),mid[1]-len*.09,mid[0],mid[2]);
         const base=spine(t), next=spine(t+1/n);
-        const c=side>0?0x719035:0x4c742f;
-        tri(g,base,next,tip,c,0.76+t*0.56);
-        tri(g,next,base,tip,c,0.73+t*0.55);
+        const c=palette[side>0?1:0];
+        tri(g,base,next,tip,c,.67+t*.77);
+        tri(g,next,base,tip,c,.69+t*.65);
       }
     }
   }
 }
 
 function mushrooms(g:GeoAcc) {
-  lobe(g,[0,-0.042,0],0.38,0.14,[0x434532,0x495e35,0x62843a,0x798d38],6,1);
+  const marsh=MAP?.id==='dreadmarsh'||MAP?.id==='hollowlands';
+  const jungle=MAP?.vegetation.treeA==='jungle'||MAP?.vegetation.treeB==='jungle';
+  const height=marsh?.79:jungle?.67:.4;
+  lobe(g,[0,-.047,0],height*.84,.15,[0x374030,0x415736,0x62843a,0x798d38],6,2);
+  // Lantern caps shade toward the crown, with a luminous ring of gills.
+  // The same blue-channel mask as the fig seeds makes them glow at dusk.
   for(let i=0;i<3;i++) {
-    const h=[0.24,0.14,0.19][i], x=[0.03,0.24,-0.16][i], z=[0,0.09,0.11][i];
-    limb(g,[x,-0.05,z],[x,h,z],0.049,0.022,0xe5ceb0,5);
-    for(let j=0;j<6;j++) {
-      const p=polar(j*TAU/6,0.58*h,h,x,z), q=polar((j+1)*TAU/6,0.58*h,h,x,z);
-      tri(g,[x,h*1.41,z],q,p,j%2?0xb3381b:0xcc5224);
-      tri(g,[x,h*0.84,z],p,q,0xe5c398);
+    const h=height*[1,.57,.71][i], x=height*[.03,.58,-.52][i], z=height*[-.23,.31,.27][i];
+    const cap=marsh?0x8678fa:jungle?0x28c1d6:0x37a7cc;
+    limb(g,[x*.62,-.056,z*.68],[x,h,z],h*.124,h*.043,0xdec9b1,4);
+    const edge=(j:number)=>polar(j*TAU/6,.54*h,h*(.956+.065*Math.sin(j*TAU/6)),x,z);
+    for(let j=0;j<6;j++){
+      const p=edge(j), q=edge(j+1);
+      tri(g,[x,h*1.28,z],q,p,cap,j%2?1.34:1.08);
+      // Lift the exposed rim into the glow range as well.
+      g.col[g.col.length-4]=g.col[g.col.length-1]=2.08;
+      tri(g,[x,h*.77,z],p,q,marsh?0xbd94ff:0x86efff,2.42);
     }
   }
 }
@@ -129,18 +184,26 @@ function sapling(g:GeoAcc,thin:boolean,autumn:boolean) {
 }
 
 function flowers(g:GeoAcc, thin:boolean) {
-  for (let i=0;i<(thin?2:4);i++) {
-    const h=0.22+hash2(i,31)*0.21;
-    const [x,,z]=polar(i*2.4,0.17,0);
-    const tip:V3=[x,h,z];
-    if(!thin) limb(g,[x*0.69,-0.053,z*0.69],tip,0.013,0.008,0x527833,3);
-    const n=thin?3:6;
-    for(let j=0;j<n;j++) {
-      const a=j*TAU/n;
-      const p=polar(a+0.54,0.081,h+0.04,x,z), q=polar(a-0.54,0.075,h+0.033,x,z);
-      tri(g,tip,p,q,0xb2a792);
-      tri(g,tip,q,p,0x948b7d);
-      if(!thin) tri(g,[x,h+0.073,z],polar(a+0.56,0.033,h+0.017,x,z),polar(a-0.56,0.033,h+0.017,x,z),0xb07d2a);
+  // Keep the two tallest flowers in the distance, with a slightly broader rim.
+  for(let i=0;i<(thin?2:4);i++){
+    const turn=i*2.4, h=[.5,.425,.331,.281][i], r=thin?.146:.108;
+    const tip=polar(turn,.18+i*.046,h), [x,,z]=tip;
+    if(!thin){
+      const p=polar(turn-.21,.15,-.03), q=polar(turn+.21,.15,-.03);
+      tri(g,p,q,tip,0x447f39);
+      tri(g,q,p,tip,0x416733);
+    }
+    const n=thin?3:5;
+    for(let j=0;j<n;j++){
+      const a=j*TAU/n+turn;
+      const p=polar(a+.51*TAU/n,r,h+.031+.047*Math.sin(a),x,z);
+      const q=polar(a-.51*TAU/n,r*.92,h+.035+.047*Math.sin(a-.5),x,z);
+      tri(g,tip,p,q,j%2?0xe7cebd:0xffe6d4);
+      tri(g,tip,q,p,0xcfad9b);
+      if(!thin && i<2) {
+        const u=polar(a+.67,.041,h+.024,x,z), v=polar(a-.67,.041,h+.024,x,z);
+        tri(g,[x,h+.075,z],u,v,0xffb636);
+      }
     }
   }
 }

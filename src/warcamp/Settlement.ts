@@ -630,7 +630,7 @@ function gardens(w:Workshop) {
     if(s<0) tree(-20.57,-17.684,'pine',1.057);
     else tree(24.5,-25,'pine',1.057);
     tree(s*12.47,28.485,'pine',1.411);
-    tree(s*23.9,26.337,'broad',1.303);
+    tree(s*23.9,26.337,'wisteria',1.303);
   }
   for(const x of [-55,-64,-73,-83,36,44,52,64,74,83]) {
     for (const t of sides) {

@@ -1,22 +1,21 @@
 import * as T from 'three/webgpu';
 import { GeoAcc, UNIT, sharedMat } from '../world/Geo';
+import { treeModel } from '../world/Forest';
+import { foliageMat } from './Look';
 import type { Match } from '../sim/Match';
 import type { Valley } from '../sim/Valley';
 import { clamp, smoothstep, TAU } from '../core/math';
 import { ValleyHerdView } from './ValleyHerdView';
 
 const {ico,ico1,cyl,cone}=UNIT;
-function pine(){
-  const g=new GeoAcc().prim(cyl,0,5,0,.7,11,.7,0x623f2b);
-  for(let i=0;i<5;i++){
-    const w=6.3-i*.83;
-    g.prim(cone,0,6.55+i*1.45,0,w,5.5,w,[0x244334,0x285036,0x32603d,0x457448,0x588751][i],0,i*.77);
-    for(let j=0;j<5;j++){
-      const a=j*1.257+i*2;
-      g.prim(ico,Math.sin(a)*w*.31,5+i*1.45,Math.cos(a)*w*.31,w*.42,1.7,w*.5,i<2?0x315738:0x4e7840,.36,a);
-    }
-  }
-  return g;
+// Keep the original 15 m falling length and the pivot at the foot of the
+// trunk. The simulation still supplies the height of each individual.
+function valleyPines(species:'fir'|'pine',seed:number) {
+  return ([0,1,2] as const).map(level=>{
+    const g=treeModel(species,level,false,seed);
+    const spread=species==='fir'?1.48:1.32;
+    return g.scale(spread,15/g.boundingBox!.max.y,spread);
+  });
 }
 function granite(){
   const g=new GeoAcc().prim(ico1,0,1.45,0,6.6,7.6,6.5,0x4c5364,.15,.68,.34)
@@ -72,10 +71,8 @@ export class ValleyView {
   readonly root=new T.Group();
   private valley:Valley;
   private slots=new Map<Pine,[T.InstancedMesh,number]>();
-  private nearPine=pine().build();
-  private farPine=new GeoAcc().prim(cyl,0,4,0,.7,9,.7,0x623f2b)
-    .prim(cone,0,9.45,0,6.3,11.3,6.3,0x315738).build();
-  private groves:T.InstancedMesh[]=[];
+  private pines=[valleyPines('fir',17),valleyPines('pine',32)];
+  private groves:{batch:T.InstancedMesh; levels:T.BufferGeometry[]}[]=[];
   private herd:ValleyHerdView;
   private embers:T.InstancedMesh;
   private rubble:T.InstancedMesh;
@@ -100,10 +97,11 @@ export class ValleyView {
       if(!chunks.has(k))chunks.set(k,[]);
       chunks.get(k)!.push(tree);
     }
-    const geo=this.nearPine;
-    for(const group of chunks.values()){
-      const batch=this.batch(geo,group.length);
-      this.groves.push(batch);
+    for(const [key,group] of chunks){
+      const levels=this.pines[(key+Math.floor(key/20))&1];
+      const batch=this.batch(levels[0],group.length);
+      batch.material=foliageMat;
+      this.groves.push({batch,levels});
       group.forEach((tree,i)=>{
         this.slots.set(tree,[batch,i]);
         this.placeTree(tree);
@@ -209,10 +207,10 @@ export class ValleyView {
   }
   update(){
     const {m,valley:v}=this,b=m.hunt!,time=m.time;
-    for(const batch of this.groves){
+    for(const {batch,levels} of this.groves){
       if(!batch.boundingSphere)batch.computeBoundingSphere();
       const range=batch.boundingSphere!.center.distanceTo(m.player.pos);
-      batch.geometry=range<140?this.nearPine:this.farPine;
+      batch.geometry=levels[range<88?0:range<140?1:2];
       batch.visible=range<330;
     }
     this.shield.visible=b.deflecting;
@@ -225,7 +223,7 @@ export class ValleyView {
   }
   dispose(){
     this.root.removeFromParent();
-    const geos=new Set<T.BufferGeometry>([this.nearPine,this.farPine]);
+    const geos=new Set<T.BufferGeometry>(this.pines.flat());
     for(const mesh of this.root.children){
       if(mesh instanceof T.InstancedMesh)mesh.dispose();
       if(mesh instanceof T.Mesh)geos.add(mesh.geometry);

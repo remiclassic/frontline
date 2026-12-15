@@ -20,7 +20,6 @@ function makeRenderer(quality: Quality) {
   Object.assign(gr, {
     renderer: { toneMappingExposure: 1 },
     sky: new THREE.Mesh(), clouds: new THREE.Mesh(),
-    rain: new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial(), 1),
   });
   gr.applyQuality();
   return gr;
