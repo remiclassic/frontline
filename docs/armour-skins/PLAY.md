@@ -2,7 +2,7 @@
 
 From **Warcamp → Customize → Armour collection**, use the arrows above the model to choose a character. Drag the model or select **Spin** to see the back. Anyone can try on all 40 sets and 12 individual pieces from the start.
 
-[Open the wardrobe](https://remiclassic.github.io/frontline/play.html?armour) · [Dye studio](https://remiclassic.github.io/frontline/play.html?dyes) · [Browse all recipes and unlocks](README.md#all-40-sets) · [See the cloaks](cloaks.jpg)
+[Open the wardrobe](https://remiclassic.github.io/frontline/play.html?armour) · [Dye studio](https://remiclassic.github.io/frontline/play.html?dyes) · [Weapon skins](SKINS.md) · [Browse all recipes and unlocks](README.md#all-40-sets) · [See the cloaks](cloaks.jpg)
 
 ![Hawthorn trying on Sorrel’s Page in the Armour collection, with the Tailor’s recipe and ingredient counts](wardrobe.jpg)
 
