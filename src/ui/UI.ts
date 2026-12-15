@@ -580,6 +580,10 @@ export class UI {
         if(g.state==='results')g.quit();
         g.camp?.visitStitches(el.dataset.v);
         break;
+      case 'skin-open':
+        if(g.state==='results')g.quit();
+        g.camp?.visitSkins(el.dataset.v);
+        break;
       case 'locker':
         if(g.state==='results'&&g.frost)g.locker.open('records',undefined,false,{selected:'frostfall'});
         else g.locker.open(g.state==='results'?'records':'inventory');
@@ -1487,18 +1491,27 @@ export class UI {
 
   armourReport(){
     const {career}=this.game;
-    const summary=syncStitches(),{w,h,progress,granted,newDyes}=summary;
+    const summary=syncStitches(),{w,h,progress,granted,newDyes,newPatterns}=summary;
     const s=stitchById(granted[0]??w.pin??'');
-    if(!s&&!newDyes.length)return;
+    if(!s&&!newDyes.length&&!newPatterns.length)return;
     const host=$('results').querySelector('.replayActions,.hnStats,.wfPlan>div,.huntBook section>div:last-child,.ffSummary');
     if(!host)return;
+    if(newPatterns.length){
+      const skin=document.createElement('button');
+      skin.className='ghost loot-result';
+      skin.dataset.act='skin-open';skin.dataset.v=newPatterns[0];
+      skin.textContent=stitchNotice({granted:[],newDyes:[],newPatterns})+' · Preview';
+      if(host.matches('.hnStats'))host.after(skin);
+      else host.append(skin);
+      if(!s&&!newDyes.length)return;
+    }
     const button=document.createElement('button'),p=s&&progress[s.id];
     const hint=!s?'':s.route==='Craft'?stitchRequirements(h,s.id)||'Ready to craft':
       s.route==='Laurels'?Math.min(career.laurels,s.cost.Laurels)+' / '+s.cost.Laurels+' Laurels':
       p?p.have+' / '+p.need:'';
     button.className='ghost loot-result';
     button.dataset.act='stitch-open';button.dataset.v=granted[0]??(newDyes.length?'dyes.'+newDyes[0]:s!.id);
-    button.textContent=granted.length||newDyes.length?stitchNotice(summary)+' · Try on':
+    button.textContent=granted.length||newDyes.length?stitchNotice({...summary,newPatterns:[]})+' · Try on':
       'Pinned · '+s!.name+' · '+hint;
     if(host.matches('.hnStats'))host.after(button);
     else host.append(button);

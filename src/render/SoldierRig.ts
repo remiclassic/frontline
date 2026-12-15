@@ -15,6 +15,7 @@ import { seatLayout } from './SeatLayout';
 import { TEAMS, type ClassId, type TeamDef } from '../config';
 import { GeoAcc, sharedMat } from '../world/Geo';
 import { cosmetic, type Look } from '../core/Career';
+import type { PaintedLook } from '../core/ArtisanLook';
 import { PRONE_REACH, type Soldier } from '../sim/Soldier';
 import type { Figure } from './creatures/Figure';
 
@@ -437,7 +438,7 @@ export class SoldierRig {
   }
 
   constructor(s: Soldier, look: Look | null, kit?: RigKit, protected readonly figure?: Figure) {
-    this.interaction=new InteractionPose(look?cosmetic('camo',look.camo).colors:undefined);
+    this.interaction=new InteractionPose(look?cosmetic('camo',look.camo).colors:undefined,(look as PaintedLook|null)?.paints);
     const skin = s.id % SKIN.length, M = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, sharedMat); m.castShadow = true; return m; };
     this.spine.add(M(kit?.torso ?? torsoGeo(s.team, s.cls, skin, look)));
     this.head = M(kit?.head ?? headGeo(s.team, s.cls, skin, look));

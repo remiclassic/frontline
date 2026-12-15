@@ -5,6 +5,9 @@ import type { Vehicle } from '../sim/Vehicle';
 import type { RigInput } from './SoldierRig';
 import { seatLayout } from './SeatLayout';
 import { arsenalItem, type ArsenalItem } from '../core/Arsenal';
+import type { PaintedLook } from '../core/ArtisanLook';
+import type { Paint } from '../core/Lacquer';
+import { paintedProp } from './LacquerSurface';
 import { clamp, damp, smoothstep } from '../core/math';
 import { GeoAcc, sharedMat } from '../world/Geo';
 import { LOD } from './creatures/Sculpt';
@@ -29,6 +32,7 @@ interface Prop {
 }
 const standardModels=new Map<string,Prop>();
 const finishedModels=new WeakMap<number[],Map<string,Prop>>();
+const paintedModels=new WeakMap<Paint,Map<string,Prop>>();
 function heldArt(id:string){return isFieldWeapon(id)?fieldArms[id]:arsenalItem(id);}
 const woodHome=new Vector3(0,-.005,-.13), woodEdge=new Vector3(-.019,-.06,0);
 // Hawthorn's original wooden prop has its own geometry, shared by the
@@ -118,7 +122,7 @@ export class InteractionPose {
   private brace=0;
   private readonly arms:Map<string,Prop>;
   readonly insert=new Mesh(woodlandInsert(),sharedMat);
-  constructor(private finish?:number[]){
+  constructor(private finish?:number[],private paints?:PaintedLook['paints']){
     // The same wardrobe palette is used by the walker, fittings and squad.
     this.arms=finish?(finishedModels.get(finish)??new Map()):standardModels;
     if(finish)finishedModels.set(finish,this.arms);
@@ -128,7 +132,14 @@ export class InteractionPose {
   /** Most frames use one rigid, batched prop. Reuse the same two
    * component meshes on the frames when the parts move independently. */
   private arm(item:ArsenalItem | typeof fieldArms[keyof typeof fieldArms]){
-    let prop=this.arms.get(item.id);
+    const paint=this.paints?.[item.id];
+    let cache=this.arms,key=item.id;
+    if(paint){
+      cache=paintedModels.get(paint)??new Map();
+      paintedModels.set(paint,cache);
+      key=[item.id,...this.finish??[]].join('.');
+    }
+    let prop=cache.get(key);
     if(!prop){
       const level=LOD.level;
       let model;
@@ -138,9 +149,10 @@ export class InteractionPose {
         model=item.family==='field'?buildModel(item.id):buildModel(item.base,undefined,this.finish,item);
       }finally{LOD.level=level;}
       const {mesh,mag,magPos,magEdge}=model;
-      const whole=mag?mergeGeometries([mesh.geometry,mag.geometry.clone().translate(...magPos.toArray())]):mesh.geometry;
-      prop={whole,shell:mesh.geometry,insert:mag?.geometry,home:magPos,edge:magEdge};
-      this.arms.set(item.id,prop);
+      const shell=paintedProp(mesh.geometry,paint),insert=mag?paintedProp(mag.geometry,paint):undefined;
+      const whole=insert?mergeGeometries([shell,insert.clone().translate(...magPos.toArray())]):shell;
+      prop={whole,shell,insert,home:magPos,edge:magEdge};
+      cache.set(key,prop);
     }
     return prop;
   }
@@ -148,12 +160,13 @@ export class InteractionPose {
     this.regular=fallback;
     this.equipped=undefined;
     const item=heldArt(id);
-    return item&&id!=='rifle'?(this.equipped=this.arm(item).whole):fallback;
+    return item&&id!=='rifle'?(this.equipped=this.arm(item).whole):
+      (this.equipped=paintedProp(fallback,this.paints?.[id]));
   }
   /** Look up the complete prop without changing the hand or its reload state. */
   carriedModel(id:string,woodland:BufferGeometry){
     const item=heldArt(id);
-    return item && (id==='rifle'?woodland:this.arm(item).whole);
+    return item && (id==='rifle'?paintedProp(woodland,this.paints?.[id]):this.arm(item).whole);
   }
   inspect(t:number) { this.layers.inspect(t); }
   door(t:number, x:number, y:number, z:number, leaf?:Door) {
@@ -186,6 +199,8 @@ export class InteractionPose {
     const entry=selected&&!s.treatT&&!empty?heldArt(selected):undefined;
     if(empty)gear.visible=false;
     const arm=entry&&entry.id!=='rifle'?entry:undefined;
+    if(entry?.id==='rifle'&&this.paints?.rifle)
+      this.equipped=gear.geometry=paintedProp(gear.geometry,this.paints.rifle);
     if(arm){
       this.equipped=gear.geometry=this.arm(arm).whole;
       if(arm.family==='melee'){
@@ -429,8 +444,8 @@ export class InteractionPose {
         const swing=smoothstep(start,start+.154,u)*(1-smoothstep(end-.17,end,u));
         const edge=prop?.edge??woodEdge,home=prop?.home??woodHome;
         const part=this.insert;
-        this.equipped=gear.geometry=prop?.shell??leaderCarbine(true);
-        part.geometry=prop?.insert??woodlandInsert();part.visible=true;
+        this.equipped=gear.geometry=prop?.shell??paintedProp(leaderCarbine(true),this.paints?.rifle);
+        part.geometry=prop?.insert??paintedProp(woodlandInsert(),this.paints?.rifle);part.visible=true;
         target.addVectors(home,edge).applyQuaternion(gear.quaternion).add(gear.position);
         left.lerp(target,hold*(1-swing));
         // Keep the prop on the *reachable* edge, even on the shortest rig.

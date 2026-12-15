@@ -326,6 +326,7 @@ export class Game {
     const field=qs.get('field') || (skyfall?'ravenspike':null);
     if(import.meta.env.DEV&&qs.has('lootLab'))void import('./dev/LootLab').then(mod=>mod.installLootLab());
     if(qs.has('locker')) this.locker.open();
+    else if(this.camp&&qs.has('skins'))this.camp.visitSkins(qs.get('skins')??'',qs.get('item')??'');
     else if(this.camp&&qs.has('dyes'))this.camp.visitStitches('dyes.'+(qs.get('dyes')||''));
     else if(this.camp&&qs.has('armour'))this.camp.visitStitches(qs.get('armour')||undefined);
     else if(qs.has('frostfall')) this.ui.openModal('frostfall');

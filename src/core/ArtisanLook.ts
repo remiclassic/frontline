@@ -1,4 +1,5 @@
 import type { Cosmetic, Look } from './Career';
+import type { Paint } from './Lacquer';
 import { regaliaCosmetic } from './Regalia';
 import { benchPatterns } from './Recipes';
 import { stitchStyle } from './Stitches';
@@ -26,6 +27,8 @@ export const coachPaint = {
 } as const;
 export type CoachFinish=keyof typeof coachPaint;
 export type ArtisanOutfit=Look & {leggings?:string};
+/** Runtime surface colours stay separate from the string-only clothing slots. */
+export type PaintedLook=ArtisanOutfit & {paints?:Record<string,Paint>};
 
 const pieces:Record<string,[slot:string,label:string,colors:number[]]>={
   hood:['head','Woodcutter’s Hood',[0x345c42,0x203529,0xeab766]],

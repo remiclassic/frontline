@@ -1,7 +1,8 @@
 import type { Cosmetic, Look } from './Career';
 import { CLASS_IDS, type ClassId } from '../config';
 import { emptyFit, stitchLook, stitchStyle, tryStitch, validStitches, type StitchWardrobe } from './Stitches';
-import { artisanLook } from './ArtisanLook';
+import { artisanLook, type PaintedLook } from './ArtisanLook';
+import { paintsOf, validLacquer, type Lacquer } from './Lacquer';
 import { dress, type Outfit } from './Regalia';
 import { isWakeScarf } from './Quay';
 import { validWorks, type Works } from './Economy';
@@ -51,6 +52,7 @@ type Survey = {
   attempts:number; wins:number; best:number; broken:number; crafted:boolean;
 };
 export type Hunter = {
+  lacquer?:Lacquer;
   /** Wardrobe ownership and ingredient payments share this checked write. */
   stitches?:StitchWardrobe;
   /** Lifetime furniture outputs. A recipe debit and its product share a checked write. */
@@ -73,7 +75,7 @@ export function newHunter():Hunter {
 const count = (n:number)=>Number.isSafeInteger(n)&&n>=0;
 export function validHunter(h:Hunter) {
   return h?.version===1 && count(h.xp) && (h.tonic===undefined||typeof h.tonic==='boolean') &&
-    (h.stitches===undefined||validStitches(h.stitches,CLASS_IDS)) &&
+    (h.stitches===undefined||validStitches(h.stitches,CLASS_IDS)) && validLacquer(h) &&
     materials.every(name=>count(h.inventory?.[name])) && !Array.isArray(h.inventory) &&
     Object.entries(h.inventory).every(([k,n])=>Object.hasOwn(supplies,k)&&count(n)) &&
     (h.works===undefined||validWorks(h.works)&&!(h.works.armor&&h.equipped)) &&
@@ -179,7 +181,7 @@ export function useTonic(store?:Store) {
 /** Existing guild outfits remain beneath royal finery. An individual fitting
  * covers just the chosen slots, without changing career unlocks or another
  * character. Previewing a recipe never grants or equips the item. */
-export function hunterLook(look:Look,h=loadHunter(),outfit?:Outfit,cls?:ClassId,previewId?:string):Look {
+export function hunterLook(look:Look,h=loadHunter(),outfit?:Outfit,cls?:ClassId,previewId?:string):PaintedLook {
   const id='hunt-'+h.equipped,w=h.works;
   const preview=previewId?recipes.find(r=>r.id===previewId&&(r.kind==='gear'||r.kind==='armor')):undefined;
   const personal=cls?w?.outfits?.[cls]:undefined, worn=personal??w;
@@ -197,8 +199,9 @@ export function hunterLook(look:Look,h=loadHunter(),outfit?:Outfit,cls?:ClassId,
   const design=stitchStyle(previewId);
   const fit=cls?h.stitches?.fits[cls]:undefined;
   const tints=cls?h.stitches?.tints?.[cls]:undefined;
-  if(design)return stitchLook(resolved,tryStitch(design,fit??emptyFit()),h.stitches?.owned??[],tints);
-  return fit&&!preview?stitchLook(resolved,fit,h.stitches!.owned,tints):resolved;
+  const fitted=design?stitchLook(resolved,tryStitch(design,fit??emptyFit()),h.stitches?.owned??[],tints)
+    :fit&&!preview?stitchLook(resolved,fit,h.stitches!.owned,tints):resolved;
+  return h.lacquer&&Object.keys(h.lacquer.equipped).length?{...fitted,paints:paintsOf(h)}:fitted;
 }
 export function hunterCosmetic(slot:keyof Look,id:string):Cosmetic|undefined {
   if(typeof id!=='string'||!id.startsWith('hunt-'))return;

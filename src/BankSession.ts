@@ -307,7 +307,8 @@ export class BankSession {
       case 'wear':{
         const g=this.g,id=this.cape.toLowerCase();
         if(!g.career.setLook('cape',id)){this.rewards('Unable to change your outfit. Try the Tailor in camp.');return}
-        const look=hunterLook(g.career.data.look,undefined,g.career.data.regalia?.equipped,g.choice.cls);
+        // A captain snapshot contains clothing IDs only.
+        const {paints:_,...look}=hunterLook(g.career.data.look,undefined,g.career.data.regalia?.equipped,g.choice.cls);
         if(!g.hollow.skin){
           this.outfit=look;
           this.play.dispose();this.play=new BankPlay(g.choice.cls,look,this.reduced);

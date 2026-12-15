@@ -23,6 +23,10 @@ import { Turntable, type Exhibit } from './Turntable';
 import type { Profile } from '../loot/Types';
 import { Shop } from './Shop';
 import { StitchRoom } from './StitchRoom';
+import { LacquerStudio } from './LacquerStudio';
+import { equippedPattern, patternById, paintsOf } from '../core/Lacquer';
+import type { PaintedLook } from '../core/ArtisanLook';
+import './patternShelf.css';
 import { REGALIA } from '../core/Regalia';
 import './fitting.css';
 
@@ -62,6 +66,15 @@ export class Fitting {
   private abilities=new AbilityPicker();
   private shop=new Shop();
   private finishPreview='';
+  private studio=new LacquerStudio();
+  private skinItem='';
+  private skinLink?:{pattern:string;item:string};
+  get browsingSkins(){return this.page==='armory'&&this.sheet==='skins';}
+  get skinSelection(){
+    return this.browsingSkins?{item:this.skinItem,pattern:this.studio.selectedId}:undefined;
+  }
+  requestSkins(pattern='',item=''){this.skinLink={pattern,item};}
+  refreshSkins(){if(this.browsingSkins)this.studio.refreshInventory();}
   private note='';
   private stage?:Turntable;
   private exhibit?:Exhibit;
@@ -215,18 +228,44 @@ export class Fitting {
     return `<div class="wc-fitrow">${categories}</div>${grid(...choices)}
       <div class="wc-fitinfo">${active===c.id?'Wearing '+c.name:unlocked?button('fit:apply','Equip '+c.name,'','custom',true):'<strong>Preview only</strong> · '+needText(c.need)}</div>`;
   }
-  private armory() {
+  private openSkins(item:string,pattern?:string){
+    const current=kitSlots(kitFor(this.cls,this.kit))[this.index];
+    const fallback=this.sheet==='rack'?this.rack.selected.id:this.sheet==='finish'?this.finishPreview:current;
+    this.skinItem=(arsenalItem(item)??arsenalItem(fallback)??arsenal[0]).id;
+    this.sheet='skins';
+    this.studio.enter(this.skinItem,patternById(pattern??'')?.id);
+  }
+  private itemPicker(){
+    const h=loadHunter(),kit=kitSlots(savedKit(this.cls));
+    const choices=Object.entries(families).map(([k,label])=>{
+      const group=arsenal.filter(a=>a.family===k).map(a=>{
+        const tags=[kit.includes(a.id)?'In kit':'',patternById(equippedPattern(h,a.id)??'')?.name].filter(Boolean);
+        return `<option value="${a.id}"${this.skinItem===a.id?' selected':''}>${a.name}${tags.length?' · '+tags.join(' · '):''}</option>`;
+      });
+      return `<optgroup label="${label}">${group.join('')}</optgroup>`;
+    });
+    return `<div class="lac-picker"><button data-camp="fit:surface-prev" aria-label="Previous item">‹</button>
+      <select aria-label="Item to customise" data-lac-item>${choices.join('')}</select>
+      <button data-camp="fit:surface-next" aria-label="Next item">›</button></div>`;
+  }
+  private armory(skins?:string) {
     const selected=kitFor(this.cls,this.kit), equipped=savedKit(this.cls);
     const tabs=`<div class="wc-fitrow wc-armory-tabs">
       ${option('rack','Arsenal<span class="ap-extra"> · '+arsenal.length+'</span>',this.sheet==='rack')}
       ${option('kits','<span class="ap-extra">'+hero(this.cls).name+' · </span>Kits',this.sheet==='kits')}
+      ${option('skins','Skins',this.sheet==='skins')}
       ${option('abilities','Abilities',this.sheet==='abilities')}
       ${option('finish','Finishes',this.sheet==='finish')}
     </div>`;
+    if(skins)return tabs+this.itemPicker()+skins;
     if(this.sheet==='rack')return tabs+this.rack.render(equipped,true);
     if(this.sheet==='abilities')return tabs+this.abilities.render(this.cls,true,this.game.settings?.data.binds,
       this.game.touch ? this.game.settings.data.touchAutoAbilities : undefined);
-    if(this.sheet==='finish')return tabs+this.paints(arsenalItem(this.finishPreview)?.family==='melee'?['camo']:finishes);
+    if(this.sheet==='finish'){
+      const skin=equippedPattern(loadHunter(),this.finishPreview);
+      const hint=skin?`<p class="wc-fitinfo">${patternById(skin)!.name} covers the base finish. Remove it in Skins to show the finish on this item.</p>`:'';
+      return tabs+hint+this.paints(arsenalItem(this.finishPreview)?.family==='melee'?['camo']:finishes);
+    }
     const choices=classKits(this.cls).map(k=>stockKit(this.cls,k.id,equipped));
     if(!choices.some(k=>k.id===equipped.id))choices.unshift(equipped);
     const rows=choices.map(k=>option('kit-'+k.id,k.title,k.id===this.kit,k.id===equipped.id?'Equipped':WEAPONS[k.slots[0]].name));
@@ -247,7 +286,7 @@ export class Fitting {
   }
 
   panel(page:Facility,garage?:Garage,previewClass=this.game.choice.cls) {
-    const look={...this.game.career.data.look}, equippedSkin=this.game.hollow?.skin;
+    const look:PaintedLook={...this.game.career.data.look}, equippedSkin=this.game.hollow?.skin;
     if (page!==this.page) {
       this.yaw=undefined;
       this.page=page;
@@ -263,6 +302,10 @@ export class Fitting {
       if(page==='celebrations')this.tint=this.game.career.celebrationFor(CLASS_CHARACTER[this.cls]);
       this.note='';
       this.spin=false;
+    }
+    if(page==='armory'&&this.skinLink){
+      this.openSkins(this.skinLink.item,this.skinLink.pattern);
+      this.skinLink=undefined;
     }
     let title=hero(this.cls).name, detail=hero(this.cls).role, body='', ability='', main='';
     const exhibit:Exhibit={cls:this.cls,look};
@@ -330,16 +373,32 @@ export class Fitting {
     if(page==='armory'&&this.sheet==='abilities'){
       Object.assign(look,hunterLook(look,undefined,this.game.career.data.regalia?.equipped,this.cls));
       body=this.armory();
+    }else if(this.browsingSkins){
+      const studio=this.studio.panel();
+      exhibit.item=this.skinItem;
+      if(studio.paint){
+        look.paints={[this.skinItem]:studio.paint};
+        // Tint the backdrop softly so light pigments still stand out.
+        const [main,trim]=studio.paint.colors;
+        exhibit.dyes=[0x343a56+((main>>1)&0x7f7f7f),0x182032+((trim>>2)&0x3f3f3f)];
+      }
+      title=studio.title;
+      detail=arsenalItem(this.skinItem)!.name;
+      body=this.armory(studio.body);
     }else if(page==='armory') {
       const kit=kitFor(this.cls,this.kit);
       exhibit.item=this.sheet==='rack'?this.rack.selected.id:this.sheet==='finish'?this.finishPreview:kitSlots(kit)[this.index];
       if (this.sheet==='finish') look[this.slot]=this.tint;
+      else {
+        const paint=paintsOf(loadHunter())[exhibit.item];
+        if(paint)look.paints={[exhibit.item]:paint};
+      }
       title=WEAPONS[exhibit.item].name;
       detail=this.sheet==='rack'?CLASSES[this.cls].name+' · '+families[this.rack.selected.family]:
         this.sheet==='finish'?cosmetic(this.slot,this.tint).name:kit.title;
       body=this.armory();
     }
-    if(page==='armory'&&this.sheet!=='rack'&&this.sheet!=='abilities'){
+    if(page==='armory'&&this.sheet!=='rack'&&this.sheet!=='abilities'&&!this.browsingSkins){
       const hunt=loadHunter(),equipped=armorFor(hunt,this.cls)?null:hunt.equipped;
       const detail=equipped?BEASTS[equipped].set+' equipped':'Craft from harvested materials';
       body=button('hunts:forge','Blacksmith',detail,'custom')+body;
@@ -354,7 +413,7 @@ export class Fitting {
       Object.assign(look,undeadLook(look,equippedSkin));
     const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid,!!exhibit.gesture,exhibit.collection,exhibit.dyes]);
     if(signature!==this.signature) {
-      if((page==='shop'||page==='stitches')&&this.stage)this.yaw=this.stage.yaw;
+      if((page==='shop'||page==='stitches'||this.browsingSkins&&this.exhibit?.item===exhibit.item)&&this.stage)this.yaw=this.stage.yaw;
       this.stage?.dispose();
       this.stage=undefined;
       this.signature=signature;
@@ -409,6 +468,17 @@ export class Fitting {
       if(id==='prev'||id==='next') {
         this.cls=CLASS_IDS[(CLASS_IDS.indexOf(this.cls)+(id==='prev'?-1:1)+CLASS_IDS.length)%CLASS_IDS.length];
       } else this.shop.act(arg.slice(5),g.career);
+    } else if(action==='skins'&&this.page==='armory'){
+      if(!this.browsingSkins)this.openSkins('');
+    } else if(action==='surface'&&this.browsingSkins){
+      const i=arsenal.findIndex(a=>a.id===this.skinItem);
+      const item=id==='prev'||id==='next'?arsenal[(i+arsenal.length+(id==='next'?1:-1))%arsenal.length]:arsenalItem(arg.slice(8));
+      if(item){
+        this.yaw=undefined;
+        this.openSkins(item.id,this.studio.selectedId);
+      }
+    } else if(action==='lac'&&this.browsingSkins){
+      this.studio.act(arg.slice(4));
     } else if(action==='abilities'&&this.page==='armory'){
       this.sheet='abilities';
       this.abilities.act(arg.slice('abilities-'.length),this.cls);
@@ -437,7 +507,7 @@ export class Fitting {
     else if(action==='finish') {
       if(this.sheet!=='finish'){
         const current=kitSlots(kitFor(this.cls,this.kit))[this.index];
-        this.finishPreview=this.sheet==='rack'?this.rack.selected.id:arsenalItem(current)?current:kitFor(this.cls,this.kit).slots[0];
+        this.finishPreview=this.browsingSkins?this.skinItem:this.sheet==='rack'?this.rack.selected.id:arsenalItem(current)?current:kitFor(this.cls,this.kit).slots[0];
         if(arsenalItem(this.finishPreview)?.family==='melee'&&this.slot==='charm'){
           this.slot='camo';
           this.tint=g.career.data.look.camo;

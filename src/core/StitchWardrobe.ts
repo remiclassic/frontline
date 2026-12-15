@@ -3,6 +3,7 @@ import {loadHunter,saveHunter,type Hunter} from './Hunts';
 import {Career} from './Career';
 import {stitchProgress} from './StitchRewards';
 import {dyeById,unlockDyes} from './StitchDyes';
+import {patternById,unlockPatterns} from './Lacquer';
 import {canWearDyes,dyeKey,originalDye,type DyeBook,type PieceDye} from './Stitches';
 import {emptyFit,stitchById,stitches,stitchesOf,stitchSetCount,supportsGroup,
   tryStitch,type StitchFit,type StitchWardrobe} from './Stitches';
@@ -148,17 +149,20 @@ export function syncStitches(store?:Store){
   // purchase, and a failed match save must not pay out a permanent reward.
   const career=new Career(store).data;
   const before=loadHunter(store),progress:StitchProgress=stitchProgress(before,career,store);
-  const after=unlockDyes(reconcileStitches(before,progress,career.stitchPurchases??[]),progress);
+  const clothed=unlockDyes(reconcileStitches(before,progress,career.stitchPurchases??[]),progress);
+  const after=unlockPatterns(clothed,progress);
   const saved=before===after||saveHunter(after,before,store);
   const h=saved?after:before,w=stitchesOf(h),old=stitchesOf(before);
   const granted=w.owned.filter(id=>!old.owned.includes(id));
   const newDyes=(w.dyes??[]).filter(id=>!old.dyes?.includes(id));
   progress['40']={have:Math.min(30,stitchSetCount(w.owned)),need:30};
-  return {h,w,progress,saved,granted,newDyes};
+  const newPatterns=(h.lacquer?.owned??[]).filter(id=>!before.lacquer?.owned.includes(id));
+  return {h,w,progress,saved,granted,newDyes,newPatterns};
 }
-export function stitchNotice({granted,newDyes}:Pick<ReturnType<typeof syncStitches>,'granted'|'newDyes'>){
+export function stitchNotice({granted,newDyes,newPatterns}:Pick<ReturnType<typeof syncStitches>,'granted'|'newDyes'|'newPatterns'>){
   const first=granted[0],dye=newDyes[0];
   const armour=first?stitchById(first)!.name+(granted.length>1?' +'+(granted.length-1):''):'';
   const colour=dye?(newDyes.length===1?dyeById(dye)!.name+' dye':newDyes.length+' dyes'):'';
-  return armour||colour?'Unlocked · '+[armour,colour].filter(Boolean).join(' · '):'';
+  const skin=newPatterns.length===1?patternById(newPatterns[0])!.name+' skin':newPatterns.length?newPatterns.length+' skins':'';
+  return armour||colour||skin?'Unlocked · '+[armour,colour,skin].filter(Boolean).join(' · '):'';
 }

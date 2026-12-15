@@ -237,7 +237,8 @@ export class QuaySession {
       case 'wear':{
         const id=wakeScarf(this.q);
         if(!this.g.career.setLook('scarf',id)){this.rewards('Could not equip this scarf. Reopen the Tailor.');return}
-        const g=this.g,look=hunterLook(g.career.data.look,undefined,g.career.data.regalia?.equipped,g.choice.cls);
+        // Keep the voyage's clothing snapshot independent of the Armory.
+        const g=this.g,{paints:_,...look}=hunterLook(g.career.data.look,undefined,g.career.data.regalia?.equipped,g.choice.cls);
         if(!g.hollow.skin){
           this.play.dispose();
           this.play=new QuayPlay(g.choice.cls,look,this.reduced);

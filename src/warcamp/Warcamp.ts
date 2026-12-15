@@ -23,6 +23,7 @@ import { COMPANY,Hearth,projects,supperBond,unlocked,works,type Project } from '
 import { BEAST_IDS, hunterLook, loadHunter, saveHunter } from '../core/Hunts';
 import { stitchById, stitchesOf } from '../core/Stitches';
 import { rumours, stitchNotice, syncStitches, visitRumour } from '../core/StitchWardrobe';
+import { fillPatterns } from './PatternIcon';
 import { loyalty } from '../core/Loyalty';
 import { classPortrait, fillPortraits } from '../ui/Portraits';
 import { archive,household,profile,projectsPage } from './Household';
@@ -103,6 +104,7 @@ export class Warcamp {
   private member=0;
   private feedback='';
   private threadClass?:ClassId;
+  private gatheringForSkin?:{item:string;pattern:string};
   private rumour='';
   npcMs=0;
   private elapsed=0;
@@ -118,7 +120,7 @@ export class Warcamp {
   private tableFrame?:HTMLElement;
   private tableEdge=0;
   private arriving=true;
-  private history:{page:string,tablePage:number,scroll:number,focus?:string,armour?:{id:string;cls:ClassId}}[]=[];
+  private history:{page:string,tablePage:number,scroll:number,focus?:string,armour?:{id:string;cls:ClassId},skins?:{item:string;pattern:string}}[]=[];
   private wasModal=false;
   private modalSource='';
   private mx=0;
@@ -255,6 +257,10 @@ export class Warcamp {
         this.act('fit:rack-family-'+el.value);
         $('panel').querySelector<HTMLSelectElement>('[data-rack-family]')?.focus({preventScroll:true});
       }
+      if(el instanceof HTMLSelectElement&&el.hasAttribute('data-lac-item')){
+        this.act('fit:surface-'+el.value);
+        $('panel').querySelector<HTMLSelectElement>('[data-lac-item]')?.focus({preventScroll:true});
+      }
     },{signal});
     if(g.touch){
       this.root.addEventListener('pointerdown',activate);
@@ -367,6 +373,7 @@ export class Warcamp {
     const previous=this.history.pop();
     if(!previous)return this.close();
     this.tablePage=previous.tablePage;
+    if(previous.skins)this.fitting.requestSkins(previous.skins.pattern,previous.skins.item);
     if(previous.armour){
       this.threadClass=previous.armour.cls;
       this.fitting.stitches.request(previous.armour.id);
@@ -417,6 +424,14 @@ export class Warcamp {
   visitLodge(){
     this.modalSource='';
     this.go('lodge');
+  }
+  visitSkins(pattern='',item=''){
+    this.modalSource='';
+    const prior=this.gatheringForSkin;
+    this.gatheringForSkin=undefined;
+    if(!pattern&&!item&&prior)this.fitting.requestSkins(prior.pattern,prior.item);
+    else this.fitting.requestSkins(pattern,item);
+    this.open('armory');
   }
   visitStitches(id?:string,cls?:ClassId) {
     this.modalSource='';
@@ -474,6 +489,7 @@ export class Warcamp {
   visitGather(key:string) {
     const p=gatherSite(key);
     if(!p)return;
+    if(this.fitting.browsingSkins)this.gatheringForSkin=this.fitting.skinSelection;
     this.modalSource=this.tracking='';
     // Frame the node beside the avatar. In first person look straight at it.
     const w=this.walker;
@@ -594,6 +610,7 @@ export class Warcamp {
       case 'water':w.drink(false);this.message('Water · The ground has agreed to a truce.');break;
       case 'nav':this.navigate(arg);break;
       case 'stitches':this.visitStitches(arg,kit as ClassId);break;
+      case 'skins':this.visitSkins(arg);break;
       case 'rumour':{
         if(!Object.hasOwn(rumours,arg))break;
         const r=rumours[arg],p=site(r.page==='smith'?'armory':r.page);
@@ -758,6 +775,19 @@ export class Warcamp {
           ??panel.querySelector<HTMLElement>('.collection[aria-pressed=true]');
         next?.focus({preventScroll:true});
         panel.scrollTop=top;
+        if(this.page==='armory'&&id==='fit'){
+          if(['skins','rack','kits','finish','abilities'].includes(arg)){
+            if(this.fitting.browsingSkins)panel.scrollTop=0;
+            else panel.querySelector('.wc-armory-tabs')?.scrollIntoView({block:'start'});
+          }
+          if(arg.startsWith('lac-')){
+            const target=panel.querySelector('.lac-confirm,.lac-note')??
+              panel.querySelector(arg==='lac-dye'?'.lac-channels':
+                /^lac-(prev|next|filter|cancel)/.test(arg)?'.lac-grid':'.lac-detail');
+            target?.scrollIntoView({block:'nearest'});
+            if(!next)panel.querySelector<HTMLElement>('.lac-confirm button,.lac-actions button,.lac-card[aria-pressed=true]')?.focus({preventScroll:true});
+          }
+        }
         if(this.page==='shop'&&arg==='shop-buy')panel.querySelector('.shop-checkout')?.scrollIntoView({block:'nearest'});
         if(this.page==='stitches'){
           const studio=panel.querySelector('.dy-room');
@@ -803,6 +833,7 @@ export class Warcamp {
     if(!replace && this.page && this.page!==id)this.history.push({
       page:this.page, tablePage:this.tablePage, scroll:$('panel').scrollTop,
       armour:this.page==='stitches'?{id:this.fitting.stitches.selectedId,cls:this.fitting.previewClass}:undefined,
+      skins:this.fitting.skinSelection,
       focus:document.activeElement instanceof HTMLElement?document.activeElement.dataset.camp:undefined,
     });
     if(id==='command'&&!replace)this.tablePage=0;
@@ -926,7 +957,7 @@ export class Warcamp {
       case 'rumour':title=rumours[this.rumour].name;body=this.rumourPanel();break;
       case 'celebrations':title='Celebrations';body=this.fitting.panel(id,undefined,fittingClass);break;
       case 'tailor':title='Customize';body=this.fitting.panel(id);break;
-      case 'armory':body=this.fitting.panel(id);break;
+      case 'armory':body=this.fitting.panel(id);if(this.fitting.browsingSkins)title='Weapon skins';break;
       case 'barracks':title='Characters';body=this.fitting.panel(id)+b('hearth','My company','Recruit & assign companions','record');break;
       case 'rangebook':title='Borrow a weapon';body=this.practice.picker();break;
       case 'training':body=grid(b('arena','Sword Arena','Fight 5 v 5 or watch from the stands'))+this.practice.panel()+grid(b('modal:training','All guided drills'),b('armory','Change loadout'));break;
@@ -968,11 +999,12 @@ export class Warcamp {
     }
     if(id==='hall')body=grid(b('archive','Hall of keepsakes','Stories & campaign honours','record'),b('hearth','My company','Recruit & build','campaign'),
       b('hunts:bestiary','Bestiary','Field research','howto'),b('go:lodge','Trophy gallery','Visit Huntsmaster’s Lodge','scenario'))+body;
-    if(['armory','motor','infirmary','fire','lodge','workshop'].includes(id))
+    const skinRoom=id==='armory'&&this.fitting.browsingSkins;
+    if(!skinRoom&&['armory','motor','infirmary','fire','lodge','workshop'].includes(id))
       body=b('works:craft','Crafting','Recipes & materials','custom')+body;
     if(id==='workshop')body=b('works:build','Construction','Upgrade camp buildings','campaign')+body;
     if(id==='workshop')body=grid(b('bench:smith','Blacksmith','Work the forge'),b('bench:tailor','Tailor','Stitch clothing'))+body;
-    if(id==='tailor'||id==='armory'){
+    if(!skinRoom&&(id==='tailor'||id==='armory')){
       const bench=id==='armory'?b('bench:smith','Blacksmith','Work the forge'):b('bench:tailor','Sewing table','Stitch clothing');
       body=grid(bench,b('bench:wardrobe','Squad wardrobe','Mix crafted pieces'))+body;
     }
@@ -983,7 +1015,7 @@ export class Warcamp {
     if(this.conversations.complete&&!d.courier&&id==='hall')body+=b('delivery','Claim 3 crowns','Crown Courier','record',true);
     if(id==='market'||id==='quick')body=grid(b('locker:inventory','Field locker','Gear, stash & builds · L','catalog',true),
       b('locker:vendor','Quartermaster','Weekly faction offers','custom'))+body;
-    if(id==='armory'||id==='tailor')body=grid(
+    if(!skinRoom&&(id==='armory'||id==='tailor'))body=grid(
       id==='armory'?b('locker:forge:weapon','Gunsmith','Weapon blueprints','settings'):
         b('locker:forge:armor','Armorer','Armor & set patterns','custom'),
       b('locker:build','Field loadout','Gear & saved builds','catalog'))+body;
@@ -1011,6 +1043,7 @@ export class Warcamp {
     if(id==='shop')body+=b('locker:vendor','Quartermaster','Faction offers','custom');
     if(id==='barracks'||id==='tailor'||id==='fire')
       body=b('celebrations','Celebrations','Preview & equip signature VIP moves')+body;
+    if(!skinRoom&&(id==='armory'||id==='tailor'))body=b('skins','Weapon skins','Craft designs · Earn patterns · Reuse dyes','custom')+body;
     if(['tailor','market','lodge','barracks','shop','board'].includes(id)){
       const pinned=stitchById(stitchesOf(loadHunter()).pin??'');
       const link=b('stitches','Armour collection',pinned?'Pinned · '+pinned.name:'40 sets · 12 single pieces · Mix & match');
@@ -1018,12 +1051,12 @@ export class Warcamp {
       body=id==='shop'?body+link:link+studio+body;
     }
     const clue=({lodge:'S09',armory:'S10',fire:'S11',board:'S12'} as Record<string,string>)[id];
-    if(clue)body+=b('rumour:'+clue,rumours[clue].name+' · Rumour',stitchById(clue)!.name);
+    if(clue&&!skinRoom)body+=b('rumour:'+clue,rumours[clue].name+' · Rumour',stitchById(clue)!.name);
     if(id!=='command'&&id!=='march'&&id!=='emotes'&&id!=='buildview'){
-      const stationHeader=id==='market'||id==='board'||id==='tailor'||id==='barracks';
+      const stationHeader=skinRoom||id==='market'||id==='board'||id==='tailor'||id==='barracks';
       if(p&&!stationHeader)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;
       if(this.hearth.warning||this.feedback)body='<p class="wc-fitinfo" role="status">'+(this.hearth.warning||this.feedback)+'</p>'+body;
-      const kicker=id==='bench'?this.crafting.kicker:id==='shop'?'Royal Outfitters':id==='stitches'?'The Forty Stitches':id==='rumour'?'Armour rumour':stationHeader?p.host+(id==='board'?'':' · '+p.name):
+      const kicker=skinRoom?'Armory · Pattern collection':id==='bench'?this.crafting.kicker:id==='shop'?'Royal Outfitters':id==='stitches'?'The Forty Stitches':id==='rumour'?'Armour rumour':stationHeader?p.host+(id==='board'?'':' · '+p.name):
         p?'Golden Crown · '+(id==='fire'?'Gathering place':'Station'):'The Warcamp';
       body=campHeader(id,title,kicker,!!this.history.length||id==='bench'&&this.crafting.nested)+body;
     }
@@ -1038,6 +1071,7 @@ export class Warcamp {
     }
     panel.dataset.page=id;
     panel.innerHTML=body;
+    if(skinRoom)fillPatterns(panel);
     // Keep the avatar beside the menu when browsing from the table. A
     // fitting-room preview or a standalone station has its own camera.
     const fromTable=section&&this.history.some(entry=>entry.page==='command');
@@ -1213,6 +1247,7 @@ export class Warcamp {
       this.hearth.reload();this.refresh();
       this.frameTable();
       if(this.page==='stitches')this.fitting.stitches.reload();
+      if(this.page==='armory')this.fitting.refreshSkins();
       if(['board','market','hearth','companion','archive','projects','lodge','tailor','armory','barracks','motor','mechs','bench','stitches','rumour'].includes(this.page)){
         const top=$('panel').scrollTop;
         this.open(this.page,true);
