@@ -285,6 +285,12 @@ export class Input {
         }
         // Choose the signature on the rising edge. Releasing LT first must
         // never open Orders, or change an in-progress order into a signature.
+        if (i===12 && (this.padHeld.has('F2') ||
+            shortcuts && !aim && !this.padHeld.has('KeyQ') && !this.padHeld.has('Slash'))) {
+          if(view)this.viewButton='used';
+          held.add('F2');
+          return;
+        }
         if (i === 12 && (this.padHeld.has('Slash') ||
             aim && this.active && !inVehicle && !this.exploring && !this.padHeld.has('KeyQ'))) {
           held.add('Slash');

@@ -1,5 +1,8 @@
 import { keyName } from '../core/Bindings';
-import { SOCIAL_EMOTES, type SocialEmote } from './Emotes';
+import { celebrationName } from '../core/Career';
+import { signature } from '../core/Celebrations';
+import { warIcon } from '../ui/WarTableIcons';
+import { isSocialEmote, SOCIAL_EMOTES, type SocialEmote } from './Emotes';
 
 // Gold silhouettes with the same poses as the characters in the plaza.
 const poses: Record<SocialEmote,string> = {
@@ -34,12 +37,12 @@ const accents: Partial<Record<SocialEmote,string>> = {
   approval:'M45 16 42 12 M51 9 50 5 M56 13 59 9',
   signal:'M42 4 Q54 3 59 9 M42 4 47 8 M42 4 47 1',
 };
-export function emoteIcon(id:SocialEmote) {
+export function emoteIcon(id:SocialEmote,fill='url(#wc-gold)') {
   const x=id==='wave'?28:id==='point'?26:id==='clap'?22:32;
   const figure=id==='bow'
     ? '<circle cx="45" cy="21" r="7"/><path d="M16 36Q18 19 35 21L37 29 30 41H16Z"/>'
     : `<g transform="translate(${x} ${id==='sit'?7:0})"><circle cy="13" r="7"/><path d="M-10 25Q0 18 10 25L7 41H-7Z"/></g>`;
-  return `<svg viewBox="0 0 64 64" aria-hidden="true" fill="url(#wc-gold)">${figure}
+  return `<svg viewBox="0 0 64 64" aria-hidden="true" fill="${fill}">${figure}
     <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
       <path stroke-width="6.4" d="${poses[id]}"/>
       ${accents[id]?`<path stroke-width="2.8" d="${accents[id]}"/>`:''}
@@ -52,7 +55,8 @@ export function emoteButton(showKey=false) {
 
 const perPage=8;
 export function currentEmotes() {
-  return document.querySelectorAll<HTMLButtonElement>('.wc-actions:not([hidden]) .wc-pose');
+  // The shared hub follows the eight visible wedges in shortcut order.
+  return document.querySelectorAll<HTMLButtonElement>('.wc-actions:not([hidden]) .wc-pose, .wc-wheel-signature');
 }
 export function flipEmotes() {
   const pages=document.querySelectorAll<HTMLElement>('.wc-actions');
@@ -62,21 +66,29 @@ export function flipEmotes() {
   currentEmotes()[0]?.focus({preventScroll:true});
 }
 
-export function emoteWheel(active:string, binds:Record<string,string>, keyboard:boolean, back:boolean) {
+export function emoteWheel(active:string, equipped:string, binds:Record<string,string>, input:'keyboard'|'pad'|'touch', back:boolean) {
+  const shortcut=(n:number)=>{
+    const code='Digit'+n;
+    return input==='keyboard'?'<kbd>'+keyName(binds[code]??code).replaceAll('<','&lt;')+'</kbd>':'';
+  };
   const actions = SOCIAL_EMOTES.map(({id,label},i)=>{
     const index=i%perPage;
-    const code = 'Digit'+(index+1);
-    const key = keyboard ? '<kbd>'+keyName(binds[code]??code).replaceAll('<','&lt;')+'</kbd>' : '';
     return `<button class="wc-pose" data-camp="emote:${id}" style="--i:${index}" aria-pressed="${active===id}">
-      <span>${emoteIcon(id)}<span>${key}${label}</span></span></button>`;
+      <span>${emoteIcon(id)}<span>${shortcut(index+1)}${label}</span></span></button>`;
   });
-  const playing=SOCIAL_EMOTES.some(e=>e.id===active);
+  const playing=isSocialEmote(active)||!!signature(active);
   return `<div class="wc-wheel">
     <div class="wc-actions">${actions.slice(0,perPage).join('')}</div>
     <div class="wc-actions" hidden>${actions.slice(perPage).join('')}</div>
     <div class="wc-wheel-hub"><h2 id="wc-title">Emotes</h2>
-      <button class="wc-wheel-next" data-camp="emote-page" aria-keyshortcuts="PageDown PageUp">More →</button>
-      <button data-camp="${playing?'emote:idle':'back'}">${playing?'Stop':back?'Back':'Close'}</button>
+      <button class="wc-wheel-signature" data-camp="celebrate" aria-pressed="${active===equipped}">
+        <span>${warIcon('trophy','wc-bright')}Signature${input==='pad'?'<kbd>X</kbd>':shortcut(9)}</span>
+        <b>${celebrationName(equipped)}</b>
+      </button>
+      <div class="wc-wheel-nav">
+        <button class="wc-wheel-next" data-camp="emote-page" aria-keyshortcuts="PageDown PageUp">More →</button>
+        <button data-camp="${playing?'emote:idle':'back'}">${playing?'Stop':back?'Back':'Close'}</button>
+      </div>
     </div>
   </div>`;
 }

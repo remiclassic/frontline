@@ -39,6 +39,7 @@ import { MAP, HQ, OBJ_DEFS, MAP_HALF, WATER_Y, type ObjectiveDef, SIDES_SWAPPED,
 import { Curtains } from './Curtains';
 import type { VehicleSpawn } from '../world/WorldBuilder';
 import { Soldier } from './Soldier';
+import { activeCelebration, stopCelebration } from './FieldCelebration';
 import { Gait } from './Gait';
 import { Vehicle, COMP, compState, type VehicleType } from './Vehicle';
 import { mountRay, setMountAim } from './Mounts';
@@ -717,6 +718,7 @@ export class Match {
     s.loot?.spawn(s);
     s.swimming = s.showBody = s.airborne = s.vaulting = false;
     s.gestureUntil = s.tagReady = s.taggedFor = s.speed = s.walkPhase = 0;
+    stopCelebration(s);
     s.gait = new Gait();
     s.impactAt=s.throwAt=s.inspectAt=-99;
     s.impactX=s.impactZ=s.aimWeight=0;
@@ -919,6 +921,7 @@ export class Match {
       if (this.time - p.lastHurtT < 5) return 'You cannot take command while under fire';
       if (p.vehicle) this.exitVehicle(p, true);
       this.dropCasualty(p);
+      stopCelebration(p);
       p.state = 'dead'; p.deadT = 99; p.hp = 0; p.bleed = 0; p.respawnT = 0;
       this.ev.emit('withdraw', p);
     }
@@ -989,6 +992,7 @@ export class Match {
   startDrag(by: Soldier, t: Soldier): boolean {
     if (t.state !== 'down' || by.state !== 'alive' || by.vehicle || by.dragging || t.draggedBy || t.vehicle || by.team !== t.team) return false;
     if (this.reachableSupply(by,t.pos.x,t.pos.y,t.pos.z,3)===Infinity) return false;
+    stopCelebration(by);
     by.dragging = t; t.draggedBy = by; t.reviver = null; by.carrying = false;
     this.ev.emit('drag', { target: t, by });
     return true;
@@ -1135,6 +1139,7 @@ export class Match {
 
   tag(s: Soldier, o: Soldier) {
     if (this.time<s.tagReady || !this.canTag(s,o)) return false;
+    stopCelebration(s); stopCelebration(o);
     s.tagReady=this.time+2;
     s.gesture='tag'; s.gestureUntil=this.time+0.38;
     o.taggedFor=0.65; o.gesture='startle'; o.gestureUntil=this.time+0.55;
@@ -1274,6 +1279,7 @@ export class Match {
     if (!melee) slot.ammo--;
     s.cooldown = 60 / def.rpm;
     s.lastShotT = this.time;
+    stopCelebration(s);
     if(def.id==='emberwake'){
       this.flameFan(s,ox,oy,oz,dx,dy,dz);
       return;
@@ -1550,6 +1556,7 @@ export class Match {
     if(amount>=t.hp && this.zombies?.saveHeart(t))return false;
     t.hp -= amount;
     t.lastHurtT = this.time;
+    stopCelebration(t);
     // Credit the builder without disclosing their location to the HUD or AI.
     if (source) { t.hurtX = source.x; t.hurtZ = source.z; t.lastAttacker = null; }
     else if (attacker) { t.hurtX = attacker.pos.x; t.hurtZ = attacker.pos.z; t.lastAttacker = attacker; }
@@ -1585,6 +1592,7 @@ export class Match {
 
   kill(t: Soldier) {
     if (t.state === 'dead') return;
+    stopCelebration(t);
     if (t.vehicle) this.exitVehicle(t, true);
     this.dropCasualty(t);
     if (t.draggedBy) this.dropCasualty(t.draggedBy);
@@ -1625,6 +1633,7 @@ export class Match {
     if(!s.vehicle && !s.draggedBy)this.col.resolveCircle(s.pos,0.4,s.pos.y,0.9);
     if (s.reviver && (s.reviver.state!=='alive' || s.reviver.vehicle || s.reviver.pos.distanceToSquared(s.pos)>9 ||
         this.time-s.treatmentAt>0.2)) s.reviver=null;
+    if (s.reviver?.celebration) stopCelebration(s.reviver);
     const source=this.aidSource(s);
     s.aid=source ? ('seats' in source ? 'Medical transport':'Aid station') : '';
     if (source) {
@@ -1926,6 +1935,7 @@ export class Match {
   throwGrenade(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, speed: number, smoke = false) {
     if(this.frostfall?.quiet(s))return;
     s.throwAt=this.time;
+    stopCelebration(s);
     this.grenades.push({ id: this.nextId++, pos: new Vector3(ox, oy, oz), vel: new Vector3(dx * speed, dy * speed, dz * speed), fuse: smoke ? 1.8 : 2.7, owner: s, rest: false, smoke });
     this.ev.emit('grenade', { s });
     if (s.ai && Math.random() < 0.5) this.radio(s.team, s, smoke ? RADIO2.smoke : RADIO.nade);
@@ -2517,6 +2527,7 @@ export class Match {
     v.seats[seat] = s;
     v.team = s.team;
     s.vehicle = v; s.seat = seat;
+    stopCelebration(s);
     s.crouch = s.prone = false;
     s.clearLean();
     if (seat === 0 && s.ai && (v.gunner?.isPlayer || v.mounts.some(g => v.seats[g.seat]?.isPlayer))) this.takeWheel(s, v);
@@ -3093,6 +3104,7 @@ export class Match {
       if (s.ai) s.gait.begin(s);
       // Cancel once on interruption. Returning to idle must not resurrect
       // the tail of a signal. Tag and startle are gameplay events.
+      if(s.celebration&&!activeCelebration(s,t))stopCelebration(s);
       if(s.gestureUntil>t&&s.gesture!=='tag'&&s.gesture!=='startle'&&
         (s.state!=='alive'||s.vehicle||s.dragging||s.climbing||s.swimming||s.airborne||s.sprinting||
         s.reloadT>0||s.treatT>0||s.aimWeight>.2||s.gait.speed>.55||

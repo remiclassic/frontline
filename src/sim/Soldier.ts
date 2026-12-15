@@ -102,6 +102,9 @@ export class Soldier {
   tagReady = 0;
   taggedFor = 0;
   gestureUntil = 0;
+  /** Full-body Warcamp performance, independent of field signals. */
+  celebration = '';
+  celebrationUntil = 0;
   preferredSlot = 0;
   kit = 'standard';
   bandages = 2;

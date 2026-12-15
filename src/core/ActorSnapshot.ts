@@ -1,4 +1,5 @@
 import { CLASS_IDS, WEAPONS } from '../config';
+import { fieldCelebrations } from '../sim/FieldCelebration';
 import { Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import type { Motion } from '../sim/Gait';
@@ -62,6 +63,12 @@ export function captureActors(roster:readonly Soldier[],fleet:readonly Vehicle[]
     people[a]=s.id;people[a+1]=target?roster.indexOf(target):-1;
     people[a+2]=s.treatT;people[a+3]=s.reviveProg;
     if(v){people[a+4]=v.x;people[a+5]=v.y;people[a+6]=v.z;}
+    // A standing performance and a vault are mutually exclusive. With the
+    // vault bit clear, v1 readers ignore these words and old frames hold zero.
+    else if(s.celebration){
+      const code=1+fieldCelebrations(s.cls).findIndex(move=>move.id===s.celebration);
+      if(code){people[a+4]=code;people[a+5]=s.celebrationUntil;}
+    }
     if(l){people[a+7]=l.x;people[a+8]=l.z;people[a+9]=l.yaw;people[a+10]=l.y0;people[a+11]=l.y1;}
   });
   return people;
@@ -145,6 +152,10 @@ export function sampleActors(actors:Soldier[],fleet:Vehicle[],a:ActorFrame,b:Act
     }else s.recordedFocus=undefined;
     s.treatT=x[p+2]&&y[p+2]?lerp(x[p+2],y[p+2],mix):x[p+2];
     s.reviveProg=x[i+23]===y[i+23]?lerp(x[p+3],y[p+3],mix):x[p+3];
+    const code=bits&(1<<16)?0:x[p+4];
+    const move=code?fieldCelebrations(s.cls)[code-1]:undefined;
+    s.celebration=move?.id??'';
+    s.celebrationUntil=move?x[p+5]:0;
     if(bits&(1<<16)){
       const v=s.vaultPoint??={x:0,y:0,z:0};
       v.x=x[p+4];v.y=x[p+5];v.z=x[p+6];
@@ -184,6 +195,10 @@ export class RemoteActors{
         !states[people[i+14]]||!CLASS_IDS[people[i+15]]||!gestures[people[i+20]])return false;
       const v=people[i+16],seat=people[i+17],slot=people[i+action+12],bits=people[i+18];
       if(!Number.isInteger(bits)||bits<0||bits>=1<<18||!motions[(bits>>10)&31])return false;
+      if(!(bits&(1<<16))&&people[i+link+4]){
+        const move=fieldCelebrations(CLASS_IDS[people[i+15]])[people[i+link+4]-1];
+        if(!move||people[i+link+5]-time>move.duration+.001)return false;
+      }
       if(!Number.isInteger(slot)||slot<0||slot>=items.length)return false;
       if(v!==-1&&(!this.fleet[v]||!Number.isInteger(seat)||seat<0||seat>=this.fleet[v].seats.length))return false;
       for(let f=0;f<ACTOR_WORDS;f++){

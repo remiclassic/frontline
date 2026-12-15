@@ -9,6 +9,7 @@ import type { FlagView } from '../world/WorldBuilder';
 import type { Match, Sandbag, AmmoBox, Rally, Fob, Structure } from '../sim/Match';
 import { WARD, type StructKind } from '../config';
 import type { Soldier } from '../sim/Soldier';
+import { activeCelebration } from '../sim/FieldCelebration';
 import type { Vehicle } from '../sim/Vehicle';
 import { MechView } from './MechView';
 import { MechDropView } from './MechDropView';
@@ -21,6 +22,7 @@ import { SeatMotion } from './SeatMotion';
 import type { RideMotion } from './RideMotion';
 import { CasualtyMotion } from './CasualtyMotion';
 import { FootShadows } from './FootShadows';
+import { FieldCelebrant } from './FieldCelebrant';
 import { distantWalk } from './DistantGait';
 import { CameraSweep, equipmentContact } from '../player/CameraSweep';
 import type { Door } from '../world/Dynamic';
@@ -154,6 +156,16 @@ class SoldierView {
   proneK = 0;
   lie = 0; crouchK = 0; kick = 0; moveK = 0;
   rig: SoldierRig | null = null;
+  get fieldRig(){return this.rig instanceof FieldCelebrant?this.rig.previous:this.rig;}
+  stopCelebration(){
+    if(!(this.rig instanceof FieldCelebrant))return;
+    this.rig.dispose();
+    this.rig=this.rig.previous;
+  }
+  disposeRig(){
+    this.stopCelebration();
+    if(this.rig instanceof CharacterRig)this.rig.disposeCape();
+  }
   look: Look | null;
   wasHidden = true;
   /** the class this view was built for (woodland characters differ by class) */
@@ -572,7 +584,7 @@ export class EntityViews {
   private readonly bounds=new THREE.Sphere(new THREE.Vector3(),3.4);
   private readonly sweep=new CameraSweep();
   readonly animationCounts={solved:0,skipped:0,distant:0};
-  /** Read by the developer overlay only. */
+  /** The currently displayed rig, including any full-body performance. */
   actor(s:Soldier){return this.soldiers.find(v=>v.s===s);}
   lodScale = 1;
   particleScale = 1;
@@ -697,10 +709,10 @@ export class EntityViews {
     m.ev.on('ammoRemove', (b: AmmoBox) => { const x = this.boxes.get(b.id); if (x) { this.batch?.release(x); this.group.remove(x); release(x); this.boxes.delete(b.id); } });
     m.ev.on('shot', (e: { s: Soldier }) => { const v = this.soldiers.find((q) => q.s === e.s); if (v) v.kick = 1; });
     m.ev.on('inspect',()=>{m.player.inspectAt=m.time;});
-    m.ev.on('switch',()=>this.actor(m.player)?.rig?.interaction.layers.switchItem());
-    m.ev.on('resupply',(s:Soldier)=>this.actor(s)?.rig?.interaction.layers.retrieve(m.time));
+    m.ev.on('switch',()=>this.actor(m.player)?.fieldRig?.interaction.layers.switchItem());
+    m.ev.on('resupply',(s:Soldier)=>this.actor(s)?.fieldRig?.interaction.layers.retrieve(m.time));
     m.ev.on('door',({d,by}:{d:Door;by:Soldier|null})=>{
-      if(by)this.actor(by)?.rig?.interaction.door(m.time,d.x,by.pos.y+1.03,d.z,d);
+      if(by)this.actor(by)?.fieldRig?.interaction.door(m.time,d.x,by.pos.y+1.03,d.z,d);
     });
     const rallyGeo = cached('rally', () => new GeoAcc().box(0, 0.28, 0, 0.5, 0.56, 0.36, 0x4a5236).box(0, 0.6, 0.02, 0.44, 0.14, 0.3, 0x3a4129).box(0.2, 1.1, 0, 0.03, 1.6, 0.03, 0x8d9296).box(0.36, 1.72, 0, 0.3, 0.2, 0.02, 0x86e07f).box(-0.42, 0.12, 0.25, 0.3, 0.24, 0.3, 0x6b5a3a).build());
     m.ev.on('rallyAdd', (r: Rally) => {
@@ -807,7 +819,7 @@ export class EntityViews {
     this.wards.clear();
     this.batch?.dispose(); this.batch = null;
     for(const v of this.undead)v.dispose();
-    for(const v of this.soldiers)if(v.rig instanceof CharacterRig)v.rig.disposeCape();
+    for(const v of this.soldiers)v.disposeRig();
     this.soles.dispose();
     this.scene.remove(this.group);
     release(this.group);
@@ -1027,7 +1039,7 @@ export class EntityViews {
       const outfit=this.squadOutfit(v.s,s.cls);
       if (v.outfit!==outfit||WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
         // Class changes, squad transfers and possession can all change the visible outfit.
-        if (v.rig instanceof CharacterRig) v.rig.disposeCape();
+        v.disposeRig();
         this.batch?.release(v.root); this.group.remove(v.root);
         const nv = new SoldierView(s,outfit);
         nv.s=v.s;
@@ -1044,7 +1056,7 @@ export class EntityViews {
         || !!(shoulder?.carrying && shoulder.isPlayer && !shoulder.showBody)
         || (s.state === 'dead' && s.deadT > 9) || s.spawnCount === 0;
       v.root.visible = !hide;
-      if (hide) { if (s.state === 'alive') v.lie = 0; v.wasHidden = true; continue; }
+      if (hide) { v.stopCelebration(); if (s.state === 'alive') v.lie = 0; v.wasHidden = true; continue; }
       // stepping out of a vehicle or spawning: start low and rise
       const revealed=v.wasHidden;
       if (v.wasHidden) {
@@ -1067,6 +1079,24 @@ export class EntityViews {
       }
       const d2 = (s.pos.x - cx) ** 2 + (s.pos.z - cz) ** 2;
       const far = d2 > m.scale.drawRange * m.scale.drawRange;
+      const celebration=!far&&s.celebration&&activeCelebration(s,time);
+      if(celebration){
+        // The distant silhouette has fused arms. Keep a performer articulated
+        // across the full draw range, outside the rigid batch for facial morphs.
+        const performer=v.rig instanceof FieldCelebrant?v.rig:new FieldCelebrant(s,v.look,this.rigIn.ground,v.rig);
+        if(v.rig!==performer){
+          v.rig=performer;
+          v.root.add(performer.root);
+        }
+        v.body.visible=false;
+        v.poseElapsed=v.moveK=v.lie=v.proneK=v.crouchK=v.kick=0;
+        this.groundY=s.pos.y;
+        performer.play(s,celebration,time,this.reducedMotion,seek);
+        this.soles.add(performer,d2,performer.contacts);
+        counts.solved++;
+        continue;
+      }
+      v.stopCelebration();
       // Keep the front ranks articulated. Stagger changes across a formation
       // as the camera moves, preserving riders and paired interactions.
       const priority=onDeck||rider||s.isPlayer||s.vehicle||s.draggedBy||s.dragging||s.reviver||this.reviving.has(s)

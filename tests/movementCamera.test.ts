@@ -5,9 +5,39 @@ import { Controls } from '../src/render/viewmodel/Controls';
 import { Settings } from '../src/core/Settings';
 import type { Input } from '../src/core/Input';
 import { PlayerController } from '../src/player/PlayerController';
+import { startCelebration } from '../src/sim/FieldCelebration';
 import { cleanup, match, world } from './harness';
 
 const dt=1/60;
+
+it.each([false,true])('frames a celebration without changing facing or saved third person (%s)',third=>{
+  const w=world('valley'),m=match(w,{teamSize:6,vehicles:false}),p=m.player;
+  const settings=new Settings(),cam=new PerspectiveCamera(78,16/9,.03,800);
+  settings.data.thirdPerson=third;
+  const input={active:true,buttons:[false,false,false],btnPressed:[],mouseDX:0,mouseDY:0,
+    moveX:0,moveY:0,down:()=>false,hit:()=>false};
+  const pc=new PlayerController(m,input as unknown as Input,settings,cam);
+  const floor=m.col.addBox(0,0,30,30,0,79.9,80);
+  try {
+    m.spawn(p,'hq');
+    p.pos.set(0,80,0);pc.yaw=0;
+    pc.update(dt);
+    expect(startCelebration(p,m.time,'wave')).toBe(true);
+    pc.update(dt);
+    expect(p.showBody).toBe(true);
+    expect(cam.position.z).toBeLessThan(-1);
+    const start=cam.position.clone();
+    input.mouseDX=160;
+    pc.update(dt);
+    expect(start.distanceTo(cam.position)).toBeGreaterThan(.1);
+    expect(p.yaw).toBe(0);
+    input.mouseDX=0;input.moveY=1;
+    pc.update(dt);
+    expect(p.celebration).toBe('');
+    expect(p.showBody).toBe(third);
+    expect(settings.data.thirdPerson).toBe(third);
+  } finally { m.col.remove(floor);cleanup(w,m); }
+});
 
 it('keeps the chosen perspective while moving, jumping and using ordinary focus',()=>{
   const w=world('valley'),m=match(w,{teamSize:6,vehicles:false}),p=m.player;

@@ -31,14 +31,28 @@ describe('Grand War Table', () => {
       expect(html).toContain('data-camp="barracks"');
       expect(html).toContain('data-camp="emotes"');
     }
-    const wheel=emoteWheel('dance',{Digit1:'KeyU'},true,false);
+    const wheel=emoteWheel('dance','fox-flourish',{Digit1:'KeyU'},'keyboard',false);
     expect(wheel).toContain('<kbd>U</kbd>Wave');
     expect(wheel).toContain('data-camp="emote:idle">Stop');
     expect(wheel.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect([...wheel.matchAll(/class="wc-pose" data-camp="emote:(\w+)"/g)].map(m=>m[1])).toEqual(SOCIAL_EMOTES.map(e=>e.id));
-    const touch=emoteWheel('idle',{},false,true);
+    const touch=emoteWheel('idle','fox-flourish',{},'touch',true);
     expect(touch).not.toContain('<kbd>');
     expect(touch).toContain('data-camp="back">Back');
+    expect(touch).toContain('Brush Flourish');
+  });
+  it('keeps one equipped signature in the shared hub and allows a playing signature to stop',()=>{
+    const wheel=emoteWheel('rabbit-heart','rabbit-heart',{Digit9:'KeyJ'},'keyboard',false);
+    expect(wheel.match(/data-camp="celebrate"/g)).toHaveLength(1);
+    expect(wheel).toContain('class="wc-wheel-signature" data-camp="celebrate" aria-pressed="true"');
+    expect(wheel).toContain('<kbd>J</kbd>');
+    expect(wheel).toContain('Heart Hop');
+    expect(wheel).toContain('data-camp="emote:idle">Stop');
+    expect(wheel).toContain('data-camp="emote:celebrate"');
+    const classic=emoteWheel('idle','wave',{},'pad',false);
+    expect(classic).toContain('Royal wave');
+    expect(classic).toContain('<kbd>X</kbd>');
+    expect(classic).toContain('data-camp="back">Close');
   });
   it('uses the station dialogue, the live recommendation and the existing one-step play action', () => {
     const station = site('command');

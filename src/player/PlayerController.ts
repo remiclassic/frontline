@@ -17,6 +17,7 @@ import type { Structure } from '../sim/Match';
 import * as THREE from 'three/webgpu';
 import { clamp, damp, lerp, dampAngle, angleDiff, smoothstep, yawTo } from '../core/math';
 import { Input } from '../core/Input';
+import { activeCelebration, stopCelebration } from '../sim/FieldCelebration';
 import { keyName } from '../core/Bindings';
 import { gather } from '../core/Economy';
 import { arsenalItem } from '../core/Arsenal';
@@ -120,6 +121,7 @@ export class PlayerController {
   aimOn = false;
   lean = 0;
   thirdPerson: boolean;
+  private poseOrbit=0;
   shoulder = 1;
   private shoulderOffset=1;
   private boom=0;
@@ -454,6 +456,15 @@ export class PlayerController {
       }
     }
     if (s.showBody && !s.vehicle) this.camera.position.copy(this.eyePosition);
+    const slotBefore=s.cur;
+    if(s.celebration&&(inp.buttons[0]||inp.buttons[2]||inp.btnPressed[0]||inp.btnPressed[2]||
+      inp.wheel||inp.moveX||inp.moveY||inp.down('KeyW')||inp.down('KeyS')||inp.down('KeyA')||inp.down('KeyD')||
+      inp.hit('KeyW')||inp.hit('KeyS')||inp.hit('KeyA')||inp.hit('KeyD')||
+      inp.hit('KeyV')||inp.hit('BracketRight')||inp.hit('KeyE')||inp.hit('KeyF')||inp.hit('Space')||
+      inp.hit('KeyI')||inp.hit('KeyR')||inp.hit('KeyB')||inp.hit('Slash')||inp.hit('Minus')||inp.hit('Equal')))
+      stopCelebration(s);
+    const posing=!!activeCelebration(s,this.m.time);
+    if(!posing)this.poseOrbit=0;
     if (inp.active && !this.lookFrozen && s.state === 'alive' && !s.vehicle) {
       if (inp.hit('KeyV')) this.setPerspective(!this.thirdPerson);
       if (inp.hit('BracketRight')) {
@@ -470,7 +481,9 @@ export class PlayerController {
       this.freePitch = clamp(this.freePitch - inp.mouseDY * k * (this.settings.data.invertY ? -1 : 1), -1.2 - this.pitch, 1.2 - this.pitch);
     } else { this.freeYaw = damp(this.freeYaw, 0, 16, dt); this.freePitch = damp(this.freePitch, 0, 16, dt); if (Math.abs(this.freeYaw) < 0.002) this.freeYaw = 0; if (Math.abs(this.freePitch) < 0.002) this.freePitch = 0; }
     this.freeLook = free || Math.abs(this.freeYaw) > 0.05 || Math.abs(this.freePitch) > 0.05;
-    if (!free && !this.lookFrozen && inp.active && s.state !== 'dead') {
+    if(posing&&!this.lookFrozen&&inp.active) {
+      this.poseOrbit-=inp.mouseDX*BASE_SENS*this.settings.data.sens;
+    } else if (!free && !this.lookFrozen && inp.active && s.state !== 'dead') {
       const k = BASE_SENS * this.settings.data.sens / zoom;
       this.yaw -= inp.mouseDX * k;
       this.pitch -= inp.mouseDY * k * (this.settings.data.invertY ? -1 : 1);
@@ -535,6 +548,8 @@ export class PlayerController {
     if (v?.operator === s && !v.mech && s.state === 'alive') {
       if (!this.freeLook) this.aimTurret(s, v);
     } else this.turretView = null;
+    if(s.celebration&&(this.using||this.build.open||this.treatProg||s.cur!==slotBefore||this.aimOn))
+      stopCelebration(s);
     this.presentPerspective(s,dt);
     if(sky?.near() && !this.build.open && !this.treatProg && !this.m.colossus!.rescueAction(s)){
       const key=inp.touchMode?'E':inp.padActive?'Y':keyName(this.settings.data.binds.KeyE||'KeyE');
@@ -1744,6 +1759,27 @@ export class PlayerController {
    * Wall clearance and a magnified lens never change the saved preference. */
   private presentPerspective(s: Soldier, dt: number) {
     const cam=this.camera, settings=this.settings.data;
+    // Frame the performer after processing interactions at eye level. Orbit
+    // only the lens, leaving the player's facing and saved view unchanged.
+    if(activeCelebration(s,this.m.time)){
+      const {x,y,z}=s.pos, target=y+1.03;
+      const distance=Math.max(2.12,Math.max(1.57,1.14/cam.aspect)/Math.tan(cam.fov*Math.PI/360));
+      const yaw=s.yaw+this.poseOrbit+Math.PI+.18;
+      let best=0,angle=yaw;
+      for(const offset of [0,1.24,-1.24,Math.PI]){
+        const a=yaw+offset;
+        const reach=this.safeBoom(x,target,z,Math.sin(a)*distance,.27,Math.cos(a)*distance);
+        if(reach>best){best=reach;angle=a;}
+        if(reach>distance*.88)break;
+      }
+      if(best>1){
+        const scale=Math.min(1,best/Math.hypot(distance,.27));
+        cam.position.set(x+Math.sin(angle)*distance*scale,target+.27*scale,z+Math.cos(angle)*distance*scale);
+        cam.lookAt(x,target,z);
+        s.showBody=true;
+        return;
+      }
+    }
     const follow=settings.reducedMotion ? 0 : clamp(settings.motionIntensity,0,1)*clamp(settings.followSmoothing,0,1);
     if (this.thirdPerson && !s.vehicle && s.state === 'alive' && s.knockdownT<=0 && !this.scoped) {
       const g=s.gait;

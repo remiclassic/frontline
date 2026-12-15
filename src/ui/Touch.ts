@@ -180,6 +180,7 @@ export class TouchControls {
         s.set('touchAutoAbilities',!s.data.touchAutoAbilities);
       } },
       { id: 'm-score', label: 'SCORE', act: () => { this.scoreVisible = true; } },
+      { id: 'm-emotes', label:'EMOTES', key:'F2' },
       { id: 'm-use', label: 'USE', key: 'KeyE' }, { id: 'm-act', label: 'REVIVE · FIX', key: 'KeyF' },
       { id: 'm-bandage', label: 'BANDAGE (HOLD)', key: 'KeyK' }, { id: 'm-smoke', label: 'SMOKE', key: 'KeyT' },
       { id: 'm-build', label: 'BUILD', key: 'KeyB' }, { id: 'm-rally', label: 'RALLY POINT', key: 'Period' },

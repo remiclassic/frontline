@@ -213,6 +213,9 @@ export const COSMETICS: Record<keyof Look, { title: string; items: Cosmetic[] }>
 export const EXTRA_LOOK = {cape:'standard',scarf:'standard',shoulders:'standard',gloves:'standard',boots:'standard',badge:'standard',celebration:'cheer'};
 export const DEFAULT_LOOK: Look = { uniform: 'standard', helmet: 'standard', pack: 'standard', camo: 'none', charm: 'none', vehicle: 'standard', ...EXTRA_LOOK };
 export function cosmetic(slot: keyof Look, id: string) { return artisanCosmetic(slot,id) ?? hunterCosmetic(slot,id) ?? COSMETICS[slot].items.find((c) => c.id === id) ?? COSMETICS[slot].items[0]; }
+export function celebrationName(id:string) {
+  return signature(id)?.label ?? cosmetic('celebration',id).name;
+}
 export function needText(n?: Need) {
   if (!n) return '';
   if (n.rank !== undefined) return `Reach ${RANKS[n.rank][0]}`;

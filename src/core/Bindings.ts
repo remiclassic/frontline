@@ -6,6 +6,7 @@ export const ACTIONS: [string, string][] = [
   ['Enter', 'Call personal mech'],
   ['Comma', 'Iron Colossus commands (hold)'],
   ['Digit9', 'Match shop · buy and upgrade'],
+  ['F2', 'Emote wheel · equipped celebration'],
   ['Backquote', 'Tactical pause · switch soldier'],
   ['Digit0','Push · park · request stop'],
   ['KeyW', 'Move forward'], ['KeyS', 'Move back'], ['KeyA', 'Move left'], ['KeyD', 'Move right'],

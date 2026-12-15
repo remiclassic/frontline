@@ -168,6 +168,7 @@ export const fieldGuides: JournalTopic[] = [
       'Stand on dry ground within 4 m of an ally. Use Share to pass a bandage, smoke pouch or reserve pack to the closest teammate with room.',
       'Use Drop to leave a parcel. To pick one up, stand within 2.5 m and choose Collect in the pack.',
       'Choose a starting slot for your next spawn. You can also signal your squad with a wave, point or cheer.',
+      'Stand still on foot and open Emotes with [F2], ••• → Emotes or View + D-pad up. Choose the center portrait to perform your equipped celebration. Move to stop.',
       'Use [KeyV] for first or third person and [BracketRight] to swap shoulders. On touch, tap View. On a controller, hold the left stick down and click the right stick.',
     ],
     tip: 'Rally in the pack is a gesture. Use [Period] on foot to place a squad spawn.',

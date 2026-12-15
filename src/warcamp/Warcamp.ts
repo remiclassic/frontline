@@ -814,7 +814,10 @@ export class Warcamp {
       case 'map':title='Headquarters map';body=campMap(w.x,w.z,w.yaw,this.pin);break;
       case 'command':body=warTable(g.recommended(),this.tablePage,!!this.history.length,g.career.laurels,g.ui.story.label,g.choice.cls);break;
       case 'march':body=marchBrief(this.marchClass??marchRole(g.choice.cls));break;
-      case 'emotes':body=emoteWheel(w.actor.emoteName,g.settings.data.binds,!g.touch&&!g.input.padActive,!!this.history.length);break;
+      case 'emotes':
+        body=emoteWheel(w.actor.emoteName,this.victoryMove(),g.settings.data.binds,
+          g.input.padActive?'pad':g.touch?'touch':'keyboard',!!this.history.length);
+        break;
       case 'lodge':body=lodgePanel(loadHunter(),nearest(w.x,w.z)?.id==='lodge');break;
       case 'shop':title='Armour Shop';body=this.fitting.panel(id);break;
       case 'celebrations':title='Celebrations';body=this.fitting.panel(id,undefined,fittingClass);break;
@@ -955,7 +958,11 @@ export class Warcamp {
     if(!g.ui.modalOpen && this.page==='emotes'){
       if(code==='KeyG'){this.back();return true;}
       if(code==='PageDown'||code==='PageUp'){flipEmotes();return true;}
-      if(/^Digit[1-8]$/.test(code)&&!g.input.padActive){
+      if(g.input.padActive&&code==='KeyR'){
+        $('panel').querySelector<HTMLButtonElement>('.wc-wheel-signature')?.click();
+        return true;
+      }
+      if(/^Digit[1-9]$/.test(code)&&!g.input.padActive){
         currentEmotes()[Number(code[5])-1]?.click();
         return true;
       }

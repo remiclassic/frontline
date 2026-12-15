@@ -21,11 +21,12 @@ export class FootShadows {
     this.mesh.frustumCulled=false;
     this.mesh.count=0;
   }
-  add(rig: SoldierRig, distanceSquared: number) {
+  add(rig: SoldierRig, distanceSquared: number, contacts:readonly {planted:boolean}[]=rig.support) {
     const k=1-smoothstep(81,196,distanceSquared);
     if (k<.01) return;
-    for (const q of rig.support) {
-      if (!q.planted || this.mesh.count>=this.mesh.instanceMatrix.count) continue;
+    for (let i=0;i<rig.support.length;i++) {
+      const q=rig.support[i];
+      if (!contacts[i].planted || this.mesh.count>=this.mesh.instanceMatrix.count) continue;
       rotation.setFromUnitVectors(up,q.normal).multiply(yaw.setFromAxisAngle(up,q.yaw));
       point.set(0,.009,-.051).applyQuaternion(rotation).add(q.world);
       scale.set(.158*k,1,.25*k);

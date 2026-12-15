@@ -26,6 +26,8 @@ import { tourIndex, trenchIndex, skyfallIndex, skyfallFields } from '../core/Rot
 import { BattlefieldPicker } from './BattlefieldPicker';
 import { WalkingTrail, drawTrail, nextLandmark } from './Trail';
 import { MatchShop } from './MatchShop';
+import { equippedMove, fieldWheel, fieldWheelKey, performEquipped } from './FieldEmotes';
+import { activeCelebration, stopCelebration } from '../sim/FieldCelebration';
 import { skyfallPreset, dropSizes, checkLayout, fieldModes, fitsMode, railAvailable, selectField, suggestedSettings } from '../core/Battlefields';
 import { IronBrief, ironSizes } from './IronBrief';
 import { NightBrief } from './NightBrief';
@@ -68,7 +70,7 @@ import { DRILLS, DRILL_IDS } from '../core/Training';
 import { listSaves, exportSaves, importSaves, clearSaves } from '../core/SaveData';
 import { FIRE_MODE_NAMES, CLASSES, CLASS_IDS, TEAMS, WEAPONS, SQUAD_NAMES, MODES, MODE_IDS, DIFFICULTY, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, MINUTE_OPTS, TICKET_OPTS, DEFAULT_BATTLE, type BattleConfig, type ClassId , PRESETS, PRESET_IDS, presetOf, applyPreset, type PresetId } from '../config';
 import { LAURELS } from '../core/Regalia';
-import { MEDALS, RANKS, rankOf, masteryOf, ACHIEVEMENTS, COSMETICS, DAILY_XP, needText, type Career } from '../core/Career';
+import { MEDALS, RANKS, rankOf, masteryOf, ACHIEVEMENTS, COSMETICS, DAILY_XP, needText, celebrationName, type Career } from '../core/Career';
 import { MAPS, MAP_IDS } from '../world/maps';
 import { loadCustomMaps } from '../world/MapStore';
 import { mapPreview } from './MapPreview';
@@ -357,7 +359,12 @@ export class UI {
       if (b && !(b as HTMLButtonElement).disabled && (e as MouseEvent).relatedTarget && !b.contains((e as MouseEvent).relatedTarget as Node)) game.audio.uiHover();
     });
     $('deployBtn').addEventListener('click', () => { game.audio.uiClick(); game.deploy(); });
-    $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) this.closeModal(); });
+    $('modal').addEventListener('click', (e) => {
+      if(e.target===$('modal')){
+        if(this.modalKind==='field-emotes')game.resume();
+        else this.closeModal();
+      }
+    });
     this.menuFoot();
   }
 
@@ -497,6 +504,11 @@ export class UI {
     if (qs) qs.textContent = `${rm?.name ?? 'Battlefield'} · ${MODES[r.mode].name} · ${r.teamSize} v ${r.teamSize} · ${DIFFICULTY[r.difficulty].name}`;
   }
 
+  emoteInput(code:string) {
+    if(this.modalKind!=='field-emotes')return false;
+    fieldWheelKey(this.game,$('modalBox'),code);
+    return true;
+  }
   packInput(code: string) {
     if (this.modalKind !== 'pack') return false;
     if (code === 'KeyV' || code === 'BracketRight') {
@@ -567,8 +579,10 @@ export class UI {
         break;
       case 'pack-back': this.closeModal(); g.resume(); break;
       case 'pack': this.openModal('pack'); break;
+      case 'field-pose': if(this.modalKind==='field-emotes')performEquipped(g);break;
       case 'packed': {
         const m = g.match!, p = m.player, pc = g.pc!, tag = el.dataset.pack!;
+        if(tag==='emotes'){this.openModal('field-emotes');break;}
         const item = el.dataset.item as import('../sim/Match').Supply;
         if(tag==='locker'){
           void withLockerLock(()=>{
@@ -579,6 +593,7 @@ export class UI {
           break;
         }
         if (tag === 'wave' || tag === 'point' || tag === 'cheer' || tag === 'signal') {
+          stopCelebration(p);
           g.audio.whistle();
           p.gesture = tag; p.gestureUntil = m.time + 2;
           for (const t of m.squad) if (t !== p && t.state === 'alive' && !t.vehicle && p.dist2(t) < 225) {
@@ -925,6 +940,12 @@ export class UI {
       box.querySelector<HTMLButtonElement>('[data-act=arsenal]')?.focus({preventScroll:true});
       return;
     }
+    if(kind==='field-emotes') {
+      $('pause').classList.remove('show');
+      $('modal').classList.add('show');
+      fieldWheel(g,box);
+      return;
+    }
     if (kind === 'pack') {
       const m = g.match!, p = m.player, pc = g.pc!;
       const skills=pc.abilities.slots(m);
@@ -943,7 +964,8 @@ export class UI {
         <h3>View · ${pc.thirdPerson ? 'Third person' : 'First person'}</h3>${button('camera',pc.thirdPerson ? 'Switch to first person' : 'Switch to third person')}${button('shoulder',pc.shoulder>0 ? 'Use left shoulder' : 'Use right shoulder')}</section>
           <section>${field}<h3>Supplies</h3>${supplies.map(([k,n])=>m.parcel(p,k)?button('take','Collect '+n,k):'').join('')}
         ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
-        <h3>Signal your squad</h3>${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}${button('signal','Rally')}</section></div>
+        <h3>Signal your squad</h3>${button('emotes','Emote wheel · '+celebrationName(equippedMove(g))+(g.touch?'':'  ['+(g.input.padActive?'View + ↑':keyName(d.binds.F2??'F2'))+']'))}
+        ${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}${button('signal','Rally')}</section></div>
         ${m.squad.filter(s=>s.companion).map(s=>`<p class="prose"><b>${esc(s.name)} · ${s.ai?.trait ?? 'You'} · Bond ${s.companion!.bond}/100</b><br>${esc(s.companion!.bio)} · ${s.companion!.missions} missions · ${s.companion!.rescues} rescues · ${s.companion!.banners} captures</p>`).join('')}`;
       $('modal').classList.add('show');
       box.querySelector('button')?.focus({preventScroll:true});
@@ -1151,6 +1173,12 @@ export class UI {
     $('modal').classList.add('show');
   }
   closeModal() {
+    if(this.modalKind==='field-emotes'){
+      // A tap or click on the wheel can also generate a mouse edge before
+      // the previous capture has finished releasing. Consume it here.
+      this.game.input.btnPressed.fill(false);
+      this.game.input.mouseDX=this.game.input.mouseDY=0;
+    }
     this.journal?.dispose();
     this.journal = undefined;
     this.trainingMap?.dispose();
@@ -1610,7 +1638,9 @@ export class UI {
     const mount = p.vehicle?.mountAt(p.seat);
     const primary = p.vehicle?.operator === p;
     $('markers').classList.toggle('hidden',pc.watchingDrop);
-    const showCh = alive && !pc.watchingDrop && !pc.freeLook && !pc.build.open && (inVeh ? primary || !!mount : !pc.scoped && !this.game.vm?.aimDotVisible);
+    const celebrating=!!activeCelebration(p,m.time);
+    $('hud').classList.toggle('celebrating',celebrating);
+    const showCh = alive && !celebrating && !pc.watchingDrop && !pc.freeLook && !pc.build.open && (inVeh ? primary || !!mount : !pc.scoped && !this.game.vm?.aimDotVisible);
     ch.style.opacity = showCh ? (!inVeh && p.sprinting ? '0.35' : '1') : '0';
     ch.classList.toggle('missile', mount?.kind === 'missile');
     const cycling = primary && p.vehicle!.cooldown > 0 && (!p.vehicle!.mech || !p.vehicle!.ammo || p.vehicle!.mech.frame === 'siege');

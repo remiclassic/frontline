@@ -786,7 +786,7 @@ export class Game {
       else if(run.has('float') && this.terrain.heightAt(p.pos.x,p.pos.z)>0) f('ashore');
     } else if(id==='fieldpack') {
       if (pc.thirdPerson) f('view');
-      if (p.gestureUntil>m.time) f('signal');
+      if (p.gestureUntil>m.time||p.celebrationUntil>m.time) f('signal');
     } else if(id==='haven') {
       const patient=m.squad.find(o=>o!==p);
       if (p.carrying) f('lift');
@@ -1599,6 +1599,7 @@ export class Game {
     inp.onKey = (code) => {
       if(this.locker.active)return;
       if(this.honors.stage){this.honors.key(code);return;}
+      if(this.ui.emoteInput(code))return;
       if(this.ui.frostKey(code))return;
       if(code==='KeyL'&&this.frost&&this.state==='playing'&&!this.ui.modalOpen){
         this.frost.light();return;
@@ -1631,6 +1632,12 @@ export class Game {
       if (this.camp && this.state === 'menu' && this.camp.key(code)) return;
       if (this.ui.shop.key(code)) return;
       if (this.ui.packInput(code)) return;
+      if(code==='F2'&&this.state==='playing'&&!this.ui.modalOpen&&!this.ui.mapOpen&&
+          this.match?.player.state==='alive'&&!this.match.drop?.active&&!this.match.over){
+        this.pause(false);
+        this.ui.openModal('field-emotes');
+        return;
+      }
       if (code === 'Backspace' && this.state === 'playing' && this.match?.player.state === 'alive') {
         this.pause(); this.ui.openModal('pack'); return;
       }

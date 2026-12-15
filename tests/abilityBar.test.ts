@@ -79,6 +79,21 @@ function controller() {
   };
   return {inp,frame};
 }
+test('View and D-pad Up open the emote wheel without spilling into orders or the map',()=>{
+  const {inp,frame}=controller();
+  frame(8,12);
+  expect(inp.hit('F2')).toBe(true);
+  frame(12);
+  expect(inp.down('KeyQ')||inp.down('KeyM')).toBe(false);
+  frame();
+  frame(8,12);
+  frame(8);
+  frame();
+  expect(inp.hit('KeyM')).toBe(false);
+  frame(6,8,12);
+  expect(inp.hit('Slash')).toBe(true);
+  expect(inp.hit('F2')).toBe(false);
+});
 test('LT and D-pad Up never double-trigger a signature and an order',()=>{
   const {inp,frame}=controller();
   frame(6,12);

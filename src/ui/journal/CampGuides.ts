@@ -33,6 +33,7 @@ export const campGuides: JournalTopic[] = [
       'Open Residents [KeyT] and select a name. The marker follows that person as they walk.',
       'Get close and tap a resident, or face them and press [KeyE]. Choose a question or open their station.',
       'Choose Emotes [KeyG] near a visitor. Try a dance, or choose More for a second page of gestures.',
+      'The center of the wheel plays your equipped celebration. Use Characters → Celebrations to change it for each animal.',
     ],
     tip: 'For a quick greeting, press [KeyH] while walking around camp. A nearby resident may wave back.',
     tags: 'npc social online players friends chat conversation find people gesture sit bow salute',
