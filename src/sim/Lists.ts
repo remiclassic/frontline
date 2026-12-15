@@ -1,10 +1,15 @@
-import { angleDiff, clamp, mulberry32, yawTo } from '../core/math';
+import { angleDiff, clamp, lerp, mulberry32, yawTo } from '../core/math';
 import { Fighter, type MeleeEvent, type MeleeInput, type MeleeWeapon } from './Melee';
 
 const STEP = 1 / 120, READY = 3, ROUND = 75, BREAK = 4;
 const lanes = [0, -3.3, 3.3, -6.6, 6.6];
 const arms: MeleeWeapon[] = ['longsword', 'axe', 'sabre', 'longsword', 'maul'];
 const distance = (a: Fighter, b: Fighter) => Math.hypot(b.x - a.x, b.z - a.z);
+
+type Sample = Pick<Fighter, 'x'|'z'|'yaw'|'progress'|'phase'>;
+function capture(o: Sample, f: Fighter) {
+  o.x=f.x; o.z=f.z; o.yaw=f.yaw; o.progress=f.progress; o.phase=f.phase;
+}
 
 /** A bot samples the visible state on a reaction clock. Its choices enter
  * exactly the same action queue and stamina rules as a player's presses. */
@@ -136,6 +141,8 @@ function separate(fighters: Fighter[]) {
 export class Lists {
   readonly fighters: Fighter[] = [];
   readonly player: Fighter | null;
+  readonly poses: Sample[];
+  private readonly previous: Sample[];
   readonly score: [number, number] = [0, 0];
   round = 1;
   phase: 'ready' | 'fight' | 'break' | 'over' = 'ready';
@@ -158,6 +165,9 @@ export class Lists {
       }
     }
     this.player = weapon ? this.fighters[0] : null;
+    const sample = () => this.fighters.map(({x,z,yaw,progress,phase})=>({x,z,yaw,progress,phase}));
+    this.previous = sample();
+    this.poses = sample();
     this.ready();
   }
 
@@ -167,6 +177,8 @@ export class Lists {
     this.winner = null;
     this.bots = this.fighters.map(f => {
       f.reset(lanes[f.id % 5], f.team ? -5.8 : 5.8, f.team ? Math.PI : 0);
+      capture(this.previous[f.id],f);
+      capture(this.poses[f.id],f);
       return new Rival(this.random, this.player);
     });
   }
@@ -231,8 +243,21 @@ export class Lists {
     const held = { guard:input.guard, yaw:input.yaw, right:input.right, forward:input.forward };
     while (this.clock + 1e-10 >= STEP) {
       this.clock -= STEP;
+      if (this.clock + 1e-10 < STEP) for (const f of this.fighters) capture(this.previous[f.id],f);
       this.tick(this.pressed ? { ...held, ...this.pressed } : held, events);
       this.pressed = undefined;
+    }
+    // Present one continuous path between the last two resolved ticks.
+    // At 144 Hz some frames have no tick at all. Sampling the raw position
+    // would repeatedly brake the feet and pitch the shoulders forward.
+    const u = Math.max(0,this.clock/STEP);
+    for (const f of this.fighters) {
+      const a=this.previous[f.id], p=this.poses[f.id];
+      p.x=lerp(a.x,f.x,u);
+      p.z=lerp(a.z,f.z,u);
+      p.yaw=a.yaw+angleDiff(a.yaw,f.yaw)*u;
+      p.phase=f.phase;
+      p.progress=a.phase===f.phase ? lerp(a.progress,f.progress,u) : f.progress;
     }
     return events;
   }

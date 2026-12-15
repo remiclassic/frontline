@@ -366,7 +366,8 @@ export class SoldierRig {
   private readonly launchRotation=[new THREE.Quaternion(),new THREE.Quaternion()];
   private readonly launchSole=[new THREE.Vector3(),new THREE.Vector3()];
   protected stance = 0;
-  private readonly placement = new FootPlacement();
+  protected createFootPlacement() { return new FootPlacement(); }
+  private readonly placement = this.createFootPlacement();
   readonly support = this.placement.support;
   /** Off-duty seating can substitute its own solved contacts for inspection. */
   get contacts():Array<{planted:boolean;world:THREE.Vector3;normal:THREE.Vector3}> {

@@ -145,9 +145,9 @@ export class ArenaHUD {
     else return;
     this.hold=.68;
   }
-  private mark(f:Fighter,stage:ArenaStage,selected:boolean){
+  private mark(f:Fighter,stage:ArenaStage,selected:boolean,at:Pick<Fighter,'x'|'z'>){
     const el=this.markers[f.id];
-    point.set(f.x,2.24,f.z).project(stage.camera);
+    point.set(at.x,2.24,at.z).project(stage.camera);
     const x=Math.round((point.x+1)*innerWidth*.5),y=Math.round((1-point.y)*innerHeight*.5);
     // A close opponent can fill the entire frame. Keep the clock readable
     // and retain their health just below it while the focus is held.
@@ -179,7 +179,7 @@ export class ArenaHUD {
     }
     for(const f of m.fighters){
       if(f===p)this.markers[f.id].hidden=true;
-      else this.mark(f,stage,controls.target===f&&!seated);
+      else this.mark(f,stage,controls.target===f&&!seated,m.poses[f.id]);
     }
     text(n.banner,m.phase==='ready'?'Ready  ·  '+seconds:m.phase==='break'?
       (m.winner===null?'Draw':teamNames[m.winner]+' wins the round')+'  ·  '+seconds:'');

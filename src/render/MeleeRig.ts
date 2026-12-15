@@ -1,12 +1,13 @@
 import * as THREE from 'three/webgpu';
 import type { ClassId } from '../config';
-import { damp, lerp, smoothstep } from '../core/math';
+import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { CLASS_CHARACTER } from '../sim/CreatureMovement';
 import type { Fighter, MeleeWeapon } from '../sim/Melee';
 import { Soldier } from '../sim/Soldier';
 import { sharedMat, release } from '../world/Geo';
 import { CharacterRig } from './creatures/CharacterRig';
 import { FIGURE } from './creatures/Figure';
+import { MeleeFootwork } from './MeleeFootwork';
 import { elbowCuff, lowerGrip, meleeArt, tournamentKit } from './MeleeArt';
 import { MeleeMotion } from './MeleeMotion';
 import { MeleeTrail } from './MeleeTrail';
@@ -20,6 +21,7 @@ const axis=new THREE.Vector3(),pole=new THREE.Vector3(),delta=new THREE.Vector3(
 const up=new THREE.Vector3(0,1,0),groundTurn=new THREE.Euler(-Math.PI/2,0,0,'YXZ');
 const disc=new THREE.CircleGeometry(1,20).rotateX(-Math.PI/2);
 const shade=new THREE.MeshBasicMaterial({color:0x211626,transparent:true,opacity:.58,vertexColors:true,depthWrite:false});
+type Sample=Pick<Fighter,'x'|'z'|'yaw'|'progress'>;
 const falloff=new Float32Array(disc.attributes.position.count*4).fill(1);
 for(let i=7;i<falloff.length;i+=4)falloff[i]=0;
 disc.setAttribute('color',new THREE.BufferAttribute(falloff,4));
@@ -51,6 +53,8 @@ export class MeleeRig extends CharacterRig {
   eyeHeight:number;
   get footfall(){return this.body.gait.contact!==-1;}
 
+  protected override createFootPlacement(){return new MeleeFootwork();}
+
   constructor(f:Fighter,cls:ClassId=cast[f.id%cast.length]){
     const s=new Soldier(f.id,'',f.team,cls),id=CLASS_CHARACTER[cls];
     s.state='alive';
@@ -60,7 +64,7 @@ export class MeleeRig extends CharacterRig {
     this.body=s;
     this.offDuty=true;
     this.quiet=true;
-    this.stance=.128;
+    this.stance=.076;
     const shape=FIGURE[id];
     this.eyeHeight=shape.thigh+shape.shin+shape.torso*.55;
     this.root.name='Lists · '+id;
@@ -87,14 +91,15 @@ export class MeleeRig extends CharacterRig {
     this.firstPerson(false);
     this.animate(f,dt,t,false,reducedMotion,true);
   }
-  tick(f:Fighter,dt:number,t:number,medium=false,reducedMotion=false){
-    this.animate(f,dt,t,medium,reducedMotion,false);
+  tick(f:Fighter,dt:number,t:number,medium=false,reducedMotion=false,at:Sample=f){
+    if(!dt&&t===this.lastTime)return;
+    this.animate(f,dt,t,medium,reducedMotion,false,at);
   }
 
-  private animate(f:Fighter,dt:number,t:number,medium:boolean,reduced:boolean,preview:boolean){
+  private animate(f:Fighter,dt:number,t:number,medium:boolean,reduced:boolean,preview:boolean,at:Sample=f){
     const s=this.body,down=f.phase==='down',g=s.gait,pose=this.pose;
     const reset=t<this.lastTime||t-this.lastTime>.35||f.weapon!==this.equipped||
-      (!down&&s.state==='dead')||Math.hypot(f.x-s.pos.x,f.z-s.pos.z)>1.75;
+      (!down&&s.state==='dead')||Math.hypot(at.x-s.pos.x,at.z-s.pos.z)>1.75;
     if(f.weapon!==this.equipped){
       this.equipped=f.weapon;
       this.weapon.geometry=meleeArt(f.weapon,f.team);
@@ -102,7 +107,7 @@ export class MeleeRig extends CharacterRig {
     }
     if(reset){
       s.spawnCount++;
-      s.pos.set(f.x,0,f.z);
+      s.pos.set(at.x,0,at.z);
       this.moving=0;
       s.lastHurtT=s.impactAt=-99;
     }
@@ -119,12 +124,12 @@ export class MeleeRig extends CharacterRig {
     this.lastHp=f.hp;
     this.setLod(medium&&!this.first?1:0);
     if(this.first)for(const arm of this.armU)arm.geometry=elbowCuff(this.character,f.team);
-    pose.sample(f,t,preview,reduced,reset);
+    pose.sample(f,t,preview,reduced,reset,at.progress);
     s.state=down?'dead':'alive';
     g.begin(s);
-    s.yaw=f.yaw;
-    s.pos.set(f.x,0,f.z);
-    g.dodgePhase=f.phase==='dodge'?f.progress:1;
+    s.yaw=at.yaw;
+    s.pos.set(at.x,0,at.z);
+    g.dodgePhase=f.phase==='dodge'?at.progress:1;
     g.dodge=Math.sin(g.dodgePhase*Math.PI);
     g.finish(s,dt);
     g.dodgeSide=g.lateral;
@@ -133,8 +138,8 @@ export class MeleeRig extends CharacterRig {
     this.moving=damp(this.moving,Math.min(1,g.speed/3.15),17,dt);
     this.root.position.copy(s.pos);
     this.root.rotation.y=s.yaw;
-    const lie=down?smoothstep(0,.63,f.progress):0;
-    this.update(s,{dt,t,medium,ground:floor,move:this.moving,crouch:pose.load,prone:0,lie,
+    const lie=down?smoothstep(0,.63,at.progress):0;
+    this.update(s,{dt,t,medium,ground:floor,move:this.moving,crouch:pose.load*.56,prone:0,lie,
       reviving:false,kick:0});
     this.gun.visible=false;
     const shape=FIGURE[this.character];
@@ -148,9 +153,13 @@ export class MeleeRig extends CharacterRig {
   private hold(f:Fighter,dt:number,preview:boolean){
     const p=this.pose, item=this.weapon,shape=FIGURE[this.character], gap=lowerGrip(f.weapon);
     const release=f.phase==='release', effort=f.phase==='windup'||release;
-    this.spine.rotation.x+=p.lean;
-    this.spine.rotation.y+=p.twist*(this.first?.375:1);
-    this.spine.rotation.z+=p.bank;
+    // The underlying stride already pitches under acceleration and banks
+    // into turns. Leave room for the shoulders to lead a strike without
+    // throwing the chest past the supporting knee.
+    const chest=this.spine.rotation;
+    chest.set(clamp(chest.x*.5+p.lean*.78,-.41,.22),
+      clamp(chest.y+p.twist*(this.first?.375:.85),-1,1),
+      clamp(chest.z*.47+p.bank*.62,-.145,.145));
     frame.multiplyQuaternions(this.hips.quaternion,this.spine.quaternion);
     inverse.copy(frame).invert();
     // Keep the eyes on the opponent through the turn, with a little lead.
@@ -164,6 +173,12 @@ export class MeleeRig extends CharacterRig {
     // Project the glove targets through the same frame as the coat. A
     // slightly lowered presentation in first person exposes the full guard.
     right.copy(p.grip).multiplyScalar(reach/.57);
+    // Extend through the shoulder girdle on a thrust. Both shoulders
+    // follow the hands, keeping the reach without folding at the waist.
+    const drive=smoothstep(.28,.52,-p.lean);
+    for(const arm of this.armU)arm.position.z-=.079*drive;
+    right.z-=.082*drive;
+    right.y-=.116*drive;
     if(this.first){right.z-=.081;right.y-=.022;right.x*=.89;}
     right.y+=shape.torso*.47;
     within(r.position,right,reach);

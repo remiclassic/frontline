@@ -9,6 +9,65 @@ import {Lists} from '../src/sim/Lists';
 const weapons:MeleeWeapon[]=['longsword','sabre','axe','maul'];
 const dt=1/60;
 
+it('keeps a full stride between simulation ticks, including slow motion and high refresh rates',()=>{
+  for(const hz of [30,60,144,240]){
+    const match=new Lists('sabre',17),f=match.player!,r=new MeleeRig(f);
+    match.step(3);
+    let t=0,min=Infinity,max=0,lean=0;
+    const lift=[0,0];
+    while(t<.95){
+      const step=(t>.5&&t<.55?.26:1)/hz;
+      const z=r.root.position.z;
+      match.step(step,{forward:1});
+      r.tick(f,step,t+=step,false,false,match.poses[0]);
+      r.root.updateMatrixWorld(true);
+      if(t<.39)continue;
+      const speed=(z-r.root.position.z)/step;
+      min=Math.min(min,speed);
+      max=Math.max(max,speed);
+      lean=Math.max(lean,Math.acos(r.joints.spine.matrixWorld.elements[5]));
+      for(let i=0;i<2;i++)lift[i]=Math.max(lift[i],r.boot[i].matrixWorld.elements[13]);
+    }
+    expect(min).toBeGreaterThan(4.78);
+    expect(max).toBeLessThan(4.82);
+    expect(lean).toBeLessThan(.18);
+    expect(Math.min(...lift)).toBeGreaterThan(.15);
+    r.dispose();
+  }
+});
+
+it('lifts the free boot through turns and keeps the torso over the stance during a moving strike',()=>{
+  for(const cls of ['scout','rifleman','support','leader'] as const){
+    const f=new Fighter(0,0,'longsword'),r=new MeleeRig(f,cls);
+    const feet=[new Vector3(),new Vector3()],v=new Vector3();
+    let slide=0,travel=0,lean=0,guard=0,spacing=Infinity;
+    for(let frame=0;frame<235;frame++){
+      f.advance(dt,{guard:frame<100,right:frame<80?1:frame<120?-.7:0,
+        yaw:frame<60?0:Math.min(1.4,(frame-60)*.034),
+        attack:frame===123?'thrust':undefined,forward:frame>120?.72:0},[]);
+      r.tick(f,dt,frame*dt,frame<80);
+      r.root.updateMatrixWorld(true);
+      const tilt=Math.acos(r.joints.spine.matrixWorld.elements[5]);
+      lean=Math.max(lean,tilt);
+      if(f.phase==='guard')guard=Math.max(guard,tilt);
+      for(let i=0;i<2;i++){
+        const p=feet[i];
+        v.setFromMatrixPosition(r.boot[i].matrixWorld);
+        const distance=Math.hypot(p.x-v.x,p.z-v.z);
+        if(frame&&p.y<.014&&v.y<.014)slide+=distance;
+        travel+=distance;
+        p.copy(v);
+      }
+      if(frame>25&&frame<60)spacing=Math.min(spacing,feet[0].distanceTo(feet[1]));
+    }
+    expect(guard,cls).toBeLessThan(.21);
+    expect(lean,cls).toBeLessThan(.46);
+    expect(slide/travel,cls).toBeLessThan(.01);
+    expect(spacing,cls).toBeGreaterThan(.15);
+    r.dispose();
+  }
+});
+
 it('keeps both gloves on the grip and the blade aligned to the hit arc across different body sizes',()=>{
   const point=new Vector3(),tip=new Vector3(),reach=new Vector3();
   for(const cls of ['leader','scout','rifleman','support'] as const){

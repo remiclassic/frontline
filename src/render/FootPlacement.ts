@@ -418,6 +418,14 @@ export class FootPlacement {
     }
   }
 
+  protected travelBias(g: Soldier['gait'], reset: boolean) {
+    // Hysteresis prevents swapping lead legs at the pure strafe boundary.
+    if (reset || !this.moving || Math.abs(g.forward) > .32) this.reversing = g.forward < -.15;
+    // On a lateral climb a wide boot can cross the opposite lane.
+    const align=g.stairs>0?.728:.65+.10*smoothstep(3.45,5.1,g.speed);
+    return Math.atan2(g.lateral, Math.abs(g.forward)) * (this.reversing ? align : -align);
+  }
+
   update(s: Soldier, input: RigInput, feet: Vector3[], width: number, stagger: number,
          kneel: number, sprint: number, spring: number, teleported: boolean, legLength: number) {
     const { dt, t } = input, g = s.gait;
@@ -484,13 +492,7 @@ export class FootPlacement {
       return;
     }
     if (moving) {
-      // Face diagonally into lateral travel while keeping the chest on aim.
-      // Hysteresis prevents swapping lead legs at the pure strafe boundary.
-      if (reset || !this.moving || Math.abs(g.forward) > .32) this.reversing = g.forward < -.15;
-      // Turn farther into a flight of steps. On a lateral climb a wide
-      // boot that centres on a tread otherwise crosses the opposite lane.
-      const align=g.stairs>0?.728:.65+.10*smoothstep(3.45,5.1,g.speed);
-      const bias = Math.atan2(g.lateral, Math.abs(g.forward)) * (this.reversing ? align : -align);
+      const bias = this.travelBias(g,reset);
       this.facing = dampAngle(this.facing, yaw+bias, 16, dt);
       this.turnStep = -1;
       this.turning = false;

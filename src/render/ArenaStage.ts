@@ -129,7 +129,7 @@ export class ArenaStage {
       if(personal)this.punch=e.kind==='block'?.36:1;
     }
   }
-  private poseViewer(dt:number,fighters:Fighter[]){
+  private poseViewer(dt:number,match:Lists){
     const q=TOURNEY_SEATS[this.seat], s=this.guest, v=this.viewer;
     const reduced=this.game.settings.data.reducedMotion;
     s.pos.set(q.x,q.y+.4,q.z);
@@ -140,7 +140,7 @@ export class ArenaStage {
     v.update(s,{dt,t:this.t,move:0,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:floor});
     v.relax(s,this.t,dt,0,'sit',reduced,true,floor);
     let x=0,z=0,n=0;
-    for(const f of fighters)if(f.hp>0){x+=f.x;z+=f.z;n++;}
+    for(const f of match.fighters)if(f.hp>0){x+=match.poses[f.id].x;z+=match.poses[f.id].z;n++;}
     if(n){x/=n;z/=n;}
     const cam=this.camera;
     // Offset over one shoulder for a clear line past the player's ears.
@@ -155,19 +155,19 @@ export class ArenaStage {
     cam.fov=clamp((this.gallery?49:68)/cam.aspect, this.gallery?29:42,82);
     this.seatChanged=false;
   }
-  private follow(player:Fighter,controls:MeleeControls){
+  private follow(player:Fighter,controls:MeleeControls,at:Pick<Fighter,'x'|'z'>){
     const cam=this.camera,opts=this.game.settings.data;
     const yaw=controls.yaw, sin=Math.sin(yaw),cos=Math.cos(yaw);
     const impact=this.punch*opts.shake*.022;
     if(this.first){
       cam.fov=clamp(opts.fov,68,94);
-      cam.position.set(player.x,this.rigs[player.id].eyeHeight,player.z);
+      cam.position.set(at.x,this.rigs[player.id].eyeHeight,at.z);
       cam.rotation.set(-controls.pitch+impact,yaw,impact*.42,'YXZ');
     }else{
       const side=Math.min(.6,cam.aspect*.43);
       const pitch=controls.pitch+.145;
       const boom=2.68*Math.cos(pitch);
-      cam.position.set(player.x+sin*boom+cos*side,1.64+Math.sin(pitch)*2.68,player.z+cos*boom-sin*side);
+      cam.position.set(at.x+sin*boom+cos*side,1.64+Math.sin(pitch)*2.68,at.z+cos*boom-sin*side);
       cam.fov=clamp(opts.fov*.8,55,76);
       cam.rotation.set(-pitch-.015+impact,yaw+Math.atan2(side,boom+2.25),impact*.45,'YXZ');
     }
@@ -188,8 +188,8 @@ export class ArenaStage {
       cam.lookAt(.17,1.28,0);
       cam.fov=narrow?79:46;
       cam.setViewOffset(innerWidth,innerHeight,narrow?0:-innerWidth*.215,narrow?innerHeight*.255:0,innerWidth,innerHeight);
-    }else if(seated)this.poseViewer(dt,match.fighters);
-    else this.follow(match.player!,controls);
+    }else if(seated)this.poseViewer(dt,match);
+    else this.follow(match.player!,controls,match.poses[match.player!.id]);
     this.watching=seated;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
@@ -203,7 +203,7 @@ export class ArenaStage {
       if(preview)rig.preview(f,dt,this.t,reduced);
       else{
         const distance=Math.hypot(f.x-cam.position.x,f.z-cam.position.z);
-        rig.tick(f,dt,this.t,distance>12,reduced);
+        rig.tick(f,dt,this.t,distance>12,reduced,match.poses[f.id]);
         if(dt&&rig.footfall&&match.phase==='fight'){
           if(hero)this.game.audio.step(false,false,'sand');
           else if(distance<10)this.game.audio.stepAt(f.x,0,f.z,'sand',distance>5);

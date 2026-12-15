@@ -200,11 +200,11 @@ export class CrownArena {
     const {game:g,match:m,controls:c}=this,p=m.player;
     const preview=this.mode==='rack'||this.mode==='help';
     const active=this.mode==='play';
+    const step=active&&this.hold>0?.26*dt:dt;
     if(active){
       this.seatDelay=Math.max(0,this.seatDelay-dt);
       const action=p?.hp?c.sample(dt,p,m.fighters,g.input,g.settings.data):{};
       const phase=m.phase;
-      const step=this.hold>0?.26*dt:dt;
       this.hold=Math.max(0,this.hold-dt);
       for(const e of m.step(step,action))this.effect(e);
       if(phase!==m.phase){
@@ -213,7 +213,7 @@ export class CrownArena {
         if(m.phase!=='ready')g.audio.play('bronze','sfx',.62,m.phase==='fight'?1.32:.68);
       }
     }else if(this.mode==='result')m.step(dt);
-    this.stage.draw(this.mode==='pause'?0:dt,m,c,preview,!preview&&this.seated);
+    this.stage.draw(this.mode==='pause'?0:step,m,c,preview,!preview&&this.seated);
     this.hud?.update(dt,m,this.stage,c,this.seated);
     g.audio.setIndoor(0);
     g.audio.update(dt,undefined,false,this.mode==='result'?(p&&m.winner===1?'loss':'win'):

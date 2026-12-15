@@ -40,18 +40,20 @@ export class MeleeMotion extends Pose {
   private readonly from=new Pose();
   private readonly rest=new Pose();
   private phase?:MeleePhase;
+  private progress=0;
 
   /** The release is phase-locked to Fighter.contacts. Charge, checks and
    * recovery can be interrupted, so start each from the *displayed* pose. */
-  sample(f:Fighter,t:number,preview:boolean,reduced:boolean,reset:boolean){
-    const p=f.progress, two=!!lowerGrip(f.weapon), heavy=f.weapon==='maul'||f.weapon==='axe';
+  sample(f:Fighter,t:number,preview:boolean,reduced:boolean,reset:boolean,p=f.progress){
+    this.progress=p;
+    const two=!!lowerGrip(f.weapon), heavy=f.weapon==='maul'||f.weapon==='axe';
     const breath=reduced?0:Math.sin(t*2.4+f.id);
     const tired=(1-f.stamina/100)**2;
     const changed=f.phase!==this.phase||reset;
     if(changed)this.from.towards(this,1);
     this.rest.set(two?.131:.256,-.123-.054*tired+.013*breath,-.414,
       heavy?.74:.59,(heavy?1.07:.876)+.034*breath-.18*tired,-.35,
-      -.12,-.048,-.032,.24);
+      -.12,-.035,-.012,.24);
     if(preview){
       this.set(two?.246:.319,-.078+.015*breath,-.338,1.3,
         1.028+.023*breath,1.03,-.112,.02,-.057,.032);
@@ -103,9 +105,9 @@ export class MeleeMotion extends Pose {
    * sample, even for different shoulder widths and a curved sabre. */
   align(f:Fighter,origin:Vector3) {
     if(f.strike==='overhead'||(f.phase!=='release'&&f.phase!=='windup'))return;
-    const p=f.phase==='release'?f.progress:0;
+    const p=f.phase==='release'?this.progress:0;
     const weight=f.strike==='thrust'?smoothstep(.09,.37,p):
-      f.phase==='windup'?smoothstep(.54,.97,f.progress):1;
+      f.phase==='windup'?smoothstep(.54,.97,this.progress):1;
     if(!weight)return;
     const yaw=f.strike==='slash'?slashArc(f.side,p):0;
     const lateral=origin.x*Math.cos(yaw)-origin.z*Math.sin(yaw);
