@@ -20,6 +20,7 @@ import { SeatMotion } from './SeatMotion';
 import type { RideMotion } from './RideMotion';
 import { CasualtyMotion } from './CasualtyMotion';
 import { FootShadows } from './FootShadows';
+import { distantWalk } from './DistantGait';
 import { CameraSweep, equipmentContact } from '../player/CameraSweep';
 import type { Door } from '../world/Dynamic';
 import { CharacterRig } from './creatures/CharacterRig';
@@ -1178,13 +1179,18 @@ export class EntityViews {
         v.side=weight*s.gait.lateral;
       }
       const phase=-Math.cos(s.walkPhase),sw=v.swing*phase;
-      const stride=sw*(1-pk), crawl=.28*pk;
-      v.legL.rotation.x=damp(v.legL.rotation.x,s.vehicle?1.22:stride+ck*1.05-lie*.15,32,poseDt);
-      v.legR.rotation.x=damp(v.legR.rotation.x,s.vehicle?1.22:-stride-ck*.55+lie*.15,32,poseDt);
-      v.legL.rotation.z=damp(v.legL.rotation.z,v.side*phase*(1-pk)-crawl*(1+sw),32,poseDt);
-      v.legR.rotation.z=damp(v.legR.rotation.z,-v.side*phase*(1-pk)+crawl*(1-sw),32,poseDt);
       v.torso.rotation.x = -(0.14 * ck + (s.sprinting ? 0.24 : 0) + Math.abs(sw) * 0.04) * (1 - lie);
       v.torso.position.y = v.pelvisY + Math.abs(phase) * 0.03 * v.moveK;
+      if(s.gait.rate>0 && !s.vehicle && !down && ck<.01 && pk<.01 && lie<.01){
+        distantWalk(v.legL,v.legR,v.torso.position.y,s.walkPhase,s.gait,smoothstep(.045,.6,actual));
+      }else{
+        v.legL.matrixAutoUpdate=v.legR.matrixAutoUpdate=true;
+        const stride=sw*(1-pk), crawl=.28*pk;
+        v.legL.rotation.x=damp(v.legL.rotation.x,s.vehicle?1.22:stride+ck*1.05-lie*.15,32,poseDt);
+        v.legR.rotation.x=damp(v.legR.rotation.x,s.vehicle?1.22:-stride-ck*.55+lie*.15,32,poseDt);
+        v.legL.rotation.z=damp(v.legL.rotation.z,v.side*phase*(1-pk)-crawl*(1+sw),32,poseDt);
+        v.legR.rotation.z=damp(v.legR.rotation.z,-v.side*phase*(1-pk)+crawl*(1-sw),32,poseDt);
+      }
       const sprint = s.sprinting && !down ? 1 : 0;
       v.arms.rotation.x = down ? -0.9 * lie : pk > 0.5 ? Math.PI / 2 - 0.2 + s.pitch : s.climbing ? 1.2 + Math.sin(s.pos.y * 4) * 0.3 : s.pitch * (1 - sprint) - sprint * 0.55 + v.kick * 0.04 - v.torso.rotation.x;
       v.arms.rotation.y = sprint * 0.5 + (down ? 0.6 * lie : 0);

@@ -166,7 +166,10 @@ export class Gait {
     // Release the trailing heel before it can tug the pelvis down. The
     // flight interval takes up the extra travel as a walk becomes a run.
     const toeOff=smoothstep(2.41,3.72,speed)*(1-smoothstep(4.45,6.45,speed));
-    this.stance=this.stairs>0||s.crouch||s.prone?.54:.54-.25*blend-(.036+.22*(1-scale))*toeOff;
+    // Shorter legs need a little more flight at top speed to gather the
+    // trailing boot without snapping it forward at full extension.
+    const flight=.33*(1-scale)*smoothstep(5.1,6.8,speed);
+    this.stance=this.stairs>0||s.crouch||s.prone?.54:.54-.25*blend-(.036+.22*(1-scale))*toeOff-flight;
     this.rate=speed/this.stride;
     let before=Math.floor(s.walkPhase/Math.PI);
     if (this.landingTime===0) {

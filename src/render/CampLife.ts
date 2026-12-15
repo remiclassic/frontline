@@ -2,8 +2,9 @@ import * as THREE from 'three/webgpu';
 import { cloth, CULTURE } from './creatures/Culture';
 import { characterKit, characterLabel, characterMid } from './creatures/Species';
 import { CharacterRig } from './creatures/CharacterRig';
+import { distantWalk } from './DistantGait';
 import { Soldier } from '../sim/Soldier';
-import { damp, smoothstep } from '../core/math';
+import { damp, smoothstep, TAU } from '../core/math';
 import { worldMat } from './Look';
 import { tailJoint } from './creatures/Tails';
 import { FIGURE } from './creatures/Figure';
@@ -29,6 +30,11 @@ const roster = [
   ['work','beaver',12.62,-10.75,Math.PI/2],
   ['rounds','squirrel',12,15,-Math.PI/2],
 ] as const;
+
+function route(distance:number,cycles:number){
+  return {distance,cycles,stride:distance/cycles,stance:.54,forward:1,lateral:0};
+}
+const portage=route(7.98,7),rounds=route(6.15,6);
 
 function parcel(a:GeoAcc,width:number,medical:boolean) {
   a.box(0,-.205,-.38,width,.314,.335,medical?0xe3d7ac:0x986338);
@@ -171,7 +177,8 @@ export class CampLife {
       if(!root.visible)continue;
       let {u,v,heading}=w;
       const rest=task==='rest', carrying=task==='portage', walk=carrying||task==='rounds';
-      let step=0;
+      const path=carrying?portage:rounds;
+      let phase=0,weight=0;
       if(walk) {
         // Pause to receive or deliver the package at each end of the boardwalk.
         const a=(t+(carrying?3:7))%(carrying?18:14), half=carrying?9:7;
@@ -180,10 +187,12 @@ export class CampLife {
         // Trapezoidal speed along the same route, then turn during the stop.
         const f=(time<ramp ? time*time/(2*ramp) : rest<ramp ? duration-ramp-rest*rest/(2*ramp) : time-.5*ramp)/(duration-ramp);
         const d=a<half?f:1-f;
-        if(carrying) v+=7.98*d;
-        else u+=6.15*d;
+        if(carrying) v+=path.distance*d;
+        else u+=path.distance*d;
         heading+=Math.PI*(a<half?1:0)+Math.PI*smoothstep(duration+.6,half-.13,elapsed);
-        step=Math.sin(d*Math.PI*(carrying?14:12))*.385;
+        // Both legs of the route travel forward in the courier's local frame.
+        phase=TAU*(f*path.cycles+.5*path.stance);
+        weight=smoothstep(0,ramp,Math.min(time,rest));
       }
       const x=base.x-sg*u, z=base.z+v;
       // Keep the camera clear, including when walking through the infirmary.
@@ -208,13 +217,15 @@ export class CampLife {
       if(w.courier)w.courier.root.visible=false;
       const work=task==='medical'||task==='work'||task==='map';
       const breath=Math.sin((work?2.84:1.63)*t+v);
-      const hip=rest?.45:w.hip-.128*step*step;
+      const hip=rest?.45:w.hip-.019*weight*Math.cos(phase)**2;
       body.position.y=hip+.006*breath;
       body.rotation.x=work?-.13+breath*.074:rest?-.11:-.035;
       arms.rotation.x=work?.21*breath:.045*breath;
-      for(const side of [0,1]){
-        legs[side].position.y=hip;
-        legs[side].rotation.x=rest?.77:side?step:-step;
+      if(walk){
+        distantWalk(legs[0],legs[1],hip,phase,path,weight);
+      }else for(const leg of legs){
+        leg.position.y=hip;
+        leg.rotation.x=rest?.77:0;
       }
     }
   }

@@ -224,8 +224,9 @@ export interface RigInput {
   /** Walkable surface under the sole on the actor's current floor. */
   ground: (x: number, z: number, referenceY?: number) => number;
   medium?: boolean;
-  /** Plan a single swing over many separate low stones. */
-  paving?: boolean;
+  /** Plan one arc over low stones. An optional footprint query catches
+   * raised edges missed by the point probes. */
+  paving?: boolean | ((x:number,z:number,yaw:number)=>number|undefined);
   patient?: Soldier;
   using?: boolean;
   aim?: number;

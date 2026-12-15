@@ -47,7 +47,12 @@ function poolMesh(w:Workshop,y:number) {
 
 const colours=[0xb88b6a,0xab856b,0xb49376,0x96786b,0xad8870,0xc69e7a,0xbb9070,0x9b8277];
 const edge=(z:number)=>3.16+.19*Math.cos(.63*z)+.22*Math.cos(.29*z)+Math.min(.85,Math.max(0,(10-z)*.18));
-const pavers=new Map<string,{top:V3[]; y:number}[]>();
+// Quarter-metre cells keep sole samples local to one or two stones.
+// The whole avenue spans fewer than 256 such cells along Z.
+const cell=(coord:number)=>Math.floor(coord*4);
+const cellKey=(ix:number,iz:number)=>ix*256+iz;
+type Paver={top:V3[];y:number;edges:{x:number;z:number;b:number}[]};
+const pavers=new Map<number,Paver[]>();
 
 function inside(x:number,z:number,polygon:V3[]) {
   let found=false;
@@ -69,8 +74,56 @@ export function avenueSurfaceAt(x:number,z:number) {
 
 /** The sole probes only need the solid surface under the boot. */
 export function paverHeight(x:number,z:number){
-  const stones=pavers.get(`${Math.floor(x)},${Math.floor(z)}`);
+  const stones=pavers.get(cellKey(cell(x),cell(z)));
   if(stones)for(const stone of stones)if(inside(x,z,stone.top))return stone.y;
+}
+
+// Cache the actual rounded sole perimeter. Each side panel has one
+// triangle with two vertices on the sole. Sample along those edges too,
+// since a narrow kerb can fit entirely between the toe and the heel.
+const footprints=new WeakMap<THREE.BufferGeometry,number[]>();
+function solePoints(boot:THREE.BufferGeometry) {
+  const points=[0,0,0],p=boot.getAttribute('position');
+  const seen=new Set<string>();
+  function add(x:number,y:number,z:number) {
+    const key=x+','+y+','+z;
+    if(!seen.has(key))points.push(x,y,z);
+    seen.add(key);
+  }
+  for(let i=0;i<p.count;i+=3){
+    // Talons and studs can extend beyond the leather sole.
+    for(let j=i;j<i+3;j++)if(p.getY(j)<.095)add(p.getX(j),p.getY(j),p.getZ(j));
+    const base=[i,i+1,i+2].filter(j=>p.getY(j)===0);
+    if(base.length!==2)continue;
+    const [a,b]=base,x=p.getX(a),z=p.getZ(a),dx=p.getX(b)-x,dz=p.getZ(b)-z;
+    const steps=Math.ceil(Math.hypot(dx,dz)/.008);
+    for(let n=1;n<steps;n++)points.push(x+dx*n/steps,0,z+dz*n/steps);
+  }
+  footprints.set(boot,points);
+  return points;
+}
+
+/** Highest support beneath a level sole, including the sloped stone lips. */
+export function solePaverHeight(x:number,z:number,yaw:number,boot:THREE.BufferGeometry) {
+  const c=Math.cos(yaw),s=Math.sin(yaw),points=footprints.get(boot)??solePoints(boot);
+  let highest=-Infinity;
+  for(let i=0;i<points.length;i+=3){
+    const u=x+c*points[i]+s*points[i+2],v=z-s*points[i]+c*points[i+2];
+    const stones=pavers.get(cellKey(cell(u),cell(v)));
+    if(!stones)continue;
+    for(const stone of stones){
+      const y=points[i+1];
+      // The irregular top rises up to 1 mm above the centre.
+      let h=stone.y+.001;
+      if(h-y<=highest)continue;
+      for(const plane of stone.edges){
+        h=Math.min(h,plane.x*u+plane.z*v+plane.b);
+        if(h-y<=highest)break;
+      }
+      highest=Math.max(highest,h-y);
+    }
+  }
+  return highest===-Infinity?undefined:highest;
 }
 
 export function paving(w:Workshop) {
@@ -87,13 +140,23 @@ export function paving(w:Workshop) {
       part(.5,.5-nick()),part(.5,-.5+nick()),part(.5-nick(),-.5),part(-.5+nick(),-.5)];
     const bottom=top.map(([u,,v]):V3=>[x+(u-x)*1.097,y-.014,z+(v-z)*1.106]);
     loft(a,[bottom,top],colour,{capEnd:[x,h+.007,z]});
-    const stone={top,y:h+.007};
-    for(let ix=Math.floor(x-sx/2);ix<=Math.floor(x+sx/2);ix++){
-      for(let iz=Math.floor(z-sz/2-Math.abs(drift)/2);iz<=Math.floor(z+sz/2+Math.abs(drift)/2);iz++){
-        const key=`${ix},${iz}`;
-        let cell=pavers.get(key);
-        if(!cell)pavers.set(key,cell=[]);
-        cell.push(stone);
+    // Each bevel slopes down from the stone top to the outer rim.
+    // Use the wider end of each face to clear both of its triangles.
+    const edges=top.map(([u,,v],i)=>{
+      const j=(i+1)%top.length, nx=top[j][2]-v,nz=u-top[j][0];
+      const width=([a,,b]:V3)=>nx*(u-a)+nz*(v-b);
+      const slope=(h+.008-bottom[i][1])/Math.max(width(bottom[i]),width(bottom[j]));
+      // Allow 2 mm on the bevel between adjacent perimeter samples.
+      return {x:nx*slope,z:nz*slope,b:h+.010-(nx*u+nz*v)*slope};
+    });
+    const stone={top,y:h+.007,edges};
+    const rx=.5*sx*1.097,rz=.5*(sz+Math.abs(drift))*1.106;
+    for(let ix=cell(x-rx);ix<=cell(x+rx);ix++){
+      for(let iz=cell(z-rz);iz<=cell(z+rz);iz++){
+        const key=cellKey(ix,iz);
+        let stones=pavers.get(key);
+        if(!stones)pavers.set(key,stones=[]);
+        stones.push(stone);
       }
     }
   }

@@ -190,7 +190,9 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string
   const rim=high?.121:heavy?.287:gaiter?.39:.32, knee=p.thigh[2];
   const calfTop=shaft(rim,calf,.018);
   loft(a,[shaft(-.046,knee),calfTop],talon?0x855337:p.breeches,{capStart:[0,.036,0]});
-  const upper=[calfTop,shaft(.699,heel*.853),shaft(.932,heel*.84)];
+  // Keep the wide greaves inside the boot as the shin tips forward on
+  // downhill landings. The outsole itself stays flat on the slope.
+  const upper=[calfTop,shaft(.699,heel*.853),heavy?shaft(.91,heel*.78):shaft(.932,heel*.84)];
   if(fine())upper.splice(1,0,shaft((rim+.65)*.5,calf*.99,.016));
   loft(a,upper,(_,n)=>n.z>.48?shade(p.leather,.7):p.leather);
   const cuff=dye?.[1]??(wrap?linen:gaiter?k.leatherL:heavy?0x733e27:0x965226);
@@ -202,9 +204,9 @@ export function greave(a:GeoAcc,id:CharacterId,k:Kit,dye?:number[],style?:string
       (_,n)=>n.y<-.2?shade(cuff,.71):cuff);
   }
   if(fine()){
-    const y=.704;
-    loft(a,[shaft(y-.046,heel*.985,.009),shaft(y+.051,heel*1.008,.009)],heavy?iron:k.leatherL);
-    clasp(a,-len*y+.008,.012-heel*1.042,heel*.462);
+    const y=heavy?.636:.704,band=heavy?heel*.92:heel;
+    loft(a,[shaft(y-.046,band*.985,.009),shaft(y+.051,band*1.008,.009)],heavy?iron:k.leatherL);
+    clasp(a,-len*y+.008,.012-band*1.042,band*.462);
     if (wrap||gaiter) for(const off of [-1,1]){
       loft(a,[shaft(.455,calf*1.065,.04*off),shaft(.506,calf*1.051,.04*off)],wrap?0xefceb0:0x81502c);
     }

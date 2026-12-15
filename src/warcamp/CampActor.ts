@@ -8,6 +8,7 @@ import type { ClassId } from '../config';
 import { cosmetic, type Look } from '../core/Career';
 import { angleDiff, damp, smoothstep as ease } from '../core/math';
 import { CharacterRig, type RigVariant } from '../render/creatures/CharacterRig';
+import { distantWalk } from '../render/DistantGait';
 import { solveLimb } from '../render/SoldierRig';
 import { FIGURE } from '../render/creatures/Figure';
 import { speakingHead } from '../render/creatures/Faces';
@@ -17,7 +18,7 @@ import { Soldier } from '../sim/Soldier';
 import { GeoAcc, UNIT, release, sharedMat } from '../world/Geo';
 import { Mantle, brushFur } from './Mantle';
 import { costume } from './Costume';
-import { paverHeight } from './AvenueGround';
+import { paverHeight, solePaverHeight } from './AvenueGround';
 import { shade } from '../render/creatures/Sculpt';
 import { isSocialEmote, SOCIAL_EMOTES, SocialPose, type Emote } from './Emotes';
 
@@ -77,6 +78,9 @@ export class CampRig extends CharacterRig {
   private level=0;
   private readonly speaking?:THREE.BufferGeometry;
   private ornament?:THREE.Mesh;
+  // Use the whole boot before the ankle and articulated toe are split.
+  readonly pavingHeight=(x:number,z:number,yaw:number)=>
+    solePaverHeight(x,z,yaw,this.level?this.boot[0].geometry:this.kit.boot);
   private capEars:{ear:THREE.Object3D,rest:THREE.Vector3,height:number}[]=[];
   constructor(s:Soldier,look:Look|null,hero:boolean,preview=false,model?:CampModel) {
     // Residents keep a single recolourable coat and their own prop joints.
@@ -532,13 +536,16 @@ export class CampRig extends CharacterRig {
       const pad=this.contact[i];
       if(pad) {
         const p=this.foot[i];
-        pad.position.set(p.x,bench?-.415:.057+Math.min(0,p.y),bench?-.344:p.z-.032);
-        pad.scale.setScalar(Math.max(.44,1.22-p.y*3));
-        pad.visible=!sleeping && !s.airborne && (bench || (this.shadows.length>0 && !sitting));
+        const loaded=pose.dance>.001||this.loading>.001?this.posedFeet[i].planted:this.support[i].planted;
+        pad.position.set(p.x,bench?-.415:p.y+.009,bench?-.344:p.z-.032);
+        pad.scale.setScalar(1.22);
+        pad.visible=!sleeping && !s.airborne && (bench || (this.shadows.length>0 && !sitting && loaded));
         if(this.shadows.length) {
           const extended=this.shadows[i];
+          // Keep the long body shadow steady through the flight interval.
+          // Only the small contact patch belongs to the planted boot.
           extended.visible=cast>0;
-          extended.position.copy(pad.position);
+          extended.position.set((i?1:-1)*this.stance,.045,-.032);
           extended.rotation.y=Math.atan2(-sun.x,-sun.z)-s.yaw;
           extended.scale.set(1,1,cast);
         }
@@ -759,11 +766,16 @@ export class CampActor {
     if (this.distant.visible) {
       const stride=Math.min(1,this.move*1.92);
       const wave=Math.sin(s.walkPhase),push=Math.cos(s.walkPhase);
-      const swing = push*stride*.46;
-      this.legs[0].rotation.x = -swing;
-      this.legs[1].rotation.x = swing;
       const f=FIGURE[rig.character];
       this.farBody.position.set(wave*stride*.022,f.thigh+f.shin-.032*stride*push*push,0);
+      if(s.gait.rate>0){
+        distantWalk(this.legs[0],this.legs[1],this.farBody.position.y,s.walkPhase,s.gait,ease(.045,.6,s.speed));
+      }else{
+        const swing=push*stride*.46;
+        this.legs[0].matrixAutoUpdate=this.legs[1].matrixAutoUpdate=true;
+        this.legs[0].rotation.x=-swing;
+        this.legs[1].rotation.x=swing;
+      }
       this.farBody.rotation.set(-.047*stride,-.084*push*stride,.019*wave*stride);
       for(let i=0;i<this.farArms.length;i++)
         this.farArms[i].rotation.x=(i?-1:1)*(push+.19*wave)*stride*.34;
@@ -785,7 +797,7 @@ export class CampActor {
     rig.friendly = friendly?1:0;
     rig.quiet=this.game.settings.data.reducedMotion||this.action!=='idle';
     if(rig.aura)rig.aura.reduced=this.game.settings.data.reducedMotion;
-    const paving=!medium&&Math.abs(x)<6&&z> -12&&z<35;
+    const paving=Math.abs(x)<6&&z> -12&&z<35?rig.pavingHeight:undefined;
     rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium,paving});
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,
       this.action==='sit' && s.pos.y-land>.35,this.ground,this.t-this.started,glance);

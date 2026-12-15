@@ -5,11 +5,12 @@ import { CharacterRig } from '../src/render/creatures/CharacterRig';
 import { Soldier } from '../src/sim/Soldier';
 
 type Ground = (x:number,z:number)=>number;
-function actor(cls:ClassId,hz:number,ground:Ground=()=>0) {
+function actor(cls:ClassId,hz:number,ground:Ground=()=>0,medium=false) {
   const s=new Soldier(3,'Review',0,cls);
   s.state='alive';
   const rig=new CharacterRig(s,null);
-  const dt=1/hz,frame={dt,t:1,move:0,lie:0,crouch:0,prone:0,reviving:false,kick:0,ground};
+  rig.setLod(medium?1:0);
+  const dt=1/hz,frame={dt,t:1,move:0,lie:0,crouch:0,prone:0,reviving:false,kick:0,ground,medium};
   function advance(vx:number,forward:number,turn=0) {
     s.gait.begin(s);
     s.yaw+=turn;
@@ -30,8 +31,8 @@ function actor(cls:ClassId,hz:number,ground:Ground=()=>0) {
 
 // Visit both parts, including the farthest actual toe vertices. A stable
 // ankle target would miss a folding toe below the tread or a sliding heel.
-function measure(cls:ClassId,hz:number,side:number,forward:number,ground:Ground) {
-  const {rig,advance}=actor(cls,hz,ground);
+function measure(cls:ClassId,hz:number,side:number,forward:number,ground:Ground,medium=false) {
+  const {rig,advance}=actor(cls,hz,ground,medium);
   const p=new Vector3(),last=[new Vector3(),new Vector3()],held=[false,false];
   let clip=0,gap=0,slip=0,rise=0,pairs=0;
   const previous=[0,0];
@@ -42,7 +43,7 @@ function measure(cls:ClassId,hz:number,side:number,forward:number,ground:Ground)
       const h=boot.matrixWorld.elements[13];
       if(n>=hz*.4) {
         rise=Math.max(rise,Math.abs(h-previous[j]));
-        for(const mesh of [boot,toe]) {
+        for(const mesh of [boot,toe])if(mesh.visible) {
           const vertices=mesh.geometry.getAttribute('position');
           for(let i=0;i<vertices.count;i++){
             p.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrixWorld);
@@ -50,7 +51,8 @@ function measure(cls:ClassId,hz:number,side:number,forward:number,ground:Ground)
           }
         }
         if(locked) {
-          p.set(0,0,-.04).applyMatrix4(toe.matrixWorld);
+          if(toe.visible)p.set(0,0,-.04).applyMatrix4(toe.matrixWorld);
+          else p.set(0,0,-.15).applyMatrix4(boot.matrixWorld);
           gap=Math.max(gap,Math.abs(p.y-ground(p.x,p.z)));
           if(held[j]){
             pairs++;
@@ -77,6 +79,18 @@ it.each([30,60,120])('clears low and tall risers without a one-frame height chan
       expect(motion.gap,cls).toBeLessThan(.003);
       expect(motion.slip,cls).toBeLessThan(.001);
       expect(motion.pairs,cls).toBeGreaterThan(hz);
+    }
+  }
+});
+
+it.each([4.6,7.7])('keeps heels and toes above sloping ground at %s m/s at both detail levels',speed=>{
+  for(const cls of ['marksman','crewman','scout'] as const)for(const medium of [false,true]){
+    for(const grade of [-.21,.21]){
+      const m=measure(cls,60,0,speed,(x,z)=>x*.11+grade*z,medium);
+      expect(m.pairs,cls).toBeGreaterThan(20);
+      expect(m.slip,cls).toBeLessThan(.001);
+      expect(m.gap,cls).toBeLessThan(.001);
+      expect(m.clip,cls).toBeLessThan(.001);
     }
   }
 });
