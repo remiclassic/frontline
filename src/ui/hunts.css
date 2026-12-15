@@ -154,17 +154,20 @@
   .huntCaption span {font-size:11px}
 }
 
-/* The contract, map and ground markers use the same crystal blue for the
-   lure, orange for a locked lane, and mint for a damage opening. */
-.thornbackSteps {list-style:none;padding:0;margin:8px 0 4px;counter-reset:step;display:grid;gap:4px}
-.thornbackSteps li {counter-increment:step;display:flex;align-items:baseline;gap:8px;font:600 13px/1.35 var(--font);color:#eee3cd}
-.thornbackSteps li:before {content:counter(step);font-weight:800;color:#142327;background:#8fe3ed;min-width:17px;text-align:center;border-radius:50%}
-.thornbackSteps li:nth-child(2):before {background:#ffb66f}
-.thornbackSteps li:nth-child(3):before {background:#95efb4}
-#huntHud.thornbackHud {width:clamp(338px,34vw,440px);background:linear-gradient(90deg,transparent,#12171df2 6%,#10141ced 94%,transparent);padding-bottom:5px}
+/* Each contract uses the same colours as its field markers. */
+.huntSteps {list-style:none;padding:0;margin:8px 0 4px;counter-reset:step;display:grid;gap:4px}
+.huntSteps li {counter-increment:step;display:flex;align-items:baseline;gap:8px;font:600 13px/1.35 var(--font);color:#eee3cd}
+.huntSteps li:before {content:counter(step);font-weight:800;color:#142327;background:#8fe3ed;min-width:17px;text-align:center;border-radius:50%}
+.huntSteps li:nth-child(2):before {background:#ffb66f}
+.huntSteps.stonemaw li:first-child:before,.huntSteps.frostfang li:nth-child(2):before {background:#ffda7e}
+.huntSteps li:nth-child(3):before {background:#95efb4}
+#huntHud.guidedHunt {width:clamp(338px,34vw,440px);background:linear-gradient(90deg,transparent,#12171df2 6%,#10141ced 94%,transparent);padding-bottom:5px}
+#huntHud.frostfang>div:first-child {color:#b6f5ff}
+#huntHud.stonemaw>div:first-child {color:#ffcd78}
 #huntHud.searching :is(.huntArmor,.huntHealth){display:none}
 #huntHud.protected .huntHealth i {background:linear-gradient(#ffdc81,#c68827)}
-#huntHud.thornbackHud:not(.protected) .huntHealth i {background:linear-gradient(#93efcf,#349578)}
+#huntHud.frostfang.protected .huntHealth i {background:linear-gradient(#b0f7ff,#42a0c5)}
+#huntHud.guidedHunt:not(.protected) .huntHealth i {background:linear-gradient(#93efcf,#349578)}
 .valleyObjectives {text-align:center;margin:4px 0;color:#f9dcaf;font-size:12px}
 #huntHud .valleyStep {color:var(--cue);padding:5px 2px 6px;letter-spacing:.02em;
  background:linear-gradient(90deg,var(--cue) var(--left),transparent var(--left)) bottom / 100% 2px no-repeat,var(--wash);
@@ -173,7 +176,10 @@
 #huntHud .valleyStep.clear {--wash:#215052;--cue:#bffff0}
 #huntHud .valleyStep.danger {--wash:#932e1b;--cue:#fff0be}
 #huntHud .valleyStep.open {--wash:#175844;--cue:#a7ffe3}
+#huntHud .valleyStep.amber {--wash:#523115;--cue:#ffdd81}
+#huntHud .valleyStep.jump {--wash:#ffd071;--cue:#361a0f;text-shadow:none;letter-spacing:.09em}
 .valleyMarks {inset:0;overflow:hidden;pointer-events:none}
+.valleyMarks[hidden],.valleyMarks [hidden] {display:none}
 .valleyTag,.valleyFeedback {position:absolute;left:0;top:0;color:#ffd394;text-align:center;
  font:800 11px/1.35 var(--font);letter-spacing:.06em;white-space:nowrap;text-shadow:0 1px 2px #080706}
 .valleyTag span:not(:empty),.valleyFeedback:not(:empty) {display:block;padding:2px 7px;border-radius:3px;background:#17151ce6}
@@ -185,15 +191,18 @@
 .valleyTag.lure {color:#93f6ff}
 .valleyTag.lure span {border:1px solid currentColor}
 .valleyTag.supply {color:#a2f4b8}
+.valleyTag.ember {color:#ffdb78}
+.valleyTag.ember span,.valleyTag.ice span {border:1px solid currentColor}
+.valleyTag.ice {color:#a2f6ff}
 .valleyTag.cover {color:#ffe4a0}
 .valleyTag.cover:after {display:none}
 .valleyTag.threat span:not(:empty){color:#fff4ce;background:#a63318}
 .valleyFeedback{left:50%;top:57%;transform:translateX(-50%);color:#ffda76}
 @media (max-width:800px),(max-height:520px){
-  #huntHud.thornbackHud{width:min(290px,76vw);padding-bottom:1px}
+  #huntHud.guidedHunt{width:min(290px,76vw);padding-bottom:1px}
   .valleyObjectives{font-size:10px;margin:2px 0}
   .valleyTag,.valleyFeedback{font-size:9px}
-  .thornbackSteps li{font-size:12px}
+  .huntSteps li{font-size:12px}
 }
 .valleyTarget {position:absolute;left:0;top:0;width:26px;height:26px;box-sizing:border-box;
  border:2px solid #ffdf86;box-shadow:0 0 5px #4a290f,inset 0 0 4px #3c2109;

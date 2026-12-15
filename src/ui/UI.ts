@@ -2,7 +2,7 @@ import { campfire } from '../core/Companions';
 import { StoryPanel } from './StoryPanel';
 import { HuntsUI } from './HuntsUI';
 import { WorkshopUI, forgeSeal } from './WorkshopUI';
-import { HuntHUD, huntPin, valleyPins } from './HuntHUD';
+import { HuntHUD, huntPin, valleyPins, mountainPins } from './HuntHUD';
 import { FrontierPanel } from './FrontierPanel';
 import { FrontierLodge } from './FrontierLodge';
 import { FrontierHUD, frontierPins } from './FrontierHUD';
@@ -1209,6 +1209,11 @@ export class UI {
       $('hitmarker').style.color = e.killed ? COL.enemy : e.head ? COL.amber : '#fff';
       this.train.hit = true;
     });
+    if(m.hunt?.mountain)m.ev.on('mountainImpact',({animal,target})=>{
+      if(!target.isPlayer)return;
+      const d=this.dmgEls.reduce((a,b)=>a.t<b.t?a:b);
+      d.t=1.25;d.x=animal.pos.x;d.z=animal.pos.z;
+    });
     if(m.hunt?.valley)m.ev.on('herdStrike',a=>{
       const d=this.dmgEls.reduce((a,b)=>a.t<b.t?a:b);
       d.t=1.25;d.x=a.pos.x;d.z=a.pos.z;
@@ -1685,7 +1690,7 @@ export class UI {
     for (const f of m.fobs) if (f.team === p.team && f !== pc.build.site)
       fx(f.x, f.y + 4.6, f.z, `OP · ${Math.floor(f.supplies)} SUPPLIES`, COL.friend);
     for (const q of m.points()) {
-      if (m.hunt?.valley && q.label==='Supplies') continue; // ValleyHUD also guides off-screen.
+      if (m.hunt?.guard && q.label==='Supplies') continue; // Hunt markers also guides off-screen.
       fx(q.x, q.y, q.z, q.label.toUpperCase(), COL.amber);
     }
     if (p.team===0 && m.curtains.lines.length && m.battle.destruction!==false) {
@@ -1699,6 +1704,7 @@ export class UI {
       }
     }
     this.huntHUD?.valley?.markers(proj,W,H,pc.yaw);
+    this.huntHUD?.mountain?.markers(proj,W,H,pc.yaw);
     this.frontierHUD?.markers(m,fx);
     this.zombieHUD?.markers(m,fx);
     for(const u of m.colossus?.units??[]){
@@ -1902,7 +1908,7 @@ export class UI {
     if (!g.touch || this.mapOpen) setHTML($('squad'), `<div class="hd">${squadTitle}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
       const d = Math.round(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z));
       const st = m.zombies ? (s.state==='alive' ? Math.ceil(s.hp)+' HP' : s.state==='down' ? 'Down · '+Math.ceil(s.downT)+' s' : 'Lost') :
-        s.state === 'alive' ? (m.hunt?.valley && m.time-s.lastShotT<.85 ? 'Covering fire' : s.ai ? AI_STATE_NAMES[s.ai.state] : 'In field')+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
+        s.state === 'alive' ? (m.hunt?.guard && m.time-s.lastShotT<.85 ? 'Covering fire' : s.ai ? AI_STATE_NAMES[s.ai.state] : 'In field')+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
       return `<div class="sm ${s.state === 'down' ? 'down' : s.state === 'dead' ? 'dead' : ''}">${classPortrait(s.cls)}<span class="n">${esc(s.name)}<small>${st}</small></span><span class="d">${s.state === 'dead' ? '—' : d + 'm'}</span><div class="hp"><i style="width:${s.state === 'alive' ? s.hp : 0}%"></i></div></div>`;
     }).join(''), fillPortraits);
     // incapacitated message
@@ -2028,7 +2034,8 @@ export class UI {
       drawMark(ctx, q.kind, x, y, 1, q.kind === 'ping' ? COL.amber : COL.enemy, 1 - Math.max(0, (t - q.t0) / q.life - 0.7) / 0.3);
     }
     if(m.hunt?.valley)valleyPins(ctx,m,X,Z,S,sc);
-    if(m.hunt&&(!m.hunt.valley||m.hunt.engaged||!m.hunt.hp))huntPin(ctx,clamp(X(m.hunt.pos.x),10,S-10),clamp(Z(m.hunt.pos.z),10,S-10),1,m.hunt.state==='fallen');
+    if(m.hunt?.mountain)mountainPins(ctx,m,X,Z,S,sc);
+    if(m.hunt&&(!m.hunt.guard||m.hunt.engaged||!m.hunt.hp))huntPin(ctx,clamp(X(m.hunt.pos.x),10,S-10),clamp(Z(m.hunt.pos.z),10,S-10),1,m.hunt.state==='fallen');
     if(m.frontier)frontierPins(ctx,m,X,Z,1,true);
     if(m.zombies?.phase==='escape')dawnGatePin(ctx,clamp(X(m.zombies.exit.x),9,S-9),clamp(Z(m.zombies.exit.z),9,S-9),1,true);
     const trial=m.zombies?.target;

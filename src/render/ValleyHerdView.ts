@@ -4,6 +4,7 @@ import type { Match } from '../sim/Match';
 import { herdMoves, type Animal } from '../sim/Valley';
 import { GeoAcc, UNIT, sharedMat } from '../world/Geo';
 import { beastEyes, beastHead, beastJaw, beastTorso } from './creatures/Beasts';
+import { scoopPose } from './DirtClodView';
 
 const { ico,ico1,cone }=UNIT;
 
@@ -118,8 +119,6 @@ export class ValleyHerdView {
     const grazing=phase==='graze'&&!a.speed&&!stuck;
     const winding=phase==='windup';
     const lunge=phase==='lunge';
-    const recovery=phase==='recover'?1-smoothstep(0,.85,p):0;
-    const crouch=winding?smoothstep(0,.78,p):lunge?1-smoothstep(0,.3,p):recovery*.65;
     const launch=lunge?Math.sin(p*Math.PI):0;
     const emerging=phase==='emerge'?1-smoothstep(0,1,p):0;
     const gait=clamp(a.speed/3,0,1)*(1-fall);
@@ -137,22 +136,25 @@ export class ValleyHerdView {
     const reach=scale*2;
     const slope=Math.atan2(m.terrain.heightAt(x-sn*reach,z-c*reach)-y,reach);
     const bank=Math.atan2(m.terrain.heightAt(x+c*reach,z-sn*reach)-y,reach);
+    const scoop=a.leader&&a.hp?scoopPose(m.hunt!.valley!.clods.find(c=>c.source===a),slope):undefined;
+    const recovery=phase==='recover'?(1-smoothstep(0,.85,p))*(1-(scoop?.flick??0)):0;
+    const crouch=winding?smoothstep(0,.78,p):lunge?1-smoothstep(0,.3,p):recovery*.65;
     o.position.set(x,y+.08,z);o.rotation.set(slope,a.yaw,bank,'YXZ');
     o.scale.set(3.35+fall,1,4.6).multiplyScalar(scale*(1-.26*launch)*(1-sink));
     o.updateMatrix();
     this.put(this.shadow,o.matrix);
     const height=3+.058*breath+bob-.57*crouch+.63*launch-.79*fall+.17*bounce
       -5.8*sink-2.7*emerging+(stuck?-.53+.1*struggle:0);
-    o.position.set(x,y+height*scale,z);
-    o.rotation.set(slope+.045*bob-.16*crouch+.13*launch+.11*flinch-.1*Math.sin(fall*Math.PI)-(grazing?.16:0),
+    o.position.set(x,y+(height-(scoop?.crouch??0))*scale,z);
+    o.rotation.set(slope+.045*bob-.16*crouch+.13*launch+.11*flinch-.1*Math.sin(fall*Math.PI)-(grazing?.16:0)+(scoop?.pitch??0),
       a.yaw,bank+roll+.055*struggle,'YXZ');
     o.scale.setScalar(scale);o.updateMatrix();this.torso.copy(o.matrix);
     const tint=this.tint.setHex(a.leader?0xffbd7d:0xffffff);
     tint.multiplyScalar((1-.35*fall)*(1+.62*crouch+1.95*flinch));
     this.put(this.body,this.torso,tint);
 
-    o.rotation.set(-.27*crouch+.3*launch+.21*flinch+.09*struggle+(grazing?-.53+.17*rake:0),
-      grazing?.18*Math.sin(t*1.65+a.id):0,-.12*roll,'YXZ');
+    o.rotation.set(-.27*crouch+.3*launch+.21*flinch+.09*struggle+(grazing?-.53+.17*rake:0)+(scoop?.neck??0),
+      grazing?.18*Math.sin(t*1.65+a.id):scoop?.twist??0,-.12*roll,'YXZ');
     o.position.set(0,.5-(grazing?.55:0)-.33*crouch,-2.52-.25*launch);
     o.scale.setScalar(1);o.updateMatrix();
     this.skull.multiplyMatrices(this.torso,o.matrix);
@@ -160,7 +162,7 @@ export class ValleyHerdView {
     if(a.leader)this.put(this.crown,this.skull);
     if(!fall)this.put(this.eyes,this.skull,this.tint.setScalar(1+crouch*2.5));
     o.position.set(0,-.55,-.63);
-    o.rotation.set(-(.18+.61*launch+.28*crouch+.11*rake)*(1-fall),0,0);
+    o.rotation.set(-(.18+.61*launch+.28*crouch+.11*rake+(scoop?.open??0))*(1-fall),0,0);
     o.updateMatrix();this.put(this.jaw,o.matrix.premultiply(this.skull));
 
     // Front and hind knees bend in opposite directions. The hoof follows the
@@ -170,7 +172,7 @@ export class ValleyHerdView {
       const stride=Math.sin(cycle)*gait*front*s;
       const lift=Math.max(0,Math.cos(cycle)*front*s)*gait;
       const kick=Math.sin(14*fallClock+i)*Math.sin(Math.PI*fall);
-      const fold=.23+.32*crouch+.45*lift+.44*fall;
+      const fold=.23+.32*crouch+.45*lift+.44*fall+(scoop?.crouch??0)*(front>0?.47:.11);
       o.position.set(1.08*s,-.05,front>0?-1.38:1.71);
       o.rotation.set(.54*stride+front*(fold+.12*kick-.62*launch)+.18*struggle*front,
         0,s*(.045+.21*fall));

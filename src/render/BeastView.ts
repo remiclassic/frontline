@@ -8,6 +8,8 @@ import {
   beastTail, beastTorso, stoneArm,
 } from './creatures/Beasts';
 import { BeastSignals, type BeastPose } from './BeastSignals';
+import type { Valley } from '../sim/Valley';
+import { scoopPose } from './DirtClodView';
 
 const V = THREE.Vector3, up=new V(0,1,0), down=new V(0,-1,0);
 const axis=new V(), knee=new V(), bend=new V(), foot=new V(), hip=new V();
@@ -72,7 +74,7 @@ export class BeastView {
   private fall=0;
   private bodyHeight:number;
 
-  constructor(scene:THREE.Scene,terrain:Terrain|null,private beast:BeastPose,variant?:SculptBone) {
+  constructor(scene:THREE.Scene,terrain:Terrain|null,private beast:BeastPose & {readonly valley?:Pick<Valley,'clods'>},variant?:SculptBone) {
     // A studio preview has a level floor and no battlefield trail emitters.
     this.terrain=terrain??{heightAt:()=>0};
     const id=beast.id==='nightstalker'?'frostfang':beast.id==='worldbreaker'?'stonemaw':beast.id;
@@ -178,6 +180,14 @@ export class BeastView {
     this.jaw.rotation.x=-(.32+(giant ? .11 : 0)+heat*(wolf ? .6 : .39)+.072*breath+.2*this.feeding*Math.cos(t*7))*(1-this.sleep*.84);
     this.eyes.visible=this.sleep<.59&&dead<.27;
     this.glow.color.setScalar(1+heat*2+(b.phase-1)*.49);
+    const scoop=state==='pursue'?scoopPose(b.valley?.clods.find(c=>c.boss),slope):undefined;
+    if(scoop){
+      this.torso.position.y-=scoop.crouch;
+      this.torso.rotation.x+=scoop.pitch;
+      this.head.rotation.x+=scoop.neck;
+      this.head.rotation.y=scoop.twist;
+      this.jaw.rotation.x-=scoop.open;
+    }
     if(this.tail)this.tail.rotation.set(.18*Math.cos(phase)*gait+.34*charge,.46*Math.sin(t*rate*.81)*(1-dead)+.52*roll,.23*roll);
     for(const {upper,lower,side} of this.arms) {
       // A slam winds both shoulders back and drives the fists to the ground.

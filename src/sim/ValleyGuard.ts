@@ -6,24 +6,31 @@ import type { Soldier } from './Soldier';
 import { laneDistance } from './ThornbackGuide';
 import { herdMoves, type Animal, type Valley } from './Valley';
 
+import { mountainMove, type MountainMinion, type MountainPack } from './MountainPack';
+type Foe=Animal|MountainMinion;
 type Focus={next:number;part?:number};
 const bossPart=-1;
-const aimHeight=(a?:Animal)=>!a ? 3 : a.leader ? 1.55 : .74;
 
 /** Defend the party against an active pack. The hunter decides when to
- * engage a grazing animal, close a cave or finish Thornback. */
+ * engage wildlife, clear an objective or finish the boss. */
 export class ValleyGuard {
   private readonly scans=new WeakMap<Soldier,Focus>();
-  constructor(private m:Match,private boss:BeastEncounter,private valley:Valley){}
+  constructor(private m:Match,private boss:BeastEncounter,private pack:Valley|MountainPack){}
+  private get foes(){return 'members' in this.pack?this.pack.members:this.pack.herd;}
+  private height(a?:Foe){
+    if(!a)return this.boss.id==='stonemaw'?4.6:3;
+    if(this.boss.mountain)return mountainMove(this.boss.mountain.frost,a.leader).height;
+    return a.leader?1.55:.74;
+  }
 
   hit(s:Soldier,damage:number,part:number){
-    const a=this.valley.herd[-2-part];
+    const a=this.foes[-2-part];
     if(!a?.hp)return;
     if(!s.isPlayer){
-      if(a.cave)return;
+      if('cave' in a&&a.cave)return;
       damage*=a.leader ? .22 : .28;
     }
-    this.valley.hit(s,damage,part);
+    this.pack.hit(s,damage,part);
   }
 
   /** Two visible wings cover the trail and one hunter covers the rear.
@@ -57,15 +64,42 @@ export class ValleyGuard {
       const dodge=this.sidestep(s,h,length,moves.charge.radius);
       if(dodge!==undefined)return dodge;
     }
+    if(h.valley)for(const clod of h.valley.clods){
+      if(clod.phase==='windup'&&clod.progress<.24)continue;
+      const dodge=this.backAway(s,clod.target,clod.radius);
+      if(dodge!==undefined)return dodge;
+    }
+    if(h.mountain&&(h.state==='windup'||h.state==='attack')){
+      if(h.attack==='pounce'||h.attack==='slam'||h.attack==='quake'){
+        const center=h.attack==='pounce'?h.target:h.pos;
+        const dodge=this.backAway(s,center,moves[h.attack].radius);
+        if(dodge!==undefined)return dodge;
+      }else if(h.attack==='frost'&&!h.mountain.heated(s.pos)){
+        const d=Math.hypot(s.pos.x-h.pos.x,s.pos.z-h.pos.z);
+        if(d<moves.frost.radius+1){
+          const dodge=this.sidestep(s,h,moves.frost.radius,Math.sin(moves.frost.half)*d);
+          if(dodge!==undefined)return dodge;
+        }
+      }
+    }
     const part=this.scans.get(s)?.part;
-    const a=part!==undefined?this.valley.herd[-2-part]:undefined;
+    const a=part!==undefined?this.foes[-2-part]:undefined;
     if(a?.hp&&a.target===s&&(a.phase==='windup'&&a.progress>.24||a.phase==='lunge')){
-      const move=a.leader?herdMoves.leader:herdMoves.mini;
+      const move=h.mountain?mountainMove(h.mountain.frost,a.leader):a.leader?herdMoves.leader:herdMoves.mini;
+      if(!move.reach)return this.backAway(s,a.pos,move.radius);
       const length=move.reach*(a.phase==='lunge'?1-a.progress:1);
       return this.sidestep(s,a,length,move.radius);
     }
   }
-  private sidestep(s:Soldier,source:BeastEncounter|Animal,length:number,radius:number){
+  private backAway(s:Soldier,center:{x:number;z:number},radius:number){
+    const b=s.ai!,x=s.pos.x-center.x,z=s.pos.z-center.z,d=Math.hypot(x,z);
+    if(d>radius+1.5)return;
+    if(d>radius+.65)return 0;
+    b.mx=d?x/d:1;b.mz=d?z/d:0;
+    b.repathT=0;b.destX=1e9;b.sideT=0;
+    return 6.9;
+  }
+  private sidestep(s:Soldier,source:BeastEncounter|Foe,length:number,radius:number){
     const b=s.ai!,dist=laneDistance(s.pos,source.pos,source.yaw,length);
     if(dist>radius+1.55)return;
     const gap=radius+.9-dist;
@@ -79,13 +113,13 @@ export class ValleyGuard {
   }
 
   aiming(s:Soldier){return this.scans.get(s)?.part!==undefined;}
-  private threat(a:Animal){
-    return !a.cave&&a.alert&&a.hp>0&&a.phase!=='flee'&&a.phase!=='emerge';
+  private threat(a:Foe){
+    return !('cave' in a&&a.cave)&&a.alert&&a.hp>0&&a.phase!=='flee'&&a.phase!=='emerge';
   }
   private sight(s:Soldier,part:number,fire=false){
-    const a=this.valley.herd[-2-part],p=a?.pos??this.boss.pos;
+    const a=this.foes[-2-part],p=a?.pos??this.boss.pos;
     const x=s.pos.x,y=s.pos.y+s.eye,z=s.pos.z;
-    const dx=p.x-x,dy=p.y+aimHeight(a)-y,dz=p.z-z;
+    const dx=p.x-x,dy=p.y+this.height(a)-y,dz=p.z-z;
     const d=Math.hypot(dx,dy,dz);
     if(d<.1)return false;
     // Use the combat trace so a ridge, another beast or a cave in front
@@ -97,11 +131,11 @@ export class ValleyGuard {
   }
   private choose(s:Soldier){
     let part:number|undefined,best=Infinity;
-    // Spend the opening on Thornback unless a nearby boar needs stopping.
+    // Prioritize the boss during an opening unless a pack member gets close.
     if(this.boss.canAssist && s.dist2(this.boss)<60**2 && this.sight(s,bossPart)){
       part=bossPart;best=8**2;
     }
-    for(const a of this.valley.herd){
+    for(const a of this.foes){
       if(!this.threat(a))continue;
       const d=s.dist2(a);
       if(d>33**2)continue;
@@ -129,7 +163,7 @@ export class ValleyGuard {
       scan.next=t+.14+.02*(s.id%4);
     }
     if(scan.part===undefined)return false;
-    const a=this.valley.herd[-2-scan.part];
+    const a=this.foes[-2-scan.part];
     if(a ? !this.threat(a) : !this.boss.canAssist){
       scan.part=undefined;scan.next=0;
       return false;
@@ -137,7 +171,7 @@ export class ValleyGuard {
     const p=a?.pos??this.boss.pos;
     const dx=p.x-s.pos.x,dz=p.z-s.pos.z;
     const yaw=yawTo(dx,dz);
-    const pitch=Math.atan2(p.y+aimHeight(a)-s.pos.y-s.eye,Math.hypot(dx,dz));
+    const pitch=Math.atan2(p.y+this.height(a)-s.pos.y-s.eye,Math.hypot(dx,dz));
     s.yaw=turnToward(s.yaw,yaw,dt,10,14);
     s.pitch=dampAngle(s.pitch,pitch,14,dt);
     if(s.cooldown>0||s.reloadT>0||t<b.pauseT||Math.abs(angleDiff(s.yaw,yaw))>.16||Math.abs(s.pitch-pitch)>.18)return true;

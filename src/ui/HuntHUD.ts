@@ -1,4 +1,6 @@
 import { ValleyHUD } from './ValleyHUD';
+import { MountainHUD } from './MountainHUD';
+export { mountainPins } from './MountainHUD';
 import type { Match } from '../sim/Match';
 import { BEASTS } from '../core/Hunts';
 import { angleDiff, yawTo } from '../core/math';
@@ -23,10 +25,12 @@ export class HuntHUD {
   private objectives=document.createElement('div');
   private plates:HTMLElement[]=[];
   readonly valley?:ValleyHUD;
+  readonly mountain?:MountainHUD;
   constructor(m:Match){
-    if(m.hunt?.valley){
-      this.valley=new ValleyHUD(m);
-      this.root.className='thornbackHud searching';
+    if(m.hunt?.valley||m.hunt?.mountain){
+      if(m.hunt.valley)this.valley=new ValleyHUD(m);
+      else this.mountain=new MountainHUD(m);
+      this.root.className='guidedHunt searching '+m.hunt.id;
       this.objectives.className='valleyObjectives';
     }
     this.root.id='huntHud';
@@ -43,7 +47,7 @@ export class HuntHUD {
     this.root.append(head,bar,parts,this.objectives,this.status);
     document.getElementById('hud')!.append(this.root);
   }
-  dispose(){this.valley?.dispose();this.root.remove();}
+  dispose(){this.valley?.dispose();this.mountain?.dispose();this.root.remove();}
   draw(m:Match,yaw:number){
     const h=m.hunt!,b=BEASTS[h.id];
     const dx=h.pos.x-m.player.pos.x,dz=h.pos.z-m.player.pos.z;
@@ -59,10 +63,11 @@ export class HuntHUD {
       el.classList.toggle('broken',!hp);
       el.style.setProperty('--strength',100*hp+'%');
     });
-    if(this.valley&&!m.over&&h.hp){
+    const guide=this.valley??this.mountain;
+    if(guide&&!m.over&&h.hp){
       this.root.classList.toggle('searching',!h.engaged);
       this.root.classList.toggle('protected',h.deflecting);
-      this.valley.draw(yaw,this.objectives,this.status);
+      guide.draw(yaw,this.objectives,this.status);
       return;
     }
     this.root.classList.remove('searching','protected');

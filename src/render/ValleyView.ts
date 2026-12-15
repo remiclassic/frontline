@@ -74,7 +74,7 @@ export class ValleyView {
   private slots=new Map<Pine,[T.InstancedMesh,number]>();
   private nearPine=pine().build();
   private farPine=new GeoAcc().prim(cyl,0,4,0,.7,9,.7,0x623f2b)
-    .prim(cone,0,9,0,6.3,10,6.3,0x315738).build();
+    .prim(cone,0,9.45,0,6.3,11.3,6.3,0x315738).build();
   private groves:T.InstancedMesh[]=[];
   private herd:ValleyHerdView;
   private embers:T.InstancedMesh;
@@ -150,12 +150,12 @@ export class ValleyView {
   }
   private placeTree(t:Pine){
     const [mesh,i]=this.slots.get(t)!,o=this.tmp;
-    o.position.copy(t.pos);o.scale.setScalar(t.size);
+    o.position.copy(t.pos);o.scale.set(t.size,t.height,t.size);
     let pitch=-(Math.max(0,t.fall)**2)*Math.PI*.5;
     // Keep the sweeping crown for the impact, then let branches fold
     // flat against the slope. Upright foliage used to engulf the camera.
     if(t.fall>.79){
-      const k=smoothstep(.79,1,t.fall),reach=8*t.size;
+      const k=smoothstep(.79,1,t.fall),reach=8*t.height;
       const y=this.m.terrain.heightAt(t.pos.x-Math.sin(t.yaw)*reach,t.pos.z-Math.cos(t.yaw)*reach);
       pitch+=Math.atan2(y-t.pos.y,reach)*k;
       o.scale.z*=1-.88*k;

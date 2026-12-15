@@ -404,7 +404,7 @@ export class Match {
     const out: { x: number; y: number; z: number; label: string; kind: 'event' | 'convoy' }[] = [];
     if (this.hunt && this.hunt.hp && !this.player.slots[0].reserve) {
       const { x,y,z } = this.hunt.supply;
-      const label=this.hunt.valley?'Supplies':'Trailhead supplies';
+      const label=this.hunt.guard?'Supplies':'Trailhead supplies';
       out.push({ x,y:y+2,z,label,kind:'event' });
     }
     const point=this.scenario?.marker();

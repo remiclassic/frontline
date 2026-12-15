@@ -1,13 +1,21 @@
 import { activeSignature } from './Signatures';
 import { veiled } from './Powers';
 import { Vector3 } from 'three/webgpu';
-import { dampAngle, mulberry32, yawTo } from '../core/math';
+import { dampAngle, fbm, mulberry32, smoothstep, vnoise, yawTo } from '../core/math';
 import { MAT_STONE, MAT_WOOD, raySphere, type Collider } from '../world/Colliders';
 import type { Match, TraceResult } from './Match';
 import type { Soldier } from './Soldier';
 import type { BeastEncounter } from './BeastEncounter';
+import { DirtClod } from './DirtClod';
 
-type Tree={pos:Vector3,size:number,yaw:number,fall:number,hit:boolean,col:Collider};
+type Tree={pos:Vector3,size:number,height:number,yaw:number,fall:number,hit:boolean,col:Collider};
+// Bend a broad patchwork of stands with two independent fields. The finer
+// octaves break up the edge, leaving connected meadows between dense groves.
+function grove(x:number,z:number){
+  const u=x+48*(vnoise(x/42,z/42,823)-.5);
+  const v=z+48*(vnoise(x/42,z/42,712)-.5);
+  return fbm(u/66,v/66,4,191);
+}
 export const ROCK_REACH=5.35, BOG_RADIUS=13;
 export const herdMoves={
   leader:{reach:7,radius:1.9,tell:1.05,span:.48},
@@ -15,10 +23,11 @@ export const herdMoves={
 } as const;
 export type Animal={
   id:number,maxHp:number,hurtAt:number,diedAt:number,target?:Soldier,
-  phase:'graze'|'chase'|'windup'|'lunge'|'recover'|'flee'|'fallen'|'emerge',progress:number,
+  phase:'graze'|'chase'|'windup'|'lunge'|'recover'|'flee'|'fallen'|'emerge'|'scoop',progress:number,
   pos:Vector3,hp:number,leader:boolean,cave:boolean,pack?:Animal,home?:Animal,
   yaw:number,speed:number,ready:number,alert:boolean,goal:Vector3,path:number[],route:number,
-  stuck:number,inside:boolean,patch:Vector3,routed:boolean,turn:number
+  stuck:number,inside:boolean,patch:Vector3,routed:boolean,turn:number,
+  wave:number,panicked:boolean,tossAt:number
 };
 const dist=(a:Vector3,b:Vector3)=>Math.hypot(a.x-b.x,a.z-b.z);
 const bodyRadius=(a:Animal)=>a.cave?2.45:a.leader?1.45:.78;
@@ -32,6 +41,7 @@ export class Valley {
   readonly herd:Animal[]=[];
   readonly leaders:Animal[]=[];
   readonly caves:Animal[]=[];
+  readonly clods:DirtClod[]=[];
   private readonly nearby:Collider[]=[];
   private readonly neighbours:Animal[]=[];
   private readonly solids:Collider[]=[];
@@ -62,7 +72,6 @@ export class Valley {
     }
     for(const [x,z] of [[-190,8],[-48,110],[113,-105],[196,98],[-76,-207]]){
       const cave=this.spawn(this.free(x,z,4),false,true);
-      cave.ready=12;
       this.caves.push(cave);
     }
     for(const [x,z] of [[-153,38],[-20,-105],[95,97]]){
@@ -72,19 +81,24 @@ export class Valley {
     }
     for(let i=0;i<125;i++){
       const p=this.free(this.rng()*620-310,this.rng()*620-310);
-      if(dist(p,camp)>38)this.spawn(p);
+      if(dist(p,camp)>46)this.spawn(p);
     }
     // A pair grazes on the approach to the first pack, outside aggro range.
-    this.spawn(this.free(-245,59));
-    this.spawn(this.free(-242,63));
-    for(let x=-396;x<396;x+=6)for(let z=-396;z<396;z+=6){
-      const p=this.point(x+this.rng()*5,z+this.rng()*5);
+    this.spawn(this.free(-227,59));
+    this.spawn(this.free(-224,63));
+    const pine=mulberry32(21847),spacing=4.8;
+    for(let x=-396;x<396;x+=spacing)for(let z=-396;z<396;z+=spacing){
+      const px=x+.9+pine()*3,pz=z+.9+pine()*3;
+      const density=grove(px,pz);
+      if(pine()>=smoothstep(.37,.5,density))continue;
+      const p=this.point(px,pz);
       if(dist(p,camp)<9||dist(p,boss.pos)<6||this.wet(p,14)||!terrain.isWild(p.x,p.z)||
-        this.caves.some(c=>dist(c.pos,p)<6)||col.resolveCircle(p,.65,p.y,4,.2)||
+        this.caves.some(c=>dist(c.pos,p)<6)||col.resolveCircle(p,2.72,p.y,4,.2)||
         this.rocks.some(q=>(q.x-p.x)**2+(q.z-p.z)**2<10**2))continue;
-      const size=.92+this.rng()*.53;
-      const c=col.addCyl(p.x,p.z,.35*size,p.y-.6,p.y+10*size,MAT_WOOD);
-      this.trees.set(c,{pos:p,size,yaw:this.rng()*6.28,fall:-1,hit:false,col:c});
+      const height=.64+.56*smoothstep(.38,.78,density)+.75*pine();
+      const size=.6+.35*height+.29*pine();
+      const c=col.addCyl(p.x,p.z,.35*size,p.y-.6,p.y+10*height,MAT_WOOD);
+      this.trees.set(c,{pos:p,size,height,yaw:pine()*Math.PI*2,fall:-1,hit:false,col:c});
     }
     // Farm rails are too narrow for the map's original path grid. Route the
     // party and packs around them until the corresponding segment breaks.
@@ -115,10 +129,11 @@ export class Valley {
     return this.point(x,z);
   }
   private spawn(pos:Vector3,leader=false,cave=false,id=this.herd.length){
-    const maxHp=cave?160:leader?460:42;
+    const maxHp=cave?160:leader?920:84;
     const a:Animal={pos,leader,cave,id,maxHp,hp:maxHp,goal:pos.clone(),yaw:cave?0:id*2.4,speed:0,
       hurtAt:-Infinity,diedAt:-Infinity,phase:'graze',progress:0,
-      ready:0,alert:false,path:[],route:0,inside:false,stuck:0,patch:pos.clone(),routed:false,turn:id%2?1:-1};
+      ready:0,alert:false,path:[],route:0,inside:false,stuck:0,patch:pos.clone(),routed:false,turn:id%2?1:-1,
+      wave:0,panicked:false,tossAt:0};
     this.herd[id]=a;
     return a;
   }
@@ -245,6 +260,7 @@ export class Valley {
       a.alert=false;
       a.target=undefined;
       if(a.cave){
+        a.wave=0;
         // Drop on the side the hunter approached, where a refill is visible.
         const p=this.m.player,dir=p.pos.clone().sub(a.pos).setY(0).normalize();
         if(!dir.lengthSq())dir.z=1;
@@ -291,18 +307,28 @@ export class Valley {
   }
 
   private hatch(cave:Animal,dt:number){
-    const time=this.m.time;
+    const {time,player}=this.m;
     if(cave.phase!=='windup'){
-      if(time<cave.ready||!this.called&&dist(cave.pos,this.m.player.pos)>90)return;
-      // Four slots per den. A fallen animal keeps its slot through its
-      // collapse and fade, so a fresh wave cannot pop into the old pose.
+      const nearby=player.state==='alive'&&dist(cave.pos,player.pos)<=90;
+      if(!nearby&&!this.called&&!cave.wave)return;
+      if(!cave.panicked&&nearby){
+        cave.panicked=true;
+        cave.wave=4;
+        cave.ready=time;
+        this.m.ev.emit('herdPanic',cave);
+      }
+      if(time<cave.ready)return;
+      // One alarm per cave. Later reinforcements trickle in normally.
+      // Living defenders and bodies still fading share four stable slots.
       const group=this.herd.filter(a=>a.home===cave);
+      if(cave.wave)cave.wave=Math.min(cave.wave,4-group.filter(a=>a.hp).length);
       if(group.length>=4&&!group.some(a=>time-a.diedAt>=5&&!a.hp))return;
       this.begin(cave,'windup');
       this.m.ev.emit('herdWindup',cave);
       return;
     }
-    cave.progress=Math.min(1,cave.progress+dt/1.5);
+    const tell=cave.wave&&cave.wave<4?1.15:1.5;
+    cave.progress=Math.min(1,cave.progress+dt/tell);
     if(cave.progress<1)return;
     const old=this.herd.find(a=>a.home===cave&&!a.hp&&time-a.diedAt>=5);
     const side=this.m.player.pos.z<cave.pos.z?-1:1;
@@ -319,8 +345,9 @@ export class Valley {
     b.yaw=door.z>cave.pos.z?Math.PI:0;
     this.begin(b,'emerge');
     this.m.ev.emit('herdEmerge',b);
+    if(cave.wave)cave.wave--;
     this.begin(cave,'graze');
-    cave.ready=time+16.5;
+    cave.ready=time+(cave.wave?0:16.5);
   }
 
   private prey(a:Animal){
@@ -413,6 +440,62 @@ export class Valley {
     this.begin(a,'recover');
   }
 
+  toss(source:Animal|BeastEncounter,prey:Soldier){
+    if(!source.hp||!this.boss.hp||prey.state!=='alive'||this.clods.some(c=>c.source===source))return;
+    if('leader' in source){
+      this.begin(source,'scoop');
+      source.tossAt=this.m.time+4.6;
+    }
+    const clod=new DirtClod(this.m,source,prey);
+    this.clods.push(clod);
+    this.m.ev.emit('dirtWindup',clod);
+  }
+
+  private updateClods(dt:number){
+    for(let i=this.clods.length-1;i>=0;i--){
+      const c=this.clods[i],a=c.source;
+      const active=this.boss.hp&&c.advance(this.m,dt);
+      if('leader' in a&&a.phase==='scoop'){
+        if(active&&c.phase==='windup')a.progress=c.progress;
+        else this.begin(a,'recover');
+      }
+      if(!active)this.clods.splice(i,1);
+    }
+  }
+
+  /** Stand behind a living packmate, with enough separation for the
+   * tusks to swing. A lone leader falls back to the close-range rush. */
+  private command(a:Animal,prey:Soldier,d:number,dt:number){
+    let front:Animal|undefined,best=Infinity;
+    for(const b of this.herd){
+      if(b.pack!==a||!b.hp||b.routed)continue;
+      const score=dist(b.pos,prey.pos)+.38*dist(b.pos,a.pos);
+      if(score<best){best=score;front=b;}
+    }
+    if(!front)return false;
+    const p=prey.pos,gap=dist(front.pos,p);
+    // If the screen is still catching up, slow down before reaching
+    // the fight. Distant leaders still answer the boss at full pace.
+    if(d>39){this.walk(a,p,dt,d<58?6.2:9.2);return true;}
+    const protectedSide=(front.pos.x-p.x)*(a.pos.x-p.x)+(front.pos.z-p.z)*(a.pos.z-p.z)>0;
+    const screened=gap<4||gap<d&&protectedSide;
+    if(d>=9&&screened&&this.m.time>=a.tossAt){
+      this.toss(a,prey);
+      return true;
+    }
+    // Follow the nearest outrider's line until it closes to striking
+    // distance. Then hold the angle rather than crossing over the prey.
+    const anchor=gap>4&&protectedSide?front.pos:a.pos;
+    const bearing=yawTo(anchor.x-p.x,anchor.z-p.z);
+    const range=Math.min(26,Math.max(17,gap+6));
+    const x=p.x-Math.sin(bearing)*range,z=p.z-Math.cos(bearing)*range;
+    if(Math.hypot(x-a.goal.x,z-a.goal.z)>3)a.route=0;
+    a.goal.set(x,this.m.terrain.heightAt(x,z),z);
+    if(dist(a.goal,a.pos)>2.5)this.walk(a,a.goal,dt,6.6);
+    else a.yaw=yawTo(p.x-a.pos.x,p.z-a.pos.z);
+    return true;
+  }
+
   private think(a:Animal,dt:number){
     const time=this.m.time;
     a.speed=0;
@@ -426,7 +509,7 @@ export class Valley {
       }
       return;
     }
-    if(!this.boss.hp)return;
+    if(!this.boss.hp||a.phase==='scoop')return;
     if(a.phase==='emerge'){
       a.progress=Math.min(1,a.progress+dt/.72);
       if(a.progress===1){this.begin(a,'chase');a.alert=true;}
@@ -441,15 +524,16 @@ export class Valley {
     if(!prey)return;
     const d=dist(a.pos,prey.pos);
     const responding=this.called&&(a.leader||a.pack?.hp||a.home?.hp);
-    const notice=a.leader?29:a.pack?.hp?25:17;
-    if(d<notice||a.pack?.hp&&a.pack.alert||responding||this.called&&d<30)a.alert=true;
+    const notice=a.leader?58:a.pack?.hp?50:34;
+    if(d<notice||a.pack?.hp&&a.pack.alert||responding||this.called&&d<60)a.alert=true;
     // Stop a stray from tailing the entire expedition after losing contact.
-    if(!responding&&d>(a.home?.hp?90:45)&&time-a.hurtAt>7&&!a.pack?.alert)a.alert=false;
+    if(!responding&&d>(a.home?.hp?125:90)&&time-a.hurtAt>7)a.alert=false;
     if(a.alert){
       if(a.pack?.hp)a.pack.alert=true;
       if(a.target!==prey)a.route=0;
       a.target=prey;
       a.phase='chase';
+      if(a.leader&&this.command(a,prey,d,dt))return;
       const move=a.leader?herdMoves.leader:herdMoves.mini;
       if(d<=move.reach&&this.visible(a.pos,prey.pos)){
         a.yaw=yawTo(prey.pos.x-a.pos.x,prey.pos.z-a.pos.z);
@@ -486,7 +570,7 @@ export class Valley {
       a.goal.x+=Math.sin(angle)*radius;
       a.goal.z+=Math.cos(angle)*radius;
       if(dist(a.pos,a.goal)>1.8)this.walk(a,a.goal,dt);
-    }else if(this.m.player.dist2(a)<115**2){
+    }else if(this.m.player.dist2(a)<230**2){
       // Root for a few seconds between short walks around the same patch.
       if(time>=a.ready){
         const angle=this.rng()*Math.PI*2;
@@ -499,7 +583,7 @@ export class Valley {
     }
   }
 
-  private walk(a:Animal,target:Vector3,dt:number){
+  private walk(a:Animal,target:Vector3,dt:number,paceOverride?:number){
     const {m}=this,d=dist(a.pos,target);
     if(!d)return;
     const direct=d<9&&this.visible(a.pos,target);
@@ -517,7 +601,7 @@ export class Valley {
     while(a.path.length&&Math.hypot(a.path[0]-a.pos.x,a.path[1]-a.pos.z)<2.7)a.path.splice(0,2);
     const heading=yawTo((direct?target.x:a.path[0]??target.x)-a.pos.x,(direct?target.z:a.path[1]??target.z)-a.pos.z);
     const pursuit=a.leader?9.2:a.pack?.hp?8.65:7.9;
-    const pace=(a.phase==='flee'?5:a.alert?pursuit:a.leader?2:a.pack?.hp?3.5:1.35)*(a.inside?.25:1);
+    const pace=(paceOverride??(a.phase==='flee'?5:a.alert?pursuit:a.leader?2:a.pack?.hp?3.5:1.35))*(a.inside?.25:1);
     const step=Math.min(d,pace*dt);
     this.gather(a,step);
     let dx=-Math.sin(heading),dz=-Math.cos(heading);
@@ -547,6 +631,7 @@ export class Valley {
   update(dt:number){
     const {m,boss}=this;
     this.moveShoves(dt);
+    this.updateClods(dt);
     for(const s of m.soldiers)if(s.ai&&s.knockdownT>0)s.knockdownT=Math.max(0,s.knockdownT-dt);
     for(const tree of this.fallen){
       if(tree.fall>=1)continue;
@@ -556,7 +641,7 @@ export class Valley {
       for(const s of m.soldiers){
         const dx=s.pos.x-tree.pos.x,dz=s.pos.z-tree.pos.z;
         const along=-dx*Math.sin(tree.yaw)-dz*Math.cos(tree.yaw);
-        if(s.state==='alive'&&along>0&&along<13*tree.size&&Math.abs(dx*Math.cos(tree.yaw)-dz*Math.sin(tree.yaw))<1.65){
+        if(s.state==='alive'&&along>0&&along<13*tree.height&&Math.abs(dx*Math.cos(tree.yaw)-dz*Math.sin(tree.yaw))<1.4*tree.size){
           m.damage(s,24,null,false,false,'Falling pine');s.knockdownT=.5;
         }
       }
@@ -565,7 +650,7 @@ export class Valley {
       this.scattered=true;
       for(const a of this.herd){
         if(!a.hp)continue;
-        if(a.cave)this.begin(a,'graze');
+        if(a.cave){a.wave=0;this.begin(a,'graze');}
         else this.scatter(a,boss.pos);
       }
     }

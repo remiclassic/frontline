@@ -344,6 +344,9 @@ export const modeGuides: JournalTopic[] = [
     intro: 'Complete a contract with a squad of four and bring the harvest back to the lodge.',
     steps: [
       'Open Beast Hunts → Contracts. Start with Thornback, read the field advice and choose Accept hunt.',
+      'Thin the herd and seal caves. Dodge the dirt circles, then lure Thornback into charging a crystal boulder.',
+      'In Ember Pass, shoot the ice on a brazier. Dodge as Frostfang leaps into the fire.',
+      'In the Shatterpeaks, break amber pillars near Stonemaw and jump the expanding shock waves.',
       'When the beast falls, approach it and press Use [KeyE] to secure the harvest before time expires.',
       'Review your research in Bestiary. Visit the Blacksmith to forge a set or the Apothecary to trade spare material for a trail tonic.',
     ],

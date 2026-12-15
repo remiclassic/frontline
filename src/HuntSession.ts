@@ -1,4 +1,6 @@
 import { ThornbackSignals } from './render/ThornbackSignals';
+import { MountainView } from './render/MountainView';
+import type { MountainMinion } from './sim/MountainPack';
 import { ValleyView } from './render/ValleyView';
 import type { Game } from './Game';
 import type { Match } from './sim/Match';
@@ -24,9 +26,10 @@ export function huntingGround(id:BeastId):BattleConfig {
 export class HuntSession {
   readonly view:BeastView;
   readonly valley?:ValleyView;
+  readonly mountain?:MountainView;
   readonly signals?:ThornbackSignals;
-  update(dt:number){this.view.update(dt);this.valley?.update();this.signals?.update();}
-  dispose(){this.view.dispose();this.valley?.dispose();this.signals?.dispose();}
+  update(dt:number){this.view.update(dt);this.valley?.update();this.mountain?.update(dt);this.signals?.update();}
+  dispose(){this.view.dispose();this.valley?.dispose();this.mountain?.dispose();this.signals?.dispose();}
   report?:HuntReport;
   constructor(g:Game, m:Match, order:HuntOrder) {
     const beast=m.hunt!,id=beast.id,b=BEASTS[id],pos=beast.pos;
@@ -34,6 +37,34 @@ export class HuntSession {
     if(beast.valley){
       this.valley=new ValleyView(g.gr.scene,m);
       this.signals=new ThornbackSignals(g,m);
+    }
+    if(beast.mountain){
+      this.mountain=new MountainView(g,m);
+      const frost=beast.mountain.frost,sound=g.audio;
+      let cry=0;
+      const nearby=(a:MountainMinion)=>a.pos.distanceToSquared(m.player.pos)<52**2;
+      m.ev.on('mountainWindup',(a:MountainMinion)=>{
+        if(!nearby(a)||m.time<cry&&!a.leader)return;
+        sound.packCall(a.pos,frost,a.leader,false);
+        cry=m.time+.25;
+      });
+      m.ev.on('mountainImpact',({target})=>{
+        const q=target.pos;
+        if(q.distanceToSquared(m.player.pos)<42**2)sound.play('thud','sfx',.78,frost?1:.63,q.x,q.y+.7,q.z,9,48);
+      });
+      m.ev.on('mountainDown',(a:MountainMinion)=>{
+        if(nearby(a))sound.packCall(a.pos,frost,a.leader,true);
+      });
+      m.ev.on('mountainSite',({pos:q})=>{
+        sound.smash(q.x,q.y+1,q.z,false);
+        sound.play('bronze','sfx',1,frost?1.62:.73,q.x,q.y+1,q.z,25,110,.15);
+        sound.award();
+      });
+      m.ev.on('beastState',()=>{
+        if(beast.state!=='stagger')return;
+        sound.play('bronze','sfx',.72,1.44,pos.x,pos.y+1,pos.z,20,106);
+        sound.play('bronze','sfx',.59,2.16,pos.x,pos.y+1,pos.z,20,106,.16);
+      });
     }
     const color=b.colors[0];
     const hunter=loadHunter(),w=worksOf(hunter),dose=g.storyField?undefined:consumeProvision(hunter);
@@ -76,7 +107,7 @@ export class HuntSession {
       if(pos.distanceToSquared(m.player.pos)<65*65)
         g.effects.accent('star',pos.x,pos.y+2,pos.z,1.07,0xffe0a5);
       g.audio.smash(pos.x,pos.y+2,pos.z,false);
-      g.ui.note(b.parts[part]+(beast.valley?' broken':' broken · Staggered'));
+      g.ui.note(b.parts[part]+(beast.guard?' broken':' broken · Staggered'));
     });
     m.ev.on('beastImpact',()=>{
       g.audio.play('thud','sfx',1.3,.48,pos.x,pos.y,pos.z,18,150);
@@ -88,7 +119,7 @@ export class HuntSession {
       if(this.report||g.storyField)return;
       const h=loadHunter(), won=m.winner===m.player.team;
       const reward=workshopHarvest(concludeHunt(h,id,won,m.time,beast.armor));
-      this.report={...reward,valley:this.signals?.report,saved:saveHunter(reward.next,h)};
+      this.report={...reward,valley:this.signals?.report,mountain:beast.mountain?.report,saved:saveHunter(reward.next,h)};
       const c=order.commission;
       if(won&&c&&c.id===id){
         const next=aidTown(c),good=specialty[c.town];

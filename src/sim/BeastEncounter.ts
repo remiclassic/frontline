@@ -1,8 +1,9 @@
 import { Vector3 } from 'three/webgpu';
 import { BEASTS, type BeastId } from '../core/Hunts';
-import { angleDiff, clamp, dampAngle, yawTo } from '../core/math';
+import { angleDiff, clamp, dampAngle, smoothstep, yawTo } from '../core/math';
 import { MAT_STONE, MAT_WOOD, raySphere, type RayHit } from '../world/Colliders';
 import { Valley } from './Valley';
+import { MountainHunt } from './MountainHunt';
 import { ValleyGuard } from './ValleyGuard';
 import { ThornbackGuide } from './ThornbackGuide';
 import { turnToward } from './Facing';
@@ -70,6 +71,7 @@ const hit: RayHit = { t: 0, nx: 0, ny: 0, nz: 0, mat: 0 };
 
 export class BeastEncounter {
   readonly valley?:Valley;
+  readonly mountain?:MountainHunt;
   readonly guide?:ThornbackGuide;
   readonly guard?:ValleyGuard;
   get remaining(){return Math.max(0,(1-this.progress)*this.duration);}
@@ -77,7 +79,7 @@ export class BeastEncounter {
   get supply(){
     const p=this.m.player;
     let best=Infinity,nearest:Match['ammoBoxes'][number]|undefined;
-    if(this.valley)for(const box of this.m.ammoBoxes){
+    if(this.guard)for(const box of this.m.ammoBoxes){
       if(box.parcel||box.team!==p.team||box.life<=0)continue;
       const d=(p.pos.x-box.x)**2+(p.pos.z-box.z)**2;
       if(d<best){best=d;nearest=box;}
@@ -89,21 +91,22 @@ export class BeastEncounter {
    * of squad damage. The hunter always has to land the finishing blow. */
   private get supportLeft(){
     const base=this.maxHp*.28-this.support;
-    if(!this.valley)return base;
+    if(!this.guard)return base;
     const hunterDamage=this.maxHp-this.hp-this.support;
     return Math.min(this.hp-this.maxHp*.05,base+hunterDamage/3);
   }
   get canAssist(){
     return !!this.hp && this.engaged && !this.deflecting && this.supportLeft>1e-6 &&
-      (this.valley ? this.m.player.state==='alive' && this.m.player.dist2(this)<68**2 : this.m.time-this.lastHit<5);
+      (this.guard ? this.m.player.state==='alive' && this.m.player.dist2(this)<68**2 : this.m.time-this.lastHit<5);
   }
   get deflecting(){
+    if(this.mountain)return this.engaged&&this.hp>0&&this.mountain.protected;
     return !!this.valley && this.engaged && this.hp>0 && this.state!=='stagger' && !this.valley.trapped;
   }
   readonly pos = new Vector3();
   readonly camp = new Vector3();
   readonly target = new Vector3();
-  private readonly den = new Vector3();
+  readonly den = new Vector3();
   private readonly start = new Vector3();
   private readonly struck = new Set<Soldier>();
   private readonly species;
@@ -128,6 +131,7 @@ export class BeastEncounter {
   private path: number[] = [];
   private repath = 0;
   private setup = 0;
+  private nextToss = 0;
   private detour = 0;
   private detourYaw = 0;
   private support = 0;
@@ -147,6 +151,9 @@ export class BeastEncounter {
       this.valley=new Valley(m,this);
       this.guide=new ThornbackGuide(m);
       this.guard=new ValleyGuard(m,this,this.valley);
+    }else if(id==='frostfang'&&MAP.id==='ember-pass'||id==='stonemaw'&&MAP.id==='shatterpeaks'){
+      this.mountain=new MountainHunt(m,this);
+      this.guard=new ValleyGuard(m,this,this.mountain.pack);
     }else this.place();
     this.pos.copy(this.den);
     this.yaw = yawTo(this.camp.x-this.pos.x, this.camp.z-this.pos.z) + .62;
@@ -203,6 +210,7 @@ export class BeastEncounter {
   trace(r:TraceResult, ox:number, oy:number, oz:number, dx:number, dy:number, dz:number) {
     if (!this.hp) return;
     this.valley?.trace(r,ox,oy,oz,dx,dy,dz);
+    this.mountain?.trace(r,ox,oy,oz,dx,dy,dz);
     const c=Math.cos(this.yaw), sn=Math.sin(this.yaw);
     // Follow the visible drop of the head and plates through the largest poses.
     const winding=this.state==='windup' ? this.progress : this.state==='attack' ? 1 :
@@ -210,7 +218,9 @@ export class BeastEncounter {
     const drop=this.state==='rest' ? 1 : this.state==='stagger' ? this.staggerDrop :
       this.id==='stonemaw' ? (this.state==='windup'?0:.72*winding) :
       this.id==='frostfang' ? (this.state==='windup'?.58*winding:0) : this.attack==='charge'?.38*winding:0;
-    const neck=this.state==='feed' ? .7 : this.state==='rest' ? .2 :
+    const scoop=this.valley?.clods.find(t=>t.boss&&t.phase==='windup')?.progress;
+    const neck=scoop!==undefined ? 1.4*smoothstep(0,.34,scoop)*(1-smoothstep(.68,1,scoop)) :
+      this.state==='feed' ? .7 : this.state==='rest' ? .2 :
       this.attack==='charge' ? .57*winding : 0;
     for (let i=0; i<this.zones.length; i++) {
       const [x,y,z,radius]=this.zones[i];
@@ -226,6 +236,7 @@ export class BeastEncounter {
 
   blast(s:Soldier,x:number,y:number,z:number,radius:number,damage:number) {
     this.valley?.blast(s,new Vector3(x,y,z),radius,damage);
+    this.mountain?.blast(s,new Vector3(x,y,z),radius,damage);
     const dx=this.pos.x-x, dy=this.pos.y+3-y, dz=this.pos.z-z, d=Math.hypot(dx,dy,dz);
     if (d<radius+2 && (d<2 || !this.m.col.raycast(x,y+.3,z,dx/d,dy/d,dz/d,d-2,hit))) {
       this.hit(s,damage*(1-Math.max(0,d-2)/radius),-1);
@@ -234,8 +245,10 @@ export class BeastEncounter {
 
   hit(s: Soldier, damage: number, part: number) {
     if (!this.hp || this.m.over || !(damage>0)) return;
+    if(this.mountain&&part<=-100){this.mountain.hitSite(s,damage,part);return;}
     if(this.guard && part<-1){this.guard.hit(s,damage,part);return;}
-    if(this.deflecting){
+    if(this.mountain)damage*=this.mountain.multiplier;
+    else if(this.deflecting){
       if(s.isPlayer)this.m.ev.emit('beastBlock',this);
       return;
     }
@@ -248,7 +261,7 @@ export class BeastEncounter {
       if (!this.canAssist) return;
       // Count actual HP taken after armour in Big Valley. Keep the older
       // hunts' fixed pre-armour cap for their existing progression.
-      const cost=this.valley ? scale : 1;
+      const cost=this.guard ? scale : 1;
       damage=Math.min(damage*.24, this.supportLeft/cost);
       this.support+=damage*cost;
     }
@@ -258,7 +271,7 @@ export class BeastEncounter {
       this.armor[part]=Math.max(0,this.armor[part]-damage/this.species.plate);
       if (!this.armor[part]) {
         this.m.ev.emit('beastBreak',{beast:this,part});
-        if (this.hp && !this.valley) this.enter('stagger',1.9);
+        if (this.hp && !this.guard) this.enter('stagger',1.9);
       }
     }
     if (!this.hp) {
@@ -266,7 +279,7 @@ export class BeastEncounter {
       this.m.notice(BEASTS[this.id].name+' fell · approach to harvest',true);
     } else {
       const next=this.hp/this.maxHp;
-      if (next<.35 && this.phase!==3) { this.phase=3; this.fleeing=!this.valley; }
+      if (next<.35 && this.phase!==3) { this.phase=3; this.fleeing=!this.guard; }
       else if (next<.7 && this.phase===1) this.phase=2;
       if (this.peaceful) this.enter('pursue');
     }
@@ -283,6 +296,12 @@ export class BeastEncounter {
     if (!this.canHarvest()) return false;
     this.harvested=true;
     return true;
+  }
+
+  stun(seconds:number){
+    if(!this.hp||this.m.over)return;
+    this.engaged=true;
+    this.enter('stagger',seconds);
   }
 
   private get peaceful() { return this.state==='feed' || this.state==='rest' || this.state==='roam'; }
@@ -338,7 +357,7 @@ export class BeastEncounter {
   /** The infantry route can brush a corner that the boar is too wide
    * to clear. Follow the nearer tangent, then request a fresh route. */
   private skirt(normal:number){
-    if(!this.valley||this.detour>0)return;
+    if(!this.guard||this.detour>0)return;
     this.detourYaw=normal+(angleDiff(normal,this.yaw)>0?1.4:-1.4);
     this.detour=1.65;
     this.repath=0;
@@ -371,7 +390,7 @@ export class BeastEncounter {
       const block=this.m.col.resolveCircle(next,2.25,y,5,.9);
       if(block){
         const moved=Math.hypot(p.x-next.x,p.z-next.z);
-        if(rushing||moved>d+.1||this.valley&&moved<d*.3){
+        if(rushing||moved>d+.1||this.guard&&moved<d*.3){
           this.skirt(yawTo(next.x-p.x+sn*d,next.z-p.z+c*d));
           return false;
         }
@@ -386,7 +405,7 @@ export class BeastEncounter {
   private walk(dt:number, dest:Vector3, pace:number) {
     const p=this.pos;
     if (this.detour<=0&&this.m.time>=this.repath) {
-      this.path=this.m.nav.findPath(p.x,p.z,dest.x,dest.z,!this.valley);
+      this.path=this.m.nav.findPath(p.x,p.z,dest.x,dest.z,!this.guard);
       this.repath=this.m.time+.75;
     }
     while (this.path.length>=2 && Math.hypot(this.path[0]-p.x,this.path[1]-p.z)<2.8) this.path.splice(0,2);
@@ -415,8 +434,28 @@ export class BeastEncounter {
 
   private pursue(dt:number, prey:Soldier) {
     const dx=prey.pos.x-this.pos.x, dz=prey.pos.z-this.pos.z, d=Math.hypot(dx,dz);
-    const reach=this.id==='thornback' ? 29 : this.id==='frostfang' ? 22 :
-      this.phase>1 && this.turns%2===1 ? 16 : 7.5;
+    // Let the herd screen one throw before pushing through. Once he starts
+    // lining up a charge, new arrivals cannot interrupt the hunter's lure.
+    const v=this.valley;
+    if(v&&!this.setup){
+      if(v.clods.some(t=>t.boss))return;
+      if(this.m.time>=this.nextToss&&d>13&&d<43&&v.herd.some(a=>{
+        if(!a.hp||a.cave||!a.alert||a.phase==='flee')return false;
+        const x=a.pos.x-this.pos.x,z=a.pos.z-this.pos.z;
+        const along=(x*dx+z*dz)/d;
+        return along>3&&along<=d+1&&Math.abs(x*dz-z*dx)<8*d;
+      })){
+        this.speed=0;
+        this.yaw=turnToward(this.yaw,yawTo(dx,dz),dt,4.2,7);
+        if(Math.abs(angleDiff(this.yaw,yawTo(dx,dz)))<.15){
+          v.toss(this,prey);
+          this.nextToss=this.m.time+11;
+        }
+        return;
+      }
+    }
+    const reach=this.id==='thornback' ? 29 : this.id==='frostfang' ? (this.mountain?24:22) :
+      this.mountain ? (this.turns%2===0?16:8.25) : this.phase>1 && this.turns%2===1 ? 16 : 7.5;
     if (d>reach || this.detour>0) {
       this.setup=0;
       this.walk(dt,prey.pos,this.species.pace*(this.phase===3 ? 1.28 : 1));
@@ -440,7 +479,8 @@ export class BeastEncounter {
     else if (this.id==='frostfang') {
       // A mid-leap stagger or defeat must still leave the beast on reachable ground.
       this.windup(this.turns%2===0 || !this.canLand(d) ? 'frost' : 'pounce');
-    } else this.windup(this.phase>1 && this.turns%2===0 ? 'quake' : 'slam');
+    } else if(this.mountain)this.windup(this.turns%2===1?'quake':'slam');
+    else this.windup(this.phase>1 && this.turns%2===0 ? 'quake' : 'slam');
   }
 
   private canLand(distance:number) {
@@ -480,6 +520,15 @@ export class BeastEncounter {
       if (s.state!=='alive' || this.struck.has(s)) continue;
       const dx=s.pos.x-this.pos.x, dz=s.pos.z-this.pos.z, d=Math.hypot(dx,dz);
       const forward=-dx*Math.sin(this.yaw)-dz*Math.cos(this.yaw);
+      if(this.mountain){
+        if(move==='frost'&&this.mountain.heated(s.pos))continue;
+        if(move==='quake'&&s.airborne&&Math.abs(d-spec.radius*(k-spec.strike)/(1-spec.strike))<1.3){
+          // Count the crossing once. Landing on the trailing edge is safe.
+          if(s.isPlayer)this.mountain.jumped=true;
+          this.struck.add(s);
+          continue;
+        }
+      }
       const touches=move==='charge' ? d<=spec.radius :
         move==='quake' ? Math.abs(d-spec.radius*(k-spec.strike)/(1-spec.strike))<1.3 && !s.airborne :
         move==='frost' ? d<=spec.radius && forward>=d*Math.cos(moves.frost.half) :
@@ -493,6 +542,18 @@ export class BeastEncounter {
       if(this.valley&&activeSignature(this.m,s)!=='stonemaw')this.valley.shove(s);
     }
     if (k<1) return;
+    if(this.mountain){
+      const avoided=this.m.player.state==='alive'&&!this.struck.has(this.m.player);
+      const heat=move==='pounce'&&this.mountain.heated(this.pos);
+      if(heat||move==='quake'&&this.mountain.jumped){
+        this.stun(heat?6:4.8);
+        return;
+      }
+      if(avoided&&(move==='pounce'||move==='slam')){
+        this.stun(move==='slam'?3.1:2);
+        return;
+      }
+    }
     if (!this.valley && move==='charge' && this.phase>1 && this.m.player.dist2(this)<moves.sweep.radius**2) {
       // After the first phase watch for a follow-through instead of a safe pause.
       this.windup('sweep');
@@ -507,6 +568,7 @@ export class BeastEncounter {
 
   update(dt:number) {
     this.valley?.update(dt);
+    this.mountain?.update(dt);
     this.progress=Math.min(1,this.progress+dt/this.duration);
     if (!this.hp) return;
     const player=this.m.player;
@@ -514,7 +576,7 @@ export class BeastEncounter {
       const low=player.slots[0].reserve===0;
       if (low && !this.lowSupply){
         const q=this.supply;
-        this.m.notice((this.valley?'Follow the green supply marker':'Restock at the trailhead')+' · '+this.m.gridRef(q.x,q.z));
+        this.m.notice((this.guard?'Follow the green supply marker':'Restock at the trailhead')+' · '+this.m.gridRef(q.x,q.z));
       }
       this.lowSupply=low;
     }
@@ -525,7 +587,7 @@ export class BeastEncounter {
       if (s.ai && !this.guard && this.canAssist) this.assist(s);
       if (!this.hp) return;
     }
-    if (this.peaceful && player.state==='alive' && player.dist2(this)<(this.valley?34:19)**2 && !veiled(this.m,player,player.dist2(this))) {
+    if (this.peaceful && player.state==='alive' && player.dist2(this)<(this.valley?34:this.mountain?32:19)**2 && !veiled(this.m,player,player.dist2(this))) {
       this.engaged=true;
       this.enter('pursue');
     }
@@ -539,7 +601,8 @@ export class BeastEncounter {
         if (this.progress===1) {
           const a=++this.patrol*2.4;
           this.target.copy(this.den);
-          this.target.x+=9*Math.cos(a); this.target.z+=9*Math.sin(a);
+          const radius=this.mountain?18:9;
+          this.target.x+=radius*Math.cos(a); this.target.z+=radius*Math.sin(a);
           if(this.valley){
             this.target.set(205*Math.cos(a),0,180*Math.sin(a));
             this.target.y=this.m.terrain.heightAt(this.target.x,this.target.z);
@@ -551,7 +614,7 @@ export class BeastEncounter {
         if (this.progress===1 || this.target.distanceToSquared(this.pos)<5) {
           if (this.state==='retreat') this.enter('pursue');
           else this.enter(this.patrol%2 ? 'rest' : 'feed',5);
-        } else this.walk(dt,this.target,this.state==='roam' ? (this.valley?3.9:1.65) : this.species.pace*1.4);
+        } else this.walk(dt,this.target,this.state==='roam' ? (this.valley?3.9:this.mountain?2.95:1.65) : this.species.pace*1.4);
         break;
       case 'pursue':
         if (prey) this.pursue(dt,prey);

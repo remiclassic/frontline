@@ -1,4 +1,5 @@
 import { BIG_VALLEY } from './world/BigValley';
+import { EMBER_PASS, SHATTERPEAKS } from './world/MountainMaps';
 import { rotate,saveRound, type Rotation } from './core/Rotation';
 import { StoryRun, chapter } from './core/StoryRun';
 import type { StoryPhase } from './core/StoryChapters';
@@ -322,6 +323,8 @@ export class Game {
   /** Built-in map by id, or a saved editor map as 'custom:<name>'. */
   resolveMap(id: string): MapDef | null {
     if (id === BIG_VALLEY.id) return BIG_VALLEY;
+    if (id === EMBER_PASS.id) return EMBER_PASS;
+    if (id === SHATTERPEAKS.id) return SHATTERPEAKS;
     if (id === 'editor') return this.testing ?? this.editor?.def ?? null;
     if (MAPS[id]) return MAPS[id];
     if (id.startsWith('custom:')) return loadCustomMaps()[id.slice(7)] ?? null;
@@ -914,7 +917,8 @@ export class Game {
     this.spectate = false; this.specTarget = null;
     this.choice.spawn = 'hq';
     if (training && this.pendingDrill) this.active.transport=drillById(this.pendingDrill).transport??'standard';
-    const want = training ? this.trainMap : hunt?.id==='thornback' ? BIG_VALLEY.id : this.active.map;
+    const want = training ? this.trainMap : hunt?.id==='thornback' ? BIG_VALLEY.id :
+      hunt?.id==='frostfang' ? EMBER_PASS.id : hunt?.id==='stonemaw' ? SHATTERPEAKS.id : this.active.map;
     if (!training) this.drill = null;
     const pair = setFactions(this.active.factions);
     this.active.factions = [pair[0], pair[1]];
@@ -1627,7 +1631,7 @@ export class Game {
       if (!s.isPlayer) return;
       a.deny();
       // The contextual prompt already shows the bound control. Keep hunt alerts clear for the charge.
-      if (!m.hunt?.valley) this.ui.note(s.bandages > 0 ? 'You are bleeding: hold K to bandage' : 'You are bleeding and out of bandages: ask for a medic');
+      if (!m.hunt?.guard) this.ui.note(s.bandages > 0 ? 'You are bleeding: hold K to bandage' : 'You are bleeding and out of bandages: ask for a medic');
     });
     m.ev.on('bandaged', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by.isPlayer) { a.switchWeapon(); this.ui.note(e.target.isPlayer ? (e.by.isPlayer ? 'Wound dressed' : `${e.by.name} dressed your wound`) : `You dressed ${e.target.name}'s wound`); } });
     m.ev.on('bleedStop', (s: Soldier) => { if (s.isPlayer) this.ui.note('The bleeding has stopped'); });

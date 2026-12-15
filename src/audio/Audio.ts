@@ -285,6 +285,25 @@ export class AudioManager {
     this.play(key,'sfx',.63,fallen?.62:1,p.x,p.y+2,p.z,16,180);
   }
 
+  /** Short yips and grinding stones are distinct from the distant boss call. */
+  packCall(p:{x:number;y:number;z:number},wolf:boolean,leader:boolean,down:boolean) {
+    if(!this.ctx)return;
+    const key=wolf?'ice-pup':'rolling-rock';
+    if(!this.buf[key]){
+      const sr=this.ctx.sampleRate;
+      let phase=0,rattle=0;
+      this.buf[key]=this.make(wolf?.46:.65,(t,i,n)=>{
+        const f=i/n;
+        rattle+=((Math.random()*2-1)-rattle)*.34;
+        phase+=Math.PI*2*(wolf?330+154*Math.sin(4*f):78+55*f)/sr;
+        const yip=.32*Math.sin(phase)+.21*Math.sin(phase*2.04)+.12*rattle;
+        const rumble=(.15*Math.sin(phase)+.74*rattle)*(.72+.28*Math.cos(64*t+72*t*t));
+        return (wolf?yip:rumble)*Math.sin(f*Math.PI)**.6;
+      });
+    }
+    this.play(key,'sfx',down?.37:.63,(leader?.77:1.06)*(down?.73:1),p.x,p.y+1,p.z,11,58);
+  }
+
   private buildBuffers() {
     this.buf.noise = this.make(2.5, () => Math.random() * 2 - 1);
     Object.assign(this.buf, buildBattleEffects(this.ctx!));

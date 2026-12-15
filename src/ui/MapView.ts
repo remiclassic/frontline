@@ -8,7 +8,7 @@ import type { Soldier } from '../sim/Soldier';
 import { SQUAD_KINDS, WARD, WEAPONS } from '../config';
 import { fieldColor } from '../sim/FieldCaches';
 import { cellCentre, canTake, ironTarget, TERR_CELL } from '../sim/Modes';
-import { huntPin, valleyPins } from './HuntHUD';
+import { huntPin, valleyPins, mountainPins } from './HuntHUD';
 import { frontierPins } from './FrontierHUD';
 import { dawnGatePin, nightTrialPin } from './ZombieHUD';
 import { ironPins } from './IronHUD';
@@ -718,7 +718,8 @@ export class MapView {
       ctx.restore();
     }
     if(m.hunt?.valley)valleyPins(ctx,m,X,Y,S,k);
-    if(m.hunt&&(!m.hunt.valley||m.hunt.engaged||!m.hunt.hp))huntPin(ctx,X(m.hunt.pos.x),Y(m.hunt.pos.z),1.5*u,m.hunt.state==='fallen');
+    if(m.hunt?.mountain)mountainPins(ctx,m,X,Y,S,k);
+    if(m.hunt&&(!m.hunt.guard||m.hunt.engaged||!m.hunt.hp))huntPin(ctx,X(m.hunt.pos.x),Y(m.hunt.pos.z),1.5*u,m.hunt.state==='fallen');
     // scale bar
     {
       const metres = [200, 100, 50, 25, 10].find((q) => q * k < S * 0.3) ?? 10, w = metres * k, x0 = S - w - 12 * u, y0 = 36 * u;

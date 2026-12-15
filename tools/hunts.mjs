@@ -72,7 +72,7 @@ try{
         await snap('herd');
         await page.evaluate(()=>{
           const m=__game.match,h=m.hunt,a=h.valley.leaders[0];
-          h.hit(m.player,500,-2-a.id);
+          h.hit(m.player,a.maxHp,-2-a.id);
           for(let i=0;i<18;i++)m.update(.04);
         });
         await snap('fallen-leader');
@@ -106,6 +106,11 @@ try{
             p.copy(rock);p.z+=d;p.y=m.terrain.heightAt(p.x,p.z);
           }
           h.yaw=0;m.player.yaw=Math.PI;__game.pc.yaw=Math.PI;
+        }else if(h.mountain){
+          // The new trailheads are several hundred metres from the den.
+          const p=m.player.pos;
+          p.copy(h.pos);p.x-=14;p.y=m.terrain.heightAt(p.x,p.z);
+          h.yaw=Math.PI/2;m.player.yaw=__game.pc.yaw=-Math.PI/2;
         }
         h.hit(m.player,2,-1);
         for(let i=0;i<250&&!(h.state==='windup'&&h.progress>.22);i++)m.update(.04);
@@ -142,8 +147,9 @@ try{
       }
       await page.evaluate(()=>{
         const g=__game,m=g.match,h=m.hunt;
-        h.hit(m.player,430,0);
-        h.hit(m.player,h.maxHp,-1);
+        const scale=h.mountain?.multiplier??1;
+        h.hit(m.player,430/scale,0);
+        h.hit(m.player,h.maxHp/scale,-1);
         for(let i=0;i<38;i++)m.update(.04);
         m.player.pos.copy(h.pos);
         m.player.pos.z+=3;

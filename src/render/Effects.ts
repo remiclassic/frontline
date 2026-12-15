@@ -225,7 +225,7 @@ export class Effects {
       }
       // The player's pose is evaluated later in this frame. Keep the simulation hit intact.
       if (e.s === m.player && !e.s.vehicle && !e.cannon) this.playerShot = e;
-      else this.onShot(e,!!m.hunt?.valley && !!e.s.ai && e.s.team===m.player.team);
+      else this.onShot(e,!!m.hunt?.guard && !!e.s.ai && e.s.team===m.player.team);
     });
     m.ev.on('explosion', (e: { x: number; y: number; z: number; r: number; big: boolean }) => this.explosion(e.x, e.y, e.z, e.r));
     m.ev.on('mechDrop',v=>{

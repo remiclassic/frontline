@@ -26,6 +26,29 @@ function launch(){
 }
 afterEach(()=>match.disposeBattleObjects());
 
+test('Thornback holds behind the herd for one locked toss and then resumes lining up the charge',()=>{
+  const {m,boss,v,spot,allies}=launch();
+  const mini=v.herd.find(a=>!a.leader&&!a.cave&&!a.pack)!;
+  const origin=spot(0,8);
+  boss.pos.copy(origin);boss.yaw=0;
+  mini.hp=mini.maxHp;mini.pos.copy(spot(0,1));mini.alert=true;
+  m.player.pos.copy(spot(0,-8));
+  m.update(.05);
+  expect(v.clods).toHaveLength(1);
+  const clod=v.clods[0],target=clod.target.clone();
+  expect(clod.boss).toBe(true);
+  expect(boss.liningUp).toBe(false);
+  m.player.pos.copy(spot(-7,-7));
+  run(m,.6);
+  expect(clod.target.equals(target)).toBe(true);
+  expect(boss.pos.distanceTo(origin)).toBeLessThan(.01);
+  allies[0].pos.copy(target);
+  expect(boss.guard!.evade(allies[0])).toBeGreaterThan(0);
+  run(m,2);
+  expect(v.clods).toHaveLength(0);
+  expect(boss.liningUp).toBe(true);
+});
+
 test('the party engages a rushing mini on sight before Thornback is discovered',()=>{
   const {m,boss,v,spot,allies}=launch();
   const mini=v.herd.find(a=>!a.cave&&!a.leader&&!a.pack)!;

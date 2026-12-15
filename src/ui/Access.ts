@@ -96,6 +96,19 @@ export class Access {
 
   bind(m: Match) {
     const p = m.player;
+    if(m.hunt?.mountain){
+      const frost=m.hunt.mountain.frost;
+      m.ev.on('mountainWindup',a=>{
+        const q=a.pos;
+        if(q.distanceToSquared(p.pos)<48**2)
+          this.caption('pack',frost?'Wolf ready to leap':a.leader?'Guardian winding up':'Rockling rolling',q.x,q.z,.65);
+      });
+      m.ev.on('mountainSite',s=>this.caption('site',frost?'Brazier ignites':'Pillar shatters',s.pos.x,s.pos.z));
+      m.ev.on('beastState',b=>{
+        if(b.state==='windup')this.caption('rush',({pounce:'Frostfang leaps',frost:'Freezing breath',slam:'Stonemaw slams',quake:'Shock wave'} as Record<string,string>)[b.attack],b.pos.x,b.pos.z);
+        if(b.state==='stagger')this.caption('crash',frost?'Frostfang stunned':'Stonemaw stunned',b.pos.x,b.pos.z);
+      });
+    }
     if(m.hunt?.valley){
       m.ev.on('pineFall',q=>{
         if(q.distanceToSquared(p.pos)<100**2)this.caption('pine','Tree falling',q.x,q.z);

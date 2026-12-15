@@ -13,7 +13,9 @@ export const BEASTS = {
     name:'Thornback', kind:'Ironwood boar', map:'valley', habitat:'Woodland', tier:'II', minutes:12, mastery:0, award:100,
     parts:['Ironbark crown','Left plate','Right plate'],
     materials:['Thornhide','Tusks','Ironwood'], set:'Briar guard', colors:[0x668442,0x452c28,0xffbf5c],
+    ground:'Big Valley',
     story:'Follow the fallen pines. Drop pack leaders to scatter their packs and shoot cave mouths to stop reinforcements.',
+    steps:['Stand on the blue ring by a crystal boulder.','When the orange lane appears, dodge sideways.','Fire at the plates while Thornback is stunned.'],
     note:'Old stories say a thorn grows for every winter the boar survives. Moss takes root between the plates, hiding the herd while it rests.',
     hint:'Gold hide blocks shots. Stand between Thornback and a blue crystal boulder. Step out of the orange lane, then fire when he crashes.',
     trophy:'Twin tusks',
@@ -22,18 +24,22 @@ export const BEASTS = {
     name:'Frostfang', kind:'Glacier wolf', map:'frost', habitat:'Northern mountains', tier:'III', minutes:10, mastery:100, award:150,
     parts:['Ice crest','Left mantle','Right mantle'],
     materials:['Winter hide','Fangs','Frost crystals'], set:'Rime walker', colors:[0x75d8ed,0x243a64,0xe8feff],
-    story:'Blue light follows the tracks above Ranger Camp. Find the wolf before the next caravan enters the frozen pass.',
-    note:'Frostfang sleeps high above the tree line. Its winter coat traps snow, which hardens into a collar of blue ice as it runs.',
-    hint:'Watch the landing point of each leap. Sidestep the icy breath or it will slow you down.',
+    ground:'Ember Pass',
+    story:'The last caravan found all three braziers frozen solid. Relight them to scatter the wolves and shelter your squad from frost breath.',
+    steps:['Shoot the ice to light a brazier.','Stand in the gold ring until Frostfang aims a leap.','Dodge out, then fire at the marked plate.'],
+    note:'The rangers used to keep a fire burning on every ridge. A single leap into the flames melts the ice around Frostfang’s neck.',
+    hint:'Draw a leap into a lit ring and dodge clear. The heat stuns Frostfang and leaves its plates exposed.',
     trophy:'Glacial fang',
   },
   stonemaw: {
     name:'Stonemaw', kind:'Living mountain', map:'alpine', habitat:'Mountain caves', tier:'IV', minutes:8, mastery:250, award:200,
     parts:['Basalt crown','Left crag','Right crag'],
     materials:['Living stone','Iron crystals'], set:'Amber warden', colors:[0xe59932,0x393842,0xffe399],
-    story:'Miners heard footsteps under the Alpine Divide. A mountain elder has climbed out of the caves, and the valley is shaking.',
-    note:'Clumps of alpine flowers grow on the elder’s back. When it settles for the night, only the amber seams distinguish it from the cliffs.',
-    hint:'Jump the shock wave. Watch for a second tremor when the elder grows angry.',
+    ground:'The Shatterpeaks',
+    story:'Each footfall wakes a brood of rocklings. Stonemaw draws strength from three amber pillars. Break them to weaken its armor.',
+    steps:['Shatter a pillar near Stonemaw to stun it.','Back away from slams. Jump the ripple as it reaches you.','Fire at the marked plate during the stun.'],
+    note:'The miners hear a hum in the amber before the ground shakes. A pillar that shatters near Stonemaw can knock the giant to its knees.',
+    hint:'Dodge outside the slam circle. As the quake ring reaches your feet, jump to stagger Stonemaw and expose its plates.',
     trophy:'Heart of the mountain',
   },
 } as const;
@@ -129,7 +135,11 @@ export function concludeHunt(h:Hunter,id:BeastId,won:boolean,seconds:number,armo
   const next:Hunter={...h,xp:h.xp+xp,records:{...h.records,[id]:record},inventory};
   return {next,loot,xp,elapsed,breaks,id,won};
 }
-export type HuntReport = ReturnType<typeof concludeHunt> & {saved:boolean; campaign?:string; valley?:{boars:number;leaders:number;caves:number;stuns:number;allyHits:number}};
+export type HuntReport = ReturnType<typeof concludeHunt> & {
+  saved:boolean; campaign?:string;
+  valley?:{boars:number;leaders:number;caves:number;stuns:number;allyHits:number};
+  mountain?:{sites:number;foes:number;openings:number;allyHits:number};
+};
 export const recipe = (id:BeastId)=>BEASTS[id].materials.map((name,i)=>({name,cost:i===0?2:1}));
 export function forge(h:Hunter,id:BeastId,cls?:ClassId):Hunter|null {
   const r=h.records[id],cost=recipe(id);

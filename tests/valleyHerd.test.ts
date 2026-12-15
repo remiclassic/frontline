@@ -50,6 +50,21 @@ test('all three patrols keep their spacing through the first minute in the actua
   expect(walking).toBeGreaterThan(0);
   expect(rooting).toBeGreaterThan(walking);
   expect(Math.min(...travel)).toBeGreaterThan(40);
+  expect(m.player.hp).toBe(100);
+  expect(v.herd.some(a=>a.alert||a.panicked)).toBe(false);
+});
+
+test('grazers, outriders and leaders notice hunters farther out and keep following beyond first contact',()=>{
+  const {v,p,allies,mini,tick}=setup(),leader=v.leaders[0];
+  const outrider=v.herd.find(a=>a.pack===v.leaders[1])!;
+  const animals=[mini,outrider,leader];
+  expect(animals.map(a=>a.hp)).toEqual([84,84,920]);
+  for(const [i,a] of animals.entries())a.pos.copy(p.pos).z+=[33,49,57][i];
+  tick(1);
+  expect(animals.every(a=>a.alert&&a.target===p)).toBe(true);
+  for(const s of [p,...allies])s.pos.z-=12;
+  tick(1);
+  expect(animals.every(a=>a.alert&&a.target===p)).toBe(true);
 });
 
 test('a committed lunge can be sidestepped, and a second hunter can draw the next one',()=>{
@@ -100,17 +115,19 @@ test('killing a leader cancels the pack attack, preserves an untargetable death 
   const leader=v.leaders[0],pack=v.herd.filter(a=>a.pack===leader);
   const deaths:Animal[]=[];
   m.ev.on('herdDown',(a:Animal)=>deaths.push(a));
-  // A leader returning from patrol should attack immediately, not wait for the next route.
+  // The outrider lunges while the leader prepares a throw from behind it.
   leader.ready=m.time+21;
-  leader.pos.copy(p.pos).z+=5;
-  pack[0].pos.copy(p.pos).x+=3;
+  leader.pos.copy(p.pos).z+=11;
+  pack[0].pos.copy(p.pos).z+=3;
   tick(1);
-  expect(leader.phase).toBe('windup');
-  expect(pack[0].phase).not.toBe('windup');
+  expect(leader.phase).toBe('scoop');
+  expect(v.clods[0].source).toBe(leader);
+  expect(pack[0].phase).toBe('windup');
   const credits=m.shop.credits;
   const id=-2-leader.id;
   v.hit(p,30,id);
   expect(leader.hurtAt).toBe(m.time);
+  v.hit(p,500,id);
   v.hit(p,500,id);
   v.hit(p,500,id);
   expect(deaths).toEqual([leader]);
@@ -120,6 +137,7 @@ test('killing a leader cancels the pack attack, preserves an untargetable death 
   const q=leader.pos;
   expect(m.trace(p.team,q.x,q.y+1.55,q.z+2,0,0,-1,5,null).part).not.toBe(id);
   tick(20);
+  expect(v.clods).toHaveLength(0);
   expect(leader.progress).toBeCloseTo(.25);
   expect(pack.every(a=>a.phase==='flee'&&!a.alert)).toBe(true);
   expect(p.hp).toBe(100);
@@ -130,6 +148,89 @@ test('killing a leader cancels the pack attack, preserves an untargetable death 
   tick(1);
   expect(pack[0].alert).toBe(true);
   expect(pack.slice(1).every(a=>!a.alert)).toBe(true);
+});
+
+test('a leader backs off behind its pack, then switches to a rush when the last outrider falls',()=>{
+  const {v,p,tick}=setup(),leader=v.leaders[0];
+  const pack=v.herd.filter(a=>a.pack===leader);
+  leader.pos.copy(p.pos).z+=5;
+  pack[0].pos.copy(p.pos).z+=2;
+  tick(1);
+  expect(leader.phase).toBe('chase');
+  expect(leader.pos.z).toBeGreaterThan(p.pos.z+5);
+  for(const a of pack)v.hit(p,a.hp,-2-a.id);
+  tick(16); // allow the outrider's reservation on the next attack to expire
+  expect(leader.phase).toBe('windup');
+  expect(v.clods).toHaveLength(0);
+});
+
+test('the dirt throw commits to the ground, arcs up, and can hit another hunter after a dodge',()=>{
+  const {m,v,p,tick,allies}=setup(),leader=v.leaders[0];
+  p.pos.z-=4;
+  leader.pos.copy(p.pos).z+=11;
+  const hits:number[]=[];
+  m.ev.on('dirtHit',({target})=>hits.push(target.id));
+  v.toss(leader,p);
+  const clod=v.clods[0],mark=p.pos.clone();
+  tick(10);
+  expect(leader.phase).toBe('scoop');
+  expect(clod.phase).toBe('windup');
+  p.pos.x+=5;
+  tick(15);
+  expect(clod.phase).toBe('air');
+  expect(clod.pos.y).toBeGreaterThan(clod.start.y);
+  expect(clod.target.x).toBe(mark.x);
+  allies[0].pos.copy(mark);
+  tick(15);
+  expect(hits).toEqual([allies[0].id]);
+  expect(allies[0].hp).toBeLessThan(100);
+  expect(p.hp).toBe(100);
+  expect(v.clods).toHaveLength(0);
+});
+
+test('Thornback cannot fling dirt through a solid wall or splash hunters behind it',()=>{
+  const {m,v,p,tick}=setup(),boss=m.hunt!;
+  const {x,y,z}=p.pos;
+  const wall=m.col.addBox(x,z+3,3,.2,0,y-1,y+18);
+  try{
+    const impacts:number[]=[];
+    m.ev.on('dirtImpact',clod=>impacts.push(clod.pos.z));
+    boss.pos.copy(p.pos).z+=8;
+    v.toss(boss,p);
+    tick(51);
+    expect(impacts).toHaveLength(1);
+    expect(impacts[0]).toBeGreaterThan(z+3);
+    expect(impacts[0]).toBeLessThan(z+4.6);
+    expect(p.hp).toBe(100);
+    expect(v.clods).toHaveLength(0);
+  }finally{m.col.remove(wall);}
+});
+
+test('a distant cave gives one alarm and sends a staggered wave with a four-defender cap',()=>{
+  const {m,v,p,tick}=setup(),cave=v.caves[0];
+  const alarms:number[]=[],hatches:number[]=[];
+  m.ev.on('herdPanic',a=>{if(a===cave)alarms.push(m.time);});
+  m.ev.on('herdEmerge',a=>{if(a.home===cave)hatches.push(m.time);});
+  p.pos.copy(cave.pos).z+=91;
+  tick(1);
+  expect(cave.panicked).toBe(false);
+  p.pos.z-=6;
+  tick(1);
+  expect(cave.wave).toBe(4);
+  expect(cave.phase).toBe('windup');
+  tick(25);
+  expect(hatches).toHaveLength(0);
+  tick(140);
+  expect(hatches).toHaveLength(4);
+  expect(hatches[0]-alarms[0]).toBeGreaterThanOrEqual(1.49);
+  for(let i=1;i<4;i++)expect(hatches[i]-hatches[i-1]).toBeGreaterThan(1);
+  expect(cave.wave).toBe(0);
+  p.pos.z+=10;
+  tick(1);
+  p.pos.z-=10;
+  tick(360);
+  expect(alarms).toHaveLength(1);
+  expect(hatches).toHaveLength(4);
 });
 
 test('a den warns before emergence, sealing it interrupts the next wave, and the herd scatters after boss defeat',()=>{
@@ -155,6 +256,7 @@ test('a den warns before emergence, sealing it interrupts the next wave, and the
   tick(1);
   expect(cave.phase).toBe('windup');
   v.hit(p,200,-2-cave.id);
+  expect(cave.wave).toBe(0);
   const refill=m.hunt!.supply;
   expect(Math.hypot(refill.x-p.pos.x,refill.z-p.pos.z)).toBeCloseTo(3);
   expect(m.ammoBoxes).toContain(refill);

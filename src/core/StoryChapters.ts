@@ -300,8 +300,8 @@ export function storyPhases(id:string, choices:StoryChoices, difficulty:Difficul
     ];
     case 'D03': return [native('crowns','Hold each active beacon circle until its crown breaks. Push from Foundry Square to Power Plant and East Gate.',
       {minutes:12,teamSize:12,tickets:180,vehicles:false})];
-    case 'D04': return [hunt('frostfang','Watch Frostfang’s leaps and icy breath. Use Interact beside the fallen wolf to collect the harvest.')];
-    case 'D05': return [hunt('stonemaw','Jump clear of the tremors. Expect a second wave when the elder grows angry. Harvest Stonemaw before time expires.')];
+    case 'D04': return [hunt('frostfang','Light the braziers. Lure Frostfang into a gold ring and dodge the leap. Use Interact beside the fallen wolf to harvest.')];
+    case 'D05': return [hunt('stonemaw','Break amber pillars near Stonemaw. Jump as the shock wave reaches you, then hit the exposed plate. Harvest the fallen elder.')];
     case 'D06': return [native('caches','Search the indicated grids on foot. Scouts find caches faster. Hold a majority to drain enemy tickets and win.',
       {seed:4306,minutes:12,teamSize:12,tickets:145,battlegroups:['recon','light']})];
     case 'D07': return [mission('Survey Olive Terraces A from the Cloudberry at 12 m or on foot. Follow the active banners to the last sector at Cape Battery E.',[
