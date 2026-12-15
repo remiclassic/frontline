@@ -1,10 +1,12 @@
 import { Vector3 } from 'three/webgpu';
+import { signature, type SignatureId } from '../core/Celebrations';
 import { clamp, damp, smoothstep } from '../core/math';
 import { FIGURE, type Figure } from '../render/creatures/Figure';
 import type { CharacterId } from '../render/creatures/Fox';
 import { CUT } from '../render/creatures/Limbs';
 import { MOTION_STYLES, type MotionStyle } from '../render/creatures/MotionStyle';
 import { beats } from './PerformanceTracks';
+import { CelebrationMotion } from './CelebrationMotion';
 
 const BOW_SECONDS=2.1;
 
@@ -29,7 +31,7 @@ export const SOCIAL_EMOTES = [
 ] as const;
 
 export type SocialEmote = typeof SOCIAL_EMOTES[number]['id'];
-export type Emote = SocialEmote | 'idle' | 'carry' | 'study' | 'tinker' | 'talk' | 'listen';
+export type Emote = SocialEmote | SignatureId | 'idle' | 'carry' | 'study' | 'tinker' | 'talk' | 'listen';
 
 const durations=new Map<string,number>(SOCIAL_EMOTES.map(e=>[e.id,e.duration]));
 export function isSocialEmote(name:string): name is SocialEmote {
@@ -62,6 +64,12 @@ export function sampleFieldSignal(out:Vector3,figure:Figure|undefined,gesture:'w
 export class SocialPose {
   readonly right = new Vector3();
   readonly left = new Vector3();
+  private routine?:CelebrationMotion;
+  leftGesture:Emote='idle';
+  rightGesture:Emote='idle';
+  step=0;
+  stride=0;
+  lift=0;
   hands = 0;
   lean = 0;
   twist = 0;
@@ -83,7 +91,8 @@ export class SocialPose {
   update(id:CharacterId, action:Emote, age:number, dt:number, reduced:boolean, style:MotionStyle=id) {
     const f=FIGURE[id], reach=f.arm+f.fore, shoulder=.47*f.torso;
     const response=MOTION_STYLES[style].response;
-    const duration=durations.get(action)??Infinity;
+    const clip=signature(action);
+    const duration=clip?.duration??durations.get(action)??Infinity;
     // Preserve event times across characters. Quick scouts lead into a beat
     // earlier and heavy characters spend more time in the wind-up.
     const phase=age%duration;
@@ -95,7 +104,21 @@ export class SocialPose {
     const w=this.weight=smoothstep(0,attack,phase)*smoothstep(0,release,duration-phase);
     let lean=0,twist=0,roll=0,nod=0,tilt=0,gaze=0,lids=0,jaw=0,ear=0,tail=0,settle=0,crane=0;
     this.hands=0;this.browContact=0;
-    switch(action) {
+    this.leftGesture=this.rightGesture=action;
+    let step=0;
+    this.lift=0;
+    if(clip?.character===id){
+      const motion=this.routine??=new CelebrationMotion();
+      motion.sample(clip,phase,reduced,this.left,this.right);
+      this.hands=2;
+      this.leftGesture=motion.left;
+      this.rightGesture=motion.right;
+      this.browContact=Number(motion.right==='salute');
+      ({lean,twist,roll,nod,tilt,gaze,lids,jaw,ear,tail,settle,crane}=motion.body);
+      step=motion.body.step*w;
+      this.stride=damp(this.stride,motion.body.stride,30,dt);
+      this.lift=motion.lift;
+    }else switch(action) {
       case 'talk':
         jaw=reduced?.17:beats.talk((t*(1+lead))%1.65);
         break;
@@ -245,6 +268,7 @@ export class SocialPose {
     this.ear=damp(this.ear,ear*body,response*.74,dt);
     this.tail=damp(this.tail,tail*body,response*.42,dt);
     this.settle=damp(this.settle,settle*body,18,dt);
+    this.step=damp(this.step,reduced?0:step,26,dt);
     this.crane=damp(this.crane,crane*w,19,dt);
     this.dance=damp(this.dance,Number(action==='dance'&&!reduced),15,dt);
   }

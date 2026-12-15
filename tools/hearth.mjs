@@ -28,7 +28,7 @@ try{
   await snap('tailor');
   for(const [slot,item] of Object.entries({cape:'brook',scarf:'sage',gloves:'tan',boots:'red',shoulders:'copper',badge:'star',celebration:'wave'})){
     await click('fit:slot-'+slot);await click('fit:look-'+item);await click('fit:apply');
-    assert.equal(await page.evaluate(k=>__game.career.data.look[k],slot),item);
+    assert.equal(await page.evaluate(k=>k==='celebration'?__game.career.celebrationFor(__game.camp.walker.actor.rig.character):__game.career.data.look[k],slot),item);
     if(['cape','badge','celebration'].includes(slot))await snap(slot);
   }
   await click('fit:look-bow');
@@ -38,7 +38,7 @@ try{
   await page.setViewportSize({width:390,height:844});await snap('portrait');
   await page.setViewportSize({width:1366,height:768});
   await page.reload();await ready();await key('Enter');
-  assert.equal(await page.evaluate(()=>__game.career.data.look.celebration),'wave');
+  assert.equal(await page.evaluate(()=>__game.career.celebrationFor(__game.camp.walker.actor.rig.character)),'wave');
   await key('j');await click('member:0');await click('recruit:0');await snap('company');
   await click('badge:0:star');
   assert.equal(await page.evaluate(()=>__game.camp.hearth.data.members[0].badge),'star');

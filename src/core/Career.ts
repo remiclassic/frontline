@@ -1,4 +1,6 @@
 import type { ClassId, GameMode } from '../config';
+import { CLASS_CHARACTER, type CharacterId } from '../sim/CreatureMovement';
+import { signature, signaturesFor, type SignatureId } from './Celebrations';
 import { hunterCosmetic } from './Hunts';
 import { artisanCosmetic } from './ArtisanLook';
 import { balance, earnings, emptyWardrobe, fullSet, parts, REGALIA, restoreWardrobe, sets, type Outfit, type RegaliaId, type Wardrobe } from './Regalia';
@@ -9,6 +11,12 @@ export interface Look {
   cape:string; scarf:string; shoulders:string; gloves:string; boots:string; badge:string; celebration:string;
 }
 export interface DailyState { day: string; prog: number[]; done: boolean[]; }
+type CelebrationCollection = {
+  owned: SignatureId[];
+  equipped: Partial<Record<CharacterId, string>>;
+  /** An explicit shared Three Cheers choice is different from an untouched legacy default. */
+  sharedCheer?: true;
+};
 export interface CareerData {
   xp: number; classXp: Record<string, number>; medals: Record<string, number>; history: MatchRecord[];
   /** lifetime counters: kills, revives, win:<map>, mode:<mode> … */
@@ -17,6 +25,7 @@ export interface CareerData {
   achievements: Record<string, number>;
   look: Look;
   regalia: Wardrobe;
+  celebrations: CelebrationCollection;
   daily: DailyState;
 }
 export interface MatchSummary { mode: GameMode; result: 'win' | 'loss' | 'draw'; cls: ClassId; score: number; kills: number; deaths: number; revives: number; captures: number; logistics: number; built: number; leadership: number; topOfTeam: boolean; seconds: number; map?: string; events?: number; faction?:string; campaign?:boolean; }
@@ -213,13 +222,60 @@ export function needText(n?: Need) {
 }
 
 const KEY = 'frontline.career.v1';
-const fresh = (): CareerData => ({ xp: 0, classXp: {}, medals: {}, history: [], totals: {}, achievements: {}, look: { ...DEFAULT_LOOK }, regalia:emptyWardrobe(), daily: { day: '', prog: [0, 0, 0], done: [false, false, false] } });
+const characters = Object.values(CLASS_CHARACTER);
+const emptyCelebrations = (): CelebrationCollection => ({owned:[], equipped:{}});
+const fresh = (): CareerData => ({ xp: 0, classXp: {}, medals: {}, history: [], totals: {}, achievements: {}, look: { ...DEFAULT_LOOK }, regalia:emptyWardrobe(), celebrations:emptyCelebrations(), daily: { day: '', prog: [0, 0, 0], done: [false, false, false] } });
 
 export function rankOf(xp: number) {
   let i = 0;
   while (i + 1 < RANKS.length && xp >= RANKS[i + 1][1]) i++;
   const next = RANKS[i + 1];
   return { index: i, name: RANKS[i][0], floor: RANKS[i][1], next: next ? next[1] : null, nextName: next ? next[0] : null, progress: next ? (xp - RANKS[i][1]) / (next[1] - RANKS[i][1]) : 1 };
+}
+
+function cosmeticUnlocked(data: CareerData, slot: keyof Look, id: string) {
+  const c = COSMETICS[slot].items.find((x) => x.id === id);
+  if (!c) return false;
+  const n = c.need;
+  if (!n) return true;
+  if (n.rank !== undefined && rankOf(data.xp).index < n.rank) return false;
+  if (n.ach && !(Number.isFinite(data.achievements?.[n.ach]) && data.achievements[n.ach] > 0)) return false;
+  if (n.mastery && masteryOf(data.classXp[n.mastery[0]] ?? 0).level < n.mastery[1]) return false;
+  return true;
+}
+
+function ownsMove(data: CareerData, id: string, owned = data.celebrations.owned) {
+  const move = signature(id);
+  return move ? move.cost === 0 || owned.includes(move.id) : cosmeticUnlocked(data, 'celebration', id);
+}
+
+/** Older armour purchases have first claim on the shared Laurel balance.
+ * Store only paid signatures, never a separate wallet or a copy of a price. */
+function restoreCelebrations(data: CareerData) {
+  const raw = data.celebrations, clean = emptyCelebrations();
+  if (raw?.sharedCheer === true && data.look?.celebration === DEFAULT_LOOK.celebration) clean.sharedCheer = true;
+  let left = balance(data.totals ?? {}, data.regalia ?? emptyWardrobe());
+  if (Array.isArray(raw?.owned)) for (const id of raw.owned) {
+    const move = signature(id);
+    if (!move || move.cost <= 0 || clean.owned.includes(move.id) || move.cost > left) continue;
+    clean.owned.push(move.id);
+    left -= move.cost;
+  }
+  for (const character of characters) {
+    const id = raw?.equipped?.[character], move = id && signature(id);
+    if (id && (!move || move.character === character) && ownsMove(data, id, clean.owned))
+      clean.equipped[character] = id;
+  }
+  return clean;
+}
+
+/** Reject damaged backups instead of silently discarding paid unlocks on import. */
+export function validCelebrations(data: CareerData) {
+  const raw = data.celebrations;
+  if (!Array.isArray(raw?.owned) || !raw.equipped || typeof raw.equipped !== 'object' || Array.isArray(raw.equipped)) return false;
+  const clean = restoreCelebrations(data);
+  return clean.sharedCheer === raw.sharedCheer && clean.owned.length === raw.owned.length &&
+    Object.keys(clean.equipped).length === Object.keys(raw.equipped).length;
 }
 
 /** Persistent single-player career: experience, ranks, medals and recent matches. Stored locally. */
@@ -244,6 +300,7 @@ export class Career {
       &&[h.score,h.xp,h.date,h.kills,h.deaths,h.minutes,h.captures??0,h.revives??0].every(Number.isFinite)
       &&Array.isArray(h.medals)&&h.medals.every(k=>typeof k==='string')).slice(0,30):[];
     d.regalia=restoreWardrobe(d.regalia,d.totals);
+    d.celebrations=restoreCelebrations(d);
     this.data = d;
     // anything saved by an older version, or no longer unlocked, falls back to the default
     for (const k of Object.keys(DEFAULT_LOOK) as (keyof Look)[]) if (!this.unlocked(k, d.look[k])) d.look[k] = DEFAULT_LOOK[k];
@@ -255,22 +312,25 @@ export class Career {
       if(!store.setItem||store.getItem(KEY)!==this.snapshot)return false;
       const raw=JSON.stringify(data);
       store.setItem(KEY,raw);
+      if(store.getItem(KEY)!==raw)return false;
       this.snapshot=raw;
       return true;
     } catch { return false; }
   }
-  get laurels() { return balance(this.data.totals,this.data.regalia); }
+  get laurels() {
+    return balance(this.data.totals,this.data.regalia) - this.data.celebrations.owned.reduce((sum,id) => sum + signature(id)!.cost, 0);
+  }
 
-  private saveWardrobe(regalia:Wardrobe) {
+  private saveWardrobe(change: {regalia: Wardrobe} | {celebrations: CelebrationCollection}) {
     // Commit the unlock and its cost in one storage write before changing the model.
-    if(!this.save({...this.data,regalia}))return false;
-    this.data.regalia=regalia;
+    if(!this.save({...this.data,...change}))return false;
+    Object.assign(this.data,change);
     return true;
   }
   buySet(id:RegaliaId) {
     const {owned}=this.data.regalia;
     if(!sets.includes(id)||owned.includes(id)||this.laurels<REGALIA[id].price)return false;
-    return this.saveWardrobe({owned:[...owned,id],equipped:fullSet(id)});
+    return this.saveWardrobe({regalia:{owned:[...owned,id],equipped:fullSet(id)}});
   }
   wear(outfit:Outfit) {
     const {owned}=this.data.regalia;
@@ -281,21 +341,43 @@ export class Career {
       if(!owned.includes(id))return false;
       equipped[part]=id;
     }
-    return this.saveWardrobe({owned,equipped});
+    return this.saveWardrobe({regalia:{owned,equipped}});
   }
   reset() { this.data = fresh(); this.save(); }
 
   unlocked(slot: keyof Look, id: string) {
-    const c = COSMETICS[slot].items.find((x) => x.id === id);
-    if (!c) return false;
-    const n = c.need;
-    if (!n) return true;
-    if (n.rank !== undefined && rankOf(this.data.xp).index < n.rank) return false;
-    if (n.ach && !this.data.achievements[n.ach]) return false;
-    if (n.mastery && masteryOf(this.data.classXp[n.mastery[0]] ?? 0).level < n.mastery[1]) return false;
+    return cosmeticUnlocked(this.data,slot,id);
+  }
+  setLook(slot: keyof Look, id: string) {
+    if (!this.unlocked(slot, id)) return false;
+    this.data.look[slot] = id;
+    if (slot === 'celebration') {
+      this.data.celebrations.equipped = {};
+      if (id === DEFAULT_LOOK.celebration) this.data.celebrations.sharedCheer = true;
+      else delete this.data.celebrations.sharedCheer;
+    }
+    this.save();
     return true;
   }
-  setLook(slot: keyof Look, id: string) { if (!this.unlocked(slot, id)) return false; this.data.look[slot] = id; this.save(); return true; }
+
+  celebrationFor(character: CharacterId): string {
+    if (!characters.includes(character)) return DEFAULT_LOOK.celebration;
+    const global = this.data.look.celebration, {equipped, sharedCheer} = this.data.celebrations;
+    return equipped[character] ?? (global === DEFAULT_LOOK.celebration && !sharedCheer ? signaturesFor(character)[0].id : global);
+  }
+  ownsCelebration(id: string) { return ownsMove(this.data, id); }
+  buyCelebration(id: string) {
+    const move = signature(id);
+    if (!move || this.ownsCelebration(id) || this.laurels < move.cost) return false;
+    const collection = this.data.celebrations;
+    return this.saveWardrobe({celebrations: {...collection, owned: [...collection.owned, move.id]}});
+  }
+  equipCelebration(character: CharacterId, id: string) {
+    const move = signature(id);
+    if (!characters.includes(character) || (move && move.character !== character) || !this.ownsCelebration(id)) return false;
+    const collection = this.data.celebrations;
+    return this.saveWardrobe({celebrations: {...collection, equipped: {...collection.equipped, [character]: id}}});
+  }
 
   /** Today's three challenges with progress. Rolls over at local midnight. */
   dailies(now = Date.now()) {

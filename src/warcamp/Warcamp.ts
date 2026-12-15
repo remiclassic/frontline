@@ -7,7 +7,9 @@ import { fieldBattle, suggestedSettings } from '../core/Battlefields';
 import { skyfallFields } from '../core/Rotation';
 import { Alpine } from './Alpine';
 import { keyName } from '../core/Bindings';
-import { Walker, type Emote } from './Walker';
+import { Walker } from './Walker';
+import { CLASS_CHARACTER } from '../sim/CreatureMovement';
+import { signature, type SignatureId } from '../core/Celebrations';
 import { Residents } from './Residents';
 import { Visitors } from './Visitors';
 import { ActorBatch, ActorLayer } from '../render/ActorBatch';
@@ -469,12 +471,16 @@ export class Warcamp {
     if(p&&['command','training','mechs','tavern'].includes(p.id)&&Math.hypot(w.x-p.x,w.z-p.z)<1.1)return;
     return this.residents.nearby(w);
   }
-  private perform(name:SocialEmote|'idle') {
+  private victoryMove() {
+    const id=this.g.career.celebrationFor(CLASS_CHARACTER[this.walker.actor.soldier.cls]);
+    return isSocialEmote(id)?id:signature(id)!.id;
+  }
+  private perform(name:SocialEmote|SignatureId|'idle') {
     if(this.page)this.close();
     const w=this.walker;
     w.perform(name);
     if(name==='idle')return;
-    this.visitors.react(w,name,this.tracking);
+    this.visitors.react(w,isSocialEmote(name)?name:'celebrate',this.tracking);
     if(name==='wave'){
       const who=this.residents.wave(w);
       if(who)this.message(who+' waves back');
@@ -573,7 +579,7 @@ export class Warcamp {
       case 'feast':
         if(h.celebrate()){
           this.go('fire');
-          w.emote(g.career.data.look.celebration as Emote);this.residents.celebrate();this.homecoming.salute();g.audio.kingdom();
+          w.emote(this.victoryMove());this.residents.celebrate();this.homecoming.salute();g.audio.kingdom();
           this.message('Victory supper · +'+supperBond(h.data)+' bond for all recruits');
         }else this.open(this.page,true);
         break;
@@ -677,11 +683,14 @@ export class Warcamp {
         this.refresh();
         this.open(this.page,true);
         const next=Array.from(panel.querySelectorAll<HTMLElement>('[data-camp]')).find(el=>el.dataset.camp===action)
-          ??panel.querySelector<HTMLElement>('.wc-styles [aria-pressed=true],.wc-roster [aria-pressed=true],.shop-checkout button')
+          ??panel.querySelector<HTMLElement>('.wc-move-action button')
+          ??panel.querySelector<HTMLElement>('.wc-move-list [aria-pressed=true],.wc-move-classics [aria-pressed=true],.wc-styles [aria-pressed=true],.wc-roster [aria-pressed=true],.shop-checkout button')
           ??panel.querySelector<HTMLElement>('.collection[aria-pressed=true]');
         next?.focus({preventScroll:true});
         panel.scrollTop=top;
         if(this.page==='shop'&&arg==='shop-buy')panel.querySelector('.shop-checkout')?.scrollIntoView({block:'nearest'});
+        if(this.page==='celebrations'&&(arg.startsWith('move-')||arg==='unlock'||arg==='wear'))
+          panel.querySelector('.wc-move-action')?.scrollIntoView({block:'nearest'});
         // A short screen can show the swatches while hiding Equip and Revert.
         if(this.page==='tailor'&&arg.startsWith('look-')){
           panel.querySelector('.wc-wardrobe .wc-fitinfo:has(button)')?.scrollIntoView({block:'nearest'});
@@ -690,7 +699,7 @@ export class Warcamp {
       }
       case 'emote-page':flipEmotes();break;
       case 'emote':if(arg==='idle'||isSocialEmote(arg))this.perform(arg);break;
-      case 'celebrate':this.perform(g.career.data.look.celebration as SocialEmote);break;
+      case 'celebrate':this.perform(this.victoryMove());break;
       case 'exit':location.href='./index.html';break;
       case 'skip':w.skip();break;
       case 'clean':this.close();this.hidden=true;break;
@@ -708,6 +717,7 @@ export class Warcamp {
   }
   open(id:string,replace=false) {
     const g=this.g,w=this.walker,p=site(id);
+    const fittingClass=this.page==='barracks'?this.fitting.previewClass:g.choice.cls;
     w.stowBinoculars();
     const arrival=this.arriving&&id==='command';
     this.arriving=false;
@@ -807,6 +817,7 @@ export class Warcamp {
       case 'emotes':body=emoteWheel(w.actor.emoteName,g.settings.data.binds,!g.touch&&!g.input.padActive,!!this.history.length);break;
       case 'lodge':body=lodgePanel(loadHunter(),nearest(w.x,w.z)?.id==='lodge');break;
       case 'shop':title='Armour Shop';body=this.fitting.panel(id);break;
+      case 'celebrations':title='Celebrations';body=this.fitting.panel(id,undefined,fittingClass);break;
       case 'tailor':title='Customize';body=this.fitting.panel(id);break;
       case 'armory':body=this.fitting.panel(id);break;
       case 'barracks':title='Characters';body=this.fitting.panel(id)+b('hearth','My company','Recruit & assign companions','record');break;
@@ -885,6 +896,8 @@ export class Warcamp {
           b('locker:records:legendary','Legendary mission','View objectives & rewards','scenario'))+records)+body;
     }
     if(id==='shop')body+=b('locker:vendor','Quartermaster','Faction offers','custom');
+    if(id==='barracks'||id==='tailor'||id==='fire')
+      body=b('celebrations','Celebrations','Preview & equip signature VIP moves')+body;
     if(id!=='command'&&id!=='march'&&id!=='emotes'&&id!=='buildview'){
       const stationHeader=id==='market'||id==='board'||id==='tailor'||id==='barracks';
       if(p&&!stationHeader)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;

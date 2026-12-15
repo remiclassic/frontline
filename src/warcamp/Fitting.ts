@@ -9,7 +9,9 @@ import { classKits, kitFor, savedKit, saveKit, stockKit } from '../core/Kits';
 import { arsenal, arsenalItem, families } from '../core/Arsenal';
 import { ArsenalPicker } from '../ui/ArsenalPicker';
 import { AbilityPicker } from '../ui/AbilityPicker';
-import { movementFor } from '../sim/CreatureMovement';
+import { CLASS_CHARACTER, movementFor } from '../sim/CreatureMovement';
+import { signature as findSignature } from '../core/Celebrations';
+import { celebrationPanel } from './CelebrationFitting';
 import { classPortrait } from '../ui/Portraits';
 import { dawnMark, graveMark } from '../ui/NightRewards';
 import { warIcon } from '../ui/WarTableIcons';
@@ -19,7 +21,7 @@ import { Shop } from './Shop';
 import { REGALIA } from '../core/Regalia';
 import './fitting.css';
 
-type Facility = 'armory' | 'barracks' | 'tailor' | 'motor' | 'shop';
+type Facility = 'armory' | 'barracks' | 'tailor' | 'motor' | 'shop' | 'celebrations';
 type Paint = Exclude<keyof Look,'vehicle'>;
 type Garage = { model:Object3D, title:string, body:string };
 type Preset = { cls:ClassId, kit:string, look:Look };
@@ -62,6 +64,7 @@ export class Fitting {
   private yaw?:number;
   private spin=false;
   constructor(private game:Game) {}
+  get previewClass() { return this.cls; }
 
   private preset(n:number):Preset|undefined {
     try {
@@ -120,8 +123,12 @@ export class Fitting {
       ${preview?`<small role="status">${hint}</small>`:''}
     </div>`;
   }
+  private currentStyle(slot:Paint) {
+    const career=this.game.career;
+    return slot==='celebration'?career.celebrationFor(CLASS_CHARACTER[this.cls]):career.data.look[slot];
+  }
   private wardrobe(slot:Garment) {
-    const career=this.game.career, active=career.data.look[slot], preview=cosmetic(slot,this.tint);
+    const career=this.game.career, active=this.currentStyle(slot), preview=cosmetic(slot,this.tint);
     const {title,items}=COSMETICS[slot];
     const unlocked=items.filter(item=>career.unlocked(slot,item.id));
     const choices=items.map(item=>{
@@ -137,7 +144,8 @@ export class Fitting {
     const selected=this.tint===active;
     const available=career.unlocked(slot,this.tint);
     const action=selected?'':button('fit:revert','Revert')+(available?button('fit:apply','Equip','','custom',true):'');
-    const message=selected?(this.game.hollow?.equipped?'Base outfit · ':'Wearing ')+preview.name:available?'Previewing '+preview.name:
+    const message=selected&&slot==='celebration'?'Equipped · '+(findSignature(active)?.label??preview.name):
+      selected?(this.game.hollow?.equipped?'Base outfit · ':'Wearing ')+preview.name:available?'Previewing '+preview.name:
       '<strong>Preview only</strong> · '+needText(preview.need);
     return `<div class="wc-wardrobe">
       ${this.game.hollow?this.undeadSkin('dawnwoken')+this.undeadSkin('graveking'):''}
@@ -147,7 +155,8 @@ export class Fitting {
       </div>
       ${this.previewSkin?'':`<h3>${title}<small>${unlocked.length} / ${items.length} unlocked</small></h3>
       <div class="wc-styles" role="group" aria-label="${title} styles">${choices.join('')}</div>
-      <div class="wc-fitinfo"><span role="status">${message}</span>${action}</div>`}
+      <div class="wc-fitinfo"><span role="status">${message}</span>${action}</div>
+      ${slot==='celebration'?button('celebrations','All celebrations','Browse every animal’s signatures'):''}`}
     </div>`;
   }
   private paints(types:Paint[]) {
@@ -193,12 +202,12 @@ export class Fitting {
     return tabs+kit;
   }
 
-  panel(page:Facility,garage?:Garage) {
+  panel(page:Facility,garage?:Garage,previewClass=this.game.choice.cls) {
     const look={...this.game.career.data.look}, equippedSkin=this.game.hollow?.skin;
     if (page!==this.page) {
       this.yaw=undefined;
       this.page=page;
-      this.cls=this.game.choice.cls;
+      this.cls=previewClass;
       this.kit=savedKit(this.cls).id;
       this.index=0;
       this.slot=page==='armory'?'camo':'uniform';
@@ -206,11 +215,19 @@ export class Fitting {
       this.sheet=page==='armory'?'rack':page==='tailor'?equippedSkin??'':'';
       if(page==='armory')this.rack.reset(savedKit(this.cls));
       if(page==='shop')this.shop.enter(this.game.career);
+      if(page==='celebrations')this.tint=this.game.career.celebrationFor(CLASS_CHARACTER[this.cls]);
       this.note='';
       this.spin=false;
     }
     let title=hero(this.cls).name, detail=hero(this.cls).role, body='', ability='', main='';
     const exhibit:Exhibit={cls:this.cls,look};
+    if(page==='celebrations') {
+      const career=this.game.career;
+      Object.assign(look,hunterLook(look,undefined,career.data.regalia?.equipped,this.cls));
+      if(equippedSkin)Object.assign(look,undeadLook(look,equippedSkin));
+      exhibit.gesture=this.tint;
+      ({title,body,detail}=celebrationPanel(career,this.cls,this.tint,this.note));
+    }
     if(page==='shop') {
       const preview=this.shop.preview(this.game.career),hunt=loadHunter();
       Object.assign(look,hunterLook(look,hunt,preview,this.shop.showingCurrent?this.cls:undefined));
@@ -238,10 +255,10 @@ export class Fitting {
     if(page==='tailor') {
       const skin=this.previewSkin;
       if(!skin){
-        look[this.slot]=this.tint;
         if(this.slot==='celebration')exhibit.gesture=this.tint;
-        const state=this.tint!==this.game.career.data.look[this.slot]?'Preview':this.game.hollow?.equipped?'Base outfit':'Equipped';
-        detail=state+' · '+cosmetic(this.slot,this.tint).name;
+        else look[this.slot]=this.tint;
+        const state=this.tint!==this.currentStyle(this.slot)?'Preview':this.game.hollow?.equipped?'Base outfit':'Equipped';
+        detail=state+' · '+(findSignature(this.tint)?.label??cosmetic(this.slot,this.tint).name);
       }
       const hunt=loadHunter(), outfit=hunterLook(look,hunt,this.game.career.data.regalia?.equipped,this.cls), worn=outfit[this.slot];
       if(skin){
@@ -281,26 +298,47 @@ export class Fitting {
     }
     if(equippedSkin&&(page==='barracks'||page==='armory'&&this.sheet==='abilities'))
       Object.assign(look,undeadLook(look,equippedSkin));
-    const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid,exhibit.gesture,exhibit.collection]);
+    const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid,!!exhibit.gesture,exhibit.collection]);
     if(signature!==this.signature) {
       if(page==='shop'&&this.stage)this.yaw=this.stage.yaw;
       this.stage?.dispose();
       this.stage=undefined;
       this.signature=signature;
-      this.exhibit=exhibit;
-    }
+    } else if(exhibit.gesture!==this.exhibit?.gesture)this.stage?.replay(exhibit.gesture);
+    this.exhibit=exhibit;
     return `<div class="wc-fitting">${body}
       <aside class="wc-showcase"><div class="wc-model-title"><div><div class="wc-kicker">${detail}</div><b id="wc-model-name">${title}</b></div>${main}</div>
       <div id="wc-turn" aria-label="Drag to rotate the model"></div>
       ${ability}
-      <div class="wc-fitrow">${button('fit:left','Turn left')}${page==='tailor'?option('spin',this.spin?'Pause':'Spin',this.spin):button('fit:spin',this.spin?'Pause':'Spin')}${button('fit:right','Turn right')}</div></aside>
+      <div class="wc-fitrow">${button('fit:left','Turn left')}${page==='celebrations'?button('fit:replay','Replay'):page==='tailor'?option('spin',this.spin?'Pause':'Spin',this.spin):button('fit:spin',this.spin?'Pause':'Spin')}${button('fit:right','Turn right')}</div></aside>
       ${page==='barracks'?this.rosterDetails():''}
-      <div class="wc-fitnote" role="status">${this.note}</div></div>`;
+      ${page==='celebrations'?'':'<div class="wc-fitnote" role="status">'+this.note+'</div>'}</div>`;
+  }
+
+  private moveAction(arg:string) {
+    const career=this.game.career,animal=CLASS_CHARACTER[this.cls];
+    const next=arg.slice(5);
+    if(arg.startsWith('class-')&&CLASS_IDS.includes(arg.slice(6) as ClassId)) {
+      this.cls=arg.slice(6) as ClassId;
+      this.tint=career.celebrationFor(CLASS_CHARACTER[this.cls]);
+      this.yaw=undefined;
+    } else if(arg.startsWith('move-')&&(findSignature(next)?.character===animal||COSMETICS.celebration.items.some(c=>c.id===next))) {
+      this.yaw=this.stage?.yaw??this.yaw;
+      this.tint=next;
+      if(next===this.exhibit?.gesture)this.stage?.replay();
+    } else if(arg==='replay')this.stage?.replay();
+    else if(arg==='unlock'&&findSignature(this.tint)?.character===animal&&!career.ownsCelebration(this.tint)) {
+      this.note=career.buyCelebration(this.tint)?'Unlocked! Equip it to use on the podium.':'Could not save the unlock. No Laurels spent.';
+    } else if(arg==='wear') {
+      if(career.equipCelebration(animal,this.tint))this.stage?.replay();
+      else this.note='Could not save this move.';
+    }
   }
 
   act(arg:string) {
     const [action,id]=arg.split('-'), g=this.game;
     this.note='';
+    if(this.page==='celebrations'&&action!=='left'&&action!=='right')return this.moveAction(arg);
     if(this.page==='tailor' && g.hollow && (action==='skin'||action==='undead')){
       const skin=id??'dawnwoken';
       if(skin!=='dawnwoken'&&skin!=='graveking')return;
@@ -350,7 +388,7 @@ export class Fitting {
     } else if(action==='equip')this.note=saveKit(this.cls,this.kit)?'Kit saved':'Storage unavailable. Kit unchanged.';
     else if(action==='slot'&&(this.page==='tailor'?cloth:finishes).some(slot=>slot===id)) {
       this.slot=id as Paint;
-      this.tint=g.career.data.look[this.slot];
+      this.tint=this.currentStyle(this.slot);
       // Selecting a different garment can reuse the same figure. Reframe
       // even if the equipped look hasn't changed, especially for packs.
       if(this.page==='tailor') {
@@ -361,9 +399,12 @@ export class Fitting {
     } else if(action==='look'||action==='revert') {
       // Preserve a hand-picked angle when comparing adjacent finishes.
       this.yaw=this.stage?.yaw??this.yaw;
-      this.tint=action==='revert'?g.career.data.look[this.slot]:cosmetic(this.slot,id).id;
+      this.tint=action==='revert'?this.currentStyle(this.slot):cosmetic(this.slot,id).id;
     }
-    else if(action==='apply')this.note=g.career.setLook(this.slot,this.tint)?'Equipped':'Still locked';
+    else if(action==='apply') {
+      const changed=this.slot==='celebration'?g.career.equipCelebration(CLASS_CHARACTER[this.cls],this.tint):g.career.setLook(this.slot,this.tint);
+      this.note=changed?'Equipped':'Could not equip this item';
+    }
     else if(action==='save'&&(id==='1'||id==='2')) {
       const cls=g.choice.cls;
       try {
@@ -374,7 +415,7 @@ export class Fitting {
       const preset=this.preset(Number(id));
       if (!preset || !saveKit(preset.cls,preset.kit)) { this.note='Preset unavailable'; return; }
       this.cls=g.choice.cls=preset.cls;
-      for(const slot of slots)g.career.setLook(slot,preset.look[slot]);
+      for(const slot of slots)if(slot!=='celebration')g.career.setLook(slot,preset.look[slot]);
       this.note='Equipped preset '+id;
     }
   }

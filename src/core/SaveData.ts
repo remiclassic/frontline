@@ -10,6 +10,7 @@ import { LOCKER_KEY, BACKUP_KEY, decodeProfile } from '../loot/Store';
 import {validHome,validCounts} from '../warcamp/housing/HomePlan';
 import { VERSION } from '../version';
 import { validWardrobe } from './Regalia';
+import { validCelebrations } from './Career';
 import { MECH_KEY, validMech } from './Mechs';
 import { hollowKey, validHollow } from './HollowNight';
 
@@ -32,7 +33,7 @@ const LABELS: Record<string, string> = {
   'frontline.settings.v1': 'Settings and key bindings',
   'frontline.stats.v1': 'Match statistics',
   'frontline.battle.v1': 'Custom battle setup',
-  'frontline.career.v1': 'Service record, Laurels, armour and finishes',
+  'frontline.career.v1': 'Service record, Laurels, armour, finishes and celebrations',
   'frontline.maps.v1': 'Battlefields made in the editor',
   'frontline.hints.v1': 'Which tips have been shown',
   'frontline.training.v1': 'Training progress',
@@ -100,6 +101,7 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
       if(k===MECH_KEY&&!validMech(value))throw Error('Invalid mech');
       if(k===hollowKey&&!validHollow(value))throw Error('Invalid Hollow Night record');
       if(k==='frontline.career.v1'&&value?.regalia!==undefined&&!validWardrobe(value.regalia,value.totals??{}))throw Error('Invalid armour collection');
+      if(k==='frontline.career.v1'&&value?.celebrations!==undefined&&!validCelebrations(value))throw Error('Invalid celebrations');
       if(k===bookKey&&!validBook(value))throw Error('Invalid rotation');
       if(k===storyKey&&!validStory(value))throw Error('Invalid story');
       if(k===HUNTER_KEY&&(!validHunter(value)||value.furnishings!==undefined&&!validCounts(value.furnishings)))throw Error('Invalid hunter record');

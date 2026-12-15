@@ -532,7 +532,10 @@ export class UI {
   frostKey(code:string){
     return this.frostPanel.key(this.game,code,this.modalKind);
   }
-  frostResults(){this.frostPanel.results(this.game,$('results'));}
+  frostResults(){
+    this.frostPanel.results(this.game,$('results'));
+    this.game.honors.attachReplay();
+  }
   readonly workshop=new WorkshopUI();
   private huntHUD?:HuntHUD;
   private packNote = '';
@@ -687,9 +690,9 @@ export class UI {
         break;
       }
       case 'resetCareer':
-        if (!el.dataset.sure && (g.career.laurels || g.career.data.regalia.owned.length)) {
+        if (!el.dataset.sure && (g.career.laurels || g.career.data.regalia.owned.length || g.career.data.celebrations.owned.length)) {
           el.dataset.sure='1';
-          el.textContent='Click again to erase career, Laurels and armour';
+          el.textContent='Click again to erase career, Laurels, armour and celebrations';
           break;
         }
         g.career.reset(); g.settings.resetStats(); this.openModal('stats'); break;
@@ -718,7 +721,12 @@ export class UI {
       }
       case 'saveClear': if (el.dataset.sure) { clearSaves(); this.saveMsg = 'All saved data deleted. Reloading…'; this.openModal('about'); setTimeout(() => location.reload(), 900); } else { el.dataset.sure = '1'; el.textContent = 'CLICK AGAIN TO DELETE EVERYTHING'; el.style.borderColor = 'var(--enemy)'; el.style.color = 'var(--enemy)'; } break;
       case 'editor': this.closeModal(); void g.openEditor(); break;
-      case 'look': if (g.career.setLook(el.dataset.k as never, el.dataset.v!)) this.openModal('custom'); break;
+      case 'look': {
+        const key=el.dataset.k as keyof typeof COSMETICS;
+        const changed=key==='celebration'?g.career.equipCelebration(CLASS_CHARACTER[g.choice.cls],el.dataset.v!):g.career.setLook(key,el.dataset.v!);
+        if(changed)this.openModal('custom');
+        break;
+      }
       case 'close': this.closeModal(); break;
       case 'dep-menu': case 'quit':
         if(g.frost&&g.state==='paused'&&g.frost.error&&!el.dataset.unsaved){
@@ -962,7 +970,7 @@ export class UI {
     if (kind === 'browse') { this.browser.render(); $('modal').classList.add('show'); return; }
     if (kind === 'packages') { this.packages.fresh(); this.packages.render(); $('modal').classList.add('show'); return; }
     if (kind === 'custom') {
-      const c = g.career, L = c.data.look;
+      const c = g.career, L = {...c.data.look,celebration:c.celebrationFor(CLASS_CHARACTER[g.choice.cls])};
       const sw = (cols?: number[]) => (cols ? `<span style="display:inline-flex;margin-right:6px;vertical-align:-1px">${cols.map((x) => `<i style="width:9px;height:9px;background:#${x.toString(16).padStart(6, '0')}"></i>`).join('')}</span>` : '');
       box.innerHTML = head('Customize') + `<p class="bdesc">Everything here is cosmetic and changes nothing about how the game plays. Your uniform, headgear and pack are worn by you and shown on your squad; shoulder patches always keep the faction colour. Finishes apply from your next deployment.</p>`
         + nightReward(g.hollow,'custom')
@@ -1430,6 +1438,7 @@ export class UI {
     el.className='screen show hnReport '+(m.winner===m.player.team?'win':'lose');
     el.innerHTML=zombieReport(m,g.returnsToCamp,fmtTime(m.time),esc,g.hollow);
     el.querySelector('.hnStats')?.insertAdjacentHTML('afterend',this.lootReport());
+    g.honors.attachReplay();
     el.querySelector<HTMLButtonElement>('[data-act=again]')?.focus({preventScroll:true});
   }
 

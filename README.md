@@ -241,6 +241,9 @@ The [battlefield guide](docs/BATTLEFIELDS.md) covers routes, team sizes, feature
   Choose pause, ¼×, ½× or normal speed. **Resume** takes you back to your soldier.
 - Use **Play** beside an eligible ally to take over on foot or in a vehicle. The AI takes your previous place.
   You can also switch while down or spectating. Custom battles can restrict the choice to your squad or disable it.
+- **Round VIPs** puts up to three performers on the podium. The lead award follows the mode, from time on the hill to cargo delivered or beast damage. Either side can earn honors in competitive matches.
+  The ceremony lasts eight seconds. Choose **Match report** or press **Esc** to skip it. **View VIPs** on the report brings the lineup back until you dismiss it. Story battles continue to the journal.
+- Open **Warcamp → Characters (B) → Celebrations** or **Quick access (Q) → Celebrations**. Pick an animal to preview its three signatures or four classic poses. Each animal starts with a free signature. The others cost 100 and 250 Laurels. **Unlock** buys a move and **Equip** sets it for that animal only. Try it at the campfire with **Victory pose**, or earn a VIP spot to perform it on the podium.
 - Choose **Watch 3D replay** in Results to follow a character or vehicle, orbit, skip to a highlight or scrub the timeline.
   Drag to look around, scroll to zoom and use **WASD** with **Q/E** in free camera. **H** hides the controls.
   **Save PNG** exports the view. The replay stays in memory until you leave the battle and samples older footage

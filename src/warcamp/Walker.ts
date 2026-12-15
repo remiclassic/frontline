@@ -7,6 +7,7 @@ import { undeadLook } from '../core/HollowNight';
 import { angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
 import { turnToward } from '../sim/Facing';
 import type { SocialEmote } from './Emotes';
+import type { SignatureId } from '../core/Celebrations';
 import { airResponse, clipFootMotion, integrateStride } from '../sim/FootMotion';
 import { MovementActions } from '../sim/MovementActions';
 import { CLASS_CHARACTER } from '../render/creatures/Species';
@@ -113,7 +114,7 @@ export class Walker {
   cancelActions() { this.actions.cancel(this.actor.soldier.gait); }
   /** A voluntary gesture borrows third person. Looking around orbits the
    * character without turning the greeting away from its recipient. */
-  perform(name:SocialEmote|'idle') {
+  perform(name:SocialEmote|SignatureId|'idle') {
     this.stowBinoculars();
     this.skip();
     if(!this.posing && name!=='idle')this.facing=this.yaw;

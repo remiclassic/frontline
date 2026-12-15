@@ -210,7 +210,9 @@ export class ScenarioRunner {
   private wrecks = [0, 0];
   private rescues=[0,0];
   private travelled=[0,0];
-  private escort?:{v:Vehicle;x:number;z:number;team:number}[];
+  readonly fieldGoals=new Map<Soldier,number>();
+  readonly passengerDistance=new Map<Soldier,number>();
+  private escort?:{v:Vehicle;x:number;z:number;team:number;driver?:Soldier|null}[];
   private recoveries=new Map<number,Vehicle>();
   log: string[] = [];
 
@@ -297,9 +299,13 @@ export class ScenarioRunner {
       if(team>=0 && ride.team===team){
         // A blocked wheel, a respawn or an ownership change must not count as travel.
         const d=Math.hypot(v.pos.x-ride.x,v.pos.z-ride.z);
-        if(d<=v.spec.maxSpeed*dt+0.15)this.travelled[team]+=d;
+        if(d<=v.spec.maxSpeed*dt+0.15){
+          this.travelled[team]+=d;
+          if(v.driver && v.driver===ride.driver)
+            this.passengerDistance.set(v.driver,(this.passengerDistance.get(v.driver)??0)+d);
+        }
       }
-      ride.x=v.pos.x;ride.z=v.pos.z;ride.team=team;
+      ride.x=v.pos.x;ride.z=v.pos.z;ride.team=team;ride.driver=v.driver;
     }
     sc.goals.forEach((g, i) => {
       const st = this.goals[i];
@@ -350,7 +356,16 @@ export class ScenarioRunner {
           if(st.progress>=1)this.recoveries.delete(g.team);
         }else st.progress=0;
       }
-      if (st.progress >= 1) { st.done = true; st.progress = 1; this.say(g.team, `Goal complete: ${this.goalText(g)}`); m.ev.emit('scenarioGoal', { goal: g, team: g.team }); }
+      if (st.progress >= 1) {
+        st.done = true; st.progress = 1;
+        // Only credit a personal completion when the goal requires an
+        // identifiable operator. Team goals can finish anywhere on the map.
+        const by = g.kind==='journey' ? this.journey?.ride?.driver : g.kind==='rail' ? this.ride?.driver :
+          ['survey','breach','checkin','afloat'].includes(g.kind) ? m.player : null;
+        if(by?.team===g.team && !g.optional)this.fieldGoals.set(by,(this.fieldGoals.get(by)??0)+1);
+        this.say(g.team, `Goal complete: ${this.goalText(g)}`);
+        m.ev.emit('scenarioGoal', { goal: g, team: g.team });
+      }
     });
   }
 

@@ -396,7 +396,12 @@ export const RULES: Record<GameMode, ModeRules> = {
         if (T.prog[c] <= -1) T.own[c] = 0; else if (T.prog[c] >= 1) T.own[c] = 1;
         else if (own === 0 && T.prog[c] > 0) T.own[c] = -1; else if (own === 1 && T.prog[c] < 0) T.own[c] = -1;
         if (own >= 0 && !(T.linked[c] & (1 << own)) && Math.abs(T.prog[c]) < 0.05) T.own[c] = -1;
-        if (T.own[c] !== was && T.own[c] >= 0) m.ev.emit('territory', { cell: c, team: T.own[c] });
+        if (T.own[c] !== was && T.own[c] >= 0) {
+          for (const s of m.teams[T.own[c]]) {
+            if (s.state==='alive' && cellOf(s.pos.x,s.pos.z)===c) s.regionsTaken++;
+          }
+          m.ev.emit('territory', { cell: c, team: T.own[c] });
+        }
       }
       const d = cellsHeld(m, 0) - cellsHeld(m, 1);
       if (d) m.tickets[d > 0 ? 1 : 0] -= (0.05 + 0.02 * Math.abs(d)) * step;
@@ -527,7 +532,8 @@ export const RULES: Record<GameMode, ModeRules> = {
       for (const s of m.soldiers) {
         if (s.state !== 'alive') continue;
         const d = Math.hypot(s.pos.x - x, s.pos.z - z);
-        if (s.team === 0 && d < 24) escorts++; else if (s.team === 1 && d < 15) blockers++;
+        if (s.team === 0 && d < 24) { escorts++; s.objectiveSeconds+=dt; }
+        else if (s.team === 1 && d < 15) { blockers++; s.objectiveSeconds+=dt; }
       }
       c.state = blockers ? 'blocked' : escorts ? 'moving' : 'waiting';
       if (c.state === 'moving') c.dist = Math.min(c.total, c.dist + (3.4 + Math.min(escorts, 4) * 0.35) * dt);

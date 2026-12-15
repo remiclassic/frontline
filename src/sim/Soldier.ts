@@ -161,6 +161,12 @@ export class Soldier {
   eventsDone = 0;
   /** points earned through squad leadership */
   leadership = 0;
+  /** Round honors stay with the soldier, independent of score and career XP. */
+  objectiveSeconds = 0;
+  regionsTaken = 0;
+  enemyWrecks = 0;
+  healing = 0;
+  repair = 0;
 
   ai: AIBrain | null = null;
 

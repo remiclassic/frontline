@@ -13,6 +13,7 @@ import { PhotoMode } from './ui/PhotoMode';
 import { BattleFilm } from './core/BattleFilm';
 import { maritime, pearlSound } from './sim/Journey';
 import { Cinema } from './ui/Cinema';
+import { RoundCeremony } from './ui/RoundCeremony';
 import { savedKit } from './core/Kits';
 import { applyReinforcements, resolveTurn, saveRealm, seasonalMap, restoreRegion, type Expedition } from './core/Realm';
 import { SettlementVisit } from './ui/SettlementVisit';
@@ -181,8 +182,9 @@ export class Game {
   visit?: SettlementVisit;
   film?: BattleFilm;
   cinema?: Cinema;
+  readonly honors=new RoundCeremony(this);
   watchFilm(){
-    if(this.state==='results' && this.film && !this.cinema){
+    if(this.state==='results' && this.film && !this.cinema && !this.honors.stage){
       this.groundTrails?.clear();
       this.cinema=new Cinema(this,this.film);
     }
@@ -1029,6 +1031,7 @@ export class Game {
   }
 
   private disposeMatch() {
+    this.honors.dispose();
     this.frost?.dispose();
     this.frost=undefined;
     this.lootView?.dispose();
@@ -1595,6 +1598,7 @@ export class Game {
     };
     inp.onKey = (code) => {
       if(this.locker.active)return;
+      if(this.honors.stage){this.honors.key(code);return;}
       if(this.ui.frostKey(code))return;
       if(code==='KeyL'&&this.frost&&this.state==='playing'&&!this.ui.modalOpen){
         this.frost.light();return;
@@ -1830,10 +1834,19 @@ export class Game {
     }
     this.terrain.setDetailScale(lodScale);
     inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready, !!this.pc?.canDive);
+    if(this.honors.stage){
+      this.touch?.update();
+      this.access.update(raw,m,false);
+      this.audio.update(dt,undefined,false,this.camp?.arena?.resultCue??this.music.cue(this));
+      this.honors.tick(raw);
+      if(this.honors.stage)this.gr.render(undefined,this.honors.stage);
+      inp.endFrame();
+      return;
+    }
     if(this.state==='menu'&&this.camp?.arena){
       const arena=this.camp.arena;
       arena.tick(dt);
-      this.gr.render(undefined,arena.stage);
+      this.gr.render(undefined,this.honors.stage??arena.stage);
       inp.endFrame();
       return;
     }
@@ -2112,7 +2125,7 @@ export class Game {
       && !m.player.vehicle && !this.input.touchMode && !this.ui.mapOpen &&
       this.gr.q.post >= 2;
     this.ui.mech.tick(dt);
-    this.gr.render(glass?this.settings.data.fov:undefined,this.camp?.interior);
+    this.gr.render(glass?this.settings.data.fov:undefined,this.honors.stage??this.camp?.interior);
     this.still?.export(this.canvas);
     this.cinema?.export(this.canvas);
     this.renderMs = performance.now() - r0;
@@ -2129,29 +2142,27 @@ export class Game {
   private finishMatch(m: Match) {
     if(this.settled.has(m))return;
     this.settled.add(m);
-    if(this.storyField){this.quit();return}
-    if(m.zombies || m.frontier&&this.frontierSession || m.frostfall&&this.frost){
-      this.state='results';
-      this.input.unlock();
-      this.ui.setMap(false);
-      this.ui.hud(false);
-      this.ui.clickHint(false);
-      this.ui.screen('none');
-      if (m.frostfall) this.ui.frostResults();
-      else if (m.zombies) this.ui.zombieResults(this,m);
-      else this.ui.frontiers.results(this,m,this.frontierSession!.saved,this.frontierSession!.campaign);
-      return;
+    this.spectate=false;
+    this.ui.setSpectate(false);
+    this.state='results';
+    this.input.unlock();
+    this.ui.setMap(false);
+    this.ui.hud(false);
+    this.ui.clickHint(false);
+    this.ui.screen('none');
+    this.touch?.update();
+    // Story progress was settled at matchEnd. Its next screen is the journal.
+    if(!this.storyField){
+      if(m.frostfall&&this.frost)this.ui.frostResults();
+      else if(m.zombies)this.ui.zombieResults(this,m);
+      else if(m.frontier&&this.frontierSession)this.ui.frontiers.results(this,m,this.frontierSession.saved,this.frontierSession.campaign);
+      else if(m.hunt&&this.huntSession?.report)this.ui.hunts.results(this,this.huntSession.report);
+      else this.battleReport(m);
     }
-    if(m.hunt&&this.huntSession?.report){
-      this.state='results';
-      this.input.unlock();
-      this.ui.setMap(false);
-      this.ui.hud(false);
-      this.ui.clickHint(false);
-      this.ui.screen('none');
-      this.ui.hunts.results(this,this.huntSession.report);
-      return;
-    }
+    this.honors.battle(m);
+  }
+
+  private battleReport(m:Match) {
     if(this.rotation)saveRound(this.rotation,true);
     if(this.expedition){
       const e=this.expedition;
@@ -2183,14 +2194,6 @@ export class Game {
       this.ui.ops.last = { op: o.op, mission: o.mission, p: prog };
     }
     if (earned) settleCompany(m);
-    this.spectate = false;
-    this.ui.setSpectate(false);
-    this.state = 'results';
-    this.input.unlock();
-    this.ui.setMap(false);
-    this.ui.hud(false);
-    this.ui.clickHint(false);
-    this.ui.screen('none');
     this.ui.showResults(m, earned);
   }
 

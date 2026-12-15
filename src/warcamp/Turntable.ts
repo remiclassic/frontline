@@ -4,6 +4,8 @@ import type { ClassId } from '../config';
 import type { Look } from '../core/Career';
 import type { RegaliaId } from '../core/Regalia';
 import { CampRig, type Emote } from './CampActor';
+import { signature } from '../core/Celebrations';
+import { SOCIAL_EMOTES } from './Emotes';
 import { ViewModel } from '../render/ViewModel';
 import { Soldier } from '../sim/Soldier';
 import { GeoAcc, release, sharedMat, UNIT } from '../world/Geo';
@@ -21,6 +23,8 @@ export class Turntable {
   private rig?: CampRig;
   private s?: Soldier;
   private gesture?:Emote;
+  private duration=0;
+  private still=false;
   private elapsed = 0;
   private width = 1;
   private height = 1;
@@ -76,8 +80,10 @@ export class Turntable {
       const s = this.s = new Soldier(1,'',0,spec.cls);
       s.state = 'alive';
       this.rig = new CampRig(s,spec.look,true,true);
-      this.gesture=spec.gesture as Emote|undefined;
-      this.pose(this.gesture ? .26 : .016);
+      // Frame the resting model once. A crouch, kick or paw in the air
+      // should never change the zoom or the height of the platform.
+      this.pose(.016);
+      if(spec.gesture)this.replay(spec.gesture);
       object = this.rig.root;
       this.yaw = Math.PI + .23;
       this.pitch = .11;
@@ -116,18 +122,31 @@ export class Turntable {
     this.model.position.y = lift;
     this.platform.position.y += lift;
     this.height = Math.max(this.height, this.rig ? 0 : 1.28) + .35;
-    this.width = Math.max(this.width,radius*2);
+    this.width = Math.max(this.width,radius*2,this.gesture?2.05:0);
     gr.viewmodel = vm;
+  }
+
+  replay(id:string|undefined=this.gesture) {
+    if(!id)return;
+    const move=signature(id)??SOCIAL_EMOTES.find(m=>m.id===id);
+    if(!move)return;
+    this.gesture=move.id;
+    this.duration=move.duration;
+    this.elapsed=0;
+    this.still=false;
   }
 
   private pose(dt: number) {
     if (!this.s || !this.rig) return;
+    const reduced=this.game.settings.data.reducedMotion;
     this.elapsed += dt;
-    if(this.rig.aura)this.rig.aura.reduced=this.game.settings.data.reducedMotion;
+    if(this.rig.aura)this.rig.aura.reduced=reduced;
     this.rig.update(this.s,{dt,t:this.elapsed,lie:0,prone:0,crouch:0,move:0,kick:0,reviving:false,
       poise:this.gesture?0:1,ground:()=>0});
-    if(this.gesture)this.rig.relax(this.s,this.elapsed,dt,0,this.gesture,this.game.settings.data.reducedMotion,false,()=>0);
-    else this.rig.preview(this.elapsed,dt,this.game.settings.data.reducedMotion);
+    if(this.gesture) {
+      const age=reduced?1:Math.min(this.elapsed%(this.duration+.55),this.duration);
+      this.rig.relax(this.s,this.elapsed,dt,0,this.gesture,reduced,false,()=>0,age);
+    } else this.rig.preview(this.elapsed,dt,reduced);
   }
 
   private frame(r: DOMRect) {
@@ -150,15 +169,15 @@ export class Turntable {
     ctx.scale(1024/w,1024/h);
     const radius = Math.min(r.width,r.height)*.45;
     const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(w*.52,radius*1.7));
-    const tint=this.collection&&{dawn:['#976942','#39262a'],wildwood:['#347865','#172e31'],eclipse:['#625197','#24203c']}[this.collection];
+    const tint=this.gesture?['#936239','#30213b']:this.collection&&{dawn:['#976942','#39262a'],wildwood:['#347865','#172e31'],eclipse:['#625197','#24203c']}[this.collection];
     g.addColorStop(0,tint?.[0]??'#565969');
     g.addColorStop(.48,tint?.[1]??'#262d39');
     g.addColorStop(1,'#0e1119');
     ctx.fillStyle=g;
     ctx.fillRect(0,0,w,h);
     ctx.translate(x,y);
-    ctx.strokeStyle=this.collection?'#f1ca7757':'#f1ca7737';
-    if(this.collection) {
+    ctx.strokeStyle=this.collection||this.gesture?'#f1ca7757':'#f1ca7737';
+    if(this.collection||this.gesture) {
       // A quiet constellation of diamond flecks around the illuminated dais.
       for(let i=1;i<=92;i++){
         const a=i*2.4,d=radius*(.64+(i*37%71)/86),s=i%5===0?3:1.25;
@@ -201,7 +220,14 @@ export class Turntable {
     if (r.width < 1 || r.height < 1) return;
     this.frame(r);
     if (this.spinning) this.yaw += dt*.61;
-    this.pose(this.game.settings.data.reducedMotion ? 0 : dt);
+    const reduced=this.game.settings.data.reducedMotion;
+    if(this.gesture&&reduced) {
+      if(!this.still)for(let i=0;i<6;i++)this.pose(.08);
+      this.still=true;
+    } else {
+      this.still=false;
+      this.pose(reduced?0:dt);
+    }
     this.model.rotation.y=this.yaw;
   }
 

@@ -958,7 +958,9 @@ export class Match {
   /** Only applied allied support from the active player can earn service
    * credit. Callers exclude self-care, passive regeneration and building. */
   fieldSupport(by:Soldier,kind:'healing'|'repair',amount:number) {
-    if (by===this.player && amount>0 && !this.over) this.ev.emit('fieldSupport',{kind,amount});
+    if (!(amount>0) || this.over) return;
+    by[kind]+=amount;
+    if (by===this.player) this.ev.emit('fieldSupport',{kind,amount});
   }
   /** Healing from a medical kit. Returns the health actually given; it costs supplies and closes any wound. */
   kitHeal(by: Soldier, t: Soldier, amount: number): number {
@@ -1702,6 +1704,7 @@ export class Match {
     }
     v.seats.fill(null);
     if (attacker) attacker.score += 150;
+    if (attacker && attacker.team===1-v.team && !this.over) attacker.enemyWrecks++;
     v.tow=null; v.requested=false;
     for (const rig of this.vehicles) if (rig.tow===v) rig.tow=null;
     const assigned=this.tasks.owner(v);
@@ -2997,7 +3000,10 @@ export class Match {
         if((this.scenario?.journey || this.scenario?.sc.openingRide) && ((s.vehicle?.alt??0)>3.5 ||
             s.isPlayer && this.scenario.journey?.ride?.walker===s))continue;
         const dx = s.pos.x - o.def.x, dz = s.pos.z - o.def.z;
-        if (dx * dx + dz * dz < r2) o.n[s.team]++;
+        if (dx * dx + dz * dz < r2) {
+          o.n[s.team]++;
+          if (this.objectives.length===1 && o.owner===s.team) s.objectiveSeconds+=dt;
+        }
       }
       o.contested = o.n[0] > 0 && o.n[1] > 0;
       // bigger battles need a proportionally bigger advantage for the same capture speed

@@ -50,6 +50,7 @@ export class CrownArena {
     this.rack();
   }
   private get seated(){return !this.match.player||(!this.match.practice&&!this.match.player.hp&&this.seatDelay<=0);}
+  get resultCue(){return this.match.player&&this.match.winner===1?'loss':'win';}
   private menu(mode:Mode,html:string,focus:string){
     if(this.demo)this.toggleDemo();
     this.mode=mode;
@@ -64,6 +65,7 @@ export class CrownArena {
     this.root.querySelector<HTMLElement>(`[data-arena="${focus}"]`)?.focus({preventScroll:true});
   }
   private rack(pick?:MeleeWeapon,shield?:Shield){
+    this.game.honors.dispose();
     this.demo=undefined;
     this.selected=pick??this.selected;
     this.shield=shield??this.shield;
@@ -72,6 +74,7 @@ export class CrownArena {
     this.menu('rack',arenaMenu(this.selected,this.shield),shield?'shield:'+shield:pick?'pick:'+pick:'fight');
   }
   private start(watch:boolean,practice=false){
+    this.game.honors.dispose();
     this.demo=undefined;
     this.match=new Lists(watch?null:this.selected,undefined,this.shield,practice);
     this.controls.reset(0);
@@ -297,7 +300,10 @@ export class CrownArena {
       this.warning=threat;
       if(phase!==m.phase){
         if(m.phase==='ready'){c.reset(0);this.seatDelay=this.hold=this.opening=0;}
-        if(m.phase==='over')this.menu('result',results(m,this.parries),p?'fight':'watch');
+        if(m.phase==='over'){
+          this.menu('result',results(m,this.parries),p?'fight':'watch');
+          g.honors.arena(m,this.stage,this.root);
+        }
         if(m.phase!=='ready')g.audio.play('bronze','sfx',.62,m.phase==='fight'?1.32:.68);
       }
     }else if(this.mode==='result')m.step(dt);
@@ -305,10 +311,11 @@ export class CrownArena {
     this.stage.draw(this.mode==='pause'?0:step,m,c,preview,!preview&&this.seated);
     this.hud?.update(dt,m,this.stage,c,this.seated);
     g.audio.setIndoor(0);
-    g.audio.update(dt,undefined,false,this.mode==='result'?(p&&m.winner===1?'loss':'win'):
+    g.audio.update(dt,undefined,false,this.mode==='result'?this.resultCue:
       active?(m.phase==='fight'?'active':'tension'):'atlas');
   }
   dispose(){
+    this.game.honors.dispose();
     this.inputLife.abort();
     this.mode='rack';
     this.game.input.exploring=false;

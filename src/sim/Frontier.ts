@@ -38,6 +38,7 @@ export class Frontier extends FrontierField {
   readonly wild:WildDirector;
   readonly banks:Cargo[]=[{},{}];
   readonly scores=[0,0];
+  readonly bankedBy = new Map<Soldier,number>();
   readonly keeps=[100,100];
   readonly seen=new Set<string>();
   readonly kills:Record<string,number>={};
@@ -303,6 +304,7 @@ export class Frontier extends FrontierField {
       this.keeps[s.team]=Math.min(100,this.keeps[s.team]+repair*8);
     }
     this.scores[s.team]+=score;
+    this.bankedBy.set(s,(this.bankedBy.get(s)??0)+score);
     this.deliveries.delete(s);
     this.jobs.delete(s);
     s.logistics++;s.score+=Math.ceil(score/5);

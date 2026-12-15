@@ -19,7 +19,7 @@ export const hero = (cls:ClassId) => characterLabel(CLASS_CHARACTER[cls]!);
 // Keep destinations recognizable from the War Table, the shortcuts and
 // dialogue. Actions without a destination keep their original symbol.
 const symbols:Record<string,string> = {
-  homes:'hub', arena:'play',
+  homes:'hub', arena:'play', celebrations:'trophy',
   command:'play', play:'quick', quick:'custom', board:'missions', market:'inventory', shop:'shop',
   hearth:'company', barracks:'company', social:'company', companion:'shield',
   hall:'trophy', archive:'library', projects:'siege', build:'siege', map:'map', tailor:'customize',
@@ -125,6 +125,7 @@ export function quick(g:Game) {
     button('gym','Gilded Gains Gym','Work out with Anaflow'),
     button('mechs','Mech Foundry','Customize & play mech battles'),
     button('shop','Armour Shop','Spend Laurels on outfits'),
+    button('celebrations','Celebrations','Choose your VIP moves'),
     button('modal:frontier','Wild Frontiers','Resource Wars · Extract cargo','scenario'),
     button('lodge','Beast Hunts','Beast gear & lodge trophies','training'),
     button('workshop','Engineers’ Yard','Technology lab & gear workshop'),

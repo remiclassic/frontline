@@ -112,6 +112,7 @@ export class BeastEncounter {
   private readonly species;
   private readonly zones;
   readonly maxHp: number;
+  readonly damageByHunter = new Map<Soldier,number>();
   hp: number;
   armor: [number,number,number] = [1,1,1];
   phase: 1|2|3 = 1;
@@ -269,7 +270,9 @@ export class BeastEncounter {
       this.support+=damage*cost;
     }
     this.engaged=true;
+    const before=this.hp;
     this.hp=Math.max(0,this.hp-damage*scale);
+    this.damageByHunter.set(s,(this.damageByHunter.get(s)??0)+(before-this.hp));
     if (plated) {
       this.armor[part]=Math.max(0,this.armor[part]-damage/this.species.plate);
       if (!this.armor[part]) {
