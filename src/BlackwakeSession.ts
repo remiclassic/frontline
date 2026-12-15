@@ -6,8 +6,10 @@ import type { Hearth } from './core/Hearth';
 import type { Look } from './core/Career';
 import { clamp } from './core/math';
 import { BlackwakeBook, advanceWake, type Expedition, type Order, type WakeEvent, type WakeScene } from './core/BlackwakeSave';
-import { readProfile, transact } from './loot/Store';
-import { deliverWakeLoot, wakeBuild, wakeSummary } from './loot/BlackwakeLoot';
+import { applySupply, checkSupply } from './loot/Effects';
+import { readProfile, transact, withLockerLock } from './loot/Store';
+import { DungeonPlayer } from './player/DungeonPlayer';
+import { deliverWakeLoot, resolveWakeBuild, wakeSummary } from './loot/BlackwakeLoot';
 import { wakeKit, wakeKitAction } from './ui/BlackwakeKit';
 import { fieldOrder, trails } from './core/TideAtlas';
 import { fortMap, regionalAtlas } from './ui/BlackwakeAtlas';
@@ -27,7 +29,7 @@ const main=(id:string,label:string)=>b(id,label,'bw-main');
 const links=(...buttons:string[])=>'<div class="bw-links">'+buttons.join('')+'</div>';
 const camp=b('exit','Back to camp');
 const atlas=b('atlas','World atlas'),kit=b('kit','Training & gear');
-type Mode='kit'|'map'|'atlas'|'book'|'film'|'brief'|'play'|'pause'|'dead'|'chest'|'order'|'confirm'|'error'|'complete';
+type Mode='pack'|'kit'|'map'|'atlas'|'book'|'film'|'brief'|'play'|'pause'|'dead'|'chest'|'order'|'confirm'|'error'|'complete';
 type Destination=1|2|'locker';
 
 /** A chapter freezes its Captain and prior leads at departure. Rehearsals
@@ -40,6 +42,18 @@ export class BlackwakeSession{
   private mode:Mode='book';
   private play?:BlackwakePlay;
   private run?:BlackwakeRun;
+  private field?:DungeonPlayer;
+  get canDive(){return this.mode==='play'&&!!this.field?.pc.canDive}
+  private releaseField(){
+    this.field?.dispose();this.field=undefined;
+  }
+  private detachControls(){
+    const {touch,ui}=this.g;
+    touch?.setExpedition(undefined);
+    ui.expeditionAbilities();
+    if(ui.radialOpen)ui.setRadial(false);
+    if(this.field)this.field.pc.lookFrozen=false;
+  }
   private draft?:Order;
   private retry?:()=>void;
   private difficulty:Expedition['difficulty']='normal';
@@ -56,7 +70,8 @@ export class BlackwakeSession{
   private lookTouch?:{id:number,x:number,y:number};
   private get view(){
     const s=this.g.settings.data;
-    return {yaw:this.yaw,pitch:this.pitch,third:s.thirdPerson,right:this.right,ads:this.ads,fov:s.fov,menu:this.mode!=='play'&&this.mode!=='pause'};
+    const pc=this.mode==='play'||this.mode==='pause'?this.field?.pc:undefined;
+    return {pc,settings:this.g.settings,yaw:this.yaw,pitch:this.pitch,third:s.thirdPerson,right:this.right,ads:this.ads,fov:s.fov,menu:this.mode!=='play'&&this.mode!=='pause'};
   }
   private pads=new Map<number,string>();
   private stick={x:0,z:0};
@@ -88,7 +103,7 @@ export class BlackwakeSession{
     r.addEventListener('pointerdown',e=>{
       const el=(e.target as Element).closest<HTMLElement>('[data-pad]');
       if(!el?.dataset.pad){
-        if(this.mode==='play'&&e.pointerType==='touch'&&!(e.target as Element).closest('button')&&!this.lookTouch){
+        if(!this.field&&this.mode==='play'&&e.pointerType==='touch'&&!(e.target as Element).closest('button')&&!this.lookTouch){
           this.lookTouch={id:e.pointerId,x:e.clientX,y:e.clientY};
           r.setPointerCapture(e.pointerId);
         }
@@ -127,11 +142,12 @@ export class BlackwakeSession{
   private center(){this.stick={x:0,z:0};if(this.hud.knob)this.hud.knob.style.transform=''}
   private show(mode:Mode,html=''){
     const r=this.root;
+    if(this.mode==='play'&&this.field)this.detachControls();
     r.dataset.mode=this.mode=mode;
     this.pads.clear();this.pending.clear();this.center();this.hud={};
     this.lookTouch=undefined;this.ads=this.aiming=this.sprint=false;
     if(mode!=='play')this.g.input.unlock();
-    this.g.input.exploring=mode==='play';this.g.input.endFrame();
+    this.g.input.exploring=mode==='play'&&!this.field;this.g.input.endFrame();
     r.classList.toggle('bw-touch',!!this.g.touch);
     r.innerHTML=html;
     r.focus({preventScroll:true});
@@ -153,9 +169,10 @@ export class BlackwakeSession{
       checkpoint:{room:0,secret:false,clues:0,shortcut:false}};
   }
   private prepare(){
+    this.releaseField();
     const d=this.record??this.create();
     this.run=new BlackwakeRun({cls:d.cls,primary:campLoadout(d.cls)[0],medic:d.cls==='medic',first:d.first,route:d.route,difficulty:d.difficulty,
-      cycle:d.cycle,post:d.cycle?this.book.record?.ending:undefined,build:wakeBuild(),assist:this.assist},d.checkpoint);
+      cycle:d.cycle,post:d.cycle?this.book.record?.ending:undefined,build:resolveWakeBuild(readProfile(),true),assist:this.assist},d.checkpoint);
     this.resetLook();
     this.play??=new BlackwakePlay(d.cls,d.look,this.reduced);
   }
@@ -227,9 +244,12 @@ export class BlackwakeSession{
   }
   private controls(){
     const label=(code:string)=>keyName(this.g.settings.data.binds[code]??code);
-    if(this.g.touch)return 'Move with the stick and drag to aim. Hold Fire or strike up close. Use opens doors and boards the skiff.';
-    if(this.g.input.padActive)return 'Left stick move · Right stick look · RT fire · LT aim · X reload · RB pulse · LB melee · Y use · View map';
-    return ['WASD move','Mouse aim & fire',label('KeyR')+' reload',label('KeyF')+' pulse',label('KeyE')+' use',label('KeyG')+' melee',label('KeyV')+' view',label('KeyM')+' map'].join(' · ');
+    if(this.run?.assisted)return 'Guided Story · Hold Fire to follow the route. Use opens doors. Pulse heals the squad.';
+    if(this.g.touch)return 'Use your match controls. Tap a weapon to switch, hold Orders for the squad wheel and tap Use at doors or the skiff.';
+    if(this.g.input.padActive)return 'RT fire · LT aim · X reload · LB frag · RB revive · Y use · Hold D-pad up for orders · View map';
+    return ['Mouse aim & fire','1–6 or wheel for kit',label('KeyR')+' reload',label('KeyG')+' frag',label('KeyT')+' smoke',
+      label('KeyK')+' bandage',label('KeyF')+' revive',label('KeyE')+' use',label('KeyQ')+' orders',
+      ['Minus','Equal','Slash'].map(label).join(' ')+' powers',label('KeyV')+' view',label('Backspace')+' pack',label('KeyM')+' map'].join(' · ');
   }
   private brief(){
     const r=this.run!;
@@ -237,7 +257,7 @@ export class BlackwakeSession{
       '<p>'+r.detail+' '+r.hint+'</p>'+
       (r.tideCard?'<div class="bw-tag">'+r.tideCard.name+' · '+r.tideCard.hint+'</div>':'')+
       '<div class="bw-tag">'+this.controls()+'</div>'+
-      '<p>Tide Pulse heals the squad. Melee breaks guards. Double-tap a direction to dodge. Watch your reserve and look for supply lockers. Assist increases reaction time. Story also offers guided aim.</p>'+
+      '<p>Your match kit travels with you. Cast a power to trigger Tide Pulse when ready. Break guards with melee, grenades or a crest hit. Assist slows attacks and adds guided play on Story.</p>'+
       links(main('go',r.zone==='coast'?'Go ashore':'Enter the room'),b('assist','Play with assist'),this.practice?'':kit,camp));
   }
   private order(){
@@ -280,6 +300,7 @@ export class BlackwakeSession{
     this.difficulty=this.difficulty==='normal'?'veteran':this.difficulty==='veteran'?'story':'normal';
   }
   private action(id:string){
+    if(id==='pack'||id.startsWith('pack-')){this.pack(id);return}
     if(id==='kit'||id.startsWith('kit:')){this.train(id);return}
     if(id.startsWith('region-')){
       const n=Number(id.slice(7));
@@ -320,7 +341,7 @@ export class BlackwakeSession{
       case 'view':this.toggleView();break;
       case 'pause':this.pause();break;
       case 'resume':this.handsOn();break;
-      case 'restart':this.run!.restart();this.resetLook();this.handsOn();break;
+      case 'restart':this.releaseField();this.run!.restart();this.resetLook();this.handsOn();break;
       case 'order':this.order();break;
       case 'evacuate':case 'hold':
         this.draft=id;
@@ -340,6 +361,11 @@ export class BlackwakeSession{
       if(code!=='Enter'||pad)this.film.key(pad&&code==='KeyC'?'Escape':pad&&code==='KeyE'?'Enter':code);
       return;
     }
+    if(this.mode==='pack'){
+      if(['Escape','Backspace'].includes(code)||pad&&code==='KeyC'){this.handsOn();return}
+      if(code==='KeyV'||code==='BracketRight'){this.pack(code==='KeyV'?'pack-camera':'pack-shoulder');return}
+    }
+    if(code==='Backspace'&&this.field&&this.mode==='play'){this.pack();return}
     if(code==='KeyM'&&(this.mode==='play'||this.mode==='map')){
       if(this.mode==='map')this.handsOn();else this.openMap();
       return;
@@ -354,6 +380,7 @@ export class BlackwakeSession{
       return;
     }
     if(this.mode==='play'){
+      if(this.field)return;
       if(code==='KeyV')this.toggleView();
       if(code==='BracketRight')this.right=!this.right;
       if(code==='KeyC')this.crouch=!this.crouch;
@@ -366,12 +393,55 @@ export class BlackwakeSession{
     else if(['KeyW','KeyA','KeyS','KeyD'].includes(code))
       list[(i+list.length+(['KeyW','KeyA'].includes(code)?-1:1))%list.length]?.focus();
   }
-  private toggleView(){const s=this.g.settings;s.set('thirdPerson',!s.data.thirdPerson)}
+  private toggleView(){
+    const s=this.g.settings;
+    if(this.field)this.field.pc.setPerspective(!s.data.thirdPerson);
+    else s.set('thirdPerson',!s.data.thirdPerson);
+  }
   captureLost(){this.pause()}
   private resetLook(){
     const r=this.run!;
     this.yaw=r.hero.z<0?Math.PI:0;this.pitch=r.zone==='spire'&&r.hero.z>0?.08:0;
     this.crouch=this.ads=this.sprint=false;
+  }
+  private pack(id='pack',note=''){
+    const field=this.field;
+    if(!field||!['play','pause','pack'].includes(this.mode))return;
+    const {pc,match:m,run:r}=field,p=m.player,bag=readProfile();
+    if(this.mode!=='pack')this.g.audio.pack();
+    if(id==='pack-camera')this.toggleView();
+    if(id==='pack-shoulder'){pc.setPerspective(true);pc.shoulder*=-1}
+    if(id.startsWith('pack-slot-')){
+      if(pc.equipFromPack(Number(id.slice(10)))){this.handsOn();return}
+      note='Finish the movement before changing equipment.';
+    }
+    if((id==='pack-medical'||id==='pack-ammo')&&!this.practice&&this.mode==='pack'){
+      const kind=id==='pack-medical'?'medical':'ammo';
+      const button=this.root.querySelector<HTMLButtonElement>('[data-wake="'+id+'"]');
+      if(!button||button.disabled)return;
+      button.disabled=true;
+      void withLockerLock(()=>{
+        if(!button.isConnected||this.field!==field||this.mode!=='pack')return;
+        const full=kind==='ammo'&&!p.slots.some((slot,i)=>slot.def.kind==='gun'&&slot.reserve<(i?slot.def.reserve:field.primaryLimit));
+        const reason=full?'Reserves full':checkSupply(m,kind);
+        if(reason){this.pack('pack',reason);return}
+        const result=transact({type:'use',supply:kind},bag.revision);
+        if(result.ok&&applySupply(m,kind)){field.syncPack();this.g.audio.resupply()}
+        this.pack('pack',result.message);
+      });
+      return;
+    }
+    const loadout=p.slots.map((sl,i)=>b('pack-slot-'+i,(i===p.cur?'✓ ':'')+(i+1)+' · '+esc(sl.def.name)+
+      (sl.def.kind==='gun'?' '+sl.ammo+'/'+sl.reserve:'')));
+    const stats=r.allyStats;
+    this.page('pack',r.location+'  /  Paused','Field pack',
+      '<div class="bw-tag">'+esc(note||'Select an item to equip it and return to the fight.')+'</div>'+
+      links(...loadout)+
+      '<p>Health '+Math.ceil(r.hero.hp)+' / '+r.hero.max+' · Bandages '+p.bandages+' · Frags '+p.grenades+' · Smoke '+p.smokes+'</p>'+
+      (this.practice?'<p>Workshop supplies stay in your locker during practice.</p>':
+        links(b('pack-medical','Use dressing ×'+bag.supplies.medical),b('pack-ammo','Use ammo ×'+bag.supplies.ammo)))+
+      '<p>'+r.companion+' · '+stats.hits+' hits · '+stats.kills+' kills · '+Math.round(stats.damage)+' damage · '+Math.round(stats.healing)+' healing this room</p>'+
+      links(main('resume','Resume'),b('pack-camera',pc.thirdPerson?'First person':'Third person'),b('pack-shoulder','Swap shoulder')));
   }
   private openMap(){
     if(this.mode!=='play'&&this.mode!=='pause')return;
@@ -382,31 +452,41 @@ export class BlackwakeSession{
     if(this.mode!=='play')return;
     this.page('pause',this.run!.location+'  /  Paused',this.run!.objective,
       '<p>'+this.controls()+'</p><p>'+this.run!.hint+'</p>'+
-      links(main('resume','Resume'),b('map','Map'),b('restart','Restart room'),b('view','Switch view'),b('help',this.assist?'Disable assist':'Enable assist'),b('menu','Expedition menu'),camp));
+      links(main('resume','Resume'),b('map','Map'),this.field?b('pack','Field pack'):'',b('restart','Restart room'),b('view','Switch view'),b('help',this.assist?'Disable assist':'Enable assist'),b('menu','Expedition menu'),camp));
   }
   private handsOn(){
     const r=this.run!;
+    const g=this.g;
+    if(r.assisted)this.releaseField();
+    else if(!this.field){
+      const {camera}=this.play!;
+      this.field=new DungeonPlayer(r,g.input,g.settings,camera,readProfile());
+      g.bindAudio(this.field.match,camera.position);
+    }
     const pad=(id:string,label:string)=>`<button data-pad="${id}" aria-label="${label}">${label}</button>`;
-    this.show('play',`<div class="bw-field">
+    this.show('play',`<div class="bw-field ${this.field?'bw-infantry':''}">
+      <div class="bw-scope" data-ref="scope" hidden></div>
       <section class="bw-goal"><small>${this.practice?'Practice · ':''}<span data-ref="place"></span>${this.assist?' · Assist':''}</small>
-      <strong data-ref="title"></strong><div data-ref="detail"></div></section>
+      <strong data-ref="title"></strong><div data-ref="detail"></div>
+        <span class="bw-alarm" data-ref="alarm"></span></section>
       <section data-ref="boss" class="bw-boss" hidden><strong data-ref="name"></strong><i><em data-ref="bossbar"></em></i></section>
       <div class="bw-corner">${b('map',this.g.touch?'Map':'M · Map')+b('pause',this.g.touch?'Ⅱ':'Esc · Pause')}</div>
       <div data-ref="marker" class="bw-mark" hidden>◇</div>
       <div data-ref="reticle" class="bw-reticle"><i></i><i></i><i></i><i></i><strong>×</strong></div>
       <output data-ref="context"></output>
       <aside data-ref="event" role="status"></aside>
-      <section class="bw-health"><b data-ref="health"></b><i><em data-ref="hp"></em></i><i><em data-ref="shield"></em></i>
+      <section class="bw-health"><div class="bw-stamina"><em data-ref="stamina"></em></div><b data-ref="health"></b><i><em data-ref="hp"></em></i><i><em data-ref="shield"></em></i>
         <span data-ref="companion"></span><i><em data-ref="ally"></em></i></section>
       <section class="bw-mag"><strong data-ref="ammo"></strong><span data-ref="item"></span><div data-ref="ability"></div></section>
       <div class="bw-keys" data-ref="keys"></div>
-      <div class="bw-mobile">
+      ${this.field?'':`<div class="bw-mobile">
         <div data-pad="stick" data-ref="stick"><i data-ref="knob"></i></div>
         ${pad('melee','Strike')+pad('ads','Aim')+pad('fire','Fire')+pad('skill','Pulse')+pad('jump','Jump')+pad('reload','Reload')+pad('use','Use')+pad('roll','Roll')}
         ${b('view','View')}
-      </div></div>`);
+      </div>`}</div>`);
     for(const el of this.root.querySelectorAll<HTMLElement>('[data-ref]'))this.hud[el.dataset.ref!]=el;
-    if(!this.g.touch&&!this.g.input.padActive)this.g.input.lock();
+    if(this.field||!g.touch&&!g.input.padActive)g.input.lock();
+    if(this.field)g.touch?.setExpedition(this.field.pc,()=>this.pause());
     this.updateHud();
   }
   private updateHud(){
@@ -419,27 +499,44 @@ export class BlackwakeSession{
       h.name.textContent=boss.name+'  /  '+(boss.armor?boss.armor+' plates':'Phase '+boss.phase);
       meter(h.bossbar,boss.hp,boss.max);
     }
-    h.health.textContent=(this.g.touch?'HP ':'Captain   ')+Math.ceil(r.hero.hp)+'  ◆ '+Math.ceil(r.shield);
-    meter(h.shield,r.shield,r.shieldMax||1);
-    h.companion.textContent=r.companion+'   '+(r.captive?'Captive':r.ally.hp?Math.ceil(r.ally.hp):'Down');
+    const gearShield=this.field?.match.loot?.shield??0;
+    h.health.textContent=(this.g.touch?'HP ':'Captain   ')+Math.ceil(r.hero.hp)+'  ◆ '+Math.ceil(r.shield+gearShield);
+    meter(h.shield,r.shield+gearShield,r.shieldMax+Math.max(gearShield,this.field?.match.loot?.base.shield??0));
+    h.companion.textContent=r.companion+' · '+r.allyStatus;
     meter(h.hp,r.hero.hp,r.hero.max);meter(h.ally,r.ally.hp,r.ally.max);
-    h.event.textContent=r.message||r.hint;
-    h.context.textContent=r.prompt?(this.g.touch?'Use':this.g.input.padActive?'Y':keyName(this.g.settings.data.binds.KeyE??'KeyE'))+'  ·  '+r.prompt:'';
-    h.keys.textContent=this.controls();
-    h.ammo.textContent=r.reloadCd>0?'Reloading':r.ammo+' / '+(r.options.difficulty==='story'?'∞':r.reserve);
-    h.item.textContent=WEAPONS[r.options.primary!]?.name??'';
-    h.ability.textContent='Pulse '+(r.skillCd>0?Math.ceil(r.skillCd)+'s':'ready')+(r.meleeCd>0?' · Strike '+r.meleeCd.toFixed(1):'');
+    const signal=r.signalTime;
+    h.alarm.textContent=signal?'Enemy reinforcements · '+signal+'s':'';
+    h.event.textContent=signal&&(!r.message||r.allyShotId<3)?'Seize a record or stop both sentries to cut the signal.':r.message||r.hint;
+    const pc=this.field?.pc,p=pc?.m.player;
+    h.scope.hidden=!pc?.scoped;
+    if(pc&&p){
+      this.g.ui.expeditionAbilities(pc,this.root);
+      const treatment=pc.treatProg||pc.reviveTarget?.reviveProg||0;
+      const prompt=pc.prompt.replace(/\[([A-Z])\]/g,(_,k:string)=>this.g.touch?'':'['+keyName(this.g.settings.data.binds['Key'+k]??'Key'+k)+']');
+      h.context.textContent=prompt+(treatment?' '+Math.round(100*treatment)+'%':'');
+      meter(h.stamina,p.stamina,1);
+      const slot=p.slot,gun=slot.def.kind==='gun';
+      h.ammo.textContent=p.holstered?'Holstered':p.reloadT>0?'Reloading':gun?slot.ammo+' / '+(r.options.difficulty==='story'&&p.cur===0?'∞':slot.reserve):slot.def.name;
+      h.item.textContent=gun?slot.def.name+' · '+p.fireMode:'';
+      h.ability.textContent='Frag '+p.grenades+' · Smoke '+p.smokes+' · Aid '+p.bandages+(this.g.touch?'':' · Pulse '+(r.skillCd>0?Math.ceil(r.skillCd)+'s':'ready'));
+    }else{
+      h.context.textContent=r.prompt?(this.g.touch?'Use':this.g.input.padActive?'Y':keyName(this.g.settings.data.binds.KeyE??'KeyE'))+'  ·  '+r.prompt:'';
+      h.keys.textContent=this.controls();
+      h.ammo.textContent=r.reloadCd>0?'Reloading':r.ammo+' / ∞';
+      h.item.textContent=WEAPONS[r.options.primary!]?.name??'';
+      h.ability.textContent='Pulse '+(r.skillCd>0?Math.ceil(r.skillCd)+'s':'ready');
+    }
     h.reticle.dataset.hit=r.hitMarker>0?r.critical?'crit':'hit':'';
     h.reticle.classList.toggle('aim',this.ads);
     const mark=this.play!.marker(r);
-    h.marker.hidden=!mark||!!boss&&!r.captive&&!(r.zone==='vault'&&boss.armor)||!!r.prompt;
+    h.marker.hidden=!mark||!r.anchor&&(!!boss&&!r.captive&&!(r.zone==='vault'&&boss.armor)||!!r.prompt);
     if(mark){
       h.marker.style.left=clamp(mark.behind?100-mark.x:mark.x,5,95)+'%';
       h.marker.style.top=clamp(mark.behind?72:mark.y,20,72)+'%';
       h.marker.textContent=mark.behind?'↶':mark.x<0?'‹':mark.x>100?'›':'◇';
     }
   }
-  private advance(dt:number){
+  private guided(dt:number){
     const r=this.run!,inp=this.g.input,g=this.g,s=g.settings.data,touch=Array.from(this.pads.values());
     const held=(pad:string,key='')=>touch.includes(pad)||this.pending.has(pad)||inp.down(key)||inp.hit(key);
     const aiming=inp.buttons[2]||held('ads');
@@ -462,15 +559,40 @@ export class BlackwakeSession{
       jump:held('jump','Space'),crouch:this.crouch||inp.down('ControlLeft'),ads:this.ads,yaw:this.yaw,pitch:this.pitch,
       origin:this.play!.origin(r,this.view)};
     this.pending.clear();
-    const {revision,room,zone,shotId,skillCd,hero}=r,health=hero.hp;
+    const {revision}=r;
     for(let t=dt;t>0;t-=1/90){
       r.step(Math.min(t,1/90),input);
       if(r.dead||r.revision!==revision)break;
     }
     if(this.assist&&r.options.difficulty==='story'){this.yaw=r.aimYaw;this.pitch=r.aimPitch}
-    if(shotId!==r.shotId)g.audio.shot(WEAPONS[r.options.primary!]?.snd??0,0,0,0,true);
+  }
+  private advance(dt:number){
+    const r=this.run!,g=this.g,{input,ui}=g;
+    const {revision,room,zone,shotId,allyShotId,skillCd,hero}=r,health=hero.hp;
+    if(this.field){
+      const {pc}=this.field;
+      const wheel=input.active&&input.down('KeyQ');
+      if(wheel){
+        if(!ui.radialOpen)ui.setRadial(true);
+        ui.radialMove(input.mouseDX,input.mouseDY);
+      }else if(ui.radialOpen){
+        const order=(['follow','attack','defend','hold','regroup','medic','ammo'] as const)[ui.setRadial(false)];
+        if(order)r.giveOrder(order);
+      }
+      pc.lookFrozen=ui.radialOpen;
+      const ear=this.play!.camera.position;
+      g.audio.setListener(ear.x,ear.y,ear.z,pc.yaw);
+      this.field.step(dt);
+      this.yaw=pc.yaw;this.pitch=pc.pitch;this.ads=pc.ads>.5;
+      g.touch?.update();
+    }else this.guided(dt);
+    if(!this.field){
+      g.audio.setListener(hero.x,r.eyeHeight,hero.z,this.yaw);
+      if(shotId!==r.shotId)g.audio.shot(WEAPONS[r.options.primary!]?.snd??0,hero.x,r.eyeHeight,hero.z,true);
+    }
+    if(allyShotId!==r.allyShotId)g.audio.shot(this.field?.crew.slot.def.snd??0,r.ally.x,r.ally.y+1.4,r.ally.z,false);
     if(skillCd<=0&&r.skillCd>0)g.audio.storyNote('call');
-    if(hero.hp<health)g.audio.play('thud','sfx',.55,.72);
+    if(!this.field&&hero.hp<health)g.audio.play('thud','sfx',.55,.72);
     if(r.revision!==revision){
       g.audio.storyNote('roll',r.room);
       const prior=this.record?.checkpoint.depths,value=r.snapshot(),next=value.depths;
@@ -495,6 +617,8 @@ export class BlackwakeSession{
     if(this.mode==='play')this.updateHud();
   }
   dispose(){
+    if(this.mode==='play'&&this.field)this.detachControls();
+    this.releaseField();
     this.controller.abort();this.film?.dispose();this.play?.dispose();this.pads.clear();
     this.g.audio.ambience=this.ambience;this.g.input.exploring=false;
     this.mode='book';this.g.input.unlock();this.root.remove();

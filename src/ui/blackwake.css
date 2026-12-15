@@ -100,3 +100,25 @@
   .blackwake .bw-path{flex-wrap:wrap}
   .blackwake .bw-goal div{display:none}
 }
+.blackwake .bw-scope{inset:0;background:radial-gradient(circle closest-side,#0000 77%,#090c0f70 85%,#080b0d 87%);pointer-events:none}
+.blackwake .bw-scope:before,.blackwake .bw-scope:after{content:"";position:absolute;background:#0b1115}
+.blackwake .bw-scope:before{left:50%;top:7%;height:86%;width:1px}
+.blackwake .bw-scope:after{top:50%;left:7%;width:86%;height:1px}
+.blackwake .bw-stamina{height:3px;background:#0b1722;margin-bottom:.25em}
+.blackwake .bw-stamina em{background:#d9edfa}
+.blackwake .bw-infantry .bw-health{width:15em}
+.blackwake .bw-infantry .bw-mag div{font-size:.82em}
+.blackwake .bw-field:not(.bw-infantry) .bw-stamina,.blackwake .bw-infantry .bw-keys{display:none}
+.blackwake:not(.bw-touch) .bw-infantry aside{bottom:clamp(104px,16vh,137px);max-width:48%}
+.blackwake.bw-touch .bw-infantry .bw-corner{display:none}
+.blackwake.bw-touch .bw-infantry .bw-health{top:max(6px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));bottom:auto;width:23%;display:block;font-size:11px;line-height:1.05}
+.blackwake.bw-touch .bw-infantry .bw-health i{height:3px;margin:2px 0}
+.blackwake.bw-touch .bw-infantry .bw-health span{display:block;overflow:hidden;text-overflow:ellipsis}
+.blackwake.bw-touch .bw-infantry .bw-mag{top:calc(48px + env(safe-area-inset-top));right:calc(62px + env(safe-area-inset-right));font-size:11px;line-height:1.15}
+.blackwake.bw-touch .bw-infantry .bw-goal{left:26%;top:1.3%;width:42%;text-align:center;border:0;background:none}
+.blackwake.bw-touch .bw-infantry .bw-goal div{display:none}
+.blackwake.bw-touch .bw-infantry .bw-boss{top:44px;left:30%;width:35%}
+.blackwake.bw-touch .bw-infantry aside{max-width:35%;bottom:17%;font-size:11px}
+.blackwake.bw-touch .bw-infantry output{max-width:37%;top:57%}
+.blackwake .bw-alarm:not(:empty){display:inline-block;font-weight:700;color:#ffcca3;background:#581508c7;padding:.05em .45em;margin-top:.3em;font-size:.87em}
+.blackwake:not(.bw-touch) .bw-infantry aside{bottom:clamp(125px,18vh,155px)}

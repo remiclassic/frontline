@@ -7,7 +7,11 @@ import { ViewModel } from './ViewModel';
 import { presentation } from './viewmodel/Poses';
 import type { CharacterId } from './creatures/Fox';
 
+import type { PlayerController } from '../player/PlayerController';
+import type { Settings } from '../core/Settings';
+
 export type BlackwakeView={
+  pc?:PlayerController; settings?:Settings;
   yaw:number; pitch:number; third:boolean; right:boolean; ads:boolean;
   fov:number; menu?:boolean; viewFov?:number;
 };

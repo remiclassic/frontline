@@ -21,6 +21,8 @@ import { arsenal, arsenalItem } from '../core/Arsenal';
 import { ArsenalPicker } from './ArsenalPicker';
 import { AbilityPicker } from './AbilityPicker';
 import { AbilityHUD } from './AbilityHUD';
+import type { PlayerController } from '../player/PlayerController';
+import './expeditionControls.css';
 import { SquadHUD } from './SquadHUD';
 import { HudMarker, NearbyReports } from './HudMarkers';
 import { Highlights } from './Highlights';
@@ -276,6 +278,13 @@ export class UI {
   private rack=new ArsenalPicker();
   private abilityPicker=new AbilityPicker();
   private abilityHUD:AbilityHUD;
+  private radial:HTMLElement;
+  expeditionAbilities(pc?:PlayerController,root?:HTMLElement) {
+    this.abilityHUD.expedition(this.game,pc,root);
+    const target=pc && root ? root : this.root;
+    if (this.radial.parentElement!==target) target.append(this.radial);
+    if (!pc && this.radialOpen) this.setRadial(false);
+  }
   private readonly squadHUD: SquadHUD;
   private rackFromHunts=false;
   get onAtlas(){return this.modalKind==='realm'}
@@ -300,6 +309,7 @@ export class UI {
   constructor(private game: Game) {
     this.root.innerHTML = TEMPLATE;
     this.abilityHUD=new AbilityHUD($('hud'));
+    this.radial=$('radial');
     this.squadHUD=new SquadHUD($('squad'));
     this.shop=new MatchShop(game);
     if (game.returnsToCamp) {
@@ -1472,9 +1482,9 @@ export class UI {
 
   setRadial(on: boolean): number {
     const sel = this.radSel;
-    if (on && !this.radialOpen) { this.radX = this.radY = 0; this.radSel = -1; this.radialMove(0, 0); }
+    if (on && !this.radialOpen) { this.radX = this.radY = 0; this.radialMove(0, 0); }
     this.radialOpen = on;
-    $('radial').classList.toggle('show', on);
+    this.radial.classList.toggle('show', on);
     return on ? -1 : sel;
   }
   radialMove(dx: number, dy: number) {

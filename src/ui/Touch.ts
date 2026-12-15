@@ -1,4 +1,5 @@
 import type { Game } from '../Game';
+import type { PlayerController } from '../player/PlayerController';
 import { arsenalItem } from '../core/Arsenal';
 import type { Vehicle } from '../sim/Vehicle';
 import type { MechFrame } from '../core/Mechs';
@@ -145,13 +146,32 @@ export class TouchControls {
   scoreVisible = false;
   private heldContext = '';
   private scaleFactor = 1;
+  private expedition?: PlayerController;
+  private pauseExpedition?: () => void;
+
+  /** A Warcamp expedition owns a match controller while Game is still in the camp. */
+  setExpedition(pc?:PlayerController, pause?:()=>void) {
+    this.pauseExpedition=pause;
+    if (pc===this.expedition) return;
+    this.releaseAll();
+    this.expedition=pc;
+    this.root.toggleAttribute('data-expedition',!!pc);
+    this.root.className='';
+    this.shown='';
+    this.scoreVisible=false;
+  }
+
+  private pause() {
+    if (this.expedition) this.pauseExpedition?.();
+    else this.g.pause();
+  }
 
   constructor(private g: Game) {
     document.body.classList.add('touch');
     const B: Btn[] = [
       { id: 'fire', label: 'FIRE', mouse: 0, drag: true, cls: 'big' },
       { id: 'aim', label: 'AIM', mouse: 2, drag: true },
-      { id: 'zoom', label: 'ZOOM', act: () => this.g.pc?.cycleTouchZoom(), drag: true },
+      { id: 'zoom', label: 'ZOOM', act: () => (this.expedition ?? this.g.pc)?.cycleTouchZoom(), drag: true },
       { id: 'jump', label: 'JUMP', key: 'Space' },
       { id: 'dodge', label: 'DODGE', key: 'Backslash' },
       { id: 'reload', label: 'RELOAD', key: 'KeyR' },
@@ -167,7 +187,7 @@ export class TouchControls {
       { id: 'view', label: 'VIEW', key: 'KeyV' },
       { id: 'orders', label: 'ORDERS', key: 'KeyQ', drag: true },
       { id: 'down', label: 'DOWN', key: 'ControlLeft' },
-      { id: 'pause', label: 'Ⅱ', act: () => this.g.pause(), cls: 'top' },
+      { id: 'pause', label: 'Ⅱ', act: () => this.pause(), cls: 'top' },
       { id: 'map', label: 'MAP', key: 'KeyM', cls: 'top' },
       { id: 'retry', label: 'RETRY', key: 'Home' },
       { id: 'morebtn', label: '•••', act: () => this.more.classList.toggle('show'), cls: 'top' },
@@ -282,7 +302,7 @@ export class TouchControls {
     window.addEventListener('blur',()=>this.releaseAll());
     window.addEventListener('resize', orient);
     screen.orientation?.addEventListener?.('change', orient);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.releaseAll(); this.g.pause(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.releaseAll(); this.pause(); } });
     const give = document.querySelector('#downed small');
     if (give) give.textContent = 'HOLD GIVE UP TO REDEPLOY';
     this.orient();
@@ -322,7 +342,7 @@ export class TouchControls {
     this.rotate.classList.toggle('show', this.portrait);
     if (this.portrait && !this.full) this.autoFull = true;
     this.releaseAll();
-    if (this.portrait && this.g.state === 'playing') this.g.pause();
+    if (this.portrait && (this.expedition || this.g.state === 'playing')) this.pause();
     this.scale();
   }
   /** Scale legacy overlays and size the movement stick independently. */
@@ -344,9 +364,10 @@ export class TouchControls {
       let el = (t.target as HTMLElement).closest('[data-tb],[data-ability]') as HTMLElement | null;
       // Only a deliberate pair of taps on open ground counts. Swipes and
       // taps on controls must never prime a shot or activate a tool.
-      const p=this.g.match?.player;
+      const pc=this.expedition ?? this.g.pc;
+      const p=pc?.m.player;
       const canTap=!el && this.shown==='foot' && p?.slot.def.kind==='gun' && !p.holstered &&
-        arsenalItem(p.slot.def.id)?.family!=='melee' && !this.g.pc?.build.open &&
+        arsenalItem(p.slot.def.id)?.family!=='melee' && !pc?.build.open &&
         !this.g.ui.radialOpen && !this.more.classList.contains('show') &&
         !inp.buttons[0] && t.clientX>=innerWidth*.35;
       const last=this.lastTap;
@@ -406,9 +427,13 @@ export class TouchControls {
         if (sprint) inp.press('ShiftLeft'); else inp.release('ShiftLeft');
       } else if (f.kind === 'look' || f.btn?.drag) {
         if (Math.hypot(f.x-f.ox,f.y-f.oy)>9) f.tapStart=undefined;
-        const gain=this.shown==='foot' && !this.g.ui.radialOpen && f.btn?.id!=='orders'
-          ? lookGain(Math.hypot(dx,dy),ms,!!this.g.pc?.aimOn || f.btn?.id==='aim') : 1.9;
-        inp.addLook(dx * sens * gain, dy * sens * gain);
+        // Orders sits near the lower bezel. Even short downward drags
+        // need to reach Hold and Regroup at low camera sensitivity.
+        const gain=f.btn?.id==='orders'
+          ? Math.max(1.9*sens,72/Math.max(14,innerHeight-f.oy-10))
+          : sens*(this.shown==='foot' && !this.g.ui.radialOpen
+            ? lookGain(Math.hypot(dx,dy),ms,!!(this.expedition ?? this.g.pc)?.aimOn || f.btn?.id==='aim') : 1.9);
+        inp.addLook(dx * gain, dy * gain);
       }
     }
   }
@@ -452,10 +477,12 @@ export class TouchControls {
 
   /** Called every frame: show the set of controls that fits what the player is doing. */
   update() {
-    const g = this.g, m = g.match, p = m?.player, inp = g.input;
+    const g = this.g, pc = this.expedition ?? g.pc, m = this.expedition?.m ?? g.match;
+    const p = m?.player, inp = g.input;
     // Camp menus, emotes, the story journal and puzzle boards support portrait.
     // Keep the landscape prompt for walking, other activities and battles.
     if(this.portrait){
+      if (this.expedition) return this.pause();
       const camp=g.state==='menu'?g.camp:undefined;
       const browsing=!!g.honors.stage || !!g.ui.journal || g.state==='menu'&&(g.ui.trainingOpen||g.ui.storyOpen||g.ui.mechOpen||g.ui.workshopOpen||((camp?.browsing||camp?.walker.performing)&&!g.ui.modalOpen));
       this.rotate.classList.toggle('show',!browsing);
@@ -463,9 +490,9 @@ export class TouchControls {
       if(g.state==='playing')return g.pause();
     }
     let mode = '';
-    if (g.state === 'playing' && m && p) {
-      if (g.ui.scoreOpen) mode = 'score';
-      else if (g.ui.mapOpen) mode = 'map';
+    if ((this.expedition || g.state === 'playing') && m && p) {
+      if (!this.expedition && g.ui.scoreOpen) mode = 'score';
+      else if (!this.expedition && g.ui.mapOpen) mode = 'map';
       else if (!inp.active) mode = '';
       else if (p.state === 'down') mode = 'downed';
       else if (p.state !== 'alive') mode = '';
@@ -492,7 +519,7 @@ export class TouchControls {
     }
     if (mode === 'foot') {
       const view = this.btns.get('view')!;
-      const target = g.pc?.thirdPerson ? 'View · Switch to first person' : 'View · Switch to third person';
+      const target = pc?.thirdPerson ? 'View · Switch to first person' : 'View · Switch to third person';
       if (view.getAttribute('aria-label') !== target) view.setAttribute('aria-label',target);
       const prone = this.btns.get('prone')!;
       if (prone.ariaPressed !== String(p!.prone)) prone.ariaPressed = String(p!.prone);
@@ -500,7 +527,7 @@ export class TouchControls {
     }
     const reload=this.btns.get('reload')!, zoom=mode==='foot' && p?.slot.def.kind==='optic';
     const melee=mode==='foot' && p && arsenalItem(p.slot.def.id)?.family==='melee';
-    const b = g.pc?.build, building = mode === 'foot' && !!b?.open;
+    const b = pc?.build, building = mode === 'foot' && !!b?.open;
     const holstered = mode==='foot' && !building && p?.holstered;
     this.root.classList.toggle('building', building);
     this.root.classList.toggle('placing', building && !!b?.kind);
@@ -517,18 +544,18 @@ export class TouchControls {
     actionLabel('fire', building ? 'PLACE' : holstered ? 'DRAW' : 'FIRE');
     actionLabel('aim', building ? b.kind ? 'BACK' : 'CLOSE' : 'AIM');
     actionLabel('reload', building ? 'ROTATE' : zoom ? 'ZOOM' : 'RELOAD');
-    const next=mode==='foot' && !building && !melee && !holstered ? g.pc?.touchZoom : 0;
+    const next=mode==='foot' && !building && !melee && !holstered ? pc?.touchZoom : 0;
     this.root.classList.toggle('can-zoom',!!next);
     if(next) {
       const button=this.btns.get('zoom')!;
       const target='Zoom to '+next+'×';
       if (button.getAttribute('aria-label')!==target) {
         button.setAttribute('aria-label',target);
-        const wide=next<g.pc!.touchMagnification;
+        const wide=next<pc!.touchMagnification;
         button.innerHTML=buttonContent(wide?'wide':'zoom',wide?'WIDE':next+'×');
       }
     }
-    const aiming=!!g.pc?.aimOn && !building;
+    const aiming=!!pc?.aimOn && !building;
     const aim=this.btns.get('aim')!;
     if(aim.ariaPressed!==String(aiming))aim.ariaPressed=String(aiming);
     const auto=this.btns.get('m-auto')!, enabled=g.settings.data.touchAutoAbilities;
@@ -546,10 +573,10 @@ export class TouchControls {
       const showStances=!!(g.settings.data.touchPinStances || m?.opts.training || aiming || p!.crouch);
       const leaning=inp.down('KeyZ') || inp.down('KeyX');
       this.root.classList.toggle('show-lean',!p!.prone && (showStances || leaning));
-      this.root.classList.toggle('show-prone',showStances || p!.prone || !!g.pc?.canDive);
-      actionLabel('crouch', g.pc?.canSlide ? 'SLIDE' : 'CROUCH');
-      actionLabel('prone', g.pc?.canDive ? 'DIVE' : 'PRONE');
-      actionLabel('dodge', p?.gait?.onWall ? 'KICK' : g.pc?.canRoll ? 'ROLL' : 'DODGE');
+      this.root.classList.toggle('show-prone',showStances || p!.prone || !!pc?.canDive);
+      actionLabel('crouch', pc?.canSlide ? 'SLIDE' : 'CROUCH');
+      actionLabel('prone', pc?.canDive ? 'DIVE' : 'PRONE');
+      actionLabel('dodge', p?.gait?.onWall ? 'KICK' : pc?.canRoll ? 'ROLL' : 'DODGE');
     }
     const rig=p?.vehicle;
     const park=this.btns.get('m-park')!;
@@ -573,7 +600,7 @@ export class TouchControls {
     this.root.classList.toggle('arena',!!m?.mechs?.arena);
     actionLabel('seat', rig?.mech?mechAction[rig.mech.frame]:rig && p && g.drill?.drill.id !== 'riders' ? seatAction(rig, p.seat) : 'SEAT');
     // buttons for the drawer actions the current prompt mentions
-    const pr = mode === 'foot' || mode === 'downed' ? g.pc?.prompt ?? '' : '';
+    const pr = mode === 'foot' || mode === 'downed' ? pc?.prompt ?? '' : '';
     // a button stays while a finger holds it (the prompt changes once the action starts: "Dressing the wound")
     const call = mode==='foot' && m?.mechs?.ready && !building ? '@':'';
     const prompt = pr + '|' + this.heldContext + '|' + mode+call;

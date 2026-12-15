@@ -89,6 +89,7 @@ export class PlayerController {
   giveUp = 0;
   using = false;
   frostUse?:(pressed:boolean)=>string;
+  fieldInteraction?:(pressed:boolean)=>string;
   frostPace=1;
   lookFrozen = false;
   opticZoom=4;
@@ -951,6 +952,13 @@ export class PlayerController {
     return true;
   }
 
+  equipFromPack(slot:number){
+    const p=this.m.player;
+    if(!Number.isInteger(slot)||!p.slots[slot]||p.state!=='alive'||this.actions.travel.committed||this.actions.wall.scrambling)return false;
+    this.selectItem(p,slot);
+    return true;
+  }
+
   private selectItem(s:Soldier, slot:number, holstered=false) {
     if(s.cur===slot && s.holstered===holstered)return;
     // A trigger press used to draw must be released before it can also
@@ -983,7 +991,7 @@ export class PlayerController {
       const wasBuilding = this.build.open;
       this.build.close();
       if (wasBuilding) return;
-    } else if (!m.zombies && !m.frostfall && (this.build.open || inp.hit('KeyB'))) {
+    } else if (!m.zombies && !m.frostfall && !this.fieldInteraction && (this.build.open || inp.hit('KeyB'))) {
       this.aimOn = this.scoped = false;
       this.ads = this.treatProg = this.dismT = 0;
       this.dismantling = null;
@@ -1148,7 +1156,7 @@ export class PlayerController {
     }
     if (on && inp.hit('KeyG')) this.throwGrenade(s, dt);
     if (on && inp.hit('KeyT')) this.throwGrenade(s, dt, true);
-    if (on && inp.hit('Period')) { const err = m.placeRally(s); if (err) m.notice(err); }
+    if (on && !this.fieldInteraction && inp.hit('Period')) { const err = m.placeRally(s); if (err) m.notice(err); }
     if (on && inp.hit('KeyY')) this.spot(s, dt);
     // --- contextual interactions
     if(m.hunt?.canHarvest()){
@@ -1185,9 +1193,10 @@ export class PlayerController {
       if(on && inp.hit('KeyE'))m.colossus.interact(s);
       return;
     }
-    if(this.frostUse&&!s.dragging&&!this.ladder&&!this.treatProg&&!inp.down('KeyK')&&
+    const interaction=this.fieldInteraction??this.frostUse;
+    if(interaction&&!s.dragging&&!this.ladder&&!this.treatProg&&!inp.down('KeyK')&&
         !(downMate&&(inp.down('KeyF')||inp.hit('KeyJ')))){
-      const prompt=this.frostUse(on&&inp.hit('KeyE'));
+      const prompt=interaction(on&&inp.hit('KeyE'));
       if(prompt){this.prompt=prompt;return;}
     }
     // Face a parked vehicle to reboard it even when its cargo is on a pad.
@@ -1238,7 +1247,7 @@ export class PlayerController {
       downMate=null;
     }
     if (downMate) {
-      const canRevive=s.cls==='medic'||!!m.zombies;
+      const canRevive=s.cls==='medic'||!!m.zombies||!!this.fieldInteraction;
       this.focus = { x: downMate.pos.x, y: downMate.pos.y + 0.9, z: downMate.pos.z, key: canRevive ? 'F' : '' };
       if (canRevive) {
         if (!this.prompt) this.prompt = 'Hold [F] Revive ' + downMate.name + ' · [J] drag';

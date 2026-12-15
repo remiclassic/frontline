@@ -11,6 +11,8 @@ import { NOISE_TEX } from './Look';
 import { launch } from './QuayWorldArt';
 import { enemy } from './BlackwakeCast';
 import { fixture, paving, ramparts } from './BlackwakeStone';
+import { DungeonEffects } from './DungeonEffects';
+import { ViewModel } from './ViewModel';
 import { BlackwakeSignals } from './BlackwakeSignals';
 import { interior, terrain } from './BlackwakeDepths';
 import { device, movement, nameplate } from './BlackwakeProps';
@@ -51,11 +53,14 @@ export class BlackwakePlay {
   private readonly stream=uniform(0);
   private readonly hero:ReturnType<BlackwakePlay['actor']>;
   private readonly ally:ReturnType<BlackwakePlay['actor']>;
+  private readonly allyMuzzle=new T.Vector3();
   private readonly signals=new BlackwakeSignals(this.scene);
   private readonly rivals=new Map<WakeActor,ReturnType<typeof enemy>>();
   private readonly props=new Map<WakeFixture,{art:T.Group,active:boolean}>();
   private readonly focus=new T.Vector3();
   private hands?:WakeHands;
+  private arms?:{pc:NonNullable<BlackwakeView['pc']>,vm:ViewModel};
+  private readonly equipment=new DungeonEffects(this.scene);
   private fov=78;
   private readonly projected=new T.Vector3();
   private readonly weather:T.Mesh;
@@ -128,6 +133,15 @@ export class BlackwakePlay {
     const {rig,body:b}=actor;
     const hero=a===r.hero;
     const portrait=hero&&!!v.menu;
+    if(hero&&v.pc){
+      const {m,using,ads}=v.pc,p=m.player;
+      rig.root.position.copy(p.pos);
+      rig.root.rotation.set(0,p.yaw,0);
+      rig.update(p,{dt,t:m.time,move:clamp(p.speed/5,0,1),lie:0,prone:Number(p.prone),crouch:Number(p.crouch),
+        kick:r.recoil,aim:ads,reviving:using,ground:(x,z)=>r.aboard?a.y:r.floorAt(x,z)});
+      this.signals.actor(a,2.51);
+      return;
+    }
     if(portrait){
       // Portrait staging is render-only, independent of the saved berth or
       // most recent encounter. Face into the book and leave the fort visible.
@@ -141,6 +155,9 @@ export class BlackwakePlay {
       if(WEAPONS[r.primary]&&b.slot.def.id!==r.primary)b.slot.def=WEAPONS[r.primary];
       b.airborne=!portrait&&r.lift>0;b.crouch=!portrait&&r.crouch>.5;b.reloadT=portrait?0:r.reloadCd;
       b.pitch=v.menu?0:v.pitch;
+    }else{
+      b.pitch=r.allyPitch;
+      b.reloadT=r.allyReload;
     }
     b.gait.begin(b);b.pos.set(a.x,floor+.065+(hero&&!portrait?r.lift:0),a.z);
     const swing=hero&&!portrait&&!this.reduced?Math.sin(Math.PI*clamp((.68-r.meleeCd)/.35,0,1)):0;
@@ -154,7 +171,7 @@ export class BlackwakePlay {
     rig.root.rotation.set(0,b.yaw,0);
     const down=a.hp<=0;
     rig.update(b,{dt,t:this.time,move:Number(a.moving),lie:0,prone:down?.97:0,crouch:hero&&!portrait?r.crouch:0,
-      kick:hero&&!portrait?r.recoil:Math.min(a.attack*3,.8),aim:hero&&v.ads&&!portrait||a.attack>0?1:0,reviving:false,
+      kick:hero&&!portrait?r.recoil:Math.min(a.attack*5,.8),aim:(hero?v.ads&&!portrait||a.attack>0:r.allyAim)?1:0,reviving:false,
       ground:(x,z)=>hero&&r.aboard&&!portrait?floor+.065:r.floorAt(x,z)+.065});
     this.signals.actor(a,down?1.17:2.51);
   }
@@ -247,8 +264,8 @@ export class BlackwakePlay {
     const snap=this.stage(r),h=r.hero,c=this.camera;
     const roll=this.reduced?undefined:r.effects.find(f=>f.kind==='roll');
     const aspect=innerWidth/innerHeight;
-    c.position.copy(this.origin(r,v));
-    const first=!v.menu&&c.position.x===h.x&&c.position.z===h.z&&c.position.y===r.eyeHeight;
+    if(!v.pc)c.position.copy(this.origin(r,v));
+    const first=v.pc?!v.pc.m.player.showBody:!v.menu&&c.position.x===h.x&&c.position.z===h.z&&c.position.y===r.eyeHeight;
     this.hero.rig.root.visible=!first;
     // A carved arch immediately behind the Captain can fill half the
     // shoulder view at wide aspect ratios. Restore it as the player turns.
@@ -262,7 +279,7 @@ export class BlackwakePlay {
       const z=r.zone==='works'?-9.64:r.zone==='spire'?20.4:r.zone==='coast'||r.zone==='canal'?15.1:10.8;
       c.position.set(x,1.01+r.floorAt(x,z-3.13),z);
       c.lookAt(this.focus.set(c.position.x,c.position.y+.25,c.position.z-3.13));c.fov=39;
-    }else{
+    }else if(!v.pc){
       const lens=clamp(v.fov,52,104)*(v.ads?.7:1);
       this.fov=snap||this.reduced?lens:damp(this.fov,lens,28,dt);
       c.rotation.set(v.pitch,v.yaw,0,'YXZ');
@@ -273,7 +290,11 @@ export class BlackwakePlay {
     this.signals.begin(v.yaw,!!v.menu,c.position,r);
     this.cast(this.hero,h,Math.max(.001,dt),r,v,roll&&!v.menu?roll.age/roll.ttl:1);
     this.ally.rig.root.visible=!v.menu;
-    if(!v.menu)this.cast(this.ally,r.ally,Math.max(.001,dt),r,v);
+    if(!v.menu){
+      this.cast(this.ally,r.ally,Math.max(.001,dt),r,v);
+      const firing=r.ally.attack>0&&this.ally.rig.muzzleWorld(this.allyMuzzle);
+      this.signals.allyMuzzle=firing?this.allyMuzzle:undefined;
+    }
     for(const [a,e] of this.rivals)if(!r.foes.includes(a)){remove(e.body);this.rivals.delete(a)}
     for(const a of r.foes){
       let e=this.rivals.get(a);
@@ -283,6 +304,7 @@ export class BlackwakePlay {
       e.body.position.set(a.x,.093+a.y,a.z);e.body.rotation.y=a.yaw;
       e.animate(this.time);this.signals.actor(a,e.height);
     }
+    this.equipment.draw(v.pc?.m,this.reduced);
     this.signals.draw(r,dt,this.reduced);
     const outdoor=r.zone==='coast'||r.zone==='spire';
     const fog=this.scene.fog as T.Fog;fog.near=outdoor?14:9;fog.far=outdoor?74:r.depth+18;
@@ -311,7 +333,19 @@ export class BlackwakePlay {
     this.weather.visible=!this.reduced;this.weather.position.set(c.position.x,c.position.y-1.1,c.position.z);
     this.warmth.opacity=.73+(this.reduced?0:.084*Math.sin(this.time*11));
     renderer.info.reset();renderer.render(this.scene,c);
-    if(first&&!r.dead){
+    if(v.pc){
+      if(this.arms?.pc!==v.pc){
+        this.arms?.vm.dispose();
+        const vm=new ViewModel(c,0,this.look,v.settings);
+        vm.setCharacter(this.hero.rig.character,this.look);
+        vm.bind(v.pc.m);
+        vm.resetPresentation(v.pc.m.player.slot.def.id);
+        this.arms={pc:v.pc,vm};
+      }
+      const {vm}=this.arms;
+      vm.update(dt,v.pc,v.pc.m);
+      if(vm.root.visible&&!r.dead)vm.layer.render(renderer);
+    }else if(first&&!r.dead){
       this.hands??=new WakeHands(c,this.hero.rig.character,this.look,this.reduced);
       this.hands.render(renderer,r,v,dt,this.time);
     }
@@ -320,6 +354,7 @@ export class BlackwakePlay {
     for(const {rig} of [this.hero,this.ally]){
       rig.root.removeFromParent();rig.disposeCape();release(rig.root);
     }
+    this.equipment.dispose();this.arms?.vm.dispose();
     this.hands?.dispose();this.signals.dispose();release(this.scene);
     this.vault.material.dispose();this.vault.geometry.dispose();
     remove(this.staticGroup);remove(this.weather);remove(this.boat);remove(this.hoist);

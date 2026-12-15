@@ -1,6 +1,7 @@
 import { CLASSES, WEAPONS, type ClassId } from '../config';
 import type { BankWorker, QuayRoute } from '../core/Quay';
 import { castWake, focusHeight, wakeRay } from './BlackwakeAim';
+import { BlackwakeCompanion, type WakeOrder } from './BlackwakeCompanion';
 import { clamp, distToSegment } from '../core/math';
 import { bearing, DungeonFloor, offset, range, type FloorPoint } from './DungeonFloor';
 import type { WakeBuild } from '../loot/BlackwakeLoot';
@@ -8,6 +9,7 @@ import { wakeRoom, baseZones, blankDepths, floorLevel, wakePlaces, type WakeDept
   type WakeFixture, type WakeZoneId } from './BlackwakeRooms';
 
 import { HazardClock, returnTide } from './ExpeditionHazards';
+import { BlackwakePatrol } from './BlackwakePatrol';
 export type { WakeFixture, WakeDepths, WakeEntry, WakeZoneId };
 export type WakeOptions={
   route?:QuayRoute,first?:BankWorker,difficulty:'story'|'normal'|'veteran',
@@ -16,6 +18,7 @@ export type WakeOptions={
 export type WakeSave={room:0|1|2|3|4,clues:number,secret:boolean,shortcut:boolean,depths?:WakeDepths};
 export type WakeInput={
   x:number,z:number,attack:boolean,dodge:boolean,skill:boolean,use:boolean,
+  field?:boolean,
   yaw?:number,pitch?:number,reload?:boolean,ads?:boolean,melee?:boolean,sprint?:boolean,jump?:boolean,crouch?:boolean,
   origin?:{x:number,y:number,z:number}
 };
@@ -29,9 +32,10 @@ export type WakeZone=FloorPoint&{
   age:number,delay:number,ttl:number,damage:number,source?:WakeActor
 };
 export type WakeFx=FloorPoint&{
-  kind:'slash'|'hit'|'roll'|'aid'|'bolt'|'break',toX:number,toZ:number,age:number,ttl:number,y?:number,toY?:number
+  kind:'slash'|'hit'|'roll'|'aid'|'bolt'|'support'|'break',toX:number,toZ:number,age:number,ttl:number,y?:number,toY?:number
 };
 type WakeBoss={name:string,hp:number,max:number,phase:number,armor:number};
+export type WakeAnchor=FloorPoint&{kind:'chime'|'chain',label:string,r:number,progress:number};
 type Path={next:FloorPoint,target:FloorPoint,until:number};
 const bossNames=['','The Ferryman','The Choir','The Undertow'];
 const fresh=():WakeSave=>({room:0,clues:0,secret:false,shortcut:false});
@@ -92,8 +96,26 @@ export class BlackwakeRun{
   private beat=0;
   private clock=0;
   private phase=1;
-  private aid=0;
+  private mate!:BlackwakeCompanion;
+  allyShotId=0;
+  get allyStats(){return this.mate.stats}
+  get allyStatus(){return this.captive?'Captive':!this.ally.hp?'Down':this.mate.status}
+  get allyOrder(){return this.mate.order}
+  get allyAim(){return !!this.ally.hp&&!this.captive&&this.mate.aiming}
+  get allyPitch(){return this.mate.pitch}
+  get allyReload(){return this.mate.reload}
+  get allyClass(){return this.options.medic?'engineer' as const:'medic' as const}
   private alerted=false;
+  private shoreWatch:WakeActor[]=[];
+  private relief=false;
+  get signalTime(){
+    if(this.story||this.zone!=='coast'||this.relief||this.save.clues||!this.shoreWatch.some(f=>f.hp&&this.foes.includes(f)))return;
+    return Math.max(0,Math.ceil((this.veteran?8:11)-this.time));
+  }
+  private watch?:BlackwakePatrol;
+  obscured?:(a:WakeActor,b:WakeActor)=>boolean;
+  private gateGuard:WakeActor[]=[];
+  anchor?:WakeAnchor;
   private counter=0;
   private jumpHeld=false;
   private vertical=0;
@@ -201,9 +223,11 @@ export class BlackwakeRun{
     this.zones=[];this.effects=[];this.foes=[];this.routes.clear();
     const tide=returnTide(this.options.cycle,this.options.difficulty);
     this.tide=tide?new HazardClock(tide,this.veteran):undefined;
-    this.phase=1;this.alerted=this.useHeld=false;this.counter=0;
+    this.phase=1;this.alerted=this.useHeld=this.relief=false;
+    this.shoreWatch=[];this.counter=0;
+    this.anchor=undefined;
     this.time=this.roll=this.dodgeCd=this.skillCd=this.beat=this.clock=0;
-    this.aid=6;this.say('');
+    this.mate=new BlackwakeCompanion();this.mate.aid=6;this.say('');
     this.reloadCd=this.hitMarker=this.recoil=this.spread=this.aimYaw=this.aimPitch=0;
     this.lift=this.crouch=this.vertical=0;
     this.jumpHeld=this.sprint=this.critical=false;this.ammo=this.capacity;
@@ -228,6 +252,7 @@ export class BlackwakeRun{
         this.prop('gate').active=false;
         this.foes=[actor('watch',-14,6,85,.62),actor('watch',15,6,85,.62),actor('hound',0,8,58,.54),
           actor('hound',12,-6,58,.54),actor('hound',-14,-6,58,.54),actor('watch',0,-15,90,.62)];
+        this.shoreWatch=this.foes.slice(0,2);
         if(this.veteran)this.foes.push(actor('watch',3,-8,90,.62));
         this.say(this.options.route==='alongside'?'Smugglers’ Landing. Your launch slipped below the patrol.':
           this.options.route==='beacon'?'Signal Steps. The keepers have opened the eastern stair.':
@@ -271,6 +296,8 @@ export class BlackwakeRun{
         break;
     }
     for(const f of this.foes)if(f.kind==='warden')f.armor=1;
+    this.gateGuard=this.zone==='coast'?this.foes.filter(f=>f.kind==='watch'&&f.z<0):[];
+    this.watch=this.story?undefined:new BlackwakePatrol(this.floor,this.hero,this.ally);
     this.syncElevation();
   }
   private syncElevation(){
@@ -278,6 +305,7 @@ export class BlackwakeRun{
   }
 
   get objective(){
+    if(this.anchor)return this.anchor.label;
     switch(this.zone){
       case 'canal':return !this.progress.key?'Find the key in the Sluice Works':this.room?'Unlock the Flooded Chapel':'Return to the coast';
       case 'works':return !this.progress.key?'Recover the chapel key':this.progress.drain?'The Brass Vault is open':'Optional · Drain the vault';
@@ -288,8 +316,13 @@ export class BlackwakeRun{
     if(this.room===0)return !this.save.clues?'Find out who was shipped here':this.guards.length?'Clear the gate patrol':'Enter Blackwake';
     return ['','Break the Ferryman’s watch',this.captive?'Release '+this.companion:'Silence the Choir','Survive the Undertow','The well is silent'][this.room];
   }
-  private get guards(){return this.foes.filter(f=>f.hp>0&&f.kind==='watch'&&f.z<0)}
+  get guards(){return this.gateGuard.filter(f=>f.hp>0)}
   get detail(){
+    if(this.anchor){
+      const a=this.anchor;
+      return a.kind==='chime'?'Cross the gold ring to break the Choir’s shield.':
+        'Stand in the blue ring to raise the chain · '+Math.floor(100*a.progress)+'%';
+    }
     switch(this.zone){
       case 'canal':return this.aboard?'Steer along the channel. Use to disembark.':'Both banks lead to the pumps. The central skiff can outrun the current.';
       case 'works':return this.progress.drain?'The vault stair is in the northwest.':'Read the lower plaque. Valves open · '+this.pattern+' / 3';
@@ -306,17 +339,19 @@ export class BlackwakeRun{
     return '';
   }
   get hint(){
-    if(!this.ally.hp)return 'Use beside '+this.companion+' to revive.';
+    if(this.anchor)return this.anchor.kind==='chime'?'The singers are shielded. Run through the ringing note.':'The chain holds the beast. Stand inside the ring until it locks.';
+    if(!this.ally.hp)return 'Get close to '+this.companion+' and hold '+(this.assisted?'Use':'Revive')+'.';
     if(this.assisted)return 'Hold Fire to follow the route. Use to interact.';
     if(this.zone==='coast'){
       if(!this.save.shortcut&&this.hero.z>0)return 'A lever lowers the central bridge. Both outer paths are open.';
-      return 'Aim at the crest for critical damage. Tide Pulse restores health.';
+      return 'Sidestep amber shots. Jump violet waves. Aim at crests for critical damage.';
     }
     if(this.room===1&&this.foes[0].armor)return 'Wait for the charge line, then Dodge sideways.';
     if(!this.reserve&&this.ammo<4)return 'Low reserve. Recover field stores or use melee and Tide Pulse.';
     return this.hero.hp<50?'Tide Pulse heals you and nearby allies.':'Dodge at impact to empower your next shot.';
   }
   get target():FloorPoint|undefined{
+    if(this.anchor)return this.anchor;
     if(this.finished)return;
     switch(this.zone){
       case 'canal':return this.portal(this.progress.key?(this.room?'chapel':'coast'):'works');
@@ -422,7 +457,7 @@ export class BlackwakeRun{
     this.syncElevation();
     this.say(this.aboard?'Move to steer the skiff. Use again to step out.':'Back on foot.',2);
   }
-  private get canRevive(){return !this.ally.hp&&range(this.hero,this.ally)<2.65}
+  get canRevive(){return !this.ally.hp&&range(this.hero,this.ally)<2.65}
   get prompt(){
     if(this.canRevive)return 'Revive '+this.companion;
     const f=this.interactive;
@@ -509,6 +544,28 @@ export class BlackwakeRun{
       this.fx('aid',a);
     }
   }
+  /** The battle controller owns the Captain. The encounter owns the room,
+   * monster armour, scripted movement and objectives. */
+  incoming?:(amount:number)=>number;
+  fieldNotice(line:string){this.say(line,2.1)}
+  fieldShot(melee:boolean,start:{x:number,y:number,z:number},end:{x:number,y:number,z:number}){
+    this.hero.attack=.18;this.shotId++;
+    if(melee)this.meleeCd=.68;
+    this.fx(melee?'slash':'bolt',start,end,start.y,end.y);
+  }
+  fieldStrike(f:WakeActor,amount:number,head:boolean,melee:boolean,blast:boolean){
+    if(f.kind==='warden'&&f.armor){
+      if(head||melee||blast){f.armor=0;f.stun=1.25;this.fx('break',f)}
+      else if(this.messageTime<=0)this.say('Warden · Break the guard with melee, a blast or a crest hit.',2);
+      return;
+    }
+    if(!f.hp||f.armor||f.invulnerable)return;
+    this.hitMarker=.18;this.critical=head;
+    if(head&&this.build?.echo&&!this.echo){this.echo=.5;this.skillCd=Math.max(0,this.skillCd-.7)}
+    const boost=melee?1+(this.build?.melee??0):head?1+(this.build?.crit??0):1;
+    this.damage(f,amount*this.strength*boost*(this.counter>0?2:1));
+    if(this.counter>0){this.counter=0;this.fx('break',f)}
+  }
   private damage(a:WakeActor,amount:number){
     if(a===this.hero&&this.roll>0&&a.invulnerable>0&&!this.counter){
       this.counter=2.5;this.skillCd=Math.max(0,this.skillCd-1.5);
@@ -522,9 +579,15 @@ export class BlackwakeRun{
       if(a===this.hero){
         this.wardDelay=this.veteran?7:5;
         const absorbed=Math.min(this.shield,amount);this.shield-=absorbed;amount-=absorbed;
+        if(amount>0&&this.incoming)amount=this.incoming(amount);
       }
     }else{
-      if(a.kind==='undertow')amount*=a.stun>0?1.75:.72;
+      if(a.kind==='undertow'){
+        amount*=a.stun>0?1.75:.72;
+        // A single strong cast cannot erase the next flood before the
+        // floor cracks and the player has a chance to read its warning.
+        if(!this.story&&this.phase<3)amount=Math.min(amount,Math.max(0,a.hp-a.max*(1-this.phase/3)+.01));
+      }
       if(a.kind==='ferryman'&&a.stun>0)amount*=1.5;
     }
     a.hp=Math.max(0,a.hp-amount);
@@ -534,6 +597,18 @@ export class BlackwakeRun{
     if(!a.hp){
       this.routes.delete(a);
       if(!squad)this.reserve=Math.min(this.reserveMax,this.reserve+Math.ceil(this.capacity*.27));
+      // Close the chord here so that the rest of a single blast can't
+      // finish two voices before the next simulation step.
+      if(a.kind==='choir'&&!this.story){
+        const singers=this.foes.filter(f=>f.kind==='choir'&&f.hp>0);
+        if(singers.length){
+          for(const singer of singers)singer.invulnerable=Infinity;
+          const west=this.hero.x>=0;
+          this.anchor={kind:'chime',label:west?'Catch the west note':'Catch the east note',
+            x:west?-10:10,z:singers.length>1?6:-7,r:2.45,progress:0};
+          this.say('A voice fell. Cross the gold ring to silence its echo.',2.6);
+        }
+      }
     }
   }
   private fire(input:WakeInput){
@@ -642,6 +717,28 @@ export class BlackwakeRun{
     }
     return yaw;
   }
+  /** Movement, loadout, stamina, aim, evasion and damage already advanced
+   * through PlayerController. Only process local interactions and the boat. */
+  private fieldPlayer(dt:number,input:WakeInput){
+    const p=this.hero;
+    this.hitMarker=Math.max(0,this.hitMarker-dt);
+    this.recoil=Math.max(0,this.recoil-1.8*dt);
+    p.moving=Math.hypot(input.x,input.z)>.1;
+    if(input.use&&!this.useHeld&&!this.canRevive)this.interact();
+    this.useHeld=input.use;
+    if(this.hero!==p)return;
+    if(this.aboard&&this.skiff&&p.moving){
+      const s=this.skiff;
+      s.yaw=Math.atan2(input.x,input.z);
+      p.x=s.x=clamp(s.x+11*dt*Math.sin(s.yaw),-3,3);
+      p.z=s.z=clamp(s.z+11*dt*Math.cos(s.yaw),-26,27);
+    }
+    if(input.dodge){
+      if(this.roll<=0)this.fx('roll',p,offset(p,p.yaw,3));
+      this.roll=.05;p.invulnerable=Math.max(p.invulnerable,.045);
+    }else this.roll=0;
+    if(input.skill&&this.skillCd<=0)this.pulse();
+  }
   private player(dt:number,input:WakeInput){
     const p=this.hero;
     const following=this.assisted&&input.attack;
@@ -699,26 +796,60 @@ export class BlackwakeRun{
     if(input.melee&&!this.meleeCd)this.melee();
     else if(this.meleeCd<.4)this.fire(input);
   }
+  /** Use the match spot lifetime, including the class and optics bonus. */
+  markEnemy(f:WakeActor,seconds:number){
+    if(!f.hp||!this.foes.includes(f))return;
+    this.mate.mark(f,this.time+seconds);
+    this.say(f.armor||f.invulnerable?'Marked · Protected':this.captive||!this.ally.hp?'Enemy marked.':'Marked · Focus fire.',1.6);
+  }
+  giveOrder(type:WakeOrder){
+    const m=this.mate,who=this.companion+' · ';
+    if(this.captive||!this.ally.hp){this.say(who+this.allyStatus,2);return false}
+    if(type==='ammo'&&(m.supplied||this.reserve>=this.reserveMax)){
+      this.say(who+(m.supplied?'No spare magazine left.':'Reserve full.'),2);return false;
+    }
+    if(type==='medic'&&(m.aid>0||this.hero.hp===this.hero.max)){
+      this.say(who+(this.hero.hp===this.hero.max?'Health full.':'Medic ready in '+Math.ceil(m.aid)+'s.'),2);return false;
+    }
+    m.command(type,this);
+    this.routes.delete(this.ally);
+    const responses={follow:'On your wing.',attack:'Moving up.',defend:'Covering this position.',
+      hold:'Holding here.',regroup:'Closing up.',medic:'On my way.',ammo:'Bringing a spare.'};
+    this.say(who+responses[type],2);
+    return true;
+  }
   private support(dt:number){
-    const a=this.ally,p=this.hero;
+    const a=this.ally,p=this.hero,m=this.mate;
     if(!a.hp||this.captive)return;
-    this.aid-=dt;
+    const yaw=a.yaw,destination=m.plan(this,this.floor,dt,this.time);
     const turn=this.steer(a);
     if(turn!==undefined){
       a.moving=true;a.yaw=turn;this.floor.slide(a,turn,dt*7.8);this.routes.delete(a);
-    }else if(range(a,p)>2.8||!this.floor.clear(a,p))this.go(a,p,6.9,dt);
-    else if(range(a,p)<1.5)this.floor.slide(a,bearing(p,a),dt*3);
-    if(this.aid<=0&&range(a,p)<6&&p.hp<p.max-21){
-      this.aid=12;this.heal(p,(this.options.medic?10:18)*(1+(this.build?.aid??0)));this.fx('aid',a,p);
-    }
-    if(a.cooldown<=0){
-      const f=this.nearest(a,8);
-      // Allies engage with the Captain but can't end an encounter off-screen.
-      if(f&&f.hp>10&&range(p,f)<11){
-        a.attack=.24;a.yaw=bearing(a,f);a.cooldown=.92;
-        this.fx('bolt',a,f,a.y+1.33,focusHeight(f));
-        this.damage(f,this.options.medic?9:6);
+    }else if(destination)this.go(a,destination,range(a,p)>8?8.8:5.9,dt);
+    else if(range(a,p)<1.3)this.floor.slide(a,bearing(p,a),dt*3);
+    if(range(a,p)<5.8&&this.floor.clear(a,p)){
+      if(m.request==='ammo'){
+        this.reserve=Math.min(this.reserveMax,this.reserve+this.capacity);
+        m.supplied=true;m.delivered('Supplied');this.fx('aid',a,p);
+        this.say(this.companion+' · Spare magazine delivered.',2);
+      }else if(!m.aid&&(p.hp<p.max-21||m.request==='medic')){
+        const before=p.hp;
+        m.aid=12;this.heal(p,(this.options.medic?10:18)*(1+(this.build?.aid??0)));this.fx('aid',a,p);
+        m.stats.healing+=p.hp-before;
+        m.delivered('Healing');
       }
+    }
+    const shot=m.shoot(this,yaw,dt);
+    if(!shot)return;
+    this.allyShotId++;
+    this.fx('support',shot.origin,shot.end,shot.origin.y,shot.end.y);
+    const f=shot.target;
+    if(!f)return;
+    const hp=f.hp;
+    this.damage(f,this.options.medic?8:6.5);
+    if(hp>f.hp){
+      m.stats.hits++;m.stats.damage+=hp-f.hp;
+      if(!f.hp)m.stats.kills++;
     }
   }
   private telegraph(kind:WakeZone['kind'],p:FloorPoint,r:number,time:number,damage:number,
@@ -764,6 +895,13 @@ export class BlackwakeRun{
                 this.say('The wall held. Only the columns will break his plates.',2.5);
               }else{
                 f.armor--;this.fx('break',f);
+                if(!this.story&&(f.armor===1||this.veteran&&f.armor===2)){
+                  const side=this.hero.x>0?-1:1;
+                  const next=actor('watch',side*11,this.hero.z>0?-11:11,76,.62);
+                  next.cooldown=1.3;
+                  this.foes.push(next);
+                  this.fx('break',next);
+                }
                 this.say(f.armor?'A plate broke free. Draw him into another column.':'His guard is broken. Open fire!',2.5);
               }
             }
@@ -781,6 +919,7 @@ export class BlackwakeRun{
         }
         for(const a of [this.hero,this.ally]){
           if(a===this.ally&&this.captive)continue;
+          if(z.source?.kind==='watch'&&(this.obscured?.(z.source,a)||!this.floor.clear(z.source,a)))continue;
           if(a===this.hero&&z.kind==='wave'&&z.source?.kind!=='watch'&&this.lift>.73)continue;
           if(this.within(z,a))this.damage(a,z.damage);
         }
@@ -817,7 +956,25 @@ export class BlackwakeRun{
     if(this.phase>1)this.telegraph('blast',this.hero,3.4,1.92,23,f,yaw);
     if(this.phase>2)this.telegraph('wave',f,1.3,1.12,18,f,yaw+(this.beat%2?-.54:.54),23);
   }
+  private crossAnchor(dt:number){
+    const a=this.anchor!;
+    // Run through the escaped note, or hold against the well's pull until
+    // the winch locks. A roll through the chain alone won't raise it.
+    if(range(a,this.hero)>a.r){
+      a.progress=Math.max(0,a.progress-dt*.85);return;
+    }
+    a.progress=a.kind==='chime'?1:Math.min(1,a.progress+dt/(this.veteran?1.25:.85));
+    if(a.progress<1)return;
+    this.anchor=undefined;
+    this.fx('break',a);
+    for(const f of this.foes)if(f.hp>0&&(f.kind==='choir'||f.kind==='undertow')){
+      f.invulnerable=0;
+      if(a.kind==='chain')f.stun=1.4;
+    }
+    this.say(a.kind==='chime'?'The shield falls. Silence the next voice!':'The chain caught. The Undertow is exposed!',2.5);
+  }
   private events(dt:number){
+    if(this.anchor)this.crossAnchor(dt);
     if(this.zone==='vault'&&!this.progress.boss)this.diver();
     if(this.zone==='sanctum'&&this.chosen&&!this.portal('well')!.active&&!this.party.some(f=>f.hp>0)){
       this.portal('well')!.active=true;this.say('The way to the well is open.');
@@ -854,6 +1011,21 @@ export class BlackwakeRun{
   private patrol(dt:number){
     if(this.zone==='coast'){
       this.prop('gate').active=!!this.save.clues&&!this.guards.length;
+      // The watch has one signal. Both sentries must fall, or a shore
+      // record must be seized before the response crosses the sea wall.
+      if(this.signalTime===0){
+        this.relief=true;
+        const flank=this.shoreWatch.find(f=>f.hp>0&&this.foes.includes(f))!;
+        const side=Math.sign(flank.x)||1;
+        const heavy=actor('warden',side*15,3,115,.75);
+        heavy.armor=1;
+        // Responders know the alarm came from the landing, even if the
+        // opposite stair is outside the ordinary sentries' sight range.
+        this.party=[heavy,actor('caller',side*17,1,86,.62)];
+        this.foes.push(...this.party);
+        this.callDelay=3.8;
+        this.say('Signal sent · Stop the caller. Break the Warden’s guard with a crest hit, melee or a blast.',4);
+      }
       if(!this.alerted&&this.hero.z<-2){
         this.alerted=true;
         const {route,first}=this.options;
@@ -866,47 +1038,81 @@ export class BlackwakeRun{
         }else if(this.messageTime<=0)this.say('The relief patrol passed you by.',2);
       }
     }
+    const watch=this.watch;
+    watch?.update(this.time,dt,this.foes,this.party,this.zone==='coast',this.obscured);
     for(const f of this.foes){
       if(!f.hp||f.stun>0)continue;
-      const p=this.hero,d=range(f,p);
-      const pursuing=this.party.includes(f);
+      const order=watch?.get(f);
+      if(watch&&(!order||this.time<order.planted))continue;
+      const p=order?.target.hp?order.target:this.hero,d=range(f,p);
+      const pursuing=!!order||this.party.includes(f);
       if(f.kind==='caller'&&(d<24||pursuing)){
         if(this.callDelay<=0){
-          // A caller rallies a wounded escort. Veterans also divert the
-          // first patrol to pin the party away from the bell.
-          const ward=this.foes.find(a=>a!==f&&a.hp>0&&a.hp<a.max&&range(f,a)<16);
+          // Drop the caller to cut off field healing and relief patrols.
+          const ward=this.foes.find(a=>a!==f&&a.hp>0&&a.hp<a.max&&range(f,a)<16&&this.floor.clear(f,a));
           if(ward){
             this.heal(ward,this.veteran?26:14);this.fx('aid',f,ward);
-          }else if(this.veteran&&this.reinforcements<2){
-            this.foes.push(actor('hound',f.x,f.z,46,.54));this.reinforcements++;
+          }else if(watch&&this.reinforcements<(this.veteran?2:1)){
+            const hound=actor('hound',f.x,f.z,52,.54);
+            this.foes.push(hound);this.reinforcements++;
+            this.fx('aid',f,hound);
+            this.say('The caller is bringing in hounds.',2.2);
           }
-          this.callDelay=6;
+          this.callDelay=this.veteran?4.5:6;
         }
+        if(watch&&(!this.floor.clear(f,p)||d>17||this.obscured?.(f,p))){this.go(f,p,3.3,dt);continue}
         if(!f.cooldown){
-          this.telegraph('blast',p,3,1.12,17,f,bearing(f,p));f.cooldown=3.6*this.pace;
+          const at=watch?.lead(p,.68*this.pace)??p;
+          this.telegraph('blast',at,3,1.12,17,f,bearing(f,at));f.cooldown=(watch?2.75:3.6)*this.pace;
         }
         if(d<6)this.floor.slide(f,bearing(p,f),dt*1.8);
         continue;
       }
       if(f.kind==='warden'&&(d<20||pursuing)){
-        if(d>2.8)this.go(f,p,f.armor?2.7:4,dt);
-        else if(!f.cooldown){
-          this.telegraph('blast',f,3.6,1,24,f,bearing(f,p));f.cooldown=2.8*this.pace;
+        const speed=watch?(f.armor?4.5:5.5):(f.armor?2.7:4);
+        if(d>2.8||watch&&!this.floor.clear(f,p))this.go(f,p,speed,dt);
+        else if(!f.cooldown&&(!order||watch?.commit(this.time,order,.77*this.pace,true))){
+          this.telegraph('blast',f,3.6,watch ? .78 : 1,24,f,bearing(f,p));
+          f.cooldown=(watch?2.1:2.8)*this.pace;
+          if(watch&&f.armor){
+            const at=watch.lead(p,1.12*this.pace);
+            this.telegraph('wave',f,1.3,1.35,18,f,bearing(f,at),8);
+          }
         }
         continue;
       }
       if(f.kind!=='watch'&&f.kind!=='hound'||!pursuing&&d>(f.kind==='watch'?22:12))continue;
       if(f.kind==='hound'){
-        if(d>1.8)this.go(f,p,4.4,dt);
-        else if(f.cooldown<=0){
-          f.cooldown=2.2*this.pace;
-          this.telegraph('blast',p,2,.72,15,f,bearing(f,p));
+        const speed=watch?(this.veteran?7.3:6.35):4.4;
+        if(d>1.8||watch&&!this.floor.clear(f,p))this.go(f,p,speed,dt);
+        else if(f.cooldown<=0&&(!order||watch?.commit(this.time,order,.61*this.pace,true))){
+          const at=watch?.lead(p,.42*this.pace)??p;
+          f.cooldown=(watch?1.68:2.2)*this.pace;
+          this.telegraph('blast',at,2,watch ? .6 : .72,15,f,bearing(f,at));
         }
-      }else if(f.cooldown<=0&&this.floor.clear(f,p)){
+      }else if(watch&&order){
+        const open=d<24&&this.floor.clear(f,p)&&!this.obscured?.(f,p);
+        if(!open){
+          this.go(f,p,this.veteran?4.65:3.9,dt);
+          continue;
+        }
+        const second=this.veteran||order.rounds%3===2;
+        if(!f.cooldown&&watch.commit(this.time,order,(second?1.32:.75)*this.pace)){
+          const shot=(delay:number,r:number,damage:number,predict:boolean)=>{
+            const at=predict?watch.lead(p,delay*this.pace):p;
+            const yaw=bearing(f,at),lane=this.floor.cast(f,yaw,range(f,at)+4,0);
+            this.telegraph('wave',f,r,delay,damage,f,yaw,lane.distance);
+          };
+          shot(.74,.65,16,order.rounds%3!==0);
+          if(second)shot(1.31,.59,13,order.rounds%3===0);
+          f.cooldown=(second?2.33:1.87)*this.pace;
+        }else if(f.cooldown>0&&order.flank&&range(f,order.flank)>.2){
+          this.floor.slide(f,bearing(f,order.flank),dt*3.35);f.yaw=bearing(f,p);f.moving=true;
+        }
+      }else if(f.cooldown<=0&&this.floor.clear(f,p)&&!this.obscured?.(f,p)){
         f.cooldown=2.2*this.pace;
         const yaw=bearing(f,p),lane=this.floor.cast(f,yaw,d+4,0);
         this.telegraph('wave',f,.62,.86,16,f,yaw,lane.distance);
-        if(this.veteran)this.telegraph('wave',f,.48,1.5,13,f,yaw,lane.distance);
       }
     }
     // A moving squall sweeps either open channel. The bridge is sheltered.
@@ -935,7 +1141,7 @@ export class BlackwakeRun{
   private choir(){
     const live=this.foes.filter(f=>f.hp>0);
     this.phase=4-live.length;
-    if(this.veteran&&!this.captive){
+    if(this.veteran&&!this.captive&&!this.anchor){
       for(let i=0;i<live.length;i++)live[i].invulnerable=i===this.beat%live.length?0:Infinity;
     }
     if(this.clock<(2.9-this.phase*.28)*this.pace)return;
@@ -958,6 +1164,12 @@ export class BlackwakeRun{
       const side=this.fixtures[this.phase-1];
       this.phase++;this.clock=0;
       this.telegraph('crack',{x:side.x,z:-15},2.5,2.15,32,undefined,0,30);
+      if(!this.story){
+        const north=this.hero.z>=0;
+        f.invulnerable=Infinity;f.stun=0;
+        this.anchor={kind:'chain',label:north?'Raise the north chain':'Raise the south chain',
+          x:this.phase===2?5:-5,z:north?-10:10,r:2.6,progress:0};
+      }
       this.say(this.phase===2?'The western floor is giving way. Move east!':'The east side is flooding. Hold the centre!',3);
       if(this.veteran)this.foes.push(actor('hound',0,12,54,.54));
       return;
@@ -1011,7 +1223,7 @@ export class BlackwakeRun{
     }
     this.effects=this.effects.filter(e=>(e.age+=dt)<e.ttl);
     const revision=this.revision;
-    this.player(dt,input);
+    if(input.field)this.fieldPlayer(dt,input);else this.player(dt,input);
     if(this.revision!==revision)return;
     this.support(dt);
     if(this.zone!=='vault'&&this.boss?.hp===0){

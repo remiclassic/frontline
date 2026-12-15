@@ -59,6 +59,64 @@ try{
       },mobile);
       await p.reload();await show('book');
     }
+    if(process.env.WAKE_COMBAT){
+      // Fresh saves and the real controller. No actor edits, no guided movement,
+      // no touch autocasts. Allow the patrol to overrun the idle player.
+      await p.evaluate(()=>window.__game.settings.set('touchAutoAbilities',false));
+      if(mobile)await act('level');
+      await act('start');await show('film');await skip();await act('go');await show('play');
+      await p.waitForFunction(()=>window.__game.input.active&&window.__game.camp.quay.field);
+      const landing=await p.evaluate(()=>{
+        const {input,camp:{quay:q}}=window.__game,r=q.run;
+        let ticks=0;
+        while(ticks<1200&&q.mode==='play'){q.advance(1/30);input.endFrame();ticks++}
+        return {difficulty:r.options.difficulty,assist:r.options.assist,mode:q.mode,seconds:ticks/30,
+          hp:r.hero.hp,ally:r.allyStats,playerShots:r.shotId};
+      });
+      console.log('Idle landing',landing);
+      assert.equal(landing.difficulty,mobile?'veteran':'normal');
+      assert.equal(landing.assist,false);assert.equal(landing.playerShots,0);
+      assert.ok(landing.ally.shots>0&&landing.ally.damage>0);
+      assert.equal(landing.mode,'dead');
+      await show('dead');await act('restart');await show('play');
+      await p.waitForFunction(()=>window.__game.input.active);
+      const controls=await p.evaluate(()=>{
+        const {input,camp:{quay:q}}=window.__game,{pc,match:m}=q.field,p=m.player;
+        const run=n=>{for(let i=0;i<n&&q.mode==='play';i++){q.advance(1/30);input.endFrame()}};
+        const tap=k=>{input.press(k);run(1);input.release(k)};
+        const start=p.pos.clone();
+        input.press('KeyW');input.press('ShiftLeft');run(18);input.release('ShiftLeft');input.release('KeyW');
+        const sprint=p.sprinting,travel=start.distanceTo(p.pos);
+        input.press('KeyQ');input.mouseDX=140;input.mouseDY=-100;run(1);input.release('KeyQ');run(1);
+        const order=q.run.allyOrder;
+        tap('Digit2');run(19);
+        const slot=p.cur,ammo=p.slot.ammo;
+        input.setButton(0,true);run(3);input.setButton(0,false);
+        const fired=p.slot.ammo<ammo;
+        tap('KeyR');run(2);
+        const reload=p.reloadT;
+        tap('KeyV');run(45);
+        return {sprint,travel,order,slot,fired,reload,perspective:pc.thirdPerson,mode:q.mode};
+      });
+      console.log('Match controls',controls);
+      assert.ok(controls.travel>1&&controls.sprint);
+      assert.equal(controls.order,'attack');assert.equal(controls.slot,1);
+      assert.ok(controls.fired&&controls.reload>0);assert.equal(controls.mode,'play');
+      assert.ok(await p.evaluate(()=>window.__game.camp.quay.field.match.player.reloadT<=0));
+      await snap('fight');
+      await p.keyboard.press('Backspace');await show('pack');await snap('pack');
+      const stored={ammo:Number((await p.locator('[data-wake=pack-ammo]').textContent()).split('×').pop())};
+      assert.equal(stored.ammo,1);
+      await act('pack-ammo');
+      await p.waitForFunction(n=>JSON.parse(localStorage.getItem('frontline.locker.v1'))?.supplies.ammo===n-1,stored.ammo,{timeout:8000});
+      assert.equal(await p.evaluate(()=>window.__game.camp.quay.field.match.player.slot.reserve),
+        await p.evaluate(()=>window.__game.camp.quay.field.match.player.slot.def.reserve));
+      await act('pack-slot-0');await show('play');
+      assert.equal(await p.evaluate(()=>window.__game.camp.quay.field.match.player.cur),0);
+      await p.reload();await show('book');
+      assert.equal((await locker()).supplies.ammo,stored.ammo-1);
+      await p.close();continue;
+    }
     await snap('book');
     await act('kit');await show('kit');await snap('training');
     await p.locator('[data-wake$=":warden"]').click();
@@ -70,8 +128,9 @@ try{
     await act('level');await act('level');await act('start');await show('film');
     await snap('wake');await skip();await show('brief');await snap('brief');
     await act('go');await show('play');await snap('coast');
+    await p.waitForFunction(()=>window.__game.camp.quay.field?.pc&&window.__game.input.active);
     if(mobile)assert.equal(await p.evaluate(()=>{
-      const buttons=Array.from(document.querySelectorAll('.bw-field button,.bw-mag,[data-pad=stick]'))
+      const buttons=Array.from(document.querySelectorAll('#touch[data-expedition] :is(.t-map,.t-view,.t-fire,.t-pause),.bw-mag'))
         .map(e=>e.getBoundingClientRect()).filter(r=>r.width>1);
       return buttons.some((a,i)=>buttons.slice(i+1).some(b=>
         Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2));
@@ -83,23 +142,32 @@ try{
       assert.equal(await p.evaluate(()=>window.__game.camp.quay.run.hero.x),mobile?14:-14);
     }
     if(!mobile){
-      await p.keyboard.press('v');await snap('first');
+      const perspective=await p.evaluate(()=>window.__game.camp.quay.field.pc.thirdPerson);
+      await p.keyboard.press('v');
+      await p.waitForFunction(old=>window.__game.camp.quay.field.pc.thirdPerson!==old,perspective);
+      await snap('first');
       await p.mouse.down({button:'right'});await snap('aim');await p.mouse.up({button:'right'});
       await p.keyboard.press('v');
       const trace=await p.evaluate(()=>{
         const {input,camp:{quay:q}}=window.__game;
-        const start=q.yaw;
-        input.mouseDX=40;input.mouseDY=-5;input.buttons[0]=true;q.advance(.05);
+        for(let i=0;i<16;i++){q.advance(.05);input.endFrame()}
+        const start=q.yaw,ammo=q.run.ammo;
+        input.mouseDX=40;input.mouseDY=-5;input.setButton(0,true);q.advance(.05);
         input.buttons[0]=false;input.endFrame();
-        return [q.yaw!==start,q.run.ammo<q.run.capacity];
+        return [q.yaw!==start,q.run.ammo<ammo];
       });
       assert.deepEqual(trace,[true,true]);
     }else{
-      await p.locator('[data-pad=fire]').tap();
-      await p.waitForFunction(()=>{const r=window.__game.camp.quay.run;return r.ammo<r.capacity});
-      await act('view');await snap('first');await act('view');
+      const tap=id=>p.locator('#touch [data-tb="'+id+'"]').tap();
+      await p.waitForFunction(()=>window.__game.camp.quay.field.pc.switchT<=0);
+      const [ammo,third]=await p.evaluate(()=>{const q=window.__game.camp.quay;return [q.run.ammo,q.field.pc.thirdPerson]});
+      await tap('fire');
+      await p.waitForFunction(old=>window.__game.camp.quay.run.ammo<old,ammo);
+      await tap('view');
+      await p.waitForFunction(old=>window.__game.camp.quay.field.pc.thirdPerson!==old,third);
+      await snap('first');await tap('view');
     }
-    if(mobile)await act('map');else await p.keyboard.press('m');
+    if(mobile)await p.locator('#touch [data-tb=map]').tap();else await p.keyboard.press('m');
     await show('map');await snap('map');await act('resume');
     await p.evaluate(()=>window.__game.camp.quay.pause());
     await show('pause');await act('help');await show('play');

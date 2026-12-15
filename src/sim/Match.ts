@@ -54,7 +54,7 @@ import { DynamicWorld, type Breakable, type Door, type Impact, type Pane, type S
 import { BattleEvents } from './Events';
 import { scaleFor, scaleVehicles, type ScalePlan } from './Scale';
 
-export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; mech?: MechLoadout; hunt?: BeastId; frontier?:FrontierOrder; frostfall?:FrostOrder; zombies?:NightDifficulty; bonus?:Upgrades; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
+export interface MatchOpts { playerTeam: number; playerClass: ClassId; training: boolean; battle: BattleConfig; dungeon?: boolean; mech?: MechLoadout; hunt?: BeastId; frontier?:FrontierOrder; frostfall?:FrostOrder; zombies?:NightDifficulty; bonus?:Upgrades; /** a scenario sets the forces, goals, events and victory */ scenario?: Scenario | null; }
 export interface Objective {
   search?:[number,number];
   crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
@@ -98,6 +98,10 @@ const _p = { x: 0, z: 0 };
 /** Authoritative match simulation: rules, combat resolution, entities. Emits events; never touches the scene. */
 export class Match {
   loot?:LootEffects;
+  // A dungeon owns its creatures' shapes, armor, phases and death rewards.
+  // The player still uses normal match weapons, powers and damage handling.
+  expeditionTrace?: (r: TraceResult, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number) => void;
+  expeditionHit?: (target: Soldier, amount: number, attacker: Soldier | null, head: boolean, explosive: boolean, weapon: string) => boolean;
   fleet?:Fleet;
   readonly shop: FieldShop;
   readonly caches: FieldCache[];
@@ -183,7 +187,7 @@ export class Match {
   readonly celebrations: AiCelebrations;
   trace_ = {} as TraceResult;
   private nextId = 1;
-  private stations=MAP.props.filter(p=>p.k==='aidpost' || p.k==='depotcrate').slice(0,32);
+  private stations: typeof MAP.props;
   private auraT = 0;
   readonly pace:ReturnType<typeof infantryPace>;
   private radioT = [0, 0];
@@ -230,16 +234,17 @@ export class Match {
     const names = [...SOLDIER_NAMES].sort(() => Math.random() - 0.5);
     let ni = 0;
     const bgs = this.bgs = [bgFor(bc.battlegroups?.[0], TEAMS[0].faction), bgFor(bc.battlegroups?.[1], TEAMS[1].faction)];
-    const layer = this.layer = opts.training ? null : pickLayer(MAP, bc.layer, bc.mode);
+    const layer = this.layer = opts.training || opts.dungeon ? null : pickLayer(MAP, bc.layer, bc.mode);
     if (layer?.tickets) { this.ticketsStart = Math.max(10, Math.round(this.ticketsStart * layer.tickets)); }
     this.tickets = opts.training ? [this.ticketsStart, this.ticketsStart] : [Math.round(this.ticketsStart * bgs[0].tickets), Math.round(this.ticketsStart * bgs[1].tickets)];
     const hunt = opts.training || opts.scenario ? undefined : opts.hunt;
     const night = opts.training || opts.scenario || hunt || opts.frontier ? undefined : opts.zombies;
-    const frost = !opts.training && !opts.scenario && !hunt && !night && !opts.frontier && MAP.id==='frostfall' ? opts.frostfall : undefined;
+    const frost = !opts.training && !opts.dungeon && !opts.scenario && !hunt && !night && !opts.frontier && MAP.id==='frostfall' ? opts.frostfall : undefined;
     const per = opts.training || hunt || night ? 4 : bc.squadSize && bc.squadSize >= 2 ? Math.min(MAX_SQUAD_SIZE, bc.squadSize) : plan.squadSize;
     const sc = opts.training ? null : opts.scenario ?? null;
     if (sc) { this.tickets = [...sc.tickets]; this.ticketsStart = Math.max(...sc.tickets); }
     for (let team = 0; team < 2; team++) {
+      if (opts.dungeon && team !== opts.playerTeam) continue;
       // a scenario lists every squad and role; otherwise squads are cut from the battlegroup templates
       const plan2 = frost ? frostRoster(frost,team===opts.playerTeam,opts.playerClass)
         : sc && sc.squads[team].length ? sc.squads[team].flatMap((q, k) => q.roles.map((r) => ({ sq: k, cls: r }))) : null;
@@ -361,7 +366,7 @@ export class Match {
     } else if (hunt) {
       this.hunt = new BeastEncounter(this, hunt);
       this.unlimited[opts.playerTeam] = true;
-    } else if (!opts.training) {
+    } else if (!opts.training && !opts.dungeon) {
       this.commanders = [new Commander(this, 0), new Commander(this, 1)];
       if (frontier) this.frontier = new Frontier(this,frontier,opts.bonus);
       else if (colossusMode(mode)) this.colossus = new Colossus(this,mode==='duel');
@@ -377,7 +382,8 @@ export class Match {
     this.ev.on('weatherChange', () => { this.vis = visibility(this.battle); });
     this.celebrations = new AiCelebrations(this);
     if (mode==='skyfall' && !hunt && !frontier && !sc) this.drop = new Skydrop(this);
-    this.caches=placeFieldCaches(this);
+    this.caches=opts.dungeon ? [] : placeFieldCaches(this);
+    this.stations = opts.dungeon ? [] : MAP.props.filter(p=>p.k==='aidpost' || p.k==='depotcrate').slice(0,32);
     // squad follows the player by default
     for (const s of this.squad) if (s.ai) s.ai.order = 'follow';
     this.order.type = 'follow';
@@ -449,10 +455,12 @@ export class Match {
     for(const c of this.dyn.pedestals)this.col.remove(c);
     this.dyn.pedestals.clear();
     // Remove transient routing masks too. A fresh match will register its gates.
-    if(this.nav.clearDynamic())this.nav.bakeVehicleGrid(this.col.all,(x,z)=>this.terrain.heightAt(x,z));
+    if(this.nav.clearDynamic() && !this.opts.dungeon)this.nav.bakeVehicleGrid(this.col.all,(x,z)=>this.terrain.heightAt(x,z));
   }
 
   spawnPoints(team: number, preview=false): SpawnPoint[] {
+    // The ambient map's HQ is outside the dungeon, including for Hearth recall.
+    if (this.opts.dungeon) return [];
     if (this.frostfall) {
       const {x,z}=this.frostfall.order.entry;
       return [{key:'hq',kind:'hq',x,z,ok:true,obj:-1,name:this.frostfall.entryName,note:'Frostfall'}];
@@ -766,11 +774,12 @@ export class Match {
       const tw = (WATER_Y - oy) / dy;
       if (tw < r.t && this.terrain.heightAt(ox + dx * tw, oz + dz * tw) < WATER_Y) { r.t = tw; r.type = 'water'; r.nx = 0; r.ny = 1; r.nz = 0; }
     }
+    const customTrace = shooter === this.player ? this.expeditionTrace : undefined;
     const enemies = this.frostfall && shooter ? this.frostfall.foes(shooter)
       : this.battle.friendlyFire && shooter ? this.soldiers : this.teams[1 - team];
     for (let i = 0; i < enemies.length; i++) {
       const s = enemies[i];
-      if (s.state !== 'alive' || s.vehicle || s === shooter) continue;
+      if (s.state !== 'alive' || s.vehicle || s === shooter || (customTrace && s.team !== team)) continue;
       const y=s.bodyY;
       // Fit the short and towering silhouettes before the infantry broad
       // phase. The champion's eclipse and the Goliath's stone are scenery.
@@ -840,6 +849,7 @@ export class Match {
       r.nx=(ox+t*dx-x)/radius;r.ny=(oy+t*dy-y)/radius;r.nz=(oz+t*dz-z)/radius;
     }
     if(shooter?.isPlayer)this.zombies?.field.trace(r,ox,oy,oz,dx,dy,dz);
+    customTrace?.(r, ox, oy, oz, dx, dy, dz);
     if(r.type!=='world')r.collider=undefined;
     return r;
   }
@@ -1533,6 +1543,7 @@ export class Match {
   /** Apply damage. Returns true when the target went down or died. */
   damage(t: Soldier, amount: number, attacker: Soldier | null, head = false, explosive = false, weapon = '', source?: Structure): boolean {
     if (t.state !== 'alive') return false;
+    if (this.expeditionHit && t.team !== this.player.team) return this.expeditionHit(t, amount, attacker, head, explosive, weapon);
     if(this.colossus?.assault?.complete)return false;
     if(this.frostfall && (this.frostfall.safe(t.pos) || attacker && this.frostfall.safe(attacker.pos)))return false;
     if (this.zombies) {
@@ -1570,7 +1581,7 @@ export class Match {
     if(origin||explosive)t.impact(this.time,origin?.x??t.pos.x,origin?.z??t.pos.z,amount,explosive);
     this.ev.emit('hurt', { target: t, amount, attacker });
     if (t.hp > 0) {
-      if (amount >= MEDICAL.bleedMin && !this.opts.training && !this.zombies && !t.vehicle && Math.random() < MEDICAL.bleedChance) this.startBleed(t);
+      if (amount >= MEDICAL.bleedMin && !this.opts.training && !this.zombies && !t.zombie && !t.vehicle && Math.random() < MEDICAL.bleedChance) this.startBleed(t);
       return false;
     }
     t.hp = 0;
@@ -3097,9 +3108,7 @@ export class Match {
     }
   }
 
-  update(dt: number) {
-    if (this.over || dt <= 0 || this.shopping) return;
-    if (this.drop?.active) { this.drop.update(dt); return; }
+  private advanceInfantry(dt: number) {
     this.shop.tick(dt);
     this.rewards?.tick(dt);
     updatePowers(this,dt);
@@ -3133,7 +3142,7 @@ export class Match {
           continue;
         }
         this.updateCondition(s, dt);
-        if (s.hp < 100 && t - s.lastHurtT > 7 && !s.bleed) s.hp = Math.min(100, s.hp + 6 * dt);
+        if (s.hp < 100 && t - s.lastHurtT > 7 && !s.bleed && (!this.opts.dungeon || s.isPlayer)) s.hp = Math.min(100, s.hp + 6 * dt);
         if (s.dragging && s.dragging.state !== 'down') this.dropCasualty(s);
       } else if (s.state === 'down') {
         this.updateCasualty(s,dt);
@@ -3143,6 +3152,44 @@ export class Match {
         s.respawnT -= dt;
       }
     }
+  }
+
+  private updateAmmoBoxes(dt: number) {
+    for (let i = this.ammoBoxes.length - 1; i >= 0; i--) {
+      const b = this.ammoBoxes[i];
+      b.life -= dt; b.tick -= dt;
+      if (!b.parcel && b.tick <= 0) {
+        b.tick = 1.6;
+        for (const s of this.teams[b.team]) {
+          if (s.state === 'alive' && !s.vehicle && Math.hypot(s.pos.x - b.x, s.pos.z - b.z) < 4.5) this.resupply(s);
+        }
+      }
+      if (b.life <= 0) { this.ammoBoxes.splice(i, 1); this.ev.emit('ammoRemove', b); }
+    }
+  }
+
+  // Quest scripts advance encounters and decide the outcome. Keep the same
+  // actor, ability, projectile and deployable clocks as the battlefield.
+  updateExpedition(dt: number) {
+    if (this.over || dt <= 0 || this.shopping) return;
+    this.advanceInfantry(dt);
+    this.updateMarks();
+    this.updateField(dt);
+    this.updateGrenades(dt);
+    this.updateMissiles(dt);
+    this.updateAmmoBoxes(dt);
+    this.auraT -= dt;
+    if (this.auraT <= 0) {
+      this.auraT = 1;
+      this.structureTick();
+    }
+  }
+
+  update(dt: number) {
+    if (this.over || dt <= 0 || this.shopping) return;
+    if (this.drop?.active) { this.drop.update(dt); return; }
+    this.advanceInfantry(dt);
+    const t = this.time;
     const a0 = performance.now();
     this.colossus?.update(dt);
     this.mechs?.update(dt);
@@ -3188,17 +3235,7 @@ export class Match {
     this.vehicleMs=performance.now()-vehicleStart;
     for (const s of this.soldiers) if (s.ai) s.gait.finish(s,dt);
     this.celebrations.update();
-    for (let i = this.ammoBoxes.length - 1; i >= 0; i--) {
-      const b = this.ammoBoxes[i];
-      b.life -= dt; b.tick -= dt;
-      if (!b.parcel && b.tick <= 0) {
-        b.tick = 1.6;
-        for (const s of this.teams[b.team]) {
-          if (s.state === 'alive' && !s.vehicle && Math.hypot(s.pos.x - b.x, s.pos.z - b.z) < 4.5) this.resupply(s);
-        }
-      }
-      if (b.life <= 0) { this.ammoBoxes.splice(i, 1); this.ev.emit('ammoRemove', b); }
-    }
+    this.updateAmmoBoxes(dt);
     this.auraT -= dt;
     if (this.auraT <= 0) {
       this.auraT = 1;

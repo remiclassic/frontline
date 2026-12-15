@@ -1710,9 +1710,9 @@ export class Game {
     });
   }
 
-  private bindAudio(m: Match) {
-    this.music.bind(m);
-    const a = this.audio, cam = this.gr.camera.position;
+  bindAudio(m: Match, cam=this.gr.camera.position) {
+    if(!m.opts.dungeon)this.music.bind(m);
+    const a = this.audio;
     m.ev.on('swing', (e: { type:string; ox:number; oy:number; oz:number; ex:number; ey:number; ez:number }) => {
       a.play('cloth', 'sfx', .48, 1.35, e.ox, e.oy, e.oz, 5, 18);
       if (e.type !== 'none') a.play('thud', 'sfx', .48, 1.15, e.ex, e.ey, e.ez, 5, 18);
@@ -1745,7 +1745,7 @@ export class Game {
     m.ev.on('explosion', (e: { x: number; y: number; z: number; big: boolean }) => a.explosion(e.x, e.y, e.z, e.big));
     m.ev.on('step', (e: { sprint: boolean; wet: boolean; surface?: string; quiet?: boolean }) => {
       a.step(e.sprint,e.wet,e.surface,e.quiet,m.player.pos);
-      if(e.surface==='wall'||e.surface==='wallKick')
+      if(!m.opts.dungeon&&(e.surface==='wall'||e.surface==='wallKick'))
         this.actionEffects?.wallContact(m.player,e.surface==='wallKick',this.settings.data.reducedMotion);
     });
     m.ev.on('land', (e?:{heavy?:boolean}) => a.land(e?.heavy,m.player.pos));
@@ -1783,7 +1783,9 @@ export class Game {
     m.ev.on('place', () => a.build());
     m.ev.on('exitVehicle',(e:{s:Soldier; v:Vehicle})=>{if(e.s.isPlayer)a.vehicleDoor(e.v,false)});
     m.ev.on('courier', (f:{team:number})=>{if(f.team===m.player.team) a.resupply();});
-    m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean }) => { if (e.attacker.isPlayer) a.hit(e.killed, e.head); });
+    m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean; damaging?:boolean }) => {
+      if (e.attacker.isPlayer && (!m.opts.dungeon||e.damaging!==false)) a.hit(e.killed, e.head);
+    });
     m.ev.on('hurt', (e: { target: Soldier }) => { if (e.target.isPlayer) a.hurt(); });
     m.ev.on('capture', (e: { team: number; prev: number }) => a.capture(e.team === m.player.team || (e.team < 0 && e.prev !== m.player.team)));
     m.ev.on('radio', (e: { text: string; name?: string; team?: number }) => {
@@ -1799,6 +1801,13 @@ export class Game {
     m.ev.on('smoke', (e: { x: number; y: number; z: number }) => a.smoke(e.x, e.y, e.z));
     m.ev.on('fobAdd', (e: { team: number }) => { if (e.team === m.player.team) a.build(); });
     m.ev.on('rallyAdd', () => a.build());
+    // The expedition supplies its own notices, event score and weather.
+    if(m.opts.dungeon){
+      m.ev.on('fireMode',()=>a.switchWeapon());
+      m.ev.on('spotted',mark=>mark?a.switchWeapon():a.deny());
+      m.ev.on('bandaged',()=>a.switchWeapon());
+      return;
+    }
     m.ev.on('notice', (e: { text: string; good: boolean }) => { if (!e.good) a.deny(); this.ui.note(e.text); });
     m.ev.on('vehicleComp', (e: { v: import('./sim/Vehicle').Vehicle; part: string; state: string }) => { if (m.player.vehicle === e.v) this.ui.note(e.state === 'disabled' ? `${e.part === 'mobility' ? 'Mobility' : e.v.spec.gun ? 'Weapon' : 'Equipment'} out of action` : `${e.part === 'mobility' ? 'Mobility' : e.v.spec.gun ? 'Weapon' : 'Equipment'} damaged`); });
     m.ev.on('weatherChange', (w: BattleConfig['weather']) => this.shiftWeather(w));
@@ -1880,7 +1889,9 @@ export class Game {
       this.views.showCarriedWeapons = this.settings.data.showCarriedWeapons;
     }
     this.terrain.setDetailScale(lodScale);
-    inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready, !!this.pc?.canDive);
+    const questInput=this.state==='menu'?this.camp?.quay:undefined;
+    inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready,
+      questInput&&'canDive' in questInput?questInput.canDive:!!this.pc?.canDive);
     if(this.state==='menu'&&this.camp?.quay){
       const quest=this.camp.quay;
       this.audio.update(dt,undefined,false,quest.score);

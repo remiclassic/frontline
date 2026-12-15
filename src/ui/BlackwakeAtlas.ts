@@ -38,10 +38,11 @@ export function fortMap(r:BlackwakeRun,yaw:number){
     if(f.kind==='trap'||f.kind==='cache'&&save.clues!==3)continue;
     const gate=f.kind==='gate'||!!f.to,label=f.label??names[f.kind];
     if(!label||!gate&&f.active)continue;
-    const shut=f.to?!f.active:f.kind==='gate'&&(!save.clues||r.foes.some(a=>a.kind==='watch'&&a.z<0&&a.hp>0));
+    const shut=f.to?!f.active:f.kind==='gate'&&(!save.clues||r.guards.length>0);
     mark(f.x,f.z,label+(shut?' · locked':''),shut?'#f3a38b':gate?'#9ce4e1':'#ffd99a');
   }
   if(r.skiff&&!r.aboard)mark(r.skiff.x,r.skiff.z,'Skiff','#d2c1ff');
+  if(r.anchor)mark(r.anchor.x,r.anchor.z,r.anchor.label,r.anchor.kind==='chain'?'#7ce2ff':'#ffd872');
   const items=[['Chapel key',depth?.key??save.room>=2],['Vault drained',depth?.drain],['Lift',depth?.lift],
     ['Bell Diver',depth?.boss],['Treasure',depth?.prize],['Toll trial',depth?.trial]];
   return `<div class="bw-chart"><svg aria-label="Fort plan, north up" role="img" viewBox="${-w/2-1} ${-d/2-1} ${w+2} ${d+2}">

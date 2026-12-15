@@ -1,4 +1,5 @@
 import type { Game } from '../Game';
+import type { PlayerController } from '../player/PlayerController';
 import { keyName } from '../core/Bindings';
 import { ABILITY_KEYS, type InfantryBar } from '../player/InfantryBar';
 import { autoTrigger } from '../player/AutoAbilities';
@@ -26,6 +27,7 @@ export class AbilityHUD {
   private readonly row=document.createElement('div');
   private readonly mode=document.createElement('div');
   private readonly flare:CastFlare;
+  private readonly flareRoot:HTMLElement;
   private readonly cells=ABILITY_KEYS.map(action=>{
     const el=document.createElement('div');
     el.dataset.ability=action;
@@ -33,8 +35,9 @@ export class AbilityHUD {
     this.row.append(el);
     return el;
   });
-  constructor(hud:HTMLElement) {
+  constructor(private hud:HTMLElement) {
     this.flare=new CastFlare(hud);
+    this.flareRoot=hud.querySelector<HTMLElement>('#castFlare')!;
     this.root.id='abilityBar';
     this.root.hidden=true;
     this.root.setAttribute('role','group');
@@ -56,12 +59,24 @@ export class AbilityHUD {
     hud.append(this.root);
   }
 
-  update(g:Game, m:Match) {
-    const p=m.player, pc=g.pc!, input=g.input, ui=g.ui;
-    const hidden=g.state!=='playing' || m.over || p.state!=='alive' || !!p.vehicle || p.swimming ||
+  /** Reuse the same cooldown cells. Touch keeps the cells in its input layer. */
+  expedition(g:Game,pc?:PlayerController,root?:HTMLElement) {
+    const target=pc && root ? root : this.hud;
+    if (this.flareRoot.parentElement!==target) target.prepend(this.flareRoot);
+    if (!g.touch && this.root.parentElement!==target) target.append(this.root);
+    if (pc && root) this.update(g,pc.m,pc);
+    else {
+      this.root.hidden=true;
+      this.flare.hide();
+    }
+  }
+
+  update(g:Game, m:Match, expedition?:PlayerController) {
+    const p=m.player, pc=expedition ?? g.pc!, input=g.input, ui=g.ui;
+    const hidden=(!expedition && g.state!=='playing') || m.over || p.state!=='alive' || !!p.vehicle || p.swimming ||
       !!m.drop?.active || !!m.colossus?.platforms.locked(p) || pc.build.open || !!pc.ladder ||
       pc.lookFrozen || pc.watchingDrop || p.knockdownT>0 ||
-      ui.mapOpen || ui.scoreOpen || ui.modalOpen || ui.radialOpen;
+      (!expedition && (ui.mapOpen || ui.scoreOpen || ui.modalOpen)) || ui.radialOpen;
     if (this.root.hidden!==hidden) this.root.hidden=hidden;
     if (hidden) return this.flare.hide();
     const crown=m.zombies?.crown;

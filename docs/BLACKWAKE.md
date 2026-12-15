@@ -39,8 +39,8 @@ A stand-alone coastal campaign. Your customized Captain leads Clover. A medic Ca
 | Room | What the player learns | Failure and recovery |
 | --- | --- | --- |
 | The Ferryman · gatehouse | Watch his line, move late, use the space behind him. The environment breaks his advantage. | Leave a readable escape lane and reset the encounter on defeat. |
-| The Choir · flooded chapel | Read several warnings together. Decide when to separate from the companion and when to return for a revive. | Restore both squadmates at the room entrance. |
-| The Undertow · sea well | Watch the arena change. Reposition between phases and save Tide Pulse for a bad crossing. | Preserve the previous two chests and all written evidence. |
+| The Choir · flooded chapel | Cross the gold note after each voice falls. On Veteran, follow the lead voice as it changes between chords. | Restore both squadmates at the room entrance. |
+| The Undertow · sea well | Raise two chains on opposite banks. Stand in the marked ring until each one locks. Save a cast for the crossing. | Preserve the previous two chests and all written evidence. |
 
 ### Progression and production rules
 
@@ -52,7 +52,15 @@ A stand-alone coastal campaign. Your customized Captain leads Clover. A medic Ca
 
 ## Explore the fort
 
-Use **M** to pause for a floor plan. **V** toggles first and third person, **E** handles interaction and revival, **F** triggers Tide Pulse and **G** strikes in melee. A crest hit, melee or Pulse can break a Warden’s guard. Normal and Veteran limit reserves. Keep track of one-use lockers, dodge timing and the squad’s position.
+Manual play uses the match controller, saved class kit and abilities. **M** pauses for the map. **V** switches perspective. **E** interacts, **J** drags, **F** revives and **K** bandages. Use the wheel or **1–6** to equip melee or switch weapons. **G** throws a frag and **T** throws smoke. Cast a power with **-**, **=** or **/** to trigger Tide Pulse when ready. A crest hit, melee or a blast can break a Warden’s guard. Only the optional guided Story mode steers and aims for you.
+
+Mark a foe with **Y** to focus companion fire. Hold **Q** to order an attack, have your companion defend or hold, regroup, ask for aid or call for limited resupply. Watch the status under your health bar. A companion can finish a wounded enemy while you reload or reach a chain.
+
+On Normal and Veteran, the shore watch calls for reinforcements after 11 and 8 seconds respectively. Seize either shore record or stop both sentries before the signal goes out. If the call succeeds, a Warden and a caller join the fight.
+
+**Backspace** opens the field pack. Select equipment, check this room’s companion damage and healing, or use a workshop dressing or ammo supply. Using a workshop item spends it from your locker. Practice keeps workshop supplies locked.
+
+Patrols react to gunfire and movement. Sentries find new angles, hounds close the distance and callers heal the group and summon relief. Stop a caller early, use cover or smoke and switch positions. Normal and Veteran limit reserves. Look for one-use lockers.
 
 * The **Underfleet Canal** connects both landing paths after the first shore record. The Ferryman controls entry to the chapel. Cross the current by skiff, then climb the Sluice Works to recover the brass key. The engineer’s inscription leads to an optional drain puzzle and a concealed chamber. A wrong sequence sets off a pressure trap.
 * Inside the **Brass Vault**, vent the Bell Diver’s suit from alternating sides. Open the hoard after he falls. Watch for Bellkeeper, the Hunter pattern and a chance at Riptide.

@@ -15,7 +15,9 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 
 Choose **Quests** at the opening screen or the Grand War Table, or [deploy to Blackwake](play.html?blackwake). A missing company is still fighting beneath an abandoned fort. Follow a funeral ship to the coast, enter the gatehouse, break through the flooded chapel and face what waits in the sea well.
 
-The campaign uses the Captain and outfit you take from camp. Clover joins you, or Rivet if you play a medic. Your equipped primary and field build carry into the expedition. Use **V** for first or third person. Move with **WASD**, look with the mouse, aim with the right button and fire with the left. **R** reloads, **Shift** sprints, **C** crouches, **Space** jumps and a double tap dodges. **E** interacts and revives. **F** triggers Tide Pulse, **G** strikes up close and **M** pauses for the fort plan. Touch players drag to look. On a controller, use both sticks, triggers, **X** to reload, **Y** to interact, **RB** for Pulse, **LB** for melee and **View** for the map.
+Your Captain keeps the match kit, outfit, movement, camera, abilities and custom bindings. Use **V** to switch perspective and **]** to swap shoulders. Switch weapons with **1–6** or the wheel, including melee. **G** throws a frag, **T** throws smoke, **K** applies a bandage and **E** interacts. Cast a power with **-**, **=** or **/** to trigger Tide Pulse when it’s ready. **M** opens the fort map. Touch and gamepad use the match controls.
+
+Clover fights alongside you. Rivet takes that role if you play a medic. Mark a target with **Y**, hold **Q** for orders and release to confirm. Ask for medical support or a spare magazine, or have your companion hold a position while you move. Get close to a downed companion and hold **F** to revive them. Use **J** to drag them into cover first.
 
 Change difficulty before departure. Assist gives more reaction time. On **Story**, enabling assist also guides movement and aim while you hold Fire. You can toggle assist from Pause. Assist never changes the drop tables. Difficulty changes mastery, Riptide odds and eligibility for Crownless.
 

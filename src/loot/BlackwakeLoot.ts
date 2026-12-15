@@ -36,7 +36,9 @@ export function wakeSummary(store?:Store){
   return 'Rank '+rank+(medals?' · Prestige '+medals:'')+training+' · Tidewater '+(p.rep.tidewater??0);
 }
 
-export function resolveWakeBuild(p:Profile):Required<WakeBuild>{
+// Native infantry already resolves these gear attributes on the soldier.
+// Apply only expedition training and monster-specific bonuses a second layer needs.
+export function resolveWakeBuild(p:Profile,infantry=false):Required<WakeBuild>{
   const {warden=0,harrier=0,chorus=0}=wakeTrack(p).training;
   // Resolve the same items, specialization ranks, set thresholds, sockets
   // and caps as deployment. The Mending module powers the healing pulse.
@@ -44,13 +46,13 @@ export function resolveWakeBuild(p:Profile):Required<WakeBuild>{
   const bonus=(n:number,max:number)=>Math.min(max,Math.max(0,Math.round(n)));
   const percent=(n:number,max:number)=>bonus(n,max)/100;
   return {
-    power:1+percent(stats.dmg+stats.beast*.75+stats.skillPower*.25,25)+(harrier>=3?.06:0),
-    health:bonus(stats.health+stats.armor*.5,20)+(warden>=2?10:0),
-    shield:bonus(stats.shield,20)+(warden>=1?6:0),
-    melee:percent(close.dmg+close.stamina*.6,22)+(harrier>=2?.18:0),
+    power:1+percent((infantry?0:stats.dmg)+stats.beast*.75+stats.skillPower*.25,25)+(harrier>=3?.06:0),
+    health:(infantry?0:bonus(stats.health+stats.armor*.5,20))+(warden>=2?10:0),
+    shield:(infantry?0:bonus(stats.shield,20))+(warden>=1?6:0),
+    melee:percent((infantry?0:close.dmg)+close.stamina*.6,22)+(harrier>=2?.18:0),
     pulse:percent(stats.skillPower*.6+stats.healing*.25,23)+(chorus>=2?.12:0),
     haste:percent(stats.cooldown,18)+(chorus>=3?.07:0),
-    crit:percent(stats.crit+stats.weakpoint*.4+stats.critPower*.25,22)+(harrier>=1?.08:0),
+    crit:(infantry?0:percent(stats.crit+stats.weakpoint*.4+stats.critPower*.25,22))+(harrier>=1?.08:0),
     supply:Math.min(2,Math.ceil(Math.max(0,stats.reserve)/30))+(warden>=3?1:0),
     speed:percent(stats.speed,12),
     aid:percent(stats.healing,24)+(chorus>=1?.16:0),
