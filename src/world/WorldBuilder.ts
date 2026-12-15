@@ -14,6 +14,7 @@ import type { Prop, VehicleKind } from './MapDef';
 import { VEHICLE_SPECS } from '../sim/Vehicle';
 import { rock as woodRock } from '../render/creatures/Woodland';
 import { SceneryBatch } from '../render/SceneryBatch';
+import { FrostBlocks } from './FrostBlocks';
 import { VegLod, type VegLevels } from '../render/VegLod';
 import { mountainRanges } from './Ranges';
 import { headwaters, shoreDetails, shoreMap } from './Watershed';
@@ -105,17 +106,18 @@ export class WorldBuilder {
   private dr(a: number, b: number) { return a + this.drng() * (b - a); }
   private dpick<T>(a: T[]) { return a[(this.drng() * a.length) | 0]; }
 
-  private acc(x: number, z: number) {
+  private acc(x: number, z: number, basement=false) {
     if(this.shellBatch) return this.shellBatch;
-    const k = Math.floor((x + WORLD_HALF) / 100) * 64 + Math.floor((z + WORLD_HALF) / 100);
+    const city=MAP===FROSTFALL, span=city?75:100;
+    const k = Math.floor((x + WORLD_HALF) / span) * 64 + Math.floor((z + WORLD_HALF) / span) + (city && basement ? 4096 : 0);
     let a = this.buckets.get(k);
-    if (!a) this.buckets.set(k, (a = new SceneryBatch()));
+    if (!a) this.buckets.set(k, (a = new SceneryBatch(city)));
     return a;
   }
 
   /** Box with its base at y. */
   box(x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, color: number | THREE.Color, collide = true, mat = MAT_STONE) {
-    this.acc(x, z).prim(UNIT.box, x, y + sy / 2, z, sx, sy, sz, color, 0, yaw, 0);
+    this.acc(x, z, y<7.48).prim(UNIT.box, x, y + sy / 2, z, sx, sy, sz, color, 0, yaw, 0);
     if (collide) this.col.addBox(x, z, sx / 2, sz / 2, yaw, y, y + sy, mat);
   }
   cyl(x: number, y: number, z: number, r: number, hgt: number, color: number, collide = true, mat = MAT_METAL) {
@@ -2661,7 +2663,9 @@ export class WorldBuilder {
     if (BRIDGE.on) for (let x = BRIDGE.x - BRIDGE.half; x <= BRIDGE.x + BRIDGE.half; x += 2) this.nav.setCost(x, BRIDGE.z, 0.7);
     const dropArena=MAPS[MAP.id]===MAP && Object.hasOwn(dropBuilders,MAP.id)
       ? dropBuilders[MAP.id as keyof typeof dropBuilders] : undefined;
+    const blocks=MAP===FROSTFALL?new FrostBlocks(this.veg):undefined;
     if (MAP===FROSTFALL) {
+      this.group.add(blocks!);
       buildFrostfall(this,this.col,this.nav,this.acc.bind(this),this.addInst.bind(this));
     } else if (MAP===CAMP_MAP) {
       buildSettlement({
@@ -2763,7 +2767,7 @@ export class WorldBuilder {
     for (const acc of this.buckets.values()) {
       if (!acc.vertexCount) continue;
       const mesh = new THREE.Mesh(acc.build(), worldMat);
-      if(mesh.geometry.userData.ranges)this.districts.push(mesh.geometry);
+      if(mesh.geometry.userData.ranges)(blocks?.detail??this.districts).push(mesh.geometry);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
@@ -2772,6 +2776,7 @@ export class WorldBuilder {
     // Once uploaded, the typed geometry is authoritative. Do not retain the
     // duplicate JS vertex arrays for the lifetime of the match.
     this.buckets.clear();
+    blocks?.index(this.group);
     this.shoreTex=shoreMap(this.terrain,this.inst.rock ?? [],this.mill);
     this.buildInstances();
     if (MAP.terrain.border > 0) this.group.add(mountainRanges());

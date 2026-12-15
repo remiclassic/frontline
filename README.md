@@ -40,6 +40,18 @@ Select [Sword Arena](play.html?arena) on the Grand War Table, in **Quick access*
 
 Choose **Around camp** for [The Copper Acorn](play.html?tavern) and [Gilded Gains Gym](play.html?gym). Play five-card draw against Pip, Berry or a friend sharing the device, take piano requests, or settle a pie dispute with Biscuit. Across camp, Anaflow leads two eight-rep challenges. See the [tavern and gym guide](docs/warcamp/README.md#the-copper-acorn-and-gilded-gains-gym).
 
+### Frostfall · The Forgotten City
+
+Open **Frostfall** at the Grand War Table in Warcamp, or use [the expedition screen](play.html?frostfall). The Outer Barricades, Hollow Streets and Frozen Mile share one untimed, offline expedition. Go solo or take a medic and a support escort.
+
+Select **Hollow Streets** to start **Two little bells** at North Gate, or **Frozen Mile** to start **Window shopping** at West Checkpoint. Follow the clock north or head west through the viaduct. The two metro stations connect beneath North Gate. Restore the breaker at Platform Seven to take the train.
+
+Press **M** in the city to answer radio calls, accept neighborhood jobs and follow two investigations. Use **E** at stalls and drawers. Choose **Home** inside an apartment to claim it. Visit **Yard** at Lantern Yard to contribute to permanent projects. Press **L** or use the map to light your lantern. [Compare the builds and tour the city](docs/frostfall/index.html).
+
+Start with **Night shift** at Lantern Yard. Follow the gold arrow to Finch Infirmary, press **E** beside the cache, then open **M** to choose an exit. Call it with **E** and stay in the ring until pickup. **Save expedition & leave** suspends the trip. Your eight-slot backpack is at risk until you extract, and the Yard courier can send one find home early.
+
+[District guide, recovery rules and test results](docs/FROSTFALL.md)
+
 ### Hollow Night · Zombie Survival
 
 Select **Zombie Survival** beside Quick Play at the Grand War Table or open [Hollow Night](play.html?zombies). Pick Story, Normal or Nightmare. You deploy on Printer Street in Mourning Bells with your current character and three AI survivors. The separate Survival mode in Custom Battle still uses opposing armies.

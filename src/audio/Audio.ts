@@ -176,6 +176,29 @@ export class AudioManager {
   /** Wind strength for the current weather (0 calm … 1 storm). */
   setWind(k: number) { this.windBase = 0.1 + k * 0.22; }
 
+  /** Soft, wordless voices behind a door. Bake the syllables once, then
+   * use the same spatial mix, mute controls and voice limit as other ambience. */
+  murmurs(x:number,y:number,z:number){
+    const ctx=this.ctx;
+    if(!ctx||ctx.state!=='running')return;
+    if(!this.buf.murmur){
+      const hz=16000,b=ctx.createBuffer(1,hz*3,hz),out=b.getChannelData(0);
+      for(const [start,len,pitch] of [[0,1.3,135],[1.16,1.12,198],[2.36,.6,129]]){
+        let phase=0;
+        for(let i=0;i<len*hz;i++){
+          const t=i/hz,s=t/len,beat=t*5.2+.08*Math.sin(t*14);
+          const env=Math.sin(Math.PI*s)*(.16+.84*Math.sin(Math.PI*beat)**2);
+          phase+=Math.PI*2*pitch*(1.08-.14*s+.052*Math.sin(t*23))/hz;
+          const vowel=.52*Math.sin(phase)+.22*Math.sin(phase*2)+.32*Math.sin(phase*3+Math.sin(t*17))
+            +.16*Math.sin(phase*5+Math.cos(t*23))+.06*Math.sin(phase*7);
+          out[Math.round(start*hz)+i]+=env*vowel*.48;
+        }
+      }
+      this.buf.murmur=b;
+    }
+    this.play('murmur','amb',.43,1,x,y,z,5,26);
+  }
+
   setLandscape(map:MapDef, scenery:Group, islands:readonly Position[]=[], veg?:VegLod) {
     this.cues.clear();
     this.landscapeAudio?.stop();

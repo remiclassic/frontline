@@ -1074,7 +1074,8 @@ export class Game {
     this.disposeMatch();
     const run=this.frostOrder?.run;
     const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario, hunt:this.huntOrder?.id,
-      frostfall:run?{entry:run.checkpoint??frostEntries.find(e=>e.name===run.entry)??frostEntries[0],squad:run.squad,resume:run.checkpoint?.resume}:undefined,
+      frostfall:run?{entry:run.checkpoint??frostEntries.find(e=>e.name===run.entry)??frostEntries[0],squad:run.squad,resume:run.checkpoint?.resume,
+        run:this.frostOrder!.state.runs,city:this.frostOrder!.state.city?.politics,dynamicWeather:this.settings.data.dynWeather}:undefined,
       mech:this.testing || this.simRng || this.expedition ? undefined : this.mech,
       frontier:this.frontierOrder,zombies:this.night,bonus:this.frontierOrder&&!this.storyField?frontierBonus():undefined }, this.world.vehicleSpawns, this.world.dyn);
     if(this.expedition){
@@ -1595,6 +1596,9 @@ export class Game {
     inp.onKey = (code) => {
       if(this.locker.active)return;
       if(this.ui.frostKey(code))return;
+      if(code==='KeyL'&&this.frost&&this.state==='playing'&&!this.ui.modalOpen){
+        this.frost.light();return;
+      }
       if(code==='KeyL'&&this.state==='menu'&&!this.ui.modalOpen&&!this.ui.story.film&&!this.camp){
         this.locker.open();return;
       }

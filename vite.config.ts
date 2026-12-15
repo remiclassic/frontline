@@ -43,11 +43,18 @@ const gallery = (): Plugin => ({
         : data;
       this.emitFile({ type: 'asset', fileName: 'docs/atelier/' + file, source });
     }
-    // Only ship the captures the two galleries actually display. Keep QA
+    // Only ship the captures the galleries actually display. Keep QA
     // reports and intermediate screenshots out of the Pages output.
     const emit = (fileName: string) => this.emitFile({
       type: 'asset', fileName, source: readFileSync(resolve(import.meta.dirname, fileName)),
     });
+    emit('docs/frostfall/index.html');
+    for (const phase of ['before','after']) {
+      const folder = 'docs/frostfall/' + phase;
+      for (const file of readdirSync(resolve(import.meta.dirname,folder))) {
+        if (file.endsWith('.jpg')) emit(folder + '/' + file);
+      }
+    }
     emit('docs/realms/index.html');
     for (const pass of ['before', 'after']) {
       const folder = 'docs/realms/' + pass;

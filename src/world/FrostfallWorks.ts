@@ -2,7 +2,7 @@ import { Color } from 'three/webgpu';
 import { mulberry32 } from '../core/math';
 import { MAT_METAL, MAT_WOOD, type ColliderWorld } from './Colliders';
 import { UNIT, type GeoAcc } from './Geo';
-import { frostBuildings, frostBridges, frostGrade, frostLanding, frostWalks } from './Frostfall';
+import { frostBuildings, frostBridges, frostLanding, frostWalks } from './Frostfall';
 import type { WorldBuilder } from './WorldBuilder';
 import type { NavGrid } from './NavGrid';
 import { buildFrostfallStreets } from './FrostfallStreets';
@@ -12,6 +12,8 @@ import { frostScars } from './FrostfallScars';
 import { frostTransit } from './FrostfallTransit';
 import { frostArchitecture } from './FrostfallArchitecture';
 import { hollowStreets } from './HollowStreets';
+import { frostSettlement } from './FrostfallSettlement';
+import { buildVenue } from './FrostfallInteriors';
 
 const signs=[-1,1];
 const ink=0x24364d, iron=0x465867, slate=0x758fa5, frost=0xe3f1fc, pearl=0xf5e8cd;
@@ -30,7 +32,7 @@ type Lot=typeof frostBuildings[number];
 // Coordinates in each shop are local, with +Z at the main door.
 // Stair flights are aligned all the way up to the open roof. The narrow
 // treads are slabs so the next flight doesn't infill the one beneath it.
-function building({world,nav,acc}:FrostWorks,b:Lot) {
+function building({world,nav,acc,col}:FrostWorks,b:Lot) {
   const {x,z,w,d,kind,levels}=b, W=w/2,D=d/2;
   const a=acc(x,z), accent=stripe[kind], wall=paint[kind];
   const galleries=frostWalks.filter(link=>link.a===b || link.b===b);
@@ -87,8 +89,11 @@ function building({world,nav,acc}:FrostWorks,b:Lot) {
         box(u,y,front,4.9,.82,.34,wall,true);
         box(u,y+.8,s*D,5.2,.09,.58,frost);
         box(j*(W+7.45)/2,y,front,W-7.45,3.03,.34,wall,true);
-        // Leave wide open panes between the transoms.
+        // The remaining whole panes use the normal break / vault system.
+        // The adjacent half is missing, giving both sightlines and cover.
         box(u,y+.82,front,.13,2.21,.19,iron,true);
+        if(!i||(i===levels-1&&s===j))
+          world.dyn.addPane(x+u+1.23*j*s,8+y+.84,z+front,0,2.31,2.17);
         if((i+j+s)%3===0)a.box(x+u,9.84+y,z+s*(D+.05),5.01,.32,.18,0x9f7649,0,0,.23*s);
         box(j*(W-.42),y,s*(D-.24),.65,3.79,.71,iron);
       }
@@ -98,6 +103,13 @@ function building({world,nav,acc}:FrostWorks,b:Lot) {
     box(3,y,2.7,.24,screen?3.74:1.15,5.5,screen?0x769190:accent,true);
     box(3,y,-4.6,.24,3.74,2.75,iron,true);
     box(4.92,y,-5.85,3.6,3.74,.24,wall,true);
+    // A wide, hinged side-room door. Its leaf folds into the alcove,
+    // clear of the central lane and both stair and roof routes.
+    if(!i){
+      for(const j of signs)box(3,y,-1.64+j*1.337,.26,3.74,.51,accent,true);
+      box(3,y+2.63,-1.64,.26,1.11,2.2,iron,true);
+      world.dyn.addDoor(col,x+3,8,z-1.64,-Math.PI/2,2.18,2.63,false);
+    }
     box(-5,y+3.44,6,.19,.15,1.15,lamp);
     // The room's hero props and all collision remain resident. Knickknacks
     // use a distance-loaded layer below.
@@ -121,9 +133,16 @@ function building({world,nav,acc}:FrostWorks,b:Lot) {
     for(const j of signs) {
       box(j*(W+2)/2,top-8,s*(D-.19),W-2,.58,.39,iron,true);
       const sideZ=j*(D+2)/2+frostLanding/2,span=D-2-j*frostLanding;
-      box(s*(W-.19),top-8,sideZ,.39,.58,span,iron,true);
       box(j*(W+2)/2,top-7.42,s*(D-.19),W-2,.12,.51,frost);
-      box(s*(W-.19),top-7.42,sideZ,.51,.12,span,frost);
+      const parapet=(v:number,length:number)=>{
+        box(s*(W-.19),top-8,v,.39,.58,length,iron,true);
+        box(s*(W-.19),top-7.42,v,.51,.12,length,frost);
+      };
+      // An unobstructed landing at the top of the west fire escape.
+      if(s<0&&j<0&&levels>1){
+        parapet(-(D+1.1)/2,D-1.1);
+        parapet((frostLanding-2+1.1)/2,frostLanding-2-1.1);
+      }else parapet(sideZ,span);
     }
     // Exterior illuminated sign brackets and trade marks.
     const x0=x+W-1.42,z0=z+s*(D+.28);
@@ -164,14 +183,17 @@ function building({world,nav,acc}:FrostWorks,b:Lot) {
 }
 
 function linkLanding({dyn}:WorldBuilder,a:Lot,b:Lot,level:number,x:number,z:number,w:number,d:number) {
-  const rooms=dyn.indoor,y=8+4*level;
-  const north=rooms.at(a.x,a.z,y)!,south=rooms.at(b.x,b.z,y)!;
-  rooms.add({x,y,z,w,d:d+.5,yaw:0,gallery:false,link:{ends:[north,south],level}});
+  const rooms=dyn.indoor,y=8+4*level,across=a.z===b.z;
+  const first=rooms.at(a.x,a.z,y)!,last=rooms.at(b.x,b.z,y)!;
+  // Overlap the building bounds just enough to cover the join between
+  // the two collision slabs when an AI target pauses on the threshold.
+  rooms.add({x,y,z,w:w+(across?.5:0),d:d+(across?0:.5),yaw:0,gallery:false,
+    link:{ends:[first,last],level,across,z}});
 }
 
 function roofBridge({world,acc}:FrostWorks,{a,b,x,z,w,d,across}:typeof frostBridges[number]) {
   const y=8+a.levels*4,batch=acc(x,z);
-  if(!across)linkLanding(world,a,b,a.levels,x,z,w,d);
+  linkLanding(world,a,b,a.levels,x,z,w,d);
   world.box(x,y-.38,z,w,.38,d,0,0x916b50,true,MAT_WOOD);
   for(const s of signs) {
     const u=x+(across?0:1.67*s),v=z+(across?1.67*s:0);
@@ -209,72 +231,20 @@ function skywalk({world,acc}:FrostWorks,{a,b,x,y,z,w,d,floor}:typeof frostWalks[
   }
 }
 
-function subway({world,acc,nav}:FrostWorks) {
-  // The carriageway above is a solid ceiling from either side.
-  world.box(0,7.48,0,15,.52,120,0,0x667a88);
-  world.dyn.indoor.add({x:0,y:3,z:0,w:9,d:170,yaw:0,gallery:false,ramps:{length:25,rise:5}});
-  for(let i=-39;i<=39;i++)acc(0,i*1.5).box(0,3.022,i*1.5,4.24,.052,.34,i%3?0x694d42:iron);
-  for(const s of signs){
-    acc(0,0).box(s*3.41,3.028,0,2.13,.071,120,slate);
-    acc(0,0).box(s*2.47,3.078,0,.12,.035,120,brass);
-    for(let i=-5;i<=5;i++){
-      const a=acc(s*4,i*10);
-      for(let j=-1;j<=1;j++)a.box(s*4.036,5.54+j*.25,i*10+2,.07,.08,1.76-((j+i)%3)*.18,pearl);
-      a.box(s*4.046,4.89,i*10+2,.07,.16,1.77,brass);
-      a.box(s*3.5,6.61,i*10,.21,.2,10,iron);
-    }
-  }
-  for(const s of signs) {
-    world.box(s*6,3,0,3,4.48,120,0,ink);
-    const a=acc(0,0);
-    a.box(s*4.5,5.34,0,.09,.44,120,teal);
-    a.box(s*3.95,6.92,0,.34,.37,120,brass);
-    a.box(s*1.69,3.04,0,.15,.09,120,iron);
-    a.box(s*4.16,8.02,0,.16,.046,120,pearl);
-    for(let i=-5;i<=5;i++) {
-      const z=i*10;
-      const batch=acc(s*4,z);
-      batch.box(s*4.32,5.24,z,.32,4.51,.66,slate);
-      batch.box(s*2.65,7.34,z,.32,.27,3.47,i%3===0?lamp:ice);
-      batch.box(s*4.18,5.22,z,.26,.42,.81,brass);
-      batch.box(s*4.1,5.21,z+2,.07,1.34,2.33,i%2?slate:teal);
-      if(i%3===0)world.box(s*3.78,3,z-2.5,1.23,1.22,2.7,0,0x6a523e);
-    }
-    for(const side of signs){
-      // Hold back the terrain triangles on either side of the ramp.
-      for(let j=0;j<10;j++){
-        const z=side*(61.25+j*2.5),y=frostGrade(0,z)-.26;
-        world.box(s*6,y,z,3,8.12-y,2.5,0,slate);
-      }
-      world.box(s*4.8,8,side*72.5,.62,1.05,25,0,iron);
-      nav.blockRect(s*4.8,side*72.5,1,12.5,0,false);
-      const end=acc(s*4,side*60);
-      end.box(s*4.8,9.05,side*72.5,.78,.14,25.14,frost);
-      world.box(s*4.8,8,side*84,.77,4.71,.77,0,teal);
-      end.box(s*4.8,12.89,side*84,.66,.55,.68,ice);
-    }
-    const end=acc(0,s*84);
-    end.box(0,12.48,s*84,9.42,1.24,.56,ink);
-    for(const j of signs) end.box(.43*j,12.46,s*84.34,1.27,.29,.17,ice,0,0,j*.62);
-    end.box(0,13.14,s*84,10.64,.16,1.02,frost);
-    // Don't route cross-street traffic down the open ramp.
-    nav.blockRect(0,s*72,3.8,11,0,false);
-  }
-}
-
 export function buildFrostfall(world:WorldBuilder,col:ColliderWorld,nav:NavGrid,acc:FrostWorks['acc'],plant:Tree) {
   const city={world,col,nav,acc,plant,random:mulberry32(6314)};
   for(const b of frostBuildings){
     building(city,b);
+    buildVenue(city,b);
     fillFrostRoom(city,b);
   }
   for(const bridge of frostBridges)roofBridge(city,bridge);
   for(const walk of frostWalks)skywalk(city,walk);
-  subway(city);
   buildFrostfallStreets(city);
   frostScars(city);
   frostSigns(city);
   frostTransit(city);
   frostArchitecture(city);
+  frostSettlement(city);
   hollowStreets(city);
 }

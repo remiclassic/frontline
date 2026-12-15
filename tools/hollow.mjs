@@ -6,7 +6,7 @@ import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const has=k=>process.argv.includes('--'+k);
 const before=has('before'),touch=has('touch'),gpu=has('gpu'),art=has('art')||before;
-const dir='node_modules/.frostfall/'+(before?'before':art?'after':gpu?'hollow-gpu':touch?'hollow-touch':'hollow');
+const dir='node_modules/.frostfall/'+(before?'before':art?'after':has('life')?'life'+(touch?'-touch':gpu?'-gpu':''):gpu?'hollow-gpu':touch?'hollow-touch':'hollow');
 mkdirSync(dir,{recursive:true});
 const server=await preview({preview:{host:'127.0.0.1',port:5764+Number(gpu)+Number(touch)*2},build:{outDir:process.env.FROSTFALL_DIST||'dist'}});
 let browser;
@@ -45,25 +45,77 @@ try{
       g.gr.camera.updateProjectionMatrix();
       document.getElementById('ui').style.visibility='hidden';
     });
-    for(const [name,x,y,z,tx,ty,tz] of [
+    const views=[
       ['approach',0,10,-61,0,15,-135],['yard',-3,10,119,3,12,98],
       ['finch',-24,10,83,-25,10,70],['street',39,10,50,-38,15,50],
       ...before?[]:[['crossing',0,10,-88,0,13,-128],['canal',.7,4.7,-138,0,5,-188],
       ['alley',-47,10,-145,-51,14,-181],['refuge',-69,10,-152,-76,14,-176],
-      ['roofs',-24,41,-162,0,24,-219],['tenements',100,10,-146,67,17,-150],
-      ['gate',7,10,-94,-32,19,-122],['hollow',0,10,-183,0,17,-250]]]){
+      ['roofs',-24,48,-182,0,29,-239],['tenements',100,10,-146,67,17,-150],
+      ['market',50,10,-104,49,14,-154],['wreck',-100,10,-154,-97,11,-179],
+      ['lastbell',100,10,-230,100,15,-265],['aerial',35,79,-21,-4,12,-156],
+      ['gate',7,10,-94,-32,19,-122],['hollow',0,10,-183,0,17,-250]],
+      ...has('life')?[
+        ['south',1.6,9.7,119,-3,10.6,128],['cinema',-86,9.65,30,-85,10,17],
+        ['bank',-35.8,9.65,-23,-28,10,-32],['hotel',-25,9.65,-169,-18,10,-179],
+        ['service',-9,4.7,-36,-31,5,-36],['lab',-25,4.65,-75,-36,4.9,-75],
+        ['platform',8.9,4.55,23,12.8,4.8,13],['undercroft',-10,4.6,-157,-14,4.5,-171],
+        ['gallery',8,4.7,-85,8,5,-127],['tower',-206,10,103,-223,26,47],
+        ['west',-244,10,64,-240,17,-26],['garage',-265,4.7,52,-261,4.6,14]
+      ]:[]];
+    const benchmark=new Set(['approach','yard','finch','market','platform','west','garage']);
+    for(const [name,x,y,z,tx,ty,tz] of views){
+      if(has('profile')&&!benchmark.has(name))continue;
       const metrics=await page.evaluate(async v=>{
         const g=__game,c=g.gr.camera;
         c.position.set(...v.slice(0,3));c.lookAt(...v.slice(3));c.updateMatrixWorld();
+        // The simulation is paused and the normal weather pass doesn't run.
+        // Follow the survey camera when hiding local snow below a street.
+        g.gr.weatherField.mesh.visible=c.position.y>=6 && !g.match.dyn.indoor.at(c.position.x,c.position.z,c.position.y);
         for(let i=0;i<4;i++){
           g.gr.render();
           await new Promise(r=>requestAnimationFrame(r));
         }
         return [g.gr.frameCalls,g.gr.frameTris,g.gr.renderer.info.memory.geometries];
       },[x,y,z,tx,ty,tz]);
-      await snap(name);
+      if(has('profile')){
+        const sample=await page.evaluate(async()=>{
+          const {gr}=__game,times=[];
+          let last=performance.now();
+          for(let i=0;i<70;i++){
+            gr.render();
+            await new Promise(r=>requestAnimationFrame(r));
+            const now=performance.now();
+            if(i>=10)times.push(now-last);
+            last=now;
+          }
+          times.sort((a,b)=>a-b);
+          return [times[30],times[56]].map(ms=>+ms.toFixed(2));
+        });
+        console.log('Frame ms median/p95',name,...sample);
+      }else await snap(name);
       console.log(name,...metrics);
     }
+    if(has('repeat')){
+      // Repeat the same journey so the same rooms are resident at each
+      // sample. This measures renderer resources, not process memory.
+      const counts=await page.evaluate(async views=>{
+        const {gr}=__game,c=gr.camera,memory=gr.renderer.info.memory;
+        const samples=[];
+        for(let lap=0;lap<5;lap++){
+          for(const [,x,y,z,tx,ty,tz] of views){
+            c.position.set(x,y,z);c.lookAt(tx,ty,tz);c.updateMatrixWorld();
+            gr.render();
+            await new Promise(r=>requestAnimationFrame(r));
+          }
+          samples.push([memory.geometries,memory.textures]);
+        }
+        return samples;
+      },views);
+      console.log('Repeated loops [geometries,textures]',JSON.stringify(counts));
+    }
+  }else if(has('life')){
+    const {playCity}=await import('./frostlife.mjs');
+    await playCity({page,touch,click,snap,deploy,url});
   }else{
     const button=(act,v)=>'[data-act=frost-'+act+'][data-v="'+v+'"]';
     await snap('outer');

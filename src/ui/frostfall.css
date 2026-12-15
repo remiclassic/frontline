@@ -70,6 +70,26 @@
   .ffSelection p {margin-top:.16em}
   .ffOrders {display:flex;flex-direction:column;gap:.75em}
   .ffOrders>* {flex-shrink:0}
+  .ffOrders .ffPages {
+    display:flex;gap:1px;position:sticky;top:calc(-1 * var(--space));z-index:2;
+    background:#0b1e2d;box-shadow:0 0 0 5px #0b1e2d;border-bottom:1px solid #739aba66;
+    button {flex:1 1 auto;padding:.68em .15em;font-size:.88em;white-space:nowrap;color:#bcd8e8;border:0;background:none;border-radius:0}
+    button:hover {color:white;background:#23506a}
+    button[aria-pressed=true] {color:var(--gold);box-shadow:inset 0 -2px var(--gold);background:#f6b24011}
+    button[data-v=radio]:not([aria-pressed=true]) {color:#9af4d0}
+  }
+  .ffChapter {display:flex;flex-direction:column;gap:.68em}
+  .ffStory {padding:.8em 1em;background:linear-gradient(100deg,#1c4254,#143140);border-left:3px solid #efb56d;border-radius:2px}
+  .ffStory b {font:600 1.24em/1.3 Georgia,serif;color:#ffe2ad}
+  .ffStory p {margin:.32em 0}
+  .ffStory button {margin-top:.28em}
+  .ffLine {display:flex;align-items:center;justify-content:space-between;gap:.7em;border-bottom:1px solid #9ccaeb24;padding-bottom:.64em;font-size:.98em}
+  .ffLine small {margin-top:.23em;line-height:1.36}
+  .ffLine em {color:#92e6c8;font-style:normal}
+  .ffLine button,.ffStory button {font-size:.88em;color:#f8d199;border-color:#d3aa725c;flex-shrink:0;max-width:40%}
+  .ffStory button {max-width:100%}
+  .ffAtlas button[data-v^="ev-"] {color:#93ffdb;background:#32665a;border-radius:50%;z-index:1}
+  .ffAtlas button[data-v^="file-"],.ffAtlas button[data-v=apartment] {background:#273b48;color:#ffce7e;border-radius:.4em}
   .ffMissions {display:grid;gap:.46em}
   .ffMissions button,.ffRole,button[data-act=frost-insure] {display:flex;align-items:center;justify-content:space-between;text-align:left;gap:.88em}
   .ffMissions button {padding:.7em .86em}

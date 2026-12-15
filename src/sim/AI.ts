@@ -1378,11 +1378,12 @@ export class AISystem {
     const foes = m.frostfall?.foes(s)??m.enemiesOf(s.team);
     const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
     let c0: Soldier | null = null, c1: Soldier | null = null, c2: Soldier | null = null, d0 = 1e9, d1 = 1e9, d2 = 1e9;
-    const sight = (m.frostfall?58:150) * m.vis;
+    const sight = (m.frostfall?(s===m.frostfall.rooftop?95:58)*m.frostfall.city.sight:150) * m.vis;
     // on the training ground the range targets are the player's to shoot
     for (let i = m.opts.training ? foes.length : 0; i < foes.length; i++) {
       const e = foes[i];
       if (e.state !== 'alive' || m.frostfall?.safe(e.pos)) continue;
+      if(e===m.player&&m.frostfall?.city.sparedBy(s))continue;
       const dx = e.pos.x - s.pos.x, dz = e.pos.z - s.pos.z;
       let dd = dx * dx + dz * dz;
       if (dd > sight * sight || concealed(m,e,dd)) continue;
@@ -1419,6 +1420,10 @@ export class AISystem {
     }
 
     // --- state selection
+    if(s===m.frostfall?.rooftop){
+      b.state=b.seen?AIState.Attack:AIState.Idle;
+      return;
+    }
     if (t < b.idleT) { b.state = AIState.Idle; return; }
     if(m.tasks.jobs.get(s)?.duty==='engineering'){b.state=AIState.Move;return;}
     if (this.rescue(s,b)) return;
@@ -1764,6 +1769,10 @@ export class AISystem {
 
     switch (b.state) {
       case AIState.Idle:
+        if(s===m.frostfall?.rooftop){
+          face=true;fyaw=Math.PI/4+Math.sin(t*.38)*1.15;fpitch=-.28;
+          break;
+        }
         if (b.passive && (s.id & 1)) {
           // walking range target
           const tz = b.homeZ + Math.sin(t * 0.5 + s.id) * 7;
@@ -1862,6 +1871,7 @@ export class AISystem {
 
       case AIState.Attack: {
         if (!tg) break;
+        if(s===m.frostfall?.rooftop){face=fire=b.seen;break;}
         const ex = b.seen ? tg.pos.x : b.lkx, ez = b.seen ? tg.pos.z : b.lkz;
         const dx = ex - s.pos.x, dz = ez - s.pos.z, d = Math.hypot(dx, dz) || 1;
         if (!b.seen) {

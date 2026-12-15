@@ -3,6 +3,7 @@ import { validItem } from '../loot/Catalog';
 import type { Item } from '../loot/Types';
 import type { FrostSnapshot } from '../sim/Frostfall';
 import { frostEntries, frostSites } from '../world/Frostfall';
+import {validField,validLife,type FieldLife,type FrostLife} from './FrostLife';
 
 export const FROST_CAPACITY=8, FROST_INSURANCE=30, FROST_RECOVERY_MS=30*60*1000;
 export const FROST_MISSIONS=[
@@ -18,10 +19,22 @@ export const FROST_MISSIONS=[
     sites:['hs-platform','hs-pump','substation'],credits:200,rep:4},
   {id:'rooftops',name:'Above the smoke',description:'Copy the rooftop codes at Ashborn Heights and The Belfry.',
     sites:['hs-ash','hs-belfry'],credits:235,rep:5},
+  {id:'window',name:'Window shopping',description:'Recover the last delivery slip at The Winter Arcade and match it to the order on floor 3 of Argent Department Store.',
+    sites:['fm-outfit','fm-mall'],credits:165,rep:3},
+  {id:'suite',name:'A room with a view',description:'Find a room key on floor 2 of Mile Freight. Visit floor 8 of Opaline Suites.',
+    sites:['fm-parcel','fm-suites'],credits:205,rep:4},
+  {id:'closing',name:'Closing bell',description:'Trace the last transaction from floor 9 of Crown Exchange to the roof of Gilt Trust.',
+    sites:['fm-exchange','fm-trust'],credits:260,rep:5},
 ];
 
 // The journal records the text immediately, even when the cache itself never makes it home.
 export const fieldNotes:Record<string,string>={
+  'fm-outfit':'Window card · Closed for the storm. All remaining coats have gone to Argent. Ask for Lot 19.',
+  'fm-mall':'Picking list · Lot 19. Two hundred children’s coats, each with a house key sewn into the hem.',
+  'fm-parcel':'Key packet · Opaline Suites, room 806. Knock twice and tell them the water is still running.',
+  'fm-suites':'Guest ledger · No names. Only a long list of people who left warm boots by the door for the next arrivals.',
+  'fm-exchange':'Closing tape · The last trade was one hundred shares in the winter gardens. The purchaser lived on the roof.',
+  'fm-trust':'Roof diary · The gardens never made a profit. They fed the whole Mile for a winter.',
   aid:'Finch register · Midnight. No heat left. We stitched little copper bells into the last six coats.',
   bakery:'Order slip · Two hundred rolls for Lantern Yard. No charge. Save a seat on the southbound bus for my son.',
   refuge:'Hostel door · If you find the twins, listen for the bells on their coats. We will wait in the yard.',
@@ -61,6 +74,7 @@ export type FrostStats={time:number;distance:number;kills:number};
 export type FrostCheckpoint=FrostPos&FrostStats&{hp:number;exposure:number;resume?:FrostSnapshot;waypoint?:string};
 export type FrostResult='dead'|'abandoned'|'extracted';
 export interface FrostRun {
+  field?:FieldLife;
   id:string;mission:string;entry:string;insured:boolean;squad?:boolean;cls?:ClassId;
   level:number;bag:FrostItem[];secured:FrostItem[];opened:string[];stage:number;
   checkpoint?:FrostCheckpoint;
@@ -70,6 +84,7 @@ export interface FrostReport extends FrostStats {
   value:number;xp:number;credits:number;rep:number;
 }
 export interface FrostState {
+  city?:FrostLife;
   version:1;revision:number;runs:number;rep:number;records:string[];
   death?:FrostPos&{expires:number;items:FrostItem[]};
   active?:FrostRun;report?:FrostReport;
@@ -96,6 +111,7 @@ const validFind=(i:FrostItem,runs:number)=>{
  * revision, backup and import checks. Reports are history, never claim tickets. */
 export function validFrostState(s:FrostState){
   try{
+    if(s.city!==undefined&&!validLife(s.city)||s.active?.field!==undefined&&!validField(s.active.field))return false;
     if(s.version!==1||![s.runs,s.revision,s.rep].every(count)||!Array.isArray(s.records)||
       new Set(s.records).size!==s.records.length||!s.records.every(n=>notes.has(n)))return false;
     const seen=new Set<string>();

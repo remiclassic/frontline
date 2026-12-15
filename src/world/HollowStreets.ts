@@ -5,6 +5,7 @@ import { MAT_METAL, MAT_WOOD } from './Colliders';
 import type { FrostWorks } from './FrostfallWorks';
 import { hollowTraffic } from './HollowTraffic';
 import { hollowMarket } from './HollowMarket';
+import { buildStreetFinish, Finish, finish, hangingLamp, winterElm, winterSpruce } from './FrostfallStreetArt';
 
 const iron=0x435263,ink=0x242d3d,copper=0xa75a30,teal=0x3b756f,gilt=0xe5a245,ice=0xe0eafa;
 const signs=[-1,1],lantern=new Color(2.95,1.41,.33);
@@ -24,7 +25,8 @@ function drift(a:GeoAcc,x:number,z:number,w:number,d:number,h:number){
 function junction({col,acc,random}:FrostWorks,x:number,z:number){
   const a=acc(x,z),arm=7.87;
   const h=(i:number)=>14.93-.95*(1-(i/4)**2);
-  for(let i=-4;i<4;i++){
+  // The last signal has lost its overhead wire. Preserve the clock sightline.
+  if(x!==100 || z!==-242)for(let i=-4;i<4;i++){
     const dy=h(i+1)-h(i),dx=arm/4;
     a.box(x+(i+.5)*dx,h(i)+dy/2,z,Math.hypot(dx,dy)+.013,.071,.072,ink,0,0,Math.atan2(dy,dx));
   }
@@ -45,9 +47,11 @@ function junction({col,acc,random}:FrostWorks,x:number,z:number){
         a.prim(UNIT.cyl,u-3.41,13+j*.47,z,.36,.68,.36,j===1?stop:j?teal:copper,Math.PI/2);
       }
     }else{
+      a.box(u+.86,14.48,z,1.99,.13,.12,ink);
+      hangingLamp(a,u+1.64,14.48,z,.74);
       a.box(u+.37,12.31,z,2.21,.68,.15,teal);
-      for(const j of signs)a.box(u+1,12.31+j*.09,z,.39,.089,.17,ice,0,0,-j*.61);
-      a.box(u+.41,12.31,z,.95,.073,.18,ice);
+      for(const j of signs)a.box(u+1,12.31+j*.09,z,.41,.107,.24,ice,0,0,-j*.61);
+      a.box(u+.41,12.31,z,.95,.089,.23,ice);
     }
     drift(a,u,z,1.31+random(),1.27+random(),.59+random()*.43);
   }
@@ -55,7 +59,8 @@ function junction({col,acc,random}:FrostWorks,x:number,z:number){
 
 /** A curved, pressed-metal roof and torn route diagram. The bench doubles
  * as a landing for the frosted row of lost property. */
-function shelter({world,nav,acc}:FrostWorks,x:number,z:number,damaged:boolean){
+function shelter(city:FrostWorks,x:number,z:number,damaged:boolean){
+  const {world,nav,acc}=city;
   const a=acc(x,z),paint=damaged?red:teal;
   const roof=(front:number):V3[]=>{
     const points:V3[]=[];
@@ -75,6 +80,13 @@ function shelter({world,nav,acc}:FrostWorks,x:number,z:number,damaged:boolean){
     for(const t of signs)a.box(u,8+h-.78,z+t*.62,.14,1.66,.14,iron,-.74*t);
   }
   world.box(x,8,z-1,6.46,1.28,.18,0,paint,true,MAT_METAL);
+  const v=z-.896;
+  finish(city,damaged?Finish.Brick:Finish.Bus,[x-3.21,9.25,v],[x+3.21,9.25,v],[x+3.21,8.04,v],[x-3.21,8.04,v]);
+  for(const t of signs){
+    const u=x+2.2*t;
+    finish(city,t===1?Finish.Transit:Finish.Freight,[u+.8,10.91,z-1.12],[u-.8,10.91,z-1.12],[u-.8,9.11,z-1.12],[u+.8,9.11,z-1.12]);
+  }
+  if(!damaged)hangingLamp(a,x,11.72,z,.68);
   nav.blockRect(x,z-.59,3.28,.69,0,false);
   world.box(x,8.43,z-.26,5.52,.19,.77,0,wood,true,MAT_WOOD);
   for(const s of signs){
@@ -94,11 +106,13 @@ function shelter({world,nav,acc}:FrostWorks,x:number,z:number,damaged:boolean){
   }
 }
 
-function trees({acc,col,random,plant}:FrostWorks){
+function trees({acc,col,random}:FrostWorks){
   for(const z of [-125,-175,-225])for(const x of [-159,-109,-57,-9,9,58,109,158]){
     if((z===-125&&x===58)||(z===-175&&x===158))continue;
     const v=z+random()*7.34-3.67,s=.73+random()*.53;
-    plant(x===9||random()<.42?'dead':'snowpine',x,7.93,v,s,.96,random()*6.28,.91,.96,1.08);
+    const bare=x===9||random()<.42,angle=random()*6.28;
+    if(bare)winterElm(acc(x,v),x,v,s,angle);
+    else winterSpruce(acc(x,v),x,v,s,angle);
     col.addCyl(x,v,.21*s,8,8+4*s,MAT_WOOD);
     const a=acc(x,v);
     drift(a,x,v,1.19,2.48,1.07);
@@ -141,6 +155,7 @@ function fountain({world,acc,nav,random}:FrostWorks,x:number,z:number){
  * bell hangs between four piers directly over the last outbound street. */
 function lastBell({world,acc,nav}:FrostWorks) {
   const x=100,z=-264,a=acc(x,z);
+  const faceLight=new Color(1.07,.61,.21);
   for(const s of signs){
     const u=x+6.5*s;
     world.box(u,8,z,2.3,7.4,4.7,0,iron);
@@ -171,13 +186,14 @@ function lastBell({world,acc,nav}:FrostWorks) {
   for(const s of signs){
     const face=z+s*2.72;
     a.prim(UNIT.cyl16,x,21.27,face,3.63,.36,3.63,gilt,Math.PI/2);
-    a.prim(UNIT.cyl16,x,21.27,face+s*.21,3.27,.08,3.27,lantern,Math.PI/2);
+    a.prim(UNIT.cyl16,x,21.27,face+s*.21,3.27,.08,3.27,faceLight,Math.PI/2);
     for(let i=0;i<12;i++){
       const r=i*Math.PI/6;
-      a.box(x+1.41*Math.sin(r),21.27+1.41*Math.cos(r),face+s*.29,.12,i%3?.22:.39,.07,ink,0,0,-r);
+      a.box(x+1.41*Math.sin(r),21.27+1.41*Math.cos(r),face+s*.34,.15,i%3?.22:.39,.09,ink,0,0,-r);
     }
     for(const [r,len] of [[Math.PI/6,1.24],[Math.PI/2.88,.86]])
-      a.box(x-s*len*.5*Math.sin(r),21.27+len*.5*Math.cos(r),face+s*.32,.14,len,.11,ink,0,0,s*r);
+      a.box(x-s*len*.5*Math.sin(r),21.27+len*.5*Math.cos(r),face+s*.37,.18,len,.12,ink,0,0,s*r);
+    a.prim(UNIT.cyl,x,21.27,face+s*.44,.35,.15,.35,copper,Math.PI/2);
   }
   loft(a,[[22.76,3.4],[23.21,3.04],[24.9,1.17],[26.54,.72],[27.2,.38]].map(([y,r])=>
     ring('y',[x,y,z],r,r,8)),p=>p.y<23.14?ice:teal,{capStart:true,capEnd:true});
@@ -196,4 +212,5 @@ export function hollowStreets(city:FrostWorks) {
   shelter(city,-32,-257,false);
   fountain(city,165,-175);
   trees(city);
+  buildStreetFinish(city);
 }

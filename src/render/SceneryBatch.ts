@@ -12,6 +12,7 @@ export const suspendedParts=new WeakMap<Shell,Part[]>();
  * decimate individual faces or discard light sources and silhouette beams.
  * The three levels share the same GPU allocation and the same draw call. */
 export class SceneryBatch extends GeoAcc {
+  constructor(private readonly city=false){super();}
   private cuts:number[]=[];
   private spans:Span[]=[];
   markShell(first:number,shell:Shell) {
@@ -64,7 +65,14 @@ export class SceneryBatch extends GeoAcc {
     super.prim(...args);
     const [, , , ,w,h,d,c]=args;
     const size=Math.max(Math.abs(w),Math.abs(h),Math.abs(d));
-    if(size<.89 && !(typeof c!=='number'&&c.r>1.55)) this.cuts.push(begin,this.vertexCount,size<.38?2:1);
+    if(this.city){
+      // A 6 m cable and a 6 m wall don't have the same silhouette. Keep
+      // lights and load-bearing shapes, drop slim rails and fittings first.
+      const breadth=Math.abs(w)+Math.abs(h)+Math.abs(d)-size-Math.min(Math.abs(w),Math.abs(h),Math.abs(d));
+      const lit=typeof c!=='number'&&Math.max(c.r,c.g,c.b)>1.55;
+      const band=lit?0:size<1.05||breadth<.14?2:size<3.6||breadth<.68?1:0;
+      if(band)this.cuts.push(begin,this.vertexCount,band);
+    }else if(size<.89 && !(typeof c!=='number'&&c.r>1.55)) this.cuts.push(begin,this.vertexCount,size<.38?2:1);
     return this;
   }
 

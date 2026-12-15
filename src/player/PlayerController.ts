@@ -87,6 +87,7 @@ export class PlayerController {
   giveUp = 0;
   using = false;
   frostUse?:(pressed:boolean)=>string;
+  frostPace=1;
   lookFrozen = false;
   opticZoom=4;
   private touchSight?: { slot: Slot; far: boolean; zoom: number };
@@ -734,7 +735,7 @@ export class PlayerController {
     const speed = (wantLean ? Math.min(paceLimit,lerp(3,1.85,s.wallBrace)) : paceLimit)
       * m.pace.speed * s.classSpeed * (m.hunt?.valley?.footing(s) ?? 1) * (s.sprinting && activeSignature(m,s)==='scout' ? 1.2 : 1)
       * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1)
-      * (m.powers?.grapple&&powerActive(m,'grapple')?1.1:1);
+      * (m.powers?.grapple&&powerActive(m,'grapple')?1.1:1) * this.frostPace;
     const pace = this.slidingRescue && s.crouch && !jump ? 0 :
       this.actions.pace(speed,r,f) * (s.swimming && hero === 'otter' ? 1.4 : 1);
     let rollContact=false;

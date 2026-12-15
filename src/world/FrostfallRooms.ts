@@ -5,11 +5,35 @@ import { GeoAcc, release, UNIT } from './Geo';
 import type { FrostWorks } from './FrostfallWorks';
 import type { frostBuildings } from './Frostfall';
 import { clinicDetails } from './FrostfallClinics';
-import { tri, type V3 } from '../render/creatures/Sculpt';
+import { venueDetails } from './FrostfallInteriors';
+import { streetRelief,stairRelief } from './FrostfallRelief';
+import { tri,quad,type V3 } from '../render/creatures/Sculpt';
 
 type Lot=typeof frostBuildings[number];
 const charcoal=0x314253, cream=0xffecc1, rust=0xa65342, amber=0xecab45, teal=0x387e80, steel=0x8394a1;
 const warm=new Color(2.62,1.22,.33);
+
+/** Sculpt a folded wool throw over the resident bed and break up the
+ * hard edge of the mattress. The quilt hangs just above the floor. */
+function quilt(a:GeoAcc,x:number,y:number,z:number,tint:number){
+  const p=(i:number,row:number):V3=>{
+    const v=i*.217-.868,h=.043*Math.sin(i*2.26);
+    const u=[.71,-.394,-.861,-.969,-1.011][row];
+    return [x+u+h*.33,y+[.879,.897,.887,.734,.381][row]+h*(row===4?2:.56),z+v];
+  };
+  for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+    quad(a,p(i,j),p(i,j+1),p(i+1,j+1),p(i+1,j),j===2?0x724332:tint);
+  }
+  for(const s of [-1,1]){
+    const i=s<0?0:8;
+    for(let j=0;j<3;j++){
+      const u=p(i,j),v=p(i,j+1);
+      const lowU:V3=[u[0],y+.62,u[2]],lowV:V3=[v[0],y+.62,v[2]];
+      if(s>0)quad(a,u,v,lowV,lowU,tint);
+      else quad(a,v,u,lowU,lowV,tint);
+    }
+  }
+}
 
 /** These small fittings follow the existing partition, beds and shop
  * counters. Nothing on the detail layer closes a traversal opening. */
@@ -112,6 +136,9 @@ class Interior extends LOD {
       this.remove(this.detail);
       this.detail=undefined;
     }
+    // Keep recently visited rooms resident for the return trip, without
+    // submitting their furniture through the street deck or from far away.
+    if(this.detail)this.detail.visible=camera.position.y>=7.35 && d<(mobile?35:46)**2;
   }
 }
 
@@ -126,10 +153,14 @@ export function fillFrostRoom({world}:FrostWorks,lot:Lot){
 function decorate(b:Lot):BufferGeometry {
   const a=new GeoAcc(),random=mulberry32(54+53*b.x+b.z);
   const detail=mulberry32(177+47*b.x-b.z);
+  const snow=mulberry32(943+b.x*83+b.z*41);
   const {kind,levels}=b, W=b.w/2,D=b.d/2;
+  venueDetails(a,b);
   for(let floor=0;floor<levels;floor++){
     const y=floor*4;
     const clinic=kind==='clinic';
+    streetRelief(a,b,floor,snow,LOOK.detail.value>.5);
+    if(!floor||clinic||b.id==='hs-hotel')stairRelief(a,y,clinic?teal:amber);
     furniture(a,b,y,detail);
     // Worn runners protect the centre of the aisle. A broken trunk of
     // records lies at the base of the stairs, separate from the loot case.
@@ -138,7 +169,6 @@ function decorate(b:Lot):BufferGeometry {
       a.box(s*1.68,y+.046,0,.057,.013,b.d-.72,cream);
       a.box(0,y+.042,s*(D-1.52),3.22,.014,1.94,charcoal);
       a.box(0,y+.051,s*(D-1.52),2.94,.013,.17,clinic?cream:amber);
-      a.box(0,y+3.57,s*(D-1.42),2.32,.08,.21,warm);
       a.box(0,y+3.64,s*(D-1.42),2.54,.18,.42,charcoal);
     }
     a.box(-2.74,y+.26,-.78,.91,.46,.63,0x986337,0,.23);
@@ -175,6 +205,10 @@ function decorate(b:Lot):BufferGeometry {
       for(const v of [-3,2.8]){
         // Abandoned luggage beside a neatly made bed or an empty drip.
         if(kind==='home'){
+          quilt(a,W-2.5,y,v,v>0?0x994030:0x426b6a);
+          a.prim(UNIT.ico1,W-1.042,y+.891,v,.776,.242,1.269,cream);
+          a.box(W-.594,y+1.16,v,.21,1.447,1.789,0x583730);
+          a.box(W-.594,y+1.899,v,.278,.09,1.86,0x987755);
           a.box(W-2,y+.39,v+1.36,1.13,.74,.47,rust);
           for(const s of [-1,1])a.box(W-2+s*.29,y+.39,v+1.36,.065,.76,.5,amber);
           a.box(W-2,y+.81,v+1.36,.31,.11,.07,charcoal);

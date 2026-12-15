@@ -1,5 +1,5 @@
 import { DEFAULT_BATTLE, type BattleConfig, type ClassId } from '../config';
-import { frostEntries, frostExits, frostHaven, frostRefuge } from '../world/Frostfall';
+import { frostEntries, frostExits, frostHaven, frostRefuge, frostUndercroft } from '../world/Frostfall';
 import { MAP_HALF } from '../world/Layout';
 import type { Match } from './Match';
 import type { ModeRules } from './Modes';
@@ -8,6 +8,7 @@ import { districtName, hollowSide } from './FrostRoute';
 import { infected } from './ZombieSurvival';
 import { veiled } from './Powers';
 import { FrostPack, type FrostPackState } from './FrostPack';
+import { FrostCity, frostNeighbours, type FrostPolitics, type FrostCitySave } from './FrostCity';
 
 type Point={x:number;z:number};
 type Placement=Point & {y:number;yaw:number};
@@ -15,6 +16,7 @@ type Resident=Placement & {hp:number;wait:number;leg:number;dormant?:boolean;wat
 export interface FrostSnapshot {
   actors:Resident[];
   pack:FrostPackState;
+  city?:FrostCitySave;
   alarm?:Point & {remaining:number};
   supplies?:{
     slots:{id:string;ammo:number;reserve:number}[];
@@ -25,6 +27,9 @@ export interface FrostOrder {
   entry:Point & {y?:number;yaw?:number};
   squad?:boolean;
   resume?:FrostSnapshot;
+  city?:FrostPolitics;
+  run?:number;
+  dynamicWeather?:boolean;
 }
 export function frostBattle():BattleConfig {
   return {...DEFAULT_BATTLE,map:'frostfall',mode:'tdm',layer:'standard',time:'morning',weather:'overcast',
@@ -62,7 +67,7 @@ const walkers:ZombieKind[]=['runner','husk','husk','runner','husk','husk','brute
 // A single sleeper beyond each loud pickup wakes on the first call. These
 // live in the regular pool so cancelling and calling again never farms a spawn.
 const sentries:Route[]=[[[100,135],[136,103]], [[-100,-139],[-149,-104]]];
-const guards=['Mara','Finch','Rowe','Pip'];
+const guards=['Lark','Finch','Rowe','Pip'];
 const squadSize=(o:FrostOrder)=>o.squad?3:1;
 
 // The gangs contest Market Street. A lookout on each flank waits for a
@@ -74,6 +79,16 @@ const gangs:{name:string;patrol:Route;flank:Route}[]=[
     flank:[[135,-150],[100,-150],[100,-200],[50,-200],[50,-150]]},
 ];
 const residents=['Nell','Bram'];
+const workers=[
+  {name:'Railway Union · Gale',x:-13,y:3,z:-161,yaw:0},
+  {name:'Railway Union · Hollis',x:-13,y:3,z:-169,yaw:Math.PI},
+  {name:'Mara · Tailor',x:-11.2,y:8,z:118,yaw:-Math.PI/2},
+  {name:'Kit · Mechanic',x:11.2,y:8,z:118,yaw:Math.PI/2},
+  {name:'Roe · Tavern',x:-4.5,y:8,z:127.99,yaw:0},
+  ...frostNeighbours.map((q,i)=>({...q,yaw:q.x<0?-Math.PI/2:Math.PI/2,required:i+1})),
+];
+const milePatrol:Route=[[-200,50],[-244,50],[-244,-50],[-200,-50],[-200,0],[-244,0],[-244,100],[-200,100]];
+const exchangeRoof={x:-230,y:44,z:-32,yaw:Math.PI/4};
 const streets:{kind:ZombieKind;route:Route;sentry?:number}[]=[
   {kind:'runner',route:[[-52,-235],[-50,-200],[-100,-200],[-100,-250],[-50,-250]]},
   {kind:'husk',route:[[50,-176],[50,-200],[100,-200],[100,-150],[50,-150]]},
@@ -92,6 +107,8 @@ export function frostRoster(order:FrostOrder,ally:boolean,cls:ClassId){
     ...([cls,'medic','support'] as ClassId[]).slice(0,squadSize(order)).map(cls=>({cls,sq:0})),
     ...patrols.map((_,i)=>({cls:'rifleman' as const,sq:1+Math.floor(i/2)})),
     ...residents.map(()=>({cls:'rifleman' as const,sq:3})),
+    ...workers.map((_,i)=>({cls:'engineer' as const,sq:4+Math.floor(i/4)})),
+    {cls:'rifleman' as const,sq:7},
   ];
   const firstGang=raids.length+Math.ceil((nests.length+sentries.length)/4);
   return [
@@ -99,6 +116,7 @@ export function frostRoster(order:FrostOrder,ally:boolean,cls:ClassId){
     ...[...nests,...sentries].map((_,i)=>({cls:'rifleman' as const,sq:raids.length+Math.floor(i/4)})),
     ...gangs.flatMap((_,i)=>(['rifleman','scout','rifleman'] as const).map(cls=>({cls,sq:firstGang+i}))),
     ...streets.map((_,i)=>({cls:'rifleman' as const,sq:firstGang+gangs.length+Math.floor(i/4)})),
+    ...(['scout','rifleman','marksman'] as const).map(cls=>({cls,sq:firstGang+gangs.length+Math.ceil(streets.length/4)})),
   ];
 }
 
@@ -111,7 +129,7 @@ export const frostRules:ModeRules={
 };
 
 type Post={route:Route;leg:number;offset:number;until:number;resume?:Resident;sentry?:number;
-  elapsed:number;resident?:boolean;watching?:boolean;territorial?:boolean};
+  elapsed:number;resident?:Placement;required?:number;watching?:boolean;territorial?:boolean};
 const distance=(p:Point,q:Point)=>(p.x-q.x)**2+(p.z-q.z)**2;
 function valid(q:Resident) {
   return !!q && [q.x,q.y,q.z,q.yaw,q.hp,q.wait,q.leg].every(Number.isFinite) &&
@@ -121,6 +139,8 @@ function valid(q:Resident) {
 
 export class Frostfall {
   readonly wild:FrostPack;
+  readonly city:FrostCity;
+  readonly rooftop:Soldier;
   private readonly posts=new Map<Soldier,Post>();
   private readonly ashborn:Soldier[];
   private readonly enemies=new Map<Soldier,Soldier[]>();
@@ -132,28 +152,42 @@ export class Frostfall {
   private warningAt=0;
 
   constructor(private m:Match,readonly order:FrostOrder){
+    this.city=new FrostCity(m,order,order.resume?.city);
     const allies=m.teams[m.player.team],foes=m.enemiesOf(m.player.team);
     const n=squadSize(order),locals=n+patrols.length;
     const raiders=foes.slice(0,raids.length*2);
     const outer=raiders.length+nests.length+sentries.length;
     const crews=gangs.map((_,i)=>foes.slice(outer+i*3,outer+i*3+3));
-    this.ashborn=[...raiders,...crews.flat()];
-    const hollow=[...foes.slice(raiders.length,outer),...foes.slice(outer+crews.length*3)];
+    const mile=outer+crews.length*3+streets.length,western=foes.slice(mile);
+    this.ashborn=[...raiders,...crews.flat(),...western];
+    const hollow=[...foes.slice(raiders.length,outer),...foes.slice(outer+crews.length*3,mile)];
     // Original checkpoints are in display-team order. Keep those exact
     // indices, then append the additions irrespective of the player's team.
+    const oldAllies=locals+residents.length;
     this.roster=[...allies.slice(0,locals),...foes.slice(0,outer)].sort((a,b)=>a.id-b.id)
-      .concat(allies.slice(locals),foes.slice(outer));
-    const toHunt=[...allies,...this.ashborn],toRaid=[...allies,...hollow];
+      .concat(allies.slice(locals,oldAllies),foes.slice(outer,mile),allies.slice(oldAllies),western);
+    const toHunt=[...allies,...this.ashborn],toRaid=[...allies,...hollow,...western];
     for(const [i,s] of allies.entries()){
       this.enemies.set(s,foes);
       if(i<n)continue;
       if(i<locals){
         s.name='Free Survivors · '+guards[i-n];
         this.post(s,patrols[i-n]);
-      }else{
-        s.name='Free Survivors · '+residents[i-locals];
+      }else if(i<oldAllies){
+        s.name='White Lanterns · '+residents[i-locals];
         const z=frostRefuge.z+(i===locals?6:-6);
-        this.post(s,[[frostRefuge.x,z]]).resident=true;
+        this.post(s,[[frostRefuge.x,z]]).resident={x:frostRefuge.x,y:8,z,yaw:z>frostRefuge.z?0:Math.PI};
+      }else if(i<oldAllies+workers.length){
+        const worker=workers[i-oldAllies];
+        s.name=worker.name;
+        const post=this.post(s,[[worker.x,worker.z]]);
+        post.resident=worker;
+        if('required' in worker)post.required=worker.required;
+      }else{
+        s.name='Free Survivors · Stranded courier';
+        this.city.courier=s;
+        if(this.city.active?.kind==='distress' && this.city.active.x< -184)s.name='The Archivists · Shopkeeper';
+        this.post(s,[[-4,112]]);
       }
     }
     for(const [i,s] of raiders.entries()){
@@ -172,6 +206,14 @@ export class Frostfall {
         this.enemies.set(s,rival);
       }
     }
+    this.rooftop=western[2];
+    const competitors=[...allies,...foes.slice(0,mile)];
+    for(const [i,s] of western.entries()){
+      s.name='Ashborn · Frost Brokers · '+s.name;
+      if(s===this.rooftop)this.post(s,[[exchangeRoof.x,exchangeRoof.z]]);
+      else this.post(s,milePatrol,i?1:-1);
+      this.enemies.set(s,competitors);
+    }
     for(const [i,s] of hollow.entries()){
       const local=streets[i-nests.length-sentries.length];
       s.zombie=local?.kind??walkers[i]??(i===nests.length?'runner':'husk');
@@ -184,13 +226,13 @@ export class Frostfall {
     for(const [i,s] of this.roster.entries()){
       if(!s.ai)continue;
       const post=this.posts.get(s);
-      s.respawnT=post?.sentry===undefined?0:Infinity;
+      s.respawnT=post?.sentry!==undefined || post?.required || s===this.city.courier?Infinity:0;
       const q=order.resume?.actors?.[i];
       if(!q || !valid(q) || post?.resident)continue;
       this.saved.set(s,q);
       if(!q.hp){
         s.spawnCount=post?.sentry!==undefined && q.dormant?0:1;
-        s.respawnT=post && post.sentry===undefined?q.wait:Infinity;
+        s.respawnT=post && post.sentry===undefined && s!==this.city.courier?q.wait:Infinity;
       }else if(post){
         s.respawnT=0;
         post.resume=q;
@@ -199,6 +241,11 @@ export class Frostfall {
       }
     }
     this.wild=new FrostPack(m,p=>this.safe(p),order.resume?.pack);
+    m.ev.on('kill',({target,attacker})=>{
+      if(attacker===m.player && target.team!==m.player.team){
+        this.city.adjust(target.zombie?'hollow':'ashborn',-2);
+      }
+    });
     const a=order.resume?.alarm;
     if(a && [a.x,a.z,a.remaining].every(Number.isFinite) && a.remaining>0 && a.remaining<=24 &&
       Math.max(Math.abs(a.x),Math.abs(a.z))<MAP_HALF)
@@ -214,6 +261,7 @@ export class Frostfall {
   snapshot():FrostSnapshot {
     const p=this.m.player,a=this.alarm;
     return {
+      city:this.city.snapshot(),
       alarm:a && a.until>this.m.time?{x:a.x,z:a.z,remaining:a.until-this.m.time}:undefined,
       supplies:{
         slots:p.slots.map(({def,ammo,reserve})=>({id:def.id,ammo,reserve})),
@@ -230,7 +278,15 @@ export class Frostfall {
     };
   }
 
-  shelter(p:Point) {
+  shelter(p:Point & {y?:number}) {
+    const home=this.city.home;
+    if(home && p.y!==undefined && Math.abs(p.y-home.y)<1.75 && distance(p,home)<=home.r**2)return home;
+    const camp=this.city.camp;
+    if(camp && p.y!==undefined && Math.abs(p.y-camp.y)<1.75 && distance(p,camp)<=camp.r**2)return camp;
+    if(p.y!==undefined&&p.y<6){
+      if(distance(p,frostUndercroft)<=frostUndercroft.r**2)return frostUndercroft;
+      return;
+    }
     if(distance(p,frostHaven)<=frostHaven.r**2)return frostHaven;
     if(distance(p,frostRefuge)<=frostRefuge.r**2)return frostRefuge;
   }
@@ -239,7 +295,7 @@ export class Frostfall {
     return this.shelter(entry)?.name ?? frostEntries.find(e=>distance(entry,e)<1)?.name ??
       (hollowSide(entry)?'Hollow Streets':'The Outer Barricades');
   }
-  safe(p:Point) {return !!this.shelter(p);}
+  safe(p:Point & {y?:number}) {return !!this.shelter(p);}
   foes(s:Soldier) {return this.enemies.get(s)??this.m.enemiesOf(s.team);}
   scavenger(p:Point & {y:number}) {
     return this.ashborn.find(s=>s.state==='alive' && this.m.reachableSupply(s,p.x,p.y,p.z,3.5)<Infinity);
@@ -248,6 +304,7 @@ export class Frostfall {
   /** Companions accompany one expedition. New salvage crews and Hollow
    * move into vacancies slowly, beyond the player's immediate vicinity. */
   delay(s:Soldier) {
+    if(s===this.city.courier)return Infinity;
     const post=this.posts.get(s);
     return post && post.sentry===undefined?(s.zombie?55:80)+(s.id*7)%33:Infinity;
   }
@@ -264,13 +321,15 @@ export class Frostfall {
       return {x,z,y:m.player.pos.y,yaw:m.player.yaw};
     }
     if(p.resume)return p.resume;
+    if(s===this.city.courier&&this.city.active?.kind==='distress')return {...this.city.active,yaw:Math.PI};
     const [x,z]=p.route[0];
-    if(p.resident)return {x,z,y:frostRefuge.y,yaw:z>frostRefuge.z?0:Math.PI};
+    if(p.resident)return p.resident;
     if(m.player.state==='alive' && s.team!==m.player.team && distance({x,z},m.player.pos)<27**2){
       s.respawnT=6;
       return;
     }
     p.leg=0;
+    if(s===this.rooftop)return exchangeRoof;
     return {x:x+p.offset,z,yaw:s.team===m.player.team?0:Math.PI};
   }
 
@@ -312,7 +371,15 @@ export class Frostfall {
     const post=this.posts.get(s);
     if(!post)return dt; // The player's companions must always keep pace.
     const m=this.m,p=m.player;
-    if(post.resident){
+    const rescue=s===this.city.courier;
+    if(rescue && this.city.active?.kind==='distress'){
+      s.crouch=true;
+      s.yaw=Math.atan2(s.pos.x-p.pos.x,s.pos.z-p.pos.z);
+      if(m.time>post.until){s.gesture='signal';s.gestureUntil=m.time+1.6;post.until=m.time+4;}
+      return 0;
+    }
+    if(post.resident || rescue && this.safe(s.pos)){
+      s.crouch=false;
       if(p.state==='alive' && s.pos.distanceToSquared(p.pos)<8**2){
         s.yaw=Math.atan2(s.pos.x-p.pos.x,s.pos.z-p.pos.z);
         if(m.time>post.until){s.gesture='wave';s.gestureUntil=m.time+1.5;post.until=m.time+16;}
@@ -324,7 +391,7 @@ export class Frostfall {
       // Lookouts exist in the world and can be spotted or taken out before
       // springing the trap. A player on a roof or below the street slips by.
       const [x,z]=post.route[1];
-      const crossing=p.state==='alive' && Math.abs(p.pos.y-s.pos.y)<2 &&
+      const crossing=p.state==='alive' && !this.city.sparedBy(s) && Math.abs(p.pos.y-s.pos.y)<2 &&
         (d<20**2 || Math.abs(p.pos.x-x)<10 && Math.abs(p.pos.z-z)<16) &&
         !this.safe(p.pos) && !veiled(m,p,d);
       if(!crossing && !this.hearsAlarm(s,post) && m.time-s.lastHurtT>3){
@@ -373,10 +440,16 @@ export class Frostfall {
   destination(s:Soldier){
     const {m}=this,post=this.posts.get(s);
     if(!post)return null;
+    if(s===this.city.courier)return frostHaven;
+    if(s===this.rooftop)return exchangeRoof;
+    if(this.city.active?.kind==='distress' && this.city.active.x< -184 && s.squad===this.rooftop.squad &&
+      s.team===this.rooftop.team && this.city.territory(this.city.active)==='ashborn')return this.city.active;
     const alarm=this.hearsAlarm(s,post);
     if(alarm && s.team!==m.player.team)return alarm;
     if(s.lastAttacker && m.time-s.lastHurtT<5 && !this.safe(s.lastAttacker.pos))
       return {x:s.hurtX,z:s.hurtZ};
+    const assignment=this.city.assignment(s);
+    if(assignment)return assignment;
     const {route,offset}=post;
     const [x,z]=route[post.leg];
     if(distance(s.pos,{x:x+offset,z})<3**2 || m.time>post.until){
@@ -393,9 +466,10 @@ export class Frostfall {
     if(s.windup)return;
     let victim:Soldier|null=null,best=Infinity;
     for(const q of this.foes(s)){
-      if(q.state!=='alive'||this.safe(q.pos))continue;
+      if(q.state!=='alive'||this.safe(q.pos)||q===m.player&&this.city.sparedBy(s))continue;
       const d=s.pos.distanceToSquared(q.pos);
-      const hearing=m.time-q.lastShotT<2.5?46:q.sprinting?22:q.crouch?5:11;
+      const hearing=(m.time-q.lastShotT<2.5?46:q.sprinting?22:q.crouch?5:11)*
+        (q===m.player?this.city.hearing:1);
       if(d>=best || veiled(m,q,d))continue;
       if(d<hearing**2 || d<(m.battle.time==='night'?42:32*m.vis)**2&&visible(q)){
         victim=q;best=d;
@@ -453,6 +527,14 @@ export class Frostfall {
 
   tick(dt:number){
     const {m}=this,p=m.player;
+    this.city.tick();
+    if(this.city.residents){
+      for(const s of m.teams[p.team]){
+        if(s.state!=='dead'||s.spawnCount)continue;
+        const need=this.posts.get(s)?.required;
+        if(need && this.city.residents>=need)m.spawn(s,'hq');
+      }
+    }
     this.wild.update(dt);
     if(p.state==='alive' && this.safe(p.pos)){
       p.hp=Math.min(100,p.hp+dt*10);

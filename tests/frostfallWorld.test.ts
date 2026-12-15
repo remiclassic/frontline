@@ -1,8 +1,12 @@
 import {expect,it} from 'vitest';
 import {LOD,Mesh,OrthographicCamera,PerspectiveCamera} from 'three/webgpu';
-import {world} from './harness';
-import {FROSTFALL,frostBridges,frostBuildings,frostEntries,frostExits,frostSites,frostWalks,
-  frostMetro,frostHollowMetro} from '../src/world/Frostfall';
+import {run,seed,world} from './harness';
+import {Match} from '../src/sim/Match';
+import {frostBattle} from '../src/sim/Frostfall';
+import {moveFrostParty,rideRail} from '../src/sim/FrostRail';
+import {viaRamp} from '../src/sim/FrostRoute';
+import {FROSTFALL,frostBridges,frostBuildings,frostEntries,frostExits,frostSites,frostWalks,frostGarage,frostGarageLift,frostGarageRamp,
+  frostMetro,frostHollowMetro,frostRailStops,frostUndercroft,frostResearch,frostPower,frostVaultLift} from '../src/world/Frostfall';
 import {MAPS} from '../src/world/maps';
 
 const start=performance.now();
@@ -29,9 +33,10 @@ function walk(p:Point,x:number,z:number){
 it('routes through both entrances, climbs every stair and returns, including the roofs',()=>{
   expect(MAPS[FROSTFALL.id]).toBeUndefined();
   expect(frostBuildings.filter(b=>b.z< -100)).toHaveLength(18);
-  expect(frostSites).toHaveLength(46);
+  expect(frostSites).toHaveLength(52);
   expect(frostSites.slice(24,26).map(s=>s.id)).toEqual(['tram','substation']);
-  expect(frostSites.slice(26).every(s=>s.id.startsWith('hs-'))).toBe(true);
+  expect(frostSites.slice(26,46).every(s=>s.id.startsWith('hs-'))).toBe(true);
+  expect(frostSites.slice(46).every(s=>s.id.startsWith('fm-'))).toBe(true);
   expect(new Set(frostSites.map(s=>s.id)).size).toBe(frostSites.length);
   const indoors=builder.dyn.indoor;
   for(const b of frostBuildings){
@@ -58,22 +63,28 @@ it('routes through both entrances, climbs every stair and returns, including the
   }
 });
 
-it('retains a continuous walkable surface across each rooftop link',()=>{
+it('routes directly over every rooftop link in either direction',()=>{
   expect(frostBridges.filter(({a,b})=>a.z< -100 && b.z> -100)).toHaveLength(4);
-  for(const {a,b,z,across} of frostBridges){
-    const p={x:a.x,y:8+4*a.levels,z:a.z};
-    if(across){
-      walk(p,a.x,z);
-      walk(p,b.x,z);
+  for(const {a,b,x,z} of frostBridges){
+    const rooms=builder.dyn.indoor;
+    for(const [from,to] of [[a,b],[b,a]]){
+      const p={x:from.x,y:8+4*from.levels,z:from.z};
+      const route=rooms.route(p,to,p.y,0)!;
+      expect(route?.stops.map(q=>q.level),from.name).toEqual([from.levels,to.levels]);
+      for(const step of route.stops)walk(p,step.x,step.z);
+      walk(p,to.x,to.z);
+      expect(p.y).toBeCloseTo(8+4*to.levels);
+      const half=rooms.route(p,{x,z},p.y,0)!;
+      for(const step of half.stops)walk(p,step.x,step.z);
+      walk(p,x,z);
+      expect(rooms.at(x,z,p.y)?.link?.level).toBe(to.levels);
     }
-    walk(p,b.x,b.z);
-    expect(p.y).toBeCloseTo(8+4*b.levels);
   }
 });
 
 it('routes both ways through elevated apartment doors and reacquires a target on the span',()=>{
   const rooms=builder.dyn.indoor;
-  expect(frostWalks).toHaveLength(6);
+  expect(frostWalks).toHaveLength(8);
   for(const {a,b,x,y,z,floor} of frostWalks){
     for(const [first,last] of [[a,b],[b,a]]){
       const p={x,z:first.z,y};
@@ -111,8 +122,99 @@ it('walks through both metro lines in either direction under crossable streets',
   }
 });
 
+it('walks between every station, entrance hall, breaker, hidden basement and shelter without surfacing',()=>{
+  const below=[...frostSites.filter(s=>s.kind==='metro'),...frostRailStops,frostExits[2],
+    frostUndercroft,frostResearch,frostPower,frostVaultLift[1]];
+  for(const start of below)for(const end of below){
+    if(start===end)continue;
+    const p={...start};
+    const path=builder.dyn.indoor.route(p,end,end.y,0)?.stops??[];
+    for(const next of [...path,end]){
+      walk(p,next.x,next.z);
+      expect(p.y,start.name+' to '+end.name).toBeCloseTo(3);
+      expect(col.ceiling(p.x,p.z,.4,4,5.2)).toBe(5.2);
+    }
+  }
+  for(const x of [-9,9]){
+    const p={x,y:3,z:-203};
+    walk(p,x,53);
+    expect(p.y).toBeCloseTo(3);
+    expect(builder.dyn.indoor.at(x,-95,8)).toBeUndefined();
+    expect(builder.dyn.indoor.at(x,-95,3)?.passage).toBeDefined();
+    expect(col.groundTop(x,-95,8)).toBeCloseTo(8);
+  }
+});
+
+it('opens all five viaduct gates into the Frozen Mile and reaches the garage by its freight ramp',()=>{
+  for(const z of [-100,-50,0,50,100]){
+    const p={x:-167,y:8,z};
+    walk(p,-272,z);
+    expect(p.y).toBeCloseTo(8);
+  }
+  for(const x of [-200,-244]){
+    const p={x,y:8,z:102};
+    walk(p,x,-102);
+    expect(p.y).toBeCloseTo(8);
+  }
+  const p={...frostGarageRamp,z:96};
+  const route=builder.dyn.indoor.route(p,frostGarageLift[1],3,0)!;
+  for(const q of [...route.stops,frostGarageLift[1]])walk(p,q.x,q.z);
+  expect(p.y).toBeCloseTo(3);
+  const back=builder.dyn.indoor.route(p,frostGarage,3,0)!;
+  for(const q of [...back.stops,frostGarage])walk(p,q.x,q.z);
+  expect(p.y).toBeCloseTo(3);
+  walk(p,p.x,93);
+  expect(p.y).toBeCloseTo(8);
+});
+
+it('keeps the compass pointing through each passage while a traveller turns',()=>{
+  const old=frostSites.find(s=>s.id==='substation')!;
+  const next=frostSites.find(s=>s.id==='hs-platform')!;
+  for(const [from,to] of [[old,next],[next,old],[old,frostResearch],[frostResearch,frostUndercroft],
+    [frostUndercroft,old],[frostRailStops[0],frostPower]]){
+    const p={...from};
+    for(let j=0;j<1400&&Math.hypot(p.x-to.x,p.z-to.z)>1;j++){
+      const guide=viaRamp(p,to)??to,dx=guide.x-p.x,dz=guide.z-p.z;
+      const s=.25/Math.hypot(dx,dz);
+      walk(p,p.x+s*dx,p.z+s*dz);
+    }
+    expect(Math.hypot(p.x-to.x,p.z-to.z),from.name+' to '+to.name).toBeLessThanOrEqual(1);
+  }
+});
+
+it('boards only from a platform and moves the squad together to clear train and lift landings',()=>{
+  const saved=Math.random;
+  seed(709);
+  const m=new Match(terrain,col,nav,{playerTeam:0,playerClass:'leader',training:false,
+    battle:frostBattle(),frostfall:{entry:frostEntries[2],squad:true}},builder.vehicleSpawns,builder.dyn);
+  try{
+    expect(m.deployPlayer('hq')).toBe(true);
+    const [south,north]=frostRailStops;
+    m.player.pos.set(south.x,8,south.z);
+    expect(rideRail(m,0)).toBe(false);
+    for(const [i,s] of m.squad.entries())s.pos.set(south.x,3,south.z+i);
+    const barrier=col.addBox(north.x,north.z,3,4,0,3,5);
+    expect(rideRail(m,0)).toBe(false);
+    expect(m.player.pos.z).toBe(south.z);
+    col.remove(barrier);
+    expect(rideRail(m,0)).toBe(true);
+    expect(m.squad.every(s=>s.pos.y===3 && Math.abs(s.pos.z-north.z)<3)).toBe(true);
+    expect(rideRail(m,1)).toBe(true);
+    for(const q of [...frostVaultLift,...frostGarageLift]){
+      expect(moveFrostParty(m,q)).toBe(true);
+      for(const s of m.squad){
+        expect(s.pos.y).toBe(q.y);
+        expect(col.resolveCircle({...s.pos},.4,s.pos.y,1.85)).toBe(false);
+      }
+    }
+  }finally{
+    m.disposeBattleObjects();
+    Math.random=saved;
+  }
+});
+
 it('connects every start to ramps, entrances and exits on the outdoor grid',()=>{
-  const goals=[...frostExits.filter(e=>e.y===8),
+  const goals=[...frostExits.filter(e=>e.y===8),{x:frostGarageRamp.x,z:frostGarageRamp.z+3.5},
     ...[...frostMetro,...frostHollowMetro].map(({x,z},i)=>({x,z:z+(i%2?-2:2)})),
     ...frostBuildings.flatMap(b=>[-1,1].map(s=>({x:b.x,z:b.z+s*(b.d/2+3.5)})))];
   for(const entry of frostEntries)for(const q of goals) {
@@ -157,4 +259,34 @@ it('streams nearby details without changing collision or rerolling rooms',()=>{
   const chunks=builder.scenery.children.filter(o=>o instanceof Mesh && !!o.geometry.userData.ranges);
   const vertices=chunks.reduce((sum,o)=>sum+(o as Mesh).geometry.attributes.position.count,0);
   console.info({buildMs:Math.round(built),colliders:col.count,lodBatches:chunks.length,vertices});
+});
+
+it('keeps an escort on the upper deck as the leader moves across and beyond a bridge',()=>{
+  const saved=Math.random;
+  seed(704);
+  const m=new Match(terrain,col,nav,{playerTeam:0,playerClass:'leader',training:false,
+    battle:frostBattle(),frostfall:{entry:frostEntries[2],squad:true}},builder.vehicleSpawns,builder.dyn);
+  try{
+    expect(m.deployPlayer('hq')).toBe(true);
+    m.update(.05);
+    const mate=m.squad[1],leader=m.player;
+    for(const actor of m.soldiers)if(actor!==mate&&actor!==leader){m.kill(actor);actor.respawnT=Infinity;}
+    for(const beast of m.frostfall!.wild.beasts)beast.hp=0;
+    const walk=frostWalks.find(q=>q.a.id==='hs-exchange')!;
+    const roof=frostBridges.find(q=>q.a.id==='hs-salt')!;
+    for(const {a,b,x,y,z} of [walk,{...roof,y:8+4*roof.a.levels}]){
+      mate.pos.set(a.x,y,a.z);
+      leader.pos.set(x,y,z);
+      run(m,4);
+      leader.pos.set(b.x,y,b.z);
+      for(let t=0;t<36;t++){
+        run(m,.5);
+        expect(mate.pos.y).toBeCloseTo(y);
+      }
+      expect(mate.dist2(leader)).toBeLessThan(4**2);
+    }
+  }finally{
+    m.disposeBattleObjects();
+    Math.random=saved;
+  }
 });

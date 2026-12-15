@@ -8,6 +8,8 @@ import { frostSites, frostExits } from './world/Frostfall';
 import { FROST_CAPACITY, type Frostfall, type FrostItem, type FrostPos } from './core/Frostfall';
 import { districtName, flatDistance, frostCourier, FrostEscape, frostTarget, frostWeather, levelName, points, underCover, viaRamp } from './sim/FrostRoute';
 import { keyName } from './core/Bindings';
+import { FrostExploration } from './FrostExploration';
+import { insulation,loadKg,mass,comfortable } from './core/FrostLife';
 
 export const packValue=(bag:FrostItem[])=>bag.reduce((n,i)=>n+i.value,0);
 const hit=(p:FrostPos,q:FrostPos)=>Math.abs(p.y-q.y)<1.5&&flatDistance(p,q)<3.4;
@@ -15,6 +17,7 @@ const hit=(p:FrostPos,q:FrostPos)=>Math.abs(p.y-q.y)<1.5&&flatDistance(p,q)<3.4;
 export class FrostfallSession {
   private view:FrostfallView;
   private beasts:WildView;
+  readonly city:FrostExploration;
   private readonly hud=document.createElement('div');
   private readonly arrow=document.createElement('i');
   private readonly label=document.createElement('b');
@@ -41,7 +44,8 @@ export class FrostfallSession {
     this.nextTheft=elapsed<25?25-elapsed:20-(elapsed-25)%20;
     this.exposure=this.base?.exposure??0;
     this.prior=m.player.pos.clone();
-    this.view=new FrostfallView(g.gr.scene);
+    this.view=new FrostfallView(g.gr.scene,g,m);
+    this.city=new FrostExploration(this,g,m,this.view);
     this.beasts=new WildView(g,m);
     this.hud.id='ffHud';
     this.hud.append(this.arrow,this.label,this.status);
@@ -70,12 +74,18 @@ export class FrostfallSession {
       kills:(this.base?.kills??0)+this.m.player.kills};
   }
   get climate(){
-    return frostWeather(this.g.settings.data.dynWeather?this.stats.time:60,this.ledger.state.runs);
+    return this.city.director.climate(frostWeather(this.g.settings.data.dynWeather?this.stats.time:60,this.ledger.state.runs));
   }
-  get grounded(){return this.climate.name==='Whiteout';}
+  get grounded(){return this.climate.name==='Whiteout'||!!this.city.director.closed(1);}
   get sheltered(){return underCover(this.m.player.pos);}
+  get position(){return this.m.player.pos;}
+  light(){this.g.ui.note(this.city.act({kind:'lamp'}).message);}
   get target(){
-    return frostTarget(points(this.ledger.state),this.m.player.pos,this.waypoint,this.ledger.target(),this.grounded);
+    const options=points(this.ledger.state);
+    const extra=this.waypoint&&this.city.tracks.find(q=>q.id===this.waypoint);
+    if(extra)return extra;
+    return frostTarget(options.filter(q=>!q.id.startsWith('exit')||!this.city.director.closed(Number(q.id.slice(4)))),
+      this.m.player.pos,this.waypoint,this.ledger.target(),this.grounded);
   }
   arrive(){
     const p=this.m.player;
@@ -116,6 +126,8 @@ export class FrostfallSession {
     }
     if(i>=0){
       const exit=frostExits[i];
+      const closed=this.city.director.closed(i);
+      if(closed)return closed;
       if(i===1&&this.grounded)return 'Whiteout · Airlift grounded';
       if(pressed&&this.escape.call(p,this.grounded)){
         if(i!==2){
@@ -124,10 +136,10 @@ export class FrostfallSession {
         }else g.audio.play('clack','sfx',.75,.8);
         g.ui.toast(exit.name,i===2?'Stay inside the ring':'Hold the ring · Hostiles alerted','f',2);
       }
-      return '[E] '+['Call convoy · Hold 10s','Call airlift · Hold 16s','Leave quietly · Hold 4s','Ring Last Bell · Hold 8s'][i];
+      return '[E] '+['Call convoy','Call airlift','Leave quietly','Ring Last Bell'][i]+' · Hold '+exit.route.delay+'s';
     }
     const site=frostSites.find(s=>!run.opened.includes(s.id)&&near(s));
-    if(!site)return '';
+    if(!site)return this.city.use(pressed,near);
     if(this.preview?.id!==run.id+'-'+site.id)this.preview=l.preview(site.id);
     if(!this.preview)return '';
     const item=this.preview;
@@ -140,18 +152,19 @@ export class FrostfallSession {
       }
       this.feedback(result);
     }
-    return '[E] Search · '+item.name+' · '+item.value;
+    return '[E] Search · '+item.name+' · '+item.value+' · '+mass(item)+' kg';
   }
   step(dt:number){
     const {m,g,ledger:l,escape:e}=this,p=m.player;
     if(m.over||!l.run)return;
+    this.city.update(dt);
     this.distance+=p.pos.distanceTo(this.prior);
     this.prior.copy(p.pos);
     // The district boundary is an ordinary street. Debounce short steps
     // across its centre line without unloading either side of the crossing.
-    if(Math.abs(p.pos.z+100)>3&&this.district!==districtName(p.pos)){
+    if(Math.abs(p.pos.z+100)>3&&Math.abs(p.pos.x+184)>2&&this.district!==districtName(p.pos)){
       this.district=districtName(p.pos);
-      g.ui.toast(this.district,p.pos.z< -100?'Rival crews ahead · Shelter at Bellflower House':'Lantern Yard lies to the south','f',3);
+      g.ui.toast(this.district,p.pos.x< -184?'Watch the rooftops · The garage ramp lies south':p.pos.z< -100?'Rival crews ahead · Shelter at Bellflower House':'Lantern Yard lies to the south','f',3);
     }
     const climate=this.climate;
     if(this.weather!==climate.name){
@@ -160,10 +173,11 @@ export class FrostfallSession {
       if(this.grounded||climate.name==='Storm warning'){
         g.audio.frontierCall('signal');
         g.ui.toast(this.weather,this.grounded?'Airfield closed · Find shelter indoors':'Whiteout in 20s · Use the convoy or the tracks','e');
-      }else g.ui.note(this.weather+' · All exits open');
+      }else g.ui.note(this.weather+' · See the map for open routes');
     }
     const safe=m.frostfall!.safe(p.pos);
-    const cold=safe?-10:this.sheltered?-4:climate.cold+g.gr.look.night.value*.35;
+    const ambient=climate.cold+g.gr.look.night.value*.35;
+    const cold=safe?-10:this.sheltered?-4:ambient>0?ambient*insulation(this.city.town,(l.run.field?.meal??0)>this.stats.time):ambient;
     // Hollow hearing stays constant, but their night vision improves after dark.
     m.battle.time=g.gr.look.night.value>.55?'night':'morning';
     const wasCold=this.exposure>=75;
@@ -188,7 +202,8 @@ export class FrostfallSession {
   save(){
     const {m,ledger}=this,p=m.player;
     if(m.over||p.state!=='alive'||!ledger.run||!p.spawnCount)return;
-    const result=ledger.checkpoint(p.pos,this.stats,p.hp,this.exposure,m.frostfall!.snapshot(),this.waypoint||undefined);
+    const result=ledger.checkpoint(p.pos,this.stats,p.hp,this.exposure,m.frostfall!.snapshot(),this.waypoint||undefined,this.city.progress);
+    if(result.ok)this.city.events.length=0;
     this.error=result.ok?'':result.message;
     if(this.error)this.g.ui.note('Checkpoint failed · '+this.error);
     this.nextSave=m.time+15;
@@ -197,7 +212,7 @@ export class FrostfallSession {
     if(!this.m.over||this.delivered)return;
     const {m,ledger}=this,p=m.player.pos;
     const y=Math.max(m.terrain.heightAt(p.x,p.z),m.col.groundTop(p.x,p.z,p.y));
-    const result=ledger.finish(m.winner===m.player.team?'extracted':'dead',{x:p.x,y,z:p.z},this.stats);
+    const result=ledger.finish(m.winner===m.player.team?'extracted':'dead',{x:p.x,y,z:p.z},this.stats,this.city.progress);
     this.delivered=result.ok;
     this.error=result.ok?'':result.message;
   }
@@ -205,6 +220,7 @@ export class FrostfallSession {
     const {m,g,ledger:l,escape:e}=this,p=m.player.pos,r=l.run;
     this.beasts.update(dt);
     if(m.over||!r){this.hud.hidden=true;return;}
+    this.city.draw();
     if(m.time-this.displayedAt<.065)return;
     this.displayedAt=m.time;
     const target=this.target;
@@ -221,7 +237,8 @@ export class FrostfallSession {
     const mapKey=g.touch?'Map':(g.input.padActive?'View':keyName(g.settings.data.binds.KeyM??'KeyM'))+' map';
     this.status.textContent=this.error?'Save failed · '+this.error:
       (safe?safe.name+' · Protected':this.weather+' '+Math.floor(this.exposure)+'% cold')+'   /   Pack '+r.bag.length+'/'+FROST_CAPACITY+
-      ' · '+packValue(r.bag)+'   /   '+r.secured.length+' safe   /   '+mapKey;
+      ' · '+(loadKg(r)>comfortable(this.city.town)?'Heavy ':'' )+loadKg(r)+' kg'+(r.field?.lamp?' · Lit':'')+'   /   '+mapKey+
+      (this.city.director.active?' · Signal':'');
   }
   pins(ctx:CanvasRenderingContext2D,X:(x:number)=>number,Z:(z:number)=>number,size:number){
     const {ledger:l}=this,target=this.target;
@@ -244,6 +261,7 @@ export class FrostfallSession {
   dispose(){
     window.removeEventListener('pagehide',this.pagehide);
     this.hud.remove();
+    this.city.dispose();
     this.view.dispose();
     this.beasts.dispose();
   }

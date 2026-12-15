@@ -25,11 +25,40 @@ export const frostExits=[
 ];
 export const frostMetro=[{x:0,y:8,z:85,name:'South ramp'},{x:0,y:8,z:-85,name:'North ramp'}];
 export const frostHollowMetro=[{x:0,y:8,z:-105,name:'Market ramp'},{x:0,y:8,z:-235,name:'Bell ramp'}];
+export const frostRailStops=[
+  {id:'rail0',name:'Platform Seven',x:9,y:3,z:12},
+  {id:'rail1',name:'Hollow Station',x:9,y:3,z:-165},
+];
+export const frostPower={id:'rail-power',name:'Station breaker',x:-12,y:3,z:12};
+export const frostUndercroft={id:'under-camp',name:'The Undercroft',x:-13,y:3,z:-165,r:7};
+export const frostResearch={id:'aurora-vault',name:'Aurora Vault',x:-27,y:3,z:-75};
+export const frostVaultLift=[
+  {id:'vault-up',name:'Aurora Institute',x:-19,y:8,z:-82},
+  {id:'vault-down',name:'Aurora Vault',x:-19,y:3,z:-82},
+];
+export const frostGarage={id:'mile-garage',name:'Argent Garage',x:-265,y:3,z:29};
+export const frostGarageRamp={id:'ramp4',name:'Garage ramp',x:-265,y:8,z:90};
+export const frostGarageLift=[
+  {id:'mile-up',name:'Mile Freight',x:-259,y:8,z:18},
+  {id:'mile-down',name:frostGarage.name,x:-259,y:3,z:18},
+];
 
 /** The sunken tram line is cut into the same 2.5 m height grid used for
  * character and camera collision. Above it a continuous road deck spans
  * the cut. Keep both ramp ends at exact grid intersections. */
 export function frostGrade(x:number,z:number) {
+  if(x< -240){
+    if(x>=-280&&x<=-250&&z>=10&&z<=65)return 3;
+    if(z>65&&z<90&&Math.abs(x+265)<=5)return 3+(z-65)*.2;
+    return 8;
+  }
+  // Two side galleries continue underneath the streets while the middle
+  // line climbs the original ramps. Their edges follow 2.5 m grid lines.
+  if(z>=-205 && z<=55 && x>=-17.5 && x<=15 && Math.abs(x)>=7.5){
+    if(x<=-12.5 && z>=-42.5 && z<=-30)return .2;
+    return 3;
+  }
+  if(z>=-85 && z<=-62.5 && x>=-32.5 && x<=-17.5)return 3;
   const inside=z>=-95?85-Math.abs(z):65-Math.abs(z+170);
   return 8-5*Math.max(0,Math.min(1,(7.5-Math.abs(x))/2.5,inside/25));
 }
@@ -89,11 +118,21 @@ const lots:Lot[]=[
   ['hs-salt','Salt Exchange','depot',26,24,4,2],
   ['hs-scope','Observatory Row','home',20,26,4,3],
 ];
+const mile:[number,number,...Lot][]=[
+  [-222,75,'fm-outfit','The Winter Arcade','shop',26,24,4,0],
+  [-222,25,'fm-mall','Argent Department Store','shop',30,28,4,2],
+  [-222,-25,'fm-exchange','Crown Exchange','relay',26,24,9,8],
+  [-222,-75,'fm-suites','Opaline Suites','home',24,26,9,7],
+  [-265,25,'fm-parcel','Mile Freight','depot',26,24,4,1],
+  [-265,-25,'fm-trust','Gilt Trust','lab',26,24,9,9],
+];
 export const frostBuildings=lots.map(([id,name,kind,w,d,levels,floor],i)=>{
   const x=i%6*50-125,z=75-Math.floor(i/6)*50;
   const tier:FrostSite['tier']=z>50?1:z< -50?3:2;
   return {id,name,kind,w,d,levels,floor,x,z,tier};
-});
+}).concat(mile.map(([x,z,id,name,kind,w,d,levels,floor])=>({
+  id,name,kind,w,d,levels,floor,x,z,tier:3 as const
+})));
 
 /** Eastbound roof walks align with the south landing, away from the stair
  * cut. The north/south links turn two chains into alternate street routes. */
@@ -105,6 +144,8 @@ export const frostBridges=[
   ['hs-pantry','survey'],['hs-willow','aurora'],['hs-market','glass'],['hs-dye','plant'],
   ['hs-court','hs-law'],['hs-bath','hs-refuge'],['hs-belfry','hs-hotel'],['hs-archive','hs-exchange'],
   ['hs-salt','hs-scope'],
+  ['fm-mall','fm-outfit'],['fm-suites','fm-exchange'],
+  ['fm-parcel','fm-mall'],['fm-trust','fm-exchange'],
 ].map(([first,last])=>{
   const a=frostBuildings.find(b=>b.id===first)!,b=frostBuildings.find(b=>b.id===last)!;
   const across=a.z===b.z;
@@ -120,6 +161,7 @@ const skywalks:[string,string,number][]=[
   ['hs-refuge','hs-tallow',1],['hs-hotel','hs-willow',2],
   ['hs-exchange','hs-market',2],['hs-ash','hs-dye',1],
   ['hs-salt','hs-ash',3],['hs-scope','hs-stores',2],
+  ['fm-exchange','fm-mall',3],['fm-trust','fm-parcel',2],
 ];
 export const frostWalks=skywalks.map(([first,last,floor])=>{
   const a=frostBuildings.find(b=>b.id===first)!,b=frostBuildings.find(b=>b.id===last)!;
@@ -129,17 +171,18 @@ export const frostWalks=skywalks.map(([first,last,floor])=>{
 
 const supplies=frostBuildings.map(({id,name,kind,x,z,floor,tier})=>({id,name,kind,x,y:8+floor*4,z,tier}));
 export const frostSites:FrostSite[]=[
-  ...supplies.filter(b=>b.z>=-100),
+  ...supplies.filter(b=>b.z>=-100&&b.x>=-184),
   {id:'tram',name:'Platform Seven',kind:'metro',x:0,y:3,z:23,tier:2},
   {id:'substation',name:'Flood Control',kind:'metro',x:0,y:3,z:-47,tier:3},
   ...supplies.filter(b=>b.z< -100),
   {id:'hs-platform',name:'Hollow Station',kind:'metro',x:0,y:3,z:-150,tier:3},
   {id:'hs-pump',name:'Ashwater Pump',kind:'metro',x:0,y:3,z:-201,tier:3},
+  ...supplies.filter(b=>b.x< -184),
 ];
 
 export const FROSTFALL:MapDef={
   id:'frostfall',name:'Frostfall',size:600,biome:'Frostfall',season:'Winter',
-  description:'Lantern Yard overlooks a sunken transit line. Cross the Outer Barricades to the tenements of the Hollow Streets.',
+  description:'Leave Lantern Yard for the Outer Barricades, visit the tenements of Hollow Streets or follow the viaduct west to The Frozen Mile.',
   terrain:{seed:6314,base:8,amp:0,freq:.01,detail:0,border:0,siteMin:8,siteMax:8},
   hq:[{x:0,z:115},{x:50,z:-100}],
   objectives:[
@@ -151,7 +194,8 @@ export const FROSTFALL:MapDef={
   ], koth:2,
   roads:[
     ...[-150,-100,-50,0,50,100,150].map(x=>[[x,-265],[x,135]]),
-    ...[-250,-200,-150,-100,-50,0,50,100].map(z=>[[-170,z],[170,z]]),
+    ...[-250,-200,-150,-100,-50,0,50,100].map(z=>[[z>=-100?-280:-170,z],[170,z]]),
+    ...[-200,-244].map(x=>[[x,-109],[x,109]]),
   ],
   trenches:[],fields:[],props:[],vehicles:[],
   vegetation:{treeA:'snowpine',treeB:'dead',forest:1,lone:0,bushes:0,grass:0,rocks:0,tint:[1,1,1],hay:false},

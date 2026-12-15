@@ -2,7 +2,7 @@ import { Color } from 'three/webgpu';
 import { mulberry32 } from '../core/math';
 import { loft, quad, type V3 } from '../render/creatures/Sculpt';
 import { UNIT, type GeoAcc } from './Geo';
-import { frostBuildings } from './Frostfall';
+import { frostBuildings,frostBridges } from './Frostfall';
 import type { FrostWorks } from './FrostfallWorks';
 import { frostSurfaces } from './FrostfallSurfaces';
 
@@ -124,7 +124,8 @@ function marketHall(city:FrostWorks){
     // the arrival camera. Their supports stay beside the original posts.
     a.box(s*8.82,14.05,105.56,5.44,.16,.19,brass);
     a.box(s*8.2,13.31,105.56,3.49,.15,.16,bronze,0,0,s*.43);
-    frostLantern(a,s*5.87,12.56,106.18,1.14);
+    a.box(s*7.63,12.57,105.99,2.39,.127,.52,wood);
+    frostLantern(a,s*8.56,12.56,106.18,.98);
     frostLantern(a,s*8.36,11.71,115.04,.72);
     a.box(s*6.72,12.57,105.97,1.97,.12,.94,wood);
     for(const j of both){
@@ -174,15 +175,38 @@ function arch(a:GeoAcc,x:number,y:number,z:number,side:number,w:number,h:number,
   }
 }
 
+/** Shaped stone pediment. Each bay gets an arched, folded or stepped
+ * outline. The faces follow existing parapets outside the roof routes. */
+function pediment(a:GeoAcc,x:number,y:number,z:number,s:number,w:number,h:number,kind:number){
+  const p=(u:number,v:number,d:number):V3=>[x+u*w*s,y+h*v,z+d*s];
+  const path=kind===0?[[-.5,.24],[-.33,.24],[-.33,.48],[-.19,.48],[-.19,.77],[-.078,.77],
+    [-.078,1],[.078,1],[.078,.77],[.19,.77],[.19,.48],[.33,.48],[.33,.24],[.5,.24]]:
+    kind===1?[[-.5,.22],[-.42,.22],[-.42,.51],[0,1],[.42,.51],[.42,.22],[.5,.22]]:
+    Array.from({length:8},(_,i)=>[i/7-.5,.31+.59*Math.sin(i*Math.PI/7)]);
+  for(let i=0;i<path.length-1;i++){
+    const [u,v]=path[i],[r,t]=path[i+1];
+    quad(a,p(u,0,.126),p(r,0,.126),p(r,t,.126),p(u,v,.126),kind===0?slate:bronze);
+    quad(a,p(u,v,.258),p(r,t,.258),p(r,t,-.224),p(u,v,-.224),snow);
+    quad(a,p(u,v-.055,.258),p(r,t-.055,.258),p(r,t,.258),p(u,v,.258),kind===0?brass:ash);
+    quad(a,p(r,0,-.207),p(u,0,-.207),p(u,v,-.207),p(r,t,-.207),iron);
+  }
+  for(let j=-2;j<=2;j++){
+    const u=j*.114,v=.736-.17*Math.abs(j);
+    quad(a,p(u-.018,.09,.163),p(u+.018,.09,.163),p(u+.018,v,.163),p(u-.018,v,.163),kind===0?brass:chalk);
+  }
+}
 function silhouette(a:GeoAcc,b:Lot) {
   const {x,z,w,d,levels,kind}=b,W=w/2,D=d/2,h=4*levels;
   const terrace=kind==='home',workshop=kind==='depot',clinic=kind==='clinic';
   const gilded=kind==='lab'||kind==='relay'||b.id==='hs-hotel';
   const color=terrace?0x946450:workshop?0x624c41:clinic?0x99968b:gilded?0x647281:ash;
   const rnd=mulberry32(x*37+z*529);
+  const theatre=b.id==='cinema',hotel=b.id==='hs-hotel'||b.id==='fm-suites';
+  const treasury=b.id==='vault'||b.id==='fm-trust'||b.id==='fm-exchange';
+  const store=b.id==='arcade'||b.id==='fm-mall'||b.id==='fm-outfit';
   // Offset pilaster heights give each block its own rising crown. No
   // ornament spans the centre on a roof or covers a skywalk landing.
-  const relief=gilded?3.9:terrace?1.9:clinic?1.3:.72;
+  const relief=gilded?2.43:terrace?1.78:store?1.86:clinic?1.3:.72;
   for(const s of both){
     const front=z+D*s;
     for(const j of both){
@@ -196,6 +220,11 @@ function silhouette(a:GeoAcc,b:Lot) {
         const head=h+(gilded?relief*1.7:.49);
         pier(a,px,8,front,head,.53,color,gilded?brass:slate,s);
         a.box(px,8+head*.5,front+s*.58,.14,head-.9,.18,gilded?brass:bronze);
+        if(!workshop&&(store||gilded||hotel||clinic||terrace&&rnd()>.33)){
+          const h0=gilded||hotel?4.25:store?2.31:1.72;
+          pediment(a,x+j*(W+7.04)*.5,8+h+.09,front,s,W-8.26,h0,
+            store||gilded||hotel?0:clinic?2:1);
+        }
       }
       if(terrace||clinic||b.id==='arcade')arch(a,x+5*j,8+h-1.06,front,s,2.32,.58,chalk);
       if(gilded){
@@ -216,6 +245,31 @@ function silhouette(a:GeoAcc,b:Lot) {
     a.box(x,11.12,front+s*1.84,5.8,.31,.18,iron);
     a.box(x,11.27,front+s*1.86,5.95,.11,.23,brass);
     a.box(x,11.37,front+s*1.87,5.99,.14,.25,snow);
+    // Brass crown and porcelain bulbs on surviving theatre, hotel and
+    // shopping canopies. These are below the elevated walkways.
+    if(theatre||hotel||store){
+      const tint=theatre?wine:hotel?bronze:0x305c60;
+      const lip=front+s*1.937;
+      a.box(x,11.054,lip,5.85,.282,.16,tint);
+      for(let k=-8;k<=8;k++)
+        a.prim(UNIT.ico,x+.326*k,11.061,lip+s*.112,.154,.157,.148,k%3?ochre:cream);
+      for(const j of both){
+        const u=x+2.57*j;
+        a.box(u,10.646,lip,.227,.946,.199,tint);
+        for(let i=0;i<4;i++)
+          a.prim(UNIT.ico,u,10.327+.192*i,lip+s*.117,.111,.116,.123,ochre);
+      }
+    }
+    if(treasury){
+      for(const j of both){
+        const u=x+j*2.38;
+        a.prim(UNIT.cyl,u,9.48,front+s*.608,.574,2.84,.588,chalk);
+        for(const k of [0,1]){
+          a.prim(UNIT.cyl,u,8.21+k*2.562,front+s*.608,.799,.338,.799,slate);
+          a.prim(UNIT.cyl,u,8.393+k*2.201,front+s*.608,.706,.112,.697,brass);
+        }
+      }
+    }
     if((clinic||kind==='shop'||b.id==='hs-hotel')&&s>0)
       awning(a,x-5,11.95,front+.03,5.22,2.47,clinic?wine:b.id==='bakery'?0xb17a3e:0x48624d);
     // Projecting flutes hide the seams between broken window bays.
@@ -226,6 +280,31 @@ function silhouette(a:GeoAcc,b:Lot) {
     }
     a.box(x,8+h-.09,front+.33*s,w+.8,.34,.54,slate);
     a.box(x,8+h+.09,front+.36*s,w+.86,.11,.62,snow);
+  }
+}
+
+// Drifts taper from each truss towards the strip of boards worn clean
+// by runners. Fit the irregular edge with a single ribbon of triangles.
+function bridgeSnow(city:FrostWorks){
+  for(const {x,z,a,w,d,across} of frostBridges){
+    const g=city.acc(x,z),r=mulberry32(x*123+z*944),length=across?w:d;
+    const floor=8+4*a.levels;
+    for(const s of both){
+      const p=(t:number,u:number,y:number):V3=>across?[x+t*s,floor+y,z+u*s]:[x-u*s,floor+y,z+t*s];
+      const n=Math.ceil(length/.87);
+      let t=-length/2,w0=1.15,h=.184;
+      for(let i=0;i<n;i++){
+        const v=(i+1)*length/n-length/2;
+        const w1=.74+r()*.69,height=.079+r()*.19;
+        quad(g,p(t,1.73,h),p(v,1.73,height),p(v,w1,.028),p(t,w0,.028),i%4?0xc9d4e3:snow);
+        quad(g,p(t,1.73,.014),p(v,1.73,.014),p(v,1.73,height),p(t,1.73,h),slate);
+        if(i%4===0){
+          quad(g,p(t,1.702,.19),p(v,1.702,.91),p(v,1.702,1),p(t,1.702,.28),bronze);
+          quad(g,p(t,1.699,.28),p(v,1.699,1),p(v,1.699,.91),p(t,1.699,.19),bronze);
+        }
+        t=v;h=height;w0=w1;
+      }
+    }
   }
 }
 
@@ -268,5 +347,6 @@ export function frostArchitecture(city:FrostWorks){
     balconies(city,b);
   }
   marketHall(city);
+  bridgeSnow(city);
   frostSurfaces(city);
 }

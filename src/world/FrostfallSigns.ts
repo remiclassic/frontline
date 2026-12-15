@@ -1,5 +1,6 @@
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three/webgpu';
 import { frostBuildings, frostWalks } from './Frostfall';
+import { frostVenues } from './FrostfallAddresses';
 import type { FrostWorks } from './FrostfallWorks';
 
 const ink=0x293746, silver=0xb5c4cb, gold=0xf0ab47;
@@ -11,12 +12,12 @@ const paint={home:'#7a4036',clinic:'#236460',depot:'#654531',shop:'#32556e',lab:
 export function frostSigns({world,acc}:FrostWorks){
   if(typeof document==='undefined')return;
   const sheet=document.createElement('canvas');
-  sheet.width=2048;sheet.height=80*Math.ceil((frostBuildings.length+18)/4)+300;
+  sheet.width=2048;sheet.height=80*Math.ceil((frostBuildings.length*2+26)/4)+300;
   const c=sheet.getContext('2d');
   if(!c)return;
   const positions:number[]=[],uv:number[]=[];
   let count=0;
-  const board=(text:string,number:string,colour:string,x:number,y:number,z:number,w:number,offset=0)=>{
+  const board=(text:string,number:string,colour:string,x:number,y:number,z:number,w:number,offset=0,side=false)=>{
     const left=count%4*512,top=Math.floor(count++/4)*80;
     const enamel=c.createLinearGradient(left,top,left,top+80);
     enamel.addColorStop(0,'#18232f');enamel.addColorStop(.19,colour);
@@ -40,13 +41,14 @@ export function frostSigns({world,acc}:FrostWorks){
       const zz=z+offset*sign;
       if(offset || sign===1){
         const a=acc(x,zz);
-        a.box(x,y,zz,w+.21,height+.15,.17,ink);
-        a.box(x,y+height*.5+.1,zz,w+.28,.12,.31,silver);
-        for(const end of [-1,1])a.box(x+end*w*.47,y,zz,.12,height+.17,.18,gold);
+        a.box(x,y,zz,side?.17:w+.21,height+.15,side?w+.21:.17,ink);
+        a.box(x,y+height*.5+.1,zz,side?.31:w+.28,.12,side?w+.28:.31,silver);
+        for(const end of [-1,1])a.box(x+(side?0:end*w*.47),y,zz+(side?end*w*.47:0),.12,height+.17,.12,gold);
       }
       for(const i of [0,1,2,0,2,3]){
         const u=Number(i===1||i===2),v=Number(i>1);
-        positions.push(x+sign*(u-.5)*w,y+(v-.5)*height,zz+sign*.1);
+        if(side)positions.push(x+sign*.1,y+(v-.5)*height,zz-sign*(u-.5)*w);
+        else positions.push(x+sign*(u-.5)*w,y+(v-.5)*height,zz+sign*.1);
         uv.push((left+1+u*510)/sheet.width,1-(top+79-v*78)/sheet.height);
       }
     }
@@ -54,6 +56,16 @@ export function frostSigns({world,acc}:FrostWorks){
   frostBuildings.forEach((b,i)=>{
     const walk=frostWalks.some(w=>w.floor===1&&(w.a===b||w.b===b));
     board(b.name,String(i+1).padStart(2,'0'),paint[b.kind],b.x+(walk?5.13:0),11.93,b.z,walk?4.86:5.75,b.d/2+.59);
+    // Recognisable street-level trade signs at destinations. Other
+    // titles hang inside, between the vestibule and the first stair.
+    const q=frostVenues[b.id],a=acc(b.x,b.z);
+    if(['cinema','ward','dispatch','vault','arcade','hs-hotel'].includes(b.id)||b.id.startsWith('fm-')){
+      board(q.role,'◆',paint[b.kind],b.x,10.535,b.z,4.58,b.d/2+1.926);
+    }else{
+      const z=b.z+b.d/2-3.57;
+      board(q.role,'◆',paint[b.kind],b.x,11.12,z,4.26);
+      for(const s of [-1,1])a.box(b.x+s*1.71,11.59,z,.063,.41,.061,silver);
+    }
   });
   for(const z of [-84,84])board('Service line','↓','#116766',0,12.49,z,6.67,.49);
   board('Lantern Yard','01','#7b3d28',0,16.17,105.56,8.46);
@@ -73,6 +85,11 @@ export function frostSigns({world,acc}:FrostWorks){
   board('Last Bell','N','#78342c',100,14.25,-264,9,2.48);
   board('Soup kitchen','01','#78342c',-13.5,14.56,111.86,6.1);
   board('Dispensary','+','#35524a',13.5,14.56,111.86,6.1);
+  board('Mara · Tailor','M','#782d32',-8.18,10.66,118,4.52,0,true);
+  board('Kit · Mechanic','K','#225449',8.18,10.66,118,4.52,0,true);
+  for(const s of [-1,1])for(const j of [-1,1])acc(0,118).box(s*8.18,11.33,118+j*1.91,.067,.64,.067,gold);
+  board('Roe · The Stove','R','#78342c',-4.5,11.06,125.34,5.28);
+  board('Noticeboard','!','#723e29',6.72,9.52,106.16,3.07);
   for(const b of frostBuildings.filter(b=>b.id==='aid'||b.id==='hs-refuge')){
     const hospital=b.id==='aid';
     board(hospital?'Triage':'Shelter','+',hospital?'#873723':'#386454',b.x,10.99,b.z-4.14,3.98);

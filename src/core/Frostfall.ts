@@ -4,6 +4,8 @@ import { acquire, credit, levelOf, seedFor } from '../loot/Economy';
 import { commit, readLocker } from '../loot/Store';
 import type { Kind, Profile } from '../loot/Types';
 import { frostEntries, frostSites, type FrostSite } from '../world/Frostfall';
+import {changeLife,newField,newLife,residents,type CityAction,type CityContact} from './FrostLife';
+import {frostPolitics,type FrostPolitics,type FrostEvent} from '../sim/FrostCity';
 import {
   beastId, fieldNotes, frostGoods, FROST_CAPACITY, FROST_INSURANCE, FROST_MISSIONS, FROST_RECOVERY_MS,
   type FrostCheckpoint, type FrostGood, type FrostItem, type FrostPos, type FrostResult, type FrostRun,
@@ -20,6 +22,22 @@ const contract=(run:FrostRun)=>FROST_MISSIONS.find(m=>m.id===run.mission)!;
 const sites=new Map(frostSites.map(site=>[site.id,site]));
 const point=({x,y,z}:FrostPos)=>({x,y,z});
 const stats=({time,distance,kills}:FrostStats)=>({time,distance,kills});
+export type CityProgress={politics:FrostPolitics;events:readonly FrostEvent[]};
+// Event rewards and the simulation clock must commit together. A failed write
+// leaves the events with the session for the next save or final settlement.
+function applyCity(s:FrostState,account:Profile,progress?:CityProgress){
+  if(!progress)return;
+  const city=s.city??=newLife(),field=s.active!.field??=newField();
+  city.politics=frostPolitics(progress.politics);
+  for(const e of progress.events){
+    if(field.events.includes(e.id))continue;
+    field.events.push(e.id);
+    if(field.events.length>128)field.events.shift();
+    if(e.kind==='distress'&&city.residents<residents.length)city.residents++;
+    city.supplies+=e.kind==='distress'&&city.yard.includes('hall')?4:2;
+    account.credits+=20;
+  }
+}
 
 // A site's first roll decides between workshop materials and equipment.
 // Repeated entries weight the local stock. Gear rarity follows locker tables.
@@ -123,8 +141,12 @@ export class Frostfall {
       return 'Entering '+entry;
     });
   }
-  checkpoint(pos:FrostPos,progress:FrostStats,hp:number,exposure=0,resume?:FrostCheckpoint['resume'],waypoint?:string){
-    return this.during(r=>{
+  cityAction(action:CityAction,contact:CityContact){
+    return this.during((_,s,p)=>changeLife(s,p,action,contact));
+  }
+  checkpoint(pos:FrostPos,progress:FrostStats,hp:number,exposure=0,resume?:FrostCheckpoint['resume'],waypoint?:string,city?:CityProgress){
+    return this.during((r,s,p)=>{
+      applyCity(s,p,city);
       r.checkpoint={...point(pos),...stats(progress),hp,exposure,resume,waypoint};
       return 'Expedition saved';
     });
@@ -210,8 +232,9 @@ export class Frostfall {
       return 'A scavenger took '+taken.name;
     });
   }
-  finish(result:FrostResult,pos:FrostPos,progress:FrostStats){
+  finish(result:FrostResult,pos:FrostPos,progress:FrostStats,city?:CityProgress){
     return this.during((r,s,p)=>{
+      applyCity(s,p,city);
       const mission=contract(r),escaped=result==='extracted',dead=result==='dead';
       const completed=escaped&&r.stage===mission.sites.length;
       const rep=completed?mission.rep:0,bonus=completed?mission.credits:0;
@@ -227,6 +250,11 @@ export class Frostfall {
       p.xp+=xp;
       p.credits+=bonus;
       s.rep+=rep;
+      if(escaped&&secured.length)(s.city??=newLife()).supplies+=secured.length;
+      if(completed){
+        const town=s.city??=newLife(),politics=town.politics??=frostPolitics();
+        politics.standings.free=Math.min(100,politics.standings.free+rep);
+      }
       const value=secured.reduce((v,i)=>v+i.value,0);
       const credits=bonus+secured.reduce((v,i)=>v+(i.good?i.value:0),0);
       s.report={...stats(progress),result,mission:r.mission,completed,secured,lost,value,xp,credits,rep};

@@ -5,15 +5,16 @@ import { Frostfall, FROST_MISSIONS, type FrostPos } from '../src/core/Frostfall'
 import { LOCKER_KEY, newProfile, readProfile } from '../src/loot/Store';
 import { frostBattle } from '../src/sim/Frostfall';
 import {
-  flatDistance, frostCourier, FrostEscape, frostRoutes, frostWeather, levelName, points, underCover,
+  flatDistance, frostCourier, FrostEscape, frostRoutes, frostWeather, levelName, points, underCover, viaRamp,
 } from '../src/sim/FrostRoute';
 import { Match } from '../src/sim/Match';
-import { FROSTFALL, frostExits, frostHaven, frostSites } from '../src/world/Frostfall';
+import { FROSTFALL, frostExits, frostHaven, frostSites, frostWalks } from '../src/world/Frostfall';
+import { frostRailStops, frostPower, frostGarageLift, frostGarage, frostGarageRamp, frostVaultLift } from '../src/world/Frostfall';
 import { seed, world } from './harness';
 
 // Keep real terrain, colliders, actors, rules, event dispatch and locker writes.
 // These checks do not need a canvas or an audio device.
-vi.mock('../src/render/FrostfallView',()=>({FrostfallView:class {dispose(){}}}));
+vi.mock('../src/render/FrostfallView',()=>({FrostfallView:class {rail={depart(){},draw(){}};dispose(){}}}));
 vi.mock('../src/render/WildView',()=>({WildView:class {dispose(){}}}));
 
 const site=(id:string)=>frostSites.find(s=>s.id===id)!;
@@ -74,6 +75,49 @@ function deploy(store=memory(),mission='watch'){
 }
 
 describe('Frostfall routes',()=>{
+  it('restores electric service once and resumes beside the north-bound train before returning',()=>{
+    const a=deploy(),[south,north]=frostRailStops;
+    const supplies=a.session.city.town.supplies;
+    expect(a.interact(south)).toContain('No service');
+    expect(a.session.waypoint).toBe(frostPower.id);
+    expect(a.interact({...frostPower,y:8})).toBe('');
+    expect(a.interact(frostPower)).toContain('Restore');
+    expect(a.session.city.town.supplies).toBe(supplies-2);
+    expect(a.interact(south)).toContain(north.name);
+    expect(a.p.pos.z).toBeCloseTo(north.z);
+    a.session.save();
+    const b=deploy(a.store);
+    expect(b.session.city.town.rail).toBe(true);
+    expect(b.p.pos.y).toBeCloseTo(3);
+    expect(b.p.pos.z).toBeCloseTo(north.z);
+    expect(b.interact(north)).toContain(south.name);
+    expect(b.p.pos.z).toBeCloseTo(south.z);
+    expect(b.session.city.town.supplies).toBe(supplies-2);
+  });
+
+  it('offers matching lift controls on both levels and marks the garage approach from outside',()=>{
+    const a=deploy();
+    expect(viaRamp(frostHaven,frostGarage)).toEqual(frostGarageRamp);
+    for(const [top,base] of [frostVaultLift,frostGarageLift]){
+      expect(a.interact(top)).toContain(base.name);
+      expect(a.p.pos.y).toBeCloseTo(base.y);
+      expect(a.interact(base)).toContain(top.name);
+      expect(a.p.pos.y).toBeCloseTo(top.y);
+    }
+  });
+
+  it('guides underground transfers beneath North Gate and keeps surface ramp guidance',()=>{
+    const old=site('substation'),next=site('hs-platform'),gate={x:0,y:8,z:-94};
+    expect(viaRamp(old,next)).toMatchObject({x:0,y:3,z:-52});
+    expect(viaRamp(gate,next)?.z).toBe(-105);
+    expect(viaRamp(next,old)).toMatchObject({x:0,y:3,z:-141});
+    expect(viaRamp(gate,old)?.z).toBe(-85);
+    expect(viaRamp(next,site('hs-pump'))).toBeUndefined();
+    expect(viaRamp({x:0,y:8,z:-255},site('hs-pump'))?.z).toBe(-235);
+    expect(viaRamp({x:0,y:7,z:-110},next)).toBeUndefined();
+    for(const bridge of frostWalks)expect(underCover(bridge)).toBe(true);
+  });
+
   it('distinguishes streets, interiors, roofs and tracks at the same horizontal address',()=>{
     expect(levelName(site('aid'))).toBe('Street');
     expect(levelName(site('dispatch'))).toBe('Floor 2');
@@ -119,6 +163,26 @@ describe('Frostfall routes',()=>{
 });
 
 describe('The Outer Barricades expedition',()=>{
+  it('keeps both districts in one expedition through a transfer, a save and a return trip',()=>{
+    const a=deploy(memory(),'undercurrent');
+    a.interact(site('hs-platform'));
+    a.interact(site('hs-pump'));
+    const run=a.ledger.run!.id,items=a.ledger.run!.bag.map(i=>i.id);
+    a.move({x:0,y:8,z:-94});
+    a.session.save();
+    const b=deploy(a.store);
+    expect(b.ledger.run!.id).toBe(run);
+    expect(b.session.target.id).toBe('substation');
+    expect(b.interact(site('hs-platform'))).toBe('');
+    b.interact(site('substation'));
+    b.interact(service);
+    b.elapse(4);
+    b.m.update(.05);
+    const r=b.ledger.state.report!;
+    expect(r.completed).toBe(true);
+    expect(r.secured.map(i=>i.id)).toEqual([...items,run+'-substation']);
+  });
+
   it('exposes every cache from its own floor and refuses to search through the road deck',()=>{
     const {ledger,interact}=deploy();
     for(const address of frostSites){
@@ -130,7 +194,7 @@ describe('The Outer Barricades expedition',()=>{
     expect(ledger.run!.opened).toHaveLength(0);
   });
 
-  it.each(FROST_MISSIONS.map((contract,j)=>{const i=[0,1,2,3,2,3][j];return {contract,exit:frostExits[i].name,i};}))(
+  it.each(FROST_MISSIONS.map((contract,j)=>{const i=[0,1,2,3,2,3,0,1,2][j];return {contract,exit:frostExits[i].name,i};}))(
     'delivers a contract via $exit and settles once',({contract,i})=>{
       const {ledger,session,g,m,interact,elapse,store}=deploy(memory(),contract.id);
       const alert=vi.spyOn(m.frostfall!,'alert');

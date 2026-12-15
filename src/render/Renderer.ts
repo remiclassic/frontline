@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { underCover } from '../sim/FrostRoute';
 import type { VegLod, VegRanges } from './VegLod';
 import { AncientHorizon } from './AncientHorizon';
 import { Phenomena } from './Phenomena';
@@ -207,6 +208,7 @@ export class GameRenderer {
 
   setLandscape(map: MapDef, terrain: Terrain, veg?: VegLod) {
     this.landscape = map;
+    LOOK.winterCity.value=map.id==='frostfall'?1:0;
     this.envKey = '';
     LOOK.fogBase.value = map.terrain.base + map.terrain.amp * .35;
     this.weatherField.setTerrain(terrain);
@@ -232,6 +234,7 @@ export class GameRenderer {
     this.area = region(this.landscape, precip);
     const air = atmosphere(this.area, T, weather, look.sky);
     const { hor, mid, zen, cloud } = air;
+    const city=this.landscape?.id==='frostfall';
     let sunI = T.sunI, hemiI = T.hemiI;
     this.fogNearMul = this.inValley?.22:1; this.fogFarMul = T.fog;
     if (weather !== 'clear') {
@@ -246,6 +249,20 @@ export class GameRenderer {
     if (WOODLAND) sunCol.multiply(new THREE.Color(1.07, .975, .90).lerp(new THREE.Color(1,1,1),night));
     if (precip === 'snow') sunCol.lerp(new THREE.Color(0xb5f1ff), (weather === 'rain' ? .68 : .23) * (1-night));
     this.fogFarMul *= look.fog;
+    if(city){
+      const day=1-night;
+      // Cool indirect light behind warm window glass. Preserve the
+      // separation of the city blocks without veiling the nearest street.
+      hor.lerp(new THREE.Color(0xd8def0),.44*day);
+      mid.lerp(new THREE.Color(0x8495ae),.65*day);
+      zen.lerp(new THREE.Color(0x516680),.67*day);
+      cloud.lerp(new THREE.Color(0xdde1ee),.56*day);
+      air.fill.lerp(new THREE.Color(0xc4d4ed),.45*day);
+      air.ground.lerp(new THREE.Color(0x9296ac),.34*day);
+      air.fog.lerp(new THREE.Color(0xb5c6df),.59*day);
+      this.fogNearMul*=.66;
+      this.fogFarMul*=.9;
+    }
     const clear = weather === 'clear';
     const E = this.env;
     E.c = [[this.sun.color, sunCol], [this.hemi.color, air.fill], [this.hemi.groundColor, air.ground],
@@ -265,7 +282,7 @@ export class GameRenderer {
       [LOOK.wet, 'value', wet ? 1 : 0], [LOOK.ice,'value',precip==='snow' ? .67 : 0],
       [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' && this.landscape?.id!=='frostfall' ? 1 : look.snow ?? .55) : 0],
       [LOOK.fogHeight, 'value', weather === 'fog' ? .22 : weather === 'rain' ? .47 : .98],
-      [LOOK.sat, 'value', (clear ? 1.08 : .96)-night*.14], [LOOK.contrast, 'value',1.045-night*.07],
+      [LOOK.sat, 'value', (city ? .86 : clear ? 1.08 : .96)-night*.14], [LOOK.contrast, 'value',(city?1.06:1.045)-night*.07],
       [this.renderer as unknown as { value: number }, 'toneMappingExposure', T.exp * look.exposure]];
     if (this.envSnap || !ease) { this.easeEnv(1); this.previousFlash=0; this.envSnap = false; }
     this.ambientK = (1-night*.6) * (weather === 'clear' ? 1 : 0.85);
@@ -462,7 +479,7 @@ export class GameRenderer {
     this.sky.position.copy(cp);
     this.isles.update(dt, cp, LOOK.detail.value > 0, this.settings.data.reducedMotion);
     this.horizon.update(this.isles.offset,LOOK.detail.value>0);
-    this.clouds.visible=this.fx.clouds&&!this.inValley;
+    this.clouds.visible=this.fx.clouds&&!this.inValley&&this.landscape?.id!=='frostfall';
     this.clouds.position.copy(cp);
     this.clouds.rotation.y=(this.cloudAngle+=dt*.0024*LOOK.wind.value);
     this.hemi.intensity-=this.previousFlash;
@@ -481,7 +498,8 @@ export class GameRenderer {
     LOOK.storm.value=this.rainK*(this.rainfall===null ? wx.storm : strength);
     this.previousFlash=LOOK.lightning.value=this.settings.data.reducedMotion ? 0 : wx.flash*this.rainK*.58+this.phenomena.light;
     this.hemi.intensity+=this.previousFlash;
-    this.weatherField.update(dt, cp, this.area, this.rainK, strength, this.particleScale,
+    const covered=this.landscape?.id==='frostfall'&&underCover(cp);
+    this.weatherField.update(dt, cp, this.area, covered?0:this.rainK, strength, this.particleScale,
       LOOK.detail.value > 0, this.settings.data.reducedMotion);
     LOOK.fogNear.value = fg.near; LOOK.fogFar.value = fg.far;
     this.fill.position.set(cp.x - this.sunDir.x * 100, cp.y + 60, cp.z - this.sunDir.z * 100);

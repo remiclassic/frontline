@@ -15,6 +15,7 @@ export const LOOK = {
   /** strength of the painted surface grain (0 = flat vertex colour) */
   detail: uniform(1),
   night: uniform(0),
+  winterCity: uniform(0),
   worldSpan: uniform(800),
   storm: uniform(0),
   lightning: uniform(0),
@@ -276,7 +277,12 @@ const skyColor = Fn(([dir]: [any]) => {
   // cloud deck projected on a flat layer overhead
   const uv = dir.xz.div(max(y, 0.0).add(0.12)).mul(1.28).add(vec2(time.mul(0.006), time.mul(0.0025)));
   // three octaves from the shared noise texture, each drifting at its own pace so the deck slowly changes shape
-  const facets = (q:any): any => (texture(NOISE_TEX,q.div(NOISE_CELLS)) as any).b.mul(2).sub(1);
+  // The city's low ceiling uses the smooth noise channels of the same
+  // three taps. Leave the faceted deck in place for the other maps.
+  const facets = (q:any): any => {
+    const texel:any=texture(NOISE_TEX,q.div(NOISE_CELLS));
+    return mix(texel.b,texel.r,LOOK.winterCity).mul(2).sub(1);
+  };
   const big = facets(uv.mul(1.3).add(vec2(time.mul(0.0011), 0)));
   const small = facets(uv.mul(3.7).sub(vec2(4, time.mul(0.0019))));
   const detail = facets(uv.mul(7.4).add(vec2(time.mul(0.003), 3.7)));
@@ -289,7 +295,12 @@ const skyColor = Fn(([dir]: [any]) => {
   const cloudLight = mix(lit.mul(vec3(0.76,0.84,1.0)),lit.mul(vec3(1.18,1.08,0.96)),crest);
   // A broken high veil above the sculpted, lower cumulus banks.
   const veil = LOOK.cover.mul(.74).sub(.14).clamp(.16,.75);
-  col = mix(col, cloudLight.mul(LOOK.storm.mul(-.38).add(1)), dens.mul(veil).mul(sd.pow(64).mul(LOOK.sunVis).oneMinus()));
+  const ceiling=smoothstep(.045,.44,n.add(small.mul(.065))).mul(.64).add(.27)
+    .mul(smoothstep(-.01,.22,y)).mul(LOOK.cloudsOn);
+  const snowLight=mix(LOOK.cloudShade,LOOK.cloudCol,smoothstep(.08,.86,n.add(small.mul(.14)).add(detail.mul(.08))))
+    .add(LOOK.sunCol.mul(pow(sd,12)).mul(.34).mul(LOOK.sunVis));
+  const light=mix(cloudLight,snowLight,LOOK.winterCity).mul(LOOK.storm.mul(-.38).add(1));
+  col = mix(col, light, mix(dens.mul(veil),ceiling,LOOK.winterCity).mul(sd.pow(64).mul(LOOK.sunVis).oneMinus()));
   col = col.add(LOOK.lightning.mul(vec3(.37,.45,.79)));
   // horizon haze
   col = mix(col, LOOK.hor, float(1).sub(smoothstep(-0.02,0.14,y)).mul(0.9));

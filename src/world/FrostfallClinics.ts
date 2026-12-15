@@ -1,5 +1,5 @@
 import { Color } from 'three/webgpu';
-import { loft, type V3 } from '../render/creatures/Sculpt';
+import { loft,quad,type V3 } from '../render/creatures/Sculpt';
 import { UNIT, type GeoAcc } from './Geo';
 import { frostLantern } from './FrostfallArchitecture';
 import type { frostBuildings } from './Frostfall';
@@ -53,6 +53,35 @@ function reception(a:GeoAcc,shelter:boolean) {
   a.prim(UNIT.dome,2.59,1.278,2.51,.23,.26,.23,copper);
   a.prim(UNIT.cyl6,2.59,1.424,2.51,.06,.058,.06,wood);
   a.box(2.62,1.284,1.59,.13,.145,.27,wine,0,.16,.19);
+  // An open triage file, coloured tabs and a wind-up telephone with
+  // a brass dial. Both rest on the curved end of the receiving desk.
+  const x=2.97,z=4.488;
+  a.box(2.54,1.231,3.959,.317,.047,.446,teal,0,-.18);
+  for(let i=0;i<3;i++){
+    a.box(2.54,1.266+i*.016,3.956,.292,.015,.386,enamel,0,i*.04-.19);
+    a.box(2.386,1.274+i*.016,3.867+i*.077,.086,.017,.064,i%2?teal:wine);
+  }
+  for(let i=0;i<5;i++)a.box(2.458+i*.042,1.31,3.942,.013,.009,.214+(i%2)*.052,lead,0,-.11);
+  a.box(x,1.262,z,.431,.121,.62,dark);
+  a.box(x+.03,1.398,z,.363,.239,.515,teal,0,0,.268);
+  a.prim(UNIT.cyl16,x-.114,1.466,z,.245,.043,.245,copper,0,0,.781);
+  a.prim(UNIT.cyl,x-.141,1.489,z,.104,.051,.104,dark,0,0,.781);
+  a.prim(UNIT.cyl,x+.065,1.638,z,.084,.519,.089,dark,Math.PI/2);
+  for(const j of both){
+    a.prim(UNIT.cyl,x+.066,1.593,z+j*.237,.183,.141,.189,dark);
+    a.prim(UNIT.cyl,x+.066,1.537,z+j*.237,.191,.032,.194,copper);
+    a.box(x+.063,1.527,z+j*.154,.063,.215,.055,wood);
+  }
+  for(let i=0;i<8;i++){
+    const t=i*.785;
+    a.prim(UNIT.ico,x-.136+Math.sin(t)*.062,1.488+Math.sin(t)*.062,z+Math.cos(t)*.089,.031,.03,.03,dark);
+  }
+  // Faded paint and missing edging along the tiled soffit.
+  for(const h of [2.633,3.313])a.box(2.265,h,2.71,.041,.051,3.44,copper);
+  for(let i=0;i<9;i++){
+    const v=1.172+i*.382,w=i===5?.079:.191;
+    a.box(2.271,2.708+(i%3)*.264,v,.029,.037,w,lead);
+  }
   if(shelter){
     for(const h of [1.3,1.52,1.74])a.box(2.94,h,4.52,.41,.19,.43,h===1.52?mint:wine);
     frostLantern(a,2.52,2.61,.58,.8);
@@ -124,6 +153,26 @@ export function clinicDetails(a:GeoAcc,b:Lot,floor:number) {
   if(full&&!floor){
     reception(a,shelter);
     waitingRoom(a,-W+1.18,shelter);
+    // Bent sign brackets, twin copper steam pipes and a fluted screen
+    // in the unused corner beside the entrance. The fabric is draped
+    // over its rail and split into two uneven tails.
+    for(const j of both){
+      a.prim(UNIT.cyl6,-2.164+j*.117,3.437,0,.111,D*1.9,.111,j>0?copper:lead,Math.PI/2);
+      a.prim(UNIT.cyl6,-2.164+j*.117,3.437,-4.04,.161,.111,.158,dark,Math.PI/2);
+      a.box(-2.164+j*.117,3.535,1.95,.133,.456,.027,lead);
+    }
+    const u=-2.81,v=1.77;
+    a.box(u,2.893,v,.081,.077,2.25,lead);
+    for(let i=0;i<11;i++){
+      const q=v+.181*(i-5.5);
+      const p=(k:number,top:boolean):V3=>[u+(i+k)%2*.17+(top?0:.074),
+        top?2.903:.58+.22*Math.cos((i+k)*.46)+((i+k)===4?.37:0),q+k*.181];
+      quad(a,p(1,false),p(0,false),p(0,true),p(1,true),i%2?mint:teal);
+      quad(a,p(0,false),p(1,false),p(1,true),p(0,true),i%2?mint:teal);
+      a.prim(UNIT.cyl6,u,2.94,q,.057,.16,.069,copper);
+    }
+    a.box(-2.224,.098,1.141,.411,.106,.33,enamel,0,.198);
+    for(let i=0;i<4;i++)a.prim(UNIT.cyl6,-2.141+i*.083,.22,1.18,.079,.17,.082,i===1?copper:teal);
   }
   // Frame the ward with a curtain rail and a recovered row of bed lamps.
   for(const s of both){
@@ -143,13 +192,6 @@ export function clinicDetails(a:GeoAcc,b:Lot,floor:number) {
       .09,2.46,.37,j%2?mint:0x789d8b,0,j%2?.38:-.38);
   }
   if(!full)return;
-  // A jammed lift against the rear return, sealed with sloping tape.
-  a.box(4.86,y+1.54,-6.01,3.29,3.08,.12,lead);
-  for(const j of both){
-    a.box(4.86+j*.71,y+1.4,-6.1,1.37,2.79,.08,glass);
-    a.box(4.86,y+1.34,-6.19,3.22,.17,.051,0xdb9c37,0,0,j*.46);
-  }
-  a.box(4.86,y+2.906,-6.1,.44,.17,.061,red);
   // Bottles and paperwork in a glazed pharmacy cupboard.
   a.box(4.94,y+1.58,-5.5,3.12,2.76,.48,teal);
   for(let i=0;i<3;i++){

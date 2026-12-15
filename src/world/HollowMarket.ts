@@ -3,6 +3,7 @@ import { plate, tri, type V3 } from '../render/creatures/Sculpt';
 import { MAT_METAL, MAT_WOOD } from './Colliders';
 import { UNIT, type GeoAcc } from './Geo';
 import type { FrostWorks } from './FrostfallWorks';
+import { Finish, finish, hangingLamp, snowBank, tarpaulin } from './FrostfallStreetArt';
 
 const iron=0x425161,black=0x232e39,steel=0x7d94a5,wood=0x754934,plank=0xa77550,amber=0xef9b32;
 const snow=0xe2edf8,canvas=0xebd298,blue=0x345977,red=0xa4382d,teal=0x347775;
@@ -28,7 +29,8 @@ function garland(a:GeoAcc,x:number,y:number,z:number,w:number,lit:boolean){
   }
 }
 
-function stall({world,acc,nav,random}:FrostWorks,x:number,z:number,paint:number,kind:number) {
+function stall(city:FrostWorks,x:number,z:number,paint:number,kind:number) {
+  const {world,acc,nav,random}=city;
   const a=acc(x,z);
   world.box(x,8,z,1.73,.89,4.84,0,wood,true,MAT_WOOD);
   nav.blockRect(x,z,.94,2.45,0,false);
@@ -41,16 +43,37 @@ function stall({world,acc,nav,random}:FrostWorks,x:number,z:number,paint:number,
       a.box(x+s*.84,9.66,z+t*2.29,.14,3.32,.14,wood);
       a.box(x+s*.67,11.04,z+t*2.29,1.8,.12,.16,wood,0,0,-s*.4);
     }
-    for(let i=0;i<7;i++){
-      const v=z+(i-3)*.74,c=i%2?canvas:paint;
-      const wet=kind===2 && s>0 && i===4;
-      const edge=x+s*1.62,y=10.72-(wet?.65:0);
-      // Each sewn stripe sags individually, with one torn corner.
-      const points:V3[]=[[x,11.46,v-.37],[x,11.46,v+.37],[edge,y,v+.37],[edge,y,v-.37]];
-      plate(a,s>0?points:points.reverse(),[0,1,0],.058,c,c,wood);
-      a.prim(UNIT.cone4,edge,y-.19,v,.23,.51,.89,c,Math.PI);
+    tarpaulin(city,x,z,11.51,5.34,s*1.73,.65,paint===red?Finish.Wine:paint===teal?Finish.Teal:paint===blue?Finish.Indigo:Finish.Canvas);
+    const u=x+s*.88;
+    finish(city,Finish.Wood,[u,8.91,z-2.4],[u,8.91,z+2.4],[u,8.02,z+2.4],[u,8.02,z-2.4]);
+    const v=z+s*2.43;
+    finish(city,Finish.Oak,[x-.86,8.91,v],[x+.86,8.91,v],[x+.86,8.03,v],[x-.86,8.03,v]);
+    const vv=z+s*2.56;
+    finish(city,kind===0?Finish.Teal:kind===1?Finish.Indigo:Finish.Wine,
+      [x-.66,9.04,vv],[x+.66,9.04,vv],[x+.71,8.54,vv+.055*s],[x-.63,8.37,vv+.08*s]);
+    for(const q of signs){
+      a.box(x+q*.36,10.22,z+s*2.31,1.32,.085,.08,wood,0,0,-q*.99);
+      a.box(x+q*.72,9.31,z+s*2.15,.08,.62,.084,wood);
+      a.box(x+q*.72,9.61,z+s*1.9,.084,.087,.58,plank);
     }
-    a.prim(UNIT.ico,x+s*1.04,8.06,z+s*2,1.4,1.28,2.72,snow);
+    for(let j=0;j<4;j++){
+      const u=x-.49+j*.321,t=z+s*2.17;
+      if(kind===1){
+        a.prim(UNIT.cyl6,u,9.38,t,.21,.64,.21,j%2?teal:blue);
+        a.prim(UNIT.cyl6,u,9.73,t,.124,.2,.124,black);
+        a.prim(UNIT.cyl6,u,9.39,t,.222,.21,.222,canvas);
+      }else{
+        const count=j===1?2:j===2?3:1;
+        for(let k=0;k<count;k++){
+          a.prim(UNIT.cyl6,u,9.21+k*.31,t,.27,.32,.27,kind===2?red:amber);
+          a.prim(UNIT.cyl6,u,9.38+k*.31,t,.29,.032,.29,steel);
+          a.box(u,9.21+k*.31,t+.12*s,.15,.11,.022,canvas);
+        }
+      }
+    }
+    hangingLamp(a,x+s*1.31,10.77,z+s*1.95,.55);
+    snowBank(a,x+s*1.04,8.03,z+s*2,1.4,2.72,.47);
+    for(let k=-2;k<=2;k++)a.box(u,8.43,z+k*.99,.07,.87,.052,wood);
   }
   // Ration tins, empty trays, abandoned fruit or a vendor's cold kettle.
   for(let i=0;i<4;i++){
@@ -79,6 +102,22 @@ function market(city:FrostWorks){
   const fixtures=[[45,-136,teal,0],[45,-128,red,2],[45,-117,blue,1],
     [55,-134,amber,1],[55,-125,teal,0],[55,-116,red,2]];
   for(const [x,z,c,k] of fixtures)stall(city,x,z,c,k);
+  // A salvaged canvas arcade is slung off the former tram wires. A gap
+  // of open sky runs above the centre lane, breaking the wind over sellers.
+  for(const side of signs){
+    const x=50+side*7.19;
+    const a=acc(x,-127);
+    a.box(x,14.38,-127.5,.17,.21,17.16,wood);
+    a.box(x-side*5.11,13.08,-127.5,.114,.17,17.16,wood);
+    for(const z of [-136,-119]){
+      a.box(x-side*2.6,13.72,z,5.43,.16,.14,wood,0,0,.25*side);
+      a.box(x-side*1.42,13.07,z,3.37,.14,.13,wood,0,0,-.32*side);
+    }
+    for(let j=0;j<2;j++){
+      tarpaulin(city,x,-132.8+j*10.53,14.47,6.37,-side*5.15,1.26,j===(side>0?1:0)?Finish.Wine:Finish.Indigo);
+    }
+    for(let k=0;k<6;k++)hangingLamp(a,x-side*5.11,13.09,-135.64+3.22*k,k%2?.53:.38);
+  }
   for(const z of [-136,-119]){
     const a=acc(50,z);
     for(const s of signs){
@@ -88,10 +127,21 @@ function market(city:FrostWorks){
       a.prim(UNIT.ico,u,14.72,z,.34,.56,.34,gold);
     }
     garland(a,50,14.54,z,14.38,false);
+    garland(a,50,13.44,z-.13,14.38,true);
   }
   // A toppled stock crate and a trail of fruit stop short of the aisle.
   const a=acc(54,-129);
   a.box(53.82,8.45,-129,.88,.57,1.24,wood,.59,.14,1.51);
+  for(const [x,z] of [[55,-121],[45,-121],[45,-132]]){
+    // Ration sacks are tied shut beneath a scrap of the old livery.
+    for(let i=0;i<3;i++){
+      const u=x+i*.46-.54,v=z+Math.sin(i*3.68)*.5;
+      a.prim(UNIT.ico1,u,8.41,v,.73,.89,.82,i%2?plank:canvas);
+      a.prim(UNIT.cyl6,u,8.82,v,.26,.093,.27,red);
+      a.prim(UNIT.cone4,u,8.91,v,.45,.26,.47,canvas,Math.PI);
+    }
+    snowBank(a,x,8.03,z+.41,2.12,1.32,.32);
+  }
   for(let i=0;i<13;i++)a.prim(UNIT.ico,52.19+Math.sin(i*4.7)*1.47,8.105,-129+.21*i,.18,.18,.18,i%3?red:amber);
 }
 
@@ -106,7 +156,7 @@ function refuge({world,acc,nav}:FrostWorks){
       a.prim(UNIT.cone,u,11.69,z,.51,.61,.51,snow);
       a.box(u,10.21,z,1.68,1.75,.19,teal);
       for(const t of signs)a.box(u,10.21,z,t>0?.35:1.27,t>0?1.27:.35,.23,canvas);
-      a.prim(UNIT.ico,u,8.03,z,2.63,.92,1.76,snow);
+      snowBank(a,u,8.03,z,2.63,1.76,.56);
       a.box(u,11.11,z,1.83,.15,.31,snow);
       const orient=z> -175?1:-1;
       a.box(x+s*2.94,11.34,z,5.99,.13,.14,black);

@@ -1,4 +1,8 @@
 import * as T from 'three/webgpu';
+import type { Game } from '../Game';
+import type { Match } from '../sim/Match';
+import { FrostAtmosphere } from './FrostAtmosphere';
+import { FrostRailView } from './FrostRailView';
 import { GeoAcc, release, sharedMat } from '../world/Geo';
 import { frostExits, frostSites } from '../world/Frostfall';
 import { frostCourier, frostRoutes, type FrostEscape } from '../sim/FrostRoute';
@@ -21,6 +25,7 @@ function lockbox(paint:number) {
 /** Shared, lit shipping cases and a single reusable pair of rescue vehicles. */
 export class FrostfallView {
   readonly root=new T.Group();
+  readonly rail=new FrostRailView(this.root);
   private readonly cargo=lockbox(0xdc7720);
   private readonly cases=frostSites.map(s=>{
     const crate=new T.Mesh(this.cargo,sharedMat);
@@ -42,7 +47,9 @@ export class FrostfallView {
     return ring;
   });
   private last=-1;
-  constructor(scene:T.Scene){
+  private readonly atmosphere?:FrostAtmosphere;
+  constructor(scene:T.Scene,g?:Game,private m?:Match){
+    if(g&&m)this.atmosphere=new FrostAtmosphere(g,m,this.root);
     const courier=new T.Mesh(lockbox(0x25cba4),sharedMat);
     courier.scale.set(1.25,1.9,1.25);
     courier.position.set(frostCourier.x,frostCourier.y+.04,frostCourier.z);
@@ -51,6 +58,7 @@ export class FrostfallView {
     scene.add(this.root);
   }
   draw(s:FrostState,escape:FrostEscape,time:number,motion:boolean,grounded:boolean,tracked?:{x:number;y:number;z:number}){
+    this.atmosphere?.draw(motion);
     if(this.last!==s.revision){
       this.last=s.revision;
       this.cases.forEach((m,i)=>m.visible=!s.active?.opened.includes(frostSites[i].id));
@@ -62,7 +70,7 @@ export class FrostfallView {
       this.marker.position.set(tracked.x,tracked.y+1.55+(motion?.08*Math.sin(time*3):0),tracked.z);
       this.marker.rotation.y=motion?time:0;
     }
-    this.rings[1].visible=!grounded||escape.index===1;
+    this.rings.forEach((r,i)=>r.visible=escape.index===i||!(i===1&&grounded||this.m?.frostfall?.city.closed(i)));
     const air=this.aircraft,truck=this.convoy;
     air.root.visible=escape.index===1;
     truck.root.visible=escape.index===0||escape.index===3;
@@ -82,6 +90,7 @@ export class FrostfallView {
     }
   }
   dispose(){
+    this.atmosphere?.dispose();
     this.root.removeFromParent();
     release(this.root);
     const geo=new Set<T.BufferGeometry>();

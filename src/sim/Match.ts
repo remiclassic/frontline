@@ -1380,7 +1380,7 @@ export class Match {
     let mul = head ? 1.9 : 1;
     if (!s.isPlayer) mul *= target.isPlayer ? 0.5 * DIFFICULTY[this.battle.difficulty].dmg : 0.75;
     if (s.loot && !s.vehicle && s.team!==target.team) mul*=s.loot.strike(head,false,target);
-    if (target.team === s.team) mul *= 0.4;
+    if (target.team === s.team && !this.frostfall) mul *= 0.4;
     const hp=target.hp, killed = this.damage(target, dmg * mul, s, head, false, weapon);
     this.ev.emit('hit', { attacker: s, target, head, killed, damaging:target.hp<hp });
   }

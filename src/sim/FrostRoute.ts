@@ -1,10 +1,12 @@
-import { frostBuildings, frostExits, frostHaven, frostMetro, frostHollowMetro, frostSites, frostWalks } from '../world/Frostfall';
+import { frostBuildings, frostExits, frostHaven, frostMetro, frostHollowMetro, frostSites, frostWalks,
+  frostPower, frostRailStops, frostUndercroft, frostGarage, frostGarageRamp } from '../world/Frostfall';
+import { belowRoute } from '../world/FrostPassage';
 import type { FrostPos, FrostState } from '../core/FrostfallSave';
 
 export const frostCourier={...frostHaven,z:frostHaven.z-5,name:'Yard courier'};
 export const frostRoutes=frostExits.map(exit=>exit.route);
 export const hollowSide=(p:{z:number})=>p.z< -100;
-export const districtName=(p:FrostPos)=>hollowSide(p)?'Hollow Streets':'Outer Barricades';
+export const districtName=(p:FrostPos)=>p.x< -184?'The Frozen Mile':hollowSide(p)?'Hollow Streets':'Outer Barricades';
 export const flatDistance=(p:FrostPos,q:FrostPos)=>Math.hypot(q.x-p.x,q.z-p.z);
 export function levelName(p:FrostPos) {
   if(p.y<6)return 'Underground';
@@ -21,6 +23,7 @@ export function points(state:FrostState):FrostPoint[]{
   const death=state.death;
   return [...frostSites,...frostExits.map((e,i)=>({...e,id:'exit'+i})),
     ...[...frostMetro,...frostHollowMetro].map((e,i)=>({...e,id:'ramp'+i})),
+    ...frostRailStops,frostPower,frostUndercroft,frostGarage,frostGarageRamp,
     {...frostCourier,id:'yard'},...(death?[{...death,id:'death',name:'Lost pack'}]:[])];
 }
 
@@ -29,12 +32,26 @@ export function points(state:FrostState):FrostPoint[]{
 export function viaRamp(p:FrostPos,target:FrostPoint){
   if(target.id.startsWith('ramp'))return;
   const below=p.y<6,goingDown=target.y<6;
-  if(!below&&!goingDown||below&&goingDown&&hollowSide(p)===hollowSide(target))return;
-  // Exit the current tunnel before transferring across the open junction.
+  if(!below&&!goingDown)return;
+  if(below&&p.x< -184)return goingDown&&target.x< -184?undefined:frostGarageRamp;
+  if(!below&&goingDown&&target.x< -184){
+    if(Math.abs(p.x+265)<4.5&&p.z<=90&&p.z>65)return;
+    return frostGarageRamp;
+  }
+  if(below&&goingDown&&target.x>=-184){
+    const q=belowRoute(p,target).find(q=>flatDistance(p,{...q,y:3})>1);
+    return q?{...q,y:3,name:'Underground passage'}:undefined;
+  }
   const ramps=hollowSide(below?p:target)?frostHollowMetro:frostMetro;
   if(!below&&Math.abs(p.x)<=4.5&&ramps.some((r,i)=>(r.z-p.z)*(i?-1:1)>=0&&Math.abs(r.z-p.z)<=25))return;
   const travel=(r:FrostPos)=>flatDistance(p,r)+flatDistance(r,target);
-  return travel(ramps[0])<travel(ramps[1])?ramps[0]:ramps[1];
+  const ramp=travel(ramps[0])<travel(ramps[1])?ramps[0]:ramps[1];
+  if(below&&Math.abs(p.x)>4.5){
+    const foot={x:0,z:ramp.z+(ramp===ramps[0]?-26:26)};
+    const q=belowRoute(p,foot).find(q=>flatDistance(p,{...q,y:3})>1);
+    if(q)return {...q,y:3,name:'Underground passage'};
+  }
+  return ramp;
 }
 export function frostTarget(options:FrostPoint[],p:FrostPos,waypoint:string|undefined,goal:string|undefined,grounded:boolean){
   const selected=options.find(o=>o.id===waypoint)??options.find(o=>o.id===goal);

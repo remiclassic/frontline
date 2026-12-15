@@ -1,9 +1,11 @@
 import { frostSkyline } from './FrostfallSkyline';
 import { winterRoads } from './FrostfallRoads';
+import { frozenMile } from './FrozenMile';
 import { Color } from 'three/webgpu';
 import type { FrostWorks } from './FrostfallWorks';
 import { MAT_METAL, MAT_WOOD } from './Colliders';
 import { UNIT, type GeoAcc } from './Geo';
+import { Finish, finish, hangingLamp, snowBank, tarpaulin, winterElm, winterSpruce } from './FrostfallStreetArt';
 
 const iron=0x455769, ink=0x203047, shadow=0x637991, steel=0x839bab;
 const ice=0xbccfdf, snow=0xf2f7fc, cream=0xf4dfab, wood=0x975935, pine=0x623a2c;
@@ -16,10 +18,11 @@ function cable(a:GeoAcc,x:number,y:number,z:number,width:number,sag:number,light
   for(let i=0;i<12;i++){
     const u=x+width*(i/12-.5),top=h(i/12),dy=h((i+1)/12)-top;
     a.box(u+width/24,top+dy/2,z,Math.hypot(width/12,dy)+.015,.07,.07,ink,0,0,Math.atan2(dy,width/12));
-    if(lights && i){
+    if(lights && i%2===1)hangingLamp(a,u,top,z,.5+.073*(i%3));
+    else if(lights && i){
       a.box(u,top-.18,z,.046,.36,.046,ink);
-      a.prim(UNIT.cyl6,u,top-.58,z,.41,.56,.41,i%2?lamp:fire);
-      for(const s of signs)a.prim(UNIT.cyl6,u,top-.58+s*.3,z,.38,.085,.38,pine);
+      a.prim(UNIT.ico1,u,top-.48,z,.24,.36,.24,lamp);
+      a.prim(UNIT.cyl6,u,top-.31,z,.21,.11,.21,pine);
     }
   }
 }
@@ -27,7 +30,8 @@ function cable(a:GeoAcc,x:number,y:number,z:number,width:number,sag:number,light
 /** The yard opens north, with sightlines from the entry to the courier
  * and both station ramps. The inhabitants are sheltering under old tram
  * roofs hung with quilts and strands of battery-powered lanterns. */
-function lanternYard({world,nav,acc}:FrostWorks){
+function lanternYard(city:FrostWorks){
+  const {world,nav,acc}=city;
   const a=acc(0,114);
   for(const s of signs) {
     const x=s*13.5;
@@ -46,14 +50,28 @@ function lanternYard({world,nav,acc}:FrostWorks){
       a.box(x+s*3.46,10.54,118+j*2.19,.12,1.95,3.12,lamp);
       a.box(x+s*3.35,10.54,118+j*2.19,.14,2.15,.15,pine);
     }
-    for(let i=0;i<12;i++){
-      const z=113.11+.89*i;
-      a.box(x-s*4.16,12.13,z,2.34,.22,.89,i%3?tint:cream,0,0,s*.32);
-      a.box(x-s*5.21,11.58,z,.17,.6,.89,i%3?tint:cream);
-      a.prim(UNIT.cone4,x-s*5.21,11.15,z,.43,.49,.73,i%3?tint:cream,Math.PI);
+    const cloth=s<0?Finish.Wine:Finish.Teal;
+    tarpaulin(city,s*10.65,118,12.76,10.6,-s*4.4,1.37,cloth);
+    a.box(s*6.34,11.16,118,.13,.14,10.84,pine);
+    for(const t of signs){
+      const v=118+t*4.54;
+      a.box(s*8.04,11.66,v,3.78,.13,.16,wood,0,0,s*.29);
+      a.box(s*8.09,10.82,v,3.55,.09,.13,pine,0,0,-s*.21);
+      hangingLamp(a,s*6.35,11.19,v,.72);
+      snowBank(a,s*9.85,8.01,v,2.1,1.44,.36);
     }
+    hangingLamp(a,s*6.35,11.19,118,.54);
     world.box(x-s*3.66,8,118,1.5,1.15,5.5,0,tint,true,MAT_WOOD);
     a.box(x-s*3.66,9.19,118,1.79,.15,5.83,cream);
+    const face=s*9.06;
+    finish(city,Finish.Oak,[face,9.13,115.25],[face,9.13,120.75],[face,8,120.75],[face,8,115.25]);
+    for(let j=0;j<4;j++){
+      const v=116+j*.95,u=8.93*s;
+      finish(city,j===1?Finish.Canvas:cloth,[u,9.25,v],[u,9.25,v+.96],[u,8.27+j*.04,v+.96],[u,8.24+j*.04,v]);
+    }
+    finish(city,Finish.Wood,[s*9.8,12.59,122.39],[s*17.2,12.59,122.39],[s*17.2,8,122.39],[s*9.8,8,122.39]);
+    for(let i=0;i<9;i++)a.box(s*(10.41+i*.77),11.16,122.28,.44,1.53+(i%4)*.33,.13,
+      [ink,teal,wood,rust,cream][i%5],0,0,.05*Math.sin(i*6));
     for(let i=0;i<5;i++){
       const z=115.84+i*.75;
       a.box(x-s*3.86,9.43,z,.93,.36,.64,wood);
@@ -95,12 +113,20 @@ function lanternYard({world,nav,acc}:FrostWorks){
   cable(a,0,12.51,121,19.49,1.27,true);
   cable(a,0,15.12,131,22,3.8,true);
   // Snow-dusted wooden boards connect the camps and the secure courier.
-  for(let i=0;i<22;i++)a.box(0,8.015,105+i*.69,5.27+(i%3)*.16,.05,.65,i%3?wood:0xb07c5c);
-  for(const s of signs)for(let i=0;i<9;i++)a.prim(UNIT.ico,s*2.76,8.02,105.3+i*1.66,1.13,.39,1.17,snow);
+  for(let i=0;i<22;i++){
+    const z=105+i*.69,w=2.635+(i%3)*.08;
+    a.box(0,8.015,z,w*2,.05,.65,i%3?wood:0xb07c5c);
+    const fy=(i%5)/6;
+    finish(city,i%3?Finish.Wood:Finish.Oak,[-w,8.049,z-.322],[w,8.049,z-.322],[w,8.049,z+.322],[-w,8.049,z+.322],0,fy,1,fy+.165);
+  }
+  for(const s of signs)for(let i=0;i<8;i++){
+    const t=Math.sin(i*2.19+s*4.9);
+    snowBank(a,s*(2.9+t*.28),8.02,105.3+i*1.92,1.79+.61*t,2.67+.73*t,.22+.14*t,t*.31);
+  }
   for(const s of signs){
     // Barrels and suitcases left in the last evacuation queues.
-    a.prim(UNIT.ico,s*11,8.07,106,7.11,1.46,3.68,ice);
-    a.prim(UNIT.ico,s*6.78,8.03,105.56,3.49,1.04,3.17,snow);
+    snowBank(a,s*11,8.07,106,7.11,3.68,.87,s*.24);
+    snowBank(a,s*6.78,8.03,105.56,3.49,3.17,.59);
     for(let i=0;i<3;i++){
       const u=s*(8.41+i*1.02);
       a.box(u,8.49,107,1,.96,.62,i%2?wood:teal);
@@ -114,28 +140,53 @@ function lanternYard({world,nav,acc}:FrostWorks){
 }
 
 /** Long abandoned evacuation wagons and delivery vans. */
-function vehicle({world,nav,acc}:FrostWorks,x:number,z:number,yaw:number,type:'bus'|'medic'|'van'){
+function vehicle(city:FrostWorks,x:number,z:number,yaw:number,type:'bus'|'medic'|'van'){
+  const {world,nav,acc}=city;
   const a=acc(x,z),c=Math.cos(yaw),s=Math.sin(yaw);
   const bus=type==='bus',med=type==='medic',paint=bus?rust:med?cream:0x698175;
   const l=bus?10:6,w=bus?3.18:2.71,h=bus?3.41:2.63;
   const piece=(u:number,y:number,v:number,b:number,t:number,d:number,col:number)=>
     a.box(x+u*c+v*s,8+y,z-u*s+v*c,b,t,d,col,0,yaw);
+  const p=(u:number,y:number,v:number):[number,number,number]=>[x+u*c+v*s,8+y,z-u*s+v*c];
   world.box(x,8.38,z,w,h-.38,l,yaw,paint,true,MAT_METAL);
   nav.blockRect(x,z,w/2,l/2,yaw);
-  piece(0,h+.07,0,w+.16,.28,l+.12,snow);
+  piece(0,h+.027,0,w+.11,.13,l+.06,snow);
+  snowBank(a,x,8+h+.05,z,w+.16,l+.42,.41,yaw);
   piece(0,.71,0,w+.14,.27,l+.19,ink);
   for(const j of signs){
     piece(0,h-.94,j*l/2,w-.33,1.22,.13,ink);
+    const front=j*(l/2+.081),U=j*(w/2+.073),L=l/2-.04;
+    piece(0,h-.94,front,.082,1.26,.07,iron);
+    const win=w*.5-.21;
+    finish(city,Finish.Glass,p(-win,h-.36,front),p(-.05,h-.36,front),p(-.05,h-1.49,front),p(-win,h-1.49,front));
+    for(let i=0;i<3;i++)piece(0,.97+i*.085,front,1.17,.034,.072,steel);
+    piece(j*(w*.5+.23),h-.78,l*.5-.36,.51,.064,.09,ink);
+    piece(j*(w*.5+.47),h-.67,l*.5-.36,.24,.39,.12,steel);
+    piece(j*(w*.5+.47),h-.67,l*.5-.43,.19,.32,.04,ink);
+    for(let i=0;i<3;i++){
+      const lo=(i/1.5-1)*L,hi=lo+L/1.5;
+      finish(city,bus?Finish.Brick:med?Finish.Sheet:Finish.Bus,p(U,1.21,lo),p(U,1.21,hi),p(U,.53,hi),p(U,.53,lo));
+    }
+    const center=bus?-.82:-1,width=bus?.66:1.21;
+    finish(city,bus?Finish.Transit:med?Finish.Medic:Finish.Freight,
+      p(U,h-.35,center+j*width),p(U,h-.35,center-j*width),p(U,1.52,center-j*width),p(U,1.52,center+j*width));
+    const v=bus?j*2.37:1.87;
+    finish(city,Finish.Glass,p(U,h-.45,v-.64),p(U,h-.45,v+.64),p(U,h-1.25,v+.64),p(U,h-1.25,v-.64));
     piece(j*w/2,1.37,0,.13,.27,l+.09,med?rust:gold);
     for(const side of signs){
       const u=j*(w/2-.06),v=side*(l/2-1.17);
       a.prim(UNIT.cyl,x+u*c+v*s,8.54,z-u*s+v*c,1.13,.49,1.13,ink,0,yaw,Math.PI/2);
+      for(const [offset,r,col] of [[.28,.68,iron],[.32,.46,steel],[.37,.22,shadow]]){
+        const [X,Y,Z]=p(u+j*offset,.54,v);
+        a.prim(UNIT.cyl6,X,Y,Z,r,.1,r,col,0,yaw,Math.PI/2);
+      }
       piece(j*w*.34,1.04,side*l/2,.34,.33,.14,side===1?cream:rust);
     }
     if(bus)for(let i=0;i<6;i++)piece(j*w/2,h-.95,i*1.58-3.97,.12,1.19,1.39,i%3?ink:iron);
     else piece(j*w/2,h-.76,1.87,.12,1.09,1.86,iron);
     if(med)for(const v of signs)piece(j*w/2,1.94,-1,.11,v===1?.32:1.11,v===1?1.11:.32,rust);
-    a.prim(UNIT.ico,x+j*.73,8.06,z+j*l*.38,3.52,.85,2.36,ice,0,yaw);
+    const [X,Y,Z]=p(j*w*.44,.06,j*l*.38);
+    snowBank(a,X,Y,Z,2.3,3.46,.6+.21*j,yaw);
   }
 }
 
@@ -157,7 +208,7 @@ function checkpoint({world,acc,nav}:FrostWorks,x:number,z:number){
   for(const s of signs)for(let k=0;k<5;k++)a.box(x+s*(.74+k),13.84,z+.65,.41,.63,.09,gold,0,0,s*.46);
 }
 
-function roads({world,col,nav,acc,random,plant}:FrostWorks){
+function roads({world,col,nav,acc,random}:FrostWorks){
   const lanes=[-150,-100,-50,0,50,100,150];
   for(const x of lanes){
     if(x)for(let j=-14;j<=14;j++)acc(x,j*9).box(x,8.026,j*9,.16,.032,3.89,cream);
@@ -178,6 +229,9 @@ function roads({world,col,nav,acc,random,plant}:FrostWorks){
       a.box(dx-1.21,14.91,dz,3.21,.27,.47,iron);
       a.box(dx-2.16,14.69,dz,1.33,.21,.36,random()<.47?lamp:steel);
       a.box(dx,12.1,dz,1.77,.89,.56,teal);
+      a.box(dx-1.21,15.11,dz,3.27,.15,.49,snow);
+      a.box(dx-.77,14.23,dz,2,.13,.16,ink,0,0,-.68);
+      if((x/50+z/50)%3===0)hangingLamp(a,dx-2.72,14.84,dz,.67);
       for(const s of signs)a.box(dx,12.1,dz+s*.3,1.34,.1,.1,cream);
       if(x!==150 && x!==-50 && random()<.68)cable(a,dx+25,14.8,dz,50,2.2+random()*1.1);
       // Snow-covered dividers are grouped beside the road, below windows.
@@ -192,9 +246,11 @@ function roads({world,col,nav,acc,random,plant}:FrostWorks){
   for(const x of [-157,-107,-57,-8,8,57,107,157])for(const z of [-80,-30,20,70]) {
     if(random()<.29)continue;
     const size=.52+.52*random();
-    plant(random()<.43?'dead':'snowpine',x,7.88,z,size,.92,random()*6,.94,.92,1.07);
+    const bare=random()<.43,angle=random()*6;
+    if(bare)winterElm(acc(x,z),x,z,size,angle);
+    else winterSpruce(acc(x,z),x,z,size,angle);
     col.addCyl(x,z,.23*size,8,8+size*4,MAT_WOOD);
-    acc(x,z).prim(UNIT.ico,x,8.08,z,3.78,.87,3.56,ice);
+    snowBank(acc(x,z),x,8.08,z,3.78,3.56,.53);
   }
 }
 
@@ -205,11 +261,14 @@ function perimeter(city:FrostWorks) {
     for(let i=horizontal?-8:-14;i<=8;i++){
       const x=horizontal?22*i:184*s,z=horizontal?(s===1?172:-280):20*i;
       const a=acc(x,z);
-      world.box(x,8,z,horizontal?22:20,6,4,yaw,iron);
-      nav.blockRect(x,z,horizontal?11:10,2,yaw,false);
-      a.box(x,14.12,z,horizontal?22:20,.31,4.5,snow,0,yaw);
-      a.box(x,11.36,z,2.1,7.13,5.4,shadow,0,yaw);
-      a.box(x,14.13,z,.97,.67,5.62,rust,0,yaw);
+      const arcade=!horizontal&&s<0&&Math.abs(z)<=100;
+      if(!arcade){
+        world.box(x,8,z,horizontal?22:20,6,4,yaw,iron);
+        nav.blockRect(x,z,horizontal?11:10,2,yaw,false);
+        a.box(x,14.12,z,horizontal?22:20,.31,4.5,snow,0,yaw);
+        a.box(x,11.36,z,2.1,7.13,5.4,shadow,0,yaw);
+        a.box(x,14.13,z,.97,.67,5.62,rust,0,yaw);
+      }
       // Rail viaduct along the cordon. Piers rise behind the snow banks.
       const width=horizontal?22:20;
       a.box(x,14.62,z,width,.47,4.8,ink,0,yaw);
@@ -217,7 +276,7 @@ function perimeter(city:FrostWorks) {
       a.box(x,16.31,z,width,.17,2.26,iron,0,yaw);
       for(let j=-3;j<=3;j++)a.box(x+(horizontal?j*2.75:0),15.88,z+(!horizontal?j*2.5:0),.13,.97,2.2,iron,0,yaw);
       const treeX=horizontal?x+5:x-s*7,treeZ=horizontal?z-s*7:z+5;
-      if(i%3!==0)plant('snowpine',treeX,7.85,treeZ,.85+random(),1,random()*6,.9,.98,1);
+      if(i%3!==0)plant('snowpine',treeX,7.85,arcade?z+9:treeZ,.85+random(),1,random()*6,.9,.98,1);
     }
   }
   frostSkyline(city);
@@ -228,6 +287,7 @@ export function buildFrostfallStreets(city:FrostWorks){
   winterRoads(city);
   lanternYard(city);
   perimeter(city);
+  frozenMile(city);
   checkpoint(city,-100,107);
   checkpoint(city,100,109);
   vehicle(city,-91,94,.33,'medic');

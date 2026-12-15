@@ -4,6 +4,7 @@ import { UNIT, type GeoAcc } from './Geo';
 import { frostBuildings } from './Frostfall';
 import type { FrostWorks } from './FrostfallWorks';
 import { MAT_METAL } from './Colliders';
+import { Finish, finish, hangingLamp, snowBank } from './FrostfallStreetArt';
 
 const ink=0x223040,metal=0x455566,pearl=0xe3e1bc,steel=0x6c7a82;
 const frost=0xe4efff,ice=0xb4cede,amber=0xf3b348,red=0xc45037;
@@ -12,7 +13,8 @@ const signs=[-1,1];
 
 /** Salvage has been stripped from the road-facing shop windows. Powder
  * banks up around the debris and in the lee of rooftop heat exchanges. */
-function lot({acc,nav,world}:FrostWorks,b:typeof frostBuildings[number]){
+function lot(city:FrostWorks,b:typeof frostBuildings[number]){
+  const {acc,nav,world}=city;
   const {x,z,w,d,kind,levels}=b,W=w/2,D=d/2,top=8+4*levels;
   const a=acc(x,z),rnd=mulberry32(1000+x*77+z*101);
   const wood=kind==='home'?0x8f4b3e:0x8f684b;
@@ -31,8 +33,10 @@ function lot({acc,nav,world}:FrostWorks,b:typeof frostBuildings[number]){
     }
     for(const j of signs){
       const drift=x+j*(6+rnd()*6);
-      a.prim(UNIT.ico,drift,8.05,end,.9+rnd()*9,.65+rnd(),1.4+rnd()*3,frost);
-      a.prim(UNIT.ico,drift+j*1.84,8.02,end-s*.47,4.41,.92,2.21,ice);
+      const length=2.9+rnd()*7,h=.27+rnd()*.42,width=1.4+rnd()*3;
+      snowBank(a,drift,8.028,end,length,width,h);
+      snowBank(a,drift+j*1.84,8.032,end-s*.47,4.41,2.21,.3);
+      snowBank(a,x+s*17.44,8.029,z+j*8.23,2.54,length+2,h*.85);
       // Rusted drainpipes and roof eaves with ice teeth.
       const p=x+j*(W-.55),front=z+s*(D+.32);
       a.prim(UNIT.cyl,p,8+levels*2,front,.31,levels*4,.31,metal);
@@ -42,8 +46,8 @@ function lot({acc,nav,world}:FrostWorks,b:typeof frostBuildings[number]){
         a.prim(UNIT.cone4,x+j*(3.6+i*.53),top-h/2+.23,z+s*(D+.13),.34,h,.4,ice,Math.PI);
       }
       // Accumulated drifts on the parapet corners, away from landings.
-      a.prim(UNIT.ico,x+j*(W-1.6),top+.22,z+s*(D-.93),3.78,1.38,3.22,frost);
-      a.prim(UNIT.ico,x+j*(W-3.6),top+.06,z+s*(D-1.1),4.91,1.12,2.11,ice);
+      snowBank(a,x+j*(W-1.6),top+.04,z+s*(D-.93),3.78,3.22,.77);
+      snowBank(a,x+j*(W-3.6),top+.02,z+s*(D-1.1),4.91,2.11,.42);
     }
     for(const j of [-1,1]){
       const u=x+s*(W-.7),v=z+j*(D-2);
@@ -86,9 +90,13 @@ function lot({acc,nav,world}:FrostWorks,b:typeof frostBuildings[number]){
   a.box(binX,9.52,binZ,3.46,.23,1.75,metal);
   a.box(binX,9.72,binZ,3.37,.21,1.69,frost);
   for(const s of signs) {
+    const v=binZ+s*.808;
+    const tint=kind==='clinic'?Finish.Brick:Finish.Bus;
+    finish(city,tint,[binX-1.6,9.42,v],[binX+1.6,9.42,v],[binX+1.6,8.04,v],[binX-1.6,8.04,v]);
     a.box(binX+s*1.31,8.84,binZ+.79,.18,1.32,.16,ink);
     a.prim(UNIT.ico,binX+s*2.12,8.32,binZ,1.23,1.21,1.11,ink);
-    a.prim(UNIT.ico,binX+s*2.13,8.68,binZ,1.11,.39,.88,ice);
+    a.prim(UNIT.cone4,binX+s*2.12,8.93,binZ,.34,.38,.34,metal,Math.PI);
+    snowBank(a,binX+s*2.1,8.03,binZ+.14,1.98,1.91,.64);
   }
   a.box(binX,8.89,binZ+.81,1.22,.56,.08,pearl);
   for(let i=-1;i<=1;i++)a.box(binX+i*.29,8.89,binZ+.87,.12,.44,.06,ink,0,0,-.34);
@@ -102,26 +110,22 @@ function scuffs(a:GeoAcc,x:number,z:number,y:number,random:()=>number) {
   }
 }
 
-function streets({world,nav,acc}:FrostWorks){
+function streets(city:FrostWorks){
+  const {world,nav,acc}=city;
   const rnd=mulberry32(7226);
   for(const z of [-100,-50,0,50,100])for(const x of [-125,-75,-25,25,75,125]){
     const a=acc(x,z);
-    // Leave tire ruts in slush, with a patchwork of exposed asphalt.
+    // Powder piled up by the last pass of a snowplough.
     for(const s of signs) {
-      for(const j of signs){
-        const width=13+rnd()*26;
-        a.box(x+2*j,8.013,z+s*3.54+j*.98,width,.013,.26,steel,0,.009*s);
-      }
       const u=x+s*12;
-      a.prim(UNIT.ico,u,8.009,z+s*6.42,6+rnd()*7,.69+rnd()*.7,2.94,ice);
+      snowBank(a,u,8.009,z+s*6.42,6+rnd()*7,2.94,.26+rnd()*.38);
       if(rnd()<.45)scuffs(a,u,z+s*4.82,8,rnd);
     }
   }
   for(const x of [-100,-50,50,100])for(const z of [-75,-25,25,75]){
     const a=acc(x,z);
     for(const s of signs){
-      a.prim(UNIT.ico,x+s*6.54,8.06,z-s*6,2.7,.98,9.7,frost);
-      a.box(x+s*2.89,8.013,z,.32,.013,36,steel);
+      snowBank(a,x+s*6.54,8.018,z-s*6,2.7,9.7,.47);
     }
   }
   // A relief kiosk collapsed across the sidewalk at Mercy Ward. A second
@@ -135,10 +139,32 @@ function streets({world,nav,acc}:FrostWorks){
     for(const j of signs){
       world.box(x+2.87*j,9.08,z,.17,s>0?1.46+j:2.38,.17,0,metal);
       for(let k=0;k<3;k++)a.box(x+j*(.48+k*.26),9.39,z,.26,.44,.3,j>0?red:amber);
+      const v=z+j*.891,u=x+j*2.96;
+      finish(city,Finish.Wood,[x-2.94,9.03,v],[x+2.94,9.03,v],[x+2.94,8.02,v],[x-2.94,8.02,v]);
+      finish(city,Finish.Oak,[u,9.03,z-.87],[u,9.03,z+.87],[u,8.02,z+.87],[u,8.02,z-.87]);
+      for(let k=0;k<3;k++){
+        const t=9.27+k*.17;
+        a.box(x+j*1.57,t,z,.79,.16,1.12,k===1?0xa49a86:pearl,0,.09*k*j);
+        a.box(x+j*1.57,t+.089,z,.061,.02,1.29,metal,0,.09*k*j);
+      }
+      a.box(x+2.87*j,8.59,z+j*.83,.16,1.13,.17,ink);
+      snowBank(a,x+j*2.81,8.036,z+.32*j,3.12,2.41,.59);
     }
     const h=s>0?10.54:11.46,t=s>0?.336:0;
     a.box(x,h,z,7.06,.32,3.23,red,0,0,t);
     a.box(x,h+.22,z,7.27,.19,3.22,frost,0,0,t);
+    const u=x+3.2*Math.cos(t),y=h+3.2*Math.sin(t);
+    hangingLamp(a,u,y-.14,z,.72);
+    a.box(x,h-.23,z+1.52,7.13,.27,.21,ink,0,0,t);
+    a.box(x,h-.23,z-1.52,7.13,.27,.21,ink,0,0,t);
+    for(let j=-4;j<=4;j++){
+      const u=x+j*.76*Math.cos(t),v=h+j*.76*Math.sin(t);
+      a.box(u,v-.17,z,.12,.21,3.31,0x603d2e,0,0,t);
+      if(j!==-2)a.prim(UNIT.cone4,u,v+.05,z+1.61,.163,.41+.34*Math.sin(j*5),.17,ice,Math.PI);
+      if(j%2===0)a.box(u,v+.36,z,1.52,.09,.924+1.16*Math.abs(Math.cos(j)),frost,0,0,t);
+    }
+    const face=x+2.981;
+    finish(city,Finish.Transit,[face,9.02,z+.71],[face,9.02,z-.71],[face,8.17,z-.71],[face,8.17,z+.71]);
     for(let i=-4;i<=4;i++)a.box(x+i*.7,h-.25+i*t*.72,z-s*1.55,.71,.56,.19,i%2?red:pearl);
     scuffs(a,x,z-s*2,8,rnd);
   }
