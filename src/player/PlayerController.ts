@@ -394,8 +394,10 @@ export class PlayerController {
       this.focus=this.reviveTarget=null;
     }
     const key=inp.touchMode?'E':inp.padActive?'Y':keyName(this.settings.data.binds.KeyE||'KeyE');
-    this.prompt='['+key+'] Exit sky turret';
-    if(!entering && on && inp.hit('KeyE')){
+    const f=t.flight;
+    this.prompt='['+key+'] '+(f.active?'Recall Kite':'Exit sky turret');
+    const active=on && !entering;
+    if(active && inp.hit('KeyE') && !f.active){
       t.leave();
       this.prompt='';
       this.inSkySeat=false;
@@ -403,9 +405,18 @@ export class PlayerController {
       this.presentPerspective(s,dt);
       return;
     }
-    const k=on && !entering ? BASE_SENS*this.settings.data.sens : 0;
-    t.control(seat.yaw-inp.mouseDX*k,seat.pitch-inp.mouseDY*k*(this.settings.data.invertY?-1:1),
-      on && !entering && (inp.buttons[0] || inp.btnPressed[0]),on && !entering && inp.btnPressed[2]);
+    if(active && inp.hit('KeyE'))t.recall();
+    else if(active && !f.active && inp.hit('Space'))t.launch();
+    const k=active ? BASE_SENS*this.settings.data.sens : 0;
+    const yaw=seat.yaw-inp.mouseDX*k,pitch=seat.pitch-inp.mouseDY*k*(this.settings.data.invertY?-1:1);
+    const fire=active && (inp.buttons[0] || inp.btnPressed[0]),cable=active && inp.btnPressed[2];
+    if(f.active){
+      const forward=active?clamp(+inp.down('KeyW')-+inp.down('KeyS')+inp.moveY,-1,1):0;
+      const side=active?clamp(+inp.down('KeyD')-+inp.down('KeyA')+inp.moveX,-1,1):0;
+      const climb=active?+inp.down('Space')-+inp.down('KeyC'):0;
+      const boost=active && inp.down(inp.touchMode?'ControlLeft':'ShiftLeft');
+      t.pilot(yaw,pitch,forward,side,climb,boost,fire,cable,cam.aspect,this.settings.data.reducedMotion);
+    }else t.control(yaw,pitch,fire,cable);
     this.yaw=seat.yaw;
     this.pitch=seat.pitch;
     if(t.boarding){

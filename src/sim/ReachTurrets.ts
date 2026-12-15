@@ -1,11 +1,12 @@
 import { Euler, Vector3 } from 'three/webgpu';
-import { clamp, smoothstep, yawTo } from '../core/math';
+import { angleDiff, clamp, damp, lerp, smoothstep, yawTo } from '../core/math';
 import { award, localPoint } from './ColossusPlatforms';
 import type { IronColossus } from './Colossus';
 import type { Match } from './Match';
 import type { ReachChains } from './ReachChains';
 import { ReachRaid, type ReachFlier } from './ReachRaid';
 import { ReachRival } from './ReachRival';
+import { ReachFlight } from './ReachFlight';
 
 type Side=0|1;
 type Purpose='board'|'free'|'trip';
@@ -27,6 +28,7 @@ export interface ReachLine {
   kind:Purpose;
   progress:number;
   tension:number;
+  wrap?:boolean;
 }
 export interface ReachShot {from:Vector3;to:Vector3;age:number;hit:boolean}
 const target=(kind:Purpose,label:string,side:Side=0):ReachTarget=>({kind,label,side,pos:new Vector3()});
@@ -42,6 +44,7 @@ export class ReachTurrets {
   readonly stations:ReachStation[]=[];
   readonly raid:ReachRaid;
   readonly rival:ReachRival;
+  readonly flight:ReachFlight;
   readonly eye=new Vector3();
   readonly targets:ReachTarget[]=[];
   readonly lines:ReachLine[]=[];
@@ -58,7 +61,18 @@ export class ReachTurrets {
   lastKill=-Infinity;
   lastCable=-Infinity;
   trips=0;
+  airTrips=0;
+  lastAirTrip=-Infinity;
+  orbit=0;
   tripLeft=0;
+  private sweep=0;
+  private bearing=0;
+  private chase=16;
+  private drift=0;
+  private steady=false;
+  private dockYaw=0;
+  private dockPitch=0;
+  private wrap=Array.from({length:14},()=>({...line('trip'),wrap:true}));
   private hooked?:ReachTarget;
   private grip=line('board');
   private anchor=line('trip');
@@ -82,6 +96,7 @@ export class ReachTurrets {
   constructor(private m:Match,private u:IronColossus,private chains:ReachChains){
     this.raid=new ReachRaid(m,u);
     this.rival=new ReachRival(m,u);
+    this.flight=new ReachFlight(m,u);
     for(const side of [0,1]) this.stations.push({deck:true,pos:new Vector3(),yaw:u.yaw,pitch:.16});
     for(const [x,z] of road)this.stations.push({deck:false,
       pos:new Vector3(x,m.terrain.heightAt(x,z),z),yaw:-Math.PI/2,pitch:.22});
@@ -172,6 +187,11 @@ export class ReachTurrets {
 
   leave(){
     const p=this.seatOwner;
+    if(this.flight.active){
+      this.flight.cancel();
+      if(p && p.spawnCount===this.birth && !p.vehicle && this.station?.deck && p.state!=='dead')
+        this.m.colossus!.platforms.attach(p,this.u,'deck');
+    }
     // A cancelled zip returns to the take-off footing. A new spawn always wins.
     if(p && p.spawnCount===this.birth && !p.vehicle){
       const rider=this.m.colossus!.platforms.riders.get(p);
@@ -184,14 +204,69 @@ export class ReachTurrets {
       }
     }
     this.seatOwner=this.station=this.reeling=this.aimed=this.locked=this.hooked=undefined;
-    this.tripLeft=this.progress=0;
+    this.tripLeft=this.progress=this.orbit=0;
     this.targets.length=this.lines.length=0;
     this.queued=this.firing=false;
   }
 
+  private cut(){
+    this.flight.circle=false;
+    this.tripLeft=this.progress=this.orbit=this.sweep=0;
+    this.hooked=this.aimed=this.reeling=this.locked=undefined;
+    this.lines.length=this.targets.length=0;
+    this.firing=this.queued=false;
+  }
+
+  launch(){
+    const s=this.station;
+    if(!s || this.reeling || !this.flight.launch(s))return false;
+    this.dockYaw=s.yaw;
+    this.dockPitch=s.pitch;
+    this.drift=0;
+    if(s.deck)this.m.colossus!.platforms.detach(this.m.player);
+    this.cut();
+    this.flightView();
+    return true;
+  }
+
+  recall(){
+    if(!this.flight.recall())return false;
+    this.cut();
+    return true;
+  }
+
+  private flightView(){
+    const f=this.flight,s=this.station!;
+    const blend=f.phase==='launch'?smoothstep(0,.65,f.progress):
+      f.phase==='return'?smoothstep(.97,.46,f.progress):1;
+    s.yaw=this.dockYaw+angleDiff(this.dockYaw,f.aimYaw)*blend;
+    s.pitch=lerp(this.dockPitch,f.aimPitch,blend);
+    // Keep the reticle and the ray on the same axis, even with a banked hull.
+    const dive=smoothstep(.12,.8,-s.pitch);
+    this.eye.set(this.drift,5.25-.12*Math.abs(this.drift),this.chase+4*dive)
+      .applyEuler(rotation.set(s.pitch,s.yaw,0)).add(f.pos);
+    const pull=f.phase==='launch'?smoothstep(0,.45,f.progress):
+      f.phase==='return'?smoothstep(1,.8,f.progress):1;
+    if(pull<1){
+      offset.copy(s.pos);offset.y+=2.15;
+      this.eye.lerp(offset,1-pull);
+    }
+  }
+
+  pilot(yaw:number,pitch:number,forward:number,strafe:number,climb:number,boost:boolean,
+        fire:boolean,cable:boolean,aspect:number,steady=false){
+    const f=this.flight;
+    if(!f.active || !this.station)return;
+    this.chase=clamp(13/aspect,16,39);
+    this.steady=steady || aspect<1.25;
+    if(f.phase==='flying')f.control(yaw,pitch,forward,strafe,climb,boost);
+    this.flightView();
+    if(f.phase==='flying')this.control(f.aimYaw,f.aimPitch,fire,cable);
+  }
+
   /** The camera and the projectile ray share a single, full-traverse aim. */
   control(yaw:number,pitch:number,fire:boolean,cable:boolean){
-    if(!this.station || this.boarding)return;
+    if(!this.station || this.boarding || this.flight.active && this.flight.phase!=='flying')return;
     this.station.yaw=yaw;
     this.station.pitch=clamp(pitch,-1.4,1.4);
     this.firing=fire;
@@ -206,23 +281,23 @@ export class ReachTurrets {
   private sockets(){
     const {u,station,chains:c,rival}=this;
     this.targets.length=0;
-    if(!station)return;
+    if(!station || this.flight.active && this.flight.phase!=='flying')return;
     const deckY=u.deck.y-u.pos.y;
-    if(!station.deck && u.deck.distanceToSquared(this.eye)<340**2){
+    if(!this.flight.active && !station.deck && u.deck.distanceToSquared(this.eye)<340**2){
       localPoint(u,this.board.pos,6,deckY+2.7,12);
       this.targets.push(this.board);
     }
     for(const hand of [0,1] as const){
       const side=c.sides[hand],arm=this.arms[hand];
       if(!side.active || side.lock.distanceToSquared(this.eye)>350**2)continue;
-      arm.pos.copy(station.deck?side.lock:side.wrist);
+      arm.pos.copy(station.deck || this.flight.active?side.lock:side.wrist);
       arm.label=!hand?'Free shield':c.stage==='F'?'Free gate arm':c.stage==='G'?'Free wrist':'Free palm';
       this.targets.push(arm);
     }
     if(!rival.active || rival.fallen)return;
     for(const leg of this.legs){
       leg.pos.copy(rival.ankles[leg.side]);
-      if(leg!==this.hooked && rival.unit.pos.distanceToSquared(this.eye)<210**2)this.targets.push(leg);
+      if(leg!==this.hooked && rival.unit.pos.distanceToSquared(this.flight.active?this.flight.pos:this.eye)<210**2)this.targets.push(leg);
     }
   }
 
@@ -234,7 +309,13 @@ export class ReachTurrets {
       const dot=offset.subVectors(t.pos,e).normalize().dot(d);
       if(dot>best){best=dot;this.aimed=t;}
     }
-    this.locked=this.raid.trace(e.x,e.y,e.z,d.x,d.y,d.z,460,2.4)?.craft;
+    this.locked=this.raid.trace(e.x,e.y,e.z,d.x,d.y,d.z,460,this.flight.active?3.5:2.4)?.craft;
+  }
+
+  private hawse(out:Vector3){
+    const f=this.flight,s=this.station!;
+    if(f.active)return out.set(0,-.82,-2.7).applyEuler(rotation.set(f.pitch,f.yaw,f.roll)).add(f.pos);
+    return out.set(0,-.52,-1.6).applyEuler(rotation.set(s.pitch,s.yaw,0)).add(this.eye);
   }
 
   private cast(t:ReachTarget){
@@ -247,7 +328,7 @@ export class ReachTurrets {
     this.grip.kind=t.kind;
     this.grip.progress=this.grip.tension=0;
     this.grip.to.copy(t.pos);
-    this.grip.from.set(0,-.52,-1.6).applyEuler(rotation).add(this.eye);
+    this.hawse(this.grip.from);
     if(t.kind==='board'){
       this.queued=this.firing=false;
       this.locked=undefined;
@@ -277,7 +358,7 @@ export class ReachTurrets {
         this.eye.y+=2.15-.5*v;
       }
     }else{
-      grip.from.set(0,-.52,-1.6).applyEuler(rotation.set(this.station!.pitch,this.station!.yaw,0)).add(this.eye);
+      this.hawse(grip.from);
     }
     this.lines.push(grip);
     if(this.progress<1-1e-8)return;
@@ -295,21 +376,70 @@ export class ReachTurrets {
       this.chains.release(t.side,'cable');
     }else if(!this.hooked){
       this.hooked=t;
-      this.tripLeft=12;
-      m.notice('Cable set · Catch the other ankle!',true);
+      if(this.flight.active){
+        this.flight.circle=true;
+        this.bearing=this.azimuth();
+        this.sweep=this.orbit=0;
+        this.tripLeft=18;
+        m.notice('Cable set · Bank left or right to wrap the legs!',true);
+      }else{
+        this.tripLeft=12;
+        m.notice('Cable set · Catch the other ankle!',true);
+      }
     }else if(this.hooked!==t){
-      this.rival.topple();
-      this.hooked=undefined;
-      this.tripLeft=0;
-      this.trips++;
-      this.releaseAt=m.time+4;
-      this.raid.scatter();
-      this.heat=0;this.overheated=false;
-      u.power=100;
-      u.wardAt=-Infinity;
+      this.topple();
+    }
+  }
+
+  private azimuth(){
+    const p=this.flight.pos,h=this.rival.unit.pos;
+    return Math.atan2(p.x-h.x,p.z-h.z);
+  }
+
+  private topple(){
+    const {m,u,flight:f}=this;
+    if(this.rival.fallen || !this.rival.active)return;
+    this.rival.topple();
+    this.hooked=undefined;
+    if(this.reeling?.kind==='trip')this.reeling=undefined;
+    this.tripLeft=this.orbit=0;
+    f.circle=false;
+    this.trips++;
+    this.releaseAt=m.time+4;
+    this.raid.scatter();
+    this.heat=0;this.overheated=false;
+    u.power=100;
+    u.wardAt=-Infinity;
+    if(f.active){
+      this.airTrips++;
+      this.lastAirTrip=m.time;
+      award(m,m.player,400,'Aerial takedown');
+      m.notice(u.active?'Giant down · Air wing scattered · Ward recharged':'Giant down · Our Colossus is waking!',true);
+    }else{
       award(m,m.player,200,'Rival toppled');
       m.notice('Giant down · Air wing scattered · Ward recharged',true);
     }
+  }
+
+  /** Wind one continuous line around the feet. Count signed travel so
+   * weaving back and forth unwinds the cable instead of earning a trip. */
+  private wind(){
+    const f=this.flight,h=this.rival.unit.pos,a=this.anchor;
+    const angle=this.azimuth(),change=angleDiff(this.bearing,angle);
+    this.bearing=angle;
+    if(Math.hypot(f.pos.x-h.x,f.pos.z-h.z)>24)this.sweep+=change;
+    this.orbit=clamp(Math.abs(this.sweep)/Math.PI,0,1);
+    this.hawse(a.from);
+    const start=Math.atan2(a.to.x-h.x,a.to.z-h.z);
+    const count=Math.ceil(this.orbit*this.wrap.length);
+    for(let i=0;i<count;i++){
+      const l=this.wrap[i],theta=start+this.sweep*(i+1)/count;
+      l.from.copy(a.to);
+      a.to.set(h.x+Math.sin(theta)*23,h.y+6+2*i/this.wrap.length,h.z+Math.cos(theta)*20);
+      l.to.copy(a.to);
+      this.lines.push(l);
+    }
+    if(this.orbit>=1)this.topple();
   }
 
   private shoot(){
@@ -320,13 +450,15 @@ export class ReachTurrets {
     this.heat=Math.min(1,this.heat+.058);
     if(this.heat>=1)this.overheated=true;
     const d=direction.set(0,0,-1).applyEuler(rotation.set(s.pitch,s.yaw,0));
-    const ray=this.raid.trace(e.x,e.y,e.z,d.x,d.y,d.z,460,2.4);
+    const f=this.flight;
+    const ray=this.raid.trace(e.x,e.y,e.z,d.x,d.y,d.z,460,f.active?3.5:2.4);
     let reach=ray?.t ?? 460;
     if(m.col.raycast(e.x,e.y,e.z,d.x,d.y,d.z,reach,obstruction))reach=obstruction.t;
     reach=Math.min(reach,m.terrain.raycast(e.x,e.y,e.z,d.x,d.y,d.z,reach));
     const hit=!!ray && reach>=ray.t;
     this.barrel=-this.barrel;
-    const from=new Vector3(.78*this.barrel,-.45,-2.25).applyEuler(rotation).add(e);
+    const from=f.active?new Vector3(2.2*this.barrel,-.25,-2.35).applyEuler(rotation.set(f.pitch,f.yaw,f.roll)).add(f.pos):
+      new Vector3(.78*this.barrel,-.45,-2.25).applyEuler(rotation).add(e);
     const to=e.clone().addScaledVector(d,reach);
     this.shots.push({from,to,age:0,hit});
     if(hit){
@@ -354,11 +486,33 @@ export class ReachTurrets {
     }
     const seat=this.station;
     if(!seat)return;
-    const riding=m.colossus!.platforms.riders.get(p);
+    const platforms=m.colossus!.platforms,f=this.flight;
+    let riding=platforms.riders.get(p);
     if(m.over || m.colossus!.assault!.revealing || p!==this.seatOwner || p.spawnCount!==this.birth ||
        p.state!=='alive' || p.vehicle || p.knockdownT>0 || p.draggedBy ||
-       (seat.deck?riding?.surface!=='deck'||riding.transfer:!!riding)){
+       (seat.deck && !f.active?riding?.surface!=='deck'||riding.transfer:!!riding)){
       this.leave();return;
+    }
+    if(f.active){
+      f.tick(dt);
+      if(f.active){
+        // Ease to an over-wing view to show the line winding round the legs.
+        const pan=f.circle && !this.steady?7*clamp(this.sweep*2,-1,1):0;
+        this.drift=damp(this.drift,pan,pan?5:2,dt);
+        p.pos.copy(f.pos);
+        p.airborne=true;
+        this.flightView();
+        if(f.phase!=='flying')return;
+      }else{
+        p.airborne=false;
+        if(seat.deck){
+          platforms.attach(p,this.u,'deck');
+          riding=platforms.riders.get(p)!;
+          riding.x=seat===this.stations[0]?-deckX:deckX;
+          riding.z=deckZ;
+        }
+        p.pos.copy(seat.pos);
+      }
     }
     if(riding){
       riding.rise=seat.pos.y-this.u.deck.y;
@@ -366,14 +520,17 @@ export class ReachTurrets {
     }
     if(this.hooked){
       this.tripLeft=Math.max(0,this.tripLeft-dt);
-      if(!rival.active || !this.tripLeft){
+      if(!rival.active || rival.fallen || !this.tripLeft ||
+         f.active && f.pos.distanceToSquared(rival.unit.pos)>225**2){
         this.hooked=undefined;
-        this.tripLeft=0;
+        this.tripLeft=this.orbit=0;
+        f.circle=false;
         if(this.reeling?.kind==='trip')this.reeling=undefined;
-        m.notice('Cable slipped · Catch both ankles again');
+        m.notice(f.active?'Cable slipped · Latch onto an ankle again':'Cable slipped · Catch both ankles again');
       }else{
         this.anchor.from.copy(seat.pos);this.anchor.from.y+=1.3;
         this.anchor.to.copy(rival.ankles[this.hooked.side]);
+        if(f.active)this.wind();
         this.lines.push(this.anchor);
       }
     }

@@ -24,6 +24,12 @@ export const AI_STATE_NAMES = ['Idle', 'Moving', 'Attacking', 'Defending', 'Seek
 export type OrderType = 'none' | 'follow' | 'attack' | 'defend' | 'hold' | 'regroup';
 type VehicleAim = Pick<VehicleAI, 'scanT' | 'target' | 'aimT' | 'burst' | 'pauseT'>;
 
+// Ground units rank infantry in the horizontal plane. A pilot overhead is
+// inside an armoured Kite, not a pedestrian standing in their capture ring.
+function concealed(m:Match,target:Soldier,distanceSquared:number){
+  return target===m.player && (m.colossus?.assault?.turrets.flight.active || veiled(m,target,distanceSquared));
+}
+
 export class AIBrain {
   /** Each crew member aims independently of the driver's route and the other seats. */
   mount?: VehicleAim & { station?: VehicleMount };
@@ -1077,7 +1083,7 @@ export class AISystem {
   private operateTurret(s: Soldier, v: Vehicle, a: VehicleAim, dt: number) {
     const m = this.m, t = m.time, b = s.ai!;
     const tg = a.target;
-    if (tg && tg.state === 'alive' && !veiled(m,tg,s.dist2(tg))) {
+    if (tg && tg.state === 'alive' && !concealed(m,tg,s.dist2(tg))) {
       const ty = tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + 1.0;
       const dx = tg.pos.x - v.pos.x, dz = tg.pos.z - v.pos.z, d = Math.hypot(dx, dz) || 1;
       const wantYaw = yawTo(dx, dz), wantPitch = clamp(Math.atan2(ty - (v.pos.y + 2.45) - (v.spec.gun === 2 ? 0.9 : 0), d), -0.14, 0.5);
@@ -1204,7 +1210,7 @@ export class AISystem {
     const m = this.m;
     const x = e.pos.x + e.leanX, z = e.pos.z + e.leanZ;
     let dx = x - ox, dy = ty - oy, dz = z - oz;
-    if (veiled(m,e,dx*dx+dz*dz)) return false;
+    if (concealed(m,e,dx*dx+dz*dz)) return false;
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d < 1) return true;
     dx /= d; dy /= d; dz /= d;
@@ -1356,7 +1362,7 @@ export class AISystem {
       if (e.state !== 'alive') continue;
       const dx = e.pos.x - s.pos.x, dz = e.pos.z - s.pos.z;
       let dd = dx * dx + dz * dz;
-      if (dd > sight * sight || veiled(m,e,dd)) continue;
+      if (dd > sight * sight || concealed(m,e,dd)) continue;
       const d = Math.sqrt(dd);
       // scouts keep low and are noticed later, unless they give themselves away by firing
       if (e.cls === 'scout' && d > sight * 0.62 && t - e.lastShotT > 3 && !e.vehicle) continue;
@@ -1491,7 +1497,7 @@ export class AISystem {
       for (const e of foes) {
         if (e.state !== 'alive') continue;
         const d=s.dist2(e);
-        if (d<nd && !veiled(m,e,d)) { nd=d; near=e; }
+        if (d<nd && !concealed(m,e,d)) { nd=d; near=e; }
       }
       const f = m.mode.focus?.(m, s.team, s);
       if (f) { [b.gx, b.gz] = m.nav.nearestFree(f.x + ((s.id * 37) % 22) - 11, f.z + ((s.id * 53) % 22) - 11); if (Math.hypot(b.gx - s.pos.x, b.gz - s.pos.z) < 5) { b.state = AIState.Idle; return; } }
@@ -1719,7 +1725,7 @@ export class AISystem {
     b.mx = b.mz = 0;
     if (s.zombie) speed=m.zombies!.pursue(s,dt);
     // The player can slip out of close range between perception updates.
-    if (b.seen && b.target===m.player && veiled(m,m.player,s.dist2(m.player))) b.seen=false;
+    if (b.seen && b.target===m.player && concealed(m,m.player,s.dist2(m.player))) b.seen=false;
     const tg = b.target;
     if (b.lad && this.ladder(s, b, dt)) return;
     if (!m.zombies && tg && b.seen && !b.lad && s.dist2(tg)<3.1) m.tag(s,tg);

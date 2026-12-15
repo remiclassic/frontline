@@ -29,6 +29,12 @@ export class SanctuaryAssault {
 
   inside(o: Objective) {
     const p = this.m.player;
+    // Bringing down the sentry clears the opening pass for the column.
+    // Troops still have to occupy A and the escort must finish activating.
+    if (o.def.id==='A' && this.turrets.airTrips>0) return true;
+    if (o.def.id==='A' && this.turrets.flight.active)
+      return p.state==='alive' && (this.turrets.station?.deck===true ||
+        Math.hypot(p.pos.x-o.def.x,p.pos.z-o.def.z)<50);
     if (o.def.id==='A' && this.m.colossus!.platforms.riders.get(p)?.surface==='deck')
       return p.state==='alive';
     if (this.holding && o.def.id === 'G' && this.m.colossus!.platforms.riders.get(p)?.surface === 'deck')

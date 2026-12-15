@@ -1,5 +1,7 @@
 import type { Game } from '../Game';
 import type { Match } from '../sim/Match';
+import type { AudioManager } from './Audio';
+import type { ReachFlight } from '../sim/ReachFlight';
 
 /** Read simulation events once per rendered frame. Pausing freezes the reel
  * and long frames coalesce repeated impacts instead of replaying a backlog. */
@@ -17,9 +19,63 @@ export class ReachRaidSounds {
   private impact=0;
   private flyAt=0;
   private passed=new WeakSet<object>();
+  private phase='parked';
+  private boosting=false;
+  private airTrip=0;
+  private motor?:ReturnType<AudioManager['flightLayer']>;
+  private air?:ReturnType<AudioManager['flightLayer']>;
+
+  stopFlight(){
+    if(!this.motor && !this.air)return;
+    for(const layer of [this.motor,this.air]){
+      if(!layer)continue;
+      const {source,level}=layer,now=source.context.currentTime;
+      level.gain.setTargetAtTime(0,now,.021);
+      source.stop(now+.12);
+    }
+    this.motor=this.air=undefined;
+  }
+
+  private pilot(g:Game,f:ReachFlight) {
+    const a=g.audio;
+    if(this.phase!==f.phase){
+      if(f.phase==='launch'){
+        a.play('gear','sfx',.5,.83);
+        a.play('whiz','sfx',.52,.17);
+        g.access.caption('skyLaunch','Kite lifting off');
+      }else if(f.phase==='return'){
+        a.play('gear','sfx',.35,.65);
+        g.access.caption('skyLand','Returning to turret');
+      }else if(f.phase==='parked' && this.phase==='return'){
+        a.play('chassis','sfx',.47,.68);
+        a.play('hatch','sfx',.38,1.15);
+      }
+      this.phase=f.phase;
+    }
+    if(f.boosting && !this.boosting)a.play('whiz','sfx',.39,.3);
+    this.boosting=f.boosting;
+    if(!f.active || document.hidden || !a.ctx)return this.stopFlight();
+    // Two persistent loops. The motor responds to lift and throttle, while
+    // wind tracks actual speed through the valley, including a cable turn.
+    this.motor??=a.flightLayer('rotor');
+    this.air??=a.flightLayer('air');
+    const now=a.ctx.currentTime,speed=Math.min(1,f.speed/78);
+    const load=Math.min(1,speed*.65+Math.abs(f.velocity.y)*.01+(f.boosting?.27:0));
+    this.motor?.source.playbackRate.setTargetAtTime(1.23+.68*load,now,.11);
+    this.motor?.level.gain.setTargetAtTime(.115+.09*load,now,.08);
+    this.air?.source.playbackRate.setTargetAtTime(.64+.63*speed,now,.16);
+    this.air?.level.gain.setTargetAtTime(.024+.21*speed*speed,now,.09);
+  }
 
   update(g:Game,m:Match) {
     const t=m.colossus!.assault!.turrets,r=t.raid,a=g.audio;
+    this.pilot(g,t.flight);
+    if(t.lastAirTrip>this.airTrip){
+      this.airTrip=t.lastAirTrip;
+      a.play('bronze','ui',.34,1.16);
+      a.play('bronze','ui',.29,1.74,undefined,undefined,undefined,18,320,.16);
+      g.access.caption('skyTrip','Cable tight · Rival falling');
+    }
     if(this.seated!==t.seated) {
       this.seated=t.seated;
       a.play('hatch','sfx',.46,t.seated?.78:1.18);

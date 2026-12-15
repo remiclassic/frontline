@@ -195,7 +195,7 @@ export class ColossusPlatforms {
       this.position(s,r);
     } else this.position(s,r);
   }
-  private detach(s:Soldier) {
+  detach(s:Soldier) {
     if(this.riders.delete(s)) {
       s.climbing=false;
       if(s.ai) {

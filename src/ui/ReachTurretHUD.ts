@@ -1,11 +1,12 @@
 import { Vector3 } from 'three/webgpu';
 import type { Game } from '../Game';
 import { ReachRaidSounds } from '../audio/ReachRaidSounds';
-import { keyName } from '../core/Bindings';
 import { clamp } from '../core/math';
 import type { Match } from '../sim/Match';
+import { ironTarget } from '../sim/Modes';
 import { MAX_REACH_FLIERS } from '../sim/ReachRaid';
 import { HudMarker } from './HudMarkers';
+import { ReachFlightHUD } from './ReachFlightHUD';
 import './reachTurrets.css';
 
 const crest=`<svg viewBox="0 0 56 34" aria-hidden="true" fill="currentColor">
@@ -41,6 +42,7 @@ type Pin=ReturnType<typeof pointer>;
 
 export class ReachTurretHUD {
   private audio=new ReachRaidSounds();
+  private hide=()=>{if(document.hidden)this.audio.stopFlight();};
   private root=document.createElement('div');
   private hud=document.getElementById('hud')!;
   private cable=document.createElement('div');
@@ -49,12 +51,13 @@ export class ReachTurretHUD {
   private craft=Array.from({length:MAX_REACH_FLIERS},()=>pointer(true));
   private placed:Pin[]=[];
   private v=new Vector3();
+  private beacon=new Vector3();
+  private pilot:ReachFlightHUD;
   private top:HTMLElement;
   private mission:HTMLElement;
   private stats:HTMLElement;
   private prompt:HTMLElement;
-  private flight:HTMLElement;
-  private keys:HTMLElement;
+  private progress:HTMLElement;
   private meter:HTMLElement;
   private hp:HTMLElement;
   private arc:SVGPathElement;
@@ -84,7 +87,7 @@ export class ReachTurretHUD {
       </div>
       <div class="skyConsole">
         <div class="skyAction" role="status"></div>
-        <div class="skyKeys"><span><kbd></kbd> Hold to fire</span><span><kbd></kbd> Cable</span><span><kbd></kbd> Exit</span></div>
+        <div class="skyKeys"></div>
         <div class="skyProgress"><i></i></div>
       </div>
     </div>`;
@@ -93,14 +96,15 @@ export class ReachTurretHUD {
     this.stats=this.top.querySelector('span')!;
     this.hp=root.querySelector('.skyHealth')!;
     this.prompt=root.querySelector('.skyAction')!;
-    this.flight=root.querySelector('.skyProgress i')!;
-    this.keys=root.querySelector('.skyKeys')!;
+    this.progress=root.querySelector('.skyProgress i')!;
+    this.pilot=new ReachFlightHUD(g,root);
     this.meter=root.querySelector('.skySight b')!;
     this.arc=root.querySelector('.skyHeat')!;
     this.station.el.className='skyPoint skyStation';
     this.station.el.querySelector('svg')!.outerHTML=crest;
     root.append(this.station.el,...this.craft.map(p=>p.el),...this.hooks.map(p=>p.el));
     this.hud.append(root);
+    document.addEventListener('visibilitychange',this.hide);
     // The existing touch dispatcher maps this to the same aim-button edge
     // as right click/LT. It owns drag-to-look, cancellation and pause cleanup.
     if(g.touch){
@@ -114,6 +118,9 @@ export class ReachTurretHUD {
   }
 
   dispose(){
+    document.removeEventListener('visibilitychange',this.hide);
+    this.pilot.dispose();
+    this.audio.stopFlight();
     this.hud.classList.remove('skyMounted');
     this.cable.remove();
     this.root.remove();
@@ -123,11 +130,14 @@ export class ReachTurretHUD {
     const {g,m}=this,p=m.player,a=m.colossus!.assault!,t=a.turrets;
     const live=g.state==='playing' && !m.over && !a.revealing;
     if(live)this.audio.update(g,m);
+    else this.audio.stopFlight();
     const shown=live && !orders && !g.ui.mapOpen && !g.ui.scoreOpen && !g.ui.radialOpen &&
       !g.pc?.build.open && !g.pc?.scoped && p.state==='alive' && !p.vehicle;
     const active=shown && t.seated;
+    if(this.pilot.update(t,active))this.next=0;
     if(this.active!==active){
       this.active=active;
+      this.root.classList.remove('atSeat');
       this.hud.classList.toggle('skyMounted',active);
       this.next=0;
     }
@@ -140,16 +150,16 @@ export class ReachTurretHUD {
       this.entry();
       return;
     }
-    this.station.marker.show(false);
-    const boarding=t.boarding;
+    const boarding=t.boarding,transfer=t.flight.phase==='launch' || t.flight.phase==='return';
+    const hideTargets=boarding || transfer;
     this.root.classList.toggle('boarding',boarding);
     this.root.classList.toggle('cooling',t.overheated);
     this.root.classList.toggle('hit',m.time-t.lastHit<.15);
-    this.root.classList.toggle('reeling',!!t.reeling);
+    this.root.classList.toggle('reeling',!!t.reeling || transfer);
     state(this.root,t.reeling?.kind ?? t.aimed?.kind ?? (t.locked?'locked':''));
     const offset=String(Math.round(100-100*t.heat));
     if(this.arc.style.strokeDashoffset!==offset)this.arc.style.strokeDashoffset=offset;
-    if(t.reeling)fill(this.flight,t.progress);
+    if(t.reeling || transfer)fill(this.progress,transfer?t.flight.progress:t.progress);
     this.next-=dt;
     if(this.next<=0){
       this.next=.06;
@@ -159,7 +169,7 @@ export class ReachTurretHUD {
     this.placed.length=0;
     let seen=0;
     for(const target of t.targets){
-      if(seen===this.hooks.length || boarding)break;
+      if(seen===this.hooks.length || hideTargets)break;
       const pin=this.hooks[seen];
       state(pin.el,target.kind);
       pin.selected=t.aimed===target || t.reeling===target;
@@ -177,9 +187,10 @@ export class ReachTurretHUD {
       this.caption(pin,this.hooks,i);
     }
     for(let i=seen;i<this.hooks.length;i++)this.hooks[i].marker.show(false);
+    this.navigation();
     let tracked=0;
     for(const f of t.raid.craft){
-      if(f.falling || boarding)continue;
+      if(f.falling || hideTargets)continue;
       if(tracked===this.craft.length)break;
       const pin=this.craft[tracked++];
       this.project(pin,f.pos);
@@ -193,6 +204,38 @@ export class ReachTurretHUD {
       this.caption(pin,this.craft,tracked-1);
     }
     for(let i=tracked;i<this.craft.length;i++)this.craft[i].marker.show(false);
+  }
+
+  /** With the ordinary objective diamonds stowed, point to a single useful
+   * landmark. The actual hooks take over as soon as they are reachable. */
+  private navigation(){
+    const sim=this.m.colossus!,a=sim.assault!,t=a.turrets,u=sim.units[0],f=t.flight;
+    const pin=this.station,p=this.beacon;
+    if(f.phase!=='flying' || t.tripLeft>0 || a.chains.blocked){
+      pin.marker.show(false);
+      return;
+    }
+    const target=this.m.objectives[ironTarget(this.m,0)]?.def;
+    const priority=target && (target.id==='A' || target.id==='C' || target.id==='G');
+    let name:string;
+    if(!priority && t.rival.active && !t.rival.fallen &&
+       t.rival.unit.pos.distanceToSquared(f.pos)<340**2 && !t.targets.some(q=>q.kind==='trip')){
+      p.copy(t.rival.unit.pos).y+=18;
+      name='Rival';
+    }else if(!priority && (t.raid.incoming || a.chains.phase==='warning') && u.deck.distanceToSquared(f.pos)>175**2){
+      p.copy(u.deck).y+=8;
+      name='Colossus';
+    }else if(target){
+      p.set(target.x,this.m.terrain.heightAt(target.x,target.z)+6,target.z);
+      name=target.id;
+    }else{
+      pin.marker.show(false);
+      return;
+    }
+    state(pin.el,name==='Rival'?'rival':'beacon');
+    this.project(pin,p);
+    const distance=Math.round(Math.hypot(p.x-f.pos.x,p.z-f.pos.z));
+    set(pin.label,name+' · '+distance+' m');
   }
 
   /** One relevant emplacement, never a screen full of distant guns. */
@@ -226,53 +269,70 @@ export class ReachTurretHUD {
 
   private readouts(){
     const {g,m}=this,sim=m.colossus!,a=sim.assault!,c=a.chains,t=a.turrets,r=t.raid;
-    const onPad=g.input.padActive;
-    const fire=onPad?'RT':'LMB',cable=onPad?'LT':'RMB';
-    const exit=onPad?'Y':keyName(g.settings.data.binds.KeyE||'KeyE');
-    const keys=this.keys.children;
-    set(keys[0].firstElementChild!,fire);
-    set(keys[1].firstElementChild!,cable);
-    set(keys[2].firstElementChild!,exit);
-    const time=c.remaining>0?' · '+Math.ceil(c.remaining)+'s':'';
-    const trip=t.tripLeft>0;
-    const toppled=m.time-r.scatteredAt<4;
+    const {fire,cable,bank,exit}=this.pilot.bindings();
+    const f=t.flight,air=f.active,trip=t.tripLeft>0,wrap=air && trip;
+    const toppled=m.time-r.scatteredAt<4,airTrip=m.time-t.lastAirTrip<4;
     const canTrip=t.targets.some(q=>q.kind==='trip');
     const board=t.targets.some(q=>q.kind==='board');
+    const u=sim.units[0],camp=m.objectives[0],opening=camp.owner!==0;
+    const inRange=opening && a.inside(camp);
+    const waking=!u.active && (t.airTrips>0 || inRange);
     const incoming=r.incoming,warning=r.warning;
-    const order=c.phase==='slipping'?'Save the wheel'+time:
-      c.phase==='snared'?c.status+time:
-      trip?'Cable the other ankle · '+Math.ceil(t.tripLeft)+'s':
-      c.phase==='warning'?c.status:
-      toppled?'Rival toppled · Air raid broken':
-      !sim.units[0].active && board?'Board the Colossus':
-      warning<3?'Incoming bolt · '+warning.toFixed(1)+'s':
-      a.holding?a.status(m.objectives[6]):
-      canTrip?'Cable both ankles to trip the rival':
-      incoming?'Defend the Colossus':'Sky turret';
+    const wheel=c.phase==='slipping',snared=c.phase==='snared';
+    const time=c.remaining>0?' · '+Math.ceil(c.remaining)+'s':'';
+    const remaining=Math.ceil(t.tripLeft)+'s';
+    let order:string;
+    if(wheel)order='Save the wheel'+time;
+    else if(wrap)order=bank+' to circle';
+    else if(snared)order=c.status+time;
+    else if(trip)order='Cable the other ankle · '+remaining;
+    else if(airTrip)order='Aerial trip · Rival down';
+    else if(toppled)order='Rival toppled · Air raid broken';
+    else if(f.phase==='launch')order='Launching the Kite';
+    else if(f.phase==='return')order='Returning to the turret';
+    else if(f.limited)order='Valley edge · Turn back';
+    else if(c.status)order=c.status;
+    else if(waking)order='Waking the Colossus · '+Math.floor(u.progress*100)+'%';
+    else if(!u.active && air)order='Fly over A or trip the rival';
+    else if(!u.active && board)order='Launch or cable aboard';
+    else if(opening && air && !inRange)order='Fly over A to secure camp';
+    else if(warning<3)order='Incoming bolt · '+warning.toFixed(1)+'s';
+    else if(a.holding)order=a.status(m.objectives[6]);
+    else if(canTrip)order=air?'Hook an ankle and circle':'Cable both ankles to trip the rival';
+    else order=incoming?'Defend the Colossus':air?'Patrol the valley':'Sky turret';
     set(this.mission,order);
-    state(this.top,c.phase==='slipping' || warning<3?'danger':trip?'trip':'');
-    set(this.stats,(incoming?incoming+' inbound':'Skies clear')+'   ·   '+r.kills+' down   ·   '+Math.ceil(sim.units[0].power)+' power');
+    state(this.top,wheel || f.limited?'danger':trip || airTrip?'trip':warning<3?'danger':'');
+    const report=(incoming?incoming+' inbound':'Skies clear')+'   ·   '+r.kills+' down   ·   '+Math.ceil(u.power)+' power';
+    set(this.stats,wrap?(wheel?bank+' to circle':'Wrap the cable to 180°')+'   ·   '+remaining:report);
     set(this.hp,Math.ceil(m.player.hp)+' HP');
     state(this.hp,m.player.hp<=30?'low':'');
     set(this.meter,t.overheated?'Cooling':t.heat>.01?'Heat '+Math.round(100*t.heat)+'%':'Ready');
     const action=t.aimed,fly=t.locked;
-    const aim=g.touch?'Tap Cable':cable;
-    const text=t.boarding?g.touch?'Reeling aboard':'Reeling aboard · '+exit+' to exit':
-      t.reeling?'Reeling · '+t.reeling.label:
-      action?.kind==='trip'?aim+' · '+action.label+(trip?' (2/2)':' (1/2)'):
-      action?aim+' · '+action.label:
-      t.overheated?'Let the turret cool':
-      fly?(g.touch?'Hold Fire':'Hold '+fire)+' · '+(fly.kind==='roc'?'Roc':'Kite')+' · '+Math.ceil(100*fly.hp/fly.maxHp)+'%':
-      (c.phase==='slipping'||c.phase==='snared') && t.targets.some(q=>q.kind==='free')?'Aim at a gold hook to free an arm':
-      t.tripLeft>0?'Find the second violet hook':
-      toppled?'Ward recharged':
-      m.time-t.lastKill<1.8?'Aircraft down':
-      board && !sim.units[0].active?'Aim at the blue hook to board':
-      warning<3?'Down the glowing aircraft to stop the bolt':
-      incoming?'Aim at the red brackets · Hold '+(g.touch?'Fire':fire):
-      board?'Aim at the blue hook to board':
-      canTrip?'Aim at a violet hook':
-      g.touch?'Drag to look · Hold Fire':'Watch the skies';
+    let text:string;
+    if(t.boarding)text=g.touch?'Reeling aboard':'Reeling aboard · '+exit+' to exit';
+    else if(f.phase==='return')text='Landing automatically';
+    else if(f.phase==='launch')text=g.touch?'Left stick to fly · Drag to aim':g.input.padActive?'Left stick to fly · Right stick to aim':'Release movement to hover';
+    else if(t.reeling)text='Reeling · '+t.reeling.label;
+    else if(action?.kind==='trip' && air)text=cable+' · '+(trip?'Other ankle':'Hook '+action.label.toLowerCase());
+    else if(action?.kind==='trip')text=cable+' · '+action.label+(trip?' (2/2)':' (1/2)');
+    else if(action)text=cable+' · '+action.label;
+    else if(wrap)text='Or cable the second ankle';
+    else if(airTrip)text=waking?'Colossus waking · '+Math.floor(u.progress*100)+'%':'Raid scattered · Ward restored';
+    else if(t.overheated)text='Let the turret cool';
+    else if(fly)text='Hold '+fire+' · '+(fly.kind==='roc'?'Roc':'Kite')+' · '+Math.ceil(100*fly.hp/fly.maxHp)+'%';
+    else if((wheel || snared) && t.targets.some(q=>q.kind==='free'))text='Aim at a gold hook to free an arm';
+    else if(trip)text='Find the second violet hook';
+    else if(toppled)text='Ward recharged';
+    else if(m.time-t.lastKill<1.8)text='Aircraft down';
+    else if(air && canTrip)text='Aim at a violet hook';
+    else if(air && opening && !inRange && !waking)text='Fly within 50 m of A';
+    else if(board && !u.active && !waking)text='Aim at the blue hook to board';
+    else if(warning<3)text='Down the glowing aircraft to stop the bolt';
+    else if(incoming)text='Aim at the red brackets · Hold '+fire;
+    else if(board)text='Aim at the blue hook to board';
+    else if(canTrip)text='Aim at a violet hook';
+    else if(air && this.station.el.dataset.state==='rival')text='Fly closer to the rival';
+    else text=g.touch?'Drag to look · Hold Fire':'Watch the skies';
     set(this.prompt,text);
   }
 
@@ -303,8 +363,11 @@ export class ReachTurretHUD {
       if(Math.abs(px-w/2)<95)px=w*.5+(x<w/2?-1:1)*Math.min(w*.2,110);
     }
     // The left and right thumb pads sit below the camera on touch devices.
-    const pad=this.g.touch?clamp(Math.min(h*.13,w*.0735),44,62)*1.92+56:0;
-    if(this.active && (px<pad || px>w-pad))py=Math.min(py,h-pad);
+    const air=this.m.colossus!.assault!.turrets.flight.active;
+    const pad=this.g.touch?clamp(Math.min(h*.13,w*.0735),44,62)*(air?2.64:1.92)+56:air?Math.min(210,h*.29):0;
+    const sideInset=air?Math.max(pad,w*.16):pad;
+    if(this.active && (px<sideInset || px>w-sideInset))py=Math.min(py,h-pad);
+    if(this.active && pin===this.station && Math.abs(px-w*.5)<66 && Math.abs(py-h*.5)<62)py=h*.5-62;
     pin.edge=Math.abs(x-px)>3 || Math.abs(y-py)>3;
     if(this.active){
       // Seen end-on, the ankle sockets occupy the very same pixels. Show
@@ -324,7 +387,7 @@ export class ReachTurretHUD {
           const tx=px+(side?0:shift*(pin.air?42:74)),ty=py+(side?shift*(pin.air?36:56):0);
           if(tx<margin || tx>w-margin || ty<top || ty>bottom ||
             (this.g.touch && (tx<118 || tx>w-118) && ty<114) ||
-            ((tx<pad || tx>w-pad) && ty>h-pad) || this.occupied(tx,ty))continue;
+            ((tx<sideInset || tx>w-sideInset) && ty>h-pad) || this.occupied(tx,ty))continue;
           px=tx;py=ty;
           break;
         }

@@ -6,6 +6,7 @@ import { MAX_REACH_BOLTS, MAX_REACH_FLIERS, type ReachFlier } from '../sim/Reach
 import type { ReachTurrets } from '../sim/ReachTurrets';
 import { UNIT } from '../world/Geo';
 import { Instances } from './wild/Instances';
+import { ReachFlightView } from './ReachFlightView';
 import * as art from './ReachSkyArt';
 
 const up=new T.Vector3(0,1,0),z=new T.Vector3(0,0,1),forward=new T.Vector3(0,0,-1);
@@ -15,7 +16,7 @@ const mx=new T.Matrix4(),bounds=new T.Sphere(),tint=new T.Color();
 const coral=new T.Color(1.9,.19,.046),aqua=new T.Color(.31,1.79,1.8),sun=new T.Color(3.4,1.16,.19);
 const cableLight={board:new T.Color(0x80fff1),free:new T.Color(0xffca64),trip:new T.Color(0xd4afff)};
 const signs=[-1,1];
-const links=14;
+const links=14,cableCapacity=links*4+16;
 
 function put(batch:Instances,at:T.Vector3,orientation:T.Quaternion,k:number,color?:T.Color){
   batch.put(mx.compose(at,orientation,scale.setScalar(k)),color);
@@ -40,13 +41,13 @@ export class ReachRaidView {
   private lifts=new Instances(this.root,'Deck lifts',art.metal(art.riser),2);
   private cradle=new Instances(this.root,'Turret yokes',art.metal(art.cradle),8);
   private dials=new Instances(this.root,'Turret lanterns',art.enamel(art.diodes),8,this.light);
-  private strands=new Instances(this.root,'Winch cables',art.enamel(art.cable),links*4,this.light);
+  private strands=new Instances(this.root,'Winch cables',art.enamel(art.cable),cableCapacity,this.light);
   private guides=new Instances(this.root,'Winch sight',art.enamel(a=>
-    a.prim(UNIT.cyl6,0,.5,0,.105,1,.105,0xffffff)),links*4,this.outline);
+    a.prim(UNIT.cyl6,0,.5,0,.105,1,.105,0xffffff)),cableCapacity,this.outline);
   private hooks=new Instances(this.root,'Winch sockets',art.enamel(art.socket),5,this.sight);
   private kites=new Instances(this.root,'Kites',art.metal(a=>art.flier(a,false)),MAX_REACH_FLIERS);
   private rocs=new Instances(this.root,'Rocs',art.metal(a=>art.flier(a,true)),MAX_REACH_FLIERS);
-  private rotors=new Instances(this.root,'Wing rotors',art.metal(art.rotor),MAX_REACH_FLIERS*2);
+  private rotors=new Instances(this.root,'Wing rotors',art.metal(art.rotor),(MAX_REACH_FLIERS+1)*2);
   private lamps=new Instances(this.root,'Flight engines',art.enamel(art.engineLights),MAX_REACH_FLIERS,this.light);
   private runes=new Instances(this.root,'Casting rings',art.enamel(art.corona),MAX_REACH_FLIERS,this.light);
   private comets=new Instances(this.root,'Siege comets',art.enamel(art.comet),MAX_REACH_BOLTS,this.light);
@@ -56,10 +57,12 @@ export class ReachRaidView {
   private batches=[this.dais,this.lifts,this.cradle,this.dials,this.strands,this.guides,this.hooks,this.kites,this.rocs,
     this.rotors,this.lamps,this.runes,this.comets,this.halos,this.sparks,this.traces];
   private nextSmoke=new WeakMap<ReachFlier,number>();
+  private flight:ReachFlightView;
   private still=false;
 
   constructor(private game:Game,private m:Match){
     this.root.name='Reach sky battle';
+    this.flight=new ReachFlightView(this.root,m,this.rotors,this.halos);
     game.gr.scene.add(this.root);
   }
 
@@ -112,11 +115,12 @@ export class ReachRaidView {
   }
 
   private stations(turrets:ReachTurrets){
-    const camera=this.game.gr.camera;
+    const camera=this.game.gr.camera,f=turrets.flight;
     for(const s of turrets.stations){
       p.copy(s.pos).y+=2.15;
       const distance=camera.position.distanceToSquared(p);
-      const seated=turrets.station===s&&(!turrets.boarding||distance<.35**2);
+      if(f?.active&&(distance<16||p.distanceToSquared(f.pos)<25))continue;
+      const seated=!f?.active&&turrets.station===s&&(!turrets.boarding||distance<.35**2);
       if(!seated){
         // Stepping off the seat or reeling away can carry the camera
         // through its back for a frame. Keep it clear until outside.
@@ -150,9 +154,10 @@ export class ReachRaidView {
     const {from,to,kind,tension}=line,progress=clamp(line.progress,0,1);
     const length=from.distanceTo(to)*progress;
     if(length<.01)return;
-    const sag=Math.min(5,length*.053)*(1-.96*tension);
+    const sag=line.wrap?0:Math.min(5,length*.053)*(1-.96*tension);
     const color=cableLight[kind];
-    const width=clamp(length/39,1,2.9),n=clamp(Math.ceil(length/4),2,links);
+    const width=kind==='trip'?2.45:clamp(length/39,1,2.9);
+    const n=line.wrap?1:clamp(Math.ceil(length/4),2,links);
     const pulse=this.still?0:(this.m.time*1.37)%1;
     p.copy(from);
     for(let i=1;i<=n;i++){
@@ -162,15 +167,19 @@ export class ReachRaidView {
       const l=d.subVectors(q,p).length();
       if(l>.001&&this.visible(p,l+1)){
         pose.setFromUnitVectors(up,d.multiplyScalar(1/l));
-        const light=1.32+tension*.7+2.8*smoothstep(.16,0,Math.abs(u-pulse));
-        this.strands.put(mx.compose(p,pose,scale.set(width,l,width)),tint.copy(color).multiplyScalar(light));
+        // The ankle wrap is already segmented by the simulation. Lap the
+        // ends a few centimetres so banking round a joint opens no seams.
+        const overlap=line.wrap?.093:0;
+        if(overlap)p.addScaledVector(d,-overlap);
+        const light=line.wrap?2.4:1.32+tension*.7+2.8*smoothstep(.16,0,Math.abs(u-pulse));
+        this.strands.put(mx.compose(p,pose,scale.set(width,l+2*overlap,width)),tint.copy(color).multiplyScalar(light));
         // A fine line continues the cable through the shield, deck or
         // ankle. Omit the short run that disappears into the reel itself.
-        if(i>1)this.guides.put(mx,tint);
+        if(i>1||line.wrap)this.guides.put(mx,tint);
       }
       p.copy(q);
     }
-    if(!this.visible(q,3))return;
+    if(line.wrap||!this.visible(q,3))return;
     const radius=Math.min(width*.42,.054*q.distanceTo(this.game.gr.camera.position));
     put(this.sparks,q,pose,radius,tint.copy(color).multiplyScalar(2.4));
     this.halo(q,radius*2.9,color);
@@ -205,6 +214,7 @@ export class ReachRaidView {
       camera.coordinateSystem,camera.reversedDepth);
     for(const batch of this.batches)batch.reset();
     this.stations(turrets);
+    this.flight.update(turrets.flight,dt,camera,this.lens,this.still);
     for(const f of turrets.raid.craft)this.aircraft(f,dt);
     for(const bolt of turrets.raid.bolts){
       if(!this.visible(bolt.pos,6))continue;
@@ -219,6 +229,7 @@ export class ReachRaidView {
 
   dispose(){
     this.root.removeFromParent();
+    this.flight.dispose();
     for(const batch of this.batches)batch.dispose();
     this.light.dispose();
     this.shine.dispose();

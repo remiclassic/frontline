@@ -140,9 +140,9 @@ body:has(#hud.show.skyMounted) #captions {
 /* Reuse the touch layer's fire, leave and pause buttons. The cable has its
    own face, with the native aim binding, so equipment cannot relabel it. */
 .touch #reachSky .skyKeys {display:none}
-body.touch:has(#hud.show.skyMounted) #touch.m-foot {
-  > :not(.t-use,.t-fire,.skyCable,.t-pause) {display:none!important}
-  > :is(.t-use,.t-fire,.skyCable) {display:flex!important;visibility:visible!important}
+body.touch:has(#hud.show.skyMounted) #touch.m-foot:is([data-sky=parked],[data-sky=boarding]) {
+  > :not(.t-use,.t-fire,.skyCable,.skyLaunch,.t-pause) {display:none!important}
+  > :is(.t-use,.t-fire,.skyCable,.skyLaunch) {display:flex!important;visibility:visible!important}
   .t-use {
     left:var(--l);top:var(--t);height:44px;width:60px;
     color:#ffdc96;border-color:#ffdc96;background:#0b1a27df

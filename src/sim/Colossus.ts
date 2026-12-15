@@ -163,7 +163,7 @@ export class Colossus {
   }
   constrain(s:Soldier){this.platforms.constrain(s);}
   protect(s:Soldier) {
-    if(this.assault?.turrets.seated && s===this.m.player)return .45;
+    if(this.assault?.turrets.seated && s===this.m.player)return this.assault.turrets.flight.active?.12:.45;
     const u=this.unit(s.team);
     return u && !this.assault?.chains.shieldLost && u.shieldUntil>this.m.time && !disabled(u,'shield') &&
       (this.riding(s)||dist(u.pos,s.pos)<38) ? .65 : 1;

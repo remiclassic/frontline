@@ -67,6 +67,20 @@ export class AudioManager {
 
   stopVehicles() { this.vehicles?.stop(); }
 
+  /** Share the procedural vehicle bank and its normal effects mix with the
+   * pilot's aircraft. The caller owns both the gain envelope and retirement. */
+  flightLayer(name:'rotor'|'air') {
+    const ctx=this.ctx;
+    if(!ctx || ctx.state!=='running' || !this.buf[name])return;
+    const source=ctx.createBufferSource(),level=ctx.createGain();
+    source.buffer=this.buf[name];
+    source.loop=true;
+    level.gain.value=0;
+    source.connect(level).connect(this.buses.sfx);
+    source.start();
+    return {source,level};
+  }
+
   init() {
     if (this.ctx) return;
     try { this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)(); } catch { return; }

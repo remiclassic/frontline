@@ -6,6 +6,7 @@ import { fin, loft, plate, ring, transformSince, type V3 } from './creatures/Scu
 
 const ink=0x191c2d,iron=0x3a4054,rim=0x747e91,bronze=0x91502d,brass=0xd58a3a,gold=0xffcc72;
 const red=0xb5332d,burgundy=0x652133,ivory=0xf8e4b4,navy=0x152741,blue=0x1e5682;
+const cobalt=0x276db6,sky=0x51b4da;
 const leather=0x773e28,half=Math.PI/2;
 const ember=new T.Color(4.1,.33,.085),flame=new T.Color(3.8,1.78,.25);
 const jade=new T.Color(.23,2.52,2.39),light=new T.Color(3.7,1.95,.6);
@@ -34,30 +35,34 @@ function disc(a:Forge,x:number,y:number,z:number,d:number,l:number,c:number|T.Co
   a.prim(UNIT.cyl,x,y,z,d,l,d,c,half);
 }
 
-/** Crimson canvas, a riveted beak and a pair of feathered wings. The Roc
- * is distinguished by its keeled passenger car and raised double tail. */
-export function flier(a:Forge,roc:boolean){
-  const hull=roc?burgundy:red;
+/** Shared keel, riveted beak and feathered wings for both sides. The
+ * captured Kite trades the sealed cabin for an open pilot seat and
+ * hinged flight surfaces. Its gold and ivory chevrons face the chase cam. */
+export function flier(a:Forge,roc:boolean,friendly=false){
+  const hull=friendly?cobalt:roc?burgundy:red;
   const keel=[[-6.45,.54,.54,-.03],[-5.36,1.04,.92,0],[-2.52,1.34,1.32,.24],
     [-.52,1.45,1.35,.23],[1.92,1.04,.94,.12],[4.67,.37,.5,.24],[6.35,.13,.26,.51]];
   loft(a,keel.map(([z,r,h,y])=>ring('z',[0,y,z],r,h,10)),(p,n)=>
     p.z< -5.55?bronze:n.y<-.55?ink:n.y<-.14?brass:n.y>.53?hull:iron,{capStart:true,capEnd:true});
   const glass=[[-5.13,.11,.16,.85],[-3.41,.81,.86,1.22],[-2.09,1.08,.94,1.31],[-.77,.8,.45,1.31]];
+  if(friendly)glass.splice(2,2,[-3.04,.84,.9,1.21]);
   loft(a,glass.map(([z,w,r,y])=>ring('z',[0,y,z],w,r,8)),
-    (p,n)=>n.y>.42?0x677283:p.y>1.32?0x262435:bronze,{capEnd:true});
+    (p,n)=>n.y>.42?(friendly?sky:0x677283):p.y>1.32?0x262435:bronze,{capEnd:true});
   for(const [z,w,h,y] of glass.slice(1)){
     const r=(scale:number):V3[]=>ring('z',[0,y,z+scale*.05],w+.033,h+.047,8);
     loft(a,[r(-1),r(1)],gold);
   }
   disc(a,0,0,-6.23,1.44,.51,ink);
   disc(a,0,0,-6.54,1.24,.33,brass);
-  disc(a,0,0,-6.72,.95,.24,burgundy);
+  disc(a,0,0,-6.72,.95,.24,friendly?blue:burgundy);
   // The keel breaks up the silhouette from underneath.
   if(roc){
     loft(a,[[-4,.34,.39],[-1.8,1.12,1.36],[1.49,1.06,1.03],[3.5,.14,.24]]
       .map(([z,w,h])=>ring('z',[0,-.86,z],w,h,8)),(p,n)=>n.y<-.66?burgundy:iron,
       {capStart:true,capEnd:true});
     fin(a,[0,-1.46,-2.42],[0,-1.66,1.99],[0,-2.86,.87],.59,brass);
+  }else if(friendly){
+    deckhouse(a);
   }else{
     fin(a,[0,1.08,.91],[0,.71,5.64],[0,2.77,5.73],.24,red);
     rib(a,[0,1.08,.91],[0,2.77,5.73],.17,gold);
@@ -66,15 +71,15 @@ export function flier(a:Forge,roc:boolean){
     const first=a.vertexCount;
     // The leading edge sweeps back and up. The trailing feathers project
     // below it and remain visible from ground level and the side.
-    const tipY=roc?1.96:1.24;
+    const tipY=roc?1.96:friendly?1.55:1.24;
     plate(a,[[.84,.41,-2.82],[1.16,.33,1.36],[5.51,.48,2.09],[8.13,tipY,1.08],
-      [6.29,.72,-.96],[4.33,.4,-1.72]],[0,1,0],.46,hull,roc?red:burgundy,brass);
+      [6.29,.72,-.96],[4.33,.4,-1.72]],[0,1,0],.46,hull,friendly?navy:roc?red:burgundy,brass);
     rib(a,[.82,.41,-2.82],[6.29,.72,-.96],.28,brass);
     rib(a,[6.29,.72,-.96],[8.13,tipY,1.08],.26,gold);
-    for(let i=0;i<5;i++){
+    for(let i=0;i<(friendly?1:5);i++){
       const x=2.18+i*1.08,y=.46+i*.05;
       const wingTip:V3=[x+1.25,.14+i*i*.06,2.84+i*.29+(roc?.73:0)];
-      fin(a,[x,y,.43],[x+1.68,y+.06,.81],wingTip,.38,i%2?red:hull);
+      fin(a,[x,y,.43],[x+1.68,y+.06,.81],wingTip,.38,i%2?(friendly?navy:red):hull);
       rib(a,[x,y,.43],wingTip,.16,i%2?ivory:brass);
     }
     // Spoked bearing rings around the two lift engines.
@@ -92,6 +97,32 @@ export function flier(a:Forge,roc:boolean){
     fin(a,[.69,.41,-6.42],[.34,.76,-6.42],[1.61,1.13,-3.06],.18,ivory);
     fin(a,[.26,.47,3.67],[.26,.51,6.23],[3.38,1.25,6.95],.29,hull);
     rib(a,[.26,.47,3.67],[3.38,1.25,6.95],.19,gold);
+    if(friendly){
+      // Split tail leaves a direct sightline to the pilot from above.
+      fin(a,[1.06,.71,4.45],[1.91,.97,6.39],[2.96,2.16,6.72],.28,blue);
+      rib(a,[1.06,.71,4.45],[2.96,2.16,6.72],.14,ivory);
+      rib(a,[1.91,.97,6.39],[2.96,2.16,6.72],.15,brass);
+      fin(a,[.51,.71,4.5],[.49,.72,5.1],[2.93,1.26,6.67],.097,ivory);
+      rib(a,[.36,.76,3.67],[.36,.76,6.23],.108,brass);
+      // Gilded wingtips, white pinstripes and sockets on the upper spars.
+      fin(a,[6.91,1.28,-.17],[7.06,1.43,1.43],[8.13,1.82,1.08],.13,ivory);
+      rib(a,[6.54,1.13,-.54],[6.82,1.33,1.56],.165,gold);
+      rib(a,[2.14,.72,-2.34],[3.17,.72,1.61],.4,ivory);
+      rib(a,[2.51,.72,-2.21],[3.54,.72,1.59],.14,brass);
+      rib(a,[5.63,.73,1.41],[7.9,1.31,1.41],.24,bronze);
+      for(const x of [5.8,6.83,7.8])a.drum(x,.78+.26*(x-5.8),1.41,.34,.18,gold);
+      // Projector pivots and the two exposed glass turbines.
+      disc(a,3.055,-.347,-1.73,.72,2.76,navy);
+      disc(a,3.055,-.347,-3.11,.75,.28,brass);
+      disc(a,3.055,-.347,-2.31,.76,.16,gold);
+      disc(a,4.68,.36,1.32,2.11,.36,navy);
+      disc(a,4.68,.36,1.54,1.97,.17,gold);
+      disc(a,4.68,.36,1.7,1.67,.26,ink);
+      for(let j=0;j<8;j++){
+        const t=j*TAU/8;
+        disc(a,4.68+.91*Math.sin(t),.36+.91*Math.cos(t),1.64,.124,.114,bronze);
+      }
+    }
     if(roc){
       fin(a,[.84,.52,4.21],[1.77,.62,6.55],[2.12,2.96,6.96],.28,red);
       rib(a,[.84,.52,4.21],[2.12,2.96,6.96],.22,gold);
@@ -99,6 +130,71 @@ export function flier(a:Forge,roc:boolean){
     }
     if(sign<0)transformSince(a,first,mirror);
   }
+}
+
+function deckhouse(a:Forge){
+  a.cast(0,1.47,-1.73,1.6,.26,2.39,navy);
+  a.cast(0,1.67,-.96,.88,.77,.32,leather,-.16);
+  a.cast(0,1.73,-.84,.94,.78,.23,blue,-.16);
+  a.cast(0,2.1,-.78,.99,.13,.27,brass);
+  a.cast(0,1.69,-2.77,1.14,.38,.4,navy,.35);
+  for(const s of signs){
+    rib(a,[s*.81,1.51,-2.99],[s*.72,1.48,-.42],.23,gold);
+    rib(a,[s*.72,1.48,-.42],[s*.44,1.08,1.97],.22,brass);
+    rib(a,[s*.44,1.08,1.97],[s*.22,.81,4.2],.14,gold);
+    // The pilot's sleeves and gloved hands reach the two brass handles.
+    rib(a,[s*.337,2.03,-1.53],[s*.492,1.76,-1.92],.237,burgundy);
+    rib(a,[s*.492,1.76,-1.92],[s*.387,1.82,-2.3],.203,leather);
+    rib(a,[s*.41,1.56,-2.43],[s*.396,1.93,-2.31],.095,gold);
+    a.prim(UNIT.ico1,s*.386,1.85,-2.32,.235,.244,.29,ink);
+  }
+  // Ventral winch. The air cable departs from this lip at 0.72 scale.
+  disc(a,0,-1.14,-2.64,.68,2.04,ink);
+  for(const depth of [-3.67,-3.29,-1.81])disc(a,0,-1.14,depth,.78,.15,brass);
+  disc(a,0,0,-6.96,.83,.32,gold);
+  // Chased spine and a compass on the rear fairing.
+  for(let i=0;i<5;i++)a.box(0,1.55-i*.091,.02+.416*i,1.13-.12*i,.112,.2,
+    i%2?iron:gold,.19);
+  a.prim(UNIT.cyl,.0,1.03,2.73,.99,.12,.99,navy,.16)
+    .prim(UNIT.cyl,.0,1.11,2.73,.78,.08,.78,gold,.16)
+    .box(0,1.16,2.75,.37,.06,.37,blue,.16,.785);
+}
+
+/** The hinge spans local X. Symmetrical vanes let the two ailerons
+ * counter-rotate from a single instanced sculpt. */
+export function aileron(a:Forge){
+  for(let i=-1;i<=1;i++){
+    const x=i*.77,z=i?1.56:2.09;
+    plate(a,[[x-.38,0,0],[x-.36,.042,z*.67],[x,.16,z],[x+.36,.042,z*.67],[x+.38,0,0]],
+      [0,1,0],.145,i?cobalt:navy,navy,brass);
+    rib(a,[x-.34,.085,0],[x-.32,.11,z*.69],.09,gold);
+    rib(a,[x+.34,.085,0],[x+.32,.11,z*.69],.09,brass);
+    fin(a,[x-.294,.14,z*.59],[x+.294,.14,z*.59],[x,.245,z-.077],.051,i?ivory:sky);
+  }
+}
+
+export function kiteLamps(a:Forge){
+  for(const s of signs){
+    disc(a,s*4.68,.36,-2.98,1.31,.13,jade);
+    disc(a,s*4.68,.36,1.84,1.43,.14,jade);
+    disc(a,s*4.68,.36,1.94,.87,.11,light);
+    disc(a,s*3.055,-.347,-3.256,.48,.09,jade);
+    a.prim(UNIT.ico1,s*7.97,1.54,1.06,.32,.34,.64,s<0?light:jade);
+    for(let i=-1;i<=1;i++)a.box(1.34*s,.28,-.75+i*.47,.21,.56,.16,jade);
+    a.box(s*.88,.95,.58,.098,.084,2.31,jade,.21,s*.18);
+  }
+  disc(a,0,-1.14,-3.769,.48,.069,jade);
+  disc(a,0,0,-7.11,.46,.08,jade);
+}
+
+export function exhaust(a:Forge){
+  a.prim(UNIT.ico,0,0,.28,1.11,1.11,1.12,light);
+  for(let i=0;i<5;i++){
+    const t=TAU*i/5;
+    const x=.46*Math.sin(t),y=.46*Math.cos(t);
+    a.prim(UNIT.cone,x,y,.71,.54,1.62,.54,jade,half);
+  }
+  a.prim(UNIT.cone,0,0,1.17,.81,2.28,.81,new T.Color(1.87,2.61,3.2),half);
 }
 
 export function engineLights(a:Forge){
