@@ -9,7 +9,7 @@ const trailMaterial=new THREE.MeshBasicMaterial({
   depthWrite:false, forceSinglePass:true, toneMapped:false,
 });
 const tint=[new THREE.Color(0x83cbff),new THREE.Color(0xff996f)];
-const finisher=new THREE.Color(0xffd355);
+const finisher=new THREE.Color(0xffd355),amber=new THREE.Color(0xff941b);
 const frame=new THREE.Matrix4(), turn=new THREE.Quaternion(), point=new THREE.Vector3();
 const origin=new THREE.Vector3(), end=new THREE.Vector3();
 
@@ -44,6 +44,8 @@ export class MeleeTrail {
   private readonly rgba=new THREE.BufferAttribute(new Float32Array(slots*lanes*4),4);
   private count=0;
   private profile?:Profile;
+  private counter=false;
+  private returning=false;
   readonly mesh=new THREE.Mesh(new THREE.BufferGeometry(),trailMaterial);
 
   constructor(){
@@ -87,7 +89,14 @@ export class MeleeTrail {
     const profile=f.strike==='thrust'?thrust:profiles[f.weapon];
     if(clear||this.profile!==profile||t<this.samples[0].t)this.count=0;
     this.profile=profile;
-    while(this.count&&t-this.samples[this.count-1].t>=profile.life)this.count--;
+    // Keep the colour of a completed stroke through its decay even if
+    // the next input has already spent the return opportunity.
+    if(f.phase==='release'){
+      this.counter=f.counter;
+      this.returning=f.evadeCounter;
+    }
+    const life=profile.life*(this.returning?1.48:this.counter?1.23:1);
+    while(this.count&&t-this.samples[this.count-1].t>=life)this.count--;
     if(!clear&&f.phase==='release'&&(!this.count||t>this.samples[0].t)
       &&(profile!==thrust||f.progress<=.61))this.sample(f,root,item,t,profile);
 
@@ -95,15 +104,16 @@ export class MeleeTrail {
     if(!this.mesh.visible)return;
     root.updateMatrix();
     frame.copy(root.matrix).invert();
-    const color=tint[f.team],h=tipHeight[f.weapon];
-    const accent=f.combo===3||f.counter;
-    const brightness=(first?.58:1)*(accent?1.52:1.14);
+    const color=this.counter?amber:tint[f.team],h=tipHeight[f.weapon];
+    const accent=f.combo===3||this.counter;
+    const brightness=(first?.58:1)*(this.returning?1.8:accent?1.52:1.14);
     let peak=0;
     for(let i=0;i<this.count;i++){
-      const s=this.samples[i], age=(t-s.t)/profile.life;
+      const s=this.samples[i], age=(t-s.t)/life;
       // Fade in over the first samples and taper to a point in the air.
-      const fade=brightness*(1-age)**1.5*s.speed*(i===this.count-1?0:1);
+      const fade=brightness*(1-age)**(this.counter?1.11:1.5)*s.speed*(i===this.count-1?0:1);
       const width=(1-age*age)*(.42+.58*s.speed);
+      const bow=this.returning?.088*Math.sin(Math.PI*age):0;
       peak=Math.max(peak,fade);
       for(let j=0;j<lanes;j++){
         const k=i*lanes+j, u=profile.taper+(profile.stops[j]-profile.taper)*width;
@@ -117,12 +127,17 @@ export class MeleeTrail {
             profile.x+4*u*(1-u)*profile.bow;
           point.set(x,y,0);
         }
-        point.applyQuaternion(s.turn).add(s.at).applyMatrix4(frame);
+        point.applyQuaternion(s.turn).add(s.at);
+        // Sweep the inner hem down into a crescent. The luminous edge
+        // stays on the sampled metal and the leading cross-section is exact.
+        if(profile.alpha[j]<.32)point.y-=bow*(1-u)**2;
+        point.applyMatrix4(frame);
         this.xyz.setXYZ(k,point.x,point.y,point.z);
-        const alpha=profile.alpha[j], rim=accent&&alpha>.32, shine=rim?.22:alpha>.32?.82:.13;
+        const alpha=profile.alpha[j], rim=accent&&alpha>.32;
+        const shine=this.counter?(rim?.48:.035):rim?.22:alpha>.32?.82:.13;
         const c=rim?finisher:color;
         this.rgba.setXYZW(k,c.r+(1-c.r)*shine,c.g+(1-c.g)*shine,
-          c.b+(1-c.b)*shine,Math.min(1,alpha*fade));
+          c.b+(1-c.b)*shine,Math.min(1,alpha*fade*(this.counter&&!rim?1.66:1)));
       }
     }
     this.mesh.visible=peak>.004;

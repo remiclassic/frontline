@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import { MeleeControls } from '../player/MeleeControls';
+import { smoothstep } from '../core/math';
 import { ArenaStage } from '../render/ArenaStage';
 import { Lists } from '../sim/Lists';
 import { ARENA_COMBOS, type MeleeWeapon, type MeleeEvent, type Shield } from '../sim/Melee';
@@ -23,6 +24,8 @@ export class CrownArena {
   private hud?:ArenaHUD;
   private parries=0;
   private hold=0;
+  private opening=0;
+  private warning=-1;
   private inputLife=new AbortController();
   private seatDelay=0;
   private demo?:{button:HTMLElement; next:number; time:number};
@@ -46,7 +49,7 @@ export class CrownArena {
     if(game.touch)this.touch();
     this.rack();
   }
-  private get seated(){return !this.match.player||!this.match.player.hp&&this.seatDelay<=0;}
+  private get seated(){return !this.match.player||(!this.match.practice&&!this.match.player.hp&&this.seatDelay<=0);}
   private menu(mode:Mode,html:string,focus:string){
     if(this.demo)this.toggleDemo();
     this.mode=mode;
@@ -68,13 +71,14 @@ export class CrownArena {
     this.match.player!.reset(0,0,0);
     this.menu('rack',arenaMenu(this.selected,this.shield),shield?'shield:'+shield:pick?'pick:'+pick:'fight');
   }
-  private start(watch:boolean){
+  private start(watch:boolean,practice=false){
     this.demo=undefined;
-    this.match=new Lists(watch?null:this.selected,undefined,this.shield);
+    this.match=new Lists(watch?null:this.selected,undefined,this.shield,practice);
     this.controls.reset(0);
-    this.controls.focus=!!this.game.touch||this.game.input.padActive;
+    this.controls.focus=practice||!!this.game.touch||this.game.input.padActive;
     this.stage.gallery=false;
-    this.hold=this.parries=this.seatDelay=0;
+    this.hold=this.opening=this.parries=this.seatDelay=0;
+    this.warning=-1;
     this.play();
   }
   private play(){
@@ -87,7 +91,7 @@ export class CrownArena {
     if(this.match.player)input.lock();
   }
   private pause(){
-    if(this.mode==='play')this.menu('pause',instructions(this.game,true,!this.match.player),'resume');
+    if(this.mode==='play')this.menu('pause',instructions(this.game,true,!this.match.player,this.match.practice),'resume');
   }
   captureLost(){
     if(this.match.player&&this.mode==='play'){
@@ -103,6 +107,7 @@ export class CrownArena {
       case 'pick':if(arms.includes(k as MeleeWeapon))this.rack(k as MeleeWeapon);return;
       case 'shield':if(shields.includes(k as Shield))this.rack('sabre',k as Shield);return;
       case 'demo':this.toggleDemo();return;
+      case 'practice':this.start(false,true);return;
       case 'fight':case 'watch':this.start(id==='watch');return;
       case 'help':this.menu('help',instructions(this.game,false),'rack');return;
       case 'pause':this.pause();return;
@@ -235,12 +240,23 @@ export class CrownArena {
     if(personal){
       this.hud?.event(e,p);
       if(e.kind==='parry'&&e.target===p.id)this.parries++;
+      if(e.kind==='evade'&&e.target===p.id){
+        this.opening=.39;
+        // Pitch the second note above the dodge sound so the player can
+        // recognize the opportunity with their eyes still on the rival.
+        a.play('bronze','sfx',.31,1.28);
+        a.play('bronze','sfx',.27,1.91,undefined,undefined,undefined,18,320,.068);
+      }
       if((e.kind==='hit'||e.kind==='parry')&&!this.game.settings.data.reducedMotion)
         this.hold=e.kind==='parry'?.056:Math.min(.063,.044/pitch);
       if(e.kind==='ko'&&e.target===p.id)this.seatDelay=1.1;
     }
     switch(e.kind){
-      case 'swing':sound('sweep',actor.bashing?.47:.7,pitch*(actor.strike==='thrust'?1.18:1)+.031*(actor.combo-1));break;
+      case 'swing':
+        sound('sweep',actor.bashing?.47:.7,pitch*(actor.strike==='thrust'?1.18:1)+.031*(actor.combo-1));
+        if(actor.counter)sound('steel',.34,1.49);
+        break;
+      case 'evade':sound('cloth',.42,.78);break;
       case 'parry':sound('steel',.9,1.24);break;
       case 'block':{
         const shield=this.match.fighters[e.target].shield;
@@ -259,15 +275,28 @@ export class CrownArena {
     const {game:g,match:m,controls:c}=this,p=m.player;
     const preview=this.mode==='rack'||this.mode==='help';
     const active=this.mode==='play';
-    const step=active&&this.hold>0?.26*dt:dt;
+    // The opening is measured in wall time. Inputs remain live throughout
+    // and the action returns to full speed as soon as the counter begins.
+    const ease=active&&p?.evadeWindow?smoothstep(0,.24,this.opening):0;
+    const step=dt*(active&&this.hold>0?.26:1-.73*ease);
     if(active){
       this.seatDelay=Math.max(0,this.seatDelay-dt);
+      this.opening=Math.max(0,this.opening-dt);
+      const prior=c.target;
       const action=p?.hp?c.sample(dt,p,m.fighters,g.input,g.settings.data):{};
+      if(c.target&&prior!==c.target&&m.phase==='fight')g.audio.play('token','ui',.18,1.36);
       const phase=m.phase;
       this.hold=Math.max(0,this.hold-dt);
       for(const e of m.step(step,action))this.effect(e);
+      // A small intake of breath before release. Leave nearby non-target
+      // swings on their own spatial audio so the focused cue stays clear.
+      const foe=c.target;
+      const threat=p?.hp&&foe?.hp&&foe.phase==='windup'&&foe.remaining<=.165&&
+        Math.hypot(foe.x-p.x,foe.z-p.z)<foe.reach+.8?foe.id:-1;
+      if(threat!==this.warning&&threat!==-1)g.audio.play('cloth','sfx',.36,1.72);
+      this.warning=threat;
       if(phase!==m.phase){
-        if(m.phase==='ready'){c.reset(0);this.seatDelay=0;}
+        if(m.phase==='ready'){c.reset(0);this.seatDelay=this.hold=this.opening=0;}
         if(m.phase==='over')this.menu('result',results(m,this.parries),p?'fight':'watch');
         if(m.phase!=='ready')g.audio.play('bronze','sfx',.62,m.phase==='fight'?1.32:.68);
       }

@@ -114,6 +114,19 @@ class Rival {
     const attack = !i.guard && !tired && this.attackDelay <= 0 &&
       (me.phase !== 'recover' || (me.progress > .36 && random() < this.aggression * .47));
     if ((me.riposte || attack) && d < me.stats.reach + .25) {
+      // Give the first two challengers a clear lane. A third rival waits
+      // outside the exchange instead of hiding a windup inside a teammate.
+      if (!me.riposte && this.player && foe === this.player) {
+        let committed=0;
+        for (const ally of all) if (ally!==me && ally.team===me.team && ally.hp &&
+          bots[ally.id].target===foe && (ally.phase==='windup'||ally.phase==='release')) committed++;
+        if (committed>=2) {
+          i.forward=-.35;
+          i.guard=true;
+          this.hold=.21;
+          return i;
+        }
+      }
       const roll = random();
       i.attack = d > me.stats.reach || roll < .22 ? 'thrust' :
         roll > .74 || foe.phase === 'guard' ? 'overhead' : 'slash';
@@ -121,6 +134,34 @@ class Rival {
       this.hold = 0;
       this.attackDelay = .76 + random() * 1.25 - this.aggression * .4;
       if (foe === this.player) this.attackDelay += .45;
+    }
+    return i;
+  }
+}
+
+/** A repeatable partner, using the regular fighter clock, range and hit
+ * tests. Leave a beat after each stroke to see what happened and reset. */
+class Trainer {
+  private next=0;
+  private wait=1.2;
+  private readonly input:MeleeInput={};
+  plan(me:Fighter,player:Fighter){
+    const i=this.input,d=distance(me,player);
+    const yaw=yawTo(player.x-me.x,player.z-me.z);
+    i.yaw=yaw;
+    i.attack=undefined;
+    i.forward=0;
+    if(me.phase==='stagger')this.wait=Math.max(.91,this.wait);
+    this.wait-=STEP;
+    if(me.phase==='idle'){
+      i.forward=clamp((d-1.51)*1.3,-.31,.72);
+      if(this.wait<=0 && d<1.77 && Math.abs(angleDiff(me.yaw,yaw))<.21 && me.stamina>=23){
+        const beat=this.next++%4;
+        i.attack=beat===1?'overhead':beat===3?'thrust':'slash';
+        i.side=beat<2?1:-1;
+        this.wait=2.24;
+        i.forward=0;
+      }
     }
     return i;
   }
@@ -161,8 +202,13 @@ export class Lists {
   private clock = 0;
   private first = 0;
   private pressed?: MeleeInput;
+  readonly practice:boolean;
+  private trainer?:Trainer;
+  evades=0;
+  parries=0;
 
-  constructor(weapon: MeleeWeapon | null, seed = Math.random() * 0xffffffff, shield: Shield = 'none') {
+  constructor(weapon: MeleeWeapon | null, seed = Math.random() * 0xffffffff, shield: Shield = 'none', practice=false) {
+    this.practice=practice && weapon!==null;
     this.random = mulberry32(seed);
     for (const team of [0, 1] as const) {
       const roster = arms.slice();
@@ -183,10 +229,12 @@ export class Lists {
 
   private ready() {
     this.phase = 'ready';
-    this.time = READY;
+    this.time = this.practice ? 1.5 : READY;
+    if(this.practice)this.trainer=new Trainer();
     this.winner = null;
     this.bots = this.fighters.map(f => {
-      f.reset(lanes[f.id % 5], f.team ? -5.8 : 5.8, f.team ? Math.PI : 0);
+      f.reset(lanes[f.id % 5], (f.team ? -1 : 1)*(this.practice ? 2.05 : 5.8), f.team ? Math.PI : 0);
+      if(this.practice && f.id%5!==0)f.hp=0;
       capture(this.previous[f.id],f);
       capture(this.poses[f.id],f);
       return new Rival(this.random, this.player);
@@ -205,13 +253,18 @@ export class Lists {
     let margin = blue - red;
     if (!margin) for (const f of this.fighters) margin += f.team ? -f.hp : f.hp;
     this.winner = margin > 0 ? 0 : margin < 0 ? 1 : null;
+    if(this.practice){
+      this.phase='break';
+      this.time=1.72;
+      return;
+    }
     const over = this.winner !== null && ++this.score[this.winner] === 2;
     this.phase = over ? 'over' : 'break';
     this.time = over ? 0 : BREAK;
   }
 
   private tick(input: MeleeInput, events: MeleeEvent[]) {
-    this.time = Math.max(0, this.time - STEP);
+    if(!this.practice || this.phase!=='fight')this.time = Math.max(0, this.time - STEP);
     if (this.phase === 'ready') {
       if (this.player && input.yaw !== undefined) this.player.yaw = input.yaw;
       if (this.time < 1e-8) { this.phase = 'fight'; this.time = ROUND; }
@@ -227,13 +280,22 @@ export class Lists {
       }
       return;
     }
+    const firstEvent=events.length;
     for (const f of all) {
-      const action = f === this.player ? input : f.hp ? this.bots[f.id].plan(STEP, f, all, this.bots) : {};
+      if(this.practice && f.id%5!==0)continue;
+      const action = f === this.player ? input : this.trainer ? this.trainer.plan(f,this.player!) :
+        f.hp ? this.bots[f.id].plan(STEP, f, all, this.bots) : {};
       f.advance(STEP, action, events);
     }
     separate(all);
     // Rotate priority for truly simultaneous contacts.
     for (let n = 0; n < all.length; n++) all[(this.first + n) % all.length].contacts(all, events);
+    for(let k=firstEvent;k<events.length;k++){
+      const e=events[k];
+      if(e.target!==this.player?.id)continue;
+      if(e.kind==='evade')this.evades++;
+      if(e.kind==='parry')this.parries++;
+    }
     this.first = (this.first + 1) % all.length;
     const blue = this.alive(0), red = this.alive(1);
     if (!blue || !red || this.time < 1e-8) this.finish(blue, red);

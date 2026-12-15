@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
-import { clamp, damp, dampAngle, mulberry32, smoothstep, yawTo } from '../core/math';
+import { clamp, damp, dampAngle, lerp, mulberry32, smoothstep, yawTo } from '../core/math';
 import type { MeleeControls } from '../player/MeleeControls';
 import type { Fighter, MeleeEvent } from '../sim/Melee';
 import type { Lists } from '../sim/Lists';
@@ -8,6 +8,7 @@ import { Soldier } from '../sim/Soldier';
 import { CampRig } from '../warcamp/CampActor';
 import { release } from '../world/Geo';
 import { ActorBatch, ActorLayer } from './ActorBatch';
+import { ArenaSteps } from './ArenaSteps';
 import { makeSky } from './Look';
 import { MeleeRig } from './MeleeRig';
 import { TOURNEY_SEATS, TourneyGrounds } from './TourneyGrounds';
@@ -182,6 +183,7 @@ export class ArenaStage {
   private batch:ActorBatch;
   private rigs:MeleeRig[];
   private sparks=new Sparks(this.scene);
+  private steps=new ArenaSteps();
   private glints=new ContactGlints();
   private impact=new THREE.Vector3();
   private viewer:CampRig;
@@ -193,6 +195,11 @@ export class ArenaStage {
   private bank=0;
   private widen=0;
   private showcase=0;
+  private framing=0;
+  private separation=0;
+  private lift=0;
+  private spring=0;
+  private centerBias=0;
   private seatYaw=0;
   private seatPitch=.2;
   private seatChanged=true;
@@ -203,6 +210,7 @@ export class ArenaStage {
 
   constructor(private game:Game,private fighters:Fighter[]){
     const {scene,sky,sun}=this;
+    scene.add(this.steps.mesh);
     scene.background=new THREE.Color(0xb0d5ea);
     scene.fog=new THREE.Fog(0xc8dce5,29,148);
     sun.position.set(-17,28,16);
@@ -233,12 +241,20 @@ export class ArenaStage {
   }
 
   get seatIndex(){return this.seat;}
+  fighterRig(id:number){return this.rigs[id];}
   changeSeat(step:number){
     this.seat=(this.seat+step+TOURNEY_SEATS.length)%TOURNEY_SEATS.length;
     this.seatChanged=true;
   }
   contact(e:MeleeEvent,personal:boolean){
+    if(!this.game.settings.data.reducedMotion)this.steps.contact(e,this.fighters);
     if(e.kind==='ko'){this.cheer=1;return;}
+    if(e.kind==='evade'&&!this.game.settings.data.reducedMotion){
+      const f=this.fighters[e.target];
+      this.impact.set(e.x,1.06,e.z);
+      this.glints.add(this.impact,f,true,false,personal);
+      return;
+    }
     if(e.kind!=='hit'&&e.kind!=='block'&&e.kind!=='break'&&e.kind!=='parry')return;
     if(!this.game.settings.data.reducedMotion){
       const attacker=this.fighters[e.source],defender=this.fighters[e.target];
@@ -295,6 +311,11 @@ export class ArenaStage {
     // the aim ray. A feint or stagger smoothly unwinds the previous roll.
     const amount=opts.reducedMotion?0:clamp(opts.shake,0,1)*(this.first?.52:1);
     const p=at.progress,weight=heft[player.weapon];
+    const target=controls.focus&&controls.target?.hp?controls.target:null;
+    const gap=target?Math.hypot(target.x-at.x,target.z-at.z):0;
+    const dodge=player.phase==='dodge'?Math.sin(Math.PI*p):0;
+    const beat=player.evadeWindow>0?-1:player.evadeCounter?1:0;
+    this.spring=damp(this.spring,dodge*2.2+beat*2.9,15,dt);
     const load=player.phase==='windup'?smoothstep(.24,.98,p):0;
     const release=player.phase==='release'?Math.sin(Math.PI*p):0;
     const tilt=player.strike==='slash'?player.side*(load-.93*release):0;
@@ -304,16 +325,39 @@ export class ArenaStage {
     const impact=this.punch*amount*.018;
     const roll=this.bank*amount+impact*this.hitSide*.39;
     if(this.first){
-      cam.fov=clamp(opts.fov+amount*this.widen,68,94);
+      cam.fov=clamp(opts.fov+amount*(this.widen+this.spring),68,94);
       cam.position.set(at.x,this.rigs[player.id].eyeHeight,at.z);
       cam.rotation.set(-controls.pitch+impact,yaw,roll,'YXZ');
     }else{
-      const side=Math.min(.6,cam.aspect*.43);
+      // Open the sightline across the pair at close range. Frame the
+      // bearing between both actors without steering the simulated aim.
+      this.framing=damp(this.framing,target?1:0,9,dt);
+      this.separation=damp(this.separation,target?1-smoothstep(1.8,5.4,gap):0,8,dt);
+      const narrow=clamp(cam.aspect/1.06,.41,1);
+      const side=Math.min(.6,cam.aspect*.43)+narrow*(.51*this.framing+1.035*this.separation);
       const pitch=controls.pitch+.145;
-      const boom=2.68*Math.cos(pitch);
-      cam.position.set(at.x+sin*boom+cos*side,1.64+Math.sin(pitch)*2.68,at.z+cos*boom-sin*side);
-      cam.fov=clamp(opts.fov*.8+amount*this.widen,55,76);
-      cam.rotation.set(-pitch-.015+impact,yaw+Math.atan2(side,boom+2.25),roll,'YXZ');
+      const boom=Math.min(2.87,Math.sqrt(8.55-side*side))*Math.cos(pitch);
+      const dx=sin*boom+cos*side,dz=cos*boom-sin*side;
+      // Rise smoothly over passing teammates instead of switching shoulders
+      // or losing sight of a close opponent in a crowded exchange.
+      let crowd=0;
+      if(target)for(const f of this.fighters){
+        if(!f.hp||f===player||f===target)continue;
+        const x=f.x-at.x,z=f.z-at.z;
+        const u=(x*dx+z*dz)/(dx*dx+dz*dz);
+        if(u<.08||u>1.12)continue;
+        const lane=Math.hypot(x-u*dx,z-u*dz);
+        crowd=Math.max(crowd,(1-smoothstep(.34,1.15,lane))*smoothstep(.04,.39,u));
+      }
+      this.lift=damp(this.lift,crowd*(opts.reducedMotion?.29:.72),crowd>this.lift?10:4,dt);
+      const raise=this.lift+.1*this.separation+.32*(1-narrow);
+      cam.position.set(at.x+dx,1.64+Math.sin(pitch)*2.68+raise,at.z+dz);
+      cam.fov=clamp(opts.fov*.8+amount*(this.widen+this.spring)+11*(1-narrow)+2*this.separation,55,80);
+      const centered=(Math.atan2(side,boom)+Math.atan2(side,boom+gap))*.5;
+      const free=Math.atan2(side,boom+2.25);
+      this.centerBias=damp(this.centerBias,target?centered-free:0,12,dt);
+      const offset=lerp(free,free+this.centerBias,this.framing);
+      cam.rotation.set(-pitch-.015+impact-Math.atan2(raise,3.86),yaw+offset,roll,'YXZ');
     }
   }
   draw(dt:number,match:Lists,controls:MeleeControls,preview:boolean,seated:boolean) {
@@ -323,6 +367,7 @@ export class ArenaStage {
     this.t+=dt;
     const clear=preview||reduced||match.phase==='ready';
     if(clear||seated)this.punch=this.bank=this.widen=0;
+    if(preview||seated)this.framing=this.separation=this.lift=this.spring=this.centerBias=0;
     else this.punch=damp(this.punch,0,17,dt);
     this.cheer=Math.max(0,this.cheer-dt*.72);
     this.grounds.update(reduced?0:this.t,reduced?0:this.cheer);
@@ -349,7 +394,7 @@ export class ArenaStage {
     for(const f of match.fighters){
       const rig=this.rigs[f.id];
       const hero=f===match.player;
-      rig.root.visible=!preview||hero;
+      rig.root.visible=preview?hero:!match.practice||f.id%5===0;
       if(!rig.root.visible)continue;
       rig.firstPerson(!preview&&!seated&&hero&&this.first);
       if(preview)rig.preview(f,dt,this.t,reduced);
@@ -357,11 +402,15 @@ export class ArenaStage {
         const distance=Math.hypot(f.x-cam.position.x,f.z-cam.position.z);
         rig.tick(f,dt,this.t,distance>12,reduced,match.poses[f.id]);
         if(dt&&rig.footfall&&match.phase==='fight'){
+          const speed=Math.hypot(f.vx,f.vz);
+          if(!reduced&&speed>2.6&&distance<11)
+            this.steps.kick(f.x,f.z,-f.vx/speed,-f.vz/speed,f.evadeCounter?9:3);
           if(hero)this.game.audio.step(false,false,'sand');
           else if(distance<10)this.game.audio.stepAt(f.x,0,f.z,'sand',distance>5);
         }
       }
     }
+    this.steps.update(dt,clear,match.fighters,cam,this.first&&!seated);
     this.batch.sync();
     this.game.audio.setListener(cam.position.x,cam.position.y,cam.position.z,cam.rotation.y);
   }
@@ -370,6 +419,7 @@ export class ArenaStage {
     for(const rig of this.rigs)rig.dispose();
     this.viewer.dispose();
     this.sparks.dispose();
+    this.steps.dispose();
     this.glints.dispose();
     this.grounds.dispose();
     this.sun.shadow.dispose();

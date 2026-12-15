@@ -69,6 +69,16 @@ try{
     assert.equal(await arena('demo').innerText(),'Preview combo');
     assert.equal(await page.evaluate(()=>__game.camp.arena.match.player.stamina),100);
   }
+  await arena('practice').click();
+  await page.waitForFunction(()=>__game.camp.arena.match.phase==='fight');
+  assert.deepEqual(await page.evaluate(()=>{
+    const a=__game.camp.arena,m=a.match;
+    return [m.practice,m.alive(0),m.alive(1),a.controls.target?.id];
+  }),[true,1,1,5]);
+  await snap('duel');
+  if(touch)await arena('pause').tap();
+  else await page.keyboard.press('Escape');
+  await arena('rack').click();
   await arena('watch').click();
   await page.waitForFunction(()=>__game.camp.arena.match.phase==='fight'&&__game.camp.arena.match.time<72.5);
   await snap('seated');

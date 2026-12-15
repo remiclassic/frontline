@@ -9,7 +9,7 @@ import { CharacterRig } from './creatures/CharacterRig';
 import { FIGURE } from './creatures/Figure';
 import { MeleeFootwork } from './MeleeFootwork';
 import { elbowCuff, lowerGrip, meleeArt, shieldArt, tournamentKit } from './MeleeArt';
-import { MeleeMotion } from './MeleeMotion';
+import { dodgeArc, MeleeMotion } from './MeleeMotion';
 import { MeleeResponse } from './MeleeResponse';
 import { MeleeTrail } from './MeleeTrail';
 import { solveLimb } from './SoldierRig';
@@ -152,14 +152,20 @@ export class MeleeRig extends CharacterRig {
     g.begin(s);
     s.yaw=at.yaw;
     s.pos.set(at.x,0,at.z);
-    g.dodgePhase=f.phase==='dodge'?at.progress:1;
-    g.dodge=Math.sin(g.dodgePhase*Math.PI);
+    // A midair interruption takes the upper body immediately. Let the
+    // feet finish their existing arc before planting under the recoil.
+    const interrupted=!reset&&g.mode==='dodge'&&f.phase==='stagger';
+    g.dodgePhase=f.phase==='dodge'?at.progress:interrupted?Math.min(1,g.dodgePhase+dt*3.33):1;
+    // The arena uses a springing step with a shorter compression than
+    // the shared low dodge. Keep its toe-off and heel-catch timing.
+    g.dodge=Math.sin(g.dodgePhase*Math.PI)*(reduced?.28:.46);
     g.finish(s,dt);
-    g.dodgeSide=g.lateral;
-    g.dodgeForward=g.forward;
     s.speed=g.speed;
-    this.moving=damp(this.moving,Math.min(1,g.speed/3.15),17,dt);
+    this.moving=damp(this.moving,g.mode==='dodge'?0:Math.min(1,g.speed/3.15),17,dt);
     pose.sample(f,t,preview,reduced,reset,at.progress,this.moving,s.walkPhase,this.first);
+    // Pull the airborne heels under the lighter tournament stance.
+    g.dodgeSide=g.mode==='dodge'?.78*pose.dodgeSide:g.lateral;
+    g.dodgeForward=g.mode==='dodge'?pose.dodgeForward:g.forward;
     const shape=FIGURE[this.character];
     this.stance=pose.width*(shape.thigh+shape.shin);
     this.root.position.copy(s.pos);
@@ -168,9 +174,15 @@ export class MeleeRig extends CharacterRig {
     const crouch=clamp(pose.load*.56+this.response.knees.value,0,.91);
     this.update(s,{dt,t,medium,ground:floor,move:this.moving,crouch,prone:0,lie,
       reviving:false,kick:0});
+    // Move the whole solved figure only while both soles are free. The
+    // shadow stays on the sand and the eye follows just part of the hop.
+    const height=(.153+.079*Math.max(0,-g.dodgeForward))*(reduced?.28:1);
+    const hop=this.support[0].planted||this.support[1].planted?0:height*dodgeArc(g.dodgePhase);
+    this.root.position.y=hop;
+    this.shadow.position.y=.011-hop;
     this.gun.visible=false;
-    this.eyeHeight=lerp(shape.thigh+shape.shin-.042,this.hips.position.y,reduced?0:.35)+shape.torso*.566;
-    this.shadow.scale.set(.646+.115*lie,1,.512+.725*lie);
+    this.eyeHeight=lerp(shape.thigh+shape.shin-.042,this.hips.position.y+hop,reduced?0:.35)+shape.torso*.566;
+    this.shadow.scale.set(.646+.115*lie-.32*hop,1,.512+.725*lie-.25*hop);
     if(down)this.fall(f,dt);
     else this.hold(f,dt,preview);
     this.ribbon.step(f,this.root,this.weapon,t,reduced||down||reset||f.bashing,this.first);

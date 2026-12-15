@@ -109,6 +109,20 @@ it('focus follows only live opponents and can be switched or released',()=>{
   expect(c.target).toBeUndefined();
 });
 
+it('Next acquires focus from free look and cycles through the whole enemy team',()=>{
+  const {m,c,keys,sample}=controls();
+  keys.add('KeyH');
+  const seen=new Set<number>();
+  for(let i=0;i<5;i++){
+    sample();
+    expect(c.focus).toBe(true);
+    seen.add(c.target!.id);
+  }
+  expect(seen).toEqual(new Set(m.fighters.filter(f=>f.team===1).map(f=>f.id)));
+  sample();
+  expect(c.target).toBe(m.fighters[5]);
+});
+
 it('the war table keeps the arena accessible alongside story, with a distinct seat route and rematch',()=>{
   for(const page of [0,1,2]){
     const html=warTable(fieldBattle('twinfang'),page,false);
@@ -121,7 +135,7 @@ it('the war table keeps the arena accessible alongside story, with a distinct se
     expect(menu.match(/data-arena="pick:\w+" aria-pressed="true"/g)).toHaveLength(1);
     expect(menu.match(/data-arena="shield:\w+" aria-pressed="true"/g)??[]).toHaveLength(k==='sabre'?1:0);
     for(const id of shields)expect(menu).toContain(`data-arena="shield:${id}"`);
-    for(const id of ['fight','watch','help','camp'])expect(menu).toContain(`data-arena="${id}"`);
+    for(const id of ['fight','watch','practice','help','camp'])expect(menu).toContain(`data-arena="${id}"`);
   }
   const spectator=new Lists(null);
   spectator.winner=1;
@@ -149,4 +163,23 @@ it('teaches the active guard chord and the dedicated touch bash only to fighters
   const touch={...game,touch:true} as unknown as Game;
   expect(instructions(touch,true)).toContain('Tap Bash');
   expect(instructions(touch,true,true)).not.toContain('Tap Bash');
+});
+
+it('teaches counters and target cycling on the active input device and explains untimed practice',()=>{
+  const game={settings:{data:{binds:{KeyH:'KeyP'}}},input:{padActive:false}} as unknown as Game;
+  const keys=instructions(game,false);
+  expect(keys).toContain('<kbd>P</kbd> Next target');
+  expect(keys).toContain('perfect dodge or parry, tap LMB');
+  game.input.padActive=true;
+  expect(instructions(game,true)).toContain('<kbd>R3</kbd> Next target');
+  expect(instructions(game,true)).toContain('perfect dodge or parry, tap RT');
+  const touch={...game,touch:true} as unknown as Game;
+  expect(instructions(touch,true)).toContain('Next to switch targets');
+  const duel=instructions(touch,true,false,true);
+  expect(duel).toContain('Practice duel');
+  expect(duel).toContain('perfect dodge or parry, tap Slash');
+  expect(duel).toContain('without a time limit');
+  expect(duel).toContain('End duel');
+  expect(duel).not.toContain('five rivals');
+  expect(instructions(touch,true,true)).not.toContain('perfect dodge');
 });

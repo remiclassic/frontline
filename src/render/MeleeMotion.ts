@@ -1,5 +1,5 @@
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
-import { angleDiff, clamp, lerp, smoothstep } from '../core/math';
+import { angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
 import { slashArc, type Fighter, type MeleePhase, type MeleeWeapon } from '../sim/Melee';
 import { lowerGrip, sabreCurve, tipHeight } from './MeleeArt';
 
@@ -45,6 +45,12 @@ const styles:Record<MeleeWeapon,Style>={
 };
 const shieldCarry:Key=[.426,-.238,-.219,1.73,-.338,-1.32, -.405,-.155,.125,.65,-.51];
 const shieldGuard:Key=[.314,-.124,-.255,1.16,.798,-.87, -.49,-.136,-.086,.648,-.61];
+
+/** Toe-off and heel catch coincide with FootPlacement.bound. */
+export function dodgeArc(progress:number){
+  const u=clamp((progress-.112)/.608,0,1);
+  return 4*u*(1-u);
+}
 
 /** Place the main glove relative to the moving shoulder line. Blade
  * orientation is expressed in the actor's frame, independent of the chest
@@ -102,6 +108,10 @@ export class MeleeMotion extends Pose {
   private progress=0;
   private idleAt=-Infinity;
   private reveal=0;
+  private last=-Infinity;
+  private ready=0;
+  dodgeSide=0;
+  dodgeForward=0;
   width=.14;
 
   /** The release is phase-locked to Fighter.contacts. Charge, checks and
@@ -110,6 +120,9 @@ export class MeleeMotion extends Pose {
     // A second impact can restart a stagger without changing its name.
     const changed=f.phase!==this.phase||reset||p<this.progress;
     this.progress=p;
+    const opening=f.evadeWindow>0?smoothstep(0,.16,f.evadeWindow):0;
+    this.ready=reset||reduced?0:damp(this.ready,opening,24,Math.max(0,t-this.last));
+    this.last=t;
     const two=!!lowerGrip(f.weapon), heavy=f.weapon==='maul'||f.weapon==='axe';
     const breath=reduced?0:Math.sin(t*2.4+f.id);
     // A slower, held shift between feet. Stagger the timing across the
@@ -146,6 +159,15 @@ export class MeleeMotion extends Pose {
         (two?.34:-.36)*stride,(two?.049:.126)*sway)));
       rest.grip.y+=stride*(two?.048:.076);
     }
+    if(this.ready){
+      // Keep the outside shoulder drawn back for the brief return window.
+      const k=this.ready*(first?.46:1);
+      rest.grip.y+=.113*k;
+      rest.grip.z+=.057*k;
+      rest.twist-=.282*k;
+      rest.load+=.196*k;
+      rest.aim.premultiply(roll.setFromEuler(angles.set(.186*k,-.107*k,.263*k)));
+    }
     if(reset)this.reveal=t;
     if(preview&&!reduced&&t-this.reveal<.53){
       const ease=1-smoothstep(0,.53,t-this.reveal);
@@ -172,8 +194,10 @@ export class MeleeMotion extends Pose {
         // Compress first, then open up into a short held silhouette.
         // Both ends have zero speed so a chained pose can start here.
         const gather=Math.sin(Math.PI*smoothstep(0,.86,p))**2;
-        this.load+=(heavy?.24:.17)*gather;
-        this.grip.y-=(heavy?.132:two?.086:.04)*gather;
+        const coil=f.evadeCounter&&!reduced?gather:0;
+        this.load+=(heavy?.24:.17)*gather+.189*coil;
+        this.grip.y-=(heavy?.132:two?.086:.04)*gather+.054*coil;
+        this.grip.z+=.081*coil;
         this.lean-=.093*gather;
         break;
       }
@@ -205,17 +229,31 @@ export class MeleeMotion extends Pose {
         break;
       }
       case 'dodge': {
-        const lane=clamp((f.vx*Math.cos(f.yaw)-f.vz*Math.sin(f.yaw))/3,-1,1);
-        this.set(two?.133:.324,-.208,-.384,.67+.51*lane,.52,-.86,
-          -.58*lane,-.126,-.18*lane,.65-.42*Math.sin(Math.PI*p),lane*.36);
-        this.cover=shield?.45:0;
-        this.towards(this.from,1-smoothstep(0,.34,p));
-        this.towards(this.rest,smoothstep(.54,1,p),this.restAnchor);
+        // Velocity is zero at takeoff. Keep the committed world direction
+        // as the torso turns, including the first and last displayed poses.
+        const s=Math.sin(f.yaw),c=Math.cos(f.yaw);
+        const lane=this.dodgeSide=f.dodgeX*c-f.dodgeZ*s;
+        const advance=this.dodgeForward=-f.dodgeX*s-f.dodgeZ*c;
+        const back=Math.max(0,-advance),amplitude=reduced?.28:1;
+        const flight=dodgeArc(p);
+        const catchStep=smoothstep(.41,.835,p);
+        const open=amplitude*(first?.53:1);
+        const sweep=lane*open*(1-1.27*catchStep);
+        this.set((two?.193:.404)-.116*sweep,-.165+open*(.124*flight-.094*catchStep),
+          -.383+.066*open*flight,.873-.674*sweep,.535+open*(.327*back+.206*lane-.163*catchStep),
+          -.76+.43*sweep,.532*sweep-.21*back*open,-.053-.065*advance*open,
+          -.133*sweep,.56-.37*flight+.24*catchStep,lane*amplitude*(catchStep-.24));
+        this.cover=shield?.39+.29*back:0;
+        this.towards(this.from,1-smoothstep(0,.405,p));
+        this.towards(this.rest,smoothstep(.635,1,p),this.restAnchor);
+        // Compress before toe-off and take the landing on a soft knee.
+        this.load+=amplitude*(.29*Math.sin(Math.PI*smoothstep(0,.26,p))+
+          .23*Math.sin(Math.PI*smoothstep(.65,1,p)));
         break;
       }
       case 'recover': {
         this.towards(this.from,1);
-        const finish=f.combo===3&&!reduced;
+        const finish=(f.combo===3||f.evadeCounter)&&!reduced;
         this.towards(this.rest,smoothstep(style.settle+(finish?.085:0),1,p),this.restAnchor);
         // Arrest the body on bent knees. The hands follow through while
         // the pelvis is already coming back over the feet.
@@ -233,6 +271,10 @@ export class MeleeMotion extends Pose {
           this.grip.y+=.138*flourish;
           this.grip.x+=.085*flourish;
           this.aim.premultiply(roll.setFromEuler(angles.set(.29*flourish,-.24*flourish,.16*flourish)));
+          if(f.evadeCounter){
+            this.twist+=.19*f.side*flourish;
+            this.aim.multiply(roll.setFromAxisAngle(up,.52*f.side*flourish));
+          }
         }
         break;
       }
@@ -279,7 +321,7 @@ export class MeleeMotion extends Pose {
       return;
     }
     if(f.strike==='slash'){
-      const sweep=side*(1-2*p), returning=f.combo===2;
+      const sweep=side*(1-2*p), returning=f.combo===2||f.evadeCounter;
       // The second cut traces a rising path from the first finish.
       // Accelerate the shoulders through the middle of the cut while
       // the tip follows the same bearing used for contact.
