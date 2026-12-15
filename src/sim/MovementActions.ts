@@ -2,6 +2,8 @@ import { smoothstep } from '../core/math';
 import type { FootMotion } from './FootMotion';
 import type { Gait } from './Gait';
 import type { CharacterId } from './CreatureMovement';
+import { Traversal } from './Traversal';
+import { WallTravel } from './WallTravel';
 
 // One planted push, a low bound and a decelerating catch. Distance is about
 // three metres on open ground, regardless of frame rate or diagonal input.
@@ -21,6 +23,8 @@ function burstArea(t: number) {
 /** Shared, controller-owned action timing. Displacements go through the same
  * collision solve as walking. The burst never enters persistent velocity. */
 export class MovementActions {
+  readonly travel = new Traversal();
+  readonly wall = new WallTravel();
   private elapsed: number = DODGE.duration;
   private cooldown = 0;
   private dx = 0;
@@ -35,8 +39,14 @@ export class MovementActions {
   private kickTime = Infinity;
   private slide = 0;
   get dodging() { return this.elapsed < DODGE.duration; }
+  get powerDive() { return this.diving; }
+  get usedTailKick() { return this.kickTime<Infinity; }
+  get evadeReady() { return this.cooldown<=1e-6 && !this.dodging; }
+  reserveEvade(hero?:CharacterId) { this.cooldown=hero==='beaver'?.72:DODGE.cooldown; }
 
   cancel(gait: Gait) {
+    this.travel.reset(gait);
+    this.wall.reset(gait);
     this.elapsed = DODGE.duration;
     this.buffered = this.grace = 0;
     this.supported = this.queuedSpring = this.diving = false;
@@ -59,8 +69,13 @@ export class MovementActions {
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.slide = Math.max(0, this.slide - dt);
     this.springDelay = Math.max(0, this.springDelay - dt);
+    if(this.wall.active) {
+      this.queuedSpring=false;
+      this.grace=this.buffered=0;
+      return;
+    }
     if (grounded) {
-      if (this.second === 'otter') this.slide = SLIDE;
+      if (this.second === 'otter' && !this.travel.kind) this.slide = SLIDE;
       this.second = undefined;
       this.queuedSpring = this.diving = false;
       this.kickTime = Infinity;
@@ -81,6 +96,15 @@ export class MovementActions {
       this.queuedSpring = false;
     }
     if (jump) this.buffered = JUMP_BUFFER;
+    // Catch the back half of the dodge. An early tap can wait 70 ms
+    // for the plant, but a simultaneous dodge + jump stays a plain jump.
+    if (this.dodging && grounded && canSpring && this.elapsed>=.22-1e-6 && this.buffered>=JUMP_BUFFER-.07-1e-6) {
+      this.elapsed=DODGE.duration;
+      this.supported=true;
+      this.grace=this.buffered=this.slide=0;
+      this.springDelay=SPRING_DELAY;
+      return 'bound';
+    }
     if (this.buffered > 0 && this.grace > 0 && !this.dodging) {
       this.grace = this.buffered = this.slide = 0;
       this.springDelay = SPRING_DELAY;
@@ -99,7 +123,7 @@ export class MovementActions {
       if (!kick) return;
       forward = -1;
     }
-    const k = (kick ? 12 : 10.8) / Math.hypot(right,forward);
+    const k = (kick ? forward<-.5?14:12 : 10.8) / Math.hypot(right,forward);
     const c = Math.cos(yaw), s = Math.sin(yaw);
     q.velX = (right*c - forward*s)*k;
     q.velZ = (-right*s - forward*c)*k;
@@ -131,7 +155,12 @@ export class MovementActions {
    * consistent across different frame rates and collision substeps. */
   rise(body: {velY:number}, dt: number) {
     const v = body.velY;
-    const glide = this.second === 'owl';
+    if(this.wall.scrambling)return v*dt;
+    if(this.wall.running){
+      body.velY=v-2.8*dt;
+      return (v-1.4*dt)*dt;
+    }
+    const glide = this.second === 'owl'||this.wall.gliding;
     const up = glide ? Math.min(dt, Math.max(0,v/17)) : 0;
     const start = v - 17*up;
     const gravity = glide ? 5.5 : this.diving ? 48 : 17;
@@ -142,7 +171,7 @@ export class MovementActions {
   }
 
   start(yaw: number, right: number, forward: number, tap?: {x:number; y:number}) {
-    if (this.cooldown > 1e-6 || this.dodging) return false;
+    if (!this.evadeReady) return false;
     if (!right && !forward && tap) { right = tap.x; forward = tap.y; }
     if (!right && !forward) forward = -1;
     const length = Math.hypot(right,forward), c = Math.cos(yaw), s = Math.sin(yaw);
@@ -161,7 +190,13 @@ export class MovementActions {
     this.kickTime += dt;
     gait.kick = approach(gait.kick,1-smoothstep(.12,.32,this.kickTime));
     gait.dive = approach(gait.dive,this.diving ? 1 : 0);
+    if (this.travel.kind) this.slide=0;
     gait.slide = approach(gait.slide,smoothstep(0,.29,this.slide));
+    this.travel.pose(gait,yaw,dt);
+    if (!this.dodging && gait.dodgePhase<1) {
+      gait.dodgePhase=1;
+      gait.dodge=gait.dodgeForward=gait.dodgeSide=0;
+    }
     if (!this.dodging || dt <= 0) return false;
     const from = this.elapsed, t = this.elapsed = Math.min(DODGE.duration, from+dt);
     const area = burstArea(t) - burstArea(from);

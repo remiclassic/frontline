@@ -445,7 +445,7 @@ export class AudioManager {
   stepAt(x: number, y: number, z: number, surface='grass', quiet=false) {
     this.footsteps.stepAt(x, y, z, surface, quiet);
   }
-  land() { this.footsteps.land(); }
+  land(heavy=false) { this.footsteps.land(heavy); }
   mechInbound(p: {x:number,y:number,z:number}) {
     this.play('mechInbound','sfx',.81,1,p.x,p.y+1,p.z,24,115);
   }

@@ -1026,7 +1026,7 @@ export class WorldBuilder {
       if(Math.abs(tx)>MAP_HALF-2 || roadDist(tx,tz)<5 || ty<WATER_Y+.83)continue;
       if(j%4===0) {
         this.addInst(MAP.vegetation.treeA,tx,ty-.264,tz,.82+.443*k,.934,j*2.511,1,1,1);
-        this.col.addCyl(tx,tz,.307,ty-.451,ty+4.173,MAT_WOOD);
+        this.col.addCyl(tx,tz,.307,ty-.451,ty+4.173,MAT_WOOD).trunk=true;
       } else this.addInst('bush',tx,ty-.041,tz,1.36+k,.974,j*1.928,1,1,1);
     }
     this.tower(x + 15 * sg, z - 25, 0.2, CULTURE[T.faction].primary);
@@ -1191,7 +1191,7 @@ export class WorldBuilder {
       const size=.768+.425*hash2(i,23,17);
       const species=MAP.weather.precip==='rain'?'broad':MAP.vegetation.treeA;
       this.addInst(species,x,y-.13,z,size,.961,t,1.123,1,.79);
-      this.col.addCyl(x,z,.284*size,y-.32,y+3.96,MAT_WOOD);
+      this.col.addCyl(x,z,.284*size,y-.32,y+3.96,MAT_WOOD).trunk=true;
       this.addInst('bush',x+.56,y-.09,z+.64,.981,.822,t,.97,1,.811);
     }
     // chapel with bell tower: the village landmark
@@ -2277,7 +2277,7 @@ export class WorldBuilder {
               continue;
             }
             this.addInst(kind,x,y-0.21,z,size,size,i*1.69,1,0.95,0.86);
-            this.col.addCyl(x,z,0.28*size,y-0.45,y+4*size,MAT_WOOD);
+            this.col.addCyl(x,z,0.28*size,y-0.45,y+4*size,MAT_WOOD).trunk=true;
           }
           for(let i=0;i<115;i++) {
             const x=o.x-49+hash2(i,side,33)*24;
@@ -2438,7 +2438,7 @@ export class WorldBuilder {
           this.addInst(cover,px,py-(cover==='litter'?0:0.034),pz,size,0.93,theta,0.98,tint,1);
         }
       }
-      if (!outside) this.col.addCyl(x, z, trunk, y - 0.5, y + (kind === 'cactus' ? 2.6 : kind === 'jungle' ? 8 : 4.5) * s, MAT_WOOD);
+      if (!outside) this.col.addCyl(x, z, trunk, y - 0.5, y + (kind === 'cactus' ? 2.6 : kind === 'jungle' ? 8 : 4.5) * s, MAT_WOOD).trunk=kind!=='cactus';
     }
     // rocks: authored clusters plus random singles
     const clusters = this.rockClusters;

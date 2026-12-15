@@ -141,7 +141,8 @@ export class InteractionPose {
 
   begin(s:Soldier,I:RigInput){
     const blocked=!!(s.vehicle||I.seated||s.state!=='alive'||s.knockdownT>0||s.draggedBy||I.lie>.08||
-      s.climbing||s.swimming||s.gestureUntil>I.t||s.dragging||I.reviving||s.vaulting||s.treatT>0);
+      s.climbing||s.swimming||s.gestureUntil>I.t||s.dragging||I.reviving||s.vaulting||s.treatT>0||
+      s.gait.mode==='roll'||s.gait.mode==='combatDive'||s.gait.mode==='scramble');
     this.layers.update(s,I,blocked);
   }
   apply(s: Soldier, I: RigInput, hips: Group, spine: Group, gear: Mesh, hands: Vector3[],
@@ -350,6 +351,14 @@ export class InteractionPose {
         }
       }
       if(kind==='grenade'&&toss>.4)gear.visible=false;
+      // Bring the item inside the forearms before the shoulder takes
+      // weight. Resolve both palms from the same moving sockets below.
+      if(s.gait.roll) {
+        const phase=s.gait.rollPhase;
+        const pitch=.35+.49*(1-smoothstep(.16,.35,Math.min(phase,1-phase)));
+        gear.position.lerp(target.set(.065,.31,-.24),s.gait.roll);
+        gear.quaternion.slerp(sight.setFromEuler(sightAngles.set(pitch,.16,-.31)),s.gait.roll);
+      }
       const r=this.sockets[1]=id||arm?grips.right:woodlandRight;
       let l=id||arm?grips.left:woodlandLeft;
       if(l?.grip==='barrel'){

@@ -9,8 +9,10 @@ import { angleDiff, clamp, lerp, TAU } from './math';
 const gestures = ['wave','point','cheer','tag','startle','signal'] as const;
 const states = ['alive','down','dead'] as const;
 const gaitFields = ['vx','vy','vz','speed','forward','lateral','turnRate','accelForward','accelSide','stride','stance','rate','landing','stairs','strokePhase',
-  'brake','dodge','dodgePhase','dodgeSide','dodgeForward','dive','kick','slide','airTime','relaunchLift','requestedX','requestedZ'] as const;
-const motions:Motion[] = ['idle','turn','walk','jog','run','sprint','crouch','crawl','stairs','takeoff','air','fall','land','swim','ladder','vault','seated','down','recover','dodge','slide'];
+  'brake','dodge','dodgePhase','dodgeSide','dodgeForward','dive','kick','slide','airTime','relaunchLift','requestedX','requestedZ',
+  'roll','rollPhase','combatDive','divePhase','travelSide','travelForward','chainJump',
+  'wallRun','wallSide','wallForward','wallPhase','wallKick','scramble','scramblePhase','ledgeHeight'] as const;
+const motions:Motion[] = ['idle','turn','walk','jog','run','sprint','crouch','crawl','stairs','takeoff','air','fall','land','swim','ladder','vault','seated','down','recover','dodge','slide','roll','combatDive','wallRun','scramble'];
 const items=Object.values(WEAPONS);
 const itemIds=new Map(items.map((item,i)=>[item.id,i]));
 const action=24+gaitFields.length, link=action+16;
@@ -105,6 +107,7 @@ export function sampleActors(actors:Soldier[],fleet:Vehicle[],a:ActorFrame,b:Act
     s.vaulting=!!(bits&16);s.climbing=!!(bits&32);s.swimming=!!(bits&64);s.carrying=!!(bits&128);
     s.isPlayer=!!(bits&256);g.active=!!(bits&512);
     g.mode=motions[(bits>>10)&31]??'idle';
+    g.onWall=g.mode==='wallRun';
     s.gestureUntil=x[i+19];s.gesture=gestures[x[i+20]];
     s.dragging=actors[x[i+21]]??null;s.draggedBy=actors[x[i+22]]??null;
     s.reviver=actors[x[i+23]]??null;
@@ -116,6 +119,11 @@ export function sampleActors(actors:Soldier[],fleet:Vehicle[],a:ActorFrame,b:Act
       if(f==='strokePhase')g[f]=phase(x[n],y[n],mix);
       else if((f==='landing'&&y[at]<x[at])||(f==='relaunchLift'&&y[at+1]<x[at+1])||
         (f==='airTime'&&s.airborne!==!!(y[i+18]&8))||
+        ((f==='rollPhase'||f==='divePhase'||f==='scramblePhase'||f==='wallPhase')&&y[n]<x[n])||
+        (g.mode!==nextMode&&(nextMode==='wallRun'||nextMode==='scramble')&&
+          (f==='wallRun'||f==='wallSide'||f==='wallForward'||f==='scramble'||f==='ledgeHeight'||f==='travelForward'||f==='travelSide'))||
+        (g.mode!==nextMode&&(nextMode==='roll'||nextMode==='combatDive')&&
+          (f==='roll'||f==='combatDive'||f==='travelForward'||f==='travelSide'))||
         (g.mode!==nextMode&&(f==='dodge'||f==='dodgePhase'||f==='dodgeSide'||f==='dodgeForward'||f==='slide')))
         g[f]=x[n];
       else g[f]=lerp(x[n],y[n],mix);

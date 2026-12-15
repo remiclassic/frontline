@@ -767,7 +767,7 @@ export class Match {
       }
       // The head follows the sight around cover. The chest follows partway
       // while hips and feet remain at the movement column.
-      const cr = s.crouch, lx = s.leanX, lz = s.leanZ, drop = s.leanDrop;
+      const cr = s.crouch, lx = s.leanX, lz = s.leanZ, drop = s.leanDrop+s.tuck;
       let th = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x + lx, y + (cr ? 1.12 : 1.66) - drop, s.pos.z + lz, 0.2);
       let head = th < 1e29;
       let tb = raySphere(ox, oy, oz, dx, dy, dz, s.pos.x + lx*.6, y + (cr ? 0.78 : 1.22) - drop*.6, s.pos.z + lz*.6, 0.36);

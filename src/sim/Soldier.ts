@@ -188,11 +188,16 @@ export class Soldier {
   }
 
   get slot() { return this.slots[this.cur]; }
+  /** Fall below normal crouch height while tucked. Keep the full crouch
+   * clearance for movement so a recovery never unfolds into a low roof. */
+  get tuck() {
+    return this.crouch ? Math.max(.24*this.gait.slide,.34*this.gait.roll,.57*this.gait.combatDive) : 0;
+  }
   get eye() {
     if(this.zombie==='skitter')return .81;
     if(this.zombie==='blight')return 1.77;
     if(this.zombie==='colossus')return 2.54;
-    return this.prone ? 0.34 : this.crouch ? 1.08 : 1.62;
+    return this.prone ? 0.34 : this.crouch ? 1.08-this.tuck : 1.62;
   }
   get classSpeed() { return CLASSES[this.cls].speed * (this.taggedFor > 0 ? 0.55 : 1); }
   /** hurt badly enough to slow down */

@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import { angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
 import { FootPlacement } from './FootPlacement';
 import { SwimStroke } from './SwimStroke';
+import { ShoulderRoll } from './ShoulderRoll';
+import { WallPose } from './WallPose';
 import { swimHead, swimLeg, swimTorso } from './SwimBody';
 import { ToeJoint } from './ToeJoint';
 import { InteractionPose } from './InteractionPose';
@@ -354,6 +356,13 @@ export class SoldierRig {
   private relaunched=false;
   private launchDrive=0;
   private launchTwist=0;
+  private readonly launchPelvis=new THREE.Vector3();
+  private slideLead=0;
+  private diveHold=0;
+  private readonly launchChest=new THREE.Quaternion();
+  private shoulderRoll?:ShoulderRoll;
+  private wallPose?:WallPose;
+  private rolling=false;
   private readonly launchRotation=[new THREE.Quaternion(),new THREE.Quaternion()];
   private readonly launchSole=[new THREE.Vector3(),new THREE.Vector3()];
   protected stance = 0;
@@ -480,6 +489,16 @@ export class SoldierRig {
 
   update(s: Soldier, I: RigInput) {
     const { dt, t } = I;
+    const gait=s.gait;
+    const dive=gait.mode==='combatDive'?gait.combatDive:0;
+    const tuckRoll=gait.mode==='roll'?gait.roll:0;
+    // Lead the prone transition with the shoulders in flight. Hands,
+    // sight line and legs now share one blend on both sides of touchdown.
+    // The stride clock is held during a dive. Reintroduce crawling after
+    // that clock has selected the first supporting side on the ground.
+    this.diveHold=dive?Math.max(dive,this.diveHold):Math.max(0,this.diveHold-dt/.17);
+    if(this.diveHold)I={...I,prone:dive?Math.max(I.prone,smoothstep(.02,.48,gait.divePhase)):I.prone,
+      move:I.move*(1-this.diveHold)};
     const down = s.state !== 'alive' || s.knockdownT > 0;
     const seated=!!s.vehicle && s.state!=='dead';
     const mount=s.state==='dead' ? 0 : I.seated ?? (seated ? 1 : 0);
@@ -492,7 +511,6 @@ export class SoldierRig {
     const pk=I.prone*(1-lie)*(1-mount), ck=I.crouch*(1-lie)*(1-pk), mv=I.move;
     const bike = s.vehicle?.variant === 'sidecar';
     const quad = s.vehicle?.type === 'atv' && !bike;
-    const gait = s.gait;
     this.liftK=damp(this.liftK,s.dragging&&s.carrying&&!down?1:0,12,dt);
     const swimming=s.swimming&&!down&&!s.vehicle;
     this.swimBlend=clamp(this.swimBlend+(swimming?dt:-dt)/.32,0,1);
@@ -523,19 +541,26 @@ export class SoldierRig {
     // Time the knee lift from push-off and the extension from measured
     // descent. Walking off a ledge should never play a powered takeoff.
     const jump=flying&&!s.vaulting;
+    const chain=flying?gait.chainJump:0;
     const second=jump&&gait.relaunchTime<Infinity;
     const retuck=second&&!this.relaunched;
     this.relaunched=second;
     if(retuck)this.launchDrive=this.kneeDrive;
     const launchBlend=second?smoothstep(0,.155,gait.relaunchTime):smoothstep(0,.14,gait.airTime);
-    const extend=Math.max(this.glide,smoothstep(.7,4.95,-gait.vy));
+    // A scramble steps onto the top with almost no downward speed. Open
+    // the tucked legs on the last pull instead of waiting for a fall.
+    const extend=Math.max(this.glide,smoothstep(.7,4.95,-gait.vy),
+      gait.scramblePhase<1?smoothstep(.58,.93,gait.scramblePhase):0);
     const kick=second?gait.relaunchLift*(1-extend):0;
-    const driveKnee=jump&&this.jumped ? smoothstep(.015,.195,gait.airTime)*(1-extend) : 0;
+    const driveKnee=jump&&this.jumped ? smoothstep(.015,.195,gait.airTime)*(1-extend)*(1-dive) : 0;
     this.kneeDrive=second?lerp(this.launchDrive,driveKnee,launchBlend):driveKnee;
     // Absorb momentum through the knees *after* contact, then spring back.
-    this.landBend=this.landing*(gait.active ? .24+1.68*smoothstep(0,.083,gait.landingTime) : .58);
+    this.landBend=this.landing*(gait.active ? .24+1.68*smoothstep(0,.083,gait.landingTime) : .58)*(1-dive);
     const dodge=gait.mode==='dodge'?gait.dodge:0;
-    const slide=gait.mode==='slide'?gait.slide:0;
+    const slide=gait.mode==='slide'||tuckRoll?gait.slide:0;
+    const skid=s.crouch?slide:0;
+    if(gait.mode==='slide')this.slideLead=skid?gait.airLead:0;
+    const sweep=dive*smoothstep(.02,.32,gait.divePhase)*(1-smoothstep(.36,.69,gait.divePhase));
     const catchStep=dodge*smoothstep(.43,.73,gait.dodgePhase);
     const drive=dodge-catchStep;
     const bank=(drive-.24*catchStep)*gait.dodgeSide;
@@ -563,6 +588,9 @@ export class SoldierRig {
     const flat = Math.max(lie, pk), sk = this.sprintK;
     const shape = this.figure, thigh = shape?.thigh ?? THIGH, shin = shape?.shin ?? SHIN;
     const height = shape ? thigh + shin : HIP_Y, strideScale = height / HIP_Y;
+    const wallMove=flying&&(gait.wallRun||gait.wallKick||gait.scramble)
+      ? (this.wallPose??=new WallPose()).sample(s,height) : undefined;
+    if(!wallMove)this.wallPose?.release();
     const spring = shape?.spring ?? 1, weight = shape?.roll ?? 0.035;
     const breath = Math.sin(t * (shape?.breath ?? 1.7) + s.id) * 0.012 * (1 - flat);
     // The original sole projected .032 beyond the nominal shin. Keep that
@@ -574,10 +602,14 @@ export class SoldierRig {
     const grounded=onFloor && pk<.09;
     const proneLeg=smoothstep(.09,.86,pk);
     const warp = !Number.isFinite(len) || len > Math.max(.62,dt*13);
+    if(tuckRoll&&!this.rolling)this.launchChest.copy(this.spine.quaternion);
+    this.rolling=!!tuckRoll;
     if(lifting||retuck) {
       // An air jump can reverse a full landing reach in one physics tick.
       // Blend from the actual pose, with the existing knee pivot removed.
       this.launchTwist=this.hips.rotation.y-(retuck?.15*this.launchDrive*gait.airLead:0);
+      this.launchPelvis.copy(this.hips.position);
+      this.launchChest.copy(this.spine.quaternion);
       for(let i=0;i<2;i++){
         this.launchRotation[i].copy(this.support[i].rotation);
         this.launchSole[i].copy(this.foot[i]);
@@ -601,15 +633,16 @@ export class SoldierRig {
           const float=this.air*(1-extend);
           // The second push throws the leading boot forward and gathers
           // the trailing heel under the seat before opening to land.
-          const lift=lead ? .041*float+.356*tuck+.038*kick : .093*float+.16*tuck+.126*kick;
-          const reach=lead ? -.127-.146*tuck-.118*kick : .075+.251*tuck-.132*kick;
-          const travelling=smoothstep(.15,2,gait.speed);
+          const lift=lead ? .041*float+.356*tuck+.038*kick+.058*chain : .093*float+.16*tuck+.126*kick+.096*chain;
+          const reach=lead ? -.127-.146*tuck-.118*kick-.097*chain : .075+.251*tuck-.132*kick+.089*chain;
+          const crest=gait.scramblePhase<1;
+          const travelling=crest?1:smoothstep(.15,2,gait.speed);
           const depth=lead ? .208 : -.092;
           // Unfold toward the actual direction of travel. A stationary
           // landing keeps a short stagger instead of swapping the feet.
           const lane=side*((shape?.hip??.1)+.027+.039*tuck+.047*gait.kick*float);
-          const landingX=side*Math.max(.105,side*lane+side*depth*gait.lateral*.65);
-          const landingZ=lerp(.017+side*this.stance*1.22,-depth*gait.forward,travelling);
+          const landingX=side*Math.max(.105,side*lane+side*depth*(crest?gait.wallSide:gait.lateral)*.65);
+          const landingZ=lerp(.017+side*this.stance*1.22,-depth*(crest?gait.wallForward:gait.forward),travelling);
           // Carry the launch stride into the air before drawing the
           // trailing heel up. The leading foot unfolds first to land.
           f.copy(this.launchSole[i]).lerp(_t.set(lerp(lane,landingX,extend),
@@ -617,6 +650,7 @@ export class SoldierRig {
           const pitch=lead ? -.15*float+.14*extend+.26*kick : -.22*float-.47*tuck-.15*kick;
           this.support[i].rotation.setFromEuler(toe.set(pitch,-side*(.08+.09*tuck),0))
             .slerp(this.launchRotation[i],1-launchBlend);
+          wallMove?.foot(side,lead,f,this.support[i].rotation);
           continue;
         }
         f.set(side*((shape?.hip ?? .10)+.025),0,.02);
@@ -644,6 +678,7 @@ export class SoldierRig {
           const tuck = s.vaulting ? .48 : .29 - smoothstep(.2,5,-gait.vy)*.12;
           f.y = this.air * (i ? .16 : tuck);
           f.z += this.air * (i ? .19 : -.23);
+          if(chain)f.lerp(this.launchSole[i],1-launchBlend);
         } else if (this.climbK>.001) {
           f.lerp(rung(s,i,false,height,_t),this.climbK);
         }
@@ -672,7 +707,7 @@ export class SoldierRig {
       this.crawlPitch=warp?pitch:damp(this.crawlPitch,pitch,18,dt);
       this.crawlRoll=warp?roll:damp(this.crawlRoll,roll,18,dt);
     } else this.crawlPitch=this.crawlRoll=0;
-    const strideWeight = mv*(1-flat)*(1-this.air)*(1-this.swimK)*(1-this.climbK)*(1-this.saddleK)*(1-dodge)*(1-slide);
+    const strideWeight = mv*(1-flat)*(1-this.air)*(1-this.swimK)*(1-this.climbK)*(1-this.saddleK)*(1-dodge)*(1-slide)*(1-tuckRoll);
     const run = smoothstep(1.9,5.8,gait.speed);
     // Slow walkers already transfer most of their weight before the upper
     // body reaches a running swing. Keep this envelope independent of mv.
@@ -697,7 +732,7 @@ export class SoldierRig {
     const support = (this.support[1].planted?1:0) - (this.support[0].planted?1:0);
     // Walking and pivoting both transfer weight onto the supporting leg.
     // The second filter lets the body settle after the controller brakes.
-    const freeLegs=grounded?(1-flat)*(1-dodge)*(1-slide)*(1-this.reviveK):0;
+    const freeLegs=grounded?(1-flat)*(1-dodge)*(1-slide)*(1-tuckRoll)*(1-this.reviveK):0;
     const loading=freeLegs*(1-.5*kneel);
     this.brace = warp ? 0 : damp(this.brace,gait.brake*loading,25,dt);
     const balance=Math.max(strideWeight,.76*freeLegs);
@@ -716,7 +751,7 @@ export class SoldierRig {
     const bankGoal=loading*clamp(-.35*gradeX/Math.max(1,left+right),-.126,.126);
     this.terrainRoll=warp?bankGoal:damp(this.terrainRoll,bankGoal,13,dt);
     const roll=lerp(wave*weight*strideWeight,(wave*.9-push*.29)*(.031+weight*.44),progress)+this.terrainRoll;
-    this.hips.rotation.set(hx, twist + pivot + legTurn + .096*pull,
+    this.hips.rotation.set(hx, twist + pivot + legTurn + .096*pull - sweep*.55*gait.travelSide,
       -peek*.2 + roll - bank*.102, 'YXZ');
     if(pk>.01) {
       bankFrame.setFromEuler(_e.set(this.crawlPitch*pk,0,this.crawlRoll*pk));
@@ -779,23 +814,51 @@ export class SoldierRig {
     this.spine.rotation.z+=Math.sin(t*2.6+s.id)*.05*reaction.guard*lie;
     this.spine.rotation.x+=reaction.twist*.169-.21*reaction.rising-.118*reaction.buckle;
     this.spine.rotation.y+=reaction.bank*.15+(faceDown?1:-1)*.19*reaction.rising;
-    const bodyPitch = hx + this.spine.rotation.x;
-
+    if(skid) {
+      this.spine.rotation.x=lerp(this.spine.rotation.x,.24*gait.travelForward,skid);
+      this.spine.rotation.z+=skid*(.29*gait.travelSide-.122*gait.airLead);
+    }
+    if(tuckRoll) {
+      // A roll can interrupt a banked slide with a new travel direction.
+      // Curl from the last visible rib cage, then open onto the new stance.
+      if(gait.rollPhase<.5)this.spine.quaternion.copy(this.launchChest);
+      this.spine.quaternion.slerp(_q.setFromEuler(_e.set(-.69,0,0)),tuckRoll);
+    }
+    // Launch from the compressed takeoff pose rather than instantly
+    // extending the knees and chest on the first airborne frame.
+    if(flying&&(chain||dive)){
+      const ease=1-launchBlend;
+      this.spine.rotation.x+=sweep*.13-chain*.114;
+      this.spine.rotation.z-=.22*sweep*gait.travelSide+.147*chain*gait.travelSide;
+      this.spine.quaternion.slerp(this.launchChest,ease);
+      if(this.launchPelvis.y>0)hipY=lerp(hipY,this.launchPelvis.y,ease);
+    }
     // Solve the reachable height analytically for each hip socket. Apply
     // weight shift and roll before computing the bound, never after IK.
+    // The camera starts extending its prone offset on contact. The diver
+    // is already stretched out, so ease into the resolved reach at rest.
+    const retract=(PRONE_REACH-s.proneReach)*(1-dive);
     this.hips.position.set(this.shift*Math.cos(twist)+peek*.178+.032*wall+wave*.038*crawl,0,
-      pk*(.025+PRONE_REACH-s.proneReach)-.023*pull*wave-this.shift*Math.sin(twist)+.13*this.climbK);
+      pk*(.025+retract)-.023*pull*wave-this.shift*Math.sin(twist)+.13*this.climbK);
     hipY-=.046*brace;
     this.hips.position.x+=bank*.054;
+    this.hips.position.x+=.043*skid*gait.airLead;
+    this.hips.position.z+=.044*skid*gait.travelForward;
     this.hips.position.z-=(drive-catchStep)*gait.dodgeForward*.052;
     this.hips.position.x+=reaction.bank*.135;
     this.hips.position.z+=reaction.twist*.116;
+    if(flying&&(chain||dive)){
+      this.hips.position.x=lerp(this.launchPelvis.x,this.hips.position.x,launchBlend);
+      this.hips.position.z=lerp(this.launchPelvis.z,this.hips.position.z,launchBlend);
+    }
     hipY-=strideScale*(.164*reaction.buckle+.145*reaction.rising);
     if(grounded)hipY-=this.interaction.reaction.recoil(s,I,this.hips);
     // The pack or front pockets bear the torso's weight on a fall.
     const restDepth=faceDown?this.chestDepth:this.packDepth;
     if(!grounded)this.hips.position.y=hipY*(1-flat)+flat*.2+lie*(restDepth-.2);
     reaction.inherit(this.hips,this.spine,this.foot,grounded);
+    wallMove?.body(this.hips,this.spine);
+    const bodyPitch = hx + this.spine.rotation.x;
     let limit=Infinity;
     for (let i=0;i<2;i++) {
       const q=this.support[i], ankle=this.ankles[i];
@@ -868,10 +931,13 @@ export class SoldierRig {
         const width=(shape?.hip??.1)+.088+.121*draw+.079*Math.max(0,sx*this.lateral);
         const back=(thigh+calf)*(.95-.32*draw);
         const height=.147+.75*((shape?.hip??.1)-.08)+.024*draw;
-        _t2.set(sx*width,height,back+this.hips.position.z).applyQuaternion(bankFrame);
+        _t2.set(sx*width-.18*sweep*gait.travelSide,height+sweep*(.151+sx*.066),
+          back+this.hips.position.z-.046*sweep).applyQuaternion(bankFrame);
         _t.lerp(_t2.sub(this.hips.position).applyQuaternion(_q),proneLeg);
       }
       _pole.set(sx*(quad || (bike&&!s.seat) ? .69 : .15+.24*dodge+.09*this.kneeDrive),.1,-1);
+      wallMove?.knee(sx,_pole);
+      if((skid||chain)&&sx===-this.slideLead)_pole.x+=sx*.83*gait.slide;
       // With the knee facing the ground, open the hip to the side so
       // the lower leg can bend without pushing the knee into the floor.
       if(faceDown&&lie>0)_pole.lerp(_t2.set(sx,.1,-.19),lie);
@@ -976,6 +1042,7 @@ export class SoldierRig {
     }
     const reach=(shape?.arm??UP_ARM)+(shape?.fore??FORE+.02)-.005;
     this.interaction.apply(s,I,this.hips,this.spine,this.gun,this.hand,this.armU,reach,Math.max(rk,sk));
+    wallMove?.grip(s,this.hips,this.spine,g,this.hand,this.interaction,shape?.shoulder??.25);
     // Apply the fading stroke after resolving dry-land contacts. This
     // allows the hands to finish their return while leaving the water.
     this.strokeArms.weight=!seated&&!down ? swimWeight : 0;
@@ -1038,10 +1105,16 @@ export class SoldierRig {
     }
     if(grounded)this.head.rotateZ((this.tilt-roll)*.45);
     if(bank)this.head.rotateZ(bank*.235);
+    wallMove?.gaze(this.head,this.hips,this.spine,s.pitch);
     if(faceDown&&lie>0)this.head.rotateY(lie*((s.id&2)?-.98:.98));
     if(swimWeight>0)swimHead(this.head,this.hips,this.spine,swimBeat,swimDrive,swimWeight,s.pitch);
     if(this.greeting>0.01)this.head.rotateX(Math.sin(t*6)*0.075*this.greeting);
     this.interaction.reaction.settle(s,I,this.armU,this.armL,this.legU,this.legL,this.head);
+    if(tuckRoll){
+      (this.shoulderRoll??=new ShoulderRoll()).apply(gait,this.hips,this.spine,this.head,
+        this.legU,this.legL,this.boot,this.armU,this.armL,ANKLE,calf,this.packDepth);
+      for(const foot of this.support)foot.release();
+    }
     if(lie>.001&&lie<.999&&!grounded&&!s.draggedBy&&!mount&&!I.medium)
       for(let i=0;i<2;i++)floorBootPose(this.hips,this.legU[i],this.legL[i],this.boot[i],this.toes[i],thigh,calf);
   }

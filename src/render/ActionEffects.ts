@@ -36,6 +36,22 @@ export class ActionEffects {
     this.rides = new WeakMap();
   }
 
+  /** Take the wall normal at the instant of contact, before the launch
+   * carries the foot clear. Keep the spray on the player's side. */
+  wallContact(s:Soldier,kick:boolean,reduced:boolean) {
+    if(reduced||this.density()<=0)return;
+    const {wallSide,wallForward}=s.gait,c=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+    const nx=-wallSide*c+wallForward*sn,nz=wallSide*sn+wallForward*c;
+    const x=s.pos.x-.38*nx,y=s.pos.y+.36,z=s.pos.z-.38*nz;
+    if(kick)this.fx.accent('slash',x,y,z,.7,MINT,nx,0,nz);
+    const count=Math.ceil((kick?5:2)*Math.min(1,this.density()));
+    for(let i=0;i<count;i++){
+      const out=.58+.16*i,across=(i%2?-.47:.47)*(1+.27*i);
+      this.fx.spawn(x,y,z,nx*out+nz*across,.42+.18*i,nz*out-nx*across,
+        .28+.03*i,.055,.012,CREAM,kick?MINT:GOLD,3.7,1.3,.73);
+    }
+  }
+
   track(s: Soldier, reduced: boolean) {
     if (reduced || s.state !== 'alive' || s.vehicle || s.swimming || s.climbing || s.draggedBy) {
       this.actors.delete(s);
@@ -58,7 +74,9 @@ export class ActionEffects {
       this.motes(x, y + lift, z, relaunch ? 7 : 4, color, .44, .7);
     }
     if (!air && previous.air && gait.landing > .26) {
-      this.fx.accent('ring', x, y + .045, z, .44 + gait.landing * .67, CREAM, 0, 1, 0);
+      const slam=gait.dive>.08;
+      this.fx.accent('ring', x, y + .045, z, slam?1.58:.44+gait.landing*.67, slam?GOLD:CREAM, 0, 1, 0);
+      if(slam)this.motes(x,y+.085,z,9,GOLD,.39,1.23);
     }
     if (dodge && !previous.dodge) {
       const rightX = -foreZ, rightZ = foreX;

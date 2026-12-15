@@ -435,3 +435,36 @@
   .tg-lens {right:2.7%}
   .tg-nav {left:3%}
 }
+
+/* Checkpoints, cumulative times and deltas against one previous lap. */
+#hud:has(#train:not(.hidden)>.parkour-panel) :is(.hud-top,#compass,#squad,#minimap,#markers,#weapon,#abilityBar,#radio,#hint) {display:none}
+body:not(.touch) #hud #train:has(.parkour-panel) {top:var(--safe);width:min(282px,29vw)}
+.touch #hud #train:has(.parkour-panel) {left:var(--l);top:calc(var(--t) + 48px)}
+.touch:has(#train:not(.hidden)>.parkour-panel) #touch.m-foot {
+  :is(.t-map,.t-aim,.t-orders,.t-lean-left,.t-lean-right,.t-swap,.t-fire,.t-nade,.t-reload,#abilityBar) {display:none}
+  .t-retry {display:flex;top:var(--t);left:var(--l);width:76px;height:42px;border-radius:10px;background:var(--glass)}
+  .t-jump {bottom:var(--b);right:var(--r);width:calc(var(--pad)*1.55);height:calc(var(--pad)*1.55);font-size:12px}
+  .t-crouch {right:calc(var(--r) + var(--pad)*1.55 + var(--gap))}
+  .t-dodge {bottom:calc(var(--b) + var(--step))}
+  .t-prone {bottom:var(--b)}
+}
+#train .parkour-panel {font-variant-numeric:tabular-nums;line-height:1.25}
+.parkour-panel strong {font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+.parkour-panel header {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.parkour-panel time {font-size:27px;font-weight:700}
+.parkour-panel header span,.parkour-panel footer {color:var(--dim);font-size:11px}
+.parkour-panel ol {list-style:none;margin:6px 0;padding:6px 0;border-block:1px solid var(--line)}
+.parkour-panel li {display:flex;align-items:center;gap:8px;min-height:23px;color:var(--dim)}
+.parkour-panel li span {flex:1}
+.parkour-panel li i {font:inherit;width:15px;text-align:center}
+.parkour-panel li.current,.parkour-panel aside {color:var(--amber)}
+.parkour-panel li.done,.parkour-panel .faster,.parkour-panel[data-stage=finished] strong {color:var(--squad)}
+.parkour-panel .slower,.parkour-panel[data-stage=missed] strong {color:#ffac85}
+.parkour-panel aside {margin-block:4px;font-weight:600}
+.touch .parkour-panel time {font-size:15px}
+.touch .parkour-panel strong {font-size:10px;letter-spacing:.04em}
+.touch .parkour-panel aside {font-size:11px;margin:1px 0}
+@media(max-height:610px) {
+  .parkour-panel li {min-height:18px}
+  .parkour-panel ol {margin:3px 0;padding:3px 0}
+}

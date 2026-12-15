@@ -11,7 +11,8 @@ const walkingStride: Record<CharacterId, number> = {
 };
 
 export type Motion = 'idle' | 'turn' | 'walk' | 'jog' | 'run' | 'sprint' | 'crouch' | 'crawl' | 'stairs'
-  | 'takeoff' | 'air' | 'fall' | 'land' | 'dodge' | 'slide' | 'swim' | 'ladder' | 'vault' | 'seated' | 'down' | 'recover';
+  | 'wallRun' | 'scramble'
+  | 'takeoff' | 'air' | 'fall' | 'land' | 'dodge' | 'slide' | 'roll' | 'combatDive' | 'swim' | 'ladder' | 'vault' | 'seated' | 'down' | 'recover';
 
 /** One clock for controllers, view, sound and distant figures. Phase zero is
  * right touchdown. Lower-body motion has priority over independent actions. */
@@ -31,6 +32,13 @@ export class Gait {
   relaunchTime = Infinity;
   relaunchLift = 0;
   dive = 0; kick = 0; slide = 0;
+  // The horizontal dive and shoulder turn are separate from Bramble's air dive.
+  roll = 0; rollPhase = 1; combatDive = 0; divePhase = 1;
+  travelSide = 0; travelForward = 0; chainJump = 0;
+  // Side is camera-relative. The stride clock advances once per two contacts.
+  wallRun = 0; wallSide = 0; wallForward = 0; wallPhase = 0; wallKick = 0;
+  scramble = 0; scramblePhase = 1; ledgeHeight = 0;
+  onWall = false;
   dodge = 0; dodgePhase = 1; dodgeSide = 0; dodgeForward = 0;
   contact: -1 | 0 | 1 = -1;
   strokePhase=0;
@@ -126,8 +134,10 @@ export class Gait {
     this.stairs=onFoot&&valid?(step&&speed>.1?.34:Math.max(0,this.stairs-dt)):0;
     const moving=speed>.045;
     this.mode=down?'down':s.vehicle?'seated':s.climbing?'ladder':s.swimming?'swim':
+      this.divePhase<1?'combatDive':this.rollPhase<1?'roll':
+      this.scramblePhase<1?'scramble':this.onWall&&s.airborne?'wallRun':
       s.airborne?(s.vaulting?'vault':this.airTime<.105&&this.vy>0?'takeoff':this.vy<-.8?'fall':'air'):
-      dodging?'dodge':this.slide>0&&speed>.45&&!s.crouch&&!s.prone?'slide':
+      dodging?'dodge':this.slide>0&&speed>.45&&!s.prone?'slide':
       this.recovery>0?'recover':this.landing>.27?'land':s.prone?'crawl':s.crouch?'crouch':
       !moving?(Math.abs(this.turnRate)>.38?'turn':'idle'):this.stairs>0?'stairs':
       s.sprinting&&speed>5.3?'sprint':speed>4?'run':speed>2.35?'jog':'walk';
@@ -141,7 +151,7 @@ export class Gait {
       const beat=Math.floor((this.strokePhase+s.id)/Math.PI);
       if (speed>.25 && beat!==prev) this.stroke=beat%2?1:0;
     }
-    if(!onFoot||!moving||warp||dodging||finishing||this.mode==='slide'){
+    if(!onFoot||!moving||warp||dodging||finishing||this.mode==='slide'||this.rollPhase<1||this.divePhase<1){
       this.still+=dt;
       return;
     }

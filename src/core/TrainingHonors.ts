@@ -18,7 +18,8 @@ export function trainingSection(progress: TrainingProgress, group: Group) {
   const total = drills.length;
   const done = drills.filter(d => progress.done.has(d.id)).length;
   const byStep = total === 1 && drills[0].offline;
-  const goal = byStep ? drills[0].steps.length : total;
+  const retained = group==='Basics' && progress.legacyPathfinder && !progress.done.has('parkour');
+  const goal = byStep ? drills[0].steps.length : retained ? total-1 : total;
   const earned = byStep && !done
     ? Math.min(goal - 1, drills[0].steps.filter(s => progress.seen.has(s.flag)).length)
     : done === total ? goal : done;

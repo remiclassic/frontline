@@ -55,6 +55,7 @@ import './royalMatch.css';
 import './training.css';
 import './journal/journal.css';
 import { mountTraining, showTrainingReward, trainingRecord } from './TrainingMap';
+import { parkourPanel } from './ParkourPanel';
 import type { TrainingGroup } from './TrainingMedals';
 import { warIcon } from './WarTableIcons';
 import { panelHeading } from './PanelHeading';
@@ -1938,7 +1939,8 @@ export class UI {
     if (!g.touch || (!this.mapOpen && !this.scoreOpen)) this.drawMinimap(m);
     if (tr) {
       const run = this.game.drill;
-      if (g.touch) {
+      if (g.parkour) setHTML($('train'),parkourPanel(g,g.parkour.run,esc));
+      else if (g.touch) {
         const step = run?.drill.steps.find(st => !run.has(st.flag));
         const title = run ? run.drill.title : 'Free practice';
         const goal = step ? step.flag==='trial' && run?.drill.transport==='recovery' ? '••• → Tow, then park to repair' : touchDrill(step.flag, step.text) : run ? 'Complete' : 'Choose Next Drill in •••';

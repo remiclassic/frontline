@@ -49,6 +49,7 @@ export class Input {
   private padBtn = [false, false];
   private stickFlicked = false;
   private padView = false;
+  private padDive = false;
   private padLean = [false, false];
   /** A solo tap opens the map. View + A/B activates a power instead. */
   private viewButton: 'up'|'map'|'pending'|'used' = 'up';
@@ -216,7 +217,7 @@ export class Input {
   setButton(i: number, down: boolean) { if (down && !this.buttons[i]) this.btnPressed[i] = true; this.buttons[i] = down; }
 
   /** Read the first connected controller: sticks move and look, buttons press the same actions as the keyboard. */
-  pollPad(dt: number, inVehicle = false, canCallMech = false) {
+  pollPad(dt: number, inVehicle = false, canCallMech = false, canDive = false) {
     // Allow continuous turns even with the mouse at the edge of the window.
     if (this.windowed) {
       this.mouseDX += (Number(this.down('ArrowRight')) - Number(this.down('ArrowLeft'))) * 1050 * dt;
@@ -262,8 +263,16 @@ export class Input {
         this.viewButton='used';
         held.add('Backspace');
       }
+      // R3 already switches perspective while L3 is down. At sprint speed
+      // route a fresh LB through Prone. Keep its original action until
+      // release, even across a slide, a seat change or letting go of L3.
+      if (!gp.buttons[4]?.pressed) this.padDive = false;
+      else if (canDive && this.active && !this.exploring && !inVehicle &&
+          gp.buttons[10]?.pressed && !gp.buttons[11]?.pressed &&
+          !this.padHeld.has('KeyG') && !this.padHeld.has('ControlLeft')) this.padDive = true;
       gp.buttons.forEach((b, i) => {
         if (!b.pressed || !PAD[i]) return;
+        if (i === 4 && this.padDive) return;
         if (shortcuts && (i===8 || i===13)) return;
         // Latch until release so letting go of View first won't jump or crouch.
         if (i===0 || i===1) {
@@ -300,6 +309,7 @@ export class Input {
       if (gp.buttons[9]?.pressed) held.add('Escape');
       if (view || held.size || fire || aim || rx || ry) this.padActive = true;
     } else {
+      this.padDive = false;
       this.padLean.fill(false);
       this.viewButton='up';
     }
@@ -308,6 +318,7 @@ export class Input {
     if (!held.has('KeyH')) this.padView = false;
     else if (held.has('ShiftLeft') && !this.padHeld.has('KeyH')) this.padView = true;
     if (this.padView) { held.delete('KeyH'); held.add('KeyV'); }
+    if (this.padDive) held.add('KeyH');
     if (held.has('KeyM') && held.has('KeyB')) {
       held.delete('KeyM'); held.delete('KeyB'); held.add('Backspace');
     }

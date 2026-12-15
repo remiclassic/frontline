@@ -213,6 +213,13 @@ export class Access {
         `Press ${key('KeyH')} to go prone and crawl. Stand or crouch near a wall and hold ${key('KeyZ')} or ${key('KeyX')} to brace. You can fire in either stance.`);
     }
     else if (m.squad.some((s) => s.state === 'down') && p.cls === 'medic') this.hint('revive', 'REVIVE', 'A squad mate is down. Stand over them and hold F to bring them back.');
+    else if (pc.canSlide && pc.canDive && !this.seen.has('sprintMoves') && (!m.opts.training || this.g.drill?.drill.id === 'movement')) {
+      const key = (id: string) => keyName(this.g.settings.data.binds[id] ?? id);
+      this.hint('sprintMoves', 'ON THE RUN', this.g.touch ?
+        'Tap Slide or Dive at speed. Jump during a slide, then tap Crouch just before landing to slide again.' :
+        this.g.input.padActive ? 'At speed, press B to slide or hold L3 and tap LB to dive. Press A during a slide and tap B just before landing.' :
+        `At speed, press ${key('KeyC')} to slide or ${key('KeyH')} to dive. Jump with ${key('Space')} during a slide and tap ${key('KeyC')} just before landing.`);
+    }
     else if (m.frontier&&m.time>20)this.hint('frontier','MISSION BOARD','Open the map to check contracts. Bring cargo to a friendly ring to secure it.');
     else if (m.time > 20) this.hint('orders', 'SQUAD ORDERS', 'Hold Q to give your squad an order. Open the map with M and click an objective to send them there.');
   }

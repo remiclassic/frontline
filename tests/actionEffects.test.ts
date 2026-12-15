@@ -37,6 +37,27 @@ it('plays movement accents on action transitions without repeating on held frame
   expect(accent.mock.calls.map(call=>call[0])).toEqual(['ring','ring','slash','ring']);
 });
 
+it('sends debris away from contact on either wall and suppresses it with reduced motion',()=>{
+  const {accent,spawn,effects}=fixture();
+  const s=new Soldier(1,'Hawthorn',0,'leader');
+  s.yaw=Math.PI/2;
+  s.gait.wallSide=1;
+  effects.wallContact(s,false,false);
+  expect(spawn).toHaveBeenCalledTimes(2);
+  expect(spawn.mock.calls.every(q=>q[2]<s.pos.z&&q[5]>0)).toBe(true);
+  expect(accent).not.toHaveBeenCalled();
+  spawn.mockClear();
+  s.gait.wallSide=-1;
+  effects.wallContact(s,true,false);
+  expect(spawn.mock.calls.every(q=>q[2]>s.pos.z&&q[5]<0)).toBe(true);
+  expect(accent.mock.calls[0][0]).toBe('slash');
+  expect(accent.mock.calls[0][8]).toBeCloseTo(-1);
+  spawn.mockClear();
+  effects.wallContact(s,true,true);
+  expect(spawn).not.toHaveBeenCalled();
+  expect(accent).toHaveBeenCalledOnce();
+});
+
 it('spreads vehicle wake cues by distance and suppresses them under reduced motion',()=>{
   const {effects,accent}=fixture();
   const boat=new Vehicle(1,{team:0,x:0,z:0,yaw:0,type:'boat'});

@@ -58,8 +58,8 @@ export function touchWords(s: string) { for (const [a, b] of WORDS) s = s.replac
 
 // Keep drill steps in sync with the touch labels, including actions in More.
 const drillLabels: Record<string,string> = {
-  move:'Drag the left stick', sprint:'Push the stick fully forward', crouch:'Tap Crouch',
-  prone:'Tap Prone, then move the stick to crawl', jump:'Tap Jump', lean:'Stand or crouch and hold Lean L or Lean R',
+  move:'Drag the left stick', sprint:'Push the stick fully forward', crouch:'Slow to a walk and tap Crouch',
+  prone:'Tap Prone at rest, then move the stick to crawl', jump:'Tap Jump', lean:'Stand or crouch and hold Lean L or Lean R',
   ads:'Tap Aim', fire:'Tap Fire', reload:'Tap Reload', switch:'Tap Swap beside the ammo count',
   inspect:'Tap Inspect in •••', grenade:'Tap Frag', smoke:'Tap Smoke in •••',
   fireMode:'Tap Fire Mode in •••', freeLook:'Hold Free Look in ••• and drag', wheel:'Tap Swap',
@@ -152,6 +152,7 @@ export class TouchControls {
       { id: 'down', label: 'DOWN', key: 'ControlLeft' },
       { id: 'pause', label: 'Ⅱ', act: () => this.g.pause(), cls: 'top' },
       { id: 'map', label: 'MAP', key: 'KeyM', cls: 'top' },
+      { id: 'retry', label: 'RETRY', key: 'Home' },
       { id: 'morebtn', label: '•••', act: () => this.more.classList.toggle('show'), cls: 'top' },
       { id: 'closescore', label: 'CLOSE SCORE', act: () => { this.scoreVisible = false; }, cls: 'top' },
       { id: 'closemap', label: 'CLOSE MAP', key: 'KeyM', cls: 'top wide' },
@@ -463,6 +464,11 @@ export class TouchControls {
     actionLabel('fire', building ? 'PLACE' : 'FIRE');
     actionLabel('aim', building ? b.kind ? 'BACK' : 'CLOSE' : 'AIM');
     actionLabel('reload', building ? 'ROTATE' : zoom ? 'ZOOM' : 'RELOAD');
+    if (mode === 'foot' && !building) {
+      actionLabel('crouch', g.pc?.canSlide ? 'SLIDE' : 'CROUCH');
+      actionLabel('prone', g.pc?.canDive ? 'DIVE' : 'PRONE');
+      actionLabel('dodge', p?.gait?.onWall ? 'KICK' : g.pc?.canRoll ? 'ROLL' : 'DODGE');
+    }
     const rig=p?.vehicle;
     const park=this.btns.get('m-park')!;
     const command=p?.seat===0?(rig?.parked?'START ENGINE':'PARK'):'REQUEST STOP';

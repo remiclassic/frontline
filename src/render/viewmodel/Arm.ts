@@ -17,6 +17,8 @@ export interface ArmSupport {
   lead:number;
   /** Signed contact strength on the left (-) or right (+) shoulder. */
   wallSide:number;
+  /** Draw the elbows in during a roll, open them on a dive. */
+  fold?:number;
   transfer?:number;
   contactRotation?:T.Quaternion;
 }
@@ -121,9 +123,9 @@ export class Arm {
     // Splay the elbows along the ground and roll one shoulder forward
     // at a time. On a wall only the shoulder by the surface folds in.
     const low=support?.prone??0, lead=-s*(support?.lead??0);
-    const tucked=Math.max(0,s*(support?.wallSide??0));
-    shoulder.set(s*(.27+.035*bulk-.073*tucked),-.29+.103*low+.016*lead-.032*transfer,
-      -.064-.041*low-.075*lead+.038*tucked+.057*transfer);
+    const tucked=Math.max(0,s*(support?.wallSide??0)), fold=support?.fold??0;
+    shoulder.set(s*(.27+.035*bulk-.073*tucked-.038*fold),-.29+.103*low+.016*lead-.032*transfer,
+      -.064-.041*low-.075*lead+.038*tucked+.057*transfer+.036*fold);
     axis.subVectors(shoulder,wrist);
     const distance=Math.max(.001,axis.length());
     axis.divideScalar(distance);
@@ -137,7 +139,7 @@ export class Arm {
     shoulder.addScaledVector(axis,-carry);
     const half=(distance-carry)*.5;
     const bend=Math.sqrt(Math.max(.0025,length*length-half*half));
-    pole.set(s*((s<0?1.2:.58)+.47*low)*(1-.58*tucked),-1+.69*low+.12*lead,.04);
+    pole.set(s*((s<0?1.2:.58)+.47*low)*(1-.58*tucked-.32*fold),-1+.69*low+.12*lead,.04);
     if(water && swim) {
       const lift=swim.elbowLift;
       pole.lerp(this.target.set(s*1.16,-.87+1.76*lift,.18+.3*lift),water);

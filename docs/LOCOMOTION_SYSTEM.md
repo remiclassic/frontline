@@ -33,8 +33,12 @@ Below 0.045 m/s, phase holds and the last swinging foot settles. After a sustain
 | Down, dead or knocked over | Release foot locks and blend to supported collapse | Recovery after the simulation restores control |
 | Occupied vehicle | Seat pose on a chassis-local anchor | Seat change or dismount handover |
 | Ladder or swim | Rung targets or alternating strokes | Lip transfer, release or shore |
+| Combat dive or roll | Follow the direction and phase of the action with ordinary strides suspended | Settle into a low stance or carry a queued jump into takeoff |
+| Scramble | Catch the lip with both paws, rise and bring one knee onto the deck | Stand on the ledge or fall if support disappears |
+| Wall run | Follow the wall with alternating foot contacts and a banked torso | Kick on release, or coast into a fall as support ends |
 | Airborne | Vault, takeoff, air or fall, selected by the traversal flag, time and vertical velocity | Ground contact records fall speed and starts compression |
 | Dodge | Plant the trailing boot, push sideways or along the requested heading, then catch with the leading heel | Blend back to the current stride or release into a fall at a ledge |
+| Slide | Travel low with foot locks released | Finish the slide or carry momentum into a jump, vault or dive |
 | Recovery or landing | Short decaying pose over active input | Return to ordinary stance |
 | Prone or crouched | Low idle or travel according to actual speed | Clear posture with overhead space |
 | Stationary | Idle or pivot according to yaw rate | Translation or completed pivot |
@@ -53,6 +57,60 @@ Both controllers use `MovementActions`. A dodge covers about 3 m in 360 ms on cl
 Press Jump again in midair for a second push. Each landing restores one air jump. Holding Jump never repeats it. A fast second tap waits until 140 ms after takeoff so the two pushes stay distinct. A player stepping off a ledge has 90 ms to use the ground jump. After that, only the air jump remains. Once spent, another press can queue a ground jump up to 120 ms before touchdown. Vaults, ladders, deep water and vehicle seats cancel the air jump. In matches the second jump costs the usual 7% stamina at standard exertion and requires enough stamina for the full push.
 
 The second launch keeps the lead leg and blends from the current reach into a fresh tuck. Vertical speed drives extension on descent. The knees absorb the landing while the player can already steer. Reduced motion suppresses the extra camera and first-person movement.
+
+### Chaining combat movement
+
+[Watch the 20-second movement preview](animation/combat-movement.mp4) to see the same two combinations in third person, first person and a half-speed side view. The highlighted keys show the timing.
+
+In a battle or the Movement drill, start with a forward sprint. At speed, slide and jump, then tap Crouch again just before touching down. The second slide carries the jump forward. Try the same sequence starting from a standing dodge and jumping as the leading foot catches. Keep steering through the landing.
+
+| Action | Keyboard defaults | Controller | Touch |
+| --- | --- | --- | --- |
+| Sprint slide | At speed, tap C or Ctrl | Tap B at speed | Push the stick fully forward, then tap Slide |
+| Slide jump or vault | Space during the slide | A | Jump |
+| Dive into prone | H at speed or during a slide | Hold L3 and tap LB at speed | Tap Dive |
+| Shoulder roll | Dodge while crouched or sliding | Flick twice during a crouch or slide | Steer, then tap Roll during a crouch or slide |
+| Dodge jump | Space late in a standing dodge | A late in a dodge | Tap Jump late in a dodge |
+| Landing slide or roll | C or Ctrl just before touchdown | B | Crouch |
+
+There is a short grace period to redirect a sprint into a dive. On a controller the dive shortcut requires a new LB press. R3 still selects prone and L3 + R3 still switches view. At walking speed the crouch and prone controls retain their ordinary behaviour.
+
+A slide lasts 620 ms on level ground. It lasts longer downhill, up to 960 ms. To brake early, release movement, aim or press Crouch again. From a slide, Dodge rolls, Prone dives, and Jump launches or vaults. A roll lasts 520 ms and a combat dive lasts 670 ms. Press Jump in the final 120 ms of either to queue takeoff.
+
+Tap Crouch in the last 180 ms before landing to slide at speed. For another slide jump, tap Jump after Crouch in the last 120 ms of descent. The jump waits for contact and saves your air move. A harder landing at 6.4 m/s or more downward while moving triggers a roll. Missing the timing leaves a normal landing. A dodge jump launches in the final 140 ms of the 360 ms dodge and accepts input up to 70 ms early.
+
+At standard exertion a slide or landing roll costs 5.5% stamina, a crouched roll costs 12% and a dive costs 14%. A slide jump or dodge jump takes the usual 7% for a jump and keeps the character's air move available.
+
+Combat dives launch from the ground. Bramble's Power dive still uses Dodge in the air. Rivet keeps River slide when landing a moving double jump without a manual landing input.
+
+### Wall runs, kicks and scrambles
+
+[Watch a complete parkour run](animation/parkour.mp4) from the chase and first-person cameras, followed by side views at half speed. Practice in [Training → Drill yard → Parkour time trial](training/README.md#parkour-time-trial).
+
+| Goal | Input in a match or training drill |
+| --- | --- |
+| Run along a wall | Approach parallel to a tall wall at speed and hold Jump within arm's reach. Use Space, controller A or touch Jump. |
+| Kick to the next wall | Release Jump during the run. Steer toward a second wall and hold Jump again as you reach it. |
+| Kick directly away | Use Dodge while airborne beside a wall. On a controller, flick the stick twice. |
+| Scramble onto a ledge | Face the edge, jump toward it and hold Jump. The ledge needs room for both hands and a clear place to stand. |
+| Land low | Tap Crouch before touchdown to slide or roll according to the drop. |
+
+Runs last up to 660 ms on one face. Flush panels share a single run. You can push from two distinct walls per flight. A run costs 8.5% stamina, a kick costs 6.5% and a scramble costs 10% at standard exertion. A kick preserves an unused second jump. A scramble pulls the character over a ledge up to 2.66 m above takeoff in 460 ms. Losing a support releases the character to ordinary gravity.
+
+The chase camera favors the open shoulder. In the time trial, the low beam fades as the chase camera passes it. The beam still blocks an upright character. Reduced motion suppresses camera banking, extra field of view and wall debris.
+
+### Animal specialties in matches and training
+
+| Character | Added technique |
+| --- | --- |
+| Hawthorn | Steer into a longer pounce from a slide jump or wall kick. |
+| Bramble | Roll farther from a crouch. The Power dive lands with a heavier sound and camera response. |
+| Clover | Travel farther on a late dodge jump. Begin a revive during a slide and keep holding Revive while crouched to finish in 1.15 seconds. |
+| Rivet | Steer more sharply during a longer slide. A timed landing slide costs no stamina. |
+| Oak | Jump at sprint speed to carry momentum across a gap and lift higher over cover. |
+| Wisp | Glide automatically on the descent after a wall kick. |
+| Acorn | Run along a wall for up to 1.02 seconds and kick from a tree trunk with Dodge. |
+| Timber | Push harder away from a wall or backward through the air. Finish a shoulder roll in 420 ms. |
 
 ### Creature movement
 

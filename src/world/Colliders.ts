@@ -4,6 +4,9 @@ export const MAT_STONE = 0, MAT_WOOD = 1, MAT_METAL = 2, MAT_SAND = 3;
 
 export interface Collider {
   kind: 0 | 1; // 0 box, 1 cylinder
+  trunk?: boolean;
+  /** An independently fading training prop. Solid to the player and eye. */
+  fadeForChase?: boolean;
   x: number; z: number;
   hx: number; hz: number;
   c: number; s: number;

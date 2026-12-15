@@ -246,6 +246,7 @@ export class Walker {
     const rate = this.grounded ? (length ? 18 : 36) : airResponse(!length,hero === 'squirrel');
     const launch = this.actions.begin(dt,this.grounded,jump,hero);
     if (launch) {
+      if (launch==='bound') this.actions.travel.launch(q,gait,true);
       if (launch === 'air') {
         this.actions.impulse(q,this.yaw,moveX,moveForward);
         gait.relaunch();

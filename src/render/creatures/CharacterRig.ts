@@ -235,7 +235,13 @@ export class CharacterRig extends SoldierRig {
     super.update(s, I);
     const duck=lowRoof ? this.saddleK : 0;
     const lie=this.interaction.reaction.lie;
-    const { dt, t } = I, down = s.state !== 'alive' || s.knockdownT > 0, sk = this.sprintK, flat = Math.max(lie, I.prone * (1 - lie))*(1-this.saddleK);
+    const { dt, t } = I, down = s.state !== 'alive' || s.knockdownT > 0, sk = this.sprintK;
+    const roll=s.gait.mode==='roll'?s.gait.roll:0;
+    const wall=s.gait.wallRun, pushOff=s.gait.wallKick, pullUp=s.gait.scramble;
+    const wallBeat=Math.sin(TAU*s.gait.wallPhase)*wall;
+    const wallBank=s.gait.wallSide*wall;
+    const prone=s.gait.mode==='combatDive'?Math.max(I.prone,smoothstep(.02,.48,s.gait.divePhase)):I.prone;
+    const flat = Math.max(lie, prone * (1 - lie))*(1-this.saddleK);
     const mv = I.move*(1-this.saddleK)*(1-this.swimK)*(1-this.climbK);
     const firing = t - s.lastShotT < 0.4, hurt = t - s.lastHurtT < 1.2;
     // breathing: the chest swells a little, faster after sprinting
@@ -252,15 +258,16 @@ export class CharacterRig extends SoldierRig {
     const dy=angleDiff(this.yaw0,s.yaw);
     this.yaw0=s.yaw;
     const rate=clamp(s.gait.active?s.gait.turnRate:dy/Math.max(.001,dt),-6,6);
-    const free=(1-flat)*(1-this.saddleK)*(1-this.swimK);
+    const free=(1-flat)*(1-this.saddleK)*(1-this.swimK)*(1-roll);
     const acceleration=clamp(s.gait.accelForward/24,-1,1)*free;
     const side=clamp(s.gait.accelSide/24,-1,1)*free;
     const swing=this.hem.step(-rate*.054-this.lateral*mv*.27-side*.14,dt,heavy?6:8,.35,this.detail)*free;
     const dodge=s.gait.dodge;
-    const strideWeight=mv*(1-this.air)*(1-dodge);
+    const strideWeight=mv*(1-this.air)*(1-dodge)*(1-roll)*(1-s.gait.slide);
     const cycle=Math.cos(2*s.walkPhase)*strideWeight;
     const impact=hurt?Math.max(0,1-(t-s.lastHurtT)/.19):0;
-    const load=this.load.step((cycle*.37-this.landBend*.95+this.kneeDrive*.25+acceleration*.35-impact*.35)*free,dt,style.response,1,this.detail);
+    const load=this.load.step((cycle*.37-this.landBend*.95+this.kneeDrive*.25+acceleration*.35-impact*.35
+      +wallBeat*.16+pushOff*.29-pullUp*.25)*free,dt,style.response,1,this.detail);
     // The webbing follows the coat. Suspended loads lag its movement.
     cloth.position.y+=load*(heavy?.009:.006);
     cloth.rotation.z+=swing*.028;
@@ -352,7 +359,7 @@ export class CharacterRig extends SoldierRig {
       if (riding) this.head.rotation.y = THREE.MathUtils.clamp(this.head.rotation.y,-0.21,0.21);
       // The neck counter-rotates the entire prone torso. A standing-only
       // limit here would leave the face pointing into the ground.
-      this.head.rotation.x = Math.min(this.head.rotation.x, 0.45 - this.saddleK*0.26+.31*duck+Math.max(I.prone,this.swimK)*2.3);
+      this.head.rotation.x = Math.min(this.head.rotation.x, 0.45 - this.saddleK*0.26+.31*duck+Math.max(prone,this.swimK,pullUp)*2.3);
     }
     if(this.character==='stag'||this.character==='otter'||this.character==='beaver'){
       if(this.character!=='stag')this.head.position.z=this.upperBody.hinge.z;
@@ -364,11 +371,12 @@ export class CharacterRig extends SoldierRig {
       this.aura.step(t,s.kills,I.move,!down&&!riding&&!I.seated&&!s.swimming&&flat<.5,!this.offDuty,I.aim);
     }
     const er = this.kit.earRest;
-    const fold=(firing?0.35:0)+(hurt?0.6:0)+(down?0.9:0)+sk*0.25+Math.max(0,50-s.morale)*0.008+I.prone*.48;
+    const fold=(firing?0.35:0)+(hurt?0.6:0)+(down?0.9:0)+sk*0.25+Math.max(0,50-s.morale)*0.008+prone*.48+roll*.96+s.gait.chainJump*.3
+      +wall*.26+pushOff*.48+pullUp*.35;
     this.earFold=damp(this.earFold,Math.min(1,fold+dodge*.42)+this.air*(quick?0.38:0.17)-this.landBend*0.18,quick?17:11,dt);
     for (let i = 0; i < this.ears.length; i++) {
       const sx = i ? -1 : 1, e = this.ears[i];
-      const back = this.force.ears ?? Math.max(this.earFold,duck*(this.character==='rabbit'?.9:.45));
+      const back = this.force.ears ?? Math.max(this.earFold+.16*Math.max(0,sx*wallBank),duck*(this.character==='rabbit'?.9:.45));
       let flick = 0;
       if (this.detail > 0) {
         this.earIn[i] -= dt;
@@ -414,7 +422,7 @@ export class CharacterRig extends SoldierRig {
       const curl=this.character==='squirrel', fox=this.character==='fox', paddle=this.character==='beaver';
       const tuck=Math.max(this.saddleK,this.liftK,flat,this.swimK);
       const fan=(curl?tb[0]*.54:fox?.82:paddle?-1.29:-1.19)*(1-tuck)*(1-mv*.76);
-      const lift=Math.max(tuck, I.crouch*.76, this.reviveK*.65, s.gait.slide*.85);
+      const lift=Math.max(tuck, I.crouch*.76, this.reviveK*.65, s.gait.slide*1.19);
       // Authored rest curves carry the bulk of the bend. Yaw the plane of
       // the sweep before lifting the root, keeping Timber's paddle off the floor.
       const pitch=curl ? .16*this.tailK+.22*this.saddleK : -.51*lift-.24*this.tailK-.16*this.air - this.saddleK*.39;
@@ -452,6 +460,24 @@ export class CharacterRig extends SoldierRig {
       }
     }
     const afloat=this.swimK*(1-flat)*(1-this.saddleK);
+    if(roll&&this.tail.length>1) {
+      // The brush trails outside the shoulder arc, rather than passing
+      // underneath the body. Restore its usual sway on the catching step.
+      const pitch=this.character==='squirrel'?.12:-1.18;
+      tailOrientation.setFromEuler(tailAngles.set(pitch,-.73*s.gait.travelSide,0));
+      swimFrame.copy(this.hips.quaternion).invert().multiply(tailOrientation);
+      brushRoot.quaternion.slerp(swimFrame,roll);
+    }
+    if((wall||pushOff||pullUp)&&this.tail.length>1){
+      // Whip the brush wide of the wall. Acorn keeps the high curl and
+      // twists it outboard while Timber fans the paddle on the push.
+      const curl=this.character==='squirrel',paddle=this.character==='beaver';
+      const yaw=-.43*wallBank+.12*wallBeat+.27*pushOff*s.gait.wallSide;
+      const pitch=(curl?.39:-.76)-pullUp*.19-(paddle?.49:.18)*pushOff;
+      tailOrientation.setFromEuler(tailAngles.set(pitch,yaw,curl?.34*wallBank:0));
+      swimFrame.copy(this.hips.quaternion).invert().multiply(tailOrientation);
+      brushRoot.quaternion.slerp(swimFrame,Math.max(wall,pushOff,pullUp));
+    }
     const glide=smoothstep(.23,1.29,-this.hips.rotation.x);
     const stroke=s.gait.strokePhase+this.seed;
     if(afloat>.001&&this.tail.length>1){
@@ -472,7 +498,7 @@ export class CharacterRig extends SoldierRig {
     const lean = this.spine.rotation.x + this.hips.rotation.x;
     const want = -(mv*.16 + sk*.13 + acceleration*.07 + this.glide*.38)*free*Math.sqrt(shape.spring)-flat*.2-this.swimK*.36;
     const trail=Math.min(.23,this.trail.step(want,dt,heavy?7.5:10,.45,this.detail));
-    const comp = -lean * .9 * (1-flat);
+    const comp = -lean * .9 * (1-flat)*(1-roll);
     this.capePhase = (this.capePhase + dt*(3.8 + 1.7*mv + 1.8*sk)) % TAU;
     const phase = this.capePhase + this.seed;
     const folded=s.draggedBy?.carrying;
@@ -482,7 +508,7 @@ export class CharacterRig extends SoldierRig {
     const wind=clamp(LOOK.wind.value*LOOK.windOn.value,0,2.1);
     const gust=this.detail ? wind*(.54+.29*Math.sin(t*2.1-s.pos.x*.31-s.pos.z*.14)) : 0;
     this.fabric.target.set(
-      clamp(-rate*.16-this.lateral*mv*.52-side*.32-dodge*s.gait.dodgeSide*.64+gust*Math.cos(s.yaw+.42)*.09,-1,1)*unlocked,
+      clamp(-rate*.16-this.lateral*mv*.52-side*.32-dodge*s.gait.dodgeSide*.64-.49*wallBank+gust*Math.cos(s.yaw+.42)*.09,-1,1)*unlocked,
       clamp(cycle*.55+load*.43+this.air*.64-this.landBend,-1,1)*unlocked,
       clamp(mv*.68+sk*.32+acceleration*.31+this.glide*.38,-.22,1.2)*unlocked
     );
@@ -492,12 +518,21 @@ export class CharacterRig extends SoldierRig {
 
     // Shorten the drape around a seat or carried body, and press it flat on a fall.
     const top=this.capeYoke, train=this.capeTrain;
-    train.scale.y = folded?0.18:(1-0.59*this.saddleK-0.31*this.liftK) * Math.min(1.14,(shape.thigh+shape.shin)/0.84);
+    train.scale.y = folded?0.18:(1-0.59*this.saddleK-0.31*this.liftK-.52*roll) * Math.min(1.14,(shape.thigh+shape.shin)/0.84);
     top.scale.set(folded?0.63:1-0.32*this.saddleK,folded?0.58:1,1);
     top.rotation.set(-.62 - .24*this.saddleK + trail + comp + Math.sin(phase)*.009*unlocked, swing*.16, this.kit.capeRoll+swing*.2);
-    train.rotation.set(.6 - trail*.2 + Math.sin(phase-.8)*flutter*.054*unlocked, swing*.22, swing*.21+brush);
+    train.rotation.set(.6 - trail*.2 + Math.sin(phase-.8)*flutter*.054*unlocked - .21*pushOff, swing*.22, swing*.21+brush-.4*wallBank);
     top.rotation.x+=((faceUp?.071:-.21)-top.rotation.x)*flat;
     train.rotation.x+=((faceUp?.09:.35)-train.rotation.x)*flat;
+    if(roll){
+      top.rotation.x+=(-.064-top.rotation.x)*roll;
+      train.rotation.x+=(.38-train.rotation.x)*roll;
+    }
+    if(s.crouch&&s.gait.slide){
+      const low=s.gait.slide;
+      train.rotation.x-=low*.63;
+      train.scale.y*=1-.26*low;
+    }
     if(afloat>.001){
       // Under tow the cloth trails along the back. Let the hem respond
       // just after the shoulders rather than hanging straight below them.
@@ -505,6 +540,7 @@ export class CharacterRig extends SoldierRig {
       train.rotation.x+=afloat*(.42-.195*glide+.049*Math.sin(stroke*2-.82)-train.rotation.x);
       train.rotation.z-=afloat*.075*Math.sin(stroke-.56);
     }
+    if(!this.lod&&(roll||s.gait.slide))this.fabric.floor(this.hips,this.spine,top,train);
     this.bendCape();
   }
 

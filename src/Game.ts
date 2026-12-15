@@ -27,6 +27,7 @@ import * as THREE from 'three/webgpu';
 import { DRILLS, DRILL_IDS, drillById, TrainingProgress, DrillRun, type Drill } from './core/Training';
 import { Settings } from './core/Settings';
 import { stageCampDrill } from './sim/CampDrill';
+import { ParkourCourse } from './render/ParkourCourse';
 import { leaveRideDrill, stageAircrew, stageRideDrill } from './sim/RideDrill';
 import { Input } from './core/Input';
 import { clamp, damp, distToSegment } from './core/math';
@@ -184,6 +185,7 @@ export class Game {
   /** training facility: saved completion, the drill in progress and its bookkeeping */
   trainProg = new TrainingProgress();
   drill: DrillRun | null = null;
+  parkour: ParkourCourse | null = null;
   private trainMap = 'valley';
   private pendingDrill = '';
   private drillNextT = 0;
@@ -294,6 +296,7 @@ export class Game {
     const field=qs.get('field') || (skyfall?'ravenspike':null);
     if(qs.has('story')) this.ui.openModal('story');
     else if(qs.has('zombies')) this.ui.openModal('zombies');
+    else if(qs.has('parkour')) this.startTraining('parkour');
     else if(qs.has('training')) this.ui.openModal('training');
     else if(this.camp&&qs.has('arena'))this.camp.open('arena');
     else if(this.camp&&qs.has('tavern'))this.camp.open('tavern');
@@ -550,6 +553,11 @@ export class Game {
     if ((d.map ?? 'valley') !== this.trainMap || (d.transport??'standard')!==(this.active.transport??'standard')) { this.startTraining(d.id); return; }
     const p = m.player;
     if (p.dragging) m.dropCasualty(p);
+    if (this.parkour && d.id!=='parkour') {
+      this.parkour.dispose();
+      this.parkour=null;
+      this.pc?.resetForDrill();
+    }
     if (this.drill?.drill.id === 'riders' || d.id === 'riders' || this.drill?.drill.id === 'aircrew' || d.id === 'aircrew') {
       leaveRideDrill(m);
       if (this.pc) this.pc.cockpit = false;
@@ -589,7 +597,7 @@ export class Game {
     this.pc?.build.close();
     if (d.id === 'outposts') stageCampDrill(m);
     this.drillTravel();
-    this.ui.toast(d.title, 'Drill started', 'f');
+    if (!this.parkour) this.ui.toast(d.title, 'Drill started', 'f');
   }
   /** Put the player where the current drill takes place. */
   drillTravel() {
@@ -598,6 +606,12 @@ export class Game {
     const p = m.player;
     if (p.state !== 'alive') return;
     if (p.vehicle) m.exitVehicle(p);
+    if (d.id==='parkour') {
+      this.parkour??=new ParkourCourse(m,this.gr.scene);
+      this.drill=new DrillRun(d,this.trainProg);
+      this.parkour.restart(this.pc,this.trainProg.parkourBest);
+      return;
+    }
     const hq = m.spawnPoints(p.team)[0];
     let x = hq.x, z = hq.z, face: { x: number; z: number } | null = null;
     const veh = (type: string) => m.vehicles.find((q) => q.alive && q.type === type && q.home.team === p.team && !q.occupied);
@@ -692,7 +706,8 @@ export class Game {
       if (progress.count > before) this.ui.trainingReward(run.drill.group);
       else this.ui.toast('Drill replayed', run.drill.title, 'f');
       this.audio.capture(true);
-      this.drillNextT = 4.5;
+      // Keep the last time and splits visible until the runner retries or leaves.
+      this.drillNextT = this.parkour ? 0 : 4.5;
     } else this.audio.award();
   }
   /** Step to the next or previous drill; `auto` skips those already completed. */
@@ -716,6 +731,16 @@ export class Game {
     if (!m || !run || !pc || this.state !== 'playing') return;
     if (this.drillNextT > 0) { this.drillNextT -= dt; if (this.drillNextT <= 0) this.drillStep(1, true); return; }
     const p = m.player, id = run.drill.id, f = (k: string) => this.drillFlag(k), v = p.vehicle;
+    if (this.parkour) {
+      const trial=this.parkour.run;
+      if (trial.stopped && this.input.hit('KeyE')) { this.drillTravel(); return; }
+      const gate=trial.tick(dt,p);
+      if (gate) {
+        f(gate);
+        if (trial.state==='finished') this.trainProg.recordParkour(trial.splits);
+      }
+      return;
+    }
     const step = Math.hypot(p.pos.x - this.dr.x, p.pos.z - this.dr.z);
     if (step < 30) this.dr.dist += step;
     this.dr.x = p.pos.x; this.dr.z = p.pos.z;
@@ -959,6 +984,8 @@ export class Game {
   }
 
   private disposeMatch() {
+    this.parkour?.dispose();
+    this.parkour=null;
     this.zombieSession?.dispose();
     this.zombieSession=undefined;
     this.ironView?.dispose();
@@ -1177,7 +1204,7 @@ export class Game {
     this.audio.deploy();
     if(this.storyField&&p.spawnCount===1)this.ui.toast(chapter(this.ui.story.selected).title,this.storyField.objective,'f');
     // A shared drill link opens without a gesture. Wait for a click before capturing the mouse.
-    if (this.pendingDrill === 'aircrew' && !this.input.touchMode && !navigator.userActivation?.hasBeenActive) this.hintT = .1;
+    if ((this.pendingDrill === 'aircrew'||this.pendingDrill==='parkour') && !this.input.touchMode && !navigator.userActivation?.hasBeenActive) this.hintT = .1;
     else this.lock();
   }
 
@@ -1347,6 +1374,7 @@ export class Game {
     if(wasStory)this.ui.openModal('story');
   }
   restart() {
+    if(this.parkour) return this.startTraining('parkour');
     if (this.preset?.flagship) return this.startMarch(this.choice.cls);
     if(this.storyField){this.quit();return}
     if(this.night)return this.startZombies(this.night,this.borrowCrown);
@@ -1574,8 +1602,12 @@ export class Game {
       }
     });
     m.ev.on('explosion', (e: { x: number; y: number; z: number; big: boolean }) => a.explosion(e.x, e.y, e.z, e.big));
-    m.ev.on('step', (e: { sprint: boolean; wet: boolean; surface?: string; quiet?: boolean }) => a.step(e.sprint, e.wet, e.surface, e.quiet));
-    m.ev.on('land', () => a.land());
+    m.ev.on('step', (e: { sprint: boolean; wet: boolean; surface?: string; quiet?: boolean }) => {
+      a.step(e.sprint,e.wet,e.surface,e.quiet);
+      if(e.surface==='wall'||e.surface==='wallKick')
+        this.actionEffects?.wallContact(m.player,e.surface==='wallKick',this.settings.data.reducedMotion);
+    });
+    m.ev.on('land', (e?:{heavy?:boolean}) => a.land(e?.heavy));
     m.ev.on('jump',()=>a.play('cloth','sfx',.21,.82));
     m.ev.on('hitch',(attached:boolean)=>a.hitch(attached));
     m.ev.on('reload', (d: { reload?: number }) => a.reload(d?.reload ?? 2.2));
@@ -1704,7 +1736,7 @@ export class Game {
       this.views.reducedMotion = this.settings.data.reducedMotion;
     }
     this.terrain.setDetailScale(lodScale);
-    inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready);
+    inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready, !!this.pc?.canDive);
     if(this.state==='menu'&&this.camp?.arena){
       const arena=this.camp.arena;
       arena.tick(dt);
@@ -1886,6 +1918,7 @@ export class Game {
         this.views.setGhost(b && b.open && this.state === 'playing' ? b.kind : null, b?.x, b?.z, b?.yaw, !b?.err);
       }
       if(!this.cinema)this.dynProps?.update(dt);
+      this.parkour?.updateBeam(cam.position.z,!this.fixedCam&&!this.cinema&&!this.photo);
       if(m)this.fieldCases?.update(m.time,this.settings.data.reducedMotion);
       if(m?.hunt)this.huntSession?.update(m.over?0:dt);
       if(m?.frontier)this.frontierSession?.view.update(dt);

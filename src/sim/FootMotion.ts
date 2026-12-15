@@ -13,11 +13,27 @@ export interface FootMotion {
   stepZ: number;
 }
 
-export function planFootMotion(m: Match, s: Soldier, q: FootMotion, x: number, z: number, dt: number, agile = false) {
+export function planFootMotion(m: Match, s: Soldier, q: FootMotion, x: number, z: number, dt: number, agile = false, carry = false) {
   s.gait.requestedX = x;
   s.gait.requestedZ = z;
   const speed2 = x*x + z*z;
   const air = s.airborne && !s.swimming;
+  if (carry && !s.swimming) {
+    // A chained launch carries the *remaining* speed through the arc.
+    // Don't re-create speed lost to a wall or allow unlimited acceleration.
+    const speed=Math.hypot(q.velX,q.velZ);
+    const target=Math.sqrt(speed2);
+    const response=agile ? airResponse(target<=.1,true) : target>.1 ? 3.9 : .75;
+    if (target>.1) {
+      // Scale drag by the integrated steering response so a straight
+      // launch loses the same fraction of speed per second on all devices.
+      const drag=dt>0?Math.expm1(-.11*dt)/Math.expm1(-response*dt):0;
+      const k=Math.max(1,speed*(1-drag)/target);
+      x*=k;z*=k;
+    }
+    integrateStride(q,x,z,response,dt);
+    return;
+  }
   let scale = 1;
   if (speed2 > 0.01 && !s.swimming && !air) {
     // Sample only when supported by terrain. Bridges, floors and stairs must

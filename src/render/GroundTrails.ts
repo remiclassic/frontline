@@ -173,13 +173,13 @@ export class GroundTrails {
   }
 
   track(s:Soldier,terrain:Terrain,col:ColliderWorld,camp=false) {
-    if(s.vehicle||s.airborne||s.swimming||s.climbing||s.state!=='alive'||s.draggedBy||s.prone)return;
+    if(s.vehicle||s.airborne||s.swimming||s.climbing||s.state!=='alive'||s.draggedBy||(s.prone&&!s.gait.combatDive))return;
     const g=s.gait;
     if(g.landingTime===0&&g.landing>.16) {
       this.atFoot(s,g.airLead>0?1:0,terrain,col,camp,.35+.86*g.landing,false,true);
       return;
     }
-    if(g.mode==='slide'&&g.speed>2&&this.clock>=(this.slideAt.get(s)??0)) {
+    if((g.mode==='slide'||g.roll>.7||g.combatDive>.65)&&g.speed>2&&this.clock>=(this.slideAt.get(s)??0)) {
       this.slideAt.set(s,this.clock+.105);
       this.atFoot(s,g.airLead>0?1:0,terrain,col,camp,.65+g.slide*.6,false,true);
       return;

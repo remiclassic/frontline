@@ -6,7 +6,7 @@ import { BEAST_IDS, BEASTS } from '../../core/Hunts';
 import { MECH_COST, MECH_FRAMES } from '../../core/Mechs';
 import { characterLabel } from '../../render/creatures/Species';
 import { CAMP } from '../../sim/BuildSites';
-import { CLASS_CHARACTER, movementFor } from '../../sim/CreatureMovement';
+import { CLASS_CHARACTER, movementFor, traversalFor } from '../../sim/CreatureMovement';
 import { POWERS, type PowerId } from '../../sim/Powers';
 import { signatureFor } from '../../sim/Signatures';
 import type { JournalTopic } from './Topics';
@@ -29,7 +29,7 @@ function classGuide(cls: ClassId): JournalTopic {
   return {
     id: 'class-' + cls, section: 'soldier', title: `${CLASSES[cls].name} · ${hero.name}`,
     intro: `${hero.name} the ${hero.species} has a special move called ${move.name}.`,
-    steps: [role, `${move.name} · ${move.hint}`, `Use [Slash] for ${skill.name}. ${skill.description}`],
+    steps: [role, `${move.name} · ${move.hint}`, traversalFor[id], `Use [Slash] for ${skill.name}. ${skill.description}`],
     tip: `${skill.name} recharges in ${skill.cooldown} seconds. On touch, tap the gold slot. On a controller, hold LT and press D-pad up.`,
     tags: 'character hero class role signature special movement ' + cls,
     image: `portraits/${id}.webp`, related: [next, 'jumping', 'abilities'],
@@ -47,12 +47,39 @@ export const fieldGuides: JournalTopic[] = [
     intro: 'The thin bar under your health shows stamina. Ease off the sprint before it runs out.',
     steps: [
       'Move forward and hold [ShiftLeft] to sprint. On touch, push the stick all the way. Walk to catch your breath.',
-      'Use [KeyC] to crouch or hold [ControlLeft]. Press [KeyH] to lie down, move to crawl and press it again to stand.',
+      'At walking speed, use [KeyC] to crouch or hold [ControlLeft]. Press [KeyH] to lie down, move to crawl and press it again to stand.',
       'Stand or crouch beside a wall. Hold [KeyZ] or [KeyX] to lean left or right. Release to straighten up.',
     ],
     tip: 'Tap Prone or click the right stick to crawl. To lean, hold Lean L or Lean R on touch, or hold LT and press D-pad left or right.',
     tags: 'stamina running tired winded prone crouching wall brace cover', image: 'fields/briarwood.jpg',
-    related: ['jumping', 'traversal', 'pack'],
+    related: ['combat-movement', 'jumping', 'traversal', 'pack'],
+  },
+  {
+    id: 'combat-movement', section: 'soldier', title: 'Slides, dives & rolls',
+    intro: 'In battle, sprint with [ShiftLeft] and choose how to reach cover. You have a moment to change direction after a sprint.',
+    steps: [
+      'Slide with [KeyC] or [ControlLeft]. Press [Space] to launch forward or vault low cover. To brake, let go of movement, aim or tap Crouch again.',
+      'Dive with [KeyH] at speed or during a slide. You land prone. On a controller, hold L3 at speed and tap LB. On touch, tap Dive.',
+      'Dodge from a crouch or slide to roll. Use [Backslash] or double-tap a direction. On touch, steer and tap Roll.',
+      'For a dodge jump, dodge while standing and press [Space] as your leading foot comes down.',
+      'Keep moving and tap [KeyC] just before landing. Sprint speed carries you into a slide. A bigger drop leads into a roll. Press [Space] near the end of a roll or dive to jump out.',
+    ],
+    tip: 'Try a slide jump, tap Crouch just before landing, then jump out of the next slide. Use A for Jump and B for Crouch on a controller.',
+    tags: 'combat movement sprint sliding running slide jump dive diving prone dodge jump roll rolling shoulder landing momentum chain combos', image: 'fields/ravenspike.jpg',
+    related: ['wall-movement', 'jumping', 'gamepad', 'touch'],
+  },
+  {
+    id: 'wall-movement', section: 'soldier', title: 'Wall runs, kicks & scrambles',
+    intro: 'Run alongside a tall wall to travel across it. Face a chest-high ledge or a container to climb onto it.',
+    steps: [
+      'Sprint parallel to a wall, jump within arm’s reach and hold [Space]. Keep moving along the wall. Hold A on a controller or Jump on touch.',
+      'Release Jump while your feet are on the wall to kick away. You can also Dodge in midair beside a wall with [Backslash], a double flick or the touch button.',
+      'To scramble, jump toward a ledge and keep holding Jump. Leave room for your hands and enough space to stand on top.',
+      'Try the Parkour time trial in Training Grounds. Slide under the beam, jump along the wall, kick away and scramble onto the deck.',
+    ],
+    tip: 'Tap Crouch on the way down for a landing slide or roll. You can push from two different walls before touching down.',
+    tags: 'parkour timer training wall jump run kick scramble ledge mantle climb tree', image: 'fields/blackhammer.jpg',
+    related: ['combat-movement', 'jumping', 'class-scout', 'class-marksman'],
   },
   {
     id: 'jumping', section: 'soldier', title: 'Double jump & dodge',
@@ -64,7 +91,7 @@ export const fieldGuides: JournalTopic[] = [
     ],
     tip: 'Look up your character by name for their special move. Try Hawthorn’s Pounce, Clover’s High spring or Wisp’s Glide.',
     tags: 'doublejump evade dash jump twice air moves', image: 'fields/great-divide.jpg',
-    related: ['class-leader', 'class-medic', 'class-marksman'],
+    related: ['combat-movement', 'class-leader', 'class-medic', 'class-marksman'],
   },
   {
     id: 'traversal', section: 'soldier', title: 'Vault, climb & swim',

@@ -73,6 +73,22 @@ it('plays one voice per contact with a quieter walk, sprint and landing', async 
   expect(walk[2] * new Settings().data.footsteps).toBeLessThan(.12);
 });
 
+it('separates light wall plants, push-off and heavy landing while keeping footsteps on one volume control',async()=>{
+  const {play,steps}=await setup();
+  steps.step(true,false,'wall');
+  steps.step(true,false,'wallKick');
+  steps.land();
+  steps.land(true);
+  const [plant,kick,land,heavy]=play.mock.calls;
+  expect(play.mock.calls.map(c=>c[1])).toEqual(['steps','steps','steps','steps']);
+  expect(plant[0]).toContain('concrete');
+  for(const take of [kick,land,heavy])expect(take[0]).toContain('landing');
+  expect(plant[3]).toBeGreaterThan(kick[3]);
+  expect(plant[2]).toBeLessThan(kick[2]);
+  expect(heavy[2]).toBeGreaterThan(land[2]);
+  expect(heavy[3]).toBeLessThan(land[3]);
+});
+
 it('uses the local foley when the network or decoder is unavailable', async () => {
   const {buffers, play, steps} = await setup(2);
   expect(await steps.ready).toBe(false);

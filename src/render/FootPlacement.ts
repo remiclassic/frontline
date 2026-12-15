@@ -446,7 +446,7 @@ export class FootPlacement {
     const radius = Math.min(.50,.56*legLength);
     // Gait suppresses stride events on the last burst frame. Continue the
     // catch for that frame instead of starting an idle step during a sprint.
-    if(g.mode==='dodge' || g.mode==='slide') {
+    if(g.mode==='dodge' || g.mode==='slide' || g.mode==='roll') {
       this.ascent.active=false;
       this.transfer=0;
       this.catchStep=-1;
@@ -457,21 +457,26 @@ export class FootPlacement {
       return;
     }
     this.dodgeLead=0;
-    if(g.mode==='slide') {
-      // Carry the stagger from touchdown through Rivet's slide. Keep both
-      // soles on the changing surface and release into the suspended stride.
-      this.facing=yaw;
+    if(g.mode==='slide'||g.mode==='roll') {
+      // Rivet carries a small stagger out of the jump. On a sprint slide,
+      // extend one heel and fold the other boot beside the low hip. Track
+      // each ankle through turns instead of switching its lead mid-slide.
+      this.facing=reset?yaw:dampAngle(this.facing,yaw,g.mode==='roll'?8:19,dt);
       this.moving=false;
       for(let i=0;i<2;i++) {
         const foot=this.support[i], side=i?1:-1, prior=feet[i];
-        const depth=side===g.airLead?.21+.13*g.slide:-.095-.054*g.slide;
-        const lane=side*Math.max(.108,width+.032+side*depth*g.lateral*.55);
-        const z=-depth*g.forward;
+        const lead=side===g.airLead, skid=s.crouch&&g.mode==='slide';
+        const depth=skid?(lead?.22+.594*g.slide:.032-.09*g.slide)*legLength:
+          lead?.21+.13*g.slide:-.095-.054*g.slide;
+        const lane=side*Math.max(.108,width+.032+side*depth*g.lateral*.55+(skid&&!lead?.093*g.slide:0));
+        const z=g.mode==='roll'?side*.125:skid?-depth*(.64+.36*Math.abs(g.forward)):-depth*g.forward;
         foot.world.set(s.pos.x+c*lane+sn*z,s.pos.y,s.pos.z-sn*lane+c*z);
-        foot.track(s.pos.x+c*prior.x+sn*prior.z,s.pos.z-sn*prior.x+c*prior.z,dt*3.4);
-        foot.yaw=yaw-side*(.08+.14*g.slide);
-        foot.lift=0;
+        foot.track(s.pos.x+c*prior.x+sn*prior.z,s.pos.z-sn*prior.x+c*prior.z,dt*(skid?5.4:3.4));
+        foot.yaw=yaw-side*(.08+.14*g.slide)-.27*g.lateral*g.slide;
+        foot.lift=(skid||g.mode==='roll')&&lead?.39*g.slide:0;
         foot.sample(input,s.pos.y);
+        if(foot.lift)foot.world.y+=.111*Math.sin(foot.lift);
+        if(!reset&&(skid||g.mode==='roll'))foot.world.y=Math.max(foot.world.y,s.pos.y+prior.y-dt*4.5);
         foot.nextHeight=foot.world.y;
         foot.planted=true;
         foot.local(s,prior,c,sn);

@@ -1196,7 +1196,7 @@ export class AISystem {
   }
 
   private los(s: Soldier, e: Soldier): boolean {
-    const ty = e.zombie?e.bodyY+e.eye*.85:e.vehicle ? e.pos.y + 1.5 : e.pos.y + (e.prone ? 0.3 : e.crouch ? 0.9 : 1.4) - e.leanDrop;
+    const ty = e.zombie?e.bodyY+e.eye*.85:e.vehicle ? e.pos.y + 1.5 : e.pos.y + (e.prone ? 0.3 : e.crouch ? 0.9 : 1.4) - e.leanDrop - e.tuck;
     return this.visible(s.pos.x, s.pos.y + s.eye, s.pos.z, e, ty);
   }
 
@@ -2091,7 +2091,7 @@ export class AISystem {
     // --- facing + fire
     if (m.hunt?.guard?.assist(s,dt) || m.frontier?.wild.assist(s,dt)) { s.sprinting=false;return; }
     if (tg && face && b.seen && (b.state === AIState.Attack || b.state === AIState.SeekCover || b.state === AIState.Retreat || m.zombies && b.state===AIState.Follow)) {
-      const ty = tg.zombie?tg.bodyY+tg.eye*.73:tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + (tg.prone ? 0.25 : tg.crouch ? 0.75 : 1.15) - tg.leanDrop*.6;
+      const ty = tg.zombie?tg.bodyY+tg.eye*.73:tg.vehicle ? tg.pos.y + 1.3 : tg.pos.y + (tg.prone ? 0.25 : tg.crouch ? 0.75 : 1.15) - (tg.leanDrop+tg.tuck)*.6;
       const dx = tg.pos.x + tg.leanX*.6 - s.pos.x, dz = tg.pos.z + tg.leanZ*.6 - s.pos.z, dy = ty - (s.pos.y + s.eye);
       const d = Math.hypot(dx, dz) || 1;
       fyaw = yawTo(dx, dz); fpitch = Math.atan2(dy, d);

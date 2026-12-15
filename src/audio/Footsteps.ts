@@ -60,6 +60,14 @@ export class Footsteps {
   }
 
   step(sprint: boolean, wet: boolean, surface = 'grass', quiet = false) {
+    // Short, light taps during the run. A lower, heavier push-off lets
+    // the player hear exactly when the wall released their momentum.
+    if(!wet && (surface==='wall'||surface==='wallKick')){
+      const kick=surface==='wallKick';
+      this.audio.play(this.take(kick?'landing':'concrete'),'steps',kick?.265:.166,
+        (kick?1.08:1.24)+Math.random()*.07);
+      return;
+    }
     // Put less weight on the return step. A fast gait can otherwise
     // sound like a drum roll even when every contact is a different take.
     const weight = this.local[0] % 2 ? .78 : 1;
@@ -72,7 +80,7 @@ export class Footsteps {
     this.audio.play(this.take(surface, this.nearby), 'steps', quiet ? .072 : .165, .92 + Math.random() * .14, x, y, z, 3, 28);
   }
 
-  land() {
-    this.audio.play(this.take('landing'), 'steps', .29, .89 + Math.random() * .1);
+  land(heavy=false) {
+    this.audio.play(this.take('landing'), 'steps', heavy?.395:.29, (heavy?.63:.89)+Math.random()*.1);
   }
 }

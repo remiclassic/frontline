@@ -1,4 +1,5 @@
 import type { ClassId } from '../config';
+import { PARKOUR_STEPS, validSplits } from './Parkour';
 
 /**
  * The training facility: a set of short, optional drills. Each drill is a handful of things to do, in any order;
@@ -120,6 +121,9 @@ export const DRILLS: Drill[] = [
   { id:'roof',group:'Basics',title:'Tower lookout',area:'none',map:'frostwatch',
     brief:'Walk straight onto the ladder and keep moving forward to climb. At the top, use the ladder again and move backward to descend.',
     steps:[{flag:'summit',text:'Hold W to reach the tower roof'},{flag:'backDown',text:'Press E by the ladder, then hold S to descend'}] },
+  { id:'parkour',group:'Basics',title:'Parkour time trial',area:'none',
+    brief:'Sprint across the start stripe. Slide, run along the left wall, kick away and scramble onto the high platform. Beat your best time.',
+    steps:PARKOUR_STEPS },
   { id:'banners',group:'Squad',title:'Opening the gate',area:'none',map:'oakheart',
     brief:'Practise opening the gate with either brass winch, then cross the bridge. In Castle Siege, hold Use up close to force a gate or breach a wall.',
     steps:[{flag:'openGate',text:'Press E beside a brass gate winch'},{flag:'crossGate',text:'Pass through to the courtyard'}] },
@@ -148,6 +152,9 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 /** What has been completed, kept in local storage. Unknown or damaged data is ignored rather than trusted. */
 export class TrainingProgress {
   done = new Set<string>();
+  parkourBest:readonly number[]=[];
+  /** Adding a drill must not rescind Pathfinder or the Crown in an existing save. */
+  legacyPathfinder=false;
   /** steps of offline drills seen so far */
   seen = new Set<string>();
   /** Only a preference. The medal and its grade always come from completed training. */
@@ -157,11 +164,27 @@ export class TrainingProgress {
       if(this.store===undefined)this.store=localStorage;
       const o = JSON.parse(this.store?.getItem(KEY) ?? 'null');
       if (o && Array.isArray(o.done)) for (const id of o.done) if (DRILL_IDS.includes(id)) this.done.add(id);
+      if (validSplits(o?.parkourBest)) this.parkourBest=o.parkourBest;
+      if (o && (o.parkourBest===undefined || o.legacyPathfinder===true)) {
+        this.legacyPathfinder=DRILLS.every(d=>d.group!=='Basics'||d.id==='parkour'||this.done.has(d.id));
+      }
       if (o && Array.isArray(o.seen)) for (const f of o.seen) if (typeof f === 'string' && f.length < 30) this.seen.add(f);
       if (o?.featured === 'Crown' || DRILLS.some(d => d.group === o?.featured)) this.featured = o.featured;
     } catch { /* start fresh */ }
   }
-  private save() { try { this.store?.setItem(KEY, JSON.stringify({ done: [...this.done], seen: [...this.seen], featured: this.featured })); } catch { /* storage unavailable */ } }
+  private save() {
+    try {
+      this.store?.setItem(KEY,JSON.stringify({
+        done:[...this.done], seen:[...this.seen], featured:this.featured,
+        parkourBest:this.parkourBest, legacyPathfinder:this.legacyPathfinder,
+      }));
+    } catch { /* storage unavailable */ }
+  }
+  recordParkour(splits:readonly number[]) {
+    if (!validSplits(splits) || splits.at(-1)! >= (this.parkourBest.at(-1) ?? Infinity)) return;
+    this.parkourBest=splits.slice();
+    this.save();
+  }
   feature(medal: TrainingProgress['featured']) { this.featured = medal; this.save(); }
   complete(id: string) { if (this.done.has(id) || !DRILL_IDS.includes(id)) return false; this.done.add(id); this.save(); return true; }
   /** A step of an offline drill happened. Returns the drill it completed, if any. */
@@ -173,7 +196,7 @@ export class TrainingProgress {
     if (d.steps.every((s) => this.seen.has(s.flag)) && this.complete(d.id)) return d;
     return null;
   }
-  reset() { this.done.clear(); this.seen.clear(); this.featured = null; this.save(); }
+  reset() { this.done.clear(); this.seen.clear(); this.featured = null; this.parkourBest=[]; this.legacyPathfinder=false; this.save(); }
   get count() { return this.done.size; }
   /** The first drill not yet completed, after `from` when given; wraps round. Null when everything is done. */
   next(from?: string, group?: Drill['group']): Drill | null {

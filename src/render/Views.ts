@@ -1077,7 +1077,10 @@ export class EntityViews {
       v.lie = knocked
         ? Math.min(damp(v.lie, 1, 14, dt), smoothstep(0, 0.32, s.knockdownT))
         : damp(v.lie, down ? 1 : 0, down ? 7 : 5, dt);
-      v.proneK = damp(v.proneK, s.prone && !down ? 1 : 0, 6, dt);
+      // The torso has already unfolded during a combat dive. Transfer
+      // that posture to the grounded crawl without a second stance change.
+      v.proneK = s.gait.mode==='combatDive'&&s.prone&&!down ? 1 :
+        damp(v.proneK, s.prone && !down ? 1 : 0, 6, dt);
       if (far && !down && v.lie < 0.01) { v.root.visible=false; continue; }
       v.crouchK = damp(v.crouchK, (bike || s.crouch) && !down ? 1 : 0, 10, dt);
       const actual=s.gait.active?s.gait.speed:s.speed;

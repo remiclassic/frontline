@@ -255,7 +255,7 @@ export class ViewModel {
     const reach=motion.reach;
     const throwing=id==='grenade'&&motion.toss>0;
     const swing=Math.sin(motion.toss/.38*Math.PI);
-    model.mesh.visible=reach<.55&&!(throwing&&swing>.38);
+    model.mesh.visible=reach<(motion.action==='scramble'?.88:.55)&&!(throwing&&swing>.38);
     // Hand off from the HUD only once the sight actually covers screen centre.
     const sight=this.spare.copy(model.sight).applyMatrix4(this.mount.matrix);
     this.dot.visible=model.dot&&model.mesh.visible&&pc.ads>.8&&Math.abs(sight.x)<1e-6&&Math.abs(sight.y)<1e-6;
@@ -297,7 +297,8 @@ export class ViewModel {
         const flat=model.magEdge.x<-.04?.95:.13;
         open=THREE.MathUtils.lerp(flat*k,1,THREE.MathUtils.smoothstep(arc,0,.65));
       }
-      let weight=THREE.MathUtils.smoothstep(reach,.24,.94), pitch=.27,task='';
+      let weight=motion.action==='scramble'?THREE.MathUtils.smoothstep(reach,i?.04:0,i?.99:.88):
+        THREE.MathUtils.smoothstep(reach,.24,.94), pitch=.27,task='';
       if(i && motion.toss>0 && !throwing && !weight){
         // A quick throw leaves the equipped item in the supporting paw.
         // The throwing paw follows through independently and comes back
@@ -330,6 +331,16 @@ export class ViewModel {
           target.set(side*(.164+.026*arc),-.059+lift*amount,-.59+.084*arc);
           pitch=.69-.45*arc;
           open*=.24+.76*arc;
+        }else if(motion.action==='scramble'){
+          // The free paw catches first. Keep both spread on the same
+          // world lip, then peel away one at a time as the hips pass it.
+          const t=motion.scramble, q=motion.ledge, edge=motion.alongLedge;
+          const push=THREE.MathUtils.smoothstep(t,.22,.8)*amount;
+          const hand=side*(.207-.024*push);
+          this.target(q.x+hand*edge.x,q.y+.025,q.z+hand*edge.z,-.615+.12*push);
+          target.x=side*THREE.MathUtils.clamp(side*target.x,.11,.204);
+          pitch=-.06-.32*push;
+          open=weight*(.72+.28*push);
         }else if(motion.action==='vault'){
           const press=motion.vault*amount;
           pitch=-.19;

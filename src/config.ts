@@ -309,7 +309,9 @@ export function infantryPace(pace:BattleConfig['pace']) {
   if (pace==='simulation') return {speed:0.94,response:0.82,exertion:1.22,recovery:0.85};
   return {speed:1,response:1,exertion:1,recovery:1};
 }
-export const STAMINA = { sprint: 17, recover: 9, delay: 1.1, again: 0.3, jump: 0.07, vault: 0.11, dodge: 0.14 };
+export const STAMINA = { sprint: 17, recover: 9, delay: 1.1, again: 0.3, jump: 0.07, vault: 0.11, dodge: 0.14,
+  slide: 0.055, roll: 0.12, combatDive: 0.14, landingRoll: 0.055,
+  wallRun: 0.085, wallKick: 0.065, scramble: 0.1 };
 /** Suppression: how long it takes to shake off, and how strongly it spoils aim at full strength. */
 export const SUPPRESS = { hold: 0.7, decay: 0.42, spread: 0.7, aiAim: 0.8, radius: 2.3 };
 /**

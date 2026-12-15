@@ -31,7 +31,7 @@ export class CameraSweep {
 
   /** Direction is normalised. The result is distance from the pivot in metres. */
   distance(m: Match, x:number, y:number, z:number, dx:number, dy:number, dz:number,
-           length:number, radius:number, owner?:Vehicle) {
+           length:number, radius:number, owner?:Vehicle, chase=false) {
     if (length <= 0) return 0;
     const half = length * .5, b = this.box;
     const reach = half * Math.max(Math.abs(dx), Math.abs(dz)) + radius * Math.SQRT2;
@@ -40,7 +40,7 @@ export class CameraSweep {
     const minY = y + Math.min(0, dy*length) - radius;
     const maxY = y + Math.max(0, dy*length) + radius;
     for (const c of this.candidates) {
-      if (c.y1 < minY || c.y0 > maxY) continue;
+      if (c.y1 < minY || c.y0 > maxY || (chase && c.fadeForChase)) continue;
       if (c.kind === 1) {
         // Intersect the horizontal disc interval with both cap planes.
         const u = x-c.x, v = z-c.z, r = c.r+radius;

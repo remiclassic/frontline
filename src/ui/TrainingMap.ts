@@ -1,6 +1,7 @@
 import type { Game } from '../Game';
 import { CLASSES } from '../config';
 import { DRILLS, type Drill, type TrainingProgress } from '../core/Training';
+import { parkourTime } from '../core/Parkour';
 import { metalName, trainingHonors, trainingSection, trainingTitles, type TrainingSection } from '../core/TrainingHonors';
 import { MAPS } from '../world/maps';
 import { trainingGlyph, trainingMedal, type TrainingGroup } from './TrainingMedals';
@@ -60,9 +61,12 @@ export function trainingRecord(progress: TrainingProgress) {
 
 /** Lives outside the match HUD so editor milestones can celebrate too. */
 export function showTrainingReward(progress: TrainingProgress, group: TrainingGroup) {
+  // The trial result already celebrates the new time. Do not award the
+  // same medal a second time to someone who earned it before the trial.
+  if (group==='Basics' && progress.legacyPathfinder && progress.done.has('parkour')) return;
   const s = trainingSection(progress, group);
   const award = s.milestones.find(m => m.at === s.earned);
-  const crown = progress.count === DRILLS.length;
+  const crown = trainingHonors(progress).complete;
   const banner = document.createElement('div');
   banner.className = 'tg-award';
   banner.setAttribute('role', 'status');
@@ -94,7 +98,7 @@ function overview(s: TrainingSection) {
     <div class="tg-overview">
       <small>${locations[s.group][2]}</small>
       <strong>${s.group}</strong>
-      <span>${s.earned} / ${s.goal} ${s.unit}s complete</span>
+      <span>${s.earned} / ${s.unit==='step'?s.goal:s.total} ${s.unit}s complete</span>
       <span class="tg-prize">${completed ? check : lock} ${s.title} ${completed ? 'title earned' : 'title at Gold'}</span>
     </div>
     <button data-tg="case" class="tg-goal" aria-label="${nextMedal(s)}. View medal case">
@@ -111,7 +115,8 @@ function overview(s: TrainingSection) {
 const context = (d: Drill) => [d.cls && CLASSES[d.cls].name, d.map && (MAPS[d.map]?.name ?? d.map)].filter(Boolean).join(' · ');
 function drillRow(d: Drill, i: number, progress: TrainingProgress, searching: boolean) {
   const done = progress.done.has(d.id);
-  const extra = searching ? d.group : context(d);
+  const record=d.id==='parkour' ? progress.parkourBest.at(-1) : undefined;
+  const extra = record ? 'Best '+parkourTime(record) : searching ? d.group : context(d);
   return `<button class="tg-drill ${done ? 'done' : ''}" data-select="${d.id}" aria-label="${d.title}${done ? ', complete' : ''}">
     <span class="tg-number">${done ? check : String(i+1).padStart(2,'0')}</span>
     <span class="tg-name">${d.title}${extra ? `<small>${extra}</small>` : ''}</span>

@@ -156,6 +156,7 @@ export class DynamicWorld {
     b.stage = stage;
     if (b.kind==='pine') {
       b.col=stage===3 ? null : world.addCyl(b.x,b.z,b.w/2,b.y,b.y+b.h,MAT_WOOD);
+      if(b.col)b.col.trunk=true;
       if (b.col) this.props.set(b.col,b);
       return;
     }

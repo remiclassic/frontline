@@ -10,6 +10,7 @@ interface Pattern {
   source:Uint32Array;
 }
 const patterns=new WeakMap<T.BufferGeometry,Pattern>();
+const normal=new T.Vector3(),inverse=new T.Quaternion();
 
 function cutPattern(panels:T.BufferGeometry[]):Pattern {
   const geometry=mergeGeometries(panels.slice(1));
@@ -56,6 +57,23 @@ export class FieldCape {
   readonly mesh=new T.Mesh(new T.BufferGeometry(),sharedMat);
   private pattern?:Pattern;
   private readonly knots=Array.from({length:4},()=>new T.Vector3());
+  private support=Infinity;
+  private readonly up=new T.Vector3();
+
+  /** Express the local support plane in the moving cloth's coordinates.
+   * The train rolls with the pack and can lie flat at any orientation. */
+  floor(hips:T.Group,spine:T.Group,yoke:T.Mesh,train:T.Group){
+    normal.set(0,1,0).applyQuaternion(inverse.copy(hips.quaternion).invert());
+    let height=hips.position.y+normal.dot(spine.position);
+    normal.applyQuaternion(inverse.copy(spine.quaternion).invert());
+    height+=normal.dot(yoke.position);
+    normal.applyQuaternion(inverse.copy(yoke.quaternion).invert()).multiply(yoke.scale);
+    height+=normal.dot(train.position);
+    normal.applyQuaternion(inverse.copy(train.quaternion).invert()).multiply(train.scale);
+    const length=Math.max(.001,normal.length());
+    this.up.copy(normal).multiplyScalar(1/length);
+    this.support=(height-.012)/length;
+  }
 
   constructor(private panels:T.BufferGeometry[],private drop:number){
     this.mesh.userData.dynamicCloth=true;
@@ -116,7 +134,16 @@ export class FieldCape {
       pos.setXYZ(i,a.x+(b.x-a.x)*t+x*Math.cos(twist)+.019*ripple,
         a.y+(b.y-a.y)*t+y+v*drop-.52*cross+.035*ripple,
         a.z+(b.z-a.z)*t+z+cross+.035*ripple);
+      if(this.support<Infinity){
+        normal.fromBufferAttribute(pos,i);
+        const gap=this.support+normal.dot(this.up);
+        if(gap<0){
+          normal.addScaledVector(this.up,-gap);
+          pos.setXYZ(i,normal.x,normal.y,normal.z);
+        }
+      }
     }
+    this.support=Infinity;
     pos.needsUpdate=true;
     updateNormals(g);
   }

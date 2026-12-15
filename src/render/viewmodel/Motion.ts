@@ -10,6 +10,7 @@ import type { ArmSupport } from './Arm';
 import { presentation, type Adjustment } from './Poses';
 import type { Model } from './Equipment';
 import { AdditivePose, catchEmpty, slash, stow, styleFor } from './Clips';
+import { TraversalPose } from './TraversalPose';
 
 const ease=T.MathUtils.smoothstep;
 export interface Preferences {
@@ -24,7 +25,10 @@ export class Motion {
   get swimDrive(){return ease(this.swimDriveK,0,1);}
   readonly magPoint=new T.Vector3();
   seatPulse=0;
-  action:'swim'|'climb'|'vault'|'drag'|'carry'='swim';
+  action:'swim'|'climb'|'vault'|'scramble'|'drag'|'carry'='swim';
+  scramble=0;
+  readonly ledge=new T.Vector3();
+  readonly alongLedge=new T.Vector3();
   vault=0; door=0; slash=0;
   doorTarget?:Door;
   readonly support:ArmSupport={prone:0,lead:0,wallSide:0};
@@ -36,6 +40,7 @@ export class Motion {
   private tilt=0; private inspectPhase=0; private inspectFade=0;
   private shotAge=1;
   private readonly layer=new AdditivePose();
+  private readonly traversal=new TraversalPose();
   private lookX=0; private lookY=0;
   private fired=false;
   private readonly sweep=new CameraSweep();
@@ -97,6 +102,8 @@ export class Motion {
     this.strafe=this.bank=this.push=this.lookX=this.lookY=0;
     this.gait=this.sprint=this.use=this.crouch=this.prone=this.crawlForward=0;
     this.support.prone=this.support.lead=this.support.wallSide=0;
+    this.support.fold=0;
+    this.traversal.reset();
     this.brace.setScalar(0);
   }
 
@@ -124,7 +131,7 @@ export class Motion {
    * flight and impact directly when there is no simulation running. */
   travel(dt:number,mount:T.Group,gait:Gait,options:Preferences,weight:number,
     freedom=1,airborne=gait.airTime>0,dip=gait.landing*.21){
-    const flight=airborne&&gait.mode!=='vault';
+    const flight=airborne&&gait.mode!=='vault'&&gait.mode!=='scramble';
     const response=19/Math.sqrt(weight);
     this.air=damp(this.air,flight?1:0,response,dt);
     this.rise=damp(this.rise,flight?clamp(gait.vy/4,-1,1):0,response,dt);
@@ -141,22 +148,25 @@ export class Motion {
     }
     const {x:side,y:tuck,z:forward}=this.brace;
     const k=freedom*intensity(options)*(options.viewSway??1);
-    const slide=gait.mode==='slide'?gait.slide:0;
-    if(!k||(!tuck&&!slide&&this.air<.0001&&Math.abs(this.shoulder)<.0001&&this.impact<.0001&&gait.landingTime>.31))return;
+    const pose=this.traversal;
+    const moving=pose.sample(dt,gait,weight,options.landingMotion??1);
+    this.support.fold=Math.min(1,k)*pose.fold;
+    if(!k||(!tuck&&!moving&&this.air<.0001&&Math.abs(this.shoulder)<.0001&&this.impact<.0001&&gait.landingTime>.31))return;
 
     // Hands lag the upward impulse, float toward the apex and lift into
     // the catch. A small return after compression follows the same impact.
     const age=gait.landingTime;
     const kick=flight?gait.relaunchLift+.65*gait.kick:0;
     const rebound=gait.landing*ease(age,.09,.18)*(1-ease(age,.18,.31));
-    const landing=(this.impact-.51*rebound)*(options.landingMotion??1);
+    const landing=(this.impact-.51*rebound)*(options.landingMotion??1)*(1-.73*Math.max(gait.roll,gait.combatDive));
+    mount.position.addScaledVector(pose.offset,k);
     mount.position.x-=k*(.016*side+.007*this.shoulder);
-    mount.position.y-=k*(.026*tuck+.009*this.air+.021*this.rise+.17*landing+.011*kick+.017*slide-.012*gait.dive);
+    mount.position.y-=k*(.026*tuck+.009*this.air+.021*this.rise+.17*landing+.011*kick-.012*gait.dive);
     mount.position.z+=k*(.015*tuck+.026*forward+.011*this.air+.019*kick);
     const r=mount.rotation;
-    r.set(r.x+k*(.038*this.air-.074*this.rise-.24*landing-.09*tuck-.045*forward),
-      r.y+k*(.055*side+.024*this.shoulder),
-      r.z-k*(.13*side+(.05+.034*kick)*this.shoulder),r.order);
+    r.set(r.x+k*(pose.turn.x+.038*this.air-.074*this.rise-.24*landing-.09*tuck-.045*forward),
+      r.y+k*(pose.turn.y+.055*side+.024*this.shoulder),
+      r.z+k*(pose.turn.z-.13*side-(.05+.034*kick)*this.shoulder),r.order);
   }
   advance(dt:number,pc:PlayerController,m:Match,cam:T.Camera,options:Preferences,
     id:string,model:Model,mount:T.Group,tune:Adjustment|undefined,pending:number){
@@ -167,11 +177,20 @@ export class Motion {
     const amount=intensity(options),sway=amount*(options.viewSway??1);
     // The studio supplies its own speed and phase without stepping a match.
     const gait=p.gait, speed=gait.active?gait.speed:p.speed;
-    const stride=Math.min(1,speed/5)*(pc.onGround&&!p.swimming&&!p.climbing&&gait.mode!=='dodge'&&gait.mode!=='slide'?1:0);
+    const scrambling=gait.mode==='scramble';
+    const evading=gait.mode==='dodge'||gait.mode==='slide'||gait.mode==='roll'||gait.mode==='combatDive'||
+      gait.mode==='wallRun'||scrambling;
+    const stride=Math.min(1,speed/5)*(pc.onGround&&!p.swimming&&!p.climbing&&!evading?1:0);
     this.timers(dt);
-    this.sprint=damp(this.sprint,p.sprinting&&gait.mode!=='dodge'?ease(speed,.5,5):0,11/w,dt);
+    // A hard landing already folds the arms. Let that compression start
+    // before adding the running hold, even if Sprint stayed down in air.
+    const resume=1-gait.landing*(1-ease(gait.landingTime,0,.115));
+    this.sprint=damp(this.sprint,p.sprinting&&!evading?ease(speed,.5,5)*resume:0,11/w,dt);
     this.crouch=damp(this.crouch,p.crouch?1:0,10,dt);
-    this.prone=damp(this.prone,p.prone?1:0,8,dt);
+    // Splay the elbows before touching down. The dive already supplies
+    // the catch, so skip the standing-to-prone dip on top of that catch.
+    const plant=gait.combatDive*ease(gait.divePhase,.34,.58)*Math.min(1,sway);
+    this.prone=damp(this.prone,p.prone?1:plant,8,dt);
     this.use=damp(this.use,pc.using?1:0,13,dt);
     const scale=pose.scale*(tune?.scale??1);
     const depth=clamp(-pose.at[2]-(tune?.offset[2]??0)-model.muzzle.z*scale+.045,.6,1.65);
@@ -184,12 +203,12 @@ export class Motion {
     this.bank=damp(this.bank,clamp(gait.accelSide/24,-1,1),13/w,dt);
     this.lookX=damp(this.lookX,pc.swayX,17/w,dt);
     this.lookY=damp(this.lookY,pc.swayY,17/w,dt);
-    if(ads>.2||p.sprinting||p.reloadT>0||gait.mode==='dodge'||pc.using||pending)this.inspect=0;
-    const reaching=(p.climbing||p.swimming||p.vaulting||!!p.dragging)&&!pc.using&&ads<.03&&p.reloadT<=0&&this.flash<=0;
+    if(ads>.2||p.sprinting||p.reloadT>0||evading||gait.chainJump||gait.wallKick||pc.using||pending)this.inspect=0;
+    const reaching=(p.climbing||p.swimming||p.vaulting||scrambling||!!p.dragging)&&!pc.using&&ads<.03&&p.reloadT<=0&&this.flash<=0;
     // Keep the outgoing action through release. Leaving a ladder should
     // return the palms to their sockets without a frame of swimming.
     if(reaching){
-      this.action=p.climbing?'climb':p.vaulting?'vault':p.dragging?p.carrying?'carry':'drag':'swim';
+      this.action=p.climbing?'climb':scrambling?'scramble':p.vaulting?'vault':p.dragging?p.carrying?'carry':'drag':'swim';
       this.inspect=this.door=0;
     }
     // Keep the last sampled key while a higher-priority action takes over.
@@ -198,7 +217,21 @@ export class Motion {
       this.inspectFade=1;
     }else this.inspectFade=Math.max(0,this.inspectFade-dt/(this.flash>0?.085:.16));
     this.tilt=ease(this.inspectFade,0,1)*ease(this.inspectPhase,0,.2)*(1-ease(this.inspectPhase,.77,1));
-    this.reach=damp(this.reach,reaching?1:0,reaching?13:18,dt);
+    // Start letting go as the hips clear the lip. Keep the last ledge
+    // when the controller releases the anchor on the final frame.
+    if(scrambling){
+      this.scramble=gait.scramblePhase;
+      const c=Math.cos(p.yaw),sn=Math.sin(p.yaw);
+      this.alongLedge.set(gait.wallSide*sn+gait.wallForward*c,0,gait.wallSide*c-gait.wallForward*sn);
+      if(p.vaultPoint)this.ledge.copy(p.vaultPoint);
+      else this.ledge.set(p.pos.x-sn*.5,p.pos.y+gait.ledgeHeight,p.pos.z-c*.5);
+    }
+    if(reaching&&scrambling){
+      // Individual palms and the held item each ease this shared phase.
+      // Clamp changes on an interrupted vault or delayed transition.
+      const span=Math.min(1,this.scramble/.43,(1.06-this.scramble)/.55);
+      this.reach=clamp(span,this.reach-5.3*dt,this.reach+5.3*dt);
+    }else this.reach=damp(this.reach,reaching?1:0,reaching?13:18,dt);
     if(this.reach<.001)this.reach=0;
     if(p.swimming){
       this.stroke=gait.active?gait.strokePhase+p.id:this.stroke+dt*(1.8+Math.min(1,speed/3)*3.2);
@@ -248,8 +281,7 @@ export class Motion {
     const lateral=low*clamp(this.strafe/.24,-1,1)*sway;
     this.support.prone=low;
     this.support.lead=lead;
-    this.support.wallSide=p.wallBrace*p.wallSide;
-    const settle=4*low*(1-low)*sway;
+    const settle=4*low*(1-low)*sway*(1-gait.combatDive);
     const loose=free*(1-this.use)*(1-this.tilt)*(1-this.wall*.7);
     x+=(.018*shift-.021*lateral*pull-.018*low)*loose;
     y-=(.024*settle+.007*crawl*Math.cos(2*phaseAngle)-.004*low)*loose;
@@ -325,7 +357,7 @@ export class Motion {
     }
     // Lower only to the rim of the frame. Hands peel off the same moving
     // sockets and the equipment is hidden once out of view.
-    const lower=ease(this.reach,0,.55)*free;
+    const lower=(this.action==='scramble'?ease(this.reach,.29,.88):ease(this.reach,0,.55))*free;
     y-=lower*.29;rx-=lower*.42;
     mount.position.set(x,y,z);
     mount.scale.setScalar(scale);
@@ -341,6 +373,7 @@ export class Motion {
     const mobility=free*(1-this.reach)*(1-this.use)*(1-this.wall)*(1-this.tilt)*(1-this.magHand)
       *(1-clamp(cast?swing:sw+drop,0,1));
     this.travel(dt,mount,gait,options,w,mobility,p.airborne&&!p.vaulting,pc.landDip);
+    this.support.wallSide=clamp(p.wallBrace*p.wallSide+Math.min(1,mobility*sway)*this.traversal.wall,-1,1);
     // Sample the same impact as the visible torso. Move the held object
     // before solving both palms. No camera, controls or shot state changes.
     const age=m.time-p.impactAt;

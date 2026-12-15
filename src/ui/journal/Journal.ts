@@ -11,7 +11,7 @@ const bookmark = '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentCol
 const lens = '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>';
 const icon = (name: string) => warIcon(name, 'journal-gold');
 const drillFor: Record<string, string> = {
-  movement: 'movement', jumping: 'movement', traversal: 'river', objectives: 'capture', pack: 'fieldpack',
+  movement: 'movement', 'combat-movement': 'movement', jumping: 'movement', traversal: 'river', objectives: 'capture', pack: 'fieldpack',
   orders: 'squad', rally: 'rally', spotting: 'recon', healing: 'casualty', evacuation: 'haven',
   outposts: 'outposts', defenses: 'outposts', restocking: 'outposts', driving: 'driving', aircrew: 'aircrew',
   seats: 'riders', transport: 'boat', recovery: 'ride-recovery', 'class-medic': 'medic', 'class-engineer': 'engineer',
@@ -36,7 +36,7 @@ function currentTopics(game: Game) {
     first, game.storyField && 'story', m.player.vehicle && 'seats',
     'class-' + (game.state === 'deploy' ? game.choice.cls : m.player.cls),
     game.touch ? 'touch' : game.input.padActive ? 'gamepad' : 'keyboard',
-    'objectives', 'deployment', 'healing', 'orders', 'abilities', 'pack',
+    'objectives', 'combat-movement', 'deployment', 'healing', 'orders', 'abilities', 'pack',
   ];
   return ids.map(id => id && byId.get(id)).filter((t): t is JournalTopic => !!t);
 }

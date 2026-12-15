@@ -7,6 +7,19 @@ export const CLASS_CHARACTER = {
 } as const satisfies Record<ClassId, string>;
 export type CharacterId = typeof CLASS_CHARACTER[ClassId];
 
+/** Match specialities complement the existing air moves. The camp fitting
+ * screen only teaches abilities available to its walking controller. */
+export const traversalFor:Record<CharacterId,string>={
+  fox: 'Steer as you jump out of a slide or kick off a wall to aim a longer pounce.',
+  badger: 'Cover more ground in a heavy shoulder roll. A Power dive hits the ground with a thump.',
+  rabbit: 'Jump late in a dodge to travel farther. Start a revive while sliding and stay low to finish it faster.',
+  otter: 'Slides last longer and turn more sharply. A timed landing slide costs no stamina.',
+  stag: 'Jump at full sprint to bound farther and clear obstacles with extra lift.',
+  owl: 'Kick off a wall to glide on the way down, even before your second jump.',
+  squirrel: 'Run farther along walls and use Dodge beside a tree trunk to kick away.',
+  beaver: 'Kick harder away from walls or backward in midair. Recover faster after a shoulder roll.',
+};
+
 const abilities: Record<CharacterId, { name: string; hint: string }> = {
   fox:      { name: 'Pounce',      hint: 'Steer on the second jump to dart in that direction.' },
   badger:   { name: 'Power dive',  hint: 'Dodge in the air to dive straight down.' },
