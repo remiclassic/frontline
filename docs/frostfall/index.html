@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frostfall · The Forgotten City</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1922;color:#eef3f5;font:16px/1.6 system-ui,sans-serif}
+main{width:min(1100px,93vw);margin:4vw auto 7vw}
+header,nav,figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:1px solid #47606c}
+b,small{font:bold 12px/1.4 ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:#9dd6e9}
+small{color:#ffcd89}
+h1,h2{font:normal clamp(38px,6vw,80px)/1.1 Georgia,serif;margin:.5em 0 .2em}
+h2{font-size:clamp(26px,4vw,42px);margin-top:1.3em}
+p,figcaption{color:#b5cad4;margin:.75em 0 1.5em;max-width:75ch}
+nav{justify-content:start;gap:4px}
+button{font:inherit;font-size:14px;padding:.6em 1em;background:#1a2b37;border:1px solid #344c5c;color:inherit;cursor:pointer}
+button[aria-pressed=true],button:hover{color:#171d25;background:#f7c17f;border-color:#f7c17f}
+figure{margin:12px 0}
+#split{--x:40%;position:relative;aspect-ratio:1366/768;overflow:hidden;background:#172633}
+img{width:100%;display:block;aspect-ratio:1366/768}
+#split img,#split input{position:absolute;inset:0}
+#old{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+#split input{width:100%;height:100%;margin:0;cursor:ew-resize;opacity:0}
+#split:focus-within,button:focus-visible,a:focus-visible{outline:3px solid #ffd491;outline-offset:3px}
+#split span,#split i{position:absolute;pointer-events:none;background:#0d1922e0}
+#split span{top:10px;left:10px;font-size:13px;padding:4px 10px}
+#split span+span{left:auto;right:10px}
+#split i{top:0;bottom:0;left:var(--x);width:2px;background:#ffda9f;box-shadow:0 0 6px #122331}
+#split i:after{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);background:#ffda9f;width:38px;line-height:38px;color:#122331;text-align:center;border-radius:50%;font: bold 24px/38px system-ui}
+figcaption{font-size:14px;max-width:none}
+a{color:#f7c17f;text-decoration:none}
+a:hover{text-decoration:underline}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:22px}
+section img{margin-bottom:8px}
+</style>
+<main>
+<header><b>Frontline &nbsp; / &nbsp; Frostfall</b><small>Field survey &nbsp; · &nbsp; 03 districts</small></header>
+<h1>The Forgotten City</h1>
+<p>From Lantern Yard, take the train north to Hollow Streets or cross the western viaduct into the Frozen Mile. <a href="../../play.html?frostfall">Play Frostfall ↗</a></p>
+<nav aria-label="Camera position">
+<button data-view="market" aria-pressed="true">Glass Market</button>
+<button data-view="west" aria-pressed="false">Frozen Mile</button>
+<button data-view="yard" aria-pressed="false">Lantern Yard</button>
+<button data-view="approach" aria-pressed="false">North approach</button>
+<button data-view="street" aria-pressed="false">Cross street</button>
+<button data-view="finch" aria-pressed="false">Finch Infirmary</button>
+<button data-view="platform" aria-pressed="false">Platform Seven</button>
+<button data-view="garage" aria-pressed="false">Argent Garage</button>
+</nav>
+<figure>
+<div id="split">
+<img id="now" src="after/market.jpg" alt="Glass Market after the update">
+<img id="old" src="before/prior-market.jpg" alt="Glass Market before the update">
+<span>Previous build</span><span>Current build</span><i aria-hidden="true"></i>
+<input type="range" min="0" max="100" value="40" aria-label="Percentage of previous build visible">
+</div>
+<figcaption>Drag the divider or use the arrow keys to compare the same camera in each build. <a id="full" href="after/market.jpg">Open full image ↗</a></figcaption>
+</figure>
+<h2>The Frozen Mile</h2>
+<p>In-game captures from the production build. Open any frame for the full 1366 × 768 view.</p>
+<section aria-label="The Frozen Mile">
+<a href="after/tower.jpg"><img src="after/tower.jpg" alt="">The Winter Arcade</a>
+<a href="after/west.jpg"><img src="after/west.jpg" alt="">Mile Freight and Argent Department Store</a>
+<a href="after/garage.jpg"><img src="after/garage.jpg" alt="">Argent Garage</a>
+<a href="after/mile.jpg"><img src="after/mile.jpg" alt="">West Checkpoint contracts</a>
+</section>
+<h2>A place to stay</h2>
+<p>Walk up to a stall to trade, then search the ground-floor drawers for supplies. The first apartment you claim is free. Rescued neighbors return to the Yard between expeditions.</p>
+<section aria-label="Life in Frostfall">
+<a href="after/south.jpg"><img src="after/south.jpg" alt="">Roe’s tavern in Lantern Yard</a>
+<a href="after/mara.jpg"><img src="after/mara.jpg" alt="">Mara’s winter clothing</a>
+<a href="after/signal.jpg"><img src="after/signal.jpg" alt="">A voice in the snow</a>
+<a href="after/apartment.jpg"><img src="after/apartment.jpg" alt="">Furnishing your home at Orchard House</a>
+<a href="after/bank.jpg"><img src="after/bank.jpg" alt="">The bank at Civic Archive</a>
+<a href="after/hotel.jpg"><img src="after/hotel.jpg" alt="">The Hartswell</a>
+</section>
+<h2>Hollow Streets</h2>
+<p>The east and west galleries lead under North Gate. Restore the breaker at Platform Seven to bring the electric trains back into service.</p>
+<section aria-label="Hollow Streets in-game views">
+<a href="after/platform.jpg"><img src="after/platform.jpg" alt="">Platform Seven</a>
+<a href="after/undercroft.jpg"><img src="after/undercroft.jpg" alt="">The Undercroft</a>
+<a href="after/crossing.jpg"><img src="after/crossing.jpg" alt="">North Gate and Market ramp</a>
+<a href="after/market.jpg"><img src="after/market.jpg" alt="">Glass Market</a>
+<a href="after/canal.jpg"><img src="after/canal.jpg" alt="">Hollow Station</a>
+<a href="after/wreck.jpg"><img src="after/wreck.jpg" alt="">The rescue crash</a>
+<a href="after/refuge.jpg"><img src="after/refuge.jpg" alt="">Bellflower House</a>
+<a href="after/roofs.jpg"><img src="after/roofs.jpg" alt="">Above the tenements</a>
+<a href="after/lastbell.jpg"><img src="after/lastbell.jpg" alt="">Last Bell extraction</a>
+<a href="after/aerial.jpg"><img src="after/aerial.jpg" alt="">The connecting bridges</a>
+</section>
+<details><summary>Earlier views of the Outer Barricades</summary>
+<p>See the first build of the district from these same four positions.</p>
+<p><a href="before/approach.jpg">North approach</a> · <a href="before/street.jpg">Cross street</a> · <a href="before/yard.jpg">Lantern Yard</a> · <a href="before/finch.jpg">Finch Infirmary</a></p></details>
+</main>
+<script>
+const split=document.getElementById('split'),slider=split.querySelector('input');
+function reveal(){split.style.setProperty('--x',slider.value+'%')}
+slider.addEventListener('input',reveal);
+reveal();
+const buttons=document.querySelectorAll('button[data-view]');
+buttons.forEach(button=>button.addEventListener('click',()=>{
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+  const name=button.dataset.view+'.jpg';
+  document.getElementById('old').src='before/prior-'+name;
+  document.getElementById('now').src='after/'+name;
+  document.getElementById('full').href='after/'+name;
+  document.getElementById('old').alt=button.textContent+' before the update';
+  document.getElementById('now').alt=button.textContent+' after the update';
+}));
+</script>
+</html>
