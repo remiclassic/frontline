@@ -72,6 +72,27 @@ describe('Deterministic loot catalogue',()=>{
     expect(decode({version:2})).toBeUndefined();
   });
 
+  it('migrates old blades in builds, stash and overflow while leaving pistol choices untouched',()=>{
+    const expected=newProfile('heritage');
+    const add=(baseId:string)=>roll({id:'heritage-'+expected.next++,baseId,level:1,rarity:2});
+    const weapon=add('sabre'),sidearm=add('silverclaw'),blade=add('briar');
+    blade.stash=true;
+    expected.items.push(weapon,sidearm,blade);
+    expected.pending.push(add('timber'));
+    expected.equipped={primary:expected.items[0].id,melee:weapon.id};
+    expected.loadouts.Captain={equipped:{...expected.equipped},mods:{},specs:{}};
+    expected.loadouts.Scout={equipped:{secondary:sidearm.id},mods:{},specs:{}};
+    const old=structuredClone(expected);
+    for(const item of [...old.items,...old.pending])if(item.slot==='melee')item.slot='secondary';
+    for(const {equipped} of [old,old.loadouts.Captain]){
+      equipped.secondary=equipped.melee;
+      delete equipped.melee;
+    }
+    expect(decodeProfile(JSON.stringify(old))).toEqual(expected);
+    old.equipped.melee=sidearm.id;
+    expect(decodeProfile(JSON.stringify(old))).toBeUndefined();
+  });
+
   it('replays all slots from an acquisition seed, with a separate instance ID',()=>{
     for(const slot of SLOTS){
       const item=roll({slot,minRarity:2});
@@ -84,6 +105,8 @@ describe('Deterministic loot catalogue',()=>{
     expect(new Set(Object.values(MAKERS).map(m=>m.chime)).size).toBe(8);
     expect(()=>roll({kind:'armor',family:'sniper'})).toThrow();
     expect(()=>roll({slot:'primary',family:'melee'})).toThrow();
+    expect(()=>roll({slot:'secondary',family:'melee'})).toThrow();
+    expect(()=>roll({slot:'melee',family:'pistol'})).toThrow();
     expect(()=>roll({baseId:'emberwake'})).toThrow();
   });
 
@@ -91,7 +114,7 @@ describe('Deterministic loot catalogue',()=>{
     for(const family of familyIds)expect(arsenalItem(roll({family}).baseId)?.family).toBe(family);
     for(const a of arsenal){
       const i=roll({baseId:a.id,rarity:6});
-      expect(i.slot).toBe(a.slot==='secondary'?'secondary':'primary');
+      expect(i.slot).toBe(a.slot==='hunt'?'primary':a.slot);
       const weapon=weaponStats(i);
       const def=WEAPONS[a.id];
       expect(weapon.id).toBe(a.id);
@@ -171,13 +194,15 @@ describe('Build resolution',()=>{
       expect(compatible(blade,mod)).toBe(baseId==='module');
     }
     const magazine=roll({id:'test-3',kind:'mod',baseId:'magazine',rarity:0});
-    const p=load(rifle,blade,magazine);
+    const pistol=roll({id:'test-4',baseId:'pistol'});
+    const p=load(rifle,blade,magazine,pistol);
     const before=weaponStats(rifle,buildStats(p));
     p.mods[rifle.id]=[magazine.id];
     const stats=buildStats(p), after=weaponStats(rifle,stats);
     expect(after.mag).toBeGreaterThan(before.mag);
     expect(after.reload).toBeGreaterThan(before.reload);
-    expect(buildStats(p,{weapon:'secondary'})).toEqual(itemStats(blade));
+    expect(buildStats(p,{weapon:'secondary'})).toEqual(itemStats(pistol));
+    expect(buildStats(p,{weapon:'melee'})).toEqual(itemStats(blade));
     p.mods[rifle.id].push(magazine.id);
     expect(buildStats(p)).toEqual(stats);
     expect(Object.values(buildStats(p,{weapon:null})).every(n=>n===0)).toBe(true);

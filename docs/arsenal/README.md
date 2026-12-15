@@ -7,10 +7,13 @@ Press **I** in the Warcamp or open **Quick access → Armory**. Choose a family 
 ## What goes in each slot
 
 - **Primary** holds one of 68 field weapons. The Armory's Kits tab also lets you try your equipped primary in the target trial.
-- **Sidearm** holds one of eight pistols or ten melee weapons. Choose Recommended or First responder to free this slot if your specialist kit has a tool there. Every class keeps its normal role tools.
+- **Sidearm** holds one of eight pistols. Choose Recommended or First responder if a specialty kit reserves this slot for a tool.
+- **Melee** holds one of ten melee weapons. Choose **Royal Sabre → Equip melee** to carry a sword with your rifle and pistol. Choose **Clear melee** to leave it empty. Older kits with a melee weapon in the sidearm slot keep that weapon here and regain their pistol.
 - **Hunts only** holds one of 12 enchanted weapons. This choice replaces your primary during Beast Hunts. Select **Use primary** to clear it. You can also change it from a hunt contract before accepting.
 
-During deployment, open **Kit → Arsenal** to update the next spawn. Selecting a stock kit restores its field weapons and preserves your hunt selection. Guided training keeps its original kit. Outfit presets and exported saves include custom loadouts.
+During deployment, open **Kit → Arsenal** to update the next spawn. Selecting a stock kit keeps your melee and hunt selections. Guided training keeps its original kit. Outfit presets and exported saves include custom loadouts.
+
+Melee follows your class tools on **4** or **5**. From your primary, press **D-pad right** twice on a controller. You can also scroll through your gear or tap **Swap** on touch screens. Press **B** in Warcamp and rotate your character to see all three items. To hide stowed weapons, turn off **Settings → Graphics → Show stowed weapons on characters**.
 
 ## Camp training grounds
 

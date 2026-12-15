@@ -6,6 +6,22 @@ import { Terrain } from '../src/world/Terrain';
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('shows stowed weapons by default and remembers hiding them across presets and reloads', () => {
+  const key = 'frontline.settings.v1';
+  const storage = new Map([[key, JSON.stringify({ thirdPerson: false })]]);
+  vi.stubGlobal('localStorage', { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });
+  const settings = new Settings();
+  expect(settings.data.showCarriedWeapons).toBe(true);
+  settings.set('showCarriedWeapons', false);
+  expect(new Settings().data.showCarriedWeapons).toBe(false);
+  settings.chooseQuality('max');
+  expect(new Settings().data).toMatchObject({ thirdPerson: false, showCarriedWeapons: false });
+  settings.reset();
+  expect(new Settings().data.showCarriedWeapons).toBe(true);
+  storage.set(key, JSON.stringify({ showCarriedWeapons: 'false' }));
+  expect(new Settings().data.showCarriedWeapons).toBe(true);
+});
+
 it('rechecks Auto each launch, preserves fixed choices, and resets to this device', () => {
   const storage = new Map<string, string>();
   vi.stubGlobal('localStorage', { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });

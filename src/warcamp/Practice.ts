@@ -4,6 +4,7 @@ import type { Game } from '../Game';
 import { WEAPONS } from '../config';
 import { buildStats, weaponStats } from '../loot/Build';
 import { readProfile } from '../loot/Store';
+import { WEAPON_SLOTS } from '../loot/Types';
 import { savedKit, saveKit, setKitItem } from '../core/Kits';
 import { arsenal, arsenalItem, familyIds } from '../core/Arsenal';
 import { GeoAcc, release, sharedMat, UNIT } from '../world/Geo';
@@ -148,7 +149,7 @@ export class Practice {
   private current = 0;
   private flash = 0;
 
-  constructor(private game:Game, private walker:Walker) {
+  constructor(private game:Game, private walker:Walker, private onKitChanged?:()=>void) {
     this.root.position.y = ground;
     this.root.add(this.rack,this.course,this.gate,new THREE.Mesh(backstop(),sharedMat));
     this.rack.add(this.frame,this.wall);
@@ -218,7 +219,7 @@ export class Practice {
   private get selected(){return this.aiming?this.walker.item:this.choice;}
   panel(){
     const profile=readProfile(), options:string[]=[];
-    for (const weapon of ['primary','secondary'] as const) {
+    for (const weapon of WEAPON_SLOTS) {
       const item=profile.items.find(i=>i.id===profile.equipped[weapon]);
       if (!item) continue;
       const def=weaponStats(item,buildStats(profile,{weapon}));
@@ -264,7 +265,7 @@ export class Practice {
     this.walker.rangeFinish=undefined;
     this.weakpoint=0;
     if (this.mode==='free') {
-      const p=readProfile(), weapon=a.slot==='secondary'?'secondary':'primary';
+      const p=readProfile(), weapon=a.slot==='hunt'?'primary':a.slot;
       const item=p.items.find(i=>i.id===p.equipped[weapon]&&i.baseId===id);
       if (item) {
         const stats=buildStats(p,{weapon});
@@ -357,7 +358,10 @@ export class Practice {
       const kit=setKitItem(cls,savedKit(cls),a.slot,a.id);
       if(!kit)this.say('Sidearm blocked by kit tool · Choose Recommended in Armory');
       else if(!saveKit(cls,kit.id))this.say('Storage unavailable · Kit unchanged');
-      else this.say(a.name+(a.slot==='hunt'?' saved for Beast Hunts':' saved to class kit'));
+      else {
+        this.onKitChanged?.();
+        this.say(a.name+(a.slot==='hunt'?' saved for Beast Hunts':' saved to class kit'));
+      }
       this.feedbackTime=3;
       return;
     }

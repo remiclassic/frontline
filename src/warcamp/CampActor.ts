@@ -23,6 +23,7 @@ import type { CharacterId } from '../render/creatures/Fox';
 import { Soldier } from '../sim/Soldier';
 import { GeoAcc, UNIT, release, sharedMat } from '../world/Geo';
 import { Mantle, brushFur } from './Mantle';
+import { campLoadout, type CampLoadout } from './CampLoadout';
 import { costume } from './Costume';
 import { paverHeight, solePaverHeight } from './AvenueGround';
 import { shade } from '../render/creatures/Sculpt';
@@ -233,11 +234,16 @@ export class CampRig extends CharacterRig {
     this.showcase(t,'class');
     this.mantle?.animate(dt,{lean:this.spine.rotation.x,reduced});
   }
+  wearLoadout(weapons:CampLoadout,enabled:boolean) {
+    if(enabled && this.sitting<.05 && (!this.activity||this.activity==='browse'))this.showLoadout(...weapons);
+    else this.hideLoadout();
+  }
   dispose(){
     this.mantle?.dispose();
     this.disposeCape();
   }
   driving(dt: number, reduced: boolean) {
+    this.hideLoadout();
     if(this.flourish)this.flourish.visible=false;
     this.hasHands = false;
     this.sitting=0;
@@ -722,6 +728,7 @@ const UP = new THREE.Vector3(0,1,0);
 export class CampActor {
   readonly root = new ActorRoot();
   readonly soldier: Soldier;
+  loadout?:CampLoadout;
   detailRange=32;
   focus?:{x:number;z:number};
   private readonly rig: CampRig;
@@ -891,6 +898,7 @@ export class CampActor {
       medium,paving,poise:Number(rig.freeStanding)},true);
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,
       this.action==='sit' && s.pos.y-land>.35,this.ground,this.t-this.started,glance);
+    if(this.hero)rig.wearLoadout(this.loadout??=campLoadout(s.cls),this.game.settings.data.showCarriedWeapons!==false);
   }
 
   dispose() {

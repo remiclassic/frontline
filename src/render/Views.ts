@@ -606,6 +606,7 @@ export class EntityViews {
   lodScale = 1;
   particleScale = 1;
   reducedMotion = false;
+  showCarriedWeapons = true;
   private airdrop?:MechDropView;
   private powers?:PowerView;
   private signatures?:SignatureView;
@@ -1109,6 +1110,7 @@ export class EntityViews {
         v.poseElapsed=v.moveK=v.lie=v.proneK=v.crouchK=v.kick=0;
         this.groundY=s.pos.y;
         performer.play(s,celebration,time,this.reducedMotion,seek);
+        performer.fieldLoadout(s,this.showCarriedWeapons);
         this.soles.add(performer,d2,performer.contacts);
         counts.solved++;
         continue;
@@ -1223,6 +1225,7 @@ export class EntityViews {
         I.dt = v.poseElapsed; I.t = film?.time ?? flight?.time ?? m.time; I.lie = lie; I.prone = v.proneK; I.crouch = ck; I.move = v.moveK; I.kick = v.kick; I.reviving = this.reviving.has(s);
         v.poseElapsed=0;
         v.rig.update(s, I);
+        if(v.rig instanceof CharacterRig)v.rig.fieldLoadout(s,this.showCarriedWeapons,this.batch??undefined);
         counts.solved++;
         if (!s.vehicle) {
           if (pk>.09) this.soles.crawl(v.rig,s,I,d2);

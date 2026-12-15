@@ -17,7 +17,7 @@ export const ACTIONS: [string, string][] = [
   ['KeyG', 'Frag grenade'], ['KeyT', 'Smoke grenade'], ['Period', 'Place rally point'], ['KeyB', 'Forward camp · build menu · unload as driver'], ['KeyU', 'Take down a structure (hold)'], ['KeyL', 'Passengers out (driver)'],
   ['KeyQ', 'Squad orders (hold)'], ['KeyM', 'Tactical map'], ['Tab', 'Scoreboard'], ['Backspace', 'Field pack'], ['KeyV', 'First / third person'], ['BracketRight','Swap shoulder'],
   ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'],
-  ['Digit6', 'Build · repair station'], ['Digit7', 'Build · shelter'], ['Digit8', 'Build · Ward turret'],
+  ['Digit6', 'Weapon 6 · Build repair station'], ['Digit7', 'Build · shelter'], ['Digit8', 'Build · Ward turret'],
 ];
 const IDS = new Set(ACTIONS.map((a) => a[0]));
 

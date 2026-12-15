@@ -104,16 +104,20 @@ it('ends and retries target rush and keeps the previous record',()=>{
 });
 
 
-it('only Keep writes the field or hunt slot and preserves a specialist tool',()=>{
+it('Keep saves melee separately and preserves it and the specialist tool when changing primary or hunt gear',()=>{
   const {saves}=setup();
   const key='frontline.kit.v1.leader';
   saves.set(key,JSON.stringify('quartermaster'));
   practice.start('free','timber');
-  practice.key('KeyK');
   expect(JSON.parse(saves.get(key)!)).toBe('quartermaster');
+  practice.key('KeyK');
+  expect(JSON.parse(saves.get(key)!)).toBe('quartermaster.carbine.ammo..timber');
+  practice.borrow('silverclaw');
+  practice.key('KeyK');
+  expect(JSON.parse(saves.get(key)!)).toBe('quartermaster.carbine.ammo..timber');
   practice.borrow('ironfang');
   practice.key('KeyK');
   practice.borrow('stormwing');
   practice.key('KeyK');
-  expect(JSON.parse(saves.get(key)!)).toBe('quartermaster.ironfang.ammo.stormwing');
+  expect(JSON.parse(saves.get(key)!)).toBe('quartermaster.ironfang.ammo.stormwing.timber');
 });

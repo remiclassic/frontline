@@ -124,7 +124,19 @@ export function decodeProfile(raw:string|null):Profile|undefined{
     // Older saves can contain stale catalogue text, prices and gear scores.
     // Repair only the parsed copy. The next transaction persists the migration.
     if(!Array.isArray(p.items)||!Array.isArray(p.pending))return;
-    for(const list of [p.items,p.pending])for(const item of list)if(!restoreItemFields(item))return;
+    const blades=new Set<string>();
+    for(const list of [p.items,p.pending])for(const item of list){
+      const old=item.slot;
+      if(!restoreItemFields(item))return;
+      if(old==='secondary'&&item.slot==='melee')blades.add(item.id);
+    }
+    // Move only links to actual migrated items. Never overwrite another slot.
+    if(blades.size)for(const {equipped} of [p,...Object.values(p.loadouts)] as Loadout[]){
+      if(equipped.secondary&&blades.has(equipped.secondary)&&!Object.hasOwn(equipped,'melee')){
+        equipped.melee=equipped.secondary;
+        delete equipped.secondary;
+      }
+    }
     if(p.frostfall!==undefined&&!restoreFrostGear(p.frostfall))return;
     if(validProfile(p))return p;
   }catch{ /* Caller will try recovery. */ }

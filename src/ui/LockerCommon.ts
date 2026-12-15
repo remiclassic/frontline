@@ -10,7 +10,7 @@ export const pages = {
 export type LockerPage = keyof typeof pages;
 
 export const slots:Record<Item['slot'],string> = {
-  primary:'Primary', secondary:'Sidearm', head:'Headgear', chest:'Chest', gloves:'Gloves',
+  primary:'Primary', secondary:'Sidearm', melee:'Melee', head:'Headgear', chest:'Chest', gloves:'Gloves',
   legs:'Legs', boots:'Boots', belt:'Belt', mask:'Mask', pack:'Pack', tech1:'Tech I', tech2:'Tech II',
   skill1:'Power I', skill2:'Power II', vehicleArmor:'Vehicle armor', vehicleEngine:'Vehicle engine',
   vehicleSystem:'Vehicle system', mechArmor:'Mech armor', mechEngine:'Mech engine', mechSystem:'Mech system',

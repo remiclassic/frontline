@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { cosmetic, type Look } from '../core/Career';
 import { stitchStyle } from '../core/Stitches';
 import { arsenalItem } from '../core/Arsenal';
+import { WEAPON_SLOTS } from '../loot/Types';
 import { GeoAcc, UNIT, release } from '../world/Geo';
 import type { Match } from '../sim/Match';
 import type { PlayerController } from '../player/PlayerController';
@@ -151,7 +152,8 @@ export class ViewModel {
       if(e.s===m.player&&e.def&&arsenalItem(e.def.id)?.family==='launcher')pulse(e.def.id);
     });
     m.ev.on('swing',e=>{if(e.s===m.player&&e.def?.id==='winterblade')pulse('winterblade');});
-    if (m.loot) for (const item of [m.loot.gear.primary,m.loot.gear.secondary]) {
+    if (m.loot) for (const slot of WEAPON_SLOTS) {
+      const item=m.loot.gear[slot];
       if (item) fitOrnaments(this.modelFor(item.baseId),{item,mods:m.loot.mods[item.id],moduleElement:m.loot.inlays?.[item.id]});
     }
     m.ev.on('control',({player})=>this.resetPresentation(player.slot.def.id));

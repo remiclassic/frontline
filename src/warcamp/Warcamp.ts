@@ -8,6 +8,7 @@ import { skyfallFields } from '../core/Rotation';
 import { Alpine } from './Alpine';
 import { keyName } from '../core/Bindings';
 import { Walker } from './Walker';
+import { campLoadout } from './CampLoadout';
 import { CLASS_CHARACTER } from '../sim/CreatureMovement';
 import { signature, type SignatureId } from '../core/Celebrations';
 import { Residents } from './Residents';
@@ -154,7 +155,7 @@ export class Warcamp {
     this.works=new WorksView(g.gr.scene,g.terrain,g.effects.smokers);
     this.works.refresh();
     this.buildings=new BuildingPreview(g,this.works,this.homecoming);
-    this.practice=new Practice(g,this.walker);
+    this.practice=new Practice(g,this.walker,()=>this.refresh());
     this.motor=new MotorPool(g,this.walker);
     this.foundry=new FoundryView(g);
     this.fitting=new Fitting(g);
@@ -187,7 +188,10 @@ export class Warcamp {
     const d=this.hearth.data;
     text($('home-name'),d.wins>d.feasts?'Victory supper':'My company');
     $('home').classList.toggle('gold',d.wins>d.feasts);
-    const trophy=readProfile().display as FieldId|'';
+    const locker=readProfile();
+    this.walker.actor.loadout=campLoadout(choice.cls,locker);
+    this.fitting.refreshLoadout(locker);
+    const trophy=locker.display as FieldId|'';
     this.homecoming.sync(d,BEAST_IDS.filter(id=>hunt.records[id].wins>0),trophy||hunt.frontier?.trophy);
     this.residents.syncCompany(d,hunt);
   }

@@ -1,6 +1,6 @@
 import { arsenalItem } from '../../core/Arsenal';
 import { MAKERS, RARITIES } from '../../loot/Definitions';
-import type { Item, Profile } from '../../loot/Types';
+import { WEAPON_SLOTS, type Item, type Profile } from '../../loot/Types';
 import { fin, mix, plate, type V3 } from '../../render/creatures/Sculpt';
 import { GeoAcc, UNIT } from '../../world/Geo';
 
@@ -12,11 +12,8 @@ export interface RackDisplay {
 /** The room owns a frame only. Displaying equipment never creates a second
  * item or a reference in the housing save that can go stale after a sale. */
 export function rackDisplay(p:Profile):RackDisplay|undefined {
-  // Newer saves can track melee separately. Older lockers use secondary.
-  const equipped=p.equipped as typeof p.equipped & { melee?:string };
-  for(const equippedId of [equipped.primary,equipped.secondary,equipped.melee]){
-    if(!equippedId)continue;
-    const item=p.items.find(i=>i.id===equippedId);
+  for(const slot of WEAPON_SLOTS){
+    const item=p.items.find(i=>i.id===p.equipped[slot]);
     if(!item||item.kind!=='weapon'||item.stash||item.junk)continue;
     const mods=(p.mods[item.id]??[]).flatMap(id=>p.items.find(i=>i.id===id)?.baseId??[]);
     return {item,mods};

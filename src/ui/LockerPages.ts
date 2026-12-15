@@ -3,7 +3,8 @@ import { FIELD_IDS } from '../core/FrontierLedger';
 import { buildStats } from '../loot/Build';
 import { NAMED, RARITIES, SETS, SPECS, STAT_CAPS, STAT_LABELS } from '../loot/Catalog';
 import { affordable, currentWeek, emptyWeek, levelOf, PENDING_CAP, platformBuild, platformSlots, platforms, recipes, space, targets, vendor } from '../loot/Economy';
-import { MATERIALS, SLOTS, type Kind, type Material, type Offer, type Profile, type Slot, type Supply } from '../loot/Types';
+import { ARMOR_SLOTS, MATERIALS, MECH_SLOTS, SKILL_SLOTS, VEHICLE_SLOTS, WEAPON_SLOTS,
+  type Kind, type Material, type Offer, type Profile, type Slot, type Supply } from '../loot/Types';
 import { FACTIONS } from '../sim/Factions';
 import { POWERS, type PowerId } from '../sim/Powers';
 import { abilityIcon } from './AbilityIcons';
@@ -98,10 +99,10 @@ function fleet(p:Profile,v:View){
 function overview(p:Profile,v:View){
   const garage=v.page==='garage';
   const left=garage?
-    group(p,'Vehicle',SLOTS.slice(14,17),'vehicle')+group(p,'Mech',SLOTS.slice(17),'mech')+
+    group(p,'Vehicle',VEHICLE_SLOTS,'vehicle')+group(p,'Mech',MECH_SLOTS,'mech')+
     '<p>Choose a slot to inspect or change equipment. Each platform has its own three slots.</p>':
-    group(p,'Weapons',SLOTS.slice(0,2),'weapon')+group(p,'Armor',SLOTS.slice(2,12),'armor')+
-    group(p,'Active powers',SLOTS.slice(12,14),'skill')+link('garage','Vehicle and mech equipment');
+    group(p,'Weapons',WEAPON_SLOTS,'weapon')+group(p,'Armor',ARMOR_SLOTS,'armor')+
+    group(p,'Active powers',SKILL_SLOTS,'skill')+link('garage','Vehicle and mech equipment');
   const sets=Object.entries(SETS).map(([id,set])=>{
     const n=Object.values(p.equipped).filter(key=>itemOf(p,key)?.set===id).length;
     return n?rule(set.name,n+' equipped')+set.bonuses.map((b,i)=>

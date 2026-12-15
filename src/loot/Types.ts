@@ -1,8 +1,14 @@
 import type { Family } from '../core/Arsenal';
 import type { Stat } from './Catalog';
 
-export const SLOTS = ['primary','secondary','head','chest','gloves','legs','boots','pack','belt','mask','tech1','tech2',
-  'skill1','skill2','vehicleEngine','vehicleArmor','vehicleSystem','mechEngine','mechArmor','mechSystem'] as const;
+export const WEAPON_SLOTS = ['primary','secondary','melee'] as const;
+export const ARMOR_SLOTS = ['head','chest','gloves','legs','boots','pack','belt','mask','tech1','tech2'] as const;
+export const SKILL_SLOTS = ['skill1','skill2'] as const;
+export const VEHICLE_SLOTS = ['vehicleEngine','vehicleArmor','vehicleSystem'] as const;
+export const MECH_SLOTS = ['mechEngine','mechArmor','mechSystem'] as const;
+export const SLOTS = [...WEAPON_SLOTS,...ARMOR_SLOTS,...SKILL_SLOTS,...VEHICLE_SLOTS,...MECH_SLOTS] as const;
+export type WeaponSlot = typeof WEAPON_SLOTS[number];
+export const isWeaponSlot=(slot:string):slot is WeaponSlot=>WEAPON_SLOTS.some(key=>key===slot);
 export type Slot = typeof SLOTS[number];
 export const KINDS = ['weapon','armor','skill','mod','vehicle','mech'] as const;
 export type Kind = typeof KINDS[number];

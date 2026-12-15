@@ -3,7 +3,7 @@ import { STAT_DETAILS } from '../loot/Catalog';
 import { buildStats, itemStats, weaponStats } from '../loot/Build';
 import { MAKERS, MAX_UPGRADE, MODS, RARITIES, SETS, SKILL_VARIANTS, STAT_LABELS, TALENTS, UPGRADED_DEVICES, canRoll, compatible, statCap } from '../loot/Catalog';
 import { BAG_CAP, STASH_CAP, equippedSlot, fits, isProtected, platforms, salvage } from '../loot/Economy';
-import { type Item, type Profile, type Slot } from '../loot/Types';
+import { isWeaponSlot, type Item, type Profile, type Slot } from '../loot/Types';
 import { POWERS, type PowerId } from '../sim/Powers';
 import { art } from './LockerArt';
 import { blank, bonuses, button, charge, commit, count, escapeText as esc, itemOf, kinds, layout, link,
@@ -130,7 +130,7 @@ function comparison(p:Profile,i:Item,slot?:Slot){
   const items=i.stash||i.junk?p.items.map(t=>t.id===i.id?{...t,stash:false,junk:false}:t):
     p.items.includes(i)?p.items:[...p.items,i];
   const candidate=slot?{...p,equipped:{...p.equipped,[slot]:i.id},items}:p;
-  const weapon=slot==='primary'||slot==='secondary'?slot:null;
+  const weapon=slot&&isWeaponSlot(slot)?slot:null;
   const calc=(profile:Profile,item:Item)=>buildStats(profile,{weapon,power:item.kind==='skill'?item.baseId as PowerId:undefined});
   const after=slot?calc(candidate,i):itemStats(i);
   const before=ref?calc(p,ref):undefined;

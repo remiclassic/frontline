@@ -939,9 +939,9 @@ export class UI {
       const choices=classKits(cls).map(k=>stockKit(cls,k.id,active));
       const slots=kitSlots(active,!!(g.match?.hunt||g.match?.frontier));
       box.innerHTML=head(CLASSES[cls].name+' · Field kits')+
-        `<div class="rack-open"><span><b>${active.title}</b><br>${slots.slice(0,2).map(id=>WEAPONS[id].name).join(' · ')}</span><button class="btn" data-act="abilities">Abilities</button><button class="btn" data-act="arsenal">Arsenal · ${arsenal.length}</button></div>`+
+        `<div class="rack-open"><span><b>${active.title}</b><br>${slots.filter((id,i)=>i<2||id===active.melee).map(id=>WEAPONS[id].name).join(' · ')}</span><button class="btn" data-act="abilities">Abilities</button><button class="btn" data-act="arsenal">Arsenal · ${arsenal.length}</button></div>`+
         classMovement(cls)+
-        '<p id="kitStatus" role="status">Choosing a kit restores its field weapons. Your hunt selection stays saved.</p>'+
+        '<p id="kitStatus" role="status">Changing kits keeps your melee and hunt selections.</p>'+
         '<div class="kitGrid">'+choices.map(k=>
         `<button data-act="kit-choice" data-v="${k.id}" aria-pressed="${active.id===k.id}">
            <b>${k.title}</b><span>${esc(k.description)}</span>
@@ -973,7 +973,7 @@ export class UI {
         `<div class="pack-status" role="status">${esc(this.packNote || (g.touch ? 'Tap View while playing to switch perspectives.' : keyName(d.binds.KeyV ?? 'KeyV')+'  Camera  ·  '+keyName(d.binds.BracketRight ?? 'BracketRight')+'  Shoulder  ·  Backspace  Return'))}</div>
         ${p.vehicle?'':skills.map(skill=>'<p class="bdesc"><b>'+skill.name+' · '+skill.cooldown+'s cooldown</b>  '+skill.description+'</p>').join('')}
         <div class="pack-grid"><section><h3>Starting slot · next spawn</h3>
-        ${p.slots.map((sl,i) => isFieldWeapon(sl.def.id)?'':button('slot', (i+1)+'  '+sl.def.name+'  ·  '+sl.ammo+'/'+sl.reserve,String(i),p.preferredSlot===i)).join('')}
+        ${p.slots.map((sl,i) => isFieldWeapon(sl.def.id)?'':button('slot', (i+1)+'  '+sl.def.name+'  ·  '+(arsenalItem(sl.def.id)?.slot==='melee'?'Melee':sl.ammo+'/'+sl.reserve),String(i),p.preferredSlot===i)).join('')}
         <h3>View · ${pc.thirdPerson ? 'Third person' : 'First person'}</h3>${button('camera',pc.thirdPerson ? 'Switch to first person' : 'Switch to third person')}${button('shoulder',pc.shoulder>0 ? 'Use left shoulder' : 'Use right shoulder')}</section>
           <section>${field}<h3>Supplies</h3>${supplies.map(([k,n])=>m.parcel(p,k)?button('take','Collect '+n,k):'').join('')}
         ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
@@ -1045,6 +1045,7 @@ export class UI {
         + `<p class="bdesc">${d.lod === 'full'
           ? 'Full keeps visible trees, buildings, terrain and characters at their highest detail. Dense scenes can run much slower.'
           : 'Extended doubles detail distances. Full disables model simplification within view distance.'}</p>`
+        + tog('showCarriedWeapons', 'Show stowed weapons on characters')
         + sl('renderScale', 'Render scale', 0.5, 1.25, 0.05, pct) + tog('dynRes', 'Dynamic resolution')
         + `<div class="srow"><label>Target frame rate</label><div class="seg">${[30, 45, 60, 90, 120].map((f) => `<button data-act="dyntarget" data-v="${f}" class="${(d.dynTarget || 60) === f ? 'on' : ''}">${f} FPS</button>`).join('')}</div></div>`
         + `<div class="srow"><label>Drawn at</label><div class="seg"><small id="resNow">${g.gr.renderSize().join(' × ')} pixels</small></div></div>`
@@ -1612,8 +1613,12 @@ export class UI {
     $('kitOpen').hidden=fixed;
     m.shop.preview(c.id,kit.id);
     setText($('kitOpen'),'Kit · '+kit.title);
-    const issued=kitSlots(kit,!!(m.hunt||m.frontier)).map((s,i)=>{
-      const gear=i<2&&WEAPONS[s].kind==='gun'?m.loot?.gear[i?'secondary':'primary']:undefined;
+    const fieldSlots=[...kitSlots(kit,!!(m.hunt||m.frontier||m.frostfall))];
+    const melee=m.loot?.gear.melee;
+    if(melee&&!kit.melee)fieldSlots.push(melee.baseId);
+    const issued=fieldSlots.map((s,i)=>{
+      const gear=i===0?m.loot?.gear.primary:i===1&&WEAPONS[s].kind==='gun'?m.loot?.gear.secondary:
+        arsenalItem(s)?.slot==='melee'?melee:undefined;
       const name=gear?.name??(i===0 ? WEAPONS[m.shop.equipped].name+(m.shop.level?' · Tier '+m.shop.level:'') : WEAPONS[s].name);
       return '<span>'+esc(name)+'</span>';
     });

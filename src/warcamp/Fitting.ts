@@ -5,7 +5,7 @@ import { COSMETICS, DEFAULT_LOOK, EXTRA_LOOK, cosmetic, masteryOf, needText, typ
 import { BEASTS, hunterLook, loadHunter } from '../core/Hunts';
 import { undeadLook, type UndeadSkin } from '../core/HollowNight';
 import { armorFor } from '../core/Economy';
-import { classKits, kitFor, savedKit, saveKit, stockKit } from '../core/Kits';
+import { classKits, kitFor, kitSlots, savedKit, saveKit, stockKit } from '../core/Kits';
 import { arsenal, arsenalItem, families } from '../core/Arsenal';
 import { ArsenalPicker } from '../ui/ArsenalPicker';
 import { AbilityPicker } from '../ui/AbilityPicker';
@@ -17,6 +17,7 @@ import { dawnMark, graveMark } from '../ui/NightRewards';
 import { warIcon } from '../ui/WarTableIcons';
 import { button, hero, grid } from './Guide';
 import { Turntable, type Exhibit } from './Turntable';
+import type { Profile } from '../loot/Types';
 import { Shop } from './Shop';
 import { StitchRoom } from './StitchRoom';
 import { REGALIA } from '../core/Regalia';
@@ -67,6 +68,8 @@ export class Fitting {
   readonly stitches: StitchRoom;
   constructor(private game:Game) {this.stitches=new StitchRoom(game);}
   get previewClass() { return this.cls; }
+  // A preset or locker change can keep the same character and outfit.
+  refreshLoadout(profile:Profile) { this.stage?.refreshLoadout(profile); }
 
   private preset(n:number):Preset|undefined {
     try {
@@ -189,8 +192,9 @@ export class Fitting {
     const choices=classKits(this.cls).map(k=>stockKit(this.cls,k.id,equipped));
     if(!choices.some(k=>k.id===equipped.id))choices.unshift(equipped);
     const rows=choices.map(k=>option('kit-'+k.id,k.title,k.id===this.kit,k.id===equipped.id?'Equipped':WEAPONS[k.slots[0]].name));
-    const items=selected.slots.map((id,i)=>option('item-'+i,WEAPONS[id].name,this.index===i));
-    const comparison = WEAPONS[equipped.slots[this.index]??equipped.slots[0]], item=WEAPONS[selected.slots[this.index]];
+    const slots=kitSlots(selected);
+    const items=slots.map((id,i)=>option('item-'+i,WEAPONS[id].name,this.index===i));
+    const comparison = WEAPONS[kitSlots(equipped)[this.index]??equipped.slots[0]], item=WEAPONS[slots[this.index]];
     const stat=(name:string,value:number,current:number)=>
       `<div><small>${name}</small><b>${value}</b>${value!==current?'<small>vs '+current+'</small>':''}</div>`;
     const chart = item.kind==='gun'?`<div class="wc-fitrow wc-stats">${stat('Power',item.dmg,comparison.dmg)}
@@ -290,7 +294,7 @@ export class Fitting {
       body=this.armory();
     }else if(page==='armory') {
       const kit=kitFor(this.cls,this.kit);
-      exhibit.item=this.sheet==='rack'?this.rack.selected.id:this.sheet==='finish'?this.finishPreview:kit.slots[this.index];
+      exhibit.item=this.sheet==='rack'?this.rack.selected.id:this.sheet==='finish'?this.finishPreview:kitSlots(kit)[this.index];
       if (this.sheet==='finish') look[this.slot]=this.tint;
       title=WEAPONS[exhibit.item].name;
       detail=this.sheet==='rack'?CLASSES[this.cls].name+' · '+families[this.rack.selected.family]:
@@ -390,11 +394,11 @@ export class Fitting {
       this.kit=id===active.id?active.id:stockKit(this.cls,kitFor(this.cls,id).baseId??id,active).id;
       this.sheet='kits';
       this.index=0;
-    } else if(action==='item'&&kitFor(this.cls,this.kit).slots[Number(id)])this.index=Number(id);
+    } else if(action==='item'&&kitSlots(kitFor(this.cls,this.kit))[Number(id)])this.index=Number(id);
     else if(action==='kits')this.sheet='kits';
     else if(action==='finish') {
       if(this.sheet!=='finish'){
-        const current=kitFor(this.cls,this.kit).slots[this.index];
+        const current=kitSlots(kitFor(this.cls,this.kit))[this.index];
         this.finishPreview=this.sheet==='rack'?this.rack.selected.id:arsenalItem(current)?current:kitFor(this.cls,this.kit).slots[0];
         if(arsenalItem(this.finishPreview)?.family==='melee'&&this.slot==='charm'){
           this.slot='camo';

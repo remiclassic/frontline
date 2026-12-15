@@ -3,7 +3,9 @@ import type { Game } from '../Game';
 import type { ClassId } from '../config';
 import type { Look } from '../core/Career';
 import type { RegaliaId } from '../core/Regalia';
+import type { Profile } from '../loot/Types';
 import { CampRig, type Emote } from './CampActor';
+import { campLoadout, type CampLoadout } from './CampLoadout';
 import { signature } from '../core/Celebrations';
 import { SOCIAL_EMOTES } from './Emotes';
 import { ViewModel } from '../render/ViewModel';
@@ -22,6 +24,7 @@ export class Turntable {
   private readonly platform: T.Mesh;
   private rig?: CampRig;
   private s?: Soldier;
+  private loadout?:CampLoadout;
   private gesture?:Emote;
   private duration=0;
   private still=false;
@@ -86,6 +89,7 @@ export class Turntable {
       const s = this.s = new Soldier(1,'',0,spec.cls);
       s.state = 'alive';
       this.rig = new CampRig(s,spec.look,true,true);
+      this.loadout=campLoadout(spec.cls);
       // Frame the resting model once. A crouch, kick or paw in the air
       // should never change the zoom or the height of the platform.
       this.pose(.016);
@@ -142,8 +146,14 @@ export class Turntable {
     this.still=false;
   }
 
+  refreshLoadout(profile:Profile) {
+    if(!this.s)return;
+    this.loadout=campLoadout(this.s.cls,profile);
+    this.still=false;
+  }
+
   private pose(dt: number) {
-    if (!this.s || !this.rig) return;
+    if (!this.s || !this.rig || !this.loadout) return;
     const reduced=this.game.settings.data.reducedMotion;
     this.elapsed += dt;
     if(this.rig.aura)this.rig.aura.reduced=reduced;
@@ -153,6 +163,7 @@ export class Turntable {
       const age=reduced?1:Math.min(this.elapsed%(this.duration+.55),this.duration);
       this.rig.relax(this.s,this.elapsed,dt,0,this.gesture,reduced,false,()=>0,age);
     } else this.rig.preview(this.elapsed,dt,reduced);
+    this.rig.wearLoadout(this.loadout,!this.dyes&&this.game.settings.data.showCarriedWeapons!==false);
   }
 
   private frame(r: DOMRect) {

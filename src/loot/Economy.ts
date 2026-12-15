@@ -7,12 +7,12 @@ export { platforms } from './Fleet';
 import { POWERS } from '../sim/Powers';
 import { FACTIONS } from '../sim/Factions';
 import { canRoll, compatible, generateItem, MAX_UPGRADE, MODS, NAMED, scoreOf, SETS, SPECS, SPEC_CAP, statCap } from './Catalog';
-import { SLOTS, type Action, type Cost, type Item, type Loadout, type Offer, type Profile, type RollOptions, type Slot } from './Types';
+import { ARMOR_SLOTS, MECH_SLOTS, SLOTS, VEHICLE_SLOTS, type Action, type Cost, type Item, type Loadout, type Offer, type Profile, type RollOptions, type Slot } from './Types';
 
 export const BAG_CAP=72, STASH_CAP=144, PENDING_CAP=72, MAX_MODS=4;
 export function platformSlots(id:string):readonly Slot[]{
-  if(Object.hasOwn(vehicles,id))return SLOTS.slice(14,17);
-  if(Object.hasOwn(MECH_FRAMES,id))return SLOTS.slice(17);
+  if(Object.hasOwn(vehicles,id))return VEHICLE_SLOTS;
+  if(Object.hasOwn(MECH_FRAMES,id))return MECH_SLOTS;
   return [];
 }
 export function platformBuild(p:Profile,id:string):Profile{
@@ -110,12 +110,12 @@ export function recipes(p:Profile):Offer[]{
   for(const family of familyIds){
     if(family!=='hunt')add('weapon-'+family,{kind:'weapon',family},{credits:prices.weapon,scrap:6,tech:1});
   }
-  const armor=SLOTS.slice(2,12);
+  const armor=ARMOR_SLOTS;
   for(const slot of armor)add(slot,{kind:'armor',slot},{credits:prices.armor,scrap:5});
   for(const baseId of Object.keys(MODS))add('mod-'+baseId,{kind:'mod',baseId},{credits:prices.mod,scrap:3,tech:1});
   for(const baseId of Object.keys(POWERS))add('skill-'+baseId,{kind:'skill',baseId},{credits:prices.skill,scrap:3,tech:2},
     p.blueprints.includes(baseId)?undefined:'Recover this skill module first');
-  for(const slot of SLOTS.slice(14))add(slot,{kind:slot.startsWith('mech')?'mech':'vehicle',slot},{credits:prices.machinery,scrap:7,tech:2});
+  for(const slot of [...VEHICLE_SLOTS,...MECH_SLOTS])add(slot,{kind:slot.startsWith('mech')?'mech':'vehicle',slot},{credits:prices.machinery,scrap:7,tech:2});
   for(const [id,set] of Object.entries(SETS)){
     const slot=armor[seedFor(p.owner+id+p.next)%armor.length];
     add('set-'+id,{kind:'armor',slot,set:id,rarity:3},{credits:100,tech:2,hide:2},

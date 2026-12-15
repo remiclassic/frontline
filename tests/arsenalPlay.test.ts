@@ -36,6 +36,21 @@ function arena(id: string) {
 }
 
 describe('Woodland arsenal attacks', () => {
+  test('D-pad right reaches the pistol and then melee, while number keys keep their own slots', () => {
+    const {m,player}=arena('rifle');
+    player.cls='engineer';
+    player.kit='standard.carbine.silverclaw..sabre';
+    player.equip();
+    let key='Digit2';
+    const input={active:true,padActive:true,buttons:[],btnPressed:[],mouseDX:0,mouseDY:0,
+      moveX:0,moveY:0,keys:new Set(),hit:(code:string)=>code===key,down:()=>false};
+    const pc=new PlayerController(m,input as unknown as Input,new Settings(),new PerspectiveCamera());
+    const step=(code:string)=>{key=code;pc.update(.016);return player.slot.def.id;};
+    expect([step('Digit2'),step('Digit2'),step('Digit1')]).toEqual(['silverclaw','sabre','carbine']);
+    input.padActive=false;
+    expect([2,2,3,4,5].map(i=>step('Digit'+i))).toEqual(['silverclaw','silverclaw','repair','sandbag','sabre']);
+  });
+
   test('melee input accepts taps and repeated holds, respecting the cooldown without zoom or reload', () => {
     const { m, player } = arena('sabre');
     const input = {

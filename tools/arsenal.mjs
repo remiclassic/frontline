@@ -39,8 +39,11 @@ try{
   await choose('item-starfall');
   await choose('equip');
   await snap('launcher');
-  await family('melee');
-  await choose('item-timber');
+  await choose('slot-secondary');
+  await choose('item-silverclaw');
+  await choose('equip');
+  await choose('slot-melee');
+  await choose('item-sabre');
   await choose('equip');
   await snap('melee');
   await family('hunt');
@@ -49,7 +52,7 @@ try{
   await snap('hunt');
   const kit=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('frontline.kit.v1.'+__game.choice.cls)));
   console.log(await kit());
-  assert.equal(await kit(),'standard.starfall.timber.stormwing');
+  assert.equal(await kit(),'standard.starfall.silverclaw.stormwing.sabre');
   if(touch){
     await page.setViewportSize({width:740,height:360});
     await snap('narrow');
@@ -57,7 +60,7 @@ try{
     await choose('item-vanguard');
     await choose('equip');
     await snap('narrow2');
-    assert.equal(await kit(),'standard.vanguard.timber.stormwing');
+    assert.equal(await kit(),'standard.vanguard.silverclaw.stormwing.sabre');
   }else{
     await page.keyboard.press('Escape');
     await page.keyboard.press('i');
@@ -72,7 +75,7 @@ try{
     await click('[data-act=rack][data-v="item-thunderbark"]');
     await click('[data-act=rack][data-v="equip"]');
     await snap('deploy');
-    assert.equal(await kit(),'standard.thunderbark.timber.stormwing');
+    assert.equal(await kit(),'standard.thunderbark.silverclaw.stormwing.sabre');
     await click('[data-act=close]');
     await click('#deployBtn');
     await page.waitForFunction(()=>__game.state==='playing');
@@ -81,7 +84,11 @@ try{
     assert.equal(await weapon(),'thunderbark');
     await snap('ingame');
     await page.keyboard.press('2');
-    await page.waitForFunction(()=>__game.match.player.slot.def.id==='timber');
+    await page.waitForFunction(()=>__game.match.player.slot.def.id==='silverclaw');
+    const meleeKey=await page.evaluate(()=>__game.match.player.slots.findIndex(s=>s.def.id==='sabre')+1);
+    assert.ok(meleeKey===4||meleeKey===5);
+    await page.keyboard.press(String(meleeKey));
+    await page.waitForFunction(()=>__game.match.player.slot.def.id==='sabre');
     await snap('ingame-melee');
     await page.evaluate(()=>__game.quit());
     await page.waitForFunction(()=>__game.state==='menu');

@@ -8,7 +8,7 @@ export const families = {
   launcher: 'Pulse launchers', pistol: 'Pistols', melee: 'Melee', hunt: 'Beast Hunts',
 };
 export type Family = keyof typeof families;
-export type ArsenalSlot = 'primary' | 'secondary' | 'hunt';
+export type ArsenalSlot = 'primary' | 'secondary' | 'melee' | 'hunt';
 type Base = 'rifle' | 'carbine' | 'smr' | 'pdw' | 'dmr' | 'lmg' | 'pistol';
 export interface ArsenalItem {
   id: string;
@@ -156,7 +156,7 @@ const gems = [0xeab64b,0x97e5ff,0xae99ff,0x96aca8,0xfb6938,0x69ded6,0xa4d55a,0xe
 export const arsenal: readonly ArsenalItem[] = familyIds.flatMap(family =>
   catalogue[family].map(([id,name,base,origin],variant):ArsenalItem => ({
     id,name,family,base,origin,variant,
-    slot: family==='hunt' ? 'hunt' : family==='pistol' || family==='melee' ? 'secondary' : 'primary',
+    slot: family==='hunt' || family==='melee' ? family : family==='pistol' ? 'secondary' : 'primary',
     color: family==='hunt' ? gems[variant] : FACTIONS[origin].accent,
   })));
 const byId = new Map(arsenal.map(a => [a.id,a]));

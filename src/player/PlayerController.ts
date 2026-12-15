@@ -975,7 +975,14 @@ export class PlayerController {
     // --- equipment
     if (on) {
       for (let i = 0; i < s.slots.length; i++) {
-        if (inp.hit('Digit' + (i + 1)) && s.cur !== i) { s.cur = i; s.reloadT = 0; s.burstLeft = 0; this.switchT = 0.32 * s.handling.swap; m.ev.emit('switch'); }
+        if (!inp.hit('Digit' + (i + 1))) continue;
+        // Keep D-pad left for primary. A second right press draws melee.
+        let next=i;
+        if (inp.padActive && i===1 && s.cur===1) {
+          const blade=s.slots.findIndex(slot=>arsenalItem(slot.def.id)?.slot==='melee');
+          if (blade>=0) next=blade;
+        }
+        if (s.cur !== next) { s.cur = next; s.reloadT = 0; s.burstLeft = 0; this.switchT = 0.32 * s.handling.swap; m.ev.emit('switch'); }
       }
       // the mouse wheel steps through the equipment
       if (inp.wheel && this.switchT <= 0.1) { s.cur = (s.cur + (inp.wheel > 0 ? 1 : s.slots.length - 1)) % s.slots.length; s.reloadT = 0; s.burstLeft = 0; this.switchT = 0.32 * s.handling.swap; m.ev.emit('switch'); }

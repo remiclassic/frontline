@@ -12,7 +12,7 @@
 }
 :is(#ui,#warcamp) .arsenal button:is(:hover,:focus-visible) {outline:1px solid var(--gold);outline-offset:1px}
 :is(#ui,#warcamp) .arsenal button[aria-pressed=true] {border-color:var(--gold);background:linear-gradient(145deg,#57492e,#352b1d)}
-.arsenal .rack-slots button {flex:1}
+.arsenal .rack-slots button {flex:1;overflow-wrap:anywhere}
 .arsenal .rack-slots span,.rack-stats span {display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#e9c88f;margin-bottom:3px}
 .arsenal .rack-family {margin:8px 0}
 :is(#ui,#warcamp) .rack-family select {
@@ -63,6 +63,9 @@
 #warcamp #wc-panel:has(.arsenal) .wc-showcase {text-shadow:0 2px 4px #000,0 0 16px #121808}
 @container (min-width:480px){
   .arsenal .rack-items:has(button:nth-child(7)) {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container (max-width:479px){
+  .arsenal .rack-slots {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container (max-width:390px){
   :is(#ui,#warcamp) .arsenal button {font-size:12px;padding:6px 3px}

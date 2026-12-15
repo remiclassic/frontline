@@ -20,10 +20,11 @@ export const campGuides: JournalTopic[] = [
     steps: [
       'Open Characters [KeyB] in camp, or choose Change main at the War Table.',
       'Pick a portrait to preview the character. Choose Make main to confirm the switch.',
+      'Rotate the model to see your equipped weapons. To hide them, turn off Show stowed weapons on characters in Settings → Graphics.',
       'Open Loadouts to change the kit or visit the tailor to equip a style. Return to Characters and choose Save current in an empty slot.',
     ],
     tip: 'Select Use to recall a saved main, kit and base outfit. Save current records your active main, even while you preview someone else.',
-    tags: 'barracks class species hero switch select preset skin costume mastery armory',
+    tags: 'barracks class species hero switch select preset skin costume mastery armory holster back weapons',
     image: 'warcamp/valley.webp', related: ['wardrobe', 'armour-shop'],
   },
   {

@@ -182,7 +182,9 @@ export class Soldier {
     const kit=kitFor(this.cls,this.kit);
     this.kit=kit.id;
     const slots=kitSlots(kit,hunting);
-    if(this.slots[this.preferredSlot]?.def.id!==slots[this.preferredSlot])this.preferredSlot=0;
+    // A locker melee item is issued just after equip(), even on kits without a blade.
+    const preferred=this.preferredSlot===c.slots.length ? this.loot?.gear.melee?.baseId??kit.melee : slots[this.preferredSlot];
+    if(this.slots[this.preferredSlot]?.def.id!==preferred)this.preferredSlot=0;
     this.slots = slots.map((id) => {
       const def = WEAPONS[id];
       const old = this.slots.find((q) => q.def === def);

@@ -112,11 +112,11 @@ export const fieldGuides: JournalTopic[] = [
     steps: [
       'Open the Armory with [KeyI] in Warcamp, or choose a class and open Kit before deployment.',
       'Pick a kit first. First responder trades one smoke pouch for two dressings. A specialty kit puts a tool in your second slot.',
-      'Open Arsenal, select a slot, preview an item and choose Equip. Use Equip for hunts to save a separate Beast Hunts choice.',
-      'In the field, use the mouse wheel or [Digit1] through [Digit5] to switch between available items.',
+      'In Arsenal, choose Melee and equip a sword alongside your rifle and pistol. Clear melee leaves that slot empty.',
+      'Use the mouse wheel or tap Swap to cycle through your gear. Melee follows class tools on [Digit4] or [Digit5]. From your primary, press D-pad right twice on a controller.',
     ],
-    tip: 'Changing the base kit resets your field choices but keeps the hunt slot. Guided training uses the recommended kit.',
-    tags: 'loadout primary sidearm secondary pistol gear equipment weapon change character recommended', image: 'warcamp/supplies.webp',
+    tip: 'Changing kits keeps your melee and Beast Hunt choices. Guided training uses the recommended kit.',
+    tags: 'loadout primary sidearm secondary pistol melee sword gear equipment weapon change character recommended', image: 'warcamp/supplies.webp',
     related: ['abilities', 'match-shop', 'pack'],
   },
   {

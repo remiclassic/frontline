@@ -18,6 +18,7 @@ export interface SettingsData {
   quality: Quality;
   autoQuality: boolean;
   lod: LodMode;
+  showCarriedWeapons: boolean;
   renderScale: number;
   dynRes: boolean;
   /** frame rate dynamic resolution aims for */
@@ -79,7 +80,7 @@ export interface StatsData {
 const DEFAULTS: SettingsData = {
   sens: 1, fov: 78, invertY: false,
   master: 0.8, sfx: 1, footsteps: .67, ambient: 0.7, music: 0.38, viewSway: 1, viewFov: 54, ui: 0.7, radio: 0.8,
-  quality: 'high', autoQuality: true, lod: 'preset', renderScale: 1, dynRes: true, dynTarget: 60, dynWeather: true, dayCycle: true, showFps: false, shake: 1,
+  quality: 'high', autoQuality: true, lod: 'preset', showCarriedWeapons: true, renderScale: 1, dynRes: true, dynTarget: 60, dynWeather: true, dayCycle: true, showFps: false, shake: 1,
   motionIntensity: 1, cameraSway: 1, landingMotion: 1, followSmoothing: 0.55, thirdPerson: true,
   fxPost: true, fxBloom: true, fxAO: true, fxDetail: true, fxClouds: true, fxWater: true,
   chaseDistance: 3.1, headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, companions: true, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, touchSens: 1, touchAutoAbilities: true, touchPinStances: false, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
@@ -124,6 +125,7 @@ function loadSettings(): SettingsData {
     d.binds={...d.binds,[action]:free};
   }
   if (typeof d.thirdPerson !== 'boolean') d.thirdPerson = true;
+  if (typeof d.showCarriedWeapons !== 'boolean') d.showCarriedWeapons = DEFAULTS.showCarriedWeapons;
   if (typeof d.touchAutoAbilities !== 'boolean') d.touchAutoAbilities = true;
   if (typeof d.touchPinStances !== 'boolean') d.touchPinStances = false;
   if (!QUALITIES.includes(d.quality)) d.quality = DEFAULTS.quality;

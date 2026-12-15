@@ -4,13 +4,13 @@ import { clamp } from '../core/math';
 import type { PowerId } from '../sim/Powers';
 import { canRoll, compatible, EQUIPMENT, MAKERS, MODS, SETS, SPECS, STAT_CAPS, STATS, TALENTS,
   type Bonuses, type Stat } from './Catalog';
-import { SLOTS, type Item, type Loadout, type Slot } from './Types';
+import { SLOTS, type Item, type Loadout, type Slot, type WeaponSlot } from './Types';
 
 type Stats = Record<Stat,number>;
 type Build = Loadout & {items:readonly Item[]};
 export interface BuildOptions {
   /** No held gear when null. Only a selected module modifies an ability. */
-  weapon?:'primary'|'secondary'|null;
+  weapon?:WeaponSlot|null;
   power?:PowerId;
   competitive?:boolean;
 }

@@ -6,6 +6,9 @@ import { idleBeat, IdleVariation, MOTION_STYLES, type MotionStyle } from './Moti
 import { sharedMat } from '../../world/Geo';
 import type { Look } from '../../core/Career';
 import type { Soldier } from '../../sim/Soldier';
+import { isFieldWeapon } from '../../sim/FieldCaches';
+import type { ActorBatch } from '../ActorBatch';
+import { CarriedWeapons } from '../CarriedWeapons';
 import { SoldierRig, type RigInput } from '../SoldierRig';
 import { roofed } from '../SeatLayout';
 import type { CharacterId } from './Fox';
@@ -84,6 +87,7 @@ export class CharacterRig extends SoldierRig {
   private hem=new Spring();
   private load=new Spring();
   private readonly loadJoints:LoadJoints;
+  private carried?:CarriedWeapons;
   private readonly earTrail:[Spring,Spring]|undefined;
   private readonly fabric:FieldCape;
   private capePhase=0;
@@ -200,6 +204,34 @@ export class CharacterRig extends SoldierRig {
       this.aura=new GraveAura(s.kills);
       this.spine.add(this.aura);
     }
+  }
+
+  showLoadout(primary:string,secondary:string,melee:string,extra='',batch?:ActorBatch){
+    this.carried??=new CarriedWeapons(this.spine,this.hips,this.character,this.packDepth,this.interaction,this.kit.gun);
+    this.carried.show(primary,secondary,melee,extra,batch);
+  }
+
+  hideLoadout(){this.carried?.hide();}
+
+  /** Run after the hand solve. During a swap the animation still holds the
+   * outgoing slot until the hand reaches the bottom of its arc. */
+  fieldLoadout(s:Soldier,enabled:boolean,batch?:ActorBatch){
+    // Replace the generic slung pose once both hands leave the prop.
+    const slung=Math.max(this.climbK,this.reviveK,s.gait.scramble)>.55;
+    if(slung)this.gun.visible=false;
+    if(!enabled || !this.detail || s.state!=='alive' || s.knockdownT>0 ||
+       s.vehicle || this.saddleK>.08 || s.draggedBy || s.carrying || this.liftK>.1){
+      this.hideLoadout();
+      return;
+    }
+    const held=this.gun.visible&&!s.treatT?this.interaction.layers.heldSlot:-1;
+    // The optional melee slot follows the class tools. A cache pickup
+    // follows it, or occupies the same index when melee is empty.
+    const melee=CLASSES[s.cls].slots.length, weapon=s.slots[melee]?.def.id;
+    const last=s.slots.length-1, extra=s.slots[last].def.id;
+    this.showLoadout(held===0?'':s.slots[0].def.id,held===1?'':s.slots[1]?.def.id??'',
+      weapon && held!==melee && !isFieldWeapon(weapon)?weapon:'',
+      last>1 && held!==last && isFieldWeapon(extra)?extra:'',batch);
   }
 
   disposeCape(){

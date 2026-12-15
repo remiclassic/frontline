@@ -10,10 +10,9 @@ import type { WildBeast } from '../sim/WildBeast';
 import { buildStats, weaponStats } from './Build';
 import type { Stat } from './Catalog';
 import { platformBuild } from './Economy';
-import type { Item, Profile, Slot, Supply } from './Types';
+import { WEAPON_SLOTS, type Item, type Profile, type Slot, type Supply } from './Types';
 
 type Stats = Record<Stat, number>;
-const hands = ['primary','secondary'] as const;
 const factor = (percent:number) => 1 + percent / 100;
 type ElementTarget = Soldier | BeastEncounter | WildBeast;
 // Both soldiers and wild beasts are recycled in place between lives.
@@ -33,6 +32,7 @@ export class LootEffects {
   private readonly signatures = new Set<string>();
   private readonly platforms=new Map<string,{stats:Stats;worldbreaker:boolean}>();
   private readonly issued:Hand[] = [];
+  private addedMelee?:number;
   private readonly original:Hand[] = [];
   private readonly stock:WeaponDef[]=[];
   private readonly handling:Handling[] = [];
@@ -66,7 +66,7 @@ export class LootEffects {
       this.platforms.set(id,{stats:buildStats(fitted,{weapon:null}),
         worldbreaker:!!system && items.get(system)?.named==='worldbreaker'});
     }
-    this.stats=hands.map(weapon=>this.gear[weapon]?buildStats(profile,{competitive,weapon}):this.base);
+    this.stats=WEAPON_SLOTS.map(weapon=>this.gear[weapon]?buildStats(profile,{competitive,weapon}):this.base);
     for (const power of Object.keys(POWERS) as PowerId[])
       this.powers[power]=buildStats(profile,{competitive,weapon:null,power});
     if (Object.keys(this.gear).length || Object.keys(profile.specs).length || this.platforms.size) m.player.loot=this;
@@ -126,19 +126,30 @@ export class LootEffects {
       sway:h.sway/factor(stats.handling),stamina:h.stamina/factor(stats.stamina)
     });
     this.original.length=0;
-    for (const [i,key] of hands.entries()) {
-      const old=p.slots[i];
-      if (old?.def.kind!=='gun') continue;
-      this.original[i]=old;
-      this.stock[i]=old.def;
+    this.addedMelee=undefined;
+    // The locker uses stable hand indices across classes. In the field a
+    // blade follows the last class tool and precedes any temporary pickup.
+    for (const [i,key] of WEAPON_SLOTS.entries()) {
+      const index=key==='melee'?CLASSES[p.cls].slots.length:i;
+      const old=p.slots[index];
+      const insert=key==='melee'&&(!old||arsenalItem(old.def.id)?.slot!=='melee');
+      if(!insert){
+        if(old?.def.kind!=='gun')continue;
+        this.original[index]=old;
+        this.stock[index]=old.def;
+      }
       const item=this.gear[key];
       if (item) {
         if (!this.issued[i]) {
           const def=weaponStats(item,this.stats[i]);
           this.issued[i]={def,ammo:def.mag,reserve:def.reserve,mode:0};
         }
-        p.slots[i]=this.issued[i];
-      } else if (!this.competitive) {
+        if(insert){
+          this.addedMelee=index;
+          p.slots.splice(index,0,this.issued[i]);
+          if(p.cur>=index)p.cur++;
+        }else p.slots[index]=this.issued[i];
+      } else if (!insert && !this.competitive) {
         old.def=this.fieldDef(old.def);
         if (fresh) { old.ammo=old.def.mag; old.reserve=old.def.reserve; }
       }
@@ -149,6 +160,12 @@ export class LootEffects {
    * duplicate a loadout, create a refill or reset the shared shield. */
   transfer(from:Soldier,to:Soldier) {
     from.loot=undefined;
+    if(this.addedMelee!==undefined){
+      const index=this.addedMelee;
+      from.slots.splice(index,1);
+      if(from.cur===index)from.cur=0;
+      else if(from.cur>index)from.cur--;
+    }
     for (const [i,slot] of this.original.entries()) {
       if (!slot) continue;
       if (slot===from.slots[i]) {
@@ -176,14 +193,15 @@ export class LootEffects {
   device(id:PowerId) { return (this.modules[id]?.upgrade??0)>=5; }
   private get hand() {
     const p=this.m.player;
-    return !p.vehicle && p.cur<2 && p.slot===this.issued[p.cur] ? p.cur : 2;
+    const hand=p.vehicle?-1:this.issued.indexOf(p.slot);
+    return hand<0?WEAPON_SLOTS.length:hand;
   }
   get held() { return this.stats[this.hand]??this.base; }
   get grip() { return this.handling[this.hand]; }
   private wielding(name:string) {
     if (!this.signatures.has(name)) return false;
     const hand=this.hand;
-    return hand<2 && this.gear[hands[hand]]?.named===name;
+    return hand<WEAPON_SLOTS.length && this.gear[WEAPON_SLOTS[hand]]?.named===name;
   }
   get healing() { return factor(this.base.healing); }
   get repair() { return factor(this.base.repair); }

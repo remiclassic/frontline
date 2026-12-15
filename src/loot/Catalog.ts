@@ -1,11 +1,11 @@
-import { arsenal, arsenalItem, families, type Family } from '../core/Arsenal';
+import { arsenal, arsenalItem, families, type ArsenalSlot, type Family } from '../core/Arsenal';
 import { clamp, mulberry32 } from '../core/math';
 import { POWERS, type PowerId } from '../sim/Powers';
 import {
   EQUIPMENT, LEVEL_CAP, MAKERS, MAX_UPGRADE, MODS, NAMED, RARITIES, RARITY_WEIGHTS,
   SETS, STATS, TALENTS, type Stat,
 } from './Definitions';
-import { KINDS, SLOTS, type Item, type Kind, type RollOptions, type Slot } from './Types';
+import { isWeaponSlot, KINDS, SLOTS, type Item, type Kind, type RollOptions, type Slot } from './Types';
 export * from './Definitions';
 
 export const SKILL_VARIANTS:Record<PowerId,string>={
@@ -31,7 +31,8 @@ const pick=<T>(items:readonly T[],rand:()=>number)=>items[Math.floor(rand()*item
 const weaponsByFamily=new Map(Object.keys(families).map(k=>[k,arsenal.filter(a=>a.family===k)]));
 const makers=Object.keys(MAKERS), sets=Object.keys(SETS), mods=Object.keys(MODS);
 const powers=Object.keys(POWERS) as PowerId[];
-const slotKind=(slot:Slot):Kind=>slot==='primary'||slot==='secondary'?'weapon':slot.startsWith('skill')?'skill':
+const lockerSlot=(slot:ArsenalSlot)=>slot==='hunt'?'primary':slot;
+const slotKind=(slot:Slot):Kind=>isWeaponSlot(slot)?'weapon':slot.startsWith('skill')?'skill':
   slot.startsWith('vehicle')?'vehicle':slot.startsWith('mech')?'mech':'armor';
 const slotPools=new Map(KINDS.map(k=>[k,SLOTS.filter(s=>slotKind(s)===k)]));
 const perks=new Map(KINDS.map(k=>[k,Object.keys(TALENTS).filter(t=>TALENTS[t].kinds.includes(k))]));
@@ -136,10 +137,10 @@ function archetype(o:RollOptions, rand:()=>number):Pick<Item,'baseId'|'kind'|'sl
     throw new Error('Conflicting loot targets');
   if(kind==='weapon'){
     const list=family?weaponsByFamily.get(family):arsenal;
-    const candidates=slot?list?.filter(a=>(a.slot==='secondary')===(slot==='secondary')):list;
+    const candidates=slot?list?.filter(a=>lockerSlot(a.slot)===slot):list;
     const a=baseId?arsenalItem(baseId):candidates?.length?pick(candidates,rand):undefined;
     if(!a||!candidates?.includes(a))throw new Error('Unknown weapon target');
-    return {kind,baseId:a.id,slot:a.slot==='secondary'?'secondary':'primary'};
+    return {kind,baseId:a.id,slot:lockerSlot(a.slot)};
   }
   if(kind==='mod'){
     if(baseId&&!member(MODS,baseId))throw new Error('Unknown mod target');
@@ -191,7 +192,7 @@ function validBase(i:Item) {
   if(i.kind==='skill')return member(POWERS,i.baseId);
   if(i.kind!=='weapon')return i.slot===i.baseId;
   const a=arsenalItem(i.baseId);
-  return !!a&&(a.slot==='secondary')===(i.slot==='secondary');
+  return !!a&&lockerSlot(a.slot)===i.slot;
 }
 
 /** The roll and ownership fields are durable. Replaying today's drop odds
@@ -232,6 +233,9 @@ export function validItem(value:unknown):value is Item {
  * cache copy, price and score. Never trust these values for display or sale.
  * Unsupported roll schemas still require an explicit version migration. */
 export function restoreItemFields(value:unknown):boolean {
+  // An older V1 weapon may still be tagged for the shared sidearm slot.
+  const item=value as Item;
+  if(item?.kind==='weapon'&&item.slot==='secondary'&&arsenalItem(item.baseId)?.slot==='melee')item.slot='melee';
   if(!validRoll(value))return false;
   if(typeof value.name!=='string'||!value.name.length||typeof value.description!=='string'||!value.description.length||
     !integer(value.value,1,Number.MAX_SAFE_INTEGER)||!integer(value.score,1,Number.MAX_SAFE_INTEGER))return false;

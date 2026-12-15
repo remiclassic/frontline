@@ -1864,6 +1864,7 @@ export class Game {
       this.views.lodScale = lodScale;
       this.views.particleScale = this.gr.particleScale;
       this.views.reducedMotion = this.settings.data.reducedMotion;
+      this.views.showCarriedWeapons = this.settings.data.showCarriedWeapons;
     }
     this.terrain.setDetailScale(lodScale);
     inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready, !!this.pc?.canDive);

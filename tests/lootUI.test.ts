@@ -10,6 +10,19 @@ import { freshView, pages, type LockerPage } from '../src/ui/LockerCommon';
 import { inspect, inventoryItems } from '../src/ui/LockerGear';
 
 describe('Field locker',()=>{
+  it('lists and filters a separate melee slot beside the primary and sidearm',()=>{
+    const p=newProfile('blades');
+    for(const baseId of ['silverclaw','sabre']){
+      const item=roll(p,'Field rewards',baseId,{baseId,rarity:1});
+      acquire(p,item);
+      applyAction(p,{type:'equip',id:item.id});
+    }
+    const view=freshView('inventory');
+    expect(inventoryItems(p,{...view,status:'slot-melee'}).map(i=>i.baseId)).toEqual(['sabre']);
+    expect(inventoryItems(p,{...view,status:'slot-secondary'}).map(i=>i.baseId)).toEqual(['silverclaw']);
+    expect(lockerView(p,freshView('build'))).toContain('Melee ·');
+    expect(lockerView(p,{...view,selected:p.equipped.melee!})).toContain('Unequip · Melee');
+  });
   it('links a Frostfall report to the current item without reissuing or changing it',()=>{
     const p=newProfile('tester');
     const view={...freshView('records'),selected:'frostfall'};

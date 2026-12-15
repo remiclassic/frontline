@@ -10,6 +10,7 @@ export interface Kit {
   smoke:number;
   baseId?:string;
   hunt?:string;
+  melee?:string;
 }
 
 // Class identity, role limits and progression remain on Soldier.cls. Each package
@@ -40,15 +41,18 @@ export const classKits=(cls:ClassId)=>kits.get(cls)!;
 
 // Keep one validated string per class, including in outfit presets and backups.
 // The three original kit keys remain the canonical form with no overrides.
-function customize(base:Kit, primary:string, secondary:string, hunt:string):Kit|undefined {
+function customize(base:Kit, primary:string, secondary:string, hunt='', melee=''):Kit|undefined {
   if(arsenalItem(primary)?.slot!=='primary')return;
   if(secondary!==base.slots[1] && (base.slots[1]!=='pistol'||arsenalItem(secondary)?.slot!=='secondary'))return;
   if(hunt && arsenalItem(hunt)?.slot!=='hunt')return;
+  if(melee && arsenalItem(melee)?.slot!=='melee')return;
   const changed=primary!==base.slots[0]||secondary!==base.slots[1];
-  if(!changed&&!hunt)return base;
-  return {...base, baseId:base.id, id:[base.id,primary,secondary,hunt].join('.'),
+  if(!changed&&!hunt&&!melee)return base;
+  const parts=[base.id,primary,secondary,hunt];
+  if(melee)parts.push(melee);
+  return {...base, baseId:base.id, id:parts.join('.'),
     title:changed?'Custom · '+(base.id==='standard'?'Field':base.title):base.title,
-    slots:[primary,secondary,...base.slots.slice(2)],hunt:hunt||undefined};
+    slots:[primary,secondary,...base.slots.slice(2)],hunt:hunt||undefined,melee:melee||undefined};
 }
 export function kitFor(cls:ClassId,id:unknown):Kit {
   const options=classKits(cls);
@@ -57,23 +61,32 @@ export function kitFor(cls:ClassId,id:unknown):Kit {
   const base=options.find(k=>k.id===parts[0]);
   if(!base)return options[0];
   if(parts.length===1)return base;
-  if(parts.length!==4)return options[0];
-  return customize(base,parts[1],parts[2],parts[3])??options[0];
+  // Backups and outfit presets check the exact stored ID. Restore the old
+  // sidearm in memory and write the separate melee field on the next edit.
+  if(parts.length===4 && base.slots[1]==='pistol' && arsenalItem(parts[2])?.slot==='melee'){
+    const migrated=customize(base,parts[1],'pistol',parts[3],parts[2]);
+    return migrated?{...migrated,id}:options[0];
+  }
+  if(parts.length!==4 && !(parts.length===5&&parts[4]))return options[0];
+  return customize(base,parts[1],parts[2],parts[3],parts[4])??options[0];
 }
 
 export function setKitItem(cls:ClassId, kit:Kit, slot:ArsenalSlot, id:string):Kit|undefined {
   const base=kitFor(cls,kit.baseId??kit.id);
   return customize(base,slot==='primary'?id:kit.slots[0],slot==='secondary'?id:kit.slots[1],
-    slot==='hunt'?id:kit.hunt??'');
+    slot==='hunt'?id:kit.hunt,slot==='melee'?id:kit.melee);
 }
 export function kitSlots(kit:Kit,hunting=false):string[] {
-  return hunting&&kit.hunt?[kit.hunt,...kit.slots.slice(1)]:kit.slots;
+  const slots=hunting&&kit.hunt?[kit.hunt,...kit.slots.slice(1)]:kit.slots;
+  return kit.melee?[...slots,kit.melee]:slots;
 }
 
-/** Selecting a stock kit resets field choices but keeps the independent hunt slot. */
+/** Selecting a stock kit retains the independent hunt and melee slots. */
 export function stockKit(cls:ClassId, id:string, active:Kit) {
   const base=classKits(cls).find(k=>k.id===id)??classKits(cls)[0];
-  return active.hunt?setKitItem(cls,base,'hunt',active.hunt)!:base;
+  const [primary,secondary]=base.slots;
+  if(active.baseId===base.id && active.slots[0]===primary && active.slots[1]===secondary)return active;
+  return customize(base,primary,secondary,active.hunt,active.melee)!;
 }
 type Store=Pick<Storage,'getItem'|'setItem'>;
 const key=(cls:ClassId)=>'frontline.kit.v1.'+cls;

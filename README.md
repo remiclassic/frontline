@@ -196,7 +196,9 @@ Browser storage holds your progress. Use **About & saves** to make a backup.
 
 ### Armory
 
-Press **I** in the Warcamp or open **Kit → Arsenal** during deployment. Each class remembers its primary, sidearm and optional Beast Hunt weapon. All 98 designs are available immediately. The [Armory guide](docs/arsenal/README.md) lists every weapon, hunt gift and slot.
+Press **I** in Warcamp or open **Kit → Arsenal** during deployment. Select **Melee → Royal Sabre → Equip melee** to carry a sword alongside a rifle and pistol. Each class remembers its primary, sidearm, optional melee and Beast Hunt choices. The [Armory guide](docs/arsenal/README.md) lists all 98 designs.
+
+Press **B** in Warcamp and rotate your character to see your equipped gear. Long weapons ride over the right shoulder, melee weapons over the left, and sidearms on the belt. In battle, drawing an item frees its mount. To hide stowed gear while keeping the item in hand visible, switch off **Settings → Graphics → Show stowed weapons on characters**. The game remembers this choice on your device.
 
 ### The Artisans’ Guild
 

@@ -1,5 +1,6 @@
 import { AIBrain } from './AI';
 import { isFieldWeapon } from './FieldCaches';
+import { arsenalItem } from '../core/Arsenal';
 import type { Match, SquadOrder } from './Match';
 import type { Soldier } from './Soldier';
 import type { Vehicle } from './Vehicle';
@@ -173,7 +174,9 @@ export class FieldCommand {
     if (old.name === 'You') old.name = 'Captain';
     old.ai = b;
     old.isPlayer = false;
-    if (old.slot.def.kind !== 'gun' || isFieldWeapon(old.slot.def.id)) { old.cur = 0; old.reloadT = 0; }
+    if (old.slot.def.kind !== 'gun' || isFieldWeapon(old.slot.def.id) || arsenalItem(old.slot.def.id)?.slot==='melee') {
+      old.cur = 0; old.reloadT = 0;
+    }
     s.isPlayer = true;
     s.ai = null;
     m.player = s;

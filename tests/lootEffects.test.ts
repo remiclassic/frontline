@@ -42,14 +42,20 @@ function field(profile:Profile,options:{competitive?:boolean;training?:boolean;h
 }
 
 test('issued hands match the preview, retain class tools, follow control and do not refill on shop swaps',()=>{
-  const p=build({baseId:'vanguard'},{baseId:'magazine'},{baseId:'sabre'},{slot:'boots'},{slot:'gloves'});
+  const p=build({baseId:'vanguard'},{baseId:'magazine'},{baseId:'sabre'},{slot:'boots'},{slot:'gloves'},{baseId:'silverclaw'});
   const stock=structuredClone(WEAPONS.vanguard);
   const m=field(p),first=m.player,mate=m.squad[1], hands=first.slots,def=hands[0].def;
   expect(def).toEqual(weaponStats(p.items.find(i=>i.id===p.equipped.primary)!,buildStats(p)));
   expect(def.mag).toBeGreaterThan(stock.mag);
-  expect(hands[1].def.id).toBe('sabre');
+  expect(hands[1].def.id).toBe('silverclaw');
   expect(hands[2].def.kind).toBe('grenade');
+  expect(hands[3].def.id).toBe('sabre');
   expect(first.classSpeed).toBeGreaterThan(1);
+  first.cur=3;
+  expect(m.loot!.held).toEqual(buildStats(p,{weapon:'melee'}));
+  first.cur=1;
+  expect(m.loot!.held).toEqual(buildStats(p,{weapon:'secondary'}));
+  first.cur=0;
   first.slot.ammo=3;
   expect(m.shop.buy('carbine')).toBeUndefined();
   expect(m.player.slot.def.id).toBe('carbine');
@@ -58,13 +64,35 @@ test('issued hands match the preview, retain class tools, follow control and do 
   expect(m.control.take(mate)).toBe('');
   expect(first.loot).toBeUndefined();
   expect(first.slot.def.id).toBe('rifle');
+  expect(first.slots.map(s=>s.def.id)).toEqual(['rifle','pistol','grenade']);
+  expect(mate.slots.at(-1)!.def.id).toBe('sabre');
   expect(mate.slot.ammo).toBe(3);
   expect(m.control.take(first)).toBe('');
   expect(first.slot.ammo).toBe(3);
   expect(mate.loot).toBeUndefined();
   expect(WEAPONS.vanguard).toEqual(stock);
   const alternate=field(p,{cls:'medic',kit:'evac'});
-  expect(alternate.player.slots.slice(1).map(s=>s.def.kind)).toEqual(['optic','medkit']);
+  expect(alternate.player.slots.slice(1).map(s=>s.def.id)).toEqual(['optic','medkit','sabre']);
+});
+
+test('locker melee overrides a kit blade and transfers before a temporary cache without replacing tools',()=>{
+  const p=build({baseId:'sabre'});
+  const m=field(p,{cls:'engineer',kit:'standard.carbine.pistol..briar'}),first=m.player,mate=m.squad[1];
+  const ids=()=>first.slots.map(s=>s.def.id);
+  expect(ids()).toEqual(['carbine','pistol','repair','sandbag','sabre']);
+  const cache={def:WEAPONS.emberwake,ammo:3,reserve:0,mode:0};
+  mate.slots.push(cache);
+  expect(m.control.take(mate)).toBe('');
+  expect(ids().at(-1)).toBe('briar');
+  expect(mate.slots.at(-1)).toBe(cache);
+  mate.cur=mate.slots.length-2;
+  expect(mate.slot.def.id).toBe('sabre');
+  expect(m.loot!.held).toEqual(buildStats(p,{weapon:'melee'}));
+  expect(m.control.take(first)).toBe('');
+  expect(mate.cur).toBe(0);
+  expect(mate.slots.at(-1)).toBe(cache);
+  expect(mate.slots.some(s=>s.def.id==='sabre')).toBe(false);
+  expect(ids()).toEqual(['carbine','pistol','repair','sandbag','sabre']);
 });
 
 test('competitive matches keep archetypes without power while training keeps the original loadout',()=>{

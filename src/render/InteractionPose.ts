@@ -27,6 +27,7 @@ interface Prop {
   edge:Vector3;
 }
 const standardModels=new Map<string,Prop>();
+const finishedModels=new WeakMap<number[],Map<string,Prop>>();
 function heldArt(id:string){return isFieldWeapon(id)?fieldArms[id]:arsenalItem(id);}
 const woodHome=new Vector3(0,-.005,-.13), woodEdge=new Vector3(-.019,-.06,0);
 // Hawthorn's original wooden prop has its own geometry, shared by the
@@ -112,7 +113,9 @@ export class InteractionPose {
   private readonly arms:Map<string,Prop>;
   readonly insert=new Mesh(woodlandInsert(),sharedMat);
   constructor(private finish?:number[]){
-    this.arms=finish?new Map():standardModels;
+    // The same wardrobe palette is used by the walker, fittings and squad.
+    this.arms=finish?(finishedModels.get(finish)??new Map()):standardModels;
+    if(finish)finishedModels.set(finish,this.arms);
     this.insert.visible=false;
     this.insert.castShadow=true;
   }
@@ -140,6 +143,11 @@ export class InteractionPose {
     this.equipped=undefined;
     const item=heldArt(id);
     return item&&id!=='rifle'?(this.equipped=this.arm(item).whole):fallback;
+  }
+  /** Look up the complete prop without changing the hand or its reload state. */
+  carriedModel(id:string,woodland:BufferGeometry){
+    const item=heldArt(id);
+    return item && (id==='rifle'?woodland:this.arm(item).whole);
   }
   inspect(t:number) { this.layers.inspect(t); }
   door(t:number, x:number, y:number, z:number, leaf?:Door) {
