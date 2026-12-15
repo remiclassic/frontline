@@ -121,6 +121,8 @@ export const FURNITURE:Furniture[]=[
     'The pins show which crossings stayed open through the winter.'),
   piece('stand','Parade armour stand','Military','floor',.96,.65,1.72,'wardrobe','Rare',5,{'Iron ingot':2,Leather:1,Timber:2},
     'The guard lends each new resident a breastplate for the first parade.'),
+  piece('rack','Field weapon rack','Military','wall',1.66,.18,.84,'inspect','Uncommon',3,{Timber:2,'Scrap metal':1,Copper:1},
+    'Displays your equipped primary from the field locker, or your sidearm if the primary slot is empty.'),
   piece('shield','Acorn escutcheon','Military','wall',.82,.19,1.05,'inspect','Uncommon',2,{'Iron ore':1,Planks:1},
     'The oldest mark of the Golden Crown is a seed about to sprout.'),
   piece('thornseat','Briar throne','Furniture','floor',1.01,.93,1.44,'sit','Rare',6,{Thornhide:1,Ironwood:1},

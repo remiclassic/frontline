@@ -34,6 +34,7 @@ import { cabinSeats, crewStation } from './VehicleInterior';
 import { MountView } from './MountView';
 import { gunnerPivot } from './SeatLayout';
 import { coachFinish, coachPaint, type CoachFinish } from '../core/ArtisanLook';
+import { lootLook } from './LootAppearance';
 import { undeadLook, type UndeadSkin } from '../core/HollowNight';
 import { addCoachDetails } from './CoachDyes';
 import { ActorBatch, ActorLayer } from './ActorBatch';
@@ -611,6 +612,8 @@ export class EntityViews {
     private wardrobe: Look | Map<ClassId,Look> | null = null, skin:UndeadSkin|null=null) {
     if(skin && wardrobe instanceof Map)
       for(const [cls,look] of wardrobe)this.playerLooks.set(cls,undeadLook(look,skin));
+    else if(m.loot && wardrobe instanceof Map)
+      for(const [cls,look] of wardrobe)this.playerLooks.set(cls,lootLook(look,m.loot.gear));
     scene.add(this.group);
     const look=this.lookFor(m.player.cls);
     if(m.scenario?.journey?.carrier)this.port=new PortView(this.group,m.scenario.journey);
@@ -645,9 +648,10 @@ export class EntityViews {
       // All walkers occupy the tail of the fleet, including in battle films.
       if(veh.mech)continue;
       const allied=veh.home.team===m.player.team;
-      const finish=allied ? coachFinish(look?.vehicle) : undefined;
+      const livery=allied?m.fleet?.palette(veh):undefined;
+      const finish=allied && !livery ? coachFinish(look?.vehicle) : undefined;
       const v = new VehicleView(veh,finish);
-      const paint = finish ? undefined : (look && allied ? cosmetic('vehicle', look.vehicle).colors : undefined) ?? TEAMS[veh.home.team].camo;
+      const paint = finish ? undefined : livery ?? (look && allied ? cosmetic('vehicle', look.vehicle).colors : undefined) ?? TEAMS[veh.home.team].camo;
       if (paint) v.root.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh && me.material === sharedMat) me.geometry = recolor(me.geometry, paint, TEAMS[veh.home.team].vehicle); });
       this.vehicles.push(v);
       this.group.add(v.root);
@@ -943,7 +947,8 @@ export class EntityViews {
         if(rig)rig.root.visible=false;
       }else{
         if(!rig){
-          rig=new MechView(v.mech);
+          const personal=v.id===m.mechs?.personal.id;
+          rig=new MechView(personal&&m.fleet?m.fleet.mechPaint(v.mech):v.mech);
           this.walkers.set(i,rig);
           this.scene.add(rig.root);
         }

@@ -16,7 +16,7 @@ function memory(){
 describe('Ability bar preferences',()=>{
   it('starts all classes with two different powers and allows every pair',()=>{
     const choices=Object.keys(POWERS) as PowerId[];
-    expect(choices).toHaveLength(6);
+    expect(choices).toHaveLength(14);
     for(const cls of CLASS_IDS){
       const store=memory(),initial=savedAbilities(cls,store);
       expect(initial).toHaveLength(2);

@@ -28,6 +28,7 @@ export function marchBrief(selected:MarchRole) {
     <button class="march-play" data-camp="march-play">${warIcon('play')} Play Titan’s Reach <span>15 min</span></button>
     <div class="march-links">
       <button data-camp="all-modes">Other modes</button>
+      <button data-camp="locker:inventory">Locker</button>
       <button data-camp="close">Explore camp</button>
       <button data-camp="modal:settings">Settings</button>
     </div>

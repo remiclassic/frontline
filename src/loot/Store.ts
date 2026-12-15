@@ -1,7 +1,7 @@
 import { FIELD_IDS } from '../core/FrontierLedger';
-import { validFrostState } from '../core/FrostfallSave';
+import { validFrostState, type FrostReport, type FrostState } from '../core/FrostfallSave';
 import { FACTIONS } from '../sim/Factions';
-import { POWERS } from './SkillCatalog';
+import { POWERS } from '../sim/Powers';
 import { NAMED, SETS, STAT_CAPS, restoreItemFields, validItem, type Stat } from './Catalog';
 import { acquire, applyAction, checkBuild, currentWeek, emptyWeek, roll, space, targets, validName } from './Economy';
 import { MATERIALS, PARTS, type Action, type Loadout, type Profile } from './Types';
@@ -41,10 +41,12 @@ const ledger=(obj:Record<string,number>,allowed?:(k:string)=>boolean)=>plain(obj
   .every(([k,v])=>safe(k)&&count(v)&&(!allowed||allowed(k)));
 const strings=(arr:string[])=>Array.isArray(arr)&&arr.every(safe)&&new Set(arr).size===arr.length;
 const species=(id:string)=>FIELD_IDS.some(key=>key===id);
+const securedValue=(report:FrostReport)=>report.secured.reduce((sum,item)=>sum+item.value,0);
 export function validProfile(p:Profile):boolean {
   try{
     if(!plain(p)||p.version!==1||!safe(p.owner)||![p.xp,p.credits,p.revision,p.next,p.pity,p.bosses].every(count)||!p.next||
       p.frostfall!==undefined&&!validFrostState(p.frostfall)||
+      p.frostfall?.report&&p.frostfall.report.value!==securedValue(p.frostfall.report)||
       p.garage!==undefined&&!validGarage(p.garage)||
       !ledger(p.materials)||Object.keys(p.materials).length!==Object.keys(MATERIALS).length||
       !Object.keys(MATERIALS).every(k=>Object.hasOwn(p.materials,k))||
@@ -92,6 +94,24 @@ function migrate(s:Store){
   }catch{ /* An unrelated corrupt record must not block the locker. */ }
   return p;
 }
+function restoreFrostGear({active,death,report}:FrostState){
+  // Check the saved manifest against its original rolls before updating prices.
+  // Only the displayed secured value changes. Paid rewards stay historical.
+  if(report&&(!count(report.value)||report.value!==securedValue(report)))return false;
+  for(const list of [active?.bag,active?.secured,death?.items,report?.lost,report?.secured]){
+    if(list===undefined)continue;
+    if(!Array.isArray(list))return false;
+    for(const item of list){
+      const gear=item.gear;
+      if(gear===undefined)continue;
+      if(item.name!==gear.name||item.value!==gear.value||!restoreItemFields(gear))return false;
+      item.name=gear.name;
+      item.value=gear.value;
+    }
+  }
+  if(report)report.value=securedValue(report);
+  return true;
+}
 export function decodeProfile(raw:string|null):Profile|undefined{
   if(raw===null)return;
   try{
@@ -105,6 +125,7 @@ export function decodeProfile(raw:string|null):Profile|undefined{
     // Repair only the parsed copy. The next transaction persists the migration.
     if(!Array.isArray(p.items)||!Array.isArray(p.pending))return;
     for(const list of [p.items,p.pending])for(const item of list)if(!restoreItemFields(item))return;
+    if(p.frostfall!==undefined&&!restoreFrostGear(p.frostfall))return;
     if(validProfile(p))return p;
   }catch{ /* Caller will try recovery. */ }
 }

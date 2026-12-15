@@ -1,6 +1,6 @@
 import { arsenal, arsenalItem, families, type Family } from '../core/Arsenal';
 import { clamp, mulberry32 } from '../core/math';
-import { POWERS, type PowerId } from './SkillCatalog';
+import { POWERS, type PowerId } from '../sim/Powers';
 import {
   EQUIPMENT, LEVEL_CAP, MAKERS, MAX_UPGRADE, MODS, NAMED, RARITIES, RARITY_WEIGHTS,
   SETS, STATS, TALENTS, type Stat,

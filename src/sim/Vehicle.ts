@@ -186,7 +186,10 @@ export class Vehicle {
   get gunner() { return this.spec.gun ? this.seats[1] : null; }
   get operator() { return this.spec.gun ? this.gunner ?? this.driver : null; }
   /** How much of its top speed the vehicle still has. A helicopter with a damaged rotor stays flyable. */
-  get mobF() { return this.mob > COMP.damaged ? 1 : this.mob > COMP.disabled ? 0.6 : this.spec.move === 'air' ? 0.45 : 0.22; }
+  get mobF() {
+    const movement=this.mob > COMP.damaged ? 1 : this.mob > COMP.disabled ? 0.6 : this.spec.move === 'air' ? 0.45 : 0.22;
+    return movement*(this.driver?.loot?.vehicleSpeed(this)??1);
+  }
   get gunOut() { return this.eqp <= COMP.disabled; }
   mountAt(seat: number) { return this.mounts.find(m => m.seat === seat); }
   /** Cycle through crew jobs first, even with a full set of AI riders. */

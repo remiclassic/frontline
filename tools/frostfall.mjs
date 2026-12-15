@@ -162,6 +162,17 @@ try{
   await snap('report');
   const report=await page.evaluate(()=>__game.frost.ledger.state.report);
   assert.ok(report.completed&&report.result==='extracted'&&report.secured.length===1);
+  await click('#results [data-act=locker]');
+  await page.waitForSelector('#locker .lk-frost');
+  const find=report.secured[0];
+  assert.ok((await page.locator('#locker .lk-right').innerText()).includes(find.name));
+  await snap('locker');
+  if(find.gear){
+    await click('#locker .lk-row .lk-link');
+    assert.ok((await page.locator('#locker .lk-right h2').first().innerText()).includes(find.name));
+  }
+  await click('#locker .lk-close');
+  await page.waitForSelector('#results.ffReport.show');
   if(!touch&&!gpu&&!walk){
     await click('#results [data-act=frost-open]');
     await click('[data-act=frost-team][data-v=solo]');

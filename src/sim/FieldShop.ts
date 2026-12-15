@@ -108,7 +108,7 @@ export class FieldShop {
 
   /** Preview a deployment choice before Game assigns it to the character. */
   preview(cls: ClassId, kitId: string) {
-    if (this.player.state==='dead') this.previewId=kitSlots(kitFor(cls,kitId),this.hunting)[0];
+    if (this.player.state==='dead') this.previewId=this.player.loot?.gear.primary?.baseId??kitSlots(kitFor(cls,kitId),this.hunting)[0];
   }
 
   /** Called just after Soldier.equip. A fresh issue is the only refill
@@ -126,6 +126,7 @@ export class FieldShop {
     // to the outgoing operator. Strip personal bonuses from their definition.
     this.original.def=this.originalDef;
     this.install(this.original,false);
+    this.player.loot?.transfer(this.player,p);
     this.attach(p);
     this.score=p.score;
     this.bonus=teamwork(p);
@@ -153,13 +154,12 @@ export class FieldShop {
   private apply(draw: boolean) {
     if (this.previewId!==undefined) return;
     const id=this.equipped;
-    let slot=this.original;
+    let slot=this.original, base=this.originalDef;
     if (this.selected) {
-      const def=WEAPONS[id];
-      slot=this.stock.get(id) ?? {def, ammo:def.mag, reserve:def.reserve, mode:0};
+      base=this.player.loot?.fieldDef(WEAPONS[id])??WEAPONS[id];
+      slot=this.stock.get(id) ?? {def:base, ammo:base.mag, reserve:base.reserve, mode:0};
       this.stock.set(id,slot);
     }
-    const base=this.selected ? WEAPONS[id] : this.originalDef;
     const factor=1-.08*this.level;
     // Rebuild from the original definition every time. The global catalogue
     // and all other players continue to use their unmodified definitions.

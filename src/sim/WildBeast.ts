@@ -208,10 +208,11 @@ export class WildBeast {
       this.enter('roam',13);
     }
   }
-  hurt(d:WildDirector, s:Soldier, damage:number, piece:number) {
+  hurt(d:WildDirector, s:Soldier, damage:number, piece:number, direct=true) {
     if(!this.hp || !(damage>0) || d.m.over || d.m.frostfall?.safe(s.pos)) return;
     const plated=piece<3 && this.armor[piece]>0;
     const exposed=piece<3 && !plated;
+    if (s.loot && !s.vehicle) damage*=s.loot.strike(exposed,true,direct?this:undefined,plated);
     const power=damage*(s.isPlayer?1:this.heavy?.42:.66);
     this.hp=Math.max(0,this.hp-power*(plated?.48:exposed?1.65:1));
     this.phase=this.hp<this.maxHp*.33?3:this.hp<this.maxHp*.65?2:1;
@@ -230,7 +231,7 @@ export class WildBeast {
       d.cue('fall',this);
       d.opts.onKill(this,s);
     } else this.lure(s.pos.x,s.pos.z,d.m.time+9);
-    d.m.ev.emit('hit',{attacker:s,head:exposed,killed:!this.hp,beast:this,part:piece});
+    d.m.ev.emit('hit',{attacker:s,head:exposed,killed:!this.hp,beast:this,part:piece,direct});
   }
   private land(m:Match) {
     if(this.id==='tidebreaker') return;

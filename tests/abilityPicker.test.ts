@@ -63,7 +63,7 @@ describe('Warcamp and deployment ability picker',()=>{
     expect(html).toContain('Auto off</strong> '+autoTrigger('echo'));
     expect(html).not.toContain('On a controller');
   });
-  it('shows six powers with effects and cooldowns, plus a separate fixed signature',()=>{
+  it('shows powers and unlockable gadgets with effects and cooldowns, plus a separate fixed signature',()=>{
     const picker=new AbilityPicker(),cls='scout';
     const html=picker.render(cls,true);
     for(const p of Object.values(POWERS)){
@@ -89,7 +89,7 @@ describe('Warcamp and deployment ability picker',()=>{
       const html=picker.render('scout',camp);
       const previews=[...html.matchAll(/<svg class="ap-preview" data-preview="(\w+)" aria-hidden="true"[^>]*>([\s\S]*?)<\/svg>/g)];
       expect(previews.map(p=>p[1])).toEqual(Object.keys(POWERS));
-      expect(new Set(previews.map(p=>p[2])).size).toBe(6);
+      expect(new Set(previews.map(p=>p[2])).size).toBe(14);
       expect(html).toMatch(/aria-pressed="true">\s*<svg class="ap-preview" data-preview="mending"/);
     }
   });

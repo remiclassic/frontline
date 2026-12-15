@@ -13,6 +13,14 @@ const triggers:Record<PowerId|SignatureUse['id'],string>={
   mending:'At rest, you or an ally at 70 HP or less',
   roots:'Foes within 14 m',
   veil:'Under distant fire while not attacking',
+  grapple:'Never · tap to grapple',
+  sentry:'Foot soldiers within 18 m',
+  bulwark:'When you or a close squadmate take damage',
+  rally:'Squad pinned or exhausted',
+  recall:'Never · tap to recall',
+  tracker:'A nearby beast trail or upgraded contact',
+  jammer:'Opposing foot soldiers within 12 m',
+  cache:'At rest with a nearby squadmate low on reserves',
   leader:'Squad pinned or exhausted',
   rifleman:'After a hit at 60 HP or less',
   medic:'Nearby bleeding or 60 HP or less',
@@ -33,7 +41,7 @@ export function autoTrigger(id:string):string {
 function distantThreat(m:Match) {
   const p=m.player, range=POWER_RADIUS.veil**2;
   if (m.hunt?.engaged && m.hunt.hp>0 && p.dist2(m.hunt)>range) return true;
-  if (m.frontier?.wild.beasts.some(b=>b.hp>0 && b.prey===p && p.dist2(b)>range)) return true;
+  if ((m.frontier??m.frostfall)?.wild.beasts.some(b=>b.hp>0 && b.prey===p && p.dist2(b)>range)) return true;
   return m.teams[1-p.team].some(s=>s.state==='alive' && !s.vehicle && p.dist2(s)>range &&
     (s.ai?.target===p || s===p.lastAttacker && m.time-p.lastHurtT<3));
 }
@@ -83,7 +91,7 @@ function needsSignature(m:Match, id:SignatureUse['id'], protectedNow:boolean) {
     case 'stonemaw': {
       if (id==='frostfang' && p.taggedFor>0) return true;
       if (id==='thornback' && protectedNow) return false;
-      const beasts=m.hunt?[m.hunt]:m.frontier?.wild.beasts??[];
+      const beasts=m.hunt?[m.hunt]:(m.frontier??m.frostfall)?.wild.beasts??[];
       return beasts.some(b=>threatened(p,b) &&
         (id==='thornback' || (id==='frostfang' ? b.attack==='frost' : b.attack==='charge' || b.attack==='slam')));
     }
@@ -104,6 +112,15 @@ export function tryAutoAbility(m:Match, picks:PowerId[], attacking:boolean):bool
         (m.time-p.lastHurtT<3 || p.suppress>=.4) && distantThreat(m)) return activatePower(m,'veil',true);
   }
   if (ready('roots') && activatePower(m,'roots',true)) return true;
+  if (ready('bulwark') && m.squad.some(s=>s.state==='alive'&&!s.vehicle&&m.time-s.lastHurtT<1&&s.dist2(p)<=25)
+      && activatePower(m,'bulwark',true)) return true;
+  if (ready('jammer') && activatePower(m,'jammer',true)) return true;
+  if (ready('sentry') && activatePower(m,'sentry',true)) return true;
+  if (ready('rally') && m.squad.some(s=>s.state==='alive'&&!s.vehicle&&s.dist2(p)<=100&&(s.suppress>=.4||s.stamina<.25))
+      && activatePower(m,'rally',true)) return true;
+  if (ready('cache') && p.speed<1 && m.squad.some(s=>s.state==='alive'&&!s.vehicle&&s.dist2(p)<=25&&lowSupplies(s))
+      && activatePower(m,'cache',true)) return true;
+  if (ready('tracker') && activatePower(m,'tracker',true)) return true;
   if (canSign && needsSignature(m,signature,protectedNow) && activateSignature(m,true)) return true;
   if (ready('mending') && p.speed<1 && activatePower(m,'mending',true)) return true;
   return ready('echo') && active!=='marksman' && activatePower(m,'echo',true);

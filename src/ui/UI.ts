@@ -7,6 +7,8 @@ import { FrontierPanel } from './FrontierPanel';
 import { FrontierLodge } from './FrontierLodge';
 import { FrontierHUD, frontierPins } from './FrontierHUD';
 import { FrostfallPanel } from './FrostfallPanel';
+import { withLockerLock } from '../loot/Store';
+import { RARITIES as lootTiers } from '../loot/Definitions';
 import { ZombieHUD, dawnGatePin, nightTrialPin, zombieBoard, zombieReport } from './ZombieHUD';
 import { nightReward } from './NightRewards';
 import { OPERATIONS, THREATS } from '../sim/FrontierRules';
@@ -175,6 +177,7 @@ const TEMPLATE = `
   <nav>
     <button class="mbtn primary" data-act="play">${warIcon('quick')}<span><b>Quick Play</b><i id="quickSub">Straight into a recommended battle</i></span></button>
     <div class="mgrid">
+      <button class="mtile" data-act="locker">${warIcon('inventory')}<span><b>Field locker</b><i>Gear, builds and crafting · L</i></span></button>
       <button class="mtile" data-act="story">${warIcon('campaign')}<span><b>Story Mode</b><i data-story-label>Start · 0/16 chapters</i></span></button>
       <button class="mtile" data-act="night-open">${hollowMark}<span><b>Zombie Survival</b><i>Hollow Night · Earn an undead skin</i></span></button>
       <button class="mtile" data-act="frost-open">${warIcon('map')}<span><b>Frostfall</b><i>City extraction · Offline PvE</i></span></button>
@@ -555,11 +558,23 @@ export class UI {
         this.updatePerspective();
         break;
       case 'field-shop': this.shop.show(); break;
+      case 'locker':
+        if(g.state==='results'&&g.frost)g.locker.open('records',undefined,false,{selected:'frostfall'});
+        else g.locker.open(g.state==='results'?'records':'inventory');
+        break;
       case 'pack-back': this.closeModal(); g.resume(); break;
       case 'pack': this.openModal('pack'); break;
       case 'packed': {
         const m = g.match!, p = m.player, pc = g.pc!, tag = el.dataset.pack!;
         const item = el.dataset.item as import('../sim/Match').Supply;
+        if(tag==='locker'){
+          void withLockerLock(()=>{
+            if(m!==g.match||this.modalKind!=='pack'||!el.isConnected)return;
+            this.packNote=g.lootView?.use(el.dataset.item as import('../loot/Types').Supply)??'Unavailable';
+            this.openModal('pack');
+          });
+          break;
+        }
         if (tag === 'wave' || tag === 'point' || tag === 'cheer' || tag === 'signal') {
           g.audio.whistle();
           p.gesture = tag; p.gestureUntil = m.time + 2;
@@ -908,13 +923,17 @@ export class UI {
       const button = (key:string, title:string, item = '', on = false) =>
         `<button class="ghost ${on ? 'selected' : ''}" data-act="packed" data-pack="${key}" data-item="${item}">${esc(title)}</button>`;
       const supplies = [['bandage','Bandages'],['smoke','Smoke'],['reserve','Reserve · 10 per pack']] as const;
+        const stores=g.lootView?.supplies;
+        const field=stores&&m.loot&&!m.loot.competitive?'<h3>Workshop supplies</h3>'+
+          button('locker','Dressing ×'+stores.medical,'medical')+button('locker','Ammo ×'+stores.ammo,'ammo')+
+          button('locker','Repair ×'+stores.repair,'repair'):'';
       box.innerHTML = head('Field Pack') +
         `<div class="pack-status" role="status">${esc(this.packNote || (g.touch ? 'Tap View while playing to switch perspectives.' : keyName(d.binds.KeyV ?? 'KeyV')+'  Camera  ·  '+keyName(d.binds.BracketRight ?? 'BracketRight')+'  Shoulder  ·  Backspace  Return'))}</div>
         ${p.vehicle?'':skills.map(skill=>'<p class="bdesc"><b>'+skill.name+' · '+skill.cooldown+'s cooldown</b>  '+skill.description+'</p>').join('')}
         <div class="pack-grid"><section><h3>Starting slot · next spawn</h3>
         ${p.slots.map((sl,i) => isFieldWeapon(sl.def.id)?'':button('slot', (i+1)+'  '+sl.def.name+'  ·  '+sl.ammo+'/'+sl.reserve,String(i),p.preferredSlot===i)).join('')}
         <h3>View · ${pc.thirdPerson ? 'Third person' : 'First person'}</h3>${button('camera',pc.thirdPerson ? 'Switch to first person' : 'Switch to third person')}${button('shoulder',pc.shoulder>0 ? 'Use left shoulder' : 'Use right shoulder')}</section>
-        <section><h3>Supplies</h3>${supplies.map(([k,n])=>m.parcel(p,k)?button('take','Collect '+n,k):'').join('')}
+          <section>${field}<h3>Supplies</h3>${supplies.map(([k,n])=>m.parcel(p,k)?button('take','Collect '+n,k):'').join('')}
         ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
         <h3>Signal your squad</h3>${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}${button('signal','Rally')}</section></div>
         ${m.squad.filter(s=>s.companion).map(s=>`<p class="prose"><b>${esc(s.name)} · ${s.ai?.trait ?? 'You'} · Bond ${s.companion!.bond}/100</b><br>${esc(s.companion!.bio)} · ${s.companion!.missions} missions · ${s.companion!.rescues} rescues · ${s.companion!.banners} captures</p>`).join('')}`;
@@ -1410,9 +1429,19 @@ export class UI {
     const el=$('results');
     el.className='screen show hnReport '+(m.winner===m.player.team?'win':'lose');
     el.innerHTML=zombieReport(m,g.returnsToCamp,fmtTime(m.time),esc,g.hollow);
+    el.querySelector('.hnStats')?.insertAdjacentHTML('afterend',this.lootReport());
     el.querySelector<HTMLButtonElement>('[data-act=again]')?.focus({preventScroll:true});
   }
 
+  lootReport(){
+    const v=this.game.lootView,summary=v?.field.summary;
+    if(!summary)return '';
+    const tier=v.reportItem&&lootTiers[v.reportItem.rarity];
+    const style=tier?'data-find style="--tier:'+tier.color+'"':'';
+    const label=tier?'<span data-label>'+tier.icon+' '+tier.name+'</span> · ':'';
+    return '<button class="ghost loot-result" '+style+' data-act="locker">'+label+esc(summary)+
+      (v.collectionComplete?' · Signatures complete · +3 star alloy':'')+' · View locker</button>';
+  }
   showResults(m: Match, earned: ReturnType<Career['record']> | null = null) {
     const p = m.playerSummary(), pt = p.team, el = $('results');
     const win = m.winner === pt, draw = m.winner < 0;
@@ -1430,6 +1459,7 @@ export class UI {
       ${m.rewards ? `<div class="xp">Squad of ${m.squad.length} · Vanguard ${m.rewards.ranks.Vanguard} · Commander ${m.rewards.ranks.Commander} · Scout ${m.rewards.ranks.Scout}</div>` : ''}
       ${campfire(m)?'<div class="xp">'+esc(campfire(m))+'</div>':''}
       <div class="replayActions">
+        ${this.lootReport()}
         ${this.game.film?.length?'<button class="btn" data-act="cinema">WATCH 3D REPLAY</button>':''}
         ${this.highlights.frames.length?'<button class="ghost" data-act="highlights">WATCH MAP REPLAY</button>':''}
       </div>
@@ -1437,6 +1467,13 @@ export class UI {
       <div class="acts">${this.game.rotation?'<button class="btn primary" data-act="nextRound">NEXT BATTLE</button>':''}<button class="btn primary" data-act="${this.game.expedition?'realm-return':'again'}">${this.game.expedition?(this.game.realmSaved?'RETURN TO KINGDOM':'UNSAVED · CHECK SLOT'):this.game.operation ? 'REPLAY' : 'PLAY AGAIN'}</button><button class="btn" data-act="menu">${this.game.returnsToCamp?'RETURN TO WARCAMP':'MAIN MENU'}</button></div>`;
     // Keep navigation reachable even when promotions, campaign outcomes
     // and the companion debrief all appear at once on a short display.
+    if(this.game.weekly){
+      const action=el.querySelector<HTMLButtonElement>('[data-act=again]')!;
+      if(win&&this.game.weekly.stage===2){
+        action.dataset.act='locker';
+        action.textContent='VIEW REWARDS';
+      }else action.textContent=win?'NEXT STAGE':'RETRY STAGE';
+    }
     const recap = document.createElement('div');
     recap.className = 'recap';
     while (el.children.length > 1) recap.append(el.firstElementChild!);
@@ -1507,7 +1544,12 @@ export class UI {
     $('kitOpen').hidden=fixed;
     m.shop.preview(c.id,kit.id);
     setText($('kitOpen'),'Kit · '+kit.title);
-    setHTML($('classInfo'), `${classMovement(c.id)}${esc(kit.id==='standard'?c.desc:kit.description)}<div class="perk">${esc(c.perk)}</div><div class="load">${kitSlots(kit,!!(m.hunt||m.frontier)).map((s,i) => `<span>${i===0 ? WEAPONS[m.shop.equipped].name+(m.shop.level?' · Tier '+m.shop.level:'') : WEAPONS[s].name}</span>`).join('')}<span>${c.grenades}× Frag</span></div>`);
+    const issued=kitSlots(kit,!!(m.hunt||m.frontier)).map((s,i)=>{
+      const gear=i<2&&WEAPONS[s].kind==='gun'?m.loot?.gear[i?'secondary':'primary']:undefined;
+      const name=gear?.name??(i===0 ? WEAPONS[m.shop.equipped].name+(m.shop.level?' · Tier '+m.shop.level:'') : WEAPONS[s].name);
+      return '<span>'+esc(name)+'</span>';
+    });
+    setHTML($('classInfo'), `${classMovement(c.id)}${esc(kit.id==='standard'?c.desc:kit.description)}<div class="perk">${esc(c.perk)}</div><div class="load">${issued.join('')}<span>${c.grenades}× Frag</span></div>`);
     const pts = m.spawnPoints(pt,true);
     if (!pts.some((q) => q.key === g.choice.spawn && q.ok)) g.choice.spawn = (pts.find((q) => q.ok) ?? pts[0]).key;
     setHTML($('spawns'), pts.map((q) => `<button class="card ${q.ok ? 'ok' : 'bad'} ${g.choice.spawn === q.key ? 'sel' : ''}" data-act="spawn" data-v="${q.key}" ${q.ok ? '' : 'disabled'}><span class="ico">${m.drop ? m.drop.active?'GO':'LZ' : q.kind === 'hq' ? 'HQ' : q.kind === 'rally' ? 'RP' : q.kind === 'fob' ? 'OP' : m.objectives[q.obj].def.id}</span><span><b>${esc(q.name)}</b><i>${esc(q.note)}</i></span><span class="tag">${q.ok ? 'Ready' : q.kind === 'fob' ? 'Unavailable' : 'Contested'}</span></button>`).join(''));

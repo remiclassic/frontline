@@ -10,6 +10,8 @@ import {HomeView} from './HomeView';
 import {Decorator} from './Decorator';
 import {Social} from './Social';
 import {HomeLife,homeVerb} from './HomeLife';
+import {readProfile} from '../../loot/Store';
+import {rackDisplay,rackLabel} from './WeaponRack';
 import './housing.css';
 
 const benches=[{x:-6.7,z:-2,y:FLOOR*3},{x:10.9,z:8,y:-.24}];
@@ -220,11 +222,15 @@ export class Residence {
     const awards=FURNITURE.filter(f=>f.award);
     const hunter=this.store.hunter;
     const count=awards.filter(f=>!furnitureLock(f,hunter,this.g.career.data)).length;
-    return (f?`<div class="hf-near">${furnitureIcon(f,p.dye)}<div><h3>${f.name}</h3><p>${f.story}</p>${button('home:use',homeVerb(p)??names[f.action],'','play',true)}</div></div>`:'')+
+    const rack=f?.id==='rack';
+    const story=rack?rackLabel(rackDisplay(readProfile())):f?.story;
+    const action=rack?button('locker:inventory:weapon','Change display','Equip a weapon','play',true):
+      f?button('home:use',homeVerb(p)??names[f.action],'','play',true):'';
+    return (f?`<div class="hf-near">${furnitureIcon(f,p.dye)}<div><h3>${f.name}</h3><p>${story}</p>${action}</div></div>`:'')+
       this.life.shortcuts(this.room)+
       `<p class="hl-room">Level ${s.level+1} · ${finishNames[s.wall]} · ${s.items.length} / ${capacity(id,s.level)} pieces · ${count} / ${awards.length} awards</p>`+
       grid(button('home:edit:'+id,'Decorate','Furniture & finishes','custom',true),button('home:invite','Invite company','A visit at home','record'),
-        button('stores','Storage','Furniture & materials'),button('homes','Directory','Homes & upgrades'),button('tailor','Wardrobe'),button('armory','Loadout'),
+        button('stores','Storage','Gear, materials & furniture'),button('homes','Directory','Homes & upgrades'),button('tailor','Wardrobe'),button('armory','Loadout'),
         button('archive','Service record'),button('photo','Photo mode'),button('board','Daily challenges'),button('hearth','My company'));
   }
   panel(page:string,back:boolean){
@@ -234,7 +240,9 @@ export class Residence {
     const stock=stores?this.store.stock():{};
     const body=dir?this.directory():!stores?this.apartment():
       grid(button('home:edit:'+this.room.id,'Furniture collection','Place, craft & purchase','custom',true),
-        button('works:craft','Guild stores','Materials & recipes'))+
+        button('works:craft','Guild stores','Materials & recipes'),
+        button('locker:stash','Personal stash','Retrieve field gear','catalog'),
+        button('locker:forge:stock','Field materials','Supplies & roll library','settings'))+
       '<h3>In storage</h3><p>'+FURNITURE.filter(f=>stock[f.id]>0).map(f=>f.name+' ×'+stock[f.id]).join(' · ')+'</p>'+
       '<h3>Materials</h3><p>'+(Object.entries(this.store.hunter.inventory).filter(([,n])=>n).map(([name,n])=>name+' ×'+n).join(' · ')||'Visit a gathering site to fill your stores.')+'</p>';
     const note=this.store.warning||this.note;

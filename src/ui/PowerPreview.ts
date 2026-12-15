@@ -2,9 +2,11 @@ import type { PowerId } from '../sim/Powers';
 
 export const powerColor:Record<PowerId,string>={
   bramble:'#cd9aff',echo:'#62cbff',spring:'#ffe166',mending:'#54ffd0',roots:'#ffad49',veil:'#97f684',
+  grapple:'#79f0fc',sentry:'#ff9857',bulwark:'#ffca52',rally:'#ffdb85',
+  recall:'#e8b3fd',tracker:'#67eec2',jammer:'#f392ff',cache:'#8ac3ff',
 };
 
-// In all six little scenes, the fox's paws rest on the same ground plane.
+// These scenes share a ground plane.
 const fox=`<g stroke="#161526" stroke-width="1.1" stroke-linejoin="round">
   <path fill="#dd823b" d="M75 33Q61 34 61 23Q68 23 76 29Z"/>
   <path fill="#ffe6bc" d="M61 23Q66 23 68 25L65 27V30Q61 28 61 23Z"/>
@@ -25,6 +27,20 @@ const plus='<path d="M-1.4-4H1.4V-1.4H4V1.4H1.4V4H-1.4V1.4H-4V-1.4H-1.4Z"/>';
 const leaf='<path d="M-5 3Q-5-4 5-3Q4 3-5 3L2-2Z"/>';
 
 const scenes:Record<PowerId,string>={
+  grapple:`<path d="M40 37H17L35 34 20 30 44 32ZM114 13L119 3 128 8 130 17 124 12 120 19Z"/>
+    <path d="M70 28L122 10" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <g class="ap-jump">${fox}</g>`,
+  sentry:`${fox}<path d="M34 36L43 21 52 36 43 30ZM36 25L33 16 43 10 53 16 50 25Z"/>
+    <circle fill="#fffaeb" cx="43" cy="18" r="4"/><path class="ap-blip" d="M40 18L14 6 37 21Z"/>`,
+  bulwark:`${bothSides('<path d="M37 36L32 17 47 5 58 12 68 3 77 8V36Z" stroke="currentColor" stroke-width="1.6" fill-opacity=".22"/><path d="M48 11L53 21 48 31 43 21Z"/>')}${fox}`,
+  rally:`${wave}<path fill="none" stroke="currentColor" stroke-width="2" d="M54 34V5Q38 0 25 7V23Q44 16 54 23Z"/>
+    <path class="ap-stars" d="M34 14L40 7 46 14 40 12Z"/>${fox}`,
+  recall:`${wave}${bothSides('<path class="ap-rise" d="M47 34V7H50V34ZM57 34V18H60V34ZM36 34V20H39V34Z"/>')}
+    <g class="ap-fade">${fox}</g>`,
+  tracker:`${wave}${bothSides('<g class="ap-blip"><path d="M33 25Q41 8 49 25Q49 30 41 28Q33 30 33 25Z"/><circle cx="32" cy="17" r="3"/><circle cx="41" cy="12" r="3"/><circle cx="50" cy="17" r="3"/></g>')}${fox}`,
+  jammer:`${bothSides('<path class="ap-rush" d="M57 9L32 18 46 22 26 36 57 22 44 17Z"/>')}${wave}${fox}`,
+  cache:`${fox}<path d="M27 17H55V35H27Z" fill-opacity=".3" stroke="currentColor" stroke-width="2"/>
+    <path d="M27 22H55V25H27ZM34 16H37V36H34ZM46 16H49V36H46Z"/><g transform="translate(41 10)"><g class="ap-rise">${plus}</g></g>`,
   bramble:`<g class="ap-ward" stroke="currentColor">
       <path fill-opacity=".22" d="M77 2Q89 8 99 8Q97 31 77 41Q57 31 55 8Q65 8 77 2Z" stroke-width="1.6"/>
       ${bothSides('<path fill-opacity=".16" d="M55 8L64 13L77 2L61 27L64 13M61 27L77 41L66 25Z"/>')}

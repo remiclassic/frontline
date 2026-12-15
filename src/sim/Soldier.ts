@@ -1,4 +1,5 @@
 import { Vector3 } from 'three/webgpu';
+import type { LootEffects } from '../loot/Effects';
 import { kitFor, kitSlots } from '../core/Kits';
 import { Gait } from './Gait';
 import { smoothstep } from '../core/math';
@@ -14,6 +15,7 @@ export interface Slot { def: WeaponDef; ammo: number; reserve: number; /** index
 
 /** Pure simulation state for one combatant (player or AI). No rendering concerns. */
 export class Soldier {
+  loot?:LootEffects;
   zombie: ZombieKind | null = null;
   zombieRise = 0;
   /** Keep hit volumes and the visible body together during emergence. */
@@ -199,12 +201,12 @@ export class Soldier {
     if(this.zombie==='colossus')return 2.54;
     return this.prone ? 0.34 : this.crouch ? 1.08-this.tuck : 1.62;
   }
-  get classSpeed() { return CLASSES[this.cls].speed * (this.taggedFor > 0 ? 0.55 : 1); }
+  get classSpeed() { return CLASSES[this.cls].speed * (this.taggedFor > 0 ? 0.55 : 1) * (this.loot?.speed??1); }
   /** hurt badly enough to slow down */
   get injured() { return this.state === 'alive' && (this.hp < MEDICAL.injuredHp || this.bleed > 0 && this.hp < 60); }
   get maxBandages() { return kitFor(this.cls,this.kit).dressings; }
   get maxSmoke() { return kitFor(this.cls,this.kit).smoke; }
-  get handling() { return CLASSES[this.cls].handling; }
+  get handling() { return this.loot?.grip??CLASSES[this.cls].handling; }
   get fireMode() { const sl = this.slot; return sl.def.modes[sl.mode % sl.def.modes.length]; }
   dist2(o: { pos: Vector3 }) { const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z; return dx * dx + dz * dz; }
 }

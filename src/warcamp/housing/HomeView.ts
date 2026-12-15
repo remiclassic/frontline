@@ -7,6 +7,8 @@ import { Inn } from './Inn';
 import { contactShade } from './InnDining';
 import { ROOMS, INN, type InnRoom } from './InnPlan';
 import { furniture, furnitureMesh, stampFurniture } from './Furniture';
+import { readProfile, LOCKER_KEY } from '../../loot/Store';
+import { rackDisplay, type RackDisplay } from './WeaponRack';
 import { elevation, footprint, floors, furnished, walls, type Housing, type Piece, type Suite } from './HomePlan';
 
 type Batch={mesh:T.Mesh; ends:number[]; blockers:Collider[]; signature:string};
@@ -23,6 +25,10 @@ export class HomeView {
   private cut?:InnRoom;
   private oldFirst=false;
   private previous?:Housing;
+  private rack?:RackDisplay;
+  private lockerChanged=(e:StorageEvent)=>{
+    if(e.key===LOCKER_KEY||e.key===null)this.refreshRack();
+  };
   private door=0;
   angle=.14;
   zoom=1;
@@ -33,6 +39,14 @@ export class HomeView {
     this.mark.visible=false;
     this.group.add(this.mark);
     g.gr.scene.add(this.group);
+    if(typeof window!=='undefined')window.addEventListener('storage',this.lockerChanged);
+  }
+  /** Closing the locker can change a rack without changing the home record.
+   * Defer the rebuild to the next tick so the editor's omit index survives. */
+  refreshRack(){
+    this.previous=undefined;
+    this.rack=undefined;
+    if(this.ghostId.startsWith('rack/'))this.clearGhost();
   }
   private release(b:Batch){
     b.mesh.removeFromParent();
@@ -44,10 +58,13 @@ export class HomeView {
   sync(h:Housing,omit=-1,force=false){
     if(!force&&this.previous===h)return;
     this.previous=h;
+    const racks=Object.values(h.rooms).some(room=>room.items.some(p=>p.id==='rack'));
+    if(racks)this.rack=rackDisplay(readProfile());
     for(const r of ROOMS){
       const s=h.rooms[r.id]??furnished(r);
       const skip=r===this.cut?omit:-1;
-      const signature=JSON.stringify([s,skip,!!h.rooms[r.id]]);
+      const rack=s.items.some(p=>p.id==='rack')?this.rack:undefined;
+      const signature=JSON.stringify([s,skip,!!h.rooms[r.id],rack]);
       const old=this.batches.get(r.id);
       if(old?.signature===signature)continue;
       if(old)this.release(old);
@@ -57,7 +74,7 @@ export class HomeView {
       for(const [index,p] of s.items.entries()){
         const f=furniture(p.id),y=r.y+elevation(s.items,p);
         if(index!==skip){
-          stampFurniture(a,p.id,p.x,y,p.z,yaw(p),p.dye,p.on);
+          stampFurniture(a,p.id,p.x,y,p.z,yaw(p),p.dye,p.on,rack);
           if(f.surface==='floor'){
             footprints.push({x:p.x,z:p.z,...footprint(p)});
           }
@@ -171,7 +188,8 @@ export class HomeView {
     if(!p||!this.cut)return;
     const f=furniture(p.id);
     if(!this.ghost){
-      this.ghost=furnitureMesh(p.id,p.dye,p.on);
+      if(p.id==='rack')this.rack=rackDisplay(readProfile());
+      this.ghost=furnitureMesh(p.id,p.dye,p.on,this.rack);
       this.ghostId=[p.id,p.dye,p.on].join('/');
       this.group.add(this.ghost);
     }
@@ -210,6 +228,7 @@ export class HomeView {
     this.w.tick(0,0,0,0,0,false,false);
   }
   dispose(){
+    if(typeof window!=='undefined')window.removeEventListener('storage',this.lockerChanged);
     this.clearGhost();
     this.mark.geometry.dispose();
     release(this.mark);

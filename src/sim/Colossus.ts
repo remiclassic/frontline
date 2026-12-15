@@ -428,7 +428,8 @@ export class Colossus {
     if(!u || s.state!=='alive' || !(s.cls==='engineer'||s.cls==='crewman') || !this.inReach(s,u) || dt<=0) return false;
     const p=this.worst(u),old=u.hp[p];
     if(old>=100) return false;
-    u.hp[p]=Math.min(100,old+dt*(s.cls==='engineer'?25:16));
+    u.hp[p]=Math.min(100,old+dt*(s.cls==='engineer'?25:16)*(s.loot?.repair??1));
+    m.fieldSupport(s,'repair',u.hp[p]-old);
     if(old<20 && u.hp[p]>=20) award(m,s,35,PART_NAMES[p]+' back online');
     else if(old<100 && u.hp[p]===100) award(m,s,8,'Maintenance');
     if((this.activity.get(s)??0)<=m.time) {
@@ -478,6 +479,8 @@ export class Colossus {
   hit(part:number,dmg:number,by:Soldier) {
     const unit=this.unit(Math.floor(part/PARTS.length)),p=PARTS[part%PARTS.length];
     if(!unit || unit.team===by.team || !p) return;
+    const shield=unit.shieldUntil>this.m.time && !disabled(unit,'shield');
+    if (by.loot && !by.vehicle) dmg*=by.loot.plating(shield || p==='shield');
     this.damage(unit,p,dmg*(by.cls==='marksman'?.13:.085),by);
   }
   blast(x:number,y:number,z:number,dmg:number,by:Soldier|null,radius=8) {

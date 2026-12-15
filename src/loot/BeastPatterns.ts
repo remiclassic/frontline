@@ -1,5 +1,5 @@
 import { FIELD_IDS, type FieldId } from '../core/FrontierLedger';
-import type { PowerId } from './SkillCatalog';
+import type { PowerId } from '../sim/Powers';
 import { roll } from './Economy';
 import { countedMaterial, PARTS, type Cost, type Offer, type Profile, type Slot } from './Types';
 

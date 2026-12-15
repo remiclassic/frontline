@@ -2,6 +2,7 @@
 export const ACTIONS: [string, string][] = [
   ['Minus', 'Ability 1'], ['Equal', 'Ability 2'],
   ['Slash', 'Class or crafted signature'],
+  ['Semicolon', 'Collect field loot'],
   ['Enter', 'Call personal mech'],
   ['Comma', 'Iron Colossus commands (hold)'],
   ['Digit9', 'Match shop · buy and upgrade'],
@@ -20,6 +21,7 @@ export const ACTIONS: [string, string][] = [
 const IDS = new Set(ACTIONS.map((a) => a[0]));
 
 export function keyName(code: string) {
+  if (code === 'Semicolon') return ';';
   if (code === 'Minus') return '-';
   if (code === 'Equal') return '=';
   if (code === 'Slash') return '/';

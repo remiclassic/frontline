@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
 import { WEAPONS } from '../config';
+import { buildStats, weaponStats } from '../loot/Build';
+import { readProfile } from '../loot/Store';
 import { savedKit, saveKit, setKitItem } from '../core/Kits';
 import { arsenal, arsenalItem, familyIds } from '../core/Arsenal';
 import { GeoAcc, release, sharedMat, UNIT } from '../world/Geo';
 import { RangeBook, relayLeg, games, positions, bonuses, type Stance, type GameId } from './RangeBook';
-import { button } from './Guide';
+import { button, grid } from './Guide';
 import { site } from './Places';
 import type { Walker } from './Walker';
 
@@ -200,6 +202,8 @@ export class Practice {
   private done=new Set<string>();
   private streak=0;
   private rounds=0;
+  private activeDef=WEAPONS.rifle;
+  private weakpoint=0;
   private refill=0;
   private feedback='';
   private feedbackTime=0;
@@ -211,7 +215,18 @@ export class Practice {
   get aiming() { return !!this.mode&&this.mode!=='race'; }
   private get choice(){return this.borrowed||savedKit(this.game.choice.cls).slots[0];}
   private get selected(){return this.aiming?this.walker.item:this.choice;}
-  panel(){return this.book.panel(this.best,this.choice);}
+  panel(){
+    const profile=readProfile(), options:string[]=[];
+    for (const weapon of ['primary','secondary'] as const) {
+      const item=profile.items.find(i=>i.id===profile.equipped[weapon]);
+      if (!item) continue;
+      const def=weaponStats(item,buildStats(profile,{weapon}));
+      options.push(button('practice:free:'+item.baseId,item.name,
+        'Try '+weapon+' · '+Math.round(def.dmg)+' damage · '+(profile.mods[item.id]?.length??0)+' mods','training'));
+    }
+    return (options.length?'<p>Free practice uses your equipped locker gear. Timed challenges use standard gear.</p>'+grid(...options):'')+
+      this.book.panel(this.best,this.choice);
+  }
   picker(){return this.book.picker(this.selected);}
   browse(){this.book.family=arsenalItem(this.selected)!.family;}
   group(id:string){const a=arsenal.find(a=>a.family===id);if(a)this.book.family=a.family;}
@@ -244,7 +259,21 @@ export class Practice {
     this.feedbackTime=0;
     this.walker.item=id;
     this.walker.rangeSwing=0;
-    this.rounds=WEAPONS[id].mag;
+    this.activeDef=WEAPONS[id];
+    this.walker.rangeFinish=undefined;
+    this.weakpoint=0;
+    if (this.mode==='free') {
+      const p=readProfile(), weapon=a.slot==='secondary'?'secondary':'primary';
+      const item=p.items.find(i=>i.id===p.equipped[weapon]&&i.baseId===id);
+      if (item) {
+        const stats=buildStats(p,{weapon});
+        this.activeDef=weaponStats(item,stats);
+        this.weakpoint=stats.weakpoint;
+        const mods=(p.mods[item.id]??[]).map(k=>p.items.find(i=>i.id===k)!.baseId);
+        this.walker.rangeFinish={item,mods};
+      }
+    }
+    this.rounds=this.activeDef.mag;
     this.refill=0;
     this.zoom=false;
     this.walker.rangeZoom=1;
@@ -347,7 +376,7 @@ export class Practice {
   }
 
   private tag(){
-    const w=this.walker,a=arsenalItem(w.item)!,def=WEAPONS[w.item];
+    const w=this.walker,a=arsenalItem(w.item)!,def=this.activeDef;
     const cam=this.game.gr.camera,dir=cam.getWorldDirection(this.direction);
     const melee=a.family==='melee';
     if(this.mode==='range')this.started=true;
@@ -416,7 +445,9 @@ export class Practice {
       if(!next)return this.finish();
       this.select(next);
     }
-    this.say((gold?'Bullseye! ':'')+'+'+points+(this.streak>=3?' · '+this.streak+' streak':''));
+    const damage=def.dmg*(gold?1+this.weakpoint/100:1);
+    const detail=w.rangeFinish?' · '+damage.toFixed(1)+' damage':'';
+    this.say((gold?'Bullseye! ':'')+'+'+points+detail+(this.streak>=3?' · '+this.streak+' streak':''));
   }
 
   private finish() {
@@ -458,14 +489,14 @@ export class Practice {
       if(this.mode!=='range'||this.started)this.clock+=dt;
       this.flash-=dt;this.cooldown-=dt;this.feedbackTime-=dt;
       if(this.mode==='range'&&this.time>=duration){this.finish();return this.result;}
-      const kit=WEAPONS[w.item];
+      const kit=this.activeDef;
       if(this.refill>0){
         this.refill-=dt;
         if(this.refill<=0)this.rounds=kit.mag;
       }
       if(this.cooldown<=0&&this.refill<=0&&(input.btnPressed[0]||(input.buttons[0]||this.touchHeld)&&kit.auto))this.tag();
       if(this.result)return this.result;
-      const active=WEAPONS[w.item],a=arsenalItem(w.item)!;
+      const active=this.activeDef,a=arsenalItem(w.item)!;
       const melee=a.family==='melee';
       const focus=!melee&&(this.zoom||input.buttons[2]);
       w.rangeZoom=focus?Math.min(3,Math.max(1.5,active.zoom)):1;
@@ -480,7 +511,7 @@ export class Practice {
         this.mode==='tour'?this.done.size+'/98':this.book.stamps.size+'/98 stamped';
       const supply=melee?'∞':this.refill>0?'Refill '+this.refill.toFixed(1)+'s':this.rounds+'/'+active.mag;
       const tip=this.feedbackTime>0?this.feedback:!this.started?(input.touchMode?'Tap the action button':input.padActive?'RT':'Click')+' to start':this.hits+'/'+this.shots+' hits';
-      return `${games[this.mode as GameId]} · ${status}   |   ${a.name} · ${supply} · ${positions[w.rangePose]}   |   ${this.score} pts · ${tip}${this.warning?' · Session only':''}`;
+      return `${games[this.mode as GameId]} · ${status}   |   ${active.name} · ${supply} · ${positions[w.rangePose]}   |   ${this.score} pts · ${tip}${this.warning?' · Session only':''}`;
     }
     if (!this.started && distance > .15) this.started = true;
     for (const [x,z] of posts) {
@@ -510,6 +541,7 @@ export class Practice {
     this.marker.removeFromParent();
     this.setPose('standing');
     w.rangeZoom=1;w.rangeSwing=0;
+    w.rangeFinish=undefined;
     this.frame.visible=true;
     w.item = this.previous.item;
     w.poseFirst(this.previous.first);

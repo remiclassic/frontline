@@ -106,8 +106,8 @@ export class Frontier extends FrontierField {
   }
   capacity(c:Carrier){
     if('spec' in c)return (c.variant==='airship'?2500:c.variant==='train'?5000:capacities[c.type])+
-      (c.team===this.m.player.team?this.bonus.vehicle:0);
-    return (c.cls==='support'?40:20)+(c.isPlayer?this.bonus.pack:0)+(activeSignature(this.m,c)==='stonemaw'?10:0);
+      (c.team===this.m.player.team?this.bonus.vehicle:0)+(this.m.fleet?.freight(c)??0);
+    return (c.cls==='support'?40:20)+(c.isPlayer?this.bonus.pack+(c.loot?.base.carry??0):0)+(activeSignature(this.m,c)==='stonemaw'?10:0);
   }
   load(s:Soldier){
     return this.value(this.cargo(s))+(s.vehicle&&s.vehicle.driver===s?this.value(this.cargo(s.vehicle)):0);

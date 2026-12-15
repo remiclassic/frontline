@@ -187,6 +187,7 @@ export class HuntsUI {
       <section><div class="huntSummary">${portrait(r.id)}</div><div>
         <small>${r.breaks} / 3 plates broken · ${r.saved?'+'+r.xp+' XP':'Unsaved'}</small>
         <strong>${r.won?b.trophy:'Time expired'}</strong>
+        ${g.ui.lootReport()}
         ${r.won?`<div class="huntItems">${Object.entries(r.loot).map(([name,n])=>item(name,'+'+n)).join('')}</div>`:`<p>${b.hint}</p>`}
         ${r.valley?`<p class="huntFine">Party tally · ${tally(r.valley.boars,'boar')} · ${r.valley.leaders}/3 leaders · ${r.valley.caves}/5 caves sealed<br>${tally(r.valley.stuns,'stun')} · ${tally(r.valley.allyHits,'companion hit')}</p>`:''}
         ${r.mountain?`<p class="huntFine">Party tally · ${r.id==='frostfang'?(r.mountain.foes===1?'1 wolf':r.mountain.foes+' wolves'):tally(r.mountain.foes,'stone foe')} · ${r.mountain.sites}/3 ${r.id==='frostfang'?'braziers lit':'pillars broken'}<br>${tally(r.mountain.openings,'stun')} · ${tally(r.mountain.allyHits,'companion hit')}</p>`:''}

@@ -1,5 +1,5 @@
 // Exercise the real deployed loadout and HUD with isolated browser storage.
-// Run node tools/abilities.mjs [--touch]. FIELD_BUILD is a build directory,
+// Run node tools/abilities.mjs [--touch] [--gadgets]. FIELD_BUILD is a build directory,
 // FIELD_SITE is the published site root, including the trailing slash.
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
@@ -65,7 +65,8 @@ try {
   await click('[data-act=abilities]');
   await click('.ap-pins button:last-child');
   await click('.ap-options [data-v=mending]');
-  assert.equal(await page.locator('.ap-options .ap-preview').count(),6);
+  assert.equal(await page.locator('.ap-options .ap-preview').count(),14);
+  assert.equal(await page.locator('.ap-options button[disabled]').count(),8);
   await snap('picker');
   await click('#modalBox [data-act=close]');
   await click('#deployBtn');
@@ -312,6 +313,41 @@ try {
     await snap('distance');
     await click('.t-aim');
     await page.waitForSelector('#scope',{state:'hidden'});
+  }
+  if(process.argv.includes('--gadgets')){
+    // In the disposable development profile, acquire two real modules and
+    // select their base versions from the class picker on the next mission.
+    assert(!process.env.FIELD_SITE&&!process.env.FIELD_BUILD,'Gadget grants require the development build.');
+    await page.goto(base+'play.html?map=valley&webgl&debug&nowarm&lootLab&'+(touch?'touch':'notouch'));
+    await page.waitForFunction(()=>window.lootLab&&__game.bootMs>0);
+    await page.evaluate(()=>{
+      for(const baseId of ['sentry','bulwark']){
+        const result=window.lootLab.spawn({kind:'skill',baseId,rarity:3});
+        if(!result.ok)throw Error(result.message);
+      }
+      document.querySelector('#loot-lab').remove();
+      const g=__game;
+      g.settings.set('touchAutoAbilities',false);
+      g.choice.cls='rifleman';
+      g.startMatch(false,false,{...g.battle,map:'valley',mode:'conquest',teamSize:8,layer:'standard'});
+    });
+    await page.waitForSelector('#deploy.show');
+    await click('#kitOpen');
+    await click('[data-act=abilities]');
+    assert.equal(await page.locator('.ap-options button[disabled]').count(),6);
+    await click('.ap-pins button:first-child');
+    await click('.ap-options [data-v=sentry]');
+    await click('.ap-pins button:last-child');
+    await click('.ap-options [data-v=bulwark]');
+    await snap('gadget-picker');
+    await click('#modalBox [data-act=close]');
+    await click('#deployBtn');
+    await page.waitForSelector('#abilityBar [data-icon=sentry][aria-disabled=false]');
+    await press('Minus');
+    await page.waitForFunction(()=>__game.match.powers.sentry?.until>__game.match.time);
+    await press('Equal');
+    await page.waitForFunction(()=>__game.match.powers.bulwark?.shield===60);
+    await snap('gadgets');
   }
   assert.deepEqual(errors,[]);
 } finally {

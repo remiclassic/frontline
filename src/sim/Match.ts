@@ -1,4 +1,6 @@
 import { Assignments } from './Assignments';
+import type { LootEffects } from '../loot/Effects';
+import type { Fleet } from '../loot/Fleet';
 import { CAMP, siteObstacle } from './BuildSites';
 import { arsenalItem } from '../core/Arsenal';
 import type { BeastId } from '../core/Hunts';
@@ -11,7 +13,7 @@ import { clearFieldSlot, isFieldWeapon, placeFieldCaches, type FieldCache } from
 import { Destruction } from './Destruction';
 import { SectorRewards } from './SectorRewards';
 import { activeSignature, inRallyRange, type SignatureUse } from './Signatures';
-import { absorbBramble, updatePowers, type PowerId, type PowerUse } from './Powers';
+import { absorbBramble, absorbBulwark, updatePowers, type PowerId, type PowerUse } from './Powers';
 import { Skydrop } from './Skydrop';
 import { Colossus } from './Colossus';
 import { colossusMode, mechMode } from '../config';
@@ -57,7 +59,7 @@ export interface Objective {
   idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
 export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast' | 'colossus' | 'chain' | 'propane'; collider?:Collider; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
 export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number; owner: Soldier; rest: boolean; smoke: boolean; }
-interface Missile { pos: Vector3; dir: Vector3; range: number; owner: Soldier; aircraft: Vehicle }
+interface Missile { pos: Vector3; dir: Vector3; range: number; owner: Soldier; aircraft: Vehicle; speed?:number }
 const muzzle = new Vector3(), shotDir = new Vector3();
 export interface SmokeCloud { closure?:number[]; id: number; x: number; y: number; z: number; r: number; life: number; }
 export interface Rally { id: number; team: number; x: number; y: number; z: number; uses: number; }
@@ -93,6 +95,8 @@ const _p = { x: 0, z: 0 };
 
 /** Authoritative match simulation: rules, combat resolution, entities. Emits events; never touches the scene. */
 export class Match {
+  loot?:LootEffects;
+  fleet?:Fleet;
   readonly shop: FieldShop;
   readonly caches: FieldCache[];
   readonly destruction = new Destruction(this);
@@ -710,6 +714,7 @@ export class Match {
     s.dragging = null; s.carrying = false; s.draggedBy = null;
     s.lastHurtT = -99;
     s.equip(!!this.hunt || !!this.frontier || !!this.frostfall);
+    s.loot?.spawn(s);
     s.swimming = s.showBody = s.airborne = s.vaulting = false;
     s.gestureUntil = s.tagReady = s.taggedFor = s.speed = s.walkPhase = 0;
     s.gait = new Gait();
@@ -944,16 +949,21 @@ export class Match {
     else if (by.cls === 'medic' && by.medSupply >= 5) by.medSupply -= 5;
     else return false;
     t.bleed = 0; t.treatT = 0;
-    t.hp = Math.min(100, t.hp + MEDICAL.bandageHeal);
+    t.hp = Math.min(100, t.hp + MEDICAL.bandageHeal * (by.loot?.healing??1));
     if (by !== t) by.score += 20;
     if (t.ai && t.team === this.player.team && t.squad === this.player.squad && Math.random() < 0.5) this.radio(t.team, t, RADIO2.patched);
     this.ev.emit('bandaged', { target: t, by });
     return true;
   }
+  /** Only applied allied support from the active player can earn service
+   * credit. Callers exclude self-care, passive regeneration and building. */
+  fieldSupport(by:Soldier,kind:'healing'|'repair',amount:number) {
+    if (by===this.player && amount>0 && !this.over) this.ev.emit('fieldSupport',{kind,amount});
+  }
   /** Healing from a medical kit. Returns the health actually given; it costs supplies and closes any wound. */
   kitHeal(by: Soldier, t: Soldier, amount: number): number {
     if (t.state !== 'alive') return 0;
-    const can = Math.min(amount, 100 - t.hp, by.medSupply / MEDICAL.healCost);
+    const can = Math.min(amount * (by.loot?.healing??1), 100 - t.hp, by.medSupply / MEDICAL.healCost);
     if (t.bleed && by.medSupply > 0) {
       // The medic can finish before a squadmate's own dressing does.
       t.bleed = 0;
@@ -962,6 +972,7 @@ export class Match {
     }
     if (can <= 0) return 0;
     t.hp += can; by.medSupply = Math.max(0, by.medSupply - can * MEDICAL.healCost);
+    if (by!==t && t.team===by.team) this.fieldSupport(by,'healing',can);
     return can;
   }
   /** First aid for a downed soldier by someone who cannot revive: the timer holds for a while. Once per casualty. */
@@ -1179,7 +1190,7 @@ export class Match {
     return holders.length >= lim ? holders[0] : null;
   }
   /** Effort that is not sprinting: a jump or a vault. */
-  exert(s: Soldier, cost: number) { s.stamina = Math.max(0, s.stamina - cost*this.pace.exertion); s.staminaT = this.time; if (s.stamina <= 0) s.winded = true; }
+  exert(s: Soldier, cost: number) { s.stamina = Math.max(0, s.stamina - cost*this.pace.exertion*(s.loot?.exertion??1)); s.staminaT = this.time; if (s.stamina <= 0) s.winded = true; }
 
   addMark(team: number, kind: Mark['kind'], x: number, y: number, z: number, by: string, label = '', life = SPOT_LIFE.ping, soldier: Soldier | null = null, vehicle: Vehicle | null = null): Mark {
     // re-reporting the same contact refreshes its mark instead of stacking a second one
@@ -1357,16 +1368,21 @@ export class Match {
     else if (r.type === 'soldier') this.hitSoldier(s, r.soldier!, dmg, head, weapon);
     else if (r.type === 'vehicle') {
       const v = r.vehicle!;
-      if (v.alive && v.team !== s.team) { this.damageVehicle(v, dmg * v.spec.bulletFactor, s); this.ev.emit('hit', { attacker: s, vehicle: v, head: false, killed: false }); }
+      if (v.alive && v.team !== s.team) {
+        const hp=v.hp;
+        this.damageVehicle(v, dmg * v.spec.bulletFactor * (!s.vehicle && s.loot ? s.loot.plating() : 1), s);
+        this.ev.emit('hit', { attacker: s, vehicle: v, head: false, killed: false, damaging:v.hp<hp });
+      }
     }
   }
 
   private hitSoldier(s: Soldier, target: Soldier, dmg: number, head: boolean, weapon = s.slot.def.name) {
     let mul = head ? 1.9 : 1;
     if (!s.isPlayer) mul *= target.isPlayer ? 0.5 * DIFFICULTY[this.battle.difficulty].dmg : 0.75;
+    if (s.loot && !s.vehicle && s.team!==target.team) mul*=s.loot.strike(head,false,target);
     if (target.team === s.team) mul *= 0.4;
-    const killed = this.damage(target, dmg * mul, s, head, false, weapon);
-    this.ev.emit('hit', { attacker: s, target, head, killed });
+    const hp=target.hp, killed = this.damage(target, dmg * mul, s, head, false, weapon);
+    this.ev.emit('hit', { attacker: s, target, head, killed, damaging:target.hp<hp });
   }
 
   /** Resolve the whole fan before damage so a fallen actor cannot expose a second one mid-volley. */
@@ -1422,7 +1438,8 @@ export class Match {
     gun.ammo--;
     shooter.lastShotT = this.time;
     if (missile) {
-      this.missiles.push({ pos: muzzle.clone(), dir: shotDir.clone(), range: gun.range, owner: shooter, aircraft: v });
+      this.missiles.push({ pos: muzzle.clone(), dir: shotDir.clone(), range: gun.range, owner: shooter, aircraft: v,
+        speed:125*(shooter.loot?.flightSpeed(v)??1) });
       gun.side *= -1;
       this.ev.emit('shot', { s: shooter, def: null, mounted: true, missile: true, cannon: true,
         ox, oy, oz, ex: ox + dx * 6, ey: oy + dy * 6, ez: oz + dz * 6, type: 'none' });
@@ -1432,7 +1449,7 @@ export class Match {
         ox, oy, oz, ex: ox + dx * r.t, ey: oy + dy * r.t, ez: oz + dz * r.t,
         type: r.type, mat: r.mat, nx: r.nx, ny: r.ny, nz: r.nz });
       this.suppressAlong(shooter, ox, oy, oz, dx, dy, dz, r.t, .16, r.soldier);
-      this.impact(shooter, r, 32, r.head, 'Mounted gun');
+      this.impact(shooter, r, 32*(shooter.loot?.vehiclePower(v)??1), r.head, 'Mounted gun');
     }
     return true;
   }
@@ -1441,18 +1458,19 @@ export class Match {
   private updateMissiles(dt: number) {
     for (let i = this.missiles.length - 1; i >= 0; i--) {
       const missile = this.missiles[i], { pos, dir, owner, aircraft } = missile;
-      const r = this.trace(owner.team, pos.x, pos.y, pos.z, dir.x, dir.y, dir.z, Math.min(125 * dt, missile.range), aircraft, owner);
+      const r = this.trace(owner.team, pos.x, pos.y, pos.z, dir.x, dir.y, dir.z, Math.min((missile.speed??125) * dt, missile.range), aircraft, owner);
       pos.addScaledVector(dir, r.t);
       missile.range -= r.t;
       if (r.type === 'none' && missile.range > 0) continue;
       this.missiles.splice(i, 1);
       if (r.type === 'none') continue;
+      const power=owner.loot?.vehiclePower(aircraft)??1;
       if (r.vehicle?.alive && r.vehicle.team !== owner.team) {
-        this.damageVehicle(r.vehicle, 215, owner);
+        this.damageVehicle(r.vehicle, 215*power, owner);
         this.ev.emit('hit', { attacker: owner, vehicle: r.vehicle, head: false, killed: !r.vehicle.alive });
       }
       pos.addScaledVector(dir, -.15);
-      this.explode(pos.x, pos.y + .12, pos.z, 6.6, 140, owner, 'Air missile', false);
+      this.explode(pos.x, pos.y + .12, pos.z, 6.6, 140*power, owner, 'Air missile', false);
     }
   }
 
@@ -1485,10 +1503,11 @@ export class Match {
     if (r.type !== 'none') {
       const target = r.soldier, vehicle = r.vehicle;
       const hp = target?.hp ?? vehicle?.hp ?? 0;
-      if (target) this.damage(target, frame?.power ?? (big ? 400 : 160), shooter, false, true, wname);
-      if (vehicle?.alive && vehicle.team !== shooter.team) this.damageVehicle(vehicle, frame?.power ?? (big ? 950 : 190), shooter);
-      if(!frame || big)this.explode(ex - dx * 0.2, ey - dy * 0.2 + 0.1, ez - dz * 0.2, frame ? 4.2 : big ? 7.5 : 4.6, frame ? 65 : big ? 230 : 90, shooter, wname, false);
-      else if (r.type === 'colossus') this.colossus?.hit(r.part, frame.power, shooter);
+      const power=shooter.loot?.vehiclePower(v)??1;
+      if (target) this.damage(target, power*(frame?.power ?? (big ? 400 : 160)), shooter, false, true, wname);
+      if (vehicle?.alive && vehicle.team !== shooter.team) this.damageVehicle(vehicle, power*(frame?.power ?? (big ? 950 : 190)), shooter);
+      if(!frame || big)this.explode(ex - dx * 0.2, ey - dy * 0.2 + 0.1, ez - dz * 0.2, frame ? 4.2 : big ? 7.5 : 4.6, power*(frame ? 65 : big ? 230 : 90), shooter, wname, false);
+      else if (r.type === 'colossus') this.colossus?.hit(r.part, frame.power*power, shooter);
       // The blast can finish the direct target. Confirm it last so splash
       // damage on a bystander doesn't replace the player's hit marker.
       if (target && target.hp < hp) this.ev.emit('hit', { attacker: shooter, target, head: false, killed: target.state !== 'alive' });
@@ -1514,8 +1533,16 @@ export class Match {
     if(this.colossus) amount*=this.colossus.protect(t);
     if (this.rewards && t === this.player && t.team === 0) amount *= 1 - this.rewards.protection / 100;
     if(activeSignature(this,t)==='rifleman') amount*=.85;
+    if(this.powers.bulwark){
+      amount=absorbBulwark(this,t,amount);
+      if(amount<=0)return false;
+    }
     if (t===this.player && this.powers.bramble) {
       amount=absorbBramble(this,amount);
+      if (amount<=0) return false;
+    }
+    if (this.loot && t.team===this.player.team) {
+      amount=this.loot.absorb(t,amount,attacker===null&&!source);
       if (amount<=0) return false;
     }
     if(amount>=t.hp && this.zombies?.saveHeart(t))return false;
@@ -1648,6 +1675,9 @@ export class Match {
   damageVehicle(v: Vehicle, amount: number, attacker: Soldier | null) {
     if (!v.alive) return;
     if(v.mech?.frame==='siege' && v.abilityUntil>this.time)amount*=.5;
+    if (v.driver?.loot) amount*=v.driver.loot.vehicleArmor(v);
+    if(this.fleet)amount=this.fleet.absorb(v,amount);
+    if(amount<=0)return;
     if(v.mech && v.driver?.isPlayer && amount>0)this.ev.emit('mechImpact',{v,amount,attacker});
     v.hp -= amount;
     // a solid hit can also damage what makes the vehicle move or what it carries
@@ -2176,10 +2206,12 @@ export class Match {
     return '';
   }
   /** Mend a friendly structure (repair tool, or engineers standing by). Returns the health given. */
-  repairStructure(st: Structure, amount: number) {
+  repairStructure(st: Structure, amount: number, by?:Soldier) {
+    if (by?.loot) amount*=by.loot.repair;
     if (!st.done) { st.progress = Math.min(1, st.progress + amount / (STRUCTS[st.kind].time * 45)); return amount; }
     const n = Math.min(amount, st.maxHp - st.hp);
     st.hp += n;
+    if (by && by.team===st.team) this.fieldSupport(by,'repair',n);
     return n;
   }
   /** The friendly structure a soldier is looking at from close by. */
@@ -2544,8 +2576,13 @@ export class Match {
    * Mend a vehicle. Field repairs take the hull to three quarters (a vehicle specialist, a repair station or the base
    * take it all the way), then restore mobility, then equipment. Returns what was worked on, or '' when nothing needed it.
    */
-  repairVehicle(v: Vehicle, amount: number, full: boolean): '' | 'hull' | 'mobility' | 'equipment' {
+  repairVehicle(v: Vehicle, amount: number, full: boolean, by?:Soldier): '' | 'hull' | 'mobility' | 'equipment' {
+    if (by?.loot) amount*=by.loot.repair;
     const cap = v.spec.hp * (full ? 1 : 0.75), c = (amount / v.spec.hp) * 1.6;
+    if (by && by.team===v.team && v.alive) {
+      const missing=v.hp<cap?cap-v.hp:(1-(v.mob<1?v.mob:v.eqp))*v.spec.hp/1.6;
+      this.fieldSupport(by,'repair',Math.min(missing,amount));
+    }
     if (v.hp < cap) { v.hp = Math.min(cap, v.hp + amount); return 'hull'; }
     if (v.mob < 1) { v.mob = Math.min(1, v.mob + c); return 'mobility'; }
     if (v.eqp < 1) { v.eqp = Math.min(1, v.eqp + c); return 'equipment'; }
@@ -2602,7 +2639,7 @@ export class Match {
       return;
     }
     q.idleT=0;
-    if (Math.abs(v.speed)<1) this.repairVehicle(q,32*dt,true);
+    if (Math.abs(v.speed)<1) this.repairVehicle(q,32*dt,true,v.driver);
     const slack=v.spec.hz+q.spec.hz+1;
     if (d<=slack) return;
     // Use normal vehicle motion and collision for the follower.
@@ -3112,6 +3149,7 @@ export class Match {
     this.updateGrenades(dt);
     this.updateMissiles(dt);
     const vehicleStart=performance.now();
+    this.fleet?.tick(this,dt);
     for (const v of this.vehicles) if (v.tow) this.pullTow(v,dt);
     for (const v of this.vehicles) {
       const { x, y, z } = v.pos, { yaw, railDistance, alive } = v;

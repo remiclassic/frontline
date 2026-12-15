@@ -1,6 +1,6 @@
 import { arsenalItem, type Family } from '../core/Arsenal';
 import type { Item, Kind, Slot } from './Types';
-import type { PowerId } from './SkillCatalog';
+import type { PowerId } from '../sim/Powers';
 
 export const UPGRADED_DEVICES:Record<PowerId,string>={
   mending:'Medic drone · Your healing field follows you on foot.',

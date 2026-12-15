@@ -188,6 +188,8 @@ export class FoundryView {
     const key=keyName(settings.data.binds.Enter??'Enter').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
     const call=touch?'tap <strong>Call mech</strong>':`press <strong>${this.g.input?.padActive?'LT + Y':key}</strong>`;
     return button('modal:mech','Customize my mech',spec.name+' · '+MECH_CHARMS[mech.charm],'custom',true)+
+      grid(button('locker:garage:'+mech.frame,'Mech hangar','Systems & livery','battle'),
+        button('locker:forge:mech','Mech parts','Craft frame gear','settings'))+
       button('modal:mechBattles','Mech battles','Mech Clash · Relay Control')+
       `<h3>Foundry cameras</h3><div class="wc-lenses" role="group" aria-label="Foundry cameras">${cameras.map((name,i)=>
         `<button data-camp="lens:${i}" aria-pressed="${i===this.selected}">${name}</button>`).join('')}</div>

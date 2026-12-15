@@ -29,7 +29,7 @@ function deploy(mode:'battle'|'hunt'|'wild'|'night'='battle') {
 test('unavailable powers keep all charges, including empty pulses and a mist with no patients',()=>{
   const m=deploy(), p=m.player;
   const ids=Object.keys(POWERS) as PowerId[];
-  expect(ids).toHaveLength(6);
+  expect(ids).toHaveLength(14);
   for (const id of ids) {
     p.airborne=true;
     expect(activatePower(m,id)).toBe(false);

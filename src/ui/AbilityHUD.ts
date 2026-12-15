@@ -22,6 +22,7 @@ export class AbilityHUD {
   readonly root=document.createElement('div');
   private readonly title=document.createElement('div');
   private readonly stock=document.createElement('div');
+  private readonly shield=document.createElement('div');
   private readonly row=document.createElement('div');
   private readonly mode=document.createElement('div');
   private readonly flare:CastFlare;
@@ -49,7 +50,9 @@ export class AbilityHUD {
     this.stock.setAttribute('aria-valuemin','0');
     this.stock.setAttribute('aria-valuemax',String(emberLimit));
     this.stock.setAttribute('aria-label','Embers · '+emberCost+' per cast');
-    this.root.append(this.title,this.stock,this.row);
+    this.shield.className='ability-shield';
+    this.shield.hidden=true;
+    this.root.append(this.title,this.stock,this.row,this.shield);
     hud.append(this.root);
   }
 
@@ -62,6 +65,9 @@ export class AbilityHUD {
     if (this.root.hidden!==hidden) this.root.hidden=hidden;
     if (hidden) return this.flare.hide();
     const crown=m.zombies?.crown;
+    const shield=Math.ceil(m.loot?.shield??0);
+    if(this.shield.hidden!==!shield)this.shield.hidden=!shield;
+    if(shield)text(this.shield,'Shield '+shield);
     if(this.stock.hidden===!!crown){
       this.stock.hidden=!crown;
       this.root.classList.toggle('crowned',!!crown);
@@ -114,9 +120,11 @@ export class AbilityHUD {
     const active=s.activeFor>0, time=active?s.activeFor:s.readyIn, duration=active?s.duration:s.cooldown;
     const remaining=time>0?(time<1?Math.max(.1,Math.ceil(time*10)/10):Math.ceil(time))+'s':'';
     const note='shield' in s && s.shield>0 ? String(Math.ceil(s.shield)) : '';
+    const charges='maxCharges' in s && s.maxCharges>1 ? s.charges+'/'+s.maxCharges : '';
     const status=remaining?(active?'Active ':'Ready in ')+remaining:s.blocked || 'Ready';
     const trigger=auto ? autoTrigger(s.id) : '';
-    const info=(key?key+' · ':'')+s.name+' · '+status+(note?' · '+note+' shield':'')+' · '+s.description+
+    const info=(key?key+' · ':'')+s.name+' · '+status+(note?' · '+note+' shield':'')+
+      (charges?' · '+charges+' charges':'')+' · '+s.description+
       (trigger?' · Auto · '+trigger:'');
     if (el.title!==info) {
       el.title=info;
@@ -128,7 +136,8 @@ export class AbilityHUD {
       (active?' live':disabled?' spent':'')+(pressed?' pressed':'')+(time>0?' timed':'');
     if (el.className!==classes) el.className=classes;
     text(cap,key);
-    text(badge,note);
+    text(badge,note||charges);
+    badge.classList.toggle('charges',!!charges&&!note);
     text(clock,remaining);
     text(label,s.name);
     const width=duration && time>0?Math.round(100*(active?time/duration:1-time/duration)):0;

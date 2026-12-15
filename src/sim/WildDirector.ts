@@ -468,7 +468,7 @@ export class WildDirector {
       const dx=b.pos.x-x,dy=b.pos.y+b.spec.height-y,dz=b.pos.z-z;
       const dist=Math.hypot(dx,dy,dz),gap=Math.max(0,dist-b.spec.radius);
       if(gap>=radius || gap>.1 && this.m.col.raycast(x,y,z,dx/dist,dy/dist,dz/dist,gap,obstruction)) continue;
-      b.hurt(this,s,damage*(1-gap/radius),3);
+      b.hurt(this,s,damage*(1-gap/radius),3,false);
     }
   }
   update(dt:number) {

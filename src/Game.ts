@@ -47,7 +47,15 @@ import { OBJ_DEFS, HQ, MAP, BRIDGE, riverX, setActiveMap } from './world/Layout'
 import { MAPS, MECH_MAP_IDS } from './world/maps';
 import { loadMech } from './core/Mechs';
 import { keyName } from './core/Bindings';
-import { MODES, MECH_WRECKS } from './config';
+import { MODES, MECH_WRECKS, TEAMS } from './config';
+import { Locker } from './ui/Locker';
+import { LootView } from './render/LootView';
+import { readProfile, withLockerLock } from './loot/Store';
+import { weeklyOperation, type OperationRun } from './loot/Operations';
+import { legendaryMission } from './loot/Legendary';
+import { equipLoot } from './loot/Effects';
+import { Fleet } from './loot/Fleet';
+import { grantReward } from './loot/Rewards';
 import type { MapDef } from './world/MapDef';
 import { loadCustomMaps } from './world/MapStore';
 import { Match } from './sim/Match';
@@ -182,6 +190,9 @@ export class Game {
   private useCamp = false;
   get returnsToCamp() { return this.useCamp; }
   readonly story=new StoryRun();
+  readonly locker=new Locker(legendary=>this.startWeekly(legendary));
+  weekly?:OperationRun;
+  lootView?:LootView;
   readonly hollow=new HollowNight();
   storyField?:StoryPhase;
   choice = { team: 0, cls: 'rifleman' as ClassId, spawn: 'hq' };
@@ -298,7 +309,9 @@ export class Game {
     // Open shared fields in setup. A link alone should never overwrite saved custom settings.
     const skyfall=qs.has('skyfall');
     const field=qs.get('field') || (skyfall?'ravenspike':null);
-    if(qs.has('frostfall')) this.ui.openModal('frostfall');
+    if(import.meta.env.DEV&&qs.has('lootLab'))void import('./dev/LootLab').then(mod=>mod.installLootLab());
+    if(qs.has('locker')) this.locker.open();
+    else if(qs.has('frostfall')) this.ui.openModal('frostfall');
     else if(qs.has('story')) this.ui.openModal('story');
     else if(qs.has('zombies')) this.ui.openModal('zombies');
     else if(qs.has('parkour')) this.startTraining('parkour');
@@ -863,6 +876,16 @@ export class Game {
   }
   /** Recommended battle, no questions: straight past the deployment screen into the field as the current class. */
   quickPlay() { this.autoDeploy = true; this.startMatch(false, false, this.recommended()); }
+  startWeekly(legendary=false){
+    const p=readProfile(),low=!!this.touch||this.settings.data.quality==='low';
+    const op=legendary?legendaryMission(p,low):weeklyOperation(p,low);
+    if(!op.battle){this.ui.note('Operation complete · New route on Monday');return;}
+    if(this.state==='results')this.quit();
+    if(this.state!=='menu')return;
+    this.choice.team=0;
+    this.startMatch(false,false,op.battle,null,null,null,undefined,undefined,undefined,
+      'run' in op?op.run:{week:op.week,stage:op.stage});
+  }
   startMarch(cls: ClassId) {
     this.choice = { team: 0, cls, spawn: 'hq' };
     this.autoDeploy = true;
@@ -945,8 +968,9 @@ export class Game {
     this.autoDeploy=!!(phase.hunt||phase.frontier);
     this.startMatch(false,false,phase.battle,phase.scenario??null,null,null,phase.hunt,phase.frontier);
   }
-  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null,hunt?:HuntOrder,frontier?:FrontierOrder,night?:NightDifficulty) {
+  startMatch(training: boolean, custom = false, preset: BattleConfig | null = null, scenario: Scenario | null = null, expedition:Expedition|null=null,rotation:Rotation|null=null,hunt?:HuntOrder,frontier?:FrontierOrder,night?:NightDifficulty,weekly?:OperationRun) {
     this.leaveCamp();
+    this.weekly=weekly;
     this.night=night;
     this.frontierOrder=frontier;
     this.huntOrder=hunt;
@@ -977,7 +1001,7 @@ export class Game {
         this.active.layer = l.id; swap = !!l.swap;
         // Custom Battle applies a named layer when the player picks it.
         // Keep any weather or time changes made after that selection.
-        if ((!custom || this.battle.layer==='random') && !expedition && !hunt && !frontier && !night && !this.storyField) {
+        if ((!custom || this.battle.layer==='random') && !expedition && !hunt && !frontier && !night && !this.storyField && !weekly) {
           if (l.time) this.active.time = l.time;
           if (l.weather && def.weather.allowed.includes(l.weather)) this.active.weather = l.weather;
         }
@@ -1007,6 +1031,8 @@ export class Game {
   private disposeMatch() {
     this.frost?.dispose();
     this.frost=undefined;
+    this.lootView?.dispose();
+    this.lootView=undefined;
     this.parkour?.dispose();
     this.parkour=null;
     this.zombieSession?.dispose();
@@ -1066,6 +1092,16 @@ export class Game {
     if(run?.checkpoint&&this.settings.data.dayCycle)this.hour=(this.hour+run.checkpoint.time*24/(dayMinutes*60))%24;
     this.match = m;
     this.battleClock.reset();
+    if(!this.testing&&!this.training&&!this.simRng&&!this.bench&&!this.storyField){
+      const profile=readProfile();
+      equipLoot(m,profile,!!(m.mechs?.arena||m.drop||m.colossus?.symmetric));
+      m.fleet=new Fleet(profile,!!m.loot?.competitive);
+      // The city has its own chain of custody, including the loss of unbanked items.
+      if(!m.frostfall){
+        this.lootView=new LootView(this,m,profile,!!(this.operation||this.expedition||this.scenario||this.weekly));
+        this.lootView.field.operation=this.weekly;
+      }
+    }
     this.pc = new PlayerController(m, this.input, this.settings, this.gr.camera);
     // Resolve one snapshot per character, shared by the body and first-person hands.
     const hunter=loadHunter(),career=this.career.data;
@@ -1182,7 +1218,15 @@ export class Game {
       if(m.mechs?.arena)this.ui.toast('Mech lost','Fresh frame in 4 seconds','e');
     } });
     m.ev.on('matchEnd', () => {
-      if(this.storyField&&m===this.match)this.story.settle(m);
+      if(this.storyField&&m===this.match){
+        const chapterId=this.story.id,index=this.story.progress.battles;
+        this.story.settle(m);
+        if(!this.story.replay&&(this.story.data.progress[chapterId]?.battles??0)>index){
+          const map=this.mapId,faction=TEAMS[m.player.team].faction;
+          void withLockerLock(()=>grantReward({id:'story-'+chapterId+'-'+index,source:'campaign',map,risk:1,
+            complete:true,won:m.winner===m.player.team,faction}));
+        }
+      }
       const won=m.winner===m.player.team;
       this.endT=m.hunt||m.frontier||m.zombies||m.frostfall?1.5:3;
       if(m.colossus?.assault?.revealing && this.state==='deploy'){
@@ -1202,7 +1246,7 @@ export class Game {
   }
 
   get teamLocked() {
-    return !!(this.frostOrder || this.storyField || this.huntOrder || this.frontierOrder || this.night || this.expedition || this.operation || this.match?.player.spawnCount ||
+    return !!(this.frostOrder || this.weekly || this.storyField || this.huntOrder || this.frontierOrder || this.night || this.expedition || this.operation || this.match?.player.spawnCount ||
       this.match?.scenario?.journey || this.scenario && loyalty.includes(this.scenario));
   }
   setTeam(t: number) {
@@ -1375,6 +1419,7 @@ export class Game {
   quit() {
     this.frost?.save();
     this.frostOrder=undefined;
+    this.weekly=undefined;
     const wasStory=!!this.storyField;
     if(wasStory)this.story.cancel();
     this.closePhoto();
@@ -1407,6 +1452,7 @@ export class Game {
   }
   restart() {
     if(this.frostOrder){this.quit();this.ui.openModal('frostfall');return;}
+    if(this.weekly){const legendary=!!this.weekly.legendary;this.quit();return this.startWeekly(legendary);}
     if(this.parkour) return this.startTraining('parkour');
     if (this.preset?.flagship) return this.startMarch(this.choice.cls);
     if(this.storyField){this.quit();return}
@@ -1547,7 +1593,14 @@ export class Game {
       this.ui.toast('Window controls', 'Mouse or arrow keys to look · Esc pauses', 'f');
     };
     inp.onKey = (code) => {
+      if(this.locker.active)return;
       if(this.ui.frostKey(code))return;
+      if(code==='KeyL'&&this.state==='menu'&&!this.ui.modalOpen&&!this.ui.story.film&&!this.camp){
+        this.locker.open();return;
+      }
+      if(this.state==='playing'&&(code==='Semicolon'||inp.padActive&&code==='KeyE')&&this.lootView?.take()){
+        inp.pressed.delete(code);return;
+      }
       if(this.state==='menu'&&this.camp?.arena){this.camp.arena.key(code);return;}
       if (this.sectorChoice?.key(code)) return;
       if(this.dbg.on&&code==='F4'){
@@ -1764,6 +1817,7 @@ export class Game {
     const baseDt = this.bench ? 1 / 60 : Math.min(raw, 0.05);
     const dt = this.state === 'command' && this.match ? this.match.control.step(baseDt) : baseDt;
     const m = this.match, inp = this.input, ui = this.ui;
+    if(this.locker.active){inp.endFrame();return;}
     const lodScale = this.gr.lodScale;
     if (this.views) {
       this.views.lodScale = lodScale;
@@ -1977,6 +2031,7 @@ export class Game {
         this.effects.update(dt, cam, m);
       }
     }
+    this.lootView?.update();
     if(this.state==='playing'&&this.settings.data.companions)this.dialogue?.update(this.gr.snowing||this.mapId.startsWith('frost'));
     // March disables ground wildlife for the assault. The distant shoal
     // belongs to the landscape and has no interaction with the simulation.

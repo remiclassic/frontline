@@ -67,7 +67,8 @@ export function signatureState(m:Match) {
   const readyIn=Math.max(0,(m.signature?.readyAt??0)-m.time);
   const activeFor=activeSignature(m,p)===skill.id ? m.signature!.until-m.time : 0;
   const blocked=castBlock(m) ?? (skill.id==='medic' && p.medSupply<=0 ? 'Restock the medical kit' : undefined);
-  return { ...skill, readyIn, activeFor, blocked };
+  return { ...skill, cooldown:skill.cooldown*(1-(m.loot?.base.cooldown??0)/100),
+    duration:skill.duration*(1+(m.loot?.base.duration??0)/100), readyIn, activeFor, blocked };
 }
 
 function refresh(s:Soldier) {
@@ -115,7 +116,7 @@ export function activateSignature(m:Match, automatic=false):boolean {
   if (skill.blocked) return deny(skill.blocked);
   if (skill.readyIn>0) return deny(skill.name+' · Ready in '+Math.ceil(skill.readyIn)+'s');
   const targets:SignatureUse['targets']=[];
-  let result=skill.duration+'s';
+  let result=Number(skill.duration.toFixed(1))+'s';
   switch (skill.id) {
     case 'leader': {
       let count=0;
@@ -152,7 +153,7 @@ export function activateSignature(m:Match, automatic=false):boolean {
     case 'engineer': {
       const st=m.structureAt(p,3.4);
       if (st && (!st.done || st.hp<st.maxHp)) {
-        m.repairStructure(st,140);
+        m.repairStructure(st,140,p);
         targets.push(p.pos.clone().set(st.x,st.y,st.z));
         m.ev.emit('repairSpark',{x:st.x,y:st.y+1,z:st.z});
         result=st.label;
@@ -172,7 +173,7 @@ export function activateSignature(m:Match, automatic=false):boolean {
         if (d<distance) { nearest=v; distance=d; }
       }
       if (nearest) {
-        result=nearest.spec.name+' · '+m.repairVehicle(nearest,120,true);
+        result=nearest.spec.name+' · '+m.repairVehicle(nearest,120,true,p);
         targets.push(nearest.pos.clone().setY(nearest.pos.y+nearest.spec.height*.7));
         m.ev.emit('repairSpark',{x:nearest.pos.x,y:nearest.pos.y+1,z:nearest.pos.z});
       } else {

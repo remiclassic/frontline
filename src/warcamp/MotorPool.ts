@@ -145,6 +145,9 @@ export class MotorPool {
       `<p>${this.index+1} / ${vehicles.length} · ${v.spec.seats} seats · ${Math.round(v.spec.maxSpeed*3.6)} km/h</p>`+
       (drivable?button('drive','Start course',this.best?'Best '+this.best.toFixed(2)+' s':'Seven gates & parking','play',true):'<p>Display only on the ground course.</p>')+
       button('drill:'+lesson.id,lesson.title+' lesson')+
+      grid(button(v.variant==='standard'?'locker:garage:'+v.type:'locker:garage','Garage',
+        v.variant==='standard'?'Systems & livery':'Fleet loadouts','battle'),
+        button('locker:forge:vehicle','Vehicle parts','Craft vehicle gear','settings'))+
       '<h3>Paint · '+c.name+'</h3>'+grid(...COSMETICS.vehicle.items.map(item=>button('paint:'+item.id,item.name,
         this.g.career.data.look.vehicle===item.id?'Equipped':this.g.career.unlocked('vehicle',item.id)?'Available':'Preview · '+needText(item.need))))+
       (can&&!saved?button('paintSave','Apply paint','','custom',true):'');

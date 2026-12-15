@@ -165,7 +165,7 @@ export class MechBay {
     const m=this.m,p=v.driver;
     if(!v.mech || !p || !v.alive || m.over || v.abilityReady>m.time) return false;
     const f=MECH_FRAMES[v.mech.frame];
-    v.abilityReady=m.time+f.cooldown;
+    v.abilityReady=m.time+f.cooldown*(m.fleet?.drive(v)==='relay'?.85:1);
     v.abilityUntil=m.time+f.duration;
     let spotted=0;
     if(v.mech.frame==='scout'){
@@ -213,15 +213,18 @@ export class MechBay {
     if(boost && frame==='support' && v.driver){
       for(const ally of m.vehicles){
         if(!ally.alive || ally.team!==v.team || ally.hp>=ally.spec.hp || ally.pos.distanceToSquared(v.pos)>22**2)continue;
-        ally.hp=Math.min(ally.spec.hp,ally.hp+60*dt);
+        const repaired=Math.min(ally.spec.hp-ally.hp,60*dt*(v.driver.loot?.repair??1));
+        ally.hp+=repaired;
+        if (ally!==v) m.fieldSupport(v.driver,'repair',repaired);
         if(Math.floor(m.time*3)!==Math.floor((m.time-dt)*3))m.ev.emit('repairSpark',{x:ally.pos.x,y:ally.pos.y+1.8,z:ally.pos.z});
       }
     }
     const c=Math.cos(v.turretYaw),s=Math.sin(v.turretYaw);
     const length=Math.max(1,Math.hypot(v.throttle,v.steerIn));
-    const max=v.spec.maxSpeed*(boost && frame==='assault'?1.47:1)/length;
-    b.vx=damp(b.vx,(-s*v.throttle-c*v.steerIn)*max,8,dt);
-    b.vz=damp(b.vz,(-c*v.throttle+s*v.steerIn)*max,8,dt);
+    const max=v.spec.maxSpeed*(boost && frame==='assault'?1.47:1)*(v.driver?.loot?.vehicleSpeed(v)??1)/length;
+    const response=m.fleet?.drive(v)==='stride'?10:8;
+    b.vx=damp(b.vx,(-s*v.throttle-c*v.steerIn)*max,response,dt);
+    b.vz=damp(b.vz,(-c*v.throttle+s*v.steerIn)*max,response,dt);
     const reverse=b.vx*s+b.vz*c>.05;
     const face=Math.hypot(b.vx,b.vz)>.4?yawTo(b.vx,b.vz)+(reverse?Math.PI:0):v.turretYaw;
     v.steer=clamp(angleDiff(v.yaw,face),-1,1);

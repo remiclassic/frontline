@@ -15,6 +15,7 @@ import { SwimHand } from './viewmodel/SwimHand';
 import { buildModel, buildModels, type Model } from './viewmodel/Equipment';
 import { presentation, readTuning, items, OPEN_HAND } from './viewmodel/Poses';
 import { flashStar } from './CombatShapes';
+import { fitOrnaments, type FieldFinish } from './LootAppearance';
 
 export { buildModels };
 
@@ -138,8 +139,19 @@ export class ViewModel {
   }
   bind(m:Match){
     this.motion.bind(m);
+    if (m.loot) for (const item of [m.loot.gear.primary,m.loot.gear.secondary]) {
+      if (item) fitOrnaments(this.modelFor(item.baseId),{item,mods:m.loot.mods[item.id]});
+    }
     m.ev.on('control',({player})=>this.resetPresentation(player.slot.def.id));
     m.ev.on('spawn',s=>{if(s===m.player)this.resetPresentation(s.slot.def.id);});
+  }
+  private preview?:FieldFinish;
+  private clearPreview?:()=>void;
+  practiceFinish(finish?:FieldFinish){
+    if (finish===this.preview) return;
+    this.clearPreview?.();
+    this.preview=finish;
+    this.clearPreview=finish && fitOrnaments(this.modelFor(finish.item.baseId),finish);
   }
   /** A new owner or studio seek starts a fresh presentation. Ordinary
    * slot changes still play the outgoing item's entire holster phase. */

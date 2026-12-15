@@ -101,6 +101,7 @@ export class FrontierPanel {
         <div><small>Your army’s cargo</small>
           <div class="wfLoot">${manifest(bank)||'No cargo recovered'}</div>
           <p>Personal deliveries earned ${f.personal} value.${!f.extracted?' Unsecured cargo was lost.':''}</p>
+          ${g.ui.lootReport()}
           <p>${saved?'Saved locally · +'+f.xp+' Hunter Mastery XP':'Save failed. Check available storage before leaving.'}</p>
           ${campaign?'<p><b>Grand Campaign</b> · '+campaign+'</p>':''}
         </div><aside><small>Mission board</small>

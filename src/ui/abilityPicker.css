@@ -61,6 +61,8 @@
 .ability-picker .ap-fixed b{color:var(--ap-gold)}
 .ability-picker [role=status]{color:#e5d9c7;font-size:.93em;margin:.6em 0}
 .ability-picker .ap-options{margin-bottom:.8em}
+:is(#ui,#warcamp) .ability-picker .ap-options button:disabled{cursor:default;opacity:.76;filter:none;border-color:#564e42}
+.ability-picker .ap-locked{color:#ffdd98;font-size:.95em}
 :is(#ui,#warcamp) .ability-picker .ap-options button{
   justify-content:flex-start;align-items:stretch;flex-direction:column;gap:.28em;
   text-align:left;padding:.65em .7em;line-height:1.24;

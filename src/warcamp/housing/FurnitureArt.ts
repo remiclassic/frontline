@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import { GeoAcc, UNIT } from '../../world/Geo';
 import { fin, loft, mix, plate, shade, transformSince, type V3 } from '../../render/creatures/Sculpt';
 import type { Furniture } from './FurnitureCatalog';
+import { drawRack, type RackDisplay } from './WeaponRack';
 
 const dark=0x391f20, oak=0x995333, walnut=0x5d3024, cut=0xc67b42, clay=0xbf5e37;
 const ink=0x1e2331, iron=0x3a3741, gilt=0xe6a344, gold=0xffdc81, brass=0xb56c32;
@@ -11,10 +12,11 @@ const cushion=(dye:number)=>mix(dye,0x462333,.29);
 
 /** Draw directly into an existing batch. The fit encloses all the trim, even
  * curled horns and flower petals, so edits cannot exceed the declared bounds. */
-export function drawFurniture(a:GeoAcc,item:Furniture,dye:number,on:boolean,x=0,y=0,z=0,yaw=0){
+export function drawFurniture(a:GeoAcc,item:Furniture,dye:number,on:boolean,x=0,y=0,z=0,yaw=0,rack?:RackDisplay){
   const start=a.vertexCount;
   const m=new Maker(a,item,dye,on);
-  m.build();
+  if(item.id==='rack')drawRack(a,dye,rack);
+  else m.build();
   const bounds=new T.Box3(),v=new T.Vector3();
   for(let i=start*3;i<a.pos.length;i+=3)bounds.expandByPoint(v.fromArray(a.pos,i));
   const size=bounds.getSize(v),center=bounds.getCenter(new T.Vector3());

@@ -1,4 +1,7 @@
 import type { Game } from '../Game';
+import type { LockerPage } from '../ui/Locker';
+import type { FieldId } from '../core/FrontierLedger';
+import { readProfile } from '../loot/Store';
 import { CLASS_IDS, type Weather } from '../config';
 import { fieldBattle, suggestedSettings } from '../core/Battlefields';
 import { skyfallFields } from '../core/Rotation';
@@ -19,6 +22,7 @@ import { classPortrait, fillPortraits } from '../ui/Portraits';
 import { archive,household,profile,projectsPage } from './Household';
 import { Homecoming } from './Homecoming';
 import { RiverClub } from './RiverClub';
+import { OffDuty } from './OffDuty';
 import { Practice } from './Practice';
 import { CrownArena } from './CrownArena';
 import { Fitting } from './Fitting';
@@ -35,17 +39,16 @@ import { site } from './Places';
 import { Residence,frontGate } from './housing/Residence';
 import { hud, campHeader, characterCard, hero, quick, lodgePanel, button, grid, nearest, campMap, marker } from './Guide';
 import { campSection, warTable } from './WarTable';
-import { inventory, missionBoard } from './CampSections';
 import { marchBrief, marchRole } from './MarchBrief';
+import { inventory, missionBoard } from './CampSections';
 import './warcamp.css';
 import './warTable.css';
 import './campSections.css';
 import './shop.css';
-import { OffDuty } from './OffDuty';
-import './offDuty.css';
-import './tavernGames.css';
 import './social.css';
 import './crafting.css';
+import './offDuty.css';
+import './tavernGames.css';
 
 const roleKey='frontline.warcamp.class.v1';
 const orbitHint='Look around to orbit · Move to stop';
@@ -58,8 +61,6 @@ const shortcuts:Record<string,string> = {
 
 export class Warcamp {
   readonly walker:Walker;
-  private offDuty:OffDuty;
-  get interior(){return this.offDuty?.interior;}
   readonly residence:Residence;
   readonly practice:Practice;
   arena?:CrownArena;
@@ -78,6 +79,8 @@ export class Warcamp {
   readonly conversations=new Conversations();
   readonly hearth=new Hearth();
   readonly river:RiverClub;
+  private offDuty:OffDuty;
+  get interior(){return this.offDuty?.interior;}
   private homecoming:Homecoming;
   private resources:Gathering;
   private tables:CraftTables;
@@ -166,7 +169,8 @@ export class Warcamp {
     const d=this.hearth.data;
     text($('home-name'),d.wins>d.feasts?'Victory supper':'My company');
     $('home').classList.toggle('gold',d.wins>d.feasts);
-    this.homecoming.sync(d,BEAST_IDS.filter(id=>hunt.records[id].wins>0),hunt.frontier?.trophy);
+    const trophy=readProfile().display as FieldId|'';
+    this.homecoming.sync(d,BEAST_IDS.filter(id=>hunt.records[id].wins>0),trophy||hunt.frontier?.trophy);
     this.residents.syncCompany(d,hunt);
   }
   private setupControls() {
@@ -482,6 +486,19 @@ export class Warcamp {
     const h=this.hearth,i=Number(arg);
     this.feedback='';
     switch(id) {
+      case 'locker':{
+        g.input.unlock();
+        // The third segment is the station's specialty. Enter the appropriate
+        // tab directly so players return to the same counter on close.
+        const initial=!kit||kit==='operation'?undefined:
+          arg==='records'?{selected:kit}:arg==='garage'?{section:'systems',selected:kit}:
+          arg==='forge'&&kit==='stock'?{section:kit}:{filter:kit};
+        g.locker.open((arg||'inventory') as LockerPage,()=>{
+          this.refresh();
+          this.residence.view.refreshRack();
+        },kit==='operation',initial);
+        break;
+      }
       case 'life':{
         const home=this.residence;
         if(this.page==='life'){
@@ -846,6 +863,28 @@ export class Warcamp {
     if(id==='workshop'&&d.levels.workshop)body+=b('river','Fish at East Bridge','Travel to the fishing club','play');
     if(id==='fire')body+=d.wins>d.feasts?b('feast','Join victory supper','Celebrate at the hearth','campaign',true):b('hearth','Share a meal','Choose a companion','record');
     if(this.conversations.complete&&!d.courier&&id==='hall')body+=b('delivery','Claim 3 crowns','Crown Courier','record',true);
+    if(id==='market'||id==='quick')body=grid(b('locker:inventory','Field locker','Gear, stash & builds · L','catalog',true),
+      b('locker:vendor','Quartermaster','Weekly faction offers','custom'))+body;
+    if(id==='armory'||id==='tailor')body=grid(
+      id==='armory'?b('locker:forge:weapon','Gunsmith','Weapon blueprints','settings'):
+        b('locker:forge:armor','Armorer','Armor & set patterns','custom'),
+      b('locker:build','Field loadout','Gear & saved builds','catalog'))+body;
+    if(id==='workshop')body=grid(b('locker:forge','Gear workshop','All field blueprints','catalog'),
+      b('locker:forge:skill','Technology lab','Craft skill modules','settings'))+body;
+    if(id==='lodge')body=grid(b('locker:forge:hunt','Beast specialist','Craft with harvested parts','settings'),
+      b('locker:records:hunts','Trophy display','Choose a lodge trophy','record'))+body;
+    if(id==='training'||id==='infirmary'||id==='barracks'){
+      const trainer=b('locker:skills','Skill trainer','Modules & specializations','training');
+      body=(id==='barracks'?grid(trainer,b('locker:stash','Personal storage','Retrieve stashed gear','catalog')):
+        id==='infirmary'?grid(trainer,b('locker:forge:supply','Field supplies','Craft consumables','settings')):trainer)+body;
+    }
+    if(id==='board'||id==='hall'){
+      const records=b('locker:records','Field records','Weekly goals & targeted loot','record');
+      body=(id==='hall'?grid(b('locker:records:rep','Faction headquarters','Reputation & merchant access','campaign'),records):
+        grid(b('locker:records:operation','Weekly operation','Three battles · Earn a signature item','campaign',true),
+          b('locker:records:legendary','Legendary mission','View objectives & rewards','scenario'))+records)+body;
+    }
+    if(id==='shop')body+=b('locker:vendor','Quartermaster','Faction offers','custom');
     if(id!=='command'&&id!=='march'&&id!=='emotes'&&id!=='buildview'){
       const stationHeader=id==='market'||id==='board'||id==='tailor'||id==='barracks';
       if(p&&!stationHeader)body=`<p class="wc-speech"><strong>${p.host}</strong> · ${p.line}</p>`+body;
@@ -889,6 +928,9 @@ export class Warcamp {
   }
   key(code:string):boolean {
     const {g,walker:w}=this;
+    if(code==='KeyL'&&!g.ui.modalOpen&&(this.browsing||this.canBrowse)&&this.page!=='decorate'){
+      this.act('locker:inventory');return true;
+    }
     if(code==='F3')return false;
     if(this.page==='decorate'&&!g.ui.modalOpen&&this.residence.editor.key(code))return true;
     if(!g.ui.modalOpen&&this.offDuty.keypress(code))return true;

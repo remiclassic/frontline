@@ -7,7 +7,7 @@ import { keyName } from '../core/Bindings';
 import { savedKit } from '../core/Kits';
 import { RARITIES } from '../loot/Catalog';
 import { classPortrait, fillPortraits } from './Portraits';
-const esc=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
+import { escapeText as esc } from './LockerCommon';
 import './frostfall.css';
 
 const mission=(id:string)=>FROST_MISSIONS.find(m=>m.id===id)??FROST_MISSIONS[0];
@@ -283,7 +283,7 @@ export class FrostfallPanel {
       <section><strong>Lost · ${r.lost.length}</strong><ul>${inventory(r.lost)}</ul>${!won&&r.lost.length?'<p>'+this.recovery()+'</p>':''}</section></div>`:
       '<p class="ffSummary" role="alert">'+esc(f.error)+' No payout confirmed. Retry before leaving.</p>'}
       <footer><button data-act="quit">${g.returnsToCamp?'Warcamp':'Menu'}</button>
-      ${r?'<button data-act="frost-open" class="ffGo">Plan next trip ➜</button>':
+      ${r?'<button data-act="locker">Locker</button><button data-act="frost-open" class="ffGo">Plan next trip ➜</button>':
         '<button data-act="frost-retry" class="ffGo">Retry save</button>'}</footer></article>`;
     el.querySelector<HTMLButtonElement>('.ffGo')?.focus({preventScroll:true});
   }

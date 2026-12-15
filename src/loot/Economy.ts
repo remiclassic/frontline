@@ -4,7 +4,7 @@ import { MECH_FRAMES } from '../core/Mechs';
 import { BEAST_PATTERNS, beastPatterns } from './BeastPatterns';
 import { garageCost, platforms, recoverModule, refit, vehicles } from './Fleet';
 export { platforms } from './Fleet';
-import { POWERS } from './SkillCatalog';
+import { POWERS } from '../sim/Powers';
 import { FACTIONS } from '../sim/Factions';
 import { canRoll, compatible, generateItem, MAX_UPGRADE, MODS, NAMED, scoreOf, SETS, SPECS, SPEC_CAP, statCap } from './Catalog';
 import { SLOTS, type Action, type Cost, type Item, type Loadout, type Offer, type Profile, type RollOptions, type Slot } from './Types';

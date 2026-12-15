@@ -9,6 +9,7 @@ import { TraversalView } from './TraversalView';
 import { mechEye, dropAltitude } from '../sim/MechBay';
 import { activeSignature } from '../sim/Signatures';
 import { powerActive } from '../sim/Powers';
+import { reelGrapple } from '../sim/FieldGadgets';
 import { InfantryBar } from './InfantryBar';
 import { MECH_FRAMES } from '../core/Mechs';
 import { CAMP } from '../sim/BuildSites';
@@ -732,7 +733,8 @@ export class PlayerController {
     const paceLimit = s.prone ? 1.25 : s.sprinting ? 7.7 : s.crouch ? 2.6 : this.ads > 0.5 ? 3.3 : 5.1;
     const speed = (wantLean ? Math.min(paceLimit,lerp(3,1.85,s.wallBrace)) : paceLimit)
       * m.pace.speed * s.classSpeed * (m.hunt?.valley?.footing(s) ?? 1) * (s.sprinting && activeSignature(m,s)==='scout' ? 1.2 : 1)
-      * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1);
+      * (wet ? 0.6 : 1) * (s.dragging ? MEDICAL.dragSpeed : s.injured ? MEDICAL.injuredSpeed : 1) * (this.treatProg > 0 ? 0.45 : 1)
+      * (m.powers?.grapple&&powerActive(m,'grapple')?1.1:1);
     const pace = this.slidingRescue && s.crouch && !jump ? 0 :
       this.actions.pace(speed,r,f) * (s.swimming && hero === 'otter' ? 1.4 : 1);
     let rollContact=false;
@@ -750,7 +752,9 @@ export class PlayerController {
         const vault = h > 0 && (h<=1.6 || !s.winded);
         if (inp.touchMode && st.touchAutoAbilities && !this.build.open && jump!=='air' && !vault && !winded)
           this.abilities.groundJump(m);
-        const lift = jump !== 'air' && powerActive(m,'spring') ? 1.25 : 1;
+        const spring=jump!=='air' && powerActive(m,'spring');
+        const lift=spring ? 1+.25*(1+(m.loot?.powers.spring.skillPower??0)/100) : 1;
+        if (spring && m.loot?.variant('spring')) { s.stamina=1; s.winded=false; }
         this.velY = winded ? 4.6 : (bound?6.05:this.actions.jumpSpeed) * lift;
         this.onGround = false; this.crouchToggle = this.holdLow = false;
         if (vault) {
@@ -773,6 +777,8 @@ export class PlayerController {
       for (const p of m.dyn.panes) if (!p.broken && Math.hypot(p.x - s.pos.x, p.z - s.pos.z) < 0.9 && s.pos.y + 1.2 > p.y) m.breakPane(p);
       if (this.onGround && this.vaultT < 0.4) this.vaultT = 0;
     }
+    if(m.powers?.grapple?.anchor)
+      reelGrapple(m,dt,this,!!(travel.kind||wall.active||rider||dodging||jump||this.vaultT||s.dragging));
     const wasGrounded=this.onGround;
     this.integrateFoot(s, dt, this.stepX, this.stepZ);
     if (travel.kind==='combatDive' && this.onGround && !s.swimming) {
@@ -1056,7 +1062,7 @@ export class PlayerController {
         for (const v of m.vehicles) {
           if (!v.alive || v.team !== s.team || (v.hp >= v.spec.hp && v.mob >= 1 && v.eqp >= 1)) continue;
           if (Math.hypot(v.pos.x - s.pos.x, v.pos.z - s.pos.z) < v.spec.hz + 2.6) {
-            const part = m.repairVehicle(v, (s.cls === 'crewman' ? 60 : 45) * dt, s.cls === 'crewman');
+            const part = m.repairVehicle(v, (s.cls === 'crewman' ? 60 : 45) * dt, s.cls === 'crewman',s);
             if (!part) { this.prompt = 'Hull patched to 75% · a vehicle specialist, a repair station or the base does the rest'; break; }
             s.score += 4 * dt; this.using = true;
             this.prompt = part === 'hull' ? 'Repairing hull ' + Math.round(v.hp / v.spec.hp * 100) + '%' : `Repairing ${part} ` + Math.round((part === 'mobility' ? v.mob : v.eqp) * 100) + '%';
@@ -1067,7 +1073,7 @@ export class PlayerController {
         if (!this.using) {
           const st = m.structureAt(s, 3.4);
           if (st && (!st.done || st.hp < st.maxHp)) {
-            m.repairStructure(st, 70 * dt); s.score += 3 * dt; this.using = true;
+            m.repairStructure(st, 70 * dt,s); s.score += 3 * dt; this.using = true;
             this.prompt = (st.done ? 'Repairing ' : 'Building ') + st.label.toLowerCase() + ' ' + Math.round((st.done ? st.hp / st.maxHp : st.progress) * 100) + '%';
             if (Math.random() < dt * 14) m.ev.emit('repairSpark', { x: s.pos.x + fx * 1.4, y: s.pos.y + 1.1, z: s.pos.z + fz * 1.4 });
           }
@@ -1190,7 +1196,7 @@ export class PlayerController {
           downMate.reviver = s; downMate.treatmentAt=m.time;
           if(s.cls==='medic' && this.actions.travel.sliding)this.slidingRescue=downMate;
           if(!s.crouch || this.slidingRescue!==downMate)this.slidingRescue=undefined;
-          downMate.reviveProg += dt / (this.slidingRescue?1.15:1.5);
+          downMate.reviveProg += dt * (s.loot?.healing??1) / (this.slidingRescue?1.15:1.5);
           this.using = true;
           if (downMate.reviveProg >= 1) m.revive(downMate, s);
         }

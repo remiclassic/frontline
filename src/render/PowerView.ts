@@ -1,14 +1,17 @@
 import * as T from 'three/webgpu';
 import { clamp, smoothstep, TAU } from '../core/math';
 import type { Match } from '../sim/Match';
-import { POWER_RADIUS, powerActive, type PowerId, type PowerUse } from '../sim/Powers';
+import { powerRadius, powerActive, type PowerId, type PowerUse } from '../sim/Powers';
+import { gadgetRadius, isGadget, type GadgetId } from '../sim/FieldGadgets';
 import type { Soldier } from '../sim/Soldier';
 import type { RayHit } from '../world/Colliders';
 import { PowerArt } from './PowerArt';
 
 const colors = {
   mending:0x54ffd0, roots:0xffad49, echo:0x62cbff,
-  bramble:0xcd9aff, spring:0xffe166, veil:0x97f684
+  bramble:0xcd9aff, spring:0xffe166, veil:0x97f684,
+  grapple:0x79f0fc,sentry:0xff9857,bulwark:0xffca52,rally:0xffdb85,
+  recall:0xe8b3fd,tracker:0x67eec2,jammer:0xf392ff,cache:0x8ac3ff
 } satisfies Record<PowerId,number>;
 const ids=Object.keys(colors) as PowerId[];
 const spans=72;
@@ -148,7 +151,7 @@ export class PowerView {
   private clipMist(m:Match,p:T.Vector3) {
     if(m.time<this.refresh)return;
     this.refresh=m.time+.25;
-    const radius=POWER_RADIUS.mending;
+    const radius=powerRadius(m,'mending');
     for(let i=0;i<spans;i++) {
       const angle=TAU*i/spans,c=Math.cos(angle),s=Math.sin(angle);
       const blocked=m.col.raycast(p.x,p.y+.75,p.z,c,0,s,radius,this.hit);
@@ -188,7 +191,7 @@ export class PowerView {
   private mist(m:Match,p:T.Vector3,t:number,alpha:number,density:number) {
     const {art,a,b,d}=this;
     this.clipMist(m,p);
-    this.wave(m,'mending',p,POWER_RADIUS.mending,t,alpha);
+    this.wave(m,'mending',p,powerRadius(m,'mending'),t,alpha);
     for(let i=0;i<54*density;i++) {
       const angle=i*2.399963,phase=(t*.45+i*.347)%1;
       const r=this.reach[Math.round(angle/TAU*spans)%spans]*(.23+.69*((i*.69)%1));
@@ -259,7 +262,7 @@ export class PowerView {
     const {art,d}=this,echo=id==='echo',p=use.pos;
     // One outward cast wave. Only those caught by it carry the full effect.
     const progress=t/(echo?1.3:.99);
-    if(progress<1)this.wave(m,id,p,POWER_RADIUS[id]*(.06+.94*progress),t,alpha*smoothstep(1,.57,progress));
+    if(progress<1)this.wave(m,id,p,powerRadius(m,id)*(.06+.94*progress),t,alpha*smoothstep(1,.57,progress));
     d.set(p.x,p.y+.28,p.z);
     art.tone(colors[id],2);
     art.ring(d,1.18,.11,alpha,.11);
@@ -309,6 +312,173 @@ export class PowerView {
     }
   }
 
+  /** Twin brass rotors around a little acorn housing. Reuse the power
+   * buffers so a device needs no separate materials or scene objects. */
+  private device(id:PowerId,use:PowerUse,t:number,alpha:number){
+    const {a,b,c,d,art}=this, fixed=id==='roots';
+    const at=fixed||id==='mending'||id==='echo'||isGadget(id)?use.pos:use.owner.pos;
+    const phase=t*.76+ids.indexOf(id)*2.4;
+    const x=at.x+(fixed?0:Math.sin(phase)*.85);
+    const y=at.y+(fixed?.52:use.owner.bodyHeight+.66+.085*Math.sin(t*4));
+    const z=at.z+(fixed?0:Math.cos(phase)*.85);
+    const tint=colors[id];
+    d.set(x,y,z);
+    const fade=alpha*smoothstep(.7,1.5,d.distanceTo(this.camera));
+    if(!fade)return;
+    if(use.service){
+      const q=use.service;
+      a.copy(q.pos);a.y+=('bodyHeight' in q?q.bodyHeight:q.spec.height)*.58;
+      art.tone(tint,1.65);
+      art.beam(d,a,.013,.038,fade*.75);
+      art.glint(a,.11,fade);
+    }
+    if(fixed){
+      art.tone(0x825223);
+      art.beam(a.set(x,at.y,z),d,.11,.057,fade);
+      art.tone(tint,2);
+      art.ring(d,.4,.06,fade,0,16);
+    }else for(const side of [-1,1]){
+      c.set(x+side*.22,y+.07,z);
+      art.tone(0x654127);
+      art.beam(d,c,.047,.033,fade);
+      art.tone(0xe9af56);
+      art.ring(c,.156,.031,fade,.08*side,12);
+      const s=.123*Math.sin(27*t*side),u=.123*Math.cos(27*t*side);
+      a.set(c.x+s,c.y,c.z+u);b.set(c.x-s,c.y,c.z-u);
+      art.tone(0xffeab5);
+      art.beam(a,b,.022,.022,fade);
+      art.tone(tint,1.5);art.glint(c,.041,fade);
+    }
+    for(let j=0;j<8;j++){
+      const q=TAU*j/8,r=q+TAU/8;
+      a.set(x+.14*Math.cos(q),y+.03,z+.14*Math.sin(q));
+      b.set(x+.14*Math.cos(r),y+.03,z+.14*Math.sin(r));
+      art.tone(j%2?0x89572f:0xd5994a);
+      art.triangle(a,b,c.set(x,y+.15,z),fade);
+      art.tone(j%2?0x1e3344:0x365468);
+      art.triangle(a,b,c.set(x,y-.16,z),fade);
+    }
+    art.tone(tint,2.3);
+    art.ring(d,.144,.042,fade,.1,12);
+    d.y-=.114;
+    art.glint(d,.096,fade);
+  }
+
+  /** Draw a planted tool and its working area in the existing pooled meshes.
+   * All effects sample the simulation's cast point, targets and remaining charge. */
+  private gadget(m:Match,id:GadgetId,u:PowerUse,t:number,alpha:number,reduced:boolean){
+    const {art,a,b,c,d}=this;
+    const p=id==='grapple'||id==='recall'?u.owner.pos:u.pos, tint=colors[id];
+    const x=p.x,y=p.y,z=p.z;
+    const ring=(h:number,r:number,opacity:number,angle=0)=>{
+      art.tone(tint,1.7);
+      art.ring(d.set(x,y+h,z),r,.058,alpha*opacity,angle);
+    };
+    if(id==='grapple'||id==='recall'){
+      if(id==='grapple'&&u.anchor){
+        a.set(x,y+u.owner.eye*.72,z).addScaledVector(art.right,.3);
+        art.tone(0xca883b);
+        art.beam(a,u.anchor,.032,.022,alpha);
+        art.tone(tint,2);
+        art.beam(a,u.anchor,.013,.007,alpha);
+        art.glint(u.anchor,.24,alpha);
+      }
+      ring(.1,.8,1);
+      ring(.19,.98,.6);
+      for(let i=0;i<9;i++){
+        const theta=t+i*TAU/9,h=(t*.62+i*.28)%1,r=.78+.2*h;
+        d.set(x+Math.cos(theta)*r,y+h*1.96,z+Math.sin(theta)*r);
+        art.beam(a.copy(d).setY(d.y-.28),d,.005,.034,alpha*(1-h));
+        art.glint(d,.09,alpha*(1-h));
+      }
+      return;
+    }
+    const r=gadgetRadius(m,id);
+    if(id==='bulwark'){
+      const health=Math.min(1,u.shield/60);
+      ring(.08,r,1);
+      for(let i=0;i<24;i++){
+        const f=i*TAU/24,g=(i+1)*TAU/24,h=1.85+(i%3===0?.24:0);
+        a.set(x+r*Math.cos(f),y,z+r*Math.sin(f));
+        b.set(x+r*Math.cos(g),y,z+r*Math.sin(g));
+        c.copy(a);c.y+=h;
+        d.copy(b);d.y+=1.85+((i+1)%3===0?.24:0);
+        art.tone(tint);
+        art.point(a,alpha*.21*health);art.point(b,alpha*.21*health);
+        art.point(c,alpha*.035);art.point(d,alpha*.035);
+        art.tone(tint,1.5);
+        art.beam(c,d,.023,.023,alpha*.7);
+        if(i%3===0){
+          art.beam(a,c,.095,.026,alpha*.9);
+          art.glint(c,.12,alpha);
+        }
+      }
+      return;
+    }
+    const drone=u.device&&(id==='tracker'||id==='rally'||id==='cache');
+    if(drone)this.device(id,u,t,alpha);
+    const top=id==='sentry'?1.2:id==='rally'?2.3:id==='cache'?.55:1.05;
+    if(!drone){
+      for(let i=0;i<3;i++){
+        const angle=TAU*i/3;
+        art.tone(0xc28a48);
+        art.beam(a.set(x+.5*Math.cos(angle),y+.03,z+.5*Math.sin(angle)),b.set(x,y+top*.65,z),.085,.045,alpha);
+      }
+      art.tone(0xb3854f);
+      art.beam(a.set(x,y+.04,z),b.set(x,y+top,z),.085,.046,alpha);
+      if(id==='rally'){
+        const offset=.19*Math.sin(t*3);
+        art.tone(0xbc3c36);
+        art.point(b,alpha);art.point(c.set(x+.95,y+top-.19,z+offset),alpha);
+        art.point(a.set(x,y+top-.75,z),alpha);art.point(d.set(x+.95,y+top-.63,z+offset),alpha);
+      }
+      if(id==='cache'){
+        for(const side of [-1,1]){
+          art.tone(0x38607e);
+          art.beam(a.set(x-.46,y+.39,z+side*.22),b.set(x+.46,y+.39,z+side*.22),.28,.28,alpha);
+          art.tone(tint);
+          art.beam(a.set(x+side*.32,y+.08,z-.27),b.set(x+side*.32,y+.64,z-.27),.04,.04,alpha);
+        }
+      }
+      if(id==='sentry'||id==='jammer'||id==='tracker'){
+        for(let i=0;i<6;i++){
+          const f=i*TAU/6+t,g=f+TAU/6;
+          a.set(x+.27*Math.cos(f),y+top,z+.27*Math.sin(f));
+          b.set(x+.27*Math.cos(g),y+top,z+.27*Math.sin(g));
+          art.tone(i%2?0xb67a38:0xf0af58);
+          art.triangle(a,b,c.set(x,y+top+.26,z),alpha);
+          art.tone(0x334450);
+          art.triangle(a,b,c.set(x,y+top-.32,z),alpha);
+        }
+      }
+      art.tone(tint,2.1);
+      art.glint(d.set(x,y+top+.12,z),.19,alpha);
+      art.halo(d,1.58,1.1,alpha*.53);
+    }
+    ring(.08,.9,1);
+    if(id==='cache'||id==='rally')ring(.09,r,.58);
+    if(id==='tracker'||id==='jammer'){
+      ring(.41,1.3+.3*Math.cos(2*t),.8,.37);
+      ring(.41,1.3+.3*Math.cos(2*t),.8,-.37);
+    }
+    if(id==='sentry')ring(top,.32,.9);
+    for(const {entity:e,spawn} of u.targets??[]){
+      if(e.hp<=0||'spawnCount' in e&&(e.spawnCount!==spawn||e.state!=='alive'||e.vehicle))continue;
+      if(id==='sentry'&&u.pulseAt!==undefined){
+        const fade=reduced?.15:Math.max(0,1-(m.time-u.pulseAt)/.32);
+        a.set(x,y+top,z);
+        b.copy(e.pos);b.y+='eye' in e?e.eye*.75:1;
+        art.beam(a,b,.033,.014,alpha*fade);
+        art.glint(b,.14,alpha*fade);
+      }else if(id==='tracker'||id==='jammer'){
+        const h='bodyHeight' in e?e.bodyHeight:'spec' in e?e.spec.height:3;
+        d.copy(e.pos);d.y+=h+.45;
+        art.ring(d,.35,.054,alpha,.52,10);
+        art.glint(d,.1,alpha);
+      }
+    }
+  }
+
   update(m:Match,cam:T.Camera,quality:number,reduced:boolean,film:boolean) {
     this.art.begin(cam);
     this.camera.copy(cam.position);
@@ -318,6 +488,8 @@ export class PowerView {
       if(!use || !powerActive(m,id))continue;
       const age=m.time-use.start,t=reduced?1.4:age;
       const alpha=(.45+.55*smoothstep(0,.13,age))*smoothstep(0,.34,use.until-m.time);
+      if(isGadget(id)){this.gadget(m,id,use,t,alpha,reduced);continue;}
+      if(use.device)this.device(id,use,t,alpha);
       if(id==='mending')this.mist(m,use.pos,t,alpha,density);
       else if(id==='echo' || id==='roots')this.pulse(m,use,id,t,alpha,density);
       else {

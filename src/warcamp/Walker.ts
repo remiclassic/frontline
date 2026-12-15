@@ -41,6 +41,7 @@ export class Walker {
   rangePose: 'standing'|'wall'|'prone'='standing';
   rangeZoom=1;
   rangeSwing=0;
+  rangeFinish?: import('../render/LootAppearance').FieldFinish;
   private lowerBy=0;
   private look!: Look;
   private hands?: ViewModel;
@@ -396,6 +397,7 @@ export class Walker {
       this.hands.setCharacter(CLASS_CHARACTER[this.actor.soldier.cls] ?? 'fox');
     }
     const vm = gr.viewmodel = this.hands, opts = settings.data;
+    vm.practiceFinish(this.rangeFinish);
     vm.layer.resize(gr.camera.aspect,opts.viewFov);
     vm.root.visible = true;
     vm.models[vm.cur].mesh.visible = false;

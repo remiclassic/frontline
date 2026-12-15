@@ -5,6 +5,8 @@ import { armorFor } from '../core/Economy';
 import { loadHunter } from '../core/Hunts';
 import { autoTrigger } from '../player/AutoAbilities';
 import { POWERS, type PowerId } from '../sim/Powers';
+import { isGadget } from '../sim/FieldGadgets';
+import { readProfile } from '../loot/Store';
 import { signatureFor } from '../sim/Signatures';
 import { abilityIcon } from './AbilityIcons';
 import { powerColor, powerPreview } from './PowerPreview';
@@ -30,6 +32,10 @@ export class AbilityPicker {
     }
     const id=choices.find(power=>power===cmd);
     if(!id)return;
+    if(isGadget(id)&&!readProfile().blueprints.includes(id)){
+      this.note='Collect this module in the field or craft it at the Workshop.';
+      return;
+    }
     const ids=savedAbilities(cls),prior=ids.indexOf(id);
     if(prior===this.slot)return;
     if(prior!==-1)ids[prior]=ids[this.slot];
@@ -60,12 +66,15 @@ export class AbilityPicker {
       return `<button ${attrs('slot-'+i)} style="--flare:${powerColor[id]}" aria-pressed="${this.slot===i}" aria-label="Slot ${i+1}, ${name}">
         ${abilityIcon(id)}<span><small>Slot ${i+1}</small>${name}</span>${key(i?'Equal':'Minus')}</button>`;
     });
+    const {blueprints}=readProfile();
     const options=choices.map(id=>{
       const power=POWERS[id],pos=ids.indexOf(id);
+      const locked=isGadget(id)&&!blueprints.includes(id);
       const badge=pos<0?'':`<b aria-label="In slot ${pos+1}">${pos+1}</b>`;
-      return `<button ${attrs(id)} style="--flare:${powerColor[id]}" aria-pressed="${pos===this.slot}">
+      return `<button ${attrs(id)} style="--flare:${powerColor[id]}" ${locked?'disabled ':''}aria-pressed="${pos===this.slot}">
         ${powerPreview(id)}
         <span class="ap-title">${abilityIcon(id)}${power.name}${badge}</span>
+        ${locked?'<span class="ap-locked">Locked · Recover or craft this module</span>':''}
         ${trigger(id)}
         <span class="ap-time">${timing(power)}</span>
         <span class="ap-detail">${power.description}</span></button>`;

@@ -239,11 +239,11 @@ export class BeastEncounter {
     this.mountain?.blast(s,new Vector3(x,y,z),radius,damage);
     const dx=this.pos.x-x, dy=this.pos.y+3-y, dz=this.pos.z-z, d=Math.hypot(dx,dy,dz);
     if (d<radius+2 && (d<2 || !this.m.col.raycast(x,y+.3,z,dx/d,dy/d,dz/d,d-2,hit))) {
-      this.hit(s,damage*(1-Math.max(0,d-2)/radius),-1);
+      this.hit(s,damage*(1-Math.max(0,d-2)/radius),-1,false);
     }
   }
 
-  hit(s: Soldier, damage: number, part: number) {
+  hit(s: Soldier, damage: number, part: number, direct=true) {
     if (!this.hp || this.m.over || !(damage>0)) return;
     if(this.mountain&&part<=-100){this.mountain.hitSite(s,damage,part);return;}
     if(this.guard && part<-1){this.guard.hit(s,damage,part);return;}
@@ -256,7 +256,10 @@ export class BeastEncounter {
     const plated=part>=0 && this.armor[part]>0;
     const exposed=part>=0 && !plated;
     const scale=plated ? .55 : exposed ? 1.65 : 1;
-    if (s.isPlayer) this.lastHit=this.m.time;
+    if (s.isPlayer) {
+      this.lastHit=this.m.time;
+      if (s.loot && !s.vehicle) damage*=s.loot.strike(exposed,true,direct?this:undefined,plated);
+    }
     else {
       if (!this.canAssist) return;
       // Count actual HP taken after armour in Big Valley. Keep the older
@@ -283,7 +286,7 @@ export class BeastEncounter {
       else if (next<.7 && this.phase===1) this.phase=2;
       if (this.peaceful) this.enter('pursue');
     }
-    this.m.ev.emit('hit',{attacker:s,head:exposed,killed:!this.hp,beast:this,part});
+    this.m.ev.emit('hit',{attacker:s,head:exposed,killed:!this.hp,beast:this,part,direct});
   }
 
   canHarvest() {

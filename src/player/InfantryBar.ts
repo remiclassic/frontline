@@ -28,6 +28,7 @@ export class InfantryBar {
       this.spawn=p.spawnCount;
       this.cls=p.cls;
       this.picks=savedAbilities(p.cls);
+      if (p.loot) this.picks=p.loot.picks(this.picks);
     }
     return this.picks;
   }
