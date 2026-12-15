@@ -112,7 +112,7 @@ h3 { font-size: 11px; letter-spacing: 0.3em; color: var(--dim); font-weight: 600
 #compassStrip span::before { content: ''; position: absolute; left: 50%; top: 0; width: 1px; height: 6px; background: rgba(255, 255, 255, 0.6); }
 #compassStrip span.card4 { font-size: 14px; font-weight: 700; color: #fff; }
 #compass .needle { position: absolute; left: 50%; top: 0; width: 2px; height: 9px; background: var(--amber); margin-left: -1px; }
-.cpip { position: absolute; top: 12px; width: 15px; height: 13px; margin-left: -7.5px; font-size: 10px; font-weight: 700; display: grid; place-items: center; background: #111; }
+.cpip { position: absolute; top: 12px; left: 0; width: 15px; height: 13px; margin-left: -7.5px; font-size: 10px; font-weight: 700; display: grid; place-items: center; background: #111; }
 #capture { top: 122px; left: 50%; transform: translateX(-50%); width: 260px; text-align: center; font-size: 12px; letter-spacing: 0.22em; text-shadow: 0 1px 3px #000; }
 #capture .bar { height: 6px; background: rgba(0, 0, 0, 0.55); border: 1px solid var(--line2); margin-top: 5px; position: relative; }
 #capture .bar i { position: absolute; top: 0; bottom: 0; }

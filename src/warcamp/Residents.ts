@@ -190,6 +190,11 @@ export class Residents {
     game.gr.scene.add(this.shadows,this.leaves);
   }
   get people(){return this.crowd.map(q=>q.person)}
+  /** Company members can change their entire model while the camp is open.
+   * Only batch the actors whose meshes last for the whole visit. */
+  get batchRoots() {
+    return this.crowd.filter(q=>!COMPANY.some(c=>c.name===q.person.name)).map(q=>q.actor.root);
+  }
   get positions(): readonly {x:number;z:number}[] { return this.crowd; }
   syncCompany(d:HearthData,hunt=loadHunter()){
     const {look,regalia}=this.game.career.data;

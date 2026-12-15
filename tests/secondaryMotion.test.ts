@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest';
 import {Mesh,Object3D,Vector3} from 'three/webgpu';
 import {CharacterRig} from '../src/render/creatures/CharacterRig';
+import {FieldCape} from '../src/render/creatures/FieldCape';
 import {FIGURE} from '../src/render/creatures/Figure';
 import type {CharacterId} from '../src/render/creatures/Fox';
 import {characterKit,characterLabel} from '../src/render/creatures/Species';
@@ -73,6 +74,27 @@ it('leads a glance, settles the load after acceleration and bounds a long frame'
   expect(rig.surface.position.y).toBeCloseTo(0,6);
   expect(rig.surface.rotation.z).toBeCloseTo(0,5);
   expect(eyes.rotation.y).toBeCloseTo(0,6);
+});
+
+it('keeps shared cape patterns independent and matches Three face normals through motion',()=>{
+  const kit=characterKit('fox',0);
+  const first=new FieldCape(kit.cape,kit.capeDrop), second=new FieldCape(kit.cape,kit.capeDrop);
+  first.pose(.1,.7,1);
+  const resting=first.mesh.geometry.attributes.position.array.slice();
+  const g=second.mesh.geometry;
+  second.target.set(.6,-.3,.9);
+  for(const phase of [0,.67,1.8]){
+    second.step(1/30,1);
+    second.pose(phase,.94,phase===0?0:1);
+    const reference=g.clone();
+    reference.computeVertexNormals();
+    expect(g.attributes.normal.array).toEqual(reference.attributes.normal.array);
+    reference.dispose();
+  }
+  expect(g.attributes.position.array).not.toEqual(resting);
+  expect(first.mesh.geometry.attributes.position.array).toEqual(resting);
+  first.mesh.geometry.dispose();
+  g.dispose();
 });
 
 it('bends the cape train while keeping adjoining fabric and trim joined through LOD swaps',()=>{

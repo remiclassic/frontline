@@ -576,3 +576,35 @@ The formation places both teams near the camera and holds new AI decisions. Simu
 Average packed actor work went from 2.342 to 0.805 ms on WebGPU and from 1.353 to 1.314 ms on WebGL 2. The independent packed runs varied considerably. For example, WebGL 2 recorded 1.722 ms on the reference and 0.853 ms on the second refinement. The data support a reduction in repeated pose work. They do not establish a universal increase in frame rate. Several ordinary battle and motor-pool views cost more after the extra probes, joints and hand solves. The largest sizes remain experimental.
 
 The motor pool frames 11 actual vehicles, including the player's sidecar. The rampart scene damages up to 20 sections with hazards enabled. The indoor camera uses the Frostwatch gallery. Warcamp includes forward movement among active residents. These scenes stress different parts of the game. The profile predates the final visual correction to the tower cornice. The castle contact recordings were repeated after that change. Run the commands in [animation validation](ANIMATION_VALIDATION.md#run-locally) to repeat the measurements.
+
+## Frame pacing in battles and Warcamp
+
+The game now shares character transforms across render passes, skips hidden models and empty vegetation levels, and uploads only live particles and tracers. Warcamp batches rigid parts by shadow behavior. Animated cloth and faces retain their own meshes. The squad panel reuses portrait elements when a character's distance or health changes.
+
+The table compares production builds before and after these changes in headless Chrome 159 on an RTX 4070 Laptop GPU. Both builds used the Medium preset at 1366 × 768 with adaptive quality and dynamic resolution disabled. FPS is the rate of animation callbacks. The p95 value is the time within which 95% of frame intervals finished. Lower times are better.
+
+| Scene | Renderer | FPS before | FPS after | p95 before | p95 after | Mean CPU time before → after |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Valley, moving, 20v20 | WebGPU | 142.0 | 194.3 | 8.4 ms | 8.4 ms | 6.67 → 4.85 ms |
+| Valley, packed, 50v50 | WebGPU | 194.6 | 238.4 | 8.4 ms | 4.3 ms | 4.84 → 3.77 ms |
+| Warcamp gate | WebGPU | 111.1 | 190.4 | 12.6 ms | 8.4 ms | 8.44 → 4.81 ms |
+| Valley, moving, 20v20 | WebGL 2 | 135.9 | 187.7 | 8.5 ms | 8.4 ms | 7.01 → 5.04 ms |
+| Valley, packed, 50v50 | WebGL 2 | 197.9 | 234.4 | 8.4 ms | 4.3 ms | 4.76 → 3.91 ms |
+| Warcamp gate | WebGL 2 | 98.8 | 167.1 | 12.6 ms | 8.4 ms | 9.64 → 5.58 ms |
+
+A second comparison of the same builds measured WebGPU changes of 104.7 → 137.4 FPS in motion, 189.4 → 232.4 in the packed formation and 107.5 → 192.1 at the gate. On WebGL 2 the repeat measured 136.7 → 184.3, 158.2 → 153.8 and 108.9 → 153.0 FPS respectively. The packed WebGL 2 result varied in direction. Its p95 improved in both runs, reaching 6.2 ms from 8.3 ms in the repeat. Both builds predate the separate changes to distant walking and foot placement.
+
+The 20v20 run holds forward movement in third person. The 50v50 run holds AI decisions in a fixed formation with live animation and a stationary camera. Warcamp skips the intro and looks through the gate. The latter two scenes isolate crowded views. Results depend on the machine, power state, display cadence and camera path. The test excludes initial loading, compilation and the first 140 ms of each measurement block.
+
+### Repeat the comparison
+
+Use a local Chrome installation and the same Playwright Core setup as the [animation checks](ANIMATION_VALIDATION.md#run-locally). Save the baseline before editing the game, then build the candidate and run the comparison from the project root.
+
+```sh
+node node_modules/vite/bin/vite.js build --outDir node_modules/.frame-check/before
+# Apply the changes being measured.
+node node_modules/vite/bin/vite.js build --outDir node_modules/.frame-check/candidate
+node tools/compare-frames.mjs
+```
+
+The two builds share one browser tab. After 85 warm-up callbacks, the test switches rendering between them for six 1.08-second blocks per build, varying which goes first. This reduces the effect of laptop clock changes between runs. The browser supplies all frame timestamps. Only the active build advances its simulation during sampling.

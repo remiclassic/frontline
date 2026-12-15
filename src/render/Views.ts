@@ -34,7 +34,8 @@ import { gunnerPivot } from './SeatLayout';
 import { coachFinish, coachPaint, type CoachFinish } from '../core/ArtisanLook';
 import { undeadLook, type UndeadSkin } from '../core/HollowNight';
 import { addCoachDetails } from './CoachDyes';
-import { ActorBatch } from './ActorBatch';
+import { ActorBatch, ActorLayer } from './ActorBatch';
+import { ActorRoot } from './ActorRoot';
 import { BuildPreview, type PreviewKind } from './BuildPreview';
 import { fieldBarrier, forwardCamp, sandbagBank, wardLight, wardPedestal } from './ForwardCamp';
 
@@ -144,7 +145,7 @@ class SoldierView {
   fallPitch=0;
   fallRoll=0;
   readonly pelvisY: number;
-  root = new THREE.Group();
+  root = new ActorRoot();
   body = new THREE.Group();
   torso: THREE.Mesh; legL: THREE.Mesh; legR: THREE.Mesh; arms: THREE.Mesh;
   proneK = 0;
@@ -586,7 +587,7 @@ export class EntityViews {
   private extra = new Map<number, THREE.Mesh>();
   private wards = new Map<Structure, { crystal: THREE.Mesh; pulse: THREE.Mesh; flashUntil: number }>();
   private nades: THREE.Mesh[] = [];
-  private group = new THREE.Group();
+  private group = new ActorLayer();
   private t = 0;
   private flock: THREE.Group[]=[];
   private nextFlight=0;

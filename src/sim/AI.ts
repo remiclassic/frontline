@@ -94,6 +94,9 @@ const _p = { x: 0, z: 0 };
 const _pivot = new Vector3();
 const mountTargetY = (e: Soldier) => e.pos.y + (e.vehicle ? Math.min(1.4, e.vehicle.spec.height * .6) : e.bodyHeight * .65);
 
+const DRIVE_STALL_SECONDS = 2.5;
+const PATIENT_LOAD_RANGE = 4.3;
+
 /** Lightweight soldier AI: staggered "think" (perception + state choice), per-frame "act" (steer, aim, fire). */
 export class AISystem {
   private readonly companions?: Companions;
@@ -610,10 +613,21 @@ export class AISystem {
         x+=dx; z+=dz;
       }
     }
+    const dispatch=v.spec.heal && v.driver ? m.tasks.jobs.get(v.driver):undefined;
+    const pickup=dispatch?.duty==='transport';
     if ((Math.abs(tx - a.dx) > 6 || Math.abs(tz - a.dz) > 6 || a.pi >= a.path.length) && t >= a.repathT) {
       a.path = m.nav.findPath(v.pos.x, v.pos.z, tx, tz, true);
       a.pi = 0; a.dx = tx; a.dz = tz; a.repathT = t + 3;
       a.detour = false;
+      // A single road cell can still leave the van outside boarding range.
+      // Try a vehicle-width approach before driving into a dead end.
+      if (pickup && dispatch.stage === 'approach' && a.path.length === 2 &&
+          Math.hypot(a.path[0] - tx, a.path[1] - tz) >= PATIENT_LOAD_RANGE) {
+        const local = vehicleDetour(m, v, tx, tz, PATIENT_LOAD_RANGE);
+        // A straight approach already uses the regular boarding brake.
+        // Only switch to low-speed detour steering for an actual bend.
+        if (local.length > 2) { a.path = local; a.detour = true; }
+      }
     }
     let wx = tx, wz = tz;
     while (a.pi < a.path.length) {
@@ -628,8 +642,6 @@ export class AISystem {
       if(task && a.pi>(task.outdoorSteps??0)){task.outdoorSteps=a.pi;task.stalledAt=t+11;}
     }
     // Vehicle cells are coarse. The last cell may be beyond medical reach.
-    const dispatch=v.spec.heal && v.driver ? m.tasks.jobs.get(v.driver):undefined;
-    const pickup=dispatch?.duty==='transport';
     if (a.pi >= a.path.length || pickup && a.pi===a.path.length-2 && Math.hypot(wx-v.pos.x,wz-v.pos.z)<5) { wx = tx; wz = tz; }
     const diff = angleDiff(v.yaw, yawTo(wx - v.pos.x, wz - v.pos.z));
     v.steerIn = clamp(diff * 2.2, -1, 1);
@@ -692,7 +704,7 @@ export class AISystem {
     // indefinitely while both axles are being pushed back by scenery.
     if (!a.stuckT) { a.sx = v.pos.x; a.sz = v.pos.z; }
     a.stuckT += dt;
-    if (a.stuckT > 2.5) {
+    if (a.stuckT > DRIVE_STALL_SECONDS) {
       const distance = Math.hypot(v.pos.x - a.sx, v.pos.z - a.sz);
       if (distance < 3.5 * v.mobF * (v.fuel ? 1 : .2)) {
         a.fails++;
@@ -744,8 +756,15 @@ export class AISystem {
       }
     }
     if(v.tow&&job.destination!==home) {job.best=Infinity;a.path=[];a.repathT=0;a.dx=1e9;}
-    const travel=v.tow ? Math.hypot(v.pos.x-home.x,v.pos.z-home.z)>(home===base?75:9) :
-      v.pos.distanceTo(q.pos)>10 || !m.clearTowLine(v,q);
+    const inReach=!v.tow && v.pos.distanceTo(q.pos)<=10;
+    const blocked=inReach && !m.clearTowLine(v,q);
+    // Allow one driving interval to clear the line. Closing the gap against
+    // a wall can keep resetting the route timer without enabling a hookup.
+    if (blocked) {
+      job.towBlockedSince??=t;
+      if (t-job.towBlockedSince>=DRIVE_STALL_SECONDS) return finish('failed','connection blocked');
+    } else job.towBlockedSince=undefined;
+    const travel=v.tow ? Math.hypot(v.pos.x-home.x,v.pos.z-home.z)>(home===base?75:9) : !inReach || blocked;
     const dest=v.tow?home:q.pos;
     if (!m.tasks.advance(job,v.tow?(travel?'return':'assist'):'approach',dest,t)) return finish('failed');
     v.braking=!travel;
@@ -871,10 +890,10 @@ export class AISystem {
       const valid=patient.state==='down'&&(!patient.vehicle||boarded)&&!patient.draggedBy&&!patient.reviver&&
         !v.gunOut&&v.spec.heal>0&&(!patient.aid||v.pos.distanceTo(patient.pos)<8);
       const dest=boarded?medical.destination:patient.pos;
-      // If a parked van already supplies aid, do not break that contact to
-      // chase a closer parking spot in the patient's last seconds.
-      const providingAid=!boarded && patient.aid && (patient.downT<3||a.fails>0) && m.haven(patient,8)===v;
-      const canLoad=!boarded && v.pos.distanceTo(patient.pos)<4.3 && m.canReachPatient(s,patient);
+      // Keep treating an urgent patient or one we'd have to reverse away from.
+      // A past detour can leave fails > 0 even while closing in for pickup.
+      const providingAid=!boarded && patient.aid && (patient.downT<3||a.backT>0) && m.haven(patient,8)===v;
+      const canLoad=!boarded && v.pos.distanceTo(patient.pos)<PATIENT_LOAD_RANGE && m.canReachPatient(s,patient);
       const arrived=boarded ? Math.hypot(v.pos.x-dest.x,v.pos.z-dest.z)<10 || t>=(medical.fieldCareAt??t) :
         !!providingAid || canLoad;
       v.throttle=v.steerIn=0;v.braking=arrived;

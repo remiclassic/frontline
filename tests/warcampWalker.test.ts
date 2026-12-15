@@ -420,6 +420,36 @@ describe('Warcamp locomotion', () => {
     display.dispose();
     live.dispose();
   });
+  it('skips hidden camp models and restores their transforms on the first visible frame',()=>{
+    const {game,walker:w}=fixture();
+    const guard=new CampActor(game,3,'leader');
+    const {scene,camera}=game.gr;
+    camera.position.set(0,6,0);
+    guard.tick(.05,1,0,0);
+    const close=guard.root.children.find(m=>m.visible)!;
+    const far=guard.root.children.find(m=>!m.visible)!;
+    const a=new THREE.Object3D(), b=new THREE.Object3D();
+    close.add(a);far.add(b);
+    const x=(m:THREE.Object3D)=>m.matrixWorld.elements[12];
+    scene.updateMatrixWorld();
+    expect([x(a),x(b)]).toEqual([1,0]);
+    guard.tick(.05,43,0,0);
+    scene.updateMatrixWorld(true);
+    expect([x(a),x(b)]).toEqual([1,43]);
+    // An explicit contact query can still resolve the hidden branch.
+    expect(a.getWorldPosition(new THREE.Vector3()).x).toBe(43);
+    guard.tick(.05,3,0,0);
+    scene.updateMatrixWorld();
+    expect([x(a),x(b)]).toEqual([3,43]);
+    guard.root.visible=false;
+    guard.root.position.x=5;
+    scene.updateMatrixWorld();
+    expect([x(a),x(b)]).toEqual([3,43]);
+    guard.root.traverse(o=>{o.visible=true}); // shader warm-up
+    scene.updateMatrixWorld();
+    expect([x(a),x(b)]).toEqual([5,5]);
+    guard.dispose();w.dispose();
+  });
   it('keeps the carrier holding a crate while walking and releases the pose on command',()=>{
     const {game,walker:w}=fixture();
     const porter=new CampActor(game,8,'rifleman');

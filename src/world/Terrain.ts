@@ -311,6 +311,8 @@ export class Terrain {
     lod.position.copy(c);
     for (const l of lod.levels) { l.object.position.set(-c.x, -c.y, -c.z); l.object.updateMatrix(); }
     lod.updateMatrix(); lod.updateMatrixWorld(true);
+    // The chunk centre stays fixed when the LOD switches geometry.
+    lod.matrixAutoUpdate = false;
     return lod;
   }
 

@@ -55,3 +55,14 @@ it('keeps the center clear of streaks in a hard turn on desktop and portrait', (
     expect(points.every(([x, y]) => Math.hypot(2 * x / width - 1, 2 * y / height - 1) > .50)).toBe(true);
   }
 });
+
+it('skips the full-screen canvas when speed is in the transparent part of the fade', () => {
+  const { points, layer, advance } = screen(1920, 1080);
+  advance({ speed: 5.05 }, 120);
+  expect(layer.hidden).toBe(true);
+  expect(layer.width).toBe(1);
+  expect(points).toHaveLength(0);
+  advance({ speed: 7.7 }, 1);
+  expect(layer.hidden).toBe(false);
+  expect(points.length).toBeGreaterThan(20);
+});

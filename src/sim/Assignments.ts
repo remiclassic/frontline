@@ -14,7 +14,7 @@ export interface Assignment {
   destination:{x:number;z:number}; stage:'approach'|'assist'|'return';
   best:number; stalledAt:number; expires:number; start:number; progress:number;
   waiting:number; last:number; previous?:string; access:TaskRecord['access'];
-  stops?:Set<number>; delivered?:number; fieldCareAt?:number;
+  stops?:Set<number>; delivered?:number; fieldCareAt?:number; towBlockedSince?:number;
   indoorStops?:number; outdoorSteps?:number;
 }
 

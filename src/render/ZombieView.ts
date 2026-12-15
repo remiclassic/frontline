@@ -6,6 +6,7 @@ import { infected } from '../sim/ZombieSurvival';
 import { sharedMat } from '../world/Geo';
 import { hollowForm } from './creatures/Hollow';
 import { SovereignView } from './SovereignView';
+import { ActorRoot } from './ActorRoot';
 
 function joint(parent:T.Object3D,name:string,geometry:T.BufferGeometry) {
   const part=new T.Mesh(geometry,sharedMat);
@@ -18,7 +19,7 @@ function joint(parent:T.Object3D,name:string,geometry:T.BufferGeometry) {
 /** Each reserved horde slot keeps the same joints for the entire match.
  * ActorBatch swaps the shared geometry in place if a new species spawns. */
 export class ZombieView {
-  readonly root=new T.Group();
+  readonly root=new ActorRoot();
   private hips=new T.Group();
   private body:T.Mesh;
   private head:T.Mesh;

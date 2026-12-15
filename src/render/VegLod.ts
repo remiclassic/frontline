@@ -34,6 +34,15 @@ interface Group {
 /** distances in metres; the quality preset sets them, touch devices take 70 % */
 export interface VegRanges { near: number; mid: number; grassNear: number; grassKeep: number }
 
+/** A sector can have several empty detail levels. Exclude them before Three
+ * sorts and prepares materials for each pass. Keep visible for the distance
+ * culler and the next re-sort. Shader warm-up disables frustum culling. */
+export class VegetationMesh extends THREE.InstancedMesh {
+  override intersectsFrustum(frustum: Parameters<THREE.InstancedMesh['intersectsFrustum']>[0]) {
+    return this.count > 0 && super.intersectsFrustum(frustum);
+  }
+}
+
 export class VegLod {
   groups: Group[] = [];
   cover: CoverField[] = [];
@@ -65,7 +74,7 @@ export class VegLod {
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     sphere.radius += maxS * radius + 0.6; // include branch sway
     const meshes = levels.geos.map((g, l) => {
-      const m = new THREE.InstancedMesh(g, mat, n);
+      const m = new VegetationMesh(g, mat, n);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       m.count = 0;
       m.castShadow = levels.shadow[l];

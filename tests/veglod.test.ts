@@ -20,6 +20,18 @@ describe('vegetation levels of detail', () => {
   const near = build((a) => pine(a, 0, 0, 6.8, 3, true)), mid = build((a) => pineLow(a, 6.8, 3, 1)), far = build((a) => pineLow(a, 6.8, 3, 2));
   const trees: VegLevels = { geos: [near, mid, far], shadow: [true, true, false], grass: false };
 
+  it('keeps empty levels out of render passes without hiding the sector from future updates', () => {
+    const { v, meshes } = field(3, 1, trees);
+    const frustum = new THREE.Frustum();
+    const drawn = () => meshes.map(mesh => mesh.intersectsFrustum(frustum));
+    v.update(0, new THREE.Vector3(200, 0, 0));
+    expect(drawn()).toEqual([false, false, true]);
+    expect(meshes[0].visible).toBe(true);
+    v.update(.01, new THREE.Vector3());
+    expect(drawn()).toEqual([true, false, false]);
+    expect(meshes[0].count).toBe(3);
+  });
+
   it('makes each pine level much lighter than the one before', () => {
     expect(tris(mid)).toBeLessThan(tris(near) * 0.5);
     expect(tris(far)).toBeLessThanOrEqual(30);

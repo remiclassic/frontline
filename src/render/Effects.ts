@@ -18,6 +18,7 @@ const MAXP = 1500;
 const MAXD = 48;
 const MAXT = 80;
 const STRIDE = 22;
+const TRACER_STRIDE = 13;
 const MAXB = 96;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const AXIS = new THREE.Vector3(0.6, 0.7, 0.38).normalize();
@@ -44,6 +45,20 @@ interface Shot {
   nx: number; ny: number; nz: number;
 }
 
+/** The simulation keeps stable ring slots. Only the packed prefix is drawn,
+ * and a second update before rendering replaces the previous upload ranges. */
+function submitInstances(mesh: THREE.InstancedMesh, count: number) {
+  mesh.count = count;
+  mesh.visible = count > 0;
+  const matrices = mesh.instanceMatrix, colors = mesh.instanceColor!;
+  matrices.clearUpdateRanges();
+  colors.clearUpdateRanges();
+  if (!count) return;
+  matrices.addUpdateRange(0, count * matrices.itemSize);
+  colors.addUpdateRange(0, count * colors.itemSize);
+  matrices.needsUpdate = colors.needsUpdate = true;
+}
+
 /** Pooled, instanced particles + tracers and two pooled lights. No per-effect allocations. */
 export class Effects {
   playerMuzzle: ((out: THREE.Vector3) => boolean) | null = null;
@@ -60,7 +75,7 @@ export class Effects {
   private p = new Float32Array(MAXP * STRIDE);
   private alive = new Uint8Array(MAXP);
   private pi = 0;
-  private tr = new Float32Array(MAXT * 10);
+  private tr = new Float32Array(MAXT * TRACER_STRIDE);
   private tAlive = new Uint8Array(MAXT);
   private ti = 0;
   private muzzleLight = new THREE.PointLight(0xffc880, 0, 14, 1.6);
@@ -97,14 +112,17 @@ export class Effects {
     this.pm.name='World particles';
     this.pm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.pm.frustumCulled = false;
-    for (let i = 0; i < MAXP; i++) { this.pm.setMatrixAt(i, ZERO); this.pm.setColorAt(i, this.c.set(0xffffff)); }
+    // Allocate the color attributes before shader warm-up, even for empty pools.
+    this.pm.setColorAt(0, this.c.setHex(0xffffff));
     this.pm.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+    submitInstances(this.pm, 0);
     this.tm = new THREE.InstancedMesh(tracerShape, new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,fog:false}), MAXT);
     this.tm.name='Combat tracer ribbons';
     this.tm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.tm.frustumCulled = false;
-    for (let i = 0; i < MAXT; i++) { this.tm.setMatrixAt(i, ZERO); this.tm.setColorAt(i,this.c.set(starlight)); }
+    this.tm.setColorAt(0, this.c.setHex(starlight));
     this.tm.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+    submitInstances(this.tm, 0);
     // persistent scorch marks left by explosions
     this.dm = new THREE.InstancedMesh(UNIT.cyl, new THREE.MeshBasicMaterial({ color: 0x1b1916, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MAXD);
     this.dm.frustumCulled = false;
@@ -127,7 +145,9 @@ export class Effects {
     this.shapes.clear();
     this.playerShot=null;
     this.boomLight.intensity=this.muzzleLight.intensity=0;
-    for(const mesh of [this.tm,this.pm,this.bm,this.dm]){
+    submitInstances(this.pm, 0);
+    submitInstances(this.tm, 0);
+    for(const mesh of [this.bm,this.dm]){
       for(let i=0;i<mesh.count;i++)mesh.setMatrixAt(i,ZERO);
       mesh.instanceMatrix.needsUpdate=true;
     }
@@ -386,13 +406,12 @@ export class Effects {
     const dx = ex - ox, dy = ey - oy, dz = ez - oz, dist = Math.hypot(dx, dy, dz);
     if (dist < (cover ? .6 : 3)) return;
     const i = this.ti; this.ti = (this.ti + 1) % MAXT;
-    const o = i * 10, t = this.tr;
+    const o = i * TRACER_STRIDE, t = this.tr;
     t[o] = ox; t[o + 1] = oy; t[o + 2] = oz; t[o + 3] = dx / dist; t[o + 4] = dy / dist; t[o + 5] = dz / dist; t[o + 6] = dist; t[o + 7] = 0; t[o + 8] = width;
     // A close companion shot used to travel out of the scene before its
     // first rendered frame. Give the short streak a readable lifetime.
     t[o + 9] = cover ? Math.min(420,(dist+6.5)/.105) : 420;
-    this.tm.setColorAt(i,this.c.setHex(color).multiplyScalar(this.reducedMotion()?1.05:1.7));
-    this.tm.instanceColor!.needsUpdate=true;
+    this.c.setHex(color).multiplyScalar(this.reducedMotion()?1.05:1.7).toArray(t, o + 10);
     this.tAlive[i] = 1;
   }
 
@@ -742,11 +761,12 @@ export class Effects {
 
     // particles
     const p = this.p, amb = Math.max(0.2, this.gr.ambientK);
+    let particles = 0;
     for (let i = 0; i < MAXP; i++) {
       if (!this.alive[i]) continue;
       const o = i * STRIDE;
       p[o + 6] -= dt;
-      if (p[o + 6] <= 0) { this.alive[i] = 0; this.pm.setMatrixAt(i, ZERO); continue; }
+      if (p[o + 6] <= 0) { this.alive[i] = 0; continue; }
       const dr = Math.max(0, 1 - p[o + 17] * dt);
       p[o + 3] *= dr; p[o + 4] = p[o + 4] * dr - p[o + 16] * dt; p[o + 5] *= dr;
       p[o] += p[o + 3] * dt; p[o + 1] += p[o + 4] * dt; p[o + 2] += p[o + 5] * dt;
@@ -754,30 +774,31 @@ export class Effects {
       const sc = (p[o + 8] + (p[o + 9] - p[o + 8]) * t) * (t > 0.7 ? (1 - t) / 0.3 : 1);
       this.q.setFromAxisAngle(AXIS, p[o + 18] + p[o + 19] * t);
       this.m4.compose(this.v.set(p[o], p[o + 1], p[o + 2]), this.q, this.s.set(sc, sc * p[o + 21], sc));
-      this.pm.setMatrixAt(i, this.m4);
+      this.pm.setMatrixAt(particles, this.m4);
       // glowing particles ignore the day/night dimming and exceed white so they bloom
       const gl = p[o + 20] > 0 ? (p[o + 20] * (1 - t * 0.7)) / amb : 1;
-      this.pm.setColorAt(i, this.c2.setRGB((p[o + 10] + (p[o + 13] - p[o + 10]) * t) * gl, (p[o + 11] + (p[o + 14] - p[o + 11]) * t) * gl, (p[o + 12] + (p[o + 15] - p[o + 12]) * t) * gl));
+      this.pm.setColorAt(particles++, this.c2.setRGB((p[o + 10] + (p[o + 13] - p[o + 10]) * t) * gl, (p[o + 11] + (p[o + 14] - p[o + 11]) * t) * gl, (p[o + 12] + (p[o + 15] - p[o + 12]) * t) * gl));
     }
-    this.pm.instanceMatrix.needsUpdate = true;
-    this.pm.instanceColor!.needsUpdate = true;
+    submitInstances(this.pm, particles);
     (this.pm.material as THREE.MeshBasicMaterial).color.setScalar(this.gr.ambientK);
 
     // tracers
     const tr = this.tr;
+    let tracers = 0;
     for (let i = 0; i < MAXT; i++) {
       if (!this.tAlive[i]) continue;
-      const o = i * 10;
+      const o = i * TRACER_STRIDE;
       tr[o + 7] += tr[o + 9] * dt;
       const head = Math.min(tr[o + 6], tr[o + 7]), tail = Math.max(0, tr[o + 7] - 6.5);
-      if (tail >= tr[o + 6]) { this.tAlive[i] = 0; this.tm.setMatrixAt(i, ZERO); continue; }
+      if (tail >= tr[o + 6]) { this.tAlive[i] = 0; continue; }
       const mid = (head + tail) / 2;
       this.d.set(tr[o + 3], tr[o + 4], tr[o + 5]);
       this.q.setFromUnitVectors(Z, this.d);
       this.m4.compose(this.v.set(tr[o] + tr[o + 3] * mid, tr[o + 1] + tr[o + 4] * mid, tr[o + 2] + tr[o + 5] * mid), this.q, this.s.set(tr[o + 8], tr[o + 8], Math.max(0.1, head - tail)));
-      this.tm.setMatrixAt(i, this.m4);
+      this.tm.setMatrixAt(tracers, this.m4);
+      this.tm.setColorAt(tracers++, this.c.fromArray(tr, o + 10));
     }
-    this.tm.instanceMatrix.needsUpdate = true;
+    submitInstances(this.tm, tracers);
     this.shapes.update(dt,cam);
   }
 }

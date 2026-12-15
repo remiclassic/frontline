@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { clamp, hash2 } from '../core/math';
-import type { VegRanges } from './VegLod';
+import { VegetationMesh, type VegRanges } from './VegLod';
 
 const CELL=24, STRIDE=9;
 const cellKey=(x:number,z:number)=>x*65536+z;
@@ -37,7 +37,7 @@ export class CoverField {
     for(const [k,bin] of bins) this.cells.set(k,pack(bin));
     const capacity=sample ? 8192 : Math.min(4096, data.length/STRIDE);
     for(const geometry of geos) {
-      const m=new THREE.InstancedMesh(geometry,mat,capacity);
+      const m=new VegetationMesh(geometry,mat,capacity);
       m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3);
       // Three's WebGPU backend uploads dynamic attributes on every frame.
       // Keep the default usage, marking just the live prefix dirty on movement.

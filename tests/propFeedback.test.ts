@@ -62,6 +62,6 @@ it('throws straw with the impact and limits feedback for light, distant or reduc
   reduced = true;
   expect(strike(15)).toBeLessThan(count);
   fx.update(2, camera, null);
-  particles.getMatrixAt(0, matrix);
-  expect(scale.setFromMatrixScale(matrix).length()).toBe(0);
+  expect(particles.count).toBe(0);
+  expect(particles.visible).toBe(false);
 });

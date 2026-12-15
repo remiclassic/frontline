@@ -25,12 +25,12 @@ function setup(medical:boolean,offset=20){
   }
   return {m,w,v,s,p,q,log};
 }
-test.each([-40,20,60])('autonomous pickup, ride to treatment, discharge and release (lane %i)',offset=>{
+test.each([[-40,20],[20,20],[60,20],[-40,30]])('autonomous pickup, ride to treatment, discharge and release (lane %i, %i Hz)',(offset,hz)=>{
   const {m,w,v,p,s,log}=setup(true,offset);
   let aboard=false,distance=0;
   const start=p.pos.clone();
-  for(let i=0;i<700&&p.state==='down';i++){
-    m.update(0.05);
+  for(let i=0;i<35*hz&&p.state==='down';i++){
+    m.update(1/hz);
     if(p.vehicle===v){aboard=true;distance=Math.max(distance,p.pos.distanceTo(start));}
   }
   expect(Math.hypot(v.pos.x-HQ[0].x,v.pos.z-HQ[0].z)).toBeLessThan(11);
@@ -40,6 +40,22 @@ test.each([-40,20,60])('autonomous pickup, ride to treatment, discharge and rele
   expect(log[0]).toMatchObject({owner:s.id,duty:'transport',outcome:'complete',reason:'revived'});
   expect(m.tasks.owner(p)).toBeUndefined();cleanup(w,m);
 });
+
+test('an earlier detour does not end the pickup as soon as the patient receives aid',()=>{
+  const {m,w,v,p,s,log}=setup(true,60);
+  m.update(.05);
+  expect(v.driver===s).toBe(true);
+  v.ai!.fails=1;
+  p.pos.copy(v.pos);p.pos.x+=6;
+  p.pos.y=m.terrain.heightAt(p.pos.x,p.pos.z);
+  m.update(.05);
+  expect(p.aid).toBe('Medical transport');
+  for(let i=0;i<100 && !p.vehicle;i++)m.update(.05);
+  expect(p.vehicle===v).toBe(true);
+  expect(log).toHaveLength(0);
+  cleanup(w,m);
+});
+
 test.each([-40,20,60])('autonomous dispatch, towing and service (lane %i)',offset=>{
   const {m,w,v,s,q,log}=setup(false,offset);
   const start=q.pos.clone();
@@ -83,9 +99,37 @@ test('a blocked connection never attaches or credits a tow and throttles retries
   const {m,w,v,q,s,log}=setup(false);
   const wall=m.col.addBox(v.pos.x+6,v.pos.z,0.5,35,0,v.pos.y-5,v.pos.y+8);
   run(m,10);
-  expect(log[0]).toMatchObject({duty:'recovery',outcome:'failed'});
+  expect(log[0]).toMatchObject({duty:'recovery',outcome:'failed',reason:'connection blocked'});
   expect(m.tasks.owner(q)).toBeUndefined();expect(v.tow).toBeFalsy();
   expect(m.tasks.available(s,q,m.time)).toBe(false);
+  expect(m.tasks.available(s,q,m.time+13)).toBe(true);
+  m.col.remove(wall);cleanup(w,m);
+});
+
+test('a temporary obstruction in hookup range can clear without losing the dispatch',()=>{
+  const {m,w,v,q,s,log}=setup(false);
+  const wall=m.col.addBox(v.pos.x+6,v.pos.z,0.5,35,0,v.pos.y-5,v.pos.y+8);
+  for(let i=0;i<600 && v.pos.distanceTo(q.pos)>10;i++)m.update(1/60);
+  expect(v.pos.distanceTo(q.pos)).toBeLessThanOrEqual(10);
+  expect(m.clearTowLine(v,q)).toBe(false);
+  run(m,1,1/60);
+  expect(v.tow).toBeFalsy();
+  expect(m.tasks.owner(q)).toBe(s);
+  m.col.remove(wall);
+  for(let i=0;i<180 && !v.tow;i++)m.update(1/60);
+  expect(v.tow===q).toBe(true);
+  expect(log).toHaveLength(0);
+  cleanup(w,m);
+});
+
+test('a recovery driver can detour around a short wall before connecting',()=>{
+  const {m,w,v,q,log}=setup(false);
+  const wall=m.col.addBox(v.pos.x+6,v.pos.z,0.5,5,0,v.pos.y-5,v.pos.y+8);
+  expect(m.clearTowLine(v,q)).toBe(false);
+  for(let i=0;i<240 && !v.tow;i++)m.update(.05);
+  expect(v.tow===q).toBe(true);
+  expect(m.clearTowLine(v,q)).toBe(true);
+  expect(log).toHaveLength(0);
   m.col.remove(wall);cleanup(w,m);
 });
 

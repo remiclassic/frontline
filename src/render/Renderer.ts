@@ -52,6 +52,7 @@ export class GameRenderer {
   /** soft light from the far side of the sun so shaded faces keep their form */
   fill = new THREE.DirectionalLight(0xbfd4f0, 0.5);
   private pipeline: THREE.RenderPipeline | null = null;
+  private readonly passes: { dispose(): void }[] = [];
   private pipeKey = '';
   private pipeDirty = true;
   /** values the environment is easing towards (smooth weather and time changes) */
@@ -152,6 +153,10 @@ export class GameRenderer {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const scene = this.scene;
+    // The scene stays at the origin. Rebuilding its identity transform would
+    // force a world-matrix refresh down every branch, including baked scenery
+    // and the character poses already updated by ActorBatch.sync().
+    scene.matrixAutoUpdate = false;
     scene.background = new THREE.Color(HORIZON);
     scene.fog = new THREE.Fog(HORIZON, 120, 520);
     scene.add(this.camera);
@@ -274,28 +279,46 @@ export class GameRenderer {
     return { post: post > 0, bloom: post >= 2 && d.fxBloom, ao: post >= 3 && d.fxAO, detail: q.detail && d.fxDetail, clouds: q.clouds && d.fxClouds, water: q.water && d.fxWater };
   }
 
+  private releasePipeline() {
+    // RenderPipeline owns its output material. The pass nodes own the
+    // full-size targets and blur buffers left behind on a quality change.
+    this.pipeline?.dispose();
+    this.pipeline = null;
+    while (this.passes.length) this.passes.pop()!.dispose();
+  }
+
   /** (Re)build the post-processing chain for the current settings. Falls back to plain rendering if anything is unsupported. */
   private buildPipeline() {
     const f = this.fx, fullAO = f.ao && this.settings.data.quality === 'max';
     const key = `${f.post}${f.bloom}${f.ao}${fullAO}`;
     if (key === this.pipeKey) return;
     this.pipeKey = key;
-    this.pipeline?.dispose?.();
-    this.pipeline = null;
+    this.releasePipeline();
     this.postActive = 'off';
     if (!f.post) return;
     try {
-      const sp = pass(this.scene, this.camera, { samples: f.ao ? 0 : 4 });
+      // Only AO reads depth. Grade and bloom use the resolved colour, so
+      // neither the multisampled attachments nor a depth resolve are needed.
+      const sp = pass(this.scene, this.camera, f.ao ? { samples: 0 } : {
+        samples: 4, resolveDepthBuffer: false,
+        storeMultisampledColorBuffer: false, storeMultisampledDepthBuffer: false,
+      });
+      this.passes.push(sp);
       let col: any = sp.getTextureNode('output');
       if (f.ao) {
         const a: any = ao(sp.getTextureNode('depth'), null as any, this.camera);
+        this.passes.push(a);
         a.resolutionScale = fullAO ? 1 : 0.5;
         if (a.radius) a.radius.value = 0.6;
         if (a.thickness) a.thickness.value = 1.2;
         const occ = a.getTextureNode().r;
         col = col.mul(vec4(vec3(occ.mul(0.75).add(0.25)), 1));
       }
-      if (f.bloom) col = col.add(bloom(col, 0.22, 0.45, 1.15));
+      if (f.bloom) {
+        const glow = bloom(col, 0.22, 0.45, 1.15);
+        this.passes.push(glow);
+        col = col.add(glow);
+      }
       const p = new THREE.RenderPipeline(this.renderer);
       // The MSAA resolve already weights edge pixels by coverage. Composite
       // before output conversion, keeping battlefield AO off the hands.
@@ -305,7 +328,7 @@ export class GameRenderer {
       this.postActive = 'grade' + (f.bloom ? ' + bloom' : '') + (f.ao ? ' + ambient occlusion' : '');
     } catch (err) {
       console.warn('Post-processing unavailable, rendering directly', err);
-      this.pipeline = null;
+      this.releasePipeline();
     }
   }
 
@@ -342,13 +365,19 @@ export class GameRenderer {
     if (!this.settings.data.dynRes) this.dynScale = 1;
   }
 
+  private readonly viewport = new THREE.Vector2();
   resize() {
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
     const pr = Math.min(window.devicePixelRatio || 1, this.q.pxCap) * this.settings.data.renderScale;
     // Bound the multisampled and post-process buffers, including on ultrawide or zoomed displays.
     const limit = Math.min(this.maxDimension / Math.max(w, h), Math.sqrt(4800 * 2700 / (w * h)));
-    this.renderer.setPixelRatio(Math.min(limit, Math.max(0.3, Math.min(limit, pr) * this.dynScale)));
-    this.renderer.setSize(w, h, false);
+    const ratio = Math.min(limit, Math.max(0.3, Math.min(limit, pr) * this.dynScale));
+    // setPixelRatio already resizes the canvas. Apply both changes together
+    // so a dynamic-resolution step only invalidates the drawing buffer once.
+    const size = this.renderer.getSize(this.viewport);
+    if (size.x !== w || size.y !== h || this.renderer.getPixelRatio() !== ratio) {
+      this.renderer.setDrawingBufferSize(w, h, ratio);
+    }
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -542,7 +571,7 @@ export class GameRenderer {
         this.pipeline.render(); return;
       } catch (err) {
         console.warn('Post-processing failed, rendering directly from now on', err);
-        this.pipeline = null; this.postActive = 'off (failed)';
+        this.releasePipeline(); this.postActive = 'off (failed)';
       }
     }
     this.renderer.render(this.scene, this.camera);

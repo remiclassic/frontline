@@ -7,6 +7,7 @@ import { keyName } from '../core/Bindings';
 import { Walker, type Emote } from './Walker';
 import { Residents } from './Residents';
 import { Visitors } from './Visitors';
+import { ActorBatch, ActorLayer } from '../render/ActorBatch';
 import { VisitorTags } from './VisitorTags';
 import { isSocialEmote, type SocialEmote } from './Emotes';
 import { currentEmotes, emoteButton, emoteWheel, flipEmotes } from './EmoteWheel';
@@ -69,6 +70,8 @@ export class Warcamp {
   private listeners = new AbortController();
   private residents:Residents;
   private visitors:Visitors;
+  private readonly crowd = new ActorLayer();
+  private crowdBatch?:ActorBatch;
   private tags:VisitorTags;
   readonly conversations=new Conversations();
   readonly hearth=new Hearth();
@@ -116,6 +119,12 @@ export class Warcamp {
     this.alpine=new Alpine(g);
     this.residents=new Residents(g);
     this.visitors=new Visitors(g,this.residents.positions);
+    if(!new URLSearchParams(location.search).has('nobatch')){
+      this.crowd.add(...this.residents.batchRoots,...this.visitors.players.map(p=>p.actor.root));
+      g.gr.scene.add(this.crowd);
+      this.crowdBatch=new ActorBatch(g.gr.scene,this.crowd,this.crowd.children.length,'camp');
+      this.crowdBatch.adopt(this.crowd);
+    }
     this.river=new RiverClub(g,this.walker,this.hearth);
     this.homecoming=new Homecoming(g);
     this.resources=new Gathering(g);
@@ -1104,6 +1113,7 @@ export class Warcamp {
     const start=performance.now();
     this.residents.tick(dt,w);
     this.visitors.tick(dt,w);
+    if(!this.interior)this.crowdBatch?.sync();
     this.residents.frame(w,this.page==='talk');
     const table=this.page==='command';
     this.tags.tick(w,this.tracking,!this.root.hidden&&!w.usingBinoculars&&this.canBrowse&&(inp.exploring||table),table?this.tableEdge:0);
@@ -1130,6 +1140,8 @@ export class Warcamp {
     this.motor.dispose();
     this.practice.dispose();
     this.walker.dispose();
+    this.crowdBatch?.dispose();
+    this.crowd.removeFromParent();
     this.visitors.dispose();
     this.residents.dispose();
     this.root.remove();

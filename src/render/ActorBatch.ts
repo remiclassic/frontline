@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { sharedMat, release } from '../world/Geo';
 
 /**
- * Draws every soldier, vehicle and field structure through two batched meshes instead of one mesh per body part.
+ * Draw shared rigid parts through two batched meshes, grouped by shadow settings.
  *
  * The existing meshes stay in the scene graph as transform carriers only (moved to a layer no camera renders), so all
  * the posing code is unchanged. Once a frame their world matrices and visibility are copied into the batch, which the
@@ -13,6 +13,16 @@ interface Proxy { group?:PartGroup; visible?:boolean; mesh: THREE.Mesh; batch: T
 
 const HIDDEN_LAYER = 5;
 const _white = new THREE.Color(1, 1, 1), _c = new THREE.Color();
+
+/** Once a batch has copied the world transforms, the renderer can reuse them
+ * for the remaining meshes (cloth, skin, lights) in every pass. Still allow
+ * forced updates and the normal traversal before first sync or without a batch. */
+export class ActorLayer extends THREE.Group {
+  synced = false;
+  override updateMatrixWorld(force?: boolean) {
+    if (force || !this.synced) super.updateMatrixWorld(force);
+  }
+}
 
 class Pool {
   mesh: THREE.BatchedMesh;
@@ -73,7 +83,7 @@ class Pool {
 export class ActorBatch {
   private proxies = new Map<THREE.Mesh, Proxy>();
   private list: Proxy[] = [];
-  /** [0] soldiers, [1] vehicles and field structures */
+  /** [0] characters, [1] shadow receivers in battle or non-casters in camp */
   pools: Pool[];
   /** parts drawn last frame / parts known */
   shown = 0;
@@ -96,11 +106,19 @@ export class ActorBatch {
       this.scene.add(mesh);
     }
   }
-  constructor(private scene: THREE.Scene, private root: THREE.Object3D, soldierCount=0) {
+  constructor(private scene: THREE.Scene, private root: THREE.Object3D, soldierCount=0,
+              private readonly mode: 'battle' | 'camp' = 'battle') {
     // Close rigs are added lazily alongside the four retained distant parts.
     // Allow 28 slots per soldier and room for shared field props at full LOD.
     const capacity=Math.max(1024,soldierCount*28+256);
-    this.pools = [new Pool(scene, false, capacity, 160000), new Pool(scene, true, 512, 260000)];
+    // Camp has more distinct costumes, but no vehicles in the actor layer.
+    // Keep the distant silhouettes and hand props out of the shadow pass.
+    if (mode === 'camp') {
+      this.pools = [new Pool(scene, false, capacity, 320000), new Pool(scene, false, 512, 48000)];
+      this.pools[1].mesh.castShadow = false;
+    } else {
+      this.pools = [new Pool(scene, false, capacity, 160000), new Pool(scene, true, 512, 260000)];
+    }
   }
   get count() { return this.list.length; }
 
@@ -110,7 +128,9 @@ export class ActorBatch {
       const m = c as THREE.Mesh;
       // Per-actor cloth updates its own vertex buffer after adoption.
       if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || m.userData.dynamicCloth || m.material !== sharedMat || this.proxies.has(m) || !m.geometry.getAttribute('position')) return;
-      const pool = this.pools[m.receiveShadow ? 1 : 0];
+      if (this.mode === 'camp' && (m.receiveShadow || m.geometry.index || m.morphTargetInfluences)) return;
+      const secondary = this.mode === 'camp' ? !m.castShadow : m.receiveShadow;
+      const pool = this.pools[secondary ? 1 : 0];
       const p: Proxy = { mesh: m, batch: pool.mesh, id: pool.instance(m.geometry), vis: false, tint: 0xffffff, geo: m.geometry };
       pool.mesh.setVisibleAt(p.id, false);
       pool.mesh.setColorAt(p.id, _white);
@@ -141,15 +161,22 @@ export class ActorBatch {
   /** Copy this frame's poses into the batch. Call after everything has been posed. */
   sync() {
     this.root.updateMatrixWorld(true);
+    if (this.root instanceof ActorLayer) this.root.synced = true;
     let shown = 0;
     const root = this.root;
     const crowd=this.instanceCrowds && this.list.length>=500;
+    const regroup = crowd || this.groups.size > 0;
     for(const group of this.groups.values())group.count=0;
     for (let i = 0; i < this.list.length; i++) {
       const p = this.list[i];
       let o: THREE.Object3D | null = p.mesh, vis = true;
       while (o && o !== root) { if (!o.visible) { vis = false; break; } o = o.parent; }
       if (!o) vis = false; // detached
+      if (!regroup) {
+        this.syncPart(p, vis);
+        if (vis) shown++;
+        continue;
+      }
       p.visible=vis;p.group=undefined;
       if(crowd&&vis&&p.tint===0xffffff&&p.batch===this.pools[0].mesh){
         const geo=p.mesh.geometry;
@@ -158,6 +185,7 @@ export class ActorBatch {
         p.group=group;group.count++;
       }
     }
+    if (!regroup) { this.shown = shown; return; }
     this.pack();
     for(const p of this.list){
       const group=p.group?.mesh;
@@ -165,14 +193,8 @@ export class ActorBatch {
       if(group?.visible){
         group.setMatrixAt(group.count++,p.mesh.matrixWorld);shown++;
       }
-      if (vis !== p.vis) { p.vis = vis; p.batch.setVisibleAt(p.id, vis); }
-      if (vis && p.geo !== p.mesh.geometry) {
-        // the part changed its level of detail: point the instance at the new geometry
-        const pool = this.pools.find((q) => q.mesh === p.batch)!;
-        p.geo = p.mesh.geometry;
-        p.batch.setGeometryIdAt(p.id, pool.geometry(p.geo));
-      }
-      if (vis) { p.batch.setMatrixAt(p.id, p.mesh.matrixWorld); shown++; }
+      this.syncPart(p, vis);
+      if (vis) shown++;
     }
     for(const g of this.groups.values())if(g.mesh?.visible){
       g.mesh.instanceMatrix.needsUpdate=true;
@@ -180,7 +202,19 @@ export class ActorBatch {
     }
     this.shown = shown;
   }
+  private syncPart(p: Proxy, vis: boolean) {
+    if (vis !== p.vis) { p.vis = vis; p.batch.setVisibleAt(p.id, vis); }
+    if (!vis) return;
+    if (p.geo !== p.mesh.geometry) {
+      // A change of detail reuses the instance with a different geometry.
+      const pool = this.pools.find((q) => q.mesh === p.batch)!;
+      p.geo = p.mesh.geometry;
+      p.batch.setGeometryIdAt(p.id, pool.geometry(p.geo));
+    }
+    p.batch.setMatrixAt(p.id, p.mesh.matrixWorld);
+  }
   dispose() {
+    if (this.root instanceof ActorLayer) this.root.synced = false;
     for(const g of this.groups.values())if(g.mesh){this.scene.remove(g.mesh);g.mesh.dispose();}
     this.groups.clear();
     for (const pool of this.pools) { this.scene.remove(pool.mesh); pool.mesh.dispose(); release(pool.mesh); }

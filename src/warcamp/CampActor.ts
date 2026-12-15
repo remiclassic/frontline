@@ -9,6 +9,7 @@ import { cosmetic, type Look } from '../core/Career';
 import { angleDiff, damp, smoothstep as ease } from '../core/math';
 import { CharacterRig, type RigVariant } from '../render/creatures/CharacterRig';
 import { distantWalk } from '../render/DistantGait';
+import { ActorRoot } from '../render/ActorRoot';
 import { solveLimb } from '../render/SoldierRig';
 import { FIGURE } from '../render/creatures/Figure';
 import { speakingHead } from '../render/creatures/Faces';
@@ -642,7 +643,7 @@ function walkingSleeve(id: CharacterId) {
 const UP = new THREE.Vector3(0,1,0);
 /** Render-only avatar. No Match, AI brain, input, collision or combat state machine. */
 export class CampActor {
-  readonly root = new THREE.Group();
+  readonly root = new ActorRoot();
   readonly soldier: Soldier;
   detailRange=32;
   focus?:{x:number;z:number};

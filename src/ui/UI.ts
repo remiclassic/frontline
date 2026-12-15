@@ -15,6 +15,8 @@ import { arsenal, arsenalItem } from '../core/Arsenal';
 import { ArsenalPicker } from './ArsenalPicker';
 import { AbilityPicker } from './AbilityPicker';
 import { AbilityHUD } from './AbilityHUD';
+import { SquadHUD } from './SquadHUD';
+import { HudMarker, NearbyReports } from './HudMarkers';
 import { Highlights } from './Highlights';
 import { playlists } from './Playlists';
 import { tourIndex, trenchIndex, skyfallIndex, skyfallFields } from '../core/Rotation';
@@ -245,10 +247,11 @@ export class UI {
   private slow = 0;
   private mapT = 0;
   private objChips: HTMLElement[] = [];
-  private objMarks: HTMLElement[] = [];
-  private solMarks = new Map<Soldier, HTMLElement>();
-  private ordMark!: HTMLElement;
-  private cpips: HTMLElement[] = [];
+  private objMarks: HudMarker[] = [];
+  private solMarks = new Map<Soldier, HudMarker>();
+  private ordMark!: HudMarker;
+  private cpips: HudMarker[] = [];
+  private readonly reports = new NearbyReports();
   private dmgEls: { el: HTMLElement; t: number; x: number; z: number }[] = [];
   private hitT = 0;
   private toastT = 0;
@@ -262,6 +265,7 @@ export class UI {
   private rack=new ArsenalPicker();
   private abilityPicker=new AbilityPicker();
   private abilityHUD:AbilityHUD;
+  private readonly squadHUD: SquadHUD;
   private rackFromHunts=false;
   get onAtlas(){return this.modalKind==='realm'}
   get storyOpen(){return this.modalKind==='story'}
@@ -274,7 +278,7 @@ export class UI {
   readonly story: StoryPanel;
   private saveMsg = '';
   private train: Record<string, boolean> = {};
-  private fxMarks: HTMLElement[] = [];
+  private fxMarks: HudMarker[] = [];
   private noteT = 0;
   mapOpen = false;
   command!: CommandUI;
@@ -285,6 +289,7 @@ export class UI {
   constructor(private game: Game) {
     this.root.innerHTML = TEMPLATE;
     this.abilityHUD=new AbilityHUD($('hud'));
+    this.squadHUD=new SquadHUD($('squad'));
     this.shop=new MatchShop(game);
     if (game.returnsToCamp) {
       this.root.querySelector('[data-act="dep-menu"]')!.textContent = 'WARCAMP';
@@ -1149,10 +1154,10 @@ export class UI {
     this.objChips = Array.from($('objs').children) as HTMLElement[];
     const mk = $('markers');
     mk.innerHTML = '';
-    this.objMarks = m.objectives.map((o) => { const el = document.createElement('div'); el.className = 'mk o'; el.innerHTML = `<div class="b"><span>${o.def.id}</span></div><div class="d"></div><div class="tg"></div>`; mk.appendChild(el); return el; });
+    this.objMarks = m.objectives.map((o) => { const el = document.createElement('div'); el.className = 'mk o'; el.innerHTML = `<div class="b"><span>${o.def.id}</span></div><div class="d"></div><div class="tg"></div>`; mk.appendChild(el); return new HudMarker(el); });
     this.briefing(m);
     this.solMarks.clear();
-    for (const s of m.teams[pt]) { const el = document.createElement('div'); el.className = 'mk s'; el.textContent = s.name; mk.appendChild(el); this.solMarks.set(s, el); }
+    for (const s of m.teams[pt]) { const el = document.createElement('div'); el.className = 'mk s'; el.textContent = s.name; mk.appendChild(el); this.solMarks.set(s, new HudMarker(el)); }
     for (const btn of document.querySelectorAll<HTMLElement>('[data-cmd="tactical"]')) {
       btn.classList.toggle('hidden', !!m.mechs?.arena || !!m.zombies || m.opts.training || btn.id === 'depPlan');
       const label = btn.querySelector('span') ?? btn;
@@ -1165,9 +1170,11 @@ export class UI {
       $('downed').classList.remove('show');
       if (!this.game.settings.data.reducedMotion) this.command.transition();
     });
-    this.ordMark = document.createElement('div'); this.ordMark.className = 'mk ord'; mk.appendChild(this.ordMark);
+    this.ordMark = new HudMarker(document.createElement('div'));
+    this.ordMark.el.className = 'mk ord';
+    mk.appendChild(this.ordMark.el);
     $('cpips').innerHTML = m.objectives.map((o) => `<div class="cpip">${o.def.id}</div>`).join('');
-    this.cpips = Array.from($('cpips').children) as HTMLElement[];
+    this.cpips = Array.from($('cpips').children, el => new HudMarker(el as HTMLElement));
     $('train').classList.toggle('hidden', !m.opts.training);
     const bc = m.battle;
     $('depMode').previousElementSibling!.textContent=m.opts.training ? 'DEPLOYMENT' : MAP.name.toUpperCase();
@@ -1179,7 +1186,7 @@ export class UI {
     }
     if(m.frontier)$('depMode').textContent=OPERATIONS[m.frontier.order.mode].name.toUpperCase()+' · '+THREATS[m.frontier.order.difficulty]+' · Extracted value';
     this.fxMarks = [];
-    for (let i = 0; i < 14; i++) { const el = document.createElement('div'); el.className = 'mk fx'; el.style.display = 'none'; mk.appendChild(el); this.fxMarks.push(el); }
+    for (let i = 0; i < 14; i++) { const el = document.createElement('div'); el.className = 'mk fx'; el.style.display = 'none'; mk.appendChild(el); this.fxMarks.push(new HudMarker(el)); }
 
     m.ev.on('kill', (e: { attacker: Soldier | null; target: Soldier; weapon: string; head: boolean }) => {
       const a = e.attacker, t = e.target;
@@ -1496,17 +1503,17 @@ export class UI {
     const mobile = !!g.touch;
     const alive = p.state === 'alive';
     this.abilityHUD.update(g,m);
+    const nextIron=m.colossus ? ironTarget(m,p.team) : -1;
     // compass
     if (!mobile) {
       const heading = ((-pc.yaw * 180 / Math.PI) % 360 + 360) % 360;
       $('compassStrip').style.transform = `translateX(${210 - (heading + 180) * 4}px)`;
       for (let i = 0; i < this.cpips.length; i++) {
-        const o = m.objectives[i], el = this.cpips[i];
+        const o = m.objectives[i], pip = this.cpips[i];
         const b = Math.atan2(o.def.x - p.pos.x, -(o.def.z - p.pos.z)) * 180 / Math.PI;
         let d = b - heading; d = ((d + 540) % 360) - 180;
-        el.style.display = Math.abs(d) < 50 && m.known(o, p.team) && (!m.colossus || i===ironTarget(m,p.team)) ? '' : 'none';
-        el.style.left = 210 + d * 4 + 'px';
-        el.style.color = o.owner < 0 ? COL.neutral : o.owner === p.team ? COL.friend : COL.enemy;
+        if (Math.abs(d) >= 50 || !m.known(o, p.team) || m.colossus && i!==nextIron) { pip.show(false); continue; }
+        pip.place(210 + d * 4, 0, '', o.owner < 0 ? COL.neutral : o.owner === p.team ? COL.friend : COL.enemy);
       }
     }
     // crosshair
@@ -1611,15 +1618,14 @@ export class UI {
       else if (sx < -50 || sx > W + 50 || sy < -50 || sy > H + 50) return null;
       return [sx, sy];
     };
-    const nextIron=m.colossus ? ironTarget(m,p.team) : -1;
     const assault=m.colossus?.assault;
     for (let i = 0; i < this.objMarks.length; i++) {
-      const o = m.objectives[i], el = this.objMarks[i];
-      if (!m.known(o, p.team) || m.colossus && i!==nextIron) { el.style.display = 'none'; continue; } else if (el.style.display === 'none') el.style.display = '';
+      const o = m.objectives[i], mark = this.objMarks[i], el = mark.el;
+      if (!m.known(o, p.team) || m.colossus && i!==nextIron) { mark.show(false); continue; }
       const s = proj(o.def.x, m.terrain.heightAt(o.def.x, o.def.z) + 11, o.def.z, true)!;
       const d = Math.hypot(o.def.x - p.pos.x, o.def.z - p.pos.z);
       if (assault && d < o.def.r || mobile && (d < o.def.r || (Math.abs(s[0]-W/2)<34 && Math.abs(s[1]-H/2)<31))) {
-        el.style.opacity = '0';
+        mark.show(false);
         continue;
       }
       const col = o.owner < 0 ? COL.neutral : o.owner === p.team ? COL.friend : COL.enemy;
@@ -1630,25 +1636,23 @@ export class UI {
         const lift=Math.max(0,1-Math.abs(s[1]-H/2)/120);
         s[1]-=clearance*lift*72;
       }
-      el.style.transform = assault ? `translate(${s[0]}px,${s[1]-14}px) translateX(-50%)` : `translate(${s[0] - 14}px,${s[1] - 14}px)`;
-      el.style.color = assault && o.owner!==p.team ? '#ffda83' : col;
-      el.style.opacity = d < o.def.r ? '0.25' : '0.9';
+      mark.place(assault ? s[0] : s[0] - 14, s[1] - 14, assault ? ' translateX(-50%)' : '',
+        assault && o.owner!==p.team ? '#ffda83' : col, d < o.def.r ? '0.25' : '0.9');
       setText(el.children[1] as HTMLElement, assault ? Math.max(1,Math.ceil(d-o.def.r))+' m' : Math.round(d) + 'm');
       if (m.scenario) { const tg = m.scenario.tag(o.def.id, p.team); setText(el.children[2] as HTMLElement, tg); setClass(el.children[2] as HTMLElement, 'tg' + (tg ? ' on' : '') + (tg === 'DEFEND' ? ' def' : '')); }
     }
-    for (const [s, el] of this.solMarks) {
-      let show = !s.isPlayer && s.state !== 'dead' && s.spawnCount > 0 && (!s.vehicle && !inVeh || !!s.vehicle?.mech);
-      let pos: number[] | null = null;
-      const d = Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z);
-      const sq = s.squad === p.squad;
-      if (show && (d < 60 || sq || s.state === 'down' || s.vehicle?.mech)) pos = proj(s.pos.x, s.pos.y + (s.vehicle?.mech ? s.vehicle.spec.height+.9 : s.state === 'down' ? 0.9 : 2.05), s.pos.z, false);
-      show = !!pos && !(mobile && Math.abs(pos[0]-W/2)<32 && Math.abs(pos[1]-H/2)<24);
-      if (el.style.display !== (show ? '' : 'none')) el.style.display = show ? '' : 'none';
-      if (!show) continue;
+    for (const [s, mark] of this.solMarks) {
+      if (s.isPlayer || s.state === 'dead' || !s.spawnCount || (s.vehicle || inVeh) && !s.vehicle?.mech) {
+        mark.show(false);
+        continue;
+      }
+      const sq = s.squad === p.squad, d2 = s.dist2(p);
+      if (d2 >= 60 * 60 && !sq && s.state !== 'down' && !s.vehicle?.mech) { mark.show(false); continue; }
+      const pos = proj(s.pos.x, s.pos.y + (s.vehicle?.mech ? s.vehicle.spec.height+.9 : s.state === 'down' ? 0.9 : 2.05), s.pos.z, false);
+      if (!pos || mobile && Math.abs(pos[0]-W/2)<32 && Math.abs(pos[1]-H/2)<24) { mark.show(false); continue; }
+      const d = Math.sqrt(d2), el = mark.el;
       setClass(el, 'mk s' + (s.state === 'down' ? ' down' : s.bleed ? ' hurt' : ''));
-      el.style.color = sq ? COL.squad : COL.friend;
-      el.style.transform = `translate(${pos![0]}px,${pos![1]}px) translate(-50%,-100%)`;
-      el.style.opacity = d > 40 && !sq ? '0.55' : '1';
+      mark.place(pos[0], pos[1], ' translate(-50%,-100%)', sq ? COL.squad : COL.friend, d > 40 && !sq ? '0.55' : '1');
       if(s.vehicle?.mech){
         const hull=Math.ceil(100*s.vehicle.hp/s.vehicle.spec.hp);
         setText(el,!mobile && d<50?s.name+' · '+hull+'%':'');
@@ -1660,11 +1664,10 @@ export class UI {
     let fi = 0;
     let lastPin:number[]|undefined;
     const fx = (x: number, y: number, z: number, label: string, col: string, edge = false) => {
-      const el = this.fxMarks[fi++];
-      if (!el) return;
+      const mark = this.fxMarks[fi++];
+      if (!mark) return;
       const s = proj(x, y, z, edge);
-      el.style.display = s ? '' : 'none';
-      if (!s) return;
+      if (!s) { mark.show(false); return; }
       if(m.zombies&&edge){
         // Blessings can both be behind the player, pinned to the same edge.
         const pad=mobile?Math.min(.32*W,Math.max(120,.25*W)):94;
@@ -1674,9 +1677,8 @@ export class UI {
           s[1]=lastPin[1]+(lastPin[1]>H/2?-26:26);
         lastPin=s;
       }
-      el.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`;
-      el.style.color = col;
-      setText(el, mobile ? label : label + ' ' + Math.round(Math.hypot(x - p.pos.x, z - p.pos.z)) + 'm');
+      mark.place(s[0], s[1], ' translate(-50%,-100%)', col);
+      setText(mark.el, mobile ? label : label + ' ' + Math.round(Math.hypot(x - p.pos.x, z - p.pos.z)) + 'm');
     };
     if (m.rally && m.rally.team === p.team) fx(m.rally.x, m.rally.y + 2.2, m.rally.z, 'RALLY', COL.squad);
     const own=m.mechs?.personal;
@@ -1715,10 +1717,12 @@ export class UI {
       else fx(u.pos.x,u.deck.y+5,u.pos.z,u.state.toUpperCase(),COL.amber,true);
     }
     // contacts and positions the team has reported: a different shape for each kind, so colour is never the only cue
-    {
-      const mine = m.marks.filter((q) => q.team === p.team && q.kind !== 'order' && q.kind !== 'note');
-      mine.sort((a, b) => Math.hypot(a.x - p.pos.x, a.z - p.pos.z) - Math.hypot(b.x - p.pos.x, b.z - p.pos.z));
-      for (const q of mine.slice(0, mobile ? 2 : 7)) fx(q.x, q.y, q.z, MARK_GLYPH[q.kind] + ' ' + q.label.toUpperCase(), q.kind === 'ping' ? COL.amber : COL.enemy);
+    if (m.marks.length && fi < this.fxMarks.length) {
+      const limit = Math.min(mobile ? 2 : 7, this.fxMarks.length - fi);
+      for (const i of this.reports.select(m.marks, p.team, p.pos.x, p.pos.z, limit)) {
+        const q = m.marks[i];
+        fx(q.x, q.y, q.z, MARK_GLYPH[q.kind] + ' ' + q.label.toUpperCase(), q.kind === 'ping' ? COL.amber : COL.enemy);
+      }
     }
     if(alive)for(const c of m.caches){
       const d=Math.hypot(c.x-p.pos.x,c.z-p.pos.z);
@@ -1735,14 +1739,14 @@ export class UI {
         setText($('focusK'),remap?fieldKeys('['+f.key+']',g).slice(1,-1):f.key);
       }
     }
-    for (; fi < this.fxMarks.length; fi++) this.fxMarks[fi].style.display = 'none';
+    for (; fi < this.fxMarks.length; fi++) this.fxMarks[fi].show(false);
     const ord = m.order;
     const showOrd = alive && (ord.type === 'defend' || ord.type === 'hold');
-    this.ordMark.style.display = showOrd ? '' : 'none';
-    if (showOrd) {
-      const s = proj(ord.x, m.terrain.heightAt(ord.x, ord.z) + 1.2, ord.z, false);
-      if (s) { this.ordMark.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-50%)`; setText(this.ordMark, ord.type.toUpperCase()); } else this.ordMark.style.display = 'none';
-    }
+    const orderPos = showOrd && proj(ord.x, m.terrain.heightAt(ord.x, ord.z) + 1.2, ord.z, false);
+    if (orderPos) {
+      this.ordMark.place(orderPos[0], orderPos[1], ' translate(-50%,-50%)', '');
+      setText(this.ordMark.el, ord.type.toUpperCase());
+    } else this.ordMark.show(false);
     // incapacitated overlay
     const down = p.state === 'down';
     $('downed').classList.toggle('show', down);
@@ -1905,12 +1909,7 @@ export class UI {
     // squad
     const ordName: Record<string, string> = { none: 'Free', follow: 'Follow', attack: 'Attack', defend: 'Defend', hold: 'Hold', regroup: 'Regroup' };
     const squadTitle=m.zombies?'SURVIVORS':`SQUAD ${m.squadName(p.team, p.squad).toUpperCase()}${m.rewards?' · '+m.squad.length:''} · ${ordName[m.order.type].toUpperCase()}${m.order.type === 'attack' && m.order.obj >= 0 ? ' ' + m.objectives[m.order.obj].def.id : ''}`;
-    if (!g.touch || this.mapOpen) setHTML($('squad'), `<div class="hd">${squadTitle}</div>` + m.squad.filter((s) => !s.isPlayer).map((s) => {
-      const d = Math.round(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z));
-      const st = m.zombies ? (s.state==='alive' ? Math.ceil(s.hp)+' HP' : s.state==='down' ? 'Down · '+Math.ceil(s.downT)+' s' : 'Lost') :
-        s.state === 'alive' ? (m.hunt?.guard && m.time-s.lastShotT<.85 ? 'Covering fire' : s.ai ? AI_STATE_NAMES[s.ai.state] : 'In field')+(m.battle.morale ? ' · '+Math.round(s.morale)+'%' : '') : s.state === 'down' ? 'Down' : 'Redeploying';
-      return `<div class="sm ${s.state === 'down' ? 'down' : s.state === 'dead' ? 'dead' : ''}">${classPortrait(s.cls)}<span class="n">${esc(s.name)}<small>${st}</small></span><span class="d">${s.state === 'dead' ? '—' : d + 'm'}</span><div class="hp"><i style="width:${s.state === 'alive' ? s.hp : 0}%"></i></div></div>`;
-    }).join(''), fillPortraits);
+    if (!g.touch || this.mapOpen) this.squadHUD.update(m, squadTitle);
     // incapacitated message
     if (p.state === 'down') {
       const canSwitch = !m.zombies && m.teams[pt].some(s => !m.control.reason(s));

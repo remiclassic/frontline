@@ -9,8 +9,56 @@ function preview(reduced=false) {
   const effect=new Effects(scene,gr,[],()=>reduced);
   const stars=scene.getObjectByName('Combat star accents') as InstancedMesh;
   const rings=scene.getObjectByName('Combat ring accents') as InstancedMesh;
-  return {effect,stars,rings,step:(dt:number)=>effect.update(dt,camera,null)};
+  const particles=scene.getObjectByName('World particles') as InstancedMesh;
+  const tracers=scene.getObjectByName('Combat tracer ribbons') as InstancedMesh;
+  return {effect,stars,rings,particles,tracers,step:(dt:number)=>effect.update(dt,camera,null)};
 }
+
+it('packs surviving particles in slot order and uploads just their transforms and colors',()=>{
+  const {effect,particles,step}=preview();
+  const spawn=(x:number,life:number,rgb:number)=>effect.spawn(x,0,0,0,0,0,life,1,1,rgb,rgb,0,0);
+  expect(particles.count).toBe(0);
+  expect(particles.instanceColor!.count).toBe(particles.instanceMatrix.count);
+  spawn(1,1,0xff0000);
+  spawn(2,.03,0x00ff00);
+  spawn(3,1,0x0000ff);
+  step(.02);
+  expect(particles.count).toBe(3);
+  step(.02);
+  expect(particles.count).toBe(2);
+  expect(particles.instanceMatrix.updateRanges).toEqual([{start:0,count:32}]);
+  expect(particles.instanceColor!.updateRanges).toEqual([{start:0,count:6}]);
+  expect([particles.instanceMatrix.array[12],particles.instanceMatrix.array[28]]).toEqual([1,3]);
+  expect([...particles.instanceColor!.array.slice(0,6)]).toEqual([1,0,0,0,0,1]);
+  const version=particles.instanceMatrix.version;
+  step(1);
+  expect(particles.count).toBe(0);
+  expect(particles.instanceMatrix.version).toBe(version);
+  expect(particles.instanceMatrix.updateRanges).toHaveLength(0);
+});
+
+it('moves each ribbon color with its transform and clears packed effects immediately on replay reset',()=>{
+  const {effect,particles,tracers,step}=preview();
+  effect.rangeShot(new Vector3(),new Vector3(0,0,-5),false);
+  effect.rangeShot(new Vector3(2,0,0),new Vector3(2,0,-80),false,'starfall');
+  step(.01);
+  const colors=tracers.instanceColor!.array;
+  const second=colors.slice(3,6);
+  expect(tracers.count).toBe(2);
+  expect(second).not.toEqual(colors.slice(0,3));
+  step(.03);
+  expect(tracers.count).toBe(1);
+  expect(tracers.instanceMatrix.array[12]).toBe(2);
+  expect(colors.slice(0,3)).toEqual(second);
+  expect(particles.count).toBeGreaterThan(0);
+  effect.clearFilm();
+  for (const mesh of [particles,tracers]) {
+    expect(mesh.visible).toBe(false);
+    expect(mesh.count).toBe(0);
+  }
+  step(.01);
+  expect([particles.count,tracers.count]).toEqual([0,0]);
+});
 
 it('draws a range muzzle star and anchors its hit accent to the confirmed endpoint',()=>{
   const {effect,stars,rings,step}=preview();

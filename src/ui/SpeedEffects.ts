@@ -68,19 +68,26 @@ export class SpeedEffects {
     const intensity = clamp(sample?.intensity ?? 1, 0, 1.35);
     if (!context || !view || !sample || sample.reducedMotion || intensity === 0) {
       this.amount = this.bank = 0;
-      this.layer.hidden = true;
+      if (!this.layer.hidden) this.layer.hidden = true;
       return;
     }
 
     dt = clamp(dt, 0, .08);
     const power = strength(sample);
     this.amount = damp(this.amount, power, power > this.amount ? 13 : 8.5, dt);
-    if (this.amount < .009) {
-      this.layer.hidden = true;
+    const detail = sample.detail !== false, vehicle = !!sample.vehicleMaxSpeed;
+    // Preserve the stroke phase through the fade, but avoid clearing and
+    // compositing a full-screen canvas when every stroke is transparent.
+    if (this.amount >= .009) {
+      this.bank = damp(this.bank, clamp((sample.turn ?? 0) * .57 + (sample.lateral ?? 0) * .36, -1, 1), 9, dt);
+      this.phase += dt * (.82 + this.amount * (vehicle ? 1.54 : 1.20));
+    }
+    const coverage = smoothstep(.06, .41, this.amount);
+    if (!coverage) {
+      if (!this.layer.hidden) this.layer.hidden = true;
       return;
     }
 
-    const detail = sample.detail !== false, vehicle = !!sample.vehicleMaxSpeed;
     const w = view.innerWidth, h = view.innerHeight;
     const density = Math.min(detail ? 1.4 : 1, view.devicePixelRatio, Math.sqrt(1_700_000 / (w * h)));
     const px = Math.max(1, Math.round(w * density)), py = Math.max(1, Math.round(h * density));
@@ -88,23 +95,21 @@ export class SpeedEffects {
       this.layer.width = px;
       this.layer.height = py;
     }
-    this.layer.hidden = false;
+    if (this.layer.hidden) this.layer.hidden = false;
     context.setTransform(px / w, 0, 0, py / h, 0, 0);
     context.clearRect(0, 0, w, h);
 
-    this.bank = damp(this.bank, clamp((sample.turn ?? 0) * .57 + (sample.lateral ?? 0) * .36, -1, 1), 9, dt);
-    this.phase += dt * (.82 + this.amount * (vehicle ? 1.54 : 1.20));
     const centerX = w * (.5 + this.bank * .062), centerY = h * .49;
     const canvasScale = clamp(Math.min(w, h) / 720, .55, 1.6);
     const shade = ink[sample.medium ?? 'ground'];
     const emphasis = clamp(this.amount * intensity, 0, 1) * (detail ? 1 : .86);
 
-    for (const [i, stroke] of strokes.entries()) {
-      if (!detail && i % 2 !== 0) continue;
+    for (let i = 0; i < strokes.length; i += detail ? 1 : 2) {
+      const stroke = strokes[i];
       const age = (stroke.phase + this.phase * stroke.pace) % 1;
       const envelope = smoothstep(0, .37, age) * (1 - smoothstep(.69, 1, age));
-      const coverage = smoothstep(.06, .41, this.amount);
       const fade = emphasis * envelope * coverage;
+      if (!fade) continue;
       const dx = Math.cos(stroke.angle) * w * .49;
       const dy = Math.sin(stroke.angle) * h * .47;
       const radius = .70 + .36 * age;

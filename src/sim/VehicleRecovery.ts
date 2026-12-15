@@ -23,13 +23,18 @@ export function canBackUp(m: Match, v: Vehicle) {
 }
 
 // The road grid may close a whole grove even when there is space between
-// trunks. Only a stalled driver searches this small patch at vehicle width.
+// trunks. A stalled driver or a van on final approach can search this patch
+// at vehicle width without replanning the entire trip.
 const STEP = 1.5, R = 16, N = 2 * R + 1, MID = R * N + R;
 const queue = new Int16Array(N * N), parent = new Int16Array(N * N);
 const moves = [1, -1, N, -N];
 
-export function vehicleDetour(m: Match, v: Vehicle, tx: number, tz: number) {
+/** By default, return the closest point on a partial route. When a pickup
+ * radius is given, only return a route that actually reaches that radius. */
+export function vehicleDetour(m: Match, v: Vehicle, tx: number, tz: number, pickupRadius?: number) {
   const { x, y, z } = v.pos, radius = v.spec.hx + .45;
+  if (pickupRadius && Math.max(Math.abs(tx-x), Math.abs(tz-z)) > R * STEP + pickupRadius) return [];
+  const goalSq = (pickupRadius ?? 1) ** 2;
   const traffic = m.vehicles.filter(o => o !== v && o !== v.tow && o.alive &&
     Math.max(Math.abs(o.pos.x - x), Math.abs(o.pos.z - z)) < R * STEP + o.spec.hz + radius);
   const people = m.teams[v.team].filter(s => !s.vehicle && s.state !== 'dead' &&
@@ -53,7 +58,7 @@ export function vehicleDetour(m: Match, v: Vehicle, tx: number, tz: number) {
   for (let i = 0; i < tail; i++) {
     const k = queue[i], d = (xAt(k) - tx) ** 2 + (zAt(k) - tz) ** 2;
     if (d < best) { best = d; closest = k; }
-    if (d < 1) break;
+    if (d < goalSq) break;
     for (const move of moves) {
       const j = k + move;
       if (parent[j] !== -1 || Math.abs(j % N - k % N) > 1) continue;
@@ -62,6 +67,8 @@ export function vehicleDetour(m: Match, v: Vehicle, tx: number, tz: number) {
       queue[tail++] = j;
     }
   }
+
+  if (pickupRadius && best >= goalSq) return [];
 
   // Pull the route straight where the chassis fits. Keep close bends for
   // the driver to take at low speed, then return to normal road navigation.
