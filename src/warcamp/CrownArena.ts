@@ -2,8 +2,8 @@ import type { Game } from '../Game';
 import { MeleeControls } from '../player/MeleeControls';
 import { ArenaStage } from '../render/ArenaStage';
 import { Lists } from '../sim/Lists';
-import { ARENA_COMBOS, type MeleeWeapon, type MeleeEvent } from '../sim/Melee';
-import { ArenaHUD, arenaMenu, arms, instructions, results } from './ArenaUI';
+import { ARENA_COMBOS, type MeleeWeapon, type MeleeEvent, type Shield } from '../sim/Melee';
+import { ArenaHUD, arenaMenu, arms, instructions, results, shields } from './ArenaUI';
 import './arena.css';
 
 type Mode='rack'|'help'|'play'|'pause'|'result';
@@ -17,6 +17,7 @@ export class CrownArena {
   private mode:Mode='rack';
   private root=document.createElement('div');
   private selected:MeleeWeapon='longsword';
+  private shield:Shield='buckler';
   private match=new Lists(this.selected);
   private controls=new MeleeControls();
   private hud?:ArenaHUD;
@@ -59,16 +60,17 @@ export class CrownArena {
     this.root.innerHTML=html;
     this.root.querySelector<HTMLElement>(`[data-arena="${focus}"]`)?.focus({preventScroll:true});
   }
-  private rack(pick?:MeleeWeapon){
+  private rack(pick?:MeleeWeapon,shield?:Shield){
     this.demo=undefined;
     this.selected=pick??this.selected;
-    this.match=new Lists(this.selected);
+    this.shield=shield??this.shield;
+    this.match=new Lists(this.selected,undefined,this.shield);
     this.match.player!.reset(0,0,0);
-    this.menu('rack',arenaMenu(this.selected),pick?'pick:'+pick:'fight');
+    this.menu('rack',arenaMenu(this.selected,this.shield),shield?'shield:'+shield:pick?'pick:'+pick:'fight');
   }
   private start(watch:boolean){
     this.demo=undefined;
-    this.match=new Lists(watch?null:this.selected);
+    this.match=new Lists(watch?null:this.selected,undefined,this.shield);
     this.controls.reset(0);
     this.controls.focus=!!this.game.touch||this.game.input.padActive;
     this.stage.gallery=false;
@@ -99,6 +101,7 @@ export class CrownArena {
       case 'camp':this.leave();return;
       case 'rack':this.rack();return;
       case 'pick':if(arms.includes(k as MeleeWeapon))this.rack(k as MeleeWeapon);return;
+      case 'shield':if(shields.includes(k as Shield))this.rack('sabre',k as Shield);return;
       case 'demo':this.toggleDemo();return;
       case 'fight':case 'watch':this.start(id==='watch');return;
       case 'help':this.menu('help',instructions(this.game,false),'rack');return;
@@ -203,16 +206,22 @@ export class CrownArena {
     demo.time+=dt;
     while(demo.time>=1/120){
       demo.time-=1/120;
-      const queue=demo.next===0||f.phase==='release'&&f.progress>=.5&&f.combo===demo.next;
+      // A shielded preview starts with the actual guard and bash, then
+      // uses the normal queue to link the two remaining cuts.
+      const guard=demo.next===0&&f.shield!=='none';
+      const bash=guard&&f.phase==='guard'&&f.progress>=1;
+      const queue=!guard&&(demo.next===0||f.phase==='release'&&f.progress>=.5&&f.combo===demo.next);
       const attack=queue&&demo.next<moves.length?moves[demo.next++]:undefined;
-      f.advance(1/120,{attack},events);
+      if(bash)demo.next++;
+      f.advance(1/120,{attack,guard,bash},events);
       f.x=f.z=0;
       if(f.phase==='idle'){this.toggleDemo();return;}
     }
     for(const e of events)this.effect(e);
-    if(f.combo){
+    if(f.combo||f.phase==='guard'){
       const el=demo.button.querySelector('span')!;
-      const label=f.combo+' / 3  ·  '+f.strike[0].toUpperCase()+f.strike.slice(1);
+      const move=f.bashing?'Bash':f.strike[0].toUpperCase()+f.strike.slice(1);
+      const label=f.combo?f.combo+' / 3  ·  '+move:'Raise shield';
       if(el.textContent!==label)el.textContent=label;
     }
   }
@@ -220,7 +229,7 @@ export class CrownArena {
   private effect(e:MeleeEvent){
     const p=this.match.player, a=this.game.audio;
     const personal=!!p&&(e.source===p.id||e.target===p.id);
-    const actor=this.match.fighters[e.source], pitch=voice[actor.weapon];
+    const actor=this.match.fighters[e.source], pitch=actor.bashing?.75:voice[actor.weapon];
     this.stage.contact(e,personal);
     const sound=(name:string,gain:number,pitch:number)=>a.play(name,'sfx',gain*(personal?1:.72),pitch,e.x,1.2,e.z,personal?12:6,45);
     if(personal){
@@ -231,9 +240,14 @@ export class CrownArena {
       if(e.kind==='ko'&&e.target===p.id)this.seatDelay=1.1;
     }
     switch(e.kind){
-      case 'swing':sound('sweep',.7,pitch*(actor.strike==='thrust'?1.18:1)+.031*(actor.combo-1));break;
+      case 'swing':sound('sweep',actor.bashing?.47:.7,pitch*(actor.strike==='thrust'?1.18:1)+.031*(actor.combo-1));break;
       case 'parry':sound('steel',.9,1.24);break;
-      case 'block':sound('steel',.64,.89*pitch);sound('clack',.37,.7);break;
+      case 'block':{
+        const shield=this.match.fighters[e.target].shield;
+        sound(shield==='kite'?'wood':'steel',.64,shield==='buckler'?1.18:.89*pitch);
+        sound('clack',.37,.7);
+        break;
+      }
       case 'break':sound('steel',.68,.58);sound('wood',.7,.85);break;
       case 'hit':sound('thud',.92,.47+.54*pitch);sound('clack',.52,.78*pitch);break;
       case 'feint':case 'dodge':sound('cloth',.48,e.kind==='feint'?1.26:.83);break;

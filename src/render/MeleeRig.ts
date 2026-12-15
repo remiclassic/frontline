@@ -8,8 +8,9 @@ import { sharedMat, release } from '../world/Geo';
 import { CharacterRig } from './creatures/CharacterRig';
 import { FIGURE } from './creatures/Figure';
 import { MeleeFootwork } from './MeleeFootwork';
-import { elbowCuff, lowerGrip, meleeArt, tournamentKit } from './MeleeArt';
+import { elbowCuff, lowerGrip, meleeArt, shieldArt, tournamentKit } from './MeleeArt';
 import { MeleeMotion } from './MeleeMotion';
+import { MeleeResponse } from './MeleeResponse';
 import { MeleeTrail } from './MeleeTrail';
 import { solveLimb } from './SoldierRig';
 
@@ -17,7 +18,7 @@ const cast:ClassId[]=['leader','rifleman','medic','engineer','crewman',
   'support','engineer','scout','leader','rifleman'];
 const floor=()=>0;
 const frame=new THREE.Quaternion(),inverse=new THREE.Quaternion(),palm=new THREE.Quaternion();
-const axis=new THREE.Vector3(),pole=new THREE.Vector3(),delta=new THREE.Vector3();
+const axis=new THREE.Vector3(),pole=new THREE.Vector3(),delta=new THREE.Vector3(),socket=new THREE.Vector3();
 const up=new THREE.Vector3(0,1,0),groundTurn=new THREE.Euler(-Math.PI/2,0,0,'YXZ');
 const disc=new THREE.CircleGeometry(1,20).rotateX(-Math.PI/2);
 const shade=new THREE.MeshBasicMaterial({color:0x211626,transparent:true,opacity:.58,vertexColors:true,depthWrite:false});
@@ -39,13 +40,18 @@ function within(shoulder:THREE.Vector3,hand:THREE.Vector3,reach:number){
 export class MeleeRig extends CharacterRig {
   private readonly body:Soldier;
   private readonly pose=new MeleeMotion();
+  private readonly response=new MeleeResponse();
   private readonly ribbon=new MeleeTrail();
   private readonly shadow=new THREE.Mesh(disc,shade);
   private readonly dropPosition=new THREE.Vector3();
   private readonly dropTurn=new THREE.Quaternion();
+  private readonly shieldDrop=new THREE.Vector3();
+  private readonly shieldTurn=new THREE.Quaternion();
   private readonly hiddenInFirst:THREE.Object3D[];
   readonly weapon:THREE.Mesh;
+  readonly shield:THREE.Mesh;
   private equipped:MeleeWeapon;
+  private offhand:Fighter['shield'];
   private lastTime=-Infinity;
   private moving=0;
   private lastHp=100;
@@ -73,9 +79,14 @@ export class MeleeRig extends CharacterRig {
     this.weapon=new THREE.Mesh(meleeArt(f.weapon,f.team),sharedMat);
     this.weapon.name=f.stats.name;
     this.weapon.castShadow=true;
+    this.offhand=f.shield;
+    this.shield=new THREE.Mesh(shieldArt(f.shield==='kite'?'kite':'buckler',f.team),sharedMat);
+    this.shield.name='Offhand shield';
+    this.shield.visible=f.shield!=='none';
+    this.shield.castShadow=true;
     this.shadow.name='Ground contact';
     this.shadow.position.y=.011;
-    this.root.add(this.shadow,this.weapon,this.ribbon.mesh);
+    this.root.add(this.shadow,this.weapon,this.shield,this.ribbon.mesh);
     this.hiddenInFirst=[...this.hips.children.filter(m=>m!==this.spine),
       ...this.spine.children.filter(m=>!this.armU.includes(m as THREE.Mesh))];
   }
@@ -97,8 +108,13 @@ export class MeleeRig extends CharacterRig {
 
   private animate(f:Fighter,dt:number,t:number,medium:boolean,reduced:boolean,preview:boolean,at:Sample=f){
     const s=this.body,down=f.phase==='down',g=s.gait,pose=this.pose;
-    const reset=t<this.lastTime||t-this.lastTime>.35||f.weapon!==this.equipped||
+    const reset=t<this.lastTime||t-this.lastTime>.35||f.weapon!==this.equipped||this.offhand!==f.shield||
       (!down&&s.state==='dead')||Math.hypot(at.x-s.pos.x,at.z-s.pos.z)>1.75;
+    if(this.offhand!==f.shield){
+      this.offhand=f.shield;
+      this.shield.visible=f.shield!=='none';
+      if(f.shield!=='none')this.shield.geometry=shieldArt(f.shield,f.team);
+    }
     if(f.weapon!==this.equipped){
       this.equipped=f.weapon;
       this.weapon.geometry=meleeArt(f.weapon,f.team);
@@ -113,12 +129,21 @@ export class MeleeRig extends CharacterRig {
     if(down&&s.state!=='dead'){
       this.dropPosition.copy(this.weapon.position);
       this.dropTurn.copy(this.weapon.quaternion);
+      this.shieldDrop.copy(this.shield.position);
+      this.shieldTurn.copy(this.shield.quaternion);
     }
     if(f.hp<this.lastHp&&!reset){
-      s.lastHurtT=s.impactAt=t;
-      s.impactX=Math.sin(f.yaw)*.74;
-      s.impactZ=Math.cos(f.yaw)*.74;
+      s.lastHurtT=t;
+      // The arena owns standing recoil. Feed the shared fall solver
+      // the actual direction on knockout, without doubling a live hit.
+      if(down){
+        const back=f.impact?.forward??1, side=-(f.impact?.right??0);
+        s.impactAt=t;
+        s.impactX=side*Math.cos(f.yaw)+back*Math.sin(f.yaw);
+        s.impactZ=back*Math.cos(f.yaw)-side*Math.sin(f.yaw);
+      }
     }
+    this.response.step(f,dt,reset||down,reduced);
     this.lastTime=t;
     this.lastHp=f.hp;
     this.setLod(medium&&!this.first?1:0);
@@ -140,14 +165,15 @@ export class MeleeRig extends CharacterRig {
     this.root.position.copy(s.pos);
     this.root.rotation.y=s.yaw;
     const lie=down?smoothstep(0,.63,at.progress):0;
-    this.update(s,{dt,t,medium,ground:floor,move:this.moving,crouch:pose.load*.56,prone:0,lie,
+    const crouch=clamp(pose.load*.56+this.response.knees.value,0,.91);
+    this.update(s,{dt,t,medium,ground:floor,move:this.moving,crouch,prone:0,lie,
       reviving:false,kick:0});
     this.gun.visible=false;
     this.eyeHeight=lerp(shape.thigh+shape.shin-.042,this.hips.position.y,reduced?0:.35)+shape.torso*.566;
     this.shadow.scale.set(.646+.115*lie,1,.512+.725*lie);
     if(down)this.fall(f,dt);
     else this.hold(f,dt,preview);
-    this.ribbon.step(f,this.root,this.weapon,t,reduced||down||reset,this.first);
+    this.ribbon.step(f,this.root,this.weapon,t,reduced||down||reset||f.bashing,this.first);
   }
 
   /** The right heel is set back at rest. Move over that diagonal while
@@ -156,7 +182,7 @@ export class MeleeRig extends CharacterRig {
   protected override posePelvis(){
     const weight=this.pose.weight*(1-.82*this.moving)*(this.first?.24:1);
     const turn=-.23*weight;
-    this.hips.position.x+=this.stance*.85*weight;
+    this.hips.position.x+=this.stance*.85*weight-this.response.hips.value;
     this.hips.position.z+=this.stance*.61*weight;
     this.hips.rotation.y+=turn;
     this.hips.rotation.z+=.067*weight;
@@ -169,19 +195,23 @@ export class MeleeRig extends CharacterRig {
     // The underlying stride already pitches under acceleration and banks
     // into turns. Leave room for the shoulders to lead a strike without
     // throwing the chest past the supporting knee.
-    const chest=this.spine.rotation;
-    chest.set(clamp(chest.x*.5+p.lean*.78,-.41,.22),
-      clamp(chest.y+p.twist*(this.first?.375:.85),-1,1),
-      clamp(chest.z*.47+p.bank*.62,-.145,.145));
+    const chest=this.spine.rotation, recoil=this.response;
+    const stride=f.phase==='idle'?1-.58*this.moving:1;
+    const kick=this.first?.42:1;
+    chest.set(clamp(chest.x*.5+p.lean*.78*stride,-.41,.22)+kick*recoil.bend.value,
+      clamp(chest.y+p.twist*(this.first?.375:.85)+kick*recoil.twist.value,-1.23,1.23),
+      clamp(chest.z*.47+p.bank*.62*stride,-.145,.145)+kick*recoil.bank.value);
     frame.multiplyQuaternions(this.hips.quaternion,this.spine.quaternion);
     inverse.copy(frame).invert();
     // Keep the eyes on the opponent through the turn, with a little lead.
     this.head.quaternion.premultiply(frame);
     this.head.quaternion.slerp(palm.identity(),preview?.36:.82).premultiply(inverse);
-    this.head.rotateY(preview?.22:.081*p.twist);
-    this.head.rotateX(preview?.04:-.063);
-    this.head.rotateZ(-.068*p.weight);
-    this.expressionBeat(effort?.19:0,effort?.28:0,-p.twist*.49);
+    this.head.rotateY(preview?-.394:.081*p.twist);
+    this.head.rotateX((preview?-.036:-.063)+recoil.neck.value);
+    this.head.rotateZ(-.068*p.weight+.76*recoil.bank.value);
+    this.head.rotateY(.47*recoil.twist.value);
+    const flinch=clamp(Math.abs(recoil.neck.value)*3,0,.85);
+    this.expressionBeat(effort?.19:flinch,effort?.28:flinch,-p.twist*.49);
     const [left,right]=this.hand, reach=shape.arm+shape.fore-.004;
     const [l,r]=this.armU;
     // Project the glove targets through the same frame as the coat. A
@@ -190,15 +220,29 @@ export class MeleeRig extends CharacterRig {
     // Extend through the shoulder girdle on a thrust. Both shoulders
     // follow the hands, keeping the reach without folding at the waist.
     const drive=smoothstep(.28,.52,-p.lean);
-    for(const arm of this.armU)arm.position.z-=.079*drive;
+    socket.copy(this.spine.position).applyQuaternion(this.hips.quaternion).add(this.hips.position);
+    for(const arm of this.armU){
+      arm.position.z-=.079*drive;
+      if(this.first){
+        // Both sleeves must enter from outside the frustum, even while
+        // the shoulder leads a fully extended shield or thrust.
+        const anchor=arm.position.applyQuaternion(frame).add(socket);
+        anchor.z=Math.max(anchor.z,.018);
+        anchor.x=(arm===l?-1:1)*Math.max(.264,Math.abs(anchor.x));
+        anchor.sub(socket).applyQuaternion(inverse);
+      }
+    }
     right.z-=.082*drive;
     right.y-=.116*drive;
+    right.z+=.089*recoil.wrist.value;
+    right.y+=.062*recoil.wrist.value;
     if(this.first){right.z-=.081;right.y-=.022;right.x*=.89;}
     right.y+=shape.torso*.47;
     within(r.position,right,reach);
-    item.position.copy(right).applyQuaternion(frame).add(this.hips.position);
+    item.position.copy(right).applyQuaternion(frame).add(socket);
     p.align(f,item.position);
     item.quaternion.copy(p.aim);
+    if(!release)item.rotateX(.143*recoil.wrist.value);
     axis.copy(up).applyQuaternion(item.quaternion).applyQuaternion(inverse);
     if(gap){
       for(let i=0;i<4;i++){
@@ -207,6 +251,8 @@ export class MeleeRig extends CharacterRig {
         within(l.position,left,reach);
         right.copy(left).addScaledVector(axis,gap);
       }
+    }else if(this.shield.visible){
+      this.braceShield(left,l.position,reach,shape.torso,preview,f.bashSpace);
     }else{
       // Counterbalance a one-handed swing. The free elbow moves back as
       // the blade crosses the body, and comes up again in guard.
@@ -215,8 +261,7 @@ export class MeleeRig extends CharacterRig {
         -.186+.265*p.twist);
       within(l.position,left,reach);
     }
-    item.position.copy(right).applyQuaternion(frame)
-      .add(delta.copy(this.spine.position).applyQuaternion(this.hips.quaternion)).add(this.hips.position);
+    item.position.copy(right).applyQuaternion(frame).add(socket);
     for(let i=0;i<2;i++){
       const arm=this.armU[i], wrist=this.armL[i], hand=this.hand[i];
       const paw=this.paws[i], side=i?1:-1;
@@ -230,8 +275,32 @@ export class MeleeRig extends CharacterRig {
         // not inherit the decorative roll of a reversed sabre slash.
         palm.setFromUnitVectors(up,axis);
         paw.place(palm,1,.82,1.32,1.12,.018);
+      }else if(this.shield.visible){
+        palm.copy(inverse).multiply(this.shield.quaternion);
+        paw.place(palm,1,.85,1.27,1.1,.012);
       }else paw.grasp(clamp(.56-.35*p.twist,.12,.9));
     }
+  }
+
+  private braceShield(hand:THREE.Vector3,shoulder:THREE.Vector3,reach:number,torso:number,preview:boolean,space:number){
+    const p=this.pose,board=this.shield, k=p.cover, push=p.push, bounce=this.response.wrist.value;
+    // Bring the left shoulder through the bash. Pull the shield back to
+    // the outside of the elbow on a cut so the returning sabre can clear.
+    if(this.first)shoulder.y-=.071*push;
+    else shoulder.z-=.099*push;
+    const open=smoothstep(-.34,.73,p.twist)*(1-k);
+    const x=lerp(preview?-.361:-.412,this.first?-.317:-.087,k)+.068*push-.084*open;
+    const y=torso*.47+lerp(-.178,this.first?-.167:-.006,k)+.033*push-.057*open;
+    let z=lerp(-.393,-.493,k)+.26*open+.122*bounce+.146*p.draw;
+    // Draw in before extending. Account for the pelvis moving forward,
+    // the face of the shield and the other actor's chest depth.
+    if(push>0)z=lerp(z,Math.max(-.797,clamp(.48-space,-.912,-.425)-socket.z),push);
+    hand.set(x,y,z).applyQuaternion(inverse);
+    within(shoulder,hand,reach);
+    board.position.copy(hand).applyQuaternion(frame).add(socket);
+    board.rotation.set(-.074+.16*bounce+.098*push,
+      lerp((preview?.11:.52)+.76*open,.064,k)-.125*push,
+      lerp(-.194-.14*p.weight,.041,k)+.071*bounce,'YXZ');
   }
 
   private fall(f:Fighter,dt:number){
@@ -244,6 +313,13 @@ export class MeleeRig extends CharacterRig {
     item.position.y+=.134*Math.sin(Math.PI*p);
     groundTurn.y=-.356-(f.id%3)*.174;
     item.quaternion.copy(this.dropTurn).slerp(palm.setFromEuler(groundTurn),p);
+    if(this.shield.visible){
+      this.shield.position.copy(this.shieldDrop).lerp(delta.set(-.62,.049,-.25),p);
+      this.shield.position.y+=.17*Math.sin(Math.PI*p);
+      groundTurn.x=Math.PI/2;
+      this.shield.quaternion.copy(this.shieldTurn).slerp(palm.setFromEuler(groundTurn),p);
+      groundTurn.x=-Math.PI/2;
+    }
     for(let i=0;i<2;i++)this.paws[i].solve(this.armU[i],this.armL[i],item,undefined,1,dt,false,p);
   }
 

@@ -15,32 +15,36 @@ type Style={
 };
 const styles:Record<MeleeWeapon,Style>={
   longsword:{
-    width:.139,high:.31,low:-.21,settle:.12,
-    ready:[.128,-.117,-.434, .65,.91,-.36, -.19,-.042,-.02,.28,-.16],
-    show:[.19,-.088,-.414, 1.29,.92,1.11, -.32,-.046,-.06,.32,-.32],
+    width:.179,high:.49,low:-.25,settle:.12,
+    ready:[.208,-.091,-.423, 1.13,1.12,.54, -.45,-.057,-.089,.4,-.36],
+    first:[.128,-.117,-.434, .65,.91,-.36, -.19,-.042,-.02,.28,-.16],
+    show:[.226,-.031,-.387, 1.68,1.034,1.43, -.535,-.067,-.099,.47,-.51],
     guard:[.239,.024,-.461, -1.23,.42,-.62, .18,.006,.047,.48,-.35],
   },
   sabre:{
-    width:.119,high:.09,low:-.11,settle:.056,
-    ready:[.357,-.216,-.399, .38,.28,-.61, .37,-.097,.052,.34,-.41],
-    show:[.415,-.172,-.403, 1.102,.293,1.18, .44,-.095,.043,.37,-.58],
+    width:.17,high:.26,low:-.22,settle:.056,
+    ready:[.48,-.2,-.27, 1.49,-.24,-1.2, .55,-.14,.09,.48,-.46],
+    first:[.357,-.216,-.399, .38,.28,-.61, .37,-.097,.052,.34,-.41],
+    show:[.505,-.23,-.268, 1.53,-.36,-1.41, .58,-.14,.113,.54,-.57],
     guard:[.308,.015,-.482, -1.08,.54,-.85, .46,-.05,.075,.45,-.31],
   },
   axe:{
-    width:.181,high:.51,low:-.327,settle:.21,
-    ready:[.236,-.209,-.385, 1.38,.086,-1.04, -.37,-.116,.061,.49,.42],
-    first:[.143,-.19,-.426, .74,.26,-1.03, -.26,-.102,.034,.49,.42],
-    show:[.219,-.168,-.396, 1.56,-.093,-1.24, -.45,-.137,.082,.57,.58],
+    width:.22,high:.54,low:-.327,settle:.21,
+    ready:[.236,-.19,-.385, 1.51,.05,-1.31, -.53,-.126,.086,.57,.39],
+    first:[.143,-.19,-.426, .76,.282,-2.72, -.26,-.102,.034,.49,.42],
+    show:[.26,-.161,-.399, 1.66,-.132,-1.48, -.64,-.155,.114,.65,.52],
     guard:[.266,.018,-.406, -1.34,.215,-1.21, .115,-.076,-.067,.62,-.56],
   },
   maul:{
-    width:.189,high:.394,low:-.244,settle:.258,
-    ready:[.235,-.114,-.337, 1.79,1.13,-.31, -.42,-.084,-.066,.46,.36],
-    show:[.237,-.097,-.369, 1.92,1.088,1.44, -.55,-.09,-.074,.52,.65],
-    first:[.156,-.196,-.417, .96,.769,.69, -.28,-.084,-.066,.46,.36],
+    width:.216,high:.44,low:-.244,settle:.258,
+    ready:[.287,-.066,-.351, 2.44,.96,-.41, -.52,-.105,-.095,.53,.39],
+    show:[.284,.021,-.286, 2.47,.795,2.066, -.75,-.149,-.137,.672,.56],
+    first:[.156,-.21,-.417, .84,.556,.37, -.28,-.084,-.066,.46,.36],
     guard:[.219,-.047,-.433, -1.42,.144,.035, .097,-.101,.052,.73,-.52],
   },
 };
+const shieldCarry:Key=[.426,-.238,-.219,1.73,-.338,-1.32, -.405,-.155,.125,.65,-.51];
+const shieldGuard:Key=[.314,-.124,-.255,1.16,.798,-.87, -.49,-.136,-.086,.648,-.61];
 
 /** Place the main glove relative to the moving shoulder line. Blade
  * orientation is expressed in the actor's frame, independent of the chest
@@ -55,6 +59,9 @@ class Pose {
   // -1 loads the leading (left) leg, +1 the trailing leg. This track
   // can cross centre before the shoulders finish their turn.
   weight=0;
+  cover=0;
+  push=0;
+  draw=0;
   set(x:number,y:number,z:number,azimuth:number,elevation:number,edge:number,
       twist:number,lean:number,bank:number,load:number,weight:number) {
     this.grip.set(x,y,z);
@@ -65,6 +72,7 @@ class Pose {
     this.bank=bank;
     this.load=load;
     this.weight=weight;
+    this.cover=this.push=this.draw=0;
   }
   towards(p:Pose,t:number,anchor?:Quaternion) {
     this.grip.lerp(p.grip,t);
@@ -80,6 +88,9 @@ class Pose {
     this.bank=lerp(this.bank,p.bank,t);
     this.load=lerp(this.load,p.load,t);
     this.weight=lerp(this.weight,p.weight,t);
+    this.cover=lerp(this.cover,p.cover,t);
+    this.push=lerp(this.push,p.push,t);
+    this.draw=lerp(this.draw,p.draw,t);
   }
 }
 
@@ -109,19 +120,32 @@ export class MeleeMotion extends Pose {
     const tired=(1-f.stamina/100)**2;
     if(changed)this.from.towards(this,1);
     const style=styles[f.weapon], rest=this.rest;
-    this.width=style.width;
-    rest.set(...(preview?style.show:first&&style.first?style.first:style.ready));
+    const shield=f.shield!=='none';
+    this.width=shield?.205:style.width;
+    rest.set(...(first&&style.first?style.first:shield?shieldCarry:preview?style.show:style.ready));
     const stride=move*(reduced?.28:1);
     const sway=stride*Math.sin(step-.47);
     rest.weight+=(preview?.25:.49)*shift*(1-move);
     rest.grip.x+=.021*lag;
     rest.grip.y+=.017*breath-.049*tired+.027*stride*Math.sin(2*step-.79);
     rest.grip.z+=(two?.028:.094)*sway+.026*lag;
-    rest.twist+=.061*sway+.057*lag;
+    rest.twist+=.076*sway+.083*lag;
     rest.bank-=.031*shift;
     rest.load-=.033*breath;
+    if(preview){
+      rest.load+=.14+.078*shift;
+      rest.lean-=.05+.022*lag;
+      rest.grip.z+=.04*lag;
+    }
     rest.aim.multiply(roll.setFromEuler(angles.set(.027*breath-.115*tired+.055*sway,
       .062*sway+.048*lag,.036*sway)));
+    // Tuck long tips closer to the shoulder while running. The free
+    // sabre arm trails the stride, with the edge outside the boot line.
+    if(!first){
+      rest.aim.premultiply(roll.setFromEuler(angles.set((two?.19:.12)*stride,
+        (two?.34:-.36)*stride,(two?.049:.126)*sway)));
+      rest.grip.y+=stride*(two?.048:.076);
+    }
     if(reset)this.reveal=t;
     if(preview&&!reduced&&t-this.reveal<.53){
       const ease=1-smoothstep(0,.53,t-this.reveal);
@@ -155,7 +179,8 @@ export class MeleeMotion extends Pose {
       }
       case 'guard': {
         const catchBeat=smoothstep(.26,.42,f.riposte)*(1-smoothstep(.42,.5,f.riposte));
-        this.set(...style.guard);
+        this.set(...(shield?shieldGuard:style.guard));
+        if(shield)this.cover=1;
         this.grip.y+=.044*catchBeat+.011*breath;
         this.grip.z+=.089*catchBeat+.015*lag;
         this.lean+=.092*catchBeat;
@@ -164,24 +189,34 @@ export class MeleeMotion extends Pose {
         this.towards(this.from,1-smoothstep(0,.96,p));
         break;
       }
-      case 'stagger':
-        this.set(two?.159:.37,-.034,-.347,1.16,1.05,.54,-.32,.245,.15,.63,.8);
+      case 'stagger': {
+        const hit=f.impact, side=hit?.right??0;
+        const low=hit?.strike==='overhead'&&hit.kind!=='recoil';
+        const back=hit?.forward??1;
+        this.set(two?.159:.37,low?-.2:-.034,-.347,1.16,1.05,.54,
+          -.27*side,(low?-.17:.113)*back,.12*side,low?.83:.58,.69*back);
         // Recoil from the displayed bearing instead of swinging through
         // the whole circle to a fixed pose when interrupted mid-cut.
-        this.aim.setFromEuler(angles.set(.183,-.14,.105)).multiply(this.from.aim);
+        this.aim.setFromEuler(angles.set(low?-.09:.21,-.18*side,.105*back)).multiply(this.from.aim);
         this.grip.lerp(this.from.grip,.59);
-        this.twist=lerp(this.from.twist,-.32,.43);
+        this.twist=lerp(this.from.twist,this.twist,.49);
         this.towards(this.from,1-smoothstep(0,.29,p));
         this.towards(this.rest,smoothstep(.29,1,p),this.restAnchor);
         break;
-      case 'dodge':
-        this.set(two?.076:.193,-.205,-.36,-.61,.652,-.4,.24,-.098,.027,.16,0);
+      }
+      case 'dodge': {
+        const lane=clamp((f.vx*Math.cos(f.yaw)-f.vz*Math.sin(f.yaw))/3,-1,1);
+        this.set(two?.133:.324,-.208,-.384,.67+.51*lane,.52,-.86,
+          -.58*lane,-.126,-.18*lane,.65-.42*Math.sin(Math.PI*p),lane*.36);
+        this.cover=shield?.45:0;
         this.towards(this.from,1-smoothstep(0,.34,p));
         this.towards(this.rest,smoothstep(.54,1,p),this.restAnchor);
         break;
+      }
       case 'recover': {
         this.towards(this.from,1);
-        this.towards(this.rest,smoothstep(style.settle,1,p),this.restAnchor);
+        const finish=f.combo===3&&!reduced;
+        this.towards(this.rest,smoothstep(style.settle+(finish?.085:0),1,p),this.restAnchor);
         // Arrest the body on bent knees. The hands follow through while
         // the pelvis is already coming back over the feet.
         const absorb=Math.sin(Math.PI*smoothstep(0,.53,p))**2;
@@ -193,6 +228,12 @@ export class MeleeMotion extends Pose {
         const gather=f.weapon==='axe'?Math.sin(Math.PI*smoothstep(.13,1,p)):0;
         this.grip.y+=.198*gather-(heavy?.098:.061)*Math.sin(Math.PI*p);
         this.grip.z-=.07*gather;
+        if(finish){
+          const flourish=Math.sin(Math.PI*smoothstep(.23,1,p));
+          this.grip.y+=.138*flourish;
+          this.grip.x+=.085*flourish;
+          this.aim.premultiply(roll.setFromEuler(angles.set(.29*flourish,-.24*flourish,.16*flourish)));
+        }
         break;
       }
       case 'idle':
@@ -209,7 +250,7 @@ export class MeleeMotion extends Pose {
    * lateral offset so the outer point crosses the same ray as the hit
    * sample, even for different shoulder widths and a curved sabre. */
   align(f:Fighter,origin:Vector3) {
-    if(f.strike==='overhead'||(f.phase!=='release'&&f.phase!=='windup'))return;
+    if(f.bashing||f.strike==='overhead'||(f.phase!=='release'&&f.phase!=='windup'))return;
     const p=f.phase==='release'?this.progress:0;
     const weight=f.strike==='thrust'?smoothstep(.09,.37,p):
       f.phase==='windup'?smoothstep(.54,.97,this.progress):1;
@@ -225,18 +266,34 @@ export class MeleeMotion extends Pose {
   private strike(f:Fighter,p:number,two:boolean,heavy:boolean){
     const side=f.side, arc=Math.sin(Math.PI*p),style=styles[f.weapon];
     const hammer=f.weapon==='maul', axe=f.weapon==='axe';
+    if(f.bashing){
+      // The shield leads. The sword stays outside the shield and behind
+      // its face through compression, drive and recoil.
+      const drive=smoothstep(0,.5,p)*(1-.46*smoothstep(.57,1,p));
+      this.set(.394,-.107-.119*drive,-.216+.125*drive,1.39+.474*drive,.507-.531*drive,
+        -1.13,-.217-.676*drive,-.058-.227*drive,-.084-.093*drive,
+        .802-.39*drive,.56-1.41*drive);
+      this.cover=1;
+      this.push=drive;
+      this.draw=1-drive;
+      return;
+    }
     if(f.strike==='slash'){
       const sweep=side*(1-2*p), returning=f.combo===2;
       // The second cut traces a rising path from the first finish.
       // Accelerate the shoulders through the middle of the cut while
       // the tip follows the same bearing used for contact.
-      const high=returning?style.low:style.high;
+      const high=returning?style.low:style.high+(f.combo===3?.21:0);
       const low=returning?style.high:style.low;
       const turn=side*(1-2*smoothstep(0,hammer?.83:axe?.89:.95,p));
       const rise=(returning?-1:1)*(heavy?.142:.091)*(1-2*p);
       // The torso leads the tip, then unwinds under it at the far limit.
+      // Local -X is the cutting edge. Roll it into the incline of the
+      // swing, including on the reverse, rising and steeper finishing cuts.
+      const incline=Math.atan2((low-high)*6*p*(1-p),Math.PI*.8);
+      const edge=(side<0?Math.PI:0)+side*incline-.094*turn;
       this.set((two?.046:.173)+sweep*(two?.123:.209),rise-.019,-.36-.171*arc,
-        sweep*1.41,lerp(high,low,smoothstep(0,1,p)),(side<0?Math.PI:0)+(axe?-.39:two?-.13:.15)*turn,
+        sweep*1.41,lerp(high,low,smoothstep(0,1,p)),edge,
         -(heavy?.98:two?.88:.79)*turn,-.04-(heavy?.205:.151)*arc,-.181*sweep,
         (hammer?.47:axe?.38:two?.33:.25)+(heavy?.32:.235)*arc,
         side*(.82-1.6*smoothstep(0,hammer?.75:.79,p)));
@@ -248,7 +305,7 @@ export class MeleeMotion extends Pose {
         -.145+.23*thrust,(heavy?.79:.63)-.316*thrust,
         .76-1.57*smoothstep(0,.52,p)+.39*smoothstep(.62,1,p));
     }else{
-      const drop=smoothstep(hammer?.055:0,.52,p), follow=smoothstep(.52,1,p);
+      const drop=smoothstep(0,.465,p), follow=smoothstep(.465,1,p);
       const lift=hammer?2.16:axe?1.99:two?1.864:1.68;
       this.set((two?.179:.266)-.147*drop,.293-.272*drop-.168*follow,-.346-.172*arc,
         (axe?.47:.239)*(1-drop)-.16*follow,lerp(lift,.099,drop)-(heavy?.338:.45)*follow,

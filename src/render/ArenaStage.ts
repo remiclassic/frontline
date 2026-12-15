@@ -15,6 +15,102 @@ import { TOURNEY_SEATS, TourneyGrounds } from './TourneyGrounds';
 const up=new THREE.Vector3(0,1,0);
 const heft={sabre:.56,longsword:.76,axe:.9,maul:1};
 
+const ringSteps=24,glintSize=9+2*ringSteps;
+const gold=new THREE.Color(0xffb338),ice=new THREE.Color(0x63dfff);
+
+/** A brief, directional glint over the spray. The star and expanding
+ * check ring share one draw, including during simultaneous contacts. */
+class ContactGlints {
+  private pool=Array.from({length:12},()=>({
+    p:new THREE.Vector3(),direction:new THREE.Vector3(),life:0,size:0,ring:0,
+  }));
+  private next=0;
+  private right=new THREE.Vector3();
+  private vertical=new THREE.Vector3();
+  private local=new THREE.Vector3();
+  private xyz=new THREE.BufferAttribute(new Float32Array(this.pool.length*glintSize*3),3);
+  private rgba=new THREE.BufferAttribute(new Float32Array(this.pool.length*glintSize*4),4);
+  readonly mesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({
+    vertexColors:true,transparent:true,depthTest:true,depthWrite:false,
+    blending:THREE.AdditiveBlending,toneMapped:false,
+  }));
+
+  constructor(){
+    const idx:number[]=[],g=this.mesh.geometry;
+    for(let slot=0;slot<this.pool.length;slot++){
+      const k=slot*glintSize;
+      for(let i=0;i<8;i++)idx.push(k,k+1+i,k+1+(i+1)%8);
+      for(let i=0;i<ringSteps;i++){
+        const inner=k+9+2*i,next=k+9+2*((i+1)%ringSteps);
+        idx.push(inner,inner+1,next,next,inner+1,next+1);
+      }
+    }
+    g.setIndex(idx);
+    g.setAttribute('position',this.xyz.setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color',this.rgba.setUsage(THREE.DynamicDrawUsage));
+    this.mesh.name='Contact glints';
+    this.mesh.frustumCulled=this.mesh.visible=false;
+  }
+  add(p:THREE.Vector3,source:Fighter,parry:boolean,shield:boolean,personal:boolean){
+    const flash=this.pool[this.next++%this.pool.length];
+    flash.p.copy(p);
+    const slash=source.strike==='slash',overhead=source.strike==='overhead';
+    const lateral=slash?-source.side:overhead?.12:.48;
+    const vertical=slash?(source.combo===2?.33:-.33):overhead?-1:.53;
+    const s=Math.sin(source.yaw),c=Math.cos(source.yaw);
+    flash.direction.set(c*lateral,vertical,-s*lateral);
+    flash.ring=parry?1:shield?.66:0;
+    flash.life=1;
+    flash.size=(parry?.396:shield?.315:.195+.09*heft[source.weapon])*(personal?1:.85);
+  }
+  update(dt:number,clear:boolean,camera:THREE.Camera){
+    let count=0;
+    for(const f of this.pool){
+      if(f.life<=0)continue;
+      f.life=clear?0:f.life-dt/(f.ring?.164:.118);
+      if(f.life<=0)continue;
+      // Project the swing onto the viewer's plane. Only the orientation
+      // follows the camera, leaving the contact fixed in the ring.
+      const dir=this.local.copy(f.direction).transformDirection(camera.matrixWorldInverse);
+      const angle=Math.atan2(dir.y,dir.x), tint=f.ring===1?ice:gold;
+      this.right.set(Math.cos(angle),Math.sin(angle),0).applyQuaternion(camera.quaternion);
+      this.vertical.set(-Math.sin(angle),Math.cos(angle),0).applyQuaternion(camera.quaternion);
+      const size=Math.min(f.size,f.p.distanceTo(camera.position)*.18);
+      const fade=smoothstep(.04,.84,f.life),length=size*(.65+.35*fade);
+      const width=length*(.025+.084*fade);
+      let k=glintSize*count++;
+      const put=(x:number,y:number,white:number,opacity:number)=>{
+        const v=this.local.copy(f.p).addScaledVector(this.right,x).addScaledVector(this.vertical,y);
+        this.xyz.setXYZ(k,v.x,v.y,v.z);
+        this.rgba.setXYZW(k++,tint.r+(1-tint.r)*white,tint.g+(1-tint.g)*white,
+          tint.b+(1-tint.b)*white,opacity);
+      };
+      put(0,0,1,fade);
+      for(let i=0;i<4;i++){
+        const x=i===0?1:i===2?-1:0,y=i===1?1:i===3?-1:0;
+        const ray=length*(i%2?.58:i===0?1:.82);
+        put(x*ray,y*ray,0,.06*fade);
+        put((x-y)*width,(x+y)*width,.24,.87*fade);
+      }
+      const radius=size*(.25+.48*(1-f.life**3)),opacity=f.life*f.ring;
+      for(let i=0;i<ringSteps;i++){
+        const t=Math.PI*2*i/ringSteps,x=Math.cos(t),y=Math.sin(t);
+        const inner=radius-size*.061*opacity;
+        put(x*inner,y*inner,0,0);
+        put(x*radius,y*radius,.35,opacity);
+      }
+    }
+    this.mesh.visible=!!count;
+    this.mesh.geometry.setDrawRange(0,count*(24+ringSteps*6));
+    if(count)this.xyz.needsUpdate=this.rgba.needsUpdate=true;
+  }
+  dispose(){
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
 /** Short, gravity-driven flecks at the point of contact, all in one draw. */
 class Sparks {
   private mesh=new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial(),96);
@@ -28,7 +124,7 @@ class Sparks {
     this.mesh.count=0;
     scene.add(this.mesh);
   }
-  add(e:MeleeEvent,source:Fighter,personal:boolean){
+  add(e:MeleeEvent,source:Fighter,personal:boolean,at:THREE.Vector3){
     const hit=e.kind==='hit',parry=e.kind==='parry',crack=e.kind==='break';
     const weight=heft[source.weapon],sin=Math.sin(source.yaw),cos=Math.cos(source.yaw);
     const count=Math.round((parry?16:crack?14:hit?6:9)*(.45+.55*weight)*(personal?1:.72));
@@ -40,7 +136,8 @@ class Sparks {
       const side=sweep+this.rng()*1.45-.725;
       const forward=(this.rng()-.46)*.96+(hit?.3:-.22);
       const rise=source.strike==='overhead'&&hit?-.6:.04;
-      part.p.set(e.x,1.15+this.rng()*.145,e.z);
+      part.p.copy(at);
+      part.p.y+=(this.rng()-.5)*.106;
       part.v.set(cos*side-sin*forward,this.rng()+rise,-sin*side-cos*forward)
         .multiplyScalar((parry?3.6:crack?3.3:2.65)*(.6+weight*.4));
       part.life=(.113+this.rng()*.108)*(crack?1.22:1);
@@ -85,6 +182,8 @@ export class ArenaStage {
   private batch:ActorBatch;
   private rigs:MeleeRig[];
   private sparks=new Sparks(this.scene);
+  private glints=new ContactGlints();
+  private impact=new THREE.Vector3();
   private viewer:CampRig;
   private guest:Soldier;
   private t=0;
@@ -119,6 +218,7 @@ export class ArenaStage {
     const fill=new THREE.DirectionalLight(0xcbe0ff,.64);
     fill.position.set(4,6,-10);
     scene.add(sky,sun,sun.target,fill,new THREE.HemisphereLight(0xd9ecff,0x99816c,1.65),this.grounds.root,this.layer);
+    scene.add(this.glints.mesh);
     this.rigs=fighters.map(f=>new MeleeRig(f,f.id===0?game.choice.cls:undefined));
     for(const rig of this.rigs)this.layer.add(rig.root);
     this.batch=new ActorBatch(scene,this.layer,fighters.length,'camp');
@@ -141,8 +241,20 @@ export class ArenaStage {
     if(e.kind==='ko'){this.cheer=1;return;}
     if(e.kind!=='hit'&&e.kind!=='block'&&e.kind!=='break'&&e.kind!=='parry')return;
     if(!this.game.settings.data.reducedMotion){
-      const attacker=this.fighters[e.source];
-      this.sparks.add(e,attacker,personal);
+      const attacker=this.fighters[e.source],defender=this.fighters[e.target];
+      const guard=e.kind!=='hit',at=this.impact;
+      const shield=guard&&defender.shield!=='none'?defender:attacker.bashing?attacker:null;
+      // Freeze the point on the displayed surface before recoil moves
+      // the hands away. An overhead catches the upper rim.
+      if(shield){
+        const high=attacker.strike==='overhead',kite=shield.shield==='kite';
+        at.set(high?0:-attacker.side*(kite?.166:.117),high?(kite?.27:.209):.097,-.19);
+        this.rigs[shield.id].shield.localToWorld(at);
+      }else if(guard){
+        this.rigs[defender.id].weapon.localToWorld(at.set(0,.348,0));
+      }else at.set(e.x,attacker.strike==='overhead'?1.435:1.22,e.z);
+      this.sparks.add(e,attacker,personal,at);
+      this.glints.add(at,attacker,e.kind==='parry',!!shield,personal);
       if(personal){
         const amount=(e.kind==='block'?.38:e.kind==='hit'?.78:1)*(.4+.6*heft[attacker.weapon]);
         // Do not amplify simultaneous contacts into an unreadable shake.
@@ -232,6 +344,7 @@ export class ArenaStage {
     this.watching=seated;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    this.glints.update(dt,clear,cam);
     this.sky.position.copy(cam.position);
     for(const f of match.fighters){
       const rig=this.rigs[f.id];
@@ -257,6 +370,7 @@ export class ArenaStage {
     for(const rig of this.rigs)rig.dispose();
     this.viewer.dispose();
     this.sparks.dispose();
+    this.glints.dispose();
     this.grounds.dispose();
     this.sun.shadow.dispose();
     this.sky.geometry.dispose();this.sky.material.dispose();

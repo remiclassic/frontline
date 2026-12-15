@@ -3,15 +3,23 @@ import { keyName } from '../core/Bindings';
 import type { Game } from '../Game';
 import type { MeleeControls } from '../player/MeleeControls';
 import type { ArenaStage } from '../render/ArenaStage';
-import { MELEE_WEAPONS, type Fighter, type MeleeEvent, type MeleeWeapon } from '../sim/Melee';
+import { MELEE_WEAPONS, SHIELD_BASH, SHIELDS, type Fighter, type MeleeEvent, type MeleeWeapon, type Shield } from '../sim/Melee';
 import type { Lists } from '../sim/Lists';
 import { warIcon } from '../ui/WarTableIcons';
 
 export const arms=Object.keys(MELEE_WEAPONS) as MeleeWeapon[];
+export const shields:Shield[]=['none','buckler','kite'];
+const shieldNames={none:'None',buckler:SHIELDS.buckler.name,kite:'Kite'};
+const shieldStyles={
+  none:'Fast footwork · Alternate cuts for speed',
+  buckler:'Longer parry window · Narrow guard',
+  kite:'Wider, stronger guard · Slower footwork',
+};
+const loadout=(f:Fighter)=>f.stats.name+(f.shield==='none'?'':' + '+shieldNames[f.shield]);
 const teamNames=['Azure','Crimson'];
 const styles:Record<MeleeWeapon,string>={
   longsword:'Long reach · Mix strikes for faster combos',
-  sabre:'Fast footwork · Alternate cuts for speed',
+  sabre:shieldStyles.none,
   axe:'Two-handed sweep · Chains into overheads',
   maul:'Heavy impact · Quicker follow-up on hit',
 };
@@ -33,10 +41,18 @@ function enamel(k:MeleeWeapon){
       <path stroke="#ffc55d" stroke-width="3" d="M26 65H38M28 60L36 58M28 54L36 52${long?'M27 31H37':'M19 47H45'}"/>
     </g></svg>`;
 }
+function shieldIcon(s:Shield){
+  const icon=s==='none'
+    ? '<g stroke="#a0aec1" fill="none" stroke-width="2"><circle cx="16" cy="16" r="11"/><path d="M8 24L24 8"/></g>'
+    : s==='buckler'
+      ? '<circle cx="16" cy="16" r="13" fill="#475784" stroke="#f1bb64" stroke-width="2"/><circle cx="16" cy="16" r="9" fill="#263866" stroke="#a4c2db"/><path d="M16 5V27M5 16H27" stroke="#f1bb64" stroke-width="2"/><circle cx="16" cy="16" r="5" fill="#b9d4e3" stroke="#ffcf77"/><path d="M16 11a5 5 0 0 1 0 10Z" fill="#607399"/>'
+      : '<path d="M16 2L28 6Q28 21 16 30Q4 21 4 6Z" fill="#204289" stroke="#f4be61" stroke-width="2"/><path d="M16 4L26 7Q26 20 16 27Z" fill="#5073b2"/><path d="M16 6L21 13L16 22L11 13Z" fill="#ffe598"/><path d="M16 6L21 13L16 22Z" fill="#bf7830"/>';
+  return `<svg viewBox="0 0 32 32" aria-hidden="true">${icon}</svg>`;
+}
 const button=(id:string,label:string,cls='')=>`<button type="button" class="${cls}" data-arena="${id}">${label}</button>`;
 const back=button('camp','‹  Warcamp','ar-back');
 const hint=(key:string,label:string)=>`<span><kbd>${key}</kbd> ${label}</span>`;
-export function arenaMenu(weapon:MeleeWeapon){
+export function arenaMenu(weapon:MeleeWeapon,shield:Shield='buckler'){
   const w=MELEE_WEAPONS[weapon];
   return `<div class="ar-menu">
     ${back}
@@ -46,8 +62,11 @@ export function arenaMenu(weapon:MeleeWeapon){
       <p>Join four companions against the Crimson team or watch a match from the stands. First to two rounds wins.</p>
       <div class="ar-rule">Choose your weapon</div>
       <div class="ar-weapons">${arms.map(k=>`<button type="button" data-arena="pick:${k}" aria-pressed="${k===weapon}">${enamel(k)}<b>${MELEE_WEAPONS[k].name}</b></button>`).join('')}</div>
+      <div class="ar-shields" role="group" aria-label="Choose a shield for the sabre">
+        <span>Sabre shield</span>${shields.map(s=>`<button type="button" data-arena="shield:${s}" aria-pressed="${weapon==='sabre'&&shield===s}" aria-label="${s==='none'?'Sabre without shield':'Sabre with '+SHIELDS[s].name}">${shieldIcon(s)}${shieldNames[s]}</button>`).join('')}
+      </div>
       ${button('demo',warIcon('play')+'<span>Preview combo</span>','ar-demo')}
-      <div class="ar-desc" aria-live="polite">${styles[weapon]}</div>
+      <div class="ar-desc" aria-live="polite">${weapon==='sabre'?shieldStyles[shield]:styles[weapon]}</div>
       <div class="ar-stats">${[['Damage',w.damage],['Reach',w.reach.toFixed(2)],['Windup',w.windup+' s'],['Stamina cost',w.cost]].map(([k,v])=>`<div>${k}<strong>${v}</strong></div>`).join('')}</div>
       <div class="ar-actions">${button('fight',warIcon('play')+'Fight for Azure','ar-primary')}${button('watch',warIcon('company')+'Sit & watch')}</div>
       ${button('help','Controls & match rules','ar-guide')}
@@ -74,7 +93,8 @@ export function instructions(g:Game,paused:boolean,spectator=false){
       hint(k.thrust,'Thrust'),hint(k.over,'Overhead'),hint(k.dodge,'Dodge'),hint(k.feint,'Feint'),
       hint(k.focus,'Focus'),hint(k.target,'Next target'),hint(k.view,'View'),hint(k.pause,'Pause')].join('')}</div>
     <p>${g.input.padActive?'':`Scroll up to thrust or down for an overhead. `}Flick to choose a slash direction or hold ${k.side} for a left cut.</p>`}
-    ${spectator?'':'<p><b>Timing</b> &nbsp; Guard just before contact to parry, then attack for a fast, free riposte. Feint during windup. Queue your next attack as the strike lands or during recovery. Chain up to three strikes. Lower your guard to refill stamina.</p>'}
+    ${spectator?'':`<p><b>Shield bash</b> &nbsp; Equip the sabre with a buckler for easier parries or a kite for a wider guard. ${g.touch?'Tap Bash':`Hold ${k.guard} and press ${k.slash}`} to shove a nearby rival (${SHIELD_BASH.cost} stamina).</p>
+    <p><b>Timing</b> &nbsp; Guard just before contact to parry. Your next strike is a fast, free riposte. Feint during windup. Queue up to three strikes as attacks land or recover. Lower your guard to refill stamina.</p>`}
     <p><b>Scoring</b> &nbsp; Knock out all five rivals. At the bell, the team with more survivors wins the round. Remaining health breaks ties. The first team to win two rounds takes the match.</p>
     <div class="ar-actions">${paused?short('resume','Resume')+short('rack','End match')+short('camp','Warcamp'):short('rack','Back to arena')}</div>
   </section></div>`;
@@ -86,7 +106,7 @@ export function results(m:Lists,parries:number){
     <div class="ar-ribbon">Final score &nbsp; ◆ &nbsp; ${teamNames[m.winner!]} wins</div>
     <h2>${p?m.winner===0?'Victory':'Defeat':'Match complete'}</h2>
     <div class="ar-score">Azure <strong>${m.score.join(' &nbsp;–&nbsp; ')}</strong> Crimson</div>
-    <p>${p?`${p.stats.name} &nbsp; · &nbsp; ${p.kos} KO &nbsp; · &nbsp; ${parries} ${parries===1?'parry':'parries'}`:'You watched from the grandstand.'}</p>
+    <p>${p?`${loadout(p)} &nbsp; · &nbsp; ${p.kos} KO &nbsp; · &nbsp; ${parries} ${parries===1?'parry':'parries'}`:'You watched from the grandstand.'}</p>
     <div class="ar-actions">${button(p?'fight':'watch',p?'Rematch':'Watch again','ar-primary')}${button('rack','Choose weapon')}${button('camp','Warcamp')}</div>
   </section></div>`;
 }
@@ -98,8 +118,9 @@ const point=new THREE.Vector3();
 const clock=(s:number)=>Math.floor(s/60)+':'+(s%60).toString().padStart(2,'0');
 const seatNames=['Centre','South','North'];
 const team=(id:0|1)=>`<div class="ar-team ar-team${id}"><span>${teamNames[id]}<i>${'<u></u>'.repeat(5)}</i></span><strong>0</strong></div>`;
-const touchButtons=`<div class="ar-stick"><i></i></div>
-  <div class="ar-pads">${[['KeyF','Focus'],['KeyQ','Feint'],['KeyR','Overhead'],['KeyE','Thrust'],['Space','Dodge'],['guard','Guard'],['slash','Slash']].map(([id,title])=>`<button data-pad="${id}">${title}</button>`).join('')}</div>`;
+const touchButtons=(shielded:boolean)=>`<div class="ar-stick"><i></i></div>
+  <div class="ar-pads">${[['KeyF','Focus'],['KeyQ','Feint'],['KeyR','Overhead'],['KeyE','Thrust'],['Space','Dodge'],
+    ...(shielded?[['ArenaBash','Bash']]:[]),['guard','Guard'],['slash','Slash']].map(([id,title])=>`<button data-pad="${id}">${title}</button>`).join('')}</div>`;
 
 export class ArenaHUD {
   private nodes:Record<string,HTMLElement>={};
@@ -118,10 +139,10 @@ export class ArenaHUD {
       <div class="ar-banner"></div>
       <div class="ar-fighter">
         <div class="ar-aim"></div><div class="ar-impact" role="status"></div>
-        <div class="ar-vitals"><div><b>${m.player?.stats.name??''}</b><span class="ar-state"></span></div>
+        <div class="ar-vitals"><div><b>${m.player?loadout(m.player):''}</b><span class="ar-state"></span></div>
           <div class="ar-meter">Health<i><u></u></i><span></span></div>
           <div class="ar-meter">Stamina<i><u></u></i><span></span></div>
-        </div><div class="ar-shortcuts"></div>${game.touch?touchButtons:''}
+        </div><div class="ar-shortcuts"></div>${game.touch&&m.player?touchButtons(m.player.shield!=='none'):''}
       </div>
       <div class="ar-seated"><strong>${m.player?'Knocked out':'Grandstand'}</strong>${button('prev',arrows?game.input.padActive?'LB':'←':'‹')}<span></span>${button('next',arrows?game.input.padActive?'RB':'→':'›')}${button('zoom','Zoom')}${m.player?'':button('rack','Stand up')}</div>
       <div class="ar-tools">${game.touch&&m.player?button('view','View'):''}${button('pause',game.touch?'Pause':keys(game).pause+' · Pause')}</div>
@@ -138,7 +159,7 @@ export class ArenaHUD {
   event(e:MeleeEvent,p:Fighter){
     const defending=e.target===p.id;
     if(defending&&e.damage)this.red=.78;
-    if(e.kind==='hit')this.last=defending?`−${e.damage} health`:`Hit  ·  ${e.damage}`;
+    if(e.kind==='hit')this.last=defending?`−${e.damage} health`:`${p.bashing?'Shield bash':'Hit'}  ·  ${e.damage}`;
     else if(e.kind==='ko')this.last=defending?'Knocked out':'Knockout';
     else if(e.kind==='parry')this.last=defending?'Parry  ·  Riposte!':'Parried';
     else if(e.kind==='break')this.last=defending?'Guard broken':'Guard break';
@@ -158,7 +179,7 @@ export class ArenaHUD {
     el.style.transform=`translate(${x}px,${Math.max(top,y)}px) translate(-50%,-50%)`;
     el.classList.toggle('target',selected);
     (el.firstElementChild as HTMLElement).style.width=f.hp+'%';
-    text(el.lastElementChild as HTMLElement,selected&&y>top+22?f.stats.name:'');
+    text(el.lastElementChild as HTMLElement,selected&&y>top+22?loadout(f):'');
   }
   update(dt:number,m:Lists,stage:ArenaStage,controls:MeleeControls,seated:boolean){
     const n=this.nodes,p=m.player,seconds=Math.ceil(m.time);
@@ -190,7 +211,7 @@ export class ArenaHUD {
       text(n.seated.querySelector('[data-arena=zoom]')!,shortcut+(stage.gallery?'Wide':'Zoom'));
     }else if(p){
       text(n.impact,this.hold>0?this.last:'');
-      const move=p.phase==='windup'||p.phase==='release'?p.strike:p.phase==='recover'&&p.combo<3?'Chain':p.phase;
+      const move=p.bashing?'Bash':p.phase==='windup'||p.phase==='release'?p.strike:p.phase==='recover'&&p.combo<3?'Chain':p.phase;
       text(n.state,p.riposte?'Riposte':p.phase==='idle'?(controls.focus?'Focused':'Free look'):move+(p.combo>1?' ×'+p.combo:''));
       const meters=n.fighter.querySelectorAll<HTMLElement>('.ar-meter');
       for(const [i,value] of [p.hp,p.stamina].entries()){
@@ -201,7 +222,8 @@ export class ArenaHUD {
       if(this.hintMode!==next&&!this.game.touch){
         this.hintMode=next;
         const k=keys(this.game);
-        n.shortcuts.innerHTML=hint(k.slash,'Slash')+hint(k.guard,'Guard')+hint(k.thrust,'Thrust')+hint(k.over,'Overhead')+
+        const bash=p.shield==='none'?'':hint(k.guard+' + '+k.slash,'Bash');
+        n.shortcuts.innerHTML=hint(k.slash,'Slash')+hint(k.guard,'Guard')+bash+hint(k.thrust,'Thrust')+hint(k.over,'Overhead')+
           hint(k.feint,'Feint')+hint(k.dodge,'Dodge')+hint(k.focus,'Focus')+hint(k.view,'View');
       }
     }

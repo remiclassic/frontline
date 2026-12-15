@@ -1,6 +1,7 @@
 import { angleDiff, clamp, damp, lerp, smoothstep, yawTo } from '../core/math';
 
 export type MeleeWeapon = 'longsword' | 'sabre' | 'axe' | 'maul';
+export type Shield = 'none' | 'buckler' | 'kite';
 export type Strike = 'slash' | 'thrust' | 'overhead';
 export type MeleePhase = 'idle' | 'guard' | 'windup' | 'release' | 'recover' | 'feint' | 'dodge' | 'stagger' | 'down';
 export interface MeleeInput {
@@ -12,6 +13,7 @@ export interface MeleeInput {
   /** One press, consumed once. A positive side starts on the fighter's right. */
   attack?: Strike;
   side?: -1 | 1;
+  bash?: boolean;
   dodge?: boolean;
   feint?: boolean;
 }
@@ -23,6 +25,18 @@ export interface MeleeEvent {
   x: number;
   z: number;
   damage: number;
+}
+
+/** Direction toward the other fighter, in the recipient's frame at contact.
+ * A trade can deliver an impact without interrupting either release. */
+export interface MeleeImpact {
+  kind: 'hit' | 'block' | 'parry' | 'break' | 'bash' | 'recoil';
+  right: number;
+  forward: number;
+  strength: number;
+  age: number;
+  strike: Strike;
+  side: -1 | 1;
 }
 
 // Base slash stats. Timings in seconds, reach includes the target's collision radius.
@@ -37,7 +51,16 @@ const moves = {
   thrust:   { windup:.83, damage:.78,  pressure:.7,  reach:.26,  cost:-2 },
   overhead: { windup:1.2, damage:1.24, pressure:1.3, reach:-.08, cost:4 },
 };
-const PARRY = .21, DODGE = .35, DODGE_COST = 24;
+const DODGE = .35, DODGE_COST = 24;
+
+// Guard half-angle, timed parry window, stamina cost multiplier on block,
+// then drain and movement speed per second while the guard is held.
+export const SHIELDS = {
+  none:    { name:'No shield',  arc:1.22, parry:.21, pressure:1,   drain:3, pace:2.1 },
+  buckler: { name:'Buckler',    arc:1.06, parry:.29, pressure:1,   drain:3, pace:2.1 },
+  kite:    { name:'Kite shield',arc:1.54, parry:.16, pressure:.6,  drain:5, pace:1.6 },
+};
+export const SHIELD_BASH = { cost:22, windup:.22, release:.18, reach:1.32, damage:9, pressure:36 };
 
 /** A sample of each weapon's rhythm for the in-place Warcamp preview. */
 export const ARENA_COMBOS:Record<MeleeWeapon,readonly Strike[]>={
@@ -76,6 +99,12 @@ export class Fighter {
   kos = 0;
   phase: MeleePhase = 'idle';
   strike: Strike = 'slash';
+  readonly shield: Shield;
+  bashing = false;
+  // Nearest opposing body along a bash, used to arrest the visible
+  // shield at the contact surface even when the fighters are very close.
+  bashSpace = Infinity;
+  impact: MeleeImpact | null = null;
   side: -1 | 1 = 1;
   progress = 0;
   combo = 0;
@@ -94,9 +123,11 @@ export class Fighter {
   private holding = false;
   private readonly struck = new Set<Fighter>();
 
-  constructor(readonly id: number, readonly team: 0 | 1, readonly weapon: MeleeWeapon) {}
+  constructor(readonly id: number, readonly team: 0 | 1, readonly weapon: MeleeWeapon, shield: Shield = 'none') {
+    this.shield = weapon === 'sabre' && (shield === 'buckler' || shield === 'kite') ? shield : 'none';
+  }
   get stats() { return MELEE_WEAPONS[this.weapon]; }
-  get reach() { return this.stats.reach + moves[this.strike].reach; }
+  get reach() { return this.bashing ? SHIELD_BASH.reach : this.stats.reach + moves[this.strike].reach; }
   get remaining() { return this.span * (1 - this.progress); }
 
   reset(x: number, z: number, yaw: number) {
@@ -105,6 +136,8 @@ export class Fighter {
     this.vx = this.vz = this.pushedX = this.pushedZ = 0;
     this.rest = this.riposte = this.parry = this.parryCooldown = this.evadeCooldown = 0;
     this.queued = undefined;
+    this.impact = null;
+    this.bashSpace = Infinity;
     this.holding = false;
     this.struck.clear();
     this.strike = 'slash';
@@ -118,6 +151,7 @@ export class Fighter {
     this.span = seconds;
     if (phase !== 'guard') this.parry = 0;
     if (phase !== 'windup' && phase !== 'release' && phase !== 'recover') {
+      this.bashing = false;
       this.combo = 0;
       this.counter = false;
     }
@@ -145,12 +179,14 @@ export class Fighter {
     }
   }
 
-  private attack(strike: Strike, side?: -1 | 1) {
+  private attack(strike: Strike, side?: -1 | 1, bash = false) {
     const chain = this.phase === 'recover';
-    const cost = this.riposte > 0 ? 0 : this.stats.cost + moves[strike].cost;
+    const cost = bash ? SHIELD_BASH.cost : this.riposte > 0 ? 0 : this.stats.cost + moves[strike].cost;
     if (this.stamina < cost) return false;
     this.spend(cost);
-    this.counter = this.riposte > 0;
+    this.bashing = bash;
+    if(bash)this.bashSpace = Infinity;
+    this.counter = !bash && this.riposte > 0;
     this.combo = chain ? this.combo + 1 : 1;
     this.strike = strike;
     this.side = side ?? (chain && this.side === 1 ? -1 : 1);
@@ -158,7 +194,7 @@ export class Fighter {
     this.queued = undefined;
     this.struck.clear();
     const speed = this.counter ? .56 : chain ? .78 : 1;
-    this.setPhase('windup', this.stats.windup * moves[strike].windup * speed);
+    this.setPhase('windup', bash ? SHIELD_BASH.windup : this.stats.windup * moves[strike].windup * speed);
     return true;
   }
 
@@ -179,6 +215,9 @@ export class Fighter {
       this.stepX = (right*c - forward*s) / len;
       this.stepZ = (-right*s - forward*c) / len;
       this.queued = { move:'dodge', ttl:.15 };
+    } else if (i.bash && this.shield !== 'none' && (this.phase === 'guard' || (this.phase === 'idle' && i.guard))) {
+      this.queued = undefined;
+      if (this.attack('thrust', -1, true)) return;
     } else if (i.attack) {
       // One slot, latest press wins. A press during contact survives the
       // remaining release and the mandatory recovery, even for the maul.
@@ -206,7 +245,7 @@ export class Fighter {
     } else if (i.guard && this.phase !== 'guard' && this.stamina > 0) {
       this.setPhase('guard', .18);
       if (!this.parryCooldown) {
-        this.parry = PARRY;
+        this.parry = SHIELDS[this.shield].parry;
         this.parryCooldown = .63;
       }
     } else if (!i.guard && this.phase === 'guard') {
@@ -215,6 +254,7 @@ export class Fighter {
   }
 
   advance(dt: number, i: MeleeInput, events: MeleeEvent[]) {
+    if (this.impact) this.impact.age += dt;
     this.progress = Math.min(1, this.progress + dt / this.span);
     if (!this.hp) return;
     this.rest = Math.max(0, this.rest - dt);
@@ -225,14 +265,14 @@ export class Fighter {
     if (this.queued && (this.queued.ttl -= dt) <= 0) this.queued = undefined;
     if (this.progress >= 1) {
       if (this.phase === 'windup') {
-        this.setPhase('release', this.stats.release);
+        this.setPhase('release', this.bashing ? SHIELD_BASH.release : this.stats.release);
         this.emit(events, 'swing');
       } else if (this.phase === 'release') {
         this.setPhase('recover', this.stats.recovery);
       } else if (this.phase !== 'idle' && this.phase !== 'guard') this.setPhase('idle');
     }
     if (this.phase === 'idle' && !this.rest) this.stamina = Math.min(100, this.stamina + 23 * dt);
-    if (this.phase === 'guard') this.spend(3 * dt);
+    if (this.phase === 'guard') this.spend(SHIELDS[this.shield].drain * dt);
 
     // A committed release can bend a little, but never snap to an opponent behind us.
     const limit = footwork[this.weapon].turn;
@@ -245,6 +285,7 @@ export class Fighter {
 
   /** Finish an existing animation without consuming queued actions or moving. */
   settle(dt: number) {
+    if (this.impact) this.impact.age += dt;
     this.vx = this.vz = 0;
     if (this.phase === 'idle') return;
     this.progress = Math.min(1, this.progress + dt / this.span);
@@ -266,9 +307,10 @@ export class Fighter {
         this.phase === 'windup' ? lerp(3.4, style.pace, smoothstep(.08, .92, p)) :
         this.phase === 'release' ? style.pace :
         this.phase === 'recover' ? lerp(style.pace, 4.8, smoothstep(.08, 1, p)) :
-        this.phase === 'guard' ? 2.1 : 3;
+        this.phase === 'guard' ? SHIELDS[this.shield].pace : 3;
       const k = pace / Math.max(1, Math.hypot(f, r));
-      const lunge = this.phase === 'release' ? style.drive[this.strike] * Math.sin(p * Math.PI) *
+      const drive = this.bashing ? 1.7 : style.drive[this.strike];
+      const lunge = this.phase === 'release' ? drive * Math.sin(p * Math.PI) *
         (1 + style.delay * (2*p - 1)) * clamp(1 + f, 0, 1) : 0;
       this.vx = damp(this.vx, r*k*c - (f*k+lunge)*s, 18, dt);
       this.vz = damp(this.vz, -r*k*s - (f*k+lunge)*c, 18, dt);
@@ -289,11 +331,18 @@ export class Fighter {
   private touches(other: Fighter, distance: number) {
     const bearing = angleDiff(this.yaw, yawTo(other.x - this.x, other.z - this.z));
     const p = this.progress;
+    if (this.bashing) {
+      const offset = Math.abs(p - .5);
+      return offset <= .16 && distance <= this.reach - offset && Math.abs(bearing) <= .63;
+    }
     if (this.strike === 'slash') {
       const sweep = slashArc(this.side, p);
       return Math.abs(bearing - sweep) <= Math.atan2(.34, distance) + .07;
     }
     const thrust = this.strike === 'thrust';
+    // The head is still above the guard early in the descending arc.
+    // Wait until it reaches shoulder height before a block can stop it.
+    if (!thrust && p < .425) return false;
     const extension = Math.abs(p - (thrust ? .55 : .52));
     return extension <= .21 && distance <= this.reach - extension * 1.6 &&
       Math.abs(bearing) <= Math.atan2(.36, distance) + (thrust ? .12 : .24);
@@ -301,6 +350,16 @@ export class Fighter {
 
   contacts(fighters: readonly Fighter[], events: MeleeEvent[]) {
     if (this.phase !== 'release') return;
+    if (this.bashing) {
+      const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+      for (const other of fighters) {
+        if (!other.hp || other.team === this.team) continue;
+        const dx = other.x - this.x, dz = other.z - this.z;
+        const forward = -dx*s - dz*c;
+        if (forward > 0 && Math.abs(dx*c - dz*s) < .51)
+          this.bashSpace = Math.min(this.bashSpace, forward);
+      }
+    }
     const limit = this.strike === 'slash' ? 2 : 1;
     if (this.struck.size >= limit) return;
     let target: Fighter | undefined, nearest = this.reach;
@@ -315,12 +374,28 @@ export class Fighter {
     if (target) this.contact(target, events);
   }
 
+  private react(other: Fighter, kind: MeleeImpact['kind'], strength: number) {
+    const dx = other.x - this.x, dz = other.z - this.z;
+    const d = Math.hypot(dx, dz), c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    const { strike, side } = kind === 'recoil' ? this : other;
+    this.impact = {
+      kind, strike, side, strength, age:0,
+      right:d ? (dx*c - dz*s) / d : 0,
+      forward:d ? (-dx*s - dz*c) / d : 1,
+    };
+  }
+
   private contact(target: Fighter, events: MeleeEvent[]) {
     const move = moves[this.strike];
+    const guard = SHIELDS[target.shield];
+    const power = this.bashing ? SHIELD_BASH.damage : this.stats.damage * move.damage;
+    const strength = this.bashing ? .85 : clamp(power / 44, .35, 1);
     const dx = target.x - this.x, dz = target.z - this.z;
     const guarding = target.phase === 'guard' &&
-      Math.abs(angleDiff(target.yaw, yawTo(-dx,-dz))) <= 1.22;
+      Math.abs(angleDiff(target.yaw, yawTo(-dx,-dz))) <= guard.arc;
     if (guarding && target.parry) {
+      target.react(this, 'parry', .45);
+      this.react(target, 'recoil', 1);
       target.riposte = .5;
       target.stamina = Math.min(100, target.stamina + 16);
       this.stagger(.52);
@@ -328,15 +403,19 @@ export class Fighter {
       return;
     }
     if (guarding) {
-      target.spend(this.stats.pressure * move.pressure);
+      const pressure = this.bashing ? SHIELD_BASH.pressure : this.stats.pressure * move.pressure;
+      target.spend(pressure * guard.pressure);
       if (target.stamina > 0) {
+        target.react(this, 'block', strength * .75);
+        this.react(target, 'recoil', strength * .6);
         this.setPhase('recover', this.stats.recovery);
         this.emit(events, 'block', target);
         return;
       }
     }
     this.struck.add(target);
-    const damage = Math.min(target.hp, Math.round(this.stats.damage * move.damage * (guarding ? .35 : 1)));
+    target.react(this, guarding ? 'break' : this.bashing ? 'bash' : 'hit', guarding ? 1 : strength);
+    const damage = Math.min(target.hp, Math.round(power * (guarding ? .35 : 1)));
     target.hp -= damage;
     this.emit(events, guarding ? 'break' : 'hit', target, damage);
     if (!target.hp) {
@@ -347,8 +426,8 @@ export class Fighter {
       return;
     }
     // Trades during release are allowed. Earlier hits interrupt a windup.
-    if (target.phase !== 'release') target.stagger(guarding ? .74 : .24);
-    const shove = (guarding ? 4 : damage * .085) / Math.max(.1, Math.hypot(dx, dz));
+    if (target.phase !== 'release') target.stagger(guarding ? .74 : this.bashing ? .39 : .24);
+    const shove = (this.bashing ? 6 : guarding ? 4 : damage * .085) / Math.max(.1, Math.hypot(dx, dz));
     target.pushedX = dx * shove;
     target.pushedZ = dz * shove;
   }

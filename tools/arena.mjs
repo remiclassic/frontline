@@ -48,14 +48,21 @@ try{
   await arena('help').click();
   await snap('help');
   await arena('rack').click();
-  for(const id of ['axe','maul','sabre','longsword']){
-    await arena('pick:'+id).click();
-    assert.equal(await arena('pick:'+id).getAttribute('aria-pressed'),'true');
+  for(const id of ['axe','maul','sabre','none','kite','longsword']){
+    const shield=id==='none'||id==='kite';
+    await arena((shield?'shield:':'pick:')+id).click();
+    if(shield){
+      assert.equal(await arena('pick:sabre').getAttribute('aria-pressed'),'true');
+      assert.equal(await page.evaluate(()=>__game.camp.arena.match.player.shield),id);
+    }
+    if(id==='sabre')assert.equal(await arena('shield:buckler').getAttribute('aria-pressed'),'true');
+    assert.equal(await arena((shield?'shield:':'pick:')+id).getAttribute('aria-pressed'),'true');
     if(id!=='longsword')await snap(id);
     await arena('demo').click();
     if(touch){
       await arena('demo').click();
     }else{
+      if(id==='kite'||id==='sabre')await page.waitForFunction(()=>__game.camp.arena.match.player.bashing);
       await page.waitForFunction(()=>__game.camp.arena.match.player.combo===3);
       await page.waitForFunction(()=>!__game.camp.arena.demo);
     }
@@ -76,13 +83,22 @@ try{
   await snap('zoom');
   assert.equal(await page.evaluate(()=>__game.camp.arena.stage.seatIndex),1);
   await arena('rack').click();
+  await arena('shield:kite').click();
   await arena('fight').click();
   await snap('ready');
   await page.waitForFunction(()=>__game.camp.arena.match.phase==='fight');
   if(touch){
-    await page.locator('[data-pad="slash"]').tap();
+    await page.locator('[data-pad="ArenaBash"]').tap();
     await arena('view').tap();
   }else{
+    await page.mouse.down({button:'right'});
+    await page.mouse.down();
+    await page.mouse.up();
+  }
+  await page.waitForFunction(()=>__game.camp.arena.match.player.bashing);
+  if(!touch)await page.mouse.up({button:'right'});
+  await snap('bash');
+  if(!touch){
     await page.keyboard.press('f');
     await page.keyboard.down('w');
     await page.waitForFunction(()=>__game.camp.arena.match.player.z<2);
@@ -113,6 +129,7 @@ try{
   await snap('result');
   await arena('fight').click();
   assert.equal(await page.evaluate(()=>__game.camp.arena.match.player.hp),100);
+  assert.equal(await page.evaluate(()=>__game.camp.arena.match.player.shield),'kite');
   if(touch)await arena('pause').tap();
   else await page.keyboard.press('Escape');
   await arena('camp').click();

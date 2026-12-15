@@ -7,7 +7,7 @@ import { FIGURE } from './creatures/Figure';
 import { finish } from './creatures/Finish';
 import { KIT, type CharacterId } from './creatures/Fox';
 import { breeches, CUT, gauntlet } from './creatures/Limbs';
-import { fine, LOD, loft, quad, ring, transformSince, type V3 } from './creatures/Sculpt';
+import { fine, LOD, loft, quad, ring, transformSince, tri, type Paint, type V3 } from './creatures/Sculpt';
 import { characterKit } from './creatures/Species';
 import { drape, trainRows } from './creatures/Tailoring';
 
@@ -203,6 +203,135 @@ export function meleeArt(id:MeleeWeapon,team:0|1){
   });
 }
 
+// Clockwise, from the top of the escutcheon. The hand sits slightly above
+// the centre of the kite so its long point clears the sightline in guard.
+const kiteOutline=[
+  [0,.342],[.166,.325],[.278,.289],[.32,.205],[.31,.014],[.255,-.203],[.151,-.407],
+  [0,-.587],[-.151,-.407],[-.255,-.203],[-.31,.014],[-.32,.205],[-.278,.289],[-.166,.325]
+];
+
+function shieldPanel(a:GeoAcc,kite:boolean,d:Dye){
+  const outline=kite?kiteOutline:ring('z',[0,0,0],.255,.255,24);
+  // Trace a continuous section from the lining over the rolled lip and
+  // back to the enamel. The inner lip is visible from the eye camera.
+  const section=(s:number,z:number)=>outline.map(([x,y]):V3=>[x*s,y*s,z]);
+  let row=section(0,-.115);
+  const band=(s:number,z:number,paint:Paint|number)=>{
+    const next=section(s,z);
+    for(let i=0;i<row.length;i++){
+      const j=(i+1)%row.length;
+      quad(a,row[i],row[j],next[j],next[i],paint);
+    }
+    row=next;
+  };
+  band(.78,-.099,p=>Math.abs(p.x)>.09?0x6b4226:hide);
+  band(.82,-.094,brass);
+  band(.912,-.092,d.shadow);
+  band(.956,-.075,gold);
+  band(1,-.088,brass);
+  band(1,-.119,(_,n)=>n.y>.28?edge:steel);
+  band(.963,-.137,(_,n)=>n.y>-.24?ivory:edge);
+  band(.893,-.141,gold);
+  band(.855,-.132,brass);
+  band(.825,-.141,d.shadow);
+  band(0,-.158,p=>Math.abs(p.x)<.39*Math.abs(p.y)?d.shadow:d.body);
+}
+
+function sunBoss(a:GeoAcc,d:Dye){
+  // Eight gilt rays, folded down into the blue or crimson field.
+  for(let i=0;i<8;i++){
+    const t=Math.PI*i/4;
+    const point=(r:number,offset:number,z:number):V3=>
+      [r*Math.sin(t+offset),r*Math.cos(t+offset),z];
+    const tip=point(i%2?.176:.204,0,-.143),root=point(.075,0,-.181);
+    const left=point(.105,-.335,-.149),right=point(.105,.335,-.149);
+    tri(a,left,tip,root,rim);
+    tri(a,root,tip,right,gold);
+  }
+  const cut=(r:number,z:number)=>ring('z',[0,0,z],r,r,12);
+  loft(a,[cut(.109,-.146),cut(.108,-.163),cut(.096,-.177),cut(.081,-.172)],
+    (p,n)=>p.z>-.163?brass:n.y>.22?rim:gold);
+  loft(a,[cut(.081,-.172),cut(.069,-.193),cut(.038,-.207)],
+    (_,n)=>n.y>.28?ivory:n.y<-.24?steel:edge);
+  loft(a,[cut(.038,-.207),cut(.026,-.211)],(_,n)=>n.y>.12?d.jewel:d.light,
+    {capEnd:[0,0,-.214]});
+}
+
+function foxCrest(a:GeoAcc){
+  // One mirrored half of the relief. The planes meet at the brow and
+  // ridge of the muzzle, with dark eye slits under the golden mask.
+  for(const side of [-1,1]){
+    const at=(x:number,y:number,depth=.148):V3=>[side*x,y,-depth];
+    const face=(p:V3,q:V3,r:V3,color:number)=>{
+      if((q[0]-p[0])*(r[1]-p[1])<(r[0]-p[0])*(q[1]-p[1]))tri(a,p,q,r,color);
+      else tri(a,p,r,q,color);
+    };
+    const crown=at(0,.132),brow=at(.086,.094,.166),ear=at(.192,.206,.142);
+    const temple=at(.163,.026),tuft=at(.214,-.044),jaw=at(.139,-.072);
+    const chin=at(.158,-.116),centre=at(0,.031,.184),bridge=at(0,-.09,.196);
+    const inner=at(.028,-.078,.182),outer=at(.134,.005,.166),eye=at(.085,-.075,.174);
+    const mouth=at(.034,-.164,.166),nose=at(0,-.208,.15),snout=at(0,-.151,.187);
+    face(ear,brow,temple,gold);
+    face(crown,brow,centre,rim);
+    face(brow,temple,outer,brass);
+    face(brow,outer,centre,gold);
+    face(centre,outer,inner,rim);
+    face(centre,inner,bridge,side>0?gold:rim);
+    face(inner,outer,eye,dark);
+    face(outer,temple,tuft,gold);
+    face(outer,tuft,jaw,rim);
+    face(outer,jaw,eye,ivory);
+    face(eye,jaw,chin,edge);
+    face(eye,chin,mouth,ivory);
+    face(eye,mouth,inner,edge);
+    face(inner,mouth,bridge,gold);
+    face(bridge,mouth,snout,brass);
+    face(mouth,chin,nose,rim);
+    face(mouth,snout,nose,dark);
+    // Two halves of the descending lozenge follow the taper of the kite.
+    face(at(0,-.24,.15),at(.053,-.301,.147),at(0,-.447,.143),side>0?gold:rim);
+  }
+}
+
+function shieldGrip(a:GeoAcc,kite:boolean){
+  const handle=(y:number,w:number)=>ring('y',[0,y,0],w,w,8);
+  loft(a,[handle(-.124,.033),handle(0,.03),handle(.124,.033)],0x96603a,closed);
+  for(let i=-2;i<=2;i++){
+    const wrap=(y:number)=>ring('y',[0,y,0],.0325,.0325,8,{lift:(_,t)=>.008*Math.sin(t)});
+    loft(a,[wrap(.032*i-.008),wrap(.032*i+.008)],0x523020);
+  }
+  for(const s of [-1,1]){
+    // Leather reinforcement under each end of the handle. The four
+    // studs catch light when the fighter turns the shield away.
+    const span=kite?.208:.142;
+    const strap=(x:number,z:number,h:number)=>ring('x',[x,s*.121,z],.012,h,6);
+    loft(a,[strap(-span,-.1,.023),strap(0,-.105,.041),strap(span,-.1,.023)],0x36211c,closed);
+    for(const x of [-span+.022,span-.022]){
+      const stud=(z:number,w:number)=>ring('z',[x,s*.121,z],w,w,6);
+      loft(a,[stud(-.104,.021),stud(-.085,.018)],(_,n)=>n.y>.14?rim:brass,
+        {capEnd:[x,s*.121,-.076]});
+    }
+    const mount=(z:number,w:number,h:number)=>ring('z',[0,s*.121,z],w,h,8);
+    loft(a,[mount(-.118,.067,.048),mount(-.081,.059,.042),mount(-.071,.041,.031)],
+      (_,n)=>n.z>.32?brass:dark);
+    loft(a,[mount(-.071,.041,.031),mount(-.01,.041,.029),mount(.021,.032,.023)],
+      (_,n)=>n.y>.26?edge:steel,{capEnd:[0,s*.121,.031]});
+    loft(a,[handle(s*.083,.028),handle(s*.095,.039),handle(s*.11,.035)],
+      (_,n)=>n.y>.3?rim:gold);
+  }
+}
+
+/** Grip centre is the left glove's origin, +Y is up and the crest faces -Z. */
+export function shieldArt(kind:'buckler'|'kite',team:0|1){
+  return piece('melee:'+kind+team,a=>{
+    const d=dyes[team];
+    shieldPanel(a,kind==='kite',d);
+    if(kind==='kite')foxCrest(a);
+    else sunBoss(a,d);
+    shieldGrip(a,kind==='kite');
+  });
+}
+
 function cuirass(a:GeoAcc,id:CharacterId,d:Dye){
   const w=FIGURE[id].shoulder, at=(y:number,x:number,z:number)=>ring('y',[0,y,0],x*w,z,12);
   loft(a,[at(-.063,.98,.161),at(.12,.784,.129),at(.38,1,.167),at(.49,.967,.135),
@@ -238,13 +367,13 @@ function pauldron(a:GeoAcc,id:CharacterId,d:Dye){
   loft(a,[at(.36,bicep*1.25),at(.487,bicep*1.16)],steel);
 }
 
-/** The eye camera sits between the shoulder cups. Stop the first-person
- * sleeve above the elbow so a windup never puts a cup over the lens. */
+/** A plain sleeve running to the first-person shoulder behind the lens.
+ * No flared shoulder cup to block the view during a swing. */
 export function elbowCuff(id:CharacterId,team:0|1) {
   return piece('lists:cuff:'+id+team,a=>{
     const r=CUT[id].sleeve[2],len=FIGURE[id].arm;
     const at=(t:number,w:number)=>ring('y',[0,-len*t,0],r*w,r*w,8);
-    loft(a,[at(.68,1.11),at(.808,1.139),at(1,1)],dyes[team].body,
+    loft(a,[at(0,1.11),at(.808,1.139),at(1,1)],dyes[team].body,
       {capStart:true,capEnd:[0,-len-r*.65,0]});
     loft(a,[at(.703,1.16),at(.784,1.18)],brass);
   });

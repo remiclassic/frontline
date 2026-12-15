@@ -1,5 +1,5 @@
 import { angleDiff, clamp, lerp, mulberry32, yawTo } from '../core/math';
-import { Fighter, type MeleeEvent, type MeleeInput, type MeleeWeapon } from './Melee';
+import { Fighter, type MeleeEvent, type MeleeInput, type MeleeWeapon, type Shield } from './Melee';
 
 const STEP = 1 / 120, READY = 3, ROUND = 75, BREAK = 4;
 const lanes = [0, -3.3, 3.3, -6.6, 6.6];
@@ -44,7 +44,7 @@ class Rival {
 
   plan(dt: number, me: Fighter, all: Fighter[], bots: Rival[]): MeleeInput {
     const i = this.input, random = this.random;
-    i.dodge = i.feint = false;
+    i.dodge = i.feint = i.bash = false;
     i.attack = undefined;
     this.hold -= dt;
     this.footwork -= dt;
@@ -103,6 +103,14 @@ class Rival {
       }
       return i;
     }
+    // Break a close standoff with the same guarded input as the player.
+    if (me.shield !== 'none' && me.phase === 'guard' && !me.riposte && !threat &&
+        d < 1.4 && me.stamina >= 30 && this.attackDelay <= 0 && random() < .55) {
+      i.guard = i.bash = true;
+      this.hold = 0;
+      this.attackDelay = .84;
+      return i;
+    }
     const attack = !i.guard && !tired && this.attackDelay <= 0 &&
       (me.phase !== 'recover' || (me.progress > .36 && random() < this.aggression * .47));
     if ((me.riposte || attack) && d < me.stats.reach + .25) {
@@ -154,14 +162,16 @@ export class Lists {
   private first = 0;
   private pressed?: MeleeInput;
 
-  constructor(weapon: MeleeWeapon | null, seed = Math.random() * 0xffffffff) {
+  constructor(weapon: MeleeWeapon | null, seed = Math.random() * 0xffffffff, shield: Shield = 'none') {
     this.random = mulberry32(seed);
     for (const team of [0, 1] as const) {
       const roster = arms.slice();
       for (let i = 0; i < lanes.length; i++) {
         const index = i ? Math.floor(this.random() * roster.length) : 0;
         const [arm] = roster.splice(index, 1);
-        this.fighters.push(new Fighter(this.fighters.length, team, !team && !i && weapon ? weapon : arm));
+        const hero = !team && !i && weapon;
+        const offhand = hero ? shield : arm === 'sabre' ? team ? 'kite' : 'buckler' : 'none';
+        this.fighters.push(new Fighter(this.fighters.length, team, hero || arm, offhand));
       }
     }
     this.player = weapon ? this.fighters[0] : null;
@@ -234,11 +244,15 @@ export class Lists {
     if (!Number.isFinite(dt) || dt <= 0) return events;
     this.clock += dt;
     // Preserve press edges across frames faster than the fixed simulation.
-    if (input.attack || input.feint || input.dodge) {
+    if (input.attack || input.feint || input.dodge || input.bash) {
       this.pressed ??= {};
       if (input.attack) { this.pressed.attack = input.attack; this.pressed.side = input.side; }
       if (input.feint) this.pressed.feint = true;
       if (input.dodge) this.pressed.dodge = true;
+      if (input.bash) {
+        this.pressed.bash = true;
+        this.pressed.guard = input.guard;
+      }
     }
     const held = { guard:input.guard, yaw:input.yaw, right:input.right, forward:input.forward };
     while (this.clock + 1e-10 >= STEP) {

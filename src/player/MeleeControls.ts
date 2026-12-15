@@ -57,13 +57,18 @@ export class MeleeControls {
     const direction=dodge?input.dodgeDir:undefined;
     const attack=input.wheel<0||input.hit('KeyE')?'thrust':input.wheel>0||input.hit('KeyR')?'overhead':
       input.btnPressed[0]||input.hit('KeyJ')?'slash':undefined;
+    const guard=input.buttons[2]||input.btnPressed[2]||input.down('KeyK');
+    // A timed parry keeps the very next slash as a riposte, even if the
+    // guard trigger is still down. Touch can request a bash in one tap.
+    const bash=player.shield!=='none'&&(player.phase==='guard'||player.phase==='idle')&&
+      (input.hit('ArenaBash')||guard&&attack==='slash'&&!player.riposte);
     // A deliberate flick chooses the lead side. Still clicks use the combo's natural alternation.
     const side=input.down('ShiftLeft')?-1:Math.abs(this.sweep)>.08?(this.sweep>0?-1:1):undefined;
     if(attack)this.sweep=0;
     return {
       yaw:this.yaw,right:direction?.x??clamp(axis('KeyD','KeyA')+this.x,-1,1),
       forward:direction?.y??clamp(axis('KeyW','KeyS')+this.y,-1,1),
-      attack,side,guard:input.buttons[2]||input.btnPressed[2]||input.down('KeyK'),
+      attack:bash?undefined:attack,side,guard:guard||bash,bash,
       feint:input.hit('KeyQ')||input.hit('KeyG'),dodge,
     };
   }

@@ -9,6 +9,7 @@ const trailMaterial=new THREE.MeshBasicMaterial({
   depthWrite:false, forceSinglePass:true, toneMapped:false,
 });
 const tint=[new THREE.Color(0x83cbff),new THREE.Color(0xff996f)];
+const finisher=new THREE.Color(0xffd355);
 const frame=new THREE.Matrix4(), turn=new THREE.Quaternion(), point=new THREE.Vector3();
 const origin=new THREE.Vector3(), end=new THREE.Vector3();
 
@@ -95,7 +96,8 @@ export class MeleeTrail {
     root.updateMatrix();
     frame.copy(root.matrix).invert();
     const color=tint[f.team],h=tipHeight[f.weapon];
-    const brightness=(first?.58:1)*(f.counter?1.12:1);
+    const accent=f.combo===3||f.counter;
+    const brightness=(first?.58:1)*(accent?1.52:1.14);
     let peak=0;
     for(let i=0;i<this.count;i++){
       const s=this.samples[i], age=(t-s.t)/profile.life;
@@ -117,9 +119,10 @@ export class MeleeTrail {
         }
         point.applyQuaternion(s.turn).add(s.at).applyMatrix4(frame);
         this.xyz.setXYZ(k,point.x,point.y,point.z);
-        const alpha=profile.alpha[j], shine=alpha>.32?.82:.13;
-        this.rgba.setXYZW(k,color.r+(1-color.r)*shine,color.g+(1-color.g)*shine,
-          color.b+(1-color.b)*shine,alpha*fade);
+        const alpha=profile.alpha[j], rim=accent&&alpha>.32, shine=rim?.22:alpha>.32?.82:.13;
+        const c=rim?finisher:color;
+        this.rgba.setXYZW(k,c.r+(1-c.r)*shine,c.g+(1-c.g)*shine,
+          c.b+(1-c.b)*shine,Math.min(1,alpha*fade));
       }
     }
     this.mesh.visible=peak>.004;
