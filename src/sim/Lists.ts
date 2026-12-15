@@ -1,0 +1,239 @@
+import { angleDiff, clamp, mulberry32, yawTo } from '../core/math';
+import { Fighter, type MeleeEvent, type MeleeInput, type MeleeWeapon } from './Melee';
+
+const STEP = 1 / 120, READY = 3, ROUND = 75, BREAK = 4;
+const lanes = [0, -3.3, 3.3, -6.6, 6.6];
+const arms: MeleeWeapon[] = ['longsword', 'axe', 'sabre', 'longsword', 'maul'];
+const distance = (a: Fighter, b: Fighter) => Math.hypot(b.x - a.x, b.z - a.z);
+
+/** A bot samples the visible state on a reaction clock. Its choices enter
+ * exactly the same action queue and stamina rules as a player's presses. */
+class Rival {
+  target?: Fighter;
+  private think = 0;
+  private footwork = 0;
+  private strafe = 0;
+  private hold = 0;
+  private attackDelay = 0;
+  private opening = true;
+  private readonly input: MeleeInput = {};
+  private readonly aggression: number;
+  constructor(private readonly random: () => number, private readonly player: Fighter | null) {
+    this.aggression = .3 + random() * .4;
+  }
+
+  private choose(me: Fighter, all: Fighter[], bots: Rival[]) {
+    let best = Infinity, chosen: Fighter | undefined;
+    for (const foe of all) {
+      if (foe.team === me.team || !foe.hp) continue;
+      const d = distance(me, foe);
+      // Prefer a free opponent without abandoning a nearby threat.
+      let score = d - (foe === this.target ? .85 : 0);
+      for (const ally of all) {
+        if (ally !== me && ally.team === me.team && ally.hp && bots[ally.id].target === foe) score += d < 2.3 ? .6 : 2.8;
+      }
+      if (score < best) { best = score; chosen = foe; }
+    }
+    return chosen;
+  }
+
+  plan(dt: number, me: Fighter, all: Fighter[], bots: Rival[]): MeleeInput {
+    const i = this.input, random = this.random;
+    i.dodge = i.feint = false;
+    i.attack = undefined;
+    this.hold -= dt;
+    this.footwork -= dt;
+    this.attackDelay -= dt;
+    this.think -= dt;
+    if (this.think > 0 && this.target?.hp) return i;
+    this.think = .12 + random() * .13;
+    this.target = this.choose(me, all, bots);
+    const foe = this.target;
+    if (!foe) return {};
+    if (this.footwork <= 0) {
+      this.strafe = (random() < .5 ? -1 : 1) * (.19 + random() * .45);
+      this.footwork = .6 + random() * 1.25;
+    }
+    const d = distance(me, foe);
+    const facing = yawTo(foe.x - me.x, foe.z - me.z);
+    const tired = me.stamina < me.stats.cost + 5;
+    const space = tired ? 2.9 : me.stats.reach - .34;
+    const circling = d < space + .8;
+    i.yaw = facing;
+    i.forward = clamp((d - space) * .87, -.66, .72 + this.aggression * .28);
+    i.right = circling ? this.strafe : 0;
+    if (me.phase === 'windup' || me.phase === 'release') i.right *= .36;
+    // Ease away from occupied lanes. Actors sharing a mark can attack from
+    // different bearings instead of all pushing along the same line.
+    for (const ally of all) {
+      if (ally === me || ally.team !== me.team || !ally.hp) continue;
+      const gap = distance(me, ally);
+      if (gap > 1.65) continue;
+      const offset = (me.x - ally.x)*Math.cos(facing) - (me.z - ally.z)*Math.sin(facing);
+      i.right += (offset >= 0 ? 1 : -1) * (1.65 - gap) * .83;
+    }
+
+    // Give a human a beat to read the opening approach. Later exchanges
+    // still punish an exposed windup or reward an immediate riposte.
+    if (this.opening && d < 3.4) {
+      this.opening = false;
+      if (foe === this.player) this.attackDelay = .65 + random() * .48;
+    }
+    i.guard = this.hold > 0;
+    if (me.phase === 'windup' && me.progress < .65 && foe.phase === 'guard' && random() < .24) {
+      i.feint = true;
+      this.attackDelay = .22;
+    }
+    if (me.phase !== 'idle' && me.phase !== 'guard' && me.phase !== 'recover') return i;
+    if (Math.abs(angleDiff(me.yaw, facing)) > .75) return i;
+    const threat = d < foe.reach + .54 && (foe.phase === 'windup' || foe.phase === 'release');
+    if (!me.riposte && threat && !i.guard && me.phase !== 'recover' && random() < .81 - .38 * this.aggression) {
+      if (!me.evadeCooldown && me.stamina >= 35 && random() < .28) {
+        i.dodge = true;
+        i.forward = -.65;
+        i.right = Math.sign(this.strafe);
+      } else {
+        this.hold = .39 + random() * .32;
+        i.guard = true;
+      }
+      return i;
+    }
+    const attack = !i.guard && !tired && this.attackDelay <= 0 &&
+      (me.phase !== 'recover' || (me.progress > .36 && random() < this.aggression * .47));
+    if ((me.riposte || attack) && d < me.stats.reach + .25) {
+      const roll = random();
+      i.attack = d > me.stats.reach || roll < .22 ? 'thrust' :
+        roll > .74 || foe.phase === 'guard' ? 'overhead' : 'slash';
+      i.side = me.phase === 'recover' ? undefined : random() < .5 ? -1 : 1;
+      this.hold = 0;
+      this.attackDelay = .76 + random() * 1.25 - this.aggression * .4;
+      if (foe === this.player) this.attackDelay += .45;
+    }
+    return i;
+  }
+}
+
+function separate(fighters: Fighter[]) {
+  for (const a of fighters) {
+    if (!a.hp) continue;
+    for (let j = a.id + 1; j < fighters.length; j++) {
+      const b = fighters[j];
+      if (!b.hp) continue;
+      const d = distance(a, b);
+      if (d >= .91) continue;
+      const shift = (.91 - d) * .5;
+      const x = d ? (a.x - b.x) * shift / d : shift;
+      const z = d ? (a.z - b.z) * shift / d : 0;
+      a.x += x; a.z += z;
+      b.x -= x; b.z -= z;
+    }
+    a.x = clamp(a.x, -10, 10);
+    a.z = clamp(a.z, -8, 8);
+  }
+}
+
+/** First to two. Null loadout puts all ten fighters under AI control. */
+export class Lists {
+  readonly fighters: Fighter[] = [];
+  readonly player: Fighter | null;
+  readonly score: [number, number] = [0, 0];
+  round = 1;
+  phase: 'ready' | 'fight' | 'break' | 'over' = 'ready';
+  winner: 0 | 1 | null = null;
+  time = READY;
+  private readonly random: () => number;
+  private bots: Rival[] = [];
+  private clock = 0;
+  private first = 0;
+  private pressed?: MeleeInput;
+
+  constructor(weapon: MeleeWeapon | null, seed = Math.random() * 0xffffffff) {
+    this.random = mulberry32(seed);
+    for (const team of [0, 1] as const) {
+      const roster = arms.slice();
+      for (let i = 0; i < lanes.length; i++) {
+        const index = i ? Math.floor(this.random() * roster.length) : 0;
+        const [arm] = roster.splice(index, 1);
+        this.fighters.push(new Fighter(this.fighters.length, team, !team && !i && weapon ? weapon : arm));
+      }
+    }
+    this.player = weapon ? this.fighters[0] : null;
+    this.ready();
+  }
+
+  private ready() {
+    this.phase = 'ready';
+    this.time = READY;
+    this.winner = null;
+    this.bots = this.fighters.map(f => {
+      f.reset(lanes[f.id % 5], f.team ? -5.8 : 5.8, f.team ? Math.PI : 0);
+      return new Rival(this.random, this.player);
+    });
+  }
+
+  alive(team: 0 | 1) {
+    let n = 0;
+    for (const f of this.fighters) if (f.team === team && f.hp) n++;
+    return n;
+  }
+
+  private finish(blue: number, red: number) {
+    // On time, count survivors first and remaining health second. A perfect
+    // tie replays the round without awarding either side a point.
+    let margin = blue - red;
+    if (!margin) for (const f of this.fighters) margin += f.team ? -f.hp : f.hp;
+    this.winner = margin > 0 ? 0 : margin < 0 ? 1 : null;
+    const over = this.winner !== null && ++this.score[this.winner] === 2;
+    this.phase = over ? 'over' : 'break';
+    this.time = over ? 0 : BREAK;
+  }
+
+  private tick(input: MeleeInput, events: MeleeEvent[]) {
+    this.time = Math.max(0, this.time - STEP);
+    if (this.phase === 'ready') {
+      if (this.player && input.yaw !== undefined) this.player.yaw = input.yaw;
+      if (this.time < 1e-8) { this.phase = 'fight'; this.time = ROUND; }
+      return;
+    }
+    const all = this.fighters;
+    if (this.phase !== 'fight') {
+      // Let the last release and fall settle after the bell, without damage.
+      for (const f of all) f.settle(STEP);
+      if (this.phase === 'break' && this.time < 1e-8) {
+        if (this.winner !== null) this.round++;
+        this.ready();
+      }
+      return;
+    }
+    for (const f of all) {
+      const action = f === this.player ? input : f.hp ? this.bots[f.id].plan(STEP, f, all, this.bots) : {};
+      f.advance(STEP, action, events);
+    }
+    separate(all);
+    // Rotate priority for truly simultaneous contacts.
+    for (let n = 0; n < all.length; n++) all[(this.first + n) % all.length].contacts(all, events);
+    this.first = (this.first + 1) % all.length;
+    const blue = this.alive(0), red = this.alive(1);
+    if (!blue || !red || this.time < 1e-8) this.finish(blue, red);
+  }
+
+  step(dt: number, input: MeleeInput = {}): MeleeEvent[] {
+    const events: MeleeEvent[] = [];
+    if (!Number.isFinite(dt) || dt <= 0) return events;
+    this.clock += dt;
+    // Preserve press edges across frames faster than the fixed simulation.
+    if (input.attack || input.feint || input.dodge) {
+      this.pressed ??= {};
+      if (input.attack) { this.pressed.attack = input.attack; this.pressed.side = input.side; }
+      if (input.feint) this.pressed.feint = true;
+      if (input.dodge) this.pressed.dodge = true;
+    }
+    const held = { guard:input.guard, yaw:input.yaw, right:input.right, forward:input.forward };
+    while (this.clock + 1e-10 >= STEP) {
+      this.clock -= STEP;
+      this.tick(this.pressed ? { ...held, ...this.pressed } : held, events);
+      this.pressed = undefined;
+    }
+    return events;
+  }
+}

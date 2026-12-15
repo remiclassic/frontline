@@ -19,7 +19,7 @@ export const hero = (cls:ClassId) => characterLabel(CLASS_CHARACTER[cls]!);
 // Keep destinations recognizable from the War Table, the shortcuts and
 // dialogue. Actions without a destination keep their original symbol.
 const symbols:Record<string,string> = {
-  homes:'hub',
+  homes:'hub', arena:'play',
   command:'play', play:'quick', quick:'custom', board:'missions', market:'inventory', shop:'shop',
   hearth:'company', barracks:'company', social:'company', companion:'shield',
   hall:'trophy', archive:'library', projects:'siege', build:'siege', map:'map', tailor:'customize',
@@ -118,6 +118,7 @@ export function quick(g:Game) {
     button('play','Quick Play',MAPS[battle.map].name+' · '+MODES[battle.mode].name,'play',true),
     button('modal:story','Story Mode',g.ui.story.label,'campaign',true),
     button('command','War table','Modes & campaigns','campaign'),
+    button('arena','Sword Arena','5 v 5 · Fight or take a seat'),
     button('modal:journal','Field Journal','How to play, controls & tips','howto'),
     button('homes','The Golden Fox','Player homes & dining'),
     button('tavern','The Copper Acorn','Tavern · Poker, piano & brawls'),

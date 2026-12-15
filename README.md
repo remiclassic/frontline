@@ -32,6 +32,8 @@ Use **M** for the map, **Q** for shortcuts and Photo mode, **V** to change view,
 
 First person leaves the view clear. From either perspective, hold **right mouse** or **LT** for binoculars, or toggle them with **F** or **RB**. Scroll or press **R** or **X** on a controller to switch between **2×**, **4×** and **6×**. On touchscreens, tap the binoculars icon, then **Zoom** or **Lower**.
 
+Select [Sword Arena](play.html?arena) on the Grand War Table, in **Quick access** or at the **Training Grounds**. Join four AI companions in a 5 v 5 melee or take a seat and watch both teams fight. The first team to win two rounds takes the match. See the [arena controls and seating guide](docs/warcamp/README.md#sword-arena).
+
 Choose **Around camp** for [The Copper Acorn](play.html?tavern) and [Gilded Gains Gym](play.html?gym). Play five-card draw against Pip, Berry or a friend sharing the device, take piano requests, or settle a pie dispute with Biscuit. Across camp, Anaflow leads two eight-rep challenges. See the [tavern and gym guide](docs/warcamp/README.md#the-copper-acorn-and-gilded-gains-gym).
 
 ### Hollow Night · Zombie Survival

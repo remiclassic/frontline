@@ -460,16 +460,31 @@
     box-shadow: 0 0 .4em #ffa733;
   }
 
-  .wt-campaign {
-    --view: 42%;
+  .wt-extras {
     grid-row: 4;
     grid-column: 1 / 4;
-    margin: 0 .4em 0 2.35em;
+    margin: 0 .4em 0 1.72em;
+    display: grid;
+    grid-template-columns: 1.22fr 1fr;
+    gap: .65em;
+  }
+  .wt-arena {
+    border: .13em solid #d7aa65;
+    border-radius: .7em;
+    background: linear-gradient(115deg,#264864,#152531 48%,#1c1a21);
+    box-shadow: var(--royal-rim);
+    justify-content: center;
+    gap: 1em;
+    b { font-size: 1.48em }
+    small { font-size: 1.12em }
+  }
+  .wt-campaign {
+    --view: 32%;
     position: relative;
     isolation: isolate;
     border-radius: .72em;
     background: var(--metal);
-    padding: 0 1.15em 0 18.28em;
+    padding: 0 .8em 0 32%;
     justify-content: space-between;
     --edge: max(2px,.18em);
     --wt-icon-top: #fff9de;
@@ -607,7 +622,6 @@
     .wt-arrow { width: 3.8em; height: 2.68em }
     .wt-tab { height: 2.6em }
     .wt-tools button { height: 3.3em; font-size: 1.13em }
-    .wt-campaign { --view: 37%; padding-left: 16em }
     .wt-campaign::after { width: 4.9em }
     .wt-campaign b { font-size: 1.48em }
     .wt-campaign small { font-size: 1.14em }
@@ -627,7 +641,8 @@
     .wt-quick { padding-left: .8em; gap: .75em }
     .wt-quick b { font-size: 1.42em }
     .wt-quick small { font-size: 1.05em }
-    .wt-campaign { padding-left: 14em }
+    .wt-arena { gap: .46em }
+    .wt-arena svg { width: 2em }
   }
 
   /* Narrow desktop windows can also be taller than they are wide. */
@@ -664,7 +679,13 @@
       .wt-arrow { width: 3.15em }
       .wt-tab { font-size: 1em }
     }
-    .wt-campaign { --view: 31%; grid-column: 1; grid-row: 3; margin: .2em .7em; padding: 0 .62em 0 32% }
+    .wt-extras { grid-column: 1; grid-row: 3; margin: .2em .7em }
+    .wt-arena { gap: .46em }
+    .wt-arena svg { width: 2em }
+    @media (max-width: 370px) {
+      .wt-arena svg, .wt-campaign svg { display: none }
+      .wt-extras button small { font-size: .94em }
+    }
     .wt-campaign::after { display: none }
     .wt-campaign b { font-size: 1.5em }
     .wt-campaign small { font-size: 1.08em }

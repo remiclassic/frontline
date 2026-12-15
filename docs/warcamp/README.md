@@ -14,6 +14,34 @@ Press **T** or use **Quick access → Camp residents** to track any of the 41 re
 
 Press **M** to track a station or travel directly. **Q** opens shortcuts and Photo mode. **F2** hides or restores the HUD. **V** changes perspective and **P** opens the war table. The uppermost towers, distant forts and falls are scenic. The lower court, red stair, war table, market, stations and practice areas are accessible.
 
+## Sword Arena
+
+[Watch a bout from the stands and both player cameras](arena/Sword-Arena.mp4)
+
+Open [Sword Arena](../../play.html?arena) beside Story Mode on the Grand War Table. You can also press **Q** for Quick access or walk to the Training Grounds. Pick a [longsword, sabre, battle axe or maul](arena/loadout.jpg). The numbers under each weapon show the base slash stats. Your camp character wears Azure colours for the tournament. Your saved equipment and regular battles stay unchanged.
+
+**Fight for Azure** puts you in the middle of a five-fighter team with four AI companions against five AI rivals. A knockout sends you to the stands until the next round. Each round lasts up to 75 seconds. Defeat all five rivals or have more fighters standing at the bell. Remaining team health breaks ties. A perfect tie repeats the round. Win twice to take the match.
+
+| Action | Default controls | Xbox layout |
+| --- | --- | --- |
+| Move and look | WASD and mouse or arrow keys | Left and right sticks |
+| Slash | Left click or J | RT |
+| Guard | Hold right click or K | LT |
+| Thrust | Scroll up or E | Y |
+| Overhead | Scroll down or R | X |
+| Feint | Q | LB |
+| Dodge | Space or double-tap movement | A |
+| Focus on an opponent | F or middle click | RB |
+| Switch focus | H | R3 |
+| Switch camera | V | L3 + R3 |
+| Pause and see controls | Esc | Start |
+
+Flick left or right before clicking to choose a slash direction. Hold **Left Shift** or **L3** to start on the left. Tap another attack during recovery to chain up to three strikes. Feint during windup to cancel. Raise guard just before contact for a parry, then attack during the brief **Riposte** prompt for a faster strike that costs no stamina. Lower guard between exchanges to recover stamina.
+
+On touchscreens, move with the left stick and drag to look. Focus starts on. Tap **Focus** for free look. Hold **Guard** to block and tap **View** for first person.
+
+**Sit & watch** starts a live match with ten AI fighters. Use the [grandstand](arena/seated.jpg) arrows or **LB / RB** to change seats, **Space** or gamepad **A** to zoom, and **F2** to hide or show the HUD. **Stand up** returns to the weapon selection screen.
+
 ## The Copper Acorn and Gilded Gains Gym
 
 Choose **Around camp** on the Grand War Table or open **Quick access** with **Q**. You can also walk to either venue and press **E** at its entrance. **Esc** leaves an activity, then returns to the previous screen.

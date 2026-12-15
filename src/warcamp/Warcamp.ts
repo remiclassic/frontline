@@ -20,6 +20,7 @@ import { archive,household,profile,projectsPage } from './Household';
 import { Homecoming } from './Homecoming';
 import { RiverClub } from './RiverClub';
 import { Practice } from './Practice';
+import { CrownArena } from './CrownArena';
 import { Fitting } from './Fitting';
 import { MotorPool } from './MotorPool';
 import { FoundryView } from './FoundryView';
@@ -61,6 +62,7 @@ export class Warcamp {
   get interior(){return this.offDuty?.interior;}
   readonly residence:Residence;
   readonly practice:Practice;
+  arena?:CrownArena;
   readonly motor:MotorPool;
   private foundry:FoundryView;
   private fitting:Fitting;
@@ -717,6 +719,19 @@ export class Warcamp {
     g.input.exploring=false;
     this.mx=this.my=0;
     w.skip();
+    if(id==='arena'){
+      this.tableFrame=undefined;
+      w.tableView(false);
+      this.root.hidden=true;
+      this.arena=new CrownArena(g,()=>{
+        this.arena?.dispose();
+        this.arena=undefined;
+        this.root.hidden=false;
+        if(this.history.length)this.previousPage();
+        else this.open('command',true);
+      });
+      return;
+    }
     if(['homes','apartment','fox','decorate','stores','life'].includes(id)){
       this.tableFrame=undefined;
       w.tableView(false);
@@ -779,7 +794,7 @@ export class Warcamp {
       case 'armory':body=this.fitting.panel(id);break;
       case 'barracks':title='Characters';body=this.fitting.panel(id)+b('hearth','My company','Recruit & assign companions','record');break;
       case 'rangebook':title='Borrow a weapon';body=this.practice.picker();break;
-      case 'training':body=this.practice.panel()+grid(b('modal:training','All guided drills'),b('armory','Change loadout'));break;
+      case 'training':body=grid(b('arena','Sword Arena','Fight 5 v 5 or watch from the stands'))+this.practice.panel()+grid(b('modal:training','All guided drills'),b('armory','Change loadout'));break;
       case 'market':title='Inventory';body=inventory(loadHunter(),g.career.laurels);break;
       case 'motor':body=this.fitting.panel(id,this.motor.panel());break;
       case 'mechs':body=this.foundry.panel();break;
@@ -1120,6 +1135,7 @@ export class Warcamp {
     this.npcMs=performance.now()-start;
   }
   dispose() {
+    this.arena?.dispose();
     this.residence.dispose();
     this.buildings.close();
     this.offDuty.dispose();

@@ -127,9 +127,14 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
       </div>
       ${pager(page)}
     </div>
-    <button class="wt-campaign" data-camp="modal:story">
-      <span><b>Story Mode</b><small data-story-label>${storyLabel}</small></span>${icon('right')}
-    </button>
+    <div class="wt-extras">
+      <button class="wt-campaign" data-camp="modal:story">
+        <span><b>Story Mode</b><small data-story-label>${storyLabel}</small></span>${icon('right')}
+      </button>
+      <button class="wt-arena" data-camp="arena">${icon('play')}
+        <span><b>Sword Arena</b><small>5 v 5 · Fight or watch</small></span>
+      </button>
+    </div>
   </div>
   <div class="wt-tools">
     <button data-camp="homes" title="The Golden Fox Inn & Residences">${icon('hub')}Housing</button>

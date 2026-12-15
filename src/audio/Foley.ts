@@ -133,6 +133,18 @@ export function buildFoley(ctx: Pick<BaseAudioContext, 'createBuffer'>): Record<
     ring(glass, at + 2, hz * 1.45, gain * .38, 13);
   }
 
+  const steel = make('steel', 570);
+  rub(steel, 0, 1960, .65, 9);
+  ring(steel, 1, 515, .32, 51, -14);
+  ring(steel, 1, 1067, .32, 90, -4);
+  ring(steel, 5, 1133, .22, 69);
+  ring(steel, 0, 1703, .2, 45);
+  ring(steel, 0, 2551, .11, 24);
+  const sweep = make('sweep', 265);
+  rub(sweep, 0, 395, .92, 74, 74);
+  rub(sweep, 23, 1150, .82, 45, 63);
+  rub(sweep, 53, 2300, .52, 33, 30);
+
   for (const buffer of Object.values(bank)) {
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) {

@@ -295,6 +295,7 @@ export class Game {
     if(qs.has('story')) this.ui.openModal('story');
     else if(qs.has('zombies')) this.ui.openModal('zombies');
     else if(qs.has('training')) this.ui.openModal('training');
+    else if(this.camp&&qs.has('arena'))this.camp.open('arena');
     else if(this.camp&&qs.has('tavern'))this.camp.open('tavern');
     else if(this.camp&&qs.has('housing'))this.camp.visitInn();
     else if(this.camp&&qs.has('gym'))this.camp.open('gym');
@@ -1474,6 +1475,7 @@ export class Game {
   private bindInput() {
     const inp = this.input;
     inp.onLockChange = (locked) => {
+      if(this.camp?.arena && !locked)this.camp.arena.captureLost();
       if (locked) { this.ui.clickHint(false); return; }
       if (this.state === 'playing' && !this.ui.mapOpen && !inp.fakeLock) this.pause();
     };
@@ -1483,6 +1485,7 @@ export class Game {
       this.ui.toast('Window controls', 'Mouse or arrow keys to look · Esc pauses', 'f');
     };
     inp.onKey = (code) => {
+      if(this.state==='menu'&&this.camp?.arena){this.camp.arena.key(code);return;}
       if (this.sectorChoice?.key(code)) return;
       if(this.dbg.on&&code==='F4'){
         if(this.state==='playing')this.pause();
@@ -1702,6 +1705,13 @@ export class Game {
     }
     this.terrain.setDetailScale(lodScale);
     inp.pollPad(raw, !!m?.player.vehicle, !m?.player.vehicle && !!m?.mechs?.ready);
+    if(this.state==='menu'&&this.camp?.arena){
+      const arena=this.camp.arena;
+      arena.tick(dt);
+      this.gr.render(undefined,arena.stage);
+      inp.endFrame();
+      return;
+    }
     this.touch?.update();
     if (this.state === 'menu' && ui.trainingMap?.frame(raw)) {
       this.audio.update(dt, undefined, false, this.music.cue(this));
