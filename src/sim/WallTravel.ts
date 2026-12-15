@@ -11,21 +11,34 @@ type Body = FootMotion & { velY:number };
 type Face = { box:Collider; nx:number; nz:number; gap:number; width:number; depth:number };
 const PULL = .46;
 const REACH = .82;
+const STANDOFF = .43;
+const SEAM = .18;
+const MIN_RADIUS = 1.1;
+const MIN_WIDTH = .4;
 
-// Work in each collider's local axes. A point beyond a corner has no
-// supporting face, even if it is still within arm's reach of the corner.
-function surface(c:Collider, x:number, z:number, trees:boolean):Face|undefined {
+// Look for a solid foothold beside the legs. Windowed houses, for example,
+// split a full wall into separate sill, window and lintel colliders.
+function foothold(c:Collider,y:number) {
+  return c.y0<=y+.58 && c.y1>=y+.48 && c.y1-c.y0>=.45;
+}
+
+function surface(c:Collider, x:number, z:number, direction=0):Face|undefined {
   const dx=x-c.x, dz=z-c.z;
   if(c.kind===1) {
-    if(!trees || !c.trunk) return;
+    if(!c.trunk && c.r<MIN_RADIUS) return;
     const d=Math.hypot(dx,dz);
-    if(d>=c.r+.3 && d<=c.r+REACH) return {box:c,nx:dx/d,nz:dz/d,gap:d-c.r,width:0,depth:0};
+    if(d>=c.r+.3 && d<=c.r+REACH)
+      return {box:c,nx:dx/d,nz:dz/d,gap:d-c.r,width:c.trunk?0:2*c.r,depth:0};
     return;
   }
   const u=dx*c.c-dz*c.s, v=dx*c.s+dz*c.c;
   const a=Math.abs(u)-c.hx, b=Math.abs(v)-c.hz;
-  if(Math.min(a,b)>0 || Math.max(a,b)<.3 || Math.max(a,b)>REACH) return;
+  if(Math.max(a,b)<.3 || Math.max(a,b)>REACH) return;
   const h=a>b, sign=Math.sign(h?u:v);
+  // An existing run can reach just ahead onto the next panel. Never
+  // extend the trailing edge of a wall or start a run over empty space.
+  const overhang=h?b:a;
+  if(overhang>0 && (overhang>SEAM || direction*sign*(h?-v:u)>=0))return;
   return {box:c,nx:sign*(h?c.c:c.s),nz:sign*(h?-c.s:c.c),gap:h?a:b,
     width:2*(h?c.hz:c.hx),depth:2*(h?c.hx:c.hz)};
 }
@@ -37,8 +50,10 @@ export class WallTravel {
   private face?:Face;
   private last?:Face;
   private used:Face[]=[];
-  private tx=0;
-  private tz=0;
+  private pushes=0;
+  private direction=0;
+  private steerX=0;
+  private steerZ=0;
   private elapsed=0;
   private speed=0;
   private launchY=0;
@@ -58,7 +73,7 @@ export class WallTravel {
 
   reset(g:Gait) {
     this.face=this.lip=this.last=undefined;
-    this.used.length=0;
+    this.pushes=this.used.length=0;
     this.wallGlide=this.spentPull=this.contact=g.onWall=false;
     this.kickTime=Infinity;
     g.wallForward=g.wallSide=g.wallPhase=g.wallKick=g.wallRun=g.scramble=g.ledgeHeight=0;
@@ -83,13 +98,32 @@ export class WallTravel {
   private available(f:Face) {
     // Reject the same plane across seams in modular walls. Two genuinely
     // different pushes are possible before landing, never an endless climb.
-    return this.used.length<2 && !this.used.some(prev=>prev.box===f.box ||
+    return this.pushes<2 && !this.used.some(prev=>prev.box===f.box ||
       (prev.box.kind===0 && f.box.kind===0 && prev.nx*f.nx+prev.nz*f.nz>.97));
+  }
+
+  private follow(old:Face,{x,y,z}:Soldier['pos']) {
+    // Keep the same support until its edge, including on curved walls.
+    if(foothold(old.box,y)) {
+      const f=surface(old.box,x,z,this.direction);
+      if(f && f.nx*old.nx+f.nz*old.nz>.9)return f;
+    }
+    // Shallow bends, door recesses and stacked panels share the same
+    // stride and stamina charge. A sharp corner still requires a jump.
+    let next:Face|undefined;
+    for(const c of this.nearby) {
+      if(c===old.box || !foothold(c,y))continue;
+      const f=surface(c,x,z,this.direction);
+      if(f && f.width>=MIN_WIDTH && f.nx*old.nx+f.nz*old.nz>.9 &&
+          Math.abs(f.gap-old.gap)<=SEAM && (!next || f.gap<next.gap))next=f;
+    }
+    if(next)this.used.push(next);
+    return next;
   }
 
   private kick(m:Match,s:Soldier,q:Body,f:Face,hero:CharacterId,x:number,z:number) {
     const along=this.running?this.speed:q.velX*f.nz-q.velZ*f.nx;
-    const sign=this.running?this.tx*f.nz-this.tz*f.nx:Math.sign(along);
+    const sign=this.running?this.direction:Math.sign(along);
     const parallel=sign*clamp(Math.abs(along)*.87,0,8.1);
     const push=hero==='beaver'?8.6:hero==='fox'?7.5:6.65;
     const aim=hero==='fox'?clamp((x*f.nz-z*f.nx)*2.5,-2.5,2.5):0;
@@ -97,7 +131,7 @@ export class WallTravel {
     q.velX=f.nx*push+f.nz*tangent;
     q.velZ=f.nz*push-f.nx*tangent;
     q.velY=4.15;
-    if(!this.running)this.used.push(f);
+    if(!this.running){this.used.push(f);this.pushes++;}
     this.kickTime=0;
     this.face=undefined;
     this.wallGlide=hero==='owl';
@@ -117,7 +151,7 @@ export class WallTravel {
     this.contact=false;
     if(!s.airborne){
       this.launchY=p.y;
-      this.used.length=0;
+      this.pushes=this.used.length=0;
       this.face=this.lip=undefined;
       this.wallGlide=this.spentPull=false;
       return false;
@@ -141,18 +175,8 @@ export class WallTravel {
         if(this.elapsed>=PULL) this.face=this.lip=undefined;
         return false;
       }
-      let next=surface(old.box,p.x,p.z,false);
+      const next=this.follow(old,p);
       if(!next) {
-        // Consecutive panels share a single clock and stamina cost. Recheck
-        // coplanarity so reaching a corner cannot turn the runner for free.
-        for(const c of this.nearby) {
-          if(c===old.box || c.y0>p.y+.58 || c.y1<p.y+.95 || c.y1-c.y0<1.65)continue;
-          const seam=surface(c,p.x,p.z,false);
-          if(seam && seam.width>=1.65 && seam.nx*old.nx+seam.nz*old.nz>.999 &&
-              Math.abs(seam.gap-old.gap)<.08){next=seam;break;}
-        }
-      }
-      if(!next || next.nx*old.nx+next.nz*old.nz<.99 || next.box.y1<p.y+.89) {
         this.face=undefined;
         return false;
       }
@@ -160,21 +184,28 @@ export class WallTravel {
         this.kick(m,s,q,next,hero,x,z);
         return true;
       }
-      if(!held || this.elapsed>=(hero==='squirrel'?1.02:.66) || s.speed<1 ||
-          x*this.tx+z*this.tz<-.2 || x*next.nx+z*next.nz>.62) this.face=undefined;
-      else this.face=next;
+      // A bend can rotate the tangent away from a held movement key.
+      // Keep following it until the player actually steers off.
+      const away=this.direction*(x*next.nz-z*next.nx)<-.2 || x*next.nx+z*next.nz>.62;
+      const changed=Math.hypot(x-this.steerX,z-this.steerZ)>.38;
+      if(!held || this.elapsed>=(hero==='squirrel'?1.02:.66) || s.speed<1 || (away && changed))
+        this.face=undefined;
+      else {
+        this.face=next;
+        if(!away){this.steerX=x;this.steerZ=z;}
+      }
       return false;
     }
     let run:Face|undefined, kick:Face|undefined, pull:Face|undefined;
     for(const c of this.nearby) {
-      if(c.y0>p.y+.58 || c.y1<p.y+.48)continue;
-      const f=surface(c,p.x,p.z,hero==='squirrel');
+      if(!foothold(c,p.y) || (c.trunk && hero!=='squirrel'))continue;
+      const f=surface(c,p.x,p.z);
       if(!f)continue;
       const into=-x*f.nx-z*f.nz;
       if(held && into>.65 && (!pull || f.gap<pull.gap) && this.canPull(m,s,f))pull=f;
-      if(c.y1<p.y+.95 || c.y1-c.y0<1.65 || !this.available(f))continue;
+      if((!c.trunk && f.width<MIN_WIDTH) || !this.available(f))continue;
       if(dodge && (!kick || f.gap<kick.gap))kick=f;
-      if(!held || f.width<1.65 || into<-.32 || Math.abs(x*f.nz-z*f.nx)<.55)continue;
+      if(!held || c.trunk || into<-.32 || Math.abs(x*f.nz-z*f.nx)<.55)continue;
       const v=q.velX*f.nz-q.velZ*f.nx;
       if(Math.abs(v)>=4.6 && v*(x*f.nz-z*f.nx)>0 && (!run || f.gap<run.gap))run=f;
     }
@@ -195,9 +226,11 @@ export class WallTravel {
       const v=q.velX*run.nz-q.velZ*run.nx;
       this.face=run;
       this.used.push(run);
+      this.pushes++;
       this.elapsed=s.gait.wallPhase=0;
       this.wallGlide=false;
-      this.tx=run.nz*Math.sign(v);this.tz=-run.nx*Math.sign(v);
+      this.direction=Math.sign(v);
+      this.steerX=x;this.steerZ=z;
       this.speed=clamp(Math.abs(v)+1,7.9,10.8);
       q.velY=clamp(q.velY,-.4,1.15);
       m.exert(s,STAMINA.wallRun);
@@ -206,7 +239,7 @@ export class WallTravel {
     return false;
   }
 
-  plan(s:Soldier,q:Body,dt:number) {
+  plan(m:Match,s:Soldier,q:Body,dt:number) {
     const f=this.face!;
     if(dt<=0){q.stepX=q.stepZ=0;return;}
     this.elapsed+=dt;
@@ -221,9 +254,28 @@ export class WallTravel {
       q.velY=(height-s.pos.y)/dt;
       q.velX=q.stepX/dt;q.velZ=q.stepZ/dt;
     } else {
-      const dist=this.speed*dt, adhere=(.43-f.gap)*(1-Math.exp(-20*dt));
-      q.velX=this.tx*this.speed;q.velZ=this.tz*this.speed;
-      q.stepX=this.tx*dist+adhere*f.nx;q.stepZ=this.tz*dist+adhere*f.nz;
+      const dist=this.direction*this.speed*dt, adhere=(STANDOFF-f.gap)*(1-Math.exp(-20*dt));
+      let nx=f.nx,nz=f.nz;
+      if(f.box.kind===1) {
+        // Step along the arc at constant speed. The foot solver still
+        // sweeps this displacement, so intervening obstacles can stop us.
+        const radius=f.box.r+f.gap, angle=dist/(radius+adhere*.5);
+        const c=Math.cos(angle),sn=Math.sin(angle);
+        nx=f.nx*c+f.nz*sn;nz=f.nz*c-f.nx*sn;
+        q.stepX=(radius+adhere)*nx-radius*f.nx;
+        q.stepZ=(radius+adhere)*nz-radius*f.nz;
+      } else {
+        q.stepX=dist*nz+adhere*nx;q.stepZ=-dist*nx+adhere*nz;
+      }
+      q.velX=this.direction*nz*this.speed;q.velZ=-this.direction*nx*this.speed;
+      // A low boundary wall follows the slope beneath it. Keep a short
+      // clearance without lifting the runner up a cliff or over the cap.
+      if(f.box.y1-s.pos.y<1.25){
+        const ground=m.terrain.heightAt(s.pos.x+q.stepX,s.pos.z+q.stepZ);
+        const cap=(f.box.y1-.51-s.pos.y)*14;
+        q.velY=ground>s.pos.y-.65 ? clamp(Math.min(cap,(ground+.32-s.pos.y)*14),-2.4,2.4)
+          : Math.min(q.velY,cap);
+      }
     }
     s.gait.requestedX=q.velX;s.gait.requestedZ=q.velZ;
   }
@@ -235,7 +287,8 @@ export class WallTravel {
 
   finish(m:Match,s:Soldier,dt:number,dx:number,dz:number) {
     const g=s.gait,f=this.face;
-    if(f)this.last=f;
+    // Pose and effects use the resolved contact at the end of the arc.
+    if(f)this.last=f.box.kind===1 ? surface(f.box,s.pos.x,s.pos.z)??f : f;
     if(this.last)this.normal(s,this.last);
     if(f && this.lip) {
       s.vaultPoint=this.lip;
@@ -250,7 +303,12 @@ export class WallTravel {
       g.wallPhase+=Math.hypot(dx,dz)/3.36;
       if(this.contact || Math.floor(g.wallPhase*2)!==before)
         m.ev.emit('step',{sprint:true,wet:false,surface:'wall'});
-    } else g.wallRun=Math.max(0,g.wallRun-dt*10);
+    } else {
+      // A curved run can finish with the body facing back toward the
+      // camera. Ease the pose out over a longer interval in that case.
+      const unwind=this.last?.box.kind===1 ? smoothstep(0,1,g.wallSide*this.direction) : 0;
+      g.wallRun=Math.max(0,g.wallRun-dt*(10-4*unwind));
+    }
     g.wallKick=smoothstep(0,.075,this.kickTime)*(1-smoothstep(.11,.36,this.kickTime));
     if(!f&&!g.wallRun&&!g.wallKick&&this.kickTime>.36){
       g.wallSide=g.wallForward=0;

@@ -70,9 +70,9 @@ export const fieldGuides: JournalTopic[] = [
   },
   {
     id: 'wall-movement', section: 'soldier', title: 'Wall runs, kicks & scrambles',
-    intro: 'Run alongside a tall wall to travel across it. Face a chest-high ledge or a container to climb onto it.',
+    intro: 'Run along solid walls, low barriers and the curved sides of storage tanks. Face a ledge or container to climb onto it.',
     steps: [
-      'Sprint parallel to a wall, jump within arm’s reach and hold [Space]. Keep moving along the wall. Hold A on a controller or Jump on touch.',
+      'Sprint alongside a wall and hold [Space] within arm’s reach. Hold A on a controller or Jump on touch. Keep moving forward to follow a curve.',
       'Release Jump while your feet are on the wall to kick away. You can also Dodge in midair beside a wall with [Backslash], a double flick or the touch button.',
       'To scramble, jump toward a ledge and keep holding Jump. Leave room for your hands and enough space to stand on top.',
       'Try the Parkour time trial in Training Grounds. Slide under the beam, jump along the wall, kick away and scramble onto the deck.',

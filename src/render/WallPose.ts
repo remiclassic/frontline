@@ -33,7 +33,6 @@ export class WallPose {
     this.phase=g.scramblePhase;
     this.ledge=g.ledgeHeight;
     const launching=!this.kick && g.wallKick>0;
-    this.kick=g.wallKick;
     this.run=g.wallRun;
     this.normalX=g.wallSide;
     this.normalZ=-g.wallForward;
@@ -45,6 +44,9 @@ export class WallPose {
     } else if(!this.run && this.pull){
       this.yaw=Math.atan2(-g.wallSide,g.wallForward);
     } else if(!this.run)this.yaw=0;
+    // On a tight curve the hips can face away from the view. Give them
+    // time to unwind before blending in the launch pose.
+    this.kick=g.wallKick*(1-this.run*smoothstep(.8,2.4,Math.abs(this.yaw)));
     // Launch from the last supporting boot, even if the camera swings
     // across the surface normal while the legs are separating.
     if(launching)this.kickLeg=this.run?(Math.cos(this.stride)>0?this.side:-this.side):Math.sign(g.wallSide)||g.airLead;
@@ -105,7 +107,9 @@ export class WallPose {
       hips.position.lerp(target.set(-.042*side,height*(.9-.021*Math.cos(this.stride*2)),0)
         .applyQuaternion(this.facing),run);
       hips.quaternion.slerp(pose.setFromEuler(angles.set(0,this.yaw+.17*drive,side*.42)),run);
-      spine.quaternion.slerp(pose.setFromEuler(angles.set(-.26,-this.yaw*.66-.21*drive,side*.106)),run);
+      // Limit the twist as the route turns behind the camera. A fraction
+      // of atan2's signed angle would snap the shoulders at a half turn.
+      spine.quaternion.slerp(pose.setFromEuler(angles.set(-.26,-Math.sin(this.yaw)*.66-.21*drive,side*.106)),run);
     }
     if(kick) {
       hips.position.x-=this.normalX*.048*kick;
@@ -155,7 +159,8 @@ export class WallPose {
     // Eyes stay on the route through the bank. Lead the climb with a glance
     // over the top, then lower the chin as the hands press down.
     const look=.21*this.pull*(1-smoothstep(.18,.5,this.phase));
-    pose.multiply(headFrame.setFromEuler(angles.set(pitch*.76+look,0,this.side*.095*this.run)));
+    const turn=(this.yaw-Math.sin(this.yaw))*this.run*(1-this.kick);
+    pose.multiply(headFrame.setFromEuler(angles.set(pitch*.76+look,turn,this.side*.095*this.run)));
     head.quaternion.slerp(pose,w);
   }
 }

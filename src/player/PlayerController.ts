@@ -620,7 +620,7 @@ export class PlayerController {
     const pace = this.slidingRescue && s.crouch && !jump ? 0 :
       this.actions.pace(speed,r,f) * (s.swimming && hero === 'otter' ? 1.4 : 1);
     let rollContact=false;
-    if (wall.active) wall.plan(s,this,dt);
+    if (wall.active) wall.plan(m,s,this,dt);
     else if (travel.kind) rollContact=travel.move(this,s,m.terrain,x,z,dt,brake);
     else planFootMotion(m, s, this, x*pace, z*pace, dt, hero === 'squirrel' && !wall.pushing,travel.carrying);
     const catchStep = this.actions.blend(this,s.gait,this.yaw,dt);

@@ -89,13 +89,17 @@ Combat dives launch from the ground. Bramble's Power dive still uses Dodge in th
 
 | Goal | Input in a match or training drill |
 | --- | --- |
-| Run along a wall | Approach parallel to a tall wall at speed and hold Jump within arm's reach. Use Space, controller A or touch Jump. |
+| Run along a wall | Sprint alongside a solid wall and hold Jump within arm's reach. Use Space, controller A or touch Jump. |
 | Kick to the next wall | Release Jump during the run. Steer toward a second wall and hold Jump again as you reach it. |
 | Kick directly away | Use Dodge while airborne beside a wall. On a controller, flick the stick twice. |
 | Scramble onto a ledge | Face the edge, jump toward it and hold Jump. The ledge needs room for both hands and a clear place to stand. |
 | Land low | Tap Crouch before touchdown to slide or roll according to the drop. |
 
-Runs last up to 660 ms on one face. Flush panels share a single run. You can push from two distinct walls per flight. A run costs 8.5% stamina, a kick costs 6.5% and a scramble costs 10% at standard exertion. A kick preserves an unused second jump. A scramble pulls the character over a ledge up to 2.66 m above takeoff in 460 ms. Losing a support releases the character to ordinary gravity.
+Try a low stone wall in Green Valley or a round storage tank at Blackhammer Works. Keep moving forward and hold Jump to follow the curve. You can look around freely. Release Jump to kick away from the point your feet have reached.
+
+Any material works if the wall has a solid face beside your legs. Short panels, shallow bends and closed doors can carry one continuous run. Open doorways, sharp corners and destroyed sections break contact. Thin poles and tree trunks cannot support a run.
+
+Runs normally last up to 660 ms. Crossing a seam keeps the same timer and costs no extra stamina. You can push from two distinct walls per flight. A run costs 8.5% stamina, a kick costs 6.5% and a scramble costs 10% at standard exertion. A kick preserves an unused second jump. A scramble pulls the character over a ledge up to 2.66 m above takeoff in 460 ms. Losing a support releases the character to ordinary gravity.
 
 The chase camera favors the open shoulder. In the time trial, the low beam fades as the chase camera passes it. The beam still blocks an upright character. Reduced motion suppresses camera banking, extra field of view and wall debris.
 

@@ -9,7 +9,7 @@ import { cleanup, match, world } from './harness';
 
 const cases=[30,60,120].flatMap(hz=>CLASS_IDS.map((cls,i)=>({hz,cls,side:i%2?1:-1})));
 
-function scene(hz:number,cls:ClassId,side:number) {
+function scene(hz:number,cls:ClassId,side:number,radius=0) {
   const w=world('valley'),m=match(w,{teamSize:4,vehicles:false,events:false},{cls});
   const s=m.player,dt=1/hz;
   const floor=m.col.addBox(0,0,40,40,0,79.9,80);
@@ -49,7 +49,8 @@ function scene(hz:number,cls:ClassId,side:number) {
   }
   step(hz/2);
   lip=s.pos.z-2.2;
-  const obstacle=side?m.col.addBox(side*1.43,0,1,32,0,80,85):m.col.addBox(0,lip-4,6,4,0,80,82.44);
+  const obstacle=radius?m.col.addCyl(side*(radius+.43),s.pos.z-.6,radius,80,85):
+    side?m.col.addBox(side*1.43,0,1,32,0,80,85):m.col.addBox(0,lip-4,6,4,0,80,82.44);
   onTestFinished(()=>{rig.disposeCape();m.col.remove(obstacle);m.col.remove(floor);cleanup(w,m);});
   keys.add('Space');edge='Space';
   return {g,s,pc,step,keys,rig,previous,peak,lip};
@@ -74,6 +75,17 @@ test.each(cases)('$cls alternates soles on the wall before a kick at $hz Hz',({h
   expect(Math.min(...sole)).toBeGreaterThan(.34);
   expect(peak.joint).toBeLessThan(13/hz+.035);
   expect(peak.pelvis).toBeLessThan(7/hz+.025);
+});
+
+test.each([-1,1])('the rig follows a tight bend past a half turn on side %i',side=>{
+  const {g,step,peak,keys}=scene(120,'scout',side,1.3);
+  step(100);
+  expect(g.mode).toBe('wallRun');
+  expect(g.wallSide*side).toBeLessThan(0);
+  expect(g.wallForward).toBeGreaterThan(0);
+  keys.delete('Space');step(30);
+  expect(peak.joint).toBeLessThan(.15);
+  expect(peak.pelvis).toBeLessThan(.09);
 });
 
 test('a direct kick holds the pushing leg when looking across the wall normal',()=>{

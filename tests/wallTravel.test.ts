@@ -99,6 +99,87 @@ test('flush panels share the same stride clock and spend only one wall run',()=>
   expect(s.stamina).toBeCloseTo(1-STAMINA.jump-STAMINA.wallRun);
 });
 
+test.each([20,60,120])('a run spans low, narrow panels and recessed seams at %i Hz',hz=>{
+  const {s,step,sprint,box,keys}=scene(hz);
+  sprint();
+  for(let i=0;i<10;i++)box(.72+(i%2)*.105,s.pos.z-i*.8,.14,.36,0,80,81.05,i%4);
+  keys.add('Space');step(Math.round(.18*hz),'Space');
+  let phase=s.gait.wallPhase;
+  for(let i=0;i<Math.round(.37*hz);i++){
+    step();
+    expect(s.gait.mode).toBe('wallRun');
+    expect(s.gait.wallPhase).toBeGreaterThan(phase);
+    phase=s.gait.wallPhase;
+  }
+  expect(phase).toBeGreaterThan(.96);
+  expect(s.stamina).toBeCloseTo(1-STAMINA.jump-STAMINA.wallRun);
+});
+
+test('a shallow change of wall angle turns the run without starting another one',()=>{
+  const {s,pc,step,sprint,box,keys}=scene();
+  sprint();
+  const yaw=-.28, edge=s.pos.z-2;
+  box(1,edge+2,.4,2,0,80,84);
+  box(.6+.4*Math.cos(yaw)-3*Math.sin(yaw),edge-.4*Math.sin(yaw)-3*Math.cos(yaw),.4,3,yaw,80,84);
+  keys.add('Space');step(32,'Space');
+  expect(s.gait.mode).toBe('wallRun');
+  expect(pc.velX).toBeGreaterThan(1.9);
+  expect(s.gait.wallForward).toBeCloseTo(Math.sin(yaw));
+  expect(s.stamina).toBeCloseTo(1-STAMINA.jump-STAMINA.wallRun);
+});
+
+test.each([20,60,120].flatMap(hz=>[-1,1].map(side=>({hz,side}))))(
+  'curved wall on side $side carries the stride and kicks along the new normal at $hz Hz',({side,hz})=>{
+    const {s,m,pc,step,sprint,keys}=scene(hz);
+    s.cls='leader';s.equip();sprint();
+    const c=m.col.addCyl(side*2.06,s.pos.z-.6,1.6,80,85);
+    onTestFinished(()=>m.col.remove(c));
+    keys.add('Space');step(Math.round(.22*hz),'Space');
+    for(let i=0;i<Math.round(.32*hz);i++){
+      step();
+      const r=Math.hypot(s.pos.x-c.x,s.pos.z-c.z);
+      expect(s.gait.mode).toBe('wallRun');
+      expect(r-c.r).toBeCloseTo(.43,2);
+      expect(s.gait.wallSide).toBeCloseTo((c.x-s.pos.x)/r);
+      expect(s.gait.wallForward).toBeCloseTo((s.pos.z-c.z)/r);
+      expect(pc.yaw).toBeCloseTo(0);
+    }
+    expect(side*pc.velX).toBeGreaterThan(6);
+    const nx=-s.gait.wallSide,nz=s.gait.wallForward;
+    keys.delete('Space');step();
+    expect(pc.velX*nx+pc.velZ*nz).toBeGreaterThan(4);
+    expect(side*(pc.velZ*nx-pc.velX*nz)).toBeGreaterThan(3);
+    expect(s.stamina).toBeCloseTo(1-STAMINA.jump-STAMINA.wallRun-STAMINA.wallKick);
+  });
+
+test.each(['post','tree','rail','thin slab','curb'])('a %s cannot start a wall run',kind=>{
+  const {m,s,step,sprint,keys,box}=scene();
+  s.cls='scout';s.equip();sprint();
+  if(kind==='tree'||kind==='post'){
+    const r=kind==='tree'?1.5:.35;
+    const c=m.col.addCyl(r+.45,s.pos.z-.64,r,80,85);
+    c.trunk=kind==='tree';onTestFinished(()=>m.col.remove(c));
+  } else if(kind==='rail')box(.66,s.pos.z-.6,.12,.12,0,80,85);
+  else if(kind==='thin slab')box(.66,s.pos.z,.12,8,0,80.82,80.95);
+  else box(.66,s.pos.z,.12,8,0,80,80.45);
+  keys.add('Space');step(20,'Space');
+  expect(s.gait.wallPhase).toBe(0);
+  expect(s.stamina).toBeCloseTo(1-STAMINA.jump);
+});
+
+test('a real opening in a wall ends the stride without a kick',()=>{
+  const {s,step,sprint,box,keys}=scene();
+  sprint();
+  box(1,s.pos.z,.4,1.7,0,80,84);
+  box(1,s.pos.z-6.2,.4,3,0,80,84);
+  keys.add('Space');step(11,'Space');
+  expect(s.gait.onWall).toBe(true);
+  step(9);
+  expect(s.gait.onWall).toBe(false);
+  keys.delete('Space');step(5);
+  expect(s.gait.wallKick).toBe(0);
+});
+
 test('a kick can carry into the opposite wall without refilling an air jump',()=>{
   const {s,step,sprint,box,keys}=scene();
   s.cls='leader';s.equip();

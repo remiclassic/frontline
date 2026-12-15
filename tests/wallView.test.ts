@@ -54,8 +54,28 @@ function stage(hz:number,third=false,reduced=false) {
       if(s.gait.wallKick>.8)seen.add('kick');
     }
   }
-  return {s,pc,vm,cam,box,step,seen,stats,keys};
+  return {m,s,pc,vm,cam,box,step,seen,stats,keys};
 }
+
+it.each([false,true])('tracks a round wall while looking along the curve (chase camera %s)',third=>{
+  const {m,s,pc,cam,step,stats,keys}=stage(60,third);
+  step(30);
+  const tank=m.col.addCyl(3.63,s.pos.z-.55,3.2,80,86);
+  onTestFinished(()=>m.col.remove(tank));
+  step(7,true);
+  for(let i=0;i<28;i++){
+    pc.yaw=Math.atan2(s.pos.z-tank.z,tank.x-s.pos.x);
+    step();
+    expect(s.gait.onWall).toBe(true);
+    expect(s.gait.wallSide).toBeGreaterThan(.99);
+    expect(Math.hypot(cam.position.x-tank.x,cam.position.z-tank.z)-tank.r).toBeGreaterThan(lensRadius(cam));
+  }
+  expect(pc.yaw).toBeLessThan(-.85);
+  keys.delete('Space');step(7);
+  expect(s.gait.wallKick).toBeGreaterThan(.9);
+  expect(stats.rollStep).toBeLessThan(.015);
+  expect(stats.wrist).toBeLessThan(.05);
+});
 
 it.each([30,60,120])('keeps wrists and lens continuous during a wall run, kick and touchdown at %i Hz',hz=>{
   const {s,pc,cam,box,step,seen,keys,stats}=stage(hz);
