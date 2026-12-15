@@ -25,6 +25,7 @@ import { CameraSweep, equipmentContact } from '../player/CameraSweep';
 import type { Door } from '../world/Dynamic';
 import { CharacterRig } from './creatures/CharacterRig';
 import { characterMid, CLASS_CHARACTER } from './creatures/Species';
+import { idleLoad } from './creatures/MotionStyle';
 import { FIGURE } from './creatures/Figure';
 import { WOODLAND } from './creatures/Culture';
 import { carriageWheel, coachwork, fittings, shell } from './Coachwork';
@@ -1131,6 +1132,7 @@ export class EntityViews {
         }
         const I = this.rigIn;
         I.medium=v.rig instanceof CharacterRig && !v.rig.detail;
+        I.poise=this.reducedMotion?0:1;
         I.patient=this.reviving.get(s);
         I.using=s.isPlayer && this.playerUsing;
         I.aim=s.isPlayer||film?s.aimWeight:
@@ -1183,7 +1185,16 @@ export class EntityViews {
         v.side=weight*s.gait.lateral;
       }
       const phase=-Math.cos(s.walkPhase),sw=v.swing*phase;
-      v.torso.rotation.x = -(0.14 * ck + (s.sprinting ? 0.24 : 0) + Math.abs(sw) * 0.04) * (1 - lie);
+      // The distant chest and head are fused. Keep the supporting side
+      // and opposing shoulder swing readable without adding more joints.
+      const clock=film?.time??flight?.time??m.time;
+      const free=WOODLAND&&!this.reducedMotion&&!down&&!onDeck&&!s.vehicle&&!s.climbing&&!s.swimming&&!s.airborne
+        ? (1-Math.max(pk,ck,lie,s.aimWeight))*smoothstep(.17,.56,clock-s.lastShotT):0;
+      const rest=free*(1-smoothstep(.03,.43,v.moveK));
+      const load=rest?rest*idleLoad(CLASS_CHARACTER[s.cls],s.id,clock):0;
+      v.torso.position.x=.038*load;
+      v.torso.rotation.x = -(0.14 * ck + (s.sprinting ? 0.24 : 0) + Math.abs(sw) * 0.04) * (1 - lie)+.046*load;
+      v.torso.rotation.y=.124*load+.19*sw*free;
       v.torso.position.y = v.pelvisY + Math.abs(phase) * 0.03 * v.moveK;
       if(s.gait.rate>0 && !s.vehicle && !down && ck<.01 && pk<.01 && lie<.01){
         distantWalk(v.legL,v.legR,v.torso.position.y,s.walkPhase,s.gait,smoothstep(.045,.6,actual));
@@ -1200,7 +1211,7 @@ export class EntityViews {
       v.arms.rotation.y = sprint * 0.5 + (down ? 0.6 * lie : 0);
       v.arms.position.z = v.kick * 0.03;
       if (down && s.state === 'down') v.torso.rotation.z = Math.sin(this.t * 3 + s.id) * 0.04;
-      else v.torso.rotation.z=0;
+      else v.torso.rotation.z=-.067*load-.041*free*v.moveK*Math.sin(s.walkPhase);
     }
     this.soles.finish();
     for (let i = 0; i < this.nades.length; i++) {

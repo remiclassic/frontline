@@ -8,6 +8,7 @@ const strides=[1.5,4.6,7.7].flatMap(speed=>[[speed,0,-1],[speed,0,1],[speed,1,0]
 it.each(strides)('lifts and plants the distant boot at %f m/s in direction (%i, %i)',(speed,dx,dz)=>{
   const game={
     gr:{scene:new Scene(),camera:{position:new Vector3(0,2,55)}},
+    settings:{data:{reducedMotion:false}},
     terrain:{heightAt:()=>0},col:{groundTop:()=>0},
   } as unknown as Game;
   const actor=new CampActor(game,1,'medic'),s=actor.soldier;

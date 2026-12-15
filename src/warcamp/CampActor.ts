@@ -12,6 +12,7 @@ import { distantWalk } from '../render/DistantGait';
 import { ActorRoot } from '../render/ActorRoot';
 import { solveLimb } from '../render/SoldierRig';
 import { FIGURE } from '../render/creatures/Figure';
+import { idleLoad } from '../render/creatures/MotionStyle';
 import { speakingHead } from '../render/creatures/Faces';
 import { characterLabel, characterMid } from '../render/creatures/Species';
 import type { CharacterId } from '../render/creatures/Fox';
@@ -33,6 +34,21 @@ export interface CampModel {
   kit:RigVariant;
   distant:()=>{torso:THREE.BufferGeometry; leg:THREE.BufferGeometry; sleeves:THREE.BufferGeometry};
 }
+
+// Open one elbow as the weight settles over that boot. The wrist rests
+// at a pouch or comes up toward a strap, leaving the other arm long.
+// Lateral offset from shoulder, drop, forward reach (all in arm spans),
+// then the outward elbow bias and the amount of finger curl.
+const restArm:Record<CharacterId,readonly [number,number,number,number,number]>={
+  fox:      [-.04,.61,.29,1.06,.57],
+  badger:   [ .08,.57,.42,.71,.93],
+  rabbit:   [-.21,.34,.46,.46,.74],
+  otter:    [-.12,.56,.39,.86,.57],
+  stag:     [-.24,.34,.45,.55,.87],
+  owl:      [-.28,.31,.49,.68,.48],
+  squirrel: [-.11,.44,.45,.97,.68],
+  beaver:   [ .04,.60,.37,.98,.86],
+};
 
 // Backlit wool and fur catch the sun at grazing angles. Keep this material
 // local to the hero and fade the golden scatter at dusk and in storms.
@@ -62,6 +78,7 @@ export class CampRig extends CharacterRig {
   private working = 0;
   private reading = false;
   private activity?:HomeActivity;
+  get freeStanding() { return !this.activity && !this.quiet; }
   private book?:THREE.Mesh;
   private held?:THREE.Mesh;
   private snacking = false;
@@ -69,6 +86,8 @@ export class CampRig extends CharacterRig {
   private target = new THREE.Vector3();
   private readonly lastHands = [new THREE.Vector3(),new THREE.Vector3()];
   private hasHands = false;
+  private armBalance=0;
+  private armJog=0;
   private contact: THREE.Mesh[]=[];
   private shadows:THREE.Mesh[]=[];
   private mantle?: Mantle;
@@ -410,30 +429,56 @@ export class CampRig extends CharacterRig {
     // Elbows open as the hand passes the hip, then fold on the way forward.
     // This keeps the idle, social and airborne poses on the same IK path.
     const step=Math.max(move,this.stepWeight*.85)*(1-this.sitting);
-    const jog=ease(1.85,4.85,s.gait.speed)*step;
+    // The wrist is speed limited. Let the elbow and collar release over
+    // several frames as well, even if a sprint starts or stops in one tick.
+    const free=(1-occupied)*(1-this.air)*(1-s.gait.dodge)*(1-s.gait.slide);
+    const load=this.poise.load*free,pace=ease(1.85,4.85,s.gait.speed);
+    const balance=this.armBalance=this.hasHands?damp(this.armBalance,load,15,dt):load;
+    this.armJog=this.hasHands?damp(this.armJog,pace,19,dt):pace;
+    const jog=this.armJog*step;
     const run=this.sprintK;
     const forward=s.gait.active?this.travelForward:1;
     const light=(f.spring-1)*.5;
     const turnLean=reduced?0:Math.tanh(turn*.25);
     const rest=reduced?0:Math.sin(t*f.breath*.83+s.id)*(1-step);
-    const timing=s.walkPhase-.065-.09*jog;
+    const timing=s.walkPhase-.045+.08*jog;
     const pendulum=Math.cos(timing),returning=Math.sin(timing);
     const sideStep=Math.abs(this.lateral)*step;
-    const motion=step*(.343+.222*jog+.055*run+light*.12);
+    const motion=step*(.419+.31*jog+.117*run+light*.12);
+    const [out,drop,reach,flare,curl]=restArm[this.character];
     for (let i = 0; i < 2; i++) {
       const sign = i ? 1 : -1, hand = this.hand[i];
-      const swing=sign*(pendulum+sign*.052*returning)*forward;
+      const folded=ease(.04,.8,sign*balance),loose=ease(.04,.8,-sign*balance);
+      const swing=sign*(pendulum*(1+.14*returning*returning)+sign*.052*returning)*forward;
       const trail=sign*returning*forward;
-      const angle=-.17-.072*jog+rest*.034-motion*(swing-.11*trail)
+      // The collar leads the arm through the passing pose. Keep the
+      // sleeve on the actual clavicle arc and carry its lift to the wrist.
+      const upper=this.armU[i],bone=this.upperBody.clavicles[i];
+      const radius=f.shoulder-Math.abs(bone.position.x);
+      const protract=span*(.031*loose-.025*folded-(.029+.026*jog)*step*free*swing);
+      const lift=span*(.024*folded-.013*loose+free*step*(.017*jog-.025*trail));
+      bone.rotation.set(0,sign*protract/radius,sign*lift/radius,'YXZ');
+      upper.position.set(sign*radius,0,0).applyQuaternion(bone.quaternion)
+        .add(bone.position).applyQuaternion(this.upperBody.chest.quaternion).add(this.upperBody.chest.position);
+      upper.position.y+=span*pose.crane;
+      const angle=-.19-.21*jog+rest*.034-motion*(swing-.11*trail)
         -.13*sign*turnLean-.10*s.gait.brake;
       const bend=.68+.13*step+.60*jog+.13*run+light*.21*step
-        +step*(.15*trail-.16*swing)+.12*sideStep;
+        +step*(.15*trail-.22*swing)+.12*sideStep;
       const fore=angle+bend;
-      const width=.086+.041*step+.05*turnLean*sign+.13*sideStep
+      const width=.104+.063*step+.05*turnLean*sign+.13*sideStep+.089*loose
         +.042*step*returning*returning+.019*rest*sign;
       hand.set(sign*(f.shoulder+span*width)-.07*span*this.lateral*pendulum*step,
-        shoulder-f.arm*Math.cos(angle)-f.fore*Math.cos(fore),
-        -f.arm*Math.sin(angle)-f.fore*Math.sin(fore));
+        shoulder+lift-f.arm*Math.cos(angle)-f.fore*Math.cos(fore),
+        -protract-f.arm*Math.sin(angle)-f.fore*Math.sin(fore));
+      if(folded){
+        // Pass around the belt pouches on the way to and from the chest.
+        const arc=span*folded*(1-folded);
+        hand.lerp(this.target.set(sign*(f.shoulder+span*out),
+          shoulder-span*(drop-.014*rest),-span*reach),folded);
+        hand.x+=sign*.24*arc;
+        hand.z-=.38*arc;
+      }
       if(action==='idle') {
         // Free hands drive opposite the rising knee, open for balance on
         // descent, then sweep past the waist as the knees absorb the drop.
@@ -495,8 +540,7 @@ export class CampRig extends CharacterRig {
       // All changes, including a greeting that interrupts work or a sit,
       // pass through one wrist trajectory. In a firm grasp transfer control
       // to the moving socket so the gear cannot drift away from the hands.
-      const last=this.lastHands[i],upper=this.armU[i];
-      upper.position.y=shoulder+span*pose.crane;
+      const last=this.lastHands[i];
       if(this.hasHands) {
         const delta=this.target.subVectors(hand,last);
         const lock=carrying||sleeping?1:ease(.42,.72,work);
@@ -510,10 +554,12 @@ export class CampRig extends CharacterRig {
       // A fixed elbow pole can flip the sleeve when a hand sweeps behind
       // the hips. Gradually point it outward as the arm is raised.
       if(sleeping)this.target.set(sign*.65,-.37,.44);
-      else this.target.set(sign*(.22*span+.24*occupied),offset.z-.24*occupied,-offset.y*(1-occupied)+.13*occupied);
+      else this.target.set(sign*(span*(.22+flare*folded+.13*jog*free)+.24*occupied),
+        offset.z-.24*occupied,-offset.y*(1-occupied)+.13*occupied);
       solveLimb(upper,this.armL[i],hand,f.arm,f.fore,this.target);
       const paw=this.paws[i];
       paw.solve(upper,this.armL[i],this.gun,undefined,0,dt);
+      if(action==='idle')paw.grasp(Math.max(folded*curl,jog*free*.82));
       paw.gesture(action,influence,dt);
       const holding=carrying?1:ease(.015,.47,work);
       if(holding){
@@ -768,7 +814,11 @@ export class CampActor {
       const stride=Math.min(1,this.move*1.92);
       const wave=Math.sin(s.walkPhase),push=Math.cos(s.walkPhase);
       const f=FIGURE[rig.character];
-      this.farBody.position.set(wave*stride*.022,f.thigh+f.shin-.032*stride*push*push,0);
+      // Keep the same supporting side across the detail switch. The cheap
+      // silhouette has rigid legs, so leave the feet planted under the lean.
+      const load=stride<1&&!airborne&&!this.game.settings.data.reducedMotion
+        ? idleLoad(rig.motionStyle,s.id,this.t)*(1-stride):0;
+      this.farBody.position.set(wave*stride*.022+.046*load,f.thigh+f.shin-.032*stride*push*push,0);
       if(s.gait.rate>0){
         distantWalk(this.legs[0],this.legs[1],this.farBody.position.y,s.walkPhase,s.gait,ease(.045,.6,s.speed));
       }else{
@@ -777,9 +827,15 @@ export class CampActor {
         this.legs[0].rotation.x=-swing;
         this.legs[1].rotation.x=swing;
       }
-      this.farBody.rotation.set(-.047*stride,-.084*push*stride,.019*wave*stride);
-      for(let i=0;i<this.farArms.length;i++)
-        this.farArms[i].rotation.x=(i?-1:1)*(push+.19*wave)*stride*.34;
+      const run=ease(2.3,6.4,s.speed);
+      const drive=stride*s.gait.forward;
+      this.farBody.rotation.set(-(.061+.25*run)*stride+.035*load,
+        -.146*push*drive+.145*load,.024*wave*stride-.069*load);
+      for(let i=0;i<this.farArms.length;i++){
+        const sign=i?1:-1,folded=Math.max(0,sign*load);
+        this.farArms[i].rotation.set(-sign*(push+.19*wave)*drive*(.4+.31*run)+.38*folded,
+          0,sign*(.135+.19*folded+.049*stride));
+      }
       this.pending = 1;
       return;
     }
@@ -799,7 +855,8 @@ export class CampActor {
     rig.quiet=this.game.settings.data.reducedMotion||this.action!=='idle';
     if(rig.aura)rig.aura.reduced=this.game.settings.data.reducedMotion;
     const paving=Math.abs(x)<6&&z> -12&&z<35?rig.pavingHeight:undefined;
-    rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,medium,paving});
+    rig.update(s, {dt:step,t:this.t,move:this.move,lie:0,prone:0,crouch:0,kick:0,reviving:false,ground:this.ground,
+      medium,paving,poise:Number(rig.freeStanding)});
     rig.relax(s, this.t, step, this.move, this.action,this.game.settings.data.reducedMotion,
       this.action==='sit' && s.pos.y-land>.35,this.ground,this.t-this.started,glance);
   }

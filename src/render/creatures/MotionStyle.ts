@@ -55,6 +55,71 @@ const MANNERS:Record<MotionStyle,Manner>={
   wolf:     { period:6.6, pitch:.12,  tilt:-.11, perk:.19, swish:.16, sniff:.051 },
 };
 
+/** Seconds since the latest look, scaled for the character's tempo. */
+export function idleBeat(style:MotionStyle,seed:number,time:number) {
+  const period=MANNERS[style].period, clock=time+seed*2.17;
+  return (clock-Math.floor(clock/period)*period)*MOTION_STYLES[style].response/20;
+}
+
+/** Signed support along the line between the boots. The ears and eyes
+ * pick up a sound before the weight crosses over. Hold the new leg and
+ * ease off part of the load between looks, with no jump at the seam. */
+export function idleLoad(style:MotionStyle,seed:number,time:number) {
+  const period=MANNERS[style].period, clock=time+seed*2.17;
+  const cycle=Math.floor(clock/period), side=(cycle+seed)%2?1:-1;
+  const u=clock-cycle*period, t=u*MOTION_STYLES[style].response/20;
+  const settle=smoothstep(.29,1.03,t);
+  const ease=smoothstep(1.42,2.22,t);
+  const shift=smoothstep(.49,.64,u/period)-smoothstep(.78,.94,u/period);
+  return side*(.76-1.76*settle+.24*ease+.55*shift);
+}
+
+/** Additive posing in actor space. The leg solver sees the full weight
+ * transfer. The chest and head compensate in their own parent frames. */
+export class BodyPoise {
+  load=0;
+  rest=0;
+  hipYaw=0;
+  hipRoll=0;
+  chestYaw=0;
+  chestRoll=0;
+  pitch=0;
+  sink=0;
+  weight=0;
+  private settled=0;
+  private last=-Infinity;
+
+  sample(style:MotionStyle,seed:number,time:number,dt:number,reset:boolean,
+    available:number,motion:number,run:number,forward:number,lateral:number,
+    wave:number,push:number) {
+    const snap=reset||time<this.last||time-this.last>.25;
+    this.last=time;
+    const w=this.weight=snap?available:damp(this.weight,available,available<this.weight?21:8,dt);
+    const f=MOTION_STYLES[style];
+    // After a stop come up from the braking crouch before choosing the
+    // resting leg. Do not let a frozen stride phase drive the idle pose.
+    this.settled=snap?1-motion:damp(this.settled,1-motion,motion>.1?15:3,dt);
+    const rest=this.rest=w*(1-motion)*this.settled;
+    const load=this.load=rest?rest*idleLoad(style,seed,time):0;
+    // Keep the supporting hip higher. Fold the free knee as the weight
+    // passes through centre, then lengthen the supporting leg again.
+    const cross=rest-Math.abs(load);
+    const step=w*motion, drive=step*forward;
+    const reach=drive*(push+.16*wave);
+    const catchWeight=step*(push*.93+wave*.37)**2;
+    this.sink=rest*(.032+.17*f.roll)+cross*.037+catchWeight*(.012+.016*run);
+    this.hipYaw=-.123*rest-.085*load+reach*(.037+.038*run);
+    this.hipRoll=load*(.085+.25*f.roll)+step*(.027*wave-.013*push);
+    // Counterturn through the rib cage a little after each hip drive.
+    // A lighter character pitches into the stride, a broad one rolls.
+    this.chestYaw=.178*load-.046*rest-(.078+.059*run)*drive*(push+.48*wave)
+      -.118*step*lateral;
+    this.chestRoll=-.071*load-step*(.048+.4*f.roll)*(wave-.35*push);
+    this.pitch=(.056+.44*f.bounce)*load-.066*cross-.032*rest
+      -drive*(.04+.024*run)-.043*catchWeight;
+  }
+}
+
 export class IdleVariation {
   look=0;
   pitch=0;
@@ -65,7 +130,7 @@ export class IdleVariation {
     const m=MANNERS[style];
     const clock=time+seed*2.17;
     const cycle=Math.floor(clock/m.period),side=(cycle+seed)%2?1:-1;
-    const t=(clock-cycle*m.period)*MOTION_STYLES[style].response/20;
+    const t=idleBeat(style,seed,time);
     // Follow a sound, tip the head to listen, then return to the horizon.
     const aim=smoothstep(.13,.42,t)*(1-smoothstep(1.29,1.85,t));
     const hold=smoothstep(.29,.75,t)*(1-smoothstep(1.3,1.94,t));

@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { actorFocus } from '../../core/ActorSnapshot';
 import { angleDiff, clamp, damp, smoothstep, TAU, yawTo } from '../../core/math';
 import { LOOK } from '../Look';
-import { IdleVariation, MOTION_STYLES, type MotionStyle } from './MotionStyle';
+import { idleBeat, IdleVariation, MOTION_STYLES, type MotionStyle } from './MotionStyle';
 import { sharedMat } from '../../world/Geo';
 import type { Look } from '../../core/Career';
 import type { Soldier } from '../../sim/Soldier';
@@ -25,6 +25,7 @@ import type { FactionId } from '../../sim/Factions';
 
 const tailOrientation=new THREE.Quaternion(),tailAngles=new THREE.Euler(0,0,0,'YXZ');
 const swimFrame=new THREE.Quaternion(),swimAngles=new THREE.Euler(0,0,0,'YZX');
+const browTarget=new THREE.Vector3();
 
 /** A named character can share a skeleton without sharing its species' sculpt.
  * The detailed face has a separate animated expression. The simpler one is baked. */
@@ -103,7 +104,7 @@ export class CharacterRig extends SoldierRig {
   protected readonly kit: CharacterKit;
   /** which signature character this is */
   readonly character: CharacterId;
-  motionStyle:MotionStyle;
+  declare motionStyle:MotionStyle;
   detail = 1;
   /** for the showcase: hold an expression or a gesture regardless of the simulation */
   force: { ears?: number; lids?: number; cheer?: number } = {};
@@ -595,56 +596,105 @@ export class CharacterRig extends SoldierRig {
     const id = this.character, f = FIGURE[id], show = pose === 'class';
     const breath = Math.sin(t*f.breath+this.seed);
     this.gun.visible = false;
-    this.spine.rotation.y = 0;
-    this.spine.rotation.z = show ? .018*breath : 0;
+    const p=this.poise;
+    this.spine.rotation.y = show ? p.chestYaw-p.hipYaw : 0;
+    this.spine.rotation.z = show ? p.chestRoll-p.hipRoll+.018*breath : 0;
     this.head.rotation.set(-f.tilt*.5, 0, 0);
     if (!show && (id==='otter'||id==='beaver')) this.tail[0].rotation.y *= .67;
     const [left, right] = this.hand;
     const hang = .47*f.torso - f.arm - f.fore + .044;
     left.set(-f.shoulder-.043, hang, -.137);
     right.set(f.shoulder+.043, hang, -.137);
+    let curl=0,brow=0;
     if (show) {
+      // Look, gather, reach, hold, release. The leading hand breaks the
+      // outline first. Let the other follow as the weight settles.
+      const u=idleBeat(this.motionStyle,this.seed,t);
+      const gather=smoothstep(.08,.33,u)-smoothstep(.33,.66,u);
+      const reach=smoothstep(.31,.98,u)-smoothstep(1.56,2.38,u);
+      const trail=smoothstep(.53,1.18,u)-smoothstep(1.73,2.58,u);
+      const arc=4*reach*(1-reach);
+      const turn=p.load*.093+this.lookAtYaw*.31;
+      this.spine.rotation.x+=.052*trail-.067*gather;
+      this.spine.rotation.y+=turn;
+      curl=.16+.46*trail;
       switch (id) {
-        case 'fox': // one paw at the field glasses, weight over the back leg
-          right.set(.121,.285,-.253);
-          this.head.rotation.set(.066,.1,-.034);
-          this.spine.rotation.y = -.085;
+        case 'fox': // shade the eyes, then return to the field glasses
+          right.set(.13+.12*arc+.047*reach,.29+.555*reach-.04*gather,-.265-.154*arc-.037*reach);
+          brow=smoothstep(.67,1,reach);
+          left.set(-.27-.045*arc,hang+.17*trail,-.156+.043*trail);
+          this.head.rotation.set(.043+.063*reach,.13,-.052);
+          this.spine.rotation.y-=.157;
           break;
-        case 'badger': // planted fists at the belt
-          left.set(-.302,.071,-.171); right.set(.258,.098,-.212);
-          this.head.rotation.set(.018,.156,.062);
+        case 'badger': // roll one shoulder and bring a fist to the chest
+          left.set(-.32-.049*trail,.093-.13*trail,-.13-.093*arc);
+          right.set(.284-.175*reach,.046+.302*reach,-.238-.079*arc-.045*reach);
+          this.head.rotation.set(.027-.087*reach,.17,.066);
+          this.spine.rotation.y+=.19-.263*reach;
+          curl=.72+.23*reach;
           break;
-        case 'rabbit': // check the strap and steady the bag
-          left.set(-.168,.019,-.19); right.set(.1,.283,-.183);
-          this.head.rotation.set(-.047,-.07,-.126);
+        case 'rabbit': // hitch up the satchel and check the strap
+          left.set(-.204-.052*arc,.014+.132*trail,-.188-.107*trail);
+          right.set(.142-.16*reach,.263+.127*reach-.055*gather,-.203-.068*arc);
+          this.head.rotation.set(-.036-.169*reach,-.067,.096-.215*trail);
+          this.spine.rotation.y-=.126;
+          this.spine.rotation.z-=.084*reach;
           break;
-        case 'otter': // push up a goggle, free hand beside the tool roll
-          right.set(.159,.839,-.066); left.set(-.23,.065,-.131);
-          this.head.rotation.set(.02,.035,-.078);
+        case 'otter': // lift the goggles from the outside of the cheek
+          right.set(.234+.172*arc-.073*reach,.121+.72*reach,-.216-.106*arc+.129*reach);
+          brow=smoothstep(.71,1,reach);
+          left.set(-.235-.046*arc,.061-.104*trail,-.132-.076*trail);
+          this.head.rotation.set(.012+.059*trail,.042,-.105);
+          this.spine.rotation.y+=.182;
           break;
-        case 'stag': // pull the straps taut over the shoulders
-          left.set(-.163,.39,-.195); right.set(.156,.334,-.219);
-          this.head.rotation.set(.091,.11,.01);
+        case 'stag': // square the collar and release one strap
+          left.set(-.163-.182*reach,.398-.439*reach,-.207-.143*arc+.075*reach);
+          right.set(.152+.042*trail,.333+.079*trail,-.219-.053*trail);
+          this.head.rotation.set(.064+.057*trail,.12,.028);
+          this.spine.rotation.y-=.223;
           break;
-        case 'owl': // draw the hood together at the throat
-          left.set(-.036,.284,-.221); right.set(.201,.072,-.153);
-          this.head.rotation.set(-.079,-.28,.112);
+        case 'owl': // lift a wing to listen
+          left.set(-.052-.16*reach,.263-.182*reach,-.234-.115*arc);
+          right.set(.205+.118*arc+.055*trail,.064+.42*trail,-.157-.168*trail);
+          this.head.rotation.set(-.074+.104*trail,-.215,.083-.168*reach);
+          this.spine.rotation.y+=.21;
           break;
-        case 'squirrel': // poised on the front foot, one elbow back
-          right.set(.202,.067,-.086); left.set(-.125,.12,-.181);
-          this.head.rotation.set(.121,-.117,-.065);
-          this.spine.rotation.z = -.075;
+        case 'squirrel': // spring forward with the opposite elbow high
+          right.set(.212+.055*arc,.091-.087*trail,-.118+.207*trail);
+          left.set(-.135-.088*arc,.168+.171*reach,-.211-.182*reach);
+          this.head.rotation.set(.105+.089*reach,-.128,-.051);
+          this.spine.rotation.y-=.219*reach;
+          this.spine.rotation.x-=.204*reach;
+          this.spine.rotation.z-=.056;
           break;
-        case 'beaver': // heavy gauntlets crossed over the harness
+        case 'beaver': // open the folded arms one at a time
           this.tail[0].rotation.y -= .141;
-          left.set(.153,.371,-.242); right.set(-.141,.245,-.285);
-          this.head.rotation.set(.088,.087,.038);
+          left.set(.153-.48*reach,.373-.302*reach+.063*arc,-.242-.196*arc+.059*reach);
+          right.set(-.141+.396*trail,.225-.167*trail,-.285-.101*arc+.071*trail);
+          this.head.rotation.set(.074-.097*trail,.098,.056);
+          this.spine.rotation.y+=.181-.285*trail;
           break;
       }
-      this.head.rotation.y += .026*breath;
+      this.head.rotateY(this.lookAtYaw+.026*breath-turn-p.chestYaw*.63);
+      this.head.rotateZ(this.variation.tilt*.54-p.chestRoll*.7);
+      this.head.rotateX(this.variation.pitch-.046*trail);
+      left.y+=.015*breath;
+      right.y-=.012*breath;
+      if(brow){
+        // The head continues to turn during contact. Keep the fingers
+        // on the visor or goggle rim instead of sweeping through the face.
+        if(id==='fox')browTarget.set(.163,this.kit.eyeY+.031,-.164);
+        else browTarget.set(.129,this.kit.eyeY+.064,-.117);
+        right.lerp(browTarget.multiply(this.head.scale).applyQuaternion(this.head.quaternion)
+          .add(this.head.position),brow);
+      }
     }
     this.solveArms();
-    for(let i=0;i<2;i++)this.paws[i].solve(this.armU[i],this.armL[i],this.gun,undefined,0,0,true);
+    for(let i=0;i<2;i++){
+      this.paws[i].solve(this.armU[i],this.armL[i],this.gun,undefined,0,0,true);
+      if(i&&id==='fox')this.paws[i].gesture('salute',brow);
+      else if(show)this.paws[i].grasp(i||id==='badger'?curl:.32*curl);
+    }
   }
 
   /**

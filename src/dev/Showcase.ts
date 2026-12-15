@@ -269,7 +269,7 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 
-const I = { dt: 0, t: 0, lie: 0, prone: 0, crouch: 0, move: 0, kick: 0, reviving: false, ground: () => 0 };
+const I = { dt: 0, t: 0, lie: 0, prone: 0, crouch: 0, move: 0, kick: 0, reviving: false, poise: 1, ground: () => 0 };
 const ease = (v: number, to: number, k: number, dt: number) => v + (to - v) * (1 - Math.exp(-k * dt));
 let last = performance.now();
 
@@ -292,6 +292,7 @@ function advance(dt: number) {
   camera.visible = first;
   if (first) hands(current, dt);
   I.reviving = p === 'aid';
+  I.poise = p === 'neutral' ? 0 : 1;
   s.state = p === 'down' ? 'down' : 'alive';
   s.crouch = p === 'crouch'; s.prone = p === 'prone';
   s.pitch = p === 'fire' ? 0.02 : 0;

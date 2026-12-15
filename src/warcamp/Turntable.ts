@@ -124,7 +124,8 @@ export class Turntable {
     if (!this.s || !this.rig) return;
     this.elapsed += dt;
     if(this.rig.aura)this.rig.aura.reduced=this.game.settings.data.reducedMotion;
-    this.rig.update(this.s,{dt,t:this.elapsed,lie:0,prone:0,crouch:0,move:0,kick:0,reviving:false,ground:()=>0});
+    this.rig.update(this.s,{dt,t:this.elapsed,lie:0,prone:0,crouch:0,move:0,kick:0,reviving:false,
+      poise:this.gesture?0:1,ground:()=>0});
     if(this.gesture)this.rig.relax(this.s,this.elapsed,dt,0,this.gesture,this.game.settings.data.reducedMotion,false,()=>0);
     else this.rig.preview(this.elapsed,dt,this.game.settings.data.reducedMotion);
   }

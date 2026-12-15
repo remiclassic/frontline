@@ -8,6 +8,7 @@ import { swimHead, swimLeg, swimTorso } from './SwimBody';
 import { ToeJoint } from './ToeJoint';
 import { InteractionPose } from './InteractionPose';
 import { UpperBody } from './UpperBody';
+import { BodyPoise, type MotionStyle } from './creatures/MotionStyle';
 import type { Paw } from './creatures/Paw';
 import { sampleFieldSignal } from '../warcamp/Emotes';
 import { seatLayout } from './SeatLayout';
@@ -231,6 +232,8 @@ export interface RigInput {
   paving?: boolean | ((x:number,z:number,yaw:number)=>number|undefined);
   patient?: Soldier;
   using?: boolean;
+  /** Blend free movement into a held pose. Off-duty activities opt in. */
+  poise?: number;
   aim?: number;
   obstruction?: number;
   seated?: number;
@@ -346,6 +349,8 @@ export class SoldierRig {
   private readonly previousHip=new THREE.Vector3(NaN,NaN,NaN);
   protected lateral=0;
   protected offDuty=false;
+  protected readonly poise=new BodyPoise();
+  motionStyle?:MotionStyle;
   protected travelForward=0;
   protected stepWeight=0;
   protected air=0; protected landing=0;
@@ -721,6 +726,19 @@ export class SoldierRig {
     const stepWeight=this.stepWeight*(1-flat)*(1-this.air)*(1-this.saddleK)*(1-this.swimK)*(1-this.climbK)*(1-dodge)*(1-slide);
     const progress=stepWeight*(1-.77*sk);
     const forward=this.travelForward;
+    this.interaction.begin(s,I);
+    const poise=this.poise;
+    if(this.motionStyle){
+      const layers=this.interaction.layers;
+      const busy=Math.max(ck,pk,lie,mount,this.air,this.climbK,this.swimK,this.reviveK,this.liftK,
+        this.greeting,dodge,slide,tuckRoll,Math.abs(peek),brace,high,this.reloadK,layers.aim,
+        layers.wall,layers.look,layers.swap,layers.toss,layers.pickup);
+      // Stair ascent owns the pelvis as soon as it finds the first tread.
+      const free=grounded&&!I.onDeck&&!gait.stairs&&!ascent.active&&!s.dragging&&!s.draggedBy&&!I.using&&s.treatT<=0
+        ? (I.poise??(this.offDuty?0:1))*(1-busy)*smoothstep(.17,.56,t-s.lastShotT) : 0;
+      poise.sample(this.motionStyle,s.id,t,dt,warp||down||seated||!!I.onDeck,free,
+        Math.max(smoothstep(.03,.43,mv),stepWeight),run,forward,this.lateral,wave,push);
+    }
     // Reach the forward hip just before touchdown and let the rib cage
     // follow later. Counterturn is strongest in the unencumbered camp gait.
     const legTurn=lerp(push*.075*strideWeight, (.108*push-.018*wave)*forward,progress);
@@ -754,8 +772,8 @@ export class SoldierRig {
     const bankGoal=loading*clamp(-.35*gradeX/Math.max(1,left+right),-.126,.126);
     this.terrainRoll=warp?bankGoal:damp(this.terrainRoll,bankGoal,13,dt);
     const roll=lerp(wave*weight*strideWeight,(wave*.9-push*.29)*(.031+weight*.44),progress)+this.terrainRoll;
-    this.hips.rotation.set(hx, twist + pivot + legTurn + .096*pull - sweep*.55*gait.travelSide,
-      -peek*.2 + roll - bank*.102, 'YXZ');
+    this.hips.rotation.set(hx, twist + pivot + legTurn + .096*pull - sweep*.55*gait.travelSide + poise.hipYaw,
+      -peek*.2 + roll - bank*.102 + poise.hipRoll, 'YXZ');
     if(pk>.01) {
       bankFrame.setFromEuler(_e.set(this.crawlPitch*pk,0,this.crawlRoll*pk));
       this.hips.quaternion.premultiply(bankFrame);
@@ -772,9 +790,11 @@ export class SoldierRig {
     const flex=.052+.026*short+.034*run+lateralFlex;
     const rise=pass*pass*(.032+.016*run)*(.76+.24*spring);
     const compression=ascent.active?.057:lerp((.046+.045*run)*strideWeight-wave*wave*bounce,flex-rise,progress);
-    let hipY = height - hipDrop - compression
+    // Absorb a stop more deeply than the softened idle knees.
+    const brakeBend=.072+weight*.21+.061*poise.weight;
+    let hipY = height - hipDrop - compression - height*poise.sink
       - (Math.max(.243*this.landBend,.274*slide)+.131*dodge+.136*catchStep
-        + this.brace*(.072+weight*.21))*strideScale - .042*this.climbK;
+        + this.brace*brakeBend)*strideScale - .042*this.climbK;
     if (gait.mode==='takeoff') hipY -= .086*(1-this.air)*smoothstep(0,.047,gait.airTime);
     if (seated) this.seatHeight = bike && !s.seat ? .565 : .5;
     hipY += (this.seatHeight-hipY)*mount;
@@ -791,6 +811,9 @@ export class SoldierRig {
     const lean = (.1*ck + sk*.24*(1-dodge) + run*.07 + mv*.05 + this.reviveK*.5 + aidLean + this.climbK*.1) * (1-flat);
     this.spine.rotation.set(-lean+breath-this.bend, -twist - pivot - legTurn + chestTurn + (1-this.ready)*.12*(1-flat),
       -this.tilt-progress*(.018*wave+.009*push), 'YXZ');
+    this.spine.rotation.x+=poise.pitch;
+    this.spine.rotation.y+=poise.chestYaw-poise.hipYaw;
+    this.spine.rotation.z+=poise.chestRoll-poise.hipRoll;
     this.spine.rotation.x-=this.landBend*.3+this.brace*.062+this.air*(s.vaulting?.29:.045)+this.kneeDrive*(.255-.16*sk)
       + .21*dodge + .163*drive*gait.dodgeForward - .097*kick
       + .12*gait.dive+.09*slide;
@@ -841,8 +864,9 @@ export class SoldierRig {
     // The camera starts extending its prone offset on contact. The diver
     // is already stretched out, so ease into the resolved reach at rest.
     const retract=(PRONE_REACH-s.proneReach)*(1-dive);
-    this.hips.position.set(this.shift*Math.cos(twist)+peek*.178+.032*wall+wave*.038*crawl,0,
-      pk*(.025+retract)-.023*pull*wave-this.shift*Math.sin(twist)+.13*this.climbK);
+    const across=this.shift+height*.082*poise.load, depth=height*.045*poise.load;
+    this.hips.position.set(across*Math.cos(twist)+depth*Math.sin(twist)+peek*.178+.032*wall+wave*.038*crawl,0,
+      pk*(.025+retract)-.023*pull*wave-across*Math.sin(twist)+depth*Math.cos(twist)+.13*this.climbK);
     hipY-=.046*brace;
     this.hips.position.x+=bank*.054;
     this.hips.position.x+=.043*skid*gait.airLead;
@@ -942,6 +966,7 @@ export class SoldierRig {
         _t.lerp(_t2.sub(this.hips.position).applyQuaternion(_q),proneLeg);
       }
       _pole.set(sx*(quad || (bike&&!s.seat) ? .69 : .15+.24*dodge+.09*this.kneeDrive),.1,-1);
+      _pole.x+=sx*.18*poise.rest-.12*poise.load;
       wallMove?.knee(sx,_pole);
       if((skid||chain)&&sx===-this.slideLead)_pole.x+=sx*.83*gait.slide;
       // With the knee facing the ground, open the hip to the side so
@@ -998,8 +1023,16 @@ export class SoldierRig {
     gz+=I.kick*.035*(1-pk); rx+=I.kick*.05;
     g.position.set(gx, gy, gz);
     g.rotation.set(rx, ry, rz);
+    if(!this.offDuty&&poise.rest>.001){
+      // Rest the arms diagonally against the chest. Both paws will be
+      // solved from the same moving prop after the clavicles are posed.
+      const carry=poise.rest*rd;
+      g.position.y-=.07*carry+.028*poise.load;
+      g.rotation.x-=.225*carry+.145*poise.load;
+      g.rotation.y+=.48*carry-.13*poise.load;
+      g.rotation.z+=.145*poise.load;
+    }
     const freeChest=(1-flat)*(1-mount)*(1-this.swimK)*(1-this.climbK)*(1-this.liftK);
-    this.interaction.begin(s,I);
     this.upperBody.poseShoulders(s,I,shape,this.armU,this.interaction.layers,sk,freeChest,this.offDuty,warp);
     this.upperBody.collar(this.spine.children[0] as THREE.Mesh);
     this.upperBody.neckOffset(this.head);
@@ -1109,7 +1142,7 @@ export class SoldierRig {
       _q.multiply(sole.setFromEuler(_e.set(s.pitch*(.82-.34*pk),0,-.17*peek)));
       this.head.quaternion.slerp(_q,steady);
     }
-    if(grounded)this.head.rotateZ((this.tilt-roll)*.45);
+    if(grounded)this.head.rotateZ((this.tilt-roll)*.45-.68*poise.chestRoll);
     if(bank)this.head.rotateZ(bank*.235);
     wallMove?.gaze(this.head,this.hips,this.spine,s.pitch);
     if(faceDown&&lie>0)this.head.rotateY(lie*((s.id&2)?-.98:.98));

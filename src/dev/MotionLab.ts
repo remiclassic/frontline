@@ -227,6 +227,7 @@ function tick(dt:number){
     companion.update(patient,study.session);
   }
   rig.setLod(check('detail')?1:0);I.medium=check('detail');
+  I.poise=rig instanceof CampRig?Number(a==='unarmed'):1;
   const start=performance.now();
   rig.update(s,I);
   if(rig instanceof CampRig)rig.relax(s,I.t,dt,I.move,campAction(a),false,sitting,I.ground);
@@ -316,7 +317,8 @@ async function init(){
     new URL('../../docs/animation/dec14/comparison.mp4',import.meta.url),
     new URL('../../docs/animation/dec14/stride.mp4',import.meta.url),
     new URL('../../docs/animation/dec14/first-person.mp4',import.meta.url),
-    new URL('../../docs/animation/dec14/performances.mp4',import.meta.url)
+    new URL('../../docs/animation/dec14/performances.mp4',import.meta.url),
+    new URL('../../docs/animation/character-poses.mp4',import.meta.url)
   ];
   const buttons=compare.querySelectorAll<HTMLButtonElement>('[data-reel]');
   function openReel(index:number){
