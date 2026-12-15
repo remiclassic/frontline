@@ -94,7 +94,7 @@ import type { Breakable, Impact, Pane, Door, Section, Shell } from './world/Dyna
 import type { ImpactKind } from './sim/PropPhysics';
 import { mulberry32 } from './core/math';
 import { CAMP_MAP } from './warcamp/Settlement';
-import { Warcamp } from './warcamp/Warcamp';
+import type { Warcamp } from './warcamp/Warcamp';
 import { available, hunterLook, loadHunter, type BeastId } from './core/Hunts';
 import { equipSignatures } from './sim/Signatures';
 import { type Commission } from './core/Migration';
@@ -194,8 +194,8 @@ export class Game {
       this.cinema=new Cinema(this,this.film);
     }
   }
-  private useCamp = false;
-  get returnsToCamp() { return this.useCamp; }
+  private createCamp?: () => Warcamp;
+  get returnsToCamp() { return !!this.createCamp; }
   readonly story=new StoryRun();
   readonly locker=new Locker(legendary=>this.startWeekly(legendary));
   weekly?:OperationRun;
@@ -263,10 +263,20 @@ export class Game {
     tmp.innerHTML = '<div id="loading" class="screen show"><h1>FRONTLINE</h1><div class="sub">TACTICAL BATTLEFIELD</div><div class="loadbar"><i id="loadBar"></i></div><div id="loadText">Initialising renderer</div></div>';
     const prog = (f: number, t: string) => { (document.getElementById('loadBar') as HTMLElement).style.width = f * 100 + '%'; document.getElementById('loadText')!.textContent = t; };
     await nextFrame();
-    try { await this.gr.init(); } catch (err) {
+    const qs = new URLSearchParams(location.search);
+    // Reviews, benchmarks and direct map links never visit Warcamp.
+    const wantsCamp = !document.getElementById('review') &&
+      !['map','profile','selftest','bench','benchsuite','classic'].some(k=>qs.has(k));
+    const renderer = this.gr.init().catch(err => {
       tmp.innerHTML = `<div id="loading" class="screen show"><h1>FRONTLINE</h1><div class="sub">CANNOT START</div><div id="loadText" style="max-width:520px;text-align:center;line-height:1.6;text-transform:none;letter-spacing:0.04em">This browser could not create a WebGPU or WebGL 2 renderer. Update your browser and graphics driver, or turn on hardware acceleration in the browser settings, then reload.<br><br><small>${String(err).replace(/</g, '&lt;')}</small></div></div>`;
       throw err;
-    }
+    });
+    // Fetch the camp in parallel with renderer setup. A return from a match stays synchronous.
+    const [, camp] = await Promise.all([renderer, wantsCamp ? import('./warcamp/Warcamp').catch(err => {
+      console.warn('Warcamp unavailable, opening the main menu', err);
+      return undefined;
+    }) : undefined]);
+    if (camp) this.createCamp = () => new camp.Warcamp(this);
     prog(0.2, 'Sculpting terrain'); await nextFrame();
     this.effects = new Effects(this.gr.scene, this.gr, [], () => this.settings.data.reducedMotion);
     this.groundTrails = new GroundTrails(this.gr.scene, () => this.settings.data.reducedMotion
@@ -280,11 +290,7 @@ export class Game {
       this.compat = assess(dev);
       this.settings.detectQuality(this.compat.quality);
     } catch (err) { console.warn('Compatibility check failed', err); }
-    const qs = new URLSearchParams(location.search);
-    // The art studio, benchmarks and scripted map reviews need the specified battlefield immediately.
-    this.useCamp = !document.getElementById('review') &&
-      !['map','profile','selftest','bench','benchsuite','classic'].some(k=>qs.has(k));
-    if (this.useCamp) {
+    if (this.createCamp) {
       setFactions();
       this.loadMap(CAMP_MAP.id, CAMP_MAP);
     } else this.loadMap(qs.get('map') ?? this.battle.map);
@@ -297,11 +303,11 @@ export class Game {
       this.access.apply();
     }
     this.ui.setLoading(0.95, 'Compiling shaders');
-    if (this.useCamp) this.camp = new Warcamp(this);
+    if (this.createCamp) this.camp = this.createCamp();
     else this.setMenuCamera(0);
     // Wait until the reporting mode has finished its own save. Battles
     // settle on the results screen, after the hunter and career are final.
-    if(this.useCamp)window.addEventListener(STITCH_FEAT_EVENT,()=>queueMicrotask(()=>{
+    if(this.returnsToCamp)window.addEventListener(STITCH_FEAT_EVENT,()=>queueMicrotask(()=>{
       if(this.testing||!(this.camp||this.training||this.storyField))return;
       const message=stitchNotice(syncStitches());
       if(!message)return;
@@ -322,6 +328,7 @@ export class Game {
     this.gr.renderer.setAnimationLoop((t: number) => this.frame(t));
     this.bootMs = Math.round(performance.now());
     this.ui.menuNotes();
+    if (wantsCamp && !camp) this.ui.note('Warcamp could not load. Reload to try again.');
     // Open shared fields in setup. A link alone should never overwrite saved custom settings.
     const skyfall=qs.has('skyfall');
     const field=qs.get('field') || (skyfall?'ravenspike':null);
@@ -346,11 +353,11 @@ export class Game {
     else if(field && MECH_MAP_IDS.includes(field)) this.ui.mechBattles.open(this,field);
     else if(qs.has('mechs')) this.ui.mechBattles.open(this);
     else if(qs.has('colossus')) this.ui.iron.open(this,qs.get('colossus')==='duel');
-    else if (this.useCamp && field && Object.hasOwn(MAPS, field)) {
+    else if (this.returnsToCamp && field && Object.hasOwn(MAPS, field)) {
       Object.assign(this.battle,{map:field},suggestedSettings(field,skyfall?'skyfall':fieldModes(MAPS[field])[0],this.settings.data.quality==='low'));
       this.ui.openModal('battle');
-    } else if(this.useCamp && qs.has('tour')) this.ui.openModal('lists');
-    else if (this.useCamp && qs.has('aircrew')) this.startTraining('aircrew');
+    } else if(this.returnsToCamp && qs.has('tour')) this.ui.openModal('lists');
+    else if (this.returnsToCamp && qs.has('aircrew')) this.startTraining('aircrew');
     else if (this.camp && !qs.has('camp')) this.camp.open('march');
     if (qs.has('profile')) void import('./dev/Profiler').then((m) => m.runProfile(this, Number(qs.get('size')) || 12)).then((r) => { (window as any).__profile = r; });
     else if (qs.has('selftest')) void import('./dev/SelfTest').then((m) => m.runSelfTest(this)).then((r) => { (window as any).__selftest = r; });
@@ -1426,14 +1433,14 @@ export class Game {
   }
   returnHome() {
     this.state = 'menu';
-    if (!this.useCamp || this.suite?.queue.length) {
+    if (!this.createCamp || this.suite?.queue.length) {
       this.ui.screen('menu');
       return;
     }
     this.training = false;
     setFactions();
     this.loadMap(CAMP_MAP.id, CAMP_MAP);
-    this.camp ??= new Warcamp(this);
+    this.camp ??= this.createCamp();
     this.ui.screen('none');
   }
   /** Play a battlefield straight from the editor. Quitting the match returns to the editor. Nothing is recorded to the career. */
@@ -2205,7 +2212,7 @@ export class Game {
       else if(m.frontier&&this.frontierSession)this.ui.frontiers.results(this,m,this.frontierSession.saved,this.frontierSession.campaign);
       else if(m.hunt&&this.huntSession?.report)this.ui.hunts.results(this,this.huntSession.report);
       else this.battleReport(m);
-      if(this.useCamp&&!this.testing)this.ui.armourReport();
+      if(this.returnsToCamp&&!this.testing)this.ui.armourReport();
     }
     this.honors.battle(m);
   }

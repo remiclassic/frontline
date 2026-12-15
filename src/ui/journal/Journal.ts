@@ -1,4 +1,5 @@
 import type { Game } from '../../Game';
+import './journal.css';
 import { DRILLS } from '../../core/Training';
 import { panelHeading } from '../PanelHeading';
 import { warIcon, warIconGradient } from '../WarTableIcons';

@@ -51,7 +51,7 @@ import { ACTIONS, keyName, rebind } from '../core/Bindings';
 import { MechFitting } from './MechFitting';
 import { MechBattles } from './MechBattles';
 import { MECH_COST, MECH_FRAMES } from '../core/Mechs';
-import { mountJournal } from './journal/Journal';
+import type { mountJournal } from './journal/Journal';
 import { checkCompat } from '../core/Compat';
 import * as THREE from 'three/webgpu';
 import './style.css';
@@ -61,7 +61,6 @@ import './royal.css';
 import './royalModes.css';
 import './royalMatch.css';
 import './training.css';
-import './journal/journal.css';
 import { mountTraining, showTrainingReward, trainingRecord } from './TrainingMap';
 import { parkourPanel } from './ParkourPanel';
 import type { TrainingGroup } from './TrainingMedals';
@@ -870,7 +869,23 @@ export class UI {
     if (kind === 'journal') {
       if (g.state === 'menu' && g.camp) g.input.unlock();
       $('modal').classList.add('show');
-      this.journal = mountJournal(box, g);
+      // The modal can close or be replaced before the journal finishes downloading.
+      const pending = {
+        key: (code: string) => {
+          if (code === 'Escape' || code === 'KeyC' || code === 'F1') this.closeModal();
+        },
+        dispose: () => box.replaceChildren(),
+      };
+      this.journal = pending;
+      box.dataset.page = 'loading';
+      box.innerHTML = '<p role="status">Opening the Field Journal…</p><button class="btn" data-act="close">Close</button>';
+      void import('./journal/Journal').then(({mountJournal}) => {
+        if (this.journal !== pending) return;
+        box.dataset.page = 'journal';
+        this.journal = mountJournal(box, g);
+      }, () => {
+        if (this.journal === pending) box.querySelector('p')!.textContent = 'The Field Journal could not load. Reload the game to try again.';
+      });
       return;
     }
     if (kind === 'training') {
