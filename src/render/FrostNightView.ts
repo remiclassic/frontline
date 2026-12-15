@@ -5,6 +5,7 @@ import {frostFlues} from '../world/FrostFlues';
 import {LOOK} from './Look';
 import {NightLight} from './FrostNightLight';
 import {FrostNightSigns} from './FrostNightSigns';
+import type {FrostRescueView} from './FrostRescueView';
 
 const amber=0xffb158,ember=0xff712d,red=0xff3528,cyan=0x69caff,ice=0xb7e5ff;
 const teal=0x53f6cf,violet=0x9b89ff,rose=0xff6b84,honey=0xffd88c;
@@ -304,13 +305,15 @@ export class FrostNightView {
       }
     }
   }
-  draw(camera:T.Camera,clock:number,motion:boolean,blackout=false,hunt?:import('../sim/FrostHunt').FrostHunt){
+  draw(camera:T.Camera,clock:number,motion:boolean,blackout=false,hunt?:import('../sim/FrostHunt').FrostHunt,
+    rescue?:FrostRescueView,wick?:T.Vector3){
     const l=this.light,eye=camera.position;
     const night=clamp((LOOK.night.value-.04)/.92);
     this.moving=motion;this.time=motion?clock:0;this.rich=LOOK.detail.value>.5;this.blackout=blackout;
     const active=night>.004&&eye.y>7.35;
-    l.begin(camera,active?night*(blackout?.43:1):0);
+    l.begin(camera,active?night*(blackout?.43:1):rescue&&eye.y<=7.35?.84:0);
     this.signs.draw(l,eye,night,blackout);
+    if(rescue&&(active||eye.y<=7.35))rescue.lights(l,this.time,this.rich,wick);
     if(!active){l.end();return;}
     this.outer();this.hollow();this.mile();
     for(const {b,tone} of tenanted){

@@ -1,7 +1,7 @@
 import { Color, Group, Mesh } from 'three/webgpu';
 import { worldMat } from '../render/Look';
 import type { Match } from '../sim/Match';
-import { moveFrostParty } from '../sim/FrostRail';
+import { moveFrostParty,passengerDelay } from '../sim/FrostRail';
 import type { WorldBuilder } from './WorldBuilder';
 import { GeoAcc, release, UNIT } from './Geo';
 import { frostBuildings } from './Frostfall';
@@ -131,6 +131,8 @@ export class FrostfallVenueSession {
     const kind=q.kind,next=kind==='lift'?this.lift(q):undefined;
     const electrical=kind==='lift'||kind==='terminal'||kind==='projector'||kind==='switch';
     if(electrical&&!this.powered(lot.id))return q.name+' · Restore power first';
+    const delay=next&&passengerDelay(m);
+    if(delay)return delay;
     if(kind==='projector'&&!this.lit(lot.id))return 'Turn on the house lights at the entrance';
     let label=q.name;
     if(next)label='Lift '+(next.y>q.y?'↑':'↓')+' · '+(next.floor?'Floor '+(next.floor+1):'Ground')+

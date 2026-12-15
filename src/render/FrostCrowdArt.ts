@@ -5,6 +5,7 @@ import { sculptEar, sculptHead } from './creatures/Faces';
 import { both, EAR_POS, FOX, mat4, withCharacter, type CharacterId } from './creatures/Fox';
 import { CHARACTERS } from './creatures/Species';
 import { loft, ring, transformSince } from './creatures/Sculpt';
+import { rescuePack } from './FrostRescueArt';
 
 const charcoal=0x272633,leather=0x5c392a,cream=0xf7e6bc,walnut=0x482b21,brass=0xe5ab51;
 const teal=0x247373,red=0x9d3026,dark=0x222437,linen=0xdcb990;
@@ -48,9 +49,9 @@ export function crowdCoat(){
   }
   return a.build();
 }
-export function crowdTrim(id:CharacterId){
+export function crowdTrim(id:CharacterId,rescue=false){
   const a=new GeoAcc(),def=CHARACTERS[id];
-  const trim=id==='badger'||id==='otter'||id==='stag'?brass:id==='fox'||id==='owl'?teal:red;
+  const trim=rescue?0xfc3023:id==='badger'||id==='otter'||id==='stag'?brass:id==='fox'||id==='owl'?teal:red;
   a.prim(UNIT.cyl,0,.065,0,.49,.079,.39,walnut);
   a.box(0,.068,-.193,.108,.08,.028,brass);
   a.box(0,.068,-.21,.069,.044,.022,walnut);
@@ -59,7 +60,7 @@ export function crowdTrim(id:CharacterId){
   }
   loft(a,[[.44,.272,.184],[.489,.23,.213],[.56,.178,.183],[.598,.138,.137]]
     .map(([y,w,d])=>ring('y',[0,y,-.014],w,d,10)),
-    p=>p.y>.55?cream:trim,{capEnd:true});
+    p=>!rescue&&p.y>.55?cream:trim,{capEnd:true});
   for(const s of [-1,1]){
     const u=s*.115,z=s>0?.12:-.224,drop=s>0?.49:.258;
     a.box(u,.45-drop/2,z,.114,drop,.044,trim,0,0,s*.18);
@@ -67,7 +68,16 @@ export function crowdTrim(id:CharacterId){
   }
   // Some travellers tied a strip of blanket across their shoulders.
   // Keep it on the existing trim batch, away from the ear pivots.
-  if(id==='rabbit'||id==='badger'||id==='otter'||id==='owl'){
+  if(rescue){
+    rescuePack(a,id==='rabbit');
+    // A second fold tucked up to the chin keeps the scarf together
+    // when the frightened passenger cranes their head to listen.
+    loft(a,[[.546,.185,.191],[.593,.191,.185],[.628,.175,.158],[.685,.148,.141]]
+      .map(([y,w,d])=>ring('y',[0,y,.009],w,d,12,{lift:i=>.012*Math.sin(i*Math.PI/6)})),
+      p=>p.y<.59?0xae1e15:trim,{capEnd:true});
+    a.box(-.183,.305,-.205,.102,.446,.049,trim,-.13,0,-.32);
+    for(let i=0;i<3;i++)a.box(-.244,.121+i*.036,-.217,.105,.017,.031,cream,-.13,0,-.32);
+  }else if(id==='rabbit'||id==='badger'||id==='otter'||id==='owl'){
     const c=id==='badger'?0x765077:id==='otter'?0x33746d:0xa45c3a;
     loft(a,[[.287,.304,.192],[.318,.302,.211],[.346,.299,.219],[.456,.299,.213],[.53,.192,.171]]
       .map(([y,w,d])=>ring('y',[0,y,.014],w,d,12,{lift:i=>(y<.4?.052:.013)*Math.sin(i*Math.PI/6)})),

@@ -107,6 +107,7 @@ import { ZombieSession } from './ZombieSession';
 import { FROSTFALL, frostEntries } from './world/Frostfall';
 import { frostBattle } from './sim/Frostfall';
 import {afterDark,frostHour} from './sim/FrostTime';
+import {rescueFor} from './sim/FrostRescue';
 import type { Frostfall } from './core/Frostfall';
 import { FrostfallSession } from './FrostfallSession';
 import { HollowNight } from './core/HollowNight';
@@ -1098,7 +1099,7 @@ export class Game {
     const departure=run?frostHour(run,this.settings.data.dayCycle):undefined;
     const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario, hunt:this.huntOrder?.id,
       frostfall:run?{entry:run.checkpoint??frostEntries.find(e=>e.name===run.entry)??frostEntries[0],squad:run.squad,resume:run.checkpoint?.resume,
-        night:afterDark(departure!),
+        night:afterDark(departure!),rescue:rescueFor(run.mission),recruited:run.stage===1,
         run:this.frostOrder!.state.runs,city:this.frostOrder!.state.city?.politics,dynamicWeather:this.settings.data.dynWeather}:undefined,
       mech:this.testing || this.simRng || this.expedition ? undefined : this.mech,
       frontier:this.frontierOrder,zombies:this.night,bonus:this.frontierOrder&&!this.storyField?frontierBonus():undefined }, this.world.vehicleSpawns, this.world.dyn);

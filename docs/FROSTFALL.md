@@ -14,6 +14,23 @@ Three districts share an untimed, offline expedition. Walking through a district
 
 **Controls.** Use **E** for nearby interactions, **M** for the chart and **L** for your lantern. Touch players can use the contextual button, **Map** and the lantern control on the **Trip** or **Radio** page. The default controller buttons for the chart and interactions are **View** and **Y**. Use the ordinary movement, vault and climb controls on fire escapes and through broken panes.
 
+## Passage to the New Lands
+
+[Start a night rescue](https://remiclassic.github.io/frontline/play.html?frostfall&rescue). On **Trip**, select a passenger from the New Lands list or select the rescue card in their district. Confirm the departure button shows their name. New missions start at 23:00. An expedition already in progress keeps its contract and clock.
+
+| Passenger | District | Hiding place | Rescue reward |
+| --- | --- | --- | --- |
+| Etta, night pharmacist | Outer Barricades | Keel Dispensary | 180 credits and 4 reputation |
+| Soren, crane driver | Hollow Streets | Salt Exchange | 235 credits and 5 reputation |
+| Miko, telegraph clerk | Frozen Mile | Crown Exchange | 290 credits and 6 reputation |
+
+1. **Find the survivor.** The diamond leads to the hiding place. Listen for a knock, check the clue on your map and look for a green lamp on the ground floor. Get close with a clear line of sight and press **E** or **Use**.
+2. **Stay together.** Each survivor retraces your path. They duck during nearby fighting and then catch up. If they fall behind, return along the route or wait. Use **Trip → Regroup** to find them. Working trains and lifts reserve space for a nearby passenger.
+3. **Leave together.** Follow the compass to an open exit or mark another on your map. Bring the survivor into the green ring, call for pickup and hold until the countdown ends. You can use the East Convoy, North Beacon, Service Line or Last Bell. The airlift closes in whiteouts.
+4. **Read their letter.** The report confirms safe arrival in the New Lands. The letter stays in your Locker. Each person can be rescued once per profile. Death or abandonment leaves their rescue available for another attempt. You can also suspend an expedition and resume with the same passenger.
+
+The [escort simulation](../src/sim/FrostEscort.ts) keeps a bounded trail of the player's path and checks collisions while following it. A completely blocked path can require the player to double back. Rescue scenes use a [shared passenger gate and light batch](../src/render/FrostRescueView.ts) at the nearest open exit.
+
 ## Out after dark
 
 Select **Nightfall** on the departure screen for a 23:00 start. [Open the night departure screen](https://remiclassic.github.io/frontline/play.html?frostfall&nightwatch). The normal clock carries you toward dawn unless the day cycle is disabled. A suspended trip resumes at the saved hour. Check the watch on the map before leaving cover.
@@ -142,11 +159,13 @@ Trips run offline in a single browser profile. The city's clock stops when the t
 
 ## Validation · 15 December 2026
 
-The production build passed TypeScript and Vite. The Frostfall regression run passed **194 tests in 19 suites**, including a 30-minute simulation. Coverage includes the day/night transition, a suspended pursuit, fleeing civilians, story and mail contacts, and extraction pay. An older save with no clock uses its original start time and elapsed time where available.
+The production build passed TypeScript and Vite. The Frostfall regression run passed **212 tests in 21 suites**, including a 30-minute simulation. Coverage includes the day/night transition, a suspended pursuit, fleeing civilians, story and mail contacts, and extraction pay. An older save with no clock uses its original start time and elapsed time where available.
 
 [The browser test](../tools/frostnight.mjs) starts at 23:00, triggers a disturbance at Lantern Yard, follows Pippa to cover and checks the letter interaction. It then faces the West gutter pack, loses the pursuit, evades two other ambushes and extracts for 35 credits. The WebGPU path also quits to Warcamp and resumes an active warning. The harness moves between locations, simulates nearby noise and skips the interval between encounters. Touch input uses Chrome emulation. Physical phones and full journeys on foot remain unverified.
 
-### Night rendering measurements
+[Rescue checks](../tools/frostrescue.mjs) used Chrome at 1366 × 768 and an emulated 844 × 390 touch viewport. Both runs confirmed all three letters and separate credit payouts on a single profile per run. The desktop run also restored the passenger after quitting to Warcamp. The staged capture option protects the test player from damage and skips long stretches of the streets. Separate [movement tests](../tests/frostfallEscort.test.ts) check full route segments to North Beacon and Last Bell, the Service Line ramp, stairs, turning around a new obstruction and fear recovery. The [session tests](../tests/frostfallSession.test.ts) cover separation during the hold, lifts and interrupted saves.
+
+### Earlier night rendering measurements
 
 [Camera survey](../tools/hollow.mjs) in headless Chrome at High quality, WebGL 2, 1366 × 768 on an RTX 4070 Laptop GPU. Both builds used the same paused night cameras in snowfall. Eight views are shown in the [comparison gallery](frostfall/index.html).
 
@@ -215,4 +234,6 @@ node tools/hollow.mjs --night --gpu
 node tools/hollow.mjs --night --touch
 node tools/hollow.mjs --night --art --postcards
 node tools/hollow.mjs --night --art --repeat
+node tools/hollow.mjs --rescue --art --staged
+node tools/hollow.mjs --rescue --touch --staged
 ```

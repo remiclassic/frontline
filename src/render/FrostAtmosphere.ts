@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
 import {FrostNightView} from './FrostNightView';
+import type {FrostRescueView} from './FrostRescueView';
 import type { Game } from '../Game';
 import type { Match } from '../sim/Match';
 import { underCover } from '../sim/FrostRoute';
@@ -207,13 +208,14 @@ export class FrostAtmosphere{
     }else if(i%3===1)a.play('hinge','amb',.21,.45,p.x+10,p.y+17,p.z-12,14,50);
     else a.play('whiz','amb',.13,.19,p.x-13,p.y+7,p.z+4,16,47);
   }
-  draw(motion:boolean){
+  draw(motion:boolean,rescue?:FrostRescueView){
     const m=this.m,city=m.frostfall!.city,p=m.player.pos,t=motion?city.clock:0;
     this.steam.clock=t;
     this.steam.storm=city.active?.kind==='blizzard';
     this.crowd.draw(motion,this.g.frost?.city.breach.active);
     this.post.draw(this.g.gr.camera,this.g.frost?.ledger.state.post,t,m);
-    this.night.draw(this.g.gr.camera,city.clock,motion,city.active?.kind==='blackout',m.frostfall!.night);
+    this.night.draw(this.g.gr.camera,city.clock,motion,city.active?.kind==='blackout',m.frostfall!.night,
+      rescue,this.crowd.lamp);
     const e=city.active,k=e?.kind,indoor=underCover(p),camp=city.camp;
     this.sound(indoor);
     this.bed.visible=!!camp;

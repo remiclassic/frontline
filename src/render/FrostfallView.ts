@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import type { Game } from '../Game';
 import type { Match } from '../sim/Match';
 import { FrostAtmosphere } from './FrostAtmosphere';
+import { FrostRescueView } from './FrostRescueView';
 import { FrostRailView } from './FrostRailView';
 import { GeoAcc, release, sharedMat } from '../world/Geo';
 import { frostExits, frostSites } from '../world/Frostfall';
@@ -48,8 +49,10 @@ export class FrostfallView {
   });
   private last=-1;
   private readonly atmosphere?:FrostAtmosphere;
+  private readonly camera?:T.Camera;
+  private rescue?:FrostRescueView;
   constructor(scene:T.Scene,g?:Game,private m?:Match){
-    if(g&&m)this.atmosphere=new FrostAtmosphere(g,m,this.root);
+    if(g&&m){this.atmosphere=new FrostAtmosphere(g,m,this.root);this.camera=g.gr.camera;}
     const courier=new T.Mesh(lockbox(0x25cba4),sharedMat);
     courier.scale.set(1.25,1.9,1.25);
     courier.position.set(frostCourier.x,frostCourier.y+.04,frostCourier.z);
@@ -58,22 +61,28 @@ export class FrostfallView {
     scene.add(this.root);
   }
   draw(s:FrostState,escape:FrostEscape,time:number,motion:boolean,grounded:boolean,tracked?:{x:number;y:number;z:number;id?:string}){
-    this.atmosphere?.draw(motion);
     if(this.last!==s.revision){
       this.last=s.revision;
       this.cases.forEach((m,i)=>m.visible=!s.active?.opened.includes(frostSites[i].id));
       if(s.death)this.death.position.set(s.death.x,s.death.y+.04,s.death.z);
     }
     this.death.visible=!!s.death;
-    // At the correct storey the stamped note itself is the marker.
+    // At the correct storey the note or the passenger's lamp is the marker.
     const eye=this.m?.player.pos;
-    this.marker.visible=!!tracked&&!(tracked.id?.startsWith('qs-')&&eye&&
+    this.marker.visible=!!tracked&&!((tracked.id?.startsWith('qs-')||tracked.id?.startsWith('rescue-'))&&eye&&
       Math.abs(eye.y-tracked.y)<1.5&&Math.hypot(eye.x-tracked.x,eye.z-tracked.z)<8);
     if(tracked){
       this.marker.position.set(tracked.x,tracked.y+1.55+(motion?.08*Math.sin(time*3):0),tracked.z);
       this.marker.rotation.y=motion?time:0;
     }
     this.rings.forEach((r,i)=>r.visible=escape.index===i||!(i===1&&grounded||this.m?.frostfall?.city.closed(i)));
+    const escort=this.m?.frostfall?.escort;
+    if(escort!==this.rescue?.escort){
+      this.rescue?.dispose();
+      this.rescue=escort?new FrostRescueView(this.root,escort):undefined;
+    }
+    if(this.camera)this.rescue?.draw(this.camera.position,this.rings,escape.index);
+    this.atmosphere?.draw(motion,this.rescue);
     const air=this.aircraft,truck=this.convoy;
     air.root.visible=escape.index===1;
     truck.root.visible=escape.index===0||escape.index===3;
@@ -93,6 +102,7 @@ export class FrostfallView {
     }
   }
   dispose(){
+    this.rescue?.dispose();
     this.atmosphere?.dispose();
     this.root.removeFromParent();
     release(this.root);

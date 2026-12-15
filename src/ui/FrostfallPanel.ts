@@ -1,6 +1,9 @@
 import type { Game } from '../Game';
 import { CLASSES, CLASS_IDS, type ClassId } from '../config';
-import { Frostfall, FROST_CAPACITY, FROST_MISSIONS, type FrostItem, type FrostPos } from '../core/Frostfall';
+import { Frostfall, FROST_CAPACITY, FROST_CONTRACTS, FROST_MISSIONS, type FrostItem, type FrostPos } from '../core/Frostfall';
+import {frostRescues,rescueFor,type FrostRescue} from '../sim/FrostRescue';
+import {rescuePoint} from '../sim/FrostRoute';
+import {arrivalLetter,rescueBrief,rescueOffer,passengerList} from './FrostRescueBook';
 import { frostBridges, frostWalks, frostBuildings, frostEntries, frostExits, frostSites } from '../world/Frostfall';
 import { flatDistance, hollowSide, frostRoutes, frostTarget, frostWeather, levelName, points, type FrostPoint } from '../sim/FrostRoute';
 import { keyName } from '../core/Bindings';
@@ -18,11 +21,12 @@ import {frostContacts} from '../sim/FrostCrowd';
 import {NIGHT_PAY} from '../core/Frostfall';
 import {afterDark,frostHour,watchTime} from '../sim/FrostTime';
 
-const mission=(id:string)=>FROST_MISSIONS.find(m=>m.id===id)??FROST_MISSIONS[0];
+const mission=(id:string)=>FROST_CONTRACTS.find(m=>m.id===id)??FROST_MISSIONS[0];
 const total=(items:FrostItem[])=>items.reduce((n,i)=>n+i.value,0);
 const duration=(seconds:number)=>Math.floor(seconds/60)+'m '+Math.floor(seconds%60)+'s';
-const northMission=(id:string)=>mission(id).sites[0].startsWith('hs-');
-const westMission=(id:string)=>mission(id).sites[0].startsWith('fm-');
+const northMission=(id:string)=>rescueFor(id)?.district==='hollow'||!!mission(id).sites[0]?.startsWith('hs-');
+const westMission=(id:string)=>rescueFor(id)?.district==='mile'||!!mission(id).sites[0]?.startsWith('fm-');
+const initialPin=(id:string)=>mission(id).sites[0]??id;
 const allGoal=(l:Frostfall,id:string|undefined,north:boolean,rail:boolean)=>
   points(l.state).find(p=>p.id===(id??l.target())&&hollowSide(p)===north&&(p.y<6)===rail)?.id;
 const toggle=(id:string,label:string,v:string,on:boolean)=>
@@ -55,12 +59,26 @@ export class FrostfallPanel {
   private squad=true;
   private entry=0;
   private dark=typeof location!=='undefined'&&new URLSearchParams(location.search).has('nightwatch');
+  private request=typeof location==='undefined'?null:new URLSearchParams(location.search).get('rescue');
   private insured=false;
   private underground=false;
   private north=false;
   private west=false;
   private page:BookPage='pack';
   private extra:FrostPoint[]=[];
+  private get districtRescue(){
+    return frostRescues.find(q=>q.district===(this.west?'mile':this.north?'hollow':'outer'))!;
+  }
+  private chooseRescue(r:FrostRescue){
+    this.objective=this.selected=r.id;
+    this.dark=true;
+    this.showTarget();
+    this.entry=this.west?1:this.north?2:0;
+  }
+  private chooseStandard(){
+    this.objective=this.west?'window':this.north?'bells':'watch';
+    this.selected=initialPin(this.objective);
+  }
   private showTarget(){
     const p=[...points(this.ledger.state),...this.extra].find(p=>p.id===this.selected);
     this.north=p?hollowSide(p):northMission(this.objective);
@@ -76,6 +94,7 @@ export class FrostfallPanel {
     this.box=box;
     this.chart=chart;
     this.extra=chart?g.frost!.city.tracks:[];
+    if(chart&&g.frost!.passenger)this.extra.push(g.frost!.passenger!);
     this.page=chart?g.frost!.city.request??'pack':'pack';
     if(chart)g.frost!.city.request=undefined;
     const {run}=this.ledger;
@@ -84,9 +103,16 @@ export class FrostfallPanel {
     this.confirm='';
     this.message=this.ledger.warning;
     const c=run?.checkpoint,s=this.ledger.state;
+    if(!run&&(this.request!==null||s.rescued?.includes(this.objective))){
+      const available=frostRescues.filter(q=>!s.rescued?.includes(q.id));
+      const next=available.find(q=>q.id==='rescue-'+this.request)??available[0];
+      if(next)this.chooseRescue(next);
+      else this.chooseStandard();
+    }
+    this.request=null;
     const grounded=g.settings.data.dynWeather&&frostWeather(c?.time??0,s.runs).name==='Whiteout';
     this.selected=chart?g.frost!.target.id:c?frostTarget(points(s),c,c.waypoint,this.ledger.target(),grounded).id:
-      this.ledger.target()??mission(this.objective).sites[0];
+      this.ledger.target()??initialPin(this.objective);
     if(this.page==='people'&&g.frost?.contact)this.selected=g.frost.contact.id;
     this.showTarget();
     this.render(g,chart?'frost-return':'frost-play');
@@ -187,15 +213,21 @@ export class FrostfallPanel {
       case 'frost-team':this.squad=v==='team';break;
       case 'frost-insure':this.insured=!this.insured;break;
       case 'frost-entry':this.entry=Number(v);break;
-      case 'frost-shift':if(!l.run)this.dark=v==='night';break;
+      case 'frost-shift':
+        if(!l.run){
+          this.dark=v==='night';
+          if(!this.dark&&rescueFor(this.objective))this.chooseStandard();
+        }
+        break;
       case 'frost-district':{
         this.north=v==='north';
         this.west=v==='west';
         if(!l.run){
           this.page='pack';
-          this.objective=this.west?'window':this.north?'bells':'watch';
+          const q=this.districtRescue;
+          if(rescueFor(this.objective)&&!l.state.rescued?.includes(q.id))this.chooseRescue(q);
+          else this.chooseStandard();
           this.entry=this.west?1:this.north?2:0;
-          this.selected=mission(this.objective).sites[0];
           this.showTarget();
         }else{
           const goal=g.frost?.target.id??l.target();
@@ -205,11 +237,20 @@ export class FrostfallPanel {
         }
         break;
       }
-      case 'frost-mission':
-        this.objective=v;
-        this.selected=mission(v).sites[0];
-        this.showTarget();
+      case 'frost-passenger':
+      case 'frost-mission':{
+        if(l.run||l.state.rescued?.includes(v))break;
+        const q=rescueFor(v);
+        if(q){
+          this.chooseRescue(q);
+          this.message=q.person+' · '+q.role+' · Ground floor · '+q.building;
+        }else{
+          this.objective=v;
+          this.selected=initialPin(v);
+          this.showTarget();
+        }
         break;
+      }
       case 'frost-layer':{
         this.underground=v==='rail';
         if(this.west){this.selected=this.underground?'mile-garage':'fm-outfit';break;}
@@ -240,11 +281,13 @@ export class FrostfallPanel {
         else this.confirm=v;
         break;
     }
-    this.render(g,action,v);
+    this.render(g,action==='frost-passenger'?'frost-mission':action,v);
   }
   private map(g:Game){
     const {ledger:l,underground:rail,north}=this,run=l.run,all=points(l.state);
     const extra=this.extra.find(q=>q.id===this.selected);
+    const rescue=run?.stage?undefined:rescueFor(this.objective);
+    if(rescue&&!run)all.push(rescuePoint(rescue));
     const active=this.chart?g.frost?.city.director.active:undefined;
     if(extra)all.push(extra);
     if(active&&active.id!==this.selected)all.push(active);
@@ -257,13 +300,14 @@ export class FrostfallPanel {
     const pin=(p:FrostPoint)=>{
       const id=p.id,exit=exits.includes(id),ramp=id.startsWith('ramp'),death=id==='death',yard=id==='yard';
       if(west?p.x> -184&&id!=='exit1':p.x< -184)return '';
+      if(rescue?.lot===id&&this.selected!==id&&!rail)return '';
       if(extra?.id.startsWith('qs-')&&p!==extra&&frostSites.some(s=>s.id===id)&&flatDistance(p,extra)<6)return '';
       if(hollowSide(p)!==north||!ramp&&!death&&rail!==(p.y<6))return '';
       const site=frostSites.find(s=>s.id===id);
       const searched=run?.opened.includes(id);
-      const goal=mission(this.objective).sites.includes(id)&&!searched;
+      const goal=rescue?.id===id||mission(this.objective).sites.includes(id)&&!searched;
       const type=death?'lost':exit?'exit':yard||id==='hs-refuge'&&!goal?'protected':ramp?'ramp':goal?'goal':searched?'empty':'cache';
-      const symbol=id.startsWith('qs-')?'✦':exit?'➜':yard?'✚':death?'!':ramp?(rail?'↑':'↓'):goal?'◆':searched?'✓':site?symbols[site.kind]:
+      const symbol=id==='passenger'?'●':id.startsWith('qs-')?'✦':exit?'➜':yard?'✚':death?'!':ramp?(rail?'↑':'↓'):goal?'◆':searched?'✓':site?symbols[site.kind]:
         id==='rail-power'?'ϟ':id==='under-camp'?'✚':id==='rail0'||id==='rail1'?'⇆':id===active?.id||id===active?.alternative?.id?'!':id==='apartment'?'⌂':frostContacts.some(c=>c.id===id)?'✉':'◆';
       // The Flood Control and Service Line targets would overlap at phone sizes.
       const label=id==='substation'?{...p,x:-43}:id==='rail-power'||id==='under-camp'?{...p,x:-56}:
@@ -316,7 +360,9 @@ export class FrostfallPanel {
       <path d="M${pos.x} ${pos.z}L${selected.x} ${selected.z}" fill="none" stroke="#ffcf7a" stroke-width="1.5" stroke-dasharray="2.5 3"/>
     </svg>`;
     const e=exits.indexOf(selected.id),site=frostSites.find(s=>s.id===selected.id);
-    const detail=e>=0?(g.frost?.city.director.closed(e)??frostRoutes[e].delay+'s · '+frostRoutes[e].detail):
+    const detail=rescue&&selected.id===rescue.id?'Ground floor · '+rescue.clue:
+      selected.id==='passenger'?'Slow down and wait for your passenger.':
+      e>=0?(g.frost?.city.director.closed(e)??frostRoutes[e].delay+'s · '+frostRoutes[e].detail):
       selected.id.startsWith('qs-')?'Inside · Select the star again for the supply case':selected.id==='death'?this.recovery():captions[selected.id]??(run?.opened.includes(selected.id)?'Already searched':
       site?['','Low risk','Contested','High risk'][site.tier]+' · '+levelName(selected)+' · '+(frostVenues[site.id]?.role??site.kind):
       selected.id===active?.id?active.detail:selected.id===active?.alternative?.id?active.alternative.action:
@@ -341,12 +387,13 @@ export class FrostfallPanel {
     const notes=l.state.records;
     const h=chart?g.gr.hour:r?frostHour(r,g.settings.data.dayCycle):this.dark?23:8;
     const night=afterDark(h);
+    const rescue=rescueFor(this.objective),local=this.districtRescue;
     const survived=chart?g.match?.frostfall?.night.survived:r?.checkpoint?.resume?.hunt?.survived;
     const watch=r&&(night||survived?.length)?
       `<div class="ffWatch"><strong>${watchTime(h)} · ${night?'Night watch':'Daybreak'}</strong><b>+${(survived?.length??0)*NIGHT_PAY} cr on extraction</b>
       <p>${night?'Roaming packs are out. Find shelter to end a pursuit, or escape in the open to earn '+NIGHT_PAY+' credits once per district.':'Return through a green exit to collect your night pay.'}</p></div>`:'';
     const controls=r?`<div class="ffRow"><strong>${mission(r.mission).name}</strong>${chart?'<button data-act="frost-goal">'+(l.target()?'Track contract':'Find exit')+'</button>':''}</div>
-      <p>${l.objective()}</p>${watch}
+      ${rescue?rescueBrief(rescue,!!r.stage,chart?g.frost?.escort:undefined):'<p>'+l.objective()+'</p>'}${watch}
       ${chart?`<p>${g.frost!.climate.name} · ${Math.floor(g.frost!.exposure)}% cold · Select a marker to guide your compass.</p>`:
         `<p>Suspended at ${duration(r.checkpoint?.time??0)} · ${CLASSES[this.cls].name} · ${r.squad?'Escort':'Solo'}</p>`}
       <div class="ffRow"><strong>Unsecured · ${r.bag.length}/${FROST_CAPACITY}</strong><b>${total(r.bag)} value</b></div>
@@ -358,14 +405,16 @@ export class FrostfallPanel {
         <nav aria-label="Departure time">${toggle('shift','Morning · 08:00','day',!this.dark)}${toggle('shift','☾ Nightfall · 23:00','night',this.dark)}</nav>
         <p>${this.dark?'Roaming enemies and ambushes. Survive a pursuit outside shelter for +'+NIGHT_PAY+' credits per district on extraction.':'The ships left for the New Lands years ago. Open Stories to find the people still hiding here.'}</p>
       </div>
-      <div class="ffMissions">${FROST_MISSIONS.filter(m=>northMission(m.id)===this.north&&westMission(m.id)===this.west).map(m=>toggle('mission',
+      <div class="ffMissions">${rescueOffer(local,this.objective===local.id,!!l.state.rescued?.includes(local.id))}
+        ${passengerList(l.state.rescued)}
+        ${FROST_MISSIONS.filter(m=>northMission(m.id)===this.north&&westMission(m.id)===this.west).map(m=>toggle('mission',
         '<span><b>'+m.name+'</b><small>'+m.description+'</small></span><em>+'+m.credits+' cr</em>',m.id,m.id===this.objective)).join('')}</div>
       <div class="ffRow ffEntry"><strong>Entry</strong><nav>${frostEntries.map((e,i)=>toggle('entry',e.name,''+i,this.entry===i)).join('')}</nav></div>
       <div class="ffRow"><button data-act="frost-role" aria-label="Cycle class" class="ffRole">${classPortrait(this.cls)}<span>${CLASSES[this.cls].name} ↻<small>${esc(savedKit(this.cls).title)}</small></span></button>
         <nav>${toggle('team','Solo','solo',!this.squad)}${toggle('team','AI escort','team',this.squad)}</nav></div>
       ${toggle('insure','<span>Insure your best find · '+l.premium+' cr</span><b>'+(this.insured?'On':'Off')+'</b>','',this.insured)}
       <p>Death leaves unsecured items in a pack for up to 30 minutes. Your Warcamp gear stays safe.</p>`;
-    const scroll=focus==='frost-district'||focus==='frost-page'?0:box.querySelector('.ffOrders')?.scrollTop??0;
+    const scroll=focus==='frost-district'||focus==='frost-page'||focus==='frost-mission'&&rescue?0:box.querySelector('.ffOrders')?.scrollTop??0;
     box.innerHTML=`<article class="ffBook">
       <header>${crest}<div><small>FRONTLINE &nbsp; / &nbsp; THE FORGOTTEN CITY</small><h2>Frostfall</h2></div>
         <button data-act="${chart?'frost-return':'close'}" aria-label="Close">×</button></header>
@@ -376,7 +425,7 @@ export class FrostfallPanel {
       <footer><p role="status">${esc(this.message||g.frost?.error||this.recovery()||
         (chart?'Warm up inside. If you hear the ceiling crack, move clear of the falling plaster.':this.west?'From West Checkpoint, head west under the viaduct.':this.north?'Follow the galleries under North Gate. Green markers lead to safety.':
           use+' to search or call extraction · '+map+' for routes and gear · Offline PvE'))}</p>
-      <button class="ffGo" data-act="${chart?'frost-return':'frost-play'}">${chart?'Return to city':r?'Resume expedition':'Enter Frostfall'} &nbsp; ➜</button></footer>
+      <button class="ffGo" data-act="${chart?'frost-return':'frost-play'}">${chart?'Return to city':r?'Resume expedition':rescue?'Rescue '+rescue.person:'Enter Frostfall'} &nbsp; ➜</button></footer>
     </article>`;
     fillPortraits(box);
     box.querySelector('.ffOrders')!.scrollTop=scroll;
@@ -385,10 +434,12 @@ export class FrostfallPanel {
   results(g:Game,el:HTMLElement){
     const f=g.frost!,r=f.error?undefined:f.ledger.state.report;
     const won=r?.result==='extracted';
+    const rescued=r?.completed&&won?rescueFor(r.mission):undefined;
     el.className='screen show ffReport';
     el.innerHTML=`<article class="ffBook"><header>${crest}<div><small>FROSTFALL &nbsp; / &nbsp; EXPEDITION REPORT</small>
-      <h2>${f.error?'Save failed':won?'Extracted':'Lost in the city'}</h2></div></header>
+      <h2>${f.error?'Save failed':rescued?rescued.person+' made it home':won?'Extracted':'Lost in the city'}</h2></div></header>
       ${r?`<div class="ffSummary"><strong>${mission(r.mission).name} · ${r.completed?'Complete':'Unfinished'}</strong>
+      ${rescued?arrivalLetter(rescued):''}
       <p>${duration(r.time)} in the city · ${Math.round(r.distance)} m travelled · ${r.kills} defeated</p>
       <p>${r.value} secured value · +${r.xp} locker XP · +${r.credits} credits${r.nightPay?' (includes '+r.nightPay+' night pay)':''} · +${r.rep} survivor reputation</p></div>
       <div class="ffBody"><section><strong>Secured · ${r.secured.length}</strong><ul>${inventory(r.secured)}</ul></section>

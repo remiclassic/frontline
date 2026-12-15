@@ -2,6 +2,7 @@ import { CLASS_IDS, type ClassId } from '../config';
 import { validItem } from '../loot/Catalog';
 import type { Item } from '../loot/Types';
 import type { FrostSnapshot } from '../sim/Frostfall';
+import {frostRescues,rescueFor} from '../sim/FrostRescue';
 import { frostEntries, frostSites } from '../world/Frostfall';
 import {validField,validLife,type FieldLife,type FrostLife} from './FrostLife';
 import {validPost,type FrostPost} from './FrostPost';
@@ -28,6 +29,8 @@ export const FROST_MISSIONS=[
   {id:'closing',name:'Closing bell',description:'Trace the last transaction from floor 9 of Crown Exchange to the roof of Gilt Trust.',
     sites:['fm-exchange','fm-trust'],credits:260,rep:5},
 ];
+// Existing cache missions retain their site-based progress semantics.
+export const FROST_CONTRACTS=[...FROST_MISSIONS,...frostRescues];
 
 // The journal records the text immediately, even when the cache itself never makes it home.
 export const fieldNotes:Record<string,string>={
@@ -88,6 +91,8 @@ export interface FrostReport extends FrostStats {
   value:number;xp:number;credits:number;rep:number;
 }
 export interface FrostState {
+  /** Mission IDs on the permanent New Lands passenger list. */
+  rescued?:string[];
   stories?:string[];
   post?:FrostPost;
   city?:FrostLife;
@@ -122,6 +127,8 @@ export function validFrostState(s:FrostState){
     if(s.city!==undefined&&!validLife(s.city)||s.active?.field!==undefined&&!validField(s.active.field))return false;
     if(s.version!==1||![s.runs,s.revision,s.rep].every(count)||!Array.isArray(s.records)||
       new Set(s.records).size!==s.records.length||!s.records.every(n=>notes.has(n)))return false;
+    if(s.rescued!==undefined&&(!Array.isArray(s.rescued)||s.rescued.length>Math.min(s.runs,frostRescues.length)||
+      new Set(s.rescued).size!==s.rescued.length||!s.rescued.every(id=>!!rescueFor(id))))return false;
     const seen=new Set<string>();
     function checkItems(items:FrostItem[],limit:number){
       if(!Array.isArray(items)||items.length>limit)return false;
@@ -136,13 +143,16 @@ export function validFrostState(s:FrostState){
       if(!validPoint(d)||!count(d.expires)||!checkItems(d.items,FROST_CAPACITY)||!d.items.length)return false;
     }
     if(s.active!==undefined){
-      const a=s.active,mission=FROST_MISSIONS.find(m=>m.id===a.mission),c=a.checkpoint;
+      const a=s.active,mission=FROST_CONTRACTS.find(m=>m.id===a.mission),c=a.checkpoint;
       if(!mission||!s.runs||a.id!=='ff-'+s.runs||typeof a.insured!=='boolean'||
+        (s.rescued?.length??0)>=s.runs||
         a.startDark!==undefined&&typeof a.startDark!=='boolean'||
         a.squad!==undefined&&typeof a.squad!=='boolean'||a.cls!==undefined&&!CLASS_IDS.includes(a.cls)||
         !frostEntries.some(e=>e.name===a.entry)||!count(a.level)||a.level<1||a.level>50||
         !Array.isArray(a.opened)||!a.opened.every(validOrigin)||new Set(a.opened).size!==a.opened.length||
-        a.stage!==mission.sites.filter(id=>a.opened.includes(id)).length||
+        (rescueFor(a.mission)
+          ?a.startDark!==true||s.rescued?.includes(a.mission)||(a.stage!==0&&a.stage!==1)
+          :a.stage!==mission.sites.filter(id=>a.opened.includes(id)).length)||
         !checkItems(a.bag,FROST_CAPACITY)||!checkItems(a.secured,1)||
         [...a.bag,...a.secured].some(i=>i.id.startsWith(a.id+'-')&&!a.opened.includes(i.id.slice(a.id.length+1))))return false;
       if(c!==undefined&&(!validStats(c)||!validPoint(c)||!positive(c.hp)||c.hp===0||
@@ -155,7 +165,8 @@ export function validFrostState(s:FrostState){
       seen.clear();
       if(!validStats(r)||![r.value,r.xp,r.credits,r.rep].every(count)||typeof r.completed!=='boolean'||
         r.nightPay!==undefined&&(!count(r.nightPay)||r.nightPay>r.credits)||
-        !['extracted','dead','abandoned'].includes(r.result)||!FROST_MISSIONS.some(m=>m.id===r.mission)||
+        !['extracted','dead','abandoned'].includes(r.result)||!FROST_CONTRACTS.some(m=>m.id===r.mission)||
+        rescueFor(r.mission)&&(r.completed!==!!s.rescued?.includes(r.mission)||r.completed&&r.result!=='extracted')||
         !checkItems(r.lost,FROST_CAPACITY)||!checkItems(r.secured,FROST_CAPACITY+1))return false;
     }
     return true;

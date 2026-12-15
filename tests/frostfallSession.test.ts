@@ -4,6 +4,7 @@ import { FrostfallSession, packValue } from '../src/FrostfallSession';
 import { Frostfall, FROST_MISSIONS, type FrostPos } from '../src/core/Frostfall';
 import { LOCKER_KEY, newProfile, readProfile } from '../src/loot/Store';
 import { frostBattle } from '../src/sim/Frostfall';
+import { frostRescues, rescueFor } from '../src/sim/FrostRescue';
 import {
   flatDistance, frostCourier, FrostEscape, frostRoutes, frostWeather, levelName, points, underCover, viaRamp,
 } from '../src/sim/FrostRoute';
@@ -46,18 +47,18 @@ function deploy(store=memory(),mission='watch'){
   seed(381);
   const ledger=new Frostfall(store);
   if(!ledger.run)expect(ledger.start(mission,false,frostHaven.name).ok).toBe(true);
-  const saved=ledger.run!.checkpoint;
+  const run=ledger.run!,saved=run.checkpoint,night=!!run.startDark;
   const m=new Match(w.terrain,w.col,w.nav,{
     playerTeam:0,playerClass:'medic',training:false,battle:frostBattle(),
-    frostfall:{entry:saved??frostHaven,resume:saved?.resume},
+    frostfall:{entry:saved??frostHaven,resume:saved?.resume,night,rescue:rescueFor(run.mission),recruited:run.stage===1},
   },w.builder.vehicleSpawns,w.builder.dyn);
   expect(m.deployPlayer('hq')).toBe(true);
   m.update(.05);
-  const node=()=>({append(){},appendChild(){},remove(){}});
+  const node=()=>({append(){},appendChild(){},remove(){},setAttribute(){}});
   vi.stubGlobal('document',{createElement:node,getElementById:node});
   vi.stubGlobal('window',new EventTarget());
   const g={
-    gr:{scene:{},look:{night:{value:0}}},pc:{frostUse:(_:boolean)=>''},
+    gr:{scene:{},look:{night:{value:night?1:0}}},pc:{frostUse:(_:boolean)=>''},
     ui:{note:vi.fn(),toast:vi.fn()},settings:{data:{dynWeather:true,reducedMotion:true}},
     audio:{pack:vi.fn(),play:vi.fn(),frontierCall:vi.fn(),chitter:vi.fn(),beast:vi.fn(),zombieCall:vi.fn()},
     access:{caption:vi.fn()},actionEffects:{reward:vi.fn()},shiftWeather:vi.fn(),
@@ -159,6 +160,101 @@ describe('Frostfall routes',()=>{
     expect(e.remaining).toBe(delay);
     expect(e.step(q,delay,true)).toBe('extracted');
     expect(e.index).toBe(-1);
+  });
+});
+
+describe('Night passenger journeys',()=>{
+  it.each(frostRescues.map((q,i)=>({q,person:q.person,exit:[service,frostExits[3],airlift][i]})))(
+    'locates $person, suspends after recruitment and requires both travellers to hold the exit',({q,exit})=>{
+      const a=deploy(memory(),q.id),start=a.ledger.credits;
+      expect(a.m.frostfall!.night.enabled).toBe(true);
+      expect(a.session.escort?.phase).toBe('hiding');
+      expect(a.session.target).toMatchObject({id:q.id,x:q.x,y:q.y,z:q.z});
+      expect(a.session.target.name).toContain(q.building);
+      a.session.waypoint='exit0';
+      expect(a.interact(convoy)).toContain('Locate '+q.person);
+      expect(a.session.target.id).toBe(q.id);
+      a.elapse(convoy.route.delay);
+      expect(a.m.frostfall!.verdict()).toBeNull();
+      expect(a.interact({...q,y:q.y+4},false)).not.toContain('Escort');
+      a.move(q);
+      a.elapse(.1);
+      expect(a.g.access.caption).toHaveBeenCalledWith('wildCall',expect.stringContaining(q.building),q.x,q.z);
+      expect(a.interact(q,false)).toContain('Escort '+q.person);
+      expect(a.ledger.run!.stage).toBe(0);
+      expect(a.interact(q)).toContain('New Lands');
+      expect(a.session.escort?.following).toBe(true);
+      expect(a.session.passenger).toMatchObject({id:'passenger',name:q.person});
+      expect(a.session.target.id).toMatch(/^exit/);
+      expect(points(a.ledger.state).some(t=>t.id===q.id)).toBe(false);
+      expect(a.ledger.credits).toBe(start);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(a.ledger.run!.checkpoint?.resume?.escort?.id).toBe(q.id);
+
+      const b=deploy(a.store),e=b.session.escort!;
+      expect(e.rescue.id).toBe(q.id);
+      expect(e.following).toBe(true);
+      expect(b.ledger.run!.stage).toBe(1);
+      expect(b.interact(exit)).toContain('Wait for '+q.person);
+      b.elapse(.1);
+      expect(b.session.target.id).toBe('passenger');
+      expect(b.m.frostfall!.verdict()).toBeNull();
+      // Place the party at the rendezvous without simulating the full
+      // city crossing. The real transport, hold and ledger still run.
+      expect(e.travelTo({...exit,x:exit.x+1})).toBe(true);
+      b.elapse(.1);
+      expect(b.session.target.id).toMatch(/^exit/);
+      expect(b.interact(exit)).toContain('with '+q.person);
+      b.elapse(exit.route.delay-.5);
+      e.travelTo({...exit,x:exit.x+exit.route.radius+2.2});
+      b.elapse(.5);
+      expect(b.m.frostfall!.verdict()).toBeNull();
+      expect(b.g.ui.note).toHaveBeenCalledWith(expect.stringContaining('Wait for '+q.person));
+      expect(b.ledger.state.rescued).toBeUndefined();
+      e.travelTo({...exit,z:exit.z+1});
+      expect(b.interact(exit)).toContain('Hold '+exit.route.delay+'s');
+      b.elapse(exit.route.delay-.5);
+      expect(b.m.frostfall!.verdict()).toBeNull();
+      b.elapse(.5);
+      b.m.update(.05);
+      expect(b.m.winner).toBe(b.p.team);
+      expect(b.ledger.state.report).toMatchObject({mission:q.id,result:'extracted',completed:true,credits:q.credits,rep:q.rep});
+      expect(b.ledger.state.rescued).toEqual([q.id]);
+      b.session.finish();
+      expect(new Frostfall(b.store).credits).toBe(start+q.credits);
+    });
+
+  it('delays a freight lift until the escort arrives, then reserves separate places on both floors',()=>{
+    const q=frostRescues[2],a=deploy(memory(),q.id),[top,base]=frostGarageLift;
+    a.interact(q);
+    const e=a.session.escort!;
+    expect(a.interact(top)).toContain('Wait for '+q.person);
+    expect(a.p.pos.y).toBe(top.y);
+    expect(e.pos.z).toBe(q.z);
+    e.travelTo({...top,z:top.z+1.6});
+    expect(a.interact(top)).toContain(base.name);
+    expect(a.p.pos.y).toBe(base.y);
+    expect(e.pos.y).toBe(base.y);
+    expect(e.distance).toBeGreaterThan(1);
+    expect(e.distance).toBeLessThan(4);
+    const b=deploy(a.store);
+    expect(b.session.escort!.inside(base,4)).toBe(true);
+    expect(b.interact(base)).toContain(top.name);
+    expect(b.p.pos.y).toBe(top.y);
+    expect(b.session.escort!.inside(top,4)).toBe(true);
+  });
+
+  it('keeps the passenger at the hideout if the locker rejects recruitment',()=>{
+    const q=frostRescues[0],a=deploy(memory(),q.id);
+    a.store.fail=true;
+    a.interact(q);
+    expect(a.session.escort!.following).toBe(false);
+    expect(a.session.target.id).toBe(q.id);
+    expect(a.ledger.run!.stage).toBe(0);
+    a.store.fail=false;
+    a.interact(q);
+    expect(a.session.escort!.following).toBe(true);
+    expect(a.ledger.run!.checkpoint?.resume?.escort?.id).toBe(q.id);
   });
 });
 

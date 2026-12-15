@@ -1,10 +1,11 @@
-import { FROST_MISSIONS, frostGoods, type FrostItem } from '../core/FrostfallSave';
+import { FROST_CONTRACTS, frostGoods, type FrostItem } from '../core/FrostfallSave';
+import {frostRescues} from '../sim/FrostRescue';
 import type { Item, Profile } from '../loot/Types';
 import { districtName } from '../sim/FrostRoute';
 import { art } from './LockerArt';
 import { count, escapeText as esc, link, price, rule, tier, tone } from './LockerCommon';
 
-const mission=(id:string)=>FROST_MISSIONS.find(m=>m.id===id)!.name;
+const mission=(id:string)=>FROST_CONTRACTS.find(m=>m.id===id)!.name;
 
 function securedFind(p:Profile,find:FrostItem) {
   const gear=find.gear;
@@ -28,6 +29,11 @@ export function frostfallRecords(p:Profile) {
   const n=s?.records.length??0;
   const parts=[`<div class="lk-banner lk-frost"><h2>Frostfall</h2><p>${s?.rep??0} survivor reputation · ${n} ${n===1?'record':'records'} found</p></div>`];
   if(!s?.runs)return parts[0]+'<p>Choose Frostfall at the War Table. Send a find home by courier or reach an exit to keep it.</p>';
+  if(s.rescued?.length){
+    parts.push(rule('Safe in the New Lands',s.rescued.length+' / '+frostRescues.length));
+    for(const r of frostRescues)if(s.rescued.includes(r.id))
+      parts.push('<p class="lk-receipt"><b>'+esc(r.building)+'</b><br>'+esc(r.arrival)+'</p>');
+  }
   if(pack&&pack.expires>Date.now()){
     parts.push(rule('Lost pack',districtName(pack)),`<p>${pack.items.length} remaining · Track the pack on the district map and recover it before ${new Date(pack.expires).toLocaleTimeString()}.</p>`);
   }

@@ -33,6 +33,9 @@ export class FrostfallSession {
   private watchSeen=-1;
   private watchMarks=0;
   private atNight?:boolean;
+  private inEarshot=false;
+  private afraid=false;
+  private lagging=false;
   private readonly speech=document.createElement('aside');
   private readonly speaker=document.createElement('strong');
   private readonly line=document.createElement('div');
@@ -108,6 +111,11 @@ export class FrostfallSession {
   get grounded(){return this.climate.name==='Whiteout'||!!this.city.director.closed(1);}
   get sheltered(){return underCover(this.m.player.pos);}
   get position(){return this.m.player.pos;}
+  get escort(){return this.m.frostfall!.escort;}
+  get passenger(){
+    const e=this.escort;
+    if(e?.following)return {...e.pos,id:'passenger',name:e.rescue.person};
+  }
   light(){this.g.ui.note(this.city.act({kind:'lamp'}).message);}
   get contact(){
     const m=this.m,p=m.player;
@@ -128,6 +136,8 @@ export class FrostfallSession {
   }
   get target(){
     const options=points(this.ledger.state);
+    const passenger=this.passenger;
+    if(passenger&&(this.waypoint==='passenger'||this.lagging&&!this.waypoint))return passenger;
     const extra=this.waypoint&&this.city.tracks.find(q=>q.id===this.waypoint);
     if(extra)return extra;
     return frostTarget(options.filter(q=>!q.id.startsWith('exit')||!this.city.director.closed(Number(q.id.slice(4)))),
@@ -156,6 +166,20 @@ export class FrostfallSession {
     const near=(q:FrostPos)=>hit(p,q)&&m.reachableSupply(m.player,q.x,q.y,q.z,3.4)<Infinity;
     const death=l.state.death;
     const i=this.escape.nearby(p);
+    const escort=this.escort;
+    if(escort?.canJoin){
+      const q=escort.rescue;
+      if(pressed){
+        const result=l.recruit(q.id,p);
+        if(result.ok&&escort.join()){
+          this.waypoint='';
+          this.speak(q.person+' · '+q.role,q.detail);
+          g.audio.frontierCall('signal');
+          this.save();
+        }else g.ui.note(result.message);
+      }
+      return '[E] Escort '+q.person+' to the New Lands';
+    }
     if(death&&near(death)&&(run.bag.length<FROST_CAPACITY||i<0)){
       if(pressed){
         this.feedback(l.recover());
@@ -175,6 +199,12 @@ export class FrostfallSession {
       const closed=this.city.director.closed(i);
       if(closed)return closed;
       if(i===1&&this.grounded)return 'Whiteout · Airlift grounded';
+      if(escort&&!escort.following){
+        if(pressed)this.waypoint='';
+        return '[E] Locate '+escort.rescue.person+' before leaving';
+      }
+      if(escort&&!escort.inside(exit,exit.route.radius+2))
+        return 'Wait for '+escort.rescue.person+' · '+Math.ceil(escort.distance)+' m away';
       if(pressed&&this.escape.call(p,this.grounded)){
         if(i!==2){
           m.frostfall!.alert(exit.x,exit.z);
@@ -182,7 +212,8 @@ export class FrostfallSession {
         }else g.audio.play('clack','sfx',.75,.8);
         g.ui.toast(exit.name,i===2?'Stay inside the ring':'Hold the ring · Hostiles alerted','f',2);
       }
-      return '[E] '+['Call convoy','Call airlift','Leave quietly','Ring Last Bell'][i]+' · Hold '+exit.route.delay+'s';
+      return '[E] '+['Call convoy','Call airlift','Leave quietly','Ring Last Bell'][i]+
+        (escort?' with '+escort.rescue.person:'')+' · Hold '+exit.route.delay+'s';
     }
     const site=frostSites.find(s=>!run.opened.includes(s.id)&&near(s));
     const event=this.city.director.active;
@@ -254,6 +285,7 @@ export class FrostfallSession {
     m.battle.time=night?'night':'morning';
     m.frostfall!.night.enabled=night;
     this.watch(night);
+    if(this.escort)this.checkEscort();
     const wasCold=this.exposure>=75;
     this.exposure=Math.max(0,Math.min(100,this.exposure+dt*cold));
     if(this.exposure>=75){
@@ -262,9 +294,11 @@ export class FrostfallSession {
       if(this.exposure>=100&&p.hp>25)p.hp=Math.max(25,p.hp-2*dt);
     }
     const remaining=Math.ceil(e.remaining);
-    const outcome=e.step(p.pos,dt,p.state==='alive');
+    const passenger=this.escort,exit=frostExits[e.index];
+    const separated=exit&&passenger&&!passenger.inside(exit,exit.route.radius+2);
+    const outcome=e.step(p.pos,dt,p.state==='alive'&&!separated);
     if(outcome==='extracted')m.frostfall!.extract();
-    else if(outcome==='cancelled')g.ui.note('Extraction cancelled · Stay inside the ring');
+    else if(outcome==='cancelled')g.ui.note(separated?'Wait for '+passenger!.rescue.person+' in the ring':'Extraction cancelled · Stay inside the ring');
     else if(e.index>=0&&remaining<=4&&Math.ceil(e.remaining)<remaining)g.audio.frontierCall('tick');
     if(m.time>=this.nextTheft){
       const d=l.state.death;
@@ -272,6 +306,29 @@ export class FrostfallSession {
       this.nextTheft=m.time+20;
     }
     if(m.time>=this.nextSave)this.save();
+  }
+  private checkEscort(){
+    const e=this.escort!,q=e.rescue;
+    if(!e.following){
+      if(!this.inEarshot&&e.distance<18&&Math.abs(this.position.y-e.pos.y)<2){
+        this.inEarshot=true;
+        this.g.audio.play('clack','amb',.83,.81,e.pos.x,e.pos.y+1,e.pos.z,16,32);
+        this.g.access.caption('wildCall','A knock from inside '+q.building,e.pos.x,e.pos.z);
+        this.speak(q.building+' · Ground floor',q.clue);
+      }
+      return;
+    }
+    if(e.phase==='frightened'&&!this.afraid){
+      this.g.ui.note(q.person+' ducked for cover · Slow down');
+    }
+    this.afraid=e.phase==='frightened';
+    if(e.distance>12&&!this.lagging){
+      this.lagging=true;
+      this.g.ui.note('Hold up · '+q.person+' is falling behind');
+    }else if(e.distance<4){
+      this.lagging=false;
+      if(this.waypoint==='passenger')this.waypoint='';
+    }
   }
   private watch(night:boolean){
     const {m,g}=this,hunt=m.frostfall!.night,a=hunt.active;
@@ -338,7 +395,9 @@ export class FrostfallSession {
     if(!this.m.over||this.delivered)return;
     const {m,ledger}=this,p=m.player.pos;
     const y=Math.max(m.terrain.heightAt(p.x,p.z),m.col.groundTop(p.x,p.z,p.y));
-    const result=ledger.finish(m.winner===m.player.team?'extracted':'dead',{x:p.x,y,z:p.z},this.stats,this.city.progress);
+    const escort=this.escort;
+    const rescue=escort?.following?{...escort.pos,id:escort.rescue.id}:undefined;
+    const result=ledger.finish(m.winner===m.player.team?'extracted':'dead',{x:p.x,y,z:p.z},this.stats,{...this.city.progress,rescue});
     this.delivered=result.ok;
     this.error=result.ok?'':result.message;
   }
@@ -362,14 +421,18 @@ export class FrostfallSession {
     const danger=crack&&!safe&&this.city.breach.inside(p);
     this.hud.classList.toggle('warning',!!danger||this.exposure>=75||this.grounded);
     this.hud.classList.toggle('protected',!!safe);
-    this.label.textContent=e.index>=0?frostExits[e.index].name+' · Stay inside · '+Math.ceil(e.remaining)+'s':
+    const escort=this.escort;
+    this.label.textContent=e.index>=0?frostExits[e.index].name+' · '+(escort?'Stay together':'Stay inside')+' · '+Math.ceil(e.remaining)+'s':
+      target.id==='passenger'?'Regroup with '+target.name+' · '+Math.ceil(escort!.distance)+' m':
+      escort&&target.id===escort.rescue.id?'Find '+escort.rescue.person+' · '+(ramp?'via '+ramp.name:escort.rescue.building)+' · '+Math.ceil(flatDistance(p,guide))+' m':
       target.name+(ramp?' · via '+ramp.name:target.id.startsWith('qs-')?'':' · '+levelName(target))+' · '+Math.round(flatDistance(p,guide))+' m';
     const mapKey=g.touch?'Map':(g.input.padActive?'View':keyName(g.settings.data.binds.KeyM??'KeyM'))+' map';
     const call=this.city.director.active;
     const timeLeft=call?Math.max(0,Math.ceil(call.until-m.time)):0;
     this.status.textContent=this.error?'Save failed · '+this.error:
       (this.atNight?'☾ '+watchTime(g.gr.hour)+' · ':'')+(safe?safe.name+' · Protected':this.weather+' '+Math.floor(this.exposure)+'% cold')+'   /   Pack '+r.bag.length+'/'+FROST_CAPACITY+
-      ' · '+(loadKg(r)>comfortable(this.city.town)?'Heavy ':'' )+loadKg(r)+' kg'+(r.field?.lamp?' · Lit':'')+'   /   '+mapKey+
+      (escort?.following?'   /   '+escort.rescue.person+' · '+(this.afraid?'Hiding':this.lagging?'Wait':Math.round(escort.distance)+' m'):
+      ' · '+(loadKg(r)>comfortable(this.city.town)?'Heavy ':'' )+loadKg(r)+' kg'+(r.field?.lamp?' · Lit':'')+'   /   '+mapKey)+
       (crack?'\n'+(danger?'Ceiling falling · Move 4 m':'Clear of debris · Stay back')+' · '+Math.ceil(crack.remaining)+'s':
        call?'\n◉ '+call.name+' · '+timeLeft+'s':l.state.post?.carrying?' · ✉':'');
   }
@@ -377,17 +440,19 @@ export class FrostfallSession {
     const {ledger:l}=this,target=this.target;
     ctx.save();
     const pins=points(l.state);
+    const passenger=this.passenger;
+    if(passenger)pins.push(passenger);
     if(!pins.some(q=>q.id===target.id))pins.push(target);
     for(const point of pins){
       const id=point.id,goal=id===target.id,exit=id.startsWith('exit'),lost=id==='death',home=id==='yard';
       if(!goal&&!exit&&!lost&&!home&&l.run?.opened.includes(id))continue;
       const clamp=(n:number)=>goal?Math.max(6,Math.min(n,size-6)):n;
       const x=clamp(X(point.x)),z=clamp(Z(point.z));
-      ctx.fillStyle=goal?'#ffd06d':lost?'#ff8673':exit||home?'#69ffcc':'#80dbff';
+      ctx.fillStyle=id==='passenger'?'#a3ffe9':goal?'#ffd06d':lost?'#ff8673':exit||home?'#69ffcc':'#80dbff';
       ctx.strokeStyle='#0b1928';
       ctx.lineWidth=1.4;
       ctx.beginPath();
-      if(exit||lost||goal||home)ctx.arc(x,z,goal?5:4,0,2*Math.PI);
+      if(exit||lost||goal||home||id==='passenger')ctx.arc(x,z,goal?5:4,0,2*Math.PI);
       else ctx.rect(x-2,z-2,4,4);
       ctx.fill();ctx.stroke();
     }

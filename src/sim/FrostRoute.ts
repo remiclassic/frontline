@@ -1,6 +1,7 @@
 import { frostBuildings, frostExits, frostHaven, frostMetro, frostHollowMetro, frostSites, frostWalks,
   frostPower, frostRailStops, frostUndercroft, frostGarage, frostGarageRamp } from '../world/Frostfall';
 import { belowRoute } from '../world/FrostPassage';
+import {rescueFor,type FrostRescue} from './FrostRescue';
 import type { FrostPos, FrostState } from '../core/FrostfallSave';
 
 export const frostCourier={...frostHaven,z:frostHaven.z-5,name:'Yard courier'};
@@ -19,9 +20,11 @@ export function underCover(p:FrostPos){
     frostBuildings.some(b=>Math.abs(p.x-b.x)<b.w/2&&Math.abs(p.z-b.z)<b.d/2&&p.y<8+4*b.levels-.4);
 }
 export type FrostPoint=FrostPos&{id:string;name:string};
+export const rescuePoint=(r:FrostRescue):FrostPoint=>({id:r.id,name:r.person+' · '+r.building,x:r.x,y:r.y,z:r.z});
 export function points(state:FrostState):FrostPoint[]{
   const death=state.death;
-  return [...frostSites,...frostExits.map((e,i)=>({...e,id:'exit'+i})),
+  const rescue=state.active?.stage===0?rescueFor(state.active.mission):undefined;
+  return [...frostSites,...(rescue?[rescuePoint(rescue)]:[]),...frostExits.map((e,i)=>({...e,id:'exit'+i})),
     ...[...frostMetro,...frostHollowMetro].map((e,i)=>({...e,id:'ramp'+i})),
     ...frostRailStops,frostPower,frostUndercroft,frostGarage,frostGarageRamp,
     {...frostCourier,id:'yard'},...(death?[{...death,id:'death',name:'Lost pack'}]:[])];

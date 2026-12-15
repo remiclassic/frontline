@@ -10,11 +10,14 @@ import { veiled } from './Powers';
 import { FrostPack, type FrostPackState } from './FrostPack';
 import { FrostCity, frostNeighbours, type FrostPolitics, type FrostCitySave } from './FrostCity';
 import { FrostHunt, type FrostHuntSave } from './FrostHunt';
+import { FrostEscort, type FrostEscortSave } from './FrostEscort';
+import type { FrostRescue } from './FrostRescue';
 
 type Point={x:number;z:number};
 type Placement=Point & {y:number;yaw:number};
 type Resident=Placement & {hp:number;wait:number;leg:number;dormant?:boolean;watching?:boolean};
 export interface FrostSnapshot {
+  escort?:FrostEscortSave;
   hunt?:FrostHuntSave;
   actors:Resident[];
   pack:FrostPackState;
@@ -26,6 +29,8 @@ export interface FrostSnapshot {
   };
 }
 export interface FrostOrder {
+  rescue?:FrostRescue;
+  recruited?:boolean;
   night?:boolean;
   entry:Point & {y?:number;yaw?:number};
   squad?:boolean;
@@ -141,6 +146,7 @@ function valid(q:Resident) {
 }
 
 export class Frostfall {
+  readonly escort?:FrostEscort;
   readonly night:FrostHunt;
   readonly wild:FrostPack;
   readonly city:FrostCity;
@@ -156,6 +162,7 @@ export class Frostfall {
   private warningAt=0;
 
   constructor(private m:Match,readonly order:FrostOrder){
+    if(order.rescue)this.escort=new FrostEscort(m,order.rescue,order);
     this.city=new FrostCity(m,order,order.resume?.city);
     const allies=m.teams[m.player.team],foes=m.enemiesOf(m.player.team);
     const n=squadSize(order),locals=n+patrols.length;
@@ -266,6 +273,7 @@ export class Frostfall {
   snapshot():FrostSnapshot {
     const p=this.m.player,a=this.alarm;
     return {
+      escort:this.escort?.snapshot(),
       hunt:this.night.snapshot(),
       city:this.city.snapshot(),
       alarm:a && a.until>this.m.time?{x:a.x,z:a.z,remaining:a.until-this.m.time}:undefined,
@@ -540,6 +548,7 @@ export class Frostfall {
   tick(dt:number){
     const {m}=this,p=m.player;
     this.city.tick();
+    this.escort?.tick(dt);
     this.night.tick();
     if(this.city.residents){
       for(const s of m.teams[p.team]){

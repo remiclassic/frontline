@@ -5,11 +5,12 @@ import { generateItem } from '../loot/Catalog';
 import { acquire, credit, levelOf, seedFor } from '../loot/Economy';
 import { commit, readLocker } from '../loot/Store';
 import type { Kind, Profile } from '../loot/Types';
-import { frostEntries, frostSites, type FrostSite } from '../world/Frostfall';
+import { frostEntries, frostExits, frostSites, type FrostSite } from '../world/Frostfall';
+import {rescueFor} from '../sim/FrostRescue';
 import {changeLife,newField,newLife,residents,type CityAction,type CityContact} from './FrostLife';
 import {frostPolitics,type FrostPolitics,type FrostEvent} from '../sim/FrostCity';
 import {
-  beastId, fieldNotes, frostGoods, FROST_CAPACITY, FROST_INSURANCE, FROST_MISSIONS, FROST_RECOVERY_MS,
+  beastId, fieldNotes, frostGoods, FROST_CAPACITY, FROST_INSURANCE, FROST_CONTRACTS, FROST_RECOVERY_MS,
   type FrostCheckpoint, type FrostGood, type FrostItem, type FrostPos, type FrostResult, type FrostRun,
   type FrostState, type FrostStats,
 } from './FrostfallSave';
@@ -20,11 +21,21 @@ type Change=(state:FrostState,p:Profile)=>string;
 const fresh=():FrostState=>({version:1,revision:0,runs:0,rep:0,records:[]});
 const premium=(s:FrostState)=>Math.max(18,FROST_INSURANCE-s.rep)-(s.stories?.includes('paper-settle')?6:0);
 const best=(items:FrostItem[])=>items.reduce((a,b)=>a.value>=b.value?a:b);
-const contract=(run:FrostRun)=>FROST_MISSIONS.find(m=>m.id===run.mission)!;
+const contract=(run:FrostRun)=>FROST_CONTRACTS.find(m=>m.id===run.mission)!;
 const sites=new Map(frostSites.map(site=>[site.id,site]));
 const point=({x,y,z}:FrostPos)=>({x,y,z});
 const stats=({time,distance,kills}:FrostStats)=>({time,distance,kills});
-export type CityProgress={politics:FrostPolitics;events:readonly FrostEvent[];hour?:number;survived?:readonly string[]};
+export type CityProgress={
+  politics:FrostPolitics;events:readonly FrostEvent[];hour?:number;survived?:readonly string[];
+  /** Live escort at departure. A suspended checkpoint alone cannot prove delivery. */
+  rescue?:FrostPos&{id:string};
+};
+function delivered(run:FrostRun,p:FrostPos,escort:CityProgress['rescue']){
+  if(run.stage!==1||!escort||escort.id!==run.mission)return false;
+  // Mirror FrostEscape.nearby and the escort's small following allowance.
+  return frostExits.some(e=>Math.abs(p.y-e.y)<1.8&&Math.hypot(p.x-e.x,p.z-e.z)<=e.route.radius&&
+    Math.abs(escort.y-e.y)<=1.5&&Math.hypot(escort.x-e.x,escort.z-e.z)<=e.route.radius+2);
+}
 export const NIGHT_PAY=35;
 // Event rewards and the simulation clock must commit together. A failed write
 // leaves the events with the session for the next save or final settlement.
@@ -132,16 +143,30 @@ export class Frostfall {
   start(mission:string,insured:boolean,entry:string,squad?:boolean,cls?:ClassId,startDark=false){
     return this.change((s,p)=>{
       if(s.active)throw Error('Resume or abandon your current expedition first.');
-      if(!FROST_MISSIONS.some(m=>m.id===mission)||!frostEntries.some(e=>e.name===entry))
+      if(!FROST_CONTRACTS.some(m=>m.id===mission)||!frostEntries.some(e=>e.name===entry))
         throw Error('Unknown route or contract.');
+      const rescue=rescueFor(mission);
+      if(rescue&&s.rescued?.includes(mission))throw Error(rescue.person+' is already safe in the New Lands.');
       if(insured){
         const price=premium(s);
         if(p.credits<price)throw Error('Insurance costs '+price+' credits.');
         p.credits-=price;
       }
-      s.active={id:'ff-'+(++s.runs),level:levelOf(p.xp).level,mission,entry,insured,squad,cls,startDark,
+      s.active={id:'ff-'+(++s.runs),level:levelOf(p.xp).level,mission,entry,insured,squad,cls,startDark:!!rescue||startDark,
         bag:[],secured:[],opened:[],stage:0};
       return 'Entering '+entry;
+    });
+  }
+  recruit(id:string,pos:FrostPos){
+    return this.during(r=>{
+      const rescue=rescueFor(r.mission);
+      if(!rescue||rescue.id!==id)throw Error('This rescue is not your current contract.');
+      if(!(Math.abs(pos.y-rescue.y)<=.9&&Math.hypot(pos.x-rescue.x,pos.z-rescue.z)<=2.35))
+        throw Error('Stand beside '+rescue.person+' on the ground floor.');
+      // Safe to repeat after a crash between this write and the next
+      // simulation snapshot. The first and only payout is on departure.
+      r.stage=1;
+      return rescue.detail;
     });
   }
   cityAction(action:CityAction,contact:CityContact){
@@ -174,11 +199,15 @@ export class Frostfall {
   }
   target(){
     const r=this.run;
+    if(r&&rescueFor(r.mission))return r.stage?undefined:r.mission;
     return r&&contract(r).sites.find(id=>!r.opened.includes(id));
   }
   objective(){
     const r=this.run;
     if(!r)return 'Choose a contract';
+    const rescue=rescueFor(r.mission);
+    if(rescue)return r.stage?'Escort '+rescue.person+' to an open exit and leave together':
+      'Find '+rescue.person+' · '+rescue.building+' · Ground floor';
     const site=sites.get(this.target()??'');
     if(!site)return 'Extract to deliver the records';
     return 'Search '+site.name+' · '+r.stage+'/'+contract(r).sites.length;
@@ -257,7 +286,9 @@ export class Frostfall {
     return this.during((r,s,p)=>{
       applyCity(s,p,city);
       const mission=contract(r),escaped=result==='extracted',dead=result==='dead';
-      const completed=escaped&&r.stage===mission.sites.length;
+      const rescue=rescueFor(r.mission);
+      const completed=escaped&&(rescue?delivered(r,pos,city?.rescue):r.stage===mission.sites.length);
+      if(rescue&&completed)(s.rescued??=[]).push(rescue.id);
       const rep=completed?mission.rep+(s.stories?.includes('roll-home')?1:0):0;
       const marks:readonly string[]|undefined=city?.survived??r.checkpoint?.resume?.hunt?.survived;
       const nightPay=escaped?['outer','hollow','mile'].filter(d=>marks?.includes(d)).length*NIGHT_PAY:0;
@@ -284,7 +315,9 @@ export class Frostfall {
       const credits=bonus+secured.reduce((v,i)=>v+(i.good?i.value:0),0);
       s.report={...stats(progress),result,mission:r.mission,completed,secured,lost,value,xp,credits,rep,nightPay};
       delete s.active;
-      const message=completed?mission.name+' complete':escaped?'Extracted':dead?'Lost in Frostfall':'Expedition abandoned';
+      const message=rescue&&completed?rescue.person+' reached the New Lands':
+        completed?mission.name+' complete':escaped?(rescue?'Extracted without '+rescue.person:'Extracted'):
+        dead?'Lost in Frostfall':'Expedition abandoned';
       p.history.unshift('Frostfall · '+message+' · '+secured.length+' secured · +'+xp+' XP · +'+credits+' credits');
       return message;
     });

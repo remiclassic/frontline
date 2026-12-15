@@ -156,6 +156,35 @@
   .ffMissions b {font:600 1.2em/1.3 Georgia,serif}
   .ffMissions small {margin-top:.17em}
   .ffMissions em {color:var(--gold);white-space:nowrap;font-size:.93em;font-style:normal}
+  .ffMissions .ffRescueOrder {
+    background:linear-gradient(125deg,#134947,#142b3e 80%);border-color:#78ecd291;gap:.6em;
+    svg {width:3.75em;flex:none;color:#8bead6}
+    span {flex:1}
+    strong {display:block;font-size:.76em;color:#9aefd9;margin-bottom:.23em}
+    &[aria-pressed=true]{background:linear-gradient(120deg,#28534c,#122e37);border-color:var(--gold);box-shadow:inset 3px 0 var(--gold)}
+    &:hover {border-color:#fff1ce}
+  }
+  .ffManifest {display:flex;align-items:center;justify-content:space-between;gap:.4em;flex-wrap:wrap;margin-bottom:.39em}
+  .ffManifest strong {font-size:.75em}
+  .ffManifest button {padding:.38em .58em;font-size:.84em}
+  .ffManifest button:disabled {color:#89dcc6;background:#143635}
+  .ffPassenger {padding:.74em .84em;background:#183e4290;border-left:2px solid #86ecd3}
+  .ffPassenger strong {color:#a2f5dd}
+  .ffPassenger p {margin:.4em 0 0}
+  .ffPassenger button {margin-top:.53em}
+  .ffLandfall {
+    display:flex;gap:1em;align-items:center;padding:.75em 1em;margin:.45em 0;
+    background:repeating-linear-gradient(0deg,#64371807 0 1px,transparent 1px 5px),linear-gradient(112deg,#f5ebcc,#d8c5a1);
+    border-radius:.2em;box-shadow:inset 0 0 0 3px #f9eccc,inset 0 0 0 4px #58442f66;
+    svg {color:#206561;width:4.8em;flex:none;transform:rotate(-9deg)}
+    strong {font-size:.78em;color:#205550}
+    p {font:italic 1.04em/1.35 Georgia,serif;color:#302c24;margin:.22em 0 0}
+  }
+  @media(max-height:490px),(max-width:690px){
+    .ffLandfall {padding:.65em;gap:.56em}
+    .ffLandfall svg,.ffMissions .ffRescueOrder svg {width:2.7em}
+    .ffLandfall p {font-size:.95em}
+  }
   .ffRole {padding:.3em .65em;gap:.6em}
   .portrait-frame {width:32px;height:32px}
   ul {padding:0;margin:0;list-style:none}
@@ -182,7 +211,7 @@
 #ui .ffReport .ffBook {
   width:min(810px,94vw);
   h2 {font-size:clamp(24px,5.5vh,46px)}
-  .ffSummary {padding:var(--space);border-bottom:1px solid var(--line)}
+  .ffSummary {padding:var(--space);border-bottom:1px solid var(--line);overflow:auto;min-height:0}
   .ffSummary p {margin-top:.35em}
   footer {justify-content:flex-end}
   section {min-height:0}

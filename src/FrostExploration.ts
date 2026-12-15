@@ -12,7 +12,7 @@ import {FrostBreach} from './sim/FrostBreach';
 import {FrostRoomView} from './render/FrostRoomView';
 import {callFor,effectSite} from './sim/FrostEvents';
 import {FrostEventView} from './render/FrostEventView';
-import {moveFrostParty,rideRail} from './sim/FrostRail';
+import {moveFrostParty,passengerDelay,rideRail} from './sim/FrostRail';
 import {frostPower,frostRailStops,frostResearch,frostVaultLift,frostGarage,frostGarageLift} from './world/Frostfall';
 import {frostFixtures,frostMerchants,frostVenues,FrostfallVenueSession} from './world/FrostfallVenues';
 import {atLot,atYard,cases,closeTo,favors,homePoint,life,names,pace,residents,type CityAction} from './core/FrostLife';
@@ -182,6 +182,8 @@ export class FrostExploration{
         return '[E] No service · Locate station breaker';
       }
       const dest=frostRailStops[1-station];
+      const delay=passengerDelay(m);
+      if(delay)return delay;
       if(pressed){
         const ok=rideRail(m,station);
         if(ok){
@@ -196,6 +198,8 @@ export class FrostExploration{
     const lift=stops.findIndex(q=>closeTo(p,q,2.1)&&near(q));
     if(lift>=0){
       const dest=stops[1-lift];
+      const delay=passengerDelay(m);
+      if(delay)return delay;
       if(pressed)this.trip(moveFrostParty(m,dest),dest.name);
       return '[E] Freight lift · '+dest.name;
     }

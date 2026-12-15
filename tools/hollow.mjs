@@ -17,7 +17,7 @@ try{
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,240))}});
-  page.setDefaultTimeout(has('night')?120000:45000);
+  page.setDefaultTimeout(has('night')||has('rescue')?120000:45000);
   const click=async selector=>{
     const el=page.locator(selector+':visible').first();
     await (touch?el.tap():el.click());
@@ -36,7 +36,10 @@ try{
     await page.waitForFunction(()=>__game.state==='playing'&&__game.match?.time>.26);
     console.log('World ms',await page.evaluate(()=>__game.loadMs));
   };
-  if(has('night')&&!art){
+  if(has('rescue')){
+    const {rescue}=await import('./frostrescue.mjs');
+    await rescue({page,touch,click,deploy,url,art,dir,has});
+  }else if(has('night')&&!art){
     const {watch}=await import('./frostnight.mjs');
     await watch({page,touch,click,snap,deploy,url});
   }else if(has('survivors')){

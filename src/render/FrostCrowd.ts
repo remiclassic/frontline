@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import { smoothstep } from '../core/math';
+import { smoothstep, yawTo } from '../core/math';
 import { frostCitizens, type CrowdPose, type FrostCitizen, type Occupation } from '../sim/FrostCrowd';
 import { frostFlight } from '../sim/FrostFlight';
 import { survivorFright } from '../sim/FrostSurvivors';
@@ -10,6 +10,8 @@ import { FIGURE } from './creatures/Figure';
 import type { CharacterId } from './creatures/Fox';
 import { CHARACTERS } from './creatures/Species';
 import { crowdCoat,crowdDistant,crowdHead,crowdLimb,crowdProp,crowdShadow,crowdTrim } from './FrostCrowdArt';
+import { rescueLight } from './FrostRescueArt';
+import { frostRescues } from '../sim/FrostRescue';
 
 type Pool=T.InstancedMesh;
 const sides=[-1,1];
@@ -17,6 +19,11 @@ const pi=Math.PI;
 const bend=(a:number,b:number,d:number)=>Math.acos(Math.min(1,Math.max(-1,(a*a+d*d-b*b)/(2*a*d))));
 const maxNear=48;
 const names=new Set(frostCitizens.map(p=>p.species));
+const passengers=frostRescues.map<FrostCitizen>(q=>({
+  ...q,job:'guide',yaw:Math.PI,phase:q.district==='outer'?.41:q.district==='hollow'?.65:.29,
+  species:q.district==='outer'?'rabbit':q.district==='hollow'?'badger':'fox',
+  coat:0xffb62e,size:q.district==='hollow'?1.12:1.055,
+}));
 
 /** Instance one skeleton segment across all the residents in view. There
  * are no per-resident scene nodes or animation mixers. The detailed heads
@@ -45,6 +52,10 @@ export class FrostCrowd {
   private readonly portraits=new Map<CharacterId,number>();
   private readonly trim=new Map<CharacterId,number>();
   private readonly held=new Map<Occupation,number>();
+  private readonly packs=new Map<CharacterId,number>();
+  private readonly signal:number;
+  private readonly wick=new T.Vector3();
+  lamp?:T.Vector3;
   private readonly details:T.BatchedMesh;
   private readonly slots:number[]=[];
   private used=0;
@@ -64,6 +75,8 @@ export class FrostCrowd {
     for(const job of new Set(frostCitizens.map(p=>p.job))){
       this.held.set(job,add(crowdProp(job)));
     }
+    this.signal=add(rescueLight());
+    for(const p of passengers)this.packs.set(p.species,add(crowdTrim(p.species,true)));
     const vertices=parts.reduce((n,g)=>n+g.getAttribute('position').count,0);
     const batch=this.details=new T.BatchedMesh(maxNear*3,vertices,0,sharedMat);
     batch.name='Residents · faces, winter wear and parcels';
@@ -105,7 +118,7 @@ export class FrostCrowd {
     pool.setMatrixAt(slot,local.matrix.premultiply(parent.matrix));
     if(color!==undefined)pool.setColorAt(slot,this.dye.setHex(color));
   }
-  private pose(person:FrostCitizen,p:CrowdPose,t:number,range:number){
+  private pose(person:FrostCitizen,p:CrowdPose,t:number,range:number,passenger=false){
     const {species,job,phase,size,coat}=person,f=FIGURE[species],q=phase*pi*2;
     const {pace,huddle,attention,lookUp,alarm}=p;
     const {base,chest}=this,clock=t*(.81+.41*phase);
@@ -139,7 +152,7 @@ export class FrostCrowd {
     chest.updateMatrix();
     chest.matrix.premultiply(base.matrix);
     this.part(this.coat,chest,0,0,0,0,0,0,width,f.torso,1,coat);
-    this.part(this.trim.get(species)!,chest,0,0,0,0,0,0,width,f.torso,1);
+    this.part((passenger?this.packs:this.trim).get(species)!,chest,0,0,0,0,0,0,width,f.torso,1);
     const face=(range<15?this.portraits:this.heads).get(species)!;
     const neck=(CHARACTERS[species]?.headY??.521)*f.torso;
     this.part(face,chest,0,neck,-.011,
@@ -196,9 +209,20 @@ export class FrostCrowd {
         const shelter=Math.max(alarm,crouch?.59+.19*breath:0);
         upper+=(1.28-upper)*shelter;
         lower+=(3.38-lower)*shelter;
+        if(passenger&&hide){
+          upper+=.31+.031*breath;
+          lower+=.34;
+        }
         inward*=1-shelter;
         spread+=(.31-spread)*shelter;
         upper+=tremor;
+      }
+      if(passenger&&carrying){
+        // Hold the signal clear of raised knees. A shorter arc on the
+        // running arm keeps the weight of the lamp below the wrist.
+        upper=.46+.37*cover+.23*swing;
+        lower=1.35+.82*cover+.26*swing+.072*breath;
+        spread=.41;inward=.22;
       }
       const shoulder=.47*f.torso;
       const elbowX=s*(f.shoulder+Math.sin(spread)*f.arm*Math.cos(upper));
@@ -206,14 +230,45 @@ export class FrostCrowd {
       const elbowZ=-f.arm*Math.sin(upper);
       this.part(this.sleeve,chest,s*f.shoulder,shoulder,0,upper,0,s*spread,1,f.arm/.276,1,coat);
       this.part(this.hand,chest,elbowX,elbowY,elbowZ,lower,-s*inward,0,1,f.fore/.31,1);
-      if(carrying&&range<32){
+      if(carrying&&(range<32||passenger)){
         const x=elbowX+Math.sin(lower)*f.fore*Math.sin(inward);
         const y=elbowY-Math.cos(lower)*f.fore;
         const z=elbowZ-Math.sin(lower)*f.fore*Math.cos(inward);
-        if(job==='bundle')this.part(this.held.get(job)!,chest,0,.252,-.294,-.19,0,tremor);
+        if(passenger){
+          this.part(this.signal,chest,x,y,z,-lean+.141*swing,0,.066*sway);
+          this.lamp=this.wick.set(0,-.282,0).applyMatrix4(this.local.matrix);
+        }else if(job==='bundle')this.part(this.held.get(job)!,chest,0,.252,-.294,-.19,0,tremor);
         else this.part(this.held.get(job)!,chest,x,y,z,-lean+.055*swing);
       }
     }
+  }
+  /** Give the passenger the first slot in the existing crowd batches, so
+   * even a busy evacuation cannot demote them to a distant silhouette. */
+  private passenger(t:number,eye:{x:number;y:number;z:number}){
+    this.lamp=undefined;
+    const e=this.m.frostfall?.escort;
+    if(!e)return;
+    const {x,y,z}=e.pos;
+    // On a tight turn the follower can pass through the shoulder camera.
+    // Clip only at the lens, keeping their feet on the recorded trail.
+    const clearance=Math.max(0,eye.y-y-1.72,y-eye.y);
+    if(e.following&&Math.hypot(eye.x-x,eye.z-z,clearance)<.68)return;
+    const d=Math.hypot(eye.x-x,eye.y-y,eye.z-z);
+    this.bounds.center.set(x,y+.95,z);
+    if(d>49||this.camera&&!this.frustum.intersectsSphere(this.bounds))return;
+    const who=passengers.find(p=>p.id===e.rescue.id);
+    if(!who)return;
+    const hide=e.phase==='hiding',fear=e.phase==='frightened';
+    const player=this.m.player.pos;
+    const pace=Math.min(1,e.speed/2.6);
+    const yaw=hide?(e.distance<5?yawTo(player.x-x,player.z-z):-2.91):e.yaw;
+    this.base.position.set(x,y+.054,z);this.base.rotation.set(0,yaw,0);
+    this.base.scale.setScalar(who.size);this.base.updateMatrix();
+    this.pose(who,{x,y,z,yaw,distance:e.stride,pace,alarm:fear?1:hide?.85:.21,
+      huddle:hide?.84:fear?.92:0,lookUp:hide?.33:.16,
+      attention:(1-pace)*(hide?.69:.56),breakTime:false,
+      flight:hide||fear?'hiding':pace>.44?'running':undefined},t,d,true);
+    this.visible++;
   }
   draw(motion:boolean,breach?:Breach){
     const {m,camera}=this,city=m.frostfall!.city,player=m.player.pos;
@@ -228,6 +283,7 @@ export class FrostCrowd {
       this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       this.frustum.setFromProjectionMatrix(this.projection,camera.coordinateSystem,camera.reversedDepth);
     }
+    this.passenger(motion?t:0,eye);
     for(const who of frostCitizens){
       // Walls and floors hide interior figures beyond the closest block.
       const fleeing=flight.state(who.id);
