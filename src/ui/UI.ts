@@ -1677,7 +1677,7 @@ export class UI {
     $('markers').classList.toggle('hidden',pc.watchingDrop);
     const celebrating=!!activeCelebration(p,m.time);
     $('hud').classList.toggle('celebrating',celebrating);
-    const showCh = alive && !celebrating && !pc.watchingDrop && !pc.freeLook && !pc.build.open && (inVeh ? primary || !!mount : !pc.scoped && !this.game.vm?.aimDotVisible);
+    const showCh = alive && !celebrating && !pc.watchingDrop && !pc.freeLook && !pc.build.open && (inVeh ? primary || !!mount : !p.holstered && !pc.scoped && !this.game.vm?.aimDotVisible);
     ch.style.opacity = showCh ? (!inVeh && p.sprinting ? '0.35' : '1') : '0';
     ch.classList.toggle('missile', mount?.kind === 'missile');
     const cycling = primary && p.vehicle!.cooldown > 0 && (!p.vehicle!.mech || !p.vehicle!.ammo || p.vehicle!.mech.frame === 'siege');
@@ -2070,7 +2070,11 @@ export class UI {
     } else if (p.state === 'alive') {
       const sl = p.slot, d = sl.def;
       const a = $('ammo');
-      if (isFieldWeapon(d.id)) {
+      if (p.holstered) {
+        setHTML(a, '<small style="margin:0">HANDS FREE</small>');
+        setClass(a,'ammo');
+      }
+      else if (isFieldWeapon(d.id)) {
         setHTML(a,d.id==='emberwake'?Math.ceil(100*sl.ammo/d.mag)+'<small>% FUEL</small>':sl.ammo+'<small> PULSES</small>');
         setClass(a,'ammo'+(sl.ammo<=d.mag*.25?' low':''));
       }
@@ -2080,8 +2084,13 @@ export class UI {
       else if (d.kind==='optic') { setHTML(a,pc.opticZoom+'×<small> REPORT</small>'); setClass(a,'ammo'); }
       else if (d.kind === 'ammo' || d.kind === 'sandbag') { setHTML(a, `${sl.ammo}<small>/ ${d.mag}</small>`); setClass(a, 'ammo'); }
       else { setHTML(a, `<small style="margin:0">${d.kind === 'medkit' ? 'HOLD FIRE TO HEAL' : 'HOLD FIRE TO REPAIR'}</small>`); setClass(a, 'ammo'); }
-      setText($('wname'), d.name);
-      if (!g.touch) setHTML($('slots'), p.slots.map((s, i) => `<span data-k="Digit${i + 1}" class="slot ${i === p.cur ? 'on' : ''}"><b>${i + 1}</b>${s.def.name.split(' ').slice(-1)[0]}</span>`).join('') + `<span data-k="KeyG" class="slot ${p.grenades ? '' : 'empty'}"><b>G</b>${p.grenades}× Frag</span><span data-k="KeyT" class="slot ${p.smokes ? '' : 'empty'}"><b>T</b>${p.smokes}× Smoke</span>`);
+      setText($('wname'), p.holstered ? g.touch ? 'Tap Draw' : g.input.padActive ? 'RT to draw' : 'Click or pick a slot' : d.name);
+      if (!g.touch) {
+        const key = g.input.padActive ? 'View + X' : keyName(g.settings.data.binds.Quote ?? 'Quote');
+        setHTML($('slots'), p.slots.map((s, i) => `<span data-k="Digit${i + 1}" class="slot ${!p.holstered && i === p.cur ? 'on' : ''}"><b>${i + 1}</b>${s.def.name.split(' ').slice(-1)[0]}</span>`).join('')
+          + `<span data-k="Quote" class="slot ${p.holstered ? 'on' : ''}"><b>${esc(key)}</b>${p.holstered ? 'Draw' : 'Holster'}</span>`
+          + `<span data-k="KeyG" class="slot ${p.grenades ? '' : 'empty'}"><b>G</b>${p.grenades}× Frag</span><span data-k="KeyT" class="slot ${p.smokes ? '' : 'empty'}"><b>T</b>${p.smokes}× Smoke</span>`);
+      }
     }
     // squad
     const ordName: Record<string, string> = { none: 'Free', follow: 'Follow', attack: 'Attack', defend: 'Defend', hold: 'Hold', regroup: 'Regroup' };

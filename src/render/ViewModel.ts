@@ -107,6 +107,7 @@ export class ViewModel {
   private glowId='';
   private readonly finish?:number[];
   private readonly charm?:string;
+  private stow=0;
   cur='rifle';
 
   constructor(private camera:THREE.Camera,_team:number,look:Look|null=null,
@@ -177,7 +178,7 @@ export class ViewModel {
     this.models[this.cur].mesh.visible=false;
     this.modelFor(id);
     this.cur=id;
-    this.pending=this.enter=0;
+    this.pending=this.enter=this.stow=0;
     this.palms[0].reset();this.palms[1].reset();
     this.controls?.reset();
     // Preserve the object subscribed to the match event bus.
@@ -229,7 +230,15 @@ export class ViewModel {
     this.layer.resize((this.camera as THREE.PerspectiveCamera).aspect,opt.viewFov);
     const cockpit=!!(pc.cockpit&&p.vehicle&&p.state==='alive');
     if(this.mechCabin)this.mechCabin.root.visible=false;
-    this.root.visible=cockpit||(!p.showBody&&!p.vehicle&&!pc.scoped&&p.state==='alive'&&p.knockdownT<=0);
+    const treating=pc.using&&(pc.treatProg>0||pc.reviveTarget?.reviver===p);
+    const empty=p.holstered&&!treating;
+    const drawing=!empty&&this.stow>0;
+    // Lower the actual item once. Entering first person with empty hands
+    // must not bring it back into view, even for a single frame.
+    this.stow=empty?(this.root.visible&&this.mount.visible?Math.min(1,this.stow+dt/.15):1):0;
+    const free=this.stow>=1;
+    const reaching=p.climbing||p.swimming||p.vaulting||!!p.dragging||p.gait.scramble>0;
+    this.root.visible=cockpit||(!p.showBody&&!p.vehicle&&!pc.scoped&&p.state==='alive'&&p.knockdownT<=0&&(!free||reaching));
     if(p.vehicle)this.motion.switching=.28;
     if(!this.root.visible||cockpit){
       this.pending=0;
@@ -269,13 +278,15 @@ export class ViewModel {
       return;
     }
     this.enter=0;
-    const wanted=pc.using&&(pc.treatProg>0||pc.reviveTarget?.reviver===p)?'bandage':p.slot.def.id;
+    const wanted=treating?'bandage':p.slot.def.id;
     // Keep the old item in hand during the lowering phase. All gameplay
     // decisions still use the controller's slot and timers.
-    if(wanted!==this.cur){
+    if(empty){
+      this.pending=.095*this.stow;
+    }else if(wanted!==this.cur){
       const treatment=wanted==='bandage'||this.cur==='bandage';
       if(pc.switchT>0||treatment)this.pending+=dt;
-      if(this.pending>=.095||(!treatment&&pc.switchT<=.185)){
+      if(drawing||this.pending>=.095||(!treatment&&pc.switchT<=.185)){
         this.models[this.cur].pulse?.(-1);
         this.models[this.cur].mesh.visible=false;
         if(treatment)this.motion.switching=.184;
@@ -293,7 +304,7 @@ export class ViewModel {
     const reach=motion.reach;
     const throwing=id==='grenade'&&motion.toss>0;
     const swing=Math.sin(motion.toss/.38*Math.PI);
-    model.mesh.visible=reach<(motion.action==='scramble'?.88:.55)&&!(throwing&&swing>.38);
+    model.mesh.visible=!free&&reach<(motion.action==='scramble'?.88:.55)&&!(throwing&&swing>.38);
     // Hand off from the HUD only once the sight actually covers screen centre.
     const sight=this.spare.copy(model.sight).applyMatrix4(this.mount.matrix);
     this.dot.visible=model.dot&&model.mesh.visible&&pc.ads>.8&&Math.abs(sight.x)<1e-6&&Math.abs(sight.y)<1e-6;
@@ -332,6 +343,7 @@ export class ViewModel {
         // Clear the underside before sweeping across. The broad case rests
         // on an open palm, narrower pieces close into the curled fingers.
         offset.x-=arc*arc*.091;offset.y-=arc*.121;
+      if(free&&reach<.26)arm.group.visible=false;
         const flat=model.magEdge.x<-.04?.95:.13;
         open=THREE.MathUtils.lerp(flat*k,1,THREE.MathUtils.smoothstep(arc,0,.65));
       }

@@ -56,6 +56,8 @@ export class ActionLayers {
   private requestedAt?:number;
   private slotId='';
   private previousId='';
+  private holstered=false;
+  fromEmpty=false;
   fromSlot=-1;
   swapPhase=1;
   heldSlot=0;
@@ -77,41 +79,58 @@ export class ActionLayers {
       this.spawn=s.spawnCount;
     }
     const duration=.32*s.handling.swap;
-    const changed=this.slot!==s.cur;
+    const changed=this.slot!==s.cur||this.holstered!==s.holstered;
     const cancel=fresh||blocked||I.using||s.reloadT>0||t-s.throwAt<.42||s.gait.wallRun>0||
       t-this.time>.25||dt>.25||(!changed&&this.slotId!==s.slot.def.id)||
       (this.fromSlot>=0&&s.slots[this.fromSlot]?.def.id!==this.previousId);
-    if(cancel||(changed&&!this.requested&&!I.playback)){
+    if(cancel||(changed&&(!this.requested&&!I.playback||s.holstered&&this.holstered))){
       this.fromSlot=-1;
     }else if(changed){
-      // Interrupt the leg actually on screen. An unfinished draw retraces
-      // its path, and going back to the original slot reverses the stow.
-      let phase:number;
-      if(this.fromSlot>=0 && this.swapPhase<DRAW_START){
-        phase=this.swapPhase;
+      // Preserve the leg that's on screen. A stow ends with a hand
+      // dropping to the side, a draw starts with the reverse reach.
+      const age=this.swapPhase;
+      const stowing=this.fromSlot>=0&&!this.fromEmpty&&age<STOW_END;
+      const empty=this.fromSlot<0?this.holstered:!stowing&&(this.holstered||age<DRAW_START);
+      let phase=0;
+      if(empty){
+        if(s.holstered){
+          // Return to rest before the incoming item has left its mount.
+          phase=1-(1-STOW_END)*Math.min(1,age/DRAW_START);
+          this.fromSlot=this.slot;
+          this.previousId=this.slotId;
+        }else{
+          if(this.holstered&&this.fromSlot===s.cur)phase=DRAW_START*(1-age)/(1-STOW_END);
+          this.fromSlot=s.cur;
+          this.previousId=s.slot.def.id;
+        }
       }else{
-        this.fromSlot=this.slot;
-        this.previousId=this.slotId;
-        phase=STOW_END*(1-this.swapPhase)/(1-DRAW_START);
+        if(stowing)phase=age;
+        else{
+          this.fromSlot=this.slot;
+          this.previousId=this.slotId;
+          phase=STOW_END*(1-age)/(1-DRAW_START);
+        }
+        if(!s.holstered&&s.cur===this.fromSlot)phase=1-(1-DRAW_START)*Math.min(1,phase/STOW_END);
       }
-      if(s.cur===this.fromSlot)phase=1-(1-DRAW_START)*Math.min(1,phase/STOW_END);
+      this.fromEmpty=empty&&!s.holstered;
       this.swapAt=(this.requestedAt??t)-phase*duration;
     }
     // Zoom and construction also emit switch. Consume a same-slot event now.
     this.requested=false;
     this.requestedAt=undefined;
     this.time=t;
+    this.holstered=s.holstered;
     this.slot=s.cur;
     this.slotId=s.slot.def.id;
     if(this.fromSlot>=0&&s.slots[this.fromSlot]?.def.id!==this.previousId)this.fromSlot=-1;
     const age=this.swapPhase=this.fromSlot<0?1:clamp((t-this.swapAt)/duration,0,1);
-    if(age>=1)this.fromSlot=-1;
+    if(age>=1){this.fromSlot=-1;this.fromEmpty=false;}
     this.heldSlot=this.fromSlot>=0&&age<STOW_END?this.fromSlot:s.cur;
     this.swap=this.fromSlot<0?0:Math.sin(age*Math.PI);
     const throwWeight=blocked?0:sample(cast,(t-s.throwAt)/.42,this.right);
     this.toss=throwWeight;
     const reloading=!blocked&&s.reloadT>0&&s.slot.def.reload>0;
-    const active=blocked||reloading||s.sprinting||this.swap>0||throwWeight>0||I.using;
+    const active=blocked||s.holstered||reloading||s.sprinting||this.swap>0||throwWeight>0||I.using;
     const aim=active?0:I.aim??s.aimWeight;
     this.aim=damp(this.aim,aim,28,dt);
     const obstruction=active?0:(I.obstruction??0)*(1-.82*this.aim);

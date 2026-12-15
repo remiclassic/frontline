@@ -87,6 +87,7 @@ export class Input {
       if(!this.active && !this.capture && (!this.exploring || target?.closest?.('button,input,select') || e.code==='Tab') && (e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow')))return;
       if (e.code === 'Tab' || e.code === 'F3' || e.code === 'Space' || e.code.startsWith('Arrow') || ((e.ctrlKey || e.altKey || e.code === 'AltLeft') && this.active)) e.preventDefault();
       if (target?.tagName === 'INPUT' && !cameraKey) return;
+      if (e.code === 'Quote' && this.active) e.preventDefault(); // Firefox quick find
       if (e.code === 'F1') e.preventDefault();
       if(cameraKey)e.preventDefault();
       if (e.repeat) return;
@@ -274,9 +275,9 @@ export class Input {
         if (!b.pressed || !PAD[i]) return;
         if (i === 4 && this.padDive) return;
         if (shortcuts && (i===8 || i===13)) return;
-        // Latch until release so letting go of View first won't jump or crouch.
-        if (i===0 || i===1) {
-          const key=i===0?'Minus':'Equal';
+        // Latch until release so letting go of View first won't jump, crouch or reload.
+        if (i===0 || i===1 || i===2) {
+          const key=i===0?'Minus':i===1?'Equal':'Quote';
           if (this.padHeld.has(key) || shortcuts && !this.padHeld.has(PAD[i])) {
             this.viewButton=view?'used':'up';
             held.add(key);

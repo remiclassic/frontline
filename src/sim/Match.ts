@@ -1275,7 +1275,7 @@ export class Match {
 
   /** Resolve a single attack. Each swing or volley incurs one cooldown. */
   fireGun(s: Soldier, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number) {
-    if(this.frostfall?.quiet(s))return;
+    if(s.holstered||this.frostfall?.quiet(s))return;
     const slot = s.slot, def = slot.def, item = arsenalItem(def.id);
     const melee = item?.family === 'melee';
     if(isFieldWeapon(def.id) && (slot.ammo<=0 || s.vehicle || s.state!=='alive' || s.swimming))return;

@@ -497,6 +497,7 @@ body.touch.mobile-full {--hud-end:calc(var(--r) + 3 * var(--top-step))}
 #touch:not(.m-foot) .t-more {height:min(240px,calc(100dvh - var(--t) - var(--b) - 47px))}
 #touch.m-downed .t-more {height:68px}
 #touch:not(.m-foot) .t-more .t-m-emotes {display:none}
+#touch:not(.m-foot) .t-m-holster, #touch.building .t-m-holster {display:none}
 #touch.m-downed .t-more .t-btn:not(.t-m-score,.t-m-pack,.t-m-shop) {display:none}
 .touch #train div { padding:0 }
 .touch #mapOverlay .map-side h3 { padding-right:92px }

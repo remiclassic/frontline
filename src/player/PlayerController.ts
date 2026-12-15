@@ -74,6 +74,7 @@ export class PlayerController {
   landDip = 0;
   swayX = 0; swayY = 0;
   switchT = 0;
+  private drawPressed = false;
   spread = 0.02;
   readonly build = new FieldConstruction();
   private dismantling: Structure | null = null;
@@ -188,6 +189,7 @@ export class PlayerController {
       this.focus = null;
       this.prompt = '';
       this.switchT = 0.18;
+      this.drawPressed = false;
     });
     m.ev.on('spawn', (s: Soldier) => {
       if (!s.isPlayer) return;
@@ -215,6 +217,7 @@ export class PlayerController {
       this.vaultT=0;s.airborne=s.vaulting=false;
       this.onGround = true; this.ads = 0; this.recoilP = this.recoilY = 0; this.giveUp = 0; this.crouchToggle = false; this.proneToggle = false; this.lean = 0; this.vaultT = this.ladderRelease = 0; this.ladder = null;
       this.switchT = 0.3;
+      this.drawPressed = false;
       this.freeYaw = this.freePitch = 0;
       // the selector stays where the player last left it for each weapon
       for (const sl of s.slots) { const k = this.settings.data.fireModes[sl.def.id]; if (k !== undefined) sl.mode = k % sl.def.modes.length; }
@@ -461,7 +464,7 @@ export class PlayerController {
     if(s.celebration&&(inp.buttons[0]||inp.buttons[2]||inp.btnPressed[0]||inp.btnPressed[2]||
       inp.wheel||inp.moveX||inp.moveY||inp.down('KeyW')||inp.down('KeyS')||inp.down('KeyA')||inp.down('KeyD')||
       inp.hit('KeyW')||inp.hit('KeyS')||inp.hit('KeyA')||inp.hit('KeyD')||
-      inp.hit('KeyV')||inp.hit('BracketRight')||inp.hit('KeyE')||inp.hit('KeyF')||inp.hit('Space')||
+      inp.hit('KeyV')||inp.hit('BracketRight')||inp.hit('Quote')||inp.hit('KeyE')||inp.hit('KeyF')||inp.hit('Space')||
       inp.hit('KeyI')||inp.hit('KeyR')||inp.hit('KeyB')||inp.hit('Slash')||inp.hit('Minus')||inp.hit('Equal')))
       stopCelebration(s);
     const posing=!!activeCelebration(s,this.m.time);
@@ -733,7 +736,7 @@ export class PlayerController {
     if (st.toggleAim || inp.touchMode) { if (on && inp.btnPressed[2]) this.aimOn = !this.aimOn; if (wantSprint || s.reloadT > 0) this.aimOn = false; }
     const melee = arsenalItem(def.id)?.family === 'melee';
     if (melee || this.build.open || this.watchDrop?.modifier || (inp.touchMode && def.kind!=='gun' && def.kind!=='optic')) this.aimOn = false;
-    const aiming = on && !this.build.open && !this.watchDrop?.modifier && !dodging && !travel.kind && !wall.scrambling && !melee && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
+    const aiming = on && !s.holstered && !this.build.open && !this.watchDrop?.modifier && !dodging && !travel.kind && !wall.scrambling && !melee && (st.toggleAim || inp.touchMode ? this.aimOn : inp.buttons[2]) && (def.kind === 'gun' || def.kind === 'optic') && s.reloadT <= 0 && this.switchT <= 0 && !wantSprint && !this.freeLook;
     s.sprinting = wantSprint && !s.crouch;
     this.ads = damp(this.ads, aiming ? 1 : 0, 16 / s.handling.ads, dt);
     if (inp.touchMode && aiming && def.kind==='gun') {
@@ -948,6 +951,23 @@ export class PlayerController {
     return true;
   }
 
+  private selectItem(s:Soldier, slot:number, holstered=false) {
+    if(s.cur===slot && s.holstered===holstered)return;
+    // A trigger press used to draw must be released before it can also
+    // activate the item, even if held through the whole draw animation.
+    if(s.holstered || holstered)this.drawPressed=!!this.input.buttons[0];
+    if(holstered){
+      this.touchSight=undefined;
+      this.aimOn=this.scoped=false;
+      this.ads=this.bloom=s.aimWeight=0;
+    }
+    s.cur=slot;
+    s.holstered=holstered;
+    s.reloadT=s.burstLeft=0;
+    this.switchT=.32*s.handling.swap;
+    this.m.ev.emit('switch');
+  }
+
   private afterMove(s: Soldier, hs: number, dt: number) {
     const m = this.m, inp = this.input, on = inp.active && !this.lookFrozen;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
@@ -974,22 +994,27 @@ export class PlayerController {
     if (on) this.abilities.handle(m,inp,inp.touchMode && this.settings.data.touchAutoAbilities);
 
     // --- equipment
-    if (on) {
+    if(!inp.buttons[0])this.drawPressed=false;
+    if (on && inp.hit('Quote')) {
+      this.selectItem(s,s.cur,!s.holstered);
+    } else if (on) {
       for (let i = 0; i < s.slots.length; i++) {
         if (!inp.hit('Digit' + (i + 1))) continue;
         // Keep D-pad left for primary. A second right press draws melee.
         let next=i;
-        if (inp.padActive && i===1 && s.cur===1) {
+        if (inp.padActive && i===1 && s.cur===1 && !s.holstered) {
           const blade=s.slots.findIndex(slot=>arsenalItem(slot.def.id)?.slot==='melee');
           if (blade>=0) next=blade;
         }
-        if (s.cur !== next) { s.cur = next; s.reloadT = 0; s.burstLeft = 0; this.switchT = 0.32 * s.handling.swap; m.ev.emit('switch'); }
+        this.selectItem(s,next);
       }
       // the mouse wheel steps through the equipment
-      if (inp.wheel && this.switchT <= 0.1) { s.cur = (s.cur + (inp.wheel > 0 ? 1 : s.slots.length - 1)) % s.slots.length; s.reloadT = 0; s.burstLeft = 0; this.switchT = 0.32 * s.handling.swap; m.ev.emit('switch'); }
+      if (inp.wheel && this.switchT <= 0.1) this.selectItem(s,(s.cur+(inp.wheel>0?1:-1)+s.slots.length)%s.slots.length);
+      if (s.holstered && !this.freeLook && !this.watchDrop?.modifier && (inp.btnPressed[0] || inp.btnPressed[2]))
+        this.selectItem(s,s.cur);
     }
     const sl = s.slot, d = sl.def;
-    const lmb = on && inp.buttons[0], click = on && inp.btnPressed[0];
+    const lmb = on && !this.drawPressed && inp.buttons[0], click = on && !this.drawPressed && inp.btnPressed[0];
     const ready = s.cooldown <= 0 && s.reloadT <= 0 && this.switchT <= 0 && !s.sprinting && !this.freeLook && this.treatProg <= 0 && !s.dragging;
     // out of breath or pinned down: the weapon is harder to hold steady
     const tired = clamp((0.4 - s.stamina) / 0.4, 0, 1);
@@ -998,7 +1023,9 @@ export class PlayerController {
     const brace = s.wallBrace * (1-smoothstep(.25,2,hs));
     const stance = s.prone ? .55 : (s.crouch && !this.actions.travel.sliding ? .75 : 1) * lerp(1 + Math.abs(this.lean)*.15, .8, brace);
     this.spread = d.kind === 'gun' ? lerp(d.hip, d.ads, this.ads) * (hs > 1 ? 1.5 : 1) * stance * (s.climbing ? 2.5 : 1) * (this.onGround ? 1 : 2.4) * unsteady + this.bloom : 0.012;
-    if (arsenalItem(d.id)?.family === 'melee') {
+    if (s.holstered) {
+      this.spread=0;
+    } else if (arsenalItem(d.id)?.family === 'melee') {
       this.spread = 0;
       if ((lmb || click) && ready) {
         this.prepareEye(s, dt);

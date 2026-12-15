@@ -96,6 +96,8 @@ export class InteractionPose {
   readonly layers=new ActionLayers();
   mounts?:Mounts;
   readonly elbowLift=[0,0];
+  readonly relaxed=[0,0];
+  readonly freeHands=[new Vector3(),new Vector3()];
   readonly transferGrip:Socket={at:[0,0,0],angles:[0,0,0],grip:'wrap'};
   readonly sockets:(Socket|undefined)[]=[undefined,undefined];
   readonly release=[0,0];
@@ -170,6 +172,7 @@ export class InteractionPose {
     this.insert.visible=false;
     this.sockets.fill(undefined);this.release.fill(0);this.elbow=0;
     this.elbowLift.fill(0);
+    this.relaxed.fill(0);
     this.press.fill(0);this.grasp.fill(0);
     this.reaction.apply(s,I,spine);
     const ride=s.vehicle;
@@ -179,7 +182,9 @@ export class InteractionPose {
     this.equipped=undefined;
     const held=s.slots[this.layers.heldSlot].def;
     const selected=held.id;
-    const entry=selected&&!s.treatT?heldArt(selected):undefined;
+    const empty=s.holstered&&this.layers.fromSlot<0&&!s.treatT;
+    const entry=selected&&!s.treatT&&!empty?heldArt(selected):undefined;
+    if(empty)gear.visible=false;
     const arm=entry&&entry.id!=='rifle'?entry:undefined;
     if(arm){
       this.equipped=gear.geometry=this.arm(arm).whole;
@@ -316,6 +321,13 @@ export class InteractionPose {
     // Keep the same shoulder reach and hand targets through an ordinary
     // jump. Only the vault above transfers a hand to world support.
     if(I.reviving||s.vaulting)return;
+    if(empty){
+      this.layers.solve(hands);
+      this.relaxed.fill(1);
+      this.release.fill(1);
+      this.reachDoor(s,I,hips,spine,left,c,sn);
+      return;
+    }
     const kind=held.kind;
     const active=s.treatT>0||I.using;
     const id=s.treatT>0?'bandage':kind==='gun'?undefined:kind;
@@ -430,9 +442,12 @@ export class InteractionPose {
           .sub(delta.copy(edge).applyQuaternion(part.quaternion));
       }
     }
+    this.reachDoor(s,I,hips,spine,left,c,sn);
+  }
+  private reachDoor(s:Soldier,I:RigInput,hips:Group,spine:Group,left:Vector3,c:number,sn:number){
     if(s.airborne)return;
-    const touch=(t-this.doorAt)/.39;
-    if(touch>=0&&touch<1&&!s.reloadT&&!toss){
+    const touch=(I.t-this.doorAt)/.39;
+    if(touch>=0&&touch<1&&!s.reloadT&&!this.layers.toss){
       const d=this.doorLeaf;
       if(d){
         const turn=d.yaw+d.swing*1.45;

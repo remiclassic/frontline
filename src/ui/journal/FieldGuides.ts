@@ -114,9 +114,10 @@ export const fieldGuides: JournalTopic[] = [
       'Pick a kit first. First responder trades one smoke pouch for two dressings. A specialty kit puts a tool in your second slot.',
       'In Arsenal, choose Melee and equip a sword alongside your rifle and pistol. Clear melee leaves that slot empty.',
       'Use the mouse wheel or tap Swap to cycle through your gear. Melee follows class tools on [Digit4] or [Digit5]. From your primary, press D-pad right twice on a controller.',
+      'On foot, press [Quote], hold View and press X, or tap ••• → Holster to walk hands free. Repeat to draw again or choose a slot. In third person, turn on Show stowed weapons on characters to see your gear.',
     ],
     tip: 'Changing kits keeps your melee and Beast Hunt choices. Guided training uses the recommended kit.',
-    tags: 'loadout primary sidearm secondary pistol melee sword gear equipment weapon change character recommended', image: 'warcamp/supplies.webp',
+    tags: 'loadout primary sidearm secondary pistol melee sword gear equipment weapon change character recommended holster draw put away stow unarmed', image: 'warcamp/supplies.webp',
     related: ['abilities', 'match-shop', 'pack'],
   },
   {

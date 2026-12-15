@@ -181,6 +181,7 @@ export class TouchControls {
       } },
       { id: 'm-score', label: 'SCORE', act: () => { this.scoreVisible = true; } },
       { id: 'm-emotes', label:'EMOTES', key:'F2' },
+      { id: 'm-holster', label:'HOLSTER', key:'Quote' },
       { id: 'm-use', label: 'USE', key: 'KeyE' }, { id: 'm-act', label: 'REVIVE · FIX', key: 'KeyF' },
       { id: 'm-bandage', label: 'BANDAGE (HOLD)', key: 'KeyK' }, { id: 'm-smoke', label: 'SMOKE', key: 'KeyT' },
       { id: 'm-build', label: 'BUILD', key: 'KeyB' }, { id: 'm-rally', label: 'RALLY POINT', key: 'Period' },
@@ -344,7 +345,7 @@ export class TouchControls {
       // Only a deliberate pair of taps on open ground counts. Swipes and
       // taps on controls must never prime a shot or activate a tool.
       const p=this.g.match?.player;
-      const canTap=!el && this.shown==='foot' && p?.slot.def.kind==='gun' &&
+      const canTap=!el && this.shown==='foot' && p?.slot.def.kind==='gun' && !p.holstered &&
         arsenalItem(p.slot.def.id)?.family!=='melee' && !this.g.pc?.build.open &&
         !this.g.ui.radialOpen && !this.more.classList.contains('show') &&
         !inp.buttons[0] && t.clientX>=innerWidth*.35;
@@ -500,21 +501,23 @@ export class TouchControls {
     const reload=this.btns.get('reload')!, zoom=mode==='foot' && p?.slot.def.kind==='optic';
     const melee=mode==='foot' && p && arsenalItem(p.slot.def.id)?.family==='melee';
     const b = g.pc?.build, building = mode === 'foot' && !!b?.open;
+    const holstered = mode==='foot' && !building && p?.holstered;
     this.root.classList.toggle('building', building);
     this.root.classList.toggle('placing', building && !!b?.kind);
     this.root.classList.toggle('camp-plan', building && b?.kind === 'camp');
-    this.btns.get('aim')!.style.display = reload.style.display = melee && !building ? 'none' : '';
+    this.btns.get('aim')!.style.display = reload.style.display = holstered || (melee && !building) ? 'none' : '';
     const actionLabel = (id: string, label: string) => {
       const el = this.btns.get(id)!;
       if (el.getAttribute('aria-label') !== label) {
         el.setAttribute('aria-label', label);
-        el.innerHTML = buttonContent(building || (id === 'reload' && zoom) ? '' : id, label);
+        el.innerHTML = buttonContent(building || (id === 'fire' && holstered) || (id === 'reload' && zoom) ? '' : id, label);
       }
     };
-    actionLabel('fire', building ? 'PLACE' : 'FIRE');
+    actionLabel('m-holster', holstered ? 'DRAW' : 'HOLSTER');
+    actionLabel('fire', building ? 'PLACE' : holstered ? 'DRAW' : 'FIRE');
     actionLabel('aim', building ? b.kind ? 'BACK' : 'CLOSE' : 'AIM');
     actionLabel('reload', building ? 'ROTATE' : zoom ? 'ZOOM' : 'RELOAD');
-    const next=mode==='foot' && !building && !melee ? g.pc?.touchZoom : 0;
+    const next=mode==='foot' && !building && !melee && !holstered ? g.pc?.touchZoom : 0;
     this.root.classList.toggle('can-zoom',!!next);
     if(next) {
       const button=this.btns.get('zoom')!;

@@ -142,12 +142,12 @@ export class FieldShop {
 
   private install(slot: Slot, draw: boolean) {
     const p=this.player;
-    if (p.cur===0 && this.active!==slot || draw && p.cur!==0) {
+    if (p.cur===0 && this.active!==slot || draw && (p.cur!==0 || p.holstered)) {
       p.burstLeft=0;
       p.reloadT=0;
       if (draw) p.cooldown=Math.max(p.cooldown,.24);
     }
-    if (draw) p.cur=0;
+    if (draw) { p.cur=0; p.holstered=false; }
     this.active=p.slots[0]=slot;
   }
 

@@ -64,6 +64,12 @@ test('a previous binding on slash keeps its key and frees the old shortcut for t
   expect([lookup('Slash'),lookup('KeyT'),lookup('KeyK')]).toEqual(['KeyT','KeyK','Slash']);
 });
 
+test('a previous binding on apostrophe keeps its key and leaves holster accessible',()=>{
+  vi.stubGlobal('localStorage',{getItem:()=>JSON.stringify({binds:{KeyR:'Quote'}})});
+  const lookup=buildLookup(new Settings().data.binds);
+  expect([lookup('Quote'),lookup('KeyR')]).toEqual(['KeyR','Quote']);
+});
+
 function controller() {
   const buttons=Array.from({length:16},()=>({pressed:false,value:0}));
   const pad={mapping:'standard',connected:true,axes:[0,0,0,0],buttons};
@@ -79,6 +85,22 @@ function controller() {
   };
   return {inp,frame};
 }
+test('View and X toggle holster once without opening the map or reloading on release',()=>{
+  const {inp,frame}=controller();
+  frame(8,2);
+  expect(inp.hit('Quote')).toBe(true);
+  frame(2);
+  expect(inp.hit('Quote') || inp.down('KeyR') || inp.down('KeyM')).toBe(false);
+  frame();
+  frame(8,2);
+  frame(8);
+  frame();
+  expect(inp.hit('KeyM')).toBe(false);
+  frame(2);
+  expect(inp.hit('KeyR')).toBe(true);
+  frame(2,8);
+  expect(inp.hit('Quote')).toBe(false);
+});
 test('View and D-pad Up open the emote wheel without spilling into orders or the map',()=>{
   const {inp,frame}=controller();
   frame(8,12);

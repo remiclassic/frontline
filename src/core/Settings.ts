@@ -111,9 +111,9 @@ function loadSettings(): SettingsData {
     d.binds = {...old, KeyV:old.BracketLeft ?? 'BracketLeft', Period:old.KeyV ?? 'KeyV'};
     delete d.binds.BracketLeft;
   }
-  // Older saves may use a new ability key. Follow the swap chain to find
+  // Older saves may use a new action key. Follow the swap chain to find
   // the physical key left free without moving the player's existing binds.
-  for (const action of ['Minus','Equal','Slash']) {
+  for (const action of ['Minus','Equal','Slash','Quote']) {
     if (!d.binds || d.binds[action] || !Object.values(d.binds).includes(action)) continue;
     const assigned=Object.entries(d.binds);
     let free=action;

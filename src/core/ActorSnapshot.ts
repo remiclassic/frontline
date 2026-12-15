@@ -48,7 +48,7 @@ export function captureActors(roster:readonly Soldier[],fleet:readonly Vehicle[]
     const aiming=!s.isPlayer&&ai ? +!!(s.state==='alive'&&!s.knockdownT&&!s.sprinting&&!s.reloadT&&target) : s.aimWeight;
     const bits=+s.crouch | +s.prone<<1 | +s.sprinting<<2 | +s.airborne<<3 | +s.vaulting<<4 |
       +s.climbing<<5 | +s.swimming<<6 | +s.carrying<<7 | +s.isPlayer<<8 | +g.active<<9 |
-      motions.indexOf(g.mode)<<10 | +!!ai<<15 | +!!s.vaultPoint<<16 | +!!s.ladder<<17;
+      motions.indexOf(g.mode)<<10 | +!!ai<<15 | +!!s.vaultPoint<<16 | +!!s.ladder<<17 | +s.holstered<<18;
     people.set([s.pos.x,s.pos.y,s.pos.z,s.yaw,s.pitch,s.walkPhase,s.speed,s.lean,s.reloadT,
       s.lastShotT,s.lastHurtT,s.knockdownT,s.deadT,s.spawnCount,states.indexOf(s.state),
       CLASS_IDS.indexOf(s.cls),s.vehicle?fleet.indexOf(s.vehicle):-1,s.seat,bits,s.gestureUntil,gestures.indexOf(s.gesture)],at);
@@ -113,6 +113,7 @@ export function sampleActors(actors:Soldier[],fleet:Vehicle[],a:ActorFrame,b:Act
     s.crouch=!!(bits&1);s.prone=!!(bits&2);s.sprinting=!!(bits&4);s.airborne=!!(bits&8);
     s.vaulting=!!(bits&16);s.climbing=!!(bits&32);s.swimming=!!(bits&64);s.carrying=!!(bits&128);
     s.isPlayer=!!(bits&256);g.active=!!(bits&512);
+    s.holstered=!!(bits&(1<<18));
     g.mode=motions[(bits>>10)&31]??'idle';
     g.onWall=g.mode==='wallRun';
     s.gestureUntil=x[i+19];s.gesture=gestures[x[i+20]];
@@ -194,7 +195,7 @@ export class RemoteActors{
       if(people[i+link]!==this.people[j].id||!items[people[i+action+10]]||
         !states[people[i+14]]||!CLASS_IDS[people[i+15]]||!gestures[people[i+20]])return false;
       const v=people[i+16],seat=people[i+17],slot=people[i+action+12],bits=people[i+18];
-      if(!Number.isInteger(bits)||bits<0||bits>=1<<18||!motions[(bits>>10)&31])return false;
+      if(!Number.isInteger(bits)||bits<0||bits>=1<<19||!motions[(bits>>10)&31])return false;
       if(!(bits&(1<<16))&&people[i+link+4]){
         const move=fieldCelebrations(CLASS_IDS[people[i+15]])[people[i+link+4]-1];
         if(!move||people[i+link+5]-time>move.duration+.001)return false;

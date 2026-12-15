@@ -16,12 +16,14 @@ export const ACTIONS: [string, string][] = [
   ['KeyR', 'Reload'], ['KeyN', 'Fire mode'], ['KeyO', 'Command post'], ['KeyK', 'Bandage (hold)'], ['KeyJ', 'Drag a casualty'], ['KeyY', 'Spot · mark (also middle mouse)'], ['AltLeft', 'Free look (hold)'], ['KeyI', 'Inspect weapon'], ['KeyE', 'Use · doors · enter / exit'], ['KeyF', 'Revive · heal · repair · mech ability'],
   ['KeyG', 'Frag grenade'], ['KeyT', 'Smoke grenade'], ['Period', 'Place rally point'], ['KeyB', 'Forward camp · build menu · unload as driver'], ['KeyU', 'Take down a structure (hold)'], ['KeyL', 'Passengers out (driver)'],
   ['KeyQ', 'Squad orders (hold)'], ['KeyM', 'Tactical map'], ['Tab', 'Scoreboard'], ['Backspace', 'Field pack'], ['KeyV', 'First / third person'], ['BracketRight','Swap shoulder'],
+  ['Quote', 'Holster / draw weapon'],
   ['Digit1', 'Weapon 1'], ['Digit2', 'Weapon 2'], ['Digit3', 'Weapon 3'], ['Digit4', 'Weapon 4'], ['Digit5', 'Weapon 5'],
   ['Digit6', 'Weapon 6 · Build repair station'], ['Digit7', 'Build · shelter'], ['Digit8', 'Build · Ward turret'],
 ];
 const IDS = new Set(ACTIONS.map((a) => a[0]));
 
 export function keyName(code: string) {
+  if (code === 'Quote') return "'";
   if (code === 'Semicolon') return ';';
   if (code === 'Minus') return '-';
   if (code === 'Equal') return '=';

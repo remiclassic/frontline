@@ -70,6 +70,7 @@ export function takeCache(m:Match,c:FieldCache) {
   const have=isFieldWeapon(last.def.id);
   if(have && last.def===def && last.ammo===def.mag)return false;
   p.cur=p.slots.length-Number(have);
+  p.holstered=false;
   p.slots[p.cur]={def,ammo:def.mag,reserve:0,mode:0};
   p.reloadT=p.burstLeft=0;
   p.cooldown=Math.max(p.cooldown,.33);

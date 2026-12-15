@@ -481,6 +481,7 @@ export class SoldierRig {
       // Alternate the elbows around the fixed grips, with the elbow on the
       // wall side pulled in close instead of projecting through the wall.
       _pole.set(sx * (.7 + this.interaction.elbow - .54*Math.max(0,sx*wall)), -1, .35);
+      if(this.interaction.relaxed[i])_pole.lerp(_t.set(sx*.32,-.43,1),this.interaction.relaxed[i]);
       // Open the upper arm when rolling onto the pack so the elbow
       // remains alongside the rib cage as the hand moves inward.
       if(this.hips.rotation.x>0 && this.interaction.reaction.lie>0)
@@ -745,7 +746,7 @@ export class SoldierRig {
     // Reach the forward hip just before touchdown and let the rib cage
     // follow later. Counterturn is strongest in the unencumbered camp gait.
     const legTurn=lerp(push*.075*strideWeight, (.108*push-.018*wave)*forward,progress);
-    const chestTurn=lerp(-push*.05*strideWeight,(-.093*push-.036*wave)*forward,progress*(this.offDuty?1:.29));
+    const chestTurn=lerp(-push*.05*strideWeight,(-.093*push-.036*wave)*forward,progress*(this.offDuty||s.holstered?1:.29));
     // Keep the shoulders over the patient during the low part of the
     // dressing stroke. Tall rigs fold farther at the waist, with only a
     // small extra knee bend so the trailing knee clears the floor.
@@ -1053,6 +1054,28 @@ export class SoldierRig {
     }
     R.set(0, -0.03, 0.02).applyMatrix4(g.matrix);
     Lh.set(0, 0.0, s.cls === 'medic' || s.cls === 'scout' ? -0.24 : -0.34).applyMatrix4(g.matrix);
+    const reach=(shape?.arm??UP_ARM)+(shape?.fore??FORE+.02)-.005;
+    if(s.holstered||this.interaction.layers.fromEmpty){
+      // Animate from the clavicles down. The wrists arc opposite the
+      // corresponding feet and the forearms fold as the walk becomes a run.
+      const step=Math.max(strideWeight,stepWeight*.85),jog=step*run;
+      const facing=gait.active?forward:1;
+      const breath=Math.sin(t*(shape?.breath??1.7)+s.id)*(1-step);
+      for(let i=0;i<2;i++){
+        const side=i?1:-1,shoulder=this.armU[i].position;
+        const swing=side*step*facing*(push-.13*wave);
+        const upper=-.19-.21*jog+.034*breath-(.44+.31*jog+.1*sk)*swing;
+        const bend=.66+.14*step+.59*jog+.1*sk+.37*ck+.15*side*wave*step-.2*swing;
+        const a=shape?.arm??UP_ARM,b=reach-a;
+        const hand=this.interaction.freeHands[i];
+        hand.set(side*reach*(.145+.096*step+.28*this.air),-a*Math.cos(upper)-b*Math.cos(upper+bend),
+          -a*Math.sin(upper)-b*Math.sin(upper+bend));
+        if(pk)hand.lerp(_t.set(side*.032,.16+.12*side*wave*mv,-.25),pk);
+        if(tuckRoll)hand.lerp(_t.set(-side*.19,.08,-.25),tuckRoll);
+        hand.clampLength(0,reach).add(shoulder);
+        if(this.interaction.layers.fromSlot<0&&!s.treatT)this.hand[i].copy(hand);
+      }
+    }
     if (cl > 0.01) {
       const up = this.climbK >= this.reviveK;
       for (let i = 0; i < 2; i++) {
@@ -1083,7 +1106,6 @@ export class SoldierRig {
       Lh.lerp(_t.set(-0.32,0.55,0.13),this.liftK);
       R.lerp(_t.set(0.37,0.48,0.12),this.liftK);
     }
-    const reach=(shape?.arm??UP_ARM)+(shape?.fore??FORE+.02)-.005;
     this.interaction.apply(s,I,this.hips,this.spine,this.gun,this.hand,this.armU,reach,Math.max(rk,sk));
     wallMove?.grip(s,this.hips,this.spine,g,this.hand,this.interaction,shape?.shoulder??.25);
     // Apply the fading stroke after resolving dry-land contacts. This

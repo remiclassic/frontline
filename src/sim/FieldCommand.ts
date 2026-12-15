@@ -174,6 +174,7 @@ export class FieldCommand {
     if (old.name === 'You') old.name = 'Captain';
     old.ai = b;
     old.isPlayer = false;
+    old.holstered = false;
     if (old.slot.def.kind !== 'gun' || isFieldWeapon(old.slot.def.id) || arsenalItem(old.slot.def.id)?.slot==='melee') {
       old.cur = 0; old.reloadT = 0;
     }

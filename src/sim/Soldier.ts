@@ -76,6 +76,8 @@ export class Soldier {
 
   slots: Slot[] = [];
   cur = 0;
+  /** Empty hands keep the last selected slot available for the next draw. */
+  holstered = false;
   cooldown = 0;
   reloadT = 0;
   grenades = 1;
@@ -191,6 +193,7 @@ export class Soldier {
       return { def, ammo: def.kind === 'grenade' ? c.grenades : def.mag, reserve: def.reserve, mode: old ? old.mode : 0 };
     });
     this.cur = 0;
+    this.holstered = false;
     this.grenades = c.grenades;
     this.smokes = kit.smoke;
     this.cooldown = 0;

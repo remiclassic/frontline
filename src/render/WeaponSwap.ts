@@ -59,12 +59,12 @@ const reachDelta=new Vector3(),ready=new Vector3(),via=new Vector3();
  * hands. The ordinary two-handed pose has already been fitted to this rig. */
 export function swapPose(pose:InteractionPose,mounts:Mounts,s:Soldier,spine:Group,
                          gear:Mesh,hands:Vector3[],shoulders:Mesh[],reach:number,woodGrip:Socket){
-  const {fromSlot,swapPhase:t}=pose.layers;
-  stow.locate(s.slots[fromSlot].def.id,pose,mounts,spine,woodGrip);
-  draw.locate(s.slot.def.id,pose,mounts,spine,woodGrip);
-  const outgoing=t<STOW_END;
-  const mount=outgoing?stow:draw;
-  const empty=!outgoing&&t<DRAW_START;
+  const {fromSlot,swapPhase:t,fromEmpty}=pose.layers;
+  if(!fromEmpty)stow.locate(s.slots[fromSlot].def.id,pose,mounts,spine,woodGrip);
+  if(!s.holstered)draw.locate(s.slot.def.id,pose,mounts,spine,woodGrip);
+  const outgoing=!fromEmpty&&t<STOW_END;
+  const mount=outgoing||s.holstered?stow:draw;
+  const empty=!outgoing&&(s.holstered||t<DRAW_START);
   // Run the same trajectory in reverse when drawing or cancelling mid-stow.
   const u=outgoing?t/STOW_END:empty?1:(1-t)/(1-DRAW_START);
   const k=smoothstep(0,1,u);
@@ -111,7 +111,15 @@ export function swapPose(pose:InteractionPose,mounts:Mounts,s:Soldier,spine:Grou
     // finishing the stow. A shared hand travels between the two mounts.
     rest.set(sign*(Math.abs(shoulders[i].position.x)+.055),shoulders[i].position.y-.265,-.24);
     const a=stow.hand===i,b=draw.hand===i;
-    if(a&&b){
+    if(s.holstered||fromEmpty){
+      // The reaching hand travels around the shoulder and belt, while
+      // the other wrist joins the live walking cycle independently.
+      const contact=mount.hand!==i?0:s.holstered?
+        1-smoothstep(STOW_END,1,t):smoothstep(0,DRAW_START,t);
+      rest.lerpVectors(pose.freeHands[i],mount.at,contact);
+      rest.x+=sign*(mount.belt?.075:.19)*4*contact*(1-contact);
+      pose.relaxed[i]=(1-contact)*(empty?1:release);
+    }else if(a&&b){
       const f=smoothstep(STOW_END,DRAW_START,t);
       rest.lerpVectors(stow.at,draw.at,f);
       rest.x+=sign*.09*4*f*(1-f);
