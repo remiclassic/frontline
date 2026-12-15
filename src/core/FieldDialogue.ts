@@ -53,7 +53,7 @@ export class FieldDialogue {
     if(this.recent.includes(line))return false;
     this.recent.push(line);if(this.recent.length>5)this.recent.shift();
     this.next=m.time+14;
-    if(!s.vehicle&&s.gestureUntil<m.time&&s.suppress<.05){
+    if(!s.vehicle&&!s.celebration&&s.gestureUntil<m.time&&s.suppress<.05){
       s.gesture=topic==='capture'?'cheer':topic==='field'?'point':'wave';s.gestureUntil=m.time+1;
     }
     this.speaking=true;

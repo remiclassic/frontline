@@ -122,6 +122,7 @@ export class PlayerController {
   lean = 0;
   thirdPerson: boolean;
   private poseOrbit=0;
+  private poseFrame?:{until:number;angle:number;x:number;z:number;back:number};
   shoulder = 1;
   private shoulderOffset=1;
   private boom=0;
@@ -464,7 +465,7 @@ export class PlayerController {
       inp.hit('KeyI')||inp.hit('KeyR')||inp.hit('KeyB')||inp.hit('Slash')||inp.hit('Minus')||inp.hit('Equal')))
       stopCelebration(s);
     const posing=!!activeCelebration(s,this.m.time);
-    if(!posing)this.poseOrbit=0;
+    if(!posing){this.poseOrbit=0;this.poseFrame=undefined;}
     if (inp.active && !this.lookFrozen && s.state === 'alive' && !s.vehicle) {
       if (inp.hit('KeyV')) this.setPerspective(!this.thirdPerson);
       if (inp.hit('BracketRight')) {
@@ -1762,6 +1763,24 @@ export class PlayerController {
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = damp(cam.fov, fov, 12, dt); cam.updateProjectionMatrix(); }
   }
 
+  // Pick the angle once, so an interrupted cheer never drags the player's
+  // camera after the teammate. Leave room on the side they're standing on.
+  private frameCelebration(s:Soldier) {
+    const frame={until:s.celebrationUntil,angle:.18,x:0,z:0,back:0};
+    const friend=this.m.celebrations.audience.partnerFor(s);
+    if(!friend||this.camera.aspect<1||friend.dist2(s)>9**2)return frame;
+    const dx=friend.pos.x-s.pos.x,dz=friend.pos.z-s.pos.z;
+    const side=dx*Math.cos(s.yaw)-dz*Math.sin(s.yaw);
+    const ahead=-dx*Math.sin(s.yaw)-dz*Math.cos(s.yaw);
+    const length=Math.hypot(dx,dz);
+    const share=Math.min(.31,1.35/length);
+    frame.angle=(side<0?-1:1)*clamp(Math.atan2(ahead,Math.abs(side))+.58,.16,1.26);
+    frame.x=dx*share;
+    frame.z=dz*share;
+    frame.back=clamp(length*.11+ahead*.11,.18,1.35);
+    return frame;
+  }
+
   /** Apply the chase offset once, after all eye-level game interactions.
    * Wall clearance and a magnified lens never change the saved preference. */
   private presentPerspective(s: Soldier, dt: number) {
@@ -1770,8 +1789,10 @@ export class PlayerController {
     // only the lens, leaving the player's facing and saved view unchanged.
     if(activeCelebration(s,this.m.time)){
       const {x,y,z}=s.pos, target=y+1.03;
-      const distance=Math.max(2.12,Math.max(1.57,1.14/cam.aspect)/Math.tan(cam.fov*Math.PI/360));
-      const yaw=s.yaw+this.poseOrbit+Math.PI+.18;
+      if(this.poseFrame?.until!==s.celebrationUntil)this.poseFrame=this.frameCelebration(s);
+      const frame=this.poseFrame,weight=clamp(1-Math.abs(this.poseOrbit),0,1);
+      const distance=Math.max(2.12,Math.max(1.57,1.14/cam.aspect)/Math.tan(cam.fov*Math.PI/360))+frame.back*weight;
+      const yaw=s.yaw+this.poseOrbit+Math.PI+frame.angle;
       let best=0,angle=yaw;
       for(const offset of [0,1.24,-1.24,Math.PI]){
         const a=yaw+offset;
@@ -1782,7 +1803,8 @@ export class PlayerController {
       if(best>1){
         const scale=Math.min(1,best/Math.hypot(distance,.27));
         cam.position.set(x+Math.sin(angle)*distance*scale,target+.27*scale,z+Math.cos(angle)*distance*scale);
-        cam.lookAt(x,target,z);
+        const share=angle===yaw&&scale>.88?weight:0;
+        cam.lookAt(x+share*frame.x,target,z+share*frame.z);
         s.showBody=true;
         return;
       }

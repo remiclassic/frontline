@@ -198,6 +198,14 @@ export class Residents {
     return this.crowd.filter(q=>!COMPANY.some(c=>c.name===q.person.name)).map(q=>q.actor.root);
   }
   get positions(): readonly {x:number;z:number}[] { return this.crowd; }
+  *onlookers(){
+    if(this.speaker)return;
+    for(const q of this.crowd){
+      if(q.bench||q.crate||q.partner||q.prop?.visible||q.speed||q.delivery!==undefined)continue;
+      const [x,z]=q.stops[q.k];
+      if(Math.hypot(x-q.x,z-q.z)<1e-6)yield q.actor;
+    }
+  }
   syncCompany(d:HearthData,hunt=loadHunter()){
     const {look,regalia}=this.game.career.data;
     for(const [i,c] of COMPANY.entries()){
@@ -306,13 +314,16 @@ export class Residents {
         const moving=far>1e-6;
         const speaking=q.person===this.speaker;
         const partner=q.partner&&dist2<17**2 ? this.locate(q.partner) : undefined;
-        actor.focus=speaking?walker:partner??((q.x-walker.x)**2+(q.z-walker.z)**2<8?walker:undefined);
+        const watching=celebrations?.watching(actor);
+        actor.focus=speaking?walker:watching??partner??((q.x-walker.x)**2+(q.z-walker.z)**2<8?walker:undefined);
         if(speaking){
           q.speed=0;
           if(!q.bench)q.yaw=turnToward(q.yaw,yawTo(walker.x-q.x,walker.z-q.z),step,5.4,9);
           if(!q.crate&&!q.bench&&actor.emoteName==='idle')actor.emote('talk');
         }else if(moving){
           walkRoute(q,tx,tz,step,walker,!!q.crate);
+        }else if(watching){
+          q.yaw=turnToward(q.yaw,yawTo(watching.x-q.x,watching.z-q.z),step,5.4,9);
         }else{
           const facing=signature(actor.emoteName)?yawTo(walker.x-q.x,walker.z-q.z):face;
           q.yaw=turnToward(q.yaw,facing,step,4,7);

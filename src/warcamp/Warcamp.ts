@@ -140,7 +140,7 @@ export class Warcamp {
     this.alpine=new Alpine(g);
     this.residents=new Residents(g);
     this.visitors=new Visitors(g,this.residents.positions);
-    this.campCelebrations=new CampCelebrations(g);
+    this.campCelebrations=new CampCelebrations(g,[this.visitors,this.residents]);
     if(!new URLSearchParams(location.search).has('nobatch')){
       this.crowd.add(...this.residents.batchRoots,...this.visitors.players.map(p=>p.actor.root));
       g.gr.scene.add(this.crowd);
@@ -527,7 +527,8 @@ export class Warcamp {
     const w=this.walker;
     w.perform(name);
     if(name==='idle')return;
-    this.visitors.react(w,isSocialEmote(name)?name:'celebrate',this.tracking);
+    if(isSocialEmote(name))this.visitors.react(w,name,this.tracking);
+    else this.campCelebrations.notice(w.actor,this.tracking);
     if(name==='wave'){
       const who=this.residents.wave(w);
       if(who)this.message(who+' waves back');

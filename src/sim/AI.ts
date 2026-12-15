@@ -1221,7 +1221,7 @@ export class AISystem {
     b.wx = b.gx; b.wz = b.gz;
   }
 
-  private los(s: Soldier, e: Soldier): boolean {
+  los(s: Soldier, e: Soldier): boolean {
     const ty = e.zombie?e.bodyY+e.eye*.85:e.vehicle ? e.pos.y + 1.5 : e.pos.y + (e.prone ? 0.3 : e.crouch ? 0.9 : 1.4) - e.leanDrop - e.tuck;
     return this.visible(s.pos.x, s.pos.y + s.eye, s.pos.z, e, ty);
   }
@@ -2177,8 +2177,10 @@ export class AISystem {
       }
       // Let a nearby squadmate share the moment with the player. Normal
       // steering and the combat branch above always take priority.
-      if(s.celebration&&s.team===m.player.team&&!tg&&!sp&&!crouch&&s.dist2(m.player)<16**2)
-        fyaw=yawTo(m.player.pos.x-s.pos.x,m.player.pos.z-s.pos.z);
+      if(s.celebration&&!tg&&!sp&&!crouch){
+        const face=m.celebrations.audience.watching(s)??(s.team===m.player.team?m.player:null);
+        if(face&&s.dist2(face)<16**2)fyaw=yawTo(face.pos.x-s.pos.x,face.pos.z-s.pos.z);
+      }
       if(fyaw!==s.yaw)s.yaw=turnToward(s.yaw,fyaw,dt,7,7);
       s.pitch = damp(s.pitch,0,5,dt);
     }

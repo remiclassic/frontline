@@ -68,12 +68,7 @@ export function performEquipped(g:Game) {
   if(activeCelebration(s,m.time))stopCelebration(s);
   else {
     if(!ready(g)||!startCelebration(s,m.time,equippedMove(g)))return;
-    // Nearby free squadmates answer just as they do for a signal.
-    for(const ally of m.squad)if(ally!==s&&s.dist2(ally)<225&&canCelebrate(ally,m.time)&&
-      !activeCelebration(ally,m.time)&&ally.gestureUntil<=m.time){
-      ally.gesture='cheer';
-      ally.gestureUntil=m.time+2.6;
-    }
+    m.celebrations.audience.watch(s);
   }
   g.resume();
 }

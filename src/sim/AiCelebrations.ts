@@ -1,7 +1,8 @@
 import { signaturesFor } from '../core/Celebrations';
 import { AIState } from './AI';
 import { CLASS_CHARACTER } from './CreatureMovement';
-import { canCelebrate, startCelebration, stopCelebration } from './FieldCelebration';
+import { startCelebration, stopCelebration } from './FieldCelebration';
+import { FieldAudience, freeToPerform } from './FieldAudience';
 import type { Match, Objective } from './Match';
 import type { Soldier } from './Soldier';
 
@@ -35,8 +36,11 @@ export class AiCelebrations {
   private waveKills=new Map<Soldier,number>();
   private next=0;
   private performing?:Moment;
+  readonly audience:FieldAudience;
 
   constructor(private m:Match) {
+    this.audience=new FieldAudience(m,this.nextSolo);
+    if(m.opts.training)return;
     const {ev}=m;
     ev.on('capture',({obj,team}:{obj:Objective;team:number})=>{
       if(team<0||obj.contested)return;
@@ -76,8 +80,9 @@ export class AiCelebrations {
       if(best)this.offer(best,'wave');
       this.waveKills.clear();
     });
-    ev.on('control',({old,player})=>{
+    ev.on('control',({old,player}:{old?:Soldier;player:Soldier})=>{
       for(const s of [old,player]){
+        if(!s)continue;
         stopCelebration(s);
         this.pending.delete(s);
         this.lastKill.delete(s);
@@ -94,17 +99,8 @@ export class AiCelebrations {
   }
 
   private quiet({actor:s,flag,patient,life}:Moment) {
-    const m=this.m,t=m.time,b=s.ai;
-    if(!b||s===m.player||s.spawnCount!==life||b.passive||b.target||b.seen||b.assist||
-       b.reviveTarget||b.lad||b.wait||b.journey||m.tasks.jobs.has(s)||m.hunt?.guard?.aiming(s)||
-       s.suppress>0||s.hp<40||t-Math.max(b.lastSeenT,s.lastShotT,s.lastHurtT,s.suppressT)<1.25||
-       !canCelebrate(s,t)||flag&&(flag.owner!==s.team||flag.contested)||patient&&patient.state!=='alive')return false;
-    if(b.state!==AIState.Idle&&b.state!==AIState.Defend&&b.state!==AIState.Follow)return false;
-    if(m.zombies&&m.zombies.phase!=='break')return false;
-    const foes=m.frostfall?.foes(s)??m.enemiesOf(s.team);
-    if(foes.some(o=>o.state==='alive'&&s.dist2(o)<18**2))return false;
-    const wild=(m.frontier??m.frostfall)?.wild;
-    return !wild?.beasts.some(o=>o.hp>0&&s.dist2(o)<22**2);
+    return s.spawnCount===life&&(!flag||flag.owner===s.team&&!flag.contested)&&
+      (!patient||patient.state==='alive')&&freeToPerform(this.m,s);
   }
 
   /** A courier at the winch normally picks a new route on the very next
@@ -124,6 +120,7 @@ export class AiCelebrations {
         this.performing=undefined;
       }
     }
+    this.audience.update();
     if(!this.pending.size)return;
     if(player.celebration||this.m.over){this.pending.clear();return;}
     let pick:Moment|undefined,best=Infinity;
@@ -149,5 +146,6 @@ export class AiCelebrations {
     this.pending.clear();
     this.next=time+40;
     this.nextSolo.set(pick.actor,time+120);
+    this.audience.watch(pick.actor,pick.patient);
   }
 }

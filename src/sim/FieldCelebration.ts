@@ -11,17 +11,19 @@ const classics = [
   {id:'bow', label:'Court bow', duration:2.1},
   {id:'salute', label:'Salute', duration:2.25},
 ] as const;
+const applause = {id:'clap', label:'Clap', duration:2.6} as const;
 
 export interface FieldCelebration {
-  id: SignatureId | typeof classics[number]['id'];
+  id: SignatureId | typeof classics[number]['id'] | typeof applause.id;
   label: string;
   duration: number;
 }
 
 // Snapshot codes are one-based within the recorded class. Keep the four
 // classics first, followed by that character's signatures in catalogue order.
+// Applause goes last so all seven existing replay codes keep their meaning.
 const byClass = new Map<ClassId,readonly FieldCelebration[]>(CLASS_IDS.map(cls =>
-  [cls,[...classics,...signaturesFor(CLASS_CHARACTER[cls])]]));
+  [cls,[...classics,...signaturesFor(CLASS_CHARACTER[cls]),applause]]));
 export function fieldCelebrations(cls:ClassId) { return byClass.get(cls)??[]; }
 
 /** The pose never locks movement or interactions. A turn in place is fine. */
@@ -38,13 +40,23 @@ export function canCelebrate(s:Soldier,time:number):boolean {
     time-s.throwAt>=.42&&time-s.inspectAt>=2.8;
 }
 
-/** The caller supplies the equipped ID. Never accept another species' move. */
-export function startCelebration(s:Soldier,time:number,id:string):boolean {
+function begin(s:Soldier,time:number,id:string):boolean {
   const move=fieldCelebrations(s.cls).find(m=>m.id===id);
   if(!move||!canCelebrate(s,time))return false;
   s.celebration=move.id;
   s.celebrationUntil=time+move.duration;
   return true;
+}
+
+/** The caller supplies the equipped ID. Applause is a reaction only. */
+export function startCelebration(s:Soldier,time:number,id:string):boolean {
+  return id!==applause.id&&begin(s,time,id);
+}
+
+/** An audience response can never replace the performer's own move. */
+export function startReaction(s:Soldier,time:number,id:'clap'|'cheer'):boolean {
+  if(!s.ai||s.ai.passive||s.isPlayer||s.celebrationUntil>time)return false;
+  return (id==='clap'||id==='cheer')&&begin(s,time,id);
 }
 
 export function stopCelebration(s:Soldier):void {

@@ -106,6 +106,12 @@ export class Visitors {
     }
   }
 
+  *onlookers(){
+    for(const p of this.players){
+      if(p.wait>0&&!p.speed&&!p.flight&&!p.finish&&!p.gesture)yield p.actor;
+    }
+  }
+
   private pause(p:Visitor,gesture?:SocialEmote,focus?:Point) {
     p.speed=0;
     p.landing=0;
@@ -233,7 +239,7 @@ export class Visitors {
             p.finish=undefined;
             p.gesture=undefined;
           }
-          if((p.wait-=step)<=0)this.depart(p);
+          if(!celebrations?.watching(actor)&&(p.wait-=step)<=0)this.depart(p);
         } else this.run(p,w,step);
         if(d2>70**2){ actor.root.visible=false;continue; }
         actor.detailRange=low?12:21;

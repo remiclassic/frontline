@@ -603,7 +603,8 @@ export class UI {
           stopCelebration(p);
           g.audio.whistle();
           p.gesture = tag; p.gestureUntil = m.time + 2;
-          for (const t of m.squad) if (t !== p && t.state === 'alive' && !t.vehicle && p.dist2(t) < 225) {
+          for (const t of m.squad) if (t !== p && t.state === 'alive' && !t.vehicle && !t.celebration &&
+              t.gestureUntil<=m.time && p.dist2(t) < 225) {
             t.gesture = 'wave'; t.gestureUntil = m.time + 2.6;
           }
           this.closeModal(); g.resume(); break;
