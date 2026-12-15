@@ -1,0 +1,1 @@
+var e=class{map=new Map;on(e,t){let n=this.map.get(e);n||this.map.set(e,n=[]),n.push(t)}emit(e,t){let n=this.map.get(e);if(n)for(let e=0;e<n.length;e++)n[e](t)}clear(){this.map.clear()}};export{e as t};
