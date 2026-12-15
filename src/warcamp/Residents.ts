@@ -4,6 +4,8 @@ import { type ClassId } from '../config';
 import { angleDiff, clamp, smoothstep, yawTo, mulberry32 } from '../core/math';
 import { turnToward } from '../sim/Facing';
 import { CampActor, type CampModel, type Emote } from './CampActor';
+import type { CampCelebrations } from './CampCelebrations';
+import { signature } from '../core/Celebrations';
 import { rowan } from './Rowan';
 import { GeoAcc, UNIT, release, sharedMat } from '../world/Geo';
 import { site } from './Places';
@@ -15,7 +17,7 @@ import { DEFAULT_LOOK } from '../core/Career';
 
 const defaultAttire=JSON.stringify(DEFAULT_LOOK);
 type Stop=[x:number,z:number,yaw:number,wait:number,gesture?:Emote];
-type Routine={person:Person,cls:ClassId,stops:Stop[],model?:CampModel,crate?:boolean,bench?:boolean,daily?:boolean,partner?:string};
+type Routine={person:Person,cls:ClassId,stops:Stop[],model?:CampModel,crate?:boolean,bench?:boolean,daily?:boolean,partner?:string,delivery?:number};
 const vendorRoles:Record<string,ClassId>={
   command:'support',armory:'rifleman',training:'leader',barracks:'crewman',
   tailor:'scout',motor:'engineer',tavern:'rifleman',hall:'marksman',market:'crewman',
@@ -57,7 +59,7 @@ export function routines(){
     {person:neighbour('fern'),cls:'medic',stops:[[-3.31,15,1.51,3,'wave'],[-3.3,6,1.15,5],[-2.4,-5,1.32,5,'point'],[-2.4,6,1.5,2]]},
     {person:neighbour('sun'),cls:'scout',stops:[[7.9,4.25,.52,4],[10.5,4.54,-1.58,2],[13.5,6,-1.35,3],[10.6,4.37,1.7,1]]},
     {person:neighbour('porter'),cls:'crewman',crate:true,stops:[[11.6,18.45,-1.5,4],[7,17.25,1.52,1],[2.22,16.3,2.89,1],[2,7.7,2.57,4],[2.65,17.1,-1.36,1]]},
-    {person:neighbour('stone'),cls:'support',stops:[[-2.6,-6.3,2.97,4],[-2.68,-18.4,.23,4],[-2.6,-6.3,2.97,3]]},
+    {person:neighbour('stone'),cls:'support',delivery:1,stops:[[-2.6,-6.3,2.97,4],[-2.68,-18.4,.23,4],[-2.6,-6.3,2.97,3]]},
     {person:neighbour('otter'),cls:'engineer',stops:[[-12.9,-6,1.55,4,'point'],[-5,-6,3.03,2],[5.6,-5.6,-1.4,3],[10,-6,-1.73,3],[-5.4,-6,1.55,2]]},
     {person:neighbour('owl'),cls:'marksman',stops:[[2.78,-3,-1.5,3],[2.93,board.z,-1.72,3],[board.x+.92,board.z-.22,0,8,'study'],[2.5,board.z,1,2]]}
   );
@@ -163,7 +165,7 @@ export class Residents {
   private talking=false;
   private portraitYaw=0;
   constructor(private game:Game) {
-    this.crowd=routines().map(({cls,person,stops,model,crate,bench,daily,partner},i)=>{
+    this.crowd=routines().map(({cls,person,stops,model,crate,bench,daily,partner,delivery},i)=>{
       const actor=new CampActor(game,i+11,cls,null,false,model);
       actor.root.name=person.name;
       actor.costume(person.role);
@@ -179,7 +181,7 @@ export class Residents {
       const job=stops.find(stop=>stop[4]==='study'||stop[4]==='tinker')?.[4];
       const prop=job&&taskProp(job);
       if(prop){actor.hold(prop);this.parcels.push(prop);prop.visible=false;}
-      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,partner,prop,daily,attire:defaultAttire,speed:0,pace:1.31+this.seed()*.63};
+      return {actor,person,stops,x,z,yaw,wait:wait*this.seed(),k,pending:0,gesture:i*.37,bench,crate,partner,prop,daily,delivery,attire:defaultAttire,speed:0,pace:1.31+this.seed()*.63};
     });
     this.shadows=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10),
       new THREE.MeshBasicMaterial({color:0x271616,transparent:true,opacity:.39,depthWrite:false}),this.crowd.length);
@@ -285,7 +287,7 @@ export class Residents {
     const portrait=innerWidth<670;
     cam.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*.23,portrait?innerHeight*.275:0,innerWidth,innerHeight);
   }
-  tick(dt:number,walker:Walker) {
+  tick(dt:number,walker:Walker,celebrations?:CampCelebrations) {
     this.clock+=dt;
     const camera=this.game.gr.camera.position,low=this.game.settings.data.quality==='low';
     const b=this.basis;
@@ -312,7 +314,8 @@ export class Residents {
         }else if(moving){
           walkRoute(q,tx,tz,step,walker,!!q.crate);
         }else{
-          q.yaw=turnToward(q.yaw,face,step,4,7);
+          const facing=signature(actor.emoteName)?yawTo(walker.x-q.x,walker.z-q.z):face;
+          q.yaw=turnToward(q.yaw,facing,step,4,7);
           q.wait-=step;q.gesture-=step;
           if(partner&&partner.person!==this.speaker) {
             const myTurn=(this.clock%5<2.5)===(q.x<partner.x);
@@ -330,7 +333,21 @@ export class Residents {
         }
         const land=this.game.terrain.heightAt(q.x,q.z);
         const y=q.bench?land+.46:Math.max(land,this.game.col.groundTop(q.x,q.z,land));
+        const fixing=actor.emoteName==='tinker';
         actor.tick(step,q.x,q.z,q.yaw,q.speed,y,q.crate?-.14:.065*Math.sin(this.clock+.9*q.x));
+        // Trigger on the actual final step or the frame the mechanic stows
+        // the gear. Talking, waving or changing shifts wins over a flourish.
+        if(celebrations&&!this.speaker&&actor.emoteName==='idle'){
+          const delivered=moving&&q.delivery===q.k&&q.x===tx&&q.z===tz;
+          const repaired=fixing&&!moving&&q.stops[q.k][4]==='tinker';
+          if(delivered||repaired){
+            const duration=celebrations.play(actor,delivered?'delivery':'repair');
+            if(duration){
+              q.wait=Math.max(q.wait,duration+.3);
+              q.gesture=Math.max(q.gesture,duration+.3);
+            }
+          }
+        }
       }
       if(!q.bench&&dist2<42**2){
         const {x,y,z}=actor.root.position;

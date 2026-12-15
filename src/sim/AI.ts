@@ -1481,6 +1481,7 @@ export class AISystem {
     const regroup = (b.order === 'regroup' || catchUp) && m.player.state !== 'dead';
     if(m.frontier && b.order==='none' && !helping &&
         (!b.seen || !b.target || s.dist2(b.target)>(m.frontier.load(s)?16:48)**2)) {
+      if(m.celebrations?.finishingDelivery(s))return;
       const target=m.frontier.destination(s);
       b.gx=target.x;b.gz=target.z;
       b.state=s.pos.distanceToSquared(target)<2.4**2?AIState.Idle:AIState.Move;
@@ -2174,6 +2175,10 @@ export class AISystem {
         const clipped=Math.abs(s.pos.x-nx)+Math.abs(s.pos.z-nz)>1e-5;
         fyaw=clipped?yawTo(s.pos.x-startX,s.pos.z-startZ):yawTo(b.mx,b.mz);
       }
+      // Let a nearby squadmate share the moment with the player. Normal
+      // steering and the combat branch above always take priority.
+      if(s.celebration&&s.team===m.player.team&&!tg&&!sp&&!crouch&&s.dist2(m.player)<16**2)
+        fyaw=yawTo(m.player.pos.x-s.pos.x,m.player.pos.z-s.pos.z);
       if(fyaw!==s.yaw)s.yaw=turnToward(s.yaw,fyaw,dt,7,7);
       s.pitch = damp(s.pitch,0,5,dt);
     }

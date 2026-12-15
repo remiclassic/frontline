@@ -40,6 +40,7 @@ import { Curtains } from './Curtains';
 import type { VehicleSpawn } from '../world/WorldBuilder';
 import { Soldier } from './Soldier';
 import { activeCelebration, stopCelebration } from './FieldCelebration';
+import { AiCelebrations } from './AiCelebrations';
 import { Gait } from './Gait';
 import { Vehicle, COMP, compState, type VehicleType } from './Vehicle';
 import { mountRay, setMountAim } from './Mounts';
@@ -179,6 +180,7 @@ export class Match {
   order: SquadOrder = { type: 'none', x: 0, z: 0, obj: -1 };
   readonly tasks = new Assignments();
   ai: AISystem;
+  readonly celebrations?: AiCelebrations;
   trace_ = {} as TraceResult;
   private nextId = 1;
   private stations=MAP.props.filter(p=>p.k==='aidpost' || p.k==='depotcrate').slice(0,32);
@@ -373,6 +375,7 @@ export class Match {
       for (const s of this.soldiers) if (this.scenario.held(s)) s.respawnT = Infinity;
     }
     this.ev.on('weatherChange', () => { this.vis = visibility(this.battle); });
+    if (!opts.training) this.celebrations = new AiCelebrations(this);
     if (mode==='skyfall' && !hunt && !frontier && !sc) this.drop = new Skydrop(this);
     this.caches=placeFieldCaches(this);
     // squad follows the player by default
@@ -3181,6 +3184,7 @@ export class Match {
     }
     this.vehicleMs=performance.now()-vehicleStart;
     for (const s of this.soldiers) if (s.ai) s.gait.finish(s,dt);
+    this.celebrations?.update();
     for (let i = this.ammoBoxes.length - 1; i >= 0; i--) {
       const b = this.ammoBoxes[i];
       b.life -= dt; b.tick -= dt;

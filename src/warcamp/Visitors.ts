@@ -6,6 +6,8 @@ import { angleDiff, clamp, smoothstep, yawTo } from '../core/math';
 import { turnToward } from '../sim/Facing';
 import { release } from '../world/Geo';
 import { CampActor } from './CampActor';
+import type { CampCelebrations } from './CampCelebrations';
+import { signature } from '../core/Celebrations';
 import type { SocialEmote } from './Emotes';
 import type { Walker } from './Walker';
 
@@ -53,6 +55,7 @@ interface Visitor extends Point {
   actor:CampActor; name:string; cls:ClassId; spots:Spot[]; goal:Spot;
   yaw:number; pace:number; speed:number; pending:number; wait:number;
   gesture?:SocialEmote; delay:number; hop:boolean; flight:number;
+  landing:number; finish?:'sprint'|'applause';
 }
 
 /** Simulated visitors share the walker's gait and outfits but never register as
@@ -74,7 +77,7 @@ export class Visitors {
       return {actor,name,cls,x,z,goal,spots:courtyard.includes(from)?courtyard:destinations,
         yaw:resting?goal.yaw:yawTo(goal.x-x,goal.z-z),pace:sprinter?7.3:4.5+this.random()*2.4,
         speed:0,pending:0,wait:resting?4.8+this.random()*2:0,
-        gesture:resting?goal.gesture:undefined,delay:.28,hop:sprinter,flight:0};
+        gesture:resting?goal.gesture:undefined,delay:.28,hop:sprinter,flight:0,landing:0};
     });
     this.obstacles=[...residents,...this.players];
     this.shadows.frustumCulled=false;
@@ -97,12 +100,16 @@ export class Visitors {
       if(p.name===preferred)break;
     }
     if(best) {
+      const encore=(emote==='clap'||emote==='cheer')&&best.actor.emoteName==='dance';
       this.pause(best,responses[emote]??emote,w);
+      if(encore)best.finish='applause';
     }
   }
 
   private pause(p:Visitor,gesture?:SocialEmote,focus?:Point) {
     p.speed=0;
+    p.landing=0;
+    p.finish=undefined;
     p.actor.emote('idle');
     p.actor.focus=focus;
     p.delay=.38+this.random()*.42;
@@ -140,10 +147,15 @@ export class Visitors {
   private run(p:Visitor,w:Walker,dt:number) {
     const dx=p.goal.x-p.x,dz=p.goal.z-p.z,d=Math.hypot(dx,dz);
     if(d<.08) {
+      const cleanRun=p.landing>0&&!p.flight;
       const dancer=this.players.find(q=>q.actor.emoteName==='dance'&&Math.hypot(q.x-p.x,q.z-p.z)<4);
       if(dancer)this.pause(p,'clap',dancer);
       else if(Math.hypot(p.x-w.x,p.z-w.z)<4&&this.random()<.55)this.pause(p,'wave',w);
       else this.pause(p,this.random()<.64?p.goal.gesture:undefined);
+      if(cleanRun&&!dancer){
+        p.finish='sprint';
+        p.wait=Math.max(p.wait,p.delay+.25);
+      }
       return;
     }
     const ux=dx/d,uz=dz/d;
@@ -178,7 +190,15 @@ export class Visitors {
     }
   }
 
-  tick(dt:number,w:Walker) {
+  private finish(p:Visitor,w:Walker,celebrations:CampCelebrations|undefined,feat:'sprint'|'applause'){
+    const duration=!p.flight&&celebrations?.play(p.actor,feat);
+    if(!duration)return false;
+    p.actor.focus=w;
+    p.wait=duration+.3;
+    return true;
+  }
+
+  tick(dt:number,w:Walker,celebrations?:CampCelebrations) {
     const eye=this.game.gr.camera.position,low=this.game.settings.data.quality==='low';
     const b=this.basis;
     this.shadows.count=0;
@@ -189,16 +209,28 @@ export class Visitors {
       if(p.pending>=(d2>25**2?.083:d2>13**2?.033:0)||(!actor.root.visible&&d2<70**2)) {
         const step=Math.min(.1,p.pending);
         p.pending=0;
+        p.landing=Math.max(0,p.landing-step);
         if(p.flight) {
           p.flight+=step;
-          if(liftAt(p.flight)<=0)p.flight=0;
+          if(liftAt(p.flight)<=0){
+            p.flight=0;
+            if(p.wait<=0)p.landing=3;
+          }
         }
         if(p.wait>0) {
-          if(actor.focus&&Math.hypot(actor.focus.x-p.x,actor.focus.z-p.z)>9)actor.focus=undefined;
+          if(actor.focus&&Math.hypot(actor.focus.x-p.x,actor.focus.z-p.z)>9&&!signature(actor.emoteName))actor.focus=undefined;
           const look=actor.focus;
           p.yaw=turnToward(p.yaw,look?yawTo(look.x-p.x,look.z-p.z):p.goal.yaw,step,6,10);
-          if(p.gesture&&(p.delay-=step)<=0){
-            if(d2<21**2)actor.emote(p.gesture);
+          if((p.gesture||p.finish)&&(p.delay-=step)<=0){
+            if(!(p.finish&&this.finish(p,w,celebrations,p.finish))&&p.gesture&&d2<21**2){
+              actor.emote(p.gesture);
+              // A passer-by can applaud a dancer too. Only the dancer earns the encore.
+              if(p.gesture==='clap'&&look&&look!==w){
+                const dancer=this.players.find(q=>q===look&&q.actor.emoteName==='dance');
+                if(dancer)this.finish(dancer,w,celebrations,'applause');
+              }
+            }
+            p.finish=undefined;
             p.gesture=undefined;
           }
           if((p.wait-=step)<=0)this.depart(p);

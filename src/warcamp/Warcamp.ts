@@ -12,6 +12,7 @@ import { CLASS_CHARACTER } from '../sim/CreatureMovement';
 import { signature, type SignatureId } from '../core/Celebrations';
 import { Residents } from './Residents';
 import { Visitors } from './Visitors';
+import { CampCelebrations } from './CampCelebrations';
 import { ActorBatch, ActorLayer } from '../render/ActorBatch';
 import { VisitorTags } from './VisitorTags';
 import { isSocialEmote, type SocialEmote } from './Emotes';
@@ -77,6 +78,7 @@ export class Warcamp {
   private listeners = new AbortController();
   private residents:Residents;
   private visitors:Visitors;
+  private readonly campCelebrations:CampCelebrations;
   private readonly crowd = new ActorLayer();
   private crowdBatch?:ActorBatch;
   private tags:VisitorTags;
@@ -131,6 +133,7 @@ export class Warcamp {
     this.alpine=new Alpine(g);
     this.residents=new Residents(g);
     this.visitors=new Visitors(g,this.residents.positions);
+    this.campCelebrations=new CampCelebrations(g);
     if(!new URLSearchParams(location.search).has('nobatch')){
       this.crowd.add(...this.residents.batchRoots,...this.visitors.players.map(p=>p.actor.root));
       g.gr.scene.add(this.crowd);
@@ -1255,8 +1258,10 @@ export class Warcamp {
     this.homecoming.tick(dt);
     if(!opts.reducedMotion)this.works.tick(dt);
     const start=performance.now();
-    this.residents.tick(dt,w);
-    this.visitors.tick(dt,w);
+    const roaming=inp.exploring&&this.canBrowse&&!this.interior&&!w.usingBinoculars;
+    this.campCelebrations.tick(dt,roaming?w:undefined);
+    this.residents.tick(dt,w,this.campCelebrations);
+    this.visitors.tick(dt,w,this.campCelebrations);
     if(!this.interior)this.crowdBatch?.sync();
     this.residents.frame(w,this.page==='talk');
     const table=this.page==='command';
