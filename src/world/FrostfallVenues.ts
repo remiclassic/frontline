@@ -30,6 +30,7 @@ export class FrostfallVenueSession {
   private lock=0;
   private playing=false;
   onProjector?:()=>void;
+  onStory?:(lot:string)=>void;
   onSound?:(kind:FrostFixture['kind'])=>void;
 
   constructor(private m:Match,world:WorldBuilder){
@@ -60,7 +61,7 @@ export class FrostfallVenueSession {
     }
     this.refresh();
   }
-  private lit(id:string){return !this.off.has(id)&&this.powered(id);}
+  readonly lit=(id:string)=>!this.off.has(id)&&this.powered(id);
   private refresh(){
     if(!this.lit('cinema')&&this.playing)this.show(false);
     const lots=frostBuildings.filter(b=>this.lit(b.id)),key='on:'+lots.map(b=>b.id).join(',');
@@ -150,9 +151,9 @@ export class FrostfallVenueSession {
         this.show(!this.playing);
         if(this.playing){
           this.onProjector?.();
-          m.notice(frostVenues[lot.id].story,true);
+          if(this.onStory)this.onStory(lot.id);else m.notice(frostVenues[lot.id].story,true);
         }
-      }else m.notice(frostVenues[lot.id].story,true);
+      }else if(this.onStory)this.onStory(lot.id);else m.notice(frostVenues[lot.id].story,true);
     }
     return '[E] '+label;
   }

@@ -7,6 +7,19 @@
 .touch #ui.frostfall #hud #toast{top:15%;width:38vw}
 .touch #ui.frostfall #hud #toast b{font-size:12px;letter-spacing:.05em}
 .touch #ui.frostfall #hud #toast i{font-size:10px;line-height:1.2;text-transform:none}
+#ffWhisper {
+  top:clamp(104px,16vh,165px);right:2.2vw;width:min(368px,32vw);padding:14px 17px 16px;
+  background:linear-gradient(105deg,#091824f7,#192833ec);border-block:1px solid #a58e65;
+  border-left:3px solid #f1cc89;box-shadow:0 6px 22px #06091259;text-transform:none;
+  color:#f4efdf;font:normal clamp(15px,1.27vw,19px)/1.36 Georgia,serif;text-shadow:0 1px 3px #000;
+  strong{display:block;color:#ffda9a;font:700 .73em/1.35 var(--font);letter-spacing:.08em;text-transform:uppercase;margin-bottom:.55em}
+}
+.touch #ffWhisper {
+  font-size:clamp(11px,2.85vh,16px);line-height:1.23;right:23vw;
+  top:max(14vh,54px);width:44vw;padding:.51em .87em;
+  strong{font-size:.8em;margin-bottom:.19em}
+}
+.touch #ui.frostfall #hud:has(#ffWhisper:not([hidden])) #prompt {top:62%;bottom:auto}
 #ffHud {
   left:50%;transform:translateX(-50%);top:12px;
   width:max-content;max-width:45vw;min-width:min(310px,45vw);padding:8px 16px 8px 43px;

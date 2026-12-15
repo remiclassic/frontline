@@ -24,6 +24,10 @@ export class FrostfallSession {
   private readonly arrow=document.createElement('i');
   private readonly label=document.createElement('b');
   private readonly status=document.createElement('span');
+  private readonly speech=document.createElement('aside');
+  private readonly speaker=document.createElement('strong');
+  private readonly line=document.createElement('div');
+  private speechUntil=0;
   private readonly prior;
   private readonly base;
   private distance=0;
@@ -51,7 +55,10 @@ export class FrostfallSession {
     this.beasts=new WildView(g,m);
     this.hud.id='ffHud';
     this.hud.append(this.arrow,this.label,this.status);
+    this.speech.id='ffWhisper';this.speech.hidden=true;
+    this.speech.append(this.speaker,this.line);
     document.getElementById('hud')!.appendChild(this.hud);
+    document.getElementById('hud')!.appendChild(this.speech);
     g.pc!.frostUse=pressed=>this.interact(pressed);
     window.addEventListener('pagehide',this.pagehide);
     m.ev.on('matchEnd',()=>this.finish());
@@ -70,6 +77,13 @@ export class FrostfallSession {
       else g.audio.chitter(p,cue==='swarm',b.heavy,cue==='fall');
       if(cue!=='strike')g.access.caption('wildCall',b.name+(cue==='fall'?' fell':' calls'),p.x,p.z);
     });
+  }
+  speak(who:string,text:string){
+    this.speechUntil=this.m.time+Math.max(6,Math.min(13,text.length/18));
+    this.speaker.textContent=who;
+    this.line.textContent=text;
+    this.speech.setAttribute('aria-live','polite');
+    this.speech.hidden=false;
   }
   get stats(){
     return {time:(this.base?.time??0)+this.m.time,distance:(this.base?.distance??0)+this.distance,
@@ -158,6 +172,11 @@ export class FrostfallSession {
       return '[E] '+['Call convoy','Call airlift','Leave quietly','Ring Last Bell'][i]+' · Hold '+exit.route.delay+'s';
     }
     const site=frostSites.find(s=>!run.opened.includes(s.id)&&near(s));
+    const event=this.city.director.active;
+    if(!event||!near(event)&&!(event.alternative&&near(event.alternative))){
+      const prompt=this.city.indoorPrompt(pressed,site?flatDistance(p,site):Infinity);
+      if(prompt)return prompt;
+    }
     if(!site){
       const c=this.contact;
       if(!c)return this.city.use(pressed,near);
@@ -258,7 +277,8 @@ export class FrostfallSession {
   draw(dt:number){
     const {m,g,ledger:l,escape:e}=this,p=m.player.pos,r=l.run;
     this.beasts.update(dt);
-    if(m.over||!r){this.hud.hidden=true;return;}
+    if(m.over||!r){this.speech.hidden=this.hud.hidden=true;return;}
+    if(!this.speech.hidden&&m.time>=this.speechUntil)this.speech.hidden=true;
     this.city.draw();
     if(m.time-this.displayedAt<.032)return;
     this.displayedAt=m.time;
@@ -269,17 +289,20 @@ export class FrostfallSession {
     const bearing=Math.atan2(guide.x-p.x,p.z-guide.z)+(g.pc?.yaw??0);
     this.arrow.style.transform='rotate('+bearing+'rad)';
     const safe=m.frostfall!.shelter(p);
-    this.hud.classList.toggle('warning',this.exposure>=75||this.grounded);
+    const crack=this.city.breach.warning;
+    const danger=crack&&!safe&&this.city.breach.inside(p);
+    this.hud.classList.toggle('warning',!!danger||this.exposure>=75||this.grounded);
     this.hud.classList.toggle('protected',!!safe);
     this.label.textContent=e.index>=0?frostExits[e.index].name+' · Stay inside · '+Math.ceil(e.remaining)+'s':
-      target.name+' · '+(ramp?'via '+ramp.name:levelName(target))+' · '+Math.round(flatDistance(p,guide))+' m';
+      target.name+(ramp?' · via '+ramp.name:target.id.startsWith('qs-')?'':' · '+levelName(target))+' · '+Math.round(flatDistance(p,guide))+' m';
     const mapKey=g.touch?'Map':(g.input.padActive?'View':keyName(g.settings.data.binds.KeyM??'KeyM'))+' map';
     const call=this.city.director.active;
     const timeLeft=call?Math.max(0,Math.ceil(call.until-m.time)):0;
     this.status.textContent=this.error?'Save failed · '+this.error:
       (safe?safe.name+' · Protected':this.weather+' '+Math.floor(this.exposure)+'% cold')+'   /   Pack '+r.bag.length+'/'+FROST_CAPACITY+
       ' · '+(loadKg(r)>comfortable(this.city.town)?'Heavy ':'' )+loadKg(r)+' kg'+(r.field?.lamp?' · Lit':'')+'   /   '+mapKey+
-      (call?'\n◉ '+call.name+' · '+timeLeft+'s':l.state.post?.carrying?' · ✉':'');
+      (crack?'\n'+(danger?'Ceiling falling · Move 4 m':'Clear of debris · Stay back')+' · '+Math.ceil(crack.remaining)+'s':
+       call?'\n◉ '+call.name+' · '+timeLeft+'s':l.state.post?.carrying?' · ✉':'');
   }
   pins(ctx:CanvasRenderingContext2D,X:(x:number)=>number,Z:(z:number)=>number,size:number){
     const {ledger:l}=this,target=this.target;
@@ -304,6 +327,7 @@ export class FrostfallSession {
   dispose(){
     window.removeEventListener('pagehide',this.pagehide);
     this.hud.remove();
+    this.speech.remove();
     this.city.dispose();
     this.view.dispose();
     this.beasts.dispose();

@@ -6,7 +6,7 @@ import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const has=k=>process.argv.includes('--'+k);
 const before=has('before'),touch=has('touch'),gpu=has('gpu'),art=has('art')||before;
-const dir='node_modules/.frostfall/'+(before?'before':art?'after':has('people')?'people'+(touch?'-touch':gpu?'-gpu':''):has('life')?'life'+(touch?'-touch':gpu?'-gpu':''):gpu?'hollow-gpu':touch?'hollow-touch':'hollow');
+const dir='node_modules/.frostfall/'+(before?'before':art?'after':has('survivors')?'survivors'+(touch?'-touch':gpu?'-gpu':''):has('people')?'people'+(touch?'-touch':gpu?'-gpu':''):has('life')?'life'+(touch?'-touch':gpu?'-gpu':''):gpu?'hollow-gpu':touch?'hollow-touch':'hollow');
 mkdirSync(dir,{recursive:true});
 const server=await preview({preview:{host:'127.0.0.1',port:5764+Number(gpu)+Number(touch)*2},build:{outDir:process.env.FROSTFALL_DIST||'dist'}});
 let browser;
@@ -35,25 +35,37 @@ try{
     await page.waitForFunction(()=>__game.state==='playing'&&__game.match?.time>.26);
     console.log('World ms',await page.evaluate(()=>__game.loadMs));
   };
-  if(art&&has('postcards')){
+  if(has('survivors')){
+    const {oldWorld}=await import('./frostrooms.mjs');
+    await oldWorld({page,touch,click,snap,deploy,url});
+  }else if(art&&has('postcards')){
     await deploy();
     // Keep the comparison cameras independent of player movement. For
     // the portrait views move the actual player first and let the party
     // and camera settle in a live match before taking the photograph.
     await page.evaluate(()=>{document.getElementById('ui').style.visibility='hidden'});
-    for(const [name,x,z,ex,ey,ez,tx,ty,tz] of [
+    for(const [name,x,z,ex,ey,ez,tx,ty,tz] of has('rooms')?[
+        ['infirmary',-25.4,81.25,-24.59,9.74,83.81,-24.91,9.62,75],
+        ['attendance',24.72,31.89,25.61,9.57,34.31,24.9,9.54,26],
+        ['concierge',-25.52,-167.8,-24.77,9.63,-165.15,-24.6,9.83,-177.4],
+        ['accounts',-265.68,-16.5,-264.82,9.59,-14.31,-265.57,9.65,-26],
+        ['passage',-222.85,82,-222,9.68,84.61,-222.4,9.64,73],
+        ['depot',-265.6,32,-264.75,9.77,34.17,-265.2,9.62,21],
+      ]:[
         ['promenade',49.12,-114,49.94,9.84,-111.3,49.8,10.5,-125],
         ['outskirts',-.8,-61,0,9.95,-58,0,11.7,-75],
         ['argent',-244.85,60,-243.7,9.8,63,-244,11.25,49],
       ]){
         await page.evaluate(async([x,z,ex,ey,ez,tx,ty,tz])=>{
           const g=__game,c=g.gr.camera;
+          g.frost.waypoint='exit0';
           g.match.player.pos.set(x,8,z);g.pc.yaw=0;g.pc.pitch=-.045;
           const start=g.match.time;
           while(g.match.time<start+.55&&!g.match.over)await new Promise(r=>requestAnimationFrame(r));
           g.pause();c.position.set(ex,ey,ez);c.lookAt(tx,ty,tz);
           c.fov=62;c.updateProjectionMatrix();c.updateMatrixWorld();
           g.frost.view.atmosphere.draw(false);
+          g.frost.city.rooms?.draw(c,0,false,g.frost.ledger.state);
           for(let i=0;i<5;i++){g.gr.render();await new Promise(r=>requestAnimationFrame(r))}
         },[x,z,ex,ey,ez,tx,ty,tz]);
         await snap(name);
@@ -69,7 +81,30 @@ try{
       g.gr.camera.updateProjectionMatrix();
       document.getElementById('ui').style.visibility='hidden';
     });
-    const views=[
+    const views=has('rooms')?[
+      ['teacher',25,9.47,32.65,25,9.61,21.5],
+      ['nightdesk',-25,13.47,-167.4,-25,13.66,-177],
+      ['seamstress',-222,9.37,82.6,-222,9.57,71],
+      ['refugees',-75.2,13.41,-167.45,-74.9,13.8,-178],
+      ['triage',-24.2,9.68,82.9,-25.6,9.92,72],
+      ['intake',-25.6,9.57,68,-22,9.76,82],
+      ['matinee',-81,9.6,30,-85.8,10.3,19],
+      ['mercy',19,9.7,31,14,9.9,18],
+      ['orchard',-24.8,13.62,33,-25.8,13.75,19],
+      ['archive',-23.86,9.74,-17.6,-26,10,-26],
+      ['bellflower',-73.9,9.72,-165.9,-76.4,9.75,-180],
+      ['hartswell',-24.8,9.67,-165,-25.8,9.88,-178],
+      ['suite',-18.8,21.7,-165.2,-19,21.8,-180],
+      ['exchange',24,9.66,-166,25.8,9.6,-176],
+      ['dye',74,13.7,-117,76.5,13.65,-130],
+      ['pantry',-124.78,9.6,-115.2,-125.6,9.7,-128],
+      ['salon',-221.9,9.62,36,-223.8,9.68,22],
+      ['gilt',-270,9.65,-17,-275,9.95,-31],
+      ['freight',-264.8,9.63,34.7,-266.2,9.78,19],
+      ['opaline',-221.3,17.74,-65,-223,17.57,-77],
+      ['crown',-221.1,9.71,-16,-222.9,9.7,-30],
+      ['outfitter',-221.67,9.68,84.7,-224,9.71,70],
+    ]:[
       ['approach',0,10,-61,0,15,-135],['yard',-3,10,119,3,12,98],
       ['finch',-24,10,83,-25,10,70],['street',39,10,50,-38,15,50],
       ...before?[]:[['crossing',0,10,-88,0,13,-128],['canal',.7,4.7,-138,0,5,-188],
@@ -88,13 +123,14 @@ try{
         ['stalls',49.7,9.6,-110,50,10,-128],['porter',-200,9.65,78,-204,10.5,60],
         ['stove',-1,9.7,114,-8,10,108],['vigil',-53,9.7,-151,-77,12,-150]
       ]:[]];
-    const benchmark=new Set(['approach','yard','finch','market','platform','west','garage']);
+    const benchmark=new Set(has('rooms')?['triage','mercy','orchard','hartswell','pantry','gilt','salon','opaline']:['approach','yard','finch','market','platform','west','garage']);
     for(const [name,x,y,z,tx,ty,tz] of views){
       if(has('profile')&&!benchmark.has(name))continue;
       const metrics=await page.evaluate(async v=>{
         const g=__game,c=g.gr.camera;
         c.position.set(...v.slice(0,3));c.lookAt(...v.slice(3));c.updateMatrixWorld();
         g.frost.view.atmosphere?.draw(false);
+        g.frost.city.rooms?.draw(c,0,false);
         // The simulation is paused and the normal weather pass doesn't run.
         // Follow the survey camera when hiding local snow below a street.
         g.gr.weatherField.mesh.visible=c.position.y>=6 && !g.match.dyn.indoor.at(c.position.x,c.position.z,c.position.y);
@@ -132,6 +168,7 @@ try{
           for(const [,x,y,z,tx,ty,tz] of views){
             c.position.set(x,y,z);c.lookAt(tx,ty,tz);c.updateMatrixWorld();
             __game.frost.view.atmosphere?.draw(false);
+            __game.frost.city.rooms?.draw(c,0,false);
             gr.render();
             await new Promise(r=>requestAnimationFrame(r));
           }

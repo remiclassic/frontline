@@ -5,6 +5,10 @@ import type {FrostfallView} from './render/FrostfallView';
 import type {FrostPoint} from './sim/FrostRoute';
 import {frostNeighbours,type FrostEvent} from './sim/FrostCity';
 import {frostContacts} from './sim/FrostCrowd';
+import {nearQuest,questDialogue,questPoints} from './sim/FrostQuests';
+import {nearbySurvivor,survivorFright} from './sim/FrostSurvivors';
+import {FrostBreach} from './sim/FrostBreach';
+import {FrostRoomView} from './render/FrostRoomView';
 import {callFor,effectSite} from './sim/FrostEvents';
 import {FrostEventView} from './render/FrostEventView';
 import {moveFrostParty,rideRail} from './sim/FrostRail';
@@ -16,18 +20,21 @@ import {PointLight} from 'three/webgpu';
 const drawers=frostFixtures.filter(f=>f.kind==='drawer');
 const trails: FrostPoint[]=drawers.map(d=>({...d,id:'file-'+d.lot,name:frostVenues[d.lot].name+' · '+d.name}));
 const neighbourTalk=[
-  'I thought no one heard the radio. Come by the stove after dark. I saved you a seat.',
-  'Kit says the south breaker is still good. Two supplies should get the train running again.',
-  'There’s a freight lift in Aurora. Go below the loading floor and turn west.',
-  'I used to live over the bakery. The apartment above Orchard House still has a view.',
+  'I thought no one heard the radio. I keep waking up to the sound of it. Even when it’s off.',
+  'Kit needs two supplies for the south breaker. If you hear the train before then, get off the tracks.',
+  'I heard people below Aurora. Go down in the freight lift and turn west. Please don’t say who sent you.',
+  'We used to watch the ships from Orchard House. I can’t bear to go up there anymore.',
 ];
-export type BookPage='pack'|'radio'|'yard'|'home'|'cases'|'crews'|'people';
+export type BookPage='pack'|'radio'|'yard'|'home'|'cases'|'crews'|'people'|'stories';
 /** Ties contextual prompts to the normal play/pause lifecycle. The city
  * and its timed calls continue to use the match clock, never wall time. */
 export class FrostExploration{
   readonly events:FrostEvent[]=[];
   private venue?:FrostfallVenueSession;
   private eventView?:FrostEventView;
+  readonly breach=new FrostBreach();
+  readonly rooms?:FrostRoomView;
+  private loudUntil=0;
   private light?:PointLight;
   private version='';
   private melody=0;
@@ -37,14 +44,16 @@ export class FrostExploration{
   constructor(private f:FrostfallSession,private g:Game,private m:Match,private view:FrostfallView){
     if(g.world){
       this.eventView=new FrostEventView(view.root);
+      this.rooms=new FrostRoomView(view.root,this.breach);
       const venue=this.venue=new FrostfallVenueSession(m,g.world);
       venue.onSound=kind=>{
+        if(kind==='piano'||kind==='bell'||kind==='projector'||kind==='radio')this.loudUntil=m.time+2;
         if(kind==='piano')g.audio.piano([0,2,4,7,6,4,1,0][this.melody++%8]);
         else if(kind==='radio')g.audio.radio(1.4);
         else if(kind==='bell')g.audio.storyNote('ninth');
         else g.audio.play(kind==='lift'?'thud':'clack','sfx',.48,.87);
       };
-      venue.onProjector=()=>g.ui.toast('The Matinee','Winter parade, Year One · The last bus is headed to The Hartswell.','f',5);
+      venue.onStory=id=>f.speak(frostVenues[id].name+' · '+frostVenues[id].role,frostVenues[id].story);
       this.light=new PointLight(0xffcc91,0,10,1.55);
       this.light.name='Frostfall · carried lamp';
       view.root.add(this.light);
@@ -60,7 +69,7 @@ export class FrostExploration{
     const a=this.director.active,home=homePoint(this.town.home),camp=homePoint(this.field?.camp);
     const aid=this.director.effects.filter(q=>!q.lost&&['salvage','pumps','clinic'].includes(q.kind))
       .map(q=>({...effectSite(q),id:'aid-'+q.kind,name:effectSite(q).site}));
-    return [...frostMerchants,...frostContacts,...trails,...aid,...(a?[a]:[]),...(a?.alternative?[a.alternative]:[]),
+    return [...frostMerchants,...frostContacts,...trails,...aid,...questPoints(this.f.ledger.state),...(a?[a]:[]),...(a?.alternative?[a.alternative]:[]),
       ...(home?[home]:[]),...(camp?[{...camp,id:'camp',name:'Safe room'}]:[]),
       ...(this.town.cases>=cases.length-1?[frostResearch]:[])];
   }
@@ -141,7 +150,8 @@ export class FrostExploration{
         g.audio.frontierCall('signal');
         const news=a.kind==='distress'&&c.residents<residents.length?residents[c.residents]+' moved to Lantern Yard':
           callFor(a.kind)?.outcome??a.name+' · Answered';
-        g.ui.toast(news,f.error||'+20 credits · +'+(a.kind==='distress'&&c.yard.includes('hall')?4:2)+' supplies','f',4);
+        const supplies=(a.kind==='distress'&&c.yard.includes('hall')?4:2)+(f.ledger.state.stories?.includes('line-trap')?1:0);
+        g.ui.toast(news,f.error||'+20 credits · +'+supplies+' supplies','f',4);
       }
       return event.prompt;
     }
@@ -195,7 +205,7 @@ export class FrostExploration{
       }
       const n=frostNeighbours.findIndex((q,i)=>i<c.residents&&closeTo(p,q,2.25));
       if(n>=0){
-        if(pressed)g.ui.toast(residents[n],neighbourTalk[n%neighbourTalk.length],'f',5);
+        if(pressed)f.speak(residents[n],neighbourTalk[n%neighbourTalk.length]);
         return '[E] Talk to '+residents[n];
       }
     }
@@ -221,6 +231,40 @@ export class FrostExploration{
     }
     return '';
   }
+  /** Compare actual distance to the nearest case or fixture so a broad
+   * loot radius never masks someone standing beside it, or vice versa. */
+  indoorPrompt(pressed:boolean,caseDistance:number){
+    const {f,m,g}=this,s=m.player,p=s.pos;
+    if(s.vehicle||s.climbing||s.airborne||!atLot(p))return '';
+    const q=nearQuest(f.ledger.state,p),resident=nearbySurvivor(p);
+    if(!q&&!resident)return '';
+    const near=(t:FrostPoint)=>Math.hypot(p.x-t.x,p.z-t.z);
+    const d=q?near(q):near(resident!);
+    if(caseDistance<d||frostFixtures.some(t=>Math.abs(p.y-t.y)<1.2&&near(t)<Math.min(1.9,d)))return '';
+    if(q){
+      if(m.reachableSupply(s,q.x,q.y,q.z,2.35)===Infinity)return '';
+      if(pressed){
+        const result=f.ledger.quest(q.id,p);
+        if(result.ok){
+          f.waypoint=questPoints(f.ledger.state).find(t=>t.quest===q.quest)?.id??'';
+          if(q.risk){m.frostfall!.alert(q.x,q.z);this.loudUntil=m.time+2;}
+          if(q.person)g.audio.murmurs(q.x,q.y+1,q.z);else g.audio.pack();
+          this.sync();
+          f.save();
+        }
+        f.speak(q.name,result.message);
+      }
+      return q.prompt;
+    }
+    if(!resident||m.reachableSupply(s,resident.x,resident.y,resident.z,2.35)===Infinity)return '';
+    if(pressed){
+      const danger=survivorFright(m,resident,this.breach.active)>.6;
+      g.audio.murmurs(resident.x,resident.y+1,resident.z);
+      const line=questDialogue(f.ledger.state,resident.id)??resident.detail;
+      f.speak(resident.name+' · '+resident.role,'“'+(danger?resident.frightened:line)+'”');
+    }
+    return '[E] Speak quietly to '+resident.name+' · '+resident.role;
+  }
   update(dt:number){
     this.sync();
     this.venue?.update(dt);
@@ -229,23 +273,55 @@ export class FrostExploration{
     if(w.startsWith('ev-')&&w!==city.active?.id&&w!==city.active?.alternative?.id||
       w.startsWith('aid-')&&!city.effects.some(q=>!q.lost&&w==='aid-'+q.kind))this.f.waypoint='';
     const b=atLot(this.m.player.pos),id=b?.id??'';
+    const {g,m,breach}=this,s=m.player;
+    if(this.rooms&&s.state==='alive'){
+      const loud=m.time<this.loudUntil||m.time-s.lastShotT<1.1;
+      const signal=breach.step(dt,b,s.pos,m.frostfall!.safe(s.pos),loud);
+      const a=breach.active;
+      if(signal&&a){
+        if(signal==='warning'){
+          g.audio.play('hinge','amb',.74,.63,a.x,a.y+3,a.z,8,34);
+          g.ui.note('Ceiling cracking · Move 4 m away');
+        }else{
+          g.audio.play('thud','sfx',.9,.64,a.x,a.y+2,a.z,12,74);
+          m.frostfall!.alert(a.x,a.z);
+          if(signal==='hit'){
+            s.hp=Math.max(Math.min(s.hp,5),s.hp-24);
+            this.f.exposure=Math.min(100,this.f.exposure+30);
+            s.stamina=0;
+          }
+          if(Math.hypot(s.pos.x-a.x,s.pos.z-a.z)<30)g.ui.note(signal==='hit'?'Hit by debris · Patrols heard the crash':'Out of the way · Patrols heard the crash');
+        }
+      }
+    }
     if(b&&id!==this.previousBuilding&&this.m.time>=this.nextHint&&this.g.world){
       this.nextHint=this.m.time+7;
-      this.g.ui.note(b.name+' · '+frostVenues[id].role+(b.kind==='home'?' · Map → Home':' · Search drawers downstairs'));
+      this.g.ui.note(b.name+' · '+frostVenues[id].role+(b.kind==='home'?' · Map → Home':questPoints(this.f.ledger.state).some(t=>t.lot===id)?' · Map → Stories':' · Listen for falling plaster'));
     }
     this.previousBuilding=id;
   }
   draw(){
     const c=this.town,m=this.m;
+    this.rooms?.draw(this.g.gr.camera,m.time,!this.g.settings.data.reducedMotion,this.f.ledger.state,this.venue?.lit);
     this.eventView?.draw(this.director,!this.g.settings.data.reducedMotion);
     this.view.rail?.draw(c.rail,m.time,!this.g.settings.data.reducedMotion);
     if(this.light){
-      this.light.position.copy(m.player.pos);this.light.position.y+=1.55;
-      this.light.intensity=this.field?.lamp?8:0;
-      this.light.distance=c.owned.includes('lamp')?20:10;
+      const lamp=this.field?.lamp,b=atLot(m.player.pos);
+      const room=b&&this.venue?.lit(b.id)&&!lamp;
+      const danger=this.breach.warning&&this.breach.warning.lot===b?.id;
+      this.light.color.setHex(lamp?0xffcc91:danger?0xff6938:b?.kind==='lab'||b?.kind==='relay'?0x98e3ff:0xffad69);
+      if(b&&room){
+        const y=8+Math.floor((m.player.pos.y-7.8)/4)*4;
+        this.light.position.set(b.x+1.34,y+3.12,b.z);
+      }else{
+        this.light.position.copy(m.player.pos);this.light.position.y+=1.55;
+      }
+      this.light.intensity=lamp?8:room?6:0;
+      this.light.distance=lamp&&c.owned.includes('lamp')?20:room?6.7:10;
     }
   }
   dispose(){
+    this.rooms?.dispose();
     this.eventView?.dispose();
     this.light?.removeFromParent();
     this.light?.dispose();

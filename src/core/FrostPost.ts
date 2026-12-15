@@ -2,7 +2,7 @@
  * runner next to another sender. A letter lives in the locker across trips. */
 export const letters:Record<string,{to:string;subject:string;note:string;answer:string}>={
   pippa:{to:'moss',subject:'Two blue bowls',
-    note:'The night shift forgot its bowls again. They’re on the warm shelf. Tell your new orderly the small one holds just as much.',
+    note:'Two bowls left on the ice after the crossing. I hid them under the stove when the searchers came. Do you know whose they are?',
     answer:'Blue enamel? Those were my mother’s. I’ll fetch them after rounds.'},
   moss:{to:'nia',subject:'The window bed',
     note:'Your little mint cutting survived. A boy in the window bed can smell it again. He wants to know if we can grow a whole garden in here.',
@@ -17,17 +17,17 @@ export const letters:Record<string,{to:string;subject:string;note:string;answer:
     note:'We’re putting the old staff pictures in the west reading room. May I hang the one where you’re balancing on the luggage trolley?',
     answer:'Only if he hangs it level. We were going downhill fast enough as it was.'},
   abe:{to:'orin',subject:'Left luggage',
-    note:'I found a case with your old station badge on it. Still full of sheet music. The corner of every page is folded down.',
+    note:'Your case came back from the pier without your sister. The station badge is intact. Every page of her music has a corner folded down.',
     answer:'My sister folded the pages she wanted us to play. That was every single one.'},
   orin:{to:'lotte',subject:'The easy parts',
     note:'I’ve got our music back. Are the little ones still learning to sing? I marked the easy parts with a pencil.',
     answer:'The little ones are taller than I am now. They’ll still sing if I ask.'},
   lotte:{to:'vale',subject:'A choir of twelve',
-    note:'We’re ready. Give us three slow bells when the windows light up. The youngest wants to start the song herself.',
+    note:'Black out the windows before we start. Three slow bells will cover the first verse. The youngest wants to sing her mother’s part.',
     answer:'Three slow ones. Tell her I’ll keep the whole city quiet for that first note.'},
   vale:{to:'pippa',subject:'After the last bell',
-    note:'Leave the stove on a little longer tonight. Twelve singers and an old bell ringer are coming down the hill for supper.',
-    answer:'Thirteen guests! Good thing I always cook for fifteen.'},
+    note:'Leave the stove on tonight. We’ll come down the hill two at a time. If you see a light behind us, bolt the door.',
+    answer:'I’ll wait for all thirteen of you. Knock twice, then once more for luck.'},
 };
 export type FrostPost={carrying?:string;delivered:string[]};
 const sender=(id:unknown):id is string=>typeof id==='string'&&Object.hasOwn(letters,id);

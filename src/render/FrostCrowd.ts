@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu';
 import { smoothstep } from '../core/math';
 import { crowdPose, frostCitizens, type CrowdPose, type FrostCitizen, type Occupation } from '../sim/FrostCrowd';
+import { survivorFright } from '../sim/FrostSurvivors';
+import type { Breach } from '../sim/FrostBreach';
 import type { Match } from '../sim/Match';
 import { sharedMat } from '../world/Geo';
 import { FIGURE } from './creatures/Figure';
@@ -104,23 +106,34 @@ export class FrostCrowd {
   }
   private pose(person:FrostCitizen,p:CrowdPose,t:number,range:number){
     const {species,job,phase,size,coat}=person,f=FIGURE[species],q=phase*pi*2;
-    const {pace,huddle,attention,lookUp}=p;
+    const {pace,huddle,attention,lookUp,alarm}=p;
     const {base,chest}=this,clock=t*(.81+.41*phase);
     const reach=f.thigh+f.shin,stride=reach*1.52,cycle=p.distance/(stride*size);
     const beat=cycle*2*pi,swing=Math.cos(beat)*pace,sway=Math.sin(beat)*pace;
-    const breath=Math.sin(q+t*f.breath),gaze=Math.sin(q+clock*.83);
-    const greeting=attention*Math.max(0,Math.cos(t*1.6+q))**2;
+    const stance=person.survivor?.stance??(person.contact?'watch':
+      job==='patient'?'crouch':phase<.28?'listen':phase<.63?'shiver':'watch');
+    // Watchers glance sharply towards the entrance. A different pulse
+    // catches each survivor's breath, even on a shared alarm.
+    const breath=Math.sin(q+t*f.breath*(1.31+.41*alarm));
+    const check=Math.tanh(3.4*Math.sin(q+clock*.83));
+    const gaze=.7*check+.3*Math.sin(q+clock*1.71);
+    const startle=Math.max(0,Math.sin(clock*1.26+q))**16;
+    const shiver=Math.sin(clock*24+q)*Math.max(.05,Math.cos(q+clock*2.52));
+    const guard=stance==='watch'||stance==='listen';
+    const crouch=stance==='crouch';
+    const cover=Math.max(alarm,.69*huddle,(crouch?.92:stance==='embrace'?.52:
+      stance==='shiver'?.39:person.survivor?.29:.19)+startle*.18)*(1-.54*pace);
+    const tremor=shiver*(.019*Number(stance==='shiver')+.013*cover+.012*alarm);
     const drink=job==='visitor'||job==='cook'||job==='patient';
-    const sip=drink?Math.max(0,Math.sin(q+clock*.9))**4:0;
     const busy=job==='medic'||job==='cook'||job==='vendor'||job==='porter';
-    const work=busy&&!p.breakTime?(1-pace)*(.5+.5*Math.sin(clock*2.58+q)):0;
+    const work=busy&&!p.breakTime?(1-pace)*(.5+.5*Math.sin(clock*2.58+q))*(1-alarm):0;
     const reading=job==='reader';
-    const h=reach*(.973-.064*pace-.033*swing*swing-.12*huddle);
+    const h=reach*(.973-.062*pace-.031*swing*swing-.399*cover);
     const width=f.shoulder/.25;
-    const yaw=.059*gaze*(1-attention)-.086*swing;
-    const lean=-.05*pace-.19*huddle-.061*work-.066*Number(reading);
-    chest.position.set(.023*sway,h+.006*breath,0);
-    chest.rotation.set(lean,yaw,.044*sway+.012*gaze,'YXZ');
+    const yaw=.135*gaze*(1-attention)-.086*swing;
+    const lean=-.119*pace-.384*cover-.046*work-.058*Number(reading);
+    chest.position.set(.023*sway+tremor*.35,h+.009*breath+tremor*.17,0);
+    chest.rotation.set(lean,yaw,.044*sway+.023*gaze+tremor,'YXZ');
     chest.updateMatrix();
     chest.matrix.premultiply(base.matrix);
     this.part(this.coat,chest,0,0,0,0,0,0,width,f.torso,1,coat);
@@ -128,8 +141,8 @@ export class FrostCrowd {
     const face=(range<15?this.portraits:this.heads).get(species)!;
     const neck=(CHARACTERS[species]?.headY??.521)*f.torso;
     this.part(face,chest,0,neck,-.011,
-      .31*lookUp-.21*Number(reading)-.112*work+.13*sip+.045*breath,
-      .29*gaze*(1-attention)+.14*swing,.061*Math.sin(t*1.09+q),1.08,1.08,1.08);
+      .31*lookUp-.18*Number(reading)*(1-attention)-.081*work+.04*breath+.37*attention*cover-.13*startle,
+      (guard?.54:.29)*gaze*(1-.94*attention)+.14*swing,.05*breath+tremor-.119*Number(stance==='listen'),1.08,1.08,1.08);
     this.part(this.shadow,base,0,.041,0,0,0,0,1.06,1,1.26);
     for(const s of sides){
       // Hold the foot against the ground through the loaded part of the
@@ -145,35 +158,51 @@ export class FrostCrowd {
       this.part(this.boot,base,hip,h-f.thigh*Math.cos(thigh),-f.thigh*Math.sin(thigh),shin,0,0,width,f.shin/.42,1);
 
       const carrying=s===1,reach=swing*s*.37;
-      let upper=-.184+reach,lower=.22+reach,spread=.157;
-      if(carrying){
-        if(drink){upper=.06+.46*sip;lower=1.17+1.4*sip;spread=.03;}
-        else if(reading){upper=.49;lower=1.67;spread=.026;}
-        else if(job==='guide'){upper=.11;lower=.91+.16*gaze;}
-        else{upper=-.11+.14*reach;lower=.21+.16*reach+.12*work;spread=.23;}
-      }else if(reading){
-        upper=.26;lower=1.87;spread=.03;
+      let upper=.22+reach,lower=1.06+reach,spread=.077,inward=-.16;
+      if(job==='bundle'||drink||reading){
+        // Both hands close on a keepsake, ration cup or register.
+        upper=.26+.064*s+.06*breath;lower=1.91+.19*cover+.061*breath;
+        inward=job==='bundle'?-.47:reading?-.52:-.77;
+        spread=.012;
+      }else if(carrying){
+        if(job==='guide'||job==='radio'){
+          upper=.12;lower=(job==='radio'?2.41:1.05)+.14*gaze+.31*cover;
+          inward=job==='radio'?-.32:-.12;
+        }else{
+          upper=-.11+.14*reach;lower=.43+.16*reach+.12*work+.81*cover;
+          spread=.27;inward=.03;
+        }
+      }else if(stance==='watch'||stance==='listen'){
+        upper=.34+.53*startle;lower=2.17+startle*.61;
+        spread=.092;inward=-.52;
       }else{
-        upper+=.41*work+.3*huddle+greeting*1.02;
-        lower+=.98*work+1.51*huddle+greeting*2.36;
-        spread+=greeting*(.51+.2*Math.sin(t*6+q));
+        upper=.34+.21*work;lower=2.12+.17*work;inward=-.84;
+      }
+      // Raise the free elbow over the ear during nearby fighting.
+      if(!carrying){
+        const shelter=Math.max(alarm,crouch?.59+.19*breath:0);
+        upper+=(1.28-upper)*shelter;
+        lower+=(3.38-lower)*shelter;
+        inward*=1-shelter;
+        spread+=(.31-spread)*shelter;
+        upper+=tremor;
       }
       const shoulder=.47*f.torso;
       const elbowX=s*(f.shoulder+Math.sin(spread)*f.arm*Math.cos(upper));
       const elbowY=shoulder-Math.cos(spread)*f.arm*Math.cos(upper);
       const elbowZ=-f.arm*Math.sin(upper);
       this.part(this.sleeve,chest,s*f.shoulder,shoulder,0,upper,0,s*spread,1,f.arm/.276,1,coat);
-      const inward=carrying&&drink?-.18:reading?-.26:.012;
       this.part(this.hand,chest,elbowX,elbowY,elbowZ,lower,-s*inward,0,1,f.fore/.31,1);
       if(carrying&&range<32){
         const x=elbowX+Math.sin(lower)*f.fore*Math.sin(inward);
         const y=elbowY-Math.cos(lower)*f.fore;
         const z=elbowZ-Math.sin(lower)*f.fore*Math.cos(inward);
-        this.part(this.held.get(job)!,chest,x,y,z,drink?-.28*sip:-lean+.055*swing);
+        if(job==='bundle')this.part(this.held.get(job)!,chest,0,.252,-.294,-.19,0,tremor);
+        else this.part(this.held.get(job)!,chest,x,y,z,-lean+.055*swing);
       }
     }
   }
-  draw(motion:boolean){
+  draw(motion:boolean,breach?:Breach){
     const {m,camera}=this,city=m.frostfall!.city,player=m.player.pos;
     const t=city.clock,eye=camera?.position??player;
     for(const pool of this.pools)pool.count=0;
@@ -185,6 +214,9 @@ export class FrostCrowd {
       this.frustum.setFromProjectionMatrix(this.projection,camera.coordinateSystem,camera.reversedDepth);
     }
     for(const who of frostCitizens){
+      // Walls and floors hide interior figures beyond the closest block.
+      if(who.survivor&&(Math.abs(eye.y-who.y-1)>4.3||
+        (eye.x-who.x)**2+(eye.z-who.z)**2>31**2))continue;
       // Cull whole routes before solving the walking cycle. A paused photo
       // survey may move the camera far from the player or down to a platform.
       const span=who.to?Math.abs(who.to.x-who.x)+Math.abs(who.to.z-who.z):0;
@@ -197,6 +229,7 @@ export class FrostCrowd {
       if(d>94)continue;
       this.bounds.center.set(p.x,p.y+.95,p.z);
       if(camera&&!this.frustum.intersectsSphere(this.bounds))continue;
+      if(d<43)p.alarm=Math.max(p.alarm,survivorFright(m,p,breach));
       this.visible++;
       const {base}=this;
       const far=d>43||this.coat.count>=maxNear;

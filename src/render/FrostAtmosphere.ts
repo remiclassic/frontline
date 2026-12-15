@@ -208,7 +208,7 @@ export class FrostAtmosphere{
     const m=this.m,city=m.frostfall!.city,p=m.player.pos,t=motion?city.clock:0;
     this.steam.clock=t;
     this.steam.storm=city.active?.kind==='blizzard';
-    this.crowd.draw(motion);
+    this.crowd.draw(motion,this.g.frost?.city.breach.active);
     this.post.draw(this.g.gr.camera,this.g.frost?.ledger.state.post,t);
     const e=city.active,k=e?.kind,indoor=underCover(p),camp=city.camp;
     this.sound(indoor);

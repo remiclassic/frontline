@@ -57,7 +57,7 @@ export class FrostfallView {
     this.root.name='Frostfall · salvage and rescue';
     scene.add(this.root);
   }
-  draw(s:FrostState,escape:FrostEscape,time:number,motion:boolean,grounded:boolean,tracked?:{x:number;y:number;z:number}){
+  draw(s:FrostState,escape:FrostEscape,time:number,motion:boolean,grounded:boolean,tracked?:{x:number;y:number;z:number;id?:string}){
     this.atmosphere?.draw(motion);
     if(this.last!==s.revision){
       this.last=s.revision;
@@ -65,7 +65,10 @@ export class FrostfallView {
       if(s.death)this.death.position.set(s.death.x,s.death.y+.04,s.death.z);
     }
     this.death.visible=!!s.death;
-    this.marker.visible=!!tracked;
+    // At the correct storey the stamped note itself is the marker.
+    const eye=this.m?.player.pos;
+    this.marker.visible=!!tracked&&!(tracked.id?.startsWith('qs-')&&eye&&
+      Math.abs(eye.y-tracked.y)<1.5&&Math.hypot(eye.x-tracked.x,eye.z-tracked.z)<8);
     if(tracked){
       this.marker.position.set(tracked.x,tracked.y+1.55+(motion?.08*Math.sin(time*3):0),tracked.z);
       this.marker.rotation.y=motion?time:0;

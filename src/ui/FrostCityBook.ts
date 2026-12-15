@@ -11,8 +11,9 @@ import {frostBuildings} from '../world/Frostfall';
 import {frostVenues} from '../world/FrostfallAddresses';
 import {escapeText as esc} from './LockerCommon';
 import {peopleBook} from './FrostPeople';
+import {storyBook} from './FrostStoryBook';
 
-const pages:Record<BookPage,string>={pack:'Trip',radio:'Radio',yard:'Yard',home:'Home',cases:'Clues',crews:'Factions',people:'People'};
+const pages:Record<BookPage,string>={pack:'Trip',radio:'Radio',stories:'Stories',yard:'Yard',home:'Home',cases:'Clues',crews:'Factions',people:'People'};
 const mark=(id:string,label='Track')=>`<button data-act="frost-track" data-v="${id}">${label} ↗</button>`;
 const action=(key:string,label:string)=>`<button data-act="frost-do" data-v="${key}">${label}</button>`;
 const title=(name:string,text:string,extra='')=>`<div class="ffStory"><b>${name}</b><p>${text}</p>${extra}</div>`;
@@ -36,6 +37,7 @@ export function cityBook(g:Game,l:Frostfall,page:BookPage,chart:boolean,confirm:
   const nav=`<nav class="ffPages" aria-label="Expedition log">${(Object.keys(pages) as BookPage[]).map(id=>
     `<button data-act="frost-page" data-v="${id}" aria-pressed="${page===id}">${pages[id]}${id==='radio'&&active?' •':''}</button>`).join('')}</nav>`;
   function content(){
+    if(page==='stories')return storyBook(g,l,chart);
     if(page==='people')return peopleBook(g,l,chart);
     if(page==='pack'){
       const pack=l.run;

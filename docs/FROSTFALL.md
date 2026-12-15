@@ -14,6 +14,24 @@ Three districts share an untimed, offline expedition. Walking through a district
 
 **Controls.** Use **E** for nearby interactions, **M** for the chart and **L** for your lantern. Touch players can use the contextual button, **Map** and the lantern control on the **Trip** or **Radio** page. The default controller buttons for the chart and interactions are **View** and **Y**. Use the ordinary movement, vault and climb controls on fire escapes and through broken panes.
 
+## Left in the Old World
+
+The liners sailed for the New Lands years ago. In Frostfall, people still listen for a ship that might come back. The missing boards, torn ferry tickets and last sailing times tell part of the story. Try a desk bell, piano, radio, projector, terminal or tap to discover a different trace of the evacuation at each address.
+
+Open **M → Stories** and track a lead. Floor 1 means street level. Follow the compass, look for a sheet with a red seal and press **E** nearby. Select the same star on the map to switch back to that building’s supply case. On touch screens use **Map** and **Use**. The journal records your decisions even if you die or abandon a trip. A choice becomes permanent when you act at its destination. Read both outcomes in the journal before choosing.
+
+| District | Starting point | Story |
+| --- | --- | --- |
+| Outer Barricades | Nell Ward, Mercy Ward, floor 1 | *The empty seats* follows a missing name on a school evacuation list. |
+| Hollow Streets | Len, The Hartswell, floor 2 | *A room still ringing* begins with a breakfast order from an empty room. |
+| Frozen Mile | Ada, The Winter Arcade, floor 1 | *One way, paid in full* uncovers the reason families kept their tickets hidden in coat linings. |
+
+![Entering Finch Infirmary](frostfall/after/infirmary.jpg)
+
+Seventy people shelter in the 48 buildings. The Outer Barricades have 32, Hollow Streets 24 and the Frozen Mile 14. Twenty-eight of the survivors are upstairs. They stay near their hiding places, change their posture and speak differently when frightened. Six have stories with two endings apiece. The remaining survivors offer local dialogue. They let you pass without blocking the aisle.
+
+**If the ceiling starts cracking, move four metres away.** A marked circle gives you 4.5 seconds to get clear. A hit costs up to 24 health, drains stamina and adds 30 cold. The impact attracts patrols even if you escape. Loud activities speed up a collapse, especially in damaged buildings. Bellflower House and protected shelters are exempt. The clock stops while the map is open. The danger timer resets on reload. Falling debris leaves the route open.
+
 ## The Winter Post
 
 Start with Pippa at the west side of Lantern Yard, or choose any of the nine senders in **Map → People**. Follow the envelope and talk to the resident. Accept a letter to mark the recipient on your compass. You can switch back to your contract and return to the delivery from the directory. Letters occupy no pack space and stay in your locker between expeditions. Read delivered letters and replies from the same page.
@@ -108,25 +126,28 @@ Trips run offline in a single browser profile. The city's clock stops when the t
 
 ## Validation · 15 December 2026
 
-The release checkout passed TypeScript and Vite. Vite reported a large game bundle (about 1.05 MB gzipped). The release run passed all **163 tests in 13 suites**, including Frostfall and the shared round results. The 30-minute headless simulation recorded 382 respawns and zero navigation failures. The crowd tests check the 129 residents against the city's collision geometry at 25 cm intervals. The original 53 expedition actors still use normal simulation slots.
+The production build passed TypeScript and Vite with a large game bundle warning (about 1.07 MB gzipped). The release run passed **174 tests in 15 suites**, including a 30-minute headless simulation. Dedicated checks cover story progress, collision clearance, branching rewards, shelter protection and the ceiling warning.
 
-The WebGPU browser run exchanged nine letters and answered all six local calls. It saved and reloaded an undelivered letter. A second run on an emulated 844 × 390 WebGL 2 touch viewport collected, reloaded and delivered the first letter. The scripts move between addresses and advance the radio schedule to trigger specific jobs. They use normal prompts, touch or keyboard interactions, map, locker and save controls. Physical phones and prolonged low-end hardware performance remain unverified.
+The automated browser tests visited each stop using the normal map and interaction prompts, including quitting to Warcamp and loading a saved journal. The two runs took different branches to cover all six endings. One used desktop Chrome with WebGPU and the other used WebGL 2 with an emulated 844 × 390 touch screen. The harness moved the player between stops and advanced the idle time before ceiling warnings. Physical phones and full journeys on foot remain unverified.
 
 ### Rendering measurements
 
-[Fixed-camera survey](../tools/hollow.mjs) in headless Chrome at High quality, WebGL 2, 1366 × 768 on an RTX 4070 Laptop GPU. The previous figures come from the first three-district graphics release. Each paused view uses 10 warm-up frames followed by 60 timed frames. The camera updates the crowd before rendering each new angle.
+[Interior survey](../tools/hollow.mjs) in headless Chrome at High quality, WebGL 2, 1366 × 768 on an RTX 4070 Laptop GPU. Both builds used the same paused cameras. Each camera had ten warm-up frames followed by 60 timed frames.
 
-| Camera | Previous draws | Current draws | Previous triangles | Current triangles | Median interval |
+| Camera | Previous draws | Current draws | Previous triangles | Current triangles | Current median interval |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| North approach | 164 | 186 | 550,462 | 581,228 | 5.2 ms |
-| Lantern Yard | 253 | 274 | 660,665 | 700,386 | 4.3 ms |
-| Finch Infirmary | 236 | 258 | 701,109 | 743,973 | 4.5 ms |
-| Glass Market | 133 | 146 | 496,215 | 558,737 | 4.2 ms |
-| Platform Seven | 185 | 197 | 444,092 | 466,669 | 4.2 ms |
-| Frozen Mile | 197 | 215 | 565,422 | 586,679 | 4.2 ms |
-| Argent Garage | 165 | 173 | 344,906 | 354,566 | 4.2 ms |
+| Finch Infirmary | 258 | 263 | 744,313 | 752,080 | 4.4 ms |
+| Mercy Ward | 239 | 244 | 706,670 | 714,288 | 4.2 ms |
+| Orchard House | 233 | 238 | 681,716 | 688,086 | 4.2 ms |
+| The Hartswell | 97 | 109 | 460,028 | 470,560 | 4.2 ms |
+| Winter Pantry | 101 | 113 | 396,798 | 404,305 | 4.2 ms |
+| Argent Department Store | 142 | 147 | 500,799 | 510,194 | 4.2 ms |
+| Gilt Trust | 90 | 95 | 318,862 | 327,107 | 4.2 ms |
+| Opaline Suites | 89 | 101 | 325,491 | 332,057 | 4.2 ms |
 
-Across these views the additional population, vehicles, lanterns and scenery cost 6.1% more triangles and 8.7% more draw calls. The previous median was 4.2 ms in each view. The highest new 95th percentile was 7.6 ms at North Gate. Browser scheduling affects these short measurements and active gameplay adds simulation and animation work. Five tours of 32 cameras each ended at 371 renderer geometries and 41 textures. These counts do not measure total process memory.
+Total submitted triangles increased by 1.55% across the eight views. Draw calls increased by 4.88%. Timing varies with browser scheduling and system load. Playing the game also adds simulation work. Five consecutive tours of 22 interiors each ended at 361 renderer geometries and 44 textures. These figures describe renderer resources only.
+
+[Room decoration](../src/world/FrostRoomStories.ts) streams one floor per nearby building, covering 186 floors across all three districts. Printed material shares one atlas. [Window light, dust and falling plaster](../src/render/FrostRoomView.ts) reuse a single set of meshes. The personal lamp doubles as the nearby emergency light when stored.
 
 [Street rendering](../src/render/FrostCrowd.ts) instances common body parts and batches faces, trim and parcels. Farther residents use simplified shapes. The city reuses the ground lighting atlas for shade and warm reflections, and one instanced draw handles the new flue smoke and blowing snow. [Block visibility](../src/world/FrostBlocks.ts) preserves sightlines through the five ramps and skips covered street geometry underground.
 
@@ -150,4 +171,9 @@ node tools/hollow.mjs --life --art --profile
 node tools/hollow.mjs --art --postcards
 node tools/hollow.mjs --people --gpu
 node tools/hollow.mjs --people --touch
+node tools/hollow.mjs --art --rooms --postcards
+node tools/hollow.mjs --art --rooms --repeat
+node tools/hollow.mjs --art --rooms --profile
+node tools/hollow.mjs --survivors --gpu
+node tools/hollow.mjs --survivors --touch
 ```

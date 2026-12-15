@@ -1,6 +1,7 @@
 import { expect,it } from 'vitest';
 import { crowdPose, frostCitizens, frostContacts, nearbyContact } from '../src/sim/FrostCrowd';
-import { FROSTFALL } from '../src/world/Frostfall';
+import { FROSTFALL,frostBuildings } from '../src/world/Frostfall';
+import { frostSurvivors,nearbySurvivor,survivorFright } from '../src/sim/FrostSurvivors';
 import { world } from './harness';
 import { BatchedMesh,Group,InstancedMesh,Matrix4,PerspectiveCamera } from 'three/webgpu';
 import { FrostCrowd } from '../src/render/FrostCrowd';
@@ -90,6 +91,53 @@ it('steps around someone waiting in a pedestrian lane, without shifting other fl
   expect(Math.hypot(aside.x-p.x,aside.z-p.z)).toBeGreaterThan(.7);
   const upstairs=crowdPose(walker,clock,undefined,{...p,y:p.y+4});
   expect([upstairs.x,upstairs.z]).toEqual([p.x,p.z]);
+});
+
+it('places named shelter residents beside the aisle in every building with conversations on that floor',()=>{
+  expect(frostSurvivors.filter(q=>q.quest).map(q=>q.id).sort()).toEqual(['ada','bo','esme','fay','len','nell']);
+  for(const b of frostBuildings){
+    const residents=frostSurvivors.filter(q=>q.lot===b.id);
+    expect(residents.length,b.name).toBeGreaterThan(0);
+    for(const s of residents){
+      expect(s.floor).toBeLessThan(b.levels);
+      expect(s.y).toBe(8+s.floor*4);
+      expect(s.detail).not.toBe(s.frightened);
+      expect(Math.abs(s.x-b.x)).toBeGreaterThan(1.1);
+      expect(Math.abs(s.z-b.z)).toBeLessThan(b.d/2-.6);
+      expect(nearbySurvivor({...s,x:s.x+.26})).toBe(s);
+      expect(nearbySurvivor({...s,y:s.y+2})).toBeUndefined();
+      const resident=frostCitizens.find(c=>c.survivor===s)!;
+      const here=crowdPose(resident,12,{kind:'aurora',...s},s);
+      expect(here.lookUp).toBe(0);
+      expect(here.attention).toBe(1);
+    }
+  }
+  for(const district of ['outer','hollow','mile']){
+    const cast=frostSurvivors.filter(s=>s.district===district);
+    expect(cast.some(s=>s.floor>0)).toBe(true);
+    expect(new Set(cast.map(s=>s.stance)).size).toBe(5);
+  }
+});
+
+it('ducks at nearby danger and a failing ceiling, then settles as the sound fades',()=>{
+  const p=frostSurvivors[0],player={pos:p,team:0,lastShotT:-99,lastHurtT:-99,state:'alive'};
+  const m={time:0,player,soldiers:[player]} as unknown as Match;
+  expect(survivorFright(m,p)).toBe(0);
+  player.lastShotT=0;
+  expect(survivorFright(m,p)).toBe(1);
+  expect(survivorFright(m,frostSurvivors[1])).toBe(0);
+  m.time=2;
+  expect(survivorFright(m,p)).toBeGreaterThan(0);
+  expect(survivorFright(m,p)).toBeLessThan(1);
+  m.time=6;
+  expect(survivorFright(m,p)).toBe(0);
+  const roof={...p,hit:false,remaining:3};
+  expect(survivorFright(m,p,roof)).toBe(1);
+  expect(survivorFright(m,{...p,y:p.y+4},roof)).toBeLessThan(1);
+  expect(survivorFright(m,frostSurvivors[1],roof)).toBe(0);
+  expect(survivorFright(m,p,{...roof,remaining:-3.2})).toBe(0);
+  m.soldiers.push({...player,team:1} as unknown as Match['player']);
+  expect(survivorFright(m,p)).toBe(1);
 });
 
 it('draws both the market and the arcade from a paused camera and releases the crowd',()=>{

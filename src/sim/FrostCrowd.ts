@@ -1,6 +1,7 @@
 import { angleDiff, smoothstep, yawTo } from '../core/math';
 import type { CharacterId } from '../render/creatures/Fox';
 import type { FrostEvent } from './FrostCity';
+import { frostSurvivors, type FrostSurvivor } from './FrostSurvivors';
 
 type Position={x:number;y:number;z:number};
 type District='outer'|'hollow'|'mile';
@@ -39,10 +40,10 @@ export function nearbyContact(p:Position,range=2.35):FrostContact|undefined{
   return best;
 }
 
-export type Occupation='cook'|'porter'|'vendor'|'medic'|'patient'|'traveller'|'reader'|'guide'|'visitor';
+export type Occupation='cook'|'porter'|'vendor'|'medic'|'patient'|'traveller'|'reader'|'guide'|'visitor'|'bundle'|'radio';
 export type FrostCitizen=Position&{
   id:string;species:CharacterId;district:District;job:Occupation;yaw:number;
-  to?:{x:number;z:number};phase:number;coat:number;size:number;contact?:FrostContact;
+  to?:{x:number;z:number};phase:number;coat:number;size:number;contact?:FrostContact;survivor?:FrostSurvivor;
 };
 const N=0,E=-Math.PI/2,S=Math.PI,W=Math.PI/2;
 const furs:CharacterId[]=['rabbit','otter','stag','squirrel','badger','owl','fox','beaver'];
@@ -148,25 +149,38 @@ function population(){
   walk('traveller',-96,-155.7,-83,-155.7);
   walk('guide',48.64,-113.1,48.64,-139);
   walk('traveller',51.36,-141,51.36,-111.56);
+  // The indoor cast is appended to keep street schedules stable. These
+  // figures use the same address for their dialogue, task and animation.
+  for(const survivor of frostSurvivors){
+    const {job,x,y,z,id,district,stance}=survivor;
+    const key=Array.from(id).reduce((v,c)=>(v*37+c.charCodeAt(0))>>>0,0);
+    const phase=(key%929)/929;
+    const yaw=survivor.yaw+(phase-.5)*.73;
+    const species=furs[(key>>>3)%8];
+    const coat=job==='medic'?0xcbc2a1:job==='radio'?0x2c6063:dyes[(key>>>1)%8];
+    people.push({job,x,y,z,yaw,survivor,district,species,phase,coat,id,
+      size:(stance==='crouch'?.88:.938)+phase*.15});
+  }
   return people;
 }
 export const frostCitizens:readonly FrostCitizen[]=population();
 
 export type CrowdEvent=Pick<FrostEvent,'kind'|'x'|'y'|'z'>;
 export type CrowdPose=Position & {yaw:number;distance:number;pace:number;attention:number;
-  huddle:number;lookUp:number;breakTime:boolean};
+  huddle:number;lookUp:number;breakTime:boolean;alarm:number};
 
 /** Five-minute shifts match the guard rotation. Trips end in time to take a
  * break at the original stop, then restart without a position discontinuity.
  * Everything derives from saved city time, with no timers or mutable RNG. */
-export function crowdPose(who:FrostCitizen,clock:number,event?:CrowdEvent,player?:Position):CrowdPose{
+export function crowdPose(who:FrostCitizen,clock:number,event?:CrowdEvent,player?:Position,alarm=0):CrowdPose{
   let {x,y,z,yaw}=who;
   const {phase,to}=who,shift=(clock+phase*49)%300,end=238+phase*34;
   let distance=0,pace=0;
   if(to&&shift<end){
     const dx=to.x-x,dz=to.z-z,length=Math.hypot(dx,dz);
-    const travel=length/(1.17+.52*phase)+.45;
-    const laps=Math.max(1,Math.floor(end/(travel+2.1)/2)),leg=end/(2*laps);
+    // Hurry across exposed ground, then listen under cover before moving.
+    const travel=length/(1.43+.29*phase)+.45;
+    const laps=Math.max(1,Math.floor(end/(travel+6.2)/2)),leg=end/(2*laps);
     const trip=Math.floor(shift/leg),u=shift-trip*leg;
     const edge=Math.max(0,Math.min(u,travel-u)),speed=length/(travel-.45);
     const start=edge<.45?.5*speed*edge*edge/.45:speed*(edge-.225);
@@ -186,9 +200,9 @@ export function crowdPose(who:FrostCitizen,clock:number,event?:CrowdEvent,player
     const aside=(gap<0?-1:1)*Math.max(0,.79-Math.abs(gap))*(1-smoothstep(.52,2.35,nearby))*pace;
     x+=nx*aside;z+=nz*aside;
   }
-  const attention=(1-smoothstep(1.55,who.contact?4.8:3,nearby))*(1-pace);
+  const attention=(1-smoothstep(1.55,who.contact?4.8:who.survivor?4:3,nearby))*(1-pace);
   if(player&&attention)yaw+=angleDiff(yaw,yawTo(player.x-x,player.z-z))*attention;
-  const outdoor=y>=8;
+  const outdoor=y>=8&&!who.survivor;
   const storm=outdoor&&(event?.kind==='rain'||event?.kind==='blizzard');
   const danger=event&&(event.kind==='fire'||event.kind==='turf')&&Math.abs(event.y-y)<2&&Math.hypot(event.x-x,event.z-z)<32;
   if(danger&&event)yaw+=angleDiff(yaw,yawTo(x-event.x,z-event.z))*(1-pace)*(1-attention);
@@ -197,10 +211,10 @@ export function crowdPose(who:FrostCitizen,clock:number,event?:CrowdEvent,player
   const lookUp=outdoor&&event?.kind==='aurora'?(1-pace)*(.7+.3*Math.sin(clock*.86+phase*8)):vigil?-.65:0;
   const urgent=event&&(event.kind==='kitchen'||event.kind==='clinic'||event.kind==='dispatch'||
     event.kind==='salvage'||event.kind==='pumps')&&Math.hypot(x-event.x,z-event.z)<40&&Math.abs(y-event.y)<2;
-  if(event&&(train||urgent||vigil)){
+  if(event&&(train||urgent||vigil)&&!who.survivor){
     const direction=train?W:yawTo(event.x-x,event.z-z);
     yaw+=angleDiff(yaw,direction)*(1-pace)*(1-attention);
   }
   const huddle=danger?1:storm?.79:event?.kind==='blackout'?.38:who.job==='patient'?.51:0;
-  return {x,y,z,yaw,distance,pace,huddle,attention,lookUp,breakTime:shift>=end};
+  return {x,y,z,yaw,distance,pace,huddle,attention,lookUp,breakTime:shift>=end,alarm:danger?1:alarm};
 }

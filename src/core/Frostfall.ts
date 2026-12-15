@@ -1,5 +1,6 @@
 import type { ClassId } from '../config';
 import {postExchange} from './FrostPost';
+import {takeQuest} from '../sim/FrostQuests';
 import { generateItem } from '../loot/Catalog';
 import { acquire, credit, levelOf, seedFor } from '../loot/Economy';
 import { commit, readLocker } from '../loot/Store';
@@ -17,7 +18,7 @@ export * from './FrostfallSave';
 type Store=Pick<Storage,'getItem'|'setItem'>;
 type Change=(state:FrostState,p:Profile)=>string;
 const fresh=():FrostState=>({version:1,revision:0,runs:0,rep:0,records:[]});
-const premium=(s:FrostState)=>Math.max(18,FROST_INSURANCE-s.rep);
+const premium=(s:FrostState)=>Math.max(18,FROST_INSURANCE-s.rep)-(s.stories?.includes('paper-settle')?6:0);
 const best=(items:FrostItem[])=>items.reduce((a,b)=>a.value>=b.value?a:b);
 const contract=(run:FrostRun)=>FROST_MISSIONS.find(m=>m.id===run.mission)!;
 const sites=new Map(frostSites.map(site=>[site.id,site]));
@@ -35,7 +36,7 @@ function applyCity(s:FrostState,account:Profile,progress?:CityProgress){
     field.events.push(e.id);
     if(field.events.length>128)field.events.shift();
     if(e.kind==='distress'&&city.residents<residents.length)city.residents++;
-    city.supplies+=e.kind==='distress'&&city.yard.includes('hall')?4:2;
+    city.supplies+=(e.kind==='distress'&&city.yard.includes('hall')?4:2)+(s.stories?.includes('line-trap')?1:0);
     account.credits+=20;
   }
 }
@@ -145,6 +146,16 @@ export class Frostfall {
   cityAction(action:CityAction,contact:CityContact){
     return this.during((_,s,p)=>changeLife(s,p,action,contact));
   }
+  quest(id:string,pos:FrostPos){
+    return this.during((_,s,p)=>{
+      const {step,message}=takeQuest(s,id,pos);
+      const reward=step.reward;
+      if(!reward)return message;
+      p.credits+=reward.credits;
+      (s.city??=newLife()).supplies+=reward.supplies;
+      return message+' · +'+reward.credits+' credits · +'+reward.supplies+' supplies · '+reward.perk;
+    });
+  }
   post(person:string,action:'collect'|'deliver'){
     return this.during((_,s)=>{
       const result=postExchange(s.post??={delivered:[]},person,action);
@@ -246,7 +257,8 @@ export class Frostfall {
       applyCity(s,p,city);
       const mission=contract(r),escaped=result==='extracted',dead=result==='dead';
       const completed=escaped&&r.stage===mission.sites.length;
-      const rep=completed?mission.rep:0,bonus=completed?mission.credits:0;
+      const rep=completed?mission.rep+(s.stories?.includes('roll-home')?1:0):0;
+      const bonus=completed?mission.credits+(s.stories?.includes('roll-air')?20:0):0;
       const kept=escaped?r.bag:dead&&r.insured&&r.bag.length?[best(r.bag)]:[];
       const lost=r.bag.filter(i=>!kept.includes(i)),secured=[...r.secured,...kept];
       for(const item of kept)transfer(p,item);
@@ -255,11 +267,12 @@ export class Frostfall {
         if(lost.length)s.death={...point(pos),expires:this.now()+FROST_RECOVERY_MS,items:lost};
       }
       // A visit without a find or a completed contract earns nothing.
-      const xp=escaped?secured.length*12+rep*35:0;
+      const training=secured.length&&s.stories?.includes('paper-print')?25:0;
+      const xp=escaped?secured.length*12+rep*35+training:0;
       p.xp+=xp;
       p.credits+=bonus;
       s.rep+=rep;
-      if(escaped&&secured.length)(s.city??=newLife()).supplies+=secured.length;
+      if(escaped&&secured.length)(s.city??=newLife()).supplies+=secured.length+(s.stories?.includes('line-quiet')?1:0);
       if(completed){
         const town=s.city??=newLife(),politics=town.politics??=frostPolitics();
         politics.standings.free=Math.min(100,politics.standings.free+rep);

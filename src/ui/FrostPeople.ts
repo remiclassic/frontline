@@ -35,7 +35,7 @@ export function peopleBook(g:Game,l:Frostfall,chart:boolean){
     const dest=person(letters[who.id].to);
     html+=envelope(who.id)+post('collect',who.id,'Take to '+dest.name+' · '+location(dest));
   }else if(delivered.length===frostContacts.length){
-    html+='<div class="ffStory"><b>All nine letters arrived</b><p>The choir sang. The kitchen stayed open late. Every chair was taken.</p></div>';
+    html+='<div class="ffStory"><b>All nine letters arrived</b><p>Thirteen came in through the kitchen. Behind shuttered windows they sang the old crossing song, just loud enough to hear.</p></div>';
   }else{
     html+='<p>Talk to a resident to collect a letter. Take it to the named recipient for a supply. Letters travel free and stay with you between expeditions.</p>';
   }

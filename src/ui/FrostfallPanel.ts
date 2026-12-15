@@ -220,8 +220,11 @@ export class FrostfallPanel {
         if(this.chart)g.frost!.waypoint='death';
         break;
       case 'frost-pin':
-        this.selected=v;
-        if(this.chart)g.frost!.waypoint=v;
+        // The selected story and the building's cache share a tile.
+        // Press the star again to select the usual cache on that tile.
+        this.selected=v===this.selected&&v.startsWith('qs-')?
+          frostSites.find(s=>flatDistance(s,this.extra.find(t=>t.id===v)!)<6)?.id??v:v;
+        if(this.chart)g.frost!.waypoint=this.selected;
         break;
       case 'frost-goal':
         if(this.chart)g.frost!.waypoint='';
@@ -250,12 +253,13 @@ export class FrostfallPanel {
     const pin=(p:FrostPoint)=>{
       const id=p.id,exit=exits.includes(id),ramp=id.startsWith('ramp'),death=id==='death',yard=id==='yard';
       if(west?p.x> -184&&id!=='exit1':p.x< -184)return '';
+      if(extra?.id.startsWith('qs-')&&p!==extra&&frostSites.some(s=>s.id===id)&&flatDistance(p,extra)<6)return '';
       if(hollowSide(p)!==north||!ramp&&!death&&rail!==(p.y<6))return '';
       const site=frostSites.find(s=>s.id===id);
       const searched=run?.opened.includes(id);
       const goal=mission(this.objective).sites.includes(id)&&!searched;
       const type=death?'lost':exit?'exit':yard||id==='hs-refuge'&&!goal?'protected':ramp?'ramp':goal?'goal':searched?'empty':'cache';
-      const symbol=exit?'➜':yard?'✚':death?'!':ramp?(rail?'↑':'↓'):goal?'◆':searched?'✓':site?symbols[site.kind]:
+      const symbol=id.startsWith('qs-')?'✦':exit?'➜':yard?'✚':death?'!':ramp?(rail?'↑':'↓'):goal?'◆':searched?'✓':site?symbols[site.kind]:
         id==='rail-power'?'ϟ':id==='under-camp'?'✚':id==='rail0'||id==='rail1'?'⇆':id===active?.id||id===active?.alternative?.id?'!':id==='apartment'?'⌂':frostContacts.some(c=>c.id===id)?'✉':'◆';
       // The Flood Control and Service Line targets would overlap at phone sizes.
       const label=id==='substation'?{...p,x:-43}:id==='rail-power'||id==='under-camp'?{...p,x:-56}:
@@ -309,7 +313,7 @@ export class FrostfallPanel {
     </svg>`;
     const e=exits.indexOf(selected.id),site=frostSites.find(s=>s.id===selected.id);
     const detail=e>=0?(g.frost?.city.director.closed(e)??frostRoutes[e].delay+'s · '+frostRoutes[e].detail):
-      selected.id==='death'?this.recovery():captions[selected.id]??(run?.opened.includes(selected.id)?'Already searched':
+      selected.id.startsWith('qs-')?'Inside · Select the star again for the supply case':selected.id==='death'?this.recovery():captions[selected.id]??(run?.opened.includes(selected.id)?'Already searched':
       site?['','Low risk','Contested','High risk'][site.tier]+' · '+levelName(selected)+' · '+(frostVenues[site.id]?.role??site.kind):
       selected.id===active?.id?active.detail:selected.id===active?.alternative?.id?active.alternative.action:
         frostContacts.find(c=>c.id===selected.id)?.role??levelName(selected)+' · Follow the compass');
@@ -340,6 +344,7 @@ export class FrostfallPanel {
       <p>${r.secured.length?'Courier secured '+esc(r.secured[0].name):'The Yard courier can secure one find.'} ${r.insured?'Insurance protects your best remaining find on death.':'No insurance.'}</p>
       ${chart?'':`<button class="ffRisk" data-act="frost-abandon">${this.confirm==='abandon'?'Confirm · Lose unsecured items permanently':'Abandon expedition'}</button>`}`:
       `<div class="ffRow"><strong>Free Survivors</strong><span>${l.state.rep} reputation · ${l.credits} credits</span></div>
+      <p>The last ships left for the New Lands years ago. Those still hiding in the Old World speak in whispers. Open <b>Stories</b> to find them.</p>
       <div class="ffMissions">${FROST_MISSIONS.filter(m=>northMission(m.id)===this.north&&westMission(m.id)===this.west).map(m=>toggle('mission',
         '<span><b>'+m.name+'</b><small>'+m.description+'</small></span><em>+'+m.credits+' cr</em>',m.id,m.id===this.objective)).join('')}</div>
       <div class="ffRow ffEntry"><strong>Entry</strong><nav>${frostEntries.map((e,i)=>toggle('entry',e.name,''+i,this.entry===i)).join('')}</nav></div>
@@ -356,7 +361,7 @@ export class FrostfallPanel {
         ${notes.length&&(this.page==='pack'||this.page==='cases')?`<details><summary>Recovered records · ${notes.length}</summary>${notes.map(n=>'<p>'+esc(n)+'</p>').join('')}</details>`:''}
       </section></div>
       <footer><p role="status">${esc(this.message||g.frost?.error||this.recovery()||
-        (chart?'Take shelter inside to warm up. Leave through any green exit.':this.west?'From West Checkpoint, head west under the viaduct.':this.north?'Follow the galleries under North Gate. Green markers lead to safety.':
+        (chart?'Warm up inside. If you hear the ceiling crack, move clear of the falling plaster.':this.west?'From West Checkpoint, head west under the viaduct.':this.north?'Follow the galleries under North Gate. Green markers lead to safety.':
           use+' to search or call extraction · '+map+' for routes and gear · Offline PvE'))}</p>
       <button class="ffGo" data-act="${chart?'frost-return':'frost-play'}">${chart?'Return to city':r?'Resume expedition':'Enter Frostfall'} &nbsp; ➜</button></footer>
     </article>`;

@@ -5,6 +5,7 @@ import { GeoAcc, release, UNIT } from './Geo';
 import type { FrostWorks } from './FrostfallWorks';
 import type { frostBuildings } from './Frostfall';
 import { clinicDetails } from './FrostfallClinics';
+import { evacuationRoom } from './FrostRoomStories';
 import { venueDetails } from './FrostfallInteriors';
 import { streetRelief,stairRelief } from './FrostfallRelief';
 import { tri,quad,type V3 } from '../render/creatures/Sculpt';
@@ -116,6 +117,17 @@ function furniture(a:GeoAcc,b:Lot,y:number,random:()=>number){
  * The hysteresis band avoids rebuilding on a slow turn at a threshold. */
 class Interior extends LOD {
   private detail?:Mesh;
+  private story?:Mesh;
+  private deck=-1;
+  private clearStory(){
+    const story=this.story;
+    if(!story)return;
+    release(story);
+    story.traverse(o=>{if(o instanceof Mesh)o.geometry.dispose();});
+    story.removeFromParent();
+    this.story=undefined;
+    this.deck=-1;
+  }
   constructor(private lot:Lot) {
     super();
     this.position.set(lot.x,8,lot.z);
@@ -123,7 +135,11 @@ class Interior extends LOD {
   }
   override update(camera:Camera) {
     if(camera.type==='OrthographicCamera')return;
-    const d=this.position.distanceToSquared(camera.position);
+    // Measure vertical distance to the inhabited volume. A high-rise's
+    // top floor should stream its furniture as reliably as the lobby.
+    const eye=camera.position,h=eye.y-8;
+    const dx=eye.x-this.position.x,dz=eye.z-this.position.z,range=dx*dx+dz*dz;
+    const d=range+Math.max(0,-h,h-this.lot.levels*4)**2;
     const mobile=LOOK.detail.value<.5;
     if(d<(mobile?44:54)**2 && !this.detail){
       const detail=this.detail=new Mesh(decorate(this.lot),worldMat);
@@ -131,6 +147,7 @@ class Interior extends LOD {
       this.add(detail);
       detail.updateMatrixWorld(true);
     } else if(d>(mobile?63:82)**2 && this.detail){
+      this.clearStory();
       release(this.detail);
       this.detail.geometry.dispose();
       this.remove(this.detail);
@@ -138,7 +155,25 @@ class Interior extends LOD {
     }
     // Keep recently visited rooms resident for the return trip, without
     // submitting their furniture through the street deck or from far away.
-    if(this.detail)this.detail.visible=camera.position.y>=7.35 && d<(mobile?35:46)**2;
+    if(!this.detail)return;
+    this.detail.visible=eye.y>=7.35 && d<(mobile?35:46)**2;
+    const near=range<(mobile?24:32)**2&&h>-.6&&h<this.lot.levels*4;
+    if(!near){
+      if(this.story)this.story.visible=false;
+      if(range>(mobile?32:43)**2)this.clearStory();
+      return;
+    }
+    const deck=Math.min(this.lot.levels-1,Math.max(0,Math.floor(h/4)));
+    if(deck!==this.deck){
+      // Keep the shared sheet alive when the last loaded room changes floor.
+      const next=evacuationRoom(this.lot,deck,!mobile);
+      this.clearStory();
+      this.story=next;
+      this.detail.add(this.story);
+      this.story.updateMatrixWorld(true);
+      this.deck=deck;
+    }
+    if(this.story)this.story.visible=true;
   }
 }
 

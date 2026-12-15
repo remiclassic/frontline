@@ -65,6 +65,19 @@ export function crowdTrim(id:CharacterId){
     a.box(u,.45-drop/2,z,.114,drop,.044,trim,0,0,s*.18);
     a.box(u+s*.013,.48-drop,z,.116,.029,.049,cream,0,0,s*.18);
   }
+  // Some travellers tied a strip of blanket across their shoulders.
+  // Keep it on the existing trim batch, away from the ear pivots.
+  if(id==='rabbit'||id==='badger'||id==='otter'||id==='owl'){
+    const c=id==='badger'?0x765077:id==='otter'?0x33746d:0xa45c3a;
+    loft(a,[[.287,.304,.192],[.318,.302,.211],[.346,.299,.219],[.456,.299,.213],[.53,.192,.171]]
+      .map(([y,w,d])=>ring('y',[0,y,.014],w,d,12,{lift:i=>(y<.4?.052:.013)*Math.sin(i*Math.PI/6)})),
+      p=>p.y<.326?linen:c);
+    for(let j=0;j<6;j++){
+      const theta=j*Math.PI/5;
+      a.prim(UNIT.cone4,.285*Math.cos(theta),.228+.048*Math.cos(theta),-.179*Math.sin(theta),
+        .036,.12,.036,cream,Math.PI);
+    }
+  }
   const start=a.vertexCount;
   withCharacter(id,def?.look??null,()=>{
     if(def?.look.lowTail)def.look.lowTail(a);
@@ -102,7 +115,24 @@ export function crowdLimb(kind:'sleeve'|'mitt'|'pants'|'boot'){
 /** Jobs read through what the resident carries, even from across a street. */
 export function crowdProp(job:Occupation){
   const a=new GeoAcc();
-  if(job==='porter'||job==='traveller'||job==='medic'){
+  if(job==='bundle'){
+    // A blanket wrapped around the last things carried off the quay.
+    a.prim(UNIT.ico1,0,0,0,.425,.285,.235,0x9d503c,0,0,-.29);
+    a.prim(UNIT.ico1,-.056,.057,.007,.377,.233,.23,0xd79d5b,0,0,.23);
+    for(const s of [-1,1]){
+      a.prim(UNIT.cyl6,.109*s,.013,0,.278,.045,.283,leather,0,0,Math.PI/2);
+      a.box(.108*s,.004,-.139,.057,.05,.021,brass);
+    }
+    a.box(0,.101,-.073,.115,.102,.03,cream,-.36,0,-.22);
+    a.box(.014,.118,-.091,.062,.031,.014,teal,-.36,0,-.22);
+  }else if(job==='radio'){
+    a.box(0,0,0,.146,.243,.087,0x273944);
+    a.box(0,.052,-.049,.118,.064,.023,brass);
+    for(let i=0;i<4;i++)a.box(0,-.013-i*.019,-.049,.101,.011,.011,walnut);
+    a.prim(UNIT.cyl6,.043,.232,0,.014,.242,.014,charcoal);
+    a.prim(UNIT.cyl6,-.046,.128,0,.042,.06,.041,leather);
+    a.prim(UNIT.ico,-.041,.056,-.064,.023,.024,.023,fire);
+  }else if(job==='porter'||job==='traveller'||job==='medic'){
     const c=job==='medic'?cream:job==='traveller'?teal:0xab6436;
     a.box(0,-.138,0,.074,.245,.067,walnut);
     a.box(0,-.322,0,.235,.333,.486,c);
