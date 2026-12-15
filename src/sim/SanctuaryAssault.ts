@@ -1,5 +1,6 @@
 import type { Match, Objective } from './Match';
 import { ReachChains } from './ReachChains';
+import { ReachTurrets } from './ReachTurrets';
 
 /** Per-run rules for the guided assault. The shared Breakthrough rules still
  * own the seven captures, route works, reinforcements and ticket economy. */
@@ -15,9 +16,11 @@ export class SanctuaryAssault {
   holding = false;
   celebration = 0;
   readonly chains: ReachChains;
+  readonly turrets: ReachTurrets;
 
   constructor(private m: Match) {
     this.chains = new ReachChains(m,m.colossus!.units[0]);
+    this.turrets = new ReachTurrets(m,m.colossus!.units[0],this.chains);
     m.ev.on('dead', ({target}) => {
       if (target.team === 0) target.respawnT = Math.min(target.respawnT, 5);
       else if (!this.holding) target.respawnT = Math.max(target.respawnT, this.blockadeUntil - m.time);
@@ -26,6 +29,8 @@ export class SanctuaryAssault {
 
   inside(o: Objective) {
     const p = this.m.player;
+    if (o.def.id==='A' && this.m.colossus!.platforms.riders.get(p)?.surface==='deck')
+      return p.state==='alive';
     if (this.holding && o.def.id === 'G' && this.m.colossus!.platforms.riders.get(p)?.surface === 'deck')
       return p.state === 'alive' && this.parked;
     return p.state === 'alive' && Math.hypot(p.pos.x-o.def.x, p.pos.z-o.def.z) < o.def.r;
@@ -121,7 +126,7 @@ export class SanctuaryAssault {
       return (this.inside(o) ? 'Fitting the wheel' : 'Enter G or board the deck') + ' · ' + Math.ceil(this.hold-this.elapsed) + 's left';
     }
     if (o.idx === 0) {
-      if (!this.inside(o)) return 'Enter the ring at A';
+      if (!this.inside(o)) return 'Enter the ring at A or cable aboard';
       return this.m.colossus!.units[0].active ? 'Hold A · Secure the encampment' : 'Hold A · Wake the Colossus';
     }
     if (this.m.colossus!.ready(0, o.idx)) {

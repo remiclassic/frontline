@@ -163,6 +163,7 @@ export class Colossus {
   }
   constrain(s:Soldier){this.platforms.constrain(s);}
   protect(s:Soldier) {
+    if(this.assault?.turrets.seated && s===this.m.player)return .45;
     const u=this.unit(s.team);
     return u && !this.assault?.chains.shieldLost && u.shieldUntil>this.m.time && !disabled(u,'shield') &&
       (this.riding(s)||dist(u.pos,s.pos)<38) ? .65 : 1;
@@ -453,6 +454,13 @@ export class Colossus {
     visit('armor',localPoint(u,point,0,h,-13),9.5);
     visit('core',localPoint(u,point,0,h-5,0),9);
     for(const z of [-11,0,11]) visit('deck',localPoint(u,point,0,h+6,z),6);
+    // The lifted cabin sits above the ordinary deck volume. Its metal
+    // cradle takes direct impacts as deck damage while the operator rides.
+    const cabin=this.assault?.turrets.station;
+    if(cabin?.deck && u.team===0){
+      point.copy(cabin.pos);point.y+=1.05;
+      visit('deck',point,1.76);
+    }
   }
   trace(r:TraceResult,team:number,ox:number,oy:number,oz:number,dx:number,dy:number,dz:number) {
     const u=this.unit(1-team);
@@ -1019,5 +1027,6 @@ export class Colossus {
       this.animate(u,dt);
     }
     this.platforms.update(dt);
+    this.assault?.turrets.tick(dt);
   }
 }

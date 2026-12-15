@@ -158,7 +158,7 @@ export class ReachChains {
 
   /** Callers validate the action itself (tower charge, lever reach, or trace).
    * A winding cable cannot be released before its lock actually catches. */
-  release(hand: Hand, method: 'ward' | 'hit' | 'lever') {
+  release(hand: Hand, method: 'ward' | 'hit' | 'lever' | 'cable') {
     const side = this.sides[hand], m = this.m;
     if (!side.active || m.over || m.player.state !== 'alive' ||
         (this.phase !== 'snared' && this.phase !== 'slipping')) return false;
@@ -167,7 +167,7 @@ export class ReachChains {
       this.shieldLost = false;
       this.u.shieldUntil = Math.max(this.u.shieldUntil,m.time+(this.stage === 'C' ? 30 : 16));
     } else this.liftLost = false;
-    award(m,m.player,50,method === 'ward' ? 'Ward released the chain' :
+    award(m,m.player,50,method === 'cable' ? 'Cable freed the arm' : method === 'ward' ? 'Ward released the chain' :
       method === 'lever' ? 'Winch released' : 'Lock broken');
     m.ev.emit('repairSpark',side.lock.clone());
     const other = this.sides[hand ? 0 : 1];

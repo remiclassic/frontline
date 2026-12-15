@@ -8,6 +8,8 @@ import { release, sharedMat, UNIT } from '../world/Geo';
 import { WATER_Y } from '../world/Layout';
 import * as W from './Ironwork';
 import { ReachRescueView } from './ReachRescueView';
+import { ReachRaidView } from './ReachRaidView';
+import type { ReachRival } from '../sim/ReachRival';
 
 const V=T.Vector3;
 // A single foot is wider than the entire chase camera boom. Fade only
@@ -107,7 +109,7 @@ export class IronRig {
   private sampleTime=0;
   private fresh=true;
 
-  constructor(private game:Game,private u:RigPose){
+  constructor(private game:Game,private u:RigPose,private rival?:ReachRival){
     this.root.name='Iron Colossus '+u.team;
     const mesh=(parent:T.Object3D,name:string,sculpt:Sculpt,glow=false,detail=false)=>{
       let geos=this.gears.get(name);
@@ -193,6 +195,10 @@ export class IronRig {
 
   update(dt:number){
     const {u,game,root}=this;
+    if(this.rival && !this.rival.active){
+      root.visible=false;this.fresh=true;this.lastState='';
+      return;
+    }
     const dist=game.gr.camera.position.distanceTo(u.pos);
     const fog=game.gr.scene.fog;
     root.visible=dist<(fog instanceof T.Fog?fog.far+78:880);
@@ -205,7 +211,7 @@ export class IronRig {
     if(!root.visible){this.fresh=true;return;}
     // Switch mesh detail, but keep the silhouette and rider anchors in sync
     // with the simulation on every frame, including long views over the pass.
-    const close=dist<(this.close?235:200);
+    const close=dist<(this.rival?95:this.close?235:200);
     if(close!==this.close){
       this.close=close;
       for(const {mesh,geos} of this.changes)mesh.geometry=geos[close?0:1];
@@ -264,8 +270,10 @@ export class IronRig {
     if(!this.fresh)for(const l of this.legs)slope+=l.anchor.y*(l.front?1:-1);
     this.hull.position.set(.44*roll,this.deck.position.y-9+breath*.16+
       .36*Math.sin(phase*2-.5)*gait-.4*this.compression,-this.pressure*.9);
-    const pitchTarget=clamp(slope/110,-.072,.072)-.04*this.pressure;
-    this.hull.rotation.set(damp(this.hull.rotation.x,pitchTarget,3,dt),.019*roll,.026*roll);
+    const fall=this.rival?.fall??0;
+    const pitchTarget=clamp(slope/110,-.072,.072)-.04*this.pressure-.24*fall;
+    this.hull.rotation.set(damp(this.hull.rotation.x,pitchTarget,3,dt),.019*roll,.026*roll-.28*fall);
+    if(this.rival)this.deck.rotation.set(this.hull.rotation.x,0,this.hull.rotation.z);
     this.hull.updateMatrix();
     relative(u,tmp,u.look);
     tmp.sub(start.copy(this.skull.position).applyMatrix4(this.hull.matrix));
@@ -469,16 +477,24 @@ export class IronRig {
 export class ColossusView {
   private rigs:IronRig[];
   private rescue?:ReachRescueView;
+  private raid?:ReachRaidView;
   constructor(game:Game,private match:Match){
     this.rigs=(match.colossus?.units??[]).map(unit=>new IronRig(game,unit));
-    if(match.colossus?.assault)this.rescue=new ReachRescueView(game,match);
+    if(match.colossus?.assault){
+      const rival=match.colossus.assault.turrets.rival;
+      this.rigs.push(new IronRig(game,rival.unit,rival));
+      this.rescue=new ReachRescueView(game,match);
+      this.raid=new ReachRaidView(game,match);
+    }
   }
   update(dt:number){
     for(const rig of this.rigs)rig.update(this.match.over?0:dt);
     this.rescue?.update(dt);
+    this.raid?.update(this.match.over?0:dt);
   }
   dispose(){
     for(const rig of this.rigs)rig.dispose();
     this.rescue?.dispose();
+    this.raid?.dispose();
   }
 }

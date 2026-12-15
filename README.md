@@ -11,7 +11,9 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 
 ## The Golden Crown Warcamp
 
-Run `npm run dev` and open [play.html](play.html). **Play Titan’s Reach** starts a 15-minute Breakthrough assault as Squad Leader, Rifleman or Medic. Wake the Colossus at A and bring its wheel to the dam before the valley floods. Use the lowered hand to ride to the deck.
+Run `npm run dev` and open [play.html](play.html). **Play Titan’s Reach** starts a 15-minute Breakthrough assault as Squad Leader, Rifleman or Medic. Wake the Colossus at A or cable aboard from the first turret. Bring its wheel to the dam before the valley floods. The lowered hand still takes passengers to the deck.
+
+**Sky turrets** line the road and ride on both sides of the deck. Press **E** to enter or exit. Hold **left click** to shoot incoming Kites and Rocs, then let the turret cool between bursts. Downing a flier also stops its inbound bolt. Aim at a marked ring and **right-click** to cable aboard, pull a chain free or catch a rival’s ankle. Catch the other ankle within 12 seconds to topple the giant, scatter the air wing and refill the Colossus’s power. Controller uses **Y**, **RT** and **LT**. Touch uses **Use**, **Fire** and **Cable**.
 
 Free the giant’s arms by hitting glowing locks, pulling release levers on foot or using the matching deck tower. The towers share an 18-second cooldown. At the Great Divide, saving the palm gets the volunteers across and saving the shield protects them. Save both for an immediate far-bank spawn. If the wheel slips, free either arm before it falls. At the Iron Gate, free the breaching arm. Stay on deck or inside G for 25 seconds of fitting time and release the last wrist lock to open the spillway.
 

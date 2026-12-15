@@ -5,6 +5,7 @@ import type { Match } from '../sim/Match';
 import { ironTarget } from '../sim/Modes';
 import { ironSeal, sectorOrders } from './IronBrief';
 import { ReachAlerts } from './ReachAlerts';
+import { ReachTurretHUD } from './ReachTurretHUD';
 
 const symbols:Record<ColossusCommand,string>={
   advance:'M3 17 12 8l9 9M3 10l9-8 9 8M12 8v14',
@@ -33,6 +34,7 @@ const text=(element:Element,value:string)=>{if(element.textContent!==value)eleme
 
 export class IronHUD {
   private alerts?:ReachAlerts;
+  private turrets?:ReachTurretHUD;
   private status=document.createElement('div');
   private overlay=document.createElement('div');
   private control=document.createElement('button');
@@ -54,7 +56,10 @@ export class IronHUD {
       <div class="ironParts">${PARTS.map(k=>`<i title="${PART_NAMES[k]}"></i>`).join('')}</div>
       <p></p><small></small><div class="ironProgress"><i></i></div>`;
     document.getElementById('hud')!.append(this.status);
-    if(sim.assault)this.alerts=new ReachAlerts(game,m);
+    if(sim.assault){
+      this.alerts=new ReachAlerts(game,m);
+      this.turrets=new ReachTurretHUD(game,m);
+    }
     this.overlay.id='ironWheel';
     this.overlay.hidden=true;
     this.overlay.innerHTML=`<div class="ironDial" role="group" aria-label="Colossus commands">
@@ -153,7 +158,7 @@ export class IronHUD {
     const assault=this.m.colossus?.assault;
     const active=inp.active && g.state==='playing' && !g.ui.mapOpen && !g.ui.scoreOpen &&
       !p.vehicle && p.state!=='dead' && !g.pc?.build.open && !g.ui.radialOpen &&
-      !assault?.complete && assault?.chains.phase!=='lost';
+      !assault?.complete && !assault?.turrets.seated && assault?.chains.phase!=='lost';
     this.control.hidden=!active || !inp.touchMode;
     if(!active){if(this.open)this.close();return false;}
     if(inp.down('Comma') && !this.open)this.show();
@@ -175,6 +180,7 @@ export class IronHUD {
     return crew && this.alerts?.audio.speak(this.game,crew[2],crew[1]==='Nell');
   }
   update(dt:number){
+    this.turrets?.update(dt,this.open);
     if(this.game.state!=='playing'){
       this.alerts?.audio.silence();
       if(this.open)this.close();
@@ -186,6 +192,7 @@ export class IronHUD {
     if(this.tick<=0){this.refresh();this.tick=.12;}
   }
   dispose(){
+    this.turrets?.dispose();
     this.alerts?.dispose();
     this.overlay.remove();this.control.remove();this.status.remove();
   }

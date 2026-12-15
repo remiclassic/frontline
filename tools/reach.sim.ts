@@ -6,14 +6,14 @@ import { BattleClock } from '../src/sim/BattleClock';
 import { cleanup, match, sane, seed, world } from '../tests/harness';
 
 const seeds=(process.env.REACH_SEEDS || '31,34,37').split(',').map(Number);
-const routes=(process.env.REACH_ROUTES || 'idle,both').split(',');
+const routes=(process.env.REACH_ROUTES || 'idle,both,turret').split(',');
 for (const route of routes) for(const low of [true,false]) for (const n of seeds) {
   const size=low?12:18;
   test(route+' · '+size+' per side · seed '+n,()=>{
     const w=world('titans-reach',undefined,true);
     seed(n);
     const m=match(w,flagshipBattle(low),{cls:'leader'});
-    const p=m.player,c=m.colossus!,u=c.units[0],a=c.assault!,ch=a.chains;
+    const p=m.player,c=m.colossus!,u=c.units[0],a=c.assault!,ch=a.chains,t=a.turrets;
     const first=m.objectives[0].def;
     const history:string[]=[];
     const log=(s:string)=>history.push(Math.floor(m.time)+' '+s);
@@ -22,7 +22,12 @@ for (const route of routes) for(const low of [true,false]) for (const n of seeds
     const start=performance.now();
     try {
       m.deployPlayer('hq');
-      p.pos.set(first.x,m.terrain.heightAt(first.x,first.z),first.z);
+      if(route==='turret'){
+        expect(t.enter()).toBe(true);
+        t.control(t.station!.yaw,t.station!.pitch,false,true);
+        expect(t.boarding).toBe(true);
+        asked=true;
+      }else p.pos.set(first.x,m.terrain.heightAt(first.x,first.z),first.z);
       while(!m.over && m.time<m.duration+10) {
         if(!asked && m.objectives[0].owner===0 && c.available(p,'ramp'))asked=c.command(p,'ramp');
         m.update(BattleClock.step);
@@ -34,6 +39,18 @@ for (const route of routes) for(const low of [true,false]) for (const n of seeds
         }
         if(ch.banner==='secured'&&!banner){log('post');banner=true;}
         if(ch.stage==='G' && ch.phase==='snared')seenG=true;
+        if(route==='turret'){
+          if(t.boarding || m.over || a.complete)continue;
+          if(!t.seated && !t.enter())continue;
+          const hook=t.targets.find(q=>q.kind==='free') ?? t.targets.find(q=>q.kind==='trip');
+          const flier=t.raid.craft.find(f=>!f.falling && f.firedAt===-Infinity);
+          const aim=hook?.pos??flier?.pos;
+          if(aim){
+            const d=aim.clone().sub(t.eye);
+            t.control(Math.atan2(-d.x,-d.z),Math.atan2(d.y,Math.hypot(d.x,d.z)),!hook,!!hook);
+          }else t.control(t.station!.yaw,t.station!.pitch,false,false);
+          continue;
+        }
         if(route==='idle'||p.state!=='alive'||p.cooldown>0||p.slot.ammo<=0)continue;
         for(const side of [0,1] as const) {
           const lock=ch.sides[side];
@@ -57,7 +74,11 @@ for (const route of routes) for(const low of [true,false]) for (const n of seeds
         expect(seenG).toBe(true);
         expect(a.complete).toBe(true);
         expect(m.winner).toBe(0);
-        if(route==='both')expect(banner).toBe(true);
+        if(route==='both'||route==='turret')expect(banner).toBe(true);
+        if(route==='turret'){
+          expect(t.trips).toBe(2);
+          expect(t.raid.kills).toBeGreaterThan(0);
+        }
         if(route==='shield')expect(banner).toBe(false);
       }
     } finally { cleanup(w,m); }

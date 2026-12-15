@@ -50,7 +50,8 @@ test('the opening formation faces A and has a clear approach past both pairs of 
       scene.updateMatrixWorld();
       const feet:T.Mesh[]=[];
       scene.traverse(o=>{if(o instanceof T.Mesh&&o.name==='Foot')feet.push(o);});
-      expect(feet.length).toBe(4);
+      // Test both machines. The rival must also leave the HQ runway clear.
+      expect(feet.length).toBe(8);
       const distance=target.length()-a.r;
       for(const side of [-1,0,1]){
         const origin=camera.position.clone().add(new T.Vector3(-forward.z*side,0,forward.x*side));

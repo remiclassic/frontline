@@ -1802,7 +1802,7 @@ export class Game {
       // overlays driven by held keys
       const canUi = inp.active && p.state === 'alive';
       const issuing=this.ironHud?.input()??false;
-      const wantRadial = canUi && !m.zombies && !issuing && inp.down('KeyQ') && !p.vehicle;
+      const wantRadial = canUi && !m.zombies && !issuing && inp.down('KeyQ') && !p.vehicle && !m.colossus?.assault?.turrets.seated;
       if (wantRadial && !ui.radialOpen) ui.setRadial(true);
       else if (!wantRadial && ui.radialOpen) this.radialPick(ui.setRadial(false));
       if (ui.radialOpen) ui.radialMove(inp.mouseDX, inp.mouseDY);
@@ -1934,7 +1934,7 @@ export class Game {
         this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox',this.views?.lookFor(m.player.cls));
         this.vm.update(dt, this.pc, m);
       }
-      if (this.vm && (reveal || this.state !== 'playing' || this.photo || m?.player.showBody || this.pc?.build.open)) this.vm.root.visible = false;
+      if (this.vm && (reveal || assault?.turrets.seated || this.state !== 'playing' || this.photo || m?.player.showBody || this.pc?.build.open)) this.vm.root.visible = false;
       if(!this.cinema){
         this.groundTrails.update(baseDt);
         this.effects.update(dt, cam, m);

@@ -26,6 +26,7 @@ import type { Ladder, Section } from '../world/Dynamic';
 import type { RayHit } from '../world/Colliders';
 import { parkOrRequest, pushVehicle, lightGroundVehicle } from '../sim/VehicleActions';
 import type { Match } from '../sim/Match';
+import type { ReachTurrets } from '../sim/ReachTurrets';
 import type { Slot, Soldier } from '../sim/Soldier';
 import type { Vehicle } from '../sim/Vehicle';
 import { CANNON_RANGE, GUN_RANGE, cannonOrigin, cannonRay } from '../sim/Aim';
@@ -377,11 +378,67 @@ export class PlayerController {
     if (this.settings.data.thirdPerson !== third) this.settings.set('thirdPerson',third);
   }
 
+  private inSkySeat=false;
+  private skyView(t:ReachTurrets,dt:number){
+    const s=this.m.player,inp=this.input,cam=this.camera,seat=t.station!;
+    const on=inp.active && !this.lookFrozen;
+    const entering=!this.inSkySeat;
+    if(entering){
+      this.resetTraversal(s);
+      this.inSkySeat=true;
+      this.velX=this.velY=this.velZ=this.stepX=this.stepZ=0;
+      this.stepOffset=this.landDip=this.bank=this.boom=0;
+      this.onGround=true;
+      this.bloom=this.recoilP=this.recoilY=0;
+      this.using=false;
+      this.focus=this.reviveTarget=null;
+    }
+    const key=inp.touchMode?'E':inp.padActive?'Y':keyName(this.settings.data.binds.KeyE||'KeyE');
+    this.prompt='['+key+'] Exit sky turret';
+    if(!entering && on && inp.hit('KeyE')){
+      t.leave();
+      this.prompt='';
+      this.inSkySeat=false;
+      this.updateCamera(s,dt);
+      this.presentPerspective(s,dt);
+      return;
+    }
+    const k=on && !entering ? BASE_SENS*this.settings.data.sens : 0;
+    t.control(seat.yaw-inp.mouseDX*k,seat.pitch-inp.mouseDY*k*(this.settings.data.invertY?-1:1),
+      on && !entering && (inp.buttons[0] || inp.btnPressed[0]),on && !entering && inp.btnPressed[2]);
+    this.yaw=seat.yaw;
+    this.pitch=seat.pitch;
+    if(t.boarding){
+      const facing=this.m.colossus!.units[0].yaw,blend=smoothstep(.19,.94,t.progress);
+      this.yaw+=angleDiff(this.yaw,facing)*blend;
+      this.pitch=lerp(this.pitch,.08,blend)-.31*Math.sin(blend*Math.PI);
+    }
+    s.yaw=this.yaw;s.pitch=this.pitch;s.showBody=false;
+    s.gait.step(s,dt,0,0,0);
+    cam.position.copy(t.eye);
+    this.eyePosition.copy(t.eye);
+    cam.rotation.set(this.pitch,this.yaw,0,'YXZ');
+    const fov=cam.aspect<1?88:70;
+    if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
+  }
+
   update(dt: number) {
     const s = this.m.player, inp = this.input;
     this.eyeReady = false;
     this.firedFromSeat = false;
     this.aimedVehicle = null;
+    const sky=this.m.colossus?.assault?.turrets;
+    if(sky){
+      if(!sky.seated && !this.inSkySeat && inp.active && !this.lookFrozen && inp.hit('KeyE') &&
+          !this.build.open && !this.treatProg && !this.actions.dodging && !this.actions.travel.committed &&
+          !this.m.colossus!.rescueAction(s))sky.enter();
+      if(sky.seated){this.skyView(sky,dt);return;}
+      if(this.inSkySeat){
+        this.inSkySeat=false;
+        this.yaw=s.yaw;this.pitch=s.pitch;
+        this.camLag.set(0,-999,0);
+      }
+    }
     if (s.showBody && !s.vehicle) this.camera.position.copy(this.eyePosition);
     if (inp.active && !this.lookFrozen && s.state === 'alive' && !s.vehicle) {
       if (inp.hit('KeyV')) this.setPerspective(!this.thirdPerson);
@@ -465,6 +522,10 @@ export class PlayerController {
       if (!this.freeLook) this.aimTurret(s, v);
     } else this.turretView = null;
     this.presentPerspective(s,dt);
+    if(sky?.near() && !this.build.open && !this.treatProg && !this.m.colossus!.rescueAction(s)){
+      const key=inp.touchMode?'E':inp.padActive?'Y':keyName(this.settings.data.binds.KeyE||'KeyE');
+      this.prompt='['+key+'] Enter sky turret';
+    }
     if (!this.prompt && !s.vehicle && s.state === 'alive') {
       const b = this.m.parcel(s);
       if (b) this.prompt = (inp.touchMode ? 'Open Pack' : '[Backspace] Pack') + ' · collect ' + b.parcel;
@@ -780,6 +841,7 @@ export class PlayerController {
     s.airborne = !this.onGround && !s.swimming;
     // Clamp before measuring gait, footsteps, weapon aim and the chase camera.
     // At the rail, pushing forward no longer animates a run in place.
+    this.m.colossus?.assault?.turrets.clearBases();
     if(riding)platforms!.constrain(s);
     s.vaulting = s.airborne && this.vaultT > 0;
     if (!s.vaulting) s.vaultPoint = undefined;

@@ -61,9 +61,11 @@ export class ReachAlerts {
       if(text.startsWith('Free his arm!'))this.audio.speak(g,text);
       if(text.endsWith('We’re boarding! Watch both winches!'))this.audio.speak(g,'We’re boarding! Watch both winches!');
     });
-    m.ev.on('radio',({text})=>{
-      if(g.touch && /^(Nell|Rivet) · /.test(text) && !m.colossus!.assault!.complete) {
-        set(this.call,text);
+    m.ev.on('radio',({name,text})=>{
+      const a=m.colossus!.assault!;
+      const lookout=name==='Lookout' && !a.turrets.seated;
+      if(g.touch && (lookout || /^(Nell|Rivet) · /.test(text)) && !a.complete) {
+        set(this.call,lookout?'Lookout · '+text:text);
         this.callUntil=m.time+5;
       }
     });
@@ -94,6 +96,7 @@ export class ReachAlerts {
       let hint=sim.riding(p)?'Hit the glowing lock.':'Hit a lock or pull a release lever.';
       if(deck)hint=wait>0?'Hit the lock · Ward '+(Number.isFinite(wait)?'in '+Math.ceil(wait)+'s':'offline'):
         'Hit a lock or use its ward tower.';
+      if(a.turrets.near())hint='Use the turret cable or hit a lock.';
       if(!c.sides[0].active && !c.sides[1].active)
         hint=c.stage==='C' && c.phase==='warning'?'One ward pulse. Two chains.':'Watch for the glowing lock.';
       this.message(c.phase,c.status,hint,c.remaining,this.duration?c.remaining/this.duration:0);
@@ -131,6 +134,14 @@ export class ReachAlerts {
         else this.message('lost','Wheel lost','The wheel fell into the Great Divide.');
         for(const pin of this.pins)pin.el.hidden=true;
       }
+      return;
+    }
+    // The turret sight provides its own cable targets and wheel countdown.
+    // Refresh the ordinary orders immediately on stepping out of the seat.
+    if(assault.turrets.seated){
+      this.nextText=0;
+      if(!this.panel.hidden)this.panel.hidden=true;
+      for(const pin of this.pins)if(!pin.el.hidden)pin.el.hidden=true;
       return;
     }
     const step=c.stage+c.phase+c.banner;
