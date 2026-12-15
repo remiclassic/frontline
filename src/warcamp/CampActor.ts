@@ -26,8 +26,9 @@ import { Mantle, brushFur } from './Mantle';
 import { campLoadout, type CampLoadout } from './CampLoadout';
 import { costume } from './Costume';
 import { paverHeight, solePaverHeight } from './AvenueGround';
-import { shade } from '../render/creatures/Sculpt';
+import { loft, ring, shade } from '../render/creatures/Sculpt';
 import { distantPad } from '../render/creatures/stitches/Distance';
+import { partStyle, PatternCache } from '../render/creatures/stitches/Cache';
 import { isSocialEmote, SOCIAL_EMOTES, SocialPose, type Emote } from './Emotes';
 
 export type { Emote };
@@ -137,7 +138,7 @@ export class CampRig extends CharacterRig {
       this.cloth.visible=false;
       this.mantle=new Mantle(this.spine,look,this.brush);
     }
-    this.dye = look ? cosmetic('uniform',look.uniform).colors : undefined;
+    this.dye = look&&!stitchStyle(look.uniform) ? cosmetic('uniform',look.uniform).colors : undefined;
     this.dress();
     if(hero&&!preview)this.root.traverse(o=>{
       if(o instanceof THREE.Mesh && o.material===sharedMat)o.material=heroCloth;
@@ -704,17 +705,20 @@ const footprint = new THREE.BufferGeometry();
 }
 
 // The battlefield silhouette carries a weapon, so make resting sleeves here.
-const sleeves = new Map<string, THREE.BufferGeometry>();
+const sleeves = new PatternCache();
 function walkingSleeve(id: CharacterId,look: Look|null) {
   const pad=stitchStyle(look?.shoulders),plate=stitchStyle(look?.uniform);
-  const key=[id,pad?.id,plate?.id].join('.');
+  const key=[id,pad&&partStyle(look?.shoulders),plate&&partStyle(look?.uniform)].join('.');
   const cached = sleeves.get(key);
   if (cached) return cached;
   const a = new GeoAcc(), f = FIGURE[id], member = characterLabel(id);
   const sig = 'look' in member ? member.look.sig : member.sig;
-  const {span,rise}=distantPad(pad?.style[1]);
-  const lift=rise-.078;
-  a.prim(UNIT.cyl6,0,(-f.arm+lift)/2,0,.158*span/1.22,f.arm+.08+lift,.168,pad?.colors[0]??plate?.colors[0]??sig[0]);
+  if(pad){
+    const {span,rise}=distantPad(pad.style[1]);
+    loft(a,[ring('y',[0,rise-.038,0],.079*span/1.22,.084,6),ring('y',[0,-f.arm-.04,0],.076,.078,6)],
+      (p,n)=>n.y>.4?pad.colors[2]:p.z<-.045?pad.colors[3]:pad.colors[0],
+      {capStart:[0,rise,0],capEnd:true});
+  }else a.prim(UNIT.cyl6,0,-f.arm/2,0,.158,f.arm+.08,.168,plate?.colors[0]??sig[0]);
   a.prim(UNIT.cyl6,0,-f.arm-f.fore*.42,-.067,.14,f.fore,.153,plate?.colors[1]??sig[2],.47);
   a.prim(UNIT.ico,0,-f.arm-f.fore*.79,-.128,.156,.15,.156,plate?.colors[2]??0x4a271f);
   const geo = a.build();

@@ -6,13 +6,13 @@ import { loft, quad, ring, tri, type V3 } from '../Sculpt';
 // Spend the triangles saved by removing the waist ring and cloak edge on
 // the profile above the ears. A distant helmet costs at most 22 triangles.
 export function distantHelm(a:GeoAcc,s:Stitch,id:CharacterId,neck:number,scale:number){
-  const [cloth,,trim]=s.colors,cut=s.style[0];
+  const [cloth,,trim,gem]=s.colors,cut=s.style[0];
   const y=neck+scale*(id==='owl'?.313:id==='otter'?.248:id==='badger'?.273:.26);
   const w=(id==='owl'||id==='badger'?.209:.194)*scale;
   const rim=ring('y',[0,y-.027*scale,0],w,w,6);
   const cone=(height:number)=>{
     const top:V3=[0,y+height*scale,.02*scale];
-    for(let j=0;j<6;j++)tri(a,rim[j],top,rim[(j+1)%6],cloth);
+    for(let j=0;j<6;j++)tri(a,rim[j],top,rim[(j+1)%6],j===0||j===5?gem:cloth);
   };
   const vane=(p:V3,q:V3,r:V3)=>{tri(a,p,q,r,trim);tri(a,p,r,q,trim);};
   if(cut==='halo'){
@@ -28,7 +28,7 @@ export function distantHelm(a:GeoAcc,s:Stitch,id:CharacterId,neck:number,scale:n
     }
   }else if(cut==='band'||cut==='crown'){
     const upper=ring('y',[0,y+.035*scale,0],w,w,6);
-    loft(a,[rim,upper],cloth);
+    loft(a,[rim,upper],c=>c.z<-.69*w?gem:c.z>.69*w?trim:cloth);
     if(cut==='crown')for(const j of [0,2,3,5]){
       const p=upper[j],q=upper[(j+1)%6];
       vane(p,q,[(p[0]+q[0])*.72,y+.134*scale,(p[2]+q[2])*.72]);
@@ -37,12 +37,12 @@ export function distantHelm(a:GeoAcc,s:Stitch,id:CharacterId,neck:number,scale:n
     const brim=cut==='brim',r=brim?1.43:1.015;
     cone(brim?.12:.28);
     const edge=ring('y',[0,y+(brim?-.051:.006)*scale,0],w*r,w*r,6);
-    loft(a,[rim,edge],brim?cloth:trim);
+    loft(a,[rim,edge],trim);
   }else{
     const hood=cut==='hood',slant=cut==='cap'?.037*scale:0;
     const h=y+(hood?.089:cut==='visor'?.044:.068)*scale;
     const top=ring('y',[slant,h,.015],w*.71,w*.69,6);
-    loft(a,[rim,top],cloth,{capEnd:[slant,h+(hood?.091:.04),hood?.123:.027]});
+    loft(a,[rim,top],c=>c.z<-.636*w?gem:cloth,{capEnd:[slant,h+(hood?.091:.04),hood?.123:.027]});
     if(cut==='plume'){
       vane([-.054,y+.07,0],[.076,y+.065,0],[.139,y+.313*scale,.069]);
     }else if(hood){
@@ -67,7 +67,9 @@ export function distantCloak(a:GeoAcc,s:Stitch|undefined,full:boolean,top:number
   }
   if(s){
     const cx=x+(centre-x)*.33,cy=top-drop*.33;
-    quad(a,[cx,cy+.111,.19],[cx-.096,cy,.209],[cx,cy-.119,.246],[cx+.096,cy,.209],trim);
+    const l:V3=[cx-.096,cy,.209],r:V3=[cx+.096,cy,.209];
+    tri(a,[cx,cy+.111,.19],l,r,trim);
+    tri(a,[cx,cy-.119,.246],r,l,s.colors[3]);
   }
 }
 

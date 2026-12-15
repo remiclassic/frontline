@@ -39,11 +39,11 @@ function clasp(a:GeoAcc,y:number,z:number,w:number) {
   face(w,.71*w,.001,gold); face(.72*w,.46*w,.003,sole); face(.42*w,.09*w,.004,burnished,-.42*w);
 }
 
-export function sleeve(a: GeoAcc,id: CharacterId,k:Kit) {
+export function sleeve(a: GeoAcc,id: CharacterId,k:Kit,dye?:number[]) {
   const [cap,bicep,cuff]=CUT[id].sleeve, len=FIGURE[id].arm;
   const rolled=id==='otter'||id==='beaver', puffy=rolled||id==='rabbit'||id==='badger';
-  const color = id==='owl'?0xb4855e:id==='squirrel'?0x995632:id==='fox'?0x673727:k.crimson;
-  const edge = id==='rabbit'?0x963537:id==='badger'?0x432341:rolled?0xb87139:k.leather;
+  const color = dye?.[0]??(id==='owl'?0xb4855e:id==='squirrel'?0x995632:id==='fox'?0x673727:k.crimson);
+  const edge = dye?.[2]??(id==='rabbit'?0x963537:id==='badger'?0x432341:rolled?0xb87139:k.leather);
   const at=(d:number,r:number,tilt=0)=>ring('y',[0,-d*len,.006*d],r,r*.97,8,{
     lift:(_,t)=>tilt*Math.cos(t+.5)
   });

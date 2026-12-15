@@ -196,8 +196,9 @@ export function hunterLook(look:Look,h=loadHunter(),outfit?:Outfit,cls?:ClassId,
     ? {...dressed,scarf:scarf?look.scarf:dressed.scarf,cape:cape?look.cape:dressed.cape} : dressed;
   const design=stitchStyle(previewId);
   const fit=cls?h.stitches?.fits[cls]:undefined;
-  if(design)return stitchLook(resolved,tryStitch(design,fit??emptyFit()),h.stitches?.owned??[]);
-  return fit&&!preview?stitchLook(resolved,fit,h.stitches!.owned):resolved;
+  const tints=cls?h.stitches?.tints?.[cls]:undefined;
+  if(design)return stitchLook(resolved,tryStitch(design,fit??emptyFit()),h.stitches?.owned??[],tints);
+  return fit&&!preview?stitchLook(resolved,fit,h.stitches!.owned,tints):resolved;
 }
 export function hunterCosmetic(slot:keyof Look,id:string):Cosmetic|undefined {
   if(typeof id!=='string'||!id.startsWith('hunt-'))return;

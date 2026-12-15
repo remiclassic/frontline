@@ -90,7 +90,9 @@ export function seal(a:GeoAcc,s:Stitch,x:number,y:number,z:number,r:number,side=
   const [,night,trim,enamel]=s.colors;
   const rim=(k:number,h:number)=>ring('z',[x,y,z+side*r*h],r*k,r*k,14);
   const lip=rim(.91,.13);
-  loft(a,[rim(.98,-.46),rim(1,0),lip],(_,n)=>n.y<-.3?shade(trim,.65):trim,{capStart:true});
+  // Two enamel notches remain visible on seals with a line-only emblem.
+  loft(a,[rim(.98,-.46),rim(1,0),lip],(p,n)=>
+    Math.abs(p.x-x)<.28*r&&Math.abs(p.y-y)>.69*r?enamel:n.y<-.3?shade(trim,.65):trim,{capStart:true});
   loft(a,[lip,rim(.9,.15)],night,{capEnd:true});
   if(fine())inlay(a,s,(u,v,h)=>[x+r*u*.91,y-r*v*.91,z+side*r*(.15+h)],side>0);
   else loft(a,[rim(.58,.15),rim(.49,.23)],enamel,{capEnd:true});

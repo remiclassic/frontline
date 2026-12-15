@@ -2,6 +2,8 @@ import {CLASS_IDS,type ClassId} from '../config';
 import {loadHunter,saveHunter,type Hunter} from './Hunts';
 import {Career} from './Career';
 import {stitchProgress} from './StitchRewards';
+import {dyeById,unlockDyes} from './StitchDyes';
+import {canWearDyes,dyeKey,originalDye,type DyeBook,type PieceDye} from './Stitches';
 import {emptyFit,stitchById,stitches,stitchesOf,stitchSetCount,supportsGroup,
   tryStitch,type StitchFit,type StitchWardrobe} from './Stitches';
 
@@ -16,6 +18,38 @@ export const rumours:Record<string,{page:string;name:string;start:string;finish:
 export function validStitchFit(fit:StitchFit,w:StitchWardrobe) {
   return Array.isArray(fit)&&fit.length===4&&Array.from(fit).every((id,i)=>id===null||supportsGroup(id,i)&&w.owned.includes(id));
 }
+/** Only write the selected design and group. Dye choices survive unequipping. */
+export function tintPiece(h:Hunter,cls:ClassId,id:string,slot:number,colors:PieceDye):Hunter|null {
+  const w=stitchesOf(h);
+  if(!CLASS_IDS.includes(cls)||!w.owned.includes(id)||!supportsGroup(id,slot)||!canWearDyes(w,colors))return null;
+  const tints={...w.tints},book={...tints[cls]},key=dyeKey(id,slot);
+  if(colors.some(Boolean))book[key]=[...colors];
+  else delete book[key];
+  if(Object.keys(book).length)tints[cls]=book;
+  else delete tints[cls];
+  return {...h,stitches:{...w,tints}};
+}
+
+export type ColourPreset={fit:StitchFit;palette:PieceDye[]};
+export function snapshotColours(w:StitchWardrobe,cls:ClassId):ColourPreset {
+  const fit=w.fits[cls]??emptyFit();
+  const palette=fit.map((id,i):PieceDye=>{
+    const piece=id&&w.tints?.[cls]?.[dyeKey(id,i)];
+    return piece?[...piece]:originalDye();
+  });
+  return {fit:[...fit],palette};
+}
+export function restoreColours(h:Hunter,cls:ClassId,s:ColourPreset):Hunter|null {
+  const w=stitchesOf(h);
+  if(!s||!CLASS_IDS.includes(cls)||!validStitchFit(s.fit,w)||!Array.isArray(s.palette)||s.palette.length!==4)return null;
+  let result=fitStitches(h,cls,s.fit)!;
+  for(let i=0;i<4;i++){
+    const id=s.fit[i],channels=s.palette[i];
+    if(!canWearDyes(w,channels)||(!id&&channels.some(Boolean)))return null;
+    if(id)result=tintPiece(result,cls,id,i,channels)!;
+  }
+  return result;
+}
 export function fitStitches(h:Hunter,cls:ClassId,fit:StitchFit,all=false):Hunter|null {
   const w=stitchesOf(h);
   if(!CLASS_IDS.includes(cls)||!validStitchFit(fit,w))return null;
@@ -24,7 +58,22 @@ export function fitStitches(h:Hunter,cls:ClassId,fit:StitchFit,all=false):Hunter
     if(fit.some(Boolean))fits[c]=[...fit];
     else delete fits[c];
   }
-  return {...h,stitches:{...w,fits}};
+  const next={...w,fits};
+  if(all&&w.tints){
+    next.tints={...w.tints};
+    for(const c of CLASS_IDS){
+      const book:DyeBook={...w.tints[c]};
+      fit.forEach((id,i)=>{
+        if(!id)return;
+        const key=dyeKey(id,i),colors=w.tints?.[cls]?.[key];
+        if(colors)book[key]=[...colors];
+        else delete book[key];
+      });
+      if(Object.keys(book).length)next.tints[c]=book;
+      else delete next.tints[c];
+    }
+  }
+  return {...h,stitches:next};
 }
 export function toggleStitch(h:Hunter,cls:ClassId,id:string,slot?:number) {
   const w=stitchesOf(h),s=stitchById(id);
@@ -75,6 +124,13 @@ export function reconcileStitches(h:Hunter,progress:StitchProgress,purchases:rea
   if(total>=30&&!owned.includes('40'))owned.push('40');
   // Resetting Career removes paid fittings, but cannot undo an earned award.
   const next:StitchWardrobe={...prev,owned,evidence,fits:{...prev.fits}};
+  if(prev.tints){
+    next.tints={};
+    for(const cls of CLASS_IDS){
+      const book=Object.fromEntries(Object.entries(prev.tints[cls]??{}).filter(([key])=>owned.includes(key.split('.')[0])));
+      if(Object.keys(book).length)next.tints[cls]=book;
+    }
+  }
   for(const cls of CLASS_IDS){
     const fit=prev.fits[cls];
     if(fit&&!validStitchFit(fit,next)){
@@ -92,10 +148,17 @@ export function syncStitches(store?:Store){
   // purchase, and a failed match save must not pay out a permanent reward.
   const career=new Career(store).data;
   const before=loadHunter(store),progress:StitchProgress=stitchProgress(before,career,store);
-  const after=reconcileStitches(before,progress,career.stitchPurchases??[]);
+  const after=unlockDyes(reconcileStitches(before,progress,career.stitchPurchases??[]),progress);
   const saved=before===after||saveHunter(after,before,store);
   const h=saved?after:before,w=stitchesOf(h),old=stitchesOf(before);
   const granted=w.owned.filter(id=>!old.owned.includes(id));
+  const newDyes=(w.dyes??[]).filter(id=>!old.dyes?.includes(id));
   progress['40']={have:Math.min(30,stitchSetCount(w.owned)),need:30};
-  return {h,w,progress,saved,granted};
+  return {h,w,progress,saved,granted,newDyes};
+}
+export function stitchNotice({granted,newDyes}:Pick<ReturnType<typeof syncStitches>,'granted'|'newDyes'>){
+  const first=granted[0],dye=newDyes[0];
+  const armour=first?stitchById(first)!.name+(granted.length>1?' +'+(granted.length-1):''):'';
+  const colour=dye?(newDyes.length===1?dyeById(dye)!.name+' dye':newDyes.length+' dyes'):'';
+  return armour||colour?'Unlocked · '+[armour,colour].filter(Boolean).join(' · '):'';
 }

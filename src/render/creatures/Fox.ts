@@ -9,6 +9,7 @@ import { loft, ring, fin, plate, tri, quad, transformSince, shade, LOD, fine, ty
 import { tailor, drape, trainRows } from './Tailoring';
 import { trainLength } from './stitches/Cloak';
 import { distantCloak, distantHelm, distantPad } from './stitches/Distance';
+import { partStyle, PatternCache } from './stitches/Cache';
 import { stitchStyle } from '../../core/Stitches';
 import { cloth, CULTURE } from './Culture';
 import type { FactionId } from '../../sim/Factions';
@@ -84,7 +85,7 @@ function withCharacterColours(look: Look7) {
   if (look.kit) Object.assign(KIT, look.kit);
 }
 
-const geo = new Map<string, THREE.BufferGeometry>();
+const geo = new PatternCache();
 let packStyle = 'standard';
 export function withPack<T>(style: string, build: () => T): T {
   const previous = packStyle;
@@ -142,7 +143,7 @@ export const TAIL_LEN = tailLengths('fox');
 
 // Torso and cape share the existing rig pivots and cached material.
 export function foxTorso(faction: FactionId = 'nwc', look?:Look|null) {
-  const style=look?[look.scarf,look.shoulders,look.badge,look.uniform].map(s=>s??'standard'):[];
+  const style=look?[look.scarf,look.shoulders,look.badge,look.uniform].map(s=>partStyle(s??'standard')):[];
   const suffix=style.some(s=>s!=='standard')?':'+style.join('.'):'';
   let seams:ReturnType<typeof tailor>|undefined;
   const g=once('fox:torso:' + faction+suffix, a => {
@@ -152,10 +153,10 @@ export function foxTorso(faction: FactionId = 'nwc', look?:Look|null) {
   return g;
 }
 
-const variation=(s?:string)=>s&&s!=='standard'?':'+s:'';
+const variation=(s?:string)=>s&&s!=='standard'?':'+partStyle(s):'';
 export function foxCapes(style='standard') {
   const panels=Array.from({length:trainRows(BODY.id)+1},(_,i)=>i);
-  return panels.map(panel=>once('fox:cape' + panel+variation(style), a => {
+  return panels.map(panel=>once('fox:cape' + panel+(!panel&&style!=='standard'?':'+style:variation(style)), a => {
     drape(a, BODY.id, KIT, panel, trainLength(BODY.look?.capeLen ?? 1,style),cosmetic('cape',style).colors,style);
     if (BODY.id === 'fox') transformSince(a, 0, mirrorX);
   }));
@@ -169,7 +170,10 @@ export const CLOAK_JOINT: V3 = [0, -0.4, 0];
 
 // ------------------------------------------------------------------------------------------------ limbs
 
-export const foxUpperArm = () => once('fox:uarm', a => sleeve(a,BODY.id,KIT));
+export function foxUpperArm(style?:string){
+  const dye=stitchStyle(style)?.colors;
+  return once('fox:uarm'+(dye?variation(style):''),a=>sleeve(a,BODY.id,KIT,dye));
+}
 export const foxForeArm = (style='standard') => once('fox:farm'+variation(style), a => gauntlet(a,BODY.id,KIT,cosmetic('gloves',style).colors,style));
 export const foxThigh = (style='standard') => once('fox:thigh'+variation(style),
   a => breeches(a,BODY.id,KIT,artisanCosmetic('leggings',style)?.colors,style));
@@ -308,8 +312,8 @@ export function foxMid(faction: FactionId = 'nwc', headY = .521, look?:Look|null
   const uniform=stitchStyle(look?.uniform),cloak=stitchStyle(look?.cape);
   // Each batch depends only on its visible pieces. Collector progress
   // changes the near embroidery without adding another distant variant.
-  const suit=uniform?.id,plateDye=uniform?.colors;
-  const bodyStyle=helm||plateDye||cloak?':'+[helm?.id,suit,cloak?.id].join('.'):'';
+  const suit=uniform&&partStyle(look?.uniform),plateDye=uniform?.colors;
+  const bodyStyle=helm||plateDye||cloak?':'+[helm&&partStyle(look?.helmet),suit,cloak&&partStyle(look?.cape)].join('.'):'';
   const torso = once('fox:mid:torso'+bodyStyle, (a) => {
     const waist=shape.hip*1.76;
     const trim=cloak?.colors[0]??plateDye?.[1]??(id==='rabbit'?0x963537:id==='stag'?KIT.crimsonL:KIT.crimsonD);
@@ -320,7 +324,11 @@ export function foxMid(faction: FactionId = 'nwc', headY = .521, look?:Look|null
       ring('y',[0,neck+.142,0],.092,.093,6)],
       c=>c.y<.1?(plateDye?.[1]??KIT.leatherD):c.y>chest?trim:jacket,
       {capStart:true});
-    if(plateDye)quad(a,[-.042,.035,-.15],[-.064,chest,-shoulder*.73],[.064,chest,-shoulder*.73],[.042,.035,-.15],plateDye[2]);
+    if(plateDye){
+      const left:V3=[-.042,.035,-.15],right:V3=[.064,chest,-shoulder*.73];
+      tri(a,left,[-.064,chest,-shoulder*.73],right,plateDye[2]);
+      tri(a,left,right,[.042,.035,-.15],plateDye[3]);
+    }
     else quad(a,[-.05,.013,-.144],[-.05,.09,-.134],[.05,.09,-.134],[.05,.013,-.144],KIT.gold);
     const h0 = a.pos.length / 3;
     if (BODY.look?.lowHead) BODY.look.lowHead(a,helm?.style[0]); else foxLowHead(a,!!helm);
@@ -349,13 +357,13 @@ export function foxMid(faction: FactionId = 'nwc', headY = .521, look?:Look|null
         c.y > -thigh?cut.breeches:c.y > .105-total?cut.leather:id==='owl'?KIT.gold:KIT.bootL);
     quad(a,sole[0],sole[1],sole[2],sole[3],KIT.bootD);
   });
-  const arms = once('fox:mid:arms'+(pads||suit?':'+[pads?.id,suit].join('.'):''), (a) => {
+  const arms = once('fox:mid:arms'+(pads||suit?':'+[pads&&partStyle(look?.shoulders),suit].join('.'):''), (a) => {
     const {span,reach,rise}=distantPad(pads?.style[1]);
     for(const side of [1,-1]){
       const elbow=side>0?-.083:-.16;
       const cap=ring('y',[side*shoulder,.018,0],cut.sleeve[0]*span,cut.sleeve[0]*1.21,4);
       const crown:V3=[side*(shoulder+reach),rise,0];
-      for(let i=0;i<4;i++)tri(a,cap[(i+1)%4],cap[i],crown,pads?.colors[2]??(id==='badger'?KIT.gold:KIT.crimsonL));
+      for(let i=0;i<4;i++)tri(a,cap[(i+1)%4],cap[i],crown,pads?.colors[i===0||i===3?3:2]??(id==='badger'?KIT.gold:KIT.crimsonL));
       loft(a,[cap,
         ring('y',[side*(shoulder+.016),-shape.arm*.79,elbow],cut.glove[0],cut.glove[0],4),
         ring('z',[side>0?.135:-.018,-.144,side>0?-.375:-.55],cut.glove[2],cut.glove[2],4)],

@@ -119,7 +119,7 @@ export function helm(a:GeoAcc,s:Stitch,id:CharacterId,height:number){
     loft(a,[edge(-.022,width,.171),edge(.042,width+.031,.201,0,tilt),
       edge(top,broad?.095:peak?.16:.141,broad?.104:.168,.01,tilt)],
       (_,normal)=>normal.y<-.22?night:cloth,{capEnd:[0,y+top+.028,.044]});
-    band(.008,-.022,n==='21'?trim:night);
+    band(.008,-.022,n==='21'||n==='22'?trim:night);
     if(broad){
       const w=n==='13'?.254:.283;
       loft(a,[edge(.019,width,.191),edge(-.025,w,w),edge(-.039,w,w)],(_,normal)=>normal.y>.3?cloth:trim);

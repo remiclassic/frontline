@@ -602,7 +602,7 @@ export function drape(a: GeoAcc, id: CharacterId, k: typeof KIT, panel: number, 
     if(split&&r>0&&(j===mid-1||j===mid))continue;
     const u=(j+.5)/(cols-1)*2-1;
     const border=artisan&&(j===0||j===cols-2);
-    const tone = border?shade(lining,1.08):shade(base,.972+.027*Math.cos(u*5.3+.6));
+    const tone = border?shade(lining,1.08):stitch&&j===mid-1?base:shade(base,.972+.027*Math.cos(u*5.3+.6));
     if(stitch&&lower){
       const key=stitch.id;
       const river=key==='S12'&&(j===mid-2||j===mid+1);

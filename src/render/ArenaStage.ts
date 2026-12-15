@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
+import { hunterLook } from '../core/Hunts';
+import { undeadLook } from '../core/HollowNight';
 import { clamp, damp, dampAngle, lerp, mulberry32, smoothstep, yawTo } from '../core/math';
 import type { MeleeControls } from '../player/MeleeControls';
 import type { Fighter, MeleeEvent } from '../sim/Melee';
@@ -233,7 +235,9 @@ export class ArenaStage {
     this.batch.adopt(this.layer);
     this.guest=new Soldier(72,'Guest',0,game.choice.cls);
     this.guest.state='alive';
-    this.viewer=new CampRig(this.guest,game.career.data.look,true,true);
+    const {look,regalia}=game.career.data,skin=game.hollow?.skin;
+    const outfit=hunterLook(look,undefined,regalia?.equipped,this.guest.cls);
+    this.viewer=new CampRig(this.guest,skin?undeadLook(outfit,skin):outfit,true,true);
     this.viewer.root.visible=false;
     scene.add(this.viewer.root);
     this.viewer.atHome('sit');

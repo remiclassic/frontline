@@ -22,7 +22,7 @@ import { Conversations,type Person } from './Conversations';
 import { COMPANY,Hearth,projects,supperBond,unlocked,works,type Project } from '../core/Hearth';
 import { BEAST_IDS, hunterLook, loadHunter, saveHunter } from '../core/Hunts';
 import { stitchById, stitchesOf } from '../core/Stitches';
-import { rumours, syncStitches, visitRumour } from '../core/StitchWardrobe';
+import { rumours, stitchNotice, syncStitches, visitRumour } from '../core/StitchWardrobe';
 import { loyalty } from '../core/Loyalty';
 import { classPortrait, fillPortraits } from '../ui/Portraits';
 import { archive,household,profile,projectsPage } from './Household';
@@ -168,7 +168,7 @@ export class Warcamp {
     this.tracking=this.conversations.target;
     this.setupControls();
     this.tick(0);
-    if(collection.granted.length)this.message('Armour unlocked · '+stitchById(collection.granted[0])!.name+(collection.granted.length>1?' +'+(collection.granted.length-1):''));
+    if(stitchNotice(collection))this.message(stitchNotice(collection));
     else if(this.hearth.data.wins>this.hearth.data.feasts)this.message('Victory supper waiting · My company');
     else if(this.hearth.warning)this.message(this.hearth.warning);
   }
@@ -756,9 +756,11 @@ export class Warcamp {
         panel.scrollTop=top;
         if(this.page==='shop'&&arg==='shop-buy')panel.querySelector('.shop-checkout')?.scrollIntoView({block:'nearest'});
         if(this.page==='stitches'){
-          const target=panel.querySelector<HTMLElement>('.st-confirm,.st-alert');
+          const studio=panel.querySelector('.dy-room');
+          if(['thread-dye-enter','thread-dye-worn','thread-dye-leave'].includes(arg))panel.scrollTop=0;
+          const target=panel.querySelector<HTMLElement>(studio&&/^thread-dye-(pick|original|craft|reset|apply|confirm|cancel)/.test(arg)?'.dy-detail':'.st-confirm,.st-alert');
           target?.scrollIntoView({block:'nearest'});
-          if(!next)panel.querySelector<HTMLElement>('.st-card[aria-pressed=true]')?.focus({preventScroll:true});
+          if(!next)panel.querySelector<HTMLElement>('.st-card[aria-pressed=true],.dy-swatches [aria-pressed=true],.dy-channels [aria-pressed=true]')?.focus({preventScroll:true});
         }
         if(this.page==='celebrations'&&(arg.startsWith('move-')||arg==='unlock'||arg==='wear'))
           panel.querySelector('.wc-move-action')?.scrollIntoView({block:'nearest'});
@@ -1008,7 +1010,8 @@ export class Warcamp {
     if(['tailor','market','lodge','barracks','shop','board'].includes(id)){
       const pinned=stitchById(stitchesOf(loadHunter()).pin??'');
       const link=b('stitches','Armour collection',pinned?'Pinned · '+pinned.name:'40 sets · 12 single pieces · Mix & match');
-      body=id==='shop'?body+link:link+body;
+      const studio=id==='tailor'?b('stitches:dyes','Dye studio','Craft pigments & colour individual armour pieces','custom'):'';
+      body=id==='shop'?body+link:link+studio+body;
     }
     const clue=({lodge:'S09',armory:'S10',fire:'S11',board:'S12'} as Record<string,string>)[id];
     if(clue)body+=b('rumour:'+clue,rumours[clue].name+' · Rumour',stitchById(clue)!.name);

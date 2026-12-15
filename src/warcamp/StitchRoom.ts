@@ -5,7 +5,9 @@ import { craftStitch, stitchRequirements } from '../core/StitchCraft';
 import { GOODS, GOODS_IDS } from '../core/FrontierGoods';
 import { stitches, stitchGroups, stitchLook, stitchMarks, stitchSetCount, stitchById,
   emptyFit, tryStitch, type Stitch } from '../core/Stitches';
-import { fitStitches, pinStitch, rumours, syncStitches, toggleStitch } from '../core/StitchWardrobe';
+import { fitStitches, pinStitch, rumours, stitchNotice, syncStitches, toggleStitch } from '../core/StitchWardrobe';
+import { dyeKey, dyePalette } from '../core/Stitches';
+import { DyeStudio, dyeDots, dyeMark, dyeTotal } from './DyeStudio';
 import { hero } from './Guide';
 import { warIcon } from '../ui/WarTableIcons';
 import './stitchRoom.css';
@@ -63,6 +65,7 @@ export class StitchRoom {
   private pending:'copy'|'buy'|'craft'|''='';
   private note='';
   private target='';
+  private studio=new DyeStudio();
   constructor(private g:Game) {}
   get selectedId(){return this.selected.id;}
   request(id?:string){this.target=id??'';}
@@ -77,11 +80,14 @@ export class StitchRoom {
     this.reload();
     const {w,granted}=this.state;
     const current=w.fits[cls]?.find(Boolean);
-    const id=this.target||w.pin||granted[0]||current||'01';
+    const dyeLink=this.target.split('.')[0]==='dyes';
+    const id=dyeLink?current||w.owned.find(id=>!id.startsWith('S'))||w.owned[0]||'01':this.target||w.pin||granted[0]||current||'01';
     this.selected=stitchById(id)??stitches[0];
     this.mode=!this.target&&current===id?'current':'set';
+    this.studio.active=false;
+    if(dyeLink)this.studio.enter(this.selected,!!current,this.target.split('.')[1]);
     this.target='';
-    if(granted.length)this.note=granted.length===1?'Unlocked · '+stitchById(granted[0])!.name:granted.length+' new designs in your wardrobe.';
+    this.note=stitchNotice(this.state)||this.note;
   }
   private get visible(){
     const w=this.state.w;
@@ -93,17 +99,26 @@ export class StitchRoom {
   private save(next:Hunter|null,msg:string,wearing=false){
     const collector=this.state.w.owned.includes('40');
     const success=!!next&&saveHunter(next,this.state.h);
-    this.note=success?msg:'Could not save. Check storage and try again.';
+    this.note=success?msg:'Could not save. Check storage or reload and try again.';
     if(success&&wearing)this.mode='current';
     this.reload();
     if(success&&!collector&&this.state.w.owned.includes('40'))this.note+=' The Forty Stitches unlocked!';
+    return success;
   }
-  changeCharacter(){this.note=this.pending='';}
+  changeCharacter(){this.note=this.pending='';this.studio.resetSelection();}
   act(arg:string,cls:ClassId){
     const [op,val]=arg.split('-'),{w,h}=this.state,s=this.selected;
     const fit=w.fits[cls]??emptyFit(),owned=w.owned.includes(s.id),i=Number(val);
     const pending=this.pending;
     this.pending=this.note='';
+    if(op==='dye'){
+      if(val==='enter'||val==='worn')this.studio.enter(s,val==='worn'||this.current,undefined,typeof this.mode==='number'?this.mode:s.slot);
+      else if(this.studio.active){
+        this.studio.act(arg.slice(4),cls,s,this.state,(draft,message)=>this.save(draft,message));
+        if(val==='leave')this.mode=this.studio.showingEquipped&&fit.some(Boolean)?'current':'set';
+      }
+      return;
+    }
     if(op==='filter'||op==='level'||op==='reset'){
       if(op==='filter'&&filters.includes(val))this.filter=val;
       if(op==='level')this.level=(this.level+1)%levels.length;
@@ -150,7 +165,7 @@ export class StitchRoom {
     const s=this.selected,{w,h,progress}=this.state,p=progress[s.id],to=destination(s,cls);
     const owned=w.owned.includes(s.id);
     if(this.pending){
-      const label=this.pending==='copy'?'Replace the other seven armour fittings with '+hero(cls).name+'’s equipped pieces?':
+      const label=this.pending==='copy'?'Replace the other seven armour fittings with '+hero(cls).name+'’s equipped pieces and colours?':
         this.pending==='buy'?'Buy '+s.name+' for '+s.cost.Laurels+' Laurels? You’ll have '+(this.g.career.laurels-s.cost.Laurels)+' left.':
         'Spend these materials to craft '+s.name+' for the squad?';
       return `<div class="st-confirm" role="status">${label}${this.pending==='craft'?'<div class="st-cost">'+price(h,s)+'</div>':''}
@@ -186,7 +201,8 @@ export class StitchRoom {
     const sets=stitchSetCount(w.owned),list=this.visible;
     const currentFit=this.current||!list.length?fit:tryStitch(s,fit,typeof this.mode==='number'?this.mode:s.slot);
     const base=hunterLook(career.data.look,{...h,stitches:undefined},career.data.regalia.equipped,cls);
-    const look=stitchLook(base,currentFit,w.owned);
+    const book=w.tints?.[cls];
+    const look=stitchLook(base,currentFit,w.owned,book);
     const page=Math.max(0,Math.floor(list.indexOf(s)/pageSize)),pages=Math.ceil(list.length/pageSize);
     const cards=list.slice(page*pageSize,(page+1)*pageSize).map(item=>{
       const found=w.owned.includes(item.id),worn=fit.includes(item.id);
@@ -194,16 +210,20 @@ export class StitchRoom {
       return `<button class="st-card" data-camp="fit:thread-select-${item.id}" aria-pressed="${s===item}">
         ${crest(item)}<span>${item.name}<small data-tier="${item.tier}">${levels[item.tier].split(' · ')[0]} · ${label}${item.slot!==undefined?' · '+stitchGroups[item.slot]:''}</small></span></button>`;
     }).join('');
-    const parts=s.parts.map((name,i)=>!name?'':btn('piece-'+i,
-      `<span><small>${stitchGroups[i]}${fit[i]===s.id?' · Worn':''}</small>${name}</span>`,fit[i]===s.id||this.mode===i)).join('');
+    const parts=s.parts.map((name,i)=>{
+      const colors=book?.[dyeKey(s.id,i)];
+      return name?btn('piece-'+i,`<span><small>${stitchGroups[i]}${fit[i]===s.id?' · Worn':''}</small>${name}</span>${colors?dyeDots(dyePalette(s,colors)):''}`,fit[i]===s.id||this.mode===i):'';
+    }).join('');
     const complete=s.parts.every((part,i)=>!part||fit[i]===s.id);
     const cycle=(op:string)=>`<button data-camp="fit:thread-${op}" aria-label="${op==='back'?'Previous':'Next'} character">${warIcon(op==='back'?'left':'right')}</button>`;
     const title=this.current||!list.length?'Equipped outfit':typeof this.mode==='number'?s.parts[this.mode]:s.name;
     const detail=`<div class="st-person">${cycle('back')}<span>${hero(cls).name} · ${hero(cls).species}</span>${cycle('forward')}</div>`;
+    if(this.studio.active)return {...this.studio.panel(cls,s,this.state,base,this.note),detail};
     const pin=w.pin&&w.pin!==s.id?btn('pinned','Pinned · '+stitchById(w.pin)!.name):'';
     const wearing=fit.map((id,i)=>id?btn('remove-'+i,stitchById(id)!.parts[i]+' ×'):'').join('');
     const body=`<section class="st-room">
-      <div class="st-tools"><b>${sets}/40 sets · ${w.owned.length-sets}/12 singles</b><span>${career.laurels.toLocaleString()} Laurels</span></div>
+      <div class="st-tools"><b>${sets}/40 sets · ${w.owned.length-sets}/12 singles</b><span>${career.laurels.toLocaleString()} Laurels</span>
+        ${btn('dye-enter',dyeMark+' Dye studio · '+dyeTotal(w))}</div>
       <div class="st-filters" role="group" aria-label="Filter armour">${filters.map(x=>btn('filter-'+x,x,this.filter===x)).join('')}</div>
       <div class="st-tools">${btn('level',levels[this.level]+' ↻')}${pin}
         ${pages>1?`<div class="st-pages">${btn('prev','‹')}${page+1} / ${pages}${btn('next','›')}</div>`:'<span>'+list.length+' designs</span>'}
@@ -220,7 +240,7 @@ export class StitchRoom {
         <details><summary>Design${s.notes?' & directions':''}</summary>${s.description} ${s.notes}</details>
       </div>
       ${wearing&&list.length?`<div class="st-equipped"><b>${hero(cls).name} · Equipped</b><div class="st-row">${wearing}</div>
-        <div class="st-row">${btn('clear','Clear armour')}${btn('copy','Copy to squad')}</div></div>`:''}
+        <div class="st-row">${btn('dye-worn','Dye equipped')}${btn('clear','Clear armour')}${btn('copy','Copy to squad')}</div></div>`:''}
       ${this.g.hollow?.equipped?'<div class="st-row">Hollow Night is covering this outfit.<button data-camp="tailor">Visit tailor</button></div>':''}
     </section>`;
     return {body,title,detail,look,colors:s.colors};

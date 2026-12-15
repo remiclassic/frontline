@@ -2,7 +2,7 @@ import { campfire } from '../core/Companions';
 import { StoryPanel } from './StoryPanel';
 import { HuntsUI } from './HuntsUI';
 import { stitchById } from '../core/Stitches';
-import { syncStitches } from '../core/StitchWardrobe';
+import { stitchNotice, syncStitches } from '../core/StitchWardrobe';
 import { stitchRequirements } from '../core/StitchCraft';
 import { WorkshopUI, forgeSeal } from './WorkshopUI';
 import { HuntHUD, huntPin, valleyPins, mountainPins } from './HuntHUD';
@@ -1487,19 +1487,19 @@ export class UI {
 
   armourReport(){
     const {career}=this.game;
-    const {w,h,progress,granted}=syncStitches();
+    const summary=syncStitches(),{w,h,progress,granted,newDyes}=summary;
     const s=stitchById(granted[0]??w.pin??'');
-    if(!s)return;
+    if(!s&&!newDyes.length)return;
     const host=$('results').querySelector('.replayActions,.hnStats,.wfPlan>div,.huntBook section>div:last-child,.ffSummary');
     if(!host)return;
-    const button=document.createElement('button'),p=progress[s.id];
-    const hint=s.route==='Craft'?stitchRequirements(h,s.id)||'Ready to craft':
+    const button=document.createElement('button'),p=s&&progress[s.id];
+    const hint=!s?'':s.route==='Craft'?stitchRequirements(h,s.id)||'Ready to craft':
       s.route==='Laurels'?Math.min(career.laurels,s.cost.Laurels)+' / '+s.cost.Laurels+' Laurels':
       p?p.have+' / '+p.need:'';
     button.className='ghost loot-result';
-    button.dataset.act='stitch-open';button.dataset.v=s.id;
-    button.textContent=granted.length?'Armour unlocked · '+s.name+(granted.length>1?' +'+(granted.length-1):'')+' · Try on':
-      'Pinned · '+s.name+' · '+hint;
+    button.dataset.act='stitch-open';button.dataset.v=granted[0]??(newDyes.length?'dyes.'+newDyes[0]:s!.id);
+    button.textContent=granted.length||newDyes.length?stitchNotice(summary)+' · Try on':
+      'Pinned · '+s!.name+' · '+hint;
     if(host.matches('.hnStats'))host.after(button);
     else host.append(button);
   }

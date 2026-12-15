@@ -11,6 +11,7 @@ import { loft, ring, plate, tri, transformSince, LOD, type V3 } from './Sculpt';
 import { cloth } from './Culture';
 import { capeDrop } from './Tailoring';
 import { trainLength } from './stitches/Cloak';
+import { partStyle } from './stitches/Cache';
 import { stitchStyle } from '../../core/Stitches';
 import type { FactionId } from '../../sim/Factions';
 import type { ClassId } from '../../config';
@@ -233,7 +234,7 @@ function headwear(head: THREE.BufferGeometry, style?: string) {
     if(style==='graveking')crown(a,y,BODY.id==='stag');
     else circlet(a,y);
   });
-  return once('hat:' + style, (a) => {
+  return once('hat:' + partStyle(style), (a) => {
     a.pos = Array.from(head.attributes.position.array);
     a.nor = Array.from(head.attributes.normal.array);
     a.col = Array.from(head.attributes.color.array);
@@ -257,16 +258,20 @@ export function characterKit(id: CharacterId, level: 0 | 1, faction: FactionId =
   const def = id === 'fox' ? null : CHARACTERS[id];
   const was = LOD.level;
   LOD.level = level;
-  const f = (g: THREE.BufferGeometry) => uniform ? cloth(g, faction) : dyeUniform(g, look?.uniform);
+  // Stitch fabrics are coloured during construction. Remapping the entire
+  // mesh again can tint the badge or a different piece with the same colour.
+  const sewn=stitchStyle(look?.uniform);
+  const f = (g: THREE.BufferGeometry) => uniform ? cloth(g, faction) : sewn ? g : dyeUniform(g, look?.uniform);
   try {
     return withCharacter(id, def?.look ?? null, () => {
       const lengths = def && 'sweep' in def.tail ? tailLengths(def.tail.sweep) : [];
       const coat=look?.helmet==='graveking'?charred:look?.helmet==='dawnwoken'?ashen:(g:THREE.BufferGeometry)=>g;
       const body = {
         torso:f(withPack(look?.pack??'standard',()=>foxTorso(faction,look))),
-        upperArm:coat(f(foxUpperArm())),foreArm:f(foxForeArm(look?.gloves)),thigh:f(foxThigh(look?.leggings)),
+        upperArm:coat(f(foxUpperArm(look?.uniform))),foreArm:f(foxForeArm(look?.gloves)),thigh:f(foxThigh(look?.leggings)),
         shin:foxShin(look?.boots),boot:foxBoot(look?.boots),gun:leaderCarbine(),
-        cape:foxCapes(look?.cape).map(f), capeDrop:capeDrop(id,trainLength(def?.look.capeLen??1,look?.cape)),
+        cape:stitchStyle(look?.cape)?foxCapes(look?.cape):foxCapes(look?.cape).map(f),
+        capeDrop:capeDrop(id,trainLength(def?.look.capeLen??1,look?.cape)),
       };
       const cloak = !!def?.look.cloak;
       const earPos=earPosition(id,def?def.ears?.pos??[0,0,0]:EAR_POS,stitchStyle(look?.helmet)?.style[0]);

@@ -48,7 +48,9 @@ function wheel(a:GeoAcc,style:string,at:Surface,trim:number,thread:number,fox:bo
       const reverse=(dir<0)!==fox;
       tri(a,knot,reverse?lower:upper,reverse?upper:lower,trim);
       const tip=at(dir*.091,1.133,.117),end=at(dir*.196,.979,.111);
-      tri(a,knot,reverse?end:tip,reverse?tip:end,shade(trim,1.3));
+      // The last open loop closes in the trim colour. Keep its two loose
+      // ends in the accent thread when there are no empty loops left.
+      tri(a,knot,reverse?end:tip,reverse?tip:end,thread);
     }
   }
 }
@@ -72,7 +74,7 @@ export function crest(a:GeoAcc,s:Stitch,style:string,out:(x:number,y:number)=>V3
     const left=ray(t,1,0),right=ray(b,1,0);
     const stitch=(p:V3,q:V3,r:V3,l:V3,color:number)=>quad(a,p,fox?q:l,r,fox?l:q,color);
     const lip=large?1.44:1.089;
-    stitch(left,ray(t,lip,-.013),ray(b,lip,-.013),right,large?night:trim);
+    stitch(left,ray(t,lip,-.013),ray(b,lip,-.013),right,large?night:j%(count/4)===0?gem:trim);
     stitch(ray(t,lip,-.013),ray(t,lip,-.43),ray(b,lip,-.43),ray(b,lip,-.013),shade(trim,.68));
     tri(a,at(0,0,0),fox?left:right,fox?right:left,night);
   }

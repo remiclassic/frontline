@@ -1,8 +1,11 @@
 import type { Object3D } from 'three/webgpu';
 import type { Game } from '../Game';
 import { CLASSES, CLASS_IDS, WEAPONS, type ClassId } from '../config';
-import { COSMETICS, DEFAULT_LOOK, EXTRA_LOOK, cosmetic, masteryOf, needText, type Look } from '../core/Career';
-import { BEASTS, hunterLook, loadHunter } from '../core/Hunts';
+import { Career, COSMETICS, DEFAULT_LOOK, EXTRA_LOOK, cosmetic, masteryOf, needText, type Look } from '../core/Career';
+import { BEASTS, hunterLook, loadHunter, saveHunter, type Hunter } from '../core/Hunts';
+import { stitchById, stitchesOf } from '../core/Stitches';
+import { restoreColours, snapshotColours, type ColourPreset } from '../core/StitchWardrobe';
+import { dyeById } from '../core/StitchDyes';
 import { undeadLook, type UndeadSkin } from '../core/HollowNight';
 import { armorFor } from '../core/Economy';
 import { classKits, kitFor, kitSlots, savedKit, saveKit, stockKit } from '../core/Kits';
@@ -26,7 +29,7 @@ import './fitting.css';
 type Facility = 'armory' | 'barracks' | 'tailor' | 'motor' | 'shop' | 'celebrations' | 'stitches';
 type Paint = Exclude<keyof Look,'vehicle'>;
 type Garage = { model:Object3D, title:string, body:string };
-type Preset = { cls:ClassId, kit:string, look:Look };
+type Preset = { cls:ClassId, kit:string, look:Look, colours?:ColourPreset };
 const presetKey = 'frontline.warcamp.preset.v1.';
 const skinNames:Record<UndeadSkin,string> = {dawnwoken:'Dawnwoken',graveking:'Grave Sovereign'};
 const slots = Object.keys(DEFAULT_LOOK) as (keyof Look)[];
@@ -71,22 +74,57 @@ export class Fitting {
   // A preset or locker change can keep the same character and outfit.
   refreshLoadout(profile:Profile) { this.stage?.refreshLoadout(profile); }
 
-  private preset(n:number):Preset|undefined {
+  private preset(n:number,h:Hunter,ledger:Career) {
     try {
-      const p = JSON.parse(localStorage.getItem(presetKey+n)??'null');
+      const p:Preset = JSON.parse(localStorage.getItem(presetKey+n)??'null');
       if (!p || !CLASS_IDS.includes(p.cls) || kitFor(p.cls,p.kit).id!==p.kit) return;
       p.look={...EXTRA_LOOK,...p.look};
-      // Revalidate on recall in case the career has changed since saving.
-      if (!slots.every(slot=>this.game.career.unlocked(slot,p.look?.[slot]))) return;
-      return p;
+      // The career may have been reset in another tab since the slot was saved.
+      if (!slots.every(slot=>ledger.unlocked(slot,p.look[slot])&&this.game.career.unlocked(slot,p.look[slot]))) return;
+      // Old slots never captured armour. A new, explicitly empty fit clears it.
+      if (p.colours===undefined) return {p,next:h};
+      const next=restoreColours(h,p.cls,p.colours);
+      if (!next) return;
+      if(p.colours.fit.some(id=>id&&stitchById(id)?.route==='Laurels'&&!ledger.data.stitchPurchases?.includes(id)))return;
+      return {p,next};
     } catch { return; }
   }
   private presets() {
+    const h=loadHunter(),ledger=new Career();
     return '<div class="wc-kicker">Saved outfits & kits</div>'+[1,2].map(n=>{
-      const p = this.preset(n);
-      return `<div class="wc-preset"><span>${n} · ${p?hero(p.cls).name:'Empty'}${p?'<small>'+kitFor(p.cls,p.kit).title+' · '+cosmetic('uniform',p.look.uniform).name+'</small>':''}</span>
+      const p = this.preset(n,h,ledger)?.p;
+      const design=p?.colours?.fit.find(Boolean), dye=p?.colours?.palette.flat().find(Boolean);
+      const name=design?stitchById(design)!.name:p?cosmetic('uniform',p.look.uniform).name:'';
+      return `<div class="wc-preset"><span>${n} · ${p?hero(p.cls).name:'Empty'}${p?'<small>'+kitFor(p.cls,p.kit).title+' · '+name+(dye?' · '+dyeById(dye)!.name:'')+'</small>':''}</span>
         ${p?button('fit:load-'+n,'Use'):''}${button('fit:save-'+n,p?'Replace':'Save current')}</div>`;
     }).join('');
+  }
+  private loadPreset(n:number) {
+    const h=loadHunter(),saved=this.preset(n,h,new Career());
+    if(!saved){this.note='Preset unavailable';return;}
+    const {p,next}=saved,{career,choice}=this.game;
+    const oldKit=savedKit(p.cls).id,oldLook={...career.data.look};
+    const changed=slots.filter(slot=>slot!=='celebration'&&oldLook[slot]!==p.look[slot]);
+    const armour=p.colours&&JSON.stringify(snapshotColours(stitchesOf(h),p.cls))!==JSON.stringify(p.colours);
+    // Change the active character only after all three saves have been verified.
+    this.note='Unable to equip preset. Check storage or reload.';
+    if(armour&&!saveHunter(next,h))return;
+    if(oldKit!==p.kit&&!saveKit(p.cls,p.kit)){
+      if(armour)saveHunter(h,next);
+      return;
+    }
+    if(changed.length){
+      const equipped=changed.every(slot=>career.setLook(slot,p.look[slot]));
+      const persisted=new Career().data.look;
+      if(!equipped||changed.some(slot=>persisted[slot]!==p.look[slot])){
+        for(const slot of changed)career.setLook(slot,oldLook[slot]);
+        if(oldKit!==p.kit&&savedKit(p.cls).id===p.kit)saveKit(p.cls,oldKit);
+        if(armour)saveHunter(h,next);
+        return;
+      }
+    }
+    this.cls=choice.cls=p.cls;
+    this.note='Equipped preset '+n;
   }
   private roster() {
     const cards=CLASS_IDS.map(id=>{
@@ -314,7 +352,7 @@ export class Fitting {
     }
     if(equippedSkin&&(page==='barracks'||page==='armory'&&this.sheet==='abilities'))
       Object.assign(look,undeadLook(look,equippedSkin));
-    const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid,!!exhibit.gesture,exhibit.collection]);
+    const signature=JSON.stringify([page,this.cls,look,exhibit.item,exhibit.vehicle?.uuid,!!exhibit.gesture,exhibit.collection,exhibit.dyes]);
     if(signature!==this.signature) {
       if((page==='shop'||page==='stitches')&&this.stage)this.yaw=this.stage.yaw;
       this.stage?.dispose();
@@ -430,15 +468,14 @@ export class Fitting {
     else if(action==='save'&&(id==='1'||id==='2')) {
       const cls=g.choice.cls;
       try {
-        localStorage.setItem(presetKey+id,JSON.stringify({cls,kit:savedKit(cls).id,look:g.career.data.look}));
+        const preset:Preset={cls,kit:savedKit(cls).id,look:g.career.data.look,colours:snapshotColours(stitchesOf(loadHunter()),cls)};
+        const raw=JSON.stringify(preset);
+        localStorage.setItem(presetKey+id,raw);
+        if(localStorage.getItem(presetKey+id)!==raw)throw Error('Save interrupted');
         this.note='Saved '+hero(cls).name+' in slot '+id;
       } catch { this.note='Unable to save preset'; }
     } else if(action==='load'&&(id==='1'||id==='2')) {
-      const preset=this.preset(Number(id));
-      if (!preset || !saveKit(preset.cls,preset.kit)) { this.note='Preset unavailable'; return; }
-      this.cls=g.choice.cls=preset.cls;
-      for(const slot of slots)if(slot!=='celebration')g.career.setLook(slot,preset.look[slot]);
-      this.note='Equipped preset '+id;
+      this.loadPreset(Number(id));
     }
   }
   tick(dt:number) {

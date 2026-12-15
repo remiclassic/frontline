@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { cosmetic, type Look } from '../core/Career';
 import { stitchStyle } from '../core/Stitches';
+import { partStyle } from './creatures/stitches/Cache';
 import { arsenalItem } from '../core/Arsenal';
 import { WEAPON_SLOTS } from '../loot/Types';
 import { GeoAcc, UNIT, release } from '../world/Geo';
@@ -96,6 +97,7 @@ export class ViewModel {
   private readonly reloadSpark:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly dot:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private armLook:Look|null=null;
+  private armStyle='';
   private cabin?:Cabin;
   private mechCabin?:MechCockpit;
   private controls?:Controls;
@@ -182,11 +184,13 @@ export class ViewModel {
     Object.assign(this.motion,new Motion());
   }
   setCharacter(id:CharacterId,look=this.armLook){
-    if(this.arms[0]?.id===id&&this.armLook===look)return;
+    const skin=look?.helmet==='dawnwoken'||look?.helmet==='graveking'?look.helmet:undefined;
+    const style=look?[partStyle(look.uniform),partStyle(look.gloves),skin].join('.'):'';
     this.armLook=look;
+    if(this.arms[0]?.id===id&&this.armStyle===style)return;
+    this.armStyle=style;
     const dye=look?cosmetic('uniform',look.uniform).colors:undefined;
     const gloves=look?cosmetic('gloves',look.gloves).colors:undefined;
-    const skin=look?.helmet==='dawnwoken'||look?.helmet==='graveking'?look.helmet:undefined;
     for(const arm of this.arms){this.root.remove(arm.group);arm.dispose();release(arm.group);}
     this.arms.length=0;
     for(const side of [-1,1] as const){

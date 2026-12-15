@@ -2,7 +2,7 @@
 
 From **Warcamp → Customize → Armour collection**, use the arrows above the model to choose a character. Drag the model or select **Spin** to see the back. Anyone can try on all 40 sets and 12 individual pieces from the start.
 
-[Open the wardrobe](https://remiclassic.github.io/frontline/play.html?armour) · [Browse all recipes and unlocks](README.md#all-40-sets) · [See the cloaks](cloaks.jpg)
+[Open the wardrobe](https://remiclassic.github.io/frontline/play.html?armour) · [Dye studio](https://remiclassic.github.io/frontline/play.html?dyes) · [Browse all recipes and unlocks](README.md#all-40-sets) · [See the cloaks](cloaks.jpg)
 
 ![Hawthorn trying on Sorrel’s Page in the Armour collection, with the Tailor’s recipe and ingredient counts](wardrobe.jpg)
 
@@ -16,6 +16,20 @@ From **Warcamp → Customize → Armour collection**, use the arrows above the m
 | **Mint Sprig and Button Brigade** | Craft the supplied Rowan Cape and Sunwheel Guards in the introductory lessons. Each lesson gives you a separate accessory. | Mix the headpiece and shoulders with any coat. |
 
 **Craft set** shows the cost before you confirm. If an ingredient is missing, open **Design & directions**. Guild recipes spend gathered inventory. The two Wild Frontiers commissions spend recovered stock at the Lodge. Laurel purchases draw from the same balance as the Armour Shop and celebrations.
+
+## Dye your armour
+
+Open **Warcamp → Customize → Dye studio**. Pick **Equipped** to work on a mixed outfit or open a design from the Armour collection. Choose a piece, then **Main**, **Trim** or **Accent**. Pick a swatch and use **View saved** to compare it with the current colour. You can preview locked colours and designs. **Apply colour** saves one change to an owned piece.
+
+| Palette | How to unlock it |
+|---|---|
+| 5 starter colours | Raw Linen, Storm Slate, Banner Crimson, Guild Cobalt and Deep Pine are ready immediately. |
+| 15 craftable colours | Choose **Craft** to see recipes and inventory counts. Start with [Briar Rose](https://remiclassic.github.io/frontline/play.html?dyes=rose). Gather 2 Berries and a bunch of Wildflowers in Sorrel’s Garden, select **Craft dye** and confirm. |
+| 12 earned colours | **Earn** shows each goal and your progress. Earn Bronze in Basics for Drill Bronze, revive 25 teammates for Field Poppy or earn Gold in all seven training sections for Crown Gold. Existing achievements count. |
+
+Unlocked colours are permanent and reusable across the squad. Each character remembers the colours of each specific piece, even when you take it off. **Original** restores one channel when you apply it. **Reset piece** restores all three after confirmation. Presets and **Copy to squad** include the colours of the equipped pieces.
+
+![Hawthorn wearing a pink hood, cobalt shoulders, a crimson coat and a slate cape in the Dye studio](dyes.jpg)
 
 ## Build a look
 
@@ -47,6 +61,8 @@ Progress is local to the browser and game address. Use the game’s save export 
 Resetting Career removes its Laurel purchases. Earned designs, crafted pieces and any remaining fitted groups stay in the hunter record. Export a backup before resetting progress.
 
 ## Running locally
+
+After `npm run build`, run `node tools/dye-studio.mjs` and repeat with `--touch` to check crafting, earned colours, mixed outfits, squad copies and persistence in disposable browser profiles.
 
 Start the project with `npm run dev` and open `/play.html?armour` on the printed server address. Use `?armour=06` to preview Orchard Breaker or `?armour=S09` to go directly to Lark’s rumour. Opening a link never spends materials or equips an item.
 

@@ -101,7 +101,7 @@ export function sleeve(id:CharacterId,s:Side,upper=false,dye?:number[],leather?:
       const from=a.vertexCount;
       const r=Math.min(25,w.cuff*.476);
       const edge=(y:number,k:number)=>ring('y',[0,y,mid],r*k,r*k,14);
-      loft(a,[edge(48,.94),edge(56,1),edge(58,.842)],trim);
+      loft(a,[edge(48,.94),edge(56,1),edge(58,.842)],p=>Math.abs(p.x)<r*.28?gem:trim);
       loft(a,[edge(58,.851),edge(59,.838)],night,{capEnd:true});
       inlay(a,stitch,(u,v,h)=>[u*r*.85,59+r*h,mid+v*r*.85],true);
       if(stitch.id==='S03'){
