@@ -1058,7 +1058,10 @@ export class EntityViews {
       if (v.outfit!==outfit||WOODLAND && v.cls !== s.cls && CLASS_CHARACTER[v.cls] !== CLASS_CHARACTER[s.cls]) {
         // Class changes, squad transfers and possession can all change the visible outfit.
         v.disposeRig();
-        this.batch?.release(v.root); this.group.remove(v.root);
+        this.batch?.release(v.root);
+        this.group.remove(v.root);
+        // The paws and cape render outside the batch and own render records too.
+        release(v.root);
         const nv = new SoldierView(s,outfit);
         nv.s=v.s;
         this.soldiers[i] = v = nv; this.group.add(nv.root); this.batch?.adopt(nv.root);

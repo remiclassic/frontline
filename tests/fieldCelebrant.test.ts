@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { PerspectiveCamera, Scene } from 'three/webgpu';
+import { type EventDispatcher, PerspectiveCamera, Scene, SkinnedMesh } from 'three/webgpu';
 import type { ClassId } from '../src/config';
 import { captureActors } from '../src/core/ActorSnapshot';
 import { BattleFilm } from '../src/core/BattleFilm';
@@ -23,6 +23,25 @@ function setup(cls:ClassId='leader'){
   onTestFinished(()=>{views.dispose();cleanup(w,m);});
   return {m,p,views,camera};
 }
+
+it('releases unbatched meshes when a class change replaces a visible character',()=>{
+  const {p,views,camera}=setup();
+  views.update(1/60,camera);
+  const retired=views.actor(p)!.root;
+  const pending=new Set<number>();
+  retired.traverse(o=>{
+    if(!(o instanceof SkinnedMesh)&&!o.userData.dynamicCloth)return;
+    pending.add(o.id);
+    const events=o as unknown as EventDispatcher<{dispose:object}>;
+    events.addEventListener('dispose',()=>pending.delete(o.id));
+  });
+  expect(pending.size).toBeGreaterThan(0);
+  p.cls='medic';
+  views.update(1/60,camera);
+  expect(views.actor(p)!.root).not.toBe(retired);
+  expect(retired.parent).toBeNull();
+  expect(pending.size).toBe(0);
+});
 
 it('borrows the soldier transform and outfit, plays field effects and returns the original rig intact',()=>{
   const {m,p,views,camera}=setup();
