@@ -9,11 +9,13 @@ import { infected } from './ZombieSurvival';
 import { veiled } from './Powers';
 import { FrostPack, type FrostPackState } from './FrostPack';
 import { FrostCity, frostNeighbours, type FrostPolitics, type FrostCitySave } from './FrostCity';
+import { FrostHunt, type FrostHuntSave } from './FrostHunt';
 
 type Point={x:number;z:number};
 type Placement=Point & {y:number;yaw:number};
 type Resident=Placement & {hp:number;wait:number;leg:number;dormant?:boolean;watching?:boolean};
 export interface FrostSnapshot {
+  hunt?:FrostHuntSave;
   actors:Resident[];
   pack:FrostPackState;
   city?:FrostCitySave;
@@ -24,6 +26,7 @@ export interface FrostSnapshot {
   };
 }
 export interface FrostOrder {
+  night?:boolean;
   entry:Point & {y?:number;yaw?:number};
   squad?:boolean;
   resume?:FrostSnapshot;
@@ -138,6 +141,7 @@ function valid(q:Resident) {
 }
 
 export class Frostfall {
+  readonly night:FrostHunt;
   readonly wild:FrostPack;
   readonly city:FrostCity;
   readonly rooftop:Soldier;
@@ -240,6 +244,7 @@ export class Frostfall {
         if(q.leg>=0 && q.leg<post.route.length)post.leg=q.leg;
       }
     }
+    this.night=new FrostHunt(m,this,hollow,crews,western,order.resume?.hunt);
     this.wild=new FrostPack(m,p=>this.safe(p),order.resume?.pack);
     m.ev.on('kill',({target,attacker})=>{
       if(attacker===m.player && target.team!==m.player.team){
@@ -261,6 +266,7 @@ export class Frostfall {
   snapshot():FrostSnapshot {
     const p=this.m.player,a=this.alarm;
     return {
+      hunt:this.night.snapshot(),
       city:this.city.snapshot(),
       alarm:a && a.until>this.m.time?{x:a.x,z:a.z,remaining:a.until-this.m.time}:undefined,
       supplies:{
@@ -387,6 +393,10 @@ export class Frostfall {
       return 0;
     }
     const d=s.dist2(p);
+    if(this.night.listening(s))return 0;
+    // Once the lookout has left the fixed post it joins its normal
+    // street circuit at dawn, even if it is several blocks away.
+    if(post.watching&&this.night.roaming(s))post.watching=false;
     if(post.watching){
       // Lookouts exist in the world and can be spotted or taken out before
       // springing the trap. A player on a roof or below the street slips by.
@@ -448,6 +458,8 @@ export class Frostfall {
     if(alarm && s.team!==m.player.team)return alarm;
     if(s.lastAttacker && m.time-s.lastHurtT<5 && !this.safe(s.lastAttacker.pos))
       return {x:s.hurtX,z:s.hurtZ};
+    const routeAtNight=this.night.destination(s);
+    if(routeAtNight)return routeAtNight;
     const assignment=this.city.assignment(s);
     if(assignment)return assignment;
     const {route,offset}=post;
@@ -494,7 +506,7 @@ export class Frostfall {
     if(s.zombieRise>0)return 0;
     if(!victim || victim.state!=='alive' || this.safe(victim.pos)){
       b.target=null;s.windup=0;
-      return this.alarm && this.hearsAlarm(s,this.posts.get(s)!)?spec.speed:2.05;
+      return this.night.pursuing(s)||this.alarm&&this.hearsAlarm(s,this.posts.get(s)!)?spec.speed:2.05;
     }
     if(s.windup){
       s.windup=Math.max(0,s.windup-dt);
@@ -528,6 +540,7 @@ export class Frostfall {
   tick(dt:number){
     const {m}=this,p=m.player;
     this.city.tick();
+    this.night.tick();
     if(this.city.residents){
       for(const s of m.teams[p.team]){
         if(s.state!=='dead'||s.spawnCount)continue;

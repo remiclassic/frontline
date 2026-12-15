@@ -24,7 +24,8 @@ const contract=(run:FrostRun)=>FROST_MISSIONS.find(m=>m.id===run.mission)!;
 const sites=new Map(frostSites.map(site=>[site.id,site]));
 const point=({x,y,z}:FrostPos)=>({x,y,z});
 const stats=({time,distance,kills}:FrostStats)=>({time,distance,kills});
-export type CityProgress={politics:FrostPolitics;events:readonly FrostEvent[]};
+export type CityProgress={politics:FrostPolitics;events:readonly FrostEvent[];hour?:number;survived?:readonly string[]};
+export const NIGHT_PAY=35;
 // Event rewards and the simulation clock must commit together. A failed write
 // leaves the events with the session for the next save or final settlement.
 function applyCity(s:FrostState,account:Profile,progress?:CityProgress){
@@ -128,7 +129,7 @@ export class Frostfall {
       return action(s.active,s,p);
     });
   }
-  start(mission:string,insured:boolean,entry:string,squad?:boolean,cls?:ClassId){
+  start(mission:string,insured:boolean,entry:string,squad?:boolean,cls?:ClassId,startDark=false){
     return this.change((s,p)=>{
       if(s.active)throw Error('Resume or abandon your current expedition first.');
       if(!FROST_MISSIONS.some(m=>m.id===mission)||!frostEntries.some(e=>e.name===entry))
@@ -138,7 +139,7 @@ export class Frostfall {
         if(p.credits<price)throw Error('Insurance costs '+price+' credits.');
         p.credits-=price;
       }
-      s.active={id:'ff-'+(++s.runs),level:levelOf(p.xp).level,mission,entry,insured,squad,cls,
+      s.active={id:'ff-'+(++s.runs),level:levelOf(p.xp).level,mission,entry,insured,squad,cls,startDark,
         bag:[],secured:[],opened:[],stage:0};
       return 'Entering '+entry;
     });
@@ -167,7 +168,7 @@ export class Frostfall {
   checkpoint(pos:FrostPos,progress:FrostStats,hp:number,exposure=0,resume?:FrostCheckpoint['resume'],waypoint?:string,city?:CityProgress){
     return this.during((r,s,p)=>{
       applyCity(s,p,city);
-      r.checkpoint={...point(pos),...stats(progress),hp,exposure,resume,waypoint};
+      r.checkpoint={...point(pos),...stats(progress),hp,exposure,resume,waypoint,hour:city?.hour};
       return 'Expedition saved';
     });
   }
@@ -258,7 +259,9 @@ export class Frostfall {
       const mission=contract(r),escaped=result==='extracted',dead=result==='dead';
       const completed=escaped&&r.stage===mission.sites.length;
       const rep=completed?mission.rep+(s.stories?.includes('roll-home')?1:0):0;
-      const bonus=completed?mission.credits+(s.stories?.includes('roll-air')?20:0):0;
+      const marks:readonly string[]|undefined=city?.survived??r.checkpoint?.resume?.hunt?.survived;
+      const nightPay=escaped?['outer','hollow','mile'].filter(d=>marks?.includes(d)).length*NIGHT_PAY:0;
+      const bonus=(completed?mission.credits+(s.stories?.includes('roll-air')?20:0):0)+nightPay;
       const kept=escaped?r.bag:dead&&r.insured&&r.bag.length?[best(r.bag)]:[];
       const lost=r.bag.filter(i=>!kept.includes(i)),secured=[...r.secured,...kept];
       for(const item of kept)transfer(p,item);
@@ -266,7 +269,7 @@ export class Frostfall {
         delete s.death;
         if(lost.length)s.death={...point(pos),expires:this.now()+FROST_RECOVERY_MS,items:lost};
       }
-      // A visit without a find or a completed contract earns nothing.
+      // Night pay settles only on a successful return, alongside cargo.
       const training=secured.length&&s.stories?.includes('paper-print')?25:0;
       const xp=escaped?secured.length*12+rep*35+training:0;
       p.xp+=xp;
@@ -279,7 +282,7 @@ export class Frostfall {
       }
       const value=secured.reduce((v,i)=>v+i.value,0);
       const credits=bonus+secured.reduce((v,i)=>v+(i.good?i.value:0),0);
-      s.report={...stats(progress),result,mission:r.mission,completed,secured,lost,value,xp,credits,rep};
+      s.report={...stats(progress),result,mission:r.mission,completed,secured,lost,value,xp,credits,rep,nightPay};
       delete s.active;
       const message=completed?mission.name+' complete':escaped?'Extracted':dead?'Lost in Frostfall':'Expedition abandoned';
       p.history.unshift('Frostfall · '+message+' · '+secured.length+' secured · +'+xp+' XP · +'+credits+' credits');

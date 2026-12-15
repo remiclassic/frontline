@@ -25,11 +25,13 @@ export function peopleBook(g:Game,l:Frostfall,chart:boolean){
   const answer=who&&delivered.find(id=>letters[id].to===who.id);
   let html=`<div class="ffRow"><strong>The Winter Post</strong><span>${delivered.length} / ${frostContacts.length} delivered</span></div>`;
   if(who){
-    html+=`<div class="ffStory"><b>${who.name} · ${who.role}</b><p>“${answer?letters[answer].answer:who.detail}”</p></div>`;
+    const status=f?.city.flight.state(who.id);
+    const aside=status==='running'?'Keep moving! Follow me out of the street.':status==='hiding'?'Keep your voice down. They could still be outside.':'';
+    html+=`<div class="ffStory"><b>${who.name} · ${who.role}</b><p>“${aside||(answer?letters[answer].answer:who.detail)}”</p></div>`;
   }
   if(carrying&&to){
     html+=envelope(carrying);
-    html+=who===to?post('deliver',to.id,'Hand the letter to '+to.name):
+    html+=who?.id===to.id?post('deliver',to.id,'Hand the letter to '+to.name):
       `<div class="ffLine"><div><b>Find ${to.name}</b><small>${location(to)} · ${to.role}</small></div>${chart?track(to,'Follow letter'):''}</div>`;
   }else if(who&&!delivered.includes(who.id)){
     const dest=person(letters[who.id].to);
@@ -44,13 +46,15 @@ export function peopleBook(g:Game,l:Frostfall,chart:boolean){
       envelope(id)+'<p>'+person(letters[id].to).name+' · “'+letters[id].answer+'”</p>').join('')+'</details>';
   }
   html+='<div class="ffRow"><strong>Resident directory</strong><span>Three districts</span></div>';
-  const order=[...frostContacts];
+  const order=f?frostContacts.map(c=>f.city.flight.at(c)):[...frostContacts];
   if(f)order.sort((a,b)=>flatDistance(f.position,a)-flatDistance(f.position,b));
   for(const c of order){
     const distance=f?Math.round(flatDistance(f.position,c))+' m · ':'';
-    const state=c===to?' · Recipient':delivered.includes(c.id)?' · Sent':'';
+    const mode=f?.city.flight.state(c.id);
+    const state=(c.id===to?.id?' · Recipient':delivered.includes(c.id)?' · Sent':'')+
+      (mode==='running'?' · Fleeing':mode==='hiding'?' · In cover':mode==='returning'?' · Returning':'');
     html+=`<div class="ffLine"><div><b>${c.name}</b> · ${c.role}<small>${distance}${location(c)}${state}</small></div>
-      ${c===who?'<em>Here</em>':chart?track(c):''}</div>`;
+      ${c.id===who?.id?'<em>Here</em>':chart?track(c):''}</div>`;
   }
   return html;
 }

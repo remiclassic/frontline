@@ -1,6 +1,8 @@
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D, type Camera } from 'three/webgpu';
 import { GeoAcc,UNIT } from '../world/Geo';
 import { frostContacts } from '../sim/FrostCrowd';
+import { frostFlight } from '../sim/FrostFlight';
+import type { Match } from '../sim/Match';
 import { letters, type FrostPost } from '../core/FrostPost';
 
 function envelope(){
@@ -23,15 +25,17 @@ export class FrostPostView extends InstancedMesh<ReturnType<typeof envelope>,Mes
     this.count=0;
     this.frustumCulled=false;
   }
-  draw(camera:Camera,post:FrostPost|undefined,t:number){
+  draw(camera:Camera,post:FrostPost|undefined,t:number,m?:Match){
     const eye=camera.position,recipient=post?.carrying&&letters[post.carrying].to;
     let count=0;
-    for(const c of frostContacts){
+    const flight=m&&frostFlight(m);
+    for(const original of frostContacts){
+      const c=flight?.at(original)??original;
       if(recipient?recipient!==c.id:post?.delivered.includes(c.id))continue;
       const d=Math.hypot(eye.x-c.x,eye.z-c.z);
       if(d>17||Math.abs(eye.y-c.y)>3.7)continue;
       const p=this.pose;
-      p.position.set(c.x,c.y+2.31+.037*Math.sin(t*2.5+c.x),c.z);
+      p.position.set(c.x,c.y+(flight?.state(c.id)==='hiding'?1.78:2.31)+.037*Math.sin(t*2.5+c.x),c.z);
       p.quaternion.copy(camera.quaternion);
       p.scale.setScalar(Math.min(1,(17-d)/4)*(.71+d*.027));
       p.updateMatrix();this.setMatrixAt(count++,p.matrix);

@@ -260,6 +260,20 @@ export class GameRenderer {
       air.fill.lerp(new THREE.Color(0xc4d4ed),.45*day);
       air.ground.lerp(new THREE.Color(0x9296ac),.34*day);
       air.fog.lerp(new THREE.Color(0xb5c6df),.59*day);
+      if(night>0){
+        // Pale ice picks up the moon, while the last light of the port
+        // drifts up under the banks of low cloud.
+        hor.lerp(new THREE.Color(0x85697c),.53*night);
+        mid.lerp(new THREE.Color(0x1d4057),.85*night);
+        zen.lerp(new THREE.Color(0x071126),.93*night);
+        cloud.lerp(new THREE.Color(0x42647e),.67*night);
+        air.fog.lerp(new THREE.Color(0x567588),.46*night);
+        air.fill.lerp(new THREE.Color(0x92b0c5),.72*night);
+        air.ground.lerp(new THREE.Color(0x4e5369),.58*night);
+        sunCol.lerp(new THREE.Color(0xb6e7ff),.78*night);
+        sunI+=.4*night;
+        this.fogFarMul*=1-.11*night;
+      }
       this.fogNearMul*=.66;
       this.fogFarMul*=.9;
     }
@@ -276,13 +290,13 @@ export class GameRenderer {
       [this.weatherField.density, 'value', air.mist], [LOOK.aerial, 'value', air.depth],
       [this.fill, 'intensity', (.68-night*.35)*(clear ? 1 : .72)],
       [LOOK.cover, 'value', clear ? .38 : weather === 'overcast' ? .86 : 1],
-      [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? .25 : 0],
-      [LOOK.stars, 'value', clear ? night : 0], [LOOK.night,'value',night],
+      [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? .25+(city?.48*night:0) : city&&weather==='rain'?.37*night:0],
+      [LOOK.stars, 'value', clear ? night : city&&weather!=='fog'?.37*night:0], [LOOK.night,'value',night],
       [LOOK.wind, 'value', weather === 'rain' ? 2.1 : weather === 'overcast' ? 1.4 : weather === 'fog' ? .5 : 1],
       [LOOK.wet, 'value', wet ? 1 : 0], [LOOK.ice,'value',precip==='snow' ? .67 : 0],
       [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' && this.landscape?.id!=='frostfall' ? 1 : look.snow ?? .55) : 0],
       [LOOK.fogHeight, 'value', weather === 'fog' ? .22 : weather === 'rain' ? .47 : .98],
-      [LOOK.sat, 'value', (city ? .86 : clear ? 1.08 : .96)-night*.14], [LOOK.contrast, 'value',(city?1.06:1.045)-night*.07],
+      [LOOK.sat, 'value', (city ? .86 : clear ? 1.08 : .96)-night*(city?.036:.14)], [LOOK.contrast, 'value',(city?1.06:1.045)-night*(city?.04:.07)],
       [this.renderer as unknown as { value: number }, 'toneMappingExposure', T.exp * look.exposure]];
     if (this.envSnap || !ease) { this.easeEnv(1); this.previousFlash=0; this.envSnap = false; }
     this.ambientK = (1-night*.6) * (weather === 'clear' ? 1 : 0.85);

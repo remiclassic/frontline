@@ -9,7 +9,8 @@ import { FROST_CAPACITY, type Frostfall, type FrostItem, type FrostPos } from '.
 import { districtName, flatDistance, frostCourier, FrostEscape, frostTarget, frostWeather, levelName, points, underCover, viaRamp } from './sim/FrostRoute';
 import { keyName } from './core/Bindings';
 import { FrostExploration } from './FrostExploration';
-import {nearbyContact} from './sim/FrostCrowd';
+import {watchTime,afterDark} from './sim/FrostTime';
+import {NIGHT_PAY} from './core/Frostfall';
 import {letters} from './core/FrostPost';
 import { insulation,loadKg,mass,comfortable } from './core/FrostLife';
 
@@ -24,6 +25,14 @@ export class FrostfallSession {
   private readonly arrow=document.createElement('i');
   private readonly label=document.createElement('b');
   private readonly status=document.createElement('span');
+  private readonly chase=document.createElement('div');
+  private readonly phase=document.createElement('strong');
+  private readonly warning=document.createElement('small');
+  private readonly countdown=document.createElement('div');
+  private phaseKey='';
+  private watchSeen=-1;
+  private watchMarks=0;
+  private atNight?:boolean;
   private readonly speech=document.createElement('aside');
   private readonly speaker=document.createElement('strong');
   private readonly line=document.createElement('div');
@@ -55,6 +64,10 @@ export class FrostfallSession {
     this.beasts=new WildView(g,m);
     this.hud.id='ffHud';
     this.hud.append(this.arrow,this.label,this.status);
+    this.chase.id='ffChase';this.chase.hidden=true;
+    this.chase.append(this.phase,this.warning,this.countdown);
+    document.getElementById('hud')!.appendChild(this.chase);
+    this.watchMarks=m.frostfall!.night.survived.length;
     this.speech.id='ffWhisper';this.speech.hidden=true;
     this.speech.append(this.speaker,this.line);
     document.getElementById('hud')!.appendChild(this.hud);
@@ -99,7 +112,7 @@ export class FrostfallSession {
   get contact(){
     const m=this.m,p=m.player;
     if(m.over||p.state!=='alive'||this.escape.index>=0)return;
-    const c=nearbyContact(p.pos);
+    const c=this.city.flight.contact(p.pos);
     return c&&m.reachableSupply(p,c.x,c.y,c.z,2.5)<Infinity?c:undefined;
   }
   exchange(id:string,action:'collect'|'deliver'){
@@ -237,7 +250,10 @@ export class FrostfallSession {
     const ambient=climate.cold+g.gr.look.night.value*.35;
     const cold=safe?-10:this.sheltered?-4:ambient>0?ambient*insulation(this.city.town,(l.run.field?.meal??0)>this.stats.time):ambient;
     // Hollow hearing stays constant, but their night vision improves after dark.
-    m.battle.time=g.gr.look.night.value>.55?'night':'morning';
+    const night=Number.isFinite(g.gr.hour)?afterDark(g.gr.hour):g.gr.look.night.value>.55;
+    m.battle.time=night?'night':'morning';
+    m.frostfall!.night.enabled=night;
+    this.watch(night);
     const wasCold=this.exposure>=75;
     this.exposure=Math.max(0,Math.min(100,this.exposure+dt*cold));
     if(this.exposure>=75){
@@ -256,6 +272,58 @@ export class FrostfallSession {
       this.nextTheft=m.time+20;
     }
     if(m.time>=this.nextSave)this.save();
+  }
+  private watch(night:boolean){
+    const {m,g}=this,hunt=m.frostfall!.night,a=hunt.active;
+    if(this.atNight!==night){
+      if(this.atNight!==undefined){
+        g.ui.toast(night?'Nightfall':'First light',night?'Patrols on the move · Watch the streets':'The night patrols are breaking up','f',4);
+        g.audio.play('bronze','amb',.5,night?.53:.92);
+      }
+      this.atNight=night;
+    }
+    const key=a?a.district+a.stage:'';
+    if(this.phaseKey!==key){
+      this.phaseKey=key;
+      if(a?.stage==='warning'){
+        // The warning comes from the approaching group. Keep the prompt
+        // available for players with audio off or captions disabled.
+        if(a.district==='hollow'){
+          g.audio.whistle();
+          g.audio.play('hinge','amb',.43,1.42,a.x,a.y+1,a.z,42,128,.48);
+        }else if(a.district==='mile')g.audio.radio(1.25);
+        else g.audio.play('glass','amb',.78,.66,a.x,a.y+1,a.z,37,132);
+        g.access.caption('wildCall',a.warning,a.x,a.z);
+      }else if(a?.stage==='pursuit'){
+        g.audio.play('bronze','sfx',.55,.46);
+      }else if(a?.stage==='search')g.audio.play('clack','amb',.4,.52,a.x,a.y+1,a.z,15,84);
+    }
+    const last=hunt.last;
+    if(last&&last.at>this.watchSeen){
+      this.watchSeen=last.at;
+      const earned=hunt.survived.length>this.watchMarks;
+      this.watchMarks=hunt.survived.length;
+      if(earned){
+        g.audio.frontierCall('signal');
+        g.ui.toast('Pursuit escaped','+'+NIGHT_PAY+' cr · Extract to collect '+this.watchMarks*NIGHT_PAY+' credits','f',4);
+        this.save();
+      }else if(last.reason==='evaded')g.ui.note('Ambush avoided · The street is quiet');
+      else if(last.reason==='shelter')g.ui.note('Protected · The patrol broke off');
+      else if(last.reason==='survived')g.ui.note('Lost the patrol · District already counted');
+    }
+  }
+  private drawWatch(){
+    const a=this.m.frostfall!.night.active;
+    this.chase.hidden=!a;
+    if(!a)return;
+    const p=this.position,dir=Math.atan2(a.x-p.x,p.z-a.z)+(this.g.pc?.yaw??0);
+    const relative=['Ahead','Ahead right','Right','Behind right','Behind','Behind left','Left','Ahead left'][(Math.round(dir*4/Math.PI)%8+8)%8];
+    const secs=Math.max(0,a.until-this.m.time),warning=a.stage==='warning';
+    this.chase.dataset.stage=a.stage;
+    this.phase.textContent=(warning?'Ambush':a.stage==='search'?'Searching':'Pursuit')+' · '+a.name+' · '+relative;
+    this.warning.textContent=warning?a.warning+' · '+Math.ceil(secs)+'s':a.stage==='search'?'Stay out of sight · '+Math.ceil(secs)+'s':'Break contact or reach a shelter';
+    const duration=warning?(a.district==='outer'?4:5):a.stage==='search'?8:21;
+    this.countdown.style.transform='scaleX('+Math.min(1,secs/duration)+')';
   }
   save(){
     const {m,ledger}=this,p=m.player;
@@ -277,11 +345,12 @@ export class FrostfallSession {
   draw(dt:number){
     const {m,g,ledger:l,escape:e}=this,p=m.player.pos,r=l.run;
     this.beasts.update(dt);
-    if(m.over||!r){this.speech.hidden=this.hud.hidden=true;return;}
+    if(m.over||!r){this.chase.hidden=this.speech.hidden=this.hud.hidden=true;return;}
     if(!this.speech.hidden&&m.time>=this.speechUntil)this.speech.hidden=true;
     this.city.draw();
     if(m.time-this.displayedAt<.032)return;
     this.displayedAt=m.time;
+    this.drawWatch();
     const target=this.target;
     this.view.draw(l.state,e,m.time,!g.settings.data.reducedMotion,this.grounded,target);
     const ramp=viaRamp(p,target);
@@ -299,7 +368,7 @@ export class FrostfallSession {
     const call=this.city.director.active;
     const timeLeft=call?Math.max(0,Math.ceil(call.until-m.time)):0;
     this.status.textContent=this.error?'Save failed · '+this.error:
-      (safe?safe.name+' · Protected':this.weather+' '+Math.floor(this.exposure)+'% cold')+'   /   Pack '+r.bag.length+'/'+FROST_CAPACITY+
+      (this.atNight?'☾ '+watchTime(g.gr.hour)+' · ':'')+(safe?safe.name+' · Protected':this.weather+' '+Math.floor(this.exposure)+'% cold')+'   /   Pack '+r.bag.length+'/'+FROST_CAPACITY+
       ' · '+(loadKg(r)>comfortable(this.city.town)?'Heavy ':'' )+loadKg(r)+' kg'+(r.field?.lamp?' · Lit':'')+'   /   '+mapKey+
       (crack?'\n'+(danger?'Ceiling falling · Move 4 m':'Clear of debris · Stay back')+' · '+Math.ceil(crack.remaining)+'s':
        call?'\n◉ '+call.name+' · '+timeLeft+'s':l.state.post?.carrying?' · ✉':'');
@@ -327,6 +396,7 @@ export class FrostfallSession {
   dispose(){
     window.removeEventListener('pagehide',this.pagehide);
     this.hud.remove();
+    this.chase.remove();
     this.speech.remove();
     this.city.dispose();
     this.view.dispose();

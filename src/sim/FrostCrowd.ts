@@ -167,7 +167,7 @@ export const frostCitizens:readonly FrostCitizen[]=population();
 
 export type CrowdEvent=Pick<FrostEvent,'kind'|'x'|'y'|'z'>;
 export type CrowdPose=Position & {yaw:number;distance:number;pace:number;attention:number;
-  huddle:number;lookUp:number;breakTime:boolean;alarm:number};
+  huddle:number;lookUp:number;breakTime:boolean;alarm:number;flight?:'running'|'hiding'|'returning'};
 
 /** Five-minute shifts match the guard rotation. Trips end in time to take a
  * break at the original stop, then restart without a position discontinuity.

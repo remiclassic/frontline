@@ -10,7 +10,7 @@ const page=(s:StoryStep)=>'<div class="ffEnvelope"><small>'+label(s)+'</small><p
  * interaction at the chosen address, never a click in the journal. */
 export function storyBook(g:Game,l:Frostfall,chart:boolean){
   const f=chart?g.frost:undefined,state=l.state;
-  const here=f&&nearQuest(state,f.position);
+  const here=f?.city?f.city.nearbyQuest:f&&nearQuest(state,f.position);
   const routes=stories.map(q=>({q,...storyProgress(q,state)}));
   const score=(r:typeof routes[number])=>r.q.id===here?.quest?4:
     r.next.some(s=>questPoint(s).id===f?.waypoint)?3:r.last?.reward?0:r.last?2:1;

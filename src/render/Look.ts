@@ -301,6 +301,12 @@ const skyColor = Fn(([dir]: [any]) => {
     .add(LOOK.sunCol.mul(pow(sd,12)).mul(.34).mul(LOOK.sunVis));
   const light=mix(cloudLight,snowLight,LOOK.winterCity).mul(LOOK.storm.mul(-.38).add(1));
   col = mix(col, light, mix(dens.mul(veil),ceiling,LOOK.winterCity).mul(sd.pow(64).mul(LOOK.sunVis).oneMinus()));
+  // Frayed bands of reflected firelight under the city cloud deck.
+  // The veil and the moon share the existing noise and sky samples.
+  const afterglow = smoothstep(.013,.15,y).mul(smoothstep(.14,.43,y).oneMinus())
+    .mul(smoothstep(.23,.81,n.add(small.mul(.18)))).mul(LOOK.night).mul(LOOK.winterCity);
+  col = col.add(vec3(.132,.051,.024).mul(afterglow))
+    .add(vec3(.072,.16,.18).mul(pow(sd,18)).mul(LOOK.night).mul(LOOK.sunVis).mul(LOOK.winterCity));
   col = col.add(LOOK.lightning.mul(vec3(.37,.45,.79)));
   // horizon haze
   col = mix(col, LOOK.hor, float(1).sub(smoothstep(-0.02,0.14,y)).mul(0.9));

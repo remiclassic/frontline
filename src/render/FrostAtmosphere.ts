@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import {FrostNightView} from './FrostNightView';
 import type { Game } from '../Game';
 import type { Match } from '../sim/Match';
 import { underCover } from '../sim/FrostRoute';
@@ -121,6 +122,7 @@ export class FrostAtmosphere{
   private readonly flock=birds();
   private readonly steam=new FrostSteam();
   private readonly crowd:FrostCrowd;
+  private readonly night:FrostNightView;
   private readonly post=new FrostPostView();
   private readonly sleet=new T.InstancedMesh(new T.BoxGeometry(1,1,1),
     new T.MeshBasicMaterial({color:0xe8f7ff,transparent:true,opacity:.48,depthWrite:false}),180);
@@ -140,6 +142,7 @@ export class FrostAtmosphere{
     this.dark.renderOrder=1200;
     root.add(this.steam,this.post);
     this.crowd=new FrostCrowd(root,m,g.gr.camera);
+    this.night=new FrostNightView(root);
     this.smoke.frustumCulled=this.sleet.frustumCulled=false;
     for(const mesh of [this.radio,this.bed,this.train,this.sky,this.flames,this.smoke,this.flock,this.dark,this.sleet]){
       mesh.visible=false;
@@ -209,7 +212,8 @@ export class FrostAtmosphere{
     this.steam.clock=t;
     this.steam.storm=city.active?.kind==='blizzard';
     this.crowd.draw(motion,this.g.frost?.city.breach.active);
-    this.post.draw(this.g.gr.camera,this.g.frost?.ledger.state.post,t);
+    this.post.draw(this.g.gr.camera,this.g.frost?.ledger.state.post,t,m);
+    this.night.draw(this.g.gr.camera,city.clock,motion,city.active?.kind==='blackout',m.frostfall!.night);
     const e=city.active,k=e?.kind,indoor=underCover(p),camp=city.camp;
     this.sound(indoor);
     this.bed.visible=!!camp;
@@ -280,6 +284,7 @@ export class FrostAtmosphere{
   dispose(){
     this.post.dispose();
     this.crowd.dispose();
+    this.night.dispose();
     this.steam.dispose();
     for(const mesh of [this.dark,this.train,this.sky,this.smoke,this.sleet])mesh.material.dispose();
     this.smoke.dispose();this.flock.dispose();this.sleet.dispose();

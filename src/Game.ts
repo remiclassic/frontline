@@ -106,6 +106,7 @@ import { nightBattle, type NightDifficulty } from './sim/ZombieSurvival';
 import { ZombieSession } from './ZombieSession';
 import { FROSTFALL, frostEntries } from './world/Frostfall';
 import { frostBattle } from './sim/Frostfall';
+import {afterDark,frostHour} from './sim/FrostTime';
 import type { Frostfall } from './core/Frostfall';
 import { FrostfallSession } from './FrostfallSession';
 import { HollowNight } from './core/HollowNight';
@@ -1093,8 +1094,10 @@ export class Game {
   private createMatch() {
     this.disposeMatch();
     const run=this.frostOrder?.run;
+    const departure=run?frostHour(run,this.settings.data.dayCycle):undefined;
     const m = new Match(this.terrain, this.col, this.nav, { playerTeam: this.choice.team, playerClass: this.choice.cls, training: this.training, battle: this.active, scenario: this.scenario, hunt:this.huntOrder?.id,
       frostfall:run?{entry:run.checkpoint??frostEntries.find(e=>e.name===run.entry)??frostEntries[0],squad:run.squad,resume:run.checkpoint?.resume,
+        night:afterDark(departure!),
         run:this.frostOrder!.state.runs,city:this.frostOrder!.state.city?.politics,dynamicWeather:this.settings.data.dynWeather}:undefined,
       mech:this.testing || this.simRng || this.expedition ? undefined : this.mech,
       frontier:this.frontierOrder,zombies:this.night,bonus:this.frontierOrder&&!this.storyField?frontierBonus():undefined }, this.world.vehicleSpawns, this.world.dyn);
@@ -1110,7 +1113,12 @@ export class Game {
     }
     if (this.settings.data.companions && !this.testing && !this.training && !this.simRng && !m.frostfall) assignCompany(m);
     this.applyEnv(this.training ? 'afternoon' : this.active.time, this.training ? 'clear' : this.active.weather);
-    if(run?.checkpoint&&this.settings.data.dayCycle)this.hour=(this.hour+run.checkpoint.time*24/(dayMinutes*60))%24;
+    if(departure!==undefined){
+      this.hour=departure;
+      this.wxTime=this.active.time=afterDark(departure)?'night':'morning';
+      this.gr.setEnvironment(this.wxTime,this.wx,MAP.lighting,MAP.weather.precip,false,this.hour);
+      m.vis=this.skyVisibility*(1-.45*this.gr.look.night.value);
+    }
     this.match = m;
     this.battleClock.reset();
     if(!this.testing&&!this.training&&!this.simRng&&!this.bench&&!this.storyField){

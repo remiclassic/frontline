@@ -5,8 +5,9 @@ import type {FrostfallView} from './render/FrostfallView';
 import type {FrostPoint} from './sim/FrostRoute';
 import {frostNeighbours,type FrostEvent} from './sim/FrostCity';
 import {frostContacts} from './sim/FrostCrowd';
-import {nearQuest,questDialogue,questPoints} from './sim/FrostQuests';
-import {nearbySurvivor,survivorFright} from './sim/FrostSurvivors';
+import {questDialogue,questPoints} from './sim/FrostQuests';
+import {survivorFright} from './sim/FrostSurvivors';
+import {frostFlight,type FrostFlight} from './sim/FrostFlight';
 import {FrostBreach} from './sim/FrostBreach';
 import {FrostRoomView} from './render/FrostRoomView';
 import {callFor,effectSite} from './sim/FrostEvents';
@@ -33,6 +34,7 @@ export class FrostExploration{
   private venue?:FrostfallVenueSession;
   private eventView?:FrostEventView;
   readonly breach=new FrostBreach();
+  readonly flight:FrostFlight;
   readonly rooms?:FrostRoomView;
   private loudUntil=0;
   private light?:PointLight;
@@ -42,6 +44,7 @@ export class FrostExploration{
   private nextHint=0;
   request?:BookPage;
   constructor(private f:FrostfallSession,private g:Game,private m:Match,private view:FrostfallView){
+    this.flight=frostFlight(m);
     if(g.world){
       this.eventView=new FrostEventView(view.root);
       this.rooms=new FrostRoomView(view.root,this.breach);
@@ -61,7 +64,15 @@ export class FrostExploration{
     this.sync();
   }
   get director(){return this.m.frostfall!.city;}
-  get progress(){return {events:this.events,politics:this.director.politics};}
+  get progress(){return {events:this.events,politics:this.director.politics,hour:this.g.gr.hour,survived:this.m.frostfall!.night.survived};}
+  get quests(){
+    const points=questPoints(this.f.ledger.state);
+    return this.flight.count?points.map(q=>q.person?this.flight.at(q,q.person):q):points;
+  }
+  get nearbyQuest(){
+    const p=this.m.player.pos;
+    return this.quests.find(q=>Math.abs(q.y-p.y)<=.9&&Math.hypot(q.x-p.x,q.z-p.z)<=2.35);
+  }
   get town(){return life(this.f.ledger.state);}
   get field(){return this.f.ledger.run?.field;}
   get vendor(){return frostMerchants.find(q=>closeTo(this.m.player.pos,q,2.7));}
@@ -69,7 +80,8 @@ export class FrostExploration{
     const a=this.director.active,home=homePoint(this.town.home),camp=homePoint(this.field?.camp);
     const aid=this.director.effects.filter(q=>!q.lost&&['salvage','pumps','clinic'].includes(q.kind))
       .map(q=>({...effectSite(q),id:'aid-'+q.kind,name:effectSite(q).site}));
-    return [...frostMerchants,...frostContacts,...trails,...aid,...questPoints(this.f.ledger.state),...(a?[a]:[]),...(a?.alternative?[a.alternative]:[]),
+    const contacts=this.flight.count?frostContacts.map(c=>this.flight.at(c)):frostContacts;
+    return [...frostMerchants,...contacts,...trails,...aid,...this.quests,...(a?[a]:[]),...(a?.alternative?[a.alternative]:[]),
       ...(home?[home]:[]),...(camp?[{...camp,id:'camp',name:'Safe room'}]:[]),
       ...(this.town.cases>=cases.length-1?[frostResearch]:[])];
   }
@@ -236,7 +248,7 @@ export class FrostExploration{
   indoorPrompt(pressed:boolean,caseDistance:number){
     const {f,m,g}=this,s=m.player,p=s.pos;
     if(s.vehicle||s.climbing||s.airborne||!atLot(p))return '';
-    const q=nearQuest(f.ledger.state,p),resident=nearbySurvivor(p);
+    const q=this.nearbyQuest,resident=this.flight.survivor(p);
     if(!q&&!resident)return '';
     const near=(t:FrostPoint)=>Math.hypot(p.x-t.x,p.z-t.z);
     const d=q?near(q):near(resident!);
@@ -244,7 +256,10 @@ export class FrostExploration{
     if(q){
       if(m.reachableSupply(s,q.x,q.y,q.z,2.35)===Infinity)return '';
       if(pressed){
-        const result=f.ledger.quest(q.id,p);
+        // Field proximity and visibility were checked above against the
+        // moving resident. The journal stores their permanent address.
+        const source=questPoints(f.ledger.state).find(t=>t.id===q.id)!;
+        const result=f.ledger.quest(q.id,q.person?source:p);
         if(result.ok){
           f.waypoint=questPoints(f.ledger.state).find(t=>t.quest===q.quest)?.id??'';
           if(q.risk){m.frostfall!.alert(q.x,q.z);this.loudUntil=m.time+2;}
@@ -258,7 +273,7 @@ export class FrostExploration{
     }
     if(!resident||m.reachableSupply(s,resident.x,resident.y,resident.z,2.35)===Infinity)return '';
     if(pressed){
-      const danger=survivorFright(m,resident,this.breach.active)>.6;
+      const danger=this.flight.state(resident.id)||survivorFright(m,resident,this.breach.active)>.6;
       g.audio.murmurs(resident.x,resident.y+1,resident.z);
       const line=questDialogue(f.ledger.state,resident.id)??resident.detail;
       f.speak(resident.name+' · '+resident.role,'“'+(danger?resident.frightened:line)+'”');
@@ -267,6 +282,7 @@ export class FrostExploration{
   }
   update(dt:number){
     this.sync();
+    this.flight.update(this.breach.active);
     this.venue?.update(dt);
     const city=this.director,w=this.f.waypoint;
     if(city.warm)this.f.exposure=Math.max(0,this.f.exposure-5*dt);
@@ -302,7 +318,7 @@ export class FrostExploration{
   }
   draw(){
     const c=this.town,m=this.m;
-    this.rooms?.draw(this.g.gr.camera,m.time,!this.g.settings.data.reducedMotion,this.f.ledger.state,this.venue?.lit);
+    this.rooms?.draw(this.g.gr.camera,m.time,!this.g.settings.data.reducedMotion,this.f.ledger.state,this.venue?.lit,this.flight);
     this.eventView?.draw(this.director,!this.g.settings.data.reducedMotion);
     this.view.rail?.draw(c.rail,m.time,!this.g.settings.data.reducedMotion);
     if(this.light){

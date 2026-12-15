@@ -73,15 +73,17 @@ export type FrostItem={id:string;name:string;rarity:number;value:number;note?:st
 );
 export type FrostPos={x:number;y:number;z:number};
 export type FrostStats={time:number;distance:number;kills:number};
-export type FrostCheckpoint=FrostPos&FrostStats&{hp:number;exposure:number;resume?:FrostSnapshot;waypoint?:string};
+export type FrostCheckpoint=FrostPos&FrostStats&{hp:number;exposure:number;resume?:FrostSnapshot;waypoint?:string;hour?:number};
 export type FrostResult='dead'|'abandoned'|'extracted';
 export interface FrostRun {
+  startDark?:boolean;
   field?:FieldLife;
   id:string;mission:string;entry:string;insured:boolean;squad?:boolean;cls?:ClassId;
   level:number;bag:FrostItem[];secured:FrostItem[];opened:string[];stage:number;
   checkpoint?:FrostCheckpoint;
 }
 export interface FrostReport extends FrostStats {
+  nightPay?:number;
   result:FrostResult;mission:string;completed:boolean;secured:FrostItem[];lost:FrostItem[];
   value:number;xp:number;credits:number;rep:number;
 }
@@ -136,6 +138,7 @@ export function validFrostState(s:FrostState){
     if(s.active!==undefined){
       const a=s.active,mission=FROST_MISSIONS.find(m=>m.id===a.mission),c=a.checkpoint;
       if(!mission||!s.runs||a.id!=='ff-'+s.runs||typeof a.insured!=='boolean'||
+        a.startDark!==undefined&&typeof a.startDark!=='boolean'||
         a.squad!==undefined&&typeof a.squad!=='boolean'||a.cls!==undefined&&!CLASS_IDS.includes(a.cls)||
         !frostEntries.some(e=>e.name===a.entry)||!count(a.level)||a.level<1||a.level>50||
         !Array.isArray(a.opened)||!a.opened.every(validOrigin)||new Set(a.opened).size!==a.opened.length||
@@ -143,6 +146,7 @@ export function validFrostState(s:FrostState){
         !checkItems(a.bag,FROST_CAPACITY)||!checkItems(a.secured,1)||
         [...a.bag,...a.secured].some(i=>i.id.startsWith(a.id+'-')&&!a.opened.includes(i.id.slice(a.id.length+1))))return false;
       if(c!==undefined&&(!validStats(c)||!validPoint(c)||!positive(c.hp)||c.hp===0||
+        c.hour!==undefined&&(!positive(c.hour)||c.hour>=24)||
         c.waypoint!==undefined&&(typeof c.waypoint!=='string'||c.waypoint.length>40)||
         !positive(c.exposure)||c.exposure>100||c.resume!==undefined&&(!c.resume||typeof c.resume!=='object')))return false;
     }
@@ -150,6 +154,7 @@ export function validFrostState(s:FrostState){
       const r=s.report;
       seen.clear();
       if(!validStats(r)||![r.value,r.xp,r.credits,r.rep].every(count)||typeof r.completed!=='boolean'||
+        r.nightPay!==undefined&&(!count(r.nightPay)||r.nightPay>r.credits)||
         !['extracted','dead','abandoned'].includes(r.result)||!FROST_MISSIONS.some(m=>m.id===r.mission)||
         !checkItems(r.lost,FROST_CAPACITY)||!checkItems(r.secured,FROST_CAPACITY+1))return false;
     }

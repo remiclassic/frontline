@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import {atLot} from '../core/FrostLife';
 import type {FrostState} from '../core/FrostfallSave';
 import {questPoints} from '../sim/FrostQuests';
+import type {FrostFlight} from '../sim/FrostFlight';
 import {breachRadius,type FrostBreach} from '../sim/FrostBreach';
 import {GeoAcc} from '../world/Geo';
 import {LOOK} from './Look';
@@ -71,7 +72,7 @@ export class FrostRoomView{
     if(tint!==undefined)batch.setColorAt(batch.count,this.color.setHex(tint).multiplyScalar(scale));
     batch.setMatrixAt(batch.count++,p.matrix);
   }
-  draw(camera:T.Camera,time:number,motion:boolean,state?:FrostState,powered?:(id:string)=>boolean){
+  draw(camera:T.Camera,time:number,motion:boolean,state?:FrostState,powered?:(id:string)=>boolean,flight?:FrostFlight){
     const eye=camera.position,b=atLot(eye),p=this.pose;
     this.root.visible=!!b;
     if(!b)return;
@@ -112,11 +113,12 @@ export class FrostRoomView{
       }
       this.dust.material.opacity=brightness*.61;
     }
-    if(state)for(const q of questPoints(state)){
+    if(state)for(const point of questPoints(state)){
+      const q=point.person&&flight?flight.at(point,point.person):point;
       if(Math.abs(q.y-y)>1||q.lot!==b.id)continue;
       p.quaternion.copy(camera.quaternion);
       const records=q.prop==='records',person=!!q.person;
-      const h=person?2.24:records?.82:1.48;
+      const h=person?(flight?.state(q.person!)==='hiding'?1.76:2.24):records?.82:1.48;
       const xq=q.x+(records?.16:person?0:-.19);
       const r=person?.82:1;
       this.stamp(this.evidence,xq,y+h+.03*Math.sin(t*2.1),q.z,r,r,r);

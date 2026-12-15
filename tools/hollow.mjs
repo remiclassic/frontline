@@ -6,7 +6,7 @@ import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const has=k=>process.argv.includes('--'+k);
 const before=has('before'),touch=has('touch'),gpu=has('gpu'),art=has('art')||before;
-const dir='node_modules/.frostfall/'+(before?'before':art?'after':has('survivors')?'survivors'+(touch?'-touch':gpu?'-gpu':''):has('people')?'people'+(touch?'-touch':gpu?'-gpu':''):has('life')?'life'+(touch?'-touch':gpu?'-gpu':''):gpu?'hollow-gpu':touch?'hollow-touch':'hollow');
+const dir='node_modules/.frostfall/'+(has('night')?(art?has('prior')?'earlyNight':'night':'watch'+(touch?'-touch':gpu?'-gpu':'')):before?'before':art?'after':has('survivors')?'survivors'+(touch?'-touch':gpu?'-gpu':''):has('people')?'people'+(touch?'-touch':gpu?'-gpu':''):has('life')?'life'+(touch?'-touch':gpu?'-gpu':''):gpu?'hollow-gpu':touch?'hollow-touch':'hollow');
 mkdirSync(dir,{recursive:true});
 const server=await preview({preview:{host:'127.0.0.1',port:5764+Number(gpu)+Number(touch)*2},build:{outDir:process.env.FROSTFALL_DIST||'dist'}});
 let browser;
@@ -17,7 +17,7 @@ try{
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,240))}});
-  page.setDefaultTimeout(45000);
+  page.setDefaultTimeout(has('night')?120000:45000);
   const click=async selector=>{
     const el=page.locator(selector+':visible').first();
     await (touch?el.tap():el.click());
@@ -27,6 +27,7 @@ try{
   const url=server.resolvedUrls.local[0]+'play.html?nowarm&'+(gpu?'':'webgl&')+(touch?'touch':'notouch')+'&frostfall';
   await page.goto(url);
   await page.waitForSelector('[data-act=frost-play]');
+  if(art&&has('night')&&has('postcards'))await click('[data-act=frost-shift][data-v=night]');
   const info=await page.evaluate(()=>[__game.gr.backend,__game.gr.gpuName]);
   console.log({info,viewport});
   assert.equal(info[0],gpu?'WebGPU':'WebGL 2');
@@ -35,7 +36,10 @@ try{
     await page.waitForFunction(()=>__game.state==='playing'&&__game.match?.time>.26);
     console.log('World ms',await page.evaluate(()=>__game.loadMs));
   };
-  if(has('survivors')){
+  if(has('night')&&!art){
+    const {watch}=await import('./frostnight.mjs');
+    await watch({page,touch,click,snap,deploy,url});
+  }else if(has('survivors')){
     const {oldWorld}=await import('./frostrooms.mjs');
     await oldWorld({page,touch,click,snap,deploy,url});
   }else if(art&&has('postcards')){
@@ -44,7 +48,12 @@ try{
     // the portrait views move the actual player first and let the party
     // and camera settle in a live match before taking the photograph.
     await page.evaluate(()=>{document.getElementById('ui').style.visibility='hidden'});
-    for(const [name,x,z,ex,ey,ez,tx,ty,tz] of has('rooms')?[
+    for(const [name,x,z,ex,ey,ez,tx,ty,tz] of has('night')?[
+        ['midnight',49.14,-114,49.96,9.81,-111.26,49.71,10.61,-125.5],
+        ['argentnight',-244.85,60,-243.7,9.8,63,-244,11.25,49],
+        ['crossingnight',-.8,-61,0,9.95,-58,0,11.7,-75],
+        ['midtram',36,50.9,38.7,9.84,50.32,22,11,50],
+      ]:has('rooms')?[
         ['infirmary',-25.4,81.25,-24.59,9.74,83.81,-24.91,9.62,75],
         ['attendance',24.72,31.89,25.61,9.57,34.31,24.9,9.54,26],
         ['concierge',-25.52,-167.8,-24.77,9.63,-165.15,-24.6,9.83,-177.4],
@@ -59,7 +68,7 @@ try{
         await page.evaluate(async([x,z,ex,ey,ez,tx,ty,tz])=>{
           const g=__game,c=g.gr.camera;
           g.frost.waypoint='exit0';
-          g.match.player.pos.set(x,8,z);g.pc.yaw=0;g.pc.pitch=-.045;
+          g.match.player.pos.set(x,8,z);g.pc.yaw=ex>x+2?Math.PI/2:0;g.pc.pitch=-.045;
           const start=g.match.time;
           while(g.match.time<start+.55&&!g.match.over)await new Promise(r=>requestAnimationFrame(r));
           g.pause();c.position.set(ex,ey,ez);c.lookAt(tx,ty,tz);
@@ -73,15 +82,29 @@ try{
     }
   }else if(art){
     await deploy();
-    await page.evaluate(()=>{
+    await page.evaluate(night=>{
       const g=__game;
       g.pause();
+      if(night){
+        g.applyEnv('night','rain');
+        g.match.battle.time='night';
+        g.frost.waypoint='exit0';
+      }
       g.gr.renderer.setAnimationLoop(null);
       g.gr.camera.fov=65;
       g.gr.camera.updateProjectionMatrix();
       document.getElementById('ui').style.visibility='hidden';
-    });
-    const views=has('rooms')?[
+    },has('night'));
+    const views=has('night')?[
+      ['patrol',39,10,50,-38,15,50],['southern',0,10.1,99,0,15.4,34],
+      ['northgate',0,10,-61,0,16,-135],['embers',-3,10,119,3,12,98],
+      ['bazaar',50,10,-104,49,15,-160],['tenement',-47,10,-145,-51,15,-179],
+      ['belltower',100,10,-219,100,17,-265],['gloaming',-37,22,-115,-28,29,-187],
+      ['argos',-244,10,64,-240,17,-26],['broker',-244,10,-1,-245,19,-81],
+      ['tram',-200,10,56,-202,13,-43],['westward',-166,10,52,-250,18,48],
+      ['newmoon',-30,28,-91,-35,31,-165],['crossroads',-100,10,42,-85,14,52],
+      ['sundown',-151,12,-84,-27,19,-100],['sheltered',-24.2,9.68,82.9,-25.6,9.92,72],
+    ]:has('rooms')?[
       ['teacher',25,9.47,32.65,25,9.61,21.5],
       ['nightdesk',-25,13.47,-167.4,-25,13.66,-177],
       ['seamstress',-222,9.37,82.6,-222,9.57,71],
@@ -123,7 +146,7 @@ try{
         ['stalls',49.7,9.6,-110,50,10,-128],['porter',-200,9.65,78,-204,10.5,60],
         ['stove',-1,9.7,114,-8,10,108],['vigil',-53,9.7,-151,-77,12,-150]
       ]:[]];
-    const benchmark=new Set(has('rooms')?['triage','mercy','orchard','hartswell','pantry','gilt','salon','opaline']:['approach','yard','finch','market','platform','west','garage']);
+    const benchmark=new Set(has('night')?['patrol','northgate','embers','bazaar','tenement','belltower','argos','broker']:has('rooms')?['triage','mercy','orchard','hartswell','pantry','gilt','salon','opaline']:['approach','yard','finch','market','platform','west','garage']);
     for(const [name,x,y,z,tx,ty,tz] of views){
       if(has('profile')&&!benchmark.has(name))continue;
       const metrics=await page.evaluate(async v=>{

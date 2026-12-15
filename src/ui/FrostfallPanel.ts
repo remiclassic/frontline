@@ -15,6 +15,8 @@ import {frostFactions} from '../sim/FrostCity';
 import type {BookPage} from '../FrostExploration';
 import {frostVenues} from '../world/FrostfallAddresses';
 import {frostContacts} from '../sim/FrostCrowd';
+import {NIGHT_PAY} from '../core/Frostfall';
+import {afterDark,frostHour,watchTime} from '../sim/FrostTime';
 
 const mission=(id:string)=>FROST_MISSIONS.find(m=>m.id===id)??FROST_MISSIONS[0];
 const total=(items:FrostItem[])=>items.reduce((n,i)=>n+i.value,0);
@@ -52,6 +54,7 @@ export class FrostfallPanel {
   private objective='watch';
   private squad=true;
   private entry=0;
+  private dark=typeof location!=='undefined'&&new URLSearchParams(location.search).has('nightwatch');
   private insured=false;
   private underground=false;
   private north=false;
@@ -166,7 +169,7 @@ export class FrostfallPanel {
         if(g.state!=='menu')return;
         if(!l.run){
           this.page='pack';
-          const result=l.start(this.objective,this.insured,frostEntries[this.entry].name,this.squad,this.cls);
+          const result=l.start(this.objective,this.insured,frostEntries[this.entry].name,this.squad,this.cls,this.dark);
           if(!result.ok){this.message=result.message;break;}
         }
         g.startFrostfall(l);
@@ -184,6 +187,7 @@ export class FrostfallPanel {
       case 'frost-team':this.squad=v==='team';break;
       case 'frost-insure':this.insured=!this.insured;break;
       case 'frost-entry':this.entry=Number(v);break;
+      case 'frost-shift':if(!l.run)this.dark=v==='night';break;
       case 'frost-district':{
         this.north=v==='north';
         this.west=v==='west';
@@ -335,8 +339,14 @@ export class FrostfallPanel {
     const use=g.touch?'USE':g.input.padActive?'Y':keyName(g.settings.data.binds.KeyE??'KeyE');
     const map=g.touch?'MAP':g.input.padActive?'View':keyName(g.settings.data.binds.KeyM??'KeyM');
     const notes=l.state.records;
+    const h=chart?g.gr.hour:r?frostHour(r,g.settings.data.dayCycle):this.dark?23:8;
+    const night=afterDark(h);
+    const survived=chart?g.match?.frostfall?.night.survived:r?.checkpoint?.resume?.hunt?.survived;
+    const watch=r&&(night||survived?.length)?
+      `<div class="ffWatch"><strong>${watchTime(h)} · ${night?'Night watch':'Daybreak'}</strong><b>+${(survived?.length??0)*NIGHT_PAY} cr on extraction</b>
+      <p>${night?'Roaming packs are out. Find shelter to end a pursuit, or escape in the open to earn '+NIGHT_PAY+' credits once per district.':'Return through a green exit to collect your night pay.'}</p></div>`:'';
     const controls=r?`<div class="ffRow"><strong>${mission(r.mission).name}</strong>${chart?'<button data-act="frost-goal">'+(l.target()?'Track contract':'Find exit')+'</button>':''}</div>
-      <p>${l.objective()}</p>
+      <p>${l.objective()}</p>${watch}
       ${chart?`<p>${g.frost!.climate.name} · ${Math.floor(g.frost!.exposure)}% cold · Select a marker to guide your compass.</p>`:
         `<p>Suspended at ${duration(r.checkpoint?.time??0)} · ${CLASSES[this.cls].name} · ${r.squad?'Escort':'Solo'}</p>`}
       <div class="ffRow"><strong>Unsecured · ${r.bag.length}/${FROST_CAPACITY}</strong><b>${total(r.bag)} value</b></div>
@@ -344,7 +354,10 @@ export class FrostfallPanel {
       <p>${r.secured.length?'Courier secured '+esc(r.secured[0].name):'The Yard courier can secure one find.'} ${r.insured?'Insurance protects your best remaining find on death.':'No insurance.'}</p>
       ${chart?'':`<button class="ffRisk" data-act="frost-abandon">${this.confirm==='abandon'?'Confirm · Lose unsecured items permanently':'Abandon expedition'}</button>`}`:
       `<div class="ffRow"><strong>Free Survivors</strong><span>${l.state.rep} reputation · ${l.credits} credits</span></div>
-      <p>The last ships left for the New Lands years ago. Those still hiding in the Old World speak in whispers. Open <b>Stories</b> to find them.</p>
+      <div class="ffWatch${this.dark?' dark':''}">
+        <nav aria-label="Departure time">${toggle('shift','Morning · 08:00','day',!this.dark)}${toggle('shift','☾ Nightfall · 23:00','night',this.dark)}</nav>
+        <p>${this.dark?'Roaming enemies and ambushes. Survive a pursuit outside shelter for +'+NIGHT_PAY+' credits per district on extraction.':'The ships left for the New Lands years ago. Open Stories to find the people still hiding here.'}</p>
+      </div>
       <div class="ffMissions">${FROST_MISSIONS.filter(m=>northMission(m.id)===this.north&&westMission(m.id)===this.west).map(m=>toggle('mission',
         '<span><b>'+m.name+'</b><small>'+m.description+'</small></span><em>+'+m.credits+' cr</em>',m.id,m.id===this.objective)).join('')}</div>
       <div class="ffRow ffEntry"><strong>Entry</strong><nav>${frostEntries.map((e,i)=>toggle('entry',e.name,''+i,this.entry===i)).join('')}</nav></div>
@@ -377,7 +390,7 @@ export class FrostfallPanel {
       <h2>${f.error?'Save failed':won?'Extracted':'Lost in the city'}</h2></div></header>
       ${r?`<div class="ffSummary"><strong>${mission(r.mission).name} · ${r.completed?'Complete':'Unfinished'}</strong>
       <p>${duration(r.time)} in the city · ${Math.round(r.distance)} m travelled · ${r.kills} defeated</p>
-      <p>${r.value} secured value · +${r.xp} locker XP · +${r.credits} credits · +${r.rep} survivor reputation</p></div>
+      <p>${r.value} secured value · +${r.xp} locker XP · +${r.credits} credits${r.nightPay?' (includes '+r.nightPay+' night pay)':''} · +${r.rep} survivor reputation</p></div>
       <div class="ffBody"><section><strong>Secured · ${r.secured.length}</strong><ul>${inventory(r.secured)}</ul></section>
       <section><strong>Lost · ${r.lost.length}</strong><ul>${inventory(r.lost)}</ul>${!won&&r.lost.length?'<p>'+this.recovery()+'</p>':''}</section></div>`:
       '<p class="ffSummary" role="alert">'+esc(f.error)+' No payout confirmed. Retry before leaving.</p>'}

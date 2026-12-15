@@ -14,6 +14,22 @@ Three districts share an untimed, offline expedition. Walking through a district
 
 **Controls.** Use **E** for nearby interactions, **M** for the chart and **L** for your lantern. Touch players can use the contextual button, **Map** and the lantern control on the **Trip** or **Radio** page. The default controller buttons for the chart and interactions are **View** and **Y**. Use the ordinary movement, vault and climb controls on fire escapes and through broken panes.
 
+## Out after dark
+
+Select **Nightfall** on the departure screen for a 23:00 start. [Open the night departure screen](https://remiclassic.github.io/frontline/play.html?frostfall&nightwatch). The normal clock carries you toward dawn unless the day cycle is disabled. A suspended trip resumes at the saved hour. Check the watch on the map before leaving cover.
+
+Five patrols walk the city after dark. They use the same enemies you can meet in daylight. Watch for breath in the cold and a light on the lead member of a crew. The direction in the warning is relative to your view.
+
+| District | Tell | How to slip past |
+| --- | --- | --- |
+| Outer Barricades | Glass underfoot. Gutter packs work both sides of the district. | Crouch and keep quiet. Sprinting draws attention from farther away. |
+| Hollow Streets | Two whistles from Cinder Row or the Tin Masks. | Leave the intersection before the whistles stop. |
+| Frozen Mile | The Brokers call to each other across the shop fronts. | Duck off the main avenue into a side street or a shop. |
+
+You have four seconds in the Barricades and five in the other districts to avoid a pursuit. If the pack gives chase, break contact and keep away from its last sighting while it searches. Each district's first pursuit survived earns **35 credits on extraction**, up to **105** per expedition. Dodging the warning, stepping into protected shelter or waiting for sunrise to end a pursuit earns no new credit. A saved game keeps patrol routes, an active chase and pending credit.
+
+When fighting breaks out, survivors make for nearby cover. Those without a clear route duck where they are. At night, people hear the disturbance from farther away and stay down longer. Follow a contact's marker or wait for the street to quiet down. These reactions are local to the current session.
+
 ## Left in the Old World
 
 The liners sailed for the New Lands years ago. In Frostfall, people still listen for a ship that might come back. The missing boards, torn ferry tickets and last sailing times tell part of the story. Try a desk bell, piano, radio, projector, terminal or tap to discover a different trace of the evacuation at each address.
@@ -126,11 +142,30 @@ Trips run offline in a single browser profile. The city's clock stops when the t
 
 ## Validation · 15 December 2026
 
-The production build passed TypeScript and Vite with a large game bundle warning (about 1.07 MB gzipped). The release run passed **174 tests in 15 suites**, including a 30-minute headless simulation. Dedicated checks cover story progress, collision clearance, branching rewards, shelter protection and the ceiling warning.
+The production build passed TypeScript and Vite. The Frostfall regression run passed **194 tests in 19 suites**, including a 30-minute simulation. Coverage includes the day/night transition, a suspended pursuit, fleeing civilians, story and mail contacts, and extraction pay. An older save with no clock uses its original start time and elapsed time where available.
 
-The automated browser tests visited each stop using the normal map and interaction prompts, including quitting to Warcamp and loading a saved journal. The two runs took different branches to cover all six endings. One used desktop Chrome with WebGPU and the other used WebGL 2 with an emulated 844 × 390 touch screen. The harness moved the player between stops and advanced the idle time before ceiling warnings. Physical phones and full journeys on foot remain unverified.
+[The browser test](../tools/frostnight.mjs) starts at 23:00, triggers a disturbance at Lantern Yard, follows Pippa to cover and checks the letter interaction. It then faces the West gutter pack, loses the pursuit, evades two other ambushes and extracts for 35 credits. The WebGPU path also quits to Warcamp and resumes an active warning. The harness moves between locations, simulates nearby noise and skips the interval between encounters. Touch input uses Chrome emulation. Physical phones and full journeys on foot remain unverified.
 
-### Rendering measurements
+### Night rendering measurements
+
+[Camera survey](../tools/hollow.mjs) in headless Chrome at High quality, WebGL 2, 1366 × 768 on an RTX 4070 Laptop GPU. Both builds used the same paused night cameras in snowfall. Eight views are shown in the [comparison gallery](frostfall/index.html).
+
+| Camera | Previous draws | Current draws | Previous triangles | Current triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Outer Barricades | 176 | 178 | 606,441 | 607,235 |
+| North Gate | 177 | 192 | 584,810 | 589,138 |
+| Lantern Yard | 277 | 280 | 702,030 | 702,816 |
+| Glass Market | 149 | 151 | 561,383 | 562,411 |
+| Tenements | 112 | 115 | 498,552 | 500,272 |
+| Last Bell | 81 | 83 | 235,988 | 235,470 |
+| Argent | 218 | 221 | 588,983 | 588,691 |
+| Frozen Mile | 133 | 136 | 495,409 | 496,271 |
+
+Across all 16 cameras, draw calls rose from 2,903 to 2,955 (+1.79%). Submitted triangles rose from 8,740,851 to 8,756,175 (+0.18%). Each of five repeat tours ended with 387 geometries and 49 textures. These counts describe rendering work only. They do not measure frame rate or live simulation cost.
+
+[The night effects](../src/render/FrostNightView.ts) share a light batch with distance and view checks. Low detail skips sparks and breath. The [patrol director](../src/sim/FrostHunt.ts) uses existing actors and the [civilian response](../src/sim/FrostFlight.ts) spreads route planning across ticks.
+
+### Earlier interior survey
 
 [Interior survey](../tools/hollow.mjs) in headless Chrome at High quality, WebGL 2, 1366 × 768 on an RTX 4070 Laptop GPU. Both builds used the same paused cameras. Each camera had ten warm-up frames followed by 60 timed frames.
 
@@ -176,4 +211,8 @@ node tools/hollow.mjs --art --rooms --repeat
 node tools/hollow.mjs --art --rooms --profile
 node tools/hollow.mjs --survivors --gpu
 node tools/hollow.mjs --survivors --touch
+node tools/hollow.mjs --night --gpu
+node tools/hollow.mjs --night --touch
+node tools/hollow.mjs --night --art --postcards
+node tools/hollow.mjs --night --art --repeat
 ```
