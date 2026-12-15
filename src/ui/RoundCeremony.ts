@@ -103,7 +103,7 @@ export class RoundCeremony {
   private show(repeat:boolean) {
     if(this.stage||!this.result)return;
     const {match,honors,context,photo,report}=this.result;
-    const g=this.g, cast=new HonorActors(match,honors.map(h=>h.soldier),g.views,g.career.data.look,g.career);
+    const g=this.g, cast=new HonorActors(match,honors.map(h=>h.soldier),g.views,g.career.data.look,g.career,g.audio);
     const root=this.overlay=document.createElement('section');
     root.id='vip-stage';
     root.setAttribute('role','dialog');
@@ -142,7 +142,7 @@ export class RoundCeremony {
     root.classList.toggle('vip-auto',!repeat);
     this.stage=new HonorStage(cast,root.querySelector('.vip-window')!,photo,colors);
     this.stage.update(0,g.settings.data.reducedMotion);
-    g.audio.play('bronze','ui',.26,1.18);
+    if(!document.hidden)g.audio.play('bronze','ui',.21,1.18);
   }
 
   key(code:string) {

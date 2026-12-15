@@ -485,7 +485,7 @@ export class Fitting {
       if(this.yaw!==undefined)this.stage.yaw=this.yaw;
     }
     this.stage.spinning=this.spin;
-    this.stage.tick(dt);
+    this.stage.tick(dt,this.page==='celebrations');
   }
   close() {
     this.stage?.dispose();

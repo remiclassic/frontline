@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import type { BattleFilm, FilmPose } from '../core/BattleFilm';
+import { playFieldCelebrations } from '../render/FieldCelebrationAudio';
 import { clamp } from '../core/math';
 import { MAP, MAP_HALF } from '../world/Layout';
 import './cinema.css';
@@ -170,6 +171,11 @@ export class Cinema {
     const pose=this.film.sample(this.time);
     this.camera(pose,dt);
     const g=this.g;
+    if(!this.seek&&step>0&&!document.hidden){
+      const {position,rotation}=this.cam;
+      g.audio.setListener(position.x,position.y,position.z,rotation.y);
+      playFieldCelebrations(g.audio,pose.people,before,pose.time,true);
+    }
     g.gr.setEnvironment(g.active.time,pose.weather,MAP.lighting,MAP.weather.precip,!this.seek,pose.hour);
     if(this.seek)g.effects.clearFilm();
     g.effects.update(Math.min(step,.1),this.cam,null,pose.fleet);

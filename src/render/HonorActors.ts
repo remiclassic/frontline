@@ -1,4 +1,5 @@
 import { Box3, Group } from 'three/webgpu';
+import type { AudioManager } from '../audio/Audio';
 import { TEAMS } from '../config';
 import { COSMETICS, type Career, type Look } from '../core/Career';
 import { signature, signaturesFor, type Signature } from '../core/Celebrations';
@@ -30,7 +31,8 @@ export class HonorActors {
   private elapsed=0;
   private still=false;
 
-  constructor(m:Match|null,soldiers:readonly Soldier[],views:EntityViews|null,look:Look,career?:Pick<Career,'celebrationFor'>) {
+  constructor(m:Match|null,soldiers:readonly Soldier[],views:EntityViews|null,look:Look,career?:Pick<Career,'celebrationFor'>,
+      private readonly audio?:Pick<AudioManager,'celebration'>) {
     const player=m?.player??soldiers.find(s=>s.isPlayer);
     const poses=COSMETICS.celebration.items;
     const selected=player&&career?career.celebrationFor(CLASS_CHARACTER[player.cls]):look.celebration;
@@ -87,6 +89,10 @@ export class HonorActors {
       const duration=actor.move.duration;
       const age=Math.max(0,this.elapsed-.16*i)%(duration+.65+.13*i);
       pose(actor,this.elapsed,step,Math.min(age,duration),false);
+      // The lineup loops indefinitely when reopened. Give only the lead's
+      // first performance a sound, centred independently of the field camera.
+      if(i===0&&step>0&&this.elapsed<=duration)
+        this.audio?.celebration(actor.move.id,age,step,undefined,.8,actor.body.id);
     }
     this.still=false;
   }

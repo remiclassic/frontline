@@ -29,6 +29,7 @@ export class Turntable {
   private duration=0;
   private still=false;
   private elapsed = 0;
+  private audioAge=0;
   private width = 1;
   private height = 1;
   private layout = '';
@@ -143,6 +144,7 @@ export class Turntable {
     this.gesture=move.id;
     this.duration=move.duration;
     this.elapsed=0;
+    this.audioAge=0;
     this.still=false;
   }
 
@@ -222,7 +224,7 @@ export class Turntable {
     this.backdrop.needsUpdate = true;
   }
 
-  tick(dt:number) {
+  tick(dt:number,celebrationPreview=false) {
     const el=document.getElementById('wc-turn');
     if(!el) return;
     if (el !== this.target) {
@@ -237,6 +239,12 @@ export class Turntable {
     const r=el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return;
     this.frame(r);
+    // Sound plays once per selection or Replay. Keep real elapsed time even
+    // when reduced motion samples six poses to settle on a single frame.
+    if(celebrationPreview&&this.gesture&&dt>0&&this.audioAge<this.duration){
+      this.audioAge+=dt;
+      this.game.audio?.celebration?.(this.gesture,this.audioAge,dt,undefined,.85);
+    }
     if (this.spinning) this.yaw += dt*.61;
     const reduced=this.game.settings.data.reducedMotion;
     if(this.shimmer){

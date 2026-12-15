@@ -68,6 +68,7 @@ import { PlayerController } from './player/PlayerController';
 import { FieldDialogue } from './core/FieldDialogue';
 import { GameRenderer } from './render/Renderer';
 import { EntityViews } from './render/Views';
+import { playFieldCelebrations } from './render/FieldCelebrationAudio';
 import { Effects } from './render/Effects';
 import { FieldCacheView } from './render/FieldCacheView';
 import { ActionEffects } from './render/ActionEffects';
@@ -1857,6 +1858,7 @@ export class Game {
     const baseDt = this.bench ? 1 / 60 : Math.min(raw, 0.05);
     const dt = this.state === 'command' && this.match ? this.match.control.step(baseDt) : baseDt;
     const m = this.match, inp = this.input, ui = this.ui;
+    const beforeBattle=m?.time??0;
     if(this.locker.active){inp.endFrame();return;}
     const lodScale = this.gr.lodScale;
     if (this.views) {
@@ -2093,7 +2095,9 @@ export class Game {
     // March disables ground wildlife for the assault. The distant shoal
     // belongs to the landscape and has no interaction with the simulation.
     const wildlife=m?.battle.wildlife!==false, skyRays=wildlife || !!m?.battle.flagship;
-    this.audio.setListener(cam.position.x, cam.position.y, cam.position.z, this.pc && this.state === 'playing' ? this.pc.yaw : cam.rotation.y);
+    // During a celebration the camera orbits independently of the player.
+    const earYaw=this.pc&&this.state==='playing'&&!m?.player.celebration?this.pc.yaw:cam.rotation.y;
+    this.audio.setListener(cam.position.x,cam.position.y,cam.position.z,earYaw);
     {
       const p = this.match?.player, inside = !!p && this.state === 'playing' && !p.vehicle && !!this.match?.dyn.indoor.at(p.pos.x,p.pos.z,p.pos.y);
       const indoors = (this.frost?this.frost.sheltered:inside) || this.camp?.interior || this.camp?.residence.view.inside;
@@ -2118,6 +2122,7 @@ export class Game {
     const cue = this.music.cue(this);
     const inBattle = !m?.over && (this.state==='playing'||this.state==='deploy'||this.state==='command');
     if (m && inBattle && dt>0 && !this.cinema && !m.drop?.active && (this.state!=='deploy' || this.spectate)) {
+      if(!document.hidden&&m===this.match)playFieldCelebrations(this.audio,m.soldiers,beforeBattle,m.time);
       (vehicles ??= {}).nearby=m.vehicles;
       vehicles.surfaceAt=this.tireSurface;
     }

@@ -220,13 +220,14 @@ export class Residents {
       q.actor.root.name=old.root.name;
       q.actor.costume(q.person.role);
       if(q.prop)q.actor.hold(q.prop);
-      q.actor.emote(old.emoteName);
+      q.actor.emote(old.emoteName,false); // Rebuilding a costume is not a new performance.
       old.dispose();
     }
   }
   private shift(){return this.game.gr.hour>=6&&this.game.gr.hour<17?0:1}
   celebrate(){
-    for(const q of this.crowd)if(!q.crate&&!q.bench)q.actor.emote('cheer');
+    // Victory supper already has its own fanfare.
+    for(const q of this.crowd)if(!q.crate&&!q.bench)q.actor.emote('cheer',false);
   }
   locate(name:string){return this.crowd.find(q=>q.person.name===name)}
   /** Forward-facing use prompt, or direct touch/click on a nearby figure.

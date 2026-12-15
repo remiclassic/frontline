@@ -746,6 +746,7 @@ export class CampActor {
   private started = 0;
   private until = 0;
   private action: Emote = 'idle';
+  private audible = false;
   get emoteName() { return this.action; }
   constructor(private game: Game, id: number, cls: ClassId, look: Look | null = null, private hero=false, model?:CampModel) {
     const s = this.soldier = new Soldier(id, '', 0, cls);
@@ -780,10 +781,12 @@ export class CampActor {
     }
   }
 
-  emote(name: Emote) {
+  emote(name: Emote, audible=true) {
     this.action = name;
     this.started = this.t;
-    const duration=signature(name)?.duration??SOCIAL_EMOTES.find(e=>e.id===name)?.duration ??
+    const move=signature(name);
+    this.audible=audible&&(!!move||name==='clap'||name==='cheer');
+    const duration=move?.duration??SOCIAL_EMOTES.find(e=>e.id===name)?.duration ??
       (name==='carry'?Infinity:name==='study'||name==='tinker'?4:2.25);
     this.until = this.t + duration;
   }
@@ -847,6 +850,13 @@ export class CampActor {
     s.speed = s.gait.speed;
     this.root.position.copy(s.pos);
     this.root.rotation.y = yaw;
+    // This clock survives the distant rig's frame skips. Movement and expiry
+    // have already cancelled the action, so there are no queued sounds to stop.
+    if(dt>0&&this.audible&&this.action!=='idle'&&this.game.camp?.roaming){
+      const w=this.game.camp.walker;
+      if(this.hero||(x-w.x)**2+(z-w.z)**2<=16**2)
+        this.game.audio?.celebration?.(this.action,this.t-this.started,dt,s.pos,this.hero?1:.75,s.id);
+    }
     this.move = damp(this.move, Math.min(1, s.speed / 3.4), 15, dt);
     const scale = this.game.gr.lodScale ?? 1;
     const medium = d2 > (12 * scale) ** 2;

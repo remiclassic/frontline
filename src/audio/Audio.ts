@@ -4,6 +4,7 @@ import { zombieVoice, type ZombieCall } from './ZombieCalls';
 import { buildBattleEffects } from './BattleEffects';
 import { buildFoley } from './Foley';
 import { Footsteps } from './Footsteps';
+import { CelebrationSounds } from './CelebrationSounds';
 import { CampAmbience } from './CampAmbience';
 import { SoundCues } from './SoundCues';
 import { acousticMap, LandscapeAudio, type LandscapeFrame, type Position, type SkyEvent } from './LandscapeAudio';
@@ -54,6 +55,7 @@ export class AudioManager {
   private musicLevel=-1;
   private pianoUntil=0;
   private readonly footsteps = new Footsteps(this);
+  private readonly celebrations = new CelebrationSounds(this);
   private campAmbience?: CampAmbience;
   private landscapeMap?: ReturnType<typeof acousticMap>;
   private landscapeAudio?: LandscapeAudio;
@@ -378,6 +380,7 @@ export class AudioManager {
     this.buf.noise = this.make(2.5, () => Math.random() * 2 - 1);
     Object.assign(this.buf, buildBattleEffects(this.ctx!));
     this.footsteps.build(this.ctx!, this.buf);
+    this.celebrations.build(this.ctx!, this.buf);
     Object.assign(this.buf, buildFoley(this.ctx!));
     buildVehicleFoley(this.ctx!,this.buf);
   }
@@ -414,6 +417,11 @@ export class AudioManager {
 
   /** Numeric coordinates spatialize playback. An origin object identifies a
    * local sound to nearby characters while keeping it centred for the player. */
+  celebration(id:string, age:number, dt:number, origin?:Position, level=1, voice=0) {
+    if (!this.ctx || !this.settings.data.master || !this.settings.data.sfx) return;
+    this.celebrations.tick(id, age, dt, origin, level, voice);
+  }
+
   play(name: string, bus: Bus, vol = 1, rate = 1, origin?: number | Position, y?: number, z?: number, ref = 18, maxD = 320, delay = 0) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !this.buf[name]) return;
@@ -446,7 +454,8 @@ export class AudioManager {
 
     // Use the same voice budget and distance gates as the actual sound.
     // Each character hears the original level attenuated at its own ears.
-    if (origin === undefined || vol < .01 || (bus !== 'sfx' && bus !== 'steps' && bus !== 'amb')) return;
+    if (origin === undefined || vol < .01 || name.startsWith('celebration-') ||
+        (bus !== 'sfx' && bus !== 'steps' && bus !== 'amb')) return;
     const settings = this.settings.data;
     if (!settings.master || !(bus === 'amb' ? settings.ambient : settings.sfx)) return;
     const strength = Math.min(1, sourceLevel * (bus === 'steps' ? 2.6 : 1.25));

@@ -21,6 +21,23 @@ The Grand War Table, atlas, deployment, daytime walks and night walks each have 
 
 Patrol, nearby fighting, combat and peak pressure share an eighth-note clock at 122 BPM. The arrangement can change on the next unscheduled step without repeating the opening. Three 12-bar passages rotate in battle. Three separate 8-bar themes rotate at camp. After direct contact ends, the drums recede in stages. Riding alone keeps the patrol arrangement. A nearby contested point, a hunt, or final extraction can bring the ensemble back. Victory, defeat and draw play once each.
 
+## Signature celebrations
+
+[Listen to all eight animals in 30 seconds](audio/Celebrations.mp3). The reel features Brush Flourish, Thunder Drum, Heart Hop, River Ripple, Valley Call, Peekaboo, Acorn Shuffle and Master Builder. Listen for a spectator clapping on the left during Acorn Shuffle and another cheering on the right during Master Builder. One gain adjustment raises the entire preview so you can hear the quieter details.
+
+In Warcamp, select a move under Celebrations to hear it once, or use Replay. The wheel and AI performances use the same timings. Nearby reactions follow the spectator's position. The sound fades out at 16 metres, and the Weapons and effects slider controls the mix. Only the lead performer gets a sound pass on the VIP stage.
+
+Each of the 24 moves has a short sequence in `src/audio/CelebrationSounds.ts`. The clips combine the footstep and instrument recordings credited below with these [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings from Freesound.
+
+| Sound | Recordings |
+| --- | --- |
+| Hands and taps | [351776 · Hard3eat](https://freesound.org/people/Hard3eat/sounds/351776/), [452709 · parkersenk](https://freesound.org/people/parkersenk/sounds/452709/), [734612 · Vrymaa](https://freesound.org/people/Vrymaa/sounds/734612/) |
+| Cheers | [557125 · melisandepope](https://freesound.org/people/melisandepope/sounds/557125/), [801291 · Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/801291/) |
+| Fox laugh, owl hoots and breeze | [527361 · Traade](https://freesound.org/people/Traade/sounds/527361/), [558396 · Gerent](https://freesound.org/people/Gerent/sounds/558396/), [871240 · SyntaxSeed](https://freesound.org/people/SyntaxSeed/sounds/871240/) |
+| Rabbit thumps, water, hooves and acorns | [386007 · kessir](https://freesound.org/people/kessir/sounds/386007/), [50623 · vibe_crc](https://freesound.org/people/vibe_crc/sounds/50623/), [571312 · maciejadach](https://freesound.org/people/maciejadach/sounds/571312/), [443394 · narrative_svad](https://freesound.org/people/narrative_svad/sounds/443394/) |
+
+Save the high-quality MP3 previews by numeric ID in one directory. With NumPy, SciPy and FFmpeg installed, run `python tools/celebrations.py path/to/recordings` to rebuild the bank and sample offsets from those takes and the local orchestra and footsteps. Run `node tools/celebration-preview.mjs` with Chrome, Playwright Core and FFmpeg to render the reel. After building the game, run `node tools/ai-celebrations.mjs --webgl --audio` to check Web Audio playback in Warcamp and in a match.
+
 ## Vehicle sound
 
 [Listen to the 42-second stereo driving preview](audio/Vehicles.mp3). It runs the game mixer at the default effects level with music and ambience muted. Headphones make the final pass easier to follow.

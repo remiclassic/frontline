@@ -330,6 +330,10 @@ export class Warcamp {
   get browsing() { return !!this.page&&!this.hidden; }
   get atWarTable() { return this.page==='command'&&!this.hidden; }
   get canBrowse() { return !this.walker.intro&&!this.practice.active&&!this.motor.active&&!this.river.active; }
+  get roaming() {
+    return this.g.input.exploring&&!this.page&&!this.g.ui.modalOpen&&!this.g.visit&&
+      this.canBrowse&&!this.interior&&!this.walker.usingBinoculars;
+  }
   private close() {
     this.residence.life.leave();
     this.residence.editor.leave();
@@ -1308,8 +1312,7 @@ export class Warcamp {
     this.homecoming.tick(dt);
     if(!opts.reducedMotion)this.works.tick(dt);
     const start=performance.now();
-    const roaming=inp.exploring&&this.canBrowse&&!this.interior&&!w.usingBinoculars;
-    this.campCelebrations.tick(dt,roaming?w:undefined);
+    this.campCelebrations.tick(dt,this.roaming?w:undefined);
     this.residents.tick(dt,w,this.campCelebrations);
     this.visitors.tick(dt,w,this.campCelebrations);
     if(!this.interior)this.crowdBatch?.sync();
