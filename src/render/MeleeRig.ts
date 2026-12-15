@@ -64,7 +64,6 @@ export class MeleeRig extends CharacterRig {
     this.body=s;
     this.offDuty=true;
     this.quiet=true;
-    this.stance=.076;
     const shape=FIGURE[id];
     this.eyeHeight=shape.thigh+shape.shin+shape.torso*.55;
     this.root.name='Lists · '+id;
@@ -124,7 +123,6 @@ export class MeleeRig extends CharacterRig {
     this.lastHp=f.hp;
     this.setLod(medium&&!this.first?1:0);
     if(this.first)for(const arm of this.armU)arm.geometry=elbowCuff(this.character,f.team);
-    pose.sample(f,t,preview,reduced,reset,at.progress);
     s.state=down?'dead':'alive';
     g.begin(s);
     s.yaw=at.yaw;
@@ -136,18 +134,33 @@ export class MeleeRig extends CharacterRig {
     g.dodgeForward=g.forward;
     s.speed=g.speed;
     this.moving=damp(this.moving,Math.min(1,g.speed/3.15),17,dt);
+    pose.sample(f,t,preview,reduced,reset,at.progress,this.moving,s.walkPhase,this.first);
+    const shape=FIGURE[this.character];
+    this.stance=pose.width*(shape.thigh+shape.shin);
     this.root.position.copy(s.pos);
     this.root.rotation.y=s.yaw;
     const lie=down?smoothstep(0,.63,at.progress):0;
     this.update(s,{dt,t,medium,ground:floor,move:this.moving,crouch:pose.load*.56,prone:0,lie,
       reviving:false,kick:0});
     this.gun.visible=false;
-    const shape=FIGURE[this.character];
     this.eyeHeight=lerp(shape.thigh+shape.shin-.042,this.hips.position.y,reduced?0:.35)+shape.torso*.566;
     this.shadow.scale.set(.646+.115*lie,1,.512+.725*lie);
     if(down)this.fall(f,dt);
     else this.hold(f,dt,preview);
-    this.ribbon.step(f,this.root,this.weapon,t,reduced||down||preview||reset);
+    this.ribbon.step(f,this.root,this.weapon,t,reduced||down||reset,this.first);
+  }
+
+  /** The right heel is set back at rest. Move over that diagonal while
+   * both boots are locked, then cede the hips to the stride at speed.
+   * This runs before the leg solver computes the reachable hip height. */
+  protected override posePelvis(){
+    const weight=this.pose.weight*(1-.82*this.moving)*(this.first?.24:1);
+    const turn=-.23*weight;
+    this.hips.position.x+=this.stance*.85*weight;
+    this.hips.position.z+=this.stance*.61*weight;
+    this.hips.rotation.y+=turn;
+    this.hips.rotation.z+=.067*weight;
+    this.spine.rotation.y-=turn*.78;
   }
 
   private hold(f:Fighter,dt:number,preview:boolean){
@@ -165,8 +178,9 @@ export class MeleeRig extends CharacterRig {
     // Keep the eyes on the opponent through the turn, with a little lead.
     this.head.quaternion.premultiply(frame);
     this.head.quaternion.slerp(palm.identity(),preview?.36:.82).premultiply(inverse);
-    this.head.rotateY(.125*p.twist);
+    this.head.rotateY(preview?.22:.081*p.twist);
     this.head.rotateX(preview?.04:-.063);
+    this.head.rotateZ(-.068*p.weight);
     this.expressionBeat(effort?.19:0,effort?.28:0,-p.twist*.49);
     const [left,right]=this.hand, reach=shape.arm+shape.fore-.004;
     const [l,r]=this.armU;
@@ -196,9 +210,9 @@ export class MeleeRig extends CharacterRig {
     }else{
       // Counterbalance a one-handed swing. The free elbow moves back as
       // the blade crosses the body, and comes up again in guard.
-      left.set(-shape.shoulder-.091-.046*p.twist,shape.torso*.47-.305+.082*p.twist,
-        -.207+.177*p.twist);
-      if(preview)left.set(-shape.shoulder-.05,.112,-.053);
+      const spread=.14+.142*p.twist+.07*p.load;
+      left.set(-shape.shoulder-spread,shape.torso*.47-.24+.128*p.load+.069*p.weight,
+        -.186+.265*p.twist);
       within(l.position,left,reach);
     }
     item.position.copy(right).applyQuaternion(frame)
@@ -206,7 +220,9 @@ export class MeleeRig extends CharacterRig {
     for(let i=0;i<2;i++){
       const arm=this.armU[i], wrist=this.armL[i], hand=this.hand[i];
       const paw=this.paws[i], side=i?1:-1;
-      pole.set(side*(.81+.21*p.load),-.89,.24);
+      // Break the symmetry of the elbows, opening the leading side as
+      // the shoulders turn. Keep both wrist targets independent of it.
+      pole.set(side*(.81+.33*p.load)-.31*p.twist,-.89+side*.22*p.weight,.24);
       solveLimb(arm,wrist,hand,shape.arm,shape.fore,pole);
       paw.solve(arm,wrist,item,undefined,0,dt,true);
       if(i||gap){
@@ -214,7 +230,7 @@ export class MeleeRig extends CharacterRig {
         // not inherit the decorative roll of a reversed sabre slash.
         palm.setFromUnitVectors(up,axis);
         paw.place(palm,1,.82,1.32,1.12,.018);
-      }else paw.grasp(.52);
+      }else paw.grasp(clamp(.56-.35*p.twist,.12,.9));
     }
   }
 

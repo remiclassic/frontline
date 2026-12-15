@@ -52,6 +52,15 @@ try{
     await arena('pick:'+id).click();
     assert.equal(await arena('pick:'+id).getAttribute('aria-pressed'),'true');
     if(id!=='longsword')await snap(id);
+    await arena('demo').click();
+    if(touch){
+      await arena('demo').click();
+    }else{
+      await page.waitForFunction(()=>__game.camp.arena.match.player.combo===3);
+      await page.waitForFunction(()=>!__game.camp.arena.demo);
+    }
+    assert.equal(await arena('demo').innerText(),'Preview combo');
+    assert.equal(await page.evaluate(()=>__game.camp.arena.match.player.stamina),100);
   }
   await arena('watch').click();
   await page.waitForFunction(()=>__game.camp.arena.match.phase==='fight'&&__game.camp.arena.match.time<72.5);

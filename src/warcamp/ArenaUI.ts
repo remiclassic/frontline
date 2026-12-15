@@ -10,10 +10,10 @@ import { warIcon } from '../ui/WarTableIcons';
 export const arms=Object.keys(MELEE_WEAPONS) as MeleeWeapon[];
 const teamNames=['Azure','Crimson'];
 const styles:Record<MeleeWeapon,string>={
-  longsword:'Longest reach · Balanced timing',
-  sabre:'Fastest cuts · Low stamina cost',
-  axe:'Heavy cuts · Strong against guards',
-  maul:'Highest damage · Slow recovery',
+  longsword:'Long reach · Mix strikes for faster combos',
+  sabre:'Fast footwork · Alternate cuts for speed',
+  axe:'Two-handed sweep · Chains into overheads',
+  maul:'Heavy impact · Quicker follow-up on hit',
 };
 
 // Small enamel silhouettes keep the loadout recognizable without relying on colour.
@@ -46,6 +46,7 @@ export function arenaMenu(weapon:MeleeWeapon){
       <p>Join four companions against the Crimson team or watch a match from the stands. First to two rounds wins.</p>
       <div class="ar-rule">Choose your weapon</div>
       <div class="ar-weapons">${arms.map(k=>`<button type="button" data-arena="pick:${k}" aria-pressed="${k===weapon}">${enamel(k)}<b>${MELEE_WEAPONS[k].name}</b></button>`).join('')}</div>
+      ${button('demo',warIcon('play')+'<span>Preview combo</span>','ar-demo')}
       <div class="ar-desc" aria-live="polite">${styles[weapon]}</div>
       <div class="ar-stats">${[['Damage',w.damage],['Reach',w.reach.toFixed(2)],['Windup',w.windup+' s'],['Stamina cost',w.cost]].map(([k,v])=>`<div>${k}<strong>${v}</strong></div>`).join('')}</div>
       <div class="ar-actions">${button('fight',warIcon('play')+'Fight for Azure','ar-primary')}${button('watch',warIcon('company')+'Sit & watch')}</div>
@@ -73,7 +74,7 @@ export function instructions(g:Game,paused:boolean,spectator=false){
       hint(k.thrust,'Thrust'),hint(k.over,'Overhead'),hint(k.dodge,'Dodge'),hint(k.feint,'Feint'),
       hint(k.focus,'Focus'),hint(k.target,'Next target'),hint(k.view,'View'),hint(k.pause,'Pause')].join('')}</div>
     <p>${g.input.padActive?'':`Scroll up to thrust or down for an overhead. `}Flick to choose a slash direction or hold ${k.side} for a left cut.</p>`}
-    ${spectator?'':'<p><b>Timing</b> &nbsp; Guard just before contact to parry, then attack for a fast, free riposte. Feint during windup. Attack during recovery to chain up to three strikes. Lower your guard to refill stamina.</p>'}
+    ${spectator?'':'<p><b>Timing</b> &nbsp; Guard just before contact to parry, then attack for a fast, free riposte. Feint during windup. Queue your next attack as the strike lands or during recovery. Chain up to three strikes. Lower your guard to refill stamina.</p>'}
     <p><b>Scoring</b> &nbsp; Knock out all five rivals. At the bell, the team with more survivors wins the round. Remaining health breaks ties. The first team to win two rounds takes the match.</p>
     <div class="ar-actions">${paused?short('resume','Resume')+short('rack','End match')+short('camp','Warcamp'):short('rack','Back to arena')}</div>
   </section></div>`;

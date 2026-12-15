@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
-import { clamp, damp, dampAngle, mulberry32, yawTo } from '../core/math';
+import { clamp, damp, dampAngle, mulberry32, smoothstep, yawTo } from '../core/math';
 import type { MeleeControls } from '../player/MeleeControls';
 import type { Fighter, MeleeEvent } from '../sim/Melee';
 import type { Lists } from '../sim/Lists';
@@ -13,13 +13,14 @@ import { MeleeRig } from './MeleeRig';
 import { TOURNEY_SEATS, TourneyGrounds } from './TourneyGrounds';
 
 const up=new THREE.Vector3(0,1,0);
+const heft={sabre:.56,longsword:.76,axe:.9,maul:1};
 
 /** Short, gravity-driven flecks at the point of contact, all in one draw. */
 class Sparks {
   private mesh=new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial(),96);
   private point=new THREE.Object3D();
   private rng=mulberry32(721);
-  private particles=Array.from({length:96},()=>({p:new THREE.Vector3(),v:new THREE.Vector3(),life:0,c:new THREE.Color()}));
+  private particles=Array.from({length:96},()=>({p:new THREE.Vector3(),v:new THREE.Vector3(),life:0,c:new THREE.Color(),width:0}));
   private next=0;
 
   constructor(private scene:THREE.Scene){
@@ -27,27 +28,38 @@ class Sparks {
     this.mesh.count=0;
     scene.add(this.mesh);
   }
-  add(e:MeleeEvent,heavy:boolean){
-    const hit=e.kind==='hit';
-    for(let i=0;i<(heavy?18:hit?6:11);i++){
+  add(e:MeleeEvent,source:Fighter,personal:boolean){
+    const hit=e.kind==='hit',parry=e.kind==='parry',crack=e.kind==='break';
+    const weight=heft[source.weapon],sin=Math.sin(source.yaw),cos=Math.cos(source.yaw);
+    const count=Math.round((parry?16:crack?14:hit?6:9)*(.45+.55*weight)*(personal?1:.72));
+    for(let i=0;i<count;i++){
       const part=this.particles[this.next++%this.particles.length];
-      part.p.set(e.x,1.15+this.rng()*.21,e.z);
-      part.v.set(this.rng()-.5,this.rng()-.22,this.rng()-.5).multiplyScalar(heavy?5:3.5);
-      part.life=.11+this.rng()*.21;
-      part.c.setHex(hit?0xff9840:i%3===0?0xffd379:0xfff4ce).multiplyScalar(3.5);
+      // A check throws sparks back toward the swing. A clean touch
+      // carries a much smaller, warmer spray through the contact.
+      const sweep=source.strike==='slash'?source.side*(hit?-.76:.35):0;
+      const side=sweep+this.rng()*1.45-.725;
+      const forward=(this.rng()-.46)*.96+(hit?.3:-.22);
+      const rise=source.strike==='overhead'&&hit?-.6:.04;
+      part.p.set(e.x,1.15+this.rng()*.145,e.z);
+      part.v.set(cos*side-sin*forward,this.rng()+rise,-sin*side-cos*forward)
+        .multiplyScalar((parry?3.6:crack?3.3:2.65)*(.6+weight*.4));
+      part.life=(.113+this.rng()*.108)*(crack?1.22:1);
+      part.width=(.006+.006*weight)*(personal?1:.81);
+      part.c.setHex(parry?(i%2?0x8ee8ff:0xeafaff):hit||crack?(i%2?0xff9232:0xffcd6a):0xffedb7)
+        .multiplyScalar(parry?2.42:1.78);
     }
   }
-  update(dt:number){
+  update(dt:number,clear:boolean){
     const m=this.mesh,o=this.point;
     m.count=0;
     for(const s of this.particles){
       if(s.life<=0)continue;
-      s.life-=dt;
+      s.life=clear?0:s.life-dt;
       if(s.life<=0)continue;
       s.v.y-=8*dt;
       s.p.addScaledVector(s.v,dt);
       o.position.copy(s.p);
-      o.scale.set(.012,.041+s.v.length()*.016,.012).multiplyScalar(Math.min(1,s.life*9));
+      o.scale.set(s.width,.027+s.v.length()*.015,s.width).multiplyScalar(Math.min(1,s.life*11));
       o.quaternion.setFromUnitVectors(up,o.up.copy(s.v).normalize());
       o.updateMatrix();
       m.setColorAt(m.count,s.c);
@@ -78,6 +90,10 @@ export class ArenaStage {
   private t=0;
   private cheer=0;
   private punch=0;
+  private hitSide=1;
+  private bank=0;
+  private widen=0;
+  private showcase=0;
   private seatYaw=0;
   private seatPitch=.2;
   private seatChanged=true;
@@ -86,7 +102,7 @@ export class ArenaStage {
   gallery=false;
   first=false;
 
-  constructor(private game:Game, fighters:Fighter[]){
+  constructor(private game:Game,private fighters:Fighter[]){
     const {scene,sky,sun}=this;
     scene.background=new THREE.Color(0xb0d5ea);
     scene.fog=new THREE.Fog(0xc8dce5,29,148);
@@ -125,8 +141,13 @@ export class ArenaStage {
     if(e.kind==='ko'){this.cheer=1;return;}
     if(e.kind!=='hit'&&e.kind!=='block'&&e.kind!=='break'&&e.kind!=='parry')return;
     if(!this.game.settings.data.reducedMotion){
-      this.sparks.add(e,e.kind==='parry'||e.kind==='break');
-      if(personal)this.punch=e.kind==='block'?.36:1;
+      const attacker=this.fighters[e.source];
+      this.sparks.add(e,attacker,personal);
+      if(personal){
+        const amount=(e.kind==='block'?.38:e.kind==='hit'?.78:1)*(.4+.6*heft[attacker.weapon]);
+        // Do not amplify simultaneous contacts into an unreadable shake.
+        if(amount>=this.punch){this.punch=amount;this.hitSide=attacker.side;}
+      }
     }
   }
   private poseViewer(dt:number,match:Lists){
@@ -155,41 +176,59 @@ export class ArenaStage {
     cam.fov=clamp((this.gallery?49:68)/cam.aspect, this.gallery?29:42,82);
     this.seatChanged=false;
   }
-  private follow(player:Fighter,controls:MeleeControls,at:Pick<Fighter,'x'|'z'>){
+  private follow(player:Fighter,controls:MeleeControls,at:Pick<Fighter,'x'|'z'|'progress'>,dt:number){
     const cam=this.camera,opts=this.game.settings.data;
     const yaw=controls.yaw, sin=Math.sin(yaw),cos=Math.cos(yaw);
-    const impact=this.punch*opts.shake*.022;
+    // Follow the pose through anticipation and release, without steering
+    // the aim ray. A feint or stagger smoothly unwinds the previous roll.
+    const amount=opts.reducedMotion?0:clamp(opts.shake,0,1)*(this.first?.52:1);
+    const p=at.progress,weight=heft[player.weapon];
+    const load=player.phase==='windup'?smoothstep(.24,.98,p):0;
+    const release=player.phase==='release'?Math.sin(Math.PI*p):0;
+    const tilt=player.strike==='slash'?player.side*(load-.93*release):0;
+    const drive=player.strike==='thrust'?1.38:1;
+    this.bank=damp(this.bank,.012*tilt*weight,17,dt);
+    this.widen=damp(this.widen,weight*(drive*release-.39*load),18,dt);
+    const impact=this.punch*amount*.018;
+    const roll=this.bank*amount+impact*this.hitSide*.39;
     if(this.first){
-      cam.fov=clamp(opts.fov,68,94);
+      cam.fov=clamp(opts.fov+amount*this.widen,68,94);
       cam.position.set(at.x,this.rigs[player.id].eyeHeight,at.z);
-      cam.rotation.set(-controls.pitch+impact,yaw,impact*.42,'YXZ');
+      cam.rotation.set(-controls.pitch+impact,yaw,roll,'YXZ');
     }else{
       const side=Math.min(.6,cam.aspect*.43);
       const pitch=controls.pitch+.145;
       const boom=2.68*Math.cos(pitch);
       cam.position.set(at.x+sin*boom+cos*side,1.64+Math.sin(pitch)*2.68,at.z+cos*boom-sin*side);
-      cam.fov=clamp(opts.fov*.8,55,76);
-      cam.rotation.set(-pitch-.015+impact,yaw+Math.atan2(side,boom+2.25),impact*.45,'YXZ');
+      cam.fov=clamp(opts.fov*.8+amount*this.widen,55,76);
+      cam.rotation.set(-pitch-.015+impact,yaw+Math.atan2(side,boom+2.25),roll,'YXZ');
     }
   }
   draw(dt:number,match:Lists,controls:MeleeControls,preview:boolean,seated:boolean) {
     const reduced=this.game.settings.data.reducedMotion,cam=this.camera;
+    // The rack and every new bout may reuse this stage with a new roster.
+    this.fighters=match.fighters;
     this.t+=dt;
-    this.punch=Math.max(0,this.punch-dt*7);
+    const clear=preview||reduced||match.phase==='ready';
+    if(clear||seated)this.punch=this.bank=this.widen=0;
+    else this.punch=damp(this.punch,0,17,dt);
     this.cheer=Math.max(0,this.cheer-dt*.72);
     this.grounds.update(reduced?0:this.t,reduced?0:this.cheer);
-    this.sparks.update(dt);
+    this.sparks.update(dt,clear);
     cam.aspect=innerWidth/innerHeight;
     cam.clearViewOffset();
     this.viewer.root.visible=seated&&!this.gallery;
     if(preview){
       const narrow=cam.aspect<1.07;
+      // Leave room for the full overhead arc and for the return cut.
+      // Pull out during anticipation, then settle as the hands come home.
+      this.showcase=reduced?1:damp(this.showcase,match.player?.phase==='idle'?0:1,8,dt);
       cam.position.set(1.65,1.48,-3.4);
-      cam.lookAt(.17,1.28,0);
-      cam.fov=narrow?79:46;
+      cam.lookAt(.17,1.28+.087*this.showcase,0);
+      cam.fov=narrow?79+8*this.showcase:47.5+6*this.showcase;
       cam.setViewOffset(innerWidth,innerHeight,narrow?0:-innerWidth*.215,narrow?innerHeight*.255:0,innerWidth,innerHeight);
     }else if(seated)this.poseViewer(dt,match);
-    else this.follow(match.player!,controls,match.poses[match.player!.id]);
+    else this.follow(match.player!,controls,match.poses[match.player!.id],dt);
     this.watching=seated;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();

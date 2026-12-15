@@ -7,7 +7,7 @@ import { FIGURE } from './creatures/Figure';
 import { finish } from './creatures/Finish';
 import { KIT, type CharacterId } from './creatures/Fox';
 import { breeches, CUT, gauntlet } from './creatures/Limbs';
-import { fine, LOD, loft, ring, transformSince, type V3 } from './creatures/Sculpt';
+import { fine, LOD, loft, quad, ring, transformSince, type V3 } from './creatures/Sculpt';
 import { characterKit } from './creatures/Species';
 import { drape, trainRows } from './creatures/Tailoring';
 
@@ -38,92 +38,168 @@ export const tipHeight:Record<MeleeWeapon,number>={
 };
 export const sabreCurve=.158;
 export function lowerGrip(id:MeleeWeapon){
-  return id==='maul'?.203:id==='longsword'?.144:0;
+  return id==='axe'?.25:id==='maul'?.24:id==='longsword'?.144:0;
+}
+
+// Build the bevel, enamel and inset as adjacent facets of a single solid.
+// Rows run from bottom to top, points from left to right. Collapse the end
+// rows to make sharp tips on the sabre and both horns of the crescent.
+function facets(a:GeoAcc,rows:V3[][],tones:number[]){
+  for(const side of [-1,1]){
+    const strips=rows.map(row=>row.map(([x,y,z]):V3=>[x,y,z*side]));
+    for(let j=1;j<strips.length;j++){
+      const lo=strips[j-1],hi=strips[j];
+      tones.forEach((paint,i)=>{
+        if(side>0)quad(a,lo[i],lo[i+1],hi[i+1],hi[i],paint);
+        else quad(a,lo[i+1],lo[i],hi[i],hi[i+1],paint);
+      });
+    }
+  }
+}
+
+// A stepped gold bezel around a faceted stone. Both faces can appear in
+// first person during a reverse swing. The bright centre survives shade.
+function jewel(a:GeoAcc,x:number,y:number,z:number,w:number,h:number,d:Dye){
+  for(const side of [-1,1]){
+    const tiny=w<.04;
+    const cut=(t:number,lift:number)=>ring('z',[x,y,(z+lift)*side],t*w,t*h,tiny?4:6);
+    if(tiny){
+      loft(a,[cut(.92,-.014),cut(1,0),cut(.72,.009)],(_,n)=>n.y>.25?rim:gold);
+      loft(a,[cut(.72,.009),cut(.39,.014)],(_,n)=>n.y>.31?ivory:n.y<-.32?d.body:d.jewel,
+        {capEnd:[x,y,(z+.018)*side]});
+      continue;
+    }
+    loft(a,[cut(.91,-.022),cut(1,0),cut(.82,.012),cut(.68,.011)],
+      (p,n)=>n.y>.29?rim:Math.abs(p.z)<z?brass:gold);
+    loft(a,[cut(.69,.01),cut(.61,.014)],d.shadow);
+    const start=a.col.length;
+    loft(a,[cut(.62,.013),cut(.32,.023)],(_,n)=>
+      n.y>.22?ivory:n.y<-.17?d.body:n.x>.13?d.light:d.jewel,{capEnd:[x,y,(z+.029)*side]});
+    for(let i=start;i<a.col.length;i++)a.col[i]*=1.25;
+  }
 }
 
 function sword(a:GeoAcc,curved:boolean,h:number,d:Dye){
-  // Taper the silver bevel independently of the recessed blue channel.
-  const section=(t:number,w:number):V3[]=>{
-    const x=curved?sabreCurve*t**3:0,y=.113+(h-.113)*t;
-    return [[-1,0],[-.67, .26],[-.21,.34],[0,.19],[.21,.34],[.67,.26],[1,0],
-      [.67,-.26],[.21,-.34],[0,-.19],[-.21,-.34],[-.67,-.26]]
-      .map(([u,v])=>[x+w*u,y,w*v]);
-  };
-  const rows=curved
-    ? [[0,.041],[.14,.044],[.42,.047],[.61,.053],[.78,.064],[.9,.045],[.99,.007]]
-    : [[0,.07],[.053,.068],[.119,.05],[.72,.041],[.91,.035],[.99,.006]];
-  loft(a,rows.map(([u,w])=>section(u,w)),(_,n)=>
-    Math.abs(n.x)>.48?ivory:n.x*n.z>.19?steel:edge,
-    {capStart:true,capEnd:[curved?sabreCurve:0,h,0]});
-  const guard=(x:number,y:number,r:number)=>ring('x',[x,y,0],r,r*.86,6);
+  const profile=curved
+    ? [[0,.042],[.17,.05],[.42,.059],[.64,.075],[.76,.079],[.905,.046],[1,0]]
+    : [[0,.064],[.074,.084],[.114,.065],[.52,.055],[.83,.049],[.91,.038],[1,0]];
+  const section=profile.map(([t,w])=>{
+    const x=curved?sabreCurve*t**3:0,y=.11+(h-.11)*t;
+    const at=(u:number,v:number):V3=>[x+u*w,y,v*w];
+    return [at(-1,0),at(-.61,.27),at(-.2,.34),at(-.105,.21),
+      at(.105,.21),at(.2,.34),at(.72,.21),at(1,0)];
+  });
+  facets(a,section,[ivory,edge,steel,d.shadow,d.light,0x94acd7,ivory]);
+
+  // The long guard sweeps into a pair of gilded wings. The shorter
+  // curved blade has one continuous loop on the outside of the glove.
+  const wing=(x:number,y:number,r:number)=>ring('x',[x,y,0],r*.86,r,6);
   for(const s of [-1,1]){
-    const span=curved?.128:.209;
-    loft(a,[guard(0,.103,.042),guard(s*span*.6,.104,.019),
-      guard(s*span,.143,.026)],(_,n)=>n.y<-.2?brass:gold,{capEnd:true});
-    a.prim(UNIT.ico,s*span,.146,0,.057,.058,.057,rim);
+    const span=curved?.141:.266;
+    loft(a,[wing(0,.123,.045),wing(s*span*.53,.093,.023),
+      wing(s*span*.82,.12,.03),wing(s*span,.168,.014)],
+      (_,n)=>n.y>.28?rim:n.y<-.2?brass:gold,{capEnd:[s*span*1.04,.194,0]});
+    if(!curved){
+      loft(a,[wing(s*.03,.151,.033),wing(s*.129,.147,.019),wing(s*.177,.174,.013)],
+        (_,n)=>n.y>.16?rim:brass,{capEnd:[s*.203,.207,0]});
+    }
   }
   if(curved){
-    const arc=(x:number,y:number,w:number)=>ring('y',[x,y,0],w,.016,6);
-    loft(a,[arc(-.114,.142,.022),arc(-.126,.04,.016),arc(-.109,-.054,.013),
-      arc(-.074,-.097,.021),arc(-.012,-.105,.034)],(_,n)=>n.x<0?gold:brass);
+    const arc=(x:number,y:number,w:number,tilt=0)=>
+      ring('y',[x,y,0],w*Math.cos(tilt),.023,6,{lift:(_,t)=>w*Math.sin(tilt)*Math.sin(t)});
+    loft(a,[arc(-.126,.142,.021),arc(-.15,.055,.018),arc(-.147,-.018,.025),
+      arc(-.096,-.092,.021,1),arc(-.012,-.105,.019,1.5)],(_,n)=>n.x<-.4?rim:n.z>.25?gold:brass);
+    jewel(a,-.147,-.008,.016,.028,.045,d);
   }
-  a.prim(UNIT.ico1,0,.124,0,.122,.152,.115,brass);
-  for(const z of [-1,1]){
-    a.prim(UNIT.ico,0,.127,z*.053,.077,.114,.036,rim);
-    a.prim(UNIT.ico,0,.127,z*.068,.055,.076,.023,d.jewel);
-    a.prim(UNIT.ico,0,.222,z*.021,.027,.108,.011,gold);
-  }
+  loft(a,[ring('y',[0,.079,0],.046,.038,8),ring('y',[0,.132,0],.09,.058,8),
+    ring('y',[0,.193,0],.054,.031,8)],(_,n)=>n.y>.3?gold:brass,closed);
+  jewel(a,0,.137,.055,.064,.082,d);
+  for(const s of [-1,1])a.prim(UNIT.ico,0,.251,s*.021,.032,.112,.017,gold);
 }
 
 function crescent(a:GeoAcc,d:Dye){
-  const row=(x:number,y:number,w:number,r:number)=>ring('x',[x,y,0],r,w,8);
-  loft(a,[row(.151,.895,.056,.041),row(.108,.895,.046,.035),
-    row(.016,.895,.079,.061),row(-.062,.89,.083,.045),
-    row(-.139,.863,.123,.036),row(-.217,.817,.206,.022)],
-    (_,n)=>n.y>.16?edge:steel,closed);
-  // A bowed cutting outline with a flared beard.
-  const flare=(x:number,r:number)=>ring('x',[x,.817,0],r,.218,10,
-    {lift:(_,angle)=>.059*Math.cos(angle)**2});
-  loft(a,[flare(-.248,.028),flare(-.303,.004)],ivory,closed);
+  // Each horn has a separate return curve. The broad pale border and
+  // tapering blue channel are visible even from across the stands.
+  const outline=[
+    [.467,-.173,-.173],[.523,-.26,-.207],[.605,-.326,-.209],
+    [.71,-.37,-.138],[.788,-.381,.01],[.862,-.359,.012],
+    [.936,-.31,-.104],[1,-.245,-.178],[1.035,-.167,-.167]
+  ];
+  facets(a,outline.map(([y,l,r])=>{
+    const relief=Math.min(1,(r-l)*6);
+    const at=(u:number,z:number):V3=>[l+(r-l)*u,y,z*relief];
+    return [at(0,0),at(.185,.021),at(.35,.031),at(.407,.03),at(.47,.019),
+      at(.72,.021),at(.805,.032),at(.95,.028),at(1,0)];
+  }),[ivory,edge,gold,steel,dyes[0].shadow,d.body,edge,brass]);
+
+  const cheek=(x:number,y:number,w:number,z:number)=>ring('x',[x,y,0],z,w,8);
+  loft(a,[cheek(-.224,.788,.04,.038),cheek(-.097,.817,.085,.05),
+    cheek(.012,.833,.109,.062),cheek(.104,.86,.056,.044),cheek(.173,.91,.033,.026)],
+    (p,n)=>n.y>.33?edge:n.y<-.38?steel:p.x>.085?gold:d.shadow,
+    {capStart:[-.277,.759,0],capEnd:[.221,.978,0]});
+  jewel(a,-.008,.831,.061,.115,.125,d);
+  // A narrow star is set into the outer cheek.
   for(const s of [-1,1]){
-    a.prim(UNIT.ico1,-.015,.895,s*.059,.112,.155,.036,gold);
-    a.prim(UNIT.ico,-.015,.895,s*.076,.074,.098,.022,d.jewel);
-    a.prim(UNIT.ico,-.143,.866,s*.035,.061,.15,.019,gold);
+    a.prim(UNIT.ico,-.171,.801,s*.044,.12,.026,.018,rim,0,0,.21);
+    a.prim(UNIT.ico,-.171,.801,s*.046,.031,.076,.018,gold,0,0,.21);
   }
 }
 
 function hammer(a:GeoAcc,d:Dye){
-  const y=.993;
-  const row=(x:number,r:number)=>ring('x',[x,y,0],r,r*.89,8,{rot:Math.PI/8});
+  const y=.96;
+  // Squared corners with a secondary bevel at each end. The faces are
+  // octagonal and the dark shoulders frame a large, raised team device.
+  const row=(x:number,w:number,h:number):V3[]=>
+    [[-1,-.64],[-.69,-1],[.69,-1],[1,-.64],[1,.64],[.69,1],[-.69,1],[-1,.64]]
+      .map(([u,v])=>[x,y+u*h,v*w]);
   for(const s of [-1,1]){
-    loft(a,[row(0,.134),row(.106*s,.109),row(.187*s,.127),
-      row(.224*s,.126),row(.242*s,.102)],(p,n)=>
-      Math.abs(p.x)>.22?edge:n.y<-.22?dark:steel,{capEnd:true});
-    loft(a,[row(.146*s,.132),row(.166*s,.144),row(.186*s,.134)],gold,closed);
-    loft(a,[row(.04*s,.138),row(.058*s,.132)],brass,closed);
-    a.prim(UNIT.ico1,0,y,s*.108,.15,.174,.053,rim);
-    a.prim(UNIT.ico,0,y,s*.129,.095,.119,.035,d.jewel);
+    loft(a,[row(0,.101,.139),row(.122*s,.097,.107),row(.16*s,.111,.131),
+      row(.23*s,.124,.146),row(.267*s,.097,.114)],(p,n)=>
+      Math.abs(p.x)>.23?edge:n.y<-.28?dark:n.y>.41?steel:d.shadow,{capEnd:true});
+    loft(a,[row(.145*s,.115,.142),row(.17*s,.123,.154),row(.195*s,.121,.146)],
+      (_,n)=>n.y>.4?rim:gold,closed);
+    loft(a,[row(.058*s,.102,.139),row(.075*s,.104,.14),row(.084*s,.102,.134)],
+      (_,n)=>n.x*s>0?brass:gold,closed);
+    loft(a,[row(.267*s,.069,.083),row(.275*s,.052,.065)],
+      (_,n)=>Math.abs(n.x)>.9?steel:ivory,{capEnd:true});
   }
+  jewel(a,0,y,.108,.102,.126,d);
 }
 
 export function meleeArt(id:MeleeWeapon,team:0|1){
   return piece('melee:'+id+team,a=>{
     const d=dyes[team],h=tipHeight[id],low=-lowerGrip(id)-.091;
-    const haft=id==='axe'||id==='maul',high=haft?h-.011:.112;
-    const band=(y:number,r:number,length:number,c:number)=>
-      a.prim(UNIT.cyl,0,y,0,r*2,length,r*2,c);
-    band((low+high)/2,.028,high-low,haft?0x8a5a36:hide);
-    for(let y=low;y<.079;y+=.043)band(y,.031,.024,0x36211c);
+    const haft=id==='axe'||id==='maul';
+    const collar=(y:number,r:number)=>ring('y',[0,y,0],r,r*.973,8);
+    const band=(y:number,r:number,l:number,c:number)=>
+      loft(a,[collar(y-l*.5,.028),collar(y-l*.24,r),collar(y+l*.28,r),collar(y+l*.5,.028)],
+        (_,n)=>n.y>.3?rim:n.y<-.35?brass:c);
+    const high=haft?.977:.112;
+    loft(a,[collar(low,.031),collar(.087,.029),collar(high,.038)],(p,n)=>
+      p.y<.085?hide:n.x<-.36?0xa97a4a:0x6b4226,closed);
+    for(let y=low;y<.075;y+=.046){
+      const twist=(at:number)=>ring('y',[0,at,0],.032,.032,8,{lift:(_,angle)=>.013*Math.sin(angle)});
+      loft(a,[twist(y),twist(y+.029)],(_,n)=>n.z<0?0x36211c:0x523020);
+    }
     if(haft){
-      for(const y of [.15,.195,high-.233,high-.199])band(y,.036,.029,gold);
-      band(high-.124,.044,.218,dark);
-      band(high-.006,.049,.032,gold);
-      if(id==='axe')crescent(a,d);else hammer(a,d);
+      band(.134,.049,.073,brass);
+      band(.624,.042,.046,brass);
+      loft(a,[collar(.662,.035),collar(.699,.056),collar(.83,.069),collar(.959,.052)],
+        (_,n)=>n.x>.3?steel:dark,closed);
+      band(.705,.067,.056,gold);
+      band(.754,.073,.04,brass);
+      band(.949,.065,.062,gold);
+      if(id==='axe'){
+        loft(a,[collar(.962,.037),collar(.984,.052),collar(1.014,.033)],gold,
+          {capEnd:[0,h,0]});
+        crescent(a,d);
+      }else hammer(a,d);
     }else sword(a,id==='sabre',h,d);
-    band(low+.021,.037,.028,gold);
-    band(.078,.039,.026,gold);
-    a.prim(UNIT.ico1,0,low-.025,0,.098,.113,.09,brass);
-    for(const s of [-1,1])a.prim(UNIT.ico,0,low-.028,s*.04,.064,.074,.027,d.jewel);
+    band(low+.021,.04,.032,gold);
+    band(.076,.04,.028,gold);
+    loft(a,[collar(low-.067,.022),collar(low-.024,.054),collar(low+.013,.035)],
+      (_,n)=>n.y>.22?gold:brass,{capStart:[0,low-.086,0],capEnd:true});
+    jewel(a,0,low-.024,.047,.032,.045,d);
   });
 }
 

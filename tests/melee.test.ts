@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Fighter, type MeleeEvent, type MeleeInput, type MeleeWeapon } from '../src/sim/Melee';
+import { Fighter, type MeleeEvent, type MeleeInput, type MeleeWeapon, type Strike } from '../src/sim/Melee';
 
 const dt = 1/120;
 function duel(arm: MeleeWeapon = 'longsword') {
@@ -128,4 +128,80 @@ test('knockout emits once, removes further contacts and preserves the score on r
   expect([b.phase, b.hp, b.progress]).toEqual(['down', 0, 1]);
   a.reset(0, 0, 0);
   expect(a.kos).toBe(1);
+});
+
+function chainDelay(arm: MeleeWeapon, first: Strike, next: Strike, side?: -1 | 1, miss = false) {
+  const {a, b, step, run} = duel(arm);
+  if (miss) b.z = -6;
+  step({attack:first});
+  run(a.remaining + a.stats.release * .38);
+  expect(a.phase).toBe('release');
+  step({attack:next, side});
+  let recovery = 0;
+  for (let i = 0; i < 120 && a.combo < 2; i++) {
+    if (a.phase === 'recover') recovery += dt;
+    step();
+  }
+  expect([a.combo, a.strike, a.phase]).toEqual([2, next, 'windup']);
+  expect(a.side).toBe(side ?? -1);
+  return recovery;
+}
+
+test('a press at contact survives recovery and rewards a different rhythm for each weapon', () => {
+  expect(chainDelay('sabre', 'slash', 'slash')).toBeLessThan(chainDelay('sabre', 'slash', 'slash', 1));
+  expect(chainDelay('longsword', 'slash', 'thrust')).toBeLessThan(chainDelay('longsword', 'slash', 'slash'));
+  expect(chainDelay('axe', 'slash', 'overhead')).toBeLessThan(chainDelay('axe', 'slash', 'slash'));
+  expect(chainDelay('maul', 'overhead', 'slash')).toBeLessThan(chainDelay('maul', 'overhead', 'slash', -1, true));
+});
+
+test('the last press selects one follow-up and three attacks finish the chain', () => {
+  const {a, step, run, events} = duel('sabre');
+  step({attack:'slash'});
+  run(.39);
+  step({attack:'thrust'});
+  step({attack:'overhead', side:1});
+  run(.31);
+  expect([a.strike, a.combo, a.side]).toEqual(['overhead', 2, 1]);
+  run(a.remaining + .12);
+  step({attack:'slash'});
+  run(.31);
+  expect([a.strike, a.combo, a.side]).toEqual(['slash', 3, -1]);
+  run(a.remaining + .13);
+  step({attack:'slash'});
+  run(.7);
+  expect(a.phase).toBe('idle');
+  expect(events.filter(e => e.kind === 'swing')).toHaveLength(3);
+});
+
+test('a fresh guard cancels the queued follow-up and a buffered evade remembers tap direction', () => {
+  const {a, step, run} = duel('maul');
+  step({attack:'slash'});
+  run(.65);
+  step({attack:'thrust'});
+  for (let i = 0; i < 80; i++) step({guard:true});
+  expect(a.phase).toBe('recover');
+  step({dodge:true, right:-1});
+  run(.14);
+  expect(a.phase).toBe('dodge');
+  expect(a.vx).toBeLessThan(0);
+  expect(a.stamina).toBeCloseTo(100 - a.stats.cost - 24, 0);
+});
+
+test('movement during the same release reflects weight, strike and retreat intent', () => {
+  function travel(arm: MeleeWeapon, attack: Strike, forward = 0) {
+    const a = new Fighter(0, 0, arm);
+    a.advance(dt, {attack}, []);
+    let lateral = 0;
+    for (let n = 0; n < 160 && a.phase !== 'recover'; n++) {
+      a.advance(dt, {right:1, forward}, []);
+      if (a.phase === 'release' && a.progress >= .5 && !lateral) lateral = a.vx;
+    }
+    return {lateral, drive:-a.z};
+  }
+  const light = travel('sabre','slash'), heavy = travel('maul','slash');
+  expect(light.lateral).toBeGreaterThan(heavy.lateral + .8);
+  expect(travel('longsword','thrust').drive).toBeGreaterThan(travel('sabre','thrust').drive);
+  expect(travel('axe','slash').drive).toBeGreaterThan(light.drive);
+  expect(travel('maul','overhead').drive).toBeGreaterThan(heavy.drive);
+  expect(travel('longsword','thrust',-1).drive).toBeLessThan(0);
 });

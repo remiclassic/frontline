@@ -36,6 +36,15 @@
     touch-action:pan-y;
   }
   .ar-rack { width:min(42vw,30em); margin:auto 0; padding-block:2.4em 0 }
+  .ar-demo {
+    position:absolute; left:71.5%; transform:translateX(-50%);
+    bottom:max(2.5vh,env(safe-area-inset-bottom)); padding:.52em 1em;
+    min-width:11em; white-space:nowrap; font-size:.95em; background:#091320ef;
+  }
+  .ar-demo svg { color:var(--gold); width:1.1em; height:1.1em }
+  .ar-demo[aria-pressed=true] { color:var(--gold); border-color:currentColor }
+  .ar-demo[aria-pressed=true] svg { display:none }
+  .ar-demo[aria-pressed=true]::before { content:''; width:.67em; height:.67em; background:currentColor }
   .ar-ribbon,.ar-rule { color:var(--gold); text-transform:uppercase; letter-spacing:.22em; font-weight:650; font-size:.8em }
   .ar-rule {
     display:flex; gap:1em; align-items:center; margin:2em 0 1.1em;
@@ -163,6 +172,7 @@
     .ar-seated { bottom:4em; font-size:.9em }
   }
   @media (max-aspect-ratio:107/100) {
+    .ar-demo { top:max(2.5vh,env(safe-area-inset-top)); bottom:auto; right:4vw; left:auto; transform:none }
     .ar-menu { padding:0 4vw; background:linear-gradient(0deg,#09121fee 0,#09121ff2 43%,transparent 60%) }
     .ar-rack { width:min(96%,32em); margin:auto auto 0; padding:min(44vh,55vw) 0 1.5vh; font-size:clamp(12px,1.64vh,17px) }
     .ar-rule { margin:.78em 0 .52em }

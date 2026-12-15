@@ -1,10 +1,46 @@
 import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { angleDiff, clamp, lerp, smoothstep } from '../core/math';
-import { slashArc, type Fighter, type MeleePhase } from '../sim/Melee';
+import { slashArc, type Fighter, type MeleePhase, type MeleeWeapon } from '../sim/Melee';
 import { lowerGrip, sabreCurve, tipHeight } from './MeleeArt';
 
 const angles=new Euler(0,0,0,'YXZ'), roll=new Quaternion(), up=new Vector3(0,1,0);
-const tip=new Vector3();
+const tip=new Vector3(),drift=new Quaternion();
+
+// Glove xyz, bearing, elevation, roll, shoulder turn, pitch, bank,
+// knee bend and supporting leg. Each carry has its own centre of mass.
+type Key=[number,number,number,number,number,number,number,number,number,number,number];
+type Style={
+  width:number; ready:Key; show:Key; guard:Key; first?:Key;
+  high:number; low:number; settle:number;
+};
+const styles:Record<MeleeWeapon,Style>={
+  longsword:{
+    width:.139,high:.31,low:-.21,settle:.12,
+    ready:[.128,-.117,-.434, .65,.91,-.36, -.19,-.042,-.02,.28,-.16],
+    show:[.19,-.088,-.414, 1.29,.92,1.11, -.32,-.046,-.06,.32,-.32],
+    guard:[.239,.024,-.461, -1.23,.42,-.62, .18,.006,.047,.48,-.35],
+  },
+  sabre:{
+    width:.119,high:.09,low:-.11,settle:.056,
+    ready:[.357,-.216,-.399, .38,.28,-.61, .37,-.097,.052,.34,-.41],
+    show:[.415,-.172,-.403, 1.102,.293,1.18, .44,-.095,.043,.37,-.58],
+    guard:[.308,.015,-.482, -1.08,.54,-.85, .46,-.05,.075,.45,-.31],
+  },
+  axe:{
+    width:.181,high:.51,low:-.327,settle:.21,
+    ready:[.236,-.209,-.385, 1.38,.086,-1.04, -.37,-.116,.061,.49,.42],
+    first:[.143,-.19,-.426, .74,.26,-1.03, -.26,-.102,.034,.49,.42],
+    show:[.219,-.168,-.396, 1.56,-.093,-1.24, -.45,-.137,.082,.57,.58],
+    guard:[.266,.018,-.406, -1.34,.215,-1.21, .115,-.076,-.067,.62,-.56],
+  },
+  maul:{
+    width:.189,high:.394,low:-.244,settle:.258,
+    ready:[.235,-.114,-.337, 1.79,1.13,-.31, -.42,-.084,-.066,.46,.36],
+    show:[.237,-.097,-.369, 1.92,1.088,1.44, -.55,-.09,-.074,.52,.65],
+    first:[.156,-.196,-.417, .96,.769,.69, -.28,-.084,-.066,.46,.36],
+    guard:[.219,-.047,-.433, -1.42,.144,.035, .097,-.101,.052,.73,-.52],
+  },
+};
 
 /** Place the main glove relative to the moving shoulder line. Blade
  * orientation is expressed in the actor's frame, independent of the chest
@@ -16,8 +52,11 @@ class Pose {
   lean=0;
   bank=0;
   load=0;
+  // -1 loads the leading (left) leg, +1 the trailing leg. This track
+  // can cross centre before the shoulders finish their turn.
+  weight=0;
   set(x:number,y:number,z:number,azimuth:number,elevation:number,edge:number,
-      twist:number,lean:number,bank:number,load:number) {
+      twist:number,lean:number,bank:number,load:number,weight:number) {
     this.grip.set(x,y,z);
     this.aim.setFromEuler(angles.set(elevation-Math.PI/2,-azimuth,0))
       .multiply(roll.setFromAxisAngle(up,edge));
@@ -25,78 +64,144 @@ class Pose {
     this.lean=lean;
     this.bank=bank;
     this.load=load;
+    this.weight=weight;
   }
-  towards(p:Pose,t:number) {
+  towards(p:Pose,t:number,anchor?:Quaternion) {
     this.grip.lerp(p.grip,t);
-    this.aim.slerp(p.aim,t);
+    // A breathing target can cross the 180° boundary mid-blend and
+    // reverse the shortest arc in a single frame. Choose the arc once
+    // on entry, then layer only the small change since that sample.
+    if(anchor&&t>0&&t<1){
+      roll.copy(anchor).invert().multiply(p.aim);
+      this.aim.slerp(anchor,t).multiply(drift.identity().slerp(roll,t));
+    }else this.aim.slerp(p.aim,t);
     this.twist=lerp(this.twist,p.twist,t);
     this.lean=lerp(this.lean,p.lean,t);
     this.bank=lerp(this.bank,p.bank,t);
     this.load=lerp(this.load,p.load,t);
+    this.weight=lerp(this.weight,p.weight,t);
   }
 }
 
 export class MeleeMotion extends Pose {
   private readonly from=new Pose();
   private readonly rest=new Pose();
+  private readonly restAnchor=new Quaternion();
   private phase?:MeleePhase;
   private progress=0;
+  private idleAt=-Infinity;
+  private reveal=0;
+  width=.14;
 
   /** The release is phase-locked to Fighter.contacts. Charge, checks and
    * recovery can be interrupted, so start each from the *displayed* pose. */
-  sample(f:Fighter,t:number,preview:boolean,reduced:boolean,reset:boolean,p=f.progress){
+  sample(f:Fighter,t:number,preview:boolean,reduced:boolean,reset:boolean,p=f.progress,move=0,step=0,first=false){
+    // A second impact can restart a stagger without changing its name.
+    const changed=f.phase!==this.phase||reset||p<this.progress;
     this.progress=p;
     const two=!!lowerGrip(f.weapon), heavy=f.weapon==='maul'||f.weapon==='axe';
     const breath=reduced?0:Math.sin(t*2.4+f.id);
+    // A slower, held shift between feet. Stagger the timing across the
+    // line-up and let the arms settle after the change of support.
+    const beat=t*(heavy?1.04:1.35)+f.id*2.17;
+    const shift=reduced?0:smoothstep(-.69,.69,Math.sin(beat))*2-1;
+    const lag=reduced?0:Math.sin(beat-.58);
     const tired=(1-f.stamina/100)**2;
-    const changed=f.phase!==this.phase||reset;
     if(changed)this.from.towards(this,1);
-    this.rest.set(two?.131:.256,-.123-.054*tired+.013*breath,-.414,
-      heavy?.74:.59,(heavy?1.07:.876)+.034*breath-.18*tired,-.35,
-      -.12,-.035,-.012,.24);
-    if(preview){
-      this.set(two?.246:.319,-.078+.015*breath,-.338,1.3,
-        1.028+.023*breath,1.03,-.112,.02,-.057,.032);
-      this.phase=undefined;
-      return;
+    const style=styles[f.weapon], rest=this.rest;
+    this.width=style.width;
+    rest.set(...(preview?style.show:first&&style.first?style.first:style.ready));
+    const stride=move*(reduced?.28:1);
+    const sway=stride*Math.sin(step-.47);
+    rest.weight+=(preview?.25:.49)*shift*(1-move);
+    rest.grip.x+=.021*lag;
+    rest.grip.y+=.017*breath-.049*tired+.027*stride*Math.sin(2*step-.79);
+    rest.grip.z+=(two?.028:.094)*sway+.026*lag;
+    rest.twist+=.061*sway+.057*lag;
+    rest.bank-=.031*shift;
+    rest.load-=.033*breath;
+    rest.aim.multiply(roll.setFromEuler(angles.set(.027*breath-.115*tired+.055*sway,
+      .062*sway+.048*lag,.036*sway)));
+    if(reset)this.reveal=t;
+    if(preview&&!reduced&&t-this.reveal<.53){
+      const ease=1-smoothstep(0,.53,t-this.reveal);
+      rest.grip.y-=.093*ease;
+      rest.aim.premultiply(roll.setFromEuler(angles.set(.17*ease,-.43*ease,.22*ease)));
+      rest.twist-=.21*ease;
+      rest.load+=.135*ease;
     }
+    // The line-up freezes simulation progress during the countdown.
+    // Only a return from another pose needs an entry blend.
+    if(changed)this.restAnchor.copy(rest.aim);
+    if(changed&&f.phase==='idle')this.idleAt=this.phase&&!reset?t:-Infinity;
     if(!this.phase||reset)this.from.towards(this.rest,1);
     this.phase=f.phase;
     switch(f.phase){
       case 'release':
         this.strike(f,p,two,heavy);
         break;
-      case 'windup':
+      case 'windup': {
         this.strike(f,0,two,heavy);
-        this.towards(this.from,1-smoothstep(0,.93,p));
-        // A little overshoot in the shoulders before the forward transfer.
-        this.lean+=.05*Math.sin(Math.PI*p);
+        const weight=this.weight;
+        this.towards(this.from,1-smoothstep(.06,.94,p));
+        this.weight=lerp(this.from.weight,weight,smoothstep(0,.69,p));
+        // Compress first, then open up into a short held silhouette.
+        // Both ends have zero speed so a chained pose can start here.
+        const gather=Math.sin(Math.PI*smoothstep(0,.86,p))**2;
+        this.load+=(heavy?.24:.17)*gather;
+        this.grip.y-=(heavy?.132:two?.086:.04)*gather;
+        this.lean-=.093*gather;
         break;
+      }
       case 'guard': {
-        const catchBeat=f.riposte>0?smoothstep(.31,.5,f.riposte):0;
-        this.set(.257,.007+.039*catchBeat,-.464+.08*catchBeat,
-          -1.375,.28+.25*catchBeat,-.62,.15,.012+.063*catchBeat,.058,.44);
-        this.towards(this.from,1-smoothstep(0,.77,p));
+        const catchBeat=smoothstep(.26,.42,f.riposte)*(1-smoothstep(.42,.5,f.riposte));
+        this.set(...style.guard);
+        this.grip.y+=.044*catchBeat+.011*breath;
+        this.grip.z+=.089*catchBeat+.015*lag;
+        this.lean+=.092*catchBeat;
+        this.weight+=.22*shift+.81*catchBeat;
+        this.load+=.145*catchBeat-.026*breath;
+        this.towards(this.from,1-smoothstep(0,.96,p));
         break;
       }
       case 'stagger':
-        this.set(two?.159:.37,-.034,-.347,1.16,1.05,.54,-.32,.36,.135,.53);
+        this.set(two?.159:.37,-.034,-.347,1.16,1.05,.54,-.32,.245,.15,.63,.8);
+        // Recoil from the displayed bearing instead of swinging through
+        // the whole circle to a fixed pose when interrupted mid-cut.
+        this.aim.setFromEuler(angles.set(.183,-.14,.105)).multiply(this.from.aim);
+        this.grip.lerp(this.from.grip,.59);
+        this.twist=lerp(this.from.twist,-.32,.43);
         this.towards(this.from,1-smoothstep(0,.29,p));
-        this.towards(this.rest,smoothstep(.29,1,p));
+        this.towards(this.rest,smoothstep(.29,1,p),this.restAnchor);
         break;
       case 'dodge':
-        this.set(two?.076:.193,-.205,-.36,-.61,.652,-.4,.24,-.098,.027,.16);
+        this.set(two?.076:.193,-.205,-.36,-.61,.652,-.4,.24,-.098,.027,.16,0);
         this.towards(this.from,1-smoothstep(0,.34,p));
-        this.towards(this.rest,smoothstep(.54,1,p));
+        this.towards(this.rest,smoothstep(.54,1,p),this.restAnchor);
         break;
-      case 'recover':
+      case 'recover': {
         this.towards(this.from,1);
-        this.towards(this.rest,smoothstep(.05,.98,p));
-        this.grip.y-=(heavy?.118:.071)*Math.sin(Math.PI*p);
+        this.towards(this.rest,smoothstep(style.settle,1,p),this.restAnchor);
+        // Arrest the body on bent knees. The hands follow through while
+        // the pelvis is already coming back over the feet.
+        const absorb=Math.sin(Math.PI*smoothstep(0,.53,p))**2;
+        this.weight=lerp(this.from.weight,this.rest.weight,smoothstep(.04,.8,p));
+        this.load+=(heavy?.18:.116)*absorb;
+        this.twist+=(f.strike==='slash'?.127*f.side:.067)*absorb;
+        // Gather the low crescent up and around the hip. Taking the
+        // shortest path back to the low carry would plough through sand.
+        const gather=f.weapon==='axe'?Math.sin(Math.PI*smoothstep(.13,1,p)):0;
+        this.grip.y+=.198*gather-(heavy?.098:.061)*Math.sin(Math.PI*p);
+        this.grip.z-=.07*gather;
+        break;
+      }
+      case 'idle':
+        this.towards(this.from,1);
+        this.towards(this.rest,smoothstep(0,.145,t-this.idleAt),this.restAnchor);
         break;
       default: // includes a feint at *any* point in the charge
         this.towards(this.from,1);
-        this.towards(this.rest,smoothstep(0,f.phase==='idle'?.145:1,p));
+        this.towards(this.rest,smoothstep(0,1,p),this.restAnchor);
     }
   }
 
@@ -118,24 +223,37 @@ export class MeleeMotion extends Pose {
   }
 
   private strike(f:Fighter,p:number,two:boolean,heavy:boolean){
-    const side=f.side, arc=Math.sin(Math.PI*p);
+    const side=f.side, arc=Math.sin(Math.PI*p),style=styles[f.weapon];
+    const hammer=f.weapon==='maul', axe=f.weapon==='axe';
     if(f.strike==='slash'){
-      const sweep=side*(1-2*p);
+      const sweep=side*(1-2*p), returning=f.combo===2;
+      // The second cut traces a rising path from the first finish.
+      // Accelerate the shoulders through the middle of the cut while
+      // the tip follows the same bearing used for contact.
+      const high=returning?style.low:style.high;
+      const low=returning?style.high:style.low;
+      const turn=side*(1-2*smoothstep(0,hammer?.83:axe?.89:.95,p));
+      const rise=(returning?-1:1)*(heavy?.142:.091)*(1-2*p);
       // The torso leads the tip, then unwinds under it at the far limit.
-      this.set((two?.046:.173)+sweep*(two?.123:.209),.074-.19*p,-.36-.171*arc,
-        sweep*1.41,.242-.51*p,side<0?Math.PI:0,
-        -.897*sweep+.137*side*arc,-.04-.172*arc,-.138*sweep,.34+.29*arc);
+      this.set((two?.046:.173)+sweep*(two?.123:.209),rise-.019,-.36-.171*arc,
+        sweep*1.41,lerp(high,low,smoothstep(0,1,p)),(side<0?Math.PI:0)+(axe?-.39:two?-.13:.15)*turn,
+        -(heavy?.98:two?.88:.79)*turn,-.04-(heavy?.205:.151)*arc,-.181*sweep,
+        (hammer?.47:axe?.38:two?.33:.25)+(heavy?.32:.235)*arc,
+        side*(.82-1.6*smoothstep(0,hammer?.75:.79,p)));
     }else if(f.strike==='thrust'){
       const thrust=smoothstep(0,.55,p)*(1-.55*smoothstep(.55,1,p));
       this.set((two?.217:.357)-.113*thrust,-.094+.363*thrust,-.285-.312*thrust,
         -.26+.218*thrust,.155-.058*thrust,-1.33,
-        -.395+.592*thrust,-.024-.513*thrust,-.12+.18*thrust,.68-.34*thrust);
+        -(two?.395:.55)*(1-thrust)+.204*thrust,-.024-.513*thrust,
+        -.145+.23*thrust,(heavy?.79:.63)-.316*thrust,
+        .76-1.57*smoothstep(0,.52,p)+.39*smoothstep(.62,1,p));
     }else{
-      const drop=smoothstep(0,.52,p), follow=smoothstep(.52,1,p);
+      const drop=smoothstep(hammer?.055:0,.52,p), follow=smoothstep(.52,1,p);
+      const lift=hammer?2.16:axe?1.99:two?1.864:1.68;
       this.set((two?.179:.266)-.147*drop,.293-.272*drop-.168*follow,-.346-.172*arc,
-        .239*(1-drop)-.16*follow,1.864-1.765*drop-(heavy?.338:.45)*follow,
-        -Math.PI/2,-.398+.512*drop+.159*follow,.118-.332*drop-.067*follow,
-        -.047+.17*drop,.11+.69*drop);
+        (axe?.47:.239)*(1-drop)-.16*follow,lerp(lift,.099,drop)-(heavy?.338:.45)*follow,
+        -Math.PI/2,-(axe?.66:.398)*(1-drop)+.114*drop+.159*follow,.118-.332*drop-.067*follow,
+        -.112+.263*drop,.11+(hammer?.79:axe?.695:two?.621:.47)*drop,.72-1.46*drop);
     }
   }
 }

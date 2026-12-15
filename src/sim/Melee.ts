@@ -1,4 +1,4 @@
-import { angleDiff, clamp, damp, yawTo } from '../core/math';
+import { angleDiff, clamp, damp, lerp, smoothstep, yawTo } from '../core/math';
 
 export type MeleeWeapon = 'longsword' | 'sabre' | 'axe' | 'maul';
 export type Strike = 'slash' | 'thrust' | 'overhead';
@@ -39,6 +39,27 @@ const moves = {
 };
 const PARRY = .21, DODGE = .35, DODGE_COST = 24;
 
+/** A sample of each weapon's rhythm for the in-place Warcamp preview. */
+export const ARENA_COMBOS:Record<MeleeWeapon,readonly Strike[]>={
+  longsword:['slash','thrust','overhead'], sabre:['slash','slash','slash'],
+  axe:['slash','overhead','slash'], maul:['overhead','slash','overhead']
+};
+
+// Pace and drive are in m/s. Shift the weight transfer within a release
+// without shifting the contact animation or changing its reach.
+const footwork = {
+  longsword: { pace:2.1, turn:2.1,  delay:0,    drive:{slash:.90, thrust:2.2, overhead:.82} },
+  sabre:     { pace:2.7, turn:2.65, delay:-.35, drive:{slash:1.1, thrust:1.9, overhead:.78} },
+  axe:       { pace:1.9, turn:1.85, delay:.24,  drive:{slash:1.2, thrust:1.4, overhead:1.1} },
+  maul:      { pace:1.5, turn:1.5,  delay:.55,  drive:{slash:.67, thrust:1.0, overhead:1.3} },
+};
+
+interface Intent {
+  move: Strike | 'dodge';
+  side?: -1 | 1;
+  ttl: number;
+}
+
 /** Signed release bearing in the fighter's local frame. */
 export function slashArc(side: number, progress: number) {
   return (2 * progress - 1) * side * Math.PI * .4;
@@ -69,9 +90,8 @@ export class Fighter {
   private stepZ = 0;
   private pushedX = 0;
   private pushedZ = 0;
-  private queued?: Strike;
-  private hand?: -1 | 1;
-  private buffer = 0;
+  private queued?: Intent;
+  private holding = false;
   private readonly struck = new Set<Fighter>();
 
   constructor(readonly id: number, readonly team: 0 | 1, readonly weapon: MeleeWeapon) {}
@@ -84,7 +104,8 @@ export class Fighter {
     this.hp = this.stamina = 100;
     this.vx = this.vz = this.pushedX = this.pushedZ = 0;
     this.rest = this.riposte = this.parry = this.parryCooldown = this.evadeCooldown = 0;
-    this.buffer = 0;
+    this.queued = undefined;
+    this.holding = false;
     this.struck.clear();
     this.strike = 'slash';
     this.side = 1;
@@ -113,7 +134,18 @@ export class Fighter {
     events.push({ kind, source:this.id, target:target?.id ?? -1, damage, x, z });
   }
 
-  private attack(strike: Strike) {
+  // Earliest fraction of recovery that can flow into the next windup.
+  // The maul can carry a landed blow through faster than a miss.
+  private link(strike: Strike, side?: -1 | 1) {
+    switch (this.weapon) {
+      case 'longsword': return strike !== this.strike ? .37 : .46;
+      case 'sabre': return strike === 'slash' && this.strike === 'slash' && side !== this.side ? .32 : .44;
+      case 'axe': return this.strike === 'slash' && strike === 'overhead' ? .36 : .48;
+      case 'maul': return this.struck.size ? .44 : .55;
+    }
+  }
+
+  private attack(strike: Strike, side?: -1 | 1) {
     const chain = this.phase === 'recover';
     const cost = this.riposte > 0 ? 0 : this.stats.cost + moves[strike].cost;
     if (this.stamina < cost) return false;
@@ -121,8 +153,9 @@ export class Fighter {
     this.counter = this.riposte > 0;
     this.combo = chain ? this.combo + 1 : 1;
     this.strike = strike;
-    this.side = this.hand ?? (chain && this.side === 1 ? -1 : 1);
-    this.riposte = this.buffer = 0;
+    this.side = side ?? (chain && this.side === 1 ? -1 : 1);
+    this.riposte = 0;
+    this.queued = undefined;
     this.struck.clear();
     const speed = this.counter ? .56 : chain ? .78 : 1;
     this.setPhase('windup', this.stats.windup * moves[strike].windup * speed);
@@ -130,32 +163,45 @@ export class Fighter {
   }
 
   private act(i: MeleeInput, events: MeleeEvent[]) {
+    // A new defensive press supersedes a queued follow-up. A held guard
+    // still permits a deliberate attack, including a riposte.
+    if (i.guard && !this.holding) this.queued = undefined;
+    this.holding = !!i.guard;
     if (i.feint && this.phase === 'windup') {
-      this.buffer = 0;
+      this.queued = undefined;
       this.setPhase('feint', .18);
       this.emit(events, 'feint');
-      return;
     }
-    if (i.attack) {
-      this.queued = i.attack;
-      this.hand = i.side;
-      this.buffer = this.phase === 'recover' ? .34 : .19;
-    }
-    if (this.phase === 'recover' && this.progress >= .46 && this.combo < 3 && this.buffer && this.queued) {
-      if (this.attack(this.queued)) return;
-    }
-    if (this.phase !== 'idle' && this.phase !== 'guard') return;
-    if (i.dodge && !this.evadeCooldown && this.stamina >= DODGE_COST) {
+    if (i.dodge && this.evadeCooldown <= .14) {
+      // Remember tap direction even if the key lifts before recovery ends.
       const right = i.right ?? 0, forward = i.forward || (right ? 0 : -1);
       const c = Math.cos(this.yaw), s = Math.sin(this.yaw), len = Math.hypot(right, forward);
       this.stepX = (right*c - forward*s) / len;
       this.stepZ = (-right*s - forward*c) / len;
+      this.queued = { move:'dodge', ttl:.15 };
+    } else if (i.attack) {
+      // One slot, latest press wins. A press during contact survives the
+      // remaining release and the mandatory recovery, even for the maul.
+      const impact = this.phase === 'release' && this.progress >= .32;
+      const chain = this.combo < 3 && (impact || this.phase === 'recover');
+      const wait = chain ? (impact ? this.remaining : -this.progress * this.stats.recovery) +
+        this.stats.recovery * this.link(i.attack, i.side) : 0;
+      this.queued = { move:i.attack, side:i.side, ttl:Math.max(.19, wait + .04) };
+    }
+    const q = this.queued;
+    if (q && q.move !== 'dodge' && this.phase === 'recover' && this.combo < 3) {
+      // A queued press can precede a connecting blow.
+      if (this.progress >= this.link(q.move, q.side) && this.attack(q.move, q.side)) return;
+    }
+    if (this.phase !== 'idle' && this.phase !== 'guard') return;
+    if (q?.move === 'dodge' && !this.evadeCooldown && this.stamina >= DODGE_COST) {
       this.evadeCooldown = .95;
-      this.buffer = this.riposte = 0;
+      this.queued = undefined;
+      this.riposte = 0;
       this.spend(DODGE_COST);
       this.setPhase('dodge', DODGE);
       this.emit(events, 'dodge');
-    } else if (this.buffer && this.queued && this.attack(this.queued)) {
+    } else if (q && q.move !== 'dodge' && this.attack(q.move, q.side)) {
       return;
     } else if (i.guard && this.phase !== 'guard' && this.stamina > 0) {
       this.setPhase('guard', .18);
@@ -176,7 +222,7 @@ export class Fighter {
     this.riposte = Math.max(0, this.riposte - dt);
     this.parry = Math.max(0, this.parry - dt);
     this.parryCooldown = Math.max(0, this.parryCooldown - dt);
-    this.buffer = Math.max(0, this.buffer - dt);
+    if (this.queued && (this.queued.ttl -= dt) <= 0) this.queued = undefined;
     if (this.progress >= 1) {
       if (this.phase === 'windup') {
         this.setPhase('release', this.stats.release);
@@ -189,7 +235,9 @@ export class Fighter {
     if (this.phase === 'guard') this.spend(3 * dt);
 
     // A committed release can bend a little, but never snap to an opponent behind us.
-    const turn = dt * (this.phase === 'release' ? 2.1 : this.phase === 'windup' ? 4.8 : 12);
+    const limit = footwork[this.weapon].turn;
+    const turn = dt * (this.phase === 'release' ? limit : this.phase === 'windup' ?
+      lerp(4.8, limit, smoothstep(.6, 1, this.progress)) : 12);
     this.yaw += clamp(angleDiff(this.yaw, i.yaw ?? this.yaw), -turn, turn);
     this.act(i, events);
     this.move(dt, i);
@@ -213,10 +261,15 @@ export class Fighter {
       this.vz = this.stepZ * speed;
     } else {
       const r = i.right ?? 0, f = i.forward ?? 0;
+      const style = footwork[this.weapon], p = this.progress;
       const pace = this.phase === 'idle' ? 4.8 : this.phase === 'stagger' ? .4 :
-        this.phase === 'guard' || this.phase === 'release' ? 2.1 : 3.0;
+        this.phase === 'windup' ? lerp(3.4, style.pace, smoothstep(.08, .92, p)) :
+        this.phase === 'release' ? style.pace :
+        this.phase === 'recover' ? lerp(style.pace, 4.8, smoothstep(.08, 1, p)) :
+        this.phase === 'guard' ? 2.1 : 3;
       const k = pace / Math.max(1, Math.hypot(f, r));
-      const lunge = this.phase === 'release' ? Math.sin(this.progress * Math.PI) * (this.strike === 'thrust' ? 2 : .9) : 0;
+      const lunge = this.phase === 'release' ? style.drive[this.strike] * Math.sin(p * Math.PI) *
+        (1 + style.delay * (2*p - 1)) * clamp(1 + f, 0, 1) : 0;
       this.vx = damp(this.vx, r*k*c - (f*k+lunge)*s, 18, dt);
       this.vz = damp(this.vz, -r*k*s - (f*k+lunge)*c, 18, dt);
     }
@@ -228,7 +281,8 @@ export class Fighter {
 
   private stagger(duration: number) {
     this.setPhase('stagger', duration);
-    this.riposte = this.buffer = 0;
+    this.queued = undefined;
+    this.riposte = 0;
   }
 
   /** Sample the animated arc as it passes each target, once per release. */

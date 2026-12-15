@@ -2,11 +2,13 @@ import type { Game } from '../Game';
 import { MeleeControls } from '../player/MeleeControls';
 import { ArenaStage } from '../render/ArenaStage';
 import { Lists } from '../sim/Lists';
-import type { MeleeWeapon, MeleeEvent } from '../sim/Melee';
+import { ARENA_COMBOS, type MeleeWeapon, type MeleeEvent } from '../sim/Melee';
 import { ArenaHUD, arenaMenu, arms, instructions, results } from './ArenaUI';
 import './arena.css';
 
 type Mode='rack'|'help'|'play'|'pause'|'result';
+
+const voice={longsword:1,sabre:1.26,axe:.82,maul:.68};
 
 /** A camp visit owns the match, its scene and its controls. Entering or
  * leaving the lists never equips a weapon in a battlefield kit. */
@@ -22,6 +24,7 @@ export class CrownArena {
   private hold=0;
   private inputLife=new AbortController();
   private seatDelay=0;
+  private demo?:{button:HTMLElement; next:number; time:number};
   private lastEscape=-Infinity;
 
   constructor(private game:Game,private leave:()=>void){
@@ -44,6 +47,7 @@ export class CrownArena {
   }
   private get seated(){return !this.match.player||!this.match.player.hp&&this.seatDelay<=0;}
   private menu(mode:Mode,html:string,focus:string){
+    if(this.demo)this.toggleDemo();
     this.mode=mode;
     this.hud=undefined;
     const inp=this.game.input;
@@ -56,12 +60,14 @@ export class CrownArena {
     this.root.querySelector<HTMLElement>(`[data-arena="${focus}"]`)?.focus({preventScroll:true});
   }
   private rack(pick?:MeleeWeapon){
+    this.demo=undefined;
     this.selected=pick??this.selected;
     this.match=new Lists(this.selected);
     this.match.player!.reset(0,0,0);
     this.menu('rack',arenaMenu(this.selected),pick?'pick:'+pick:'fight');
   }
   private start(watch:boolean){
+    this.demo=undefined;
     this.match=new Lists(watch?null:this.selected);
     this.controls.reset(0);
     this.controls.focus=!!this.game.touch||this.game.input.padActive;
@@ -93,6 +99,7 @@ export class CrownArena {
       case 'camp':this.leave();return;
       case 'rack':this.rack();return;
       case 'pick':if(arms.includes(k as MeleeWeapon))this.rack(k as MeleeWeapon);return;
+      case 'demo':this.toggleDemo();return;
       case 'fight':case 'watch':this.start(id==='watch');return;
       case 'help':this.menu('help',instructions(this.game,false),'rack');return;
       case 'pause':this.pause();return;
@@ -173,24 +180,62 @@ export class CrownArena {
     });
   }
 
+  private toggleDemo(){
+    const button=this.root.querySelector<HTMLElement>('[data-arena=demo]')!;
+    if(this.demo){
+      this.demo=undefined;
+      button.setAttribute('aria-pressed','false');
+      button.removeAttribute('aria-label');
+      button.querySelector('span')!.textContent='Preview combo';
+      this.match.player!.reset(0,0,0);
+    }else{
+      this.demo={button,next:0,time:0};
+      button.setAttribute('aria-pressed','true');
+      button.setAttribute('aria-label','Stop preview');
+    }
+  }
+
+  /** Run the same move queue as the match, with the root pinned to the
+   * display mark. No opponents, hits, camera impulses or match clock. */
+  private showCombo(dt:number){
+    const demo=this.demo!,f=this.match.player!,moves=ARENA_COMBOS[f.weapon];
+    const events:MeleeEvent[]=[];
+    demo.time+=dt;
+    while(demo.time>=1/120){
+      demo.time-=1/120;
+      const queue=demo.next===0||f.phase==='release'&&f.progress>=.5&&f.combo===demo.next;
+      const attack=queue&&demo.next<moves.length?moves[demo.next++]:undefined;
+      f.advance(1/120,{attack},events);
+      f.x=f.z=0;
+      if(f.phase==='idle'){this.toggleDemo();return;}
+    }
+    for(const e of events)this.effect(e);
+    if(f.combo){
+      const el=demo.button.querySelector('span')!;
+      const label=f.combo+' / 3  ·  '+f.strike[0].toUpperCase()+f.strike.slice(1);
+      if(el.textContent!==label)el.textContent=label;
+    }
+  }
+
   private effect(e:MeleeEvent){
     const p=this.match.player, a=this.game.audio;
     const personal=!!p&&(e.source===p.id||e.target===p.id);
-    const heavy=['maul','axe'].includes(this.match.fighters[e.source].weapon);
+    const actor=this.match.fighters[e.source], pitch=voice[actor.weapon];
     this.stage.contact(e,personal);
     const sound=(name:string,gain:number,pitch:number)=>a.play(name,'sfx',gain*(personal?1:.72),pitch,e.x,1.2,e.z,personal?12:6,45);
     if(personal){
       this.hud?.event(e,p);
       if(e.kind==='parry'&&e.target===p.id)this.parries++;
-      if((e.kind==='hit'||e.kind==='parry')&&!this.game.settings.data.reducedMotion)this.hold=.048;
+      if((e.kind==='hit'||e.kind==='parry')&&!this.game.settings.data.reducedMotion)
+        this.hold=e.kind==='parry'?.056:Math.min(.063,.044/pitch);
       if(e.kind==='ko'&&e.target===p.id)this.seatDelay=1.1;
     }
     switch(e.kind){
-      case 'swing':sound('sweep',.7,heavy?.85:1.16);break;
+      case 'swing':sound('sweep',.7,pitch*(actor.strike==='thrust'?1.18:1)+.031*(actor.combo-1));break;
       case 'parry':sound('steel',.9,1.24);break;
-      case 'block':sound('steel',.64,heavy?.7:.9);sound('clack',.37,.7);break;
+      case 'block':sound('steel',.64,.89*pitch);sound('clack',.37,.7);break;
       case 'break':sound('steel',.68,.58);sound('wood',.7,.85);break;
-      case 'hit':sound('thud',.92,heavy?.68:.95);sound('clack',.52,heavy?.61:1.05);break;
+      case 'hit':sound('thud',.92,.47+.54*pitch);sound('clack',.52,.78*pitch);break;
       case 'feint':case 'dodge':sound('cloth',.48,e.kind==='feint'?1.26:.83);break;
       case 'ko':sound('bronze',.43,.8);break;
     }
@@ -213,6 +258,7 @@ export class CrownArena {
         if(m.phase!=='ready')g.audio.play('bronze','sfx',.62,m.phase==='fight'?1.32:.68);
       }
     }else if(this.mode==='result')m.step(dt);
+    else if(this.mode==='rack'&&this.demo)this.showCombo(dt);
     this.stage.draw(this.mode==='pause'?0:step,m,c,preview,!preview&&this.seated);
     this.hud?.update(dt,m,this.stage,c,this.seated);
     g.audio.setIndoor(0);

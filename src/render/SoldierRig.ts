@@ -367,6 +367,8 @@ export class SoldierRig {
   private readonly launchSole=[new THREE.Vector3(),new THREE.Vector3()];
   protected stance = 0;
   protected createFootPlacement() { return new FootPlacement(); }
+  /** Activity-specific weight transfer, before either leg is solved. */
+  protected posePelvis?():void;
   private readonly placement = this.createFootPlacement();
   readonly support = this.placement.support;
   /** Off-duty seating can substitute its own solved contacts for inspection. */
@@ -853,7 +855,10 @@ export class SoldierRig {
       this.hips.position.z=lerp(this.launchPelvis.z,this.hips.position.z,launchBlend);
     }
     hipY-=strideScale*(.164*reaction.buckle+.145*reaction.rising);
-    if(grounded)hipY-=this.interaction.reaction.recoil(s,I,this.hips);
+    if(grounded){
+      hipY-=this.interaction.reaction.recoil(s,I,this.hips);
+      this.posePelvis?.();
+    }
     // The pack or front pockets bear the torso's weight on a fall.
     const restDepth=faceDown?this.chestDepth:this.packDepth;
     if(!grounded)this.hips.position.y=hipY*(1-flat)+flat*.2+lie*(restDepth-.2);
