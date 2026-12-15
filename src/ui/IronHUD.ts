@@ -4,6 +4,7 @@ import { COLOSSUS_COMMANDS, PART_NAMES, PARTS, type ColossusCommand } from '../s
 import type { Match } from '../sim/Match';
 import { ironTarget } from '../sim/Modes';
 import { ironSeal, sectorOrders } from './IronBrief';
+import { ReachAlerts } from './ReachAlerts';
 
 const symbols:Record<ColossusCommand,string>={
   advance:'M3 17 12 8l9 9M3 10l9-8 9 8M12 8v14',
@@ -31,6 +32,7 @@ const TAU=Math.PI*2;
 const text=(element:Element,value:string)=>{if(element.textContent!==value)element.textContent=value;};
 
 export class IronHUD {
+  private alerts?:ReachAlerts;
   private status=document.createElement('div');
   private overlay=document.createElement('div');
   private control=document.createElement('button');
@@ -52,6 +54,7 @@ export class IronHUD {
       <div class="ironParts">${PARTS.map(k=>`<i title="${PART_NAMES[k]}"></i>`).join('')}</div>
       <p></p><small></small><div class="ironProgress"><i></i></div>`;
     document.getElementById('hud')!.append(this.status);
+    if(sim.assault)this.alerts=new ReachAlerts(game,m);
     this.overlay.id='ironWheel';
     this.overlay.hidden=true;
     this.overlay.innerHTML=`<div class="ironDial" role="group" aria-label="Colossus commands">
@@ -88,7 +91,10 @@ export class IronHUD {
     }
     const target=m.objectives[ironTarget(m,p.team)];
     const boarding=u.trip && u.trip.requested===p && !sim.riding(p) && (u.trip.phase==='board'||u.trip.phase==='lower');
-    const state=boarding?'Stay by the hand':u.state+(u.progress>0?' '+Math.floor(u.progress*100)+'%':'');
+    const assault=sim.assault,c=assault?.chains;
+    const state=assault?.complete?'Wheel fitted':c?.phase==='lost'?'Wheel lost':
+      c?.phase==='slipping'?'Wheel slipping':c?.phase==='snared'?'Chain attached':
+      boarding?'Stay by the hand':u.state+(u.progress>0?' '+Math.floor(u.progress*100)+'%':'');
     const dist=Math.round(p.pos.distanceTo(u.pos));
     const key=keyName(this.game.settings.data.binds.Comma||'Comma');
     const hint=this.game.input.touchMode?'':(key===','?'Hold Comma':'Hold '+key)+' for orders';
@@ -97,10 +103,22 @@ export class IronHUD {
     text(this.status.querySelector('small')!, (foe?'Enemy Colossus':'Iron Colossus')+' · '+thing);
     text(this.status.querySelector('strong')!,state);
     text(this.status.querySelector('b')!,'ϟ '+Math.ceil(u.power));
-    text(this.status.querySelector('p')!,sim.assault && !u.active ? 'Hold A to wake the Colossus' :
-      sim.assault?.holding ? 'Defend the sanctuary' : foe?'Disrupt power within 34 m':damaged||
-      (onDeck?'Forward towers · Ward pulse':u.trip?.phase==='board'&&!sim.riding(p)?'Board the lowered palm':target && !sim.ready(p.team,target.idx)?sectorOrders[target.idx]:
-      target?'Secure '+target.def.name:'Advance complete'));
+    const chained=c && (c.phase==='snared'||c.phase==='slipping'||c.phase==='warning');
+    let detail=target?sim.ready(p.team,target.idx)?'Secure '+target.def.name:sectorOrders[target.idx]:'Advance complete';
+    if(u.trip?.phase==='board' && !sim.riding(p))detail='Board the lowered palm';
+    if(onDeck)detail='Forward towers · Ward pulse';
+    if(damaged)detail=damaged;
+    if(foe)detail='Disrupt power within 34 m';
+    if(assault){
+      if(!u.active)detail='Hold A to wake the Colossus';
+      if(onDeck && (!damaged||chained)){
+        const ready=sim.wardReadyIn(u);
+        const ward=ready<=0?'Ward ready':Number.isFinite(ready)?'Ward in '+Math.ceil(ready)+'s':'Ward offline';
+        detail=ward+(chained&&c.stage==='C'?' · Shared pulse':' · Forward towers');
+      }else if(chained)detail=sim.riding(p)?'Break the glowing lock':'Levers release the chains';
+      if(assault.holding&&!chained)detail=assault.complete?'Valley safe':'Defend the spillway';
+    }
+    text(this.status.querySelector('p')!,detail);
     text(this.status.querySelector(':scope > small')!,sim.assault&&!u.active?'':hint);
     (this.status.querySelector('.ironProgress i') as HTMLElement).style.width=(100*u.progress)+'%';
     if(!this.open)return;
@@ -132,8 +150,10 @@ export class IronHUD {
   /** Same hold, steer and release convention as the infantry order wheel. */
   input(){
     const g=this.game, inp=g.input,p=this.m.player;
+    const assault=this.m.colossus?.assault;
     const active=inp.active && g.state==='playing' && !g.ui.mapOpen && !g.ui.scoreOpen &&
-      !p.vehicle && p.state!=='dead' && !g.pc?.build.open && !g.ui.radialOpen;
+      !p.vehicle && p.state!=='dead' && !g.pc?.build.open && !g.ui.radialOpen &&
+      !assault?.complete && assault?.chains.phase!=='lost';
     this.control.hidden=!active || !inp.touchMode;
     if(!active){if(this.open)this.close();return false;}
     if(inp.down('Comma') && !this.open)this.show();
@@ -150,16 +170,23 @@ export class IronHUD {
     if(!inp.down('Comma'))this.close(true);
     return true;
   }
+  report(text:string){
+    const crew=this.alerts && /^(Nell|Rivet) · (.+)$/.exec(text);
+    return crew && this.alerts?.audio.speak(this.game,crew[2],crew[1]==='Nell');
+  }
   update(dt:number){
     if(this.game.state!=='playing'){
+      this.alerts?.audio.silence();
       if(this.open)this.close();
       this.control.hidden=true;
       return;
     }
     this.tick-=dt;
+    this.alerts?.update(this.open);
     if(this.tick<=0){this.refresh();this.tick=.12;}
   }
   dispose(){
+    this.alerts?.dispose();
     this.overlay.remove();this.control.remove();this.status.remove();
   }
 }

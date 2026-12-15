@@ -54,7 +54,7 @@ export interface Objective {
   search?:[number,number];
   crown?:{x:number;y:number;z:number;col?:Collider;nav:number[];broken?:boolean};
   idx: number; defIdx: number; def: ObjectiveDef; owner: number; control: number; n: number[]; contested: boolean; }
-export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast' | 'colossus' | 'propane'; collider?:Collider; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
+export interface TraceResult { t: number; type: 'none' | 'world' | 'ground' | 'water' | 'soldier' | 'vehicle' | 'beast' | 'colossus' | 'chain' | 'propane'; collider?:Collider; part: number; soldier: Soldier | null; vehicle: Vehicle | null; head: boolean; mat: number; nx: number; ny: number; nz: number; }
 export interface Grenade { id: number; pos: Vector3; vel: Vector3; fuse: number; owner: Soldier; rest: boolean; smoke: boolean; }
 interface Missile { pos: Vector3; dir: Vector3; range: number; owner: Soldier; aircraft: Vehicle }
 const muzzle = new Vector3(), shotDir = new Vector3();
@@ -467,7 +467,8 @@ export class Match {
         if(this.colossus.symmetric && target.id==='D') z+=team?-22:22;
         const escort=this.colossus.unit(team);
         if(escort && !this.colossus.symmetric && (Math.abs(escort.pos.x-target.x)<90 ||
-            this.colossus.assault && this.colossus.ready(team,idx))){
+            this.colossus.assault && (this.colossus.ready(team,idx) ||
+              target.id==='C' && this.colossus.assault.chains.stage==='C'))){
           // The escort sets up an intermediate aid post once it has reached
           // the approach. Leave room for the entire formation on the near bank.
           x=target.id==='C'?-260:target.id==='E'?166:target.x-88;
@@ -789,6 +790,18 @@ export class Match {
     this.hunt?.trace(r,ox,oy,oz,dx,dy,dz);
     this.frontier?.wild.trace(r,ox,oy,oz,dx,dy,dz);
     this.colossus?.trace(r,team,ox,oy,oz,dx,dy,dz);
+    // Only the player can break a glowing lock. Both the preview and the
+    // actual hit use the same nearest visible surface, including scenery.
+    const chains=shooter?.isPlayer && team===0 ? this.colossus?.assault?.chains : undefined;
+    if(chains)for(const side of [0,1] as const) {
+      const link=chains.sides[side];
+      if(!link.active)continue;
+      const {x,y,z}=link.lock, radius=chains.lockRadius;
+      const t=raySphere(ox,oy,oz,dx,dy,dz,x,y,z,radius);
+      if(t>=r.t || t<.01)continue;
+      r.t=t;r.type='chain';r.part=side;r.soldier=r.vehicle=null;r.head=false;r.mat=2;
+      r.nx=(ox+t*dx-x)/radius;r.ny=(oy+t*dy-y)/radius;r.nz=(oz+t*dz-z)/radius;
+    }
     if(shooter?.isPlayer)this.zombies?.field.trace(r,ox,oy,oz,dx,dy,dz);
     if(r.type!=='world')r.collider=undefined;
     return r;
@@ -1290,7 +1303,7 @@ export class Match {
         if(!target || struck.has(target))continue;
         struck.add(target);
         this.destruction.flame(target,p.x,p.y,p.z,s);
-      }else if(r.type==='soldier' || r.type==='vehicle' || r.type==='colossus'){
+      }else if(r.type==='soldier' || r.type==='vehicle' || r.type==='colossus'|| r.type==='chain'){
         const target=r.soldier??r.vehicle??this.colossus;
         if(!target)continue;
         if(struck.has(target))continue;
@@ -1307,6 +1320,8 @@ export class Match {
     if (r.type==='world' && r.collider) this.destruction.shot(r.collider,dmg,s);
     else if (r.type === 'beast') (this.hunt ?? this.frontier?.wild)?.hit(s, dmg, r.part);
     else if(r.type==='colossus') this.colossus?.hit(r.part,dmg,s);
+    else if(r.type==='chain' && s.isPlayer && (r.part===0 || r.part===1))
+      this.colossus?.assault?.chains.release(r.part,'hit');
     else if(r.type==='propane')this.zombies?.field.ignite(r.part);
     else if (r.type === 'soldier') this.hitSoldier(s, r.soldier!, dmg, head, weapon);
     else if (r.type === 'vehicle') {
@@ -1336,7 +1351,7 @@ export class Match {
       this.shatter(ox, oy, oz, dir.x, dir.y, dir.z, ray.t);
       if (!x && !y) center = ray;
       else ends.push(new Vector3(ox, oy, oz).addScaledVector(dir, ray.t));
-      if (!ray.collider && ray.type !== 'soldier' && ray.type !== 'beast' && ray.type !== 'vehicle' && ray.type !== 'colossus' && ray.type!=='propane') continue;
+      if (!ray.collider && ray.type !== 'soldier' && ray.type !== 'beast' && ray.type !== 'vehicle' && ray.type !== 'colossus' && ray.type!=='chain' && ray.type!=='propane') continue;
       const dmg = def.dmg / scatterPattern.length * Math.min(1, def.range / Math.max(.01, ray.t));
       const same = hits.find(({ray: h}) => h.type === ray.type && h.collider===ray.collider && h.soldier === ray.soldier && h.vehicle === ray.vehicle && h.part === ray.part);
       if (same) same.dmg += dmg;
@@ -1454,6 +1469,7 @@ export class Match {
   /** Apply damage. Returns true when the target went down or died. */
   damage(t: Soldier, amount: number, attacker: Soldier | null, head = false, explosive = false, weapon = '', source?: Structure): boolean {
     if (t.state !== 'alive') return false;
+    if(this.colossus?.assault?.complete)return false;
     if (this.zombies) {
       amount = this.zombies.damage(t,attacker,amount,head);
       if (amount <= 0) return false;

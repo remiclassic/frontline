@@ -1619,9 +1619,10 @@ export class UI {
       return [sx, sy];
     };
     const assault=m.colossus?.assault;
+    const rescuing=assault?.chains.sides.some(s=>s.active || s.winding);
     for (let i = 0; i < this.objMarks.length; i++) {
       const o = m.objectives[i], mark = this.objMarks[i], el = mark.el;
-      if (!m.known(o, p.team) || m.colossus && i!==nextIron) { mark.show(false); continue; }
+      if (rescuing || !m.known(o, p.team) || m.colossus && i!==nextIron) { mark.show(false); continue; }
       const s = proj(o.def.x, m.terrain.heightAt(o.def.x, o.def.z) + 11, o.def.z, true)!;
       const d = Math.hypot(o.def.x - p.pos.x, o.def.z - p.pos.z);
       if (assault && d < o.def.r || mobile && (d < o.def.r || (Math.abs(s[0]-W/2)<34 && Math.abs(s[1]-H/2)<31))) {
@@ -1710,7 +1711,7 @@ export class UI {
     this.frontierHUD?.markers(m,fx);
     this.zombieHUD?.markers(m,fx);
     for(const u of m.colossus?.units??[]){
-      if(u.team!==p.team||m.colossus!.riding(p)||assault&&!u.active)continue;
+      if(rescuing||u.team!==p.team||m.colossus!.riding(p)||assault&&!u.active)continue;
       const loc=u.trip?.from??u.ladder;
       if(Math.hypot(loc.x-p.pos.x,loc.z-p.pos.z)<70)
         fx(loc.x,loc.y+2,loc.z,loc===u.ladder?'LADDER':'PICKUP',COL.amber);
@@ -1787,7 +1788,7 @@ export class UI {
       setText($('tkF'),String(scores[pt]));setText($('tkE'),String(scores[1-pt]));
       $('tkFb').style.width=(100*scores[pt]/total)+'%';$('tkEb').style.width=(100*scores[1-pt]/total)+'%';
     }
-    setText($('timer'), tr ? 'TRAINING' : Number.isFinite(m.duration) ? fmtTime(m.duration - m.time) : fmtTime(m.time));
+    setText($('timer'), tr ? 'TRAINING' : Number.isFinite(m.duration) ? fmtTime(Math.max(0,m.duration - m.time)) : fmtTime(m.time));
     let zone = -1;
     const escortTarget=m.colossus ? ironTarget(m,pt) : -1;
     const assault=m.colossus?.assault;
@@ -1801,7 +1802,8 @@ export class UI {
       const mine = pt === 0 ? -o.control : o.control;
       bar.style.width = (known?Math.abs(o.control):o.search?.[pt]??0) * 100 + '%';
       bar.style.background = mine > 0 ? COL.friend : COL.enemy;
-      if ((!assault || i===escortTarget) && known && p.state === 'alive' && Math.hypot(p.pos.x - o.def.x, p.pos.z - o.def.z) < o.def.r) zone = i;
+      if ((!assault || i===escortTarget) && known && p.state === 'alive' &&
+          (assault ? assault.inside(o) : Math.hypot(p.pos.x - o.def.x, p.pos.z - o.def.z) < o.def.r)) zone = i;
     }
     const cap = $('capture');
     cap.classList.toggle('hidden', zone < 0);
@@ -1813,7 +1815,7 @@ export class UI {
       const status=gated ? zone===escortTarget?'AWAITING ESCORT':'SECTOR LOCKED' : label;
       const waking=assault && zone===0 && !m.colossus!.units[0].active;
       // The capture bar temporarily replaces the objective line, including on touch.
-      setText($('capLabel'), waking ? 'HOLD A · WAKING THE COLOSSUS' : assault && (assault.holding || zone===escortTarget && !gated && assault.wardCountdown)
+      setText($('capLabel'), waking ? 'HOLD A · WAKING THE COLOSSUS' : assault && (assault.holding || assault.chains.status || zone===escortTarget && !gated && assault.wardCountdown)
         ? m.mode.status(m,pt).toUpperCase()
         : o.crown?.broken?'BEACON SHATTERED':`${status} · ${o.def.id} ${o.def.name.toUpperCase()}`);
       const f = $('capF'), e = $('capE');

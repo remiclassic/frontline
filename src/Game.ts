@@ -1129,9 +1129,16 @@ export class Game {
       if(this.storyField&&m===this.match)this.story.settle(m);
       const won=m.winner===m.player.team;
       this.endT=m.hunt||m.frontier||m.zombies?1.5:3;
+      if(m.colossus?.assault?.revealing && this.state==='deploy'){
+        this.setSpectate(false);
+        this.state='playing';
+        this.ui.screen('none');
+        this.ui.hud(true);
+      }
       if(m.zombies)this.ui.toast(won?'Dawn breaks':'Hollow Night',m.endReason,won?'f':'e');
       else if(m.hunt)this.ui.toast('Beast Hunt', won?'Harvest secured':'Time expired',won?'f':'e');
       else if(m.frontier)this.ui.toast(m.endReason,'Extracted value · '+m.frontier.scores[m.player.team],m.frontier.extracted?'f':'e');
+      else if(m.colossus?.assault)this.ui.toast(won?'Valley saved':'Assault failed',m.endReason,won?'f':'e');
       else this.ui.toast('Match over', won?'Victory':m.winner<0?'Draw':'Defeat',won?'f':'e');
       this.audio.matchEnd(won);
     });
@@ -1603,7 +1610,9 @@ export class Game {
     m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean }) => { if (e.attacker.isPlayer) a.hit(e.killed, e.head); });
     m.ev.on('hurt', (e: { target: Soldier }) => { if (e.target.isPlayer) a.hurt(); });
     m.ev.on('capture', (e: { team: number; prev: number }) => a.capture(e.team === m.player.team || (e.team < 0 && e.prev !== m.player.team)));
-    m.ev.on('radio', (e: { text: string; name?: string; team?: number }) => a.radio(e.text.length, (e.name ?? '').length, e.team ?? 0));
+    m.ev.on('radio', (e: { text: string; name?: string; team?: number }) => {
+      if(!this.ironHud?.report(e.text))a.radio(e.text.length, (e.name ?? '').length, e.team ?? 0);
+    });
     m.ev.on('resupply', () => a.resupply());
     m.ev.on('revive', (e: { target: Soldier; by: Soldier }) => { if (e.target.isPlayer || e.by?.isPlayer) a.revive(); });
     m.ev.on('enterVehicle', (e: {s:Soldier; v:Vehicle; switched?:boolean}) => {
@@ -1778,7 +1787,7 @@ export class Game {
       });
       pc.ride.sample(p.vehicle,this.battleClock.alpha);
       simMs=performance.now()-s0;
-      if(issuing)inp.withoutControls(()=>pc.update(dt));
+      if(issuing || m.colossus?.assault?.revealing)inp.withoutControls(()=>pc.update(dt));
       else pc.update(dt);
       p.aimWeight=pc.ads;
       if(this.views)this.views.playerUsing=pc.using||pc.treatProg>0;
@@ -1821,6 +1830,26 @@ export class Game {
 
     if(this.film && m && this.state!=='results')this.film.record(this.hour,this.wx);
     const cam = this.gr.camera;
+    const assault=m?.colossus?.assault;
+    const reveal=assault?.revealing && this.state==='playing' && !this.photo;
+    // The deck can obscure the spillway and the view straight down into the
+    // gorge. Cut to a wide view only after the outcome is irreversible.
+    if(reveal){
+      const t=this.settings.data.reducedMotion?0:Math.min(6,assault.celebration);
+      if(assault.complete){
+        cam.position.set(538+t,106+t*.35,54-t);
+        cam.lookAt(592,91,-1);
+      }else{
+        cam.position.set(-173,73,73);
+        cam.lookAt(-228,46,-10);
+      }
+      const fov=cam.aspect<1?78:54;
+      if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
+      if(ui.mapOpen)ui.setMap(false);
+      if(ui.scoreOpen)ui.setScoreboard(false);
+      if(ui.radialOpen)ui.setRadial(false);
+      if(this.ironHud?.open)this.ironHud.close();
+    }
     if (this.photo && m && import.meta.env.DEV) {
       const P = this.photo, t = m.soldiers.find((q) => q.id === P.id);
       if (t) {
@@ -1852,7 +1881,7 @@ export class Game {
       if(m?.frontier)this.frontierSession?.view.update(dt);
       if(m?.zombies)this.zombieSession?.update();
       if(m?.colossus){
-        this.ironView?.update(m.over?0:dt);
+        this.ironView?.update(m.over && m.colossus.assault?.chains.phase!=='lost'?0:dt);
         this.reachBoundary?.update(cam.position,this.settings.data.reducedMotion);
         this.ironHud?.update(dt);
       }
@@ -1862,7 +1891,7 @@ export class Game {
         this.vm.setCharacter(CLASS_CHARACTER[m.player.cls] ?? 'fox',this.views?.lookFor(m.player.cls));
         this.vm.update(dt, this.pc, m);
       }
-      if (this.vm && (this.state !== 'playing' || this.photo || m?.player.showBody || this.pc?.build.open)) this.vm.root.visible = false;
+      if (this.vm && (reveal || this.state !== 'playing' || this.photo || m?.player.showBody || this.pc?.build.open)) this.vm.root.visible = false;
       if(!this.cinema){
         this.groundTrails.update(baseDt);
         this.effects.update(dt, cam, m);
@@ -1884,7 +1913,8 @@ export class Game {
     }
     this.audio.update(dt,vehicles,inBattle,cue,m?.battle.mode==='siege',this.gr.snowing);
     if (this.world.blink) this.world.blink.visible = Math.sin(now * 0.004) > 0.2;
-    if(this.state!=='paused' && !this.settings.data.reducedMotion) this.world.animateLandmarks?.(dt);
+    if(this.state!=='paused' && !this.settings.data.reducedMotion && !(assault?.holding && assault.chains.blocked))
+      this.world.animateLandmarks?.(dt);
     this.world.water.position.y = Math.sin(now * 0.0007) * 0.04;
     this.still?.update(dt);
     if(this.state!=='paused'||this.still) {
@@ -1920,7 +1950,7 @@ export class Game {
     }
     const r0 = performance.now();
     this.still?.render();
-    const glass=this.state==='playing' && this.pc?.scoped && m?.player.slot.def.kind==='optic'
+    const glass=!reveal && this.state==='playing' && this.pc?.scoped && m?.player.slot.def.kind==='optic'
       && !m.player.vehicle && !this.input.touchMode && !this.ui.mapOpen &&
       this.gr.q.post >= 2;
     this.ui.mech.tick(dt);

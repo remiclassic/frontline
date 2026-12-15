@@ -883,6 +883,14 @@ export class PlayerController {
       const dd = o.dist2(s);
       if (dd < bd && m.canReachPatient(s,o)) { bd = dd; downMate = o; }
     }
+    // Don't hide a time-critical release behind a nearby casualty or cache.
+    if (m.colossus?.assault && !this.ladder && !s.dragging && !this.treatProg &&
+        !inp.down('KeyK') && !inp.down('KeyF') && !inp.hit('KeyJ') && m.colossus.rescueAction(s)) {
+      const key=inp.touchMode?'E':inp.padActive?'Y':keyName(this.settings.data.binds.KeyE||'KeyE');
+      this.prompt='['+key+'] '+m.colossus.interaction(s);
+      if(on && inp.hit('KeyE'))m.colossus.interact(s);
+      return;
+    }
     // Face a parked vehicle to reboard it even when its cargo is on a pad.
     // Turning away leaves Use available for a nearby cache or evac call.
     if(m.frontier && !s.dragging && !this.ladder && !this.treatProg && !inp.down('KeyK') &&

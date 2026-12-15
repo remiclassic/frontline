@@ -11,7 +11,9 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 
 ## The Golden Crown Warcamp
 
-Run `npm run dev` and open [play.html](play.html). **Play Titan’s Reach** starts a 15-minute Breakthrough assault as Squad Leader, Rifleman or Medic. Enter the ring at A to wake the Colossus. Follow the squad across the pass, then hold the sanctuary at G for 25 seconds. Leaving the ring pauses your hold.
+Run `npm run dev` and open [play.html](play.html). **Play Titan’s Reach** starts a 15-minute Breakthrough assault as Squad Leader, Rifleman or Medic. Wake the Colossus at A and bring its wheel to the dam before the valley floods. Use the lowered hand to ride to the deck.
+
+Free the giant’s arms by hitting glowing locks, pulling release levers on foot or using the matching deck tower. The towers share an 18-second cooldown. At the Great Divide, saving the palm gets the volunteers across and saving the shield protects them. Save both for an immediate far-bank spawn. If the wheel slips, free either arm before it falls. At the Iron Gate, free the breaching arm. Stay on deck or inside G for 25 seconds of fitting time and release the last wrist lock to open the spillway.
 
 Each capture from A through F offers an upgrade for the rest of the match. Vanguard reduces damage, Commander recruits and heals nearby allies, and Scout speeds stamina and ability recovery. Volunteers also join at B and D. Hold Q for squad orders or use the map. **Play Again** starts a fresh run.
 

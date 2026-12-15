@@ -26,6 +26,7 @@
   .march-kicker svg {width:2.5em;height:2.5em}
   #wc-title {font:700 min(11vw,4.6em)/1 var(--royal-heading);margin:.22em 0}
   p {font-size:1.18em;max-width:29em;line-height:1.5;color:#f3ebdc}
+  p strong {font-weight:650;color:#ffda8e}
   .march-roles {display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin:2.2em 0 .85em}
   .march-roles button {padding:.73em .48em;gap:.54em;background:#101b28db;border-color:#a9b3bd70}
   .march-roles button[aria-pressed=true] {background:#42341feb;border-color:#ffcf77;box-shadow:inset 0 -3px #efba60}

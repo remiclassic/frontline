@@ -112,7 +112,7 @@ test('returning for stragglers keeps C and its camp open, with the ladder above 
   } finally { done(); }
 });
 
-test('a rally respects the bridge lock and opens a forward post only after the crossing', () => {
+test('a rally respects the bridge lock and leaves the forward post and ward to the player', () => {
   const {m, enter, secure, unit, done} = assault();
   try {
     secure(0); secure(1);
@@ -131,32 +131,48 @@ test('a rally respects the bridge lock and opens a forward post only after the c
     m.mode.tick(m,.1);
     expect(unit.pulseAt).toBe(m.time);
     expect(enemy.state).toBe('down');
-    expect(m.spawnPoints(0)[0].x).toBeGreaterThan(-175);
+    expect(m.spawnPoints(0)[0].x).toBeLessThan(-235);
+    expect(m.colossus!.wardReadyIn(unit)).toBe(0);
     expect(m.objectives[2].owner).toBe(1);
     secure(2);
     expect(m.colossus!.assault!.post).toBeUndefined();
   } finally { done(); }
 });
 
-test('the final counterattack keeps G marked and counts only time spent in the ring', () => {
-  const {m, enter, secure, done} = assault();
+test('the wheel waits for the Colossus and the player, then stops at the final lock until freed', () => {
+  const {m, enter, secure, unit, done} = assault();
   try {
     m.objectives.forEach((_,i)=>secure(i));
     expect(ironTarget(m,0)).toBe(6);
     expect(ironTarget(m,1)).toBe(6);
     expect(m.mode.verdict(m)).toBeNull();
     enter(6);
+    const a=m.colossus!.assault!;
+    m.mode.tick(m,5);
+    expect(a.holdProgress).toBe(0);
+    unit.active=true;
+    unit.target=6;
+    unit.pos.set(582,59,-15);
     m.mode.tick(m,10);
     enter(5);
     m.mode.tick(m,20);
     expect(m.colossus!.assault!.holdProgress).toBeCloseTo(.4);
-    expect(m.mode.status(m,0)).toContain('Enter G · 15s');
+    expect(m.mode.status(m,0)).toContain('Enter G or board the deck · 15s');
     m.time = m.duration;
     expect(m.mode.verdict(m)?.winner).toBe(1);
     m.time -= 30;
     enter(6);
     m.mode.tick(m,15);
+    expect(a.holdProgress).toBeCloseTo(.45);
+    a.chains.tick(3);
+    m.mode.tick(m,15);
+    expect(a.holdProgress).toBeCloseTo(.45);
+    expect(a.chains.release(1,'hit')).toBe(true);
+    m.mode.tick(m,15);
     expect(m.colossus!.assault!.holdProgress).toBe(1);
+    m.time=m.duration+1;
+    expect(m.mode.verdict(m)).toBeNull();
+    m.mode.tick(m,6);
     expect(m.mode.verdict(m)?.winner).toBe(0);
   } finally { done(); }
 });

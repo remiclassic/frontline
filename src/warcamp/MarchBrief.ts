@@ -19,7 +19,7 @@ export function marchBrief(selected:MarchRole) {
   </div><div class="march-brief">
     <div class="march-kicker">${warIcon('iron')} Woodland Realms &nbsp; / &nbsp; Breakthrough</div>
     <h2 id="wc-title">Titan’s Reach</h2>
-    <p>Lead your squad alongside the Iron Colossus. Capture seven sectors and hold the sanctuary before time runs out.</p>
+    <p>Ride the Iron Colossus. Break the chains that catch its arms and <strong>deliver the spillway wheel</strong> before the valley floods.</p>
     <div class="march-roles" role="group" aria-label="Choose your starting role">
       ${roles.map(([id,hint])=>`<button data-camp="march-role:${id}" aria-pressed="${selected===id}">
         <span class="march-art" aria-hidden="true"></span><span>${CLASSES[id].name}<small>${hint}</small></span>

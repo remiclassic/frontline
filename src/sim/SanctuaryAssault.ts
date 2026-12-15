@@ -1,4 +1,5 @@
 import type { Match, Objective } from './Match';
+import { ReachChains } from './ReachChains';
 
 /** Per-run rules for the guided assault. The shared Breakthrough rules still
  * own the seven captures, route works, reinforcements and ticket economy. */
@@ -6,13 +7,17 @@ export class SanctuaryAssault {
   private nextRally = Infinity;
   private blockadeUntil = 0;
   private elapsed = 0;
-  /** Once the route is open, the first rally establishes a forward post on
-   * the far bank or the upper terrace, out of the capture ring. */
+  private reportAt = 1;
+  private report = 'Nell · That wheel opens the spillway. Get it to the dam before the river reaches the rooftops.';
+  /** The landing party earns C. A relief column can still reinforce E. */
   post?: {x:number; z:number};
   readonly hold = 25;
   holding = false;
+  celebration = 0;
+  readonly chains: ReachChains;
 
   constructor(private m: Match) {
+    this.chains = new ReachChains(m,m.colossus!.units[0]);
     m.ev.on('dead', ({target}) => {
       if (target.team === 0) target.respawnT = Math.min(target.respawnT, 5);
       else if (!this.holding) target.respawnT = Math.max(target.respawnT, this.blockadeUntil - m.time);
@@ -21,46 +26,76 @@ export class SanctuaryAssault {
 
   inside(o: Objective) {
     const p = this.m.player;
+    if (this.holding && o.def.id === 'G' && this.m.colossus!.platforms.riders.get(p)?.surface === 'deck')
+      return p.state === 'alive' && this.parked;
     return p.state === 'alive' && Math.hypot(p.pos.x-o.def.x, p.pos.z-o.def.z) < o.def.r;
   }
 
+  get parked() {
+    const u = this.m.colossus!.units[0];
+    return !u.trip && Math.hypot(u.pos.x-582,u.pos.z+15)<1;
+  }
   get complete() { return this.elapsed >= this.hold; }
+  get revealing() { return this.complete || this.chains.phase==='lost'; }
   get holdProgress() { return Math.min(1,this.elapsed/this.hold); }
 
   capture(o: Objective) {
     const m = this.m;
+    this.chains.capture(o);
     this.nextRally = m.time + 65;
     this.blockadeUntil = 0;
     this.post = undefined;
     // A new supply line refuels the escort for the next crossing.
     m.colossus!.units[0].power = 100;
+    const report = o.def.id==='C' ? 'Nell · Water’s over the towpath. We’re moving everyone uphill.' :
+      o.def.id==='E' ? 'Rivet · I can see the dam. Get us through that gate!' :
+      o.def.id==='F' ? 'Nell · The river’s at the windows. We’re counting on you.' : '';
+    if (report) { this.reportAt=m.time+5; this.report=report; }
     if (o.def.id !== 'G') return;
     this.holding = true;
+    this.report = '';
+    m.colossus!.units[0].order=undefined;
     // The last reserve wave runs in from beyond the sanctuary.
     for (const s of m.teams[1]) {
       if (s.state === 'dead' && Number.isFinite(s.respawnT)) s.respawnT = Math.min(s.respawnT, 1);
     }
-    m.notice('Counterattack! Stay inside G for 25 seconds');
+    m.notice('Defend the wheel · Stay on deck or inside G',true);
   }
 
   tick(o: Objective, dt: number) {
     const m = this.m;
     const u = m.colossus!.units[0];
+    if (this.report && m.time >= this.reportAt && m.player.state==='alive' && !this.chains.blocked) {
+      m.radio(0,null,[this.report],{},true);
+      this.report='';
+    }
+    if (o.def.id==='C' && !this.post && this.chains.banner==='secured')
+      this.post={x:-160,z:36};
     if (this.holding) {
-      if (this.inside(o)) this.elapsed += dt;
-      if (this.complete) u.pulseAt = m.time;
+      if (this.complete) { this.celebration+=dt; return; }
+      if (!this.parked || this.chains.blocked || !this.inside(o)) return;
+      // A long frame cannot skip the wrist trap. The chain controller
+      // latches on the next simulation step and owns the resume decision.
+      const limit=this.chains.stage==='G' && this.chains.phase==='resolved' ? this.hold : this.hold*.45;
+      this.elapsed = Math.min(limit,this.elapsed+dt);
+      if (this.complete) {
+        u.pulseAt=m.time;
+        u.shieldUntil=m.time+8;
+        m.radio(0,null,['Nell · The water’s falling! Everyone’s clear. You did it.'],{},true);
+        m.notice('Spillway open · The valley is safe',true);
+      }
       return;
     }
+    if (this.chains.blocked || this.chains.boarding) return;
     // A prolonged stalemate opens a window for a coordinated push. A rally
     // never grants ownership or skips the bridge, lift or breach operation.
     if (m.time < this.nextRally || !m.colossus!.ready(0, o.idx)) return;
     this.nextRally = m.time + 60;
-    if (o.def.id === 'C') this.post = {x:-160, z:36};
     if (o.def.id === 'E') this.post = {x:230, z:35};
     this.blockadeUntil = m.time + 30;
     u.pulseAt = m.time;
     u.power = Math.max(65, u.power);
-    u.shieldUntil = Math.max(u.shieldUntil, m.time + 24);
+    if (!this.chains.shieldLost) u.shieldUntil = Math.max(u.shieldUntil, m.time + 24);
     const boosted = this.inside(o);
     for (const s of m.teams[1]) {
       if (s.state === 'dead') s.respawnT = Math.max(s.respawnT, 30);
@@ -79,7 +114,12 @@ export class SanctuaryAssault {
   }
 
   status(o: Objective) {
-    if (this.holding) return (this.inside(o) ? 'Hold G' : 'Enter G') + ' · ' + Math.ceil(this.hold-this.elapsed) + 's left';
+    if (this.complete) return 'Spillway open · The water is falling';
+    if (this.chains.status) return this.chains.status;
+    if (this.holding) {
+      if (!this.parked) return 'G · Guide the wheel to the dam';
+      return (this.inside(o) ? 'Fitting the wheel' : 'Enter G or board the deck') + ' · ' + Math.ceil(this.hold-this.elapsed) + 's left';
+    }
     if (o.idx === 0) {
       if (!this.inside(o)) return 'Enter the ring at A';
       return this.m.colossus!.units[0].active ? 'Hold A · Secure the encampment' : 'Hold A · Wake the Colossus';

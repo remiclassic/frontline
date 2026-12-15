@@ -113,8 +113,15 @@ try {
     const g=m.objectives.at(-1);
     for(const o of m.objectives){o.owner=0;o.control=-1;}
     m.player.pos.set(g.def.x,m.terrain.heightAt(g.def.x,g.def.z),g.def.z);
+    const u=m.colossus.units[0];
+    u.active=true;
+    u.target=g.idx;
+    u.pos.set(582,59,-15);
     m.ev.emit('capture',{obj:g,team:0});
-    m.mode.tick(m,24);
+    m.mode.tick(m,11.25);
+    m.colossus.assault.chains.tick(3);
+    if(!m.colossus.assault.chains.release(1,'hit'))throw Error('Wrist did not latch');
+    m.mode.tick(m,13);
   });
   await page.locator('[data-act=again]:visible').first().waitFor();
   assert.equal(await page.evaluate(()=>window.__game.match.winner),0);

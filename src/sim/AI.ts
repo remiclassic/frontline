@@ -1429,6 +1429,17 @@ export class AISystem {
     // called over by the player
     const helping = b.assist && t < b.assistT && b.assist.state !== 'dead';
     if (!helping) b.assist = null;
+    // Meet the hand even when the squad leader is high above on the deck.
+    const chains=m.colossus?.assault?.chains;
+    if (chains && !helping && !s.dragging && (b.order==='none'||b.order==='follow'||chains.volunteer===s)) {
+      const point=chains.focus(s);
+      if(point && (chains.blocked || chains.volunteer===s || chains.boarding)) {
+        b.goal=-1;
+        b.gx=point.x; b.gz=point.z;
+        b.state=Math.hypot(s.pos.x-b.gx,s.pos.z-b.gz)<2?AIState.Idle:AIState.Move;
+        return;
+      }
+    }
     // A distant volunteer should close the gap instead of staying behind
     // to chase every contact. Nearby threats and medical work still win.
     const catchUp = this.companions && b.order === 'follow' && s.team === m.player.team &&

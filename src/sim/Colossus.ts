@@ -3,6 +3,7 @@ import { clamp, damp, dampAngle, lerp, smoothstep, yawTo } from '../core/math';
 import { MAP_HALF } from '../world/Layout';
 import { raySphere } from '../world/Colliders';
 import { award, ColossusPlatforms, landing, localPoint } from './ColossusPlatforms';
+import { reachFittingPalm } from './ReachFitting';
 import type { Match, TraceResult } from './Match';
 import type { Soldier } from './Soldier';
 import type { SanctuaryAssault } from './SanctuaryAssault';
@@ -24,6 +25,7 @@ export const PART_NAMES:Record<Part,string>={
   deck:'Deck',shield:'Defenses',bridge:'Bridge',sensor:'Sensors',armor:'Armor'
 };
 export type ColossusState='Dormant'|'Activating'|'Following'|'Advancing'|'Waiting for infantry'|
+  'Pinned'|'Guarding the crossing'|'Fitting the wheel'|'Spillway open'|
   'Transporting'|'Building bridge'|'Clearing road'|'Breaching'|'Protecting'|'Defending'|
   'Requesting repairs'|'Recovering'|'Emergency extraction'|'Holding'|'Regrouping'|'Lifting'|'Deploying ramp';
 
@@ -71,6 +73,9 @@ interface Trip {
   phase:'approach'|'lower'|'board'|'carry'|'dock'|'release'|'withdraw';
   dismount:boolean;
   automatic:boolean;
+  /** A fixed mooring at the Divide. The hand stays low until the chains resolve. */
+  crossing?:boolean;
+  returning?:boolean;
 }
 export class IronColossus {
   readonly pos=new Vector3();
@@ -92,6 +97,7 @@ export class IronColossus {
   active=false;
   shieldUntil=0;
   pulseAt=-Infinity;
+  wardAt=-Infinity;
   nextScan=0;
   nextAssist=0;
   nextRescue=0;
@@ -158,7 +164,7 @@ export class Colossus {
   constrain(s:Soldier){this.platforms.constrain(s);}
   protect(s:Soldier) {
     const u=this.unit(s.team);
-    return u && u.shieldUntil>this.m.time && !disabled(u,'shield') &&
+    return u && !this.assault?.chains.shieldLost && u.shieldUntil>this.m.time && !disabled(u,'shield') &&
       (this.riding(s)||dist(u.pos,s.pos)<38) ? .65 : 1;
   }
   private front(u:IronColossus) {
@@ -176,6 +182,9 @@ export class Colossus {
     const u=this.unit(team), o=this.m.objectives[idx];
     if(!u || !o || !u.active) return false;
     const key=o.def.id;
+    const chains=this.assault?.chains;
+    if(chains?.blocked && chains.stage===key) return false;
+    if(key==='C' && this.assault && (u.trip?.crossing || chains?.boarding || chains?.banner==='raising')) return false;
     if(key==='C' && !this.open(u,'bridge') && !team) return false;
     if(key==='D' && !this.open(u,'city')) return false;
     if(key==='E' && !team && !u.lifted) return false;
@@ -209,6 +218,8 @@ export class Colossus {
   focus(s:Soldier) {
     const u=this.unit(s.team);
     if(!u || s.state!=='alive' || s.vehicle || this.riding(s)) return null;
+    const task=this.assault?.chains.focus(s);
+    if(task)return task;
     if(s.cls==='engineer' && (u.repairUntil>this.m.time || this.damaged(u)) && dist(s.pos,u.pos)<120)
       return u.ladder;
     const p=this.pickupPoint(u);
@@ -242,8 +253,12 @@ export class Colossus {
     if(!u.active && this.assault && cmd==='advance') return this.assault.status(m.objectives[0]);
     if(!u.active && cmd!=='advance' && cmd!=='repair') return 'Waiting for activation';
     if(cmd==='repair') return this.damaged(u)||u.power<90||u.hp[this.worst(u)]<100?'':'Systems healthy';
-    if(cmd==='cover') return disabled(u,'shield')?'Defenses disabled':u.power<16?'Low power':u.shieldUntil>m.time?'Cover active':'';
+    if(cmd==='cover') return this.assault?.chains.shieldLost?'Shield arm pinned':disabled(u,'shield')?'Defenses disabled':u.power<16?'Low power':u.shieldUntil>m.time?'Cover active':'';
     if(cmd==='pickup' && this.canBoard(s,u)) return '';
+    if(this.assault?.holding)return 'Fitting the wheel';
+    if(this.assault?.chains.blocked)return 'Free the arm first';
+    if(this.assault && u.target===2 && u.completed.has('bridge') && !this.assault.chains.stage)return 'Boarding at the Divide';
+    if(this.assault?.chains.liftLost && (cmd==='pickup'||cmd==='lift'||cmd==='evac'||cmd==='ramp'))return 'Cross on foot · Palm pinned';
     if(u.trip || u.operation) return 'Operation in progress';
     if(cmd==='advance'||cmd==='hold'||cmd==='regroup'||cmd==='follow') {
       if(m.squads[s.team]?.[s.squad]?.leader!==s && !m.commanding && s.cls!=='leader') return 'Squad leader only';
@@ -252,6 +267,7 @@ export class Colossus {
     }
     const w=workFor(cmd);
     if(w) {
+      if(this.assault && m.objectives[u.target].def.id!==({bridge:'C',city:'D',gate:'F'} as const)[w])return 'Outside sector';
       if(this.open(u,w)) return 'Route already open';
       if(this.nextWork(u)!==w && dist(u.pos,REACH_ROUTE[w])>80) return 'Outside sector';
       if(w==='bridge' && disabled(u,'bridge')) return 'Repair bridge gear';
@@ -301,19 +317,34 @@ export class Colossus {
     return true;
   }
 
+  rescueAction(s:Soldier) {
+    const chains=this.assault?.chains;
+    if(!chains || s.state!=='alive' || s.draggedBy || s.vehicle)return false;
+    if(chains.leverAt(s)!==undefined)return true;
+    const r=this.platforms.riders.get(s);
+    return !!r && !r.unit.ramp && chains.sides[r.x<0?0:1].active && this.atProjector(s,r.unit);
+  }
   interaction(s:Soldier):string {
     if(s.vehicle || s.state!=='alive'||s.dragging || s.draggedBy) return '';
     const u=this.unit(s.team);
     if(this.available(s,'sabotage')) return 'Disrupt enemy power';
     if(!u) return '';
+    if(this.assault?.chains.leverAt(s)!==undefined)return 'Pull chain release';
     if(this.canBoard(s,u)) return 'Board lowered hand';
     const rider=this.platforms.riders.get(s);
     if(rider) {
       if(rider.surface!=='deck'||u.ramp>0) return '';
       if(rider.x<-3 && Math.abs(rider.z-2)<4) return 'Descend armor ladder';
-      if(this.atProjector(s,u)) return 'Fire ward pulse · 12 energy';
+      if(this.atProjector(s,u)) {
+        const side=rider.x<0?0:1;
+        if(this.assault?.chains.sides[side].active)return 'Snap '+(side?'right':'left')+' chain · 12 energy';
+        if(this.assault?.chains.blocked)return '';
+        return 'Fire ward pulse · 12 energy';
+      }
+      if(this.assault?.chains.blocked)return '';
       return this.available(s,'cover')?'Activate deck defenses':'';
     }
+    if(this.assault && u.target===1 && dist(s.pos,u.pos)<90 && this.available(s,'ramp'))return 'Ride to the deck';
     if(!this.inReach(s,u)) return '';
     if(!u.active) return this.assault ? '' : 'Prime Colossus core';
     if(!disabled(u,'deck') && u.ladder.distanceTo(s.pos)<4) return 'Climb armor ladder';
@@ -328,7 +359,10 @@ export class Colossus {
     if(!hint) return false;
     if(this.available(s,'sabotage')) return this.command(s,'sabotage');
     const u=this.units[s.team],r=this.platforms.riders.get(s);
+    const lever=this.assault?.chains.leverAt(s);
+    if(lever!==undefined)return this.assault!.chains.release(lever,'lever');
     if(this.canBoard(s,u)) return this.command(s,'pickup');
+    if(!r && this.assault && u.target===1 && dist(s.pos,u.pos)<90 && this.available(s,'ramp'))return this.command(s,'ramp');
     if(!u.active) {
       if((this.service.get(s)??0)>this.m.time) return false;
       u.state='Activating';u.progress=Math.min(1,u.progress+.35);
@@ -340,7 +374,8 @@ export class Colossus {
       else if(this.atProjector(s,u)) {
         const m=this.m;
         u.power-=12;
-        u.pulseAt=m.time;
+        u.wardAt=u.pulseAt=m.time;
+        const released=this.assault?.chains.release(r.x<0?0:1,'ward');
         let spotted=0;
         for(const q of m.enemiesOf(s.team)){
           if(q.state!=='alive'||q.vehicle||dist(q.pos,u.pos)>48)continue;
@@ -348,9 +383,9 @@ export class Colossus {
           m.suppressSoldier(q,.85);
           spotted++;
         }
-        u.shieldUntil=Math.max(u.shieldUntil,m.time+(s.cls==='crewman'?12:6));
+        if(!this.assault?.chains.shieldLost)u.shieldUntil=Math.max(u.shieldUntil,m.time+(s.cls==='crewman'?12:6));
         if(spotted)award(m,s,Math.min(spotted,5)*5,'Deck defense');
-        m.notice(spotted?'Ward pulse · '+spotted+' contacts':'Ward pulse · perimeter clear');
+        if(!released)m.notice(spotted?'Ward pulse · '+spotted+' contacts':'Ward pulse · perimeter clear');
       }
       else return this.command(s,'cover');
     } else if(u.ladder.distanceTo(s.pos)<4 && !disabled(u,'deck')) this.platforms.attach(s,u,'ladder');
@@ -360,10 +395,14 @@ export class Colossus {
   }
 
   /** Either forward tower can discharge the ward. Both share the same core. */
+  wardReadyIn(u:IronColossus) {
+    if(disabled(u,'shield') || u.power<12)return Infinity;
+    return Math.max(0,(this.assault?u.wardAt:u.pulseAt)+18-this.m.time);
+  }
   private atProjector(s:Soldier,u:IronColossus) {
     const r=this.platforms.riders.get(s);
     return r?.surface==='deck' && Math.abs(r.x)>3 && Math.abs(r.z+6)<3 &&
-      !disabled(u,'shield') && u.power>=12 && this.m.time-u.pulseAt>18;
+      this.wardReadyIn(u)===0;
   }
 
   private serviceUnit(s:Soldier,u:IronColossus) {
@@ -549,13 +588,14 @@ export class Colossus {
     }
     if(foe) {
       u.look.copy(foe.pos);
-      if(guarding && u.threats && u.power>12) u.shieldUntil=Math.max(m.time+1,u.shieldUntil);
-      if(u.threats && u.power>30 && u.shieldUntil<m.time-10 && !disabled(u,'shield')) {
+      if(!this.assault?.chains.shieldLost && guarding && u.threats && u.power>12) u.shieldUntil=Math.max(m.time+1,u.shieldUntil);
+      if(!this.assault?.chains.shieldLost && u.threats && u.power>30 && u.shieldUntil<m.time-10 && !disabled(u,'shield')) {
         u.shieldUntil=m.time+5; u.power-=8;
       }
     } else if(!u.active && m.player.team===u.team) u.look.copy(m.player.pos);
     else u.look.copy(u.destination);
-    if(casualty && u.active && !u.trip && !u.operation && !u.order &&
+    if(casualty && u.active && !u.trip && !u.operation && !u.order && !this.assault?.holding &&
+       !this.assault?.chains.blocked && !this.assault?.chains.liftLost &&
        !this.nextWork(u) && !this.liftNeeded(u) && m.time>=u.nextRescue && !disabled(u,'sensor') &&
        (casualty.isPlayer || u.escorts>=3 && u.speed<1)) {
       if(this.request(u,casualty,'evac',true)) u.nextRescue=m.time+74;
@@ -623,7 +663,7 @@ export class Colossus {
     }
     if(u.shieldUntil>m.time) u.state='Protecting';
     else u.state=u.threats?'Defending':'Waiting for infantry';
-    if(m.time>=u.nextAssist && !u.order) {
+    if(m.time>=u.nextAssist && !u.order && !this.assault?.chains.liftLost) {
       const goal=m.objectives[u.target]?.def;
       if(!goal) return;
       // Return for squads held up on the near bank, even after deployment.
@@ -676,11 +716,25 @@ export class Colossus {
       award(m,s,s===op.requested?60:25,'Escort · '+r.state);
     u.power=Math.max(0,u.power-(gate?18:11));
     u.operation=undefined;u.progress=0;u.waiting=0;
-    if(bridge) {
+    if(bridge && !this.assault) {
       const q=m.teams[u.team].find(s=>s.ai && !this.riding(s) && !s.vehicle && s.state==='alive' &&
         dist(s.pos,{x:r.x-u.sign*39,z:r.z})<15);
       if(q && this.request(u,q,'pickup',true)) u.nextAssist=m.time+30;
     }
+  }
+
+  /** Moor the hand before the traps close. It is a normal moving platform,
+   * but its pickup point must not follow a volunteer off the near bank. */
+  private moor(u:IronColossus) {
+    const m=this.m, chains=this.assault!.chains;
+    const from=landing(m,-245,0,undefined,10,32),to=landing(m,-165,0,undefined,18,32);
+    if(!from || !to)return;
+    u.order=undefined;
+    u.speed=0;
+    u.trip={kind:'pickup',hand:1,from,to,start:u.palms[1].clone(),root:u.pos.clone(),
+      requested:chains.volunteer??m.player,passengers:new Set(),elapsed:0,seconds:0,
+      phase:'lower',dismount:false,automatic:true,crossing:true};
+    u.nextAssist=m.time+60;
   }
 
   private request(u:IronColossus,s:Soldier,kind:Request,automatic:boolean) {
@@ -780,19 +834,35 @@ export class Colossus {
       if(f>=1) next(t.dismount?'dock':'board');
     } else if(t.phase==='board') {
       palm.copy(t.start);
+      const chains=t.crossing?this.assault?.chains:undefined;
+      if(chains?.phase==='resolved' && chains.liftLost) {
+        // Everyone steps off at the original lip before the arm withdraws.
+        t.to.copy(t.from);
+        t.returning=true;
+        next('release');
+        return;
+      }
+      if(chains?.volunteer)t.requested=chains.volunteer;
+      for(const q of t.passengers)if(!this.riding(q))t.passengers.delete(q);
       for(const q of m.teams[u.team]) {
         if(this.riding(q)||q.state==='dead'||q.vehicle||q.draggedBy||q.dragging||q.climbing || q.airborne) continue;
+        if(q.isPlayer && chains)continue; // player chooses whether to board
         if(q!==s && (q.isPlayer || q.state==='alive' && (t.kind==='evac' || q.squad!==s.squad && !t.automatic))) continue;
         if(dist(q.pos,palm)>6.45 || Math.abs(q.pos.y-palm.y)>2.6) continue;
+        if(chains && t.passengers.size>=6 && q!==t.requested)continue;
         if(t.passengers.size>=8) break;
         this.platforms.attach(q,u,'palm',t.hand);
         t.passengers.add(q);
+      }
+      if(chains && (chains.blocked || chains.boarding)) {
+        t.elapsed=0;
+        return;
       }
       // Leave time to reach the hand even if the requester was still moving as it lowered.
       const nearby=m.player.team===u.team && m.player.state==='alive' && !this.riding(m.player) &&
         t.kind!=='evac' && dist(m.player.pos,palm)<18;
       if(t.elapsed<(nearby?4:1.45)) return;
-      if(s.isPlayer && !t.passengers.has(s)) m.notice('Missed pickup · stay by the lowered hand');
+      if(!chains && s.isPlayer && !t.passengers.has(s)) m.notice('Missed pickup · stay by the lowered hand');
       if(!t.passengers.size) { finish();return; }
       t.seconds=ramp?4:Math.max(4.5,dist(t.from,t.to)/10);
       next('carry');
@@ -841,7 +911,7 @@ export class Colossus {
       for(const q of t.passengers) {
         if(!this.riding(q)) continue;
         if(!this.platforms.disembark(q,t.to)) {pending=true;continue;}
-        u.transported++;
+        if(!t.returning)u.transported++;
         if(q.state==='down' && t.kind==='evac') {
           const medic=m.teams[u.team].find(p=>p.cls==='medic' && p.state==='alive' && dist(p.pos,q.pos)<12);
           m.revive(q,medic??q);
@@ -856,7 +926,7 @@ export class Colossus {
         if(other) { t.to=other;t.root.copy(u.pos);t.seconds=6;next('carry'); }
         return;
       }
-      if(!ramp) {
+      if(!ramp && !t.returning) {
         u.trips++;
         if(t.kind==='lift' && t.to.x>=215 && t.from.x<211) u.lifted=true;
         award(m,s,10+5*t.passengers.size,'Squad transport');
@@ -867,7 +937,9 @@ export class Colossus {
   }
   private animate(u:IronColossus,dt:number) {
     const m=this.m;
-    const resting=!u.active?1-u.progress:u.state==='Requesting repairs'||u.state==='Recovering'?1:0;
+    const chains=this.assault?.chains;
+    const resting=!u.active?1-u.progress:u.state==='Requesting repairs'||u.state==='Recovering'||
+      chains?.phase==='slipping'||chains?.phase==='lost'?1:0;
     u.kneel=damp(u.kneel,resting,2.4,dt);
     u.deck.copy(u.pos);u.deck.y+=42-8*u.kneel;
     const lastY=u.ladder.y;
@@ -878,9 +950,16 @@ export class Colossus {
     u.ladder.y=lastY+clamp(bottom-lastY,-10*dt,10*dt);
     for(const hand of [0,1] as const) {
       if(u.trip?.hand===hand && u.trip.phase!=='approach' || u.operation && hand===(disabled(u,'right')?0:1)) continue;
+      if(hand===1 && this.assault?.holding && this.assault.parked) {
+        reachFittingPalm(u,this.assault.holdProgress,u.palms[hand]);
+        continue;
+      }
       const side=hand?1:-1,cycle=Math.sin(m.time*(u.speed>.2?1.35:.72)+hand*Math.PI);
       const guard=u.shieldUntil>m.time;
-      localPoint(u,point,side*(guard?15:21), (guard?9:16)-u.kneel*6+cycle*.7,
+      if(chains?.sides[hand].active) localPoint(u,point,side*23,5+cycle*.35,-28);
+      else if(hand===0 && guard && chains && (u.target===1 || u.target===2))
+        localPoint(u,point,-11,22+cycle*.7,-34);
+      else localPoint(u,point,side*(guard?15:21), (guard?9:16)-u.kneel*6+cycle*.7,
         (guard?-30:-25)+cycle*(u.speed>.2?3:1));
       u.palms[hand].lerp(point,1-Math.exp(-dt*2.2));
     }
@@ -893,6 +972,12 @@ export class Colossus {
       const target=this.front(u);
       if(target!==u.target) { u.target=target;u.waiting=0;u.order=undefined;this.supportedSector=-1; }
       if(u.order && m.time>=u.order.until) u.order=undefined;
+      const chains=this.assault?.chains;
+      chains?.tick(dt);
+      if(chains?.stage==='C' && chains.phase==='warning' && !u.trip && !u.operation)this.moor(u);
+      if(chains?.shieldLost)u.shieldUntil=0;
+      else if(chains && (target===1 && u.pos.x>-535 || chains.stage==='C' && (chains.blocked || u.trip?.crossing || chains.phase==='resolved')))
+        u.shieldUntil=Math.max(u.shieldUntil,m.time+1);
       if(m.time>=u.nextScan) this.scan(u);
       const low=this.recover(u,dt);
       if(!u.active) {
@@ -904,7 +989,26 @@ export class Colossus {
             if(u.team===m.player.team) m.notice('Iron Colossus online',true);
           }
         }
-      } else if(u.trip) this.transport(u,dt);
+      } else if(u.trip) {
+        if(u.trip.crossing)u.state=chains?.blocked?'Pinned':'Transporting';
+        this.transport(u,dt);
+      } else if(this.assault?.holding) {
+        // The final pose is relative to a fixed axle. No follow order,
+        // rescue or disabled drive may drag the wheel away mid-install.
+        this.aim(u);
+        if(!this.assault.parked) {
+          u.state='Advancing';
+          this.move(u,dt,true);
+        } else {
+          u.speed=0;
+          u.yaw=dampAngle(u.yaw,-Math.PI/2,4,dt);
+          u.state=this.assault.complete?'Spillway open':chains?.blocked?'Pinned':'Fitting the wheel';
+          u.look.set(598,109,0);
+        }
+      } else if(chains?.blocked) {
+        u.state=chains.phase==='warning'?'Guarding the crossing':'Pinned';
+        u.speed=0; u.order=undefined;
+      }
       else if(low) {
         u.state=u.escorts?'Recovering':'Requesting repairs';u.speed=0;
       } else if(u.operation) this.operate(u,dt);

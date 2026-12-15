@@ -7,6 +7,7 @@ import { angleDiff, clamp, damp, smoothstep, TAU } from '../core/math';
 import { release, sharedMat, UNIT } from '../world/Geo';
 import { WATER_Y } from '../world/Layout';
 import * as W from './Ironwork';
+import { ReachRescueView } from './ReachRescueView';
 
 const V=T.Vector3;
 // A single foot is wider than the entire chase camera boom. Fade only
@@ -467,9 +468,17 @@ export class IronRig {
 
 export class ColossusView {
   private rigs:IronRig[];
-  constructor(game:Game,match:Match){
+  private rescue?:ReachRescueView;
+  constructor(game:Game,private match:Match){
     this.rigs=(match.colossus?.units??[]).map(unit=>new IronRig(game,unit));
+    if(match.colossus?.assault)this.rescue=new ReachRescueView(game,match);
   }
-  update(dt:number){for(const rig of this.rigs)rig.update(dt);}
-  dispose(){for(const rig of this.rigs)rig.dispose();}
+  update(dt:number){
+    for(const rig of this.rigs)rig.update(this.match.over?0:dt);
+    this.rescue?.update(dt);
+  }
+  dispose(){
+    for(const rig of this.rigs)rig.dispose();
+    this.rescue?.dispose();
+  }
 }

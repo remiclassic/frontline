@@ -103,9 +103,11 @@ function ironRules(duel:boolean):ModeRules {
     verdict(m){
       const assault = m.colossus?.assault;
       if (assault) {
-        if (assault.complete) return {winner:0,reason:'Counterattack repelled · Titan Sanctuary secured'};
+        if (assault.chains.phase==='lost') return {winner:1,reason:'The wheel fell into the Great Divide'};
+        // The victory is locked when the wheel seats, even in the last second.
+        if (assault.complete) return assault.celebration>=6 ? {winner:0,reason:'Spillway open · The valley is safe'} : null;
         if (m.time >= m.duration || m.tickets[0] <= 0)
-          return {winner:1, reason:m.tickets[0] <= 0 ? 'No reserves left' : 'Time expired · The sanctuary held'};
+          return {winner:1, reason:m.tickets[0] <= 0 ? 'No reserves left' : 'Time expired · The river flooded the valley'};
         return null;
       }
       if(front(m,0)<0)return {winner:0,reason:'Titan Sanctuary secured'};
