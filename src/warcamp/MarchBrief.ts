@@ -28,7 +28,7 @@ export function marchBrief(selected:MarchRole) {
     <button class="march-play" data-camp="march-play">${warIcon('play')} Play Titan’s Reach <span>15 min</span></button>
     <div class="march-links">
       <button data-camp="all-modes">Other modes</button>
-      <button data-camp="quay" title="Last Boat at Six · A story quest with Iona">Quests</button>
+      <button data-camp="blackwake" title="Blackwake · Regional campaign and side stories">Quests</button>
       <button data-camp="locker:inventory">Locker</button>
       <button data-camp="close">Explore camp</button>
       <button data-camp="modal:settings">Settings</button>

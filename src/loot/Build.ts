@@ -46,6 +46,10 @@ export function itemStats(item:Item):Stats {
   if(focus)stats[focus]+=2;
   for(const affix of item.affixes)stats[affix.stat]+=affix.value;
   if(item.talent)add(stats,TALENTS[item.talent].bonuses);
+  if(item.named==='blackwake')add(stats,{beast:8,cooldown:5});
+  if(item.named==='bellkeeper')add(stats,{shield:7});
+  if(item.named==='keelwalker')add(stats,{health:8,speed:5});
+  if(item.named==='crownless')add(stats,{healing:12,skillPower:10});
   return stats;
 }
 

@@ -2,6 +2,7 @@ import { WOODLAND, CULTURE } from '../render/creatures/Culture';
 import { FACTIONS, FACTION_IDS, insigniaSvg, type FactionId } from '../sim/Factions';
 import { BATTLEGROUPS, battlegroupsFor } from '../sim/Battlegroups';
 import { MAPS } from '../world/maps';
+import { fieldOrder, trailFor, trailStep } from '../core/TideAtlas';
 import { targets, regions, found, archiveDamaged, realmKey, readRealm, saveRealm, plan, resolveTurn, odds, bonus, fate, keeps, battlefield, recruit, rivalGroup, rivalTickets, neighbours, roll, type Realm } from '../core/Realm';
 import { DIFFICULTY, DIFFICULTY_IDS, type Difficulty } from '../config';
 import { damageSummary } from '../core/Aftermath';
@@ -62,6 +63,11 @@ export class RealmUI {
   private book=-1;
   action(g:Game,act:string,v:string){
     const r=this.shown;
+    if(act==='realm-trail'&&r){
+      const t=trailFor(regions[Number(v)]),level=kingdom(r).difficulty;
+      if(t)g.startFrontier(fieldOrder(t,level==='casual'?'story':level));
+      return;
+    }
     if(act==='realm')g.audio.kingdom();
     if(act==='realm-relief-return'&&g.state==='results'&&g.match?.frontier?.order.commission){
       this.slot=g.match.frontier.order.commission.slot;
@@ -198,6 +204,7 @@ export class RealmUI {
     const i=this.target,e=i>=0?plan(this.slot,r,i,this.group):null;
     if(!r.held.includes(this.town))this.town=-1;
     const managing=this.town>=0,chosen=managing?this.town:i,k=kingdom(r),news=report(r);
+    const trail=trailFor(regions[chosen]);
     const sighting=migration(this.slot,r);
     const relief=reliefOrder(this.slot,r),town=relief?.commission?.town;
     const map=regions.map((_,j)=>{
@@ -221,6 +228,7 @@ export class RealmUI {
     if(this.book>=0)return summary+chronicle(k,this.book);
     return summary+`<div class="realmGrid"><div class="atlas" role="group" aria-label="${managing?'Choose a settlement':'Choose a highlighted frontier'}">${drawAtlas(r.held,chosen,r.threat,activeRoads(r))}${map}</div><div>${detail}</div></div>
       <div class="realmKey"><span>◆ ${own}</span><span>● ${enemy}</span><span>♜ Castle</span><span>▣ Available</span></div>
+      ${trail?`<div class="row">${btn('trail',chosen,'Explore · '+trail.name+' · '+trailStep(trail)+'/3')}<small>Wild Frontiers · No campaign turn spent</small></div>`:''}
       ${relief&&town!==undefined?`<div class="realmRow realmRelief">
         ${btn('relief',0,'Wild Frontiers · Deploy<small>'+OPERATIONS[relief.mode].name+' · '+relief.minutes+' min · '+THREATS[relief.difficulty]+'</small>')}
         <small><b>${name(town)} reports a migrating pack.</b> Deliver ${reliefTarget} value yourself and extract to

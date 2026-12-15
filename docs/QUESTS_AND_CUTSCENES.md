@@ -1,5 +1,7 @@
 # FRONTLINE · The Captain’s Book
 
+**Design update** · [Blackwake and the regional campaign roadmap](BLACKWAKE.md) supersede this original pitch. The first two Gull Quay quests remain playable as optional side stories. Their choices carry into Blackwake. The timetable finale below is archived. Keep the first- and third-person shooter controls for all combat.
+
 **Quest and cinematic design plan for Woodland Realms** · Includes spoilers for *The Ninth Bell*
 
 **Playable now** · [Last Boat at Six](../play.html?quay) and [The Unlit Bank](../play.html?bank) open *Second Place*. [Controls and rewards](../README.md#last-boat-at-six) cover the playable chapters. The remaining chapters and the timings below are design targets.

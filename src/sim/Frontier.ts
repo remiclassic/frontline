@@ -5,6 +5,7 @@ import { MAP } from '../world/Layout';
 import type { Match } from './Match';
 import { seeded, type Verdict } from './Modes';
 import type { Soldier } from './Soldier';
+import type { TrailEncounter } from './TrailEncounter';
 import { activeSignature } from './Signatures';
 import type { Vehicle, VehicleType } from './Vehicle';
 import { WildDirector, type WildBeast, type WildId } from './WildDirector';
@@ -36,6 +37,8 @@ function transfer(from:Cargo,to:Cargo,limit=Infinity){
  * completes. Only the two banks are ever passed to persistent storage. */
 export class Frontier extends FrontierField {
   readonly wild:WildDirector;
+  trail?:TrailEncounter;
+  landmark(x:number,z:number){return this.place(x,z,2.1)}
   readonly banks:Cargo[]=[{},{}];
   readonly scores=[0,0];
   readonly bankedBy = new Map<Soldier,number>();
@@ -415,6 +418,7 @@ export class Frontier extends FrontierField {
       if(s.ai)this.work(s,dt);
       this.deliver(s,dt);
     }
+    this.trail?.update(dt);
     if(this.evac)this.evacTick(dt);
   }
   verdict():Verdict|null{

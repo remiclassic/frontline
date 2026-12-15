@@ -11,9 +11,23 @@ fallback, TypeScript and Vite. The offline build includes portraits rendered fro
 
 [Hear the warcamp and battle mix](docs/audio/Warcamp-to-Battle.mp3) · [Adaptive music, sound effects and recording credits](docs/AUDIO.md)
 
+## Blackwake · The Drowned Company
+
+Choose **Quests** at the opening screen or the Grand War Table, or [deploy to Blackwake](play.html?blackwake). A missing company is still fighting beneath an abandoned fort. Follow a funeral ship to the coast, enter the gatehouse, break through the flooded chapel and face what waits in the sea well.
+
+The campaign uses the Captain and outfit you take from camp. Clover joins you, or Rivet if you play a medic. Your equipped primary and field build carry into the expedition. Use **V** for first or third person. Move with **WASD**, look with the mouse, aim with the right button and fire with the left. **R** reloads, **Shift** sprints, **C** crouches, **Space** jumps and a double tap dodges. **E** interacts and revives. **F** triggers Tide Pulse, **G** strikes up close and **M** pauses for the fort plan. Touch players drag to look. On a controller, use both sticks, triggers, **X** to reload, **Y** to interact, **RB** for Pulse, **LB** for melee and **View** for the map.
+
+Change difficulty before departure. Assist gives more reaction time. On **Story**, enabling assist also guides movement and aim while you hold Fire. You can toggle assist from Pause. Assist never changes the drop tables. Difficulty changes mastery, Riptide odds and eligibility for Crownless.
+
+Either coastal lead gets you inside. Match both to investigate the archive. Each boss marks a checkpoint and deposits a chest in the field locker. The last chest includes **Dead Reckoning**, an exotic chest piece and its workshop pattern. Review the final order before you sign. The field hospital or garrison stays at East Bridge on this save. Use **Practice** for another ending without overwriting your order or claiming more loot.
+
+The **World atlas** opens nine regional trails in Wild Frontiers. Explore freely or deploy from the Quests board. Look for the turquoise marker. **Training & gear** shows the three skill paths, signature equipment and Forge. Choose **Return to the fort** for another rewarded expedition with a separate checkpoint. Normal and Veteran returns rotate arena hazards.
+
+[Campaign and dungeon guide](docs/BLACKWAKE.md) · [Field discoveries, equipment and RPG roadmap](docs/FRONTLINE_RPG.md)
+
 ## Last Boat at Six
 
-Choose **Quests** on the opening screen or at the Grand War Table, or open [Gull Quay](play.html?quay). Pick your character and outfit in camp before meeting Iona. The three scenes remember who you were that evening.
+Choose **Quests → Side stories → Last Boat at Six** or open [Gull Quay](play.html?quay). Pick your character and outfit in camp before meeting Iona. The three scenes remember who you were that evening.
 
 Race through three gates using **W** for throttle, **A / D** to steer and **Space** to brake. **R** recovers a missed gate. For steering help, press **H** and hold **W**. Touch players can use the buttons on screen. The race clock stops before the rescue.
 
@@ -24,7 +38,7 @@ Choose **Post notice & claim** for **2 crowns** and the **Wake scarf**. Use **We
 
 ## The Unlit Bank
 
-[Open Chapter II](https://remiclassic.github.io/frontline/play.html?bank) or choose **Quests** after posting the notice in Chapter I. The old rescue determines your assignment, dialogue and cape.
+[Open Chapter II](play.html?bank) or choose **Quests → Side stories → The Unlit Bank** after posting the notice in Chapter I. The old rescue determines your assignment, dialogue and cape.
 
 | Your rescue | Your job tonight | Keepsake |
 | --- | --- | --- |

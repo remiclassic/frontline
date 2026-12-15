@@ -1,20 +1,37 @@
 import * as T from 'three/webgpu';
 import { quayRole, type QuayData } from '../core/Quay';
-import { GeoAcc, sharedMat } from '../world/Geo';
+import type { Order } from '../core/BlackwakeSave';
+import { GeoAcc, sharedMat, release } from '../world/Geo';
+import { BlackwakePost } from './BlackwakePost';
 
 /** A permanent, readable copy of the signed dispatch by the north rail of East Bridge. */
 export class QuayPost {
   private root?:T.Group;
   private sheet?:T.MeshBasicNodeMaterial;
   private role='';
+  private station?:BlackwakePost;
   constructor(private scene:T.Scene){}
-  near(p:{x:number,z:number}){return !!this.root&&Math.hypot(p.x-118,p.z+42.3)<3.9}
-  sync(q:QuayData){
+  get prompt(){return this.station?.label??'Gull Quay · Crew notice'}
+  near(p:{x:number,z:number}){
+    return !!this.root&&Math.hypot(p.x-118,p.z+42.3)<3.9||
+      !!this.station&&Math.hypot(p.x-119.35,p.z+42.3)<3.9;
+  }
+  tick(dt:number,reduced:boolean,walker?:{x:number,z:number}){
+    this.station?.tick(dt,reduced,walker);
+  }
+  sync(q:QuayData,order?:Order){
+    // Blackwake is independent of the optional crossing. A signed order
+    // can precede either of the two changes to the original notice.
+    if(this.station?.order!==order){
+      this.station?.dispose();
+      this.station=order?new BlackwakePost(this.scene,order):undefined;
+      this.clearNotice();
+    }
     const role=q.stage==='complete'?quayRole(q.route):'';
     const names=q.bank&&(q.bank.stage==='complete'||q.bank.stage==='home')?
       (q.bank.first==='porter'?'Mara  ·  Penn':'Penn  ·  Mara'):'';
     if(this.role===role+names)return;
-    this.dispose();
+    this.clearNotice();
     if(!role)return;
     this.role=role+names;
     const g=new GeoAcc(),root=this.root=new T.Group();
@@ -41,12 +58,16 @@ export class QuayPost {
     this.sheet=new T.MeshBasicNodeMaterial({map:art,toneMapped:false});
     const poster=new T.Mesh(new T.PlaneGeometry(1.32,.88),this.sheet);
     poster.position.set(0,1.54,.078);root.add(poster);
-    root.position.set(118,2.15,-42.3);this.scene.add(root);
+    root.position.set(order?117.12:118,2.15,-42.3);this.scene.add(root);
   }
-  dispose(){
+  private clearNotice(){
+    release(this.root);
     this.root?.removeFromParent();
     this.root?.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose()});
     this.sheet?.map?.dispose();this.sheet?.dispose();
     this.sheet=undefined;this.root=undefined;this.role='';
+  }
+  dispose(){
+    this.clearNotice();this.station?.dispose();this.station=undefined;
   }
 }

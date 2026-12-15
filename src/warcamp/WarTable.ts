@@ -131,7 +131,7 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
       <button class="wt-campaign" data-camp="modal:story">
         <span><b>Story Mode</b><small data-story-label>${storyLabel}</small></span>${icon('right')}
       </button>
-      <button class="wt-quay" data-camp="quay"><span><b>Quests</b><small>${questLabel}</small></span></button>
+      <button class="wt-quay" data-camp="blackwake"><span><b>Quests</b><small>${questLabel}</small></span></button>
       <button class="wt-frost" data-camp="modal:frostfall">
         <span><b>Frostfall</b><small>City extraction</small></span>
       </button>

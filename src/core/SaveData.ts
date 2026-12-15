@@ -16,6 +16,7 @@ import { stitchById } from './Stitches';
 import { reconcileStitches } from './StitchWardrobe';
 import { MECH_KEY, validMech } from './Mechs';
 import { hollowKey, validHollow } from './HollowNight';
+import { blackwakeKey, validBlackwake } from './BlackwakeSave';
 
 /** Everything Frontline stores lives in this browser under keys with this prefix. Nothing is sent anywhere. */
 export const SAVE_PREFIX = 'frontline.';
@@ -29,6 +30,7 @@ const LABELS: Record<string, string> = {
   [storyKey]:'Story Mode · The Ninth Bell',
   [HUNTER_KEY]:'Beast Hunts, armour fittings, materials, professions and expeditions',
   [hearthKey]:'Warcamp, homes, company roll and keepsakes',
+  [blackwakeKey]:'Blackwake · Expedition, company roll and standing order',
   'frontline.rotation.v1':'Favourite maps, modes and match queue',
   'frontline.replay.seconds':'Map replay duration',
   'frontline.realm.1.0':'Grand Campaign · slot 1',
@@ -113,6 +115,7 @@ export function importSaves(text: string, store: Store = localStorage): { ok: bo
       if((k===LOCKER_KEY||k===BACKUP_KEY)&&!decodeProfile(v))throw Error('Invalid field locker');
       if(k===MECH_KEY&&!validMech(value))throw Error('Invalid mech');
       if(k===hollowKey&&!validHollow(value))throw Error('Invalid Hollow Night record');
+      if(k===blackwakeKey&&!validBlackwake(value))throw Error('Invalid Blackwake record');
       if(k===stitchFeatsKey&&!validStitchFeats(value))throw Error('Invalid armour challenges');
       if(k==='frontline.career.v1'&&!validStitchPurchases(value))throw Error('Invalid armour payments');
       if(k==='frontline.career.v1'&&value?.regalia!==undefined&&!validWardrobe(value.regalia,value.totals??{}))throw Error('Invalid armour collection');

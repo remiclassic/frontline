@@ -342,6 +342,7 @@ export class Game {
     else if(qs.has('zombies')) this.ui.openModal('zombies');
     else if(qs.has('parkour')) this.startTraining('parkour');
     else if(qs.has('training')) this.ui.openModal('training');
+    else if(this.camp&&qs.has('blackwake'))this.camp.open('blackwake');
     else if(this.camp&&qs.has('bank'))this.camp.open('bank');
     else if(this.camp&&qs.has('quay'))this.camp.open('quay-first');
     else if(this.camp&&qs.has('armory'))this.camp.open('armory');
@@ -1622,6 +1623,8 @@ export class Game {
     const inp = this.input;
     inp.onLockChange = (locked) => {
       if(this.camp?.arena && !locked)this.camp.arena.captureLost();
+      const quest=this.camp?.quay;
+      if(!locked&&quest&&'captureLost' in quest)quest.captureLost();
       if (locked) { this.ui.clickHint(false); return; }
       if (this.state === 'playing' && !this.ui.mapOpen && !inp.fakeLock) this.pause();
     };
@@ -2079,7 +2082,7 @@ export class Game {
       this.parkour?.updateBeam(cam.position.z,!this.fixedCam&&!this.cinema&&!this.photo);
       if(m)this.fieldCases?.update(m.time,this.settings.data.reducedMotion);
       if(m?.hunt)this.huntSession?.update(m.over?0:dt);
-      if(m?.frontier)this.frontierSession?.view.update(dt);
+      if(m?.frontier)this.frontierSession?.update(dt);
       if(m?.frostfall)this.frost?.draw(dt);
       if(m?.zombies)this.zombieSession?.update();
       if(m?.colossus){

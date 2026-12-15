@@ -4,11 +4,15 @@ import { reliefTarget, settleRelief } from './core/FrontierCommission';
 import type { Match } from './sim/Match';
 import type { WildBeast, WildCue } from './sim/WildDirector';
 import { WildView } from './render/WildView';
+import { trailFor, trailStep, recordTrail } from './core/TideAtlas';
+import { TrailEncounter } from './sim/TrailEncounter';
+import { TrailView } from './render/TrailView';
 
 /** One receipt per deployment. A successful handoff survives a quit, a
  * restart or an eventual defeat, without persisting anything still afield. */
 export class FrontierSession {
   readonly view:WildView;
+  private trail?:TrailView;
   private readonly id=newRunId();
   private sealed=false;
   saved=true;
@@ -16,7 +20,14 @@ export class FrontierSession {
   constructor(private game:Game,private match:Match){
     const {audio,ui,access,effects}=game;
     this.view=new WildView(game,match);
-    const f=match.frontier!;
+    const f=match.frontier!,t=trailFor(f.order.map);
+    if(t&&!f.order.commission&&!game.storyField&&!game.testing&&!game.spectate){
+      const step=trailStep(t);
+      if(step<t.steps.length){
+        f.trail=new TrailEncounter(f,t,step,n=>recordTrail(t,n),(title,body)=>ui.toast(title,body,'f'));
+        this.trail=new TrailView(game,f.trail);
+      }
+    }
     match.ev.on('wildBank',({s}:{s:Match['player']})=>{
       this.save(false);
       if(s.isPlayer)game.actionEffects?.reward(s.pos.x,s.pos.y,s.pos.z,0xa8efc2,1.4,game.settings.data.reducedMotion);
@@ -67,7 +78,12 @@ export class FrontierSession {
     this.sealed=ok&&final;
     this.saved=ok;
   }
+  update(dt:number){
+    this.view.update(dt);
+    this.trail?.update(dt);
+  }
   dispose(){
+    this.trail?.dispose();
     this.save(true);
     this.view.dispose();
   }

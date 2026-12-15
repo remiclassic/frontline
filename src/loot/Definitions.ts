@@ -138,10 +138,25 @@ export const SPECS:Record<string,Track> = {
 
 interface Signature {
   name:string; description:string; source:string; kind:Kind; slot:Slot; rarity:number;
-  maker:string; baseId:string; set?:string;
+  maker:string; baseId:string; set?:string; tidewater?:number;
 }
 /** Acquisition is explicit. The generator never puts a boss-exclusive item in a regular crate. */
 export const NAMED:Record<string,Signature> = {
+  blackwake:{name:'Dead Reckoning',maker:'meridian',kind:'armor',slot:'chest',baseId:'chest',set:'hunter',rarity:5,
+    description:'Night Watch · +8% beast damage and +5% cooldown reduction while worn.',
+    source:'Blackwake · Defeat the Undertow'},
+  bellkeeper:{name:'Bellkeeper',maker:'stonepaw',kind:'armor',slot:'head',baseId:'head',set:'hunter',rarity:4,tidewater:5,
+    description:'Last Breath · +7 shield. Beast Hunter set.',
+    source:'Blackwake · Recover the vault treasure'},
+  keelwalker:{name:'Keelwalker',maker:'foxfire',kind:'armor',slot:'boots',baseId:'boots',set:'hunter',rarity:4,tidewater:8,
+    description:'Sure Footing · +8 health and +5% movement. Beast Hunter set.',
+    source:'Blackwake · Complete the optional trial'},
+  riptide:{name:'Riptide',maker:'hollowtech',kind:'weapon',slot:'primary',baseId:'rifle',rarity:4,tidewater:9,
+    description:'Echo · In Blackwake, precision hits recover 0.7s of Pulse cooldown, up to twice a second.',
+    source:'Blackwake · Rare Bell Diver drop, guaranteed by the fourth victory'},
+  crownless:{name:'Crownless',maker:'wildfang',kind:'armor',slot:'pack',baseId:'pack',set:'hunter',rarity:6,tidewater:14,
+    description:'Deep Chorus · +12% healing and +10% ability strength. Beast Hunter set.',
+    source:'Blackwake · Defeat both the Bell Diver and Undertow and finish the trial on Veteran in one run'},
   ironfang:{name:'The Ironfang',maker:'ironroot',kind:'weapon',slot:'primary',baseId:'rifle',rarity:4,
     description:'Beast Slayer · A large beast kill restores 30% of the magazine and grants 15% damage for 10s.',
     source:'Beast Hunts'},

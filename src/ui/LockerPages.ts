@@ -241,7 +241,7 @@ function collections(p:Profile){
   }).join('');
   const patterns=p.blueprints.map(k=>NAMED[k]?.name??SETS[k]?.name??POWERS[k as PowerId]?.name).join(' · ');
   return rule('Signature collection',named+' / '+Object.keys(NAMED).length)+
-    '<p>Discover all six pieces for 3 star alloy.</p>'+signatures+
+    '<p>Discover all '+Object.keys(NAMED).length+' pieces for 3 star alloy.</p>'+signatures+
     rule('Recovered patterns',link('forge','Workshop'))+'<p>'+(patterns||'No patterns found yet.')+'</p>'+
     rule('Arsenal discoveries')+progress;
 }

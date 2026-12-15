@@ -6,6 +6,7 @@ import { NAMED, SETS, STAT_CAPS, restoreItemFields, validItem, type Stat } from 
 import { acquire, applyAction, checkBuild, currentWeek, emptyWeek, roll, space, targets, validName } from './Economy';
 import { MATERIALS, PARTS, type Action, type Loadout, type Profile } from './Types';
 import { validGarage } from './Fleet';
+import { validExpeditions } from './ExpeditionRanks';
 
 export const LOCKER_KEY='frontline.locker.v1', BACKUP_KEY='frontline.locker.backup';
 type Store=Pick<Storage,'getItem'|'setItem'>;
@@ -48,6 +49,7 @@ export function validProfile(p:Profile):boolean {
       p.frostfall!==undefined&&!validFrostState(p.frostfall)||
       p.frostfall?.report&&p.frostfall.report.value!==securedValue(p.frostfall.report)||
       p.garage!==undefined&&!validGarage(p.garage)||
+      p.expeditions!==undefined&&!validExpeditions(p.expeditions)||
       !ledger(p.materials)||Object.keys(p.materials).length!==Object.keys(MATERIALS).length||
       !Object.keys(MATERIALS).every(k=>Object.hasOwn(p.materials,k))||
       !ledger(p.supplies)||Object.keys(p.supplies).length!==3||![p.supplies.ammo,p.supplies.medical,p.supplies.repair].every(n=>count(n)&&n<=20)||

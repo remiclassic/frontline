@@ -40,6 +40,7 @@ export const countedMaterial=(key:Material,n:number)=>counted[key]?.[n===1?0:1]?
 export type Supply = 'ammo'|'medical'|'repair';
 export interface Profile extends Loadout {
   version:1; revision:number; owner:string; next:number;
+  expeditions?:import('./ExpeditionRanks').ExpeditionTable;
   frostfall?:import('../core/FrostfallSave').FrostState;
   xp:number; credits:number; materials:Record<Material,number>; supplies:Record<Supply,number>;
   items:Item[]; pending:Item[]; loadouts:Record<string,Loadout>; library:Partial<Record<Stat,number>>;

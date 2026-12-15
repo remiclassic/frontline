@@ -32,11 +32,12 @@ export class FrontierHUD {
   private bar=document.createElement('i');
   private danger=document.createElement('span');
   private board=document.createElement('section');
+  private discovery=document.createElement('div');
   private last='';
   constructor(){
     this.root.id='wfHud';
     this.danger.id='wfWarning';
-    this.root.append(this.phase,this.cargo,this.route,this.bar);
+    this.root.append(this.phase,this.cargo,this.route,this.discovery,this.bar);
     document.getElementById('hud')!.append(this.root,this.danger);
     this.board.id='wfBoard';
     document.querySelector('#mapOverlay .map-side h3')!.after(this.board);
@@ -59,6 +60,13 @@ export class FrontierHUD {
       f.evac&&pad?(v&&(v.alt>=1.5||Math.abs(v.speed)>=2)?'Land and stop to board':'Lift in '+Math.ceil((1-f.boarding)*15)+' s'):
       pad&&value&&v?'Stop to unload':pad&&f.personal&&v?'Exit vehicle to call evac':arrow+' '+action+' · '+meters+' m';
     set(this.route,step);
+    const trail=f.trail;
+    this.discovery.hidden=!trail?.visible;
+    if(trail?.visible){
+      const t=trail.target,a=direction(yaw,t.x-s.pos.x,t.z-s.pos.z);
+      const range=trail.progress>0?Math.floor(100*trail.progress)+'%':Math.round(trail.distance)+' m';
+      set(this.discovery,'✧ '+a+' '+trail.label+' · '+range);
+    }
     this.root.className=f.evac?'evac':'';
     this.bar.style.width=(pct*100)+'%';
 
@@ -81,6 +89,7 @@ export class FrontierHUD {
         ${f.order.commission?'<div>⚑ Relief · '+(f.personal>=reliefTarget?'Extract to finish':f.personal+'/'+reliefTarget+' personal value')+'</div>':''}
         ${f.contracts.map((q,i)=>`<div>${i?'◇':'◆'} ${q.title} · ${q.amount(c)>=q.target?'✓':q.amount(c)+'/'+q.target} · ${q.xp} XP</div>`).join('')}
         <p>◆ Caches &nbsp; ↑ Extraction<br>Return with cargo to earn mastery. Press Use after delivery to call the last ride.</p>
+        ${trail&&!trail.complete?'<strong>✧ '+trail.t.name+'</strong><p>'+trail.label+' · '+m.gridRef(trail.target.x,trail.target.z)+'</p>':''}
         <strong>In transit</strong><div class="wfLoot">${manifest(f.cargo(p))}${v?manifest(f.cargo(v)):''}${value?'':'Empty'}</div>`;
       if(html!==this.last){this.board.innerHTML=this.last=html;}
     }
@@ -88,6 +97,10 @@ export class FrontierHUD {
   markers(m:Match,fx:(x:number,y:number,z:number,label:string,color:string,edge?:boolean)=>void){
     const f=m.frontier!,p=m.player,exit=f.exitFor(p.team,p.pos),q=guide(f);
     const full=!!f.load(p)||f.evac;
+    if(f.trail?.visible&&!f.evac){
+      const t=f.trail;
+      fx(t.target.x,t.target.y+3.6,t.target.z,'✧ '+(t.distance<20?t.label:t.t.name),'#87efff',true);
+    }
     const bearer=f.heartCarrier();
     if(bearer&&bearer!==p&&bearer!==p.vehicle&&!f.evac){
       const {x,y,z}=bearer.pos,ally=bearer.team===p.team;
@@ -118,6 +131,11 @@ export function frontierPins(ctx:CanvasRenderingContext2D,m:Match,X:(x:number)=>
     ctx.strokeStyle='#372615';ctx.fillStyle=high?'#fff5b3':q.kind==='nest'?'#ff995c':'#ffca64';
     ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();ctx.fill();ctx.stroke();
     if(!mini&&high){ctx.strokeStyle='#18170b';ctx.lineWidth=3*u;ctx.strokeText(GOODS[q.good].name,x,y-14*u);ctx.fillText(GOODS[q.good].name,x,y-14*u);ctx.lineWidth=u*1.4;}
+  }
+  if(f.trail&&!f.trail.complete&&(!mini||f.trail.visible)){
+    const {x,z}=f.trail.target;
+    ctx.strokeStyle='#72fffa';ctx.lineWidth=u*2.2;
+    ctx.beginPath();ctx.arc(X(x),Y(z),(mini?6:11)*u,0,Math.PI*2);ctx.stroke();
   }
   for(const b of f.wild.beasts)if(b.hp&&(b.heavy||m.player.dist2(b)<45**2)){
     const x=X(b.pos.x),y=Y(b.pos.z);

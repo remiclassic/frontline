@@ -35,8 +35,9 @@ try{
     };
     await page.goto(base+(mobile?'&quay&touch':''));
     if(!mobile){
-      await page.locator('.march-links [data-camp=quay]').waitFor();await snap('march');
-      await page.locator('.march-links [data-camp=quay]').click();
+      await page.locator('.march-links [data-camp=blackwake]').waitFor();await snap('march');
+      await page.locator('.march-links [data-camp=blackwake]').click();
+      await page.locator('[data-wake=first]').click();
     }
     await mode('book');await snap('book');
     await click('start');await mode('film');await snap('intro');

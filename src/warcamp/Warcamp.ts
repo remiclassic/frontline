@@ -32,6 +32,11 @@ import { RiverClub } from './RiverClub';
 import { OffDuty } from './OffDuty';
 import { Practice } from './Practice';
 import { CrownArena } from './CrownArena';
+import { QuaySession } from '../QuaySession';
+import { BankSession } from '../BankSession';
+import { BlackwakeSession } from '../BlackwakeSession';
+import { BlackwakeBook } from '../core/BlackwakeSave';
+import { QuayPost } from './QuayPost';
 import { Fitting } from './Fitting';
 import { MotorPool } from './MotorPool';
 import { FoundryView } from './FoundryView';
@@ -66,16 +71,14 @@ const shortcuts:Record<string,string> = {
   KeyG:'emotes',
 };
 
-import { QuaySession } from '../QuaySession';
-import { BankSession } from '../BankSession';
-import { QuayPost } from './QuayPost';
 export class Warcamp {
-  quay?:QuaySession|BankSession;
-  private readonly post:QuayPost;
   readonly walker:Walker;
   readonly residence:Residence;
   readonly practice:Practice;
   arena?:CrownArena;
+  quay?:QuaySession|BankSession|BlackwakeSession;
+  private wake=new BlackwakeBook();
+  private readonly post:QuayPost;
   readonly motor:MotorPool;
   private foundry:FoundryView;
   private fitting:Fitting;
@@ -136,8 +139,8 @@ export class Warcamp {
       const cls=JSON.parse(localStorage.getItem(roleKey)??'null');
       g.choice.cls=CLASS_IDS.includes(cls)?cls:'leader';
     } catch { g.choice.cls='leader'; }
-    this.post=new QuayPost(g.gr.scene);
     this.walker=new Walker(g);
+    this.post=new QuayPost(g.gr.scene);
     this.offDuty=new OffDuty(g,this.walker);
     this.alpine=new Alpine(g);
     this.residents=new Residents(g);
@@ -186,7 +189,6 @@ export class Warcamp {
     }
     $('me').innerHTML=characterCard(this.g);
     fillPortraits($('me'));
-    this.post.sync(this.hearth.quay);
     const d=this.hearth.data;
     text($('home-name'),d.wins>d.feasts?'Victory supper':'My company');
     $('home').classList.toggle('gold',d.wins>d.feasts);
@@ -194,6 +196,8 @@ export class Warcamp {
     this.walker.actor.loadout=campLoadout(choice.cls,locker);
     this.fitting.refreshLoadout(locker);
     const trophy=locker.display as FieldId|'';
+    this.wake.reload();
+    this.post.sync(this.hearth.quay,this.wake.record?.ending);
     this.homecoming.sync(d,BEAST_IDS.filter(id=>hunt.records[id].wins>0),trophy||hunt.frontier?.trophy);
     this.residents.syncCompany(d,hunt);
   }
@@ -855,26 +859,32 @@ export class Warcamp {
     g.input.exploring=false;
     this.mx=this.my=0;
     w.skip();
-    if(id==='quay'||id==='bank'||id==='quay-first'){
+    if(id==='blackwake'||id==='wake-atlas'||id==='quay'||id==='bank'||id==='quay-first'){
       this.tableFrame=undefined;
       w.tableView(false);
       this.root.hidden=true;
-      const leave=(visit:boolean,chapter?:1|2)=>{
+      const leave=(visit:boolean,chapter?:1|2|'locker')=>{
         this.quay?.dispose();
         this.quay=undefined;
         this.root.hidden=false;
         this.refresh();
+        if(chapter==='locker'){this.page='';this.open('command',true);this.go('locker:inventory');return}
         if(chapter){this.open(chapter===2?'bank':'quay-first',true);return}
         if(visit){
           this.needsCapture=false;
           this.close();
+          this.dx=this.dy=0;
+          g.input.endFrame();
           w.teleport(118,-39,0,2.15);
-          this.message('East Bridge · Night crossing notice');
+          if(this.wake.record?.ending)w.pitch=-.065;
+          this.message('East Bridge · '+this.post.prompt);
         }else if(this.history.length)this.previousPage();
         else this.open('command',true);
       };
-      this.quay=id==='bank'||id==='quay'&&this.hearth.quay.stage==='complete'?
+      this.quay=id==='blackwake'||id==='wake-atlas'?new BlackwakeSession(g,this.hearth,w.outfit,leave):
+        id==='bank'||id==='quay'&&this.hearth.quay.stage==='complete'?
         new BankSession(g,this.hearth,w.outfit,leave):new QuaySession(g,this.hearth,w.outfit,leave);
+      if(id==='wake-atlas'&&this.quay instanceof BlackwakeSession)this.quay.openAtlas();
       return;
     }
     if(id==='arena'){
@@ -922,7 +932,7 @@ export class Warcamp {
     let body='',title=p?.name??'The Warcamp';
     const b=button;
     const q=this.hearth.quay;
-    const quest=q.stage==='intro'?'Last Boat at Six':q.stage==='complete'?'The Unlit Bank':'Continue quest';
+    const quest=this.wake.current?.stage==='complete'?'Blackwake · Aftermath':this.wake.current?'Resume Blackwake':'Blackwake';
     const d=this.hearth.data;
     switch(id) {
       case 'bench':title=this.crafting.title;body=this.crafting.render();break;
@@ -1037,8 +1047,10 @@ export class Warcamp {
     if(id==='board'||id==='quick'||id==='workshop'||id==='talk'&&['Rivet','Ash'].includes(title)){
       if(q.stage==='complete')body=b('bank','The Unlit Bank',q.bank?.stage==='complete'?'Memories · Night crew':
         (q.route==='alongside'?'Pilot · Tidekeeper':'Signal leader · Dawnfire')+' cape + brass lamp','campaign',true)+body;
-      body=b('quay-first','Last Boat at Six',q.stage==='intro'?'Story quest · Race Iona · Wake scarf + 2 crowns':
-        q.stage==='complete'?'Completed · Memories & time trial':'Continue · Gull Quay','campaign',true)+body;
+      body=b('quay-first','Last Boat at Six',q.stage==='intro'?'Iona’s story · Race & rescue':
+        q.stage==='complete'?'Completed · Memories & time trial':'Continue · Gull Quay','campaign')+body;
+      body=b('blackwake',quest,'Regional campaign · The Drowned Company','campaign',true)+
+        b('wake-atlas','World atlas','Explore nine regions · Wild Frontiers','campaign')+body;
     }
     if(id==='shop')body+=b('locker:vendor','Quartermaster','Faction offers','custom');
     if(id==='barracks'||id==='tailor'||id==='fire')
@@ -1168,7 +1180,7 @@ export class Warcamp {
     if(code==='KeyR'&&w.binoculars){w.changeZoom();return true;}
     if(w.tipsy&&code==='KeyR'){this.act('water');return true;}
     if(code==='KeyE'){
-      if(this.post.near(w)){this.open('quay');return true;}
+      if(this.post.near(w)){this.open(this.wake.record?.ending?'blackwake':'quay');return true;}
       const at=this.residence.interact();
       if(at){
         if(at!=='walk')this.open(at);
@@ -1213,7 +1225,7 @@ export class Warcamp {
     if(home||bench||node||near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${home?.title??(bench?benchName[bench]+' · Craft':node?this.resources.label(node):person?'Talk to '+person.name:near!.name)}`);
     if(this.post.near(w)){
       use.hidden=false;
-      text(use,(g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   ')+'Gull Quay · Crew notice');
+      text(use,(g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   ')+this.post.prompt);
     }
     const station=this.tracking==='mews'?this.residence.waypoint():site(this.tracking);
     const source=gatherSite(this.tracking);
@@ -1345,6 +1357,7 @@ export class Warcamp {
     this.tables.tick(dt);
     if(this.page==='bench'&&!modal)this.crafting.tick(dt);
     this.homecoming.tick(dt);
+    this.post.tick(dt,this.g.settings.data.reducedMotion,w);
     if(!opts.reducedMotion)this.works.tick(dt);
     const start=performance.now();
     this.campCelebrations.tick(dt,this.roaming?w:undefined);

@@ -121,6 +121,9 @@ export function recipes(p:Profile):Offer[]{
     add('set-'+id,{kind:'armor',slot,set:id,rarity:3},{credits:100,tech:2,hide:2},
       p.blueprints.includes(id)?undefined:'Recover a '+set.name+' pattern on missions');
   }
+  // The Blackwake vault also supplies a fixed fourth slot for the set.
+  if(p.blueprints.includes('bellkeeper'))add('hunter-gloves',{kind:'armor',slot:'gloves',set:'hunter',rarity:3},
+    {credits:110,tech:2,hide:2},p.blueprints.includes('hunter')?undefined:'Recover the Beast Hunter pattern','Blackwake · Workshop');
   for(const [index,id] of FIELD_IDS.entries()){
     const {name}=BEAST_PATTERNS[id];
     const baseId=['beastbreaker','cragbell','bloodbloom','nightglider','rosehart','thornback','frostfang','stormwing','galefeather','skylark','stonemaw','emberdrake'][index];
@@ -130,8 +133,14 @@ export function recipes(p:Profile):Offer[]{
   for(const [id,sig] of Object.entries(NAMED)){
     if(id==='worldbreaker')continue;
     const exotic=sig.rarity>=5;
-    add(id,{named:id,rarity:sig.rarity},{credits:exotic?240:130,core:exotic?2:1,hide:3,...(exotic?{alloy:2}:{})},
-      p.blueprints.includes(id)?undefined:id==='ironfang'?'Defeat a boss for the pattern':'Recover this pattern from bosses');
+    let lock:string|undefined;
+    if(!p.blueprints.includes(id)){
+      lock=sig.tidewater||id==='blackwake'?sig.source:
+        id==='ironfang'?'Defeat a boss for the pattern':'Recover this pattern from bosses';
+    }else if(sig.tidewater&&(p.rep.tidewater??0)<sig.tidewater){
+      lock='Earn '+sig.tidewater+' Tidewater reputation';
+    }
+    add(id,{named:id,rarity:sig.rarity},{credits:exotic?240:130,core:exotic?2:1,hide:3,...(exotic?{alloy:2}:{})},lock);
   }
   list.push(...beastPatterns(p));
   return list;

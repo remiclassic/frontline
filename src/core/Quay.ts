@@ -37,7 +37,7 @@ const validTime = (n:unknown):n is number => typeof n==='number'&&Number.isFinit
 const validRoute = (route?:QuayRoute) => route==='alongside'||route==='beacon';
 // Resolved looks include dyes that are never part of the base career wardrobe.
 const slots=['uniform','helmet','pack','camo','charm','vehicle','cape','scarf','shoulders','gloves','boots','badge','celebration'];
-function validCaptain(cls?:ClassId,look?:ArtisanOutfit) {
+export function validCaptain(cls?:ClassId,look?:ArtisanOutfit) {
   return !!cls&&CLASS_IDS.includes(cls)&&!!look&&typeof look==='object'&&!Array.isArray(look)
     &&slots.every(key=>Object.hasOwn(look,key))
     &&Object.entries(look).every(([key,id])=>(slots.includes(key)||key==='leggings')
