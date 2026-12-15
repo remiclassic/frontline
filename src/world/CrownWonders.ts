@@ -165,23 +165,23 @@ function coronation(w: WonderSite) {
   }
 }
 
-/** Dyers' houses carry the lantern ropes above the canal, independent of
- * the collapsible span. Upper floors sit inside the fixed front trusses. */
+/** Each house carries its own upper floors. The lanterns need both banks. */
 function ashwick(w: WonderSite) {
   const dyes = [0x21756d,0x9a333c,0x33517d,0xb46420];
-  const rope = frame(w.vista,0,0,0);
   for (const side of sides) {
+    const anchors = [[side*46,side*14],[-side*50,side*16]] as const;
     const ends: V3[]=[];
-    for (const [i,x] of [side*46,-side*50].entries()) {
-      const z=side*(14+2*i), y=w.h(x,z), eave=14+i*4, roof=dyes[i+(side>0?2:0)];
-      const f=frame(w.vista,x,y,z,side>0?0:pi), near=frame(w.acc(x,z),x,y,z,f.yaw);
+    for (const [i,[x,z]] of anchors.entries()) {
+      const y=w.h(x,z), eave=14+i*4, roof=dyes[i+(side>0?2:0)];
+      const house=w.adorn?.(x,z);
+      const f=frame(house??w.vista,x,y,z,side>0?0:pi), near=frame(house??w.acc(x,z),x,y,z,f.yaw);
       const front=-(4.5+i), width=12+i*2, centre=front+3.5;
       f.box(0,(eave+3.76)/2,centre,width,eave-3.76,7,0xf3d3a0);
       f.a.prim(UNIT.prism,...f.p(0,eave+3,centre),width+1,6.4,8.2,roof,0,f.yaw);
       f.box(0,eave+6.14,centre,.42,.33,8.24,timber);
       f.box(3.6,eave+3,centre,1.1,7,1.1,0x93452d);
       f.box(3.6,eave+6.56,centre,1.4,.33,1.4,0x453639);
-      w.smoke(...f.p(3.6,eave+6.8,centre),'chimney');
+      w.smoke(...f.p(3.6,eave+6.8,centre),'chimney',{x,z});
       for (let j=0; j<=i+2; j++) f.box(0,eave-4*j,centre,width+.36,.38,7.32,timber);
       for (const sign of sides) {
         f.beam([sign*(width/2+.55),eave,front-.65],[0,eave+6.25,front-.65],.31,timber);
@@ -227,6 +227,7 @@ function ashwick(w: WonderSite) {
       }
       ends.push(f.p(0,eave-.12,centre));
     }
+    const rope=frame(w.adorn?.(...anchors[0],...anchors[1])??w.vista,0,0,0);
     const line = (i: number): V3 => {
       const t=i/24;
       return [ends[0][0]*(1-t)+ends[1][0]*t,ends[0][1]*(1-t)+ends[1][1]*t-21*t*(1-t),side*(14+2*t)];
@@ -240,8 +241,8 @@ function ashwick(w: WonderSite) {
         lamp(rope,p[0],p[1]-1.35,p[2],1.1);
       } else {
         const tip: V3=[(p[0]+q[0])/2,(p[1]+q[1])/2-2.54,p[2]+.47];
-        tri(w.vista,p,q,tip,dyes[i%4]);
-        tri(w.vista,q,p,tip,dyes[i%4]);
+        tri(rope.a,p,q,tip,dyes[i%4]);
+        tri(rope.a,q,p,tip,dyes[i%4]);
       }
     }
   }

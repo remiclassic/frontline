@@ -23,7 +23,7 @@ export interface WonderSite {
   vista: GeoAcc;
   /** Animate the part of the skyline added since this vertex. Coordinates are in world space. */
   move?: (first:number, pose:(seconds:number, matrix:THREE.Matrix4)=>void) => void;
-  smoke: (x: number, y: number, z: number, kind: 'stack' | 'steam' | 'chimney' | 'wreck') => void;
+  smoke: (x: number, y: number, z: number, kind: 'stack' | 'steam' | 'chimney' | 'wreck', support?: {x:number;z:number}) => void;
 }
 
 type Motion = {first:number; end:number; pose:(seconds:number, matrix:THREE.Matrix4)=>void};

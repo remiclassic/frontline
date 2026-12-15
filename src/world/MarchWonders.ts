@@ -263,7 +263,7 @@ function bellDistrict(w: WonderSite) {
     if (Math.abs(x)%3===0) {
       a.box(x+3,y+p.s+.88,z,1.62,2.88,1.48,0x7b4739);
       a.box(x+3,y+p.s+2.32,z,1.88,.42,1.71,iron);
-      if (Math.abs(z)<100) w.smoke(x+3,y+p.s+2.52,z,'chimney');
+      if (Math.abs(z)<100) w.smoke(x+3,y+p.s+2.52,z,'chimney',p);
     }
   }
 }

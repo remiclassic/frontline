@@ -2649,8 +2649,8 @@ export class WorldBuilder {
             ornaments.push({a,shell,peer});
             return a;
           },
-          smoke:(x:number,y:number,z:number,kind:Smoker['kind']) => {
-            const shell=kind==='chimney'?this.dyn.shells.find(b=>Math.abs(b.x-x)<b.w/2 && Math.abs(b.z-z)<b.d/2):undefined;
+          smoke:(x:number,y:number,z:number,kind:Smoker['kind'],anchor?:{x:number;z:number}) => {
+            const shell=anchor && support(anchor.x,anchor.z);
             this.smokers.push({x,y,z,kind,shell});
           },
         };

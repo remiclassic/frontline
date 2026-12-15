@@ -128,19 +128,19 @@ function chapel(w: WonderSite) {
   }
   // Charred ribs survive on the outer walls of both ruined side aisles.
   for (const side of sides) {
-    const z=side*9;
+    const z=side*9, ribs=w.adorn?.(side*12,z)??a;
     for (let i=0; i<3; i++) {
       const x = side*(7.22+i*4.78);
       for (const end of sides) {
         const k=z+end*3.79;
-        beam(a,[x,y+1,k],[x,y+4.39,k],.26,cedar);
+        beam(ribs,[x,y+1,k],[x,y+4.39,k],.26,cedar);
         const fraction = i===2 && end===side ? .42 : 1;
-        beam(a,[x,y+4.27,k],[x,y+4.27+fraction*3.48,k+fraction*(z-k)],.31,soot);
-        if(i===0) beam(a,[x,y+4.25,k],[side*16.95,y+4.25,k],.23,soot);
+        beam(ribs,[x,y+4.27,k],[x,y+4.27+fraction*3.48,k+fraction*(z-k)],.31,soot);
+        if(i===0) beam(ribs,[x,y+4.25,k],[side*16.95,y+4.25,k],.23,soot);
       }
     }
-    beam(a,[side*7.2,y+7.72,z],[side*17.81,y+7.72,z],.28,cedar);
-    w.smoke(side*15,y+3.71,z+side*3.05,'wreck');
+    beam(ribs,[side*7.2,y+7.72,z],[side*17.81,y+7.72,z],.28,cedar);
+    w.smoke(side*15,y+3.71,z+side*3.05,'wreck',{x:side*12,z});
   }
 }
 
@@ -148,7 +148,8 @@ function strongpoints(w: WonderSite) {
   for (const p of w.map.props) {
     const {x,z} = p;
     if (p.k !== 'house' || Math.abs(x)<60) continue;
-    const near = w.acc(x,z), a = w.vista, y = w.h(x,z), yaw = p.yaw ?? 0;
+    const house=w.adorn?.(x,z), near=house??w.acc(x,z), a=house??w.vista;
+    const y = w.h(x,z), yaw = p.yaw ?? 0;
     const u = Math.cos(yaw), v = Math.sin(yaw), h = p.s!, d = p.d!, width = p.w!;
     const point = (i: number, j: number, k: number): V3 => [x+i*u+k*v,y+j,z+k*u-i*v];
     const bunker = x>0;
@@ -175,7 +176,7 @@ function strongpoints(w: WonderSite) {
       const [cx,cy,cz]=point(width*.35,h+.64,.4);
       a.prim(UNIT.cyl,cx,cy+1.1,cz,.62,2.24,.62,soot);
       a.prim(UNIT.cyl,cx,cy+2.26,cz,.94,.29,.94,copper);
-      w.smoke(cx,cy+2.39,cz,'chimney');
+      w.smoke(cx,cy+2.39,cz,'chimney',p);
     }
   }
 }

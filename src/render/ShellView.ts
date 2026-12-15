@@ -7,15 +7,18 @@ import { shellParts, suspendedParts } from './SceneryBatch';
 /** Only damaged buildings need a backup. Colour changes and the brief fall
  * write the affected LOD ranges directly, leaving adjacent houses alone. */
 function capture(b:Shell) {
-  return (shellParts.get(b)??[]).map(({geometry,first,end})=>{
+  // Upper floors and their trim can occupy separate ranges. They must
+  // travel the same distance as the walls beneath them throughout the fall.
+  let height=b.h;
+  const parts=(shellParts.get(b)??[]).map(({geometry,first,end})=>{
     const position=geometry.attributes.position as THREE.BufferAttribute;
     const color=geometry.attributes.color as THREE.BufferAttribute;
     const start=first*3;
     const xyz=position.array.slice(start,end*3);
-    let height=b.h;
     for(let i=1;i<xyz.length;i+=3) height=Math.max(height,xyz[i]-b.y);
-    return {position,color,start,height,xyz,rgb:color.array.slice(start,end*3)};
+    return {position,color,start,xyz,rgb:color.array.slice(start,end*3)};
   });
+  return {parts,height};
 }
 type Backups=ReturnType<typeof capture>;
 const fragments=28;
@@ -23,13 +26,13 @@ const matrix=new THREE.Matrix4(),rot=new THREE.Quaternion(),angles=new THREE.Eul
 const point=new THREE.Vector3(),scale=new THREE.Vector3(),tint=new THREE.Color();
 const hidden=new THREE.Matrix4().makeScale(0,0,0);
 
-function repaint(b:Shell,parts:Backups,stage:number) {
+function repaint(b:Shell,{parts,height}:Backups,stage:number) {
   for(const {start,xyz,rgb,color} of parts) {
     if(!stage) color.array.set(rgb,start);
     else for(let i=0;i<rgb.length;i+=3) {
       // Broad, uneven patches of soot follow the facade across LOD cuts.
       const streak=Math.sin(xyz[i]*1.7+xyz[i+2]*.81)+Math.cos(xyz[i+2]*2.1-xyz[i+1]*.43);
-      const high=Math.min(1,Math.max(0,(xyz[i+1]-b.y)/b.h));
+      const high=Math.min(1,Math.max(0,(xyz[i+1]-b.y)/height));
       const soot=Math.min(.94,Math.max(.06,(.34+.106*streak+.13*high)*Math.min(2,stage)));
       color.array[start+i]=rgb[i]*(1-soot*.89);
       color.array[start+i+1]=rgb[i+1]*(1-soot);
@@ -40,11 +43,11 @@ function repaint(b:Shell,parts:Backups,stage:number) {
   }
 }
 
-function fall(b:Shell,parts:Backups,t:number) {
+function fall(b:Shell,{parts,height}:Backups,t:number) {
   const tower=b.kind==='tower', c=Math.cos(b.yaw),s=Math.sin(b.yaw);
   const angle=t*t*(tower?.74:.29)*(b.id%2?1:-1),sin=Math.sin(angle),cos=Math.cos(angle);
-  for(const {start,xyz,position,height} of parts){
-    const drop=(height+1.6)*t*t;
+  const drop=(height+1.6)*t*t;
+  for(const {start,xyz,position} of parts){
     const a=position.array;
     if(t===0) a.set(xyz,start);
     else for(let i=0;i<xyz.length;i+=3) {
