@@ -19,6 +19,14 @@ test('street decorations leave the arrival lane and both merchant approaches vis
   // across an otherwise open lane. Check the rendered triangle batches too.
   const props=builder.scenery.children.filter(o=>o instanceof Mesh && o.geometry.userData.ranges);
   expect(props.length).toBeGreaterThan(0);
+  // From the gate-side verge the old diagonal buildings cut across
+  // the view of both merchants and their overhead signs.
+  for(const side of [-1,1])for(const y of [5.55,7.48]){
+    const eye=new Vector3(side*9,5.9,24.6);
+    const delta=new Vector3(side*15.23,y,19).sub(eye);
+    const sight=new Raycaster(eye,delta.clone().normalize(),0,delta.length()-.5);
+    expect(sight.intersectObjects(props,false)).toHaveLength(0);
+  }
   for(const h of [5.15,5.77])for(const s of [-1,1]) {
     const straight=new Raycaster(new Vector3(s*2.7,h,28),new Vector3(0,0,-1),0,19);
     expect(straight.intersectObjects([...props,cloth],false)).toHaveLength(0);

@@ -473,8 +473,8 @@ function services(w:Workshop,sign:Inscribe) {
   for (const [id,c] of [['market',pine],['tailor',0x643564]] as const){
     const p=site(id), f=frame(p.x,p.z,p.yaw),a=acc(p.x,p.z);
     const box=(x:number,z:number)=>frame(...f.w(x,z),p.yaw);
-    market(box(-2.392,-BUILDING_OFFSET.stalls),a,p.yaw,c,'rain');
-    if (id==='market') market(box(2.392,-BUILDING_OFFSET.stalls),a,p.yaw,crimson,'rain');
+    // The gate-facing bay is the fitted display built in AvenueShops.
+    if (id==='market') market(box(-2.392,-BUILDING_OFFSET.stalls),a,p.yaw,c,'rain');
     else {
       for (const t of sides) f.box(2.392+t*1.638,0,-3.96,.176,3.137,.172,dark,true);
       f.box(2.39,2.85,-3.96,3.486,.117,.18,oak,false);
@@ -488,7 +488,7 @@ function services(w:Workshop,sign:Inscribe) {
       stores(box(t*2.44,-6.127),c);
     }
     f.box(0,3.442,-2.596,5.339,.161,.278,timber,false);
-    sign(f,p.name,0,3.479,-2.372,3.48);
+
     w.paths.push([...f.w(0,-BUILDING_OFFSET.stalls),3.5,5.05]);
   }
   for (const id of ['training','motor']) {

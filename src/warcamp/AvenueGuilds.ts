@@ -3,14 +3,12 @@ import type { Frame } from '../world/CampDetails';
 import { FINISH } from '../world/Finishes';
 import { type GeoAcc, UNIT } from '../world/Geo';
 import { shopPoint as point } from '../world/Shopfittings';
-import type { Inscribe } from './Settlement';
 
 const [cedar,wood,edge]=FINISH.timber, gold=FINISH.gold[1];
 const silk=0xad2630, ivory=0xffe4ad, steel=0x677383;
 const sides=[-1,1];
 
-/** The same carved crest crowns the shop and its street display. Text
- * stays in the settlement's sign atlas. Only the gilt edges are raised. */
+/** Gilt crest above the central shop entrance. */
 export function tradeMark(f:Frame,a:GeoAcc,y:number,z:number,tailor:boolean,centre=0,width=3.48) {
   const half=width*.5+.023, lip=width*.095-.052;
   const p=(x:number,h:number)=>point(f,x+centre,y+h,z+.096);
@@ -45,11 +43,8 @@ export function tradeMark(f:Frame,a:GeoAcc,y:number,z:number,tailor:boolean,cent
   if(!tailor)line(0,.551,0,.361);
 }
 
-/** Cantilevered porches sit on the existing posts. Rows of overlapping
- * clay shingles and a carved bargeboard break up the tent silhouette. */
-export function porch(f:Frame,a:GeoAcc,yaw:number,tailor:boolean,inscribe:Inscribe) {
-  const roof=tailor?[0x942e39,0xb34246,0xa9333c]:[0x443544,0x603947,0x79444a];
-  const slope=.77, angle=Math.atan(slope);
+/** Bracket the canvas directly to the guild hall. */
+export function porch(f:Frame,a:GeoAcc,yaw:number) {
   for(const t of sides) {
     const x=t*1.86;
     f.box(x,0,-1.16,.205,3.814,.21,wood,false);
@@ -61,28 +56,15 @@ export function porch(f:Frame,a:GeoAcc,yaw:number,tailor:boolean,inscribe:Inscri
     f.beam(x,2.203,t*1.099,2.949,-1.128,.134,cedar);
     f.box(x,2.982,-.519,.158,.178,1.575,cedar,false);
     f.box(x,3.024,.226,.182,.119,.156,gold,false);
-    f.box(t*1.441,3.063,.07,.109,.667,.147,wood,false);
+    f.box(t*1.441,3.063,.07,.109,.659,.147,wood,false);
+    f.box(t*1.441,3.614,-.412,.133,.118,1.127,wood,false);
     f.box(x,1.988,.489,.165,.112,.166,edge,false);
     f.box(x,0,.489,.249,.312,.24,0x958179,false);
     // Sloping knee braces are modelled in YZ instead of the facade plane.
     a.prim(UNIT.box,...point(f,x,2.712,-.683),.114,1.129,.121,wood,.83,yaw);
-    a.prim(UNIT.box,...point(f,t*2.186,3.58,-1.28),.145,.184,2.37,cedar,angle,yaw);
   }
   f.box(0,3.029,.06,3.848,.12,.133,cedar,false);
-  f.box(0,3.03,-.547,4.916,.179,.23,cedar,false);
-  f.box(0,3.167,-.429,4.866,.039,.053,edge,false);
-  f.box(0,4.341,-2.08,4.878,.185,.201,cedar,false);
   f.box(0,2.865,-1.149,3.625,.146,.197,wood,false);
-  for(let i=0;i<4;i++) {
-    const z=-.62-.413*i, y=3.32+.413*i*slope;
-    for(let j=0;j<10;j++){
-      const x=(j-4.5)*.48;
-      a.prim(UNIT.box,...point(f,x,y,z),.471,.091,.609,roof[(j*7+i+Math.floor(j/3))%3],angle,yaw);
-    }
-  }
-  const centre=tailor?.405:-.309,width=tailor?2.681:3.041;
-  inscribe(f,tailor?'Tailor':'Quartermaster',centre,3.423,.118,width);
-  tradeMark(f,a,3.423,.118,tailor,centre,width);
   f.box(1.474,2.222,.411,.085,.089,.331,cedar,false);
   f.hang?.(1.474,2.273,.301,.446);
 }

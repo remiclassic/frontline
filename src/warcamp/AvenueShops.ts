@@ -211,13 +211,6 @@ function guildPorch(f:Frame,a:GeoAcc,yaw:number,tailor:boolean) {
     f.box(x,3.691,.031,.289,.117,.286,brass,false);
     f.beam(x,3.354,side*1.219,eave(1.219),.011,.147,oak);
     f.beam(x,3.153,side*2.418,3.576,.017,.128,plank);
-    // The metal foot wraps the original post. Brass pegs catch the edge
-    // light under the shade instead of a luminous strip across the cloth.
-    for(const [h,w,t,c] of [[.227,.279,.138,0xa89786],[.348,.236,.068,brass],[.416,.176,1.681,oak],
-        [.784,.219,.105,timber],[1.829,.226,.128,timber],[2.084,.264,.093,brass]]) {
-      f.box(x,h,.489,w,t,w,c,false);
-    }
-    for(const y of [.835,1.891])a.prim(UNIT.ico,...point(f,x,y,.607),.069,.069,.039,brass,0,yaw);
     const hook=side*2.125;
     f.box(hook,3.498,.147,.086,.105,.634,timber,false);
     f.box(hook,3.026,.433,.052,.552,.049,iron,false);
@@ -237,11 +230,10 @@ function guildPorch(f:Frame,a:GeoAcc,yaw:number,tailor:boolean) {
   }
 }
 
-function stall(w:Workshop,x:number,z:number,yaw:number,tailor:boolean,inscribe:Inscribe) {
+function stall(w:Workshop,x:number,z:number,yaw:number,tailor:boolean) {
   const f=w.frame(x,z,yaw),a=w.acc(x,z);
   awning(f,a,9,2.188,0,madder);
-  porch(f,a,yaw,tailor,inscribe);
-  guildPorch(f,a,yaw,tailor);
+  porch(f,a,yaw);
   f.box(0,0,0,3.162,.843,1.16,timber,true,MAT_WOOD);
   for(let i=-8;i<=8;i++) {
     const k=hash2(x,i,51);
@@ -350,56 +342,80 @@ function storefront(w:Workshop,id:string,h:number,rise:number) {
   }
 }
 
-// Keep the awning posts south of the walk up to the two market counters.
-export const stalls=[
-  {x:11.56,z:22.958,yaw:-.578,tailor:false},
-  {x:-10.988,z:23.398,yaw:.669,tailor:true},
-];
+// Each service has a single sign and entrance. Local +X points toward
+// the gate on the east row and away from it on the west row.
+export function displayBay(id:'tailor'|'market') {
+  const p=site(id), side=id==='tailor'?-1:1;
+  return {x:p.x+side*BUILDING_OFFSET.stalls,z:p.z+2.392,yaw:p.yaw};
+}
+
+function guild(w:Workshop,id:'tailor'|'market',inscribe:Inscribe) {
+  const p=site(id), {yaw}=p, tailor=id==='tailor', side=tailor?-1:1;
+  const f=w.frame(p.x,p.z,yaw), a=w.acc(p.x,p.z);
+  const bay=displayBay(id);
+  stall(w,bay.x,bay.z,yaw,tailor);
+
+  // One continuous loft bridges the two bays. Set the rear wall beyond
+  // the stock shelves and let the entrance canopy meet the upper sill.
+  const [u,v]=f.w(.49*side,-3.62);
+  const top=districtHouse(a,u,f.y0+.76,v,yaw,9.48,3.72,tailor?6:3,'warcamp');
+  w.col.addBox(...f.w(.49*side,-5.25),4.74,2.1,yaw,f.y0+3.94,f.y0+.76+top,MAT_WOOD);
+  f.box(.49*side,3.69,-5.25,9.59,.28,4.28,timber,false);
+  f.box(.49*side,3.64,-3.11,9.64,.12,.17,plank,false);
+  f.box(.49*side,0,-7.21,9.47,3.74,.24,oak,true,MAT_WOOD);
+  for(const t of sides){
+    const edge=.49*side+t*4.66;
+    f.box(edge,0,-5.25,.2,3.71,4.08,oak,true,MAT_WOOD);
+    f.box(edge,0,-5.25,.39,.45,4.33,0x94817b,false);
+    for(const z of [-3.24,-5.24,-7.21]){
+      f.box(edge,0,z,.32,3.81,.32,timber,false);
+      f.box(edge,.05,z,.46,.54,.46,0xb59a82,false);
+      f.box(edge,.59,z,.38,.09,.38,brass,false);
+    }
+    // Leaded lights face the side paths and close the formerly open ends.
+    for(const d of [-4.22,-6.22]){
+      f.box(edge,1.26,d,.24,1.51,1.33,timber,false);
+      f.box(edge,1.39,d,.26,1.26,1.1,light,false);
+      f.box(edge,1.36,d,.29,1.31,.085,timber,false);
+      f.box(edge,2.04,d,.29,.085,1.16,timber,false);
+      f.box(edge,1.16,d,.45,.14,1.51,plank,false);
+    }
+    f.box(t*2.199,3.63,-3.16,.28,.24,1.37,oak,false);
+    f.beam(t*2.199,2.61,t*1.51,3.43,-2.596,.145,oak);
+    f.box(t*2.199,0,-2.596,.38,.38,.38,0x94817b,false);
+    f.box(t*2.199,.38,-2.596,.27,.1,.27,brass,false);
+    cascade(a,...point(f,edge,4.13,-3.024),1.35,yaw,1.24,tailor?'apple':'lilac');
+  }
+  guildPorch(w.frame(...f.w(0,-2.52),yaw),a,yaw,tailor);
+  inscribe(f,p.name,0,3.479,-2.23,3.48);
+  tradeMark(f,a,3.479,-2.23,tailor);
+  // A glazed stockroom door at the end of the open aisle.
+  f.box(0,0,-7.04,1.94,2.96,.16,timber,false);
+  for(const t of sides){
+    f.box(t*.412,.07,-6.94,.794,2.59,.09,tailor?madder:teal,false);
+    f.box(t*.412,1.43,-6.88,.6,1.04,.055,light,false);
+    f.box(t*.412,1.43,-6.84,.056,1.05,.06,timber,false);
+    f.box(t*.412,1.92,-6.84,.61,.06,.06,timber,false);
+    f.box(t*.135,1.05,-6.85,.093,.228,.112,brass,false);
+  }
+  f.box(0,2.76,-6.94,2.12,.12,.24,plank,false);
+  // Lay staggered courses with half stones at alternate ends.
+  for(let row=0;row<16;row++){
+    const half=row%2;
+    for(let i=0;i<10+half;i++){
+      const left=Math.max(0,i-half*.5), right=Math.min(10,i+1-half*.5);
+      const [x,z]=f.w(side*.5+(left+right-10)*.474,1.31-row*.54);
+      const c=shade(0xa58b7d,.91+.17*hash2(i,row,73));
+      a.box(x,f.y0-.058,z,(right-left)*.948-.018,.147,.526,c,0,yaw);
+    }
+  }
+}
 
 export function shops(w:Workshop,inscribe:Inscribe) {
   cart(w,10.28,14.21,.396);
   cart(w,-11.706,11.576,-.212);
-  for(const {x,z,yaw,tailor} of stalls){
-    stall(w,x,z,yaw,tailor,inscribe);
-    // Raised guild rooms over the two walk-up stores. Keep the open
-    // ground storey and the oblique paths to the actual merchants.
-    const f=w.frame(x,z,yaw),a=w.acc(x,z);
-    const [u,v]=f.w(0,-1.58);
-    const top=districtHouse(a,u,f.y0+.45,v,yaw,4.3,3.53,tailor?6:1,'warcamp');
-    const side=tailor?-1:1;
-    cascade(a,...point(f,1.83*side,3.769,-1.139),1.41,yaw,1.37,tailor?'apple':'lilac');
-    // Braced projecting corners with a stepped, brass-bound stone foot.
-    for(const t of sides){
-      f.box(1.86*t,0,-1.16,.48,.29,.475,0x635059,false);
-      f.box(1.86*t,.294,-1.16,.412,.137,.413,0xd3b699,false);
-      f.box(1.86*t,.427,-1.16,.321,.084,.324,brass,false);
-      f.box(1.86*t,3.368,-.585,.194,.175,1.569,timber,false);
-    }
-    const [bx,bz]=f.w(0,-3.35);
-    w.col.addBox(bx,bz,2.15,1.765,yaw,f.y0+3.63,f.y0+.45+top,MAT_WOOD);
-    for(const s of sides){
-      f.box(1.86*s,0,-4.95,.25,3.85,.25,timber,false);
-      f.box(1.86*s,3.46,-3,.28,.33,4.08,oak,false);
-      f.beam(1.84*s,2.58,1.07*s,3.46,-4.95,.17,oak);
-    }
-    for(const v of [-4.95,-1.24])f.box(0,3.47,v,4.36,.21,.32,timber,false);
-    // A stone apron takes the stall directly up to its planted edge.
-    for(let i=-3;i<=3;i++)for(let j=0;j<4;j++){
-      const [px,pz]=f.w(i*.697,1.05+j*.728);
-      a.box(px,f.y0-.053,pz,.683,.144,.71,[0x94817b,0xb59a82,0x98877c][(i+j+3)%3],0,yaw);
-    }
-  }
-  for(const id of ['tailor','market']) {
-    const p=site(id);
-    tradeMark(w.frame(p.x,p.z,p.yaw),w.acc(p.x,p.z),3.479,-2.372,id==='tailor');
-    const f=w.frame(p.x,p.z,p.yaw), a=w.acc(p.x,p.z);
-    for(const s of sides){
-      const [x,z]=f.w(s*2.24,-3.46);
-      districtHouse(a,x,f.y0+.82,z,p.yaw,4.43,3.32,s<0?0:3,'warcamp');
-      f.box(s*2.24,3.74,-5.01,4.49,.28,3.67,timber,false);
-      for(const t of sides)f.box(s*2.24+t*1.78,0,-6.33,.27,3.87,.28,oak,false);
-    }
-  }
+  guild(w,'tailor',inscribe);
+  guild(w,'market',inscribe);
   storefront(w,'barracks',4.562,2.44);
   storefront(w,'tavern',4.15,3.39);
   storefront(w,'hall',5.421,4.116);

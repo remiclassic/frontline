@@ -6,7 +6,7 @@ import { GeoAcc, UNIT } from '../world/Geo';
 import { MAT_STONE, MAT_WOOD } from '../world/Colliders';
 import type { Inscribe, Workshop } from './Settlement';
 import { paving, verges } from './AvenueGround';
-import { shops, stalls } from './AvenueShops';
+import { shops, displayBay } from './AvenueShops';
 
 const sides=[-1,1];
 const gold=0xf9b949, brass=0xbd742e, wine=0x801c24, red=0xaa1d20;
@@ -133,7 +133,10 @@ function contact(w:Workshop) {
     const f=w.frame(x,z,yaw);
     for(const s of sides)for(const t of sides)shade(...f.w(s*.97,t*.99),.547,.343,.65,yaw);
   }
-  for(const {x,z,yaw} of stalls)shade(x,z,2.856,1.61,.61,yaw);
+  for(const id of ['tailor','market'] as const){
+    const {x,z,yaw}=displayBay(id);
+    shade(x,z,2.856,1.61,.61,yaw);
+  }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(paint,4));
