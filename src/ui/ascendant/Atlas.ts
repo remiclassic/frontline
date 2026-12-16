@@ -131,6 +131,9 @@ function entry(p:GuidePlace) {
 }
 
 
+// Keep the relief briefly for repeated visits without retaining a second world
+// indefinitely during a match. The canvas and controls always return to camp.
+let recent:{renderer:WebGPURenderer;compact:boolean;reduced:boolean;globe:Globe;timer:number}|undefined;
 export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebGPURenderer,compact:boolean,reduced:boolean) {
   dialog.innerHTML=contents();
   const find=(s:string)=>dialog.querySelector<HTMLElement>(s)!;
@@ -138,7 +141,17 @@ export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebG
   const tool=(id:string)=>find(`[data-atlas="${id}"]`) as HTMLButtonElement;
   const chartFrame=find('.atlas-frame');
   const crown=find('.atlas-camp');
-  const globe=new Globe(renderer,compact,reduced);
+  const prior=recent;
+  recent=undefined;
+  if(prior)clearTimeout(prior.timer);
+  const reuse=prior&&prior.renderer===renderer&&prior.compact===compact&&prior.reduced===reduced;
+  if(prior&&!reuse)prior.globe.dispose();
+  const globe=reuse?prior.globe:new Globe(renderer,compact,reduced);
+  if(reuse){
+    globe.reset();
+    Object.assign(globe.pose,home());
+    globe.labels=true;
+  }
   const pins=[...locations,...destinations].map(p=>({p,el:find(`.atlas-label[data-place="${p.id}"]`)}));
   const portrait=matchMedia('(max-aspect-ratio:4/5)');
   const canvas=renderer.domElement as HTMLCanvasElement;
@@ -376,11 +389,15 @@ export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebG
     last=now;
     frame=requestAnimationFrame(render);
   }
-  function dispose(){
+  function detach(){
     cancelAnimationFrame(frame);
     if(anchor.isConnected)anchor.replaceWith(canvas);else canvas.remove();
-    globe.dispose();
   }
-  try{render()}catch(error){dispose();throw error}
+  function dispose(){
+    detach();
+    const timer=window.setTimeout(()=>{globe.dispose();recent=undefined},45000);
+    recent={renderer,compact,reduced,globe,timer};
+  }
+  try{render()}catch(error){detach();globe.dispose();throw error}
   return {key,dispose};
 }

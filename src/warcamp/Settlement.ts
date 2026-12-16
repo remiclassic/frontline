@@ -12,7 +12,8 @@ import { type GeoAcc, UNIT } from '../world/Geo';
 import { type PathBed } from '../world/ForestFloor';
 import { type ColliderWorld, MAT_WOOD } from '../world/Colliders';
 import { CULTURE } from '../render/creatures/Culture';
-import { shade, quad, type V3 } from '../render/creatures/Sculpt';
+import { shade, quad, tri, type V3 } from '../render/creatures/Sculpt';
+import { lands,skerries } from '../render/ascendant/Coasts';
 import { hash2 } from '../core/math';
 import { BUILDING_OFFSET, CROWN_GATE, site, type Place } from './Places';
 import { avenue } from './Avenue';
@@ -154,10 +155,10 @@ function pennant(w: Workshop, x:number, y:number, z:number, size:number) {
 function command(w:Workshop, sign:Inscribe) {
   const p=site('command'), x=p.x, z=p.z-3.35, a=w.acc(x,z);
   const f=w.frame(x,z,0);
-  // Relief map with a winding blue channel, wooded slopes and planted colours.
+  // The same chart as the full atlas, inlaid into the table.
   f.box(0,.063,0,3.76,.87,2.17,timber,true,MAT_WOOD);
   f.box(0,.872,0,3.91,.17,2.29,dark,false);
-  f.box(0,1.042,0,3.73,.015,2.13,0xdabb7a,false);
+  f.box(0,1.042,0,3.73,.015,2.13,0x094967,false);
   for (const t of sides) {
     for (let i=-4;i<=4;i++) {
       f.box(i*.391,.144,t*1.084,.365,.69,.038,shade(timber,.927+hash2(i,t,32)*.132),false);
@@ -173,18 +174,35 @@ function command(w:Workshop, sign:Inscribe) {
       lantern(f,t*1.758,1.086,s*.98,.68);
     }
   }
-  for(let j=-9;j<=9;j++){
-    const u=j*.18;
-    f.box(u,1.057,.29*Math.sin(j*.43),.245,.02,.176,0x418092,false,0,-.52*Math.cos(j*.43));
-    for(const t of sides) {
-      const rise=hash2(j,t,83);
-      a.prim(UNIT.ico,x+u,f.y0+1.067,z+t*(.57+.197*rise),.39,rise*.42,.435,shade(0x839149,.72+rise*.52));
+  const east=(u:number)=>(u-83.6)*.021, south=(v:number)=>(v-58.81)*.017;
+  const sea=f.y0+1.058;
+  for(const land of lands){
+    const coast=land.shore.map(([u,v])=>new THREE.Vector2(east(u),south(v)));
+    const h=sea+.022+land.height*.009;
+    const top:V3[]=coast.map(p=>[x+p.x,h,z+p.y]);
+    for(const [i,j,k] of THREE.ShapeUtils.triangulateShape(coast,[])){
+      tri(a,top[i],top[k],top[j],land.tone[i%land.tone.length]);
+    }
+    for(let i=0;i<top.length;i++){
+      const b=top[i],d=top[(i+1)%top.length];
+      const low:V3=[b[0],sea-.007,b[2]],end:V3=[d[0],sea-.007,d[2]];
+      if(THREE.ShapeUtils.isClockWise(coast))quad(a,b,d,end,low,land.rock);
+      else quad(a,d,b,low,end,land.rock);
+    }
+    const u=east(land.site[0]),v=south(land.site[1]);
+    a.prim(UNIT.cyl6,x+u,h+.026,z+v,.066,.055,.066,gold);
+    a.prim(UNIT.cone4,x+u,h+.08,z+v,.09,.06,.09,crimson);
+    if(land.id==='valen'){
+      f.cyl(u,1.09,v,.016,.31,dark,false);
+      f.box(u+.067,1.34,v,.14,.084,.014,crimson,false);
+      f.cyl(u,1.395,v,.028,.035,gold,false);
     }
   }
-  for(const [u,v,c] of [[.92,.51,crimson],[-1.29,-.27,slate],[-.45,.198,crimson],[1.19,-.58,slate]]){
-    f.cyl(u,1.08,v,.021,.49,dark,false);
-    f.box(u+.094,1.42,v,.18,.138,.021,c,false);
-    f.cyl(u,1.54,v,.036,.064,gold,false);
+  for(const [u,v,r] of skerries)a.prim(UNIT.ico,x+east(u),sea,z+south(v),r*.033,.037,r*.026,0x89ad65);
+  for(const [u,v] of [[51,23],[57,21],[62,18],[67,20],[87,62],[92,61],[98,64],[103,66],[132,18],[136,21],[131,47],[137,51]]){
+    const px=x+east(u),pz=z+south(v);
+    a.prim(UNIT.cone4,px,sea+.098,pz,.158,.185,.137,slate,0,.41);
+    a.prim(UNIT.cone4,px,sea+.163,pz,.054,.063,.048,v>40?gold:0xfff5dd,0,.41);
   }
 }
 

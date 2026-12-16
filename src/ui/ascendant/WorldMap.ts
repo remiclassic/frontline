@@ -1,6 +1,18 @@
 import type { Input } from '../../core/Input';
 import type { mountAtlas } from './Atlas';
 import type { GameRenderer } from '../../render/Renderer';
+import {lands} from '../../render/ascendant/Coasts';
+
+// Match the tabletop and the camera's home projection while the relief builds.
+function chartPreview(){
+  const shapes=lands.map(l=>`<polygon points="${l.shore.map(([x,z])=>x+','+z*.8).join(' ')}"
+    fill="#${l.tone[0].toString(16).padStart(6,'0')}" stroke="#f9d688" stroke-width=".23"/>
+    <circle cx="${l.site[0]}" cy="${l.site[1]*.8}" r=".65" fill="#ffde89"/>`).join('');
+  return `<div role="status" style="display:grid;place-items:center;position:absolute;inset:0;background:radial-gradient(ellipse,#12415b,#031320);color:#ffe0a0">
+    <svg viewBox="0 0 169 95.5" width="100%" height="100%" style="position:absolute" aria-hidden="true">${shapes}</svg>
+    <span style="position:relative;padding:14px 28px;background:#031421ed;border:1px solid #aa8849;font:22px var(--royal-heading);letter-spacing:.16em">Ascendant…</span>
+  </div>`;
+}
 
 /** A native modal keeps the calling screen mounted and inert, including when
  * the caller is itself a movie or a modal with its own keyboard handling. */
@@ -39,6 +51,15 @@ export class WorldMap {
     this.input.endFrame();
   }
 
+  private loading?:Promise<typeof import('./Atlas')>;
+  private lastClose=-Infinity;
+  preload(){
+    if(!this.loading){
+      this.loading=import('./Atlas');
+      this.loading.catch(()=>{this.loading=undefined});
+    }
+  }
+
   open(){
     if(this.active||!this.ready())return;
     const box=document.createElement('dialog');
@@ -53,8 +74,11 @@ export class WorldMap {
     this.clearControls();
     document.body.append(box);
     box.showModal();
-    box.textContent='Opening Ascendant…';
-    void import('./Atlas').then(({mountAtlas})=>{
+    this.preload();
+    const cold=performance.now()-this.lastClose>=45000;
+    if(cold)box.innerHTML=chartPreview();
+    void this.loading!.then(async({mountAtlas})=>{
+      if(cold)await new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
       if(this.dialog!==box)return;
       this.atlas=mountAtlas(box,()=>this.close(),this.gr.renderer,this.gr.q.shadow===0,this.reduced());
     }).catch(err=>{
@@ -67,6 +91,7 @@ export class WorldMap {
 
   close(){
     if(!this.dialog)return;
+    if(this.atlas)this.lastClose=performance.now();
     this.atlas?.dispose();
     this.gr.resize();
     this.atlas=undefined;

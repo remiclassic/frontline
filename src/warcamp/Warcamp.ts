@@ -48,6 +48,7 @@ import { gatheringAt, gatherSite } from './GatherSites';
 import { WorksView } from './WorksView';
 import { BuildingPreview } from './BuildingPreview';
 import { site } from './Places';
+import { Box3, Raycaster, Vector2, Vector3 } from 'three/webgpu';
 import { Residence,frontGate } from './housing/Residence';
 import { hud, campHeader, characterCard, hero, quick, lodgePanel, button, grid, nearest, campMap, marker } from './Guide';
 import { campSection, warTable } from './WarTable';
@@ -289,7 +290,12 @@ export class Warcamp {
       },{signal});
     }
     canvas.addEventListener('pointerdown',e=>{
-      if(this.page||g.ui.modalOpen)return;
+      if(this.page||g.ui.modalOpen||g.worldMap.active)return;
+      if(e.button===0&&!this.hidden&&this.canBrowse&&!this.walker.usingBinoculars&&this.tableHit(e)){
+        e.preventDefault();
+        g.worldMap.open();
+        return;
+      }
       this.arriving=false;
       if(this.hidden&&g.touch){this.hidden=false;return}
       this.walker.skip();
@@ -535,6 +541,18 @@ export class Warcamp {
     if(this.tracking===person.name)this.tracking='';
     this.conversations.begin(person);
     this.open('talk');
+  }
+  private tableHit(e:PointerEvent){
+    const w=this.walker;
+    if(nearest(w.x,w.z)?.id!=='command')return false;
+    const rect=(e.currentTarget as HTMLElement).getBoundingClientRect();
+    const mouse=this.g.input.locked?new Vector2():new Vector2(
+      2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height);
+    const ray=new Raycaster();
+    ray.setFromCamera(mouse,this.g.gr.camera);
+    const {x,z}=site('command');
+    return ray.ray.intersectsBox(new Box3(
+      new Vector3(x-1.96,7.81,z-4.5),new Vector3(x+1.96,8.88,z-2.2)));
   }
   private contact() {
     const w=this.walker,p=nearest(w.x,w.z);
@@ -1202,6 +1220,7 @@ export class Warcamp {
     const p=nearest(w.x,w.z);
     const person=code==='KeyE'?this.contact():undefined;
     if(person)this.talk(person);
+    else if(code==='KeyE'&&p?.id==='command')g.worldMap.open();
     else if(code==='KeyE'&&p)this.open(p.id);
     else if(code==='KeyE' || code==='Escape')this.open('quick');
     else if(shortcuts[code])this.open(shortcuts[code]);
@@ -1213,6 +1232,7 @@ export class Warcamp {
   private navigation() {
     const {walker:w,g}=this, inp=g.input;
     const near=nearest(w.x,w.z), use=$('use'), way=$('way');
+    if(w.z<-15&&Math.abs(w.x)<8)g.worldMap.preload();
     const bench=tableAt(w.x,w.z,w.yaw),node=gatheringAt(w.x,w.z),person=node||bench?undefined:this.contact();
     use.classList.toggle('wc-collect',!!node||!!bench);
     const home=this.residence.contact();
@@ -1223,7 +1243,7 @@ export class Warcamp {
       text($('emote-key'),inp.padActive?'LB':label('KeyG'));
       text($('binocular-key'),inp.padActive?'RB':label('KeyF'));
     }
-    if(home||bench||node||near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${home?.title??(bench?benchName[bench]+' · Craft':node?this.resources.label(node):person?'Talk to '+person.name:near!.name)}`);
+    if(home||bench||node||near||person)text(use,`${g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   '}${home?.title??(bench?benchName[bench]+' · Craft':node?this.resources.label(node):person?'Talk to '+person.name:near?.id==='command'?'World Map':near!.name)}`);
     if(this.post.near(w)){
       use.hidden=false;
       text(use,(g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   ')+this.post.prompt);
