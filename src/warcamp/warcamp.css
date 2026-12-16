@@ -192,7 +192,8 @@ body:has(#warcamp) #game{touch-action:none}
   .wc-brand strong{font-size:1.68em}
   .wc-brand svg{width:34px}
   #warcamp .wc-bar button{height:3em;padding:.53em .72em}
-  #warcamp #wc-me,#wc-tips:not(:has(button)){display:none}
+  #warcamp #wc-me,#wc-tips:not(.wc-keep):not(:has(button)){display:none}
+  #wc-tips.wc-keep{bottom:2%;font-size:.82em;pointer-events:none}
   .wc-foot{justify-content:center}
   #wc-use{bottom:31%!important}
   #wc-activity{max-width:82%}

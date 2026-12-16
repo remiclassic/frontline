@@ -24,6 +24,8 @@ const ZERO = new THREE.Vector3();
 
 /** A peaceful walk through headquarters. The avatar never joins a Match. */
 export class Walker {
+  keep?:import('./KeepPlan').KeepPlan;
+  leaveKeep?:()=>void;
   x = 0;
   y: number;
   z = 27;
@@ -172,6 +174,7 @@ export class Walker {
   }
   skip() { this.elapsed = INTRO_SECONDS; }
   teleport(x: number, z: number, yaw: number, surface?:number) {
+    this.leaveKeep?.();
     this.stowBinoculars();
     this.drink(false);
     this.skip();
@@ -192,9 +195,11 @@ export class Walker {
 
   private floor(reference: number) {
     const {x,z,game} = this;
+    if(this.keep)return this.keep.floor(x,z,reference);
     return Math.max(game.terrain.heightAt(x,z), game.col.groundTop(x,z,reference));
   }
   private advance(dt: number, dx: number, dz: number) {
+    if(this.keep){this.keep.move(this,dx,dz);return;}
     const {game,x,z,y} = this;
     this.x = clamp(x + dx, -145, 145);
     this.z = clamp(z + dz, -145, 145);
@@ -247,7 +252,7 @@ export class Walker {
     const q = this.motion, gait = this.actor.soldier.gait;
     const hero = CLASS_CHARACTER[this.actor.soldier.cls];
     const rate = this.grounded ? (length ? 18 : 36) : airResponse(!length,hero === 'squirrel');
-    const launch = this.actions.begin(dt,this.grounded,jump,hero);
+    const launch = this.actions.begin(dt,this.grounded,jump&&!this.keep,hero);
     if (launch) {
       if (launch==='bound') this.actions.travel.launch(q,gait,true);
       if (launch === 'air') {
@@ -280,12 +285,12 @@ export class Walker {
     if(this.actor.emoteName==='idle')this.posing=false;
     // Use the contacting boot's print so a splash or stone tap coincides
     // with the actual puddle or paver, even at the edge of a path.
-    const ground = dt > 0 ? this.game.groundTrails?.track(this.actor.soldier,this.game.terrain,this.game.col,true) : undefined;
+    const ground = this.keep?'stone':dt > 0 ? this.game.groundTrails?.track(this.actor.soldier,this.game.terrain,this.game.col,true) : undefined;
     if(dt>0) this.game.actionEffects?.track(this.actor.soldier,opts.reducedMotion);
     if (this.grounded && (gait.contact>=0 || (catchStep && speed>.5))) {
       const surface = ground === 'stone' ? 'concrete' :
         ground ?? (this.y > this.game.terrain.heightAt(this.x,this.z) + .04 ? 'wood' : 'grass');
-      this.game.audio.step(sprint || catchStep, this.y < WATER_Y || ground === 'wet', surface,false,this);
+      this.game.audio.step(sprint || catchStep, !this.keep&&this.y < WATER_Y || ground === 'wet', surface,false,this);
     }
     this.camera(dt, speed);
   }
@@ -297,6 +302,7 @@ export class Walker {
     const {x,y,z} = origin, {col,terrain} = this.game;
     let free = length;
     dir.normalize();
+    if(this.keep)return this.keep.clearance(origin,dir,length);
     for (let i = 0; i < 5; i++) {
       const side = i === 1 ? .16 : i === 2 ? -.16 : 0;
       const a = x + Math.cos(this.yaw)*side, b = y + (i === 3 ? .14 : i === 4 ? -.14 : 0);

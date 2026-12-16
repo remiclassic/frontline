@@ -63,6 +63,10 @@ const gallery = (): Plugin => ({
       }
     }
     emit('docs/warcamp/index.html');
+    emit('docs/golden-crown/index.html');
+    emit('docs/golden-crown/floor-plan.svg');
+    for(let deck=0;deck<7;deck++)for(let room=0;room<10;room++)
+      emit(`docs/golden-crown/views/${deck}-${room}.jpg`);
     emit('docs/armour-skins/index.html');
     for(const shot of ['street','forge','pattern','mixed','cape'])emit('docs/workshop/'+shot+'.jpg');
     // Keep the design book separate from the playable campaign. Its offline

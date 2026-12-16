@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Golden Crown • The seven levels</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171320;color:#ffefd6;font:16px/1.5 system-ui}main{max-width:1380px;margin:auto;padding:4vw}h1,h2{font:normal clamp(28px,4vw,54px) Georgia;margin:.35em 0}h2{font-size:30px}small,nav,a{color:#f5c26c}nav{display:flex;flex-wrap:wrap;gap:1em;align-items:center;margin:2em 0}button{font:inherit;background:#34293e;color:inherit;border:1px solid #8e6a51;padding:.5em 1em;cursor:pointer;border-radius:4px}button[aria-current=true]{background:#8b2137;color:white}section{display:grid;grid-template-columns:minmax(255px,1fr) 2fr;gap:2em}figure{margin:0}img{width:100%;border-radius:5px}svg{width:100%}svg a:hover rect,svg a:focus rect,a.active rect{fill:#ac3745;stroke:#fff}svg text{pointer-events:none}figcaption{margin-bottom:.5em}p{color:#d0bfbc}footer{margin-top:2em;color:#cfb29b} @media(max-width:820px){section{display:block}nav{gap:.4em}button{padding:.4em}svg{max-height:330px}}
+</style>
+<main>
+<small>FRONTLINE &nbsp; / &nbsp; WARCAMP</small>
+<h1>Golden Crown Fort</h1>
+<p>Enter through the doors behind the Grand War Table. Climb north and descend south. The side aisles bring you back to the next flight.</p>
+<nav></nav>
+<section><div><h2 id="heading"></h2><div id="plan"><a href="floor-plan.svg">Open the annotated plan</a></div><p id="hint"></p></div>
+<figure><figcaption></figcaption><a id="full" href="views/3-1.jpg"><img src="views/3-1.jpg" alt="Throne room"></a></figure></section>
+<footer><a href="floor-plan.svg">All seven floors</a> &nbsp; · &nbsp; North ↑ &nbsp; · &nbsp; Copper rooms have restricted entrances. Select a room to see its view.</footer>
+</main>
+<script>
+const titles=['B2 · Depths','B1 · Dungeon','Ground','II · Council','III · Residence','IV · Ramparts','V · Towers'];
+const hints=['Wake the moon before the sun. Look among the books after the choir falls silent.','The clerk’s trail starts at the guard station.','The pantry has the winter broth recipe. Visit the kitchen after collecting both ingredients.','The council map opens campaign operations. The treasury requires 3 reputation with one faction.','Walk through the loggia to step out onto the private balcony.','Follow the covered walks from the watchtower to the central stair.','Ring the bell in the west. Look for a glimmer along the eastern parapet.'];
+const el=s=>document.querySelector(s);
+function change(k,i=1){
+ document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-current',String(k===j)));
+ el('#heading').textContent=titles[k];el('#hint').textContent=hints[k];
+ const map=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ map.setAttribute('viewBox','-6 40 642 400');map.setAttribute('fill','#ffdf9e');
+ const coords=[[230,169,168,226],[143,47,342,122],...[0,1].flatMap(row=>[0,115,398,513].map(x=>[x,169+row*113,115,113]))];
+ coords.forEach(([x,y,w,h],j)=>{
+  const label=names[k][j];
+  map.innerHTML+='<a href="#'+k+'-'+j+'" class="'+(i===j?'active':'')+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+([2,5].includes(j)&&!k||j===2&&k===1||j===6&&k===3?'#78412f':!j?'#602237':j===1?'#155255':'#383448')+'" stroke="#d5ab71"/><text x="'+(x+w/2)+'" y="'+(y+h/2)+'" text-anchor="middle" font-size="14">'+label+'</text></a>';
+ });
+ map.innerHTML+='<g text-anchor="middle"><text x="314" y="208">'+(k<6?'↑ Up':'Summit')+'</text><text x="314" y="364">'+(k?'↓ Down':'Lowest')+'</text><text x="314" y="173">↕</text>'+[115,230,398,513].map(x=>[233,345].map(y=>'<text x="'+x+'" y="'+y+'">↔</text>').join('')).join('')+'</g>';
+ el('#plan').replaceChildren(map);
+ el('figcaption').textContent=el('img').alt=names[k][i];el('#full').href=el('img').src='views/'+k+'-'+i+'.jpg';
+}
+titles.forEach((t,k)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>location.hash=k+'-1';el('nav').append(b)});
+const names=[["Forgotten Depths","Royal crypt","Hidden vault","Catacombs","Seal chamber","Escape tunnel","Ossuary","Vigil","Moon shrine","Buried chapel"],["Dungeon","Cistern","Prison cells","Guard station","Food stores","Wine cellar","Evidence","Questioning","Maintenance","Pump room"],["Inner court","Banquet hall","Pantry","Kitchens","Armory","Smithy","Servants’ beds","Scullery","Barracks","Supply gate"],["Council","Throne room","Archives","Royal library","War council","Commander","Treasury","Hall of heroes","Embassy","Officers"],["Residence","Conservatory","Dressing room","Royal chambers","Study","Chapel","Guest rooms","Attendants","Private dining","Loggia"],["Ramparts","Signal court","Archers","West walk","East walk","Watchtower","Field stores","Sentry post","Guardroom","Beacon"],["High towers","Overlook","Bell tower","West gallery","East gallery","Flag tower","West view","Command lookout","Observation","East view"]];
+function view(){const [,k,i]=location.hash.match(/^#([0-6])-([0-9])$/)||[0,3,1];change(+k,+i)}
+onhashchange=view;view();
+</script></html>

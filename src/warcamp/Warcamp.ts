@@ -32,6 +32,7 @@ import { RiverClub } from './RiverClub';
 import { OffDuty } from './OffDuty';
 import { Practice } from './Practice';
 import { CrownArena } from './CrownArena';
+import { GoldenKeep } from './GoldenKeep';
 import { QuaySession } from '../QuaySession';
 import { BankSession } from '../BankSession';
 import { BlackwakeSession } from '../BlackwakeSession';
@@ -97,7 +98,8 @@ export class Warcamp {
   readonly hearth=new Hearth();
   readonly river:RiverClub;
   private offDuty:OffDuty;
-  get interior(){return this.offDuty?.interior;}
+  readonly keep:GoldenKeep;
+  get interior(){return this.offDuty?.interior??this.keep?.interior;}
   private homecoming:Homecoming;
   private resources:Gathering;
   private tables:CraftTables;
@@ -141,6 +143,7 @@ export class Warcamp {
       g.choice.cls=CLASS_IDS.includes(cls)?cls:'leader';
     } catch { g.choice.cls='leader'; }
     this.walker=new Walker(g);
+    this.keep=new GoldenKeep(g,this.walker,this.hearth,msg=>this.message(msg),page=>this.open(page));
     this.post=new QuayPost(g.gr.scene);
     this.offDuty=new OffDuty(g,this.walker);
     this.alpine=new Alpine(g);
@@ -291,7 +294,7 @@ export class Warcamp {
     }
     canvas.addEventListener('pointerdown',e=>{
       if(this.page||g.ui.modalOpen||g.worldMap.active)return;
-      if(e.button===0&&!this.hidden&&this.canBrowse&&!this.walker.usingBinoculars&&this.tableHit(e)){
+      if(!this.keep.active&&e.button===0&&!this.hidden&&this.canBrowse&&!this.walker.usingBinoculars&&this.tableHit(e)){
         e.preventDefault();
         g.worldMap.open(true);
         return;
@@ -302,7 +305,7 @@ export class Warcamp {
       if(!input.active&&this.canBrowse){
         // The first right press can precede pointer lock and its mousedown.
         if(e.pointerType==='mouse'&&e.button===2)input.setButton(2,true);
-        if(e.button===0&&!this.hidden&&!this.walker.usingBinoculars){
+        if(!this.keep.active&&e.button===0&&!this.hidden&&!this.walker.usingBinoculars){
           const person=this.residents.nearby(this.walker,e);
           if(person){this.talk(person);return}
         }
@@ -1195,10 +1198,12 @@ export class Warcamp {
       else this.practice.key(code);
       return true;
     }
+    if(code==='KeyF'&&this.keep.interior){this.message(this.keep.title);return true;}
     if(code==='KeyF'||(code==='Escape'&&w.binoculars)){w.toggleBinoculars();return true;}
     if(code==='KeyR'&&w.binoculars){w.changeZoom();return true;}
     if(w.tipsy&&code==='KeyR'){this.act('water');return true;}
     if(code==='KeyE'){
+      if(this.keep.active||this.keep.door){this.keep.interact();return true;}
       if(this.post.near(w)){this.open(this.wake.record?.ending?'blackwake':'quay');return true;}
       const at=this.residence.interact();
       if(at){
@@ -1231,7 +1236,9 @@ export class Warcamp {
   }
   private navigation() {
     const {walker:w,g}=this, inp=g.input;
+    $('tips').classList.toggle('wc-keep',this.keep.active);
     const near=nearest(w.x,w.z), use=$('use'), way=$('way');
+
     const bench=tableAt(w.x,w.z,w.yaw),node=gatheringAt(w.x,w.z),person=node||bench?undefined:this.contact();
     use.classList.toggle('wc-collect',!!node||!!bench);
     const home=this.residence.contact();
@@ -1248,6 +1255,14 @@ export class Warcamp {
       text(use,(g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   ')+this.post.prompt);
     }
     const station=this.tracking==='mews'?this.residence.waypoint():site(this.tracking);
+    if(this.keep.active||this.keep.door){
+      const prompt=this.keep.prompt;
+      use.hidden=!prompt;
+      if(prompt)text(use,(g.touch?'':inp.padActive?'Y   ':label('KeyE')+'   ')+prompt);
+      way.hidden=true;
+      text($('tips'),this.keep.active?this.keep.title:'');
+      return;
+    }
     const source=gatherSite(this.tracking);
     const p=station??source??this.residents.locate(this.tracking)??this.visitors.players.find(v=>v.name===this.tracking);
     way.hidden=!p;
@@ -1311,7 +1326,7 @@ export class Warcamp {
       const fishing=this.river.active;
       const active=this.practice.active||driving||fishing;
       if(!active){
-        if(inp.btnPressed[2]){
+        if(inp.btnPressed[2]&&!this.keep.active){
           this.arriving=false;
           w.toggleBinoculars(!opts.toggleAim);
         }
@@ -1370,6 +1385,7 @@ export class Warcamp {
       if((this.toastTime-=dt)<=0)text($('status'),'');
     }
     this.alpine.tick(dt);
+    this.keep.tick(modal||this.page?0:dt);
     this.residence.tick(modal?0:dt);
     this.offDuty.tick(modal?0:dt);
     this.foundry.tick(dt);
@@ -1386,10 +1402,11 @@ export class Warcamp {
     if(!this.interior)this.crowdBatch?.sync();
     this.residents.frame(w,this.page==='talk');
     const table=this.page==='command';
-    this.tags.tick(w,this.tracking,!this.root.hidden&&!w.usingBinoculars&&this.canBrowse&&(inp.exploring||table),table?this.tableEdge:0);
+    this.tags.tick(w,this.tracking,!this.keep.active&&!this.root.hidden&&!w.usingBinoculars&&this.canBrowse&&(inp.exploring||table),table?this.tableEdge:0);
     this.npcMs=performance.now()-start;
   }
   dispose() {
+    this.keep.dispose();
     this.quay?.dispose();
     this.post.dispose();
     this.arena?.dispose();

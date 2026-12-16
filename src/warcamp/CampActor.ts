@@ -823,6 +823,7 @@ export class CampActor {
   }
 
   private ground = (x: number, z: number, referenceY=this.soldier.pos.y) => {
+    if(this.keep)return this.keep.floor(x,z,referenceY);
     const floor=Math.max(this.game.terrain.heightAt(x,z),this.game.col.groundTop(x,z,referenceY));
     // Paving is visual geometry above the continuous collision floor. The
     // same surface drives footprints. Leave player and route motion smooth.
@@ -831,6 +832,7 @@ export class CampActor {
     return top!==undefined&&top-floor<.12?Math.max(floor,top):floor;
   };
 
+  keep?:import('./KeepPlan').KeepPlan;
   tick(dt: number, x: number, z: number, yaw: number, speed = 0, y?: number, pitch = 0, airborne = false) {
     const s = this.soldier, rig = this.rig, eye = this.game.gr.camera.position;
     this.t += dt;

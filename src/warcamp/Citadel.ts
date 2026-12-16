@@ -435,7 +435,13 @@ function greatHall(w:Workshop,sign:Inscribe,cloth:Regalia) {
     }
     cloth.banner(w,t*3.623,12.559,-31.865,1.512,1.87);
   }
-  sign(w.frame(0,-32.3,0),'Grand War Table',0,4.614,0,4.014);
+  for(const s of sides){
+    a.box(.67*s,9.41,-32.83,1.32,3.32,.22,cedar);
+    for(const y of [8.18,9.28,10.59])a.box(.67*s,y,-32.67,1.29,.112,.14,brass);
+    a.prim(UNIT.ico,.24*s,9.42,-32.54,.23,.23,.23,gilt);
+  }
+  arch(a,0,10.86,-32.62,1.29,.69,.19,.22,true);
+  sign(w.frame(0,-32.3,0),'Inner Keep',0,4.614,0,4.014);
   // The old hall still opens onto the stairs through the new foregate.
   world.box(0,13.566,-28.077,14.026,5.568,9.68,0,lime,false);
   a.prim(UNIT.prism,0,20.617,-28.087,15.881,3.641,10.642,roof);
@@ -605,6 +611,28 @@ export function citadel(w:Workshop,sign:Inscribe) {
   staircase(w,livery);
   greatHall(w,sign,livery);
   for(const t of sides)curtain(w,t,livery);
+  // The north range steps back behind the existing gallery roofs. Its
+  // parapet is shared with the first open-air walk at 24.25.
+  for(const [z,width,depth] of [[-48,42,16],[-62,20,12]]){
+    const a=w.acc(0,z);
+    w.world.box(0,3,z,width,21,depth,0,ash,true);
+    for(const y of [7.6,13.1,18.6,23.84]){
+      a.box(0,y,z,width+.28,.21,depth+.28,ivory);
+      if(y>23)continue;
+      for(const s of sides){
+        for(let k=2;k<depth;k+=4)windowAt(a,s*(width/2+.02),y+.97,z-depth/2+k,1.37,3.05,s*Math.PI/2);
+        for(let k=2;k<width/2;k+=4)if(width===20||k>10)
+          windowAt(a,s*k,y+.97,z-depth/2-.03,1.45,3.15,Math.PI);
+      }
+    }
+    for(const s of sides)for(const end of sides){
+      const x=s*(width/2-.54),v=z+end*(depth/2-.54);
+      a.box(x,13.6,v,1.55,20.7,1.55,lime);
+      for(const y of [7.6,13.1,18.6,23.77])a.box(x,y,v,1.78,.33,1.78,ivory);
+    }
+    w.paths.push([0,z,width/2,depth/2]);
+  }
+  w.world.box(0,4,-36.75,6,10,6.5,0,ash,true);
   livery.finish(w);
   w.paths.push([0,-25,10,15]);
 }

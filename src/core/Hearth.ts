@@ -82,6 +82,7 @@ export function canWear(s:Member,id:string){
   return id==='standard'||id==='star'||(id==='oak'&&s.bond>=10)||(id==='clover'&&s.completed);
 }
 export interface HearthData {
+  keep?:string[];
   housing?:import('../warcamp/housing/HomePlan').Housing;
   quay?:QuayData;
   crowns:number; battles:number; wins:number; feasts:number; catches:number; courier:boolean;
@@ -100,6 +101,7 @@ const slot=(i:number)=>amount(i,COMPANY.length-1);
 const validList=(v:number[],size:number)=>Array.isArray(v)&&v.length<=size&&new Set(v).size===v.length&&v.every(slot);
 export function validHearth(value:unknown):value is HearthData {
   const d=value as HearthData;
+  if(d?.keep!==undefined&&(!Array.isArray(d.keep)||d.keep.length>80||!d.keep.every(k=>typeof k==='string'&&k.length<50)))return false;
   if(!d || !amount(d.crowns)||!amount(d.battles)||!amount(d.wins,d.battles)||!amount(d.feasts,d.wins)
     || !amount(d.catches)||typeof d.courier!=='boolean'||!d.levels||!projects.every(p=>amount(d.levels[p],2)))return false;
   if(d.quay!==undefined&&!validQuay(d.quay))return false;
