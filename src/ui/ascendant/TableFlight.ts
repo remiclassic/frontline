@@ -59,7 +59,7 @@ export class TableFlight {
     };
     step();
   }
-  approach(arrive:()=>void){
+  approach(arrive:()=>void,ready=false){
     this.travel(1,()=>{
       // Carry the last real frame across the renderer hand-off.
       const cover=this.still=document.createElement('canvas');
@@ -69,6 +69,7 @@ export class TableFlight {
       cover.getContext('2d')!.drawImage(this.canvas,0,0);
       this.releaseCanvas();
       this.box.append(cover);
+      if(ready){arrive();return}
       // Let the compositor continue the final push while the main thread
       // builds the atlas. Commit a frame before starting that work.
       cover.animate([{transform:'scale(1)'},{transform:'scale(1.075)'}],

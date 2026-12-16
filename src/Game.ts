@@ -279,7 +279,10 @@ export class Game {
       console.warn('Warcamp unavailable, opening the main menu', err);
       return undefined;
     }) : undefined]);
-    if (camp) this.createCamp = () => new camp.Warcamp(this);
+    if (camp) {
+      this.worldMap.preload();
+      this.createCamp = () => new camp.Warcamp(this);
+    }
     prog(0.2, 'Sculpting terrain'); await nextFrame();
     this.effects = new Effects(this.gr.scene, this.gr, [], () => this.settings.data.reducedMotion);
     this.groundTrails = new GroundTrails(this.gr.scene, () => this.settings.data.reducedMotion
@@ -322,6 +325,7 @@ export class Game {
     // started that way would stay half-built until the tab is shown. In that case skip it and compile on first draw.
     const rafFires = await new Promise<boolean>((res) => { let hit = false; requestAnimationFrame(() => { hit = true; res(true); }); setTimeout(() => res(hit), 300); });
     if (rafFires && !new URLSearchParams(location.search).has('nowarm')) { try { await Promise.race([(this.gr.renderer as any).compileAsync?.(this.gr.scene, this.gr.camera), new Promise((r) => setTimeout(r, 4000))]); } catch { /* optional */ } }
+    if(this.camp)this.worldMap.prepareCamp();
     this.gr.render();
     await nextFrame();
     this.bindInput();
@@ -1437,6 +1441,7 @@ export class Game {
     this.visit?.dispose();
     this.visit = undefined;
     this.camp?.dispose();
+    this.worldMap.leaveCamp();
     this.camp = undefined;
   }
   returnHome() {
@@ -2204,6 +2209,7 @@ export class Game {
       && !m.player.vehicle && !this.input.touchMode && !this.ui.mapOpen &&
       this.gr.q.post >= 2;
     this.ui.mech.tick(dt);
+    if(this.camp)this.worldMap.prepareCamp();
     this.gr.render(glass?this.settings.data.fov:undefined,this.honors.stage??this.camp?.interior);
     this.still?.export(this.canvas);
     this.cinema?.export(this.canvas);

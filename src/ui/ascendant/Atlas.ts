@@ -131,23 +131,25 @@ function entry(p:GuidePlace) {
 }
 
 
-// Keep the relief briefly for repeated visits without retaining a second world
-// indefinitely during a match. The canvas and controls always return to camp.
-let recent:{renderer:WebGPURenderer;compact:boolean;reduced:boolean;globe:Globe;timer:number}|undefined;
-export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebGPURenderer,compact:boolean,reduced:boolean) {
+// Draw once into the current back buffer immediately before the camp draw.
+// The same renderer, shaders, shadow map and geometry are reused on approach.
+export function prepareAtlas(renderer:WebGPURenderer,compact:boolean,reduced:boolean){
+  const globe=new Globe(renderer,compact,reduced);
+  try{
+    globe.prime();
+    return globe;
+  }catch(error){globe.dispose();throw error}
+}
+
+export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebGPURenderer,compact:boolean,reduced:boolean,prepared?:Globe) {
   dialog.innerHTML=contents();
   const find=(s:string)=>dialog.querySelector<HTMLElement>(s)!;
   const stage=find('.atlas-stage'),notes=find('#atlas-notes'),index=find('.atlas-index'),details=find('.atlas-entry');
   const tool=(id:string)=>find(`[data-atlas="${id}"]`) as HTMLButtonElement;
   const chartFrame=find('.atlas-frame');
   const crown=find('.atlas-camp');
-  const prior=recent;
-  recent=undefined;
-  if(prior)clearTimeout(prior.timer);
-  const reuse=prior&&prior.renderer===renderer&&prior.compact===compact&&prior.reduced===reduced;
-  if(prior&&!reuse)prior.globe.dispose();
-  const globe=reuse?prior.globe:new Globe(renderer,compact,reduced);
-  if(reuse){
+  const globe=prepared??new Globe(renderer,compact,reduced);
+  if(prepared){
     globe.reset();
     Object.assign(globe.pose,home());
     globe.labels=true;
@@ -393,11 +395,7 @@ export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebG
     cancelAnimationFrame(frame);
     if(anchor.isConnected)anchor.replaceWith(canvas);else canvas.remove();
   }
-  function dispose(){
-    detach();
-    const timer=window.setTimeout(()=>{globe.dispose();recent=undefined},45000);
-    recent={renderer,compact,reduced,globe,timer};
-  }
+  function dispose(){detach();globe.dispose()}
   try{render()}catch(error){detach();globe.dispose();throw error}
   function returnToChart(done:()=>void){
     if(globe.showFrame){done();return}
@@ -407,5 +405,5 @@ export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebG
     dialog.inert=true;
     window.setTimeout(done,duration);
   }
-  return {key,dispose,returnToChart};
+  return {key,dispose,returnToChart,detach,globe};
 }

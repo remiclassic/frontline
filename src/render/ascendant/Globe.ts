@@ -292,6 +292,10 @@ export class Globe {
     shadow.normalBias=.082*span/110;
     shadow.needsUpdate=true;
   }
+  prime(){
+    this.renderer.getSize(this.viewport);
+    this.tick(0,this.viewport.x,this.viewport.y);
+  }
   tick(dt:number,width:number,height:number){
     if(!width||!height)return false;
     const r=this.renderer;

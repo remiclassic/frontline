@@ -1232,7 +1232,6 @@ export class Warcamp {
   private navigation() {
     const {walker:w,g}=this, inp=g.input;
     const near=nearest(w.x,w.z), use=$('use'), way=$('way');
-    if(w.z<-15&&Math.abs(w.x)<8)g.worldMap.preload();
     const bench=tableAt(w.x,w.z,w.yaw),node=gatheringAt(w.x,w.z),person=node||bench?undefined:this.contact();
     use.classList.toggle('wc-collect',!!node||!!bench);
     const home=this.residence.contact();

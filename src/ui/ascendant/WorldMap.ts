@@ -53,11 +53,52 @@ export class WorldMap {
   }
 
   private loading?:Promise<typeof import('./Atlas')>;
-  private lastClose=-Infinity;
+  private module?:typeof import('./Atlas');
+  private cached?:ReturnType<typeof mountAtlas>['globe'];
+  private cacheMode='';
+  private expiry?:number;
+  private inCamp=false;
+  private failed=false;
+
+  private mode(){return (this.gr.q.shadow===0?'compact':'full')+(this.reduced()?'-still':'')}
+
+  private release(){
+    clearTimeout(this.expiry);
+    this.cached?.dispose();
+    this.cached=undefined;
+  }
+
+  // Called only before an uninterrupted camp render, never while the table
+  // camera or interactive chart owns the shared canvas.
+  prepareCamp(){
+    if(this.active||this.failed)return;
+    if(!this.inCamp){
+      this.inCamp=true;
+      clearTimeout(this.expiry);
+      this.preload();
+    }
+    if(!this.module)return;
+    const mode=this.mode();
+    if(this.cached&&this.cacheMode===mode)return;
+    this.release();
+    try{
+      this.cached=this.module.prepareAtlas(this.gr.renderer,this.gr.q.shadow===0,this.reduced());
+      this.cacheMode=mode;
+    }catch(error){
+      this.failed=true;
+      console.warn('Atlas preparation deferred to first open',error);
+    }
+  }
+
+  leaveCamp(){
+    this.inCamp=false;
+    this.failed=false;
+    this.release();
+  }
   preload(){
     if(!this.loading){
       this.loading=import('./Atlas');
-      this.loading.catch(()=>{this.loading=undefined});
+      this.loading.then(module=>{this.module=module},()=>{this.loading=undefined});
     }
   }
 
@@ -78,19 +119,24 @@ export class WorldMap {
     document.body.append(box);
     box.showModal();
     this.preload();
-    const cold=performance.now()-this.lastClose>=45000;
+    clearTimeout(this.expiry);
+    if(this.cacheMode!==this.mode())this.release();
+    const cold=!this.cached;
     if(fromTable){
       box.style.cssText='position:fixed;inset:0;margin:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:#03121e';
       if(!this.reduced())this.flight=new TableFlight(this.gr,box);
     }else if(cold)box.innerHTML=chartPreview();
     const arrival=new Promise<void>(done=>{
-      if(this.flight)this.flight.approach(done);
+      if(this.flight)this.flight.approach(done,!cold);
       else if(cold&&!fromTable)requestAnimationFrame(()=>requestAnimationFrame(()=>done()));
       else done();
     });
     void Promise.all([this.loading!,arrival]).then(([{mountAtlas}])=>{
       if(this.dialog!==box||this.closing)return;
-      this.atlas=mountAtlas(box,()=>this.close(),this.gr.renderer,this.gr.q.shadow===0,this.reduced());
+      const prepared=this.cached;
+      this.cached=undefined;
+      this.cacheMode=this.mode();
+      this.atlas=mountAtlas(box,()=>this.close(),this.gr.renderer,this.gr.q.shadow===0,this.reduced(),prepared);
       this.flight?.reveal();
     }).catch(err=>{
       if(this.dialog!==box||this.closing)return;
@@ -106,8 +152,11 @@ export class WorldMap {
     if(!box||this.closing)return;
     this.closing=true;
     const unmount=()=>{
-      if(this.atlas)this.lastClose=performance.now();
-      this.atlas?.dispose();
+      if(this.atlas){
+        this.atlas.detach();
+        this.cached=this.atlas.globe;
+      }
+      if(this.cached&&!this.inCamp)this.expiry=window.setTimeout(()=>this.release(),45000);
       this.gr.resize();
       this.atlas=undefined;
     };
