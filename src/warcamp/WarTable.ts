@@ -150,6 +150,7 @@ export function warTable(battle: BattleConfig, page: number, back: boolean, laur
     <button data-camp="${back ? 'back' : 'close'}" title="${back ? 'Back' : 'Explore camp'} (Esc)">${icon(back ? 'back' : 'close')}${back ? 'Back' : 'Explore camp'}</button>
   </div>
   <div class="wt-character">
+    <button data-camp="world-map" aria-label="World map" title="World map · Ascendant (Shift+M)">${icon('map')}<span>World map</span></button>
     <button data-camp="barracks">${classPortrait(cls)}<span><b>${characterLabel(CLASS_CHARACTER[cls]).name}</b><small>Change main</small></span>${icon('right')}</button>
     ${emoteButton()}
   </div>

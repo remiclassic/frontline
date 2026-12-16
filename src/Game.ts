@@ -31,6 +31,7 @@ import { stageCampDrill } from './sim/CampDrill';
 import { ParkourCourse } from './render/ParkourCourse';
 import { leaveRideDrill, stageAircrew, stageRideDrill } from './sim/RideDrill';
 import { Input } from './core/Input';
+import { WorldMap } from './ui/ascendant/WorldMap';
 import { clamp, damp, distToSegment } from './core/math';
 import { factionPair } from './sim/Factions';
 import { MODE_IDS, DIFFICULTY_IDS, WEATHER_IDS, TIME_IDS, TEAM_SIZES, DEFAULT_BATTLE, setFactions, factionKey, type BattleConfig, type ClassId, type WeaponDef, visibility, CLASSES, CLASS_IDS } from './config';
@@ -149,6 +150,7 @@ export class Game {
   mech = loadMech();
   settings = new Settings();
   input: Input;
+  readonly worldMap: WorldMap;
   gr: GameRenderer;
   audio: AudioManager;
   private readonly music = new MusicDirector();
@@ -251,6 +253,7 @@ export class Game {
   constructor(private canvas: HTMLCanvasElement) {
     this.input = new Input(canvas);
     this.gr = new GameRenderer(canvas, this.settings);
+    this.worldMap = new WorldMap(this.input,()=>this.state!=='loading'&&!this.building,this.gr,()=>this.settings.data.reducedMotion);
     this.audio = new AudioManager(this.settings);
     if (new URLSearchParams(location.search).has('debug')) this.input.fakeLock = true;
     this.input.touchMode = touchWanted();
@@ -360,6 +363,7 @@ export class Game {
     } else if(this.returnsToCamp && qs.has('tour')) this.ui.openModal('lists');
     else if (this.returnsToCamp && qs.has('aircrew')) this.startTraining('aircrew');
     else if (this.camp && !qs.has('camp')) this.camp.open('march');
+    if(qs.has('world'))this.worldMap.open();
     if (qs.has('profile')) void import('./dev/Profiler').then((m) => m.runProfile(this, Number(qs.get('size')) || 12)).then((r) => { (window as any).__profile = r; });
     else if (qs.has('selftest')) void import('./dev/SelfTest').then((m) => m.runSelfTest(this)).then((r) => { (window as any).__selftest = r; });
     else if (qs.has('benchsuite')) this.startSuite(Number(qs.get('frames')) || 900);
@@ -1625,6 +1629,7 @@ export class Game {
   private bindInput() {
     const inp = this.input;
     inp.onLockChange = (locked) => {
+      if(this.worldMap.active)return;
       if(this.camp?.arena && !locked)this.camp.arena.captureLost();
       const quest=this.camp?.quay;
       if(!locked&&quest&&'captureLost' in quest)quest.captureLost();
@@ -1708,6 +1713,7 @@ export class Game {
       else if (this.spectate && code === 'ArrowRight') this.spectateNext(1);
     };
     document.addEventListener('mousedown', (e) => {
+      if(this.worldMap.active)return;
       if (this.state === 'playing' && !inp.active && !this.ui.mapOpen) this.lock();
       else if (this.spectate && !(e.target as HTMLElement).closest('button')) this.spectateNext(e.button === 2 ? -1 : 1);
     });
@@ -1877,6 +1883,8 @@ export class Game {
     if (this.building) { this.last = now; return; }
     const raw = clamp((now - this.last) / 1000, 0, 0.25);
     this.last = now;
+    // Suspend the calling scene without changing its state or settling a mission.
+    if(this.worldMap.active){this.input.endFrame();return;}
     const f0 = performance.now();
     let simMs = 0, viewMs = 0;
     const baseDt = this.bench ? 1 / 60 : Math.min(raw, 0.05);

@@ -33,6 +33,13 @@
 .wc-brand,.wc-account,.wc-foot,.wc-bar,#wc-panel header{display:flex;align-items:center;gap:.65em}
 .wc-brand,.wc-account{position:absolute;top:var(--gap)}
 .wc-brand{left:var(--gap);gap:1em}
+#warcamp #wc-world{position:absolute;top:calc(var(--gap) + max(5em,5vw));left:var(--gap);color:var(--gold);border-color:#bf914f;min-height:40px;gap:.6em}
+#wc-world svg{width:1.38em;height:1.38em}
+#wc-hud.busy #wc-world,#wc-hud.binoculars #wc-world{display:none}
+@media(max-width:940px),(max-height:530px){
+  #warcamp .wc-brand,#wc-world kbd{display:none}
+  #warcamp #wc-world{top:var(--gap);padding:.5em .72em}
+}
 .wc-brand svg{width:clamp(45px,4.6vw,88px);color:var(--gold);filter:drop-shadow(0 2px 3px #17151588)}
 .wc-brand strong{display:block;font:bold clamp(28px,2.5vw,52px) var(--royal-heading);letter-spacing:-.025em}
 .wc-kicker{display:block;color:#ffda94;font-size:.8em;letter-spacing:.22em;text-transform:uppercase;font-weight:600;margin-bottom:.25em}

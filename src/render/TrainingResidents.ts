@@ -7,7 +7,7 @@ import { characterLabel, characterMid } from './creatures/Species';
 
 // Each route follows the centre of a paved path. Blend the heading around
 // corners without cutting through a fence, then brake and turn at each end.
-function path(points: [number, number][], speed: number, delay: number) {
+export function path(points: [number, number][], speed: number, delay: number) {
   let length = 0;
   const legs = points.slice(1).map(([x, z], i) => {
     const [x0, z0] = points[i], dx = x - x0, dz = z - z0;
@@ -56,8 +56,18 @@ function footShade() {
 /** The same light, five-piece silhouettes as Warcamp's distant residents.
  * All poses are determined by elapsed time, including after tab suspension. */
 export function trainingResidents(root: THREE.Group, material: THREE.Material = sharedMat) {
+  return walkingCompany(root,material,'Academy residents',3.85,[
+    ['rabbit', path([[-25,-18],[-18,-11],[-17,0]], 3.14, 2.7)],
+    ['beaver', path([[7,9],[13,14],[15,20],[8,26],[3,27]], 2.47, 5.3)],
+    ['stag', path([[-23,20],[-20,23],[-17,21],[-12,19],[-6,14]], 2.83, 3.6)],
+    ['fox', track],
+  ]);
+}
+
+export function walkingCompany(root:THREE.Group, material:THREE.Material, name:string, height:number,
+                               routes:[CharacterId,typeof track][]) {
   const cast = new THREE.Group();
-  cast.name = 'Academy residents';
+  cast.name = name;
   const shadow = footShade();
   const shade = new THREE.MeshBasicMaterial({
     color: 0x2c1712, transparent: true, opacity: .64, vertexColors: true, depthWrite: false,
@@ -68,7 +78,7 @@ export function trainingResidents(root: THREE.Group, material: THREE.Material = 
     const sig = 'look' in member ? member.look.sig : member.sig;
     const { torso, leg } = characterMid(id);
     const reach = f.thigh + f.shin, running = route === track;
-    const scale = 3.85 / (reach + torso.boundingBox!.max.y);
+    const scale = height / (reach + torso.boundingBox!.max.y);
     actor.scale.setScalar(scale);
     actor.name = member.name;
     cast.add(actor);
@@ -120,12 +130,7 @@ export function trainingResidents(root: THREE.Group, material: THREE.Material = 
       }
     };
   }
-  const people = [
-    resident('rabbit', path([[-25,-18],[-18,-11],[-17,0]], 3.14, 2.7)),
-    resident('beaver', path([[7,9],[13,14],[15,20],[8,26],[3,27]], 2.47, 5.3)),
-    resident('stag', path([[-23,20],[-20,23],[-17,21],[-12,19],[-6,14]], 2.83, 3.6)),
-    resident('fox', track),
-  ];
+  const people = routes.map(([id,route])=>resident(id,route));
   root.add(cast);
   const update = (t: number) => { for (const pose of people) pose(t); };
   update(0);

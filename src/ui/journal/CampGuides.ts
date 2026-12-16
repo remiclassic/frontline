@@ -9,6 +9,7 @@ export const campGuides: JournalTopic[] = [
       'Open Map [KeyM]. Pick a numbered pin or a name in the station list.',
       'Choose Track destination to follow the marker on foot, or Fast travel to arrive at the door.',
       'Use the nearby prompt [KeyE] to visit. Choose Deploy [!KeyP] to return to the War Table.',
+      'Choose World map or press Shift + M to see Ascendant. Drag to turn and tilt the map. Scroll or pinch to zoom. Select the terrain, a name or a place in the list to look closer.',
     ],
     tip: 'Quick access [KeyQ] opens shops, activities and company pages from anywhere on your walk.',
     tags: 'warcamp hub navigation shortcuts lost travel teleport directions headquarters',

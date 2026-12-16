@@ -564,6 +564,7 @@ export class Warcamp {
     const h=this.hearth,i=Number(arg);
     this.feedback='';
     switch(id) {
+      case 'world-map':g.worldMap.open();break;
       case 'locker':{
         g.input.unlock();
         // The third segment is the station's specialty. Enter the appropriate
@@ -1050,7 +1051,7 @@ export class Warcamp {
       body=b('quay-first','Last Boat at Six',q.stage==='intro'?'Iona’s story · Race & rescue':
         q.stage==='complete'?'Completed · Memories & time trial':'Continue · Gull Quay','campaign')+body;
       body=b('blackwake',quest,'Regional campaign · The Drowned Company','campaign',true)+
-        b('wake-atlas','World atlas','Explore nine regions · Wild Frontiers','campaign')+body;
+        b('wake-atlas','Frontier trails','Explore nine regions · Wild Frontiers','campaign')+body;
     }
     if(id==='shop')body+=b('locker:vendor','Quartermaster','Faction offers','custom');
     if(id==='barracks'||id==='tailor'||id==='fire')

@@ -203,6 +203,7 @@ const TEMPLATE = `
       <button class="mtile" data-act="stats">${warIcon('trophy')}<span><b>Service Record</b><i>Rank, medals, challenges</i></span></button>
       <button class="mtile" data-act="settings">${warIcon('settings')}<span><b>Settings</b><i>Controls, audio, graphics</i></span></button>
       <button class="mtile" data-act="journal">${warIcon('campaign')}<span><b>Field Journal</b><i>How to play, controls & tips</i></span></button>
+      <button class="mtile" data-act="world-map">${warIcon('map')}<span><b>World map</b><i>Ascendant · Shift + M</i></span></button>
       <button class="mtile" data-act="about">${warIcon('shield')}<span><b>About &amp; Data</b><i>Credits, privacy, saves</i></span></button>
     </div>
   </nav>
@@ -227,6 +228,7 @@ const TEMPLATE = `
 </div>
 <div id="mapOverlay" class="screen overlay"><div class="map-wrap"><canvas id="bigMap"></canvas>${mapToolsHTML('big')}</div>
   <aside class="panel map-side"><h3>Tactical map</h3>
+    <button class="ghost wide" data-act="world-map">WORLD MAP</button>
     <button class="ghost wide" data-act="trail" id="trailClear" hidden>Clear trail</button>
     <button class="ghost wide" data-cmd="tactical">TACTICAL PAUSE</button>
     <div class="lg"><i style="background:#fff"></i>You</div><div class="lg"><i style="background:${COL.squad}"></i>Your squad</div><div class="lg"><i style="background:${COL.friend}"></i>Friendly forces</div><div class="lg"><i style="background:${COL.enemy}"></i>Spotted hostiles</div>
@@ -242,6 +244,7 @@ const TEMPLATE = `
   <button class="btn" data-act="class">${warIcon('company')}Change Class</button>
   <button class="btn" data-act="settings">${warIcon('settings')}Settings</button>
   <button class="btn" data-act="journal">${warIcon('campaign')}Field Journal</button>
+  <button class="btn" data-act="world-map" title="World map (Shift+M)">${warIcon('map')}World map</button>
   <button class="btn" data-act="quit">${warIcon('back')}<span>Quit to Menu</span></button>
 </div></div>
 <div id="results" class="screen"></div>
@@ -783,6 +786,7 @@ export class UI {
       case 'brief-x': $('depBrief').classList.add('hidden'); break;
       case 'photo': g.openPhoto();break;
       case 'resume': g.resume(); break;
+      case 'world-map': g.worldMap.open(); break;
       case 'again': g.restart(); break;
       case 'menu': g.quit(); break;
       case 'team': g.setTeam(Number(el.dataset.v)); break;

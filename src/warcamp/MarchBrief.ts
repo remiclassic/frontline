@@ -16,7 +16,9 @@ export function marchRole(cls:string): MarchRole {
 export function marchBrief(selected:MarchRole) {
   return `<div class="march-scene" aria-hidden="true">
     <div class="march-landscape"></div>
-  </div><div class="march-brief">
+  </div>
+  <button class="march-world" data-camp="world-map" aria-keyshortcuts="Shift+M" title="World map (Shift+M)">${warIcon('map')}World map <kbd>Shift + M</kbd></button>
+  <div class="march-brief">
     <div class="march-kicker">${warIcon('iron')} Woodland Realms &nbsp; / &nbsp; Breakthrough</div>
     <h2 id="wc-title">Titan’s Reach</h2>
     <p>Launch a Kite from a sky turret. Cable the rival’s ankle and circle to trip it. Help the Colossus <strong>deliver the wheel</strong> before the flood.</p>

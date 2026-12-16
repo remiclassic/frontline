@@ -22,7 +22,7 @@ const symbols:Record<string,string> = {
   homes:'hub', arena:'play', celebrations:'trophy', stitches:'customize',rumour:'campaign',
   command:'play', play:'quick', quick:'custom', board:'missions', market:'inventory', shop:'shop',
   hearth:'company', barracks:'company', social:'company', companion:'shield',
-  hall:'trophy', archive:'library', projects:'siege', build:'siege', map:'map', tailor:'customize',
+  hall:'trophy', archive:'library', projects:'siege', build:'siege', map:'map', 'world-map':'map', tailor:'customize',
   lodge:'hunts', armory:'play', training:'training', motor:'iron', gate:'hub',
   mechs:'iron', 'modal:mech':'custom', 'modal:mechBattles':'play',
   infirmary:'shield', workshop:'custom', fire:'hub', tavern:'hub', gym:'training', rangebook:'training',
@@ -59,6 +59,7 @@ export function hud(touch:boolean) {
     <div id="wc-beer" hidden><button data-camp="water"><span></span></button>
       ${Array.from({length:18},(_,i)=>`<i style="left:${(i*41)%100}%;--size:${8+i%6*7}px;animation-delay:-${(i*.71)%4.2}s"></i>`).join('')}</div>
     <div class="wc-brand">${EMBLEM}<div><div class="wc-kicker">Golden Crown</div><strong>The Warcamp</strong></div></div>
+    <button id="wc-world" data-camp="world-map" aria-keyshortcuts="Shift+M" title="World map (Shift+M)">${warIcon('map')}World map${touch?'':'<kbd>Shift + M</kbd>'}</button>
     <div class="wc-account">
       <button data-camp="barracks" class="wc-switch">Characters</button>
       ${emoteButton(!touch)}
@@ -137,6 +138,7 @@ export function quick(g:Game) {
     button('works:gather','Gathering','Find natural resources','scenario'),
     button('hearth','My company','Recruit & build · J','record'),
     button('map','Camp map','Track or travel','scenario'),
+    button('world-map','World map','Ascendant · Shift + M','scenario'),
     button('social','Camp residents','Find residents & visitors · T','catalog'),
     button('barracks','Change main',hero(g.choice.cls).name+' · '+hero(g.choice.cls).species,'custom'),
     emoteButton(),
@@ -191,6 +193,7 @@ export function campMap(x:number,z:number,yaw:number,focus:string) {
   const state = (p:Place) => `data-camp="pin:${p.id}" class="${p===selected?'sel':''}" aria-pressed="${p===selected}"`;
   return `<div class="wc-sources">${button('works:gather','Gathering sites','Track or travel','scenario')}
     ${button('homes','Golden Fox Inn','Homes & dining')}
+    ${button('world-map','World map','Ascendant','scenario')}
     <span>${GATHER_SITES.filter(p=>p.key.endsWith('1')).map(p=>p.name).join(' · ')}</span></div>
     <div class="wc-chart"><div class="wc-paper" role="group" aria-label="Warcamp stations">
     ${terrain}

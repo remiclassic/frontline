@@ -10,6 +10,20 @@
   scroll-padding:1em;
 }
 #warcamp .march-scene {position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#warcamp #wc-panel .march-world {
+  width:auto;margin:0;
+  position:absolute;top:max(20px,env(safe-area-inset-top));right:max(22px,env(safe-area-inset-right));
+  color:#ffdf9a;background:#081924e8;border:1px solid #deb56c;gap:.65em;
+  padding:.7em 1em;box-shadow:0 3px 12px #020a1288;
+  svg {height:1.45em;width:1.45em}
+  kbd {color:#fff2cc;font:inherit;font-size:.8em}
+  &:is(:hover,:focus-visible) {background:#3f3727;border-color:#ffefa2}
+}
+@media(max-width:850px),(max-height:550px) {
+  #warcamp #wc-panel .march-world {top:10px;right:12px;padding:.55em .75em;font-size:13px}
+  #warcamp #wc-panel .march-world kbd {display:none}
+}
+.touch #warcamp #wc-panel .march-world kbd {display:none}
 #warcamp .march-landscape {
   position:absolute;inset:0;
   background:url(/fields/titans-reach.jpg) center/cover no-repeat;
@@ -76,6 +90,9 @@
     .march-links button {font-size:.86em}
     #wc-title {font-size:12.3vw}
   }
+}
+@media(max-width:620px) {
+  #warcamp #wc-panel[data-page=march] {padding-top:52px}
 }
 @media(prefers-reduced-motion:no-preference) {
   body:not(.calm) #warcamp {

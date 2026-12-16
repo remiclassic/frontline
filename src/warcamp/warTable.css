@@ -563,6 +563,18 @@
   }
   .wt-tools button:first-child { padding: 0 .6em }
   .wt-tools svg { width: 1.28em; height: 1.28em }
+  @media (max-aspect-ratio: 19/10) {
+    .wt-tools button {padding-inline:.62em;gap:.48em}
+  }
+  @media (max-aspect-ratio: 17/10), (max-width: 975px) {
+    .wt-character button[data-camp=world-map] {gap:.4em;white-space:nowrap}
+    .wt-tools button[data-camp="modal:journal"] span {display:none}
+  }
+  @media (max-width: 430px) {
+    .wt-tools {left:4px;right:4px;justify-content:center}
+    .wt-tools button,.wt-tools button:first-child {padding-inline:.37em;font-size:1em}
+    .wt-tools button[data-camp="locker:inventory"] svg {display:none}
+  }
   @media (max-width: 975px) {
     .wt-tools { gap: .31em }
     .wt-tools button { padding-inline: .5em; gap: .4em }

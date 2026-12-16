@@ -28,7 +28,7 @@ const b=(id:string,label:string,css='')=>`<button type="button" class="${css}" d
 const main=(id:string,label:string)=>b(id,label,'bw-main');
 const links=(...buttons:string[])=>'<div class="bw-links">'+buttons.join('')+'</div>';
 const camp=b('exit','Back to camp');
-const atlas=b('atlas','World atlas'),kit=b('kit','Training & gear');
+const atlas=b('atlas','Frontier trails'),kit=b('kit','Training & gear');
 type Mode='pack'|'kit'|'map'|'atlas'|'book'|'film'|'brief'|'play'|'pause'|'dead'|'chest'|'order'|'confirm'|'error'|'complete';
 type Destination=1|2|'locker';
 
@@ -286,8 +286,8 @@ export class BlackwakeSession{
   }
   openAtlas(){
     if(this.book.warning)return;
-    this.page('atlas','Warcamp  /  Wild Frontiers','World atlas',regionalAtlas(this.selected,this.book.record?.ending)+
-      links(main('deploy','Deploy · '+trails[this.selected].name),b('threat','Difficulty · '+this.difficulty),b('menu','Blackwake'),camp));
+    this.page('atlas','Warcamp  /  Wild Frontiers','Frontier trails',regionalAtlas(this.selected,this.book.record?.ending)+
+      links(main('deploy','Deploy · '+trails[this.selected].name),b('world-map','World map'),b('threat','Difficulty · '+this.difficulty),b('menu','Blackwake'),camp));
   }
   private train(id:string){
     if(this.mode!=='kit')this.kitBrief=this.mode==='brief';
@@ -300,6 +300,7 @@ export class BlackwakeSession{
     this.difficulty=this.difficulty==='normal'?'veteran':this.difficulty==='veteran'?'story':'normal';
   }
   private action(id:string){
+    if(id==='world-map'){this.g.worldMap.open();return}
     if(id==='pack'||id.startsWith('pack-')){this.pack(id);return}
     if(id==='kit'||id.startsWith('kit:')){this.train(id);return}
     if(id.startsWith('region-')){
