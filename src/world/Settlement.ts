@@ -1,19 +1,17 @@
 import * as THREE from 'three/webgpu';
 import { GeoAcc, UNIT } from './Geo';
-import { shade, quad, tri, type V3 } from '../render/creatures/Sculpt';
+import { mix, shade, quad, tri } from '../render/creatures/Sculpt';
 import { worldMat } from '../render/Look';
 import { type Frame, lantern } from './CampDetails';
 import { hash2 } from '../core/math';
 import { MAT_METAL, MAT_WOOD } from './Colliders';
+import { FINISH } from './Finishes';
+import { displayShelf, shopPoint as local, type Trade } from './Shopfittings';
 
 const oak=0x895333, dark=0x492c24, brass=0xeab455, lime=0xe3c599;
 const light = new THREE.Color(2.8,1.52,.39);
+const candle = new THREE.Color(1.79,.82,.25);
 const signs=[-1,1];
-
-function local(f:Frame,x:number,y:number,z:number):V3 {
-  const [u,v]=f.w(x,z);
-  return [u,y+f.y0,v];
-}
 
 /** Flax sails on four timber sweeps, or a breastshot wheel. Origin on the axle. */
 export function millWheel(x:number,y:number,z:number,yaw:number,water:boolean) {
@@ -79,7 +77,7 @@ export function windmill(f:Frame,a:GeoAcc,yaw:number) {
   f.box(0,8.411,3.16,.578,.508,.259,brass,false);
 }
 
-export function villageHouse(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:number,w:number,d:number,h:number,rise:number,roof:number,shop:number,dw:number,doorH:number) {
+export function villageHouse(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:number,w:number,d:number,h:number,rise:number,roof:number,shop:number,dw:number,doorH:number,regional=false) {
   const z=-d/2, hw=w/2, eave=z-.483;
   const post=dw/2+.236, lift=doorH-2.2;
   const b=(x:number,y:number,v:number,ww:number,hh:number,dd:number,c:number|THREE.Color)=>f.box(x,y,v,ww,hh,dd,c,false);
@@ -95,7 +93,7 @@ export function villageHouse(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:n
       f.beam(t*(hw+.4),h,0,h+rise,eave-.072,.207,dark);
       f.beam(t*hw*.785,h,t*.07,h+rise*.717,eave-.053,.153,oak);
       b(t*hw*.432,h,eave-.06,.119,rise*.578,.121,oak);
-      for(let j=1;j<=3;j++) {
+      if(!regional) for(let j=1;j<=3;j++) {
         const u=j/4, x=t*(hw+.4)*u;
         b(x,h+rise*(1-u),-.66,.069,.058,d-.74,shade(roof,.775));
       }
@@ -125,9 +123,18 @@ export function villageHouse(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:n
         oak,Math.atan2(end*run,1.72),yaw);
       for(let j=0;j<3;j++)b(t*(hw+.087),.1+.207*j,depth-end*.142,.196,.192,.62-j*.12,j===1?0x917361:0xa9876b);
       if(h>3.7) {
-        b(t*(hw+.05),2.672,0,.176,.131,d+.11,dark);
-        b(t*(hw+.062),3.047,end*.807,.091,.788,.64,dark);
-        b(t*(hw+.12),3.154,end*.807,.033,.574,.431,light);
+        if(end<0) b(t*(hw+.05),2.672,0,.176,.131,d+.11,dark);
+        const u=end*.807;
+        b(t*(hw+.062),3.047,u,.091,.788,.64,dark);
+        b(t*(hw+.12),3.154,u,.033,.574,.431,!regional?light:hash2(shop,end,t+8)>.36?candle:0x414754);
+        if(regional) {
+          b(t*(hw+.164),3.079,u,.081,.712,.063,oak);
+          b(t*(hw+.165),3.477,u,.086,.058,.631,oak);
+          b(t*(hw+.184),2.97,u,.377,.117,.849,oak);
+          b(t*(hw+.098),3.076,u+end*.536,.138,.741,.347,tone);
+          if(h>4.02) a.box(...node(side,(h+2.67)/2,end*(1.58+run*.5)),.156,
+            Math.hypot(run,h-2.97),.165,oak,Math.atan2(-end*run,h-2.97),yaw);
+        }
       }
     }
     if(h>3.7) {
@@ -203,6 +210,15 @@ export function railStation(f:Frame,a:GeoAcc,yaw:number,map:string) {
   b(0,3.91,3.68,13,.31,.29,iron);
   b(0,4.06,3.85,13.11,.078,.092,brass);
   b(0,5.83,.16,12.31,.218,.38,green);
+  // Fluted valance follows the copper roof seams. Keep every crosspiece
+  // above the loading portal and the existing door animation.
+  for(let i=-6;i<6;i++){
+    const pt=(x:number,h:number)=>p(x,h,3.848);
+    const l=i+.037,r=i+.963;
+    quad(a,pt(l,4.06),pt(r,4.06),pt(r,3.932),pt(l,3.932),green);
+    tri(a,pt(l,3.932),pt(r,3.932),pt(i+.5,3.806),green);
+    tri(a,p(i+.312,3.954,3.857),p(i+.688,3.954,3.857),p(i+.5,3.868,3.857),brass);
+  }
   for(const s of signs) {
     const x=s*5.78;
     f.box(x,-.42,z-3.53,.22,4.53,.22,iron,true,MAT_METAL);
@@ -227,6 +243,17 @@ export function railStation(f:Frame,a:GeoAcc,yaw:number,map:string) {
     f.box(s*4.24,.419,z-.741,2.183,.117,.56,oak,true,MAT_WOOD);
     for(const h of [.591,.796])b(s*4.24,h,.486,2.16,.167,.095,oak);
     for(const u of signs)b(s*4.24+u*.94,.49,.474,.085,.486,.148,iron);
+    // A matched pair of travelling cases, brass-ended at the capital and
+    // bound in charcoal iron in the industrial depots.
+    const caseX=s*4.681, latch=map==='iron'?FINISH.iron[1]:brass;
+    b(caseX,.539,.821,.729,.419,.355,map==='capital'?0x934031:FINISH.leather[1]);
+    b(caseX,.813,.831,.756,.037,.377,FINISH.leather[0]);
+    for(const t of signs){
+      b(caseX+t*.227,.539,.831,.048,.428,.384,FINISH.leather[0]);
+      b(caseX+t*.227,.783,1.027,.083,.084,.021,latch);
+      b(caseX+t*.098,.939,.831,.036,.087,.051,latch);
+    }
+    b(caseX,1.011,.831,.219,.042,.062,dark);
     // Brass wing motif on either side of the dial.
     for(let i=0;i<3;i++)b(s*(2.344-.124*i),6.008-.153*i,.671,1.78-.248*i,.094,.122,brass);
   }
@@ -236,7 +263,18 @@ export function railStation(f:Frame,a:GeoAcc,yaw:number,map:string) {
   b(0,7.695,-.373,3.597,.233,2.412,iron);
   b(0,7.914,-.373,3.639,.088,2.437,brass);
   f.prism(0,8,z+.368,3.884,1.466,2.63,green);
-  for(const s of signs)f.beam(s*1.942,8,0,9.46,z-1.001,.119,iron);
+  for(const s of signs){
+    f.beam(s*1.942,8,0,9.46,z-1.001,.119,iron);
+    f.beam(s*1.639,8.029,0,9.261,z-1.004,.068,brass);
+    // Winged cog in the ironworks, a sunburst in the capital and ports.
+    for(let i=0;i<4;i++){
+      const angle=.215+i*.399;
+      const reach=map==='iron'?.512:.708-i*.086;
+      const pt=(r:number,h:number)=>p(s*r*Math.cos(h),8.113+r*Math.sin(h),1.021);
+      const l=pt(.204,angle-s*.159),r=pt(.204,angle+s*.159);
+      tri(a,l,r,pt(reach,angle),brass);
+    }
+  }
   b(0,9.422,-.327,.12,.72,.118,iron);
   a.prim(UNIT.ico,...p(0,10.14,-.327),.367,.489,.367,brass);
   const dial=(depth:number,width:number,d:number,col:number|THREE.Color)=>
@@ -262,7 +300,7 @@ export function railStation(f:Frame,a:GeoAcc,yaw:number,map:string) {
 }
 
 /** Timber market stall with slung linen strips and seasonal produce. */
-export function market(f:Frame,a:GeoAcc,yaw:number,cloth:number) {
+export function market(f:Frame,a:GeoAcc,yaw:number,cloth:number,weather?:'rain'|'dust'|'snow',trade?:Trade) {
   const p=(x:number,y:number,z:number)=>local(f,x,y,z);
   f.box(0,-.246,0,3.44,1.139,1.21,oak,true,MAT_WOOD);
   f.box(0,.86,0,3.624,.122,1.373,dark,false);
@@ -272,14 +310,34 @@ export function market(f:Frame,a:GeoAcc,yaw:number,cloth:number) {
     f.beam(t*1.641,1.897,t*1.11,2.398,.554,.103,oak);
   }
   for(let i=0;i<8;i++) {
-    const x=(i-3.5)*.518, col=i%2?cloth:0xf7d795;
+    const x=(i-3.5)*.518;
+    const col=weather?shade(i%2?mix(cloth,0xf4c987,.18):0xebd1a8,.915+hash2(i,41,cloth)*.142):i%2?cloth:0xf7d795;
     for (const t of signs) {
       a.box(...p(x,2.758,t*.61),.525,.089,1.417,col,t*.424,yaw);
       f.box(x,2.217,t*1.245,.521,.286,.073,col,false);
+      if(weather) {
+        const flap=(u:number,y:number)=>p(x+t*u,y,t*1.292);
+        tri(a,flap(-.258,2.233),flap(0,2.095),flap(.258,2.233),col);
+        f.box(x,2.342,t*1.289,.518,.053,.033,shade(cloth,.71),false);
+        const u=x*.739;
+        f.box(u,.119,t*.614,.367,.717,.057,shade(oak,.75+.41*hash2(i,t,99)),false);
+      }
     }
     for (let j=0;j<2;j++) {
       a.prim(UNIT.ico,...p(x*.663+(j?-.086:.076),1.085,j*.26-.112),.362,.317,.32,[0xb63629,0xe39837,0x73963a][i%3]);
     }
   }
   f.box(0,3.047,0,4.328,.125,.168,dark,false);
+  if(trade)displayShelf(f,a,yaw,1,trade,cloth);
+  if(!weather)return;
+  if(weather==='snow') f.box(0,3.151,0,4.361,.112,.345,0xe5edf2,false);
+  for(const t of signs) {
+    f.box(0,.736,t*.658,3.54,.107,.072,dark,false);
+    f.box(0,.221,t*.658,3.54,.088,.072,dark,false);
+    f.box(0,.968,t*.345,3.111,.16,.071,oak,false);
+    f.box(t*1.596,1.838,-.566,.251,.291,.246,candle,false);
+    f.box(t*1.596,2.113,-.566,.299,.131,.308,dark,false);
+    f.box(t*1.596,1.78,-.566,.299,.077,.308,brass,false);
+    for(let j=0;j<3;j++) f.box(t*(.299+j*.611),.984,0,.066,.172,.731,dark,false);
+  }
 }

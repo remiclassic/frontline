@@ -1,10 +1,10 @@
-import { terrainMat } from '../render/Look';
+import { LOOK, marketTerrain, terrainMat } from '../render/Look';
 import { release } from './Geo';
 import * as THREE from 'three/webgpu';
 import { fbm, vnoise, smoothstep, lerp, hash2 } from '../core/math';
 import { WORLD_HALF, MAP_HALF, WATER_Y, MAP, heightFn, riverX, roadDist, trenchDist, fieldAt, FIELDS, SITES, forestMask, siteDist, seaAt } from './Layout';
 import type { PaletteKey } from './MapDef';
-import { surveyRoads } from './Roads';
+import { groundFinish, surveyRoads } from './Roads';
 import { survey } from './Layout';
 
 const G = 2.5;
@@ -24,6 +24,7 @@ function loadPalette() {
   for (const k of Object.keys(BASE_PALETTE) as PaletteKey[]) C[k] = col(MAP.palette[k] ?? BASE_PALETTE[k]);
 }
 const iceShadow = col(0x83a4cb), snowCrest = col(0xfff4e6);
+const roadClay = col(0x846046), oldMortar = col(0x746259), bankMoss = col(0x687339), shadeGrass = col(0x424e2d);
 const tmp = [0, 0, 0];
 function mix(a: number[], b: number[], t: number) {
   a[0] += (b[0] - a[0]) * t; a[1] += (b[1] - a[1]) * t; a[2] += (b[2] - a[2]) * t;
@@ -161,13 +162,31 @@ export class Terrain {
       mix(tmp, C.rockHi, (track[rk+3] / 127) * wear * 0.7);
       mix(tmp, C.dirtDark, 0.3 * smoothstep(1.25, 0, Math.abs(edge - 1.55)));
     }
+    // The old trading road has broken stone in dark mortar and green banks.
+    // Bake the broad contrast into the terrain for presets without grass.
+    if (MAP.id==='kingsfall' && x < -99 && x > -260 && z>0 && z<76) {
+      const corridor = smoothstep(-260,-241,x)*smoothstep(-99,-120,x)*smoothstep(39,21,Math.abs(z-36));
+      const moss = smoothstep(3.1,6.4,rd)*smoothstep(-160,-193,x)*corridor;
+      mix(tmp, bankMoss, moss*.84);
+      mix(tmp, shadeGrass, moss*(.24+.66*vnoise(x*.2,z*.24,28)));
+      const worn = smoothstep(5.1,2.65,rd+.7*(n1-.5))*corridor;
+      mix(tmp, roadClay, worn*.92);
+      mix(tmp, oldMortar, worn*(.38+.52*smoothstep(-220,-157,x)));
+    }
     if (survey || (Math.abs(x) < 170 && Math.abs(z) < 150)) {
       const td = trenchDist(x, z);
       if (td < 4.5) mix(tmp, C.trench, smoothstep(4.5, 2, td));
     }
-    const cliff = smoothstep(0.46, 0.84, slope);
+    const cliff = smoothstep(0.38, 0.8, slope + .19*(n1-.5));
     mix(tmp, C.rock, cliff);
-    mix(tmp, C.rockHi, cliff * smoothstep(0.52, 0.84, n1));
+    if (cliff>0) {
+      // Parallel beds run around a ridge. Use height rather than projected
+      // ground distance so very steep mountain faces retain their layers.
+      const seam=h*.23+1.61*n1+x*.012+z*.005;
+      const bed=vnoise(seam,.04*x+.03*z,19);
+      mix(tmp, C.rockHi, cliff*smoothstep(.34,.8,n1*.56+bed*.62));
+      mix(tmp, C.rock, cliff*.12*smoothstep(.41,.15,bed));
+    }
     if (dr < 19) mix(tmp, C.sand, smoothstep(19, 11, dr));
     if (MAP.terrain.coast || MAP.terrain.ponds) { if (h < 1.9) mix(tmp, C.sand, smoothstep(1.9, 0.7, h) * (seaAt(x, z) > 0.02 || h < 1.2 ? 1 : 0)); }
     if (h < WATER_Y + 0.25) mix(tmp, C.wet, smoothstep(0.25, -0.5, h));
@@ -185,7 +204,7 @@ export class Terrain {
       mix(tmp,snowCrest,0.36*smoothstep(0.38,0.1,drift));
       mix(tmp,C.rock,0.74*smoothstep(0.38,0.76,slope+patch*0.23));
     } else {
-      if (rd<6) mix(tmp,C.dirtDark,0.35*smoothstep(0.42,0.86,patch)*smoothstep(5,2,rd));
+      if (rd<6) mix(tmp,C.dirtDark,0.15*smoothstep(0.42,0.86,patch)*smoothstep(5,2,rd));
       else if (dr<18) mix(tmp,C.wet,0.56*smoothstep(0.32,0.73,patch)*smoothstep(18,10,dr));
       else if (h<22) mix(tmp,C.dry,0.33*smoothstep(0.47,0.84,patch));
     }
@@ -267,6 +286,7 @@ export class Terrain {
   }
 
   buildMeshes(scene: THREE.Scene) {
+    LOOK.ground.value.set(...groundFinish(MAP));
     const chunks = Math.ceil((this.N - 1) / CHUNK_CELLS);
     for (let cj = 0; cj < chunks; cj++) for (let ci = 0; ci < chunks; ci++) { const mesh = this.buildChunk(ci, cj); scene.add(mesh); this.meshes.push(mesh); }
   }
@@ -317,7 +337,10 @@ export class Terrain {
   }
 
   private chunkMesh(ci: number, cj: number, st: 1 | 2 | 4): THREE.Mesh {
-    const mat = terrainMat;
+    // Only the two chunks between the western camp and the orchard arch.
+    const originX=ci*CHUNK_CELLS*G-this.half, originZ=cj*CHUNK_CELLS*G-this.half;
+    const mat = MAP.id==='kingsfall' && originZ===0 && (originX===-300 || originX===-200)
+      ? marketTerrain() : terrainMat;
     const cells = this.N - 1;
     const h = this.heights, c = this.colors;
     const a = new THREE.Vector3(), b = new THREE.Vector3(), nrm = new THREE.Vector3();

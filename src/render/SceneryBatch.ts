@@ -14,7 +14,16 @@ export const suspendedParts=new WeakMap<Shell,Part[]>();
 export class SceneryBatch extends GeoAcc {
   constructor(private readonly city=false){super();}
   private cuts:number[]=[];
+  private hasCladding=false;
   private spans:Span[]=[];
+  /** A contiguous run of hand-built triangles over a permanent base.
+   * Primitives already classify themselves and must stay outside this range. */
+  markCladding(first:number) {
+    if (this.vertexCount<=first) return;
+    if (this.cuts.length && first<this.cuts[this.cuts.length-2]) throw new Error('Overlapping scenery detail ranges');
+    this.cuts.push(first,this.vertexCount,1);
+    this.hasCladding=true;
+  }
   markShell(first:number,shell:Shell) {
     this.spans.push({first,end:this.vertexCount,shell});
   }
@@ -72,12 +81,18 @@ export class SceneryBatch extends GeoAcc {
       const lit=typeof c!=='number'&&Math.max(c.r,c.g,c.b)>1.55;
       const band=lit?0:size<1.05||breadth<.14?2:size<3.6||breadth<.68?1:0;
       if(band)this.cuts.push(begin,this.vertexCount,band);
-    }else if(size<.89 && !(typeof c!=='number'&&c.r>1.55)) this.cuts.push(begin,this.vertexCount,size<.38?2:1);
+    }else if(!(typeof c!=='number'&&c.r>1.55)) {
+      // Thin flashing and hinge straps are longer than the old size cut
+      // but subtend a fraction of a pixel before a whole window disappears.
+      const breadth=Math.abs(w)+Math.abs(h)+Math.abs(d)-size-Math.min(Math.abs(w),Math.abs(h),Math.abs(d));
+      if(size<.38 || (size<1.55&&breadth<.076)) this.cuts.push(begin,this.vertexCount,2);
+      else if(size<.89 || (size<3.4&&breadth<.16)) this.cuts.push(begin,this.vertexCount,1);
+    }
     return this;
   }
 
   override build() {
-    if(this.cuts.length<48)return this.bindShells(super.build());
+    if(!this.hasCladding && this.cuts.length<48)return this.bindShells(super.build());
     const n=this.vertexCount;
     const geometry = new THREE.BufferGeometry();
     const data=[this.pos,this.nor,this.col];
@@ -110,8 +125,15 @@ export class SceneryBatch extends GeoAcc {
 }
 
 export function adjustDetail(geo:THREE.BufferGeometry,eye:THREE.Vector3,reach:number) {
-  const {center,radius}=geo.boundingSphere!;
-  const d=center.distanceTo(eye)-radius;
-  const level=d<reach?2:d<reach*2.2?1:0;
-  geo.setDrawRange(0,geo.userData.ranges[level]);
+  // Use the nearest face of elongated districts instead of treating their
+  // empty corners as near detail. A short dead band prevents LOD chatter.
+  const d=geo.boundingBox!.distanceToPoint(eye);
+  const prev=geo.userData.detailLevel;
+  const near=reach*(prev===2?1.05:1);
+  const mid=reach*(prev>=1?2.28:2.2);
+  const level=d<near?2:d<mid?1:0;
+  if(prev!==level){
+    geo.setDrawRange(0,geo.userData.ranges[level]);
+    geo.userData.detailLevel=level;
+  }
 }

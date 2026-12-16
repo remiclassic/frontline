@@ -20,6 +20,50 @@ const regions = {
 };
 
 export type Region = keyof typeof regions;
+
+// Light passing through a break in the weather. Separate the colour of
+// the direct beam from the sky reflected in shade, especially on snow.
+// Clarity controls how much of the low inversion burns off after sunrise.
+const daylightByRegion = {
+  meadow: { sun:0xffce8f, fill:0x9ab8ec, sky:0x3b79c7, mist:0x84a7d8, cloud:0xffddca, beam:.95, clarity:.94 },
+  forest: { sun:0xffce78, fill:0x99c1e3, sky:0x306db6, mist:0x70abbf, cloud:0xffe5bf, beam:1,   clarity:.79 },
+  marsh:  { sun:0xffbf87, fill:0x8bbecb, sky:0x497da2, mist:0x63a8b1, cloud:0xf7c9b3, beam:.73, clarity:.52 },
+  sea:    { sun:0xffdb9d, fill:0x91c9fa, sky:0x197fc5, mist:0x77bccf, cloud:0xffebd9, beam:.89, clarity:.96 },
+  frost:  { sun:0xffd4b3, fill:0x8daae7, sky:0x416fb8, mist:0x89afdf, cloud:0xffdfdc, beam:.75, clarity:.87 },
+  sand:   { sun:0xffce8d, fill:0xa7b4ee, sky:0x426db6, mist:0xe29b71, cloud:0xffcfaa, beam:.81, clarity:.76 },
+  cinder: { sun:0xffaf66, fill:0xae9ed1, sky:0x5a557e, mist:0xcc7358, cloud:0xffb089, beam:.90, clarity:.69 },
+  city:   { sun:0xffca88, fill:0xa8bbe3, sky:0x4968a9, mist:0x91a7ce, cloud:0xffd7b8, beam:.91, clarity:.88 },
+};
+
+/** Blend into the regular sky keys so transitions through dawn and dusk
+ * keep their pinks. The mountain tops and foreground stay in clearer air
+ * than the lowland mist. Operates on fresh environment targets only. */
+export function regionalSun(area: Region, air: ReturnType<typeof atmosphere>,
+  sun: Color, strength: number, grazing: number, clear: boolean) {
+  const p = daylightByRegion[area];
+  const light = p.beam * strength, clarity = p.clarity * strength;
+  const sky = new Color(p.sky);
+  sun.lerp(new Color(p.sun), .28 * grazing * strength);
+  air.fill.lerp(new Color(p.fill), .4 * strength);
+  air.ground.lerp(new Color(p.cloud).multiplyScalar(.32), .27 * strength);
+  air.hor.lerp(new Color(p.cloud), (.11 + .23 * grazing) * strength);
+  air.mid.lerp(sky, (clear ? .48 : .31) * strength);
+  air.zen.lerp(sky.multiply(new Color(.43,.31,.48)), .49 * strength);
+  air.cloud.lerp(new Color(p.cloud), (.19 + .32 * grazing) * strength);
+  air.fog.lerp(new Color(p.mist), .41 * strength);
+  // Let horizontal mist collect overnight and burn off with sun altitude.
+  // A bright opening in the clouds should not clear an entire valley.
+  const burnOff = (clear ? 1 : .55) * (1 - .83 * grazing) * clarity;
+  air.mist *= 1 - .59 * burnOff;
+  air.depth *= 1 - .25 * clarity;
+  return {
+    // Avoid washing out pale snow and sand under a high sun.
+    direct: 1 + (clear ? .08 + .36 * grazing : .23 + .34 * grazing) * light,
+    diffuse: 1 - (clear ? .04 : .10) * light,
+    clarity, light,
+  };
+}
+
 export function region(map: MapDef | undefined, precip: Precip): Region {
   if (precip === 'snow') return 'frost';
   if (precip === 'dust') return map?.id === 'emberfall' ? 'cinder' : 'sand';

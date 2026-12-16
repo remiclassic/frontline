@@ -23,6 +23,70 @@ export function frostLantern(a:GeoAcc,x:number,y:number,z:number,size:number){
   for(const s of both)a.box(x+s*.254*h,y-.87*h,z,.048*h,.72*h,.08*h,brass);
 }
 
+/** Snow-capped brass station clock above the ramps to Lantern Yard.
+ * The tube arms meet the brackets of the existing pair of hanging lamps. */
+export function stationClock(a:GeoAcc,x:number,y:number,z:number){
+  const h=y-.438;
+  // An entrance train shed straddles each ramp. Its cast ribs land on
+  // the existing parapets, outside the stairs and the train envelope.
+  const dir=z>0?-1:1;
+  // Lantern towers bracket the departure clock. Snow catches on each
+  // horizontal return, keeping the tiers distinct in night lighting.
+  for(const side of both){
+    const u=x+side*4.81;
+    a.box(u,y-2.34,z,.62,7.54,.64,slate);
+    for(const h of [-4.71,-1.73,.73,1.49,3.54]){
+      const d=h>1?1.65:1.1;
+      a.box(u,y+h,z,d,.26,d,bronze);
+      a.box(u,y+h+.156,z,d+.084,.099,d+.087,snow);
+    }
+    a.box(u,y+2.51,z,1.15,1.81,1.15,ochre);
+    for(const sx of both)for(const sz of both)a.box(u+.574*sx,y+2.44,z+.574*sz,.15,1.89,.15,iron);
+    a.prim(UNIT.cone4,u,y+4.439,z,2.814,1.641,2.814,slate,0,.785);
+    a.prim(UNIT.cone4,u,y+4.775,z,2.074,1.244,2.074,snow,0,.785);
+    a.prim(UNIT.ico,u,y+5.573,z,.27,.78,.27,brass);
+  }
+  for(let j=0;j<4;j++){
+    const depth=z+dir*(.26+j*3.34);
+    for(const side of both){
+      const u=x+side*4.81;
+      a.box(u,y-3.36,depth,.33,5.67,.34,iron);
+      for(const t of [-5.04,-1.27,-.72])a.box(u,y+t,depth,.54,.24,.56,brass);
+      a.box(u-.58*side,y-1.15,depth,.23,1.93,.25,iron,0,0,side*.81);
+      if(!j)continue;
+      a.box(u,y-.54,depth-dir*1.67,.52,.33,3.39,iron);
+      a.box(u,y-.29,depth-dir*1.67,.56,.16,3.37,snow);
+    }
+    for(let i=0;i<12;i++){
+      const point=(k:number):V3=>[x+4.81*Math.cos(k*Math.PI/12),y-.49+2.34*Math.sin(k*Math.PI/12),depth];
+      const p=point(i),q=point(i+1),dx=p[0]-q[0],dy=p[1]-q[1],angle=Math.atan2(dy,dx);
+      a.box((p[0]+q[0])/2,(p[1]+q[1])/2,depth,Math.hypot(dx,dy)+.08,.24,.31,bronze,0,0,angle);
+      if(j>0&&i!==5&&i!==6){
+        a.box((p[0]+q[0])/2,(p[1]+q[1])/2+.11,depth-dir*1.67,Math.hypot(dx,dy)+.05,.12,3.32,
+          i<2||i>9?snow:0x486274,0,0,angle);
+      }
+    }
+    if(j>0)for(const s of both)a.box(x+s*1.24,y+1.76,depth-dir*1.67,.18,.18,3.4,iron);
+  }
+  a.box(x,y,z,3.668,.167,.163,iron);
+  a.box(x,y+.114,z,3.7,.096,.185,snow);
+  a.prim(UNIT.cyl16,x,h,z,1.987,.286,1.987,bronze,Math.PI/2);
+  a.prim(UNIT.cyl16,x,h,z,1.811,.322,1.811,brass,Math.PI/2);
+  a.prim(UNIT.cyl16,x,h,z,1.621,.342,1.621,cream,Math.PI/2);
+  a.prim(UNIT.ico,x,h+.933,z,1.37,.259,.533,snow);
+  for(const side of both){
+    a.box(x+side*1.194,y-.325,z,1.18,.099,.124,brass,0,0,.606*side);
+    const v=z+side*.188;
+    for(let i=0;i<12;i++){
+      const t=i*Math.PI/6;
+      a.box(x+Math.sin(t)*.682,h+.682*Math.cos(t),v,.064,i%3?.149:.218,.048,iron,0,0,-t);
+    }
+    a.box(x+side*.091,h+.189,v,.087,.553,.065,iron,0,0,-side*.478);
+    a.box(x-side*.254,h-.153,v,.67,.068,.066,iron,0,0,side*.529);
+    a.prim(UNIT.ico,x,h,z+side*.234,.175,.175,.122,wine);
+  }
+}
+
 // A scalloped piece of canvas is taut between end posts, with a loose
 // painted valance. Fold lines break the silhouette near each roof.
 function awning(a:GeoAcc,x:number,y:number,z:number,w:number,d:number,tint:number){
@@ -142,6 +206,11 @@ function marketHall(city:FrostWorks){
     for(let i=-10;i<=10;i++)a.box(i*.93,15,z,.11,1.25,.12,iron);
     for(let i=-3;i<=3;i++)a.box(i*2.68,15.73,z,2.46,.13,.2,snow);
     a.box(7.48*s,12.84,z,5.79,.39,.37,wood,0,0,s*.46);
+    // A row of downward icicles marks the edge of the snow shelf.
+    for(let i=-9;i<=9;i++) {
+      const size=.15+.339*(.5+.5*Math.sin(i*3.41+s));
+      a.prim(UNIT.cone4,i*.954,13.651-size/2,z+s*.058,.157,size,.156,0xc7dfef,Math.PI);
+    }
   }
 }
 

@@ -13,18 +13,18 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { LOOK, makeSky, makeFog, grade } from './Look';
 import { shower, skyLight, solarArc, startHour } from './Daylight';
-import { atmosphere, region, type Precip, type Region } from './Atmosphere';
+import { atmosphere, region, regionalSun, type Precip, type Region } from './Atmosphere';
 import { WeatherField } from './WeatherField';
 import { FloatingIsles } from './FloatingIsles';
 import { NorthernLights } from './NorthernLights';
-import { cloudBanks } from './Clouds';
+import { cloudBanks, cloudGeometry } from './Clouds';
 import { WOODLAND } from './creatures/Culture';
 
 interface QualityDef { shadow: number; shadowR: number; fogNear: number; fogFar: number; grass: boolean; pxCap: number; particles: number; /** post-processing tier: 0 none, 1 colour grade, 2 + bloom, 3 + ambient occlusion */ post: number; detail: boolean; clouds: boolean; water: boolean;
   /** woodland vegetation detail distances (VegLod): full trees to `near`, simple trees to `mid`, full grass to `grassNear`, then `grassKeep` of the clumps */
   veg: VegRanges; }
 export const QUALITY: Record<Quality, QualityDef> = {
-  low: { shadow: 0, shadowR: 0, fogNear: 80, fogFar: 320, grass: false, pxCap: 1, particles: 0.5, post: 0, detail: false, clouds: false, water: false, veg: { near: 20, mid: 60, grassNear: 15, grassKeep: 0.25 } },
+  low: { shadow: 0, shadowR: 0, fogNear: 80, fogFar: 320, grass: true, pxCap: 1, particles: 0.5, post: 0, detail: false, clouds: false, water: false, veg: { near: 20, mid: 60, grassNear: 13, grassKeep: 0.22, sparse: true } },
   medium: { shadow: 1024, shadowR: 55, fogNear: 100, fogFar: 450, grass: true, pxCap: 1.25, particles: 0.8, post: 1, detail: true, clouds: true, water: true, veg: { near: 30, mid: 90, grassNear: 20, grassKeep: 0.3 } },
   high: { shadow: 2048, shadowR: 70, fogNear: 120, fogFar: 520, grass: true, pxCap: 1.5, particles: 1, post: 2, detail: true, clouds: true, water: true, veg: { near: 40, mid: 120, grassNear: 28, grassKeep: 0.4 } },
   ultra: { shadow: 4096, shadowR: 90, fogNear: 140, fogFar: 640, grass: true, pxCap: 2, particles: 1, post: 3, detail: true, clouds: true, water: true, veg: { near: 55, mid: 160, grassNear: 38, grassKeep: 0.5 } },
@@ -207,8 +207,22 @@ export class GameRenderer {
   get lodScale() { return detailScale(this.settings.data.quality, this.settings.data.lod); }
 
   setLandscape(map: MapDef, terrain: Terrain, veg?: VegLod) {
+    const kingsfall = map.id === 'kingsfall';
+    const skyFor = (m?: MapDef) => m?.id === 'kingsfall' ? 'kingsfall' : region(m, m?.weather.precip ?? 'rain');
+    const sky = skyFor(map);
+    if (sky !== skyFor(this.landscape)) {
+      this.clouds.geometry.dispose();
+      this.clouds.geometry = cloudGeometry(sky);
+    }
     this.landscape = map;
     LOOK.winterCity.value=map.id==='frostfall'?1:0;
+    // Start each landscape with a gap above the morning and afternoon
+    // sun. The wind carries the banks across it as the sky clock advances.
+    this.cloudAngle = 0;
+    const crisp = kingsfall ? 1 : map.id === 'warcamp' || map.id === 'frostfall' ? 0 : .5;
+    this.sun.shadow.bias = -.0006 + .00028 * crisp;
+    this.sun.shadow.normalBias = .06 - .022 * crisp;
+    this.sun.shadow.radius = 1 - .2 * crisp;
     this.envKey = '';
     LOOK.fogBase.value = map.terrain.base + map.terrain.amp * .35;
     this.weatherField.setTerrain(terrain);
@@ -225,6 +239,13 @@ export class GameRenderer {
     // The colour cache advances only every 0.75 s. Long shadows need the exact clock.
     const arc = solarArc(hour, this.inValley);
     this.sunDir.fromArray(arc.dir).normalize();
+    // Align the morning light with the opening between the abbey and
+    // wisteria. Rotate the whole arc, including the directional shadows.
+    const kingsfall = this.landscape?.id === 'kingsfall';
+    if (kingsfall) {
+      this.sunDir.y *= .9;
+      this.sunDir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, .315).normalize();
+    }
     LOOK.sunDir.value.copy(this.sunDir);
     const key = [time,Math.round(hour*120),weather,look.sun,look.sky,look.fog,look.exposure,precip,look.snow,this.inValley].join('/');
     if (key === this.envKey && (ease || !this.easing)) return;
@@ -278,25 +299,129 @@ export class GameRenderer {
       this.fogFarMul*=.9;
     }
     const clear = weather === 'clear';
+    // The sun first catches the high ridges while the valley is still in
+    // mist. Blend the low beam in through dawn without changing moonlight.
+    const altitude = THREE.MathUtils.smoothstep(T.dir[1], .08, .35);
+    const dawn = kingsfall ? altitude : THREE.MathUtils.lerp(altitude, 1, .6 * (1 - night));
+    const daylight = this.landscape && !this.inValley && !city && (clear || weather === 'overcast')
+      ? (1 - night) * dawn : 0;
+    const orchard = kingsfall ? daylight : 0;
+    const grazing = 1 - THREE.MathUtils.smoothstep(this.sunDir.y, .4, .9);
+    let light = orchard, clarity = orchard;
+    if (this.inValley && arc.golden > 0) {
+      // The avenue faces the setting sun. Light the shadowed side of the
+      // gate and the player's cloak with diffuse bounce from the plaza.
+      const dusk=arc.golden*(clear?1:weather==='overcast'?.54:.16);
+      light=dusk;
+      sunI*=1-.084*dusk;
+      hemiI*=1+.22*dusk;
+      air.ground.lerp(new THREE.Color(0xbb8b87),.68*dusk);
+      air.fill.lerp(new THREE.Color(0xd4d4ff),.55*dusk);
+      hor.lerp(new THREE.Color(0xffad95),.86*dusk);
+      mid.lerp(new THREE.Color(0x9385c9),.66*dusk);
+      zen.lerp(new THREE.Color(0x394890),.67*dusk);
+      cloud.lerp(new THREE.Color(0xffb0ab),.8*dusk);
+      air.fog.lerp(new THREE.Color(0xceafd6),.56*dusk);
+      air.depth*=1-.23*dusk;
+    } else if (orchard > 0) {
+      // Strong grazing light leaves a gold edge on the roofline. Ease it
+      // off when the sun is overhead so pale floors keep their colour.
+      sunI *= 1 + (clear ? .24 + .94 * grazing : .78 + 1.5 * grazing) * orchard;
+      sunCol.lerp(new THREE.Color(0xffce91), .37 * grazing * orchard);
+      hemiI *= 1 - (clear ? .09 : .29) * orchard;
+      air.fill.lerp(new THREE.Color(0x9fb9ed), .83 * orchard);
+      air.ground.lerp(new THREE.Color(0xa78582), .68 * orchard);
+      hor.lerp(new THREE.Color(0xffe2c7), .5 * orchard);
+      mid.lerp(new THREE.Color(0x447bc7), .95 * orchard);
+      zen.lerp(new THREE.Color(0x224287), .89 * orchard);
+      cloud.lerp(new THREE.Color(0xffddc9), .86 * orchard);
+      air.fog.lerp(new THREE.Color(0x8fa9d8), .8 * orchard);
+      air.mist *= 1 - (.54 - .22 * grazing) * orchard;
+      air.depth *= 1 - .48 * orchard;
+    } else if (daylight > 0) {
+      // Rebalance direct and reflected light at low angles.
+      const beam = regionalSun(this.area, air, sunCol, daylight, grazing, clear);
+      sunI *= beam.direct;
+      hemiI *= beam.diffuse;
+      light = beam.light;
+      clarity = beam.clarity;
+    }
+    // Keep rain and smoke along the ground while exposing the upper
+    // galleries against a cooler sky. Only the optical mix changes here.
+    const district=this.landscape?.id;
+    const day=1-night;
+    if(district==='valley'||district==='capital'){
+      const royal=district==='capital', sky=daylight*(clear?1:weather==='overcast'?.77:0);
+      air.fill.lerp(new THREE.Color(royal?0xaecbff:0xabbef3),.54*sky);
+      air.ground.lerp(new THREE.Color(royal?0xcfa786:0xc28c72),.34*sky);
+      air.fog.lerp(new THREE.Color(royal?0xaccff5:0xb3c7ea),.49*sky);
+      mid.lerp(new THREE.Color(royal?0x569cef:0x6699dd),.64*sky);
+      if(royal)sunI*=1+sky*.082;
+      hemiI*=1-sky*.068;
+      if(clear)air.depth*=1-sky*.113;
+      air.mist*=1-sky*(royal?.28:.08);
+    } else if(district==='hollowlands'||district==='ironwood'||district==='jungle'||district==='briarwood'||district==='dreadmarsh'){
+      const copper=district==='briarwood'||district==='hollowlands', wetland=district==='dreadmarsh';
+      const rays=daylight*(clear?1:weather==='overcast'?.67:0);
+      air.fill.lerp(new THREE.Color(copper?0xb4bbef:0x9fd9ea),.51*rays);
+      air.ground.lerp(new THREE.Color(copper?0xdc7940:0x849b58),.4*rays);
+      air.fog.lerp(new THREE.Color(copper?0xced4f6:0x92cace),.46*rays);
+      mid.lerp(new THREE.Color(copper?0x5675bc:0x4987ae),.46*rays);
+      // Keep the low banks of mist separate from the aerial fade so that
+      // the suspended lanterns and high canopies stay legible.
+      if(clear)air.depth*=1-.123*rays;
+      air.mist*=1+(wetland?-.06:.21)*rays;
+      if(wetland&&weather==='fog')this.fogFarMul*=1+.17*day;
+    } else if(district==='mourning'||district==='ravenspike'){
+      const canal=district==='mourning';
+      const veil=day*(clear?.39:weather==='fog'?.22:1);
+      air.fog.lerp(new THREE.Color(canal?0x8e9cba:0x878799),.64*veil);
+      air.fill.lerp(new THREE.Color(0xa5b6de),.48*veil);
+      mid.lerp(new THREE.Color(canal?0x596586:0x595675),.59*veil);
+      cloud.lerp(new THREE.Color(0x9398b5),.52*veil);
+      if(canal && weather==='rain')this.fogFarMul*=1+.33*day;
+      air.depth*=1-.19*veil;
+      air.mist*=1+.15*veil;
+    } else if(this.area==='cinder'){
+      const ash=daylight;
+      air.fog.lerp(new THREE.Color(0xbb7372),.48*ash);
+      air.fill.lerp(new THREE.Color(0xa88bb2),.51*ash);
+      mid.lerp(new THREE.Color(0x6f557e),.72*ash);
+      cloud.lerp(new THREE.Color(0xe79483),.58*ash);
+      air.depth*=1-.065*ash;
+    } else if(district==='blackhammer'||district==='iron'||district==='titans-reach'||district==='reactor'){
+      const steel=daylight;
+      air.fog.lerp(new THREE.Color(district==='blackhammer'?0x9390b2:0x87a4c5),.51*steel);
+      air.depth*=1-.036*steel;
+      air.fill.lerp(new THREE.Color(0x94b6e1),.45*steel);
+      air.ground.lerp(new THREE.Color(district==='blackhammer'?0xc8784c:0x997979),.38*steel);
+      if(!clear)sunI*=1+.04*steel;
+    }
+    // The far plane also controls scenery culling. Keep its normal budget.
+    this.fogNearMul *= 1 + (kingsfall ? .5 : .19) * clarity;
+    const cloudShade = cloud.clone().multiplyScalar(this.inValley ? .26 : .53 - .26 * light).lerp(mid, .53);
+    const overcastSun = .25 + (city ? .48 * night : (kingsfall ? .57 : .29) * light);
     const E = this.env;
     E.c = [[this.sun.color, sunCol], [this.hemi.color, air.fill], [this.hemi.groundColor, air.ground],
       [LOOK.hor.value, hor], [LOOK.mid.value, mid], [LOOK.zen.value, zen], [LOOK.fogCol.value, air.fog], [this.scene.background as THREE.Color, hor],
       [this.weatherField.fleck, air.fleck],
-      [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloud.clone().multiplyScalar(this.inValley?.26:.53).lerp(mid, .53)],
+      [LOOK.cloudCol.value, cloud], [LOOK.cloudShade.value, cloudShade],
       [LOOK.sunCol.value, sunCol.clone().multiplyScalar(1-night*.46)],
       [this.fill.color, air.fill.clone().lerp(new THREE.Color(0x998ccd), .28).lerp(new THREE.Color(0x7487cf),night)],
       [LOOK.tint.value, new THREE.Color(0xfffbf6).lerp(new THREE.Color(0xdaeaff),night)]];
     E.n = [[this.sun, 'intensity', sunI], [this.hemi, 'intensity', hemiI * (clear ? 1.29 : 1.68)],
       [this.weatherField.density, 'value', air.mist], [LOOK.aerial, 'value', air.depth],
-      [this.fill, 'intensity', (.68-night*.35)*(clear ? 1 : .72)],
-      [LOOK.cover, 'value', clear ? .38 : weather === 'overcast' ? .86 : 1],
-      [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? .25+(city?.48*night:0) : city&&weather==='rain'?.37*night:0],
+      [this.fill, 'intensity', (.68-night*.35)*(clear ? 1 : .72) + (this.inValley?.33:.06) * light],
+      [this.sun.shadow, 'intensity', 1 - .069 * light],
+      [LOOK.cover, 'value', clear ? .38 : weather === 'overcast' ? .86 - (kingsfall ? .34 : .16) * clarity : 1],
+      [LOOK.sunVis, 'value', clear ? 1 : weather === 'overcast' ? overcastSun : city&&weather==='rain'?.37*night:0],
       [LOOK.stars, 'value', clear ? night : city&&weather!=='fog'?.37*night:0], [LOOK.night,'value',night],
       [LOOK.wind, 'value', weather === 'rain' ? 2.1 : weather === 'overcast' ? 1.4 : weather === 'fog' ? .5 : 1],
       [LOOK.wet, 'value', wet ? 1 : 0], [LOOK.ice,'value',precip==='snow' ? .67 : 0],
       [LOOK.snow, 'value', precip === 'snow' ? (weather === 'rain' && this.landscape?.id!=='frostfall' ? 1 : look.snow ?? .55) : 0],
-      [LOOK.fogHeight, 'value', weather === 'fog' ? .22 : weather === 'rain' ? .47 : .98],
-      [LOOK.sat, 'value', (city ? .86 : clear ? 1.08 : .96)-night*(city?.036:.14)], [LOOK.contrast, 'value',(city?1.06:1.045)-night*(city?.04:.07)],
+      [LOOK.fogHeight, 'value', weather === 'fog' ? .22 : weather === 'rain' ? .47 : .98 - .12 * (daylight-orchard)],
+      [LOOK.sat, 'value', (city ? .86 : clear ? 1.08 : .96 + .025 * light)-night*(city?.036:.14)],
+      [LOOK.contrast, 'value',(city?1.06:1.045 - .009 * light)-night*(city?.04:.07)],
       [this.renderer as unknown as { value: number }, 'toneMappingExposure', T.exp * look.exposure]];
     if (this.envSnap || !ease) { this.easeEnv(1); this.previousFlash=0; this.envSnap = false; }
     this.ambientK = (1-night*.6) * (weather === 'clear' ? 1 : 0.85);
@@ -495,7 +620,8 @@ export class GameRenderer {
     this.horizon.update(this.isles.offset,LOOK.detail.value>0);
     this.clouds.visible=this.fx.clouds&&!this.inValley&&this.landscape?.id!=='frostfall';
     this.clouds.position.copy(cp);
-    this.clouds.rotation.y=(this.cloudAngle+=dt*.0024*LOOK.wind.value);
+    this.cloudAngle+=dt*.0024*LOOK.wind.value;
+    this.clouds.rotation.y=this.cloudAngle;
     this.hemi.intensity-=this.previousFlash;
     this.easeEnv(1 - Math.exp(-rawDt * (this.easing ? 0.3 : 1.4)));
     this.aurora.update(dt,cp,this.area,LOOK.cloudsOn.value>0,this.settings.data.reducedMotion);

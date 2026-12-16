@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { lightField } from './LightField';
-import { roadSurface } from '../world/Roads';
+import { pilgrimStone } from './PilgrimStone';
+import { canopyMask } from './CanopyMask';
+import { roadSurface, pilgrimSurface } from '../world/Roads';
 import {
   Fn, uniform, renderGroup, vec2, vec3, vec4, float, mix, smoothstep, dot, max, pow, normalize, clamp, length, abs, sin,
-  positionGeometry, positionLocal, positionWorld, normalWorld, cameraPosition, cameraViewMatrix, vertexColor, texture, time, screenUV,
+  positionGeometry, positionLocal, positionWorld, normalGeometry, normalWorld, cameraPosition, cameraViewMatrix, vertexColor, texture, time, screenUV,
   mx_noise_float, fog, luminance, attribute, min, varying,
 } from 'three/tsl';
 
@@ -12,8 +14,10 @@ import {
  * so time of day, weather and quality settings change the whole picture from one place.
  */
 export const LOOK = {
-  /** strength of the painted surface grain (0 = flat vertex colour) */
+  /** Fine details such as paving, canopy openings and highlights. */
   detail: uniform(1),
+  /** Soil moisture, wind scour, frost and masonry from the active landscape. */
+  ground: uniform(new THREE.Vector4(.38,0,0,0)),
   night: uniform(0),
   winterCity: uniform(0),
   worldSpan: uniform(800),
@@ -125,27 +129,53 @@ const grain = Fn(([p]: [any]) => {
   return a.mul(0.085).add(b.mul(0.05));
 });
 
-function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
+/** Face-aligned planar coordinates. Choose the plane at each vertex of
+ * flat-shaded scenery so oblique masonry never stretches into streaks. */
+function faceUV(p:any) {
+  const n=normalGeometry.abs();
+  const wall=vec2(n.x.greaterThan(n.z).select(p.z,p.x),p.y);
+  return varying(n.y.greaterThan(max(n.x,n.z)).select(p.xz,wall));
+}
+
+/** Keep the joints between stone blocks on the wall as it moves. All
+ * other sections retain their own flat colours, including the wood trim. */
+function sectionSurface() {
+  const m=new THREE.MeshLambertNodeMaterial();
+  const size:any=attribute('sectionSize','vec4');
+  const uv=faceUV(positionGeometry.mul(size.xyz));
+  const stone=texture(pilgrimStone(),uv.yx.mul(.16));
+  const textureValue=stone.b.sub(.5).mul(1.76).mul(size.w.max(0));
+  const local=smoothstep(16,68,length(positionWorld.sub(cameraPosition))).oneMinus().mul(LOOK.detail);
+  const occlusion=smoothstep(-.48,-.17,positionGeometry.y).mul(.21).add(.79);
+  const face=textureValue.mul(local).add(1).mul(occlusion).mul(LOOK.wet.mul(-.19).add(1));
+  m.colorNode=vec3(face).add(vec3(.64,.77,1).mul(LOOK.snow).mul(smoothstep(.55,.96,normalWorld.y)));
+  return m;
+}
+export const sectionMat=sectionSurface();
+
+/** Independent venues keep their own lights and painted vertex colours. */
+export const venueMat=new THREE.MeshStandardNodeMaterial({vertexColors:true,roughness:.83});
+
+function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage', market=false) {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
   const base = vertexColor().rgb;
   // BatchedMesh applies each part's world matrix to positionLocal before shading.
   // Sample the original geometry so paint follows the chassis and rotating parts.
-  const p = kind === 'actor' ? positionGeometry : kind === 'terrain' ? positionLocal.mul(0.6) : positionLocal;
-  // Use the terrain's two noise reads for all scenery instead of two 3D
-  // noise functions per fragment. Tilt the projection on walls and trunks.
-  const q = kind === 'terrain' ? p.xz : p.xz.add(vec2(.73, -.67).mul(p.y));
-  const paint = kind === 'actor' ? grain(p)
-    : nz(q.mul(.55)).mul(.085).add(nz(q.mul(2.6).add(17), 1).mul(.05));
-  let col: any = base.mul(float(1).add(paint.mul(LOOK.detail).mul(kind === 'terrain' ? 1.6 : 1)));
+  let col:any=kind==='actor' ? base.mul(grain(positionGeometry).mul(LOOK.detail).add(1)) : base;
+  let pools, damp;
   if (kind === 'terrain') {
-    // large-scale colour drift so wide open ground never reads as one flat sheet
-    // both waves are far longer than the 2.5 m between terrain vertices, so they are worked out per vertex, not per pixel
-    const drift = (mx_noise_float(positionLocal.xz.mul(0.018)).mul(0.1).add(mx_noise_float(positionLocal.xz.mul(0.11).add(40.0)).mul(0.06)) as any).toVarying('vDrift').mul(LOOK.detail);
-    // Reuse the grain samples for broken patches of sun-dried turf and packed soil.
-    const flecks = smoothstep(0.026, 0.045, paint.add(drift.mul(0.3))).mul(LOOK.detail);
-    col = col.mul(float(1).add(drift)).mul(vec3(1,1,1).add(vec3(0.13,0.065,-0.055).mul(flecks)));
+    // Broad shifts in the painted ground colour. Only the road shape uses
+    // finer variation, leaving turf, snow, sand and cliff faces clean.
+    const drift=varying(mx_noise_float(positionLocal.xz.mul(.024)).mul(.088));
+    col=base.mul(drift.mul(LOOK.detail).add(1));
+    const verge=nz(positionWorld.xz.mul(.33)).mul(.085);
+    const ordinary=roadSurface(col,LOOK.detail,verge,NOISE_TEX,LOOK.ground,LOOK.wet);
+    const street=market ? pilgrimSurface(col,ordinary,verge,NOISE_TEX,LOOK.detail) : ordinary;
+    col=street.color;
+    pools=street.wet;
+    damp=street.damp;
+    m.normalNode=cameraViewMatrix.transformDirection(normalWorld.add(vec3(street.slope.x,0,street.slope.y)));
   }
-  if (kind === 'terrain') col = roadSurface(col, LOOK.detail, paint, texture(NOISE_TEX, positionWorld.xz.mul(.33)));
   // Broad moving light pools across the valley. Use world coordinates only
   // on fixed scenery so the colour of a moving actor stays attached to it.
   if (kind !== 'actor') {
@@ -164,7 +194,7 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
   const wave = varying(smoothstep(1,14,waveDist).oneMinus().mul(LOOK.bloomWave.w));
   if (kind === 'terrain' || kind === 'world') {
     const field: any = texture(lightField,positionWorld.xz.div(LOOK.worldSpan).add(.5));
-    if(kind === 'terrain') col = col.mul(float(1).sub(field.r.mul(.56)));
+    if(kind === 'terrain') col = col.mul(float(1).sub(field.r.mul(.78)));
     const dy = field.b.mul(127.5).sub(8).sub(positionWorld.y);
     const flicker = sin(time.mul(13).add(positionWorld.x.mul(.5))).mul(.105)
       .add(sin(time.mul(7)).mul(.13)).mul(field.a).add(1);
@@ -179,11 +209,21 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
     const edge = smoothstep(.04,.49,dot(normalWorld,view).abs()).oneMinus();
     const gold = varying(edge.mul(dot(normalWorld,LOOK.sunDir).max(0)).mul(LOOK.sunVis)
       .mul(LOOK.detail).mul(LOOK.night.oneMinus()).mul(.15));
+    let reflection:any=vec3(0);
+    if(pools) {
+      // A grazing view catches the bright sky between ridges of wet earth.
+      const bounce=vec3(view.x.negate(),view.y,view.z.negate());
+      const glint=max(dot(bounce,LOOK.sunDir),0).pow(64).mul(LOOK.sunVis);
+      const water=mix(LOOK.hor,LOOK.mid,smoothstep(.035,.36,bounce.y));
+      reflection=water.mul(dot(view,normalWorld).abs().oneMinus().pow(2).mul(.69).add(.12))
+        .add(LOOK.sunCol.mul(glint.mul(.39))).mul(pools);
+    }
     m.emissiveNode = kind === 'world'
-      ? lamplight.add(vec3(3.55,1.32,.18).mul(smoothstep(1.55,2.16,base.r)).mul(flicker))
+      ? lamplight.add(vec3(3.55,1.32,.18).mul(smoothstep(1.55,2.16,base.r)).mul(flicker)
+          .mul(LOOK.night.mul(.36).add(.64)))
         .add(vec3(1,.58,.21).mul(LOOK.sunCol).mul(gold))
         .add(radiance.mul(smoothstep(.48,1.42,max(base.g,base.b))))
-      : lamplight.add(radiance.mul(.14));
+      : lamplight.add(radiance.mul(.14)).add(reflection);
   }
   if (kind === 'foliage') {
     // sway grows with height above the plant's own base, so trunks stay planted
@@ -201,11 +241,24 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
     const touch = smoothstep(.04,1.87,dot(away,away)).oneMinus().mul(blade).mul(LOOK.windOn);
     // Light transmitted through leaves, concentrated on the sun-facing edges.
     const rim = max(dot(normalize(positionWorld.sub(cameraPosition)), LOOK.sunDir), 0);
+    const coverage=texture(canopyMask(),faceUV(positionGeometry).mul(.43)).r;
+    const near=smoothstep(8,34,length(positionWorld.sub(cameraPosition))).oneMinus().mul(LOOK.detail);
+    const leaf=smoothstep(.013,.106,base.g.sub(base.b));
+    const canopy=smoothstep(.51,1.37,hgt);
+    // Cut small gaps between nearby sprays. Close them as the texture
+    // filters down, keeping distant trees, bare wood and blossoms solid.
+    const green=smoothstep(.002,.025,base.g.sub(base.r).add(.014)).mul(smoothstep(.015,.06,base.g));
+    // Copper and gold leaves have much less blue pigment than pale bark.
+    // Keep gaps between those leaves as the woodland turns in autumn.
+    const copper=smoothstep(.16,.28,base.r.sub(base.b.mul(5)));
+    m.maskNode=coverage.greaterThan(near.mul(canopy).mul(max(green,copper)).mul(.31).sub(.21));
+    const lit=leaf.mul(LOOK.detail).mul(smoothstep(.02,.66,hgt)).mul(LOOK.sunVis).mul(LOOK.night.oneMinus());
     // Only the tips of pendulous flowers and the fig's seed lanterns
     // are painted with HDR blue. Compute their evening glow per vertex.
     const bloom = varying(smoothstep(1.3,2.24,base.b).mul(LOOK.night).mul(.79));
     m.emissiveNode = base.mul(LOOK.sunCol).mul(pow(rim,4)).mul(LOOK.sunVis)
       .mul(smoothstep(.18,3,hgt)).mul(.42)
+      .add(base.mul(vec3(.64,.44,.11)).mul(lit).mul(rim.mul(.83).add(.17)))
       .add(base.mul(vec3(.13,.17,.2)).mul(LOOK.night.mul(-.79).add(1)))
       .add(base.mul(bloom))
       .add(LOOK.bloomTint.mul(wave).mul(smoothstep(.1,.94,max(base.b,base.r)).mul(1.65).add(.085)));
@@ -216,6 +269,13 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
   let rough: any = kind === 'actor' ? mix(float(0.56),float(0.87),smoothstep(0.03,0.34,luminance(base))) : float(0.92);
   if (kind !== 'actor') {
     const up = smoothstep(0.55, 0.9, normalWorld.y);
+    if(kind==='world'){
+      // Keep soffits and lintels legible without a shadow map. A surface
+      // facing straight down gets less diffuse sky bounce than a wall.
+      const underside=varying(smoothstep(.08,.92,normalWorld.y.negate()));
+      col=col.mul(underside.mul(-.32).add(1));
+      rough=rough.sub(varying(smoothstep(.03,.56,luminance(base))).mul(.1));
+    }
     // rain: darker and glossier where water can sit
     const wetK = LOOK.wet.mul(kind === 'terrain' ? 1 : up.mul(0.6).add(0.4));
     col = col.mul(float(1).sub(wetK.mul(0.28)));
@@ -234,6 +294,7 @@ function surface(kind: 'actor' | 'world' | 'terrain' | 'foliage') {
     col = col.mul(mix(float(1),coat.y,amount));
     m.metalnessNode = smoothstep(.02,.35,coat.x.negate()).mul(.35);
   }
+  if(pools && damp) rough=mix(rough.sub(damp.mul(.22)).max(.31),float(.31),pools);
   m.colorNode = col;
   m.roughnessNode = rough;
   return m;
@@ -244,6 +305,8 @@ export const actorMat = surface('actor');
 /** Buildings, props, trees: static world geometry (gets wet and snowed on). */
 export const worldMat = surface('world');
 export const terrainMat = surface('terrain');
+let street: THREE.MeshStandardNodeMaterial | undefined;
+export const marketTerrain = () => street ??= surface('terrain',true);
 /** Trees, bushes, grass: world surface that also sways in the wind. */
 export const foliageMat = surface('foliage');
 
@@ -335,10 +398,10 @@ export function makeFog() {
   const range = smoothstep(start, LOOK.fogFar.mul(1.08), dist);
   const h = positionWorld.y.sub(LOOK.fogBase);
   const low = smoothstep(-6, 18, h).oneMinus();
-  const peaks = smoothstep(6, 88, h).mul(LOOK.fogHeight);
+  const peaks = smoothstep(6, 76, h).mul(LOOK.fogHeight);
   const depth = smoothstep(10, max(58, LOOK.fogFar.mul(.29)), dist);
-  const haze = depth.mul(LOOK.aerial.add(low.mul(.08)));
-  const factor = mix(haze, float(.94), range).mul(peaks.mul(-.61).add(1));
+  const haze = depth.mul(LOOK.aerial.add(low.mul(.11)));
+  const factor = mix(haze, float(.94), range).mul(peaks.mul(-.72).add(1));
   const ray = normalize(toFrag);
   const sd = max(dot(ray, LOOK.sunDir), 0);
   // Reuse the forward-scattering lobe for the light shafts. The strongest
@@ -347,7 +410,7 @@ export function makeFog() {
   const halo = lobe.mul(lobe);
   const glare = halo.mul(halo);
   const sun = LOOK.sunVis.mul(LOOK.night.mul(-.86).add(1));
-  const glow = halo.mul(.43).add(glare.mul(glare).mul(.69)).mul(sun);
+  const glow = halo.mul(.31).add(glare.mul(glare).mul(.58)).mul(sun);
   const across = ray.x.mul(LOOK.sunDir.z).sub(ray.z.mul(LOOK.sunDir.x));
   const below = LOOK.sunDir.y.sub(ray.y);
   const fan = across.div(max(below, 0).add(.18));
@@ -386,7 +449,14 @@ export function makeWater(shore: THREE.Texture | null, worldHalf: number) {
   // depth: 0 at the shore, 1 in deep water
   const depth = clamp(bed.r, 0, 1);
   const shallow = LOOK.waterCol.mul(1.35).add(vec3(0.055, 0.14, 0.09));
-  const body: any = mix(shallow, LOOK.waterCol.mul(0.62), smoothstep(0.0, 0.7, depth));
+  // Shallow sunlit sand catches a moving net of light. Cross the two wave
+  // fields already sampled for the normal, then fade under deep water or ice.
+  const net=smoothstep(.022,.121,w1.add(w2.mul(.38)).abs()).oneMinus()
+    .add(smoothstep(.013,.083,w2.sub(w1.mul(.36)).abs()).oneMinus().mul(.62));
+  const caustic=net.mul(smoothstep(.05,.54,depth).oneMinus()).mul(LOOK.sunVis)
+    .mul(ice.oneMinus()).mul(LOOK.night.oneMinus()).mul(LOOK.detail);
+  const body: any = mix(shallow, LOOK.waterCol.mul(0.62), smoothstep(0.0, 0.7, depth))
+    .add(LOOK.sunCol.mul(caustic.mul(.23)));
   const bounce = nW.mul(dot(view,nW).mul(2)).sub(view);
   const skyline = nz(bounce.xz.mul(16)).mul(.07).add(.14);
   const reflectedSky = mix(LOOK.hor, LOOK.mid, smoothstep(.12,.56,bounce.y));
@@ -400,7 +470,9 @@ export function makeWater(shore: THREE.Texture | null, worldHalf: number) {
   // foam where the water meets land, breathing in and out
   const lap = sin(t.mul(1.3).add(w1.mul(6))).mul(0.5).add(0.5);
   const fringe = float(1).sub(smoothstep(0.02, 0.16, depth.add(lap.mul(0.05)))).mul(smoothstep(0.25, 0.6, w2.mul(0.5).add(0.5).add(lap.mul(0.3))));
-  const foam = max(fringe,bed.a.mul(smoothstep(.02,.46,w2.add(w1.mul(.51))))).mul(ice.oneMinus());
+  const lace=smoothstep(.017,.064,depth.add(w2.mul(.034)).sub(lap.mul(.048)).sub(.12).abs())
+    .oneMinus().mul(smoothstep(-.3,.6,w1)).mul(.63).mul(LOOK.detail);
+  const foam = max(max(lace,fringe),bed.a.mul(smoothstep(.02,.46,w2.add(w1.mul(.51))))).mul(ice.oneMinus());
   col = mix(col, vec3(0.92, 0.95, 0.96), foam.mul(0.75));
   const cracks = nz(p.mul(.46)).abs();
   col = mix(col, vec3(.46,.72,.89).add(cracks.mul(.15)).add(smoothstep(.0,.04,cracks).oneMinus().mul(.22)), ice);

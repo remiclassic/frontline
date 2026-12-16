@@ -5,6 +5,8 @@ import { CoverField } from '../render/CoverField';
 import { LOOK, foliageMat } from '../render/Look';
 import { loft, ring, shade, tri, type V3 } from '../render/creatures/Sculpt';
 import { GeoAcc, UNIT } from '../world/Geo';
+import { FINISH } from '../world/Finishes';
+import { rosette, spires } from '../world/BorderPlants';
 import { MAT_STONE } from '../world/Colliders';
 import type { Workshop } from './Settlement';
 
@@ -19,7 +21,7 @@ function poolMesh(w:Workshop,y:number) {
   const a=new GeoAcc(), soil=w.acc(0,22);
   for(const [x,z,rx,rz] of pools) {
     const lip=ring('y',[x,y+.022,z],rx,rz,17,{seed:x,jitter:.47});
-    puddles.push(lip);
+    if(!w.miniature)puddles.push(lip);
     for(let i=0;i<lip.length;i++) {
       const u=lip[i],v=lip[(i+1)%lip.length];
       const land=(p:V3):V3=>[x+(p[0]-x)*1.27,y+.006,z+(p[2]-z)*1.25];
@@ -29,7 +31,7 @@ function poolMesh(w:Workshop,y:number) {
   }
   // View-dependent sheen samples the current horizon, with a few short
   // ripples and a narrow reflection of the directional light.
-  const m=new THREE.MeshLambertNodeMaterial({color:0x60433a});
+  const m=new THREE.MeshLambertNodeMaterial({color:0x433b49});
   const view=normalize(cameraPosition.sub(positionWorld));
   const wave=positionWorld.z.mul(51).add(positionWorld.x.mul(6.4)).add(time.mul(.94));
   const cross=sin(positionWorld.x.mul(24.8).add(positionWorld.z.mul(12)).add(time.mul(.51)));
@@ -37,15 +39,15 @@ function poolMesh(w:Workshop,y:number) {
   const mirror=normalize(vec3(cross.mul(.112).sub(.09),ripple.mul(.02).add(1),ripple.mul(.124)));
   const flash=pow(max(dot(mirror,normalize(LOOK.sunDir.add(view))),0),28).mul(LOOK.sunVis);
   const glitter=pow(ripple.mul(.26).add(cross.mul(.24)).add(.5),13).mul(LOOK.sunVis).mul(LOOK.night.oneMinus());
-  const sky=LOOK.hor.mul(view.y.oneMinus().mul(.62));
-  m.emissiveNode=sky.add(LOOK.sunCol.mul(flash.mul(1.9).add(glitter.mul(.673))));
+  const sky=LOOK.hor.mul(view.y.oneMinus().mul(.29).add(ripple.mul(.035)));
+  m.emissiveNode=sky.add(LOOK.sunCol.mul(flash.mul(1.9).add(glitter.mul(1.2))));
   const mesh=new THREE.Mesh(a.build(),m);
   mesh.receiveShadow=true;
   mesh.name='Rain in the cart tracks';
   w.world.scenery.add(mesh);
 }
 
-const colours=[0xb88b6a,0xab856b,0xb49376,0x96786b,0xad8870,0xc69e7a,0xbb9070,0x9b8277];
+const colours=[0xb3978e,0x99878a,0xa1908a,0x8f8285,0xab9086,FINISH.slate[2],FINISH.slate[1],0x978993];
 const edge=(z:number)=>3.16+.19*Math.cos(.63*z)+.22*Math.cos(.29*z)+Math.min(.85,Math.max(0,(10-z)*.18));
 // Quarter-metre cells keep sole samples local to one or two stones.
 // The whole avenue spans fewer than 256 such cells along Z.
@@ -128,18 +130,23 @@ export function solePaverHeight(x:number,z:number,yaw:number,boot:THREE.BufferGe
 
 export function paving(w:Workshop) {
   const random=mulberry32(6578), y=w.frame(0,0,0).y0;
-  pavers.clear();
-  puddles.length=0;
+  // The atlas also draws the avenue. Only the playable world owns the
+  // contact data used by boots and splashes.
+  if(!w.miniature){
+    pavers.clear();
+    puddles.length=0;
+  }
   // The pavers are hand-cut octagons. Clip individual corners differently,
   // shade each bevel, then break the courses where wheels collect water.
   function stone(x:number,z:number,sx:number,sz:number,colour:number,thickness:number,drift=0) {
     const a=w.acc(x,z), h=y+thickness;
     const part=(u:number,v:number):V3=>[x+u*sx,h+random()*.008,z+v*sz+u*drift];
-    const nick=()=>.076+.224*random();
+    const nick=()=>.056+.151*random();
     const top=[part(-.5,-.5+nick()),part(-.5,.5-nick()),part(-.5+nick(),.5),part(.5-nick(),.5),
       part(.5,.5-nick()),part(.5,-.5+nick()),part(.5-nick(),-.5),part(-.5+nick(),-.5)];
     const bottom=top.map(([u,,v]):V3=>[x+(u-x)*1.097,y-.014,z+(v-z)*1.106]);
     loft(a,[bottom,top],colour,{capEnd:[x,h+.007,z]});
+    if(w.miniature)return;
     // Each bevel slopes down from the stone top to the outer rim.
     // Use the wider end of each face to clear both of its triangles.
     const edges=top.map(([u,,v],i)=>{
@@ -160,34 +167,48 @@ export function paving(w:Workshop) {
       }
     }
   }
-  for(let z=-9.97;z<33;) {
-    const depth=.236+.294*random(), width=edge(z);
+  // Fit the last cut into each course. The same joint coordinates drive
+  // the mortar bed, the geometry and the gait sampler on every preset.
+  for(let back=-9.97,row=0;back<33;row++) {
+    const depth=.375+.174*random(), z=back+depth/2, width=edge(z)+.143;
+    back+=depth;
+    const a=w.acc(0,z);
+    const left:V3=[-width,y+.003,z-depth/2],right:V3=[width,y+.003,z-depth/2];
+    const l:V3=[-width,y+.003,back],r:V3=[width,y+.003,back];
+    tri(a,left,l,right,FINISH.slate[0]);
+    tri(a,right,l,r,FINISH.slate[0]);
     const d=.15*Math.sin(z*.52);
-    for(let x=-width+random()*.418;x<width-.1;) {
-      const span=.371+.443*random(), centre=x+span*.5;
+    for(let x=-width;x<width-.01;) {
+      const cut=x===-width&&row%2?.39:.535+.269*random();
+      const span=width-x<cut+.35?width-x:cut, centre=x+span*.5;
       const rut=Math.abs(Math.abs(centre-d)-1.11);
-      const bank=Math.abs(centre)>width-.65;
-      const wet=pools.some(([u,v,sx,sz])=>Math.hypot((centre-u)/sx,(z-v)/sz)<1.07);
-      const dusty=(.5+.5*Math.sin(z*.451+x*1.7))*random();
-      if(!wet&&Math.hypot(centre+8,z)>5.73&&random()>(bank?.5:rut<.258?.49:.21*dusty+.133)) {
+      const wet=pools.some(([u,v,sx,sz])=>Math.hypot((centre-u)/(sx+.11),(z-v)/(sz+.09))<1);
+      if(!wet&&Math.hypot(centre+8,z)>5.73) {
         const c=colours[Math.floor(random()*colours.length)];
-        stone(centre,z,span*(.71+.251*random()),depth*(.756+.194*random()),
-          shade(c,rut<.24?.91:.94+.08*random()),.011+random()*.022,(random()-.5)*.094);
+        stone(centre,z,span*(.887+.034*random()),depth*(.874+.04*random()),
+          shade(c,rut<.24?.91:.94+.08*random()),.022+random()*.011,(random()-.5)*.025);
       }
       x+=span;
     }
-    z+=depth;
   }
-  for(let i=0;i<1630;i++) {
-    const z=random()*39-7,x=(random()-.5)*8.2;
-    if(pools.some(([u,v,sx,sz])=>Math.hypot((x-u)/sx,(z-v)/sz)<1.16))continue;
-    const size=.039+random()**3*.097;
-    w.acc(x,z).prim(UNIT.ico,x,y+.021,z,size,size*.323,size*.641,
-      random()<.33?0x74533f:random()<.67?0x9e7659:0xd2b690,.33*random(),random()*5.3);
+  // Windrows of leaves at the kerbs. Keep the centre of the avenue clear.
+  if(!w.miniature)for(let i=0;i<53;i++) {
+    const centre=random()*34-4, side=i%2?1:-1;
+    for(let j=0;j<9;j++){
+      const z=centre+random()*1.7,x=side*(edge(z)-random()**2*1.26);
+      const h=paverHeight(x,z);
+      if(!h)continue;
+      const rot=random()*6.28,size=.034+.041*random(),s=Math.sin(rot)*size,c=Math.cos(rot)*size;
+      const p=(u:number,v:number,r=0):V3=>[x+u*s-v*c,h+.003+r,z+u*c+v*s];
+      const colour=i%4===2?0xed8791:FINISH.maple[1+j%2];
+      const a=w.acc(x,z),base=p(-.76,0),tip=p(1,0,.009);
+      tri(a,base,tip,p(.1,-.57,.013),colour);
+      tri(a,base,p(.1,.57,.01),tip,colour,.82);
+    }
   }
   for(const t of [-1,1]) for(const [start,end] of [[-9,-6.4],[9.7,16.1],[20.5,26.7],[27.4,32]]) {
     for(let z=start;z<end;z+=.7) {
-      if(random()>.14)stone(t*(edge(z)+.29),z,.283,.62,random()>.42?0x988473:0xab9379,.084,0);
+      stone(t*(edge(z)+.29),z,.283,.625,random()>.42?FINISH.slate[2]:FINISH.limestone[1],.084,0);
     }
   }
   poolMesh(w,y);
@@ -252,12 +273,19 @@ export function verges(w:Workshop) {
   for(const s of [-1,1]) {
     for(const [x,z,r] of [[3.13,27.21,1.14],[4.3,26.14,.91],[5.64,25.07,.66],[4.43,21.41,.52],[6.59,11.78,.92]]) {
       const u=x*s+s*.18*random(),a=w.acc(u,z);
-      const stone=[0x887568,0x76675c,0x615751,0x92806c][Math.floor(random()*4)];
+      const stone=[0x817687,0x706477,0x605765,0x998c89][Math.floor(random()*4)];
       const p:V3=[u,y-.051,z];
+      const crown=ring('y',[u+.113*r,y+r*.493,z],r*.32,r*.257,7,{jitter:.48,seed:14,lift:k=>r*.091*Math.sin(k)});
       loft(a,[ring('y',p,r*.57,r*.47,7,{jitter:.3}),
         ring('y',[u,y+r*.263,z],r*.51,r*.43,7,{jitter:.32,seed:21,lift:k=>r*.05*Math.sin(k)}),
-        ring('y',[u+.113*r,y+r*.493,z],r*.32,r*.257,7,{jitter:.48,seed:14,lift:k=>r*.091*Math.sin(k)})],
-        (v,n)=>n.y>.7&&v.x>u?0x777033:stone,{capEnd:[u+.118*r,y+r*.541,z]});
+        crown],stone);
+      const lip=crown.map(([px,py,pz],k):V3=>[px+(px-u)*.19,py-r*(k%3===1?.098:.037),pz+(pz-z)*.18]);
+      loft(a,[lip,crown.map(([px,py,pz]):V3=>[px,py+.023, pz])],
+        (v,n)=>n.y<.47?0x647627:0x9aab37,{capEnd:[u+.118*r,y+r*.578,z]});
+      const near=u-.43*r*s;
+      rosette(a,near,y,z+.21,r*.81,z);
+      rosette(a,u+.35*s,y,z+.27,r*.89,z+1.1,FINISH.maple,true);
+      spires(a,near,y,z-.22,r*.89,s===1?0xb365d1:0xd994c7);
       if(r>.82)w.col.addCyl(u,z,.432*r,y,y+.517*r,MAT_STONE);
       bed(u,z,.983,.61,32,.92,1);
     }
@@ -266,6 +294,12 @@ export function verges(w:Workshop) {
     bed(6.1*s,22.38,2.55,1.68,98,.99,1);
     bed(5.66*s,11.8,1.93,2.22,98,1.16,0);
     bed(5.21*s,-7.72,1.18,1.86,41,.97,1);
+    for(const [x,z,size] of [[3.02,28.76,.83],[3.6,27.1,.74],[4.22,24.7,.85],[3.61,22.6,.64],[4.41,12.5,.71]]){
+      const a=w.acc(x*s,z);
+      rosette(a,x*s,y,z,size,x+z,FINISH.fern);
+      rosette(a,(x+.34)*s,y,z+.11,size*.83,z,FINISH.maple,true);
+      spires(a,(x-.11)*s,y,z-.18,size,0xae65d0);
+    }
     for(let i=0;i<42;i++) {
       const z=10+random()*21;
       if(Math.abs(z-18.42)<1.94)continue;
@@ -277,6 +311,7 @@ export function verges(w:Workshop) {
       bed(s*(edge(z)-.18),z,.16,.17,3,.429,1);
     }
   }
+  if(!w.world.veg)return;
   const col=new THREE.Color();
   for(const [list,build] of [[tufts,tussock],[petals,blooms]] as const) {
     const flowers=list===petals;

@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { clamp, hash2, mulberry32, smoothstep, vnoise } from '../core/math';
 import type { Drill } from '../core/Training';
-import { GeoAcc, UNIT, sharedMat } from '../world/Geo';
+import { GeoAcc, UNIT } from '../world/Geo';
+import { venueMat } from './Look';
 import { treeModel, type Species } from '../world/Forest';
 import { tri } from './creatures/Sculpt';
 
@@ -151,7 +152,7 @@ function brook(root:THREE.Group) {
 }
 
 export function trainingValley(root:THREE.Group, compact:boolean) {
-  const floor=new THREE.Mesh(terrain(),sharedMat);
+  const floor=new THREE.Mesh(terrain(),venueMat);
   floor.receiveShadow=true;
   root.add(floor);
   const current=brook(root);
@@ -193,7 +194,7 @@ export function trainingValley(root:THREE.Group, compact:boolean) {
   let seed=12;
   for(const [kind,trees] of groves) {
     const model=treeModel(kind,compact?2:1,kind==='maple',seed++);
-    const mesh=new THREE.InstancedMesh(model,sharedMat,trees.length);
+    const mesh=new THREE.InstancedMesh(model,venueMat,trees.length);
     trees.forEach((m,i)=>mesh.setMatrixAt(i,m));
     mesh.castShadow=mesh.receiveShadow=true;
     root.add(mesh);
@@ -217,7 +218,7 @@ export function trainingValley(root:THREE.Group, compact:boolean) {
       else tri(details,[X+.1,0,Z],[X+.27,0,Z],[X+.37,h*.83,Z-.07],tint);
     }
   }
-  const props=new THREE.Mesh(details.build(),sharedMat);
+  const props=new THREE.Mesh(details.build(),venueMat);
   props.castShadow=props.receiveShadow=true;
   root.add(props);
   return current;

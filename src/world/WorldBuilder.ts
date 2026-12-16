@@ -18,15 +18,23 @@ import { FrostBlocks } from './FrostBlocks';
 import { flues } from './FrostFlues';
 import { VegLod, type VegLevels } from '../render/VegLod';
 import { mountainRanges } from './Ranges';
+import { chapelCrags } from './MountainScenery';
 import { headwaters, shoreDetails, shoreMap } from './Watershed';
 import { CoverField } from '../render/CoverField';
 import { autumnWoods, landmarkTrees, speciesAt, treeModel, type Species } from './Forest';
 import { floorModel, flowerMeadow, meadow, onPath, type PathBed } from './ForestFloor';
+import { fieldMargins } from './FieldMargins';
 import { limb } from './Botany';
 import { shade, tri, type V3 } from '../render/creatures/Sculpt';
 import { campDetails, standard, lantern, lookout, stockade, hearth, stores, aidSign, type Frame } from './CampDetails';
+import { bridgePiers, portCrane, riverLights, tideClock, wharf } from './Waterfront';
 import { flowingFlag } from './Standards';
 import { villageHouse, market, windmill, millWheel, railStation } from './Settlement';
+import { buildingFinish, cityWindow, hutFinish, gatewayFinish, roofColor, squareFinish, tileRoof, towerFinish } from './BuildingFinish';
+import { bellCraft, foundryRails, foundryWall, millTown } from './TownCraft';
+import { templeFinish, templePalette } from './TempleFinish';
+import { pilgrimMarket, pilgrimArch } from './PilgrimMarket';
+import { pilgrimApproach } from './PilgrimApproach';
 import { bastionDrum, belfry, masonry, greatHall } from './Keep';
 import { CAMP_MAP, buildSettlement } from '../warcamp/Settlement';
 import { departure, fieldWonders, waystone, craterPools } from './Wonders';
@@ -43,6 +51,10 @@ import { trenchWorks } from './TrenchWorks';
 import { ReachWorks } from './ReachWorks';
 import { reachFortifications } from './ReachWonders';
 import { reachRoad } from './ReachRoad';
+import { lotSurvey } from './District';
+import { buildDistrict } from './DistrictLayout';
+import { BIG_VALLEY } from './BigValley';
+import { SHATTERPEAKS, EMBER_PASS } from './MountainMaps';
 
 export interface VehicleSpawn { team: number; type: VehicleKind; x: number; z: number; yaw: number; }
 export interface Smoker { x: number; y: number; z: number; kind: 'stack' | 'wreck' | 'steam' | 'chimney'; shell?:Shell; }
@@ -56,7 +68,7 @@ const dropBuilders: Record<keyof typeof SKYFALL_ARENAS, typeof buildSunspire> = 
   sunspire:buildSunspire, bellgarden:buildBellgarden, rimeworks:buildRimeworks,
 };
 
-interface HouseOpts { landmark?:boolean; trim?:(f:Frame)=>void; gallery?: boolean; h?: number; wall?: number; roof?: number; ruin?: boolean; dw?: number; doorH?: number; windows?: boolean; mat?: number; roofH?: number; }
+interface HouseOpts { landmark?:boolean; trim?:(f:Frame)=>void; gallery?: boolean; ministry?: boolean; h?: number; wall?: number; roof?: number; ruin?: boolean; dw?: number; doorH?: number; windows?: boolean; mat?: number; roofH?: number; }
 
 /** Procedurally dresses the handcrafted layout: buildings, cover, vegetation. Registers colliders + nav blockers. */
 /** Parking bays in front of a headquarters, nearest first (x is towards the front line). */
@@ -209,7 +221,7 @@ export class WorldBuilder {
   house(x: number, z: number, w: number, d: number, yaw: number, o: HouseOpts = {}) {
     const f = this.frame(x, z, yaw);
     const h = o.h ?? 3, t = 0.35, ruin = !!o.ruin, mat = o.mat ?? MAT_STONE;
-    const wall = o.wall ?? this.pick(MAP.buildings.walls), roof = o.roof ?? this.pick(MAP.buildings.roofs);
+    const wall = o.wall ?? this.pick(MAP.buildings.walls), roofPaint = o.roof ?? this.pick(MAP.buildings.roofs);
     const dw = o.dw ?? 1.5, doorH = o.doorH ?? 2.2, windows = o.windows ?? true;
     const wh = () => (ruin ? h * this.r(0.4, 0.95) : h);
     const workshop=mat===MAT_METAL && dw>2.2 && !ruin;
@@ -234,6 +246,7 @@ export class WorldBuilder {
       }
     }
     let rear;
+    const millRuin = ruin && millTown(MAP);
     const rearHeight = wh();
     if (hasBay) {
       // Leave the corners and lintel in place when a rear bay falls.
@@ -244,6 +257,7 @@ export class WorldBuilder {
       rear=this.dyn.section(this.col,'house',bx,f.y0,bz,yaw,bay,bh,t,wall,mat);
     } else f.box(0, 0, d / 2 - t / 2, w, rearHeight, t, wall, true, mat);
     if (ruin) {
+      if(millRuin)foundryWall(this.acc(x,z),f,0,d/2,0,w,rearHeight,true);
       for (let i = 0; i < 11; i++) {
         const r = hash2(i, Math.round(x), Math.round(z));
         f.box(w*((i+0.5)/11-0.5),rearHeight-0.13,(d-t)/2,w/11,0.14+r*0.27,t+0.04,shade(wall,0.55+r*0.32),false);
@@ -253,7 +267,10 @@ export class WorldBuilder {
     const seg = (w - dw) / 2;
     const fh = wh();
     f.box(-(dw / 2 + seg / 2), 0, -d / 2 + t / 2, seg, fh, t, wall, true, mat);
-    f.box(dw / 2 + seg / 2, 0, -d / 2 + t / 2, seg, ruin ? wh() : fh, t, wall, true, mat);
+    const rightH = ruin ? wh() : fh;
+    f.box(dw / 2 + seg / 2, 0, -d / 2 + t / 2, seg, rightH, t, wall, true, mat);
+    if(millRuin)for(const sign of [-1,1])
+      foundryWall(this.acc(x,z),f,Math.PI,d/2,-sign*(dw+seg)/2,seg,sign<0?fh:rightH,true);
     if (!ruin && h > doorH + 0.1) f.box(0, doorH, -d / 2 + t / 2, dw, h - doorH, t, wall, true, mat);
     if (!ruin && dw<=2.2) {
       const [dx,dz]=f.w(0,-d/2+t/2);
@@ -267,6 +284,12 @@ export class WorldBuilder {
     for (const sx of [-1, 1]) {
       const sh = wh();
       const len = d - 2 * t;
+      if(millRuin) {
+        const gap=windows?Math.min(1.7,len*.4):0;
+        if(gap)for(const sign of [-1,1])
+          foundryWall(this.acc(x,z),f,sx*Math.PI/2,w/2,sign*(len+gap)/4,(len-gap)/2,sh,true);
+        else foundryWall(this.acc(x,z),f,sx*Math.PI/2,w/2,0,len,sh,true);
+      }
       if (!windows) { f.box(sx * (w / 2 - t / 2), 0, 0, t, sh, len, wall, true, mat); continue; }
       const win = Math.min(1.7, len * 0.4), ps = (len - win) / 2;
       f.box(sx * (w / 2 - t / 2), 0, 0, t, 1.0, len, wall, true, mat);
@@ -281,6 +304,8 @@ export class WorldBuilder {
     const home=windows && !ruin && !o.gallery && !workshop && w>=5.6 && h>=2.77 && h<=4.99 && d>=4.75;
     const local=hash2(Math.floor(x),Math.floor(z),MAP.terrain.seed);
     const rh = o.roofH ?? (MAP.buildings.flatRoofs ? 0.4 : home ? 1.73+local*1.653 : 1.5);
+    const regional=MAP.id!=='kingsfall' && !ruin && !o.gallery && !o.landmark;
+    const roof=regional && rh>.8?roofColor(MAP,roofPaint,mat===MAT_METAL,local):roofPaint;
     const overhang = rear && rh > .8 && d>=6 ? Math.min(2.4,d*.2) : 0;
     if (!ruin) {
       // The last truss remains standing when its roof skin and supporting bay drop.
@@ -301,15 +326,20 @@ export class WorldBuilder {
     const cells:number[]=[];
     this.nav.blockRect(x, z, w / 2, d / 2, yaw,true,cells);
     this.scatterFree.push([x, z, w / 2, d / 2, yaw]);
-    this.dressHouse(f, w, d, h, t, wall, roof, { ruin, windows, dw, doorH, bay:rear?.w??0, metal: mat === MAT_METAL, rh },overhang);
-    if(home)villageHouse(f,this.acc(x,z),yaw,w,d,h,rh,roof,local>.472?Math.floor(local*19)%3+1:0,dw,doorH);
+    this.dressHouse(f, w, d, h, t, wall, roof, { ruin, windows, dw, doorH, bay:rear?.w??0, metal: mat === MAT_METAL, rh, ministry:o.ministry },overhang);
+    const shop=local>.472?Math.floor(local*19)%3+1:0;
+    if(home && !(regional && rh<=.8 && MAP.weather.precip==='dust'))
+      villageHouse(f,this.acc(x,z),yaw,w,d,h,rh,roof,shop,dw,doorH,regional);
+    // Keep all trim in the building's existing district and destruction range.
+    if(regional) buildingFinish(f,this.acc(x,z),MAP,{w,d,h,rh,wall,roof,dw,doorH,home,
+      metal:mat===MAT_METAL,wood:mat===MAT_WOOD,overhang,shop,windows,tailored:!!o.trim});
     o.trim?.(f);
     complete?.('house',f.y0,yaw,w,h+(ruin?0:rh),d,mat,wall,roof,cells);
     return f;
   }
 
   /** Architectural detail for a building shell: trim, frames, roof furniture, facade windows, furniture. Decoration never blocks movement except furniture against the back wall. */
-  private dressHouse(f: ReturnType<WorldBuilder['frame']>, w: number, d: number, h: number, t: number, wall: number, roof: number, o: { ruin: boolean; windows: boolean; dw: number; doorH: number; bay:number; metal: boolean; rh: number },overhang:number) {
+  private dressHouse(f: ReturnType<WorldBuilder['frame']>, w: number, d: number, h: number, t: number, wall: number, roof: number, o: { ruin: boolean; windows: boolean; dw: number; doorH: number; bay:number; metal: boolean; rh: number; ministry?:boolean },overhang:number) {
     const tone = (c: number, k: number) => { const r = Math.min(255, ((c >> 16) & 255) * k), g = Math.min(255, ((c >> 8) & 255) * k), b = Math.min(255, (c & 255) * k); return (r << 16) | (g << 8) | (b | 0); };
     const trim = tone(wall, 0.8), light = tone(wall, 1.14), frame = o.metal ? 0x4c555c : 0xded8ca;
     const hw = w / 2, hd = d / 2;
@@ -433,6 +463,12 @@ export class WorldBuilder {
         const cx = this.dpick([-1, 1]) * w * 0.24, cz = this.dr(-0.25, 0.25) * d;
         f.box(cx, h + o.rh * 0.25, cz, 0.62, o.rh * 0.75 + 0.55, 0.62, 0x8a5a48, false);
         f.box(cx, h + o.rh + 0.5, cz, 0.78, 0.12, 0.78, 0x4a4644, false);
+        if(MAP.id!=='kingsfall') {
+          f.box(cx,h+o.rh+.357,cz,.688,.109,.694,0xc09974,false);
+          f.box(cx,h+o.rh+.615,cz,.523,.032,.518,0x322829,false);
+          for(let j=0;j<4;j++) f.box(cx+(j%2?.184:-.124),h+o.rh-.403+.177*j,cz-.318,
+            .206,.129,.043,j%2?0xa6714e:0x755448,false);
+        }
         const [px,pz]=f.w(cx,cz);
         if(hash2(Math.round(px),Math.round(pz),81)<.53)this.smokers.push({x:px,y:f.y0+h+o.rh+.639,z:pz,kind:'chimney'});
       }
@@ -479,13 +515,17 @@ export class WorldBuilder {
     }
     // upper floors read as storeys: ledges and rows of windows on every face
     if (!o.windows && h > 4.4) {
+      // The palace portico opens onto a single great hall. Regular storey
+      // bands or a cottage ceiling would cross the doors and clerestory.
+      const greatHall=MAP.id==='capital' && o.doorH===5;
       const floors = Math.max(1, Math.floor((h - 0.7) / 3));
       const fh = (h - 0.5) / floors;
       for (let fl = 0; fl < floors; fl++) {
         const y = 0.5 + fl * fh;
         if (fl > 0) {
-          for (const sz of [-1, 1]) f.box(0, y - 0.1, sz * (hd + 0.05), w + 0.2, 0.14, 0.12, trim, false);
-          for (const sx of [-1, 1]) f.box(sx * (hw + 0.05), y - 0.1, 0, 0.12, 0.14, d + 0.2, trim, false);
+          for (const sz of [-1, 1]) if(!greatHall||sz>0||y>=o.doorH)
+            f.box(0, y - 0.1, sz * (hd + 0.05), w + 0.2, 0.14, 0.12, trim, false);
+          for (const sx of [-1, 1]) f.box(sx * (hw + 0.05), y - 0.1, 0, 0.12, 0.14, o.ministry?7.1:d+0.2, trim, false);
         }
         const wy = y + Math.min(1.0, fh * 0.32), whh = Math.min(1.5, fh * 0.46);
         const row = (len: number, put: (u: number, c: number) => void, skipMid: boolean) => {
@@ -497,12 +537,20 @@ export class WorldBuilder {
             put(u, r < 0.1 ? 0x1c2228 : r < 0.3 ? 0x3d4f5e : r < 0.36 ? 0x8a8f8a : 0x2b3a47);
           }
         };
-        row(w, (u, c) => f.box(u, wy, -hd - 0.02, 1.25, whh, 0.06, c, false), fl === 0);
-        row(w, (u, c) => {if(fl||!o.bay||Math.abs(u)>o.bay/2+0.63)f.box(u, wy, hd + 0.02, 1.25, whh, 0.06, c, false);}, false);
-        for (const sx of [-1, 1]) row(d, (u, c) => f.box(sx * (hw + 0.02), wy, u, 0.06, whh, 1.25, c, false), false);
+        const pane=(side:boolean,s:number,u:number,c:number)=>{
+          if(greatHall&&!side&&s<0&&wy<o.doorH+.2&&Math.abs(u)<o.dw/2+.9)return;
+          // The colonnades in CrownWonders have their own double-height glass.
+          if(o.ministry && side && Math.abs(u)>4)return;
+          if(MAP.id!=='kingsfall' && !o.metal) cityWindow(f,this.acc(...f.w(0,0)),side,s,side?hw:hd,u,wy,whh,c,light);
+          else if(side) f.box(s*(hw+.02),wy,u,.06,whh,1.25,c,false);
+          else f.box(u,wy,s*(hd+.02),1.25,whh,.06,c,false);
+        };
+        row(w,(u,c)=>pane(false,-1,u,c),fl===0);
+        row(w,(u,c)=>{if(fl||!o.bay||Math.abs(u)>o.bay/2+.63)pane(false,1,u,c);},false);
+        for(const s of [-1,1])row(d,(u,c)=>pane(true,s,u,c),false);
       }
       // a ceiling makes the ground floor a room, not a shaft
-      f.box(0, Math.min(3.1, fh + 0.3), 0, w - 2 * t, 0.2, d - 2 * t, tone(wall, 0.7), true, MAT_STONE);
+      if(!greatHall)f.box(0, Math.min(3.1, fh + 0.3), 0, w - 2 * t, 0.2, d - 2 * t, tone(wall, 0.7), true, MAT_STONE);
     }
     // furniture against the back wall, clear of the door and windows
     if (w >= 5 && d >= 4.5 && o.dw <= 2.2) {
@@ -673,7 +721,12 @@ export class WorldBuilder {
       f.box(s * 1.6, 6.25, s * 1.6, 0.14, 2.1, 0.14, WOOD_D, true,MAT_WOOD);
       f.box(s * 1.6, 6.25, -s * 1.6, 0.14, 2.1, 0.14, WOOD_D, true,MAT_WOOD);
     }
-    f.prism(0, 8.3, 0, 4.2, 1.1, 4.2, 0x94613c);
+    const towerRoof=MAP.id==='kingsfall'?0x94613c:MAP.weather.precip==='snow'?0xd2dfeb:0x704f40;
+    f.prism(0, 8.3, 0, 4.2, 1.1, 4.2, towerRoof);
+    if(MAP.id!=='kingsfall') tileRoof(this.acc(x,z),(u,y,v)=>{
+      const [px,pz]=f.w(u,v);
+      return [px,f.y0+y,pz];
+    },2.1,8.3,1.1,-2.099,2.099,towerRoof,88,MAP.weather.precip==='snow'?'snow':'tile');
     this.col.addBox(x,z,2.1,2.1,yaw,f.y0+8.3,f.y0+8.96,MAT_WOOD);
     for (const s of [-1,1]) {
       f.beam(-1.35,0.16,1.35,5.98,s*1.35,0.15,WOOD);
@@ -705,7 +758,7 @@ export class WorldBuilder {
     { const [lx, lz] = f.w(0, -1.95); this.dyn.ladders.push({ x: lx, z: lz, yaw: yaw + Math.PI, y0: f.y0, y1: f.y0 + 6.25 }); }
     const cells:number[]=[];
     this.nav.blockRect(x, z, 1.2, 1.2, yaw, false,cells);
-    complete('tower',f.y0,yaw,3.5,9.43,3.5,MAT_WOOD,WOOD,0x94613c,cells);
+    complete('tower',f.y0,yaw,3.5,9.43,3.5,MAT_WOOD,WOOD,towerRoof,cells);
   }
 
   tent(x: number, z: number, yaw: number, color: number, role?: 'command' | 'medic', banner = 0x972f24) {
@@ -720,7 +773,7 @@ export class WorldBuilder {
       f.groundedBox(0, -0.25, 4.24, 2.32, 0.28, 1.2, WOOD_D, true, MAT_WOOD);
       this.entrySteps(f, 4.84, 1, 2.32);
     }
-    campDetails(f,this.acc(x,z),yaw,role,canvas,banner);
+    campDetails(f,this.acc(x,z),yaw,role,canvas,banner,MAP.weather.precip);
     if (MAP.vegetation.grass) for (const side of [-1,1]) for (let i=0;i<18;i++) {
       const k = hash2(i,side,71);
       const [px,pz] = f.w(side*((command?2.64:role?2.31:1.92)+0.88*k), (hash2(i,side,73)-0.5)*9);
@@ -884,7 +937,12 @@ export class WorldBuilder {
     shop.box(0,2.52,-3.77,6.47,0.16,1.19,cloth,false);
     shop.box(0,2.41,-4.32,6.48,0.14,0.1,0xe8ac54,false);
     shop.banner(3.72,2.83,-3.72,1.44,cloth);
-    shop.prism(0,3.31,0,10.54,1.77,8.19,0x774331);
+    const roof=MAP.weather.precip==='snow'?0xd2dfeb:0x634945;
+    shop.prism(0,3.31,0,10.54,1.77,8.19,roof);
+    tileRoof(this.acc(...shop.w(0,0)),(x,h,z)=>{
+      const [u,v]=shop.w(x,z);
+      return [u,shop.y0+h,v];
+    },5.27,3.31,1.77,-4.09,4.09,roof,43,MAP.weather.precip==='snow'?'snow':'tile');
     shop.box(0,5.07,0,0.22,0.18,8.29,WOOD_D,false);
     for (const sign of [-1,1]) {
       shop.beam(sign*5.25,3.32,0,5.09,-4.12,0.13,WOOD_D);
@@ -1070,7 +1128,7 @@ export class WorldBuilder {
     this.crates(x - 10 * sg, z - 22, 4);
     this.barrels(x - 24 * sg, z - 4, 4);
     this.box(x - 26 * sg, this.h(x - 26 * sg, z - 20), z - 20, 0.14, 11, 0.14, 0, 0x8d9296, false);
-    if (MAP.id!=='titans-reach') this.barrier(x + 31 * sg, z + 0.5, Math.PI / 2);
+    if (MAP.id!=='titans-reach') this.barrier(x + 31 * sg, z + (MAP===MAPS.kingsfall && sg>0 ? 7.2 : 0.5), Math.PI / 2);
   }
 
   /** Vehicle bays are chosen last, once every building, tree and rock is in place, so nothing is parked inside scenery. */
@@ -1188,14 +1246,24 @@ export class WorldBuilder {
   }
 
   private buildVillage(o: ObjectiveDef) {
+    if (MAP === MAPS.kingsfall && o.id === 'A') {
+      pilgrimMarket(this, this.frame.bind(this), this.acc.bind(this), this.nav, o);
+      return;
+    }
     const placed: number[][] = [];
+    const exchange=MAP===MAPS.valley && o.id==='C';
+    if(exchange)this.paths.push([-18,-13,23,9],[10,-11,12,6]);
+    if(MAP===MAPS.coast)this.paths.push([-8.5,20.61,16,10]);
     const tryHouse = (ang: number, rad: number, ruin: boolean) => {
       for (let k = 0; k < 5; k++) {
         const x = o.x + Math.cos(ang) * rad, z = o.z + Math.sin(ang) * rad;
         if (roadDist(x, z) > 8.5 && placed.every((p) => Math.hypot(p[0] - x, p[1] - z) > 13)) {
           const w = this.r(6, 8.5), d = this.r(5.5, 7.5);
           const tall=!ruin && hash2(Math.round(x),Math.round(z),41)>.614;
-          this.house(x,z,w,d,yawTo(o.x-x,o.z-z)+this.r(-.25,.25),{ruin,h:this.r(2.9,3.4)+(tall?1.482:0)});
+          // Keep the two enterable cottages and their original doors in
+          // the rear courts. Preserve the sampler's spacing and RNG stream.
+          const rear=exchange && x< -20 && x> -28 && z<0 && z> -26 ? (z< -10?-31.4:4.55):z;
+          this.house(x,rear,w,d,yawTo(o.x-x,o.z-z)+this.r(-.25,.25),{ruin,h:this.r(2.9,3.4)+(tall?1.482:0)});
           placed.push([x, z]);
           return;
         }
@@ -1208,6 +1276,7 @@ export class WorldBuilder {
     for(let i=0;i<36;i++){
       const t=i*2.3999, r=29+18*hash2(i,9,22);
       const x=o.x+r*Math.sin(t), z=o.z+r*Math.cos(t), y=this.h(x,z);
+      if(exchange && x<0 && z>-37 && z<11)continue;
       if(roadDist(x,z)<6.82 || placed.some(([u,v])=>Math.hypot(x-u,z-v)<8.551) ||
         this.nav.isBlocked(x,z) || y<WATER_Y+1 || Math.abs(x)>MAP_HALF-2 || Math.abs(z)>MAP_HALF-2)continue;
       const size=.768+.425*hash2(i,23,17);
@@ -1244,25 +1313,36 @@ export class WorldBuilder {
     this.cyl(o.x, wy - 0.1, o.z, 1.5, 0.95, 0x9a958a, true, MAT_STONE);
     this.box(o.x, wy + 0.85, o.z, 0.16, 1.7, 0.16, 0, WOOD_D, false);
     const well = this.frame(o.x,o.z,0);
-    well.prism(0,2.5,0,3.2,0.86,2.6,0x934d36);
+    well.prism(0,2.5,0,3.2,0.86,2.6,MAP.weather.precip==='snow'?0xd2dfeb:MAP.weather.precip==='dust'?0xb45933:0x3d536d);
     for (const s of [-1,1]) well.box(s*1.12,0.84,0,0.16,1.72,0.16,WOOD,false);
     well.box(0,2.44,0,3.1,0.16,0.22,WOOD_D,false);
-    this.stoneWall(o.x - 12, o.z - 8, o.x - 12, o.z + 2);
-    this.stoneWall(o.x + 9, o.z - 12, o.x + 16, o.z - 9);
+    squareFinish(bell,well,this.acc(o.x,o.z),MAP.weather.precip);
+    if(exchange)this.stoneWall(-18,3,-8,3);
+    else this.stoneWall(o.x - 12, o.z - 8, o.x - 12, o.z + 2);
+    if(exchange)this.stoneWall(5,-24,11,-28);
+    else this.stoneWall(o.x + 9, o.z - 12, o.x + 16, o.z - 9);
     this.stoneWall(o.x - 2, o.z + 13, o.x + 3, o.z + 15);
-    this.crates(o.x + 6, o.z - 3, 4);
+    if(exchange)this.crates(17,-14,4);
+    else this.crates(o.x + 6, o.z - 3, 4);
     this.crates(o.x - 6, o.z - 13, 3);
     if (chapel) this.barrels(o.x - 3, o.z + 9, 3);
+    else if(exchange)this.barrels(-6.4,4.6,3);
     else this.barrels(o.x - 5, o.z + 5, 3);
     this.sandbags(o.x + 15, o.z + 2, o.x + 13, o.z + 9);
     this.sandbags(o.x - 16, o.z - 14, o.x - 9, o.z - 18);
-    this.flagpole(o.x + 3.5, o.z - 2.5, null);
+    if(exchange)this.flagpole(3.5,-6.65,null);
+    else this.flagpole(o.x + 3.5, o.z - 2.5, null);
     this.wreck(o.x + 20, o.z - 24, 0.7);
     // Different stalls face the well; keep clear of the track and outer houses.
-    for(const [u,v,col] of [[-8,8,0x427979],[.8,10,0xa14a32],[8,-8,0xc08232],[-7,-6,0x723756]]){
+    const pitches=[
+      [-8,8,0x427979,'medic'],[.8,10,0xa14a32,MAP.weather.precip==='snow'?'mill':'fruit'],
+      [8,-8,0xc08232,'mill'],[-7,-6,0x723756,'inn'],
+    ] as const;
+    for(const [u,v,col,trade] of pitches){
+      if(exchange)continue; // Trades have permanent premises along the through road.
       const x=o.x+u,z=o.z+v, yaw=Math.atan2(-u,-v);
       if((chapel && Math.hypot(x-cx,z-cz)<8) || roadDist(x,z)<4.55 || placed.some(([hx,hz])=>Math.hypot(x-hx,z-hz)<8)) continue;
-      market(this.frame(x,z,yaw),this.acc(x,z),yaw,col);
+      market(this.frame(x,z,yaw),this.acc(x,z),yaw,col,MAP.weather.precip,trade);
       this.nav.blockRect(x,z,1.72,.609,yaw,false);
     }
     for (const s of [-1,1]) {
@@ -1272,8 +1352,9 @@ export class WorldBuilder {
       bell.box(s*1.944,5.31,0,.127,1.29,.364,LAMP_GLASS,false);
       bell.box(0,10.43,s*1.91,4.28,.213,.284,WOOD_D,false);
       bell.box(s*1.911,10.43,0,.284,.213,4.28,WOOD_D,false);
-      bell.beam(1.92*s,10.916,0,15.458,-1.924,.154,0x583929);
     }
+    bellCraft(this.acc(tx,tz),bell,MAP);
+    if(MAP.id==='coast')tideClock(this.acc(tx,tz),bell,bell.yaw);
     bell.cyl(0,15.118,0,.096,1.414,0xeac061,false);
     this.acc(tx,tz).prim(UNIT.ico,tx,ty+16.561,tz,.417,.714,.408,0xffbc55);
   }
@@ -1292,6 +1373,8 @@ export class WorldBuilder {
       const x=b.x+end*(gap+len/2);
       this.box(x,b.y-0.4,b.z,len,0.4,b.halfW*2,0,deck,true,MAT_STONE);
       const a = this.acc(x,b.z);
+      if(MAP===MAPS.valley || MAP===MAPS.frost)bridgePiers(a,b.x,b.y,b.z,end,frost);
+      if(MAP===MAPS.dreadmarsh || MAP===MAPS.ashwick) riverLights(a,b.x,b.y,b.z,end,MAP.id==='dreadmarsh');
       for (let i=0;i<24;i++) {
         const tone = [0x8b6548,0x976d45,0xa27852,0xa07858][i%4];
         const u=x+(i-11.5)*len/24;
@@ -1315,7 +1398,7 @@ export class WorldBuilder {
           a.box(u,b.y+.44,z,.455,1.43,.46,wood?WOOD_D:stone[2]);
           a.box(u,b.y+1.16,z,.59,.145,.58,wood?WOOD:cap);
           a.box(u,b.y-.097,z,.53,.215,.54,stone[1]);
-          if(i!==0){
+          if(i!==0 && MAP!==MAPS.dreadmarsh && MAP!==MAPS.ashwick){
             const f=this.frame(u,z,side<0?Math.PI:0);
             lantern(f,0,b.y+1.315-f.y0,0,1.21);
           }
@@ -1501,6 +1584,7 @@ export class WorldBuilder {
       return;
     }
     if(p.k==='gatehouse') {
+      if(MAP.id!=='kingsfall') gatewayFinish(f,this.acc(x,z),palette.stone,palette.cap);
       this.dyn.section(this.col,'gate',x,f.y0-0.42,z,yaw,8.1,5.23,0.55,WOOD).curtain=p.curtain;
       if (p.curtain) this.scatterFree.push([x,0,5,MAP_HALF,0]);
       for(const side of [-1,1]) {
@@ -1628,6 +1712,7 @@ export class WorldBuilder {
     const [lx,lz]=f.w(-1.96,-4.66);
     this.dyn.ladders.push({x:lx,z:lz,yaw:yaw+Math.PI,y0:f.y0,y1:f.y0+h+0.46,roof:{x,z,yaw}});
     bastionDrum(f,this.acc(x,z),palette,!snow&&!sand);
+    if(MAP.id!=='kingsfall') towerFinish(f,this.acc(x,z),stone,cap);
     if (snow || sand) {
       const [px,pz]=f.w(1,1);
       const a=this.acc(px,pz);
@@ -1796,7 +1881,7 @@ export class WorldBuilder {
   }
 
   /** Dockside gantry crane; the boom reaches out along local +z (over the water). */
-  crane(x: number, z: number, yaw: number) {
+  crane(x: number, z: number, yaw: number, cargo?:boolean) {
     const f = this.frame(x, z, yaw), Y = 0xd9a23a, D = 0x3d4a52;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * 5, -0.3, sz * 4, 0.9, 17, 0.9, Y, true, MAT_METAL);
     for (const sx of [-1, 1]) { f.box(sx * 5, 6, 0, 0.5, 0.5, 8.5, Y, false); f.box(sx * 5, 16, 0, 1, 1.2, 9, Y, false); }
@@ -1829,6 +1914,7 @@ export class WorldBuilder {
     }
     f.box(0,24.5,0,.343,.341,.353,LAMP_GLASS,false);
     f.box(0, 9, 20, 0.08, 8, 0.08, 0x2a2a2a, false); f.box(0, 8.4, 20, 1.6, 0.6, 1.2, 0xb04030, false); // hook
+    if(cargo!==undefined) portCrane(a,f,yaw,MAP.id==='shattered',cargo);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const [lx, lz] = f.w(sx * 5, sz * 4); this.nav.blockRect(lx, lz, 0.8, 0.8, yaw); }
   }
 
@@ -1874,6 +1960,7 @@ export class WorldBuilder {
     f.box(2.6, 2.4, 1.6, 0.12, 1.1, 2, B, true, MAT_WOOD);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.box(sx * 2.5, 2.4, sz * 2.5, 0.16, 2.2, 0.16, P, false);
     f.prism(0, 4.5, 0, 7, 2.6, 7, 0xa08c52);
+    hutFinish(f,this.acc(x,z));
     f.groundedBox(3.1, 0, -1.4, 0.5, 2.3, 0.08, P, false);
     { const [lx, lz] = f.w(3.4, -1.4); this.dyn.ladders.push({ x: lx, z: lz, yaw: yaw - Math.PI / 2, y0: f.y0, y1: f.y0 + 2.4 }); }
     this.nav.blockRect(x, z, 2.8, 2.8, yaw, false);
@@ -1928,6 +2015,10 @@ export class WorldBuilder {
   /** Monumental arch: two piers and an attic, 8 m passage. */
   arch(x: number, z: number, yaw: number) {
     const f = this.frame(x, z, yaw), S = 0xd8d0be, D = 0xbfb6a2;
+    if (MAP === MAPS.kingsfall) {
+      pilgrimArch(f, this.acc(x,z), this.nav, this.col);
+      return;
+    }
     for (const sx of [-1, 1]) {
       f.groundedBox(sx * 6.5, -0.4, 0, 5, 13.4, 6, S, true, MAT_STONE);
       f.box(sx * 6.5, 1, -3.05, 3.2, 6, 0.1, D, false); f.box(sx * 6.5, 1, 3.05, 3.2, 6, 0.1, D, false); // relief panels
@@ -2037,6 +2128,7 @@ export class WorldBuilder {
     for (let i = -5; i <= 5; i++) {
       const x = o.x + i*5.5, z = o.z + 26;
       const base = Math.min(this.h(x,z+1.2),this.h(x-1,z),this.h(x+1,z))-1;
+      wharf(this.acc(x,z),x,qy,z+1.16,qy-base,i,MAP.id==='shattered');
       if (base < qy - 2.5) {
         this.box(x,base,z,1.48,qy-2.35-base,2.08,0,0x726657,false);
         this.box(x,qy-3.24,z,2.06,0.78,2.34,0,0x594c43,false);
@@ -2056,8 +2148,8 @@ export class WorldBuilder {
     }
     this.box(o.x,qy-0.24,o.z+27,60.2,0.38,0.2,0,WOOD,false);
     for (let i = -5; i <= 5; i++) this.cyl(o.x + i * 5.5, qy + 0.18, o.z + 26.4, 0.28, 0.6, 0x3a3e42, true);
-    this.crane(o.x - 14, o.z + 20, 0);
-    this.crane(o.x + 12, o.z + 20, 0);
+    this.crane(o.x - 14, o.z + 20, 0, true);
+    this.crane(o.x + 12, o.z + 20, 0, false);
     this.house(o.x + 2, o.z - 18, 22, 12, 0, { h: 7, wall: 0xd8cdb2, roof: 0xa8553e, dw: 4.5, doorH: 4, windows: false, roofH: 2 });
     for (const [cx, cz, yw, st] of [[o.x - 22, o.z - 2, 0, 0], [o.x - 22, o.z - 2, 0, 1], [o.x - 18.5, o.z - 2, 0, 0], [o.x + 22, o.z + 2, 0.05, 0], [o.x + 25.5, o.z + 2, 0.05, 0], [o.x + 22, o.z + 2, 0.05, 1], [o.x - 4, o.z + 6, 1.57, 0]] as const)
       this.container(cx, cz, yw, this.pick([0x3d6f8e, 0xa9453a, 0xc49a3a, 0x4f7a55, 0xe0dcd0]), st);
@@ -2069,7 +2161,9 @@ export class WorldBuilder {
 
   /** Overgrown stepped stone terraces in the forest, with a shrine on top and fallen columns around. */
   private buildTemple(o: ObjectiveDef) {
-    const f = this.frame(o.x, o.z, 0), S = [0x8a8a76, 0x7d7f6a, 0x93917c, 0x868670], N = 4, TH = 1.6, R0 = 11, STEP = 2.2;
+    const f = this.frame(o.x, o.z, 0), N = 4, TH = 1.6, R0 = 11, STEP = 2.2;
+    const {stone,cap,trim}=templePalette(MAP);
+    const S=[1,.926,1.077,.957].map(k=>shade(stone,k));
     // each terrace leaves a 4 m slot on the north and south faces where it would stand in front of the stairs
     const SL = 2.05;
     for (let k = 0; k < N; k++) {
@@ -2079,11 +2173,12 @@ export class WorldBuilder {
     }
     // stairs up the north and south faces: 0.4 m risers
     const rise = 0.4, n = Math.round((N * TH) / rise), run = (N * STEP) / n;
-    for (const sz of [-1, 1]) for (let i = 0; i < n; i++) f.box(0, -0.4, sz * (R0 - (i + 0.5) * run), 4, (i + 1) * rise + 0.4, run + 0.02, 0x9c9a86, true, MAT_STONE);
+    for (const sz of [-1, 1]) for (let i = 0; i < n; i++) f.box(0, -0.4, sz * (R0 - (i + 0.5) * run), 4, (i + 1) * rise + 0.4, run + 0.02, shade(cap,.781+.108*hash2(i,sz,131)), true, MAT_STONE);
     // shrine on the top platform
     const top = N * TH, tw = (R0 - N * STEP) - 0.4;
-    for (const sx of [-1, 1]) f.box(sx * (tw - 0.6), top, 0, 1, 2.8, 1, 0x7a7c68, true, MAT_STONE);
-    f.box(0, top + 2.8, 0, tw * 2, 0.8, 2.4, 0x7a7c68, true, MAT_STONE);
+    for (const sx of [-1, 1]) f.box(sx * (tw - 0.6), top, 0, 1, 2.8, 1, stone, true, MAT_STONE);
+    f.box(0, top + 2.8, 0, tw * 2, 0.8, 2.4, stone, true, MAT_STONE);
+    templeFinish(f,this.acc(o.x,o.z),MAP,{tiers:N,height:TH,radius:R0,step:STEP,slot:SL,rise,run,count:n});
     // closed to navigation except the stair corridor over the top, so soldiers climb it rather than walk through stone
     this.nav.blockRect(o.x - 7.5, o.z, 3.5, R0, 0); this.nav.blockRect(o.x + 7.5, o.z, 3.5, R0, 0);
     this.footprintOnly(o.x, o.z, R0, R0);
@@ -2092,7 +2187,13 @@ export class WorldBuilder {
       const a = (i / 8) * Math.PI * 2 + 0.3, rad = 19 + (i % 3) * 4, cx = o.x + Math.cos(a) * rad, cz = o.z + Math.sin(a) * rad;
       if (roadDist(cx, cz) < 5) continue;
       const cy = this.h(cx, cz);
-      if (i % 2) this.cyl(cx, cy - 0.2, cz, 0.8, this.r(1.5, 4.5), 0x8e8c78, true, MAT_STONE);
+      if (i % 2) {
+        const height=this.r(1.5,4.5);
+        this.cyl(cx,cy-.2,cz,.8,height,stone,true,MAT_STONE);
+        this.cyl(cx,cy-.183,cz,.927,.381,cap,false);
+        this.cyl(cx,cy+height-.61,cz,.853,.112,trim,false);
+        this.cyl(cx,cy+height-.469,cz,.912,.203,cap,false);
+      }
       else this.box(cx, cy - 0.2, cz, this.r(1.2, 2.4), this.r(0.6, 1.2), this.r(1.2, 2.4), this.r(0, 3), 0x86846f, true, MAT_STONE);
       this.addInst('bush', cx + 1.4, cy - 0.1, cz + 0.8, this.r(1.0, 1.6), 1, this.r(0, 6), 0.8, 1.05, 0.7);
     }
@@ -2120,8 +2221,12 @@ export class WorldBuilder {
     f.groundedBox(0, -0.2, -11.25, 16, 0.6, 2.7, 0xcfc7b4);
     for (let i = 0; i < 3; i++) f.groundedBox(0, -0.2, -12.9 - i * 0.6, 16, 0.5 - i * 0.1, 0.6, 0xcfc7b4);
     // ministries east and west, tall and flat-roofed
-    for (const s2 of [-1, 1]) this.house(o.x + s2 * 34, o.z + 2, 16, 30, s2 * Math.PI / 2, { h: 14, wall: 0xcfc6b0, roof: 0x6a6e70, dw: 2.2, doorH: 2.6, windows: false, roofH: 0.4 });
-    this.fountain(o.x - 6, o.z + 6);
+    for (const s2 of [-1, 1]) this.house(o.x + s2 * 34, o.z + 2, 16, 30, s2 * Math.PI / 2, { ministry:MAP.id==='capital', h: 14, wall: 0xcfc6b0, roof: 0x6a6e70, dw: 2.2, doorH: 2.6, windows: false, roofH: 0.4 });
+    // The ceremonial boulevard passes between paired basins, leaving
+    // the objective, flag and both ministry doors on their original sites.
+    if (MAP===MAPS.capital) {
+      for(const side of [-1,1])this.fountain(o.x+side*10,o.z+6);
+    } else this.fountain(o.x-6,o.z+6);
     this.statue(o.x - 14, o.z + 20, Math.PI);
     for (const [bx, bz, yw] of [[o.x - 13, o.z - 6, 0.3], [o.x + 13, o.z - 4, -0.2]] as const) this.barrier(bx, bz, yw);
     this.sandbags(o.x + 12, o.z + 10, o.x + 16, o.z + 16);
@@ -2381,11 +2486,13 @@ export class WorldBuilder {
 
   /** Short clumps at the transition from dirt to meadow. Use position hashes so
    * landscape detail cannot change the random sequence for gameplay objects. */
-  private verges() {
+  private verges(overlaps:(x:number,z:number,r:number)=>boolean) {
+    const blocked=(x:number,z:number)=>this.nav.isBlocked(x,z)||onPath(this.paths,x,z)||overlaps(x,z,.3);
+    fieldMargins((x,z)=>this.h(x,z),blocked,this.addInst.bind(this));
     const { grass, tint } = MAP.vegetation;
     if (!grass) return;
     const patch = (x: number, z: number, seed: number) => {
-      if (this.nav.isBlocked(x,z) || this.h(x,z) < WATER_Y + 0.5) return;
+      if (blocked(x,z) || this.h(x,z) < WATER_Y + 0.5) return;
       for (let i = 0; i < 4; i++) {
         const px = x + hash2(seed,i,42)*1.8 - 0.9, pz = z + hash2(seed,i,43)*1.8 - 0.9;
         const k = hash2(seed,i,44);
@@ -2471,7 +2578,10 @@ export class WorldBuilder {
       const sy = (conifer?0.79:0.84)+aspect*0.31+Math.max(-0.08,Math.min(0.15,m-V.forest));
       const specimen = outside ? undefined : landmark(kind,x,z,y);
       const amber = warm && !specimen;
-      this.addInst(specimen ?? kind, x, y - 0.12, z, s, sy, hash2(ix, iz, 10) * 6.28,
+      // The grove behind the old market tree provides a dark evergreen
+      // backdrop. Keep the original stem, footprint and placement sequence.
+      const backdrop=specimen==='wisteria' && MAP===MAPS.kingsfall && Math.hypot(x+222,z-49)<36;
+      this.addInst(backdrop?'fir':specimen ?? kind, x, y - 0.12, z, s, sy, hash2(ix, iz, 10) * 6.28,
         amber ? 1.5 * tint : tint, tint, amber ? 0.55 * tint : tint);
       if (!outside && (conifer || kind==='broad'||kind==='jungle'||kind==='olive'||MAP.id==='dreadmarsh' && kind==='cypress')) {
         const autumn=MAP.season?MAP.season==='Autumn':autumnWoods(MAP.id), rainy=kind==='jungle', snow=kind==='snowpine';
@@ -2531,6 +2641,7 @@ export class WorldBuilder {
       const g = this.r(0.8, 1.3);
       this.addInst('grass', x, y - 0.03, z, this.r(0.9, 1.9), this.r(0.8, 1.5), this.r(0, 6), g * vt[0], g * 1.02 * vt[1], g * 0.8 * vt[2]);
     }
+    return overlapsBuilding;
   }
 
   private groundProps(): Record<string, THREE.BufferGeometry> {
@@ -2554,7 +2665,7 @@ export class WorldBuilder {
     const props=this.groundProps(), autumn=MAP.season?MAP.season==='Autumn':autumnWoods(MAP.id);
     const m=new THREE.Matrix4(), q=new THREE.Quaternion(), p=new THREE.Vector3(), s=new THREE.Vector3(), e=new THREE.Euler(), c=new THREE.Color();
     const sectors=Math.ceil(WORLD_HALF*2/205), width=WORLD_HALF*2/sectors;
-    const floors=new Set(['grass','bush','pebble','flower','fern','sapling','litter','mushroom','reed','log','stump']);
+    const floors=new Set(['grass','bush','pebble','flower','fern','sedge','hartfern','sapling','litter','mushroom','reed','log','stump']);
     for (const [type,data] of Object.entries(this.inst)) {
       const stream=MAP.vegetation.grass<=0 ? undefined :
         type==='grass' ? meadow(this.terrain,this.nav,this.paths) :
@@ -2662,6 +2773,16 @@ export class WorldBuilder {
       }
     }
     if (BRIDGE.on) for (let x = BRIDGE.x - BRIDGE.half; x <= BRIDGE.x + BRIDGE.half; x += 2) this.nav.setCost(x, BRIDGE.z, 0.7);
+    const ornaments:{a:GeoAcc;shell:Shell;peer?:Shell}[]=[];
+    const support=(x:number,z:number)=>this.dyn.shells.find(b=>b.x===x && b.z===z);
+    const adorn=(x:number,z:number,otherX?:number,otherZ?:number)=>{
+      const shell=support(x,z);
+      if(!shell) return this.acc(x,z);
+      const peer=otherX!==undefined && otherZ!==undefined?support(otherX,otherZ):undefined;
+      const a=new GeoAcc();
+      ornaments.push({a,shell,peer});
+      return a;
+    };
     const dropArena=MAPS[MAP.id]===MAP && Object.hasOwn(dropBuilders,MAP.id)
       ? dropBuilders[MAP.id as keyof typeof dropBuilders] : undefined;
     const blocks=MAP===FROSTFALL?new FrostBlocks(this.veg):undefined;
@@ -2696,19 +2817,9 @@ export class WorldBuilder {
         else this.buildSite(o);
       }
       this.buildMisc();
+      if(MAP===MAPS.iron)foundryRails(MAP.roads[0],this.h.bind(this),this.acc.bind(this));
       if (MAPS[MAP.id] === MAP) {
-        const ornaments:{a:GeoAcc;shell:Shell;peer?:Shell}[]=[];
-        const support=(x:number,z:number)=>this.dyn.shells.find(b=>b.x===x && b.z===z);
-        const site={
-          map:MAP, h:this.h.bind(this), acc:this.acc.bind(this),
-          adorn:(x:number,z:number,otherX?:number,otherZ?:number)=>{
-            const shell=support(x,z);
-            if(!shell) return this.acc(x,z);
-            const peer=otherX!==undefined && otherZ!==undefined?support(otherX,otherZ):undefined;
-            const a=new GeoAcc();
-            ornaments.push({a,shell,peer});
-            return a;
-          },
+        const site={map:MAP,h:this.h.bind(this),acc:this.acc.bind(this),adorn,
           smoke:(x:number,y:number,z:number,kind:Smoker['kind'],anchor?:{x:number;z:number}) => {
             const shell=anchor && support(anchor.x,anchor.z);
             this.smokers.push({x,y,z,kind,shell});
@@ -2727,7 +2838,29 @@ export class WorldBuilder {
           reachRoad(site,this.nav);
         }
         this.animateLandmarks=fieldWonders(this.group,site);
-        for(const {a,shell,peer} of ornaments) this.acc(shell.x,shell.z).ornament(a,shell,peer);
+      }
+    }
+    if(MAPS[MAP.id]===MAP || MAP===BIG_VALLEY || MAP===FROSTFALL || MAP===SHATTERPEAKS || MAP===EMBER_PASS){
+      const vista=new GeoAcc();
+      buildDistrict({
+        map:MAP,h:this.h.bind(this),acc:this.acc.bind(this),adorn,
+        shells:this.dyn.shells,clear:lotSurvey(this.col,this.h.bind(this)),plant:this.addInst.bind(this),
+        reserve:(...rect)=>this.scatterFree.push(rect),
+        path:(...rect)=>this.paths.push(rect),
+        paving:(x,y,z,w,d,yaw)=>this.col.addBox(x,z,w/2,d/2,yaw,y-.30,y),
+        solid:(x,y,z,w,h,d,yaw)=>{
+          this.col.addBox(x,z,w/2,d/2,yaw,y,y+h);
+          if(y<this.h(x,z)+.62)this.nav.blockRect(x,z,w/2,d/2,yaw);
+        },
+      },vista);
+      for(const {a,shell,peer} of ornaments)this.acc(shell.x,shell.z).ornament(a,shell,peer);
+      if(vista.vertexCount){
+        const skyline=new THREE.Mesh(vista.build(),worldMat);
+        skyline.name='High district · '+MAP.name;
+        skyline.matrixAutoUpdate=false;
+        const backdrop=new THREE.Group();
+        backdrop.add(skyline);
+        this.group.add(backdrop);
       }
     }
     // Pair by hinge position after all editor props exist, regardless of placement order.
@@ -2737,12 +2870,21 @@ export class WorldBuilder {
       deck.gate=gates.find(g=>Math.hypot(g.x-x,g.z-z)<1.8 && Math.abs(Math.cos(g.yaw-deck.yaw))>0.95);
       this.dyn.setDeck(this.col,deck,!deck.gate || deck.gate.stage===3);
     }
+    if (MAP === MAPS.kingsfall) {
+      // Leave space around the roots and for the vehicle on the orchard apron.
+      this.scatterFree.push([-222,49,6,5,0],[-204,50,5.3,5,0],[-170,-22,4.3,4.3,0]);
+      pilgrimApproach({
+        h:(x,z)=>this.h(x,z), acc:(x,z)=>this.acc(x,z), frame:(x,z,yaw)=>this.frame(x,z,yaw),
+        col:this.col, nav:this.nav, plant:this.addInst.bind(this),
+      });
+    }
     // Frostfall places its own street trees and rubble. Rural scatter would
     // also seed the buried transit line and the building interiors.
     if (MAP!==FROSTFALL) {
-      this.scatter();
+      const overlaps=this.scatter();
       if (!dropArena) this.clutter();
-      this.verges();
+      this.verges(overlaps);
+      if (MAP.id==='shatterpeaks') chapelCrags((x,z)=>this.h(x,z),(x,z)=>this.acc(x,z));
     }
     if (MAP.terrain.river || MAP.terrain.ponds || MAP.terrain.coast) {
       shoreDetails(this.terrain,(x,z)=>this.acc(x,z),(x,y,z,s,yaw)=>

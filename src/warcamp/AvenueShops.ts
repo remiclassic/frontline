@@ -1,20 +1,22 @@
 import * as THREE from 'three/webgpu';
 import { hash2 } from '../core/math';
-import { loft, quad, ring, shade, tri, type V3 } from '../render/creatures/Sculpt';
+import { loft, quad, ring, shade, tri } from '../render/creatures/Sculpt';
 import { type Frame } from '../world/CampDetails';
 import { MAT_WOOD } from '../world/Colliders';
+import { FINISH } from '../world/Finishes';
 import { type GeoAcc, UNIT } from '../world/Geo';
 import { BUILDING_OFFSET, site } from './Places';
-import type { Workshop } from './Settlement';
+import type { Inscribe, Workshop } from './Settlement';
+import { mannequin, manifest, porch, tradeMark } from './AvenueGuilds';
+import { shopPoint as point } from '../world/Shopfittings';
+import { districtHouse } from '../world/DistrictHouses';
+import { cascade } from '../world/Orchard';
 
 const sides=[-1,1];
-const timber=0x492b22, plank=0xbe7540, oak=0x864625, iron=0x464448, brass=0xedae46;
-const cloth=0xf5d795, madder=0xac2b2b, teal=0x295e59;
+const [timber,oak,plank]=FINISH.timber;
+const iron=FINISH.iron[1], brass=FINISH.brass[2];
+const cloth=FINISH.canvas[1], madder=FINISH.lacquer[1], teal=0x295e59;
 const light=new THREE.Color(2.94,1.42,.32);
-function point(f:Frame,x:number,y:number,z:number):V3 {
-  const [u,v]=f.w(x,z);
-  return [u,y+f.y0,v];
-}
 
 /** Coopers' barrels bulge towards the centre. Alternate staves and hoops. */
 function barrel(f:Frame,a:GeoAcc,x:number,y:number,z:number,s:number) {
@@ -42,6 +44,71 @@ function box(f:Frame,x:number,y:number,z:number,size:number) {
     }
     f.beam(x-.388*t*size,y+.112*size,x+.388*t*size,y+.682*size,z+t*.478*size,.085*size,plank);
   }
+}
+
+/** Canvas over four bent ribs. A slight dip in each bay gives the cloth
+ * weight, with a darker lining visible through the open wagon ends. */
+function wagon(f:Frame,a:GeoAcc) {
+  function hoop(x:number,r:number) {
+    const at=(y:number,z:number)=>point(f,x,1.806+r*y,r*z);
+    return [at(-.652,-1),...Array.from({length:11},(_,i)=>{
+      const k=i*Math.PI/10;
+      return at(Math.sin(k),-Math.cos(k));
+    }),at(-.652,1)];
+  }
+  for(let i=0;i<4;i++) {
+    const x=(i-1.5)*.871;
+    loft(a,[hoop(x-.044,.935),hoop(x+.044,.935)],i%3?oak:plank,{open:true});
+    if(i===3)break;
+    const skin=[hoop(x,.92),hoop(x+.435,.872),hoop(x+.871,.92)];
+    loft(a,skin,cloth,{open:true});
+    for(let k=1;k<skin.length;k++) {
+      const p=skin[k-1],q=skin[k];
+      for(let j=1;j<p.length;j++)quad(a,p[j-1],q[j-1],q[j],p[j],FINISH.canvas[0]);
+    }
+  }
+  for(const t of sides) {
+    f.box(0,1.197,t*.921,2.714,.077,.081,plank,false);
+    for(const x of [-1.244,0,1.244])f.box(x,.99,t*.867,.091,.386,.095,iron,false);
+  }
+  f.box(0,1.9,.952,.969,.061,.066,brass,false);
+  f.banner(0,1.892,.966,.837,madder);
+}
+
+/** A travelling hearth with a voussoir arch, chimney and glowing coals.
+ * Everything rests on the old bed, leaving the shop approach open. */
+function forge(f:Frame,a:GeoAcc,yaw:number) {
+  const [soot,stone,cap]=FINISH.slate;
+  f.box(-.262,.768,-.183,1.922,1.802,1.053,soot,false);
+  f.box(-.262,2.467,-.183,2.069,.145,1.164,cap,false);
+  f.box(-.262,2.61,-.183,1.317,.339,.893,stone,false);
+  f.box(-.262,2.913,-.183,.627,1.31,.632,soot,false);
+  for(const h of [2.878,3.87,4.172])f.box(-.262,h,-.183,.769,.133,.766,h>3.9?cap:iron,false);
+  for(const t of sides)for(let j=0;j<3;j++){
+    f.box(-.262+t*.784,1.084+j*.211,.391,.307,.2,.321,j%2?stone:cap,false);
+  }
+  const centre=1.711;
+  for(let i=0;i<11;i++){
+    const k=(i+.5)*Math.PI/11;
+    a.prim(UNIT.box,...point(f,-.262+.773*Math.cos(k),centre+.773*Math.sin(k),.383),
+      .321,.213,.375,i===5?plank:i%2?stone:cap,0,yaw,k);
+  }
+  const p=(u:number,h:number,d:number)=>point(f,u-.262,h,.351+d);
+  for(let i=0;i<12;i++){
+    const arch=(j:number)=>p(.654*Math.cos(j*Math.PI/12),centre+.654*Math.sin(j*Math.PI/12),0);
+    tri(a,p(0,centre,0),arch(i),arch(i+1),0xf25714);
+  }
+  f.box(-.262,1.138,.346,1.291,.584,.014,0xff660b,false);
+  f.box(-.262,1.156,.564,1.661,.134,.531,iron,false);
+  for(let i=-2;i<=2;i++){
+    const h=1.998-.15*Math.abs(i);
+    a.prim(UNIT.cone,...p(i*.185,h-.332,.097),.367,.732,.133,light,0,yaw,.36*Math.cos(i*2));
+    a.prim(UNIT.ico,...p(i*.209,1.395,.264),.32,.317,.279,i%2?iron:soot,0,i);
+  }
+  f.box(.968,.844,.009,.523,.651,1.309,timber,false);
+  f.box(.968,1.486,.009,.653,.091,1.421,plank,false);
+  f.box(.937,1.576,.19,.32,.242,.35,iron,false);
+  f.box(.936,1.819,.19,.754,.169,.464,soot,false);
 }
 
 function cart(w:Workshop,x:number,z:number,yaw:number) {
@@ -78,14 +145,9 @@ function cart(w:Workshop,x:number,z:number,yaw:number) {
   if(x>0) {
     for(let j=0;j<3;j++)barrel(f,a,(j-1)*.827,.767,.192,.987);
     box(f,.488,.763,-.406,.639);
+    wagon(f,a);
   } else {
-    for(const t of sides)box(f,.483*t,.766,0,.946);
-    box(f,.453,1.486,0,.721);
-    f.box(-.551,1.441,0,.554,.09,1.662,madder,false);
-    for(const t of sides) {
-      f.box(-.551,1.039,t*.809,.559,.425,.059,madder,false);
-      f.box(-.551,1.078,t*.849,.56,.052,.023,brass,false);
-    }
+    forge(f,a,yaw);
   }
 }
 
@@ -96,15 +158,17 @@ function awning(f:Frame,a:GeoAcc,n:number,h:number,z:number,colour:number) {
   for(let i=0;i<n;i++) {
     const x=(i-(n-1)*.5)*stride, c=i%2?cloth:colour;
     const p=(u:number,v:number,d:number)=>point(f,x+u*stride,h+v,z+d);
-    const profile=[[.814,-1.269],[.418,-.473],[.203,.182],[.188,.629],[-.042,.664]];
+    const profile=[[.814,-1.269],[.418,-.473],[.224,.041],[.167,.437],[.182,.629],[-.042,.664]];
     for(let j=1;j<profile.length;j++) {
       const [v,d]=profile[j-1],[y,b]=profile[j];
       quad(a,p(-.499,v,d),p(-.499,y,b),p(.499,y,b),p(.499,v,d),c);
       quad(a,p(-.499,v-.022,d),p(.499,v-.022,d),p(.499,y-.022,b),p(-.499,y-.022,b),shade(c,.76));
     }
-    for(const t of sides) {
-      const l=t>0?0:-.5,r=t>0?.5:0;
-      quad(a,p(l,-.039,.663),p(l,-.144+.173*Math.abs(l),.677),p(r,-.144+.173*Math.abs(r),.677),p(r,-.039,.663),c);
+    for(let j=-2;j<2;j++){
+      const l=j*.25,r=l+.25;
+      const hem=(u:number,h=0)=>p(u,-.159+.42*u*u+h,.685+.023*Math.cos(u*4));
+      quad(a,p(l,-.039,.663),hem(l),hem(r),p(r,-.039,.663),c);
+      quad(a,hem(l),hem(l,-.021),hem(r,-.021),hem(r),brass);
     }
   }
   const width=n*stride;
@@ -120,17 +184,93 @@ function awning(f:Frame,a:GeoAcc,n:number,h:number,z:number,colour:number) {
   f.hang?.(-width*.5+.42,h+.071,z+.314,.533);
 }
 
-function stall(w:Workshop,x:number,z:number,yaw:number,tailor:boolean) {
+/** A separate gable projects above the striped canvas. The sign and its
+ * carved trade mark sit forward of the oak truss, above the open counter. */
+function guildPorch(f:Frame,a:GeoAcc,yaw:number,tailor:boolean) {
+  const red=tailor?0xa7313c:0x8e2935;
+  const peak=tailor?4.777:4.568, dx=2.572, slope=(peak-3.449)/dx;
+  const angle=Math.atan(slope), reach=Math.hypot(dx,peak-3.449);
+  const eave=(x:number)=>peak-slope*x;
+  const along=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,roll=0)=>
+    a.box(...point(f,x,y,z),w,h,d,c,0,yaw,roll);
+  for(const side of sides){
+    const run=side*dx/2;
+    along(run,eave(dx/2),-.718,reach+.12,.196,1.763,timber,-side*angle);
+    along(run,eave(dx/2),.144,reach+.19,.235,.201,oak,-side*angle);
+    along(run,eave(dx/2)+.068,.258,reach+.17,.046,.063,brass,-side*angle);
+    // Shingles follow the slope in shallow overlapping courses.
+    for(let j=0;j<4;j++)for(let k=0;k<4;k++){
+      const u=dx*(j+.5)/4;
+      along(u*side,eave(u)+.163,.012-k*.468,reach*.282,.083,.455,
+        shade(red,[.855,1.132,1,.941][(j*3+k+2)%4]),-side*angle+.068*side);
+    }
+    const x=side*1.862;
+    f.box(x,2.385,.017,.179,eave(1.862)-2.388,.193,timber,false);
+    f.box(x,2.518,.052,.248,.128,.213,plank,false);
+    f.box(x,3.288,.012,.229,.503,.27,oak,false);
+    f.box(x,3.691,.031,.289,.117,.286,brass,false);
+    f.beam(x,3.354,side*1.219,eave(1.219),.011,.147,oak);
+    f.beam(x,3.153,side*2.418,3.576,.017,.128,plank);
+    // The metal foot wraps the original post. Brass pegs catch the edge
+    // light under the shade instead of a luminous strip across the cloth.
+    for(const [h,w,t,c] of [[.227,.279,.138,0xa89786],[.348,.236,.068,brass],[.416,.176,1.681,oak],
+        [.784,.219,.105,timber],[1.829,.226,.128,timber],[2.084,.264,.093,brass]]) {
+      f.box(x,h,.489,w,t,w,c,false);
+    }
+    for(const y of [.835,1.891])a.prim(UNIT.ico,...point(f,x,y,.607),.069,.069,.039,brass,0,yaw);
+    const hook=side*2.125;
+    f.box(hook,3.498,.147,.086,.105,.634,timber,false);
+    f.box(hook,3.026,.433,.052,.552,.049,iron,false);
+    a.prim(UNIT.cone4,...point(f,hook,3.059,.433),.471,.189,.471,iron,0,yaw+Math.PI/4);
+    f.box(hook,2.666,.432,.228,.303,.23,light,false);
+    for(const k of sides)f.box(hook+k*.119,2.658,.551,.028,.328,.029,timber,false);
+    for(const y of [2.619,2.927])f.box(hook,y,.432,.317,.059,.312,brass,false);
+  }
+  along(0,peak+.184,-.658,.247,.167,1.894,red);
+  a.prim(UNIT.ico,...point(f,0,peak+.122,.291),.221,.31,.18,brass);
+  f.box(0,3.378,-.087,3.924,.138,.182,oak,false);
+  f.box(0,3.481,-.065,.184,peak-3.456,.167,timber,false);
+  for(const side of sides) {
+    const q=(x:number,y:number)=>point(f,side*x,y,-.061);
+    tri(a,q(0,3.482),q(side>0?dx:0,side>0?3.482:peak),q(side>0?0:dx,side>0?peak:3.482),0x74402b);
+    f.beam(side*.12,3.434,side*1.211,eave(1.211)-.128,.021,.115,plank);
+  }
+}
+
+function stall(w:Workshop,x:number,z:number,yaw:number,tailor:boolean,inscribe:Inscribe) {
   const f=w.frame(x,z,yaw),a=w.acc(x,z);
-  awning(f,a,9,2.188,0,tailor?madder:teal);
+  awning(f,a,9,2.188,0,madder);
+  porch(f,a,yaw,tailor,inscribe);
+  guildPorch(f,a,yaw,tailor);
   f.box(0,0,0,3.162,.843,1.16,timber,true,MAT_WOOD);
   for(let i=-8;i<=8;i++) {
     const k=hash2(x,i,51);
     f.box(i*.182,.035,.592,.168,.757,.067,shade(oak,.964+k*.18),false);
   }
   f.box(0,.827,0,3.297,.087,1.396,plank,false);
+  f.box(0,.046,.651,3.213,.116,.086,oak,false);
+  f.box(0,.019,.683,3.239,.058,.105,timber,false);
+  f.box(0,.154,.665,3.198,.024,.075,plank,false);
+  f.box(0,.769,.656,3.216,.067,.087,plank,false);
+  f.box(0,.857,.691,3.318,.029,.041,brass,false);
+  for(const side of sides) {
+    const x=side*.638;
+    f.box(x,.087,.679,.093,.747,.086,plank,false);
+    for(const y of [.129,.761])a.prim(UNIT.ico,...point(f,x,y,.728),.064,.074,.046,brass,0,yaw);
+    if(!tailor)f.beam(side*.654,.146,side*1.442,.748,.691,.105,oak);
+  }
+  for(const t of sides){
+    const k=t*1.512;
+    f.box(k,0,.657,.112,.842,.102,plank,false);
+    for(const h of [.11,.728]) {
+      f.box(k,h-.043,.661,.155,.086,.116,brass,false);
+      a.prim(UNIT.ico,...point(f,k,h,.723),.052,.052,.032,timber);
+    }
+  }
+  mannequin(f,a,yaw,tailor?.712:-1.006,tailor);
   if(tailor) {
     for(let i=-3;i<=3;i++) {
+      if(i===1 || i===2)continue;
       const c=[0x4c3857,0xb9272e,0x733a64,0x316074,0xca924e,teal,madder][i+3],u=i*.408;
       const h=.317+hash2(i,22,14)*.38;
       f.box(u,h,.711,.382,1-h,.066,c,false);
@@ -140,21 +280,7 @@ function stall(w:Workshop,x:number,z:number,yaw:number,tailor:boolean) {
     }
     for(const t of sides)f.banner(t*.712,2.983,-1.121,.927,t===1?madder:teal);
   } else {
-    for(let i=-1;i<=1;i++) {
-      const u=i*1.01,c=[0x97b135,0xd83221,0xe88d25][i+1];
-      f.box(u,.923,.062,.937,.193,.972,oak,false);
-      f.box(u,1.041,.551,.958,.073,.059,plank,false);
-      for(const t of sides) f.box(u+t*.452,.905,.079,.065,.207,.964,plank,false);
-      for(let layer=0;layer<2;layer++) {
-        const n=4-layer;
-        for(let q=0;q<n*n;q++) {
-          const j=(q%n-(n-1)*.5)*.186,r=(Math.floor(q/n)-(n-1)*.5)*.182;
-          const p=point(f,u+j,1.132+layer*.153,.089+r);
-          a.prim(UNIT.ico,...p,.222,.223,.217,shade(c,.88+.22*hash2(q,i,73)),0,q*.86);
-          if(layer)a.prim(UNIT.ico,p[0]+.033,p[1]+.109,p[2],.122,.038,.07,0x508531,.28,q,.56);
-        }
-      }
-    }
+    manifest(f,a,yaw);
     f.box(0,1.77,-1.09,3.412,.112,.541,oak,false);
     for(let i=0;i<9;i++){
       const x=i*.319-1.123;
@@ -177,6 +303,14 @@ function storefront(w:Workshop,id:string,h:number,rise:number) {
   f.box(0,.14,rear,9.72,.26,.36,0x9d8c74,false);
   f.box(0,1.43,rear-.13,9.7,.155,.14,timber,false);
   f.hang?.(gateSide*3.95,h-.28,rear-.69,h-2.94);
+  // Recessed plaster infill between the braces above each guild hall.
+  for(const t of sides){
+    f.beam(.13*t,h+.14,1.166*t,h+rise*.661,-.139,.141,oak);
+    f.beam(2.88*t,h+.111,1.22*t,h+rise*.562,-.133,.11,oak);
+    f.box(t*1.87,h+.082,-.037,1.47,.165,.446,oak,false);
+    for(let j=-1;j<=1;j++)f.box(t*1.87+j*.316,h+.24,-.124,.044,.812,.051,timber,false);
+    if(t===gateSide)cascade(a,...point(f,t*3.57,h+.11,-.174),1.84,p.yaw,1.687,id==='barracks'?'apple':'cherry');
+  }
   for(const side of sides) {
     const u=side*1.873;
     const b=(x:number,y:number,z:number,dx:number,dy:number,dz:number,c:number|THREE.Color)=>f.box(x,y,z,dx,dy,dz,c,false);
@@ -222,10 +356,50 @@ export const stalls=[
   {x:-10.988,z:23.398,yaw:.669,tailor:true},
 ];
 
-export function shops(w:Workshop) {
+export function shops(w:Workshop,inscribe:Inscribe) {
   cart(w,10.28,14.21,.396);
   cart(w,-11.706,11.576,-.212);
-  for(const {x,z,yaw,tailor} of stalls)stall(w,x,z,yaw,tailor);
+  for(const {x,z,yaw,tailor} of stalls){
+    stall(w,x,z,yaw,tailor,inscribe);
+    // Raised guild rooms over the two walk-up stores. Keep the open
+    // ground storey and the oblique paths to the actual merchants.
+    const f=w.frame(x,z,yaw),a=w.acc(x,z);
+    const [u,v]=f.w(0,-1.58);
+    const top=districtHouse(a,u,f.y0+.45,v,yaw,4.3,3.53,tailor?6:1,'warcamp');
+    const side=tailor?-1:1;
+    cascade(a,...point(f,1.83*side,3.769,-1.139),1.41,yaw,1.37,tailor?'apple':'lilac');
+    // Braced projecting corners with a stepped, brass-bound stone foot.
+    for(const t of sides){
+      f.box(1.86*t,0,-1.16,.48,.29,.475,0x635059,false);
+      f.box(1.86*t,.294,-1.16,.412,.137,.413,0xd3b699,false);
+      f.box(1.86*t,.427,-1.16,.321,.084,.324,brass,false);
+      f.box(1.86*t,3.368,-.585,.194,.175,1.569,timber,false);
+    }
+    const [bx,bz]=f.w(0,-3.35);
+    w.col.addBox(bx,bz,2.15,1.765,yaw,f.y0+3.63,f.y0+.45+top,MAT_WOOD);
+    for(const s of sides){
+      f.box(1.86*s,0,-4.95,.25,3.85,.25,timber,false);
+      f.box(1.86*s,3.46,-3,.28,.33,4.08,oak,false);
+      f.beam(1.84*s,2.58,1.07*s,3.46,-4.95,.17,oak);
+    }
+    for(const v of [-4.95,-1.24])f.box(0,3.47,v,4.36,.21,.32,timber,false);
+    // A stone apron takes the stall directly up to its planted edge.
+    for(let i=-3;i<=3;i++)for(let j=0;j<4;j++){
+      const [px,pz]=f.w(i*.697,1.05+j*.728);
+      a.box(px,f.y0-.053,pz,.683,.144,.71,[0x94817b,0xb59a82,0x98877c][(i+j+3)%3],0,yaw);
+    }
+  }
+  for(const id of ['tailor','market']) {
+    const p=site(id);
+    tradeMark(w.frame(p.x,p.z,p.yaw),w.acc(p.x,p.z),3.479,-2.372,id==='tailor');
+    const f=w.frame(p.x,p.z,p.yaw), a=w.acc(p.x,p.z);
+    for(const s of sides){
+      const [x,z]=f.w(s*2.24,-3.46);
+      districtHouse(a,x,f.y0+.82,z,p.yaw,4.43,3.32,s<0?0:3,'warcamp');
+      f.box(s*2.24,3.74,-5.01,4.49,.28,3.67,timber,false);
+      for(const t of sides)f.box(s*2.24+t*1.78,0,-6.33,.27,3.87,.28,oak,false);
+    }
+  }
   storefront(w,'barracks',4.562,2.44);
   storefront(w,'tavern',4.15,3.39);
   storefront(w,'hall',5.421,4.116);
@@ -238,6 +412,19 @@ export function shops(w:Workshop) {
   }
   f.box(0,.415,0,3.236,.19,.216,oak,true,MAT_WOOD);
   f.box(0,.58,.103,3.236,.028,.062,plank,false);
+  for(let i=-1;i<=1;i++)f.box(0,.838,i*.206,3.237,.108,.196,i===0?oak:plank,false);
+  f.box(.347,.946,0,.586,.028,.645,madder,false);
+  f.banner(.347,.963,.33,.591,madder);
+  for(const x of [-.781,-.336,.663,1.246]){
+    f.cyl(x,.948,.056,.098,.225,iron,false);
+    f.cyl(x,1.144,.056,.102,.029,brass,false);
+    f.box(x+.111,.988,.056,.046,.149,.052,brass,false);
+  }
+  f.box(-1.21,.948,0,.318,.065,.321,timber,false);
+  f.box(-1.21,1.013,0,.232,.321,.236,light,false);
+  for(const t of sides)for(const j of sides)f.box(-1.21+t*.119,1.013,j*.119,.035,.329,.037,iron,false);
+  f.box(-1.21,1.332,0,.325,.063,.325,iron,false);
+  f.cyl(-1.21,1.395,0,.061,.077,brass,false);
   const stock=w.frame(8.053,21.23,-.265);
   barrel(stock,w.acc(8,21),-.624,0,0,1.173);
   box(stock,.393,0,0,1.14);

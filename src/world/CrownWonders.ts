@@ -1,8 +1,12 @@
 import { Color, Vector3 } from 'three/webgpu';
 import { loft, tri, type V3 } from '../render/creatures/Sculpt';
 import { UNIT, type GeoAcc } from './Geo';
-import { masonry, spire } from './Keep';
+import { masonry } from './Keep';
+import { civicMonuments } from './PalaceAvenue';
+import { emeraldDome, lancet, plane } from './Palace';
 import type { WonderSite } from './Wonders';
+import { gonfalon } from './WonderCraft';
+import { FINISH } from './Finishes';
 
 const gold = 0xf6b646, brass = 0xb16b28, iron = 0x343748, timber = 0x583328;
 const glass = new Color(3.1, 1.47, .29), ice = new Color(1.6, 2.64, 3.24);
@@ -72,6 +76,33 @@ function coronation(w: WonderSite) {
     const final = index === gates.length-1;
     for (const side of sides) {
       const u = side*11.1;
+      // Keep the space under each arch open. Only the fixed pier caps carry
+      // the extra turrets, projecting corbels and regional standards.
+      const roof=frost?0x294465:sun?0x1c6f71:oak?0x79342d:0x46415f;
+      const dye=frost?0x17477b:sun?0xaf281b:oak?0x8b2127:0x9a2137;
+      const h=height-2.1;
+      f.box(u,h-1.28,1,3.16,2.73,3.25,p.stone);
+      for(const H of [h-2.62,h-.13,h+.28])f.box(u,H,1,3.93,.31,3.77,H===h-.13?trim:p.cap);
+      for(const k of sides){
+        f.beam([u,h-5,1],[u+1.63*k,h-2.64,1],.5,p.cap,1.49);
+        f.box(u+k*1.24,h-1.36,-.74,.26,2.83,.29,trim);
+        f.box(u+k*.52,h-1.29,-.74,.62,1.71,.25,dark);
+        f.box(u+k*.52,h-1.28,-.89,.39,1.44,.16,frost?ice:glass);
+      }
+      const rise=frost?7.26:sun?3:4.18;
+      if(sun) {
+        f.a.prim(UNIT.dome,...f.p(u,h+.41,1),4.51,5.6,4.51,roof);
+      }else{
+        f.a.prim(UNIT.cone,...f.p(u,h+.41+rise*.5,1),5.02,rise,5.02,roof);
+        if(frost) f.a.prim(UNIT.cone,...f.p(u,h+.77+rise*.53,1),4.74,rise*.98,4.74,p.cap);
+      }
+      f.a.prim(UNIT.ico,...f.p(u,h+rise+.61,1),.64,1.45,.64,trim);
+      gonfalon(f.a,f.p(u,h-2.42,-1.08),f.yaw+pi,2.59,frost?7.46:4.65,dye,frost?'star':sun?'spire':'sprig');
+      for(let j=0;j<4;j++){
+        const u0=side*(10.86-j*1.67), h0=height-3.86+.94*j;
+        f.beam([u0,h0,.99],[u0-side*1.57,h0+.87,.99],1.78,j%2?p.stone:p.cap,2.38);
+        f.box(u0-side*.8,h0+.43,-.29,.47,.47,.14,trim,pi/4);
+      }
       // Slightly splayed stone shoulders, with separate gilding on the outer edge.
       f.beam([u,10.2,1],[u,height-4,1],1.32,p.stone,1.96);
       f.beam([u,height-4,1],[side*4,height,1],1.3,p.cap,1.96);
@@ -80,7 +111,6 @@ function coronation(w: WonderSite) {
       for (const h of [height-4.35,height-2.5]) f.box(u,h,1,2.44,.44,2.48,p.cap);
       f.box(u,height-3.4,1,1.94,2.19,2.05,dark);
       f.box(u,height-3.44,-.071,.54,1.2,.15,frost?ice:glass);
-      f.a.prim(UNIT.cone4,...f.p(u,height-.92,1),3.6,3.28,3.6,frost?p.cap:p.roof,0,pi/4);
       for (const k of [-1,1]) {
         f.beam([u+k*.74,height-2.35,-.12],[u,height-1.04,-.12],.12,trim);
       }
@@ -220,6 +250,21 @@ function ashwick(w: WonderSite) {
         f.box(0,eave+2,front-.65,2.5,2.5,.3,brass,pi/4);
         f.box(0,eave+2,front-.84,1.82,1.82,.15,glass,pi/4);
       }
+      // Both the canal and the quay face a flower deck suspended above the lane.
+      for(const face of sides) {
+        const y=eave-3.75,v=face>0?front+7:front;
+        f.box(0,y,v+face*.72,width-.6,.39,1.92,timber);
+        f.box(0,y+1.19,v+face*1.65,width-.51,.19,.21,roof);
+        for(let j=-5;j<=5;j++){
+          const x=j*(width-.87)/10;
+          f.box(x,y+.62,v+face*1.65,.16,1.13,.16,timber);
+          if(Math.abs(j)%2!==1 || Math.abs(j)===5) continue;
+          f.beam([x,y-1.22,v],[x,y, v+face*1.47],.19,timber);
+          f.box(x,y+.69,v+face*1.89,1.83,.46,.58,0x895338);
+          near.a.prim(UNIT.ico,...near.p(x,y+.94,v+face*1.91),2.23,.78,.86,0x4c7637);
+          for(let k=-1;k<=1;k++)near.a.prim(UNIT.ico,...near.p(x+k*.52,y+1.08,v+face*2.13),.56,.58,.46,k===0?0xf594cd:0xb757b5);
+        }
+      }
       for (let j=-5; j<=5; j++) {
         const col=j%2 ? roof : 0xffdaab;
         near.beam([j,3.89,front],[j,3.11,front-2.04],.14,col,1.02);
@@ -248,67 +293,99 @@ function ashwick(w: WonderSite) {
   }
 }
 
+// Each ministry opens onto the square. Their rooflines step down towards
+// the river, keeping the assembly's much larger dome in the centre.
+function ministry(w:WonderSite,x:number,y:number,z:number,side:number) {
+  const a=w.vista,m=frame(a,x,y,z);
+  const pearl=0xffedc5, stone=0xe6ba86, green=0x076259, recess=0x214044;
+  for(const [h,W,H,D,c] of [
+    [6.35,30.63,.48,16.64,pearl],[13,30.56,.29,16.51,green],
+    [13.48,30.94,.63,16.86,pearl],[13.95,31.18,.28,17.12,gold],
+    [14.49,31.58,.83,17.53,pearl],[15.05,30.54,.42,16.46,green],
+  ]) m.box(0,h,0,W,H,D,c);
+  for(const sign of sides){
+    const yaw=sign<0?pi:0, depth=sign*8.19;
+    for(const t of sides) {
+      for(let i=0;i<3;i++) {
+        const u=t*(5.68+3.44*i);
+        for(const h of [1.08,7.21]) {
+          lancet(a,plane(x+u,y+h,z+depth,yaw),1.06,3.62,
+            h<2?i===1:i!==1);
+        }
+      }
+      for(let i=0;i<4;i++) {
+        const u=t*(3.92+3.44*i);
+        m.box(u,6.47,depth,.58,13.01,.85,pearl);
+        for(const h of [.68,12.57])m.box(u,h,depth,.94,.49,1.04,stone);
+      }
+    }
+    // A vaulted central bay frames a single civic standard.
+    for(const t of sides)m.beam([t*4.21,14.85,depth],[0,17.37,depth],.41,gold,1.44);
+    const p=plane(x,y,z+depth,yaw);
+    tri(a,p(-4.13,14.41,.31),p(4.13,14.41,.31),p(0,17.24,.31),green);
+    m.box(0,8.25,depth+sign*.23,6.95,9.88,.52,stone);
+    gonfalon(a,p(0,14.73,.78),yaw,4.83,10.67,green,'sprig');
+
+    // The end walls retain their open, full-height entrance below the
+    // upper gallery. Recess the panes behind the line of the columns.
+    const endX=x+15.27*sign;
+    for(let j=-2;j<=2;j++) {
+      const pane=(h:number)=>plane(endX,y+h,z+j*3.02,sign*pi/2);
+      lancet(a,pane(7.2),1,3.62,j%2===0);
+      if(Math.abs(j)===2)lancet(a,pane(1.09),1,3.55,false);
+    }
+    for(const t of sides){
+      m.box(sign*15.33,3.05,t*2.66,.91,6.29,.84,pearl);
+      m.box(sign*15.31,.43,t*2.66,1.05,.91,1.14,stone);
+      m.box(sign*15.37,5.73,t*2.66,1.21,.55,1.31,gold);
+      lamp(m,sign*15.93,3.96,t*2.66,.59);
+    }
+    m.box(sign*15.71,6.21,0,1.86,.49,6.39,green);
+  }
+  // A circular lantern distinguishes the east hall. Its counterpart
+  // has a long copper clerestory and two illuminated end pavilions.
+  if(side>0) {
+    a.prim(UNIT.cyl16,x,y+16.55,z,11.04,3.39,11.04,recess);
+    for(let j=0;j<12;j++) {
+      const t=j*pi/6;
+      a.box(x+Math.sin(t)*5.42,y+16.6,z+Math.cos(t)*5.42,.56,3.26,.59,pearl,0,t);
+    }
+    emeraldDome(a,x,y+18.42,z,5.91);
+  } else {
+    m.box(0,16.83,0,23.38,3.47,10.11,recess);
+    for(const t of sides)for(let j=-4;j<=4;j++){
+      m.box(j*2.8,16.63,5.14*t,.61,3.14,.69,pearl);
+    }
+    m.box(0,18.32,0,24.12,.45,10.88,gold);
+    for(const t of sides){
+      a.box(x,y+19.51,z+t*2.86,24.62,.55,6.26,green,t*.36);
+      m.box(t*10.61,19.81,0,3.14,2.73,3.14,stone);
+      m.box(t*10.61,21.41,0,2.19,1.84,2.19,glass);
+      a.prim(UNIT.cone4,...m.p(t*10.61,23.21,0),5.3,2.45,5.3,green,0,pi/4);
+      a.prim(UNIT.ico,...m.p(t*10.61,24.44,0),.87,1.47,.87,gold);
+    }
+  }
+}
+
 function capital(w: WonderSite) {
   const plaza=w.map.objectives.find(o=>o.site==='plaza');
   if (!plaza) return;
-  const {x}=plaza, z=plaza.z-30, y=w.h(x,z), roof=0x27756a, marble=0xf3dfb7;
-  const f=frame(w.vista,x,y,z), near=frame(w.acc(x,z),x,y,z);
-  // Twelve gilded ribs trace the existing half-dome. Its oculus supports
-  // the beacon while the portico remains open at street level.
-  for (let j=0; j<12; j++) {
-    const theta=j*pi/6;
-    const rib = (k:number): V3 => {
-      const r=Math.cos(k*pi/12)*7.07;
-      return [r*Math.cos(theta),15.6+6.1*Math.sin(k*pi/12),r*Math.sin(theta)];
-    };
-    for(let i=0;i<6;i++) f.beam(rib(i),rib(i+1),.216,gold);
-  }
-  f.a.prim(UNIT.cyl16,...f.p(0,15.6,0),14.9,.5,14.9,gold);
-  f.a.prim(UNIT.cyl,...f.p(0,24,0),3.6,5.4,3.6,glass);
-  for(const sign of sides) for(const side of sides) f.box(sign*1.61,24,side*1.61,.46,5.8,.46,marble);
-  spire(f.a,x,y+26.86,z,3.45,8.56,{...masonry('rain'),roof});
+  const {x}=plaza,z=plaza.z-30,y=w.h(x,z),near=frame(w.acc(x,z),x,y,z);
   for(let i=-5;i<=5;i++) {
+    if(!i)continue;
     const u=i*3;
-    for(const h of [1.2,1.57,9.51,9.91]) near.box(u,h,11,1.68,.33,1.68,marble);
+    for(const h of [1.2,1.57,9.51,9.91])near.box(u,h,11,1.68,.33,1.68,0xf3dfb7);
     near.box(u,7.8,11.56,.33,2.91,.14,gold);
-    near.box(u,10.68,12.35,.74,.74,.17,roof,pi/4);
-    if(i<5) {
+    if(i<5&&i!==-1) {
       near.box(u+1.5,8.96,10.32,.08,2.39,.08,brass);
       lamp(near,u+1.5,7.24,10.32,.9);
     }
   }
   for(const side of sides) {
-    f.beam([side*17,11.2,12.34],[0,13.76,12.34],.28,gold);
-    const tx=x+34*side, tz=plaza.z+2, ty=w.h(tx,tz);
-    const b=frame(w.vista,tx,ty,tz,side*pi/2), detail=frame(w.acc(tx,tz),tx,ty,tz,b.yaw);
-    b.box(0,14.35,0,17.2,.95,30.46,marble);
-    b.box(0,20,0,9.8,11.03,9.8,0xd9be91);
-    for(const h of [16,24.96,25.65]) b.box(0,h,0,11.2,.55,11.2,marble);
-    clock(b,20.55,-4.9,3.85,0xffdf92);
-    for(const t of sides) {
-      b.box(t*4.5,20,-4.87,.87,10,.82,marble);
-      for(let i=0;i<4;i++) {
-        const v=t*(5.5+i*2.51);
-        for(const sign of sides) {
-          b.box(sign*8.01,7.2,v,.14,10.7,1.73,roof);
-          for(const h of [4.3,10.12]) {
-            detail.box(sign*8.11,h,v,.09,3.8,1.27,glass);
-            detail.box(sign*8.19,h,v,.07,.23,1.56,brass);
-          }
-        }
-      }
-    }
-    b.a.prim(UNIT.dome,...b.p(0,25.8,0),10.73,12,10.73,roof);
-    b.a.prim(UNIT.ico,...b.p(0,32.1,0),1.35,2.13,1.35,gold);
-    // Copper roofed passage linking the two permanent upper storeys.
-    const begin:V3=[side*13,11.61,0], end:V3=[side*34,ty-y+14.29,29];
-    f.beam(begin,end,2.76,marble,3.47);
-    f.beam([begin[0],begin[1]+1.6,0],[end[0],end[1]+1.6,29],.66,roof,4.15);
-    for(let i=1;i<12;i++) {
-      const t=i/12;
-      f.a.box(...f.p(side*(13+21*t),begin[1]*(1-t)+end[1]*t,t*29),1,1.74,3.52,glass,0,Math.atan2(-29,side*21));
-    }
+    const tx=x+34*side,tz=plaza.z+2;
+    ministry(w,tx,w.h(tx,tz),tz,side);
   }
+  civicMonuments(w);
 }
 
 /** Both stock depots have a fixed steel roof at either end. The lattice
@@ -337,11 +414,38 @@ function foundry(w: WonderSite, x: number, z: number, hammer: boolean): V3 {
     // Slatted furnace housing and circulating steam vents.
     f.box(u,h+1.67,0,7.71,4.21,7.71,iron);
     f.box(u,h+3.83,0,8.25,.46,8.25,enamel);
+    for(const t of sides){
+      // Fired ceramic louvers glow between the steel mullions. The
+      // gallery wraps the tower corners, visible from either approach.
+      f.box(u,h+1.72,t*3.91,6.63,2.71,.26,FINISH.iron[0]);
+      for(let j=-2;j<=2;j++){
+        f.box(u+j*1.22,h+1.72,t*4.08,.88,2.12,.16,hammer?glass:0xcd7952);
+      }
+      f.box(u,h+1.83,t*4.24,6.83,.24,.25,iron);
+      f.box(u,h+.21,t*4.13,7.94,.34,1.12,brass);
+      gonfalon(f.a,f.p(u,h-.31,t*3.33),yaw+(t<0?pi:0),4.76,hammer?10.5:14.67,hammer?0x921d26:0x244358,'wheel');
+      for(const j of [-1,1]){
+        const pipe=u+j*3.13, base=py+7;
+        f.a.prim(UNIT.cyl,...f.p(pipe,(base+h)*.5,t*3.18),1.12,h-base,1.12,0x83432c);
+        for(let k=0;k<4;k++) {
+          f.a.prim(UNIT.cyl,...f.p(pipe,base+(h-base)*(k+.14)/4,t*3.18),1.37,.4,1.37,brass);
+        }
+      }
+    }
+    if(hammer) {
+      // Paired exhaust hoods rise above the counterweighted sign.
+      for(const t of sides) {
+        const [X,Y,Z]=f.p(u+t*1.88,h+8,0);
+        f.a.prim(UNIT.cyl,X,Y+1.48,Z,2.09,3.35,2.09,iron);
+        f.a.prim(UNIT.cyl,X,Y+3.19,Z,2.37,.42,2.37,glass);
+        f.a.prim(UNIT.cone,X,Y+4.09,Z,3.41,1.44,3.41,brass);
+      }
+    }
     for (const k of sides) {
       for (let j=0; j<4; j++) near.box(u,h+.36+j*.75,k*3.91,5.87,.29,.15,glass);
       f.a.prim(UNIT.cyl,...f.p(u+k*1.88,h+5.97,0),1.85,4.24,1.85,0x47535b);
       f.a.prim(UNIT.cyl,...f.p(u+k*1.88,h+7.69,0),2.18,.61,2.18,brass);
-      if(k===s) w.smoke(...f.p(u+k*1.88,h+8,0),'steam');
+        if(k===s) w.smoke(...f.p(u+k*1.88,h+(hammer?12.78:8),0),'steam');
     }
     // Warm gallery windows, lintel and load marks over each open bay.
     const facade=frame(w.acc(x+24*s,z),x+24*s,y+py,z+3+9*s,pi*.5*s);
@@ -381,6 +485,22 @@ function foundry(w: WonderSite, x: number, z: number, hammer: boolean): V3 {
     for(const s of sides) {
       f.box(1.47+3.76*s,centre+1.81-3.23*s,0,1.41,3.86,2.76,iron,-.714);
       lamp(f,1.47,centre+1.81,s*1.16,1.3);
+      // Brass bosses on the drive gear and two suspended travelling cabs.
+      f.hoop(0,centre,s*.62,6.38,.27,brass,16);
+      for(let i=0;i<8;i++) {
+        const t=i*pi/4;
+        f.a.prim(UNIT.ico,...f.p(6.32*Math.sin(t),centre+6.32*Math.cos(t),s*.81),.61,.61,.48,gold);
+      }
+      const cab=s*15.4;
+      f.box(cab,h+1.23,0,6.04,4.66,4.48,iron);
+      f.box(cab,h+3.63,0,6.59,.53,5.16,enamel);
+      f.box(cab,h-1.19,0,6.36,.6,5.03,brass);
+      for(const t of sides){
+        for(let i=-1;i<=1;i++)f.box(cab+1.73*i,h+1.21,t*2.29,1.37,2.27,.17,glass);
+        for(let k=0;k<3;k++){
+          f.box(cab,h-1.6-k*.62,t*1.77,4.13-k*.56,.56,.51,FINISH.iron[1]);
+        }
+      }
     }
   }
   return f.p(0,h+3.14,0);

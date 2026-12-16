@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { UNIT, type GeoAcc } from './Geo';
-import { type V3, shade, quad } from '../render/creatures/Sculpt';
+import { type V3, shade, quad, tri } from '../render/creatures/Sculpt';
+import { tileRoof } from './BuildingFinish';
 import { type Frame } from './CampDetails';
 import { CULTURE } from '../render/creatures/Culture';
 import { MAT_STONE, MAT_WOOD } from './Colliders';
@@ -65,21 +66,67 @@ export function bastionDrum(f:Frame,a:GeoAcc,p:Palette,oak:boolean) {
   }
 }
 
+/** Front dial of the watch gallery. Its clock hands project from the
+ * recessed enamel disc, with brass quarter marks at the cardinal points. */
+function clockFace(f:Frame,a:GeoAcc,trim:number) {
+  const polar=(theta:number,r:number,d:number):V3=>{
+    const [x,z]=f.w(-Math.cos(theta)*r,-d);
+    return [x,f.y0+13.29+Math.sin(theta)*r,z];
+  };
+  for(let i=0;i<24;i++){
+    const u=i*Math.PI/12,v=(i+1)*Math.PI/12;
+    tri(a,polar(0,0,2.086),polar(u,.631,2.086),polar(v,.631,2.086),0xffdb92);
+    quad(a,polar(u,.626,2.099),polar(u,.706,2.073),polar(v,.706,2.073),polar(v,.626,2.099),i%2?trim:0xbb7426);
+    if(i%2)continue;
+    const inner=i%6?.536:.437;
+    quad(a,polar(u-.04,inner,2.1),polar(u-.04,.604,2.1),polar(u+.04,.604,2.1),polar(u+.04,inner,2.1),dark);
+  }
+}
+
 export function belfry(f:Frame,a:GeoAcc,p:Palette) {
   const sand=p.cloth===CULTURE.karst.primary, snow=p.cloth===CULTURE.aurora.primary;
   const [x,z]=f.w(0,0);
+  const surface=(u:number,h:number,v:number):V3=>{
+    const [px,pz]=f.w(u,v);
+    return [px,f.y0+h,pz];
+  };
+  const gallery=(u:number,h:number,v:number)=>surface(v,h,-u);
   if (sand) {
+    tileRoof(a,gallery,2.205,9.7,.98,-5.905,5.905,p.roof,66);
+    // Glazed lozenges across the open arcade, with light between bays.
+    for(let j=-3;j<=3;j++){
+      const at=(u:number,h:number)=>surface(j*1.42-u,h,-1.342);
+      quad(a,at(-.227,9.527),at(0,9.378),at(.227,9.527),at(0,9.679),0x1d6765);
+      quad(a,at(-.11,9.527),at(0,9.428),at(.11,9.527),at(0,9.626),p.trim);
+    }
     for(const t of signs) {
       const [u,v]=f.w(t*4.61,0);
       a.prim(UNIT.cyl,u,f.y0+10.762,v,2.152,3.64,2.152,p.cap);
       a.prim(UNIT.cyl,u,f.y0+12.457,v,2.577,.439,2.577,0xd69432);
       a.prim(UNIT.dome,u,f.y0+12.613,v,2.653,2.734,2.653,p.roof);
       a.prim(UNIT.ico,u,f.y0+14.122,v,.316,.754,.316,p.trim);
+      for(const e of signs){
+        f.box(t*4.61+e*.357,10.808,-1.061,.362,1.12,.241,dark,false);
+        f.box(t*4.61+e*.357,10.905,-1.192,.172,.793,.068,0xffbc5b,false);
+      }
     }
     return;
   }
   if(snow) {
+    tileRoof(a,surface,1.793,11.982,3.515,-1.522,1.522,p.cap,812,'snow');
     for(const s of signs) {
+      const u=s*3.6;
+      tileRoof(a,(x,y,z)=>surface(u+x,y,z),1.675,10.17,3.89,-2.005,2.005,p.cap,17+s,'snow');
+      for(const t of signs) {
+        f.beam(u+t*1.52,10.281,u,13.903,-2.068,.133,p.roof);
+        f.beam(u+t*.986,10.247,u,11.638,-2.069,.132,timber);
+        f.box(u+t*.936,8.411,-1.498,.189,1.497,.173,timber,false);
+      }
+      f.box(u,9.905,-1.719,3.368,.204,.782,timber,false);
+      for(let i=-4;i<=4;i++){
+        const tip=surface(u+i*.381,9.572-.16*Math.sin(i*3.972),-2.119);
+        tri(a,surface(u+i*.381+.08,10.024,-2.114),tip,surface(u+i*.381-.085,10.024,-2.114),0xbfdeef);
+      }
       f.box(s*.92,8.213,0,.336,3.845,2.407,timber,false);
       f.box(s*.92,11.522,0,.516,.432,2.56,p.cap,false);
       f.beam(s*1.476,11.901,0,14.611,-1.412,.231,timber);
@@ -92,6 +139,9 @@ export function belfry(f:Frame,a:GeoAcc,p:Palette) {
     return;
   }
   // A half-timbered clock turret over the entrance to Oakheart.
+  tileRoof(a,gallery,2.105,9.38,1.85,-5.62,5.62,p.roof,21);
+  tileRoof(a,surface,2.135,12.48,3.03,-2.015,2.015,p.roof,36);
+  clockFace(f,a,p.trim);
   for(const t of signs) {
     f.box(t*1.447,10.711,-1.642,.164,1.919,.216,dark,false);
     f.beam(t*1.743,12.742,0,15.352,-2.048,.126,timber);
@@ -99,13 +149,15 @@ export function belfry(f:Frame,a:GeoAcc,p:Palette) {
     for(let j=0;j<3;j++) {
       f.box(t*(2.082+j*1.075),8.427,-1.343,.143,1.019,.132,dark,false);
       f.beam(t*(1.366+j*1.131),7.671,t*(2.068+j*1.131),8.273,-1.213,.186,dark);
+      f.box(t*(j+1)*1.26,8.44,-1.342,.077,.796,.103,dark,false);
+      f.box(t*(j+1)*1.26,8.89,-1.341,.799,.066,.099,dark,false);
     }
   }
   f.box(0,12.452,-2.044,4.118,.172,.18,dark,false);
   f.box(0,10.776,-1.627,3.426,.201,.223,timber,false);
   f.box(0,11.083,-1.722,2.981,.113,.104,p.trim,false);
   f.prism(0,12.569,-2.046,2.78,2.139,.043,0xf9d596);
-  f.beam(0,13.591,0,12.758,-2.118,.084,dark);
+  f.beam(0,13.29,-.254,13.627,-2.119,.083,dark);
   f.beam(0,13.29,.543,13.557,-2.129,.086,dark);
   f.box(0,15.354,0,.087,2.449,.087,timber,false);
   a.prim(UNIT.ico,x,f.y0+17.861,z,.348,.593,.348,brass);

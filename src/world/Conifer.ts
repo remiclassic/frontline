@@ -1,51 +1,62 @@
 import { TAU, hash2 } from '../core/math';
 import { tri, type V3 } from '../render/creatures/Sculpt';
 import type { GeoAcc } from './Geo';
-import { limb, polar, roots } from './Botany';
+import { bole, leafLight, limb, polar, roots } from './Botany';
+import { FINISH } from './Finishes';
 
-export type Evergreen = 'pine'|'fir'|'snowpine'|'cedar';
+export type Evergreen = 'pine'|'fir'|'snowpine'|'cedar'|'larch';
 type Profile = { height:number; radius:number; start:number; drop:number; lean:number; needles:number[] };
 const species: Record<Evergreen,Profile> = {
-  pine:     { height:9.8, radius:2.00, start:0.38, drop:0.065, lean:0.41, needles:[0x436949,0x558258,0x639450,0x98b45b] },
-  fir:      { height:10.7,radius:1.95, start:0.21, drop:0.52, lean:0.19, needles:[0x203e3a,0x315e48,0x4d7a4a,0x89a251] },
+  pine:     { height:10.4,radius:2.34, start:0.31, drop:0.12, lean:0.38, needles:[0x203f38,0x346046,0x4f8348,0x95af55] },
+  fir:      { height:11.2,radius:2.21, start:0.23, drop:0.43, lean:0.19, needles:[0x193d3b,0x26584b,0x407a52,0x89a251] },
   snowpine: { height:9.4, radius:2.03, start:0.23, drop:0.61, lean:0.23, needles:[0x284858,0x355f65,0x568888,0x74a391] },
   cedar:    { height:8.3, radius:2.6,  start:0.32, drop:0.18, lean:0.5,  needles:[0x28443f,0x39604a,0x54865c,0x8ca85f] },
+  larch:    { height:10.1,radius:2.16, start:0.29, drop:0.29, lean:0.27, needles:[0x435438,0x587837,0x839a3d,0xaac755] },
 };
+const gold=[0x93321b,0xb35419,0xe5912f,0xf2ca55];
 
 /** Every detail level shares the crook of the trunk and the wind direction.
  * Only the upper tree bends, leaving roots centred on the planted position. */
-function conifer(g:GeoAcc, name:Evergreen, lod:number, seed:number, h:number, rad:number, origin:number, start:number, trunk:boolean) {
-  const {needles:c,drop,lean}=species[name];
+function conifer(g:GeoAcc, name:Evergreen, lod:number, seed:number, h:number, rad:number, origin:number, start:number, trunk:boolean, autumn=false) {
+  const {needles,drop,lean}=species[name];
+  const c=name==='larch' && autumn ? gold : needles;
   const pine=name==='pine', cedar=name==='cedar', snow=name==='snowpine';
   const wood=cedar?0x664539:0x764c37;
   const dir=hash2(37,seed)*TAU, bow=rad*lean*(0.76+hash2(7,seed)*0.46);
   const base=origin+h*start, span=h*(1-start);
   const axis=(t:number)=>polar(dir,bow*(t*0.69-0.25+1.27*Math.max(0,t-0.56)),base+span*t);
   const leader=axis(1);
-  const spread=(t:number)=>rad*(pine?0.91+0.21*Math.sin(t*5.5)-t*0.35:1.05-t*(cedar?0.63:0.8));
+  const spread=(t:number)=>rad*(pine?0.93+0.17*Math.sin(t*5.5)-t*0.48:1.05-t*(cedar?0.63:0.8));
 
   if (trunk) {
     const foot:V3=[0,-0.26,0];
     if (!lod) {
-      roots(g,wood,0.24,seed);
-      const bend:V3=[0,base*0.56,0];
-      limb(g,foot,bend,0.264,0.189,wood,7);
-      limb(g,bend,axis(0.02),0.219,0.15,wood,4);
+      roots(g,wood,0.24,seed,1,snow?0xb7cdda:cedar?0x607034:0);
+      bole(g,foot,axis(.02),.243,.157,wood,seed);
     } else limb(g,foot,axis(lod===2?0.27:0.02),0.261,0.152,wood,lod===2?3:4);
   }
   if (lod===2) {
-    // Seven interlocking wedges with independent sloping eaves.
-    for(let j=0;j<7;j++) {
-      const t=j*0.12, root=axis(t), tip=j===6?leader:axis(t+(pine?0.35:0.39));
-      const r=spread(t)*(pine?1.14:1.07), a=dir+j*2.4+hash2(j,seed,17)*0.49;
-      const fringe=polar(a,1.15*r,root[1]+r*((pine?0.24:-drop)+0.24*hash2(j,seed,45)),root[0],root[2]);
-      const l=polar(a-1.92,r*0.84,root[1]+r*((pine?0.03:0.23)-0.5*drop),root[0],root[2]);
-      const q=polar(a+1.82,r*0.73,root[1]-r*(0.16+0.43*drop),root[0],root[2]);
-      tri(g,tip,fringe,l,snow?0xeaf1f7:c[2]);
-      tri(g,tip,q,fringe,snow?0xc6d9ea:c[2],0.81);
-      tri(g,tip,l,q,snow?0xb8cddd:c[1],1.19);
-      tri(g,l,fringe,q,c[1]);
+    // Keep the uppermost tier slender. On the lower tiers, three long
+    // asymmetric boughs alternate with raised notches between sprays.
+    const first=g.nor.length;
+    for(let j=0;j<3;j++) {
+      const t=j*.313, root=axis(t), tip=j===2?leader:axis(t+.51), keel=axis(t-.07);
+      const r=spread(t), a=dir+j*2.4+hash2(j,seed,17)*.49;
+      const n=j===2?4:6;
+      const rim=(i:number)=>{
+        i%=n;
+        const len=r*((i%2?.78:1.21)+.17*hash2(i,seed,j));
+        const notch=i%2?.24:0;
+        return polar(a+TAU*i/n+.15*Math.sin(seed+i),len,
+          root[1]+r*(.28*hash2(j,seed,i)-drop+notch*(1+drop)-.14),root[0],root[2]);
+      };
+      for(let k=0;k<n;k++){
+        const p=rim(k),q=rim(k+1);
+        tri(g,tip,q,p,snow?FINISH.snow[1]:c[2],.64+.11*j+.24*hash2(k,j,seed));
+        tri(g,keel,p,q,c[1],.81);
+      }
     }
+    leafLight(g,first);
     return;
   }
 
@@ -74,9 +85,29 @@ function conifer(g:GeoAcc, name:Evergreen, lod:number, seed:number, h:number, ra
     tri(g,inner,p,q,c[1]);
   }
 
+  // Overlapping whorls of older needles fill out the crown behind the
+  // fresh sprays. Share these 24 faces between the two close levels.
+  const centreStart=g.nor.length;
+  for(let i=0;i<3;i++){
+    const t=.08+i*.25, centre=axis(t);
+    const high=axis(t+.31), low=axis(t-.087);
+    const ring=(j:number)=>{
+      j%=4;
+      const reach=spread(t)*(.63+.19*hash2(j,seed,i));
+      const y=centre[1]+reach*(.18*hash2(i,j,seed)-.38*drop-.05);
+      return polar(dir+i*2.4+j*TAU/4,reach,y,centre[0],centre[2]);
+    };
+    for(let j=0;j<4;j++){
+      const a=ring(j), b=ring(j+1);
+      tri(g,high,b,a,snow?0xd7e3ec:c[1+j%2],.85+i*.054);
+      tri(g,low,a,b,snow?c[2]:c[1]);
+    }
+  }
+  leafLight(g,centreStart);
+
   // A spray has an arched spine and a shaded underside. LOD1 retains
   // the same main points and drops the cuts between the needle clusters.
-  const count=cedar?15:pine?17:18;
+  const count=cedar?14:pine?16:17;
   for(let i=0;i<count;i++) {
     const u=i/(count-1), t=0.81*u+0.071*(hash2(i,seed,183)-0.39);
     const a=dir+i*2.4+hash2(i,seed,7)*0.48, wind=Math.cos(a-dir);
@@ -88,49 +119,79 @@ function conifer(g:GeoAcc, name:Evergreen, lod:number, seed:number, h:number, ra
     const width=(cedar?0.56:pine?0.42:0.54)+hash2(i,seed,42)*0.19;
     // The lower pine boughs sweep bare away from the trunk, rising into
     // a crest of needles. The snow on a fir drags the same arm downward.
-    const offset=pine?(0.15+0.29*hash2(i,seed,29))*(1-u):0;
+    const offset=pine&&!lod?(.12+.21*hash2(i,seed,29))*(1-u):0;
     const bend=(hash2(i,seed,52)-0.5)*0.72*width;
     const tilt=(hash2(i,seed,61)-0.5)*0.34;
-    const top=point(pine?0.31+offset*0.42:0.32,bend*0.47,span*(pine?0.136:cedar?0.14:0.156)*(1-u*0.31));
-    const belly=point(0.47+offset*0.47,0,-r*(0.156+drop*0.35));
-    const right=point(0.51,width,r*(lift*0.52+tilt+0.056));
-    const tip=point(1.08,bend,r*(lift+(pine?0.09:0)));
-    const left=point(0.49,-width*0.94,r*(lift*0.7-tilt-0.074));
-    const heel=point(offset,0,-offset*r*0.23);
-    if(pine&&!lod) limb(g,root,belly,h*(0.009-u*0.005),0,wood,3);
-    const rim=lod?[root,right,tip,left]:[
-      heel, right, point(0.66,width*0.51,r*(lift*0.49+tilt+0.12)),
-      point(0.93,width*0.74,r*(lift*0.87+tilt-0.081)), point(0.85,bend*0.68+0.082,r*(lift+0.034)),
-      tip,point(0.66,-width*0.39,r*(lift*0.73-tilt+0.093)),point(0.83,-width*0.74,r*(lift-tilt-0.105)),left,
-    ];
-    for(let j=0;j<rim.length;j++) {
-      const p=rim[j], q=rim[(j+1)%rim.length];
-      tri(g,top,p,q,snow?(j%2?0xcee0ef:0xf3f7fa):c[2],tint*(j%2?0.77:1.1));
-      tri(g,belly,q,p,c[j%2],tint);
-    }
-    if(lod) continue;
-    // Longer outer shoots peek beyond the eaves, catching the light.
-    const shoot=(p:V3,q:V3,s:V3,colour:number)=>{
-      tri(g,p,q,s,colour,tint);
-      tri(g,q,p,s,c[1],tint);
+    // Each bough is a row of paired sprays. Snow weighs the shoulder
+    // down, pine needles curl up. Keep the same arch at both levels.
+    const arch=span*(pine?.076:cedar?.061:snow?.107:.086)*(1-u*.3);
+    const sweep=(t:number,w=0,dip=0)=>point(
+      offset+(1.13-offset)*t,bend*t+w,
+      arch*Math.sin(Math.PI*t)+r*(lift*t+tilt*w+dip-offset*.23*(1-t)));
+    if(offset>0) limb(g,root,sweep(0),h*(.009-u*.005),0,wood,3);
+    const first=g.nor.length;
+    const blade=(p:V3,q:V3,s:V3,upper:number,lower:number,strength:number)=>{
+      // Shade the buried end separately from the soft green terminal buds.
+      const start=g.col.length;
+      tri(g,p,q,s,upper,tint*strength);
+      tri(g,q,p,s,lower,tint*(snow?.97:1.1));
+      for(let j=start;j<g.col.length;j++)g.col[j]*=(j-start)%9<6?.82:1.26;
     };
-    const spray=(pine?0.16:cedar?0.2:-0.27)*(0.57+hash2(i,seed,24)*0.81);
-    shoot(right,rim[2],point(0.8,width*1.17,r*(lift*0.58+tilt+spray)),c[2]);
-    shoot(tip,rim[4],point(1.12,bend+0.15,r*(lift+spray)),snow?c[1]:c[3]);
-    shoot(rim[7],left,point(0.78,-width*1.21,r*(lift-tilt+spray)),c[2]);
-    if(!pine||i%2) shoot(rim[6],tip,point(1.13,bend-0.18,r*(lift+spray*0.57)),snow?c[2]:c[3]);
-    if(snow&&i<count-2) {
-      shoot(belly,rim[3],point(1.01,0.41,r*(lift*0.83+spray*0.31-0.16)),c[1]);
-      shoot(left,rim[6],point(0.63,-0.32,r*(lift-0.33)),c[2]);
+    const n=lod?2:3;
+    for(const side of [-1,1]){
+      const sag=(pine?.083:cedar?-.08:name==='larch'?-.105:snow?-.28:-.185)*(.59+hash2(i,seed,24+side));
+      for(let j=0;j<n;j++){
+        const t=j/n, next=(j+1)/n;
+        const strength=.91+.22*hash2(i,j,seed+side);
+        const w=width*side*(1-.59*t)*(.83+.34*hash2(seed,i*5+j,side));
+        const p=sweep(t), q=sweep(next);
+        const top=snow?(j===0?0xe3eff9:FINISH.snow[1]):c[2];
+        if(lod) {
+          // Form a single broad folded bough using the same four
+          // triangles as the two disconnected blades at this level.
+          const edge=sweep(.61,width*side*(1.08+.2*hash2(i,seed,51+side)),sag-.12);
+          if(side>0)blade(q,p,edge,top,c[1],strength);
+          else blade(p,q,edge,top,c[1],strength);
+          continue;
+        }
+        const outer=sweep(next+.09,w,sag-.08*t);
+        const shoulder=sweep(t+.073,w*.63,sag*.62-.108);
+        const light=snow?0xeaf4fb:c[j===2&&i%2?3:2];
+        if(side>0){
+          blade(q,p,shoulder,top,c[0],strength);
+          blade(q,shoulder,outer,light,c[1],strength);
+        } else {
+          blade(p,q,shoulder,top,c[0],strength);
+          blade(shoulder,q,outer,light,c[1],strength);
+        }
+        // Individual leaf fans attach to the outer fold. Their overlapping
+        // scallops carry fresh tips or a stepped mantle of snow.
+        if(j<2) {
+          const fringe=sweep(next-.11,w*1.25,sag-.19);
+          const end=sweep(next+.09,w*1.34,sag-(snow?.28:.16));
+          const bud=sweep(next+.19,w*.94,sag+(snow?-.17:.03));
+          const paint=snow?FINISH.snow[1]:c[(i+j)%3?2:3];
+          if(side>0) {
+            blade(shoulder,fringe,outer,light,c[1],1.03);
+            blade(fringe,end,outer,paint,c[1],1.11);
+            blade(outer,end,bud,light,c[0],1.13);
+          } else {
+            blade(fringe,shoulder,outer,light,c[1],1.03);
+            blade(end,fringe,outer,paint,c[1],1.11);
+            blade(end,outer,bud,light,c[0],1.13);
+          }
+        }
+      }
     }
+    leafLight(g,first);
   }
 }
 
-export function evergreen(g:GeoAcc, name:Evergreen, lod:number, seed=0) {
+export function evergreen(g:GeoAcc, name:Evergreen, lod:number, seed=0, autumn=false) {
   const {height,radius,start}=species[name];
   const tall=seed%2!==0;
   const h=height*(tall?1.09:0.96), r=radius*(tall?0.91:1.05);
-  conifer(g,name,lod,seed,h,r,0,start+(tall?(name==='pine'?0.16:0.05):0),true);
+  conifer(g,name,lod,seed,h,r,0,start+(tall?(name==='pine'?0.11:0.05):0),true,autumn);
 }
 
 /** The destructible trees use a unit crown pivoted about the section origin. */

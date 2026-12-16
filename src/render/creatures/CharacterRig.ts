@@ -235,6 +235,10 @@ export class CharacterRig extends SoldierRig {
       last>1 && held!==last && isFieldWeapon(extra)?extra:'',batch);
   }
 
+  /** The cloth buffer is normally allocated at the first close pose. The
+   * renderer needs populated attributes to warm both colour and shadow. */
+  prepareCape() { this.fabric.pose(0,0,0); }
+
   disposeCape(){
     this.aura?.dispose();
     this.fabric.mesh.geometry.dispose();

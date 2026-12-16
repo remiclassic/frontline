@@ -63,8 +63,9 @@ export class CoverField {
     if (!moved && !this.stale) return 0;
     this.stale=false;
     // Beyond sqrt(1710) the generated meadow's instance budget would thin even nearby grass.
-    const near=clamp(r.grassNear,1,this.sample?41:60);
-    const far=this.persistent ? clamp(r.mid*1.28,72,220) : near*2.75;
+    const sparse=r.sparse && !this.persistent;
+    const near=clamp(r.grassNear,1,sparse?15:this.sample?41:60);
+    const far=this.persistent ? clamp(r.mid*1.28,72,220) : near*(sparse?(this.sample?1.72:2):2.75);
     const k=this.persistent ? 1 : Math.min(1,r.grassKeep*2.4,this.sample?1710/(near*near):1);
     const ix0=Math.floor((cam.x-far)/CELL), iz0=Math.floor((cam.z-far)/CELL);
     const ix1=Math.floor((cam.x+far)/CELL), iz1=Math.floor((cam.z+far)/CELL);
@@ -80,7 +81,9 @@ export class CoverField {
         // Taper the outer ring with projected size. Without this, a dense
         // valley on Ultra could fill a buffer before we reached the final cells.
         if (keep>k || !close && !this.persistent && (keep>=r.grassKeep || this.sample && keep*d2>900)) continue;
-        const m=this.meshes[close?0:1]??this.meshes[0];
+        // Low retains the planted beds and a narrow band of meadow with
+        // a single thin batch per species, even directly under the camera.
+        const m=this.meshes[close&&!sparse?0:1]??this.meshes[0];
         if(m.count>=m.instanceMatrix.count) continue;
         const j=m.count++, t=j*16, c=j*3;
         const cos=a[i+3], sin=a[i+5];

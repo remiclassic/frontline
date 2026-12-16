@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { GeoAcc, release, sharedMat, UNIT } from '../world/Geo';
+import { venueMat } from './Look';
 import { trainingBuilding } from './TrainingBuildings';
 import { trainingBoat, trainingSite } from './TrainingSites';
 import { trainingResidents } from './TrainingResidents';
@@ -15,7 +16,7 @@ const poles: Record<District, [number,number,number][]> = {
 };
 
 function model(a:GeoAcc) {
-  const mesh=new THREE.Mesh(a.build(),sharedMat);
+  const mesh=new THREE.Mesh(a.build(),venueMat);
   mesh.castShadow=mesh.receiveShadow=true;
   return mesh;
 }
@@ -381,7 +382,7 @@ export class TrainingGrounds {
       if(o instanceof THREE.InstancedMesh)o.dispose();
       if(o instanceof THREE.Mesh) {
         assets.add(o.geometry);
-        if(o.material!==sharedMat)assets.add(o.material);
+        if(o.material!==sharedMat && o.material!==venueMat)assets.add(o.material);
       }
     });
     for(const asset of assets)asset.dispose();

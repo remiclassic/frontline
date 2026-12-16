@@ -1164,7 +1164,10 @@ export class Game {
     }
     this.dynProps?.sync();
     if(m.caches.length)this.fieldCases=new FieldCacheView(this.gr.scene,m.caches);
-    if (!new URLSearchParams(location.search).has('nowarm')) this.gr.prewarm();
+    if (!new URLSearchParams(location.search).has('nowarm')) {
+      if (this.gr.backend === 'WebGL 2') this.views.prepareCloseActor();
+      this.gr.prewarm();
+    }
     m.ev.on('chart',()=>{ if (!this.ui.mapOpen) this.toggleMap(); });
     m.ev.on('lantern',()=>this.dynProps?.syncLamps());
     m.ev.on('crownLost',(b:{x:number;y:number;z:number})=>{

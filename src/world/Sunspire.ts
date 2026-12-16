@@ -1,10 +1,13 @@
 import { Color } from 'three/webgpu';
 import { hash2 } from '../core/math';
+import { quad, tri, type V3 } from '../render/creatures/Sculpt';
 import { MAT_STONE, MAT_WOOD, type ColliderWorld } from './Colliders';
 import type { DynamicWorld } from './Dynamic';
 import { UNIT } from './Geo';
 import type { NavGrid } from './NavGrid';
 import type { WonderSite } from './Wonders';
+import { cascade } from './Orchard';
+import { limb } from './Botany';
 
 const cream=0xffe4ba, tile=0xbd5d42, stone=0xb08d79, ivory=0xf7e9ce, honey=0xffb742;
 const ink=0x243843, bronze=0x945534, verdigris=0x338984, pine=0x1a5657, dark=0x533937;
@@ -56,9 +59,45 @@ export function buildSunspire(site:Omit<WonderSite,'vista'>, col:ColliderWorld, 
       if(z===-16 && Math.sign(x)*Math.sin(yaw)<-.99) continue;
       const f=facade(x,z,yaw);
       const n=Math.max(1,Math.floor(length/3.6)), span=length/n;
+      const square=detail&&Math.abs(x)===19&&face===(z<0?0:2);
+      if (square) {
+        // Painted gable face and gold-edged cornice facing the compass.
+        for(const k of sides) {
+          f(k*3.76,h+1.03,r+.547,7.78,.17,.19,bronze,-k*.249);
+          f(k*3.76,h+.87,r+.564,7.78,.085,.16,honey,-k*.249);
+        }
+        f(0,h+.86,r+.611,.977,.977,.18,ivory,half/2);
+        f(0,h+.86,r+.733,.637,.637,.15,pine,half/2);
+        f(0,h+.86,r+.821,.327,.327,.14,honey,half/2);
+        // Shaded arcades are relief work against solid ground-floor walls.
+        // Shops retain a closed green shutter and a waist-high stone sill.
+        f(0,4.21,r+.28,length+.14,.29,.8,ivory);
+        f(0,4.02,r+.22,length,.16,.57,bronze);
+        for (let j=0;j<=n;j++) {
+          const u=span*j-length/2;
+          f(u,1.95,r+.17,.57,3.85,.58,cream);
+          for(const v of [.43,2.45]) f(u,v,r+.2,.87,.32,.73,ivory);
+        }
+      }
       for(let j=0;j<n;j++){
         const u=span*(j+.5)-length/2;
+        if (square) {
+          const radius=span*.5-.31;
+          f(u,1.61,r+.04,2*radius,1.92,.14,pine);
+          f(u,1.04,r+.15,2*radius,.32,.28,stone);
+          for (let l=-2;l<=2;l++)f(u+l*.62,1.85,r+.13,.093,1.35,.12,verdigris);
+          for (let i=0;i<11;i++){
+            const t=(i+.5)*Math.PI/11, dx=Math.cos(t),dy=Math.sin(t);
+            f(u+dx*radius,2.45+dy*1.34,r+.18,.48,i===5?.66:.47,.48,i===5?honey:ivory,t);
+            f(u+dx*radius*.67,2.45+dy*.79,r+.065,.15,1.33,.11,pine,t-Math.PI/2);
+          }
+          if((j+idx)%2===0) {
+            const c=Math.cos(yaw),s=Math.sin(yaw);
+            cascade(a,x+u*c+s*(r+.62),y+4.48,z-u*s+c*(r+.62),span-.3,yaw,1.42,'cherry');
+          }
+        }
         for(let v=h-2.54;v>1.98;v-=3.65) {
+          if(square&&v<4.5)continue;
           const shade=hash2(j+face,x,z+v)>.37?pine:verdigris;
           f(u,v,r+.022,1.65,2.46,.14,ivory);
           f(u,v,r+.11,1.34,2.17,.07,ink);
@@ -70,7 +109,17 @@ export function buildSunspire(site:Omit<WonderSite,'vista'>, col:ColliderWorld, 
             f(u+k*1.09,v,r+.12,.55,2.25,.16,shade);
             for(const height of [-.81,.81]) f(u+k*1.09,v+height,r+.205,.6,.094,.07,dark);
           }
-          if(v>4 && (face+j+idx)%3===1 && face%2===0){
+          if(square&&v>5){
+            f(u,v+1.267,r+.199,2.102,.165,.486,ivory);
+            for(const k of sides) {
+              f(u+k*.49,v+1.441,r+.298,1.113,.126,.263,cream,-k*.316);
+              f(u+k*.933,v-1.241,r+.317,.261,.494,.46,bronze);
+            }
+            f(u,v-.89,r+.6,3.16,.24,1.2,cream);
+            f(u,v+.02,r+1.09,3.09,.17,.19,bronze);
+            for(let m=-3;m<=3;m++)f(u+m*.47,v-.43,r+1.09,.084,.89,.11,pine);
+            if((j+idx)%2) cascade(a,x+Math.cos(yaw)*u,y+v-.09,z+Math.cos(yaw)*(r+1.18),2.8,yaw,1.36,'lilac');
+          } else if(v>4 && (face+j+idx)%3===1 && face%2===0){
             f(u,v-1.06,r+.32,2.55,.27,.71,bronze);
             const c=Math.cos(yaw),s=Math.sin(yaw);
             flowers(x+c*u+s*(r+.47),z-s*u+c*(r+.47),v-.67,1.35,j);
@@ -166,8 +215,19 @@ export function buildSunspire(site:Omit<WonderSite,'vista'>, col:ColliderWorld, 
     const bottom=4+4.27*Math.sin(t), x=5.1*Math.cos(t);
     const w=5.1*(Math.cos(i*Math.PI/24)-Math.cos((i+1)*Math.PI/24));
     solid(x,archZ,w+.03,5.4,9.8,0xeab77b,bottom);
-    for(const k of sides)a.box(5.51*Math.cos(t),y+4+4.56*Math.sin(t),archZ+k*2.77,
-      .93,.75,.32,i%3?ivory:cream,0,0,t);
+    for(const k of sides) {
+      a.box(5.51*Math.cos(t),y+4+4.56*Math.sin(t),archZ+k*2.77,.93,.75,.32,i%3?ivory:cream,0,0,t);
+      a.box(5.93*Math.cos(t),y+4+5.007*Math.sin(t),archZ+k*2.939,.147,.798,.21,pine,0,0,t);
+    }
+  }
+  for(const k of sides) {
+    const f=facade(0,archZ,k>0?0:Math.PI);
+    f(0,8.888,3.022,1.09,1.09,.282,ivory,half/2);
+    f(0,8.888,3.203,.667,.667,.182,honey,half/2);
+    for(const s of sides)for(const h of [.36,3.612]) {
+      f(s*5.57,h,2.911,1.027,.377,.472,cream);
+      f(s*5.57,h+.21,2.938,1.098,.096,.516,honey);
+    }
   }
   a.box(0,y+9.64,archZ,24.5,.45,6.1,cream).box(0,y+9.97,archZ,24.9,.28,6.32,tile);
   solid(0,archZ,7.25,6,19.5,0xe19761,10.1);
@@ -177,6 +237,25 @@ export function buildSunspire(site:Omit<WonderSite,'vista'>, col:ColliderWorld, 
     for(const k of sides)f(k*(r===3.02?3.25:2.87),14.95,r,.31,8.42,.2,ivory);
     // Each clock face is one disc instead of sixteen overlapping panels.
     const yaw=i*half;
+    // A gilded compass rose engraved into the dark enamel. The tips
+    // stop just short of the hour marks, below the two clock hands.
+    const polar=(t:number,b:number,d:number):V3=>[
+      b*Math.cos(t)*Math.cos(yaw)+(r+d)*Math.sin(yaw),y+14.95+b*Math.sin(t),
+      archZ-b*Math.cos(t)*Math.sin(yaw)+(r+d)*Math.cos(yaw)];
+    for(let j=0;j<24;j++){
+      const t=j*Math.PI/12, end=(j+1)*Math.PI/12;
+      quad(a,polar(t,2.538,.322),polar(t,2.708,.269),polar(end,2.708,.269),polar(end,2.538,.322),j%2?honey:cream);
+      if(j%2)continue;
+      const apex=polar(t,j%6?1.416:1.804,.339);
+      tri(a,polar(t-.317,.617,.339),apex,polar(t,.562,.339),verdigris);
+      tri(a,polar(t,.562,.339),apex,polar(t+.317,.617,.339),0x72afa3);
+    }
+    for(const k of sides){
+      const u=k*(i%2?2.676:3.207);
+      for(const h of [10.9,18.701])f(u,h,r+.094,.667,.384,.42,cream);
+      for(const h of [11.21,18.39])f(u,h,r+.094,.552,.174,.387,honey);
+    }
+    for(const h of [11.092,18.802])f(0,h,r+.12,2*r-.44,.184,.299,pine);
     for(const [offset,size,depth,color] of [[.08,5.92,.19,bronze],[.2,5.1,.22,pine]]){
       a.prim(UNIT.cyl16,Math.sin(yaw)*(r+offset),y+14.95,archZ+Math.cos(yaw)*(r+offset),
         size,depth,size,color,half,yaw);
@@ -195,6 +274,29 @@ export function buildSunspire(site:Omit<WonderSite,'vista'>, col:ColliderWorld, 
     .prim(UNIT.ico1,0,y+27,archZ,1.39,1.39,1.39,honey);
   col.addCyl(0,archZ,3.6,y+19.5,y+24.7);
   col.addCyl(0,archZ,.65,y+24.7,y+27.8);
+  // The sun clock is visible above the market even from the outer quay.
+  // Each rib follows a meridian of the half dome.
+  for(let i=0;i<12;i++) {
+    const t=i*Math.PI/6;
+    const point=(k:number):[number,number,number]=>{
+      const b=k*Math.PI/12, r=3.71*Math.cos(b);
+      return [Math.sin(t)*r,y+20.55+4.14*Math.sin(b),archZ+Math.cos(t)*r];
+    };
+    for(let k=0;k<6;k++)limb(a,point(k),point(k+1),.088,.084,honey);
+    a.prim(UNIT.ico,...point(0),.34,.84,.34,honey);
+  }
+  a.prim(UNIT.cyl16,0,y+20.58,archZ,7.68,.24,7.68,honey);
+  for (const sign of sides) {
+    const x=8.6*sign;
+    a.box(x,y+11.36,archZ+2.86,7.75,.2,.37,ivory);
+    for(let i=-4;i<=4;i++)a.prim(UNIT.cyl,x+i*.88,y+10.78,archZ+2.86,.3,1.17,.3,cream);
+    for(const k of sides) {
+      const px=x+3.48*k;
+      a.box(px,y+10.83,archZ+2.86,.65,1.56,.69,ivory)
+        .prim(UNIT.ico,px,y+11.82,archZ+2.86,.61,.73,.61,honey);
+    }
+    cascade(a,x+sign*2.15,y+10.42,archZ+3.08,3.18,0,2.54,'cherry');
+  }
 
   // Shaded stalls in the northern lane. Fabric awnings on slim wooden frames.
   function stall(x:number,z:number,canopy:number) {
@@ -228,6 +330,13 @@ export function buildSunspire(site:Omit<WonderSite,'vista'>, col:ColliderWorld, 
         flowers(x+.75*j,z-.48*j,1.21,.92,z+j);
       }
       flowers(x,z,1.24,1.85,x);
+      if(px!==7.5) {
+        // Upright cypress silhouettes belong to the outer garden beds.
+        a.prim(UNIT.cyl6,x,y+2,z,.38,1.74,.38,dark);
+        for(let i=0;i<4;i++)
+          a.prim(UNIT.ico,x,y+3.12+1.37*i,z,2.41-.36*i,3.72,2.41-.36*i,
+            [0x1b5242,0x236043,0x387443,0x618d43][i],0,i);
+      }
     }
     for(const [px,pz,w,h] of [[10,6,3.4,2.65],[39,11,4.2,2.74],[49,-3,5.6,3.15],[2.3,-26,3,2.37]]) {
       const x=k*px,z=k*pz;

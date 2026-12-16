@@ -4,7 +4,7 @@ import { LOOK } from '../render/Look';
 import { loft, quad, tri, type V3 } from '../render/creatures/Sculpt';
 import { GeoAcc, UNIT } from '../world/Geo';
 import { MAT_STONE, MAT_WOOD } from '../world/Colliders';
-import type { Workshop } from './Settlement';
+import type { Inscribe, Workshop } from './Settlement';
 import { paving, verges } from './AvenueGround';
 import { shops, stalls } from './AvenueShops';
 
@@ -48,30 +48,37 @@ function standard(w:Workshop,cloth:GeoAcc,weights:number[],x:number,z:number,sid
     return [[q,r],[r,q],[r,-q],[q,-r],[-q,-r],[-r,-q],[-r,q],[-q,r]].map(([u,v])=>point(u,h,v));
   };
   // Carved limestone plinth with stepped mouldings, dark inset and gilt seal.
-  loft(a,[section(.501,-.04),section(.5,.152),section(.446,.217),section(.38,.692),
-    section(.389,.719),section(.389,.756),section(.312,.827),section(.224,.833),
-    section(.218,1.012),section(.188,1.065)],(c,n)=>
-      n.y>.35?0xd8b493:((c.y-f.y0)/s<.21?0x907a69:0xb5997e),{capEnd:true});
-  f.box(0,.232*s,.423*s,.438*s,.429*s,.035*s,0x826b55,false);
-  crest(a,(u,h,d)=>point(u*.426,.67-.427*h,.446+d),0x826b55,0xeab257,false);
+  loft(a,[section(.546,-.04),section(.546,.15),section(.478,.235),section(.453,.244),
+    section(.37,.735),section(.409,.758),section(.399,.838),section(.353,.893),
+    section(.277,.896),section(.25,1.027),section(.20,1.07)],(c,n)=>
+      n.y>.35?0xd5b7a6:((c.y-f.y0)/s<.21?0x856f68:0x98857e),{capEnd:true});
+  f.box(0,.261*s,.423*s,.398*s,.46*s,.047*s,0x695656,false);
+  crest(a,(u,h,d)=>point(u*.445,.706-.445*h,.449+d),0x695656,0xeab257,false);
   w.col.addBox(x,z,.44*s,.44*s,yaw,f.y0,f.y0+s*1.07,MAT_STONE);
-  const y=4.857;
-  f.box(0,.928*s,0,.255*s,(y-.756)*s,.244*s,oak,true,MAT_WOOD);
-  f.box(.081*s,s, .121*s,.042*s,(y-.868)*s,.026*s,cut,false);
-  f.box(0,(y-.068)*s,.164*s,1.589*s,.129*s,.134*s,timber,false);
+  const front=s===1, y=front?4.989:4.857, width=front?1.49:1.196, span=width*.77;
+  // The outer timbers clad the existing mast, preserving the navigation hull.
+  f.box(0,.928*s,0,.255*s,4.101*s,.244*s,oak,true,MAT_WOOD);
+  f.box(0,1.05*s,0,.364*s,(y-.702)*s,.343*s,oak,false);
+  f.box(0,(y+.261)*s,0,.483*s,.105*s,.477*s,gold,false);
+  a.prim(UNIT.cone4,...point(0,y+.464,0),.685*s,.203*s,.685*s,timber,0,yaw+Math.PI/4);
+  f.box(0,(y-.109)*s,.248*s,span*2*s,.218*s,.205*s,timber,false);
   for(const t of sides) {
-    a.prim(UNIT.cyl,...point(t*.793,y,.158),.167*s,.095*s,.167*s,gold,0,yaw,Math.PI/2);
-    a.prim(UNIT.cone,...point(t*.865,y,.158),.154*s,.117*s,.154*s,brass,0,yaw,-t*Math.PI/2);
-    for(const u of [.186,.449,.586])f.box(t*u*s,(y-.083)*s,.171*s,.052*s,.18*s,.191*s,gold,false);
+    f.box(.147*t*s,1.071*s,.173*s,.027*s,(y-.823)*s,.015*s,cut,false);
+    a.prim(UNIT.cyl,...point(t*span,y,.248),.269*s,.116*s,.269*s,gold,0,yaw,Math.PI/2);
+    a.prim(UNIT.cone,...point(t*(span+.103),y,.248),.229*s,.139*s,.229*s,brass,0,yaw,-t*Math.PI/2);
+    f.box(t*width*.431*s,(y-.17)*s,.258*s,.146*s,.32*s,.266*s,gold,false);
+    for(const h of [-.1,.092])a.prim(UNIT.ico,...point(t*width*.431,y+h,.399),.06*s,.06*s,.042*s,timber);
+    f.box(t*width*.235*s,(y-.116)*s,.248*s,.049*s,.232*s,.227*s,0x393139,false);
   }
-  for(const h of [1.082,2.117,2.872,4.42])f.box(0,h*s,0,.296*s,.09*s,.303*s,h===2.872?timber:brass,false);
-  const post=side===1?-1:1;
-  f.box(.338*post*s,3.415*s,0,1.11*s,.118*s,.165*s,oak,false);
-  f.beam(0,2.995*s,post*.491*s,3.452*s,0,.103*s,cut);
-  f.box(post*.895*s,s*3.406,0,.064*s,.143*s,.185*s,gold,false);
-  f.hang?.(post*.747*s,3.441*s,0,1.208*s);
-  const width=1.196;
-  const p=(u:number,v:number,d=0):V3=>point(width*u,y-v*width,.251+Math.abs(u)*.122+d);
+  for(const h of [1.052,1.856,y-2.429]) {
+    f.box(0,h*s,0,.429*s,.156*s,.419*s,brass,false);
+    f.box(0,(h+.128)*s,0,.434*s,.032*s,.426*s,gold,false);
+    for(const u of [-.143,0,.143])a.prim(UNIT.ico,...point(u,h+.074,.219),.051*s,.051*s,.038*s,timber);
+  }
+  const hook=side*(span-.166);
+  f.box(hook*s,(y-.14)*s,.248*s,.069*s,.264*s,.241*s,0x393139,false);
+  f.hang?.(hook*s,(y-.119)*s,.248*s,.743*s);
+  const p=(u:number,v:number,d=0):V3=>point(width*u,y-.109-v*width,.255+Math.abs(u)*.123+d);
   const before=cloth.vertexCount;
   for(const t of sides) {
     const edge=(u:number,v:number)=>quad(cloth,p(u,0),p(u,1.391-Math.abs(u)*.661),p(v,1.391-Math.abs(v)*.661),p(v,0),gold);
@@ -80,10 +87,16 @@ function standard(w:Workshop,cloth:GeoAcc,weights:number[],x:number,z:number,sid
     quad(cloth,p(u,.009,.006),p(u,1.325-Math.abs(u)*.647,.006),p(v,1.325-Math.abs(v)*.647,.006),p(v,.009,.006),t===1?red:wine);
     quad(cloth,p(u,.009,-.006),p(u,1.325-Math.abs(u)*.647,-.006),p(v,1.325-Math.abs(v)*.647,-.006),p(v,.009,-.006),t===1?wine:red);
     quad(cloth,p(t*.501,0),p(t*.501,1.06),p(t*.501,1.06,-.018),p(t*.501,0,-.018),brass);
+    const l=Math.min(0,t*.474),r=Math.max(0,t*.474);
+    const hem=(x:number,d:number)=>p(x,1.346-Math.abs(x)*.655+d,.01);
+    quad(cloth,hem(l,0),hem(l,.019),hem(r,.019),hem(r,0),wine);
+    const tassel=(x:number,v:number)=>p(t*x,v,-.01);
+    quad(cloth,tassel(.379,1.107),tassel(.366,1.262),tassel(.46,1.25),tassel(.433,1.1),gold);
+    quad(cloth,tassel(.374,1.111),tassel(.374,1.151),tassel(.442,1.151),tassel(.442,1.111),brass);
   }
   crest(cloth,p,wine,gold,s>.74);
   crest(cloth,(u,v,d)=>p(-u,v,-d),wine,gold,false);
-  for(let i=before;i<cloth.vertexCount;i++)weights.push((f.y0+y*s-cloth.pos[i*3+1])*.062);
+  for(let i=before;i<cloth.vertexCount;i++)weights.push(Math.max(0,f.y0+(y-.109)*s-cloth.pos[i*3+1])*.062);
 }
 
 /** A single alpha-gradient contact pass anchors props even on mobile, where
@@ -130,7 +143,7 @@ function contact(w:Workshop) {
   w.world.scenery.add(mesh);
 }
 
-export function avenue(w:Workshop) {
+export function avenue(w:Workshop,inscribe:Inscribe) {
   const cloth=new GeoAcc(), weights:number[]=[];
   standard(w,cloth,weights,-4.37,24.775,-1,1);
   standard(w,cloth,weights,5.23,24.875,1,1);
@@ -147,6 +160,6 @@ export function avenue(w:Workshop) {
   w.world.scenery.add(royal);
   paving(w);
   verges(w);
-  shops(w);
+  shops(w,inscribe);
   contact(w);
 }

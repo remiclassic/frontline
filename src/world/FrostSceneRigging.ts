@@ -2,7 +2,7 @@ import {Color} from 'three/webgpu';
 import {mulberry32} from '../core/math';
 import type {V3} from '../render/creatures/Sculpt';
 import {frostBridges,frostBuildings,frostWalks} from './Frostfall';
-import {frostLantern} from './FrostfallArchitecture';
+import {frostLantern,stationClock} from './FrostfallArchitecture';
 import {Art,type Band,type StreetBatch,type StreetSheet} from './FrostSceneArt';
 import {MAT_METAL} from './Colliders';
 import {UNIT} from './Geo';
@@ -129,6 +129,7 @@ function standards(city:FrostWorks,sheet:StreetSheet){
   for(const [x,z,across,r,base,mark] of rows){
     const p=basis(x,z,across),a=city.acc(x,z),f=sheet.at(x,z);
     const top=base+(base>9?5.72:6.59);
+    if(across && base>9 && mark===Art.Star)stationClock(a,x,top,z);
     for(const s of signs){
       const [u,,v]=p(r*s,0,0),arm=(r-1.37)*s,side=across?1:-1;
       a.prim(UNIT.cyl6,u,(base+top)/2,v,.262,top-base,.262,iron);

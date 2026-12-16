@@ -2,6 +2,7 @@ import { Color, Vector3 } from 'three/webgpu';
 import { loft, tri, type V3 } from '../render/creatures/Sculpt';
 import { UNIT, type GeoAcc } from './Geo';
 import type { WonderSite } from './Wonders';
+import { gonfalon } from './WonderCraft';
 
 const soot = 0x302a2c, slate = 0x384052, stone = 0x9a8875, limestone = 0xd4c1a3;
 const cedar = 0x653e2b, copper = 0xb77235, gold = 0xeeb24f, steel = 0x494746;
@@ -87,6 +88,23 @@ function chapel(w: WonderSite) {
   a.prim(UNIT.prism,0,y+23.3,0,17.44,11.08,6.72,stone,0,pi/2);
   for (const side of sides) {
     const z = side*6.5;
+    // An iron screen wraps the fixed piers above the nave. The lancets
+    // remain exposed at street level beneath the falling banners.
+    for(const face of sides) {
+      const x=face*3.3, k=side*8.47;
+      a.box(x,y+14.74,k,1.11,10.86,1.41,slate);
+      for(const h of [11.14,17.88,20.14])a.box(x,y+h,k,1.43,.51,1.64,copper);
+      a.prim(UNIT.cone4,x,y+23.28,k,2.52,6.24,2.52,slate,0,pi/4);
+      a.prim(UNIT.ico,x,y+26.36,k,.56,1.23,.56,light);
+      beam(a,[x,y+12.15,k],[face*2.67,y+20.94,side*5.93],.72,slate);
+      beam(a,[x,y+20.22,k],[face*2.67,y+21.14,side*5.99],.41,limestone);
+      gonfalon(a,[face*3.94,y+19.98,k],face*pi/2,2.84,9.62,0x78182d,'spire');
+      for(let j=0;j<3;j++){
+        const h=17.03+j*1.34;
+        a.box(face*3.55,y+h,side*5.58,.24,.78,.78,soot,Math.PI/4);
+        a.box(face*3.69,y+h,side*5.58,.14,.39,.39,light,Math.PI/4);
+      }
+    }
     a.box(0,y+12.86,z,6.7,.67,5.24,stone);
     a.box(0,y+.59,z,6.24,1.26,5.22,steel);
     a.box(0,y+1.23,z,6.38,.24,5.4,limestone);
@@ -133,6 +151,19 @@ function chapel(w: WonderSite) {
       const x = side*(7.22+i*4.78);
       for (const end of sides) {
         const k=z+end*3.79;
+        const lower=i===2?3.14:5.47;
+        ribs.box(x,y+lower*.5,k,.73,lower,.74,stone);
+        ribs.box(x,y+lower,k,1.23,.49,1.26,limestone);
+        ribs.prim(UNIT.cone4,x,y+lower+1.77,k,1.47,3.22,1.47,slate,0,pi/4);
+        if(i===0) {
+          beam(ribs,[x,y+5.46,k],[side*3.16,y+13.04,side*8.54],.73,slate);
+          beam(ribs,[x,y+4.55,k],[side*3.16,y+12.68,side*8.54],.37,limestone);
+        }
+        if(i<2) {
+          const endX=x+side*4.78, mid=x+side*2.39;
+          beam(ribs,[x,y+4.56,k],[mid,y+7.03,k],.41,slate);
+          beam(ribs,[mid,y+7.03,k],[endX,y+(i===0?4.56:3.31),k],.41,slate);
+        }
         beam(ribs,[x,y+1,k],[x,y+4.39,k],.26,cedar);
         const fraction = i===2 && end===side ? .42 : 1;
         beam(ribs,[x,y+4.27,k],[x,y+4.27+fraction*3.48,k+fraction*(z-k)],.31,soot);

@@ -39,6 +39,7 @@ function royalPass(angle:number) {
 function relief(farther: boolean) {
   const { seed, border, dunes } = MAP.terrain;
   const key = seed + (farther ? 414 : 365);
+  const carved = MAP.id!=='warcamp' && MAP.id!=='kingsfall' && MAP.id!=='frostfall';
   const hot = !!dunes;
   const north = MAP.weather.precip === 'snow';
   const humid = MAP.vegetation.treeA === 'jungle' || MAP.vegetation.treeA === 'palm';
@@ -65,6 +66,14 @@ function relief(farther: boolean) {
     let elevation = lerp(profile[a],profile[a+1],s-a) * (.78 + .32*mass) + (crag-.5)*.065;
     if (!farther) elevation = .25 + .53*mass + .24*rib + .075*crag;
     if (hot || humid) elevation = .22 + .63*smoothstep(.42,.73,elevation) + .064*rib + .025*crag;
+    // Fold the upper ridge into spurs with steep flanks. The incision runs
+    // down the whole cliff, then tapers away into the wooded foothills.
+    const fold = carved ? Math.abs(crag*2-1)-.29 + (cut-.27)*.92 : 0;
+    if (carved) {
+      const cutDepth = hot ? .12 : humid ? .095 : alpine ? .18 : .15;
+      elevation += cutDepth * fold * smoothstep(.25,.64,elevation);
+      if (farther && alpine) elevation += .083*smoothstep(.58,.9,elevation);
+    }
     // Open sea between isolated offshore headlands.
     const island = .43*smoothstep(.5,.82,mass) * smoothstep(.14,.57,rib);
     const land = lerp(1, island, sea);
@@ -81,19 +90,19 @@ function relief(farther: boolean) {
     for (let j = 0; j < steps.length; j++) {
       const [radius,f] = steps[j], scatter = hash2(i,j,key+21)-.5;
       const taper = Math.sin(Math.PI*f);
-      const fault = .14*(rib-.5) + .13*(crag-.5) - .13*(cut-.28);
+      const fault = .14*(rib-.5) + .13*(crag-.5) - .13*(cut-.28) + fold*.12;
       const terrace = hot || humid ? (f>.72 ? .14 : -.062) * taper : 0;
       const h = (elevation * (f+terrace) + (fault + scatter*.032)*taper) * heightHere;
       // Ease the rectangular boundary into a rounded ridge. The small
       // tangential shift fans out the lower ends of each spur.
       const round = lerp(edge, WORLD_HALF*1.18, f*(farther ? .93 : .31));
-      const r = round + radius + (mass-.5)*(farther?107:58)*f + (rib-.5)*34*taper + 9*scatter;
+      const r = round + radius + (mass-.5)*(farther?107:58)*f + ((rib-.5)*34 - fold*(farther?69:21))*taper + 9*scatter;
       const slide = (mass-.5)*(1-f)*(farther ? 120 : 22) + scatter*(farther ? 6 : 2);
       row.push([dx*r+dz*slide, h - (j===0?19:5), dz*r-dx*slide]);
     }
     grid.push(row);
   }
-  return { grid, crown, height, key, hot, north, humid, alpine };
+  return { grid, crown, height, key, hot, north, humid, alpine, carved };
 }
 
 /** Forest silhouettes at distances above the last regular tree LOD. Each
@@ -159,18 +168,29 @@ export function mountainRanges() {
   for (let sector = 0; sector < sectors; sector++) {
     const a = new GeoAcc();
     for (const [layer,band] of bands.entries()) {
-      const { grid, crown, height, key, hot, north, humid, alpine } = band;
+      const { grid, crown, height, key, hot, north, humid, alpine, carved } = band;
       const line = (north ? .48 : MAP.id==='warcamp' ? .57 : .69)*height;
       for (let i=sector*stride;i<(sector+1)*stride;i++) {
         const col = grid[i], next = grid[(i+1)%count];
+        // One extra break in exposed high crests. Share it between both
+        // faces of the ridge to keep a closed silhouette from every bearing.
+        const left=col[crown], right=next[crown], split=hash2(i,5,key+6);
+        let spur: V3 | undefined;
+        if (carved && layer && split>.36 && Math.min(left[1],right[1])>height*.48) {
+          const t=.25+.51*hash2(i,6,key+6);
+          const step=hot ? .022 : alpine ? .057 : .039;
+          spur=[lerp(left[0],right[0],t), lerp(left[1],right[1],t)+height*step*(split-.6)*2,
+            lerp(left[2],right[2],t)];
+        }
         for (let j=0;j<=crown;j++) {
           const p=col[j], q=col[j+1], r=next[j], s=next[j+1];
           const sample = hash2(i,j,key);
           const tone = (mid: THREE.Vector3, n: THREE.Vector3) => {
             const drift = clamp(n.y,0,1);
+            if (carved && MAP.id==='emberfall') return drift>.68 ? 0x9b5948 : drift>.34 ? 0x643848 : 0x37283d;
             if (hot) {
               const bed = Math.floor(mid.y*.069 + .7*Math.sin(mid.x*.022)) % 4;
-              return drift>.69 ? 0xd49e68 : [0x995845,0xac6442,0xb36b52,0x975844][Math.max(0,bed)];
+              return drift>.69 ? 0xe3a361 : [0x874049,0xb15230,0xcc7247,0x914043][Math.max(0,bed)];
             }
             if (!layer) {
               if (north && drift>.48) return 0xa9c0d9;
@@ -183,8 +203,12 @@ export function mountainRanges() {
             if (humid) return drift>.56 ? 0x34584b : 0x394a55;
             return drift>.73 ? 0x85829a : drift>.42 ? 0x645f7b : 0x454964;
           };
-          const shade = .88 + sample*.22;
-          if (sample>.5) {
+          const shade = carved ? .81 + sample*.34 : .88 + sample*.22;
+          if (spur && j===crown-1) {
+            tri(a,p,q,spur,tone,shade); tri(a,p,spur,r,tone,shade); tri(a,r,spur,s,tone,shade);
+          } else if (spur && j===crown) {
+            tri(a,p,q,spur,tone,shade); tri(a,spur,q,s,tone,shade); tri(a,r,spur,s,tone,shade);
+          } else if (sample>.5) {
             tri(a,p,q,r,tone,shade); tri(a,r,q,s,tone,shade);
           } else {
             tri(a,p,q,s,tone,shade); tri(a,p,s,r,tone,shade);

@@ -34,7 +34,7 @@ interface Group {
 }
 
 /** distances in metres; the quality preset sets them, touch devices take 70 % */
-export interface VegRanges { near: number; mid: number; grassNear: number; grassKeep: number }
+export interface VegRanges { near: number; mid: number; grassNear: number; grassKeep: number; sparse?: boolean }
 
 /** A sector can have several empty detail levels. Exclude them before Three
  * sorts and prepares materials for each pass. Keep visible for the distance
@@ -97,8 +97,9 @@ export class VegLod {
       near: r.near * k * scale, mid: r.mid * k * scale,
       grassNear: Math.min(60, r.grassNear * scale) * k,
       grassKeep: Math.min(1, r.grassKeep * scale) * (touch ? 0.6 : 1),
+      sparse: r.sparse,
     };
-    if (nr.near === this.r.near && nr.mid === this.r.mid && nr.grassNear === this.r.grassNear && nr.grassKeep === this.r.grassKeep) return;
+    if (nr.near === this.r.near && nr.mid === this.r.mid && nr.grassNear === this.r.grassNear && nr.grassKeep === this.r.grassKeep && nr.sparse===this.r.sparse) return;
     this.r = nr;
     this.t = 0;
     for (const field of this.cover) field.invalidate();

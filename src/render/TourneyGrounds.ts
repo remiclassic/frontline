@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../core/math';
-import { GeoAcc, sharedMat, UNIT } from '../world/Geo';
+import { GeoAcc, UNIT } from '../world/Geo';
+import { venueMat } from './Look';
 import { fin, loft, mix, quad, ring, shade, transformSince, tri, type V3 } from './creatures/Sculpt';
 import { grassTuft, pine, rock } from './creatures/Woodland';
 import { rowDepth, rowHeight, rows, TourneyCrowd, TOURNEY_SEATS } from './TourneyCrowd';
@@ -368,7 +369,7 @@ export class TourneyGrounds {
     this.update(0);
   }
   private mesh(source:GeoAcc,name:string,shadow:boolean) {
-    const m = new THREE.Mesh(source.build(),sharedMat);
+    const m = new THREE.Mesh(source.build(),venueMat);
     m.name = name;
     m.castShadow = m.receiveShadow = shadow;
     this.root.add(m);

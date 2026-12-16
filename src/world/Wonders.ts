@@ -173,7 +173,7 @@ function causeway(w: Omit<WonderSite,'vista'>, x:number, z:number, sign:number) 
 /** A double string of signal pennants hangs between the existing sentry towers.
  * Keep the full road, the parking bays and the overhead lane for tall vehicles open. */
 export function departure(w: Omit<WonderSite,'vista'>, x:number, z:number, sign:number, cloth:number, trim:number) {
-  causeway(w,x,z,sign);
+  if (w.map.id !== 'kingsfall' || sign < 0) causeway(w,x,z,sign);
   const tx=x+15*sign;
   const y0=w.h(tx,z-25)+9.35, y1=w.h(tx,z+25)+9.35;
   for(const s of [-1,1]) {

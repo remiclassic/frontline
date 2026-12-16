@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { LOOK, worldMat } from './Look';
+import { LOOK, sectionMat, worldMat } from './Look';
 import { drawbridgeDeck, doorPanel, rearTruss } from '../world/GateJoinery';
 import { UNIT, release, GeoAcc } from '../world/Geo';
 import { quad, type V3 } from './creatures/Sculpt';
@@ -42,7 +42,15 @@ function hayBale() {
 /** Keep both hoops and the off-centre bung rigidly attached during a tumble. */
 function barrel() {
   const a=new GeoAcc().prim(UNIT.cyl16,0,0,0,.76,1.15,.76,0xffffff);
-  for (const side of [-1,1]) a.prim(UNIT.cyl16,0,side*.345,0,.802,.075,.802,0x838080);
+  for (const side of [-1,1]) {
+    a.prim(UNIT.cyl16,0,side*.345,0,.802,.075,.802,0x838080);
+    a.prim(UNIT.cyl16,0,side*.55,0,.78,.058,.78,0x6f7075);
+    a.prim(UNIT.cyl16,0,side*.577,0,.69,.013,.69,0xc4ac8c);
+    for(let i=0;i<4;i++){
+      const t=i*Math.PI/2+.196;
+      a.prim(UNIT.ico,Math.sin(t)*.396,side*.345,Math.cos(t)*.396,.057,.049,.058,0xe6ba82);
+    }
+  }
   return a.prim(UNIT.cyl,.23,.58,0,.12,.032,.12,0x716968).build();
 }
 
@@ -111,9 +119,8 @@ export class DynProps {
   constructor(scene: THREE.Scene, private dyn: DynamicWorld) {
     scene.add(this.group);
     if(dyn.shells.length) this.buildings=new ShellView(this.group,dyn.shells,solid);
-    let painted: THREE.MeshLambertMaterial | undefined;
+    const painted=worldMat;
     if (dyn.bridges.length) {
-      painted = new THREE.MeshLambertMaterial({vertexColors:true});
       this.decks=new THREE.InstancedMesh(drawbridgeDeck(MAP.weather.precip),painted,dyn.bridges.length);
       this.decks.castShadow=this.decks.receiveShadow=true;
       this.group.add(this.decks);
@@ -146,7 +153,6 @@ export class DynProps {
       }
     }
     if(this.rampartSlots.size){
-      painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
       const batch=(geometry:THREE.BufferGeometry,count:number,name:string)=>{
         const mesh=new THREE.InstancedMesh(geometry,painted,count);
         mesh.name=name;
@@ -165,7 +171,6 @@ export class DynProps {
       const roofs=this.gables=new THREE.InstancedMesh(UNIT.prism,solid,this.roofSlots.size);
       roofs.castShadow=roofs.receiveShadow=true;
       this.group.add(roofs);
-      painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
       this.trusses=new THREE.InstancedMesh(rearTruss(),painted,this.roofSlots.size);
       this.trusses.receiveShadow=true;
       this.group.add(this.trusses);
@@ -173,13 +178,16 @@ export class DynProps {
     if (this.crateSlots.size) {
       const a = new GeoAcc();
       for (const side of [-1,1]) {
+        for (const y of [-.43,.43]) {
+          a.box(0,y,side*.509,1.01,.084,.027,0x96683f);
+          a.box(side*.509,y,0,.027,.084,1.01,0x865a37);
+        }
         a.box(side*0.321,0,0,0.091,1.04,1.088,0x75624d);
         a.box(0,0.28,side*0.534,0.235,0.13,0.063,0xcf9d55);
         a.box(0,0.29,side*0.568,0.146,0.056,0.026,0x473321);
         a.box(side*0.519,0.24,0,0.064,0.22,0.178,0xffc368);
         a.box(side*0.548,0.24,0,0.024,0.065,0.109,0x42392f);
       }
-      painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
       this.straps=new THREE.InstancedMesh(a.build(),painted,this.crateSlots.size);
       this.straps.receiveShadow=true;
       this.group.add(this.straps);
@@ -187,13 +195,24 @@ export class DynProps {
     if (this.pineSlots.size) {
       const a=new GeoAcc();
       crown(a,MAP.weather.precip==='snow');
-      painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
       this.crowns=new THREE.InstancedMesh(a.build(),painted,this.pineSlots.size);
       this.crowns.castShadow=true;
       this.group.add(this.crowns);
     }
     if (dyn.sections.length) {
-      this.masonry=new THREE.InstancedMesh(UNIT.box,solid,dyn.sections.length*4+this.fractureLimit*6);
+      // Reuse the existing four slots per section. The phase stays in local
+      // metres, even when the gate swings or the loose pieces move.
+      const count=dyn.sections.length*4+this.fractureLimit*6;
+      const size=new THREE.InstancedBufferAttribute(new Float32Array(count*4),4);
+      for (const b of dyn.sections) {
+        const timber=b.kind==='gate'||b.kind==='crate'||b.kind==='pine'||b.material===MAT_WOOD;
+        const finish=timber ? -1 : (b.kind==='wall' || b.kind==='rampart') && b.material!==MAT_METAL ? 1 : 0;
+        size.setXYZW(b.id*4,b.w,b.h,b.d,finish);
+        for(let i=1;i<4;i++)size.setXYZW(b.id*4+i,b.w,.3,b.d,timber?-1:0);
+      }
+      const box=UNIT.box.clone().setAttribute('sectionSize',size);
+      this.masonry=new THREE.InstancedMesh(box,sectionMat,count);
+      this.masonry.name='Breakable sections';
       this.masonry.count=dyn.sections.length*4;
       this.masonry.castShadow=this.masonry.receiveShadow=true;
       this.group.add(this.masonry);
@@ -218,7 +237,6 @@ export class DynProps {
       this.group.add(this.glass);
     }
     if (dyn.doors.length) {
-      painted ??= new THREE.MeshLambertMaterial({vertexColors:true});
       this.doors = new THREE.InstancedMesh(doorPanel(),painted,dyn.doors.length);
       this.doors.name = 'Doors';
       this.doors.castShadow=this.doors.receiveShadow=true;
@@ -603,7 +621,7 @@ export class DynProps {
     for (const span of this.spans.values()) span.geometry.dispose();
     this.trusses?.geometry.dispose();
     this.trusses?.dispose();
-    ((this.crowns ?? this.straps ?? this.doors ?? this.decks ?? this.trusses ?? this.ramparts)?.material as THREE.Material | undefined)?.dispose();
+    this.masonry?.geometry.dispose();
     for (const mesh of [this.ramparts,this.lanterns,this.seals]) {
       mesh?.geometry.dispose();
       mesh?.dispose();

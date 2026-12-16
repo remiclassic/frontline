@@ -4,8 +4,10 @@ import type { MapDef } from '../world/MapDef';
 import type { WorldBuilder } from '../world/WorldBuilder';
 import { type Frame, hearth, lantern, lookout, stores, aidSign } from '../world/CampDetails';
 import { market, windmill, millWheel } from '../world/Settlement';
+import { tileRoof } from '../world/BuildingFinish';
 import { masonry, spire } from '../world/Keep';
 import { flowingFlag } from '../world/Standards';
+import { blossomTree } from '../world/Orchard';
 import { type GeoAcc, UNIT } from '../world/Geo';
 import { type PathBed } from '../world/ForestFloor';
 import { type ColliderWorld, MAT_WOOD } from '../world/Colliders';
@@ -74,8 +76,10 @@ export const CAMP_MAP: MapDef = {
 };
 
 export interface Workshop {
-  world: WorldBuilder;
-  col: ColliderWorld;
+  /** Atlas scenery never updates the playable avenue's contact surfaces. */
+  miniature?:boolean;
+  world: Pick<WorldBuilder,'scenery'|'pendants'|'smokers'|'grass'|'box'|'tent'> & {veg?:WorldBuilder['veg']};
+  col: { [K in 'addBox'|'addCyl']:(...args:Parameters<ColliderWorld[K]>)=>void };
   frame(x:number,z:number,yaw:number):Frame;
   acc(x:number,z:number):GeoAcc;
   plant(type:string,x:number,y:number,z:number,s:number,sy:number,ry:number,r:number,g:number,b:number):void;
@@ -92,7 +96,7 @@ export type Inscribe = (f:Frame, text:string, x:number, y:number, z:number, widt
 
 /** Cedar signboards share one canvas atlas and a single draw. The wooden
  * frames are part of the district mesh, so their shadows are cheap. */
-function signboards(world:WorldBuilder) {
+function signboards(world:Workshop['world']) {
   const lettering:{ text:string; corners:V3[] }[]=[];
   const inscribe:Inscribe=(f,text,x,y,z,width)=>{
     const h=width*.19;
@@ -289,14 +293,11 @@ function lodge(w:Workshop, p:Place, sign:Inscribe, roof:number, height:number, r
       f.beam(t*(half*.656),height,t*.12,height+rise*.819,z-.04,.149,timber);
       b(t*half*.45,height,z-.05,.159,rise*.52,.137,timber);
     }
-    for(let i=1;i<6;i++) {
-      const dx=(half+.781)*i/6;
-      b(t*dx,height+rise*(1-i/6)-.023,v,.081,.098,9.961,shade(roof,.774));
-    }
   }
   b(0,height-.289,front+.141,half*2+.877,.336,.524,dark);
   b(0,height-.107,v-3,half*2,.138,.234,dark);
   f.prism(0,height-.01,v,half*2+1.56,rise,9.858,roof);
+  tileRoof(a,(u,y,z)=>point(f,u,y,z),half+.78,height-.01,rise,v-4.928,v+4.928,roof,Math.round(cx+cz*29));
   w.col.addBox(...f.w(0,v),half+.78,4.928,p.yaw,f.y0+height-.01,f.y0+height+rise,MAT_WOOD);
   // Paired eyebrow dormers on the street-facing slope of the two lodges.
   if(p.id==='barracks'||p.id==='tavern'||p.id==='armory'){
@@ -472,8 +473,8 @@ function services(w:Workshop,sign:Inscribe) {
   for (const [id,c] of [['market',pine],['tailor',0x643564]] as const){
     const p=site(id), f=frame(p.x,p.z,p.yaw),a=acc(p.x,p.z);
     const box=(x:number,z:number)=>frame(...f.w(x,z),p.yaw);
-    market(box(-2.392,-BUILDING_OFFSET.stalls),a,p.yaw,c);
-    if (id==='market') market(box(2.392,-BUILDING_OFFSET.stalls),a,p.yaw,crimson);
+    market(box(-2.392,-BUILDING_OFFSET.stalls),a,p.yaw,c,'rain');
+    if (id==='market') market(box(2.392,-BUILDING_OFFSET.stalls),a,p.yaw,crimson,'rain');
     else {
       for (const t of sides) f.box(2.392+t*1.638,0,-3.96,.176,3.137,.172,dark,true);
       f.box(2.39,2.85,-3.96,3.486,.117,.18,oak,false);
@@ -558,6 +559,7 @@ function gatehouse(w:Workshop,sign:Inscribe) {
     }
     for (const h of [.32,2.73,5.117,7.929]) f.box(x,h,0,5.14,.288,4.626,dark,false);
     f.prism(x,8.154,0,5.39,2.513,5.39,wine);
+    tileRoof(w.acc(x,gateZ),(u,y,z)=>point(f,x+u,y,z),2.695,8.154,2.513,-2.693,2.693,wine,t*41);
     f.box(x,10.61,0,.178,2.402,.192,dark,false);
     pennant(w,x,f.y0+12.33,gateZ,.95);
     for(const s of sides){
@@ -572,6 +574,7 @@ function gatehouse(w:Workshop,sign:Inscribe) {
   }
   f.box(0,5.9,0,10.15,1.151,5.189,dark,true,MAT_WOOD);
   f.prism(0,7.01,0,5.657,1.531,10,crimson,Math.PI/2);
+  tileRoof(w.acc(x,gateZ),(u,y,z)=>point(f,z,y,-u),2.8285,7.01,1.531,-4.996,4.996,crimson,234);
   sign(f,'Crown Gate',0,6.383,2.655,5.41);
   sign(w.frame(0,gateZ,0),'The Warcamp',0,6.383,2.655,5.41);
 }
@@ -625,7 +628,12 @@ function gardens(w:Workshop) {
     }
   }
   for(const s of sides) {
-    if(s===1)tree(12.94,12.188,'bush',1.02,true);
+    if(s===1) {
+      tree(12.94,12.188,'bush',1.02,true);
+      const bed=w.frame(12.94,12.188,0);
+      blossomTree(acc(12.94,12.188),12.94,bed.y0,12.188,1.03,-1.9,'lilac');
+      w.col.addCyl(12.94,12.188,.3,bed.y0,bed.y0+3.9,MAT_WOOD);
+    }
     tree(s*12.483,-11.426,'fir',s===1?.785:.481,true);
     if(s<0) tree(-20.57,-17.684,'pine',1.057);
     else tree(24.5,-25,'pine',1.057);
@@ -646,9 +654,9 @@ function gardens(w:Workshop) {
   world.scenery.add(millWheel(...point(mill,0,7.886,3.862),.825,false));
 }
 
-export function buildSettlement(w: Workshop) {
-  const {world, paths} = w;
-  const {inscribe,finish}=signboards(world);
+/** Shared by the playable valley and its scale model in Valen. */
+export function buildCourtyard(w: Workshop) {
+  const {inscribe,finish}=signboards(w.world);
   citadel(w,inscribe);
   command(w,inscribe);
   plaza(w,inscribe);
@@ -656,9 +664,15 @@ export function buildSettlement(w: Workshop) {
   services(w,inscribe);
   foundry(w,inscribe);
   gatehouse(w,inscribe);
-  footbridge(w);
   gardens(w);
-  avenue(w);
+  avenue(w,inscribe);
+  finish();
+}
+
+export function buildSettlement(w: Workshop & {world: WorldBuilder}) {
+  const {world,paths}=w;
+  buildCourtyard(w);
+  footbridge(w);
   for(const p of GATHER_SITES){
     if(p.deck!==undefined)continue;
     const y=w.frame(p.cx,p.cz,0).y0;
@@ -668,5 +682,4 @@ export function buildSettlement(w: Workshop) {
   paths.push([0,0,9,10],[0,-21,9,6],[65,0,19,32],[-42,-20,10,16]);
   paths.push([-62,23,13,11.5]);
   world.radioTower(82,43);
-  finish();
 }

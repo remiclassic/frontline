@@ -1,6 +1,6 @@
 import { hash2, TAU } from '../core/math';
 import { tri, type V3 } from '../render/creatures/Sculpt';
-import { limb, polar, roots } from './Botany';
+import { bole, leafLight, limb, polar, roots } from './Botany';
 import type { Level } from './Forest';
 import type { GeoAcc } from './Geo';
 
@@ -13,12 +13,22 @@ const fall=[0x613044,0x9c3741,0xdb632b,0xffad49];
 /** Broad horizontal fans of leaves. Break up the lower silhouette into
  * cascades of smaller fans, concentrating the warm colour on the ridges. */
 function fan(g:GeoAcc, at:V3, r:number, h:number, c:number[], seed:number, lod:Level) {
+  const first=g.nor.length;
   const [x,y,z]=at, n=[10,6,4][lod], angle=TAU*hash2(seed,17);
   const peak=polar(angle,.23*r,y+h,x,z), keel:V3=[x,y-h*.66,z];
   const point=(i:number,d:number,t:number,s=0)=>polar(angle+i*TAU/n+s,d*r,y+h*t,x,z);
-  const rim=(i:number)=>point(i%n,.81+hash2(i%n,seed,4)*.42,hash2(i%n,seed,2)*.55-.4);
+  const rim=(i:number)=>point(i%n,.76+hash2(i%n,seed,4)*.46,hash2(i%n,seed,2)*.61-.39);
   for(let i=0;i<n;i++){
     const a=rim(i), b=rim(i+1), shade=.74+hash2(i,seed,3)*.44;
+    if(lod===1 && r>3.5 && i%2===0) {
+      // Preserve the hanging scallops on the main tiers at distance.
+      const edge=point(i+.54,1.06,-.4-.27*hash2(i,seed,7));
+      tri(g,keel,a,edge,c[0],shade);
+      tri(g,keel,edge,b,c[1],shade);
+      tri(g,peak,b,edge,c[1],shade);
+      tri(g,peak,edge,a,c[2],shade*1.16);
+      continue;
+    }
     tri(g,keel,a,b,c[i%3?0:1],shade);
     if(lod){
       tri(g,peak,b,a,c[i%3?2:3],shade);
@@ -28,7 +38,7 @@ function fan(g:GeoAcc, at:V3, r:number, h:number, c:number[], seed:number, lod:L
     tri(g,peak,next,top,c[3],shade);
     tri(g,top,b,a,c[1],shade);
     tri(g,top,next,b,c[2],shade);
-    const slit=point(i+.48,.97,.08), tip=point(i+.29,1.13,-.56);
+    const slit=point(i+.48,.97,.08), tip=point(i+.29,1.13,-.32-.43*hash2(seed,i,39));
     tri(g,top,slit,tip,c[2],shade);
     tri(g,top,tip,a,c[2],shade*.94);
     tri(g,a,tip,slit,c[1],shade);
@@ -36,9 +46,10 @@ function fan(g:GeoAcc, at:V3, r:number, h:number, c:number[], seed:number, lod:L
     const bud=point(i+.25,.85,.55), leaf=point(i+.06,1.1,.21);
     tri(g,a,bud,leaf,c[3],shade);
     tri(g,leaf,bud,a,c[2],shade);
-    // Overlapping smaller clumps soften the large facets of the skyline.
-    if(i%2===0) fan(g,point(i,.78,.11),r*(.38+.18*hash2(seed,i,9)),h*.82,c,seed+i,1);
   }
+  leafLight(g,first);
+  // Overlapping smaller clumps soften the large facets of the skyline.
+  if(!lod)for(let i=0;i<n;i+=2) fan(g,point(i,.78,.11),r*(.38+.18*hash2(seed,i,9)),h*.82,c,seed+i,1);
 }
 
 // Hanging aerial roots, with little luminous calyxes at their tips.
@@ -70,7 +81,8 @@ export function elderFig(g:GeoAcc, lod:Level, seed:number, autumn:boolean) {
   if(lod===2){
     limb(g,base,fork,.65,.51,bark,3);
   }else{
-    limb(g,base,fork,.63,.52,bark,lod?4:9);
+    if(lod) limb(g,base,fork,.63,.52,bark,4);
+    else bole(g,base,fork,.63,.52,bark,seed);
     if(!lod)for(let j=0;j<5;j++){
       const a=angle+j*TAU/5;
       const heel=polar(a,1.69,-.28), mid=polar(a+.39,.63,1.49);

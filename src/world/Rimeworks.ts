@@ -50,6 +50,14 @@ export function buildRimeworks(site:Omit<WonderSite,'vista'>, col:ColliderWorld,
           if(Math.abs(j-half)<1.6)continue;
           f(j-half,y,k*1.71,.16,2.69,.16,tint);
         }
+        // The outer stacks keep their broad colour bands. The lower
+        // refrigerated boxes have guarded vents at the crane end.
+        if(i===0 && Math.abs(x)<=22){
+          const u=half-1.389;
+          f(u,y+.103,k*1.769,1.644,1.583,.08,ink);
+          for(let j=-2;j<=2;j++)f(u,y+.103+j*.261,k*1.821,1.344,.124,.093,slate);
+          f(u,y-.828,k*1.781,1.43,.154,.066,amber);
+        }
         // White three-point icefield crest, visible from both directions.
         f(0,y,k*1.7,2.26,1.62,.08,ink);
         for(const j of [-1,0,1])f(.56*j,y,k*1.75,.32,1.27,.04,snow,j*.46);
@@ -134,7 +142,12 @@ export function buildRimeworks(site:Omit<WonderSite,'vista'>, col:ColliderWorld,
       solid(8*k,-14+j*1.85,11,.3,4.56,3.6);
       deck(k*8,4,j*1.85,11,.8,.3,iron);
       deck(k*8,4.48,j*1.85,11,.16,.34,amber);
-      for(let i=0;i<5;i++)deck(k*(3.6+i*2.2),4,j*1.85,1.98,.54,.32,slate);
+      for(let i=0;i<5;i++){
+        const x=k*(3.6+i*2.2);
+        deck(x,4,j*1.85,1.98,.54,.32,slate);
+        deck(x,4,j*2.017,1.753,.384,.052,ink);
+        for(const u of [-.495,0,.495])deck(x+u,4,j*2.056,.193,.417,.055,amber,-k*.55);
+      }
     }
     for(let i=0;i<12;i++) {
       const x=k*(25.6-(i+.5)*.8), top=.3*(i+1);
@@ -163,6 +176,24 @@ export function buildRimeworks(site:Omit<WonderSite,'vista'>, col:ColliderWorld,
   crane(0,15.5,0,4.92,11,4.9,rust);
   crane(0,17,0,6,3,6,ink);
   crane(0,17,0,6.1,1.82,6.1,teal);
+  for (let i=0;i<4;i++) {
+    const side=frame(0,-24,i*Math.PI/2);
+    for(let j=-2;j<=2;j++){
+      side(1.13*j,17,3.08,1.02,1.47,.13,j===1?lamp:indigo);
+      side(1.13*j,17.08,3.18,1.09,.1,.08,silver);
+    }
+    for(const k of signs) {
+      side(2.83*k,16.31,2.91,.36,8.48,.54,ink);
+      side(2.83*k,20.51,3.21,.42,.94,.14,amber);
+      side(k*1.22,12.79,2.51,.29,5.59,.17,iron,k*.52);
+    }
+    side(0,18.42,3.17,6.42,.29,.57,snow);
+    side(0,15.49,3.14,6.42,.24,.48,amber);
+    side(0,15.81,3.244,6.29,.22,.284,slate);
+    side(0,13.134,2.511,2.49,1.058,.17,ink);
+    for(const k of signs)side(.694*k,13.134,2.641,.679,.23,.126,amber,-k*.571);
+    side(0,13.356,2.662,.36,.36,.143,ice,.785);
+  }
   crane(0,21,0,6.5,1,6.5,amber);
   crane(0,22,-7,5.7,5,6,iron);
   solid(0,-31,5.7,6,24.5,19.5);
@@ -178,6 +209,16 @@ export function buildRimeworks(site:Omit<WonderSite,'vista'>, col:ColliderWorld,
     for(const z of [-33,-11,6])brace(-24,33,z,24.6,.15,ink);
     arm(0,18.4,0,.14,5.8,.14,ink);
     arm(0,21,0,3.4,.87,.91,red);
+    // The cable runs through a pair of exposed flanged sheaves.
+    for(const end of signs) {
+      const x=side*2.229, z=end*1.074;
+      site.acc(0,0).prim(UNIT.cyl,x,floor+20.957,z,1.169,.269,1.169,ink,0,0,Math.PI/2)
+        .prim(UNIT.cyl,x+side*.142,floor+20.957,z,.93,.167,.93,amber,0,0,Math.PI/2)
+        .prim(UNIT.cyl,x+side*.272,floor+20.957,z,.399,.162,.399,iron,0,0,Math.PI/2);
+      brace(z,20.646,0,19.488,.144,silver);
+    }
+    arm(0,16.186,0,.428,1.406,.42,iron);
+    for(const h of [15.974,16.659])arm(0,h,0,.579,.186,.583,amber);
   }
   for(let z=-34;z<=8;z+=3)box(0,21.6,z,3.6,.54,.45,rust);
   solid(0,-13,4.16,42,24.6,21.3);
@@ -190,10 +231,27 @@ export function buildRimeworks(site:Omit<WonderSite,'vista'>, col:ColliderWorld,
     const f=frame(0,0,i*Math.PI/4);
     f(0,12.87,2.43,.21,5,.25,iron);
     f(0,12.87,2.58,.13,1.6,.09,amber);
+    for (const s of signs) {
+      f(.57*s,14.1,2.49,.17,2.01,.26,amber,-s*.57);
+      f(.57*s,11.63,2.49,.17,2.01,.26,amber,s*.57);
+      f(0,12.87+s*1.22,2.6,.38,.38,.17,silver,.785);
+    }
+    f(0,12.87,2.68,.68,.68,.2,ink,.785);
+    f(0,12.87,2.79,.36,.36,.12,ice,.785);
   }
   for(const y of [10.4,15.35]) {
     drum(0,0,y,5.3,.78,iron);
     drum(0,0,y,5.4,.34,amber);
+    for(let i=0;i<16;i++) {
+      const f=frame(0,0,(i+.5)*Math.PI/8);
+      f(0,y,2.653,.328,.57,.126,ink);
+      f(0,y,2.743,.177,.191,.075,silver,.785);
+    }
+  }
+  for(let i=0;i<24;i++) {
+    const t=i*Math.PI/12,h=.43+.86*Math.sin(19*i)**2;
+    site.acc(0,0).prim(UNIT.cone,2.43*Math.sin(t),floor+10.11-h/2,2.43*Math.cos(t),.25,h,.28,
+      i%3?0xafe6ff:0x7ac4f8,Math.PI,t);
   }
 
   // Modular dry-dock walls with ribbed doors, lit transoms and snow caps.

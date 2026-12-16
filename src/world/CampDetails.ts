@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { UNIT, type GeoAcc } from './Geo';
+import { FINISH } from './Finishes';
 import { MAT_SAND, MAT_WOOD } from './Colliders';
 import { shade, tri, quad, type V3 } from '../render/creatures/Sculpt';
 import { CULTURE } from '../render/creatures/Culture';
@@ -64,18 +65,25 @@ export function standard(a:GeoAcc,x:number,y:number,z:number,yaw:number,s:number
       if(c===CULTURE.ironwood) {
         for(let j=0;j<3;j++)face(0,0.21+j*.19,0.17+j*.071,0.51+j*.19,0,0.47+j*.19);
         face(0,.84,.05,.84,0,.99);
+        for(const h of [.494,.691])face(.029,h,.029,h-.102,.167,h+.056,cloth,.015);
       } else if (c===CULTURE.tidewater) {
         face(0,0.23,.281,.642,.017,.64);
         face(0,.718,.375,.635,.15,.868);
         face(0,.718,0,.868,.15,.868);
+        face(.113,.841,.32,.837,.247,.797,cloth,.016);
+        face(.071,.877,.297,.951,.246,.866);
+        face(.001,.232,.098,.165,.001,.113);
       } else if(c===CULTURE.aurora) {
         face(0,.18,.085,.65,0,1);
         face(.026,.485,.346,.36,.052,.65);
         face(.026,.72,.346,.86,.052,.55);
+        face(.059,.571,.344,.612,.059,.666);
+        for(const h of [-1,1])face(.169,.6+h*.158,.289,.6+h*.137,.216,.6+h*.205);
       } else if(c===CULTURE.karst) {
         face(0,.373,.201,.576,0,.821);
         face(0,.18,.065,.35,0,.345);
         face(0,.99,.065,.81,0,.855);
+        face(0,.491,.089,.58,0,.716,cloth,.016);
         for(const j of [-1,1])face(.351,.6+j*.294,.212,.6+j*.077,.133,.6+j*.155);
         face(.395,.6,.235,.565,.235,.628);
       } else {
@@ -85,9 +93,19 @@ export function standard(a:GeoAcc,x:number,y:number,z:number,yaw:number,s:number
         if (c===CULTURE.mdp) {
           face(.331,.584,.416,.26,.42,.521);
           face(.273,.693,.453,.573,.341,.713);
+        } else if(s>.92) {
+          face(0,.104,.095,.237,0,.237);
+          face(0,.24,.189,.157,.122,.263);
+          face(0,.232,0,.267,.137,.261);
+          face(0,.295,.106,.295,.086,.331);
+          face(0,.295,0,.33,.086,.331);
         }
       }
       if (s>1.55) {
+        // Gold cord follows the embroidered hem to a short tassel.
+        face(.396,1.127,.414,1.176,.435,1.112);
+        face(.416,1.15,.374,1.274,.463,1.269);
+        face(.41,1.159,.429,1.267,.453,1.267,shade(trim,.76),.014);
         // Laurel leaves follow the pointed hem.
         for(let i=0;i<6;i++) {
           const t=i/6;
@@ -196,7 +214,7 @@ function dressedInterior(f:Frame,a:GeoAcc,command:boolean,medic:boolean,cloth:nu
 
 
 /** A tied-open pavilion. All extents are local, with the entrance towards +Z. */
-export function campDetails(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:number,role:'command'|'medic'|undefined,canvas:number,cloth:number) {
+export function campDetails(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:number,role:'command'|'medic'|undefined,canvas:number,cloth:number,weather?:'rain'|'snow'|'dust') {
   const command=role==='command', medic=role==='medic';
   const {trim,timber}=palette(cloth);
   const binding=medic?0x205440:role?cloth:shade(canvas,.51);
@@ -226,7 +244,45 @@ export function campDetails(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:nu
       let tone=shade(canvas,1.081-.025*i+.046*Math.cos(1.77*j));
       if(command && (j===-6 || j===5)) tone=shade(cloth,1.23-i*.061);
       if(j===-1 || j===0) tone=shade(tone,.84);
+      if(weather) {
+        if(weather==='snow' && i<2 && j>-6 && j<5) tone=i===0?0xf0f6f8:0xdce0e0;
+        else tone=shade(tone,.912+hash2(j,sign,124)*.147);
+      }
       clothQuad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),tone);
+    }
+    if(weather) {
+      // Narrow bands follow the sag of the existing canvas. Each band
+      // ends at a buckle over a guy post. The entry stays full width.
+      for(const j of [-5,0,5]) {
+        const strap=(i:number,delta:number):V3=>{
+          const [x,y,z]=roof(sign,i/6,(j+delta)/6);
+          return [x,y+.034,z];
+        };
+        for(let i=0;i<6;i++) {
+          const left=sign<0?.089:-.089;
+          quad(a,strap(i,left),strap(i,-left),strap(i+1,-left),strap(i+1,left),shade(binding,1.166));
+        }
+        b(sign*(span+.058),eave-.169,j*.64,.051,.224,.179,trim);
+        b(sign*(span+.089),eave-.127,j*.64,.031,.147,.097,dark);
+      }
+      for(const t of sides) {
+        b(sign*(wall+.054),.103,1.728*t,.097,.276,3.335,binding);
+        b(sign*(wall+.076),.371,1.728*t,.094,.043,3.316,trim);
+        b(sign*(wall+.072),1.124,1.728*t,.071,.571,1.377,shade(canvas,.397));
+        for(let i=0;i<3;i++)
+          b(sign*(wall+.132),1.132+i*.201,1.728*t,.109,.13,1.39,shade(canvas,.804+i*.07));
+      }
+      if(role) {
+        b(sign*(wall-.109),.076,3.516,.168,eave-.113,.184,timber);
+        b(sign*(wall-.109),.098,3.523,.223,.278,.206,binding);
+        b(sign*(wall-.109),.371,3.529,.241,.067,.219,trim);
+        // Gold-thread seams above the opening fan out from the ridge.
+        for(const k of [2,4]) {
+          const u=sign*span*k/7;
+          f.beam(0,apex-.15,u,eave+.02,3.88,.027,shade(canvas,.63));
+          a.prim(UNIT.ico,...p(u,eave+.091,3.912),.089,.177,.078,trim);
+        }
+      }
     }
     for (let i=0;i<7;i++) {
       const pleat=(k:number,side:number)=>p(sign*span*k/7,eave,side*(3.811+.046*(k%2)));
@@ -290,10 +346,43 @@ export function campDetails(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:nu
       const col=k===2?trim:shade(binding,k===0?1.31:1.02);
       clothQuad(fabric(j,k),fabric(j+1,k),fabric(j+1,k+1),fabric(j,k+1),col);
     }
+    if(role) {
+      // Turned standards at the canvas corners. The pennant points back
+      // along the ridge so that the silhouette stays out of the doorway.
+      const u=sign*(span-.08), h=eave+(command?1.53:.96);
+      b(u,eave-.26,3.876,.096,h-eave+.39,.096,timber);
+      for(const v of [eave+.07,h-.58,h])b(u,v,3.876,.157,.107,.157,trim);
+      a.prim(UNIT.ico,...p(u,h+.18,3.876),.19,.39,.19,trim);
+      const flag=(i:number,low:boolean)=>{
+        const t=i/5;
+        return p(u+sign*(t*.62+.15*Math.sin(t*6)),h-.07-.21*t-(low?.52*(1-t*.76):0),3.87-t*1.42);
+      };
+      for(let i=0;i<5;i++)clothQuad(flag(i,false),flag(i,true),flag(i+1,true),flag(i+1,false),i?binding:trim);
+      // Scallops under the embroidered edging, tucked above the opening.
+      for(let i=0;i<7;i++){
+        const [x,h,z]=fabric(i,3), [u,v,w]=fabric(i+1,3);
+        const tip:V3=[(x+u)/2,(h+v)/2-(i<3?.08:.174),(z+w)/2+.052];
+        tri(a,[x,h,z],[u,v,w],tip,binding);
+        tri(a,[u,v,w],[x,h,z],tip,binding);
+        if(i>=3)a.prim(UNIT.ico,...tip,.065,.125,.064,trim);
+      }
+    }
   }
   for(let i=0;i<4;i++) b(0,-.17,3.686+.324*i,2.343,.296-.025*i,.309,i%2?0xa06336:0xb77c4b);
   if(command) {
     f.banner(0,4.163,4.095,1.3,cloth);
+    for(const s of sides) {
+      // Secured bundles of folded awnings either side of the planning desk.
+      for(let j=0;j<3;j++){
+        const x=s*(2.03+(j===2?.19:j*.36)),h=j===2?.5:.189;
+        a.prim(UNIT.cyl,...p(x,h,2.27),.36,1.31,.36,j===2?cloth:canvas,Math.PI/2,yaw);
+        for(const k of sides)a.prim(UNIT.cyl,...p(x,h,2.27+.38*k),.393,.083,.393,dark,Math.PI/2,yaw);
+      }
+      for(let j=0;j<5;j++) {
+        const t=j*.224+.92;
+        f.beam(s*t,eave+.29,s*(t+.46),apex-rise*(t+.46)/span-.21,3.935,.062,trim);
+      }
+    }
     for(const u of [-2.997,-1.648]) b(u,-.21,4.037,.122,2.2,.119,timber);
     chart(f,a,-2.318,.486,4.084,cloth);
     // Twin uprights carry the great standard. Brace the tenons into the ridge truss.
@@ -341,6 +430,10 @@ export function campDetails(f:Frame & {groundedBox:Frame['box']},a:GeoAcc,yaw:nu
       b(x,.032+i*.58,4.361,.463,.422,.045,0xffefcc);
       b(x,.075+i*.58,4.389,.094,.322,.026,binding);
       b(x,.192+i*.58,4.389,.329,.092,.026,binding);
+      if(weather) for(const s of sides) {
+        b(x+s*.341,.006+i*.58,3.947,.077,.565,.855,dark);
+        b(x+s*.341,.339+i*.58,4.386,.109,.109,.034,trim);
+      }
     }
   }
   a.prim(UNIT.ico,...p(0,apex+.102,3.947),.282,.518,.295,trim);
@@ -351,7 +444,7 @@ const greenCase=0x486048;
 
 /** Projecting lantern gallery. The square truss below carries an eight-sided roof. */
 export function lookout(f:Frame,a:GeoAcc,yaw:number,cloth:number,snow:boolean) {
-  const {timber,trim}=palette(cloth);
+  const {timber,trim,c}=palette(cloth);
   const b=(x:number,y:number,z:number,w:number,h:number,d:number,c:number|THREE.Color)=>f.box(x,y,z,w,h,d,c,false);
   const p=(x:number,y:number,z:number)=>at(f,x,y,z);
   for(const u of sides)for (const v of sides) {
@@ -383,6 +476,7 @@ export function lookout(f:Frame,a:GeoAcc,yaw:number,cloth:number,snow:boolean) {
     const beam=(r:number,y:number,w:number,h:number,d:number,col:number|THREE.Color)=>
       a.box(...p(Math.sin(angle)*r,y,Math.cos(angle)*r),w,h,d,col,0,angle+yaw);
     beam(3.07,10.14,2.62,.332,.231,timber);
+    beam(3.194,10.233,2.654,.064,.048,trim);
     beam(3.08,11.17,2.66,.168,.236,trim);
     beam(3.09,10.66,2.61,.083,.169,timber);
     a.box(...e(j,3.293,10.76),.152,1.42,.152,dark,0,yaw+angle);
@@ -400,10 +494,35 @@ export function lookout(f:Frame,a:GeoAcc,yaw:number,cloth:number,snow:boolean) {
       a.box(...e(j,(r+R)*.5,(y+Y)*.5),.122,.107,Math.hypot(r-R,Y-y)+.095,i?dark:timber,Math.atan2(Y-y,r-R),yaw+t);
     }
     beam(3.17,13.021,2.757,.133,.148,trim);
+    if(snow){
+      beam(3.193,13.14,2.711,.136,.232,FINISH.snow[1]);
+      for(const t of sides) {
+        const h=.36+.48*hash2(j,t,442);
+        const pt=p(Math.sin(angle)*3.187+t*.763*Math.cos(angle),13.037-h*.5,
+                   Math.cos(angle)*3.187-t*.763*Math.sin(angle));
+        a.prim(UNIT.cone4,...pt,.152,h,.163,FINISH.snow[1],Math.PI,yaw);
+      }
+    } else {
+      const end=(u:number,h:number,r:number)=>p(r*Math.sin(angle)+u*Math.cos(angle),h,
+        r*Math.cos(angle)-u*Math.sin(angle));
+      // A two-tone pelmet between gallery brackets. Longer scallops on
+      // the desert watchtowers shade the upper third of each light.
+      const tip=c===CULTURE.karst?12.369:12.611;
+      for(const t of sides){
+        const l=t<0?-1.309:0,r=t<0?0:1.309;
+        const drop=(u:number)=>u?12.908:tip;
+        quad(a,end(l,12.997,3.154),end(l,drop(l),3.179),end(r,drop(r),3.179),end(r,12.997,3.154),cloth);
+        quad(a,end(l,drop(l),3.179),end(l,drop(l)-.068,3.194),
+          end(r,drop(r)-.068,3.194),end(r,drop(r),3.179),trim);
+      }
+    }
   }
   a.prim(UNIT.cyl,...p(0,10.114,0),6.711,.438,6.711,timber,0,yaw+Math.PI/8);
   a.prim(UNIT.cyl,...p(0,12.98,0),6.633,.094,6.633,dark,0,yaw+Math.PI/8);
   b(0,14.54,0,.12,3.02,.13,dark);
+  f.cyl(0,15.013,0,.479,.158,trim,false);
+  a.prim(UNIT.cone,...p(0,15.552,0),.88,.716,.863,snow?FINISH.snow[1]:timber,0,yaw);
+  f.cyl(0,15.891,0,.137,.195,trim,false);
   a.prim(UNIT.ico,...p(0,17.619,0),.289,.513,.289,trim);
   f.banner(0,11.195,3.307,2.61,cloth);
 }
@@ -436,9 +555,27 @@ export function stockade(f:Frame,a:GeoAcc,cloth:number,yaw:number,height:(x:numb
     f.box(t*2.342,2.71,.264,.153,.13,.718,dark,false);
     f.banner(t*5.031,3.85,.396,1.49,cloth);
     f.box(t*5.031,2.79,.302,.139,1.167,.157,timber,false);
+    for(const y of [.64,2.671,4.054]) {
+      f.box(t*2.342,y,0,.543,.188,.636,dark,false);
+      f.box(t*2.342,y+.046,.332,.362,.094,.046,trim,false);
+    }
+    f.box(t*2.342,3.987,.838,.203,.212,1.529,dark,false);
+    a.box(...at(f,t*2.342,3.542,.912),.189,.174,1.329,timber,-.767,yaw);
+    f.box(0,4.137,t*1.47,6.83,.18,.177,dark,false);
+    f.box(0,4.244,t*1.545,6.856,.074,.091,trim,false);
+    for(const s of sides) {
+      a.box(...at(f,s*3.319,4.831,t*.775),.167,.149,2.056,timber,t*.685,yaw);
+    }
+    for(let j=0;j<3;j++) {
+      const v=(j+.52)/3;
+      a.box(...at(f,0,5.536-v*1.27,t*v*1.552),6.725,.084,.727,
+        shade(cloth,.715+j*.113),t*.687,yaw);
+    }
   }
   f.box(0,3.943,0,6.21,.293,.871,timber,false);
   f.prism(0,4.18,0,3.04,1.27,6.65,shade(cloth,.77),Math.PI/2);
+  f.box(0,5.444,0,7.01,.182,.229,dark,false);
+  for(const t of sides)f.box(t*3.379,5.403,0,.144,.263,.284,trim,false);
   f.banner(0,4.182,1.541,1.461,cloth);
 }
 
@@ -463,6 +600,14 @@ export function stores(f:Frame,cloth:number) {
     f.box(x,.418,.456,.241,.244,.108,trim,false);
     f.box(x,.499,.512,.138,.071,.034,dark,false);
     f.box(side*1.138,-.24,-.329,.137,2.019,.147,timber,false);
+    // Lift handles and metal corner plates fitted to the two cases.
+    for(const u of sides){
+      f.box(x+u*.539,.632,.422,.099,.195,.067,trim,false);
+      f.box(x+u*.539,.061,.422,.099,.167,.067,FINISH.iron[0],false);
+      f.box(x+u*.127,.314,.494,.039,.146,.061,dark,false);
+    }
+    f.box(x,.295,.502,.289,.046,.061,dark,false);
+    f.box(side*1.138,1.758,-.329,.177,.117,.19,trim,false);
   }
   f.box(0,1.517,-.348,2.51,.154,.21,dark,false);
   for(let i=0;i<5;i++) {
@@ -472,6 +617,10 @@ export function stores(f:Frame,cloth:number) {
     if(i%2)f.box(x+.09,1.818+(i%3)*.145,-.162,.273,.115,.094,0x52473f,false);
   }
   for(let i=0;i<3;i++)f.box(-.79,.861+i*.147,.071,.772,.137,.68,i%2?cloth:0xfad59d,false);
+  for(const sign of sides) {
+    f.box(-.79+sign*.185,.852,.071,.056,.456,.712,FINISH.leather[0],false);
+    f.box(-.79+sign*.185,1.035,.434,.087,.072,.035,trim,false);
+  }
   lantern(f,.273,.929,.139,.992);
 }
 

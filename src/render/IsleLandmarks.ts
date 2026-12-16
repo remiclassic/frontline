@@ -4,9 +4,35 @@ import { fin, loft, ring, tri, type V3 } from './creatures/Sculpt';
 
 const gold = 0xffc353;
 
+// Kingsfall's high abbey. Three unequal belfries echo the gates below.
+// Broad eaves, warm slits and a single pennant read at a few pixels each.
+function abbey(a: GeoAcc) {
+  const slate = 0x283354, limestone = 0xcbb598, scarlet = 0xb82c36;
+  const window = new Color(2.8, 1.14, .24);
+  a.box(.08, .048, -.03, .85, .32, .18, limestone)
+    .prim(UNIT.prism,.08,.277,-.03,.23,.15,.89,slate,0,Math.PI/2)
+    .box(.1,.054,.12,1.02,.22,.094,0x998d80)
+    .box(.1,.17,.12,1.04,.032,.119,limestone);
+  for (const [x,z,r,h,tip] of [
+    [-.365,.08,.066,.226,.368],[-.19,-.04,.093,.394,.605],
+    [.038,-.062,.11,.482,.762],[.228,.065,.075,.323,.529],[.53,.11,.055,.237,.38],
+  ]) {
+    const course = (y:number, width:number) => ring('y',[x,y,z],width*r,width*r,6);
+    const edge = course(h,1.26);
+    loft(a,[course(-.128,1),course(h-.07,.92),course(h-.046,1.24),edge],
+      p => p.y > h-.07 ? 0xb28c5f : limestone);
+    loft(a,[edge,course(h+(tip-h)*.31,.65)],slate,{capEnd:[x,tip,z]});
+    a.box(x,h-.092,z+r,.03,.062,.015,window);
+    if (h > .3) a.box(x,h-.188,z+r,.058,.106,.016,scarlet);
+  }
+  a.box(.038,.783,-.062,.012,.124,.012,gold);
+  fin(a,[.038,.85,-.062],[.038,.78,-.062],[.217,.81,-.028],.01,scarlet);
+}
+
 /** Local +Z faces the valley. Feet extend into the turf so a tilted shelf
  * still supports its skyline. All details share the island's draw. */
-export function landmark(a: GeoAcc, kind: 'keep' | 'gate' | 'spire', accent: number) {
+export function landmark(a: GeoAcc, kind: 'keep' | 'gate' | 'spire' | 'abbey', accent: number) {
+  if (kind === 'abbey') return abbey(a);
   // Bright facets are picked up by the island material even at night.
   const glow = new Color(accent);
   const emission = 3 / (Math.max(glow.r, glow.g, glow.b) || 1);

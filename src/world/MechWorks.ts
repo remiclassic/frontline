@@ -167,6 +167,26 @@ export function arenaSkyline(w:WonderSite) {
   if(snow) {
     // A suspended solar system with three inclined orbital bands.
     for(const side of sides){
+      // Snow-covered spires frame the long axle, with luminous frost
+      // crystals above the two fixed piers.
+      for(const face of sides) {
+        const x=face*3.28,z=side*22.5;
+        a.box(x,y-.42,z,1.76,1.64,9.12,stone)
+          .box(x,y+.43,z,1.87,.29,9.39,ice)
+          .box(face*2.48,y+1.11,z,1.57,1.44,1.52,lapis,0,0,-face*.61);
+        for(const edge of sides){
+          const v=z+edge*3.57;
+          a.prim(UNIT.cyl,x,y+1.53,v,1.48,2,1.48,lapis)
+            .prim(UNIT.cyl,x,y+2.53,v,1.77,.36,1.77,gold)
+            .prim(UNIT.ico,x,y+3.39,v,1.65,2.71,1.65,frost)
+            .prim(UNIT.cone,x,y+6.02,v,2.28,3.06,2.28,ice);
+        }
+        // Cross hairs around the centre bearing.
+        for(let j=0;j<8;j++){
+          const t=TAU*j/8;
+          a.box(face*2.3,y+2+Math.cos(t)*1.53,z+Math.sin(t)*1.53,.19,j%2?.92:1.34,.19,gold,t);
+        }
+      }
       a.box(0,y-1,side*19,3.1,1.8,10,lapis)
         .box(0,y-.05,side*19,3.45,.28,10.41,gold)
         .box(0,y+3,side*22.5,3.37,8.8,3.37,stone)
@@ -188,6 +208,26 @@ export function arenaSkyline(w:WonderSite) {
   }
   // Trussed overhead gantry and counterweighted pressure head.
   for(const side of sides) {
+    // The two boiler houses feed the upper cylinder over the truss. All
+    // of these runs sit above the press and its moving counterweights.
+    const z=side*23;
+    for(const face of sides){
+      const x=face*2.47;
+      a.prim(UNIT.cyl,x,y+8.44,z,3.67,4.53,3.67,bronze)
+        .prim(UNIT.cyl,x,y+13.17,z,2.91,5.1,2.91,steel)
+        .prim(UNIT.cyl,x,y+15.24,z,3.47,.91,3.47,flame)
+        .prim(UNIT.cone,x,y+16.57,z,4.52,2.1,4.52,steel);
+      for(const lift of [6.85,9.84,10.71,13.94,15.82]){
+        const d=lift<11?4.04:3.55;
+        a.prim(UNIT.cyl,x,y+lift,z,d,.34,d,brass);
+      }
+      a.prim(UNIT.cyl,x,y+8.24,side*14.55,1.49,16.91,1.49,bronze,Math.PI/2);
+      for(let j=0;j<5;j++) {
+        const v=side*(7.43+j*3.07);
+        a.prim(UNIT.cyl,x,y+8.24,v,1.83,.41,1.83,brass,Math.PI/2)
+          .box(x,y+6.47,v,.58,2.12,.58,steel);
+      }
+    }
     for(const lift of [0,5]) {
       a.box(side*3,y+lift,0,1.1,1.22,57,steel)
         .box(side*3,y+lift+.6,0,1.18,.19,57.23,brass);

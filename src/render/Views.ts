@@ -27,6 +27,7 @@ import { distantWalk } from './DistantGait';
 import { CameraSweep, equipmentContact } from '../player/CameraSweep';
 import type { Door } from '../world/Dynamic';
 import { CharacterRig } from './creatures/CharacterRig';
+import { speakingHead } from './creatures/Faces';
 import { fin, loft, ring } from './creatures/Sculpt';
 import { characterMid, CLASS_CHARACTER } from './creatures/Species';
 import { idleLoad } from './creatures/MotionStyle';
@@ -603,6 +604,34 @@ export class EntityViews {
   readonly animationCounts={solved:0,skipped:0,distant:0};
   /** The currently displayed rig, including any full-body performance. */
   actor(s:Soldier){return this.soldiers.find(v=>v.s===s);}
+  private createRig(v:SoldierView) {
+    const s=v.s;
+    const rig=WOODLAND && CLASS_CHARACTER[s.cls] ? new CharacterRig(s,v.look) : new SoldierRig(s,v.look);
+    v.root.add(rig.root);
+    this.batch?.adopt(rig.root);
+    return rig;
+  }
+  /** Include one real near model in the renderer's deployment warm-up.
+   * The flowing cape and skinned wrists bypass the distant actor batch.
+   * Retain the model for play but don't bias the initial distance test. */
+  prepareCloseActor() {
+    if(!WOODLAND)return;
+    const v=this.soldiers.find(view=>view.s.isPlayer && CLASS_CHARACTER[view.cls])
+      ?? this.soldiers.find(view=>CLASS_CHARACTER[view.cls]);
+    if(!v || v.rig)return;
+    v.rig=this.createRig(v);
+    if(v.rig instanceof CharacterRig) {
+      v.rig.prepareCape();
+      // The first field celebration uses a jaw morph outside the rigid
+      // batch. Keep its shader resident between short-lived performers.
+      const head=new THREE.Mesh(speakingHead(v.rig.character,v.rig.joints.head.geometry),sharedMat);
+      head.name='Celebration shader warm-up';
+      head.castShadow=true;
+      head.visible=false;
+      this.group.add(head);
+    }
+    v.rig.root.visible=false;
+  }
   lodScale = 1;
   particleScale = 1;
   reducedMotion = false;
@@ -1183,7 +1212,7 @@ export class EntityViews {
         continue;
       }
       if (near) {
-        if (!v.rig) { v.rig = WOODLAND && CLASS_CHARACTER[s.cls] ? new CharacterRig(s, v.look) : new SoldierRig(s, v.look); v.root.add(v.rig.root); this.batch?.adopt(v.rig.root); }
+        v.rig ??= this.createRig(v);
         if (v.rig instanceof CharacterRig) {
           v.rig.sounds=film||this.reducedMotion?undefined:this.sounds;
           if(v.rig.aura)v.rig.aura.reduced=this.reducedMotion;

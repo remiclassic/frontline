@@ -7,13 +7,16 @@ import { MAT_STONE, MAT_WOOD } from '../world/Colliders';
 import { flowingFlag } from '../world/Standards';
 import { hash2 } from '../core/math';
 import type { Workshop, Inscribe } from './Settlement';
+import { crownGate } from './CrownGate';
 
 const sides=[-1,1];
-const lime=0xc2a483, ivory=0xf5d6a2, ash=0x8e7664, deep=0x554342;
+const lime=0xa299a2, ivory=0xe1c8aa, ash=0x756a79, deep=0x483c4a;
 const oak=0x764331, cedar=0x432934, bronze=0xab6222, brass=0xffb639, gilt=0xffd269;
 const red=0xa4171c, wine=0x620e1e, roof=0xa43329, slate=0x4b3740;
 const flame=new THREE.Color(3.35,1.23,.145);
-const light=new THREE.Color(2.38,1.26,.325);
+const light=new THREE.Color(1.88,.817,.167);
+const banked=new THREE.Color(1.495,.487,.105);
+const paneFace=new THREE.PlaneGeometry(1,1).toNonIndexed();
 type Paint=number|THREE.Color;
 const level=7.75;
 
@@ -35,23 +38,29 @@ function arch(a:GeoAcc,x:number,y:number,z:number,r:number,rise:number,band:numb
   }
 }
 
+/** Glazing and leadwork sit flush on the stone, with solid sills and
+ * reveals only where they project far enough to see their side faces. */
 function windowAt(a:GeoAcc,x:number,y:number,z:number,width:number,h:number,yaw=0) {
   const c=Math.cos(yaw),s=Math.sin(yaw);
-  const pane=(u:number,v:number,d:number,w:number,height:number,depth:number,paint:Paint,roll=0)=>
-    a.box(x+u*c+d*s,y+v,z-u*s+d*c,w,height,depth,paint,0,yaw,roll);
+  const pane=(u:number,v:number,d:number,w:number,height:number,depth:number,paint:Paint,roll=0)=>{
+    const flat=y>12&&depth<.125;
+    const face=flat?d+depth*.5:d;
+    a.prim(flat?paneFace:UNIT.box,x+u*c+face*s,y+v,z-u*s+face*c,w,height,flat?1:depth,paint,0,yaw,roll);
+  };
   const w=width*.5, cap=Math.min(w*1.45,h*.36), base=h-cap;
   pane(0,base*.48,.018,width*1.25,base*1.08,.123,deep);
-  pane(0,base*.5,.083,width,base,.096,light);
+  const glass=hash2(Math.round(x*10),Math.round(z*10),Math.floor(y))>.42?light:banked;
+  pane(0,base*.5,.083,width,base,.096,glass);
   for(const t of sides){
     pane(t*w*.5,base+cap*.5,.12,.096,Math.hypot(w,cap)+.066,.122,ash,Math.atan2(t*w,cap));
     pane(t*w*1.14,base*.5,.107,width*.129,base+.087,.167,ash);
   }
   const p=(u:number,v:number,d:number):V3=>[x+u*c+d*s,y+v,z-u*s+d*c];
   const left=p(-w,base,.11),right=p(w,base,.11),top=p(0,h,.11);
-  tri(a,left,right,top,0xffc549);
-  pane(0,base*.46,.157,width*1.24,.057,.052,bronze);
-  pane(0,base,.157,width*1.24,.077,.051,bronze);
-  pane(0,h*.48,.158,.072,h,.056,bronze);
+  tri(a,left,right,top,0xffab39);
+  pane(0,base*.46,.157,width*1.24,.107,.082,cedar);
+  pane(0,base,.157,width*1.24,.129,.081,cedar);
+  pane(0,h*.48,.158,width*.099,h,.086,cedar);
   pane(0,-.043,.135,width*1.612,.162,.338,ivory);
 }
 
@@ -87,9 +96,10 @@ function streamer(w:Workshop,x:number,y:number,z:number,size:number,gold=false) 
   w.world.scenery.add(flag);
 }
 
-/** The eight lantern galleries use the same stone profiles at different
- * heights. Dimensions are absolute so galleries can straddle two terraces. */
-function turret(w:Workshop,x:number,z:number,base:number,r:number,eave:number,h:number,flag=0,paint=roof) {
+/** An optional upper storey raises the watch gallery above its neighbours
+ * without changing the footprint or collision height of the stone shaft. */
+function turret(w:Workshop,x:number,z:number,base:number,r:number,shaft:number,h:number,flag=0,paint=roof,storey=0) {
+  const eave=shaft+storey;
   const a=w.acc(x,z),low=eave-r*1.24;
   const ring=(y:number,radius:number,height:number,c:number)=>
     a.prim(UNIT.cyl,x,y,z,radius*2,height,radius*2,c,0,Math.PI/8);
@@ -104,7 +114,11 @@ function turret(w:Workshop,x:number,z:number,base:number,r:number,eave:number,h:
     if(low-base>5.55 && j%2===0)windowAt(a,x+s*.924*r,low-r*1.26,z+c*.924*r,r*.259,r*.714,angle);
     a.box(x+s*(r+.025),low-.621,z+c*(r+.025),.35,.707,.41,ivory,0,angle);
   }
-  if(base<8)w.col.addCyl(x,z,r*.96,base,eave,MAT_STONE);
+  if(storey>0) {
+    ring(shaft-.171,r+.082,.322,ash);
+    ring(shaft+.052,r+.174,.134,ivory);
+  }
+  if(base<8)w.col.addCyl(x,z,r*.96,base,shaft,MAT_STONE);
   spire(a,x,eave,z,r*1.299,h,paint);
   if(flag)streamer(w,x,eave+h,z,Math.abs(flag),flag<0);
 }
@@ -257,6 +271,7 @@ function staircase(w:Workshop,cloth:Regalia) {
         w.plant('flower',x,y+.168,z+.257,.749,.923,j,1.871,.873,.487);
       }
     }
+    w.plant('fir',6.351*s,4.89,-10.78,.294,1.087,s,1.258,1.228,.821);
     for(const u of [5.46,6.695]){
       const x=u*s;
       a.box(x,8.089,-13.981,1.164,.544,.586,ash);
@@ -324,6 +339,70 @@ function entrance(w:Workshop, sign:Inscribe) {
   sign(w.frame(0,z,0),'Golden Crown',0,13.348-level,.547,5.422);
 }
 
+/** The upper lantern projects over a skirt of scarlet tiles. Model only
+ * the exposed panels, leaving the original octagonal drum as the backing. */
+function lanternCrown(a:GeoAcc) {
+  const z=-28.408;
+  const at=(j:number,r:number,y:number):V3=>[Math.sin(j*Math.PI/4)*r,y,z+Math.cos(j*Math.PI/4)*r];
+  const profile=[[5.45,27.061],[5.45,27.356],[5.563,27.431],[5.63,27.612],[4.617,27.96],[3.794,28.631]];
+  for(let j=0;j<8;j++){
+    const angle=j*Math.PI/4,c=Math.cos(angle),s=Math.sin(angle);
+    for(let k=0;k<profile.length-1;k++) {
+      const [r,y]=profile[k],[R,Y]=profile[k+1];
+      quad(a,at(j-.5,r,y),at(j+.5,r,y),at(j+.5,R,Y),at(j-.5,R,Y),[cedar,bronze,gilt,0xae3436,0xbc3e35][k]);
+    }
+    quad(a,at(j-.5,5.45,27.061),at(j-.5,3.685,27.061),at(j+.5,3.685,27.061),at(j+.5,5.45,27.061),cedar);
+    const b=(x:number,y:number,v:number,w:number,h:number,d:number,ink:Paint,roll=0)=>
+      a.box(x*c+s*v,y,z-x*s+c*v,w,h,d,ink,0,angle,roll);
+    for(const t of sides) {
+      b(t*1.36,30.922,3.696,.228,4.496,.349,cedar);
+      b(t*1.358,32.636,3.781,.424,.403,.428,brass);
+      b(t*.614,31.684,3.886,.246,1.621,.328,ivory,t*.816);
+      b(t*.899,30.108,3.883,.288,2.626,.375,ivory);
+      b(t*.967,32.572,3.904,.217,1.277,.288,oak,-t*.936);
+      b(t*1.251,28.855,3.824,.562,.241,.519,gilt);
+    }
+    b(0,30.195,3.868,1.407,2.304,.162,flame);
+    b(0,30.126,3.974,.107,2.337,.084,bronze);
+    b(0,30.455,3.981,1.403,.127,.094,bronze);
+    b(0,29.011,3.947,2.347,.203,.524,gilt);
+    b(0,31.842,3.971,.48,.48,.157,brass,.785);
+    b(0,32.978,3.762,3.229,.267,.512,cedar);
+  }
+}
+
+/** Raised, half-timbered links behind the gate towers broaden the hall
+ * at the shoulder. The void beneath remains open toward the side courts. */
+function upperGallery(a:GeoAcc,side:number){
+  const x=11.261*side,z=-25.693;
+  a.box(x,19.141,z-2.542,8.224,1.502,6.357,ash);
+  a.box(x,19.867,z-2.662,8.477,.454,6.609,ivory);
+  a.box(x,22.062,z-2.642,8.044,4.116,6.281,0xe4bb89);
+  a.prim(UNIT.prism,x,25.752,z-2.691,7.338,3.488,8.952,0xb43832,0,Math.PI/2);
+  a.box(x,27.533,z-2.691,9.174,.238,.233,brass);
+  for(let i=0;i<4;i++) {
+    const offset=(i-1.5)*1.936;
+    windowAt(a,x+offset,20.656,z+.569,1.058,2.707);
+    for(const t of sides) {
+      a.box(x+offset+t*.675,23.438,z+.644,.129,1.104,.219,oak,0,0,-t*.613);
+      a.box(x+offset+t*.618,19.329,z+.439,.281,1.119,.866,ivory,.455);
+    }
+  }
+  for(let i=-2;i<=2;i++)a.box(x+i*1.936,22.032,z+.601,.173,4.138,.337,cedar);
+  for(let j=0;j<4;j++){
+    const u=(j+.5)/4;
+    a.box(x,27.514-3.488*u,z-2.681+u*3.71,9.083,.117,1.358,
+      j%2?0xb9362e:0xc74034,.702);
+  }
+  for(const [height,depth,ink] of [[20.091,.977,cedar],[20.283,.857,brass],[23.945,1.078,cedar],[24.093,1.114,gilt]])
+    a.box(x,height,z+depth,9.064,.197,.473,ink);
+  for(const u of [-3,0,3]){
+    a.box(x+u,20.531,z+.899,2.262,.411,.875,oak);
+    for(let k=-2;k<=2;k++)
+      a.prim(UNIT.ico,x+u+k*.432,20.883+.101*Math.cos(k),z+1.048,.843,.729,.799,k%2?0x709536:0x91ac38);
+  }
+}
+
 function greatHall(w:Workshop,sign:Inscribe,cloth:Regalia) {
   const {world,acc}=w, a=acc(0,-27);
   entrance(w,sign);
@@ -357,26 +436,70 @@ function greatHall(w:Workshop,sign:Inscribe,cloth:Regalia) {
     cloth.banner(w,t*3.623,12.559,-31.865,1.512,1.87);
   }
   sign(w.frame(0,-32.3,0),'Grand War Table',0,4.614,0,4.014);
-  // Two clerestories, the inner roof and a central banner between raised
-  // buttresses frame the gate without covering its pointed ornament.
+  // The old hall still opens onto the stairs through the new foregate.
   world.box(0,13.566,-28.077,14.026,5.568,9.68,0,lime,false);
   a.prim(UNIT.prism,0,20.617,-28.087,15.881,3.641,10.642,roof);
   world.box(0,14.19,-26.879,6.404,11.412,7.42,0,ash,false);
   for(const t of sides) {
-    const x=t*4.665;
-    windowAt(a,x,14.298,-23.086,1.177,3.956,0);
-    windowAt(a,x*1.314,14.298,-23.086,1.052,3.956,0);
     a.box(t*3.024,19.664,-23.132,.554,11.842,.872,ivory);
     for (const y of [17.983,21.111,24.086])a.box(t*3.042,y,-23.107,.662,.233,1.041,lime);
     a.box(t*4.973,20.087,-22.717,6.516,.337,.723,ivory,0,0,-t*.431);
     a.box(t*5.046,19.936,-22.364,6.7,.077,.104,brass,0,0,-t*.431);
-    turret(w,t*7.428,-21.467,7.75,1.62,16.202,2.129,0,roof);
-    cloth.banner(w,t*7.428,14.096,-19.384,1.927,5.109,true);
-    turret(w,t*7.787,-30.698,7.75,2.42,t===1?22.371:23.194,t===1?4.106:5.691,t===1?0:-.893,wine);
+    turret(w,t*7.428,-21.467,7.75,1.62,16.202,3.942,0,roof,9.556);
+    cloth.banner(w,t*8.39,19.48,-15.814,2.041,5.765);
+    turret(w,t*7.787,-30.698,7.75,2.42,t===1?22.371:23.194,4.106,t===1?0:-.893,0x982735,6.334);
     turret(w,t*5.012,-35.37,4,1.653,26.391,t===1?5.968:5.532,t===1?-.581:0,slate);
   }
-  turret(w,0,-28.408,14.031,3.922,31.286,6.41,1.687,roof);
-  cloth.banner(w,0,24.928,-22.569,5.193,10.739,true);
+  turret(w,0,-28.408,14.031,3.922,33.416,5.855,1.687,roof);
+  lanternCrown(a);
+  crownGate(w.acc(0,-16));
+  const front=w.acc(0,-19);
+  front.box(0,21.986,-20.241,4.928,4.258,7.684,lime);
+  front.box(0,24.053,-20.235,5.163,.316,7.876,ivory);
+  front.box(0,24.362,-20.235,5.456,.342,8.022,ash);
+  cloth.banner(w,0,24.23,-15.806,4.62,8.12);
+  for(const t of sides) {
+    upperGallery(a,t);
+    // Two half-timbered gables rise out of the parapet.
+    const x=4.462*t,z=-20.823;
+    front.box(x,22.007,z,4.28,4.213,5.963,0xcba77c);
+    front.prim(UNIT.prism,x,25.407,z,4.28,2.735,5.966,0xcba77c);
+    front.prim(UNIT.prism,x,25.743,z-.25,5.063,3.262,6.289,roof);
+    for(const side of sides){
+      // Stepped verge, gilt fascia and a returned eave on each gable.
+      const angle=-side*.881;
+      front.box(x+side*1.407,25.762,z+3.275,4.536,.378,.635,0xb93631,0,0,angle);
+      front.box(x+side*1.407,25.563,z+3.586,4.587,.163,.194,brass,0,0,angle);
+      front.box(x+side*1.868,23.873,z+3.387,.514,.296,.662,oak);
+      front.box(x+side*1.868,23.674,z+3.445,.365,.182,.56,gilt);
+      front.box(x+side*1.277,22.302,z+3.281,.149,2.601,.202,cedar);
+      front.box(x+side*.615,22.491,z+3.194,.111,2.05,.137,oak);
+      front.box(x+side*1.52,22.393,z+3.186,.166,1.979,.254,oak,0,0,-side*.399);
+      front.box(x+side*1.937,22.182,z+2.99,.284,4.481,.351,cedar);
+      front.box(x+side*1.332,25.58,z+3.074,4.29,.276,.455,cedar,0,0,-side*.896);
+      front.box(x+side*1.325,21.796,z+3.056,.24,2.069,.224,oak,0,0,-side*.697);
+      front.box(x+side*1.325,24.634,z+3.075,2.033,.21,.272,oak,0,0,-side*.609);
+    }
+    front.box(x,27.374,z+3.121,.326,.737,1.047,cedar);
+    front.prim(UNIT.ico,x,27.696,z+3.645,.544,.605,.374,brass);
+    front.box(x,25.402,z+3.318,.851,.851,.224,brass,0,0,.785);
+    front.box(x,25.402,z+3.444,.574,.574,.196,wine,0,0,.785);
+    front.box(x,25.402,z+3.571,.31,.31,.158,flame,0,0,.785);
+    front.box(x,21.247,z+3.879,3.604,.321,1.98,oak);
+    front.box(x,21.464,z+4.675,3.716,.127,.445,gilt);
+    for(let j=-4;j<=4;j++){
+      front.prim(UNIT.ico,x+.372*j,21.629+.097*Math.cos(j),z+4.571,.682,.627,.697,j%2?0x9eac3a:0x6c922e);
+    }
+    for(const y of [21.06,24.009])front.box(x,y,z+3.019,4.733,.242,.383,cedar);
+    front.box(x,25.38,z+3.006,.237,2.77,.326,cedar);
+    windowAt(front,x,21.35,z+3.019,1.347,2.438);
+    // A pair of deep glowing openings flanks the banner above the guardians.
+    const u=t*6.112;
+    windowAt(front,u,15.109,-16.503,1.168,2.365);
+    arch(front,u,16.665,-16.209,.85,.975,.218,.275);
+    for(const k of sides)front.box(u+k*.908,15.883,-16.34,.224,1.716,.259,ivory);
+    front.box(u,15.083,-16.23,2.378,.24,.694,ivory);
+  }
 }
 
 /** Wall galleries run out to the raised gatehouses. The arched
@@ -392,15 +515,17 @@ function curtain(w:Workshop,s:number,cloth:Regalia) {
   a.box(x,16.562,z+4.024,14.655,.238,.347,cedar);
   for(let j=0;j<8;j++) {
     const u=s*(10.267+j*1.572);
-    windowAt(a,u,13.139,z+3.289,1.096,2.994);
+    if(j%3===1)windowAt(a,u,13.139,z+3.289,1.29,2.994);
     windowAt(a,u,13.139,z-3.292,.837,2.769,Math.PI);
     a.box(u,12.748,z+3.615,1.603,.377,.269,ash);
     a.box(u,12.153,z+3.89,1.611,.127,.145,brass);
     const p=u+s*.774;
-    a.box(p,14.399,z+3.389,.192,4.16,.281,oak);
+    a.box(p,14.399,z+3.389,.246,4.16,.281,ash);
     a.box(p,12.682,z+3.759,.25,1.341,.36,ivory);
     a.box(p,13.262,z+3.781,.318,.133,.413,brass);
-    for(const t of sides) a.box(p+t*.208,15.98,z+3.523,.126,1.082,.147,oak,0,0,-t*.614);
+    a.box(p,16.037,z+3.563,.576,.926,.502,ash,.244);
+    a.box(p,17.093,z+3.988,1.002,1.077,.784,lime);
+    a.box(p,17.674,z+3.988,1.096,.154,.904,ivory);
   }
   for(let j=0;j<4;j++) {
     const u=s*(11.031+3.294*j);
@@ -414,8 +539,23 @@ function curtain(w:Workshop,s:number,cloth:Regalia) {
     a.box(u+s*1.436,7.932,z-3.498,.512,8.191,.462,lime);
     a.box(u,5.309,z+3.513,2.232,.288,.299,lime);
   }
-  turret(w,s*12.253,-36.951,4,1.985,s===1?21.61:22.568,s===1?4.043:5.919,s===1?.63:0);
-  turret(w,s*20.239,-31.498,4,1.971,15.961,3.436,.678,slate);
+  // Upper red-roofed gallery joins the inner watch to the end towers.
+  // The two high courses sit behind the battlements of the lower arcade.
+  const wing=s*14.653;
+  a.box(wing,19.35,z+.311,11.628,5.747,5.101,lime);
+  a.prim(UNIT.prism,wing,23.96,z+.311,6.362,3.632,11.953,roof,0,Math.PI/2);
+  a.box(wing,25.799,z+.311,12.077,.238,.318,brass);
+  a.box(wing,22.174,z+3.432,12.179,.269,.294,cedar);
+  a.box(wing,18.229,z+3.11,12.034,.279,.558,ivory);
+  for(let i=0;i<5;i++){
+    const x=s*(9.976+2.306*i);
+    if(i!==2)windowAt(a,x,18.661,z+2.871,1.053,2.977);
+    a.box(x+s*1.154,20.048,z+2.942,.265,4.12,.342,cedar);
+    for(const t of sides)a.box(x+s*1.154+t*.372,21.443,z+3.019,.155,1.538,.196,oak,0,0,-t*.608);
+  }
+  turret(w,s*12.253,-36.951,4,1.985,s===1?21.61:22.568,4.242,s===1?.63:0,roof,6.948);
+  turret(w,s*15.081,-31.498,16.238,2.081,24.539,4.217,0,0xac3131);
+  turret(w,s*20.239,-31.498,4,1.971,15.961,3.436,.678,roof,4.685);
   cloth.banner(w,20.239*s,13.314,-29.336,1.769,4.737);
   const high=s===1?22.227:20.011;
   // The east bell tower and lower western watch are intentionally offset.
@@ -457,7 +597,7 @@ function curtain(w:Workshop,s:number,cloth:Regalia) {
     a.box(cx,top-.617,vz,5.846,.208,3.964,ivory);
     for(const t of [-1,0,1])a.box(cx+1.933*t,top+.286,vz+1.581,1.074,.798,.571,lime);
   }
-  turret(w,46.541*s,vz,3.895,2.121,top+3.733,3.471,.758);
+  turret(w,46.541*s,vz,3.895,2.121,top+3.733,3.471,.758,roof,7.362);
 }
 
 export function citadel(w:Workshop,sign:Inscribe) {

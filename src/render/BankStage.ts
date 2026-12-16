@@ -87,7 +87,7 @@ export class BankStage {
   private camera=new T.PerspectiveCamera(35,1,.025,168);
   private paint=new T.MeshLambertNodeMaterial({vertexColors:true});
   private lit=new T.MeshBasicNodeMaterial({vertexColors:true,toneMapped:false});
-  private materials=new Set<T.Material>();
+  private materials=new Set<T.Material>([this.paint,this.lit]);
   private geo=new Set<T.BufferGeometry>();
   private maps=new Set<T.Texture>();
   private undress:(()=>void)[]=[];

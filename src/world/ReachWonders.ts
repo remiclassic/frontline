@@ -5,6 +5,8 @@ import type { DynamicWorld } from './Dynamic';
 import { GeoAcc, UNIT } from './Geo';
 import type { NavGrid } from './NavGrid';
 import type { WonderSite } from './Wonders';
+import { limb } from './Botany';
+import { gonfalon } from './WonderCraft';
 
 const granite=0x6f6970, ash=0x888189, rim=0xb8a591, slate=0x394057;
 const brass=0xd69c51, iron=0x373344, red=0x922f33, blue=0x235579;
@@ -35,6 +37,7 @@ function wheel(w:WonderSite, x:number, y:number, z:number, radius:number, speed:
  * skyline batch. Smaller ornaments live in their own 100 m terrain sectors. */
 export function reachSkyline(w:WonderSite) {
   const a=w.vista;
+  oreReturn(w);
   for(const side of [-1,1]) {
     // Cradle high enough to read over the heads of the camp's infantry.
     const z=side<0?-53:31;
@@ -83,6 +86,49 @@ export function reachSkyline(w:WonderSite) {
   wheel(w,610,109,0,13,-.122);
 }
 
+/** The empty ore skips return along the north roofline. Each trestle
+ * belongs to its own shed. Breaking either shed drops the suspended span. */
+function oreReturn(w:WonderSite) {
+  const z=-46, left=-12, right=56, span=right-left;
+  const top=Math.max(w.h(left,z),w.h(right,z))+21;
+  for(const x of [left,right]){
+    const a=w.adorn?.(x,z)??w.acc(x,z),foot=w.h(x,z)+(x===left?6:5);
+    for(const sign of [-1,1]){
+      const u=x+sign*3.56;
+      for(const v of [z-2,z+2]) {
+        a.box(u,(foot+top)/2,v,.78,top-foot,.81,iron);
+        for(let i=0;i<3;i++)a.box(u,top-4.1*i,v,1.12,.56,1.14,brass);
+      }
+      a.box(x,top-4,z+sign*2,10.3,.48,.56,slate);
+      a.box(x,top-7.68,z+sign*2,10.57,.66,.54,slate);
+      a.box(x,top-6,z+sign*2,8.72,.49,.38,brass,0,0,sign*.47);
+    }
+    a.box(x,top,z,10.77,1.72,5.41,iron);
+    a.box(x,top+2,z,8.51,3.41,4.82,slate);
+    a.box(x,top+3.84,z,9.82,.64,5.6,brass);
+    a.prim(UNIT.prism,x,top+5,z,9.72,2.12,5.63,red);
+    for(let i=-2;i<=2;i++)a.box(x+1.55*i,top+2.14,z+2.47,1.23,1.69,.14,gold);
+    gonfalon(a,[x,top-.39,z+2.9],0,4.19,7.14,red,'wheel');
+  }
+  const a=w.adorn?.(left,z,right,z)??w.acc(left,z);
+  const lift=(t:number)=>top-9*t*(1-t);
+  for(const sign of [-1,1]){
+    const v=z+1.49*sign;
+    for(let i=0;i<12;i++){
+      const start=lift(i/12),end=lift((i+1)/12),step=span/12;
+      a.box(left+step*(i+.5),(start+end)/2,v,Math.hypot(step,end-start)+.04,.19,.19,iron,0,0,Math.atan2(end-start,step));
+    }
+    for(const t of [.24+.064*sign,.71+.064*sign]) {
+      const x=left+t*span,y=lift(t);
+      a.box(x,y,v,1.57,.58,.65,brass);
+      a.box(x,y-1.43,v,.24,2.92,.24,iron);
+      a.box(x,y-3.53,v,4.28,1.91,2.19,slate);
+      a.box(x,y-2.71,v,4.56,.33,2.38,brass);
+      for(const k of [-1,1])a.box(x+k*1.68,y-3.52,v,.26,2,2.31,brass);
+    }
+  }
+}
+
 /** A swallow-tailed standard with a paw in pale gold, facing the advancing line. */
 function heraldry(a:GeoAcc,x:number,y:number,z:number,r:number,color:number) {
   a.box(x,y,z,.21,2.74*r,1.45*r,color).box(x,y+1.38*r,z,.45,.13*r,1.84*r,brass);
@@ -95,7 +141,52 @@ function heraldry(a:GeoAcc,x:number,y:number,z:number,r:number,color:number) {
   a.prim(UNIT.cyl,x-.15,y-.09*r,z,.49*r,.09,.62*r,0xffdb8a,0,0,east);
 }
 
+/** The Broken City smelter feeds the loading crane at the north end of
+ * the yard. The latticed carrier sits above the existing tank and crane
+ * supports. The road, trench and playable underpass remain unobstructed. */
+function oreCarrier(w:Omit<WonderSite,'vista'>) {
+  const a=w.acc(-13,-52);
+  const span=Math.hypot(42,9), yaw=Math.atan2(9,42);
+  const point=(d:number,h:number,k:number):[number,number,number]=>
+    [-35+42*d+Math.sin(yaw)*k,h,-49-9*d+Math.cos(yaw)*k];
+  for(const s of [-1,1]){
+    for(const y of [48.58,51.41])
+      a.box(...point(.5,y,s*1.67),span+.88,.51,.48,iron,0,yaw);
+    a.box(...point(.5,51.8,s*1.67),span,.21,.55,brass,0,yaw);
+    for(let i=0;i<12;i++){
+      const high=i%2===0;
+      limb(a,point(i/12,high?51.4:48.6,s*1.67),point((i+1)/12,high?48.6:51.4,s*1.67),.21,.21,slate);
+      a.box(...point(i/12,50,s*1.68),.29,3,.31,brass,0,yaw);
+    }
+    for(const x of [-48,-35]) {
+      const r=x===-48?6:5;
+      a.box(x+s*(r-.37),40.2,-49,.74,16.76,.85,iron);
+      for(let i=0;i<3;i++)a.box(x+s*(r-.37),41+i*3.25,-49,1.37,.61,1.31,brass);
+      a.box(x,48.17,-49,2*r+1,.68,5,slate)
+        .box(x,48.67,-49,2*r+1.24,.21,5.19,brass);
+    }
+  }
+  for(const x of [-42,-36]) {
+    for(const y of [42,46,51.7])a.prim(UNIT.cyl,x,y,-49,4.73,.52,4.73,brass);
+    a.prim(UNIT.cyl,x,50,-49,4.26,1.72,4.26,0xbb5833);
+    for(let i=0;i<8;i++){
+      const t=i*Math.PI/4;
+      a.box(x+Math.sin(t)*2.08,50,-49+Math.cos(t)*2.08,.86,1.3,.19,gold,0,t);
+    }
+  }
+  for (let i=0;i<3;i++) {
+    const d=.194+i*.275;
+    for(const s of [-1,1])a.box(...point(d+s*.024,47.31,0),.18,3.26,.27,iron,0,yaw);
+    a.box(...point(d,44.86,0),4.23,2.51,3.66,i===1?blue:red,0,yaw);
+    for(const h of [43.71,45.98])a.box(...point(d,h,0),4.43,.36,3.92,brass,0,yaw);
+    a.box(...point(d,44.87,1.84),1.21,1.21,.12,brass,0,yaw,.785);
+    for(let j=0;j<8;j++)a.prim(UNIT.ico,...point(d+.055*(hash2(j,i,1)-.5),46.17,(j%3)-1),
+      1.61,1.37,1.5,j%2?0x313039:0x544a52,.17,j*.8);
+  }
+}
+
 export function reachFortifications(w:Omit<WonderSite,'vista'>, col:ColliderWorld, nav:NavGrid, dyn:DynamicWorld) {
+  oreCarrier(w);
   const solid=(x:number,y:number,z:number,width:number,height:number,depth:number,color:number,block=true)=>{
     w.acc(x,z).box(x,y+height*.5,z,width,height,depth,color);
     col.addBox(x,z,width*.5,depth*.5,0,y,y+height,MAT_STONE);

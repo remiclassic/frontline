@@ -1,5 +1,6 @@
 import { Color } from 'three/webgpu';
-import { loft, quad, tri, type V3 } from '../render/creatures/Sculpt';
+import { loft, quad, ring, tri, type V3 } from '../render/creatures/Sculpt';
+import { gonfalon } from './WonderCraft';
 import { UNIT, type GeoAcc } from './Geo';
 import { masonry, spire } from './Keep';
 import type { WonderSite } from './Wonders';
@@ -84,6 +85,40 @@ function crossing(w: WonderSite, x: number, z: number, height: number, roof: num
 /** A celestial dial wraps the original communications mast. A second lantern crowns the service house. */
 function orrery(w: WonderSite, x: number, z: number, scale: number, roof: number, snow = false) {
   const a = w.vista, base = w.h(x, z), y = base + 26, radius = 8 * scale;
+  const grove=w.map.id==='ironwood';
+  if(grove){
+    // An open-sided woodland observatory on the existing radio mast. Leave
+    // a clear ground storey between the four feet of the relay.
+    for(const [h,d,c] of [[6,7.9,roof],[6.41,8.31,gold],[12.87,8.96,gold],[13.44,10.21,roof],[15.51,10.16,gold]]) {
+      a.prim(UNIT.cyl,x,base+h,z,d,.51,d,c);
+    }
+    a.prim(UNIT.cyl,x,base+9.45,z,6.82,6.11,6.82,0xe1ce94);
+    a.prim(UNIT.cyl,x,base+14.57,z,9.49,2.21,9.49,0x154030);
+    for(let i=0;i<8;i++){
+      const theta=i*turn/8;
+      const p=(r:number,h:number):V3=>[x+r*Math.sin(theta),base+h,z+r*Math.cos(theta)];
+      // Petal-shaped gold ribs carry a second observation deck.
+      const q=(r:number,h:number):V3=>[x+r*Math.sin(theta+.39),base+h,z+r*Math.cos(theta+.39)];
+      beam(a,p(3.84,11.43),q(6.82,16.2),.49,gold);
+      beam(a,q(6.82,16.2),p(5.33,19.1),.34,roof);
+      beam(a,p(5.33,19.1),p(4.17,15.47),.25,gold);
+      a.prim(UNIT.ico,...p(5.33,19.1),.76,1.87,.76,ice);
+      const pt=(j:number):V3=>[x+6.68*Math.sin(theta+j*turn/16),base+16.12,z+6.68*Math.cos(theta+j*turn/16)];
+      for(let j=0;j<2;j++)beam(a,pt(j),pt(j+1),.41,gold);
+      a.box(...p(3.11,9.72),1.61,4.71,1.01,roof,0,theta);
+      a.box(...p(3.5,9.72),.85,3.92,.35,ice,0,theta);
+      a.box(...p(4.62,14.43),1.1,1.1,.62,gold,0,theta,.785);
+      if(i%2===0)gonfalon(a,p(4.76,13.36),theta,2.58,6.23,roof,'sprig');
+      else {
+        const stalk=[[3.1,0,.58],[2.94,4.06,.64],[4.04,7.35,.63],[4.2,10.47,.47],[5.84,15.81,.35]];
+        loft(a,stalk.map(([r,h,d])=>ring('y',p(r,h),d,d,7)),oak);
+        for(let j=0;j<3;j++){
+          beam(a,p(4,7),p(5.86+j*.67,9.1+j*1.6),.29,oak);
+          a.prim(UNIT.ico,...p(6+j*.67,9.1+j*1.6),4.02,2.21,3.86,[0x22795a,0x669645,0xa7b742][j],.27,theta);
+        }
+      }
+    }
+  }
   for (const [yaw, pitch, mul, color] of [[0, .28, 1, gold], [1.84, -.5, .9, gold], [-.37, 1.44, 1.18, roof]]) {
     const first=a.vertexCount;
     const arc = (t: number): V3 => {
@@ -93,7 +128,7 @@ function orrery(w: WonderSite, x: number, z: number, scale: number, roof: number
     };
     for (let i = 0; i < 32; i++) {
       const p = arc(i * turn / 32);
-      beam(a, p, arc((i + 1) * turn / 32), scale * .32, color);
+      beam(a, p, arc((i + 1) * turn / 32), scale * (grove?.51:.32), color);
       if (i % 8 === 0) {
         a.prim(UNIT.ico, ...p, scale, scale * 1.48, scale, snow ? ice : ember);
         beam(a, [x, y, z], p, .12, iron);
@@ -105,7 +140,8 @@ function orrery(w: WonderSite, x: number, z: number, scale: number, roof: number
       m.setPosition(x-x*Math.cos(angle)-z*Math.sin(angle),0,z+x*Math.sin(angle)-z*Math.cos(angle));
     });
   }
-  a.prim(UNIT.ico1, x, y, z, 5.42, 5.42, 5.42, snow ? ice : ember);
+  const d=grove?7.6:5.42;
+  a.prim(UNIT.ico1, x, y, z, d, d, d, snow||grove ? ice : ember);
   const fine = w.acc(x, z);
   for (const s of sides) for (const t of sides) {
     beam(fine, [x + 2.2 * s, base + 2, z + 2.2 * t], [x + 1.53 * s, base + 14, z + 1.53 * t], .34, roof);
@@ -189,6 +225,14 @@ function sunGates(w: WonderSite) {
       a.prim(UNIT.cyl, x, y + 3.25, v, 1.88, 7.5, 1.88, 0xb56e40);
       for (let j = 0; j < 5; j++) a.prim(UNIT.cyl, x, y + 1 + j * 1.3, v, 2.13, .31, 2.13, j % 2 ? color : gold);
       lantern(a, x, y + 7, v, 1.79, color);
+      // A matched pair of carved sandstone tusks rises outside the arch.
+      const tooth=[[1,1,.9],[3,3.2,1.7],[6.4,3.7,1.65],[10.5,3.43,1.29],[14.5,2.27,.74]];
+      const point=(u:number,h:number):V3=>[x,y+h,v+sign*u];
+      loft(a,tooth.map(([h,u,r])=>ring('y',point(u,h),r,r,8)),0xffdca0,{capEnd:point(.55,17.58)});
+      for(const [h,u,r] of tooth.slice(1,4))a.prim(UNIT.cyl,...point(u,h),r*2.16,.54,r*2.16,gold);
+      a.box(x,y+2.16,v,4.54,.41,4.56,color);
+      a.box(x,y+2.49,v,4.69,.22,4.72,gold);
+      for(const face of sides)gonfalon(a,[x+face*2.36,y+2.45,v],face*Math.PI/2,3.01,5.14,color,'spire');
     }
     const arch = (i: number, u: number, r: number): V3 => [x + u, y + 1 + 9 * r * Math.sin(i * Math.PI / 24), z + 11 * r * Math.cos(i * Math.PI / 24)];
     for (let i = 0; i < 24; i++) {
@@ -219,7 +263,41 @@ function railway(w: WonderSite) {
     }
   }
   const y = w.h(-24, 36), fine = w.acc(-24, 36);
+  // The freight station takes a sawtooth profile with alternating
+  // clerestories. The loading canopy at the east end remains uncovered.
+  for(const s of sides){
+    const v=36+s*6.49;
+    for(let i=0;i<3;i++){
+      const u=-29.77+i*5.75;
+      if(s===1)a.prim(UNIT.prism,u,y+7.83,36,6.02,2.58,13.01,0x4b322c);
+      for(const t of sides) {
+        beam(a,[u,y+9.16,v],[u+t*3.18,y+6.42,v],.47,oak);
+        if(s===1)a.box(u+t*1.55,y+7.91,36,4.37,.5,14.86,0xeaf6ff,0,0,-t*.71);
+      }
+      a.box(u,y+7.23,v+s*.26,1.96,.74,.32,ember);
+      a.box(u,y+7.23,v+s*.45,.14,1,.15,iron);
+      gonfalon(a,[u,y+6.63,v+s*.27],s>0?0:Math.PI,1.67,3.47,0x244878,'star');
+    }
+    a.box(-24,y+6.54,v,18.27,.65,.87,oak);
+  }
   lantern(a, -26, y + 6.89, 36, 2.67, 0x346272, true);
+  // Snow guards, corbels and uneven ice teeth along both station eaves.
+  for(const s of sides){
+    const v=36+s*7.24;
+    a.box(-24,y+6.77,v,18.85,.34,.51,0xeaf6ff);
+    a.box(-24,y+6.43,v,18.77,.35,.39,0x2f4863);
+    for(let i=0;i<25;i++){
+      const d=.32+.79*Math.sin(i*1.75+s)**4;
+      fine.prim(UNIT.cone4,-32.87+.73*i,y+6.52-d/2,v+.12*s,.26,d,.32,0xa6dbf6,Math.PI);
+    }
+    for(let i=0;i<4;i++){
+      const u=-32.49+5.71*i;
+      beam(fine,[u,y+6.36,v],[u,y+5,v-s*1.35],.31,oak);
+      fine.box(u,y+6.34,v,.58,.56,.47,gold);
+    }
+    a.box(-26,y+7.54,36+s*2.51,6.63,.41,.54,0x34516c);
+    a.box(-26,y+10.07,36+s*2.27,5.48,.19,.33,gold);
+  }
   for (const s of sides) {
     const z = 36 + s * 5.76;
     lantern(fine, -17.74, y + 6.09, z, .85, 0x34426e, true);
@@ -261,7 +339,27 @@ function cableway(w: WonderSite) {
   lantern(a, -188, high, z, 10, 0x3c5970, true);
   const hut = w.acc(-208, -126), roof = w.h(-208, -126) + 5.4;
   hut.box(-208, roof, -126, 9.65, .22, 7.62, 0xe2f4ff);
-  lantern(a, -208, roof + .12, -126, 1.97, 0x415772, true);
+  hut.box(-208, roof+2.35,-126,9.38,.39,7.82,0xd8ebff);
+  lantern(a, -208, roof + 2.62, -126, 1.97, 0x415772, true);
+  // Upper station keeper's lodge. The cable winds in below the eaves.
+  hut.box(-208,roof+1.06,-126,8.92,2.31,6.73,0xa05432);
+  for(const s of sides) {
+    const x=-208+s*4.57, z=-126+s*3.44;
+    hut.box(x,roof+1.21,-126,.11,1.46,5.93,ember);
+    hut.box(-208,roof+1.21,z,8.09,1.46,.14,ember);
+    for(let j=-3;j<=3;j++){
+      hut.box(x,roof+1.2,-126+j*1.04,.19,1.96,.19,oak);
+      hut.box(-208+j*1.38,roof+1.2,z,.17,1.96,.21,oak);
+    }
+    hut.box(-208,roof+2.09,z,10.18,.36,.91,oak);
+    hut.box(-208,roof+2.37,z,10.28,.27,.94,0xf0f8ff);
+    hut.box(x,roof+2.23,-126,1.1,.48,8.52,0xe8f8ff);
+    for(const t of sides){
+      const edge=x+t*.29;
+      beam(hut,[edge,roof+1.44,z],[edge+t*.65,roof+2.17,z],.23,oak);
+    }
+    gonfalon(hut,[-208+s*3.78,roof+2.21,-122.28],0,1.69,3.01,0x8e211d,'star');
+  }
   for (const s of sides) {
     const x = -208 + s * 4;
     for (const end of sides) {

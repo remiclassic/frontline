@@ -2,6 +2,8 @@ import { Color } from 'three/webgpu';
 import { hash2, TAU } from '../core/math';
 import { loft, quad, tri, type V3 } from '../render/creatures/Sculpt';
 import { limb } from './Botany';
+import { blossomTree, cascade } from './Orchard';
+import { rosette, spires } from './BorderPlants';
 import { MAT_METAL, MAT_STONE, MAT_WOOD, type ColliderWorld } from './Colliders';
 import { UNIT, type GeoAcc } from './Geo';
 import type { NavGrid } from './NavGrid';
@@ -18,6 +20,67 @@ function lantern(a:GeoAcc, x:number, y:number, z:number) {
     .prim(UNIT.cyl,x,y-1.5,z,.82,.66,.82,lamp)
     .prim(UNIT.cyl,x,y-2.34,z,.12,.72,.12,red);
   for (const s of sides) a.box(x,y-1.5+s*.54,z,.78,.14,.78,bronze);
+}
+
+/** The garden lamps have a pierced stone housing under a six-sided
+ * swept roof. Each glass pane, return and eave shares the court batch. */
+function gardenLamp(a:GeoAcc,x:number,y:number,z:number){
+  for(const [v,w,h,c] of [[.13,.96,.28,shale],[.32,.82,.16,sandstone],
+    [.79,.49,.86,cream],[1.23,.71,.24,sandstone],[1.41,1.09,.19,shale],[1.53,1.04,.09,gold]]){
+    a.box(x,y+v,z,w,h,w,c);
+  }
+  a.prim(UNIT.cyl6,x,y+2,z,.87,.91,.87,lamp);
+  const at=(j:number,v:number,r:number):V3=>[x+Math.sin(j*TAU/6)*r,y+v,z+Math.cos(j*TAU/6)*r];
+  for(let i=0;i<6;i++){
+    const t=(i+.5)*TAU/6;
+    a.box(...at(i,1.99,.44),.137,.92,.141,cedar,0,t);
+    a.box(...at(i+.5,1.93,.404),.43,.066,.07,bronze,0,t);
+    // Drop the soffit between each of the six raised corners.
+    for(let j=0;j<2;j++){
+      const v=i+j*.5,w=v+.5;
+      const lip=(k:number,rise:number)=>at(k,(k%1?2.38:2.56)+rise,.91);
+      quad(a,lip(v,-.14),lip(w,-.14),lip(w,0),lip(v,0),gold);
+      quad(a,lip(v,0),lip(w,0),at(w,2.59,.48),at(v,2.59,.48),j?jade:0x285e58);
+      tri(a,at(v,2.59,.48),at(w,2.59,.48),[x,y+3.07,z],j?mint:jade);
+      tri(a,lip(w,-.14),lip(v,-.14),[x,y+2.24,z],dark);
+    }
+  }
+  a.prim(UNIT.ico,x,y+3.08,z,.27,.57,.27,gold);
+}
+
+/** A latticed red rail at the back of each bed. Openings preserve
+ * the view of the flowers when approaching from the outer gate. */
+function balustrade(a:GeoAcc,x:number,y:number,z:number,width:number){
+  const half=(width-.24)*.5;
+  for(const k of sides){
+    a.box(x+k*half,y+.46,z,.25,1.03,.25,cedar);
+    a.box(x+k*half,y+.86,z,.36,.16,.36,bronze);
+    a.prim(UNIT.ico,x+k*half,y+1.09,z,.25,.44,.25,gold);
+  }
+  for(const v of [.19,.72])a.box(x,y+v,z,width,.14,.24,red);
+  a.box(x,y+.82,z,width,.07,.26,gold);
+  const n=Math.floor(width/.42);
+  for(let i=1;i<n;i++){
+    const u=x+half*(2*i/n-1);
+    a.box(u,y+.43,z,.105,.51,.12,red);
+    if(i%2)a.box(u,y+.43,z,.19,.19,.19,jade,0,0,quarter*.5);
+  }
+}
+
+function peonies(a:GeoAcc,x:number,y:number,z:number,angle:number) {
+  rosette(a,x,y,z,.86,angle,[0x284737,0x3d773e,0x89b94a],true);
+  for(let j=0;j<3;j++){
+    const t=j*TAU/3+angle,X=x+Math.sin(t)*.28,Z=z+Math.cos(t)*.28,Y=y+.51+.11*j;
+    a.box(X,Y-.29,Z,.043,.6,.04,0x41672e);
+    for(let i=0;i<5;i++){
+      const u=t+i*TAU/5;
+      const point=(d:number,w:number,h:number):V3=>[X+d*Math.sin(u)+w*Math.cos(u),Y+h,Z+d*Math.cos(u)-w*Math.sin(u)];
+      const root=point(0,0,0),l=point(.16,-.143,.05),r=point(.16,.143,.05),tip=point(.29,0,.16);
+      quad(a,root,l,tip,r,j===0?0xffddb3:i%2?0xfe81a0:0xe55575);
+      quad(a,r,tip,l,root,j===0?0xeac498:0xb73756);
+    }
+    a.prim(UNIT.ico,X,Y+.04,Z,.17,.16,.17,gold);
+  }
 }
 
 /** Courses of glazed tiles run up from a swept eave to a short ridge.
@@ -112,6 +175,23 @@ function bell(a:GeoAcc,y:number,z:number) {
     for (const [r,w,color] of [[2.38,.93,dark],[2.52,.58,gold],[2.62,.27,red]]) {
       a.box(r*Math.sin(t),y+7.7,z+r*Math.cos(t),w,w,.21,color,0,t,quarter/2);
     }
+    // Repoussé lotus petals follow the bell flare below the lozenges.
+    const point=(d:number,h:number,r:number):V3=>[Math.sin(t+d)*r,y+h,z+Math.cos(t+d)*r];
+    // Twin raised ribs framing the band of lozenges lead to a crown
+    // of jade petals at the shoulder of the bell.
+    for(const k of sides){
+      const d=k*.208;
+      quad(a,point(d-.016,6.61,2.53),point(d+.016,6.61,2.53),
+        point(d+.011,8.81,2.32),point(d-.011,8.81,2.32),gold);
+      a.prim(UNIT.ico,...point(.254,7.7+k*.71,2.47-.068*k),.16,.18,.16,gold);
+    }
+    const bud=point(0,9.34,2.27),peak=point(0,10.16,1.73);
+    tri(a,bud,point(.18,9.66,2.136),peak,mint);
+    tri(a,bud,peak,point(-.18,9.66,2.136),jade);
+    const base=point(0,5.414,3.335), ridge=point(0,5.69,3.16);
+    const tip=point(0,5.791,3.013);
+    quad(a,base,ridge,tip,point(-.207,5.561,3.176),0xe79a39);
+    quad(a,base,point(.207,5.561,3.176),tip,ridge,gold);
   }
 }
 
@@ -168,7 +248,12 @@ export function buildBellgarden(site:Omit<WonderSite,'vista'>, col:ColliderWorld
         a.box(x+u*c+(r+offset)*s,y+v,z-u*s+(r+offset)*c,width,height,.13,color,0,t);
       const span=(i%2?d:w)-1.72;
       pane(0,h-2.28,0,span,2.34,cedar);
-      for (let j=-2;j<=2;j++) pane(j*span/5,h-2.28,.04,span*.17,1.74,dark);
+      for (let j=-2;j<=2;j++){
+        const u=j*span/5;
+        pane(u,h-2.28,.04,span*.17,1.74,(i+j)%3?dark:0x9c5235);
+        pane(u,h-2.28,.12,.077,1.776,bronze);
+      }
+      for(const dy of [-.516,.516])pane(0,h-2.28+dy,.157,span,.091,cedar);
       for (const side of sides) pane(0,h-2.28+side*.93,.12,span+.3,.11,bronze);
       pane(0,h-3.48,.15,span+.68,.23,red);
       // Vines spill over a different corner of each window ledge.
@@ -198,7 +283,8 @@ export function buildBellgarden(site:Omit<WonderSite,'vista'>, col:ColliderWorld
   function planter(x:number,z:number,flower:boolean) {
     solid(x,z,6,6,1.17,shale);
     a.box(x,y+.95,z,6.22,.27,6.22,sandstone).box(x,y+1.16,z,5.69,.12,5.69,0x506945);
-    tree(a,x,y+1,z,flower);
+    if(flower) blossomTree(a,x,y+1,z,1.36,Math.PI,'cherry');
+    else tree(a,x,y+1,z,false);
     col.addCyl(x,z,.94,y+1.17,y+7,MAT_WOOD);
     col.addCyl(x,z,6.5,y+6,y+15,MAT_WOOD);
     for(let i=0;i<20;i++){
@@ -224,6 +310,33 @@ export function buildBellgarden(site:Omit<WonderSite,'vista'>, col:ColliderWorld
     if(i%4===0) a.box(11*s,y+.042,11*c,.68,.036,.68,gold,0,t+quarter/2);
   }
 
+  // A pair of narrow gardens returns around the outward faces of the
+  // belfry. Leave all four entrances and both screen bypasses open.
+  function flowerCourt(side:number,offset:number,z:number){
+    const x=side*offset;
+    solid(x,z,2.06,2.15,.8,shale);
+    a.box(x,y+.32,z,2.12,.44,2.19,sandstone);
+    a.box(x,y+.72,z,2.18,.21,2.28,cream);
+    a.box(x,y+.83,z,1.98,.15,2.05,0x486536);
+    const lampX=x+.32*side;
+    gardenLamp(a,lampX,y+.91,z-.29);
+    col.addBox(lampX,z-.29,.39,.39,0,y+.78,y+3.68,MAT_STONE);
+    peonies(a,x-side*.61,y+.86,z+.43,z);
+    spires(a,x+.53*side,y+.9,z+.64,1.13,0xe193ed);
+    balustrade(a,x,y+.84,z-.98,2.03);
+  }
+  for(const side of sides){
+    flowerCourt(side,7.22,-3.98);
+    flowerCourt(side,8.04,-14.19);
+  }
+  // The bell is framed by a lotus medallion in the paving. A narrow
+  // exposed rim keeps the motif distinct from the capture boundary.
+  for(let j=0;j<16;j++){
+    const at=(k:number,r:number):V3=>[r*Math.sin(k*TAU/16),y+.049,-10+r*Math.cos(k*TAU/16)];
+    const l=at(j-.46,2.61),r=at(j+.46,2.61),tip=at(j,j%2?3.46:4.02);
+    tri(a,at(j,.61),l,tip,j%2?bronze:jade);
+    tri(a,at(j,.61),tip,r,j%2?gold:mint);
+  }
   // The belfry is a shortcut, open on all four sides even at the lip of the bell.
   for(const side of sides){
     for(const z of [-6,-14]){
@@ -238,13 +351,55 @@ export function buildBellgarden(site:Omit<WonderSite,'vista'>, col:ColliderWorld
       }
       for(let i=0;i<6;i++) a.box(x,y+6.54,face+.086*front,.12,1.46,.08,gold,0,0,i*Math.PI/6);
       a.prim(UNIT.ico,x,y+6.54,face+.17*front,.68,.68,.26,lamp);
+      // Gilded knotwork both above and below the pillar's sun seal.
+      for(const k of sides) {
+        const h=y+6.54+k*2.146;
+        a.box(x,h,face+.084*front,.784,.784,.102,jade,0,0,quarter/2)
+          .box(x,h,face+.158*front,.504,.504,.091,gold,0,0,quarter/2)
+          .box(x,h,face+.224*front,.309,.309,.067,cedar,0,0,quarter/2);
+        for(const t of sides)a.box(x+.299*t,h+k*.793,face+.104*front,.717,.091,.084,gold,0,0,t*k*.521);
+      }
+      // Interlocking painted brackets carry the corners of the bell roof.
+      for(let i=0;i<3;i++) {
+        const span=2.52+i*.87, v=y+9.83+i*.58;
+        a.box(x,v,z,span,.42,2.14,i===1?jade:cedar)
+          .box(x,v+.24,z,span+.15,.13,2.23,bronze)
+          .box(x,v+.14,z,2.23,.41,span,red);
+        for(const k of sides) {
+          a.box(x+k*(span/2-.23),v,face+.13*front,.27,.29,.26,gold,0,0,.785);
+        }
+      }
+      lantern(a,x+side*2.09,y+11.52,z+front*1.35);
+      // Hinged paper prayers and narrow canopied boards face both
+      // lateral approaches above standing height.
+      for(const k of sides){
+        const X=x+k*1.035;
+        a.box(X,y+5.94,z,.14,5.97,1.25,cedar);
+        a.box(X+k*.1,y+5.94,z,.08,5.68,1.08,jade);
+        for(const h of [3.38,6,8.41])a.box(X+k*.17,y+h,z,.09,.68,.68,gold,quarter/2);
+        for(const h of [4.21,4.62,4.93,6.82,7.23,7.54]){
+          a.box(X+k*.16,y+h,z,.08,.095,h%1>.5?.49:.81,cream);
+        }
+      }
     }
     a.box(6*side,y+11.55,-10,1.52,1.24,11.7,cedar)
       .box(0,y+11.55,-10+side*4,15.28,1.24,1.52,red);
+    const beamZ=-10+side*4.774;
+    a.box(0,y+11.55,beamZ,9.441,.806,.121,dark);
+    for(const v of [-.423,.423])a.box(0,y+11.55+v,beamZ+.08*side,9.698,.112,.2,gold);
+    for(let j=-4;j<=4;j++){
+      a.box(j,y+11.55,beamZ+.103*side,.584,.584,.162,j%2?jade:bronze,0,0,quarter/2);
+      a.box(j,y+11.55,beamZ+.211*side,.265,.265,.074,gold,0,0,quarter/2);
+    }
     // Low brass offering beds leave an open line between the gate and bell.
     const x=6*side;
     solid(x,6,3.76,2.68,1.04,shale);
     a.box(x,y+.84,6,3.89,.18,2.81,bronze).box(x,y+1.02,6,3.41,.1,2.46,0x626e46);
+    balustrade(a,x,y+1.06,4.81,3.69);
+    const lampX=side*5.33;
+    gardenLamp(a,lampX,y+1.07,5.72);
+    col.addBox(lampX,5.72,.39,.39,0,y+1.04,y+3.84,MAT_STONE);
+    for(let j=0;j<3;j++)peonies(a,side*(4.76+j*1.16),y+1.13,6.69,j*.85+side);
     for(let i=0;i<20;i++){
       const u=x+3*(hash2(i,x,14)-.5),v=6+2*(hash2(i,x,15)-.5);
       a.prim(UNIT.ico,u,y+1.14,v,.78,.48,.6,i%3?0x649653:0x89b25c,0,i);
@@ -257,7 +412,39 @@ export function buildBellgarden(site:Omit<WonderSite,'vista'>, col:ColliderWorld
   canopy(0,-10,18,14,12.2,2.8);
   for(let i=0;i<2;i++){
     const h=14.5+i*4.5, w=10-i*3;
-    a.box(0,y+h+.81,-10,w,2.29,w-1,red).box(0,y+h+1.34,-10,w+.22,.74,w-.78,dark);
+    a.box(0,y+h+.81,-10,w,2.29,w-1,red).box(0,y+h+1.34,-10,w+.22,.97,w-.78,dark);
+    // The galleries step back with each storey. Thin balusters leave
+    // a clear sightline into the warm transoms.
+    a.box(0,y+h+.32,-10,w+1.28,.22,w+.29,dark);
+    for(const k of sides){
+      const z=-10+k*w*.5;
+      a.box(0,y+h+.96,z,w+1.29,.14,.18,red);
+      a.box(0,y+h+1.04,z,w+1.39,.06,.21,gold);
+      for(let j=-6;j<=6;j++){
+        const u=j*(w+.81)/12;
+        a.box(u,y+h+.69,z,.117,.53,.11,red);
+        if(j%3===0)a.prim(UNIT.ico,u,y+h+1.17,z,.22,.35,.23,gold);
+      }
+    }
+    // Recessed golden transoms and the balustrade around each gallery.
+    for (let edge=0;edge<4;edge++) {
+      const t=edge*quarter, c=Math.cos(t), s=Math.sin(t);
+      const r=(edge%2?w:w-1)/2, span=edge%2?w-1:w;
+      const face=(u:number,v:number,d:number,width:number,height:number,paint:number|Color)=>
+        a.box(c*u+s*(r+d),y+h+v,-10-s*u+c*(r+d),width,height,.14,paint,0,t);
+      for (let k=-3;k<=3;k++) {
+        face(k*span/7,1.32,.132,span/7-.29,.71,k%3?0xe3954f:lamp);
+        face(k*span/7,1.3,.24,.086,.81,cedar);
+      }
+      face(0,1.29,.228,span,.098,cedar);
+      face(0,.68,.151,span+.3,.16,gold);
+      face(0,.49,.18,span+.46,.22,red);
+      face(0,.196,.233,span+.716,.094,bronze);
+      for(const s of sides) {
+        face(s*(span/2-.15),1.298,.238,.204,1.806,red);
+        face(s*(span/2-.15),1.94,.278,.472,.193,gold);
+      }
+    }
     canopy(0,-10,w+4,w+2,h+2.18,2.62);
   }
   a.prim(UNIT.cone,0,y+26,-10,1.5,4.82,1.5,gold);
@@ -286,6 +473,9 @@ export function buildBellgarden(site:Omit<WonderSite,'vista'>, col:ColliderWorld
       for (let x=2;x<=22;x+=4) lantern(a,x*side,y+5.52,z+(z+28)*.82);
     }
     screen(14*side,-28,3.6,5,3.59,red);
+    // Cherries above the north wall frame the opening behind the bell.
+    blossomTree(site.acc(side*17,-43),side*17,y,-43,2.22,-side*.45,'cherry');
+    cascade(a,side*14,y+5.35,-22.62,4.6,0,1.61,'cherry');
   }
 
   // South moon gate. The curved opening frames the blossom court beyond.

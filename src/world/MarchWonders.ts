@@ -2,6 +2,7 @@ import { Color } from 'three/webgpu';
 import { loft, quad, type V3 } from '../render/creatures/Sculpt';
 import { UNIT, type GeoAcc } from './Geo';
 import type { WonderSite } from './Wonders';
+import { brazier, gonfalon } from './WonderCraft';
 import { signalHouses } from './maps/marches';
 
 const iron = 0x283537, red = 0xa33f29, brass = 0xeaa647, chalk = 0xe8d3ae, blue = 0x2d646a;
@@ -138,6 +139,21 @@ function mountainWatch(w:WonderSite) {
   for(const p of w.map.props.filter(p=>p.k==='house')) {
     const {x,z}=p, y=w.h(x,z)+7, detail=w.acc(x,z), tall=x>0, h=tall?23:17;
     const top=y+h, tile=tall ? blue : red;
+    // Twin gilded horns frame the moving halo between the corner drums.
+    for(const s of sides){
+      const p=(u:number,v:number,d:number):V3=>[x+s*u,top+v,z+d];
+      const shell=(u:number,v:number,r:number):V3[]=>Array.from({length:8},(_,i)=>
+        p(u+r*Math.sin(i*turn/8),v,r*Math.cos(i*turn/8)));
+      loft(a,[shell(4.7,-1,1.12),shell(6.29,1.64,1.84),shell(8.36,3.14,1.69),
+        shell(9.2,6.08,1.41),shell(9.06,8.13,.8)],brass,{capEnd:p(7.86,11.07,0)});
+      a.prim(UNIT.cyl,...p(9.2,6.17,0),3.21,.34,3.21,iron);
+      a.prim(UNIT.cyl,...p(8.36,3.21,0),3.81,.47,3.81,iron);
+      for(const face of sides){
+        gonfalon(a,p(4.37,-2.18,face*5.89),face===1?0:Math.PI,3.1,h*.64,tile,'spire');
+        a.box(x+s*6.63,y+2.61,z+face*3.91,2.31,2,2.33,stone);
+        brazier(a,[x+s*6.63,y+3.59,z+face*3.91],1.2);
+      }
+    }
     a.box(x,y+.72,z,16.7,1.55,10.69,stone);
     a.box(x,y+1.64,z,17.2,.44,11.15,snow);
     a.box(x,y+h/2,z,8.57,h,8.57,0x99999b);
@@ -187,6 +203,11 @@ function carillon(w:WonderSite,x:number,z:number) {
   }
   for(const s of sides) for(const t of sides) {
     const u=x+4.49*s,v=z+4.49*t;
+    // Slate flying buttresses carry the lower vault over the rooftop.
+    beam(a,[u,y+h-2,v],[x+s*6.16,y+1,z+t*5.6],1.18,slate);
+    beam(a,[u,y+h-3,v],[x+s*6.16,y+2,z+t*5.6],.46,chalk);
+    a.box(x+s*6.16,y+1,z+t*5.6,1.41,2.46,1.41,slate);
+    gonfalon(a,[u,y+h+1,v+t*.94],t===1?0:Math.PI,1.8,h*.72,0x51233a,'spire');
     a.box(u,(roof+y)/2,v,1.55,roof-y,1.55,0xbf8663);
     for(const dy of [1.04,h-8.55,h+.8,h+7.97,h+10.73]) a.box(u,y+dy,v,1.86,.61,1.86,chalk);
     turned(a,u,roof+1,v,blue,[[0,1.43],[.63,1.24],[6.29,.08]],8);
@@ -208,7 +229,12 @@ function carillon(w:WonderSite,x:number,z:number) {
     for(const [u,v] of [[-1.79,.82],[1.21,2.15]]) beam(a,p(0,0,5.36),p(u,v,5.36),.28,iron);
     a.prim(UNIT.ico,...p(0,0,5.43),.58,.58,.58,red);
   }
-  turned(a,x,roof+.32,z,blue,[[0,7.29],[.5,7.32],[3.57,4.12],[4.91,3.83],[5.19,4.04],[5.49,2.19]],16);
+  turned(a,x,roof+.32,z,slate,[[0,7.29],[.5,7.32],[3.57,4.12],[4.91,3.83],[5.19,4.04],[5.49,2.19]],16);
+  for(let i=0;i<8;i++) {
+    const angle=i*turn/8, p=(r:number,h:number):V3=>[x+r*Math.sin(angle),roof+h,z+r*Math.cos(angle)];
+    beam(a,p(7.4,.86),p(4.22,3.98),.24,brass);
+    a.prim(UNIT.cone,...p(4.05,6.35),.86,4.94,.86,slate);
+  }
   turned(a,x,roof+5.67,z,brass,[[0,2.46],[.65,2.61],[.91,1.8],[4.54,1.8],[5,2.4]]);
   a.prim(UNIT.cyl,x,roof+8.41,z,3.84,2.81,3.84,lamp);
   turned(a,x,roof+10.41,z,blue,[[0,3.37],[.38,3.41],[3.88,.81],[9.25,.13]]);
@@ -240,6 +266,8 @@ function bellDistrict(w: WonderSite) {
       a.box(u,y+1.74,z,.18,2.13,.18,iron);
       a.box(u,y+2.85,z,.78,.19,.78,iron);
       a.box(u,y+3.4,z,.59,.93,.59,lamp);
+      for(const k of sides)a.box(u+k*.31,y+3.41,z,.074,1.04,.34,iron);
+      a.box(u,y+3.91,z,.94,.12,.94,brass);
       a.prim(UNIT.cone4,u,y+4.21,z,1.36,.79,1.36,blue,0,Math.PI/4);
     }
   }

@@ -1,6 +1,6 @@
 import { hash2, TAU } from '../core/math';
 import { tri, type V3 } from '../render/creatures/Sculpt';
-import { limb, polar, roots } from './Botany';
+import { bole, leafLight, limb, polar, roots } from './Botany';
 import type { Level } from './Forest';
 import type { GeoAcc } from './Geo';
 
@@ -17,7 +17,7 @@ function flowers(g:GeoAcc, rim:[V3,V3,V3], angle:number, length:number, seed:num
   const sway=angle+1.7+hash2(seed,12)*2.3;
   const tip=polar(sway,0.085*length,y-length,x,z);
   const edge=(p:V3):V3=>{
-    const t=lod?0.3:0.31;
+    const t=lod?.18:.28;
     return [x+(p[0]-x)*t,y+(p[1]-y)*t,z+(p[2]-z)*t];
   };
   const mouth=[root,edge(right),edge(left)];
@@ -29,7 +29,12 @@ function flowers(g:GeoAcc, rim:[V3,V3,V3], angle:number, length:number, seed:num
     const k=0.84+hash2(i,seed)*0.46;
     const a=mouth[i], b=mouth[(i+1)%3];
     if(lod) {
-      tri(g,tip,a,b,i===0?0xcb96f8:0x9359d5,k);
+      tri(g,end,a,b,i===0?0xcb96f8:0x9359d5,k);
+      if(i===0) {
+        const bud=polar(angle+1.12,.21,end[1]+.33,end[0],end[2]);
+        tri(g,a,bud,tip,0xf3bcff,k);
+        tri(g,tip,bud,a,0xb78dfb,k);
+      }
       continue;
     }
     const t=long?0.25:0.52;
@@ -74,6 +79,7 @@ function flowers(g:GeoAcc, rim:[V3,V3,V3], angle:number, length:number, seed:num
 /** Crown and hanging clusters share a rim. Even at a distance the silhouette
  * keeps its six distinct tiers and a lavender underside. */
 function crown(g:GeoAcc, centre:V3, r:number, h:number, seed:number, lod:Level, leaf:number[]) {
+  const first=g.nor.length;
   const [x,y,z]=centre, turn=TAU*hash2(seed,19);
   const top=polar(turn,0.18*r,y+h,x,z);
   const base=polar(turn+2.6,0.13*r,y-(lod===2?2.18:h*0.63),x,z);
@@ -91,9 +97,8 @@ function crown(g:GeoAcc, centre:V3, r:number, h:number, seed:number, lod:Level, 
       tri(g,base,a,b,lod===2?0x9063ba:leaf[0],tone);
       tri(g,top,b,a,leaf[2],tone);
       if(lod===2) continue;
-      const short=polar(turn+(i+1)*TAU/12,r*0.92,y-0.88-hash2(seed,i,6)*0.82,x,z);
+      const short=polar(turn+(i+1)*TAU/12,r*1.03,y-.63-hash2(seed,i,6)*.62,x,z);
       tri(g,short,a,b,leaf[1],tone);
-      tri(g,b,a,short,leaf[1],tone);
     } else {
       const u=upper(i), v=upper(i+2), m=rim(i+1);
       tri(g,base,a,m,leaf[0],tone);
@@ -115,6 +120,7 @@ function crown(g:GeoAcc, centre:V3, r:number, h:number, seed:number, lod:Level, 
     const side=lod?2:1;
     flowers(g,[rim(i+12-side),a,rim(i+side)],angle,length,seed+i,lod,true,leaf);
   }
+  leafLight(g,first);
 }
 
 export function wisteria(g:GeoAcc,lod:Level,seed:number,autumn:boolean):void {
@@ -128,7 +134,8 @@ export function wisteria(g:GeoAcc,lod:Level,seed:number,autumn:boolean):void {
     limb(g,base,summit,0.45,0.15,bark,3);
   } else {
     if(!lod) roots(g,bark,0.37,seed,1.67);
-    limb(g,base,fork,0.46,0.36,bark,lod?3:7);
+    if(lod) limb(g,base,fork,.46,.36,bark,3);
+    else bole(g,base,fork,.46,.36,bark,seed);
     limb(g,fork,crook,0.36,0.28,bark,lod?3:6);
     if(lod) limb(g,crook,summit,0.29,0.09,bark,3);
     else {

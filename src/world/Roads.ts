@@ -1,8 +1,23 @@
-import { attribute, cameraPosition, float, floor, fract, length, max, mix, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, float, length, mix, normalWorld, positionWorld, smoothstep, texture, vec2, vec3 } from 'three/tsl';
+import { pilgrimStone } from '../render/PilgrimStone';
+import type { DataTexture } from 'three/webgpu';
 import { clamp, lerp, smoothstep as ease } from '../core/math';
 import { MAP, ROADS, SITES } from './Layout';
+import { region } from '../render/Atmosphere';
+import type { MapDef } from './MapDef';
 
-const PAVED_SITES = new Set(['village', 'court', 'blocks', 'compound', 'plaza', 'harbour', 'depot', 'plant']);
+const PAVED_SITES = new Set(['village', 'court', 'blocks', 'compound', 'plaza', 'harbour', 'depot', 'plant', 'temple']);
+
+/** Soil moisture, wind scour, frost and masonry coverage. Kept separate from
+ * the current weather so a rain shower can temporarily fill dry tracks. */
+export function groundFinish(map:MapDef): [number, number, number, number] {
+  const area=region(map,map.weather.precip);
+  const cold=area==='frost' || map.season==='Winter';
+  const water=cold || area==='sand' || area==='cinder' ? 0
+    : area==='marsh' ? .94 : area==='forest' ? .67 : area==='sea' ? .52 : .38;
+  const scour=area==='sand' ? 1 : cold ? .72 : area==='cinder' ? .43 : 0;
+  return [water,scour,cold?1:0,map.buildings.urban || area==='city'?1:0];
+}
 
 /** Sample the road network only in a narrow strip around each segment.
  * Render bends pass through all the points used for editor handles and
@@ -29,9 +44,13 @@ export function surveyRoads(n: number, half: number, step: number) {
         const d = Math.hypot(x - s.x, z - s.z);
         paving = Math.max(paving, ease(s.r + 2, s.r * 0.65, d));
       }
+      if(MAP.id==='valley' && x<4 && z>-26 && z<2)
+        paving=Math.max(paving,ease(-46,-37,x));
       data[k*4] = Math.round(18 * rx);
       data[k*4+1] = Math.round(18 * rz);
-      data[k*4+2] = Math.round(30 * lerp(width, 3.8, paving));
+      // Broaden the stone bed under the merchant rows. The signed byte
+      // for width stores at most 4.2m. Add the outer course in the shader.
+      data[k*4+2] = Math.round(30 * lerp(width, 4.2, paving));
       data[k*4+3] = Math.round(127 * paving);
     }
   }
@@ -64,31 +83,79 @@ export function surveyRoads(n: number, half: number, step: number) {
  * vector before taking its length preserves both ruts even across a 2.5 m
  * triangle. z is half-width in metres, w is the local fraction of paving.
  */
-export function roadSurface(col: any, detail: any, soil: any, aggregate: any) {
-  const road: any = attribute('road', 'vec4');
-  const d = length(road.xy).mul(127 / 18);
-  const width = road.z.mul(127 / 30);
-  const wear = smoothstep(0.2, 0.53, d.sub(width).add(soil.mul(3)).add(0.38)).oneMinus().mul(smoothstep(0.2, 1.5, width));
-  const chips = aggregate.b.sub(.5);
-  const rut = smoothstep(0.045, 0.26, d.sub(1.14).add(soil.mul(0.92)).add(chips.mul(.15)).abs()).oneMinus();
-  const shoulder = smoothstep(1.85, 2.85, d);
-  const grit = smoothstep(0.018, 0.065, soil);
-  const track = vec3(1.12, 1.045, 0.99)
-    .mul(float(1).sub(rut.mul(0.29)).sub(shoulder.mul(0.13)).add(grit.mul(0.14)));
+export function roadSurface(col:any, detail:any, verge:any, noise:DataTexture, ground:any, rain:any) {
+  const road:any=attribute('road','vec4'), p:any=positionWorld.xz;
+  const d=length(road.xy).mul(127/18), width=road.z.mul(127/30);
+  // Keep the same packed tile on Low, with a shorter reach. Its colour
+  // and edge slope share a single lookup; avoid a second normal texture.
+  const close=smoothstep(10,detail.mul(36).add(28),length(positionWorld.sub(cameraPosition))).oneMinus();
+  // Keep the stone faces flat. The verge wanders, but the joints between
+  // laid stones stay straight and the surrounding terrain keeps its palette.
+  const tile:any=texture(pilgrimStone(),p.div(6.84));
+  const courses=smoothstep(.86,1,road.w);
+  const edge=d.add(verge.mul(3.3)).sub(width).sub(courses.mul(1.48));
+  const wear=smoothstep(-.54,.65,edge).oneMinus().mul(smoothstep(.9,1.9,width));
+  const crown=smoothstep(-1.13,-.24,edge).oneMinus();
+  const paving=smoothstep(.16,.87,road.w.add(ground.w.mul(.14)))
+    .mul(crown).mul(ground.z.mul(-.55).add(1));
+  const wheel=d.sub(width.mul(.22).add(.65)).add(verge.mul(.88)).abs();
+  const rut=smoothstep(.09,.45,wheel).oneMinus();
+  const gutter=smoothstep(.11,.49,edge.add(.7).abs()).oneMinus();
+  // The cut banks on winter tracks stay blue in shade. Dry tracks have a
+  // light windblown lip, damp earth a darker channel under the wheel.
+  const bank=smoothstep(.18,.62,wheel).mul(smoothstep(.62,.83,wheel).oneMinus());
+  const lip=bank.mul(ground.y).mul(.13);
+  const channelColor=mix(vec3(1.02,.94,.88),vec3(.71,.86,1.04),ground.z);
+  const track=col.mul(mix(vec3(1),channelColor,rut)).mul(float(1).add(lip)
+    .sub(rut.mul(ground.y.mul(-.07).add(.19))).sub(gutter.mul(.16)));
+  const stone=col.mul(vec3(.72,.81,1.03)).mul(tile.b.mul(2));
+  const color=mix(col,mix(track,stone,paving),wear.mul(close));
+  // Water follows wheel tracks on wet roads. Snow and wind-scoured
+  // dry sand have no standing water. Keep reflections out of dry paving.
+  const flat=smoothstep(.956,.996,normalWorld.y);
+  const moisture=ground.x.add(rain.mul(.65)).min(1).mul(ground.z.oneMinus());
+  const pool=texture(noise,p.mul(vec2(.038,.083))).r;
+  const channel=rut.mul(.56).add(gutter.mul(.52)).add(pool.mul(.34))
+    .sub(verge.mul(2.8)).sub(paving.mul(tile.a).mul(.42));
+  // At low points in the paved wheel tracks water bridges neighbouring
+  // joints. A lap of dark stones marks each pool instead of uniform gloss.
+  const puddle=pool.mul(.74).add(rut.mul(.35)).add(gutter.mul(.32))
+    .sub(tile.a.mul(.12)).mul(paving);
+  const wet=smoothstep(.81,.91,channel.max(puddle).add(moisture.mul(.42))).mul(moisture.mul(2).min(1))
+    .mul(flat).mul(wear).mul(close);
+  const damp=channel.max(0).min(1).mul(moisture).mul(wear).mul(close);
+  const slope=tile.rg.sub(.5).mul(.97).mul(paving).mul(wear).mul(close).mul(wet.oneMinus());
+  return { color, wet, damp, slope, tile };
+}
 
-  // Staggered paving blocks. Fade the joints before they alias at distance.
-  const p: any = positionWorld.xz;
-  const row = p.y.mul(2.9).add(soil.mul(0.55));
-  const column = p.x.mul(1.86).add(floor(row).mul(0.5)).add(soil.mul(0.86));
-  const edge = max(fract(row).sub(0.5).abs(), fract(column).sub(0.5).abs());
-  const close = smoothstep(6, 28, length(positionWorld.sub(cameraPosition))).oneMinus();
-  const joint = smoothstep(0.39, 0.49, edge).mul(close);
-  const stone = vec3(0.89, 1.02, 1.22).mul(float(1.03).sub(joint.mul(0.38)).add(grit.mul(0.13)));
-  const surface = col.mul(mix(vec3(1), mix(track, stone, road.w), wear.mul(detail)));
-  // Two independent channels break up compacted soil at boot height. Their
-  // mip levels fade the small facets without distant shimmer.
-  const gravel = smoothstep(.27, .35, chips.add(soil));
-  const pits = smoothstep(.13, .22, aggregate.g).oneMinus();
-  const speckle = chips.mul(.24).add(gravel.mul(.27)).sub(pits.mul(.19));
-  return surface.mul(float(1).add(speckle.mul(close).mul(detail)));
+/** The older market road narrows into the village with a stone spine
+ * between its wheel tracks. Match the regular road at the tile edges. */
+export function pilgrimSurface(base:any, ordinary:any, verge:any, noise:DataTexture, detail:any) {
+  const road:any=attribute('road','vec4'), p:any=positionWorld.xz;
+  const envelope=smoothstep(-254,-242,p.x).mul(smoothstep(-126,-102,p.x).oneMinus())
+    .mul(smoothstep(28,35,p.y.sub(36).abs()).oneMinus());
+  const close=smoothstep(14,detail.mul(36).add(30),length(positionWorld.sub(cameraPosition))).oneMinus();
+  const town=smoothstep(-201,-162,p.x);
+  const d=length(road.xy).mul(127/18);
+  const stone=ordinary.tile;
+  const bank=d.add(verge.mul(3.3));
+  const mask=smoothstep(.2,1.7,road.z.mul(127/30)).mul(envelope)
+    .mul(smoothstep(3.06,4.58,bank).oneMinus());
+  const clay=texture(noise,p.mul(vec2(.027,.147)));
+  const wheel=d.sub(1.94).add(clay.r.sub(.5).mul(.53)).add(verge.mul(.98)).abs();
+  const rut=smoothstep(.13,.71,wheel).oneMinus().mul(town.mul(-.84).add(1));
+  const bed=base.mul(vec3(.67,.71,.9)).mul(float(1).sub(rut.mul(.18)));
+  const poolDepth=rut.mul(.63).add(clay.g.mul(.49)).sub(wheel.mul(.27));
+  const wet=smoothstep(.86,.95,poolDepth).mul(mask).mul(close);
+  const exposed=smoothstep(2.48,3.36,bank.sub(town.mul(1.16))).oneMinus();
+  const paving=base.mul(vec3(.69,1.03,1.9)).mul(stone.b.mul(2));
+  const face=exposed.mul(rut.mul(-.32).add(1)).mul(close);
+  const roadBed=mix(bed,paving,face);
+  const slope=stone.rg.sub(.5).mul(1.19).mul(face).mul(mask).mul(wet.oneMinus());
+  return {
+    color:mix(ordinary.color,roadBed,mask),
+    wet:ordinary.wet.mul(mask.oneMinus()).add(wet),
+    slope:ordinary.slope.mul(mask.oneMinus()).add(slope),
+    damp:ordinary.damp.mul(mask.oneMinus()).add(rut.mul(mask).mul(close)),
+  };
 }

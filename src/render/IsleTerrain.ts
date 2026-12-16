@@ -23,7 +23,7 @@ const strata: Record<Region, number[]> = {
 
 /** Each top has its own outline. The rock shears towards an off-centre
  * keel and splits into smaller blades under the shelf. Local +Z faces in. */
-function shelf(a:GeoAcc, rng:Random, area:Region, depth:number, detailed:boolean, feature?:Landmark) {
+function shelf(a:GeoAcc, rng:Random, area:Region, depth:number, detailed:boolean, rugged:boolean, feature?:Landmark) {
   const [basalt,stone,grass,tree,accent] = strata[area];
   const dry = area==='sand'||area==='cinder';
   const n = detailed ? 24 : 14, lean = (rng()-.5)*1.19;
@@ -70,16 +70,36 @@ function shelf(a:GeoAcc, rng:Random, area:Region, depth:number, detailed:boolean
   if(feature) {
     const start=a.vertexCount;
     landmark(a,feature,accent);
-    transformSince(a,start,new THREE.Matrix4().makeTranslation(-.1,.116,.065));
+    if(rugged && feature==='keep') {
+      // A wall and a cluster of lower roofs give scale to the four tall
+      // turrets. Bury the foundations in the uneven crown of the island.
+      const wall=area==='sea' ? 0xd9c2a6 : 0xab9884;
+      const slate=area==='city' ? 0x414765 : 0x72302a;
+      a.box(.052,.01,.115,.81,.176,.076,wall)
+        .box(.052,.105,.115,.83,.025,.089,stone);
+      for(const x of [-.335,-.266,.274,.367,.432]){
+        const h=.133+.038*Math.sin(x*39);
+        a.box(x,h*.5-.05,.05,.091,h+.1,.124,wall)
+          .prim(UNIT.prism,x,h+.024,.05,.106,.055,.14,slate);
+      }
+    }
+    const scale=rugged && detailed ? 1.14 : 1;
+    transformSince(a,start,new THREE.Matrix4().makeScale(scale,scale,scale).setPosition(-.1,.116,.065));
   }
   // Tree height and density give a scale cue across the intervening void.
   const count=detailed ? 21 : 12;
+  const clearing=feature==='abbey' || rugged && feature==='keep' ? .5 : .29;
   for(let i=0;i<count;i++){
     const x=(i/count-.5)*1.49+rng()*.075, z=rng()*.17+.035;
-    if(feature && Math.abs(x+.1)<.29) continue;
-    const h=(.16+rng()**2*.38)*(1.12-Math.abs(x)*.47);
+    if(feature && Math.abs(x+.1)<clearing) continue;
+    const h=(.16+rng()**2*.38)*(1.12-Math.abs(x)*.47)*(rugged ? .69 : 1);
     if(dry) {
-      a.prim(UNIT.ico,x,h*.36,z,.13,h,.12,tree,0,.4,-.24);
+      if (rugged) {
+        // The dry shelves carry split columns instead of conifers.
+        const lean=.17*Math.sin(12*x);
+        a.box(x,h*.36,z,.089,h,.084,tree,0,x,lean)
+          .prim(UNIT.cone4,x-lean*h*.5,h*.93,z,.116,h*.36,.111,stone,0,x+.74,lean);
+      } else a.prim(UNIT.ico,x,h*.36,z,.13,h,.12,tree,0,.4,-.24);
     } else {
       const yaw=rng();
       a.prim(UNIT.cone4,x,h*.43,z,h*.49,h,h*.46,tree,0,yaw);
@@ -134,6 +154,8 @@ export function buildIsles(map:MapDef) {
   const rng=mulberry32(seed), shape=mulberry32(seed+173), area=region(map,map.weather.precip);
   const [rock,stone,,,accent]=strata[area];
   const a=new GeoAcc(), motion:number[]=[];
+  const kingsfall=map.id==='kingsfall';
+  const rugged=!kingsfall && map.id!=='warcamp' && map.id!=='frostfall';
   const centers:IsleAnchor[]=[], satellites:IsleAnchor[]=[];
   const spray=new GeoAcc(), flow:number[]=[], sway:number[]=[];
   const rotation=map.id==='valley'?98:map.id==='warcamp'?25:map.id==='frost'?109:360*rng();
@@ -149,7 +171,7 @@ export function buildIsles(map:MapDef) {
     detailed:boolean, feature?:Landmark, waterfall=false){
     const first=a.vertexCount;
     // Local detail changes must not move the other islands or their trails.
-    const lip=shelf(a,mulberry32(shape()*0x100000000),area,d,detailed,feature);
+    const lip=shelf(a,mulberry32(shape()*0x100000000),area,d,detailed,rugged,feature);
     frame.makeRotationFromEuler(new THREE.Euler(pitch,-angle,roll,'YXZ'))
       .scale(new THREE.Vector3(w,w,w)).setPosition(Math.sin(angle)*r,y,-Math.cos(angle)*r);
     transformSince(a,first,frame);
@@ -203,14 +225,26 @@ export function buildIsles(map:MapDef) {
     const offset=i===0?0:(rng()-.5)*21;
     // Raise the western spur above the full solar disc as seen from the gate.
     const pass=map.id==='warcamp' && i===5;
-    const angle=(pass ? -23 : rotation+bearing+offset)*TAU/360;
-    const y=(pass?308:h)+(rng()-.5)*29;
-    island(angle,range,y,w,d,pitch,bank,true,features[i],i%2===0);
-    island(angle+dir*(.28+rng()*.072),range+78,y+(i%2===0?-44:50),w*.32,
+    // The Pilgrim road faces east. Keep the waterfall on its left shoulder
+    // and the linked abbey just right of the gate, clear of the sun.
+    const abbey=kingsfall && i===3, cascade=kingsfall && i===2;
+    // Leave an open saddle above the high ward and market clock.
+    const direction=map.id==='valley' && i===0 ? 75 : abbey ? 99 : cascade ? 43 : rotation+bearing+offset;
+    const angle=(pass ? -23 : direction)*TAU/360;
+    const y=(pass ? 308 : abbey ? 286 : h)+(rng()-.5)*29;
+    if (abbey || cascade) {
+      island(angle,range,y,w,d,.06,abbey ? -.025 : .035,true,abbey ? 'abbey' : 'keep',cascade);
+    } else island(angle,range,y,w,d,pitch,bank,true,features[i],i%2===0);
+    island(angle+dir*(.28+rng()*.072),range+78,y+(i%2===0 ? -44 : abbey ? -3 : 50),w*.32,
       .58+rng()*1.1,pitch*.5,-bank*1.8,false);
-    // Far shelves span the intervening valleys, some half lost in cloud.
-    if(i!==5) island(angle-dir*(.29+rng()*.25),1080+rng()*130,431+rng()*420,
-      99+rng()*102,.43+rng()*.78,.23+rng()*.34,(rng()-.5)*.38,false);
+    // Keep consuming the same seeded layout when the far shelf is
+    // hand-placed, so the rest of the skyline keeps its bearings.
+    if(i!==5) {
+      const rear=[angle-dir*(.29+rng()*.25),1080+rng()*130,431+rng()*420,
+        99+rng()*102,.43+rng()*.78,.23+rng()*.34,(rng()-.5)*.38] as const;
+      if(abbey) island(68*TAU/360,1060,578,109,.55,.05,.035,false,'keep');
+      else island(...rear,false);
+    }
     wakes.push([angle,range,y,w,dir]);
   }
   // A high outcrop comes into view when looking up from the valley floor.
@@ -226,6 +260,8 @@ export function buildIsles(map:MapDef) {
     for(let j=0;j<42;j++){
       const t=(j+rng())/42, theta=angle+dir*(.04+t*.84+(rng()-.5)*.095);
       const r=range+145*t+(rng()-.5)*141, lift=y-w*.7+Math.pow(t,1.6)*rise+(rng()-.5)*w*.64;
+      // A gap in the wake leaves the morning light behind the mooring.
+      if (kingsfall && theta>1.83 && theta<2.54 && j%5!==0) continue;
       chips.push([theta,lift,r]);
     }
   }
@@ -234,7 +270,7 @@ export function buildIsles(map:MapDef) {
     for(const [i,[theta,lift,r]] of chips.entries()){
       const large=i%4===0;
       if(large!==(pass===0))continue;
-      const size=large?13+rng()**2*23:2.5+rng()**2*15;
+      const size=(large?13+rng()**2*23:2.5+rng()**2*15)*(rugged ? .6 : 1);
       fragment(a,shape,Math.sin(theta)*r,lift,-Math.cos(theta)*r,size,i%3?rock:stone);
       tag(motion,a,rng()*TAU,.14+rng()*.24,3+rng()*7);
     }

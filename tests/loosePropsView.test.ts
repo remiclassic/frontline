@@ -4,7 +4,6 @@ import { BattleFilm } from '../src/core/BattleFilm';
 import { DynProps } from '../src/render/DynProps';
 import { ColliderWorld } from '../src/world/Colliders';
 import { DynamicWorld } from '../src/world/Dynamic';
-import { UNIT } from '../src/world/Geo';
 import { setActiveMap } from '../src/world/Layout';
 import { MAPS } from '../src/world/maps';
 import { cleanup, match, world } from './harness';
@@ -54,7 +53,7 @@ test('the trunk falls along the impact direction without changing its authored r
   const col=new ColliderWorld(), dyn=new DynamicWorld(), scene=new Scene();
   const tree=dyn.section(col,'pine',2,0,5,0,.5,6,.5,0x775544);
   const view=new DynProps(scene,dyn);
-  const trunks=scene.getObjectByProperty('geometry',UNIT.box) as InstancedMesh;
+  const trunks=scene.getObjectByName('Breakable sections') as InstancedMesh;
   const original=pose(trunks);
   tree.fallYaw=Math.PI/2;
   dyn.setStage(col,tree,3);
