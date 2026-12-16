@@ -1,0 +1,1 @@
+export{r as observeMatch}from"./MotionMonitor-D0cWphf3.js";
