@@ -97,7 +97,7 @@ export class ViewModel {
   private readonly spare=new THREE.Vector3();
   private readonly flash:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly reloadSpark:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
-  private readonly dot:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
+  private aligned = false;
   private armLook:Look|null=null;
   private armStyle='';
   private readonly lacquer=new LacquerSurface();
@@ -126,8 +126,7 @@ export class ViewModel {
     this.reloadSpark=new THREE.Mesh(ink.clone(),new THREE.MeshBasicMaterial({color:0xccf9df,vertexColors:true,side:THREE.DoubleSide,depthWrite:false}));
     this.flash.name='Muzzle star';this.reloadSpark.name='Magazine seating glint';
     this.flash.visible=this.reloadSpark.visible=false;
-    this.dot=new THREE.Mesh(new THREE.CircleGeometry(.0034,8),new THREE.MeshBasicMaterial({color:0xff2610}));
-    this.mount.add(this.flash,this.reloadSpark,this.dot);
+    this.mount.add(this.flash,this.reloadSpark);
     this.setCharacter('fox',look);
     this.root.visible=false;
   }
@@ -220,11 +219,11 @@ export class ViewModel {
     this.mount.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
     this.cabin?.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
     this.controls?.traverse(o=>(o as THREE.Mesh).geometry?.dispose());
-    this.layer.equipment.dispose();this.layer.material.dispose();this.flash.material.dispose();this.reloadSpark.material.dispose();this.dot.material.dispose();
+    this.layer.equipment.dispose();this.layer.material.dispose();this.flash.material.dispose();this.reloadSpark.material.dispose();
     release(this.root);
   }
 
-  get aimDotVisible(){return this.root.visible&&this.mount.visible&&this.dot.visible;}
+  get aimDotVisible(){return this.root.visible&&this.mount.visible&&this.aligned;}
 
   muzzleWorld(out:THREE.Vector3){
     const model=this.models[this.cur];
@@ -316,10 +315,9 @@ export class ViewModel {
     const throwing=id==='grenade'&&motion.toss>0;
     const swing=Math.sin(motion.toss/.38*Math.PI);
     model.mesh.visible=!free&&reach<(motion.action==='scramble'?.88:.55)&&!(throwing&&swing>.38);
-    // Hand off from the HUD only once the sight actually covers screen centre.
+    // Track alignment for preview diagnostics. The HUD owns the sight throughout.
     const sight=this.spare.copy(model.sight).applyMatrix4(this.mount.matrix);
-    this.dot.visible=model.dot&&model.mesh.visible&&pc.ads>.8&&Math.abs(sight.x)<1e-6&&Math.abs(sight.y)<1e-6;
-    this.dot.position.copy(model.sight);
+    this.aligned=model.dot&&model.mesh.visible&&pc.ads>.8&&Math.abs(sight.x)<1e-6&&Math.abs(sight.y)<1e-6;
     this.flash.position.copy(model.muzzle);
     this.flash.position.z-=.025;
     this.flash.visible=id!=='emberwake'&&motion.flash>0&&model.mesh.visible&&!!model.mag;

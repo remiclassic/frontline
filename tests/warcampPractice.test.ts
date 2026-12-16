@@ -6,7 +6,7 @@ import { Practice } from '../src/warcamp/Practice';
 
 beforeEach(() => {
   vi.stubGlobal('document',{
-    createElement: () => ({style:{}, remove:vi.fn()}),
+    createElement: () => ({style:{}, dataset:{}, classList:{contains:()=>false}, querySelectorAll:()=>[], append:vi.fn(), remove:vi.fn()}),
     body:{append:vi.fn()},
   });
   const saves = new Map<string,string>();
@@ -20,7 +20,7 @@ afterEach(() => vi.unstubAllGlobals());
 function range() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
   camera.position.set(-42,5.62,-7);
-  const game = {
+  const game = { settings:{data:{reducedMotion:false}},
     gr:{camera,scene},
     choice:{cls:'rifleman'},
     input:{buttons:[false],btnPressed:[false]},

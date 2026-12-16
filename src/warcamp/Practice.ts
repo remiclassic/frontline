@@ -1,3 +1,4 @@
+import { sight, reaction } from '../ui/Reticle';
 import { moduleElement } from '../loot/Finish';
 import * as THREE from 'three/webgpu';
 import type { Game } from '../Game';
@@ -134,6 +135,7 @@ export class Practice {
   private readonly discs = [-46,-42,-38,-45,-39].map((x,i) => ({
     x, home:x, moving:i>=3, down:0, face:new THREE.Mesh(disc(i>=3),sharedMat)
   }));
+  private readonly impact = document.createElement('div');
   private readonly reticle = document.createElement('div');
   private readonly frame=new THREE.Mesh(range(),sharedMat);
   private mode: GameId | '' = '';
@@ -160,7 +162,7 @@ export class Practice {
     }
     this.course.visible = this.gate.visible = false;
     game.gr.scene.add(this.root);
-    this.reticle.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:12px;height:12px;border:2px solid white;border-radius:50%;box-shadow:0 0 2px 1px #261800,inset 0 0 2px #261800;pointer-events:none;z-index:6';
+    this.reticle.style.cssText = 'position:fixed;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:6';
     this.reticle.hidden = true;
     document.body.append(this.reticle);
   }
@@ -510,7 +512,9 @@ export class Practice {
         d.down=Math.max(0,d.down-dt);
         d.face.rotation.x=Math.min(1,d.down*5)*Math.PI/2;
       }
-      this.reticle.style.borderColor=this.flash>0?'#ffc643':'#fff';
+      sight(this.reticle,w.item,11,w.rangeZoom>1?1:0);
+      if(!this.impact.parentNode)this.reticle.append(this.impact);
+      reaction(this.impact,'hit',this.flash,this.game.settings.data.reducedMotion);
       const status=this.mode==='range'?(this.started?Math.ceil(duration-this.time)+'s':'30s'):
         this.mode==='relay'?`${this.leg+1}/13 · ${this.time.toFixed(1)}s · Crown + ${positions[relayLeg(this.leg).stance]}`:
         this.mode==='tour'?this.done.size+'/98':this.book.stamps.size+'/98 stamped';

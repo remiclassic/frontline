@@ -47,16 +47,7 @@
 .blackwake .bw-mag strong{display:block;color:white;font:bold 1.75em/1.2 "Segoe UI",sans-serif}
 .blackwake .bw-mag span{color:#f9e7cf}
 .blackwake .bw-mark{font:600 2em Georgia;color:#ffda83;transform:translate(-50%,-90%);text-shadow:0 1px 4px black}
-.blackwake .bw-reticle{left:50%;top:50%;filter:drop-shadow(0 1px 1px black)}
-.blackwake .bw-reticle:before,.blackwake .bw-reticle i{content:'';position:absolute;background:white}
-.blackwake .bw-reticle:before{width:4px;height:4px;left:-2px;top:-2px;border-radius:50%}
-.blackwake .bw-reticle i{width:2px;height:7px;left:-1px;top:-16px;transform-origin:1px 16px}
-.blackwake .bw-reticle i:nth-child(2){transform:rotate(90deg)}
-.blackwake .bw-reticle i:nth-child(3){transform:rotate(180deg)}
-.blackwake .bw-reticle i:nth-child(4){transform:rotate(270deg)}
-.blackwake .bw-reticle strong{position:absolute;transform:translate(-50%,-52%);font-size:2em}
-.blackwake .bw-reticle[data-hit=""] strong,.blackwake .bw-reticle.aim i{display:none}
-.blackwake .bw-reticle[data-hit=crit] strong{color:#ffc76c}
+.blackwake .bw-reticle{left:50%;top:50%;width:0;height:0;pointer-events:none}
 .blackwake .bw-field :is(aside,output,.bw-keys){left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:54%}
 .blackwake .bw-field aside{bottom:10%;font-weight:650;padding:.26em .8em;background:#04101d99}
 .blackwake .bw-field output{top:60%;padding:.42em .9em;background:#061521e0;border:1px solid var(--brass);color:#ffe2a9;font-weight:bold}

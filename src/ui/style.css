@@ -173,19 +173,11 @@ body:not(.touch) #vehHud { width: min(640px, 46vw); }
 #integrity span {padding:0 9px}
 #integrity i {display:block; height:3px; background:currentColor}
 #integrity.burning {color:#ffb564}
-#crosshair i { position: absolute; background: #fff; box-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }
-#crosshair .l, #crosshair .r { width: 8px; height: 2px; top: -1px; }
-#crosshair .u, #crosshair .d { width: 2px; height: 8px; left: -1px; }
-#crosshair .dot { width: 2px; height: 2px; left: -1px; top: -1px; }
 #crosshair.missile::before, #crosshair.cycling::before { content: ''; position: absolute; inset: -14px; border: 1.5px solid white; border-radius: 50%; box-shadow: 0 0 2px #000, inset 0 0 2px #000; }
 #crosshair.cycling:not(.missile)::before { inset: -22px; }
 #crosshair.cycling::before { border-color: var(--amber); border-style: dashed; }
-#crosshair.offline i { background: var(--enemy); }
 #crosshair.offline::before { border-color: var(--enemy); }
-#hitmarker { left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0; transform: rotate(45deg); }
-#hitmarker::before, #hitmarker::after { content: ''; position: absolute; background: currentColor; box-shadow: 0 0 2px #000; }
-#hitmarker::before { left: 12px; top: 0; width: 2px; height: 26px; -webkit-mask: linear-gradient(#000 32%, transparent 32%, transparent 68%, #000 68%); mask: linear-gradient(#000 32%, transparent 32%, transparent 68%, #000 68%); }
-#hitmarker::after { top: 12px; left: 0; height: 2px; width: 26px; -webkit-mask: linear-gradient(90deg, #000 32%, transparent 32%, transparent 68%, #000 68%); mask: linear-gradient(90deg, #000 32%, transparent 32%, transparent 68%, #000 68%); }
+#hitmarker { left:50%; top:50%; width:0; height:0; opacity:0; z-index:2; }
 #dmg { left: 50%; top: 50%; width: 0; height: 0; }
 .dmgi { position: absolute; left: -170px; top: -170px; width: 340px; height: 340px; opacity: 0; pointer-events: none; }
 .dmgi::before { content: ''; position: absolute; left: 50%; top: 0; width: 120px; height: 26px; margin-left: -60px; background: radial-gradient(ellipse at 50% 100%, rgba(240, 70, 50, 0.95), rgba(240, 70, 50, 0) 70%); }

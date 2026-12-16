@@ -1,3 +1,4 @@
+import { sight, reaction, duration, type Impact } from './Reticle';
 import { campfire } from '../core/Companions';
 import { StoryPanel } from './StoryPanel';
 import { HuntsUI } from './HuntsUI';
@@ -155,7 +156,7 @@ const TEMPLATE = `
   <div id="integrity" class="hidden"><span></span><i></i></div>
   <div id="vehHud" class="hidden"><div class="vn" id="vehName"></div><div class="bar"><i id="vehHp"></i></div><div class="vi" id="vehInfo"></div><div id="vehAction"></div></div>
   <div id="mechCall" hidden></div>
-  <div id="crosshair"><i class="l"></i><i class="r"></i><i class="u"></i><i class="d"></i><i class="dot"></i></div>
+  <div id="crosshair"></div>
   <div id="hitmarker"></div>
   <div id="dmg"></div>
   <div id="supp"></div>
@@ -271,6 +272,7 @@ export class UI {
   private readonly reports = new NearbyReports();
   private dmgEls: { el: HTMLElement; t: number; x: number; z: number }[] = [];
   private hitT = 0;
+  private impact:Impact = 'hit';
   private toastT = 0;
   private vig = 0;
   private radSel = -1;
@@ -1385,10 +1387,10 @@ export class UI {
       while (r.children.length > 5) r.firstChild!.remove();
       setTimeout(() => el.remove(), 7000);
     });
-    m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean }) => {
-      if (!e.attacker.isPlayer) return;
-      this.hitT = e.killed ? 0.4 : 0.16;
-      $('hitmarker').style.color = e.killed ? COL.enemy : e.head ? COL.amber : '#fff';
+    m.ev.on('hit', (e: { attacker: Soldier; killed: boolean; head: boolean; damaging?:boolean }) => {
+      if (!e.attacker.isPlayer || e.damaging===false) return;
+      this.impact = e.killed ? 'kill' : e.head ? 'head' : 'hit';
+      this.hitT = duration[this.impact];
       this.train.hit = true;
     });
     if(m.hunt?.mountain)m.ev.on('mountainImpact',({animal,target})=>{
@@ -1756,7 +1758,7 @@ export class UI {
     $('markers').classList.toggle('hidden',pc.watchingDrop);
     const celebrating=!!activeCelebration(p,m.time);
     $('hud').classList.toggle('celebrating',celebrating);
-    const showCh = alive && !celebrating && !pc.watchingDrop && !pc.freeLook && !pc.build.open && (inVeh ? primary || !!mount : !p.holstered && !pc.scoped && !this.game.vm?.aimDotVisible);
+    const showCh = alive && !celebrating && !pc.watchingDrop && !pc.freeLook && !pc.build.open && (inVeh ? primary || !!mount : !p.holstered && !pc.scoped);
     ch.style.opacity = showCh ? (!inVeh && p.sprinting ? '0.35' : '1') : '0';
     ch.classList.toggle('missile', mount?.kind === 'missile');
     const cycling = primary && p.vehicle!.cooldown > 0 && (!p.vehicle!.mech || !p.vehicle!.ammo || p.vehicle!.mech.frame === 'siege');
@@ -1780,15 +1782,11 @@ export class UI {
     if (showCh) {
       const pxr = (H / 2) / Math.tan((cam.fov * Math.PI) / 360);
       const gap = mount?.kind === 'missile' ? 15 : inVeh ? 10 : Math.min(60, pc.spread * pxr + 3);
-      const c = ch.children as HTMLCollectionOf<HTMLElement>;
-      // Keep the centre point through the whole transition, including iron sights.
-      const bars = inVeh ? '1' : String(clamp(1 - pc.ads * 1.6, 0, 1));
-      for (let i = 0; i < 4; i++) c[i].style.opacity = bars;
-      c[0].style.left = -gap - 8 + 'px'; c[1].style.left = gap + 'px'; c[2].style.top = -gap - 8 + 'px'; c[3].style.top = gap + 'px';
+      sight(ch,inVeh?'vehicle':p.slot.def.id,gap,inVeh?0:pc.ads);
     }
     // hit marker, damage indicators, vignette, toast
+    reaction(marker,this.impact,this.hitT,this.game.settings.data.reducedMotion);
     this.hitT = Math.max(0, this.hitT - dt);
-    marker.style.opacity = String(Math.min(1, this.hitT * 8));
     for (const d of this.dmgEls) {
       if (d.t <= 0) { if (d.el.style.opacity !== '0') d.el.style.opacity = '0'; continue; }
       d.t -= dt;

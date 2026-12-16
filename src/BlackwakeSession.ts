@@ -1,3 +1,4 @@
+import { sight, reaction } from './ui/Reticle';
 import { campLoadout } from './warcamp/CampLoadout';
 import { WEAPONS } from './config';
 import type { Game } from './Game';
@@ -473,7 +474,7 @@ export class BlackwakeSession{
       <section data-ref="boss" class="bw-boss" hidden><strong data-ref="name"></strong><i><em data-ref="bossbar"></em></i></section>
       <div class="bw-corner">${b('map',this.g.touch?'Map':'M · Map')+b('pause',this.g.touch?'Ⅱ':'Esc · Pause')}</div>
       <div data-ref="marker" class="bw-mark" hidden>◇</div>
-      <div data-ref="reticle" class="bw-reticle"><i></i><i></i><i></i><i></i><strong>×</strong></div>
+      <div data-ref="reticle" class="bw-reticle"></div><div data-ref="impact" class="bw-reticle"></div>
       <output data-ref="context"></output>
       <aside data-ref="event" role="status"></aside>
       <section class="bw-health"><div class="bw-stamina"><em data-ref="stamina"></em></div><b data-ref="health"></b><i><em data-ref="hp"></em></i><i><em data-ref="shield"></em></i>
@@ -527,8 +528,9 @@ export class BlackwakeSession{
       h.item.textContent=WEAPONS[r.options.primary!]?.name??'';
       h.ability.textContent='Pulse '+(r.skillCd>0?Math.ceil(r.skillCd)+'s':'ready');
     }
-    h.reticle.dataset.hit=r.hitMarker>0?r.critical?'crit':'hit':'';
-    h.reticle.classList.toggle('aim',this.ads);
+    h.reticle.hidden=!!pc?.scoped||!!p?.holstered;
+    sight(h.reticle,p?.slot.def.id??r.options.primary??'rifle',11,this.ads?1:0);
+    reaction(h.impact,r.critical?'head':'hit',r.hitMarker>0?r.hitMarker+(r.critical?.1:.02):0,this.g.settings.data.reducedMotion);
     const mark=this.play!.marker(r);
     h.marker.hidden=!mark||!r.anchor&&(!!boss&&!r.captive&&!(r.zone==='vault'&&boss.armor)||!!r.prompt);
     if(mark){
