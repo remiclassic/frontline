@@ -1,0 +1,1 @@
+export{r as observeMatch}from"./MotionMonitor-JbtEm4P2.js";
