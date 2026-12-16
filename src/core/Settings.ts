@@ -51,7 +51,7 @@ export interface SettingsData {
   padSens: number;
   /** look speed for dragging a finger on a touch screen */
   touchSens: number;
-  /** Use equipped powers when their conditions are met on touch screens. */
+  /** Shared by all inputs. Keep the original key to preserve saved preferences. */
   touchAutoAbilities: boolean;
   /** Pin the extra stance buttons outside aiming and crouching. */
   touchPinStances: boolean;

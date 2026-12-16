@@ -276,8 +276,8 @@ export class Input {
         if (i === 4 && this.padDive) return;
         if (shortcuts && (i===8 || i===13)) return;
         // Latch until release so letting go of View first won't jump, crouch or reload.
-        if (i===0 || i===1 || i===2) {
-          const key=i===0?'Minus':i===1?'Equal':'Quote';
+        if (i===0 || i===1 || i===2 || i===5) {
+          const key=i===0?'Minus':i===1?'Equal':i===2?'Quote':'F8';
           if (this.padHeld.has(key) || shortcuts && !this.padHeld.has(PAD[i])) {
             this.viewButton=view?'used':'up';
             held.add(key);

@@ -260,7 +260,7 @@ export class Fitting {
     if(skins)return tabs+this.itemPicker()+skins;
     if(this.sheet==='rack')return tabs+this.rack.render(equipped,true);
     if(this.sheet==='abilities')return tabs+this.abilities.render(this.cls,true,this.game.settings?.data.binds,
-      this.game.touch ? this.game.settings.data.touchAutoAbilities : undefined);
+      this.game.settings?.data.touchAutoAbilities,!!this.game.touch);
     if(this.sheet==='finish'){
       const skin=equippedPattern(loadHunter(),this.finishPreview);
       const hint=skin?`<p class="wc-fitinfo">${patternById(skin)!.name} covers the base finish. Remove it in Skins to show the finish on this item.</p>`:'';

@@ -1,7 +1,7 @@
 /* Brass rim, blue-black enamel and a brighter rim for the class seal. */
 #abilityBar {
-  position:absolute;left:50%;bottom:16px;transform:translateX(-50%);
-  width:max-content;max-width:44%;pointer-events:none;
+  position:absolute;left:var(--safe);top:14px;
+  width:214px;pointer-events:none;
   color:#fff0d9;font:600 12px/1 var(--font);text-align:center;
   font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000;
 }
@@ -135,7 +135,6 @@ body:not(.touch) #hud #mechCall {bottom:155px}
 #hud.lean #abilityBar .ability-title {display:none}
 #hud:has(.fieldGlass) #abilityBar {display:none}
 @media(max-width:1120px),(max-height:620px) {
-  #abilityBar {bottom:10px}
   .ability-title {font-size:10px}
   .ability {height:62px}
   .ability b {font-size:10px;white-space:normal;bottom:4px}
@@ -150,9 +149,37 @@ body:not(.touch) #hud #mechCall {bottom:155px}
   #abilityBar .ability-row {gap:2px;padding:3px}
   #abilityBar .ability b {font-size:10px}
 }
-/* Align the three touch targets with the health readout. The group stays
-   in the top corner even when prompts, gear or the camera change. */
-.ability-mode { display:none }
+/* Match the touch cluster beside the map. Start below the compass
+   and leave 130px on either side of centre for the capture meter. */
+body:not(.touch) #hud {
+  --map-size:min(192px,max(96px,calc(50vw / var(--hud-zoom,1) - 376px)),calc(29vh / var(--hud-zoom,1)));
+}
+body:not(.touch) #hud.lean {--map-size:min(144px, max(96px,calc(50vw / var(--hud-zoom,1) - 376px)))}
+body:not(.touch) #hud #minimap {width:var(--map-size);height:var(--map-size)}
+body:not(.touch) #hud #abilityBar {left:calc(var(--safe) + var(--map-size) + 8px);top:120px}
+body:not(.touch) .bw-infantry #abilityBar {left:var(--x);top:calc(var(--y) + 6em)}
+body:not(.touch) #abilityBar :is(.ability-title,.ability b,.crown-stock b) {display:none}
+body:not(.touch) #abilityBar .ability-row {gap:3px;padding:3px;align-items:center}
+body:not(.touch) #abilityBar .ability {flex:1;height:56px}
+body:not(.touch) #abilityBar kbd {top:2px;left:50%;transform:translateX(-50%);font-size:10px;padding:0 1px;max-width:100%}
+body:not(.touch) #abilityBar .ability i {top:22px;left:50%}
+body:not(.touch) #abilityBar .ability svg {width:26px;height:26px}
+body:not(.touch) #abilityBar .ability :is(span,strong) {
+  top:auto;bottom:6px;left:0;right:0;font-size:14px;text-shadow:0 1px 3px black;
+}
+body:not(.touch) #abilityBar .ability.timed i {opacity:.22}
+body:not(.touch) #abilityBar .ability span:not(:empty) {bottom:21px;font-size:10px}
+body:not(.touch) #abilityBar .ability:has(span:not(:empty)) i {opacity:.2}
+body:not(.touch) #abilityBar .ability-shield {top:calc(100% + 4px);bottom:auto;left:0;transform:none}
+body:not(.touch) #abilityBar .crown-stock {position:absolute;top:calc(100% + 4px);width:100%}
+body:not(.touch) #abilityBar.crowned .ability-shield {top:calc(100% + 28px)}
+body:not(.touch) #abilityBar .ability-mode {width:54px;min-height:40px}
+body:not(.touch) #abilityBar .ability-mode[data-key]:not([data-key=""])::before {
+  content:attr(data-key);width:auto;height:auto;max-width:52px;padding:2px;
+  border-radius:4px;background:#060d16bd;box-shadow:none;letter-spacing:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:none;
+}
+
 #touch #abilityBar {
   top:calc(var(--t) + var(--health-h) + 4px);bottom:auto;
   left:calc(var(--l) + var(--map) + 5px);transform:none;
@@ -187,14 +214,14 @@ body:not(.touch) #hud #mechCall {bottom:155px}
 #touch #abilityBar .ability strong {top:auto;bottom:5px;left:0;font-size:13px}
 #touch #abilityBar .ability.live strong {color:#d6ffb3}
 #touch #abilityBar .ability em {height:2px}
-#touch .ability-mode {
+#abilityBar .ability-mode {
   display:grid;place-items:center;align-content:center;gap:4px;
   width:36px;height:70%;color:#e9d3ad;border-left:1px solid #f0e4c439;
   font:700 9px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;
 }
-#touch .automatic .ability-mode {color:#bbf5cd}
-#touch .ability-mode::before {content:"";width:6px;height:6px;border:1px solid currentColor;border-radius:50%}
-#touch .automatic .ability-mode::before {background:currentColor;box-shadow:0 0 6px #a0fb9aab}
+#abilityBar.automatic .ability-mode {color:#bbf5cd}
+#abilityBar .ability-mode::before {content:"";width:6px;height:6px;border:1px solid currentColor;border-radius:50%}
+#abilityBar.automatic .ability-mode::before {background:currentColor;box-shadow:0 0 6px #a0fb9aab}
 #touch #abilityBar.crowned .crown-stock {
   position:absolute;top:calc(100% + 2px);width:max-content;padding:4px 6px;border-radius:5px;background:#16101beb;
 }

@@ -963,7 +963,7 @@ export class UI {
     if (kind==='abilities') {
       box.innerHTML=head(CLASSES[g.choice.cls].name+' · Abilities')+
         '<div class="rack-open"><button class="ghost" data-act="kits">‹ Field kits</button></div>'+
-        this.abilityPicker.render(g.choice.cls,false,d.binds,g.touch ? d.touchAutoAbilities : undefined);
+        this.abilityPicker.render(g.choice.cls,false,d.binds,d.touchAutoAbilities,!!g.touch);
       $('modal').classList.add('show');
       box.querySelector<HTMLButtonElement>('.ap-pins [aria-pressed=true]')?.focus({preventScroll:true});
       return;
@@ -1067,9 +1067,10 @@ export class UI {
           `<button data-act="${act}" data-v="${v}" aria-pressed="${v === current}" class="${v === current ? 'on' : ''}">${v}</button>`).join('')}</div></div>`;
       const tog = (k: keyof SettingsData, label: string) => `<div class="srow"><label for="opt-${k}">${label}</label><div class="seg"><button id="opt-${k}" data-act="tog" data-v="${k}" aria-pressed="${!!d[k]}" class="${d[k] ? 'on' : ''}">${d[k] ? 'On' : 'Off'}</button></div></div>`;
       const touchControls = sl('touchSens', 'Touch look speed', 0.3, 3, 0.05, (v) => v.toFixed(2))
-        + tog('touchPinStances', 'Always show Lean and Prone <small>When off, tap Aim or Crouch to reveal them</small>')
-        + tog('touchAutoAbilities', 'Auto abilities <small>Tap any ready icon to use it early</small>');
-      box.innerHTML = head('Settings') + `<h3>Controls</h3>` + (g.touch ? touchControls : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2))) + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + sl('viewFov', 'First-person equipment FOV', 46, 70, 1, v => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
+        + tog('touchPinStances', 'Always show Lean and Prone <small>When off, tap Aim or Crouch to reveal them</small>');
+      box.innerHTML = head('Settings') + `<h3>Controls</h3>` + (g.touch ? touchControls : sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)))
+        + tog('touchAutoAbilities', 'Auto abilities <small>' + (g.touch ? 'Tap any ready icon to use it early' : 'Use powers and signatures automatically. Key and controller shortcuts still work.') + '</small>')
+        + sl('fov', 'Field of view', 60, 105, 1, (v) => v + '°') + sl('viewFov', 'First-person equipment FOV', 46, 70, 1, v => v + '°') + tog('invertY', 'Invert vertical look') + tog('toggleAim', 'Aim: press once instead of holding') + tog('toggleSprint', 'Sprint: press once instead of holding') + tog('toggleCrouch', 'Crouch: press once instead of holding')
         + sl('padSens', 'Controller look speed', 0.3, 2.5, 0.05, (v) => v.toFixed(2)) + (g.touch ? sl('sens', 'Mouse sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2)) : '') + `<div class="srow"><label>Keyboard</label><div class="seg"><button data-act="keys">Change key bindings</button></div></div>`
         + `<h3 style="margin-top:14px">Audio</h3>` + sl('master', 'Master volume', 0, 1, 0.01, pct) + sl('sfx', 'Weapons and effects', 0, 1, 0.01, pct) + sl('footsteps', 'Footsteps', 0, 1, 0.01, pct) + sl('ambient', 'Ambience', 0, 1, 0.01, pct) + sl('music', 'Music', 0, 1, 0.01, pct) + sl('ui', 'Interface', 0, 1, 0.01, pct) + sl('radio', 'Radio chatter', 0, 1, 0.01, pct)
         + `<h3 style="margin-top:14px">Graphics</h3><p class="bdesc">${esc(g.compat.summary)}<br>Recommended <b>${g.compat.quality.toUpperCase()}</b> · Active <b>${d.quality.toUpperCase()}</b></p>`
@@ -1696,6 +1697,7 @@ export class UI {
     const W = window.innerWidth, H = window.innerHeight;
     const mobile = !!g.touch;
     const alive = p.state === 'alive';
+    $('hud').classList.toggle('chase',!mobile && pc.thirdPerson && !p.vehicle && !pc.build.open);
     this.abilityHUD.update(g,m);
     const nextIron=m.colossus ? ironTarget(m,p.team) : -1;
     // compass

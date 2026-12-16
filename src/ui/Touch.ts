@@ -238,7 +238,10 @@ export class TouchControls {
     for (const b of B) make(b, this.root);
     for (const b of MORE) make(b, this.more);
     // Keep the three power targets in the layer that owns the touch pads.
-    this.root.append(document.getElementById('abilityBar')!);
+    const abilities=document.getElementById('abilityBar')!;
+    // The first desktop HUD layout runs before touch controls mount.
+    abilities.style.zoom='';
+    this.root.append(abilities);
     document.body.appendChild(this.root);
 
     this.rotate = document.createElement('div');

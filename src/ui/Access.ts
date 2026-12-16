@@ -58,6 +58,7 @@ export class Access {
     hud?.classList.toggle('lean', d.hudLean);
     const touch = this.g.touch;
     const zoom = d.hudScale * (touch ? touch.zoom : 1);
+    rs.setProperty('--hud-zoom',String(zoom));
     rs.setProperty('--hud-scale',String(d.hudScale));
     if (hud) for (const el of Array.from(hud.children) as HTMLElement[]) {
       if (el.id === 'markers' || el.id === 'hitmarker' || el.id === 'crosshair' || el.id === 'dmg' || el.id === 'vignette') continue;

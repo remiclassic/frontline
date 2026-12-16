@@ -95,10 +95,12 @@ export class AbilityHUD {
       this.root.setAttribute('aria-label',title+' abilities');
     }
     const slots=pc.abilities.slots(m);
-    const auto=input.touchMode && !crown && g.settings.data.touchAutoAbilities;
-    if (input.touchMode) {
-      text(this.mode,auto?'Auto':'Tap');
-      this.root.classList.toggle('automatic',auto);
+    const auto=!crown && g.settings.data.touchAutoAbilities;
+    text(this.mode,auto?'Auto':input.touchMode?'Tap':'Manual');
+    this.root.classList.toggle('automatic',auto);
+    if (!input.touchMode) {
+      const shortcut=crown?'':input.padActive?'View + RB':keyName(g.settings.data.binds.F8 || 'F8');
+      if (this.mode.dataset.key!==shortcut) this.mode.dataset.key=shortcut;
     }
     if (pc.scoped) this.flare.hide();
     else this.flare.update(m,slots,!pc.thirdPerson,g.settings.data.reducedMotion);

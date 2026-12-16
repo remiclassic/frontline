@@ -125,7 +125,8 @@ export const fieldGuides: JournalTopic[] = [
     intro: 'Choose two powers for each class. The gold slot holds your signature.',
     steps: [
       'Open Armory → Abilities in camp or Kit → Abilities before deployment. Pick a slot and then a power. Choosing the other equipped power swaps them.',
-      'Stand on firm ground and use [Minus] or [Equal] to cast. Use [Slash] for your signature. On touch, tap the matching icon.',
+      'Powers and signatures trigger automatically by default. Check the cards for triggers. Toggle Auto abilities with [F8], View + RB or the touch menu.',
+      'To cast early, stand on firm ground and press [Minus] or [Equal]. Use [Slash] for your signature. On touch, tap the matching icon beside the minimap.',
       'Green time shows how long an effect lasts. Grey time shows the wait until it is ready again. Open [Backspace] to read the effects.',
     ],
     tip: 'On a controller, hold View and press A or B. For the signature, hold LT and press D-pad up.',

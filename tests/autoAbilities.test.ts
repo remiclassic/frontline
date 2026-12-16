@@ -203,7 +203,7 @@ test('hunt signatures react to windups and frost without spending on a dormant b
   expect(m.player.taggedFor).toBe(0);
 });
 
-test.each([[true,true,1.25],[false,true,1],[true,false,1]])(
+test.each([[true,true,1.25],[false,true,1.25],[true,false,1],[false,false,1]])(
   'Spring step boosts the first jump only with touch %s and auto %s', (touchMode,auto,lift)=>{
     const {m,p}=setup('scout');
     const floor=m.col.addBox(0,0,10,10,0,89.9,90,MAT_STONE);
@@ -216,6 +216,6 @@ test.each([[true,true,1.25],[false,true,1],[true,false,1]])(
     pc.update(1/60);
     expect(p.airborne).toBe(true);
     expect(pc.velY).toBeCloseTo(5.5*lift-17/60);
-    expect(!!m.powers.spring).toBe(touchMode && auto);
+    expect(!!m.powers.spring).toBe(auto);
   }
 );

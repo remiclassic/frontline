@@ -25,3 +25,8 @@
 }
 #ui button.loot-result[data-find]{border-color:var(--tier);box-shadow:inset 4px 0 var(--tier)}
 #ui .loot-result [data-label]{font-weight:bold;color:var(--tier)}
+
+body:not(.touch) .loot-pickup,body:not(.touch) .loot-find:not([hidden]) {
+  left:auto;right:var(--safe);transform:none;translate:none;max-width:28vw;
+}
+body:not(.touch) .loot-find:not([hidden]) {bottom:40%}

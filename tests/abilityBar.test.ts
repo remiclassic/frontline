@@ -134,7 +134,7 @@ test('View tap opens the map, while slot chords keep the original action until r
   expect(inp.down('KeyM')).toBe(false);
   frame();
   expect(inp.hit('KeyM')).toBe(true);
-  for (const [i,key,avoid] of [[0,'Minus','Space'],[1,'Equal','KeyC']] as const) {
+  for (const [i,key,avoid] of [[0,'Minus','Space'],[1,'Equal','KeyC'],[5,'F8','KeyF']] as const) {
     frame(8,i);
     expect(inp.hit(key)).toBe(true);
     expect(inp.hit(avoid)).toBe(false);

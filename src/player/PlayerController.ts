@@ -471,6 +471,9 @@ export class PlayerController {
     const posing=!!activeCelebration(s,this.m.time);
     if(!posing){this.poseOrbit=0;this.poseFrame=undefined;}
     if (inp.active && !this.lookFrozen && s.state === 'alive' && !s.vehicle) {
+      if (!inp.touchMode && inp.hit('F8') && !this.build.open && !this.m.zombies?.crown) {
+        this.settings.set('touchAutoAbilities',!this.settings.data.touchAutoAbilities);
+      }
       if (inp.hit('KeyV')) this.setPerspective(!this.thirdPerson);
       if (inp.hit('BracketRight')) {
         this.setPerspective(true);
@@ -771,7 +774,7 @@ export class PlayerController {
         // a low wall, fence, sandbag or window sill straight ahead: go over it instead of bumping into it
         const h = jump === 'air' || s.airborne || (travel.carrying && f<.35) ? 0 : this.vaultHeight(s, fx, fz);
         const vault = h > 0 && (h<=1.6 || !s.winded);
-        if (inp.touchMode && st.touchAutoAbilities && !this.build.open && jump!=='air' && !vault && !winded)
+        if (st.touchAutoAbilities && !this.build.open && jump!=='air' && !vault && !winded)
           this.abilities.groundJump(m);
         const spring=jump!=='air' && powerActive(m,'spring');
         const lift=spring ? 1+.25*(1+(m.loot?.powers.spring.skillPower??0)/100) : 1;
@@ -999,7 +1002,7 @@ export class PlayerController {
       return;
     }
 
-    if (on) this.abilities.handle(m,inp,inp.touchMode && this.settings.data.touchAutoAbilities);
+    if (on) this.abilities.handle(m,inp,this.settings.data.touchAutoAbilities);
 
     // --- equipment
     if(!inp.buttons[0])this.drawPressed=false;

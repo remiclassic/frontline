@@ -69,6 +69,9 @@ try {
   assert.equal(await page.locator('.ap-options button[disabled]').count(),8);
   await snap('picker');
   await click('#modalBox [data-act=close]');
+  if (!touch) {
+    assert.equal(await page.evaluate(()=>__game.settings.data.touchAutoAbilities),true);
+  }
   await click('#deployBtn');
   await page.waitForSelector(slot('Slash'));
   await page.waitForFunction(()=>__game.match.time>.25);
@@ -77,7 +80,25 @@ try {
   await snap('foot');
   assert.deepEqual(await page.locator('#abilityBar .ability:visible').evaluateAll(els=>els.map(e=>e.dataset.icon)),
     ['bramble','mending','rifleman']);
-  if (!touch) assert.equal(await page.locator(slot('Slash')+' kbd').innerText(),'U');
+  if (!touch) {
+    assert.equal(await page.locator(slot('Slash')+' kbd').innerText(),'U');
+    await page.waitForSelector('#abilityBar.automatic .ability-mode[data-key=F8]');
+    await page.keyboard.down('F8');
+    await page.waitForSelector('#abilityBar:not(.automatic)');
+    await page.keyboard.down('F8');
+    await page.keyboard.up('F8');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('frontline.settings.v1')).touchAutoAbilities),false);
+    for(const [width,height] of [[1024,600],[1366,768]]) {
+      await page.setViewportSize({width,height});
+      await snap('desktop-'+width);
+      const bar=await page.locator('#abilityBar').boundingBox();
+      assert.ok(bar.x>=0 && bar.y>=0 && bar.y+bar.height<height*.48);
+      for(const selector of ['#minimap','.tick-row','#compass']){
+        const r=await page.locator(selector).boundingBox();
+        assert.ok(bar.x>=r.x+r.width || bar.x+bar.width<=r.x || bar.y>=r.y+r.height,selector);
+      }
+    }
+  }
   let fire;
   if (touch) {
     await page.waitForSelector('#abilityBar.automatic');
@@ -116,15 +137,15 @@ try {
     p.hp=55;
     p.lastHurtT=m.time-4;
   });
+  const injured=await page.evaluate(()=>__game.match.time);
+  await page.waitForFunction(t=>__game.match.time>t+.5,injured);
+  assert.equal(await page.evaluate(()=>!!__game.match.powers.mending),false);
   if (touch) {
-    const injured=await page.evaluate(()=>__game.match.time);
-    await page.waitForFunction(t=>__game.match.time>t+.5,injured);
-    assert.equal(await page.evaluate(()=>!!__game.match.powers.mending),false);
     await click('.t-morebtn');
     await click('.t-m-auto');
     await click('.t-morebtn');
-    await page.waitForSelector('#abilityBar.automatic');
-  } else await press('Equal');
+  } else await page.keyboard.press('F8');
+  await page.waitForSelector('#abilityBar.automatic');
   await page.waitForFunction(()=>__game.match.powers.mending && __game.match.player.hp>60);
   await snap('healing');
   await press('Minus');

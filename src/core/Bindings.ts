@@ -2,6 +2,7 @@
 export const ACTIONS: [string, string][] = [
   ['Minus', 'Ability 1'], ['Equal', 'Ability 2'],
   ['Slash', 'Class or crafted signature'],
+  ['F8', 'Toggle auto abilities'],
   ['Semicolon', 'Collect field loot'],
   ['Enter', 'Call personal mech'],
   ['Comma', 'Iron Colossus commands (hold)'],

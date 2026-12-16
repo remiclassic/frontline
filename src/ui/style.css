@@ -197,6 +197,11 @@ body:not(.touch) #vehHud { width: min(640px, 46vw); }
 #toast.f b { color: var(--friend); } #toast.e b { color: var(--enemy); }
 #score { left: 50%; top: 56%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; letter-spacing: 0.16em; text-shadow: 0 1px 3px #000; }
 #score div { animation: scorein 1.6s forwards; color: var(--amber); }
+/* Keep transient feedback outside the lower centre in desktop chase view. */
+#hud.chase #score {left:auto;right:var(--safe);transform:none;align-items:flex-end;max-width:26%;text-align:right}
+#hud.chase #prompt {top:40%;max-width:36%;white-space:normal;text-align:center}
+body:not(.touch) #hud.chase #note {top:30%;max-width:36%}
+body:has(#hud.chase.show) #captions {left:auto;right:var(--safe);bottom:48%;transform:none;max-width:26vw;align-items:flex-end}
 @keyframes scorein { 0% { opacity: 0; transform: translateY(8px); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
 #markers { inset: 0; overflow: hidden; }
 .mk { position: absolute; left: 0; top: 0; will-change: transform; display: flex; flex-direction: column; align-items: center; text-shadow: 0 1px 2px #000; }
@@ -484,7 +489,7 @@ nav { margin-top: min(6vh, 54px); }
 #hud:has(.fieldGlass) #toast{visibility:hidden}
 #hud:has(.fieldGlass) #prompt{top:auto;bottom:2vh;max-width:36vw;white-space:normal;text-align:center}
 @media(max-width:1050px),(max-height:520px){
- body:not(.touch) #hud #minimap{width:min(16vw,31vh);height:min(16vw,31vh)}
+
  body:not(.touch) #hud .tick-row{gap:6px}
  body:not(.touch) #hud .tick .bar{width:6vw}
  body:not(.touch) #hud #radio{max-width:25vw;top:36%;font-size:11px}

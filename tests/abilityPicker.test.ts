@@ -31,7 +31,9 @@ describe('Warcamp and deployment ability picker',()=>{
     const picker=new AbilityPicker();
     const html=picker.render(cls,false,{Minus:'KeyH',Equal:'KeyJ',Slash:'KeyL'});
     for(const key of ['H','J','L'])expect(html).toContain('<kbd>'+key+'</kbd>');
-    expect(html).not.toContain('ap-trigger');
+    expect(html).toContain('Auto abilities on');
+    expect(html).toContain(autoTrigger('echo'));
+    expect(picker.render(cls,false,{},false)).toContain('Auto abilities off');
     expect(html).toContain('data-act="abilities" data-v="echo"');
     picker.act('slot-0',cls);
     picker.act('echo',cls);
@@ -46,7 +48,7 @@ describe('Warcamp and deployment ability picker',()=>{
     localStorage.setItem(HUNTER_KEY,JSON.stringify(hunter));
     const picker=new AbilityPicker();
     for(const camp of [true,false]){
-      const html=picker.render('scout',camp,{},true);
+      const html=picker.render('scout',camp,{},true,true);
       expect(html).toContain('Auto abilities on');
       expect(html).toContain('tap a ready icon');
       expect(html).not.toContain('<kbd>');
@@ -57,7 +59,7 @@ describe('Warcamp and deployment ability picker',()=>{
   it('keeps the conditions available as a preview when touch players opt out',()=>{
     const picker=new AbilityPicker();
     picker.act('echo','rifleman');
-    const html=picker.render('rifleman',false,{},false);
+    const html=picker.render('rifleman',false,{},false,true);
     expect(html).toContain('Auto abilities off');
     expect(html).toContain('Echo pulse equipped in slot 1.');
     expect(html).toContain('Auto off</strong> '+autoTrigger('echo'));

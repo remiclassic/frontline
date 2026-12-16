@@ -45,10 +45,8 @@ export class AbilityPicker {
       : 'Couldn’t save. Check browser storage.';
   }
 
-  /** Touch passes the current Auto abilities setting. Desktop uses the bound keys. */
-  render(cls:ClassId,camp:boolean,binds:Record<string,string>={},auto?:boolean){
+  render(cls:ClassId,camp:boolean,binds:Record<string,string>={},auto=true,touch=false){
     const ids=savedAbilities(cls);
-    const touch=auto!==undefined;
     const attrs=(cmd:string)=>camp?`data-camp="fit:abilities-${cmd}"`:`data-act="abilities" data-v="${cmd}"`;
     const key=(id:string)=>{
       if(touch)return '';
@@ -57,7 +55,6 @@ export class AbilityPicker {
       return `<kbd>${name}</kbd>`;
     };
     const trigger=(id:string)=>{
-      if(!touch)return '';
       const when=autoTrigger(id);
       return when?`<span class="ap-trigger${auto?'':' manual'}"><strong>${auto?'Auto':'Auto off'}</strong> ${when}</span>`:'';
     };
@@ -82,10 +79,10 @@ export class AbilityPicker {
     const sig=signatureFor(cls), hunter=loadHunter(), set=armorFor(hunter,cls)?null:hunter.equipped;
     const signature=(s:typeof sig,title:string)=>`<div class="ap-fixed">
       ${abilityIcon(s.id)}<div><b>${title} · ${s.name}</b>${trigger(s.id)}<span class="ap-time">${timing(s)}</span>${s.description}</div>${key('Slash')}</div>`;
-    const mode=touch?`<strong class="ap-mode">Auto abilities ${auto?'on':'off'}</strong> · `:'';
+    const mode=`<strong class="ap-mode">Auto abilities ${auto?'on':'off'}</strong> · `;
     const help=touch?
       'In battle, tap a ready icon to use it. Timers show active time, then cooldown. Change Auto abilities in ••• or Settings.':
-      'Each cooldown starts when you activate the power. The bar shows active time first, then time left to recharge.<span> On a controller, hold View and press A or B. Use LT + D-pad Up for your signature.</span>';
+      `Use the shown keys to cast early. Timers show active time, then cooldown. Toggle Auto abilities with ${key('F8')} or View + RB.<span> On a controller, hold View and press A or B. Use LT + D-pad Up for your signature.</span>`;
     return `<section class="ability-picker" aria-label="Ability bar">
       <div class="ap-head"><strong>Choose two powers</strong><button ${attrs('reset')}>Reset</button></div>
       <div class="ap-pins" role="group" aria-label="Select a slot">${slots.join('')}</div>
