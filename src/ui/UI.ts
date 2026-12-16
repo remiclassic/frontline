@@ -1092,14 +1092,17 @@ export class UI {
         + tog('dayCycle', 'Day and night cycle <small>36 minutes</small>') + tog('dynWeather', 'Changing weather during battles') + tog('fxPost', 'Post-processing (colour grade)') + tog('fxBloom', 'Bloom <small>High and above</small>') + tog('fxAO', 'Ambient occlusion <small>Ultra and Max</small>') + tog('fxDetail', 'Surface detail, wet ground and snow cover') + tog('fxClouds', 'Cloud layer') + tog('fxWater', 'Animated water') + tog('showFps', 'FPS / frame-time display')
         + `<div class="srow"><label>Fullscreen</label><div class="seg"><button data-act="fullscreen">Toggle fullscreen</button></div></div>`
         + `<div class="srow"><label>Benchmark <small>${g.gr.backend}</small></label><div class="seg"><button data-act="bench">30-second benchmark</button><button data-act="benchsuite" title="Five battlefields at 12 v 12, then at 20 v 20. Takes about three minutes; keep the game visible.">Full suite</button></div></div>`
-        + `<h3 style="margin-top:14px">Accessibility</h3>` + tog('reducedMotion', 'Reduced motion (no shake, bob or animated menus)')
+        + `<h3 style="margin-top:14px">Accessibility</h3>`
+        + sl('menuScale', 'Menu size', 0.8, 1.25, 0.05, pct) + sl('hudScale', 'HUD size', 0.8, 1.5, 0.05, pct)
+        + `<small>Sizes are saved in this browser. Menus adapt to fit smaller screens.</small>`
+        + tog('reducedMotion', 'Reduced motion (no shake, bob or animated menus)')
         + sl('motionIntensity', 'Motion intensity', 0, 1, 0.05, pct) + sl('shake', 'Camera shake', 0, 1, 0.05, pct)
         + sl('headBob', 'Head bob', 0, 1, 0.05, pct) + sl('cameraSway', 'Camera sway', 0, 1, 0.05, pct)
         + sl('landingMotion', 'Landing motion', 0, 1, 0.05, pct) + sl('viewSway', 'Arm sway', 0, 1.5, 0.05, pct)
         + sl('followSmoothing', 'Third-person follow smoothing', 0, 1, 0.05, pct)
         + sl('chaseDistance', 'Third-person distance', 2, 5, 0.1, v=>v.toFixed(1)+' m')
         + sl('suppressFx', 'Suppression screen effect', 0, 1, 0.05, pct) + tog('tiredFx', 'Out-of-breath screen effect')
-        + sl('hudScale', 'HUD size', 0.8, 1.5, 0.05, pct) + tog('hudLean', 'Lean HUD (hide kill feed and slot strip, smaller map)')
+        + tog('hudLean', 'Lean HUD (hide kill feed and slot strip, smaller map)')
         + `<div class="srow"><label>Colour palette</label><div class="seg">${Object.entries(PALETTES).map(([k, v]) => `<button data-act="pal" data-v="${k}" class="${d.palette === k ? 'on' : ''}">${v.name}</button>`).join('')}</div></div>`
         + tog('captions', 'Captions for sounds (with direction)') + tog('companions','Warcamp squad and recurring companions') + tog('hints', 'Tips while playing') + `<div class="srow"><label>Tips</label><div class="seg"><button data-act="rehint">Show all tips again</button></div></div>`
         + `<h3 style="margin-top:14px">This browser</h3><table class="hist">${checkCompat(g.gr.backend).map((c) => `<tr><td>${c.name}</td><td style="color:${c.ok ? 'var(--squad)' : c.need ? 'var(--enemy)' : 'var(--amber)'}">${c.ok ? 'OK' : c.need ? 'MISSING' : 'LIMITED'}</td><td style="color:var(--dim)">${c.note}</td></tr>`).join('')}</table>`

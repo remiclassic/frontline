@@ -1,4 +1,4 @@
-#warcamp{--gold:var(--royal-gold);--edge:#ddbc784f;position:fixed;inset:0;pointer-events:none;color:var(--royal-text);--gap:clamp(16px,2.7vw,56px);--camp-size:clamp(14px,1.08vw,18px);font-size:var(--camp-size)}
+#warcamp{--gold:var(--royal-gold);--edge:#ddbc784f;position:fixed;inset:0;pointer-events:none;color:var(--royal-text);--gap:clamp(16px,2.7vw,56px);--camp-size:clamp(14px,1.08vw,18px);font-size:calc(var(--camp-size) * var(--menu-fit,1))}
 body:not(.touch) #warcamp {
   --camp-size:clamp(14px,1.08vw,16px);
   --gap:clamp(16px,2.7vw,32px);
@@ -44,8 +44,8 @@ body:not(.touch) #warcamp {
   #warcamp .wc-brand,#wc-world kbd{display:none}
   #warcamp #wc-world{top:var(--gap);padding:.5em .72em}
 }
-.wc-brand svg{width:clamp(45px,4.6vw,88px);color:var(--gold);filter:drop-shadow(0 2px 3px #17151588)}
-.wc-brand strong{display:block;font:bold clamp(28px,2.5vw,52px) var(--royal-heading);letter-spacing:-.025em}
+.wc-brand svg{width:calc(clamp(45px,4.6vw,88px) * var(--menu-fit,1));color:var(--gold);filter:drop-shadow(0 2px 3px #17151588)}
+.wc-brand strong{display:block;font:bold calc(clamp(28px,2.5vw,52px) * var(--menu-fit,1)) var(--royal-heading);letter-spacing:-.025em}
 .wc-kicker{display:block;color:#ffda94;font-size:.8em;letter-spacing:.22em;text-transform:uppercase;font-weight:600;margin-bottom:.25em}
 .wc-account{right:var(--gap)}
 #warcamp .wc-account button{font-size:.92em;min-height:3em}
@@ -188,7 +188,7 @@ body:not(.touch) #warcamp {
 #wc-hud:has(#wc-activity[data-mode=drive]:not([hidden])) .wc-touch [data-camp=jump]{grid-column:1/-1;min-width:7em;min-height:4.5em}
 body:has(#warcamp) #game{touch-action:none}
 @media(max-width:830px),(max-height:530px){
-  #warcamp{font-size:12px;--gap:12px}
+  #warcamp{font-size:calc(12px * var(--menu-fit,1));--gap:12px}
   #wc-panel{--pad:1em;scroll-padding-block:5.5em 1em}
   #wc-panel header{min-height:4.8em;gap:.64em;padding-block:.68em;margin-bottom:.75em}
   .wc-seal{width:3.2em;height:3.2em}

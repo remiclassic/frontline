@@ -1,3 +1,22 @@
+/* Scale menu surfaces independently of the combat HUD, map and touch controls. */
+:root { --menu-fit:var(--menu-scale,1) }
+@media (max-width:1450px), (max-height:830px) {
+  :root { --menu-fit:min(1.1,var(--menu-scale,1)) }
+}
+@media (max-width:1100px), (max-height:600px) {
+  :root { --menu-fit:clamp(.9,var(--menu-scale,1),1) }
+}
+#ui > .screen:is(#menu,#pause,#deploy,#results,#modal) { zoom:var(--menu-fit) }
+#ui #modalBox, #ui #pause .box { max-width:100%;max-height:100% }
+#ui #pause .box { overflow:auto }
+#ui #modal:has(#modalBox[data-page=settings]) { zoom:var(--menu-scale,1) }
+/* Keep the slider on the same row as the preview crosses column breakpoints. */
+#ui #modalBox .settings-page .srow:has(#opt-menuScale,#opt-hudScale) {
+  grid-column:1/-1;
+  grid-template-columns:minmax(82px,18%) minmax(60px,1fr) 50px;
+}
+#ui #modalBox[data-page=settings] .settings-page > small {color:var(--dim);line-height:1.4;margin-block:6px}
+
 /* Leave the heading and categories in reach while a long section scrolls. */
 #ui #modalBox[data-page=settings] {
   display:grid;

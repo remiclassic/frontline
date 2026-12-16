@@ -2,6 +2,26 @@ import { describe, test, expect, vi } from 'vitest';
 import { ACTIONS, buildLookup, rebind, keyName } from '../src/core/Bindings';
 import { Settings } from '../src/core/Settings';
 
+test('menu and HUD sizes persist independently in each browser', () => {
+  let data = JSON.stringify({hudScale:1.3});
+  vi.stubGlobal('localStorage', {
+    getItem:(k:string)=>k==='frontline.settings.v1'?data:null,
+    setItem:(_k:string,v:string)=>{data=v;},
+  });
+  try {
+    const settings = new Settings();
+    expect(settings.data.menuScale).toBe(1);
+    settings.set('menuScale',.85);
+    expect(new Settings().data).toMatchObject({menuScale:.85,hudScale:1.3});
+    settings.set('hudScale',.95);
+    expect(new Settings().data).toMatchObject({menuScale:.85,hudScale:.95});
+    settings.reset();
+    expect(new Settings().data).toMatchObject({menuScale:1,hudScale:1});
+    data = JSON.stringify({menuScale:0});
+    expect(new Settings().data.menuScale).toBe(1);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 describe('key bindings', () => {
   test('camera shortcuts preserve custom keys and stay separate from rally', () => {
     const look = buildLookup({});

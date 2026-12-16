@@ -39,6 +39,7 @@ export interface SettingsData {
   chaseDistance: number;
   /** 0..1 view bob while walking */ headBob: number;
   reducedMotion: boolean;
+  menuScale: number;
   hudScale: number;
   /** show only what the moment needs: no kill feed, no slot strip, smaller map */ hudLean: boolean;
   palette: 'default' | 'deuter' | 'protan' | 'tritan' | 'contrast';
@@ -83,7 +84,7 @@ const DEFAULTS: SettingsData = {
   quality: 'high', autoQuality: true, lod: 'preset', showCarriedWeapons: true, renderScale: 1, dynRes: true, dynTarget: 60, dynWeather: true, dayCycle: true, showFps: false, shake: 1,
   motionIntensity: 1, cameraSway: 1, landingMotion: 1, followSmoothing: 0.55, thirdPerson: true,
   fxPost: true, fxBloom: true, fxAO: true, fxDetail: true, fxClouds: true, fxWater: true,
-  chaseDistance: 3.1, headBob: 1, reducedMotion: false, hudScale: 1, hudLean: false, palette: 'default', captions: false, companions: true, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, touchSens: 1, touchAutoAbilities: true, touchPinStances: false, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
+  chaseDistance: 3.1, headBob: 1, reducedMotion: false, menuScale: 1, hudScale: 1, hudLean: false, palette: 'default', captions: false, companions: true, hints: true, toggleAim: false, toggleSprint: false, toggleCrouch: true, padSens: 1, touchSens: 1, touchAutoAbilities: true, touchPinStances: false, binds: {}, suppressFx: 1, tiredFx: true, fireModes: {},
 };
 const STAT_DEFAULTS: StatsData = { matches: 0, wins: 0, losses: 0, kills: 0, deaths: 0, revives: 0, captures: 0, bestScore: 0, playSeconds: 0 };
 
@@ -128,6 +129,7 @@ function loadSettings(): SettingsData {
   if (typeof d.showCarriedWeapons !== 'boolean') d.showCarriedWeapons = DEFAULTS.showCarriedWeapons;
   if (typeof d.touchAutoAbilities !== 'boolean') d.touchAutoAbilities = true;
   if (typeof d.touchPinStances !== 'boolean') d.touchPinStances = false;
+  if (!Number.isFinite(d.menuScale) || d.menuScale < .8 || d.menuScale > 1.25) d.menuScale = DEFAULTS.menuScale;
   if (!QUALITIES.includes(d.quality)) d.quality = DEFAULTS.quality;
   return d;
 }

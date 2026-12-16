@@ -53,6 +53,7 @@ export class Access {
     const pal = (PALETTES[d.palette] ?? PALETTES.default).c;
     Object.assign(COL, pal);
     const rs = document.documentElement.style;
+    rs.setProperty('--menu-scale', String(d.menuScale));
     rs.setProperty('--friend', pal.friend); rs.setProperty('--enemy', pal.enemy); rs.setProperty('--squad', pal.squad); rs.setProperty('--amber', pal.amber);
     document.body.classList.toggle('calm', d.reducedMotion);
     this.layoutHud();

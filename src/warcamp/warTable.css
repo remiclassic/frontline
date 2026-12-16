@@ -8,7 +8,8 @@
 /* One geometry for the sidebar and the space reserved beside it. The panel
    scrolls independently, including in the fitting room and on the map. */
 #warcamp #wc-shade {
-  --table-size: max(12px,min(1.975vh,1.23vw));
+  --table-base: max(12px,min(1.975vh,1.23vw));
+  --table-size: calc(var(--table-base) * var(--menu-fit,1));
   --table-height: calc(47.3 * var(--table-size));
   --table-top: calc((100vh - var(--table-height)) / 2);
   --table-footer: calc(8.1 * var(--table-size));
@@ -19,13 +20,18 @@
 
   @media (min-width:976px) and (min-height:586px) and (aspect-ratio > 11/10) {
     body:not(.touch) & {
-      --table-size: clamp(12px,min(1.975vh,1.11vw),var(--camp-size));
+      --table-base: clamp(12px,min(1.975vh,1.11vw),var(--camp-size));
+      --table-size: min(max(12px,2.04vh),max(12px,1.11vw),calc(var(--table-base) * var(--menu-scale,1)));
+      /* The full toolbar returns above 1550px. Reserve its wider button gaps. */
+      @media (min-width:1551px) {
+        --table-size: min(max(12px,2.04vh),1.065vw,calc(var(--table-base) * var(--menu-scale,1)));
+      }
       --table-top: min(var(--gap),calc((100vh - var(--table-height)) / 2));
     }
   }
 
   @media (max-height: 585px), (max-width: 975px) {
-    --table-size: clamp(10px,min(2.65vh,1.36vw),12px);
+    --table-base: clamp(10px,min(2.65vh,1.36vw),12px);
     --table-height: min(96vh,calc(47 * var(--table-size)));
     --table-footer: calc(5.4 * var(--table-size));
   }
@@ -189,7 +195,7 @@
 /* A horizontal dock leaves room for all seven labels in portrait. */
 @media (max-aspect-ratio: 11/10), (max-width: 560px) {
   #warcamp #wc-shade {
-    --table-size: clamp(10px,min(2.68vw,1.74vh),16px);
+    --table-base: clamp(10px,min(2.68vw,1.74vh),16px);
     --dock-height: calc(5.5 * var(--table-size));
     --dock-bottom: max(5px,env(safe-area-inset-bottom));
     --dock-space: calc(var(--dock-height) + var(--dock-bottom) + 6px);
