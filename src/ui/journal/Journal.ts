@@ -68,7 +68,7 @@ export function mountJournal(box: HTMLElement, game: Game) {
   let selected: JournalTopic | undefined;
   const trail: { section: Chapter; query: string; topic: JournalTopic; scroll: number }[] = [];
   let autoplay = !game.settings.data.reducedMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const compact = matchMedia('(max-width: 680px)');
+  const compact = matchMedia('(max-width: 559px), (max-width: 680px) and (orientation: portrait)');
   const events = new AbortController();
   const { signal } = events;
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => box.querySelector<T>(selector)!;

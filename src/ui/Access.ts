@@ -43,6 +43,7 @@ export class Access {
     this.seen = new Set(seen);
     // A live camera switch must leave held movement keys and taps intact.
     g.settings.onChange(k => { if (k !== 'thirdPerson' && k !== 'touchAutoAbilities') this.apply(); });
+    if (!g.input.touchMode) window.addEventListener('resize', () => this.layoutHud());
     this.apply();
   }
 
@@ -54,21 +55,29 @@ export class Access {
     const rs = document.documentElement.style;
     rs.setProperty('--friend', pal.friend); rs.setProperty('--enemy', pal.enemy); rs.setProperty('--squad', pal.squad); rs.setProperty('--amber', pal.amber);
     document.body.classList.toggle('calm', d.reducedMotion);
-    const hud = document.getElementById('hud');
-    hud?.classList.toggle('lean', d.hudLean);
-    const touch = this.g.touch;
-    const zoom = d.hudScale * (touch ? touch.zoom : 1);
-    rs.setProperty('--hud-zoom',String(zoom));
-    rs.setProperty('--hud-scale',String(d.hudScale));
-    if (hud) for (const el of Array.from(hud.children) as HTMLElement[]) {
-      if (el.id === 'markers' || el.id === 'hitmarker' || el.id === 'crosshair' || el.id === 'dmg' || el.id === 'vignette') continue;
-      const z = touch && (el.classList.contains('hud-top') || ['minimap','weapon','vitals','capture','prompt','vehHud','scope','supp','buildMenu','train','hint','note','hollowHud','hollowCrew'].includes(el.id)) ? 1 : zoom;
-      el.style.zoom = z === 1 ? '' : String(z);
-    }
+    this.layoutHud();
     this.g.input.setBinds(d.binds);
     this.g.input.padSens = d.padSens;
     if (!d.captions) { this.capEl.innerHTML = ''; this.caps = []; }
     if (!d.hints) this.hintEl.style.opacity = '0';
+  }
+
+  layoutHud() {
+    const d = this.g.settings.data, rs = document.documentElement.style;
+    const hud = document.getElementById('hud');
+    hud?.classList.toggle('lean', d.hudLean);
+    const touch = this.g.touch;
+    // Preserve the three desktop columns and the gap above the squad panel.
+    const zoom = touch ? d.hudScale * touch.zoom :
+      Math.min(d.hudScale, Math.max(.8, Math.min(innerWidth / 1000, innerHeight / 576)));
+    rs.setProperty('--hud-scale',String(d.hudScale));
+    rs.setProperty('--hud-zoom',String(zoom));
+    if (hud) for (const el of Array.from(hud.children) as HTMLElement[]) {
+      if (el.id === 'markers' || el.id === 'hitmarker' || el.id === 'crosshair' || el.id === 'dmg' || el.id === 'vignette') continue;
+      // Safe-area offsets and touch targets are already in viewport pixels.
+      const z = touch && (el.classList.contains('hud-top') || ['minimap','weapon','fieldStatus','vitals','capture','prompt','vehHud','scope','supp','buildMenu','train','hint','note','hollowHud','hollowCrew','huntHud','wfHud','ffHud','ironStatus','mechCall','toast'].includes(el.id)) ? 1 : zoom;
+      el.style.zoom = z === 1 ? '' : String(z);
+    }
   }
 
   /** A caption for a sound, with the direction it came from. Rate-limited per kind so firefights stay readable. */

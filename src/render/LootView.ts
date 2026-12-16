@@ -26,6 +26,7 @@ export class LootView {
   private object=new Object3D();
   private current?:Drop;
   private prompt=document.createElement('button');
+  private notices=document.createElement('div');
   private discovery=document.createElement('aside');
   private revealUntil=0;
   private revealTier=0;
@@ -51,7 +52,9 @@ export class LootView {
     this.discovery.className='loot-find';
     this.discovery.setAttribute('role','status');
     this.discovery.hidden=true;
-    document.body.append(b,this.discovery);
+    this.notices.className='loot-notices';
+    this.notices.append(b,this.discovery);
+    document.body.append(this.notices);
     this.field=new FieldDrops(m,profile,(result,pos)=>{
       if(g.match!==m||!this.prompt.isConnected)return;
       const prize=result.prize;
@@ -139,7 +142,7 @@ export class LootView {
         const key=g.touch?'Tap':g.input.padActive?'Y':keyName(g.settings.data.binds.Semicolon??'Semicolon');
         this.prompt.style.setProperty('--loot',tier.color);
         const text=(g.touch?'Collect':'['+key+'] Collect')+'  ·  '+tier.icon+' '+tier.name+'   '+d.label+
-          (list.length>1?'  /  '+list.slice(1,3).map(q=>q.label).join('  ·  '):'');
+          (list.length>1?'  ·  +'+(list.length-1)+' nearby':'');
         if(this.prompt.textContent!==text)this.prompt.textContent=text;
         if(this.profile.autoCollect&&d.award.materialsOnly&&m.time>=this.retry)this.take();
       }
@@ -167,8 +170,8 @@ export class LootView {
     }
   }
   dispose(){
-    this.discovery.remove();
-    this.prompt.remove();this.group.removeFromParent();
+    this.notices.remove();
+    this.group.removeFromParent();
     for(const mesh of [this.cases,this.gems,this.beams]){mesh.geometry.dispose();mesh.dispose();}
     this.metal.dispose();this.light.dispose();
   }

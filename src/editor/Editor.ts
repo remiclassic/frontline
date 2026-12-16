@@ -30,6 +30,13 @@ const TOOLS: [string, string, string][] = [
   ['clear', 'Clear', 'Hold and drag to keep an area free of trees.'],
   ['road', 'Road', 'Click to add points, double-click or Enter to finish, Esc to cancel.'],
 ];
+const touchTips: Record<string,string> = {
+  select:'Tap to select · Drag to move · Open Details to edit',
+  place:'Choose an object in Objects, then tap clear ground.',
+  raise:'Drag to raise terrain · Adjust the brush in Details',
+  pond:'Tap to dig a pond.',
+  road:'Tap the ground to mark the start of a road.',
+};
 const LIB: [string, string, string][] = [
   ['obj', 'Capture point', 'Gameplay'], ['v:rover', 'Rover spawn', 'Gameplay'], ['v:apc', 'APC spawn', 'Gameplay'], ['v:truck', 'Supply truck spawn', 'Gameplay'], ['v:tank', 'Tank spawn', 'Gameplay'], ['v:atv', 'ATV spawn', 'Gameplay'], ['v:medic', 'Medical transport spawn', 'Gameplay'], ['v:heli', 'Helicopter spawn', 'Gameplay'],
   ['bastion','Bastion','Castle'], ['gatehouse','Gatehouse','Castle'], ['rampart','Rampart','Castle'], ['drawbridge','Bridge deck','Castle'],
@@ -384,7 +391,19 @@ export class Editor {
     }
     this.draw();
     const bar = this.el.querySelector('#edBar')!;
-    const tip = TOOLS.find((t) => t[0] === this.tool)?.[2] ?? '';
+    const tip = this.g.input.touchMode && this.touchCamera
+      ? 'Drag to '+this.touchCamera+' · Tap '+(this.touchCamera==='pan'?'Pan':'Orbit')+' again to edit'
+      : (this.g.input.touchMode ? touchTips[this.tool] : undefined) ?? TOOLS.find((t) => t[0] === this.tool)?.[2] ?? '';
+    if (this.g.input.touchMode && this.draft) {
+      const count = this.draft.length;
+      const controls = `<span>Road · ${count} ${count===1?'point':'points'}</span><button data-ed="road-finish" ${count<2?'disabled':''}>Finish road</button><button data-ed="road-cancel">Cancel</button>`;
+      if (bar.getAttribute('data-points') !== String(count)) {
+        bar.innerHTML = controls;
+        bar.setAttribute('data-points',String(count));
+      }
+      return;
+    }
+    if (bar.hasAttribute('data-points')) bar.removeAttribute('data-points');
     const pos = p ? `X ${p.x.toFixed(0)}  Z ${p.z.toFixed(0)}  height ${heightFn(p.x, p.z).toFixed(1)} m` : '';
     const html = `<span style="color:var(--text)">${esc(this.doc.status || tip)}</span><span class="ed-grow"></span><span>${pos}</span><span>${this.doc.all().length > 1 ? this.doc.all().length + ' selected · ' : ''}Brush ${this.brush.r} m · Rebuild ${this.buildMs.toFixed(0)} ms</span><span>Right-drag pan · wheel zoom · Alt-drag or Q/E orbit · WASD move</span>`;
     if (bar.innerHTML !== html) bar.innerHTML = html;
@@ -628,6 +647,8 @@ export class Editor {
     const a = b.dataset.ed!, s = this.sel, d = this.doc;
     d.status = '';
     switch (a) {
+      case 'road-finish': this.finishRoad(); return;
+      case 'road-cancel': this.draft = null; return;
       case 'touch-left': case 'touch-right': {
         const panel = a.slice(6);
         this.el.dataset.panel = this.el.dataset.panel === panel ? '' : panel;
@@ -641,7 +662,7 @@ export class Editor {
         this.el.dataset.camera = this.touchCamera;
         return;
       case 'tool': this.el.dataset.camera = this.touchCamera = ''; this.tool = b.dataset.v!; this.draft = null; this.renderAll(); break;
-      case 'asset': this.tool = 'place'; this.asset = b.dataset.v!; this.renderAll(); break;
+      case 'asset': this.draft = null; this.el.dataset.camera = this.touchCamera = ''; this.tool = 'place'; this.asset = b.dataset.v!; this.renderAll(); break;
       case 'undo': d.undo(); break;
       case 'redo': d.redo(); break;
       case 'sel': {
@@ -766,7 +787,7 @@ export class Editor {
       <div class="ed-row" style="flex-wrap:wrap;gap:4px">${all.map((q) => `<button data-ed="ly-pick" data-v="${q.id}" class="${q.id === l.id ? 'on' : ''}">${own.has(q.id) ? '✎ ' : ''}${q.name.replace(/</g, '')}${std.has(q.id) && own.has(q.id) ? ' (changed)' : ''}</button>`).join('')}</div>
       <div class="ed-row" style="margin:8px 0"><button data-ed="ly-new">＋ New layer</button><button data-ed="ly-copy">Copy this layer to edit</button>${editable ? '<button data-ed="ly-del">Delete</button>' : ''}<span class="ed-grow"></span><button data-ed="ly-play" class="on" title="Playtest with this layer and the mode chosen in the top bar">Playtest this layer</button></div>
       <div class="ed-row" style="align-items:flex-start;gap:12px"><img alt="" style="width:170px;height:170px;border:1px solid var(--line)" src="${layerPreview(null, d, l, 170)}">
-      <div style="flex:1">${editable ? '' : '<p style="color:var(--amber)">A standard layer: copy it to make changes.</p>'}
+      <div class="ed-layer-options">${editable ? '' : '<p style="color:var(--amber)">A standard layer: copy it to make changes.</p>'}
         <label class="ed-f">Name <input data-ly="name" value="${l.name.replace(/"/g, '')}" ${dis} maxlength="32"></label>
         <label class="ed-f">Description <input data-ly="desc" value="${l.desc.replace(/"/g, '')}" ${dis} maxlength="160"></label>
         <label class="ed-f">Tickets <select data-ly="tickets" ${dis}>${[0.5, 0.75, 1, 1.25, 1.5, 2].map((t) => `<option value="${t}" ${(l.tickets ?? 1) === t ? 'selected' : ''}>× ${t}</option>`).join('')}</select></label>
@@ -784,15 +805,17 @@ export class Editor {
   }
 
   private setModal(kind: string | null) {
+    const changed = this.modal !== kind;
     this.modal = kind;
     const m = this.el.querySelector('#edModal')!;
+    if (changed) m.scrollTop = 0;
     m.classList.toggle('show', !!kind);
     if (kind === 'open') {
       const saved = loadCustomMaps(), customs = Object.keys(saved);
       // small rendered picture of each battlefield, drawn from its definition
       const thumb = (def: MapDef | undefined, key: string) => { try { clearPreview(key); const nd = def ? normalizeMap(JSON.parse(JSON.stringify(def))) : null; return nd ? mapPreview(nd, key, 118) : ''; } catch { return ''; } };
       m.innerHTML = `<div class="ed-row"><b style="font-size:15px;letter-spacing:.14em">OPEN / NEW</b><span class="ed-grow"></span><button data-ed="mclose">Close</button></div><h4>Start fresh</h4><button data-ed="new">New blank battlefield</button>
-        <h4>Start from a built-in battlefield</h4><div class="ed-row" style="flex-wrap:wrap">${MAP_IDS.map(id=>MAPS[id]).map((x) => `<button class="ed-thumb" style="width:118px" data-ed="tmpl" data-v="${x.id}"><img alt="" src="${mapPreview(x, x.id, 132)}">${esc(x.name)}</button>`).join('')}</div>
+        <h4>Start from a built-in battlefield</h4><div class="ed-thumbs">${MAP_IDS.map(id=>MAPS[id]).map((x) => `<button class="ed-thumb" data-ed="tmpl" data-v="${x.id}"><img alt="" src="${mapPreview(x, x.id, 132)}">${esc(x.name)}</button>`).join('')}</div>
         <h4>Saved in this browser</h4>${customs.length ? `<div class="ed-thumbs">${customs.map((c) => `<div class="ed-thumb ed-p" style="position:static"><img alt="" src="${thumb(saved[c], 'ed:' + c)}"><b>${esc(c)}</b><span><button data-ed="loadc" data-v="${esc(c)}">Open</button><button data-ed="delc" data-v="${esc(c)}">Delete</button></span></div>`).join('')}</div>` : '<div style="color:var(--dim)">Nothing saved yet.</div>'}
         <p style="color:var(--dim)">Opening another battlefield can be undone with Ctrl+Z.</p>`;
     } else if (kind === 'layers') {

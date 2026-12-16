@@ -19,7 +19,8 @@ body.touch {
   --read: clamp(11px,calc(12px * var(--hud-scale)),16px);
   -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; overscroll-behavior:none;
 }
-body.touch.mobile-full {--hud-end:calc(var(--r) + 3 * var(--top-step))}
+/* Fullscreen removes one button. Gear below it still needs 154px plus a gutter. */
+body.touch.mobile-full {--hud-end:calc(var(--r) + max(158px,3 * var(--top-step)))}
 .touch :is(#game,#ui,#touch,#rotate) { height:100dvh }
 .touch #game { touch-action:none }
 .touch #ui > .screen { zoom:var(--tz,1) }
@@ -44,7 +45,7 @@ body.touch.mobile-full {--hud-end:calc(var(--r) + 3 * var(--top-step))}
 .touch #weapon { right:var(--r); top:calc(var(--t) + 47px); padding-right:44px; text-align:left; max-width:154px; min-height:48px }
 .touch #weapon .ammo { font-size:1.55em }
 .touch #weapon .ammo small { font-size:.68em }
-.touch #weapon .nm { margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px; letter-spacing:.05em }
+.touch #weapon .nm { margin-top:1px; overflow-wrap:anywhere; white-space:normal; font-size:10px; line-height:1.1; letter-spacing:.02em }
 .touch .hud-top { top:var(--t); gap:2px; font-size:var(--read); pointer-events:none }
 .touch .tick-row { gap:7px; border-radius:8px; background:var(--glass); padding:4px 8px }
 .touch .tick { font-size:1.18em }

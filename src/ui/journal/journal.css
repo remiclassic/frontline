@@ -199,7 +199,17 @@
     .fj-copy {padding-top:12px}
   }
 }
-@media (max-width:680px) {
+@media (min-width:560px) and (max-width:680px) and (orientation:landscape) {
+  #ui #modalBox[data-page=journal] {
+    > .book-heading {gap:6px; padding-inline:10px; font-size:18px}
+    .fj-filter {min-width:0; flex:1}
+    .fj-body {grid-template-columns:36% minmax(0,1fr)}
+    .fj-list button {padding-inline:7px}
+    .fj-thumbnail {display:none}
+    .fj-index select {min-width:0; font-size:14px}
+  }
+}
+@media (max-width:559px), (max-width:680px) and (orientation:portrait) {
   #ui #modalBox[data-page=journal] {
     > .book-heading {flex-wrap:wrap; gap:8px; padding:8px 12px; font-size:21px}
     .book-heading .ghost {margin-left:auto}

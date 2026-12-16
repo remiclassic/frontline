@@ -1,4 +1,4 @@
-/* The table scales with the height of the live camp view. Keep the landscape
+/* Fit the table to the live camp view. Keep the landscape
    outside it clickable, including the space between the table and Play. */
 #warcamp #wc-shade:has([data-page=command]) {
   background: none;
@@ -16,6 +16,13 @@
   --rail-gap: var(--table-size);
   --panel-left: calc(env(safe-area-inset-left) + var(--rail-width) + var(--rail-gap));
   --panel-width: calc(37.85 * var(--table-size));
+
+  @media (min-width:976px) and (min-height:586px) and (aspect-ratio > 11/10) {
+    body:not(.touch) & {
+      --table-size: clamp(12px,min(1.975vh,1.11vw),var(--camp-size));
+      --table-top: min(var(--gap),calc((100vh - var(--table-height)) / 2));
+    }
+  }
 
   @media (max-height: 585px), (max-width: 975px) {
     --table-size: clamp(10px,min(2.65vh,1.36vw),12px);
@@ -35,7 +42,7 @@
   padding: var(--table-top) max(var(--gap),env(safe-area-inset-right)) var(--table-top) var(--panel-left);
 
   #wc-panel { min-width: 0; max-width: 100% }
-  #wc-panel:not([data-page=map],[data-page=quick],[data-page=mechs]) { width: var(--panel-width) }
+  #wc-panel:not([data-page=map],[data-page=quick],[data-page=mechs]) { width: var(--list-width,var(--panel-width)) }
   #wc-panel:has(.wc-fitting) { width: min(46vw,var(--panel-width)) }
   .wc-showcase { left: calc(var(--panel-left) + min(46vw,var(--panel-width)) + var(--gap)) }
   @media (max-width: 640px) and (orientation: landscape) {
@@ -738,5 +745,86 @@
       .wt-rowan { height: 6.6em }
       .wt-play { font-size: .76em }
     }
+  }
+}
+
+/* Keep the rail and board together at the top when the table reaches its cap. */
+@media (min-width:976px) and (aspect-ratio > 11/10) {
+  body:not(.touch) #warcamp #wc-panel[data-page=command] {
+    @media (min-height:586px) {
+      .wt-layout {align-self:flex-start;margin-top:var(--table-top)}
+    }
+    .wt-tools button {font-size:max(12px,.92em);height:3em}
+    .wt-play {font-size:min(.72em,1vw)}
+    @media (max-width:1550px) {
+      .wt-tools {gap:.33em}
+      .wt-tools button {padding-inline:.48em;gap:.35em}
+    }
+    @media (max-width:1250px) {
+      .wt-tools button[data-camp="modal:journal"] span,
+      .wt-tools button:is([data-camp=homes],[data-camp=mechs]) svg {display:none}
+    }
+    @media (max-width:1100px) {
+      .wt-tools button:is(:first-child,:last-child,[data-camp=shop]) > svg {display:none}
+      .wt-tools button {padding-inline:.36em}
+    }
+  }
+}
+
+/* Keep the two action groups inside the space beside the board. */
+@media (min-width:561px) and (aspect-ratio > 11/10) {
+  @media (max-width:975px), (pointer:coarse) and (max-width:1450px) {
+    body #warcamp #wc-panel[data-page=command] {
+      --tools-left:calc(var(--panel-left) + var(--panel-width) + .65em);
+      --tools-top:max(.65em,env(safe-area-inset-top));
+      --tools-row:clamp(34px,3.5em,44px);
+      --tools-right:max(.65em,env(safe-area-inset-right));
+      .wt-tools,.wt-character {
+        left:var(--tools-left);right:var(--tools-right);max-width:440px;margin-left:auto;
+        display:grid;gap:4px;
+      }
+      .wt-tools {
+        top:var(--tools-top);grid-template-columns:repeat(4,minmax(0,1fr));
+        grid-auto-rows:var(--tools-row);
+      }
+      .wt-tools button:last-child {grid-column:span 2;width:auto;height:auto;font-size:12px}
+      .wt-tools button:is([data-camp="locker:inventory"],[data-camp=homes],[data-camp=mechs],[data-camp=shop]) > svg,
+      .wt-tools button[data-camp=shop] span {display:none}
+      .wt-character {
+        top:calc(var(--tools-top) + 2 * var(--tools-row) + 8px);
+        grid-template-columns:1fr 1.35fr 1fr;
+      }
+      :is(.wt-tools,.wt-character) button {
+        padding:2px;gap:3px;justify-content:center;height:auto;min-height:var(--tools-row);
+        font-size:clamp(11px,1em,14px);text-align:center;
+      }
+      @media (max-width:800px) {
+        .wt-character :is(svg,.portrait-frame) {display:none}
+      }
+      @media (max-width:655px) {
+        --tools-row:clamp(30px,9.5dvh,38px);
+        .wt-tools {grid-template-columns:repeat(2,minmax(0,1fr))}
+        .wt-character {top:calc(var(--tools-top) + 4 * var(--tools-row) + 16px);grid-template-columns:1fr}
+        .wt-character small {display:none}
+      }
+    }
+  }
+}
+
+/* Lists can borrow the free side of the camp. Preview stations reserve it for the model. */
+@media (orientation:landscape) and (min-width:560px) {
+  #warcamp #wc-shade #wc-panel:is([data-page=hearth],[data-page=projects],[data-page=archive],
+    [data-page=market],[data-page=board],[data-page=hall],[data-page=lodge],[data-page=training],
+    [data-page=quick],[data-page=rangebook],[data-page=social]) {
+    --list-width:min(100%,72em);
+    width:var(--list-width);
+    .wc-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr))}
+    .wc-challenges {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20em),1fr));gap:.6em}
+  }
+  #warcamp #wc-shade #wc-panel[data-page=projects] {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,21em),1fr));
+    column-gap:1em;
+    > :not(.wc-works) {grid-column:1/-1}
   }
 }

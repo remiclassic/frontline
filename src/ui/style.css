@@ -406,9 +406,6 @@ nav { margin-top: min(6vh, 54px); }
   .menu-foot { font-size: 10px; line-height: 1.5; }
 }
 @media (max-width: 620px) { .mgrid { grid-template-columns: 1fr; } .logo h1 { font-size: 38px; letter-spacing: 0.12em; } }
-/* very large and 4K displays: scale menus and panels up so they do not shrink into a corner */
-@media (min-height: 1300px) { #menu .menu-col, .modal-box, #pause .box, #deploy, #results { zoom: 1.3; } }
-@media (min-height: 1900px) { #menu .menu-col, .modal-box, #pause .box, #deploy, #results { zoom: 1.7; } }
 
 /* ------------------------------------------------ training facility */
 #train { width: 290px; top: 120px; line-height: 1.4; }
@@ -489,7 +486,6 @@ nav { margin-top: min(6vh, 54px); }
 #hud:has(.fieldGlass) #toast{visibility:hidden}
 #hud:has(.fieldGlass) #prompt{top:auto;bottom:2vh;max-width:36vw;white-space:normal;text-align:center}
 @media(max-width:1050px),(max-height:520px){
-
  body:not(.touch) #hud .tick-row{gap:6px}
  body:not(.touch) #hud .tick .bar{width:6vw}
  body:not(.touch) #hud #radio{max-width:25vw;top:36%;font-size:11px}

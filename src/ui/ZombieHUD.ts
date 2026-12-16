@@ -323,18 +323,18 @@ export function zombieReport(m:Match,camp:boolean,elapsed:string,esc:(text:strin
     z.phase==='boss'&&z.boss?'The Grave Sovereign still reigns · '+Math.ceil(100*z.boss.actor.hp/z.boss.maxHp)+'% HP':
     win?'The bell calls the living home. Your eyes still glow.':esc(m.endReason);
   const stat=(value:string|number,name:string)=>`<div><b>${value}</b><span>${name}</span></div>`;
-  return `<div class="hnRecap">
+  return `<div class="hnRecap"><section class="hnOutcome">
     <div class="hnCrest">${hollowMark}</div>
     <div class="hnKicker">Hollow Night · ${esc(z.difficulty)}</div>
     <h1>${win?'Escaped':'Overrun'}</h1>
     <p>${verdict}</p>
     ${h?nightReward(h,'results',z.skinEarned,z.difficulty==='nightmare',z.legendaryEarned):''}
     ${z.powers?`<div class="hnLearned">${h?.saved?'Powers kept':'Powers this visit'} · ${nightTrials.slice(0,z.powers).map(t=>t.power).join(' · ')}</div>`:''}
-    <div class="hnStats">
+    </section><section class="hnPerformance"><div class="hnStats">
       ${stat(z.cleared+' / '+z.waves,'Waves cleared')}${stat(elapsed,'Time survived')}
       ${stat(m.player.kills,'Your kills')}${stat(z.best,'Best streak')}
     </div>
-    ${zombieBoard(m,esc,false)}
+    ${zombieBoard(m,esc,false)}</section>
   </div>
   <div class="acts">
     <button class="btn" data-act="menu">${camp?'Warcamp':'Main menu'}</button>

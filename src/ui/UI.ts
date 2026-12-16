@@ -63,6 +63,7 @@ import './royal.css';
 import './royalModes.css';
 import './royalMatch.css';
 import './training.css';
+import './landscape.css';
 import { mountTraining, showTrainingReward, trainingRecord } from './TrainingMap';
 import { parkourPanel } from './ParkourPanel';
 import type { TrainingGroup } from './TrainingMedals';
@@ -1005,7 +1006,7 @@ export class UI {
           button('locker','Repair ×'+stores.repair,'repair'):'';
       box.innerHTML = head('Field Pack') +
         `<div class="pack-status" role="status">${esc(this.packNote || (g.touch ? 'Tap View while playing to switch perspectives.' : keyName(d.binds.KeyV ?? 'KeyV')+'  Camera  ·  '+keyName(d.binds.BracketRight ?? 'BracketRight')+'  Shoulder  ·  Backspace  Return'))}</div>
-        ${p.vehicle?'':skills.map(skill=>'<p class="bdesc"><b>'+skill.name+' · '+skill.cooldown+'s cooldown</b>  '+skill.description+'</p>').join('')}
+
         <div class="pack-grid"><section><h3>Starting slot · next spawn</h3>
         ${p.slots.map((sl,i) => isFieldWeapon(sl.def.id)?'':button('slot', (i+1)+'  '+sl.def.name+'  ·  '+(arsenalItem(sl.def.id)?.slot==='melee'?'Melee':sl.ammo+'/'+sl.reserve),String(i),p.preferredSlot===i)).join('')}
         <h3>View · ${pc.thirdPerson ? 'Third person' : 'First person'}</h3>${button('camera',pc.thirdPerson ? 'Switch to first person' : 'Switch to third person')}${button('shoulder',pc.shoulder>0 ? 'Use left shoulder' : 'Use right shoulder')}</section>
@@ -1013,6 +1014,7 @@ export class UI {
         ${supplies.map(([k,n])=>`<div><span>${n} <b>×${m.stock(p,k)}</b></span>${button('share','Share',k)}${button('drop','Drop',k)}</div>`).join('')}
         <h3>Signal your squad</h3>${button('emotes','Emote wheel · '+celebrationName(equippedMove(g))+(g.touch?'':'  ['+(g.input.padActive?'View + ↑':keyName(d.binds.F2??'F2'))+']'))}
         ${button('wave','Wave')}${button('point','Point')}${button('cheer','Cheer')}${button('signal','Rally')}</section></div>
+        <div class="pack-skills">${p.vehicle?'':skills.map(skill=>'<p class="bdesc"><b>'+skill.name+' · '+skill.cooldown+'s cooldown</b>  '+skill.description+'</p>').join('')}</div>
         ${m.squad.filter(s=>s.companion).map(s=>`<p class="prose"><b>${esc(s.name)} · ${s.ai?.trait ?? 'You'} · Bond ${s.companion!.bond}/100</b><br>${esc(s.companion!.bio)} · ${s.companion!.missions} missions · ${s.companion!.rescues} rescues · ${s.companion!.banners} captures</p>`).join('')}`;
       $('modal').classList.add('show');
       box.querySelector('button')?.focus({preventScroll:true});
@@ -1059,6 +1061,9 @@ export class UI {
       return;
     }
     if (kind === 'settings') {
+      const previous = box.querySelector<HTMLElement>('.settings-page:not([hidden])');
+      const scroll = previous?.scrollTop ?? 0;
+      const current = previous?.ariaLabel;
       const sl = (k: keyof SettingsData, label: string, min: number, max: number, step: number, fmt: (v: number) => string) =>
         `<div class="srow"><label for="opt-${k}">${label}</label><input id="opt-${k}" type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${d[k]}"><output>${fmt(d[k] as number)}</output></div>`;
       const pct = (v: number) => Math.round(v * 100) + '%';
@@ -1099,6 +1104,32 @@ export class UI {
         + tog('captions', 'Captions for sounds (with direction)') + tog('companions','Warcamp squad and recurring companions') + tog('hints', 'Tips while playing') + `<div class="srow"><label>Tips</label><div class="seg"><button data-act="rehint">Show all tips again</button></div></div>`
         + `<h3 style="margin-top:14px">This browser</h3><table class="hist">${checkCompat(g.gr.backend).map((c) => `<tr><td>${c.name}</td><td style="color:${c.ok ? 'var(--squad)' : c.need ? 'var(--enemy)' : 'var(--amber)'}">${c.ok ? 'OK' : c.need ? 'MISSING' : 'LIMITED'}</td><td style="color:var(--dim)">${c.note}</td></tr>`).join('')}</table>`
         + `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span style="color:var(--dim);font-size:12px">Renderer: ${g.gr.backend}</span><button class="ghost" data-act="reset">RESET DEFAULTS</button></div>`;
+      // Keep the selected category and its scroll offset when a toggle rebuilds the panel.
+      const nav = document.createElement('nav');
+      nav.setAttribute('aria-label', 'Settings categories');
+      const pages = Array.from(box.querySelectorAll(':scope > h3'), heading => {
+        const page = document.createElement('section');
+        page.className = 'settings-page';
+        page.ariaLabel = heading.textContent;
+        while (heading.nextElementSibling && heading.nextElementSibling.tagName !== 'H3')
+          page.append(heading.nextElementSibling);
+        heading.replaceWith(page);
+        const button = document.createElement('button');
+        button.textContent = page.ariaLabel;
+        button.onclick = () => select(page);
+        nav.append(button);
+        return {page, button};
+      });
+      function select(active: HTMLElement) {
+        for (const {page, button} of pages) {
+          page.hidden = page !== active;
+          button.setAttribute('aria-pressed', String(page === active));
+        }
+      }
+      pages[0].page.before(nav);
+      const active = pages.find(({page}) => page.ariaLabel === current) ?? pages[0];
+      select(active.page);
+      active.page.scrollTop = scroll;
       box.querySelectorAll<HTMLInputElement>('input[type=range]').forEach((inp) => {
         inp.addEventListener('input', () => {
           const k = inp.dataset.k as keyof SettingsData, v = Number(inp.value);
@@ -1114,15 +1145,15 @@ export class UI {
       const total = saves.reduce((a, e) => a + e.bytes, 0), kb = (n: number) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' kB');
       box.innerHTML = head('About &amp; Data')
         + (!available?'<p role="alert">Storage unavailable. Quick Play works, but progress cannot be saved.</p>':total>2*1024*1024?'<p role="alert">Your saves are large. Export a backup before adding more.</p>':'')
-        + `<div class="about-id">${EMBLEM}<div><b>FRONTLINE</b><span>Version ${VERSION} · ${VERSION_NAME}</span><span>Renderer: ${g.gr.backend}</span></div></div>`
+        + `<div class="about-columns"><section><div class="about-id">${EMBLEM}<div><b>FRONTLINE</b><span>Version ${VERSION} · ${VERSION_NAME}</span><span>Renderer: ${g.gr.backend}</span></div></div>`
         + `<p class="prose">A single-player tactical battlefield game that runs entirely in your browser: combined-arms battles against AI across ${MAP_IDS.length} battlefields, with a battlefield editor. This is an alpha: expect rough edges, and expect saves to carry forward where possible.</p>`
         + `<h3>This device</h3><p class="prose">${esc(g.compat.summary)}<br>Suggested quality preset: <b>${g.compat.quality}</b>${g.compat.notes.length ? '' : ' · no compatibility problems found'}</p>${g.compat.notes.length ? `<ul class="tips">${g.compat.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`
         + `<h3>Privacy</h3><p class="prose">Frontline has no accounts, no servers, no analytics, no advertising and no cookies. After the page has loaded it makes no network requests. Your settings, progress and battlefields are stored only in this browser's local storage, on this device; clearing site data or using a private window removes them. Nothing you do in the game is sent anywhere.</p>`
-        + `<h3>Saved data on this device <small style="letter-spacing:0;text-transform:none">${kb(total)} in total</small></h3><table class="hist">${saves.map((e) => `<tr><td>${esc(e.label)}</td><td style="text-align:right;color:var(--dim)">${kb(e.bytes)}</td></tr>`).join('') || '<tr><td style="color:var(--dim)">Nothing saved yet.</td></tr>'}</table>`
+        + `</section><section><h3>Saved data on this device <small style="letter-spacing:0;text-transform:none">${kb(total)} in total</small></h3><table class="hist">${saves.map((e) => `<tr><td>${esc(e.label)}</td><td style="text-align:right;color:var(--dim)">${kb(e.bytes)}</td></tr>`).join('') || '<tr><td style="color:var(--dim)">Nothing saved yet.</td></tr>'}</table>`
         + (available?`<div class="btnrow"><button class="ghost" data-act="saveExport">EXPORT BACKUP</button><button class="ghost" data-act="saveImport">IMPORT BACKUP</button><button class="ghost" data-act="saveClear">DELETE ALL DATA</button></div>`: '')
         + (this.saveMsg ? `<p class="prose" style="color:var(--amber)">${esc(this.saveMsg)}</p>` : '')
-        + `<h3>Credits</h3><p class="prose">Frontline features original models, animation, effects and music. The adaptive score uses VS Chamber Orchestra Community Edition (CC0), recorded by Sam Gossner and Simon Dalzell and edited by Elan Hickler. Factions, names, weapons and vehicles are fictional.<br>Built with <b>Three.js</b> (MIT licence) on WebGPU, with a WebGL 2 fallback, plus TypeScript and Vite.</p>`
-        + `<h3>If something goes wrong</h3><p class="prose">A black screen or very low frame rate usually means the browser is rendering without the graphics card: check that hardware acceleration is on, update the graphics driver, or lower the quality preset under Settings. Settings also lists what this browser supports.</p>`;
+        + `</section><section><h3>Credits</h3><p class="prose">Frontline features original models, animation, effects and music. The adaptive score uses VS Chamber Orchestra Community Edition (CC0), recorded by Sam Gossner and Simon Dalzell and edited by Elan Hickler. Factions, names, weapons and vehicles are fictional.<br>Built with <b>Three.js</b> (MIT licence) on WebGPU, with a WebGL 2 fallback, plus TypeScript and Vite.</p>`
+        + `</section><section><h3>If something goes wrong</h3><p class="prose">A black screen or very low frame rate usually means the browser is rendering without the graphics card: check that hardware acceleration is on, update the graphics driver, or lower the quality preset under Settings. Settings also lists what this browser supports.</p></section></div>`;
       this.saveMsg = '';
     } else if (kind === 'battle') {
       const b = g.battle;
@@ -1281,6 +1312,7 @@ export class UI {
     this.root.classList.toggle('frostfall',!!m.frostfall);
     this.root.querySelector('#pause [data-act="quit"] span')!.textContent=m.frostfall?'Save expedition & leave':this.game.returnsToCamp?'Return to Warcamp':'Quit to Menu';
     if(m.zombies)this.zombieHUD=new ZombieHUD(m);
+    this.game.access.layoutHud();
     const give=$('downed').querySelector('small')!;
     const key=this.game.touch?'GIVE UP':this.game.input.padActive?'A':keyName(this.game.settings.data.binds.Space??'Space').toUpperCase();
     give.innerHTML='HOLD <kbd>'+esc(key)+'</kbd> TO '+(m.zombies||m.frostfall?'END THE RUN':this.game.touch?'REDEPLOY':'GIVE UP AND REDEPLOY');
@@ -1772,7 +1804,7 @@ export class UI {
     }
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = '0'; }
     if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) $('note').style.opacity = '0'; }
-    if (mobile) $('hud').classList.toggle('messages',this.noteT>0 || this.toastT>0);
+    $('hud').classList.toggle('messages',this.noteT>0 || this.toastT>0);
     // telescopic sight
     {
       const sc = $('scope'), on = alive && pc.scoped && !p.vehicle;

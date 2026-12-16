@@ -1,4 +1,8 @@
-#warcamp{--gold:var(--royal-gold);--edge:#ddbc784f;position:fixed;inset:0;pointer-events:none;color:var(--royal-text);--gap:clamp(16px,2.7vw,56px);font-size:clamp(14px,1.08vw,18px)}
+#warcamp{--gold:var(--royal-gold);--edge:#ddbc784f;position:fixed;inset:0;pointer-events:none;color:var(--royal-text);--gap:clamp(16px,2.7vw,56px);--camp-size:clamp(14px,1.08vw,18px);font-size:var(--camp-size)}
+body:not(.touch) #warcamp {
+  --camp-size:clamp(14px,1.08vw,16px);
+  --gap:clamp(16px,2.7vw,32px);
+}
 #warcamp [hidden],#warcamp[hidden]{display:none!important}
 #warcamp button{display:inline-flex;align-items:center;text-align:left;gap:.75em;pointer-events:auto}
 #warcamp button svg{width:1.65em;height:1.65em;flex:none;color:var(--gold)}

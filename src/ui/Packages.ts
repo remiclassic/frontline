@@ -43,10 +43,10 @@ export class PackagesUI {
     box.innerHTML = head
       + `<p class="bdesc">A package bundles battlefields and scenarios into one file to share. Packages are plain data: an imported package is checked field by field, shown to you before anything is saved, and never runs code. Nothing you already have is overwritten: names that are taken get a number.</p>`
       + (this.msg ? `<p class="pkmsg">${esc(this.msg)}</p>` : '')
-      + `<h3 class="bh">Import</h3><div class="acts"><button class="btn primary" data-pk="file">CHOOSE FILE</button><button class="btn" data-pk="paste">PASTE JSON</button></div>`
-      + `<h3 class="bh">Export</h3><div class="pkmeta"><input data-pkf="name" placeholder="Package name" maxlength="60" value="${esc(this.meta.name)}"><input data-pkf="author" placeholder="Author (optional)" maxlength="40" value="${esc(this.meta.author)}"><input data-pkf="description" placeholder="What is in it (optional)" maxlength="400" value="${esc(this.meta.description)}"></div>`
+      + `<div class="package-columns"><section><h3 class="bh">Import</h3><div class="acts"><button class="btn primary" data-pk="file">CHOOSE FILE</button><button class="btn" data-pk="paste">PASTE JSON</button></div>`
+      + `</section><section><h3 class="bh">Export</h3><div class="pkmeta"><input data-pkf="name" aria-label="Package name" placeholder="Package name" maxlength="60" value="${esc(this.meta.name)}"><input data-pkf="author" aria-label="Author (optional)" placeholder="Author (optional)" maxlength="40" value="${esc(this.meta.author)}"><input data-pkf="description" aria-label="What is in it (optional)" placeholder="What is in it (optional)" maxlength="400" value="${esc(this.meta.description)}"></div>`
       + `<h4 class="pkh">Your scenarios</h4>${scRows}<h4 class="pkh">Your battlefields</h4>${mapRows}`
-      + `<div class="acts" style="margin-top:10px"><button class="btn primary" data-pk="export" ${count ? '' : 'disabled'}>DOWNLOAD PACKAGE (${count} item${count === 1 ? '' : 's'})</button></div>`;
+      + `<div class="acts" style="margin-top:10px"><button class="btn primary" data-pk="export" ${count ? '' : 'disabled'}>DOWNLOAD PACKAGE (${count} item${count === 1 ? '' : 's'})</button></div></section></div>`;
   }
 
   private previewHTML(p: PackagePreview) {
