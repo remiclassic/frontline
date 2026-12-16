@@ -5,7 +5,9 @@ import { ground, lands, margin, point, signedDistance } from '../src/render/asce
 import { plate } from '../src/render/ascendant/Relief';
 import { GeoAcc } from '../src/world/Geo';
 import { Globe } from '../src/render/ascendant/Globe';
-import { sites } from '../src/render/ascendant/Realms';
+import { sites,localAnchors } from '../src/render/ascendant/Realms';
+import { destinations,regionalSites } from '../src/render/ascendant/Regions';
+import { MAPS } from '../src/world/maps';
 import { westernSites } from '../src/render/ascendant/Western';
 import { campFloor,campMetre } from '../src/render/ascendant/Warcamp';
 import { CROWN_GATE } from '../src/warcamp/Places';
@@ -41,6 +43,28 @@ function expectPoint(actual:Point,expected:Point){
 }
 
 describe('Ascendant world map',()=>{
+  it('accounts for every field once and keeps each outpost on its own land',()=>{
+    const refs=destinations.map(p=>p.id.slice(5)).filter(id=>id in MAPS);
+    expect([...regions,...refs].sort()).toEqual(Object.keys(MAPS).sort());
+    expect(Object.keys(localAnchors)).toHaveLength(destinations.length);
+    for(const id of Object.keys(sites)){
+      if(id==='valen')continue;
+      expect(regionalSites(id).length,id).toBeGreaterThanOrEqual(3);
+      for(const p of regionalSites(id)){
+        if(!p.position||p.position[2]||p.kind==='ship')continue;
+        const [x,z]=p.position;
+        expect(margin(lands.find(l=>l.id===id)!,x,z),p.id).toBeGreaterThan(1);
+      }
+    }
+  });
+  it('can focus and select each regional model',()=>{
+    for(const p of destinations){
+      globe.focus(p.id);draw();
+      expect(globe.region,p.id).toBe(p.region);
+      expect(globe.pick(globe.site(p.id)),p.id).toBe(p.id);
+    }
+    globe.reset();draw();
+  });
   it('registers the world regions and nine western territories in campaign order',()=>{
     const world=labels.filter(p=>!p.territory);
     expect(world).toHaveLength(16);
@@ -205,8 +229,9 @@ describe('Ascendant world map',()=>{
       expect(globe.showFrame).toBe(false);
       const anchor=globe.site(id);
       expect(anchor.x,id).toBeCloseTo(globe.size.width/2);
-      expect(globe.hit(anchor),id).toBe(id);
-      expect(globe.pick(anchor),id).toBe(id);
+      const target=regionalSites(id)[0]?.id??id;
+      expect(globe.hit(anchor),id).toBe(target);
+      expect(globe.pick(anchor),id).toBe(target);
     }
   });
   it('keeps the same visible town meshes and projections throughout a normal animated zoom',()=>{

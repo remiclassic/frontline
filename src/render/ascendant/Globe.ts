@@ -2,14 +2,15 @@ import * as THREE from 'three/webgpu';
 import { release } from '../../world/Geo';
 import { clamp,damp,lerp,smoothstep } from '../../core/math';
 import { bounds,home,scale,limit,pan,zoomAt,valenView,type Point,type Pose } from '../../ui/ascendant/view';
-import { buildRealms, sites } from './Realms';
+import { buildRealms, sites, localAnchors } from './Realms';
+import {destination,destinations,regionalSites} from './Regions';
 import { westernSites, buildWestern } from './Western';
 import { campFloor, campMetre } from './Warcamp';
 import { CROWN_GATE } from '../../warcamp/Places';
 import { ocean, skyIslands } from './Sea';
 import { lands, signedDistance } from './Coasts';
 
-const anchors:typeof sites={...sites,...westernSites,warcamp:sites.valen};
+const anchors:typeof sites={...sites,...localAnchors,...westernSites,warcamp:sites.valen};
 const keys=(Object.keys(home()) as (keyof Pose)[]);
 // Centre, height and framing in the playable Warcamp's metres.
 const campViews={
@@ -92,6 +93,27 @@ export class Globe {
   invalidate(){this.dirty=true}
 
   get territories(){return this.current.zoom>=2.18}
+  get region(){
+    if(this.current.zoom<2.75||this.inValen)return '';
+    const {x,z}=this.current;
+    let nearest='',distance=14;
+    for(const p of destinations){
+      const [u,,v]=localAnchors[p.id],d=Math.hypot(x-u,z-v);
+      if(d<distance){distance=d;nearest=p.region}
+    }
+    return nearest;
+  }
+  private nearby(point:Point){
+    const region=this.region;
+    if(!region)return '';
+    let id='',distance=Math.min(110,scale(this.size)*this.current.zoom*1.75);
+    for(const site of regionalSites(region)){
+      const p=this.site(site.id);
+      const d=Math.hypot(p.x-point.x,p.y-point.y);
+      if(d<distance){distance=d;id=site.id}
+    }
+    return id;
+  }
   get inValen(){
     const {x,z}=this.current;
     return this.territories&&Math.abs(x-64.6)<15&&Math.abs(z-45.9)<15;
@@ -138,10 +160,13 @@ export class Globe {
       this.visitCamp('warcamp');
     }else{
       const [x,y,z]=anchors[id];
-      const town=id in westernSites;
+      const town=id in westernSites||!!destination(id);
       this.framed=false;
       const zoom=town?10.8:id==='abyssal-sea'?3.85:4.25;
-      this.fly({x,y:y+(town?.78:1.1),z,yaw:0,elevation:town?.59:.64,zoom});
+      // View the northern tram stop over Durn's tall foreground ridge.
+      const region=destination(id)?.region??id;
+      const elevation=region==='durn'?1.24:id in westernSites?.59:town?.81:.96;
+      this.fly({x,y:y+(town?.78:1.1),z,yaw:0,elevation,zoom});
     }
     this.selected=id;
   }
@@ -208,6 +233,8 @@ export class Globe {
     this.ray.setFromCamera(new THREE.Vector2(2*point.x/w-1,1-2*point.y/h),this.camera);
     // A low camera can be below the sky isles. Project along the entire
     // viewing line for map coordinates, and clip actual picking to the lens.
+    const local=this.nearby(point);
+    if(local)return local;
     const ray=this.ray.ray;
     const at=(height:number)=>ray.at((height-ray.origin.y)/ray.direction.y,this.marker);
     const pool=at(0);
@@ -228,11 +255,14 @@ export class Globe {
    * and coastlines whose silhouettes project beyond their footprints. */
   pick(point:Point){
     const approx=this.hit(point);
+    if(approx in localAnchors)return approx;
     const hit=this.ray.intersectObjects(this.main.children,true)[0];
     if(!hit)return approx;
     const {x,z}=hit.point;
     for(let node:THREE.Object3D|null=hit.object;node;node=node.parent){
       if(node.name==='warcamp')return 'warcamp';
+      const port=destination(node.name);
+      if(port)return port.region===this.region?port.id:port.region;
       if(node.name==='valen')return this.district(x,z);
       if(node.name in westernSites)return this.territories?node.name:'valen';
       if(node.name in sites)return node.name;
@@ -309,11 +339,11 @@ export class Globe {
     cam.lookAt(v.x,v.y,v.z);cam.updateProjectionMatrix();cam.updateMatrixWorld();
     this.mountedFrame=this.framed&&keys.every(key=>Math.abs(v[key]-t[key])<.01);
     const pin=this.hover||this.selected;
-    this.ring.visible=!!pin&&!(pin==='valen'&&this.territories)&&!(pin==='warcamp'&&v.zoom>21);
+    this.ring.visible=!!pin&&!(pin==='valen'&&this.territories)&&!(pin==='warcamp'&&v.zoom>21)&&pin!==this.region;
     if(this.ring.visible){
       const [x,y,z]=anchors[pin];
       this.ring.position.set(x,y+(pin==='warcamp'?.14:.41),z);
-      this.ring.scale.setScalar(pin==='warcamp'?1.7:pin==='abyssal-sea'?8.4:pin in westernSites?2.24:3.26);
+      this.ring.scale.setScalar(pin==='warcamp'?1.7:pin==='abyssal-sea'||pin==='site-great-whirlpool'?8.4:pin in westernSites||pin in localAnchors?2.24:3.26);
       this.ring.rotation.y=this.clock*.24;
     }
     if(!this.reduced)this.clock+=step;

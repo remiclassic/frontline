@@ -9,9 +9,45 @@ import {addWardens} from './Wardens';
 import {channels, bridges} from './Channels';
 import {wingDivides} from './Wings';
 import {makeStrait} from './Sea';
+import {destinations,regionalSites,type Destination} from './Regions';
 
 export const sites:Record<string,V3>=Object.fromEntries(lands.map(l=>[l.id,[l.site[0],l.height,l.site[1]]]));
 sites['abyssal-sea']=[155,0,81.6];
+
+export const localAnchors:Record<string,V3>={};
+for(const p of destinations){
+  if(!p.position){localAnchors[p.id]=sites[p.region];continue}
+  const [x,z,altitude]=p.position;
+  const land=lands.find(l=>l.id===p.region);
+  localAnchors[p.id]=[x,altitude??(land&&p.kind!=='ship'?ground(land,x,z):0),z];
+}
+
+const models:Partial<Record<Destination['kind'],string>>={
+  keep:'northborn', forge:'ashkin', ruin:'sunken-vale', port:'wreckers-coast',
+  observatory:'southern-expanse', temple:'jadewind',
+};
+function outpost(a:GeoAcc,p:Destination){
+  const [x,y,z]=localAnchors[p.id];
+  // A sunken stone footing follows the local elevation on uneven slopes.
+  a.prim(UNIT.cyl,x,y-.41,z,3,.97,2.65,0x786654);
+  a.prim(UNIT.cyl,x,y+.08,z,3.08,.13,2.74,0xc9af7c);
+  const model=models[p.kind];
+  if(model)landmark(a,model,x,y+.16,z,.56);
+  else if(p.kind==='ice'){
+    for(let i=-2;i<=2;i++){
+      const h=2.8-Math.abs(i)*.86;
+      a.prim(UNIT.cone4,x+i*.48,y+.12+h/2,z+Math.sin(i)*.34,.84,h,.88,i%2?0x7ad8fb:0xd6f9ff,0,.55,-i*.22);
+    }
+  }else{
+    village(a,x,y+.15,z-.23,1.1);
+    if(p.kind==='rail'){
+      for(let i=-5;i<=5;i++)a.box(x+i*.24,y+.17,z+.85,.13,.09,.63,0x633e27);
+      for(const dz of [.67,1.03])a.box(x,y+.25,z+dz,2.78,.09,.07,0x51505b);
+    }
+  }
+  a.box(x-1,y+1.12,z+.51,.062,2,.062,0x52301d);
+  a.box(x-.67,y+1.91,z+.51,.64,.37,.048,p.landmark==='Proposed site'?0x169d99:0xbc3224);
+}
 
 type Range=[Parameters<typeof mountain>[6],number[][]];
 const ranges:Range[]=[
@@ -46,6 +82,8 @@ function decorate(a:GeoAcc,glow:GeoAcc,land:Land,compact:boolean){
   bridges(a,land,paths,watercourses);
   const tracks=[...paths,...watercourses];
   landmark(a,id,u,land.height,v,land.scale);
+  const extras=regionalSites(id).filter(p=>p.position&&p.kind!=='ship');
+  for(const p of extras)outpost(a,p);
   const xs=land.shore.map(v=>v[0]),zs=land.shore.map(v=>v[1]);
   const hamlets:number[][]=[];
   const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
@@ -54,6 +92,7 @@ function decorate(a:GeoAcc,glow:GeoAcc,land:Land,compact:boolean){
     const x=minX+rand()*(maxX-minX),z=minZ+rand()*(maxZ-minZ);
     const d=margin(land,x,z),h=ground(land,x,z);
     if(d<-.7||Math.hypot(x-u,z-v)<3*land.scale)continue;
+    if(extras.some(p=>Math.hypot(x-p.position![0],z-p.position![1])<2.08))continue;
     if(d<.55){
       if(rand()<.44&&id!=='shattered-isles')a.prim(UNIT.ico,x,.18,z,1+rand()*1.7,.74+rand()*h*1.21,1+rand()*1.7,land.rock,.02,rand()*TAU);
       continue;

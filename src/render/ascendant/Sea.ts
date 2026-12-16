@@ -4,6 +4,7 @@ import {tri,type V3} from '../creatures/Sculpt';
 import {mulberry32, TAU, vnoise} from '../../core/math';
 import {lands, margin, skerries} from './Coasts';
 import {batch,tree} from './Relief';
+import {destinations} from './Regions';
 
 const eyeX=155,eyeZ=81.6;
 const smooth=THREE.MathUtils.smoothstep;
@@ -341,6 +342,15 @@ export function makeStrait(root:THREE.Group,mat:THREE.Material,water:THREE.Mater
   link.dispose();
   batch(root,sky,mat,'shattered-isles');
   const hull=ship().build();
+  for(const p of destinations){
+    if(p.kind!=='ship'||!p.position)continue;
+    const boat=new THREE.Mesh(hull,mat);
+    boat.name=p.id;
+    boat.position.set(p.position[0],0,p.position[1]);
+    boat.rotation.y=p.position[0]%2?.43:-.42;
+    boat.scale.setScalar(.83);
+    root.add(boat);
+  }
   const boats=[[53,110,1.27],[124,110,.93],[34,29,.77],[112,56,.64],[152,59,.57],[84,55,.48],[157,41,.54],
     [38,79,.96],[33,83.5,.66]].map(([x,z,k],i)=>{
     const vessel=new THREE.Mesh(hull,mat);

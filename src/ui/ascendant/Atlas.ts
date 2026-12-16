@@ -4,6 +4,7 @@ import { Globe, type CampView } from '../../render/ascendant/Globe';
 import { lerp, smoothstep } from '../../core/math';
 import { bounds, home, scale, type Point } from './view';
 import './atlas.css';
+import {destination,destinations,regionalSites} from '../../render/ascendant/Regions';
 
 const locations: readonly AtlasPlace[] = places;
 const symbols = {
@@ -77,6 +78,7 @@ function contents(){
         </svg>
       </div>
       ${locations.map(label).join('')}
+      ${destinations.map(p=>`<button hidden class="atlas-label provincial regional" data-place="${p.id}" title="${p.landmark}" tabindex="-1">${p.landmark==='Proposed site'?'◇':'◆'} ${p.name}</button>`).join('')}
       <button class="atlas-camp" data-place="warcamp" aria-label="${warcamp.name}" title="${warcamp.name}">${icon('crown')}<span>Warcamp</span></button>
       <button data-atlas="north" title="Face north" aria-label="Face north"><span>N</span>${icon('compass')}</button>
       <div class="atlas-camera" role="group" aria-label="Camera">
@@ -96,13 +98,29 @@ function contents(){
   </div>`;
 }
 
+function neighbours(p:GuidePlace):readonly GuidePlace[]{
+  const site=destination(p.id);
+  return site?regionalSites(site.region):group(!!p.territory);
+}
+
+function directory(id:string){
+  const children=regionalSites(id);
+  if(!children.length)return '';
+  return `<div class="atlas-sites">${children.map(p=>
+    `<button data-place="${p.id}"><span>${p.landmark==='Proposed site'?'◇':'◆'} ${p.name}</span><em>${p.landmark}</em></button>`
+  ).join('')}</div>`;
+}
+
 function entry(p:GuidePlace) {
-  const area = group(!!p.territory);
+  const area=neighbours(p);
+  const parent=locations.find(q=>q.id===destination(p.id)?.region);
   const camp=p===warcamp;
-  const section=camp?'Company headquarters':`${p.territory?'Western Theater':'Ascendant'} &nbsp; · &nbsp; ${area.findIndex(q=>q.id===p.id)+1} / ${area.length}`;
+  const section=camp?'Company headquarters':`${parent?.name??(p.territory?'Western Theater':'Ascendant')} &nbsp; · &nbsp; ${area.findIndex(q=>q.id===p.id)+1} / ${area.length}`;
   return `<small>${section}</small>
     <h3>${p.name}</h3><p>${p.description}</p>
+    ${directory(p.id)}
     <div class="atlas-landmark">${icon('pin')}${p.landmark}</div>
+    ${parent?`<button class="atlas-link" data-place="${parent.id}">${icon('prev')}${parent.name}</button>`:''}
     ${camp?`<div class="atlas-views" role="group" aria-label="Warcamp views">
       <button data-view="warcamp">Overview</button><button data-view="gate">Crown Gate</button>
       <button data-view="plaza">Hearth Plaza</button><button data-view="citadel">Citadel</button>
@@ -121,7 +139,7 @@ export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebG
   const chartFrame=find('.atlas-frame');
   const crown=find('.atlas-camp');
   const globe=new Globe(renderer,compact,reduced);
-  const pins=locations.map(p=>({p,el:find(`.atlas-label[data-place="${p.id}"]`)}));
+  const pins=[...locations,...destinations].map(p=>({p,el:find(`.atlas-label[data-place="${p.id}"]`)}));
   const portrait=matchMedia('(max-aspect-ratio:4/5)');
   const canvas=renderer.domElement as HTMLCanvasElement;
   const anchor=document.createComment('Return game canvas here');
@@ -200,16 +218,18 @@ export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebG
       crown.style.top=top+'px';
       accepted.push({x,y:side?top:top-22,w:compact?28:120,h:side?23:30});
     }
+    const region=globe.region;
     const priority=(id:string)=>id===globe.hover?2:id===globe.selected?1:0;
     for(const {p,el} of [...pins].sort((a,b)=>priority(b.p.id)-priority(a.p.id))){
       const lit=priority(p.id)>0;
-      const local=!!p.territory;
-      el.hidden=!globe.labels||(local&&!globe.territories)||(p.id==='valen'&&globe.territories);
+      const local=!!p.territory||'region' in p;
+      el.hidden=!globe.labels||('region' in p?p.region!==region:
+        !!region||(local&&!globe.territories)||(p.id==='valen'&&globe.territories));
       if(el.hidden)continue;
       const at=globe.site(p.id);
       const font=local?Math.max(10,Math.min(w/32,Math.max(12,labelSize),factor*ratio*.6)):labelSize;
       let x=at.x,y=at.y+Math.max(15,Math.min(local?62:45,factor*ratio*(local?1.13:1.85)));
-      if(printed&&!p.territory){
+      if(printed&&'x' in p){
         const ink=globe.project(p.x/10,0,p.y/8);
         x=lerp(x,ink.x,printed);y=lerp(y,ink.y,printed);
       }
@@ -260,7 +280,7 @@ export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebG
       case 'down':globe.orbit(0,-.17);break;
       case 'prev':case 'next':{
         if(!selected||selected===warcamp)return;
-        const area=group(!!selected.territory);
+        const area=neighbours(selected);
         select(area[(area.findIndex(q=>q.id===selected?.id)+(id==='next'?1:-1)+area.length)%area.length],id);
         break;
       }
@@ -289,7 +309,7 @@ export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebG
     if(el?.dataset.atlas){action(el.dataset.atlas,el);return}
     if(e.detail&&drag&&stage.contains(e.target as Node))return;
     const id=el?.dataset.place??(stage.contains(e.target as Node)?pressedPlace??globe.pick(point(e)):'');
-    const place=id==='warcamp'?warcamp:locations.find(p=>p.id===id);
+    const place=id==='warcamp'?warcamp:destination(id)??locations.find(p=>p.id===id);
     if(place)select(place);
   };
   // Immediately after a pinch some browsers deliver the next toolbar tap

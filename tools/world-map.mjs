@@ -35,7 +35,7 @@ try {
   await world.waitFor();
   await mounted();
   await snap('world');
-  assert.equal(await page.locator('.atlas-label[data-place]').count(),25);
+  assert.equal(await page.locator('.atlas-label[data-place]').count(),75);
   assert.equal(await button('.atlas-label.provincial:visible').count(),0);
   await button('.atlas-camp').click();
   await snap('warcamp');
@@ -70,6 +70,10 @@ try {
   await button('[data-atlas=index]').click();
   await button('.atlas-list [data-place=abyssal-sea]').click();
   await snap('abyss');
+  await button('.regional[data-place=site-sounding-line]').click();
+  assert.equal(await button('.atlas-entry h3').innerText(),'Sounding Line');
+  await button('.atlas-entry [data-place=abyssal-sea]').click();
+  assert.equal(await button('.atlas-sites button').count(),3);
   await control('world').click();
   await snap('reset');
   const valen=await button('.atlas-label[data-place=valen]').boundingBox();
@@ -181,6 +185,10 @@ try {
   await phone.locator('#world-map[open]').waitFor({timeout:60000});
   await phone.locator('.atlas-list [data-place=frostreach]').tap();
   assert.equal(await phone.locator('.atlas-entry h3').textContent(),'Frostreach');
+  await phone.locator('.atlas-sites [data-place=site-frostfall]').tap();
+  assert.equal(await phone.locator('.atlas-entry h3').textContent(),'Frostfall');
+  await phone.locator('.atlas-steps [data-atlas=next]').tap();
+  assert.equal(await phone.locator('.atlas-entry h3').textContent(),'Rimeworks');
   await phone.locator('.atlas-bar [data-atlas=world]').tap();
   const screen=await phone.locator('.atlas-stage').boundingBox();
   const y=screen.y+screen.height/2;
