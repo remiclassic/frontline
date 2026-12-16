@@ -2,6 +2,7 @@ import type { Input } from '../../core/Input';
 import type { mountAtlas } from './Atlas';
 import type { GameRenderer } from '../../render/Renderer';
 import {lands} from '../../render/ascendant/Coasts';
+import {TableFlight} from './TableFlight';
 
 // Match the tabletop and the camera's home projection while the relief builds.
 function chartPreview(){
@@ -38,7 +39,7 @@ export class WorldMap {
       if(shortcut||e.key==='Escape'){
         e.preventDefault();
         if(!e.repeat)this.close();
-      }else this.atlas?.key(e);
+      }else if(!this.closing)this.atlas?.key(e);
     },true);
   }
 
@@ -60,7 +61,9 @@ export class WorldMap {
     }
   }
 
-  open(){
+  private flight?:TableFlight;
+  private closing=false;
+  open(fromTable=false){
     if(this.active||!this.ready())return;
     const box=document.createElement('dialog');
     box.id='world-map';
@@ -76,28 +79,55 @@ export class WorldMap {
     box.showModal();
     this.preload();
     const cold=performance.now()-this.lastClose>=45000;
-    if(cold)box.innerHTML=chartPreview();
-    void this.loading!.then(async({mountAtlas})=>{
-      if(cold)await new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
-      if(this.dialog!==box)return;
+    if(fromTable){
+      box.style.cssText='position:fixed;inset:0;margin:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:#03121e';
+      if(!this.reduced())this.flight=new TableFlight(this.gr,box);
+    }else if(cold)box.innerHTML=chartPreview();
+    const arrival=new Promise<void>(done=>{
+      if(this.flight)this.flight.approach(done);
+      else if(cold&&!fromTable)requestAnimationFrame(()=>requestAnimationFrame(()=>done()));
+      else done();
+    });
+    void Promise.all([this.loading!,arrival]).then(([{mountAtlas}])=>{
+      if(this.dialog!==box||this.closing)return;
       this.atlas=mountAtlas(box,()=>this.close(),this.gr.renderer,this.gr.q.shadow===0,this.reduced());
+      this.flight?.reveal();
     }).catch(err=>{
-      if(this.dialog!==box)return;
+      if(this.dialog!==box||this.closing)return;
       console.error(err);
+      if(this.flight){this.close();return}
       box.innerHTML='<button>Map unavailable · Return to game</button>';
       box.querySelector('button')!.onclick=()=>this.close();
     });
   }
 
   close(){
-    if(!this.dialog)return;
-    if(this.atlas)this.lastClose=performance.now();
-    this.atlas?.dispose();
-    this.gr.resize();
-    this.atlas=undefined;
-    this.dialog.close();
-    this.dialog.remove();
+    const box=this.dialog;
+    if(!box||this.closing)return;
+    this.closing=true;
+    const unmount=()=>{
+      if(this.atlas)this.lastClose=performance.now();
+      this.atlas?.dispose();
+      this.gr.resize();
+      this.atlas=undefined;
+    };
+    if(this.flight){
+      const flight=this.flight;
+      const leave=()=>flight.leave(unmount,()=>this.finish(box));
+      if(this.atlas)this.atlas.returnToChart(leave);
+      else leave();
+    }else{
+      unmount();
+      this.finish(box);
+    }
+  }
+
+  private finish(box:HTMLDialogElement){
+    box.close();
+    box.remove();
     this.dialog=undefined;
+    this.flight=undefined;
+    this.closing=false;
     this.clearControls();
     if(this.wasWindowed)this.input.windowed=true;
     if(this.recapture)this.input.lock();

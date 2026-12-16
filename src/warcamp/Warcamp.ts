@@ -293,7 +293,7 @@ export class Warcamp {
       if(this.page||g.ui.modalOpen||g.worldMap.active)return;
       if(e.button===0&&!this.hidden&&this.canBrowse&&!this.walker.usingBinoculars&&this.tableHit(e)){
         e.preventDefault();
-        g.worldMap.open();
+        g.worldMap.open(true);
         return;
       }
       this.arriving=false;
@@ -1220,7 +1220,7 @@ export class Warcamp {
     const p=nearest(w.x,w.z);
     const person=code==='KeyE'?this.contact():undefined;
     if(person)this.talk(person);
-    else if(code==='KeyE'&&p?.id==='command')g.worldMap.open();
+    else if(code==='KeyE'&&p?.id==='command')g.worldMap.open(true);
     else if(code==='KeyE'&&p)this.open(p.id);
     else if(code==='KeyE' || code==='Escape')this.open('quick');
     else if(shortcuts[code])this.open(shortcuts[code]);

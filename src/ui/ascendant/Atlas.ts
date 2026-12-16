@@ -399,5 +399,13 @@ export function mountAtlas(dialog:HTMLDialogElement,close:()=>void,renderer:WebG
     recent={renderer,compact,reduced,globe,timer};
   }
   try{render()}catch(error){detach();globe.dispose();throw error}
-  return {key,dispose};
+  function returnToChart(done:()=>void){
+    if(globe.showFrame){done();return}
+    // The existing flight interpolates in projected space even from street level.
+    const duration=Math.min(950,340+110*Math.log(globe.pose.zoom));
+    jump('world');
+    dialog.inert=true;
+    window.setTimeout(done,duration);
+  }
+  return {key,dispose,returnToChart};
 }
