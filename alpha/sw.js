@@ -1,4 +1,4 @@
-const tag='6d0da6df38a5ccb8',cacheName='frontline-alpha-'+tag;
+const tag='7a006f19b1d34680',cacheName='frontline-alpha-'+tag;
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
